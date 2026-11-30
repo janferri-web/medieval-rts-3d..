@@ -6,8 +6,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { Document, NodeIO, Node as GNode } from '@gltf-transform/core';
-import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer';
-import { EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { quantize } from '@gltf-transform/functions';
 import { loadBase, loadSkeleton, BaseMesh, MhSkeleton } from './mh';
 import { Body, BodySpec, SEGS, buildBody } from './body';
 import { Outfit, Sample, Surf, workerMale, workerFemale, swordsman, spearman, hex, hairSurface, RGB } from './outfits';
@@ -603,9 +604,9 @@ async function buildVariant(base: BaseMesh, sk: MhSkeleton, vr: Variant) {
     root.addChild(nd);
   });
   doc.createScene(vr.id).addChild(root);
-  await MeshoptEncoder.ready;
-  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-  const io = new NodeIO().registerExtensions([EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+  // quantização (KHR_mesh_quantization): reduz o tamanho sem decodificador WebAssembly
+  await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeWeight: 8 }));
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   // glTF JSON com buffers embutidos (servível como .json em qualquer hospedagem estática)
   const jd = await io.writeJSON(doc);
   for (const b of jd.json.buffers ?? []) {
