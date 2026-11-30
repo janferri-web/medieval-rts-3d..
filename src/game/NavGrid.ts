@@ -1,0 +1,206 @@
+import * as THREE from 'three';
+import type { WorldMap } from '../world/WorldMap';
+import { MAP } from '../world/MapConfig';
+
+/**
+ * Grade de navegação (1 m) sobre a área jogável: bloqueia água, encostas íngremes,
+ * troncos, rochas, edificações e depósitos. A* com 8 vizinhos + suavização por linha de visada.
+ */
+export class NavGrid {
+  readonly half = MAP.playHalf + 6;
+  readonly size: number;
+  readonly cost: Float32Array; // custo extra por célula (encosta)
+  readonly blocked: Uint8Array; // contagem de bloqueios (0 = livre)
+  private gScore: Float32Array;
+  private from: Int32Array;
+  private stamp: Uint32Array;
+  private closed: Uint32Array;
+  private searchId = 1;
+
+  constructor(world: WorldMap) {
+    this.size = this.half * 2 + 1;
+    const n = this.size * this.size;
+    this.cost = new Float32Array(n);
+    this.blocked = new Uint8Array(n);
+    this.gScore = new Float32Array(n);
+    this.from = new Int32Array(n);
+    this.stamp = new Uint32Array(n);
+    this.closed = new Uint32Array(n);
+    for (let j = 0; j < this.size; j++)
+      for (let i = 0; i < this.size; i++) {
+        const x = i - this.half, z = j - this.half;
+        const k = j * this.size + i;
+        const h = world.heightAt(x, z);
+        if (h < 0.12 || Math.abs(x) > MAP.playHalf || Math.abs(z) > MAP.playHalf) this.blocked[k] = 1;
+        const s = world.slopeAt(x, z);
+        if (s > 0.85) this.blocked[k] = 1;
+        this.cost[k] = s * 2.5 + (h < 0.4 ? 0.6 : 0);
+      }
+  }
+
+  idx(x: number, z: number): number {
+    const i = Math.round(x + this.half), j = Math.round(z + this.half);
+    if (i < 0 || j < 0 || i >= this.size || j >= this.size) return -1;
+    return j * this.size + i;
+  }
+
+  isFree(x: number, z: number): boolean {
+    const k = this.idx(x, z);
+    return k >= 0 && this.blocked[k] === 0;
+  }
+
+  /** Bloqueia (delta=+1) ou libera (delta=-1) um disco. */
+  disc(x: number, z: number, r: number, delta: 1 | -1) {
+    const r2 = r * r;
+    for (let dz = -Math.ceil(r); dz <= Math.ceil(r); dz++)
+      for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+        if (dx * dx + dz * dz > r2 + 0.25) continue;
+        const k = this.idx(x + dx, z + dz);
+        if (k < 0) continue;
+        this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+      }
+  }
+
+  rect(minX: number, maxX: number, minZ: number, maxZ: number, delta: 1 | -1) {
+    for (let z = Math.floor(minZ); z <= Math.ceil(maxZ); z++)
+      for (let x = Math.floor(minX); x <= Math.ceil(maxX); x++) {
+        const k = this.idx(x, z);
+        if (k >= 0) this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+      }
+  }
+
+  /** Célula livre mais próxima (busca em espiral). */
+  nearestFree(x: number, z: number, maxR = 12): THREE.Vector2 | null {
+    if (this.isFree(x, z)) return new THREE.Vector2(Math.round(x), Math.round(z));
+    for (let r = 1; r <= maxR; r++)
+      for (let a = 0; a < r * 8; a++) {
+        const t = (a / (r * 8)) * Math.PI * 2;
+        const px = Math.round(x + Math.cos(t) * r), pz = Math.round(z + Math.sin(t) * r);
+        if (this.isFree(px, pz)) return new THREE.Vector2(px, pz);
+      }
+    return null;
+  }
+
+  /** Linha de visada entre dois pontos (amostragem a cada 0,4 m). */
+  lineFree(ax: number, az: number, bx: number, bz: number): boolean {
+    const d = Math.hypot(bx - ax, bz - az);
+    const n = Math.ceil(d / 0.4);
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (!this.isFree(ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+    }
+    return true;
+  }
+
+  /** Caminho de (ax,az) a (bx,bz). Retorna pontos (x,z) suavizados, ou null. */
+  findPath(ax: number, az: number, bx: number, bz: number): THREE.Vector2[] | null {
+    const s = this.nearestFree(ax, az, 6);
+    const g = this.nearestFree(bx, bz, 14);
+    if (!s || !g) return null;
+    const S = this.idx(s.x, s.y), G = this.idx(g.x, g.y);
+    if (S === G) return [new THREE.Vector2(bx, bz)];
+    const id = ++this.searchId;
+    const N = this.size;
+    const heap = new BinaryHeap();
+    this.gScore[S] = 0;
+    this.stamp[S] = id;
+    this.from[S] = -1;
+    const gx = G % N, gz = Math.floor(G / N);
+    const h = (k: number) => {
+      const dx = Math.abs((k % N) - gx), dz = Math.abs(Math.floor(k / N) - gz);
+      return Math.max(dx, dz) + 0.4142 * Math.min(dx, dz);
+    };
+    heap.push(S, h(S));
+    const DX = [1, -1, 0, 0, 1, -1, 1, -1];
+    const DZ = [0, 0, 1, -1, 1, 1, -1, -1];
+    const DC = [1, 1, 1, 1, 1.4142, 1.4142, 1.4142, 1.4142];
+    let expanded = 0;
+    let found = false;
+    while (heap.size) {
+      const cur = heap.pop();
+      if (this.closed[cur] === id) continue;
+      this.closed[cur] = id;
+      if (cur === G) {
+        found = true;
+        break;
+      }
+      if (++expanded > 60000) break;
+      const cx = cur % N, cz = Math.floor(cur / N);
+      for (let d = 0; d < 8; d++) {
+        const nx = cx + DX[d], nz = cz + DZ[d];
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const nb = nz * N + nx;
+        if (this.blocked[nb]) continue;
+        // não corta quinas bloqueadas na diagonal
+        if (d >= 4 && (this.blocked[cz * N + nx] || this.blocked[nz * N + cx])) continue;
+        const ng = this.gScore[cur] + DC[d] * (1 + this.cost[nb]);
+        if (this.stamp[nb] !== id || ng < this.gScore[nb]) {
+          this.stamp[nb] = id;
+          this.gScore[nb] = ng;
+          this.from[nb] = cur;
+          heap.push(nb, ng + h(nb));
+        }
+      }
+    }
+    if (!found) return null;
+    const cells: THREE.Vector2[] = [];
+    for (let k = G; k !== -1; k = this.from[k]) cells.push(new THREE.Vector2((k % N) - this.half, Math.floor(k / N) - this.half));
+    cells.reverse();
+    cells[cells.length - 1] = new THREE.Vector2(bx, bz);
+    cells[0] = new THREE.Vector2(ax, az);
+    // suavização: remove pontos intermediários com linha de visada livre
+    const out: THREE.Vector2[] = [cells[0]];
+    let i = 0;
+    while (i < cells.length - 1) {
+      let j = cells.length - 1;
+      while (j > i + 1 && !this.lineFree(cells[i].x, cells[i].y, cells[j].x, cells[j].y)) j--;
+      out.push(cells[j]);
+      i = j;
+    }
+    return out.slice(1);
+  }
+}
+
+class BinaryHeap {
+  private k: number[] = [];
+  private p: number[] = [];
+  get size() {
+    return this.k.length;
+  }
+  push(key: number, pri: number) {
+    const k = this.k, p = this.p;
+    let i = k.length;
+    k.push(key);
+    p.push(pri);
+    while (i > 0) {
+      const par = (i - 1) >> 1;
+      if (p[par] <= pri) break;
+      k[i] = k[par];
+      p[i] = p[par];
+      i = par;
+    }
+    k[i] = key;
+    p[i] = pri;
+  }
+  pop(): number {
+    const k = this.k, p = this.p;
+    const top = k[0];
+    const lk = k.pop()!, lp = p.pop()!;
+    const n = k.length;
+    if (n) {
+      let i = 0;
+      while (true) {
+        let c = 2 * i + 1;
+        if (c >= n) break;
+        if (c + 1 < n && p[c + 1] < p[c]) c++;
+        if (p[c] >= lp) break;
+        k[i] = k[c];
+        p[i] = p[c];
+        i = c;
+      }
+      k[i] = lk;
+      p[i] = lp;
+    }
+    return top;
+  }
+}

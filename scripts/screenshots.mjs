@@ -23,6 +23,9 @@ page.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 await page.goto(`${url}?q=${quality}`);
 await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 600000 });
+// avança a simulação (trabalhadores em atividade) antes das capturas
+const simSecs = Number(process.env.SIM ?? 0);
+if (simSecs) await page.evaluate((s) => { window.__game.renderer.setAnimationLoop(null); window.__game.simulate(s); }, simSecs);
 for (const v of views) {
   await page.evaluate((v) => {
     const g = window.__game;
@@ -37,7 +40,7 @@ for (const v of views) {
 const info = await page.evaluate(() => {
   const g = window.__game;
   const i = g.renderer.info;
-  return { calls: i.render.calls, tris: i.render.triangles, res: g.world.resources.length };
+  return { calls: i.render.calls, tris: i.render.triangles, res: g.world.resources.length, eco: g.economy?.stock };
 });
 console.log(JSON.stringify(info));
 console.log(logs.join('\n'));

@@ -20,7 +20,7 @@ export interface PatchOptions {
 }
 
 /** Injeta vento, fade, sombras de nuvens e ajustes de folhagem em materiais padrão do three. */
-export function patchMaterial(mat: THREE.Material, o: PatchOptions, extra?: (shader: THREE.WebGLProgramParametersWithUniforms) => void) {
+export function patchMaterial(mat: THREE.Material, o: PatchOptions, extra?: (shader: THREE.WebGLProgramParametersWithUniforms) => void, extraKey = '') {
   const fadeU = { value: new THREE.Vector2(o.fade?.[0] ?? 0, o.fade?.[1] ?? 1) };
   const sunDirU = { value: SUN_DIRECTION };
   const translU = { value: o.translucency ?? 0 };
@@ -129,7 +129,7 @@ ${CLOUD_SHADOW_GLSL}`,
     }
     extra?.(shader);
   };
-  const key = JSON.stringify(o) + (extra ? 'x' : '');
+  const key = JSON.stringify(o) + (extra ? 'x:' + extraKey : '');
   mat.customProgramCacheKey = () => key;
   return mat;
 }
@@ -187,7 +187,7 @@ export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings
 }
 
 /** Rochas: projeção triplanar da camada de granito, musgo no topo e umidade junto à água. */
-export function createRockMaterial(tex: GameTextures, moss: number): THREE.MeshStandardMaterial {
+export function createRockMaterial(tex: GameTextures, moss: number, ore?: 'gold' | 'iron'): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
   const uniforms = {
     uAlbedoArr: { value: tex.terrainAlbedo },
@@ -216,7 +216,7 @@ uniform sampler2DArray uAlbedoArr;
 uniform sampler2DArray uNormalArr;
 uniform float uMoss;
 varying vec3 vRockN;
-vec3 rN; float rRough;`,
+vec3 rN; float rRough; float rMetal = 0.0;`,
     );
     shader.fragmentShader = replaceChunk(
       shader.fragmentShader,
@@ -246,15 +246,44 @@ vec3 rN; float rRough;`,
   float wet = 1.0 - smoothstep(0.0, 0.5, wp.y);
   alb *= mix(1.0, 0.55, wet);
   rRough = mix(rRough, 0.25, wet);
+  ${ore === 'gold' ? `
+  // veios de quartzo com ouro: faixas finas e irregulares, pontuais
+  {
+    float v1 = texture2D(uNoise, wp.xz * 0.11 + wp.y * 0.07).a;
+    float v2 = texture2D(uNoise, vec2(wp.x + wp.z, wp.y) * 0.13).g;
+    float band = 1.0 - smoothstep(0.0, 0.025, abs(v1 - 0.55 + (v2 - 0.5) * 0.25));
+    float quartz = band * smoothstep(0.35, 0.6, v2);
+    alb = mix(alb, vec3(0.62, 0.6, 0.55), quartz * 0.5);
+    float fleck = smoothstep(0.62, 0.7, texture2D(uNoise, wp.xz * 1.7 + wp.y * 0.9).r) * band;
+    float gold = clamp(quartz * smoothstep(0.55, 0.75, texture2D(uNoise, wp.zy * 0.6).b) + fleck, 0.0, 1.0);
+    alb = mix(alb, vec3(0.78, 0.58, 0.2), gold * 0.85);
+    rRough = mix(rRough, 0.32, gold);
+    rMetal = gold * 0.85;
+  }` : ''}
+  ${ore === 'iron' ? `
+  // rocha escura com oxidação (ferrugem) e veios metálicos discretos
+  {
+    alb *= vec3(0.62, 0.58, 0.56);
+    float rust = smoothstep(0.45, 0.7, texture2D(uNoise, wp.xz * 0.09 + wp.y * 0.05).r + (texture2D(uNoise, wp.xz * 0.5).g - 0.5) * 0.3);
+    alb = mix(alb, vec3(0.42, 0.21, 0.1), rust * 0.75);
+    alb = mix(alb, vec3(0.55, 0.36, 0.16), rust * smoothstep(0.6, 0.8, texture2D(uNoise, wp.zy * 0.4).b) * 0.6);
+    float v1 = texture2D(uNoise, vec2(wp.x - wp.z, wp.y) * 0.12).a;
+    float vein = 1.0 - smoothstep(0.0, 0.05, abs(v1 - 0.5));
+    alb = mix(alb, vec3(0.2, 0.19, 0.2), vein * 0.8);
+    rMetal = vein * 0.6;
+    rRough = mix(rRough, 0.45, vein);
+  }` : ''}
   diffuseColor.rgb *= alb;
 }`,
     );
     shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <roughnessmap_fragment>', 'float roughnessFactor = rRough;');
+    shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <metalnessmap_fragment>', 'float metalnessFactor = rMetal;');
     shader.fragmentShader = replaceChunk(
       shader.fragmentShader,
       '#include <normal_fragment_maps>',
       'normal = normalize((viewMatrix * vec4(rN, 0.0)).xyz);',
     );
   });
+  mat.customProgramCacheKey = () => 'rock-' + (ore ?? 'plain');
   return mat;
 }

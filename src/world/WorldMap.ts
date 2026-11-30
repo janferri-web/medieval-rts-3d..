@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ScalarGrid } from './Grid';
-import { MAP } from './MapConfig';
+import { DEPOSITS, MAP } from './MapConfig';
 
 /** Tipos de terreno por célula — base para construção, pathfinding e IA futuros. */
 export enum TerrainType {
@@ -13,7 +13,7 @@ export enum TerrainType {
 }
 
 /** Recursos naturais registrados no mapa (consumidos por sistemas futuros de coleta). */
-export type ResourceKind = 'wood' | 'stone' | 'fish' | 'berries';
+export type ResourceKind = 'wood' | 'stone' | 'fish' | 'berries' | 'gold' | 'iron' | 'clay';
 export interface ResourceNode {
   id: number;
   kind: ResourceKind;
@@ -38,6 +38,9 @@ export class WorldMap {
   readonly meadow: ScalarGrid;
   readonly forest: ScalarGrid;
   readonly rock: ScalarGrid;
+  /** áreas reservadas para edificações (sem vegetação) */
+  readonly reserved: ScalarGrid;
+  readonly padHeights: number[] = [];
   /** Pesos de material por amostra: R=floresta, G=rocha, B=areia, A=lama (grama = restante). */
   splat!: Uint8Array;
   /** Tipo de terreno por amostra. */
@@ -56,6 +59,7 @@ export class WorldMap {
     this.meadow = new ScalarGrid(half, resolution);
     this.forest = new ScalarGrid(half, resolution);
     this.rock = new ScalarGrid(half, resolution);
+    this.reserved = new ScalarGrid(half, resolution);
   }
 
   get size() {
@@ -93,6 +97,12 @@ export class WorldMap {
     const iz = Math.round((z + g.half) * g.resolution);
     if (ix < 0 || iz < 0 || ix >= g.size || iz >= g.size) return TerrainType.Forest;
     return this.terrainType[iz * g.size + ix] as TerrainType;
+  }
+
+  /** Proximidade de depósitos minerais (para excluir vegetação/rochas decorativas). */
+  isNearDeposit(x: number, z: number, r: number): boolean {
+    for (const d of DEPOSITS) if (Math.hypot(x - d.x, z - d.z) < r + (d.kind === 'clay' ? 4 : 5)) return true;
+    return false;
   }
 
   addResource(r: Omit<ResourceNode, 'id'>): ResourceNode {

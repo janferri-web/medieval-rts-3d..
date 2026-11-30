@@ -123,6 +123,7 @@ export interface GameTextures {
   barkNormal: THREE.Texture;
   waterNormal: THREE.Texture;
   noise: THREE.Texture;
+  castle: Record<'stone' | 'roof' | 'wood' | 'plaster', [THREE.Texture, THREE.Texture]>;
 }
 
 export const TERRAIN_LAYERS = ['grass', 'forest', 'rock', 'sand', 'mud'] as const;
@@ -148,5 +149,14 @@ export async function loadGameTextures(
     tick(loadTexture('noise.png', { srgb: false, anisotropy: 1 })),
   ]);
   foliage.wrapS = foliage.wrapT = THREE.ClampToEdgeWrapping;
-  return { terrainAlbedo, terrainNormal, foliage, barkAlbedo, barkNormal, waterNormal, noise };
+  const castle = {} as GameTextures['castle'];
+  await Promise.all(
+    (['stone', 'roof', 'wood', 'plaster'] as const).map(async (k) => {
+      castle[k] = await Promise.all([
+        loadTexture(`castle_${k}_albedo.webp`, { srgb: true, anisotropy: q.anisotropy }),
+        loadTexture(`castle_${k}_normal.webp`, { srgb: false, anisotropy: q.anisotropy }),
+      ]);
+    }),
+  );
+  return { terrainAlbedo, terrainNormal, foliage, barkAlbedo, barkNormal, waterNormal, noise, castle };
 }

@@ -31,9 +31,24 @@ function compose(x: number, y: number, z: number, yaw: number, tiltX: number, ti
  * Distribui e renderiza toda a vegetação, rochas e troncos caídos.
  * As árvores e rochas também são registradas como recursos no WorldMap.
  */
+/** Referência de uma árvore instanciada (para derrubada). */
+export interface TreeRef {
+  resourceId: number;
+  species: SpeciesId;
+  layer: InstancedLayer;
+  instance: number;
+  matrix: THREE.Matrix4;
+  color: THREE.Color;
+  lod0: { bark: THREE.BufferGeometry; foliage: THREE.BufferGeometry };
+  height: number;
+  trunkRadius: number;
+}
+
 export class VegetationSystem {
   readonly group = new THREE.Group();
   readonly layers: InstancedLayer[] = [];
+  readonly trees = new Map<number, TreeRef>();
+  treeMaterials!: ReturnType<typeof createTreeMaterials>;
 
   constructor(
     private world: WorldMap,
@@ -68,7 +83,8 @@ export class VegetationSystem {
   private treeMats?: ReturnType<typeof createTreeMaterials>;
 
   private buildTrees() {
-    const mats = (this.treeMats = createTreeMaterials(this.tex, this.q));
+    const mats = (this.treeMats = this.treeMaterials = createTreeMaterials(this.tex, this.q));
+    const lod0Of = new Map<InstancedLayer, { bark: THREE.BufferGeometry; foliage: THREE.BufferGeometry }>();
     const [d0, d1] = this.q.treeLodDistances;
     const layersBySpecies = new Map<SpeciesId, InstancedLayer[]>();
     let seed = 100;
@@ -87,6 +103,7 @@ export class VegetationSystem {
           };
         });
         const layer = new InstancedLayer(`tree.${sp.id}.${v}`, lods, this.grid, { castShadow: true, useColor: true });
+        lod0Of.set(layer, { bark: lods[0].parts[0].geometry, foliage: lods[0].parts[1].geometry });
         arr.push(layer);
         this.layers.push(layer);
       }
@@ -105,7 +122,7 @@ export class VegetationSystem {
         const f = w.forest.sample(px, pz);
         const meadow = w.meadow.sample(px, pz);
         const lakeD = w.lakeDistance.sample(px, pz);
-        if (lakeD < 1.5) continue;
+        if (lakeD < 1.5 || w.reserved.sample(px, pz) > 0.05 || w.isNearDeposit(px, pz, 2)) continue;
         // floresta + árvores esparsas no campo (borda e indivíduos isolados)
         let p = Math.pow(f, 1.3) * 0.85;
         const edge = smoothstep(0.15, 0.5, f) * (1 - smoothstep(0.5, 0.9, f));
@@ -139,9 +156,21 @@ export class VegetationSystem {
         _c.setRGB(bright * (1 + warm), bright, bright * (1 - warm * 1.5));
         // espruces: compensa o tom frio da luz ambiente do céu
         if (sp.id !== 'birch' && sp.id !== 'aspen') _c.multiply(new THREE.Color(1.04, 1.03, 0.86));
-        layer.add(_m, _c);
-        if (w.isPlayable(px, pz))
-          w.addResource({ kind: 'wood', variant: sp.id, x: px, y: h, z: pz, radius: 0.5 * s, amount: Math.round(80 + 120 * s * (sp.baseHeight / 15)) });
+        const inst = layer.add(_m, _c);
+        if (w.isPlayable(px, pz)) {
+          const node = w.addResource({ kind: 'wood', variant: sp.id, x: px, y: h, z: pz, radius: 0.5 * s, amount: Math.round(80 + 120 * s * (sp.baseHeight / 15)) });
+          this.trees.set(node.id, {
+            resourceId: node.id,
+            species: sp.id,
+            layer,
+            instance: inst,
+            matrix: _m.clone(),
+            color: _c.clone(),
+            lod0: lod0Of.get(layer)!,
+            height: sp.baseHeight * s,
+            trunkRadius: (sp.id === 'whiteSpruce' ? 0.24 : sp.id === 'blackSpruce' ? 0.1 : sp.id === 'spruceSapling' ? 0.05 : sp.id === 'birch' ? 0.16 : 0.14) * s,
+          });
+        }
       }
     }
   }
@@ -193,6 +222,7 @@ export class VegetationSystem {
         const f = w.forest.sample(px, pz);
         const rock = w.rock.sample(px, pz);
         const r = rng.next();
+        if (w.reserved.sample(px, pz) > 0.3 || w.isNearDeposit(px, pz, -1.5)) continue;
         // margem: juncos e ciperáceas na água rasa e na beira
         if (d < 2.5) {
           if (d > -2.2 && d < 0.9 && r < 0.55 * smoothstep(-2.2, -0.3, d) * (0.4 + 0.6 * smoothstep(-0.2, 0.3, n.fbm(px / 18, pz / 18, 2))))
@@ -266,6 +296,7 @@ export class VegetationSystem {
     const forest = mkRocks('forest', rockForestMat);
 
     const addRock = (layers: InstancedLayer[], x: number, z: number, size: number, register: boolean) => {
+      if (w.reserved.sample(x, z) > 0.02 || w.isNearDeposit(x, z, 3 + size)) return;
       const h = w.heightAt(x, z);
       compose(x, h - size * 0.22, z, rng.next() * Math.PI * 2, rng.gauss() * 0.12, rng.gauss() * 0.12, size, size * rng.range(0.8, 1.2), size);
       const b = rng.range(0.85, 1.1);
@@ -335,7 +366,7 @@ export class VegetationSystem {
       const x = rng.range(-w.half + 10, w.half - 10);
       const z = rng.range(-w.half + 10, w.half - 10);
       const f = w.forest.sample(x, z);
-      if (f < 0.45 || rng.next() > 0.35 || w.lakeDistance.sample(x, z) < 4) continue;
+      if (f < 0.45 || rng.next() > 0.35 || w.lakeDistance.sample(x, z) < 4 || w.reserved.sample(x, z) > 0.02) continue;
       const { l, L, R } = rng.pick(logLayers);
       const yaw = rng.next() * Math.PI * 2;
       const dx = Math.cos(yaw) * L * 0.5;

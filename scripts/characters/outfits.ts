@@ -1,0 +1,566 @@
+/**
+ * Vestimentas e pintura de superfície dos personagens. Cada função recebe uma amostra
+ * da superfície (posição de repouso em metros, normal, pesos por segmento, coordenada
+ * de textura) e devolve cor, rugosidade, metal, classe de tintura, altura (relevo) e
+ * deslocamento geométrico (espessura da roupa).
+ */
+import { Landmarks, SEGS, Seg } from './body';
+import { fbm3, vnoise } from './noise3';
+
+export type RGB = [number, number, number];
+export interface Sample {
+  p: [number, number, number];
+  n: [number, number, number];
+  seg: Float32Array | number[];
+  tx: number; // coordenada do texel (px)
+  ty: number;
+}
+/** Classes de tintura por instância: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
+export interface Surf {
+  c: RGB;
+  rough: number;
+  metal: number;
+  cls: number;
+  h: number;
+  off: number;
+}
+
+const sm = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const mul = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
+export const hex = (h: string): RGB => {
+  const n = parseInt(h.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+const blendSurf = (a: Surf, b: Surf, t: number): Surf =>
+  t <= 0 ? a : t >= 1 ? b : { c: mix(a.c, b.c, t), rough: lerp(a.rough, b.rough, t), metal: lerp(a.metal, b.metal, t), cls: t > 0.5 ? b.cls : a.cls, h: lerp(a.h, b.h, t), off: lerp(a.off, b.off, t) };
+
+export const segw = (s: Sample, g: Seg) => s.seg[SEGS.indexOf(g)];
+
+// ------------------------------------------------------------------ materiais base
+function weave(s: Sample, scale = 1): number {
+  // trama de tecido no espaço de textura
+  const u = s.tx * 2.2 * scale, v = s.ty * 2.2 * scale;
+  return 0.5 + 0.25 * Math.sin(u) * Math.sin(v * 0.5 + (Math.floor(u / Math.PI) % 2) * 1.57);
+}
+function folds(s: Sample, k = 1): number {
+  const [x, y, z] = s.p;
+  return fbm3(x * 14 * k, y * 5 * k, z * 14 * k, 3, 7);
+}
+export function cloth(s: Sample, base: RGB, cls: number, off: number, opts: { rough?: number; wear?: number } = {}): Surf {
+  const f = folds(s);
+  const w = weave(s);
+  const grime = fbm3(s.p[0] * 6, s.p[1] * 6, s.p[2] * 6, 3, 3);
+  let c = mul(base, 0.82 + 0.3 * f);
+  c = mix(c, mul(c, 0.72), sm(0.55, 0.85, grime) * (opts.wear ?? 0.5) + (s.p[1] < 0.25 ? 0.15 : 0));
+  return { c, rough: opts.rough ?? 0.9, metal: 0, cls, h: 0.45 + (f - 0.5) * 0.6 + (w - 0.5) * 0.15, off };
+}
+export function leather(s: Sample, base: RGB, off: number, cls = 4): Surf {
+  const n = fbm3(s.p[0] * 40, s.p[1] * 40, s.p[2] * 40, 3, 11);
+  const scuff = sm(0.6, 0.8, fbm3(s.p[0] * 9, s.p[1] * 9, s.p[2] * 9, 3, 5));
+  return { c: mix(mul(base, 0.85 + 0.3 * n), mul(base, 1.35), scuff * 0.4), rough: 0.62 + n * 0.15, metal: 0, cls, h: 0.5 + (n - 0.5) * 0.3, off };
+}
+function quilted(s: Sample, base: RGB, cls: number, off: number, spacing = 0.045): Surf {
+  // costuras verticais ao redor do corpo
+  const [x, , z] = s.p;
+  const ang = Math.atan2(x, z) * 0.16;
+  const k = Math.abs(Math.sin((ang / spacing) * Math.PI));
+  const ridge = Math.pow(k, 0.45);
+  const c = cloth(s, base, cls, off, { wear: 0.4 });
+  c.c = mul(c.c, 0.75 + 0.3 * ridge);
+  c.h = 0.25 + 0.6 * ridge;
+  return c;
+}
+function mail(s: Sample, off: number): Surf {
+  // cota de malha: anéis no espaço de textura
+  const r = 2.4;
+  const gx = s.tx / r, gy = s.ty / r;
+  const row = Math.floor(gy);
+  const cx = Math.floor(gx + (row % 2) * 0.5) + 0.5 - (row % 2) * 0.5;
+  const cy = row + 0.5;
+  const d = Math.hypot(gx - cx, gy - cy);
+  const ring = 1 - Math.abs(d - 0.36) / 0.16;
+  const rr = Math.max(0, ring);
+  const rust = sm(0.62, 0.8, fbm3(s.p[0] * 12, s.p[1] * 12, s.p[2] * 12, 3, 9));
+  const base: RGB = mix([0.42, 0.42, 0.43], [0.36, 0.25, 0.16], rust * 0.6);
+  return { c: mul(base, 0.35 + 0.75 * rr), rough: lerp(0.65, 0.38, rr), metal: lerp(0.3, 0.95, rr) * (1 - rust * 0.5), cls: 4, h: 0.2 + 0.7 * rr, off };
+}
+
+// ------------------------------------------------------------------ pele, rosto, cabelo
+export interface Look {
+  skin: RGB;
+  hair: RGB;
+  beard: 'none' | 'stubble' | 'short' | 'full';
+  hairStyle: 'short' | 'cropped' | 'covered' | 'bun';
+  eyebrow: number; // espessura
+  female: boolean;
+}
+
+function headLocal(p: [number, number, number], lm: Landmarks) {
+  return [p[0] - lm.headCenter[0], p[1] - lm.headCenter[1], p[2] - lm.headCenter[2]] as [number, number, number];
+}
+
+export function hairMask(s: Sample, lm: Landmarks, look: Look): number {
+  if (segw(s, 'head') + segw(s, 'neck') < 0.4) return 0;
+  const [x, y] = s.p;
+  const q = headLocal(s.p, lm);
+  const eyeY = lm.eyeL[1];
+  const front = sm(-0.02, 0.075, q[2]);
+  let hl = lerp(lm.neckY + 0.045, eyeY + (look.female ? 0.05 : 0.058), front);
+  // têmporas um pouco mais altas, costeletas nos homens
+  const side = sm(0.045, 0.075, Math.abs(x));
+  if (!look.female) hl = lerp(hl, eyeY - 0.005, side * sm(-0.02, 0.0, q[2]) * (1 - sm(0.035, 0.06, q[2])));
+  // orelhas livres
+  const ear = sm(0.068, 0.08, Math.abs(x)) * (1 - sm(0.025, 0.04, Math.abs(q[2] + 0.005))) * sm(eyeY + 0.03, eyeY - 0.005, y);
+  const irregular = (fbm3(x * 90, y * 90, s.p[2] * 90, 2, 3) - 0.5) * 0.008;
+  return sm(hl - 0.004, hl + 0.006, y + irregular) * (1 - ear);
+}
+
+export function beardMask(s: Sample, lm: Landmarks, look: Look): number {
+  if (look.beard === 'none' || segw(s, 'head') + segw(s, 'neck') < 0.5) return 0;
+  const [x, y, z] = s.p;
+  const q = headLocal(s.p, lm);
+  if (q[2] < -0.035) return 0;
+  const m = lm.mouth;
+  // lábios livres
+  const lip = Math.hypot(x / (lm.mouthHalfW * 1.05), (y - m[1]) / 0.011);
+  if (lip < 1) return 0;
+  const mustache = sm(m[1] + 0.024, m[1] + 0.014, y) * sm(m[1] + 0.004, m[1] + 0.01, y) * sm(lm.mouthHalfW * 1.6, lm.mouthHalfW, Math.abs(x));
+  const edgeN = (fbm3(x * 120, y * 120, z * 120, 2, 9) - 0.5) * 0.012;
+  const top = lerp(m[1] + 0.012, lm.eyeL[1] - 0.05, sm(0.025, 0.06, Math.abs(x)));
+  const jaw = sm(top + 0.004, top - 0.008, y + edgeN) * sm(lm.chinY - 0.05, lm.chinY - 0.025, y) * sm(lm.headCenter[2] - 0.02, lm.headCenter[2] + 0.02, z);
+  const cheekFree = 1 - sm(0.0, 1, (y - (m[1] + 0.012)) / 0.03) * sm(0.03, 0.05, Math.abs(x)) * 0;
+  let k = Math.max(mustache, jaw) * cheekFree;
+  // bochechas: barba rala na transição
+  k *= 1 - 0.4 * sm(m[1] + 0.005, m[1] + 0.03, y) * sm(0.03, 0.055, Math.abs(x));
+  if (look.beard === 'stubble') k *= 0.55;
+  return Math.min(1, k * (0.85 + 0.3 * vnoise(x * 400, y * 400, z * 400)));
+}
+
+export function skinSurface(s: Sample, lm: Landmarks, look: Look): Surf {
+  const [x, y, z] = s.p;
+  const pores = vnoise(x * 900, y * 900, z * 900);
+  const blotch = fbm3(x * 30, y * 30, z * 30, 3, 21);
+  let c = mul(look.skin, 0.93 + 0.1 * blotch + 0.04 * (pores - 0.5));
+  let rough = 0.55 + 0.1 * pores;
+  let h = 0.5 + (pores - 0.5) * 0.12;
+  const head = segw(s, 'head');
+  if (head > 0.3) {
+    const m = lm.mouth;
+    // bochechas e nariz levemente rosados
+    for (const e of [lm.eyeL, lm.eyeR]) {
+      const d = Math.hypot((x - e[0] * 1.05) / 0.025, (y - (e[1] - 0.035)) / 0.02);
+      c = mix(c, mul(c, 1.0).map((v, i) => v * [1.06, 0.9, 0.88][i]) as RGB, sm(1.2, 0.2, d) * 0.6);
+    }
+    const nd = Math.hypot((x - lm.noseTip[0]) / 0.012, (y - lm.noseTip[1]) / 0.012, (z - lm.noseTip[2]) / 0.015);
+    c = mix(c, [c[0] * 1.05, c[1] * 0.9, c[2] * 0.88], sm(1.3, 0.2, nd) * 0.5);
+    // lábios
+    const ly = (y - m[1]) / (look.female ? 0.0105 : 0.009);
+    const lx = x / lm.mouthHalfW;
+    const shape = lx * lx + ly * ly * (1 + 0.5 * lx * lx);
+    const lipK = sm(1.05, 0.7, shape) * sm(m[2] - 0.03, m[2] - 0.012, z);
+    const lipC: RGB = look.female ? [0.66, 0.36, 0.34] : [0.6, 0.38, 0.34];
+    c = mix(c, mul(lipC, 0.95 + 0.1 * blotch), lipK * 0.75);
+    // linha entre os lábios
+    const line = sm(0.0025, 0.0, Math.abs(y - m[1] + 0.0005)) * sm(1.0, 0.8, Math.abs(lx));
+    c = mix(c, [0.25, 0.13, 0.12], line * 0.7 * sm(m[2] - 0.03, m[2] - 0.01, z));
+    rough = lerp(rough, 0.4, lipK);
+    // interior da boca
+    const md = Math.hypot(x / (lm.mouthHalfW * 1.1), (y - m[1]) / 0.02, (z - m[2]) / 0.03);
+    if (md < 1 && s.n[2] < 0.35) c = mix(c, [0.22, 0.09, 0.08], sm(0.35, 0.0, s.n[2]) * 0.9);
+    // sobrancelhas
+    for (const e of [lm.eyeL, lm.eyeR]) {
+      const dx = (x - e[0]) / 0.024;
+      const by = e[1] + 0.021 + 0.004 * (1 - dx * dx) - (Math.sign(x) * dx < 0 ? 0 : 0.002 * dx * dx);
+      const dy = (y - by) / (0.0042 * look.eyebrow);
+      const k = sm(1.0, 0.55, dx * dx * 0.9 + dy * dy) * sm(e[2] - 0.02, e[2] - 0.005, z);
+      const strand = 0.7 + 0.3 * Math.sin((x * 1600 + y * 400) * (Math.sign(x) || 1));
+      if (k > 0) {
+        c = mix(c, mul(look.hair, 0.75 * strand), k * 0.9);
+        h = lerp(h, 0.7, k);
+      }
+      // pálpebra / contorno dos olhos (linha dos cílios)
+      const er = Math.hypot((x - e[0]) / 0.017, (y - e[1] - 0.001) / 0.0095);
+      const upper = y > e[1] - 0.001 ? 1 : 0.5;
+      c = mix(c, [0.2, 0.13, 0.11], sm(1.16, 1.0, er) * sm(0.9, 1.0, er) * upper * 0.6 * sm(e[2] - 0.02, e[2] - 0.006, z));
+      // sombra suave da órbita
+      c = mix(c, mul(c, 0.82), sm(1.9, 1.0, er) * 0.4);
+    }
+  }
+  // unhas
+  if (segw(s, 'hand') > 0.6 && s.n[1] < 0.3) {
+    /* mantido simples: dorso das mãos ligeiramente mais claro */
+  }
+  const beard = beardMask(s, lm, look);
+  if (beard > 0) {
+    const strand = 0.65 + 0.35 * vnoise(x * 700, y * 250, z * 700);
+    c = mix(c, mul(look.hair, strand * (look.beard === 'stubble' ? 1.15 : 1)), beard * (look.beard === 'stubble' ? 0.55 : 0.95));
+    rough = lerp(rough, 0.8, beard);
+    h = lerp(h, 0.4 + 0.5 * strand, beard);
+  }
+  const off = beard * (look.beard === 'full' ? 0.012 : look.beard === 'short' ? 0.006 : 0.0008);
+  return { c, rough, metal: 0, cls: beard > 0.5 ? 1 : 0, h, off };
+}
+
+export function hairSurface(s: Sample, lm: Landmarks, look: Look, thickness: number): Surf {
+  const [x, y, z] = s.p;
+  const q = headLocal(s.p, lm);
+  // mechas: direção do topo da cabeça para baixo/trás
+  const az = Math.atan2(q[0], q[2]);
+  const strands = vnoise(az * 60, y * 8, 0, 4) * 0.6 + vnoise(az * 220, y * 30, 1, 5) * 0.4;
+  const clump = fbm3(x * 40, y * 25, z * 40, 3, 13);
+  const c = mul(look.hair, 0.6 + 0.55 * strands * (0.7 + 0.5 * clump));
+  return { c, rough: 0.55 + 0.25 * (1 - strands), metal: 0, cls: 1, h: 0.3 + 0.6 * strands, off: thickness };
+}
+
+// ------------------------------------------------------------------ coordenadas auxiliares
+export function armT(s: Sample, lm: Landmarks): number {
+  const p = [Math.abs(s.p[0]), s.p[1], s.p[2]];
+  const a = lm.shoulderL, b = lm.wristL;
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+  return ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / l2;
+}
+const armW = (s: Sample) => segw(s, 'upperarm') + segw(s, 'forearm');
+const legW = (s: Sample) => segw(s, 'thigh') + segw(s, 'shin');
+const torsoW = (s: Sample) => segw(s, 'torso');
+
+/** Decote: devolve 1 onde a roupa cobre o pescoço/tronco. */
+function necklineCover(s: Sample, lm: Landmarks, depth: number, width: number): number {
+  const [x, y, z] = s.p;
+  const front = sm(-0.02, 0.03, z - (lm.headCenter[2] - 0.03));
+  const top = lm.neckY - 0.01;
+  const vDepth = depth * front;
+  const k = Math.abs(x) / width;
+  const edge = top - vDepth * Math.max(0, 1 - k);
+  return sm(edge + 0.006, edge - 0.006, y);
+}
+
+export interface Outfit {
+  name: string;
+  look: Look;
+  surface(s: Sample, lm: Landmarks): Surf;
+  skirt?: SkirtSpec;
+  /** mostrar cílios/olhos */
+  extras: { bun?: boolean; kerchiefKnot?: boolean };
+}
+export interface SkirtSpec {
+  topY: (lm: Landmarks) => number;
+  bottomY: (lm: Landmarks) => number;
+  flare: number; // m de abertura extra na barra
+  clearance: number;
+  surface(u: number, v: number, s: Sample, lm: Landmarks): Surf;
+  /** fenda frontal (0..1 da altura a partir da barra) */
+  slit?: number;
+}
+
+function boots(s: Sample, lm: Landmarks, height: number, base: RGB): Surf | null {
+  const foot = segw(s, 'foot');
+  const k = Math.max(foot > 0.4 ? 1 : 0, sm(lm.ankleY + height + 0.01, lm.ankleY + height - 0.01, s.p[1]) * (legW(s) + foot > 0.5 ? 1 : 0));
+  if (k <= 0) return null;
+  const b = leather(s, base, foot > 0.4 ? 0.011 : 0.008);
+  if (s.p[1] < 0.022) {
+    b.c = mul(b.c, 0.55);
+    b.rough = 0.8;
+  }
+  // dobra no cano
+  const top = lm.ankleY + height;
+  if (Math.abs(s.p[1] - top + 0.012) < 0.01 && foot < 0.4) b.off = 0.012;
+  return { ...b, off: b.off * k };
+}
+
+function headAndHands(s: Sample, lm: Landmarks, look: Look, hairOff: number): Surf {
+  const skin = skinSurface(s, lm, look);
+  const hm = hairMask(s, lm, look);
+  if (hm > 0) return blendSurf(skin, hairSurface(s, lm, look, hairOff), hm);
+  return skin;
+}
+
+function belt(s: Sample, lm: Landmarks, y: number, w: number, base: RGB): Surf | null {
+  const d = Math.abs(s.p[1] - y);
+  if (d > w || torsoW(s) < 0.4) return null;
+  const b = leather(s, base, 0.017);
+  b.off = 0.017 * sm(w, w * 0.7, d);
+  // fivela
+  if (s.p[2] > 0 && Math.abs(s.p[0]) < 0.022 && d < w * 0.8) {
+    const ring = Math.abs(Math.max(Math.abs(s.p[0]) / 0.022, d / (w * 0.8)) - 0.75);
+    if (ring < 0.2) return { c: [0.55, 0.47, 0.33], rough: 0.35, metal: 0.9, cls: 4, h: 0.8, off: 0.02 };
+  }
+  // costura na borda
+  if (Math.abs(d - w * 0.75) < 0.0015) b.c = mul(b.c, 0.7);
+  return b;
+}
+
+// ------------------------------------------------------------------ catálogo de roupas
+export function workerMale(look: Look): Outfit {
+  const tunic: RGB = [0.78, 0.76, 0.72];
+  const trousers: RGB = [0.62, 0.6, 0.58];
+  return {
+    name: 'workerMale',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return headAndHands(s, lm, look, 0);
+      const bt = boots(s, lm, 0.06, hex('#5a4030'));
+      if (bt) return bt;
+      if (segw(s, 'head') + segw(s, 'neck') > 0.5 && necklineCover(s, lm, 0.07, 0.045) < 0.5) return headAndHands(s, lm, look, look.hairStyle === 'short' ? 0.009 : 0.005);
+      const bl = belt(s, lm, lm.waistY - 0.02, 0.022, hex('#4a3322'));
+      if (bl) return bl;
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t > 0.68) return headAndHands(s, lm, look, 0);
+        const sl = cloth(s, tunic, 2, 0.008);
+        if (t > 0.6) {
+          sl.off = 0.016; // manga arregaçada
+          sl.c = mul(sl.c, 0.92);
+          sl.h = 0.7;
+        }
+        return sl;
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY + 0.02) {
+        const c = cloth(s, tunic, 2, 0.011);
+        // cordão do decote
+        if (Math.abs(s.p[0]) < 0.006 && s.p[2] > 0 && s.p[1] > lm.neckY - 0.09) c.c = mul(c.c, 0.6);
+        return c;
+      }
+      if (s.p[1] > lm.crotchY + 0.02) return cloth(s, tunic, 2, 0.011);
+      // calças com perneiras enroladas (winingas) abaixo do joelho
+      const tr = cloth(s, trousers, 3, 0.006);
+      if (s.p[1] < lm.kneeY - 0.03 && s.p[1] > lm.ankleY) {
+        const ang = Math.atan2(s.p[0] - Math.sign(s.p[0]) * 0.09, s.p[2]);
+        const band = Math.sin((s.p[1] * 70 + ang * 1.2) * Math.PI);
+        tr.c = mul(tr.c, 0.85 + 0.15 * band);
+        tr.h = 0.5 + 0.35 * band;
+        tr.off = 0.01;
+      }
+      return tr;
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.01,
+      bottomY: (lm) => lm.crotchY - 0.13,
+      flare: 0.05,
+      clearance: 0.012,
+      surface: (u, v, s) => {
+        const c = cloth(s, tunic, 2, 0);
+        if (v > 0.94) {
+          c.c = mul(c.c, 0.85);
+          c.h = 0.7;
+        }
+        return c;
+      },
+      slit: 0.35,
+    },
+  };
+}
+
+export function workerFemale(look: Look): Outfit {
+  const dress: RGB = [0.76, 0.74, 0.7];
+  const apron: RGB = hex('#c9c0ac');
+  return {
+    name: 'workerFemale',
+    look,
+    extras: { bun: look.hairStyle === 'bun', kerchiefKnot: look.hairStyle === 'covered' },
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return headAndHands(s, lm, look, 0);
+      const bt = boots(s, lm, 0.05, hex('#4f3a2c'));
+      if (bt) return bt;
+      if (segw(s, 'head') + segw(s, 'neck') > 0.5 && necklineCover(s, lm, 0.06, 0.06) < 0.5) {
+        if (look.hairStyle === 'covered') {
+          const hm = hairMask(s, lm, { ...look, female: true });
+          const [x, y] = s.p;
+          // lenço de linho cobrindo o cabelo, deixando a franja aparecer
+          const cover = hm * sm(lm.eyeL[1] + 0.06, lm.eyeL[1] + 0.075, y + Math.abs(x) * 0.15);
+          const base = headAndHands(s, lm, look, 0.006);
+          if (cover > 0) {
+            const k = cloth(s, apron, 4, 0.016);
+            k.h = 0.4 + 0.4 * fbm3(s.p[0] * 50, s.p[1] * 30, s.p[2] * 50, 2, 3);
+            return blendSurf(base, k, cover);
+          }
+          return base;
+        }
+        return headAndHands(s, lm, look, 0.012);
+      }
+      const bl = belt(s, lm, lm.waistY + 0.01, 0.014, hex('#5a3a28'));
+      if (bl) return bl;
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t > 0.9) return headAndHands(s, lm, look, 0);
+        const c = cloth(s, dress, 2, 0.007);
+        if (t > 0.86) {
+          c.off = 0.011;
+          c.c = mul(c.c, 0.85);
+        }
+        return c;
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        const c = cloth(s, dress, 2, 0.009);
+        // corpete com laço frontal
+        if (s.p[2] > 0 && Math.abs(s.p[0]) < 0.012 && s.p[1] > lm.waistY && s.p[1] < lm.chestY + 0.05) {
+          const lace = Math.abs(Math.sin((s.p[1] * 160 + Math.abs(s.p[0]) * 300) * Math.PI));
+          c.c = mul(c.c, 0.65 + 0.3 * lace);
+        }
+        return c;
+      }
+      if (s.p[1] > lm.crotchY) return cloth(s, dress, 2, 0.009);
+      return cloth(s, [0.45, 0.42, 0.4], 3, 0.004);
+    },
+    skirt: {
+      topY: (lm) => lm.waistY + 0.0,
+      bottomY: (lm) => lm.ankleY + 0.02,
+      flare: 0.16,
+      clearance: 0.016,
+      surface: (u, v, s) => {
+        // avental na frente (u perto de 0/1 = frente)
+        const fu = Math.min(u, 1 - u);
+        const ap = sm(0.17, 0.15, fu) * (v < 0.82 ? 1 : 0);
+        const c = cloth(s, dress, 2, 0);
+        if (ap > 0) {
+          const a = cloth(s, apron, 4, 0);
+          a.c = mul(a.c, 0.95);
+          return blendSurf(c, a, ap);
+        }
+        if (v > 0.96) c.c = mul(c.c, 0.8);
+        return c;
+      },
+    },
+  };
+}
+
+function emblem(s: Sample, cx: number, cy: number, size: number, frontSign: number): number {
+  // pinheiro dourado estilizado (emblema do reino)
+  if (Math.sign(s.p[2]) !== frontSign) return 0;
+  const x = (s.p[0] - cx) / size;
+  const y = (s.p[1] - cy) / size;
+  if (y < -1 || y > 1) return 0;
+  const trunk = Math.abs(x) < 0.09 && y < -0.55 && y > -0.95 ? 1 : 0;
+  const tier = (yy: number, w: number) => (y > yy - 0.42 && y < yy && Math.abs(x) < w * (yy - y) / 0.42 ? 1 : 0);
+  const tree = Math.max(tier(0.95, 0.35), tier(0.55, 0.55), tier(0.15, 0.75), tier(-0.25, 0.9));
+  return Math.max(trunk, tree);
+}
+
+export function swordsman(look: Look): Outfit {
+  const surcoat: RGB = [0.85, 0.85, 0.85]; // tingido com a cor do reino
+  const gold = hex('#b8943f');
+  return {
+    name: 'swordsman',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return leather(s, hex('#4b3526'), 0.004);
+      const bt = boots(s, lm, 0.3, hex('#3d2c20'));
+      if (bt) return bt;
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      if (headNeck > 0.4) {
+        // camalha de malha cobrindo cabeça e pescoço, rosto livre
+        const [x, y, z] = s.p;
+        const q = [x - lm.headCenter[0], y - lm.headCenter[1], z - lm.headCenter[2]];
+        const face = Math.hypot(x / 0.058, (y - (lm.eyeL[1] - 0.03)) / 0.068) < 1 && q[2] > 0.02;
+        if (face) return skinSurface(s, lm, look);
+        const m = mail(s, 0.012);
+        return m;
+      }
+      const bl = belt(s, lm, lm.waistY - 0.03, 0.025, hex('#3b2a1e'));
+      if (bl) return bl;
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t < 0.5) return mail(s, 0.02);
+        return quilted(s, hex('#b5a481'), 4, 0.016, 0.03);
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        // sobreveste (tabardo) aberta nas laterais mostrando a malha
+        const side = Math.abs(s.p[0]) > 0.13 && Math.abs(s.p[2] - 0.0) < 0.08 && s.p[1] < lm.shoulderY - 0.08;
+        if (side || s.p[1] > lm.shoulderY - 0.02) return mail(s, 0.022);
+        const c = cloth(s, surcoat, 2, 0.03, { wear: 0.3 });
+        const e = emblem(s, 0, lm.chestY - 0.02, 0.085, 1);
+        if (e) return { ...c, c: mul(gold, 0.9 + 0.2 * folds(s)), cls: 4, rough: 0.7 };
+        // debrum dourado
+        if (Math.abs(s.p[1] - (lm.shoulderY - 0.02)) < 0.008) return { ...c, c: mul(gold, 0.85), cls: 4 };
+        return c;
+      }
+      if (s.p[1] > lm.crotchY) return mail(s, 0.022);
+      return cloth(s, [0.5, 0.48, 0.46], 3, 0.006);
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.02,
+      bottomY: (lm) => lm.kneeY + 0.04,
+      flare: 0.1,
+      clearance: 0.032,
+      slit: 0.7,
+      surface: (u, v, s) => {
+        if (v > 0.86) return mail(s, 0);
+        const c = cloth(s, surcoat, 2, 0, { wear: 0.35 });
+        if (v > 0.83) return { ...c, c: mul(gold, 0.8), cls: 4 };
+        return c;
+      },
+    },
+  };
+}
+
+export function spearman(look: Look): Outfit {
+  const gamb: RGB = [0.82, 0.8, 0.76];
+  const tabard: RGB = [0.85, 0.85, 0.85];
+  const gold = hex('#b8943f');
+  return {
+    name: 'spearman',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return leather(s, hex('#5a4030'), 0.004);
+      const bt = boots(s, lm, 0.22, hex('#45332a'));
+      if (bt) return bt;
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      if (headNeck > 0.4) {
+        // touca acolchoada sob o elmo
+        const [x, y, z] = s.p;
+        const q = [x - lm.headCenter[0], y - lm.headCenter[1], z - lm.headCenter[2]];
+        const face = Math.hypot(x / 0.06, (y - (lm.eyeL[1] - 0.03)) / 0.072) < 1 && q[2] > 0.015;
+        if (face) return skinSurface(s, lm, look);
+        if (y < lm.neckY + 0.02) return quilted(s, gamb, 3, 0.018, 0.03);
+        const c = quilted(s, hex('#a99a7c'), 4, 0.01, 0.025);
+        return c;
+      }
+      const bl = belt(s, lm, lm.waistY - 0.035, 0.022, hex('#3b2a1e'));
+      if (bl) return bl;
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t > 0.93) return leather(s, hex('#5a4030'), 0.012);
+        return quilted(s, gamb, 3, 0.02, 0.032);
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        // tabardo estreito sobre o gibão acolchoado
+        const tab = Math.abs(s.p[0]) < 0.11 && s.p[1] < lm.shoulderY + 0.02;
+        if (tab) {
+          const c = cloth(s, tabard, 2, 0.03, { wear: 0.35 });
+          const e = emblem(s, 0, lm.chestY - 0.03, 0.07, 1);
+          if (e) return { ...c, c: mul(gold, 0.9), cls: 4, rough: 0.7 };
+          if (Math.abs(Math.abs(s.p[0]) - 0.105) < 0.006) return { ...c, c: mul(gold, 0.8), cls: 4 };
+          return c;
+        }
+        return quilted(s, gamb, 3, 0.026, 0.04);
+      }
+      if (s.p[1] > lm.crotchY) return quilted(s, gamb, 3, 0.026, 0.04);
+      return cloth(s, [0.42, 0.4, 0.38], 4, 0.006);
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.03,
+      bottomY: (lm) => lm.crotchY - 0.17,
+      flare: 0.07,
+      clearance: 0.03,
+      slit: 0.6,
+      surface: (u, v, s) => {
+        const fu = Math.min(u, 1 - u);
+        if (fu < 0.09) {
+          const c = cloth(s, tabard, 2, 0, { wear: 0.35 });
+          if (v > 0.93) return { ...c, c: mul(gold, 0.8), cls: 4 };
+          return c;
+        }
+        const q = quilted(s, gamb, 3, 0, 0.04);
+        return q;
+      },
+    },
+  };
+}

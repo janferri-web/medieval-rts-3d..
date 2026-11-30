@@ -27,6 +27,9 @@ export class InputController {
   private wheelAccum = 0;
   private wheelTime = 0;
   dragging = false;
+  /** toque/clique curto sem arrastar */
+  onTap?: (ndc: THREE.Vector2) => void;
+  private downAt = { x: 0, y: 0, t: 0, multi: false };
 
   constructor(
     private el: HTMLElement,
@@ -75,6 +78,8 @@ export class InputController {
     this.cam.stopAnimation();
     this.cam.velocity.set(0, 0);
     this.dragging = true;
+    if (this.pointers.size === 1) this.downAt = { x: e.clientX, y: e.clientY, t: performance.now(), multi: false };
+    else this.downAt.multi = true;
     if (this.pointers.size === 1) this.beginSingle(this.pointers.get(e.pointerId)!);
     else if (this.pointers.size === 2) this.beginPinch();
   };
@@ -125,6 +130,11 @@ export class InputController {
     if (this.pointers.size === 0) {
       this.dragging = false;
       this.hasGrab = false;
+      const moved = Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y);
+      if (!this.downAt.multi && moved < 10 && performance.now() - this.downAt.t < 400) {
+        this.cam.velocity.set(0, 0);
+        this.onTap?.(this.ndc(e.clientX, e.clientY));
+      }
     }
   };
 

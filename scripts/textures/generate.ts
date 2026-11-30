@@ -8,6 +8,7 @@ import { Img, RNG, StrokeCanvas, save, normalFromHeight, dilateColor, blur, clam
 import { grassLayer, forestFloorLayer, rockLayer, sandLayer, mudLayer, Layer } from './terrain';
 import { FOLIAGE_CELLS } from './foliage';
 import { spruceBark, birchBark, waterNormalHeight, noiseTex } from './misc';
+import { ashlar, slate, planks, plaster } from './castle';
 
 const OUT = join(process.cwd(), 'public', 'textures');
 mkdirSync(OUT, { recursive: true });
@@ -107,7 +108,24 @@ async function noise() {
   await save(join(OUT, 'noise.png'), S, S, [[img, 0], [img, 1], [img, 2], [img, 3]]);
 }
 
+async function castle() {
+  const list: [string, (S: number, seed: number) => { albedo: Img; height: Img; rough: Img }, number, number][] = [
+    ['stone', ashlar, 1024, 7],
+    ['roof', slate, 512, 5],
+    ['wood', planks, 512, 4],
+    ['plaster', plaster, 512, 2],
+  ];
+  for (const [name, fn, S, ns] of list) {
+    const m = fn(S, 900 + name.length);
+    const nm = normalFromHeight(m.height, ns * (S / 512));
+    await save(join(OUT, `castle_${name}_albedo.webp`), S, S, [[m.albedo, 0], [m.albedo, 1], [m.albedo, 2]], { quality: 90 });
+    await save(join(OUT, `castle_${name}_normal.webp`), S, S, [[nm, 0], [nm, 1], [nm, 2]], { quality: 92 });
+    console.log('castle', name);
+  }
+}
+
 (async () => {
+  if (want('castle')) await castle();
   if (want('terrain')) await terrain();
   if (want('foliage')) await foliage();
   if (want('bark')) await bark();

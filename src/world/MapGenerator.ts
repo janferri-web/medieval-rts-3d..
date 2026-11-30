@@ -1,6 +1,6 @@
 import { Simplex2 } from '../utils/noise';
 import { saturate, smoothstep, lerp } from '../utils/math';
-import { LAKE_BLOBS, LAKE_ISLANDS, MAP, MEADOW_BLOBS, OUTCROPS } from './MapConfig';
+import { BUILDING_PADS, CASTLE_SITE, DEPOSITS, LAKE_BLOBS, LAKE_ISLANDS, MAP, MEADOW_BLOBS, OUTCROPS } from './MapConfig';
 import { TerrainType, WorldMap } from './WorldMap';
 
 /** União suave (smooth-min) de distâncias. */
@@ -89,6 +89,37 @@ export function generateWorld(): WorldMap {
     return h;
   });
 
+  // ---------- plataformas niveladas (edificações) ----------
+  const padDist = (x: number, z: number, p: (typeof BUILDING_PADS)[number]) => {
+    const dx = Math.max(p.x0 - x, 0, x - p.x1);
+    const dz = Math.max(p.z0 - z, 0, z - p.z1);
+    return Math.hypot(dx, dz);
+  };
+  for (const p of BUILDING_PADS) {
+    let sum = 0, cnt = 0;
+    for (let z = p.z0; z <= p.z1; z += 2)
+      for (let x = p.x0; x <= p.x1; x += 2) {
+        sum += world.height.sample(x, z);
+        cnt++;
+      }
+    const ph = sum / cnt;
+    world.padHeights.push(ph);
+    const g = world.height;
+    for (let iz = 0; iz < g.size; iz++)
+      for (let ix = 0; ix < g.size; ix++) {
+        const d = padDist(g.coord(ix), g.coord(iz), p);
+        if (d > p.falloff) continue;
+        const k = 1 - smoothstep(0, p.falloff, d);
+        const i = iz * g.size + ix;
+        g.data[i] = lerp(g.data[i], ph, k);
+      }
+  }
+  world.reserved.fill((x, z) => {
+    let r = 0;
+    for (const p of BUILDING_PADS) r = Math.max(r, 1 - smoothstep(0, 3, padDist(x, z, p)));
+    return r;
+  });
+
   // ---------- floresta ----------
   world.forest.fill((x, z) => {
     const m = world.meadow.sample(x, z);
@@ -136,6 +167,26 @@ export function generateWorld(): WorldMap {
       }
       // ilha e margens rochosas ocasionais
       rockW = Math.max(rockW, shore * smoothstep(0.35, 0.6, nb) * 0.9);
+      // pátio de terra batida do castelo e caminhos
+      const cx = x - CASTLE_SITE.x, cz = z - CASTLE_SITE.z;
+      const yard = (cx > 11 && cx < 26 && cz > -9 && cz < 9 ? 1 : 0) * smoothstep(0, 2.5, Math.min(cx - 11, 26 - cx, cz + 9, 9 - cz));
+      const path = (1 - smoothstep(1.2, 2.6 + nb * 0.8, Math.abs(cx - 0 + Math.sin(cz * 0.08) * 2))) * (cz > 8 && cz < 40 ? 1 : 0);
+      const ground = Math.max(yard * (0.75 + nb * 0.25), path * 0.8, world.reserved.data[i] * 0.35);
+      mudW = Math.max(mudW, ground * 0.75);
+      sandW = Math.max(sandW, ground * 0.35 * smoothstep(-0.2, 0.3, nb2));
+      forestW *= 1 - ground;
+      // solo dos depósitos minerais
+      for (const dp of DEPOSITS) {
+        const dd = Math.hypot(x - dp.x, z - dp.z);
+        if (dd > 9) continue;
+        const k = 1 - smoothstep(dp.kind === 'clay' ? 4 : 2.5, dp.kind === 'clay' ? 8 : 5.5, dd + nb * 1.8);
+        if (dp.kind === 'clay') mudW = Math.max(mudW, k * 0.9);
+        else {
+          rockW = Math.max(rockW, k * 0.55);
+          sandW = Math.max(sandW, k * 0.25);
+        }
+        forestW *= 1 - k;
+      }
       // normaliza (grama = restante)
       const total = forestW + rockW + sandW + mudW;
       const s = total > 1 ? 1 / total : 1;

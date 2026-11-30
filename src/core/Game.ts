@@ -14,6 +14,19 @@ import { VegetationSystem } from '../vegetation/VegetationSystem';
 import { RTSCamera } from '../camera/RTSCamera';
 import { InputController } from '../input/InputController';
 import { Hud, LoadingScreen } from '../ui/Hud';
+import { Castle } from '../buildings/Castle';
+import { DepositSystem } from '../resources/Deposits';
+import { CASTLE_SITE } from '../world/MapConfig';
+import { CharacterAssets, ALL_VARIANTS } from '../units/CharacterAssets';
+import { EquipmentMaterials } from '../units/Equipment';
+import { NavGrid } from '../game/NavGrid';
+import { Particles } from '../fx/Particles';
+import { Economy, RESOURCE_TYPES } from '../game/Economy';
+import { WorkContext } from '../units/WorkContext';
+import { UnitManager } from '../units/UnitManager';
+import { GameUI } from '../ui/GameUI';
+import type { Worker } from '../units/Worker';
+import type { Soldier } from '../units/Soldier';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -35,6 +48,17 @@ export class Game {
   vegetation!: VegetationSystem;
   grid!: ChunkGrid;
   hud!: Hud;
+  castle!: Castle;
+  deposits!: DepositSystem;
+  readonly kingdomColor = new THREE.Color('#2f4f9a');
+  characters!: CharacterAssets;
+  nav!: NavGrid;
+  fx!: Particles;
+  economy = new Economy();
+  work!: WorkContext;
+  units!: UnitManager;
+  ui!: GameUI;
+  private uiTimer = 0;
   private timer = new THREE.Timer();
   private elapsed = 0;
   private lastCamKey = '';
@@ -96,6 +120,17 @@ export class Game {
     scene.add(this.water.mesh);
     this.lighting = new Lighting(scene, q);
 
+    loading.set(0.6, 'Erguendo o Castelo Real…');
+    await nextFrame();
+    this.castle = new Castle(
+      { ...this.tex.castle, bark: [this.tex.barkAlbedo, this.tex.barkNormal] },
+      new THREE.Vector3(CASTLE_SITE.x, this.world.padHeights[0], CASTLE_SITE.z),
+      this.kingdomColor,
+    );
+    scene.add(this.castle.group);
+    this.deposits = new DepositSystem(this.world, this.tex);
+    scene.add(this.deposits.group);
+
     loading.set(0.65, 'Plantando a floresta boreal…');
     await nextFrame();
     this.grid = new ChunkGrid((x, z) => this.world.heightAt(x, z));
@@ -103,12 +138,18 @@ export class Game {
     this.vegetation.build();
     scene.add(this.vegetation.group);
 
+    loading.set(0.78, 'Carregando personagens…');
+    this.characters = new CharacterAssets();
+    await this.characters.load(ALL_VARIANTS, q.anisotropy, (p) => loading.set(0.78 + p * 0.06, 'Carregando personagens…'));
+    this.setupGameplay();
+
     loading.set(0.85, 'Preparando câmera…');
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
     this.rts = new RTSCamera(aspect, (x, z) => this.world.heightAt(x, z));
-    this.rts.target.set(-20, 0, 30);
+    this.rts.target.set(CASTLE_SITE.x + 6, 0, CASTLE_SITE.z + 10);
     this.rts.update(0, false);
     this.input = new InputController(renderer.domElement, this.rts);
+    this.input.onTap = (ndc) => this.handleTap(ndc);
     this.hud = new Hud(q.level);
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -126,6 +167,106 @@ export class Game {
     this.ready = true;
   }
 
+  /** Navegação, economia, trabalhadores e guerreiros. */
+  private setupGameplay() {
+    const w = this.world;
+    this.nav = new NavGrid(w);
+    for (const t of this.vegetation.trees.values()) {
+      const p = new THREE.Vector3().setFromMatrixPosition(t.matrix);
+      this.nav.disc(p.x, p.z, Math.max(0.5, t.trunkRadius * 2), 1);
+    }
+    for (const r of w.resources) if (r.kind === 'stone') this.nav.disc(r.x, r.z, r.radius * 0.8, 1);
+    for (const o of this.castle.obstacles) this.nav.rect(o.minX, o.maxX, o.minZ, o.maxZ, 1);
+    for (const d of this.deposits.deposits) for (const b of d.blockers) this.nav.disc(b.x, b.z, b.r, 1);
+    const eq = new EquipmentMaterials(this.tex.barkAlbedo, this.tex.barkNormal, this.kingdomColor);
+    this.fx = new Particles((x, z) => w.heightAt(x, z));
+    this.scene.add(this.fx.group);
+    this.work = new WorkContext(w, this.nav, this.vegetation, this.castle, this.deposits, this.fx, this.economy, eq);
+    this.scene.add(this.work.group);
+    this.units = new UnitManager(this.characters, eq, this.nav, w, this.work, this.kingdomColor);
+    this.scene.add(this.units.group);
+    this.ui = new GameUI();
+    this.economy.onChange((r, v) => this.ui.setResource(r, v));
+    for (const r of RESOURCE_TYPES) this.ui.setResource(r, 0);
+    this.units.onSelect = (u) => this.ui.showUnit(u);
+    this.ui.onDemo = (a) => {
+      const u = this.units.selected;
+      if (u && u.kind !== 'worker') (u as Soldier).demo(a);
+    };
+    // demonstração inicial: 2 trabalhadores por recurso + 2 espadachins + 2 lanceiros
+    const c = CASTLE_SITE;
+    const spawn: [Parameters<UnitManager['spawnWorker']>[0], number, number, 'wood' | 'gold' | 'iron' | 'clay', string][] = [
+      ['worker_m_a', c.x + 16, c.z + 10, 'wood', 'Bjorn'],
+      ['worker_m_b', c.x + 18, c.z + 11, 'wood', 'Aleksei'],
+      ['worker_f_a', c.x + 14, c.z + 12, 'gold', 'Ingrid'],
+      ['worker_m_a', c.x + 20, c.z + 12, 'gold', 'Tobias'],
+      ['worker_m_b', c.x + 12, c.z + 11, 'iron', 'Matvei'],
+      ['worker_f_b', c.x + 22, c.z + 10, 'iron', 'Sigrid'],
+      ['worker_f_a', c.x + 16, c.z + 14, 'clay', 'Marta'],
+      ['worker_f_b', c.x + 19, c.z + 15, 'clay', 'Yara'],
+    ];
+    for (const [v, x, z, job, name] of spawn) this.units.spawnWorker(v, x, z, job, name);
+    this.units.spawnSoldier('swordsman', c.x - 3, c.z + 13, 'Rurik');
+    this.units.spawnSoldier('swordsman', c.x - 1, c.z + 14.5, 'Haldor');
+    this.units.spawnSoldier('spearman', c.x + 2.5, c.z + 13, 'Erland');
+    this.units.spawnSoldier('spearman', c.x + 4.5, c.z + 14.5, 'Vidar');
+  }
+
+  /** Toque: seleciona unidade; com unidade selecionada, indica destino ou recurso. */
+  private handleTap(ndc: THREE.Vector2) {
+    const cam = this.rts.camera;
+    const hit = this.units.pick(ndc, cam, cam.aspect);
+    if (hit) {
+      this.units.select(hit === this.units.selected ? null : hit);
+      return;
+    }
+    const sel = this.units.selected;
+    if (!sel) return;
+    const p = this.groundPick(ndc);
+    if (!p) return;
+    if (sel.kind === 'worker') {
+      const wk = sel as Worker;
+      // recurso tocado?
+      for (const d of this.deposits.deposits) {
+        if (d.center.distanceTo(p) < (d.kind === 'clay' ? 6 : 4.5) && !d.depleted) return wk.assign(d.kind, { deposit: d });
+      }
+      let bestT = null as null | ReturnType<typeof this.vegetation.trees.get>;
+      let bd = 2.5;
+      for (const t of this.vegetation.trees.values()) {
+        const tp = new THREE.Vector3().setFromMatrixPosition(t.matrix);
+        const d = Math.hypot(tp.x - p.x, tp.z - p.z);
+        if (d < bd && t.height > 5) {
+          bd = d;
+          bestT = t;
+        }
+      }
+      if (bestT) return wk.assign('wood', { tree: bestT });
+      if (this.castle.yardCenter.distanceTo(p) < 8 && wk.job) return;
+      wk.commandMove(p.x, p.z);
+    } else (sel as Soldier).commandMove(p.x, p.z);
+  }
+
+  /** Ponto do terreno sob o toque (marcha ao longo do raio). */
+  private groundPick(ndc: THREE.Vector2): THREE.Vector3 | null {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.rts.camera);
+    const o = ray.ray.origin, d = ray.ray.direction;
+    let prev = o.clone();
+    for (let t = 1; t < 600; t += 0.5) {
+      const p = o.clone().addScaledVector(d, t);
+      if (p.y <= this.world.heightAt(p.x, p.z)) {
+        for (let k = 0; k < 6; k++) {
+          const m = prev.clone().lerp(p, 0.5);
+          if (m.y <= this.world.heightAt(m.x, m.z)) p.copy(m);
+          else prev.copy(m);
+        }
+        return p;
+      }
+      prev = p;
+    }
+    return null;
+  }
+
   resize() {
     const r = this.renderer;
     if (!r) return;
@@ -139,6 +280,7 @@ export class Game {
       this.rts.camera.updateProjectionMatrix();
     }
     this.water?.setSize(w * pr, h * pr);
+    this.fx?.setViewportHeight(h * pr);
   }
 
   private tick() {
@@ -165,6 +307,16 @@ export class Game {
       this.vegetation.update();
     }
     this.lighting.update(this.rts.target, this.rts.viewExtent());
+    if (this.units) {
+      this.units.update(dt, cam);
+      this.work.update(dt);
+      this.fx.update(dt);
+      this.uiTimer += dt;
+      if (this.uiTimer > 0.25) {
+        this.uiTimer = 0;
+        this.ui.refresh(this.units.selected);
+      }
+    }
     const d = this.rts.distance;
     const fog = this.scene.fog as THREE.Fog;
     fog.near = d * 1.4 + 60;
@@ -181,6 +333,17 @@ export class Game {
       const i = this.renderer.info;
       return `qualidade: ${this.q.level}\ndraw calls: ${i.render.calls}\ntriângulos: ${(i.render.triangles / 1000).toFixed(0)}k\nzoom: ${this.rts.zoom.toFixed(2)}\nalvo: ${this.rts.target.x.toFixed(0)}, ${this.rts.target.z.toFixed(0)}`;
     });
+  }
+
+  /** Avança a simulação sem renderizar (testes automatizados). */
+  simulate(seconds: number, dt = 1 / 30) {
+    for (let t = 0; t < seconds; t += dt) {
+      this.elapsed += dt;
+      globalUniforms.uTime.value = this.elapsed;
+      this.units.update(dt, this.rts.camera);
+      this.work.update(dt);
+      this.fx.update(dt);
+    }
   }
 
   /** Utilitário para testes/screenshots automatizados. */

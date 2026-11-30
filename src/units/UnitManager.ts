@@ -1,0 +1,139 @@
+import * as THREE from 'three';
+import { Unit } from './Unit';
+import { Worker, Job } from './Worker';
+import { Soldier } from './Soldier';
+import { Avatar } from './Avatar';
+import type { CharacterAssets, CharacterVariant } from './CharacterAssets';
+import type { EquipmentMaterials } from './Equipment';
+import type { NavGrid } from '../game/NavGrid';
+import type { WorldMap } from '../world/WorldMap';
+import type { WorkContext } from './WorkContext';
+import { BALANCE } from '../config/balance';
+import { RNG } from '../utils/random';
+
+const _p = new THREE.Vector3();
+
+/** Cria, atualiza e seleciona as unidades; aplica separação entre elas. */
+export class UnitManager {
+  readonly group = new THREE.Group();
+  readonly units: Unit[] = [];
+  selected: Unit | null = null;
+  private ring: THREE.Mesh;
+  private rng = new RNG(4242);
+  onSelect?: (u: Unit | null) => void;
+
+  constructor(
+    private assets: CharacterAssets,
+    private eq: EquipmentMaterials,
+    private nav: NavGrid,
+    private world: WorldMap,
+    private ctx: WorkContext,
+    private kingdom: THREE.Color,
+  ) {
+    this.group.name = 'unidades';
+    const rg = new THREE.RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2);
+    this.ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xf2d27a, transparent: true, opacity: 0.9, depthWrite: false }));
+    this.ring.renderOrder = 5;
+    this.ring.visible = false;
+    this.group.add(this.ring);
+  }
+
+  private tints(v: CharacterVariant) {
+    const r = this.rng;
+    const skinK = r.range(0.92, 1.06);
+    const hairs = ['#ffffff', '#c9b8a6', '#8a7a70', '#f0d8b0', '#6f5a4a'];
+    const worker = ['#b9a98a', '#9aa08a', '#a9967a', '#8f9aa1', '#a68e78', '#b5ab90', '#8d8a6e'];
+    const secondary = ['#7a6a58', '#6d6658', '#5e5a55', '#7d705e', '#585e55'];
+    return {
+      skin: new THREE.Color(skinK, skinK * r.range(0.97, 1.0), skinK * r.range(0.95, 1.0)),
+      hair: new THREE.Color(r.pick(hairs)),
+      primary: v.startsWith('worker') ? new THREE.Color(r.pick(worker)) : this.kingdom.clone(),
+      secondary: v.startsWith('worker') ? new THREE.Color(r.pick(secondary)) : new THREE.Color(v === 'spearman' ? r.pick(['#c2ae8a', '#b39a72', '#a8946e']) : '#6a6258'),
+    };
+  }
+
+  spawnWorker(v: CharacterVariant, x: number, z: number, job: Job, name: string): Worker {
+    const av = new Avatar(this.assets, v, this.tints(v), this.eq);
+    const w = new Worker(av, this.nav, this.world, this.ctx);
+    w.name = name;
+    w.place(x, z, Math.PI);
+    this.group.add(av.root);
+    this.units.push(w);
+    w.assign(job);
+    return w;
+  }
+
+  spawnSoldier(kind: 'swordsman' | 'spearman', x: number, z: number, name: string): Soldier {
+    const av = new Avatar(this.assets, kind, this.tints(kind), this.eq);
+    const s = new Soldier(kind, av, this.nav, this.world);
+    s.name = name;
+    s.place(x, z, 0);
+    this.group.add(av.root);
+    this.units.push(s);
+    return s;
+  }
+
+  update(dt: number, camera: THREE.Camera) {
+    // separação: unidades em movimento desviam das demais
+    const R = BALANCE.unitRadius * 2.2;
+    for (const u of this.units) u.sep.set(0, 0);
+    for (let i = 0; i < this.units.length; i++)
+      for (let j = i + 1; j < this.units.length; j++) {
+        const a = this.units[i], b = this.units[j];
+        const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > R * R || d2 < 1e-6) continue;
+        const d = Math.sqrt(d2);
+        const push = ((R - d) / R) * 2.2;
+        const nx = dx / d, nz = dz / d;
+        const wa = a.anchored ? 0 : b.anchored ? 1 : 0.5;
+        const wb = b.anchored ? 0 : a.anchored ? 1 : 0.5;
+        a.sep.x += nx * push * wa * 2;
+        a.sep.y += nz * push * wa * 2;
+        b.sep.x -= nx * push * wb * 2;
+        b.sep.y -= nz * push * wb * 2;
+        // desvio lateral para quem está andando contra alguém parado
+        if (a.moving && !b.moving) {
+          a.sep.x += -nz * 0.6;
+          a.sep.y += nx * 0.6;
+        } else if (b.moving && !a.moving) {
+          b.sep.x += nz * 0.6;
+          b.sep.y -= nx * 0.6;
+        }
+      }
+    for (const u of this.units) {
+      u.update(dt);
+      const dist = _p.copy(u.pos).distanceTo((camera as THREE.PerspectiveCamera).position);
+      u.avatar.update(dt, dist);
+    }
+    if (this.selected) {
+      this.ring.visible = true;
+      this.ring.position.copy(this.selected.pos).setY(this.selected.pos.y + 0.06);
+    } else this.ring.visible = false;
+  }
+
+  /** Seleção por toque: unidade mais próxima na tela (tolerante ao dedo). */
+  pick(ndc: THREE.Vector2, camera: THREE.Camera, aspect: number): Unit | null {
+    let best: Unit | null = null;
+    let bd = 0.09;
+    for (const u of this.units) {
+      for (const h of [0.2, 0.9, 1.6]) {
+        _p.copy(u.pos).setY(u.pos.y + h).project(camera);
+        if (_p.z > 1) continue;
+        const d = Math.hypot((_p.x - ndc.x) * aspect, _p.y - ndc.y);
+        if (d < bd) {
+          bd = d;
+          best = u;
+        }
+      }
+    }
+    return best;
+  }
+
+  select(u: Unit | null) {
+    if (this.selected) this.selected.selected = false;
+    this.selected = u;
+    if (u) u.selected = true;
+    this.onSelect?.(u);
+  }
+}

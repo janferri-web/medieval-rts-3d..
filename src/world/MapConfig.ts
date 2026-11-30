@@ -35,3 +35,21 @@ export const OUTCROPS: { x: number; z: number; r: number }[] = [
   { x: -128, z: -40, r: 12 },
   { x: 140, z: 40, r: 14 },
 ];
+
+/** Castelo Real (centro do edifício; portão voltado para o sul, +Z). */
+export const CASTLE_SITE = { x: 30, z: 4 };
+
+/** Plataformas niveladas para edificações (retângulos em coordenadas de mundo). */
+export const BUILDING_PADS: { x0: number; x1: number; z0: number; z1: number; falloff: number; yard?: boolean }[] = [
+  { x0: CASTLE_SITE.x - 15, x1: CASTLE_SITE.x + 25, z0: CASTLE_SITE.z - 16, z1: CASTLE_SITE.z + 12, falloff: 9 },
+];
+
+/** Depósitos minerais naturais. */
+export const DEPOSITS: { kind: 'gold' | 'iron' | 'clay'; x: number; z: number; seed: number }[] = [
+  { kind: 'gold', x: -20, z: -28, seed: 11 },
+  { kind: 'gold', x: 58, z: 68, seed: 12 },
+  { kind: 'iron', x: -66, z: -18, seed: 21 },
+  { kind: 'iron', x: -12, z: -44, seed: 22 },
+  { kind: 'clay', x: 22, z: -27, seed: 31 },
+  { kind: 'clay', x: 68, z: -14, seed: 32 },
+];

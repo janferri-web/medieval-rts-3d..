@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { patchMaterial } from '../render/Materials';
+import { replaceChunk } from '../render/GlobalUniforms';
+
+const BASE = import.meta.env.BASE_URL;
+
+/** Variantes de personagens geradas por scripts/characters/build.ts. */
+export type CharacterVariant = 'worker_m_a' | 'worker_m_b' | 'worker_f_a' | 'worker_f_b' | 'swordsman' | 'spearman';
+export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman'];
+
+/** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
+export interface Tints {
+  skin: THREE.Color;
+  hair: THREE.Color;
+  primary: THREE.Color;
+  secondary: THREE.Color;
+}
+
+interface LoadedVariant {
+  scene: THREE.Object3D;
+  material: THREE.MeshStandardMaterial;
+}
+
+export interface CharacterInstance {
+  root: THREE.Object3D;
+  bones: Map<string, THREE.Bone>;
+  lods: THREE.SkinnedMesh[];
+  material: THREE.MeshStandardMaterial;
+  setLod(l: number): void;
+}
+
+/**
+ * Carrega e instancia personagens. Malha, esqueleto e texturas são compartilhados por variante;
+ * cada instância tem apenas um material próprio (tinturas individuais) que reutiliza o mesmo programa.
+ */
+export class CharacterAssets {
+  private variants = new Map<CharacterVariant, LoadedVariant>();
+
+  async load(list: CharacterVariant[], anisotropy: number, onProgress?: (p: number) => void) {
+    const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const tl = new THREE.TextureLoader();
+    let done = 0;
+    await Promise.all(
+      list.map(async (v) => {
+        const [gltf, alb, orm, nrm] = await Promise.all([
+          gl.loadAsync(`${BASE}characters/${v}.glb`),
+          tl.loadAsync(`${BASE}characters/${v}_albedo.webp`),
+          tl.loadAsync(`${BASE}characters/${v}_orm.webp`),
+          tl.loadAsync(`${BASE}characters/${v}_normal.webp`),
+        ]);
+        for (const t of [alb, orm, nrm]) {
+          t.flipY = false;
+          t.anisotropy = anisotropy;
+          t.needsUpdate = true;
+        }
+        alb.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.MeshStandardMaterial({
+          map: alb,
+          normalMap: nrm,
+          normalScale: new THREE.Vector2(1, -1),
+          roughnessMap: orm,
+          metalnessMap: orm,
+          roughness: 1,
+          metalness: 1,
+        });
+        this.variants.set(v, { scene: gltf.scene, material: mat });
+        onProgress?.(++done / list.length);
+      }),
+    );
+  }
+
+  instantiate(v: CharacterVariant, tints: Tints): CharacterInstance {
+    const src = this.variants.get(v);
+    if (!src) throw new Error('variante não carregada: ' + v);
+    const root = SkeletonUtils.clone(src.scene);
+    const material = createCharacterMaterial(src.material, tints);
+    const bones = new Map<string, THREE.Bone>();
+    const lods: THREE.SkinnedMesh[] = [];
+    root.traverse((o) => {
+      if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone);
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) {
+        const m = o as THREE.SkinnedMesh;
+        m.material = material;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        lods[+m.name.replace(/\D/g, '') || 0] = m;
+      }
+    });
+    lods.forEach((m, i) => (m.visible = i === 0));
+    let cur = 0;
+    return {
+      root,
+      bones,
+      lods,
+      material,
+      setLod(l: number) {
+        if (l === cur) return;
+        lods[cur].visible = false;
+        lods[l].visible = true;
+        cur = l;
+      },
+    };
+  }
+}
+
+/** Material do personagem: PBR + tintura por classe (pele, cabelo, roupas) + sombras de nuvens. */
+export function createCharacterMaterial(base: THREE.MeshStandardMaterial, t: Tints): THREE.MeshStandardMaterial {
+  const mat = base.clone();
+  const tints = { value: [t.skin, t.hair, t.primary, t.secondary, new THREE.Color(1, 1, 1)] };
+  patchMaterial(mat, {}, (shader) => {
+    shader.uniforms.uTints = tints;
+    shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 uTints[5];');
+    shader.fragmentShader = replaceChunk(
+      shader.fragmentShader,
+      '#include <color_fragment>',
+      `#include <color_fragment>
+{
+  float cls = texture2D(roughnessMap, vRoughnessMapUv).r * 4.0 + 0.5;
+  int ci = int(cls);
+  vec3 tint = ci == 0 ? uTints[0] : ci == 1 ? uTints[1] : ci == 2 ? uTints[2] : ci == 3 ? uTints[3] : uTints[4];
+  diffuseColor.rgb *= tint;
+}`,
+    );
+  });
+  mat.customProgramCacheKey = () => 'character-v1';
+  return mat;
+}

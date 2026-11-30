@@ -4,8 +4,11 @@ Jogo de estratégia medieval em tempo real, 3D, inspirado visualmente em *Age of
 Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolvimento: versão web (Vite).
 
 ## Regras de escopo
-- O desenvolvimento é **progressivo e aprovado por etapas**. Etapa atual: **1 — mapa, ambiente, câmera e desempenho**.
-- **Não** implementar personagens, construções, coleta, combate, IA ou pathfinding antes da aprovação explícita do mapa.
+- O desenvolvimento é **progressivo e aprovado por etapas**.
+  - Etapa 1 (aprovada): mapa, ambiente, câmera e desempenho.
+  - Etapa 2 (atual, aguardando aprovação): personagens, animações, extração/transporte de madeira, ouro, ferro e argila, Castelo Real, guerreiros (demonstração de animações).
+- **Não** avançar para outros edifícios, agricultura, pesca, cavalaria, guerra/IA inimiga ou novas regiões sem aprovação explícita.
+- Preservar a qualidade do mapa aprovado (vegetação, terreno, lago, iluminação, câmera) — não reconstruí-lo.
 - Não gerar APK sem pedido explícito. Não executar `npx cap add android` sem pedido.
 - Não reutilizar assets proprietários (Age of Empires ou outros). Somente assets próprios/procedurais ou com licença compatível (CC0 etc.), registrando a origem em `docs/ASSETS.md`.
 
@@ -16,13 +19,33 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - Cores naturais, sem saturação exagerada; sem filtros cinematográficos que prejudiquem a leitura do jogo.
 - Não "resolver" nitidez com sharpening: corrigir na fonte (mipmaps, anisotropia, resolução, alpha coverage).
 
+## Personagens (diretrizes permanentes)
+- Humanos são malhas integradas com rig e skinning, derivadas da malha base **MakeHuman hm08 (CC0)** via `scripts/characters/` — nunca bonecos geométricos, LEGO, manequins ou robôs.
+- Roupas = deslocamento da própria malha + geometria extra (saias/barra) com pesos coerentes; textura pintada no layout UV do MakeHuman (rosto, lábios, sobrancelhas, olhos, barba, tecidos, couro, malha metálica).
+- Variação individual por tintura de classes (pele, cabelo, roupa primária/secundária) no material — não duplicar texturas.
+- Esqueleto de jogo com 52 ossos + pontos de fixação (`grip_L/R`, `carryShoulder`, `back`, `hipLeft`). Nomes com `_L/_R` (o GLTFLoader remove pontos).
+- Animações são **autorais e procedurais** (`src/anim/`): poses de alto nível com IK de pernas (pés plantados, sem deslizar) e de braços; clipes amostrados por esqueleto e compartilhados por todas as instâncias da variante.
+- A cadência dos passos sempre casa com a velocidade real (`clip.userData.speed`); nunca mover um personagem sem animação de locomoção correspondente.
+- Ferramentas de duas mãos são posicionadas a cada frame pela reta entre `grip_R` e `grip_L` (contato exato com as mãos). Cada atividade tem clipe e ferramenta próprios (machado, picareta, pá) — não reutilizar o golpe de machado para mineração/escavação.
+- Eventos de clipe (`impact`, `grab`, `release`, `toss`...) sincronizam partículas, extração e entrega.
+
+## Economia e trabalho
+- Recursos só contam após **entrega física** na área de recebimento do castelo (pilhas visíveis crescem).
+- Valores de balanceamento ficam em `src/config/balance.ts` (capacidade, quantidades, golpes por carga, velocidades).
+- Trabalhadores: máquina de estados em `src/units/Worker.ts`; navegação A* em `src/game/NavGrid.ts` (grade de 1 m sobre `WorldMap`); reservas de árvores/vagas de trabalho evitam sobreposição.
+- Nada pode "teleportar": madeira e minério são visíveis do corte/extração até o depósito.
+
 ## Stack e comandos
 - Three.js (WebGL2) + TypeScript (strict) + Vite. Capacitor configurado em `capacitor.config.ts` (webDir `dist`).
 - `npm run dev` — servidor de desenvolvimento (acessível na rede local, `--host`).
 - `npm run build` — typecheck + build de produção em `dist/` (base relativa `./`).
 - `npm run textures` — regenera todas as texturas procedurais em `public/textures/` (determinístico).
   Parcial: `npx tsx scripts/textures/generate.ts terrain rock` / `foliage` / `bark` / `water` / `noise`.
-- `npm run screenshots -- <url> <pasta> <low|medium|high>` — capturas nos 3 níveis de zoom + log do console (Playwright).
+- `npm run screenshots -- <url> <pasta> <low|medium|high>` — capturas nos 3 níveis de zoom + log do console (Playwright). `SIM=<s>` avança a simulação antes das capturas.
+- `npx tsx scripts/characters/fetch.ts` — baixa os assets CC0 do MakeHuman para `.cache/` (não versionado).
+- `npx tsx scripts/characters/build.ts [variante]` — gera `public/characters/*.glb` (rig + 3 LODs, compressão meshopt) e texturas.
+- `npm run artifact` — build + página de publicação web (`dist/artifact.html`).
+- Visualizador de personagens/animações (dev): `/tools/viewer.html?v=worker_m_a&anim=chop&t=0.5&tool=axe`.
 
 ## Arquitetura (src/)
 - `core/` — `Game` (loop e orquestração), `Quality` (perfis baixa/média/alta — **todo orçamento gráfico vem daqui**), `Assets` (carregamento; texture arrays decodificadas sem pré-multiplicação).
@@ -30,7 +53,12 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - `render/` — terreno, água, céu, iluminação, materiais (`patchMaterial`: vento, fade, sombras de nuvens), `InstancedLayer` + `ChunkGrid` (culling por chunk, LOD, buffers incrementais).
 - `vegetation/` — geradores procedurais (árvores com 3 LODs, plantas, rochas, troncos) e distribuição (`VegetationSystem`).
 - `camera/`, `input/` — câmera RTS (3 níveis de zoom, pinça ancorada, limites) e entrada unificada toque/mouse/teclado.
-- `ui/` — HUD mínimo, tela de carregamento.
+- `ui/` — HUD mínimo, barra de recursos, painel da unidade, tela de carregamento.
+- `anim/` — `Rig` (referenciais de repouso), `Pose` (solver de pose com IK), `ClipLibrary` (trabalho/locomoção), `MilitaryClips`, `ClipBuilder`.
+- `units/` — `CharacterAssets`, `Avatar` (malha+mixer+equipamentos+eventos), `Unit`, `Worker`, `Soldier`, `UnitManager`, `WorkContext`, `Equipment`.
+- `buildings/` — `Castle` (Castelo Real + área de recebimento) e `GeoKit` (geometria arquitetônica com UV métrica).
+- `resources/` — `Deposits` (ouro, ferro, argila), `FallingTree` (derrubada e divisão do tronco).
+- `game/` — `Economy`, `NavGrid`. `fx/` — `Particles`. `config/` — `balance`.
 - `scripts/textures/` — geração offline (Node + sharp) das texturas.
 
 ## Convenções
@@ -44,7 +72,8 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 
 ## Desempenho (metas)
 - 60 FPS em aparelhos potentes; ≥ 30 FPS estáveis em intermediários (validar em hardware real).
-- Orçamento de referência: < 150 draw calls; triângulos dependem do zoom (ver HUD → toque no FPS).
+- Orçamento de referência: < 150 draw calls no perfil médio; triângulos dependem do zoom (ver HUD → toque no FPS).
+- Personagens: LOD por distância (12,8k / 4k / 1,4k triângulos), animação a 30/15 Hz para distantes, equipamentos sem sombra fora do LOD0.
 - Vegetação rasteira não projeta sombra (exceto samambaias/arbustos). Sombras ajustadas à área visível.
 - Não sacrificar a qualidade dos objetos próximos da câmera; reduzir primeiro o que está distante.
 

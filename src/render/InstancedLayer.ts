@@ -98,12 +98,22 @@ export class InstancedLayer {
     this.group.name = name;
   }
 
-  add(m: THREE.Matrix4, color?: THREE.Color) {
+  /** Adiciona uma instância; retorna seu identificador (ordem de inserção). */
+  add(m: THREE.Matrix4, color?: THREE.Color): number {
     const e = m.elements;
     for (let i = 0; i < 16; i++) this.matrices.push(e[i]);
     if (this.opts.useColor) this.colors.push(color?.r ?? 1, color?.g ?? 1, color?.b ?? 1);
     this.chunkOf.push(this.grid.chunkIndex(e[12], e[14]));
-    this.count++;
+    return this.count++;
+  }
+
+  private sortedIndex!: Int32Array;
+  /** Remove visualmente uma instância (ex.: árvore derrubada). */
+  hide(id: number) {
+    const k = this.sortedIndex[id];
+    this.sortedM.fill(0, k * 16, k * 16 + 16);
+    this.lastSignature = -1;
+    this.lastVersion = -1;
   }
 
   /** Ordena instâncias por chunk e cria as malhas. Chamar após adicionar todas as instâncias. */
@@ -121,10 +131,12 @@ export class InstancedLayer {
     const fill = new Int32Array(nChunks);
     this.sortedM = new Float32Array(n * 16);
     this.sortedC = new Float32Array(n * 3);
+    this.sortedIndex = new Int32Array(n);
     // embaralhamento determinístico dentro do chunk já vem da ordem de geração aleatória
     for (let i = 0; i < n; i++) {
       const c = this.chunkOf[i];
       const dst = this.chunkStart[c] + fill[c]++;
+      this.sortedIndex[i] = dst;
       for (let k = 0; k < 16; k++) this.sortedM[dst * 16 + k] = this.matrices[i * 16 + k];
       if (this.opts.useColor) for (let k = 0; k < 3; k++) this.sortedC[dst * 3 + k] = this.colors[i * 3 + k];
     }
@@ -166,6 +178,7 @@ export class InstancedLayer {
     if (this.count === 0) return 0;
     const g = this.grid;
     if (g.version === this.lastVersion) return -1;
+    const forced = this.lastVersion === -1;
     this.lastVersion = g.version;
     const nChunks = g.n * g.n;
     const nL = this.lods.length;
@@ -184,7 +197,7 @@ export class InstancedLayer {
       lodOf[c] = l;
       if (l >= 0) sig = (Math.imul(sig, 31) + c * 4 + l + 1) | 0;
     }
-    if (sig === this.lastSignature) return -1;
+    if (sig === this.lastSignature && !forced) return -1;
     this.lastSignature = sig;
     let total = 0;
     for (let l = 0; l < nL; l++) {

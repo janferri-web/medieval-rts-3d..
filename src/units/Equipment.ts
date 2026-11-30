@@ -1,0 +1,413 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { patchMaterial } from '../render/Materials';
+
+/**
+ * Ferramentas, armas, elmos e cargas — geometria procedural com materiais compartilhados.
+ * Convenção: o cabo/empunhadura fica ao longo de +Y, com a origem na posição da mão principal.
+ */
+export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard';
+
+function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  draw(ctx, size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+/** Materiais compartilhados (criados uma vez). */
+export class EquipmentMaterials {
+  readonly wood: THREE.MeshStandardMaterial;
+  readonly darkWood: THREE.MeshStandardMaterial;
+  readonly iron: THREE.MeshStandardMaterial;
+  readonly steel: THREE.MeshStandardMaterial;
+  readonly leather: THREE.MeshStandardMaterial;
+  readonly wicker: THREE.MeshStandardMaterial;
+  readonly shieldPaint: THREE.MeshStandardMaterial;
+  readonly bark: THREE.MeshStandardMaterial;
+
+  constructor(barkMap: THREE.Texture, barkNormal: THREE.Texture, kingdom: THREE.Color) {
+    const woodTex = canvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#8a6a48';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 90; i++) {
+        const x = rnd() * s;
+        ctx.strokeStyle = `rgba(${60 + rnd() * 40},${40 + rnd() * 25},${20 + rnd() * 15},${0.25 + rnd() * 0.35})`;
+        ctx.lineWidth = 0.6 + rnd() * 2;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.bezierCurveTo(x + rnd() * 8 - 4, s * 0.33, x + rnd() * 8 - 4, s * 0.66, x, s);
+        ctx.stroke();
+      }
+    });
+    const metalTex = canvasTex(128, (ctx, s) => {
+      ctx.fillStyle = '#7d7d7f';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = `rgba(${rnd() < 0.15 ? '110,70,40' : '40,40,42'},${rnd() * 0.25})`;
+        ctx.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 6, 1 + rnd() * 2);
+      }
+    });
+    const wickerTex = canvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#6e5634';
+      ctx.fillRect(0, 0, s, s);
+      const rows = 16;
+      for (let r = 0; r < rows; r++)
+        for (let k = 0; k < 16; k++) {
+          const x = (k + (r % 2) * 0.5) * (s / 16);
+          const y = r * (s / rows);
+          const g = ctx.createLinearGradient(x, y, x, y + s / rows);
+          g.addColorStop(0, '#5a4325');
+          g.addColorStop(0.5, '#b08f5c');
+          g.addColorStop(1, '#5a4325');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(x + s / 32, y + s / rows / 2, s / 34, s / rows / 2.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    });
+    const shieldTex = canvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#' + kingdom.getHexString();
+      ctx.fillRect(0, 0, s, s);
+      // emblema: pinheiro dourado
+      ctx.fillStyle = '#c29a45';
+      const cx = s / 2;
+      for (let t = 0; t < 4; t++) {
+        const top = s * (0.18 + t * 0.14);
+        const w = s * (0.12 + t * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(cx, top);
+        ctx.lineTo(cx - w, top + s * 0.18);
+        ctx.lineTo(cx + w, top + s * 0.18);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillRect(cx - s * 0.03, s * 0.76, s * 0.06, s * 0.1);
+      // desgaste
+      for (let i = 0; i < 300; i++) {
+        ctx.fillStyle = `rgba(30,25,20,${rnd() * 0.18})`;
+        ctx.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 4, 1 + rnd() * 3);
+      }
+    });
+    const mk = (o: THREE.MeshStandardMaterialParameters) => patchMaterial(new THREE.MeshStandardMaterial(o), {}) as THREE.MeshStandardMaterial;
+    this.wood = mk({ map: woodTex, roughness: 0.75, color: 0xffffff });
+    this.darkWood = mk({ map: woodTex, roughness: 0.8, color: 0x8a7a6a });
+    this.iron = mk({ map: metalTex, roughness: 0.55, metalness: 0.6, color: 0xb4b4b6 });
+    this.steel = mk({ map: metalTex, roughness: 0.35, metalness: 0.75, color: 0xdadade });
+    this.leather = mk({ color: 0x4a3324, roughness: 0.65 });
+    this.wicker = mk({ map: wickerTex, roughness: 0.9 });
+    this.shieldPaint = mk({ map: shieldTex, roughness: 0.7 });
+    this.bark = mk({ map: barkMap, normalMap: barkNormal, roughness: 0.92 });
+    this.bark.map = barkMap.clone();
+    this.bark.map.repeat.set(0.5, 1);
+    this.bark.map.needsUpdate = true;
+    // atlas único: [cor] e [rugosidade(G)/metal(B)] por região
+    const A = 1024;
+    const regions: [THREE.MeshStandardMaterial, [number, number, number, number], number, number][] = [
+      [this.wood, [0, 0, 0.5, 0.5], 0.75, 0],
+      [this.darkWood, [0, 0.5, 0.25, 0.75], 0.8, 0],
+      [this.iron, [0.5, 0, 1, 0.25], 0.55, 0.6],
+      [this.steel, [0.5, 0.25, 1, 0.5], 0.35, 0.75],
+      [this.leather, [0.25, 0.5, 0.5, 0.75], 0.65, 0],
+      [this.wicker, [0, 0.75, 0.25, 1], 0.9, 0],
+      [this.shieldPaint, [0.5, 0.5, 1, 1], 0.7, 0],
+      [this.bark, [0.25, 0.75, 0.5, 1], 0.92, 0],
+    ];
+    const col = document.createElement('canvas');
+    col.width = col.height = A;
+    const cx = col.getContext('2d')!;
+    const orm = document.createElement('canvas');
+    orm.width = orm.height = A;
+    const ox = orm.getContext('2d')!;
+    for (const [mat, r, rough, metal] of regions) {
+      const x = r[0] * A, y = (1 - r[3]) * A, w = (r[2] - r[0]) * A, h = (r[3] - r[1]) * A;
+      const img = mat.map?.image as CanvasImageSource | undefined;
+      const tint = mat.color;
+      const iw = (img as HTMLImageElement | undefined)?.width ?? 0;
+      if (img && iw && mat === this.bark) cx.drawImage(img, 0, 0, iw / 2, (img as HTMLImageElement).height, x, y, w, h);
+      else if (img && iw) cx.drawImage(img, x, y, w, h);
+      else {
+        cx.fillStyle = '#ffffff';
+        cx.fillRect(x, y, w, h);
+      }
+      cx.globalCompositeOperation = 'multiply';
+      cx.fillStyle = '#' + tint.getHexString();
+      cx.fillRect(x, y, w, h);
+      cx.globalCompositeOperation = 'source-over';
+      ox.fillStyle = `rgb(0,${Math.round(rough * 255)},${Math.round(metal * 255)})`;
+      ox.fillRect(x, y, w, h);
+      this.regions.set(mat, r);
+    }
+    const ct = new THREE.CanvasTexture(col);
+    ct.colorSpace = THREE.SRGBColorSpace;
+    ct.anisotropy = 4;
+    const ot = new THREE.CanvasTexture(orm);
+    this.atlas = mk({ map: ct, roughnessMap: ot, metalnessMap: ot, roughness: 1, metalness: 1 });
+    this.atlas.side = THREE.DoubleSide;
+  }
+  readonly atlas: THREE.MeshStandardMaterial;
+  private regions = new Map<THREE.Material, [number, number, number, number]>();
+  regionOf(mat: THREE.Material): [number, number, number, number] {
+    return this.regions.get(mat) ?? [0.5, 0, 1, 0.25];
+  }
+}
+
+/** Grupo com várias malhas (um material por parte) — consolidado depois em uma malha só. */
+function group(parts: [THREE.BufferGeometry, THREE.Material][]): THREE.Group {
+  const g = new THREE.Group();
+  for (const [geo, mat] of parts) {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+
+/**
+ * Consolida as partes de um equipamento em UMA malha com o material de atlas compartilhado
+ * (1 draw call por ferramenta). Cada parte tem suas UVs remapeadas para a região do seu material.
+ */
+function consolidate(g: THREE.Group, m: EquipmentMaterials): THREE.Group {
+  const geos: THREE.BufferGeometry[] = [];
+  g.updateMatrixWorld(true);
+  g.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    let geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    geo.applyMatrix4(mesh.matrixWorld);
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+    if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+    const region = m.regionOf(mesh.material as THREE.Material);
+    const n = geo.getAttribute('position').count;
+    const src = geo.getAttribute('uv') as THREE.BufferAttribute | undefined;
+    let u0 = 0, u1 = 1, v0 = 0, v1 = 1;
+    if (src) {
+      u0 = v0 = 1e9;
+      u1 = v1 = -1e9;
+      for (let i = 0; i < n; i++) {
+        u0 = Math.min(u0, src.getX(i));
+        u1 = Math.max(u1, src.getX(i));
+        v0 = Math.min(v0, src.getY(i));
+        v1 = Math.max(v1, src.getY(i));
+      }
+    }
+    const uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const su = src ? (src.getX(i) - u0) / Math.max(1e-6, u1 - u0) : 0.5;
+      const sv = src ? (src.getY(i) - v0) / Math.max(1e-6, v1 - v0) : 0.5;
+      uv[i * 2] = region[0] + (region[2] - region[0]) * (0.02 + su * 0.96);
+      uv[i * 2 + 1] = region[1] + (region[3] - region[1]) * (0.02 + sv * 0.96);
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geos.push(geo);
+  });
+  const merged = mergeGeometries(geos)!;
+  const out = new THREE.Group();
+  const mesh = new THREE.Mesh(merged, m.atlas);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  out.add(mesh);
+  return out;
+}
+
+const cyl = (r0: number, r1: number, h: number, seg = 8, y = h / 2) => new THREE.CylinderGeometry(r1, r0, h, seg).translate(0, y, 0);
+
+function axeHead(): THREE.BufferGeometry {
+  // lâmina em forma de cunha com fio curvo
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.025, 0.035);
+  sh.lineTo(0.05, 0.03);
+  sh.quadraticCurveTo(0.13, 0.075, 0.15, 0.08);
+  sh.quadraticCurveTo(0.165, 0, 0.15, -0.085);
+  sh.quadraticCurveTo(0.12, -0.06, 0.05, -0.03);
+  sh.lineTo(-0.025, -0.035);
+  sh.lineTo(-0.045, 0);
+  sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.004, bevelSegments: 1 });
+  g.translate(0, 0, -0.011);
+  // afina o fio
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const k = THREE.MathUtils.clamp((x - 0.02) / 0.13, 0, 1);
+    p.setZ(i, p.getZ(i) * (1 - 0.85 * k));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Cria a malha de um equipamento. Cabos ao longo de +Y, origem na mão principal. */
+export function createTool(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
+  return consolidate(createToolParts(kind, m), m);
+}
+
+function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
+  switch (kind) {
+    case 'axe': {
+      const handle = cyl(0.016, 0.013, 0.82, 8, 0.82 / 2 - 0.12);
+      const head = axeHead().translate(0, 0.66, 0);
+      return group([[handle, m.wood], [head, m.iron]]);
+    }
+    case 'pickaxe': {
+      const handle = cyl(0.018, 0.015, 0.9, 8, 0.9 / 2 - 0.14);
+      // cabeça curva: duas pontas
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.27, 0.68, 0), new THREE.Vector3(0, 0.79, 0), new THREE.Vector3(0.27, 0.68, 0));
+      const head = new THREE.TubeGeometry(curve, 12, 0.017, 6);
+      const p = head.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i);
+        const k = 1 - Math.min(1, Math.abs(x) / 0.27) * 0.85;
+        p.setY(i, 0.74 + (p.getY(i) - 0.74) * 1);
+        p.setZ(i, p.getZ(i) * k);
+      }
+      head.computeVertexNormals();
+      const eye = new THREE.BoxGeometry(0.05, 0.06, 0.045).translate(0, 0.76, 0);
+      return group([[handle, m.wood], [mergeGeometries([head, eye.toNonIndexed().deleteAttribute('uv') as THREE.BufferGeometry].map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => { g.deleteAttribute('uv'); return g; }))!, m.iron]]);
+    }
+    case 'shovel': {
+      const handle = cyl(0.016, 0.015, 1.05, 8, 0.4);
+      const grip = new THREE.BoxGeometry(0.12, 0.025, 0.025).translate(0, 0.93, 0);
+      // lâmina côncava de madeira com borda de ferro
+      const blade = new THREE.PlaneGeometry(0.2, 0.26, 4, 4);
+      const p = blade.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i);
+        p.setZ(i, x * x * 1.4 + (y < -0.1 ? 0.0 : 0));
+        if (y < -0.12) p.setX(i, x * 0.85);
+      }
+      blade.computeVertexNormals();
+      blade.translate(0, -0.25, 0.01);
+      const edge = cyl(0.006, 0.006, 0.18, 6, 0).rotateZ(Math.PI / 2).translate(0, -0.38, 0.02);
+      const bladeMesh = new THREE.Mesh(blade, m.iron);
+      const g = group([[handle, m.wood], [grip, m.wood], [edge, m.iron]]);
+      bladeMesh.material = m.iron;
+      (bladeMesh.material as THREE.Material).side = THREE.DoubleSide;
+      bladeMesh.castShadow = true;
+      g.add(bladeMesh);
+      return g;
+    }
+    case 'sword': {
+      // lâmina ao longo de +Y a partir da guarda
+      const blade = new THREE.BoxGeometry(0.045, 0.82, 0.008, 1, 8, 1);
+      const p = blade.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        const k = THREE.MathUtils.smoothstep(y, 0.25, 0.41);
+        p.setX(i, p.getX(i) * (1 - k * 0.95));
+      }
+      blade.computeVertexNormals();
+      blade.translate(0, 0.08 + 0.41, 0);
+      const guard = new THREE.BoxGeometry(0.2, 0.025, 0.03).translate(0, 0.065, 0);
+      const grip = cyl(0.014, 0.014, 0.12, 8, 0);
+      const pommel = new THREE.SphereGeometry(0.026, 10, 8).translate(0, -0.075, 0);
+      return group([[blade, m.steel], [guard, m.iron], [grip, m.leather], [pommel, m.iron]]);
+    }
+    case 'spear': {
+      const shaft = cyl(0.017, 0.015, 2.6, 8, 0.9);
+      const tip = new THREE.ConeGeometry(0.028, 0.26, 4).scale(1, 1, 0.35).translate(0, 2.2 + 0.13, 0);
+      const socket = cyl(0.02, 0.018, 0.1, 8, 2.17);
+      const butt = cyl(0.019, 0.019, 0.05, 8, -0.38);
+      return group([[shaft, m.wood], [tip, m.steel], [socket, m.iron], [butt, m.iron]]);
+    }
+    case 'shield': {
+      // escudo heráldico (heater) levemente curvo; frente em +Z
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.27, 0.3);
+      sh.lineTo(0.27, 0.3);
+      sh.lineTo(0.27, 0.05);
+      sh.quadraticCurveTo(0.25, -0.28, 0, -0.42);
+      sh.quadraticCurveTo(-0.25, -0.28, -0.27, 0.05);
+      sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 1, curveSegments: 10 });
+      const p = g.getAttribute('position') as THREE.BufferAttribute;
+      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i);
+        p.setZ(i, p.getZ(i) - x * x * 0.6);
+        uv.setXY(i, (x + 0.27) / 0.54, (p.getY(i) + 0.42) / 0.72);
+      }
+      g.computeVertexNormals();
+      const rim = new THREE.TorusGeometry(0.01, 0.006, 4, 4).scale(0, 0, 0);
+      return group([[g, m.shieldPaint], [rim, m.iron]]);
+    }
+    case 'helmetNasal': {
+      const dome = new THREE.SphereGeometry(0.118, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(1, 1.08, 1.12);
+      const p = dome.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.08) p.setY(i, p.getY(i) + (p.getY(i) - 0.08) * 0.5);
+      dome.computeVertexNormals();
+      const band = cyl(0.122, 0.12, 0.03, 18, 0.005).scale(1, 1, 1.12);
+      const nasal = new THREE.BoxGeometry(0.02, 0.085, 0.01).translate(0, -0.03, 0.134);
+      return group([[dome, m.steel], [band, m.iron], [nasal, m.iron]]);
+    }
+    case 'helmetKettle': {
+      const dome = new THREE.SphereGeometry(0.118, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, 1.0, 1.1);
+      const brim = new THREE.CylinderGeometry(0.2, 0.235, 0.035, 22, 1, true).translate(0, -0.005, 0).scale(1, 1, 1.05);
+      (brim as THREE.BufferGeometry).computeVertexNormals();
+      const band = cyl(0.12, 0.12, 0.025, 18, 0.0).scale(1, 1, 1.1);
+      const ridge = new THREE.BoxGeometry(0.012, 0.05, 0.24).translate(0, 0.11, 0);
+      const g = group([[dome, m.iron], [brim, m.iron], [band, m.iron], [ridge, m.iron]]);
+      (g.children[1] as THREE.Mesh).material = m.iron;
+      return g;
+    }
+    case 'basket': {
+      // cesto de vime com duas alças laterais; origem no centro da boca
+      const body = new THREE.CylinderGeometry(0.2, 0.15, 0.24, 18, 1, true).translate(0, -0.12, 0);
+      const bottom = new THREE.CircleGeometry(0.15, 18).rotateX(Math.PI / 2).translate(0, -0.24, 0);
+      const rim = new THREE.TorusGeometry(0.2, 0.012, 6, 24).rotateX(Math.PI / 2);
+      const g = group([[body, m.wicker], [bottom, m.wicker], [rim, m.darkWood]]);
+      (g.children[0] as THREE.Mesh).material = m.wicker;
+      ((g.children[0] as THREE.Mesh).material as THREE.Material).side = THREE.DoubleSide;
+      return g;
+    }
+    case 'bucket': {
+      const body = new THREE.CylinderGeometry(0.15, 0.125, 0.26, 14, 1, true).translate(0, -0.13, 0);
+      const bottom = new THREE.CircleGeometry(0.125, 14).rotateX(Math.PI / 2).translate(0, -0.26, 0);
+      const hoops = [0.03, 0.2].map((y) => new THREE.TorusGeometry(0.145 - y * 0.08, 0.006, 4, 20).rotateX(Math.PI / 2).translate(0, -y, 0));
+      const g = group([[body, m.wood], [bottom, m.wood], ...hoops.map((h) => [h, m.iron] as [THREE.BufferGeometry, THREE.Material])]);
+      ((g.children[0] as THREE.Mesh).material as THREE.Material).side = THREE.DoubleSide;
+      return g;
+    }
+    case 'logs': {
+      // feixe de 3 toras curtas (carga do ombro), ao longo de X
+      const g = new THREE.Group();
+      const offs: [number, number, number, number][] = [
+        [0, 0, 0, 0.075],
+        [0.02, 0.075, 0.06, 0.065],
+        [-0.03, 0.07, -0.07, 0.06],
+      ];
+      for (const [x, y, z, r] of offs) {
+        const l = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, 1.25, 9).rotateZ(Math.PI / 2).translate(x, y, z), m.bark);
+        l.castShadow = true;
+        g.add(l);
+      }
+      return g;
+    }
+    case 'scabbard': {
+      const s = cyl(0.022, 0.016, 0.82, 8, -0.41).scale(1, 1, 0.5);
+      return group([[s, m.leather]]);
+    }
+  }
+}
+
+/** Pedaços de minério / argila para o cesto e para efeitos (instanciados). */
+export function lumpGeometry(seedN: number): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(0.045, 1);
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  let s = seedN * 9973 + 1;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.7 + r() * 0.5;
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.8, p.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}

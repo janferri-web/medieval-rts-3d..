@@ -1,9 +1,10 @@
-# Medieval RTS 3D — Etapa 1: Mapa "Alasca · Verão"
+# Medieval RTS 3D — Etapa 2: Personagens, trabalho e Castelo Real
 
 Jogo de estratégia medieval em tempo real, 3D, para Android (landscape), com versão web durante o desenvolvimento.
 Stack: **Three.js + TypeScript + Vite**, preparado para **Capacitor**.
 
-Esta etapa contém **somente** o cenário natural, a câmera RTS e o sistema de desempenho — sem unidades, construções ou mecânicas.
+- **Etapa 1 (aprovada):** mapa natural do Alasca no verão, câmera RTS, desempenho.
+- **Etapa 2:** personagens humanos (trabalhadores, trabalhadoras, espadachins, lanceiros) com rig e animações, ciclo completo de extração e transporte de madeira, ouro, ferro e argila, Castelo Real com área de recebimento, economia e demonstração das animações militares.
 
 ## Executar
 
@@ -17,6 +18,13 @@ npm run preview      # serve o build em http://localhost:4173
 **Testar no celular (rede local):** rode `npm run dev`, veja a linha `Network: http://192.168.x.x:5173/` e abra esse endereço no navegador do Android (mesma rede Wi-Fi). Gire para horizontal; o botão ⛶ ativa a tela cheia.
 
 Qualidade gráfica: botões **Baixa / Média / Alta** no canto superior direito (salvo no aparelho) ou `?q=low|medium|high` na URL. Toque no contador de FPS para ver draw calls e triângulos.
+
+## Jogabilidade (etapa 2)
+
+- 8 trabalhadores iniciam sozinhos: 2 lenhadores, 2 no ouro, 2 no ferro, 2 na argila. A barra no topo mostra os recursos **entregues** no castelo.
+- **Tocar em um personagem** seleciona (anel dourado + painel com estado). Tocar de novo desmarca.
+- Trabalhador selecionado: tocar numa **árvore** ou **depósito** atribui a tarefa; tocar no chão move.
+- Guerreiro selecionado: tocar no chão move (corre se for longe); o painel tem botões de demonstração (sacar, golpes, escudo/defesa, estocada, impacto, recuar, queda, levantar).
 
 ## Controles
 
