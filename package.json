@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "textures": "tsx scripts/textures/generate.ts",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "artifact": "npm run build && node scripts/artifact-page.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^9.0.0",
