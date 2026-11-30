@@ -1,0 +1,29 @@
+{
+  "name": "medieval-rts-3d",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Jogo de estratégia medieval 3D em tempo real (Three.js + TypeScript + Vite, Android via Capacitor).",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "textures": "tsx scripts/textures/generate.ts",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.0.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "@types/three": "0.187.0",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.0"
+  }
+}

@@ -1,0 +1,260 @@
+import * as THREE from 'three';
+import type { GameTextures } from '../core/Assets';
+import type { QualitySettings } from '../core/Quality';
+import { CLOUD_SHADOW_APPLY, CLOUD_SHADOW_GLSL, WIND_GLSL, globalUniforms, replaceChunk } from './GlobalUniforms';
+import { SUN_DIRECTION } from './Sky';
+
+export interface PatchOptions {
+  wind?: boolean;
+  /** Fade por distância (encolhe a instância) — vegetação rasteira. [início, fim] em metros. */
+  fade?: [number, number];
+  cloudShadow?: boolean;
+  /** Não inverter normais nas faces traseiras (cards de folhagem com normais volumétricas). */
+  noBackfaceFlip?: boolean;
+  /** Compensa a perda de cobertura alfa nos mipmaps. */
+  alphaMipFix?: boolean;
+  /** Translucidez da folhagem (luz atravessando as folhas). */
+  translucency?: number;
+  /** Dissolve (dithering) de objetos muito próximos da câmera, para ela nunca "entrar" nas copas. */
+  nearFade?: number;
+}
+
+/** Injeta vento, fade, sombras de nuvens e ajustes de folhagem em materiais padrão do three. */
+export function patchMaterial(mat: THREE.Material, o: PatchOptions, extra?: (shader: THREE.WebGLProgramParametersWithUniforms) => void) {
+  const fadeU = { value: new THREE.Vector2(o.fade?.[0] ?? 0, o.fade?.[1] ?? 1) };
+  const sunDirU = { value: SUN_DIRECTION };
+  const translU = { value: o.translucency ?? 0 };
+  const isDepth = (mat as THREE.MeshDepthMaterial).isMeshDepthMaterial === true;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = globalUniforms.uTime;
+    shader.uniforms.uWind = globalUniforms.uWind;
+    shader.uniforms.uNoise = globalUniforms.uNoise;
+    shader.uniforms.uCloudParams = globalUniforms.uCloudParams;
+    shader.uniforms.uFade = fadeU;
+    shader.uniforms.uSunDir = sunDirU;
+    shader.uniforms.uTransl = translU;
+
+    let vHead = `#include <common>
+varying highp vec3 vWorldPosCS;
+uniform vec2 uFade;
+`;
+    if (o.wind) vHead += `attribute vec2 aWind;\n${WIND_GLSL}`;
+    else vHead += 'uniform float uTime;\n';
+    shader.vertexShader = replaceChunk(shader.vertexShader, '#include <common>', vHead);
+
+    let vBody = `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vec3 iPos = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#else
+  vec3 iPos = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#endif
+`;
+    if (o.fade) vBody += `transformed *= 1.0 - smoothstep(uFade.x, uFade.y, distance(iPos, cameraPosition));\n`;
+    if (o.wind)
+      vBody += `{
+  float phase = dot(iPos.xz, vec2(0.37, 0.23)) + aWind.y;
+  vec3 wo = windOffset(iPos + transformed, aWind.x, phase);
+#ifdef USE_INSTANCING
+  mat3 im = mat3(instanceMatrix);
+  transformed += transpose(im) * wo / max(dot(im[0], im[0]), 1e-4);
+#else
+  transformed += wo;
+#endif
+}
+`;
+    shader.vertexShader = replaceChunk(shader.vertexShader, '#include <begin_vertex>', vBody);
+    shader.vertexShader = replaceChunk(
+      shader.vertexShader,
+      '#include <project_vertex>',
+      `#include <project_vertex>
+#ifdef USE_INSTANCING
+  vWorldPosCS = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+  vWorldPosCS = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif
+`,
+    );
+
+    if (!isDepth) {
+      shader.fragmentShader = replaceChunk(
+        shader.fragmentShader,
+        '#include <common>',
+        `#include <common>
+varying highp vec3 vWorldPosCS;
+uniform vec3 uSunDir;
+uniform float uTransl;
+${CLOUD_SHADOW_GLSL}`,
+      );
+      if (o.nearFade)
+        shader.fragmentShader = replaceChunk(
+          shader.fragmentShader,
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+{
+  float dc = length(vViewPosition) / ${o.nearFade.toFixed(1)};
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (dc < 1.0 && dc < ign) discard;
+}`,
+        );
+      if (o.noBackfaceFlip)
+        shader.fragmentShader = replaceChunk(
+          shader.fragmentShader,
+          '#include <normal_fragment_begin>',
+          replaceChunk(THREE.ShaderChunk.normal_fragment_begin, 'float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'),
+        );
+      if (o.alphaMipFix)
+        shader.fragmentShader = replaceChunk(
+          shader.fragmentShader,
+          '#include <map_fragment>',
+          `#include <map_fragment>
+#ifdef USE_MAP
+{
+  vec2 tsz = vec2(textureSize(map, 0));
+  vec2 ddx = dFdx(vMapUv * tsz); vec2 ddy = dFdy(vMapUv * tsz);
+  float mip = max(0.0, 0.5 * log2(max(dot(ddx, ddx), dot(ddy, ddy))));
+  diffuseColor.a *= 1.0 + mip * 0.28;
+}
+#endif`,
+        );
+      let after = '#include <aomap_fragment>\n';
+      if (o.translucency)
+        after += `{
+  vec3 Ls = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
+  float back = clamp(dot(-normalize(vViewPosition), Ls), 0.0, 1.0);
+  reflectedLight.directDiffuse += diffuseColor.rgb * uTransl * (0.25 + 1.6 * pow(back, 4.0));
+}
+`;
+      if (o.cloudShadow !== false) after += CLOUD_SHADOW_APPLY;
+      shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <aomap_fragment>', after);
+    }
+    extra?.(shader);
+  };
+  const key = JSON.stringify(o) + (extra ? 'x' : '');
+  mat.customProgramCacheKey = () => key;
+  return mat;
+}
+
+export interface VegetationMaterials {
+  foliage: THREE.MeshStandardMaterial;
+  foliageDepth: THREE.MeshDepthMaterial;
+  bark: THREE.MeshStandardMaterial;
+  barkDepth: THREE.MeshDepthMaterial;
+}
+
+export function createTreeMaterials(tex: GameTextures, q: QualitySettings): VegetationMaterials {
+  const foliage = new THREE.MeshStandardMaterial({
+    map: tex.foliage,
+    alphaTest: 0.5,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    roughness: 0.82,
+    metalness: 0,
+  });
+  foliage.alphaToCoverage = q.antialias;
+  patchMaterial(foliage, { wind: true, noBackfaceFlip: true, alphaMipFix: true, translucency: 0.22, nearFade: 9 });
+  const foliageDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.foliage, alphaTest: 0.5, side: THREE.DoubleSide });
+  patchMaterial(foliageDepth, { wind: true });
+
+  const bark = new THREE.MeshStandardMaterial({
+    map: tex.barkAlbedo,
+    normalMap: tex.barkNormal,
+    normalScale: new THREE.Vector2(1.2, 1.2),
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0,
+  });
+  patchMaterial(bark, { wind: true, nearFade: 9 });
+  const barkDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  patchMaterial(barkDepth, { wind: true });
+  return { foliage, foliageDepth, bark, barkDepth };
+}
+
+/** Material da vegetação rasteira (grama, flores, samambaias) com fade por distância. */
+export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings, fade: [number, number]) {
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex.foliage,
+    alphaTest: 0.5,
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    roughness: 0.85,
+    metalness: 0,
+  });
+  mat.alphaToCoverage = q.antialias;
+  patchMaterial(mat, { wind: true, fade, noBackfaceFlip: true, alphaMipFix: true, translucency: 0.18 });
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.foliage, alphaTest: 0.5, side: THREE.DoubleSide });
+  patchMaterial(depth, { wind: true, fade });
+  return { mat, depth };
+}
+
+/** Rochas: projeção triplanar da camada de granito, musgo no topo e umidade junto à água. */
+export function createRockMaterial(tex: GameTextures, moss: number): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
+  const uniforms = {
+    uAlbedoArr: { value: tex.terrainAlbedo },
+    uNormalArr: { value: tex.terrainNormal },
+    uMoss: { value: moss },
+  };
+  patchMaterial(mat, {}, (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = replaceChunk(
+      shader.vertexShader,
+      '#include <project_vertex>',
+      `#include <project_vertex>
+#ifdef USE_INSTANCING
+  vRockN = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
+#else
+  vRockN = normalize(mat3(modelMatrix) * objectNormal);
+#endif`,
+    );
+    shader.vertexShader = 'varying vec3 vRockN;\n' + shader.vertexShader;
+    shader.fragmentShader = replaceChunk(
+      shader.fragmentShader,
+      '#include <common>',
+      `#include <common>
+precision highp sampler2DArray;
+uniform sampler2DArray uAlbedoArr;
+uniform sampler2DArray uNormalArr;
+uniform float uMoss;
+varying vec3 vRockN;
+vec3 rN; float rRough;`,
+    );
+    shader.fragmentShader = replaceChunk(
+      shader.fragmentShader,
+      '#include <map_fragment>',
+      `{
+  vec3 wp = vWorldPosCS;
+  vec3 wn = normalize(vRockN);
+  vec3 bw = pow(abs(wn), vec3(4.0)); bw /= dot(bw, vec3(1.0));
+  float s = 1.0 / 3.2;
+  vec4 ax = texture(uAlbedoArr, vec3(wp.zy * s, 2.0));
+  vec4 ay = texture(uAlbedoArr, vec3(wp.xz * s, 2.0));
+  vec4 az = texture(uAlbedoArr, vec3(wp.xy * s, 2.0));
+  vec4 nx = texture(uNormalArr, vec3(wp.zy * s, 2.0));
+  vec4 ny = texture(uNormalArr, vec3(wp.xz * s, 2.0));
+  vec4 nz = texture(uNormalArr, vec3(wp.xy * s, 2.0));
+  vec3 alb = ax.rgb * bw.x + ay.rgb * bw.y + az.rgb * bw.z;
+  vec2 tx = nx.xy * 2.0 - 1.0; vec2 ty = ny.xy * 2.0 - 1.0; vec2 tz = nz.xy * 2.0 - 1.0;
+  rN = normalize(wn + vec3(0.0, tx.y, tx.x) * bw.x * 1.5 + vec3(ty.x, 0.0, ty.y) * bw.y * 1.5 + vec3(tz.x, tz.y, 0.0) * bw.z * 1.5);
+  rRough = nx.z * bw.x + ny.z * bw.y + nz.z * bw.z;
+  // musgo nas faces voltadas para cima
+  float nse = texture2D(uNoise, wp.xz * 0.21).g;
+  float mossK = uMoss * smoothstep(0.35, 0.8, wn.y + (nse - 0.5) * 0.7);
+  vec3 mossC = mix(vec3(0.16, 0.2, 0.07), vec3(0.3, 0.34, 0.12), texture2D(uNoise, wp.xz * 1.3).r);
+  alb = mix(alb, mossC, mossK);
+  rRough = mix(rRough, 0.95, mossK);
+  // umidade junto à água
+  float wet = 1.0 - smoothstep(0.0, 0.5, wp.y);
+  alb *= mix(1.0, 0.55, wet);
+  rRough = mix(rRough, 0.25, wet);
+  diffuseColor.rgb *= alb;
+}`,
+    );
+    shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <roughnessmap_fragment>', 'float roughnessFactor = rRough;');
+    shader.fragmentShader = replaceChunk(
+      shader.fragmentShader,
+      '#include <normal_fragment_maps>',
+      'normal = normalize((viewMatrix * vec4(rN, 0.0)).xyz);',
+    );
+  });
+  return mat;
+}

@@ -1,0 +1,90 @@
+:root {
+  --panel: rgba(18, 22, 20, 0.55);
+  --text: #e9e6dc;
+  --accent: #c9a64b;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1b2421;
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+#app, canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.hud {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  z-index: 10;
+  font-size: 12px;
+}
+.hud .stats {
+  background: var(--panel);
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  line-height: 1.35;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.hud button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font: inherit;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.hud button.active { border-color: var(--accent); color: var(--accent); }
+.hud .group { display: flex; gap: 2px; }
+.loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center, #26332e 0%, #121816 100%);
+  z-index: 20;
+  transition: opacity 0.6s;
+}
+.loading h1 { font-weight: 500; letter-spacing: 0.08em; margin: 0; font-size: 20px; }
+.loading .bar { width: min(320px, 60vw); height: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 2px; overflow: hidden; }
+.loading .bar > div { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+.loading .msg { font-size: 12px; opacity: 0.7; }
+.rotate {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  background: rgba(10, 14, 12, 0.92);
+  z-index: 30;
+  font-size: 16px;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .rotate { display: flex; }
+}
+.error { color: #f0a0a0; max-width: 80vw; text-align: center; font-size: 13px; }
