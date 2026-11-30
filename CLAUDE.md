@@ -43,7 +43,7 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
   Parcial: `npx tsx scripts/textures/generate.ts terrain rock` / `foliage` / `bark` / `water` / `noise`.
 - `npm run screenshots -- <url> <pasta> <low|medium|high>` — capturas nos 3 níveis de zoom + log do console (Playwright). `SIM=<s>` avança a simulação antes das capturas.
 - `npx tsx scripts/characters/fetch.ts` — baixa os assets CC0 do MakeHuman para `.cache/` (não versionado).
-- `npx tsx scripts/characters/build.ts [variante]` — gera `public/characters/*.glb` (rig + 3 LODs, compressão meshopt) e texturas.
+- `npx tsx scripts/characters/build.ts [variante]` — gera `public/characters/*.gltf.json` (glTF com buffers embutidos — servível em qualquer hospedagem; rig + 3 LODs, compressão meshopt) e texturas.
 - `npm run artifact` — build + página de publicação web (`dist/artifact.html`).
 - Visualizador de personagens/animações (dev): `/tools/viewer.html?v=worker_m_a&anim=chop&t=0.5&tool=axe`.
 

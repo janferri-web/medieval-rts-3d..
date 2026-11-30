@@ -46,7 +46,7 @@ export class CharacterAssets {
     await Promise.all(
       list.map(async (v) => {
         const [gltf, alb, orm, nrm] = await Promise.all([
-          gl.loadAsync(`${BASE}characters/${v}.glb`),
+          gl.loadAsync(`${BASE}characters/${v}.gltf.json`),
           tl.loadAsync(`${BASE}characters/${v}_albedo.webp`),
           tl.loadAsync(`${BASE}characters/${v}_orm.webp`),
           tl.loadAsync(`${BASE}characters/${v}_normal.webp`),

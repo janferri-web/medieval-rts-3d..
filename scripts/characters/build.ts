@@ -2,7 +2,7 @@
  * Gera os personagens (GLB com rig + LODs, e texturas) a partir da malha base MakeHuman (CC0).
  * Uso: npx tsx scripts/characters/build.ts [nomes...]
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { Document, NodeIO, Node as GNode } from '@gltf-transform/core';
@@ -606,7 +606,14 @@ async function buildVariant(base: BaseMesh, sk: MhSkeleton, vr: Variant) {
   await MeshoptEncoder.ready;
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const io = new NodeIO().registerExtensions([EXTMeshoptCompression]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-  await io.write(join(OUT, `${vr.id}.glb`), doc);
+  // glTF JSON com buffers embutidos (servível como .json em qualquer hospedagem estática)
+  const jd = await io.writeJSON(doc);
+  for (const b of jd.json.buffers ?? []) {
+    if (!b.uri) continue;
+    const data = jd.resources[b.uri];
+    b.uri = 'data:application/octet-stream;base64,' + Buffer.from(data).toString('base64');
+  }
+  writeFileSync(join(OUT, `${vr.id}.gltf.json`), JSON.stringify(jd.json));
   console.log(`${vr.id}: ${mesh.count} vértices, tris LOD ${lods.map((l) => l.length / 3).join('/')} — altura ${lm.H.toFixed(2)} m (${Date.now() - t0} ms)`);
 }
 
