@@ -118,7 +118,11 @@ export async function loadTexture(
 export interface GameTextures {
   terrainAlbedo: THREE.DataArrayTexture;
   terrainNormal: THREE.DataArrayTexture;
+  terrainAlbedo2: THREE.DataArrayTexture;
+  terrainNormal2: THREE.DataArrayTexture;
   foliage: THREE.Texture;
+  /** etapa 4: vegetação andina e cultivos */
+  andes: THREE.Texture;
   barkAlbedo: THREE.Texture;
   barkNormal: THREE.Texture;
   waterNormal: THREE.Texture;
@@ -127,28 +131,34 @@ export interface GameTextures {
 }
 
 export const TERRAIN_LAYERS = ['grass', 'forest', 'rock', 'sand', 'mud'] as const;
+/** etapa 4: segunda array (512²) */
+export const TERRAIN_LAYERS2 = ['puna', 'bofedal', 'path', 'snow', 'tilled'] as const;
 
 export async function loadGameTextures(
   q: { textureScale: number; anisotropy: number },
   onProgress: (p: number) => void,
 ): Promise<GameTextures> {
   let done = 0;
-  const total = 7;
+  const total = 10;
   const tick = <T>(p: Promise<T>) =>
     p.then((v) => {
       onProgress(++done / total);
       return v;
     });
-  const [terrainAlbedo, terrainNormal, foliage, barkAlbedo, barkNormal, waterNormal, noise] = await Promise.all([
+  const [terrainAlbedo, terrainNormal, terrainAlbedo2, terrainNormal2, foliage, andes, barkAlbedo, barkNormal, waterNormal, noise] = await Promise.all([
     tick(loadArrayTexture(TERRAIN_LAYERS.map((l) => `terrain_${l}_albedo.webp`), { srgb: true, scale: q.textureScale, anisotropy: q.anisotropy })),
     tick(loadArrayTexture(TERRAIN_LAYERS.map((l) => `terrain_${l}_normal.webp`), { srgb: false, scale: q.textureScale, anisotropy: q.anisotropy })),
+    tick(loadArrayTexture(TERRAIN_LAYERS2.map((l) => `terrain_${l}_albedo.webp`), { srgb: true, scale: q.textureScale, anisotropy: q.anisotropy })),
+    tick(loadArrayTexture(TERRAIN_LAYERS2.map((l) => `terrain_${l}_normal.webp`), { srgb: false, scale: q.textureScale, anisotropy: q.anisotropy })),
     tick(loadTexture('foliage_atlas.webp', { srgb: true, anisotropy: Math.min(4, q.anisotropy), repeat: false })),
+    tick(loadTexture('andes_atlas.webp', { srgb: true, anisotropy: Math.min(4, q.anisotropy), repeat: false })),
     tick(loadTexture('bark_albedo.webp', { srgb: true, anisotropy: q.anisotropy })),
     tick(loadTexture('bark_normal.webp', { srgb: false, anisotropy: q.anisotropy })),
     tick(loadTexture('water_normal.webp', { srgb: false, anisotropy: 2 })),
     tick(loadTexture('noise.png', { srgb: false, anisotropy: 1 })),
   ]);
   foliage.wrapS = foliage.wrapT = THREE.ClampToEdgeWrapping;
+  andes.wrapS = andes.wrapT = THREE.ClampToEdgeWrapping;
   const castle = {} as GameTextures['castle'];
   await Promise.all(
     (['stone', 'roof', 'wood', 'plaster'] as const).map(async (k) => {
@@ -158,5 +168,5 @@ export async function loadGameTextures(
       ]);
     }),
   );
-  return { terrainAlbedo, terrainNormal, foliage, barkAlbedo, barkNormal, waterNormal, noise, castle };
+  return { terrainAlbedo, terrainNormal, terrainAlbedo2, terrainNormal2, foliage, andes, barkAlbedo, barkNormal, waterNormal, noise, castle };
 }

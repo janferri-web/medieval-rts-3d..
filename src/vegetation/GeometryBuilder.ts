@@ -81,9 +81,11 @@ export class GeometryBuilder {
     color: (p: THREE.Vector3) => [number, number, number];
     bend: (p: THREE.Vector3) => number;
     phase?: number;
+    /** retângulo UV explícito [u na borda s=0, v na base, u na borda s=1, v na ponta] (outros atlas) */
+    rect?: [number, number, number, number];
   }) {
     const rows = opts.rows ?? 2;
-    const [u0, v0, u1, v1] = cellRect(opts.cell);
+    const [u0, v0, u1, v1] = opts.rect ?? cellRect(opts.cell);
     const cardN = _c.crossVectors(opts.side, opts.axis).normalize().clone();
     if (cardN.y < 0) cardN.negate();
     const start = this.vertexCount;

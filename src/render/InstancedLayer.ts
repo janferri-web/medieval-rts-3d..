@@ -6,9 +6,11 @@ import { MAP } from '../world/MapConfig';
  * distância de cada chunk até a câmera. As camadas instanciadas usam esse resultado.
  */
 export class ChunkGrid {
-  readonly n: number;
+  readonly nx: number;
+  readonly nz: number;
   readonly size = MAP.chunkSize;
-  readonly half = MAP.worldHalf;
+  readonly x0 = MAP.bounds.x0;
+  readonly z0 = MAP.bounds.z0;
   readonly visible: Uint8Array;
   readonly distance: Float32Array;
   readonly minY: Float32Array;
@@ -19,42 +21,43 @@ export class ChunkGrid {
   version = 0;
 
   constructor(heightAt: (x: number, z: number) => number) {
-    this.n = Math.ceil((this.half * 2) / this.size);
-    const c = this.n * this.n;
+    this.nx = Math.ceil((MAP.bounds.x1 - MAP.bounds.x0) / this.size);
+    this.nz = Math.ceil((MAP.bounds.z1 - MAP.bounds.z0) / this.size);
+    const c = this.nx * this.nz;
     this.visible = new Uint8Array(c);
     this.distance = new Float32Array(c);
     this.minY = new Float32Array(c);
     this.maxY = new Float32Array(c);
-    for (let j = 0; j < this.n; j++)
-      for (let i = 0; i < this.n; i++) {
+    for (let j = 0; j < this.nz; j++)
+      for (let i = 0; i < this.nx; i++) {
         let mn = 1e9;
         let mx = -1e9;
         for (let s = 0; s <= 8; s++)
           for (let t = 0; t <= 8; t++) {
-            const h = heightAt(-this.half + (i + s / 8) * this.size, -this.half + (j + t / 8) * this.size);
+            const h = heightAt(this.x0 + (i + s / 8) * this.size, this.z0 + (j + t / 8) * this.size);
             mn = Math.min(mn, h);
             mx = Math.max(mx, h);
           }
-        this.minY[j * this.n + i] = mn - 2;
-        this.maxY[j * this.n + i] = mx + 26; // margem para a altura das árvores
+        this.minY[j * this.nx + i] = mn - 2;
+        this.maxY[j * this.nx + i] = mx + 26; // margem para a altura das árvores
       }
   }
 
   chunkIndex(x: number, z: number): number {
-    const i = Math.min(this.n - 1, Math.max(0, Math.floor((x + this.half) / this.size)));
-    const j = Math.min(this.n - 1, Math.max(0, Math.floor((z + this.half) / this.size)));
-    return j * this.n + i;
+    const i = Math.min(this.nx - 1, Math.max(0, Math.floor((x - this.x0) / this.size)));
+    const j = Math.min(this.nz - 1, Math.max(0, Math.floor((z - this.z0) / this.size)));
+    return j * this.nx + i;
   }
 
   update(camera: THREE.PerspectiveCamera) {
     this.mat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.mat);
     const cp = camera.position;
-    for (let j = 0; j < this.n; j++)
-      for (let i = 0; i < this.n; i++) {
-        const k = j * this.n + i;
-        const x0 = -this.half + i * this.size;
-        const z0 = -this.half + j * this.size;
+    for (let j = 0; j < this.nz; j++)
+      for (let i = 0; i < this.nx; i++) {
+        const k = j * this.nx + i;
+        const x0 = this.x0 + i * this.size;
+        const z0 = this.z0 + j * this.size;
         this.box.min.set(x0, this.minY[k], z0);
         this.box.max.set(x0 + this.size, this.maxY[k], z0 + this.size);
         this.visible[k] = this.frustum.intersectsBox(this.box) ? 1 : 0;
@@ -93,7 +96,7 @@ export class InstancedLayer {
     readonly name: string,
     private lods: LodSpec[],
     private grid: ChunkGrid,
-    private opts: { castShadow: boolean; receiveShadow?: boolean; useColor?: boolean },
+    private opts: { castShadow: boolean; receiveShadow?: boolean; useColor?: boolean; /** só os LODs < n projetam sombra */ shadowLods?: number },
   ) {
     this.group.name = name;
   }
@@ -116,10 +119,36 @@ export class InstancedLayer {
     this.lastVersion = -1;
   }
 
+  /** Remove visualmente as instâncias cuja posição satisfaz `fn` (ex.: área de um campo cultivado). */
+  hideWhere(fn: (x: number, z: number) => boolean, x0: number, x1: number, z0: number, z1: number): number {
+    if (!this.sortedM) return 0;
+    let n = 0;
+    const c0 = this.grid.chunkIndex(x0, z0), c1 = this.grid.chunkIndex(x1, z1);
+    const i0 = c0 % this.grid.nx, j0 = Math.floor(c0 / this.grid.nx), i1 = c1 % this.grid.nx, j1 = Math.floor(c1 / this.grid.nx);
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const c = j * this.grid.nx + i;
+        const s = this.chunkStart[c], e = s + this.chunkCount[c];
+        for (let k = s; k < e; k++) {
+          const x = this.sortedM[k * 16 + 12], z = this.sortedM[k * 16 + 14];
+          if (this.sortedM[k * 16 + 15] === 0) continue;
+          if (fn(x, z)) {
+            this.sortedM.fill(0, k * 16, k * 16 + 16);
+            n++;
+          }
+        }
+      }
+    if (n) {
+      this.lastSignature = -1;
+      this.lastVersion = -1;
+    }
+    return n;
+  }
+
   /** Ordena instâncias por chunk e cria as malhas. Chamar após adicionar todas as instâncias. */
   finalize() {
     const n = this.count;
-    const nChunks = this.grid.n * this.grid.n;
+    const nChunks = this.grid.nx * this.grid.nz;
     this.chunkCount = new Int32Array(nChunks);
     this.chunkStart = new Int32Array(nChunks);
     for (const c of this.chunkOf) this.chunkCount[c]++;
@@ -162,7 +191,7 @@ export class InstancedLayer {
         }
         mesh.count = 0;
         mesh.frustumCulled = false;
-        mesh.castShadow = this.opts.castShadow;
+        mesh.castShadow = this.opts.castShadow && (this.opts.shadowLods === undefined || this.lodMeshes.length < this.opts.shadowLods);
         mesh.receiveShadow = this.opts.receiveShadow ?? true;
         if (part.depthMaterial) mesh.customDepthMaterial = part.depthMaterial;
         mesh.name = `${this.name}.lod${this.lodMeshes.length}`;
@@ -180,7 +209,7 @@ export class InstancedLayer {
     if (g.version === this.lastVersion) return -1;
     const forced = this.lastVersion === -1;
     this.lastVersion = g.version;
-    const nChunks = g.n * g.n;
+    const nChunks = g.nx * g.nz;
     const nL = this.lods.length;
     // assinatura do estado (chunk visível + LOD) para evitar reenvio desnecessário
     let sig = 0;

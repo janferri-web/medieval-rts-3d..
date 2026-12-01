@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { Img, RNG, StrokeCanvas, save, normalFromHeight, dilateColor, blur, clamp } from './lib';
 import { grassLayer, forestFloorLayer, rockLayer, sandLayer, mudLayer, Layer } from './terrain';
 import { FOLIAGE_CELLS } from './foliage';
+import { ANDES_CELLS } from './andes';
+import { punaLayer, bofedalLayer, pathLayer, snowLayer, tilledLayer } from './terrain2';
 import { spruceBark, birchBark, waterNormalHeight, noiseTex } from './misc';
 import { ashlar, slate, planks, plaster } from './castle';
 
@@ -36,14 +38,37 @@ async function terrain() {
   }
 }
 
-async function foliage() {
+/** Etapa 4: segunda array de camadas do terreno (512², economiza memória no Android). */
+async function terrain2() {
+  const S = 512;
+  const layers: [string, () => Layer, number][] = [
+    ['puna', () => punaLayer(S, 606), 5],
+    ['bofedal', () => bofedalLayer(S, 707), 3.5],
+    ['path', () => pathLayer(S, 808), 5],
+    ['snow', () => snowLayer(S, 909), 3],
+    ['tilled', () => tilledLayer(S, 1010), 6],
+  ];
+  for (const [name, fn, nStrength] of layers) {
+    if (process.argv[3] && !process.argv[3].split(',').includes(name)) continue;
+    const t0 = Date.now();
+    const L = fn();
+    const nm = normalFromHeight(L.height, nStrength * (S / 512));
+    await save(join(OUT, `terrain_${name}_albedo.webp`), S, S, [[L.albedo, 0], [L.albedo, 1], [L.albedo, 2], [L.height, 0]], { quality: 90 });
+    await save(join(OUT, `terrain_${name}_normal.webp`), S, S, [[nm, 0], [nm, 1], [L.rough, 0], [L.ao, 0]], { quality: 92 });
+    console.log(`terrain2 ${name} ${Date.now() - t0}ms`);
+  }
+}
+
+async function foliage(cells = FOLIAGE_CELLS, file = 'foliage_atlas.webp', seedBase = 1000) {
   const C = 512;
   const S = C * 4;
-  const atlas = new Img(S, S, 4);
-  FOLIAGE_CELLS.forEach((cell, idx) => {
+  const rows = Math.ceil(cells.length / 4);
+  const SH = C * rows;
+  const atlas = new Img(S, SH, 4);
+  cells.forEach((cell, idx) => {
     const t0 = Date.now();
     const sc = new StrokeCanvas(C, C, false);
-    cell.painter(sc, new RNG(1000 + idx * 17));
+    cell.painter(sc, new RNG(seedBase + idx * 17));
     // margem transparente para evitar sangramento entre células nos mipmaps
     const pad = 6;
     const cx = (idx % 4) * C;
@@ -63,8 +88,8 @@ async function foliage() {
   });
   dilateColor(atlas, 40);
   // alfa nítido (limiar suavizado) para alpha-test/alpha-to-coverage
-  for (let i = 0; i < S * S; i++) atlas.data[i * 4 + 3] = clamp((atlas.data[i * 4 + 3] - 0.2) / 0.5);
-  await save(join(OUT, 'foliage_atlas.webp'), S, S, [[atlas, 0], [atlas, 1], [atlas, 2], [atlas, 3]], { quality: 90 });
+  for (let i = 0; i < S * SH; i++) atlas.data[i * 4 + 3] = clamp((atlas.data[i * 4 + 3] - 0.2) / 0.5);
+  await save(join(OUT, file), S, SH, [[atlas, 0], [atlas, 1], [atlas, 2], [atlas, 3]], { quality: 90 });
 }
 
 async function bark() {
@@ -127,6 +152,8 @@ async function castle() {
 (async () => {
   if (want('castle')) await castle();
   if (want('terrain')) await terrain();
+  if (want('terrain2')) await terrain2();
+  if (want('andes')) await foliage(ANDES_CELLS, 'andes_atlas.webp', 5000);
   if (want('foliage')) await foliage();
   if (want('bark')) await bark();
   if (want('water')) await water();

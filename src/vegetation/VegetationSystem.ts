@@ -11,6 +11,7 @@ import { createGroundCoverMaterials, createRockMaterial, createTreeMaterials } f
 import { SPECIES, SpeciesId } from './TreeGenerator';
 import { CELL } from './GeometryBuilder';
 import { crossTuft, fernRosette, flatPatch, logGeometry, rockGeometry, shrubDome } from './PlantGeometry';
+import { buildAndesVegetation, CoverLayers } from './AndesVegetation';
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -63,6 +64,10 @@ export class VegetationSystem {
     this.buildTrees();
     this.buildGroundCover();
     this.buildRocksAndLogs();
+    // etapa 4: floresta de transição a oeste e vegetação da puna
+    const far = createGroundCoverMaterials(this.tex, this.q, [110, 150], this.tex.andes);
+    const near = createGroundCoverMaterials(this.tex, this.q, [62, 85], this.tex.andes);
+    buildAndesVegetation(this.world, this.grid, { andes: near.mat, andesDepth: near.depth, andesFar: far.mat, rock: createRockMaterial(this.tex, 0.12) }, this.q.groundCoverDensity, this.cover!, this.layers);
     for (const l of this.layers) {
       l.finalize();
       this.group.add(l.group);
@@ -81,6 +86,7 @@ export class VegetationSystem {
 
   // ------------------------------------------------------------------ árvores
   private treeMats?: ReturnType<typeof createTreeMaterials>;
+  private cover?: CoverLayers;
 
   private buildTrees() {
     const mats = (this.treeMats = this.treeMaterials = createTreeMaterials(this.tex, this.q));
@@ -111,26 +117,41 @@ export class VegetationSystem {
     }
 
     const w = this.world;
-    const rng = new RNG(MAP.seed + 9);
     const nSp = new Simplex2(MAP.seed + 77);
     const cell = 3.0;
-    const H = w.half - 2;
-    for (let z = -H; z < H; z += cell) {
-      for (let x = -H; x < H; x += cell) {
+    const H = MAP.worldHalf - 2;
+    // passe 1: quadrado original (mesma semente); passe 2: floresta de transição e puna a oeste
+    const passes: { rng: RNG; x0: number; x1: number; z0: number; z1: number }[] = [
+      { rng: new RNG(MAP.seed + 9), x0: -H, x1: H, z0: -H, z1: H },
+      { rng: new RNG(MAP.seed + 19), x0: w.bounds.x0 + 2, x1: -H, z0: w.bounds.z0 + 2, z1: w.bounds.z1 - 2 },
+    ];
+    for (const pass of passes) {
+    const rng = pass.rng;
+    for (let z = pass.z0; z < pass.z1; z += cell) {
+      for (let x = pass.x0; x < pass.x1; x += cell) {
         const px = x + rng.next() * cell;
         const pz = z + rng.next() * cell;
         const f = w.forest.sample(px, pz);
         const meadow = w.meadow.sample(px, pz);
         const lakeD = w.lakeDistance.sample(px, pz);
         if (lakeD < 1.5 || w.reserved.sample(px, pz) > 0.05 || w.isNearDeposit(px, pz, 2)) continue;
+        if (w.pathClear.sample(px, pz) > 0.5 || w.wet.sample(px, pz) > 0.3) continue;
+        const A = w.andes.sample(px, pz);
+        const V = w.village.sample(px, pz);
         // floresta + árvores esparsas no campo (borda e indivíduos isolados)
         let p = Math.pow(f, 1.3) * 0.85;
         const edge = smoothstep(0.15, 0.5, f) * (1 - smoothstep(0.5, 0.9, f));
         p += meadow * 0.004;
+        // aldeia: pequenos bosques naturais afastados do castelo
+        const dCastle = Math.hypot(px - 30, pz - 4);
+        if (V > 0.2 && dCastle > 34) p += V * smoothstep(0.5, 0.72, nSp.fbm(px / 34 + 100, pz / 34, 3)) * 0.32;
+        // transição e puna: árvores isoladas, cada vez mais raras (pouquíssimas no altiplano)
+        if (A > 0.05) p += (1 - smoothstep(0.1, 0.75, A)) * 0.012 + smoothstep(0.75, 1, A) * 0.0007 * smoothstep(20, 13, w.heightAt(px, pz));
         if (p < rng.next()) continue;
         const slope = w.slopeAt(px, pz);
         if (slope > 1.1) continue;
         const h = w.heightAt(px, pz);
+        if (A > 0.6 && (slope > 0.45 || h > 24)) continue;
         // composição de espécies por manchas
         const birchPatch = smoothstep(0.0, 0.45, nSp.fbm(px / 70, pz / 70, 3));
         const blackPatch = smoothstep(0.05, 0.5, nSp.fbm(px / 60 + 40, pz / 60, 3)) + (1 - smoothstep(4, 30, lakeD)) * 0.8;
@@ -141,6 +162,11 @@ export class VegetationSystem {
           0.25 + birchPatch * 1.5 + edge * 0.8, // birch
           0.12 + birchPatch * 0.6 + edge * 0.4, // aspen
         ];
+        if (A > 0.55) {
+          // altiplano: só arvoretas caducifólias isoladas (sem espruces)
+          wts[0] = wts[1] = 0;
+          wts[3] *= 0.3;
+        }
         const sp = rng.weighted(SPECIES, wts);
         const layers = layersBySpecies.get(sp.id)!;
         const layer = layers[rng.int(0, layers.length - 1)];
@@ -173,7 +199,9 @@ export class VegetationSystem {
         }
       }
     }
+    }
   }
+
 
   // ------------------------------------------------------------------ vegetação rasteira
   private buildGroundCover() {
@@ -198,6 +226,7 @@ export class VegetationSystem {
     const ferns = mk('fern', [fernRosette(8, 0.85), fernRosette(9, 0.65)], true);
     const bunch = mk('bunchberry', [flatPatch(10)], false);
     const shrubs = mk('shrub', [shrubDome(11, 0.75, 12), shrubDome(12, 0.55, 9)], true);
+    this.cover = { grassA, grassB, shrubs, ferns, flowers };
 
     const w = this.world;
     const rng = new RNG(MAP.seed + 31);
@@ -218,6 +247,9 @@ export class VegetationSystem {
       for (let x = -H; x < H; x += step) {
         const px = x + rng.next() * step;
         const pz = z + rng.next() * step;
+        // a puna e a transição a oeste têm vegetação própria (AndesVegetation)
+        if (px < -150 && w.andes.sample(px, pz) > 0.12) continue;
+        if (w.path.sample(px, pz) > 0.45) continue;
         const d = w.lakeDistance.sample(px, pz);
         const f = w.forest.sample(px, pz);
         const rock = w.rock.sample(px, pz);
@@ -307,8 +339,8 @@ export class VegetationSystem {
 
     // margem do lago (inclusive parcialmente submersas)
     for (let i = 0; i < 9000; i++) {
-      const x = rng.range(-w.half + 5, w.half - 5);
-      const z = rng.range(-w.half + 5, w.half - 5);
+      const x = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
+      const z = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
       const d = w.lakeDistance.sample(x, z);
       if (d < -5 || d > 5) continue;
       const cluster = smoothstep(-0.1, 0.45, n.fbm(x / 22, z / 22, 3));
@@ -332,8 +364,8 @@ export class VegetationSystem {
     }
     // floresta: pedras musgosas e afloramentos
     for (let i = 0; i < 14000; i++) {
-      const x = rng.range(-w.half + 5, w.half - 5);
-      const z = rng.range(-w.half + 5, w.half - 5);
+      const x = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
+      const z = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
       const f = w.forest.sample(x, z);
       const r = w.rock.sample(x, z);
       if (w.lakeDistance.sample(x, z) < 5) continue;
@@ -363,8 +395,8 @@ export class VegetationSystem {
       return { l, L, R };
     });
     for (let i = 0; i < 2600; i++) {
-      const x = rng.range(-w.half + 10, w.half - 10);
-      const z = rng.range(-w.half + 10, w.half - 10);
+      const x = rng.range(-MAP.worldHalf + 10, MAP.worldHalf - 10);
+      const z = rng.range(-MAP.worldHalf + 10, MAP.worldHalf - 10);
       const f = w.forest.sample(x, z);
       if (f < 0.45 || rng.next() > 0.35 || w.lakeDistance.sample(x, z) < 4 || w.reserved.sample(x, z) > 0.02) continue;
       const { l, L, R } = rng.pick(logLayers);

@@ -170,9 +170,9 @@ export function createTreeMaterials(tex: GameTextures, q: QualitySettings): Vege
 }
 
 /** Material da vegetação rasteira (grama, flores, samambaias) com fade por distância. */
-export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings, fade: [number, number]) {
+export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings, fade: [number, number], map: THREE.Texture = tex.foliage) {
   const mat = new THREE.MeshStandardMaterial({
-    map: tex.foliage,
+    map,
     alphaTest: 0.5,
     side: THREE.DoubleSide,
     vertexColors: true,
@@ -181,7 +181,7 @@ export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings
   });
   mat.alphaToCoverage = q.antialias;
   patchMaterial(mat, { wind: true, fade, noBackfaceFlip: true, alphaMipFix: true, translucency: 0.18 });
-  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.foliage, alphaTest: 0.5, side: THREE.DoubleSide });
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
   patchMaterial(depth, { wind: true, fade });
   return { mat, depth };
 }

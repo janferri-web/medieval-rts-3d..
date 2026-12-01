@@ -21,10 +21,10 @@ export class Water {
     // área do lago (com margem) a partir da distância à margem
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
     const g = world.lakeDistance;
-    for (let iz = 0; iz < g.size; iz++)
-      for (let ix = 0; ix < g.size; ix++)
-        if (g.data[iz * g.size + ix] < 0.5) {
-          const x = g.coord(ix), z = g.coord(iz);
+    for (let iz = 0; iz < g.sizeZ; iz++)
+      for (let ix = 0; ix < g.sizeX; ix++)
+        if (g.data[iz * g.sizeX + ix] < 0.5) {
+          const x = g.coordX(ix), z = g.coordZ(iz);
           minX = Math.min(minX, x); maxX = Math.max(maxX, x);
           minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
         }

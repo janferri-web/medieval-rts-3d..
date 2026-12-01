@@ -3,22 +3,34 @@ import type { GameTextures } from '../core/Assets';
 import type { QualitySettings } from '../core/Quality';
 import { CLOUD_SHADOW_APPLY, CLOUD_SHADOW_GLSL, globalUniforms, replaceChunk } from './GlobalUniforms';
 import { MAP } from '../world/MapConfig';
+import type { Bounds } from '../world/Grid';
 
 /**
  * Material do terreno: MeshStandardMaterial (PBR) com splatting de 5 camadas em
  * texture arrays, mistura por altura (height blending), normal maps por camada,
  * anti-repetição por amostragem rotacionada, variação macro e sombras de nuvens.
  */
-export function createTerrainMaterial(tex: GameTextures, splat: THREE.DataTexture, splatSize: number, q: QualitySettings) {
+export function createTerrainMaterial(
+  tex: GameTextures,
+  splat: THREE.DataTexture,
+  splatB: THREE.DataTexture,
+  field: THREE.DataTexture,
+  b: Bounds,
+  q: QualitySettings,
+) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   const uniforms = {
     uAlbedoArr: { value: tex.terrainAlbedo },
     uNormalArr: { value: tex.terrainNormal },
+    uAlbedoArr2: { value: tex.terrainAlbedo2 },
+    uNormalArr2: { value: tex.terrainNormal2 },
     uSplat: { value: splat },
-    uSplatSize: { value: splatSize },
-    uHalf: { value: MAP.worldHalf },
-    // metros por repetição de cada camada: grama, floresta, rocha, areia, lama
-    uScales: { value: [5.0, 6.0, 7.5, 4.0, 5.0] },
+    uSplatB: { value: splatB },
+    uField: { value: field },
+    uOrigin: { value: new THREE.Vector2(b.x0, b.z0) },
+    uExtent: { value: new THREE.Vector2(b.x1 - b.x0, b.z1 - b.z0) },
+    // metros por repetição: grama, floresta, rocha, areia, lama | puna, bofedal, caminho, neve, terra lavrada
+    uScales: { value: [5.0, 6.0, 7.5, 4.0, 5.0, 4.5, 4.0, 3.6, 9.0, 3.2] },
     uWaterLevel: { value: MAP.waterLevel },
   };
   mat.onBeforeCompile = (shader) => {
@@ -51,10 +63,14 @@ vTNormal = normalize(mat3(modelMatrix) * objectNormal);`,
 precision highp sampler2DArray;
 uniform sampler2DArray uAlbedoArr;
 uniform sampler2DArray uNormalArr;
+uniform sampler2DArray uAlbedoArr2;
+uniform sampler2DArray uNormalArr2;
 uniform sampler2D uSplat;
-uniform float uSplatSize;
-uniform float uHalf;
-uniform float uScales[5];
+uniform sampler2D uSplatB;
+uniform sampler2D uField;
+uniform vec2 uOrigin;
+uniform vec2 uExtent;
+uniform float uScales[10];
 uniform float uWaterLevel;
 varying highp vec3 vWorldPosCS;
 varying vec3 vTNormal;
@@ -64,16 +80,23 @@ vec3 tAlbedo; vec3 tNormalTS; float tRough; float tAO;
 
 const mat2 ROT = mat2(0.7986, -0.6018, 0.6018, 0.7986);
 
+vec4 tA(int i, vec2 u, vec2 ddx, vec2 ddy) {
+  return i < 5 ? textureGrad(uAlbedoArr, vec3(u, float(i)), ddx, ddy) : textureGrad(uAlbedoArr2, vec3(u, float(i - 5)), ddx, ddy);
+}
+vec4 tN(int i, vec2 u, vec2 ddx, vec2 ddy) {
+  return i < 5 ? textureGrad(uNormalArr, vec3(u, float(i)), ddx, ddy) : textureGrad(uNormalArr2, vec3(u, float(i - 5)), ddx, ddy);
+}
+
 void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, out vec4 nrm) {
   float s = 1.0 / uScales[i];
   vec2 u = uv * s; vec2 ddx = dx * s; vec2 ddy = dy * s;
-  alb = textureGrad(uAlbedoArr, vec3(u, float(i)), ddx, ddy);
-  nrm = textureGrad(uNormalArr, vec3(u, float(i)), ddx, ddy);
+  alb = tA(i, u, ddx, ddy);
+  nrm = tN(i, u, ddx, ddy);
 #ifdef DETAIL_BLEND
   if (detail > 0.01) {
     vec2 u2 = ROT * u + vec2(0.37, 0.71);
-    vec4 alb2 = textureGrad(uAlbedoArr, vec3(u2, float(i)), ROT * ddx, ROT * ddy);
-    vec4 nrm2 = textureGrad(uNormalArr, vec3(u2, float(i)), ROT * ddx, ROT * ddy);
+    vec4 alb2 = tA(i, u2, ROT * ddx, ROT * ddy);
+    vec4 nrm2 = tN(i, u2, ROT * ddx, ROT * ddy);
     // gira o vetor normal de volta para o espaço da primeira amostra
     vec2 n2 = nrm2.xy * 2.0 - 1.0;
     n2 = vec2(dot(vec2(ROT[0][0], ROT[0][1]), n2), dot(vec2(ROT[1][0], ROT[1][1]), n2));
@@ -94,42 +117,101 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   vec3 wp = vWorldPosCS;
   vec2 uv = vec2(wp.x, -wp.z);
   vec2 dx = dFdx(uv); vec2 dy = dFdy(uv);
-  vec2 suv = (wp.xz + uHalf + 0.5) / uSplatSize;
+  vec2 suv = (wp.xz - uOrigin + 0.5) / (uExtent + 1.0);
   vec4 macro = texture2D(uNoise, wp.xz / 190.0);
   vec4 macro2 = texture2D(uNoise, wp.xz / 37.0 + 0.5);
   vec4 sp = texture2D(uSplat, suv);
+  vec4 spB = texture2D(uSplatB, suv);
+  vec4 fld = texture2D(uField, suv);
   // quebra as bordas bilineares do splat com ruído
   float jitter = (macro2.a - 0.5) * 0.18 + (texture2D(uNoise, wp.xz / 9.0).g - 0.5) * 0.14;
   vec4 w4 = clamp(sp + jitter * step(0.02, sp) * (1.0 - step(0.98, sp)), 0.0, 1.0);
-  float wg = clamp(1.0 - dot(sp, vec4(1.0)) + jitter * 0.5, 0.0, 1.0);
-  float w[5]; w[0] = wg; w[1] = w4.r; w[2] = w4.g; w[3] = w4.b; w[4] = w4.a;
+  vec4 w4b = clamp(spB + jitter * step(0.02, spB) * (1.0 - step(0.98, spB)), 0.0, 1.0);
+  float wg = clamp(1.0 - dot(sp, vec4(1.0)) - dot(spB, vec4(1.0)) + jitter * 0.5, 0.0, 1.0);
+  // terra lavrada dos campos (pintada dinamicamente) substitui gradualmente as demais camadas
+  float tilled = clamp(fld.r, 0.0, 1.0);
+  float keep = 1.0 - tilled;
+  float w[10];
+  w[0] = wg * keep; w[1] = w4.r * keep; w[2] = w4.g * keep; w[3] = w4.b * keep; w[4] = w4.a * keep;
+  w[5] = w4b.r * keep; w[6] = w4b.g * keep; w[7] = w4b.b * keep; w[8] = w4b.a * keep; w[9] = tilled;
   float detail = smoothstep(0.35, 0.65, macro2.r);
-  vec4 alb[5]; vec4 nrm[5];
+  vec4 alb[10]; vec4 nrm[10];
   float ma = 0.0;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 10; i++) {
     alb[i] = vec4(0.0); nrm[i] = vec4(0.5, 0.5, 0.8, 1.0);
     if (w[i] > 0.003) {
       sampleLayer(i, uv, dx, dy, detail, alb[i], nrm[i]);
       ma = max(ma, w[i] + alb[i].a * 0.55);
     }
   }
+  // encostas íngremes (cordilheira, afloramentos): rocha e neve em projeção triplanar, sem estiramento
+  {
+    vec3 Ngt = normalize(vTNormal);
+    float steep = smoothstep(0.92, 0.7, Ngt.y);
+    if (steep > 0.01) {
+      vec3 bw = pow(abs(Ngt), vec3(4.0));
+      bw /= (bw.x + bw.y + bw.z);
+      for (int li = 2; li <= 8; li += 6) {
+        if (w[li] > 0.003) {
+          float s = 1.0 / uScales[li];
+          vec2 uX = vec2(wp.z, wp.y) * s, uZ = vec2(wp.x, wp.y) * s;
+          vec4 aX = tA(li, uX, dFdx(uX), dFdy(uX)), aZ = tA(li, uZ, dFdx(uZ), dFdy(uZ));
+          vec4 nX = tN(li, uX, dFdx(uX), dFdy(uX)), nZ = tN(li, uZ, dFdx(uZ), dFdy(uZ));
+          vec4 aT = alb[li] * bw.y + aX * bw.x + aZ * bw.z;
+          vec4 nT = nrm[li] * bw.y + vec4(0.5, 0.5, nX.z, nX.w) * bw.x + vec4(0.5, 0.5, nZ.z, nZ.w) * bw.z;
+          alb[li] = mix(alb[li], aT, steep);
+          nrm[li] = mix(nrm[li], nT, steep);
+        }
+      }
+    }
+  }
+  // sulcos das fileiras: coordenada u (m) acompanha as curvas de nível do campo
+  float furrowN = 0.0; vec2 furrowG = vec2(0.0); float furrowAO = 1.0;
+  if (tilled > 0.01) {
+    float fu = fld.g; float spacing = 0.75;
+    float ph = fu / spacing * 6.2831853;
+    // gradiente de u no mundo a partir das derivadas de tela
+    vec2 dU = vec2(dFdx(fu), dFdy(fu));
+    mat2 J = mat2(dFdx(wp.x), dFdy(wp.x), dFdx(wp.z), dFdy(wp.z));
+    float det = J[0][0] * J[1][1] - J[1][0] * J[0][1];
+    vec2 gU = abs(det) > 1e-8 ? vec2(J[1][1] * dU.x - J[1][0] * dU.y, -J[0][1] * dU.x + J[0][0] * dU.y) / det : vec2(0.0);
+    // some com a distância (evita serrilhado)
+    float fade = 1.0 - smoothstep(0.25, 0.6, fwidth(fu) / spacing);
+    float ridge = cos(ph);
+    furrowN = ridge;
+    furrowG = -sin(ph) * gU * (6.2831853 / spacing) * 0.11 * fade;
+    furrowAO = mix(1.0, 0.72 + 0.28 * (ridge * 0.5 + 0.5), fade * tilled);
+    alb[9].a = clamp(alb[9].a * 0.5 + (ridge * 0.5 + 0.5) * 0.5 * fade, 0.0, 1.0);
+  }
   ma -= 0.18;
-  float bsum = 0.0; float b[5];
-  for (int i = 0; i < 5; i++) {
-    b[i] = w[i] > 0.003 ? max(w[i] + alb[i].a * 0.55 - ma, 0.0) : 0.0;
+  float bsum = 0.0; float b[10];
+  for (int i = 0; i < 10; i++) {
+    // puna e grama se misturam de forma larga (transição de bioma sem contorno nítido)
+    float hk = (i == 0 || i == 5) ? mix(0.55, 0.12, smoothstep(0.1, 0.5, w[5])) : 0.55;
+    b[i] = w[i] > 0.003 ? max(w[i] + alb[i].a * hk - ma + (0.55 - hk) * 0.5, 0.0) : 0.0;
     bsum += b[i];
   }
   bsum = max(bsum, 1e-4);
   tAlbedo = vec3(0.0); vec2 nxy = vec2(0.0); tRough = 0.0; tAO = 0.0;
+  // transição de biomas: a grama amarelece e seca gradualmente rumo à puna (sem linha visível)
+  float andesA = clamp(fld.a, 0.0, 1.0);
+  float goldK = smoothstep(0.05, 0.75, andesA + (macro.b - 0.5) * 0.25);
+  vec3 dryG = vec3(dot(alb[0].rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.42, 1.16, 0.72);
+  alb[0].rgb = mix(alb[0].rgb, dryG, goldK * 0.88);
+  alb[5].rgb = mix(alb[5].rgb * vec3(0.92, 1.04, 0.84), alb[5].rgb, smoothstep(0.3, 0.8, andesA));
   // solo de floresta levemente dessaturado (evita manchas avermelhadas à distância)
   alb[1].rgb = mix(alb[1].rgb, vec3(dot(alb[1].rgb, vec3(0.3, 0.55, 0.15))), 0.3);
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 10; i++) {
     float k = b[i] / bsum;
     tAlbedo += alb[i].rgb * k;
     nxy += (nrm[i].xy * 2.0 - 1.0) * k;
     tRough += nrm[i].z * k;
     tAO += nrm[i].w * k;
   }
+  float tk = b[9] / bsum;
+  tAlbedo *= mix(1.0, furrowAO, tk);
+  // gradiente da altura do sulco (mundo xz) → normal em espaço tangente (T = +X, B = -Z)
+  nxy += vec2(-furrowG.x, furrowG.y) * tk;
   tNormalTS = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05)));
   // variação macro de cor (manchas de grama mais seca/viçosa, solo mais claro/escuro)
   float m = macro.r;
@@ -139,9 +221,20 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   tAlbedo = mix(tAlbedo, tAlbedo * vec3(1.16, 1.06, 0.74), grassK * smoothstep(0.5, 0.78, macro.g) * 0.85);
   tAlbedo = mix(tAlbedo, tAlbedo * vec3(0.8, 0.95, 0.86), grassK * smoothstep(0.52, 0.28, macro.g) * 0.7);
   tAlbedo *= mix(1.0, mix(0.88, 1.1, macro3.r), grassK);
-  // margem molhada
-  float hW = wp.y - uWaterLevel;
-  float wet = 1.0 - smoothstep(0.05, 0.75, hW);
+  // rocha andina: tom vulcânico mais quente (marrom-arroxeado das fotos), mais clara que o granito
+  float rockK = b[2] / bsum;
+  float andesK = clamp(b[5] / bsum * 3.0 + smoothstep(25.0, 60.0, wp.y), 0.0, 1.0);
+  tAlbedo = mix(tAlbedo, tAlbedo * vec3(1.22, 1.08, 1.0), rockK * andesK);
+  // puna: capim mais dourado/ocre em manchas amplas (variação de tons das fotos)
+  float punaK = b[5] / bsum;
+  vec4 macro4 = texture2D(uNoise, wp.xz / 260.0 + 0.61);
+  tAlbedo = mix(tAlbedo, tAlbedo * vec3(1.12, 1.04, 0.82), punaK * smoothstep(0.45, 0.75, macro4.r) * 0.8);
+  tAlbedo = mix(tAlbedo, tAlbedo * vec3(0.92, 0.98, 0.9), punaK * smoothstep(0.5, 0.25, macro4.g) * 0.6);
+  // margem molhada (lago principal e águas locais da puna)
+  float hW = wp.y - fld.b;
+  // águas da puna (nível > 0,5 m): faixa molhada estreita; lago principal: faixa original
+  float wetBand = fld.b > 0.5 ? 0.22 : 0.75;
+  float wet = 1.0 - smoothstep(0.03, wetBand, hW);
   tAlbedo *= mix(1.0, 0.62, wet);
   tRough = mix(tRough, 0.3, wet * 0.85);
   // fundo do lago: absorção leve (a água cuida do resto)
@@ -180,6 +273,6 @@ reflectedLight.indirectSpecular *= tAO;
 ${CLOUD_SHADOW_APPLY}`,
     );
   };
-  mat.customProgramCacheKey = () => `terrain-${q.terrainDetailBlend}`;
+  mat.customProgramCacheKey = () => `terrain2-${q.terrainDetailBlend}`;
   return mat;
 }

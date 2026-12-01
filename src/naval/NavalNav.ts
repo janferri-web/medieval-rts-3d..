@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAP } from '../world/MapConfig';
 import type { WorldMap } from '../world/WorldMap';
 import type { ShipSpec } from './ShipTypes';
 
@@ -20,7 +21,7 @@ export class NavalNav {
   private sid = 1;
 
   constructor(private world: WorldMap) {
-    this.half = world.half;
+    this.half = MAP.worldHalf; // a navegação naval cobre o quadrado original (lago e baía)
     this.n = Math.floor((this.half * 2) / this.cell) + 1;
     const N = this.n * this.n;
     this.depth = new Float32Array(N);

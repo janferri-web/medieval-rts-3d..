@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ScalarGrid } from './Grid';
-import { DEPOSITS, MAP } from './MapConfig';
+import { ScalarGrid, Bounds } from './Grid';
+import { DEPOSITS, MAP, PLAY_AREAS } from './MapConfig';
 
 /** Tipos de terreno por célula — base para construção, pathfinding e IA futuros. */
 export enum TerrainType {
@@ -10,6 +10,14 @@ export enum TerrainType {
   ShallowWater = 3,
   DeepWater = 4,
   Rock = 5,
+  /** bofedal / área encharcada (andável, lenta) */
+  Wetland = 6,
+  /** caminho de terra (preferido pelo pathfinding) */
+  Path = 7,
+  /** puna aberta (pastagem) */
+  Puna = 8,
+  /** encosta montanhosa (não construível) */
+  Mountain = 9,
 }
 
 /** Recursos naturais registrados no mapa (consumidos por sistemas futuros de coleta). */
@@ -40,9 +48,23 @@ export class WorldMap {
   readonly rock: ScalarGrid;
   /** áreas reservadas para edificações (sem vegetação) */
   readonly reserved: ScalarGrid;
+  /** 0 = Alasca, 1 = puna andina (transição gradual) */
+  readonly andes: ScalarGrid;
+  /** umidade do solo (bofedales, margens de riachos e lagoas) */
+  readonly wet: ScalarGrid;
+  /** peso dos caminhos de terra */
+  readonly path: ScalarGrid;
+  /** faixa livre de árvores em volta dos caminhos (copas não cobrem a pista) */
+  readonly pathClear: ScalarGrid;
+  /** nível da água das lagoas/bofedales/riachos da puna (-1e4 = sem água) */
+  readonly waterLevel: ScalarGrid;
+  /** máscara da aldeia (área aberta reservada ao crescimento) */
+  readonly village: ScalarGrid;
   readonly padHeights: number[] = [];
   /** Pesos de material por amostra: R=floresta, G=rocha, B=areia, A=lama (grama = restante). */
   splat!: Uint8Array;
+  /** Segundo conjunto: R=puna, G=bofedal, B=caminho, A=neve. */
+  splatB!: Uint8Array;
   /** Tipo de terreno por amostra. */
   terrainType!: Uint8Array;
   /** Máscara de caminhabilidade (1 = andável). Pré-cálculo para pathfinding futuro. */
@@ -51,19 +73,35 @@ export class WorldMap {
   private nextResourceId = 1;
 
   constructor(
-    readonly half = MAP.worldHalf,
+    readonly bounds: Bounds = MAP.bounds,
     readonly resolution = MAP.dataResolution,
   ) {
-    this.height = new ScalarGrid(half, resolution);
-    this.lakeDistance = new ScalarGrid(half, resolution);
-    this.meadow = new ScalarGrid(half, resolution);
-    this.forest = new ScalarGrid(half, resolution);
-    this.rock = new ScalarGrid(half, resolution);
-    this.reserved = new ScalarGrid(half, resolution);
+    const mk = () => new ScalarGrid(bounds, resolution);
+    this.height = mk();
+    this.lakeDistance = mk();
+    this.meadow = mk();
+    this.forest = mk();
+    this.rock = mk();
+    this.reserved = mk();
+    this.andes = mk();
+    this.wet = mk();
+    this.path = mk();
+    this.pathClear = mk();
+    this.waterLevel = mk();
+    this.village = mk();
   }
 
-  get size() {
-    return this.height.size;
+  get sizeX() {
+    return this.height.sizeX;
+  }
+  get sizeZ() {
+    return this.height.sizeZ;
+  }
+
+  /** Nível de água local (lago principal ou águas da puna), ou -1e4. */
+  waterAt(x: number, z: number): number {
+    const w = this.waterLevel.sample(x, z);
+    return w > -100 ? w : this.lakeDistance.sample(x, z) < 0 ? MAP.waterLevel : -1e4;
   }
 
   heightAt(x: number, z: number): number {
@@ -84,19 +122,26 @@ export class WorldMap {
   }
 
   isWater(x: number, z: number): boolean {
-    return this.heightAt(x, z) < MAP.waterLevel;
+    const h = this.heightAt(x, z);
+    return h < MAP.waterLevel || h < this.waterLevel.sample(x, z) - 0.05;
+  }
+
+  /** Profundidade da água (0 em terra). */
+  waterDepth(x: number, z: number): number {
+    return Math.max(0, this.waterAt(x, z) - this.heightAt(x, z));
   }
 
   isPlayable(x: number, z: number): boolean {
-    return Math.abs(x) <= MAP.playHalf && Math.abs(z) <= MAP.playHalf;
+    for (const a of PLAY_AREAS) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return true;
+    return false;
   }
 
   terrainTypeAt(x: number, z: number): TerrainType {
     const g = this.height;
-    const ix = Math.round((x + g.half) * g.resolution);
-    const iz = Math.round((z + g.half) * g.resolution);
-    if (ix < 0 || iz < 0 || ix >= g.size || iz >= g.size) return TerrainType.Forest;
-    return this.terrainType[iz * g.size + ix] as TerrainType;
+    const ix = Math.round((x - g.x0) * g.resolution);
+    const iz = Math.round((z - g.z0) * g.resolution);
+    if (ix < 0 || iz < 0 || ix >= g.sizeX || iz >= g.sizeZ) return TerrainType.Forest;
+    return this.terrainType[iz * g.sizeX + ix] as TerrainType;
   }
 
   /** Proximidade de depósitos minerais (para excluir vegetação/rochas decorativas). */

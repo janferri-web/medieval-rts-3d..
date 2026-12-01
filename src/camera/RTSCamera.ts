@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp } from '../utils/math';
-import { MAP } from '../world/MapConfig';
+import { MAP, PLAY_AREAS } from '../world/MapConfig';
 
 export interface RTSCameraConfig {
   /** Distâncias (m) do alvo nos três níveis de zoom: próximo, médio, distante. */
@@ -115,11 +115,22 @@ export class RTSCamera {
     return this.raycaster.ray.intersectPlane(this.plane, out);
   }
 
+  /** Mantém o alvo dentro da união das áreas jogáveis (aldeia/lago, baía naval e território andino). */
   clampTarget() {
-    const b = this.cfg.bounds;
-    // a baía nordeste (área naval) estende os limites para leste/norte
-    this.target.x = clamp(this.target.x, -b, b + 88);
-    this.target.z = clamp(this.target.z, -b - 80, b);
+    const m = 8;
+    const areas = [...PLAY_AREAS, { x0: 100, x1: 248, z0: -240, z1: -40 }];
+    let best = 1e18, bx = this.target.x, bz = this.target.z;
+    for (const a of areas) {
+      const x = clamp(this.target.x, a.x0 + m, a.x1 - m), z = clamp(this.target.z, a.z0 + m, a.z1 - m);
+      const d = (x - this.target.x) ** 2 + (z - this.target.z) ** 2;
+      if (d < best) {
+        best = d;
+        bx = x;
+        bz = z;
+      }
+    }
+    this.target.x = bx;
+    this.target.z = bz;
   }
 
   /** Inicia uma transição de zoom ancorada em um ponto da tela. */

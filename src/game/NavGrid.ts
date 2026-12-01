@@ -1,13 +1,19 @@
 import * as THREE from 'three';
 import type { WorldMap } from '../world/WorldMap';
-import { MAP } from '../world/MapConfig';
+import { PLAY_BOUNDS } from '../world/MapConfig';
+import { TerrainType } from '../world/WorldMap';
 
 /**
- * Grade de navegação (1 m) sobre a área jogável: bloqueia água, encostas íngremes,
- * troncos, rochas, edificações e depósitos. A* com 8 vizinhos + suavização por linha de visada.
+ * Grade de navegação (1 m) sobre toda a área jogável (aldeia, floresta e puna): bloqueia água
+ * funda, encostas íngremes, troncos, rochas, edificações e depósitos. Caminhos de terra têm custo
+ * menor (preferidos); bofedales e água rasa custam mais. A* com 8 vizinhos + linha de visada.
  */
 export class NavGrid {
-  readonly half = MAP.playHalf + 6;
+  readonly x0 = PLAY_BOUNDS.x0 - 6;
+  readonly z0 = PLAY_BOUNDS.z0 - 6;
+  readonly sx: number;
+  readonly sz: number;
+  /** compatibilidade: largura da grade */
   readonly size: number;
   readonly cost: Float32Array; // custo extra por célula (encosta)
   readonly blocked: Uint8Array; // contagem de bloqueios (0 = livre)
@@ -18,30 +24,35 @@ export class NavGrid {
   private searchId = 1;
 
   constructor(world: WorldMap) {
-    this.size = this.half * 2 + 1;
-    const n = this.size * this.size;
+    this.sx = PLAY_BOUNDS.x1 - PLAY_BOUNDS.x0 + 13;
+    this.sz = PLAY_BOUNDS.z1 - PLAY_BOUNDS.z0 + 13;
+    this.size = this.sx;
+    const n = this.sx * this.sz;
     this.cost = new Float32Array(n);
     this.blocked = new Uint8Array(n);
     this.gScore = new Float32Array(n);
     this.from = new Int32Array(n);
     this.stamp = new Uint32Array(n);
     this.closed = new Uint32Array(n);
-    for (let j = 0; j < this.size; j++)
-      for (let i = 0; i < this.size; i++) {
-        const x = i - this.half, z = j - this.half;
-        const k = j * this.size + i;
+    for (let j = 0; j < this.sz; j++)
+      for (let i = 0; i < this.sx; i++) {
+        const x = i + this.x0, z = j + this.z0;
+        const k = j * this.sx + i;
         const h = world.heightAt(x, z);
-        if (h < 0.12 || Math.abs(x) > MAP.playHalf || Math.abs(z) > MAP.playHalf) this.blocked[k] = 1;
+        const wd = world.waterDepth(x, z);
+        if (h < 0.12 || wd > 0.55 || !world.isPlayable(x, z)) this.blocked[k] = 1;
         const s = world.slopeAt(x, z);
         if (s > 0.85) this.blocked[k] = 1;
-        this.cost[k] = s * 2.5 + (h < 0.4 ? 0.6 : 0);
+        const t = world.terrainTypeAt(x, z);
+        const path = world.path.sample(x, z);
+        this.cost[k] = s * 2.5 + (h < 0.4 ? 0.6 : 0) + wd * 3 + (t === TerrainType.Wetland ? 0.5 : 0) - path * 0.45;
       }
   }
 
   idx(x: number, z: number): number {
-    const i = Math.round(x + this.half), j = Math.round(z + this.half);
-    if (i < 0 || j < 0 || i >= this.size || j >= this.size) return -1;
-    return j * this.size + i;
+    const i = Math.round(x - this.x0), j = Math.round(z - this.z0);
+    if (i < 0 || j < 0 || i >= this.sx || j >= this.sz) return -1;
+    return j * this.sx + i;
   }
 
   isFree(x: number, z: number): boolean {
@@ -124,11 +135,11 @@ export class NavGrid {
         found = true;
         break;
       }
-      if (++expanded > 60000) break;
+      if (++expanded > 260000) break;
       const cx = cur % N, cz = Math.floor(cur / N);
       for (let d = 0; d < 8; d++) {
         const nx = cx + DX[d], nz = cz + DZ[d];
-        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= this.sz) continue;
         const nb = nz * N + nx;
         if (this.blocked[nb]) continue;
         // não corta quinas bloqueadas na diagonal
@@ -144,7 +155,7 @@ export class NavGrid {
     }
     if (!found) return null;
     const cells: THREE.Vector2[] = [];
-    for (let k = G; k !== -1; k = this.from[k]) cells.push(new THREE.Vector2((k % N) - this.half, Math.floor(k / N) - this.half));
+    for (let k = G; k !== -1; k = this.from[k]) cells.push(new THREE.Vector2((k % N) + this.x0, Math.floor(k / N) + this.z0));
     cells.reverse();
     cells[cells.length - 1] = new THREE.Vector2(bx, bz);
     cells[0] = new THREE.Vector2(ax, az);

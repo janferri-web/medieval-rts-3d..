@@ -4,10 +4,12 @@ import { loadGameTextures, GameTextures } from './Assets';
 import { generateWorld } from '../world/MapGenerator';
 import type { WorldMap } from '../world/WorldMap';
 import { MAP } from '../world/MapConfig';
-import { createTerrain } from '../render/Terrain';
+import { TerrainSystem } from '../render/Terrain';
 import { createEnvironment, createSkyDome, SKY_COLORS } from '../render/Sky';
 import { Lighting } from '../render/Lighting';
 import { Water } from '../render/Water';
+import { WetlandWater } from '../render/WetlandWater';
+import { createFarMountains } from '../render/FarMountains';
 import { globalUniforms } from '../render/GlobalUniforms';
 import { ChunkGrid } from '../render/InstancedLayer';
 import { VegetationSystem } from '../vegetation/VegetationSystem';
@@ -51,6 +53,7 @@ export class Game {
   input!: InputController;
   lighting!: Lighting;
   water!: Water;
+  terrain!: TerrainSystem;
   vegetation!: VegetationSystem;
   grid!: ChunkGrid;
   hud!: Hud;
@@ -128,9 +131,12 @@ export class Game {
     scene.environmentIntensity = 0.55;
     scene.fog = new THREE.Fog(new THREE.Color(0.62, 0.71, 0.78), 150, 900);
     scene.add(createSkyDome());
-    scene.add(createTerrain(this.world, this.tex, q));
+    this.terrain = new TerrainSystem(this.world, this.tex, q);
+    scene.add(this.terrain.group);
     this.water = new Water(this.world, this.tex, q);
     scene.add(this.water.mesh);
+    scene.add(new WetlandWater(this.world, this.tex).mesh);
+    scene.add(createFarMountains(this.world));
     this.lighting = new Lighting(scene, q);
 
     loading.set(0.6, 'Erguendo o Castelo Real…');
@@ -192,6 +198,8 @@ export class Game {
 
     loading.set(0.92, 'Compilando shaders…');
     await nextFrame();
+    this.rts.camera.updateMatrixWorld(true);
+    this.terrain.warmup(this.rts.camera);
     this.grid.update(this.rts.camera);
     this.vegetation.update();
     this.lighting.update(this.rts.target, this.rts.viewExtent());
@@ -376,6 +384,8 @@ export class Game {
       this.grid.update(cam);
       this.vegetation.update();
     }
+    // terreno: LOD/culling por chunk e construção progressiva das malhas que faltam
+    this.terrain.update(cam, 2);
     this.lighting.update(this.rts.target, this.rts.viewExtent());
     this.hud.setHeading(this.rts.yaw);
     if (this.units) {
@@ -445,6 +455,8 @@ export class Game {
     this.rts.zoom = this.rts.zoomGoal = zoom;
     this.rts.velocity.set(0, 0);
     for (let i = 0; i < 60; i++) this.rts.update(1 / 30, false);
+    this.rts.camera.updateMatrixWorld(true);
+    this.terrain.warmup(this.rts.camera);
   }
 }
 
