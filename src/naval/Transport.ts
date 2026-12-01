@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Ship } from './Ship';
 import type { NavalWorld } from './NavalWorld';
 import type { Unit } from '../units/Unit';
@@ -59,31 +60,41 @@ export class Rowboat {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const hull = new THREE.Mesh(g, wood);
+    const hullG = g.index ? g.toNonIndexed() : g;
+    hullG.deleteAttribute('uv');
+    const hull = new THREE.Mesh(hullG, wood);
     hull.castShadow = hull.receiveShadow = true;
     this.group.add(hull);
     // bancos (tostes), painel de popa, remos
-    const seatGeo = new THREE.BoxGeometry(1.7, 0.06, 0.28);
+    const seats: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 3; i++) {
       const z = -1.5 + i * 1.5;
-      const s = new THREE.Mesh(seatGeo, wood);
-      s.position.set(0, H.deck(H.t(z)) + 0.05, z);
-      this.group.add(s);
+      const sg = new THREE.BoxGeometry(1.7, 0.06, 0.28).toNonIndexed().translate(0, H.deck(H.t(z)) + 0.05, z);
+      sg.deleteAttribute('uv');
+      const sc = new Float32Array(sg.getAttribute('position').count * 3).fill(0.5);
+      sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+      seats.push(sg);
       for (const side of [-0.45, 0.45]) {
         this.seats.push(new THREE.Vector3(side, H.deck(H.t(z)) - 0.25, z + 0.15));
         this.occupants.push(null);
       }
     }
-    const oarGeo = new THREE.CylinderGeometry(0.03, 0.03, 3.2, 5).rotateZ(Math.PI / 2).translate(1.4, 0, 0);
-    const blade = new THREE.BoxGeometry(0.6, 0.02, 0.16).translate(2.85, 0, 0);
+    // bancos fundidos ao casco (uma chamada de desenho)
+    hull.geometry = mergeGeometries([hullG, ...seats])!;
+    const oarGeo = mergeGeometries([new THREE.CylinderGeometry(0.03, 0.03, 3.2, 5).rotateZ(Math.PI / 2).translate(1.4, 0, 0).toNonIndexed(), new THREE.BoxGeometry(0.6, 0.02, 0.16).translate(2.85, 0, 0).toNonIndexed()].map((q) => {
+      q.deleteAttribute('uv');
+      q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(q.getAttribute('position').count * 3).fill(0.55), 3));
+      return q;
+    }))!;
     for (const z of [-0.6, 0.9])
       for (const side of [1, -1]) {
         const pivot = new THREE.Object3D();
         pivot.position.set(side * 0.85, H.top(H.t(z)) - 0.05, z);
         pivot.scale.x = side;
         const o = new THREE.Mesh(oarGeo, wood);
-        const b = new THREE.Mesh(blade, wood);
-        pivot.add(o, b);
+        o.castShadow = true;
+        pivot.add(o);
+        pivot.visible = false;
         this.group.add(pivot);
         this.oars.push(pivot);
       }
@@ -121,6 +132,7 @@ export class Rowboat {
   }
 
   update(dt: number, t: number) {
+    for (const o of this.oars) o.visible = this.state === 'afloat';
     if (this.state === 'stowed') {
       this.stowMatrix(this.group.matrix);
       this.group.matrix.decompose(this.group.position, this.group.quaternion, this.group.scale);

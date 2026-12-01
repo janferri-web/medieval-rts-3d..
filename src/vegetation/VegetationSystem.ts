@@ -108,7 +108,7 @@ export class VegetationSystem {
             maxDistance: lod === 0 ? d0 : lod === 1 ? d1 : Infinity,
           };
         });
-        const layer = new InstancedLayer(`tree.${sp.id}.${v}`, lods, this.grid, { castShadow: true, useColor: true });
+        const layer = new InstancedLayer(`tree.${sp.id}.${v}`, lods, this.grid, { castShadow: true, useColor: true, shadowLods: 2 });
         lod0Of.set(layer, { bark: lods[0].parts[0].geometry, foliage: lods[0].parts[1].geometry });
         arr.push(layer);
         this.layers.push(layer);

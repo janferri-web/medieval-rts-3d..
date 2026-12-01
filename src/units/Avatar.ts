@@ -154,10 +154,12 @@ export class Avatar {
       this.inst.setLod(lod);
       // à distância: sem sombras de equipamentos e sem itens pequenos (menos draw calls)
       for (const [name, s] of this.slots) {
-        s.obj.visible = lod < 2 || !(name === 'helmet' || name === 'scabbard' || name === 'back');
+        // LOD1: some o que é pequeno (bainha, ferramenta nas costas); LOD2: só a carga e o escudo (silhueta)
+        s.obj.visible = lod === 0 || (lod === 1 ? !(name === 'scabbard' || name === 'back' || name === 'bag' || name === 'quiver') : name === 'carry' || name === 'shield' || name === 'carrySack' || name === 'sheaf');
         s.obj.traverse((o) => ((o as THREE.Mesh).castShadow = lod === 0));
       }
       for (const m of this.inst.lods) m.castShadow = lod < 2;
+      if (this.bow) this.bow.lod = lod;
     }
     this.updateInterval = distToCamera < 60 ? 0 : distToCamera < 110 ? 1 / 30 : 1 / 15;
     this.accum += dt;

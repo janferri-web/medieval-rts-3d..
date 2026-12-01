@@ -19,6 +19,9 @@ interface Ball {
   dmg: number;
   cal: number;
   t: number;
+  /** já atravessou o cordame */
+  rig?: boolean;
+  atShip?: boolean;
 }
 export interface Arrow {
   p: THREE.Vector3;
@@ -42,7 +45,7 @@ interface Debris {
 interface Wake {
   ship: Ship;
   pts: { x: number; z: number; age: number; k: number; w: number }[];
-  mesh: THREE.Mesh;
+  slot: number;
   acc: number;
 }
 
@@ -83,10 +86,13 @@ export class NavalWorld {
   readonly arrows: Arrow[] = [];
   private debris: Debris[] = [];
   private wakes: Wake[] = [];
+  /** todas as esteiras numa malha só (uma chamada de desenho) */
+  private wakeMesh: THREE.Mesh | null = null;
+  private wakeSlots: boolean[] = new Array(24).fill(false);
   private wakeMat: THREE.ShaderMaterial;
   t = 0;
   onShipDestroyed?: (s: Ship) => void;
-  stats = { shots: 0, hits: 0 };
+  stats = { shots: 0, hits: 0, navalShots: 0, navalHits: 0 };
 
   constructor(
     readonly world: WorldMap,
@@ -173,22 +179,29 @@ export class NavalWorld {
     s.place(x, z, heading);
     this.group.add(s.root);
     this.ships.push(s);
-    // esteira
-    const g = new THREE.BufferGeometry();
-    const N = 48;
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3));
-    g.setAttribute('aAge', new THREE.BufferAttribute(new Float32Array(N * 2), 1));
-    const side = new Float32Array(N * 2);
-    for (let i = 0; i < N; i++) side.set([-1, 1], i * 2);
-    g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
-    const idx: number[] = [];
-    for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    g.setIndex(idx);
-    const mesh = new THREE.Mesh(g, this.wakeMat);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 11;
-    this.group.add(mesh);
-    this.wakes.push({ ship: s, pts: [], mesh, acc: 0 });
+    // esteira (faixa reservada na malha compartilhada)
+    if (!this.wakeMesh) {
+      const g = new THREE.BufferGeometry();
+      const N = 48, SL = this.wakeSlots.length;
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SL * N * 2 * 3).fill(-5), 3));
+      g.setAttribute('aAge', new THREE.BufferAttribute(new Float32Array(SL * N * 2).fill(1), 1));
+      const side = new Float32Array(SL * N * 2);
+      for (let i = 0; i < SL * N; i++) side.set([-1, 1], i * 2);
+      g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+      const idx: number[] = [];
+      for (let k = 0; k < SL; k++) for (let i = 0; i < N - 1; i++) {
+        const b = k * N * 2 + i * 2;
+        idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+      g.setIndex(idx);
+      this.wakeMesh = new THREE.Mesh(g, this.wakeMat);
+      this.wakeMesh.frustumCulled = false;
+      this.wakeMesh.renderOrder = 11;
+      this.group.add(this.wakeMesh);
+    }
+    const slot = Math.max(0, this.wakeSlots.indexOf(false));
+    this.wakeSlots[slot] = true;
+    this.wakes.push({ ship: s, pts: [], slot, acc: 0 });
     return s;
   }
 
@@ -196,7 +209,8 @@ export class NavalWorld {
     s.root.removeFromParent();
     const w = this.wakes.find((w) => w.ship === s);
     if (w) {
-      w.mesh.removeFromParent();
+      this.wakeSlots[w.slot] = false;
+      this.collapseWake(w.slot);
       this.wakes.splice(this.wakes.indexOf(w), 1);
     }
     this.ships.splice(this.ships.indexOf(s), 1);
@@ -222,11 +236,17 @@ export class NavalWorld {
     const big = cal / 0.08;
     // velocidade de saída e elevação para atingir o alvo (trajetória baixa)
     const speed = 46 + big * 8;
-    const dx = target.x - pos.x, dz = target.z - pos.z, dy = target.y - pos.y;
+    const dx = target.x - pos.x, dz = target.z - pos.z;
     const dh = Math.hypot(dx, dz);
-    // dispersão proporcional à distância: lateral e, maior, de alcance (tiros curtos/longos)
-    const lat = (Math.random() - 0.5) * 2 * dh * 0.05;
-    const lon = (Math.random() + Math.random() - 1) * dh * 0.11;
+    // dispersão realista: erro de pontaria lateral (~1,6°), de alcance (carga/pólvora) e de elevação
+    // (o balanço do navio faz tiros passarem altos pelo cordame ou caírem curtos na água)
+    const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+    // rolagem do navio no instante do disparo (ondas ±3°) desalinha a bateria
+    const roll = s.heel + s.kick * 0.1 + 0.052 * Math.sin(this.t * 1.15 + s.id * 2.3) + gauss() * 0.02;
+    const lat = gauss() * dh * 0.035;
+    const lon = gauss() * dh * 0.09;
+    target.y += gauss() * 1.6 + roll * dh;
+    const dy = target.y - pos.y;
     const ux = dx / (dh || 1), uz = dz / (dh || 1);
     const tx = dx + ux * lon - uz * lat, tz = dz + uz * lon + ux * lat;
     const d2 = Math.hypot(tx, tz);
@@ -234,7 +254,9 @@ export class NavalWorld {
     const disc = v2 * v2 - G * (G * d2 * d2 + 2 * dy * v2);
     const ang = disc > 0 ? Math.atan((v2 - Math.sqrt(disc)) / (G * d2)) : Math.PI / 4;
     const vel = new THREE.Vector3((tx / d2) * Math.cos(ang) * speed, Math.sin(ang) * speed, (tz / d2) * Math.cos(ang) * speed);
-    this.balls.push({ p: pos.clone(), v: vel, owner: s, dmg: s.spec.damage * (0.85 + Math.random() * 0.3), cal, t: 0 });
+    const atShip = this.ships.some((o) => o !== s && o.alive && Math.hypot(o.x - target.x, o.z - target.z) < o.spec.length * 0.6);
+    if (atShip) this.stats.navalShots++;
+    this.balls.push({ p: pos.clone(), v: vel, owner: s, dmg: s.spec.damage * (0.85 + Math.random() * 0.3), cal, t: 0, atShip });
     this.stats.shots++;
     // clarão, fumaça expelida para fora do bordo
     this.fx.emit('flash', pos.x, pos.y, pos.z, 2, { size: big });
@@ -311,24 +333,33 @@ export class NavalWorld {
     for (let i = 0; i < S.length; i++)
       for (let j = i + 1; j < S.length; j++) {
         const a = S[i], b = S[j];
-        // cada casco como 3 círculos ao longo do comprimento
-        for (const ta of [-0.3, 0, 0.3])
-          for (const tb of [-0.3, 0, 0.3]) {
+        if (Math.hypot(a.x - b.x, a.z - b.z) > (a.spec.length + b.spec.length) * 0.6) continue;
+        // cada casco como 5 círculos ao longo do comprimento (raio = meia-boca local: proa e popa mais finas)
+        const T = [-0.4, -0.2, 0, 0.2, 0.4], RK = [0.62, 0.92, 1, 0.9, 0.55];
+        for (let ia = 0; ia < 5; ia++)
+          for (let ib = 0; ib < 5; ib++) {
+            const ta = T[ia], tb = T[ib];
             const ax = a.x + Math.sin(a.heading) * ta * a.spec.length, az = a.z + Math.cos(a.heading) * ta * a.spec.length;
             const bx = b.x + Math.sin(b.heading) * tb * b.spec.length, bz = b.z + Math.cos(b.heading) * tb * b.spec.length;
-            const r = a.spec.beam * 0.55 + b.spec.beam * 0.55 + 0.6;
+            const r = a.spec.beam * 0.5 * RK[ia] + b.spec.beam * 0.5 * RK[ib] + 0.4;
             const dx = bx - ax, dz = bz - az;
             const d = Math.hypot(dx, dz);
             if (d < r && d > 1e-3) {
               const push = (r - d) * 0.5;
               const ma = a.spec.hp, mb = b.spec.hp;
               const ka = mb / (ma + mb), kb = ma / (ma + mb);
-              a.x -= (dx / d) * push * ka;
-              a.z -= (dz / d) * push * ka;
-              b.x += (dx / d) * push * kb;
-              b.z += (dz / d) * push * kb;
-              a.speed *= 0.98;
-              b.speed *= 0.98;
+              const nx = dx / d, nz = dz / d;
+              a.x -= nx * push * ka;
+              a.z -= nz * push * ka;
+              b.x += nx * push * kb;
+              b.z += nz * push * kb;
+              // perde seguimento e gira (torque do toque fora do centro): cascos não se atravessam
+              a.speed *= 0.95;
+              b.speed *= 0.95;
+              const fa = Math.sin(a.heading) * nz - Math.cos(a.heading) * nx, fb = Math.sin(b.heading) * nz - Math.cos(b.heading) * nx;
+              a.omega -= ta * fa * push * ka * 0.08;
+              b.omega += tb * fb * push * kb * 0.08;
+              if (push > 0.05 && Math.random() < 0.15) this.chips.burst('woodChip', new THREE.Vector3((ax + bx) / 2, 1.2, (az + bz) / 2), new THREE.Vector3(0, 1, 0), 3, 1.5, 0.8);
             }
           }
       }
@@ -379,9 +410,22 @@ export class NavalWorld {
     // navio
     const ship = this.shipAt(p, b.owner);
     if (ship) {
+      // tiro alto: atravessa o cordame e rasga velas (pouco dano ao casco), segue o voo
+      _inv.copy(ship.root.matrixWorld).invert();
+      const lp = _a.copy(p).applyMatrix4(_inv);
+      if (lp.y > ship.model.deckY(lp.z) + 1.3) {
+        if (!b.rig) {
+          b.rig = true;
+          ship.rigDamage = Math.min(0.6, ship.rigDamage + 0.05 * big);
+          ship.hit(b.dmg * 0.15, p, { point: p.clone() });
+          this.chips.burst('woodChip', p, new THREE.Vector3(0, 0.5, 0), Math.round(4 * big), 2.5, 0.8);
+        }
+        return false;
+      }
       ship.hit(b.dmg, b.owner ? new THREE.Vector3(b.owner.x, 0, b.owner.z) : p, { heavy: true, point: p.clone() });
       if (b.owner) ship.lastHitBy = b.owner;
       this.stats.hits++;
+      if (b.atShip) this.stats.navalHits++;
       const out = b.v.clone().normalize().multiplyScalar(-1);
       this.chips.burst('woodChip', p, out.clone().setY(0.6), Math.round(14 * big), 5, 1);
       this.chips.burst('bark', p, out.clone().setY(0.4), Math.round(6 * big), 3.5, 1);
@@ -539,15 +583,19 @@ export class NavalWorld {
         if (k > 0.05) w.pts.unshift({ x: sternX, z: sternZ, age: 0, k, w: s.spec.beam * 0.4 });
         if (w.pts.length > 48) w.pts.length = 48;
       }
-      w.mesh.visible = w.pts.length > 1;
-      if (!w.mesh.visible) continue;
-      const pos = w.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const age = w.mesh.geometry.getAttribute('aAge') as THREE.BufferAttribute;
+      if (w.pts.length <= 1) {
+        this.collapseWake(w.slot);
+        continue;
+      }
+      const geo = this.wakeMesh!.geometry;
+      const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+      const age = geo.getAttribute('aAge') as THREE.BufferAttribute;
+      const B = w.slot * 96;
       for (let i = 0; i < 48; i++) {
         const p = w.pts[Math.min(i, w.pts.length - 1)];
         if (!p) {
-          pos.setXYZ(i * 2, s.x, -5, s.z);
-          pos.setXYZ(i * 2 + 1, s.x, -5, s.z);
+          pos.setXYZ(B + i * 2, s.x, -5, s.z);
+          pos.setXYZ(B + i * 2 + 1, s.x, -5, s.z);
           continue;
         }
         const q = w.pts[Math.min(i + 1, w.pts.length - 1)] ?? p;
@@ -558,13 +606,25 @@ export class NavalWorld {
         const width = p.w * (1 + p.age * 2.2);
         // opacidade: intensidade (velocidade ao nascer) e idade; a cabeça nasce estreita
         const a = i >= w.pts.length ? 1 : 1 - p.k * Math.pow(1 - p.age, 1.4) * Math.min(1, i / 3);
-        pos.setXYZ(i * 2, p.x - dz * width, 0.035, p.z + dx * width);
-        pos.setXYZ(i * 2 + 1, p.x + dz * width, 0.035, p.z - dx * width);
-        age.setX(i * 2, a);
-        age.setX(i * 2 + 1, a);
+        pos.setXYZ(B + i * 2, p.x - dz * width, 0.035, p.z + dx * width);
+        pos.setXYZ(B + i * 2 + 1, p.x + dz * width, 0.035, p.z - dx * width);
+        age.setX(B + i * 2, a);
+        age.setX(B + i * 2 + 1, a);
       }
       pos.needsUpdate = age.needsUpdate = true;
     }
+  }
+
+  private collapseWake(slot: number) {
+    if (!this.wakeMesh) return;
+    const pos = this.wakeMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const age = this.wakeMesh.geometry.getAttribute('aAge') as THREE.BufferAttribute;
+    if (age.getX(slot * 96) === 1 && pos.getY(slot * 96) === -5) return;
+    for (let i = 0; i < 96; i++) {
+      pos.setXYZ(slot * 96 + i, 0, -5, 0);
+      age.setX(slot * 96 + i, 1);
+    }
+    pos.needsUpdate = age.needsUpdate = true;
   }
 
   private updateShipFx(dt: number) {
@@ -624,7 +684,20 @@ export class NavalWorld {
 
   /** LOD: cordame/miudezas só de perto; velas e casco sempre. */
   updateLod(cam: THREE.Vector3) {
-    for (const s of this.ships) s.model.detail.visible = s.root.position.distanceTo(cam) < 140;
+    for (const s of this.ships) {
+      const d = s.root.position.distanceTo(cam);
+      s.model.detail.visible = d < 140;
+      // longe: sem sombras dos navios (o casco ainda recebe sombra)
+      const sh = d < 170;
+      if (s.root.userData.sh !== sh) {
+        s.root.userData.sh = sh;
+        s.root.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh && m.userData.cast === undefined) m.userData.cast = m.castShadow;
+          if (m.isMesh) m.castShadow = sh && m.userData.cast;
+        });
+      }
+    }
   }
 }
 

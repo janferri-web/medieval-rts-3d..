@@ -481,6 +481,8 @@ export class BowRig {
   private string: THREE.Line;
   readonly arrow: THREE.Mesh;
   readonly flame: THREE.Mesh;
+  /** 0 perto (arco, corda, flecha); 1 médio (sem corda); 2 longe (oculto) */
+  lod = 0;
   constructor(m: EquipmentMaterials) {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, -0.8, -0.16),
@@ -531,8 +533,11 @@ export class BowRig {
     pos.setXYZ(1, 0, 0, nockZ);
     pos.setXYZ(2, 0, -0.8 * (1 - tension * 0.06), tipZ);
     pos.needsUpdate = true;
-    this.arrow.visible = nocked;
+    this.arrow.visible = nocked && (this.lod === 0 || (fire && this.lod === 1));
     this.arrow.position.set(0, 0, nockZ);
     this.flame.visible = nocked && fire;
+    this.string.visible = this.lod === 0;
+    this.obj.visible = this.lod < 2;
+    this.limbs.castShadow = this.lod === 0;
   }
 }

@@ -26,9 +26,9 @@ const INVADER_FLEET: { cls: ShipClass; name: string; off: [number, number]; troo
   { cls: 'caravel', name: 'Gaivota', off: [0, 34], troops: ['swordsman', 'spearman'], archers: 2 },
   { cls: 'caravel', name: 'Falcão', off: [-30, 20], troops: ['swordsman', 'swordsman'], archers: 2 },
   { cls: 'caravel', name: 'Andorinha', off: [30, 20], troops: ['spearman', 'swordsman'], archers: 2 },
-  { cls: 'nau', name: 'Santa Brígida', off: [-22, -6], troops: ['swordsman', 'swordsman', 'spearman', 'spearman', 'swordsman'], archers: 3 },
-  { cls: 'nau', name: 'Estrela do Sul', off: [22, -6], troops: ['spearman', 'swordsman', 'spearman', 'swordsman', 'spearman'], archers: 3 },
-  { cls: 'galleon', name: 'Leão Rubro', off: [0, -34], troops: ['swordsman', 'spearman', 'swordsman', 'spearman', 'swordsman', 'spearman'], archers: 4 },
+  { cls: 'nau', name: 'Santa Brígida', off: [-22, -6], troops: ['swordsman', 'swordsman', 'spearman', 'spearman'], archers: 3 },
+  { cls: 'nau', name: 'Estrela do Sul', off: [22, -6], troops: ['spearman', 'swordsman', 'spearman', 'swordsman'], archers: 3 },
+  { cls: 'galleon', name: 'Leão Rubro', off: [0, -34], troops: ['swordsman', 'spearman', 'swordsman', 'spearman', 'swordsman'], archers: 4 },
 ];
 
 /** Ponto de partida da frota invasora (extremo nordeste da baía) e ponto de reunião. */
@@ -54,6 +54,40 @@ export class InvasionScenario {
   private marched = new Set<LandingOp>();
   private landingStarted = new Set<Ship>();
   private usedAnchors: THREE.Vector2[] = [];
+  private beaches: THREE.Vector2[] = [];
+  private formed = false;
+
+  /**
+   * Formação defensiva: a infantaria do Reino forma uma linha em duas fileiras entre a praia de
+   * desembarque e a aldeia (de frente para a praia); arqueiros 6 m atrás, em linha aberta.
+   * Os guerreiros mantêm a posição e só avançam contra quem chega ao alcance.
+   */
+  private formDefense() {
+    const b = this.beaches[0];
+    if (!b) return;
+    const gate = this.h.castle.gate;
+    const dir = new THREE.Vector2(gate.x - b.x, gate.z - b.y).normalize(); // praia → aldeia
+    const side = new THREE.Vector2(-dir.y, dir.x);
+    const front = new THREE.Vector2(b.x + dir.x * 20, b.y + dir.y * 20);
+    const defenders = this.h.units.units.filter((u) => !u.dead && u.faction === 'kingdom' && u.kind !== 'worker' && !u.carrier) as Soldier[];
+    const melee = defenders.filter((u) => u.kind !== 'archer');
+    const archers = defenders.filter((u) => u.kind === 'archer');
+    const perRow = Math.ceil(melee.length / 2);
+    melee.forEach((u, i) => {
+      const row = Math.floor(i / perRow), col = (i % perRow) - (perRow - 1) / 2;
+      const x = front.x + side.x * col * 1.5 - dir.x * row * 1.6, z = front.y + side.y * col * 1.5 - dir.y * row * 1.6;
+      u.target = null;
+      u.march = new THREE.Vector3(x, 0, z);
+      u.moveTo(x, z, () => u.faceTo(Math.atan2(-dir.x, -dir.y)), { clip: `${u.prefix}Run`, speed: BALANCE.runSpeed });
+    });
+    archers.forEach((u, i) => {
+      const col = i - (archers.length - 1) / 2;
+      const x = front.x - dir.x * 6 + side.x * col * 2.4, z = front.y - dir.y * 6 + side.y * col * 2.4;
+      u.march = new THREE.Vector3(x, 0, z);
+      u.moveTo(x, z, () => u.faceTo(Math.atan2(-dir.x, -dir.y)), { clip: 'arRun', speed: BALANCE.runSpeed });
+    });
+    this.say('O Reino forma a linha de defesa diante da praia.');
+  }
   private embark: { ship: Ship; plank: Gangplank; pending: number } | null = null;
   private veterans: { u: Soldier; x: number; z: number }[] = [];
   private ring: THREE.Mesh;
@@ -113,6 +147,8 @@ export class InvasionScenario {
     this.marched.clear();
     this.landingStarted.clear();
     this.usedAnchors = [];
+    this.beaches = [];
+    this.formed = false;
     this.phase = 0;
     this.elapsed = this.phaseTime = 0;
     this.outcome = '';
@@ -180,8 +216,8 @@ export class InvasionScenario {
       }
     }
     // ---- defensores em terra: arqueiros na margem e infantaria junto ao castelo
-    const shore = [[52, -6], [57, -9], [62, -8], [47, -4]];
-    shore.forEach(([x, z], i) => this.arm(this.spawnLand('archer', x, z, `Arqueiro ${['Ivar', 'Leif', 'Sven', 'Ragna'][i]}`, 'kingdom')));
+    const shore = [[52, -6], [57, -9], [62, -8], [47, -4], [44, 2], [50, 2], [56, 0], [60, 3]];
+    shore.forEach(([x, z], i) => this.arm(this.spawnLand('archer', x, z, `Arqueiro ${['Ivar', 'Leif', 'Sven', 'Ragna', 'Bodil', 'Toke', 'Alrik', 'Signe'][i]}`, 'kingdom')));
     const guard: [SoldierKind, number, number, string][] = [
       ['swordsman', 40, -2, 'Gunnar'], ['spearman', 42, 0, 'Asbjorn'], ['swordsman', 44, -3, 'Torvald'], ['spearman', 46, -1, 'Hakon'],
       ['swordsman', 38, 0, 'Eirik'], ['spearman', 36, -2, 'Ulf'],
@@ -364,6 +400,11 @@ export class InvasionScenario {
       if (!site) continue;
       used.push(site.anchor);
       this.landingStarted.add(s);
+      this.beaches.push(site.beach.clone());
+      if (!this.formed) {
+        this.formed = true;
+        this.formDefense();
+      }
       this.after(delay, () => {
         if (!s.alive) return;
         s.ai!.order = { kind: 'land' };

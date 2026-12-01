@@ -28,6 +28,7 @@ import { WorkContext } from '../units/WorkContext';
 import { UnitManager } from '../units/UnitManager';
 import { GameUI } from '../ui/GameUI';
 import type { Worker } from '../units/Worker';
+import { Unit } from '../units/Unit';
 import type { Soldier } from '../units/Soldier';
 import { NavalWorld } from '../naval/NavalWorld';
 import { Sfx } from '../fx/Sfx';
@@ -191,6 +192,12 @@ export class Game {
     this.navPanel = new NavalPanel(this.scenario);
     this.navPanel.onSpeed = (s) => (this.timeScale = s);
     this.setupFarm();
+    // passos na água rasa (desembarque, riachos, bofedales): respingos e ondas circulares
+    Unit.onWade = (u, d) => {
+      const y = u.pos.y + d;
+      this.naval.fx.emit('spray', u.pos.x, y, u.pos.z, 2, { vy: 1.2, spread: 0.25, size: 0.6 });
+      this.naval.decals.ring(u.pos.x, y + 0.02, u.pos.z, 0.15, 0.9 + d, 1.1, 0.45);
+    };
 
     loading.set(0.85, 'Preparando câmera…');
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);

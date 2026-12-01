@@ -40,7 +40,9 @@ export class Ship implements Target {
   throttle = 0;
   rudder = 0;
   heel = 0;
-  private kick = 0; // impulso de recuo/impacto no balanço
+  kick = 0;
+  /** rasgos nas velas por tiros altos no cordame (0..0,6) */
+  rigDamage = 0; // impulso de recuo/impacto no balanço
   private kickV = 0;
   hp: number;
   fire = 0; // 0..1
@@ -252,7 +254,7 @@ export class Ship implements Target {
     // estados visuais de dano
     const dm = 1 - this.hpFrac;
     (this.model.hullMat.userData.u as { uDamage: { value: number } }).uDamage.value = damp((this.model.hullMat.userData.u as { uDamage: { value: number } }).uDamage.value, Math.min(1, dm * 1.1), 2, dt);
-    u.uTear.value = damp(u.uTear.value, this.hpFrac < 0.4 ? 0.25 + (0.4 - this.hpFrac) * 1.2 : this.hpFrac < 0.7 ? 0.08 : 0, 1, dt);
+    u.uTear.value = damp(u.uTear.value, Math.min(0.85, (this.hpFrac < 0.4 ? 0.25 + (0.4 - this.hpFrac) * 1.2 : this.hpFrac < 0.7 ? 0.08 : 0) + this.rigDamage), 1, dt);
     if (this.state === 'sinking') this.updateSinking(dt);
     this.syncTransform(t);
   }

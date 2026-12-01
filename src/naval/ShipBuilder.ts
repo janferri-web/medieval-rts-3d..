@@ -254,6 +254,7 @@ export interface ShipMaterials {
   wood: THREE.MeshStandardMaterial;
   dark: THREE.MeshStandardMaterial;
   rope: THREE.MeshStandardMaterial;
+  fittings: THREE.MeshStandardMaterial;
   iron: THREE.MeshStandardMaterial;
 }
 
@@ -266,7 +267,9 @@ export function createShipMaterials(planks: THREE.Texture, planksNormal: THREE.T
   patchMaterial(rope, {});
   const iron = new THREE.MeshStandardMaterial({ color: 0x2a2a2b, roughness: 0.5, metalness: 0.7 });
   patchMaterial(iron, {});
-  return { wood, dark, rope, iron };
+  const fittings = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.15, side: THREE.DoubleSide });
+  patchMaterial(fittings, {});
+  return { wood, dark, rope, iron, fittings };
 }
 
 /** Velas: tecido inflado pelo vento, com rasgos e queimaduras controlados por uniforms (dano). */
@@ -756,9 +759,19 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
     return m;
   };
   add(W, hullMat, group);
-  add(D, mats.dark, group, false);
-  add(I, mats.iron, detail);
-  add(R, mats.rope, detail, false);
+  // acessórios estáticos (madeira escura, ferragens, cordame) numa malha só: cor por vértice
+  const F2 = new Bucket();
+  const tint = (b: Bucket, c: THREE.Color) => {
+    for (const g of b.parts) {
+      const col = g.getAttribute('color') as THREE.BufferAttribute;
+      for (let i = 0; i < col.count; i++) col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
+      F2.parts.push(g);
+    }
+  };
+  tint(D, (mats.dark as THREE.MeshStandardMaterial).color);
+  tint(I, (mats.iron as THREE.MeshStandardMaterial).color.clone().multiplyScalar(1.6));
+  tint(R, (mats.rope as THREE.MeshStandardMaterial).color);
+  add(F2, mats.fittings, group, false);
   const sailMat = createSailMaterial(f);
   const sailGeo = mergeGeometries(S)!;
   const sails = new THREE.Mesh(sailGeo, sailMat);

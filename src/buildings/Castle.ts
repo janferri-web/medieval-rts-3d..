@@ -55,8 +55,8 @@ function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTextur
 /** Corte irregular da ruína (alturas de mundo): descarta acima do corte e escurece as bordas quebradas. */
 const RUIN_GLSL = `{
   float rn1 = texture2D(uNoise, vWorldPosCS.xz * 0.09).g;
-  float rn2 = texture2D(uNoise, vWorldPosCS.xz * 0.5 + 0.3).r;
-  float rcut = uRuin + (rn1 - 0.5) * 7.0 + rn2 * 1.8;
+  float rn2 = texture2D(uNoise, vWorldPosCS.xz * 0.2 + 0.3).r;
+  float rcut = uRuin + (rn1 - 0.5) * 6.0 + rn2 * 0.9;
   if (vWorldPosCS.y > rcut) discard;
   #ifdef RUIN_COLOR
   #endif
@@ -618,7 +618,8 @@ ${RUIN_GLSL}
   /** Dano estrutural progressivo (balas, flechas, golpes). */
   hit(damage: number, from: THREE.Vector3, opts: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean } = {}) {
     if (!this.alive) return;
-    this.hp -= damage * (opts.heavy ? 1 : 0.3);
+    // alvenaria: as balas lascam a pedra mas a muralha absorve boa parte do impacto
+    this.hp -= damage * (opts.heavy ? 0.4 : 0.3);
     const p = opts.point ?? this.aimPoint(new THREE.Vector3());
     // marca de impacto na parede: só onde a bala realmente toca a cantaria (raycast na geometria)
     if (opts.heavy && this.hitMarks) {

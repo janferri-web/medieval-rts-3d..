@@ -77,6 +77,9 @@ export class Unit implements Target {
   /** a bordo: direção forçada do olhar (mirar um alvo) */
   faceOverride: number | null = null;
   private turnCb: (() => void) | null = null;
+  private wadeT = 0;
+  /** efeito de passos na água (respingos/ondas), injetado pelo jogo */
+  static onWade?: (u: Unit, depth: number) => void;
   /** girando no lugar até a orientação pedida */
   get turning() {
     return this.turnCb !== null;
@@ -203,6 +206,16 @@ export class Unit implements Target {
         const turnErr = Math.abs(angDiff(this.yawGoal, this.yaw));
         // desacelera em curvas fechadas e na chegada
         wantSpeed = this.moveSpeed * Math.max(0.15, 1 - turnErr / 1.6) * (last ? Math.min(1, 0.4 + d / 1.5) : 1);
+        // água rasa: passos mais lentos (a cadência acompanha a velocidade real), respingos e ondas
+        const wd = this.world.waterDepth(this.pos.x, this.pos.z);
+        if (wd > 0.06) {
+          wantSpeed *= Math.max(0.42, 1 - wd * 1.3);
+          this.wadeT -= dt;
+          if (this.wadeT <= 0 && this.speed > 0.2) {
+            this.wadeT = 0.32;
+            Unit.onWade?.(this, wd);
+          }
+        }
       }
     }
     this.speed = damp(this.speed, wantSpeed, 8, dt);
