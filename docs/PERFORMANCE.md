@@ -86,3 +86,21 @@ Mesmas condições (navegador emulado, SwiftShader, perfil Média). Comparativos
 Otimizações: as 3 variedades de ichu numa única malha por forma/LOD (variante escolhida no sombreador),
 sombras só no LOD0 para pedras e troncos, remoção da malha de águas rasas (riachos/bofedais),
 cobertura das lavouras à distância desenhada pelo próprio terreno (sem instâncias extras).
+
+
+## Etapa 5 — reino em funcionamento
+
+Navegador emulado (SwiftShader, 1280×720, perfil Média). **Sem teste em Android real.**
+
+| Vista | Draw calls | Triângulos |
+|---|---|---|
+| Início (Porto + cargueiro) | 143 | 567k |
+| Vila com 9 edifícios, 12 moradores e 7 soldados (3 a cavalo) — perto | 202 | 546k |
+| idem — médio | 201 | 516k |
+| idem — longe | 245 | 475k |
+
+Otimizações: materiais dos edifícios agrupados por textura (tom por vértice), ~6 malhas por edifício
+(antes ~12: 271–349 chamadas na mesma cena); sombras dos edifícios respeitam o corte da obra;
+miniaturas dos menus renderizadas uma vez e guardadas em cache.
+Limitação: com muitos edifícios e tropas a meta de 150 chamadas é ultrapassada; próximo passo seria
+instanciar edifícios repetidos (casas) e reduzir as sombras distantes.

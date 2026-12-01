@@ -1,4 +1,4 @@
-# Medieval RTS 3D — Etapa 4: Expansão, Andes, agricultura e pastoreio
+# Medieval RTS 3D — Etapa 5: Reino, construção, economia e exército
 
 Jogo de estratégia medieval em tempo real, 3D, para Android (landscape), com versão web durante o desenvolvimento.
 Stack: **Three.js + TypeScript + Vite**, preparado para **Capacitor**.
@@ -7,7 +7,21 @@ Stack: **Three.js + TypeScript + Vite**, preparado para **Capacitor**.
 - **Etapa 2 (aprovada):** personagens humanos (trabalhadores, trabalhadoras, espadachins, lanceiros) com rig e animações, ciclo completo de extração e transporte de madeira, ouro, ferro e argila, Castelo Real com área de recebimento, economia e demonstração das animações militares.
 
 - **Etapa 3 (aprovada):** navegação, três classes de navios de guerra (caravela, nau, galeão), canhões e projéteis visíveis, impactos por superfície, incêndio e afundamento, arqueiros embarcados com flechas incendiárias, transporte de tropas, embarque/desembarque (prancha e bote a remo) e uma simulação completa de invasão naval.
-- **Etapa 4 (atual, aguardando aprovação):** mapa ampliado para oeste (aldeia maior junto ao lago, floresta de transição com caminhos de terra, pastizal andino verde com touceiras de ichu, tola e um lago natural, cordilheira ao fundo), agricultura de **batata, quinoa, cevada e fava** com estágios de crescimento e animações agrícolas, **ovelhas** com pastoreio, produção de **comida** e **lã**, e refinamentos da etapa 3.
+- **Etapa 4 (aprovada):** mapa ampliado para oeste (aldeia maior junto ao lago, floresta de transição com caminhos de terra, pastizal andino verde com touceiras de ichu, tola e um lago natural, cordilheira ao fundo), agricultura de **batata, quinoa, cevada e fava** com estágios de crescimento e animações agrícolas, **ovelhas** com pastoreio, produção de **comida** e **lã**, e refinamentos da etapa 3.
+- **Etapa 5 (atual, aguardando aprovação):** o jogo começa só com o Porto, oito trabalhadores e um cargueiro; o jogador constrói o Salão Real e o reino (casas, quartel, estábulo, mercado, universidade, ferreiro), administra impostos, satisfação, consumo, exportação e preços, recruta infantaria e cavalaria, constrói navios e pesquisa melhorias. Sem missões nem invasões automáticas.
+
+## Como jogar (etapa 5)
+
+- **Barra superior:** madeira, ferro, argila, ouro (caixa), alimentos, população/capacidade e satisfação; a engrenagem abre o menu (salvar, carregar, novo jogo, gráficos, FPS, tela cheia). No canto esquerdo, o número de trabalhadores disponíveis.
+- **Árvore → Cortar madeira:** um trabalhador disponível corta três árvores próximas, entrega tudo e volta.
+- **Mina/argila → Designar trabalhador:** cada toque designa mais um trabalhador (extração contínua).
+- **Trabalhador ocupado → Recolher:** entrega o que carrega e volta disponível. **Trabalhador disponível → Construir:** escolhe o edifício, posiciona (girar, verde = válido, vermelho = inválido) e confirma; os recursos são reservados e a obra é física e progressiva.
+- **Salão Real:** abas Início (população, trabalhadores, soldados, satisfação, arrecadação, impostos e consumo interno × exportação por recurso), Edifícios e Cultivos (camada de fertilidade por cultura durante o posicionamento).
+- **Porto:** preços, armazém, carga, cargueiro (chegada → desembarque de moradores → carregamento → partida e venda) e estaleiro (caravela, nau, galeão).
+- **Quartel/Estábulo:** recrutamento com fila, barra de progresso e cancelamento; **Mercado:** comprar/vender; **Universidade/Ferreiro:** pesquisas e melhorias permanentes.
+- **Tropas:** toque num soldado → Todos / Defender / Recuar / Dispensar; com tropas selecionadas, toque no mapa para marchar em formação (lanceiros na frente, espadachins no centro, arqueiros atrás, cavalaria nos flancos).
+
+Screenshots da etapa 5 em `docs/screenshots/etapa5/`.
 
 ## Executar
 

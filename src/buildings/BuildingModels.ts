@@ -5,6 +5,15 @@ import { replaceChunk } from '../render/GlobalUniforms';
 import type { CastleTextures } from './Castle';
 import type { BuildingId } from './BuildingTypes';
 
+/** grupo de malha de cada material (mesma textura) e tom por vértice */
+const GROUP_OF: Record<BMatKey, BMatKey> = {
+  stone: 'stone', ashlar: 'stone', plaster: 'plaster', wood: 'wood', timber: 'wood', paint: 'wood', thatch: 'wood',
+  roof: 'roof', tile: 'roof', dark: 'cloth', iron: 'cloth', straw: 'cloth', cloth: 'cloth', glow: 'glow',
+};
+const TINT: Partial<Record<BMatKey, number>> = {
+  ashlar: 0xd8d0c0, timber: 0x5e4f40, paint: 0x4a6a86, thatch: 0xe2c27e, tile: 0xffa27c, dark: 0x0e0f12, iron: 0x3a3a3c, straw: 0xc2a45e,
+};
+
 /** material de sombra (corte da obra) por uniform de corte */
 export const BUILD_DEPTH = new WeakMap<object, THREE.MeshDepthMaterial>();
 
@@ -54,13 +63,13 @@ export function makeBuildingMaterials(tex: CastleTextures, cut: { value: number 
   depth.customProgramCacheKey = () => 'building-cut-depth';
   BUILD_DEPTH.set(cut, depth);
   return {
-    stone: mk({ map: sA, normalMap: sN }),
-    plaster: mk({ map: pA, normalMap: pN, roughness: 0.95 }),
-    wood: mk({ map: wA, normalMap: wN, roughness: 0.85 }),
+    stone: mk({ map: sA, normalMap: sN, vertexColors: true }),
+    plaster: mk({ map: pA, normalMap: pN, roughness: 0.95, vertexColors: true }),
+    wood: mk({ map: wA, normalMap: wN, roughness: 0.86, vertexColors: true }),
     timber: mk({ map: wA, normalMap: wN, color: 0x5e4f40, roughness: 0.9 }),
     // cantaria clara (quinas, molduras, cornijas)
     ashlar: mk({ map: sA, normalMap: sN, color: 0xd8d0c0 }),
-    roof: mk({ map: rA, normalMap: rN, roughness: 0.75 }, false),
+    roof: mk({ map: rA, normalMap: rN, roughness: 0.78, vertexColors: true }, false),
     // telha de barro (tom terracota, como nas aldeias europeias do Age of Empires III)
     tile: mk({ map: rA, normalMap: rN, color: 0xffa27c, roughness: 0.8 }, false),
     thatch: mk({ map: wA, normalMap: wN, color: 0xe2c27e, roughness: 1 }, false),
@@ -119,27 +128,39 @@ export class Kit {
   }
   clothParts: THREE.BufferGeometry[] = [];
 
+  /**
+   * Monta as malhas agrupando materiais que compartilham textura (o tom de cada peça vai na cor do
+   * vértice): cantaria, reboco, madeiras, telhados, peças lisas e brasas — ≈ 6 malhas por edifício.
+   */
   build(mats: Record<BMatKey, THREE.MeshStandardMaterial>, castShadow = true, depth?: THREE.Material): THREE.Group {
     const g = new THREE.Group();
+    const parts = new Map<BMatKey, THREE.BufferGeometry[]>();
     for (const k of Object.keys(this.b) as BMatKey[]) {
-      if (k === 'cloth') continue;
       const geo = this.b[k].build();
       if (!geo) continue;
-      const mesh = new THREE.Mesh(geo, mats[k]);
-      mesh.castShadow = castShadow;
+      const lead = GROUP_OF[k];
+      // telhas de barro e colmo mais claros que a textura base (fator > 1 permitido na cor do vértice)
+      const tint = new THREE.Color(TINT[k] ?? 0xffffff).multiplyScalar(k === 'tile' ? 1.75 : k === 'thatch' ? 1.35 : 1);
+      const n = geo.getAttribute('position').count;
+      const c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.set([tint.r, tint.g, tint.b], i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      if (!parts.has(lead)) parts.set(lead, []);
+      parts.get(lead)!.push(geo);
+    }
+    if (this.clothParts.length) {
+      const cp = this.clothParts.map((p) => (p.index ? p.toNonIndexed() : p));
+      for (const p of cp) if (!p.getAttribute('uv')) p.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.getAttribute('position').count * 2), 2));
+      if (!parts.has('cloth')) parts.set('cloth', []);
+      parts.get('cloth')!.push(...cp);
+    }
+    for (const [lead, list] of parts) {
+      const geo = mergeSimple(list.map((x) => (x.index ? x.toNonIndexed() : x)));
+      const mesh = new THREE.Mesh(geo, mats[lead]);
+      mesh.castShadow = castShadow && lead !== 'glow';
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       if (depth) mesh.customDepthMaterial = depth;
-      g.add(mesh);
-    }
-    if (this.clothParts.length) {
-      const parts = this.clothParts.map((p) => (p.index ? p.toNonIndexed() : p));
-      for (const p of parts) if (!p.getAttribute('uv')) p.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.getAttribute('position').count * 2), 2));
-      const geo = mergeSimple(parts);
-      const mesh = new THREE.Mesh(geo, mats.cloth);
-      mesh.castShadow = castShadow;
-      mesh.receiveShadow = true;
-      mesh.matrixAutoUpdate = false;
       g.add(mesh);
     }
     return g;

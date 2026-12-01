@@ -33,4 +33,14 @@ Gerados pelo projeto na etapa 4 (tudo procedural; as fotos de referência enviad
 | Cordilheira distante, lago andino, caminhos | `src/render/FarMountains.ts`, `src/render/Water.ts`, `src/world/MapGenerator.ts` |
 | Ferramentas agrícolas (enxada, foice, cajado, tesoura de tosquia), cestos, sacos, fardos de lã | `src/units/Equipment.ts`, `src/farm/Farmer.ts`, `src/buildings/Castle.ts` |
 
+Gerados pelo projeto na etapa 5 (tudo procedural, em tempo de execução; nenhum asset do Age of Empires III foi usado — apenas inspiração de estilo):
+
+| Asset | Origem |
+|---|---|
+| Edifícios (casa, quartel, estábulo, mercado, universidade, ferreiro, porto) e objetos de cena (carroças, alvos, bonecos de treino, cavaletes, bancas, estandartes) | `src/buildings/BuildingModels.ts` (texturas de cantaria/reboco/madeira/ardósia já existentes, tons por vértice) |
+| Cavalos (malha, esqueleto, pelagens, arreios, caparazão) e animações de marcha | `src/animals/HorseModel.ts` |
+| Animações de construção, ferreiro, estivador e do cavaleiro | `src/anim/BuildClips.ts`, `src/anim/MountedClips.ts` |
+| Nau mercante (cargueiro) | `src/naval/ShipTypes.ts` (classe `cargo`) com o `ShipBuilder` existente |
+| Ícones da interface (SVG desenhados à mão) e miniaturas dos menus (renderizadas dos próprios modelos) | `src/ui/Icons.ts`, `src/ui/Thumbs.ts` |
+
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.

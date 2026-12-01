@@ -47,6 +47,33 @@ type Sel =
 /** custo para abrir uma lavoura (sementes/mudas) */
 export const CROP_COST: Record<CropId, Cost> = { potato: { coins: 30 }, quinoa: { coins: 40 }, barley: { coins: 30 }, fava: { coins: 35 } };
 
+/** ferreiro na bigorna (ofício fixo do edifício) */
+class SmithRole {
+  label = 'Ferreiro — forjando';
+  private started = false;
+  constructor(private w: Worker, private b: Building, private fx: import('../fx/Particles').Particles) {
+    w.avatar.equip('main', 'hammer', 'rightFist');
+    w.avatar.equip('back', null, 'back');
+  }
+  update() {
+    if (this.started || this.b.state !== 'done') return;
+    this.started = true;
+    const p = this.b.point('smith');
+    const a = this.b.point('anvil');
+    this.w.moveTo(p.x, p.z, () => this.w.faceTo(Math.atan2(a.x - this.w.pos.x, a.z - this.w.pos.z), () => this.w.playAction('smith', undefined, 0.3)), { clip: 'walk', speed: 1.35 });
+  }
+  onEvent(n: string, c: string) {
+    if (c === 'smith' && n === 'impact') {
+      const a = this.b.point('anvil');
+      a.y += 0.05;
+      this.fx.burst('goldGlint', a, new THREE.Vector3(0, 1, 0), 10, 3.2, 0.5);
+    }
+  }
+  dispose() {
+    this.w.staff = false;
+  }
+}
+
 const NAMES = ['Inês', 'Afonso', 'Beatriz', 'Duarte', 'Leonor', 'Gonçalo', 'Isabel', 'Martim', 'Catarina', 'Nuno', 'Teresa', 'Vasco', 'Brites', 'Rodrigo', 'Guiomar', 'Pedro', 'Mécia', 'Lourenço', 'Violante', 'Fernão', 'Urraca', 'Álvaro', 'Constança', 'Diogo'];
 
 /**
@@ -246,7 +273,7 @@ export class KingdomController {
   private disembark(t: CargoTrader) {
     const port = this.buildings.port;
     t.passengers.forEach((w, i) => {
-      setTimeout(() => {
+      this.later(0.5 + i * 1.6, () => {
         if (!t.plank) return;
         w.carrier = null;
         const deck = w.pos.clone();
@@ -285,8 +312,14 @@ export class KingdomController {
             };
           },
         };
-      }, i * 1600 / Math.max(0.25, this.g.timeScale));
+      });
     });
+  }
+
+  /** agenda em tempo de jogo (respeita pausa e aceleração) */
+  private timers: { t: number; fn: () => void }[] = [];
+  later(t: number, fn: () => void) {
+    this.timers.push({ t, fn });
   }
 
   // ================================================================== toque no mapa
@@ -584,6 +617,14 @@ export class KingdomController {
 
   private onBuilt(b: Building) {
     this.toasts.say(`${b.spec.name} concluído`, b.spec.id === 'house' ? 'house' : 'crown');
+    if (b.spec.id === 'blacksmith') {
+      // o ferreiro: um morador passa a trabalhar na forja (martelando metal, faíscas e fogo)
+      const w = this.available()[0];
+      if (w) {
+        w.setRole(new SmithRole(w, b, this.g.fx));
+        w.staff = true;
+      }
+    }
     if (b.spec.id === 'hall' && b.castle) {
       // o Salão Real passa a ser o armazém e o ponto de reunião; o estoque do porto (interno) muda-se para lá
       this.store.current = b.castle;
@@ -875,6 +916,14 @@ export class KingdomController {
   }
 
   update(dt: number) {
+    for (let i = this.timers.length - 1; i >= 0; i--) {
+      const tm = this.timers[i];
+      tm.t -= dt;
+      if (tm.t <= 0) {
+        this.timers.splice(i, 1);
+        tm.fn();
+      }
+    }
     const k = this.kingdom;
     const ws = this.workers();
     k.workers = ws.length;

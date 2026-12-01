@@ -8,8 +8,9 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
   - Etapa 1 (aprovada): mapa, ambiente, câmera e desempenho.
   - Etapa 2 (aprovada): personagens, animações, extração/transporte de madeira, ouro, ferro e argila, Castelo Real, guerreiros. Preservar tudo o que foi aprovado.
   - Etapa 3 (aprovada): navegação, navios de guerra (caravela, nau, galeão), combate naval, bombardeio, arqueiros embarcados, transporte/embarque/desembarque de tropas e simulação de invasão naval (painel de testes temporário).
-  - Etapa 4 (atual, aguardando aprovação): expansão do mapa a oeste (aldeia ampliada, floresta com caminhos, pastizal andino, áreas úmidas, cordilheira), agricultura (batata, quinoa, cevada, fava), ovelhas/pastoreio, comida e lã, refinamentos da etapa 3.
-- **Não** avançar para outros edifícios (nem currais/celeiros), outras culturas além das 4 andinas, outros animais, pesca, cavalaria, IA de campanha/economia inimiga ou novas regiões sem aprovação explícita.
+  - Etapa 4 (aprovada): expansão do mapa a oeste (aldeia ampliada, floresta com caminhos, pastizal andino, áreas úmidas, cordilheira), agricultura (batata, quinoa, cevada, fava), ovelhas/pastoreio, comida e lã, refinamentos da etapa 3.
+  - Etapa 5 (atual, aguardando aprovação): início oficial (Porto + 8 trabalhadores + cargueiro), construção física de edifícios, economia/impostos/satisfação/imigração/exportação/mercado, fertilidade, recrutamento (Quartel, Estábulo com cavalaria), formações, construção naval, Universidade, Ferreiro, salvamento.
+- **Não** criar missões obrigatórias, campanhas, IA inimiga ou invasões automáticas; não adicionar edifícios, culturas, animais ou regiões além dos listados sem aprovação explícita. A invasão naval da etapa 3 fica disponível só para testes (`__game.scenario`).
 - Preservar a qualidade do mapa aprovado (vegetação, terreno, lago, iluminação, câmera) — não reconstruí-lo.
 - Não gerar APK sem pedido explícito. Não executar `npx cap add android` sem pedido.
 - Não reutilizar assets proprietários (Age of Empires ou outros). Somente assets próprios/procedurais ou com licença compatível (CC0 etc.), registrando a origem em `docs/ASSETS.md`.
@@ -64,6 +65,15 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - Ovelhas (`src/animals/`): malha procedural com animação assada em textura (VAT) e `InstancedMesh` com 2 LODs; `Herd` simula comportamento coletivo (pastar, andar, correr, descansar, beber, alerta, seguir o pastor) e continua simplificado fora da vista. Nunca primitivas.
 - Balanceamento de crescimento, colheita, lã e reprodução em `BALANCE.farm` / `BALANCE.sheep`.
 
+## Reino, economia e interface (diretrizes permanentes, etapa 5)
+- Início: só o Porto (`Port`, posição escolhida na margem do lago com profundidade para o cargueiro), 8 trabalhadores, o estivador fixo e o cargueiro. O castelo aprovado é o modelo do **Salão Real** (construído pelo jogador). Antes dele, o Porto é o armazém e ponto de reunião (`StoreRef`).
+- `game/KingdomController` orquestra jogo e interface; `game/Economy` (estoque interno, fila de exportação no Salão, armazém do Porto, carga embarcada, em trânsito, caixa `coins` separado do ouro bruto), `game/Kingdom` (população, satisfação, impostos, consumo, imigração, pesquisas e melhorias como multiplicadores), `game/Market` (preços que oscilam suavemente com oferta/demanda), `game/Trade` (cargueiro, estivador, carregadores), `game/Recruit` (Quartel, Estábulo, formações, estaleiro), `game/Save` (localStorage).
+- Nenhum recurso existe em dois lugares: cada transferência tira de um estoque e põe no outro; a venda só é contabilizada na partida do navio, ao preço vigente.
+- Edifícios (`buildings/BuildingTypes`, `BuildingModels`, `Building`, `BuildingSystem`): modelos procedurais inspirados no Age of Empires III medieval (térreo de pedra com cunhais, enxaimel projetado, telhados íngremes de telha/ardósia/colmo, lucarnas, chaminés, venezianas, floreiras, estandartes, objetos de cena). Materiais agrupados por textura com tom por vértice (≈ 6 malhas por edifício). Construção revela de baixo para cima (`uCut`, sombra respeita o corte) com andaimes que sobem com a obra; o construtor (`units/Builder`) leva material, nivela o terreno com a enxada e martela.
+- Trabalhadores: `available` (sem função, indo/estando no ponto de reunião), lenhador por toque = 3 árvores próximas e volta, minas contínuas, `recall()` entrega a carga e volta. Recrutas entram fisicamente no edifício e saem equipados; a população total não muda na conversão.
+- Cavalaria (`units/Cavalry`, `animals/HorseModel`): cavalo procedural com esqueleto/skinning, IK das patas (cascos plantados), passo/trote/galope pela velocidade real; cavaleiro = avatar MakeHuman com clipes montados (`anim/MountedClips`, mesmos nomes dos clipes a pé para reaproveitar a IA de combate).
+- Interface: barra superior compacta com ícones SVG próprios (`ui/Icons`, nunca emojis), bolhas de ação contextuais, painéis com abas (`ui/KingdomUI`), miniaturas renderizadas dos próprios modelos 3D (`ui/Thumbs`); menus só aparecem ao selecionar algo.
+
 ## Stack e comandos
 - Three.js (WebGL2) + TypeScript (strict) + Vite. Capacitor configurado em `capacitor.config.ts` (webDir `dist`).
 - `npm run dev` — servidor de desenvolvimento (acessível na rede local, `--host`).
@@ -73,6 +83,7 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - `npm run screenshots -- <url> <pasta> <low|medium|high>` — capturas nos 3 níveis de zoom + log do console (Playwright). `SIM=<s>` avança a simulação antes das capturas.
 - `npx tsx scripts/characters/fetch.ts` — baixa os assets CC0 do MakeHuman para `.cache/` (não versionado).
 - Teste da agricultura/rebanho (dev): `window.__game.farmDemo()`.
+- Reino (dev): `__game.kc` (ex.: `kc.recruit.recruitKind('lightCav')`, `kc.economy`, `kc.buildings`), salvar/carregar: `__game.saves.save()/load()`.
 - Teste da invasão (dev): `window.__game.scenario.start()` e `window.__game.simulate(segundos)` no console/Playwright.
 - `npx tsx scripts/characters/build.ts [variante]` — gera `public/characters/*.gltf.json` (glTF com buffers embutidos e quantização KHR_mesh_quantization — servível em qualquer hospedagem; o carregador decodifica o base64 em JS, sem URLs data: nem WebAssembly) e texturas.
 - `npm run artifact` — build + página de publicação web (`dist/artifact.html`).

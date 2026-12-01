@@ -260,3 +260,4 @@ html, body {
 .menupop .bbtn { min-width: 78px; }
 
 [hidden] { display: none !important; }
+.pinfo svg { width: 26px; height: 26px; vertical-align: middle; }
