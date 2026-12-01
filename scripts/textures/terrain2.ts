@@ -195,33 +195,43 @@ export function snowLayer(S: number, seed: number): Layer {
   return finalize(sc, rough(S, (u, v) => 0.6 + n.fbm(u, v, 6, 2) * 0.1), 1.2);
 }
 
-/** Terra lavrada: torrões escuros e úmidos (os sulcos são gerados no sombreador pela orientação do campo). */
+/**
+ * Terra lavrada: solo escuro, fofo e úmido (referência: lavouras do Tropico 5). Manchas amplas de
+ * umidade, torrões de vários tamanhos com sombra própria, grumos finos, poucas pedrinhas e restos
+ * vegetais. Os sulcos/leiras são gerados no sombreador pela orientação do campo.
+ */
 export function tilledLayer(S: number, seed: number): Layer {
   const n = new PeriodicNoise(seed);
   const rng = new RNG(seed + 7);
   const sc = new StrokeCanvas(S, S, true);
-  const d1 = hex('#4a3727'), d2 = hex('#5b4430'), d3 = hex('#3a2b1f');
+  const wetC = hex('#271e17'), d1 = hex('#3a2d22'), d2 = hex('#4a3a2b'), dry = hex('#5e4c3b');
+  const moist = (u: number, v: number) => smooth(-0.15, 0.35, n.fbm(u + 0.31, v, 3, 3));
   base(sc, (u, v) => {
     const f = n.fbm(u, v, 8, 4) * 0.5 + 0.5;
-    const fine = n.noise(u * 260, v * 260, 260) * 0.5 + 0.5;
-    const c = mix3(d3, mix3(d1, d2, fine), 0.5 + 0.5 * f);
-    return [c, 0.25 + f * 0.15 + fine * 0.05];
+    const fine = n.noise(u * 300, v * 300, 300) * 0.5 + 0.5;
+    const grit = n.noise(u * 90 + 5, v * 90, 90) * 0.5 + 0.5;
+    let c = mix3(d1, d2, smooth(0.25, 0.8, f * 0.7 + fine * 0.3));
+    c = mix3(c, dry, smooth(0.62, 0.9, grit) * 0.35);
+    c = mix3(c, wetC, moist(u, v) * 0.55);
+    return [c, 0.22 + f * 0.14 + fine * 0.06 + grit * 0.04];
   });
-  // torrões
-  const clods = Math.round((S * S) / 120);
+  // torrões: muitos pequenos, alguns grandes; topo mais seco/claro, base sombreada
+  const clods = Math.round((S * S) / 70);
   for (let i = 0; i < clods; i++) {
     const x = rng.next() * S, y = rng.next() * S;
-    const r = rng.range(2.5, 7) * k(S);
-    const col = mul3(rng.pick([d1, d2, hex('#634b35'), hex('#6e5640')]), rng.range(0.8, 1.15));
-    sc.ellipse(x, y, r, r * rng.range(0.6, 0.95), rng.next() * 3, (lx, ly) => mul3(col, 0.72 + 0.4 * (1 - (lx * 0.6 + ly * 0.8 + 1) * 0.5)), (lx, ly) => 0.45 + 0.3 * Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)));
+    const big = rng.next() < 0.12;
+    const r = (big ? rng.range(6, 12) : rng.range(1.8, 5)) * k(S);
+    const m = moist(x / S, y / S);
+    const col = mix3(mul3(rng.pick([d1, d2, dry, hex('#54432f')]), rng.range(0.82, 1.12)), wetC, m * 0.45);
+    sc.ellipse(x, y, r, r * rng.range(0.55, 0.95), rng.next() * 3, (lx, ly) => mul3(col, 0.62 + 0.55 * (1 - (lx * 0.6 + ly * 0.8 + 1) * 0.5)), (lx, ly) => 0.42 + (big ? 0.4 : 0.28) * Math.sqrt(Math.max(0, 1 - lx * lx - ly * ly)));
   }
-  pebbles(sc, rng, n, Math.round((S * S) / 6000), [hex('#7f786c'), hex('#6c665c')], 2, 4.5);
-  // palha e restos vegetais
-  const straw = Math.round((S * S) / 4000);
+  pebbles(sc, rng, n, Math.round((S * S) / 14000), [hex('#77706a'), hex('#5f5953')], 1.6, 3.6);
+  // restos vegetais esparsos (palha escurecida)
+  const straw = Math.round((S * S) / 16000);
   for (let i = 0; i < straw; i++) {
     const x = rng.next() * S, y = rng.next() * S, a = rng.next() * Math.PI;
-    const l = rng.range(10, 26) * k(S);
-    sc.segment(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 1.6 * k(S), 1.2 * k(S), mul3(hex('#a08a5a'), rng.range(0.7, 1.05)), 0.6);
+    const l = rng.range(8, 20) * k(S);
+    sc.segment(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 1.3 * k(S), 1 * k(S), mul3(hex('#857049'), rng.range(0.6, 0.95)), 0.55);
   }
-  return finalize(sc, rough(S, (u, v) => 0.92 + n.fbm(u, v, 8, 2) * 0.04), 2.4);
+  return finalize(sc, rough(S, (u, v) => 0.9 - moist(u, v) * 0.18 + n.fbm(u, v, 8, 2) * 0.04), 2.8);
 }

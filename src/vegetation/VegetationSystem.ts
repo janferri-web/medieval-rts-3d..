@@ -65,8 +65,8 @@ export class VegetationSystem {
     this.buildGroundCover();
     this.buildRocksAndLogs();
     // etapa 4: floresta de transição a oeste e vegetação da puna
-    const far = createGroundCoverMaterials(this.tex, this.q, [110, 150], this.tex.andes);
-    const near = createGroundCoverMaterials(this.tex, this.q, [62, 85], this.tex.andes);
+    const far = createGroundCoverMaterials(this.tex, this.q, [110, 150], this.tex.andes, 0.25);
+    const near = createGroundCoverMaterials(this.tex, this.q, [62, 85], this.tex.andes, 0.25);
     buildAndesVegetation(this.world, this.grid, { andes: near.mat, andesDepth: near.depth, andesFar: far.mat, rock: createRockMaterial(this.tex, 0.12) }, this.q.groundCoverDensity, this.cover!, this.layers);
     for (const l of this.layers) {
       l.finalize();
@@ -319,7 +319,7 @@ export class VegetationSystem {
             { parts: [{ geometry: v.lod1, material: mat }], maxDistance: Infinity },
           ],
           this.grid,
-          { castShadow: true, useColor: true },
+          { castShadow: true, useColor: true, shadowLods: 1 },
         );
         this.layers.push(l);
         return l;
@@ -389,7 +389,7 @@ export class VegetationSystem {
           { parts: [{ geometry: logGeometry(700 + v, L, R, 1), material: barkMat.bark, depthMaterial: barkMat.barkDepth }], maxDistance: Infinity },
         ],
         this.grid,
-        { castShadow: true, useColor: true },
+        { castShadow: true, useColor: true, shadowLods: 1 },
       );
       this.layers.push(l);
       return { l, L, R };

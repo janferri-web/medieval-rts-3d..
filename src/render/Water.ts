@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldMap } from '../world/WorldMap';
+import type { ScalarGrid } from '../world/Grid';
 import type { GameTextures } from '../core/Assets';
 import type { QualitySettings } from '../core/Quality';
 import { MAP } from '../world/MapConfig';
@@ -17,10 +18,17 @@ export class Water {
   private textureMatrix = new THREE.Matrix4();
   private uniforms: Record<string, THREE.IUniform>;
 
-  constructor(world: WorldMap, tex: GameTextures, private q: QualitySettings) {
+  private level: number;
+
+  /**
+   * `opts` permite reutilizar o mesmo material em outros lagos (ex.: lago andino), com seu
+   * próprio campo de distância à margem e nível. O reflexo planar fica só no lago principal.
+   */
+  constructor(world: WorldMap, tex: GameTextures, private q: QualitySettings, opts?: { dist: ScalarGrid; level: number; name: string }) {
+    const level = (this.level = opts?.level ?? MAP.waterLevel);
     // área do lago (com margem) a partir da distância à margem
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    const g = world.lakeDistance;
+    const g = opts?.dist ?? world.lakeDistance;
     for (let iz = 0; iz < g.sizeZ; iz++)
       for (let ix = 0; ix < g.sizeX; ix++)
         if (g.data[iz * g.sizeX + ix] < 0.5) {
@@ -39,10 +47,10 @@ export class Water {
       for (let i = 0; i < tw; i++) {
         const x = minX + (i + 0.5) / res;
         const z = minZ + (j + 0.5) / res;
-        const depth = MAP.waterLevel - world.heightAt(x, z);
+        const depth = level - world.heightAt(x, z);
         const k = (j * tw + i) * 4;
         data[k] = Math.max(0, Math.min(255, Math.round((depth / 8) * 255)));
-        data[k + 1] = Math.max(0, Math.min(255, Math.round((-world.lakeDistance.sample(x, z) / 30) * 255)));
+        data[k + 1] = Math.max(0, Math.min(255, Math.round((-g.sample(x, z) / 30) * 255)));
         data[k + 3] = 255;
       }
     const depthTex = new THREE.DataTexture(data, tw, th, THREE.RGBAFormat);
@@ -65,7 +73,7 @@ export class Water {
       transparent: true,
       depthWrite: false,
     });
-    const useRefl = q.waterReflection;
+    const useRefl = q.waterReflection && !opts;
     patchMaterial(mat, {}, (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       if (useRefl) shader.defines = { ...(shader.defines ?? {}), USE_PLANAR_REFL: '' };
@@ -161,10 +169,10 @@ vec3 wN; float wDepth;`,
 
     const geo = new THREE.PlaneGeometry(W, D, 1, 1).rotateX(-Math.PI / 2);
     this.mesh = new THREE.Mesh(geo, mat);
-    this.mesh.position.set(minX + W / 2, MAP.waterLevel, minZ + D / 2);
+    this.mesh.position.set(minX + W / 2, level, minZ + D / 2);
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 10;
-    this.mesh.name = 'water';
+    this.mesh.name = opts?.name ?? 'water';
     void globalUniforms;
 
     if (useRefl) {
@@ -180,7 +188,7 @@ vec3 wN; float wDepth;`,
   renderReflection(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, hide: THREE.Object3D[]) {
     const rt = this.reflectionRT;
     if (!rt) return;
-    const y = MAP.waterLevel;
+    const y = this.level;
     const mc = this.mirrorCam;
     mc.copy(camera, false);
     // espelha a posição/orientação em relação ao plano y = nível da água

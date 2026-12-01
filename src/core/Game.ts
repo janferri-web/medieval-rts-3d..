@@ -8,7 +8,6 @@ import { TerrainSystem } from '../render/Terrain';
 import { createEnvironment, createSkyDome, SKY_COLORS } from '../render/Sky';
 import { Lighting } from '../render/Lighting';
 import { Water } from '../render/Water';
-import { WetlandWater } from '../render/WetlandWater';
 import { createFarMountains } from '../render/FarMountains';
 import { globalUniforms } from '../render/GlobalUniforms';
 import { ChunkGrid } from '../render/InstancedLayer';
@@ -18,7 +17,7 @@ import { InputController } from '../input/InputController';
 import { Hud, LoadingScreen } from '../ui/Hud';
 import { Castle } from '../buildings/Castle';
 import { DepositSystem } from '../resources/Deposits';
-import { CASTLE_SITE } from '../world/MapConfig';
+import { ANDES_LAKE, CASTLE_SITE } from '../world/MapConfig';
 import { CharacterAssets, ALL_VARIANTS } from '../units/CharacterAssets';
 import { EquipmentMaterials } from '../units/Equipment';
 import { NavGrid } from '../game/NavGrid';
@@ -150,7 +149,8 @@ export class Game {
     scene.add(this.terrain.group);
     this.water = new Water(this.world, this.tex, q);
     scene.add(this.water.mesh);
-    scene.add(new WetlandWater(this.world, this.tex).mesh);
+    // lago andino: mesmo material do lago principal
+    scene.add(new Water(this.world, this.tex, q, { dist: this.world.lake2Distance, level: this.world.lake2Level, name: 'water.andes' }).mesh);
     scene.add(createFarMountains(this.world));
     this.lighting = new Lighting(scene, q);
 
@@ -369,14 +369,21 @@ export class Game {
 
   /** Demonstração: quatro campos (um por cultura) em estágios diferentes e trabalhadores em cada um. */
   farmDemo() {
-    const sites = this.farm.findSites(4, { x0: -440, x1: -262, z0: -90, z1: 150 });
+    const sites = this.farm.findSites(7, { x0: -440, x1: -262, z0: -90, z1: 150 });
     const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
     const names = ['Quispe', 'Mamani', 'Huanca', 'Condori', 'Ticona', 'Apaza', 'Choque', 'Yupanqui'];
     let n = 0;
     CROP_IDS.forEach((crop, i) => {
-      const s = sites[i];
-      if (!s) return;
-      const f = this.farm.createField(crop, s.x, s.z);
+      // a fava precisa de água por perto: tenta primeiro os locais mais próximos do lago andino
+      const order = crop === 'fava' ? [...sites].sort((a, b) => Math.hypot(a.x - ANDES_LAKE.x, a.z - ANDES_LAKE.z) - Math.hypot(b.x - ANDES_LAKE.x, b.z - ANDES_LAKE.z)) : sites;
+      let f: ReturnType<FarmSystem['createField']> = null;
+      for (const s of order) {
+        f = this.farm.createField(crop, s.x, s.z);
+        if (f) {
+          sites.splice(sites.indexOf(s), 1);
+          break;
+        }
+      }
       if (!f) return;
       // estágios variados para ver todo o ciclo de uma vez
       if (crop === 'quinoa') this.farm.fastForward(f, 0.82);
@@ -390,7 +397,7 @@ export class Game {
       }
     });
     this.selectedField = this.farm.fields[0] ?? null;
-    // rebanho no pasto junto ao bofedal, com um pastor
+    // rebanho no pasto junto ao lago andino, com um pastor
     const pas = this.farm.findSites(1, { x0: -420, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
     const h = this.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 22);
     const shep = this.units.spawnWorker('worker_m_b', pas.x + 8, pas.z + 6, 'wood', 'Pastor Ccama');

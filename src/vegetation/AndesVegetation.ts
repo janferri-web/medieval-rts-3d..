@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldMap } from '../world/WorldMap';
-import { MAP } from '../world/MapConfig';
+import { ANDES_LAKE, MAP } from '../world/MapConfig';
 import { RNG } from '../utils/random';
 import { Simplex2 } from '../utils/noise';
 import { smoothstep, saturate } from '../utils/math';
@@ -203,17 +203,19 @@ export function buildAndesVegetation(
     return l;
   };
   // ichu: 3 variedades × 2 formas, 3 LODs (sombra só no LOD0)
-  const tops = [ACELL.ichuTopGold, ACELL.ichuTopGreen, ACELL.ichuTopDry];
-  const ichu: InstancedLayer[][] = [ACELL.ichuGold, ACELL.ichuGreen, ACELL.ichuDry].map((cell, v) =>
-    [0, 1].map((f) => mk(`ichu.${v}.${f}`, [{ g: tussock(cell, tops[v], 900 + v * 10 + f, 0), d: 38 }, { g: tussock(cell, tops[v], 900 + v * 10 + f, 1), d: 85 }, { g: tussock(cell, tops[v], 900 + v * 10 + f, 2), d: 150, far: true }], 1)),
-  );
+  // as 3 variedades (dourado, verde, seco) ficam em colunas vizinhas do atlas (lateral e topo):
+  // uma única malha por forma, com a variedade escolhida por instância no shader (atlasVariantU)
+  if (ACELL.ichuGreen - ACELL.ichuGold !== 1 || ACELL.ichuDry - ACELL.ichuGold !== 2 || ACELL.ichuTopGreen - ACELL.ichuTopGold !== 1 || ACELL.ichuTopDry - ACELL.ichuTopGold !== 2)
+    throw new Error('atlas andino: variedades de ichu devem ocupar colunas consecutivas');
+  const ichuShapes = [0, 1].map((f) => mk(`ichu.${f}`, [{ g: tussock(ACELL.ichuGold, ACELL.ichuTopGold, 900 + f, 0), d: 38 }, { g: tussock(ACELL.ichuGold, ACELL.ichuTopGold, 900 + f, 1), d: 85 }, { g: tussock(ACELL.ichuGold, ACELL.ichuTopGold, 900 + f, 2), d: 150, far: true }], 1));
+  const ichu: InstancedLayer[][] = [0, 1, 2].map(() => ichuShapes);
   const tola = [0, 1].map((v) => mk(`tola.${v}`, [{ g: tolaBush(960 + v, 0), d: 45 }, { g: tolaBush(960 + v, 1), d: 120, far: true }], 1));
   const pgrass = [0, 1].map((v) => mk(`punaGrass.${v}`, [{ g: andesTuft(ACELL.punaGrass, 0.75, 0.45, 3, 970 + v), d: 70 }]));
   const sedge = [mk('sedge', [{ g: andesTuft(ACELL.sedge, 0.7, 0.85, 3, 980, 0.1), d: 80 }])];
   const flowers = [mk('flowers', [{ g: andesTuft(ACELL.punaFlowers, 0.55, 0.4, 2, 985), d: 55 }])];
   const rockV = [0, 1, 2].map((v) => ({ lod0: rockGeometry(560 + v, 4), lod1: rockGeometry(560 + v, 2) }));
   const rocks = rockV.map((v, i) => {
-    const l = new InstancedLayer(`andes.rock.${i}`, [{ parts: [{ geometry: v.lod0, material: mats.rock }], maxDistance: 60 }, { parts: [{ geometry: v.lod1, material: mats.rock }], maxDistance: Infinity }], grid, { castShadow: true, useColor: true });
+    const l = new InstancedLayer(`andes.rock.${i}`, [{ parts: [{ geometry: v.lod0, material: mats.rock }], maxDistance: 60 }, { parts: [{ geometry: v.lod1, material: mats.rock }], maxDistance: Infinity }], grid, { castShadow: true, useColor: true, shadowLods: 1 });
     out.push(l);
     return l;
   });
@@ -221,7 +223,7 @@ export function buildAndesVegetation(
   const rng = new RNG(MAP.seed + 4041);
   const n = new Simplex2(MAP.seed + 4042);
   const n2 = new Simplex2(MAP.seed + 4043);
-  const place = (layers: InstancedLayer[], x: number, z: number, sx: number, sy: number, tint: [number, number, number], sink = 0.03, lean = 0.4) => {
+  const place = (layers: InstancedLayer[], x: number, z: number, sx: number, sy: number, tint: [number, number, number], sink = 0.03, lean = 0.4, variant = 0) => {
     const h = w.heightAt(x, z);
     const nr = w.normalAt(x, z);
     _e.set(nr.z * lean + rng.gauss() * 0.04, rng.next() * Math.PI * 2, -nr.x * lean + rng.gauss() * 0.04, 'YXZ');
@@ -229,8 +231,11 @@ export function buildAndesVegetation(
     _p.set(x, h - sink, z);
     _s.set(sx, sy, sx * rng.range(0.85, 1.15));
     _m.compose(_p, _q, _s);
+    // variedade do atlas (lida e zerada no shader)
+    _m.elements[3] = variant;
     _c.setRGB(tint[0], tint[1], tint[2]);
     layers[rng.int(0, layers.length - 1)].add(_m, _c);
+    _m.elements[3] = 0;
   };
 
   const step = 0.92 / Math.sqrt(density);
@@ -280,23 +285,25 @@ export function buildAndesVegetation(
         if (r < 0.05 + edge * 0.18) place(sedge, px, pz, rng.range(0.55, 1.0), rng.range(0.6, 1.1), [0.92 + rng.gauss() * 0.05, 1, 0.9], 0.05);
         else if (r < 0.1 + edge * 0.18) place(pgrass, px, pz, rng.range(0.5, 0.8), rng.range(0.4, 0.7), [0.8, 0.95, 0.7], 0.03);
         else if (r < 0.112 + edge * 0.18) place(flowers, px, pz, rng.range(0.6, 0.9), 0.8, [1, 1, 1]);
-        else if (r < 0.14 + edge * 0.18 && wet < 0.75) place(ichu[1], px, pz, rng.range(0.35, 0.55), rng.range(0.35, 0.6), [0.95, 1.0, 0.85]);
+        else if (r < 0.14 + edge * 0.18 && wet < 0.75) place(ichu[1], px, pz, rng.range(0.35, 0.55), rng.range(0.35, 0.6), [0.95, 1.0, 0.85], 0.03, 0.4, 1);
         continue;
       }
       // ---- puna aberta (cresce com a transição)
       const punaK = smoothstep(0.2, 0.75, A + patch2 * 0.1);
       // densidade de ichu: manchas amplas (campo denso como na foto dos vulcões, ou ralo com solo exposto)
-      const dens = (0.12 + 0.6 * smoothstep(-0.4, 0.4, patch)) * punaK * (1 - smoothstep(0.45, 0.85, slope)) * (1 - smoothstep(30, 60, h));
+      const dens = (0.3 + 0.45 * smoothstep(-0.4, 0.4, patch)) * punaK * (1 - smoothstep(0.45, 0.85, slope)) * (1 - smoothstep(30, 60, h));
       if (r < dens) {
         // variedade: dourado (dominante), verde perto da umidade, seco/prateado em manchas
-        const green = smoothstep(0.1, 0.45, wet) + smoothstep(0.35, 0.7, patch2) * 0.4;
-        const dry = smoothstep(0.25, 0.6, n2.fbm(px / 70 + 9, pz / 70, 2));
+        // mistura de verdes e dourados (como na foto de referência); seco/prateado só em poucas manchas
+        const green = 0.42 + smoothstep(0.1, 0.45, wet) * 0.3 + smoothstep(0.2, 0.7, patch2) * 0.25;
+        const dry = smoothstep(0.35, 0.7, n2.fbm(px / 70 + 9, pz / 70, 2)) * 0.25;
         const k = rng.next();
-        const v = k < green * 0.6 ? 1 : k < green * 0.6 + dry * 0.45 ? 2 : 0;
-        const size = (0.6 + 0.55 * smoothstep(-0.4, 0.5, patch + patch2 * 0.4)) * rng.range(0.7, 1.3);
+        const v = k < green ? 1 : k < green + dry ? 2 : 0;
+        // touceiras volumosas, alturas variadas
+        const size = (0.95 + 0.6 * smoothstep(-0.4, 0.5, patch + patch2 * 0.4)) * rng.range(0.7, 1.35);
         // tom por instância: do verde-oliva ao ocre/dourado
         const warm = rng.range(-0.06, 0.08);
-        place(ichu[v], px, pz, size * rng.range(0.85, 1.2), size * rng.range(0.85, 1.15), [1 + warm, 1, 1 - warm * 1.6], 0.04);
+        place(ichu[v], px, pz, size * rng.range(0.85, 1.2), size * rng.range(0.85, 1.15), [1 + warm, 1, 1 - warm * 1.6], 0.04, 0.4, v);
         continue;
       }
       const r2 = (r - dens) / Math.max(0.05, 1 - dens);
@@ -307,17 +314,18 @@ export function buildAndesVegetation(
         continue;
       }
       // capim baixo entre as touceiras e algumas flores
-      if (r2 < tolaP + punaK * 0.16 * (0.5 + 0.5 * smoothstep(-0.2, 0.4, patch2))) {
-        place(pgrass, px, pz, rng.range(0.5, 1.0), rng.range(0.5, 1.0), [1 + rng.gauss() * 0.05, 1, 0.95], 0.02);
+      // capim baixo e verde preenchendo os espaços entre as touceiras, e algumas flores
+      if (r2 < tolaP + punaK * 0.4 * (0.6 + 0.4 * smoothstep(-0.2, 0.4, patch2))) {
+        place(pgrass, px, pz, rng.range(0.55, 1.05), rng.range(0.45, 0.9), [0.86 + rng.gauss() * 0.05, 1.04, 0.72], 0.02);
         continue;
       }
-      if (r2 < tolaP + punaK * 0.168) place(flowers, px, pz, rng.range(0.6, 0.9), 0.8, [1, 1, 1]);
+      if (r2 < tolaP + punaK * 0.415) place(flowers, px, pz, rng.range(0.6, 0.9), 0.8, [1, 1, 1]);
     }
   }
 
   // ---- pedras: espalhadas na puna, cascalho e blocos nos sopés da cordilheira
-  const addRock = (x: number, z: number, size: number) => {
-    if (w.waterDepth(x, z) > 0.05 || w.path.sample(x, z) > 0.3) return;
+  const addRock = (x: number, z: number, size: number, maxWater = 0.05) => {
+    if (w.waterDepth(x, z) > maxWater || w.path.sample(x, z) > 0.3) return;
     const h = w.heightAt(x, z);
     _e.set(rng.gauss() * 0.2, rng.next() * Math.PI * 2, rng.gauss() * 0.2, 'YXZ');
     _q.setFromEuler(_e);
@@ -342,5 +350,17 @@ export function buildAndesVegetation(
     const size = big ? rng.range(0.9, 2.2) : Math.pow(rng.next(), 2) * 0.55 + 0.12;
     addRock(x, z, size);
     if (big) for (let j = 0; j < rng.int(2, 6); j++) addRock(x + rng.gauss() * size * 1.6, z + rng.gauss() * size * 1.6, rng.range(0.1, 0.4));
+  }
+  // margem do lago andino: pedras em grupos, algumas parcialmente submersas
+  const L = ANDES_LAKE;
+  for (let i = 0; i < 5000; i++) {
+    const x = L.x + rng.range(-95, 95), z = L.z + rng.range(-80, 80);
+    const d = w.lake2Distance.sample(x, z);
+    if (d < -4 || d > 5) continue;
+    const cluster = smoothstep(-0.1, 0.45, n.fbm(x / 18 + 11, z / 18, 3));
+    if (rng.next() > 0.12 + cluster * 0.6) continue;
+    const big = rng.next() < 0.07;
+    const size = big ? rng.range(0.9, 1.9) : Math.pow(rng.next(), 2.2) * 0.7 + 0.15;
+    addRock(x, z, size, 0.7);
   }
 }

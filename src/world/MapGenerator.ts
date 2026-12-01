@@ -2,19 +2,17 @@ import { Simplex2 } from '../utils/noise';
 import { saturate, smoothstep, lerp } from '../utils/math';
 import {
   ANDES,
-  BOFEDALES,
   BUILDING_PADS,
   CASTLE_SITE,
   CORDILLERA,
   DEPOSITS,
   LAKE_BLOBS,
   LAKE_ISLANDS,
-  LAGOONS,
   MAP,
   MEADOW_BLOBS,
   OUTCROPS,
   PATHS,
-  STREAMS,
+  ANDES_LAKE,
   VILLAGE,
 } from './MapConfig';
 import { TerrainType, WorldMap } from './WorldMap';
@@ -241,71 +239,44 @@ export function generateWorld(): WorldMap {
   const W = world.waterLevel;
   W.data.fill(-1e4);
   const wet = world.wet;
-  // lagoas: nível pelo terreno em volta (a água nunca transborda), bacia com margens suaves
-  for (const L of LAGOONS) {
+  // lago andino: contorno orgânico (lóbulos + distorção), nível pela borda mais baixa da bacia,
+  // fundo como o do lago principal (raso translúcido nas margens, escuro no centro)
+  {
+    const L = ANDES_LAKE;
+    const sdf = (x: number, z: number) => {
+      const [wx, wz] = warp(x, z, 38, 8);
+      let d = 1e9;
+      for (const b of L.blobs) d = smin(d, Math.hypot(wx - L.x - b.x, wz - L.z - b.z) - b.r, 12);
+      return d + n.fbm(x / 8, z / 8, 3) * 1.8;
+    };
+    const R = Math.max(...L.blobs.map((b) => Math.hypot(b.x, b.z) + b.r)) + 40;
+    const SD = world.lake2Distance;
+    SD.data.fill(200);
+    stamp(SD, L.x, L.z, R, (i, cx, cz) => {
+      SD.data[i] = sdf(cx, cz);
+    });
+    // nível: mínimo do terreno numa faixa logo fora da margem
     let lvl = 1e9;
-    for (let a = 0; a < 48; a++) {
-      const t = (a / 48) * Math.PI * 2;
-      lvl = Math.min(lvl, g.sample(L.x + Math.cos(t) * L.r * 1.25, L.z + Math.sin(t) * L.r * 1.25));
-    }
-    lvl -= 0.25;
-    stamp(g, L.x, L.z, L.r * 1.9 + 8, (i, cx, cz, d) => {
-      const sd = d - L.r * (1 + n3.fbm(cx / 11, cz / 11, 3) * 0.28) + n.fbm(cx / 4, cz / 4, 2) * 1.2;
+    stamp(g, L.x, L.z, R, (i) => {
+      const d = SD.data[i];
+      if (d > 4 && d < 7) lvl = Math.min(lvl, g.data[i]);
+    });
+    lvl -= 0.3;
+    world.lake2Level = lvl;
+    stamp(g, L.x, L.z, R, (i, cx, cz) => {
+      const d = SD.data[i];
       const h = g.data[i];
-      if (sd < 0) g.data[i] = Math.min(h, lvl - 0.12 - L.depth * smoothstep(0, -L.r * 0.65, sd));
-      else g.data[i] = Math.min(h, lerp(lvl + 0.05 + sd * 0.12, h, smoothstep(0, 9, sd)));
-      if (sd < 3) W.data[i] = Math.max(W.data[i], lvl);
-      wet.data[i] = Math.max(wet.data[i], 1 - smoothstep(-1, 7, sd));
-    });
-  }
-  // bofedales: planície encharcada com almofadas verdes, canais sinuosos e poças
-  for (const B of BOFEDALES) {
-    // nível pela margem mais baixa (a água nunca transborda) e transição larga e suave
-    let lvl = 1e9;
-    for (let a = 0; a < 64; a++) {
-      const t = (a / 64) * Math.PI * 2;
-      lvl = Math.min(lvl, g.sample(B.x + Math.cos(t) * B.rx * 1.25, B.z + Math.sin(t) * B.rz * 1.25));
-    }
-    lvl -= 0.12;
-    const nb = new Simplex2(MAP.seed + 900 + B.seed);
-    stamp(g, B.x, B.z, Math.max(B.rx, B.rz) * 1.7, (i, cx, cz) => {
-      const e = Math.hypot((cx - B.x) / B.rx, (cz - B.z) / B.rz) + nb.fbm(cx / 26, cz / 26, 3) * 0.18;
-      const k = 1 - smoothstep(0.7, 1.55, e);
-      if (k <= 0) return;
-      const inner = smoothstep(0.55, 0.85, k);
-      // canais: linhas de cruzamento por zero de um ruído (meandros conectados); poças; almofadas
-      const cn = Math.abs(nb.fbm(cx / 17, cz / 17, 3) + nb.fbm(cx / 6, cz / 6, 2) * 0.12);
-      const chan = 1 - smoothstep(0.035, 0.085, cn);
-      const pool = smoothstep(0.32, 0.55, nb.fbm(cx / 9 + 40, cz / 9, 3));
-      const cushion = 0.12 + 0.2 * smoothstep(-0.2, 0.5, nb.fbm(cx / 3.5, cz / 3.5, 2)) + 0.06 * n2.fbm(cx / 1.6, cz / 1.6, 1);
-      const flat = lvl + cushion - Math.max(chan * 0.6, pool * 0.45) * inner;
-      g.data[i] = lerp(g.data[i], flat, smoothstep(0, 1, k));
-      if (k > 0.45) W.data[i] = Math.max(W.data[i], lvl);
-      wet.data[i] = Math.max(wet.data[i], smoothstep(0.1, 0.65, k));
-    });
-  }
-  // riachos: leito escavado, nível descendente (de oeste para leste) e margens úmidas
-  for (const S of STREAMS) {
-    const pts = sampleSpline(S.pts, 1);
-    const base: number[] = [];
-    for (const p of pts) {
-      // nível pelo ponto mais baixo das margens: a água nunca transborda para os lados
-      let s = 1e9;
-      for (let a = 0; a < 8; a++) for (const r of [2, S.w * 0.5 + 2.5]) s = Math.min(s, g.sample(p.x + Math.cos(a * 0.785) * r, p.z + Math.sin(a * 0.785) * r));
-      base.push(s - 0.05);
-    }
-    for (let k = 1; k < base.length; k++) base[k] = Math.min(base[k], base[k - 1] - 0.004);
-    pts.forEach((p, k) => {
-      const wHere = S.w * (0.8 + 0.4 * (n.fbm(k / 25, S.w, 2) * 0.5 + 0.5));
-      const R = wHere * 0.5 + 4;
-      stamp(g, p.x, p.z, R, (i, cx, cz, d) => {
-        const dd = d + n.fbm(cx / 3, cz / 3, 2) * 0.35;
-        const bed = base[k] - 0.18 - 0.42 * (1 - smoothstep(0, wHere * 0.55, dd));
-        g.data[i] = Math.min(g.data[i], lerp(bed, g.data[i], smoothstep(wHere * 0.45, R, dd)));
-        if (dd < wHere * 0.5 + 2) W.data[i] = Math.max(W.data[i], base[k] - 0.1);
-        const wn = n3.fbm(cx / 5, cz / 5, 2) * 2.2;
-        wet.data[i] = Math.max(wet.data[i], 1 - smoothstep(wHere * 0.5, wHere * 0.5 + 3.5 + wn, dd));
-      });
+      if (d < 0) {
+        const depth = L.depth * (1 - Math.exp(d / 13)) + 0.3 + n.fbm(cx / 20, cz / 20, 3) * 0.6 * smoothstep(0, -8, d);
+        g.data[i] = Math.min(h, lvl - depth);
+      } else if (d < 24) {
+        // praia suave que encontra o relevo original
+        const shoreH = lvl + 0.22 + d * 0.085 + n.fbm(cx / 6, cz / 6, 2) * 0.1;
+        g.data[i] = Math.min(h, lerp(shoreH, h, smoothstep(0, 24, d)));
+      }
+      if (d < 3) W.data[i] = Math.max(W.data[i], lvl);
+      // faixa úmida estreita (vegetação de margem)
+      wet.data[i] = Math.max(wet.data[i], 1 - smoothstep(1, 9 + n3.fbm(cx / 9, cz / 9, 2) * 3, d));
     });
   }
 
@@ -370,7 +341,7 @@ export function generateWorld(): WorldMap {
       const hx = g.getCell(ix + 1, iz) - g.getCell(ix - 1, iz);
       const hz = g.getCell(ix, iz + 1) - g.getCell(ix, iz - 1);
       const slope = Math.hypot(hx, hz) * 0.5 * g.resolution;
-      const d = world.lakeDistance.data[i];
+      const d = Math.min(world.lakeDistance.data[i], world.lake2Distance.data[i]);
       const f = world.forest.data[i];
       const A = world.andes.data[i];
       const wt = wet.data[i];
@@ -412,7 +383,9 @@ export function generateWorld(): WorldMap {
       }
 
       // ---- puna, bofedal, caminho e neve
-      let punaW = smoothstep(0.22, 1.0, A + nb2 * 0.18) * (1 - forestW * 0.6);
+      // páramo verde: o solo de puna só aparece em encostas, cascalheiras e pequenas clareiras
+      const exposed = 0.1 + 0.75 * smoothstep(0.3, 0.75, slope + nb * 0.2) + 0.4 * smoothstep(0.4, 0.75, nb2);
+      let punaW = smoothstep(0.22, 1.0, A + nb2 * 0.18) * (1 - forestW * 0.6) * Math.min(1, exposed);
       // encostas da cordilheira: rocha e cascalho
       const mountain = smoothstep(26, 60, h + nb * 6) * A;
       rockW = Math.max(rockW, mountain * smoothstep(0.25, 0.6, slope + nb2 * 0.25), A * smoothstep(0.65, 1.0, slope + nb * 0.2));

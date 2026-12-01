@@ -28,6 +28,9 @@ export class TerrainSystem {
   readonly material: THREE.MeshStandardMaterial;
   readonly fieldTex: THREE.DataTexture;
   readonly fieldData: Uint16Array;
+  /** cobertura das lavouras vista de longe (RGB = cor da folhagem em linear, A = cobertura) */
+  readonly canopyTex: THREE.DataTexture;
+  readonly canopyData: Uint8Array;
   private chunks: Chunk[] = [];
   private frustum = new THREE.Frustum();
   private pm = new THREE.Matrix4();
@@ -66,7 +69,9 @@ export class TerrainSystem {
     this.fieldTex.magFilter = this.fieldTex.minFilter = THREE.LinearFilter;
     this.fieldTex.generateMipmaps = false;
     this.fieldTex.needsUpdate = true;
-    this.material = createTerrainMaterial(tex, mkTex(world.splat), mkTex(world.splatB), this.fieldTex, b, q);
+    this.canopyData = new Uint8Array(SX * SZ * 4);
+    this.canopyTex = mkTex(this.canopyData);
+    this.material = createTerrainMaterial(tex, mkTex(world.splat), mkTex(world.splatB), this.fieldTex, this.canopyTex, b, q);
 
     for (let z0 = b.z0; z0 < b.z1 - 1e-3; z0 += CHUNK)
       for (let x0 = b.x0; x0 < b.x1 - 1e-3; x0 += CHUNK) {

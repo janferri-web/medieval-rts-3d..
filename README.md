@@ -7,7 +7,7 @@ Stack: **Three.js + TypeScript + Vite**, preparado para **Capacitor**.
 - **Etapa 2 (aprovada):** personagens humanos (trabalhadores, trabalhadoras, espadachins, lanceiros) com rig e animações, ciclo completo de extração e transporte de madeira, ouro, ferro e argila, Castelo Real com área de recebimento, economia e demonstração das animações militares.
 
 - **Etapa 3 (aprovada):** navegação, três classes de navios de guerra (caravela, nau, galeão), canhões e projéteis visíveis, impactos por superfície, incêndio e afundamento, arqueiros embarcados com flechas incendiárias, transporte de tropas, embarque/desembarque (prancha e bote a remo) e uma simulação completa de invasão naval.
-- **Etapa 4 (atual, aguardando aprovação):** mapa ampliado para oeste (aldeia maior junto ao lago, floresta de transição com caminhos de terra, pastizal andino com ichu, tola, bofedais, riachos e lagoas, cordilheira ao fundo), agricultura de **batata, quinoa, cevada e fava** com estágios de crescimento e animações agrícolas, **ovelhas** com pastoreio, produção de **comida** e **lã**, e refinamentos da etapa 3.
+- **Etapa 4 (atual, aguardando aprovação):** mapa ampliado para oeste (aldeia maior junto ao lago, floresta de transição com caminhos de terra, pastizal andino verde com touceiras de ichu, tola e um lago natural, cordilheira ao fundo), agricultura de **batata, quinoa, cevada e fava** com estágios de crescimento e animações agrícolas, **ovelhas** com pastoreio, produção de **comida** e **lã**, e refinamentos da etapa 3.
 
 ## Executar
 
@@ -44,7 +44,7 @@ Painel **⚓ Invasão naval** (canto superior esquerdo, recolhível):
 
 Painel **🌾 Campo e rebanho** (recolhível):
 
-- **Batata / Quinoa / Cevada / Fava** — entra no modo de posicionamento: tocar no terreno mostra uma prévia discreta do campo (contorno orgânico que segue as curvas de nível). O jogo valida declividade, obstáculos (árvores, rochas, caminhos, água, edifícios), área mínima e, para a fava, proximidade de água. **✔ Confirmar** cria o campo; **✖ Cancelar** sai do modo.
+- **Batata / Quinoa / Cevada / Fava** — entra no modo de posicionamento: tocar no terreno mostra uma prévia discreta do campo (lote retangular de aspecto natural, com fileiras retas ao longo das curvas de nível). O jogo valida declividade, obstáculos (árvores, rochas, caminhos, água, edifícios), área mínima e, para a fava, proximidade de água. **✔ Confirmar** cria o campo; **✖ Cancelar** sai do modo.
 - Com um **trabalhador selecionado**, tocar num campo o designa como agricultor: ele prepara a terra com enxada, planta/semeia, cuida, colhe com a ferramenta própria de cada cultura (sacho, foice, colheita manual) e leva cestos/sacos/feixes até o castelo. A comida só conta após a entrega.
 - Estágios: preparo → plantio → mudas → intermediário → maduro → colheita → pousio → novo ciclo. **Velocidade 1× / 4× / 16×** acelera o crescimento (o fator base fica em `BALANCE.farm.growthScale`).
 - **🐑 Área de pastoreio** — tocar numa área aberta define o pasto do rebanho; um trabalhador selecionado + toque no rebanho o torna **pastor** (guia, reúne, conduz entre áreas e tosquia; a lã é entregue no castelo).

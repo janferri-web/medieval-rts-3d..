@@ -97,31 +97,27 @@ export const PATHS: { pts: [number, number][]; w: number; main?: boolean }[] = [
   { w: 2.4, pts: [[-62, 8], [-66, -4], [-64, -14]] },
   // secundário: campo do sudoeste
   { w: 2.6, pts: [[-38, 22], [-46, 44], [-58, 66], [-70, 84]] },
-  // puna: bifurcação norte (lagoa) e sul (bofedal)
-  { w: 2.8, pts: [[-290, -6], [-306, -30], [-322, -58], [-336, -78]] },
+  // puna: bifurcação sul (até a margem leste do lago andino) e norte
+  { w: 2.8, pts: [[-290, -6], [-308, -26], [-334, -38], [-362, -40], [-384, -34]] },
   { w: 2.8, pts: [[-322, 4], [-334, 32], [-352, 62], [-372, 86], [-392, 96]] },
   // trilha da floresta norte
   { w: 2.2, pts: [[-118, -6], [-124, -30], [-112, -56], [-98, -76]] },
 ];
 
-/** Lagoas naturais da puna (nível definido pelo terreno local). */
-export const LAGOONS: { x: number; z: number; r: number; depth: number }[] = [
-  { x: -345, z: -98, r: 22, depth: 1.8 },
-  { x: -312, z: 152, r: 13, depth: 1.2 },
-  { x: -498, z: -168, r: 15, depth: 1.5 },
-  { x: -470, z: 182, r: 11, depth: 1.0 },
-];
-
-/** Bofedales (planícies úmidas com canais e almofadas de vegetação). */
-export const BOFEDALES: { x: number; z: number; rx: number; rz: number; seed: number }[] = [
-  { x: -432, z: -28, rx: 56, rz: 40, seed: 1 },
-  { x: -414, z: 104, rx: 34, rz: 26, seed: 2 },
-];
-
-/** Riachos (da cordilheira para os bofedales e lagoas; correm de oeste para leste). */
-export const STREAMS: { pts: [number, number][]; w: number }[] = [
-  { w: 2.4, pts: [[-548, -62], [-526, -54], [-504, -46], [-482, -34]] },
-  { w: 2.0, pts: [[-380, -42], [-370, -60], [-362, -78], [-356, -88]] },
-  { w: 1.8, pts: [[-546, 116], [-520, 108], [-492, 104], [-446, 104]] },
-  { w: 1.5, pts: [[-384, 116], [-360, 128], [-336, 140], [-320, 148]] },
-];
+/**
+ * Lago andino (único corpo d'água da região oeste): tamanho médio, margens irregulares,
+ * nível definido pela borda mais baixa da bacia. Renderizado com o mesmo material do lago principal.
+ */
+export const ANDES_LAKE = {
+  x: -446,
+  z: -34,
+  /** lóbulos (centro relativo e raio) — contorno orgânico */
+  blobs: [
+    { x: 0, z: 0, r: 30 },
+    { x: 26, z: 10, r: 22 },
+    { x: -24, z: -12, r: 20 },
+    { x: 10, z: -24, r: 16 },
+    { x: -8, z: 22, r: 15 },
+  ],
+  depth: 5.5,
+};

@@ -15,6 +15,7 @@ export function createTerrainMaterial(
   splat: THREE.DataTexture,
   splatB: THREE.DataTexture,
   field: THREE.DataTexture,
+  canopy: THREE.DataTexture,
   b: Bounds,
   q: QualitySettings,
 ) {
@@ -27,6 +28,7 @@ export function createTerrainMaterial(
     uSplat: { value: splat },
     uSplatB: { value: splatB },
     uField: { value: field },
+    uCanopy: { value: canopy },
     uOrigin: { value: new THREE.Vector2(b.x0, b.z0) },
     uExtent: { value: new THREE.Vector2(b.x1 - b.x0, b.z1 - b.z0) },
     // metros por repetição: grama, floresta, rocha, areia, lama | puna, bofedal, caminho, neve, terra lavrada
@@ -68,6 +70,7 @@ uniform sampler2DArray uNormalArr2;
 uniform sampler2D uSplat;
 uniform sampler2D uSplatB;
 uniform sampler2D uField;
+uniform sampler2D uCanopy;
 uniform vec2 uOrigin;
 uniform vec2 uExtent;
 uniform float uScales[10];
@@ -129,7 +132,10 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   vec4 w4b = clamp(spB + jitter * step(0.02, spB) * (1.0 - step(0.98, spB)), 0.0, 1.0);
   float wg = clamp(1.0 - dot(sp, vec4(1.0)) - dot(spB, vec4(1.0)) + jitter * 0.5, 0.0, 1.0);
   // terra lavrada dos campos (pintada dinamicamente) substitui gradualmente as demais camadas
-  float tilled = clamp(fld.r, 0.0, 1.0);
+  float tilledRaw = clamp(fld.r, 0.0, 1.0);
+  // contorno orgânico: ruído em duas escalas quebra a borda e deixa capim invadir a margem
+  float edgeN = texture2D(uNoise, wp.xz / 2.7).g * 0.6 + texture2D(uNoise, wp.xz / 10.0 + 0.4).b * 0.4;
+  float tilled = smoothstep(0.12, 0.88, tilledRaw + (edgeN - 0.5) * 0.6 * (1.0 - tilledRaw * tilledRaw));
   float keep = 1.0 - tilled;
   float w[10];
   w[0] = wg * keep; w[1] = w4.r * keep; w[2] = w4.g * keep; w[3] = w4.b * keep; w[4] = w4.a * keep;
@@ -168,20 +174,29 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   // sulcos das fileiras: coordenada u (m) acompanha as curvas de nível do campo
   float furrowN = 0.0; vec2 furrowG = vec2(0.0); float furrowAO = 1.0;
   if (tilled > 0.01) {
-    float fu = fld.g; float spacing = 0.75;
+    // leiras retas, só com a pequena imperfeição do trabalho manual
+    float fu = fld.g + (texture2D(uNoise, wp.xz / 5.5).r - 0.5) * 0.05;
+    float spacing = 0.75;
     float ph = fu / spacing * 6.2831853;
     // gradiente de u no mundo a partir das derivadas de tela
     vec2 dU = vec2(dFdx(fu), dFdy(fu));
     mat2 J = mat2(dFdx(wp.x), dFdy(wp.x), dFdx(wp.z), dFdy(wp.z));
     float det = J[0][0] * J[1][1] - J[1][0] * J[0][1];
     vec2 gU = abs(det) > 1e-8 ? vec2(J[1][1] * dU.x - J[1][0] * dU.y, -J[0][1] * dU.x + J[0][0] * dU.y) / det : vec2(0.0);
-    // some com a distância (evita serrilhado)
-    float fade = 1.0 - smoothstep(0.25, 0.6, fwidth(fu) / spacing);
-    float ridge = cos(ph);
+    // some com a distância (evita serrilhado) e na borda do campo (as leiras não terminam em degrau)
+    float fade = (1.0 - smoothstep(0.25, 0.6, fwidth(fu) / spacing)) * smoothstep(0.35, 0.85, tilledRaw);
+    // perfil da leira: crista arredondada, sulco mais estreito
+    float c = cos(ph);
+    float r01 = c * 0.5 + 0.5;
+    float ridge = pow(r01, 0.65) * 2.0 - 1.0;
+    float dRidge = 0.65 * pow(max(r01, 1e-3), -0.35);
     furrowN = ridge;
-    furrowG = -sin(ph) * gU * (6.2831853 / spacing) * 0.11 * fade;
-    furrowAO = mix(1.0, 0.72 + 0.28 * (ridge * 0.5 + 0.5), fade * tilled);
-    alb[9].a = clamp(alb[9].a * 0.5 + (ridge * 0.5 + 0.5) * 0.5 * fade, 0.0, 1.0);
+    furrowG = -sin(ph) * 0.5 * dRidge * gU * (6.2831853 / spacing) * 0.12 * fade;
+    // sulcos escuros e úmidos, cristas mais secas; tom varia de leira para leira
+    float rowId = floor(fu / spacing + 0.5);
+    float rowTone = 0.93 + 0.14 * fract(sin(rowId * 12.9898) * 43758.5453);
+    furrowAO = mix(1.0, (0.68 + 0.4 * r01) * rowTone, fade * tilled);
+    alb[9].a = clamp(alb[9].a * 0.5 + r01 * 0.5 * fade, 0.0, 1.0);
   }
   ma -= 0.18;
   float bsum = 0.0; float b[10];
@@ -196,8 +211,22 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   // transição de biomas: a grama amarelece e seca gradualmente rumo à puna (sem linha visível)
   float andesA = clamp(fld.a, 0.0, 1.0);
   float goldK = smoothstep(0.05, 0.75, andesA + (macro.b - 0.5) * 0.25);
-  vec3 dryG = vec3(dot(alb[0].rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.42, 1.16, 0.72);
-  alb[0].rgb = mix(alb[0].rgb, dryG, goldK * 0.88);
+  // páramo: verde-oliva com manchas douradas (capim e ichu vistos de longe), nunca árido
+  float lumG = dot(alb[0].rgb, vec3(0.3, 0.59, 0.11));
+  float gp = texture2D(uNoise, wp.xz / 37.0 + 0.13).g * 0.65 + texture2D(uNoise, wp.xz / 9.0 + 0.51).b * 0.35;
+  vec3 paramoG = lumG * vec3(1.06, 1.36, 0.58);
+  vec3 goldG = lumG * vec3(1.5, 1.3, 0.7);
+  alb[0].rgb = mix(alb[0].rgb, mix(paramoG, goldG, 0.2 + 0.45 * smoothstep(0.35, 0.75, gp)), goldK * 0.8);
+  // de longe (onde as touceiras 3D já sumiram) o ichu continua legível como pontilhado dourado/verde
+  {
+    float farI = smoothstep(90.0, 150.0, length(wp - cameraPosition));
+    if (farI > 0.0 && goldK > 0.01) {
+      vec4 sn = texture2D(uNoise, wp.xz / 1.9 + 0.37);
+      float speck = smoothstep(0.55, 0.78, sn.a) * (0.55 + 0.45 * smoothstep(0.3, 0.7, gp));
+      vec3 tuft = mix(lumG * vec3(1.12, 1.3, 0.62), lumG * vec3(1.6, 1.36, 0.74), sn.r);
+      alb[0].rgb = mix(alb[0].rgb, tuft, speck * farI * goldK * 0.7);
+    }
+  }
   alb[5].rgb = mix(alb[5].rgb * vec3(0.92, 1.04, 0.84), alb[5].rgb, smoothstep(0.3, 0.8, andesA));
   // solo de floresta levemente dessaturado (evita manchas avermelhadas à distância)
   alb[1].rgb = mix(alb[1].rgb, vec3(dot(alb[1].rgb, vec3(0.3, 0.55, 0.15))), 0.3);
@@ -213,6 +242,15 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   // gradiente da altura do sulco (mundo xz) → normal em espaço tangente (T = +X, B = -Z)
   nxy += vec2(-furrowG.x, furrowG.y) * tk;
   tNormalTS = vec3(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05)));
+  // lavouras vistas de longe: a folhagem (pequena demais para a tela) vira cor sobre as leiras
+  {
+    vec4 cn = texture2D(uCanopy, suv);
+    if (cn.a > 0.004) {
+      float far = smoothstep(45.0, 130.0, length(wp - cameraPosition));
+      float ck = cn.a * mix(0.2, 0.62, far) * (0.8 + 0.2 * clamp(furrowN, 0.0, 1.0));
+      tAlbedo = mix(tAlbedo, cn.rgb * mix(0.85, 1.12, macro2.r), ck * far);
+    }
+  }
   // variação macro de cor (manchas de grama mais seca/viçosa, solo mais claro/escuro)
   float m = macro.r;
   tAlbedo *= mix(0.86, 1.1, m);

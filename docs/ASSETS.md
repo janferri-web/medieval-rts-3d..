@@ -26,11 +26,11 @@ Gerados pelo projeto na etapa 4 (tudo procedural; as fotos de referência enviad
 
 | Asset | Origem |
 |---|---|
-| `public/textures/terrain_{puna,bofedal,path,snow,tilled}_*` (solo de puna, turfa de bofedal, terra batida de caminho, neve/rocha alta, terra lavrada) | `scripts/textures/terrain2.ts` |
+| `public/textures/terrain_{puna,bofedal,path,snow,tilled}_*` (solo de puna, turfa de bofedal, terra batida de caminho, neve/rocha alta, terra lavrada escura e úmida, refeita com referência visual das lavouras do Tropico 5 — apenas referência, nenhum asset do jogo foi usado) | `scripts/textures/terrain2.ts` |
 | `public/textures/andes_atlas.webp` (ichu lateral e visto de cima, tola, gramíneas de puna, ciperáceas, flores, folhas e partes das culturas) | `scripts/textures/andes.ts` |
 | Culturas (batata, quinoa, cevada, fava — 7 estágios cada) | `src/farm/CropModels.ts` (geometria em tempo de execução) |
 | Ovelhas (malha lofted com lã deslocada por ruído, 16 ossos, animações assadas em texturas — VAT) | `src/animals/SheepModel.ts` |
-| Cordilheira distante, bofedais, riachos, lagoas, caminhos | `src/render/FarMountains.ts`, `src/render/WetlandWater.ts`, `src/world/MapGenerator.ts` |
+| Cordilheira distante, lago andino, caminhos | `src/render/FarMountains.ts`, `src/render/Water.ts`, `src/world/MapGenerator.ts` |
 | Ferramentas agrícolas (enxada, foice, cajado, tesoura de tosquia), cestos, sacos, fardos de lã | `src/units/Equipment.ts`, `src/farm/Farmer.ts`, `src/buildings/Castle.ts` |
 
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.

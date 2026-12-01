@@ -43,6 +43,10 @@ export interface ResourceNode {
 export class WorldMap {
   readonly height: ScalarGrid;
   readonly lakeDistance: ScalarGrid;
+  /** distância com sinal à margem do lago andino (negativa dentro) */
+  readonly lake2Distance: ScalarGrid;
+  /** nível d'água do lago andino (m) */
+  lake2Level = 0;
   readonly meadow: ScalarGrid;
   readonly forest: ScalarGrid;
   readonly rock: ScalarGrid;
@@ -79,6 +83,7 @@ export class WorldMap {
     const mk = () => new ScalarGrid(bounds, resolution);
     this.height = mk();
     this.lakeDistance = mk();
+    this.lake2Distance = mk();
     this.meadow = mk();
     this.forest = mk();
     this.rock = mk();

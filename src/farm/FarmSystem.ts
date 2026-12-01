@@ -39,6 +39,7 @@ export class FarmSystem {
   private rebuildT = 0;
   private dirty: { x0: number; z0: number; x1: number; z1: number } | null = null;
   private uploadT = 0;
+  private canopyT = 0;
   private preview: THREE.Mesh;
   previewField: Field | null = null;
   private frustum = new THREE.Frustum();
@@ -137,7 +138,8 @@ export class FarmSystem {
         const wx = f.x0 + i - W.bounds.x0, wz = f.z0 + j - W.bounds.z0;
         if (wx < 0 || wz < 0 || wx >= SX || wz >= W.sizeZ) continue;
         const ti = (wz * SX + wx) * 4;
-        T[ti] = half(Math.min(1, f.mask[k] * 1.25) * f.tilled[k]);
+        // solo lavrado só onde há fileiras (+ ~0,5 m): sem faixa nua em volta do plantio
+        T[ti] = half(Math.min(1, Math.max(0, (f.mask[k] - 0.28) / 0.4)) * f.tilled[k]);
         if (!tilledOnly) T[ti + 1] = half(f.u[k]);
       }
     this.markDirty(f.x0 + rx0, f.z0 + rz0, f.x0 + rx1, f.z0 + rz1);
@@ -152,6 +154,72 @@ export class FarmSystem {
       d.x1 = Math.max(d.x1, x1);
       d.z1 = Math.max(d.z1, z1);
     }
+  }
+
+  /**
+   * Cobertura de folhagem por célula (cor + fração), lida pelo terreno à distância:
+   * plantas pequenas demais para a tela continuam visíveis como manchas sobre as leiras.
+   */
+  private writeCanopy() {
+    const W = this.world, C = this.terrain.canopyData, SX = W.sizeX;
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    const acc = new Float32Array(4);
+    for (const f of this.fields) {
+      const cw = f.w, ch = f.h;
+      const buf = new Float32Array(cw * ch * 4);
+      const T = f.crop.growTime * BALANCE.farm.growthScale;
+      for (const p of f.plants) {
+        let cov = 0;
+        acc.fill(0);
+        if (p.plantedAt >= 0 && !p.harvested) {
+          const g = f.growth(p, this.now, T);
+          const c = canopyColor(f.crop.id, g);
+          cov = smooth(0.08, 0.75, g) * CANOPY_COVER[f.crop.id];
+          acc[0] = c[0]; acc[1] = c[1]; acc[2] = c[2];
+        } else if (p.post === 'stubble') {
+          cov = 0.35;
+          acc[0] = 0.42; acc[1] = 0.33; acc[2] = 0.15;
+        }
+        if (cov <= 0) continue;
+        const r = 0.9;
+        const ci0 = Math.max(0, Math.floor(p.x - r - f.x0)), ci1 = Math.min(cw - 1, Math.ceil(p.x + r - f.x0));
+        const cj0 = Math.max(0, Math.floor(p.z - r - f.z0)), cj1 = Math.min(ch - 1, Math.ceil(p.z + r - f.z0));
+        for (let j = cj0; j <= cj1; j++)
+          for (let i = ci0; i <= ci1; i++) {
+            const wgt = Math.max(0, 1 - Math.hypot(f.x0 + i - p.x, f.z0 + j - p.z) / r) * cov;
+            const k = (j * cw + i) * 4;
+            buf[k] += acc[0] * wgt; buf[k + 1] += acc[1] * wgt; buf[k + 2] += acc[2] * wgt; buf[k + 3] += wgt;
+          }
+      }
+      for (let j = 0; j < ch; j++)
+        for (let i = 0; i < cw; i++) {
+          const wx = f.x0 + i - W.bounds.x0, wz = f.z0 + j - W.bounds.z0;
+          if (wx < 0 || wz < 0 || wx >= SX || wz >= W.sizeZ) continue;
+          const k = (j * cw + i) * 4, t = (wz * SX + wx) * 4, a = buf[k + 3];
+          // a cobertura acompanha a terra lavrada (sem contornos duros fora do campo)
+          const m = Math.min(1, Math.max(0, (f.mask[j * cw + i] - 0.28) / 0.4));
+          C[t] = a > 0 ? Math.round(Math.min(1, buf[k] / a) * 255) : 0;
+          C[t + 1] = a > 0 ? Math.round(Math.min(1, buf[k + 1] / a) * 255) : 0;
+          C[t + 2] = a > 0 ? Math.round(Math.min(1, buf[k + 2] / a) * 255) : 0;
+          C[t + 3] = Math.round(Math.min(1, a * 0.9) * m * 255);
+        }
+      x0 = Math.min(x0, f.x0); z0 = Math.min(z0, f.z0); x1 = Math.max(x1, f.x0 + cw - 1); z1 = Math.max(z1, f.z0 + ch - 1);
+    }
+    if (x1 < x0) return;
+    const bx0 = Math.max(0, x0 - W.bounds.x0), bz0 = Math.max(0, z0 - W.bounds.z0);
+    const bx1 = Math.min(SX - 1, x1 - W.bounds.x0), bz1 = Math.min(W.sizeZ - 1, z1 - W.bounds.z0);
+    const w = bx1 - bx0 + 1, h = bz1 - bz0 + 1;
+    if (w <= 0 || h <= 0) return;
+    const sub = new Uint8Array(w * h * 4);
+    for (let j = 0; j < h; j++) sub.set(C.subarray(((bz0 + j) * SX + bx0) * 4, ((bz0 + j) * SX + bx0 + w) * 4), j * w * 4);
+    const t = new THREE.DataTexture(sub, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.needsUpdate = true;
+    try {
+      this.renderer.copyTextureToTexture(t, this.terrain.canopyTex, null, new THREE.Vector2(bx0, bz0));
+    } catch {
+      this.terrain.canopyTex.needsUpdate = true;
+    }
+    t.dispose();
   }
 
   /** envia à GPU só o retângulo alterado da textura de campos */
@@ -257,6 +325,11 @@ export class FarmSystem {
           break;
       }
     }
+    this.canopyT -= realDt;
+    if (this.canopyT <= 0) {
+      this.canopyT = 1.2;
+      this.writeCanopy();
+    }
     this.uploadT -= dt;
     if (this.dirty && this.uploadT <= 0) {
       this.uploadT = 0.25;
@@ -287,7 +360,7 @@ export class FarmSystem {
     const sphere = new THREE.Sphere();
     for (const f of this.fields) {
       sphere.center.set(f.cx, this.world.heightAt(f.cx, f.cz), f.cz);
-      sphere.radius = f.R + 3;
+      sphere.radius = Math.hypot(f.R, f.r) + 3;
       if (!this.frustum.intersectsSphere(sphere) || sphere.center.distanceTo(cam.position) > 320) continue;
       const crop = f.crop.id;
       for (const p of f.plants) {
@@ -387,4 +460,27 @@ export class FarmSystem {
   }
 
   static readonly crops = CROP_IDS;
+}
+
+/** fração do solo coberta pela folhagem adulta de cada cultura */
+const CANOPY_COVER: Record<string, number> = { potato: 0.95, quinoa: 0.75, barley: 1, fava: 0.85 };
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const lin = (h: number): [number, number, number] => {
+  const c = new THREE.Color(h);
+  return [c.r, c.g, c.b];
+};
+// cores de folhagem (sRGB → linear): jovem e madura
+const CANOPY_COLORS: Record<string, [[number, number, number], [number, number, number]]> = {
+  potato: [lin(0x55703a), lin(0x465f2e)],
+  quinoa: [lin(0x62773a), lin(0x7a4c36)],
+  barley: [lin(0x67803a), lin(0xa99256)],
+  fava: [lin(0x58744a), lin(0x4f6440)],
+};
+function canopyColor(id: string, g: number): [number, number, number] {
+  const [a, b] = CANOPY_COLORS[id];
+  const k = smooth(0.7, 1.0, g);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }

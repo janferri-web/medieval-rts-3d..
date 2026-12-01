@@ -43,9 +43,10 @@ export interface Row {
 const nF = new Simplex2(7171);
 
 /**
- * Campo de cultivo orgânico: contorno irregular (elipse deformada por ruído, alongada ao longo das
- * curvas de nível), células inválidas recortadas (encosta, água, caminhos, árvores, rochas) e
- * fileiras que seguem a topografia (coordenada u = distância morro abaixo corrigida pela altura local).
+ * Campo de cultivo retangular (referência: lavouras do Tropico 5): bloco com cantos levemente
+ * arredondados, orientado com as fileiras ao longo das curvas de nível, fileiras retas e paralelas
+ * com plantas em grade. O campo cobre o relevo (sem plataforma): solo pintado na textura e cada planta
+ * na altura real do terreno. Células inválidas (encosta, água, caminhos, árvores, rochas) são recortadas.
  */
 export class Field {
   static nextId = 1;
@@ -70,6 +71,8 @@ export class Field {
   workers = new Set<number>();
   harvestedFood = 0;
   cycles = 0;
+  /** assimetria do lote (um lado um pouco mais largo que o outro) */
+  private skew = 0;
 
   constructor(
     readonly crop: CropSpec,
@@ -78,8 +81,8 @@ export class Field {
     private world: WorldMap,
     nav: NavGrid,
     others: Field[],
-    readonly R = 13,
-    readonly r = 8.5,
+    readonly R = 14,
+    readonly r = 9,
   ) {
     const W = world;
     // direção morro abaixo média
@@ -93,7 +96,8 @@ export class Field {
       this.d.set(Math.cos(a), Math.sin(a));
     }
     this.e.set(-this.d.y, this.d.x);
-    const ext = Math.ceil(R + 3);
+    this.skew = nF.noise(cx / 13 + 3, cz / 13) * 2;
+    const ext = Math.ceil(Math.hypot(R, r) + 3);
     this.x0 = Math.floor(cx - ext);
     this.z0 = Math.floor(cz - ext);
     this.w = this.h = ext * 2 + 1;
@@ -101,21 +105,25 @@ export class Field {
     this.mask = new Float32Array(N);
     this.u = new Float32Array(N);
     this.tilled = new Float32Array(N);
-    const h0 = W.heightAt(cx, cz);
     let ideal = 0, good = 0, slopeSum = 0, blocked = 0;
     const bad: Record<string, number> = {};
     for (let j = 0; j < this.h; j++)
       for (let i = 0; i < this.w; i++) {
         const x = this.x0 + i, z = this.z0 + j;
         const px = x - cx, pz = z - cz;
-        const a = (px * this.e.x + pz * this.e.y) / R, b = (px * this.d.x + pz * this.d.y) / r;
-        const dist = Math.hypot(a, b) + nF.fbm(x / 7, z / 7, 3) * 0.2 + nF.fbm(x / 2.2 + 9, z / 2.2, 2) * 0.05;
-        let m = 1 - smoothstep(0.8, 1.0, dist);
+        // retângulo de cantos arredondados (distância com sinal), borda levemente irregular
+        // (lados levemente desiguais e ondulados, como um lote demarcado a mão — nunca uma régua)
+        const pa = px * this.e.x + pz * this.e.y, pb = px * this.d.x + pz * this.d.y;
+        const taper = 1 + 0.06 * (pa / R) * this.skew;
+        const a = Math.abs(pa), b = Math.abs(pb) / taper;
+        const cr = 2.2;
+        const qx = a - (R - cr), qz = b - (r - cr);
+        const wob = nF.fbm(x / 9 + this.id, z / 9, 2) * 0.7 + nF.fbm(x / 3, z / 3, 2) * 0.25;
+        const sd = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - cr + wob;
+        let m = 1 - smoothstep(-0.9, 0.5, sd);
         const k = j * this.w + i;
-        // coordenada das fileiras: segue as curvas de nível (desvio local da altura em relação ao plano)
-        const hp = W.heightAt(x, z), hfit = h0 + gx * px + gz * pz;
-        const dev = gm > 0.012 ? Math.max(-2.5, Math.min(2.5, (hp - hfit) / Math.max(gm, 0.04))) * 0.7 : 0;
-        this.u[k] = px * this.d.x + pz * this.d.y - dev;
+        // fileiras retas e paralelas ao lado maior (ao longo das curvas de nível)
+        this.u[k] = px * this.d.x + pz * this.d.y;
         if (m <= 0) continue;
         ideal += m > 0.5 ? 1 : 0;
         const slope = W.slopeAt(x, z);

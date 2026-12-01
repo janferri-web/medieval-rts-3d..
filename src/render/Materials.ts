@@ -17,6 +17,12 @@ export interface PatchOptions {
   translucency?: number;
   /** Dissolve (dithering) de objetos muito próximos da câmera, para ela nunca "entrar" nas copas. */
   nearFade?: number;
+  /**
+   * Variante de atlas por instância: o elemento [3] da matriz da instância (normalmente 0) guarda
+   * o índice da variante; o shader o zera e desloca o UV em `atlasVariantU × índice`.
+   * Permite várias variedades (ex.: ichu dourado/verde/seco) numa única chamada de desenho.
+   */
+  atlasVariantU?: number;
 }
 
 /** Injeta vento, fade, sombras de nuvens e ajustes de folhagem em materiais padrão do three. */
@@ -38,9 +44,28 @@ export function patchMaterial(mat: THREE.Material, o: PatchOptions, extra?: (sha
 varying highp vec3 vWorldPosCS;
 uniform vec2 uFade;
 `;
+    if (o.atlasVariantU) vHead += '#ifdef USE_INSTANCING\nmat4 instMatFix;\nfloat instVariant;\n#define instanceMatrix instMatFix\n#endif\nuniform float uVariantU;\n';
     if (o.wind) vHead += `attribute vec2 aWind;\n${WIND_GLSL}`;
     else vHead += 'uniform float uTime;\n';
     shader.vertexShader = replaceChunk(shader.vertexShader, '#include <common>', vHead);
+    if (o.atlasVariantU) {
+      shader.uniforms.uVariantU = { value: o.atlasVariantU };
+      shader.vertexShader = replaceChunk(
+        shader.vertexShader,
+        '#include <uv_vertex>',
+        `#ifdef USE_INSTANCING
+#undef instanceMatrix
+  instMatFix = instanceMatrix;
+#define instanceMatrix instMatFix
+  instVariant = instMatFix[0][3];
+  instMatFix[0][3] = 0.0;
+#endif
+#include <uv_vertex>
+#if defined(USE_INSTANCING) && defined(USE_MAP)
+  vMapUv.x += instVariant * uVariantU;
+#endif`,
+      );
+    }
 
     let vBody = `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -170,7 +195,7 @@ export function createTreeMaterials(tex: GameTextures, q: QualitySettings): Vege
 }
 
 /** Material da vegetação rasteira (grama, flores, samambaias) com fade por distância. */
-export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings, fade: [number, number], map: THREE.Texture = tex.foliage) {
+export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings, fade: [number, number], map: THREE.Texture = tex.foliage, atlasVariantU = 0) {
   const mat = new THREE.MeshStandardMaterial({
     map,
     alphaTest: 0.5,
@@ -180,9 +205,9 @@ export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings
     metalness: 0,
   });
   mat.alphaToCoverage = q.antialias;
-  patchMaterial(mat, { wind: true, fade, noBackfaceFlip: true, alphaMipFix: true, translucency: 0.18 });
+  patchMaterial(mat, { wind: true, fade, noBackfaceFlip: true, alphaMipFix: true, translucency: 0.18, atlasVariantU }, undefined, atlasVariantU ? 'var' : '');
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
-  patchMaterial(depth, { wind: true, fade });
+  patchMaterial(depth, { wind: true, fade, atlasVariantU }, undefined, atlasVariantU ? 'var' : '');
   return { mat, depth };
 }
 
