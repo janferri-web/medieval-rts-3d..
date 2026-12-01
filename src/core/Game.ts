@@ -40,6 +40,9 @@ import { FarmerBehavior } from '../farm/Farmer';
 import { FarmPanel } from '../ui/FarmPanel';
 import type { Field } from '../farm/Field';
 import { CROP_IDS } from '../farm/CropTypes';
+import { SheepRenderer } from '../animals/SheepRenderer';
+import { Herd } from '../animals/Herd';
+import { ShepherdRole } from '../animals/Shepherd';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -80,6 +83,9 @@ export class Game {
   farm!: FarmSystem;
   farmPanel!: FarmPanel;
   private selectedField: Field | null = null;
+  sheepRenderer!: SheepRenderer;
+  readonly herds: Herd[] = [];
+  private pastureRing!: THREE.LineLoop;
   readonly sfx = new Sfx();
   /** escala de tempo da simulação (pausa/câmera lenta) */
   timeScale = 1;
@@ -286,6 +292,67 @@ export class Game {
       }
     };
     p.onDemo = () => this.farmDemo();
+    // rebanhos
+    this.sheepRenderer = new SheepRenderer();
+    this.scene.add(this.sheepRenderer.group);
+    const rg = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, () => new THREE.Vector3()));
+    this.pastureRing = new THREE.LineLoop(rg, new THREE.LineBasicMaterial({ color: 0xbfe08a, transparent: true, opacity: 0.85, depthTest: false }));
+    this.pastureRing.visible = false;
+    this.pastureRing.renderOrder = 7;
+    this.pastureRing.frustumCulled = false;
+    this.scene.add(this.pastureRing);
+    p.onMode = () => (this.pastureRing.visible = false);
+    this.onPastureTap = (pt) => {
+      this.showPasture(pt, 26);
+      const sel = this.units.selected;
+      // rebanho existente: o pastor (ou o trabalhador selecionado) conduz o rebanho até lá
+      const h = this.herds.reduce<Herd | null>((a, b) => (!a || b.center.distanceTo(pt) < a.center.distanceTo(pt) ? b : a), null);
+      if (h) {
+        let shep = this.units.units.find((u) => (u as Worker).role instanceof ShepherdRole && ((u as Worker).role as ShepherdRole).herd === h) as Worker | undefined;
+        if (!shep && sel && sel.kind === 'worker') {
+          shep = sel as Worker;
+          shep.setRole(new ShepherdRole(shep, h, this.castle, this.economy, this.fx));
+        }
+        if (shep) {
+          (shep.role as ShepherdRole).conduct(pt);
+          p.setStatus('O pastor conduz o rebanho para a nova área de pastoreio.');
+        } else {
+          h.pasture.copy(pt);
+          p.setStatus('Área de pastoreio definida. Selecione um trabalhador para ser o pastor.');
+        }
+      } else {
+        const nh = this.addHerd(pt, 16);
+        if (sel && sel.kind === 'worker') (sel as Worker).setRole(new ShepherdRole(sel as Worker, nh, this.castle, this.economy, this.fx));
+        p.setStatus('Novo rebanho de ovelhas na área de pastoreio.');
+      }
+      p.mode = null;
+    };
+  }
+
+  addHerd(at: THREE.Vector3, n: number) {
+    const h = new Herd(this.world, this.sheepRenderer, at, n, 11 + this.herds.length * 7);
+    this.herds.push(h);
+    return h;
+  }
+
+  private showPasture(c: THREE.Vector3, r: number) {
+    const pos = this.pastureRing.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+      pos.setXYZ(i, x, this.world.heightAt(x, z) + 0.15, z);
+    }
+    pos.needsUpdate = true;
+    this.pastureRing.visible = true;
+  }
+
+  /** Atualiza rebanhos (simulação) e envia o estado visual das ovelhas. */
+  private updateHerds(dt: number, cam: THREE.Camera) {
+    if (!this.herds.length) return;
+    const threats = this.units.units
+      .filter((u) => !u.dead && !u.carrier)
+      .map((u) => ({ x: u.pos.x, z: u.pos.z, speed: u.speed, shepherd: (u as Worker).role instanceof ShepherdRole }));
+    for (const h of this.herds) h.update(dt, threats, (cam as THREE.PerspectiveCamera).position);
+    this.sheepRenderer.update(this.herds.flatMap((h) => h.sheep), cam);
   }
 
   prepWorker(w: Worker) {
@@ -316,7 +383,13 @@ export class Game {
       }
     });
     this.selectedField = this.farm.fields[0] ?? null;
-    this.farmPanel.setStatus(`Demonstração: ${this.farm.fields.length} campos e ${n} trabalhadores na puna.`);
+    // rebanho no pasto junto ao bofedal, com um pastor
+    const pas = this.farm.findSites(1, { x0: -420, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
+    const h = this.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 22);
+    const shep = this.units.spawnWorker('worker_m_b', pas.x + 8, pas.z + 6, 'wood', 'Pastor Ccama');
+    this.prepWorker(shep);
+    shep.setRole(new ShepherdRole(shep, h, this.castle, this.economy, this.fx));
+    this.farmPanel.setStatus(`Demonstração: ${this.farm.fields.length} campos, ${n} agricultores e um rebanho de ${h.sheep.length} ovelhas com pastor.`);
   }
 
   /** Alvos terrestres (unidades) para projéteis e flechas. */
@@ -426,7 +499,9 @@ export class Game {
 
   /** texto extra do painel (rebanhos) */
   farmExtra(): string {
-    return '';
+    return this.herds
+      .map((h, i) => `🐑 Rebanho ${i + 1}: ${h.sheep.length} ovelhas (${h.sheep.filter((s) => s.age < 220).length} cordeiros) · lã pronta ${h.woolReady.length} · nascimentos ${h.births}`)
+      .join('<br>');
   }
   onPastureTap?: (p: THREE.Vector3) => void;
 
@@ -481,6 +556,7 @@ export class Game {
       this.naval.updateLod(cam.position);
       this.scenario.update(sdt);
       this.farm.update(sdt, cam, dt);
+      this.updateHerds(sdt, cam);
       this.combat.update(sdt);
       this.castle.update(sdt, this.naval.fx);
       // acompanhar o navio selecionado
@@ -530,6 +606,7 @@ export class Game {
       this.naval.update(dt);
       this.scenario.update(dt);
       this.farm.update(dt, this.rts.camera);
+      this.updateHerds(dt, this.rts.camera);
       this.combat.update(dt);
       this.castle.update(dt, this.naval.fx);
       this.units.update(dt, this.rts.camera);

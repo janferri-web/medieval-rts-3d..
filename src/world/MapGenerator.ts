@@ -260,28 +260,28 @@ export function generateWorld(): WorldMap {
   }
   // bofedales: planície encharcada com almofadas verdes, canais sinuosos e poças
   for (const B of BOFEDALES) {
-    let sum = 0, cnt = 0;
-    for (let k = 0; k < 400; k++) {
-      const t = (k / 400) * Math.PI * 2 * 7, r = Math.sqrt(k / 400) * 0.8;
-      sum += g.sample(B.x + Math.cos(t) * B.rx * r, B.z + Math.sin(t) * B.rz * r);
-      cnt++;
+    // nível pela margem mais baixa (a água nunca transborda) e transição larga e suave
+    let lvl = 1e9;
+    for (let a = 0; a < 64; a++) {
+      const t = (a / 64) * Math.PI * 2;
+      lvl = Math.min(lvl, g.sample(B.x + Math.cos(t) * B.rx * 1.25, B.z + Math.sin(t) * B.rz * 1.25));
     }
-    const lvl = sum / cnt - 0.15;
+    lvl -= 0.12;
     const nb = new Simplex2(MAP.seed + 900 + B.seed);
-    stamp(g, B.x, B.z, Math.max(B.rx, B.rz) * 1.35, (i, cx, cz) => {
-      const e = Math.hypot((cx - B.x) / B.rx, (cz - B.z) / B.rz) + nb.fbm(cx / 26, cz / 26, 3) * 0.22;
-      const k = 1 - smoothstep(0.78, 1.12, e);
+    stamp(g, B.x, B.z, Math.max(B.rx, B.rz) * 1.7, (i, cx, cz) => {
+      const e = Math.hypot((cx - B.x) / B.rx, (cz - B.z) / B.rz) + nb.fbm(cx / 26, cz / 26, 3) * 0.18;
+      const k = 1 - smoothstep(0.7, 1.55, e);
       if (k <= 0) return;
-      const inner = smoothstep(0.35, 0.8, k);
-      // canais: linhas de cruzamento por zero de um ruído (formam meandros conectados)
+      const inner = smoothstep(0.55, 0.85, k);
+      // canais: linhas de cruzamento por zero de um ruído (meandros conectados); poças; almofadas
       const cn = Math.abs(nb.fbm(cx / 17, cz / 17, 3) + nb.fbm(cx / 6, cz / 6, 2) * 0.12);
       const chan = 1 - smoothstep(0.035, 0.085, cn);
       const pool = smoothstep(0.32, 0.55, nb.fbm(cx / 9 + 40, cz / 9, 3));
       const cushion = 0.12 + 0.2 * smoothstep(-0.2, 0.5, nb.fbm(cx / 3.5, cz / 3.5, 2)) + 0.06 * n2.fbm(cx / 1.6, cz / 1.6, 1);
       const flat = lvl + cushion - Math.max(chan * 0.6, pool * 0.45) * inner;
-      g.data[i] = lerp(g.data[i], flat, smoothstep(0, 0.55, k));
-      if (k > 0.4) W.data[i] = Math.max(W.data[i], lvl);
-      wet.data[i] = Math.max(wet.data[i], smoothstep(0.05, 0.6, k));
+      g.data[i] = lerp(g.data[i], flat, smoothstep(0, 1, k));
+      if (k > 0.45) W.data[i] = Math.max(W.data[i], lvl);
+      wet.data[i] = Math.max(wet.data[i], smoothstep(0.1, 0.65, k));
     });
   }
   // riachos: leito escavado, nível descendente (de oeste para leste) e margens úmidas
