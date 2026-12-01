@@ -6,7 +6,7 @@ import { patchMaterial } from '../render/Materials';
  * Ferramentas, armas, elmos e cargas — geometria procedural com materiais compartilhados.
  * Convenção: o cabo/empunhadura fica ao longo de +Y, com a origem na posição da mão principal.
  */
-export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard' | 'quiver';
+export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard' | 'quiver' | 'hoe' | 'sickle' | 'staff' | 'shears';
 
 function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) {
   const c = document.createElement('canvas');
@@ -403,6 +403,52 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       const gq = group(parts);
       gq.children.forEach((c) => (c as THREE.Mesh).geometry.rotateZ(-Math.PI / 2).rotateX(0.25));
       return gq;
+    }
+    case 'hoe': {
+      // enxada andina: cabo longo; lâmina larga de ferro perpendicular ao cabo, voltada para o corpo
+      const handle = cyl(0.017, 0.015, 1.32, 8, 1.32 / 2 - 0.5);
+      const blade = new THREE.BoxGeometry(0.16, 0.2, 0.012, 2, 3, 1);
+      const bp = blade.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < bp.count; i++) {
+        const y = bp.getY(i);
+        // lâmina afinando para o fio e levemente curva
+        bp.setX(i, bp.getX(i) * (1 - (y + 0.1) * 0.6));
+        bp.setZ(i, bp.getZ(i) + (y + 0.1) * (y + 0.1) * 0.25);
+      }
+      blade.computeVertexNormals();
+      blade.rotateX(-Math.PI / 2).translate(0, 0.8, -0.1);
+      const socket = cyl(0.026, 0.024, 0.06, 8, 0.79);
+      return group([[handle, m.wood], [blade, m.iron], [socket, m.iron]]);
+    }
+    case 'sickle': {
+      // foice: cabo curto e lâmina em crescente (eixo do punho +Y)
+      const handle = cyl(0.017, 0.015, 0.14, 8, 0.02);
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.09, 0), new THREE.Vector3(0.02, 0.34, 0), new THREE.Vector3(-0.2, 0.3, 0));
+      const pts = curve.getPoints(14);
+      const shape = new THREE.BufferGeometry();
+      const pos: number[] = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const w0 = 0.028 * (1 - i / pts.length), w1 = 0.028 * (1 - (i + 1) / pts.length);
+        const na = new THREE.Vector3(-(b.y - a.y), b.x - a.x, 0).normalize();
+        const a2 = a.clone().addScaledVector(na, w0), b2 = b.clone().addScaledVector(na, w1);
+        pos.push(a.x, a.y, 0, b.x, b.y, 0, a2.x, a2.y, 0, b.x, b.y, 0, b2.x, b2.y, 0, a2.x, a2.y, 0);
+      }
+      shape.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      shape.computeVertexNormals();
+      return group([[handle, m.wood], [shape, m.steel]]);
+    }
+    case 'staff': {
+      // cajado do pastor (alto, com curva no topo)
+      const handle = cyl(0.016, 0.02, 1.55, 7, 1.55 / 2 - 1.05);
+      const hook = new THREE.TorusGeometry(0.06, 0.014, 5, 10, Math.PI * 1.2).rotateZ(Math.PI * 0.05).translate(-0.06, 0.52, 0);
+      return group([[handle, m.darkWood], [hook, m.darkWood]]);
+    }
+    case 'shears': {
+      const blades = new THREE.BoxGeometry(0.02, 0.16, 0.006).translate(0, 0.12, 0);
+      const blade2 = new THREE.BoxGeometry(0.02, 0.16, 0.006).translate(0.012, 0.12, 0.008);
+      const spring = new THREE.TorusGeometry(0.025, 0.004, 4, 10).translate(0, -0.01, 0);
+      return group([[blades, m.steel], [blade2, m.steel], [spring, m.iron]]);
     }
     case 'scabbard': {
       const s = cyl(0.022, 0.016, 0.82, 8, -0.41).scale(1, 1, 0.5);

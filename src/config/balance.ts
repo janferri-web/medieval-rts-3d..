@@ -25,4 +25,28 @@ export const BALANCE = {
   runSpeed: 3.6,
   /** raio de colisão dos personagens */
   unitRadius: 0.38,
-} as const;
+  /** agricultura (etapa 4) */
+  farm: {
+    /** multiplicador do tempo de crescimento (menor = mais rápido; testes acelerados) */
+    growthScale: 1,
+    /** alimento carregado por viagem */
+    carry: 10,
+    /** golpes de enxada por ponto da fileira */
+    hoeStrikes: 1,
+    /** pausa (s) entre a colheita e o novo preparo do solo */
+    fallowTime: 18,
+  },
+  /** pastoreio (etapa 4) */
+  sheep: {
+    /** lã acumulada por ovelha por segundo de jogo (kg) */
+    woolRate: 0.004,
+    /** lã por tosquia (por ovelha) */
+    woolPerShear: 1.2,
+    /** intervalo médio (s) para um nascimento por rebanho com pasto suficiente */
+    birthInterval: 140,
+    /** tamanho máximo do rebanho */
+    maxHerd: 36,
+    /** idade (s) para um cordeiro virar adulto */
+    growUp: 220,
+  },
+};

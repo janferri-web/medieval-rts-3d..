@@ -152,3 +152,5 @@ html, body {
   .navpanel { font-size: 11px; max-width: 38vw; }
   .navrow button { padding: 3px 6px; }
 }
+.farmpanel { top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 44px); }
+.farmpanel .navrow { align-items: center; }

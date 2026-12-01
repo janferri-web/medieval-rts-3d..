@@ -107,7 +107,7 @@ export class Castle implements Target {
   readonly obstacles: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
   readonly gate: THREE.Vector3;
   readonly yardCenter: THREE.Vector3;
-  private stock: Record<ResourceType, number> = { wood: 0, gold: 0, iron: 0, clay: 0 };
+  private stock: Record<ResourceType, number> = { wood: 0, gold: 0, iron: 0, clay: 0, food: 0, wool: 0 };
   private logMesh!: THREE.InstancedMesh;
   private logSlots: THREE.Matrix4[] = [];
   private heaps: Partial<Record<ResourceType, THREE.InstancedMesh>> = {};
@@ -427,6 +427,9 @@ ${RUIN_GLSL}
       gold: { stand: wp(19.0, 1.4), facing: Math.PI / 2, pile: wp(21.0, 1.4) },
       iron: { stand: wp(19.0, 4.9), facing: Math.PI / 2, pile: wp(21.0, 4.9) },
       clay: { stand: wp(14.6, 4.6), facing: Math.PI / 2, pile: wp(16.6, 4.6) },
+      // etapa 4: alimentos (sacos e cestos) e lã (fardos) — entrega provisória no pátio do castelo
+      food: { stand: wp(22.6, -4.6), facing: Math.PI / 2, pile: wp(24.4, -4.6) },
+      wool: { stand: wp(20.0, -5.2), facing: Math.PI, pile: wp(20.0, -7.2) },
     };
     const ob = (x0: number, x1: number, z0: number, z1: number) =>
       this.obstacles.push({ minX: position.x + x0, maxX: position.x + x1, minZ: position.z + z0, maxZ: position.z + z1 });
@@ -436,6 +439,8 @@ ${RUIN_GLSL}
     ob(20.2, 22.0, 3.8, 6.0); // caixa de ferro
     ob(15.9, 17.5, 3.6, 5.6); // argila
     ob(13.6, 15.2, -7.2, -4.6); // barris
+    ob(23.4, 25.4, -5.8, -3.4); // alimentos
+    ob(19.0, 21.0, -8.2, -6.4); // lã
   }
 
   private flagsTex?: THREE.CanvasTexture;
@@ -544,6 +549,47 @@ ${RUIN_GLSL}
       clay: new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.95 }),
     };
     const centers: Record<'gold' | 'iron' | 'clay', [number, number]> = { gold: [21.0, 1.4], iron: [21.0, 4.9], clay: [16.7, 4.6] };
+    // sacos de alimentos e fardos de lã: pilhas que crescem com as entregas
+    {
+      const sack = new THREE.SphereGeometry(0.28, 10, 8);
+      const sp = sack.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < sp.count; i++) {
+        const y = sp.getY(i);
+        sp.setXYZ(i, sp.getX(i) * (1 + 0.15 * Math.sin(i)), y * 0.85 + (y > 0.2 ? (y - 0.2) * -0.5 : 0), sp.getZ(i) * 0.82);
+      }
+      sack.computeVertexNormals();
+      const bale = new THREE.SphereGeometry(0.3, 12, 8).scale(1.3, 0.8, 1);
+      const bp = bale.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < bp.count; i++) {
+        const k = 1 + 0.08 * Math.sin(i * 3.7) + 0.05 * Math.sin(i * 11.3);
+        bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k);
+      }
+      bale.computeVertexNormals();
+      const mats = {
+        food: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xa08a62, roughness: 0.95 }), {}) as THREE.MeshStandardMaterial,
+        wool: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 1 }), {}) as THREE.MeshStandardMaterial,
+      };
+      const piles: Record<'food' | 'wool', [number, number]> = { food: [24.4, -4.6], wool: [20.0, -7.3] };
+      for (const r of ['food', 'wool'] as const) {
+        const im = new THREE.InstancedMesh(r === 'food' ? sack : bale, mats[r], 40);
+        im.castShadow = im.receiveShadow = true;
+        im.count = 0;
+        const slots: THREE.Matrix4[] = [];
+        let sd = r === 'food' ? 3 : 5;
+        const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < 40; i++) {
+          const layer = i < 16 ? 0 : i < 28 ? 1 : i < 36 ? 2 : 3;
+          const k = layer === 0 ? i : layer === 1 ? i - 16 : layer === 2 ? i - 28 : i - 36;
+          const cols = 4 - layer;
+          const x = piles[r][0] + ((k % cols) - (cols - 1) / 2) * 0.5 + (rr() - 0.5) * 0.08;
+          const z = piles[r][1] + (Math.floor(k / cols) - (cols - 1) / 2) * 0.45 * (r === 'wool' ? 0.8 : 1) + (rr() - 0.5) * 0.08;
+          slots.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0.22 + layer * 0.36, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rr() * 3, (rr() - 0.5) * 0.3)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.9 + rr() * 0.2)));
+        }
+        this.heaps[r] = im;
+        this.heapSlots[r] = slots;
+        g.add(im);
+      }
+    }
     for (const r of ['gold', 'iron', 'clay'] as const) {
       patchMaterial(heapMat[r], {});
       const im = new THREE.InstancedMesh(lumpGeometry(r.length + 3), heapMat[r], 160);

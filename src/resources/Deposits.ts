@@ -8,7 +8,6 @@ import { createRockMaterial, patchMaterial } from '../render/Materials';
 import { replaceChunk } from '../render/GlobalUniforms';
 import { rockGeometry } from '../vegetation/PlantGeometry';
 import { RNG } from '../utils/random';
-import type { ResourceType } from '../game/Economy';
 
 /** Posição de trabalho ao redor de um recurso (evita que dois trabalhadores ocupem o mesmo lugar). */
 export interface WorkSlot {
@@ -31,7 +30,7 @@ export class Deposit {
 
   constructor(
     readonly id: number,
-    readonly kind: Exclude<ResourceType, 'wood'>,
+    readonly kind: 'gold' | 'iron' | 'clay',
     readonly center: THREE.Vector3,
   ) {
     this.max = this.amount = BALANCE.deposit[kind];

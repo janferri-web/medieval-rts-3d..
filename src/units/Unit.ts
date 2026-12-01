@@ -77,6 +77,10 @@ export class Unit implements Target {
   /** a bordo: direção forçada do olhar (mirar um alvo) */
   faceOverride: number | null = null;
   private turnCb: (() => void) | null = null;
+  /** girando no lugar até a orientação pedida */
+  get turning() {
+    return this.turnCb !== null;
+  }
   readonly sep = new THREE.Vector2();
   selected = false;
   radius = 0.38;

@@ -35,6 +35,11 @@ import type { Target } from '../combat/Targets';
 import { CombatSystem } from '../combat/CombatSystem';
 import { InvasionScenario } from '../naval/Invasion';
 import { NavalPanel } from '../ui/NavalPanel';
+import { FarmSystem } from '../farm/FarmSystem';
+import { FarmerBehavior } from '../farm/Farmer';
+import { FarmPanel } from '../ui/FarmPanel';
+import type { Field } from '../farm/Field';
+import { CROP_IDS } from '../farm/CropTypes';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -72,6 +77,9 @@ export class Game {
   combat!: CombatSystem;
   scenario!: InvasionScenario;
   navPanel!: NavalPanel;
+  farm!: FarmSystem;
+  farmPanel!: FarmPanel;
+  private selectedField: Field | null = null;
   readonly sfx = new Sfx();
   /** escala de tempo da simulação (pausa/câmera lenta) */
   timeScale = 1;
@@ -176,6 +184,7 @@ export class Game {
     this.scenario = new InvasionScenario({ naval: this.naval, units: this.units, combat: this.combat, castle: this.castle });
     this.navPanel = new NavalPanel(this.scenario);
     this.navPanel.onSpeed = (s) => (this.timeScale = s);
+    this.setupFarm();
 
     loading.set(0.85, 'Preparando câmera…');
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
@@ -256,6 +265,60 @@ export class Game {
     this.units.spawnSoldier('spearman', c.x + 4.5, c.z + 14.5, 'Vidar');
   }
 
+  /** Lavouras: sistema, painel e fábrica do comportamento agrícola dos trabalhadores. */
+  private setupFarm() {
+    this.farm = new FarmSystem(this.world, this.nav, this.terrain, this.vegetation, this.tex, this.q, this.renderer);
+    this.scene.add(this.farm.group);
+    for (const u of this.units.units) this.prepWorker(u as Worker);
+    const p = (this.farmPanel = new FarmPanel());
+    p.onSpeed = (s) => (this.timeScale = s);
+    p.onCancel = () => this.farm.hidePreview();
+    p.onConfirm = () => {
+      const m = p.mode;
+      const f = this.farm.previewField;
+      if (m?.kind === 'crop' && f) {
+        const nf = f.valid ? this.farm.createField(m.crop, f.cx, f.cz) : null;
+        if (nf) {
+          p.setStatus(`Campo de ${nf.crop.name.toLowerCase()} criado. Selecione um trabalhador e toque no campo para enviá-lo.`);
+          this.selectedField = nf;
+          p.mode = null;
+        } else p.setStatus(`<span style="color:#f19a80">Área inválida:</span> ${f.reasons.join(', ')}`);
+      }
+    };
+    p.onDemo = () => this.farmDemo();
+  }
+
+  prepWorker(w: Worker) {
+    if (w.kind !== 'worker') return;
+    w.makeFarmerFor = (f) => new FarmerBehavior(w, f, this.farm, this.castle, this.economy, this.fx, this.work.group);
+  }
+
+  /** Demonstração: quatro campos (um por cultura) em estágios diferentes e trabalhadores em cada um. */
+  farmDemo() {
+    const sites = this.farm.findSites(4, { x0: -440, x1: -262, z0: -90, z1: 150 });
+    const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
+    const names = ['Quispe', 'Mamani', 'Huanca', 'Condori', 'Ticona', 'Apaza', 'Choque', 'Yupanqui'];
+    let n = 0;
+    CROP_IDS.forEach((crop, i) => {
+      const s = sites[i];
+      if (!s) return;
+      const f = this.farm.createField(crop, s.x, s.z);
+      if (!f) return;
+      // estágios variados para ver todo o ciclo de uma vez
+      if (crop === 'quinoa') this.farm.fastForward(f, 0.82);
+      if (crop === 'barley') this.farm.fastForward(f, 1.08);
+      if (crop === 'fava') this.farm.fastForward(f, 0.45);
+      for (let k = 0; k < 2; k++) {
+        const v = variants[(i * 2 + k) % 4];
+        const w = this.units.spawnWorker(v, f.cx + f.e.x * (k ? 1 : -1) * (f.R + 2), f.cz + f.e.y * (k ? 1 : -1) * (f.R + 2), 'wood', names[n++ % names.length]);
+        this.prepWorker(w);
+        w.setRole(w.makeFarmerFor!(f));
+      }
+    });
+    this.selectedField = this.farm.fields[0] ?? null;
+    this.farmPanel.setStatus(`Demonstração: ${this.farm.fields.length} campos e ${n} trabalhadores na puna.`);
+  }
+
   /** Alvos terrestres (unidades) para projéteis e flechas. */
   landTargets(): (Target & { pos: THREE.Vector3 })[] {
     return this.units.units.filter((u) => !u.dead);
@@ -284,6 +347,17 @@ export class Game {
   /** Toque: seleciona unidade; com unidade selecionada, indica destino ou recurso. */
   private handleTap(ndc: THREE.Vector2) {
     const cam = this.rts.camera;
+    // modo de posicionamento de campo / pasto
+    const mode = this.farmPanel?.mode;
+    if (mode) {
+      const p = this.groundPick(ndc);
+      if (!p) return;
+      if (mode.kind === 'crop') {
+        const f = this.farm.showPreview(mode.crop, p.x, p.z);
+        this.farmPanel.setStatus(f.valid ? `Área válida (${f.area} m², ${f.plants.length} plantas). Toque em <b>Confirmar</b>.` : `<span style="color:#f19a80">Inválida:</span> ${f.reasons.join(', ')}`);
+      } else this.onPastureTap?.(p);
+      return;
+    }
     const hit = this.units.pick(ndc, cam, cam.aspect);
     const ship = hit ? null : this.scenario.pickShip(ndc, cam, cam.aspect);
     if (ship) {
@@ -303,6 +377,12 @@ export class Game {
     if (!p) return;
     if (sel.kind === 'worker') {
       const wk = sel as Worker;
+      // campo tocado: o trabalhador vai cultivá-lo
+      const fld = this.farm.fieldAt(p.x, p.z);
+      if (fld && wk.makeFarmerFor) {
+        this.selectedField = fld;
+        return wk.setRole(wk.makeFarmerFor(fld));
+      }
       // recurso tocado?
       for (const d of this.deposits.deposits) {
         if (d.center.distanceTo(p) < (d.kind === 'clay' ? 6 : 4.5) && !d.depleted) return wk.assign(d.kind, { deposit: d });
@@ -343,6 +423,12 @@ export class Game {
     }
     return null;
   }
+
+  /** texto extra do painel (rebanhos) */
+  farmExtra(): string {
+    return '';
+  }
+  onPastureTap?: (p: THREE.Vector3) => void;
 
   resize() {
     const r = this.renderer;
@@ -394,6 +480,7 @@ export class Game {
       this.naval.update(sdt);
       this.naval.updateLod(cam.position);
       this.scenario.update(sdt);
+      this.farm.update(sdt, cam, dt);
       this.combat.update(sdt);
       this.castle.update(sdt, this.naval.fx);
       // acompanhar o navio selecionado
@@ -414,6 +501,7 @@ export class Game {
         this.uiTimer = 0;
         this.ui.refresh(this.units.selected);
         this.navPanel.refresh();
+        if (!this.farmPanel.el.querySelector('.navbody')!.hasAttribute('hidden')) this.farmPanel.showField(this.selectedField, this.farmExtra());
       }
     }
     const d = this.rts.distance;
@@ -441,6 +529,7 @@ export class Game {
       globalUniforms.uTime.value = this.elapsed;
       this.naval.update(dt);
       this.scenario.update(dt);
+      this.farm.update(dt, this.rts.camera);
       this.combat.update(dt);
       this.castle.update(dt, this.naval.fx);
       this.units.update(dt, this.rts.camera);

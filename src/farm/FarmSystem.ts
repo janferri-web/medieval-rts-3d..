@@ -1,0 +1,390 @@
+import * as THREE from 'three';
+import type { WorldMap } from '../world/WorldMap';
+import type { NavGrid } from '../game/NavGrid';
+import type { TerrainSystem } from '../render/Terrain';
+import type { VegetationSystem } from '../vegetation/VegetationSystem';
+import type { GameTextures } from '../core/Assets';
+import type { QualitySettings } from '../core/Quality';
+import { createGroundCoverMaterials } from '../render/Materials';
+import { BALANCE } from '../config/balance';
+import { CROPS, CROP_IDS, CropId, stageOf } from './CropTypes';
+import { cropGeometry } from './CropModels';
+import { Field, Plant, Row } from './Field';
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+const PANICLE: [number, number, number][] = [
+  [0.95, 0.32, 0.26], // vermelha
+  [1.0, 0.58, 0.22], // laranja
+  [0.62, 0.3, 0.55], // roxa
+  [1.0, 0.86, 0.42], // amarela
+  [0.9, 0.72, 0.6], // creme
+];
+
+type ModelKey = 0 | 1 | 2 | 3 | 4 | 'stubble' | 'panicle';
+
+/**
+ * Sistema agrícola: campos, crescimento (acelerado e configurável em BALANCE.farm.growthScale),
+ * renderização instanciada por cultura/estágio, pintura progressiva da terra lavrada na textura de
+ * campos do terreno (envio parcial à GPU) e remoção da vegetação natural onde a enxada passa.
+ */
+export class FarmSystem {
+  readonly group = new THREE.Group();
+  readonly fields: Field[] = [];
+  /** relógio da lavoura (s de jogo, respeita pausa/câmera lenta) */
+  now = 100000;
+  private meshes = new Map<string, THREE.InstancedMesh>();
+  private geos = new Map<string, THREE.BufferGeometry>();
+  private mat: THREE.Material;
+  private depth: THREE.Material;
+  private rebuildT = 0;
+  private dirty: { x0: number; z0: number; x1: number; z1: number } | null = null;
+  private uploadT = 0;
+  private preview: THREE.Mesh;
+  previewField: Field | null = null;
+  private frustum = new THREE.Frustum();
+
+  constructor(
+    readonly world: WorldMap,
+    readonly nav: NavGrid,
+    readonly terrain: TerrainSystem,
+    readonly veg: VegetationSystem,
+    tex: GameTextures,
+    q: QualitySettings,
+    private renderer: THREE.WebGLRenderer,
+  ) {
+    this.group.name = 'lavouras';
+    const m = createGroundCoverMaterials(tex, q, [190, 250], tex.andes);
+    this.mat = m.mat;
+    this.depth = m.depth;
+    const pm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    this.preview = new THREE.Mesh(new THREE.BufferGeometry(), pm);
+    this.preview.renderOrder = 6;
+    this.preview.visible = false;
+    this.preview.frustumCulled = false;
+    this.group.add(this.preview);
+  }
+
+  private mesh(crop: CropId, key: ModelKey): THREE.InstancedMesh {
+    const name = `${crop}.${key}`;
+    let im = this.meshes.get(name);
+    if (!im) {
+      let g = this.geos.get(name);
+      if (!g) this.geos.set(name, (g = cropGeometry(crop, key, crop.length * 31 + (typeof key === 'number' ? key : key.length) * 7)));
+      im = new THREE.InstancedMesh(g, this.mat, 512);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(512 * 3), 3);
+      im.customDepthMaterial = this.depth;
+      im.castShadow = key !== 0 && key !== 'stubble';
+      im.receiveShadow = true;
+      im.frustumCulled = false;
+      im.count = 0;
+      im.name = `farm.${name}`;
+      this.meshes.set(name, im);
+      this.group.add(im);
+    }
+    return im;
+  }
+
+  // ------------------------------------------------------------------ campos
+  /** Pré-visualização discreta do campo (verde = válido, vermelho = inválido, com o motivo). */
+  showPreview(crop: CropId, x: number, z: number): Field {
+    const f = new Field(CROPS[crop], x, z, this.world, this.nav, this.fields);
+    this.previewField = f;
+    const pos: number[] = [], col: number[] = [];
+    const c = f.valid ? [0.55, 0.85, 0.35] : [0.95, 0.35, 0.25];
+    for (const cell of f.cells()) {
+      const y = (a: number, b: number) => this.world.heightAt(a, b) + 0.06;
+      const x0 = cell.x - 0.5, x1 = cell.x + 0.5, z0 = cell.z - 0.5, z1 = cell.z + 0.5;
+      const k = Math.min(1, cell.m * 1.4);
+      pos.push(x0, y(x0, z0), z0, x0, y(x0, z1), z1, x1, y(x1, z0), z0, x1, y(x1, z0), z0, x0, y(x0, z1), z1, x1, y(x1, z1), z1);
+      for (let i = 0; i < 6; i++) col.push(c[0] * k, c[1] * k, c[2] * k);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    this.preview.geometry.dispose();
+    this.preview.geometry = g;
+    this.preview.visible = true;
+    return f;
+  }
+  hidePreview() {
+    this.preview.visible = false;
+    this.previewField = null;
+  }
+
+  /** Cria um campo (se válido) e grava a coordenada das fileiras na textura de campos. */
+  createField(crop: CropId, x: number, z: number): Field | null {
+    const f = new Field(CROPS[crop], x, z, this.world, this.nav, this.fields);
+    if (!f.valid) return null;
+    this.fields.push(f);
+    this.hidePreview();
+    this.writeField(f, false);
+    return f;
+  }
+
+  fieldAt(x: number, z: number): Field | null {
+    for (const f of this.fields) if (f.maskAt(x, z) > 0.3) return f;
+    return null;
+  }
+
+  /** escreve u (fileiras) e o grau de lavra na textura half-float do terreno */
+  private writeField(f: Field, tilledOnly: boolean, rx0 = 0, rz0 = 0, rx1 = f.w - 1, rz1 = f.h - 1) {
+    const W = this.world, T = this.terrain.fieldData, half = THREE.DataUtils.toHalfFloat;
+    const SX = W.sizeX;
+    for (let j = rz0; j <= rz1; j++)
+      for (let i = rx0; i <= rx1; i++) {
+        const k = j * f.w + i;
+        const wx = f.x0 + i - W.bounds.x0, wz = f.z0 + j - W.bounds.z0;
+        if (wx < 0 || wz < 0 || wx >= SX || wz >= W.sizeZ) continue;
+        const ti = (wz * SX + wx) * 4;
+        T[ti] = half(Math.min(1, f.mask[k] * 1.25) * f.tilled[k]);
+        if (!tilledOnly) T[ti + 1] = half(f.u[k]);
+      }
+    this.markDirty(f.x0 + rx0, f.z0 + rz0, f.x0 + rx1, f.z0 + rz1);
+  }
+
+  private markDirty(x0: number, z0: number, x1: number, z1: number) {
+    const d = this.dirty;
+    if (!d) this.dirty = { x0, z0, x1, z1 };
+    else {
+      d.x0 = Math.min(d.x0, x0);
+      d.z0 = Math.min(d.z0, z0);
+      d.x1 = Math.max(d.x1, x1);
+      d.z1 = Math.max(d.z1, z1);
+    }
+  }
+
+  /** envia à GPU só o retângulo alterado da textura de campos */
+  private upload() {
+    const d = this.dirty;
+    if (!d) return;
+    this.dirty = null;
+    const W = this.world;
+    const x0 = Math.max(0, d.x0 - W.bounds.x0), z0 = Math.max(0, d.z0 - W.bounds.z0);
+    const x1 = Math.min(W.sizeX - 1, d.x1 - W.bounds.x0), z1 = Math.min(W.sizeZ - 1, d.z1 - W.bounds.z0);
+    const w = x1 - x0 + 1, h = z1 - z0 + 1;
+    if (w <= 0 || h <= 0) return;
+    const sub = new Uint16Array(w * h * 4);
+    for (let j = 0; j < h; j++) sub.set(this.terrain.fieldData.subarray(((z0 + j) * W.sizeX + x0) * 4, ((z0 + j) * W.sizeX + x0 + w) * 4), j * w * 4);
+    const t = new THREE.DataTexture(sub, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+    t.needsUpdate = true;
+    try {
+      this.renderer.copyTextureToTexture(t, this.terrain.fieldTex, null, new THREE.Vector2(x0, z0));
+    } catch {
+      this.terrain.fieldsChanged();
+    }
+    t.dispose();
+  }
+
+  /** golpe de enxada: lavra a terra em volta e remove a vegetação natural (tufos, capim) dali */
+  tillAt(f: Field, x: number, z: number, radius = 1.05) {
+    const i0 = Math.max(0, Math.floor(x - radius - f.x0)), i1 = Math.min(f.w - 1, Math.ceil(x + radius - f.x0));
+    const j0 = Math.max(0, Math.floor(z - radius - f.z0)), j1 = Math.min(f.h - 1, Math.ceil(z + radius - f.z0));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const d = Math.hypot(f.x0 + i - x, f.z0 + j - z);
+        const k = j * f.w + i;
+        f.tilled[k] = Math.max(f.tilled[k], 1 - Math.max(0, d - radius * 0.55) / (radius * 0.6));
+      }
+    this.writeField(f, true, i0, j0, i1, j1);
+    for (const l of this.veg.layers) if (l.name.startsWith('andes.') || l.name.startsWith('ground.')) l.hideWhere((px, pz) => Math.hypot(px - x, pz - z) < radius + 0.3 && f.maskAt(px, pz) > 0.15, x - 2, x + 2, z - 2, z + 2);
+    // restos da colheita anterior são incorporados ao solo
+    for (const p of f.plants) if (p.post !== 'none' && Math.hypot(p.x - x, p.z - z) < radius + 0.2) p.post = 'none';
+    this.rebuildT = 0;
+  }
+
+  growthOf(f: Field, p: Plant) {
+    return f.growth(p, this.now, f.crop.growTime * BALANCE.farm.growthScale);
+  }
+
+  /** reserva uma fileira para um trabalhador conforme o estágio do campo */
+  claimRow(f: Field, worker: number, need: (r: Row) => boolean): Row | null {
+    for (const r of f.rows) if (r.claimed === worker && need(r)) return r;
+    let best: Row | null = null;
+    for (const r of f.rows) if (r.claimed === null && need(r)) {
+      best = r;
+      break;
+    }
+    if (best) best.claimed = worker;
+    return best;
+  }
+  releaseRows(f: Field, worker: number) {
+    for (const r of f.rows) if (r.claimed === worker) r.claimed = null;
+  }
+
+  private setStage(f: Field, s: Field['stage']) {
+    f.stage = s;
+    f.stageTime = 0;
+    for (const r of f.rows) r.claimed = null;
+  }
+
+  private lastCam = new THREE.Vector3(1e9, 0, 0);
+  /** `dt` = tempo de jogo (respeita pausa/aceleração); `realDt` = tempo real (atualização visual) */
+  update(dt: number, camera: THREE.Camera, realDt = dt) {
+    this.now += dt;
+    for (const f of this.fields) {
+      f.stageTime += dt;
+      switch (f.stage) {
+        case 'preparo':
+          if (f.rows.every((r) => r.tilled)) this.setStage(f, 'plantio');
+          break;
+        case 'plantio':
+          if (f.plants.every((p) => p.plantedAt >= 0)) this.setStage(f, 'crescimento');
+          break;
+        case 'crescimento': {
+          let ripe = 0;
+          for (const p of f.plants) if (this.growthOf(f, p) >= 1) ripe++;
+          if (ripe >= f.plants.length * 0.92) this.setStage(f, 'colheita');
+          break;
+        }
+        case 'colheita':
+          if (f.plants.every((p) => p.harvested)) this.setStage(f, 'pousio');
+          break;
+        case 'pousio':
+          if (f.stageTime > BALANCE.farm.fallowTime) {
+            // novo ciclo: o solo assenta e precisa ser lavrado de novo
+            for (let k = 0; k < f.tilled.length; k++) f.tilled[k] *= 0.35;
+            this.writeField(f, true);
+            for (const r of f.rows) r.tilled = false;
+            for (const p of f.plants) {
+              p.plantedAt = -1;
+              p.harvested = false;
+              p.boost = 0;
+            }
+            f.cycles++;
+            this.setStage(f, 'preparo');
+          }
+          break;
+      }
+    }
+    this.uploadT -= dt;
+    if (this.dirty && this.uploadT <= 0) {
+      this.uploadT = 0.25;
+      this.upload();
+    }
+    this.rebuildT -= realDt;
+    const cp = (camera as THREE.PerspectiveCamera).position;
+    if (this.rebuildT <= 0 || cp.distanceToSquared(this.lastCam) > 64) {
+      this.rebuildT = 0.4;
+      this.lastCam.copy(cp);
+      this.rebuild(camera);
+    }
+  }
+
+  /** Remonta os buffers instanciados (só campos visíveis e próximos). */
+  private rebuild(camera: THREE.Camera) {
+    const cam = camera as THREE.PerspectiveCamera;
+    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const counts = new Map<THREE.InstancedMesh, number>();
+    const put = (im: THREE.InstancedMesh, m: THREE.Matrix4, c: [number, number, number]) => {
+      let n = counts.get(im) ?? 0;
+      if (n >= im.instanceMatrix.count) this.grow(im);
+      im.setMatrixAt(n, m);
+      _c.setRGB(c[0], c[1], c[2]);
+      im.setColorAt(n, _c);
+      counts.set(im, n + 1);
+    };
+    const sphere = new THREE.Sphere();
+    for (const f of this.fields) {
+      sphere.center.set(f.cx, this.world.heightAt(f.cx, f.cz), f.cz);
+      sphere.radius = f.R + 3;
+      if (!this.frustum.intersectsSphere(sphere) || sphere.center.distanceTo(cam.position) > 320) continue;
+      const crop = f.crop.id;
+      for (const p of f.plants) {
+        let key: ModelKey | null = null;
+        let sc = p.size;
+        let tint = p.tint;
+        let g = -1;
+        if (p.harvested || p.plantedAt < 0) {
+          if (p.post === 'stubble') key = 'stubble';
+          else if (p.post === 'leaves') {
+            key = 2;
+            tint = [p.tint[0] * 1.05, p.tint[1] * 0.95, p.tint[2] * 0.7];
+          }
+        } else {
+          g = this.growthOf(f, p);
+          const st = stageOf(g);
+          key = st;
+          const lo = [0, 0.16, 0.4, 0.7, 1][st], hi = [0.16, 0.4, 0.7, 1, 1.4][st];
+          sc *= 0.7 + 0.3 * Math.min(1, (g - lo) / (hi - lo));
+          // amadurecimento: folhas amarelam (quinoa e batata), cevada doura pelo próprio modelo
+          if (st === 4 && (crop === 'quinoa' || crop === 'potato')) tint = [p.tint[0] * 1.12, p.tint[1] * 1.02, p.tint[2] * 0.62];
+        }
+        if (key === null) continue;
+        _e.set((Math.sin(p.yaw * 3) * 0.05), p.yaw, Math.cos(p.yaw * 5) * 0.05, 'YXZ');
+        _q.setFromEuler(_e);
+        _p.set(p.x, p.y - 0.02, p.z);
+        _s.set(sc, sc * (0.92 + 0.16 * ((p.yaw * 7) % 1)), sc);
+        _m.compose(_p, _q, _s);
+        put(this.mesh(crop, key), _m, tint);
+        if (crop === 'quinoa' && !p.harvested && g >= 0.7) {
+          // panícula: aparece e ganha cor ao amadurecer
+          const col = PANICLE[Math.floor(Math.abs(p.yaw * 1000)) % PANICLE.length];
+          const ripe = Math.min(1, (g - 0.7) / 0.35);
+          const c: [number, number, number] = [0.75 + (col[0] - 0.75) * ripe, 0.85 + (col[1] - 0.85) * ripe, 0.6 + (col[2] - 0.6) * ripe];
+          const k = 1.5 * sc;
+          _s.set(sc, k * (0.95 + 0.1 * ripe), sc);
+          _m.compose(_p, _q, _s);
+          put(this.mesh('quinoa', 'panicle'), _m, c);
+        }
+      }
+    }
+    for (const im of this.meshes.values()) {
+      const n = counts.get(im) ?? 0;
+      im.count = n;
+      im.visible = n > 0;
+      if (n) {
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      }
+    }
+  }
+
+  private grow(im: THREE.InstancedMesh) {
+    const n = im.instanceMatrix.count * 2;
+    const m = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16);
+    m.set(im.instanceMatrix.array as Float32Array);
+    m.setUsage(THREE.DynamicDrawUsage);
+    im.instanceMatrix = m;
+    const c = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    c.set(im.instanceColor!.array as Float32Array);
+    im.instanceColor = c;
+    (im as unknown as { count: number }).count = n;
+  }
+
+  /** Procura locais válidos para campos dentro de um retângulo (demonstração/testes). */
+  findSites(n: number, r: { x0: number; x1: number; z0: number; z1: number }) {
+    const out: { x: number; z: number }[] = [];
+    const tmp: Field[] = [...this.fields];
+    for (let z = r.z0; z <= r.z1 && out.length < n; z += 9)
+      for (let x = r.x0; x <= r.x1 && out.length < n; x += 9) {
+        if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 34)) continue;
+        const f = new Field(CROPS.barley, x, z, this.world, this.nav, tmp);
+        if (!f.valid || f.area < 200) continue;
+        out.push({ x, z });
+        tmp.push(f);
+      }
+    return out;
+  }
+
+  /** Avança um campo (testes): solo lavrado, tudo plantado e crescimento g (0..1+). */
+  fastForward(f: Field, g: number) {
+    f.tilled.fill(1);
+    for (const r of f.rows) r.tilled = true;
+    const T = f.crop.growTime * BALANCE.farm.growthScale;
+    for (const p of f.plants) p.plantedAt = this.now - (g - p.vari) * T;
+    f.stage = g >= 1 ? 'colheita' : 'crescimento';
+    f.stageTime = 0;
+    this.writeField(f, false);
+    for (const l of this.veg.layers) if (l.name.startsWith('andes.') || l.name.startsWith('ground.')) l.hideWhere((px, pz) => f.maskAt(px, pz) > 0.15, f.x0, f.x0 + f.w, f.z0, f.z0 + f.h);
+    this.rebuildT = 0;
+  }
+
+  stats() {
+    let plants = 0;
+    for (const f of this.fields) plants += f.plants.length;
+    return { fields: this.fields.length, plants };
+  }
+
+  static readonly crops = CROP_IDS;
+}

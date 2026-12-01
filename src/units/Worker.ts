@@ -9,6 +9,8 @@ import type { FallingTree, LogPiece } from '../resources/FallingTree';
 import type { Deposit, WorkSlot } from '../resources/Deposits';
 import type { ToolKind } from './Equipment';
 import { BALANCE } from '../config/balance';
+import type { FarmerBehavior } from '../farm/Farmer';
+import type { Field } from '../farm/Field';
 
 export type Job = 'wood' | 'gold' | 'iron' | 'clay';
 export type WorkerState = 'IDLE' | 'BUSCAR' | 'CAMINHAR' | 'POSICIONAR' | 'EXTRAIR' | 'AGUARDAR_QUEDA' | 'RECOLHER' | 'CARREGAR' | 'TRANSPORTAR' | 'DEPOSITAR' | 'RETORNAR';
@@ -52,8 +54,30 @@ export class Worker extends Unit {
     avatar.onEvent = (n, c) => this.onAnimEvent(n, c);
   }
 
+  /** comportamento agrícola (etapa 4) — quando ativo, o Worker delega a ele */
+  farmer: FarmerBehavior | null = null;
+  /** outros papéis (pastor) — atualizados pelo jogo */
+  role: { update(dt: number): void; onEvent(n: string, c: string): void; dispose(): void; label: string } | null = null;
+
+  private clearFarm() {
+    this.farmer?.dispose();
+    this.farmer = null;
+    this.role?.dispose();
+    this.role = null;
+  }
+
+  /** Define um papel externo (lavoura ou pastoreio). */
+  setRole(r: Worker['role'] | FarmerBehavior) {
+    this.cancelWork();
+    this.clearFarm();
+    this.job = null;
+    if ((r as FarmerBehavior).field) this.farmer = r as FarmerBehavior;
+    else this.role = r as Worker['role'];
+  }
+
   /** Define a atividade (e opcionalmente o recurso específico). */
   assign(job: Job, target?: { tree?: TreeRef; deposit?: Deposit }) {
+    this.clearFarm();
     this.cancelWork();
     this.job = job;
     this.preferredTree = target?.tree ?? null;
@@ -79,6 +103,8 @@ export class Worker extends Unit {
   flee(refuge: THREE.Vector3) {
     if (this.fleeing) return;
     this.savedJob = this.job;
+    this.savedFarm = this.farmer ? this.farmer.field : null;
+    this.clearFarm();
     this.cancelWork();
     this.avatar.equip('carry', null, 'basket');
     this.job = null;
@@ -91,7 +117,11 @@ export class Worker extends Unit {
   resume() {
     this.fleeing = false;
     if (this.savedJob && !this.dead) this.assign(this.savedJob);
+    else if (this.savedFarm && this.makeFarmerFor && !this.dead) this.setRole(this.makeFarmerFor(this.savedFarm));
   }
+  private savedFarm: Field | null = null;
+  /** fábrica do comportamento agrícola (injetada pelo jogo) */
+  makeFarmerFor: ((field: Field) => FarmerBehavior) | null = null;
   hit(damage: number, from: THREE.Vector3) {
     if (this.dead) return;
     super.hit(damage, from);
@@ -104,6 +134,7 @@ export class Worker extends Unit {
 
   /** Comando manual de movimento: interrompe o trabalho. */
   commandMove(x: number, z: number) {
+    this.clearFarm();
     this.cancelWork();
     this.job = null;
     this.state = 'CAMINHAR';
@@ -323,6 +354,8 @@ export class Worker extends Unit {
   }
 
   private onAnimEvent(name: string, clip: string) {
+    if (this.farmer) return this.farmer.onEvent(name, clip);
+    if (this.role) return this.role.onEvent(name, clip);
     const fx = this.ctx.fx;
     const t = TOOL[this.job ?? 'wood'];
     if (clip === 'equip' && name === 'take') {
@@ -461,6 +494,8 @@ export class Worker extends Unit {
       return;
     }
     super.update(dt);
+    if (this.farmer) return this.farmer.update(dt);
+    if (this.role) return this.role.update(dt);
     if (this.state === 'IDLE' && this.retry) {
       this.wait -= dt;
       if (this.wait <= 0) {
@@ -481,6 +516,8 @@ export class Worker extends Unit {
   }
 
   get stateLabel(): string {
+    if (this.farmer) return this.farmer.label;
+    if (this.role) return this.role.label;
     const L: Record<WorkerState, string> = {
       IDLE: 'Ocioso',
       BUSCAR: 'Buscando recurso',

@@ -5,6 +5,7 @@ import { RigInfo } from '../anim/Rig';
 import { clipsFor } from '../anim/ClipBuilder';
 import { CLIPS } from '../anim/ClipLibrary';
 import { MILITARY_CLIPS, ARCHER_CLIPS } from '../anim/MilitaryClips';
+import { FARM_CLIPS } from '../anim/FarmClips';
 
 /** Como a ferramenta é segurada. */
 type Grip =
@@ -69,7 +70,7 @@ export class Avatar {
     let rc = rigCache.get(variant);
     if (!rc) {
       const rig = new RigInfo(this.inst.root);
-      rc = { rig, clips: clipsFor(rig, rig, { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS }) };
+      rc = { rig, clips: clipsFor(rig, rig, { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS }) };
       rigCache.set(variant, rc);
     }
     this.rig = rc.rig;
