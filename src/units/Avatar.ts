@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BALANCE } from '../config/balance';
 import { CharacterAssets, CharacterInstance, CharacterVariant, Tints } from './CharacterAssets';
 import { BowRig, EquipmentMaterials, ToolKind, createTool } from './Equipment';
 import { RigInfo } from '../anim/Rig';
@@ -19,6 +20,7 @@ type Grip =
   | 'shoulder' // carga sobre o ombro direito
   | 'basket' // recipiente entre as duas mãos
   | 'head' // elmo
+  | 'chest' // capa, peitoral (osso do peito)
   | 'hip'; // na cintura
 
 const rigCache = new Map<string, { rig: RigInfo; clips: Map<string, THREE.AnimationClip> }>();
@@ -57,6 +59,10 @@ export class Avatar {
   private readonly bone: (n: string) => THREE.Bone;
   private lod = -1;
   bow: BowRig | null = null;
+  /** materiais compartilhados de equipamentos */
+  get equipment() {
+    return this.eq;
+  }
   /** flecha encaixada (visível na corda) e se é incendiária */
   nocked = false;
   fireArrow = false;
@@ -71,6 +77,7 @@ export class Avatar {
   ) {
     this.inst = assets.instantiate(variant, tints);
     this.root.add(this.inst.root);
+    this.root.scale.setScalar(BALANCE.charScale);
     const key = mounted ? variant + '#montado' : variant;
     let rc = rigCache.get(key);
     if (!rc) {
@@ -91,7 +98,8 @@ export class Avatar {
 
   /** Velocidade natural (m/s) do clipe de locomoção. */
   clipSpeed(name: string): number {
-    return (this.clips.get(name)?.userData.speed as number | undefined) ?? 0;
+    // o personagem é ampliado: a passada (e a velocidade natural do clipe) cresce junto
+    return ((this.clips.get(name)?.userData.speed as number | undefined) ?? 0) * BALANCE.charScale;
   }
 
   play(name: string, opts: { fade?: number; timeScale?: number; restart?: boolean } = {}) {
@@ -160,7 +168,7 @@ export class Avatar {
       // à distância: sem sombras de equipamentos e sem itens pequenos (menos draw calls)
       for (const [name, s] of this.slots) {
         // LOD1: some o que é pequeno (bainha, ferramenta nas costas); LOD2: só a carga e o escudo (silhueta)
-        s.obj.visible = lod === 0 || (lod === 1 ? !(name === 'scabbard' || name === 'back' || name === 'bag' || name === 'quiver') : name === 'carry' || name === 'shield' || name === 'carrySack' || name === 'sheaf');
+        s.obj.visible = lod === 0 || (lod === 1 ? !(name === 'scabbard' || name === 'back' || name === 'bag' || name === 'quiver') : name === 'carry' || name === 'shield' || name === 'carrySack' || name === 'sheaf' || name === 'cloak' || name === 'plate');
         s.obj.traverse((o) => ((o as THREE.Mesh).castShadow = lod === 0));
       }
       for (const m of this.inst.lods) m.castShadow = lod < 2;
@@ -237,7 +245,7 @@ export class Avatar {
         const side = l.clone().sub(r);
         obj.rotation.set(0, Math.atan2(-side.z, side.x), 0);
       } else {
-        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.bone('hand_L') : grip === 'back' ? this.bone('back') : grip === 'shoulder' ? this.bone('carryShoulder') : grip === 'head' ? this.bone('head') : this.bone('hipLeft');
+        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.bone('hand_L') : grip === 'back' ? this.bone('back') : grip === 'shoulder' ? this.bone('carryShoulder') : grip === 'head' ? this.bone('head') : grip === 'chest' ? this.bone('chest') : this.bone('hipLeft');
         bone.matrixWorld.decompose(obj.position, _q, _c);
         obj.position.applyMatrix4(_inv);
         const rootQ = new THREE.Quaternion().setFromRotationMatrix(_inv);
@@ -277,7 +285,7 @@ function gripOffset(grip: Grip, rig: RigInfo): THREE.Quaternion {
     const z = h.n.clone().negate();
     const y = new THREE.Vector3().crossVectors(h.f, z).normalize();
     basis.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z);
-  } else if (grip === 'head') {
+  } else if (grip === 'head' || grip === 'chest') {
     basis.identity();
   } else if (grip === 'shoulder') {
     // toras (ao longo de X na geometria) apontando para frente, levemente inclinadas

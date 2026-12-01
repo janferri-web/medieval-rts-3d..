@@ -7,6 +7,8 @@ import type { NavGrid } from '../game/NavGrid';
 import type { WorldMap } from '../world/WorldMap';
 import { Horse } from '../animals/HorseModel';
 import { patchMaterial } from '../render/Materials';
+import { BALANCE } from '../config/balance';
+import { cloak, greatHelm, lance, plateArmor } from './RiderGear';
 
 export type MountedKind = 'lightCav' | 'heavyCav' | 'horseArcher';
 
@@ -43,6 +45,7 @@ export class Rider extends Soldier {
     nav: NavGrid,
     world: WorldMap,
     horse: Horse,
+    kingdom = new THREE.Color('#2f4f9a'),
   ) {
     super(MOUNTED[mkind].base, avatar, nav, world);
     this.horse = horse;
@@ -52,8 +55,18 @@ export class Rider extends Soldier {
     this.walkSpeed = 1.6;
     this.runSpeed = MOUNTED[mkind].gallop;
     this.moveSpeed = 1.6;
-    if (mkind === 'heavyCav') avatar.equip('helmet', 'helmetNasal', 'head');
-    if (mkind === 'lightCav') avatar.equip('scabbard', null, 'hip');
+    // equipamento conforme a referência: capa carmesim, elmo de chapéu (ligeira/arqueiro),
+    // armadura de placas com elmo fechado, penacho e lança com flâmula (pesada)
+    const eq = avatar.equipment;
+    if (mkind === 'heavyCav') {
+      avatar.attachObject('helmet', greatHelm(eq), 'head');
+      avatar.attachObject('plate', plateArmor(eq), 'chest');
+      avatar.attachObject('main', lance(eq), 'twoHandLtoR');
+    } else {
+      avatar.equip('helmet', 'helmetKettle', 'head');
+      avatar.attachObject('cloak', cloak(kingdom, mkind === 'horseArcher'), 'chest');
+      if (mkind === 'lightCav') avatar.equip('shield', null, 'leftArm');
+    }
     // rédeas: do freio às mãos
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
@@ -104,7 +117,7 @@ export class Rider extends Soldier {
     this.lastYaw = this.yaw;
     h.update(dt, this.speed, yawRate, (x, z) => this.world.heightAt(x, z));
     const av = this.avatar;
-    const hipY = (av.rig.rest.get('hips')?.y ?? 0.95) * 0.98;
+    const hipY = (av.rig.rest.get('hips')?.y ?? 0.95) * 0.98 * BALANCE.charScale;
     h.saddle(_p, _q);
     if (this.fallT >= 0) {
       // queda: escorrega da sela para o chão ao lado do cavalo
@@ -141,6 +154,15 @@ export class Rider extends Soldier {
   }
 }
 
+/** cores do cavaleiro: aço e ouro na cavalaria pesada (armadura de placas) */
+function riderTints<T extends { primary: THREE.Color; secondary: THREE.Color }>(t: T, kind: MountedKind): T {
+  if (kind === 'heavyCav') {
+    t.primary = new THREE.Color('#9aa0a8');
+    t.secondary = new THREE.Color('#7a1c1a');
+  }
+  return t;
+}
+
 function angDelta(a: number, b: number) {
   let d = a - b;
   while (d > Math.PI) d -= Math.PI * 2;
@@ -164,6 +186,15 @@ export class CavalrySystem {
     this.group.name = 'cavalaria';
     g.scene.add(this.group);
     void patchMaterial;
+    // gera as malhas dos cavalos aos poucos, fora do caminho do primeiro recrutamento
+    const jobs: [number, boolean, number][] = [[0, false, 2], [0, false, 1], [0, false, 0], [2, true, 2], [2, true, 1], [2, true, 0]];
+    const next = () => {
+      const j = jobs.shift();
+      if (!j) return;
+      Horse.geometry(...j);
+      setTimeout(next, 120);
+    };
+    setTimeout(next, 4000);
   }
 
   isRider(u: Unit): u is Rider {
@@ -184,10 +215,11 @@ export class CavalrySystem {
     }
     const base = MOUNTED[kind].base;
     const units = this.g.units;
-    const av = new Avatar(this.g.characters, base, units.tints(base), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
+    const av = new Avatar(this.g.characters, base, riderTints(units.tints(base), kind), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
     const blanket = this.kingdomColor().clone();
-    const horse = new Horse(this.coat++, { blanket, barding: kind === 'heavyCav' ? this.kingdomColor().clone().multiplyScalar(0.9) : undefined });
-    const r = new Rider(kind, av, this.g.nav, this.g.world, horse);
+    const heavy = kind === 'heavyCav';
+    const horse = new Horse(heavy ? [2, 5][this.coat++ % 2] : [0, 1, 3, 4, 5, 0][this.coat++ % 6], { blanket, barding: heavy ? this.kingdomColor().clone() : undefined, heavy });
+    const r = new Rider(kind, av, this.g.nav, this.g.world, horse, this.kingdomColor());
     r.name = name;
     r.place(at.x, at.z, 0);
     r.combat = this.g.combat;
@@ -217,8 +249,11 @@ export class CavalrySystem {
     r.moveTo(p.x, p.z, cb, { clip: `${r.prefix}${sp > 2.5 ? 'Run' : 'Walk'}`, speed: sp });
   }
 
-  /** cavalos de transporte: pastam e caminham devagar pelo piquete */
+  /** cavalos de transporte: pastam e caminham devagar pelo piquete; LOD dos cavalos pela distância */
   update(dt: number) {
+    const cam = this.g.rts.camera.position;
+    for (const r of this.riders) r.horse.setLod(cam.distanceTo(r.horse.root.position));
+    for (const ph of this.packHorses) ph.horse.setLod(cam.distanceTo(ph.pos));
     for (const ph of this.packHorses) {
       ph.wander -= dt;
       if (ph.wander <= 0 && !ph.target) {
@@ -256,20 +291,18 @@ export class CavalrySystem {
     }
     const base = MOUNTED[kind].base;
     const units = this.g.units;
-    const av = new Avatar(this.g.characters, base, units.tints(base), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
-    const horse = new Horse(kind === 'heavyCav' ? 2 : kind === 'lightCav' ? 0 : 1, { blanket: this.kingdomColor().clone(), barding: kind === 'heavyCav' ? this.kingdomColor().clone() : undefined });
-    const r = new Rider(kind, av, this.g.nav, this.g.world, horse);
+    const av = new Avatar(this.g.characters, base, riderTints(units.tints(base), kind), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
+    const heavy = kind === 'heavyCav';
+    const horse = new Horse(heavy ? 2 : kind === 'lightCav' ? 0 : 5, { blanket: this.kingdomColor().clone(), barding: heavy ? this.kingdomColor().clone() : undefined, heavy });
+    // terreno plano (y = 0) para a miniatura: mesma montagem da sela usada no jogo
+    const flat = new Proxy(this.g.world, { get: (t, k) => (k === 'heightAt' ? () => 0 : Reflect.get(t, k)) });
+    const r = new Rider(kind, av, this.g.nav, flat, horse, this.kingdomColor());
     grp.add(horse.root, av.root);
     r.place(0, 0, 0);
     av.play(`${r.prefix}Idle`, { fade: 0 });
     av.update(0.3, 5);
-    // posiciona o avatar na sela (terreno plano em y = 0 para a miniatura)
-    horse.update(0.016, 0, 0, () => 0);
-    const q = new THREE.Quaternion(), p = new THREE.Vector3();
-    horse.saddle(p, q);
-    av.root.position.copy(p).add(new THREE.Vector3(0, -(av.rig.rest.get('hips')?.y ?? 0.95) * 0.98, 0));
+    (r as unknown as { syncAvatar(): void }).syncAvatar();
     av.update(0.01, 5);
-    horse.root.position.set(0, 0, 0);
     return grp;
   }
 }

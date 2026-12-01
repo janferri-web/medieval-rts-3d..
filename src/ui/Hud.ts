@@ -12,6 +12,10 @@ export class Hud {
   fps = 0;
   onCompass?: () => void;
   onRotate?: (dir: 1 | -1) => void;
+  /** giro contínuo (pequenos passos enquanto pressionado) */
+  onRotateStep?: (dir: 1 | -1) => void;
+  onTilt?: (dir: 1 | -1) => void;
+  onZoom?: (dir: 1 | -1) => void;
   private compassEl?: HTMLButtonElement;
   setHeading(yaw: number) {
     if (this.compassEl) (this.compassEl.firstChild as HTMLElement).style.transform = `rotate(${yaw}rad)`;
@@ -44,22 +48,56 @@ export class Hud {
     }
     root.appendChild(group);
 
-    // bússola: mostra o norte e volta a câmera para a orientação padrão
+    // controle de câmera (canto inferior direito): girar, inclinar, aproximar/afastar e bússola.
+    // Manter pressionado repete o movimento de forma contínua.
+    const pad = document.createElement('div');
+    pad.className = 'campad';
+    const hold = (el: HTMLButtonElement, fn: () => void) => {
+      let t: number | null = null;
+      const stop = () => {
+        if (t !== null) clearInterval(t);
+        t = null;
+      };
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        fn();
+        stop();
+        t = window.setInterval(fn, 90);
+      });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, stop);
+    };
+    const btn = (cls: string, html: string, title: string, fn: () => void) => {
+      const x = document.createElement('button');
+      x.className = 'cp ' + cls;
+      x.innerHTML = html;
+      x.title = title;
+      hold(x, fn);
+      pad.appendChild(x);
+      return x;
+    };
+    const arrow = (rot: number) => `<svg viewBox="0 0 24 24"><path d="M12 5l6 8H6z" fill="#efe2c2" transform="rotate(${rot} 12 12)"/></svg>`;
+    const curve = (flip: boolean) => `<svg viewBox="0 0 24 24"${flip ? ' style="transform:scaleX(-1)"' : ''}><path d="M18 9a7 7 0 1 0 1 6" fill="none" stroke="#efe2c2" stroke-width="2.4"/><path d="M20 4v6h-6" fill="none" stroke="#efe2c2" stroke-width="2.4"/></svg>`;
+    btn('up', arrow(0), 'Inclinar para frente (mais horizontal)', () => this.onTilt?.(-1));
+    btn('down', arrow(180), 'Inclinar para trás (mais de cima)', () => this.onTilt?.(1));
+    btn('left', curve(true), 'Girar para a esquerda', () => this.onRotateStep?.(1));
+    btn('right', curve(false), 'Girar para a direita', () => this.onRotateStep?.(-1));
+    btn('zin', '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#efe2c2" stroke-width="3"/></svg>', 'Aproximar', () => this.onZoom?.(-1));
+    btn('zout', '<svg viewBox="0 0 24 24"><path d="M5 12h14" stroke="#efe2c2" stroke-width="3"/></svg>', 'Afastar', () => this.onZoom?.(1));
     const compass = document.createElement('button');
-    compass.className = 'compass';
-    compass.title = 'Voltar ao norte (girar: dois dedos / botão direito / Q-E)';
+    compass.className = 'cp compass mid';
+    compass.title = 'Voltar ao norte';
     compass.innerHTML = '<span>N</span>';
-    compass.onclick = () => this.onCompass?.();
+    compass.onclick = (e) => {
+      e.stopPropagation();
+      this.onCompass?.();
+    };
+    compass.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.compassEl = compass;
-    const rotL = document.createElement('button');
-    rotL.textContent = '⟲';
-    rotL.title = 'Girar para a esquerda';
-    rotL.onclick = () => this.onRotate?.(1);
-    const rotR = document.createElement('button');
-    rotR.textContent = '⟳';
-    rotR.title = 'Girar para a direita';
-    rotR.onclick = () => this.onRotate?.(-1);
-    root.append(rotL, compass, rotR);
+    pad.appendChild(compass);
+    pad.addEventListener('pointerdown', (e) => e.stopPropagation());
+    document.body.appendChild(pad);
+    void icon;
 
     document.body.appendChild(root);
 

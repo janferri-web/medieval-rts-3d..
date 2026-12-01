@@ -42,5 +42,11 @@ Gerados pelo projeto na etapa 5 (tudo procedural, em tempo de execução; nenhum
 | Animações de construção, ferreiro, estivador e do cavaleiro | `src/anim/BuildClips.ts`, `src/anim/MountedClips.ts` |
 | Nau mercante (cargueiro) | `src/naval/ShipTypes.ts` (classe `cargo`) com o `ShipBuilder` existente |
 | Ícones da interface (SVG desenhados à mão) e miniaturas dos menus (renderizadas dos próprios modelos) | `src/ui/Icons.ts`, `src/ui/Thumbs.ts` |
+| **Revisão:** Igreja, Taverna e nova Universidade (colégio com claustro e observatório) | `src/buildings/BuildingModels.ts` |
+| **Revisão:** cavalo anatômico (campo de distância + Surface Nets, pelagens, crina/cauda/feathers em cartões com textura de pelos gerada em canvas), manta e caparazão com padrões heráldicos próprios (flores-de-lis e leões desenhados em código), sela moldada, crineira e chanfron | `src/animals/HorseAnatomy.ts`, `src/animals/HorseModel.ts` |
+| **Revisão:** capa bordada, elmo fechado com penacho, peitoral/espaldares, lança com flâmula | `src/units/RiderGear.ts` |
+| **Revisão:** ilustrações das pesquisas e melhorias (SVG vetorial desenhado em código) | `src/ui/StudyArt.ts` |
+
+As imagens de referência enviadas pelo usuário (cavaleiros, cavalaria pesada, arqueiro montado) serviram apenas como referência visual de proporções, cores e equipamento; nenhuma foi incorporada ao jogo.
 
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.

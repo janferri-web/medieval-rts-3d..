@@ -366,7 +366,8 @@ export function generateWorld(): WorldMap {
       const cx = x - CASTLE_SITE.x, cz = z - CASTLE_SITE.z;
       const yard = (cx > 11 && cx < 26 && cz > -9 && cz < 9 ? 1 : 0) * smoothstep(0, 2.5, Math.min(cx - 11, 26 - cx, cz + 9, 9 - cz));
       const gatePath = (1 - smoothstep(1.2, 2.6 + nb * 0.8, Math.abs(cx - 0 + Math.sin(cz * 0.08) * 2))) * (cz > 8 && cz < 40 ? 1 : 0);
-      const ground = Math.max(yard * (0.75 + nb * 0.25), gatePath * 0.8, world.reserved.data[i] * 0.35);
+      // etapa 5: o castelo não existe mais no início — sem pátio nem acesso pintados no terreno
+      const ground = 0 * Math.max(yard, gatePath);
       mudW = Math.max(mudW, ground * 0.75);
       sandW = Math.max(sandW, ground * 0.35 * smoothstep(-0.2, 0.3, nb2));
       forestW *= 1 - ground;

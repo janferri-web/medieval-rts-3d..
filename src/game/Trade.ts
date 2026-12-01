@@ -322,7 +322,8 @@ export class StevedoreRole {
   private walkToShip() {
     const w = this.w;
     const root = this.port.pierRoot();
-    w.moveTo(root.x, root.z, () => {
+    const foot = this.port.pierFoot();
+    w.moveTo(foot.x, foot.z, () => this.port.rampTransfer(w, true, this.clip(), () => {
       const pe = this.trader.plankEndOnPier();
       w.transfer = {
         from: () => this.port.pierRoot(new THREE.Vector3()),
@@ -333,7 +334,7 @@ export class StevedoreRole {
         clip: this.clip(),
         onDone: () => this.boardPlank(),
       };
-    }, { clip: this.clip(), speed: BALANCE.carrySpeed });
+    }), { clip: this.clip(), speed: BALANCE.carrySpeed });
   }
 
   private boardPlank() {
@@ -396,7 +397,7 @@ export class StevedoreRole {
               dur: Math.max(2, this.port.pierRoot().distanceTo(t.plankEndOnPier()) / BALANCE.walkSpeed),
               arc: 0,
               clip: 'walk',
-              onDone: () => (this.busy = false),
+              onDone: () => this.port.rampTransfer(w, false, 'walk', () => (this.busy = false)),
             };
           },
         };

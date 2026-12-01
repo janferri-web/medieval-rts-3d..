@@ -207,6 +207,9 @@ export class Game {
       this.rts.tiltGoal = 0;
     };
     this.hud.onRotate = (dir) => this.rts.rotateBy((dir * Math.PI) / 4);
+    this.hud.onRotateStep = (dir) => this.rts.rotateBy(dir * 0.09);
+    this.hud.onTilt = (dir) => this.rts.tiltBy(dir * 2.5);
+    this.hud.onZoom = (dir) => this.rts.zoomTo(this.rts.zoomGoal + dir * 0.045);
     window.addEventListener('resize', () => this.resize());
     this.resize();
 

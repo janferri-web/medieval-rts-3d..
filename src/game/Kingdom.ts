@@ -13,24 +13,26 @@ export interface ResearchSpec {
   cost: Cost;
   time: number;
   icon: IconName;
+  /** explicação curta de como a pesquisa ajuda o reino */
+  desc: string;
 }
 
 /** Pesquisas da Universidade (efeitos permanentes, uma vez cada). */
 export const RESEARCH: Record<ResearchId, ResearchSpec> = {
-  agronomy: { id: 'agronomy', name: 'Agronomia', benefit: '+20% produção agrícola', cost: { coins: 150 }, time: 30, icon: 'plow' },
-  mining: { id: 'mining', name: 'Técnicas de mineração', benefit: '+20% extração mineral', cost: { coins: 180 }, time: 30, icon: 'pick' },
-  logistics: { id: 'logistics', name: 'Logística', benefit: '+25% capacidade de transporte', cost: { coins: 150 }, time: 25, icon: 'ship' },
-  economics: { id: 'economics', name: 'Economia', benefit: '+15% arrecadação', cost: { coins: 200 }, time: 35, icon: 'tax' },
-  husbandry: { id: 'husbandry', name: 'Pecuária', benefit: '+20% produção animal', cost: { coins: 120 }, time: 25, icon: 'herd' },
-  administration: { id: 'administration', name: 'Administração', benefit: '+10 satisfação', cost: { coins: 200 }, time: 35, icon: 'crown' },
+  agronomy: { id: 'agronomy', name: 'Agronomia', benefit: '+20% produção agrícola', cost: { coins: 150 }, time: 30, icon: 'plow', desc: 'Rotação de culturas, adubo de esterco e sementes escolhidas. Os campos de batata, quinoa, cevada e fava rendem mais a cada colheita — mais comida para crescer e exportar.' },
+  mining: { id: 'mining', name: 'Técnicas de mineração', benefit: '+20% extração mineral', cost: { coins: 180 }, time: 30, icon: 'pick', desc: 'Escoramento das galerias, cunhas de ferro e fogo para rachar a rocha. Cada golpe nas minas de ouro, ferro e argila arranca mais minério.' },
+  logistics: { id: 'logistics', name: 'Logística', benefit: '+25% capacidade de transporte', cost: { coins: 150 }, time: 25, icon: 'ship', desc: 'Cestos de vime, padiolas e jugos bem ajustados. Lenhadores, mineiros e carregadores levam mais carga por viagem e andam menos.' },
+  economics: { id: 'economics', name: 'Economia', benefit: '+15% arrecadação', cost: { coins: 200 }, time: 35, icon: 'tax', desc: 'Livros de contas, pesos aferidos e coletores honestos. A coroa arrecada mais impostos sem precisar subir a taxa.' },
+  husbandry: { id: 'husbandry', name: 'Pecuária', benefit: '+20% produção animal', cost: { coins: 120 }, time: 25, icon: 'herd', desc: 'Seleção dos melhores animais, pastos rotativos e cuidados no parto. O rebanho cresce mais rápido e dá mais lã.' },
+  administration: { id: 'administration', name: 'Administração', benefit: '+10 satisfação', cost: { coins: 200 }, time: 35, icon: 'crown', desc: 'Escrivães, um conselho da aldeia e justiça previsível. O povo confia no governo e fica mais satisfeito, o que atrai imigrantes.' },
 };
 /** Melhorias do Ferreiro. */
 export const UPGRADES: Record<UpgradeId, ResearchSpec> = {
-  swords: { id: 'swords', name: 'Espadas reforçadas', benefit: '+15% ataque (espadas)', cost: { iron: 60, coins: 80 }, time: 20, icon: 'sword' },
-  armor: { id: 'armor', name: 'Armaduras reforçadas', benefit: '+15% defesa', cost: { iron: 80, coins: 100 }, time: 25, icon: 'shield' },
-  arrows: { id: 'arrows', name: 'Pontas de flecha', benefit: '+15% dano (arqueiros)', cost: { iron: 40, coins: 80 }, time: 18, icon: 'arrow' },
-  tools: { id: 'tools', name: 'Ferramentas aprimoradas', benefit: '+20% velocidade de trabalho', cost: { iron: 50, coins: 80 }, time: 20, icon: 'tools' },
-  artillery: { id: 'artillery', name: 'Artilharia aprimorada', benefit: '+15% dano dos canhões', cost: { iron: 100, coins: 150 }, time: 30, icon: 'cannon' },
+  swords: { id: 'swords', name: 'Espadas reforçadas', benefit: '+15% ataque (espadas)', cost: { iron: 60, coins: 80 }, time: 20, icon: 'sword', desc: 'Aço dobrado e temperado em óleo, gume mais duro. Espadachins e cavaleiros causam mais dano em cada golpe.' },
+  armor: { id: 'armor', name: 'Armaduras reforçadas', benefit: '+15% defesa', cost: { iron: 80, coins: 100 }, time: 25, icon: 'shield', desc: 'Cota de malha mais fechada, placas rebitadas e escudos com bordas de ferro. Todas as tropas resistem mais aos golpes e flechas.' },
+  arrows: { id: 'arrows', name: 'Pontas de flecha', benefit: '+15% dano (arqueiros)', cost: { iron: 40, coins: 80 }, time: 18, icon: 'arrow', desc: 'Pontas de ferro forjadas (bodkin) que atravessam malha e couro. Arqueiros e arqueiros montados ferem mais a cada disparo.' },
+  tools: { id: 'tools', name: 'Ferramentas aprimoradas', benefit: '+20% velocidade de trabalho', cost: { iron: 50, coins: 80 }, time: 20, icon: 'tools', desc: 'Machados, picaretas e enxadas de bom aço, afiados na mó. Todo trabalho — cortar, minerar, plantar e construir — anda mais depressa.' },
+  artillery: { id: 'artillery', name: 'Artilharia aprimorada', benefit: '+15% dano dos canhões', cost: { iron: 100, coins: 150 }, time: 30, icon: 'cannon', desc: 'Canos fundidos com mais cuidado, pólvora granulada e balas calibradas. Os canhões dos navios acertam com mais força.' },
 };
 
 /** Pesquisa/melhoria em andamento. */
@@ -55,6 +57,8 @@ export class Kingdom {
   capacity = BALANCE.kingdom.camp;
   /** arrecadação por hora (atual) */
   incomeHour = 0;
+  /** satisfação extra de edifícios (Igreja, Taverna) */
+  buildingBonus = 0;
   readonly done = new Set<string>();
   study: Study | null = null;
   /** fila do Ferreiro (separada da Universidade) */
@@ -116,6 +120,7 @@ export class Kingdom {
     if (this.population > this.capacity) s -= K.crowdPenalty * Math.min(1, (this.population - this.capacity) / 4);
     else if (this.capacity - this.population >= 3) s += 3;
     if (this.has('administration')) s += 10;
+    s += this.buildingBonus;
     return Math.max(0, Math.min(100, s));
   }
 

@@ -5,7 +5,8 @@ import { Market } from './Market';
 import { Kingdom, RESEARCH, UPGRADES } from './Kingdom';
 import { BuildingSystem } from '../buildings/BuildingSystem';
 import { Building } from '../buildings/Building';
-import { BUILDINGS, BuildingId, BUILD_ORDER } from '../buildings/BuildingTypes';
+import { studyArt } from '../ui/StudyArt';
+import { BUILDINGS, BuildingId, BUILD_ORDER, SATISFACTION_BONUS } from '../buildings/BuildingTypes';
 import { buildingKit, makeBuildingMaterials } from '../buildings/BuildingModels';
 import { StoreRef } from '../buildings/Store';
 import { CargoTrader, PorterRole, StevedoreRole } from './Trade';
@@ -192,16 +193,16 @@ export class KingdomController {
    * infinitos e mais trabalhadores, para experimentar menus, recrutamento, cavalaria e comércio.
    */
   private setupSandbox() {
-    const g = this.g;
     const plan: [BuildingId, number, number, number][] = [
-      ['hall', 30, 4, 0.3], ['barracks', 4, 42, 0.2], ['stable', 48, 44, -0.3], ['market', -28, 62, 0.4], ['university', 4, 80, 0.1],
-      ['blacksmith', -46, 42, 0.6], ['house', -14, 34, 0.2], ['house', -26, 22, -0.4], ['house', -6, 58, 0.5], ['house', 18, 62, -0.2],
-      ['house', -40, 64, 0.3], ['house', 30, 70, 0.1],
+      ['hall', 30, 4, 0.3], ['barracks', 4, 42, 0.2], ['stable', 48, 44, -0.3], ['market', -28, 62, 0.4], ['university', 4, 82, 0.1],
+      ['blacksmith', -46, 42, 0.6], ['church', 96, 66, -0.4], ['tavern', -20, 8, 0.5],
+      ['house', -14, 34, 0.2], ['house', -26, 22, -0.4], ['house', -6, 58, 0.5], ['house', 18, 62, -0.2],
+      ['house', -40, 64, 0.3], ['house', 30, 70, 0.1], ['house', 84, 40, -0.6], ['house', 76, 14, -0.9], ['house', -52, 20, 0.8], ['house', 40, 98, 0.2],
     ];
     for (const [id, x0, z0, yaw] of plan) {
       // procura em espiral o ponto válido mais próximo do planejado
       let done = false;
-      for (let r = 0; r <= 30 && !done; r += 3)
+      for (let r = 0; r <= 90 && !done; r += 3)
         for (let a = 0; a < (r ? 12 : 1) && !done; a++) {
           const x = x0 + Math.cos((a / 12) * Math.PI * 2) * r, z = z0 + Math.sin((a / 12) * Math.PI * 2) * r;
           const c = this.buildings.check(id, x, z, yaw, { access: this.store.gate });
@@ -215,17 +216,91 @@ export class KingdomController {
           done = true;
         }
     }
-    // mais moradores (até a capacidade das casas)
+    const say = this.toasts.say;
+    this.toasts.say = () => {};
+    this.showcase();
+    this.toasts.say = say;
+    this.fillInfinite();
+    this.toasts.say('Modo de teste: aldeia completa e recursos infinitos', 'crown');
+  }
+
+  /**
+   * Aldeia de demonstração (modo de teste): moradores trabalhando (lenha, minas, lavouras, pastor),
+   * lavouras dos quatro cultivos em estágios variados, tropas a pé e montadas em formação junto ao
+   * Quartel e ao Estábulo, cavalos de carga no piquete e a frota de guerra (caravela, nau e galeão)
+   * fundeada perto do Porto.
+   */
+  private showcase() {
+    const g = this.g;
     const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
     const gate = this.store.gate;
-    for (let i = 0; i < 12; i++) {
-      const p = g.nav.nearestFree(gate.x + (i % 4) * 2 - 3, gate.z + Math.floor(i / 4) * 2 + 3, 8);
-      if (!p) continue;
+    const spawnW = () => {
+      const i = this.nameI;
+      const p = g.nav.nearestFree(gate.x + (i % 6) * 1.6 - 4, gate.z + Math.floor((i % 30) / 6) * 1.6 + 3, 10);
+      if (!p) return null;
       const w = g.units.spawnWorker(variants[i % 4], p.x, p.y, null, this.nextName());
       this.prepWorker(w);
+      return w;
+    };
+    for (let i = 0; i < 34; i++) spawnW();
+    // lavouras perto da aldeia (quatro cultivos, estágios variados)
+    const sites = g.farm.findSites(8, { x0: -120, x1: 150, z0: -70, z1: 150 });
+    const crops = ['potato', 'quinoa', 'barley', 'fava', 'barley', 'potato', 'quinoa', 'fava'] as const;
+    const stages = [0.55, 0.9, 1.08, 0.4, 0.75, 1.0, 0.3, 0.65];
+    sites.forEach((st, i) => {
+      const f = g.farm.createField(crops[i], st.x, st.z) ?? g.farm.createField('barley', st.x, st.z);
+      if (!f) return;
+      g.farm.fastForward(f, stages[i]);
+      for (let k = 0; k < 2; k++) this.designateField(f);
+    });
+    // lenhadores e mineiros
+    const trees: TreeRef[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const t = g.work.findTree(new THREE.Vector3(gate.x + Math.cos(a) * 60, 0, gate.z + Math.sin(a) * 60), 9000 + i);
+      if (t && !trees.includes(t)) trees.push(t);
     }
-    this.fillInfinite();
-    this.toasts.say('Modo de teste: todos os edifícios e recursos infinitos', 'crown');
+    for (const t of trees) this.designateWood(t);
+    for (const d of g.deposits.deposits) for (let k = 0; k < 2; k++) this.designateDeposit(d);
+    if (g.herds[0]) this.designateShepherd(g.herds[0]);
+    // tropas a pé em formação diante do Quartel
+    const bar = this.buildings.doneOf('barracks'), stb = this.buildings.doneOf('stable');
+    const kinds = ['swordsman', 'spearman', 'archer'] as const;
+    if (bar) {
+      const yard = bar.point('yard');
+      const list: Soldier[] = [];
+      for (let i = 0; i < 18; i++) {
+        const k = kinds[Math.floor(i / 6)];
+        const p = g.nav.nearestFree(yard.x + (i % 6) * 1.6 - 4, yard.z + Math.floor(i / 6) * 1.8 + 6, 10);
+        if (!p) continue;
+        const sd = g.units.spawnSoldier(k, p.x, p.y, this.nextName());
+        sd.combat = g.combat;
+        sd.ai = true;
+        sd.hold = new THREE.Vector3(p.x, 0, p.y);
+        list.push(sd);
+      }
+      if (list.length) this.recruit.orderMove(list, new THREE.Vector3(yard.x, 0, yard.z + 12));
+    }
+    // cavalaria e cavalos de carga junto ao Estábulo
+    if (stb) {
+      const yard = stb.point('yard');
+      const mk = ['lightCav', 'lightCav', 'lightCav', 'heavyCav', 'heavyCav', 'heavyCav', 'horseArcher', 'horseArcher', 'horseArcher'] as const;
+      mk.forEach((k, i) => {
+        const p = g.nav.nearestFree(yard.x + (i % 3) * 3.2 - 3.2, yard.z + 10 + Math.floor(i / 3) * 4, 12);
+        if (p) this.recruit.cavalry.spawn(k, new THREE.Vector3(p.x, 0, p.y), new THREE.Vector3(p.x, 0, p.y), this.nextName());
+      });
+      for (let i = 0; i < 2; i++) this.recruit.cavalry.spawn('packHorse', new THREE.Vector3(yard.x - 2 + i * 4, 0, yard.z), new THREE.Vector3(yard.x - 2 + i * 4, 0, yard.z), '');
+    }
+    // frota de guerra fundeada perto do Porto
+    const port = this.buildings.port;
+    (['caravel', 'nau', 'galleon'] as const).forEach((cls, i) => {
+      const spec = SHIP_SPECS[cls];
+      const p = port.toWorld((i - 1) * 24, 0, port.pierLen + 22 + i * 6);
+      const at = g.naval.nav.nearestOk(p.x, p.z, spec, 60);
+      if (!at) return;
+      const ship = g.naval.spawn(cls, 'kingdom', at.x, at.y, port.yaw + (i - 1) * 0.5, `${spec.name} ${i + 1}`);
+      this.recruit.fleet.push(ship);
+    });
   }
   private fillInfinite() {
     for (const r of RESOURCE_TYPES) if (this.economy.stock[r] < 50000) this.economy.stock[r] = 99999;
@@ -358,13 +433,13 @@ export class KingdomController {
                   dur: Math.max(2, port.pierRoot().distanceTo(t.plankEndOnPier()) / BALANCE.walkSpeed),
                   arc: 0,
                   clip: 'walk',
-                  onDone: () => {
+                  onDone: () => port.rampTransfer(w, false, 'walk', () => {
                     const idx = t.passengers.indexOf(w);
                     if (idx >= 0) t.passengers.splice(idx, 1);
                     w.reserved = false;
                     w.goHome();
                     this.toasts.say(`${w.name} chegou ao reino`, 'people');
-                  },
+                  }),
                 };
               },
             };
@@ -732,6 +807,14 @@ export class KingdomController {
           body.appendChild(el('div', 'stats5', `<div class="st">${icon('people')}<div>+${BALANCE.kingdom.houseCapacity}<small>moradores</small></div></div><div class="st">${icon('house')}<div>${this.buildings.count('house')}<small>casas</small></div></div>`));
         } });
         break;
+      case 'church':
+      case 'tavern':
+        tabs.push({ id: 'h', label: b.spec.name, icon: b.spec.id === 'church' ? 'crown' : 'food', render: (body) => {
+          const bonus = SATISFACTION_BONUS[b.spec.id] ?? 0;
+          body.appendChild(el('div', 'stats5', `<div class="st">${ICON.mood(this.kingdom.satisfaction)}<div>+${bonus}<small>satisfação</small></div></div><div class="st">${ICON.mood(this.kingdom.satisfaction)}<div>${Math.round(this.kingdom.satisfaction)}%<small>satisfação atual</small></div></div>`));
+          body.appendChild(el('div', 'desc', b.spec.id === 'church' ? 'Missas, festas de padroeiro e consolo nas horas difíceis: o povo se sente amparado e mais disposto a permanecer no reino.' : 'Cerveja de cevada, música e conversa depois do trabalho: a taverna anima a aldeia e atrai novos moradores.'));
+        } });
+        break;
       case 'market':
         tabs.push({ id: 'm', label: 'Mercado', icon: 'market', render: (body) => this.renderMarket(body) });
         break;
@@ -921,23 +1004,27 @@ export class KingdomController {
     const k = this.kingdom;
     const list = kind === 'research' ? RESEARCH : UPGRADES;
     const cur = kind === 'research' ? k.study : k.forge;
-    const grid = el('div', 'grid');
+    const wrap = el('div', 'slist');
     for (const [id, s] of Object.entries(list)) {
       const done = k.done.has(id);
       const running = cur?.id === id;
-      const extra = running ? bar(cur!.t / cur!.total, `${Math.round((cur!.t / cur!.total) * 100)}%`) : done ? `<div class="done">${icon('check')}</div>` : '';
-      grid.appendChild(card('', s.name, `<span>${s.benefit}</span>${done ? '' : costHtml(s.cost, this.economy)}<span class="cost">${icon('clock')}${s.time}s</span>`, done || running ? null : {
-        label: kind === 'research' ? 'Pesquisar' : 'Melhorar',
-        disabled: !!cur || !this.economy.canAfford(s.cost),
-        fn: () => {
+      const c = el('div', `scard${done ? ' sdone' : ''}${running ? ' srun' : ''}`, `<div class="sart">${studyArt(id)}${done ? `<div class="done">${icon('check')}</div>` : ''}</div>
+        <div class="sbody"><div class="cname">${icon(s.icon)}${s.name}</div><div class="sben">${s.benefit}</div><div class="sdesc">${s.desc}</div>
+        <div class="csub">${done ? '<span class="ok">Concluída</span>' : `${costHtml(s.cost, this.economy)}<span class="cost">${icon('clock')}${s.time}s</span>`}</div>
+        ${running ? bar(cur!.t / cur!.total, `${Math.round((cur!.t / cur!.total) * 100)}%`) : ''}</div>`);
+      if (!done && !running) {
+        const b = el('button', 'cbtn', kind === 'research' ? 'Pesquisar' : 'Melhorar') as HTMLButtonElement;
+        b.disabled = !!cur || !this.economy.canAfford(s.cost);
+        b.onclick = (e) => {
+          e.stopPropagation();
           if (k.start(kind, id)) this.toasts.say(`${s.name}: iniciado`, s.icon);
           this.sheet.refresh();
-        },
-      }, extra));
-      const c = grid.lastChild as HTMLElement;
-      c.insertAdjacentHTML('afterbegin', `<div class="ic">${icon(s.icon)}</div>`);
+        };
+        c.querySelector('.sbody')!.appendChild(b);
+      }
+      wrap.appendChild(c);
     }
-    body.appendChild(grid);
+    body.appendChild(wrap);
   }
 
   // ================================================================== atualização
@@ -988,6 +1075,7 @@ export class KingdomController {
     k.workers = ws.length;
     k.soldiers = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom').length;
     k.capacity = this.buildings.capacity();
+    k.buildingBonus = this.buildings.buildings.reduce((a, b) => a + (b.done ? SATISFACTION_BONUS[b.spec.id] ?? 0 : 0), 0);
     k.update(dt);
     this.trader.update(dt);
     this.buildings.update(dt, this.g.naval.fx);

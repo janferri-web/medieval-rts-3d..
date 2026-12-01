@@ -344,6 +344,18 @@ export class Port extends Building implements Store {
     /* as pilhas seguem o estoque real (refreshPiles) */
   }
 
+  /** pé da rampa do píer, em terra firme (onde as pessoas começam a subir) */
+  pierFoot(out = new THREE.Vector3()) {
+    this.point('pierFoot', out);
+    out.y = this.pos.y;
+    return out;
+  }
+  /** sobe/desce a rampa entre o pé (terra) e o tabuleiro do píer */
+  rampTransfer(u: { transfer: unknown }, up: boolean, clip: string, then: () => void) {
+    const a = up ? () => this.pierFoot(new THREE.Vector3()) : () => this.pierRoot(new THREE.Vector3());
+    const b = up ? () => this.pierRoot(new THREE.Vector3()) : () => this.pierFoot(new THREE.Vector3());
+    u.transfer = { from: a, to: b, t: 0, dur: 3.0, arc: 0, clip, onDone: then };
+  }
   pierRoot(out = new THREE.Vector3()) {
     return this.point('pierRoot', out);
   }

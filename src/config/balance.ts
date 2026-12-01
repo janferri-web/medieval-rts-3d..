@@ -49,6 +49,8 @@ export const BALANCE = {
     /** idade (s) para um cordeiro virar adulto */
     growUp: 220,
   },
+  /** escala visual de pessoas e cavalos (maiores para a vida da aldeia ser legível de cima) */
+  charScale: 1.22,
   /** reino (etapa 5) */
   kingdom: {
     /** duração de uma "hora" de jogo em segundos reais (arrecadação e consumo são por hora) */

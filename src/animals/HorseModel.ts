@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { patchMaterial } from '../render/Materials';
+import { BALANCE } from '../config/balance';
+import { buildHorseGeometry, hairTexture, type Coat } from './HorseAnatomy';
 
 /**
  * Cavalo procedural com esqueleto, skinning e animação esquelética (etapa 5).
@@ -10,334 +12,451 @@ import { patchMaterial } from '../render/Materials';
  */
 
 // ------------------------------------------------------------------ esqueleto
+// articulações nas posições anatômicas da malha implícita (HorseAnatomy): ombro, cotovelo, joelho;
+// quadril, soldra, jarrete; base do pescoço, meio do pescoço, nuca
 const BONE_DEF: [string, string | null, [number, number, number]][] = [
   ['root', null, [0, 0, 0]],
   ['body', 'root', [0, 1.18, 0]],
   ['chest', 'body', [0, 0.25, 0.45]],
-  ['neck1', 'chest', [0, -0.05, 0.32]],
-  ['neck2', 'neck1', [0, 0.3, 0.24]],
-  ['head', 'neck2', [0, 0.24, 0.17]],
-  ['earL', 'head', [0.07, 0.12, 0.02]],
-  ['earR', 'head', [-0.07, 0.12, 0.02]],
-  ['flU', 'chest', [0.17, -0.3, 0.2]],
-  ['flM', 'flU', [0, -0.34, -0.08]],
-  ['flL', 'flM', [0, -0.37, 0.02]],
-  ['frU', 'chest', [-0.17, -0.3, 0.2]],
-  ['frM', 'frU', [0, -0.34, -0.08]],
-  ['frL', 'frM', [0, -0.37, 0.02]],
+  ['neck1', 'chest', [0, -0.07, 0.19]],
+  ['neck2', 'neck1', [0, 0.24, 0.22]],
+  ['head', 'neck2', [0, 0.3, 0.22]],
+  ['earL', 'head', [0.06, 0.1, 0.02]],
+  ['earR', 'head', [-0.06, 0.1, 0.02]],
+  ['flU', 'chest', [0.16, -0.31, 0.19]],
+  ['flM', 'flU', [0, -0.22, -0.1]],
+  ['flL', 'flM', [0, -0.44, 0.045]],
+  ['frU', 'chest', [-0.16, -0.31, 0.19]],
+  ['frM', 'frU', [0, -0.22, -0.1]],
+  ['frL', 'frM', [0, -0.44, 0.045]],
   ['hips', 'body', [0, 0.22, -0.6]],
   ['tail1', 'hips', [0, -0.02, -0.34]],
   ['tail2', 'tail1', [0, -0.28, -0.12]],
-  ['hlU', 'hips', [0.18, -0.2, -0.02]],
-  ['hlM', 'hlU', [0.01, -0.3, 0.16]],
-  ['hlL', 'hlM', [-0.02, -0.38, -0.3]],
-  ['hrU', 'hips', [-0.18, -0.2, -0.02]],
-  ['hrM', 'hrU', [-0.01, -0.3, 0.16]],
-  ['hrL', 'hrM', [0.02, -0.38, -0.3]],
+  ['hlU', 'hips', [0.17, -0.25, -0.02]],
+  ['hlM', 'hlU', [0, -0.23, 0.16]],
+  ['hlL', 'hlM', [0, -0.39, -0.305]],
+  ['hrU', 'hips', [-0.17, -0.25, -0.02]],
+  ['hrM', 'hrU', [0, -0.23, 0.16]],
+  ['hrL', 'hrM', [0, -0.39, -0.305]],
 ];
 const BI = new Map(BONE_DEF.map((b, i) => [b[0], i]));
+const HORSE_REST_GET = (n: string) => ABS.get(n)!.clone();
 const ABS = new Map<string, THREE.Vector3>();
 for (const [n, p, o] of BONE_DEF) ABS.set(n, (p ? ABS.get(p)!.clone() : new THREE.Vector3()).add(new THREE.Vector3(...o)));
 /** ponto do casco (base) de cada pata no repouso */
 const HOOF: Record<string, THREE.Vector3> = {
   fl: new THREE.Vector3(0.16, 0, 0.64), fr: new THREE.Vector3(-0.16, 0, 0.64),
-  hl: new THREE.Vector3(0.16, 0, -0.68), hr: new THREE.Vector3(-0.16, 0, -0.68),
+  hl: new THREE.Vector3(0.16, 0, -0.665), hr: new THREE.Vector3(-0.16, 0, -0.665),
 };
 
-export interface Coat {
-  body: [number, number, number];
-  dark: [number, number, number]; // crina, cauda, canelas
-  socks: number; // 0..1 meias brancas
-  blaze: boolean;
-}
+export type { Coat };
 export const COATS: Coat[] = [
-  { body: [0.36, 0.2, 0.11], dark: [0.07, 0.055, 0.045], socks: 0, blaze: true }, // baio
-  { body: [0.5, 0.27, 0.13], dark: [0.42, 0.22, 0.1], socks: 0.6, blaze: false }, // alazão
-  { body: [0.09, 0.075, 0.07], dark: [0.04, 0.035, 0.03], socks: 0, blaze: false }, // preto
-  { body: [0.62, 0.6, 0.57], dark: [0.3, 0.29, 0.28], socks: 0, blaze: false }, // tordilho
-  { body: [0.56, 0.44, 0.28], dark: [0.1, 0.08, 0.06], socks: 0.3, blaze: true }, // lobuno/baio claro
+  { body: [0.4, 0.22, 0.12], dark: [0.07, 0.055, 0.045], socks: 0, blaze: true }, // baio
+  { body: [0.55, 0.3, 0.14], dark: [0.45, 0.24, 0.11], socks: 0.6, blaze: false }, // alazão
+  { body: [0.1, 0.085, 0.08], dark: [0.04, 0.035, 0.03], socks: 0, blaze: false }, // preto
+  { body: [0.6, 0.59, 0.56], dark: [0.28, 0.27, 0.26], socks: 0, blaze: false, dapple: true }, // tordilho rodado
+  { body: [0.62, 0.5, 0.32], dark: [0.1, 0.08, 0.06], socks: 0.3, blaze: true }, // baio claro (lobuno)
+  { body: [0.3, 0.17, 0.1], dark: [0.06, 0.045, 0.04], socks: 0.5, blaze: true }, // castanho escuro
 ];
-
-interface V {
-  p: THREE.Vector3;
-  c: [number, number, number];
-  b: [number, number];
-  w: number; // peso do 2º osso
-}
-
-function loft(vs: V[], idx: number[], path: THREE.Vector3[], w: number[], h: number[], seg: number, attr: (p: THREE.Vector3, t: number, a: number) => Omit<V, 'p'>, up = new THREE.Vector3(0, 1, 0), caps = true) {
-  const start = vs.length;
-  for (let i = 0; i < path.length; i++) {
-    const t = i / (path.length - 1);
-    const tan = (i === 0 ? path[1].clone().sub(path[0]) : i === path.length - 1 ? path[i].clone().sub(path[i - 1]) : path[i + 1].clone().sub(path[i - 1])).normalize();
-    const side = new THREE.Vector3().crossVectors(up, tan);
-    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
-    side.normalize();
-    const nUp = new THREE.Vector3().crossVectors(tan, side).normalize();
-    for (let s = 0; s < seg; s++) {
-      const a = (s / seg) * Math.PI * 2;
-      const p = path[i].clone().addScaledVector(side, Math.cos(a) * w[i]).addScaledVector(nUp, Math.sin(a) * h[i]);
-      vs.push({ p, ...attr(p, t, a) });
-    }
-  }
-  for (let i = 0; i < path.length - 1; i++)
-    for (let s = 0; s < seg; s++) {
-      const s1 = (s + 1) % seg;
-      const a = start + i * seg + s, a1 = start + i * seg + s1, b = a + seg, b1 = a1 + seg;
-      idx.push(a, a1, b, a1, b1, b);
-    }
-  if (!caps) return;
-  for (const end of [0, path.length - 1]) {
-    const c = vs.length;
-    vs.push({ p: path[end].clone(), ...attr(path[end], end ? 1 : 0, 0) });
-    for (let s = 0; s < seg; s++) {
-      const a = start + end * seg + s, a1 = start + end * seg + ((s + 1) % seg);
-      if (end === 0) idx.push(c, a1, a);
-      else idx.push(c, a, a1);
-    }
-  }
-}
-const ss = (a: number, b: number, x: number) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const lerpArr = (xs: number[], ys: number[], x: number) => {
-  if (x <= xs[0]) return ys[0];
-  for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]);
-  return ys[ys.length - 1];
-};
-const mix3 = (a: [number, number, number], b: [number, number, number], k: number): [number, number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-
-/** Geometria do cavalo (pelagem por vértice, pesos de 2 ossos). */
-export function buildHorseGeometry(coat: Coat, lod: 0 | 1 = 0): THREE.BufferGeometry {
-  const vs: V[] = [], idx: number[] = [];
-  const q = lod === 0 ? 1 : 0.55;
-  const seg = Math.round(28 * q);
-  const B = (n: string) => BI.get(n)!;
-  const shade = (p: THREE.Vector3, k = 1): [number, number, number] => {
-    // ventre um pouco mais claro, dorso mais escuro (pelagem natural)
-    const v = 0.9 + 0.12 * ss(1.4, 0.95, p.y);
-    return [coat.body[0] * v * k, coat.body[1] * v * k, coat.body[2] * v * k];
-  };
-  // ---- barril (peito → garupa)
-  const zs = [-1.02, -0.92, -0.78, -0.55, -0.25, 0.05, 0.35, 0.6, 0.78, 0.9];
-  const ws = [0.05, 0.19, 0.27, 0.3, 0.29, 0.29, 0.29, 0.27, 0.2, 0.07];
-  const hs = [0.06, 0.23, 0.32, 0.35, 0.37, 0.39, 0.4, 0.37, 0.27, 0.09];
-  const cy = [1.28, 1.3, 1.31, 1.29, 1.22, 1.2, 1.22, 1.27, 1.24, 1.2];
-  const nB = Math.round(34 * q);
-  const path: THREE.Vector3[] = [], W: number[] = [], H: number[] = [];
-  for (let i = 0; i <= nB; i++) {
-    const z = -1.02 + (1.92 * i) / nB;
-    path.push(new THREE.Vector3(0, lerpArr(zs, cy, z), z));
-    W.push(lerpArr(zs, ws, z));
-    H.push(lerpArr(zs, hs, z));
-  }
-  loft(vs, idx, path, W, H, seg, (p) => ({ c: shade(p), b: [B('hips'), B('chest')], w: ss(-0.45, 0.25, p.z) }));
-  // ---- pescoço (arqueado, largo na base) e crina
-  const nPts = [new THREE.Vector3(0, 1.36, 0.62), new THREE.Vector3(0, 1.5, 0.82), new THREE.Vector3(0, 1.68, 0.98), new THREE.Vector3(0, 1.84, 1.1), new THREE.Vector3(0, 1.93, 1.17)];
-  loft(vs, idx, nPts, [0.2, 0.16, 0.12, 0.1, 0.09], [0.3, 0.24, 0.18, 0.14, 0.12], Math.round(16 * q), (p, t) => ({ c: shade(p), b: [t < 0.45 ? B('neck1') : B('neck2'), t < 0.45 ? B('chest') : B('neck1')], w: t < 0.45 ? 1 - t / 0.45 : 1 - (t - 0.45) / 0.55 }));
-  // crina: lâmina escura sobre o pescoço
-  const mane: THREE.Vector3[] = [];
-  for (let i = 0; i <= 8; i++) {
-    const t = i / 8;
-    mane.push(new THREE.Vector3(0.02, 1.58 + t * 0.38 + Math.sin(t * Math.PI) * 0.06, 0.62 + t * 0.56));
-  }
-  loft(vs, idx, mane, mane.map((_, i) => 0.03 + (i % 2) * 0.008), mane.map((_, i) => 0.09 - i * 0.004), 6, (_p, t) => ({ c: coat.dark, b: [t < 0.5 ? B('neck1') : B('neck2'), B('neck1')], w: 0 }));
-  // ---- cabeça: fronte, chanfro e focinho, orientada para frente-baixo
-  const hPts: THREE.Vector3[] = [], hw: number[] = [], hh: number[] = [];
-  for (let i = 0; i <= 10; i++) {
-    const t = i / 10;
-    hPts.push(new THREE.Vector3(0, 1.98 - t * 0.42, 1.13 + t * 0.36));
-    hw.push(0.095 - t * 0.035 + (t > 0.85 ? (t - 0.85) * 0.2 : 0));
-    hh.push(t < 0.25 ? 0.12 + t * 0.1 : 0.145 - (t - 0.25) * 0.11);
-  }
-  loft(vs, idx, hPts, hw, hh, Math.round(14 * q), (p, t, a) => {
-    const side = Math.cos(a), upv = Math.sin(a);
-    const eye = t > 0.16 && t < 0.26 && Math.abs(side) > 0.8 && upv > 0.0;
-    const muzzle = t > 0.82;
-    const blaze = coat.blaze && Math.abs(side) < 0.35 && upv > 0.3 && t > 0.05 && t < 0.85;
-    let c = shade(p);
-    if (muzzle) c = mix3(c, [0.12, 0.1, 0.09], 0.7);
-    if (blaze) c = [0.82, 0.8, 0.76];
-    if (eye) c = [0.03, 0.025, 0.02];
-    return { c, b: [B('head'), B('head')], w: 0 };
-  }, new THREE.Vector3(0, 0, 1));
-  // orelhas
-  for (const s of [1, -1]) {
-    const e = [new THREE.Vector3(s * 0.06, 2.05, 1.14), new THREE.Vector3(s * 0.075, 2.15, 1.13), new THREE.Vector3(s * 0.08, 2.22, 1.12)];
-    loft(vs, idx, e, [0.03, 0.025, 0.004], [0.02, 0.016, 0.003], 6, (p) => ({ c: shade(p, 0.85), b: [B(s > 0 ? 'earL' : 'earR'), B('head')], w: 0 }), new THREE.Vector3(0, 0, 1));
-  }
-  // topete
-  loft(vs, idx, [new THREE.Vector3(0, 2.02, 1.12), new THREE.Vector3(0, 1.94, 1.22), new THREE.Vector3(0, 1.86, 1.27)], [0.05, 0.04, 0.01], [0.02, 0.02, 0.01], 5, () => ({ c: coat.dark, b: [B('head'), B('head')], w: 0 }));
-  // ---- cauda: inserção curta e longa cauda de crina
-  const tPts = [new THREE.Vector3(0, 1.36, -0.98), new THREE.Vector3(0, 1.28, -1.12), new THREE.Vector3(0, 1.04, -1.2), new THREE.Vector3(0, 0.78, -1.22), new THREE.Vector3(0, 0.6, -1.2)];
-  loft(vs, idx, tPts, [0.07, 0.09, 0.11, 0.1, 0.03], [0.06, 0.07, 0.07, 0.06, 0.02], 8, (_p, t) => ({ c: coat.dark, b: [t < 0.3 ? B('tail1') : B('tail2'), B('tail1')], w: t < 0.3 ? 0 : 1 - Math.min(1, (t - 0.3) * 3) }), new THREE.Vector3(0, 0, -1));
-  // ---- patas com articulações (cotovelo/joelho/boleto; jarrete nas traseiras)
-  const legs: { pre: string; s: number; pts: THREE.Vector3[]; r: number[] }[] = [];
-  for (const s of [1, -1]) {
-    const x = s * 0.17;
-    legs.push({ pre: s > 0 ? 'fl' : 'fr', s, pts: [new THREE.Vector3(x, 1.24, 0.66), new THREE.Vector3(x, 1.02, 0.6), new THREE.Vector3(x * 0.97, 0.84, 0.56), new THREE.Vector3(x * 0.96, 0.62, 0.57), new THREE.Vector3(x * 0.95, 0.48, 0.58), new THREE.Vector3(x * 0.95, 0.3, 0.59), new THREE.Vector3(x * 0.94, 0.15, 0.6), new THREE.Vector3(x * 0.94, 0.07, 0.62), new THREE.Vector3(x * 0.94, 0.0, 0.64)], r: [0.15, 0.13, 0.085, 0.065, 0.058, 0.042, 0.048, 0.05, 0.055] });
-    legs.push({ pre: s > 0 ? 'hl' : 'hr', s, pts: [new THREE.Vector3(s * 0.17, 1.26, -0.6), new THREE.Vector3(s * 0.19, 1.05, -0.55), new THREE.Vector3(s * 0.19, 0.93, -0.48), new THREE.Vector3(s * 0.18, 0.74, -0.62), new THREE.Vector3(s * 0.17, 0.55, -0.77), new THREE.Vector3(s * 0.16, 0.34, -0.74), new THREE.Vector3(s * 0.16, 0.15, -0.72), new THREE.Vector3(s * 0.16, 0.07, -0.7), new THREE.Vector3(s * 0.16, 0.0, -0.68)], r: [0.17, 0.16, 0.12, 0.085, 0.055, 0.044, 0.048, 0.05, 0.055] });
-  }
-  for (const L of legs) {
-    const U = B(L.pre + 'U'), Mm = B(L.pre + 'M'), Lo = B(L.pre + 'L');
-    const top = L.pre[0] === 'f' ? 'chest' : 'hips';
-    const j1 = L.pts[2].y, j2 = L.pts[4].y;
-    const sock = coat.socks > 0 && (L.s > 0) === (L.pre[0] === 'h');
-    loft(vs, idx, L.pts, L.r, L.r.map((r) => r * 1.12), Math.round(12 * q), (p) => {
-      const hoof = p.y < 0.06;
-      const lower = ss(0.55, 0.35, p.y);
-      let c = mix3(shade(p), coat.dark, lower * 0.85);
-      if (sock && p.y < 0.3 * coat.socks + 0.1) c = [0.8, 0.78, 0.74];
-      if (hoof) c = [0.1, 0.09, 0.085];
-      // pesos: topo → osso do tronco; segmentos → U, M, L com transição suave nas articulações
-      if (p.y > L.pts[1].y) return { c, b: [U, B(top)], w: ss(L.pts[1].y, L.pts[0].y, p.y) * 0.7 };
-      if (p.y > j1) return { c, b: [U, Mm], w: ss(j1 + 0.07, j1 - 0.02, p.y) };
-      if (p.y > j2) return { c, b: [Mm, Lo], w: ss(j2 + 0.06, j2 - 0.02, p.y) };
-      return { c, b: [Lo, Lo], w: 0 };
-    }, new THREE.Vector3(0, 0, 1));
-  }
-  // ---- geometria
-  const N = vs.length;
-  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), si = new Uint16Array(N * 4), sw = new Float32Array(N * 4);
-  const lin = new THREE.Color();
-  for (let i = 0; i < N; i++) {
-    const v = vs[i];
-    pos.set([v.p.x, v.p.y, v.p.z], i * 3);
-    // pelagem definida em sRGB → atributo de cor em espaço linear
-    lin.setRGB(v.c[0], v.c[1], v.c[2], THREE.SRGBColorSpace);
-    col.set([lin.r, lin.g, lin.b], i * 3);
-    si.set([v.b[0], v.b[1], 0, 0], i * 4);
-    sw.set([1 - v.w, v.w, 0, 0], i * 4);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
 
 // ------------------------------------------------------------------ arreios
 export interface TackOpts {
   blanket: THREE.Color;
   barding?: THREE.Color; // cavalaria pesada: caparazão
   pack?: boolean; // cangalhas
+  /** cavalo de guerra pesado (mais largo, com pelos longos nas canelas) */
+  heavy?: boolean;
 }
-/** Sela, manta, rédeas/cabeçada (fixas aos ossos) — peças simples, materiais compartilhados. */
+
 /**
- * Faixa curva que abraça o barril (manta, sela, caparazão): ângulo ±aMax a partir do dorso,
- * comprimento zLen; raios ligeiramente maiores que o corpo.
+ * Pano que cobre o dorso e cai pelos flancos (manta, sela, caparazão): arco elíptico sobre o dorso
+ * (±90°) e depois queda vertical de `drop` metros em cada lado, com leve abertura. UV: u ao longo do
+ * pano (0 = barra esquerda, 1 = barra direita), v ao longo do comprimento.
  */
-function wrapPatch(rx: number, ry: number, zLen: number, aMax: number, thick = 0.02, flare = 0) {
-  const g = new THREE.BufferGeometry();
-  const nA = 14, nZ = 6;
-  const pos: number[] = [], idx: number[] = [];
-  for (let iz = 0; iz <= nZ; iz++)
-    for (let ia = 0; ia <= nA; ia++) {
-      const z = -zLen / 2 + (iz / nZ) * zLen;
-      const a = -aMax + (ia / nA) * aMax * 2;
-      const taper = 1 - 0.12 * Math.pow(Math.abs(z) / (zLen / 2), 2);
-      const k = 1 + flare * Math.pow(Math.abs(a) / aMax, 2);
-      pos.push(Math.sin(a) * rx * taper * k + 0, Math.cos(a) * ry * taper, z);
+function drape(rx: number, ry: number, zLen: number, drop: number, flare = 0.04, nZ = 8, curveZ = 0) {
+  const nA = 12, nD = drop > 0 ? 5 : 0;
+  const cols: [number, number, number][] = []; // (x, y, comprimento acumulado) da seção
+  for (let i = -nD; i <= 0; i++) cols.push([-(rx + flare * (-i / Math.max(1, nD))), -ry * 0.02 + (drop * i) / Math.max(1, nD), 0]);
+  for (let i = 1; i < nA; i++) {
+    const a = -Math.PI / 2 + (i / nA) * Math.PI;
+    cols.push([Math.sin(a) * rx, Math.cos(a) * ry, 0]);
+  }
+  for (let i = 0; i <= nD; i++) cols.push([rx + flare * (i / Math.max(1, nD)), -ry * 0.02 - (drop * i) / Math.max(1, nD), 0]);
+  let acc = 0;
+  for (let i = 1; i < cols.length; i++) {
+    acc += Math.hypot(cols[i][0] - cols[i - 1][0], cols[i][1] - cols[i - 1][1]);
+    cols[i][2] = acc;
+  }
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  for (let iz = 0; iz <= nZ; iz++) {
+    const v = iz / nZ;
+    const z = -zLen / 2 + v * zLen;
+    const taper = 1 - 0.1 * Math.pow(2 * v - 1, 2);
+    for (const [x, y, l] of cols) {
+      pos.push(x * (y > 0 ? taper : 1), y * (y > 0 ? taper : 1) + (y < 0 ? 0 : 0), z + (y < 0 ? curveZ * Math.pow(-y / Math.max(0.01, drop), 2) * Math.sign(z) : 0));
+      uv.push(l / acc, v);
     }
+  }
+  const C = cols.length;
+  for (let iz = 0; iz < nZ; iz++)
+    for (let i = 0; i < C - 1; i++) {
+      const p = iz * C + i;
+      idx.push(p, p + C, p + 1, p + 1, p + C, p + C + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** canvas → textura (cores em sRGB) */
+function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  draw(cv.getContext('2d')!);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+const css = (c: THREE.Color) => `#${c.getHexString(THREE.SRGBColorSpace)}`;
+
+/** flor-de-lis estilizada (desenho próprio) */
+function fleur(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  c.beginPath();
+  c.moveTo(0, -10);
+  c.bezierCurveTo(5, -5, 4, 2, 0, 6);
+  c.bezierCurveTo(-4, 2, -5, -5, 0, -10);
+  c.moveTo(1, 2);
+  c.bezierCurveTo(8, -4, 12, 2, 8, 6);
+  c.bezierCurveTo(6, 3, 4, 4, 2, 6);
+  c.moveTo(-1, 2);
+  c.bezierCurveTo(-8, -4, -12, 2, -8, 6);
+  c.bezierCurveTo(-6, 3, -4, 4, -2, 6);
+  c.rect(-7, 5, 14, 2.5);
+  c.moveTo(-2, 7.5);
+  c.lineTo(0, 13);
+  c.lineTo(2, 7.5);
+  c.fill();
+  c.restore();
+}
+/** leão rampante estilizado (silhueta simples, desenho próprio) */
+function lion(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  c.beginPath();
+  c.moveTo(-4, 12);
+  c.lineTo(-2, 4);
+  c.lineTo(-6, -2);
+  c.lineTo(-3, -8);
+  c.lineTo(0, -12);
+  c.lineTo(4, -11);
+  c.lineTo(3, -8);
+  c.lineTo(7, -6);
+  c.lineTo(3, -4);
+  c.lineTo(5, 0);
+  c.lineTo(9, -2);
+  c.lineTo(6, 3);
+  c.lineTo(3, 3);
+  c.lineTo(5, 8);
+  c.lineTo(9, 12);
+  c.lineTo(2, 10);
+  c.lineTo(0, 12);
+  c.closePath();
+  c.moveTo(-6, 2);
+  c.quadraticCurveTo(-13, 0, -11, -9);
+  c.lineTo(-9, -8);
+  c.quadraticCurveTo(-10, -1, -5, 0);
+  c.fill();
+  c.restore();
+}
+
+const texCache = new Map<string, THREE.Texture>();
+/** manta da sela: campo na cor do reino, faixas e barra com motivo geométrico (losangos e dentes) */
+function blanketTex(col: THREE.Color) {
+  const key = 'b' + col.getHexString();
+  let t = texCache.get(key);
+  if (t) return t;
+  t = canvasTex(256, 128, (c) => {
+    c.fillStyle = css(col);
+    c.fillRect(0, 0, 256, 128);
+    // barras laterais (u perto de 0 e 1 = bordas que caem pelos flancos)
+    for (const side of [0, 1]) {
+      const x0 = side ? 256 - 44 : 0;
+      c.fillStyle = '#7a1c1a';
+      c.fillRect(x0, 0, 44, 128);
+      c.fillStyle = '#d8b458';
+      c.fillRect(side ? x0 : x0 + 38, 0, 6, 128);
+      c.fillRect(side ? x0 + 30 : x0 + 8, 0, 4, 128);
+      // losangos
+      for (let y = 6; y < 128; y += 16) {
+        c.beginPath();
+        const cx = x0 + 22;
+        c.moveTo(cx, y);
+        c.lineTo(cx + 8, y + 8);
+        c.lineTo(cx, y + 16);
+        c.lineTo(cx - 8, y + 8);
+        c.closePath();
+        c.fillStyle = (y / 16) % 2 < 1 ? '#e6cf8a' : '#1f3a6a';
+        c.fill();
+      }
+      // franja
+      c.fillStyle = '#e6cf8a';
+      for (let y = 0; y < 128; y += 4) c.fillRect(side ? 252 : 0, y, 4, 2);
+    }
+    // faixa central fina
+    c.fillStyle = 'rgba(230,207,138,0.85)';
+    c.fillRect(124, 0, 8, 128);
+  });
+  texCache.set(key, t);
+  return t;
+}
+/** caparazão: campo carmesim com flores-de-lis e leões dourados alternados, barra dourada */
+function bardingTex(col: THREE.Color) {
+  const key = 'c' + col.getHexString();
+  let t = texCache.get(key);
+  if (t) return t;
+  t = canvasTex(512, 256, (c) => {
+    c.fillStyle = '#8e1f1c';
+    c.fillRect(0, 0, 512, 256);
+    // sombra de dobras
+    for (let x = 0; x < 512; x += 32) {
+      const g = c.createLinearGradient(x, 0, x + 32, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0.12)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+      g.addColorStop(1, 'rgba(0,0,0,0.12)');
+      c.fillStyle = g;
+      c.fillRect(x, 0, 32, 256);
+    }
+    c.fillStyle = '#d9b24e';
+    let i = 0;
+    for (let y = 28; y < 256; y += 56)
+      for (let x = 24 + ((y / 56) % 2) * 28; x < 512; x += 56, i++) {
+        if (x < 60 || x > 452) continue;
+        // o "alto" do motivo aponta para o dorso (u = 0,5) em cada flanco
+        c.save();
+        c.translate(x, y);
+        c.rotate(x < 256 ? Math.PI / 2 : -Math.PI / 2);
+        if (i % 2) fleur(c, 0, 0, 1.6);
+        else lion(c, 0, 0, 1.5);
+        c.restore();
+      }
+    // barra dourada com faixa na cor do reino
+    for (const side of [0, 1]) {
+      const x0 = side ? 512 - 46 : 0;
+      c.fillStyle = '#d9b24e';
+      c.fillRect(x0, 0, 46, 256);
+      c.fillStyle = css(col);
+      c.fillRect(x0 + 12, 0, 22, 256);
+      c.fillStyle = '#d9b24e';
+      for (let y = 4; y < 256; y += 18) {
+        c.beginPath();
+        c.arc(x0 + 23, y + 5, 5, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  });
+  texCache.set(key, t);
+  return t;
+}
+
+/** assento da sela: lâmina sobre o dorso com subida suave à frente (arção) e atrás (patilha) */
+function saddleGeo(rx: number, ry: number) {
+  const nA = 14, nZ = 12, zLen = 0.56;
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const ssf = (a: number, b: number, x: number) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let iz = 0; iz <= nZ; iz++) {
+    const z = -zLen / 2 + (iz / nZ) * zLen;
+    const lift = 0.11 * ssf(0.12, 0.27, z) + 0.15 * ssf(-0.12, -0.27, z);
+    for (let ia = 0; ia <= nA; ia++) {
+      const a = -1.25 + (ia / nA) * 2.5;
+      const c = Math.cos(a);
+      pos.push(Math.sin(a) * rx * (1 + 0.02), c * ry * 1.02 + lift * Math.max(0, c) ** 1.5, z);
+      uv.push(ia / nA, iz / nZ);
+    }
+  }
   for (let iz = 0; iz < nZ; iz++)
     for (let ia = 0; ia < nA; ia++) {
       const p = iz * (nA + 1) + ia;
       idx.push(p, p + nA + 1, p + 1, p + 1, p + nA + 1, p + nA + 2);
     }
+  const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  void thick;
   return g;
 }
 
-/** Sela, manta, rédeas/cabeçada (presas aos ossos) — peças simples, materiais compartilhados. */
+/** borla (pingente de fios) */
+function tassel(color: THREE.Color, mats: HorseMats) {
+  const g = new THREE.ConeGeometry(0.022, 0.09, 6).translate(0, -0.045, 0);
+  const m = mats.cloth.clone();
+  m.color.copy(color);
+  return new THREE.Mesh(g, m);
+}
+
+/**
+ * Arreios presos aos ossos: manta decorada com borlas, sela de arção alto, cilha, loros e estribos,
+ * peitoral, rabicho; cabeçada com testeira e focinheira, freio. Cavalaria pesada: caparazão
+ * heráldico até os joelhos, testeira de aço (chanfron) com crista e crineira de lâminas.
+ */
 function tack(bones: Map<string, THREE.Bone>, o: TackOpts, mats: HorseMats) {
-  const chest = bones.get('chest')!, head = bones.get('head')!, hips = bones.get('hips')!;
-  // centro do barril no referencial do osso do peito (barril em y ≈ 1,2 abs; peito em 1,43 abs, z 0,45)
+  const chest = bones.get('chest')!, head = bones.get('head')!, hips = bones.get('hips')!, neck1 = bones.get('neck1')!, neck2 = bones.get('neck2')!;
+  // centro do barril no referencial do osso do peito (peito em y 1,43 / z 0,45 abs)
   const BX = (y: number, z: number) => new THREE.Vector3(0, y - 1.43, z - 0.45);
-  const blanketMat = mats.cloth.clone();
-  blanketMat.color.copy(o.blanket);
-  blanketMat.side = THREE.DoubleSide;
-  // manta colorida com franja dourada
-  const blanket = new THREE.Mesh(wrapPatch(0.31, 0.41, 0.72, 0.8, 0.02, 0.05), blanketMat);
-  blanket.position.copy(BX(1.215, 0.02));
-  blanket.castShadow = true;
-  chest.add(blanket);
-  // sela de couro (assento, arção e patilha)
-  const seat = new THREE.Mesh(wrapPatch(0.315, 0.425, 0.55, 0.62), mats.leather);
-  seat.material = mats.leather.clone();
-  (seat.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-  seat.position.copy(BX(1.22, 0.05));
-  seat.castShadow = true;
-  chest.add(seat);
-  const pommel = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 6, 10, Math.PI), mats.leather);
-  pommel.position.copy(BX(1.63, 0.3));
-  chest.add(pommel);
-  const cantle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.04, 6, 12, Math.PI), mats.leather);
-  cantle.position.copy(BX(1.63, -0.2));
-  chest.add(cantle);
-  // cilha e estribos
-  const girth = new THREE.Mesh(wrapPatch(0.33, 0.43, 0.08, Math.PI * 0.98), mats.leather);
-  girth.position.copy(BX(1.2, 0.22));
-  chest.add(girth);
-  for (const s of [1, -1]) {
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.42, 0.035), mats.leather);
-    strap.position.copy(BX(1.25, 0.1)).add(new THREE.Vector3(s * 0.33, 0, 0));
-    strap.rotation.z = s * 0.06;
-    chest.add(strap);
-    const stir = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 4, 10), mats.iron);
-    stir.position.copy(BX(1.0, 0.1)).add(new THREE.Vector3(s * 0.345, 0, 0));
-    stir.rotation.y = Math.PI / 2;
-    chest.add(stir);
-  }
-  // peitoral (correia no peito)
-  const breast = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.015, 4, 18, Math.PI * 1.1), mats.leather);
-  breast.position.copy(BX(1.22, 0.62));
-  breast.rotation.set(-0.3, 0, Math.PI * 1.45);
-  chest.add(breast);
-  // cabeçada e freio
-  const brow = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 4, 14), mats.leather);
-  brow.position.set(0, 0.02, 0.0);
-  brow.rotation.x = Math.PI / 2 - 0.45;
-  head.add(brow);
-  const nose = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 4, 14), mats.leather);
-  nose.position.set(0, -0.2, 0.25);
-  nose.rotation.x = Math.PI / 2 - 0.6;
-  head.add(nose);
+  const W = o.heavy ? 1.14 : 1;
+  const gold = new THREE.Color('#d9b24e');
+  const add = (parent: THREE.Object3D, m: THREE.Mesh, shadow = true) => {
+    m.castShadow = shadow;
+    parent.add(m);
+    return m;
+  };
   if (o.barding) {
     const bm = mats.cloth.clone();
-    bm.color.copy(o.barding);
+    bm.map = bardingTex(o.barding);
+    bm.color.set(0xffffff);
     bm.side = THREE.DoubleSide;
-    // caparazão: pano largo que cai pelos flancos (sem cobrir o assento)
-    const cap = new THREE.Mesh(wrapPatch(0.335, 0.43, 1.35, Math.PI * 0.62, 0.02, 0.35), bm);
-    cap.position.copy(BX(1.17, -0.05));
-    cap.castShadow = true;
-    chest.add(cap);
-    const crupper = new THREE.Mesh(wrapPatch(0.33, 0.4, 0.7, Math.PI * 0.7, 0.02, 0.3), bm);
-    crupper.position.set(0, -0.24, -0.15);
-    hips.add(crupper);
-    const chanfron = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.025, 0.4), mats.iron);
-    chanfron.position.set(0, 0.02, 0.17);
-    chanfron.rotation.x = 0.6;
-    head.add(chanfron);
+    // caparazão: cobre do peito à garupa e cai até perto dos joelhos
+    const cap = add(chest, new THREE.Mesh(drape(0.35 * W, 0.4, 1.62, 0.62, 0.08, 10, 0.06), bm));
+    cap.position.copy(BX(1.24, -0.12));
+    const crup = add(hips, new THREE.Mesh(drape(0.33 * W, 0.33, 0.5, 0.66, 0.08, 6), bm));
+    crup.position.set(0, -0.12, -0.18);
+    crup.rotation.x = 0.25;
+    // peitoral do caparazão: cortina que envolve a frente do peito
+    const fg = new THREE.CylinderGeometry(0.34 * W, 0.38 * W, 0.62, 18, 1, true, -1.25, 2.5);
+    const fu = fg.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < fu.count; i++) fu.setXY(i, 0.12 + fu.getX(i) * 0.76, 1 - fu.getY(i) * 0.25);
+    const front = add(chest, new THREE.Mesh(fg, bm));
+    front.position.copy(BX(1.02, 0.48));
+    // crineira: lâminas de aço sobre a crista do pescoço (arco dorsal ao redor do eixo do pescoço)
+    const nA = new THREE.Vector3(0, 1.3, 0.6), nB = new THREE.Vector3(0, 1.86, 1.04);
+    const axis = nB.clone().sub(nA).normalize();
+    const qx = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+    for (let i = 0; i < 8; i++) {
+      const t = 0.1 + (i / 7) * 0.82;
+      const r = (0.3 + (0.12 - 0.3) * t) * 1.12 + 0.03;
+      const g = new THREE.CylinderGeometry(r, r * 1.05, 0.14, 14, 1, true, Math.PI - 1.15, 2.3).scale(0.66, 1, 1);
+      const plate = add(t < 0.5 ? neck1 : neck2, new THREE.Mesh(g, mats.steel));
+      const abs = nA.clone().lerp(nB, t);
+      plate.position.copy(abs.sub(HORSE_REST_GET(t < 0.5 ? 'neck1' : 'neck2')));
+      plate.quaternion.copy(qx);
+    }
+    // chanfron: placa de aço sobre o chanfro (da testa às narinas) com debrum dourado e plumas
+    const ch = new THREE.CylinderGeometry(0.1, 0.085, 0.42, 14, 1, true, -1.15, 2.3);
+    const chan = add(head, new THREE.Mesh(ch, mats.steel));
+    chan.position.set(0, -0.15, 0.21);
+    chan.rotation.x = -0.715;
+    const rim = add(head, new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 4, 14, 2.3), mats.gold), false);
+    rim.position.set(0, -0.15 + 0.21 * 0.754, 0.21 - 0.21 * 0.656);
+    rim.rotation.set(-0.715 - Math.PI / 2, 0, Math.PI / 2 - 1.15);
+    const plume = add(head, new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6).scale(0.55, 1.7, 0.9), mats.plume));
+    plume.position.set(0, 0.12, 0.02);
+    plume.rotation.x = -0.35;
+  } else {
+    // manta decorada sob a sela
+    const bm = mats.cloth.clone();
+    bm.map = blanketTex(o.blanket);
+    bm.color.set(0xffffff);
+    bm.side = THREE.DoubleSide;
+    const blanket = add(chest, new THREE.Mesh(drape(0.325, 0.385, o.pack ? 0.9 : 0.78, o.pack ? 0.3 : 0.34, 0.04, 6), bm));
+    blanket.position.copy(BX(1.235, 0.02));
+    if (!o.pack)
+      for (const s of [1, -1])
+        for (const z of [-0.36, -0.12, 0.12, 0.36]) {
+          const ts = add(chest, tassel(gold, mats), false);
+          ts.position.copy(BX(1.235 - 0.385 * 0.02 - 0.34, 0.02 + z)).add(new THREE.Vector3(s * 0.37, 0, 0));
+        }
+  }
+  if (!o.pack) {
+    // sela: assento moldado com arção (frente) e patilha (trás) que sobem do próprio couro,
+    // rebordos enrolados, abas laterais
+    const seat = add(chest, new THREE.Mesh(saddleGeo(0.305 * W, 0.4), mats.leather));
+    seat.position.copy(BX(1.235, 0.04));
+    for (const [z, lift, rx] of [[0.27, 0.11, 0.25], [-0.27, 0.15, -0.3]] as [number, number, number][]) {
+      const roll = add(chest, new THREE.Mesh(new THREE.TorusGeometry(0.15 * W, 0.028, 6, 14, Math.PI), mats.leather));
+      roll.position.copy(BX(1.235 + 0.4 * 0.86 + lift - 0.035, 0.04 + z));
+      roll.scale.set(1, 0.55, 1);
+      roll.rotation.x = rx;
+    }
+    for (const s of [1, -1]) {
+      const strap = add(chest, new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.44, 0.03), mats.leather), false);
+      strap.position.copy(BX(1.24, 0.1)).add(new THREE.Vector3(s * 0.345 * W, 0, 0));
+      strap.rotation.z = s * 0.05;
+      const stir = add(chest, new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 4, 12), mats.iron), false);
+      stir.position.copy(BX(1.0, 0.1)).add(new THREE.Vector3(s * 0.36 * W, 0, 0));
+      stir.rotation.y = Math.PI / 2;
+      const tread = add(chest, new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.035), mats.iron), false);
+      tread.position.copy(BX(0.95, 0.1)).add(new THREE.Vector3(s * 0.36 * W, 0, 0));
+      tread.rotation.y = Math.PI / 2;
+    }
+  }
+  // cilha
+  const girth = add(chest, new THREE.Mesh(new THREE.TorusGeometry(0.36 * W, 0.018, 4, 24), mats.leather), false);
+  girth.position.copy(BX(1.2, 0.26));
+  girth.scale.set(1, 1.08, 1);
+  girth.rotation.y = Math.PI / 2;
+  girth.rotation.set(0, Math.PI / 2, 0);
+  girth.rotation.set(0, 0, 0);
+  girth.rotateY(Math.PI / 2);
+  girth.rotation.set(0, Math.PI / 2, 0);
+  // peitoral: correia em arco à frente do peito, com medalhão
+  const breast = add(chest, new THREE.Mesh(new THREE.TorusGeometry(0.3 * W, 0.014, 4, 20, Math.PI), mats.leather), false);
+  breast.position.copy(BX(1.3, 0.48));
+  breast.rotation.set(0.35, 0, Math.PI);
+  const medal = add(chest, new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.01, 12).rotateX(Math.PI / 2), mats.gold), false);
+  medal.position.copy(BX(1.05, 0.8));
+  // rabicho
+  const crupper = add(hips, new THREE.Mesh(new THREE.TorusGeometry(0.26 * W, 0.012, 4, 18, Math.PI), mats.leather), false);
+  crupper.position.set(0, -0.1, -0.12);
+  crupper.rotation.set(0, Math.PI / 2, 0);
+  // cabeçada: testeira, focinheira, faceiras e freio
+  const strapR = (r: number, y: number, z: number, rx: number, sx = 1) => {
+    const m = add(head, new THREE.Mesh(new THREE.TorusGeometry(r, 0.008, 4, 18), mats.leather), false);
+    m.position.set(0, y, z);
+    m.rotation.x = rx;
+    m.scale.set(sx, 1, 1);
+    return m;
+  };
+  strapR(0.1, 0.03, 0.09, Math.PI / 2 - 0.5, 1.05); // testeira
+  strapR(0.09, -0.16, 0.25, Math.PI / 2 - 0.62, 0.95); // focinheira
+  strapR(0.1, -0.02, 0.0, 0.5, 1.0); // nuca/garganta
+  for (const s of [1, -1]) {
+    const cheek = add(head, new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.3, 0.014), mats.leather), false);
+    cheek.position.set(s * 0.085, -0.12, 0.14);
+    cheek.rotation.x = -0.62;
+    const ring = add(head, new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 4, 10), mats.iron), false);
+    ring.position.set(s * 0.065, -0.28, 0.27);
+    ring.rotation.y = Math.PI / 2;
   }
   if (o.pack) {
     for (const s of [1, -1]) {
-      const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.42, 10), mats.wicker);
-      pan.position.copy(BX(1.15, -0.05)).add(new THREE.Vector3(s * 0.48, 0, 0));
-      pan.castShadow = true;
-      chest.add(pan);
+      const pan = add(chest, new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.42, 12), mats.wicker));
+      pan.position.copy(BX(1.15, -0.05)).add(new THREE.Vector3(s * 0.5, 0, 0));
+      const bundle = add(chest, new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8).rotateX(Math.PI / 2), mats.wicker));
+      bundle.position.copy(BX(1.72, -0.05));
     }
   }
+  void neck2;
 }
 
 export interface HorseMats {
   coat: THREE.MeshStandardMaterial;
+  hair: THREE.MeshStandardMaterial;
+  steel: THREE.MeshStandardMaterial;
+  gold: THREE.MeshStandardMaterial;
+  plume: THREE.MeshStandardMaterial;
   leather: THREE.MeshStandardMaterial;
   iron: THREE.MeshStandardMaterial;
   cloth: THREE.MeshStandardMaterial;
@@ -346,18 +465,25 @@ export interface HorseMats {
 let MATS: HorseMats | null = null;
 export function horseMats(): HorseMats {
   if (MATS) return MATS;
-  const coat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });
+  const coat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
   patchMaterial(coat, {});
+  const hair = new THREE.MeshStandardMaterial({ vertexColors: true, map: hairTexture(), alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.75 });
+  patchMaterial(hair, {});
   MATS = {
     coat,
-    leather: patchMaterial(new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.7 }), {}) as THREE.MeshStandardMaterial,
+    hair,
+    steel: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.32, metalness: 0.9 }), {}) as THREE.MeshStandardMaterial,
+    gold: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xd9b24e, roughness: 0.35, metalness: 0.9 }), {}) as THREE.MeshStandardMaterial,
+    plume: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xa01c18, roughness: 0.9 }), {}) as THREE.MeshStandardMaterial,
+    leather: patchMaterial(new THREE.MeshStandardMaterial({ color: 0x4a2e1a, roughness: 0.62, side: THREE.DoubleSide }), {}) as THREE.MeshStandardMaterial,
     iron: patchMaterial(new THREE.MeshStandardMaterial({ color: 0x8a8e92, roughness: 0.4, metalness: 0.8 }), {}) as THREE.MeshStandardMaterial,
     cloth: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), {}) as THREE.MeshStandardMaterial,
     wicker: patchMaterial(new THREE.MeshStandardMaterial({ color: 0x9a7a4a, roughness: 1 }), {}) as THREE.MeshStandardMaterial,
   };
   return MATS;
 }
-const geoCache = new Map<number, THREE.BufferGeometry>();
+const geoCache = new Map<string, THREE.BufferGeometry>();
+const boneIndex = (n: string) => BI.get(n) ?? 0;
 
 // ------------------------------------------------------------------ marchas
 type Gait = { duty: number; stride: number; offs: [number, number, number, number]; lift: number; bob: number; pitch: number; nod: number };
@@ -405,13 +531,14 @@ export class Horse {
   private grazeT = 4 + Math.random() * 6;
   private tailSwish = 0;
 
+  private coatIdx: number;
+  private heavy: boolean;
+  private lod = 0;
+
   constructor(coatIdx: number, opts: TackOpts) {
-    const coat = COATS[coatIdx % COATS.length];
-    let geo = geoCache.get(coatIdx % COATS.length);
-    if (!geo) {
-      geo = buildHorseGeometry(coat);
-      geoCache.set(coatIdx % COATS.length, geo);
-    }
+    this.coatIdx = coatIdx % COATS.length;
+    this.heavy = !!opts.heavy;
+    const geo = Horse.geometry(this.coatIdx, this.heavy, 0);
     const mats = horseMats();
     const list: THREE.Bone[] = [];
     for (const [n, p, o] of BONE_DEF) {
@@ -422,15 +549,44 @@ export class Horse {
       this.bones.set(n, b);
       list.push(b);
     }
-    this.mesh = new THREE.SkinnedMesh(geo, mats.coat);
+    this.mesh = new THREE.SkinnedMesh(geo, [mats.coat, mats.hair]);
     this.mesh.add(list[0]);
     this.mesh.bind(new THREE.Skeleton(list));
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.root.add(this.mesh);
+    this.root.scale.setScalar(BALANCE.charScale);
     for (const [n, b] of this.bones) this.restQ.set(n, b.quaternion.clone());
     tack(this.bones, opts, mats);
+  }
+
+  /** geometria compartilhada por pelagem/porte/LOD */
+  static geometry(coat: number, heavy: boolean, lod: number) {
+    const key = `${coat}:${heavy ? 1 : 0}:${lod}`;
+    let g = geoCache.get(key);
+    if (!g) {
+      g = buildHorseGeometry(COATS[coat], { heavy }, lod, boneIndex);
+      geoCache.set(key, g);
+    }
+    return g;
+  }
+
+  /** nível de detalhe pela distância da câmera (malha mais leve e sem arreios pequenos ao longe) */
+  setLod(dist: number) {
+    const lod = dist < 45 ? 0 : dist < 110 ? 1 : 2;
+    if (lod === this.lod) return;
+    this.lod = lod;
+    this.mesh.geometry = Horse.geometry(this.coatIdx, this.heavy, lod);
+    this.mesh.castShadow = lod < 2;
+    for (const b of this.bones.values())
+      for (const c of b.children)
+        if ((c as THREE.Mesh).isMesh) {
+          const m = c as THREE.Mesh;
+          if (m.userData.small === undefined) m.userData.small = !m.castShadow;
+          m.visible = lod === 0 || !m.userData.small;
+          m.castShadow = lod === 0 && !m.userData.small;
+        }
   }
 
   /** posição de mundo da sela e orientação do peito (para o cavaleiro) */
@@ -445,7 +601,7 @@ export class Horse {
   bit(out: THREE.Vector3) {
     const h = this.bones.get('head')!;
     h.updateWorldMatrix(true, false);
-    return out.set(0, -0.18, 0.26).applyMatrix4(h.matrixWorld);
+    return out.set(0, -0.29, 0.28).applyMatrix4(h.matrixWorld);
   }
 
   private setRot(n: string, x: number, y = 0, z = 0) {
@@ -516,8 +672,12 @@ export class Horse {
    * @param speed velocidade real (m/s)  @param yawRate rad/s (curvas)  @param ground altura do terreno
    * em coordenadas de mundo (para plantar os cascos em declives)
    */
-  update(dt: number, speed: number, yawRate: number, ground: (x: number, z: number) => number, mode: 'normal' | 'rear' = 'normal') {
+  update(dt: number, speedW: number, yawRate: number, groundW: (x: number, z: number) => number, mode: 'normal' | 'rear' = 'normal') {
     this.t += dt;
+    // o cavalo é ampliado junto com as pessoas: velocidade e alturas no referencial do modelo
+    const S = this.root.scale.x || 1;
+    const speed = speedW / S;
+    const ground = (x: number, z: number) => groundW(x, z) / S;
     if (this.dead) return this.updateDeath(dt);
     // marcha contínua pela velocidade (passo < 2,2 m/s < trote < 4,8 m/s < galope)
     const wantK = speed < 2.2 ? 0 : speed < 4.8 ? 1 : 2;
@@ -567,7 +727,7 @@ export class Horse {
       }
       // altura do chão sob o casco (declives)
       const wp = target.clone().applyMatrix4(this.root.matrixWorld);
-      target.y += ground(wp.x, wp.z) - this.root.position.y;
+      target.y += ground(wp.x, wp.z) - this.root.position.y / S;
       this.leg(pre, target, flex);
     });
     // ---- pescoço e cabeça: aceno no passo/galope, firme no trote; pastar quando parado
@@ -612,4 +772,4 @@ export class Horse {
   }
 }
 
-export { BI as HORSE_BONES };
+export { BI as HORSE_BONES, ABS as HORSE_REST };

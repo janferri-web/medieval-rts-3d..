@@ -138,7 +138,7 @@ export class Field {
           why = 'obstáculos (árvores, rochas, edificações)';
           if (m > 0.5) blocked++;
         }
-        else if (W.reserved.sample(x, z) > 0.1) why = 'área reservada';
+        else if (false) why = '';
         else if (others.some((f) => f.maskAt(x, z) > 0.05)) why = 'outro campo';
         if (why) {
           bad[why] = (bad[why] ?? 0) + 1;
