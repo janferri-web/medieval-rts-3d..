@@ -32,6 +32,8 @@ Qualidade gráfica: botões **Baixa / Média / Alta** no canto superior direito 
 |---|---|---|
 | Mover o mapa | arrastar com 1 dedo (com inércia) | arrastar com o mouse / WASD / setas |
 | Zoom | pinça (encaixa no nível mais próximo ao soltar) | roda do mouse (3 níveis) / `+` `-` |
+| Girar a câmera | torcer com dois dedos | botão direito arrastando / `Q` `E` |
+| Voltar ao norte | botão da bússola (N) | botão da bússola (N) |
 
 O zoom é centralizado no ponto do gesto/cursor; a câmera é limitada à área jogável e nunca atravessa o terreno nem as copas (dissolve suave de objetos muito próximos).
 

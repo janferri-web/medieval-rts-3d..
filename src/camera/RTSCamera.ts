@@ -30,6 +30,9 @@ export class RTSCamera {
   readonly target = new THREE.Vector3(0, 0, 0);
   /** Zoom contínuo: 0 = próximo, 0.5 = médio, 1 = distante. */
   zoom = 0.5;
+  /** giro horizontal da câmera (rad); 0 = olhando para o norte */
+  yaw = 0;
+  yawGoal = 0;
   zoomGoal = 0.5;
   /** Âncora do zoom animado (coordenadas normalizadas de tela). */
   private anchorNdc: THREE.Vector2 | null = null;
@@ -86,7 +89,8 @@ export class RTSCamera {
     const d = this.distanceFor(this.zoom);
     const pitch = this.pitchFor(this.zoom);
     const cam = this.camera;
-    cam.position.set(this.target.x, this.target.y + Math.sin(pitch) * d, this.target.z + Math.cos(pitch) * d);
+    const hd = Math.cos(pitch) * d;
+    cam.position.set(this.target.x + Math.sin(this.yaw) * hd, this.target.y + Math.sin(pitch) * d, this.target.z + Math.cos(this.yaw) * hd);
     // nunca atravessar o terreno: folga mínima acima do relevo sob/à volta da câmera
     let hMax = -1e9;
     for (let i = 0; i < 5; i++) {
@@ -138,7 +142,13 @@ export class RTSCamera {
     this.zoomGoal = this.zoom;
   }
 
+  /** Gira em torno do ponto de foco (animado até `yawGoal`). */
+  rotateBy(delta: number) {
+    this.yawGoal += delta;
+  }
+
   update(dt: number, dragging: boolean) {
+    if (Math.abs(this.yawGoal - this.yaw) > 1e-4) this.yaw = damp(this.yaw, this.yawGoal, 10, dt);
     // inércia do deslocamento
     if (!dragging && this.velocity.lengthSq() > 1e-4) {
       this.target.x += this.velocity.x * dt;

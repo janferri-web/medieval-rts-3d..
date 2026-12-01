@@ -9,6 +9,11 @@ export class Hud {
   private frames = 0;
   private acc = 0;
   fps = 0;
+  onCompass?: () => void;
+  private compassEl?: HTMLButtonElement;
+  setHeading(yaw: number) {
+    if (this.compassEl) (this.compassEl.firstChild as HTMLElement).style.transform = `rotate(${yaw}rad)`;
+  }
 
   constructor(current: QualityLevel) {
     const root = document.createElement('div');
@@ -35,6 +40,15 @@ export class Hud {
       group.appendChild(b);
     }
     root.appendChild(group);
+
+    // bússola: mostra o norte e volta a câmera para a orientação padrão
+    const compass = document.createElement('button');
+    compass.className = 'compass';
+    compass.title = 'Voltar ao norte (girar: dois dedos / botão direito / Q-E)';
+    compass.innerHTML = '<span>N</span>';
+    compass.onclick = () => this.onCompass?.();
+    this.compassEl = compass;
+    root.appendChild(compass);
 
     if (document.fullscreenEnabled) {
       const fs = document.createElement('button');

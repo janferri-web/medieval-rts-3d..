@@ -20,6 +20,10 @@ export class InputController {
   private hasGrab = false;
   private pinchStartDist = 0;
   private pinchStartZoomDist = 0;
+  private pinchStartAngle = 0;
+  private pinchStartYaw = 0;
+  private rotating = false;
+  private rotLastX = 0;
   private pinchWorld = new THREE.Vector3();
   private lastMid = new THREE.Vector2();
   private velSamples: { t: number; x: number; z: number }[] = [];
@@ -52,6 +56,11 @@ export class InputController {
     return out.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
   }
 
+  private pairAngle(): number {
+    const ps = [...this.pointers.values()];
+    return Math.atan2(ps[1].y - ps[0].y, ps[1].x - ps[0].x);
+  }
+
   private midpoint(): [number, number, number] {
     const ps = [...this.pointers.values()];
     const a = ps[0];
@@ -68,6 +77,8 @@ export class InputController {
     const [mx, my, d] = this.midpoint();
     this.pinchStartDist = Math.max(d, 1);
     this.pinchStartZoomDist = this.cam.distance;
+    this.pinchStartAngle = this.pairAngle();
+    this.pinchStartYaw = this.cam.yawGoal;
     this.cam.groundPoint(this.ndc(mx, my), this.pinchWorld);
     this.lastMid.set(mx, my);
   }
@@ -80,6 +91,12 @@ export class InputController {
     this.dragging = true;
     if (this.pointers.size === 1) this.downAt = { x: e.clientX, y: e.clientY, t: performance.now(), multi: false };
     else this.downAt.multi = true;
+    // botão direito (ou do meio) do mouse: girar a câmera
+    if (e.pointerType === 'mouse' && (e.button === 2 || e.button === 1)) {
+      this.rotating = true;
+      this.rotLastX = e.clientX;
+      return;
+    }
     if (this.pointers.size === 1) this.beginSingle(this.pointers.get(e.pointerId)!);
     else if (this.pointers.size === 2) this.beginPinch();
   };
@@ -89,6 +106,13 @@ export class InputController {
     if (!p) return;
     p.x = e.clientX;
     p.y = e.clientY;
+    if (this.rotating) {
+      this.cam.rotateBy(-(e.clientX - this.rotLastX) * 0.008);
+      this.cam.yaw = this.cam.yawGoal;
+      this.rotLastX = e.clientX;
+      this.cam.apply();
+      return;
+    }
     if (this.pointers.size === 1 && this.hasGrab) {
       this.cam.keepUnder(this.grabWorld, this.ndc(p.x, p.y));
       const now = performance.now();
@@ -98,6 +122,11 @@ export class InputController {
       const [mx, my, d] = this.midpoint();
       const dist = (this.pinchStartZoomDist * this.pinchStartDist) / Math.max(d, 1);
       this.cam.zoom = clamp(this.cam.zoomForDistance(dist), -0.08, 1.08);
+      // girar com dois dedos (torção)
+      let da = this.pairAngle() - this.pinchStartAngle;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      this.cam.yaw = this.cam.yawGoal = this.pinchStartYaw + da;
       this.cam.zoomGoal = this.cam.zoom;
       this.cam.keepUnder(this.pinchWorld, this.ndc(mx, my));
       this.lastMid.set(mx, my);
@@ -106,6 +135,12 @@ export class InputController {
 
   private onUp = (e: PointerEvent) => {
     if (!this.pointers.has(e.pointerId)) return;
+    if (this.rotating) {
+      this.rotating = false;
+      this.pointers.delete(e.pointerId);
+      this.dragging = this.pointers.size > 0;
+      return;
+    }
     const wasPinch = this.pointers.size >= 2;
     this.pointers.delete(e.pointerId);
     if (wasPinch) {
@@ -163,11 +198,14 @@ export class InputController {
     if (this.keys.has('s') || this.keys.has('arrowdown')) z += 1;
     if (this.keys.has('a') || this.keys.has('arrowleft')) x -= 1;
     if (this.keys.has('d') || this.keys.has('arrowright')) x += 1;
+    if (this.keys.has('q')) this.cam.rotateBy(1.6 * dt);
+    if (this.keys.has('e')) this.cam.rotateBy(-1.6 * dt);
     if (x || z) {
       const speed = this.cam.distance * 1.1;
       const l = Math.hypot(x, z);
-      this.cam.target.x += (x / l) * speed * dt;
-      this.cam.target.z += (z / l) * speed * dt;
+      const c = Math.cos(this.cam.yaw), s = Math.sin(this.cam.yaw);
+      this.cam.target.x += ((x * c + z * s) / l) * speed * dt;
+      this.cam.target.z += ((-x * s + z * c) / l) * speed * dt;
       this.cam.clampTarget();
     }
     for (const [k, d] of [

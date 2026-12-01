@@ -151,6 +151,11 @@ export class Game {
     this.input = new InputController(renderer.domElement, this.rts);
     this.input.onTap = (ndc) => this.handleTap(ndc);
     this.hud = new Hud(q.level);
+    this.hud.onCompass = () => {
+      // volta ao norte pelo caminho mais curto
+      const y = this.rts.yawGoal;
+      this.rts.yawGoal = Math.round(y / (Math.PI * 2)) * Math.PI * 2;
+    };
     window.addEventListener('resize', () => this.resize());
     this.resize();
 
@@ -307,6 +312,7 @@ export class Game {
       this.vegetation.update();
     }
     this.lighting.update(this.rts.target, this.rts.viewExtent());
+    this.hud.setHeading(this.rts.yaw);
     if (this.units) {
       this.units.update(dt, cam);
       this.work.update(dt);

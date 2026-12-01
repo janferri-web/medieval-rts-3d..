@@ -125,3 +125,4 @@ html, body {
 .uactions button { background: #3a3226; color: #f3e8cf; border: 1px solid #7a6544; border-radius: 6px; padding: 6px 9px; font: inherit; font-size: 12px; cursor: pointer; }
 .uactions button:active { background: #5a4a30; }
 .hud { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); }
+.hud .compass span { display: inline-block; color: #e8c86a; font-weight: 700; transition: transform 0.1s; }
