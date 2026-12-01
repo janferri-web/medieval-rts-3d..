@@ -1,4 +1,5 @@
 import { QUALITY_LEVELS, QualityLevel, saveQuality } from '../core/Quality';
+import { icon } from './Icons';
 
 const LABEL: Record<QualityLevel, string> = { low: 'Baixa', medium: 'Média', high: 'Alta' };
 
@@ -20,9 +21,10 @@ export class Hud {
     const root = document.createElement('div');
     root.className = 'hud';
     this.stats = document.createElement('div');
-    this.stats.className = 'stats';
+    this.stats.className = 'stats off';
     this.stats.title = 'Toque para detalhes';
     this.stats.onclick = () => (this.detailed = !this.detailed);
+    this.current = current;
     root.appendChild(this.stats);
 
     const group = document.createElement('div');
@@ -59,11 +61,53 @@ export class Hud {
     rotR.onclick = () => this.onRotate?.(-1);
     root.append(rotL, compass, rotR);
 
-    if (document.fullscreenEnabled) {
-      const fs = document.createElement('button');
-      fs.textContent = '⛶';
-      fs.title = 'Tela cheia';
-      fs.onclick = async () => {
+    document.body.appendChild(root);
+
+    const rot = document.createElement('div');
+    rot.className = 'rotate';
+    rot.textContent = 'Gire o aparelho para a horizontal ↻';
+    document.body.appendChild(rot);
+  }
+
+  private current: QualityLevel;
+  private menu: HTMLDivElement | null = null;
+  /** Menu do jogo (engrenagem da barra superior): salvar, carregar, novo jogo, qualidade, FPS e tela cheia. */
+  toggleMenu(o: { save: () => void; load: () => void; fresh: () => void; hasSave: () => boolean }) {
+    if (this.menu) {
+      this.menu.remove();
+      this.menu = null;
+      return;
+    }
+    const m = document.createElement('div');
+    m.className = 'menupop';
+    const b = (ic: Parameters<typeof icon>[0], label: string, fn: () => void, on = false, disabled = false) => {
+      const x = document.createElement('button');
+      x.className = 'bbtn';
+      x.innerHTML = `${icon(ic)}<span>${label}</span>`;
+      if (on) x.style.borderColor = '#e2c27a';
+      x.disabled = disabled;
+      x.onclick = (e) => {
+        e.stopPropagation();
+        fn();
+        this.menu?.remove();
+        this.menu = null;
+      };
+      m.appendChild(x);
+    };
+    b('save', 'Salvar', o.save);
+    b('load', 'Carregar', o.load, false, !o.hasSave());
+    b('scroll', 'Novo jogo', o.fresh);
+    for (const q of QUALITY_LEVELS)
+      b('gear', `Gráficos: ${LABEL[q]}`, () => {
+        if (q === this.current) return;
+        saveQuality(q);
+        const url = new URL(location.href);
+        url.searchParams.delete('q');
+        location.href = url.toString();
+      }, q === this.current);
+    b('clock', this.stats.classList.contains('off') ? 'Mostrar FPS' : 'Ocultar FPS', () => this.stats.classList.toggle('off'));
+    if (document.fullscreenEnabled)
+      b('menu', 'Tela cheia', async () => {
         try {
           if (document.fullscreenElement) await document.exitFullscreen();
           else {
@@ -74,15 +118,10 @@ export class Hud {
         } catch {
           /* ignora */
         }
-      };
-      root.appendChild(fs);
-    }
-    document.body.appendChild(root);
-
-    const rot = document.createElement('div');
-    rot.className = 'rotate';
-    rot.textContent = 'Gire o aparelho para a horizontal ↻';
-    document.body.appendChild(rot);
+      });
+    m.addEventListener('pointerdown', (e) => e.stopPropagation());
+    document.body.appendChild(m);
+    this.menu = m;
   }
 
   update(dt: number, info: () => string) {

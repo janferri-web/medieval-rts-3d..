@@ -6,6 +6,8 @@ import { clipsFor } from '../anim/ClipBuilder';
 import { CLIPS } from '../anim/ClipLibrary';
 import { MILITARY_CLIPS, ARCHER_CLIPS } from '../anim/MilitaryClips';
 import { FARM_CLIPS } from '../anim/FarmClips';
+import { BUILD_CLIPS } from '../anim/BuildClips';
+import { MOUNTED_CLIPS } from '../anim/MountedClips';
 
 /** Como a ferramenta é segurada. */
 type Grip =
@@ -19,7 +21,7 @@ type Grip =
   | 'head' // elmo
   | 'hip'; // na cintura
 
-const rigCache = new Map<CharacterVariant, { rig: RigInfo; clips: Map<string, THREE.AnimationClip> }>();
+const rigCache = new Map<string, { rig: RigInfo; clips: Map<string, THREE.AnimationClip> }>();
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -64,14 +66,17 @@ export class Avatar {
     readonly variant: CharacterVariant,
     tints: Tints,
     private eq: EquipmentMaterials,
+    /** cavaleiro: conjunto de clipes montados (mesmos nomes, metade inferior na sela) */
+    readonly mounted = false,
   ) {
     this.inst = assets.instantiate(variant, tints);
     this.root.add(this.inst.root);
-    let rc = rigCache.get(variant);
+    const key = mounted ? variant + '#montado' : variant;
+    let rc = rigCache.get(key);
     if (!rc) {
-      const rig = new RigInfo(this.inst.root);
-      rc = { rig, clips: clipsFor(rig, rig, { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS }) };
-      rigCache.set(variant, rc);
+      const rig = mounted ? rigCache.get(variant)?.rig ?? new RigInfo(this.inst.root) : new RigInfo(this.inst.root);
+      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS }) };
+      rigCache.set(key, rc);
     }
     this.rig = rc.rig;
     this.clips = rc.clips;

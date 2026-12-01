@@ -53,7 +53,7 @@ export class VegetationSystem {
 
   constructor(
     private world: WorldMap,
-    private grid: ChunkGrid,
+    readonly grid: ChunkGrid,
     private tex: GameTextures,
     private q: QualitySettings,
   ) {

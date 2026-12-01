@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Worker } from '../units/Worker';
 import type { FarmSystem } from './FarmSystem';
 import type { Field, Plant, Row } from './Field';
-import type { Castle } from '../buildings/Castle';
+import type { Store } from '../buildings/Store';
 import type { Economy } from '../game/Economy';
 import type { Particles } from '../fx/Particles';
 import { BALANCE } from '../config/balance';
@@ -54,6 +54,12 @@ type Container = { obj: THREE.Object3D; items: THREE.Mesh[]; onGround: boolean; 
  * o produto fica visível do pé até a entrega no castelo.
  */
 export class FarmerBehavior {
+  /** produtividade: fertilidade do campo × pesquisas (Agronomia) — injetado pelo jogo */
+  static yieldMul: (f: Field) => number = () => 1;
+  /** recolher: entrega o que carrega e encerra */
+  recall() {
+    if (this.load > 0) this.dropAtCastle();
+  }
   label = 'Indo para a lavoura';
   private busy = false;
   private wait = 0;
@@ -62,7 +68,7 @@ export class FarmerBehavior {
   private strikes = 0;
   private plant: Plant | null = null;
   private container: Container | null = null;
-  private load = 0;
+  load = 0;
   private held: THREE.Mesh | null = null;
   private ground: THREE.Mesh[] = [];
   private pullCount = 0;
@@ -72,7 +78,7 @@ export class FarmerBehavior {
     readonly u: Worker,
     readonly field: Field,
     private sys: FarmSystem,
-    private castle: Castle,
+    private castle: Store,
     private economy: Economy,
     private fx: Particles,
     private scene: THREE.Object3D,
@@ -342,7 +348,7 @@ export class FarmerBehavior {
       c.obj.children[0].rotation.set(0, 0, Math.PI / 2);
     }
     if (c && c.kind === 'sheaf') c.obj.scale.setScalar(1);
-    const dp = this.castle.drop.food;
+    const dp = this.castle.dropFor(this.field.crop.id);
     this.label = 'Levando a colheita ao castelo';
     this.walk(dp.stand.x, dp.stand.z, () => {
       this.u.faceTo(dp.facing, () => this.act(c && c.kind !== 'basket' ? 'depositLog' : 'deposit', () => this.afterDeliver()));
@@ -411,7 +417,7 @@ export class FarmerBehavior {
           this.held.removeFromParent();
           this.addToBasket(this.held);
           this.held = null;
-          this.load += f.crop.yieldPerPlant * 0.7;
+          this.load += f.crop.yieldPerPlant * FarmerBehavior.yieldMul(this.field) * 0.7;
         }
         if (!this.ground.length) {
           this.u.action = null;
@@ -480,7 +486,7 @@ export class FarmerBehavior {
         this.held.removeFromParent();
         this.addToBasket(this.held);
         this.held = null;
-        this.load += f.crop.yieldPerPlant;
+        this.load += f.crop.yieldPerPlant * FarmerBehavior.yieldMul(this.field);
         this.plant.harvested = true;
         this.plant.post = 'leaves';
         this.u.action = null;
@@ -504,7 +510,7 @@ export class FarmerBehavior {
         // panícula entra no saco (que vai enchendo)
         this.held.removeFromParent();
         this.held = null;
-        this.load += f.crop.yieldPerPlant;
+        this.load += f.crop.yieldPerPlant * FarmerBehavior.yieldMul(this.field);
         const c = this.container!;
         c.obj.children[0].scale.setScalar(0.45 + 0.55 * Math.min(1, this.load / BALANCE.farm.carry));
         this.u.action = null;
@@ -515,7 +521,7 @@ export class FarmerBehavior {
     if (clip === 'reap' && this.plant && name === 'cut') {
       this.plant.harvested = true;
       this.plant.post = 'stubble';
-      this.load += f.crop.yieldPerPlant;
+      this.load += f.crop.yieldPerPlant * FarmerBehavior.yieldMul(this.field);
       const c = this.container!;
       // o feixe vai crescendo e é levado no ombro
       c.obj.visible = true;
@@ -528,8 +534,8 @@ export class FarmerBehavior {
 
   private dropAtCastle() {
     const amount = Math.round(this.load);
-    this.castle.addStock('food', amount);
-    this.economy.deposit('food', amount);
+    this.castle.addStock(this.field.crop.id, amount);
+    this.economy.deposit(this.field.crop.id, amount);
     this.field.harvestedFood += amount;
     this.load = 0;
     const c = this.container;
@@ -546,7 +552,7 @@ export class FarmerBehavior {
         c.obj.scale.setScalar(0.05);
       }
     }
-    const p = this.castle.drop.food.pile;
+    const p = this.castle.dropFor(this.field.crop.id).pile;
     this.fx.burst('dust', p.clone().setY(p.y + 0.3), new THREE.Vector3(0, 0.3, 0), 3, 0.6, 1);
   }
 

@@ -10,7 +10,6 @@ import type { EquipmentMaterials } from './Equipment';
 import type { NavGrid } from '../game/NavGrid';
 import type { WorldMap } from '../world/WorldMap';
 import type { WorkContext } from './WorkContext';
-import { BALANCE } from '../config/balance';
 import { RNG } from '../utils/random';
 
 const _p = new THREE.Vector3();
@@ -43,7 +42,7 @@ export class UnitManager {
     this.group.add(this.ring);
   }
 
-  private tints(v: CharacterVariant, faction: FactionId = 'kingdom') {
+  tints(v: CharacterVariant, faction: FactionId = 'kingdom') {
     const r = this.rng;
     const skinK = r.range(0.92, 1.06);
     const hairs = ['#ffffff', '#c9b8a6', '#8a7a70', '#f0d8b0', '#6f5a4a'];
@@ -61,14 +60,14 @@ export class UnitManager {
     };
   }
 
-  spawnWorker(v: CharacterVariant, x: number, z: number, job: Job, name: string): Worker {
+  spawnWorker(v: CharacterVariant, x: number, z: number, job: Job | null, name: string): Worker {
     const av = new Avatar(this.assets, v, this.tints(v), this.eq);
     const w = new Worker(av, this.nav, this.world, this.ctx);
     w.name = name;
     w.place(x, z, Math.PI);
     this.group.add(av.root);
     this.units.push(w);
-    w.assign(job);
+    if (job) w.assign(job);
     return w;
   }
 
@@ -93,7 +92,6 @@ export class UnitManager {
 
   update(dt: number, camera: THREE.Camera) {
     // separação: unidades em movimento desviam das demais
-    const R = BALANCE.unitRadius * 2.2;
     for (const u of this.units) u.sep.set(0, 0);
     for (let i = 0; i < this.units.length; i++)
       for (let j = i + 1; j < this.units.length; j++) {
@@ -101,6 +99,8 @@ export class UnitManager {
         if (a.carrier || b.carrier || a.transfer || b.transfer || a.dead || b.dead) continue;
         const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
         const d2 = dx * dx + dz * dz;
+        // raio de separação por par (cavalos ocupam mais espaço que pessoas a pé)
+        const R = (a.radius + b.radius) * 1.1;
         if (d2 > R * R || d2 < 1e-6) continue;
         const d = Math.sqrt(d2);
         const push = ((R - d) / R) * 2.2;

@@ -80,6 +80,32 @@ export class NavGrid {
       }
   }
 
+  /** Retângulo girado (centro, meias-dimensões e rotação em y). */
+  orect(cx: number, cz: number, hw: number, hd: number, yaw: number, delta: 1 | -1) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const R = Math.ceil(Math.hypot(hw, hd)) + 1;
+    for (let z = Math.floor(cz - R); z <= Math.ceil(cz + R); z++)
+      for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+        const dx = x - cx, dz = z - cz;
+        // para o referencial local (rotação inversa)
+        const lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) > hw + 0.35 || Math.abs(lz) > hd + 0.35) continue;
+        const k = this.idx(x, z);
+        if (k >= 0) this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+      }
+  }
+
+  /** Recalcula o custo (encosta) numa região após mudanças no relevo (nivelamento de obras). */
+  recost(world: WorldMap, minX: number, maxX: number, minZ: number, maxZ: number) {
+    for (let z = Math.floor(minZ); z <= Math.ceil(maxZ); z++)
+      for (let x = Math.floor(minX); x <= Math.ceil(maxX); x++) {
+        const k = this.idx(x, z);
+        if (k < 0) continue;
+        const s = world.slopeAt(x, z);
+        this.cost[k] = s * 2.5 + world.waterDepth(x, z) * 3 - world.path.sample(x, z) * 0.45;
+      }
+  }
+
   /** Célula livre mais próxima (busca em espiral). */
   nearestFree(x: number, z: number, maxR = 12): THREE.Vector2 | null {
     if (this.isFree(x, z)) return new THREE.Vector2(Math.round(x), Math.round(z));

@@ -4,6 +4,7 @@ import { GeoBucket, archRing, archedWall, box, coneRoof, gableRoof, gableWall, t
 import { patchMaterial } from '../render/Materials';
 import { replaceChunk, globalUniforms } from '../render/GlobalUniforms';
 import type { ResourceType } from '../game/Economy';
+import type { DropPoint, Store } from './Store';
 import type { Target } from '../combat/Targets';
 import { lumpGeometry } from '../units/Equipment';
 
@@ -17,12 +18,10 @@ export interface CastleTextures {
 
 const T = { stone: 4.2, roof: 2.4, wood: 2, plaster: 2 };
 
-/** Ponto de entrega de um recurso na área de recebimento (coordenadas de mundo). */
-export interface DropPoint {
-  stand: THREE.Vector3;
-  facing: number; // yaw do trabalhador ao depositar
-  pile: THREE.Vector3;
-}
+export type { DropPoint } from './Store';
+/** Pilhas visíveis da área de recebimento (as culturas compartilham a pilha de sacos de alimento). */
+export type PileKind = 'wood' | 'gold' | 'iron' | 'clay' | 'food' | 'wool';
+export const pileOf = (r: ResourceType): PileKind => (r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' ? 'food' : (r as PileKind));
 
 function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -56,7 +55,7 @@ function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTextur
 const RUIN_GLSL = `{
   float rn1 = texture2D(uNoise, vWorldPosCS.xz * 0.09).g;
   float rn2 = texture2D(uNoise, vWorldPosCS.xz * 0.2 + 0.3).r;
-  float rcut = uRuin + (rn1 - 0.5) * 6.0 + rn2 * 0.9;
+  float rcut = uRuin + ((rn1 - 0.5) * 6.0 + rn2 * 0.9) * uRuinNoise;
   if (vWorldPosCS.y > rcut) discard;
   #ifdef RUIN_COLOR
   #endif
@@ -82,7 +81,7 @@ function flagMaterial(tex: THREE.Texture, hanging: boolean) {
   return m;
 }
 
-export class Castle implements Target {
+export class Castle implements Target, Store {
   readonly faction = 'kingdom' as const;
   readonly targetKind = 'building' as const;
   readonly maxHp = 5000;
@@ -99,22 +98,28 @@ export class Castle implements Target {
     return this.hp > 0;
   }
   aimPoint(out: THREE.Vector3) {
-    return out.set(this.position.x, this.position.y + 6, this.position.z + 2);
+    return out.copy(this.toWorld(0, 6, 2));
   }
   readonly group = new THREE.Group();
-  readonly drop: Record<ResourceType, DropPoint>;
+  readonly drop: Record<PileKind, DropPoint>;
+  /** retângulos girados (mundo) para navegação: [cx, cz, hw, hd] + yaw */
+  readonly oboxes: [number, number, number, number][] = [];
+  /** retângulos no referencial local (entulho) */
+  private localObs: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
   /** retângulos ocupados (mundo) para navegação */
   readonly obstacles: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
   readonly gate: THREE.Vector3;
   readonly yardCenter: THREE.Vector3;
-  private stock: Record<ResourceType, number> = { wood: 0, gold: 0, iron: 0, clay: 0, food: 0, wool: 0 };
+  private stock: Record<PileKind, number> = { wood: 0, gold: 0, iron: 0, clay: 0, food: 0, wool: 0 };
   private logMesh!: THREE.InstancedMesh;
   private logSlots: THREE.Matrix4[] = [];
-  private heaps: Partial<Record<ResourceType, THREE.InstancedMesh>> = {};
-  private heapSlots: Partial<Record<ResourceType, THREE.Matrix4[]>> = {};
+  private heaps: Partial<Record<PileKind, THREE.InstancedMesh>> = {};
+  private heapSlots: Partial<Record<PileKind, THREE.Matrix4[]>> = {};
   private mats: Record<string, THREE.MeshStandardMaterial> = {};
   /** altura (mundo) do corte de ruína; 999 = intacto */
   private readonly ruinU = { value: 999 };
+  /** irregularidade do corte (ruína: bordas quebradas; obra: fiada nivelada) */
+  private readonly ruinNoiseU = { value: 1 };
   private rubble: THREE.InstancedMesh | null = null;
   private ruinDepth: THREE.MeshDepthMaterial | null = null;
 
@@ -137,7 +142,8 @@ export class Castle implements Target {
   private ruinPatch(m: THREE.MeshStandardMaterial, key: string) {
     patchMaterial(m, {}, (shader) => {
       shader.uniforms.uRuin = this.ruinU;
-      shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;');
+      shader.uniforms.uRuinNoise = this.ruinNoiseU;
+      shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;\nuniform float uRuinNoise;');
       shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>\n${RUIN_GLSL}`);
     }, 'castle-ruin-' + key);
     this.ruinMats.add(m);
@@ -150,9 +156,10 @@ export class Castle implements Target {
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     dm.onBeforeCompile = (sh) => {
       sh.uniforms.uRuin = this.ruinU;
+      sh.uniforms.uRuinNoise = this.ruinNoiseU;
       sh.uniforms.uNoise = globalUniforms.uNoise;
       sh.vertexShader = replaceChunk('varying vec3 vWorldPosCS;\n' + sh.vertexShader, '#include <project_vertex>', '#include <project_vertex>\nvWorldPosCS = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = replaceChunk('varying vec3 vWorldPosCS;\nuniform float uRuin;\nuniform sampler2D uNoise;\n' + sh.fragmentShader, 'void main() {', `void main() {\n${RUIN_GLSL}`);
+      sh.fragmentShader = replaceChunk('varying vec3 vWorldPosCS;\nuniform float uRuin;\nuniform float uRuinNoise;\nuniform sampler2D uNoise;\n' + sh.fragmentShader, 'void main() {', `void main() {\n${RUIN_GLSL}`);
     };
     dm.customProgramCacheKey = () => 'castle-ruin-depth';
     return (this.ruinDepth = dm);
@@ -162,8 +169,10 @@ export class Castle implements Target {
     tex: CastleTextures,
     readonly position: THREE.Vector3,
     readonly kingdom: THREE.Color,
+    readonly yaw = 0,
   ) {
     this.group.position.copy(position);
+    this.group.rotation.y = yaw;
     this.group.name = 'castelo';
     const std = (name: string, maps: [THREE.Texture, THREE.Texture], o: THREE.MeshStandardMaterialParameters = {}) => {
       const [a, n] = maps;
@@ -184,7 +193,8 @@ ${RUIN_GLSL}
 }`,
         );
         shader.uniforms.uRuin = this.ruinU;
-        shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;');
+      shader.uniforms.uRuinNoise = this.ruinNoiseU;
+        shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;\nuniform float uRuinNoise;');
       }, 'castle-' + position.y.toFixed(2));
       this.mats[name] = m;
       this.ruinMats.add(m);
@@ -419,20 +429,30 @@ ${RUIN_GLSL}
     this.group.add(this.hitMarks);
     for (const [x, y, z] of [[-6, 12, -9], [6, 12, 2], [0, 13, -3.5], [-9.6, 18, 4.2], [9.6, 18, 4.2], [4.5, 24, -10.5]] as [number, number, number][]) this.woodPoints.push(new THREE.Vector3(x, y, z));
 
-    const wp = (x: number, z: number, y = 0) => new THREE.Vector3(position.x + x, position.y + y, position.z + z);
+    const wp = (x: number, z: number, y = 0) => this.toWorld(x, y, z);
     this.gate = wp(0, gz + gd / 2 + 3.5);
     this.yardCenter = wp(18, 1.5);
     this.drop = {
-      wood: { stand: wp(15.2, -2.4), facing: Math.PI / 2, pile: wp(17.4, -2.4) },
-      gold: { stand: wp(19.0, 1.4), facing: Math.PI / 2, pile: wp(21.0, 1.4) },
-      iron: { stand: wp(19.0, 4.9), facing: Math.PI / 2, pile: wp(21.0, 4.9) },
-      clay: { stand: wp(14.6, 4.6), facing: Math.PI / 2, pile: wp(16.6, 4.6) },
+      wood: { stand: wp(15.2, -2.4), facing: Math.PI / 2 + yaw, pile: wp(17.4, -2.4) },
+      gold: { stand: wp(19.0, 1.4), facing: Math.PI / 2 + yaw, pile: wp(21.0, 1.4) },
+      iron: { stand: wp(19.0, 4.9), facing: Math.PI / 2 + yaw, pile: wp(21.0, 4.9) },
+      clay: { stand: wp(14.6, 4.6), facing: Math.PI / 2 + yaw, pile: wp(16.6, 4.6) },
       // etapa 4: alimentos (sacos e cestos) e lã (fardos) — entrega provisória no pátio do castelo
-      food: { stand: wp(22.6, -4.6), facing: Math.PI / 2, pile: wp(24.4, -4.6) },
-      wool: { stand: wp(20.0, -5.2), facing: Math.PI, pile: wp(20.0, -7.2) },
+      food: { stand: wp(22.6, -4.6), facing: Math.PI / 2 + yaw, pile: wp(24.4, -4.6) },
+      wool: { stand: wp(20.0, -5.2), facing: Math.PI + yaw, pile: wp(20.0, -7.2) },
     };
-    const ob = (x0: number, x1: number, z0: number, z1: number) =>
-      this.obstacles.push({ minX: position.x + x0, maxX: position.x + x1, minZ: position.z + z0, maxZ: position.z + z1 });
+    const ob = (x0: number, x1: number, z0: number, z1: number) => {
+      this.localObs.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
+      const c = this.toWorld((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      this.oboxes.push([c.x, c.z, (x1 - x0) / 2, (z1 - z0) / 2]);
+      // caixa alinhada aos eixos que envolve o retângulo girado (alvos de combate, efeitos)
+      let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
+      for (const [a, b] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+        const w = this.toWorld(a, 0, b);
+        mnx = Math.min(mnx, w.x); mxx = Math.max(mxx, w.x); mnz = Math.min(mnz, w.z); mxz = Math.max(mxz, w.z);
+      }
+      this.obstacles.push({ minX: mnx, maxX: mxx, minZ: mnz, maxZ: mxz });
+    };
     ob(-13.6, 13.6, -14.5, 7.1); // castelo
     ob(16.2, 18.8, -4.3, -0.5); // pilha de toras
     ob(20.2, 22.0, 0.3, 2.5); // caixa de ouro
@@ -631,7 +651,8 @@ ${RUIN_GLSL}
       if (h && h.face) {
         const nrm = h.face.normal.clone().transformDirection(h.object.matrixWorld);
         const n = this.nMarks++ % this.hitMarks.count;
-        const local = h.point.clone().sub(this.position).addScaledVector(nrm, 0.06);
+        const local = this.group.worldToLocal(h.point.clone().addScaledVector(nrm, 0.06));
+        nrm.transformDirection(new THREE.Matrix4().makeRotationY(-this.yaw));
         const m = new THREE.Matrix4().compose(local, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nrm), new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + Math.random() * 0.7));
         this.hitMarks.setMatrixAt(n, m);
         this.hitMarks.instanceMatrix.needsUpdate = true;
@@ -653,13 +674,14 @@ ${RUIN_GLSL}
       this.hp -= this.fire * 6 * dt;
       for (const wp of this.woodPoints) {
         if (Math.random() > dt * this.fire * 6) continue;
-        const w = wp.clone().add(this.position);
+        const w = this.toWorld(wp.x, wp.y, wp.z);
         fx.emit('fire', w.x, w.y, w.z, 2, { spread: 1.2, size: 1.4 });
         fx.emit('darkSmoke', w.x, w.y + 1.5, w.z, 1, { spread: 0.8, size: 1.6 });
       }
       if (this.hp <= 0 && this.collapse < 0) this.collapse = 0;
     } else if (this.hp < this.maxHp * 0.5 && Math.random() < dt * 0.6) {
-      const wp = this.woodPoints[Math.floor(Math.random() * this.woodPoints.length)].clone().add(this.position);
+      const lp = this.woodPoints[Math.floor(Math.random() * this.woodPoints.length)];
+      const wp = this.toWorld(lp.x, lp.y, lp.z);
       fx.emit('smoke', wp.x, wp.y, wp.z, 1, { spread: 1, size: 1.5 });
     }
     if (this.collapse >= 0 && this.collapse < 10) {
@@ -714,19 +736,19 @@ ${RUIN_GLSL}
       rm.color.set(0x8e8982);
       const im = new THREE.InstancedMesh(g, rm, N);
       // distribui os blocos proporcionalmente à área de cada parte da planta
-      const areas = this.obstacles.map((o) => (o.maxX - o.minX) * (o.maxZ - o.minZ));
+      const areas = this.localObs.map((o) => (o.maxX - o.minX) * (o.maxZ - o.minZ));
       const total = areas.reduce((a, b) => a + b, 0);
       const pickObs = (r: number) => {
         let acc = 0;
-        for (let k = 0; k < areas.length; k++) if ((acc += areas[k] / total) >= r) return this.obstacles[k];
-        return this.obstacles[0];
+        for (let k = 0; k < areas.length; k++) if ((acc += areas[k] / total) >= r) return this.localObs[k];
+        return this.localObs[0];
       };
       let seed = 7;
       const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const m = new THREE.Matrix4();
       for (let i = 0; i < N; i++) {
         const o = pickObs(rnd());
-        const cx = (o.minX + o.maxX) / 2 - this.position.x, cz = (o.minZ + o.maxZ) / 2 - this.position.z;
+        const cx = (o.minX + o.maxX) / 2, cz = (o.minZ + o.maxZ) / 2;
         const hx = (o.maxX - o.minX) / 2 + 1.8, hz = (o.maxZ - o.minZ) / 2 + 1.8;
         const x = cx + (rnd() * 2 - 1) * hx, z = cz + (rnd() * 2 - 1) * hz;
         const edge = Math.max(Math.abs(x - cx) / hx, Math.abs(z - cz) / hz);
@@ -762,21 +784,78 @@ ${RUIN_GLSL}
     }
   }
 
+  /** Converte coordenadas locais (referencial do castelo) em mundo. */
+  toWorld(x: number, y: number, z: number) {
+    const c = Math.cos(this.yaw), sn = Math.sin(this.yaw);
+    return new THREE.Vector3(this.position.x + x * c + z * sn, this.position.y + y, this.position.z - x * sn + z * c);
+  }
+
+  dropFor(r: ResourceType): DropPoint {
+    return this.drop[pileOf(r)];
+  }
+
   /** Registra uma entrega física: atualiza a pilha visível correspondente. */
   addStock(r: ResourceType, amount: number) {
-    this.stock[r] += amount;
-    if (r === 'wood') {
+    const k = pileOf(r);
+    this.stock[k] += amount;
+    this.refreshPile(k);
+  }
+  /** Retirada (consumo, obras, exportação): a pilha visível diminui. */
+  removeStock(r: ResourceType, amount: number) {
+    const k = pileOf(r);
+    this.stock[k] = Math.max(0, this.stock[k] - amount);
+    this.refreshPile(k);
+  }
+  /** Ajusta a pilha ao estoque real (carregamento de jogo salvo, consumo). */
+  setPile(k: PileKind, amount: number) {
+    this.stock[k] = Math.max(0, amount);
+    this.refreshPile(k);
+  }
+  private refreshPile(k: PileKind) {
+    if (k === 'wood') {
       const n = Math.min(this.logSlots.length, Math.ceil(this.stock.wood / 5));
-      for (let i = this.logMesh.count; i < n; i++) this.logMesh.setMatrixAt(i, this.logSlots[i]);
+      for (let i = 0; i < n; i++) this.logMesh.setMatrixAt(i, this.logSlots[i]);
       this.logMesh.count = n;
       this.logMesh.instanceMatrix.needsUpdate = true;
     } else {
-      const im = this.heaps[r]!;
-      const slots = this.heapSlots[r]!;
-      const n = Math.min(slots.length, Math.ceil(this.stock[r] / 2));
-      for (let i = im.count; i < n; i++) im.setMatrixAt(i, slots[i]);
+      const im = this.heaps[k]!;
+      const slots = this.heapSlots[k]!;
+      const n = Math.min(slots.length, Math.ceil(this.stock[k] / 2));
+      for (let i = 0; i < n; i++) im.setMatrixAt(i, slots[i]);
       im.count = n;
       im.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  // ------------------------------------------------------------------ construção progressiva (etapa 5)
+  private buildHidden: THREE.Object3D[] | null = null;
+  /** Progresso da obra (0..1): o corte sobe da fundação ao telhado; peças sem corte surgem no fim. */
+  setBuildProgress(p: number) {
+    const base = this.position.y;
+    if (p >= 1) {
+      this.ruinU.value = 999;
+      this.ruinNoiseU.value = 1;
+      if (this.buildHidden) for (const o of this.buildHidden) o.visible = true;
+      this.buildHidden = null;
+      return;
+    }
+    if (!this.buildHidden) {
+      this.buildHidden = [];
+      this.group.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m && (o as THREE.Mesh).isMesh && !this.ruinMats.has(m) && o !== this.rubble && o !== this.hitMarks && o.visible) {
+          o.visible = false;
+          this.buildHidden!.push(o);
+        }
+      });
+      if (this.logMesh) this.logMesh.visible = true;
+      // sombras: só o que já foi erguido projeta sombra
+      this.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !(m as THREE.InstancedMesh).isInstancedMesh && m.castShadow && this.ruinMats.has(m.material as THREE.Material)) m.customDepthMaterial = this.ruinDepthMaterial();
+      });
+    }
+    this.ruinNoiseU.value = 0.06;
+    this.ruinU.value = base - 0.6 + p * 34;
   }
 }

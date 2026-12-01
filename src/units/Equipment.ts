@@ -6,7 +6,7 @@ import { patchMaterial } from '../render/Materials';
  * Ferramentas, armas, elmos e cargas — geometria procedural com materiais compartilhados.
  * Convenção: o cabo/empunhadura fica ao longo de +Y, com a origem na posição da mão principal.
  */
-export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard' | 'quiver' | 'hoe' | 'sickle' | 'staff' | 'shears';
+export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard' | 'quiver' | 'hoe' | 'sickle' | 'staff' | 'shears' | 'hammer';
 
 function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) {
   const c = document.createElement('canvas');
@@ -449,6 +449,13 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       const blade2 = new THREE.BoxGeometry(0.02, 0.16, 0.006).translate(0.012, 0.12, 0.008);
       const spring = new THREE.TorusGeometry(0.025, 0.004, 4, 10).translate(0, -0.01, 0);
       return group([[blades, m.steel], [blade2, m.steel], [spring, m.iron]]);
+    }
+    case 'hammer': {
+      // martelo de carpinteiro/ferreiro: cabo de madeira, cabeça de ferro com face e orelha
+      const handle = cyl(0.014, 0.017, 0.4, 8, 0.12);
+      const head = new THREE.BoxGeometry(0.045, 0.05, 0.15).translate(0, 0.33, 0.015);
+      const face = cyl(0.026, 0.026, 0.03, 8, 0).rotateX(Math.PI / 2).translate(0, 0.33, 0.1);
+      return group([[handle, m.wood], [head, m.iron], [face, m.steel]]);
     }
     case 'scabbard': {
       const s = cyl(0.022, 0.016, 0.82, 8, -0.41).scale(1, 1, 0.5);

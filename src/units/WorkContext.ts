@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Castle } from '../buildings/Castle';
+import type { Store } from '../buildings/Store';
 import type { Deposit, DepositSystem } from '../resources/Deposits';
 import type { Particles } from '../fx/Particles';
 import type { Economy } from '../game/Economy';
@@ -47,10 +47,10 @@ export class WorkContext {
     readonly world: WorldMap,
     readonly nav: NavGrid,
     readonly veg: VegetationSystem,
-    readonly castle: Castle,
+    readonly castle: Store,
     readonly deposits: DepositSystem,
     readonly fx: Particles,
-    readonly economy: Economy,
+    public economy: Economy,
     readonly eq: EquipmentMaterials,
   ) {
     const tm = veg.treeMaterials;
@@ -61,16 +61,18 @@ export class WorkContext {
   }
 
   /** Árvore livre mais conveniente (perto do castelo e do trabalhador). */
-  findTree(from: THREE.Vector3, workerId: number): TreeRef | null {
-    const drop = this.castle.drop.wood.stand;
+  findTree(from: THREE.Vector3, workerId: number, near = false): TreeRef | null {
+    const drop = this.castle.dropFor('wood').stand;
     let best: TreeRef | null = null;
     let bestScore = 1e9;
     for (const ref of this.veg.trees.values()) {
       if (this.claimedTrees.has(ref.resourceId) || ref.species === 'spruceSapling' || ref.height < 6) continue;
       const p = new THREE.Vector3().setFromMatrixPosition(ref.matrix);
       const dDrop = p.distanceTo(drop);
-      if (dDrop > 120) continue;
-      const score = dDrop + p.distanceTo(from) * 0.5;
+      const dFrom = p.distanceTo(from);
+      // designação por toque: árvores próximas da anterior; contínuo: perto do armazém
+      if (near ? dFrom > 45 : dDrop > 120) continue;
+      const score = near ? dFrom + dDrop * 0.05 : dDrop + dFrom * 0.5;
       if (score < bestScore && this.world.slopeAt(p.x, p.z) < 0.5) {
         best = ref;
         bestScore = score;

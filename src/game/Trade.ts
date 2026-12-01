@@ -1,0 +1,519 @@
+import * as THREE from 'three';
+import type { NavalWorld } from '../naval/NavalWorld';
+import type { Ship } from '../naval/Ship';
+import { Gangplank } from '../naval/Transport';
+import type { Port } from '../buildings/Building';
+import type { Store } from '../buildings/Store';
+import type { Worker } from '../units/Worker';
+import type { Economy, ResourceType } from './Economy';
+import { RESOURCE_TYPES } from './Economy';
+import type { Market } from './Market';
+import type { Particles } from '../fx/Particles';
+import { BALANCE } from '../config/balance';
+
+export type TraderState = 'docked' | 'departing' | 'away' | 'arriving' | 'docking';
+
+/** ponto de entrada/saída do cargueiro (borda do mapa, na baía a nordeste) */
+const ENTRY = new THREE.Vector2(232, -222);
+
+/**
+ * Cargueiro comercial do Porto: ciclo
+ * chegada → atracação → desembarque de novos moradores → carregamento → partida → viagem → retorno.
+ * As mercadorias embarcadas são vendidas no momento da partida, ao preço vigente.
+ */
+export class CargoTrader {
+  ship: Ship;
+  state: TraderState = 'docked';
+  timer = 0;
+  plank: Gangplank | null = null;
+  /** moradores a bordo aguardando o desembarque */
+  passengers: Worker[] = [];
+  /** receita da última venda e histórico */
+  lastSale = 0;
+  lastSaleItems: Partial<Record<ResourceType, number>> = {};
+  /** preço registrado no momento da partida */
+  voyages = 0;
+  /** chamada ao chegar (o jogo decide quantos moradores vêm) */
+  onArrival: ((t: CargoTrader) => void) | null = null;
+  private dockFrom: { x: number; z: number; h: number } | null = null;
+  private dockT = 0;
+  private wood: THREE.Material;
+
+  constructor(
+    private naval: NavalWorld,
+    readonly port: Port,
+    private economy: Economy,
+    private market: Market,
+  ) {
+    const b = port.berth(8);
+    this.ship = naval.spawn('cargo', 'kingdom', b.x, b.z, b.heading, 'Santa Clara');
+    this.wood = (naval as unknown as { mats: { wood: THREE.Material } }).mats?.wood ?? new THREE.MeshStandardMaterial({ color: 0x6a5038 });
+    this.moor();
+    this.timer = BALANCE.port.dockTime;
+  }
+
+  get docked() {
+    return this.state === 'docked';
+  }
+  get capacityLeft() {
+    let s = 0;
+    for (const r of RESOURCE_TYPES) s += this.economy.shipCargo[r];
+    return Math.max(0, BALANCE.port.shipCapacity - s);
+  }
+  get cargoTotal() {
+    return BALANCE.port.shipCapacity - this.capacityLeft;
+  }
+
+  /** prancha entre o costado voltado para o píer e a ponta do píer */
+  private moor() {
+    const s = this.ship;
+    s.stopNav();
+    s.speed = 0;
+    s.throttle = 0;
+    s.root.updateMatrixWorld(true);
+    const sides = s.model.boarding;
+    const pe = this.port.pierEnd();
+    let best = sides[0];
+    let bd = 1e9;
+    for (const b of sides) {
+      const w = s.toWorld(b.pos, new THREE.Vector3());
+      const d = w.distanceTo(pe);
+      if (d < bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    const bw = s.toWorld(best.pos, new THREE.Vector3());
+    // fim da prancha: na borda do píer, em frente ao ponto de embarque
+    const root = this.port.pierRoot();
+    const dir = new THREE.Vector3().subVectors(pe, root).setY(0).normalize();
+    const t = THREE.MathUtils.clamp(new THREE.Vector3().subVectors(bw, root).dot(dir), 2, root.distanceTo(pe));
+    const side = new THREE.Vector3(dir.z, 0, -dir.x);
+    if (side.dot(new THREE.Vector3().subVectors(bw, root)) < 0) side.negate();
+    const end = root.clone().addScaledVector(dir, t).addScaledVector(side, 1.5);
+    end.y = pe.y;
+    this.plank = new Gangplank(s, best.side, end, this.wood);
+    this.naval.group.add(this.plank.mesh);
+    this.plank.update();
+  }
+  private unmoor() {
+    if (this.plank) this.plank.mesh.removeFromParent();
+    this.plank = null;
+  }
+
+  /** ponto do convés onde a carga é depositada */
+  deckPoint(out = new THREE.Vector3()) {
+    const sl = this.ship.model.slots[0];
+    return this.ship.toWorld(sl ? sl.pos : new THREE.Vector3(0, 3, 0), out);
+  }
+  /** ponta do píer junto à prancha */
+  plankEndOnPier(out = new THREE.Vector3()) {
+    return out.copy(this.plank ? this.plank.end : this.port.pierEnd());
+  }
+
+  /** Embarca mercadorias (estivador) — tira do armazém do porto já ao pegar a carga. */
+  load(r: ResourceType, amount: number) {
+    this.economy.shipCargo[r] += amount;
+    this.economy.changed();
+  }
+
+  private sell() {
+    let total = 0;
+    const items: Partial<Record<ResourceType, number>> = {};
+    for (const r of RESOURCE_TYPES) {
+      const q = this.economy.shipCargo[r];
+      if (q <= 0) continue;
+      const v = q * this.market.price[r];
+      total += v;
+      items[r] = q;
+      this.market.sold(r, q);
+      this.economy.shipCargo[r] = 0;
+    }
+    this.economy.coins += total;
+    this.lastSale = Math.round(total);
+    this.lastSaleItems = items;
+    this.economy.changed();
+  }
+
+  update(dt: number) {
+    const s = this.ship;
+    this.timer -= dt;
+    if (this.plank) this.plank.update();
+    switch (this.state) {
+      case 'docked': {
+        s.speed = 0;
+        const b = this.port.berth(s.spec.beam);
+        // mantém o casco junto ao píer (amarras)
+        s.x += (b.x - s.x) * Math.min(1, dt * 0.8);
+        s.z += (b.z - s.z) * Math.min(1, dt * 0.8);
+        // parte quando o tempo acaba, todos desembarcaram e (carregamento concluído ou porão cheio)
+        const loading = this.loadingActive?.() ?? false;
+        if (this.timer <= 0 && !this.passengers.length && (!loading || this.capacityLeft <= 0 || this.timer < -40)) this.depart();
+        break;
+      }
+      case 'departing':
+        if (!s.navigating) {
+          s.stopNav();
+          s.root.visible = false;
+          this.state = 'away';
+          this.timer = BALANCE.port.voyageTime;
+        }
+        break;
+      case 'away':
+        if (this.timer <= 0) this.arrive();
+        break;
+      case 'arriving':
+        if (!s.navigating) {
+          s.stopNav();
+          this.state = 'docking';
+          this.dockFrom = { x: s.x, z: s.z, h: s.heading };
+          this.dockT = 0;
+        }
+        break;
+      case 'docking': {
+        // manobra final de atracação: desliza até o costado encostar no píer
+        this.dockT += dt / 9;
+        const k = Math.min(1, this.dockT);
+        const e = k * k * (3 - 2 * k);
+        const b = this.port.berth(s.spec.beam);
+        const f = this.dockFrom!;
+        let dh = b.heading - f.h;
+        dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        s.x = f.x + (b.x - f.x) * e;
+        s.z = f.z + (b.z - f.z) * e;
+        s.heading = f.h + dh * e;
+        s.speed = (1 - e) * 1.2;
+        if (k >= 1) {
+          this.state = 'docked';
+          this.timer = BALANCE.port.dockTime;
+          this.moor();
+          this.disembark?.(this);
+        }
+        break;
+      }
+    }
+  }
+
+  /** o jogo informa se o estivador ainda está carregando */
+  loadingActive: (() => boolean) | null = null;
+  /** o jogo conduz o desembarque dos passageiros */
+  disembark: ((t: CargoTrader) => void) | null = null;
+
+  private depart() {
+    this.unmoor();
+    this.sell();
+    this.voyages++;
+    this.state = 'departing';
+    const ok = this.ship.goTo(ENTRY.x, ENTRY.y, undefined, 10);
+    if (!ok) {
+      this.ship.root.visible = false;
+      this.state = 'away';
+      this.timer = BALANCE.port.voyageTime;
+    }
+  }
+
+  private arrive() {
+    const s = this.ship;
+    const e = this.naval.nav.nearestOk(ENTRY.x, ENTRY.y, s.spec) ?? ENTRY;
+    const b = this.port.berth(s.spec.beam);
+    // ponto de aproximação: alinhado ao atracadouro, alguns comprimentos ao largo
+    const ax = b.x + Math.sin(b.heading) * 26, az = b.z + Math.cos(b.heading) * 26;
+    const appr = this.naval.nav.nearestOk(ax, az, s.spec, 30) ?? new THREE.Vector2(b.x, b.z);
+    s.place(e.x, e.y, Math.atan2(appr.x - e.x, appr.y - e.y));
+    s.root.visible = true;
+    this.state = 'arriving';
+    this.onArrival?.(this);
+    if (!s.goTo(appr.x, appr.y, undefined, 5)) {
+      s.place(appr.x, appr.y, b.heading + Math.PI);
+      this.state = 'arriving';
+    }
+  }
+
+  serialize() {
+    return { state: this.state, timer: this.timer, voyages: this.voyages, lastSale: this.lastSale };
+  }
+}
+
+// ====================================================================== estivador
+/**
+ * Estivador (trabalhador fixo do Porto): recolhe as mercadorias do armazém, caminha pelo píer, sobe a
+ * prancha, deposita a carga no convés e volta — até lotar o navio ou acabar a mercadoria.
+ */
+export class StevedoreRole {
+  label = 'Estivador — aguardando o navio';
+  private carrying: { r: ResourceType; n: number } | null = null;
+  private busy = false;
+
+  constructor(
+    private w: Worker,
+    private port: Port,
+    private trader: CargoTrader,
+    private economy: Economy,
+    private fx: Particles,
+  ) {
+    w.staff = true;
+    w.avatar.equip('main', null, 'rightFist');
+    w.avatar.equip('carry', null, 'basket');
+  }
+
+  get active() {
+    return this.busy || !!this.carrying;
+  }
+
+  private pickResource(): ResourceType | null {
+    let best: ResourceType | null = null;
+    let bq = 0.99;
+    for (const r of RESOURCE_TYPES) {
+      const q = this.economy.portStock[r];
+      if (q > bq) {
+        bq = q;
+        best = r;
+      }
+    }
+    return best;
+  }
+
+  update() {
+    if (this.busy) return;
+    const w = this.w;
+    if (!this.trader.docked || this.trader.capacityLeft < 1 || this.trader.passengers.length) {
+      this.label = this.trader.docked ? 'Estivador — aguardando' : 'Estivador — navio em viagem';
+      const home = this.port.drop.food.stand;
+      if (!w.moving && w.pos.distanceTo(home) > 3) w.moveTo(home.x, home.z, undefined, { clip: 'walk', speed: BALANCE.walkSpeed });
+      return;
+    }
+    const r = this.pickResource();
+    if (!r) {
+      this.label = 'Estivador — armazém vazio';
+      return;
+    }
+    this.busy = true;
+    this.label = 'Estivador — carregando o navio';
+    const dp = this.port.dropFor(r);
+    w.moveTo(dp.stand.x, dp.stand.z, () =>
+      w.faceTo(dp.facing, () =>
+        w.playAction('liftCrate', () => {
+          const n = Math.min(this.economy.portStock[r], BALANCE.port.loaderCarry * (StevedoreRole.carryMul()), this.trader.capacityLeft);
+          if (n <= 0) {
+            this.busy = false;
+            return;
+          }
+          // a carga sai do armazém e fica nas mãos do estivador (em trânsito)
+          this.economy.portStock[r] -= n;
+          this.economy.inTransit[r] += n;
+          this.carrying = { r, n };
+          w.avatar.equip('carry', r === 'wood' ? 'logs' : 'basket', 'basket');
+          if (r === 'wood') {
+            const o = w.avatar.getSlot('carry');
+            if (o) w.avatar.attachObject('carry', o, 'shoulder');
+          }
+          this.walkToShip();
+        }),
+      ),
+    { clip: 'walk', speed: BALANCE.walkSpeed });
+  }
+
+  static carryMul = () => 1;
+
+  private clip() {
+    return this.carrying?.r === 'wood' ? 'carryLog' : 'carryBasket';
+  }
+
+  private walkToShip() {
+    const w = this.w;
+    const root = this.port.pierRoot();
+    w.moveTo(root.x, root.z, () => {
+      const pe = this.trader.plankEndOnPier();
+      w.transfer = {
+        from: () => this.port.pierRoot(new THREE.Vector3()),
+        to: () => this.trader.plankEndOnPier(new THREE.Vector3()),
+        t: 0,
+        dur: Math.max(2, root.distanceTo(pe) / BALANCE.carrySpeed),
+        arc: 0,
+        clip: this.clip(),
+        onDone: () => this.boardPlank(),
+      };
+    }, { clip: this.clip(), speed: BALANCE.carrySpeed });
+  }
+
+  private boardPlank() {
+    const w = this.w;
+    const t = this.trader;
+    if (!t.plank) return this.abort();
+    w.transfer = {
+      from: () => t.plankEndOnPier(new THREE.Vector3()),
+      to: () => t.plank ? t.plank.start(new THREE.Vector3()) : t.deckPoint(new THREE.Vector3()),
+      t: 0,
+      dur: 2.2,
+      arc: 0,
+      clip: this.clip(),
+      onDone: () => {
+        w.transfer = {
+          from: () => (t.plank ? t.plank.start(new THREE.Vector3()) : t.deckPoint(new THREE.Vector3())),
+          to: () => t.deckPoint(new THREE.Vector3()),
+          t: 0,
+          dur: 1.6,
+          arc: 0,
+          clip: this.clip(),
+          onDone: () => this.dropOnDeck(),
+        };
+      },
+    };
+  }
+
+  private dropOnDeck() {
+    const w = this.w;
+    w.carrier = { obj: this.trader.ship.root, local: this.trader.ship.root.worldToLocal(w.pos.clone()), yaw: 0 };
+    w.playAction(this.carrying?.r === 'wood' ? 'depositLog' : 'deposit', () => {
+      w.carrier = null;
+      this.returnAshore();
+    });
+  }
+
+  private returnAshore() {
+    const w = this.w;
+    const t = this.trader;
+    w.transfer = {
+      from: () => t.deckPoint(new THREE.Vector3()),
+      to: () => (t.plank ? t.plank.start(new THREE.Vector3()) : t.plankEndOnPier(new THREE.Vector3())),
+      t: 0,
+      dur: 1.6,
+      arc: 0,
+      clip: 'walk',
+      onDone: () => {
+        w.transfer = {
+          from: () => (t.plank ? t.plank.start(new THREE.Vector3()) : t.plankEndOnPier(new THREE.Vector3())),
+          to: () => t.plankEndOnPier(new THREE.Vector3()),
+          t: 0,
+          dur: 2.0,
+          arc: 0,
+          clip: 'walk',
+          onDone: () => {
+            w.transfer = {
+              from: () => t.plankEndOnPier(new THREE.Vector3()),
+              to: () => this.port.pierRoot(new THREE.Vector3()),
+              t: 0,
+              dur: Math.max(2, this.port.pierRoot().distanceTo(t.plankEndOnPier()) / BALANCE.walkSpeed),
+              arc: 0,
+              clip: 'walk',
+              onDone: () => (this.busy = false),
+            };
+          },
+        };
+      },
+    };
+  }
+
+  private abort() {
+    if (this.carrying) {
+      this.economy.inTransit[this.carrying.r] -= this.carrying.n;
+      this.economy.portStock[this.carrying.r] += this.carrying.n;
+      this.carrying = null;
+    }
+    this.w.avatar.equip('carry', null, 'basket');
+    this.busy = false;
+  }
+
+  onEvent(name: string, clip: string) {
+    if ((clip === 'deposit' || clip === 'depositLog') && name === 'release' && this.carrying) {
+      const { r, n } = this.carrying;
+      this.economy.inTransit[r] -= n;
+      this.trader.load(r, n);
+      this.carrying = null;
+      this.w.avatar.equip('carry', null, 'basket');
+      const p = this.trader.deckPoint();
+      this.fx.burst('dust', p.setY(p.y + 0.2), new THREE.Vector3(0, 0.3, 0), 2, 0.5, 1);
+    }
+  }
+
+  dispose() {
+    this.abort();
+  }
+}
+
+// ====================================================================== carregador (logística)
+/**
+ * Carregador: leva a parcela destinada à exportação do Salão Real até o armazém do Porto.
+ * O recurso sai da fila de exportação ao ser recolhido e só entra no armazém do Porto na entrega.
+ */
+export class PorterRole {
+  label = 'Logística — levando mercadorias ao Porto';
+  private carrying: { r: ResourceType; n: number } | null = null;
+  private disposed = false;
+
+  constructor(
+    private w: Worker,
+    private hall: Store,
+    private port: Port,
+    private economy: Economy,
+    private fx: Particles,
+  ) {
+    w.avatar.equip('main', null, 'rightFist');
+    w.avatar.equip('carry', null, 'basket');
+  }
+
+  private next() {
+    if (this.disposed) return;
+    let best: ResourceType | null = null;
+    let bq = 0.99;
+    for (const r of RESOURCE_TYPES)
+      if (this.economy.exportQueue[r] > bq) {
+        bq = this.economy.exportQueue[r];
+        best = r;
+      }
+    if (!best) return this.w.goHome();
+    const r = best;
+    const dp = this.hall.dropFor(r);
+    const w = this.w;
+    w.moveTo(dp.stand.x, dp.stand.z, () =>
+      w.faceTo(dp.facing, () =>
+        w.playAction('pickup', () => {
+          const n = Math.min(this.economy.exportQueue[r], BALANCE.port.porterCarry * StevedoreRole.carryMul());
+          this.economy.exportQueue[r] -= n;
+          this.economy.inTransit[r] += n;
+          this.carrying = { r, n };
+          if (r === 'wood') {
+            w.avatar.equip('carry', 'logs', 'basket');
+            const o = w.avatar.getSlot('carry');
+            if (o) w.avatar.attachObject('carry', o, 'shoulder');
+          } else w.avatar.equip('carry', 'basket', 'basket');
+          const clip = r === 'wood' ? 'carryLog' : 'carryBasket';
+          const pd = this.port.dropFor(r);
+          w.moveTo(pd.stand.x, pd.stand.z, () => w.faceTo(pd.facing, () => w.playAction(r === 'wood' ? 'depositLog' : 'deposit', () => this.next())), { clip, speed: BALANCE.carrySpeed });
+        }),
+      ),
+    { clip: 'walk', speed: BALANCE.walkSpeed });
+  }
+
+  private started = false;
+  update() {
+    if (!this.started) {
+      this.started = true;
+      this.next();
+    }
+  }
+
+  onEvent(name: string, clip: string) {
+    if ((clip === 'deposit' || clip === 'depositLog') && name === 'release' && this.carrying) {
+      const { r, n } = this.carrying;
+      this.economy.inTransit[r] -= n;
+      this.economy.portStock[r] += n;
+      this.carrying = null;
+      this.w.avatar.equip('carry', null, 'basket');
+      this.economy.changed();
+      const p = this.port.dropFor(r).pile;
+      this.fx.burst('dust', p.clone().setY(p.y + 0.3), new THREE.Vector3(0, 0.3, 0), 2, 0.5, 1);
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    if (this.carrying) {
+      // devolve à fila (nada se perde nem se duplica)
+      this.economy.inTransit[this.carrying.r] -= this.carrying.n;
+      this.economy.exportQueue[this.carrying.r] += this.carrying.n;
+      this.carrying = null;
+    }
+    this.w.avatar.equip('carry', null, 'basket');
+  }
+}

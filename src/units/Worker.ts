@@ -48,6 +48,19 @@ export class Worker extends Unit {
   private preferredTree: TreeRef | null = null;
   private preferredDeposit: Deposit | null = null;
   trips = 0;
+  /** lenhador: árvores a cortar nesta designação (null = contínuo) */
+  quota: number | null = null;
+  treesDone = 0;
+  /** recolher: entrega a carga atual e volta ao armazém */
+  recalling = false;
+  /** reservado para recrutamento/obra (não está disponível) */
+  reserved = false;
+  /** ponto de reunião (armazém atual) — injetado pelo jogo */
+  home: (() => THREE.Vector3) | null = null;
+  /** chamado quando o trabalhador volta a ficar disponível */
+  onAvailable: ((w: Worker) => void) | null = null;
+  /** fixo de um edifício (estivador do Porto): nunca fica disponível */
+  staff = false;
 
   constructor(avatar: Avatar, nav: NavGrid, world: WorldMap, private ctx: WorkContext) {
     super('worker', avatar, nav, world);
@@ -66,20 +79,76 @@ export class Worker extends Unit {
     this.role = null;
   }
 
-  /** Define um papel externo (lavoura ou pastoreio). */
+  /** Disponível para nova função: sem tarefa, parado no ponto de reunião. */
+  get available() {
+    return !this.dead && !this.staff && !this.reserved && !this.job && !this.farmer && !this.role && !this.fleeing && !this.recalling && this.state === 'IDLE' && !this.transfer && !this.carrier;
+  }
+  /** ocupado com alguma função */
+  get busy() {
+    return !!(this.job || this.farmer || this.role);
+  }
+
+  /**
+   * Recolher: se carrega algo, termina a entrega no armazém; depois volta ao ponto de reunião e
+   * fica disponível.
+   */
+  recall() {
+    if (this.staff) return;
+    if (this.job && this.load > 0 && (this.state === 'TRANSPORTAR' || this.state === 'DEPOSITAR' || this.state === 'CARREGAR' || this.state === 'RECOLHER')) {
+      this.recalling = true;
+      if (this.state === 'RECOLHER' || this.state === 'CARREGAR') return; // termina de recolher e leva
+      return;
+    }
+    if (this.farmer && (this.farmer as unknown as { load: number }).load > 0) {
+      // o agricultor entrega o que colheu antes de voltar
+      (this.farmer as unknown as { recall?: () => void }).recall?.();
+    }
+    this.goHome();
+  }
+
+  /** Volta ao ponto de reunião (Salão Real ou Porto) e fica disponível. */
+  goHome() {
+    this.clearFarm();
+    this.cancelWork();
+    this.job = null;
+    this.quota = null;
+    this.recalling = false;
+    this.avatar.equip('main', null, 'rightFist');
+    this.avatar.equip('back', null, 'back');
+    this.avatar.equip('carry', null, 'basket');
+    this.container = null;
+    this.load = 0;
+    const h = this.home?.();
+    this.state = 'RETORNAR';
+    this.refreshClips();
+    const arrive = () => {
+      this.state = 'IDLE';
+      this.onAvailable?.(this);
+    };
+    if (!h) return arrive();
+    const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 4;
+    const ok = this.moveTo(h.x + Math.cos(a) * r, h.z + Math.sin(a) * r, arrive, { clip: 'walk', speed: BALANCE.walkSpeed });
+    if (!ok) arrive();
+  }
+
+  /** Define um papel externo (lavoura, pastoreio, obra, logística). */
   setRole(r: Worker['role'] | FarmerBehavior) {
     this.cancelWork();
     this.clearFarm();
     this.job = null;
+    this.quota = null;
     if ((r as FarmerBehavior).field) this.farmer = r as FarmerBehavior;
     else this.role = r as Worker['role'];
   }
 
-  /** Define a atividade (e opcionalmente o recurso específico). */
-  assign(job: Job, target?: { tree?: TreeRef; deposit?: Deposit }) {
+  /** Define a atividade (e opcionalmente o recurso específico). `quota`: árvores a cortar (lenhador). */
+  assign(job: Job, target?: { tree?: TreeRef; deposit?: Deposit }, quota: number | null = null) {
     this.clearFarm();
     this.cancelWork();
     this.job = job;
+    this.quota = job === 'wood' ? quota : null;
+    this.treesDone = 0;
+    this.recalling = false;
     this.preferredTree = target?.tree ?? null;
     this.preferredDeposit = target?.deposit ?? null;
     const t = TOOL[job];
@@ -200,11 +269,21 @@ export class Worker extends Unit {
       this.state = 'AGUARDAR_QUEDA';
       return;
     }
-    if (this.ft?.exhausted && this.tree) this.ctx.releaseTree(this.tree.resourceId);
+    if (this.ft?.exhausted && this.tree) {
+      this.ctx.releaseTree(this.tree.resourceId);
+      this.treesDone++;
+    }
     this.ft = null;
-    this.tree = this.preferredTree ?? this.ctx.findTree(this.pos, this.id);
+    // cota cumprida (ex.: três árvores): entrega o que falta e volta ao ponto de reunião
+    if (this.quota !== null && this.treesDone >= this.quota) {
+      this.tree = null;
+      return this.goHome();
+    }
+    this.tree = this.preferredTree ?? this.ctx.findTree(this.pos, this.id, this.quota !== null);
     this.preferredTree = null;
     if (!this.tree) {
+      // sem árvores próximas disponíveis: encerra a designação
+      if (this.quota !== null) return this.goHome();
       this.state = 'IDLE';
       this.wait = 3;
       this.retry = () => this.findWork();
@@ -318,7 +397,7 @@ export class Worker extends Unit {
       const logs = this.avatar.getSlot('carry');
       if (logs) this.avatar.attachObject('carry', logs, 'shoulder');
     }
-    const dp = this.ctx.castle.drop[this.job!];
+    const dp = this.ctx.castle.dropFor(this.job!);
     this.goTo(dp.stand, () => {
       this.state = 'DEPOSITAR';
       this.anchored = true;
@@ -328,6 +407,7 @@ export class Worker extends Unit {
 
   private afterDeposit() {
     this.trips++;
+    if (this.recalling) return this.goHome();
     this.state = 'RETORNAR';
     this.action = null;
     this.anchored = false;
@@ -407,7 +487,7 @@ export class Worker extends Unit {
         for (const m of this.containerItems) m.removeFromParent();
         this.containerItems = [];
         this.load = 0;
-        const p = this.ctx.castle.drop[this.job!].pile;
+        const p = this.ctx.castle.dropFor(this.job!).pile;
         fx.burst('dust', p.clone().setY(p.y + 0.3), new THREE.Vector3(0, 0.3, 0), 3, 0.6, 1);
       } else if (this.state === 'POSICIONAR' && this.container) {
         // deixa o recipiente no chão, à frente

@@ -15,34 +15,30 @@ import { VegetationSystem } from '../vegetation/VegetationSystem';
 import { RTSCamera } from '../camera/RTSCamera';
 import { InputController } from '../input/InputController';
 import { Hud, LoadingScreen } from '../ui/Hud';
-import { Castle } from '../buildings/Castle';
 import { DepositSystem } from '../resources/Deposits';
-import { ANDES_LAKE, CASTLE_SITE } from '../world/MapConfig';
+import { ANDES_LAKE } from '../world/MapConfig';
 import { CharacterAssets, ALL_VARIANTS } from '../units/CharacterAssets';
 import { EquipmentMaterials } from '../units/Equipment';
 import { NavGrid } from '../game/NavGrid';
 import { Particles } from '../fx/Particles';
-import { Economy, RESOURCE_TYPES } from '../game/Economy';
 import { WorkContext } from '../units/WorkContext';
 import { UnitManager } from '../units/UnitManager';
-import { GameUI } from '../ui/GameUI';
 import type { Worker } from '../units/Worker';
 import { Unit } from '../units/Unit';
-import type { Soldier } from '../units/Soldier';
 import { NavalWorld } from '../naval/NavalWorld';
 import { Sfx } from '../fx/Sfx';
 import type { Target } from '../combat/Targets';
 import { CombatSystem } from '../combat/CombatSystem';
 import { InvasionScenario } from '../naval/Invasion';
-import { NavalPanel } from '../ui/NavalPanel';
 import { FarmSystem } from '../farm/FarmSystem';
 import { FarmerBehavior } from '../farm/Farmer';
-import { FarmPanel } from '../ui/FarmPanel';
-import type { Field } from '../farm/Field';
 import { CROP_IDS } from '../farm/CropTypes';
 import { SheepRenderer } from '../animals/SheepRenderer';
 import { Herd } from '../animals/Herd';
 import { ShepherdRole } from '../animals/Shepherd';
+import { StoreRef } from '../buildings/Store';
+import { KingdomController } from '../game/KingdomController';
+import { SaveSystem } from '../game/Save';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -65,27 +61,27 @@ export class Game {
   vegetation!: VegetationSystem;
   grid!: ChunkGrid;
   hud!: Hud;
-  castle!: Castle;
+  /** armazém atual (Porto no início; Salão Real depois) */
+  readonly store = new StoreRef(null as never);
   deposits!: DepositSystem;
   readonly kingdomColor = new THREE.Color('#2f4f9a');
   characters!: CharacterAssets;
   nav!: NavGrid;
   fx!: Particles;
-  economy = new Economy();
   work!: WorkContext;
   units!: UnitManager;
-  ui!: GameUI;
-  private uiTimer = 0;
   naval!: NavalWorld;
   combat!: CombatSystem;
-  scenario!: InvasionScenario;
-  navPanel!: NavalPanel;
+  private _scenario: InvasionScenario | null = null;
   farm!: FarmSystem;
-  farmPanel!: FarmPanel;
-  private selectedField: Field | null = null;
   sheepRenderer!: SheepRenderer;
   readonly herds: Herd[] = [];
-  private pastureRing!: THREE.LineLoop;
+  /** jogo do reino (etapa 5): economia, edifícios, interface */
+  kc!: KingdomController;
+  saves!: SaveSystem;
+  get economy() {
+    return this.kc.economy;
+  }
   readonly sfx = new Sfx();
   /** escala de tempo da simulação (pausa/câmera lenta) */
   timeScale = 1;
@@ -154,14 +150,8 @@ export class Game {
     scene.add(createFarMountains(this.world));
     this.lighting = new Lighting(scene, q);
 
-    loading.set(0.6, 'Erguendo o Castelo Real…');
+    loading.set(0.6, 'Preparando o reino…');
     await nextFrame();
-    this.castle = new Castle(
-      { ...this.tex.castle, bark: [this.tex.barkAlbedo, this.tex.barkNormal] },
-      new THREE.Vector3(CASTLE_SITE.x, this.world.padHeights[0], CASTLE_SITE.z),
-      this.kingdomColor,
-    );
-    scene.add(this.castle.group);
     this.deposits = new DepositSystem(this.world, this.tex);
     scene.add(this.deposits.group);
 
@@ -186,12 +176,11 @@ export class Game {
     }, q.level === 'low' ? 500 : q.level === 'medium' ? 800 : 1100);
     this.scene.add(this.naval.group);
     this.combat = new CombatSystem(() => this.units.units, this.naval, this.sfx);
-    this.combat.buildings = [this.castle];
-    this.castle.onHitFx = (p) => this.naval.fx.emit('dust', p.x, p.y, p.z, 3, { spread: 1 });
-    this.scenario = new InvasionScenario({ naval: this.naval, units: this.units, combat: this.combat, castle: this.castle });
-    this.navPanel = new NavalPanel(this.scenario);
-    this.navPanel.onSpeed = (s) => (this.timeScale = s);
     this.setupFarm();
+    // etapa 5: o jogo começa só com o Porto, oito trabalhadores e o cargueiro
+    this.kc = new KingdomController(this);
+    this.kc.start();
+    this.saves = new SaveSystem(this);
     // passos na água rasa (desembarque, riachos, bofedales): respingos e ondas circulares
     Unit.onWade = (u, d) => {
       const y = u.pos.y + d;
@@ -202,7 +191,7 @@ export class Game {
     loading.set(0.85, 'Preparando câmera…');
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
     this.rts = new RTSCamera(aspect, (x, z) => this.world.heightAt(x, z));
-    this.rts.target.set(CASTLE_SITE.x + 6, 0, CASTLE_SITE.z + 10);
+    this.rts.target.copy(this.kc.buildings.port.pos).add(new THREE.Vector3(-4, 0, -6));
     this.rts.update(0, false);
     this.input = new InputController(renderer.domElement, this.rts);
     this.input.onTap = (ndc) => this.handleTap(ndc);
@@ -233,7 +222,7 @@ export class Game {
     this.ready = true;
   }
 
-  /** Navegação, economia, trabalhadores e guerreiros. */
+  /** Navegação, contexto de trabalho e unidades (o reino é montado pelo KingdomController). */
   private setupGameplay() {
     const w = this.world;
     this.nav = new NavGrid(w);
@@ -242,114 +231,28 @@ export class Game {
       this.nav.disc(p.x, p.z, Math.max(0.5, t.trunkRadius * 2), 1);
     }
     for (const r of w.resources) if (r.kind === 'stone') this.nav.disc(r.x, r.z, r.radius * 0.8, 1);
-    for (const o of this.castle.obstacles) this.nav.rect(o.minX, o.maxX, o.minZ, o.maxZ, 1);
     for (const d of this.deposits.deposits) for (const b of d.blockers) this.nav.disc(b.x, b.z, b.r, 1);
     const eq = new EquipmentMaterials(this.tex.barkAlbedo, this.tex.barkNormal, this.kingdomColor);
     this.fx = new Particles((x, z) => w.heightAt(x, z));
     this.scene.add(this.fx.group);
-    this.work = new WorkContext(w, this.nav, this.vegetation, this.castle, this.deposits, this.fx, this.economy, eq);
+    this.work = new WorkContext(w, this.nav, this.vegetation, this.store, this.deposits, this.fx, null as never, eq);
     this.scene.add(this.work.group);
     this.units = new UnitManager(this.characters, eq, this.nav, w, this.work, this.kingdomColor);
     this.scene.add(this.units.group);
-    this.ui = new GameUI();
-    this.economy.onChange((r, v) => this.ui.setResource(r, v));
-    for (const r of RESOURCE_TYPES) this.ui.setResource(r, 0);
-    this.units.onSelect = (u) => this.ui.showUnit(u);
-    this.ui.onDemo = (a) => {
-      const u = this.units.selected;
-      if (u && u.kind !== 'worker') (u as Soldier).demo(a);
-    };
-    // demonstração inicial: 2 trabalhadores por recurso + 2 espadachins + 2 lanceiros
-    const c = CASTLE_SITE;
-    const spawn: [Parameters<UnitManager['spawnWorker']>[0], number, number, 'wood' | 'gold' | 'iron' | 'clay', string][] = [
-      ['worker_m_a', c.x + 16, c.z + 10, 'wood', 'Bjorn'],
-      ['worker_m_b', c.x + 18, c.z + 11, 'wood', 'Aleksei'],
-      ['worker_f_a', c.x + 14, c.z + 12, 'gold', 'Ingrid'],
-      ['worker_m_a', c.x + 20, c.z + 12, 'gold', 'Tobias'],
-      ['worker_m_b', c.x + 12, c.z + 11, 'iron', 'Matvei'],
-      ['worker_f_b', c.x + 22, c.z + 10, 'iron', 'Sigrid'],
-      ['worker_f_a', c.x + 16, c.z + 14, 'clay', 'Marta'],
-      ['worker_f_b', c.x + 19, c.z + 15, 'clay', 'Yara'],
-    ];
-    for (const [v, x, z, job, name] of spawn) this.units.spawnWorker(v, x, z, job, name);
-    this.units.spawnSoldier('swordsman', c.x - 3, c.z + 13, 'Rurik');
-    this.units.spawnSoldier('swordsman', c.x - 1, c.z + 14.5, 'Haldor');
-    this.units.spawnSoldier('spearman', c.x + 2.5, c.z + 13, 'Erland');
-    this.units.spawnSoldier('spearman', c.x + 4.5, c.z + 14.5, 'Vidar');
   }
 
-  /** Lavouras: sistema, painel e fábrica do comportamento agrícola dos trabalhadores. */
+  /** Lavouras e rebanhos. */
   private setupFarm() {
     this.farm = new FarmSystem(this.world, this.nav, this.terrain, this.vegetation, this.tex, this.q, this.renderer);
     this.scene.add(this.farm.group);
-    for (const u of this.units.units) this.prepWorker(u as Worker);
-    const p = (this.farmPanel = new FarmPanel());
-    p.onSpeed = (s) => (this.timeScale = s);
-    p.onCancel = () => this.farm.hidePreview();
-    p.onConfirm = () => {
-      const m = p.mode;
-      const f = this.farm.previewField;
-      if (m?.kind === 'crop' && f) {
-        const nf = f.valid ? this.farm.createField(m.crop, f.cx, f.cz) : null;
-        if (nf) {
-          p.setStatus(`Campo de ${nf.crop.name.toLowerCase()} criado. Selecione um trabalhador e toque no campo para enviá-lo.`);
-          this.selectedField = nf;
-          p.mode = null;
-        } else p.setStatus(`<span style="color:#f19a80">Área inválida:</span> ${f.reasons.join(', ')}`);
-      }
-    };
-    p.onDemo = () => this.farmDemo();
-    // rebanhos
     this.sheepRenderer = new SheepRenderer();
     this.scene.add(this.sheepRenderer.group);
-    const rg = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 64 }, () => new THREE.Vector3()));
-    this.pastureRing = new THREE.LineLoop(rg, new THREE.LineBasicMaterial({ color: 0xbfe08a, transparent: true, opacity: 0.85, depthTest: false }));
-    this.pastureRing.visible = false;
-    this.pastureRing.renderOrder = 7;
-    this.pastureRing.frustumCulled = false;
-    this.scene.add(this.pastureRing);
-    p.onMode = () => (this.pastureRing.visible = false);
-    this.onPastureTap = (pt) => {
-      this.showPasture(pt, 26);
-      const sel = this.units.selected;
-      // rebanho existente: o pastor (ou o trabalhador selecionado) conduz o rebanho até lá
-      const h = this.herds.reduce<Herd | null>((a, b) => (!a || b.center.distanceTo(pt) < a.center.distanceTo(pt) ? b : a), null);
-      if (h) {
-        let shep = this.units.units.find((u) => (u as Worker).role instanceof ShepherdRole && ((u as Worker).role as ShepherdRole).herd === h) as Worker | undefined;
-        if (!shep && sel && sel.kind === 'worker') {
-          shep = sel as Worker;
-          shep.setRole(new ShepherdRole(shep, h, this.castle, this.economy, this.fx));
-        }
-        if (shep) {
-          (shep.role as ShepherdRole).conduct(pt);
-          p.setStatus('O pastor conduz o rebanho para a nova área de pastoreio.');
-        } else {
-          h.pasture.copy(pt);
-          p.setStatus('Área de pastoreio definida. Selecione um trabalhador para ser o pastor.');
-        }
-      } else {
-        const nh = this.addHerd(pt, 16);
-        if (sel && sel.kind === 'worker') (sel as Worker).setRole(new ShepherdRole(sel as Worker, nh, this.castle, this.economy, this.fx));
-        p.setStatus('Novo rebanho de ovelhas na área de pastoreio.');
-      }
-      p.mode = null;
-    };
   }
 
   addHerd(at: THREE.Vector3, n: number) {
     const h = new Herd(this.world, this.sheepRenderer, at, n, 11 + this.herds.length * 7);
     this.herds.push(h);
     return h;
-  }
-
-  private showPasture(c: THREE.Vector3, r: number) {
-    const pos = this.pastureRing.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < 64; i++) {
-      const a = (i / 64) * Math.PI * 2, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      pos.setXYZ(i, x, this.world.heightAt(x, z) + 0.15, z);
-    }
-    pos.needsUpdate = true;
-    this.pastureRing.visible = true;
   }
 
   /** Atualiza rebanhos (simulação) e envia o estado visual das ovelhas. */
@@ -364,7 +267,14 @@ export class Game {
 
   prepWorker(w: Worker) {
     if (w.kind !== 'worker') return;
-    w.makeFarmerFor = (f) => new FarmerBehavior(w, f, this.farm, this.castle, this.economy, this.fx, this.work.group);
+    w.makeFarmerFor = (f) => new FarmerBehavior(w, f, this.farm, this.store, this.economy, this.fx, this.work.group);
+  }
+
+  /** cenário de invasão (etapa 3) — preservado para uso futuro; criado só sob demanda (testes) */
+  get scenario(): InvasionScenario | null {
+    const hall = this.kc?.buildings.hall?.castle;
+    if (!this._scenario && hall) this._scenario = new InvasionScenario({ naval: this.naval, units: this.units, combat: this.combat, castle: hall });
+    return this._scenario;
   }
 
   /** Demonstração: quatro campos (um por cultura) em estágios diferentes e trabalhadores em cada um. */
@@ -391,32 +301,35 @@ export class Game {
       if (crop === 'fava') this.farm.fastForward(f, 0.45);
       for (let k = 0; k < 2; k++) {
         const v = variants[(i * 2 + k) % 4];
-        const w = this.units.spawnWorker(v, f.cx + f.e.x * (k ? 1 : -1) * (f.R + 2), f.cz + f.e.y * (k ? 1 : -1) * (f.R + 2), 'wood', names[n++ % names.length]);
-        this.prepWorker(w);
+        const w = this.units.spawnWorker(v, f.cx + f.e.x * (k ? 1 : -1) * (f.R + 2), f.cz + f.e.y * (k ? 1 : -1) * (f.R + 2), null, names[n++ % names.length]);
+        this.kc.prepWorker(w);
         w.setRole(w.makeFarmerFor!(f));
       }
     });
-    this.selectedField = this.farm.fields[0] ?? null;
     // rebanho no pasto junto ao lago andino, com um pastor
     const pas = this.farm.findSites(1, { x0: -420, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
     const h = this.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 22);
-    const shep = this.units.spawnWorker('worker_m_b', pas.x + 8, pas.z + 6, 'wood', 'Pastor Ccama');
-    this.prepWorker(shep);
-    shep.setRole(new ShepherdRole(shep, h, this.castle, this.economy, this.fx));
-    this.farmPanel.setStatus(`Demonstração: ${this.farm.fields.length} campos, ${n} agricultores e um rebanho de ${h.sheep.length} ovelhas com pastor.`);
+    const shep = this.units.spawnWorker('worker_m_b', pas.x + 8, pas.z + 6, null, 'Pastor Ccama');
+    this.kc.prepWorker(shep);
+    shep.setRole(new ShepherdRole(shep, h, this.store, this.economy, this.fx));
   }
 
   /** Alvos terrestres (unidades) para projéteis e flechas. */
   landTargets(): (Target & { pos: THREE.Vector3 })[] {
     return this.units.units.filter((u) => !u.dead);
   }
-  private bTargets: { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] | null = null;
+  /** edifícios atingíveis por projéteis (caixas alinhadas que envolvem cada parte) */
   buildingTargets(): { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] {
-    if (!this.bTargets) {
-      const base = this.castle.group.position.y;
-      this.bTargets = this.castle.obstacles.map((o) => ({ target: this.castle, ...o, top: base + 15 }));
+    const out: { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] = [];
+    for (const b of this.kc?.buildings.buildings ?? []) {
+      if (!b.alive || b.state !== 'done') continue;
+      if (b.castle) for (const o of b.castle.obstacles) out.push({ target: b, ...o, top: b.pos.y + 15 });
+      else {
+        const r = Math.hypot(b.spec.w, b.spec.d) / 2;
+        out.push({ target: b, minX: b.pos.x - r * 0.7, maxX: b.pos.x + r * 0.7, minZ: b.pos.z - r * 0.7, maxZ: b.pos.z + r * 0.7, top: b.pos.y + b.spec.h * 0.8 });
+      }
     }
-    return this.castle.alive ? this.bTargets : [];
+    return out;
   }
   /** Impacto de bala no solo: pode derrubar árvores próximas. */
   private groundImpact(p: THREE.Vector3, k: number) {
@@ -431,67 +344,13 @@ export class Game {
     }
   }
 
-  /** Toque: seleciona unidade; com unidade selecionada, indica destino ou recurso. */
+  /** Toque no mapa: o controlador do reino decide (seleção, ações contextuais, posicionamento). */
   private handleTap(ndc: THREE.Vector2) {
-    const cam = this.rts.camera;
-    // modo de posicionamento de campo / pasto
-    const mode = this.farmPanel?.mode;
-    if (mode) {
-      const p = this.groundPick(ndc);
-      if (!p) return;
-      if (mode.kind === 'crop') {
-        const f = this.farm.showPreview(mode.crop, p.x, p.z);
-        this.farmPanel.setStatus(f.valid ? `Área válida (${f.area} m², ${f.plants.length} plantas). Toque em <b>Confirmar</b>.` : `<span style="color:#f19a80">Inválida:</span> ${f.reasons.join(', ')}`);
-      } else this.onPastureTap?.(p);
-      return;
-    }
-    const hit = this.units.pick(ndc, cam, cam.aspect);
-    const ship = hit ? null : this.scenario.pickShip(ndc, cam, cam.aspect);
-    if (ship) {
-      this.units.select(null);
-      this.scenario.select(ship === this.scenario.selectedShip ? null : ship);
-      this.navPanel.refresh();
-      return;
-    }
-    if (hit) this.scenario.select(null);
-    if (hit) {
-      this.units.select(hit === this.units.selected ? null : hit);
-      return;
-    }
-    const sel = this.units.selected;
-    if (!sel) return;
-    const p = this.groundPick(ndc);
-    if (!p) return;
-    if (sel.kind === 'worker') {
-      const wk = sel as Worker;
-      // campo tocado: o trabalhador vai cultivá-lo
-      const fld = this.farm.fieldAt(p.x, p.z);
-      if (fld && wk.makeFarmerFor) {
-        this.selectedField = fld;
-        return wk.setRole(wk.makeFarmerFor(fld));
-      }
-      // recurso tocado?
-      for (const d of this.deposits.deposits) {
-        if (d.center.distanceTo(p) < (d.kind === 'clay' ? 6 : 4.5) && !d.depleted) return wk.assign(d.kind, { deposit: d });
-      }
-      let bestT = null as null | ReturnType<typeof this.vegetation.trees.get>;
-      let bd = 2.5;
-      for (const t of this.vegetation.trees.values()) {
-        const tp = new THREE.Vector3().setFromMatrixPosition(t.matrix);
-        const d = Math.hypot(tp.x - p.x, tp.z - p.z);
-        if (d < bd && t.height > 5) {
-          bd = d;
-          bestT = t;
-        }
-      }
-      if (bestT) return wk.assign('wood', { tree: bestT });
-      if (this.castle.yardCenter.distanceTo(p) < 8 && wk.job) return;
-      wk.commandMove(p.x, p.z);
-    } else (sel as Soldier).commandMove(p.x, p.z);
+    this.kc.tap(ndc);
   }
 
   /** Ponto do terreno sob o toque (marcha ao longo do raio). */
-  private groundPick(ndc: THREE.Vector2): THREE.Vector3 | null {
+  groundPick(ndc: THREE.Vector2): THREE.Vector3 | null {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.rts.camera);
     const o = ray.ray.origin, d = ray.ray.direction;
@@ -511,13 +370,15 @@ export class Game {
     return null;
   }
 
-  /** texto extra do painel (rebanhos) */
-  farmExtra(): string {
-    return this.herds
-      .map((h, i) => `🐑 Rebanho ${i + 1}: ${h.sheep.length} ovelhas (${h.sheep.filter((s) => s.age < 220).length} cordeiros) · lã pronta ${h.woolReady.length} · nascimentos ${h.births}`)
-      .join('<br>');
+  /** menu do jogo (engrenagem): qualidade, FPS, salvar/carregar, tela cheia */
+  toggleMenu() {
+    this.hud.toggleMenu({
+      save: () => this.saves.save(),
+      load: () => this.saves.load(),
+      fresh: () => this.saves.newGame(),
+      hasSave: () => this.saves.hasSave(),
+    });
   }
-  onPastureTap?: (p: THREE.Vector3) => void;
 
   resize() {
     const r = this.renderer;
@@ -565,21 +426,13 @@ export class Game {
     this.hud.setHeading(this.rts.yaw);
     if (this.units) {
       const sdt = dt * this.timeScale;
-      this.uiTimer += dt;
       this.naval.update(sdt);
       this.naval.updateLod(cam.position);
-      this.scenario.update(sdt);
+      this._scenario?.update(sdt);
       this.farm.update(sdt, cam, dt);
       this.updateHerds(sdt, cam);
       this.combat.update(sdt);
-      this.castle.update(sdt, this.naval.fx);
-      // acompanhar o navio selecionado
-      const fs = this.navPanel.follow ? this.scenario.selectedShip : null;
-      if (fs) {
-        const k = 1 - Math.exp(-dt * 3);
-        this.rts.target.x += (fs.x - this.rts.target.x) * k;
-        this.rts.target.z += (fs.z - this.rts.target.z) * k;
-      }
+      this.kc.update(sdt);
       this.sfx.listener.x = this.rts.target.x;
       this.sfx.listener.z = this.rts.target.z;
       this.sfx.listener.dist = this.rts.distance;
@@ -587,12 +440,7 @@ export class Game {
       this.units.update(dt, cam);
       this.work.update(dt);
       this.fx.update(dt);
-      if (this.uiTimer > 0.25) {
-        this.uiTimer = 0;
-        this.ui.refresh(this.units.selected);
-        this.navPanel.refresh();
-        if (!this.farmPanel.el.querySelector('.navbody')!.hasAttribute('hidden')) this.farmPanel.showField(this.selectedField, this.farmExtra());
-      }
+      this.kc.frame();
     }
     const d = this.rts.distance;
     const fog = this.scene.fog as THREE.Fog;
@@ -618,11 +466,11 @@ export class Game {
       this.elapsed += dt;
       globalUniforms.uTime.value = this.elapsed;
       this.naval.update(dt);
-      this.scenario.update(dt);
+      this._scenario?.update(dt);
       this.farm.update(dt, this.rts.camera);
       this.updateHerds(dt, this.rts.camera);
       this.combat.update(dt);
-      this.castle.update(dt, this.naval.fx);
+      this.kc.update(dt);
       this.units.update(dt, this.rts.camera);
       this.work.update(dt);
       this.fx.update(dt);

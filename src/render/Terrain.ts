@@ -106,7 +106,7 @@ export class TerrainSystem {
       while (use < 3 && !c.meshes[use]) use++;
       if (use !== want && vis) this.pending.push({ c, lod: want });
       if (use !== c.current) {
-        if (c.current >= 0) c.meshes[c.current]!.visible = false;
+        if (c.current >= 0 && c.meshes[c.current]) c.meshes[c.current]!.visible = false;
         c.current = use;
       }
       c.meshes[use]!.visible = vis;
@@ -193,6 +193,25 @@ export class TerrainSystem {
     mesh.name = `terrain.${c.x0}.${c.z0}.L${lod}`;
     c.meshes[lod] = mesh;
     this.group.add(mesh);
+  }
+
+  /**
+   * Refaz as malhas dos chunks que cruzam o retângulo (após nivelar o terreno para uma obra).
+   * O LOD grosso é refeito na hora; os finos voltam a ser construídos progressivamente.
+   */
+  invalidate(minX: number, maxX: number, minZ: number, maxZ: number) {
+    for (const c of this.chunks) {
+      if (c.x0 > maxX + 2 || c.x0 + c.w < minX - 2 || c.z0 > maxZ + 2 || c.z0 + c.d < minZ - 2) continue;
+      for (let l = 0; l < 4; l++) {
+        const m = c.meshes[l];
+        if (!m) continue;
+        m.removeFromParent();
+        m.geometry.dispose();
+        c.meshes[l] = null;
+      }
+      c.current = -1;
+      this.build(c, 3);
+    }
   }
 
   /** Marca a máscara de campos para reenvio à GPU (após pintar `fieldData`). */

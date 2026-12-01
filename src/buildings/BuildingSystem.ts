@@ -1,0 +1,352 @@
+import * as THREE from 'three';
+import type { WorldMap } from '../world/WorldMap';
+import type { NavGrid } from '../game/NavGrid';
+import type { TerrainSystem } from '../render/Terrain';
+import type { VegetationSystem } from '../vegetation/VegetationSystem';
+import type { FarmSystem } from '../farm/FarmSystem';
+import type { CastleTextures } from './Castle';
+import { Castle } from './Castle';
+import { Building, Port } from './Building';
+import { BUILDINGS, BuildingId } from './BuildingTypes';
+import { buildingKit } from './BuildingModels';
+import { CASTLE_SITE } from '../world/MapConfig';
+import { BALANCE } from '../config/balance';
+import type { NavalNav } from '../naval/NavalNav';
+import type { ShipSpec } from '../naval/ShipTypes';
+
+export interface PlaceCheck {
+  ok: boolean;
+  reasons: string[];
+  y: number;
+}
+
+/**
+ * Edifícios do reino: criação do Porto inicial, posicionamento (pré-visualização 3D girável, verde
+ * para posição válida e vermelho para inválida), validação (inclinação, colisões, água, lavouras,
+ * acesso, edifícios únicos), nivelamento do terreno da obra e seleção por toque.
+ */
+export class BuildingSystem {
+  readonly group = new THREE.Group();
+  readonly buildings: Building[] = [];
+  port!: Port;
+  private ghost: THREE.Group | null = null;
+  private ghostId: BuildingId | null = null;
+  private ghostMat = new THREE.MeshStandardMaterial({ color: 0x6fc46a, transparent: true, opacity: 0.55, roughness: 0.8, depthWrite: false });
+  private ghostRing: THREE.Mesh;
+
+  constructor(
+    private world: WorldMap,
+    private nav: NavGrid,
+    private terrain: TerrainSystem,
+    private veg: VegetationSystem,
+    private farm: FarmSystem | null,
+    private tex: CastleTextures,
+    private kingdom: THREE.Color,
+  ) {
+    this.group.name = 'edificios';
+    const rg = new THREE.RingGeometry(0.96, 1, 48).rotateX(-Math.PI / 2);
+    this.ghostRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x6fc46a, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
+    this.ghostRing.renderOrder = 8;
+    this.ghostRing.visible = false;
+    this.group.add(this.ghostRing);
+  }
+
+  setFarm(f: FarmSystem) {
+    this.farm = f;
+  }
+
+  /** edifício vivo (não arruinado) deste tipo */
+  get(id: BuildingId): Building | null {
+    return this.buildings.find((b) => b.spec.id === id && b.state !== 'ruin') ?? null;
+  }
+  ruinOf(id: BuildingId): Building | null {
+    return this.buildings.find((b) => b.spec.id === id && b.state === 'ruin') ?? null;
+  }
+  doneOf(id: BuildingId): Building | null {
+    return this.buildings.find((b) => b.spec.id === id && b.state === 'done') ?? null;
+  }
+  get hall() {
+    return this.doneOf('hall');
+  }
+  /** capacidade de moradia */
+  capacity() {
+    let c = BALANCE.kingdom.camp;
+    for (const b of this.buildings) if (b.done) c += b.spec.id === 'house' ? BALANCE.kingdom.houseCapacity : b.spec.id === 'hall' ? BALANCE.kingdom.hallCapacity : 0;
+    return c;
+  }
+  count(id: BuildingId) {
+    return this.buildings.filter((b) => b.spec.id === id && b.state !== 'ruin').length;
+  }
+
+  // ------------------------------------------------------------------ Porto inicial
+  /** Escolhe a margem do lago próxima à aldeia com profundidade para o cargueiro e ergue o Porto. */
+  createPort(naval: NavalNav, cargo: ShipSpec): Port {
+    const W = this.world;
+    let best: { x: number; z: number; yaw: number; score: number; L: number } | null = null;
+    for (let z = -70; z <= -6; z += 2)
+      for (let x = -10; x <= 100; x += 2) {
+        const d = W.lakeDistance.sample(x, z);
+        if (d < 0.5 || d > 3.5) continue;
+        const h = W.heightAt(x, z);
+        if (h < 0.25 || h > 1.6) continue;
+        // direção para a água (gradiente da distância à margem)
+        const gx = W.lakeDistance.sample(x + 2, z) - W.lakeDistance.sample(x - 2, z);
+        const gz = W.lakeDistance.sample(x, z + 2) - W.lakeDistance.sample(x, z - 2);
+        const gl = Math.hypot(gx, gz);
+        if (gl < 1e-3) continue;
+        const dx = -gx / gl, dz = -gz / gl;
+        const yaw = Math.atan2(dx, dz);
+        // comprimento do píer até a água ter profundidade para o cargueiro
+        let L = 0;
+        for (let l = 8; l <= 24; l += 1) {
+          if (-W.heightAt(x + dx * l, z + dz * l) >= cargo.draft + 0.9) {
+            L = l + 2;
+            break;
+          }
+        }
+        if (!L) continue;
+        // atracadouro ao lado da ponta: navegável e com folga
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const bl = 1.8 + cargo.beam / 2 + 0.5, bz = L - 7;
+        const bx = x + bl * c + bz * s, bzW = z - bl * s + bz * c;
+        if (!naval.okAt(bx, bzW, cargo, 0.6)) continue;
+        // terreno do armazém (atrás da margem) razoavelmente plano e livre
+        let hmin = 99, hmax = -99, blocked = 0;
+        for (let lz = -10; lz <= -1; lz += 1.5)
+          for (let lx = -9; lx <= 9; lx += 1.5) {
+            const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
+            const hh = W.heightAt(wx, wz);
+            hmin = Math.min(hmin, hh);
+            hmax = Math.max(hmax, hh);
+            if (!this.nav.isFree(wx, wz) && W.waterDepth(wx, wz) <= 0) blocked++;
+          }
+        if (hmin < 0.15 || hmax - hmin > 3.2) continue;
+        const dCastle = Math.hypot(x - CASTLE_SITE.x, z - (CASTLE_SITE.z + 10));
+        const score = Math.abs(dCastle - 55) + (hmax - hmin) * 6 + blocked * 3 + L * 0.6;
+        if (!best || score < best.score) best = { x, z, yaw, score, L };
+      }
+    const site = best ?? { x: 44, z: -30, yaw: Math.PI, L: 16, score: 0 };
+    const y = Math.max(0.35, W.heightAt(site.x, site.z));
+    const port = new Port(new THREE.Vector3(site.x, y, site.z), site.yaw, this.tex, this.kingdom, site.L);
+    this.flatten(port, 1, true);
+    this.clearGround(port);
+    this.clearTrees(port, 3);
+    this.blockNav(port, 1);
+    this.buildings.push(port);
+    this.group.add(port.group);
+    this.port = port;
+    return port;
+  }
+
+  // ------------------------------------------------------------------ posicionamento
+  check(id: BuildingId, x: number, z: number, yaw: number, opts: { access?: THREE.Vector3 | null; ignoreUnique?: boolean } = {}): PlaceCheck {
+    const spec = BUILDINGS[id];
+    const reasons: string[] = [];
+    const W = this.world;
+    if (!opts.ignoreUnique && spec.unique && this.get(id)) reasons.push('já existe');
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    let hmin = 1e9, hmax = -1e9, sum = 0, n = 0;
+    let blocked = 0, water = 0, field = 0, out = 0;
+    const hw = spec.w / 2 + 0.5, hd = spec.d / 2 + 0.5;
+    for (let lz = -hd; lz <= hd; lz += 1)
+      for (let lx = -hw; lx <= hw; lx += 1) {
+        const wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
+        if (!W.isPlayable(wx, wz)) out++;
+        const h = W.heightAt(wx, wz);
+        hmin = Math.min(hmin, h);
+        hmax = Math.max(hmax, h);
+        sum += h;
+        n++;
+        if (W.waterDepth(wx, wz) > 0.02 || h < 0.3) water++;
+        else if (!this.nav.isFree(wx, wz)) blocked++;
+        if (this.farm?.fieldAt(wx, wz)) field++;
+        for (const b of this.buildings) {
+          if (Math.hypot(b.pos.x - wx, b.pos.z - wz) > Math.hypot(b.spec.w, b.spec.d) / 2 + 1) continue;
+          const lx2 = (wx - b.pos.x) * Math.cos(b.yaw) - (wz - b.pos.z) * Math.sin(b.yaw);
+          const lz2 = (wx - b.pos.x) * Math.sin(b.yaw) + (wz - b.pos.z) * Math.cos(b.yaw);
+          if (Math.abs(lx2) < b.spec.w / 2 && Math.abs(lz2) < b.spec.d / 2) blocked++;
+        }
+      }
+    if (out) reasons.push('fora do reino');
+    if (water) reasons.push('água');
+    if (blocked > (id === 'hall' ? 4 : 1)) reasons.push('obstáculos');
+    if (field) reasons.push('lavoura');
+    const maxDiff = id === 'hall' ? 5.5 : 2.8;
+    if (hmax - hmin > maxDiff) reasons.push('terreno inclinado');
+    // acesso: a porta precisa ser alcançável a partir do armazém
+    if (!reasons.length && opts.access) {
+      const door = this.localPoint(id, 'door', x, z, yaw);
+      const fd = this.nav.nearestFree(door.x, door.z, 4);
+      const path = fd ? this.nav.findPath(opts.access.x, opts.access.z, fd.x, fd.y) : null;
+      if (!path) reasons.push('sem acesso');
+    }
+    return { ok: reasons.length === 0, reasons, y: n ? sum / n : W.heightAt(x, z) };
+  }
+
+  private localPoint(id: BuildingId, name: string, x: number, z: number, yaw: number) {
+    const p = id === 'hall' ? new THREE.Vector3(0, 0, 11) : (this.kitPoints(id)[name] ?? new THREE.Vector3(0, 0, BUILDINGS[id].d / 2 + 1));
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    return new THREE.Vector3(x + p.x * c + p.z * s, 0, z - p.x * s + p.z * c);
+  }
+  private kitCache = new Map<BuildingId, Record<string, THREE.Vector3>>();
+  private kitPoints(id: BuildingId) {
+    let p = this.kitCache.get(id);
+    if (!p) {
+      p = buildingKit(id, this.kingdom).points;
+      this.kitCache.set(id, p);
+    }
+    return p;
+  }
+
+  /** Pré-visualização 3D (fantasma) com indicador de validade. */
+  showGhost(id: BuildingId, x: number, z: number, yaw: number, ok: boolean, y: number) {
+    if (this.ghostId !== id) {
+      this.hideGhost();
+      this.ghost = this.makeGhost(id);
+      this.ghostId = id;
+      this.group.add(this.ghost);
+    }
+    const g = this.ghost!;
+    g.visible = true;
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    this.ghostMat.color.set(ok ? 0x6fc46a : 0xd65a4a);
+    const r = this.ghostRing;
+    r.visible = true;
+    r.position.set(x, y + 0.2, z);
+    r.scale.setScalar(Math.hypot(BUILDINGS[id].w, BUILDINGS[id].d) / 2 + 0.5);
+    (r.material as THREE.MeshBasicMaterial).color.set(ok ? 0x6fc46a : 0xd65a4a);
+  }
+  hideGhost() {
+    if (this.ghost) this.ghost.visible = false;
+    this.ghostRing.visible = false;
+  }
+  private ghosts = new Map<BuildingId, THREE.Group>();
+  private makeGhost(id: BuildingId): THREE.Group {
+    const cached = this.ghosts.get(id);
+    if (cached) return cached;
+    let g: THREE.Group;
+    if (id === 'hall') {
+      const c = new Castle(this.tex, new THREE.Vector3(), this.kingdom, 0);
+      g = c.group;
+    } else {
+      const kit = buildingKit(id, this.kingdom);
+      const m = this.ghostMat;
+      g = kit.build({ stone: m, plaster: m, wood: m, timber: m, roof: m, thatch: m, dark: m, iron: m, cloth: m, straw: m } as never, false);
+    }
+    g.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.material = this.ghostMat;
+        mesh.castShadow = false;
+        mesh.renderOrder = 6;
+      }
+    });
+    this.ghosts.set(id, g);
+    return g;
+  }
+
+  /** Inicia a obra: cria o edifício no estado de canteiro (sem nivelar ainda: o construtor prepara o terreno). */
+  place(id: BuildingId, x: number, z: number, yaw: number, y: number): Building {
+    const b = new Building(id, new THREE.Vector3(x, y, z), yaw, this.tex, this.kingdom);
+    b.setProgress(0);
+    this.buildings.push(b);
+    this.group.add(b.group);
+    this.clearGround(b);
+    this.blockNav(b, 1);
+    return b;
+  }
+
+  /** Remove uma obra cancelada (o chamador reembolsa). */
+  cancel(b: Building) {
+    this.blockNav(b, -1);
+    b.group.removeFromParent();
+    const i = this.buildings.indexOf(b);
+    if (i >= 0) this.buildings.splice(i, 1);
+  }
+
+  /** Nivelamento progressivo do terreno da obra (k = 0..1 do nivelamento completo). */
+  flatten(b: Building, k: number, landOnly = false) {
+    const W = this.world;
+    const g = W.height;
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    const hw = b.spec.w / 2 + 0.8, hd = b.spec.d / 2 + 0.8, fall = 3.5;
+    const R = Math.hypot(hw, hd) + fall + 1;
+    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    for (let wz = Math.floor(b.pos.z - R); wz <= Math.ceil(b.pos.z + R); wz++)
+      for (let wx = Math.floor(b.pos.x - R); wx <= Math.ceil(b.pos.x + R); wx++) {
+        const dx = wx - b.pos.x, dz = wz - b.pos.z;
+        const lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (landOnly && lz > -1.2) continue;
+        const ex = Math.max(0, Math.abs(lx) - hw), ez = Math.max(0, Math.abs(lz) - hd);
+        const e = Math.hypot(ex, ez);
+        if (e > fall) continue;
+        const i = Math.round(wx - g.x0), j = Math.round(wz - g.z0);
+        if (i < 0 || j < 0 || i >= g.sizeX || j >= g.sizeZ) continue;
+        const idx = j * g.sizeX + i;
+        const w = (1 - smooth(0, fall, e)) * k;
+        g.data[idx] += (b.pos.y - g.data[idx]) * w;
+        minX = Math.min(minX, wx); maxX = Math.max(maxX, wx); minZ = Math.min(minZ, wz); maxZ = Math.max(maxZ, wz);
+      }
+    if (minX > maxX) return;
+    this.terrain.invalidate(minX, maxX, minZ, maxZ);
+    this.nav.recost(W, minX, maxX, minZ, maxZ);
+    this.veg.grid.version++;
+  }
+
+  /** Remove a vegetação rasteira, pedrinhas e troncos caídos sob a obra. */
+  private clearGround(b: Building) {
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    // pegada + faixa de transição do nivelamento (onde o relevo muda)
+    const hw = b.spec.w / 2 + 3.5, hd = b.spec.d / 2 + 3.5;
+    const inside = (x: number, z: number) => {
+      const dx = x - b.pos.x, dz = z - b.pos.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      return Math.abs(lx) < hw && Math.abs(lz) < hd;
+    };
+    const R = Math.hypot(hw, hd);
+    for (const l of this.veg.layers)
+      if (l.name.startsWith('ground.') || l.name.startsWith('andes.') || l.name.startsWith('rock.') || l.name.startsWith('log.')) l.hideWhere(inside, b.pos.x - R, b.pos.x + R, b.pos.z - R, b.pos.z + R);
+  }
+
+  /** remove as árvores sob o edifício (Porto inicial) */
+  clearTrees(b: Building, margin: number) {
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    for (const [id, t] of this.veg.trees) {
+      const p = new THREE.Vector3().setFromMatrixPosition(t.matrix);
+      const dx = p.x - b.pos.x, dz = p.z - b.pos.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) > b.spec.w / 2 + margin || Math.abs(lz) > b.spec.d / 2 + margin + 4) continue;
+      t.layer.hide(t.instance);
+      this.nav.disc(p.x, p.z, Math.max(0.5, t.trunkRadius * 2), -1);
+      this.veg.trees.delete(id);
+    }
+  }
+
+  private blockNav(b: Building, delta: 1 | -1) {
+    for (const [cx, cz, hw, hd] of b.worldBlocks()) this.nav.orect(cx, cz, hw, hd, b.yaw, delta);
+  }
+
+  /** Edifício sob o toque. */
+  pick(ray: THREE.Ray): Building | null {
+    let best: Building | null = null;
+    let bd = 1e9;
+    for (const b of this.buildings) {
+      const d = b.rayHit(ray);
+      if (d !== null && d < bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  update(dt: number, fx: Parameters<Building['update']>[1]) {
+    for (const b of this.buildings) b.update(dt, fx);
+  }
+}
+
+function smooth(a: number, b: number, x: number) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}

@@ -38,6 +38,18 @@ export class Soldier extends Unit {
   private attackSeq = 0;
   combat: CombatSystem | null = null;
   fireArrows = false;
+  /** multiplicadores das melhorias do Ferreiro (injetados pelo jogo; valem para existentes e novos) */
+  static atkMul: (s: Soldier) => number = () => 1;
+  static defMul: (s: Soldier) => number = () => 1;
+  /** vantagem por tipo de alvo (lanceiros contra cavalaria) */
+  static bonusVs: (s: Soldier, t: Target) => number = () => 1;
+  /** ordem de posição a defender (formação) */
+  hold: THREE.Vector3 | null = null;
+  /** velocidades de marcha e corrida (cavalaria usa as do cavalo) */
+  walkSpeed = BALANCE.walkSpeed;
+  runSpeed = BALANCE.runSpeed;
+  /** alvo montado (lanceiros têm vantagem) */
+  mounted = false;
 
   constructor(kind: SoldierKind, avatar: Avatar, nav: NavGrid, world: WorldMap) {
     super(kind, avatar, nav, world);
@@ -73,7 +85,7 @@ export class Soldier extends Unit {
     this.stance = null;
     this.target = null;
     this.march = null;
-    this.moveTo(x, z, undefined, { clip: `${this.prefix}${far ? 'Run' : 'Walk'}`, speed: far ? BALANCE.runSpeed : BALANCE.walkSpeed });
+    this.moveTo(x, z, undefined, { clip: `${this.prefix}${far ? 'Run' : 'Walk'}`, speed: far ? this.runSpeed : this.walkSpeed });
   }
 
   // ------------------------------------------------------------------ demonstração (painel)
@@ -146,7 +158,7 @@ export class Soldier extends Unit {
       }, 700);
       this.combat?.sfx.clash(this.pos.x, this.pos.z);
     }
-    this.hp -= damage;
+    this.hp -= damage / Soldier.defMul(this);
     if (this.hp <= 0) return this.die();
     if (damage > 4 && !this.transfer && (!this.action || !/Attack|Thrust|Shoot/.test(this.action))) this.playAction(`${this.prefix}Hit`, () => (this.action = null), 0.08);
   }
@@ -184,7 +196,7 @@ export class Soldier extends Unit {
             aim.x += Math.sin(ship.heading) * ship.speed * tt;
             aim.z += Math.cos(ship.heading) * ship.speed * tt;
           }
-          this.combat.naval.launchArrow(from, aim, this, this.faction, COMBAT.archer.dmg, this.fireArrows);
+          this.combat.naval.launchArrow(from, aim, this, this.faction, COMBAT.archer.dmg * Soldier.atkMul(this) * Soldier.bonusVs(this, t), this.fireArrows);
         }
       }
     }
@@ -193,7 +205,7 @@ export class Soldier extends Unit {
       if (t && t.alive) {
         const tp = t.aimPoint(_v);
         if (Math.hypot(tp.x - this.pos.x, tp.z - this.pos.z) < this.reach() + 0.8) {
-          t.hit(COMBAT[this.skind].dmg * (0.8 + Math.random() * 0.4), this.pos);
+          t.hit(COMBAT[this.skind].dmg * Soldier.atkMul(this) * Soldier.bonusVs(this, t) * (0.8 + Math.random() * 0.4), this.pos);
           this.combat?.sfx.clash(this.pos.x, this.pos.z);
         }
       }
@@ -215,7 +227,7 @@ export class Soldier extends Unit {
       this.faceOverride = null;
       if (this.action === 'arShoot') this.action = null;
       if (this.march && !this.moving && !this.carrier) {
-        if (this.pos.distanceTo(this.march) > 6) this.moveTo(this.march.x, this.march.z, undefined, { clip: `${this.prefix}Walk`, speed: BALANCE.walkSpeed });
+        if (this.pos.distanceTo(this.march) > 6) this.moveTo(this.march.x, this.march.z, undefined, { clip: `${this.prefix}Walk`, speed: this.walkSpeed });
         else this.march = null;
       }
       return;
@@ -242,7 +254,7 @@ export class Soldier extends Unit {
         const run = d > 10;
         // para corpo a corpo: aproxima-se até o alcance, por um ponto ao lado do alvo
         const k = (d - reach * 0.8) / d;
-        this.moveTo(this.pos.x + (tp.x - this.pos.x) * k, this.pos.z + (tp.z - this.pos.z) * k, undefined, { clip: `${this.prefix}${run ? 'Run' : 'Walk'}`, speed: run ? BALANCE.runSpeed : BALANCE.walkSpeed });
+        this.moveTo(this.pos.x + (tp.x - this.pos.x) * k, this.pos.z + (tp.z - this.pos.z) * k, undefined, { clip: `${this.prefix}${run ? 'Run' : 'Walk'}`, speed: run ? this.runSpeed : this.walkSpeed });
       }
       return;
     }

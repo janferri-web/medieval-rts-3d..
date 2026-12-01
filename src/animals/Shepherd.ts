@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Worker } from '../units/Worker';
 import type { Herd, Sheep } from './Herd';
-import type { Castle } from '../buildings/Castle';
+import type { Store } from '../buildings/Store';
 import type { Economy } from '../game/Economy';
 import type { Particles } from '../fx/Particles';
 import { BALANCE } from '../config/balance';
@@ -27,7 +27,7 @@ export class ShepherdRole {
   constructor(
     readonly u: Worker,
     readonly herd: Herd,
-    private castle: Castle,
+    private castle: Store,
     private economy: Economy,
     private fx: Particles,
   ) {
@@ -101,7 +101,7 @@ export class ShepherdRole {
       this.label = 'Levando a lã ao castelo';
       this.u.avatar.attachObject('carrySack', this.sack, 'shoulder');
       this.sack.children[0].scale.setScalar(2);
-      const dp = this.castle.drop.wool;
+      const dp = this.castle.dropFor('wool');
       return this.walk(dp.stand.x, dp.stand.z, () =>
         this.u.faceTo(dp.facing, () => {
           this.busy = true;

@@ -1,0 +1,904 @@
+import * as THREE from 'three';
+import type { Game } from '../core/Game';
+import { Economy, RESOURCE_TYPES, ResourceType, RES_NAMES, CROP_RESOURCES, Cost } from './Economy';
+import { Market } from './Market';
+import { Kingdom, RESEARCH, UPGRADES } from './Kingdom';
+import { BuildingSystem } from '../buildings/BuildingSystem';
+import { Building } from '../buildings/Building';
+import { BUILDINGS, BuildingId, BUILD_ORDER } from '../buildings/BuildingTypes';
+import { buildingKit, makeBuildingMaterials } from '../buildings/BuildingModels';
+import { StoreRef } from '../buildings/Store';
+import { CargoTrader, PorterRole, StevedoreRole } from './Trade';
+import { BuilderRole } from '../units/Builder';
+import { Worker } from '../units/Worker';
+import type { Unit } from '../units/Unit';
+import type { Soldier } from '../units/Soldier';
+import { SHIP_SPECS } from '../naval/ShipTypes';
+import { BALANCE } from '../config/balance';
+import { TopBar, ActionBubble, Sheet, PlaceBar, Toasts, card, costHtml, resIcon, bar, el, icon, fmt, Tab } from '../ui/KingdomUI';
+import { ICON } from '../ui/Icons';
+import { Thumbs } from '../ui/Thumbs';
+import { CROPS, CROP_IDS, CropId } from '../farm/CropTypes';
+import { cropGeometry } from '../farm/CropModels';
+import { FertilityOverlay, fertility } from '../farm/Fertility';
+import { FarmerBehavior } from '../farm/Farmer';
+import type { Field } from '../farm/Field';
+import type { TreeRef } from '../vegetation/VegetationSystem';
+import type { Deposit } from '../resources/Deposits';
+import { Herd } from '../animals/Herd';
+import { ShepherdRole } from '../animals/Shepherd';
+import { RecruitSystem } from './Recruit';
+
+type Mode =
+  | { kind: 'build'; id: BuildingId; builder: Worker | null; x: number; z: number; yaw: number; y: number; ok: boolean; placed: boolean }
+  | { kind: 'field'; crop: CropId; x: number; z: number; placed: boolean; ok: boolean }
+  | null;
+
+type Sel =
+  | { kind: 'unit'; u: Unit }
+  | { kind: 'army'; list: Soldier[] }
+  | { kind: 'building'; b: Building }
+  | { kind: 'tree'; t: TreeRef }
+  | { kind: 'deposit'; d: Deposit }
+  | { kind: 'field'; f: Field }
+  | { kind: 'herd'; h: Herd }
+  | null;
+
+/** custo para abrir uma lavoura (sementes/mudas) */
+export const CROP_COST: Record<CropId, Cost> = { potato: { coins: 30 }, quinoa: { coins: 40 }, barley: { coins: 30 }, fava: { coins: 35 } };
+
+const NAMES = ['Inês', 'Afonso', 'Beatriz', 'Duarte', 'Leonor', 'Gonçalo', 'Isabel', 'Martim', 'Catarina', 'Nuno', 'Teresa', 'Vasco', 'Brites', 'Rodrigo', 'Guiomar', 'Pedro', 'Mécia', 'Lourenço', 'Violante', 'Fernão', 'Urraca', 'Álvaro', 'Constança', 'Diogo'];
+
+/**
+ * Jogo do reino (etapa 5): início com o Porto, oito trabalhadores e o cargueiro; designação de
+ * trabalhadores por toque; construção física dos edifícios; economia, impostos, satisfação,
+ * imigração, exportação e mercado; lavouras com fertilidade; recrutamento (ver Recruit).
+ * Também cuida da interface contextual (barra superior, bolhas de ação e painéis por edifício).
+ */
+export class KingdomController {
+  readonly economy = new Economy();
+  readonly market = new Market();
+  readonly kingdom: Kingdom;
+  readonly store: StoreRef;
+  buildings!: BuildingSystem;
+  trader!: CargoTrader;
+  stevedore: Worker | null = null;
+  recruit!: RecruitSystem;
+  readonly thumbs: Thumbs;
+  readonly top = new TopBar();
+  readonly bubble = new ActionBubble();
+  readonly sheet = new Sheet();
+  readonly placeBar = new PlaceBar();
+  readonly toasts = new Toasts();
+  private availEl = el('div', 'avail');
+  readonly fert: FertilityOverlay;
+  mode: Mode = null;
+  sel: Sel = null;
+  private uiT = 0;
+  private nameI = 0;
+  private selRing: THREE.Mesh;
+
+  constructor(private g: Game) {
+    this.kingdom = new Kingdom(this.economy, this.market);
+    this.store = g.store;
+    g.work.economy = this.economy;
+    this.thumbs = new Thumbs(g.renderer, g.scene.environment);
+    this.fert = new FertilityOverlay(g.world);
+    g.scene.add(this.fert.mesh);
+    this.availEl.innerHTML = `${icon('worker')}<span>0</span>`;
+    this.availEl.title = 'Trabalhadores disponíveis';
+    document.body.appendChild(this.availEl);
+    this.sheet.onClose = () => {
+      this.sel = null;
+      this.selRing.visible = false;
+    };
+    this.placeBar.onCancel = () => this.cancelMode();
+    this.placeBar.onConfirm = () => this.confirmMode();
+    this.placeBar.onRotate = (d) => this.rotateMode(d);
+    this.top.onMenu = () => g.toggleMenu();
+    const rg = new THREE.RingGeometry(0.94, 1, 56).rotateX(-Math.PI / 2);
+    this.selRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xf2d27a, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false }));
+    this.selRing.renderOrder = 8;
+    this.selRing.visible = false;
+    g.scene.add(this.selRing);
+    FarmerBehavior.yieldMul = (f) => ((f as Field & { fertility?: number }).fertility ?? 1) * this.kingdom.farmMul * 1.15;
+    BuilderRole.speedMul = () => this.kingdom.workMul;
+    StevedoreRole.carryMul = () => this.kingdom.carryMul;
+  }
+
+  // ================================================================== início da partida
+  /** Porto, oito trabalhadores, cargueiro atracado e recursos iniciais. */
+  start() {
+    const g = this.g;
+    this.buildings = new BuildingSystem(g.world, g.nav, g.terrain, g.vegetation, g.farm, { ...g.tex.castle, bark: [g.tex.barkAlbedo, g.tex.barkNormal] }, g.kingdomColor);
+    g.scene.add(this.buildings.group);
+    const cargo = SHIP_SPECS.cargo;
+    const port = this.buildings.createPort(g.naval.nav, cargo);
+    this.store.current = port;
+    this.economy.storeIsPort = true;
+    this.trader = new CargoTrader(g.naval, port, this.economy, this.market);
+    this.trader.loadingActive = () => !!this.stevedore && ((this.stevedore.role as unknown as StevedoreRole)?.active ?? false);
+    this.trader.onArrival = (t) => this.boardImmigrants(t);
+    this.trader.disembark = (t) => this.disembark(t);
+    // recursos iniciais
+    const S = BALANCE.kingdom.start;
+    for (const r of RESOURCE_TYPES) this.economy.stock[r] = S[r];
+    this.economy.coins = S.coins;
+    // oito trabalhadores no acampamento do Porto + o estivador fixo
+    const camp = port.gate;
+    const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const p = g.nav.nearestFree(camp.x + Math.cos(a) * 3.5, camp.z + Math.sin(a) * 3.5, 6) ?? new THREE.Vector2(camp.x, camp.z);
+      const w = g.units.spawnWorker(variants[i % 4], p.x, p.y, null, this.nextName());
+      this.prepWorker(w);
+    }
+    const sd = port.drop.food.stand;
+    const st = g.units.spawnWorker('worker_m_b', sd.x, sd.z, null, 'Estivador Brás');
+    this.prepWorker(st);
+    st.setRole(new StevedoreRole(st, port, this.trader, this.economy, g.fx));
+    st.staff = true;
+    this.stevedore = st;
+    // rebanho de ovelhas pastando nos campos andinos (sem pastor no início)
+    const pas = g.farm.findSites(1, { x0: -400, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
+    g.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 18);
+    this.recruit = new RecruitSystem(this);
+    g.combat.buildings = this.buildings.buildings;
+    this.refreshTop();
+  }
+
+  nextName() {
+    return NAMES[this.nameI++ % NAMES.length] + (this.nameI > NAMES.length ? ` ${Math.ceil(this.nameI / NAMES.length)}` : '');
+  }
+
+  /** liga o trabalhador ao armazém atual e às fábricas de papéis */
+  prepWorker(w: Worker) {
+    w.home = () => this.store.gate;
+    w.onAvailable = () => this.refreshTop();
+    this.g.prepWorker(w);
+  }
+
+  // ================================================================== trabalhadores
+  workers(): Worker[] {
+    return this.g.units.units.filter((u) => u.kind === 'worker' && !u.dead) as Worker[];
+  }
+  available(): Worker[] {
+    return this.workers().filter((w) => w.available);
+  }
+  /** trabalhador disponível mais próximo de um ponto */
+  takeAvailable(near?: THREE.Vector3): Worker | null {
+    const list = this.available();
+    if (!list.length) {
+      this.toasts.say('Nenhum trabalhador disponível', 'worker');
+      return null;
+    }
+    if (!near) return list[0];
+    return list.reduce((a, b) => (a.pos.distanceTo(near) <= b.pos.distanceTo(near) ? a : b));
+  }
+
+  designateWood(t: TreeRef) {
+    const w = this.takeAvailable(new THREE.Vector3().setFromMatrixPosition(t.matrix));
+    if (!w) return;
+    w.assign('wood', { tree: t }, 3);
+    this.toasts.say(`${w.name}: cortar madeira`, 'axe');
+    this.afterDesignate();
+  }
+  designateDeposit(d: Deposit) {
+    const w = this.takeAvailable(d.center);
+    if (!w) return;
+    w.assign(d.kind, { deposit: d });
+    this.toasts.say(`${w.name}: ${d.kind === 'clay' ? 'argila' : d.kind === 'gold' ? 'mina de ouro' : 'mina de ferro'}`, d.kind === 'clay' ? 'clay' : 'pick');
+    this.afterDesignate();
+  }
+  designateField(f: Field) {
+    const w = this.takeAvailable(new THREE.Vector3(f.cx, 0, f.cz));
+    if (!w || !w.makeFarmerFor) return;
+    w.setRole(w.makeFarmerFor(f));
+    this.toasts.say(`${w.name}: lavoura de ${f.crop.name.toLowerCase()}`, f.crop.id);
+    this.afterDesignate();
+  }
+  designateShepherd(h: Herd) {
+    const w = this.takeAvailable(h.center);
+    if (!w) return;
+    w.setRole(new ShepherdRole(w, h, this.store, this.economy, this.g.fx));
+    this.toasts.say(`${w.name}: pastor`, 'herd');
+    this.afterDesignate();
+  }
+  private afterDesignate() {
+    this.bubble.hide();
+    this.refreshTop();
+  }
+
+  /** logística: com a fila de exportação no Salão, um trabalhador disponível leva as mercadorias ao Porto */
+  private porterT = 0;
+  private autoPorters(dt: number) {
+    this.porterT -= dt;
+    if (this.porterT > 0 || this.economy.storeIsPort) return;
+    this.porterT = 4;
+    const hall = this.buildings.hall;
+    if (!hall || !hall.castle) return;
+    const active = this.workers().filter((w) => w.role instanceof PorterRole).length;
+    const want = Math.min(3, Math.floor(this.economy.exportPending / 40) + (this.economy.exportPending >= 8 ? 1 : 0));
+    if (active >= want) return;
+    const avail = this.available();
+    if (avail.length < 2) return; // mantém ao menos um trabalhador livre para o jogador
+    const w = avail[0];
+    w.setRole(new PorterRole(w, hall.castle, this.buildings.port, this.economy, this.g.fx));
+  }
+
+  // ================================================================== imigração
+  private boardImmigrants(t: CargoTrader) {
+    const n = this.kingdom.immigrants();
+    const ship = t.ship;
+    const slots = ship.model.slots.filter((s) => s.kind === 'troop');
+    const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
+    for (let i = 0; i < Math.min(n, slots.length); i++) {
+      const w = this.g.units.spawnWorker(variants[(this.nameI + i) % 4], ship.x, ship.z, null, this.nextName());
+      this.prepWorker(w);
+      w.reserved = true;
+      const sl = slots[i];
+      w.carrier = { obj: ship.root, local: sl.pos.clone(), yaw: sl.yaw };
+      t.passengers.push(w);
+    }
+    if (n > 0) this.toasts.say(`Cargueiro a caminho com ${Math.min(n, slots.length)} novos moradores`, 'ship');
+  }
+  /** desembarque físico: convés → prancha → píer → caminhada até o armazém (Salão Real) */
+  private disembark(t: CargoTrader) {
+    const port = this.buildings.port;
+    t.passengers.forEach((w, i) => {
+      setTimeout(() => {
+        if (!t.plank) return;
+        w.carrier = null;
+        const deck = w.pos.clone();
+        w.transfer = {
+          from: () => deck,
+          to: () => (t.plank ? t.plank.start(new THREE.Vector3()) : deck),
+          t: 0,
+          dur: 1.4,
+          arc: 0,
+          clip: 'walk',
+          onDone: () => {
+            w.transfer = {
+              from: () => (t.plank ? t.plank.start(new THREE.Vector3()) : deck),
+              to: () => t.plankEndOnPier(new THREE.Vector3()),
+              t: 0,
+              dur: 2.0,
+              arc: 0,
+              clip: 'walk',
+              onDone: () => {
+                w.transfer = {
+                  from: () => t.plankEndOnPier(new THREE.Vector3()),
+                  to: () => port.pierRoot(new THREE.Vector3()),
+                  t: 0,
+                  dur: Math.max(2, port.pierRoot().distanceTo(t.plankEndOnPier()) / BALANCE.walkSpeed),
+                  arc: 0,
+                  clip: 'walk',
+                  onDone: () => {
+                    const idx = t.passengers.indexOf(w);
+                    if (idx >= 0) t.passengers.splice(idx, 1);
+                    w.reserved = false;
+                    w.goHome();
+                    this.toasts.say(`${w.name} chegou ao reino`, 'people');
+                  },
+                };
+              },
+            };
+          },
+        };
+      }, i * 1600 / Math.max(0.25, this.g.timeScale));
+    });
+  }
+
+  // ================================================================== toque no mapa
+  /** Retorna true se o toque foi tratado aqui. */
+  tap(ndc: THREE.Vector2): boolean {
+    const g = this.g;
+    if (this.mode) {
+      const p = g.groundPick(ndc);
+      if (p) this.modeTap(p);
+      return true;
+    }
+    const cam = g.rts.camera;
+    // unidade?
+    const u = g.units.pick(ndc, cam, cam.aspect);
+    if (u && !u.dead) {
+      this.selectUnit(u);
+      return true;
+    }
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, cam);
+    const b = this.buildings.pick(ray.ray);
+    const p = g.groundPick(ndc);
+    // com soldados selecionados, toque no chão = ordem de movimento
+    if (this.sel?.kind === 'army' || (this.sel?.kind === 'unit' && this.sel.u.kind !== 'worker')) {
+      if (p && !b) {
+        const list = this.sel.kind === 'army' ? this.sel.list : [this.sel.u as Soldier];
+        this.recruit.orderMove(list, p);
+        return true;
+      }
+    }
+    if (b) {
+      this.openBuilding(b);
+      return true;
+    }
+    if (!p) {
+      this.clearSel();
+      return true;
+    }
+    // trabalhador selecionado + toque no chão: mover
+    if (this.sel?.kind === 'unit' && this.sel.u.kind === 'worker') {
+      const w = this.sel.u as Worker;
+      const fld = g.farm.fieldAt(p.x, p.z);
+      if (fld && w.makeFarmerFor && !w.staff) {
+        w.setRole(w.makeFarmerFor(fld));
+        this.clearSel();
+        return true;
+      }
+    }
+    // depósito?
+    for (const d of g.deposits.deposits) {
+      if (d.center.distanceTo(p) < (d.kind === 'clay' ? 6 : 4.5) && !d.depleted) {
+        this.select({ kind: 'deposit', d });
+        const anchor = d.center.clone().setY(d.center.y + 2);
+        const n = d.slots.filter((s) => s.occupant !== null).length;
+        this.bubble.show(() => this.screen(anchor), [{ icon: d.kind === 'clay' ? 'clay' : 'pick', label: 'Designar trabalhador', fn: () => this.designateDeposit(d), badge: n ? String(n) : '' }], d.kind === 'clay' ? 'Argila' : d.kind === 'gold' ? 'Mina de ouro' : 'Mina de ferro');
+        this.ring(d.center, 4);
+        return true;
+      }
+    }
+    // árvore?
+    let bestT: TreeRef | null = null;
+    let bd = 3;
+    for (const t of g.vegetation.trees.values()) {
+      if (t.height < 5 || g.work.fallen.has(t.resourceId)) continue;
+      const tp = new THREE.Vector3().setFromMatrixPosition(t.matrix);
+      const d = Math.hypot(tp.x - p.x, tp.z - p.z);
+      if (d < bd) {
+        bd = d;
+        bestT = t;
+      }
+    }
+    if (bestT) {
+      const tp = new THREE.Vector3().setFromMatrixPosition(bestT.matrix);
+      const anchor = tp.clone().setY(tp.y + Math.min(bestT.height * 0.6, 8));
+      this.select({ kind: 'tree', t: bestT });
+      this.ring(tp, 1.6);
+      const tt = bestT;
+      this.bubble.show(() => this.screen(anchor), [{ icon: 'axe', label: 'Cortar madeira', fn: () => this.designateWood(tt) }]);
+      return true;
+    }
+    // lavoura?
+    const f = g.farm.fieldAt(p.x, p.z);
+    if (f) {
+      this.select({ kind: 'field', f });
+      const anchor = new THREE.Vector3(f.cx, g.world.heightAt(f.cx, f.cz) + 1.5, f.cz);
+      const n = f.workers.size;
+      const fert = (f as Field & { fertility?: number }).fertility;
+      this.bubble.show(() => this.screen(anchor), [{ icon: f.crop.id, label: 'Designar trabalhador', fn: () => this.designateField(f), badge: n ? String(n) : '' }], `${f.crop.name}${fert ? ` · ${Math.round(fert * 100)}%` : ''}`);
+      this.ring(anchor, f.R * 0.7);
+      return true;
+    }
+    // rebanho?
+    for (const h of g.herds) {
+      if (h.center.distanceTo(p) < 14) {
+        this.select({ kind: 'herd', h });
+        const anchor = h.center.clone().setY(h.center.y + 2);
+        const shep = this.workers().some((w) => w.role instanceof ShepherdRole && (w.role as ShepherdRole).herd === h);
+        this.bubble.show(() => this.screen(anchor), [{ icon: 'herd', label: shep ? 'Com pastor' : 'Designar pastor', fn: () => this.designateShepherd(h), disabled: shep }], `${h.sheep.length} ovelhas`);
+        return true;
+      }
+    }
+    this.clearSel();
+    return true;
+  }
+
+  private screen(p: THREE.Vector3) {
+    const v = p.clone().project(this.g.rts.camera);
+    if (v.z > 1) return null;
+    return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
+  }
+  private ring(p: THREE.Vector3, r: number) {
+    this.selRing.visible = true;
+    this.selRing.position.set(p.x, this.g.world.heightAt(p.x, p.z) + 0.15, p.z);
+    this.selRing.scale.setScalar(r);
+  }
+  private select(s: Sel) {
+    this.sheet.close();
+    this.g.units.select(null);
+    this.sel = s;
+  }
+  clearSel() {
+    this.sel = null;
+    this.bubble.hide();
+    this.sheet.close();
+    this.selRing.visible = false;
+    this.g.units.select(null);
+  }
+
+  /** Unidade tocada: trabalhador (Construir / Recolher) ou soldado (ordens). */
+  selectUnit(u: Unit) {
+    this.select({ kind: 'unit', u });
+    this.g.units.select(u);
+    this.selRing.visible = false;
+    const anchor = () => this.screen(u.pos.clone().setY(u.pos.y + 2.3));
+    if (u.kind === 'worker') {
+      const w = u as Worker;
+      if (w.staff) return this.bubble.show(anchor, [{ icon: 'anchor', label: 'Estivador', fn: () => this.openBuilding(this.buildings.port) }], w.name);
+      if (w.reserved) return this.bubble.show(anchor, [], `${w.name} · ${w.carrier ? 'a bordo' : 'em recrutamento'}`);
+      if (w.busy || w.state !== 'IDLE') {
+        this.bubble.show(anchor, [{ icon: 'back', label: 'Recolher', fn: () => {
+          w.recall();
+          this.toasts.say(`${w.name} voltará ao armazém`, 'worker');
+          this.clearSel();
+        } }], `${w.name} · ${w.stateLabel}`);
+      } else {
+        this.bubble.show(anchor, [{ icon: 'hammer', label: 'Construir', fn: () => this.openBuildMenu(w) }], `${w.name} · disponível`);
+      }
+    } else this.recruit.showUnitBubble(u as Soldier, anchor);
+  }
+
+  // ================================================================== construção
+  /** pequeno menu de edifícios a partir de um trabalhador disponível */
+  openBuildMenu(w: Worker | null) {
+    this.bubble.hide();
+    this.sheet.open('build', 'Construir', '', [{ id: 'b', label: 'Edifícios', icon: 'hammer', render: (body) => this.renderBuildList(body, w) }]);
+  }
+
+  buildingThumb(id: BuildingId) {
+    const key = 'b:' + id;
+    if (this.thumbs.has(key)) return this.thumbs.get(key);
+    let obj: THREE.Object3D;
+    if (id === 'hall') obj = (this.buildings.hall?.castle?.group ?? null)?.clone() ?? this.hallThumbObj();
+    else {
+      const kit = buildingKit(id, this.g.kingdomColor, { pierLen: 10 });
+      obj = kit.build(makeBuildingMaterials({ ...this.g.tex.castle, bark: [this.g.tex.barkAlbedo, this.g.tex.barkNormal] }, { value: 999 }, 0), false);
+    }
+    return this.thumbs.render(key, obj, { yaw: id === 'port' ? 2.2 : 0.55, pitch: 0.45, fill: 0.95 });
+  }
+  private hallThumbObj() {
+    // castelo provisório só para a miniatura
+    const tmp = new Building('hall', new THREE.Vector3(), 0, { ...this.g.tex.castle, bark: [this.g.tex.barkAlbedo, this.g.tex.barkNormal] }, this.g.kingdomColor);
+    tmp.setProgress(1);
+    return tmp.group;
+  }
+
+  private renderBuildList(body: HTMLElement, w: Worker | null) {
+    const grid = el('div', 'grid');
+    for (const id of BUILD_ORDER) {
+      const s = BUILDINGS[id];
+      if (!s.buildable) continue;
+      const exists = s.unique && this.buildings.get(id);
+      const ruin = s.unique && this.buildings.ruinOf(id);
+      const needHall = id !== 'hall' && id !== 'house' && !this.buildings.hall;
+      const afford = this.economy.canAfford(s.cost);
+      const sub = `${costHtml(s.cost, this.economy)}<span class="cost">${icon('clock')}${s.time}s</span>`;
+      const label = exists ? 'Construído' : ruin ? 'Reconstruir' : 'Construir';
+      grid.appendChild(card(this.buildingThumb(id), s.name, sub, {
+        label,
+        disabled: !!exists || !afford || needHall,
+        fn: () => (ruin ? this.rebuild(ruin, w) : this.beginPlacement(id, w)),
+      }, needHall ? '<div class="csub" style="opacity:.7">requer Salão Real</div>' : ''));
+    }
+    body.appendChild(grid);
+  }
+
+  beginPlacement(id: BuildingId, builder: Worker | null) {
+    this.sheet.close();
+    this.bubble.hide();
+    const t = this.g.rts.target;
+    this.mode = { kind: 'build', id, builder, x: t.x, z: t.z, yaw: this.g.rts.yaw, y: 0, ok: false, placed: false };
+    this.placeBar.show(true);
+    this.modeTap(new THREE.Vector3(t.x, 0, t.z));
+  }
+
+  private modeTap(p: THREE.Vector3) {
+    const m = this.mode!;
+    if (m.kind === 'build') {
+      m.x = p.x;
+      m.z = p.z;
+      m.placed = true;
+      this.updateBuildGhost();
+    } else {
+      m.x = p.x;
+      m.z = p.z;
+      m.placed = true;
+      const f = this.g.farm.showPreview(m.crop, p.x, p.z);
+      this.fert.show(m.crop, p.x, p.z);
+      let fsum = 0, n = 0;
+      for (const pl of f.plants) {
+        fsum += fertility(this.g.world, m.crop, pl.x, pl.z);
+        n++;
+      }
+      const fert = n ? fsum / n : fertility(this.g.world, m.crop, p.x, p.z);
+      m.ok = f.valid && this.economy.canAfford(CROP_COST[m.crop]);
+      this.placeBar.setInfo(`${icon(m.crop)} <b>${Math.round(fert * 100)}%</b> ${f.valid ? '' : `<span class="bad">${f.reasons[0] ?? ''}</span>`}`, m.ok);
+    }
+  }
+  private updateBuildGhost() {
+    const m = this.mode;
+    if (!m || m.kind !== 'build') return;
+    const c = this.buildings.check(m.id, m.x, m.z, m.yaw, { access: this.store.gate });
+    const afford = this.economy.canAfford(BUILDINGS[m.id].cost);
+    m.ok = c.ok && afford;
+    m.y = c.y;
+    this.buildings.showGhost(m.id, m.x, m.z, m.yaw, m.ok, c.y);
+    const why = !afford ? 'recursos insuficientes' : c.reasons.join(', ');
+    this.placeBar.setInfo(`<b>${BUILDINGS[m.id].name}</b> ${m.ok ? '' : `<span class="bad">${why}</span>`}`, m.ok);
+  }
+  private rotateMode(d: 1 | -1) {
+    const m = this.mode;
+    if (m?.kind !== 'build') return;
+    m.yaw += d * (Math.PI / 12);
+    this.updateBuildGhost();
+  }
+  cancelMode() {
+    this.mode = null;
+    this.placeBar.hide();
+    this.buildings.hideGhost();
+    this.g.farm.hidePreview();
+    this.fert.hide();
+  }
+  private confirmMode() {
+    const m = this.mode;
+    if (!m || !m.ok) return;
+    if (m.kind === 'build') {
+      const spec = BUILDINGS[m.id];
+      const builder = m.builder && m.builder.available ? m.builder : this.takeAvailable(new THREE.Vector3(m.x, 0, m.z));
+      if (!builder) return;
+      // reserva dos recursos no momento da confirmação
+      if (!this.economy.spend(spec.cost)) return this.toasts.say('Recursos insuficientes', 'coins');
+      const b = this.buildings.place(m.id, m.x, m.z, m.yaw, m.y);
+      b.paid = { ...spec.cost };
+      this.assignBuilder(builder, b);
+      this.toasts.say(`Obra iniciada: ${spec.name}`, 'hammer');
+    } else {
+      if (!this.economy.spend(CROP_COST[m.crop])) return;
+      const f = this.g.farm.createField(m.crop, m.x, m.z);
+      if (!f) {
+        this.economy.refund(CROP_COST[m.crop]);
+        return;
+      }
+      let fsum = 0;
+      for (const pl of f.plants) fsum += fertility(this.g.world, f.crop.id, pl.x, pl.z);
+      (f as Field & { fertility?: number }).fertility = f.plants.length ? fsum / f.plants.length : 0.5;
+      this.toasts.say(`Lavoura de ${f.crop.name.toLowerCase()} · ${Math.round(((f as Field & { fertility?: number }).fertility ?? 0) * 100)}%`, f.crop.id);
+      // um trabalhador disponível começa a cultivar
+      const w = this.available()[0];
+      if (w?.makeFarmerFor) w.setRole(w.makeFarmerFor(f));
+    }
+    this.cancelMode();
+    this.refreshTop();
+  }
+
+  assignBuilder(w: Worker, b: Building) {
+    w.setRole(new BuilderRole(w, b, this.buildings, this.store, this.g.fx, this.g.nav, (bb) => this.onBuilt(bb)));
+  }
+  private rebuild(b: Building, w: Worker | null) {
+    const builder = w && w.available ? w : this.takeAvailable(b.pos);
+    if (!builder) return;
+    if (!this.economy.spend(b.spec.cost)) return;
+    b.restartConstruction();
+    this.assignBuilder(builder, b);
+    this.sheet.close();
+  }
+
+  private onBuilt(b: Building) {
+    this.toasts.say(`${b.spec.name} concluído`, b.spec.id === 'house' ? 'house' : 'crown');
+    if (b.spec.id === 'hall' && b.castle) {
+      // o Salão Real passa a ser o armazém e o ponto de reunião; o estoque do porto (interno) muda-se para lá
+      this.store.current = b.castle;
+      this.economy.storeIsPort = false;
+      for (const w of this.available()) w.goHome();
+    }
+    this.refreshTop();
+  }
+
+  // ================================================================== edifícios: menus
+  openBuilding(b: Building) {
+    this.bubble.hide();
+    this.g.units.select(null);
+    this.sel = { kind: 'building', b };
+    this.ring(b.pos, Math.hypot(b.spec.w, b.spec.d) / 2 + 0.5);
+    const img = this.buildingThumb(b.spec.id);
+    if (b.state === 'building') {
+      return this.sheet.open('b' + b.id, b.spec.name, img, [{ id: 'obra', label: 'Obra', icon: 'hammer', render: (body) => this.renderSite(body, b) }]);
+    }
+    if (b.state === 'ruin') {
+      return this.sheet.open('b' + b.id, `${b.spec.name} (ruína)`, img, [{ id: 'r', label: 'Ruína', icon: 'hammer', render: (body) => {
+        body.appendChild(card(img, b.spec.name, costHtml(b.spec.cost, this.economy), { label: 'Reconstruir', disabled: !this.economy.canAfford(b.spec.cost), fn: () => this.rebuild(b, null) }));
+      } }]);
+    }
+    const tabs: Tab[] = [];
+    switch (b.spec.id) {
+      case 'hall':
+        tabs.push(
+          { id: 'home', label: 'Início', icon: 'crown', render: (body) => this.renderHallHome(body) },
+          { id: 'bld', label: 'Edifícios', icon: 'hammer', render: (body) => this.renderBuildList(body, null) },
+          { id: 'crops', label: 'Cultivos', icon: 'barley', render: (body) => this.renderCrops(body) },
+        );
+        break;
+      case 'port':
+        tabs.push(
+          { id: 'trade', label: 'Comércio', icon: 'coins', render: (body) => this.renderPort(body) },
+          { id: 'ships', label: 'Embarcações', icon: 'ship', render: (body) => this.recruit.renderShipyard(body) },
+        );
+        if (!this.buildings.hall) {
+          // antes do Salão Real, o Porto concentra a administração provisória
+          tabs.push({ id: 'bld', label: 'Edifícios', icon: 'hammer', render: (body) => this.renderBuildList(body, null) });
+          tabs.push({ id: 'crops', label: 'Cultivos', icon: 'barley', render: (body) => this.renderCrops(body) });
+        }
+        break;
+      case 'house':
+        tabs.push({ id: 'h', label: 'Casa', icon: 'house', render: (body) => {
+          body.appendChild(el('div', 'stats5', `<div class="st">${icon('people')}<div>+${BALANCE.kingdom.houseCapacity}<small>moradores</small></div></div><div class="st">${icon('house')}<div>${this.buildings.count('house')}<small>casas</small></div></div>`));
+        } });
+        break;
+      case 'market':
+        tabs.push({ id: 'm', label: 'Mercado', icon: 'market', render: (body) => this.renderMarket(body) });
+        break;
+      case 'university':
+        tabs.push({ id: 'u', label: 'Pesquisas', icon: 'books', render: (body) => this.renderStudies(body, 'research') });
+        break;
+      case 'blacksmith':
+        tabs.push({ id: 'f', label: 'Melhorias', icon: 'anvil', render: (body) => this.renderStudies(body, 'upgrade') });
+        break;
+      case 'barracks':
+        tabs.push({ id: 'r', label: 'Infantaria', icon: 'sword', render: (body) => this.recruit.renderRecruit(body, 'barracks') });
+        break;
+      case 'stable':
+        tabs.push({ id: 'r', label: 'Cavalaria', icon: 'horse', render: (body) => this.recruit.renderRecruit(body, 'stable') });
+        break;
+    }
+    this.sheet.open('b' + b.id, b.spec.name, img, tabs);
+  }
+
+  private renderSite(body: HTMLElement, b: Building) {
+    const builder = b.builderId !== null ? (this.g.units.units.find((u) => u.id === b.builderId) as Worker | undefined) : undefined;
+    const stage = b.delivered < b.spec.trips ? `Materiais ${b.delivered}/${b.spec.trips}` : b.prep < 1 ? 'Preparando o terreno' : b.progress < 0.15 ? 'Fundação' : b.progress < 0.8 ? 'Paredes' : 'Telhado';
+    body.appendChild(el('div', '', `${bar(b.progress, `${Math.round(b.progress * 100)}% · ${stage}`)}`));
+    const row = el('div', 'queue');
+    if (builder) row.innerHTML = `<div class="st">${icon('worker')}<div>${builder.name}<small>${builder.stateLabel}</small></div></div>`;
+    else {
+      const btn = el('button', 'mini', 'Designar construtor');
+      btn.onclick = () => {
+        const w = this.takeAvailable(b.pos);
+        if (w) this.assignBuilder(w, b);
+        this.sheet.refresh();
+      };
+      row.appendChild(btn);
+    }
+    const cancel = el('button', 'mini', 'Cancelar obra');
+    cancel.onclick = () => {
+      if (builder) builder.goHome();
+      // reembolso de metade dos recursos já entregues/consumidos
+      const back: Cost = {};
+      for (const [k, v] of Object.entries(b.paid)) back[k as keyof Cost] = Math.floor((v ?? 0) * (b.progress > 0 ? 0.5 : 1));
+      this.economy.refund(back);
+      this.buildings.cancel(b);
+      this.clearSel();
+    };
+    row.appendChild(cancel);
+    body.appendChild(row);
+  }
+
+  private renderHallHome(body: HTMLElement) {
+    const k = this.kingdom, e = this.economy;
+    const ws = this.workers().filter((w) => !w.staff);
+    const st = (ic: string, v: string, lab: string) => `<div class="st">${ic}<div>${v}<small>${lab}</small></div></div>`;
+    body.appendChild(el('div', 'stats5',
+      st(icon('people'), `${k.population}/${k.capacity}`, 'população') +
+      st(icon('worker'), `${ws.length}`, 'trabalhadores') +
+      st(icon('check'), `${this.available().length}`, 'disponíveis') +
+      st(icon('soldier'), `${k.soldiers}`, 'soldados') +
+      st(ICON.mood(k.satisfaction), `${Math.round(k.satisfaction)}%`, 'satisfação') +
+      st(icon('coins'), `${k.incomeHour.toFixed(0)}/h`, 'arrecadação') +
+      st(icon('food'), `${fmt(e.food)}`, 'alimentos') +
+      st(icon('coins'), `${fmt(e.coins)}`, 'caixa'),
+    ));
+    // impostos
+    const tax = el('div', 'sliderrow', `${icon('tax')}<input type="range" min="0" max="50" step="1" value="${Math.round(k.taxRate * 100)}"><span class="ex">${Math.round(k.taxRate * 100)}%</span><span class="in">${k.hourlyIncome().toFixed(0)}/h</span>`);
+    const ti = tax.querySelector('input')!;
+    ti.oninput = () => {
+      k.taxRate = Number(ti.value) / 100;
+      tax.querySelector('.ex')!.textContent = `${ti.value}%`;
+      tax.querySelector('.in')!.textContent = `${k.hourlyIncome().toFixed(0)}/h`;
+    };
+    body.appendChild(el('div', 'sect', `${icon('tax')}Impostos`));
+    body.appendChild(tax);
+    // estoque + consumo interno × exportação
+    body.appendChild(el('div', 'sect', `${icon('ship')}Consumo interno · Exportação`));
+    for (const r of RESOURCE_TYPES) {
+      const share = Math.round(e.exportShare[r] * 100);
+      const row = el('div', 'sliderrow', `${resIcon(r)}<input type="range" min="0" max="100" step="5" value="${share}" title="${RES_NAMES[r]}"><span class="in">${100 - share}%</span><span class="ex">${share}%</span>`);
+      row.title = `${RES_NAMES[r]} — estoque ${fmt(e.stock[r])}`;
+      const inp = row.querySelector('input')!;
+      inp.oninput = () => {
+        e.setExportShare(r, Number(inp.value) / 100);
+        row.querySelector('.in')!.textContent = `${100 - Number(inp.value)}%`;
+        row.querySelector('.ex')!.textContent = `${inp.value}%`;
+      };
+      body.appendChild(row);
+    }
+    body.appendChild(el('div', 'sect', `${icon('scroll')}Estoque`));
+    const t = el('table', 'table');
+    t.innerHTML = RESOURCE_TYPES.map((r) => `<tr><td>${resIcon(r)}</td><td>${RES_NAMES[r]}</td><td class="num">${fmt(e.stock[r])}</td><td class="num" style="opacity:.7">${e.exportQueue[r] >= 1 ? '→ ' + fmt(e.exportQueue[r]) : ''}</td></tr>`).join('');
+    body.appendChild(t);
+  }
+
+  cropThumb(c: CropId) {
+    const key = 'c:' + c;
+    if (this.thumbs.has(key)) return this.thumbs.get(key);
+    const g = new THREE.Group();
+    const mat = (this.g.farm as unknown as { mat: THREE.Material }).mat;
+    const geo = cropGeometry(c, 4, 7);
+    for (let i = 0; i < 9; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set((i % 3 - 1) * 0.55, 0, (Math.floor(i / 3) - 1) * 0.55);
+      m.rotation.y = i * 1.7;
+      g.add(m);
+    }
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(2, 0.06, 2), new THREE.MeshStandardMaterial({ color: 0x3a2d22, roughness: 1 }));
+    soil.position.y = -0.03;
+    g.add(soil);
+    return this.thumbs.render(key, g, { yaw: 0.5, pitch: 0.55, fill: 0.8 });
+  }
+
+  private renderCrops(body: HTMLElement) {
+    const grid = el('div', 'grid');
+    for (const c of CROP_IDS) {
+      const n = this.g.farm.fields.filter((f) => f.crop.id === c).length;
+      grid.appendChild(card(this.cropThumb(c), CROPS[c].name, `${costHtml(CROP_COST[c], this.economy)}${n ? `<span class="cost">${icon('plow')}${n}</span>` : ''}`, {
+        label: 'Cultivar',
+        disabled: !this.economy.canAfford(CROP_COST[c]),
+        fn: () => this.beginField(c),
+      }));
+    }
+    body.appendChild(grid);
+  }
+
+  beginField(c: CropId) {
+    this.sheet.close();
+    const t = this.g.rts.target;
+    this.mode = { kind: 'field', crop: c, x: t.x, z: t.z, placed: false, ok: false };
+    this.placeBar.show(false);
+    this.modeTap(new THREE.Vector3(t.x, 0, t.z));
+  }
+
+  private renderPort(body: HTMLElement) {
+    const e = this.economy, m = this.market, t = this.trader;
+    const st = t.state === 'docked' ? 'Atracado' : t.state === 'away' ? `Em viagem · ${Math.max(0, Math.ceil(t.timer))}s` : t.state === 'departing' ? 'Partindo' : 'Chegando';
+    body.appendChild(el('div', 'stats5',
+      `<div class="st">${icon('ship')}<div>${st}<small>${t.ship.name}</small></div></div>` +
+      `<div class="st">${icon('anchor')}<div>${fmt(t.cargoTotal)}/${BALANCE.port.shipCapacity}<small>carga</small></div></div>` +
+      `<div class="st">${icon('coins')}<div>${t.lastSale}<small>última venda</small></div></div>` +
+      `<div class="st">${icon('people')}<div>${t.passengers.length}<small>a bordo</small></div></div>`,
+    ));
+    const tr = (r: ResourceType) => {
+      const k = m.trend(r);
+      return k > 0 ? icon('up') : k < 0 ? icon('down') : icon('flat');
+    };
+    const tb = el('table', 'table');
+    tb.innerHTML = `<tr style="opacity:.7;font-size:11px"><td></td><td class="num">${icon('coins').replace('<svg', '<svg style="width:14px;height:14px"')}</td><td></td><td class="num">armazém</td><td class="num">embarcado</td></tr>` +
+      RESOURCE_TYPES.map((r) => `<tr><td>${resIcon(r)}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${tr(r)}</td><td class="num">${fmt(e.portStock[r])}</td><td class="num">${fmt(e.shipCargo[r])}</td></tr>`).join('');
+    body.appendChild(tb);
+  }
+
+  private renderMarket(body: HTMLElement) {
+    const e = this.economy, m = this.market;
+    const tb = el('table', 'table');
+    for (const r of RESOURCE_TYPES) {
+      const tr = el('tr');
+      const k = m.trend(r);
+      tr.innerHTML = `<td>${resIcon(r)}</td><td class="num">${fmt(e.stock[r])}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${k > 0 ? icon('up') : k < 0 ? icon('down') : icon('flat')}</td>`;
+      const td = el('td');
+      const sell = el('button', 'mini', 'Vender 10');
+      sell.disabled = e.stock[r] < 10;
+      sell.onclick = () => {
+        e.stock[r] -= 10;
+        e.coins += 10 * m.price[r];
+        m.sold(r, 10);
+        e.changed();
+        this.sheet.refresh();
+      };
+      const buy = el('button', 'mini', `Comprar 10 · ${Math.ceil(10 * m.buyPrice(r))}`);
+      buy.disabled = e.coins < 10 * m.buyPrice(r);
+      buy.onclick = () => {
+        const c = 10 * m.buyPrice(r);
+        if (e.coins < c) return;
+        e.coins -= c;
+        e.stock[r] += 10;
+        m.bought(r, 10);
+        e.changed();
+        this.sheet.refresh();
+      };
+      td.append(sell, ' ', buy);
+      tr.appendChild(td);
+      tb.appendChild(tr);
+    }
+    body.appendChild(tb);
+  }
+
+  private renderStudies(body: HTMLElement, kind: 'research' | 'upgrade') {
+    const k = this.kingdom;
+    const list = kind === 'research' ? RESEARCH : UPGRADES;
+    const cur = kind === 'research' ? k.study : k.forge;
+    const grid = el('div', 'grid');
+    for (const [id, s] of Object.entries(list)) {
+      const done = k.done.has(id);
+      const running = cur?.id === id;
+      const extra = running ? bar(cur!.t / cur!.total, `${Math.round((cur!.t / cur!.total) * 100)}%`) : done ? `<div class="done">${icon('check')}</div>` : '';
+      grid.appendChild(card('', s.name, `<span>${s.benefit}</span>${done ? '' : costHtml(s.cost, this.economy)}<span class="cost">${icon('clock')}${s.time}s</span>`, done || running ? null : {
+        label: kind === 'research' ? 'Pesquisar' : 'Melhorar',
+        disabled: !!cur || !this.economy.canAfford(s.cost),
+        fn: () => {
+          if (k.start(kind, id)) this.toasts.say(`${s.name}: iniciado`, s.icon);
+          this.sheet.refresh();
+        },
+      }, extra));
+      const c = grid.lastChild as HTMLElement;
+      c.insertAdjacentHTML('afterbegin', `<div class="ic">${icon(s.icon)}</div>`);
+    }
+    body.appendChild(grid);
+  }
+
+  // ================================================================== atualização
+  refreshTop() {
+    const e = this.economy, k = this.kingdom;
+    this.top.set('wood', fmt(e.stock.wood));
+    this.top.set('iron', fmt(e.stock.iron));
+    this.top.set('clay', fmt(e.stock.clay));
+    this.top.set('coins', fmt(e.coins));
+    this.top.set('food', fmt(e.food));
+    this.top.set('pop', `${k.population}/${k.capacity}`);
+    this.top.setMood(k.satisfaction);
+    (this.availEl.querySelector('span') as HTMLElement).textContent = String(this.available().length);
+  }
+
+  /** pilhas visíveis seguem os estoques reais */
+  private refreshPiles() {
+    const e = this.economy;
+    const food = (src: Record<ResourceType, number>) => CROP_RESOURCES.reduce((a, r) => a + src[r], 0);
+    const port = this.buildings.port;
+    const atPort = e.storeIsPort
+      ? { wood: e.stock.wood + e.portStock.wood, gold: e.stock.gold + e.portStock.gold, iron: e.stock.iron + e.portStock.iron, clay: e.stock.clay + e.portStock.clay, food: food(e.stock) + food(e.portStock), wool: e.stock.wool + e.portStock.wool }
+      : { wood: e.portStock.wood, gold: e.portStock.gold, iron: e.portStock.iron, clay: e.portStock.clay, food: food(e.portStock), wool: e.portStock.wool };
+    port.refreshPiles(atPort);
+    const hall = this.buildings.hall?.castle;
+    if (hall) {
+      hall.setPile('wood', e.stock.wood + e.exportQueue.wood);
+      hall.setPile('gold', e.stock.gold + e.exportQueue.gold);
+      hall.setPile('iron', e.stock.iron + e.exportQueue.iron);
+      hall.setPile('clay', e.stock.clay + e.exportQueue.clay);
+      hall.setPile('food', food(e.stock) + food(e.exportQueue));
+      hall.setPile('wool', e.stock.wool + e.exportQueue.wool);
+    }
+  }
+
+  update(dt: number) {
+    const k = this.kingdom;
+    const ws = this.workers();
+    k.workers = ws.length;
+    k.soldiers = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom').length + (this.recruit?.mountedCount() ?? 0);
+    k.capacity = this.buildings.capacity();
+    k.update(dt);
+    this.trader.update(dt);
+    this.buildings.update(dt, this.g.naval.fx);
+    this.autoPorters(dt);
+    this.recruit.update(dt);
+    this.uiT -= dt;
+    if (this.uiT <= 0) {
+      this.uiT = 0.5;
+      this.refreshTop();
+      this.refreshPiles();
+      if (this.sheet.isOpen && (this.sheet.current === 'home' || this.sheet.current === 'trade' || this.sheet.current === 'obra' || this.sheet.current === 'u' || this.sheet.current === 'f' || this.sheet.current === 'r' || this.sheet.current === 'ships')) this.sheet.refresh();
+      if (this.sel?.kind === 'building' && this.sel.b.state === 'done' && this.sheet.current === 'obra') this.openBuilding(this.sel.b);
+    }
+  }
+  /** acompanha a posição da bolha (câmera em movimento) */
+  frame() {
+    this.bubble.update();
+    if (this.sel?.kind === 'unit') {
+      if (this.sel.u.dead) this.clearSel();
+    }
+  }
+}

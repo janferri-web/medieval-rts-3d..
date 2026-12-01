@@ -3,7 +3,7 @@
  * Dimensões em metros, comprimidas ~0,7× em relação às históricas para caberem no lago mantendo
  * coerência com humanos de 1,8 m, árvores de 10–20 m e o castelo.
  */
-export type ShipClass = 'caravel' | 'nau' | 'galleon';
+export type ShipClass = 'caravel' | 'nau' | 'galleon' | 'cargo';
 
 export interface MastSpec {
   z: number; // posição ao longo do casco (+Z proa)
@@ -48,7 +48,7 @@ export interface ShipSpec {
   hasBoat: boolean; // leva bote auxiliar para desembarque
 }
 
-export const SHIP_SPECS: Record<ShipClass, ShipSpec> = {
+export const SHIP_SPECS = {
   caravel: {
     cls: 'caravel',
     name: 'Caravela de guerra',
@@ -186,6 +186,53 @@ export const SHIP_SPECS: Record<ShipClass, ShipSpec> = {
     armor: 0.28,
     hasBoat: true,
   },
+} as Record<ShipClass, ShipSpec>;
+
+/**
+ * Cargueiro comercial (etapa 5) — nau mercante de bojo largo, inspirada nas naus de carreira
+ * portuguesas dos séculos XV–XVI: castelos baixos, porão amplo, sem artilharia.
+ */
+SHIP_SPECS.cargo = {
+  cls: 'cargo',
+  name: 'Nau mercante',
+  length: 23,
+  beam: 7.8,
+  depth: 4.0,
+  draft: 2.4,
+  sheerBow: 1.3,
+  sheerStern: 1.5,
+  tumblehome: 0.14,
+  bowSharp: 0.95,
+  sternWidth: 0.74,
+  forecastle: { len: 4.5, levels: 1, overhang: 1.6 },
+  aftcastle: { len: 6.0, levels: 1 },
+  masts: [
+    { z: 6.8, height: 14, rake: -0.04, sails: [{ kind: 'square', y: 3.0, w0: 8.0, w1: 9.8, h: 6.0 }] },
+    {
+      z: 0.2,
+      height: 17,
+      rake: 0.02,
+      sails: [
+        { kind: 'square', y: 3.4, w0: 10.5, w1: 12.8, h: 7.2 },
+        { kind: 'square', y: 11.6, w0: 6.0, w1: 8.4, h: 4.0 },
+      ],
+    },
+    { z: -7.0, height: 11, rake: 0.06, sails: [{ kind: 'lateen', y: 3.4, len: 10, drop: 6.5 }] },
+  ],
+  bowsprit: 7,
+  guns: [0, 0],
+  gunCaliber: 0.07,
+  hp: 900,
+  maxSpeed: 3.8,
+  accel: 0.38,
+  turnRate: 0.19,
+  capacity: 14,
+  archerSlots: 0,
+  range: 0,
+  reload: 99,
+  damage: 0,
+  armor: 0.1,
+  hasBoat: false,
 };
 
 /** Identidade visual de cada povo. */

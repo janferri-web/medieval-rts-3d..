@@ -1,15 +1,134 @@
-/** Recursos da economia (contabilizados somente após a entrega física no castelo). */
-export type ResourceType = 'wood' | 'gold' | 'iron' | 'clay' | 'food' | 'wool';
-export const RESOURCE_TYPES: ResourceType[] = ['wood', 'gold', 'iron', 'clay', 'food', 'wool'];
+import { BALANCE } from '../config/balance';
 
+/**
+ * Recursos físicos do reino (contabilizados somente após a entrega física).
+ * O caixa monetário (`coins`) é separado do ouro extraído (`gold`, mercadoria exportável).
+ */
+export type ResourceType = 'wood' | 'iron' | 'clay' | 'gold' | 'potato' | 'quinoa' | 'barley' | 'fava' | 'wool';
+export const RESOURCE_TYPES: ResourceType[] = ['wood', 'iron', 'clay', 'gold', 'potato', 'quinoa', 'barley', 'fava', 'wool'];
+export const CROP_RESOURCES: ResourceType[] = ['potato', 'quinoa', 'barley', 'fava'];
+export const RES_NAMES: Record<ResourceType, string> = {
+  wood: 'Madeira', iron: 'Ferro', clay: 'Argila', gold: 'Ouro bruto', potato: 'Batata', quinoa: 'Quinoa', barley: 'Cevada', fava: 'Fava', wool: 'Lã',
+};
+export const isFood = (r: ResourceType) => CROP_RESOURCES.includes(r);
+
+export type Cost = Partial<Record<ResourceType | 'coins', number>>;
+export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 0, clay: 0, gold: 0, potato: 0, quinoa: 0, barley: 0, fava: 0, wool: 0 });
+
+/**
+ * Economia do reino:
+ * - `stock`: estoque interno (Salão Real; antes dele, a área de armazenamento do Porto);
+ * - `exportQueue`: parcela destinada à exportação, ainda no Salão Real, aguardando os carregadores;
+ * - `portStock`: mercadorias no armazém do Porto (ainda não vendidas);
+ * - `shipCargo`: carga já embarcada no cargueiro (vendida somente na partida).
+ * Nenhum recurso existe em dois lugares ao mesmo tempo: cada transferência tira de um e põe no outro.
+ */
 export class Economy {
-  readonly stock: Record<ResourceType, number> = { wood: 0, gold: 0, iron: 0, clay: 0, food: 0, wool: 0 };
-  private listeners: ((r: ResourceType, total: number) => void)[] = [];
-  onChange(fn: (r: ResourceType, total: number) => void) {
+  readonly stock = emptyStock();
+  readonly exportQueue = emptyStock();
+  readonly portStock = emptyStock();
+  readonly shipCargo = emptyStock();
+  /** quantidade em trânsito (nas mãos de carregadores entre o Salão e o Porto, ou do armazém ao navio) */
+  readonly inTransit = emptyStock();
+  coins = 0;
+  /** fração de cada recurso destinada à exportação (o resto fica para consumo interno) */
+  readonly exportShare: Record<ResourceType, number> = { wood: 0, iron: 0, clay: 0, gold: 0.5, potato: 0, quinoa: 0.2, barley: 0, fava: 0, wool: 0.6 };
+  /** o armazém atual é o próprio Porto (antes do Salão Real): exportação vai direto ao armazém do Porto */
+  storeIsPort = true;
+  private listeners: (() => void)[] = [];
+  onChange(fn: () => void) {
     this.listeners.push(fn);
   }
+  changed() {
+    for (const l of this.listeners) l();
+  }
+
+  /** Entrega física no armazém: separa consumo interno e exportação. */
   deposit(r: ResourceType, amount: number) {
-    this.stock[r] += amount;
-    for (const l of this.listeners) l(r, this.stock[r]);
+    if (amount <= 0) return;
+    const ex = amount * this.exportShare[r];
+    this.stock[r] += amount - ex;
+    if (this.storeIsPort) this.portStock[r] += ex;
+    else this.exportQueue[r] += ex;
+    this.changed();
+  }
+
+  get food() {
+    let f = 0;
+    for (const r of CROP_RESOURCES) f += this.stock[r];
+    return f;
+  }
+
+  canAfford(c: Cost) {
+    for (const [k, v] of Object.entries(c)) {
+      if (!v) continue;
+      if (k === 'coins' ? this.coins < v : this.stock[k as ResourceType] < v) return false;
+    }
+    return true;
+  }
+  /** Debita o custo (reserva no momento da confirmação). */
+  spend(c: Cost): boolean {
+    if (!this.canAfford(c)) return false;
+    for (const [k, v] of Object.entries(c)) {
+      if (!v) continue;
+      if (k === 'coins') this.coins -= v;
+      else this.stock[k as ResourceType] -= v;
+    }
+    this.changed();
+    return true;
+  }
+  refund(c: Cost) {
+    for (const [k, v] of Object.entries(c)) {
+      if (!v) continue;
+      if (k === 'coins') this.coins += v;
+      else this.stock[k as ResourceType] += v;
+    }
+    this.changed();
+  }
+
+  /** Consumo de alimentos: tira de cada cultura proporcionalmente ao estoque. Retorna a fração atendida (0..1). */
+  consumeFood(amount: number): number {
+    if (amount <= 0) return 1;
+    const total = this.food;
+    if (total <= 0) return 0;
+    const take = Math.min(total, amount);
+    for (const r of CROP_RESOURCES) this.stock[r] -= (this.stock[r] / total) * take;
+    this.changed();
+    return take / amount;
+  }
+
+  /** Quanto falta transportar ao Porto (fila de exportação no Salão). */
+  get exportPending() {
+    let s = 0;
+    for (const r of RESOURCE_TYPES) s += this.exportQueue[r];
+    return s;
+  }
+
+  setExportShare(r: ResourceType, share: number) {
+    this.exportShare[r] = Math.max(0, Math.min(1, share));
+    this.changed();
+  }
+
+  /** Ouro bruto destinado ao consumo interno é cunhado aos poucos no caixa (moedas). */
+  mint(dt: number) {
+    const g = this.stock.gold;
+    if (g <= 0) return;
+    const n = Math.min(g, dt * BALANCE.kingdom.mintPerSecond);
+    this.stock.gold -= n;
+    this.coins += n * BALANCE.kingdom.mintRate;
+  }
+
+  serialize() {
+    return { stock: this.stock, exportQueue: this.exportQueue, portStock: this.portStock, shipCargo: this.shipCargo, coins: this.coins, exportShare: this.exportShare, storeIsPort: this.storeIsPort };
+  }
+  load(d: ReturnType<Economy['serialize']>) {
+    Object.assign(this.stock, d.stock);
+    Object.assign(this.exportQueue, d.exportQueue);
+    Object.assign(this.portStock, d.portStock);
+    Object.assign(this.shipCargo, d.shipCargo);
+    Object.assign(this.exportShare, d.exportShare);
+    this.coins = d.coins;
+    this.storeIsPort = d.storeIsPort;
+    this.changed();
   }
 }

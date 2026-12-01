@@ -49,4 +49,43 @@ export const BALANCE = {
     /** idade (s) para um cordeiro virar adulto */
     growUp: 220,
   },
+  /** reino (etapa 5) */
+  kingdom: {
+    /** duração de uma "hora" de jogo em segundos reais (arrecadação e consumo são por hora) */
+    hourSeconds: 60,
+    /** recursos iniciais (suficientes para o Salão Real e o início da economia) */
+    start: { wood: 260, clay: 180, iron: 70, gold: 0, potato: 40, quinoa: 20, barley: 20, fava: 20, wool: 0, coins: 160 },
+    /** imposto inicial (0..0,5) */
+    tax: 0.15,
+    /** ouro por trabalhador por hora com imposto de 100% (escala linear com a taxa) */
+    goldPerWorkerHour: 30,
+    /** alimento consumido por morador por hora */
+    foodPerPersonHour: 1.2,
+    /** capacidade de moradia: acampamento junto ao Porto, Salão Real e cada casa */
+    camp: 10,
+    hallCapacity: 10,
+    houseCapacity: 5,
+    /** satisfação: base e pesos */
+    satisfactionBase: 62,
+    taxPenalty: 110, // pontos perdidos por imposto de 100% (linear)
+    hungerPenalty: 35,
+    crowdPenalty: 20,
+    /** intervalo base (s) entre chegadas de moradores no cargueiro e moradores por viagem */
+    immigrantsPerTrip: 4,
+    /** cunhagem do ouro bruto interno (unidades por segundo e moedas por unidade) */
+    mintPerSecond: 0.4,
+    mintRate: 1,
+  },
+  /** porto e comércio (etapa 5) */
+  port: {
+    /** capacidade de carga do cargueiro (unidades) */
+    shipCapacity: 120,
+    /** carga por viagem do estivador */
+    loaderCarry: 10,
+    /** tempo atracado (s) e duração da viagem comercial (s) */
+    dockTime: 70,
+    voyageTime: 75,
+    /** carga por viagem dos carregadores entre o Salão Real e o Porto */
+    porterCarry: 12,
+  },
 };
