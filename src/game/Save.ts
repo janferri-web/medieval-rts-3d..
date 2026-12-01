@@ -13,7 +13,7 @@ import type { Field } from '../farm/Field';
 import type { ShipClass } from '../naval/ShipTypes';
 import { UNIT_SPECS, RecruitKind } from './Recruit';
 
-const KEY = 'rts-medieval.save.v1';
+const KEY = 'rts-medieval.save.v1' + ((window as unknown as { __SANDBOX?: boolean }).__SANDBOX || location.search.includes('teste') ? '.teste' : '');
 const LOAD_FLAG = 'rts-medieval.loadOnStart';
 
 interface SaveData {

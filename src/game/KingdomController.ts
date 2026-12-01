@@ -44,6 +44,15 @@ type Sel =
   | { kind: 'herd'; h: Herd }
   | null;
 
+/** modo de teste: `?teste` na URL ou `window.__SANDBOX` definido pela página */
+export const SANDBOX = (() => {
+  try {
+    return new URLSearchParams(location.search).has('teste') || !!(window as unknown as { __SANDBOX?: boolean }).__SANDBOX;
+  } catch {
+    return false;
+  }
+})();
+
 /** custo para abrir uma lavoura (sementes/mudas) */
 export const CROP_COST: Record<CropId, Cost> = { potato: { coins: 30 }, quinoa: { coins: 40 }, barley: { coins: 30 }, fava: { coins: 35 } };
 
@@ -171,7 +180,56 @@ export class KingdomController {
     g.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 18);
     this.recruit = new RecruitSystem(this);
     g.combat.buildings = this.buildings.buildings;
+    if (SANDBOX) this.setupSandbox();
     this.refreshTop();
+  }
+
+  /** modo de teste: recursos infinitos */
+  readonly sandbox = SANDBOX;
+
+  /**
+   * Modo de teste (sandbox): todos os edifícios já construídos em volta da aldeia, recursos
+   * infinitos e mais trabalhadores, para experimentar menus, recrutamento, cavalaria e comércio.
+   */
+  private setupSandbox() {
+    const g = this.g;
+    const plan: [BuildingId, number, number, number][] = [
+      ['hall', 30, 4, 0.3], ['barracks', 4, 42, 0.2], ['stable', 48, 44, -0.3], ['market', -28, 62, 0.4], ['university', 4, 80, 0.1],
+      ['blacksmith', -46, 42, 0.6], ['house', -14, 34, 0.2], ['house', -26, 22, -0.4], ['house', -6, 58, 0.5], ['house', 18, 62, -0.2],
+      ['house', -40, 64, 0.3], ['house', 30, 70, 0.1],
+    ];
+    for (const [id, x0, z0, yaw] of plan) {
+      // procura em espiral o ponto válido mais próximo do planejado
+      let done = false;
+      for (let r = 0; r <= 30 && !done; r += 3)
+        for (let a = 0; a < (r ? 12 : 1) && !done; a++) {
+          const x = x0 + Math.cos((a / 12) * Math.PI * 2) * r, z = z0 + Math.sin((a / 12) * Math.PI * 2) * r;
+          const c = this.buildings.check(id, x, z, yaw, { access: this.store.gate });
+          if (!c.ok) continue;
+          const b = this.buildings.place(id, x, z, yaw, c.y);
+          b.delivered = b.spec.trips;
+          b.prep = 1;
+          this.buildings.flatten(b, 1);
+          b.complete();
+          this.onBuilt(b);
+          done = true;
+        }
+    }
+    // mais moradores (até a capacidade das casas)
+    const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
+    const gate = this.store.gate;
+    for (let i = 0; i < 12; i++) {
+      const p = g.nav.nearestFree(gate.x + (i % 4) * 2 - 3, gate.z + Math.floor(i / 4) * 2 + 3, 8);
+      if (!p) continue;
+      const w = g.units.spawnWorker(variants[i % 4], p.x, p.y, null, this.nextName());
+      this.prepWorker(w);
+    }
+    this.fillInfinite();
+    this.toasts.say('Modo de teste: todos os edifícios e recursos infinitos', 'crown');
+  }
+  private fillInfinite() {
+    for (const r of RESOURCE_TYPES) if (this.economy.stock[r] < 50000) this.economy.stock[r] = 99999;
+    if (this.economy.coins < 50000) this.economy.coins = 99999;
   }
 
   nextName() {
@@ -916,6 +974,7 @@ export class KingdomController {
   }
 
   update(dt: number) {
+    if (this.sandbox) this.fillInfinite();
     for (let i = this.timers.length - 1; i >= 0; i--) {
       const tm = this.timers[i];
       tm.t -= dt;

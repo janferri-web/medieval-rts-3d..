@@ -192,6 +192,9 @@ export class Game {
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
     this.rts = new RTSCamera(aspect, (x, z) => this.world.heightAt(x, z));
     this.rts.target.copy(this.kc.buildings.port.pos).add(new THREE.Vector3(-4, 0, -6));
+    // modo de teste: começa olhando a aldeia já construída
+    const hall = this.kc.sandbox ? this.kc.buildings.hall : null;
+    if (hall) this.rts.target.set(hall.pos.x - 6, 0, hall.pos.z + 26);
     this.rts.update(0, false);
     this.input = new InputController(renderer.domElement, this.rts);
     this.input.onTap = (ndc) => this.handleTap(ndc);
