@@ -77,8 +77,9 @@ export class GameUI {
 
   refresh(u: Unit | null) {
     if (!u || this.panel.hidden) return;
-    const kind = u.kind === 'worker' ? (u.avatar.variant.includes('_f_') ? 'Trabalhadora' : 'Trabalhador') : u.kind === 'swordsman' ? 'Espadachim' : 'Lanceiro';
-    this.title.textContent = `${u.name} — ${kind}`;
+    const kind = u.kind === 'worker' ? (u.avatar.variant.includes('_f_') ? 'Trabalhadora' : 'Trabalhador') : u.kind === 'swordsman' ? 'Espadachim' : u.kind === 'archer' ? 'Arqueiro' : 'Lanceiro';
+    const side = u.faction === 'invaders' ? ' (invasor)' : '';
+    this.title.textContent = `${u.name} — ${kind}${side}`;
     if (u.kind === 'worker') {
       const w = u as Worker;
       const job = w.job ? { wood: 'lenhador(a)', gold: 'mineração de ouro', iron: 'mineração de ferro', clay: 'argila' }[w.job] : 'sem tarefa';

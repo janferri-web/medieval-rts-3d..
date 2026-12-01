@@ -19,6 +19,12 @@ export const LAKE_BLOBS: { x: number; z: number; r: number }[] = [
   { x: 44, z: -98, r: 30 },
   { x: 116, z: -88, r: 32 },
   { x: 30, z: -50, r: 18 },
+  // etapa 3: baía a nordeste ligando o lago à borda do mapa (área navegável para a frota)
+  { x: 148, z: -128, r: 40 },
+  { x: 168, z: -78, r: 30 },
+  { x: 190, z: -170, r: 52 },
+  { x: 125, z: -148, r: 28 },
+  { x: 230, z: -215, r: 50 },
 ];
 export const LAKE_ISLANDS: { x: number; z: number; r: number }[] = [{ x: 96, z: -76, r: 7.5 }];
 

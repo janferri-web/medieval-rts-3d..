@@ -4,7 +4,25 @@ import type { NavGrid } from '../game/NavGrid';
 import type { WorldMap } from '../world/WorldMap';
 import { damp } from '../utils/math';
 
-export type UnitKind = 'worker' | 'swordsman' | 'spearman';
+export type UnitKind = 'worker' | 'swordsman' | 'spearman' | 'archer';
+import type { FactionId, Target } from '../combat/Targets';
+
+/** Prende a unidade a um objeto móvel (convés de navio, bote, muralha). */
+export interface Carrier {
+  obj: THREE.Object3D;
+  local: THREE.Vector3;
+  yaw: number;
+}
+/** Deslocamento scriptado entre dois pontos que podem se mover (prancha, escada, descida ao bote). */
+export interface Transfer {
+  from: () => THREE.Vector3;
+  to: () => THREE.Vector3;
+  t: number;
+  dur: number;
+  arc: number; // altura do arco (salto/descida)
+  clip: string;
+  onDone: () => void;
+}
 
 const _v = new THREE.Vector2();
 
@@ -12,12 +30,40 @@ const _v = new THREE.Vector2();
  * Unidade móvel: segue caminhos do A*, gira suavemente (passos no lugar em giros grandes),
  * casa a cadência dos passos com a velocidade real e evita sobrepor outras unidades.
  */
-export class Unit {
+export class Unit implements Target {
   static nextId = 1;
+  readonly targetKind = 'unit' as const;
+  faction: FactionId = 'kingdom';
+  hp = 100;
+  maxHp = 100;
+  dead = false;
+  carrier: Carrier | null = null;
+  transfer: Transfer | null = null;
+  onDied?: (u: Unit) => void;
+  get alive() {
+    return !this.dead;
+  }
+  aimPoint(out: THREE.Vector3) {
+    return out.set(this.pos.x, this.pos.y + 1.1, this.pos.z);
+  }
+  /** dano recebido (implementação base; subclasses reagem com animações) */
+  hit(damage: number, _from: THREE.Vector3, _opts?: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean }) {
+    if (this.dead) return;
+    this.hp -= damage;
+    if (this.hp <= 0) this.die();
+  }
+  die() {
+    if (this.dead) return;
+    this.dead = true;
+    this.hp = 0;
+    this.stop();
+    this.anchored = true;
+    this.onDied?.(this);
+  }
   readonly id = Unit.nextId++;
   readonly pos = new THREE.Vector3();
   yaw = 0;
-  private yawGoal = 0;
+  protected yawGoal = 0;
   path: THREE.Vector2[] = [];
   private pathIdx = 0;
   speed = 0;
@@ -28,6 +74,8 @@ export class Unit {
   /** clipe de ação em execução (trabalho, combate...) — bloqueia a locomoção */
   action: string | null = null;
   private onArrive: (() => void) | null = null;
+  /** a bordo: direção forçada do olhar (mirar um alvo) */
+  faceOverride: number | null = null;
   private turnCb: (() => void) | null = null;
   readonly sep = new THREE.Vector2();
   selected = false;
@@ -95,8 +143,43 @@ export class Unit {
     };
   }
 
+  /** posição mundial do carregador (convés) */
+  private carrierPos(out: THREE.Vector3) {
+    return out.copy(this.carrier!.local).applyMatrix4(this.carrier!.obj.matrixWorld);
+  }
+
   update(dt: number) {
     const av = this.avatar;
+    // deslocamento scriptado (prancha, escada, bote)
+    if (this.transfer) {
+      const tr = this.transfer;
+      tr.t = Math.min(1, tr.t + dt / tr.dur);
+      const a = tr.from(), b = tr.to();
+      this.pos.lerpVectors(a, b, tr.t);
+      this.pos.y += Math.sin(Math.PI * tr.t) * tr.arc;
+      const dx = b.x - a.x, dz = b.z - a.z;
+      if (Math.hypot(dx, dz) > 0.2) {
+        const want = Math.atan2(dx, dz);
+        this.yaw += angDiff(want, this.yaw) * Math.min(1, dt * 8);
+      }
+      if (!this.dead) av.play(tr.clip, { fade: 0.2, timeScale: tr.clip === 'walk' || tr.clip.endsWith('Walk') ? Math.max(0.6, Math.hypot(dx, dz) / tr.dur / (av.clipSpeed(tr.clip) || 1.3)) : 1 });
+      this.syncAvatar();
+      if (tr.t >= 1) {
+        this.transfer = null;
+        tr.onDone();
+      }
+      return;
+    }
+    // a bordo: acompanha o convés (balanço, adernamento) com os pés no piso
+    if (this.carrier) {
+      this.carrierPos(this.pos);
+      const parentYaw = new THREE.Euler().setFromQuaternion(this.carrier.obj.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+      const want = parentYaw + this.carrier.yaw;
+      this.yaw += angDiff(this.faceOverride !== null ? this.faceOverride : want, this.yaw) * Math.min(1, dt * 4);
+      if (!this.action && !this.dead) av.play(this.idleClip, { fade: 0.35 });
+      this.syncAvatar();
+      return;
+    }
     let wantSpeed = 0;
     if (this.moving) {
       const t = this.path[this.pathIdx];
@@ -142,7 +225,7 @@ export class Unit {
     }
     this.pos.y = this.world.heightAt(this.pos.x, this.pos.z);
     // animação de locomoção
-    if (!this.action) {
+    if (!this.action && !this.dead) {
       const turning = Math.abs(err) > 0.25 && this.speed < 0.2;
       if (this.speed > 0.05 || turning) {
         const cs = av.clipSpeed(this.moveClip) || 1.3;

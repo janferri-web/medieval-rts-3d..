@@ -6,7 +6,7 @@ import { patchMaterial } from '../render/Materials';
  * Ferramentas, armas, elmos e cargas — geometria procedural com materiais compartilhados.
  * Convenção: o cabo/empunhadura fica ao longo de +Y, com a origem na posição da mão principal.
  */
-export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard';
+export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard' | 'quiver';
 
 function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) {
   const c = document.createElement('canvas');
@@ -391,6 +391,19 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       }
       return g;
     }
+    case 'quiver': {
+      // aljava de couro com penas das flechas à mostra (eixo +Y)
+      const body = cyl(0.07, 0.085, 0.62, 10, 0).scale(1, 1, 0.75);
+      const parts: [THREE.BufferGeometry, THREE.Material][] = [[body, m.leather]];
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        parts.push([new THREE.BoxGeometry(0.004, 0.13, 0.04).translate(Math.cos(a) * 0.04, 0.36, Math.sin(a) * 0.03), m.shieldPaint]);
+        parts.push([cyl(0.006, 0.006, 0.12, 4, 0.28).translate(Math.cos(a) * 0.04, 0, Math.sin(a) * 0.03), m.wood]);
+      }
+      const gq = group(parts);
+      gq.children.forEach((c) => (c as THREE.Mesh).geometry.rotateZ(-Math.PI / 2).rotateX(0.25));
+      return gq;
+    }
     case 'scabbard': {
       const s = cyl(0.022, 0.016, 0.82, 8, -0.41).scale(1, 1, 0.5);
       return group([[s, m.leather]]);
@@ -410,4 +423,70 @@ export function lumpGeometry(seedN: number): THREE.BufferGeometry {
   }
   g.computeVertexNormals();
   return g;
+}
+
+/**
+ * Arco longo: posicionado a cada frame entre as mãos (empunhadura na mão esquerda,
+ * corda puxada pela direita). Corda e flecha encaixada são atualizadas conforme a tensão.
+ */
+export class BowRig {
+  readonly obj = new THREE.Group();
+  private limbs: THREE.Mesh;
+  private string: THREE.Line;
+  readonly arrow: THREE.Mesh;
+  readonly flame: THREE.Mesh;
+  constructor(m: EquipmentMaterials) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.8, -0.16),
+      new THREE.Vector3(0, -0.45, -0.03),
+      new THREE.Vector3(0, 0, 0.02),
+      new THREE.Vector3(0, 0.45, -0.03),
+      new THREE.Vector3(0, 0.8, -0.16),
+    ]);
+    const tube = new THREE.TubeGeometry(curve, 24, 0.014, 5);
+    const p = tube.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const y = Math.abs(p.getY(i));
+      const k = y < 0.08 ? 1.6 : 1 - y * 0.45;
+      p.setX(i, p.getX(i) * k);
+      p.setZ(i, p.getZ(i) * (y < 0.08 ? 1 : 1));
+    }
+    tube.computeVertexNormals();
+    this.limbs = new THREE.Mesh(tube, m.darkWood);
+    this.limbs.castShadow = true;
+    const sg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.8, -0.16), new THREE.Vector3(0, 0, -0.16), new THREE.Vector3(0, -0.8, -0.16)]);
+    this.string = new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xd8d0bc }));
+    const shaft = new THREE.CylinderGeometry(0.006, 0.006, 0.78, 4).rotateX(Math.PI / 2).translate(0, 0, 0.39);
+    this.arrow = new THREE.Mesh(shaft, m.wood);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
+    fl.position.set(0, 0, 0.78);
+    this.flame = fl;
+    this.arrow.add(fl);
+    this.obj.add(this.limbs, this.string, this.arrow);
+  }
+
+  /** gripL/gripR: posições (espaço da raiz do personagem); fwd: frente do personagem. */
+  update(gripL: THREE.Vector3, gripR: THREE.Vector3, fwd: THREE.Vector3, nocked: boolean, fire: boolean) {
+    const d = gripL.clone().sub(gripR);
+    const pull = d.length();
+    const drawing = pull < 0.85 && pull > 0.25 && d.dot(fwd) > 0.1;
+    const z = drawing ? d.normalize() : fwd.clone();
+    const up = new THREE.Vector3(0, 1, 0);
+    const x = new THREE.Vector3().crossVectors(up, z).normalize();
+    const y = new THREE.Vector3().crossVectors(z, x).normalize();
+    this.obj.position.copy(gripL);
+    this.obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    const tension = drawing ? Math.min(1, (0.75 - pull) / 0.45 + 0.4) : 0;
+    this.limbs.scale.set(1, 1 - tension * 0.06, 1 + tension * 0.8);
+    const nockZ = drawing ? -pull : -0.16;
+    const pos = this.string.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const tipZ = -0.16 * (1 + tension * 0.8);
+    pos.setXYZ(0, 0, 0.8 * (1 - tension * 0.06), tipZ);
+    pos.setXYZ(1, 0, 0, nockZ);
+    pos.setXYZ(2, 0, -0.8 * (1 - tension * 0.06), tipZ);
+    pos.needsUpdate = true;
+    this.arrow.visible = nocked;
+    this.arrow.position.set(0, 0, nockZ);
+    this.flame.visible = nocked && fire;
+  }
 }

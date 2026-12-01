@@ -6,8 +6,9 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 ## Regras de escopo
 - O desenvolvimento é **progressivo e aprovado por etapas**.
   - Etapa 1 (aprovada): mapa, ambiente, câmera e desempenho.
-  - Etapa 2 (atual, aguardando aprovação): personagens, animações, extração/transporte de madeira, ouro, ferro e argila, Castelo Real, guerreiros (demonstração de animações).
-- **Não** avançar para outros edifícios, agricultura, pesca, cavalaria, guerra/IA inimiga ou novas regiões sem aprovação explícita.
+  - Etapa 2 (aprovada): personagens, animações, extração/transporte de madeira, ouro, ferro e argila, Castelo Real, guerreiros. Preservar tudo o que foi aprovado.
+  - Etapa 3 (atual, aguardando aprovação): navegação, navios de guerra (caravela, nau, galeão), combate naval, bombardeio, arqueiros embarcados, transporte/embarque/desembarque de tropas e simulação de invasão naval (painel de testes temporário).
+- **Não** avançar para outros edifícios, agricultura, pesca, cavalaria, IA de campanha/economia inimiga ou novas regiões sem aprovação explícita.
 - Preservar a qualidade do mapa aprovado (vegetação, terreno, lago, iluminação, câmera) — não reconstruí-lo.
 - Não gerar APK sem pedido explícito. Não executar `npx cap add android` sem pedido.
 - Não reutilizar assets proprietários (Age of Empires ou outros). Somente assets próprios/procedurais ou com licença compatível (CC0 etc.), registrando a origem em `docs/ASSETS.md`.
@@ -35,6 +36,19 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - Trabalhadores: máquina de estados em `src/units/Worker.ts`; navegação A* em `src/game/NavGrid.ts` (grade de 1 m sobre `WorldMap`); reservas de árvores/vagas de trabalho evitam sobreposição.
 - Nada pode "teleportar": madeira e minério são visíveis do corte/extração até o depósito.
 
+## Guerra naval (diretrizes permanentes, etapa 3)
+- Três classes distintas (`src/naval/ShipTypes.ts`): caravela (pequena, ágil, velas latinas), nau (média, castelos altos, redondas + latina), galeão (grande, duas cobertas de canhões, lento). Nunca um navio escalado — cada classe tem casco, mastreação e atributos próprios.
+- Navios são procedurais (`ShipBuilder`): casco lofted com tábuas, cordame, velas de lona (atributo `aSail`, rasgos/queimado por uniform), bandeiras (`aFlag`), canhões instanciados. Proporções reais (humano 1,8 m).
+- Física (`Ship`): aceleração/desaceleração progressivas, inércia de giro por porte, raio de giro, adernamento, balanço nas ondas, recuo dos canhões. A proa "sente" o fundo: nunca atravessar terreno.
+- Navegação naval: `NavalNav` (grade de 2 m, profundidade + clearance por transformada de distância, A* considerando calado e boca). `landingSite()` acha ancoradouro + praia.
+- IA (`NavalAI`): ordens `move/engage/bombard/land/retreat`; posicionamento de costado; fogo sempre oportunista dentro do arco de ±38° da perpendicular; retirada abaixo de 25% de resistência; fogo naval em terra evita as próprias tropas.
+- Projéteis são objetos visíveis com balística (pooling em `NavalWorld`); impactos diferenciados por superfície (navio, edifício, água, solo). Explosões modernas são proibidas — fumaça de pólvora, lascas, poeira, colunas d'água.
+- Estados de dano: intacto → danificado → crítico (fumaça, fogo, velas rasgadas, mais lento) → destruído (perde governo, aderna e afunda gradualmente, destroços). Navio nunca "some" sem animação.
+- Tropas a bordo ficam em postos (`DeckSlot` troop/archer) e seguem o movimento do convés via `Unit.carrier`; deslocamentos scriptados (prancha, escada, bote) via `Unit.transfer`. Nada de spawn instantâneo em terra.
+- Desembarque (`Transport.LandingOp`): aproximação → estabilização com âncora → prancha (caravelas, perto da margem) ou bote a remo (naus/galeão, que não encalham) → saída individual → formação → marcha. Embarque inverso: `embarkViaPlank`.
+- Cenário reproduzível em `naval/Invasion.ts` (fases: aproximação, batalha naval, bombardeio, desembarque, invasão terrestre). O painel `ui/NavalPanel.ts` é temporário (testes).
+- Limites de fumaça/fogo/partículas (`SpriteFX` cap) vêm do perfil de qualidade; detalhes dos navios (cordame, miudezas) somem acima de ~140 m.
+
 ## Stack e comandos
 - Three.js (WebGL2) + TypeScript (strict) + Vite. Capacitor configurado em `capacitor.config.ts` (webDir `dist`).
 - `npm run dev` — servidor de desenvolvimento (acessível na rede local, `--host`).
@@ -43,6 +57,7 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
   Parcial: `npx tsx scripts/textures/generate.ts terrain rock` / `foliage` / `bark` / `water` / `noise`.
 - `npm run screenshots -- <url> <pasta> <low|medium|high>` — capturas nos 3 níveis de zoom + log do console (Playwright). `SIM=<s>` avança a simulação antes das capturas.
 - `npx tsx scripts/characters/fetch.ts` — baixa os assets CC0 do MakeHuman para `.cache/` (não versionado).
+- Teste da invasão (dev): `window.__game.scenario.start()` e `window.__game.simulate(segundos)` no console/Playwright.
 - `npx tsx scripts/characters/build.ts [variante]` — gera `public/characters/*.gltf.json` (glTF com buffers embutidos e quantização KHR_mesh_quantization — servível em qualquer hospedagem; o carregador decodifica o base64 em JS, sem URLs data: nem WebAssembly) e texturas.
 - `npm run artifact` — build + página de publicação web (`dist/artifact.html`).
 - Visualizador de personagens/animações (dev): `/tools/viewer.html?v=worker_m_a&anim=chop&t=0.5&tool=axe`.
@@ -58,7 +73,9 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - `units/` — `CharacterAssets`, `Avatar` (malha+mixer+equipamentos+eventos), `Unit`, `Worker`, `Soldier`, `UnitManager`, `WorkContext`, `Equipment`.
 - `buildings/` — `Castle` (Castelo Real + área de recebimento) e `GeoKit` (geometria arquitetônica com UV métrica).
 - `resources/` — `Deposits` (ouro, ferro, argila), `FallingTree` (derrubada e divisão do tronco).
-- `game/` — `Economy`, `NavGrid`. `fx/` — `Particles`. `config/` — `balance`.
+- `game/` — `Economy`, `NavGrid`. `fx/` — `Particles`, `SpriteFX` (fumaça/fogo/água em Points), `WaterDecals` (anéis/espuma/crateras), `Sfx` (sons sintetizados WebAudio). `config/` — `balance`.
+- `naval/` — `ShipTypes`, `ShipBuilder`, `Ship`, `NavalWorld` (projéteis, flechas, esteiras, impactos, colisões), `NavalNav`, `NavalAI`, `Transport` (bote, prancha, desembarque/embarque), `Invasion` (cenário).
+- `combat/` — `Targets` (interface comum: unidades, navios, edifícios), `CombatSystem` (aquisição de alvos, fuga dos trabalhadores).
 - `scripts/textures/` — geração offline (Node + sharp) das texturas.
 
 ## Convenções

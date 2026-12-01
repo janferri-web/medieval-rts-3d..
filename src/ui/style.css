@@ -126,3 +126,29 @@ html, body {
 .uactions button:active { background: #5a4a30; }
 .hud { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); }
 .hud .compass span { display: inline-block; color: #e8c86a; font-weight: 700; transition: transform 0.1s; }
+/* painel de testes da invasão naval (temporário) */
+.navpanel {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 12;
+  max-width: min(330px, 42vw);
+  font: 12px system-ui, sans-serif;
+  color: #efe6d2;
+}
+.navtoggle { background: #1d1a16e6; color: #f3e8cf; border: 1px solid #6b5a3a; border-radius: 8px; padding: 5px 10px; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+.navpanel.open .navtoggle { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.navbody { background: #1d1a16e0; border: 1px solid #6b5a3a; border-radius: 0 8px 8px 8px; padding: 6px 8px; max-height: calc(100vh - 70px); overflow-y: auto; }
+.navrow { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 4px; }
+.navrow button { background: #3a3226; color: #f3e8cf; border: 1px solid #7a6544; border-radius: 6px; padding: 4px 7px; font: inherit; cursor: pointer; }
+.navrow button.active { border-color: var(--accent); color: #ffe08a; }
+.navrow button:active { background: #5a4a30; }
+.navstatus, .navship { line-height: 1.4; margin-top: 4px; }
+.navship { border-top: 1px solid #6b5a3a80; padding-top: 4px; }
+.navlog { margin-top: 4px; opacity: 0.8; font-size: 11px; border-top: 1px solid #6b5a3a80; padding-top: 3px; }
+.navstatus .inv { color: #c0392b; }
+.navstatus .def { color: #4f72c9; }
+@media (max-height: 420px) {
+  .navpanel { font-size: 11px; max-width: 38vw; }
+  .navrow button { padding: 3px 6px; }
+}

@@ -11,7 +11,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { quantize } from '@gltf-transform/functions';
 import { loadBase, loadSkeleton, BaseMesh, MhSkeleton } from './mh';
 import { Body, BodySpec, SEGS, buildBody } from './body';
-import { Outfit, Sample, Surf, workerMale, workerFemale, swordsman, spearman, hex, hairSurface, RGB } from './outfits';
+import { Outfit, Sample, Surf, workerMale, workerFemale, swordsman, spearman, archer, hex, hairSurface, RGB } from './outfits';
 
 const OUT = join(process.cwd(), 'public', 'characters');
 mkdirSync(OUT, { recursive: true });
@@ -57,6 +57,11 @@ const VARIANTS: Variant[] = [
     id: 'spearman',
     body: { female: false, muscle: 0.55, thin: 0.1, height: 0.15, asian: 0.1, african: 0 },
     outfit: spearman({ skin: SKIN_MED, hair: hex('#3a2a1e'), beard: 'stubble', hairStyle: 'cropped', eyebrow: 1.1, female: false }),
+  },
+  {
+    id: 'archer',
+    body: { female: false, muscle: 0.45, thin: 0.2, height: 0.05, asian: 0.15, african: 0 },
+    outfit: archer({ skin: SKIN_LIGHT, hair: hex('#4a3423'), beard: 'short', hairStyle: 'cropped', eyebrow: 1.1, female: false }),
   },
 ];
 

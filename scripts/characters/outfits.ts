@@ -564,3 +564,57 @@ export function spearman(look: Look): Outfit {
     },
   };
 }
+
+/** Arqueiro: gibão curto acolchoado, capuz de pano (cor do povo), braçadeira de couro, calças e botas. */
+export function archer(look: Look): Outfit {
+  const jack: RGB = [0.8, 0.78, 0.72];
+  const hood: RGB = [0.86, 0.86, 0.86];
+  return {
+    name: 'archer',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return segw(s, 'hand') > 0.5 && s.p[0] > 0 ? leather(s, hex('#5a4030'), 0.003) : skinSurface(s, lm, look);
+      const bt = boots(s, lm, 0.16, hex('#4a3628'));
+      if (bt) return bt;
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      if (headNeck > 0.4) {
+        const [x, y, z] = s.p;
+        const q = [x - lm.headCenter[0], y - lm.headCenter[1], z - lm.headCenter[2]];
+        const face = Math.hypot(x / 0.064, (y - (lm.eyeL[1] - 0.025)) / 0.078) < 1 && q[2] > 0.01;
+        if (face) return skinSurface(s, lm, look);
+        // capuz com gola até os ombros
+        const c = cloth(s, hood, 2, 0.016, { wear: 0.35 });
+        if (y < lm.neckY + 0.01) c.off = 0.02;
+        return c;
+      }
+      const bl = belt(s, lm, lm.waistY - 0.03, 0.02, hex('#3b2a1e'));
+      if (bl) return bl;
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        // braçadeira de couro no antebraço esquerdo (proteção da corda)
+        if (s.p[0] > 0 && t > 0.62 && t < 0.92) return leather(s, hex('#6a4a30'), 0.012);
+        return quilted(s, jack, 3, 0.012, 0.028);
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        // capelo do capuz sobre os ombros
+        if (s.p[1] > lm.shoulderY - 0.06) return cloth(s, hood, 2, 0.026, { wear: 0.35 });
+        return quilted(s, jack, 3, 0.02, 0.04);
+      }
+      if (s.p[1] > lm.crotchY) return quilted(s, jack, 3, 0.02, 0.04);
+      return cloth(s, [0.4, 0.38, 0.34], 4, 0.006);
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.03,
+      bottomY: (lm) => lm.crotchY - 0.1,
+      flare: 0.06,
+      clearance: 0.026,
+      slit: 0.6,
+      surface: (_u, v, s) => {
+        const q = quilted(s, jack, 3, 0, 0.04);
+        if (v > 0.92) q.c = mul(q.c, 0.8);
+        return q;
+      },
+    },
+  };
+}

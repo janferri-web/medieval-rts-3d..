@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { Unit } from './Unit';
 import { Worker, Job } from './Worker';
-import { Soldier } from './Soldier';
+import { Soldier, SoldierKind } from './Soldier';
+import type { FactionId } from '../combat/Targets';
+import { FACTIONS } from '../naval/ShipTypes';
 import { Avatar } from './Avatar';
 import type { CharacterAssets, CharacterVariant } from './CharacterAssets';
 import type { EquipmentMaterials } from './Equipment';
@@ -38,7 +40,7 @@ export class UnitManager {
     this.group.add(this.ring);
   }
 
-  private tints(v: CharacterVariant) {
+  private tints(v: CharacterVariant, faction: FactionId = 'kingdom') {
     const r = this.rng;
     const skinK = r.range(0.92, 1.06);
     const hairs = ['#ffffff', '#c9b8a6', '#8a7a70', '#f0d8b0', '#6f5a4a'];
@@ -47,8 +49,12 @@ export class UnitManager {
     return {
       skin: new THREE.Color(skinK, skinK * r.range(0.97, 1.0), skinK * r.range(0.95, 1.0)),
       hair: new THREE.Color(r.pick(hairs)),
-      primary: v.startsWith('worker') ? new THREE.Color(r.pick(worker)) : this.kingdom.clone(),
-      secondary: v.startsWith('worker') ? new THREE.Color(r.pick(secondary)) : new THREE.Color(v === 'spearman' ? r.pick(['#c2ae8a', '#b39a72', '#a8946e']) : '#6a6258'),
+      primary: v.startsWith('worker') ? new THREE.Color(r.pick(worker)) : faction === 'invaders' ? new THREE.Color(FACTIONS.invaders.color).multiplyScalar(r.range(0.9, 1.08)) : this.kingdom.clone(),
+      secondary: v.startsWith('worker')
+        ? new THREE.Color(r.pick(secondary))
+        : faction === 'invaders'
+          ? new THREE.Color(r.pick(['#d8cfb8', '#cbbf9f', '#bfb49a']))
+          : new THREE.Color(v === 'spearman' ? r.pick(['#c2ae8a', '#b39a72', '#a8946e']) : v === 'archer' ? r.pick(['#6b6a52', '#5f5a48']) : '#6a6258'),
     };
   }
 
@@ -63,14 +69,23 @@ export class UnitManager {
     return w;
   }
 
-  spawnSoldier(kind: 'swordsman' | 'spearman', x: number, z: number, name: string): Soldier {
-    const av = new Avatar(this.assets, kind, this.tints(kind), this.eq);
+  spawnSoldier(kind: SoldierKind, x: number, z: number, name: string, faction: FactionId = 'kingdom'): Soldier {
+    const av = new Avatar(this.assets, kind, this.tints(kind, faction), this.eq);
     const s = new Soldier(kind, av, this.nav, this.world);
     s.name = name;
+    s.faction = faction;
     s.place(x, z, 0);
     this.group.add(av.root);
     this.units.push(s);
     return s;
+  }
+
+  /** remove a unidade da cena (reinício do cenário) */
+  remove(u: Unit) {
+    u.avatar.root.removeFromParent();
+    const i = this.units.indexOf(u);
+    if (i >= 0) this.units.splice(i, 1);
+    if (this.selected === u) this.select(null);
   }
 
   update(dt: number, camera: THREE.Camera) {
@@ -80,6 +95,7 @@ export class UnitManager {
     for (let i = 0; i < this.units.length; i++)
       for (let j = i + 1; j < this.units.length; j++) {
         const a = this.units[i], b = this.units[j];
+        if (a.carrier || b.carrier || a.transfer || b.transfer || a.dead || b.dead) continue;
         const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
         const d2 = dx * dx + dz * dz;
         if (d2 > R * R || d2 < 1e-6) continue;

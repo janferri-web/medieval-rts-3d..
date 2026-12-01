@@ -117,8 +117,9 @@ export class RTSCamera {
 
   clampTarget() {
     const b = this.cfg.bounds;
-    this.target.x = clamp(this.target.x, -b, b);
-    this.target.z = clamp(this.target.z, -b, b);
+    // a baía nordeste (área naval) estende os limites para leste/norte
+    this.target.x = clamp(this.target.x, -b, b + 88);
+    this.target.z = clamp(this.target.z, -b - 80, b);
   }
 
   /** Inicia uma transição de zoom ancorada em um ponto da tela. */

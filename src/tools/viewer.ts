@@ -66,6 +66,12 @@ const lod = +(params.get('lod') ?? 0);
       av.equip('shield', 'shield', 'leftArm');
     }
     if (v === 'spearman') av.equip('main', 'spear', 'twoHandLtoR');
+    if (v === 'archer') {
+      av.equipBow();
+      av.equip('quiver', 'quiver', 'back');
+      av.nocked = true;
+      av.fireArrow = params.has('fire');
+    }
     const anim = params.get('anim');
     if (anim) {
       av.play(anim, { fade: 0 });
@@ -103,7 +109,7 @@ const lod = +(params.get('lod') ?? 0);
   });
   (window as unknown as { __pose: unknown }).__pose = (anim: string, t: number, tool: string | null, grip: string, yaw: number, extra?: string) => {
     for (const av of avatars) {
-      if (tool !== undefined && !av.variant.startsWith('sw') && !av.variant.startsWith('sp')) av.equip('main', (tool || null) as ToolKind | null, grip as Parameters<Avatar['equip']>[2]);
+      if (tool !== undefined && !av.variant.startsWith('sw') && !av.variant.startsWith('sp') && av.variant !== 'archer') av.equip('main', (tool || null) as ToolKind | null, grip as Parameters<Avatar['equip']>[2]);
       if (extra) av.equip('carry', extra as ToolKind, extra === 'logs' ? 'back' : 'twoHandHeadR');
       av.mixer.timeScale = 1;
       av.play(anim, { fade: 0, restart: true });

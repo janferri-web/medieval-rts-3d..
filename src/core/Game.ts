@@ -27,6 +27,12 @@ import { UnitManager } from '../units/UnitManager';
 import { GameUI } from '../ui/GameUI';
 import type { Worker } from '../units/Worker';
 import type { Soldier } from '../units/Soldier';
+import { NavalWorld } from '../naval/NavalWorld';
+import { Sfx } from '../fx/Sfx';
+import type { Target } from '../combat/Targets';
+import { CombatSystem } from '../combat/CombatSystem';
+import { InvasionScenario } from '../naval/Invasion';
+import { NavalPanel } from '../ui/NavalPanel';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -59,6 +65,13 @@ export class Game {
   units!: UnitManager;
   ui!: GameUI;
   private uiTimer = 0;
+  naval!: NavalWorld;
+  combat!: CombatSystem;
+  scenario!: InvasionScenario;
+  navPanel!: NavalPanel;
+  readonly sfx = new Sfx();
+  /** escala de tempo da simulação (pausa/câmera lenta) */
+  timeScale = 1;
   private timer = new THREE.Timer();
   private elapsed = 0;
   private lastCamKey = '';
@@ -143,6 +156,21 @@ export class Game {
     await this.characters.load(ALL_VARIANTS, q.anisotropy, (p) => loading.set(0.78 + p * 0.06, 'Carregando personagens…'));
     this.setupGameplay();
 
+    loading.set(0.84, 'Preparando a frota…');
+    await nextFrame();
+    this.naval = new NavalWorld(this.world, this.tex.castle.wood, this.tex.noise, this.fx, this.sfx, {
+      landTargets: () => this.landTargets(),
+      buildings: () => this.buildingTargets(),
+      onGroundImpact: (p, k) => this.groundImpact(p, k),
+    }, q.level === 'low' ? 500 : q.level === 'medium' ? 800 : 1100);
+    this.scene.add(this.naval.group);
+    this.combat = new CombatSystem(() => this.units.units, this.naval, this.sfx);
+    this.combat.buildings = [this.castle];
+    this.castle.onHitFx = (p) => this.naval.fx.emit('dust', p.x, p.y, p.z, 3, { spread: 1 });
+    this.scenario = new InvasionScenario({ naval: this.naval, units: this.units, combat: this.combat, castle: this.castle });
+    this.navPanel = new NavalPanel(this.scenario);
+    this.navPanel.onSpeed = (s) => (this.timeScale = s);
+
     loading.set(0.85, 'Preparando câmera…');
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
     this.rts = new RTSCamera(aspect, (x, z) => this.world.heightAt(x, z));
@@ -150,6 +178,7 @@ export class Game {
     this.rts.update(0, false);
     this.input = new InputController(renderer.domElement, this.rts);
     this.input.onTap = (ndc) => this.handleTap(ndc);
+    renderer.domElement.addEventListener('pointerdown', () => this.sfx.unlock(), { once: true });
     this.hud = new Hud(q.level);
     this.hud.onCompass = () => {
       // volta ao norte pelo caminho mais curto
@@ -219,10 +248,43 @@ export class Game {
     this.units.spawnSoldier('spearman', c.x + 4.5, c.z + 14.5, 'Vidar');
   }
 
+  /** Alvos terrestres (unidades) para projéteis e flechas. */
+  landTargets(): (Target & { pos: THREE.Vector3 })[] {
+    return this.units.units.filter((u) => !u.dead);
+  }
+  private bTargets: { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] | null = null;
+  buildingTargets(): { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] {
+    if (!this.bTargets) {
+      const base = this.castle.group.position.y;
+      this.bTargets = this.castle.obstacles.map((o) => ({ target: this.castle, ...o, top: base + 15 }));
+    }
+    return this.castle.alive ? this.bTargets : [];
+  }
+  /** Impacto de bala no solo: pode derrubar árvores próximas. */
+  private groundImpact(p: THREE.Vector3, k: number) {
+    if (k < 0.9 || Math.random() > 0.5) return;
+    for (const t of this.vegetation.trees.values()) {
+      const tp = new THREE.Vector3().setFromMatrixPosition(t.matrix);
+      if (Math.hypot(tp.x - p.x, tp.z - p.z) < 1.6 + k && !this.work.fallen.has(t.resourceId)) {
+        const ft = this.work.falling(t);
+        for (let i = 0; i < 20 && ft.state === 'standing'; i++) ft.hit(p);
+        break;
+      }
+    }
+  }
+
   /** Toque: seleciona unidade; com unidade selecionada, indica destino ou recurso. */
   private handleTap(ndc: THREE.Vector2) {
     const cam = this.rts.camera;
     const hit = this.units.pick(ndc, cam, cam.aspect);
+    const ship = hit ? null : this.scenario.pickShip(ndc, cam, cam.aspect);
+    if (ship) {
+      this.units.select(null);
+      this.scenario.select(ship === this.scenario.selectedShip ? null : ship);
+      this.navPanel.refresh();
+      return;
+    }
+    if (hit) this.scenario.select(null);
     if (hit) {
       this.units.select(hit === this.units.selected ? null : hit);
       return;
@@ -288,6 +350,7 @@ export class Game {
     }
     this.water?.setSize(w * pr, h * pr);
     this.fx?.setViewportHeight(h * pr);
+    this.naval?.fx.setViewportHeight(h * pr);
   }
 
   private tick() {
@@ -316,13 +379,31 @@ export class Game {
     this.lighting.update(this.rts.target, this.rts.viewExtent());
     this.hud.setHeading(this.rts.yaw);
     if (this.units) {
+      const sdt = dt * this.timeScale;
+      this.uiTimer += dt;
+      this.naval.update(sdt);
+      this.naval.updateLod(cam.position);
+      this.scenario.update(sdt);
+      this.combat.update(sdt);
+      this.castle.update(sdt, this.naval.fx);
+      // acompanhar o navio selecionado
+      const fs = this.navPanel.follow ? this.scenario.selectedShip : null;
+      if (fs) {
+        const k = 1 - Math.exp(-dt * 3);
+        this.rts.target.x += (fs.x - this.rts.target.x) * k;
+        this.rts.target.z += (fs.z - this.rts.target.z) * k;
+      }
+      this.sfx.listener.x = this.rts.target.x;
+      this.sfx.listener.z = this.rts.target.z;
+      this.sfx.listener.dist = this.rts.distance;
+      dt = sdt;
       this.units.update(dt, cam);
       this.work.update(dt);
       this.fx.update(dt);
-      this.uiTimer += dt;
       if (this.uiTimer > 0.25) {
         this.uiTimer = 0;
         this.ui.refresh(this.units.selected);
+        this.navPanel.refresh();
       }
     }
     const d = this.rts.distance;
@@ -348,6 +429,10 @@ export class Game {
     for (let t = 0; t < seconds; t += dt) {
       this.elapsed += dt;
       globalUniforms.uTime.value = this.elapsed;
+      this.naval.update(dt);
+      this.scenario.update(dt);
+      this.combat.update(dt);
+      this.castle.update(dt, this.naval.fx);
       this.units.update(dt, this.rts.camera);
       this.work.update(dt);
       this.fx.update(dt);

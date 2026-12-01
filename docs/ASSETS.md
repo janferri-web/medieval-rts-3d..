@@ -20,4 +20,6 @@ Sobre essa base, o projeto gera (`scripts/characters/`): roupas, texturas de pel
 
 Gerados pelo projeto na etapa 2: `public/characters/*` (personagens), `public/textures/castle_*` (cantaria, ardósia, tábuas, reboco), equipamentos e depósitos (geometria e texturas procedurais em tempo de execução).
 
+Gerados pelo projeto na etapa 3 (tudo procedural, em tempo de execução): navios (`src/naval/ShipBuilder.ts` — cascos lofted com tábuas, castelos, mastros, cordame, velas de lona com emblemas pintados em canvas, canhões, âncoras, lemes, botes), bandeiras das facções, efeitos de fumaça/fogo/poeira/água (`src/fx/SpriteFX.ts`, `src/fx/WaterDecals.ts`) e **sons sintetizados** via WebAudio (`src/fx/Sfx.ts`: canhão, impacto na madeira, pedra, água, flecha, choque de armas). Nenhuma amostra de áudio externa. O arqueiro (`public/characters/archer.*`) segue o mesmo pipeline MakeHuman CC0.
+
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.

@@ -1,10 +1,12 @@
-# Medieval RTS 3D — Etapa 2: Personagens, trabalho e Castelo Real
+# Medieval RTS 3D — Etapa 3: Guerra naval e invasão
 
 Jogo de estratégia medieval em tempo real, 3D, para Android (landscape), com versão web durante o desenvolvimento.
 Stack: **Three.js + TypeScript + Vite**, preparado para **Capacitor**.
 
 - **Etapa 1 (aprovada):** mapa natural do Alasca no verão, câmera RTS, desempenho.
-- **Etapa 2:** personagens humanos (trabalhadores, trabalhadoras, espadachins, lanceiros) com rig e animações, ciclo completo de extração e transporte de madeira, ouro, ferro e argila, Castelo Real com área de recebimento, economia e demonstração das animações militares.
+- **Etapa 2 (aprovada):** personagens humanos (trabalhadores, trabalhadoras, espadachins, lanceiros) com rig e animações, ciclo completo de extração e transporte de madeira, ouro, ferro e argila, Castelo Real com área de recebimento, economia e demonstração das animações militares.
+
+- **Etapa 3 (atual):** navegação, três classes de navios de guerra (caravela, nau, galeão), canhões e projéteis visíveis, impactos por superfície, incêndio e afundamento, arqueiros embarcados com flechas incendiárias, transporte de tropas, embarque/desembarque (prancha e bote a remo) e uma simulação completa de invasão naval.
 
 ## Executar
 
@@ -25,6 +27,16 @@ Qualidade gráfica: botões **Baixa / Média / Alta** no canto superior direito 
 - **Tocar em um personagem** seleciona (anel dourado + painel com estado). Tocar de novo desmarca.
 - Trabalhador selecionado: tocar numa **árvore** ou **depósito** atribui a tarefa; tocar no chão move.
 - Guerreiro selecionado: tocar no chão move (corre se for longe); o painel tem botões de demonstração (sacar, golpes, escudo/defesa, estocada, impacto, recuar, queda, levantar).
+
+## Invasão naval (etapa 3)
+
+Painel **⚓ Invasão naval** (canto superior esquerdo, recolhível):
+
+- **Iniciar invasão naval / Reiniciar** — monta o cenário: frota invasora (3 caravelas, 2 naus, 1 galeão, bandeiras vermelhas com cruz) chega pelo nordeste da baía; a frota do Reino (1 nau, 2 caravelas, bandeiras azuis com pinheiro) e a guarnição em terra defendem a aldeia.
+- Fases automáticas: **aproximação em formação → batalha naval → bombardeio → desembarque → invasão terrestre** (com apoio da artilharia naval). O resultado não é roteirizado: depende de alcance, recarga, manobra, incêndios e do combate corpo a corpo.
+- **Pausar / 1× Normal / ¼× Câmera lenta** — escala de tempo da simulação.
+- **Tocar em um navio** seleciona (anel dourado) e mostra a ficha: resistência, blindagem, tropas/arqueiros a bordo, canhões, alcance, recarga, velocidade, estado (intacto, danificado, crítico, destruído) e ordem atual.
+- **Acompanhar navio** — a câmera segue o navio selecionado; **Câmera livre** devolve o controle. Todos os gestos de câmera continuam funcionando.
 
 ## Controles
 

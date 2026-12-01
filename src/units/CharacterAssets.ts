@@ -7,8 +7,8 @@ import { replaceChunk } from '../render/GlobalUniforms';
 const BASE = import.meta.env.BASE_URL;
 
 /** Variantes de personagens geradas por scripts/characters/build.ts. */
-export type CharacterVariant = 'worker_m_a' | 'worker_m_b' | 'worker_f_a' | 'worker_f_b' | 'swordsman' | 'spearman';
-export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman'];
+export type CharacterVariant = 'worker_m_a' | 'worker_m_b' | 'worker_f_a' | 'worker_f_b' | 'swordsman' | 'spearman' | 'archer';
+export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman', 'archer'];
 
 /** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
 export interface Tints {

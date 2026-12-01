@@ -1,0 +1,526 @@
+import * as THREE from 'three';
+import type { Ship } from './Ship';
+import type { NavalWorld } from './NavalWorld';
+import type { Unit } from '../units/Unit';
+import type { Soldier } from '../units/Soldier';
+import { HullShape } from './ShipBuilder';
+import type { ShipSpec } from './ShipTypes';
+import { BALANCE } from '../config/balance';
+import { damp } from '../utils/math';
+
+const _v = new THREE.Vector3();
+
+/** Especificação do bote auxiliar (escaler). */
+const BOAT: ShipSpec = {
+  cls: 'caravel', name: 'Bote', length: 6.4, beam: 1.9, depth: 0.85, draft: 0.3, sheerBow: 0.35, sheerStern: 0.25, tumblehome: 0, bowSharp: 1.4, sternWidth: 0.55,
+  forecastle: null, aftcastle: { len: 0.01, levels: 0 }, masts: [], bowsprit: 0, guns: [0, 0], gunCaliber: 0, hp: 60, maxSpeed: 1.8, accel: 0.6, turnRate: 0.6,
+  capacity: 6, archerSlots: 0, range: 0, reload: 0, damage: 0, armor: 0, hasBoat: false,
+};
+
+/** Bote a remo: leva até 6 guerreiros do navio à praia; remos animados conforme a velocidade. */
+export class Rowboat {
+  readonly group = new THREE.Group();
+  readonly seats: THREE.Vector3[] = [];
+  readonly occupants: (Unit | null)[] = [];
+  private oars: THREE.Object3D[] = [];
+  x = 0;
+  z = 0;
+  heading = 0;
+  speed = 0;
+  state: 'stowed' | 'lowering' | 'afloat' = 'stowed';
+  private lowerT = 0;
+  private dest: THREE.Vector2 | null = null;
+  private onArrive: (() => void) | null = null;
+  private stroke = 0;
+
+  constructor(readonly ship: Ship, wood: THREE.Material) {
+    const H = new HullShape(BOAT);
+    const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
+    const NS = 14, NV = 5, ring = NV * 2 + 1;
+    for (let i = 0; i <= NS; i++) {
+      const t = i / NS;
+      for (let k = -NV; k <= NV; k++) {
+        const v = 1 - Math.abs(k) / NV;
+        const [x, y] = H.section(t, v);
+        pos.push(k < 0 ? -x : x, y, H.z(t));
+        uv.push(k * 0.15, H.z(t) / 2);
+        const c = y > H.top(t) - 0.12 ? [0.2, 0.15, 0.1] : [0.6, 0.47, 0.34];
+        col.push(...c);
+      }
+    }
+    for (let i = 0; i < NS; i++)
+      for (let k = 0; k < ring - 1; k++) {
+        const a = i * ring + k, b = a + ring;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const hull = new THREE.Mesh(g, wood);
+    hull.castShadow = hull.receiveShadow = true;
+    this.group.add(hull);
+    // bancos (tostes), painel de popa, remos
+    const seatGeo = new THREE.BoxGeometry(1.7, 0.06, 0.28);
+    for (let i = 0; i < 3; i++) {
+      const z = -1.5 + i * 1.5;
+      const s = new THREE.Mesh(seatGeo, wood);
+      s.position.set(0, H.deck(H.t(z)) + 0.05, z);
+      this.group.add(s);
+      for (const side of [-0.45, 0.45]) {
+        this.seats.push(new THREE.Vector3(side, H.deck(H.t(z)) - 0.25, z + 0.15));
+        this.occupants.push(null);
+      }
+    }
+    const oarGeo = new THREE.CylinderGeometry(0.03, 0.03, 3.2, 5).rotateZ(Math.PI / 2).translate(1.4, 0, 0);
+    const blade = new THREE.BoxGeometry(0.6, 0.02, 0.16).translate(2.85, 0, 0);
+    for (const z of [-0.6, 0.9])
+      for (const side of [1, -1]) {
+        const pivot = new THREE.Object3D();
+        pivot.position.set(side * 0.85, H.top(H.t(z)) - 0.05, z);
+        pivot.scale.x = side;
+        const o = new THREE.Mesh(oarGeo, wood);
+        const b = new THREE.Mesh(blade, wood);
+        pivot.add(o, b);
+        this.group.add(pivot);
+        this.oars.push(pivot);
+      }
+  }
+
+  get free() {
+    return this.occupants.filter((o) => !o).length;
+  }
+
+  /** posição/orientação do ponto de estiva no convés do navio */
+  private stowMatrix(out: THREE.Matrix4) {
+    const spot = this.ship.model.boatSpot ?? new THREE.Vector3();
+    return out.compose(spot, new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)).premultiply(this.ship.root.matrixWorld);
+  }
+
+  /** ponto na água ao lado do navio (bordo de desembarque) */
+  sidePoint(side: 1 | -1) {
+    const b = this.ship.model.boarding.find((p) => p.side === side)!.pos;
+    const w = this.ship.toWorld(new THREE.Vector3(b.x + side * 2.2, 0, b.z), new THREE.Vector3());
+    return new THREE.Vector2(w.x, w.z);
+  }
+
+  lower(side: 1 | -1, then: () => void) {
+    this.state = 'lowering';
+    this.lowerT = 0;
+    this.lowerSide = side;
+    this.onLowered = then;
+  }
+  private lowerSide: 1 | -1 = 1;
+  private onLowered: (() => void) | null = null;
+
+  rowTo(x: number, z: number, then: () => void) {
+    this.dest = new THREE.Vector2(x, z);
+    this.onArrive = then;
+  }
+
+  update(dt: number, t: number) {
+    if (this.state === 'stowed') {
+      this.stowMatrix(this.group.matrix);
+      this.group.matrix.decompose(this.group.position, this.group.quaternion, this.group.scale);
+      return;
+    }
+    if (this.state === 'lowering') {
+      // içado pelos turcos/talhas: sobe, passa pela borda e desce até a água
+      this.lowerT = Math.min(1, this.lowerT + dt / 3.2);
+      const m = this.stowMatrix(new THREE.Matrix4());
+      const a = new THREE.Vector3().setFromMatrixPosition(m);
+      const sp = this.sidePoint(this.lowerSide);
+      const b = new THREE.Vector3(sp.x, 0.05, sp.y);
+      const k = this.lowerT;
+      this.group.position.lerpVectors(a, b, THREE.MathUtils.smoothstep(k, 0.15, 0.8)).setY(a.y + (b.y - a.y) * THREE.MathUtils.smoothstep(k, 0.35, 1) + Math.sin(Math.PI * Math.min(1, k * 1.6)) * 1.2);
+      this.group.quaternion.setFromEuler(new THREE.Euler(0, this.ship.heading, Math.sin(k * Math.PI) * 0.12 * this.lowerSide));
+      if (k >= 1) {
+        this.state = 'afloat';
+        this.x = b.x;
+        this.z = b.z;
+        this.heading = this.ship.heading;
+        const cb = this.onLowered;
+        this.onLowered = null;
+        cb?.();
+      }
+      return;
+    }
+    // a flutuar: rema até o destino
+    let target = 0;
+    if (this.dest) {
+      const dx = this.dest.x - this.x, dz = this.dest.y - this.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.8) {
+        this.dest = null;
+        this.speed = 0;
+        const cb = this.onArrive;
+        this.onArrive = null;
+        cb?.();
+      } else {
+        const want = Math.atan2(dx, dz);
+        let e = want - this.heading;
+        while (e > Math.PI) e -= Math.PI * 2;
+        while (e < -Math.PI) e += Math.PI * 2;
+        this.heading += THREE.MathUtils.clamp(e, -0.9 * dt, 0.9 * dt);
+        target = Math.min(BOAT.maxSpeed, d * 0.6) * (Math.abs(e) > 1 ? 0.3 : 1);
+      }
+    }
+    this.speed = damp(this.speed, target, 1.2, dt);
+    this.x += Math.sin(this.heading) * this.speed * dt;
+    this.z += Math.cos(this.heading) * this.speed * dt;
+    // remadas sincronizadas com a velocidade
+    if (this.speed > 0.05 || target > 0) this.stroke += dt * 2.4;
+    const ph = this.stroke * Math.PI * 2;
+    for (const o of this.oars) o.rotation.set(0, Math.sin(ph) * 0.45 * Math.sign(o.scale.x), Math.max(0, Math.cos(ph)) * 0.18 - 0.08);
+    const bob = Math.sin(t * 1.6 + this.x) * 0.05;
+    this.group.position.set(this.x, bob - 0.02, this.z);
+    this.group.rotation.set(Math.sin(t * 1.3) * 0.025 - Math.sin(ph) * 0.01, this.heading, Math.sin(t * 1.1 + 1) * 0.03, 'YXZ');
+    this.group.updateMatrixWorld(true);
+  }
+}
+
+/** Ponto de água rasa/margem mais próximo do costado na direção da praia (fim da prancha). */
+export function plankEnd(naval: NavalWorld, ship: Ship, side: 1 | -1, beach: THREE.Vector2): THREE.Vector3 | null {
+  const board = ship.toWorld(ship.model.boarding.find((p) => p.side === side)!.pos, new THREE.Vector3());
+  const dx = beach.x - board.x, dz = beach.y - board.z;
+  const L = Math.hypot(dx, dz) || 1;
+  for (let r = 2; r < 12; r += 0.5) {
+    const x = board.x + (dx / L) * r, z = board.z + (dz / L) * r;
+    if (naval.nav.depthAt(x, z) < 0.45) return new THREE.Vector3(x, Math.max(-0.35, naval.world.heightAt(x, z)), z);
+  }
+  return null;
+}
+
+/** Prancha entre o costado e a margem (caravelas, perto da praia). */
+export class Gangplank {
+  readonly mesh: THREE.Mesh;
+  constructor(private ship: Ship, readonly side: 1 | -1, readonly end: THREE.Vector3, wood: THREE.Material) {
+    this.mesh = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 1), wood);
+    this.mesh.castShadow = true;
+  }
+  start(out = new THREE.Vector3()) {
+    const b = this.ship.model.boarding.find((p) => p.side === this.side)!.pos;
+    return this.ship.toWorld(new THREE.Vector3(b.x + this.side * 0.7, b.y + 0.9, b.z), out);
+  }
+  update() {
+    const a = this.start(_v);
+    const d = this.end.clone().sub(a);
+    this.mesh.position.copy(a).addScaledVector(d, 0.5);
+    this.mesh.scale.set(1, 1, d.length());
+    this.mesh.lookAt(this.end);
+  }
+}
+
+/**
+ * Controla o embarque/desembarque de um navio: aproximação, estabilização, prancha ou bote,
+ * fila de saída pelo convés, travessia, chegada à praia e reunião em formação.
+ */
+export class LandingOp {
+  phase: 'aproximando' | 'estabilizando' | 'desembarcando' | 'concluído' = 'aproximando';
+  private boat: Rowboat | null = null;
+  private plank: Gangplank | null = null;
+  private queue: Unit[] = [];
+  private busy = false;
+  private timer = 0;
+  readonly landed: Unit[] = [];
+  private side: 1 | -1 = 1;
+  private boatTrip: 'loading' | 'toBeach' | 'unloading' | 'toShip' | 'idle' = 'idle';
+
+  constructor(
+    readonly ship: Ship,
+    readonly site: { anchor: THREE.Vector2; beach: THREE.Vector2; facing: number },
+    private naval: NavalWorld,
+    private wood: THREE.Material,
+    private onUnitLanded: (u: Unit, op: LandingOp) => void,
+  ) {
+    ship.goTo(site.anchor.x, site.anchor.y, () => (this.phase = 'estabilizando'), this.arrive);
+  }
+  /** raio de chegada compatível com o raio de giro do navio */
+  private get arrive() {
+    return Math.max(6, this.ship.spec.length * 0.4);
+  }
+  private approachT = 0;
+
+  /** ponto de formação em terra, recuado da praia */
+  rally(i: number, out = new THREE.Vector3()) {
+    const dir = new THREE.Vector2(this.site.beach.x - this.site.anchor.x, this.site.beach.y - this.site.anchor.y).normalize();
+    const side = new THREE.Vector2(-dir.y, dir.x);
+    const row = Math.floor(i / 4), col = (i % 4) - 1.5;
+    const x = this.site.beach.x + dir.x * (7 + row * 1.7) + side.x * col * 1.7;
+    const z = this.site.beach.y + dir.y * (7 + row * 1.7) + side.y * col * 1.7;
+    return out.set(x, this.naval.world.heightAt(x, z), z);
+  }
+
+  update(dt: number) {
+    const s = this.ship;
+    this.plank?.update();
+    if (!s.alive) {
+      // navio perdido: quem está a bordo afunda junto
+      for (const u of this.queue) if (!u.dead && u.carrier) u.die();
+      this.phase = 'concluído';
+      return;
+    }
+    if (this.phase === 'aproximando') {
+      this.approachT += dt;
+      const d = Math.hypot(this.site.anchor.x - s.x, this.site.anchor.y - s.z);
+      if (d < this.arrive * 1.2 || (this.approachT > 80 && d < 30)) {
+        // perto o bastante: não insiste em manobras finas (navios grandes giram largo)
+        s.stopNav();
+        this.phase = 'estabilizando';
+        this.timer = 0;
+      } else if (!s.navigating) {
+        // rota interrompida: tenta de novo
+        this.timer += dt;
+        if (this.timer > 3) {
+          this.timer = 0;
+          s.goTo(this.site.anchor.x, this.site.anchor.y, () => (this.phase = 'estabilizando'), this.arrive);
+        }
+      }
+    }
+    if (this.phase === 'estabilizando') {
+      // reduz a velocidade e alinha o costado com a praia antes de lançar âncora
+      const toBeach = Math.atan2(this.site.beach.x - s.x, this.site.beach.y - s.z);
+      const b = s.bearingTo(this.site.beach.x, this.site.beach.y);
+      this.side = b > 0 ? 1 : -1;
+      s.holdHeading = toBeach - this.side * Math.PI / 2;
+      s.holdThrottle = 0.12;
+      this.timer += dt;
+      if ((s.speed < 0.35 && this.timer > 4) || this.timer > 12) {
+        s.holdHeading = null;
+        s.holdThrottle = 0;
+        // âncora largada
+        const bow = s.toWorld(new THREE.Vector3(0, 0, s.spec.length * 0.42), new THREE.Vector3());
+        this.naval.fx.emit('splash', bow.x, 0.1, bow.z, 8, { vy: 3, spread: 0.6 });
+        this.naval.decals.ring(bow.x, 0.03, bow.z, 0.3, 3, 2.5, 0.6);
+        this.phase = 'desembarcando';
+        this.timer = 0;
+        this.queue = (s.aboard.map((a) => a.unit as Unit) as Unit[]).filter((u) => !u.dead && u.kind !== 'archer');
+        this.setupExit();
+      }
+    }
+    if (this.phase === 'desembarcando') this.unload(dt);
+  }
+
+  private setupExit() {
+    const s = this.ship;
+    const end = plankEnd(this.naval, s, this.side, this.site.beach);
+    if (end && !s.spec.hasBoat) {
+      this.plank = new Gangplank(s, this.side, end, this.wood);
+      this.naval.group.add(this.plank.mesh);
+    } else {
+      this.boat = s.boat ?? null;
+      if (this.boat) {
+        this.boat.lower(this.side, () => (this.boatTrip = 'loading'));
+        this.boatTrip = 'idle';
+      }
+    }
+  }
+
+  private release(u: Unit) {
+    const sAboard = this.ship.aboard;
+    const i = sAboard.findIndex((a) => a.unit === u);
+    if (i >= 0) sAboard.splice(i, 1);
+  }
+
+  private unload(dt: number) {
+    const s = this.ship;
+    const boardLocal = s.model.boarding.find((p) => p.side === this.side)!.pos;
+    const boardW = () => s.toWorld(boardLocal, new THREE.Vector3());
+    if (this.plank) {
+      if (this.busy || !this.queue.length) {
+        if (!this.queue.length && !this.busy) this.finish();
+        return;
+      }
+      const u = this.queue.shift()!;
+      if (u.dead) return;
+      this.busy = true;
+      this.release(u);
+      const from = u.pos.clone();
+      u.carrier = null;
+      const fromLocal = from.clone().applyMatrix4(s.root.matrixWorld.clone().invert());
+      // anda pelo convés até a saída
+      u.transfer = {
+        from: () => s.toWorld(fromLocal, new THREE.Vector3()),
+        to: boardW,
+        t: 0,
+        dur: Math.max(0.8, from.distanceTo(boardW()) / 1.3),
+        arc: 0,
+        clip: walkClip(u),
+        onDone: () => {
+          this.busy = false; // o próximo já pode começar a andar
+          // desce pela prancha
+          const plank = this.plank!;
+          u.transfer = {
+            from: () => plank.start(new THREE.Vector3()),
+            to: () => plank.end.clone(),
+            t: 0,
+            dur: Math.max(1.2, plank.start(new THREE.Vector3()).distanceTo(plank.end) / 1.1),
+            arc: 0,
+            clip: walkClip(u),
+            onDone: () => this.ashore(u),
+          };
+        },
+      };
+      return;
+    }
+    if (!this.boat) {
+      this.finish();
+      return;
+    }
+    const boat = this.boat;
+    if (this.boatTrip === 'loading') {
+      if (this.busy) return;
+      const seat = boat.occupants.findIndex((o) => !o);
+      if (seat < 0 || !this.queue.length) {
+        if (boat.occupants.some((o) => o)) {
+          this.boatTrip = 'toBeach';
+          const tgt = this.beachLanding(boat);
+          boat.rowTo(tgt.x, tgt.y, () => (this.boatTrip = 'unloading'));
+        } else if (!this.queue.length) this.finish();
+        return;
+      }
+      const u = this.queue.shift()!;
+      if (u.dead) return;
+      this.busy = true;
+      this.release(u);
+      const fromLocal = u.pos.clone().applyMatrix4(s.root.matrixWorld.clone().invert());
+      u.carrier = null;
+      boat.occupants[seat] = u;
+      u.transfer = {
+        from: () => s.toWorld(fromLocal, new THREE.Vector3()),
+        to: boardW,
+        t: 0,
+        dur: Math.max(0.8, u.pos.distanceTo(boardW()) / 1.3),
+        arc: 0,
+        clip: walkClip(u),
+        onDone: () => {
+          this.busy = false;
+          // desce pela escada do costado até o banco do bote
+          u.transfer = {
+            from: boardW,
+            to: () => boat.seats[seat].clone().applyMatrix4(boat.group.matrixWorld),
+            t: 0,
+            dur: 1.8,
+            arc: -0.2,
+            clip: 'crouch',
+            onDone: () => {
+              u.carrier = { obj: boat.group, local: boat.seats[seat].clone(), yaw: 0 };
+              u.idleClip = 'crouch';
+            },
+          };
+        },
+      };
+      return;
+    }
+    if (this.boatTrip === 'unloading') {
+      // desembarcam um a um pela proa do bote
+      if (this.busy) return;
+      const k = boat.occupants.findIndex((o) => o && o.carrier);
+      if (k < 0) {
+        if (boat.occupants.every((o) => !o)) {
+          this.boatTrip = 'toShip';
+          const sp = boat.sidePoint(this.side);
+          boat.rowTo(sp.x, sp.y, () => (this.boatTrip = 'loading'));
+        }
+        return;
+      }
+      const u = boat.occupants[k]!;
+      boat.occupants[k] = null;
+      this.busy = true;
+      const seatLocal = u.carrier!.local.clone();
+      u.carrier = null;
+      const bowLocal = new THREE.Vector3(0, 0.3, 3.0);
+      u.transfer = {
+        from: () => seatLocal.clone().applyMatrix4(boat.group.matrixWorld),
+        to: () => {
+          const p = bowLocal.clone().applyMatrix4(boat.group.matrixWorld);
+          const dir = new THREE.Vector3(Math.sin(boat.heading), 0, Math.cos(boat.heading));
+          p.addScaledVector(dir, 1.2);
+          p.y = this.naval.world.heightAt(p.x, p.z);
+          return p;
+        },
+        t: 0,
+        dur: 1.6,
+        arc: 0.35,
+        clip: walkClip(u),
+        onDone: () => {
+          this.busy = false;
+          this.ashore(u);
+        },
+      };
+      return;
+    }
+    void dt;
+  }
+
+  /** ponto de encalhe suave do bote, perto da praia */
+  private beachLanding(boat: Rowboat): THREE.Vector2 {
+    const a = new THREE.Vector2(boat.x, boat.z), b = this.site.beach;
+    let last = a.clone();
+    for (let t = 0; t <= 1; t += 0.02) {
+      const p = a.clone().lerp(b, t);
+      if (this.naval.nav.depthAt(p.x, p.y) < 0.35) break;
+      last = p;
+    }
+    return last;
+  }
+
+  private ashore(u: Unit) {
+    u.idleClip = (u as Soldier).prefix ? `${(u as Soldier).prefix}Idle` : 'idle';
+    const n = this.landed.length;
+    this.landed.push(u);
+    const r = this.rally(n);
+    u.moveTo(r.x, r.z, undefined, { clip: walkClip(u), speed: BALANCE.walkSpeed });
+    this.onUnitLanded(u, this);
+  }
+
+  private finish() {
+    this.phase = 'concluído';
+    if (this.plank) {
+      this.plank.mesh.removeFromParent();
+      this.plank = null;
+    }
+  }
+
+  dispose() {
+    this.plank?.mesh.removeFromParent();
+  }
+}
+
+function walkClip(u: Unit) {
+  const p = (u as Soldier).prefix;
+  return p ? `${p}Walk` : 'walk';
+}
+
+/** Embarque (processo inverso): a unidade caminha até a prancha, sobe e ocupa um posto no convés. */
+export function embarkViaPlank(u: Unit, ship: Ship, plank: Gangplank, slot: number, then?: () => void) {
+  const end = plank.end.clone();
+  u.moveTo(end.x, end.z, () => {
+    u.transfer = {
+      from: () => end.clone(),
+      to: () => plank.start(new THREE.Vector3()),
+      t: 0,
+      dur: Math.max(1.2, plank.start(new THREE.Vector3()).distanceTo(end) / 1.0),
+      arc: 0,
+      clip: walkClip(u),
+      onDone: () => {
+        const local = ship.model.slots[slot].pos;
+        u.transfer = {
+          from: () => plank.start(new THREE.Vector3()),
+          to: () => ship.toWorld(local, new THREE.Vector3()),
+          t: 0,
+          dur: 2.2,
+          arc: 0,
+          clip: walkClip(u),
+          onDone: () => {
+            u.carrier = { obj: ship.root, local: local.clone(), yaw: ship.model.slots[slot].yaw };
+            ship.aboard.push({ unit: u, slot });
+            then?.();
+          },
+        };
+      },
+    };
+  }, { clip: walkClip(u), speed: BALANCE.walkSpeed });
+}

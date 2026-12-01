@@ -346,3 +346,69 @@ export const MILITARY_CLIPS: Record<string, ClipDef> = {
     pose: (u) => death(u, relaxedArm(1, 0), relaxedArm(-1, 0)),
   },
 };
+
+// ================================================= arqueiro
+const bowLow = (s: number): ArmPose => ({ hand: [0.2, 1.0 + 0.01 * s, 0.22 - 0.03 * s], pole: [1, -0.3, -0.4], curl: 0.92, fingers: [-0.3, 0.2, 1], palm: [-1, 0, 0] });
+
+/** Ciclo de tiro: pegar flecha na aljava, encaixar, tensionar até o rosto, mirar, soltar, recuperar. */
+function archerShot(u: number): Pose {
+  const side = keys(u, [[0, 0.3], [0.25, 1], [0.95, 1], [1, 0.3]]);
+  const rH = keys(u, [
+    [0, [-0.22, 1.0, 0.15] as V3],
+    [0.14, [-0.14, 1.66, -0.16] as V3],
+    [0.3, [0.0, 1.38, 0.36] as V3],
+    [0.6, [-0.1, 1.56, 0.06] as V3],
+    [0.68, [-0.1, 1.56, 0.05] as V3],
+    [0.72, [-0.2, 1.6, -0.06] as V3],
+    [1, [-0.22, 1.05, 0.15] as V3],
+  ]);
+  const lH = keys(u, [
+    [0, [0.2, 1.02, 0.26] as V3],
+    [0.22, [0.12, 1.25, 0.42] as V3],
+    [0.42, [0.03, 1.48, 0.66] as V3],
+    [0.72, [0.03, 1.48, 0.68] as V3],
+    [0.8, [0.05, 1.44, 0.62] as V3],
+    [1, [0.2, 1.02, 0.26] as V3],
+  ]);
+  return {
+    hips: { yaw: -48 * side, y: -0.03 },
+    spine: { yaw: -22 * side, pitch: 2, roll: 3 * side },
+    neck: { yaw: 38 * side },
+    head: { yaw: 22 * side, pitch: -2 },
+    armL: { hand: lH, pole: [0.6, -0.8, -0.3], curl: 0.92, fingers: [-0.5, 0.2, 1], palm: [-1, 0, -0.2] },
+    armR: { hand: rH, pole: [-1, -0.3, -0.4], curl: keys(u, [[0, 0.4], [0.12, 0.8], [0.7, 0.75], [0.73, 0.1], [1, 0.4]]) },
+    legL: { ankle: [0.2, ANKLE, 0.12], yaw: 20, pole: [0.3, 0, 1] },
+    legR: { ankle: [-0.18, ANKLE, -0.14], yaw: 40, pole: [-0.2, 0, 1] },
+  };
+}
+
+export const ARCHER_CLIPS: Record<string, ClipDef> = {
+  arIdle: {
+    name: 'arIdle',
+    duration: 4.5,
+    loop: true,
+    pose: (u) => {
+      const b = sin(u * TAU);
+      return {
+        hips: { y: -0.01, x: 0.01 * b, roll: -1 * b },
+        spine: { pitch: 2 + 0.8 * b },
+        neck: { yaw: 5 * sin(u * TAU * 0.5) },
+        armL: bowLow(0),
+        armR: relaxedArm(-1, 3),
+        legL: { ankle: [0.13, ANKLE, 0.0], yaw: 8 },
+        legR: { ankle: [-0.13, ANKLE, 0.02], yaw: 8 },
+      };
+    },
+  },
+  arWalk: { name: 'arWalk', duration: 1.1, loop: true, speed: 1.4 / 1.1, pose: (u) => armedGait(u, { ...WALK, stride: 1.4 }, bowLow, (s) => relaxedArm(-1, 16 * s)) },
+  arRun: { name: 'arRun', duration: 0.74, loop: true, speed: 2.6 / 0.74, pose: (u) => armedGait(u, { ...RUN, stride: 2.6, lean: 11 }, (s) => ({ ...bowLow(s), hand: [0.18, 1.12, 0.3 - 0.1 * s] }), (s) => relaxedArm(-1, 30 * s, 75, 0.7)) },
+  arShoot: {
+    name: 'arShoot',
+    duration: 2.3,
+    loop: true,
+    events: [{ name: 'nock', u: 0.16 }, { name: 'release', u: 0.7 }],
+    pose: archerShot,
+  },
+  arHit: { name: 'arHit', duration: 0.85, loop: false, pose: (u) => hit(u, bowLow(0), relaxedArm(-1, 3)) },
+  arDeath: { name: 'arDeath', duration: 2.0, loop: false, pose: (u) => death(u, relaxedArm(1, 0), relaxedArm(-1, 0)) },
+};

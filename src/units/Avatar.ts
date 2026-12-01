@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { CharacterAssets, CharacterInstance, CharacterVariant, Tints } from './CharacterAssets';
-import { EquipmentMaterials, ToolKind, createTool } from './Equipment';
+import { BowRig, EquipmentMaterials, ToolKind, createTool } from './Equipment';
 import { RigInfo } from '../anim/Rig';
 import { clipsFor } from '../anim/ClipBuilder';
 import { CLIPS } from '../anim/ClipLibrary';
-import { MILITARY_CLIPS } from '../anim/MilitaryClips';
+import { MILITARY_CLIPS, ARCHER_CLIPS } from '../anim/MilitaryClips';
 
 /** Como a ferramenta é segurada. */
 type Grip =
@@ -53,6 +53,10 @@ export class Avatar {
   updateInterval = 0;
   private readonly bone: (n: string) => THREE.Bone;
   private lod = -1;
+  bow: BowRig | null = null;
+  /** flecha encaixada (visível na corda) e se é incendiária */
+  nocked = false;
+  fireArrow = false;
 
   constructor(
     assets: CharacterAssets,
@@ -65,7 +69,7 @@ export class Avatar {
     let rc = rigCache.get(variant);
     if (!rc) {
       const rig = new RigInfo(this.inst.root);
-      rc = { rig, clips: clipsFor(rig, rig, { ...CLIPS, ...MILITARY_CLIPS }) };
+      rc = { rig, clips: clipsFor(rig, rig, { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS }) };
       rigCache.set(variant, rc);
     }
     this.rig = rc.rig;
@@ -173,7 +177,21 @@ export class Avatar {
       }
       this.lastTime = t;
     }
-    if (this.slots.size) this.placeEquipment();
+    if (this.slots.size || this.bow) this.placeEquipment();
+  }
+
+  /** Equipa um arco (rig especial entre as mãos). */
+  equipBow() {
+    if (this.bow) return this.bow;
+    this.bow = new BowRig(this.eq);
+    this.root.add(this.bow.obj);
+    return this.bow;
+  }
+
+  /** Ponta da flecha encaixada (mundo), para lançar o projétil exatamente do arco. */
+  arrowTip(out = new THREE.Vector3()) {
+    if (!this.bow) return out.setFromMatrixPosition(this.bone('grip_L').matrixWorld);
+    return out.setFromMatrixPosition(this.bow.obj.matrixWorld);
   }
 
   /** Posiciona equipamentos a partir dos pontos de empunhadura (contato exato com as mãos). */
@@ -182,6 +200,11 @@ export class Avatar {
     _inv.copy(this.root.matrixWorld).invert();
     const gR = this.bone('grip_R');
     const gL = this.bone('grip_L');
+    if (this.bow) {
+      const l = new THREE.Vector3().setFromMatrixPosition(gL.matrixWorld).applyMatrix4(_inv);
+      const r = new THREE.Vector3().setFromMatrixPosition(gR.matrixWorld).applyMatrix4(_inv);
+      this.bow.update(l, r, new THREE.Vector3(0, 0, 1), this.nocked, this.fireArrow);
+    }
     for (const { obj, grip } of this.slots.values()) {
       if (grip === 'twoHandHeadR' || grip === 'twoHandLtoR') {
         const r = _a.setFromMatrixPosition(gR.matrixWorld).applyMatrix4(_inv);

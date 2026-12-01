@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GeoBucket, archRing, archedWall, box, coneRoof, gableRoof, gableWall, tube } from './GeoKit';
 import { patchMaterial } from '../render/Materials';
-import { replaceChunk } from '../render/GlobalUniforms';
+import { replaceChunk, globalUniforms } from '../render/GlobalUniforms';
 import type { ResourceType } from '../game/Economy';
+import type { Target } from '../combat/Targets';
 import { lumpGeometry } from '../units/Equipment';
 
 export interface CastleTextures {
@@ -51,6 +52,16 @@ function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTextur
   return t;
 }
 
+/** Corte irregular da ruína (alturas de mundo): descarta acima do corte e escurece as bordas quebradas. */
+const RUIN_GLSL = `{
+  float rn1 = texture2D(uNoise, vWorldPosCS.xz * 0.09).g;
+  float rn2 = texture2D(uNoise, vWorldPosCS.xz * 0.5 + 0.3).r;
+  float rcut = uRuin + (rn1 - 0.5) * 7.0 + rn2 * 1.8;
+  if (vWorldPosCS.y > rcut) discard;
+  #ifdef RUIN_COLOR
+  #endif
+}`;
+
 /** Material de bandeira: tecido ondulando ao vento (vertex shader), preso na borda x=0. */
 function flagMaterial(tex: THREE.Texture, hanging: boolean) {
   const m = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.85 });
@@ -71,7 +82,25 @@ function flagMaterial(tex: THREE.Texture, hanging: boolean) {
   return m;
 }
 
-export class Castle {
+export class Castle implements Target {
+  readonly faction = 'kingdom' as const;
+  readonly targetKind = 'building' as const;
+  readonly maxHp = 5000;
+  hp = 5000;
+  radius = 12;
+  fire = 0;
+  collapse = -1; // >= 0 quando desmoronando
+  /** pontos de madeira que podem pegar fogo (local) */
+  readonly woodPoints: THREE.Vector3[] = [];
+  private hitMarks: THREE.InstancedMesh | null = null;
+  private nMarks = 0;
+  onHitFx?: (p: THREE.Vector3, fire: boolean) => void;
+  get alive() {
+    return this.hp > 0;
+  }
+  aimPoint(out: THREE.Vector3) {
+    return out.set(this.position.x, this.position.y + 6, this.position.z + 2);
+  }
   readonly group = new THREE.Group();
   readonly drop: Record<ResourceType, DropPoint>;
   /** retângulos ocupados (mundo) para navegação */
@@ -84,6 +113,33 @@ export class Castle {
   private heaps: Partial<Record<ResourceType, THREE.InstancedMesh>> = {};
   private heapSlots: Partial<Record<ResourceType, THREE.Matrix4[]>> = {};
   private mats: Record<string, THREE.MeshStandardMaterial> = {};
+  /** altura (mundo) do corte de ruína; 999 = intacto */
+  private readonly ruinU = { value: 999 };
+  private rubble: THREE.InstancedMesh | null = null;
+  private ruinDepth: THREE.MeshDepthMaterial | null = null;
+
+  private ruinPatch(m: THREE.MeshStandardMaterial, key: string) {
+    patchMaterial(m, {}, (shader) => {
+      shader.uniforms.uRuin = this.ruinU;
+      shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;');
+      shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>\n${RUIN_GLSL}`);
+    }, 'castle-ruin-' + key);
+    return m;
+  }
+
+  /** material de sombra que respeita o corte da ruína */
+  private ruinDepthMaterial() {
+    if (this.ruinDepth) return this.ruinDepth;
+    const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    dm.onBeforeCompile = (sh) => {
+      sh.uniforms.uRuin = this.ruinU;
+      sh.uniforms.uNoise = globalUniforms.uNoise;
+      sh.vertexShader = replaceChunk('varying vec3 vWorldPosCS;\n' + sh.vertexShader, '#include <project_vertex>', '#include <project_vertex>\nvWorldPosCS = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = replaceChunk('varying vec3 vWorldPosCS;\nuniform float uRuin;\nuniform sampler2D uNoise;\n' + sh.fragmentShader, 'void main() {', `void main() {\n${RUIN_GLSL}`);
+    };
+    dm.customProgramCacheKey = () => 'castle-ruin-depth';
+    return (this.ruinDepth = dm);
+  }
 
   constructor(
     tex: CastleTextures,
@@ -101,6 +157,7 @@ export class Castle {
           shader.fragmentShader,
           '#include <color_fragment>',
           `#include <color_fragment>
+${RUIN_GLSL}
 {
   float base = ${position.y.toFixed(2)};
   float g = 1.0 - smoothstep(0.0, 1.8, vWorldPosCS.y - base);
@@ -109,6 +166,8 @@ export class Castle {
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.85, 0.95, 0.7), g * smoothstep(0.45, 0.7, n) * 0.6);
 }`,
         );
+        shader.uniforms.uRuin = this.ruinU;
+        shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;');
       }, 'castle-' + position.y.toFixed(2));
       this.mats[name] = m;
       return m;
@@ -118,8 +177,8 @@ export class Castle {
     const woodM = std('wood', tex.wood, { roughness: 0.85 });
     const plasterM = std('plaster', tex.plaster, { roughness: 0.95 });
     const timberM = std('timber', tex.wood, { color: 0x6a5a4a, roughness: 0.9 });
-    const darkM = new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.4, metalness: 0.0 });
-    const ironM = new THREE.MeshStandardMaterial({ color: 0x2b2b2d, roughness: 0.55, metalness: 0.7 });
+    const darkM = this.ruinPatch(new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.4, metalness: 0.0 }), 'dark');
+    const ironM = this.ruinPatch(new THREE.MeshStandardMaterial({ color: 0x2b2b2d, roughness: 0.55, metalness: 0.7 }), 'iron');
     patchMaterial(darkM, {});
     patchMaterial(ironM, {});
 
@@ -331,6 +390,18 @@ export class Castle {
 
     // ---------------- área de recebimento (leste)
     this.buildYard(woodM, tex);
+    // marcas de impacto (instanciadas) e pontos de madeira inflamáveis (pavimento enxaimel, telhados)
+    const markGeo = new THREE.CircleGeometry(0.7, 9);
+    const mp = markGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 1; i < mp.count; i++) mp.setXY(i, mp.getX(i) * (0.7 + Math.random() * 0.5), mp.getY(i) * (0.7 + Math.random() * 0.5));
+    const markMat = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+    patchMaterial(markMat, {});
+    this.hitMarks = new THREE.InstancedMesh(markGeo, markMat, 60);
+    this.hitMarks.visible = false;
+    for (let i = 0; i < 60; i++) this.hitMarks.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+    this.hitMarks.userData.keep = true;
+    this.group.add(this.hitMarks);
+    for (const [x, y, z] of [[-6, 12, -9], [6, 12, 2], [0, 13, -3.5], [-9.6, 18, 4.2], [9.6, 18, 4.2], [4.5, 24, -10.5]] as [number, number, number][]) this.woodPoints.push(new THREE.Vector3(x, y, z));
 
     const wp = (x: number, z: number, y = 0) => new THREE.Vector3(position.x + x, position.y + y, position.z + z);
     this.gate = wp(0, gz + gd / 2 + 3.5);
@@ -480,6 +551,129 @@ export class Castle {
       g.add(im);
     }
     this.group.add(g);
+  }
+
+  /** Dano estrutural progressivo (balas, flechas, golpes). */
+  hit(damage: number, from: THREE.Vector3, opts: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean } = {}) {
+    if (!this.alive) return;
+    this.hp -= damage * (opts.heavy ? 1 : 0.3);
+    const p = opts.point ?? this.aimPoint(new THREE.Vector3());
+    // marca de impacto na parede (mancha escura de cantaria lascada)
+    if (opts.heavy && this.hitMarks) {
+      const n = this.nMarks++ % this.hitMarks.count;
+      const local = p.clone().sub(this.position);
+      const dir = from.clone().sub(p).setY(0).normalize();
+      const m = new THREE.Matrix4().compose(local.addScaledVector(dir, 0.15), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir), new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + Math.random() * 0.8));
+      this.hitMarks.setMatrixAt(n, m);
+      this.hitMarks.instanceMatrix.needsUpdate = true;
+      this.hitMarks.visible = true;
+    }
+    if (opts.fire || (opts.heavy && p.y - this.position.y > 9 && Math.random() < 0.3)) this.fire = Math.min(1, this.fire + 0.15);
+    this.onHitFx?.(p, !!opts.fire);
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.collapse = 0;
+    }
+  }
+
+  /** Incêndio e desmoronamento ao longo do tempo. */
+  update(dt: number, fx: { emit: (k: 'fire' | 'darkSmoke' | 'dust' | 'smoke', x: number, y: number, z: number, n: number, o?: { spread?: number; size?: number; vy?: number }) => void }) {
+    if (this.fire > 0) {
+      this.fire = Math.max(0, this.fire - dt * 0.012);
+      this.hp -= this.fire * 6 * dt;
+      for (const wp of this.woodPoints) {
+        if (Math.random() > dt * this.fire * 6) continue;
+        const w = wp.clone().add(this.position);
+        fx.emit('fire', w.x, w.y, w.z, 2, { spread: 1.2, size: 1.4 });
+        fx.emit('darkSmoke', w.x, w.y + 1.5, w.z, 1, { spread: 0.8, size: 1.6 });
+      }
+      if (this.hp <= 0 && this.collapse < 0) this.collapse = 0;
+    } else if (this.hp < this.maxHp * 0.5 && Math.random() < dt * 0.6) {
+      const wp = this.woodPoints[Math.floor(Math.random() * this.woodPoints.length)].clone().add(this.position);
+      fx.emit('smoke', wp.x, wp.y, wp.z, 1, { spread: 1, size: 1.5 });
+    }
+    if (this.collapse >= 0 && this.collapse < 10) {
+      // desmoronamento de cima para baixo: o corte irregular desce, a poeira sobe e o entulho se acumula
+      if (this.collapse === 0) this.beginCollapse();
+      this.collapse += dt;
+      const t = Math.min(1, this.collapse / 8);
+      const e = t * t * (3 - 2 * t);
+      const base = this.position.y;
+      this.ruinU.value = base + 33 - e * 27.5;
+      const cutY = this.ruinU.value;
+      if (Math.random() < dt * 18 && t < 1) {
+        const o = this.obstacles[Math.floor(Math.random() * this.obstacles.length)];
+        const x = o.minX + Math.random() * (o.maxX - o.minX), z = o.minZ + Math.random() * (o.maxZ - o.minZ);
+        fx.emit('dust', x, Math.min(cutY, base + 22), z, 3, { spread: 2.5, size: 3.2, vy: -1 });
+        if (Math.random() < 0.5) fx.emit('dust', x, base + 1, z, 2, { spread: 3, size: 3.5 });
+      }
+      if (this.rubble) {
+        this.rubble.count = Math.floor(this.rubble.instanceMatrix.count * Math.min(1, t * 1.15));
+        this.rubble.visible = true;
+      }
+    } else if (this.collapse >= 10 && Math.random() < dt * 1.2) {
+      // ruína fumegante
+      const o = this.obstacles[0];
+      fx.emit('darkSmoke', (o.minX + o.maxX) / 2 + (Math.random() - 0.5) * 8, this.position.y + 5, (o.minZ + o.maxZ) / 2 + (Math.random() - 0.5) * 8, 1, { spread: 1, size: 2 });
+    }
+  }
+
+  private beginCollapse() {
+    // bandeiras e estandartes caem com o edifício
+    this.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m && (m === this.mats.flag || m === this.mats.banner)) o.visible = false;
+      if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.Mesh).castShadow) (o as THREE.Mesh).customDepthMaterial = this.ruinDepthMaterial();
+    });
+    if (!this.rubble) {
+      // entulho: blocos irregulares de cantaria espalhados pela planta
+      const g = new THREE.IcosahedronGeometry(0.5, 0);
+      const pp = g.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < pp.count; i++) pp.setXYZ(i, pp.getX(i) * (0.8 + ((i * 7) % 5) * 0.1), pp.getY(i) * 0.7, pp.getZ(i) * (0.9 + ((i * 3) % 4) * 0.08));
+      g.computeVertexNormals();
+      const N = 260;
+      const im = new THREE.InstancedMesh(g, this.mats.stone, N);
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < N; i++) {
+        const o = this.obstacles[i % this.obstacles.length];
+        const cx = (o.minX + o.maxX) / 2 - this.position.x, cz = (o.minZ + o.maxZ) / 2 - this.position.z;
+        const hx = (o.maxX - o.minX) / 2 + 2.5, hz = (o.maxZ - o.minZ) / 2 + 2.5;
+        const x = cx + (rnd() * 2 - 1) * hx, z = cz + (rnd() * 2 - 1) * hz;
+        const edge = Math.max(Math.abs(x - cx) / hx, Math.abs(z - cz) / hz);
+        const sc = (0.6 + rnd() * 1.6) * (1.2 - edge * 0.5);
+        m.compose(new THREE.Vector3(x, (1 - edge) * rnd() * 1.6 + 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), new THREE.Vector3(sc * (0.9 + rnd() * 0.6), sc, sc * (0.9 + rnd() * 0.5)));
+        im.setMatrixAt(i, m);
+      }
+      im.castShadow = im.receiveShadow = true;
+      im.userData.keep = true;
+      this.rubble = im;
+      this.group.add(im);
+    }
+    this.rubble.count = 0;
+  }
+
+  /** Restaura o castelo (reinício da simulação). */
+  restore() {
+    this.hp = this.maxHp;
+    this.fire = 0;
+    this.collapse = -1;
+    this.ruinU.value = 999;
+    if (this.rubble) {
+      this.rubble.count = 0;
+      this.rubble.visible = false;
+    }
+    this.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m && (m === this.mats.flag || m === this.mats.banner)) o.visible = true;
+    });
+    if (this.hitMarks) {
+      this.hitMarks.visible = false;
+      this.nMarks = 0;
+      for (let i = 0; i < this.hitMarks.count; i++) this.hitMarks.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
+      this.hitMarks.instanceMatrix.needsUpdate = true;
+    }
   }
 
   /** Registra uma entrega física: atualiza a pilha visível correspondente. */

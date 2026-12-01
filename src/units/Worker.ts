@@ -73,6 +73,35 @@ export class Worker extends Unit {
     this.findWork();
   }
 
+  fleeing = false;
+  private savedJob: Job | null = null;
+  /** Foge para um refúgio (interrompe o trabalho; a carga é largada). */
+  flee(refuge: THREE.Vector3) {
+    if (this.fleeing) return;
+    this.savedJob = this.job;
+    this.cancelWork();
+    this.avatar.equip('carry', null, 'basket');
+    this.job = null;
+    this.fleeing = true;
+    this.state = 'CAMINHAR';
+    const r = refuge.clone().add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 6));
+    this.moveTo(r.x, r.z, () => (this.state = 'IDLE'), { clip: 'run', speed: 3.2 });
+  }
+  /** Retoma a atividade anterior após o perigo. */
+  resume() {
+    this.fleeing = false;
+    if (this.savedJob && !this.dead) this.assign(this.savedJob);
+  }
+  hit(damage: number, from: THREE.Vector3) {
+    if (this.dead) return;
+    super.hit(damage, from);
+    if (this.dead) {
+      this.cancelWork();
+      this.action = 'death';
+      this.avatar.play('swDeath', { fade: 0.15, restart: true });
+    }
+  }
+
   /** Comando manual de movimento: interrompe o trabalho. */
   commandMove(x: number, z: number) {
     this.cancelWork();
@@ -427,6 +456,10 @@ export class Worker extends Unit {
   }
 
   update(dt: number) {
+    if (this.dead) {
+      super.update(dt);
+      return;
+    }
     super.update(dt);
     if (this.state === 'IDLE' && this.retry) {
       this.wait -= dt;
