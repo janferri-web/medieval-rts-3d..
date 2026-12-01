@@ -81,7 +81,7 @@ export class Worker extends Unit {
 
   /** Disponível para nova função: sem tarefa, parado no ponto de reunião. */
   get available() {
-    return !this.dead && !this.staff && !this.reserved && !this.job && !this.farmer && !this.role && !this.fleeing && !this.recalling && this.state === 'IDLE' && !this.transfer && !this.carrier;
+    return !this.dead && !this.staff && !this.reserved && !this.job && !this.farmer && !this.role && !this.fleeing && !this.recalling && (this.state === 'IDLE' || this.state === 'RETORNAR') && !this.transfer && !this.carrier;
   }
   /** ocupado com alguma função */
   get busy() {

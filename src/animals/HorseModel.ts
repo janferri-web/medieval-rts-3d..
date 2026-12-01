@@ -112,7 +112,7 @@ const mix3 = (a: [number, number, number], b: [number, number, number], k: numbe
 export function buildHorseGeometry(coat: Coat, lod: 0 | 1 = 0): THREE.BufferGeometry {
   const vs: V[] = [], idx: number[] = [];
   const q = lod === 0 ? 1 : 0.55;
-  const seg = Math.round(20 * q);
+  const seg = Math.round(28 * q);
   const B = (n: string) => BI.get(n)!;
   const shade = (p: THREE.Vector3, k = 1): [number, number, number] => {
     // ventre um pouco mais claro, dorso mais escuro (pelagem natural)
@@ -121,10 +121,10 @@ export function buildHorseGeometry(coat: Coat, lod: 0 | 1 = 0): THREE.BufferGeom
   };
   // ---- barril (peito → garupa)
   const zs = [-1.02, -0.92, -0.78, -0.55, -0.25, 0.05, 0.35, 0.6, 0.78, 0.9];
-  const ws = [0.04, 0.17, 0.25, 0.29, 0.3, 0.3, 0.28, 0.25, 0.18, 0.06];
-  const hs = [0.05, 0.2, 0.3, 0.34, 0.37, 0.38, 0.36, 0.33, 0.25, 0.08];
+  const ws = [0.05, 0.19, 0.27, 0.3, 0.29, 0.29, 0.29, 0.27, 0.2, 0.07];
+  const hs = [0.06, 0.23, 0.32, 0.35, 0.37, 0.39, 0.4, 0.37, 0.27, 0.09];
   const cy = [1.28, 1.3, 1.31, 1.29, 1.22, 1.2, 1.22, 1.27, 1.24, 1.2];
-  const nB = Math.round(26 * q);
+  const nB = Math.round(34 * q);
   const path: THREE.Vector3[] = [], W: number[] = [], H: number[] = [];
   for (let i = 0; i <= nB; i++) {
     const z = -1.02 + (1.92 * i) / nB;
@@ -184,7 +184,7 @@ export function buildHorseGeometry(coat: Coat, lod: 0 | 1 = 0): THREE.BufferGeom
     const top = L.pre[0] === 'f' ? 'chest' : 'hips';
     const j1 = L.pts[2].y, j2 = L.pts[4].y;
     const sock = coat.socks > 0 && (L.s > 0) === (L.pre[0] === 'h');
-    loft(vs, idx, L.pts, L.r, L.r.map((r) => r * 1.12), Math.round(10 * q), (p) => {
+    loft(vs, idx, L.pts, L.r, L.r.map((r) => r * 1.12), Math.round(12 * q), (p) => {
       const hoof = p.y < 0.06;
       const lower = ss(0.55, 0.35, p.y);
       let c = mix3(shade(p), coat.dark, lower * 0.85);
@@ -200,10 +200,13 @@ export function buildHorseGeometry(coat: Coat, lod: 0 | 1 = 0): THREE.BufferGeom
   // ---- geometria
   const N = vs.length;
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), si = new Uint16Array(N * 4), sw = new Float32Array(N * 4);
+  const lin = new THREE.Color();
   for (let i = 0; i < N; i++) {
     const v = vs[i];
     pos.set([v.p.x, v.p.y, v.p.z], i * 3);
-    col.set(v.c, i * 3);
+    // pelagem definida em sRGB → atributo de cor em espaço linear
+    lin.setRGB(v.c[0], v.c[1], v.c[2], THREE.SRGBColorSpace);
+    col.set([lin.r, lin.g, lin.b], i * 3);
     si.set([v.b[0], v.b[1], 0, 0], i * 4);
     sw.set([1 - v.w, v.w, 0, 0], i * 4);
   }
@@ -224,68 +227,109 @@ export interface TackOpts {
   pack?: boolean; // cangalhas
 }
 /** Sela, manta, rédeas/cabeçada (fixas aos ossos) — peças simples, materiais compartilhados. */
+/**
+ * Faixa curva que abraça o barril (manta, sela, caparazão): ângulo ±aMax a partir do dorso,
+ * comprimento zLen; raios ligeiramente maiores que o corpo.
+ */
+function wrapPatch(rx: number, ry: number, zLen: number, aMax: number, thick = 0.02, flare = 0) {
+  const g = new THREE.BufferGeometry();
+  const nA = 14, nZ = 6;
+  const pos: number[] = [], idx: number[] = [];
+  for (let iz = 0; iz <= nZ; iz++)
+    for (let ia = 0; ia <= nA; ia++) {
+      const z = -zLen / 2 + (iz / nZ) * zLen;
+      const a = -aMax + (ia / nA) * aMax * 2;
+      const taper = 1 - 0.12 * Math.pow(Math.abs(z) / (zLen / 2), 2);
+      const k = 1 + flare * Math.pow(Math.abs(a) / aMax, 2);
+      pos.push(Math.sin(a) * rx * taper * k + 0, Math.cos(a) * ry * taper, z);
+    }
+  for (let iz = 0; iz < nZ; iz++)
+    for (let ia = 0; ia < nA; ia++) {
+      const p = iz * (nA + 1) + ia;
+      idx.push(p, p + nA + 1, p + 1, p + 1, p + nA + 1, p + nA + 2);
+    }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  void thick;
+  return g;
+}
+
+/** Sela, manta, rédeas/cabeçada (presas aos ossos) — peças simples, materiais compartilhados. */
 function tack(bones: Map<string, THREE.Bone>, o: TackOpts, mats: HorseMats) {
   const chest = bones.get('chest')!, head = bones.get('head')!, hips = bones.get('hips')!;
-  // sela (couro escuro) sobre a cernelha → arção alto atrás
-  const saddle = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.28, 0.5, 12, 1, true, -Math.PI * 0.62, Math.PI * 1.24).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 0.6, 1), mats.leather);
-  saddle.position.set(0, 0.05, -0.55 + 0.1);
-  saddle.castShadow = true;
-  chest.add(saddle);
-  const cantle = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.05), mats.leather);
-  cantle.position.set(0, 0.17, -0.78);
-  chest.add(cantle);
-  const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.05), mats.leather);
-  pommel.position.set(0, 0.14, -0.3);
-  chest.add(pommel);
-  // manta colorida sob a sela
+  // centro do barril no referencial do osso do peito (barril em y ≈ 1,2 abs; peito em 1,43 abs, z 0,45)
+  const BX = (y: number, z: number) => new THREE.Vector3(0, y - 1.43, z - 0.45);
   const blanketMat = mats.cloth.clone();
   blanketMat.color.copy(o.blanket);
-  const blanket = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.7, 14, 1, true, -Math.PI * 0.45, Math.PI * 0.9).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(1.0, 0.8, 1), blanketMat);
-  blanket.position.set(0, -0.03, -0.55 + 0.1);
+  blanketMat.side = THREE.DoubleSide;
+  // manta colorida com franja dourada
+  const blanket = new THREE.Mesh(wrapPatch(0.31, 0.41, 0.72, 0.8, 0.02, 0.05), blanketMat);
+  blanket.position.copy(BX(1.215, 0.02));
+  blanket.castShadow = true;
   chest.add(blanket);
-  // estribos
+  // sela de couro (assento, arção e patilha)
+  const seat = new THREE.Mesh(wrapPatch(0.315, 0.425, 0.55, 0.62), mats.leather);
+  seat.material = mats.leather.clone();
+  (seat.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  seat.position.copy(BX(1.22, 0.05));
+  seat.castShadow = true;
+  chest.add(seat);
+  const pommel = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 6, 10, Math.PI), mats.leather);
+  pommel.position.copy(BX(1.63, 0.3));
+  chest.add(pommel);
+  const cantle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.04, 6, 12, Math.PI), mats.leather);
+  cantle.position.copy(BX(1.63, -0.2));
+  chest.add(cantle);
+  // cilha e estribos
+  const girth = new THREE.Mesh(wrapPatch(0.33, 0.43, 0.08, Math.PI * 0.98), mats.leather);
+  girth.position.copy(BX(1.2, 0.22));
+  chest.add(girth);
   for (const s of [1, -1]) {
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.03), mats.leather);
-    strap.position.set(s * 0.3, -0.25, -0.45);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.42, 0.035), mats.leather);
+    strap.position.copy(BX(1.25, 0.1)).add(new THREE.Vector3(s * 0.33, 0, 0));
+    strap.rotation.z = s * 0.06;
     chest.add(strap);
-    const stir = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 4, 10), mats.iron);
-    stir.position.set(s * 0.3, -0.52, -0.45);
+    const stir = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 4, 10), mats.iron);
+    stir.position.copy(BX(1.0, 0.1)).add(new THREE.Vector3(s * 0.345, 0, 0));
     stir.rotation.y = Math.PI / 2;
     chest.add(stir);
   }
+  // peitoral (correia no peito)
+  const breast = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.015, 4, 18, Math.PI * 1.1), mats.leather);
+  breast.position.copy(BX(1.22, 0.62));
+  breast.rotation.set(-0.3, 0, Math.PI * 1.45);
+  chest.add(breast);
   // cabeçada e freio
-  const brow = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.008, 4, 14), mats.leather);
-  brow.position.set(0, 0.04, 0.02);
-  brow.rotation.x = Math.PI / 2 - 0.5;
+  const brow = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 4, 14), mats.leather);
+  brow.position.set(0, 0.02, 0.0);
+  brow.rotation.x = Math.PI / 2 - 0.45;
   head.add(brow);
-  const nose = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 4, 14), mats.leather);
-  nose.position.set(0, -0.18, 0.24);
-  nose.rotation.x = Math.PI / 2 - 0.55;
+  const nose = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 4, 14), mats.leather);
+  nose.position.set(0, -0.2, 0.25);
+  nose.rotation.x = Math.PI / 2 - 0.6;
   head.add(nose);
   if (o.barding) {
     const bm = mats.cloth.clone();
     bm.color.copy(o.barding);
     bm.side = THREE.DoubleSide;
-    // caparazão: saia de pano sobre o barril e o peito
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.46, 1.5, 18, 1, true, -Math.PI * 0.75, Math.PI * 1.5).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), bm);
-    cap.scale.set(1, 1.15, 1);
-    cap.position.set(0, -0.12, -0.55);
+    // caparazão: pano largo que cai pelos flancos (sem cobrir o assento)
+    const cap = new THREE.Mesh(wrapPatch(0.335, 0.43, 1.35, Math.PI * 0.62, 0.02, 0.35), bm);
+    cap.position.copy(BX(1.17, -0.05));
     cap.castShadow = true;
     chest.add(cap);
-    const crupper = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.7, 16, 1, true, -Math.PI * 0.7, Math.PI * 1.4).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), bm);
-    crupper.position.set(0, -0.08, -0.15);
-    crupper.scale.set(1, 1.1, 1);
+    const crupper = new THREE.Mesh(wrapPatch(0.33, 0.4, 0.7, Math.PI * 0.7, 0.02, 0.3), bm);
+    crupper.position.set(0, -0.24, -0.15);
     hips.add(crupper);
-    // testeira de metal (chanfrão)
-    const chanfron = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 0.42), mats.iron);
-    chanfron.position.set(0, 0.0, 0.18);
-    chanfron.rotation.x = 0.55;
+    const chanfron = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.025, 0.4), mats.iron);
+    chanfron.position.set(0, 0.02, 0.17);
+    chanfron.rotation.x = 0.6;
     head.add(chanfron);
   }
   if (o.pack) {
     for (const s of [1, -1]) {
       const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.42, 10), mats.wicker);
-      pan.position.set(s * 0.42, -0.12, -0.55);
+      pan.position.copy(BX(1.15, -0.05)).add(new THREE.Vector3(s * 0.48, 0, 0));
       pan.castShadow = true;
       chest.add(pan);
     }
@@ -355,7 +399,7 @@ export class Horse {
   dead = false;
   deathT = 0;
   /** ponto da sela no espaço do osso do peito (cavaleiro) */
-  readonly saddleLocal = new THREE.Vector3(0, 0.22, -0.48);
+  readonly saddleLocal = new THREE.Vector3(0, 0.2, -0.42);
   private restQ = new Map<string, THREE.Quaternion>();
   private graze = 0;
   private grazeT = 4 + Math.random() * 6;

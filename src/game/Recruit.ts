@@ -87,6 +87,9 @@ export class RecruitSystem {
   }
 
   // ------------------------------------------------------------------ recrutamento
+  recruitKind(kind: RecruitKind) {
+    this.recruit(UNIT_SPECS[kind]);
+  }
   recruit(spec: UnitSpec) {
     const b = this.k.buildings.doneOf(spec.at);
     if (!b) return;
@@ -206,6 +209,19 @@ export class RecruitSystem {
       if (!b && !q[0].dismiss) {
         for (const it of [...q]) this.cancel(at, it.id);
         continue;
+      }
+      // quem já está à porta entra (mesmo que outro recruta ocupe o vão)
+      if (b) {
+        const door = b.point('door');
+        for (const x of q) {
+          if (x.entered || !x.worker) continue;
+          if (x.worker.pos.distanceTo(door) < 1.2) {
+            x.worker.stop();
+            x.worker.avatar.root.userData.hidden = true;
+            x.worker.anchored = true;
+            x.entered = true;
+          }
+        }
       }
       // treina um de cada vez, na ordem; quem chega espera lá dentro
       const it = q[0];

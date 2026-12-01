@@ -8,7 +8,7 @@ import type { CastleTextures } from './Castle';
 import { Castle } from './Castle';
 import { Building, Port } from './Building';
 import { BUILDINGS, BuildingId } from './BuildingTypes';
-import { buildingKit } from './BuildingModels';
+import { buildingKit, BMAT_KEYS } from './BuildingModels';
 import { CASTLE_SITE } from '../world/MapConfig';
 import { BALANCE } from '../config/balance';
 import type { NavalNav } from '../naval/NavalNav';
@@ -232,7 +232,7 @@ export class BuildingSystem {
     } else {
       const kit = buildingKit(id, this.kingdom);
       const m = this.ghostMat;
-      g = kit.build({ stone: m, plaster: m, wood: m, timber: m, roof: m, thatch: m, dark: m, iron: m, cloth: m, straw: m } as never, false);
+      g = kit.build(Object.fromEntries(BMAT_KEYS.map((k) => [k, m])) as never, false);
     }
     g.traverse((o) => {
       const mesh = o as THREE.Mesh;

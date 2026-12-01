@@ -97,7 +97,7 @@ export class KingdomController {
     this.placeBar.onRotate = (d) => this.rotateMode(d);
     this.top.onMenu = () => g.toggleMenu();
     const rg = new THREE.RingGeometry(0.94, 1, 56).rotateX(-Math.PI / 2);
-    this.selRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xf2d27a, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false }));
+    this.selRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xf2d27a, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false }));
     this.selRing.renderOrder = 8;
     this.selRing.visible = false;
     g.scene.add(this.selRing);
@@ -878,7 +878,7 @@ export class KingdomController {
     const k = this.kingdom;
     const ws = this.workers();
     k.workers = ws.length;
-    k.soldiers = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom').length + (this.recruit?.mountedCount() ?? 0);
+    k.soldiers = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom').length;
     k.capacity = this.buildings.capacity();
     k.update(dt);
     this.trader.update(dt);

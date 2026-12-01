@@ -96,7 +96,7 @@ export class UnitManager {
     for (let i = 0; i < this.units.length; i++)
       for (let j = i + 1; j < this.units.length; j++) {
         const a = this.units[i], b = this.units[j];
-        if (a.carrier || b.carrier || a.transfer || b.transfer || a.dead || b.dead) continue;
+        if (a.carrier || b.carrier || a.transfer || b.transfer || a.dead || b.dead || a.avatar.root.userData.hidden || b.avatar.root.userData.hidden) continue;
         const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
         const d2 = dx * dx + dz * dz;
         // raio de separação por par (cavalos ocupam mais espaço que pessoas a pé)

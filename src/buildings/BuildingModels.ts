@@ -11,7 +11,8 @@ export const BUILD_DEPTH = new WeakMap<object, THREE.MeshDepthMaterial>();
 /** metros por repetição de textura */
 const T = { stone: 3.2, roof: 2.4, wood: 2, plaster: 2.2 };
 
-export type BMatKey = 'stone' | 'plaster' | 'wood' | 'timber' | 'roof' | 'thatch' | 'dark' | 'iron' | 'cloth' | 'straw';
+export type BMatKey = 'stone' | 'ashlar' | 'plaster' | 'wood' | 'timber' | 'roof' | 'tile' | 'thatch' | 'dark' | 'iron' | 'cloth' | 'straw' | 'paint' | 'glow';
+export const BMAT_KEYS: BMatKey[] = ['stone', 'ashlar', 'plaster', 'wood', 'timber', 'roof', 'tile', 'thatch', 'dark', 'iron', 'cloth', 'straw', 'paint', 'glow'];
 
 /**
  * Materiais de um edifício. Todos compartilham o mesmo programa de sombreador; cada edifício tem sua
@@ -57,8 +58,16 @@ export function makeBuildingMaterials(tex: CastleTextures, cut: { value: number 
     plaster: mk({ map: pA, normalMap: pN, roughness: 0.95 }),
     wood: mk({ map: wA, normalMap: wN, roughness: 0.85 }),
     timber: mk({ map: wA, normalMap: wN, color: 0x5e4f40, roughness: 0.9 }),
+    // cantaria clara (quinas, molduras, cornijas)
+    ashlar: mk({ map: sA, normalMap: sN, color: 0xd8d0c0 }),
     roof: mk({ map: rA, normalMap: rN, roughness: 0.75 }, false),
-    thatch: mk({ map: wA, normalMap: wN, color: 0xa38a5a, roughness: 1 }, false),
+    // telha de barro (tom terracota, como nas aldeias europeias do Age of Empires III)
+    tile: mk({ map: rA, normalMap: rN, color: 0xffa27c, roughness: 0.8 }, false),
+    thatch: mk({ map: wA, normalMap: wN, color: 0xe2c27e, roughness: 1 }, false),
+    // madeira pintada (venezianas, portas, letreiros)
+    paint: mk({ map: wA, normalMap: wN, color: 0x4a6a86, roughness: 0.8 }, false),
+    // brasa/fogo da forja e janelas acesas
+    glow: mk({ color: 0x220a02, emissive: 0xff7a22, emissiveIntensity: 2.2, roughness: 1 }, false),
     dark: mk({ color: 0x0e0f12, roughness: 0.45 }, false),
     iron: mk({ color: 0x2b2b2d, roughness: 0.5, metalness: 0.7 }, false),
     cloth: mk({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }, false),
@@ -73,8 +82,9 @@ const M = (x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1) => ne
 /** Coleção de baldes por material (uma malha por material no final). */
 export class Kit {
   readonly b: Record<BMatKey, GeoBucket> = {
-    stone: new GeoBucket(T.stone), plaster: new GeoBucket(T.plaster), wood: new GeoBucket(T.wood), timber: new GeoBucket(T.wood),
-    roof: new GeoBucket(T.roof), thatch: new GeoBucket(T.wood), dark: new GeoBucket(1), iron: new GeoBucket(1), cloth: new GeoBucket(1), straw: new GeoBucket(1),
+    stone: new GeoBucket(T.stone), ashlar: new GeoBucket(T.stone), plaster: new GeoBucket(T.plaster), wood: new GeoBucket(T.wood), timber: new GeoBucket(T.wood),
+    roof: new GeoBucket(T.roof), tile: new GeoBucket(T.roof), thatch: new GeoBucket(T.wood), dark: new GeoBucket(1), iron: new GeoBucket(1), cloth: new GeoBucket(1), straw: new GeoBucket(1),
+    paint: new GeoBucket(T.wood), glow: new GeoBucket(1),
   };
   /** retângulos ocupados (local): [cx, cz, hw, hd] */
   readonly blocks: [number, number, number, number][] = [];
@@ -286,193 +296,596 @@ function mergeSimple(parts: THREE.BufferGeometry[]) {
   return g;
 }
 
+// ====================================================================== peças arquitetônicas (etapa 5)
+/** transformação local → pai (posição, giro em y) */
+const P = (x: number, y: number, z: number, ry = 0) => M(x, y, z, ry);
+/** aplica `m` depois da base */
+const at = (base: THREE.Matrix4, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) => M(x, y, z, ry, rx, rz).premultiply(base);
+
+/** geometria com cor por vértice (flores, alvos, frutas) */
+function colored(g: THREE.BufferGeometry, color: THREE.Color | ((p: THREE.Vector3) => THREE.Color)) {
+  const gg = g.index ? g.toNonIndexed() : g;
+  const p = gg.getAttribute('position') as THREE.BufferAttribute;
+  const c = new Float32Array(p.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const col = typeof color === 'function' ? color(v) : color;
+    c.set([col.r, col.g, col.b], i * 3);
+  }
+  gg.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  if (!gg.getAttribute('uv')) gg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.count * 2), 2));
+  return gg;
+}
+function addColored(k: Kit, g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color | ((p: THREE.Vector3) => THREE.Color)) {
+  const gg = colored(g, color);
+  gg.applyMatrix4(m);
+  k.clothParts.push(gg);
+}
+
+/** pedras de cunhal alternadas nas quinas (cantaria clara) */
+function quoins(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number) {
+  const n = Math.max(2, Math.floor(h / 0.34));
+  for (const sx of [1, -1])
+    for (const sz of [1, -1])
+      for (let i = 0; i < n; i++) {
+        const long = i % 2 === 0;
+        const bw = long ? 0.62 : 0.34, bd = long ? 0.34 : 0.62;
+        k.add('ashlar', box(bw, 0.3, bd, T.stone), at(base, sx * (w / 2 - bw / 2 + 0.06), y0 + 0.17 + i * 0.34, sz * (d / 2 - bd / 2 + 0.06)));
+      }
+}
+
+/** pavimento de pedra com cunhais, rodapé e cinta de cantaria */
+function stoneStorey(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number) {
+  k.add('stone', box(w, h, d, T.stone), at(base, 0, y0 + h / 2, 0));
+  k.add('ashlar', box(w + 0.24, 0.32, d + 0.24, T.stone), at(base, 0, y0 + 0.16, 0));
+  k.add('ashlar', box(w + 0.14, 0.18, d + 0.14, T.stone), at(base, 0, y0 + h - 0.09, 0));
+  quoins(k, base, w, d, y0 + 0.32, h - 0.5);
+}
+
+/** pavimento enxaimel: reboco claro e estrutura escura (postes, travessas, escoras e cruzes) */
+function timberStorey(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number, pattern = 0) {
+  k.add('plaster', box(w, h, d, T.plaster), at(base, 0, y0 + h / 2, 0));
+  const beam = (bw: number, bh: number, bd: number, x: number, y: number, z: number, ry = 0, rz = 0) => k.add('timber', box(bw, bh, bd, T.wood), at(base, x, y, z, ry, 0, rz));
+  for (const [side, len, axis] of [[1, w, 'x'], [-1, w, 'x'], [1, d, 'z'], [-1, d, 'z']] as [number, number, 'x' | 'z'][]) {
+    const off = (axis === 'x' ? d : w) / 2 + 0.05;
+    const ry = axis === 'x' ? 0 : Math.PI / 2;
+    const Q = (t: number, y: number): [number, number, number] => (axis === 'x' ? [t, y, side * off] : [side * off, y, t]);
+    beam(len + 0.12, 0.24, 0.16, ...Q(0, y0 + 0.12), ry);
+    beam(len + 0.12, 0.22, 0.16, ...Q(0, y0 + h - 0.11), ry);
+    beam(len, 0.14, 0.14, ...Q(0, y0 + h * 0.36), ry);
+    const n = Math.max(2, Math.round(len / 1.1));
+    for (let i = 0; i <= n; i++) {
+      const t = -len / 2 + (i / n) * len;
+      beam(0.17, h, 0.17, ...Q(t, y0 + h / 2), ry);
+      if (i === n) continue;
+      const bw = len / n;
+      const style = (i + pattern) % 3;
+      if (style === 0) {
+        // cruz de santo André no peitoril
+        const bh = h * 0.36, L = Math.hypot(bw, bh), a = Math.atan2(bh, bw);
+        for (const sg of [1, -1]) beam(L, 0.1, 0.12, ...Q(t + bw / 2, y0 + bh / 2), ry, sg * a);
+      } else if (style === 1) {
+        // escora diagonal alta ("homem")
+        const bh = h * 0.6, L = Math.hypot(bw, bh), a = Math.atan2(bh, bw);
+        beam(L, 0.12, 0.12, ...Q(t + bw / 2, y0 + h * 0.36 + bh / 2 - 0.05), ry, (i % 2 ? 1 : -1) * a);
+      }
+    }
+  }
+}
+
+/** mísulas sob o pavimento projetado (jettying) */
+function corbels(k: Kit, base: THREE.Matrix4, w: number, d: number, y: number, jetty: number) {
+  const n = Math.max(2, Math.round(w / 1.1));
+  for (const sz of [1, -1])
+    for (let i = 0; i <= n; i++) {
+      const x = -w / 2 + (i / n) * w;
+      k.add('timber', box(0.16, 0.18, jetty + 0.25, T.wood), at(base, x, y - 0.09, sz * (d / 2 + (jetty - 0.25) / 2)));
+      k.add('timber', box(0.14, 0.42, 0.12, T.wood), at(base, x, y - 0.32, sz * (d / 2 + 0.02), 0, sz * 0.5));
+    }
+}
+
+/** telhado de duas águas íngreme com empenas, guarda-ventos e cumeeira; cumeeira ao longo de x */
+function gable(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number, mat: BMatKey, gableMat: BMatKey = 'plaster', over = 0.45) {
+  k.add(mat, gableRoof(w, d, h, over, T.roof), at(base, 0, y0, 0));
+  for (const sx of [1, -1]) {
+    k.add(gableMat, gableWall(d, h, 0.2, gableMat === 'stone' ? T.stone : T.plaster), at(base, sx * (w / 2 - 0.1), y0, 0, Math.PI / 2));
+    // guarda-ventos (tábuas na borda da empena)
+    const L = Math.hypot(d / 2 + over, h + over * (h / (d / 2)));
+    const a = Math.atan2(h, d / 2);
+    for (const sz of [1, -1]) k.add('timber', box(0.08, 0.28, L, T.wood), at(base, sx * (w / 2 + over + 0.02), y0 + h / 2 - over * (h / (d / 2)) / 2, sz * (d / 4 + over / 2), 0, sz * a));
+    if (gableMat === 'plaster') {
+      // pendural e escoras da empena
+      k.add('timber', box(0.15, h * 0.92, 0.14, T.wood), at(base, sx * (w / 2 + 0.02), y0 + h * 0.46, 0, Math.PI / 2));
+      for (const sz of [1, -1]) {
+        const L2 = Math.hypot(d / 2, h) * 0.6;
+        k.add('timber', box(L2, 0.14, 0.12, T.wood), at(base, sx * (w / 2 + 0.02), y0 + h * 0.3, sz * d / 6, Math.PI / 2, 0, -sz * Math.atan2(h, d / 2)));
+      }
+      k.add('timber', box(0.14, 0.14, d * 0.62, T.wood), at(base, sx * (w / 2 + 0.03), y0 + h * 0.42, 0));
+    }
+  }
+  // cumeeira com telhas de capa
+  k.add(mat === 'thatch' ? 'thatch' : mat, box(w + over * 2 + 0.1, 0.24, 0.42, T.roof), at(base, 0, y0 + h + 0.04, 0, 0, Math.PI / 4 * 0));
+}
+
+/** lucarna (janela no telhado) na água da frente (sz = 1) ou de trás (sz = -1) */
+function dormer(k: Kit, base: THREE.Matrix4, x: number, y0: number, d: number, h: number, sz: 1 | -1, mat: BMatKey) {
+  const z = sz * d * 0.2, y = y0 + h * 0.36;
+  k.add('plaster', box(1.1, 1.1, 1.3, T.plaster), at(base, x, y + 0.5, z + sz * 0.25));
+  k.add(mat, gableRoof(1.1, 1.3, 0.6, 0.16, T.roof), at(base, x, y + 1.05, z + sz * 0.25, Math.PI / 2));
+  k.add('dark', box(0.55, 0.62, 0.04, 1), at(base, x, y + 0.5, z + sz * 0.92));
+  k.add('timber', box(0.75, 0.1, 0.1, T.wood), at(base, x, y + 0.86, z + sz * 0.93));
+  k.add('timber', box(0.75, 0.1, 0.12, T.wood), at(base, x, y + 0.14, z + sz * 0.95));
+}
+
+/** chaminé de pedra com capelo e fumeiro */
+function chimney(k: Kit, base: THREE.Matrix4, x: number, z: number, y0: number, top: number) {
+  const h = top - y0;
+  k.add('stone', box(0.95, h, 0.95, T.stone), at(base, x, y0 + h / 2, z));
+  k.add('ashlar', box(1.15, 0.16, 1.15, T.stone), at(base, x, top + 0.08, z));
+  k.add('ashlar', box(0.3, 0.32, 0.3, T.stone), at(base, x + 0.18, top + 0.32, z));
+  k.add('ashlar', box(0.3, 0.26, 0.3, T.stone), at(base, x - 0.2, top + 0.29, z + 0.1));
+  k.smoke.push(new THREE.Vector3(x, top + 0.5, z).applyMatrix4(base));
+}
+
+const FLOWERS = [new THREE.Color('#b8362a'), new THREE.Color('#e0b23a'), new THREE.Color('#c45a8a'), new THREE.Color('#f0e6d0')];
+/** janela com moldura, venezianas pintadas e (opcional) floreira; normal da fachada = +z local após `ry` */
+function windowF(k: Kit, base: THREE.Matrix4, x: number, y: number, z: number, ry: number, o: { w?: number; h?: number; stone?: boolean; flowers?: boolean; lit?: boolean; arch?: boolean } = {}) {
+  const w = o.w ?? 0.8, h = o.h ?? 1.0;
+  const B = at(base, x, y, z, ry);
+  const a = (gg: THREE.BufferGeometry, m: BMatKey, lx: number, ly: number, lz: number, r = 0) => k.add(m, gg, M(lx, ly, lz, r).premultiply(B));
+  a(box(w, h, 0.06, 1), o.lit ? 'glow' : 'dark', 0, 0, 0.0);
+  const frame: BMatKey = o.stone ? 'ashlar' : 'timber';
+  a(box(w + 0.3, 0.16, 0.18, T.stone), frame, 0, h / 2 + 0.08, 0.06);
+  a(box(w + 0.36, 0.14, 0.26, T.stone), frame, 0, -h / 2 - 0.07, 0.1);
+  for (const s of [1, -1]) a(box(0.15, h, 0.16, T.stone), frame, s * (w / 2 + 0.075), 0, 0.06);
+  // caixilho em cruz
+  a(box(0.06, h, 0.05, 1), 'timber', 0, 0, 0.04);
+  a(box(w, 0.06, 0.05, 1), 'timber', 0, h * 0.1, 0.04);
+  if (o.arch) a(new THREE.CylinderGeometry(w / 2 + 0.15, w / 2 + 0.15, 0.18, 10, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).rotateZ(0), frame, 0, h / 2, 0.06);
+  // venezianas abertas
+  for (const s of [1, -1]) {
+    a(box(w / 2, h, 0.05, T.wood), 'paint', s * (w / 2 + 0.15 + w / 4), 0, 0.12, s * 0.12);
+    a(box(w / 2 - 0.05, 0.05, 0.06, 1), 'timber', s * (w / 2 + 0.15 + w / 4), h * 0.3, 0.15, s * 0.12);
+  }
+  if (o.flowers) {
+    a(box(w + 0.2, 0.2, 0.26, T.wood), 'wood', 0, -h / 2 - 0.22, 0.24);
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.IcosahedronGeometry(0.09, 0);
+      addColored(k, g, M(-w / 2 + 0.05 + (i / 5) * (w - 0.1), -h / 2 - 0.06, 0.26 + (i % 2) * 0.05, i).premultiply(B), (p) => (p.y > 0.02 ? FLOWERS[i % FLOWERS.length] : new THREE.Color('#3f6a2a')));
+    }
+  }
+}
+
+/** porta de tábuas com ferragens, moldura, degrau e alpendre */
+function doorF(k: Kit, base: THREE.Matrix4, x: number, z: number, ry: number, o: { w?: number; h?: number; y?: number; stone?: boolean; canopy?: BMatKey | null; arch?: boolean } = {}) {
+  const w = o.w ?? 1.2, h = o.h ?? 2.2, y = o.y ?? 0;
+  const B = at(base, x, y, z, ry);
+  const a = (gg: THREE.BufferGeometry, m: BMatKey, lx: number, ly: number, lz: number, r = 0, rx = 0) => k.add(m, gg, M(lx, ly, lz, r, rx).premultiply(B));
+  a(box(w, h, 0.1, T.wood), 'paint', 0, h / 2, 0.02);
+  for (let i = 0; i < 4; i++) a(box(0.03, h - 0.1, 0.03, 1), 'timber', -w / 2 + (i + 0.5) * (w / 4), h / 2, 0.08);
+  for (const yy of [0.45, h - 0.45]) a(box(w * 0.7, 0.07, 0.03, 1), 'iron', -w * 0.1, yy, 0.1);
+  a(new THREE.TorusGeometry(0.07, 0.015, 4, 10), 'iron', w * 0.3, h * 0.5, 0.11);
+  const fm: BMatKey = o.stone ? 'ashlar' : 'timber';
+  a(box(w + 0.5, 0.26, 0.3, T.stone), fm, 0, h + 0.13, 0.08);
+  for (const s of [1, -1]) a(box(0.25, h, 0.28, T.stone), fm, s * (w / 2 + 0.125), h / 2, 0.08);
+  if (o.arch) a(new THREE.CylinderGeometry(w / 2 + 0.25, w / 2 + 0.25, 0.3, 12, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), fm, 0, h, 0.08);
+  a(box(w + 0.9, 0.16, 0.9, T.stone), 'ashlar', 0, 0.08 - y, 0.5);
+  if (o.canopy) {
+    a(box(w + 1.2, 0.08, 1.1, T.roof), o.canopy, 0, h + 0.55, 0.55, 0, 0.32);
+    for (const s of [1, -1]) a(box(0.1, 0.7, 0.1, T.wood), 'timber', s * (w / 2 + 0.4), h + 0.15, 0.6, 0, -0.7);
+  }
+  // lanterna ao lado da porta
+  a(box(0.16, 0.22, 0.16, 1), 'glow', w / 2 + 0.45, h * 0.78, 0.2);
+  a(box(0.22, 0.04, 0.22, 1), 'iron', w / 2 + 0.45, h * 0.78 + 0.13, 0.2);
+}
+
+/** estandarte vertical com as cores do reino */
+function banner(k: Kit, x: number, z: number, h: number, color: THREE.Color, ry = 0) {
+  k.add('timber', tube(0.07, 0.06, h, 7, 1), M(x, h / 2, z));
+  k.add('iron', new THREE.SphereGeometry(0.1, 8, 6), M(x, h + 0.05, z));
+  k.add('timber', box(1.1, 0.06, 0.06, 1), M(x, h - 0.3, z, ry));
+  const g = new THREE.PlaneGeometry(1.0, 1.9, 2, 6);
+  const p = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const yy = p.getY(i);
+    // ponta em "rabo de andorinha"
+    if (yy < -0.9) p.setY(i, yy + (Math.abs(p.getX(i)) < 0.1 ? 0.35 : 0));
+    p.setZ(i, Math.sin(yy * 2.2) * 0.06);
+  }
+  g.computeVertexNormals();
+  addColored(k, g, M(x, h - 1.27, z + 0.04, ry), (pp) => (Math.abs(pp.y) < 0.12 || Math.abs(pp.x) > 0.42 ? new THREE.Color('#c29a45') : color));
+}
+
+/** carroça de madeira com rodas raiadas */
+function cart(k: Kit, x: number, z: number, ry: number, load: 'hay' | 'crates' | 'logs' = 'crates') {
+  const B = M(x, 0, z, ry);
+  const a = (gg: THREE.BufferGeometry, m: BMatKey, lx: number, ly: number, lz: number, r = 0, rx = 0, rz = 0) => k.add(m, gg, M(lx, ly, lz, r, rx, rz).premultiply(B));
+  a(box(1.3, 0.1, 2.2, T.wood), 'wood', 0, 0.75, 0);
+  for (const s of [1, -1]) a(box(0.06, 0.4, 2.2, T.wood), 'wood', s * 0.62, 0.98, 0);
+  a(box(1.3, 0.4, 0.06, T.wood), 'wood', 0, 0.98, -1.08);
+  for (const s of [1, -1]) {
+    a(new THREE.TorusGeometry(0.46, 0.05, 5, 14).rotateY(Math.PI / 2), 'timber', s * 0.76, 0.5, 0.2);
+    for (let i = 0; i < 6; i++) a(box(0.04, 0.88, 0.05, 1), 'timber', s * 0.76, 0.5, 0.2, 0, (i * Math.PI) / 6);
+    a(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 8).rotateZ(Math.PI / 2), 'iron', s * 0.76, 0.5, 0.2);
+  }
+  for (const s of [1, -1]) a(box(0.07, 0.07, 1.6, T.wood), 'timber', s * 0.32, 0.62, 1.8, 0, 0.18);
+  if (load === 'hay') a(new THREE.SphereGeometry(0.75, 10, 7).scale(0.95, 0.55, 1.4), 'straw', 0, 1.1, -0.05);
+  if (load === 'crates') {
+    k.crate(x, z, 0.5, 0.8, ry);
+    const o = new THREE.Vector3(0.25, 0, -0.55).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+    k.crate(x + o.x, z + o.z, 0.42, 0.8, ry + 0.3);
+    const o2 = new THREE.Vector3(-0.3, 0, 0.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+    k.sack(x + o2.x, z + o2.z, 0.8, ry);
+  }
+  if (load === 'logs') for (let i = 0; i < 5; i++) a(new THREE.CylinderGeometry(0.13, 0.14, 2.1, 7).rotateX(Math.PI / 2), 'timber', -0.38 + (i % 3) * 0.38, 0.95 + Math.floor(i / 3) * 0.25, 0);
+}
+
+/** alvo de tiro com arco sobre cavalete */
+function archeryTarget(k: Kit, x: number, z: number, ry: number) {
+  const B = M(x, 0, z, ry);
+  for (const s of [1, -1]) k.add('timber', box(0.09, 1.7, 0.09, 1), M(s * 0.45, 0.8, -0.2, 0, -0.2).premultiply(B));
+  k.add('timber', box(0.09, 1.6, 0.09, 1), M(0, 0.75, -0.55, 0, 0.45).premultiply(B));
+  k.add('straw', new THREE.CylinderGeometry(0.62, 0.62, 0.22, 18).rotateX(Math.PI / 2), M(0, 1.2, -0.05).premultiply(B));
+  const rings = [new THREE.Color('#e8dfc8'), new THREE.Color('#2f4f9a'), new THREE.Color('#b8362a'), new THREE.Color('#e0b23a')];
+  addColored(k, new THREE.CircleGeometry(0.6, 20), M(0, 1.2, 0.07).premultiply(B), (p) => rings[Math.min(3, Math.floor((Math.hypot(p.x, p.y) < 0.12 ? 3 : Math.hypot(p.x, p.y) < 0.26 ? 2 : Math.hypot(p.x, p.y) < 0.42 ? 1 : 0)))]);
+}
+
+/** boneco de treino de palha */
+function dummy(k: Kit, x: number, z: number) {
+  k.box('timber', 0.13, 2.0, 0.13, x, 1.0, z);
+  k.box('timber', 1.0, 0.11, 0.11, x, 1.45, z);
+  const g = new THREE.SphereGeometry(0.3, 8, 6);
+  g.scale(0.95, 1.45, 0.7);
+  k.add('straw', g, M(x, 1.18, z));
+  k.add('straw', new THREE.SphereGeometry(0.19, 8, 6), M(x, 1.86, z));
+}
+
+/** cavalete de armas (lanças e escudos) */
+function weaponRack(k: Kit, x: number, z: number, ry: number, color: THREE.Color) {
+  const B = M(x, 0, z, ry);
+  const a = (gg: THREE.BufferGeometry, m: BMatKey, lx: number, ly: number, lz: number, r = 0, rx = 0, rz = 0) => k.add(m, gg, M(lx, ly, lz, r, rx, rz).premultiply(B));
+  for (const s of [1, -1]) a(box(0.1, 1.5, 0.1, 1), 'timber', s * 0.9, 0.75, 0);
+  a(box(1.9, 0.1, 0.12, 1), 'timber', 0, 1.35, 0);
+  a(box(1.9, 0.1, 0.3, 1), 'timber', 0, 0.2, 0.1);
+  for (let i = 0; i < 6; i++) {
+    a(tube(0.02, 0.02, 2.3, 5, 1), 'timber', -0.75 + i * 0.3, 1.2, 0.12, 0, 0.12);
+    a(new THREE.ConeGeometry(0.035, 0.22, 5), 'iron', -0.75 + i * 0.3, 2.36, 0.26, 0, 0.12);
+  }
+  for (const s of [1, -1]) addColored(k, new THREE.CylinderGeometry(0.34, 0.34, 0.06, 14).rotateX(Math.PI / 2), M(s * 0.5, 0.8, 0.28, 0, 0.15).premultiply(B), (p) => (Math.hypot(p.x, p.y) > 0.28 ? new THREE.Color('#5a5048') : Math.abs(p.x) < 0.05 || Math.abs(p.y) < 0.05 ? new THREE.Color('#c29a45') : color));
+}
+
+/** pilha de lenha encostada */
+function woodpile(k: Kit, x: number, z: number, ry: number, n = 9) {
+  const B = M(x, 0, z, ry);
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / 4), c = i % 4;
+    k.add('timber', new THREE.CylinderGeometry(0.13, 0.14, 1.1, 7).rotateZ(Math.PI / 2), M(0, 0.14 + row * 0.25, -0.45 + c * 0.29 + row * 0.12).premultiply(B));
+  }
+}
+
+/** barraca de feira com toldo listrado */
+function stall(k: Kit, x: number, z: number, ry: number, color: THREE.Color, goods: 'fruit' | 'cloth' | 'pots') {
+  const B = M(x, 0, z, ry);
+  const a = (gg: THREE.BufferGeometry, m: BMatKey, lx: number, ly: number, lz: number, r = 0, rx = 0, rz = 0) => k.add(m, gg, M(lx, ly, lz, r, rx, rz).premultiply(B));
+  a(box(2.4, 0.1, 1.1, T.wood), 'wood', 0, 0.95, 0);
+  a(box(2.4, 0.8, 0.08, T.wood), 'wood', 0, 0.5, 0.5);
+  for (const sx of [1, -1]) for (const sz of [1, -1]) a(box(0.1, 2.3, 0.1, 1), 'timber', sx * 1.15, 1.15, sz * 0.5);
+  const aw = new THREE.PlaneGeometry(2.7, 1.7, 8, 3).rotateX(-Math.PI / 2 + 0.3);
+  const pp = aw.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pp.count; i++) pp.setY(i, pp.getY(i) - 0.06 * Math.sin((pp.getX(i) / 2.7 + 0.5) * Math.PI * 4));
+  aw.computeVertexNormals();
+  addColored(k, aw, M(0, 2.3, 0.15).premultiply(B), (p) => (Math.floor((p.x / 2.7 + 0.5) * 8) % 2 ? color : new THREE.Color('#efe6d0')));
+  // franja
+  addColored(k, new THREE.PlaneGeometry(2.7, 0.22), M(0, 2.0, 0.95).premultiply(B), (p) => (Math.floor((p.x / 2.7 + 0.5) * 8) % 2 ? color : new THREE.Color('#efe6d0')));
+  for (let i = 0; i < 5; i++) {
+    const gx = -0.9 + i * 0.45;
+    if (goods === 'fruit') {
+      a(box(0.36, 0.14, 0.3, T.wood), 'wood', gx, 1.07, -0.1);
+      for (let j = 0; j < 4; j++) addColored(k, new THREE.SphereGeometry(0.06, 6, 5), M(gx - 0.08 + (j % 2) * 0.16, 1.18, -0.16 + Math.floor(j / 2) * 0.12).premultiply(B), [new THREE.Color('#b8362a'), new THREE.Color('#d9a032'), new THREE.Color('#6a8a2a'), new THREE.Color('#8a4a8a')][i % 4]);
+    } else if (goods === 'cloth') {
+      addColored(k, new THREE.BoxGeometry(0.34, 0.12, 0.3), M(gx, 1.07 + (i % 2) * 0.12, -0.1).premultiply(B), [new THREE.Color('#2f4f9a'), new THREE.Color('#b8452e'), new THREE.Color('#d9c48a'), new THREE.Color('#4f6a32')][i % 4]);
+    } else {
+      a(new THREE.LatheGeometry([new THREE.Vector2(0.05, 0), new THREE.Vector2(0.13, 0.08), new THREE.Vector2(0.14, 0.2), new THREE.Vector2(0.07, 0.3), new THREE.Vector2(0.08, 0.34)], 9), 'stone', gx, 1.0, -0.1);
+    }
+  }
+}
+
+/** mó de afiar (ferreiro) */
+function grindstone(k: Kit, x: number, z: number) {
+  k.add('stone', new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16).rotateZ(Math.PI / 2), M(x, 0.75, z));
+  for (const s of [1, -1]) k.box('timber', 0.1, 0.8, 0.1, x + s * 0.15, 0.4, z);
+  k.box('timber', 0.5, 0.06, 0.06, x, 0.75, z);
+  k.add('timber', box(0.05, 0.3, 0.05, 1), M(x + 0.32, 0.6, z, 0, 0, 0.3));
+}
+
 // ====================================================================== modelos
 /** Monta o modelo de um edifício no referencial local (frente = +z, base em y = 0). */
 export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLen?: number } = {}): Kit {
   const k = new Kit();
+  const O = new THREE.Matrix4();
   switch (id) {
     case 'house': {
-      k.timberBlock({ x: 0, z: 0, w: 6.4, d: 5.2, wallH: 3.0, roofH: 2.9, over: 0.55, roof: 'thatch', windows: 2, chimney: -2.2 });
-      k.door(0.9, 2.7, 0, 1.1, 2.0, 0.3);
-      // lenha empilhada e barril
-      for (let i = 0; i < 4; i++) k.add('timber', tube(0.12, 0.12, 1.2, 6, 1), M(-3.6, 0.15 + i * 0.22, -1 + (i % 2) * 0.13, 0, 0, Math.PI / 2));
-      k.barrel(2.9, 3.1);
-      k.fence([[-4, 4.2], [-1, 4.2]], 0.8);
-      k.blocks.push([0, 0, 3.5, 2.9]);
-      k.points.door = new THREE.Vector3(0.9, 0, 3.6);
+      // casa de dois pavimentos: térreo de pedra, andar enxaimel projetado, telhado de telha íngreme
+      const W = 5.6, D = 4.6, g0 = 2.6, j = 0.35, u = 2.4, rh = 3.3;
+      stoneStorey(k, O, W, D, 0, g0);
+      corbels(k, O, W, D, g0, j);
+      timberStorey(k, O, W + 0.2, D + j * 2, g0, u, 1);
+      gable(k, O, W + 0.2, D + j * 2, g0 + u, rh, 'tile', 'plaster', 0.5);
+      dormer(k, O, -1.2, g0 + u, D + j * 2, rh, 1, 'tile');
+      chimney(k, O, 2.0, -0.9, g0 + u - 0.4, g0 + u + rh + 0.9);
+      doorF(k, O, 0.8, D / 2 + 0.02, 0, { w: 1.1, h: 2.1, stone: true, canopy: 'tile' });
+      windowF(k, O, -1.4, 1.45, D / 2 + 0.02, 0, { stone: true, w: 0.7, h: 0.8 });
+      for (const x of [-1.6, 1.4]) windowF(k, O, x, g0 + 1.25, D / 2 + j + 0.06, 0, { flowers: true, w: 0.75, h: 0.95 });
+      for (const x of [-1.2, 1.2]) windowF(k, O, x, g0 + 1.25, -(D / 2 + j + 0.06), Math.PI, { w: 0.7, h: 0.9 });
+      windowF(k, O, W / 2 + 0.02, 1.45, -0.6, Math.PI / 2, { stone: true, w: 0.6, h: 0.7 });
+      // telheiro lateral com lenha, barril e cerca de horta
+      k.add('tile', gableRoof(1.4, 3.0, 0.5, 0.15, T.roof), M(-W / 2 - 0.75, 1.9, 0, Math.PI / 2));
+      for (const z of [-1.3, 1.3]) k.box('timber', 0.12, 1.9, 0.12, -W / 2 - 1.35, 0.95, z);
+      woodpile(k, -W / 2 - 0.8, 0, Math.PI / 2, 10);
+      k.barrel(W / 2 + 0.5, D / 2 + 0.4, 0, 0.9);
+      k.fence([[-3.9, 3.3], [-3.9, 4.6], [-1.2, 4.6]], 0.75);
+      k.blocks.push([0, 0, 3.6, 2.9]);
+      k.points.door = new THREE.Vector3(0.8, 0, 3.6);
       break;
     }
     case 'barracks': {
-      // casa da guarda: térreo de pedra, pavimento superior enxaimel, pátio de treino cercado
-      const wy = k.timberBlock({ x: -1, z: -3.2, w: 15, d: 7.2, wallH: 3.2, roofH: 3.4, over: 0.6, stoneWalls: true, windows: 0 });
-      k.timberBlock({ x: -1, z: -3.2, y0: wy + 3.2 - 0.3, plinth: 0.3, w: 15.4, d: 7.6, wallH: 2.6, roofH: 3.6, over: 0.7, windows: 5, chimney: 5.5 });
-      for (const x of [-6, -3, 3, 6]) k.window(x - 1, wy + 1.8, -3.2 + 3.62, 0, 0.7, 0.9);
-      k.door(-1, 0.42, 0, 1.8, 2.5, 0.3);
-      // escudos com as cores do reino na fachada
-      for (const x of [-4.5, 2.5]) k.clothQuad(0.9, 1.1, kingdom, M(x - 1, wy + 2.4, 0.5, 0, Math.PI / 2), 0.04);
-      k.fence([[-9, 1.5], [-9, 7.6], [8, 7.6], [8, 1.5]], 1.0);
-      // bonecos de treino (palha) e cavaletes de armas
-      for (const x of [-5, -1.5, 2]) {
-        k.box('timber', 0.14, 2.0, 0.14, x, 1.0, 5.2);
-        k.box('timber', 1.0, 0.12, 0.12, x, 1.45, 5.2);
-        const g = new THREE.SphereGeometry(0.32, 8, 6);
-        g.scale(0.9, 1.4, 0.7);
-        k.add('straw', g, M(x, 1.2, 5.2));
-        k.add('straw', new THREE.SphereGeometry(0.2, 8, 6), M(x, 1.85, 5.2));
+      // quartel: salão de pedra de dois pavimentos, torre de vigia ameada, pátio de treino cercado
+      const W = 13, D = 7, g0 = 3.4, u = 3.0, rh = 3.8, cz = -3.6;
+      const B = M(-1, 0, cz);
+      stoneStorey(k, B, W, D, 0, g0);
+      corbels(k, B, W, D, g0, 0.3);
+      timberStorey(k, B, W + 0.2, D + 0.6, g0, u, 0);
+      gable(k, B, W + 0.2, D + 0.6, g0 + u, rh, 'roof', 'plaster', 0.55);
+      for (const x of [-3.5, 0.5, 3.8]) dormer(k, B, x, g0 + u, D + 0.6, rh, 1, 'roof');
+      chimney(k, B, -4.6, -1.2, g0 + u, g0 + u + rh + 1.1);
+      doorF(k, B, 0, D / 2 + 0.02, 0, { w: 1.9, h: 2.7, stone: true, arch: true });
+      for (const x of [-5, -2.6, 2.6, 5]) windowF(k, B, x, 1.9, D / 2 + 0.02, 0, { stone: true, w: 0.55, h: 1.0, arch: true });
+      for (const x of [-5, -2.5, 0, 2.5, 5]) windowF(k, B, x, g0 + 1.35, D / 2 + 0.36, 0, { w: 0.7, h: 1.0, lit: x === 0 });
+      // torre de vigia no canto
+      const T0 = M(6.4, 0, cz - 2.2);
+      stoneStorey(k, T0, 3.8, 3.8, 0, 10.5);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        k.add('stone', box(0.6, 0.8, 0.45, T.stone), at(T0, Math.round(Math.cos(a) * 1.7 * 1.2) / 1.2 * 0.95, 10.9, Math.round(Math.sin(a) * 1.7 * 1.2) / 1.2 * 0.95));
       }
-      for (let i = 0; i < 5; i++) {
-        k.box('iron', 0.04, 2.2, 0.04, 5 + i * 0.3, 1.1, 3.0, 0, 0.12);
-      }
-      k.box('timber', 1.8, 0.1, 0.12, 5.6, 1.6, 3.1);
-      k.barrel(6.8, 5.8);
-      k.blocks.push([-1, -3.2, 8.1, 4.2], [-9, 4.5, 0.2, 3.2], [8, 4.5, 0.2, 3.2], [-0.5, 7.6, 8.6, 0.2]);
-      k.points.door = new THREE.Vector3(-1, 0, 1.4);
-      k.points.yard = new THREE.Vector3(0, 0, 4.5);
+      k.add('ashlar', box(4.3, 0.25, 4.3, T.stone), at(T0, 0, 10.5, 0));
+      k.add('roof', coneRoof(2.6, 3.4, 4, T.roof, 0.12), at(T0, 0, 10.6, 0, Math.PI / 4));
+      for (const y of [4, 7.2]) windowF(k, T0, 0, y, 1.92, 0, { stone: true, w: 0.4, h: 0.8 });
+      banner(k, 6.4, cz - 2.2 + 0.1, 15.8, kingdom);
+      // escudos de armas na fachada
+      for (const x of [-3.8, 1.8]) addColored(k, new THREE.CylinderGeometry(0.5, 0.5, 0.06, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI), M(x - 1, g0 + u * 0.55, cz + D / 2 + 0.42), (p) => (Math.abs(p.x) < 0.07 ? new THREE.Color('#c29a45') : kingdom));
+      // pátio: paliçada baixa, alvos, bonecos, cavaletes de armas, barril e carroça
+      k.fence([[-9.4, 0.9], [-9.4, 7.6], [8.6, 7.6], [8.6, 0.9]], 1.05);
+      for (const x of [-7, -4.6]) archeryTarget(k, x, 6.6, Math.PI);
+      for (const x of [-1.2, 1.2, 3.6]) dummy(k, x, 5.6);
+      weaponRack(k, 6.6, 3.0, -Math.PI / 2, kingdom);
+      k.barrel(7.6, 6.6);
+      k.barrel(7.1, 6.9, 0, 0.85);
+      cart(k, -7.8, 2.6, 0.4, 'crates');
+      banner(k, -9.4, 0.9, 4.2, kingdom);
+      banner(k, 8.6, 0.9, 4.2, kingdom);
+      k.blocks.push([-1, cz, 7.2, 4.0], [6.4, cz - 2.2, 2.2, 2.2], [-9.4, 4.25, 0.2, 3.35], [8.6, 4.25, 0.2, 3.35], [-0.4, 7.6, 9.0, 0.2]);
+      k.points.door = new THREE.Vector3(-1, 0, 0.9);
+      k.points.yard = new THREE.Vector3(0, 0, 4.2);
       break;
     }
     case 'stable': {
-      // celeiro de tábuas com portões largos, baias laterais, feno e piquete
-      const W2 = 13, D2 = 8;
-      k.box('stone', W2 + 0.3, 0.5, D2 + 0.3, 0, 0.05, -2.5);
-      k.box('wood', W2, 3.4, D2, 0, 0.3 + 1.7, -2.5);
-      for (const x of [-W2 / 2, -2.2, 2.2, W2 / 2]) for (const z of [-2.5 - D2 / 2, -2.5 + D2 / 2]) k.box('timber', 0.3, 3.5, 0.3, x, 2.05, z);
-      k.add('roof', gableRoof(W2, D2, 3.6, 0.7, T.roof), M(0, 3.7, -2.5));
-      for (const s of [1, -1]) k.add('wood', gableWall(D2, 3.6, 0.2, T.wood), M(s * (W2 / 2 - 0.1), 3.7, -2.5, Math.PI / 2));
-      k.box('timber', W2 + 1.6, 0.22, 0.3, 0, 7.32, -2.5);
-      // portões duplos abertos
-      k.box('dark', 3.4, 3.0, 0.1, 0, 1.8, -2.5 + D2 / 2 + 0.02);
+      // estábulo: celeiro alto de tábuas sobre base de pedra, telhado de colmo, palheiro com guincho,
+      // baias laterais, piquete cercado, bebedouro, feno e carroça
+      const W = 12, D = 8, cz = -2.6;
+      const B = M(0, 0, cz);
+      k.add('stone', box(W + 0.3, 1.0, D + 0.3, T.stone), at(B, 0, 0.5, 0));
+      quoins(k, B, W + 0.3, D + 0.3, 0, 1.0);
+      k.add('wood', box(W, 3.6, D, T.wood), at(B, 0, 1.0 + 1.8, 0));
+      // tábuas verticais (mata-juntas) e esteios
+      for (const sz of [1, -1]) for (let i = 0; i <= 16; i++) k.add('timber', box(0.06, 3.6, 0.04, 1), at(B, -W / 2 + (i / 16) * W, 2.8, sz * (D / 2 + 0.02)));
+      for (const x of [-W / 2, -W / 6, W / 6, W / 2]) for (const sz of [1, -1]) k.add('timber', box(0.3, 3.7, 0.3, T.wood), at(B, x, 2.85, sz * (D / 2 + 0.05)));
+      gable(k, B, W, D, 4.6, 4.2, 'thatch', 'plaster', 0.7);
+      // grande portão de duas folhas abertas
+      k.add('dark', box(3.4, 3.1, 0.1, 1), at(B, 0, 2.55, D / 2 + 0.03));
       for (const s of [1, -1]) {
-        k.add('wood', box(1.7, 3.0, 0.1, T.wood), M(s * 2.6, 1.8, -2.5 + D2 / 2 + 0.9, s * 1.1));
-        k.add('timber', box(1.7, 0.12, 0.12, T.wood), M(s * 2.6, 1.3, -2.5 + D2 / 2 + 0.95, s * 1.1, 0, s * 0.9));
+        k.add('paint', box(1.7, 3.1, 0.1, T.wood), at(B, s * 2.55, 2.55, D / 2 + 0.85, s * 1.1));
+        k.add('timber', box(1.75, 0.12, 0.13, 1), at(B, s * 2.55, 2.55, D / 2 + 0.9, s * 1.1, 0, s * 0.95));
       }
-      // telheiro lateral com baias
-      k.add('roof', gableRoof(4.5, 2.6, 0.6, 0.3, T.roof), M(-W2 / 2 - 1.6, 2.6, -2.5, Math.PI / 2));
-      for (const z of [-5.5, -2.5, 0.5]) k.box('timber', 0.18, 2.6, 0.18, -W2 / 2 - 2.7, 1.3, z + 1.5);
-      for (const z of [-4, -1]) k.box('wood', 2.4, 1.2, 0.08, -W2 / 2 - 1.5, 0.9, z);
-      for (const [x, z] of [[4.5, 3.5], [5.6, 3.2], [5.0, 4.4]] as [number, number][]) k.hay(x, z, 0, x);
-      k.hay(5.1, 3.6, 0.5, 0.4);
-      // cocho
-      k.box('wood', 2.2, 0.5, 0.6, -3.8, 0.25, 4.6);
-      k.box('dark', 2.0, 0.05, 0.45, -3.8, 0.47, 4.6);
-      k.fence([[-8.5, 1.8], [-8.5, 7], [8.5, 7], [8.5, 1.8]], 1.15);
-      k.blocks.push([0, -2.5, 6.8, 4.3], [-W2 / 2 - 1.6, -2.5, 1.3, 3], [-8.5, 4.4, 0.2, 2.6], [8.5, 4.4, 0.2, 2.6], [0, 7, 8.6, 0.2]);
+      k.add('timber', box(3.9, 0.3, 0.3, T.wood), at(B, 0, 4.2, D / 2 + 0.1));
+      // porta do palheiro na empena e viga do guincho
+      k.add('dark', box(0.1, 1.2, 1.3, 1), at(B, W / 2 + 0.12, 5.6, 0));
+      k.add('timber', box(1.6, 0.18, 0.18, T.wood), at(B, W / 2 + 0.7, 6.7, 0));
+      k.add('timber', box(0.02, 1.2, 0.02, 1), at(B, W / 2 + 1.35, 6.0, 0));
+      k.add('straw', new THREE.SphereGeometry(0.45, 8, 6).scale(1, 0.7, 1), at(B, W / 2 + 0.2, 5.1, 0.2));
+      for (const z of [-1.6, 1.6]) windowF(k, B, -W / 2 - 0.02, 2.6, z, -Math.PI / 2, { w: 0.9, h: 0.6 });
+      // baias com telheiro
+      k.add('thatch', gableRoof(5.0, 2.8, 0.7, 0.3, T.roof), at(B, -W / 2 - 1.5, 2.6, 0, Math.PI / 2));
+      for (const z of [-2.5, 0, 2.5]) k.add('timber', box(0.2, 2.6, 0.2, T.wood), at(B, -W / 2 - 2.7, 1.3, z));
+      for (const z of [-1.25, 1.25]) k.add('wood', box(2.6, 1.3, 0.08, T.wood), at(B, -W / 2 - 1.4, 0.65, z));
+      for (const z of [-2.2, -1.6, 0.3, 0.9]) k.hay(-W / 2 - 0.8, cz + z, 0, z);
+      // piquete
+      k.fence([[-8.8, 2.0], [-8.8, 7.0], [8.8, 7.0], [8.8, 2.0]], 1.2);
+      k.add('wood', box(2.4, 0.5, 0.6, T.wood), M(-4.2, 0.25, 6.2));
+      k.add('dark', box(2.2, 0.05, 0.45, 1), M(-4.2, 0.47, 6.2));
+      for (const [x, z, r] of [[5.2, 4.0, 0.3], [6.4, 3.6, 1.2], [5.8, 4.9, 2.0]] as [number, number, number][]) k.hay(x, z, 0, r);
+      k.hay(6.0, 4.1, 0.5, 0.7);
+      cart(k, 7.0, -1.0, 0.2, 'hay');
+      for (let i = 0; i < 3; i++) k.add('iron', new THREE.TorusGeometry(0.12, 0.02, 4, 10, Math.PI), M(-1.5 + i * 0.4, 3.5, cz + D / 2 + 0.06));
+      banner(k, -8.8, 2.0, 4.5, kingdom);
+      k.blocks.push([0, cz, 6.4, 4.3], [-W / 2 - 1.5, cz, 1.5, 2.8], [-8.8, 4.5, 0.2, 2.5], [8.8, 4.5, 0.2, 2.5], [0, 7, 8.9, 0.2]);
       k.points.door = new THREE.Vector3(0, 0, 2.2);
-      k.points.yard = new THREE.Vector3(0, 0, 4.8);
+      k.points.yard = new THREE.Vector3(0, 0, 4.6);
       break;
     }
     case 'market': {
-      // pavilhão de feira: telhado sobre colunas de madeira, bancas com toldos e mercadorias
-      k.box('stone', 11.4, 0.3, 7.4, 0, 0.0, -1);
-      for (const x of [-5.4, -1.8, 1.8, 5.4]) for (const z of [-4.4, 2.4]) {
-        k.box('timber', 0.32, 3.4, 0.32, x, 1.85, z);
-        k.box('stone', 0.6, 0.3, 0.6, x, 0.3, z);
+      // mercado: casa de câmbio de dois pavimentos com arcada aberta e torre do sino; bancas com toldos
+      const W = 9, D = 6, g0 = 3.2, u = 2.8, rh = 3.4, cz = -2.8;
+      const B = M(0, 0, cz);
+      // arcada (pilares de pedra) no térreo
+      k.add('stone', box(W + 0.4, 0.3, D + 0.4, T.stone), at(B, 0, 0.15, 0));
+      for (const x of [-W / 2, -W / 6, W / 6, W / 2]) for (const sz of [1, -1]) {
+        k.add('ashlar', box(0.55, g0, 0.55, T.stone), at(B, x, g0 / 2, sz * D / 2));
       }
-      k.box('timber', 11.4, 0.28, 0.3, 0, 3.55, -4.4);
-      k.box('timber', 11.4, 0.28, 0.3, 0, 3.55, 2.4);
-      k.add('roof', gableRoof(11.2, 7.2, 2.6, 0.8, T.roof), M(0, 3.7, -1));
-      for (const s of [1, -1]) k.add('plaster', gableWall(7.2, 2.6, 0.18, T.plaster), M(s * 5.55, 3.7, -1, Math.PI / 2));
-      k.box('timber', 13, 0.22, 0.3, 0, 6.32, -1);
-      const cols = ['#a0402e', '#2f5a8a', '#b88a2a', '#4f7a3a'].map((c) => new THREE.Color(c));
-      [[-4.5, 4.4], [-0.5, 5.0], [3.8, 4.3], [6.8, 1.2]].forEach(([x, z], i) => {
-        k.box('wood', 2.2, 0.08, 1.0, x, 0.95, z);
-        for (const sx of [1, -1]) for (const sz of [1, -1]) k.box('timber', 0.1, 2.0, 0.1, x + sx * 1.05, 1.0, z + sz * 0.45);
-        k.clothQuad(2.5, 1.5, cols[i], M(x, 2.05, z, 0, 0.18), 0.12);
-        k.crate(x - 0.6, z, 0.45, 1.0);
-        k.sack(x + 0.5, z, 1.0);
-      });
-      for (const [x, z] of [[-3, -2], [-2.2, -2.6], [2.2, -1.5], [3.0, -2.4], [0.4, -3.4]] as [number, number][]) k.crate(x, z, 0.7, 0.15, x);
-      k.barrel(-4.8, -3.4, 0.15);
-      k.barrel(4.6, -3.6, 0.15);
-      k.blocks.push([0, -4.4, 5.8, 0.4], [0, 2.4, 5.8, 0.4], [-0.6, -2.6, 3.8, 1.2]);
-      k.points.door = new THREE.Vector3(0, 0, 3.4);
+      for (const sz of [1, -1]) for (const x of [-W / 3, 0, W / 3])
+        k.add('stone', archedWall(W / 3 - 0.5, 1.0, 0.45, W / 3 - 0.7, 0.75, T.stone), at(B, x, g0 - 1.0, sz * D / 2));
+      k.add('stone', box(W + 0.4, 0.3, D + 0.4, T.stone), at(B, 0, g0 - 0.15, 0));
+      timberStorey(k, B, W + 0.4, D + 0.4, g0, u, 2);
+      gable(k, B, W + 0.4, D + 0.4, g0 + u, rh, 'tile', 'plaster', 0.5);
+      for (const x of [-2.8, 0, 2.8]) windowF(k, B, x, g0 + 1.3, D / 2 + 0.26, 0, { flowers: x !== 0, w: 0.75, h: 1.0 });
+      dormer(k, B, -2.2, g0 + u, D + 0.4, rh, 1, 'tile');
+      // torre do sino sobre a cumeeira
+      const top = g0 + u + rh;
+      k.add('timber', box(1.3, 1.6, 1.3, T.wood), at(B, 2.2, top + 0.4, 0));
+      k.add('dark', box(1.0, 0.9, 1.34, 1), at(B, 2.2, top + 0.6, 0));
+      k.add('iron', new THREE.LatheGeometry([new THREE.Vector2(0.02, 0.4), new THREE.Vector2(0.16, 0.32), new THREE.Vector2(0.22, 0.05), new THREE.Vector2(0.26, 0)], 10), at(B, 2.2, top + 0.35, 0));
+      k.add('tile', coneRoof(1.05, 1.6, 4, T.roof, 0.15), at(B, 2.2, top + 1.2, 0, Math.PI / 4));
+      // balança e mercadorias sob a arcada
+      k.box('timber', 0.1, 1.8, 0.1, -1.5, 0.9, cz);
+      k.box('timber', 1.4, 0.06, 0.06, -1.5, 1.75, cz);
+      for (const s of [1, -1]) k.add('iron', new THREE.CylinderGeometry(0.22, 0.18, 0.05, 10), M(-1.5 + s * 0.65, 1.2, cz));
+      for (const [x, z] of [[1.2, -1.5], [1.9, -2.3], [2.6, -3.6], [-3.2, -4.2], [-2.4, -3.8]] as [number, number][]) k.crate(x, z, 0.65, 0.3, x);
+      for (const [x, z] of [[0.4, -4.4], [3.4, -2.0]] as [number, number][]) k.barrel(x, z, 0.3);
+      for (let i = 0; i < 4; i++) k.sack(-3.6 + i * 0.45, -1.6, 0.3, i);
+      // bancas ao redor da praça
+      stall(k, -5.4, 3.6, 0.25, new THREE.Color('#a0402e'), 'fruit');
+      stall(k, -1.4, 4.6, 0, new THREE.Color('#2f5a8a'), 'cloth');
+      stall(k, 2.8, 4.4, -0.15, new THREE.Color('#b88a2a'), 'pots');
+      stall(k, 6.4, 2.6, -0.6, new THREE.Color('#4f7a3a'), 'fruit');
+      cart(k, -6.6, -1.0, 1.2, 'crates');
+      banner(k, 4.8, 0.0, 5, kingdom);
+      k.blocks.push([0, cz, 4.9, 3.4], [-5.4, 3.6, 1.4, 0.7], [-1.4, 4.6, 1.4, 0.7], [2.8, 4.4, 1.4, 0.7], [6.4, 2.6, 1.4, 0.7]);
+      k.points.door = new THREE.Vector3(0, 0, 1.6);
       break;
     }
     case 'university': {
-      // colégio de pedra com dois pavimentos, torre com coruchéu e janelas em arco
-      const wy = k.timberBlock({ x: -1.5, z: -1.5, w: 12, d: 8.5, wallH: 6.4, roofH: 4.2, over: 0.4, stoneWalls: true, windows: 0, chimney: 3.5 });
-      for (const fl of [1.9, 5.0]) for (const x of [-6.2, -3.4, 2.2, 5.0]) k.window(x, wy + fl, -1.5 + 4.27, 0, 0.8, 1.4);
-      for (const fl of [1.9, 5.0]) for (const x of [-6.2, -3.4, -0.6, 2.2, 5.0]) k.window(x, wy + fl, -1.5 - 4.27, Math.PI, 0.8, 1.4);
-      // portal em arco
-      k.add('stone', archedWall(3.4, 4.2, 0.6, 1.8, 3.0, T.stone), M(-1.5 + 0, wy, -1.5 + 4.45));
-      k.box('dark', 1.8, 3.0, 0.1, -1.5, wy + 1.5, -1.5 + 4.2);
-      k.add('wood', box(1.7, 2.6, 0.08, T.wood), M(-1.5, wy + 1.3, -1.5 + 4.26));
-      // torre
-      const tx = 5.6, tz = 2.8;
-      k.box('stone', 4.2, 13.5, 4.2, tx, 6.45, tz);
-      k.box('stone', 4.7, 0.4, 4.7, tx, 13.2, tz);
-      k.add('roof', coneRoof(3.2, 5.0, 4, T.roof, 0.2), M(tx, 13.4, tz, Math.PI / 4));
-      for (const y of [4.5, 8.5, 11.5]) k.window(tx, y, tz + 2.12, 0, 0.6, 1.1);
-      // relógio de sol / armilar no pátio
-      k.box('stone', 0.8, 1.1, 0.8, -5.5, 0.55, 4.6);
-      k.add('iron', new THREE.TorusGeometry(0.45, 0.03, 5, 20), M(-5.5, 1.6, 4.6, 0.6, 0.5));
-      k.add('iron', new THREE.TorusGeometry(0.45, 0.03, 5, 20), M(-5.5, 1.6, 4.6, -0.4, 1.2));
-      k.clothQuad(1.0, 2.6, kingdom, M(tx, 10.5, tz + 2.2, 0, Math.PI / 2), 0.03);
-      k.blocks.push([-1.5, -1.5, 6.4, 4.6], [tx, tz, 2.2, 2.2]);
-      k.points.door = new THREE.Vector3(-1.5, 0, 3.8);
+      // universidade: colégio de cantaria com contrafortes, janelas ogivais, portal em arco,
+      // lucarnas no telhado de ardósia e torre com coruchéu octogonal e relógio
+      const W = 12, D = 8.2, h = 6.6, rh = 5.0, cz = -1.6, cx = -1.6;
+      const B = M(cx, 0, cz);
+      stoneStorey(k, B, W, D, 0, h);
+      k.add('ashlar', box(W + 0.2, 0.2, D + 0.2, T.stone), at(B, 0, 3.3, 0));
+      gable(k, B, W + 0.2, D + 0.2, h, rh, 'roof', 'stone', 0.4);
+      for (const x of [-3.5, 0, 3.5]) for (const sz of [1, -1] as const) dormer(k, B, x, h, D + 0.2, rh, sz, 'roof');
+      // contrafortes
+      for (const x of [-W / 2 + 0.2, -W / 6, W / 6, W / 2 - 0.2]) for (const sz of [1, -1]) {
+        k.add('stone', box(0.6, h * 0.8, 0.9, T.stone), at(B, x, h * 0.4, sz * (D / 2 + 0.42)));
+        k.add('ashlar', box(0.66, 0.5, 1.0, T.stone), at(B, x, h * 0.8 + 0.1, sz * (D / 2 + 0.38), 0, sz * -0.4));
+      }
+      for (const fl of [1.7, 4.9]) for (const x of [-4, -1.95, 1.95, 4]) {
+        windowF(k, B, x, fl, D / 2 + 0.02, 0, { stone: true, w: 0.72, h: 1.5, arch: true, lit: fl > 4 && x > 0 });
+        windowF(k, B, x, fl, -D / 2 - 0.02, Math.PI, { stone: true, w: 0.72, h: 1.5, arch: true });
+      }
+      doorF(k, B, 0, D / 2 + 0.02, 0, { w: 1.7, h: 2.8, stone: true, arch: true });
+      k.add('stone', archedWall(3.4, 4.1, 0.5, 2.4, 3.2, T.stone), at(B, 0, 0, D / 2 + 0.3));
+      windowF(k, B, 0, 4.9, D / 2 + 0.02, 0, { stone: true, w: 0.9, h: 1.6, arch: true });
+      // torre com coruchéu
+      const T0 = M(5.8, 0, 2.6);
+      stoneStorey(k, T0, 3.8, 3.8, 0, 13.5);
+      k.add('ashlar', box(4.2, 0.35, 4.2, T.stone), at(T0, 0, 13.6, 0));
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        k.add('stone', new THREE.CylinderGeometry(0.28, 0.3, 1.4, 6), at(T0, Math.cos(a + Math.PI / 4) * 1.95, 14.4, Math.sin(a + Math.PI / 4) * 1.95));
+        k.add('roof', new THREE.ConeGeometry(0.34, 1.0, 6), at(T0, Math.cos(a + Math.PI / 4) * 1.95, 15.6, Math.sin(a + Math.PI / 4) * 1.95));
+      }
+      k.add('roof', coneRoof(2.3, 7.0, 8, T.roof, 0.1), at(T0, 0, 13.75, 0, Math.PI / 8));
+      k.add('iron', box(0.06, 1.2, 0.06, 1), at(T0, 0, 21.3, 0));
+      k.add('iron', box(0.6, 0.06, 0.06, 1), at(T0, 0, 21.5, 0));
+      for (const y of [4.2, 8.0]) windowF(k, T0, 0, y, 1.92, 0, { stone: true, w: 0.55, h: 1.2, arch: true });
+      // relógio
+      addColored(k, new THREE.CircleGeometry(0.75, 24), at(T0, 0, 11.4, 1.95), (p) => (Math.hypot(p.x, p.y) > 0.62 ? new THREE.Color('#c29a45') : new THREE.Color('#efe6d0')));
+      k.add('iron', box(0.05, 0.55, 0.02, 1), at(T0, 0.1, 11.55, 1.98, 0, 0, -0.5));
+      k.add('iron', box(0.05, 0.4, 0.02, 1), at(T0, -0.08, 11.5, 1.98, 0, 0, 0.9));
+      banner(k, 5.8, 2.6 + 2.0, 9.5, kingdom);
+      // pátio: esfera armilar sobre pedestal e bancos
+      k.box('ashlar', 0.9, 1.1, 0.9, -6.4, 0.55, 5.0);
+      k.add('iron', new THREE.TorusGeometry(0.46, 0.03, 5, 20), M(-6.4, 1.62, 5.0, 0.6, 0.5));
+      k.add('iron', new THREE.TorusGeometry(0.46, 0.03, 5, 20), M(-6.4, 1.62, 5.0, -0.4, 1.2));
+      k.add('iron', new THREE.TorusGeometry(0.46, 0.03, 5, 20), M(-6.4, 1.62, 5.0, 0, 0, 1.57));
+      for (const x of [-3.6, 1.6]) {
+        k.box('ashlar', 1.6, 0.12, 0.45, x, 0.45, 5.6);
+        for (const s of [1, -1]) k.box('stone', 0.3, 0.45, 0.4, x + s * 0.6, 0.22, 5.6);
+      }
+      k.blocks.push([cx, cz, 6.6, 4.9], [5.8, 2.6, 2.1, 2.1]);
+      k.points.door = new THREE.Vector3(cx, 0, cz + D / 2 + 1.4);
       break;
     }
     case 'blacksmith': {
-      // oficina de pedra com alpendre aberto, forja acesa, bigorna e tina de têmpera
-      const wy = k.timberBlock({ x: 0, z: -2.2, w: 9, d: 5, wallH: 3.0, roofH: 2.8, over: 0.5, stoneWalls: false, windows: 2 });
-      k.door(-2.6, 0.32, 0, 1.2, 2.1, 0.3);
-      // alpendre (meia-água)
-      for (const x of [-4.3, 0, 4.3]) k.box('timber', 0.22, 2.7, 0.22, x, 1.35, 2.6);
-      const lean = new THREE.PlaneGeometry(9.6, 2.9, 1, 1).rotateX(-Math.PI / 2 + 0.32);
-      k.add('roof', lean, M(0, 3.0, 1.35));
-      k.add('roof', lean.clone().rotateX(Math.PI).translate(0, 0, 0), M(0, 2.99, 1.35));
-      // forja: bloco de pedra com braseiro e chaminé
-      k.box('stone', 2.2, 1.0, 1.6, 2.4, 0.5 + wy * 0, 0.2);
-      k.box('dark', 1.4, 0.1, 0.9, 2.4, 1.02, 0.2);
-      k.box('stone', 1.2, 5.6, 1.0, 2.4, 3.6, -0.5);
-      k.add('stone', coneRoof(1.0, 1.3, 4, T.stone, 0.05), M(2.4, 1.0, 0.2, Math.PI / 4));
-      k.smoke.push(new THREE.Vector3(2.4, 6.6, -0.5));
-      k.points.forge = new THREE.Vector3(2.4, 1.1, 0.2);
+      // ferreiro: oficina de pedra com telhado de telha, grande chaminé da forja, alpendre aberto,
+      // bigorna, forja acesa, mó, cavalete de armas, barras de ferro, carvão e tina de têmpera
+      const W = 8.6, D = 5.2, h = 3.4, rh = 3.0, cz = -2.2;
+      const B = M(0, 0, cz);
+      stoneStorey(k, B, W, D, 0, h);
+      gable(k, B, W, D, h, rh, 'tile', 'stone', 0.5);
+      doorF(k, B, -2.6, D / 2 + 0.02, 0, { w: 1.2, h: 2.2, stone: true });
+      windowF(k, B, 0.4, 1.8, D / 2 + 0.02, 0, { stone: true, w: 0.7, h: 0.8, lit: true });
+      windowF(k, B, -W / 2 - 0.02, 1.8, 0, -Math.PI / 2, { stone: true, w: 0.6, h: 0.7 });
+      // chaminé da forja
+      chimney(k, B, 2.4, -0.8, h - 0.4, h + rh + 2.4);
+      // alpendre (meia-água de telha) com esteios
+      for (const x of [-4.2, 0, 4.2]) k.box('timber', 0.24, 2.8, 0.24, x, 1.4, 2.5);
+      k.box('timber', 8.8, 0.24, 0.26, 0, 2.85, 2.5);
+      k.add('tile', box(9.4, 0.1, 2.9, T.roof), M(0, 3.25, 1.4, 0, 0.3));
+      for (const x of [-4.2, 0, 4.2]) k.add('timber', box(0.14, 0.9, 0.14, 1), M(x, 2.55, 2.1, 0, -0.75));
+      // forja
+      k.box('stone', 2.2, 1.0, 1.6, 2.4, 0.5, 0.4);
+      k.box('ashlar', 2.4, 0.12, 1.8, 2.4, 1.05, 0.4);
+      k.box('glow', 1.2, 0.08, 0.8, 2.4, 1.12, 0.4);
+      k.add('stone', coneRoof(1.05, 1.5, 4, T.stone, 0.05), M(2.4, 1.15, 0.2, Math.PI / 4));
+      k.smoke.push(new THREE.Vector3(2.4, h + rh + 2.9, cz - 0.8));
+      k.points.forge = new THREE.Vector3(2.4, 1.15, 0.4);
       // fole
-      k.add('wood', box(0.9, 0.18, 0.6, T.wood), M(3.9, 0.9, 0.0, 0, 0, 0.2));
-      // bigorna
-      k.box('timber', 0.5, 0.6, 0.5, 0.4, 0.3, 1.8);
-      k.box('iron', 0.7, 0.18, 0.3, 0.4, 0.72, 1.8);
-      k.box('iron', 0.3, 0.12, 0.22, 0.85, 0.75, 1.8);
-      k.points.anvil = new THREE.Vector3(0.4, 0.8, 1.8);
-      k.points.smith = new THREE.Vector3(0.4, 0, 2.55);
-      k.barrel(-0.9, 2.1, 0, 0.9);
-      // ferramentas na parede e peças prontas
-      for (let i = 0; i < 5; i++) k.box('iron', 0.05, 0.8, 0.05, -1.5 + i * 0.3, 1.6, 0.36, 0, 0, 0.1 * (i - 2));
-      for (let i = 0; i < 3; i++) k.box('iron', 0.08, 1.4, 0.04, -3.6 + i * 0.25, 0.8, 1.4, 0, 0.2);
-      k.blocks.push([0, -2.2, 4.8, 2.8], [2.4, 0.2, 1.2, 0.9]);
+      k.add('wood', box(1.0, 0.16, 0.6, T.wood), M(3.9, 0.95, 0.3, 0, 0, 0.2));
+      k.add('paint', box(0.9, 0.1, 0.55, T.wood), M(3.9, 1.1, 0.3, 0, 0, 0.35));
+      // bigorna sobre cepo
+      k.add('timber', tube(0.3, 0.3, 0.6, 9, 1), M(0.2, 0.3, 1.8));
+      k.box('iron', 0.7, 0.18, 0.28, 0.2, 0.7, 1.8);
+      k.add('iron', new THREE.ConeGeometry(0.12, 0.35, 6).rotateZ(-Math.PI / 2), M(0.7, 0.72, 1.8));
+      k.box('iron', 0.32, 0.12, 0.2, 0.2, 0.56, 1.8);
+      k.points.anvil = new THREE.Vector3(0.2, 0.8, 1.8);
+      k.points.smith = new THREE.Vector3(0.2, 0, 2.55);
+      k.barrel(-1.1, 2.0, 0, 0.9);
+      grindstone(k, -3.0, 1.8);
+      weaponRack(k, -4.6, 0.4, Math.PI / 2, kingdom);
+      // barras de ferro e monte de carvão
+      for (let i = 0; i < 6; i++) k.box('iron', 0.08, 0.08, 1.3, 4.6 + (i % 3) * 0.12, 0.08 + Math.floor(i / 3) * 0.09, 2.6);
+      k.add('dark', new THREE.SphereGeometry(0.6, 8, 5).scale(1, 0.4, 1), M(4.9, 0.1, 1.2));
+      k.blocks.push([0, cz, 4.6, 2.9], [2.4, 0.4, 1.2, 0.9]);
       k.points.door = new THREE.Vector3(-2.6, 0, 1.5);
       break;
     }
     case 'port': {
-      // Porto: armazém em terra, píer de tábuas sobre estacas avançando sobre a água, guindaste e
-      // área de armazenamento (as pilhas de mercadorias são dinâmicas, ver Port).
+      // Porto: armazém de dois pavimentos (pedra + enxaimel) com guincho, píer sobre estacas,
+      // guindaste de madeira, cabeços, área de armazenamento cercada e estandarte
       const L = opts.pierLen ?? 16;
-      k.timberBlock({ x: -4.5, z: -6, w: 8, d: 6, wallH: 3.2, roofH: 3.0, over: 0.6, windows: 2, chimney: -2.6 });
-      k.door(-4.5, -2.75, 0, 2.2, 2.6, 0.3);
+      const B = M(-4.5, 0, -6);
+      stoneStorey(k, B, 8, 6, 0, 3.0);
+      corbels(k, B, 8, 6, 3.0, 0.3);
+      timberStorey(k, B, 8.2, 6.6, 3.0, 2.6, 1);
+      gable(k, B, 8.2, 6.6, 5.6, 3.2, 'tile', 'plaster', 0.5);
+      chimney(k, B, -2.6, -1.4, 5.0, 9.6);
+      doorF(k, B, 0, 3.02, 0, { w: 2.2, h: 2.6, stone: true });
+      for (const x of [-2.6, 2.6]) windowF(k, B, x, 4.3, 3.32, 0, { w: 0.75, h: 0.95, flowers: x < 0 });
+      k.add('dark', box(1.2, 1.3, 0.1, 1), at(B, 0, 4.4, 3.33));
+      k.add('timber', box(0.2, 0.2, 1.6, T.wood), at(B, 0, 5.4, 3.9));
+      k.add('timber', box(0.02, 1.4, 0.02, 1), at(B, 0, 4.7, 4.6));
       // píer
       k.box('wood', 3.6, 0.22, L + 2, 0, 0.55, L / 2 - 1);
       for (let z = -1; z <= L; z += 2.4) for (const x of [-1.6, 1.6]) k.add('timber', tube(0.17, 0.17, 4.2, 7, 1), M(x, -1.4, z));
       for (const x of [-1.85, 1.85]) k.box('timber', 0.16, 0.22, L + 2, x, 0.4, L / 2 - 1);
-      // cabeços de amarração
       for (const z of [L * 0.35, L - 1]) for (const x of [-1.7, 1.7]) k.add('timber', tube(0.14, 0.18, 0.7, 7, 1), M(x, 0.95, z));
-      // guindaste de madeira na ponta do píer
+      // guindaste
       k.box('timber', 0.3, 5.0, 0.3, -1.2, 3.0, L - 2.5);
       k.box('timber', 0.2, 0.2, 4.0, -1.2, 5.3, L - 1.0, 0, -0.25);
+      for (const s of [1, -1]) k.box('timber', 0.14, 2.2, 0.14, -1.2, 1.4, L - 2.5 + s * 0.8, 0, s * 0.5);
       k.box('timber', 0.1, 2.4, 0.1, -1.2, 4.2, L + 0.6);
       k.crate(-1.2, L + 0.6, 0.6, 2.6);
-      // escada para o barco a remo
       k.box('timber', 0.8, 0.08, 2.0, 2.0, 0.1, L - 4, 0, 0.5);
-      // rampa de terra até o píer
       k.box('wood', 3.6, 0.2, 3.0, 0, 0.42, -2.2, 0, -0.12);
-      // estrados da área de armazenamento (as pilhas ficam sobre eles)
+      // armazenamento
       k.box('wood', 6.4, 0.12, 4.6, 4.8, 0.06, -5.0);
       k.fence([[1.6, -7.6], [8.2, -7.6], [8.2, -2.6]], 0.9);
       k.barrel(1.8, -2.2);
       k.barrel(2.4, -2.0, 0, 0.9);
-      // estandarte do reino
-      k.box('timber', 0.12, 6.5, 0.12, -8.9, 3.25, -2.6);
-      k.clothQuad(1.6, 1.0, kingdom, M(-8.1, 5.9, -2.6, 0, Math.PI / 2), 0.05);
-      k.blocks.push([-4.5, -6, 4.4, 3.4], [4.8, -5.0, 3.3, 2.5]);
+      cart(k, 9.8, -4.4, 0.1, 'crates');
+      banner(k, -9.2, -2.6, 6.5, kingdom);
+      k.blocks.push([-4.5, -6, 4.4, 3.6], [4.8, -5.0, 3.3, 2.5]);
       k.points.door = new THREE.Vector3(-4.5, 0, -2.0);
       k.points.storage = new THREE.Vector3(4.8, 0.12, -5.0);
       k.points.pierRoot = new THREE.Vector3(0, 0.66, -0.5);
@@ -485,3 +898,4 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
   }
   return k;
 }
+void P;
