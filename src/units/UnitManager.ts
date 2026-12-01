@@ -14,6 +14,9 @@ import { BALANCE } from '../config/balance';
 import { RNG } from '../utils/random';
 
 const _p = new THREE.Vector3();
+const _frustum = new THREE.Frustum();
+const _pm = new THREE.Matrix4();
+const _sphere = new THREE.Sphere();
 
 /** Cria, atualiza e seleciona as unidades; aplica separação entre elas. */
 export class UnitManager {
@@ -117,8 +120,14 @@ export class UnitManager {
           b.sep.y -= nx * 0.6;
         }
       }
+    // culling manual (malhas com skinning não usam o culling automático): a animação e os eventos continuam
+    _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _frustum.setFromProjectionMatrix(_pm);
     for (const u of this.units) {
       u.update(dt);
+      _sphere.center.copy(u.pos).setY(u.pos.y + 1);
+      _sphere.radius = 2.2;
+      u.avatar.root.visible = _frustum.intersectsSphere(_sphere) && u.avatar.root.userData.hidden !== true;
       const dist = _p.copy(u.pos).distanceTo((camera as THREE.PerspectiveCamera).position);
       u.avatar.update(dt, dist);
     }

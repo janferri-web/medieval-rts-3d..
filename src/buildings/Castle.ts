@@ -118,12 +118,29 @@ export class Castle implements Target {
   private rubble: THREE.InstancedMesh | null = null;
   private ruinDepth: THREE.MeshDepthMaterial | null = null;
 
+  private ray = new THREE.Raycaster();
+  private ruinMats = new Set<THREE.Material>();
+  private hiddenOnRuin: THREE.Object3D[] = [];
+  private solid: THREE.Mesh[] | null = null;
+  private solidMeshes() {
+    if (!this.solid) {
+      this.solid = [];
+      this.group.updateMatrixWorld(true);
+      for (const c of this.group.children) {
+        const m = c as THREE.Mesh;
+        if (m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && (m.material === this.mats.stone || m.material === this.mats.plaster || m.material === this.mats.roof)) this.solid.push(m);
+      }
+    }
+    return this.solid;
+  }
+
   private ruinPatch(m: THREE.MeshStandardMaterial, key: string) {
     patchMaterial(m, {}, (shader) => {
       shader.uniforms.uRuin = this.ruinU;
       shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;');
       shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>\n${RUIN_GLSL}`);
     }, 'castle-ruin-' + key);
+    this.ruinMats.add(m);
     return m;
   }
 
@@ -170,6 +187,7 @@ ${RUIN_GLSL}
         shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform float uRuin;');
       }, 'castle-' + position.y.toFixed(2));
       this.mats[name] = m;
+      this.ruinMats.add(m);
       return m;
     };
     const stoneM = std('stone', tex.stone);
@@ -179,8 +197,6 @@ ${RUIN_GLSL}
     const timberM = std('timber', tex.wood, { color: 0x6a5a4a, roughness: 0.9 });
     const darkM = this.ruinPatch(new THREE.MeshStandardMaterial({ color: 0x0d0f12, roughness: 0.4, metalness: 0.0 }), 'dark');
     const ironM = this.ruinPatch(new THREE.MeshStandardMaterial({ color: 0x2b2b2d, roughness: 0.55, metalness: 0.7 }), 'iron');
-    patchMaterial(darkM, {});
-    patchMaterial(ironM, {});
 
     const S = new GeoBucket(T.stone);
     const R = new GeoBucket(T.roof);
@@ -558,15 +574,22 @@ ${RUIN_GLSL}
     if (!this.alive) return;
     this.hp -= damage * (opts.heavy ? 1 : 0.3);
     const p = opts.point ?? this.aimPoint(new THREE.Vector3());
-    // marca de impacto na parede (mancha escura de cantaria lascada)
+    // marca de impacto na parede: só onde a bala realmente toca a cantaria (raycast na geometria)
     if (opts.heavy && this.hitMarks) {
-      const n = this.nMarks++ % this.hitMarks.count;
-      const local = p.clone().sub(this.position);
-      const dir = from.clone().sub(p).setY(0).normalize();
-      const m = new THREE.Matrix4().compose(local.addScaledVector(dir, 0.15), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir), new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + Math.random() * 0.8));
-      this.hitMarks.setMatrixAt(n, m);
-      this.hitMarks.instanceMatrix.needsUpdate = true;
-      this.hitMarks.visible = true;
+      const dir = p.clone().sub(from).normalize();
+      this.ray.set(p.clone().addScaledVector(dir, -5), dir);
+      this.ray.far = 12;
+      const hits = this.ray.intersectObjects(this.solidMeshes(), false);
+      const h = hits[0];
+      if (h && h.face) {
+        const nrm = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+        const n = this.nMarks++ % this.hitMarks.count;
+        const local = h.point.clone().sub(this.position).addScaledVector(nrm, 0.06);
+        const m = new THREE.Matrix4().compose(local, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nrm), new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + Math.random() * 0.7));
+        this.hitMarks.setMatrixAt(n, m);
+        this.hitMarks.instanceMatrix.needsUpdate = true;
+        this.hitMarks.visible = true;
+      }
     }
     if (opts.fire || (opts.heavy && p.y - this.position.y > 9 && Math.random() < 0.3)) this.fire = Math.min(1, this.fire + 0.15);
     this.onHitFx?.(p, !!opts.fire);
@@ -619,10 +642,18 @@ ${RUIN_GLSL}
   }
 
   private beginCollapse() {
+    if (this.hitMarks) this.hitMarks.visible = false;
     // bandeiras e estandartes caem com o edifício
     this.group.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (m && (m === this.mats.flag || m === this.mats.banner)) o.visible = false;
+      // peças altas sem corte de ruína (mastros, varões, bandeiras) caem junto
+      if (m && (o as THREE.Mesh).isMesh && !this.ruinMats.has(m) && o !== this.rubble && o !== this.hitMarks) {
+        const bb = new THREE.Box3().setFromObject(o);
+        if (bb.max.y > this.position.y + 6 && o.visible) {
+          o.visible = false;
+          this.hiddenOnRuin.push(o);
+        }
+      }
       if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.Mesh).castShadow) (o as THREE.Mesh).customDepthMaterial = this.ruinDepthMaterial();
     });
     if (!this.rubble) {
@@ -631,19 +662,29 @@ ${RUIN_GLSL}
       const pp = g.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < pp.count; i++) pp.setXYZ(i, pp.getX(i) * (0.8 + ((i * 7) % 5) * 0.1), pp.getY(i) * 0.7, pp.getZ(i) * (0.9 + ((i * 3) % 4) * 0.08));
       g.computeVertexNormals();
-      const N = 260;
-      const im = new THREE.InstancedMesh(g, this.mats.stone, N);
+      const N = 200;
+      const rm = this.mats.stone.clone();
+      rm.color.set(0x8e8982);
+      const im = new THREE.InstancedMesh(g, rm, N);
+      // distribui os blocos proporcionalmente à área de cada parte da planta
+      const areas = this.obstacles.map((o) => (o.maxX - o.minX) * (o.maxZ - o.minZ));
+      const total = areas.reduce((a, b) => a + b, 0);
+      const pickObs = (r: number) => {
+        let acc = 0;
+        for (let k = 0; k < areas.length; k++) if ((acc += areas[k] / total) >= r) return this.obstacles[k];
+        return this.obstacles[0];
+      };
       let seed = 7;
       const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const m = new THREE.Matrix4();
       for (let i = 0; i < N; i++) {
-        const o = this.obstacles[i % this.obstacles.length];
+        const o = pickObs(rnd());
         const cx = (o.minX + o.maxX) / 2 - this.position.x, cz = (o.minZ + o.maxZ) / 2 - this.position.z;
-        const hx = (o.maxX - o.minX) / 2 + 2.5, hz = (o.maxZ - o.minZ) / 2 + 2.5;
+        const hx = (o.maxX - o.minX) / 2 + 1.8, hz = (o.maxZ - o.minZ) / 2 + 1.8;
         const x = cx + (rnd() * 2 - 1) * hx, z = cz + (rnd() * 2 - 1) * hz;
         const edge = Math.max(Math.abs(x - cx) / hx, Math.abs(z - cz) / hz);
-        const sc = (0.6 + rnd() * 1.6) * (1.2 - edge * 0.5);
-        m.compose(new THREE.Vector3(x, (1 - edge) * rnd() * 1.6 + 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), new THREE.Vector3(sc * (0.9 + rnd() * 0.6), sc, sc * (0.9 + rnd() * 0.5)));
+        const sc = (0.45 + rnd() * 1.1) * (1.15 - edge * 0.5);
+        m.compose(new THREE.Vector3(x, (1 - edge) * rnd() * 1.1 + 0.05, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), new THREE.Vector3(sc * (0.9 + rnd() * 0.6), sc, sc * (0.9 + rnd() * 0.5)));
         im.setMatrixAt(i, m);
       }
       im.castShadow = im.receiveShadow = true;
@@ -664,10 +705,8 @@ ${RUIN_GLSL}
       this.rubble.count = 0;
       this.rubble.visible = false;
     }
-    this.group.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-      if (m && (m === this.mats.flag || m === this.mats.banner)) o.visible = true;
-    });
+    for (const o of this.hiddenOnRuin) o.visible = true;
+    this.hiddenOnRuin = [];
     if (this.hitMarks) {
       this.hitMarks.visible = false;
       this.nMarks = 0;

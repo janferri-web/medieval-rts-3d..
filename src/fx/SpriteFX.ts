@@ -18,7 +18,7 @@ interface SP {
 }
 
 const DEF: Record<SpriteKind, { col: [number, number, number]; a: number; life: [number, number]; size: [number, number]; grow: number; drag: number; grav: number; buoy: number; add: boolean }> = {
-  smoke: { col: [0.8, 0.79, 0.76], a: 0.5, life: [2.5, 4.5], size: [1.2, 2.2], grow: 1.4, drag: 1.2, grav: 0, buoy: 0.5, add: false },
+  smoke: { col: [0.74, 0.73, 0.7], a: 0.42, life: [2.5, 4.5], size: [1.2, 2.2], grow: 1.4, drag: 1.2, grav: 0, buoy: 0.5, add: false },
   darkSmoke: { col: [0.2, 0.19, 0.18], a: 0.6, life: [3, 6], size: [1.4, 2.6], grow: 1.2, drag: 0.9, grav: 0, buoy: 1.1, add: false },
   dust: { col: [0.6, 0.55, 0.45], a: 0.5, life: [1.6, 3], size: [1.0, 2.0], grow: 1.3, drag: 1.6, grav: 0, buoy: 0.15, add: false },
   dirt: { col: [0.36, 0.29, 0.21], a: 0.85, life: [0.8, 1.4], size: [0.18, 0.35], grow: 0, drag: 0.2, grav: 9.8, buoy: 0, add: false },
@@ -57,12 +57,12 @@ function makePoints(cap: number, additive: boolean) {
         if (a < 0.01) discard;
         gl_FragColor = vec4(vC.rgb * (0.8 + 0.5 * n), a);` : `
         // fumaça/poeira: volumes com fbm, bordas erodidas com a idade e sombreamento pelo sol (oeste-noroeste, de cima)
-        float n1 = texture2D(uNoise, uv * 0.55 + vAge.y * 3.7).r;
-        float n2 = texture2D(uNoise, uv * 1.3 + vAge.y * 5.1 + vAge.x * 0.05).g;
+        float n1 = texture2D(uNoise, uv * 1.4 + vAge.y * 3.7).r;
+        float n2 = texture2D(uNoise, uv * 3.2 + vAge.y * 5.1 + vAge.x * 0.08).g;
         float n = n1 * 0.65 + n2 * 0.35;
         float body = 1.0 - r * r;
-        float dens = body + (n - 0.5) * 1.1 - vAge.x * 0.35;
-        float a = smoothstep(0.0, 0.45, dens) * vC.a;
+        float dens = body * 0.9 + (n - 0.5) * 1.5 - vAge.x * 0.4;
+        float a = smoothstep(0.0, 0.6, dens) * vC.a;
         if (a < 0.01) discard;
         float lit = 0.72 + 0.38 * clamp(-uv.y * 1.4 - uv.x * 0.5 + (n - 0.5) * 0.8, -0.6, 1.0);
         gl_FragColor = vec4(vC.rgb * lit, a);`}
@@ -111,7 +111,7 @@ export class SpriteFX {
         vy: (opts.vy ?? 0) + (Math.random() - 0.3) * sp * spd,
         vz: (opts.vz ?? 0) + (Math.random() - 0.5) * 2 * sp * spd,
         size: (d.size[0] + Math.random() * (d.size[1] - d.size[0])) * (opts.size ?? 1),
-        grow: d.grow,
+        grow: d.grow * (opts.size ?? 1),
         life: 0,
         max: d.life[0] + Math.random() * (d.life[1] - d.life[0]),
         r: c[0] * k, g: c[1] * k, b: c[2] * k, a: d.a,

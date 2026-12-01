@@ -450,7 +450,7 @@ export class NavalWorld {
       a.p.addScaledVector(a.v, dt);
       if (a.fire) {
         if (Math.random() < dt * 40) this.fx.emit('fire', a.p.x, a.p.y, a.p.z, 1, { size: 0.45, spread: 0.05 });
-        if (Math.random() < dt * 15) this.fx.emit('smoke', a.p.x, a.p.y, a.p.z, 1, { size: 0.2, spread: 0.05 });
+        if (Math.random() < dt * 10) this.fx.emit('smoke', a.p.x, a.p.y, a.p.z, 1, { size: 0.15, spread: 0.05 });
       }
       let hit = false;
       // navios
@@ -539,6 +539,8 @@ export class NavalWorld {
         if (k > 0.05) w.pts.unshift({ x: sternX, z: sternZ, age: 0, k, w: s.spec.beam * 0.4 });
         if (w.pts.length > 48) w.pts.length = 48;
       }
+      w.mesh.visible = w.pts.length > 1;
+      if (!w.mesh.visible) continue;
       const pos = w.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       const age = w.mesh.geometry.getAttribute('aAge') as THREE.BufferAttribute;
       for (let i = 0; i < 48; i++) {

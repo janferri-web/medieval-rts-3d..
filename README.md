@@ -36,6 +36,7 @@ Painel **⚓ Invasão naval** (canto superior esquerdo, recolhível):
 - Fases automáticas: **aproximação em formação → batalha naval → bombardeio → desembarque → invasão terrestre** (com apoio da artilharia naval). O resultado não é roteirizado: depende de alcance, recarga, manobra, incêndios e do combate corpo a corpo.
 - **Pausar / 1× Normal / ¼× Câmera lenta** — escala de tempo da simulação.
 - **Tocar em um navio** seleciona (anel dourado) e mostra a ficha: resistência, blindagem, tropas/arqueiros a bordo, canhões, alcance, recarga, velocidade, estado (intacto, danificado, crítico, destruído) e ordem atual.
+- Screenshots da simulação em `docs/screenshots/etapa3/`.
 - **Acompanhar navio** — a câmera segue o navio selecionado; **Câmera livre** devolve o controle. Todos os gestos de câmera continuam funcionando.
 
 ## Controles

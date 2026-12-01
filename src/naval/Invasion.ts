@@ -262,7 +262,7 @@ export class InvasionScenario {
         t.fn();
       }
     for (const a of this.ais) a.update(dt);
-    for (const s of this.h.naval.ships) if (s.state === 'sunk') for (const a of s.aboard) (a.unit as Unit).avatar.root.visible = false;
+    for (const s of this.h.naval.ships) if (s.state === 'sunk') for (const a of s.aboard) (a.unit as Unit).avatar.root.userData.hidden = true;
     for (const op of this.ops) op.update(dt);
 
     const ships = this.h.naval.ships;
