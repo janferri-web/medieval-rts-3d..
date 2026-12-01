@@ -70,7 +70,6 @@ erro vertical; tiros altos acertam o cordame em vez do casco).
 ## Limitações conhecidas
 
 - Draw calls em batalha acima de 150 (ver acima).
-- Riachos em encostas muito íngremes podem formar uma "fita" de água inclinada visível de longe.
 - Validação real em Android pendente (FPS, temperatura, memória de GPU, gestos do painel agrícola).
 
 ## Ajustes visuais da região andina (lago, páramo verde, lavouras retangulares)
