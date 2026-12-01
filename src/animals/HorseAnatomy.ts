@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { replaceChunk } from '../render/GlobalUniforms';
 
 /**
  * Anatomia do cavalo como superfície implícita (etapa 5, revisão): o corpo é um campo de distância
@@ -34,6 +35,8 @@ interface Prim {
   pitch: number;
   k: number; // suavização da união
   bone: string;
+  /** subtração suave (sulcos e depressões) */
+  sub?: boolean;
   // pré-calculados
   min: Vec;
   max: Vec;
@@ -43,6 +46,8 @@ interface Prim {
 
 const ell = (c: Vec, r: Vec, bone: string, k = 0.06, pitch = 0): Prim => ({ kind: 0, a: c, b: c, r, pitch, k, bone, min: [0, 0, 0], max: [0, 0, 0], ca: Math.cos(pitch), sa: Math.sin(pitch) });
 const cone = (a: Vec, b: Vec, ra: number, rb: number, bone: string, k = 0.04, sx = 1): Prim => ({ kind: 1, a, b, r: [ra, rb, sx], pitch: 0, k, bone, min: [0, 0, 0], max: [0, 0, 0], ca: 1, sa: 0 });
+/** sulco: primitiva subtraída com suavização (não participa do skinning) */
+const groove = (p: Prim): Prim => ((p.sub = true), p);
 
 /** primitivas do corpo no referencial de repouso (frente = +z, x = lado esquerdo do animal) */
 const anatomyCache = new Map<boolean, Prim[]>();
@@ -54,20 +59,30 @@ function anatomy(s: Shape): Prim[] {
   const Nk = s.heavy ? 1.12 : 1;
   const P: Prim[] = [
     // ---- tronco
-    ell([0, 1.22, 0.02], [0.31 * W, 0.37, 0.62], 'body', 0.1),
-    ell([0, 1.2, 0.5], [0.26 * W, 0.33, 0.27], 'chest', 0.12),
-    ell([0, 1.45, 0.38], [0.1 * W, 0.15, 0.3], 'chest', 0.12, -0.2),
-    ell([0, 1.41, -0.18], [0.2 * W, 0.17, 0.52], 'body', 0.12),
-    ell([0, 1.02, -0.06], [0.28 * W, 0.25, 0.48], 'body', 0.15),
-    ell([0, 1.3, -0.6], [0.28 * W, 0.28, 0.33], 'hips', 0.1),
-    cone([0, 1.42, -0.86], [0, 1.34, -1.0], 0.085, 0.055, 'tail1', 0.05),
+    ell([0, 1.23, 0.04], [0.29 * W, 0.35, 0.6], 'body', 0.08),
+    ell([0, 1.2, 0.5], [0.25 * W, 0.33, 0.27], 'chest', 0.1),
+    ell([0, 1.45, 0.38], [0.09 * W, 0.15, 0.3], 'chest', 0.1, -0.2),
+    ell([0, 1.41, -0.18], [0.19 * W, 0.17, 0.52], 'body', 0.1),
+    ell([0, 1.0, 0.04], [0.26 * W, 0.24, 0.42], 'body', 0.12, 0.12),
+    ell([0, 1.3, -0.6], [0.27 * W, 0.28, 0.33], 'hips', 0.08),
+    cone([0, 1.43, -0.84], [0, 1.3, -0.97], 0.06, 0.04, 'tail1', 0.07),
   ];
   for (const sd of [1, -1]) {
     // espádua (escápula inclinada da cernelha à ponta do ombro) e peitoral
-    P.push(ell([sd * 0.15 * W, 1.24, 0.55], [0.1, 0.27, 0.15], 'chest', 0.08, 0.45));
-    P.push(ell([sd * 0.09 * W, 1.0, 0.68], [0.1, 0.15, 0.1], 'chest', 0.07));
+    P.push(ell([sd * 0.15 * W, 1.24, 0.55], [0.1, 0.27, 0.15], 'chest', 0.05, 0.45));
+    P.push(ell([sd * 0.09 * W, 1.0, 0.68], [0.1, 0.15, 0.1], 'chest', 0.05));
+    // ponta do ombro e massa do tríceps atrás do cotovelo
+    P.push(ell([sd * 0.17 * W, 1.13, 0.72], [0.065, 0.075, 0.07], 'chest', 0.035));
+    P.push(ell([sd * 0.15 * W, 1.06, 0.46], [0.1, 0.14, 0.13], 'chest', 0.04, -0.25));
     // nádegas e coxa
-    P.push(ell([sd * 0.15 * W, 1.16, -0.7], [0.14 * W, 0.27, 0.25], 'hips', 0.08));
+    P.push(ell([sd * 0.15 * W, 1.16, -0.7], [0.14 * W, 0.27, 0.25], 'hips', 0.06));
+    // ponta do quadril (tuberosidade coxal) e glúteo
+    P.push(ell([sd * 0.19 * W, 1.4, -0.4], [0.05, 0.045, 0.06], 'hips', 0.06));
+    // costelas: relevo discreto no barril
+    for (let r = 0; r < 4; r++) P.push(ell([sd * 0.235 * W, 1.12 + r * 0.015, 0.2 - r * 0.13], [0.04, 0.2, 0.035], 'body', 0.06, -0.15));
+    // fossa do flanco à frente do quadril, sulco entre bíceps femoral e semitendinoso,
+    // sulco entre espádua e pescoço, sulco jugular
+    P.push(groove(ell([sd * 0.31 * W, 1.32, -0.3], [0.06, 0.11, 0.12], 'body', 0.08)));
   }
   // ---- pescoço (achatado lateralmente), crista e garganta
   P.push(cone([0, 1.3, 0.6], [0, 1.58, 0.84], 0.3 * Nk, 0.19 * Nk, 'neck1', 0.1, 0.58));
@@ -81,6 +96,10 @@ function anatomy(s: Shape): Prim[] {
     P.push(ell([sd * 0.084, 1.885, 1.215], [0.03, 0.03, 0.03], 'head', 0.02));
     P.push(ell([sd * 0.042, 1.585, 1.49], [0.03, 0.03, 0.035], 'head', 0.02));
     P.push(cone([sd * 0.055, 2.0, 1.1], [sd * 0.075, 2.14, 1.08], 0.032, 0.008, sd > 0 ? 'earL' : 'earR', 0.02, 0.75));
+  }
+  for (const sd of [1, -1]) {
+    P.push(ell([sd * 0.085, 1.925, 1.2], [0.028, 0.02, 0.04], 'head', 0.02));
+    P.push(groove(ell([sd * 0.08, 1.97, 1.14], [0.03, 0.022, 0.03], 'head', 0.025)));
   }
   P.push(cone([0, 1.88, 1.2], [0, 1.62, 1.42], 0.085, 0.06, 'head', 0.05, 0.95));
   P.push(ell([0, 1.56, 1.45], [0.072, 0.075, 0.08], 'head', 0.05));
@@ -108,8 +127,8 @@ function anatomy(s: Shape): Prim[] {
     P.push(ell([x, 0.92, -0.47], [0.07 * Lg, 0.08, 0.08], pre + 'U', 0.06));
     P.push(cone([x, 0.93, -0.5], [x, 0.55, -0.75], 0.095 * Lg, 0.05 * Lg, pre + 'M', 0.05, 0.8));
     P.push(ell([x, 0.78, -0.64], [0.065 * Lg, 0.14, 0.085 * Lg], pre + 'M', 0.05, -0.6));
-    P.push(ell([x, 0.53, -0.765], [0.048 * Lg, 0.07, 0.07 * Lg], pre + 'L', 0.03));
-    P.push(cone([x, 0.6, -0.81], [x, 0.5, -0.8], 0.035 * Lg, 0.035 * Lg, pre + 'L', 0.03));
+    P.push(ell([x, 0.53, -0.76], [0.042 * Lg, 0.06, 0.055 * Lg], pre + 'L', 0.04));
+    P.push(cone([x, 0.6, -0.8], [x, 0.5, -0.79], 0.028 * Lg, 0.026 * Lg, pre + 'L', 0.035));
     P.push(cone([x * 0.97, 0.5, -0.75], [x * 0.94, 0.15, -0.72], 0.04 * Lg, 0.036 * Lg, pre + 'L', 0.02, 0.82));
     P.push(cone([x * 0.97, 0.46, -0.78], [x * 0.94, 0.16, -0.745], 0.02 * Lg, 0.022 * Lg, pre + 'L', 0.02));
     P.push(ell([x * 0.94, 0.13, -0.715], [0.043 * Lg, 0.047, 0.05 * Lg], pre + 'L', 0.02));
@@ -200,10 +219,17 @@ function field(P: Prim[], x: number, y: number, z: number): number {
   if (i < 0 || j < 0 || k < 0 || i >= BNX || j >= BNY || k >= BNZ) return 1;
   const list = bins(P)[i + BNX * (j + BNY * k)];
   let d = 1;
+  let subs = false;
   for (const p of list) {
     if (x < p.min[0] || y < p.min[1] || z < p.min[2] || x > p.max[0] || y > p.max[1] || z > p.max[2]) continue;
-    d = smin(d, primDist(p, x, y, z), p.k);
+    if (p.sub) subs = true;
+    else d = smin(d, primDist(p, x, y, z), p.k);
   }
+  if (subs)
+    for (const p of list) {
+      if (!p.sub || x < p.min[0] || y < p.min[1] || z < p.min[2] || x > p.max[0] || y > p.max[1] || z > p.max[2]) continue;
+      d = -smin(-d, primDist(p, x, y, z), p.k);
+    }
   // sola dos cascos plana
   return Math.max(d, -y);
 }
@@ -213,6 +239,28 @@ interface Surf {
   pos: Float32Array;
   nrm: Float32Array;
   idx: number[];
+  /** oclusão de ambiente por vértice (dobras, sulcos, entre as patas) */
+  ao?: Float32Array;
+}
+
+/** oclusão: amostra o campo ao longo da normal e em direções inclinadas (cavidades escurecem) */
+function ambientOcclusion(P: Prim[], s: Surf) {
+  const n = s.pos.length / 3;
+  const ao = new Float32Array(n);
+  const R = [0.025, 0.06, 0.12, 0.22];
+  for (let v = 0; v < n; v++) {
+    const x = s.pos[v * 3], y = s.pos[v * 3 + 1], z = s.pos[v * 3 + 2];
+    const nx = s.nrm[v * 3], ny = s.nrm[v * 3 + 1], nz = s.nrm[v * 3 + 2];
+    let occ = 0;
+    for (let i = 0; i < R.length; i++) {
+      const r = R[i];
+      const d = field(P, x + nx * r, y + ny * r, z + nz * r);
+      occ += (Math.max(0, r - d) / r) * (1 / (i + 1));
+    }
+    // chão: a parte de baixo do ventre e das patas recebe menos luz do céu
+    ao[v] = Math.max(0, 1 - occ * 0.75) * (0.82 + 0.18 * Math.min(1, Math.max(0, ny * 0.5 + 0.5)));
+  }
+  return ao;
 }
 function surfaceNets(P: Prim[], h: number): Surf {
   const x0 = -0.44, y0 = -0.03, z0 = -1.12;
@@ -307,7 +355,7 @@ function skinFor(P: Prim[], boneIndex: (n: string) => number, x: number, y: numb
   const near = i0 >= 0 && j0 >= 0 && k0 >= 0 && i0 < BNX && j0 < BNY && k0 < BNZ ? bins(P)[i0 + BNX * (j0 + BNY * k0)] : P;
   const cand = near.length ? near : P;
   for (const p of cand) {
-    const d = primDist(p, x, y, z);
+    const d = p.sub ? Infinity : primDist(p, x, y, z);
     ds.push(d);
     if (d < dmin) dmin = d;
   }
@@ -352,7 +400,7 @@ function vnoise(x: number, y: number, z: number) {
 function coatColor(coat: Coat, x: number, y: number, z: number, _nx: number, ny: number, nz: number, heavy: boolean): Vec {
   const mix = (a: Vec, b: Vec, k: number): Vec => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   // sombreamento natural: dorso mais escuro, ventre e parte interna mais claros, variação suave
-  const nv = vnoise(x * 6, y * 6, z * 6) * 0.12 + vnoise(x * 19, y * 19, z * 19) * 0.05;
+  const nv = vnoise(x * 4, y * 4, z * 4) * 0.16 + vnoise(x * 13, y * 13, z * 13) * 0.08 + vnoise(x * 40, y * 40, z * 40) * 0.04;
   const counter = 0.9 + 0.14 * ss(1.35, 0.9, y) * (ny < 0 ? 1 : 0.6) - 0.05 * ss(1.3, 1.6, y);
   const v = counter * (0.94 + nv);
   let c: Vec = [coat.body[0] * v, coat.body[1] * v, coat.body[2] * v];
@@ -361,6 +409,8 @@ function coatColor(coat: Coat, x: number, y: number, z: number, _nx: number, ny:
     const d2 = vnoise(x * 34 + 7, y * 34, z * 34);
     c = mix(c, [0.8, 0.79, 0.76], (ss(0.5, 0.62, d) * 0.22 + ss(0.55, 0.7, d2) * 0.14) * ss(0.6, 1.0, y));
   }
+  // sabugo da cauda coberto de pelos (mesma cor da cauda)
+  c = mix(c, coat.dark, ss(-0.84, -0.9, z) * ss(1.2, 1.3, y) * 0.92);
   // pontas escuras (patas abaixo dos joelhos/jarretes)
   const legDark = ss(0.62, 0.38, y) * (Math.abs(x) > 0.07 ? 1 : 0) * (Math.abs(z) > 0.35 ? 1 : 0);
   c = mix(c, coat.dark, legDark * 0.9);
@@ -391,39 +441,64 @@ function coatColor(coat: Coat, x: number, y: number, z: number, _nx: number, ny:
 
 // ------------------------------------------------------------------ pelos (crina, topete, cauda, feathers)
 let HAIR_TEX: THREE.CanvasTexture | null = null;
-/** textura alfa de mechas de pelo (gerada em canvas, determinística) */
+/**
+ * Textura alfa de pelos longos (crina e cauda), gerada em canvas de forma determinística: mechas
+ * agrupadas com fios finos ondulados, comprimentos variados (pontas desfiadas), afinando na ponta.
+ * Repete na horizontal (u ao longo da crista).
+ */
 export function hairTexture() {
   if (HAIR_TEX) return HAIR_TEX;
-  const W = 128, H = 256;
+  const W = 256, H = 512;
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
   const ctx = cv.getContext('2d')!;
   ctx.clearRect(0, 0, W, H);
-  let seed = 7;
+  let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 260; i++) {
-    const x = rnd() * W;
-    const len = H * (0.62 + rnd() * 0.38);
-    const wv = (rnd() - 0.5) * 10;
-    const l = 150 + rnd() * 105;
-    ctx.strokeStyle = `rgba(${l},${l},${l},${0.55 + rnd() * 0.45})`;
-    ctx.lineWidth = 0.8 + rnd() * 1.8;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.bezierCurveTo(x + wv, len * 0.33, x - wv, len * 0.66, x + wv * 0.5, len);
-    ctx.stroke();
+  ctx.lineCap = 'round';
+  // fios individuais finos agrupados em mechas frouxas; comprimentos independentes, de modo que
+  // a cobertura diminui da raiz (opaca) para as pontas (fios esparsos)
+  const clumps = 40;
+  for (let c = 0; c < clumps; c++) {
+    const cx = rnd() * W;
+    const clen = 0.4 + rnd() * 0.32;
+    const sway = (rnd() - 0.5) * 18;
+    const nS = 14 + Math.floor(rnd() * 10);
+    for (let i = 0; i < nS; i++) {
+      const off = (rnd() - 0.5) * 14;
+      const len = H * Math.min(1, clen * (0.6 + rnd() * 0.75));
+      const l = 110 + rnd() * 145;
+      const steps = 12;
+      const wid = 0.6 + rnd() * 0.7;
+      for (let k = 0; k < steps; k++) {
+        const t0 = k / steps, t1 = (k + 1) / steps;
+        const X = (t: number) => {
+          const x = cx + off * (0.5 + 1.2 * t) + sway * Math.sin(t * Math.PI * 0.9) + Math.sin(t * 11 + i * 1.3) * 1.5;
+          return ((x % W) + W) % W;
+        };
+        const x0 = X(t0), x1 = X(t1);
+        if (Math.abs(x1 - x0) > W / 2) continue;
+        ctx.strokeStyle = `rgba(${l},${l},${l},${(0.95 - t0 * 0.25).toFixed(2)})`;
+        ctx.lineWidth = wid * (1 - t0 * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x0, t0 * len);
+        ctx.lineTo(x1, t1 * len);
+        ctx.stroke();
+      }
+    }
   }
-  // raiz mais densa
-  const g = ctx.createLinearGradient(0, 0, 0, H * 0.25);
-  g.addColorStop(0, 'rgba(170,170,170,0.9)');
-  g.addColorStop(1, 'rgba(170,170,170,0)');
+  // raiz densa (sem falhas junto à pele)
+  const g = ctx.createLinearGradient(0, 0, 0, H * 0.18);
+  g.addColorStop(0, 'rgba(150,150,150,1)');
+  g.addColorStop(1, 'rgba(150,150,150,0)');
   ctx.globalCompositeOperation = 'destination-over';
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H * 0.25);
+  ctx.fillRect(0, 0, W, H * 0.18);
   HAIR_TEX = new THREE.CanvasTexture(cv);
   HAIR_TEX.colorSpace = THREE.SRGBColorSpace;
-  HAIR_TEX.anisotropy = 4;
+  HAIR_TEX.wrapS = THREE.RepeatWrapping;
+  HAIR_TEX.anisotropy = 8;
   return HAIR_TEX;
 }
 
@@ -437,7 +512,7 @@ interface HairOut {
   idx: number[];
 }
 /** cartão de pelos ao longo de uma curva (largura no plano perpendicular a `side`) */
-function hairCard(o: HairOut, pts: THREE.Vector3[], widths: number[], side: THREE.Vector3, color: Vec, skin: (p: THREE.Vector3, t: number) => [number[], number[]]) {
+function hairCard(o: HairOut, pts: THREE.Vector3[], widths: number[], side: THREE.Vector3, color: Vec, skin: (p: THREE.Vector3, t: number) => [number[], number[]], uo = 0, us = 0.4) {
   const base = o.pos.length / 3;
   const n = pts.length;
   for (let i = 0; i < n; i++) {
@@ -449,7 +524,7 @@ function hairCard(o: HairOut, pts: THREE.Vector3[], widths: number[], side: THRE
       const p = pts[i].clone().addScaledVector(across, (s * widths[i]) / 2);
       o.pos.push(p.x, p.y, p.z);
       o.nrm.push(nrm.x, nrm.y, nrm.z);
-      o.uv.push(s < 0 ? 0 : 1, t);
+      o.uv.push(s < 0 ? uo : uo + us, t);
       const shade = 0.85 + 0.25 * (1 - t);
       o.col.push(color[0] * shade, color[1] * shade, color[2] * shade);
       const [bi, bw] = skin(pts[i], t);
@@ -463,6 +538,37 @@ function hairCard(o: HairOut, pts: THREE.Vector3[], widths: number[], side: THRE
   }
 }
 
+/**
+ * Folha contínua de pelos: grade de pontos [coluna][linha] (linha 0 = raiz). u ao longo das
+ * colunas (repete a textura de mechas), v da raiz à ponta. Sem vãos entre mechas.
+ */
+function hairSheet(o: HairOut, grid: THREE.Vector3[][], u: number[], color: Vec, skin: (c: number) => [number[], number[]], tone: (c: number, r: number) => number) {
+  const base = o.pos.length / 3;
+  const nC = grid.length, nR = grid[0].length;
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), nrm = new THREE.Vector3();
+  for (let c = 0; c < nC; c++) {
+    const [bi, bw] = skin(c);
+    for (let r = 0; r < nR; r++) {
+      const p = grid[c][r];
+      tmpA.subVectors(grid[Math.min(nC - 1, c + 1)][r], grid[Math.max(0, c - 1)][r]);
+      tmpB.subVectors(grid[c][Math.min(nR - 1, r + 1)], grid[c][Math.max(0, r - 1)]);
+      nrm.crossVectors(tmpA, tmpB).normalize();
+      o.pos.push(p.x, p.y, p.z);
+      o.nrm.push(nrm.x, nrm.y, nrm.z);
+      o.uv.push(u[c], r / (nR - 1));
+      const k = tone(c, r);
+      o.col.push(color[0] * k, color[1] * k, color[2] * k);
+      o.si.push(...bi);
+      o.sw.push(...bw);
+    }
+  }
+  for (let c = 0; c < nC - 1; c++)
+    for (let r = 0; r < nR - 1; r++) {
+      const a = base + c * nR + r, b = a + nR;
+      o.idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+}
+
 function buildHair(P: Prim[], boneIndex: (n: string) => number, coat: Coat, shape: Shape, lod: number): HairOut {
   const o: HairOut = { pos: [], nrm: [], uv: [], col: [], si: [], sw: [], idx: [] };
   const fixed = (n: string) => (): [number[], number[]] => [[boneIndex(n), 0, 0, 0], [1, 0, 0, 0]];
@@ -474,23 +580,54 @@ function buildHair(P: Prim[], boneIndex: (n: string) => number, coat: Coat, shap
     return new THREE.Vector3(x, yy - 0.006, z);
   };
   const dark: Vec = shape.heavy ? [coat.dark[0] * 0.9, coat.dark[1] * 0.9, coat.dark[2] * 0.9] : coat.dark;
-  const step = lod === 0 ? 1 : 2;
-  // ---- crina: mechas da cernelha à nuca caindo sobre o lado esquerdo (+x) do pescoço
-  const nM = 44;
-  for (let i = 0; i < nM; i += step) {
-    const t = i / (nM - 1);
-    const cz = 0.52 + t * 0.56, cy = 1.5 + t * 0.4;
-    const root = top(0, cy - 0.12, cz);
-    const side = i % 5 === 3 ? -1 : 1;
-    const L = (0.2 + 0.08 * Math.sin(t * Math.PI)) * (0.85 + hash(i, 1, 2) * 0.3) * (shape.heavy ? 1.25 : 1);
-    const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 4; k++) {
-      const s = k / 4;
-      pts.push(new THREE.Vector3(side * (0.015 + (0.12 + 0.03 * s) * Math.sin(s * Math.PI * 0.5)) * (shape.heavy ? 1.12 : 1), root.y + 0.03 * Math.sin(s * Math.PI) - L * s * 0.95, root.z - 0.02 * s));
-      pts[k].add(new THREE.Vector3(0, 0, 0)).setY(pts[k].y + (k === 0 ? 0 : 0)).setX(k === 0 ? 0 : pts[k].x);
+  // ---- crina: camadas contínuas da cernelha à nuca, caindo sobre o lado esquerdo (+x) do
+  // pescoço; cada camada mais curta e mais afastada, com ondulação e mechas desencontradas
+  const layers = lod === 0 ? 2 : 1;
+  const nC = lod === 0 ? 46 : lod === 1 ? 24 : 12, nR = lod === 0 ? 7 : 4;
+  const hk = shape.heavy ? 1.22 : 1;
+  for (let L = 0; L < layers; L++) {
+    const grid: THREE.Vector3[][] = [], us: number[] = [], roots: THREE.Vector3[] = [];
+    for (let c = 0; c <= nC; c++) {
+      const t = c / nC;
+      const cz = 0.5 + t * 0.6, cy = 1.49 + t * 0.42;
+      const root = top(L === 0 ? -0.012 : 0.004 * L, cy - 0.12, cz);
+      roots.push(root);
+      const len = (0.17 + 0.09 * Math.sin(t * Math.PI * 0.85) + 0.05 * (vnoise(t * 7 + L * 3.1, L, 0.5) - 0.5)) * hk * (1 - 0.16 * L) * (t > 0.93 ? 0.6 : 1);
+      const col: THREE.Vector3[] = [];
+      for (let r = 0; r < nR; r++) {
+        const sR = r / (nR - 1);
+        const out = (0.016 + 0.012 * L + (0.1 + 0.03 * sR) * Math.sin(sR * Math.PI * 0.5)) * (shape.heavy ? 1.1 : 1);
+        const wave = 0.012 * Math.sin(t * 38 + L * 1.7) * sR;
+        col.push(new THREE.Vector3(out + wave, root.y + 0.028 * Math.sin(sR * Math.PI) - len * sR * 0.96, root.z - 0.035 * sR + 0.018 * Math.sin(t * 21 + L * 2.3) * sR));
+      }
+      col[0].set(root.x, root.y, root.z);
+      grid.push(col);
+      us.push(t * 5.5 + L * 0.31);
     }
+    const skins = roots.map((r) => skinAt(r));
+    hairSheet(o, grid, us, dark, (c) => skins[c], (c, r) => (0.78 + 0.22 * (r / (nR - 1))) * (0.9 + 0.2 * hash(c, L, 7)) * (1 - 0.06 * (layers - 1 - L)));
+  }
+  // mechas soltas por cima: larguras, comprimentos e torções variadas (quebram a lâmina)
+  const nK = lod === 0 ? 70 : lod === 1 ? 22 : 0;
+  for (let i = 0; i < nK; i++) {
+    const t = Math.min(0.97, (i + hash(i, 3, 3)) / nK);
+    const cz = 0.5 + t * 0.6, cy = 1.49 + t * 0.42;
+    const root = top(0.006, cy - 0.12, cz);
+    const side = 1;
+    const len = (0.16 + 0.1 * Math.sin(t * Math.PI * 0.85)) * hk * (0.7 + hash(i, 1, 1) * 0.55);
+    const out = (0.03 + hash(i, 6, 6) * 0.04) * (shape.heavy ? 1.1 : 1);
+    const sw = (hash(i, 2, 8) - 0.5) * 0.05;
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 5; k++) {
+      const sR = k / 5;
+      pts.push(new THREE.Vector3(side * (0.008 + (0.1 + out) * Math.sin(sR * Math.PI * 0.5)), root.y + 0.03 * Math.sin(sR * Math.PI) - len * sR * 0.96, root.z - 0.03 * sR + sw * sR * sR));
+    }
+    pts[0].copy(root);
+    const w = (0.035 + hash(i, 4, 4) * 0.04) * (shape.heavy ? 1.15 : 1);
     const sk = skinAt(root);
-    hairCard(o, pts, [0.075, 0.085, 0.08, 0.07, 0.05], new THREE.Vector3(0, 0.35, 1).normalize(), dark, () => sk);
+    const tw = new THREE.Vector3(0, 0.3 + (hash(i, 7, 1) - 0.5) * 0.8, 1).normalize();
+    const tone = 0.8 + hash(i, 5, 2) * 0.35;
+    hairCard(o, pts, [w * 0.5, w, w * 1.1, w * 0.95, w * 0.7, w * 0.3], tw, [dark[0] * tone, dark[1] * tone, dark[2] * tone], () => sk, hash(i, 8, 8), 0.2 + hash(i, 3, 9) * 0.15);
   }
   // ---- topete sobre a testa
   {
@@ -500,18 +637,19 @@ function buildHair(P: Prim[], boneIndex: (n: string) => number, coat: Coat, shap
   }
   // ---- cauda: feixe de cartões em leque a partir do sabugo
   const tailPath = (s: number, a: number, spread: number) => {
-    const z = -1.0 - 0.18 * Math.sin(s * Math.PI * 0.55) - 0.02 * s;
-    const y = 1.36 - s * 0.88;
+    const z = -0.86 - 0.28 * Math.sin(s * Math.PI * 0.5) - 0.02 * s;
+    const y = 1.47 - s * 0.98;
     return new THREE.Vector3(Math.sin(a) * spread * (0.3 + s), y, z + Math.cos(a) * spread * 0.5 * s);
   };
-  const nT = lod === 0 ? 9 : 5;
+  const nT = lod === 0 ? 18 : lod === 1 ? 8 : 5;
   for (let i = 0; i < nT; i++) {
-    const a = (i / nT) * Math.PI * 2;
+    const a = (i / nT) * Math.PI * 2 + hash(i, 4, 1) * 0.4;
+    const lenK = 0.86 + hash(i, 2, 9) * 0.18;
     const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 6; k++) pts.push(tailPath(k / 6, a, 0.05));
-    const side = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
-    const ws = [0.07, 0.1, 0.13, 0.15, 0.16, 0.15, 0.1].map((w) => w * (shape.heavy ? 1.2 : 1));
-    hairCard(o, pts, ws, side, dark, (_p, t) => [[boneIndex('tail1'), boneIndex('tail2'), 0, 0], [1 - ss(0.1, 0.35, t), ss(0.1, 0.35, t), 0, 0]]);
+    for (let k = 0; k <= 7; k++) pts.push(tailPath((k / 7) * lenK, a, 0.035 + hash(i, 5, 5) * 0.03));
+    const side = new THREE.Vector3(Math.cos(a + 0.4), 0, -Math.sin(a + 0.4));
+    const ws = [0.08, 0.1, 0.12, 0.13, 0.14, 0.14, 0.12, 0.08].map((w) => w * (shape.heavy ? 1.2 : 1) * (lod === 0 ? 1 : 1.5));
+    hairCard(o, pts, ws, side, dark, (_p, t) => [[boneIndex('tail1'), boneIndex('tail2'), 0, 0], [1 - ss(0.1, 0.35, t), ss(0.1, 0.35, t), 0, 0]], hash(i, 8, 3), 0.45);
   }
   // ---- "feathers" (pelos longos das canelas) no cavalo pesado
   if (shape.heavy) {
@@ -567,9 +705,11 @@ export function buildHorseGeometry(coat: Coat, shape: Shape, lod: number, boneIn
   si.set(skin.si);
   sw.set(skin.sw);
   const lin = new THREE.Color();
+  surf.ao ??= ambientOcclusion(P, surf);
   for (let v = 0; v < nV; v++) {
     const c = coatColor(coat, surf.pos[v * 3], surf.pos[v * 3 + 1], surf.pos[v * 3 + 2], surf.nrm[v * 3], surf.nrm[v * 3 + 1], surf.nrm[v * 3 + 2], shape.heavy);
-    lin.setRGB(Math.min(1, c[0]), Math.min(1, c[1]), Math.min(1, c[2]), THREE.SRGBColorSpace);
+    const a = 0.35 + 0.65 * surf.ao[v];
+    lin.setRGB(Math.min(1, c[0] * a), Math.min(1, c[1] * a), Math.min(1, c[2] * a), THREE.SRGBColorSpace);
     col.set([lin.r, lin.g, lin.b], v * 3);
   }
   pos.set(hair.pos, nV * 3);
@@ -600,4 +740,76 @@ export function buildHorseGeometry(coat: Coat, shape: Shape, lod: number, boneIn
 export function horseField(shape: Shape) {
   const P = anatomy(shape);
   return (x: number, y: number, z: number) => field(P, x, y, z);
+}
+
+/**
+ * Pelo curto no sombreador da pelagem: fios orientados pela direção natural do pelo (para trás e
+ * para baixo no corpo, para baixo nas patas, para o focinho na cabeça), em coordenadas de repouso
+ * (acompanham o esqueleto). Variam cor, relevo (normal) e rugosidade — brilho acetinado de pelo
+ * escovado. Some suavemente quando os fios ficam menores que o pixel (sem cintilar).
+ */
+export const COAT_GLSL_VERT_HEAD = 'varying vec3 vRestP;\nvarying vec3 vRestN;\n';
+export const COAT_GLSL_VERT = 'vRestP = position; vRestN = normal;\n';
+export const COAT_GLSL_FRAG_HEAD = `varying vec3 vRestP;
+varying vec3 vRestN;
+float cHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float cNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(cHash(i), cHash(i + vec3(1, 0, 0)), f.x), mix(cHash(i + vec3(0, 1, 0)), cHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(cHash(i + vec3(0, 0, 1)), cHash(i + vec3(1, 0, 1)), f.x), mix(cHash(i + vec3(0, 1, 1)), cHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+vec3 coatFlow(vec3 p) {
+  vec3 body = normalize(vec3(0.0, -0.3, -1.0));
+  vec3 legs = vec3(0.0, -1.0, 0.0);
+  vec3 neck = normalize(vec3(0.0, -0.75, -0.65));
+  vec3 head = normalize(vec3(0.0, -0.7, 0.7));
+  float leg = smoothstep(0.98, 0.8, p.y) * step(0.3, abs(p.z));
+  float nk = smoothstep(0.55, 0.75, p.z) * smoothstep(1.25, 1.4, p.y);
+  float hd = smoothstep(1.05, 1.12, p.z) * smoothstep(1.4, 1.5, p.y);
+  vec3 f = mix(body, legs, leg);
+  f = mix(f, neck, nk);
+  return normalize(mix(f, head, hd));
+}
+vec3 perturbCoat(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirection) {
+  vec3 vSigmaX = normalize(dFdx(surf_pos));
+  vec3 vSigmaY = normalize(dFdy(surf_pos));
+  vec3 R1 = cross(vSigmaY, surf_norm);
+  vec3 R2 = cross(surf_norm, vSigmaX);
+  float fDet = dot(vSigmaX, R1) * faceDirection;
+  vec3 vGrad = sign(fDet) * (dHdxy.x * R1 + dHdxy.y * R2);
+  return normalize(abs(fDet) * surf_norm - vGrad);
+}
+float coatH; float coatFade;
+`;
+/** cor: fios finos + mechas médias; deve ficar depois de <color_fragment> */
+export const COAT_GLSL_COLOR = `{
+  // base fixa por região com o eixo t = fluxo do pelo: fios = ruído 3D comprimido em t
+  vec3 t = coatFlow(vRestP);
+  vec3 a1 = normalize(cross(t, abs(t.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+  vec3 a2 = cross(t, a1);
+  vec3 q = vec3(dot(vRestP, a1), dot(vRestP, a2), dot(vRestP, t));
+  vec3 fine = q * vec3(420.0, 420.0, 28.0);
+  coatFade = 1.0 - smoothstep(0.5, 1.6, length(fwidth(fine.xy)));
+  float hf = cNoise(fine) * 0.7 + cNoise(fine * vec3(2.3, 2.3, 1.9) + 3.7) * 0.3;
+  vec3 mid = q * vec3(70.0, 70.0, 7.0);
+  float mf = 1.0 - smoothstep(0.5, 1.8, length(fwidth(mid.xy)));
+  float hm = cNoise(mid);
+  coatH = (hf - 0.5) * coatFade + (hm - 0.5) * 0.45 * mf;
+  diffuseColor.rgb *= 1.0 + coatH * 0.3;
+}
+`;
+export const COAT_GLSL_NORMAL = `normal = perturbCoat(-vViewPosition, normal, vec2(dFdx(coatH), dFdy(coatH)) * 0.012, faceDirection);
+`;
+export const COAT_GLSL_ROUGH = `roughnessFactor = clamp(roughnessFactor + coatH * 0.18, 0.3, 1.0);
+`;
+
+/** aplica o pelo curto a um material de pelagem já preparado com patchMaterial */
+export function patchCoatShader(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = replaceChunk(shader.vertexShader, '#include <common>', '#include <common>\n' + COAT_GLSL_VERT_HEAD);
+  shader.vertexShader = replaceChunk(shader.vertexShader, '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + COAT_GLSL_VERT);
+  shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\n' + COAT_GLSL_FRAG_HEAD);
+  shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <color_fragment>', '#include <color_fragment>\n' + COAT_GLSL_COLOR);
+  shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + COAT_GLSL_NORMAL);
+  shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + COAT_GLSL_ROUGH);
 }

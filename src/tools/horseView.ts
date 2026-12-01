@@ -54,9 +54,9 @@ horses.forEach((h, i) => {
 const frames = +(params.get('frames') ?? 30);
 for (let f = 0; f < frames; f++) for (const h of horses) h.update(1 / 30, speed, 0, () => 0);
 const yaw = +(params.get('yaw') ?? 0.5), pitch = +(params.get('pitch') ?? 0.15), dist = +(params.get('dist') ?? (only !== null ? 5 : 11));
-const ty = +(params.get('ty') ?? 1.0);
-camera.position.set(Math.sin(yaw) * dist, ty + Math.sin(pitch) * dist, Math.cos(yaw) * dist);
-camera.lookAt(0, ty, 0);
+const ty = +(params.get('ty') ?? 1.0), tx = +(params.get('tx') ?? 0), tz = +(params.get('tz') ?? 0);
+camera.position.set(tx + Math.sin(yaw) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * dist);
+camera.lookAt(tx, ty, tz);
 renderer.render(scene, camera);
 (window as unknown as { __ready: boolean }).__ready = true;
 renderer.setAnimationLoop(() => {

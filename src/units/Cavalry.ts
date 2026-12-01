@@ -8,7 +8,8 @@ import type { WorldMap } from '../world/WorldMap';
 import { Horse } from '../animals/HorseModel';
 import { patchMaterial } from '../render/Materials';
 import { BALANCE } from '../config/balance';
-import { cloak, greatHelm, lance, plateArmor } from './RiderGear';
+import { cloak, greatHelm, lance } from './RiderGear';
+import { plateShells } from './PlateShell';
 
 export type MountedKind = 'lightCav' | 'heavyCav' | 'horseArcher';
 
@@ -33,7 +34,8 @@ export class Rider extends Soldier {
   private lastDt = 0;
   private lastYaw = 0;
   private fallT = -1;
-  private reins: THREE.LineSegments;
+  private reins: Reins;
+  private plate: ReturnType<typeof plateShells> | null = null;
   /** cavalaria pesada em investida (velocidade alta no choque) */
   get charging() {
     return this.mkind === 'heavyCav' && this.speed > 4.2;
@@ -60,19 +62,16 @@ export class Rider extends Soldier {
     const eq = avatar.equipment;
     if (mkind === 'heavyCav') {
       avatar.attachObject('helmet', greatHelm(eq), 'head');
-      avatar.attachObject('plate', plateArmor(eq), 'chest');
+      this.plate = plateShells(avatar.inst.lods, avatar.rig);
       avatar.attachObject('main', lance(eq), 'twoHandLtoR');
     } else {
       avatar.equip('helmet', 'helmetKettle', 'head');
       avatar.attachObject('cloak', cloak(kingdom, mkind === 'horseArcher'), 'chest');
       if (mkind === 'lightCav') avatar.equip('shield', null, 'leftArm');
     }
-    // rédeas: do freio às mãos
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
-    this.reins = new THREE.LineSegments(g, reinMat());
-    this.reins.frustumCulled = false;
-    horse.root.add(this.reins);
+    // rédeas: correias de couro do freio às mãos
+    this.reins = new Reins();
+    horse.root.add(this.reins.mesh);
   }
 
   get alive() {
@@ -128,25 +127,22 @@ export class Rider extends Soldier {
       const seat = _p.clone().addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(_q), -hipY);
       av.root.position.lerpVectors(seat, ground, k * k);
       av.root.rotation.set(0, this.yaw, 0);
-      this.reins.visible = false;
+      this.reins.mesh.visible = false;
       return;
     }
+    this.plate?.sync();
     av.root.quaternion.copy(_q);
     av.root.position.copy(_p).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(_q), -hipY);
     // rédeas
     const bit = h.bit(new THREE.Vector3());
     const handL = av.inst.bones.get('grip_L'), handR = av.inst.bones.get('grip_R');
-    const pos = this.reins.geometry.getAttribute('position') as THREE.BufferAttribute;
     h.root.updateWorldMatrix(true, false);
     const inv = h.root.matrixWorld.clone().invert();
     const b = bit.applyMatrix4(inv);
     const lh = handL ? handL.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv) : b;
-    const rh = handR && this.mkind !== 'lightCav' && this.mkind !== 'horseArcher' ? handR.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv) : lh;
-    pos.setXYZ(0, b.x + 0.08, b.y, b.z);
-    pos.setXYZ(1, lh.x, lh.y, lh.z);
-    pos.setXYZ(2, b.x - 0.08, b.y, b.z);
-    pos.setXYZ(3, rh.x, rh.y, rh.z);
-    pos.needsUpdate = true;
+    const twoHands = this.mkind === 'heavyCav';
+    const rh = handR && twoHands ? handR.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv) : lh;
+    this.reins.update(b, lh, rh, h.neckTop(new THREE.Vector3()));
   }
 
   dispose() {
@@ -169,8 +165,81 @@ function angDelta(a: number, b: number) {
   while (d < -Math.PI) d += Math.PI * 2;
   return d;
 }
-let RM: THREE.LineBasicMaterial | null = null;
-const reinMat = () => (RM ??= new THREE.LineBasicMaterial({ color: 0x2a1a10 }));
+let RM: THREE.MeshStandardMaterial | null = null;
+const reinMat = () => (RM ??= patchMaterial(new THREE.MeshStandardMaterial({ color: 0x3e2412, roughness: 0.55, side: THREE.DoubleSide }), {}) as THREE.MeshStandardMaterial);
+
+/**
+ * Rédeas: duas correias de couro chatas (2 cm × 4 mm) que saem das argolas do freio, passam junto
+ * ao pescoço e chegam às mãos com uma leve barriga (catenária). Seção em losango achatado para ter
+ * volume visível de qualquer ângulo. Atualizadas a cada quadro no referencial do cavalo.
+ */
+class Reins {
+  static readonly N = 14;
+  readonly mesh: THREE.Mesh;
+  private pos: THREE.BufferAttribute;
+  private nrm: THREE.BufferAttribute;
+  constructor() {
+    const N = Reins.N;
+    const g = new THREE.BufferGeometry();
+    // 2 rédeas × N pontos × 4 vértices da seção
+    this.pos = new THREE.BufferAttribute(new Float32Array(2 * N * 4 * 3), 3);
+    this.nrm = new THREE.BufferAttribute(new Float32Array(2 * N * 4 * 3), 3);
+    g.setAttribute('position', this.pos);
+    g.setAttribute('normal', this.nrm);
+    const idx: number[] = [];
+    for (let r = 0; r < 2; r++)
+      for (let i = 0; i < N - 1; i++)
+        for (let k = 0; k < 4; k++) {
+          const a = (r * N + i) * 4 + k, b = (r * N + i) * 4 + ((k + 1) % 4);
+          idx.push(a, a + 4, b, b, a + 4, b + 4);
+        }
+    g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, reinMat());
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = true;
+  }
+  update(bit: THREE.Vector3, lh: THREE.Vector3, rh: THREE.Vector3, neck: THREE.Vector3) {
+    const N = Reins.N;
+    const p = new THREE.Vector3(), t = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3(), prev = new THREE.Vector3();
+    for (let r = 0; r < 2; r++) {
+      const sd = r === 0 ? 1 : -1;
+      const a = new THREE.Vector3(bit.x + sd * 0.075, bit.y, bit.z);
+      const hand = r === 0 ? lh : rh;
+      const e = hand.clone().add(new THREE.Vector3(sd * 0.02, 0, 0));
+      // ponto de apoio ao lado do pescoço: a rédea acompanha a curva do pescoço
+      const m = new THREE.Vector3(neck.x + sd * 0.11, neck.y + 0.02, neck.z);
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < N; i++) {
+        const u = i / (N - 1);
+        // Bézier quadrática freio → pescoço → mão, com barriga suave
+        const q0 = a.clone().lerp(m, u), q1 = m.clone().lerp(e, u);
+        const c = q0.lerp(q1, u);
+        c.y -= 0.05 * Math.sin(u * Math.PI);
+        pts.push(c);
+      }
+      for (let i = 0; i < N; i++) {
+        p.copy(pts[i]);
+        t.copy(pts[Math.min(N - 1, i + 1)]).sub(pts[Math.max(0, i - 1)]).normalize();
+        // largura na horizontal, perpendicular à correia
+        w.set(-t.z, 0, t.x).normalize();
+        if (w.lengthSq() < 1e-6) w.set(1, 0, 0);
+        up.crossVectors(t, w).normalize();
+        const hw = 0.011, ht = 0.0025;
+        const sec = [w.clone().multiplyScalar(hw), up.clone().multiplyScalar(ht), w.clone().multiplyScalar(-hw), up.clone().multiplyScalar(-ht)];
+        const nr = [w, up, w.clone().negate(), up.clone().negate()];
+        for (let k = 0; k < 4; k++) {
+          const vi = (r * N + i) * 4 + k;
+          prev.copy(p).add(sec[k]);
+          this.pos.setXYZ(vi, prev.x, prev.y, prev.z);
+          const nn = nr[k].clone().add(nr[(k + 1) % 4].clone().multiplyScalar(0.3)).normalize();
+          this.nrm.setXYZ(vi, nn.x, nn.y, nn.z);
+        }
+      }
+    }
+    this.pos.needsUpdate = true;
+    this.nrm.needsUpdate = true;
+  }
+}
 
 /**
  * Cavalaria do reino: criação dos cavaleiros (avatar montado + cavalo), cavalos de transporte no

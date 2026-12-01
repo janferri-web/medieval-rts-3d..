@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { patchMaterial } from '../render/Materials';
 import { BALANCE } from '../config/balance';
-import { buildHorseGeometry, hairTexture, type Coat } from './HorseAnatomy';
+import { buildHorseGeometry, hairTexture, patchCoatShader, type Coat } from './HorseAnatomy';
 
 /**
  * Cavalo procedural com esqueleto, skinning e animação esquelética (etapa 5).
@@ -465,10 +465,10 @@ export interface HorseMats {
 let MATS: HorseMats | null = null;
 export function horseMats(): HorseMats {
   if (MATS) return MATS;
-  const coat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
-  patchMaterial(coat, {});
-  const hair = new THREE.MeshStandardMaterial({ vertexColors: true, map: hairTexture(), alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.75 });
-  patchMaterial(hair, {});
+  const coat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0 });
+  patchMaterial(coat, {}, patchCoatShader, 'coat-v1');
+  const hair = new THREE.MeshStandardMaterial({ vertexColors: true, map: hairTexture(), alphaTest: 0.38, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.6 });
+  patchMaterial(hair, { alphaMipFix: true });
   MATS = {
     coat,
     hair,
@@ -602,6 +602,13 @@ export class Horse {
     const h = this.bones.get('head')!;
     h.updateWorldMatrix(true, false);
     return out.set(0, -0.29, 0.28).applyMatrix4(h.matrixWorld);
+  }
+
+  /** ponto sobre a crista do pescoço, à frente da cernelha (apoio das rédeas) */
+  neckTop(out: THREE.Vector3) {
+    const b = this.bones.get('neck1')!;
+    b.updateWorldMatrix(true, false);
+    return out.set(0, 1.66, 0.78).sub(HORSE_REST_GET('neck1')).applyMatrix4(b.matrixWorld);
   }
 
   private setRot(n: string, x: number, y = 0, z = 0) {

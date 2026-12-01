@@ -44,6 +44,7 @@ Gerados pelo projeto na etapa 5 (tudo procedural, em tempo de execução; nenhum
 | Ícones da interface (SVG desenhados à mão) e miniaturas dos menus (renderizadas dos próprios modelos) | `src/ui/Icons.ts`, `src/ui/Thumbs.ts` |
 | **Revisão:** Igreja, Taverna e nova Universidade (colégio com claustro e observatório) | `src/buildings/BuildingModels.ts` |
 | **Revisão:** cavalo anatômico (campo de distância + Surface Nets, pelagens, crina/cauda/feathers em cartões com textura de pelos gerada em canvas), manta e caparazão com padrões heráldicos próprios (flores-de-lis e leões desenhados em código), sela moldada, crineira e chanfron | `src/animals/HorseAnatomy.ts`, `src/animals/HorseModel.ts` |
+| **Revisão 2:** musculatura e sulcos do cavalo, oclusão por vértice, pelo curto procedural no sombreador, textura de crina/cauda com fios individuais (canvas), armadura de placas gerada da malha MakeHuman CC0 com lâminas no sombreador, capa de lã com sarja e forro, rédeas de couro | `src/animals/HorseAnatomy.ts`, `src/units/PlateShell.ts`, `src/units/RiderGear.ts`, `src/units/Cavalry.ts` |
 | **Revisão:** capa bordada, elmo fechado com penacho, peitoral/espaldares, lança com flâmula | `src/units/RiderGear.ts` |
 | **Revisão:** ilustrações das pesquisas e melhorias (SVG vetorial desenhado em código) | `src/ui/StudyArt.ts` |
 
