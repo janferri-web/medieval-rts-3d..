@@ -72,3 +72,18 @@ erro vertical; tiros altos acertam o cordame em vez do casco).
 - Draw calls em batalha acima de 150 (ver acima).
 - Riachos em encostas muito íngremes podem formar uma "fita" de água inclinada visível de longe.
 - Validação real em Android pendente (FPS, temperatura, memória de GPU, gestos do painel agrícola).
+
+## Ajustes visuais da região andina (lago, páramo verde, lavouras retangulares)
+
+Mesmas condições (navegador emulado, SwiftShader, perfil Média). Comparativos antes/depois em `docs/screenshots/etapa4b/`.
+
+| Vista | Perto | Médio | Longe |
+|---|---|---|---|
+| Pastizal (páramo verde) | 42 / 680k | 47 / 704k | 35 / 451k |
+| Lago andino | 37 / 273k | 44 / 461k | 47 / 576k |
+| Lavouras (4 culturas) | 47–65 | 58–94 | 40–101 |
+| Aldeia (ao longe) | — | — | 141 (antes 151) |
+
+Otimizações: as 3 variedades de ichu numa única malha por forma/LOD (variante escolhida no sombreador),
+sombras só no LOD0 para pedras e troncos, remoção da malha de águas rasas (riachos/bofedais),
+cobertura das lavouras à distância desenhada pelo próprio terreno (sem instâncias extras).
