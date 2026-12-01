@@ -22,4 +22,15 @@ Gerados pelo projeto na etapa 2: `public/characters/*` (personagens), `public/te
 
 Gerados pelo projeto na etapa 3 (tudo procedural, em tempo de execução): navios (`src/naval/ShipBuilder.ts` — cascos lofted com tábuas, castelos, mastros, cordame, velas de lona com emblemas pintados em canvas, canhões, âncoras, lemes, botes), bandeiras das facções, efeitos de fumaça/fogo/poeira/água (`src/fx/SpriteFX.ts`, `src/fx/WaterDecals.ts`) e **sons sintetizados** via WebAudio (`src/fx/Sfx.ts`: canhão, impacto na madeira, pedra, água, flecha, choque de armas). Nenhuma amostra de áudio externa. O arqueiro (`public/characters/archer.*`) segue o mesmo pipeline MakeHuman CC0.
 
+Gerados pelo projeto na etapa 4 (tudo procedural; as fotos de referência enviadas pelo usuário serviram só como referência visual de cor/forma e **não** foram incorporadas ao jogo):
+
+| Asset | Origem |
+|---|---|
+| `public/textures/terrain_{puna,bofedal,path,snow,tilled}_*` (solo de puna, turfa de bofedal, terra batida de caminho, neve/rocha alta, terra lavrada) | `scripts/textures/terrain2.ts` |
+| `public/textures/andes_atlas.webp` (ichu lateral e visto de cima, tola, gramíneas de puna, ciperáceas, flores, folhas e partes das culturas) | `scripts/textures/andes.ts` |
+| Culturas (batata, quinoa, cevada, fava — 7 estágios cada) | `src/farm/CropModels.ts` (geometria em tempo de execução) |
+| Ovelhas (malha lofted com lã deslocada por ruído, 16 ossos, animações assadas em texturas — VAT) | `src/animals/SheepModel.ts` |
+| Cordilheira distante, bofedais, riachos, lagoas, caminhos | `src/render/FarMountains.ts`, `src/render/WetlandWater.ts`, `src/world/MapGenerator.ts` |
+| Ferramentas agrícolas (enxada, foice, cajado, tesoura de tosquia), cestos, sacos, fardos de lã | `src/units/Equipment.ts`, `src/farm/Farmer.ts`, `src/buildings/Castle.ts` |
+
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.

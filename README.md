@@ -1,4 +1,4 @@
-# Medieval RTS 3D — Etapa 3: Guerra naval e invasão
+# Medieval RTS 3D — Etapa 4: Expansão, Andes, agricultura e pastoreio
 
 Jogo de estratégia medieval em tempo real, 3D, para Android (landscape), com versão web durante o desenvolvimento.
 Stack: **Three.js + TypeScript + Vite**, preparado para **Capacitor**.
@@ -6,7 +6,8 @@ Stack: **Three.js + TypeScript + Vite**, preparado para **Capacitor**.
 - **Etapa 1 (aprovada):** mapa natural do Alasca no verão, câmera RTS, desempenho.
 - **Etapa 2 (aprovada):** personagens humanos (trabalhadores, trabalhadoras, espadachins, lanceiros) com rig e animações, ciclo completo de extração e transporte de madeira, ouro, ferro e argila, Castelo Real com área de recebimento, economia e demonstração das animações militares.
 
-- **Etapa 3 (atual):** navegação, três classes de navios de guerra (caravela, nau, galeão), canhões e projéteis visíveis, impactos por superfície, incêndio e afundamento, arqueiros embarcados com flechas incendiárias, transporte de tropas, embarque/desembarque (prancha e bote a remo) e uma simulação completa de invasão naval.
+- **Etapa 3 (aprovada):** navegação, três classes de navios de guerra (caravela, nau, galeão), canhões e projéteis visíveis, impactos por superfície, incêndio e afundamento, arqueiros embarcados com flechas incendiárias, transporte de tropas, embarque/desembarque (prancha e bote a remo) e uma simulação completa de invasão naval.
+- **Etapa 4 (atual, aguardando aprovação):** mapa ampliado para oeste (aldeia maior junto ao lago, floresta de transição com caminhos de terra, pastizal andino com ichu, tola, bofedais, riachos e lagoas, cordilheira ao fundo), agricultura de **batata, quinoa, cevada e fava** com estágios de crescimento e animações agrícolas, **ovelhas** com pastoreio, produção de **comida** e **lã**, e refinamentos da etapa 3.
 
 ## Executar
 
@@ -39,6 +40,19 @@ Painel **⚓ Invasão naval** (canto superior esquerdo, recolhível):
 - Screenshots da simulação em `docs/screenshots/etapa3/`.
 - **Acompanhar navio** — a câmera segue o navio selecionado; **Câmera livre** devolve o controle. Todos os gestos de câmera continuam funcionando.
 
+## Agricultura e pastoreio (etapa 4)
+
+Painel **🌾 Campo e rebanho** (recolhível):
+
+- **Batata / Quinoa / Cevada / Fava** — entra no modo de posicionamento: tocar no terreno mostra uma prévia discreta do campo (contorno orgânico que segue as curvas de nível). O jogo valida declividade, obstáculos (árvores, rochas, caminhos, água, edifícios), área mínima e, para a fava, proximidade de água. **✔ Confirmar** cria o campo; **✖ Cancelar** sai do modo.
+- Com um **trabalhador selecionado**, tocar num campo o designa como agricultor: ele prepara a terra com enxada, planta/semeia, cuida, colhe com a ferramenta própria de cada cultura (sacho, foice, colheita manual) e leva cestos/sacos/feixes até o castelo. A comida só conta após a entrega.
+- Estágios: preparo → plantio → mudas → intermediário → maduro → colheita → pousio → novo ciclo. **Velocidade 1× / 4× / 16×** acelera o crescimento (o fator base fica em `BALANCE.farm.growthScale`).
+- **🐑 Área de pastoreio** — tocar numa área aberta define o pasto do rebanho; um trabalhador selecionado + toque no rebanho o torna **pastor** (guia, reúne, conduz entre áreas e tosquia; a lã é entregue no castelo).
+- **▶ Demonstração** — cria os quatro campos em estágios diferentes, designa agricultores e um pastor.
+- Console (dev): `window.__game.farmDemo()` e `window.__game.simulate(segundos)`.
+
+Screenshots da etapa 4 (13 vistas × 3 zooms) em `docs/screenshots/etapa4/`; desempenho medido em `docs/PERFORMANCE.md`.
+
 ## Controles
 
 | Ação | Toque | PC |
@@ -53,7 +67,7 @@ O zoom é centralizado no ponto do gesto/cursor; a câmera é limitada à área 
 
 ## O que foi implementado
 
-- **Mapa procedural determinístico** (576 × 576 m, área jogável 320 × 320 m): floresta boreal, campo aberto amplo para a futura aldeia, lago irregular com ilha, colinas florestadas na borda.
+- **Mapa procedural determinístico** (1024 × 576 m desde a etapa 4; área jogável = aldeia 320 × 320 m + região andina 410 × 464 m a oeste): floresta boreal, campo aberto amplo para a futura aldeia, lago irregular com ilha, colinas florestadas na borda.
 - **Terreno PBR**: 5 materiais (grama, solo de floresta, granito, cascalho/areia, lama) em *texture arrays*, mistura por altura, normal maps, rugosidade e AO por camada, anti-repetição por amostragem rotacionada, variação macro, margem molhada.
 - **Árvores procedurais** (espruce-branco, espruce-negro, mudas, bétula-de-papel, álamo-tremedor) com 3 LODs, cards de folhagem com normais volumétricas, AO por vértice, translucidez, vento, variação por instância (escala, inclinação, tonalidade).
 - **Vegetação rasteira**: gramíneas, epilóbio (fireweed), tremoço, flores silvestres, samambaias, corniso-anão, arbustos, juncos — com fade por distância.

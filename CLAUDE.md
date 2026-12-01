@@ -7,8 +7,9 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - O desenvolvimento é **progressivo e aprovado por etapas**.
   - Etapa 1 (aprovada): mapa, ambiente, câmera e desempenho.
   - Etapa 2 (aprovada): personagens, animações, extração/transporte de madeira, ouro, ferro e argila, Castelo Real, guerreiros. Preservar tudo o que foi aprovado.
-  - Etapa 3 (atual, aguardando aprovação): navegação, navios de guerra (caravela, nau, galeão), combate naval, bombardeio, arqueiros embarcados, transporte/embarque/desembarque de tropas e simulação de invasão naval (painel de testes temporário).
-- **Não** avançar para outros edifícios, agricultura, pesca, cavalaria, IA de campanha/economia inimiga ou novas regiões sem aprovação explícita.
+  - Etapa 3 (aprovada): navegação, navios de guerra (caravela, nau, galeão), combate naval, bombardeio, arqueiros embarcados, transporte/embarque/desembarque de tropas e simulação de invasão naval (painel de testes temporário).
+  - Etapa 4 (atual, aguardando aprovação): expansão do mapa a oeste (aldeia ampliada, floresta com caminhos, pastizal andino, áreas úmidas, cordilheira), agricultura (batata, quinoa, cevada, fava), ovelhas/pastoreio, comida e lã, refinamentos da etapa 3.
+- **Não** avançar para outros edifícios (nem currais/celeiros), outras culturas além das 4 andinas, outros animais, pesca, cavalaria, IA de campanha/economia inimiga ou novas regiões sem aprovação explícita.
 - Preservar a qualidade do mapa aprovado (vegetação, terreno, lago, iluminação, câmera) — não reconstruí-lo.
 - Não gerar APK sem pedido explícito. Não executar `npx cap add android` sem pedido.
 - Não reutilizar assets proprietários (Age of Empires ou outros). Somente assets próprios/procedurais ou com licença compatível (CC0 etc.), registrando a origem em `docs/ASSETS.md`.
@@ -49,6 +50,18 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - Cenário reproduzível em `naval/Invasion.ts` (fases: aproximação, batalha naval, bombardeio, desembarque, invasão terrestre). O painel `ui/NavalPanel.ts` é temporário (testes).
 - Limites de fumaça/fogo/partículas (`SpriteFX` cap) vêm do perfil de qualidade; detalhes dos navios (cordame, miudezas) somem acima de ~140 m.
 
+## Expansão, Andes e agricultura (diretrizes permanentes, etapa 4)
+- Mundo retangular `MAP.bounds` (x −736…288, z −288…288, 1 m); áreas jogáveis em `PLAY_AREAS` (aldeia + região andina). `WorldMap.isPlayable` e a câmera respeitam a união. Novos sistemas usam `ScalarGrid` retangular (`world/Grid.ts`).
+- Regiões definidas em `MapConfig` (`VILLAGE`, `ANDES`, `CORDILLERA`, `PATHS`, `LAGOONS`, `BOFEDALES`, `STREAMS`). Transições sempre por máscaras contínuas (`andes`, `wet`, `path`, `village`) — nunca linhas retas visíveis.
+- Terreno em chunks de 128 m (`render/Terrain.ts`) com 4 LODs, saias e construção progressiva; material com 10 camadas (2 texture arrays) + `splatB` + textura dinâmica de campos (sulcos procedurais seguindo as curvas de nível).
+- Caminhos: spline com largura variável, leve rebaixo, `pathClear` exclui árvores; `NavGrid` dá desconto de custo nos caminhos. Água rasa (bofedal/riacho) custa mais; profundidade > 0,55 m bloqueia.
+- Cordilheira próxima é terreno real; a distante é `FarMountains` (malha de baixa resolução com o mesmo relevo, `makePunaHeight`). Neve só nos picos mais altos. Nada de cones/pirâmides/paredes.
+- Vegetação andina (`AndesVegetation`): ichu com cards laterais + cúpula vista de cima, tola, gramíneas, ciperáceas, flores, rochas — 3 LODs, sombra só no LOD0. Árvores na puna só isoladas.
+- Agricultura (`src/farm/`): só batata, quinoa, cevada e fava (`CropTypes`), cada uma com modelos próprios por estágio (`CropModels`). Campos (`Field`) têm contorno orgânico ao longo das curvas de nível, sem bases elevadas: a terra lavrada é pintada na textura e cada planta fica na altura real do solo. Validação: declividade, obstáculos, área, água (fava).
+- Agricultores (`Farmer`) e pastor (`Shepherd`) são papéis do `Worker` — mesmas malhas humanas, clipes em `anim/FarmClips.ts`, ferramentas acompanhando as mãos, produção visível até a entrega no castelo (comida e lã).
+- Ovelhas (`src/animals/`): malha procedural com animação assada em textura (VAT) e `InstancedMesh` com 2 LODs; `Herd` simula comportamento coletivo (pastar, andar, correr, descansar, beber, alerta, seguir o pastor) e continua simplificado fora da vista. Nunca primitivas.
+- Balanceamento de crescimento, colheita, lã e reprodução em `BALANCE.farm` / `BALANCE.sheep`.
+
 ## Stack e comandos
 - Three.js (WebGL2) + TypeScript (strict) + Vite. Capacitor configurado em `capacitor.config.ts` (webDir `dist`).
 - `npm run dev` — servidor de desenvolvimento (acessível na rede local, `--host`).
@@ -57,6 +70,7 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
   Parcial: `npx tsx scripts/textures/generate.ts terrain rock` / `foliage` / `bark` / `water` / `noise`.
 - `npm run screenshots -- <url> <pasta> <low|medium|high>` — capturas nos 3 níveis de zoom + log do console (Playwright). `SIM=<s>` avança a simulação antes das capturas.
 - `npx tsx scripts/characters/fetch.ts` — baixa os assets CC0 do MakeHuman para `.cache/` (não versionado).
+- Teste da agricultura/rebanho (dev): `window.__game.farmDemo()`.
 - Teste da invasão (dev): `window.__game.scenario.start()` e `window.__game.simulate(segundos)` no console/Playwright.
 - `npx tsx scripts/characters/build.ts [variante]` — gera `public/characters/*.gltf.json` (glTF com buffers embutidos e quantização KHR_mesh_quantization — servível em qualquer hospedagem; o carregador decodifica o base64 em JS, sem URLs data: nem WebAssembly) e texturas.
 - `npm run artifact` — build + página de publicação web (`dist/artifact.html`).
@@ -73,6 +87,7 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - `units/` — `CharacterAssets`, `Avatar` (malha+mixer+equipamentos+eventos), `Unit`, `Worker`, `Soldier`, `UnitManager`, `WorkContext`, `Equipment`.
 - `buildings/` — `Castle` (Castelo Real + área de recebimento) e `GeoKit` (geometria arquitetônica com UV métrica).
 - `resources/` — `Deposits` (ouro, ferro, argila), `FallingTree` (derrubada e divisão do tronco).
+- `farm/` — `CropTypes`, `CropModels`, `Field`, `FarmSystem`, `Farmer`. `animals/` — `SheepModel`, `SheepRenderer`, `Herd`, `Shepherd`.
 - `game/` — `Economy`, `NavGrid`. `fx/` — `Particles`, `SpriteFX` (fumaça/fogo/água em Points), `WaterDecals` (anéis/espuma/crateras), `Sfx` (sons sintetizados WebAudio). `config/` — `balance`.
 - `naval/` — `ShipTypes`, `ShipBuilder`, `Ship`, `NavalWorld` (projéteis, flechas, esteiras, impactos, colisões), `NavalNav`, `NavalAI`, `Transport` (bote, prancha, desembarque/embarque), `Invasion` (cenário).
 - `combat/` — `Targets` (interface comum: unidades, navios, edifícios), `CombatSystem` (aquisição de alvos, fuga dos trabalhadores).
