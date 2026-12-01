@@ -155,7 +155,9 @@ export class Game {
       // volta ao norte pelo caminho mais curto
       const y = this.rts.yawGoal;
       this.rts.yawGoal = Math.round(y / (Math.PI * 2)) * Math.PI * 2;
+      this.rts.tiltGoal = 0;
     };
+    this.hud.onRotate = (dir) => this.rts.rotateBy((dir * Math.PI) / 4);
     window.addEventListener('resize', () => this.resize());
     this.resize();
 

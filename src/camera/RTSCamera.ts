@@ -33,6 +33,9 @@ export class RTSCamera {
   /** giro horizontal da câmera (rad); 0 = olhando para o norte */
   yaw = 0;
   yawGoal = 0;
+  /** inclinação extra escolhida pelo jogador (graus; negativo = mais rasante) */
+  tilt = 0;
+  tiltGoal = 0;
   zoomGoal = 0.5;
   /** Âncora do zoom animado (coordenadas normalizadas de tela). */
   private anchorNdc: THREE.Vector2 | null = null;
@@ -72,7 +75,8 @@ export class RTSCamera {
   pitchFor(z: number): number {
     const [a, b, c] = this.cfg.pitches;
     const zz = clamp(z, 0, 1);
-    return THREE.MathUtils.degToRad(zz <= 0.5 ? lerp(a, b, zz / 0.5) : lerp(b, c, (zz - 0.5) / 0.5));
+    const base = zz <= 0.5 ? lerp(a, b, zz / 0.5) : lerp(b, c, (zz - 0.5) / 0.5);
+    return THREE.MathUtils.degToRad(clamp(base + this.tilt, 16, 86));
   }
 
   get distance() {
@@ -142,6 +146,12 @@ export class RTSCamera {
     this.zoomGoal = this.zoom;
   }
 
+  /** Inclina a câmera (graus), limitada entre quase rasante e vista de cima. */
+  tiltBy(deg: number, immediate = false) {
+    this.tiltGoal = clamp(this.tiltGoal + deg, -32, 34);
+    if (immediate) this.tilt = this.tiltGoal;
+  }
+
   /** Gira em torno do ponto de foco (animado até `yawGoal`). */
   rotateBy(delta: number) {
     this.yawGoal += delta;
@@ -149,6 +159,7 @@ export class RTSCamera {
 
   update(dt: number, dragging: boolean) {
     if (Math.abs(this.yawGoal - this.yaw) > 1e-4) this.yaw = damp(this.yaw, this.yawGoal, 10, dt);
+    if (Math.abs(this.tiltGoal - this.tilt) > 1e-3) this.tilt = damp(this.tilt, this.tiltGoal, 10, dt);
     // inércia do deslocamento
     if (!dragging && this.velocity.lengthSq() > 1e-4) {
       this.target.x += this.velocity.x * dt;

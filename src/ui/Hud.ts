@@ -10,6 +10,7 @@ export class Hud {
   private acc = 0;
   fps = 0;
   onCompass?: () => void;
+  onRotate?: (dir: 1 | -1) => void;
   private compassEl?: HTMLButtonElement;
   setHeading(yaw: number) {
     if (this.compassEl) (this.compassEl.firstChild as HTMLElement).style.transform = `rotate(${yaw}rad)`;
@@ -48,7 +49,15 @@ export class Hud {
     compass.innerHTML = '<span>N</span>';
     compass.onclick = () => this.onCompass?.();
     this.compassEl = compass;
-    root.appendChild(compass);
+    const rotL = document.createElement('button');
+    rotL.textContent = '⟲';
+    rotL.title = 'Girar para a esquerda';
+    rotL.onclick = () => this.onRotate?.(1);
+    const rotR = document.createElement('button');
+    rotR.textContent = '⟳';
+    rotR.title = 'Girar para a direita';
+    rotR.onclick = () => this.onRotate?.(-1);
+    root.append(rotL, compass, rotR);
 
     if (document.fullscreenEnabled) {
       const fs = document.createElement('button');

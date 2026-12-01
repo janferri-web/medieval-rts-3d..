@@ -24,6 +24,12 @@ export class InputController {
   private pinchStartYaw = 0;
   private rotating = false;
   private rotLastX = 0;
+  private rotLastY = 0;
+  /** gesto de dois dedos: indefinido no início, depois 'tilt' (arrastar junto na vertical) ou 'free' (pinça+giro+mover) */
+  private twoMode: 'undecided' | 'tilt' | 'free' = 'undecided';
+  private twoStart: { x: number; y: number }[] = [];
+  private twoStartMidY = 0;
+  private tiltStart = 0;
   private pinchWorld = new THREE.Vector3();
   private lastMid = new THREE.Vector2();
   private velSamples: { t: number; x: number; z: number }[] = [];
@@ -79,6 +85,10 @@ export class InputController {
     this.pinchStartZoomDist = this.cam.distance;
     this.pinchStartAngle = this.pairAngle();
     this.pinchStartYaw = this.cam.yawGoal;
+    this.twoMode = 'undecided';
+    this.twoStart = [...this.pointers.values()].slice(0, 2).map((p) => ({ x: p.x, y: p.y }));
+    this.twoStartMidY = my;
+    this.tiltStart = this.cam.tiltGoal;
     this.cam.groundPoint(this.ndc(mx, my), this.pinchWorld);
     this.lastMid.set(mx, my);
   }
@@ -95,6 +105,7 @@ export class InputController {
     if (e.pointerType === 'mouse' && (e.button === 2 || e.button === 1)) {
       this.rotating = true;
       this.rotLastX = e.clientX;
+      this.rotLastY = e.clientY;
       return;
     }
     if (this.pointers.size === 1) this.beginSingle(this.pointers.get(e.pointerId)!);
@@ -109,7 +120,9 @@ export class InputController {
     if (this.rotating) {
       this.cam.rotateBy(-(e.clientX - this.rotLastX) * 0.008);
       this.cam.yaw = this.cam.yawGoal;
+      this.cam.tiltBy((e.clientY - this.rotLastY) * 0.25, true);
       this.rotLastX = e.clientX;
+      this.rotLastY = e.clientY;
       this.cam.apply();
       return;
     }
@@ -120,6 +133,25 @@ export class InputController {
       while (this.velSamples.length > 2 && now - this.velSamples[0].t > 100) this.velSamples.shift();
     } else if (this.pointers.size >= 2) {
       const [mx, my, d] = this.midpoint();
+      const ps = [...this.pointers.values()];
+      if (this.twoMode === 'undecided') {
+        const d0 = { x: ps[0].x - this.twoStart[0].x, y: ps[0].y - this.twoStart[0].y };
+        const d1 = { x: ps[1].x - this.twoStart[1].x, y: ps[1].y - this.twoStart[1].y };
+        const m0 = Math.hypot(d0.x, d0.y), m1 = Math.hypot(d1.x, d1.y);
+        if (m0 > 14 && m1 > 14) {
+          const vertical = Math.abs(d0.y) > Math.abs(d0.x) * 1.6 && Math.abs(d1.y) > Math.abs(d1.x) * 1.6 && Math.sign(d0.y) === Math.sign(d1.y);
+          const spread = Math.abs(d - this.pinchStartDist);
+          this.twoMode = vertical && spread < 30 ? 'tilt' : 'free';
+          if (this.twoMode === 'free') this.beginPinch(), (this.twoMode = 'free');
+        } else return;
+      }
+      if (this.twoMode === 'tilt') {
+        // arrastar dois dedos para cima deixa a câmera mais rasante; para baixo, mais de cima
+        this.cam.tiltGoal = this.tiltStart;
+        this.cam.tiltBy((my - this.twoStartMidY) * 0.22, true);
+        this.cam.apply();
+        return;
+      }
       const dist = (this.pinchStartZoomDist * this.pinchStartDist) / Math.max(d, 1);
       this.cam.zoom = clamp(this.cam.zoomForDistance(dist), -0.08, 1.08);
       // girar com dois dedos (torção)
