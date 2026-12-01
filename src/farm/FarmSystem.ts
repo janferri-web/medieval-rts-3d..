@@ -139,7 +139,7 @@ export class FarmSystem {
         if (wx < 0 || wz < 0 || wx >= SX || wz >= W.sizeZ) continue;
         const ti = (wz * SX + wx) * 4;
         // solo lavrado só onde há fileiras (+ ~0,5 m): sem faixa nua em volta do plantio
-        T[ti] = half(Math.min(1, Math.max(0, (f.mask[k] - 0.28) / 0.4)) * f.tilled[k]);
+        T[ti] = half(Math.min(1, Math.max(0, (f.mask[k] - 0.4) / 0.32)) * f.tilled[k]);
         if (!tilledOnly) T[ti + 1] = half(f.u[k]);
       }
     this.markDirty(f.x0 + rx0, f.z0 + rz0, f.x0 + rx1, f.z0 + rz1);
@@ -197,7 +197,7 @@ export class FarmSystem {
           if (wx < 0 || wz < 0 || wx >= SX || wz >= W.sizeZ) continue;
           const k = (j * cw + i) * 4, t = (wz * SX + wx) * 4, a = buf[k + 3];
           // a cobertura acompanha a terra lavrada (sem contornos duros fora do campo)
-          const m = Math.min(1, Math.max(0, (f.mask[j * cw + i] - 0.28) / 0.4));
+          const m = Math.min(1, Math.max(0, (f.mask[j * cw + i] - 0.4) / 0.32));
           C[t] = a > 0 ? Math.round(Math.min(1, buf[k] / a) * 255) : 0;
           C[t + 1] = a > 0 ? Math.round(Math.min(1, buf[k + 1] / a) * 255) : 0;
           C[t + 2] = a > 0 ? Math.round(Math.min(1, buf[k + 2] / a) * 255) : 0;
@@ -433,7 +433,8 @@ export class FarmSystem {
       for (let x = r.x0; x <= r.x1 && out.length < n; x += 9) {
         if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 34)) continue;
         const f = new Field(CROPS.barley, x, z, this.world, this.nav, tmp);
-        if (!f.valid || f.area < 200) continue;
+        // lotes inteiros (sem recortes de pedras, água ou caminhos), como blocos de lavoura bem demarcados
+        if (!f.valid || f.area < 200 || f.area < f.idealArea * 0.97) continue;
         out.push({ x, z });
         tmp.push(f);
       }

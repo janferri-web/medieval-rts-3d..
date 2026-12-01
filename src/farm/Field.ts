@@ -67,6 +67,8 @@ export class Field {
   valid = true;
   reasons: string[] = [];
   area = 0;
+  /** área do lote sem recortes (m²) */
+  idealArea = 0;
   /** quem trabalha aqui */
   workers = new Set<number>();
   harvestedFood = 0;
@@ -157,6 +159,7 @@ export class Field {
         this.mask[k] = Math.min(tmp[k], mn + 0.45);
       }
     this.area = good;
+    this.idealArea = ideal;
     const meanSlope = good ? slopeSum / good : 1;
     if (good < ideal * 0.6) {
       this.valid = false;
