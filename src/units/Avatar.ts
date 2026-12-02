@@ -20,7 +20,8 @@ type Grip =
   | 'shoulder' // carga sobre o ombro direito
   | 'basket' // recipiente entre as duas mãos
   | 'head' // elmo
-  | 'chest' // capa, peitoral (osso do peito)
+  | 'chest' // peitoral (osso do peito)
+  | 'cloak' // capa: presa ao peito, mas pende pela gravidade (só parte da inclinação do tronco)
   | 'hip'; // na cintura
 
 const rigCache = new Map<string, { rig: RigInfo; clips: Map<string, THREE.AnimationClip> }>();
@@ -245,11 +246,17 @@ export class Avatar {
         const side = l.clone().sub(r);
         obj.rotation.set(0, Math.atan2(-side.z, side.x), 0);
       } else {
-        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.bone('hand_L') : grip === 'back' ? this.bone('back') : grip === 'shoulder' ? this.bone('carryShoulder') : grip === 'head' ? this.bone('head') : grip === 'chest' ? this.bone('chest') : this.bone('hipLeft');
+        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.bone('hand_L') : grip === 'back' ? this.bone('back') : grip === 'shoulder' ? this.bone('carryShoulder') : grip === 'head' ? this.bone('head') : grip === 'chest' || grip === 'cloak' ? this.bone('chest') : this.bone('hipLeft');
         bone.matrixWorld.decompose(obj.position, _q, _c);
         obj.position.applyMatrix4(_inv);
         const rootQ = new THREE.Quaternion().setFromRotationMatrix(_inv);
         obj.quaternion.copy(rootQ.multiply(_q)).multiply(gripOffset(grip, this.rig));
+        if (grip === 'cloak') {
+          // mantém o rumo do tronco, mas só 35% da inclinação/rolagem: o pano continua caindo
+          const f = _a.set(0, 0, 1).applyQuaternion(obj.quaternion);
+          const upright = _q.setFromAxisAngle(_b.set(0, 1, 0), Math.atan2(f.x, f.z));
+          obj.quaternion.copy(upright.slerp(obj.quaternion, 0.35));
+        }
         if (grip === 'shoulder') obj.position.add(new THREE.Vector3(0, 0.07, -0.02));
         if (grip === 'head') obj.position.add(new THREE.Vector3(0, 0.112 * (this.rig.height / 1.94), 0.012).applyQuaternion(obj.quaternion));
         if (grip === 'leftArm') {
@@ -285,7 +292,7 @@ function gripOffset(grip: Grip, rig: RigInfo): THREE.Quaternion {
     const z = h.n.clone().negate();
     const y = new THREE.Vector3().crossVectors(h.f, z).normalize();
     basis.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z);
-  } else if (grip === 'head' || grip === 'chest') {
+  } else if (grip === 'head' || grip === 'chest' || grip === 'cloak') {
     basis.identity();
   } else if (grip === 'shoulder') {
     // toras (ao longo de X na geometria) apontando para frente, levemente inclinadas

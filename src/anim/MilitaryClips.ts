@@ -5,14 +5,14 @@ const TAU = Math.PI * 2;
 const ANKLE = 0.075;
 const sin = Math.sin;
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const nrm = (a: V3): V3 => {
+export const nrm = (a: V3): V3 => {
   const l = Math.hypot(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const lerpV = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const lerpV = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** Mão direita segurando a espada: lâmina em `blade`, fio voltado para `edge`. */
-function swordArm(hand: V3, blade: V3, edge: V3, pole: V3 = [-0.8, -0.6, -0.3]): ArmPose {
+export function swordArm(hand: V3, blade: V3, edge: V3, pole: V3 = [-0.8, -0.6, -0.3]): ArmPose {
   const B = nrm(blade);
   let E = nrm(edge);
   const d = E[0] * B[0] + E[1] * B[1] + E[2] * B[2];

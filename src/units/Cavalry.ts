@@ -33,6 +33,7 @@ export class Rider extends Soldier {
   readonly horse: Horse;
   private lastDt = 0;
   private lastYaw = 0;
+  private trampleCd = 0;
   private fallT = -1;
   private reins: Reins;
   private plate: ReturnType<typeof plateShells> | null = null;
@@ -66,7 +67,7 @@ export class Rider extends Soldier {
       avatar.attachObject('main', lance(eq), 'twoHandLtoR');
     } else {
       avatar.equip('helmet', 'helmetKettle', 'head');
-      avatar.attachObject('cloak', cloak(kingdom, mkind === 'horseArcher'), 'chest');
+      avatar.attachObject('cloak', cloak(kingdom, mkind === 'horseArcher'), 'cloak');
       if (mkind === 'lightCav') avatar.equip('shield', null, 'leftArm');
     }
     // rédeas: correias de couro do freio às mãos
@@ -89,14 +90,46 @@ export class Rider extends Soldier {
   update(dt: number) {
     this.lastDt = dt;
     // arqueiro montado: dispara em movimento quando há alvo ao alcance
+    // atira para o lado em que o alvo está — à frente, aos lados ou para trás (tiro parto)
     if (this.mkind === 'horseArcher' && this.ai && this.moving && this.combat && !this.dead) {
       const t = this.combat.nearestEnemy(this, MOUNTED.horseArcher.reach);
       if (t) {
         this.target = t;
-        if (this.action !== 'arShoot') this.playAction('arShoot', undefined, 0.25);
-      } else if (this.action === 'arShoot') this.action = null;
+        const tp = t.aimPoint(_v);
+        const rel = angDelta(Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z), this.yaw);
+        const clip = Math.abs(rel) < 0.6 ? 'arShoot' : Math.abs(rel) > 2.1 ? 'arShootB' : rel > 0 ? 'arShootL' : 'arShootR';
+        if (!this.action?.startsWith('arShoot')) this.playAction(clip, () => (this.action = null), 0.25);
+      } else if (this.action?.startsWith('arShoot')) this.action = null;
+    }
+    // carga: a cavalaria de choque atropela quem está à frente (dano pesado, sem defesa)
+    this.trampleCd -= dt;
+    if (this.mkind !== 'horseArcher' && this.combat && !this.dead && this.speed > 4.2 && this.trampleCd <= 0) {
+      const t = this.combat.nearestEnemy(this, 2.4);
+      if (t && t.alive && t.targetKind === 'unit') {
+        const tp = t.aimPoint(_v);
+        const rel = angDelta(Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z), this.yaw);
+        if (Math.abs(rel) < 0.7) {
+          this.trampleCd = 0.7;
+          t.hit(MOUNTED[this.mkind].dmg * (this.mkind === 'heavyCav' ? 1.6 : 1.1), this.pos, { heavy: true });
+          this.combat.sfx.clash(this.pos.x, this.pos.z);
+          if (this.mkind === 'heavyCav' && Math.random() < 0.35) this.horse.react('rear');
+        }
+      }
     }
     super.update(dt);
+  }
+
+  /** golpe recebido: o cavalo recua (ou empina com golpes fortes) e o cavaleiro sente o tranco */
+  hit(damage: number, from: THREE.Vector3, opts: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean } = {}) {
+    super.hit(damage, from, opts);
+    if (this.dead) return;
+    this.horse.react(damage > 22 || (opts.heavy && Math.random() < 0.5) || (this.speed < 0.5 && Math.random() < 0.12) ? 'rear' : 'flinch');
+  }
+
+  playAction(name: string, then?: () => void, fade = 0.25, timeScale = 1) {
+    super.playAction(name, then, fade, timeScale);
+    // o cavalo acompanha o golpe por cima da cavalaria ligeira (às vezes empina parado)
+    if (name === 'swAttackV' && this.speed < 0.5 && Math.random() < 0.25) this.horse.react('rear');
   }
 
   die() {
@@ -350,7 +383,11 @@ export class CavalrySystem {
   }
 
   /** modelo para a miniatura do menu */
-  thumbObject(kind: MountedKind | 'packHorse'): THREE.Object3D {
+  /**
+   * Miniatura (e quadros de pré-visualização): `pose` posiciona o cavaleiro num instante de um clipe
+   * e pode fazer o cavalo reagir/andar.
+   */
+  thumbObject(kind: MountedKind | 'packHorse', pose?: { clip: string; t: number; react?: 'rear' | 'flinch'; reactT?: number; speed?: number }): THREE.Object3D {
     const grp = new THREE.Group();
     if (kind === 'packHorse') {
       const h = new Horse(1, { blanket: new THREE.Color('#7a6a52'), pack: true });
@@ -368,9 +405,22 @@ export class CavalrySystem {
     const r = new Rider(kind, av, this.g.nav, flat, horse, this.kingdomColor());
     grp.add(horse.root, av.root);
     r.place(0, 0, 0);
-    av.play(`${r.prefix}Idle`, { fade: 0 });
-    av.update(0.3, 5);
-    (r as unknown as { syncAvatar(): void }).syncAvatar();
+    av.play(pose?.clip ?? `${r.prefix}Idle`, { fade: 0 });
+    const sync = () => (r as unknown as { syncAvatar(): void }).syncAvatar();
+    const priv = r as unknown as { lastDt: number; speed: number };
+    if (pose) {
+      // avança o cavalo (marcha/reação) e o clipe até o instante pedido
+      if (pose.react) horse.react(pose.react);
+      const steps = Math.max(1, Math.round((pose.reactT ?? pose.t) / (1 / 30)));
+      for (let i = 0; i < steps; i++) {
+        priv.lastDt = 1 / 30;
+        priv.speed = pose.speed ?? 0;
+        horse.update(1 / 30, pose.speed ?? 0, 0, () => 0);
+      }
+      priv.lastDt = 0;
+      av.update(pose.t, 5);
+    } else av.update(0.3, 5);
+    sync();
     av.update(0.01, 5);
     return grp;
   }

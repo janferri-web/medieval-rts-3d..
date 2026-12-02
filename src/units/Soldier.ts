@@ -178,7 +178,7 @@ export class Soldier extends Unit {
   private onAnim(n: string, c: string) {
     if (c === 'swDraw' && n === 'draw') this.avatar.equip('main', 'sword', 'rightFist');
     if (this.dead) return;
-    if (c === 'arShoot') {
+    if (c.startsWith('arShoot')) {
       if (n === 'nock') {
         this.avatar.nocked = true;
         this.avatar.fireArrow = this.fireArrows;
@@ -225,7 +225,7 @@ export class Soldier extends Unit {
     const t = this.target;
     if (!t) {
       this.faceOverride = null;
-      if (this.action === 'arShoot') this.action = null;
+      if (this.action?.startsWith('arShoot')) this.action = null;
       if (this.march && !this.moving && !this.carrier) {
         if (this.pos.distanceTo(this.march) > 6) this.moveTo(this.march.x, this.march.z, undefined, { clip: `${this.prefix}Walk`, speed: this.walkSpeed });
         else this.march = null;
@@ -245,10 +245,10 @@ export class Soldier extends Unit {
         // a bordo: só arqueiros/ataques à distância; quem não alcança espera
         this.faceOverride = null;
         if (this.kind !== 'archer') this.target = null;
-        else if (this.action === 'arShoot') this.action = null;
+        else if (this.action?.startsWith('arShoot')) this.action = null;
         return;
       }
-      if (this.action === 'arShoot') this.action = null;
+      if (this.action?.startsWith('arShoot')) this.action = null;
       if (!this.moving || this.repath <= 0) {
         this.repath = 1.2;
         const run = d > 10;

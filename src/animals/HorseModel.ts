@@ -485,6 +485,8 @@ export function horseMats(): HorseMats {
 const geoCache = new Map<string, THREE.BufferGeometry>();
 const boneIndex = (n: string) => BI.get(n) ?? 0;
 
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
 // ------------------------------------------------------------------ marchas
 type Gait = { duty: number; stride: number; offs: [number, number, number, number]; lift: number; bob: number; pitch: number; nod: number };
 // ordem das patas: fl, fr, hl, hr — fase de pouso de cada uma no ciclo
@@ -524,6 +526,20 @@ export class Horse {
   private lean = 0;
   dead = false;
   deathT = 0;
+  /** reação em curso: recuo ao ser atingido ou empinar (combate, choque da carga) */
+  private reactKind: 'flinch' | 'rear' | null = null;
+  private reactT = 0;
+  private bodyZ0 = NaN;
+  /** dispara uma reação; empinar não é interrompido por um recuo */
+  react(kind: 'flinch' | 'rear') {
+    if (this.dead) return;
+    if (this.reactKind === 'rear' && this.reactT < 1.9 && kind === 'flinch') return;
+    this.reactKind = kind;
+    this.reactT = 0;
+  }
+  get rearing() {
+    return this.reactKind === 'rear';
+  }
   /** ponto da sela no espaço do osso do peito (cavaleiro) */
   readonly saddleLocal = new THREE.Vector3(0, 0.2, -0.42);
   private restQ = new Map<string, THREE.Quaternion>();
@@ -695,20 +711,36 @@ export class Horse {
     this.phase = (this.phase + f * dt) % 1;
     const ph = this.phase;
     const move = Math.min(1, speed / 0.6);
+    // ---- reações: empinar (≈ 2 s: sobe sobre os posteriores, patas da frente dobradas, escarvando)
+    // e recuo (0,6 s: encolhe, joga a cabeça para cima e para o lado)
+    let rear = 0, flinch = 0;
+    if (this.reactKind) {
+      this.reactT += dt;
+      if (this.reactKind === 'rear') {
+        const t = this.reactT;
+        rear = t < 0.55 ? smooth(t / 0.55) : t < 1.35 ? 1 : t < 2.0 ? 1 - smooth((t - 1.35) / 0.65) : 0;
+        if (t >= 2.0) this.reactKind = null;
+      } else {
+        flinch = Math.sin(Math.min(1, this.reactT / 0.6) * Math.PI);
+        if (this.reactT >= 0.6) this.reactKind = null;
+      }
+    }
     // ---- tronco: balanço vertical, arfagem e inclinação nas curvas
     const body = this.bones.get('body')!;
+    if (Number.isNaN(this.bodyZ0)) this.bodyZ0 = body.position.z;
     const cyc = Math.PI * 2 * ph;
     const beats = this.gaitK < 0.5 ? 2 : this.gaitK < 1.5 ? 2 : 1;
     const bob = -g.bob * move * Math.cos(cyc * beats) - (this.gaitK > 1.5 ? 0.04 * move : 0);
     const breath = Math.sin(this.t * 1.6) * 0.004;
-    body.position.y = 1.18 + bob + breath;
+    body.position.y = 1.18 + bob + breath + 0.16 * rear - 0.03 * flinch;
+    body.position.z = this.bodyZ0 - 0.3 * rear;
     const pitch = (g.pitch * move * Math.sin(cyc) * Math.PI) / 180;
     this.lean += (THREE.MathUtils.clamp(-yawRate * speed * 0.05, -0.18, 0.18) - this.lean) * Math.min(1, dt * 4);
     // declive: o tronco acompanha a inclinação do terreno entre patas dianteiras e traseiras
     this.root.updateWorldMatrix(true, false);
     const fw = _v.set(0, 0, 0.66).applyMatrix4(this.root.matrixWorld), bw = _v2.set(0, 0, -0.68).applyMatrix4(this.root.matrixWorld);
     const slope = Math.atan2(ground(fw.x, fw.z) - ground(bw.x, bw.z), 1.34);
-    this.setRot('body', -slope + pitch, 0, this.lean);
+    this.setRot('body', -slope + pitch - 0.68 * rear, 0, this.lean + 0.07 * flinch);
     // ---- patas
     const pres = ['fl', 'fr', 'hl', 'hr'] as const;
     pres.forEach((pre, i) => {
@@ -732,6 +764,15 @@ export class Horse {
       } else if (mode === 'rear') {
         flex = 0;
       }
+      if (rear > 0) {
+        if (pre[0] === 'f') {
+          // patas da frente no ar, dobradas, escarvando alternadamente
+          const paw = Math.sin(this.reactT * 9 + (pre === 'fl' ? 0 : Math.PI)) * 0.5 + 0.5;
+          target.y += rear * (0.62 + 0.12 * paw);
+          target.z += rear * (0.02 + 0.1 * paw);
+          flex = Math.max(flex, rear * (1.0 + 0.4 * paw));
+        } else target.z += 0.12 * rear; // posteriores entram sob o corpo
+      }
       // altura do chão sob o casco (declives)
       const wp = target.clone().applyMatrix4(this.root.matrixWorld);
       target.y += ground(wp.x, wp.z) - this.root.position.y / S;
@@ -747,15 +788,18 @@ export class Horse {
     } else this.graze = 0;
     const gz = (this._gz += (this.graze - this._gz) * Math.min(1, dt * 1.2));
     const nod = (g.nod * move * Math.sin(cyc * (this.gaitK > 1.5 ? 1 : 2) + 0.6) * Math.PI) / 180;
-    this.setRot('neck1', nod * 0.5 - gz * 0.55 + (this.gaitK > 1.5 ? -0.12 * move : 0), Math.sin(this.t * 0.3) * 0.04 * (1 - move));
-    this.setRot('neck2', nod * 0.6 - gz * 0.45);
-    this.setRot('head', -nod * 0.4 + gz * 0.65 + Math.sin(this.t * 2.3) * 0.02);
-    this.setRot('earL', Math.sin(this.t * 0.9) * 0.15, 0, 0.1 + Math.sin(this.t * 0.37) * 0.15);
-    this.setRot('earR', Math.sin(this.t * 1.1 + 1) * 0.15, 0, -0.1 - Math.sin(this.t * 0.41) * 0.15);
+    const toss = Math.sin(this.reactT * 7) * 0.12 * rear;
+    this.setRot('neck1', nod * 0.5 - gz * 0.55 + (this.gaitK > 1.5 ? -0.12 * move : 0) + 0.25 * rear - 0.3 * flinch, Math.sin(this.t * 0.3) * 0.04 * (1 - move) + 0.3 * flinch + toss);
+    this.setRot('neck2', nod * 0.6 - gz * 0.45 + 0.15 * rear - 0.2 * flinch);
+    this.setRot('head', -nod * 0.4 + gz * 0.65 + Math.sin(this.t * 2.3) * 0.02 - 0.35 * rear - 0.3 * flinch);
+    // orelhas para trás quando assustado
+    const pin = Math.max(rear, flinch);
+    this.setRot('earL', Math.sin(this.t * 0.9) * 0.15 * (1 - pin) - 0.9 * pin, 0, 0.1 + Math.sin(this.t * 0.37) * 0.15);
+    this.setRot('earR', Math.sin(this.t * 1.1 + 1) * 0.15 * (1 - pin) - 0.9 * pin, 0, -0.1 - Math.sin(this.t * 0.41) * 0.15);
     // ---- cauda: espanta moscas parado, ergue-se no galope
     this.tailSwish += dt * (moving ? 2 : 1.3);
     const sw = moving ? 0.1 : 0.32 * Math.max(0, Math.sin(this.tailSwish * 0.7)) ;
-    this.setRot('tail1', -0.25 * Math.max(0, this.gaitK - 1) * move, Math.sin(this.tailSwish * 2.6) * sw);
+    this.setRot('tail1', -0.25 * Math.max(0, this.gaitK - 1) * move + 0.5 * rear, Math.sin(this.tailSwish * 2.6) * sw);
     this.setRot('tail2', 0.15 * move, Math.sin(this.tailSwish * 2.6 - 0.8) * sw * 1.4);
     this.setRot('chest', 0);
     this.setRot('hips', 0);
