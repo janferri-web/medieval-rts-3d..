@@ -38,6 +38,7 @@ type Mode =
   | { kind: 'field'; crop: CropId; x: number; z: number; placed: boolean; ok: boolean }
   | { kind: 'expand'; f: Field; n: Field; ok: boolean }
   | { kind: 'pasture'; h: Herd; ok: boolean }
+  | { kind: 'herd'; x: number; z: number; placed: boolean; ok: boolean }
   | null;
 
 type Sel =
@@ -187,9 +188,12 @@ export class KingdomController {
     st.setRole(new StevedoreRole(st, port, this.trader, this.economy, g.fx));
     st.staff = true;
     this.stevedore = st;
-    // rebanho de ovelhas pastando nos campos andinos (sem pastor no início)
-    const pas = g.farm.findSites(1, { x0: -400, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
-    g.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 9);
+    // o rebanho não vem pronto: o jogador escolhe onde formar a pastagem (Cultivos → Rebanho).
+    // No modo de teste a aldeia de demonstração já traz um rebanho nos campos andinos.
+    if (SANDBOX) {
+      const pas = g.farm.findSites(1, { x0: -400, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
+      g.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 9);
+    }
     this.recruit = new RecruitSystem(this);
     g.combat.buildings = this.buildings.buildings;
     if (SANDBOX) this.setupSandbox();
@@ -688,6 +692,13 @@ export class KingdomController {
   private modeTap(p: THREE.Vector3) {
     const m = this.mode!;
     if (m.kind === 'expand' || m.kind === 'pasture') return;
+    if (m.kind === 'herd') {
+      m.x = p.x;
+      m.z = p.z;
+      m.placed = true;
+      this.updateHerdPreview();
+      return;
+    }
     if (m.kind === 'build') {
       m.x = p.x;
       m.z = p.z;
@@ -750,6 +761,21 @@ export class KingdomController {
       }
       this.toasts.say(`${m.f.crop.name}: lavoura ampliada (nível ${m.f.level + 1})`, 'expand');
       this.cancelMode();
+      return;
+    }
+    if (m.kind === 'herd') {
+      const F = BALANCE.sheep.found;
+      const cost = this.herdCost();
+      if (!this.economy.spend(cost)) return this.toasts.say('Recursos insuficientes', 'coins');
+      // pastagem criada vazia; as ovelhas chegam caminhando pela trilha da serra
+      const h = this.g.addHerd(new THREE.Vector3(m.x, 0, m.z), 0);
+      h.mods = { breed: this.kingdom.breedMul, graze: this.kingdom.grazeMul, health: this.kingdom.healthBonus, wool: this.kingdom.woolMul, animal: this.kingdom.animalMul };
+      h.arrive(F.count);
+      this.mode = null;
+      this.placeBar.hide();
+      if (this.pastureMesh) this.pastureMesh.visible = false;
+      this.toasts.say(`Rebanho formado: ${F.count} ovelhas a caminho`, 'herd');
+      this.openHerd(h);
       return;
     }
     if (m.kind === 'pasture') {
@@ -988,7 +1014,56 @@ export class KingdomController {
         fn: () => this.beginField(c),
       }));
     }
+    // rebanho: o jogador escolhe o local da pastagem
+    const F = BALANCE.sheep.found;
+    const nh = this.g.herds.length;
+    const hc = this.herdCost();
+    const full = nh >= F.maxHerds;
+    const art = 'data:image/svg+xml;utf8,' + encodeURIComponent(herdArt(3));
+    grid.appendChild(card(art, 'Rebanho', `${full ? '<span class="cost">máximo</span>' : Object.keys(hc).length ? costHtml(hc, this.economy) : '<span class="cost ok">gratuito</span>'}<span class="cost">${icon('herd')}${F.count}</span>${nh ? `<span class="cost">${icon('pasture')}${nh}</span>` : ''}`, {
+      label: 'Posicionar',
+      disabled: full || !this.economy.canAfford(hc),
+      fn: () => this.beginHerd(),
+    }));
     body.appendChild(grid);
+  }
+
+  /** custo de um rebanho novo (o primeiro é gratuito) */
+  herdCost(): Cost {
+    const F = BALANCE.sheep.found;
+    return (F.firstFree && this.g.herds.length === 0 ? {} : F.cost) as Cost;
+  }
+
+  /** Posicionar um rebanho novo: tocar no mapa mostra a pastagem (qualidade do capim) com confirmar/cancelar. */
+  beginHerd() {
+    this.sheet.close();
+    this.bubble.hide();
+    const t = this.g.rts.target;
+    this.mode = { kind: 'herd', x: t.x, z: t.z, placed: false, ok: false };
+    this.placeBar.show(false);
+    this.modeTap(new THREE.Vector3(t.x, 0, t.z));
+  }
+
+  private updateHerdPreview() {
+    const m = this.mode;
+    if (!m || m.kind !== 'herd') return;
+    const S = BALANCE.sheep, F = S.found;
+    const R = S.levels[0].radius;
+    const g = this.g;
+    // lavouras, edifícios, árvores e água ficam fora da pastagem
+    const blocked = (x: number, z: number) => g.farm.fieldAt(x, z) !== null || !g.nav.isFree(x, z);
+    const sv = Herd.surveyAt(g.world, blocked, m.x, m.z, R);
+    const near = g.herds.find((h) => Math.hypot(h.pasture.x - m.x, h.pasture.z - m.z) < h.radius + R + F.gap);
+    const cost = this.herdCost();
+    const afford = this.economy.canAfford(cost);
+    const inMap = g.world.isPlayable(m.x, m.z);
+    const center = Herd.okAt(g.world, blocked, m.x, m.z);
+    const valid = inMap && center && sv.okFrac >= 0.6 && !near;
+    m.ok = valid && afford && g.herds.length < F.maxHerds;
+    this.showPastureMesh(m.x, m.z, R, 0, blocked);
+    this.ring(new THREE.Vector3(m.x, g.world.heightAt(m.x, m.z), m.z), R);
+    const why = !inMap ? 'fora da área jogável' : near ? 'muito perto de outro rebanho' : !center || sv.okFrac < 0.6 ? 'pouco pasto (água, lavoura, rochas ou encosta)' : !afford ? 'recursos insuficientes' : '';
+    this.placeBar.setInfo(`${icon('herd')} <b>${F.count}</b> · ${icon('pasture')}<b>${Math.round(Math.min(1, sv.grass / 0.8) * 100)}%</b> · ${icon('expand')}${R * 2} m ${why ? `<span class="bad">${why}</span>` : ''}`, m.ok);
   }
 
   beginField(c: CropId) {
@@ -1229,6 +1304,15 @@ export class KingdomController {
     const valid = sv.okFrac >= 0.55;
     const ok = valid && afford;
     this.mode = { kind: 'pasture', h, ok };
+    this.showPastureMesh(h.pasture.x, h.pasture.z, R, h.radius - 1, (x, z) => !h.ok(x, z));
+    this.ring(h.pasture, R);
+    this.placeBar.show(false);
+    const why = !valid ? 'pouco pasto (água, rochas ou encosta)' : !afford ? 'recursos insuficientes' : '';
+    this.placeBar.setInfo(`${icon('pasture')} <b>Nv ${h.level + 2}</b> ${icon('herd')}${S.levels[h.level + 1].sheep} · ${icon('worker')}${S.levels[h.level + 1].shepherds} · <b>${Math.round(Math.min(1, sv.grass / 0.8) * 100)}%</b> ${why ? `<span class="bad">${why}</span>` : ''}`, ok);
+  }
+
+  /** malha de pré-visualização da pastagem (disco ou anel): verde = capim bom → amarelo → vermelho = inaproveitável */
+  private showPastureMesh(cx: number, cz: number, R: number, inner: number, bad: (x: number, z: number) => boolean) {
     // malha de pré-visualização: só o anel novo, verde (capim bom) → amarelo → vermelho (inaproveitável)
     const pos: number[] = [], col: number[] = [];
     const W = this.g.world;
@@ -1236,10 +1320,10 @@ export class KingdomController {
     for (let z = -R; z <= R; z += step)
       for (let x = -R; x <= R; x += step) {
         const d = Math.hypot(x, z);
-        if (d > R || d < h.radius - 1) continue;
-        const wx = h.pasture.x + x, wz = h.pasture.z + z;
-        const good = h.ok(wx, wz);
-        const g = good ? h.grass(wx, wz) : 0;
+        if (d > R || d < inner) continue;
+        const wx = cx + x, wz = cz + z;
+        const good = !bad(wx, wz) && Herd.okAt(W, null, wx, wz);
+        const g = good ? Herd.grassAt(W, wx, wz) : 0;
         const c = !good ? [0.6, 0.15, 0.1] : g > 0.6 ? [0.45, 0.8, 0.3] : g > 0.35 ? [0.85, 0.75, 0.3] : [0.85, 0.45, 0.25];
         const k = d > R - step ? 0.55 : 0.85;
         const y = (a: number, b: number) => W.heightAt(a, b) + 0.08;
@@ -1260,10 +1344,6 @@ export class KingdomController {
       this.pastureMesh.geometry = geo;
     }
     this.pastureMesh.visible = true;
-    this.ring(h.pasture, R);
-    this.placeBar.show(false);
-    const why = !valid ? 'pouco pasto (água, rochas ou encosta)' : !afford ? 'recursos insuficientes' : '';
-    this.placeBar.setInfo(`${icon('pasture')} <b>Nv ${h.level + 2}</b> ${icon('herd')}${S.levels[h.level + 1].sheep} · ${icon('worker')}${S.levels[h.level + 1].shepherds} · <b>${Math.round(Math.min(1, sv.grass / 0.8) * 100)}%</b> ${why ? `<span class="bad">${why}</span>` : ''}`, ok);
   }
 
   // ================================================================== atualização

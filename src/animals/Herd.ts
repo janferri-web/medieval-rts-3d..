@@ -235,28 +235,36 @@ export class Herd {
 
   /** passo/qualidade do pasto num ponto (capim > puna > solo) e se é andável para a ovelha */
   ok(x: number, z: number) {
-    const W = this.world;
+    return Herd.okAt(this.world, this.blocked, x, z);
+  }
+  grass(x: number, z: number) {
+    return Herd.grassAt(this.world, x, z);
+  }
+  /** amostra o pasto num disco: capim médio e fração andável */
+  survey(cx: number, cz: number, radius: number) {
+    return Herd.surveyAt(this.world, this.blocked, cx, cz, radius);
+  }
+
+  // versões estáticas: usadas também para escolher o local de um rebanho novo
+  static okAt(W: WorldMap, blocked: ((x: number, z: number) => boolean) | null, x: number, z: number) {
     if (W.waterDepth(x, z) > 0.12 || W.slopeAt(x, z) > 0.5) return false;
-    if (this.blocked?.(x, z)) return false;
+    if (blocked?.(x, z)) return false;
     const t = W.terrainTypeAt(x, z);
     return t !== TerrainType.Rock && t !== TerrainType.Mountain && t !== TerrainType.DeepWater;
   }
-  grass(x: number, z: number) {
-    const W = this.world;
+  static grassAt(W: WorldMap, x: number, z: number) {
     const t = W.terrainTypeAt(x, z);
     return (t === TerrainType.Wetland ? 1 : t === TerrainType.Grass || t === TerrainType.Puna ? 0.75 : 0.25) * (1 - W.path.sample(x, z));
   }
-
-  /** amostra o pasto num disco: capim médio e fração andável */
-  survey(cx: number, cz: number, radius: number) {
+  static surveyAt(W: WorldMap, blocked: ((x: number, z: number) => boolean) | null, cx: number, cz: number, radius: number) {
     let g = 0, n = 0, ok = 0;
     for (let z = -radius; z <= radius; z += 4)
       for (let x = -radius; x <= radius; x += 4) {
         if (x * x + z * z > radius * radius) continue;
         n++;
-        if (!this.ok(cx + x, cz + z)) continue;
+        if (!Herd.okAt(W, blocked, cx + x, cz + z)) continue;
         ok++;
-        g += this.grass(cx + x, cz + z);
+        g += Herd.grassAt(W, cx + x, cz + z);
       }
     return { grass: ok ? g / ok : 0, okFrac: n ? ok / n : 0 };
   }

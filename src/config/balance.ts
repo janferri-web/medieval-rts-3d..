@@ -71,6 +71,8 @@ export const BALANCE = {
     improve: { levels: 3, gain: 0.1, cost: [{ coins: 50 }, { coins: 90 }, { coins: 140 }] as Record<string, number>[] },
     /** compra de ovelhas (chegam caminhando pela trilha da serra) */
     buy: { count: 3, price: 22 },
+    /** novo rebanho posicionado pelo jogador: ovelhas que chegam pela trilha, custo (o primeiro é gratuito), limite e folga entre pastagens (m) */
+    found: { count: 8, cost: { coins: 120, wood: 20 } as Record<string, number>, firstFree: true, maxHerds: 3, gap: 10 },
     /** ovelhas por pastor para o rendimento pleno (abaixo disso a produção cai) */
     sheepPerShepherd: 5,
     /** leite acumulado por ovelha adulta por segundo e leite por ordenha completa */
