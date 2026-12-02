@@ -254,7 +254,7 @@ export class ArmySelect {
     for (const c of CLASS_ORDER) {
       const n = counts.get(c);
       if (!n) continue;
-      const b = el('button', `aport${this.only === c ? ' on' : ''}`, `<img src="${R.unitThumb(c)}" alt=""><b>${n}</b>`) as HTMLButtonElement;
+      const b = el('button', `aport${this.only === c ? ' on' : ''}`, `<img src="${R.unitThumb(c, true)}" alt=""><b>${n}</b>`) as HTMLButtonElement;
       b.title = R.labelOf(this.all.find((u) => classOf(u) === c)!);
       b.onclick = () => {
         this.only = c;
@@ -348,7 +348,7 @@ export class ArmySelect {
     const counts = new Map<RecruitKind, number>();
     for (const u of s) counts.set(classOf(u), (counts.get(classOf(u)) ?? 0) + 1);
     this.pop.innerHTML = `<div class="aph"><b>${i + 1}</b>${icon('formation')}<span>${s.length}</span></div>` +
-      `<div class="apc">${s.length ? CLASS_ORDER.filter((c) => counts.get(c)).map((c) => `<span><img src="${R.unitThumb(c)}" alt=""><b>${counts.get(c)}</b></span>`).join('') : '<em>vazio</em>'}</div>`;
+      `<div class="apc">${s.length ? CLASS_ORDER.filter((c) => counts.get(c)).map((c) => `<span><img src="${R.unitThumb(c, true)}" alt=""><b>${counts.get(c)}</b></span>`).join('') : '<em>vazio</em>'}</div>`;
     const acts = el('div', 'apa');
     const act = (ic: 'save' | 'plus' | 'close', label: string, fn: () => void, dis: boolean) => {
       const b = el('button', 'apb', `${icon(ic)}<small>${label}</small>`) as HTMLButtonElement;
@@ -385,7 +385,7 @@ export class ArmySelect {
       if (b.dataset.sig === sig) return;
       b.dataset.sig = sig;
       b.classList.toggle('empty', !s.length);
-      b.innerHTML = s.length ? `<img src="${R.unitThumb(top!)}" alt=""><b>${s.length}</b><i>${i + 1}</i>` : `<i>${i + 1}</i>`;
+      b.innerHTML = s.length ? `<img src="${R.unitThumb(top!, true)}" alt=""><b>${s.length}</b><i>${i + 1}</i>` : `<i>${i + 1}</i>`;
     });
   }
 

@@ -237,19 +237,20 @@ export class RecruitSystem {
   }
 
   // ------------------------------------------------------------------ menus
-  unitThumb(kind: RecruitKind) {
-    const key = 'u:' + kind;
+  /** retrato da tropa (enquadrado pelo conteúdo); `square` para os retratos pequenos e quadrados */
+  unitThumb(kind: RecruitKind, square = false) {
+    const key = `u:${kind}${square ? ':sq' : ''}`;
     const T = this.k.thumbs;
     if (T.has(key)) return T.get(key);
     if (kind === 'swordsman' || kind === 'spearman' || kind === 'archer') {
       const s = this.g.units.spawnSoldier(kind, 0, 0, '');
       s.avatar.play(`${s.prefix}Idle`, { fade: 0 });
       s.avatar.update(0.5, 5);
-      const url = T.render(key, s.avatar.root, { yaw: 0.5, pitch: 0.12, fill: 0.62, lookY: 0.55 });
+      const url = T.render(key, s.avatar.root, { yaw: 0.5, pitch: 0.12, fit: true, square, trim: 0.12 });
       this.g.units.remove(s);
       return url;
     }
-    return T.render(key, this.cavalry.thumbObject(kind), { yaw: 1.1, pitch: 0.15, fill: 0.7, lookY: 0.5 });
+    return T.render(key, this.cavalry.thumbObject(kind), { yaw: 1.1, pitch: 0.15, fit: true, square, trim: 0.025 });
   }
 
   renderRecruit(body: HTMLElement, at: 'barracks' | 'stable') {
@@ -268,7 +269,7 @@ export class RecruitSystem {
       body.appendChild(el('div', 'sect', `${icon('clock')}Fila`));
       const row = el('div', 'queue');
       q.forEach((it, i) => {
-        const d = el('div', 'qi', `<img src="${this.unitThumb(it.dismiss ? 'swordsman' : it.spec.kind)}">${i === 0 && it.entered ? bar(it.t / it.spec.time) : bar(0, it.entered ? '' : '…')}`);
+        const d = el('div', 'qi', `<img src="${this.unitThumb(it.dismiss ? 'swordsman' : it.spec.kind, true)}">${i === 0 && it.entered ? bar(it.t / it.spec.time) : bar(0, it.entered ? '' : '…')}`);
         if (!it.dismiss) {
           const x = el('button', '', icon('close'));
           x.onclick = (e) => {
