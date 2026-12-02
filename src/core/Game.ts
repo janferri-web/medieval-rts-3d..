@@ -198,6 +198,7 @@ export class Game {
     this.rts.update(0, false);
     this.input = new InputController(renderer.domElement, this.rts);
     this.input.onTap = (ndc) => this.handleTap(ndc);
+    this.input.circle = this.kc.army;
     renderer.domElement.addEventListener('pointerdown', () => this.sfx.unlock(), { once: true });
     this.hud = new Hud(q.level);
     this.hud.onCompass = () => {

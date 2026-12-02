@@ -32,6 +32,7 @@ import type { Deposit } from '../resources/Deposits';
 import { Herd } from '../animals/Herd';
 import { ShepherdRole } from '../animals/Shepherd';
 import { RecruitSystem } from './Recruit';
+import { ArmySelect, classOf } from './ArmySelect';
 
 type Mode =
   | { kind: 'build'; id: BuildingId; builder: Worker | null; x: number; z: number; yaw: number; y: number; ok: boolean; placed: boolean }
@@ -122,6 +123,9 @@ export class KingdomController {
   private uiT = 0;
   private nameI = 0;
   private selRing: THREE.Mesh;
+  /** seleção militar (círculo, barra de classes, esquadrões) */
+  readonly army: ArmySelect;
+  private lastUnitTap: { u: Unit; t: number } | null = null;
 
   constructor(private g: Game) {
     this.kingdom = new Kingdom(this.economy, this.market);
@@ -150,6 +154,7 @@ export class KingdomController {
     this.selRing.renderOrder = 8;
     this.selRing.visible = false;
     g.scene.add(this.selRing);
+    this.army = new ArmySelect(this, g);
     FarmerBehavior.yieldMul = (f) => f.fertility * this.kingdom.farmMul * 1.15;
     BuilderRole.speedMul = () => this.kingdom.workMul;
     StevedoreRole.carryMul = () => this.kingdom.carryMul;
@@ -504,7 +509,23 @@ export class KingdomController {
     const cam = g.rts.camera;
     // unidade?
     const u = g.units.pick(ndc, cam, cam.aspect);
+    const troops = this.army.current();
     if (u && !u.dead) {
+      // tropas selecionadas + toque num inimigo: ordem de ataque
+      if (u.faction !== 'kingdom') {
+        if (troops.length) this.recruit.orderAttackTarget(troops, u as unknown as Soldier);
+        return true;
+      }
+      // toque duplo num soldado: seleciona os próximos da mesma classe
+      const now = performance.now();
+      const lt = this.lastUnitTap;
+      this.lastUnitTap = { u, t: now };
+      if (u.kind !== 'worker' && lt && now - lt.t < 380 && classOf(lt.u) === classOf(u)) {
+        this.lastUnitTap = null;
+        const near = this.recruit.army().filter((o) => classOf(o) === classOf(u) && Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z) < 28);
+        this.army.select(near);
+        return true;
+      }
       this.selectUnit(u);
       return true;
     }
@@ -513,12 +534,10 @@ export class KingdomController {
     const b = this.buildings.pick(ray.ray);
     const p = g.groundPick(ndc);
     // com soldados selecionados, toque no chão = ordem de movimento
-    if (this.sel?.kind === 'army' || (this.sel?.kind === 'unit' && this.sel.u.kind !== 'worker')) {
-      if (p && !b) {
-        const list = this.sel.kind === 'army' ? this.sel.list : [this.sel.u as Soldier];
-        this.recruit.orderMove(list, p);
-        return true;
-      }
+    if (troops.length && p && !b) {
+      this.recruit.orderMove(troops, p);
+      this.army.marker(p);
+      return true;
     }
     if (b) {
       this.openBuilding(b);
@@ -606,6 +625,7 @@ export class KingdomController {
   }
   clearSel() {
     this.sel = null;
+    this.army.hideBar();
     this.bubble.hide();
     this.sheet.close();
     this.panel.close();
@@ -1415,6 +1435,7 @@ export class KingdomController {
   /** acompanha a posição da bolha (câmera em movimento) */
   frame() {
     this.bubble.update();
+    this.army.frame();
     if (this.sel?.kind === 'herd' && this.selRing.visible && !this.mode) this.ring(this.sel.h.pasture, this.sel.h.radius);
     if (this.sel?.kind === 'unit') {
       if (this.sel.u.dead) this.clearSel();

@@ -39,6 +39,19 @@ export class InputController {
   dragging = false;
   /** toque/clique curto sem arrastar */
   onTap?: (ndc: THREE.Vector2) => void;
+  /**
+   * Seleção circular (modo ligado por botão): um dedo desenha o círculo em vez de mover a câmera.
+   * Um segundo dedo cancela o círculo em andamento e o gesto vira pinça/giro normalmente.
+   */
+  circle?: {
+    active: boolean;
+    start(ndc: THREE.Vector2, x: number, y: number): void;
+    move(ndc: THREE.Vector2, x: number, y: number): void;
+    /** false = foi só um toque (segue como toque normal) */
+    end(): boolean;
+    cancel(): void;
+  };
+  private circling = false;
   private downAt = { x: 0, y: 0, t: 0, multi: false };
 
   constructor(
@@ -108,6 +121,17 @@ export class InputController {
       this.rotLastY = e.clientY;
       return;
     }
+    if (this.pointers.size === 1 && this.circle?.active && (e.pointerType !== 'mouse' || e.button === 0)) {
+      this.circling = true;
+      this.hasGrab = false;
+      this.circle.start(this.ndc(e.clientX, e.clientY), e.clientX, e.clientY);
+      return;
+    }
+    if (this.circling && this.pointers.size >= 2) {
+      // dois dedos: cancela o círculo ainda não concluído e passa para pinça/giro
+      this.circling = false;
+      this.circle?.cancel();
+    }
     if (this.pointers.size === 1) this.beginSingle(this.pointers.get(e.pointerId)!);
     else if (this.pointers.size === 2) this.beginPinch();
   };
@@ -117,6 +141,10 @@ export class InputController {
     if (!p) return;
     p.x = e.clientX;
     p.y = e.clientY;
+    if (this.circling) {
+      this.circle?.move(this.ndc(p.x, p.y), p.x, p.y);
+      return;
+    }
     if (this.rotating) {
       this.cam.rotateBy(-(e.clientX - this.rotLastX) * 0.008);
       this.cam.yaw = this.cam.yawGoal;
@@ -167,6 +195,17 @@ export class InputController {
 
   private onUp = (e: PointerEvent) => {
     if (!this.pointers.has(e.pointerId)) return;
+    if (this.circling) {
+      this.circling = false;
+      this.pointers.delete(e.pointerId);
+      this.dragging = this.pointers.size > 0;
+      if (e.type !== 'pointerup') return this.circle?.cancel();
+      if (!this.circle?.end()) {
+        this.cam.velocity.set(0, 0);
+        this.onTap?.(this.ndc(e.clientX, e.clientY));
+      }
+      return;
+    }
     if (this.rotating) {
       this.rotating = false;
       this.pointers.delete(e.pointerId);

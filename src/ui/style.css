@@ -342,3 +342,53 @@ html, body {
 .foodrow .off { opacity: 0.25; filter: grayscale(1); }
 .foodrow b { margin-left: auto; font: 700 15px system-ui; color: #a9c75a; }
 @media (max-height: 420px) { .mp { top: 40px; max-height: calc(100vh - 46px); } .mpimg { width: 60px; height: 44px; } .mpact > svg { width: 24px; height: 24px; } }
+
+/* ---------- seleção militar (botão circular, esquadrões, barra de classes) ---------- */
+.acol[hidden], .abar[hidden], .apop[hidden] { display: none !important; }
+.acol { position: fixed; z-index: 12; left: max(8px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+.abtn { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #1f1a14d8; border: 1px solid #b8924a99; color: var(--ink); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden; }
+.abtn svg { width: 30px; height: 30px; margin-top: 2px; }
+.abtn.asel { width: 48px; height: 48px; margin-bottom: 2px; }
+.abtn.asel svg { width: 36px; height: 36px; }
+.abtn.asel.on { background: #3d5a2e; border-color: #9ee88a; box-shadow: 0 0 0 2px #9ee88a66, 0 0 12px #9ee88a88; }
+.abtn:active { background: #5a4a30; }
+.asq img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.asq b { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: 700 11px Georgia, serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.asq i { position: absolute; left: 0; right: 0; top: 1px; text-align: center; font: 700 11px Georgia, serif; font-style: normal; color: #e8c86a; text-shadow: 0 0 3px #000; }
+.asq.empty { opacity: 0.6; border-style: dashed; }
+.asq.empty i { position: static; font-size: 16px; line-height: 42px; }
+.abar { position: fixed; z-index: 12; bottom: max(8px, env(safe-area-inset-bottom)); left: calc(max(8px, env(safe-area-inset-left)) + 60px); right: calc(max(8px, env(safe-area-inset-right)) + 214px);
+  display: flex; justify-content: center; pointer-events: none; }
+.abar > * { pointer-events: auto; }
+.abar { gap: 4px; }
+.aport, .aord { position: relative; flex: 0 0 auto; width: 46px; height: 46px; padding: 0; border-radius: 9px; background: #1f1a14e0; border: 1px solid #7a5f34; color: var(--ink); cursor: pointer; overflow: hidden; touch-action: manipulation; }
+.aport img { width: 100%; height: 100%; object-fit: cover; }
+.aport b { position: absolute; right: 2px; bottom: 0; font: 700 12px Georgia, serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.aport.on { border-color: #9ee88a; box-shadow: inset 0 0 0 1px #9ee88a, 0 0 8px #9ee88a77; }
+.aall svg { width: 28px; height: 28px; margin-top: 2px; }
+.aord { width: 38px; height: 38px; align-self: flex-end; border-radius: 50%; }
+.aord svg { width: 24px; height: 24px; margin-top: 2px; }
+.asep { flex: 0 0 4px; }
+.apop { position: fixed; z-index: 15; background: var(--parch); border: 1px solid var(--brass); border-radius: 10px; padding: 6px; box-shadow: 0 4px 14px #000a; color: var(--ink); font: 600 12px Georgia, serif; min-width: 150px; }
+.aph { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+.aph b { color: #e8c86a; font-size: 15px; }
+.aph svg { width: 20px; height: 20px; }
+.apc { display: flex; gap: 3px; flex-wrap: wrap; margin-bottom: 6px; min-height: 20px; }
+.apc span { position: relative; width: 34px; height: 34px; border-radius: 6px; overflow: hidden; border: 1px solid #7a5f34; }
+.apc img { width: 100%; height: 100%; object-fit: cover; }
+.apc b { position: absolute; right: 1px; bottom: 0; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; }
+.apc em { opacity: 0.6; }
+.apa { display: flex; gap: 4px; }
+.apb { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 3px; background: #2c241a; border: 1px solid #7a5f34; border-radius: 7px; color: var(--ink); cursor: pointer; }
+.apb svg { width: 22px; height: 22px; }
+.apb small { font: 600 10px Georgia, serif; white-space: nowrap; }
+.apb:disabled { opacity: 0.4; }
+.aphint { display: flex; align-items: center; gap: 3px; margin-top: 5px; font-size: 10px; opacity: 0.75; }
+.aphint svg { width: 16px; height: 16px; }
+@media (max-height: 380px) {
+  .abtn { width: 40px; height: 40px; }
+  .abtn.asel { width: 44px; height: 44px; }
+  .acol { gap: 4px; }
+  .aport { width: 42px; height: 42px; }
+  .aord { width: 34px; height: 34px; }
+}

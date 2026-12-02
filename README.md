@@ -79,6 +79,13 @@ Painel **🌾 Campo e rebanho** (recolhível):
 
 Screenshots da etapa 4 (13 vistas × 3 zooms) em `docs/screenshots/etapa4/`; desempenho medido em `docs/PERFORMANCE.md`.
 
+### Seleção militar (toque, paisagem)
+
+- **Botão de seleção** (canto inferior esquerdo, aparece quando há tropas): ative, pressione o terreno e arraste para abrir um círculo; ao soltar, as tropas dentro dele são selecionadas e o modo se encerra. Dois dedos cancelam o círculo e voltam a controlar a câmera.
+- **Barra inferior**: retratos das classes com quantidades — toque seleciona só a classe; o primeiro botão seleciona o grupo inteiro de novo. Também: Defender, Recuar e Desmarcar.
+- **Esquadrões 1–3**: toque seleciona; toque duplo centraliza a câmera; toque longo salva/soma a seleção atual ou limpa.
+- **Toque duplo num soldado**: seleciona os soldados próximos da mesma classe. Com tropas selecionadas, toque no terreno = mover; toque num inimigo = atacar.
+
 ## Controles
 
 | Ação | Toque | PC |

@@ -301,22 +301,11 @@ export class RecruitSystem {
   }
   /** todas as tropas terrestres do reino (infantaria + cavalaria) */
   army(): Soldier[] {
-    const inf = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom' && !u.carrier) as Soldier[];
+    const inf = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom' && !u.carrier && !this.cavalry.isRider(u)) as Soldier[];
     return [...inf, ...(this.cavalry.riders.filter((r) => !r.dead) as unknown as Soldier[])];
   }
   selectArmy(list: Soldier[]) {
-    const k = this.k;
-    k.sel = { kind: 'army', list } as never;
-    k.bubble.hide();
-    const c = list.reduce((a, u) => a.add(u.pos), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, list.length));
-    k.bubble.show(() => {
-      const v = c.clone().setY(c.y + 3).project(this.g.rts.camera);
-      return v.z > 1 ? { x: innerWidth / 2, y: innerHeight * 0.7 } : { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
-    }, [
-      { icon: 'defend', label: 'Defender', fn: () => this.orderDefend(list) },
-      { icon: 'attack', label: 'Atacar', fn: () => this.orderAttack(list) },
-      { icon: 'retreat', label: 'Recuar', fn: () => this.orderRetreat(list) },
-    ], `${list.length} tropas · toque no mapa para mover em formação`);
+    this.k.army.select(list);
   }
 
   /**
@@ -387,6 +376,18 @@ export class RecruitSystem {
       u.march = u.pos.clone().add(new THREE.Vector3(Math.sin(u.yaw) * 30, 0, Math.cos(u.yaw) * 30));
     }
     this.k.toasts.say('Avançar!', 'attack');
+  }
+  /** ataque a um alvo tocado: todos avançam sobre ele (e seguem lutando com quem estiver por perto) */
+  orderAttackTarget(list: Soldier[], t: Soldier) {
+    for (const u of list) {
+      u.ai = true;
+      u.hold = null;
+      u.target = t;
+      u.march = t.pos.clone();
+      if (this.cavalry.isRider(u)) this.cavalry.moveRider(u, t.pos.clone());
+      else u.moveTo(t.pos.x, t.pos.z, undefined, { clip: `${u.prefix}Run`, speed: u.runSpeed });
+    }
+    this.k.toasts.say(`Atacar: ${t.name || 'inimigo'}`, 'attack');
   }
   orderRetreat(list: Soldier[]) {
     const home = this.k.store.gate;
