@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
-import { Economy, RESOURCE_TYPES, ResourceType, RES_NAMES, CROP_RESOURCES, Cost } from './Economy';
+import { Economy, RESOURCE_TYPES, ResourceType, RES_NAMES, FOOD_RESOURCES, TRADE_TYPES, Cost } from './Economy';
 import { Market } from './Market';
 import { Kingdom, RESEARCH, UPGRADES } from './Kingdom';
 import { BuildingSystem } from '../buildings/BuildingSystem';
@@ -16,12 +16,15 @@ import type { Unit } from '../units/Unit';
 import type { Soldier } from '../units/Soldier';
 import { SHIP_SPECS } from '../naval/ShipTypes';
 import { BALANCE } from '../config/balance';
-import { TopBar, ActionBubble, Sheet, PlaceBar, Toasts, card, costHtml, resIcon, bar, el, icon, fmt, Tab } from '../ui/KingdomUI';
+import { TopBar, ActionBubble, Sheet, PlaceBar, Toasts, MiniPanel, chip, stepper, actBtn, card, costHtml, resIcon, bar, el, icon, fmt, Tab } from '../ui/KingdomUI';
+import { herdArt } from '../ui/StudyArt';
+import { FertilizeRole } from '../farm/Fertilizer';
 import { ICON } from '../ui/Icons';
 import { Thumbs } from '../ui/Thumbs';
 import { CROPS, CROP_IDS, CropId } from '../farm/CropTypes';
 import { cropGeometry } from '../farm/CropModels';
 import { FertilityOverlay, fertility } from '../farm/Fertility';
+import { STAGE_LABEL } from '../farm/Field';
 import { FarmerBehavior } from '../farm/Farmer';
 import type { Field } from '../farm/Field';
 import type { TreeRef } from '../vegetation/VegetationSystem';
@@ -33,6 +36,8 @@ import { RecruitSystem } from './Recruit';
 type Mode =
   | { kind: 'build'; id: BuildingId; builder: Worker | null; x: number; z: number; yaw: number; y: number; ok: boolean; placed: boolean }
   | { kind: 'field'; crop: CropId; x: number; z: number; placed: boolean; ok: boolean }
+  | { kind: 'expand'; f: Field; n: Field; ok: boolean }
+  | { kind: 'pasture'; h: Herd; ok: boolean }
   | null;
 
 type Sel =
@@ -107,6 +112,8 @@ export class KingdomController {
   readonly sheet = new Sheet();
   readonly placeBar = new PlaceBar();
   readonly toasts = new Toasts();
+  readonly panel = new MiniPanel();
+  private pastureMesh: THREE.Mesh | null = null;
   private availEl = el('div', 'avail');
   readonly fert: FertilityOverlay;
   mode: Mode = null;
@@ -129,6 +136,10 @@ export class KingdomController {
       this.sel = null;
       this.selRing.visible = false;
     };
+    this.panel.onClose = () => {
+      if (this.sel?.kind === 'field' || this.sel?.kind === 'herd') this.sel = null;
+      this.selRing.visible = false;
+    };
     this.placeBar.onCancel = () => this.cancelMode();
     this.placeBar.onConfirm = () => this.confirmMode();
     this.placeBar.onRotate = (d) => this.rotateMode(d);
@@ -138,7 +149,7 @@ export class KingdomController {
     this.selRing.renderOrder = 8;
     this.selRing.visible = false;
     g.scene.add(this.selRing);
-    FarmerBehavior.yieldMul = (f) => ((f as Field & { fertility?: number }).fertility ?? 1) * this.kingdom.farmMul * 1.15;
+    FarmerBehavior.yieldMul = (f) => f.fertility * this.kingdom.farmMul * 1.15;
     BuilderRole.speedMul = () => this.kingdom.workMul;
     StevedoreRole.carryMul = () => this.kingdom.carryMul;
   }
@@ -178,7 +189,7 @@ export class KingdomController {
     this.stevedore = st;
     // rebanho de ovelhas pastando nos campos andinos (sem pastor no início)
     const pas = g.farm.findSites(1, { x0: -400, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
-    g.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 18);
+    g.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 9);
     this.recruit = new RecruitSystem(this);
     g.combat.buildings = this.buildings.buildings;
     if (SANDBOX) this.setupSandbox();
@@ -252,6 +263,7 @@ export class KingdomController {
       if (!f) return;
       g.farm.fastForward(f, stages[i]);
       for (let k = 0; k < 2; k++) this.designateField(f);
+      if (i === 1) f.fertBoost = 0.1;
     });
     // lenhadores e mineiros
     const trees: TreeRef[] = [];
@@ -262,7 +274,18 @@ export class KingdomController {
     }
     for (const t of trees) this.designateWood(t);
     for (const d of g.deposits.deposits) for (let k = 0; k < 2; k++) this.designateDeposit(d);
-    if (g.herds[0]) this.designateShepherd(g.herds[0]);
+    if (g.herds[0]) {
+      // rebanho de demonstração: nível máximo, pastagem melhorada e vários pastores
+      const h = g.herds[0];
+      h.setLevel(2);
+      h.improve = 1;
+      for (let i = h.sheep.length; i < 24; i++) h.add(h.pasture.x + (i % 5) * 2 - 4, h.pasture.z + Math.floor(i / 5) * 2 - 4, i % 4 ? BALANCE.sheep.growUp * 2 : BALANCE.sheep.growUp * 0.4, i % 4 ? null : h.sheep[i - 1] ?? null);
+      for (const s of h.sheep) {
+        s.milk = 0.95;
+        s.woolAmount = Math.max(s.woolAmount, 0.8);
+      }
+      for (let k = 0; k < 3; k++) this.designateShepherd(h);
+    }
     // tropas a pé em formação diante do Quartel
     const bar = this.buildings.doneOf('barracks'), stb = this.buildings.doneOf('stable');
     const kinds = ['swordsman', 'spearman', 'archer'] as const;
@@ -351,16 +374,26 @@ export class KingdomController {
     this.afterDesignate();
   }
   designateField(f: Field) {
+    if (f.workers.size >= f.maxWorkers) return this.toasts.say('Lavoura com a capacidade máxima de trabalhadores', f.crop.id);
     const w = this.takeAvailable(new THREE.Vector3(f.cx, 0, f.cz));
     if (!w || !w.makeFarmerFor) return;
     w.setRole(w.makeFarmerFor(f));
     this.toasts.say(`${w.name}: lavoura de ${f.crop.name.toLowerCase()}`, f.crop.id);
     this.afterDesignate();
   }
+  /** pastores ativos de um rebanho */
+  shepherdsOf(h: Herd) {
+    return this.workers().filter((w) => w.role instanceof ShepherdRole && (w.role as ShepherdRole).herd === h && !(w.role as unknown as { leaving: boolean }).leaving);
+  }
+  /** trabalhadores de uma lavoura (o mais ocioso primeiro, para o botão −) */
+  farmersOf(f: Field) {
+    return this.workers().filter((w) => w.farmer?.field === f);
+  }
   designateShepherd(h: Herd) {
+    if (this.shepherdsOf(h).length >= h.maxShepherds) return this.toasts.say('Rebanho com o máximo de pastores do nível', 'herd');
     const w = this.takeAvailable(h.center);
     if (!w) return;
-    w.setRole(new ShepherdRole(w, h, this.store, this.economy, this.g.fx));
+    w.setRole(new ShepherdRole(w, h, this.store, this.economy, this.g.fx, this.g.work.group));
     this.toasts.say(`${w.name}: pastor`, 'herd');
     this.afterDesignate();
   }
@@ -495,7 +528,7 @@ export class KingdomController {
     if (this.sel?.kind === 'unit' && this.sel.u.kind === 'worker') {
       const w = this.sel.u as Worker;
       const fld = g.farm.fieldAt(p.x, p.z);
-      if (fld && w.makeFarmerFor && !w.staff) {
+      if (fld && w.makeFarmerFor && !w.staff && fld.workers.size < fld.maxWorkers) {
         w.setRole(w.makeFarmerFor(fld));
         this.clearSel();
         return true;
@@ -536,21 +569,14 @@ export class KingdomController {
     // lavoura?
     const f = g.farm.fieldAt(p.x, p.z);
     if (f) {
-      this.select({ kind: 'field', f });
-      const anchor = new THREE.Vector3(f.cx, g.world.heightAt(f.cx, f.cz) + 1.5, f.cz);
-      const n = f.workers.size;
-      const fert = (f as Field & { fertility?: number }).fertility;
-      this.bubble.show(() => this.screen(anchor), [{ icon: f.crop.id, label: 'Designar trabalhador', fn: () => this.designateField(f), badge: n ? String(n) : '' }], `${f.crop.name}${fert ? ` · ${Math.round(fert * 100)}%` : ''}`);
-      this.ring(anchor, f.R * 0.7);
+      this.openField(f);
       return true;
     }
     // rebanho?
     for (const h of g.herds) {
-      if (h.center.distanceTo(p) < 14) {
-        this.select({ kind: 'herd', h });
-        const anchor = h.center.clone().setY(h.center.y + 2);
-        const shep = this.workers().some((w) => w.role instanceof ShepherdRole && (w.role as ShepherdRole).herd === h);
-        this.bubble.show(() => this.screen(anchor), [{ icon: 'herd', label: shep ? 'Com pastor' : 'Designar pastor', fn: () => this.designateShepherd(h), disabled: shep }], `${h.sheep.length} ovelhas`);
+      const near = h.sheep.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 3.5);
+      if (near || Math.hypot(h.pasture.x - p.x, h.pasture.z - p.z) < Math.min(14, h.radius * 0.6)) {
+        this.openHerd(h);
         return true;
       }
     }
@@ -570,6 +596,7 @@ export class KingdomController {
   }
   private select(s: Sel) {
     this.sheet.close();
+    this.panel.close();
     this.g.units.select(null);
     this.sel = s;
   }
@@ -577,6 +604,7 @@ export class KingdomController {
     this.sel = null;
     this.bubble.hide();
     this.sheet.close();
+    this.panel.close();
     this.selRing.visible = false;
     this.g.units.select(null);
   }
@@ -659,6 +687,7 @@ export class KingdomController {
 
   private modeTap(p: THREE.Vector3) {
     const m = this.mode!;
+    if (m.kind === 'expand' || m.kind === 'pasture') return;
     if (m.kind === 'build') {
       m.x = p.x;
       m.z = p.z;
@@ -698,15 +727,39 @@ export class KingdomController {
     this.updateBuildGhost();
   }
   cancelMode() {
+    const m = this.mode;
     this.mode = null;
     this.placeBar.hide();
     this.buildings.hideGhost();
     this.g.farm.hidePreview();
     this.fert.hide();
+    if (this.pastureMesh) this.pastureMesh.visible = false;
+    // volta ao menu do objeto
+    if (m?.kind === 'expand') this.openField(m.f);
+    if (m?.kind === 'pasture') this.openHerd(m.h);
   }
   private confirmMode() {
     const m = this.mode;
     if (!m || !m.ok) return;
+    if (m.kind === 'expand') {
+      const cost = BALANCE.farm.levels[m.f.level + 1].cost as Cost;
+      if (!this.economy.spend(cost)) return this.toasts.say('Recursos insuficientes', 'coins');
+      if (!this.g.farm.expandField(m.f, m.n)) {
+        this.economy.refund(cost);
+        return;
+      }
+      this.toasts.say(`${m.f.crop.name}: lavoura ampliada (nível ${m.f.level + 1})`, 'expand');
+      this.cancelMode();
+      return;
+    }
+    if (m.kind === 'pasture') {
+      const cost = BALANCE.sheep.levels[m.h.level + 1].cost as Cost;
+      if (!this.economy.spend(cost)) return this.toasts.say('Recursos insuficientes', 'coins');
+      m.h.setLevel(m.h.level + 1);
+      this.toasts.say(`Pastagem ampliada (nível ${m.h.level + 1})`, 'pasture');
+      this.cancelMode();
+      return;
+    }
     if (m.kind === 'build') {
       const spec = BUILDINGS[m.id];
       const builder = m.builder && m.builder.available ? m.builder : this.takeAvailable(new THREE.Vector3(m.x, 0, m.z));
@@ -724,10 +777,7 @@ export class KingdomController {
         this.economy.refund(CROP_COST[m.crop]);
         return;
       }
-      let fsum = 0;
-      for (const pl of f.plants) fsum += fertility(this.g.world, f.crop.id, pl.x, pl.z);
-      (f as Field & { fertility?: number }).fertility = f.plants.length ? fsum / f.plants.length : 0.5;
-      this.toasts.say(`Lavoura de ${f.crop.name.toLowerCase()} · ${Math.round(((f as Field & { fertility?: number }).fertility ?? 0) * 100)}%`, f.crop.id);
+      this.toasts.say(`Lavoura de ${f.crop.name.toLowerCase()} · ${Math.round(f.fertility * 100)}%`, f.crop.id);
       // um trabalhador disponível começa a cultivar
       const w = this.available()[0];
       if (w?.makeFarmerFor) w.setRole(w.makeFarmerFor(f));
@@ -877,6 +927,9 @@ export class KingdomController {
       st(icon('food'), `${fmt(e.food)}`, 'alimentos') +
       st(icon('coins'), `${fmt(e.coins)}`, 'caixa'),
     ));
+    // diversidade alimentar (alimentos suficientes no estoque interno)
+    const have = k.foodVariety;
+    body.appendChild(el('div', 'foodrow', FOOD_RESOURCES.map((r) => `<span class="${have.includes(r) ? '' : 'off'}" title="${RES_NAMES[r]}">${resIcon(r)}</span>`).join('') + `<b>+${k.diversityBonus}</b><small style="opacity:.7;margin-left:3px">${ICON.mood(70)}</small>`));
     // impostos
     const tax = el('div', 'sliderrow', `${icon('tax')}<input type="range" min="0" max="50" step="1" value="${Math.round(k.taxRate * 100)}"><span class="ex">${Math.round(k.taxRate * 100)}%</span><span class="in">${k.hourlyIncome().toFixed(0)}/h</span>`);
     const ti = tax.querySelector('input')!;
@@ -889,7 +942,7 @@ export class KingdomController {
     body.appendChild(tax);
     // estoque + consumo interno × exportação
     body.appendChild(el('div', 'sect', `${icon('ship')}Consumo interno · Exportação`));
-    for (const r of RESOURCE_TYPES) {
+    for (const r of TRADE_TYPES) {
       const share = Math.round(e.exportShare[r] * 100);
       const row = el('div', 'sliderrow', `${resIcon(r)}<input type="range" min="0" max="100" step="5" value="${share}" title="${RES_NAMES[r]}"><span class="in">${100 - share}%</span><span class="ex">${share}%</span>`);
       row.title = `${RES_NAMES[r]} — estoque ${fmt(e.stock[r])}`;
@@ -961,14 +1014,14 @@ export class KingdomController {
     };
     const tb = el('table', 'table');
     tb.innerHTML = `<tr style="opacity:.7;font-size:11px"><td></td><td class="num">${icon('coins').replace('<svg', '<svg style="width:14px;height:14px"')}</td><td></td><td class="num">armazém</td><td class="num">embarcado</td></tr>` +
-      RESOURCE_TYPES.map((r) => `<tr><td>${resIcon(r)}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${tr(r)}</td><td class="num">${fmt(e.portStock[r])}</td><td class="num">${fmt(e.shipCargo[r])}</td></tr>`).join('');
+      TRADE_TYPES.map((r) => `<tr><td>${resIcon(r)}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${tr(r)}</td><td class="num">${fmt(e.portStock[r])}</td><td class="num">${fmt(e.shipCargo[r])}</td></tr>`).join('');
     body.appendChild(tb);
   }
 
   private renderMarket(body: HTMLElement) {
     const e = this.economy, m = this.market;
     const tb = el('table', 'table');
-    for (const r of RESOURCE_TYPES) {
+    for (const r of TRADE_TYPES) {
       const tr = el('tr');
       const k = m.trend(r);
       tr.innerHTML = `<td>${resIcon(r)}</td><td class="num">${fmt(e.stock[r])}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${k > 0 ? icon('up') : k < 0 ? icon('down') : icon('flat')}</td>`;
@@ -1027,6 +1080,192 @@ export class KingdomController {
     body.appendChild(wrap);
   }
 
+  // ================================================================== lavoura: menu, adubação e expansão
+  /** Menu compacto da lavoura: cultivo, fertilidade, produção/h, área, nível e trabalhadores. */
+  openField(f: Field) {
+    this.select({ kind: 'field', f });
+    this.bubble.hide();
+    const anchor = new THREE.Vector3(f.cx, this.g.world.heightAt(f.cx, f.cz) + 1.5, f.cz);
+    this.ring(anchor, Math.hypot(f.R, f.r) * 0.95);
+    const L = BALANCE.farm.levels;
+    this.panel.open('f' + f.id, f.crop.name, this.cropThumb(f.crop.id), f.level, L.length, '', (body) => {
+      this.panel.setSub(`${icon('clock')}${STAGE_LABEL[f.stage]}`);
+      const n = f.workers.size;
+      const prod = this.g.farm.productivity(f, n, FarmerBehavior.yieldMul(f));
+      const prodMax = this.g.farm.productivity(f, f.maxWorkers, FarmerBehavior.yieldMul(f));
+      const M = BALANCE.farm.manure;
+      // fertilidade: barra verde (solo) + marrom (adubo)
+      const fb = `<i class="boost" style="left:${Math.round(f.baseFertility * 100)}%;width:${Math.round((f.fertility - Math.min(1, f.baseFertility)) * 100)}%"></i>`;
+      body.appendChild(el('div', 'mpgrid',
+        chip(icon('fertile'), `${Math.round(f.fertility * 100)}%`, f.fertBoost > 0.004 ? `fertilidade · +${Math.round(f.fertBoost * 100)} adubo` : 'fertilidade', Math.min(1, f.baseFertility), fb) +
+        chip(icon(f.crop.id), `${prod.toFixed(0)}/h`, `produção · máx ${prodMax.toFixed(0)}`, prodMax ? prod / prodMax : 0) +
+        chip(icon('expand'), `${fmt(f.area)} m²`, 'área cultivada') +
+        chip(icon('food'), fmt(f.harvestedFood), 'colhido'),
+      ));
+      body.appendChild(stepper(icon('worker'), n, f.maxWorkers, () => {
+        const list = this.farmersOf(f);
+        const w = list.find((x) => !(x.farmer as unknown as { load: number }).load) ?? list[0];
+        if (w) {
+          w.recall();
+          this.toasts.say(`${w.name} recolhido`, 'worker');
+        }
+        this.panel.refresh();
+      }, () => {
+        this.designateField(f);
+        this.panel.refresh();
+      }, this.available().length > 0));
+      // ações: adubar e expandir
+      const acts = el('div', 'mpacts');
+      const canBoost = f.fertBoost < M.maxBoost - 0.005 && f.fertility < 0.995;
+      const manureOk = this.economy.stock.manure >= M.cost;
+      acts.appendChild(actBtn(icon('manure'), f.manurePending ? 'Adubando…' : 'Adubar', `<span class="${manureOk ? '' : 'lack'}">${resIcon('manure')}${M.cost}</span>`, () => this.fertilize(f), f.manurePending || !canBoost || !manureOk || !this.available().length));
+      if (f.level < L.length - 1) {
+        const c = L[f.level + 1].cost as Cost;
+        acts.appendChild(actBtn(icon('expand'), 'Expandir', `${costHtml(c, this.economy)}`, () => this.beginExpand(f), !this.economy.canAfford(c)));
+      } else acts.appendChild(actBtn(icon('expand'), 'Expandir', 'nível máximo', () => {}, true));
+      body.appendChild(acts);
+      if (f.manurePending || (f.fertBoost > 0.004 && !canBoost))
+        body.appendChild(el('div', 'mpnote', `${icon('manure')}${f.manurePending ? 'esterco a caminho' : 'adubo no máximo'}<span class="dots">${[0, 1, 2].map((i) => `<i class="${f.fertBoost > (i + 0.5) * (M.maxBoost / 3) ? 'on' : ''}"></i>`).join('')}</span>`));
+    });
+  }
+
+  /** Adubar: um trabalhador disponível busca 10 de esterco no armazém e espalha no campo. */
+  fertilize(f: Field) {
+    if (f.manurePending) return;
+    const w = this.takeAvailable(new THREE.Vector3(f.cx, 0, f.cz));
+    if (!w) return;
+    w.setRole(new FertilizeRole(w, f, this.g.farm, this.store, this.economy, this.g.fx, this.g.work.group, (ff) => {
+      this.toasts.say(`${ff.crop.name}: solo adubado · ${Math.round(ff.fertility * 100)}%`, 'manure');
+    }));
+    this.toasts.say(`${w.name}: adubar a lavoura de ${f.crop.name.toLowerCase()}`, 'manure');
+    this.refreshTop();
+    this.panel.refresh();
+  }
+
+  /** Expandir: pré-visualiza no mapa a faixa nova (fertilidade, obstáculos) com confirmar/cancelar. */
+  beginExpand(f: Field) {
+    if (f.level >= BALANCE.farm.levels.length - 1) return;
+    this.panel.hide();
+    const n = this.g.farm.previewExpand(f);
+    const cost = BALANCE.farm.levels[f.level + 1].cost as Cost;
+    const afford = this.economy.canAfford(cost);
+    const ok = n.valid && afford;
+    this.mode = { kind: 'expand', f, n, ok };
+    this.placeBar.show(false);
+    const add = Math.max(0, n.area - f.area);
+    const why = !n.valid ? n.reasons[0] ?? 'área inválida' : !afford ? 'recursos insuficientes' : '';
+    this.placeBar.setInfo(`${icon('expand')} <b>Nv ${f.level + 2}</b> +${fmt(add)} m² · ${icon('fertile')}<b>${Math.round(Math.min(1, n.baseFertility + f.fertBoost) * 100)}%</b> · ${icon('worker')}${BALANCE.farm.levels[f.level + 1].workers} ${why ? `<span class="bad">${why}</span>` : ''}`, ok);
+  }
+
+  // ================================================================== rebanho: menu, compra, melhoria e expansão
+  /** Menu compacto do rebanho: ovelhas, nível, pasto, saúde, produção/h e pastores. */
+  openHerd(h: Herd) {
+    this.select({ kind: 'herd', h });
+    this.bubble.hide();
+    this.ring(h.pasture, h.radius);
+    const S = BALANCE.sheep;
+    this.panel.open('h' + h.id, 'Rebanho', herdArt(Math.min(5, Math.ceil(h.sheep.length / 6))), h.level, S.levels.length, '', (body) => {
+      const r = h.rates();
+      const shep = this.shepherdsOf(h);
+      this.panel.setSub(`${icon('lamb')}${h.lambs} cordeiros · ${icon('expand')}${Math.round(h.radius * 2)} m`);
+      body.appendChild(el('div', 'mpgrid',
+        chip(icon('herd'), `${h.sheep.length}/${h.maxSheep}`, 'ovelhas', h.sheep.length / h.maxSheep) +
+        chip(icon('pasture'), `${Math.round(h.quality * 100)}%`, 'pastagem', h.quality) +
+        chip(icon('health'), `${Math.round(h.health * 100)}%`, 'saúde', h.health) +
+        chip(icon('wool'), `${r.wool.toFixed(1)}/h`, 'lã'),
+      ));
+      body.appendChild(el('div', 'mpgrid c3', chip(icon('milk'), `${r.milk.toFixed(1)}`, 'leite/h') + chip(icon('manure'), `${r.manure.toFixed(1)}`, 'esterco/h') + chip(icon('scroll'), `${h.dung.reduce((a, p) => a + p.amount, 0).toFixed(0)}`, 'no pasto')));
+      body.appendChild(stepper(icon('worker'), shep.length, h.maxShepherds, () => {
+        const w = shep.find((x) => !(x.role as ShepherdRole).carried) ?? shep[0];
+        if (w) {
+          w.recall();
+          this.toasts.say(`${w.name} recolhido`, 'worker');
+        }
+        this.panel.refresh();
+      }, () => {
+        this.designateShepherd(h);
+        this.panel.refresh();
+      }, this.available().length > 0));
+      const acts = el('div', 'mpacts');
+      if (h.level < S.levels.length - 1) {
+        const c = S.levels[h.level + 1].cost as Cost;
+        acts.appendChild(actBtn(icon('expand'), 'Expandir', costHtml(c, this.economy), () => this.beginPasture(h), !this.economy.canAfford(c)));
+      } else acts.appendChild(actBtn(icon('expand'), 'Expandir', 'máximo', () => {}, true));
+      const lvl = h.improve + h.improvePending;
+      if (lvl < S.improve.levels) {
+        const c = S.improve.cost[lvl] as Cost;
+        acts.appendChild(actBtn(icon('pasture'), h.improvePending ? 'Semeando…' : 'Melhorar', `${costHtml(c, this.economy)}<span class="dots">${Array.from({ length: S.improve.levels }, (_, i) => `<i class="${i < h.improve ? 'on' : ''}"></i>`).join('')}</span>`, () => {
+          if (!this.economy.spend(c)) return;
+          h.improvePending++;
+          this.toasts.say(shep.length ? 'Pastagem: semeadura de trevo e capins' : 'Pastagem paga: designe um pastor para semear', 'pasture');
+          this.panel.refresh();
+        }, !this.economy.canAfford(c) || h.improvePending > 0));
+      } else acts.appendChild(actBtn(icon('pasture'), 'Melhorar', 'máximo', () => {}, true));
+      const B = S.buy;
+      const room = h.maxSheep - h.sheep.length;
+      const nBuy = Math.min(B.count, room);
+      const price = { coins: Math.max(1, nBuy) * B.price } as Cost;
+      acts.appendChild(actBtn(icon('herd'), `+${Math.max(nBuy, 0)}`, costHtml(price, this.economy), () => {
+        if (nBuy <= 0 || !this.economy.spend(price)) return;
+        h.arrive(nBuy);
+        this.toasts.say(`${nBuy} ovelhas compradas — chegando pela trilha da serra`, 'herd');
+        this.panel.refresh();
+      }, nBuy <= 0 || !this.economy.canAfford(price)));
+      body.appendChild(acts);
+      if (h.health < 0.45) body.appendChild(el('div', 'mpnote', `${icon('health')}saúde baixa: melhore a pastagem ou reduza a lotação`));
+      else if (!shep.length) body.appendChild(el('div', 'mpnote', `${icon('worker')}sem pastor: nada é recolhido`));
+    });
+  }
+
+  /** Expandir a pastagem: anel do novo raio colorido pela qualidade do pasto, com confirmar/cancelar. */
+  beginPasture(h: Herd) {
+    if (h.level >= BALANCE.sheep.levels.length - 1) return;
+    this.panel.hide();
+    const S = BALANCE.sheep;
+    const R = S.levels[h.level + 1].radius;
+    const sv = h.survey(h.pasture.x, h.pasture.z, R);
+    const cost = S.levels[h.level + 1].cost as Cost;
+    const afford = this.economy.canAfford(cost);
+    const valid = sv.okFrac >= 0.55;
+    const ok = valid && afford;
+    this.mode = { kind: 'pasture', h, ok };
+    // malha de pré-visualização: só o anel novo, verde (capim bom) → amarelo → vermelho (inaproveitável)
+    const pos: number[] = [], col: number[] = [];
+    const W = this.g.world;
+    const step = 2;
+    for (let z = -R; z <= R; z += step)
+      for (let x = -R; x <= R; x += step) {
+        const d = Math.hypot(x, z);
+        if (d > R || d < h.radius - 1) continue;
+        const wx = h.pasture.x + x, wz = h.pasture.z + z;
+        const good = h.ok(wx, wz);
+        const g = good ? h.grass(wx, wz) : 0;
+        const c = !good ? [0.6, 0.15, 0.1] : g > 0.6 ? [0.45, 0.8, 0.3] : g > 0.35 ? [0.85, 0.75, 0.3] : [0.85, 0.45, 0.25];
+        const k = d > R - step ? 0.55 : 0.85;
+        const y = (a: number, b: number) => W.heightAt(a, b) + 0.08;
+        const x0 = wx - step / 2, x1 = wx + step / 2, z0 = wz - step / 2, z1 = wz + step / 2;
+        pos.push(x0, y(x0, z0), z0, x0, y(x0, z1), z1, x1, y(x1, z0), z0, x1, y(x1, z0), z0, x0, y(x0, z1), z1, x1, y(x1, z1), z1);
+        for (let i = 0; i < 6; i++) col.push(c[0] * k, c[1] * k, c[2] * k);
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (!this.pastureMesh) {
+      this.pastureMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      this.pastureMesh.renderOrder = 6;
+      this.pastureMesh.frustumCulled = false;
+      this.g.scene.add(this.pastureMesh);
+    } else {
+      this.pastureMesh.geometry.dispose();
+      this.pastureMesh.geometry = geo;
+    }
+    this.pastureMesh.visible = true;
+    this.ring(h.pasture, R);
+    this.placeBar.show(false);
+    const why = !valid ? 'pouco pasto (água, rochas ou encosta)' : !afford ? 'recursos insuficientes' : '';
+    this.placeBar.setInfo(`${icon('pasture')} <b>Nv ${h.level + 2}</b> ${icon('herd')}${S.levels[h.level + 1].sheep} · ${icon('worker')}${S.levels[h.level + 1].shepherds} · <b>${Math.round(Math.min(1, sv.grass / 0.8) * 100)}%</b> ${why ? `<span class="bad">${why}</span>` : ''}`, ok);
+  }
+
   // ================================================================== atualização
   refreshTop() {
     const e = this.economy, k = this.kingdom;
@@ -1043,11 +1282,11 @@ export class KingdomController {
   /** pilhas visíveis seguem os estoques reais */
   private refreshPiles() {
     const e = this.economy;
-    const food = (src: Record<ResourceType, number>) => CROP_RESOURCES.reduce((a, r) => a + src[r], 0);
+    const food = (src: Record<ResourceType, number>) => FOOD_RESOURCES.reduce((a, r) => a + src[r], 0);
     const port = this.buildings.port;
     const atPort = e.storeIsPort
-      ? { wood: e.stock.wood + e.portStock.wood, gold: e.stock.gold + e.portStock.gold, iron: e.stock.iron + e.portStock.iron, clay: e.stock.clay + e.portStock.clay, food: food(e.stock) + food(e.portStock), wool: e.stock.wool + e.portStock.wool }
-      : { wood: e.portStock.wood, gold: e.portStock.gold, iron: e.portStock.iron, clay: e.portStock.clay, food: food(e.portStock), wool: e.portStock.wool };
+      ? { wood: e.stock.wood + e.portStock.wood, gold: e.stock.gold + e.portStock.gold, iron: e.stock.iron + e.portStock.iron, clay: e.stock.clay + e.portStock.clay, food: food(e.stock) + food(e.portStock), wool: e.stock.wool + e.portStock.wool, manure: e.stock.manure }
+      : { wood: e.portStock.wood, gold: e.portStock.gold, iron: e.portStock.iron, clay: e.portStock.clay, food: food(e.portStock), wool: e.portStock.wool, manure: 0 };
     port.refreshPiles(atPort);
     const hall = this.buildings.hall?.castle;
     if (hall) {
@@ -1057,6 +1296,7 @@ export class KingdomController {
       hall.setPile('clay', e.stock.clay + e.exportQueue.clay);
       hall.setPile('food', food(e.stock) + food(e.exportQueue));
       hall.setPile('wool', e.stock.wool + e.exportQueue.wool);
+      hall.setPile('manure', e.stock.manure);
     }
   }
 
@@ -1081,11 +1321,13 @@ export class KingdomController {
     this.buildings.update(dt, this.g.naval.fx);
     this.autoPorters(dt);
     this.recruit.update(dt);
+    for (const h of this.g.herds) h.mods = { breed: k.breedMul, graze: k.grazeMul, health: k.healthBonus, wool: k.woolMul, animal: k.animalMul };
     this.uiT -= dt;
     if (this.uiT <= 0) {
       this.uiT = 0.5;
       this.refreshTop();
       this.refreshPiles();
+      if (this.panel.isOpen) this.panel.refresh();
       if (this.sheet.isOpen && (this.sheet.current === 'home' || this.sheet.current === 'trade' || this.sheet.current === 'obra' || this.sheet.current === 'u' || this.sheet.current === 'f' || this.sheet.current === 'r' || this.sheet.current === 'ships')) this.sheet.refresh();
       if (this.sel?.kind === 'building' && this.sel.b.state === 'done' && this.sheet.current === 'obra') this.openBuilding(this.sel.b);
     }
@@ -1093,6 +1335,7 @@ export class KingdomController {
   /** acompanha a posição da bolha (câmera em movimento) */
   frame() {
     this.bubble.update();
+    if (this.sel?.kind === 'herd' && this.selRing.visible && !this.mode) this.ring(this.sel.h.pasture, this.sel.h.radius);
     if (this.sel?.kind === 'unit') {
       if (this.sel.u.dead) this.clearSel();
     }

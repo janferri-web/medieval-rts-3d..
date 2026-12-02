@@ -3,7 +3,7 @@ import type { Economy, Cost } from './Economy';
 import type { Market } from './Market';
 import type { IconName } from '../ui/Icons';
 
-export type ResearchId = 'agronomy' | 'mining' | 'logistics' | 'economics' | 'husbandry' | 'administration';
+export type ResearchId = 'agronomy' | 'mining' | 'logistics' | 'economics' | 'husbandry' | 'breeding' | 'grazing' | 'sanitary' | 'shearing' | 'administration';
 export type UpgradeId = 'swords' | 'armor' | 'arrows' | 'tools' | 'artillery';
 
 export interface ResearchSpec {
@@ -24,6 +24,10 @@ export const RESEARCH: Record<ResearchId, ResearchSpec> = {
   logistics: { id: 'logistics', name: 'Logística', benefit: '+25% capacidade de transporte', cost: { coins: 150 }, time: 25, icon: 'ship', desc: 'Cestos de vime, padiolas e jugos bem ajustados. Lenhadores, mineiros e carregadores levam mais carga por viagem e andam menos.' },
   economics: { id: 'economics', name: 'Economia', benefit: '+15% arrecadação', cost: { coins: 200 }, time: 35, icon: 'tax', desc: 'Livros de contas, pesos aferidos e coletores honestos. A coroa arrecada mais impostos sem precisar subir a taxa.' },
   husbandry: { id: 'husbandry', name: 'Pecuária', benefit: '+20% produção animal', cost: { coins: 120 }, time: 25, icon: 'herd', desc: 'Seleção dos melhores animais, pastos rotativos e cuidados no parto. O rebanho cresce mais rápido e dá mais lã.' },
+  breeding: { id: 'breeding', name: 'Seleção de reprodutores', benefit: '+20% reprodução', cost: { coins: 140 }, time: 28, icon: 'lamb', desc: 'Carneiros e ovelhas escolhidos pela robustez e pela lã. Nascem mais cordeiros e o rebanho cresce mais depressa.' },
+  grazing: { id: 'grazing', name: 'Técnicas de pastoreio', benefit: '+15% produtividade', cost: { coins: 150 }, time: 28, icon: 'pasture', desc: 'Pastos em rodízio e horários certos para comer e beber. As ovelhas rendem mais lã, leite e esterco.' },
+  sanitary: { id: 'sanitary', name: 'Manejo sanitário', benefit: '+saúde animal', cost: { coins: 130 }, time: 26, icon: 'health', desc: 'Banhos contra parasitas, cascos aparados e ervas medicinais. O rebanho adoece menos e fica mais forte.' },
+  shearing: { id: 'shearing', name: 'Técnicas de tosquia', benefit: '+25% lã', cost: { coins: 120 }, time: 22, icon: 'shears', desc: 'Tesouras bem afiadas e o velo tirado inteiro, sem cortes. Cada tosquia rende mais lã para vender e vestir o povo.' },
   administration: { id: 'administration', name: 'Administração', benefit: '+10 satisfação', cost: { coins: 200 }, time: 35, icon: 'crown', desc: 'Escrivães, um conselho da aldeia e justiça previsível. O povo confia no governo e fica mais satisfeito, o que atrai imigrantes.' },
 };
 /** Melhorias do Ferreiro. */
@@ -94,6 +98,27 @@ export class Kingdom {
   get animalMul() {
     return this.has('husbandry') ? 1.2 : 1;
   }
+  /** pecuária: reprodução, produtividade, saúde e lã */
+  get breedMul() {
+    return this.has('breeding') ? 1.2 : 1;
+  }
+  get grazeMul() {
+    return this.has('grazing') ? 1.15 : 1;
+  }
+  get healthBonus() {
+    return this.has('sanitary') ? BALANCE.sheep.health.research : 0;
+  }
+  get woolMul() {
+    return this.has('shearing') ? 1.25 : 1;
+  }
+  /** alimentos distintos disponíveis para consumo interno (diversidade alimentar) */
+  get foodVariety() {
+    return this.economy.foodVariety(this.population);
+  }
+  get diversityBonus() {
+    const b = BALANCE.kingdom.diversity.bonus;
+    return b[Math.min(b.length - 1, this.foodVariety.length)] ?? 0;
+  }
   get workMul() {
     return this.has('tools') ? 1.2 : 1;
   }
@@ -121,6 +146,7 @@ export class Kingdom {
     else if (this.capacity - this.population >= 3) s += 3;
     if (this.has('administration')) s += 10;
     s += this.buildingBonus;
+    s += this.diversityBonus;
     return Math.max(0, Math.min(100, s));
   }
 

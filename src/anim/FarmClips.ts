@@ -1,5 +1,5 @@
 import { keys, V3 } from './Pose';
-import { ClipDef, relaxedArm, twoHands } from './ClipLibrary';
+import { ClipDef, relaxedArm, twoHands, gait, WALK } from './ClipLibrary';
 
 /**
  * Animações agrícolas autorais (etapa 4). Mesmo sistema de poses com IK dos clipes de trabalho:
@@ -226,6 +226,106 @@ export const FARM_CLIPS: Record<string, ClipDef> = {
         legL: k.legL,
         legR: k.legR,
       };
+    },
+  },
+  /**
+   * esterco: pá cravada no monte à frente (evento 'scoop'), ergue a carga e despeja no cesto
+   * pousado à direita (evento 'dump'). Mão direita perto da lâmina, esquerda no punho do cabo.
+   */
+  scoopManure: {
+    name: 'scoopManure',
+    duration: 2.1,
+    loop: true,
+    events: [{ name: 'scoop', u: 0.32 }, { name: 'dump', u: 0.72 }],
+    pose: (u) => {
+      const push = keys(u, [[0, 0.2], [0.18, 0.6], [0.32, 1], [0.42, 0.7], [0.55, 0.1], [1, 0.2]]);
+      const lift = keys(u, [[0.32, 0], [0.5, 1], [0.62, 1], [0.8, 0.6], [1, 0]]);
+      const turn = keys(u, [[0.42, 0], [0.64, 1], [0.8, 1], [0.95, 0.2], [1, 0]]);
+      const tip = keys(u, [[0.62, 0], [0.72, 1], [0.84, 0.3], [1, 0]]);
+      const rHand: V3 = [-0.1 - 0.22 * turn, 0.62 - 0.14 * push + 0.2 * lift, 0.44 + 0.12 * push - 0.06 * turn];
+      const dir: V3 = [0.04 + 0.22 * turn, 0.5 - 0.12 * push + 0.18 * lift + 0.2 * tip, -0.62 - 0.12 * push + 0.2 * lift + 0.15 * tip];
+      const [l, r] = twoHands(rHand, dir, 0.44);
+      return {
+        hips: { y: -0.1 - 0.14 * push, pitch: 10 + 14 * push, yaw: -16 * turn, z: -0.04 * push },
+        spine: { pitch: 10 + 24 * push - 6 * lift, yaw: -22 * turn, roll: -4 * turn },
+        neck: { pitch: -14 * push - 6 * turn, yaw: 10 * turn },
+        armL: { hand: l, pole: [0.7, -0.5, -0.4], curl: 0.9 },
+        armR: { hand: r, pole: [-0.8, -0.6, -0.1], curl: 0.9 },
+        legL: { ankle: [0.17, ANKLE, 0.22], yaw: 12 },
+        legR: { ankle: [-0.17, ANKLE, -0.12], yaw: 14 },
+      };
+    },
+  },
+  /**
+   * adubação: tira esterco do cesto pousado à esquerda (evento 'scoop') e o lança em leque sobre a
+   * terra à frente e à direita (evento 'toss'), com o giro do tronco acompanhando o arremesso.
+   */
+  spreadManure: {
+    name: 'spreadManure',
+    duration: 1.9,
+    loop: true,
+    events: [{ name: 'scoop', u: 0.28 }, { name: 'toss', u: 0.62 }],
+    pose: (u) => {
+      const dip = keys(u, [[0, 0.3], [0.2, 1], [0.32, 1], [0.45, 0.2], [1, 0.3]]);
+      const swing = keys(u, [[0.3, 0], [0.52, 0.7], [0.62, 1], [0.74, 1.1], [0.9, 0.5], [1, 0]]);
+      const left = 1 - swing;
+      const rHand: V3 = [0.2 * left - 0.3 * swing, 0.54 - 0.12 * dip + 0.42 * swing, 0.42 + 0.14 * swing];
+      const dir: V3 = [-0.2 * left + 0.3 * swing, 0.55 - 0.1 * dip + 0.05 * swing, -0.62 + 0.22 * dip - 0.25 * swing];
+      const [l, r] = twoHands(rHand, dir, 0.44);
+      return {
+        hips: { y: -0.1 - 0.12 * dip, pitch: 10 + 12 * dip - 4 * swing, yaw: 14 * left - 18 * swing },
+        spine: { pitch: 12 + 18 * dip - 8 * swing, yaw: 22 * left - 30 * swing, roll: 3 * left - 4 * swing },
+        neck: { pitch: -12 * dip + 4 * swing, yaw: -8 * left + 14 * swing },
+        armL: { hand: l, pole: [0.7, -0.5, -0.4], curl: 0.9 },
+        armR: { hand: r, pole: [-0.8, -0.6, -0.1], curl: 0.9 },
+        legL: { ankle: [0.18, ANKLE, 0.18], yaw: 14 },
+        legR: { ankle: [-0.18, ANKLE, -0.1], yaw: 16 },
+      };
+    },
+  },
+  /**
+   * ordenha: ajoelhado atrás da ovelha contida, balde no chão; as mãos espremem as tetas em
+   * alternância (eventos 'squirt'), com o tronco inclinado e o olhar baixo.
+   */
+  milk: {
+    name: 'milk',
+    duration: 1.2,
+    loop: true,
+    events: [{ name: 'squirt', u: 0.25 }, { name: 'squirt', u: 0.75 }],
+    pose: (u) => {
+      const k = kneel(u * 0.25);
+      const a = Math.max(0, sin(u * TAU)), b = Math.max(0, -sin(u * TAU));
+      return {
+        hips: { y: -0.56, pitch: 18, z: -0.12 },
+        spine: { pitch: 30 + 1.5 * (a - b), roll: 2 * (a - b) },
+        neck: { pitch: -18 },
+        armL: { hand: [0.07, 0.3 - 0.07 * b, 0.5], pole: [1, -0.4, 0], curl: 0.35 + 0.6 * b, palm: [-1, 0, 0] },
+        armR: { hand: [-0.07, 0.3 - 0.07 * a, 0.5], pole: [-1, -0.4, 0], curl: 0.35 + 0.6 * a, palm: [1, 0, 0] },
+        legL: k.legL,
+        legR: k.legR,
+      };
+    },
+  },
+  /**
+   * condução do rebanho: caminhada com o cajado estendido para o lado (direciona as ovelhas) e
+   * o braço esquerdo acenando de tempos em tempos.
+   */
+  herdDrive: {
+    name: 'herdDrive',
+    duration: 2.2,
+    loop: true,
+    speed: (WALK.stride * 2) / 2.2,
+    pose: (u) => {
+      const w = (u * 2) % 1;
+      const wave = keys(u, [[0, 0], [0.3, 0], [0.42, 1], [0.54, 0.4], [0.66, 1], [0.8, 0], [1, 0]]);
+      const sweep = sin(u * TAU);
+      const p = gait(w, WALK, {
+        R: { hand: [-0.36 - 0.06 * sweep, 1.08 + 0.04 * sweep, 0.3 + 0.08 * sweep], pole: [-1, -0.6, -0.2], curl: 0.9 },
+        L: wave > 0.05 ? { hand: [0.34 + 0.1 * wave, 1.1 + 0.4 * wave, 0.2 + 0.05 * sin(u * TAU * 4)], pole: [1, -0.3, -0.4], curl: 0.2 } : relaxedArm(1, -10 * sin(w * TAU), 14, 0.35),
+      });
+      p.neck = { ...(p.neck ?? {}), yaw: -14 * sweep + 10 * wave };
+      p.spine = { ...(p.spine ?? {}), yaw: -6 * sweep };
+      return p;
     },
   },
 };

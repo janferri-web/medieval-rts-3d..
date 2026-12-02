@@ -5,6 +5,7 @@ import { Simplex2 } from '../utils/noise';
 import { smoothstep } from '../utils/math';
 import { RNG } from '../utils/random';
 import { CropSpec } from './CropTypes';
+import { BALANCE } from '../config/balance';
 
 export type FieldStage = 'preparo' | 'plantio' | 'crescimento' | 'colheita' | 'pousio';
 export const STAGE_LABEL: Record<FieldStage, string> = {
@@ -29,6 +30,10 @@ export interface Plant {
   harvested: boolean;
   post: 'none' | 'stubble' | 'leaves';
   tint: [number, number, number];
+  /** chave estável na grade do campo (fileira:posição) — preserva o estado ao expandir */
+  key: string;
+  /** planta da área de expansão ainda fora do ciclo: a terra é preparada e ela é plantada aos poucos */
+  fresh?: boolean;
 }
 export interface Row {
   idx: number;
@@ -39,6 +44,13 @@ export interface Row {
   /** direção de percurso (fileiras em zigue-zague) */
   dir: 1 | -1;
 }
+
+/** hash inteiro determinístico (estado das plantas independe da extensão do campo) */
+const hash = (a: number, b: number, c: number) => {
+  let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+};
 
 const nF = new Simplex2(7171);
 
@@ -53,15 +65,29 @@ export class Field {
   readonly id = Field.nextId++;
   stage: FieldStage = 'preparo';
   stageTime = 0;
-  readonly x0: number;
-  readonly z0: number;
-  readonly w: number;
-  readonly h: number;
-  readonly mask: Float32Array;
-  readonly u: Float32Array;
-  readonly tilled: Float32Array;
-  readonly rows: Row[] = [];
-  readonly plants: Plant[] = [];
+  x0 = 0;
+  z0 = 0;
+  w = 0;
+  h = 0;
+  mask!: Float32Array;
+  u!: Float32Array;
+  tilled!: Float32Array;
+  /** células do lote recortadas (obstáculo, água, encosta, caminho) — para a pré-visualização */
+  cut!: Uint8Array;
+  rows: Row[] = [];
+  plants: Plant[] = [];
+  /** nível (0..2): tamanho do lote e capacidade de trabalhadores */
+  level: number;
+  R: number;
+  r: number;
+  /** semente da forma do contorno (a mesma em todas as expansões) */
+  readonly shapeSeed: number;
+  /** fertilidade natural média do solo cultivado (0..1) e bônus temporário da adubação */
+  baseFertility = 0.6;
+  fertBoost = 0;
+  /** adubações já realizadas e pedido em andamento */
+  manured = 0;
+  manurePending = false;
   readonly e = new THREE.Vector2();
   readonly d = new THREE.Vector2();
   valid = true;
@@ -83,10 +109,29 @@ export class Field {
     private world: WorldMap,
     nav: NavGrid,
     others: Field[],
-    readonly R = 14,
-    readonly r = 9,
+    level = 0,
+    shapeSeed?: number,
   ) {
-    const W = world;
+    this.level = level;
+    const L = BALANCE.farm.levels[Math.min(level, BALANCE.farm.levels.length - 1)];
+    this.R = L.R;
+    this.r = L.r;
+    this.shapeSeed = shapeSeed ?? this.id;
+    this.build(nav, others);
+  }
+
+  /** fertilidade efetiva (solo + adubo), limitada a 100% */
+  get fertility() {
+    return Math.min(1, this.baseFertility + this.fertBoost);
+  }
+  /** capacidade de trabalhadores do nível atual */
+  get maxWorkers() {
+    return BALANCE.farm.levels[this.level].workers;
+  }
+
+  private build(nav: NavGrid, others: Field[]) {
+    const { cx, cz, R, r } = this;
+    const W = this.world;
     // direção morro abaixo média
     const s = 6;
     const gx = (W.heightAt(cx + s, cz) - W.heightAt(cx - s, cz)) / (2 * s);
@@ -107,6 +152,7 @@ export class Field {
     this.mask = new Float32Array(N);
     this.u = new Float32Array(N);
     this.tilled = new Float32Array(N);
+    this.cut = new Uint8Array(N);
     let ideal = 0, good = 0, slopeSum = 0, blocked = 0;
     const bad: Record<string, number> = {};
     for (let j = 0; j < this.h; j++)
@@ -120,7 +166,7 @@ export class Field {
         const a = Math.abs(pa), b = Math.abs(pb) / taper;
         const cr = 2.2;
         const qx = a - (R - cr), qz = b - (r - cr);
-        const wob = nF.fbm(x / 9 + this.id, z / 9, 2) * 0.7 + nF.fbm(x / 3, z / 3, 2) * 0.25;
+        const wob = nF.fbm(x / 9 + this.shapeSeed, z / 9, 2) * 0.7 + nF.fbm(x / 3, z / 3, 2) * 0.25;
         const sd = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - cr + wob;
         let m = 1 - smoothstep(-0.9, 0.5, sd);
         const k = j * this.w + i;
@@ -138,10 +184,10 @@ export class Field {
           why = 'obstáculos (árvores, rochas, edificações)';
           if (m > 0.5) blocked++;
         }
-        else if (false) why = '';
-        else if (others.some((f) => f.maskAt(x, z) > 0.05)) why = 'outro campo';
+        else if (others.some((f) => f !== this && f.maskAt(x, z) > 0.05)) why = 'outro campo';
         if (why) {
           bad[why] = (bad[why] ?? 0) + 1;
+          if (m > 0.5) this.cut[k] = 1;
           m = 0;
         } else if (m > 0.5) {
           good++;
@@ -166,7 +212,8 @@ export class Field {
       const worst = Object.entries(bad).sort((p, q) => q[1] - p[1])[0];
       this.reasons.push(`área insuficiente${worst ? ` (${worst[0]})` : ''}`);
     }
-    if (blocked > 6) {
+    // nas expansões, árvores e rochas isoladas ficam de fora do lote (recortadas) sem invalidá-lo
+    if (blocked > 6 + this.level * 40) {
       this.valid = false;
       this.reasons.push('árvores ou rochas no local');
     }
@@ -174,6 +221,7 @@ export class Field {
       this.valid = false;
       this.reasons.push('terreno inclinado demais');
     }
+    const crop = this.crop;
     if (crop.needsWaterWithin > 0 && !this.waterNear(crop.needsWaterWithin)) {
       this.valid = false;
       this.reasons.push(`${crop.name.toLowerCase()} precisa de água a menos de ${crop.needsWaterWithin} m`);
@@ -203,18 +251,25 @@ export class Field {
     return (U[k] * (1 - tx) + U[k + 1] * tx) * (1 - tz) + (U[k + this.w] * (1 - tx) + U[k + this.w + 1] * tx) * tz;
   }
 
+  /**
+   * Fileiras numa grade fixa do campo (u = k·espaçamento, posição na fileira = j·espaçamento): as
+   * plantas de um lote expandido coincidem com as do lote anterior, que mantêm o seu estado.
+   */
   private layoutRows() {
-    const rng = new RNG(this.id * 977 + 13);
     let umin = 1e9, umax = -1e9;
     for (let k = 0; k < this.mask.length; k++) if (this.mask[k] > 0.5) {
       umin = Math.min(umin, this.u[k]);
       umax = Math.max(umax, this.u[k]);
     }
-    const sp = this.crop.rowSpacing;
+    const sp = this.crop.rowSpacing, ps = this.crop.plantSpacing;
+    const seed = this.shapeSeed * 977 + 13;
     let idx = 0;
-    for (let uu = umin + sp * 0.5; uu < umax; uu += sp) {
-      const row: Row = { idx, u: uu, plants: [], claimed: null, tilled: false, dir: idx % 2 ? -1 : 1 };
-      for (let t = -this.R; t <= this.R; t += this.crop.plantSpacing) {
+    for (let rk = Math.ceil(umin / sp - 0.5); (rk + 0.5) * sp < umax; rk++) {
+      const uu = (rk + 0.5) * sp;
+      const row: Row = { idx, u: uu, plants: [], claimed: null, tilled: false, dir: rk % 2 ? -1 : 1 };
+      const j0 = Math.ceil(-this.R / ps), j1 = Math.floor(this.R / ps);
+      for (let jj = j0; jj <= j1; jj++) {
+        const t = jj * ps;
         // encontra, ao longo de d, o ponto onde u = uu (bisseção)
         const bx = this.cx + this.e.x * t, bz = this.cz + this.e.y * t;
         let lo = -this.r * 1.6, hi = this.r * 1.6;
@@ -226,30 +281,91 @@ export class Field {
           else lo = mid;
         }
         const sv = (lo + hi) / 2;
+        const rng = new RNG(hash(rk, jj, seed));
         const jt = rng.gauss() * 0.05;
         const x = bx + this.d.x * sv + this.e.x * jt, z = bz + this.d.y * sv + this.e.y * jt;
-        if (this.maskAt(x, z) < 0.6) continue;
         // pequenas imperfeições: falhas na fileira
         if (rng.next() < 0.04) continue;
+        if (this.maskAt(x, z) < 0.6) continue;
         const p: Plant = {
           x, z, y: this.world.heightAt(x, z), row: idx, yaw: rng.next() * Math.PI * 2, size: rng.range(0.85, 1.12), vari: rng.gauss() * 0.06,
           plantedAt: -1, boost: 0, harvested: false, post: 'none', tint: [rng.range(0.92, 1.06), rng.range(0.95, 1.05), rng.range(0.9, 1.02)],
+          key: `${rk}:${jj}`,
         };
         row.plants.push(p);
-        this.plants.push(p);
       }
       if (row.plants.length >= 3) {
         if (row.dir < 0) row.plants.reverse();
+        for (const p of row.plants) this.plants.push(p);
         this.rows.push(row);
         idx++;
       }
     }
   }
 
+  /**
+   * Expansão: adota a geometria do lote maior `n` (mesmo centro, orientação e contorno) mantendo o
+   * estado das plantas, da terra lavrada e das fileiras já existentes. Fileiras novas entram como
+   * `fresh` quando o ciclo já passou do plantio (são preparadas e plantadas aos poucos).
+   */
+  adopt(n: Field) {
+    const old = new Map<string, Plant>();
+    for (const p of this.plants) old.set(p.key, p);
+    const oldRows = new Map<number, Row>();
+    for (const r of this.rows) oldRows.set(Math.round(r.u * 1000), r);
+    // terra lavrada (coordenadas de mundo)
+    const tilled = new Float32Array(n.w * n.h);
+    for (let j = 0; j < n.h; j++)
+      for (let i = 0; i < n.w; i++) {
+        const oi = n.x0 + i - this.x0, oj = n.z0 + j - this.z0;
+        if (oi >= 0 && oj >= 0 && oi < this.w && oj < this.h) tilled[j * n.w + i] = this.tilled[oj * this.w + oi];
+      }
+    const late = this.stage !== 'preparo' && this.stage !== 'plantio';
+    for (const p of n.plants) {
+      const o = old.get(p.key);
+      if (o) {
+        p.plantedAt = o.plantedAt;
+        p.boost = o.boost;
+        p.harvested = o.harvested;
+        p.post = o.post;
+      } else if (late) p.fresh = true;
+    }
+    for (const r of n.rows) {
+      const o = oldRows.get(Math.round(r.u * 1000));
+      r.tilled = !!o && o.tilled && r.plants.every((p) => old.has(p.key));
+    }
+    this.level = n.level;
+    this.R = n.R;
+    this.r = n.r;
+    this.x0 = n.x0;
+    this.z0 = n.z0;
+    this.w = n.w;
+    this.h = n.h;
+    this.mask = n.mask;
+    this.u = n.u;
+    this.tilled = tilled;
+    this.cut = n.cut;
+    this.rows = n.rows;
+    this.plants = n.plants;
+    this.area = n.area;
+    this.idealArea = n.idealArea;
+  }
+
   /** crescimento da planta (0..1, ≥1 = madura) */
   growth(p: Plant, now: number, growTime: number) {
     if (p.plantedAt < 0) return -1;
     return (now - p.plantedAt) / growTime + p.vari + p.boost;
+  }
+
+  /** a terra no ponto já foi lavrada? */
+  tilledAt(x: number, z: number) {
+    const i = Math.round(x - this.x0), j = Math.round(z - this.z0);
+    if (i < 0 || j < 0 || i >= this.w || j >= this.h) return 0;
+    return this.tilled[j * this.w + i];
+  }
+  /** plantas da expansão ainda por preparar/plantar */
+  get freshPlants() {
+    return this.plants.filter((p) => p.fresh);
   }
 
   /** contorno aproximado (para a pré-visualização) — células com máscara > 0 */

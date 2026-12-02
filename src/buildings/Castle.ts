@@ -20,8 +20,8 @@ const T = { stone: 4.2, roof: 2.4, wood: 2, plaster: 2 };
 
 export type { DropPoint } from './Store';
 /** Pilhas visíveis da área de recebimento (as culturas compartilham a pilha de sacos de alimento). */
-export type PileKind = 'wood' | 'gold' | 'iron' | 'clay' | 'food' | 'wool';
-export const pileOf = (r: ResourceType): PileKind => (r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' ? 'food' : (r as PileKind));
+export type PileKind = 'wood' | 'gold' | 'iron' | 'clay' | 'food' | 'wool' | 'manure';
+export const pileOf = (r: ResourceType): PileKind => (r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : (r as PileKind));
 
 function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -110,7 +110,7 @@ export class Castle implements Target, Store {
   readonly obstacles: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
   readonly gate: THREE.Vector3;
   readonly yardCenter: THREE.Vector3;
-  private stock: Record<PileKind, number> = { wood: 0, gold: 0, iron: 0, clay: 0, food: 0, wool: 0 };
+  private stock: Record<PileKind, number> = { wood: 0, gold: 0, iron: 0, clay: 0, food: 0, wool: 0, manure: 0 };
   private logMesh!: THREE.InstancedMesh;
   private logSlots: THREE.Matrix4[] = [];
   private heaps: Partial<Record<PileKind, THREE.InstancedMesh>> = {};
@@ -440,6 +440,8 @@ ${RUIN_GLSL}
       // etapa 4: alimentos (sacos e cestos) e lã (fardos) — entrega provisória no pátio do castelo
       food: { stand: wp(22.6, -4.6), facing: Math.PI / 2 + yaw, pile: wp(24.4, -4.6) },
       wool: { stand: wp(20.0, -5.2), facing: Math.PI + yaw, pile: wp(20.0, -7.2) },
+      // pecuária v2: monte de esterco (adubo) num canto do pátio
+      manure: { stand: wp(24.4, 2.2), facing: Math.PI / 2 + yaw, pile: wp(26.2, 2.2) },
     };
     const ob = (x0: number, x1: number, z0: number, z1: number) => {
       this.localObs.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
@@ -563,12 +565,13 @@ ${RUIN_GLSL}
       }
     g.add(this.logMesh);
     // montes de minério e argila (pedaços instanciados)
-    const heapMat: Record<'gold' | 'iron' | 'clay', THREE.MeshStandardMaterial> = {
+    const heapMat: Record<'gold' | 'iron' | 'clay' | 'manure', THREE.MeshStandardMaterial> = {
       gold: new THREE.MeshStandardMaterial({ color: 0x8a7a55, roughness: 0.6, metalness: 0.35 }),
       iron: new THREE.MeshStandardMaterial({ color: 0x5a4438, roughness: 0.8, metalness: 0.2 }),
       clay: new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.95 }),
+      manure: new THREE.MeshStandardMaterial({ color: 0x3e2f22, roughness: 1 }),
     };
-    const centers: Record<'gold' | 'iron' | 'clay', [number, number]> = { gold: [21.0, 1.4], iron: [21.0, 4.9], clay: [16.7, 4.6] };
+    const centers: Record<'gold' | 'iron' | 'clay' | 'manure', [number, number]> = { gold: [21.0, 1.4], iron: [21.0, 4.9], clay: [16.7, 4.6], manure: [26.2, 2.2] };
     // sacos de alimentos e fardos de lã: pilhas que crescem com as entregas
     {
       const sack = new THREE.SphereGeometry(0.28, 10, 8);
@@ -610,7 +613,7 @@ ${RUIN_GLSL}
         g.add(im);
       }
     }
-    for (const r of ['gold', 'iron', 'clay'] as const) {
+    for (const r of ['gold', 'iron', 'clay', 'manure'] as const) {
       patchMaterial(heapMat[r], {});
       const im = new THREE.InstancedMesh(lumpGeometry(r.length + 3), heapMat[r], 160);
       im.castShadow = true;
@@ -625,8 +628,8 @@ ${RUIN_GLSL}
         const rad = 0.75 * (1 - layer / 7) * Math.sqrt(rnd());
         const a = rnd() * Math.PI * 2;
         const [cx, cz] = centers[r];
-        const sc = r === 'clay' ? 2.6 : 2.0;
-        slots.push(new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(a) * rad * (r === 'clay' ? 1 : 0.95), 0.05 + layer * 0.07 + rnd() * 0.03, cz + Math.sin(a) * rad), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), new THREE.Vector3(sc, sc * 0.8, sc)));
+        const sc = r === 'clay' || r === 'manure' ? 2.6 : 2.0;
+        slots.push(new THREE.Matrix4().compose(new THREE.Vector3(cx + Math.cos(a) * rad * (r === 'clay' || r === 'manure' ? 1 : 0.95), 0.05 + layer * 0.07 + rnd() * 0.03, cz + Math.sin(a) * rad), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), new THREE.Vector3(sc, sc * 0.8, sc)));
       }
       this.heaps[r] = im;
       this.heapSlots[r] = slots;

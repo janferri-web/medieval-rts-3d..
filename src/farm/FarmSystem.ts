@@ -10,6 +10,9 @@ import { BALANCE } from '../config/balance';
 import { CROPS, CROP_IDS, CropId, stageOf } from './CropTypes';
 import { cropGeometry } from './CropModels';
 import { Field, Plant, Row } from './Field';
+import { fertility, fertilityColor } from './Fertility';
+import { lumpGeometry } from '../units/Equipment';
+import { patchMaterial } from '../render/Materials';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const PANICLE: [number, number, number][] = [
@@ -91,9 +94,47 @@ export class FarmSystem {
   showPreview(crop: CropId, x: number, z: number): Field {
     const f = new Field(CROPS[crop], x, z, this.world, this.nav, this.fields);
     this.previewField = f;
-    const pos: number[] = [], col: number[] = [];
     const c = f.valid ? [0.55, 0.85, 0.35] : [0.95, 0.35, 0.25];
-    for (const cell of f.cells()) {
+    this.previewMesh(f.cells().map((cell) => ({ ...cell, c })));
+    return f;
+  }
+
+  /**
+   * Pré-visualização da expansão: só a faixa nova do lote, colorida pela fertilidade do solo
+   * (verde = fértil, amarelo = médio, vermelho = pobre); células recortadas por obstáculos,
+   * água, encosta ou caminho aparecem em vermelho-escuro.
+   */
+  previewExpand(f: Field): Field {
+    const n = new Field(f.crop, f.cx, f.cz, this.world, this.nav, this.fields.filter((o) => o !== f), f.level + 1, f.shapeSeed);
+    this.previewField = n;
+    n.baseFertility = this.meanFertility(n);
+    const cells: { x: number; z: number; m: number; c: number[] }[] = [];
+    const col = new THREE.Color();
+    for (let j = 0; j < n.h; j++)
+      for (let i = 0; i < n.w; i++) {
+        const k = j * n.w + i, x = n.x0 + i, z = n.z0 + j;
+        const inOld = f.maskAt(x, z) > 0.3;
+        if (n.cut[k] && !inOld) {
+          cells.push({ x, z, m: 1, c: [0.55, 0.12, 0.08] });
+          continue;
+        }
+        const m = n.mask[k];
+        if (m <= 0.02) continue;
+        if (inOld) {
+          cells.push({ x, z, m: m * 0.35, c: [0.9, 0.85, 0.6] });
+          continue;
+        }
+        fertilityColor(fertility(this.world, f.crop.id, x, z), col);
+        cells.push({ x, z, m, c: n.valid ? [col.r, col.g, col.b] : [0.95, 0.35, 0.25] });
+      }
+    this.previewMesh(cells);
+    return n;
+  }
+
+  private previewMesh(cells: { x: number; z: number; m: number; c: number[] }[]) {
+    const pos: number[] = [], col: number[] = [];
+    for (const cell of cells) {
+      const c = cell.c;
       const y = (a: number, b: number) => this.world.heightAt(a, b) + 0.06;
       const x0 = cell.x - 0.5, x1 = cell.x + 0.5, z0 = cell.z - 0.5, z1 = cell.z + 0.5;
       const k = Math.min(1, cell.m * 1.4);
@@ -106,7 +147,6 @@ export class FarmSystem {
     this.preview.geometry.dispose();
     this.preview.geometry = g;
     this.preview.visible = true;
-    return f;
   }
   hidePreview() {
     this.preview.visible = false;
@@ -117,10 +157,104 @@ export class FarmSystem {
   createField(crop: CropId, x: number, z: number): Field | null {
     const f = new Field(CROPS[crop], x, z, this.world, this.nav, this.fields);
     if (!f.valid) return null;
+    f.baseFertility = this.meanFertility(f);
     this.fields.push(f);
     this.hidePreview();
     this.writeField(f, false);
     return f;
+  }
+
+  /** fertilidade natural média sob as plantas do lote */
+  meanFertility(f: Field) {
+    let s = 0;
+    for (const p of f.plants) s += fertility(this.world, f.crop.id, p.x, p.z);
+    return f.plants.length ? s / f.plants.length : fertility(this.world, f.crop.id, f.cx, f.cz);
+  }
+
+  /**
+   * Expande o campo para o lote `n` (de previewExpand): mesma forma, maior. A fertilidade passa a
+   * considerar toda a superfície cultivada; a faixa nova é preparada e plantada pelos trabalhadores.
+   */
+  expandField(f: Field, n: Field) {
+    if (!n.valid || n.level !== f.level + 1) return false;
+    f.adopt(n);
+    f.baseFertility = n.baseFertility;
+    for (const r of f.rows) r.claimed = null;
+    this.writeField(f, false);
+    this.hidePreview();
+    this.rebuildT = 0;
+    return true;
+  }
+
+  /**
+   * Produção estimada (alimento por hora de jogo) com `workers` trabalhadores: rendimento de um ciclo
+   * (plantas × rendimento × fertilidade × pesquisas) sobre o tempo do ciclo (crescimento + pousio +
+   * trabalho, que diminui com mais gente até a capacidade do campo).
+   */
+  productivity(f: Field, workers: number, yieldMul: number) {
+    const w = Math.min(workers, f.maxWorkers);
+    if (w <= 0 || !f.plants.length) return 0;
+    const F = BALANCE.farm;
+    const perCycle = f.plants.length * f.crop.yieldPerPlant * yieldMul * (f.crop.harvest === 'dig' ? 0.7 * 4 : 1);
+    const cycle = f.crop.growTime * F.growthScale + F.fallowTime + (f.plants.length * F.laborPerPlant) / w;
+    return (perCycle / cycle) * BALANCE.kingdom.hourSeconds;
+  }
+
+  // ------------------------------------------------------------------ esterco espalhado (visível até ser incorporado ao solo)
+  private dung: { x: number; y: number; z: number; s: number; r: number; t: number }[] = [];
+  private dungMesh: THREE.InstancedMesh | null = null;
+  private dungDirty = false;
+  /** um punhado de esterco cai no chão em volta de (x, z) */
+  scatterManure(x: number, z: number, n = 6, spread = 1.1) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      this.dung.push({ x: px, y: this.world.heightAt(px, pz), z: pz, s: 0.6 + Math.random() * 0.7, r: Math.random() * 6, t: 0 });
+    }
+    if (this.dung.length > 1800) this.dung.splice(0, this.dung.length - 1800);
+    this.dungDirty = true;
+  }
+  private updateDung(dt: number) {
+    if (!this.dung.length && !this.dungMesh?.count) return;
+    if (!this.dungMesh) {
+      const mat = patchMaterial(new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 1 }), {});
+      this.dungMesh = new THREE.InstancedMesh(lumpGeometry(21).scale(0.11, 0.06, 0.11), mat, 1800);
+      this.dungMesh.receiveShadow = true;
+      this.dungMesh.frustumCulled = false;
+      this.dungMesh.name = 'farm.manure';
+      this.group.add(this.dungMesh);
+    }
+    // o esterco se desfaz devagar no solo (≈ 4 min)
+    let changed = this.dungDirty;
+    for (let i = this.dung.length - 1; i >= 0; i--) {
+      const d = this.dung[i];
+      const was = d.t;
+      d.t += dt / 240;
+      if (d.t >= 1) {
+        this.dung.splice(i, 1);
+        changed = true;
+      } else if (Math.floor(was * 8) !== Math.floor(d.t * 8)) changed = true;
+    }
+    if (!changed) return;
+    this.dungDirty = false;
+    const im = this.dungMesh;
+    this.dung.forEach((d, i) => {
+      const k = d.s * (1 - d.t * 0.7);
+      _e.set(0, d.r, 0);
+      _q.setFromEuler(_e);
+      _p.set(d.x, d.y + 0.01, d.z);
+      _s.set(k, k * (1 - d.t * 0.5), k);
+      _m.compose(_p, _q, _s);
+      im.setMatrixAt(i, _m);
+    });
+    im.count = this.dung.length;
+    im.instanceMatrix.needsUpdate = true;
+  }
+  /** a enxada incorpora o esterco à terra */
+  private buryDung(x: number, z: number, r: number) {
+    const n = this.dung.length;
+    this.dung = this.dung.filter((d) => Math.hypot(d.x - x, d.z - z) > r);
+    if (this.dung.length !== n) this.dungDirty = true;
   }
 
   fieldAt(x: number, z: number): Field | null {
@@ -256,6 +390,7 @@ export class FarmSystem {
       }
     this.writeField(f, true, i0, j0, i1, j1);
     for (const l of this.veg.layers) if (l.name.startsWith('andes.') || l.name.startsWith('ground.')) l.hideWhere((px, pz) => Math.hypot(px - x, pz - z) < radius + 0.3 && f.maskAt(px, pz) > 0.15, x - 2, x + 2, z - 2, z + 2);
+    this.buryDung(x, z, radius);
     // restos da colheita anterior são incorporados ao solo
     for (const p of f.plants) if (p.post !== 'none' && Math.hypot(p.x - x, p.z - z) < radius + 0.2) p.post = 'none';
     this.rebuildT = 0;
@@ -300,13 +435,19 @@ export class FarmSystem {
           if (f.plants.every((p) => p.plantedAt >= 0)) this.setStage(f, 'crescimento');
           break;
         case 'crescimento': {
-          let ripe = 0;
-          for (const p of f.plants) if (this.growthOf(f, p) >= 1) ripe++;
-          if (ripe >= f.plants.length * 0.92) this.setStage(f, 'colheita');
+          // plantas da expansão entram no ciclo quando são plantadas
+          let ripe = 0, n = 0;
+          for (const p of f.plants) {
+            if (p.fresh && p.plantedAt >= 0) p.fresh = false;
+            if (p.fresh) continue;
+            n++;
+            if (this.growthOf(f, p) >= 1) ripe++;
+          }
+          if (n && ripe >= n * 0.92) this.setStage(f, 'colheita');
           break;
         }
         case 'colheita':
-          if (f.plants.every((p) => p.harvested)) this.setStage(f, 'pousio');
+          if (f.plants.every((p) => p.harvested || p.fresh || p.plantedAt < 0)) this.setStage(f, 'pousio');
           break;
         case 'pousio':
           if (f.stageTime > BALANCE.farm.fallowTime) {
@@ -318,13 +459,17 @@ export class FarmSystem {
               p.plantedAt = -1;
               p.harvested = false;
               p.boost = 0;
+              p.fresh = false;
             }
             f.cycles++;
+            // o adubo vai sendo consumido a cada ciclo
+            f.fertBoost = Math.max(0, f.fertBoost - BALANCE.farm.manure.decayPerCycle);
             this.setStage(f, 'preparo');
           }
           break;
       }
     }
+    this.updateDung(dt);
     this.canopyT -= realDt;
     if (this.canopyT <= 0) {
       this.canopyT = 1.2;

@@ -293,3 +293,52 @@ html, body {
 .sbody .csub { justify-content: flex-start; }
 .sbody .cbtn { align-self: flex-start; margin-top: auto; }
 .sbody .ok { color: #9ac77a; font-weight: 700; }
+
+/* ---- painel compacto (lavouras e rebanhos) ---- */
+.mp { position: fixed; z-index: 15; right: max(8px, env(safe-area-inset-right)); top: 46px; width: min(272px, 46vw); max-height: calc(100vh - 56px); display: flex; flex-direction: column; background: var(--parch); border: 1px solid var(--brass); border-radius: 12px; box-shadow: 0 8px 28px #000c, inset 0 0 0 3px #1f1a14, inset 0 0 0 4px #b8924a55; color: var(--ink); font: 13px Georgia, serif; }
+.mphead { display: flex; gap: 8px; padding: 7px 40px 4px 8px; align-items: center; }
+.mpimg { width: 74px; height: 54px; flex: none; object-fit: cover; border-radius: 7px; border: 1px solid #7a5f34; overflow: hidden; background: #12100c; }
+.mpimg svg { width: 100%; height: 100%; display: block; }
+.mpt b { font: 700 15px Georgia, serif; color: var(--brass2); }
+.mplv { display: flex; align-items: center; gap: 1px; margin-top: 2px; }
+.mplv span { width: 15px; height: 15px; opacity: 0.25; filter: grayscale(1); }
+.mplv span.on { opacity: 1; filter: none; }
+.mplv svg { width: 100%; height: 100%; }
+.mplv small { margin-left: 5px; font: 700 11px system-ui; color: #cdbf9f; }
+.mpsub { font: 11px system-ui; color: #cdbf9f; margin-top: 2px; display: flex; gap: 4px; align-items: center; }
+.mpsub svg { width: 14px; height: 14px; }
+.mpbody { overflow-y: auto; padding: 4px 8px 8px; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.mpgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.mpgrid.c3 { grid-template-columns: 1fr 1fr 1fr; }
+.mpc { display: flex; align-items: center; gap: 4px; padding: 3px 5px; background: #2a2219; border: 1px solid #5a4630; border-radius: 7px; min-width: 0; }
+.mpc > svg { width: 24px; height: 24px; flex: none; }
+.mpc > div { min-width: 0; flex: 1; }
+.mpc b { display: block; font: 700 15px/1.1 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mpc small { display: block; font: 10px/1.1 system-ui; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mpbar { position: relative; display: block; height: 4px; margin-top: 2px; background: #15110c; border-radius: 2px; overflow: hidden; }
+.mpbar > i { display: block; height: 100%; background: linear-gradient(90deg, #7a9a3c, #a9c75a); }
+.mpbar > i.boost { position: absolute; top: 0; background: #8a5a32; }
+.mpstep { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; padding: 3px 6px; background: #2a2219; border: 1px solid #5a4630; border-radius: 8px; }
+.mpstep > svg { width: 26px; height: 26px; }
+.mpval { flex: 1; text-align: center; font: 700 18px system-ui; font-variant-numeric: tabular-nums; }
+.mpval small { font: 12px system-ui; opacity: 0.7; }
+.mpbtn { width: 38px; height: 34px; padding: 5px; background: linear-gradient(#4a3d2a, #33291d); border: 1px solid #8a6d3f; border-radius: 8px; cursor: pointer; }
+.mpbtn svg { width: 100%; height: 100%; }
+.mpbtn:disabled { opacity: 0.35; }
+.mpacts { display: flex; gap: 5px; margin-top: 6px; }
+.mpact { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 3px 4px; background: linear-gradient(#5a4828, #3a2f1e); border: 1px solid var(--brass); border-radius: 9px; color: #fff4d8; font: 700 12px Georgia, serif; cursor: pointer; min-width: 0; }
+.mpact > svg { width: 30px; height: 30px; }
+.mpact small { font: 700 11px system-ui; display: flex; align-items: center; gap: 2px; color: #e9dcbc; }
+.mpact small svg { width: 14px; height: 14px; }
+.mpact small .lack { color: #ff9a80; }
+.mpact:disabled { opacity: 0.42; }
+.mpnote { display: flex; align-items: center; gap: 4px; font: 11px system-ui; color: #cdbf9f; margin-top: 4px; }
+.mpnote svg { width: 16px; height: 16px; }
+.dots { display: inline-flex; gap: 2px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: #5a4630; display: inline-block; }
+.dots i.on { background: #a9c75a; }
+.foodrow { display: flex; align-items: center; gap: 4px; padding: 3px 6px; background: #2a2219; border: 1px solid #5a4630; border-radius: 7px; margin-bottom: 8px; }
+.foodrow svg { width: 26px; height: 26px; }
+.foodrow .off { opacity: 0.25; filter: grayscale(1); }
+.foodrow b { margin-left: auto; font: 700 15px system-ui; color: #a9c75a; }
+@media (max-height: 420px) { .mp { top: 40px; max-height: calc(100vh - 46px); } .mpimg { width: 60px; height: 44px; } .mpact > svg { width: 24px; height: 24px; } }

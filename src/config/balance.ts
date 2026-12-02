@@ -35,9 +35,57 @@ export const BALANCE = {
     hoeStrikes: 1,
     /** pausa (s) entre a colheita e o novo preparo do solo */
     fallowTime: 18,
+    /**
+     * níveis da lavoura: meia-largura (R, ao longo das curvas de nível) e meia-profundidade (r) do lote,
+     * capacidade de trabalhadores e custo da expansão para chegar a este nível
+     */
+    levels: [
+      { R: 14, r: 9, workers: 3, cost: {} },
+      { R: 19.5, r: 12.5, workers: 6, cost: { coins: 60, wood: 20 } },
+      { R: 24, r: 15.5, workers: 9, cost: { coins: 120, wood: 40 } },
+    ] as { R: number; r: number; workers: number; cost: Record<string, number> }[],
+    /** trabalho (s de um trabalhador) por planta e por ciclo: preparo + plantio + colheita + transporte (estimativa da produtividade) */
+    laborPerPlant: 7,
+    /** adubação orgânica com esterco das ovelhas */
+    manure: {
+      /** esterco por aplicação */
+      cost: 10,
+      /** ganho de fertilidade por aplicação (pontos percentuais / 100) e teto do bônus acumulado */
+      boost: 0.15,
+      maxBoost: 0.15,
+      /** perda do bônus a cada ciclo agrícola completo (novo preparo do solo) */
+      decayPerCycle: 0.05,
+      /** pontos do campo onde o esterco é espalhado (por nível) */
+      spots: [8, 12, 16],
+    },
   },
-  /** pastoreio (etapa 4) */
+  /** pastoreio (etapa 4; ampliado na pecuária v2) */
   sheep: {
+    /** níveis do rebanho: ovelhas máximas, pastores, raio da pastagem (m) e custo para chegar ao nível */
+    levels: [
+      { sheep: 10, shepherds: 2, radius: 22, cost: {} },
+      { sheep: 20, shepherds: 4, radius: 30, cost: { coins: 90, wood: 30 } },
+      { sheep: 30, shepherds: 6, radius: 38, cost: { coins: 180, wood: 60 } },
+    ] as { sheep: number; shepherds: number; radius: number; cost: Record<string, number> }[],
+    /** melhoria da pastagem (semeadura de trevo e capins): níveis, ganho de qualidade e custo por nível */
+    improve: { levels: 3, gain: 0.1, cost: [{ coins: 50 }, { coins: 90 }, { coins: 140 }] as Record<string, number>[] },
+    /** compra de ovelhas (chegam caminhando pela trilha da serra) */
+    buy: { count: 3, price: 22 },
+    /** ovelhas por pastor para o rendimento pleno (abaixo disso a produção cai) */
+    sheepPerShepherd: 5,
+    /** leite acumulado por ovelha adulta por segundo e leite por ordenha completa */
+    milkRate: 0.005,
+    milkPerMilking: 1.4,
+    /** esterco por ovelha adulta por segundo de jogo; cada monte no pasto guarda até `pileSize` */
+    manureRate: 0.012,
+    pileSize: 3,
+    maxPiles: 40,
+    /** cargas por viagem (lã, leite, esterco) */
+    carry: { wool: 6, milk: 8, manure: 10 },
+    /** saúde: alvo base e pesos; velocidade de ajuste (fração por hora) */
+    health: { base: 0.42, quality: 0.38, care: 0.12, crowd: 0.25, research: 0.12, rate: 0.35 },
+    /** área de pasto (m²) por ovelha antes do sobrepastoreio */
+    areaPerSheep: 90,
     /** lã acumulada por ovelha por segundo de jogo (kg) */
     woolRate: 0.004,
     /** lã por tosquia (por ovelha) */
@@ -56,7 +104,7 @@ export const BALANCE = {
     /** duração de uma "hora" de jogo em segundos reais (arrecadação e consumo são por hora) */
     hourSeconds: 60,
     /** recursos iniciais (suficientes para o Salão Real e o início da economia) */
-    start: { wood: 260, clay: 180, iron: 70, gold: 0, potato: 40, quinoa: 20, barley: 20, fava: 20, wool: 0, coins: 160 },
+    start: { wood: 260, clay: 180, iron: 70, gold: 0, potato: 40, quinoa: 20, barley: 20, fava: 20, wool: 0, milk: 0, manure: 0, coins: 160 },
     /** imposto inicial (0..0,5) */
     tax: 0.15,
     /** ouro por trabalhador por hora com imposto de 100% (escala linear com a taxa) */
@@ -77,6 +125,11 @@ export const BALANCE = {
     /** cunhagem do ouro bruto interno (unidades por segundo e moedas por unidade) */
     mintPerSecond: 0.4,
     mintRate: 1,
+    /**
+     * diversidade alimentar: bônus de satisfação por número de alimentos disponíveis no estoque interno
+     * (índice = quantidade de alimentos); um alimento conta quando há ao menos `minPerPerson` por morador
+     */
+    diversity: { bonus: [0, 0, 5, 10, 15, 20], minPerPerson: 0.5 },
   },
   /** porto e comércio (etapa 5) */
   port: {

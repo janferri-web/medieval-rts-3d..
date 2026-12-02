@@ -73,6 +73,9 @@ export class FarmerBehavior {
   private ground: THREE.Mesh[] = [];
   private pullCount = 0;
   private sowRow: Row | null = null;
+  /** tarefa atual (os eventos dos clipes dependem dela) */
+  private task: 'till' | 'tillSpot' | 'plant' | 'sow' | 'tend' | 'harvest' | 'freshPlant' | null = null;
+  private spot: Plant | null = null;
 
   constructor(
     readonly u: Worker,
@@ -92,6 +95,7 @@ export class FarmerBehavior {
 
   dispose() {
     this.field.workers.delete(this.u.id);
+    this.releaseSpot();
     this.sys.releaseRows(this.field, this.u.id);
     this.held?.removeFromParent();
     for (const g of this.ground) g.removeFromParent();
@@ -138,9 +142,16 @@ export class FarmerBehavior {
   next(): void {
     this.busy = false;
     this.u.action = null;
+    this.task = null;
+    this.releaseSpot();
     const f = this.field;
     const cap = BALANCE.farm.carry;
     if (this.load >= cap || (this.load > 0 && f.stage !== 'colheita')) return this.deliver();
+    // área da expansão: prepara a terra (qualquer estágio) e planta durante o crescimento
+    if (f.stage === 'crescimento' || f.stage === 'pousio') {
+      const fr = this.freshWork();
+      if (fr) return fr();
+    }
     switch (f.stage) {
       case 'preparo': {
         const r = this.sys.claimRow(f, this.u.id, (r) => !r.tilled);
@@ -155,13 +166,68 @@ export class FarmerBehavior {
       case 'crescimento':
         return this.tend();
       case 'colheita': {
-        const r = this.sys.claimRow(f, this.u.id, (r) => r.plants.some((p) => !p.harvested));
-        if (!r) return this.load > 0 ? this.deliver() : this.idleNear('Aguardando (colheita)');
+        const r = this.sys.claimRow(f, this.u.id, (r) => r.plants.some((p) => !p.harvested && p.plantedAt >= 0 && !p.fresh));
+        if (!r) {
+          if (this.load > 0) return this.deliver();
+          const fr = this.freshWork();
+          return fr ? fr() : this.idleNear('Aguardando (colheita)');
+        }
         return this.harvest(r);
       }
       default:
         return this.idleNear('Descanso do solo (novo ciclo em breve)');
     }
+  }
+
+  private releaseSpot() {
+    if (this.spot && (this.spot as Plant & { claim?: number }).claim === this.u.id) (this.spot as Plant & { claim?: number }).claim = undefined;
+    this.spot = null;
+  }
+  /** próxima planta da expansão a preparar (terra) ou plantar — a mais próxima ainda livre */
+  private freshWork(): (() => void) | null {
+    const f = this.field;
+    let best: Plant | null = null, bd = 1e9;
+    const canPlant = f.stage === 'crescimento';
+    for (const p of f.plants) {
+      if (!p.fresh || p.plantedAt >= 0) continue;
+      const c = (p as Plant & { claim?: number }).claim;
+      if (c !== undefined && c !== this.u.id) continue;
+      const tilled = f.tilledAt(p.x, p.z) > 0.5;
+      if (tilled && !canPlant) continue;
+      const d = Math.hypot(p.x - this.u.pos.x, p.z - this.u.pos.z) + (tilled ? 0 : 0.5);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    if (!best) return null;
+    const p = best;
+    this.spot = p;
+    (p as Plant & { claim?: number }).claim = this.u.id;
+    const d = this.rowDir(f.rows[p.row] ?? f.rows[0]);
+    if (f.tilledAt(p.x, p.z) <= 0.5)
+      return () => {
+        this.label = 'Preparando a área nova';
+        this.task = 'tillSpot';
+        this.walk(p.x - d.x * 0.85, p.z - d.y * 0.85, () => {
+          this.tool('hoe');
+          this.u.faceTo(Math.atan2(d.x, d.y), () => {
+            this.task = 'tillSpot';
+            this.strikes = 0;
+            this.act('hoe');
+          });
+        });
+      };
+    return () => {
+      this.label = 'Plantando na área nova';
+      this.tool(null);
+      this.ensureSeedBag();
+      this.task = 'freshPlant';
+      this.walk(p.x - d.x * 0.5, p.z - d.y * 0.5, () => {
+        this.task = 'freshPlant';
+        this.u.faceTo(this.yawTo(p.x, p.z), () => this.act('plantSeed', () => this.next()));
+      });
+    };
   }
 
   private idleNear(label: string): void {
@@ -188,6 +254,7 @@ export class FarmerBehavior {
       this.tool('hoe');
       this.u.faceTo(Math.atan2(d.x, d.y), () => {
         this.strikes = 0;
+        this.task = 'till';
         this.act('hoe');
       });
     });
@@ -213,6 +280,7 @@ export class FarmerBehavior {
     this.plant = p;
     const d = this.rowDir(r);
     this.walk(p.x - d.x * 0.5, p.z - d.y * 0.5, () => {
+      this.task = 'plant';
       this.u.faceTo(this.yawTo(p.x, p.z), () => this.act('plantSeed', () => this.next()));
     });
   }
@@ -286,7 +354,7 @@ export class FarmerBehavior {
     const crop = this.field.crop;
     this.row = r;
     this.ensureContainer();
-    const p = r.plants.find((q) => !q.harvested);
+    const p = r.plants.find((q) => !q.harvested && q.plantedAt >= 0 && !q.fresh);
     if (!p) return this.next();
     this.plant = p;
     const d = this.rowDir(r);
@@ -306,6 +374,7 @@ export class FarmerBehavior {
           this.tool('hoe');
           this.u.faceTo(Math.atan2(d.x, d.y), () => {
             this.strikes = 0;
+            this.task = 'harvest';
             this.act('hoe');
           });
         }),
@@ -367,7 +436,14 @@ export class FarmerBehavior {
       blade.y = this.sys.world.heightAt(blade.x, blade.z);
       this.fx.burst('clay', blade.clone().setY(blade.y + 0.05), new THREE.Vector3(0, 1, 0), 6, 1.4, 0.6);
       this.fx.burst('dust', blade, new THREE.Vector3(0, 0.3, 0), 1, 0.4, 1);
-      if (f.stage === 'preparo' && this.row) {
+      if (this.task === 'tillSpot' && this.spot) {
+        this.sys.tillAt(f, blade.x, blade.z);
+        this.sys.tillAt(f, this.spot.x, this.spot.z, 0.9);
+        if (++this.strikes >= 2) {
+          this.u.action = null;
+          this.next();
+        }
+      } else if (this.task === 'till' && f.stage === 'preparo' && this.row) {
         this.sys.tillAt(f, blade.x, blade.z);
         if (++this.strikes >= BALANCE.farm.hoeStrikes) {
           // avança ~1 m pela fileira
@@ -380,7 +456,7 @@ export class FarmerBehavior {
           this.u.action = null;
           this.next();
         }
-      } else if (f.stage === 'colheita' && this.plant && f.crop.harvest === 'dig') {
+      } else if (this.task === 'harvest' && f.stage === 'colheita' && this.plant && f.crop.harvest === 'dig') {
         // desenterra os tubérculos: a moita sai e as batatas ficam à vista no chão
         const p = this.plant;
         p.harvested = true;
@@ -424,6 +500,13 @@ export class FarmerBehavior {
           this.next();
         }
       }
+      return;
+    }
+    if (clip === 'plantSeed' && name === 'plant' && this.task === 'freshPlant' && this.spot) {
+      // planta a cova e as vizinhas já preparadas da área nova
+      const s0 = this.spot;
+      for (const p of f.plants) if (p.fresh && p.plantedAt < 0 && Math.hypot(p.x - s0.x, p.z - s0.z) < 1.1 && f.tilledAt(p.x, p.z) > 0.5) p.plantedAt = this.sys.now;
+      this.fx.burst('dust', new THREE.Vector3(s0.x, s0.y + 0.03, s0.z), new THREE.Vector3(0, 0.2, 0), 1, 0.3, 0.8);
       return;
     }
     if (clip === 'plantSeed' && name === 'plant' && this.plant) {

@@ -299,7 +299,7 @@ export class Building implements Target {
 }
 
 // ====================================================================== Porto
-const PILE_KEYS: PileKind[] = ['wood', 'gold', 'iron', 'clay', 'food', 'wool'];
+const PILE_KEYS: PileKind[] = ['wood', 'gold', 'iron', 'clay', 'food', 'wool', 'manure'];
 
 /**
  * Porto: único edifício inicial. Armazém provisório (antes do Salão Real), área de armazenamento das
@@ -330,6 +330,7 @@ export class Port extends Building implements Store {
       clay: { stand: W(4.6, 0.8), facing: f(-1, 0), pile: W(2.6, 0.0) },
       food: { stand: W(4.6, -1.0), facing: f(-1, 0), pile: W(2.4, -1.4) },
       wool: { stand: W(-0.2, 3.4), facing: f(0, -1), pile: W(-0.4, 0.4) },
+      manure: { stand: W(-3.6, -1.6), facing: f(1, 0), pile: W(-1.8, -1.6) },
     };
     this.gate = this.point('camp');
     this.yardCenter = W(0, 3);
@@ -337,7 +338,7 @@ export class Port extends Building implements Store {
   }
 
   dropFor(r: ResourceType): DropPoint {
-    const k: PileKind = r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' ? 'food' : (r as PileKind);
+    const k: PileKind = r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : (r as PileKind);
     return this.drop[k];
   }
   addStock() {
@@ -377,6 +378,7 @@ export class Port extends Building implements Store {
       clay: patchMaterial(new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.95 }), {}),
       food: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xa08a62, roughness: 0.95 }), {}),
       wool: patchMaterial(new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 1 }), {}),
+      manure: patchMaterial(new THREE.MeshStandardMaterial({ color: 0x3e2f22, roughness: 1 }), {}),
     };
     const geos: Record<PileKind, THREE.BufferGeometry> = {
       wood: new THREE.CylinderGeometry(0.13, 0.14, 2.2, 8).rotateZ(Math.PI / 2),
@@ -385,9 +387,10 @@ export class Port extends Building implements Store {
       clay: lumpGeometry(5).scale(5, 4, 5),
       food: new THREE.SphereGeometry(0.28, 8, 6).scale(1, 0.85, 0.82),
       wool: new THREE.SphereGeometry(0.3, 10, 7).scale(1.3, 0.8, 1),
+      manure: lumpGeometry(9).scale(4.4, 3, 4.4),
     };
     const st = this.local.points.storage;
-    const centers: Record<PileKind, [number, number]> = { wood: [-1.6, 1.4], gold: [0.6, 1.5], iron: [2.2, 1.5], clay: [2.6, 0.0], food: [2.4, -1.4], wool: [-0.4, 0.4] };
+    const centers: Record<PileKind, [number, number]> = { wood: [-1.6, 1.4], gold: [0.6, 1.5], iron: [2.2, 1.5], clay: [2.6, 0.0], food: [2.4, -1.4], wool: [-0.4, 0.4], manure: [-1.8, -1.6] };
     let sd = 11;
     const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
     for (const k of PILE_KEYS) {

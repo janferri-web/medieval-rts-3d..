@@ -48,6 +48,8 @@ Gerados pelo projeto na etapa 5 (tudo procedural, em tempo de execução; nenhum
 | **Revisão:** capa bordada, elmo fechado com penacho, peitoral/espaldares, lança com flâmula | `src/units/RiderGear.ts` |
 | **Revisão:** ilustrações das pesquisas e melhorias (SVG vetorial desenhado em código) | `src/ui/StudyArt.ts` |
 
+| **Agricultura/pecuária v2:** montes de esterco, balde de leite, cesto de esterco, prévias de expansão, ícones e ilustrações das novas pesquisas (procedurais/SVG em código) | `src/farm/FarmSystem.ts`, `src/animals/Herd.ts`, `src/animals/Shepherd.ts`, `src/ui/Icons.ts`, `src/ui/StudyArt.ts` |
+
 As imagens de referência enviadas pelo usuário (cavaleiros, cavalaria pesada, arqueiro montado) serviram apenas como referência visual de proporções, cores e equipamento; nenhuma foi incorporada ao jogo.
 
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.

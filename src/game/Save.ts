@@ -9,7 +9,6 @@ import { ShepherdRole } from '../animals/Shepherd';
 import { BuilderRole } from '../units/Builder';
 import { PorterRole } from './Trade';
 import type { CropId } from '../farm/CropTypes';
-import type { Field } from '../farm/Field';
 import type { ShipClass } from '../naval/ShipTypes';
 import { UNIT_SPECS, RecruitKind } from './Recruit';
 
@@ -29,8 +28,8 @@ interface SaveData {
   riders: { kind: MountedKind; name: string; x: number; z: number; hp: number }[];
   packHorses: number;
   queues: { at: 'barracks' | 'stable'; kind: RecruitKind; paid: number }[];
-  fields: { crop: CropId; cx: number; cz: number; g: number; planted: boolean; fertility: number }[];
-  herds: { x: number; z: number; n: number }[];
+  fields: { crop: CropId; cx: number; cz: number; g: number; planted: boolean; fertility: number; level?: number; boost?: number }[];
+  herds: { x: number; z: number; n: number; level?: number; improve?: number; health?: number }[];
   trader: { state: string; timer: number; voyages: number; lastSale: number };
   fleet: { cls: ShipClass; x: number; z: number; h: number; hp: number; name: string }[];
   shipyard: { cls: ShipClass; t: number }[];
@@ -98,9 +97,9 @@ export class SaveSystem {
         const planted = f.plants.filter((p) => p.plantedAt >= 0 && !p.harvested);
         let gsum = 0;
         for (const p of planted) gsum += g.farm.growthOf(f, p);
-        return { crop: f.crop.id, cx: f.cx, cz: f.cz, g: planted.length ? gsum / planted.length : 0, planted: planted.length > f.plants.length * 0.5, fertility: (f as Field & { fertility?: number }).fertility ?? 0.6 };
+        return { crop: f.crop.id, cx: f.cx, cz: f.cz, g: planted.length ? gsum / planted.length : 0, planted: planted.length > f.plants.length * 0.5, fertility: f.baseFertility, level: f.level, boost: f.fertBoost };
       }),
-      herds: g.herds.map((h) => ({ x: h.center.x, z: h.center.z, n: h.sheep.length })),
+      herds: g.herds.map((h) => ({ x: h.pasture.x, z: h.pasture.z, n: h.sheep.length, level: h.level, improve: h.improve, health: h.health })),
       trader: kc.trader.serialize(),
       fleet: kc.recruit.fleet.filter((s) => s.alive).map((s) => ({ cls: s.spec.cls, x: s.x, z: s.z, h: s.heading, hp: s.hp, name: s.name })),
       shipyard: kc.recruit.shipyard.map((y) => ({ cls: y.cls, t: y.t })),
@@ -147,7 +146,7 @@ export class SaveSystem {
     for (const w of kc.workers()) if (!w.staff) g.units.remove(w);
     for (const h of [...g.herds]) {
       h.sheep.length = 0;
-      g.herds.splice(g.herds.indexOf(h), 1);
+      g.removeHerd(h);
     }
     kc.economy.load(d.economy);
     kc.market.load(d.market);
@@ -183,19 +182,32 @@ export class SaveSystem {
     const fields = d.fields.map((s) => {
       const f = g.farm.createField(s.crop, s.cx, s.cz);
       if (f) {
-        (f as Field & { fertility?: number }).fertility = s.fertility;
+        // níveis de expansão refeitos com a mesma forma
+        for (let l = 1; l <= (s.level ?? 0); l++) {
+          const n = g.farm.previewExpand(f);
+          if (!g.farm.expandField(f, n)) break;
+        }
+        g.farm.hidePreview();
+        f.baseFertility = s.fertility;
+        f.fertBoost = s.boost ?? 0;
         if (s.planted) g.farm.fastForward(f, Math.max(0.05, s.g));
       }
       return f;
     });
     // rebanhos
-    const herds = d.herds.map((h) => g.addHerd(new THREE.Vector3(h.x, 0, h.z), h.n));
+    const herds = d.herds.map((h) => {
+      const hd = g.addHerd(new THREE.Vector3(h.x, 0, h.z), h.n, h.level ?? 0);
+      hd.improve = h.improve ?? 0;
+      hd.health = h.health ?? hd.health;
+      hd.refreshQuality();
+      return hd;
+    });
     // trabalhadores e suas funções
     for (const s of d.workers) {
       const w = g.units.spawnWorker(s.v as never, s.x, s.z, null, s.name) as Worker;
       kc.prepWorker(w);
       if (s.role === 'farmer' && s.field !== undefined && fields[s.field]) w.setRole(new FarmerBehavior(w, fields[s.field]!, g.farm, g.store, kc.economy, g.fx, g.work.group));
-      else if (s.role === 'shepherd' && s.herd !== undefined && herds[s.herd]) w.setRole(new ShepherdRole(w, herds[s.herd], g.store, kc.economy, g.fx));
+      else if (s.role === 'shepherd' && s.herd !== undefined && herds[s.herd]) w.setRole(new ShepherdRole(w, herds[s.herd], g.store, kc.economy, g.fx, g.work.group));
       else if (s.role === 'builder' && s.bld !== undefined && blds[s.bld] && blds[s.bld].state === 'building') kc.assignBuilder(w, blds[s.bld]);
       else if (s.role === 'wood') w.assign('wood', undefined, s.quota ?? null);
       else if (s.role === 'gold' || s.role === 'iron' || s.role === 'clay') w.assign(s.role, { deposit: s.dep !== undefined && s.dep >= 0 ? g.deposits.deposits[s.dep] : undefined });

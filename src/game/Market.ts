@@ -2,7 +2,7 @@ import { RESOURCE_TYPES, ResourceType } from './Economy';
 
 /** Preços base (moedas por unidade) — ajustáveis. */
 export const BASE_PRICE: Record<ResourceType, number> = {
-  wood: 1.2, iron: 3.2, clay: 1.0, gold: 6.0, potato: 1.4, quinoa: 2.6, barley: 1.6, fava: 1.8, wool: 3.4,
+  wood: 1.2, iron: 3.2, clay: 1.0, gold: 6.0, potato: 1.4, quinoa: 2.6, barley: 1.6, fava: 1.8, wool: 3.4, milk: 1.9, manure: 0.3,
 };
 
 /**

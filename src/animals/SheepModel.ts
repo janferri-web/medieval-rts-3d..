@@ -322,6 +322,62 @@ export const SHEEP_CLIPS: ClipSpec[] = [
     },
   },
   {
+    // deitar: dobra os joelhos da frente (apoia nos carpos), depois abaixa a traseira
+    name: 'lieDown', dur: 1.6, speed: 0,
+    pose: (u) => {
+      const f = Math.min(1, u / 0.55), h = Math.max(0, Math.min(1, (u - 0.35) / 0.65));
+      const sf = f * f * (3 - 2 * f), sh = h * h * (3 - 2 * h);
+      return {
+        flU: [-80 * sf * D, 0, 0], flL: [150 * sf * D, 0, 0], frU: [-80 * sf * D, 0, 0], frL: [150 * sf * D, 0, 0],
+        hlU: [-60 * sh * D, 0, 12 * sh * D], hlL: [-100 * sh * D, 0, 0], hrU: [-60 * sh * D, 0, -12 * sh * D], hrL: [-100 * sh * D, 0, 0],
+        root: [(12 * sf - 12 * sh) * D, 0, 0], neck: [(-8 + 10 * sf - 6 * sh) * D, 0, 0],
+        lift: -0.22 * sf - 0.18 * sh,
+      };
+    },
+  },
+  {
+    // levantar: ergue primeiro a traseira (como as ovelhas fazem), depois as patas da frente
+    name: 'getUp', dur: 1.4, speed: 0,
+    pose: (u) => {
+      const h = Math.min(1, u / 0.5), f = Math.max(0, Math.min(1, (u - 0.35) / 0.65));
+      const sh = 1 - h * h * (3 - 2 * h), sf = 1 - f * f * (3 - 2 * f);
+      return {
+        flU: [-80 * sf * D, 0, 0], flL: [150 * sf * D, 0, 0], frU: [-80 * sf * D, 0, 0], frL: [150 * sf * D, 0, 0],
+        hlU: [-60 * sh * D, 0, 12 * sh * D], hlL: [-100 * sh * D, 0, 0], hrU: [-60 * sh * D, 0, -12 * sh * D], hrL: [-100 * sh * D, 0, 0],
+        root: [(-14 * (1 - sh) * sf) * D, 0, 0], neck: [(-12 + 6 * sf) * D, 0, 0],
+        lift: -0.22 * sf - 0.18 * sh,
+      };
+    },
+  },
+  {
+    // cordeiro mamando: sob o flanco da mãe, cabeça erguida e torcida, empurrões e rabo abanando
+    name: 'suckle', dur: 1.6, speed: 0,
+    pose: (u) => {
+      const bump = Math.max(0, S(u * Math.PI * 2 * 2)) ** 3;
+      return {
+        neck: [(-38 - 6 * bump) * D, 0, 0], head: [(-24 - 8 * bump) * D, 12 * D, 18 * D],
+        flU: [-8 * D, 0, 6 * D], frU: [-8 * D, 0, -6 * D], hlU: [10 * D, 0, 0], hrU: [10 * D, 0, 0],
+        root: [-4 * D, 0, 0], tail: [(20 + 26 * S(u * Math.PI * 2 * 6)) * D, 0, 0], earL: [0, 0, 20 * D], earR: [0, 0, -20 * D],
+        lift: -0.03 + 0.01 * bump,
+      };
+    },
+  },
+  {
+    // cordeiro brincando: pinotes de pernas rígidas (as quatro saem do chão juntas), corpo torcendo
+    name: 'gambol', dur: 0.7, speed: 1.1,
+    pose: (u) => {
+      const air = Math.max(0, S(u * Math.PI * 2));
+      const tw = S(u * Math.PI * 2 + 0.6);
+      return {
+        flU: [(-14 + 22 * air) * D, 0, 0], frU: [(-14 + 22 * air) * D, 0, 0], hlU: [(16 - 24 * air) * D, 0, 0], hrU: [(16 - 24 * air) * D, 0, 0],
+        flL: [10 * D, 0, 0], frL: [10 * D, 0, 0],
+        root: [(-8 * air) * D, 10 * tw * D, 8 * tw * D], neck: [(-20 + 8 * air) * D, -12 * tw * D, 0], head: [-6 * D, 0, 0],
+        tail: [(24 + 10 * air) * D, 0, 0], earL: [0, 0, -14 * air * D], earR: [0, 0, 14 * air * D],
+        lift: 0.16 * air,
+      };
+    },
+  },
+  {
     name: 'look', dur: 3, speed: 0,
     pose: (u) => ({ neck: [-10 * D, 40 * S(u * Math.PI * 2) * D, 0], head: [2 * D, 25 * S(u * Math.PI * 2 + 0.6) * D, 4 * S(u * Math.PI * 2) * D], earL: [0, 0, 10 * D * S(u * 12)], tail: [4 * S(u * 20) * D, 0, 0] }),
   },

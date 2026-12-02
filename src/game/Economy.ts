@@ -4,16 +4,20 @@ import { BALANCE } from '../config/balance';
  * Recursos físicos do reino (contabilizados somente após a entrega física).
  * O caixa monetário (`coins`) é separado do ouro extraído (`gold`, mercadoria exportável).
  */
-export type ResourceType = 'wood' | 'iron' | 'clay' | 'gold' | 'potato' | 'quinoa' | 'barley' | 'fava' | 'wool';
-export const RESOURCE_TYPES: ResourceType[] = ['wood', 'iron', 'clay', 'gold', 'potato', 'quinoa', 'barley', 'fava', 'wool'];
+export type ResourceType = 'wood' | 'iron' | 'clay' | 'gold' | 'potato' | 'quinoa' | 'barley' | 'fava' | 'wool' | 'milk' | 'manure';
+export const RESOURCE_TYPES: ResourceType[] = ['wood', 'iron', 'clay', 'gold', 'potato', 'quinoa', 'barley', 'fava', 'milk', 'wool', 'manure'];
 export const CROP_RESOURCES: ResourceType[] = ['potato', 'quinoa', 'barley', 'fava'];
+/** alimentos da população (cultivos + leite) */
+export const FOOD_RESOURCES: ResourceType[] = ['potato', 'quinoa', 'barley', 'fava', 'milk'];
+/** mercadorias negociáveis no Porto e no Mercado (o esterco é só para adubação) */
+export const TRADE_TYPES: ResourceType[] = RESOURCE_TYPES.filter((r) => r !== 'manure');
 export const RES_NAMES: Record<ResourceType, string> = {
-  wood: 'Madeira', iron: 'Ferro', clay: 'Argila', gold: 'Ouro bruto', potato: 'Batata', quinoa: 'Quinoa', barley: 'Cevada', fava: 'Fava', wool: 'Lã',
+  wood: 'Madeira', iron: 'Ferro', clay: 'Argila', gold: 'Ouro bruto', potato: 'Batata', quinoa: 'Quinoa', barley: 'Cevada', fava: 'Fava', wool: 'Lã', milk: 'Leite', manure: 'Esterco',
 };
-export const isFood = (r: ResourceType) => CROP_RESOURCES.includes(r);
+export const isFood = (r: ResourceType) => FOOD_RESOURCES.includes(r);
 
 export type Cost = Partial<Record<ResourceType | 'coins', number>>;
-export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 0, clay: 0, gold: 0, potato: 0, quinoa: 0, barley: 0, fava: 0, wool: 0 });
+export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 0, clay: 0, gold: 0, potato: 0, quinoa: 0, barley: 0, fava: 0, wool: 0, milk: 0, manure: 0 });
 
 /**
  * Economia do reino:
@@ -32,7 +36,7 @@ export class Economy {
   readonly inTransit = emptyStock();
   coins = 0;
   /** fração de cada recurso destinada à exportação (o resto fica para consumo interno) */
-  readonly exportShare: Record<ResourceType, number> = { wood: 0, iron: 0, clay: 0, gold: 0.5, potato: 0, quinoa: 0.2, barley: 0, fava: 0, wool: 0.6 };
+  readonly exportShare: Record<ResourceType, number> = { wood: 0, iron: 0, clay: 0, gold: 0.5, potato: 0, quinoa: 0.2, barley: 0, fava: 0, wool: 0.6, milk: 0, manure: 0 };
   /** o armazém atual é o próprio Porto (antes do Salão Real): exportação vai direto ao armazém do Porto */
   storeIsPort = true;
   private listeners: (() => void)[] = [];
@@ -55,7 +59,7 @@ export class Economy {
 
   get food() {
     let f = 0;
-    for (const r of CROP_RESOURCES) f += this.stock[r];
+    for (const r of FOOD_RESOURCES) f += this.stock[r];
     return f;
   }
 
@@ -86,13 +90,19 @@ export class Economy {
     this.changed();
   }
 
+  /** Alimentos disponíveis para consumo interno em quantidade suficiente (diversidade alimentar). */
+  foodVariety(population: number) {
+    const min = Math.max(1, population * BALANCE.kingdom.diversity.minPerPerson);
+    return FOOD_RESOURCES.filter((r) => this.stock[r] >= min);
+  }
+
   /** Consumo de alimentos: tira de cada cultura proporcionalmente ao estoque. Retorna a fração atendida (0..1). */
   consumeFood(amount: number): number {
     if (amount <= 0) return 1;
     const total = this.food;
     if (total <= 0) return 0;
     const take = Math.min(total, amount);
-    for (const r of CROP_RESOURCES) this.stock[r] -= (this.stock[r] / total) * take;
+    for (const r of FOOD_RESOURCES) this.stock[r] -= (this.stock[r] / total) * take;
     this.changed();
     return take / amount;
   }

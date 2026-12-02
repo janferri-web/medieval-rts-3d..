@@ -61,6 +61,18 @@ export const ICON = {
   defend: S(`<g ${O}><path d="M16 4l10 4c0 10-4 16-10 20C10 24 6 18 6 8z" fill="#6a7a8a"/></g>`),
   retreat: S(`<path d="M26 16H8M14 9l-7 7 7 7" fill="none" stroke="#efe2c2" stroke-width="3"/>`),
   dismiss: S(`<g ${O}><circle cx="16" cy="10" r="4.5" fill="#d9b48a"/><path d="M8 27c0-7 3.5-11 8-11s8 4 8 11z" fill="#9a8a6a"/></g><path d="M22 20l6 6M28 20l-6 6" stroke="#b8452e" stroke-width="2.2"/>`),
+  milk: S(`<g ${O}><path d="M11 5h10v4l3 5v12c0 1.5-1.5 2-3 2H11c-1.5 0-3-.5-3-2V14l3-5z" fill="#efeadc"/><path d="M8 17h16v9c0 1.5-1.5 2-3 2H11c-1.5 0-3-.5-3-2z" fill="#fbf8ef"/></g><path d="M11 9h10" stroke="#2a1c10" stroke-width="1.2"/><ellipse cx="16" cy="6" rx="4.5" ry="1.2" fill="#c9a86a" stroke="#2a1c10" stroke-width="1"/>`),
+  manure: S(`<g ${O}><path d="M4 25c0-4 4-6 8-6 1-4 4-6 7-5 3 0 6 3 5 6 3 0 5 2 4 5z" fill="#5a4030"/></g><path d="M10 22c2-1 4-1 6 0M17 17c2-1 3 0 4 1" stroke="#7a5a42" stroke-width="1.2" fill="none"/><path d="M12 12c0-2 2-2 2-4M18 11c0-2 2-2 2-4" stroke="#8a9a6a" stroke-width="1.2" fill="none"/>`),
+  expand: S(`<rect x="10" y="10" width="12" height="12" rx="1.5" fill="#6a8a3c" stroke="#2a1c10" stroke-width="1.4"/><path d="M4 9V4h5M28 9V4h-5M4 23v5h5M28 23v5h-5" fill="none" stroke="#efe2c2" stroke-width="2.4"/><path d="M5 5l4 4M27 5l-4 4M5 27l4-4M27 27l-4-4" stroke="#efe2c2" stroke-width="1.8"/>`),
+  pasture: S(`<path d="M3 27c6-3 20-3 26 0" fill="#6a8a3c" stroke="#2a1c10" stroke-width="1.4"/>${[5, 9, 13, 17, 21, 25].map((x, i) => `<path d="M${x} 26c0-5 ${i % 2 ? 2 : -2}-9 ${i % 2 ? 3 : -1}-12M${x + 1} 26c1-4 3-6 5-7" stroke="${i % 2 ? '#9ab85a' : '#7ea04a'}" stroke-width="1.6" fill="none"/>`).join('')}<circle cx="23" cy="8" r="2" fill="#e8d36a" stroke="#2a1c10"/>`),
+  health: S(`<g ${O}><path d="M16 27C8 21 4 17 4 12a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-4 9-12 15z" fill="#b8452e"/></g><path d="M16 12v8M12 16h8" stroke="#fbf3e0" stroke-width="2.4"/>`),
+  plus: S(`<path d="M16 7v18M7 16h18" stroke="#efe2c2" stroke-width="3.4"/>`),
+  minus: S(`<path d="M7 16h18" stroke="#efe2c2" stroke-width="3.4"/>`),
+  lamb: S(`<g ${O} fill="#f4eee2"><circle cx="12" cy="17" r="4.5"/><circle cx="17" cy="15" r="4.5"/><circle cx="16" cy="20" r="4"/></g><ellipse cx="23" cy="13" rx="3" ry="2.4" fill="#d9c9b0" stroke="#2a1c10" stroke-width="1.2"/><path d="M11 22v5M18 23v4" stroke="#2a1c10" stroke-width="1.5"/>`),
+  fertile: S(`<path d="M4 25c8-3 16-3 24 0" fill="#5a4030" stroke="#2a1c10" stroke-width="1.4"/><path d="M16 24V12" stroke="#4f7a32" stroke-width="2"/><g ${O}><path d="M16 15c-5 0-8-3-8-7 5 0 8 3 8 7zM16 13c0-5 3-8 8-8 0 5-3 8-8 8z" fill="#6a9a3c"/></g>`),
+  star: S(`<path d="M16 4l3.5 7.5 8 1-6 5.5 1.6 8L16 22l-7.1 4 1.6-8-6-5.5 8-1z" fill="#e6c25a" stroke="#2a1c10" stroke-width="1.3"/>`),
+  bucket: S(`<g ${O}><path d="M7 10h18l-2 16H9z" fill="#9a6a3c"/><ellipse cx="16" cy="10" rx="9" ry="2.5" fill="#efeadc"/></g><path d="M8 15h16M9 21h14" stroke="#5e6266" stroke-width="1.4"/><path d="M7 10c0-6 18-6 18 0" fill="none" stroke="#2a1c10" stroke-width="1.2"/>`),
+  shears: S(`<path d="M8 26l12-16M14 26L22 8" stroke="#a8b0b6" stroke-width="2.4"/><path d="M8 26l12-16M14 26L22 8" stroke="#2a1c10" stroke-width=".7"/><path d="M6 24c-2 2 0 5 3 4l5-2-6-4z" fill="#6a4a2a" stroke="#2a1c10"/>`),
   herd: S(`<g ${O} fill="#efe8da"><ellipse cx="14" cy="17" rx="8" ry="5.5"/><ellipse cx="23" cy="14" rx="3.4" ry="2.6" fill="#3a3430"/></g><path d="M9 21v5M18 21v5" stroke="#2a1c10" stroke-width="1.6"/>`),
 };
 

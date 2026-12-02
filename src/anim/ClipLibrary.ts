@@ -39,7 +39,7 @@ const standLegs = (spread = 0.12, turnOut = 8): { legL: LegPose; legR: LegPose }
 });
 
 // ------------------------------------------------------------------ locomoção
-interface GaitOpts {
+export interface GaitOpts {
   stride: number; // distância por ciclo (m)
   stance: number; // fração de apoio
   lift: number; // altura do passo
@@ -73,7 +73,7 @@ function gaitLeg(p: number, side: 1 | -1, o: GaitOpts): LegPose {
   return { ankle: [side * (HIPW * 0.95), y, z], pitch, toes, yaw: 5 };
 }
 
-function gait(u: number, o: GaitOpts, arms?: { L?: ArmPose; R?: ArmPose }): Pose {
+export function gait(u: number, o: GaitOpts, arms?: { L?: ArmPose; R?: ArmPose }): Pose {
   const pL = u % 1;
   const pR = (u + 0.5) % 1;
   const legL = gaitLeg(pL, 1, o);

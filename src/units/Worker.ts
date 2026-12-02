@@ -99,6 +99,9 @@ export class Worker extends Unit {
       if (this.state === 'RECOLHER' || this.state === 'CARREGAR') return; // termina de recolher e leva
       return;
     }
+    // papéis que levam a carga ao armazém antes de voltar (pastor, adubação)
+    const rr = this.role as unknown as { recall?: () => void } | null;
+    if (rr?.recall) return rr.recall();
     if (this.farmer && (this.farmer as unknown as { load: number }).load > 0) {
       // o agricultor entrega o que colheu antes de voltar
       (this.farmer as unknown as { recall?: () => void }).recall?.();

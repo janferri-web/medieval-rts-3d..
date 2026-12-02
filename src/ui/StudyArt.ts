@@ -27,6 +27,17 @@ function frame(id: string, sky: [string, string], body: string) {
 const hills = (c1: string, c2: string) =>
   `<path d="M0 70 Q30 52 62 64 T120 58 T160 62 V110 H0Z" fill="${c1}"/><path d="M0 82 Q40 70 80 80 T160 76 V110 H0Z" fill="${c2}"/>`;
 
+/** ovelha em perfil (escala s, lã l = 0..1 de volume, cor da face) */
+const sheepSvg = (x: number, y: number, s: number, wool = 1, face = '#3a3430', flip = false) =>
+  `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})"><ellipse cx="0" cy="0" rx="${12 + 4 * wool}" ry="${7 + 3 * wool}" fill="#efe9dc"/>${wool > 0.4 ? `<circle cx="-9" cy="-5" r="${4 + 2 * wool}" fill="#efe9dc"/><circle cx="1" cy="-7" r="${5 + 2 * wool}" fill="#f4efe4"/><circle cx="9" cy="-4" r="${4 + 2 * wool}" fill="#efe9dc"/>` : ''}<ellipse cx="${14 + 3 * wool}" cy="-4" rx="5" ry="4" fill="${face}"/><path d="M-9 ${6 + 2 * wool} v8 M-3 ${7 + 2 * wool} v8 M6 ${7 + 2 * wool} v8 M11 ${6 + 2 * wool} v8" stroke="${face}" stroke-width="2.5"/></g>`;
+
+/** ilustração do rebanho (cabeçalho do menu de rebanhos) */
+export function herdArt(n = 3): string {
+  const pos: [number, number, number, boolean][] = [[44, 80, 1.1, false], [96, 86, 1.25, true], [128, 74, 0.85, false], [70, 70, 0.8, true], [24, 92, 0.55, false]];
+  return frame('hd', ['#a8c8de', '#e6dcb8'], `${hills('#8aa860', '#6a8a42')}${pos.slice(0, Math.max(1, Math.min(5, n))).map(([x, y, s, f]) => sheepSvg(x, y, s, 1, '#3a3430', f)).join('')}
+    <g transform="translate(146 46)"><path d="M0 0 V44" stroke="#6a4a2a" stroke-width="2.5"/><path d="M0 0 q-6 -2 -6 -8 q0 -5 5 -4" fill="none" stroke="#6a4a2a" stroke-width="2.5"/></g>`);
+}
+
 const ART: Record<string, () => string> = {
   // ------------------------------------------------------------------ Universidade
   agronomy: () =>
@@ -70,6 +81,33 @@ const ART: Record<string, () => string> = {
     <path d="M0 88 H160" stroke="#6a4a2a" stroke-width="2"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<rect x="${i * 20}" y="80" width="3" height="14" fill="#6a4a2a"/>`).join('')}
     ${[[40, 78, 1], [86, 84, 1.25], [124, 76, 0.9]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="16" ry="10" fill="#efe9dc"/><circle cx="-10" cy="-6" r="6" fill="#efe9dc"/><circle cx="2" cy="-8" r="7" fill="#f4efe4"/><circle cx="10" cy="-5" r="6" fill="#efe9dc"/><ellipse cx="18" cy="-4" rx="5" ry="4" fill="#3a3430"/><path d="M-9 8 v8 M-3 9 v8 M6 9 v8 M11 8 v8" stroke="#3a3430" stroke-width="2.5"/></g>`).join('')}
     <g transform="translate(18 50)"><path d="M0 0 V40" stroke="#6a4a2a" stroke-width="2.5"/><path d="M0 0 q-6 -2 -6 -8 q0 -5 5 -4" fill="none" stroke="#6a4a2a" stroke-width="2.5"/></g>`),
+  breeding: () =>
+    frame('brd', ['#b8d0e0', '#eadfbc'], `
+    ${hills('#8aa860', '#6a8a42')}
+    <g transform="translate(46 74)">${sheepSvg(0, 0, 1.35)}<path d="M18 -10 q8 -8 4 -14 q-6 -2 -8 6" fill="none" stroke="#b8a888" stroke-width="3"/></g>
+    ${sheepSvg(104, 78, 1.1, 1, '#3a3430', true)}${sheepSvg(122, 92, 0.6, 0.6, '#d9c9b0')}${sheepSvg(84, 96, 0.55, 0.5, '#d9c9b0', true)}
+    <g transform="translate(78 30)"><path d="M0 8 C-10 -4 -18 4 -10 12 L0 20 L10 12 C18 4 10 -4 0 8Z" fill="#c0503a" stroke="#6a2a1a"/></g>`),
+  grazing: () =>
+    frame('grz', ['#9cc3dd', '#e8dcb8'], `
+    <circle cx="132" cy="22" r="10" fill="#f6e3a0"/>
+    ${hills('#7aa04a', '#5f8a36')}
+    <path d="M0 74 Q80 66 160 74" stroke="#9a7a4a" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+    ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<path d="M${8 + i * 16} 108 c0 -8 3 -12 6 -16 M${12 + i * 16} 108 c1 -6 5 -9 8 -10" stroke="#9ac25a" stroke-width="2" fill="none"/>`).join('')}
+    ${sheepSvg(52, 84, 0.9)}${sheepSvg(84, 80, 0.8, 1, '#3a3430', true)}${sheepSvg(112, 88, 0.95)}
+    <g transform="translate(24 46)"><path d="M0 0 V44" stroke="#6a4a2a" stroke-width="2.5"/><path d="M0 0 q-6 -2 -6 -8 q0 -5 5 -4" fill="none" stroke="#6a4a2a" stroke-width="2.5"/><circle cx="6" cy="10" r="5" fill="#d9b48a"/><path d="M0 20 h12 v24 h-12z" fill="#7a6a4a"/></g>`),
+  sanitary: () =>
+    frame('san', ['#cfe0d8', '#ece2c4'], `
+    ${hills('#8aa860', '#6a8a42')}
+    ${sheepSvg(70, 82, 1.4)}
+    <g transform="translate(122 54)"><rect x="-14" y="-6" width="28" height="30" rx="3" fill="#8a6038" stroke="#4a3018"/><rect x="-10" y="-14" width="20" height="10" rx="2" fill="#efe6d0" stroke="#4a3018"/><path d="M0 2 v16 M-8 10 h16" stroke="#c0503a" stroke-width="4"/></g>
+    <g transform="translate(26 58)"><ellipse cx="0" cy="10" rx="6" ry="10" fill="#6a9a3c"/><path d="M0 0 V24" stroke="#3a5a22"/><ellipse cx="9" cy="16" rx="5" ry="8" fill="#7aaa4a"/></g>
+    <g transform="translate(100 36)"><path d="M0 8 C-10 -4 -18 4 -10 12 L0 20 L10 12 C18 4 10 -4 0 8Z" fill="#c0503a" opacity=".8"/></g>`),
+  shearing: () =>
+    frame('shr', ['#c8d4dc', '#e8dcc0'], `
+    <rect x="0" y="80" width="160" height="30" fill="#8a7a52"/>
+    ${sheepSvg(64, 80, 1.5, 0.15, '#3a3430')}
+    <g transform="translate(118 84)" fill="#efe9dc" stroke="#cfc6b4">${[0, 1, 2, 3, 4].map((i) => `<circle cx="${(i % 3) * 9 - 9}" cy="${-Math.floor(i / 3) * 8}" r="7"/>`).join('')}</g>
+    <g transform="translate(104 30) rotate(30)"><path d="M-3 0 L0 -26 L3 0 Z" fill="#M#" stroke="#2a2a2e"/><path d="M5 2 L12 -22 L13 2 Z" fill="#M#" stroke="#2a2a2e"/><path d="M-4 0 q8 14 18 2" fill="none" stroke="#6a4a2a" stroke-width="4"/></g>`),
   administration: () =>
     frame('adm', ['#3a2c24', '#1e1712'], `
     <rect x="0" y="70" width="160" height="40" fill="#5a3a24"/><rect x="0" y="68" width="160" height="4" fill="#7a5432"/>

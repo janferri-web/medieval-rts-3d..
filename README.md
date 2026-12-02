@@ -68,6 +68,14 @@ Painel **🌾 Campo e rebanho** (recolhível):
 - **▶ Demonstração** — cria os quatro campos em estágios diferentes, designa agricultores e um pastor.
 - Console (dev): `window.__game.farmDemo()` e `window.__game.simulate(segundos)`.
 
+### Lavouras e rebanhos (v2)
+
+- **Tocar numa lavoura** abre um menu compacto: cultura, fertilidade, produção/hora, nível e área, trabalhadores (− / +), **Adubar** (10 de esterco, um trabalhador espalha; +15 p.p. temporários) e **Expandir** (níveis 1–3: 3 / 6 / 9 trabalhadores, prévia colorida pela fertilidade antes de confirmar).
+- **Tocar no rebanho**: ovelhas, qualidade do pasto, saúde, lã/leite/esterco por hora, pastores (− / +), **Expandir pastagem** (10 / 20 / 30 ovelhas; 2 / 4 / 6 pastores), **Melhorar pastagem** e **Comprar ovelhas**.
+- Os pastores conduzem, tosquiam, ordenham e recolhem esterco, levando tudo ao Salão Real (ou ao Porto). Leite é comida e pode ser exportado; esterco serve para adubar.
+- **Diversidade alimentar**: 2 / 3 / 4 / 5 alimentos (batata, quinoa, cevada, fava, leite) dão +5 / +10 / +15 / +20 de satisfação.
+- Novas pesquisas na Universidade: Seleção de reprodutores, Técnicas de pastoreio, Manejo sanitário, Técnicas de tosquia.
+
 Screenshots da etapa 4 (13 vistas × 3 zooms) em `docs/screenshots/etapa4/`; desempenho medido em `docs/PERFORMANCE.md`.
 
 ## Controles

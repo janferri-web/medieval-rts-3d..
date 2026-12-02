@@ -255,10 +255,18 @@ export class Game {
     this.scene.add(this.sheepRenderer.group);
   }
 
-  addHerd(at: THREE.Vector3, n: number) {
-    const h = new Herd(this.world, this.sheepRenderer, at, n, 11 + this.herds.length * 7);
+  addHerd(at: THREE.Vector3, n: number, level = 0) {
+    const h = new Herd(this.world, this.sheepRenderer, at, n, 11 + this.herds.length * 7, level);
+    // as ovelhas não pastam dentro das lavouras
+    h.blocked = (x, z) => this.farm.fieldAt(x, z) !== null;
     this.herds.push(h);
+    this.scene.add(h.dungMesh);
     return h;
+  }
+  removeHerd(h: Herd) {
+    const i = this.herds.indexOf(h);
+    if (i >= 0) this.herds.splice(i, 1);
+    h.dungMesh.removeFromParent();
   }
 
   /** Atualiza rebanhos (simulação) e envia o estado visual das ovelhas. */
@@ -267,7 +275,10 @@ export class Game {
     const threats = this.units.units
       .filter((u) => !u.dead && !u.carrier)
       .map((u) => ({ x: u.pos.x, z: u.pos.z, speed: u.speed, shepherd: (u as Worker).role instanceof ShepherdRole }));
-    for (const h of this.herds) h.update(dt, threats, (cam as THREE.PerspectiveCamera).position);
+    for (const h of this.herds) {
+      h.shepherds = this.units.units.filter((u) => !u.dead && (u as Worker).role instanceof ShepherdRole && ((u as Worker).role as ShepherdRole).herd === h).length;
+      h.update(dt, threats, (cam as THREE.PerspectiveCamera).position);
+    }
     this.sheepRenderer.update(this.herds.flatMap((h) => h.sheep), cam);
   }
 
@@ -314,10 +325,10 @@ export class Game {
     });
     // rebanho no pasto junto ao lago andino, com um pastor
     const pas = this.farm.findSites(1, { x0: -420, x1: -330, z0: 10, z1: 90 })[0] ?? { x: -360, z: 40 };
-    const h = this.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 22);
+    const h = this.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 22, 2);
     const shep = this.units.spawnWorker('worker_m_b', pas.x + 8, pas.z + 6, null, 'Pastor Ccama');
     this.kc.prepWorker(shep);
-    shep.setRole(new ShepherdRole(shep, h, this.store, this.economy, this.fx));
+    shep.setRole(new ShepherdRole(shep, h, this.store, this.economy, this.fx, this.work.group));
   }
 
   /** Alvos terrestres (unidades) para projéteis e flechas. */

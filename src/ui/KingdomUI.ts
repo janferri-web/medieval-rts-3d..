@@ -2,7 +2,7 @@ import { ICON, icon, IconName } from './Icons';
 import type { Cost, Economy, ResourceType } from '../game/Economy';
 
 const RES_ICON: Record<ResourceType | 'coins', IconName> = {
-  wood: 'wood', iron: 'iron', clay: 'clay', gold: 'gold', potato: 'potato', quinoa: 'quinoa', barley: 'barley', fava: 'fava', wool: 'wool', coins: 'coins',
+  wood: 'wood', iron: 'iron', clay: 'clay', gold: 'gold', potato: 'potato', quinoa: 'quinoa', barley: 'barley', fava: 'fava', wool: 'wool', milk: 'milk', manure: 'manure', coins: 'coins',
 };
 export const resIcon = (r: ResourceType | 'coins') => icon(RES_ICON[r]);
 
@@ -192,6 +192,97 @@ export class Sheet {
   get isOpen() {
     return !this.el.hidden;
   }
+}
+
+// ====================================================================== painel compacto (lavoura, rebanho)
+/**
+ * Menu pequeno e ilustrado ao lado do mapa (lavouras e rebanhos): imagem, números grandes com
+ * ícones, botões −/+ e ações com custo. Atualizado periodicamente enquanto aberto.
+ */
+export class MiniPanel {
+  readonly el = el('div', 'mp');
+  private head = el('div', 'mphead');
+  readonly body = el('div', 'mpbody');
+  private render: ((b: HTMLElement) => void) | null = null;
+  key = '';
+  onClose?: () => void;
+  constructor() {
+    this.el.hidden = true;
+    const close = el('button', 'sclose', icon('close'));
+    close.onclick = (e) => {
+      e.stopPropagation();
+      this.close();
+    };
+    this.el.append(this.head, close, this.body);
+    this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.el.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    document.body.appendChild(this.el);
+  }
+  /** `img`: URL (miniatura renderizada) ou SVG; `level`: 0..2 (estrelas) */
+  open(key: string, title: string, img: string, level: number, maxLevel: number, sub: string, render: (b: HTMLElement) => void) {
+    this.key = key;
+    this.render = render;
+    const pic = img.startsWith('<svg') ? `<div class="mpimg">${img}</div>` : `<img class="mpimg" src="${img}" alt="">`;
+    const stars = Array.from({ length: maxLevel }, (_, i) => `<span class="${i <= level ? 'on' : ''}">${icon('star')}</span>`).join('');
+    this.head.innerHTML = `${pic}<div class="mpt"><b>${title}</b><div class="mplv">${stars}<small>Nv ${level + 1}</small></div><div class="mpsub">${sub}</div></div>`;
+    this.el.hidden = false;
+    this.refresh();
+  }
+  setSub(html: string) {
+    const s = this.head.querySelector('.mpsub');
+    if (s && s.innerHTML !== html) s.innerHTML = html;
+  }
+  refresh() {
+    if (this.el.hidden || !this.render) return;
+    this.body.innerHTML = '';
+    this.render(this.body);
+  }
+  close() {
+    if (this.el.hidden) return;
+    this.el.hidden = true;
+    this.key = '';
+    this.onClose?.();
+  }
+  hide() {
+    this.el.hidden = true;
+  }
+  get isOpen() {
+    return !this.el.hidden;
+  }
+}
+/** número grande com ícone e rótulo curto (opcional: barra 0..1 e realce) */
+export function chip(ic: string, value: string, label: string, frac?: number, extra = '') {
+  const b = frac === undefined ? '' : `<i class="mpbar"><i style="width:${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%"></i>${extra}</i>`;
+  return `<div class="mpc">${ic}<div><b>${value}</b><small>${label}</small>${b}</div></div>`;
+}
+/** linha de trabalhadores: − n/máx + */
+export function stepper(ic: string, n: number, max: number, onMinus: () => void, onPlus: () => void, canPlus = true) {
+  const row = el('div', 'mpstep', `${ic}`);
+  const minus = el('button', 'mpbtn', icon('minus')) as HTMLButtonElement;
+  const plus = el('button', 'mpbtn', icon('plus')) as HTMLButtonElement;
+  const val = el('div', 'mpval', `<b>${n}</b><small>/${max}</small>`);
+  minus.disabled = n <= 0;
+  plus.disabled = n >= max || !canPlus;
+  minus.onclick = (e) => {
+    e.stopPropagation();
+    onMinus();
+  };
+  plus.onclick = (e) => {
+    e.stopPropagation();
+    onPlus();
+  };
+  row.append(minus, val, plus);
+  return row;
+}
+/** botão de ação compacto: ícone grande, rótulo e custo */
+export function actBtn(ic: string, label: string, sub: string, fn: () => void, disabled = false) {
+  const b = el('button', 'mpact', `${ic}<span>${label}</span><small>${sub}</small>`) as HTMLButtonElement;
+  b.disabled = disabled;
+  b.onclick = (e) => {
+    e.stopPropagation();
+    fn();
+  };
+  return b;
 }
 
 // ====================================================================== barra de posicionamento
