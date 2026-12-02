@@ -155,6 +155,9 @@ export class Field {
     this.cut = new Uint8Array(N);
     let ideal = 0, good = 0, slopeSum = 0, blocked = 0;
     const bad: Record<string, number> = {};
+    // forma ideal (antes dos recortes) e células recortadas só pela declividade
+    const shape = new Float32Array(N);
+    const steep = new Uint8Array(N);
     for (let j = 0; j < this.h; j++)
       for (let i = 0; i < this.w; i++) {
         const x = this.x0 + i, z = this.z0 + j;
@@ -173,6 +176,7 @@ export class Field {
         // fileiras retas e paralelas ao lado maior (ao longo das curvas de nível)
         this.u[k] = px * this.d.x + pz * this.d.y;
         if (m <= 0) continue;
+        shape[k] = m;
         ideal += m > 0.5 ? 1 : 0;
         const slope = W.slopeAt(x, z);
         let why = '';
@@ -187,6 +191,7 @@ export class Field {
         else if (others.some((f) => f !== this && f.maskAt(x, z) > 0.05)) why = 'outro campo';
         if (why) {
           bad[why] = (bad[why] ?? 0) + 1;
+          if (why === 'encosta íngreme') steep[k] = 1;
           if (m > 0.5) this.cut[k] = 1;
           m = 0;
         } else if (m > 0.5) {
@@ -195,6 +200,39 @@ export class Field {
         }
         this.mask[k] = m;
       }
+    // declives curtos cercados pela própria lavoura são cultivados (senão viram um "buraco" de capim
+    // no meio do campo); só a borda externa é aparada. Água, caminhos e obstáculos seguem recortados.
+    {
+      const W2 = this.w, H2 = this.h;
+      const out = new Uint8Array(N);
+      const stack: number[] = [];
+      // fora da forma ideal = exterior; a inundação atravessa só células de declive recortadas
+      for (let k = 0; k < N; k++)
+        if (shape[k] <= 0.5) {
+          out[k] = 1;
+          stack.push(k);
+        }
+      while (stack.length) {
+        const k = stack.pop()!;
+        const i = k % W2, j = (k - i) / W2;
+        const nb = [i > 0 ? k - 1 : -1, i < W2 - 1 ? k + 1 : -1, j > 0 ? k - W2 : -1, j < H2 - 1 ? k + W2 : -1];
+        for (const q of nb)
+          if (q >= 0 && !out[q] && steep[q] && this.mask[q] <= 0) {
+            out[q] = 1;
+            stack.push(q);
+          }
+      }
+      for (let k = 0; k < N; k++) {
+        if (!steep[k] || out[k]) continue;
+        this.mask[k] = shape[k];
+        if (shape[k] > 0.5) {
+          this.cut[k] = 0;
+          good++;
+          const i = k % this.w;
+          slopeSum += W.slopeAt(this.x0 + i, this.z0 + (k - i) / this.w);
+        }
+      }
+    }
     // suaviza a borda recortada (transição gradual entre solo cultivado e vegetação)
     const tmp = this.mask.slice();
     for (let j = 1; j < this.h - 1; j++)
