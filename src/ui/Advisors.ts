@@ -1,12 +1,13 @@
 import { icon, IconName } from './Icons';
 import { STORM } from '../storm/StormConfig';
 
-export type Speaker = 'aldren' | 'valerius' | 'tharok';
+export type Speaker = 'aldren' | 'valerius' | 'tharok' | 'kael';
 
 export const SPEAKERS: Record<Speaker, { name: string; role: string; icon: IconName }> = {
   aldren: { name: 'Aldren', role: 'Conselheiro real', icon: 'advisor' },
   valerius: { name: 'Valerius', role: 'General', icon: 'general' },
   tharok: { name: 'Tharok', role: 'Senhor da Tempestade', icon: 'tribe' },
+  kael: { name: 'Kael', role: 'Mestre da Tempestade', icon: 'hero' },
 };
 
 export interface AdviceEntry {

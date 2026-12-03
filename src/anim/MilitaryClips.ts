@@ -35,7 +35,7 @@ export function stance(width = 0.2, front = 0.18, back = -0.16, turn = 18): { le
 }
 
 // --------------------------------------------------- locomoção armada (reaproveita o ciclo de passos)
-interface G {
+export interface G {
   stride: number;
   stance: number;
   lift: number;
@@ -45,7 +45,7 @@ interface G {
   armElbow: number;
   armCurl: number;
 }
-function gaitLeg(p: number, side: 1 | -1, o: G): LegPose {
+export function gaitLeg(p: number, side: 1 | -1, o: G): LegPose {
   const S = o.stride;
   const half = S * o.stance * 0.5;
   let z: number, y = ANKLE, pitch = 0, toes = 0;
@@ -65,7 +65,7 @@ function gaitLeg(p: number, side: 1 | -1, o: G): LegPose {
   }
   return { ankle: [side * 0.1, y, z], pitch, toes, yaw: 6 };
 }
-function armedGait(u: number, o: G, armL: (s: number) => ArmPose, armR: (s: number) => ArmPose): Pose {
+export function armedGait(u: number, o: G, armL: (s: number) => ArmPose, armR: (s: number) => ArmPose): Pose {
   const ph = u * TAU;
   const swingL = -Math.cos(ph);
   return {
@@ -84,7 +84,7 @@ const shieldCarry = (s: number) => shieldArm([0.2, 1.05 + 0.01 * s, 0.25 - 0.03 
 const spearCarryR = (s: number): ArmPose => ({ hand: [-0.22, 1.0 + 0.015 * s, 0.08 - 0.05 * s], pole: [-1, -0.4, -0.3], curl: 0.92 });
 const spearCarryL = (s: number): ArmPose => ({ hand: [-0.17, 1.3 + 0.015 * s, 0.24 - 0.05 * s], pole: [0.6, -0.6, -0.4], curl: 0.92 });
 
-function death(u: number, armL: ArmPose, armR: ArmPose): Pose {
+export function death(u: number, armL: ArmPose, armR: ArmPose): Pose {
   const k = keys(u, [[0, 0], [0.18, 0.15], [0.55, 0.75], [0.72, 1], [0.8, 0.97], [1, 1]]);
   const knee = keys(u, [[0, 0], [0.2, 0.5], [0.5, 0.2], [1, 0]]);
   return {
@@ -99,7 +99,7 @@ function death(u: number, armL: ArmPose, armR: ArmPose): Pose {
   };
 }
 
-function hit(u: number, armL: ArmPose, armR: ArmPose): Pose {
+export function hit(u: number, armL: ArmPose, armR: ArmPose): Pose {
   const k = keys(u, [[0, 0], [0.18, 1], [0.6, 0.35], [1, 0]]);
   const st = stance();
   st.legL.ankle = [0.17, ANKLE, 0.18 - 0.12 * keys(u, [[0.1, 0], [0.4, 1], [1, 1]])];

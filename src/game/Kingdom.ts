@@ -35,7 +35,7 @@ export const RESEARCH: Record<ResearchId, ResearchSpec> = {
   // Arco 1 — Os Senhores da Tempestade (aparecem conforme a história avança)
   stormSecret: { id: 'stormSecret', name: 'O Segredo da Tempestade', benefit: 'Revela a fraqueza do raio', cost: STORM.research.secret.cost, time: STORM.research.secret.time, icon: 'bolt', arc: true, desc: 'Aldren e os mestres estudam os manuscritos antigos guardados na Universidade em busca da origem da energia que corre nas espadas dos bárbaros.' },
   windMetallurgy: { id: 'windMetallurgy', name: 'Metalurgia dos Ventos', benefit: 'Equipamentos de Aeralita no Ferreiro', cost: STORM.research.metallurgy.cost, time: STORM.research.metallurgy.time, icon: 'aeralite', arc: true, desc: 'Fundir a Aeralita ao aço: espadas, escudos e armaduras que dispersam a energia do raio. Requer 20 amostras do mineral trazidas ao Salão.' },
-  stormScroll: { id: 'stormScroll', name: 'Pergaminho do Raio', benefit: 'Treino da Lâmina da Tempestade', cost: STORM.research.scroll.cost, time: STORM.research.scroll.time, icon: 'stormScroll', arc: true, desc: 'Estudar o Pergaminho do Raio e o Coração da Tempestade, presentes de Tharok. Os espadachins do reino poderão aprender a canalizar a tempestade no Quartel.' },
+  stormScroll: { id: 'stormScroll', name: 'Pergaminho do Raio', benefit: '+25% de recuperação da energia de Kael', cost: STORM.research.scroll.cost, time: STORM.research.scroll.time, icon: 'stormScroll', arc: true, desc: 'Estudar o Pergaminho do Raio e o Coração da Tempestade, presentes de Tharok. Os escribas decifram as técnicas de respiração dos mestres da tempestade, e Kael recupera a energia elemental mais depressa.' },
 };
 /** Melhorias do Ferreiro. */
 export const UPGRADES: Record<UpgradeId, ResearchSpec> = {

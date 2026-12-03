@@ -11,7 +11,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { quantize } from '@gltf-transform/functions';
 import { loadBase, loadSkeleton, BaseMesh, MhSkeleton } from './mh';
 import { Body, BodySpec, SEGS, buildBody } from './body';
-import { Outfit, Sample, Surf, workerMale, workerFemale, swordsman, spearman, archer, hex, hairSurface, RGB, barbarianWarrior, barbarianWorker, tharok, aldren, valerius } from './outfits';
+import { Outfit, Sample, Surf, workerMale, workerFemale, swordsman, spearman, archer, hex, hairSurface, RGB, barbarianWarrior, barbarianWorker, tharok, aldren, valerius, kael } from './outfits';
 
 const OUT = join(process.cwd(), 'public', 'characters');
 mkdirSync(OUT, { recursive: true });
@@ -88,6 +88,11 @@ const VARIANTS: Variant[] = [
     id: 'tharok',
     body: { female: false, muscle: 1.0, thin: 0.0, height: 0.5, asian: 0.0, african: 0 },
     outfit: tharok({ skin: hex('#bf9175'), hair: hex('#2e2620'), beard: 'full', hairStyle: 'long', eyebrow: 1.5, female: false }),
+  },
+  {
+    id: 'kael',
+    body: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
+    outfit: kael({ skin: hex('#c49478'), hair: hex('#141210'), beard: 'short', hairStyle: 'long', eyebrow: 1.3, female: false }),
   },
   {
     id: 'aldren',

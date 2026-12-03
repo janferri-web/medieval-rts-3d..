@@ -11,6 +11,7 @@ import { StormBlade } from './StormBlade';
 import { STORM } from './StormConfig';
 import { Diplomacy } from '../combat/Factions';
 import { RNG } from '../utils/random';
+import { HERO } from '../heroes/HeroConfig';
 import { BALANCE } from '../config/balance';
 import type { ResourceType } from '../game/Economy';
 import type { CharacterVariant } from '../units/CharacterAssets';
@@ -32,7 +33,7 @@ class TribeWork extends WorkContext {
   }
 }
 
-type Duty = 'patrol' | 'train' | 'rest' | 'guard' | 'raid' | 'home';
+type Duty = 'patrol' | 'train' | 'rest' | 'guard' | 'raid' | 'home' | 'aid';
 interface WarriorMind {
   s: Soldier;
   duty: Duty;
@@ -251,7 +252,7 @@ export class Tribe {
 
   private updateWarrior(m: WarriorMind, dt: number, foe: Unit | null) {
     const s = m.s;
-    if (s.dead || s.stunT > 0 || s.blade?.state === 'charging' || m.duty === 'raid') return;
+    if (s.dead || s.stunT > 0 || s.blade?.state === 'charging' || m.duty === 'raid' || m.duty === 'aid') return;
     // não persegue além do território: larga o alvo e volta (ou alvo em retirada)
     const tg = s.target as unknown as { retreatT?: number } | null;
     if (s.target && (Math.hypot(s.pos.x - TRIBE.x, s.pos.z - TRIBE.z) > TRIBE.territory + 14 || (tg?.retreatT ?? 0) > 0)) {
@@ -632,8 +633,113 @@ export class Tribe {
     }, 0.3);
   }
 
+  // ------------------------------------------------------------------ aliança: reforços ao reino
+  /** esquadrão enviado em socorro do reino (sai a pé da aldeia, luta e os sobreviventes voltam) */
+  private aid: { members: WarriorMind[]; at: THREE.Vector3; quiet: number; back: boolean } | null = null;
+  private aidCd = 0;
+  private aidScan = 0;
+  /** eventos para a interface */
+  onAid?: (n: number, at: THREE.Vector3) => void;
+  onAidHome?: (n: number) => void;
+  /** pontos do reino que a tribo defende (Salão, Porto, edifícios), injetado pelo jogo */
+  kingdomSites: () => THREE.Vector3[] = () => [];
+
+  /** ameaça ao reino: centro dos inimigos (não-lobos) perto de um local do reino */
+  private kingdomThreat(): { at: THREE.Vector3; n: number } | null {
+    const A = HERO.allies;
+    const sites = this.kingdomSites();
+    let best: { at: THREE.Vector3; n: number } | null = null;
+    for (const site of sites) {
+      let n = 0;
+      const c = new THREE.Vector3();
+      for (const u of this.g.units.units) {
+        if (u.dead || u.kind === 'worker' || u.carrier || !Diplomacy.hostile(u.faction, 'kingdom') || u.faction === 'barbarians') continue;
+        if (Math.hypot(u.pos.x - site.x, u.pos.z - site.z) > A.detect) continue;
+        n++;
+        c.add(u.pos);
+      }
+      if (n >= A.minThreat && (!best || n > best.n)) best = { at: c.multiplyScalar(1 / n), n };
+    }
+    return best;
+  }
+  private updateAid(dt: number) {
+    if (!this.surrendered || Diplomacy.tribe !== 'allied') return;
+    const A = HERO.allies;
+    this.aidCd -= dt;
+    this.aidScan -= dt;
+    const a = this.aid;
+    if (!a) {
+      if (this.aidCd > 0 || this.aidScan > 0) return;
+      this.aidScan = 2;
+      const th = this.kingdomThreat();
+      if (!th) return;
+      const free = this.warriors.filter((m) => !m.s.dead && m.duty !== 'raid' && m.s.faction === 'barbarians').sort((x, y) => x.s.pos.distanceTo(th.at) - y.s.pos.distanceTo(th.at)).slice(0, A.squad);
+      if (!free.length) return;
+      for (const m of free) {
+        m.duty = 'aid';
+        m.s.ai = true;
+        m.s.march = th.at.clone();
+        m.s.target = null;
+        m.s.stat.aggro = 30;
+        this.walk(m.s, th.at, undefined, true);
+      }
+      this.aid = { members: free, at: th.at.clone(), quiet: 0, back: false };
+      this.onAid?.(free.length, th.at);
+      return;
+    }
+    const alive = a.members.filter((m) => !m.s.dead);
+    if (!alive.length) {
+      this.aid = null;
+      this.aidCd = A.cooldown;
+      return;
+    }
+    if (!a.back) {
+      // a ameaça se move: o esquadrão acompanha o centro dos inimigos
+      this.aidScan -= dt;
+      if (this.aidScan <= 0) {
+        this.aidScan = 3;
+        const th = this.kingdomThreat();
+        if (th) {
+          a.at.copy(th.at);
+          a.quiet = 0;
+          for (const m of alive) if (!m.s.target) m.s.march = th.at.clone();
+        }
+      }
+      const fighting = alive.some((m) => m.s.target) || this.g.combat.threatNear(a.at, 'barbarians', 35);
+      a.quiet = fighting ? 0 : a.quiet + dt;
+      if (a.quiet > A.returnAfter) {
+        a.back = true;
+        for (const m of alive) {
+          m.s.march = null;
+          m.s.target = null;
+          m.s.retreatT = 60;
+          this.walk(m.s, this.village.center, undefined, false);
+        }
+      }
+      return;
+    }
+    // de volta à aldeia
+    let home = true;
+    for (const m of alive) {
+      if (Math.hypot(m.s.pos.x - TRIBE.x, m.s.pos.z - TRIBE.z) < TRIBE.r + 6) continue;
+      home = false;
+      if (!m.s.moving) this.walk(m.s, this.village.center);
+    }
+    if (home) {
+      for (const m of alive) {
+        m.s.retreatT = 0;
+        m.s.stat.aggro = STORM.tribe.warrior.aggro;
+        this.nextDuty(m);
+      }
+      this.onAidHome?.(alive.length);
+      this.aid = null;
+      this.aidCd = A.cooldown;
+    }
+  }
+
   // ------------------------------------------------------------------ quadro
   update(dt: number) {
+    this.updateAid(dt);
     this.village.update(dt, this.g.naval.fx);
     for (const f of this.farmers) this.updateFarmer(f, dt);
     // inimigo dentro do território (guerra): o mais próximo do salão
@@ -655,8 +761,9 @@ export class Tribe {
     this.updateRaids(dt);
     // trabalhadores ociosos (após fuga) voltam ao trabalho
     for (const w of this.workers) if (!w.dead && w.available && !this.farmers.some((f) => f.w === w)) w.assign(['wood', 'gold', 'iron', 'clay'][w.id % 4] as 'wood');
-    // reposição de guerreiros (o ferreiro da tribo arma um novo guerreiro com ferro e comida)
-    if (!this.surrendered && !this.kneeling) {
+    // reposição de guerreiros (o ferreiro da tribo arma um novo guerreiro com ferro e comida);
+    // aliada, a tribo continua repondo as forças que envia em socorro do reino
+    if (!this.kneeling) {
       this.respawnT -= dt;
       const alive = this.forcesLeft();
       const st = this.village.store.stock;
@@ -675,6 +782,17 @@ export class Tribe {
         this.spawnWarrior(this.warriors.length + this.rng.int(0, 9), false);
       }
     }
+  }
+
+  /** testes: repõe na hora os guerreiros mortos (sem custo) */
+  rearm() {
+    for (let i = this.warriors.length - 1; i >= 0; i--) {
+      const m = this.warriors[i];
+      if (!m.s.dead) continue;
+      this.g.units.remove(m.s);
+      this.warriors.splice(i, 1);
+    }
+    while (this.forcesLeft() < STORM.tribe.warriors) this.spawnWarrior(this.warriors.length + this.rng.int(0, 9), false);
   }
 
   serialize() {

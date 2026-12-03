@@ -302,7 +302,7 @@ export class RecruitSystem {
   }
   /** todas as tropas terrestres do reino (infantaria + cavalaria) */
   army(): Soldier[] {
-    const inf = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom' && !u.carrier && !this.cavalry.isRider(u)) as Soldier[];
+    const inf = this.g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && u.faction === 'kingdom' && !u.carrier && !this.cavalry.isRider(u) && !(u as unknown as { isChampion?: boolean }).isChampion) as Soldier[];
     return [...inf, ...(this.cavalry.riders.filter((r) => !r.dead) as unknown as Soldier[])];
   }
   selectArmy(list: Soldier[]) {

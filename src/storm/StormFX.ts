@@ -131,7 +131,7 @@ export class StormFX {
   private pCount = 0;
   private maxPoints = 900;
   private lights: THREE.PointLight[] = [];
-  private flashes: { p: THREE.Vector3; t: number; k: number }[] = [];
+  private flashes: { p: THREE.Vector3; t: number; k: number; range?: number; dur?: number }[] = [];
   /** limite de arcos simultâneos (perfil de qualidade) */
   readonly arcBudget: number;
   onCrackle?: (x: number, z: number, k: number) => void;
@@ -250,9 +250,49 @@ export class StormFX {
     this.crawls.set(id, { id, center, t: 0, dur, h: height, next: 0 });
   }
 
-  /** clarão de ativação (todas as luzes da lâmina de uma vez) */
-  flash(p: THREE.Vector3, k = 6) {
-    this.flashes.push({ p: p.clone(), t: 0.22, k });
+  /** clarão de ativação (todas as luzes da lâmina de uma vez); `range` amplia o alcance da luz */
+  flash(p: THREE.Vector3, k = 6, range = 7, dur = 0.22) {
+    this.flashes.push({ p: p.clone(), t: dur, k, range, dur });
+  }
+
+  /**
+   * Arco livre entre dois pontos do mundo (habilidades dos heróis). `force` ignora o orçamento
+   * (raios principais nunca somem por falta de verba; os detalhes, sim).
+   */
+  arc(from: THREE.Vector3, to: THREE.Vector3, amp: number, n: number, life: number, width: number, force = false) {
+    if (!force && this.worldArcs.length > this.arcBudget * 0.8) return;
+    const pts = new Float32Array(n * 3);
+    this.jag(n, amp, pts, [from.x, from.y, from.z], [to.x, to.y, to.z]);
+    this.worldArcs.push({ pts, n, life, max: life, width, center: () => _zero });
+  }
+
+  /** raio do céu ao chão: tronco irregular + ramificações + clarão de longo alcance */
+  bolt(from: THREE.Vector3, to: THREE.Vector3, width = 0.32, life = 0.32, branches = 5) {
+    const len = from.distanceTo(to);
+    const n = 41;
+    const pts = new Float32Array(n * 3);
+    this.jag(n, len * 0.16, pts, [from.x, from.y, from.z], [to.x, to.y, to.z]);
+    this.worldArcs.push({ pts, n, life, max: life, width, center: () => _zero });
+    // halo largo e fraco em volta do tronco
+    this.worldArcs.push({ pts: pts.slice(), n, life: life * 0.7, max: life * 0.7, width: width * 4, center: () => _zero });
+    for (let i = 0; i < branches; i++) {
+      const k = 2 + Math.floor(Math.random() * (n - 12));
+      const a = new THREE.Vector3(pts[k * 3], pts[k * 3 + 1], pts[k * 3 + 2]);
+      const l = len * (0.08 + Math.random() * 0.18);
+      const ang = Math.random() * Math.PI * 2;
+      const b = a.clone().add(new THREE.Vector3(Math.cos(ang) * l * 0.7, -l * (0.4 + Math.random() * 0.5), Math.sin(ang) * l * 0.7));
+      this.arc(a, b, l * 0.2, 13, life * (0.6 + Math.random() * 0.4), width * 0.4, true);
+    }
+    this.flashes.push({ p: to.clone().setY(to.y + 2), t: 0.3, k: 26, range: 45, dur: 0.3 });
+    this.onCrackle?.(to.x, to.z, 3);
+  }
+
+  /** faíscas soltas num ponto (rastro, impacto no chão) */
+  sparksAt(p: THREE.Vector3, n: number, speed = 3) {
+    for (let i = 0; i < n; i++) {
+      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.5 + Math.random()));
+      this.sparks.push({ p: p.clone(), v, life: 0, max: 0.25 + Math.random() * 0.45, size: 0.03 + Math.random() * 0.04 });
+    }
   }
 
   // ------------------------------------------------------------------ geração
@@ -364,7 +404,7 @@ export class StormFX {
     this.rCount = 0;
     this.pCount = 0;
     let arcsLeft = this.arcBudget;
-    const lightCands: { p: THREE.Vector3; k: number; d: number }[] = [];
+    const lightCands: { p: THREE.Vector3; k: number; d: number; r?: number }[] = [];
 
     for (const b of [...this.blades.values()]) {
       const side = _s;
@@ -522,8 +562,9 @@ export class StormFX {
     for (const f of this.flashes) f.t -= dt;
     this.flashes = this.flashes.filter((f) => f.t > 0);
     for (const f of this.flashes) {
-      lightCands.push({ p: f.p, k: f.k * (f.t / 0.2), d: f.p.distanceTo(_cam) - 30 });
-      this.point(f.p, 0.6 * (f.t / 0.2), 0.8);
+      const ff = f.t / (f.dur ?? 0.2);
+      lightCands.push({ p: f.p, k: f.k * ff, d: f.p.distanceTo(_cam) - 30, r: f.range });
+      this.point(f.p, 0.6 * ff * Math.min(3, (f.range ?? 7) / 7), 0.8);
     }
     lightCands.sort((a, b) => b.k / (1 + a.d * 0.02) - a.k / (1 + b.d * 0.02));
     this.lights.forEach((l, i) => {
@@ -536,6 +577,7 @@ export class StormFX {
       l.visible = true;
       l.position.copy(c.p);
       l.intensity = c.k * 2.2;
+      l.distance = c.r ?? 7;
     });
 
     const g = this.ribbon.geometry;

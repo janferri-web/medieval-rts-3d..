@@ -54,6 +54,7 @@ Gerados pelo projeto na etapa 5 (tudo procedural, em tempo de execução; nenhum
 | **Arco 1:** lobos (campo de distância + Surface Nets, 3 pelagens, pelo em cartões alfa gerados em canvas, esqueleto e animações procedurais com IK das patas) | `src/storm/WolfModel.ts` |
 | **Arco 1:** eletricidade da Lâmina da Tempestade (arcos por deslocamento de ponto médio, faíscas, clarões), sons sintetizados (trovão, estalos, uivo) | `src/storm/StormFX.ts`, `src/fx/Sfx.ts` |
 | **Arco 1:** retratos de Aldren (conselheiro), Valerius (general) e Tharok — imagens fornecidas pelo usuário para uso no jogo, recortadas e reduzidas para 256 px | `public/ui/portraits/*.webp` |
+| **Heróis:** modelo de Kael (variante MakeHuman hm08 CC0, roupa procedural em `scripts/characters/outfits.ts`) e retrato oficial renderizado do próprio modelo no visualizador (`view=portrait`) | `public/characters/kael.*`, `public/ui/portraits/kael.webp` |
 | **Arco 1:** ilustrações das pesquisas do arco (SVG em código) | `src/ui/StudyArt.ts` |
 
 As imagens de referência enviadas pelo usuário (cavaleiros, cavalaria pesada, arqueiro montado) serviram apenas como referência visual de proporções, cores e equipamento; nenhuma foi incorporada ao jogo.

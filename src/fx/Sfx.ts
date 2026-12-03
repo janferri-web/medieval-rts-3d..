@@ -284,4 +284,36 @@ export class Sfx {
       o.stop(t + d + 0.75);
     }
   }
+  /** trovão: estalo inicial, ribombo grave que rola e se perde (k = potência; atraso pela distância) */
+  thunder(x: number, z: number, k = 1) {
+    if (!this.ctx || !this.enabled || !this.gate('thunder', 250)) return;
+    const c = this.ctx;
+    const d = Math.hypot(x - this.listener.x, z - this.listener.z);
+    const t = c.currentTime + Math.min(1.2, d / 340);
+    const v = Math.min(0.9, 0.75 * k * (0.35 + 0.65 * Math.exp(-d / 220)));
+    if (v < 0.01) return;
+    const crack = this.noise(0.4);
+    const hp = c.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1800;
+    const g = c.createGain();
+    g.gain.setValueAtTime(v * 0.8 * Math.exp(-d / 120), t);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.25);
+    crack.connect(hp).connect(g).connect(this.master!);
+    crack.start(t);
+    const dur = 2.6 + k * 1.4;
+    const rumble = this.noise(dur);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(420, t);
+    lp.frequency.exponentialRampToValueAtTime(70, t + dur);
+    const g2 = c.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.exponentialRampToValueAtTime(v, t + 0.08);
+    // ondulação do ribombo (ecos)
+    for (let i = 1; i < 6; i++) g2.gain.exponentialRampToValueAtTime(v * (0.35 + 0.5 * Math.random()) * (1 - i / 7), t + i * dur * 0.14);
+    g2.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    rumble.connect(lp).connect(g2).connect(this.master!);
+    rumble.start(t);
+  }
 }

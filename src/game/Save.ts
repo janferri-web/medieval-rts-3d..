@@ -35,6 +35,8 @@ interface SaveData {
   shipyard: { cls: ShipClass; t: number }[];
   /** arco 1 (opcional: jogos salvos antes do arco carregam sem ele) */
   storm?: ReturnType<Game['storm']['serialize']>;
+  /** heróis liberados (Kael) */
+  heroes?: ReturnType<Game['heroes']['serialize']>;
 }
 
 /**
@@ -91,7 +93,7 @@ export class SaveSystem {
           }
           return { ...base, role: 'idle' };
         }),
-      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom').map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp, storm: g.storm.soldierExtra(u as Soldier) })),
+      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom' && !(u as unknown as { isChampion?: boolean }).isChampion).map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp, storm: g.storm.soldierExtra(u as Soldier) })),
       riders: kc.recruit.cavalry.riders.filter((r) => !r.dead).map((r) => ({ kind: r.mkind, name: r.name, x: r.pos.x, z: r.pos.z, hp: r.hp })),
       packHorses: kc.recruit.cavalry.packHorses.length,
       queues: (['barracks', 'stable'] as const).flatMap((at) => kc.recruit.queues[at].filter((q) => !q.dismiss).map((q) => ({ at, kind: q.spec.kind, paid: q.paid }))),
@@ -106,6 +108,7 @@ export class SaveSystem {
       fleet: kc.recruit.fleet.filter((s) => s.alive).map((s) => ({ cls: s.spec.cls, x: s.x, z: s.z, h: s.heading, hp: s.hp, name: s.name })),
       shipyard: kc.recruit.shipyard.map((y) => ({ cls: y.cls, t: y.t })),
       storm: g.storm.serialize(),
+      heroes: g.heroes.serialize(),
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
@@ -217,6 +220,8 @@ export class SaveSystem {
     }
     // tropas
     if (d.storm) g.storm.load(d.storm);
+    if (d.heroes?.list.length) g.heroes.load(d.heroes);
+    else if (g.storm.f.rewarded) g.heroes.unlock();
     d.soldiers.forEach((s, i) => {
       const u = s.storm?.blade === 2 ? g.storm.spawnBarbarianRecruit(s.x, s.z, i) : (g.units.spawnSoldier(s.kind, s.x, s.z, s.name) as Soldier);
       u.hp = s.hp;

@@ -457,3 +457,67 @@ html, body {
 .astorm svg { position: relative; z-index: 1; }
 .astorm b { position: absolute; right: 1px; bottom: -1px; font: 700 10px Georgia, serif; color: var(--ink); z-index: 1; }
 .astorm .sg { display: none; }
+
+/* ===================== heróis: modo guerreiro (Kael) ===================== */
+.htoggle { position: fixed; z-index: 13; left: max(8px, env(safe-area-inset-left)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: 54px; height: 54px; padding: 0; border-radius: 50%; border: none; cursor: pointer;
+  background: conic-gradient(#c8443a var(--hp, 100%), #3a2a22 0); box-shadow: 0 3px 10px #000a; touch-action: none; }
+.htoggle > img, .htoggle > svg { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; background: #1d2a44; }
+.htoggle > img { z-index: 1; border: 1px solid #c0c8d4; }
+.htoggle .hmode { position: absolute; z-index: 2; right: -5px; bottom: -5px; width: 22px; height: 22px; padding: 2px; border-radius: 50%; background: var(--parch); border: 1px solid var(--brass); }
+.htoggle .hmode svg { width: 100%; height: 100%; display: block; }
+.htoggle.active { box-shadow: 0 0 0 2px #9cc8ff, 0 0 14px #6aa0ff99; }
+.htoggle.down > img { filter: grayscale(1) brightness(0.55); }
+body.hero-mode .htoggle { top: max(8px, env(safe-area-inset-top)); }
+.hhud { position: fixed; inset: 0; z-index: 9; pointer-events: none; font: 12px Georgia, serif; color: var(--ink); user-select: none; -webkit-user-select: none; }
+.hlayer { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.hbars { position: absolute; left: calc(max(8px, env(safe-area-inset-left)) + 62px); top: calc(max(8px, env(safe-area-inset-top)) + 4px); width: min(200px, 30vw); display: flex; flex-direction: column; gap: 3px; pointer-events: auto; }
+.hbar { position: relative; height: 12px; border-radius: 6px; background: #0d0f14b8; border: 1px solid #9aa4b466; overflow: hidden; }
+.hbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; transition: width 0.12s linear; }
+.hbar.hp i { background: linear-gradient(#e0574a, #9c2c24); }
+.hbar.en i { background: linear-gradient(#8cc0ff, #2f62c4); box-shadow: 0 0 8px #6aa0ff; }
+.hbar.st i { background: linear-gradient(#f0d27a, #b8862a); }
+.hbar.st.low i { animation: hlow 0.6s ease-in-out infinite alternate; }
+@keyframes hlow { to { opacity: 0.45; } }
+.hbar b { position: absolute; right: 5px; top: -1px; font: 700 10px/12px system-ui; color: #fff; text-shadow: 0 1px 2px #000; }
+.hbar span { position: absolute; left: 5px; top: -1px; font: 10px/12px Georgia, serif; color: #f4f0e6; text-shadow: 0 1px 2px #000; }
+.hstick { position: absolute; left: calc(max(16px, env(safe-area-inset-left)) + 76px); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 10px); top: auto; width: 132px; height: 132px; margin: -66px 0 0 -66px; transform: translateY(66px);
+  border-radius: 50%; background: radial-gradient(#ffffff10, #ffffff05 60%, transparent 70%); border: 2px solid #ffffff38; pointer-events: none; opacity: 0.6; }
+.hstick.on { bottom: auto; transform: none; opacity: 1; }
+.hknob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f4f6fa, #9aa6b8); border: 2px solid #1d2a44; box-shadow: 0 2px 8px #000a; }
+.hpad { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); width: 250px; height: 220px; pointer-events: none; }
+.hbtn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; padding: 0; cursor: pointer; overflow: visible;
+  background: radial-gradient(circle at 40% 30%, #3a4a6a, #141a28); border: 2px solid #b8c4d6; box-shadow: 0 3px 10px #000b; transition: transform 0.06s; }
+.hbtn > svg { position: absolute; inset: 18%; width: 64%; height: 64%; z-index: 1; }
+.hbtn em { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); font: 600 10px Georgia, serif; font-style: normal; color: #f1e6cc; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.hbtn .hring { position: absolute; inset: 0; border-radius: 50%; z-index: 2; pointer-events: none; }
+.hbtn .htxt { position: absolute; z-index: 3; right: -2px; top: -4px; min-width: 18px; padding: 0 3px; border-radius: 8px; background: #101624; border: 1px solid #6a8ac8; font: 700 10px/14px system-ui; color: #cfe2ff; }
+.hbtn.down { transform: scale(0.92); }
+.hbtn.big { right: 0; bottom: 16px; width: 86px; height: 86px; border-color: #e2c27a; }
+.hbtn.big .htxt, .hbtn.mid .htxt { display: none; }
+.hbtn.mid { width: 58px; height: 58px; }
+.hbtn.mid[data-id="block"] { right: 100px; bottom: 6px; }
+.hbtn.mid[data-id="dodge"] { right: 14px; bottom: 120px; }
+.hbtn.ab { width: 56px; height: 56px; border-color: #7fb0ff; }
+.hbtn.a1 { right: 172px; bottom: 58px; }
+.hbtn.a2 { right: 132px; bottom: 124px; }
+.hbtn.a3 { right: 70px; bottom: 168px; width: 62px; height: 62px; border-color: #c9dcff; }
+.hbtn.ab.ready { box-shadow: 0 0 0 2px #6aa0ff55, 0 0 12px #6aa0ff88; }
+.hbtn.ab.act { box-shadow: 0 0 0 2px #cfe4ff, 0 0 18px #8cc0ffcc; }
+.hbtn.cd > svg, .hbtn.noen > svg, .hbtn.off > svg { opacity: 0.45; filter: grayscale(0.7); }
+.hbtn.noen .htxt { color: #ff9a8a; border-color: #c8443a; }
+.hcancel { position: absolute; right: calc(max(10px, env(safe-area-inset-right)) + 70px); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 250px); width: 44px; height: 44px; padding: 8px; border-radius: 50%; background: #1f1a14d0; border: 2px solid #c8443a; pointer-events: auto; }
+.hcancel.on { background: #8a2a22; transform: scale(1.15); }
+.hcancel svg { width: 100%; height: 100%; }
+.hultinfo { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 10px 8px; border-radius: 9px; background: #0d1220b0; border: 1px solid #7fb0ff88; font: 700 13px Georgia, serif; color: #dbe8ff; overflow: hidden; }
+.hultinfo svg { width: 22px; height: 22px; }
+.hultinfo i { position: absolute; left: 0; bottom: 0; height: 3px; background: #9cc8ff; box-shadow: 0 0 6px #9cc8ff; }
+.hhint { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); padding: 4px 10px; border-radius: 8px; background: #000a; color: #ffe4c0; font: 600 13px Georgia, serif; opacity: 0; pointer-events: none; }
+.hhint.on { animation: hhint 1.4s ease-out; }
+@keyframes hhint { 0% { opacity: 0; } 10% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+/* no modo guerreiro, a interface estratégica some */
+body.hero-mode .topbar, body.hero-mode .campad, body.hero-mode .acol, body.hero-mode .abar, body.hero-mode .tracker, body.hero-mode .bubble, body.hero-mode .mp, body.hero-mode .selhint, body.hero-mode .avail, body.hero-mode .stest, body.hero-mode .smark, body.hero-mode .hud, body.hero-mode .heroorders { display: none !important; }
+.rhero { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; padding: 6px; border-radius: 8px; background: linear-gradient(90deg, #1d2a4499, #0000); border: 1px solid #8fa8d455; }
+.rhero .rportrait { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #b9c6dd; flex: none; object-fit: cover; }
+.rhero b { display: block; color: #dfe8f7; }
+.rhero small { display: block; opacity: 0.8; font-size: 11px; }
+body.hero-mode .advisors { top: calc(max(6px, env(safe-area-inset-top)) + 64px); width: min(330px, 46vw); opacity: 0.92; }

@@ -89,7 +89,13 @@ Screenshots da etapa 4 (13 vistas × 3 zooms) em `docs/screenshots/etapa4/`; des
 ## Arco 1 — Os Senhores da Tempestade
 - Explore a floresta a oeste: Valerius avisa quando a aldeia bárbara de Tharok é descoberta. Entrar no território ou atacar a tribo declara guerra; as lâminas elétricas dos bárbaros atordoam e o aço comum quase não as fere.
 - Após a derrota, pesquise **O Segredo da Tempestade** na Universidade, afaste os lobos que guardam a mina de Aeralita, extraia 20 de Aeralita e pesquise **Metalurgia dos Ventos**. No Ferreiro (aba Ventos): Espada (+25%), Escudo (−40% elemental) e Armadura (−50% atordoamento).
-- Vença Tharok: ele se ajoelha, a tribo vira aliada e as incursões cessam. Estude o **Pergaminho do Raio** e treine a Lâmina da Tempestade no Quartel; o botão do raio aparece na barra das tropas.
+- Vença Tharok: ele se rende, a tribo vira aliada permanente (minas e recursos abertos, reforços automáticos quando o reino é atacado) e entrega **Kael, Mestre da Tempestade**. O raio é exclusivo dos heróis; o **Pergaminho do Raio** acelera a energia de Kael.
+
+## Heróis — Kael
+- Toque em Kael para dar ordens (defender, patrulhar, seguir esquadrão, atacar, manter posição, voltar ao Salão) ou autorizar a Fúria Celestial. O botão com o retrato alterna entre a câmera estratégica e o **modo guerreiro** (terceira pessoa); o jogo nunca pausa.
+- Modo guerreiro: joystick à esquerda, botões à direita (Atacar — combo de 3 golpes, Defender — gasta fôlego, Esquivar, Lâmina da Tempestade, Investida Relâmpago, Fúria Celestial — segurar e arrastar para mirar). Arrastar numa área livre gira a câmera. PC: WASD, J, K, Espaço, 1/2/3, Esc.
+- Derrotado, Kael fica incapacitado e se recupera no Salão Real. Valores em `src/heroes/HeroConfig.ts`.
+- Teste: `?teste` → painel "Heróis" (liberar Kael, modo guerreiro, arenas com 4 a 22 inimigos).
 - Ignorar a ameaça traz incursões cada vez maiores. Conselhos ficam na aba Conselho do Salão Real.
 - Teste rápido: `?teste` abre uma vila desenvolvida com o painel "Arco 1" (atalhos de etapa).
 

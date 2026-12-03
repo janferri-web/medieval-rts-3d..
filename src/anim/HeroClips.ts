@@ -1,0 +1,416 @@
+import { ArmPose, LegPose, Pose, V3, keys } from './Pose';
+import { ClipDef, RUN, WALK } from './ClipLibrary';
+import { G, gaitLeg, swordArm, lerpV, nrm, death, hit } from './MilitaryClips';
+
+/**
+ * Heróis — clipes autorais de Kael (espada de uma mão, mão esquerda livre), prefixo `kl`:
+ *  - locomoção direcional: andar para frente/trás/esquerda/direita e correr (o ciclo das pernas é
+ *    girado para a direção do passo — os pés nunca se cruzam — e o tronco volta-se para a frente);
+ *  - combo de três golpes (corte horizontal, revés ascendente, golpe descendente a duas mãos);
+ *  - guarda com a espada (mão esquerda apoiada no dorso da lâmina), impacto na guarda;
+ *  - esquivas lateral e para trás, reação ao golpe, atordoamento, queda/incapacitação e recuperação;
+ *  - habilidades: canalização da Lâmina (a palma corre a lâmina), Investida (preparo, corrida
+ *    baixa, corte), Fúria Celestial (concentração, espada ao céu, descarga apontada ao alvo).
+ * Ângulos em graus; posições para o corpo de referência (1,80 m). +Z = frente, +X = esquerda.
+ */
+const TAU = Math.PI * 2;
+const ANKLE = 0.075;
+const sin = Math.sin;
+const cos = Math.cos;
+const D2R = Math.PI / 180;
+
+/** espada baixa em guarda relaxada (ponta à frente e acima) */
+const guardR = (s = 0, lift = 0): ArmPose => swordArm([-0.25, 0.93 + lift + 0.02 * s, 0.2 + 0.05 * s], [0.1, 0.42, 1], [0, -1, 0.1], [-0.8, -0.6, -0.3]);
+/** mão esquerda livre: semi-fechada, à frente do quadril, balançando com o passo */
+const freeL = (s = 0, k = 1): ArmPose => ({ hand: [0.26, 0.98 + 0.03 * s * k, 0.14 - 0.1 * s * k], pole: [1, -0.4, -0.4], curl: 0.55, thumb: 0.4 });
+
+/** gira um tornozelo do ciclo de passos para a direção `th` (rad; +90° = esquerda) */
+function rotLeg(l: LegPose, th: number, side: 1 | -1): LegPose {
+  const [x, y, z] = l.ankle;
+  const c = cos(th), s = sin(th);
+  // pólo do joelho acompanha parte do giro (o quadril gira metade, o joelho segue a perna)
+  const pa = th * 0.6;
+  return { ...l, ankle: [x * c + z * s, y, -x * s + z * c], pole: [side * 0.08 * cos(pa) + sin(pa), 0, -side * 0.08 * sin(pa) + cos(pa)], yaw: (l.yaw ?? 6) + (th / D2R) * 0.3 * side };
+}
+
+/** passo em qualquer direção (`thDeg`), com o tronco voltado para a frente */
+function dirGait(u: number, thDeg: number, o: G, armL: (s: number) => ArmPose, armR: (s: number) => ArmPose, back = false): Pose {
+  const th = thDeg * D2R;
+  const uu = back ? 1 - u : u;
+  const ph = uu * TAU;
+  const swing = -cos(ph);
+  const lat = Math.abs(sin(th));
+  return {
+    hips: { y: -o.bob * 0.5 - o.bob * 0.5 * cos(2 * ph) - 0.03 * lat, x: 0.015 * cos(ph), yaw: thDeg * 0.42 + 4 * swing * (1 - lat), roll: 1.5 * sin(2 * ph), pitch: o.lean * 0.4 * (back ? -0.6 : 1) },
+    spine: { pitch: o.lean * 0.6 * (back ? -0.4 : 1) + 3, yaw: -thDeg * 0.36 - 6 * swing * (1 - lat) },
+    neck: { pitch: -o.lean * 0.3, yaw: -thDeg * 0.06 + 3 * swing },
+    armL: armL(swing),
+    armR: armR(swing),
+    legL: rotLeg(gaitLeg(uu % 1, 1, o), th, 1),
+    legR: rotLeg(gaitLeg((uu + 0.5) % 1, -1, o), th, -1),
+  };
+}
+
+const KWALK: G = { ...WALK, stride: 1.4, lean: 4 };
+const KSIDE: G = { ...WALK, stride: 1.05, lift: 0.08, lean: 3 };
+const KBACK: G = { ...WALK, stride: 1.0, lift: 0.08, lean: 6 };
+const KRUN: G = { ...RUN, stride: 2.6, lean: 13 };
+
+/** pés afastados, joelhos flexionados (base de combate) */
+function base(width = 0.21, front = 0.2, back = -0.17, turn = 20): { legL: LegPose; legR: LegPose } {
+  return {
+    legL: { ankle: [width * 0.85, ANKLE, front], yaw: 12, pole: [0.3, 0, 1] },
+    legR: { ankle: [-width, ANKLE, back], yaw: turn, pole: [-0.35, 0, 1] },
+  };
+}
+
+/** mão esquerda no punho, logo abaixo da direita (golpe a duas mãos) */
+function twoHandL(handR: V3, blade: V3): ArmPose {
+  const b = nrm(blade);
+  return { hand: [handR[0] - b[0] * 0.1 + 0.01, handR[1] - b[1] * 0.1, handR[2] - b[2] * 0.1], pole: [1, -0.5, -0.4], curl: 0.92, thumb: 0.9 };
+}
+
+// ------------------------------------------------------------------ golpes do combo
+function slash1(u: number): Pose {
+  // corte horizontal da direita para a esquerda, com passo à frente
+  const w = keys(u, [[0, 0], [0.3, 1], [0.38, 0.4], [0.42, 0], [1, 0]]);
+  const s = keys(u, [[0.3, 0], [0.44, 1], [0.62, 1.1], [1, 0]]);
+  const hand = lerpV(lerpV([-0.25, 0.95, 0.2], [-0.52, 1.36, -0.06], w), [0.36, 1.08, 0.42], s * (1 - w));
+  const blade = nrm(lerpV(lerpV([0.1, 0.42, 1], [0.35, 0.55, -0.7], w), [0.95, 0.08, 0.25], s * (1 - w)));
+  const edge: V3 = lerpV([0, -1, 0], [0.2, -0.1, 1], Math.max(w, s));
+  const step = keys(u, [[0.2, 0], [0.45, 1], [1, 0.6]]);
+  return {
+    hips: { y: -0.06 - 0.05 * s, yaw: -18 * w + 22 * s, z: 0.08 * step, x: -0.03 * w + 0.04 * s },
+    spine: { pitch: 5 + 9 * s, yaw: -38 * w + 36 * s, roll: -5 * w + 3 * s },
+    neck: { yaw: 22 * w - 22 * s, pitch: -5 * s },
+    armL: { hand: lerpV([0.3, 1.02, 0.18], [0.36, 0.98, -0.05], s), pole: [1, -0.3, -0.5], curl: 0.6 },
+    armR: swordArm(hand, blade, edge, [-0.6, -0.8, -0.4]),
+    ...base(0.2, 0.2 + 0.16 * step, -0.18, 20),
+  };
+}
+function slash2(u: number): Pose {
+  // revés diagonal ascendente: da esquerda baixa para a direita alta
+  const w = keys(u, [[0, 0], [0.28, 1], [0.36, 0.4], [0.4, 0], [1, 0]]);
+  const s = keys(u, [[0.28, 0], [0.42, 1], [0.6, 1.08], [1, 0]]);
+  const hand = lerpV(lerpV([-0.25, 0.95, 0.2], [0.32, 0.86, 0.22], w), [-0.42, 1.55, 0.38], s * (1 - w));
+  const blade = nrm(lerpV(lerpV([0.1, 0.42, 1], [0.55, -0.35, -0.6], w), [-0.55, 0.75, 0.35], s * (1 - w)));
+  const edge: V3 = lerpV([0, -1, 0], [-0.6, 0.6, 0.2], Math.max(w, s));
+  const step = keys(u, [[0.15, 0], [0.42, 1], [1, 0.5]]);
+  return {
+    hips: { y: -0.08 - 0.03 * s + 0.03 * s * s, yaw: 20 * w - 18 * s, z: 0.06 * step },
+    spine: { pitch: 9 * w - 4 * s, yaw: 34 * w - 34 * s, roll: 6 * w - 6 * s },
+    neck: { yaw: -18 * w + 16 * s, pitch: -4 * s },
+    armL: { hand: lerpV([0.3, 1.0, 0.12], [0.34, 1.12, -0.08], w), pole: [1, -0.3, -0.5], curl: 0.6 },
+    armR: swordArm(hand, blade, edge, [-0.7, -0.5, -0.5]),
+    ...base(0.22, 0.18 + 0.14 * step, -0.2, 24),
+  };
+}
+function slash3(u: number): Pose {
+  // golpe descendente pesado a duas mãos, com salto curto e passo largo
+  const w = keys(u, [[0, 0], [0.38, 1], [0.46, 0.5], [0.5, 0], [1, 0]]);
+  const s = keys(u, [[0.38, 0], [0.5, 1], [0.72, 1.05], [1, 0]]);
+  const handR = lerpV(lerpV([-0.25, 0.95, 0.2], [-0.08, 1.9, -0.12], w), [-0.04, 0.78, 0.6], s * (1 - w));
+  const blade = nrm(lerpV(lerpV([0.1, 0.42, 1], [0.05, 0.35, -1], w), [0.02, -0.4, 1], s * (1 - w)));
+  const two = keys(u, [[0.08, 0], [0.3, 1], [0.8, 1], [1, 0]]);
+  const step = keys(u, [[0.25, 0], [0.5, 1], [1, 0.7]]);
+  const hop = keys(u, [[0.32, 0], [0.42, 1], [0.5, 0]]);
+  const armL: ArmPose = two > 0.5 ? twoHandL(handR, blade) : { hand: lerpV([0.3, 1.0, 0.15], [0.05, 1.6, 0.0], two * 2), pole: [1, -0.5, -0.4], curl: 0.6 };
+  return {
+    hips: { y: -0.05 - 0.14 * s + 0.05 * hop, pitch: 8 * s - 4 * w, z: 0.14 * step },
+    spine: { pitch: -12 * w + 30 * s, yaw: -6 * w + 4 * s },
+    neck: { pitch: 10 * w - 20 * s },
+    armL,
+    armR: swordArm(handR, blade, [0, -1, -0.2], [-0.7, -0.4, -0.5]),
+    legL: { ankle: [0.18, ANKLE + 0.06 * hop, 0.2 + 0.34 * step], yaw: 10, pole: [0.25, 0, 1] },
+    legR: { ankle: [-0.19, ANKLE, -0.2 - 0.06 * step], yaw: 22, pole: [-0.35, 0, 1], pitch: -10 * s, toes: 18 * s },
+  };
+}
+
+/** esquiva: agacha, impulsiona e aterrissa (o deslocamento é feito pelo código) */
+function dodge(u: number, dir: 'L' | 'R' | 'B'): Pose {
+  const crouch = keys(u, [[0, 0], [0.18, 1], [0.35, 0.3], [0.7, 0.4], [0.88, 1], [1, 0.2]]);
+  const air = keys(u, [[0.2, 0], [0.38, 1], [0.66, 1], [0.8, 0]]);
+  const lean = dir === 'B' ? -1 : 0;
+  const side = dir === 'L' ? 1 : dir === 'R' ? -1 : 0;
+  // pernas: a perna de fora abre no impulso; no ar, as duas recolhem
+  const spread = 0.17 + 0.12 * air * Math.abs(side);
+  const legL: LegPose = { ankle: [spread + 0.06 * side * air, ANKLE + 0.16 * air * (side >= 0 ? 0.6 : 1), 0.06 + 0.1 * lean * air], pole: [0.3, 0, 1], yaw: 10 };
+  const legR: LegPose = { ankle: [-spread + 0.06 * side * air, ANKLE + 0.16 * air * (side <= 0 ? 0.6 : 1), -0.08 + 0.12 * lean * air], pole: [-0.3, 0, 1], yaw: 16 };
+  return {
+    hips: { y: -0.08 - 0.2 * crouch + 0.06 * air, roll: 14 * side * air, pitch: 10 * crouch + 12 * lean * air, x: 0.05 * side * air },
+    spine: { pitch: 14 * crouch - 8 * lean * air, roll: -10 * side * air, yaw: -8 * side * air },
+    neck: { pitch: -8 * crouch, roll: 6 * side * air },
+    armL: { hand: lerpV([0.3, 1.0, 0.15], [0.5, 1.15, 0.05], air * (side > 0 ? 1 : 0.4)), pole: [1, -0.3, -0.4], curl: 0.5 },
+    armR: swordArm(lerpV([-0.25, 0.95, 0.2], [-0.4, 1.12, 0.12], air * (side < 0 ? 1 : 0.4)), [0.15, 0.55, 0.8], [0, -1, 0.2]),
+    legL,
+    legR,
+  };
+}
+
+/** guarda com a espada atravessada (mão esquerda no dorso da lâmina) */
+function blockPose(k: number, jolt = 0): Pose {
+  const hand: V3 = [-0.24, 1.3 - 0.04 * jolt, 0.34 - 0.06 * jolt];
+  const blade = nrm([1, 0.3, 0.12]);
+  const bl: V3 = [hand[0] + blade[0] * 0.42, hand[1] + blade[1] * 0.42, hand[2] + blade[2] * 0.42 - 0.035];
+  return {
+    hips: { y: -0.13 - 0.03 * jolt, yaw: 10, z: -0.04 * jolt },
+    spine: { pitch: 10 - 6 * jolt, yaw: 12 },
+    neck: { pitch: -6, yaw: -10 },
+    armR: swordArm(lerpV([-0.25, 0.95, 0.2], hand, k), nrm(lerpV([0.1, 0.42, 1], blade, k)), lerpV([0, -1, 0], [0, 0.25, 1], k), [-0.9, -0.4, -0.3]),
+    armL: k > 0.6 ? { hand: bl, pole: [1, -0.5, -0.3], curl: 0.2, fingers: [0.1, 1, 0.1], palm: [0, 0.1, 1] } : { hand: lerpV([0.3, 1.0, 0.15], bl, k / 0.6), pole: [1, -0.5, -0.3], curl: 0.4 },
+    ...base(0.22, 0.2, -0.2, 22),
+  };
+}
+
+/** Fúria Celestial: k (0..1) = espada subindo ao céu; bow = concentração (cabeça baixa) */
+function skyPose(raise: number, bow: number, tremor: number): Pose {
+  const hand: V3 = lerpV([-0.06, 1.25, 0.34], [-0.12, 2.02, 0.12], raise);
+  const blade = nrm(lerpV([0.02, 1, 0.08], [0.04, 1, -0.06], raise));
+  const t = tremor;
+  return {
+    hips: { y: -0.12 + 0.06 * raise + 0.008 * t, yaw: 4 },
+    spine: { pitch: 8 * bow - 10 * raise, yaw: 4 - 4 * raise, roll: 1.2 * t },
+    neck: { pitch: 22 * bow - 26 * raise, yaw: -3 },
+    head: { pitch: 8 * bow - 10 * raise },
+    armR: swordArm([hand[0] + 0.006 * t, hand[1] + 0.008 * t, hand[2]], blade, [-1, 0, 0.2], [-0.9, -0.2, -0.3]),
+    armL:
+      raise < 0.5
+        ? { hand: [0.02, 1.32, 0.38], pole: [1, -0.4, -0.3], curl: 0.15, fingers: [0, 1, 0.1], palm: [-1, 0, 0] }
+        : { hand: lerpV([0.02, 1.32, 0.38], [0.42, 1.25, 0.25], (raise - 0.5) * 2), pole: [1, -0.4, -0.4], curl: 0.1, fingers: [0.7, 0.4, 0.4], palm: [0, -1, 0.2] },
+    ...base(0.25, 0.16, -0.2, 18),
+  };
+}
+
+export const HERO_CLIPS: Record<string, ClipDef> = {
+  // ================================================= repouso e locomoção
+  klIdle: {
+    name: 'klIdle',
+    duration: 4.2,
+    loop: true,
+    pose: (u) => {
+      const b = sin(u * TAU);
+      const look = sin(u * TAU * 0.5);
+      return {
+        hips: { y: -0.04, x: 0.012 * b, roll: -1.2 * b, yaw: 6 },
+        spine: { pitch: 4 + 1.0 * b, yaw: -4 },
+        neck: { yaw: 6 * look, pitch: -2 },
+        armL: { hand: [0.27, 0.97 + 0.006 * b, 0.12], pole: [1, -0.4, -0.4], curl: 0.55, thumb: 0.4 },
+        armR: guardR(0, 0.005 * b),
+        ...base(0.17, 0.1, -0.1, 16),
+      };
+    },
+  },
+  klWalk: { name: 'klWalk', duration: 1.08, loop: true, speed: 1.4 / 1.08, pose: (u) => dirGait(u, 0, KWALK, (s) => freeL(s), (s) => guardR(s)) },
+  klWalkB: { name: 'klWalkB', duration: 1.08, loop: true, speed: -1.0 / 1.08, pose: (u) => dirGait(u, 0, KBACK, () => freeL(0), () => guardR(0, 0.08), true) },
+  klWalkL: { name: 'klWalkL', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, 90, KSIDE, () => freeL(0), () => guardR(0, 0.06)) },
+  klWalkR: { name: 'klWalkR', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, -90, KSIDE, () => freeL(0), () => guardR(0, 0.06)) },
+  klRun: {
+    name: 'klRun',
+    duration: 0.72,
+    loop: true,
+    speed: 2.6 / 0.72,
+    pose: (u) =>
+      dirGait(
+        u,
+        0,
+        KRUN,
+        (s) => ({ hand: [0.24, 1.12 + 0.05 * s, 0.18 - 0.2 * s], pole: [1, -0.6, -0.3], curl: 0.8, thumb: 0.6 }),
+        (s) => swordArm([-0.26, 1.02 + 0.03 * s, 0.05 + 0.2 * s], [0.15, 0.25, -1], [0, -1, 0], [-0.8, -0.5, -0.2]),
+      ),
+  },
+  // ================================================= combo
+  klAtk1: { name: 'klAtk1', duration: 0.78, loop: false, events: [{ name: 'impact', u: 0.43 }, { name: 'chain', u: 0.62 }], pose: slash1 },
+  klAtk2: { name: 'klAtk2', duration: 0.74, loop: false, events: [{ name: 'impact', u: 0.41 }, { name: 'chain', u: 0.6 }], pose: slash2 },
+  klAtk3: { name: 'klAtk3', duration: 1.02, loop: false, events: [{ name: 'impact', u: 0.5 }], pose: slash3 },
+  // ================================================= defesa e esquiva
+  klBlockIn: { name: 'klBlockIn', duration: 0.18, loop: false, pose: (u) => blockPose(keys(u, [[0, 0], [1, 1]])) },
+  klBlock: {
+    name: 'klBlock',
+    duration: 1.6,
+    loop: true,
+    pose: (u) => {
+      const p = blockPose(1);
+      p.hips!.y = (p.hips!.y ?? 0) + 0.006 * sin(u * TAU);
+      return p;
+    },
+  },
+  klBlockHit: { name: 'klBlockHit', duration: 0.38, loop: false, pose: (u) => blockPose(1, keys(u, [[0, 0], [0.2, 1], [1, 0]])) },
+  klBlockBreak: {
+    name: 'klBlockBreak',
+    duration: 0.9,
+    loop: false,
+    pose: (u) => {
+      // sem fôlego: a guarda cede e ele cambaleia para trás
+      const k = keys(u, [[0, 0], [0.25, 1], [0.7, 0.6], [1, 0]]);
+      const p = blockPose(1 - k * 0.8, k);
+      p.spine!.pitch = (p.spine!.pitch ?? 0) - 12 * k;
+      p.hips!.z = -0.12 * k;
+      p.legL.ankle = [0.18, ANKLE, 0.2 - 0.25 * k];
+      return p;
+    },
+  },
+  klDodgeL: { name: 'klDodgeL', duration: 0.55, loop: false, pose: (u) => dodge(u, 'L') },
+  klDodgeR: { name: 'klDodgeR', duration: 0.55, loop: false, pose: (u) => dodge(u, 'R') },
+  klDodgeB: { name: 'klDodgeB', duration: 0.55, loop: false, pose: (u) => dodge(u, 'B') },
+  // ================================================= reações
+  klHit: { name: 'klHit', duration: 0.6, loop: false, pose: (u) => hit(u, freeL(0), guardR(0)) },
+  klStun: {
+    name: 'klStun',
+    duration: 1.2,
+    loop: true,
+    pose: (u) => {
+      const j = sin(u * TAU * 9) * 0.6 + sin(u * TAU * 13 + 1) * 0.4;
+      const j2 = sin(u * TAU * 7 + 2);
+      return {
+        hips: { y: -0.12 + 0.015 * j, x: 0.01 * j2, pitch: -4 + 2 * j, roll: 2 * j2 },
+        spine: { pitch: 14 + 4 * j, roll: 3 * j2, yaw: 3 * j },
+        neck: { pitch: 12 + 6 * j2, yaw: 5 * j },
+        head: { roll: 6 * j, pitch: 4 * j2 },
+        armL: { hand: [0.3 + 0.02 * j, 0.9 + 0.03 * j2, 0.16], pole: [1, -0.3, -0.4], curl: 0.8 },
+        armR: swordArm([-0.32 - 0.02 * j2, 0.86 + 0.03 * j, 0.1], [0.2, -0.2, 1], [0, -1, 0], [-1, -0.2, -0.4]),
+        legL: { ankle: [0.17, ANKLE, 0.1], pole: [0.4, 0, 1], yaw: 10 },
+        legR: { ankle: [-0.17, ANKLE, -0.1], pole: [-0.4, 0, 1], yaw: 14 },
+      };
+    },
+  },
+  klDown: { name: 'klDown', duration: 1.9, loop: false, pose: (u) => death(u, freeL(0), guardR(0)) },
+  klDownIdle: {
+    name: 'klDownIdle',
+    duration: 3.2,
+    loop: true,
+    pose: (u) => {
+      // caído, respirando com dificuldade
+      const p = death(1, freeL(0), guardR(0));
+      const b = sin(u * TAU);
+      p.spine!.pitch = (p.spine!.pitch ?? 0) + 2.5 * b;
+      p.neck!.pitch = (p.neck!.pitch ?? 0) + 3 * b;
+      return p;
+    },
+  },
+  klRise: {
+    name: 'klRise',
+    duration: 2.2,
+    loop: false,
+    pose: (u) => {
+      // ergue-se apoiando a mão (o inverso da queda, mais lento no começo)
+      const k = keys(u, [[0, 1], [0.35, 0.7], [0.75, 0.15], [1, 0]]);
+      return death(k * 0.95, freeL(0), guardR(0));
+    },
+  },
+  // ================================================= Lâmina da Tempestade
+  klChannel: {
+    name: 'klChannel',
+    duration: 1.5,
+    loop: false,
+    events: [{ name: 'charge', u: 0.16 }, { name: 'ignite', u: 0.74 }],
+    pose: (u) => {
+      // espada em pé diante do rosto; a palma esquerda corre a lâmina da guarda à ponta;
+      // depois a lâmina é baixada para o lado, crepitando
+      const up = keys(u, [[0, 0], [0.22, 1], [0.78, 1], [1, 0]]);
+      const slide = keys(u, [[0.24, 0], [0.72, 1]]);
+      const crouch = keys(u, [[0, 0], [0.3, 1], [0.75, 1], [1, 0.3]]);
+      const hand: V3 = lerpV([-0.25, 0.93, 0.2], [-0.05, 1.24, 0.36], up);
+      const blade = nrm(lerpV([0.1, 0.42, 1], [0.02, 1, 0.05], up));
+      const al = 0.1 + 0.74 * slide;
+      const palm: V3 = [hand[0] + blade[0] * al + 0.035, hand[1] + blade[1] * al, hand[2] + blade[2] * al];
+      return {
+        hips: { y: -0.06 - 0.08 * crouch, yaw: 5 * up },
+        spine: { pitch: 3 * up + 4 * crouch, yaw: 6 * up },
+        neck: { pitch: -6 * up - 10 * slide, yaw: -3 * up },
+        armL:
+          up > 0.2
+            ? { hand: lerpV([0.24, 1.0, 0.18], palm, Math.min(1, up * 1.4)), pole: [1, -0.4, -0.3], curl: 0.12, fingers: [0, 1, 0.1], palm: [-1, 0, 0] }
+            : freeL(0),
+        armR: swordArm(hand, blade, [-1, 0, 0.2], [-0.9, -0.4, -0.2]),
+        ...base(0.21 + 0.03 * crouch, 0.16, -0.18, 18),
+      };
+    },
+  },
+  // ================================================= Investida Relâmpago
+  klDashPrep: {
+    name: 'klDashPrep',
+    duration: 0.32,
+    loop: false,
+    pose: (u) => {
+      const k = keys(u, [[0, 0], [1, 1]]);
+      return {
+        hips: { y: -0.06 - 0.2 * k, pitch: 14 * k, z: -0.05 * k },
+        spine: { pitch: 6 + 20 * k, yaw: -10 * k },
+        neck: { pitch: -24 * k },
+        armL: { hand: lerpV([0.28, 1.0, 0.14], [0.34, 0.82, 0.3], k), pole: [1, -0.3, -0.4], curl: 0.4 },
+        armR: swordArm(lerpV([-0.25, 0.93, 0.2], [-0.4, 0.82, -0.2], k), nrm(lerpV([0.1, 0.42, 1], [0.15, 0.1, -1], k)), [0, -1, 0], [-0.8, -0.4, -0.2]),
+        legL: { ankle: [0.2, ANKLE, 0.28 * k + 0.1], yaw: 10, pole: [0.25, 0, 1] },
+        legR: { ankle: [-0.2, ANKLE, -0.3 * k - 0.12], yaw: 18, pole: [-0.3, 0, 1], pitch: -18 * k, toes: 28 * k },
+      };
+    },
+  },
+  klDashRun: {
+    name: 'klDashRun',
+    duration: 0.42,
+    loop: true,
+    pose: (u) => {
+      // corrida baixa e inclinada, espada arrastada para trás (rastro elétrico)
+      const p = dirGait(u, 0, { ...RUN, stride: 2.9, lean: 22, lift: 0.18 }, (s) => ({ hand: [0.3, 1.05 + 0.04 * s, 0.25 - 0.25 * s], pole: [1, -0.5, -0.3], curl: 0.3 }), () => swordArm([-0.42, 0.95, -0.28], [0.2, -0.05, -1], [0, -1, 0], [-0.8, -0.3, -0.2]));
+      p.hips!.y = (p.hips!.y ?? 0) - 0.08;
+      return p;
+    },
+  },
+  klDashHit: {
+    name: 'klDashHit',
+    duration: 0.62,
+    loop: false,
+    events: [{ name: 'impact', u: 0.24 }],
+    pose: (u) => {
+      const s = keys(u, [[0, 0], [0.26, 1], [0.6, 1.05], [1, 0.3]]);
+      const hand = lerpV([-0.42, 0.95, -0.28], [0.42, 1.05, 0.5], s);
+      const blade = nrm(lerpV([0.2, -0.05, -1], [0.95, 0.05, 0.3], s));
+      return {
+        hips: { y: -0.16 + 0.06 * s, yaw: -14 + 30 * s, z: 0.1 * s, pitch: 8 },
+        spine: { pitch: 18 - 6 * s, yaw: -30 + 46 * s },
+        neck: { yaw: 20 - 26 * s, pitch: -10 },
+        armL: { hand: lerpV([0.3, 1.0, 0.2], [0.34, 1.0, -0.12], s), pole: [1, -0.3, -0.5], curl: 0.5 },
+        armR: swordArm(hand, blade, [0.2, -0.1, 1], [-0.6, -0.8, -0.4]),
+        legL: { ankle: [0.2, ANKLE, 0.42], yaw: 10, pole: [0.25, 0, 1] },
+        legR: { ankle: [-0.21, ANKLE, -0.3], yaw: 22, pole: [-0.35, 0, 1], pitch: -12, toes: 20 },
+      };
+    },
+  },
+  // ================================================= Fúria Celestial
+  klUltCharge: {
+    name: 'klUltCharge',
+    duration: 3.0,
+    loop: false,
+    events: [{ name: 'focus', u: 0.02 }, { name: 'raise', u: 0.3 }, { name: 'sky', u: 0.55 }, { name: 'dragon', u: 0.86 }],
+    pose: (u) => {
+      // 0–0.28: concentração (lâmina diante do rosto, cabeça baixa); 0.28–0.55: ergue a espada ao
+      // céu; 0.55–1: sustenta, tremendo sob a energia
+      const bow = keys(u, [[0, 0], [0.15, 1], [0.3, 1], [0.45, 0]]);
+      const raise = keys(u, [[0.28, 0], [0.55, 1]]);
+      const tremor = u > 0.5 ? sin(u * 160) * keys(u, [[0.5, 0], [0.7, 1]]) : 0;
+      return skyPose(raise, bow, tremor);
+    },
+  },
+  klUltStrike: {
+    name: 'klUltStrike',
+    duration: 1.1,
+    loop: false,
+    events: [{ name: 'strike', u: 0.22 }],
+    pose: (u) => {
+      // a espada desce apontando o alvo: o raio segue o gesto
+      const s = keys(u, [[0, 0], [0.22, 1], [0.7, 1], [1, 0]]);
+      const rest = keys(u, [[0.7, 0], [1, 1]]);
+      const handA: V3 = [-0.12, 2.02, 0.12];
+      const handB: V3 = [-0.18, 1.32, 0.62];
+      const hand = lerpV(lerpV(handA, handB, s), [-0.25, 0.93, 0.2], rest);
+      const blade = nrm(lerpV(lerpV([0.04, 1, -0.06], [0.05, -0.1, 1], s), [0.1, 0.42, 1], rest));
+      return {
+        hips: { y: -0.06 - 0.12 * s * (1 - rest), yaw: 6, z: 0.06 * s },
+        spine: { pitch: -10 + 26 * s - 14 * rest, yaw: 4 },
+        neck: { pitch: -20 + 14 * s },
+        armR: swordArm(hand, blade, [-1, 0, 0.2], [-0.9, -0.3, -0.3]),
+        armL: { hand: lerpV([0.42, 1.25, 0.25], [0.32, 1.0, 0.12], s), pole: [1, -0.4, -0.4], curl: 0.6 },
+        ...base(0.25, 0.22 + 0.1 * s, -0.2, 18),
+      };
+    },
+  },
+};

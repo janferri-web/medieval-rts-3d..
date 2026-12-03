@@ -10,6 +10,7 @@ import { FARM_CLIPS } from '../anim/FarmClips';
 import { BUILD_CLIPS } from '../anim/BuildClips';
 import { MOUNTED_CLIPS } from '../anim/MountedClips';
 import { STORM_CLIPS } from '../anim/StormClips';
+import { HERO_CLIPS } from '../anim/HeroClips';
 
 /** Como a ferramenta é segurada. */
 type Grip =
@@ -33,6 +34,12 @@ const _c = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _inv = new THREE.Matrix4();
+const _q2 = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _qc = new THREE.Quaternion();
+const _qd = new THREE.Quaternion();
+const _eul = new THREE.Euler();
 
 interface Slot {
   obj: THREE.Object3D;
@@ -55,6 +62,8 @@ export class Avatar {
   private slots = new Map<string, Slot>();
   onEvent?: (name: string, clip: string) => void;
   onFinished?: (clip: string) => void;
+  /** ajuste procedural depois da amostragem dos clipes (inclinação do herói) */
+  post?: () => void;
   /** passo de atualização reduzido para personagens distantes */
   private accum = 0;
   updateInterval = 0;
@@ -84,7 +93,7 @@ export class Avatar {
     let rc = rigCache.get(key);
     if (!rc) {
       const rig = mounted ? rigCache.get(variant)?.rig ?? new RigInfo(this.inst.root) : new RigInfo(this.inst.root);
-      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS, ...STORM_CLIPS }) };
+      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS, ...STORM_CLIPS, ...(variant === 'kael' ? HERO_CLIPS : {}) }) };
       rigCache.set(key, rc);
     }
     this.rig = rc.rig;
@@ -183,6 +192,7 @@ export class Avatar {
     const step = this.accum;
     this.accum = 0;
     this.mixer.update(step);
+    this.post?.();
     // eventos do clipe atual
     if (this.current && this.onEvent) {
       const clip = this.current.getClip();
@@ -197,6 +207,26 @@ export class Avatar {
       this.lastTime = t;
     }
     if (this.slots.size || this.bow) this.placeEquipment();
+  }
+
+  /**
+   * Inclina o tronco (rad) no espaço do modelo — frente (+pitch) e lado (+roll = para a direita),
+   * repartido entre a lombar e o peito; os quadris e as pernas (pés plantados) não mudam.
+   */
+  bendSpine(pitch: number, roll: number) {
+    this.inst.root.updateMatrixWorld(true);
+    const rootQ = this.inst.root.getWorldQuaternion(_q2);
+    for (const [name, k] of [['spineLow', 0.6], ['chest', 0.4]] as const) {
+      const b = this.inst.bones.get(name);
+      if (!b || !b.parent) continue;
+      _qa.setFromEuler(_eul.set(pitch * k, 0, roll * k, 'XZY'));
+      // rotação no espaço do modelo → espaço do mundo → espaço local do pai
+      const qw = _qb.copy(rootQ).multiply(_qa).multiply(_qc.copy(rootQ).invert());
+      const qp = b.parent.getWorldQuaternion(_qc);
+      const ql = _qd.copy(qp).invert().multiply(qw).multiply(qp);
+      b.quaternion.premultiply(ql);
+      b.updateMatrixWorld(true);
+    }
   }
 
   /** Equipa um arco (rig especial entre as mãos). */

@@ -4,6 +4,8 @@ import { StormFX } from './StormFX';
 import { StormBlade } from './StormBlade';
 import { Tribe, RaidKind } from './Tribe';
 import { WolfPack } from './Wolves';
+import { Champion } from '../heroes/Champion';
+import { HERO } from '../heroes/HeroConfig';
 import { STORM } from './StormConfig';
 import { Diplomacy } from '../combat/Factions';
 import { Soldier } from '../units/Soldier';
@@ -31,8 +33,7 @@ const L = {
   raid1: 'Os bárbaros estão se aproximando de nossas instalações. A derrota parece ter encorajado seus guerreiros.',
   raidLoot: 'Perdemos parte de nossos recursos. Esses ataques começam a comprometer nossa economia.',
   raidVillage: 'Nossos vigias avistaram guerreiros avançando em direção à aldeia. Prepare nossas defesas.',
-  surrender1: 'Vocês encontraram uma fraqueza que julgávamos esquecida. Reconheço sua superioridade. Poupe meu povo, e nossas espadas servirão ao seu reino.',
-  surrender2: 'Receba o conhecimento de meus antepassados. Ensinarei seus guerreiros a canalizar a força da tempestade.',
+  surrender: 'Reconheço vossa superioridade. Nossas terras estarão abertas ao vosso povo, e nossas espadas defenderão seu reino. Como prova de minha lealdade, ofereço Kael, nosso maior guerreiro e mestre da tempestade.',
   endV: 'Uma grande vitória, Majestade. Conquistamos não apenas um território, mas um conhecimento capaz de transformar nosso exército.',
   endA: 'O pergaminho menciona outras forças da natureza. Parece que ainda temos muito a descobrir.',
 };
@@ -67,12 +68,6 @@ const WIND_ITEMS: { id: WindItem; name: string; benefit: string; icon: 'windSwor
 interface ForgeJob {
   s: Soldier;
   items: WindItem[];
-  phase: 'go' | 'in' | 'back';
-  t: number;
-  back: THREE.Vector3;
-}
-interface TrainJob {
-  s: Soldier;
   phase: 'go' | 'in' | 'back';
   t: number;
   back: THREE.Vector3;
@@ -117,7 +112,6 @@ export class StormArc {
   private engagedIds = new Set<number>();
   private routed = false;
   private forge: ForgeJob[] = [];
-  private training: TrainJob[] = [];
   private shells = new Map<number, ReturnType<typeof plateShells>>();
   /** recompensas recebidas */
   items = { scroll: false, heart: false, amber: false };
@@ -126,6 +120,8 @@ export class StormArc {
   private adviceT = 30;
   private lastRealFrame = performance.now();
   private modal: HTMLElement | null = null;
+  /** recompensa: Kael liberado (sistema de heróis) */
+  onKael?: () => void;
 
   constructor(private g: Game) {
     this.fx = new StormFX(g.q.level);
@@ -144,6 +140,15 @@ export class StormArc {
     g.combat.raidTarget = this.tribe.raidMayHit;
     this.tribe.onExpel = () => this.onExpel();
     this.tribe.onSurrender = () => this.onSurrender();
+    // aliança: a tribo defende o reino (Salão Real, Porto e edifícios concluídos)
+    this.tribe.kingdomSites = () => {
+      const b = g.kc.buildings;
+      const out: THREE.Vector3[] = [b.port.pos];
+      for (const x of b.buildings) if (x.done && x !== b.port) out.push(x.pos);
+      return out;
+    };
+    this.tribe.onAid = (n) => g.kc.toasts.say(`Tharok envia ${n} guerreiros em socorro do reino`, 'tribe');
+    this.tribe.onAidHome = (n) => g.kc.toasts.say(`${n} guerreiros da tribo voltam à aldeia`, 'tribe');
     this.tribe.onRaidStart = (r) => this.onRaidStart(r.kind);
     this.tribe.onRaidLoot = (_r, n) => this.onRaidLoot(n);
     this.tribe.onRaidRecovered = (_r, n) => g.kc.toasts.say(`Saque recuperado: +${Math.round(n)} recursos`, 'defend');
@@ -310,7 +315,8 @@ export class StormArc {
     }
     if (id === 'stormScroll') {
       this.f.scrollDone = true;
-      this.g.kc.toasts.say('Quartel: treino da Lâmina da Tempestade disponível', 'bolt');
+      Champion.energyMul = 1 + HERO.scrollEnergy;
+      this.g.kc.toasts.say(`Kael: +${Math.round(HERO.scrollEnergy * 100)}% de recuperação da energia`, 'hero');
       this.advisors.say('valerius', L.endV, 'end1');
       this.advisors.say('aldren', L.endA, 'end2');
       this.f.ended = true;
@@ -338,8 +344,7 @@ export class StormArc {
   }
   private onSurrender() {
     this.f.surrendered = true;
-    this.advisors.say('tharok', L.surrender1, 'surrender1');
-    this.advisors.say('tharok', L.surrender2, 'surrender2');
+    this.advisors.say('tharok', L.surrender, 'surrender1');
     this.refreshTracker();
   }
 
@@ -352,13 +357,14 @@ export class StormArc {
       { ic: 'aeralite' as const, name: 'Âmbar da Tempestade', sub: 'Relíquia dos antepassados de Tharok' },
     ];
     const gains = [
-      { ic: 'tribe' as const, t: 'Lealdade de Tharok e de seu povo' },
-      { ic: 'quest' as const, t: 'Território e minas da tribo (ouro, ferro, argila)' },
-      { ic: 'soldier' as const, t: 'Recrutamento de guerreiros bárbaros no Quartel' },
-      { ic: 'bolt' as const, t: 'Treino da Lâmina da Tempestade (após estudar o pergaminho)' },
+      { ic: 'tribe' as const, t: 'Lealdade permanente de Tharok e de seu povo' },
+      { ic: 'quest' as const, t: 'Acesso livre às minas e aos recursos da tribo' },
+      { ic: 'soldier' as const, t: 'Apoio militar automático quando o reino for atacado' },
+      { ic: 'hero' as const, t: 'Kael passa a servir ao reino (botão com o retrato: modo guerreiro)' },
     ];
     const m = el('div', 'rewards', `<div class="rbox">
       <div class="rhead">${portrait('tharok', 'rportrait')}<div><div class="rtitle">Os Senhores da Tempestade</div><div class="rsub">Conquista concluída</div></div></div>
+      <div class="rhero">${portrait('kael', 'rportrait')}<div><b>Kael</b><small>Mestre da tempestade · campeão elemental</small><small>Lâmina da Tempestade · Investida Relâmpago · Fúria Celestial</small></div></div>
       <div class="ritems">${items.map((i) => `<div class="ritem">${icon(i.ic)}<b>${i.name}</b><small>${i.sub}</small></div>`).join('')}</div>
       <div class="rgains">${gains.map((x) => `<div>${icon(x.ic)}<span>${x.t}</span></div>`).join('')}</div>
       <button class="cbtn rok">Aceitar a lealdade de Tharok</button></div>`);
@@ -381,6 +387,9 @@ export class StormArc {
     this.tribe.raids.length = 0;
     this.unlock('stormScroll');
     this.g.kc.toasts.say('Tharok agora serve ao reino', 'tribe');
+    // Kael deixa a aldeia e caminha até o Salão Real
+    this.onKael?.();
+    this.g.kc.toasts.say('Kael deixa a aldeia de Tharok rumo ao Salão Real', 'hero');
     this.refreshTracker();
   }
 
@@ -389,7 +398,7 @@ export class StormArc {
     const g = this.g, f = this.f;
     this.advisors.update(dt);
     this.tribe.update(dt);
-    this.wolves.update(dt, g.rts.camera.position);
+    this.wolves.update(dt, g.camera.position);
     const units = g.units.units;
     // descoberta: alguém do reino perto da aldeia ou a câmera próxima olhando para ela
     if (!f.discovered) {
@@ -489,7 +498,6 @@ export class StormArc {
     // rendição: depois das duas falas de Tharok, a tela de recompensas
     if (f.surrendered && !f.rewarded && !this.modal && !this.advisors.busy) this.showRewards();
     this.updateForge(dt);
-    this.updateTraining(dt);
     this.adviceT -= dt;
     if (this.adviceT <= 0) {
       this.adviceT = 20;
@@ -503,8 +511,8 @@ export class StormArc {
     const rdt = Math.min(0.1, (now - this.lastRealFrame) / 1000);
     this.lastRealFrame = now;
     this.advisors.frame(rdt);
-    this.fx.update(dtSim, this.g.rts.camera);
-    this.updateMarkers(this.g.rts.camera);
+    this.fx.update(dtSim, this.g.camera);
+    this.updateMarkers(this.g.camera);
     for (const sh of this.shells.values()) sh.sync();
     if (Math.random() < rdt * 2) this.refreshTracker();
   }
@@ -678,108 +686,12 @@ export class StormArc {
     }
   }
 
-  // ================================================================== Quartel: Lâmina da Tempestade e guerreiros bárbaros
-  renderBarracks(body: HTMLElement, bar: Building) {
-    const e = this.g.kc.economy;
-    if (this.f.rewarded) {
-      const B = STORM.research.barbarian;
-      const c = el('div', 'scard', `<div class="sart">${portrait('tharok', 'sportrait')}</div><div class="sbody"><div class="cname">${icon('tribe')}Guerreiro bárbaro</div><div class="sben">Lâmina da Tempestade · guerreiro aliado de Tharok</div>
-        <div class="sdesc">Um guerreiro da tribo deixa a aldeia de Tharok e se apresenta ao Quartel, já armado.</div>
-        <div class="csub">${Object.entries(B.cost).map(([k, v]) => `<span class="cost">${icon(k === 'coins' ? 'coins' : (k as 'iron'))}${v}</span>`).join('')}<span class="cost">${icon('clock')}${B.time}s</span></div></div>`);
-      const b = el('button', 'cbtn', 'Recrutar') as HTMLButtonElement;
-      b.disabled = !e.canAfford(B.cost as Cost);
-      b.onclick = (ev) => {
-        ev.stopPropagation();
-        this.recruitBarbarian(bar);
-        this.g.kc.sheet.refresh();
-      };
-      c.querySelector('.sbody')!.appendChild(b);
-      body.appendChild(c);
-    }
-    if (!this.f.scrollDone) {
-      body.appendChild(el('div', 'desc', this.f.rewarded ? `${icon('stormScroll')} Estude o <b>Pergaminho do Raio</b> na Universidade para treinar a Lâmina da Tempestade.` : `${icon('bolt')} Ainda não conhecemos a técnica da tempestade.`));
-      return;
-    }
-    const K = STORM.blade.kingdom, T = STORM.research.training;
-    const sel = this.g.kc.troopsAtHand();
-    const cands = (sel.length ? sel : this.g.kc.recruit.army()).filter((s) => s.kind === 'swordsman' && !s.blade && !(s as unknown as { mount?: unknown }).mount);
-    const trained = this.g.kc.recruit.army().filter((s) => s.blade && s.blade.owner === 'kingdom').length;
-    const c = el('div', 'scard', `<div class="sart">${studyArt('stormTraining')}</div><div class="sbody"><div class="cname">${icon('bolt')}Lâmina da Tempestade</div>
-      <div class="sben">+${Math.round(K.elemental * 100)}% dano elemental · atordoa ${K.stun}s · dura ${K.duration}s · recarga ${K.cooldown}s</div>
-      <div class="sdesc">Tharok ensina os espadachins a canalizar a tempestade. Depois do treino, o botão do raio aparece na barra das tropas selecionadas.</div>
-      <div class="csub">${Object.entries(T.cost).map(([k, v]) => `<span class="cost">${icon(k === 'coins' ? 'coins' : (k as 'iron'))}${v}</span>`).join('')}<span class="cost">${icon('clock')}${T.time}s</span><span class="cost">${icon('soldier')}${trained} treinados</span></div></div>`);
-    const b = el('button', 'cbtn', `Treinar ${sel.length ? 'seleção' : 'espadachins'} (${cands.length})`) as HTMLButtonElement;
-    b.disabled = !cands.length;
-    b.onclick = (ev) => {
-      ev.stopPropagation();
-      this.orderTraining(cands, bar);
-      this.g.kc.sheet.refresh();
-    };
-    c.querySelector('.sbody')!.appendChild(b);
-    body.appendChild(c);
-    if (this.training.length) body.appendChild(el('div', 'desc', `${icon('clock')} Em treino: ${this.training.length}`));
-  }
-  private orderTraining(list: Soldier[], bar: Building) {
-    let n = 0;
-    for (const s of list) {
-      if (s.dead || s.blade || this.training.some((j) => j.s === s)) continue;
-      if (!this.g.kc.economy.spend(STORM.research.training.cost as Cost)) {
-        this.g.kc.toasts.say('Recursos insuficientes', 'coins');
-        break;
-      }
-      this.training.push({ s, phase: 'go', t: 0, back: (s.hold ?? s.pos).clone() });
-      this.walkIn(s, bar.point('door'));
-      n++;
-    }
-    if (n) this.g.kc.toasts.say(`${n} espadachim(ns) a caminho do treino`, 'bolt');
-    this.g.kc.refreshTop();
-  }
-  private updateTraining(dt: number) {
-    const bar = this.g.kc.buildings.doneOf('barracks');
-    for (const j of [...this.training]) {
-      const s = j.s;
-      if (s.dead || !bar) {
-        this.training.splice(this.training.indexOf(j), 1);
-        if (!s.dead) {
-          s.ai = true;
-          s.avatar.root.userData.hidden = false;
-        }
-        continue;
-      }
-      const door = bar.point('door');
-      if (j.phase === 'go') {
-        if (!s.moving) {
-          if (s.pos.distanceTo(door) < 2.5) {
-            j.phase = 'in';
-            s.avatar.root.userData.hidden = true;
-            s.anchored = true;
-          } else this.walkIn(s, door);
-        }
-      } else {
-        j.t += dt;
-        if (j.t >= STORM.research.training.time) {
-          s.blade = new StormBlade(s, 'kingdom');
-          this.comeOut(s, door, j.back);
-          this.training.splice(this.training.indexOf(j), 1);
-          // sai do Quartel demonstrando a técnica
-          setTimeout(() => s.blade && !s.dead && s.blade.activate(), 1800);
-        }
-      }
-    }
-  }
-  private recruitBarbarian(bar: Building) {
-    const B = STORM.research.barbarian;
-    if (!this.g.kc.economy.spend(B.cost as Cost)) return this.g.kc.toasts.say('Recursos insuficientes', 'coins');
-    const door = this.tribe.village.hall.points.door;
-    const i = this.g.units.units.length;
-    const s = this.spawnBarbarianRecruit(door.x, door.z, i);
-    const yard = bar.point('yard');
-    s.hold = yard.clone();
-    s.march = yard.clone();
-    s.moveTo(yard.x, yard.z, undefined, { clip: 'swRun', speed: s.runSpeed });
-    this.g.kc.toasts.say(`${s.name} deixa a aldeia de Tharok rumo ao Quartel`, 'tribe');
-    this.g.kc.refreshTop();
-  }
+  // ================================================================== guerreiros bárbaros (saves antigos)
+  /**
+   * O raio é exclusivo de personagens especiais (Kael, Tharok e a sua tribo): o Quartel não
+   * recruta guerreiros elementais nem treina a Lâmina. Esta função só recria, sem a lâmina,
+   * guerreiros bárbaros que existiam em salvamentos antigos.
+   */
   spawnBarbarianRecruit(x: number, z: number, i: number) {
     const g = this.g;
     const names = ['Brann', 'Hakon', 'Torvald', 'Ulf', 'Eirik', 'Gorm', 'Rurik', 'Halvar', 'Orm', 'Vidar'];
@@ -792,7 +704,6 @@ export class StormArc {
     const W = STORM.tribe.warrior;
     Object.assign(s.stat, { hp: W.hp, dmg: W.dmg, block: W.block });
     s.hp = s.maxHp = W.hp;
-    s.blade = new StormBlade(s, 'barbarian', true);
     s.combat = g.combat;
     s.ai = true;
     (s as unknown as { barbarian: boolean }).barbarian = true;
@@ -907,7 +818,7 @@ export class StormArc {
   }
   applySoldierExtra(s: Soldier, d: { gear?: Soldier['gear']; blade?: number }) {
     if (d.gear) for (const it of ['windSword', 'windShield', 'windArmor'] as WindItem[]) if (d.gear[it]) this.applyWind(s, it);
-    if (d.blade === 1) s.blade = new StormBlade(s, 'kingdom');
+    // a Lâmina treinada (versões antigas) não existe mais: o raio é exclusivo dos heróis
   }
   serialize() {
     return {
@@ -936,6 +847,7 @@ export class StormArc {
       const dep = this.aeraliteDeposit;
       if (dep) dep.hidden = false;
     }
+    if (this.f.scrollDone) Champion.energyMul = 1 + HERO.scrollEnergy;
     if (this.f.rewarded) {
       for (const dd of this.g.deposits.deposits) if (dd.owner === 'tribe') dd.owner = 'kingdom';
       this.tribe.surrendered = true;

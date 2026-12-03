@@ -10,6 +10,12 @@ export const SKY_COLORS = {
   ground: new THREE.Color(0.32, 0.36, 0.34),
 };
 
+/**
+ * Clima dramático (Fúria Celestial): `storm` 0..1 escurece o céu e fecha as nuvens; `flash` 0..1
+ * acende as nuvens (relâmpagos dentro delas). Compartilhado com a iluminação pelo jogo.
+ */
+export const skyMood = { storm: { value: 0 }, flash: { value: 0 }, center: { value: new THREE.Vector2() } };
+
 /** Cúpula do céu procedural com gradiente atmosférico, brilho solar e nuvens esparsas. */
 export function createSkyDome(radius = 1800): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
@@ -23,6 +29,8 @@ export function createSkyDome(radius = 1800): THREE.Mesh {
       uGround: { value: SKY_COLORS.ground },
       uNoise: globalUniforms.uNoise,
       uTime: globalUniforms.uTime,
+      uStorm: skyMood.storm,
+      uFlash: skyMood.flash,
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -33,7 +41,7 @@ export function createSkyDome(radius = 1800): THREE.Mesh {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uSunDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGround;
-      uniform sampler2D uNoise; uniform float uTime;
+      uniform sampler2D uNoise; uniform float uTime; uniform float uStorm; uniform float uFlash;
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
@@ -51,7 +59,15 @@ export function createSkyDome(radius = 1800): THREE.Mesh {
           vec3 cloud = mix(vec3(0.58, 0.62, 0.68), vec3(1.05, 1.03, 1.0), lit);
           cloud += vec3(0.25, 0.2, 0.12) * pow(sd, 8.0);
           col = mix(col, cloud, cov * 0.92);
-        }
+          if (uStorm > 0.001) {
+            // nuvens de tempestade: cobertura fechada, base escura, clarões internos
+            float c2 = texture2D(uNoise, uv * 0.7 + vec2(uTime * 0.01, 0.0)).g * 0.6 + c * 0.4;
+            float sc = smoothstep(0.25, 0.6, c2) * smoothstep(-0.02, 0.1, h);
+            vec3 storm = mix(vec3(0.12, 0.13, 0.17), vec3(0.3, 0.32, 0.38), c2);
+            storm += vec3(0.55, 0.65, 1.0) * uFlash * (0.4 + c2) * 1.6;
+            col = mix(col, storm, uStorm * mix(0.75, 1.0, sc));
+          }
+        } else col *= 1.0 - 0.6 * uStorm;
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

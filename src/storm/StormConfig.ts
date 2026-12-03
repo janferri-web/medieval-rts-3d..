@@ -1,3 +1,4 @@
+import { HERO } from '../heroes/HeroConfig';
 /**
  * Arco 1 — "Os Senhores da Tempestade": todos os valores ajustáveis num só lugar.
  * Tempos em segundos de jogo ativo; danos como fração do dano físico base.
@@ -9,6 +10,8 @@ export const STORM = {
     tharok: { duration: 22, cooldown: 18, elemental: 0.85, stun: 1.8, chance: 1 },
     /** versão ensinada aos espadachins do reino (treino no Quartel) */
     kingdom: { duration: 10, cooldown: 45, elemental: 0.3, stun: 1.0, chance: 1 },
+    /** Kael (herói): valores em HERO.blade (heroes/HeroConfig) */
+    kael: { duration: HERO.blade.duration, cooldown: HERO.blade.cooldown, elemental: HERO.blade.bonus, stun: HERO.blade.stun, chance: HERO.blade.chance },
     /** tempo da animação de ativação (carga) e da dissipação gradual */
     charge: 1.25,
     fade: 1.4,
@@ -95,4 +98,4 @@ export const STORM = {
   surrenderForces: 5,
 };
 
-export type BladeOwner = 'barbarian' | 'tharok' | 'kingdom';
+export type BladeOwner = 'barbarian' | 'tharok' | 'kingdom' | 'kael';

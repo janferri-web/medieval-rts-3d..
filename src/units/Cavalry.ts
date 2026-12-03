@@ -353,7 +353,7 @@ export class CavalrySystem {
 
   /** cavalos de transporte: pastam e caminham devagar pelo piquete; LOD dos cavalos pela distância */
   update(dt: number) {
-    const cam = this.g.rts.camera.position;
+    const cam = this.g.camera.position;
     for (const r of this.riders) r.horse.setLod(cam.distanceTo(r.horse.root.position));
     for (const ph of this.packHorses) ph.horse.setLod(cam.distanceTo(ph.pos));
     for (const ph of this.packHorses) {

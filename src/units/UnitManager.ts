@@ -106,6 +106,17 @@ export class UnitManager {
     return s;
   }
 
+  /** cria o avatar de uma variante (heróis: tinturas neutras, a textura já traz as cores) */
+  avatarFor(v: CharacterVariant, neutral = false) {
+    const t = neutral ? { skin: new THREE.Color(1, 1, 1), hair: new THREE.Color(1, 1, 1), primary: new THREE.Color(1, 1, 1), secondary: new THREE.Color(1, 1, 1) } : this.tints(v);
+    return new Avatar(this.assets, v, t, this.eq);
+  }
+  /** adota uma unidade criada fora (heróis) */
+  adopt(u: Unit) {
+    this.group.add(u.avatar.root);
+    this.units.push(u);
+  }
+
   /** remove a unidade da cena (reinício do cenário) */
   remove(u: Unit) {
     u.avatar.root.removeFromParent();

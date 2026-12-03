@@ -40,6 +40,7 @@ import { StoreRef } from '../buildings/Store';
 import { KingdomController } from '../game/KingdomController';
 import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
+import { HeroSystem } from '../heroes/HeroSystem';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -82,6 +83,8 @@ export class Game {
   saves!: SaveSystem;
   /** arco 1: Os Senhores da Tempestade (tribo, raio, lobos, conselheiros) */
   storm!: StormArc;
+  /** heróis jogáveis (Kael) e o modo guerreiro */
+  heroes!: HeroSystem;
   get economy() {
     return this.kc.economy;
   }
@@ -205,6 +208,10 @@ export class Game {
     this.input = new InputController(renderer.domElement, this.rts);
     this.input.onTap = (ndc) => this.handleTap(ndc);
     this.input.circle = this.kc.army;
+    this.heroes = new HeroSystem(this);
+    this.storm.onKael = () => this.heroes.unlock();
+    if (this.storm.f.rewarded && !this.heroes.kael) this.heroes.unlock();
+    if (this.kc.sandbox) this.heroes.testPanel();
     renderer.domElement.addEventListener('pointerdown', () => this.sfx.unlock(), { once: true });
     this.hud = new Hud(q.level);
     this.hud.onCompass = () => {
@@ -370,6 +377,7 @@ export class Game {
 
   /** Toque no mapa: o controlador do reino decide (seleção, ações contextuais, posicionamento). */
   private handleTap(ndc: THREE.Vector2) {
+    if (this.heroes?.tap(ndc)) return;
     this.kc.tap(ndc);
   }
 
@@ -412,6 +420,10 @@ export class Game {
     const pr = Math.min(window.devicePixelRatio * this.q.renderScale, this.q.maxPixelRatio);
     r.setPixelRatio(pr);
     r.setSize(w, h, false);
+    if (this.heroes) {
+      this.heroes.cam.camera.aspect = w / Math.max(1, h);
+      this.heroes.cam.camera.updateProjectionMatrix();
+    }
     if (this.rts) {
       this.rts.camera.aspect = w / Math.max(1, h);
       this.rts.camera.updateProjectionMatrix();
@@ -434,8 +446,11 @@ export class Game {
     globalUniforms.uWind.value.z = 0.9 + 0.35 * Math.sin(this.elapsed * 0.13) + 0.15 * Math.sin(this.elapsed * 0.41);
 
     this.input.update(dt);
-    this.rts.update(dt, this.input.dragging);
-    const cam = this.rts.camera;
+    // modo guerreiro: a câmera estratégica fica congelada (volta exatamente como estava)
+    if (!this.heroes?.freezeRts) this.rts.update(dt, this.input.dragging);
+    this.heroes?.input(dt);
+    const cam = this.heroes?.camera(dt) ?? this.rts.camera;
+    const focus = this.heroes?.focus ?? null;
 
     // culling/LOD só quando a câmera muda
     const key = `${cam.position.x.toFixed(1)},${cam.position.y.toFixed(1)},${cam.position.z.toFixed(1)},${cam.aspect.toFixed(3)}`;
@@ -446,7 +461,7 @@ export class Game {
     }
     // terreno: LOD/culling por chunk e construção progressiva das malhas que faltam
     this.terrain.update(cam, 2);
-    this.lighting.update(this.rts.target, this.rts.viewExtent());
+    this.lighting.update(focus ?? this.rts.target, focus ? 46 : this.rts.viewExtent());
     this.hud.setHeading(this.rts.yaw);
     if (this.units) {
       const sdt = dt * this.timeScale;
@@ -458,9 +473,9 @@ export class Game {
       this.combat.update(sdt);
       this.kc.update(sdt);
       this.storm.update(sdt);
-      this.sfx.listener.x = this.rts.target.x;
-      this.sfx.listener.z = this.rts.target.z;
-      this.sfx.listener.dist = this.rts.distance;
+      this.sfx.listener.x = (focus ?? this.rts.target).x;
+      this.sfx.listener.z = (focus ?? this.rts.target).z;
+      this.sfx.listener.dist = focus ? 22 : this.rts.distance;
       dt = sdt;
       this.units.update(dt, cam);
       this.work.update(dt);
@@ -468,11 +483,12 @@ export class Game {
       this.storm.frame(dt);
       this.kc.frame();
     }
-    const d = this.rts.distance;
+    const d = focus ? 20 : this.rts.distance;
     const fog = this.scene.fog as THREE.Fog;
     fog.near = d * 1.4 + 60;
     fog.far = d * 4 + 700;
 
+    this.heroes?.frame(dt);
     this.renderer.shadowMap.needsUpdate = true;
     if (this.q.waterReflection) {
       this.water.renderReflection(this.renderer, this.scene, cam, this.vegetation.layers.filter((l) => l.name.startsWith('ground.')).map((l) => l.group));
@@ -484,6 +500,11 @@ export class Game {
       const i = this.renderer.info;
       return `qualidade: ${this.q.level}\ndraw calls: ${i.render.calls}\ntriângulos: ${(i.render.triangles / 1000).toFixed(0)}k\nzoom: ${this.rts.zoom.toFixed(2)}\nalvo: ${this.rts.target.x.toFixed(0)}, ${this.rts.target.z.toFixed(0)}`;
     });
+  }
+
+  /** câmera em uso (estratégica ou a do modo guerreiro) */
+  get camera(): THREE.PerspectiveCamera {
+    return this.heroes?.activeCam ?? this.rts.camera;
   }
 
   /** Avança a simulação sem renderizar (testes automatizados). */

@@ -835,6 +835,180 @@ export function tharok(look: Look): Outfit {
   };
 }
 
+/**
+ * Kael, Herdeiro do Trovão: jovem campeão da tribo. Couraça de couro reforçada com placas de aço
+ * escuro e rebites de prata, ombreira e braçais de aço com debrum prateado, manto curto de pele de
+ * lobo cinza-escuro, tranças nas costas, marcas tribais azuladas no rosto e nos braços, detalhes em
+ * azul-escuro e prata.
+ */
+export function kael(look: Look): Outfit {
+  const furC = hex('#62574c');
+  const lea = hex('#2f2219');
+  const navy = hex('#1d2a44');
+  const silver: RGB = [0.78, 0.8, 0.84];
+  const steel = (s: Sample, off: number) => {
+    const p = ironPlate(s, off, 0.75);
+    p.c = mul(p.c, 0.62); // aço escurecido (oxidado a fogo)
+    p.rough = Math.max(0.22, p.rough - 0.1);
+    return p;
+  };
+  const silverTrim = (s: Sample, off: number): Surf => {
+    const n = fbm3(s.p[0] * 80, s.p[1] * 80, s.p[2] * 80, 2, 61);
+    return { c: mul(silver, 0.82 + 0.25 * n), rough: 0.24, metal: 0.95, cls: 4, h: 0.75, off };
+  };
+  /** marcas tribais (linhas paralelas com pontas) em azul */
+  const marks = (s: Sample, k: number) => {
+    const [x, y, z] = s.p;
+    const band = Math.abs(Math.sin(y * 120 + Math.atan2(x, z) * 3.0));
+    return sm(0.9, 0.97, band) * k;
+  };
+  return {
+    name: 'kael',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) {
+        // luvas de couro sem dedos: dorso de couro, dedos à mostra
+        const [x, y] = s.p;
+        const wristD = Math.hypot(Math.abs(x) - lm.wristL[0], y - lm.wristL[1]);
+        if (wristD < 0.08) return leather(s, mul(lea, 0.9), 0.006);
+        return headAndHands(s, lm, look, 0);
+      }
+      const bt = boots(s, lm, 0.34, hex('#241a13'));
+      if (bt) {
+        // grevas de aço escuro com debrum de prata
+        if (s.p[2] > 0.015 && s.p[1] > lm.ankleY + 0.06) {
+          if (s.p[1] > lm.ankleY + 0.31) return silverTrim(s, 0.022);
+          return steel(s, 0.02);
+        }
+        return bt;
+      }
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      // tranças: duas tranças grossas caindo nas costas
+      const lh = longHairBack(s, lm, look);
+      if (lh > 0.5) {
+        const h = hairSurface(s, lm, look, 0.024);
+        const bx = Math.abs(Math.abs(s.p[0]) - 0.035);
+        if (bx < 0.022) {
+          const ph = (s.p[1] * 70 + (s.p[0] > 0 ? 0.5 : 0)) % 1;
+          const lobe = Math.abs(Math.sin((ph + bx * 14) * Math.PI));
+          h.c = mul(h.c, 0.6 + 0.6 * lobe);
+          h.h = 0.2 + 0.75 * lobe;
+          h.off = 0.03;
+          // argolas de prata nas pontas das tranças
+          if (Math.abs(s.p[1] - (lm.shoulderY - 0.1)) < 0.008) return silverTrim(s, 0.034);
+        }
+        return h;
+      }
+      // manto curto de pele de lobo: ombros e alto das costas, preso por fivela de prata
+      const backHigh = s.p[2] < -0.03 && torsoW(s) > 0.4 && s.p[1] > lm.chestY - 0.05;
+      const mantle = (s.p[1] > lm.shoulderY - 0.08 && (torsoW(s) > 0.4 || (armW(s) > 0.4 && armT(s, lm) < 0.16))) || (segw(s, 'neck') > 0.4 && s.p[1] < lm.neckY + 0.02);
+      if ((mantle || backHigh) && headNeck < 0.8) {
+        if (s.p[2] > 0.05 && Math.abs(s.p[0] - 0.09) < 0.018 && Math.abs(s.p[1] - (lm.shoulderY - 0.05)) < 0.018) return silverTrim(s, 0.06);
+        return fur(s, furC, 3, 0.045 + 0.012 * Math.sin(Math.atan2(s.p[0], s.p[2]) * 8), 0.9);
+      }
+      if (headNeck > 0.5) {
+        const hs = headAndHands(s, lm, look, 0.012);
+        if (hs.cls === 0) {
+          // marcas tribais: duas linhas sob cada olho e uma linha vertical na testa
+          const [x, y, z] = s.p;
+          if (z > lm.headCenter[2]) {
+            const ex = lm.eyeL[0], ey = lm.eyeL[1];
+            const dx = Math.abs(x) - Math.abs(ex), dy = y - ey;
+            const cheek = Math.abs(dx) < 0.022 && (Math.abs(dy + 0.022 + dx * 0.5) < 0.0022 || Math.abs(dy + 0.031 + dx * 0.5) < 0.0022);
+            const brow = Math.abs(x) < 0.0026 && y > ey + 0.025 && y < ey + 0.055;
+            if (cheek || brow) hs.c = mix(hs.c, [0.16, 0.28, 0.48], 0.75);
+          }
+        }
+        return hs;
+      }
+      // cinturão de couro com fivela de prata
+      const bl = belt(s, lm, lm.waistY - 0.025, 0.036, lea);
+      if (bl) {
+        if (s.p[2] > 0.05 && Math.abs(s.p[0]) < 0.028) return silverTrim(s, 0.024);
+        return bl;
+      }
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t < 0.26) {
+          // ombreira de aço com debrum de prata
+          if (t > 0.23) return silverTrim(s, 0.03);
+          return steel(s, 0.032);
+        }
+        if (t > 0.6 && t < 0.92) {
+          // braçais de aço sobre couro, com tiras e rebites de prata
+          if (t < 0.63 || t > 0.89) return silverTrim(s, 0.019);
+          const p = steel(s, 0.017);
+          // duas fileiras regulares de rebites (no terço e a dois terços do braçal)
+          const ang = Math.atan2(s.p[0] - Math.sign(s.p[0]) * 0.2, s.p[2]);
+          const ru = (t - 0.6) / 0.32;
+          const rowD = Math.min(Math.abs(ru - 0.33), Math.abs(ru - 0.67));
+          const colD = Math.abs(((ang / (Math.PI * 2)) * 10 + 10) % 1 - 0.5);
+          return rowD < 0.035 && colD < 0.1 ? silverTrim(s, 0.019) : p;
+        }
+        if (t >= 0.92) return headAndHands(s, lm, look, 0);
+        // braço: pele com marcas tribais azuladas, argola de prata
+        const sk = headAndHands(s, lm, look, 0);
+        const m = marks(s, 0.9) * sm(0.3, 0.38, t) * sm(0.58, 0.5, t);
+        if (m > 0) sk.c = mix(sk.c, [0.16, 0.27, 0.46], m * 0.75);
+        if (Math.abs(t - 0.32) < 0.014) return silverTrim(s, 0.008);
+        return sk;
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        // couraça de couro com placas de aço escuro no peito e no abdômen
+        const [x, y, z] = s.p;
+        const j = leather(s, lea, 0.024, 4);
+        if (z > 0 && y > lm.waistY + 0.02 && y < lm.shoulderY - 0.07) {
+          const plate = Math.abs(x) < 0.14;
+          if (plate) {
+            const row = Math.floor((y - lm.waistY) / 0.055);
+            const fv = (y - lm.waistY) / 0.055 - row;
+            const p = steel(s, 0.03);
+            if (fv < 0.09) return silverTrim(s, 0.031);
+            if (Math.abs(Math.abs(x) - 0.125) < 0.006 && fv > 0.4 && fv < 0.6) return silverTrim(s, 0.033);
+            // inscrição de raio gravada no peito (zigue-zague discreto)
+            if (row === 3 && Math.abs(x) < 0.04) {
+              const zz = Math.abs(((x + 0.04) * 60) % 2 - 1) * 0.02;
+              if (Math.abs(fv - 0.3 - zz * 15) < 0.07) p.c = mul(p.c, 1.6);
+            }
+            return p;
+          }
+        }
+        // faixa azul-escura sob a couraça (lateral) e costuras
+        if (Math.abs(x) > 0.15 && y < lm.chestY) return cloth(s, navy, 2, 0.02, { wear: 0.3 });
+        if (Math.abs(Math.sin(y * 50)) > 0.975) j.c = mul(j.c, 0.65);
+        return j;
+      }
+      if (s.p[1] > lm.crotchY) return leather(s, lea, 0.02, 4);
+      // calças de lã escura com tiras de couro cruzadas
+      const c = cloth(s, mul(navy, 1.1), 2, 0.008, { wear: 0.4 });
+      const ang = Math.atan2(s.p[0] - Math.sign(s.p[0]) * 0.09, s.p[2]);
+      if (s.p[1] < lm.kneeY + 0.05 && (Math.abs(Math.sin(s.p[1] * 34 + ang)) > 0.95 || Math.abs(Math.sin(s.p[1] * 34 - ang)) > 0.95)) return leather(s, mul(lea, 0.8), 0.014);
+      return c;
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.03,
+      bottomY: (lm) => lm.kneeY + 0.1,
+      flare: 0.08,
+      clearance: 0.032,
+      slit: 0.8,
+      surface: (u, v, s) => {
+        // aba frontal azul-escura com debrum de prata; tiras de couro com tachas nas laterais
+        const fu = Math.abs(u - 0.5);
+        if (fu > 0.38) {
+          const c = cloth(s, navy, 2, 0, { wear: 0.3 });
+          if (v > 0.92 || fu > 0.485) return { ...c, c: mul(silver, 0.8), rough: 0.3, metal: 0.9, cls: 4 };
+          return c;
+        }
+        const l = leather(s, lea, 0, 4);
+        if (Math.abs(Math.sin(u * Math.PI * 24)) < 0.1) l.c = mul(l.c, 0.45);
+        if (v > 0.9) return { ...l, c: mul(silver, 0.7), rough: 0.3, metal: 0.9 };
+        return l;
+      },
+    },
+  };
+}
+
 /** Trabalhador(a) da tribo: túnica de lã crua, colete de pele, perneiras e cabelo longo. */
 export function barbarianWorker(look: Look, furC: RGB): Outfit {
   const wool: RGB = [0.78, 0.76, 0.72];

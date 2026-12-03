@@ -976,7 +976,6 @@ export class KingdomController {
         break;
       case 'barracks':
         tabs.push({ id: 'r', label: 'Infantaria', icon: 'sword', render: (body) => this.recruit.renderRecruit(body, 'barracks') });
-        if (this.g.storm?.f.rewarded) tabs.push({ id: 'storm', label: 'Tempestade', icon: 'bolt', render: (body) => this.g.storm.renderBarracks(body, b) });
         break;
       case 'stable':
         tabs.push({ id: 'r', label: 'Cavalaria', icon: 'horse', render: (body) => this.recruit.renderRecruit(body, 'stable') });

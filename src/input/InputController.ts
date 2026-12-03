@@ -37,6 +37,8 @@ export class InputController {
   private wheelAccum = 0;
   private wheelTime = 0;
   dragging = false;
+  /** desligado no modo guerreiro (a interface do herói recebe os toques) */
+  enabled = true;
   /** toque/clique curto sem arrastar */
   onTap?: (ndc: THREE.Vector2) => void;
   /**
@@ -107,6 +109,7 @@ export class InputController {
   }
 
   private onDown = (e: PointerEvent) => {
+    if (!this.enabled) return;
     this.el.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.cam.stopAnimation();
@@ -137,6 +140,7 @@ export class InputController {
   };
 
   private onMove = (e: PointerEvent) => {
+    if (!this.enabled) return;
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
     p.x = e.clientX;
@@ -246,6 +250,7 @@ export class InputController {
 
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
+    if (!this.enabled) return;
     const now = performance.now();
     if (now - this.wheelTime > 250) this.wheelAccum = 0;
     this.wheelTime = now;
@@ -263,6 +268,11 @@ export class InputController {
 
   /** Teclado (desenvolvimento no PC): WASD/setas para mover, +/- para zoom. */
   update(dt: number) {
+    if (!this.enabled) {
+      this.pointers.clear();
+      this.dragging = false;
+      return;
+    }
     let x = 0;
     let z = 0;
     if (this.keys.has('w') || this.keys.has('arrowup')) z -= 1;

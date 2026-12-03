@@ -7,7 +7,7 @@ import { STORM, BladeOwner } from './StormConfig';
 const _o = new THREE.Vector3();
 
 /** comprimento útil da lâmina (m, espaço da arma) por tipo de espada */
-const BLADE_LEN: Record<string, number> = { sword: 0.9, barbSword: 0.83, tharokSword: 1.06, windSword: 0.92 };
+const BLADE_LEN: Record<string, number> = { sword: 0.9, barbSword: 0.83, tharokSword: 1.06, windSword: 0.92, kaelSword: 0.98 };
 
 /**
  * Lâmina da Tempestade de um guerreiro: ativação com clipe próprio (carga → ignição), duração,
@@ -24,6 +24,8 @@ export class StormBlade {
   cd = 0;
   /** ativação automática pela IA (tribo); o reino ativa pelo botão */
   auto: boolean;
+  /** clipe de canalização próprio (heróis); padrão: o do espadachim */
+  channelClip: string | null = null;
 
   constructor(
     readonly s: Soldier,
@@ -33,6 +35,10 @@ export class StormBlade {
     this.auto = auto;
   }
 
+  /** intensidade visual dos arcos */
+  get power() {
+    return this.owner === 'tharok' ? 1.8 : this.owner === 'kael' ? 1.6 : 1;
+  }
   get cfg() {
     return STORM.blade[this.owner];
   }
@@ -69,7 +75,7 @@ export class StormBlade {
     if (!this.ready || this.s.stunT > 0 || this.s.transfer || this.s.carrier) return false;
     this.state = 'charging';
     this.s.stop();
-    const clip = this.s.avatar.getSlot('shield') ? 'swStorm' : 'swStormH';
+    const clip = this.channelClip ?? (this.s.avatar.getSlot('shield') ? 'swStorm' : 'swStormH');
     this.s.playAction(clip, () => {
       this.s.action = null;
       // se a ignição não chegou (interrompida), acende mesmo assim
@@ -82,7 +88,7 @@ export class StormBlade {
   onEvent(name: string) {
     const c = StormBlade.ctx;
     if (name === 'charge' && this.state === 'charging' && c) {
-      c.fx.attach(this.s.id, this.seg, this.owner === 'tharok' ? 1.8 : 1, true);
+      c.fx.attach(this.s.id, this.seg, this.power, true);
       c.sfx.stormCharge(this.s.pos.x, this.s.pos.z, this.owner === 'tharok' ? 1.3 : 1);
     }
     if (name === 'ignite' && this.state === 'charging') this.ignite();
@@ -93,7 +99,7 @@ export class StormBlade {
     this.state = 'active';
     this.t = this.cfg.duration;
     if (c) {
-      c.fx.attach(this.s.id, this.seg, this.owner === 'tharok' ? 1.8 : 1, false);
+      c.fx.attach(this.s.id, this.seg, this.power, false);
       const tip = new THREE.Vector3(), base = new THREE.Vector3(), side = new THREE.Vector3();
       if (this.seg(base, tip, side)) c.fx.flash(tip, this.owner === 'tharok' ? 9 : 6);
       c.sfx.zap(this.s.pos.x, this.s.pos.z, 0.7);
