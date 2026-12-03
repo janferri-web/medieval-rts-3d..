@@ -338,7 +338,7 @@ export class Port extends Building implements Store {
   }
 
   dropFor(r: ResourceType): DropPoint {
-    const k: PileKind = r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : (r as PileKind);
+    const k: PileKind = r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : r === 'aeralite' ? 'gold' : (r as PileKind);
     return this.drop[k];
   }
   addStock() {

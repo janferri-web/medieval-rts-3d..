@@ -212,7 +212,7 @@ export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings
 }
 
 /** Rochas: projeção triplanar da camada de granito, musgo no topo e umidade junto à água. */
-export function createRockMaterial(tex: GameTextures, moss: number, ore?: 'gold' | 'iron'): THREE.MeshStandardMaterial {
+export function createRockMaterial(tex: GameTextures, moss: number, ore?: 'gold' | 'iron' | 'aeralite'): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
   const uniforms = {
     uAlbedoArr: { value: tex.terrainAlbedo },
@@ -297,6 +297,19 @@ vec3 rN; float rRough; float rMetal = 0.0;`,
     alb = mix(alb, vec3(0.2, 0.19, 0.2), vein * 0.8);
     rMetal = vein * 0.6;
     rRough = mix(rRough, 0.45, vein);
+  }` : ''}
+  ${ore === 'aeralite' ? `
+  // Aeralita: rocha cinza-azulada com veios prateados e tom verde discreto (mica e cristais)
+  {
+    alb *= vec3(0.8, 0.84, 0.84);
+    float v1 = texture2D(uNoise, wp.xz * 0.13 + wp.y * 0.09).a;
+    float v2 = texture2D(uNoise, vec2(wp.x - wp.z, wp.y) * 0.17).g;
+    float vein = 1.0 - smoothstep(0.0, 0.04, abs(v1 - 0.52 + (v2 - 0.5) * 0.3));
+    float glint = smoothstep(0.66, 0.74, texture2D(uNoise, wp.xz * 2.1 + wp.y * 1.3).r);
+    float k = clamp(vein * 0.85 + glint * 0.5, 0.0, 1.0);
+    alb = mix(alb, vec3(0.66, 0.72, 0.68), k);
+    rRough = mix(rRough, 0.28, k);
+    rMetal = k * 0.75;
   }` : ''}
   diffuseColor.rgb *= alb;
 }`,

@@ -3,7 +3,10 @@ import { Unit, angDiff } from './Unit';
 import type { Avatar } from './Avatar';
 import type { NavGrid } from '../game/NavGrid';
 import type { WorldMap } from '../world/WorldMap';
-import type { Target } from '../combat/Targets';
+import type { Target, HitOpts } from '../combat/Targets';
+import { StormBlade } from '../storm/StormBlade';
+import { STORM } from '../storm/StormConfig';
+import { Diplomacy } from '../combat/Factions';
 import type { CombatSystem } from '../combat/CombatSystem';
 import { BALANCE } from '../config/balance';
 
@@ -43,6 +46,8 @@ export class Soldier extends Unit {
   static defMul: (s: Soldier) => number = () => 1;
   /** vantagem por tipo de alvo (lanceiros contra cavalaria) */
   static bonusVs: (s: Soldier, t: Target) => number = () => 1;
+  /** alvo dado por ordem direta (pode ser um neutro: declara guerra) */
+  ordered = false;
   /** ordem de posição a defender (formação) */
   hold: THREE.Vector3 | null = null;
   /** velocidades de marcha e corrida (cavalaria usa as do cavalo) */
@@ -50,12 +55,29 @@ export class Soldier extends Unit {
   runSpeed = BALANCE.runSpeed;
   /** alvo montado (lanceiros têm vantagem) */
   mounted = false;
+  /** atributos desta unidade (cópia da tabela do tipo; a tribo e Tharok sobrescrevem) */
+  stat: { hp: number; dmg: number; reach: number; cd: number; aggro: number; block: number; range?: number };
+  /** Lâmina da Tempestade (guerreiros da tribo, Tharok e espadachins treinados) */
+  blade: StormBlade | null = null;
+  /** atordoamento restante (s) */
+  stunT = 0;
+  /** equipamentos dos Ventos (forjados com Aeralita) */
+  gear = { windSword: false, windShield: false, windArmor: false };
+  /** espada empunhada (o clipe de sacar volta a ela) */
+  swordKind: 'sword' | 'barbSword' | 'tharokSword' | 'windSword' = 'sword';
+  /** reação ao golpe elétrico (efeitos), injetada pelo jogo */
+  static onStormHit?: (victim: Target, attacker: Soldier, point: THREE.Vector3, stun: number) => void;
+  /** atordoado (descargas no corpo), injetado pelo jogo */
+  static onStunned?: (s: Soldier, dur: number) => void;
+  /** ataque recebido de outra facção (diplomacia: a tribo entra em guerra) */
+  static onAttacked?: (victim: Soldier, by: Soldier | null) => void;
 
   constructor(kind: SoldierKind, avatar: Avatar, nav: NavGrid, world: WorldMap) {
     super(kind, avatar, nav, world);
     const p = this.prefix;
     this.idleClip = `${p}Idle`;
     this.moveClip = `${p}Walk`;
+    this.stat = { ...COMBAT[kind] };
     this.hp = this.maxHp = COMBAT[kind].hp;
     if (kind === 'swordsman') {
       avatar.equip('main', 'sword', 'rightFist');
@@ -84,6 +106,7 @@ export class Soldier extends Unit {
     const far = Math.hypot(x - this.pos.x, z - this.pos.z) > 14;
     this.stance = null;
     this.target = null;
+    this.ordered = false;
     this.march = null;
     this.moveTo(x, z, undefined, { clip: `${this.prefix}${far ? 'Run' : 'Walk'}`, speed: far ? this.runSpeed : this.walkSpeed });
   }
@@ -146,25 +169,56 @@ export class Soldier extends Unit {
   }
 
   // ------------------------------------------------------------------ combate
-  hit(damage: number, from: THREE.Vector3, opts: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean } = {}) {
+  hit(damage: number, from: THREE.Vector3, opts: HitOpts = {}) {
     if (this.dead) return;
+    const by = (opts.by as Soldier | undefined) ?? null;
+    if (by && by.faction !== this.faction) Soldier.onAttacked?.(this, by);
+    // raio: o Escudo dos Ventos absorve parte do dano elemental; a Armadura dos Ventos encurta o atordoamento
+    let stun = opts.stun ?? 0;
+    if (opts.elemental) {
+      if (this.gear.windShield) damage -= opts.elemental * (1 - STORM.wind.shieldElemental);
+      if (this.gear.windArmor) stun *= STORM.wind.armorStun;
+    }
     // defesa com escudo/haste quando o golpe vem pela frente
     const facing = Math.abs(angDiff(Math.atan2(from.x - this.pos.x, from.z - this.pos.z), this.yaw)) < 1.1;
-    if (!opts.heavy && facing && this.kind !== 'archer' && !this.transfer && Math.random() < COMBAT[this.skind].block) {
+    if (!opts.heavy && facing && this.kind !== 'archer' && !this.transfer && this.stunT <= 0 && Math.random() < this.stat.block) {
       damage *= 0.15;
+      stun *= this.gear.windShield ? 0 : 0.5;
       if (!this.action || this.action.endsWith('Idle')) this.playAction(`${this.prefix}Block`, () => (this.action = null), 0.1);
       setTimeout(() => {
         if (this.action?.endsWith('Block')) this.action = null;
       }, 700);
       this.combat?.sfx.clash(this.pos.x, this.pos.z);
     }
+    // aura da Lâmina da Tempestade: o aço comum resvala na energia (a Espada dos Ventos a atravessa)
+    if (this.blade?.active && this.faction !== 'kingdom') {
+      const g = (opts.by as Soldier | undefined)?.gear;
+      if (!g?.windSword) damage *= STORM.wind.auraWard;
+    }
     this.hp -= damage / Soldier.defMul(this);
     if (this.hp <= 0) return this.die();
+    if (stun > 0.05) return this.stun(stun);
     if (damage > 4 && !this.transfer && (!this.action || !/Attack|Thrust|Shoot/.test(this.action))) this.playAction(`${this.prefix}Hit`, () => (this.action = null), 0.08);
+  }
+
+  /** atordoamento pelo raio: interrompe tudo, espasmos e descargas no corpo */
+  stun(dur: number) {
+    if (this.dead || this.transfer || this.carrier) return;
+    const fresh = this.stunT <= 0;
+    this.stunT = Math.max(this.stunT, dur);
+    this.stop();
+    this.stance = null;
+    this.retreatTime = 0;
+    // a pé: espasmos próprios; montado (sem o clipe): reação ao golpe
+    const clip = this.avatar.clip('swStunned') ? 'swStunned' : `${this.prefix}Hit`;
+    if (fresh || this.action !== clip) this.playAction(clip, undefined, 0.06);
+    Soldier.onStunned?.(this, dur);
   }
 
   die() {
     if (this.dead) return;
+    this.blade?.extinguish(false);
+    this.stunT = 0;
     super.die();
     this.avatar.nocked = false;
     this.action = `${this.prefix}Death`;
@@ -172,12 +226,13 @@ export class Soldier extends Unit {
   }
 
   private reach() {
-    return COMBAT[this.skind].range ?? COMBAT[this.skind].reach;
+    return this.stat.range ?? this.stat.reach;
   }
 
   private onAnim(n: string, c: string) {
-    if (c === 'swDraw' && n === 'draw') this.avatar.equip('main', 'sword', 'rightFist');
+    if (c === 'swDraw' && n === 'draw') this.avatar.equip('main', this.swordKind, 'rightFist');
     if (this.dead) return;
+    if (c === 'swStorm' || c === 'swStormH') this.blade?.onEvent(n);
     if (c.startsWith('arShoot')) {
       if (n === 'nock') {
         this.avatar.nocked = true;
@@ -196,7 +251,7 @@ export class Soldier extends Unit {
             aim.x += Math.sin(ship.heading) * ship.speed * tt;
             aim.z += Math.cos(ship.heading) * ship.speed * tt;
           }
-          this.combat.naval.launchArrow(from, aim, this, this.faction, COMBAT.archer.dmg * Soldier.atkMul(this) * Soldier.bonusVs(this, t), this.fireArrows);
+          this.combat.naval.launchArrow(from, aim, this, this.faction, this.stat.dmg * Soldier.atkMul(this) * Soldier.bonusVs(this, t), this.fireArrows);
         }
       }
     }
@@ -205,7 +260,14 @@ export class Soldier extends Unit {
       if (t && t.alive) {
         const tp = t.aimPoint(_v);
         if (Math.hypot(tp.x - this.pos.x, tp.z - this.pos.z) < this.reach() + 0.8) {
-          t.hit(COMBAT[this.skind].dmg * Soldier.atkMul(this) * Soldier.bonusVs(this, t) * (0.8 + Math.random() * 0.4), this.pos);
+          let dmg = this.stat.dmg * Soldier.atkMul(this) * Soldier.bonusVs(this, t) * (0.8 + Math.random() * 0.4);
+          // Espada dos Ventos: vantagem contra os guerreiros do raio
+          if (this.gear.windSword && (t as Soldier).blade && (t as Soldier).faction !== 'kingdom') dmg *= STORM.wind.swordVsStorm;
+          const st = this.blade?.strike(dmg) ?? null;
+          if (st) {
+            t.hit(dmg + st.elemental, this.pos, { by: this, elemental: st.elemental, stun: st.stun });
+            Soldier.onStormHit?.(t, this, tp, st.stun);
+          } else t.hit(dmg, this.pos, { by: this });
           this.combat?.sfx.clash(this.pos.x, this.pos.z);
         }
       }
@@ -217,8 +279,10 @@ export class Soldier extends Unit {
     if (!this.combat || this.dead || this.transfer) return;
     this.cd -= dt;
     this.repath -= dt;
-    const st = COMBAT[this.skind];
+    if (this.stunT > 0 || this.blade?.state === 'charging' || this.action === 'swKneel' || this.action === 'swKneelIdle') return;
+    const st = this.stat;
     if (!this.target || !this.target.alive) {
+      this.ordered = false;
       this.target = this.combat.nearestEnemy(this, this.carrier ? st.aggro * 1.1 : st.aggro);
       if (!this.target && this.kind === 'archer') this.target = this.combat.nearestEnemyShip(this, st.range! + 6);
     }
@@ -239,6 +303,8 @@ export class Soldier extends Unit {
       this.target = null;
       return;
     }
+    // a tribo acende a lâmina ao entrar em combate
+    if (this.blade?.auto && this.blade.ready && d < 16 && t.targetKind === 'unit' && !this.carrier && this.blade.activate()) return;
     const reach = this.reach();
     if (d > reach) {
       if (this.carrier) {
@@ -275,6 +341,12 @@ export class Soldier extends Unit {
   }
 
   update(dt: number) {
+    if (this.stunT > 0 && !this.dead) {
+      this.stunT -= dt;
+      if (this.stunT <= 0 && (this.action === 'swStunned' || this.action?.endsWith('Hit'))) this.action = null;
+    }
+    this.blade?.update(dt);
+    if (this.target && this.target.alive && this.target.targetKind === 'unit' && !Diplomacy.hostile(this.target.faction, this.faction) && !this.ordered) this.target = null;
     if (this.ai) this.think(dt);
     if (this.retreatTime > 0) {
       this.retreatTime -= dt;
@@ -296,6 +368,8 @@ export class Soldier extends Unit {
 
   get stateLabel() {
     if (this.dead) return 'Caído';
+    if (this.stunT > 0) return 'Atordoado pelo raio';
+    if (this.action === 'swKneel' || this.action === 'swKneelIdle') return 'Rendido';
     if (this.transfer) return 'Embarcando/desembarcando';
     if (this.carrier) return this.target ? 'A bordo — atacando' : 'A bordo';
     if (this.target) return 'Em combate';

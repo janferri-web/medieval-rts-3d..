@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type FactionId = 'kingdom' | 'invaders';
+export type FactionId = 'kingdom' | 'invaders' | 'barbarians' | 'wild';
 
 /** Qualquer coisa que pode ser atingida (navio, unidade, edifício). */
 export interface Target {
@@ -10,5 +10,15 @@ export interface Target {
   /** centro aproximado para mira */
   aimPoint(out: THREE.Vector3): THREE.Vector3;
   radius: number;
-  hit(damage: number, from: THREE.Vector3, opts?: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean }): void;
+  hit(damage: number, from: THREE.Vector3, opts?: HitOpts): void;
+}
+
+/** detalhes de um golpe: fogo, ponto, golpe pesado, autor, dano elemental (raio) e atordoamento */
+export interface HitOpts {
+  fire?: boolean;
+  point?: THREE.Vector3;
+  heavy?: boolean;
+  by?: unknown;
+  elemental?: number;
+  stun?: number;
 }

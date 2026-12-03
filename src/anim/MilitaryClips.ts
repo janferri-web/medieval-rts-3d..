@@ -20,14 +20,14 @@ export function swordArm(hand: V3, blade: V3, edge: V3, pole: V3 = [-0.8, -0.6, 
   return { hand, pole, fingers: E, palm: cross(B, E), curl: 0.95, thumb: 0.9 };
 }
 /** Braço do escudo (antebraço atravessado à frente do corpo). */
-function shieldArm(hand: V3, pole: V3 = [1, -0.2, -0.4], guard = false): ArmPose {
+export function shieldArm(hand: V3, pole: V3 = [1, -0.2, -0.4], guard = false): ArmPose {
   // em guarda o escudo fica de frente (dorso da mão para a frente); em repouso, voltado para fora
   return guard
     ? { hand, pole, curl: 0.9, fingers: [-1, 0.3, 0.05], palm: [0, 0, -1] }
     : { hand, pole, curl: 0.9, fingers: [-0.15, -0.2, 1], palm: [-1, 0, 0] };
 }
 
-function stance(width = 0.2, front = 0.18, back = -0.16, turn = 18): { legL: LegPose; legR: LegPose } {
+export function stance(width = 0.2, front = 0.18, back = -0.16, turn = 18): { legL: LegPose; legR: LegPose } {
   return {
     legL: { ankle: [width * 0.85, ANKLE, front], yaw: 10, pole: [0.25, 0, 1] },
     legR: { ankle: [-width, ANKLE, back], yaw: turn, pole: [-0.35, 0, 1] },

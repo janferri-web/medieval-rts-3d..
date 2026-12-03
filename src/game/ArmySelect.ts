@@ -46,6 +46,7 @@ export class ArmySelect {
   private focusGoal: THREE.Vector3 | null = null;
   private lastFrame = performance.now();
   private barSig = '';
+  private stormBtn: HTMLButtonElement | null = null;
   private refreshT = 0;
 
   // interface
@@ -239,7 +240,9 @@ export class ArmySelect {
     this.all = this.all.filter((u) => !u.dead);
     const counts = new Map<RecruitKind, number>();
     for (const u of this.all) counts.set(classOf(u), (counts.get(classOf(u)) ?? 0) + 1);
-    const sig = `${this.only}|${s.list.length}|${[...counts].join(',')}`;
+    const storm = this.g.storm;
+    const trained = storm ? storm.trained(s.list).length : 0;
+    const sig = `${this.only}|${s.list.length}|${[...counts].join(',')}|${trained}`;
     if (sig === this.barSig) return;
     this.barSig = sig;
     this.bar.innerHTML = '';
@@ -271,6 +274,15 @@ export class ArmySelect {
     };
     ord('defend', () => R.orderDefend(this.current()), 'Defender');
     ord('retreat', () => R.orderRetreat(this.current()), 'Recuar');
+    // Lâmina da Tempestade (espadachins treinados): botão do raio com indicador de duração/recarga
+    this.stormBtn = null;
+    if (storm && trained) {
+      const b = el('button', 'aord astorm', `${icon('bolt')}<i class="sg"></i><b>${trained}</b>`) as HTMLButtonElement;
+      b.title = 'Lâmina da Tempestade';
+      b.onclick = () => storm.activate(this.current());
+      this.bar.appendChild(b);
+      this.stormBtn = b;
+    }
     const x = el('button', 'aord', icon('close')) as HTMLButtonElement;
     x.title = 'Desmarcar';
     x.onclick = () => this.k.clearSel();
@@ -407,6 +419,11 @@ export class ArmySelect {
       this.mark.scale.setScalar(0.6 + f * 1.6);
       (this.mark.material as THREE.MeshBasicMaterial).opacity = 0.8 * f;
       if (this.markT <= 0) this.mark.visible = false;
+    }
+    if (this.stormBtn && !this.bar.hidden && this.g.storm) {
+      const gg = this.g.storm.gauge(this.current());
+      this.stormBtn.style.setProperty('--g', `${Math.round(gg.k * 100)}%`);
+      this.stormBtn.dataset.state = gg.state;
     }
     const k = this.k;
     const hasArmy = k.recruit.army().length > 0 || this.squads.some((s) => s.length);

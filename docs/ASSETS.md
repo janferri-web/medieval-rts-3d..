@@ -50,6 +50,11 @@ Gerados pelo projeto na etapa 5 (tudo procedural, em tempo de execução; nenhum
 
 | **Agricultura/pecuária v2:** montes de esterco, balde de leite, cesto de esterco, prévias de expansão, ícones e ilustrações das novas pesquisas (procedurais/SVG em código) | `src/farm/FarmSystem.ts`, `src/animals/Herd.ts`, `src/animals/Shepherd.ts`, `src/ui/Icons.ts`, `src/ui/StudyArt.ts` |
 
+| **Arco 1 — Os Senhores da Tempestade:** bárbaros, Tharok, Aldren e Valerius (variantes da malha MakeHuman hm08 CC0 com roupas, peles, pinturas e barbas pintadas em código), aldeia bárbara (cabanas, salão, paliçada, fogueiras, totens), espadas bárbara e dos Ventos, escudo e armadura dos Ventos, minério de Aeralita | `scripts/characters/`, `src/storm/BarbarianModels.ts`, `src/storm/TribeVillage.ts`, `src/units/Equipment.ts`, `src/units/PlateShell.ts`, `src/resources/Deposits.ts` |
+| **Arco 1:** lobos (campo de distância + Surface Nets, 3 pelagens, pelo em cartões alfa gerados em canvas, esqueleto e animações procedurais com IK das patas) | `src/storm/WolfModel.ts` |
+| **Arco 1:** eletricidade da Lâmina da Tempestade (arcos por deslocamento de ponto médio, faíscas, clarões), sons sintetizados (trovão, estalos, uivo) | `src/storm/StormFX.ts`, `src/fx/Sfx.ts` |
+| **Arco 1:** retratos dos conselheiros (renderizados dos próprios modelos 3D no visualizador) e ilustrações das pesquisas do arco (SVG em código) | `public/ui/portraits/*.webp`, `src/ui/StudyArt.ts` |
+
 As imagens de referência enviadas pelo usuário (cavaleiros, cavalaria pesada, arqueiro montado) serviram apenas como referência visual de proporções, cores e equipamento; nenhuma foi incorporada ao jogo.
 
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.

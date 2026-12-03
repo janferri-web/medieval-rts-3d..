@@ -233,7 +233,7 @@ export class InvasionScenario {
   private spawnShip(cls: ShipClass, f: FactionId, x: number, z: number, heading: number, name: string) {
     const { naval } = this.h;
     const p = naval.nav.okAt(x, z, { ...naval_spec(cls) }, 1) ? new THREE.Vector2(x, z) : naval.nav.nearestOk(x, z, naval_spec(cls)) ?? new THREE.Vector2(x, z);
-    const s = naval.spawn(cls, f, p.x, p.y, heading, name);
+    const s = naval.spawn(cls, f as "kingdom" | "invaders", p.x, p.y, heading, name);
     s.ai = new ShipAI(s, naval);
     this.ais.push(s.ai);
     s.ai.landFire = () => this.landTargetsFor(s.faction);

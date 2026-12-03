@@ -4,9 +4,9 @@
  */
 export const BALANCE = {
   /** capacidade de transporte por viagem */
-  carry: { wood: 10, gold: 8, iron: 8, clay: 10 },
+  carry: { wood: 10, gold: 8, iron: 8, clay: 10, aeralite: 4 },
   /** quantidade inicial em cada depósito */
-  deposit: { gold: 1200, iron: 1500, clay: 2000 },
+  deposit: { gold: 1200, iron: 1500, clay: 2000, aeralite: 400 },
   /** madeira por árvore (multiplicada pela escala da árvore) */
   woodPerTree: 60,
   /** golpes de machado para derrubar uma árvore */
@@ -106,7 +106,7 @@ export const BALANCE = {
     /** duração de uma "hora" de jogo em segundos reais (arrecadação e consumo são por hora) */
     hourSeconds: 60,
     /** recursos iniciais (suficientes para o Salão Real e o início da economia) */
-    start: { wood: 260, clay: 180, iron: 70, gold: 0, potato: 40, quinoa: 20, barley: 20, fava: 20, wool: 0, milk: 0, manure: 0, coins: 160 },
+    start: { wood: 260, clay: 180, iron: 70, gold: 0, potato: 40, quinoa: 20, barley: 20, fava: 20, wool: 0, milk: 0, manure: 0, aeralite: 0, coins: 160 },
     /** imposto inicial (0..0,5) */
     tax: 0.15,
     /** ouro por trabalhador por hora com imposto de 100% (escala linear com a taxa) */

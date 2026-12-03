@@ -125,6 +125,14 @@ export class KingdomController {
   private selRing: THREE.Mesh;
   /** seleção militar (círculo, barra de classes, esquadrões) */
   readonly army: ArmySelect;
+  /** seleção militar ativa no momento em que um edifício foi aberto */
+  private buildingArmy: Soldier[] = [];
+  /** tropas selecionadas (ou as que estavam selecionadas ao abrir o edifício atual) */
+  troopsAtHand(): Soldier[] {
+    const c = this.army.current();
+    if (c.length) return c;
+    return this.sel?.kind === 'building' ? this.buildingArmy.filter((u) => !u.dead) : [];
+  }
   private lastUnitTap: { u: Unit; t: number } | null = null;
 
   constructor(private g: Game) {
@@ -208,6 +216,29 @@ export class KingdomController {
   /** modo de teste: recursos infinitos */
   readonly sandbox = SANDBOX;
 
+  /** depois do arco 1 criado: no modo de teste, reforço militar e painel de etapas */
+  afterStorm() {
+    if (!SANDBOX) return;
+    const g = this.g;
+    const bar = this.buildings.doneOf('barracks');
+    if (bar) {
+      const yard = bar.point('yard');
+      const list: Soldier[] = [];
+      for (let i = 0; i < 16; i++) {
+        const k = i < 10 ? 'swordsman' : 'spearman';
+        const p = g.nav.nearestFree(yard.x + (i % 8) * 1.6 - 6, yard.z + Math.floor(i / 8) * 1.8 + 18, 12);
+        if (!p) continue;
+        const sd = g.units.spawnSoldier(k, p.x, p.y, this.nextName());
+        sd.combat = g.combat;
+        sd.ai = true;
+        sd.hold = new THREE.Vector3(p.x, 0, p.y);
+        list.push(sd);
+      }
+      if (list.length) this.recruit.orderMove(list, new THREE.Vector3(yard.x, 0, yard.z + 22));
+    }
+    g.storm.testPanel();
+  }
+
   /**
    * Modo de teste (sandbox): todos os edifícios já construídos em volta da aldeia, recursos
    * infinitos e mais trabalhadores, para experimentar menus, recrutamento, cavalaria e comércio.
@@ -282,7 +313,7 @@ export class KingdomController {
       if (t && !trees.includes(t)) trees.push(t);
     }
     for (const t of trees) this.designateWood(t);
-    for (const d of g.deposits.deposits) for (let k = 0; k < 2; k++) this.designateDeposit(d);
+    for (const d of g.deposits.deposits) if (d.kind !== 'aeralite' && d.owner !== 'tribe') for (let k = 0; k < 2; k++) this.designateDeposit(d);
     if (g.herds[0]) {
       // rebanho de demonstração: nível máximo, pastagem melhorada e vários pastores
       const h = g.herds[0];
@@ -335,7 +366,8 @@ export class KingdomController {
     });
   }
   private fillInfinite() {
-    for (const r of RESOURCE_TYPES) if (this.economy.stock[r] < 50000) this.economy.stock[r] = 99999;
+    // a Aeralita nunca é infinita: o arco exige extraí-la da mina
+    for (const r of RESOURCE_TYPES) if (r !== 'aeralite' && this.economy.stock[r] < 50000) this.economy.stock[r] = 99999;
     if (this.economy.coins < 50000) this.economy.coins = 99999;
   }
 
@@ -511,9 +543,10 @@ export class KingdomController {
     const u = g.units.pick(ndc, cam, cam.aspect);
     const troops = this.army.current();
     if (u && !u.dead) {
-      // tropas selecionadas + toque num inimigo: ordem de ataque
+      // tropas selecionadas + toque num inimigo: ordem de ataque; sem tropas, só informação
       if (u.faction !== 'kingdom') {
         if (troops.length) this.recruit.orderAttackTarget(troops, u as unknown as Soldier);
+        else this.selectUnit(u);
         return true;
       }
       // toque duplo num soldado: seleciona os próximos da mesma classe
@@ -533,6 +566,15 @@ export class KingdomController {
     ray.setFromCamera(ndc, cam);
     const b = this.buildings.pick(ray.ray);
     const p = g.groundPick(ndc);
+    // lobo sob o toque: ataque (com tropas) ou aviso
+    if (p && g.storm) {
+      const wolf = g.storm.wolves.wolves.find((w) => !w.dead && Math.hypot(w.pos.x - p.x, w.pos.z - p.z) < 1.6);
+      if (wolf) {
+        if (troops.length) this.recruit.orderAttackTarget(troops, wolf as unknown as Soldier);
+        else this.toasts.say('Lobo da alcateia · selecione tropas para afastá-la', 'wolf');
+        return true;
+      }
+    }
     // com soldados selecionados, toque no chão = ordem de movimento
     if (troops.length && p && !b) {
       this.recruit.orderMove(troops, p);
@@ -560,10 +602,14 @@ export class KingdomController {
     // depósito?
     for (const d of g.deposits.deposits) {
       if (d.center.distanceTo(p) < (d.kind === 'clay' ? 6 : 4.5) && !d.depleted) {
+        if (d.hidden) {
+          this.toasts.say('Aeralita · uma alcateia ocupa a região', 'wolf');
+          return true;
+        }
         this.select({ kind: 'deposit', d });
         const anchor = d.center.clone().setY(d.center.y + 2);
         const n = d.slots.filter((s) => s.occupant !== null).length;
-        this.bubble.show(() => this.screen(anchor), [{ icon: d.kind === 'clay' ? 'clay' : 'pick', label: 'Designar trabalhador', fn: () => this.designateDeposit(d), badge: n ? String(n) : '' }], d.kind === 'clay' ? 'Argila' : d.kind === 'gold' ? 'Mina de ouro' : 'Mina de ferro');
+        this.bubble.show(() => this.screen(anchor), [{ icon: d.kind === 'clay' ? 'clay' : 'pick', label: 'Designar trabalhador', fn: () => this.designateDeposit(d), badge: n ? String(n) : '' }], d.kind === 'clay' ? 'Argila' : d.kind === 'gold' ? 'Mina de ouro' : d.kind === 'aeralite' ? 'Mina de Aeralita' : 'Mina de ferro');
         this.ring(d.center, 4);
         return true;
       }
@@ -639,6 +685,10 @@ export class KingdomController {
     this.g.units.select(u);
     this.selRing.visible = false;
     const anchor = () => this.screen(u.pos.clone().setY(u.pos.y + 2.3));
+    if (u.faction !== 'kingdom') {
+      const who = u.faction === 'barbarians' ? (u.name === 'Tharok' ? 'Tharok, Senhor da Tempestade' : `${u.name} · tribo de Tharok`) : u.name;
+      return this.bubble.show(anchor, [], `${who} · ${(u as Soldier).stateLabel}`);
+    }
     if (u.kind === 'worker') {
       const w = u as Worker;
       if (w.staff) return this.bubble.show(anchor, [{ icon: 'anchor', label: 'Estivador', fn: () => this.openBuilding(this.buildings.port) }], w.name);
@@ -865,6 +915,8 @@ export class KingdomController {
 
   // ================================================================== edifícios: menus
   openBuilding(b: Building) {
+    // tropas que estavam selecionadas ao tocar no edifício (Ferreiro/Quartel atendem a seleção)
+    if (this.sel?.kind !== 'building') this.buildingArmy = this.army.current();
     this.bubble.hide();
     this.g.units.select(null);
     this.sel = { kind: 'building', b };
@@ -885,6 +937,7 @@ export class KingdomController {
           { id: 'home', label: 'Início', icon: 'crown', render: (body) => this.renderHallHome(body) },
           { id: 'bld', label: 'Edifícios', icon: 'hammer', render: (body) => this.renderBuildList(body, null) },
           { id: 'crops', label: 'Cultivos', icon: 'barley', render: (body) => this.renderCrops(body) },
+          { id: 'council', label: 'Conselho', icon: 'advisor', render: (body) => this.g.storm.advisors.renderHistory(body) },
         );
         break;
       case 'port':
@@ -919,9 +972,11 @@ export class KingdomController {
         break;
       case 'blacksmith':
         tabs.push({ id: 'f', label: 'Melhorias', icon: 'anvil', render: (body) => this.renderStudies(body, 'upgrade') });
+        if (this.g.storm?.f.metallurgyDone) tabs.push({ id: 'wind', label: 'Ventos', icon: 'windSword', render: (body) => this.g.storm.renderWindForge(body, b) });
         break;
       case 'barracks':
         tabs.push({ id: 'r', label: 'Infantaria', icon: 'sword', render: (body) => this.recruit.renderRecruit(body, 'barracks') });
+        if (this.g.storm?.f.rewarded) tabs.push({ id: 'storm', label: 'Tempestade', icon: 'bolt', render: (body) => this.g.storm.renderBarracks(body, b) });
         break;
       case 'stable':
         tabs.push({ id: 'r', label: 'Cavalaria', icon: 'horse', render: (body) => this.recruit.renderRecruit(body, 'stable') });
@@ -1154,6 +1209,7 @@ export class KingdomController {
     const cur = kind === 'research' ? k.study : k.forge;
     const wrap = el('div', 'slist');
     for (const [id, s] of Object.entries(list)) {
+      if ((s as { arc?: boolean }).arc && !this.g.storm?.unlocked(id)) continue;
       const done = k.done.has(id);
       const running = cur?.id === id;
       const c = el('div', `scard${done ? ' sdone' : ''}${running ? ' srun' : ''}`, `<div class="sart">${studyArt(id)}${done ? `<div class="done">${icon('check')}</div>` : ''}</div>
@@ -1428,7 +1484,7 @@ export class KingdomController {
       this.refreshTop();
       this.refreshPiles();
       if (this.panel.isOpen) this.panel.refresh();
-      if (this.sheet.isOpen && (this.sheet.current === 'home' || this.sheet.current === 'trade' || this.sheet.current === 'obra' || this.sheet.current === 'u' || this.sheet.current === 'f' || this.sheet.current === 'r' || this.sheet.current === 'ships')) this.sheet.refresh();
+      if (this.sheet.isOpen && (this.sheet.current === 'home' || this.sheet.current === 'trade' || this.sheet.current === 'obra' || this.sheet.current === 'u' || this.sheet.current === 'f' || this.sheet.current === 'r' || this.sheet.current === 'ships' || this.sheet.current === 'wind' || this.sheet.current === 'storm')) this.sheet.refresh();
       if (this.sel?.kind === 'building' && this.sel.b.state === 'done' && this.sheet.current === 'obra') this.openBuilding(this.sel.b);
     }
   }

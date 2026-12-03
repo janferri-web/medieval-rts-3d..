@@ -21,7 +21,7 @@ const T = { stone: 4.2, roof: 2.4, wood: 2, plaster: 2 };
 export type { DropPoint } from './Store';
 /** Pilhas visíveis da área de recebimento (as culturas compartilham a pilha de sacos de alimento). */
 export type PileKind = 'wood' | 'gold' | 'iron' | 'clay' | 'food' | 'wool' | 'manure';
-export const pileOf = (r: ResourceType): PileKind => (r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : (r as PileKind));
+export const pileOf = (r: ResourceType): PileKind => (r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : r === 'aeralite' ? 'gold' : (r as PileKind));
 
 function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTexture {
   const c = document.createElement('canvas');

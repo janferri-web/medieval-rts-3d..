@@ -4,6 +4,7 @@ import type { Target } from './Targets';
 import type { NavalWorld } from '../naval/NavalWorld';
 import type { Sfx } from '../fx/Sfx';
 import type { Worker } from '../units/Worker';
+import { Diplomacy } from './Factions';
 
 const _v = new THREE.Vector3();
 
@@ -15,7 +16,13 @@ export class CombatSystem {
   /** edifícios atacáveis em terra (castelo) */
   buildings: Target[] = [];
   refuge = new THREE.Vector3();
+  /** refúgio por facção (a tribo foge para o salão de Tharok) */
+  refuges: Partial<Record<string, THREE.Vector3>> = {};
+  /** incursões: guerreiros bárbaros podem mirar trabalhadores do reino */
+  raidTarget?: (attacker: Unit, worker: Unit) => boolean;
   private fleeTimer = new Map<number, number>();
+  /** criaturas fora do UnitManager (lobos): alvos e ameaças */
+  creatures: () => (Target & { pos: THREE.Vector3 })[] = () => [];
 
   constructor(
     private units: () => Unit[],
@@ -27,11 +34,21 @@ export class CombatSystem {
     let best: Target | null = null;
     let bd = maxDist;
     for (const o of this.units()) {
-      if (o.dead || o.faction === u.faction) continue;
+      if (o.dead || !Diplomacy.hostile(o.faction, u.faction) || o.avatar.root.userData.hidden) continue;
+      // trabalhadores da tribo e do reino não são alvos automáticos (só por ordem direta)
+      if (o.kind === 'worker' && u.faction !== 'invaders' && u.faction !== 'wild' && !(u.faction === 'barbarians' && this.raidTarget?.(u, o))) continue;
       const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
       if (d < bd) {
         bd = d;
         best = o;
+      }
+    }
+    for (const c of this.creatures()) {
+      if (!c.alive || !Diplomacy.hostile(c.faction, u.faction)) continue;
+      const d = Math.hypot(c.pos.x - u.pos.x, c.pos.z - u.pos.z);
+      if (d < bd) {
+        bd = d;
+        best = c;
       }
     }
     if (!best && u.faction === 'invaders' && !u.carrier)
@@ -48,7 +65,7 @@ export class CombatSystem {
     let best: Target | null = null;
     let bd = maxDist;
     for (const s of this.naval.ships) {
-      if (!s.alive || s.faction === u.faction) continue;
+      if (!s.alive || !Diplomacy.hostile(s.faction, u.faction)) continue;
       const d = Math.hypot(s.x - u.pos.x, s.z - u.pos.z) - s.spec.beam * 0.5;
       if (d < bd) {
         bd = d;
@@ -60,7 +77,8 @@ export class CombatSystem {
 
   /** inimigo mais próximo (qualquer tipo) de um ponto */
   threatNear(p: THREE.Vector3, faction: string, r: number): boolean {
-    for (const o of this.units()) if (!o.dead && o.faction !== faction && !o.carrier && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < r) return true;
+    for (const o of this.units()) if (!o.dead && o.kind !== 'worker' && Diplomacy.hostile(o.faction, faction as never) && !o.carrier && !o.avatar.root.userData.hidden && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < r) return true;
+    for (const c of this.creatures()) if (c.alive && Diplomacy.hostile(c.faction, faction as never) && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < r) return true;
     return false;
   }
 
@@ -72,7 +90,7 @@ export class CombatSystem {
       const danger = this.threatNear(w.pos, w.faction, 24);
       if (danger) {
         this.fleeTimer.set(w.id, 10);
-        if (!w.fleeing) w.flee(this.refuge);
+        if (!w.fleeing) w.flee(this.refuges[w.faction] ?? this.refuge);
       } else if (w.fleeing) {
         const t = (this.fleeTimer.get(w.id) ?? 0) - dt;
         this.fleeTimer.set(w.id, t);

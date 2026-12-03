@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldMap } from '../world/WorldMap';
 import type { GameTextures } from '../core/Assets';
-import { DEPOSITS } from '../world/MapConfig';
+import { DEPOSITS, DepositKind } from '../world/MapConfig';
 import { BALANCE } from '../config/balance';
 import { createRockMaterial, patchMaterial } from '../render/Materials';
 import { replaceChunk } from '../render/GlobalUniforms';
@@ -28,9 +28,13 @@ export class Deposit {
   private pieces: THREE.Mesh[] = [];
   private baseScales: THREE.Vector3[] = [];
 
+  /** dono do depósito: 'tribe' = território bárbaro (o reino só o explora após a conquista) */
+  owner: 'kingdom' | 'tribe' = 'kingdom';
+  /** posto oculto (descoberta pendente, ex.: Aeralita antes da pesquisa) */
+  hidden = false;
   constructor(
     readonly id: number,
-    readonly kind: 'gold' | 'iron' | 'clay',
+    readonly kind: DepositKind,
     readonly center: THREE.Vector3,
   ) {
     this.max = this.amount = BALANCE.deposit[kind];
@@ -120,6 +124,8 @@ export class DepositSystem {
     this.group.name = 'depositos';
     const goldMat = createRockMaterial(tex, 0.15, 'gold');
     const ironMat = createRockMaterial(tex, 0.1, 'iron');
+    const aerMat = createRockMaterial(tex, 0.04, 'aeralite');
+    const crystalMat = aeraliteCrystalMaterial();
     const clayTex = clayTexture();
     const clayMat = new THREE.MeshStandardMaterial({ map: clayTex, transparent: true, roughness: 0.55, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2 });
     patchMaterial(clayMat, {}, (shader) => {
@@ -134,6 +140,7 @@ export class DepositSystem {
       const rng = new RNG(d.seed * 131);
       const y = world.heightAt(d.x, d.z);
       const dep = new Deposit(id++, d.kind, new THREE.Vector3(d.x, y, d.z));
+      if (d.owner) dep.owner = d.owner;
       if (d.kind === 'clay') {
         // manta de argila acompanhando o relevo
         const R = 4.4;
@@ -161,7 +168,7 @@ export class DepositSystem {
           dep.slots.push({ pos: sp, facing: Math.atan2(d.x - sp.x, d.z - sp.z), hit, occupant: null });
         }
       } else {
-        const mat = d.kind === 'gold' ? goldMat : ironMat;
+        const mat = d.kind === 'gold' ? goldMat : d.kind === 'aeralite' ? aerMat : ironMat;
         // afloramento: bloco principal + secundários + pedregulhos
         const parts: [number, number, number, number][] = [
           [0, 0, 2.5, 1.35],
@@ -183,10 +190,42 @@ export class DepositSystem {
           geos.push(g.applyMatrix4(m));
           dep.blockers.push({ x: px, z: pz, r: size * 0.95 });
         });
+        if (d.kind === 'aeralite') {
+          // afloramento maior encaixado na encosta: lajes inclinadas e blocos caídos
+          const extra: [number, number, number, number][] = [[-3.2, 0.4, 2.1, 1.25], [3.0, 2.2, 1.8, 0.9], [-0.6, 3.1, 1.6, 1.1], [1.2, -3.4, 1.2, 0.7], [-3.6, -2.6, 0.9, 0.6]];
+          extra.forEach(([ox, oz, size, hk], k) => {
+            const g = rockGeometry(d.seed * 10 + 20 + k, size > 1 ? 4 : 3);
+            const px = d.x + ox, pz = d.z + oz;
+            const m = new THREE.Matrix4().compose(
+              new THREE.Vector3(ox, world.heightAt(px, pz) + size * 0.18 - y, oz),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.gauss() * 0.15, rng.next() * 6.28, rng.gauss() * 0.15)),
+              new THREE.Vector3(size, size * hk, size * rng.range(0.85, 1.1)),
+            );
+            geos.push(g.applyMatrix4(m));
+            dep.blockers.push({ x: px, z: pz, r: size * 0.95 });
+          });
+        }
         const rocks = new THREE.Mesh(mergeGeometries(geos)!, mat);
         rocks.position.copy(dep.center);
         rocks.castShadow = rocks.receiveShadow = true;
         dep.addPiece(rocks);
+        if (d.kind === 'aeralite') {
+          // drusas de cristais prateados nas fendas (prismas com terminação piramidal)
+          const cg: THREE.BufferGeometry[] = [];
+          const spots: [number, number, number][] = [[0.6, 0.9, 1.0], [-1.2, 1.0, 0.8], [1.6, 0.5, 0.7], [-0.3, 1.7, 0.6], [2.2, -0.4, 0.55], [-2.6, 0.2, 0.6], [0.4, -1.5, 0.5], [-1.0, 2.6, 0.5]];
+          spots.forEach(([ox, oz, sc], k) => {
+            const hx = d.x + ox, hz = d.z + oz;
+            let top = world.heightAt(hx, hz) - y;
+            // assenta sobre a rocha: sobe até a superfície aproximada dos blocos
+            for (const p of parts) if (Math.hypot(ox - p[0], oz - p[1]) < p[2]) top = Math.max(top, world.heightAt(d.x + p[0], d.z + p[1]) - y + p[2] * p[3] * 0.55);
+            cg.push(crystalCluster(d.seed * 31 + k, sc, new THREE.Vector3(ox, top, oz)));
+          });
+          const cm = new THREE.Mesh(mergeGeometries(cg)!, crystalMat);
+          cm.position.copy(dep.center);
+          cm.castShadow = true;
+          cm.receiveShadow = true;
+          dep.addPiece(cm);
+        }
         // locais de trabalho ao redor do bloco principal
         for (let k = 0; k < 4; k++) {
           const a = (k / 4) * Math.PI * 2 + 2.2;
@@ -199,7 +238,51 @@ export class DepositSystem {
       }
       this.deposits.push(dep);
       this.group.add(dep.group);
-      world.addResource({ kind: d.kind, variant: d.kind, x: d.x, y, z: d.z, radius: d.kind === 'clay' ? 5 : 3, amount: dep.amount });
+      world.addResource({ kind: d.kind, variant: d.kind, x: d.x, y, z: d.z, radius: d.kind === 'clay' ? 5 : d.kind === 'aeralite' ? 5 : 3, amount: dep.amount });
     }
   }
+}
+
+/** Material dos cristais de Aeralita: prata fosca com reflexo esverdeado discreto (sem brilho mágico). */
+function aeraliteCrystalMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xc4d2c8, roughness: 0.22, metalness: 0.78, vertexColors: true, envMapIntensity: 1.2 });
+  patchMaterial(m, {});
+  return m;
+}
+
+/**
+ * Drusa de cristais: prismas hexagonais irregulares com terminação piramidal, inclinados a partir de
+ * uma base comum (como quartzo em fenda), com tom por vértice (base mais escura e esverdeada).
+ */
+export function crystalCluster(seed: number, scale: number, at: THREE.Vector3): THREE.BufferGeometry {
+  const rng = new RNG(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const n = 4 + Math.floor(rng.next() * 5);
+  for (let i = 0; i < n; i++) {
+    const len = scale * rng.range(0.35, 1.0) * (i === 0 ? 1.3 : 1);
+    const r = len * rng.range(0.12, 0.2);
+    const g = new THREE.CylinderGeometry(r * 0.95, r, len, 6, 1, false);
+    // terminação piramidal
+    const tip = new THREE.ConeGeometry(r * 0.95, r * 2.2, 6, 1, false).translate(0, len / 2 + r * 1.1, 0);
+    let one = mergeGeometries([g.toNonIndexed(), tip.toNonIndexed()])!;
+    one.translate(0, len / 2, 0);
+    // irregularidade das faces
+    const pa = one.getAttribute('position') as THREE.BufferAttribute;
+    for (let v = 0; v < pa.count; v++) pa.setX(v, pa.getX(v) * (1 + (rng.next() - 0.5) * 0.12));
+    const tilt = new THREE.Euler(rng.gauss() * 0.45, rng.next() * 6.28, rng.gauss() * 0.45);
+    one.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(tilt));
+    one.translate(at.x + rng.gauss() * scale * 0.12, at.y - 0.06, at.z + rng.gauss() * scale * 0.12);
+    // cor por vértice: base escura esverdeada, ponta prateada clara
+    const col = new Float32Array(pa.count * 3);
+    for (let v = 0; v < pa.count; v++) {
+      const t = Math.min(1, Math.max(0, (pa.getY(v) - at.y) / (len + r * 2)));
+      const c = new THREE.Color().setRGB(0.55 + 0.4 * t, 0.66 + 0.3 * t, 0.58 + 0.34 * t);
+      col.set([c.r, c.g, c.b], v * 3);
+    }
+    one.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    one = one.toNonIndexed();
+    one.computeVertexNormals();
+    parts.push(one);
+  }
+  return mergeGeometries(parts)!;
 }

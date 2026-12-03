@@ -14,16 +14,17 @@ import { patchMaterial } from '../render/Materials';
 export class GroundItems {
   readonly group = new THREE.Group();
   private geo = [lumpGeometry(1), lumpGeometry(2), lumpGeometry(3)];
-  readonly mats: Record<'gold' | 'iron' | 'clay', THREE.MeshStandardMaterial>;
+  readonly mats: Record<'gold' | 'iron' | 'clay' | 'aeralite', THREE.MeshStandardMaterial>;
   constructor() {
     const mk = (o: THREE.MeshStandardMaterialParameters) => patchMaterial(new THREE.MeshStandardMaterial(o), {}) as THREE.MeshStandardMaterial;
     this.mats = {
       gold: mk({ color: 0x9a8a62, roughness: 0.55, metalness: 0.4, emissive: 0x2a1e05, emissiveIntensity: 0.25 }),
       iron: mk({ color: 0x5c463a, roughness: 0.75, metalness: 0.25 }),
       clay: mk({ color: 0x83563a, roughness: 0.6 }),
+      aeralite: mk({ color: 0xa9b8ae, roughness: 0.3, metalness: 0.7 }),
     };
   }
-  lump(kind: 'gold' | 'iron' | 'clay', scale = 1): THREE.Mesh {
+  lump(kind: 'gold' | 'iron' | 'clay' | 'aeralite', scale = 1): THREE.Mesh {
     const m = new THREE.Mesh(this.geo[Math.floor(Math.random() * 3)], this.mats[kind]);
     m.scale.setScalar(scale * (0.8 + Math.random() * 0.5));
     m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
@@ -103,11 +104,13 @@ export class WorkContext {
     return f;
   }
 
-  findDeposit(kind: 'gold' | 'iron' | 'clay', from: THREE.Vector3): Deposit | null {
+  /** quem usa este contexto: o reino só procura minas próprias; a tribo, as do seu território */
+  owner: 'kingdom' | 'tribe' = 'kingdom';
+  findDeposit(kind: 'gold' | 'iron' | 'clay' | 'aeralite', from: THREE.Vector3): Deposit | null {
     let best: Deposit | null = null;
     let bd = 1e9;
     for (const d of this.deposits.deposits) {
-      if (d.kind !== kind || d.depleted || !d.freeSlot()) continue;
+      if (d.kind !== kind || d.depleted || !d.freeSlot() || d.owner !== this.owner || d.hidden) continue;
       const dist = d.center.distanceTo(from) + d.center.distanceTo(this.castle.yardCenter) * 0.5;
       if (dist < bd) {
         bd = dist;

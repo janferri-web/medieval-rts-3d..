@@ -4,20 +4,22 @@ import { BALANCE } from '../config/balance';
  * Recursos físicos do reino (contabilizados somente após a entrega física).
  * O caixa monetário (`coins`) é separado do ouro extraído (`gold`, mercadoria exportável).
  */
-export type ResourceType = 'wood' | 'iron' | 'clay' | 'gold' | 'potato' | 'quinoa' | 'barley' | 'fava' | 'wool' | 'milk' | 'manure';
-export const RESOURCE_TYPES: ResourceType[] = ['wood', 'iron', 'clay', 'gold', 'potato', 'quinoa', 'barley', 'fava', 'milk', 'wool', 'manure'];
+export type ResourceType = 'wood' | 'iron' | 'clay' | 'gold' | 'potato' | 'quinoa' | 'barley' | 'fava' | 'wool' | 'milk' | 'manure' | 'aeralite';
+export const RESOURCE_TYPES: ResourceType[] = ['wood', 'iron', 'clay', 'gold', 'potato', 'quinoa', 'barley', 'fava', 'milk', 'wool', 'manure', 'aeralite'];
 export const CROP_RESOURCES: ResourceType[] = ['potato', 'quinoa', 'barley', 'fava'];
 /** alimentos da população (cultivos + leite) */
 export const FOOD_RESOURCES: ResourceType[] = ['potato', 'quinoa', 'barley', 'fava', 'milk'];
 /** mercadorias negociáveis no Porto e no Mercado (o esterco é só para adubação) */
-export const TRADE_TYPES: ResourceType[] = RESOURCE_TYPES.filter((r) => r !== 'manure');
+export const TRADE_TYPES: ResourceType[] = RESOURCE_TYPES.filter((r) => r !== 'manure' && r !== 'aeralite');
+/** recursos especiais: nunca infinitos no modo de teste (a missão exige extraí-los) */
+export const SPECIAL_RESOURCES: ResourceType[] = ['aeralite'];
 export const RES_NAMES: Record<ResourceType, string> = {
-  wood: 'Madeira', iron: 'Ferro', clay: 'Argila', gold: 'Ouro bruto', potato: 'Batata', quinoa: 'Quinoa', barley: 'Cevada', fava: 'Fava', wool: 'Lã', milk: 'Leite', manure: 'Esterco',
+  wood: 'Madeira', iron: 'Ferro', clay: 'Argila', gold: 'Ouro bruto', potato: 'Batata', quinoa: 'Quinoa', barley: 'Cevada', fava: 'Fava', wool: 'Lã', milk: 'Leite', manure: 'Esterco', aeralite: 'Aeralita',
 };
 export const isFood = (r: ResourceType) => FOOD_RESOURCES.includes(r);
 
 export type Cost = Partial<Record<ResourceType | 'coins', number>>;
-export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 0, clay: 0, gold: 0, potato: 0, quinoa: 0, barley: 0, fava: 0, wool: 0, milk: 0, manure: 0 });
+export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 0, clay: 0, gold: 0, potato: 0, quinoa: 0, barley: 0, fava: 0, wool: 0, milk: 0, manure: 0, aeralite: 0 });
 
 /**
  * Economia do reino:
@@ -36,7 +38,7 @@ export class Economy {
   readonly inTransit = emptyStock();
   coins = 0;
   /** fração de cada recurso destinada à exportação (o resto fica para consumo interno) */
-  readonly exportShare: Record<ResourceType, number> = { wood: 0, iron: 0, clay: 0, gold: 0.5, potato: 0, quinoa: 0.2, barley: 0, fava: 0, wool: 0.6, milk: 0, manure: 0 };
+  readonly exportShare: Record<ResourceType, number> = { wood: 0, iron: 0, clay: 0, gold: 0.5, potato: 0, quinoa: 0.2, barley: 0, fava: 0, wool: 0.6, milk: 0, manure: 0, aeralite: 0 };
   /** o armazém atual é o próprio Porto (antes do Salão Real): exportação vai direto ao armazém do Porto */
   storeIsPort = true;
   private listeners: (() => void)[] = [];

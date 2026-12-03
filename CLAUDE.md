@@ -82,6 +82,13 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - Modo de teste (`?teste`): aldeia de demonstração completa (`KingdomController.showcase`): todos os edifícios, moradores trabalhando, lavouras, tropas, cavalaria e frota.
 - Interface: barra superior compacta com ícones SVG próprios (`ui/Icons`, nunca emojis), bolhas de ação contextuais, painéis com abas (`ui/KingdomUI`), miniaturas renderizadas dos próprios modelos 3D (`ui/Thumbs`); menus só aparecem ao selecionar algo.
 
+## Arco 1 — Os Senhores da Tempestade (diretrizes permanentes)
+- Código em `src/storm/`: `StormArc` (controlador da narrativa, falas exatas em `L`, marcadores, rastreador, incursões, recompensas, forja dos Ventos, treino do raio, atalhos `skip()`), `Tribe`/`TribeVillage`/`BarbarianModels` (aldeia de Tharok, 15 trabalhadores, 14 guerreiros, economia e comportamento territorial), `StormBlade` + `StormFX` (Lâmina da Tempestade: arcos elétricos no referencial da lâmina, rastro, impacto, atordoamento; largura mínima em pixels para leitura de longe), `Wolves`/`WolfModel` (alcateia que guarda a mina de Aeralita), `StormConfig` (todo o balanceamento do arco).
+- Diplomacia (`Diplomacy.tribe`: neutral/war/allied; facção `wild` hostil a todos). A guerra começa quando tropas do reino entram no núcleo da aldeia ou atacam a tribo. Sem equipamento dos Ventos, o aço comum faz 50% contra lâminas acesas e as tropas debandam após perder 40%.
+- Conselheiros (`ui/Advisors`): avisos com retrato que não bloqueiam (8–12 s, fila, fechar), histórico na aba Conselho do Salão Real, conselhos espontâneos baseados em dados com intervalo mínimo. `Tracker` mostra o objetivo atual.
+- Pesquisas do arco (`stormSecret`, `windMetallurgy`, `stormScroll`) só aparecem quando desbloqueadas. Equipamentos dos Ventos no Ferreiro (aba Ventos), Lâmina e guerreiros bárbaros no Quartel (aba Tempestade); botão do raio na barra das tropas.
+- Nada de missões obrigatórias: o arco avança por descoberta. Modo `?teste`: painel "Arco 1" com câmera nos locais e atalhos de etapa; `__game.storm`.
+
 ## Stack e comandos
 - Three.js (WebGL2) + TypeScript (strict) + Vite. Capacitor configurado em `capacitor.config.ts` (webDir `dist`).
 - `npm run dev` — servidor de desenvolvimento (acessível na rede local, `--host`).

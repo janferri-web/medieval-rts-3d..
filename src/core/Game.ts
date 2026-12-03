@@ -39,6 +39,7 @@ import { ShepherdRole } from '../animals/Shepherd';
 import { StoreRef } from '../buildings/Store';
 import { KingdomController } from '../game/KingdomController';
 import { SaveSystem } from '../game/Save';
+import { StormArc } from '../storm/StormArc';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -79,6 +80,8 @@ export class Game {
   /** jogo do reino (etapa 5): economia, edifícios, interface */
   kc!: KingdomController;
   saves!: SaveSystem;
+  /** arco 1: Os Senhores da Tempestade (tribo, raio, lobos, conselheiros) */
+  storm!: StormArc;
   get economy() {
     return this.kc.economy;
   }
@@ -180,6 +183,8 @@ export class Game {
     // etapa 5: o jogo começa só com o Porto, oito trabalhadores e o cargueiro
     this.kc = new KingdomController(this);
     this.kc.start();
+    this.storm = new StormArc(this);
+    this.kc.afterStorm();
     this.saves = new SaveSystem(this);
     // passos na água rasa (desembarque, riachos, bofedales): respingos e ondas circulares
     Unit.onWade = (u, d) => {
@@ -451,6 +456,7 @@ export class Game {
       this.updateHerds(sdt, cam);
       this.combat.update(sdt);
       this.kc.update(sdt);
+      this.storm.update(sdt);
       this.sfx.listener.x = this.rts.target.x;
       this.sfx.listener.z = this.rts.target.z;
       this.sfx.listener.dist = this.rts.distance;
@@ -458,6 +464,7 @@ export class Game {
       this.units.update(dt, cam);
       this.work.update(dt);
       this.fx.update(dt);
+      this.storm.frame(dt);
       this.kc.frame();
     }
     const d = this.rts.distance;
@@ -489,6 +496,7 @@ export class Game {
       this.updateHerds(dt, this.rts.camera);
       this.combat.update(dt);
       this.kc.update(dt);
+      this.storm.update(dt);
       this.units.update(dt, this.rts.camera);
       this.work.update(dt);
       this.fx.update(dt);

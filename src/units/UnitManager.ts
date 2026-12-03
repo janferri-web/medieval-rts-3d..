@@ -44,6 +44,17 @@ export class UnitManager {
 
   tints(v: CharacterVariant, faction: FactionId = 'kingdom') {
     const r = this.rng;
+    if (faction === 'barbarians' || v.startsWith('barb') || v === 'tharok') {
+      // tribo: lã crua, peles variadas, cabelos do loiro ao negro
+      const k = r.range(0.9, 1.05);
+      const hair = ['#ffffff', '#e8c9a0', '#b07850', '#6a4a35', '#3a3030', '#c9b8a6', '#9a6a40'];
+      return {
+        skin: new THREE.Color(k, k * r.range(0.96, 1.0), k * r.range(0.93, 1.0)),
+        hair: new THREE.Color(r.pick(hair)),
+        primary: new THREE.Color(r.pick(['#a39278', '#8c826e', '#9a8466', '#7d7466', '#a08c6c', '#6f6a5c'])),
+        secondary: new THREE.Color(r.pick(['#ffffff', '#c8b8a4', '#9a8a78', '#e0d6c8', '#7a6a5a', '#b8a898'])),
+      };
+    }
     const skinK = r.range(0.92, 1.06);
     const hairs = ['#ffffff', '#c9b8a6', '#8a7a70', '#f0d8b0', '#6f5a4a'];
     const worker = ['#b9a98a', '#9aa08a', '#a9967a', '#8f9aa1', '#a68e78', '#b5ab90', '#8d8a6e'];
@@ -71,8 +82,21 @@ export class UnitManager {
     return w;
   }
 
-  spawnSoldier(kind: SoldierKind, x: number, z: number, name: string, faction: FactionId = 'kingdom'): Soldier {
-    const av = new Avatar(this.assets, kind, this.tints(kind, faction), this.eq);
+  /** trabalhador com contexto de trabalho próprio (a tribo tem o seu armazém e as suas minas) */
+  spawnWorkerIn(v: CharacterVariant, x: number, z: number, name: string, ctx: WorkContext, faction: FactionId): Worker {
+    const av = new Avatar(this.assets, v, this.tints(v, faction), this.eq);
+    const w = new Worker(av, this.nav, this.world, ctx);
+    w.name = name;
+    w.faction = faction;
+    w.place(x, z, Math.PI);
+    this.group.add(av.root);
+    this.units.push(w);
+    return w;
+  }
+
+  spawnSoldier(kind: SoldierKind, x: number, z: number, name: string, faction: FactionId = 'kingdom', variant?: CharacterVariant): Soldier {
+    const v = variant ?? kind;
+    const av = new Avatar(this.assets, v, this.tints(v, faction), this.eq);
     const s = new Soldier(kind, av, this.nav, this.world);
     s.name = name;
     s.faction = faction;

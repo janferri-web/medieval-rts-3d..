@@ -95,7 +95,7 @@ export interface Look {
   skin: RGB;
   hair: RGB;
   beard: 'none' | 'stubble' | 'short' | 'full';
-  hairStyle: 'short' | 'cropped' | 'covered' | 'bun';
+  hairStyle: 'short' | 'cropped' | 'covered' | 'bun' | 'long';
   eyebrow: number; // espessura
   female: boolean;
 }
@@ -614,6 +614,361 @@ export function archer(look: Look): Outfit {
         const q = quilted(s, jack, 3, 0, 0.04);
         if (v > 0.92) q.c = mul(q.c, 0.8);
         return q;
+      },
+    },
+  };
+}
+
+// ====================================================================== arco 1: tribo de Tharok e conselheiros
+/** pelagem: fios grossos caindo para baixo, tufos e pontas mais claras (pele de lobo/urso) */
+export function fur(s: Sample, base: RGB, cls: number, off: number, coarse = 1): Surf {
+  const [x, y, z] = s.p;
+  const az = Math.atan2(x, z);
+  const strands = vnoise(az * 90 * coarse, y * 14, z * 3, 7) * 0.55 + vnoise(az * 260 * coarse, y * 40, 1, 8) * 0.45;
+  const tuft = fbm3(x * 22 * coarse, y * 12, z * 22 * coarse, 3, 17);
+  const tip = sm(0.55, 0.9, strands) * 0.35;
+  const c = mix(mul(base, 0.55 + 0.6 * tuft), mul(base, 1.45), tip);
+  return { c, rough: 0.97, metal: 0, cls, h: 0.25 + 0.7 * strands, off: off * (0.7 + 0.6 * tuft) };
+}
+/** pintura de guerra/tatuagem em faixas (anil) */
+function woad(s: Sample, k: number): number {
+  const [x, y, z] = s.p;
+  const band = Math.abs(Math.sin(y * 95 + Math.atan2(x, z) * 2.0));
+  const knot = fbm3(x * 60, y * 60, z * 60, 2, 31);
+  return sm(0.88, 0.97, band) * sm(0.35, 0.55, knot) * k;
+}
+/** ferro batido escuro (lamelas, placas rebitadas) */
+function ironPlate(s: Sample, off: number, polish = 0.4): Surf {
+  const n = fbm3(s.p[0] * 30, s.p[1] * 30, s.p[2] * 30, 3, 41);
+  const rust = sm(0.6, 0.82, fbm3(s.p[0] * 9, s.p[1] * 9, s.p[2] * 9, 3, 43));
+  const base: RGB = mix([0.4, 0.4, 0.41], [0.33, 0.24, 0.17], rust * 0.5);
+  return { c: mul(base, 0.75 + 0.4 * n), rough: lerp(0.55, 0.3, polish) + rust * 0.2, metal: 0.92 - rust * 0.4, cls: 4, h: 0.5 + (n - 0.5) * 0.3, off };
+}
+/** lamelas de ferro amarradas em fileiras (peitoral bárbaro) */
+function lamellar(s: Sample, off: number): Surf {
+  const rowH = 0.032, colW = 0.024;
+  const [x, y, z] = s.p;
+  const row = Math.floor(y / rowH);
+  const u = (Math.atan2(x, z) * 0.16) / colW + (row % 2) * 0.5;
+  const fu = u - Math.floor(u), fv = y / rowH - row;
+  const edge = Math.min(fu, 1 - fu) * 2;
+  const p = ironPlate(s, off);
+  // borda de cada lâmina mais escura e o cordão de couro entre as fileiras
+  if (fv < 0.12) return leather(s, hex('#3a2a1c'), off * 0.9);
+  p.c = mul(p.c, 0.55 + 0.5 * sm(0.0, 0.25, edge));
+  p.h = 0.3 + 0.6 * sm(0.0, 0.3, edge) * (1 - fv * 0.4);
+  if (fv > 0.78 && Math.abs(fu - 0.5) < 0.08) p.c = mul(p.c, 0.5); // rebite
+  return p;
+}
+/** cabelo comprido caindo sobre a nuca e os ombros (costas) */
+function longHairBack(s: Sample, lm: Landmarks, look: Look): number {
+  if (look.hairStyle !== 'long') return 0;
+  const [x, y, z] = s.p;
+  if (z > lm.headCenter[2] - 0.025) return 0;
+  const w = 0.085 + 0.02 * Math.sin(y * 40);
+  const bottom = lm.shoulderY - 0.13 + Math.abs(x) * 0.6;
+  return sm(w + 0.01, w - 0.01, Math.abs(x)) * sm(bottom - 0.01, bottom + 0.02, y) * (y < lm.neckY + 0.06 ? 1 : 0);
+}
+
+export interface BarbOpts {
+  /** 0 couro com placas, 1 lamelas de ferro, 2 malha velha */
+  armor: 0 | 1 | 2;
+  fur: RGB;
+  leather: RGB;
+  /** braços nus com pintura de guerra */
+  bareArms: boolean;
+}
+
+/** Guerreiro da tribo: manto de peles nos ombros, gibão de couro com ferro, braços pintados, saiote de couro, perneiras cruzadas. */
+export function barbarianWarrior(look: Look, o: BarbOpts): Outfit {
+  const wool: RGB = [0.8, 0.78, 0.74];
+  return {
+    name: 'barbarianWarrior',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return headAndHands(s, lm, look, 0);
+      // botas de couro com perneiras de pele amarradas com tiras cruzadas
+      const bt = boots(s, lm, 0.1, hex('#3a2a1e'));
+      if (bt) return bt;
+      if (legW(s) > 0.5 && s.p[1] < lm.kneeY + 0.02) {
+        const f = fur(s, o.fur, 3, 0.014, 1.4);
+        const ang = Math.atan2(s.p[0] - Math.sign(s.p[0]) * 0.09, s.p[2]);
+        const strap = Math.abs(Math.sin(s.p[1] * 38 + ang * 1.0)) > 0.93 || Math.abs(Math.sin(s.p[1] * 38 - ang * 1.0)) > 0.93;
+        if (strap) return leather(s, mul(o.leather, 0.7), 0.017);
+        return f;
+      }
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      const lh = longHairBack(s, lm, look);
+      if (lh > 0.5) return hairSurface(s, lm, look, 0.02);
+      // manto de pele sobre os ombros (gola volumosa)
+      const mantle = s.p[1] > lm.shoulderY - 0.1 - (s.p[2] < 0 ? 0.08 : 0) && (torsoW(s) + armW(s) * (armT(s, lm) < 0.22 ? 1 : 0) + segw(s, 'neck') * (s.p[1] < lm.neckY + 0.02 ? 1 : 0)) > 0.4;
+      if (mantle && headNeck < 0.8) return fur(s, o.fur, 3, 0.04 + 0.012 * Math.sin(Math.atan2(s.p[0], s.p[2]) * 9));
+      if (headNeck > 0.5) {
+        const hs = headAndHands(s, lm, look, look.hairStyle === 'long' ? 0.012 : 0.006);
+        const wd = woad(s, 0.0);
+        void wd;
+        return hs;
+      }
+      const bl = belt(s, lm, lm.waistY - 0.025, 0.034, mul(o.leather, 0.8));
+      if (bl) return bl;
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        // braçadeiras de couro com tachas no antebraço
+        if (t > 0.62 && t < 0.92) {
+          const b = leather(s, o.leather, 0.014);
+          const stud = vnoise(s.p[0] * 300, s.p[1] * 300, s.p[2] * 300, 12) > 0.82;
+          return stud ? ironPlate(s, 0.017) : b;
+        }
+        if (o.bareArms || t > 0.92) {
+          const sk = headAndHands(s, lm, look, 0);
+          const w = woad(s, 0.85);
+          if (w > 0) sk.c = mix(sk.c, [0.17, 0.24, 0.36], w * 0.7);
+          // argola de ferro no braço
+          if (Math.abs(t - 0.35) < 0.02) return ironPlate(s, 0.008, 0.6);
+          return sk;
+        }
+        return cloth(s, wool, 2, 0.008, { wear: 0.6 });
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        if (o.armor === 1 && s.p[1] > lm.waistY && s.p[1] < lm.shoulderY - 0.05) return lamellar(s, 0.026);
+        if (o.armor === 2) return mail(s, 0.022);
+        const j = leather(s, o.leather, 0.022, 4);
+        // placas de ferro rebitadas no peito
+        if (s.p[2] > 0 && s.p[1] > lm.chestY - 0.07 && s.p[1] < lm.chestY + 0.08 && Math.abs(s.p[0]) < 0.12) {
+          const pl = ironPlate(s, 0.028);
+          const rv = Math.abs(Math.abs(s.p[0]) - 0.11) < 0.008 || Math.abs(s.p[1] - (lm.chestY - 0.065)) < 0.006;
+          if (rv) pl.c = mul(pl.c, 0.6);
+          return pl;
+        }
+        // costuras de couro
+        if (Math.abs(Math.sin(s.p[1] * 55)) > 0.97) j.c = mul(j.c, 0.7);
+        return j;
+      }
+      if (s.p[1] > lm.crotchY) return leather(s, o.leather, 0.02, 4);
+      return cloth(s, wool, 2, 0.008, { wear: 0.65 });
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.03,
+      bottomY: (lm) => lm.kneeY + 0.06,
+      flare: 0.09,
+      clearance: 0.034,
+      slit: 0.75,
+      surface: (u, v, s) => {
+        // saiote em tiras de couro (pteruges) com borda de pele
+        const strip = Math.abs(Math.sin(u * Math.PI * 22)) < 0.12;
+        if (v > 0.9) return fur(s, o.fur, 3, 0);
+        const l = leather(s, o.leather, 0, 4);
+        if (strip) l.c = mul(l.c, 0.45);
+        return l;
+      },
+    },
+  };
+}
+
+/** Tharok: armadura de lamelas e malha, ombreiras de ferro, grande manto de pele de urso, cabelo longo e barba trançada. */
+export function tharok(look: Look): Outfit {
+  const furC = hex('#4a3a2c');
+  const lea = hex('#3d2b1e');
+  return {
+    name: 'tharok',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return leather(s, mul(lea, 0.8), 0.005);
+      const bt = boots(s, lm, 0.36, hex('#2e2219'));
+      if (bt) {
+        // grevas de ferro na frente da canela
+        if (s.p[2] > 0.02 && s.p[1] > lm.ankleY + 0.05) return ironPlate(s, 0.022, 0.5);
+        return bt;
+      }
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      const lh = longHairBack(s, lm, look);
+      if (lh > 0.5) return hairSurface(s, lm, look, 0.024);
+      // manto de pele: ombros e costas inteiras
+      const back = s.p[2] < -0.03 && torsoW(s) > 0.4;
+      const mantle = (s.p[1] > lm.shoulderY - 0.11 && (torsoW(s) > 0.4 || (armW(s) > 0.4 && armT(s, lm) < 0.25))) || (segw(s, 'neck') > 0.4 && s.p[1] < lm.neckY + 0.025);
+      if ((mantle || back) && headNeck < 0.8) return fur(s, furC, 4, 0.05 + (back ? 0.01 : 0.02) * Math.sin(Math.atan2(s.p[0], s.p[2]) * 7), 0.8);
+      if (headNeck > 0.5) {
+        const hs = headAndHands(s, lm, look, 0.013);
+        // cicatriz sobre o olho esquerdo
+        const [x, y] = s.p;
+        const sc = Math.abs(x - lm.eyeL[0] - (y - lm.eyeL[1]) * 0.35);
+        if (sc < 0.0025 && Math.abs(y - lm.eyeL[1]) < 0.035 && s.p[2] > lm.headCenter[2]) hs.c = mix(hs.c, [0.62, 0.4, 0.36], 0.7);
+        return hs;
+      }
+      const bl = belt(s, lm, lm.waistY - 0.025, 0.04, lea);
+      if (bl) return bl;
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t < 0.3) return ironPlate(s, 0.035, 0.55); // ombreiras
+        if (t > 0.6) {
+          // braçais de ferro com bordas de couro
+          const p = ironPlate(s, 0.016, 0.55);
+          if (t < 0.64 || t > 0.9) return leather(s, lea, 0.017);
+          return p;
+        }
+        return mail(s, 0.018);
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        if (s.p[1] > lm.waistY - 0.02 && s.p[1] < lm.shoulderY - 0.06) return lamellar(s, 0.03);
+        return mail(s, 0.024);
+      }
+      if (s.p[1] > lm.crotchY) return mail(s, 0.024);
+      return cloth(s, [0.35, 0.32, 0.3], 4, 0.008);
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.03,
+      bottomY: (lm) => lm.kneeY - 0.02,
+      flare: 0.12,
+      clearance: 0.04,
+      slit: 0.8,
+      surface: (u, v, s) => {
+        // atrás: o manto de pele desce; na frente, malha com aba de couro
+        const fu = Math.min(u, 1 - u);
+        if (Math.abs(u - 0.5) < 0.22) return fur(s, furC, 4, 0, 0.8);
+        if (fu < 0.1) return leather(s, lea, 0, 4);
+        if (v > 0.9) return leather(s, lea, 0, 4);
+        return mail(s, 0);
+      },
+    },
+  };
+}
+
+/** Trabalhador(a) da tribo: túnica de lã crua, colete de pele, perneiras e cabelo longo. */
+export function barbarianWorker(look: Look, furC: RGB): Outfit {
+  const wool: RGB = [0.78, 0.76, 0.72];
+  const base = look.female ? workerFemale(look) : workerMale(look);
+  return {
+    name: 'barbarianWorker',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return headAndHands(s, lm, look, 0);
+      const lh = longHairBack(s, lm, look);
+      if (lh > 0.5) return hairSurface(s, lm, look, 0.018);
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      if (headNeck > 0.5 && necklineCover(s, lm, 0.06, 0.05) < 0.5) return headAndHands(s, lm, look, look.hairStyle === 'long' ? 0.011 : 0.006);
+      // colete de pele sem mangas
+      if (torsoW(s) > 0.5 && s.p[1] > lm.waistY - 0.02 && s.p[1] < lm.shoulderY + 0.02 && Math.abs(s.p[0]) > 0.03) return fur(s, furC, 3, 0.026, 1.2);
+      if (legW(s) > 0.5 && s.p[1] < lm.kneeY && s.p[1] > lm.ankleY + 0.04) {
+        const l = leather(s, hex('#6b5038'), 0.012);
+        if (Math.abs(Math.sin(s.p[1] * 60)) > 0.9) l.c = mul(l.c, 0.6);
+        return l;
+      }
+      const r = base.surface(s, lm);
+      // tecidos sem tingir (lã crua)
+      if (r.cls === 2) r.c = mul(r.c, wool[0] / 0.78);
+      return r;
+    },
+    skirt: base.skirt,
+  };
+}
+
+/** Aldren, Conselheiro Real: túnica longa de erudito com gola de pele, corrente de ofício, cabelo grisalho. */
+export function aldren(look: Look): Outfit {
+  const robe: RGB = [0.8, 0.8, 0.8];
+  const gold = hex('#b8943f');
+  return {
+    name: 'aldren',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return headAndHands(s, lm, look, 0);
+      const bt = boots(s, lm, 0.06, hex('#3a2a1e'));
+      if (bt) return bt;
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      if (headNeck > 0.5 && s.p[1] > lm.neckY + 0.01) return headAndHands(s, lm, look, 0.006);
+      // gola de pele clara (arminho) e corrente de ouro
+      if (s.p[1] > lm.shoulderY - 0.06 && (torsoW(s) + segw(s, 'neck')) > 0.4) return fur(s, hex('#d9d2c4'), 4, 0.03, 1.6);
+      const [x, y, z] = s.p;
+      if (z > 0 && torsoW(s) > 0.5) {
+        const chainY = lm.chestY + 0.06 - (1 - Math.min(1, Math.abs(x) / 0.12)) * 0.08;
+        if (Math.abs(y - chainY) < 0.007 && Math.abs(x) < 0.12) return { c: mul(gold, 0.95 + 0.2 * Math.sin(x * 400)), rough: 0.3, metal: 0.95, cls: 4, h: 0.8, off: 0.03 };
+        if (Math.hypot(x, y - (lm.chestY - 0.03)) < 0.022) return { c: mul(gold, 1.05), rough: 0.25, metal: 0.95, cls: 4, h: 0.9, off: 0.034 };
+      }
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t > 0.88) return headAndHands(s, lm, look, 0);
+        const c = cloth(s, robe, 2, 0.014, { wear: 0.25 });
+        if (t > 0.8) return { ...c, c: mul(gold, 0.75), cls: 4, off: 0.018 };
+        return c;
+      }
+      const c = cloth(s, robe, 2, 0.016, { wear: 0.25 });
+      if (Math.abs(x) < 0.012 && z > 0) return { ...c, c: mul(gold, 0.7), cls: 4 };
+      return c;
+    },
+    skirt: {
+      topY: (lm) => lm.waistY + 0.02,
+      bottomY: (lm) => lm.ankleY + 0.015,
+      flare: 0.14,
+      clearance: 0.02,
+      surface: (u, v, s) => {
+        const c = cloth(s, robe, 2, 0, { wear: 0.25 });
+        if (v > 0.95 || Math.min(u, 1 - u) < 0.012) return { ...c, c: mul(gold, 0.72), cls: 4 };
+        return c;
+      },
+    },
+  };
+}
+
+/** Valerius, General Real: couraça polida sobre malha, sobreveste do reino, manto nos ombros, cabelo curto grisalho. */
+export function valerius(look: Look): Outfit {
+  const surcoat: RGB = [0.85, 0.85, 0.85];
+  const cape: RGB = hex('#6e1f1b');
+  const gold = hex('#b8943f');
+  return {
+    name: 'valerius',
+    look,
+    extras: {},
+    surface(s, lm) {
+      if (segw(s, 'hand') > 0.5) return leather(s, hex('#3b2a1e'), 0.004);
+      const bt = boots(s, lm, 0.34, hex('#2e2219'));
+      if (bt) return bt;
+      const headNeck = segw(s, 'head') + segw(s, 'neck');
+      if (headNeck > 0.5 && s.p[1] > lm.neckY) {
+        const hs = headAndHands(s, lm, look, 0.004);
+        const [x, y] = s.p;
+        // cicatriz no queixo
+        if (Math.abs(x + 0.02 - (y - lm.chinY) * 0.5) < 0.0022 && y < lm.mouth[1] - 0.012 && y > lm.chinY - 0.01 && s.p[2] > lm.headCenter[2]) hs.c = mix(hs.c, [0.65, 0.42, 0.38], 0.6);
+        return hs;
+      }
+      // manto vermelho nas costas e ombros
+      if (s.p[2] < -0.04 && torsoW(s) > 0.4 && s.p[1] > lm.waistY - 0.1) return cloth(s, cape, 4, 0.03, { wear: 0.2 });
+      if (armW(s) > 0.5) {
+        const t = armT(s, lm);
+        if (t < 0.3) return { ...ironPlate(s, 0.03, 0.85), c: [0.62, 0.63, 0.65] }; // ombreiras polidas
+        if (t > 0.6) return { ...ironPlate(s, 0.016, 0.85), c: [0.58, 0.59, 0.61] };
+        return mail(s, 0.016);
+      }
+      if (torsoW(s) > 0.5 && s.p[1] > lm.crotchY) {
+        // couraça polida com nervura central e debrum dourado
+        if (s.p[1] > lm.waistY && s.p[1] < lm.shoulderY - 0.04 && s.p[2] > -0.02) {
+          const p = ironPlate(s, 0.03, 0.9);
+          p.c = [0.6, 0.61, 0.63];
+          if (Math.abs(s.p[0]) < 0.006) p.c = mul(p.c, 1.2);
+          if (Math.abs(s.p[1] - (lm.shoulderY - 0.05)) < 0.008) return { ...p, c: mul(gold, 0.9), metal: 0.95 };
+          return p;
+        }
+        const c = cloth(s, surcoat, 2, 0.02, { wear: 0.2 });
+        const e = emblem(s, 0, lm.waistY - 0.07, 0.05, 1);
+        if (e) return { ...c, c: mul(gold, 0.9), cls: 4 };
+        return c;
+      }
+      if (s.p[1] > lm.crotchY) return mail(s, 0.022);
+      return cloth(s, [0.4, 0.38, 0.36], 4, 0.006);
+    },
+    skirt: {
+      topY: (lm) => lm.waistY - 0.03,
+      bottomY: (lm) => lm.kneeY + 0.02,
+      flare: 0.1,
+      clearance: 0.034,
+      slit: 0.7,
+      surface: (u, v, s) => {
+        if (Math.abs(u - 0.5) < 0.2) return cloth(s, cape, 4, 0, { wear: 0.2 });
+        const c = cloth(s, surcoat, 2, 0, { wear: 0.25 });
+        if (v > 0.9) return { ...c, c: mul(gold, 0.8), cls: 4 };
+        return c;
       },
     },
   };

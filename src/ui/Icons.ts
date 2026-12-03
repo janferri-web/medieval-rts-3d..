@@ -75,6 +75,23 @@ export const ICON = {
   bucket: S(`<g ${O}><path d="M7 10h18l-2 16H9z" fill="#9a6a3c"/><ellipse cx="16" cy="10" rx="9" ry="2.5" fill="#efeadc"/></g><path d="M8 15h16M9 21h14" stroke="#5e6266" stroke-width="1.4"/><path d="M7 10c0-6 18-6 18 0" fill="none" stroke="#2a1c10" stroke-width="1.2"/>`),
   shears: S(`<path d="M8 26l12-16M14 26L22 8" stroke="#a8b0b6" stroke-width="2.4"/><path d="M8 26l12-16M14 26L22 8" stroke="#2a1c10" stroke-width=".7"/><path d="M6 24c-2 2 0 5 3 4l5-2-6-4z" fill="#6a4a2a" stroke="#2a1c10"/>`),
   herd: S(`<g ${O} fill="#efe8da"><ellipse cx="14" cy="17" rx="8" ry="5.5"/><ellipse cx="23" cy="14" rx="3.4" ry="2.6" fill="#3a3430"/></g><path d="M9 21v5M18 21v5" stroke="#2a1c10" stroke-width="1.6"/>`),
+  // ---- arco 1: Os Senhores da Tempestade
+  aeralite: S(`<g ${O}><path d="M3 26l4-9 7-3 6 4 5-2 4 10z" fill="#6c7470"/></g><g stroke="#2a1c10" stroke-width="1"><path d="M11 18l1.5-9 2.5 1-1 9z" fill="#d6e2da"/><path d="M15 19l3-11 3 1.5-3 10z" fill="#c2d6c8"/><path d="M19 20l4-7 2 1.5-3 6z" fill="#b4ccbc"/></g><path d="M13 10l.6 7M18.6 9.5l-1.6 8" stroke="#f4fbf6" stroke-width=".8"/>`),
+  bolt: S(`<path d="M18 3L7 18h7l-3 11 13-16h-7z" fill="#cfe4ff" stroke="#22324a" stroke-width="1.4"/><path d="M17 6l-6 9h5" fill="none" stroke="#ffffff" stroke-width="1.2"/>`),
+  wolf: S(`<g ${O}><path d="M5 22l3-9 4-3 1-5 3 4h4l3-4 1 5 4 3 0 6-5 6h-3l-2-2-2 2h-3l-5-3z" fill="#7d776c"/></g><path d="M12 15l2 1M20 15l-2 1" stroke="#2a1c10" stroke-width="1.4"/><path d="M14 23l2 1 2-1" fill="#2a1c10" stroke="#2a1c10"/>`),
+  tribe: S(`<g ${O}><path d="M9 14c0-5 3-8 7-8s7 3 7 8v3H9z" fill="#7a7068"/><path d="M8 16h16v2H8z" fill="#8a6a44"/><path d="M6 17c2 2 4 2 5 1M26 17c-2 2-4 2-5 1" fill="#9a8466"/><path d="M14.5 13h3v7h-3z" fill="#5e5852"/></g><path d="M10 20c1 5 3 7 6 7s5-2 6-7" fill="#a07a50" stroke="#2a1c10" stroke-width="1.2"/>`),
+  advisor: S(`<g ${O}><path d="M9 28c0-8 3-12 7-12s7 4 7 12z" fill="#3a3f5a"/><circle cx="16" cy="11" r="4.6" fill="#d9b48a"/><path d="M12 13c0 6 8 6 8 0" fill="#e8e4dc"/></g>`),
+  general: S(`<g ${O}><path d="M8 28c0-8 4-12 8-12s8 4 8 12z" fill="#7a1e1e"/><path d="M10 9a6 6 0 0 1 12 0v3H10z" fill="#9aa2a8"/><circle cx="16" cy="13" r="4" fill="#d9b48a"/></g><path d="M16 4v-2" stroke="#b8452e" stroke-width="2"/>`),
+  windSword: S(`<path d="M6 26L24 8" stroke="#dfe6ea" stroke-width="3"/><path d="M6 26L24 8" stroke="#2a1c10" stroke-width=".8"/><path d="M8 20l4 4M5 27l2-2" stroke="#6a4a2a" stroke-width="2.4"/><path d="M15 17l2-2" stroke="#7fae94" stroke-width="2.2"/><path d="M20 5c3 0 6 2 7 5M23 3c3 1 5 3 5 6" fill="none" stroke="#9fc6b2" stroke-width="1.2"/>`),
+  windShield: S(`<g ${O}><path d="M16 4l11 4c0 10-4 16-11 20C9 24 5 18 5 8z" fill="#9aa4aa"/></g><path d="M16 7v18M8 11c5 1 11 1 16 0" stroke="#d9e2e6" stroke-width="1.4" fill="none"/><path d="M14 15l2-2 2 2-2 3z" fill="#8fc2a6" stroke="#2a1c10" stroke-width=".8"/>`),
+  windArmor: S(`<g ${O}><path d="M8 7l4-2h8l4 2 3 6-3 2v12H8V15l-3-2z" fill="#a4acb2"/></g><path d="M12 5c1 3 7 3 8 0M8 15h16M8 20h16" stroke="#2a1c10" stroke-width="1" fill="none"/><path d="M14.5 10.5l1.5-1.5 1.5 1.5-1.5 2z" fill="#8fc2a6" stroke="#2a1c10" stroke-width=".8"/>`),
+  stormScroll: S(`<g ${O}><path d="M7 7h16c2 0 3 1 3 3v13c0 2-1 3-3 3H9c-2 0-3-1-3-3V9" fill="#e8d9b0"/><path d="M6 9c0-2 1-3 3-3s3 1 3 3-1 3-3 3" fill="#cdb98a"/></g><path d="M18 10l-4 6h3l-2 6 5-7h-3z" fill="#5a8ad0" stroke="#22324a" stroke-width=".8"/>`),
+  stormHeart: S(`<g ${O}><path d="M16 28L6 17c-3-4 0-10 5-10 2 0 4 1 5 3 1-2 3-3 5-3 5 0 8 6 5 10z" fill="#3c4a6a"/></g><path d="M17 9l-4 7h3l-2 7 6-9h-3z" fill="#d8ecff" stroke="#9cc4ff" stroke-width=".6"/>`),
+  stormAmber: S(`<g ${O}><path d="M16 4l8 6-2 13-6 5-6-5-2-13z" fill="#d08a2a"/></g><path d="M16 4v24M8 10l8 4 8-4" stroke="#8a4f14" stroke-width=".8" fill="none"/><path d="M15 12l-2 4h2l-1 4 3-5h-2z" fill="#fff2c8"/>`),
+  eye: S(`<path d="M3 16c4-6 9-9 13-9s9 3 13 9c-4 6-9 9-13 9S7 22 3 16z" fill="#efe2c2" stroke="#2a1c10" stroke-width="1.4"/><circle cx="16" cy="16" r="5" fill="#5b6f8a" stroke="#2a1c10" stroke-width="1.2"/><circle cx="16" cy="16" r="2" fill="#2a1c10"/>`),
+  quest: S(`<g ${O}><path d="M8 4v24" fill="none"/><path d="M8 5h16l-3 5 3 5H8z" fill="#7a1e1e"/></g><path d="M13 8l-2 3h2l-1 3 3-4h-2z" fill="#cfe4ff"/>`),
+  history: S(`<g ${O}><rect x="6" y="5" width="20" height="23" rx="2" fill="#e8d9b0"/></g><path d="M10 11h12M10 16h12M10 21h8" stroke="#6a5a40" stroke-width="1.6"/>`),
+  kneel: S(`<g ${O}><circle cx="13" cy="7" r="3.5" fill="#d9b48a"/><path d="M10 12l6 1 2 7 6 1v3l-9-1-4-5-1 9H7l1-11z" fill="#7a6a58"/></g><path d="M22 6l4 20" stroke="#cfd6da" stroke-width="2"/>`),
 };
 
 export type IconName = Exclude<keyof typeof ICON, 'mood'>;

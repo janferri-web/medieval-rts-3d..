@@ -14,6 +14,8 @@ import {
   PATHS,
   ANDES_LAKE,
   VILLAGE,
+  TRIBE,
+  TRIBE_LAYOUT,
 } from './MapConfig';
 import { TerrainType, WorldMap } from './WorldMap';
 import type { ScalarGrid } from './Grid';
@@ -167,6 +169,14 @@ export function generateWorld(): WorldMap {
     return 1 - smoothstep(0.7, 1.05, Math.hypot(dx, dz) + n3.fbm(x / 40, z / 40, 2) * 0.12);
   });
 
+  // clareira da aldeia bárbara: contorno orgânico, borda larga (árvores rareando aos poucos)
+  world.tribe.fill((x, z) => {
+    const dx = x - TRIBE.x, dz = z - TRIBE.z;
+    if (Math.abs(dx) > TRIBE.r * 1.6 || Math.abs(dz) > TRIBE.r * 1.6) return 0;
+    const d = Math.hypot(dx, dz) / TRIBE.r + n3.fbm(x / 22, z / 22, 3) * 0.22 + n2.fbm(x / 7, z / 7, 2) * 0.05;
+    return 1 - smoothstep(0.62, 1.12, d);
+  });
+
   // ---------- relevo ----------
   world.height.fill((x, z) => {
     const A = world.andes.sample(x, z);
@@ -188,6 +198,9 @@ export function generateWorld(): WorldMap {
       }
       const r = world.rock.sample(x, z);
       if (r > 0) h += r * (3 + n.ridged(x / 14, z / 14, 3) * 5);
+      // clareira bárbara: relevo suavizado (sem as ondulações menores), preserva a topografia geral
+      const T = world.tribe.sample(x, z);
+      if (T > 0) h -= T * 0.7 * (n.fbm(x / 75 + 10, z / 75, 4) * 2.4 * (1 - V * 0.55) + n.fbm(x / 22, z / 22, 3) * 0.45);
     }
     if (A > 0.001) {
       const hp = punaHeight(x, z);
@@ -234,6 +247,31 @@ export function generateWorld(): WorldMap {
     for (const p of BUILDING_PADS) r = Math.max(r, 1 - smoothstep(0, 3, padDist(x, z, p)));
     return r;
   });
+  // edificações da tribo: plataformas giradas (média da altura sob a planta + transição suave)
+  for (const b of TRIBE_LAYOUT) {
+    const cx = TRIBE.x + b.dx, cz = TRIBE.z + b.dz;
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    const hw = b.w / 2, hd = b.d / 2;
+    const flat = b.id !== 'tribeField';
+    const fall = b.id === 'tribeTower' || b.id === 'tribeFire' ? 3 : 5;
+    const rect = (x: number, z: number) => {
+      const lx = (x - cx) * c - (z - cz) * s, lz = (x - cx) * s + (z - cz) * c;
+      return Math.hypot(Math.max(Math.abs(lx) - hw, 0), Math.max(Math.abs(lz) - hd, 0));
+    };
+    let sum = 0, cnt = 0;
+    stamp(g, cx, cz, Math.hypot(hw, hd), (i, x, z) => {
+      if (rect(x, z) > 0) return;
+      sum += g.data[i];
+      cnt++;
+    });
+    const ph = cnt ? sum / cnt : g.sample(cx, cz);
+    stamp(g, cx, cz, Math.hypot(hw, hd) + fall + 1, (i, x, z) => {
+      const d = rect(x, z);
+      if (flat && d <= fall) g.data[i] = lerp(g.data[i], ph, 1 - smoothstep(0, fall, d));
+      const rv = 1 - smoothstep(0, flat ? 3 : 1.5, d);
+      if (rv > world.reserved.data[i]) world.reserved.data[i] = rv;
+    });
+  }
 
   // ---------- águas da puna ----------
   const W = world.waterLevel;
@@ -321,6 +359,8 @@ export function generateWorld(): WorldMap {
     // densa → rala → bosques isolados: a densidade cai devagar e em manchas
     if (A > 0) f *= 1 - smoothstep(0.02, 0.85, A + n2.fbm(x / 45, z / 45, 3) * 0.22);
     f *= 1 - world.village.sample(x, z) * 0.85;
+    // clareira parcialmente arborizada: algumas árvores grandes continuam de pé entre as casas
+    f *= 1 - world.tribe.sample(x, z) * 0.86;
     f *= 1 - world.path.sample(x, z);
     f *= 1 - world.wet.sample(x, z);
     return saturate(f);
@@ -371,10 +411,17 @@ export function generateWorld(): WorldMap {
       mudW = Math.max(mudW, ground * 0.75);
       sandW = Math.max(sandW, ground * 0.35 * smoothstep(-0.2, 0.3, nb2));
       forestW *= 1 - ground;
+      // chão pisoteado da aldeia bárbara: terra batida em manchas (mais no centro, entre as fogueiras)
+      const T = world.tribe.data[i];
+      if (T > 0.05) {
+        const trod = T * smoothstep(-0.3, 0.45, nb2 + T * 0.55 - 0.35) * (1 - smoothstep(18, 34, Math.hypot(x - TRIBE.x, z - TRIBE.z) + nb * 6));
+        mudW = Math.max(mudW, trod * 0.55);
+        forestW *= 1 - T * 0.6;
+      }
       for (const dp of DEPOSITS) {
         const dd = Math.hypot(x - dp.x, z - dp.z);
         if (dd > 9) continue;
-        const k = 1 - smoothstep(dp.kind === 'clay' ? 4 : 2.5, dp.kind === 'clay' ? 8 : 5.5, dd + nb * 1.8);
+        const k = 1 - smoothstep(dp.kind === 'clay' ? 4 : 2.5, dp.kind === 'clay' ? 8 : dp.kind === 'aeralite' ? 8.5 : 5.5, dd + nb * 1.8);
         if (dp.kind === 'clay') mudW = Math.max(mudW, k * 0.9);
         else {
           rockW = Math.max(rockW, k * 0.55);

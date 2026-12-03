@@ -73,8 +73,8 @@ export class RecruitSystem {
   constructor(private k: KingdomController) {
     const g = (k as unknown as { g: import('../core/Game').Game }).g;
     this.cavalry = new CavalrySystem(g);
-    Soldier.atkMul = (s) => (s.kind === 'archer' ? k.kingdom.arrowMul : s.kind === 'swordsman' ? k.kingdom.swordMul : 1);
-    Soldier.defMul = () => k.kingdom.armorMul;
+    Soldier.atkMul = (s) => (s.faction !== 'kingdom' ? 1 : s.kind === 'archer' ? k.kingdom.arrowMul : s.kind === 'swordsman' ? k.kingdom.swordMul : 1);
+    Soldier.defMul = (s) => (s.faction === 'kingdom' ? k.kingdom.armorMul : 1);
     Soldier.bonusVs = (s, t) => (s.kind === 'spearman' && (t as unknown as { mounted?: boolean }).mounted ? 2.0 : 1);
   }
 
@@ -384,6 +384,7 @@ export class RecruitSystem {
       u.ai = true;
       u.hold = null;
       u.target = t;
+      u.ordered = true;
       u.march = t.pos.clone();
       if (this.cavalry.isRider(u)) this.cavalry.moveRider(u, t.pos.clone());
       else u.moveTo(t.pos.x, t.pos.z, undefined, { clip: `${u.prefix}Run`, speed: u.runSpeed });

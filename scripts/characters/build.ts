@@ -11,7 +11,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { quantize } from '@gltf-transform/functions';
 import { loadBase, loadSkeleton, BaseMesh, MhSkeleton } from './mh';
 import { Body, BodySpec, SEGS, buildBody } from './body';
-import { Outfit, Sample, Surf, workerMale, workerFemale, swordsman, spearman, archer, hex, hairSurface, RGB } from './outfits';
+import { Outfit, Sample, Surf, workerMale, workerFemale, swordsman, spearman, archer, hex, hairSurface, RGB, barbarianWarrior, barbarianWorker, tharok, aldren, valerius } from './outfits';
 
 const OUT = join(process.cwd(), 'public', 'characters');
 mkdirSync(OUT, { recursive: true });
@@ -62,6 +62,42 @@ const VARIANTS: Variant[] = [
     id: 'archer',
     body: { female: false, muscle: 0.45, thin: 0.2, height: 0.05, asian: 0.15, african: 0 },
     outfit: archer({ skin: SKIN_LIGHT, hair: hex('#4a3423'), beard: 'short', hairStyle: 'cropped', eyebrow: 1.1, female: false }),
+  },
+  // ---- arco 1: tribo de Tharok (pele, couro, ferro) e conselheiros do reino
+  {
+    id: 'barb_warrior_a',
+    body: { female: false, muscle: 0.9, thin: 0.0, height: 0.25, asian: 0.0, african: 0 },
+    outfit: barbarianWarrior({ skin: hex('#c79a7e'), hair: hex('#8a6a48'), beard: 'full', hairStyle: 'long', eyebrow: 1.4, female: false }, { armor: 0, fur: hex('#6a5640'), leather: hex('#6b4a30'), bareArms: true }),
+  },
+  {
+    id: 'barb_warrior_b',
+    body: { female: false, muscle: 0.8, thin: 0.05, height: 0.3, asian: 0.0, african: 0 },
+    outfit: barbarianWarrior({ skin: hex('#b98d70'), hair: hex('#3a2a1e'), beard: 'full', hairStyle: 'cropped', eyebrow: 1.35, female: false }, { armor: 1, fur: hex('#7d7468'), leather: hex('#4e3826'), bareArms: false }),
+  },
+  {
+    id: 'barb_worker_m',
+    body: { female: false, muscle: 0.5, thin: 0.15, height: 0.15, asian: 0.0, african: 0 },
+    outfit: barbarianWorker({ skin: hex('#c49a7c'), hair: hex('#6a4a30'), beard: 'full', hairStyle: 'long', eyebrow: 1.2, female: false }, hex('#7a6450')),
+  },
+  {
+    id: 'barb_worker_f',
+    body: { female: true, muscle: 0.3, thin: 0.2, height: 0.1, asian: 0.0, african: 0 },
+    outfit: barbarianWorker({ skin: hex('#cda088'), hair: hex('#8a5a32'), beard: 'none', hairStyle: 'long', eyebrow: 1.0, female: true }, hex('#8d8479')),
+  },
+  {
+    id: 'tharok',
+    body: { female: false, muscle: 1.0, thin: 0.0, height: 0.5, asian: 0.0, african: 0 },
+    outfit: tharok({ skin: hex('#bf9175'), hair: hex('#2e2620'), beard: 'full', hairStyle: 'long', eyebrow: 1.5, female: false }),
+  },
+  {
+    id: 'aldren',
+    body: { female: false, muscle: 0.15, thin: 0.35, height: 0.1, asian: 0.0, african: 0 },
+    outfit: aldren({ skin: hex('#d0a690'), hair: hex('#b8b2a8'), beard: 'short', hairStyle: 'short', eyebrow: 1.0, female: false }),
+  },
+  {
+    id: 'valerius',
+    body: { female: false, muscle: 0.75, thin: 0.05, height: 0.35, asian: 0.0, african: 0 },
+    outfit: valerius({ skin: hex('#c09276'), hair: hex('#8e877e'), beard: 'stubble', hairStyle: 'cropped', eyebrow: 1.3, female: false }),
   },
 ];
 

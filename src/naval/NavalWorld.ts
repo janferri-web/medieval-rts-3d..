@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { Diplomacy } from '../combat/Factions';
 import { Ship, GunState } from './Ship';
 import { NavalNav } from './NavalNav';
 import { buildShip, createShipMaterials, ShipMaterials } from './ShipBuilder';
 import { SHIP_SPECS, ShipClass, FACTIONS, Faction } from './ShipTypes';
 import type { WorldMap } from '../world/WorldMap';
-import type { Target } from '../combat/Targets';
+import type { Target, FactionId } from '../combat/Targets';
 import { SpriteFX } from '../fx/SpriteFX';
 import { WaterDecals } from '../fx/WaterDecals';
 import type { Particles } from '../fx/Particles';
@@ -509,7 +510,7 @@ export class NavalWorld {
       }
       if (!hit) {
         for (const u of this.hooks.landTargets()) {
-          if (!u.alive || u.faction === a.faction) continue;
+          if (!u.alive || !Diplomacy.hostile(u.faction, a.faction as FactionId)) continue;
           if (Math.abs(u.pos.x - a.p.x) < 0.45 && Math.abs(u.pos.z - a.p.z) < 0.45 && a.p.y > u.pos.y && a.p.y < u.pos.y + 1.9) {
             u.hit(a.dmg, a.p, { fire: a.fire });
             a.stuck = 0.01;

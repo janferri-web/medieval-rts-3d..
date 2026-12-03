@@ -2,8 +2,9 @@ import { BALANCE } from '../config/balance';
 import type { Economy, Cost } from './Economy';
 import type { Market } from './Market';
 import type { IconName } from '../ui/Icons';
+import { STORM } from '../storm/StormConfig';
 
-export type ResearchId = 'agronomy' | 'mining' | 'logistics' | 'economics' | 'husbandry' | 'breeding' | 'grazing' | 'sanitary' | 'shearing' | 'administration';
+export type ResearchId = 'agronomy' | 'mining' | 'logistics' | 'economics' | 'husbandry' | 'breeding' | 'grazing' | 'sanitary' | 'shearing' | 'administration' | 'stormSecret' | 'windMetallurgy' | 'stormScroll';
 export type UpgradeId = 'swords' | 'armor' | 'arrows' | 'tools' | 'artillery';
 
 export interface ResearchSpec {
@@ -15,6 +16,8 @@ export interface ResearchSpec {
   icon: IconName;
   /** explicação curta de como a pesquisa ajuda o reino */
   desc: string;
+  /** pesquisa do arco narrativo: só aparece depois de desbloqueada pelos eventos */
+  arc?: boolean;
 }
 
 /** Pesquisas da Universidade (efeitos permanentes, uma vez cada). */
@@ -29,6 +32,10 @@ export const RESEARCH: Record<ResearchId, ResearchSpec> = {
   sanitary: { id: 'sanitary', name: 'Manejo sanitário', benefit: '+saúde animal', cost: { coins: 130 }, time: 26, icon: 'health', desc: 'Banhos contra parasitas, cascos aparados e ervas medicinais. O rebanho adoece menos e fica mais forte.' },
   shearing: { id: 'shearing', name: 'Técnicas de tosquia', benefit: '+25% lã', cost: { coins: 120 }, time: 22, icon: 'shears', desc: 'Tesouras bem afiadas e o velo tirado inteiro, sem cortes. Cada tosquia rende mais lã para vender e vestir o povo.' },
   administration: { id: 'administration', name: 'Administração', benefit: '+10 satisfação', cost: { coins: 200 }, time: 35, icon: 'crown', desc: 'Escrivães, um conselho da aldeia e justiça previsível. O povo confia no governo e fica mais satisfeito, o que atrai imigrantes.' },
+  // Arco 1 — Os Senhores da Tempestade (aparecem conforme a história avança)
+  stormSecret: { id: 'stormSecret', name: 'O Segredo da Tempestade', benefit: 'Revela a fraqueza do raio', cost: STORM.research.secret.cost, time: STORM.research.secret.time, icon: 'bolt', arc: true, desc: 'Aldren e os mestres estudam os manuscritos antigos guardados na Universidade em busca da origem da energia que corre nas espadas dos bárbaros.' },
+  windMetallurgy: { id: 'windMetallurgy', name: 'Metalurgia dos Ventos', benefit: 'Equipamentos de Aeralita no Ferreiro', cost: STORM.research.metallurgy.cost, time: STORM.research.metallurgy.time, icon: 'aeralite', arc: true, desc: 'Fundir a Aeralita ao aço: espadas, escudos e armaduras que dispersam a energia do raio. Requer 20 amostras do mineral trazidas ao Salão.' },
+  stormScroll: { id: 'stormScroll', name: 'Pergaminho do Raio', benefit: 'Treino da Lâmina da Tempestade', cost: STORM.research.scroll.cost, time: STORM.research.scroll.time, icon: 'stormScroll', arc: true, desc: 'Estudar o Pergaminho do Raio e o Coração da Tempestade, presentes de Tharok. Os espadachins do reino poderão aprender a canalizar a tempestade no Quartel.' },
 };
 /** Melhorias do Ferreiro. */
 export const UPGRADES: Record<UpgradeId, ResearchSpec> = {

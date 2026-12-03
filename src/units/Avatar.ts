@@ -9,6 +9,7 @@ import { MILITARY_CLIPS, ARCHER_CLIPS } from '../anim/MilitaryClips';
 import { FARM_CLIPS } from '../anim/FarmClips';
 import { BUILD_CLIPS } from '../anim/BuildClips';
 import { MOUNTED_CLIPS } from '../anim/MountedClips';
+import { STORM_CLIPS } from '../anim/StormClips';
 
 /** Como a ferramenta é segurada. */
 type Grip =
@@ -83,7 +84,7 @@ export class Avatar {
     let rc = rigCache.get(key);
     if (!rc) {
       const rig = mounted ? rigCache.get(variant)?.rig ?? new RigInfo(this.inst.root) : new RigInfo(this.inst.root);
-      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS }) };
+      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS, ...STORM_CLIPS }) };
       rigCache.set(key, rc);
     }
     this.rig = rc.rig;
@@ -143,6 +144,7 @@ export class Avatar {
     this.slots.delete(slot);
     if (!kind) return null;
     const obj = createTool(kind, this.eq);
+    obj.userData.kind = kind;
     this.slots.set(slot, { obj, grip });
     this.lod = -1;
     this.root.add(obj);

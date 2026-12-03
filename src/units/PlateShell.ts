@@ -113,8 +113,8 @@ function lameMask(base: string, r: Region, s: number) {
  * Geometria da carapaça para uma malha de personagem (cacheada por geometria de origem).
  * Atributos: position (mesmo espaço da malha), normal, skinIndex/skinWeight, aBand, aKind.
  */
-function shellGeometry(src: THREE.SkinnedMesh, rig: RigInfo): THREE.BufferGeometry {
-  const key = src.geometry.uuid;
+function shellGeometry(src: THREE.SkinnedMesh, rig: RigInfo, only?: (base: string) => boolean, tag = ''): THREE.BufferGeometry {
+  const key = src.geometry.uuid + tag;
   const hit = shellCache.get(key);
   if (hit) return hit;
   const g = src.geometry;
@@ -142,6 +142,7 @@ function shellGeometry(src: THREE.SkinnedMesh, rig: RigInfo): THREE.BufferGeomet
     }
     const bone = bones[best]?.name ?? '';
     p.fromBufferAttribute(P, v).applyMatrix4(D);
+    if (only && !only(bone.replace(/_[LR]$/, ''))) continue;
     const r = cls(bone, p);
     if (!r) continue;
     nn.fromBufferAttribute(N, v).applyMatrix3(Nm).normalize();
@@ -181,11 +182,16 @@ function shellGeometry(src: THREE.SkinnedMesh, rig: RigInfo): THREE.BufferGeomet
   return out;
 }
 
-let MAT: THREE.MeshStandardMaterial | null = null;
-/** aço polido com lâminas, frinchas e debrum dourado desenhados no sombreador */
-export function plateMaterial() {
-  if (MAT) return MAT;
-  const m = new THREE.MeshStandardMaterial({ color: 0xc4c9d0, metalness: 1, roughness: 0.3 });
+const MATS = new Map<string, THREE.MeshStandardMaterial>();
+/**
+ * aço polido com lâminas, frinchas e debrum desenhados no sombreador. `wind` (Armadura dos Ventos):
+ * aço mais claro, debrum de prata alternado com filetes de Aeralita (prata esverdeada).
+ */
+export function plateMaterial(variant: 'gold' | 'wind' = 'gold') {
+  const hit = MATS.get(variant);
+  if (hit) return hit;
+  const wind = variant === 'wind';
+  const m = new THREE.MeshStandardMaterial({ color: wind ? 0xd4d9e0 : 0xc4c9d0, metalness: 1, roughness: wind ? 0.24 : 0.3 });
   patchMaterial(
     m,
     {},
@@ -221,7 +227,8 @@ vec3 perturbPlate(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDirection
   plSlope = lam * mix(0.9, -9.0, smoothstep(0.88, 0.94, f));
   plGap = lam * (1.0 - smoothstep(0.0, 0.07, f));
   plGold = smoothstep(1.4, 1.6, vKind) * smoothstep(0.74, 0.8, f) * (1.0 - smoothstep(0.9, 0.93, f));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.66, 0.26), plGold);
+  ${wind ? 'vec3 trim = mod(floor(vBand), 2.0) < 0.5 ? vec3(0.93, 0.95, 0.98) : vec3(0.62, 0.8, 0.7);' : 'vec3 trim = vec3(0.86, 0.66, 0.26);'}
+  diffuseColor.rgb = mix(diffuseColor.rgb, trim, plGold);
   diffuseColor.rgb *= 1.0 - 0.55 * plGap;
   // leve variação de polimento (aço batido à mão)
   float bn = fract(sin(dot(floor(vPlateP * 900.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -241,9 +248,9 @@ normal = perturbPlate(-vViewPosition, normal, vec2(dFdx(vBand), dFdy(vBand)) * p
 roughnessFactor = mix(roughnessFactor, 0.36, plGold) + plGap * 0.3;`,
       );
     },
-    'plate-v1',
+    'plate-v1-' + variant,
   );
-  MAT = m;
+  MATS.set(variant, m);
   return m;
 }
 
@@ -251,12 +258,12 @@ roughnessFactor = mix(roughnessFactor, 0.36, plGold) + plGap * 0.3;`,
  * Cria as carapaças (uma por LOD do personagem, exceto o mais distante) presas ao mesmo esqueleto.
  * Devolve a lista na ordem dos LODs; `sync` mantém visível só a do LOD ativo.
  */
-export function plateShells(lods: THREE.SkinnedMesh[], rig: RigInfo) {
+export function plateShells(lods: THREE.SkinnedMesh[], rig: RigInfo, opts: { only?: (base: string) => boolean; tag?: string; variant?: 'gold' | 'wind' } = {}) {
   const shells: THREE.SkinnedMesh[] = [];
   lods.forEach((src, i) => {
     if (i > 1) return;
-    const geo = shellGeometry(src, rig);
-    const m = new THREE.SkinnedMesh(geo, plateMaterial());
+    const geo = shellGeometry(src, rig, opts.only, opts.tag);
+    const m = new THREE.SkinnedMesh(geo, plateMaterial(opts.variant));
     m.frustumCulled = false;
     m.castShadow = true;
     m.receiveShadow = true;
@@ -269,6 +276,9 @@ export function plateShells(lods: THREE.SkinnedMesh[], rig: RigInfo) {
   });
   return {
     shells,
+    dispose() {
+      for (const sh of shells) sh.removeFromParent();
+    },
     sync() {
       shells.forEach((s, i) => (s.visible = lods[i].visible));
     },

@@ -340,7 +340,7 @@ function colored(g: THREE.BufferGeometry, color: THREE.Color | ((p: THREE.Vector
   if (!gg.getAttribute('uv')) gg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.count * 2), 2));
   return gg;
 }
-function addColored(k: Kit, g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color | ((p: THREE.Vector3) => THREE.Color)) {
+export function addColored(k: Kit, g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color | ((p: THREE.Vector3) => THREE.Color)) {
   const gg = colored(g, color);
   gg.applyMatrix4(m);
   k.clothParts.push(gg);

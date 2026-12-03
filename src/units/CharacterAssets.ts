@@ -7,8 +7,11 @@ import { replaceChunk } from '../render/GlobalUniforms';
 const BASE = import.meta.env.BASE_URL;
 
 /** Variantes de personagens geradas por scripts/characters/build.ts. */
-export type CharacterVariant = 'worker_m_a' | 'worker_m_b' | 'worker_f_a' | 'worker_f_b' | 'swordsman' | 'spearman' | 'archer';
-export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman', 'archer'];
+export type CharacterVariant =
+  | 'worker_m_a' | 'worker_m_b' | 'worker_f_a' | 'worker_f_b' | 'swordsman' | 'spearman' | 'archer'
+  // arco 1: tribo de Tharok e conselheiros (estes só nos retratos e no visualizador)
+  | 'barb_warrior_a' | 'barb_warrior_b' | 'barb_worker_m' | 'barb_worker_f' | 'tharok' | 'aldren' | 'valerius';
+export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman', 'archer', 'barb_warrior_a', 'barb_warrior_b', 'barb_worker_m', 'barb_worker_f', 'tharok'];
 
 /** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
 export interface Tints {

@@ -64,14 +64,48 @@ export const BUILDING_PADS: { x0: number; x1: number; z0: number; z1: number; fa
   { x0: CASTLE_SITE.x - 15, x1: CASTLE_SITE.x + 25, z0: CASTLE_SITE.z - 16, z1: CASTLE_SITE.z + 12, falloff: 9 },
 ];
 
-/** Depósitos minerais naturais. */
-export const DEPOSITS: { kind: 'gold' | 'iron' | 'clay'; x: number; z: number; seed: number }[] = [
+/**
+ * Arco 1 — Os Senhores da Tempestade: aldeia bárbara de Tharok numa clareira da floresta do
+ * sudoeste (longe do castelo, ligada ao ramal do campo sudoeste por uma estrada de terra).
+ * `r` = raio da clareira; `territory` = raio do território que os guerreiros defendem.
+ */
+export const TRIBE = { x: -122, z: 126, r: 40, territory: 64 };
+export type TribeBuildingId = 'tribeHall' | 'tribeHouse' | 'tribeSmithy' | 'tribeTraining' | 'tribeTower' | 'tribeFire' | 'tribeField';
+/** Implantação da aldeia (relativa ao centro; yaw = rumo da fachada/porta, 0 = +Z). */
+export const TRIBE_LAYOUT: { id: TribeBuildingId; dx: number; dz: number; yaw: number; w: number; d: number }[] = [
+  { id: 'tribeHall', dx: -2, dz: -10, yaw: 0.12, w: 20, d: 10 },
+  { id: 'tribeHouse', dx: -24, dz: -14, yaw: 0.9, w: 8, d: 6 },
+  { id: 'tribeHouse', dx: -27, dz: 4, yaw: 1.5, w: 8, d: 6 },
+  { id: 'tribeHouse', dx: -17, dz: 21, yaw: 2.4, w: 8, d: 6 },
+  { id: 'tribeHouse', dx: 22, dz: -18, yaw: -0.8, w: 8, d: 6 },
+  { id: 'tribeHouse', dx: 25, dz: 16, yaw: -2.2, w: 8, d: 6 },
+  { id: 'tribeSmithy', dx: 21, dz: 0, yaw: -1.57, w: 9, d: 7 },
+  { id: 'tribeTraining', dx: 3, dz: 22, yaw: 3.14, w: 16, d: 11 },
+  { id: 'tribeFire', dx: 0, dz: 5, yaw: 0, w: 7, d: 7 },
+  { id: 'tribeFire', dx: -14, dz: 6, yaw: 0.6, w: 6, d: 6 },
+  { id: 'tribeTower', dx: 30, dz: -28, yaw: -0.7, w: 4, d: 4 },
+  { id: 'tribeTower', dx: -35, dz: -24, yaw: 0.8, w: 4, d: 4 },
+  { id: 'tribeTower', dx: 6, dz: 39, yaw: 3.1, w: 4, d: 4 },
+  { id: 'tribeField', dx: -6, dz: -33, yaw: 0.1, w: 16, d: 9 },
+  { id: 'tribeField', dx: -33, dz: -6, yaw: 1.4, w: 12, d: 8 },
+];
+/** Depósito de Aeralita (mineral raro): contraforte norte da cordilheira, junto aos pastizales. */
+export const AERALITE_SITE = { x: -468, z: -186 };
+
+/** Depósitos minerais naturais (`owner: 'tribe'` = território bárbaro). */
+export type DepositKind = 'gold' | 'iron' | 'clay' | 'aeralite';
+export const DEPOSITS: { kind: DepositKind; x: number; z: number; seed: number; owner?: 'tribe' }[] = [
   { kind: 'gold', x: -20, z: -28, seed: 11 },
   { kind: 'gold', x: 58, z: 68, seed: 12 },
   { kind: 'iron', x: -66, z: -18, seed: 21 },
   { kind: 'iron', x: -12, z: -44, seed: 22 },
   { kind: 'clay', x: 22, z: -27, seed: 31 },
   { kind: 'clay', x: 68, z: -14, seed: 32 },
+  // minas da tribo de Tharok (defendidas pelos guerreiros)
+  { kind: 'gold', x: TRIBE.x + 36, z: TRIBE.z + 6, seed: 41, owner: 'tribe' },
+  { kind: 'iron', x: TRIBE.x - 34, z: TRIBE.z + 26, seed: 42, owner: 'tribe' },
+  { kind: 'clay', x: TRIBE.x + 14, z: TRIBE.z - 34, seed: 43, owner: 'tribe' },
+  { kind: 'aeralite', x: AERALITE_SITE.x, z: AERALITE_SITE.z, seed: 51 },
 ];
 
 /** Áreas jogáveis (união): região original e o território andino a oeste. */
@@ -102,6 +136,14 @@ export const PATHS: { pts: [number, number][]; w: number; main?: boolean }[] = [
   { w: 2.8, pts: [[-322, 4], [-334, 32], [-352, 62], [-372, 86], [-392, 96]] },
   // trilha da floresta norte
   { w: 2.2, pts: [[-118, -6], [-124, -30], [-112, -56], [-98, -76]] },
+  // arco 1: estrada de terra do ramal sudoeste até a aldeia bárbara (entra pelo nordeste)
+  { w: 2.6, pts: [[-58, 66], [-70, 84], [-82, 96], [-94, 104], [-106, 114], [-116, 120]] },
+  // trilhas internas da aldeia (pisoteadas entre as moradias, a forja e o campo de treino)
+  { w: 1.5, pts: [[TRIBE.x - 24, TRIBE.z - 12], [TRIBE.x - 12, TRIBE.z - 2], [TRIBE.x, TRIBE.z + 4], [TRIBE.x + 18, TRIBE.z + 1]] },
+  { w: 1.4, pts: [[TRIBE.x - 26, TRIBE.z + 5], [TRIBE.x - 15, TRIBE.z + 18], [TRIBE.x + 2, TRIBE.z + 14], [TRIBE.x + 22, TRIBE.z + 14]] },
+  { w: 1.3, pts: [[TRIBE.x + 20, TRIBE.z - 16], [TRIBE.x + 10, TRIBE.z - 4], [TRIBE.x, TRIBE.z + 4]] },
+  // trilha de pastores até o contraforte da Aeralita (vinda da bifurcação norte da puna)
+  { w: 1.8, pts: [[-322, 4], [-352, -40], [-392, -88], [-430, -140], [-456, -172]] },
 ];
 
 /**

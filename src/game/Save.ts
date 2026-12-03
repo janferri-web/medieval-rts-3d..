@@ -24,7 +24,7 @@ interface SaveData {
   felled: number[];
   buildings: { id: BuildingId; x: number; z: number; y: number; yaw: number; state: string; progress: number; delivered: number; prep: number; hp: number }[];
   workers: { name: string; v: string; x: number; z: number; role: string; dep?: number; field?: number; herd?: number; bld?: number; quota?: number | null }[];
-  soldiers: { kind: SoldierKind; name: string; x: number; z: number; hp: number }[];
+  soldiers: { kind: SoldierKind; name: string; x: number; z: number; hp: number; storm?: { gear?: Soldier['gear']; blade?: number } }[];
   riders: { kind: MountedKind; name: string; x: number; z: number; hp: number }[];
   packHorses: number;
   queues: { at: 'barracks' | 'stable'; kind: RecruitKind; paid: number }[];
@@ -33,6 +33,8 @@ interface SaveData {
   trader: { state: string; timer: number; voyages: number; lastSale: number };
   fleet: { cls: ShipClass; x: number; z: number; h: number; hp: number; name: string }[];
   shipyard: { cls: ShipClass; t: number }[];
+  /** arco 1 (opcional: jogos salvos antes do arco carregam sem ele) */
+  storm?: ReturnType<Game['storm']['serialize']>;
 }
 
 /**
@@ -89,7 +91,7 @@ export class SaveSystem {
           }
           return { ...base, role: 'idle' };
         }),
-      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom').map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp })),
+      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom').map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp, storm: g.storm.soldierExtra(u as Soldier) })),
       riders: kc.recruit.cavalry.riders.filter((r) => !r.dead).map((r) => ({ kind: r.mkind, name: r.name, x: r.pos.x, z: r.pos.z, hp: r.hp })),
       packHorses: kc.recruit.cavalry.packHorses.length,
       queues: (['barracks', 'stable'] as const).flatMap((at) => kc.recruit.queues[at].filter((q) => !q.dismiss).map((q) => ({ at, kind: q.spec.kind, paid: q.paid }))),
@@ -103,6 +105,7 @@ export class SaveSystem {
       trader: kc.trader.serialize(),
       fleet: kc.recruit.fleet.filter((s) => s.alive).map((s) => ({ cls: s.spec.cls, x: s.x, z: s.z, h: s.heading, hp: s.hp, name: s.name })),
       shipyard: kc.recruit.shipyard.map((y) => ({ cls: y.cls, t: y.t })),
+      storm: g.storm.serialize(),
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
@@ -213,13 +216,15 @@ export class SaveSystem {
       else if (s.role === 'gold' || s.role === 'iron' || s.role === 'clay') w.assign(s.role, { deposit: s.dep !== undefined && s.dep >= 0 ? g.deposits.deposits[s.dep] : undefined });
     }
     // tropas
-    for (const s of d.soldiers) {
-      const u = g.units.spawnSoldier(s.kind, s.x, s.z, s.name) as Soldier;
+    if (d.storm) g.storm.load(d.storm);
+    d.soldiers.forEach((s, i) => {
+      const u = s.storm?.blade === 2 ? g.storm.spawnBarbarianRecruit(s.x, s.z, i) : (g.units.spawnSoldier(s.kind, s.x, s.z, s.name) as Soldier);
       u.hp = s.hp;
       u.combat = g.combat;
       u.ai = true;
       u.hold = u.pos.clone();
-    }
+      if (s.storm) g.storm.applySoldierExtra(u, s.storm);
+    });
     for (const s of d.riders) {
       const r = kc.recruit.cavalry.spawn(s.kind, new THREE.Vector3(s.x, 0, s.z), new THREE.Vector3(s.x, 0, s.z), s.name);
       if (r) r.hp = s.hp;

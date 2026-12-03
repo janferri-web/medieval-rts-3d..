@@ -84,8 +84,13 @@ const lod = +(params.get('lod') ?? 0);
   });
   void clipsFor; void RigInfo; void MILITARY_CLIPS; void CLIPS; void lod;
   mixers.push({ update: (dt: number) => avatars.forEach((a) => a.update(dt, 5)) } as unknown as THREE.AnimationMixer);
-  const H = 1.75;
-  if (view === 'face') {
+  const H = +(params.get('fh') ?? 1.75);
+  if (view === 'portrait') {
+    // busto para retratos (conselheiros): H = altura dos olhos
+    camera.position.set(0.42, H + 0.02, 1.55);
+    camera.lookAt(0, H - 0.12, 0);
+    camera.fov = 20;
+  } else if (view === 'face') {
     camera.position.set(0.35, H - 0.1, 0.9);
     camera.lookAt(0, H - 0.12, 0);
     camera.fov = 22;

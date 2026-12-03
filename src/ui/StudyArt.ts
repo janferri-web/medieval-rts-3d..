@@ -152,6 +152,51 @@ const ART: Record<string, () => string> = {
       <path d="M-34 4 L14 -2 L18 8 L-30 14Z" fill="#6a4a2a"/><circle cx="-14" cy="14" r="13" fill="none" stroke="#4a3a22" stroke-width="4"/><path d="M-14 1 V27 M-27 14 H-1" stroke="#4a3a22" stroke-width="2"/></g>
     <g fill="#dcdcd8" opacity=".75"><circle cx="122" cy="46" r="10"/><circle cx="134" cy="38" r="12"/><circle cx="148" cy="44" r="9"/></g>
     <g fill="#2a2a2e">${[0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${18 + (i % 3) * 9}" cy="${100 - Math.floor(i / 3) * 8}" r="4.5"/>`).join('')}</g>`),
+
+  // ------------------------------------------------------------------ Arco 1: Os Senhores da Tempestade
+  stormSecret: () =>
+    frame('sts', ['#2a2c3a', '#14141c'], `
+    <rect x="0" y="78" width="160" height="32" fill="#3a2a1c"/><rect x="0" y="76" width="160" height="3" fill="#5a4028"/>
+    <g transform="translate(80 70)"><path d="M-52 4 Q-26 -6 0 4 Q26 -6 52 4 L50 12 Q26 2 0 12 Q-26 2 -50 12Z" fill="#d9c9a0" stroke="#7a6038"/>
+      <path d="M-44 0 H-10 M-44 5 H-12 M10 0 H44 M12 5 H40" stroke="#6a5030" stroke-width=".8"/>
+      <path d="M-30 -4 l6 -10 l-4 0 l6 -10" stroke="#8ab8ff" stroke-width="1.6" fill="none"/><path d="M26 -2 l-4 -8 l4 0 l-5 -9" stroke="#8ab8ff" stroke-width="1.2" fill="none"/></g>
+    <g transform="translate(130 40)"><rect x="-4" y="0" width="8" height="34" fill="#e8dcc0"/><path d="M0 -4 q4 -6 0 -12 q-4 6 0 12Z" fill="#ffc860"/><circle r="16" cy="-8" fill="#ffc860" opacity=".12"/></g>
+    <g transform="translate(30 38) rotate(-18)"><path d="M0 -24 V30" stroke="#5a3a22" stroke-width="3"/><path d="M0 -24 l-3 6 l3 -2 l3 2Z" fill="#M#"/></g>
+    <path d="M60 18 l8 12 l-5 1 l9 14" stroke="#cfe2ff" stroke-width="2" fill="none" opacity=".85"/><path d="M60 18 l8 12 l-5 1 l9 14" stroke="#6aa0ff" stroke-width="5" fill="none" opacity=".25"/>`),
+  windMetallurgy: () =>
+    frame('wmt', ['#2a3a3a', '#141c1c'], `
+    <circle cx="80" cy="96" r="44" fill="#f08a30" opacity=".16"/>
+    <path d="M36 104 H124 L114 92 H46Z" fill="#3a3a3e"/><rect x="56" y="84" width="48" height="8" fill="#4a4a50"/>
+    <g transform="translate(80 58)">${[[-14, 0, 12], [6, -6, 15], [18, 4, 10]].map(([x, y, h]) => `<path d="M${x} ${y + 14} L${x - 5} ${y} L${x} ${y - h} L${x + 5} ${y}Z" fill="#5fd0b0" stroke="#2a8a74" stroke-width=".8"/><path d="M${x} ${y - h} L${x + 2} ${y + 2}" stroke="#d8fff4" stroke-opacity=".8"/>`).join('')}</g>
+    ${[0, 1, 2].map((i) => `<path d="M${18 + i * 6} ${30 + i * 14} q24 -10 44 0 t44 0" stroke="#d8f0ec" stroke-opacity="${0.5 - i * 0.12}" stroke-width="2" fill="none"/>`).join('')}
+    <g transform="translate(128 74) rotate(-40)"><rect x="-2" y="-30" width="4" height="34" fill="#M#"/><rect x="-8" y="4" width="16" height="3" fill="#cfd6da"/><circle cx="0" cy="-12" r="2" fill="#5fd0b0"/></g>`),
+  stormScroll: () =>
+    frame('ssc', ['#1c1e2c', '#0c0c14'], `
+    <g transform="translate(58 62)"><rect x="-30" y="-24" width="60" height="44" fill="#d9c9a0" stroke="#7a6038"/><rect x="-34" y="-28" width="68" height="6" rx="3" fill="#8a6038"/><rect x="-34" y="18" width="68" height="6" rx="3" fill="#8a6038"/>
+      <path d="M-20 -12 H20 M-20 -4 H14 M-20 4 H18 M-20 12 H10" stroke="#6a5030"/><path d="M4 -16 l-6 12 l5 0 l-7 14" stroke="#3a6ad8" stroke-width="1.6" fill="none"/></g>
+    <g transform="translate(118 58)"><circle r="18" fill="#6aa0ff" opacity=".16"/><path d="M0 -14 L10 -2 L6 14 L-6 14 L-10 -2Z" fill="#3a4a8a" stroke="#9ab8ff"/><path d="M0 -14 L2 14" stroke="#cfe2ff" stroke-opacity=".7"/>
+      <path d="M-14 -18 l6 8 l-4 0 l6 8 M16 -16 l-5 7 l4 0 l-6 9" stroke="#cfe2ff" stroke-width="1.2" fill="none"/></g>
+    <g transform="translate(118 92)"><ellipse rx="9" ry="6" fill="#d88a2a" stroke="#8a4a10"/><ellipse rx="4" ry="2.5" cx="-2" cy="-1" fill="#ffd08a" opacity=".7"/></g>`),
+  windSword: () =>
+    frame('wsw', ['#2c3a40', '#121a1e'], `
+    <g transform="translate(80 56) rotate(-35)"><path d="M-3.5 -50 L0 -58 L3.5 -50 V16 H-3.5Z" fill="#M#" stroke="#3a3a3e" stroke-width=".8"/><path d="M0 -46 V12" stroke="#cfe6f0" stroke-dasharray="3 4"/>
+      <path d="M-16 16 Q0 22 16 16 V20 Q0 26 -16 20Z" fill="#dfe6ea" stroke="#6a7a80"/><circle cy="18" r="3" fill="#5fd0b0"/><rect x="-2.5" y="22" width="5" height="16" fill="#3a2a1e"/><circle cy="40" r="4" fill="#5fd0b0" stroke="#dfe6ea"/></g>
+    ${[0, 1].map((i) => `<path d="M${20 + i * 10} ${86 - i * 8} q30 -12 60 -4 t60 -10" stroke="#d8f0ec" stroke-opacity=".35" stroke-width="2" fill="none"/>`).join('')}`),
+  windShield: () =>
+    frame('wsh', ['#2c3a40', '#121a1e'], `
+    <g transform="translate(80 54)"><path d="M-30 -34 H30 V0 Q30 30 0 44 Q-30 30 -30 0Z" fill="#4a5a64" stroke="#dfe6ea" stroke-width="3"/><path d="M0 -34 V44 M-30 -6 H30" stroke="#dfe6ea" stroke-width="2"/><circle r="7" cy="-6" fill="#5fd0b0" stroke="#dfe6ea" stroke-width="2"/></g>
+    <path d="M18 30 l8 10 l-4 1 l7 11" stroke="#8ab8ff" stroke-width="1.4" fill="none" opacity=".6"/><path d="M16 52 h10" stroke="#8ab8ff" stroke-opacity=".3"/>`),
+  windArmor: () =>
+    frame('wam', ['#2c3a40', '#121a1e'], `
+    <g transform="translate(80 54)"><path d="M-26 -30 Q0 -40 26 -30 L30 10 Q24 34 0 40 Q-24 34 -30 10Z" fill="#M#" stroke="#2a2a2e"/>
+      <path d="M-24 -4 Q0 4 24 -4 M-26 12 Q0 20 26 12" stroke="#5fd0b0" stroke-width="1.6" fill="none"/><path d="M-12 -38 Q0 -30 12 -38" fill="none" stroke="#dfe6ea" stroke-width="2"/>
+      <path d="M-26 -30 Q-40 -30 -44 -18 Q-36 -10 -28 -14Z M26 -30 Q40 -30 44 -18 Q36 -10 28 -14Z" fill="#M#" stroke="#2a2a2e"/>${[-18, -8, 8, 18].map((x) => `<circle cx="${x}" cy="-26" r="1.6" fill="#5fd0b0"/>`).join('')}</g>`),
+  stormTraining: () =>
+    frame('stt', ['#2a2c3a', '#14141c'], `
+    <rect x="0" y="82" width="160" height="28" fill="#5a4a30"/>
+    <g transform="translate(70 60)"><path d="M-6 -30 Q0 -36 6 -30 L8 0 L4 22 H-4 L-8 0Z" fill="#4a5a8a"/><circle cy="-38" r="6" fill="#c8a080"/><path d="M6 -24 L30 -46" stroke="#cfd6da" stroke-width="3"/>
+      <path d="M8 -26 l6 -10 l-4 1 l8 -12 M18 -34 l6 -8 l-4 0 l6 -8" stroke="#cfe2ff" stroke-width="1.4" fill="none"/><path d="M6 -24 L30 -46" stroke="#6aa0ff" stroke-width="8" opacity=".25"/></g>
+    <g transform="translate(122 68)"><rect x="-2" y="-10" width="4" height="26" fill="#6a4a2a"/><ellipse cy="-16" rx="8" ry="11" fill="#b8a070"/><path d="M-12 -12 H12" stroke="#6a4a2a" stroke-width="3"/></g>`),
 };
 
 /** SVG da pesquisa/melhoria (ou vazio se não houver ilustração) */

@@ -6,7 +6,10 @@ import { patchMaterial } from '../render/Materials';
  * Ferramentas, armas, elmos e cargas — geometria procedural com materiais compartilhados.
  * Convenção: o cabo/empunhadura fica ao longo de +Y, com a origem na posição da mão principal.
  */
-export type ToolKind = 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard' | 'quiver' | 'hoe' | 'sickle' | 'staff' | 'shears' | 'hammer';
+export type ToolKind =
+  | 'axe' | 'pickaxe' | 'shovel' | 'sword' | 'spear' | 'shield' | 'helmetNasal' | 'helmetKettle' | 'basket' | 'bucket' | 'logs' | 'scabbard' | 'quiver' | 'hoe' | 'sickle' | 'staff' | 'shears' | 'hammer'
+  // arco 1: armas da tribo, espada ancestral de Tharok e equipamentos dos Ventos (aço, prata e Aeralita)
+  | 'barbSword' | 'tharokSword' | 'roundShield' | 'helmetSpangen' | 'windSword' | 'windShield';
 
 function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) {
   const c = document.createElement('canvas');
@@ -33,6 +36,10 @@ export class EquipmentMaterials {
   readonly wicker: THREE.MeshStandardMaterial;
   readonly shieldPaint: THREE.MeshStandardMaterial;
   readonly bark: THREE.MeshStandardMaterial;
+  readonly silver: THREE.MeshStandardMaterial;
+  readonly aeralite: THREE.MeshStandardMaterial;
+  readonly fur: THREE.MeshStandardMaterial;
+  readonly tribePaint: THREE.MeshStandardMaterial;
 
   constructor(barkMap: THREE.Texture, barkNormal: THREE.Texture, kingdom: THREE.Color) {
     const woodTex = canvasTex(256, (ctx, s) => {
@@ -97,7 +104,58 @@ export class EquipmentMaterials {
         ctx.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 4, 1 + rnd() * 3);
       }
     });
+    // pelagem (tufos escuros e pontas claras) e tábuas pintadas dos escudos redondos da tribo
+    const furTex = canvasTex(128, (ctx, s) => {
+      ctx.fillStyle = '#5b4836';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 700; i++) {
+        const x = rnd() * s, y = rnd() * s, l = 3 + rnd() * 9;
+        ctx.strokeStyle = rnd() < 0.5 ? `rgba(30,22,16,${0.3 + rnd() * 0.4})` : `rgba(170,150,120,${0.2 + rnd() * 0.3})`;
+        ctx.lineWidth = 0.6 + rnd();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rnd() - 0.5) * 3, y + l);
+        ctx.stroke();
+      }
+    });
+    const tribeTex = canvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#9a7754';
+      ctx.fillRect(0, 0, s, s);
+      // tábuas
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = `rgba(40,28,18,${0.25 + rnd() * 0.2})`;
+        ctx.fillRect((i * s) / 6, 0, 2, s);
+      }
+      // quartos pintados (ocre-vermelho e anil) e espiral central
+      ctx.fillStyle = 'rgba(126,47,34,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(s / 2, s / 2);
+      ctx.arc(s / 2, s / 2, s / 2, 0, Math.PI / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(s / 2, s / 2);
+      ctx.arc(s / 2, s / 2, s / 2, Math.PI, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45,74,102,0.9)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      for (let a = 0; a < Math.PI * 5; a += 0.1) {
+        const r = 8 + a * 7;
+        ctx.lineTo(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r);
+      }
+      ctx.stroke();
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = `rgba(30,25,20,${rnd() * 0.25})`;
+        ctx.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 5, 1 + rnd() * 3);
+      }
+    });
     const mk = (o: THREE.MeshStandardMaterialParameters) => patchMaterial(new THREE.MeshStandardMaterial(o), {}) as THREE.MeshStandardMaterial;
+    this.silver = mk({ map: metalTex, roughness: 0.22, metalness: 0.9, color: 0xf2f4f8 });
+    this.aeralite = mk({ roughness: 0.18, metalness: 0.55, color: 0x9cc8b0 });
+    this.fur = mk({ map: furTex, roughness: 0.96 });
+    this.tribePaint = mk({ map: tribeTex, roughness: 0.75 });
     this.wood = mk({ map: woodTex, roughness: 0.75, color: 0xffffff });
     this.darkWood = mk({ map: woodTex, roughness: 0.8, color: 0x8a7a6a });
     this.iron = mk({ map: metalTex, roughness: 0.55, metalness: 0.6, color: 0xb4b4b6 });
@@ -112,7 +170,11 @@ export class EquipmentMaterials {
     // atlas único: [cor] e [rugosidade(G)/metal(B)] por região
     const A = 1024;
     const regions: [THREE.MeshStandardMaterial, [number, number, number, number], number, number][] = [
-      [this.wood, [0, 0, 0.5, 0.5], 0.75, 0],
+      [this.wood, [0, 0, 0.5, 0.375], 0.75, 0],
+      [this.silver, [0, 0.375, 0.125, 0.5], 0.22, 0.9],
+      [this.aeralite, [0.125, 0.375, 0.25, 0.5], 0.18, 0.55],
+      [this.fur, [0.25, 0.375, 0.375, 0.5], 0.96, 0],
+      [this.tribePaint, [0.375, 0.375, 0.5, 0.5], 0.75, 0],
       [this.darkWood, [0, 0.5, 0.25, 0.75], 0.8, 0],
       [this.iron, [0.5, 0, 1, 0.25], 0.55, 0.6],
       [this.steel, [0.5, 0.25, 1, 0.5], 0.35, 0.75],
@@ -456,6 +518,112 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       const head = new THREE.BoxGeometry(0.045, 0.05, 0.15).translate(0, 0.33, 0.015);
       const face = cyl(0.026, 0.026, 0.03, 8, 0).rotateX(Math.PI / 2).translate(0, 0.33, 0.1);
       return group([[handle, m.wood], [head, m.iron], [face, m.steel]]);
+    }
+    case 'barbSword': {
+      // lâmina larga de ferro forjado com sulco escuro, guarda curta e pomo lobado
+      const blade = new THREE.BoxGeometry(0.06, 0.76, 0.009, 1, 8, 1);
+      const p = blade.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        const k = THREE.MathUtils.smoothstep(y, 0.26, 0.38);
+        p.setX(i, p.getX(i) * (1 - k * 0.8));
+      }
+      blade.computeVertexNormals();
+      blade.translate(0, 0.07 + 0.38, 0);
+      const fuller = new THREE.BoxGeometry(0.014, 0.55, 0.011).translate(0, 0.38, 0);
+      const guard = new THREE.BoxGeometry(0.15, 0.03, 0.035).translate(0, 0.06, 0);
+      const grip = cyl(0.016, 0.016, 0.11, 8, 0);
+      const pommel = new THREE.SphereGeometry(0.03, 8, 6).scale(1.3, 0.8, 0.8).translate(0, -0.07, 0);
+      return group([[blade, m.iron], [fuller, m.darkWood], [guard, m.iron], [grip, m.leather], [pommel, m.iron]]);
+    }
+    case 'tharokSword': {
+      // espada ancestral: longa, sulco profundo com fio de prata gasto, guarda curva e pomo de roda
+      const blade = new THREE.BoxGeometry(0.062, 0.98, 0.009, 1, 10, 1);
+      const p = blade.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        const k = THREE.MathUtils.smoothstep(y, 0.3, 0.49);
+        p.setX(i, p.getX(i) * (1 - k * 0.92) * (1 - 0.12 * (y + 0.49)));
+      }
+      blade.computeVertexNormals();
+      blade.translate(0, 0.08 + 0.49, 0);
+      const fuller = new THREE.BoxGeometry(0.012, 0.72, 0.0105).translate(0, 0.46, 0);
+      const guard = new THREE.TorusGeometry(0.15, 0.014, 5, 12, Math.PI * 0.55).rotateZ(Math.PI * 0.225 + Math.PI).translate(0, 0.21, 0);
+      const guardBar = new THREE.BoxGeometry(0.2, 0.026, 0.034).translate(0, 0.065, 0);
+      const grip = cyl(0.016, 0.016, 0.19, 8, -0.04);
+      const pommel = new THREE.CylinderGeometry(0.038, 0.038, 0.022, 12).rotateX(Math.PI / 2).translate(0, -0.15, 0);
+      return group([[blade, m.steel], [fuller, m.silver], [guard, m.iron], [guardBar, m.iron], [grip, m.leather], [pommel, m.iron]]);
+    }
+    case 'roundShield': {
+      // escudo redondo de tábuas pintadas, umbo de ferro e borda de couro (frente em +Z)
+      const disc = new THREE.CylinderGeometry(0.36, 0.36, 0.02, 20, 1).rotateX(Math.PI / 2).translate(0, -0.05, 0);
+      const boss = new THREE.SphereGeometry(0.075, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, -0.05, 0.01);
+      const rim = new THREE.TorusGeometry(0.36, 0.014, 5, 24).translate(0, -0.05, 0);
+      return group([[disc, m.tribePaint], [boss, m.iron], [rim, m.leather]]);
+    }
+    case 'helmetSpangen': {
+      // elmo de faixas rebitadas com protetor nasal, guardas de face e orla de pele
+      const dome = new THREE.SphereGeometry(0.12, 16, 9, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1, 1.15, 1.1);
+      const ribs = [0, 1, 2, 3].map((i) => new THREE.TorusGeometry(0.125, 0.007, 3, 10, Math.PI).rotateY((i * Math.PI) / 4).scale(1, 1.12, 1.08));
+      const band = cyl(0.124, 0.123, 0.028, 16, 0.005).scale(1, 1, 1.1);
+      const nasal = new THREE.BoxGeometry(0.022, 0.08, 0.01).translate(0, -0.03, 0.136);
+      const cheeks = [1, -1].map((sx) => new THREE.BoxGeometry(0.012, 0.09, 0.07).translate(sx * 0.118, -0.05, 0.05));
+      const furTrim = new THREE.TorusGeometry(0.128, 0.022, 5, 16).rotateX(Math.PI / 2).scale(1, 1, 1.1).translate(0, -0.012, 0);
+      return group([[dome, m.iron], ...ribs.map((r) => [r, m.iron] as [THREE.BufferGeometry, THREE.Material]), [band, m.iron], [nasal, m.iron], ...cheeks.map((c) => [c, m.iron] as [THREE.BufferGeometry, THREE.Material]), [furTrim, m.fur]]);
+    }
+    case 'windSword': {
+      // Espada dos Ventos: aço claro, fio de prata incrustado (inscrição) e Aeralita no pomo e na guarda
+      const blade = new THREE.BoxGeometry(0.046, 0.84, 0.008, 1, 8, 1);
+      const p = blade.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        const k = THREE.MathUtils.smoothstep(y, 0.26, 0.42);
+        p.setX(i, p.getX(i) * (1 - k * 0.95));
+      }
+      blade.computeVertexNormals();
+      blade.translate(0, 0.08 + 0.42, 0);
+      // inscrição: traço ondulado de prata ao longo do sulco (dos dois lados)
+      const ins: [THREE.BufferGeometry, THREE.Material][] = [];
+      for (let i = 0; i < 9; i++) {
+        const y = 0.16 + i * 0.055;
+        for (const z of [0.0047, -0.0047]) ins.push([new THREE.BoxGeometry(0.006, 0.034, 0.001).rotateZ((i % 2 ? 1 : -1) * 0.5).translate(0, y, z), m.silver]);
+      }
+      const guard = new THREE.BoxGeometry(0.22, 0.024, 0.03).translate(0, 0.065, 0);
+      const guardEnds = [1, -1].map((sx) => new THREE.SphereGeometry(0.018, 8, 6).translate(sx * 0.11, 0.065, 0));
+      const gem = new THREE.OctahedronGeometry(0.018, 0).scale(1, 1.4, 0.6).translate(0, 0.065, 0.016);
+      const gem2 = new THREE.OctahedronGeometry(0.018, 0).scale(1, 1.4, 0.6).translate(0, 0.065, -0.016);
+      const grip = cyl(0.014, 0.014, 0.12, 8, 0);
+      const pommel = new THREE.SphereGeometry(0.028, 10, 8).translate(0, -0.075, 0);
+      const pgem = new THREE.OctahedronGeometry(0.016, 0).translate(0, -0.075, 0.022);
+      return group([[blade, m.steel], ...ins, [guard, m.silver], ...guardEnds.map((g) => [g, m.silver] as [THREE.BufferGeometry, THREE.Material]), [gem, m.aeralite], [gem2, m.aeralite], [grip, m.leather], [pommel, m.silver], [pgem, m.aeralite]]);
+    }
+    case 'windShield': {
+      // Escudo dos Ventos: heráldica do reino, orla e faixas de prata, umbo com cristal de Aeralita
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.27, 0.3);
+      sh.lineTo(0.27, 0.3);
+      sh.lineTo(0.27, 0.05);
+      sh.quadraticCurveTo(0.25, -0.28, 0, -0.42);
+      sh.quadraticCurveTo(-0.25, -0.28, -0.27, 0.05);
+      sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 1, curveSegments: 10 });
+      const bend = (geo: THREE.BufferGeometry, dz = 0) => {
+        const pp = geo.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < pp.count; i++) pp.setZ(i, pp.getZ(i) - pp.getX(i) * pp.getX(i) * 0.6 + dz);
+        geo.computeVertexNormals();
+        return geo;
+      };
+      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+      const pg = g.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < pg.count; i++) uv.setXY(i, (pg.getX(i) + 0.27) / 0.54, (pg.getY(i) + 0.42) / 0.72);
+      bend(g);
+      const outline = sh.getPoints(14).map((v) => new THREE.Vector3(v.x * 1.01, v.y * 1.01, 0.034));
+      const rim = bend(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outline, true), 64, 0.011, 5, true));
+      const bandH = bend(new THREE.BoxGeometry(0.5, 0.022, 0.008, 10, 1, 1).translate(0, 0.08, 0.036));
+      const bandV = bend(new THREE.BoxGeometry(0.022, 0.62, 0.008, 1, 1, 1).translate(0, -0.06, 0.036));
+      const boss = new THREE.SphereGeometry(0.06, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0.08, 0.035);
+      const crystal = new THREE.OctahedronGeometry(0.032, 0).scale(1, 1.3, 0.7).translate(0, 0.08, 0.085);
+      return group([[g, m.shieldPaint], [rim, m.silver], [bandH, m.silver], [bandV, m.silver], [boss, m.silver], [crystal, m.aeralite]]);
     }
     case 'scabbard': {
       const s = cyl(0.022, 0.016, 0.82, 8, -0.41).scale(1, 1, 0.5);

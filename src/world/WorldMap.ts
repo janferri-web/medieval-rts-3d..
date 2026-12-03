@@ -21,7 +21,7 @@ export enum TerrainType {
 }
 
 /** Recursos naturais registrados no mapa (consumidos por sistemas futuros de coleta). */
-export type ResourceKind = 'wood' | 'stone' | 'fish' | 'berries' | 'gold' | 'iron' | 'clay';
+export type ResourceKind = 'wood' | 'stone' | 'fish' | 'berries' | 'gold' | 'iron' | 'clay' | 'aeralite';
 export interface ResourceNode {
   id: number;
   kind: ResourceKind;
@@ -64,6 +64,8 @@ export class WorldMap {
   readonly waterLevel: ScalarGrid;
   /** máscara da aldeia (área aberta reservada ao crescimento) */
   readonly village: ScalarGrid;
+  /** clareira da aldeia bárbara (arco 1): 1 = chão aberto/pisoteado, 0 = floresta */
+  readonly tribe: ScalarGrid;
   readonly padHeights: number[] = [];
   /** Pesos de material por amostra: R=floresta, G=rocha, B=areia, A=lama (grama = restante). */
   splat!: Uint8Array;
@@ -94,6 +96,7 @@ export class WorldMap {
     this.pathClear = mk();
     this.waterLevel = mk();
     this.village = mk();
+    this.tribe = mk();
   }
 
   get sizeX() {
@@ -151,7 +154,7 @@ export class WorldMap {
 
   /** Proximidade de depósitos minerais (para excluir vegetação/rochas decorativas). */
   isNearDeposit(x: number, z: number, r: number): boolean {
-    for (const d of DEPOSITS) if (Math.hypot(x - d.x, z - d.z) < r + (d.kind === 'clay' ? 4 : 5)) return true;
+    for (const d of DEPOSITS) if (Math.hypot(x - d.x, z - d.z) < r + (d.kind === 'clay' ? 4 : d.kind === 'aeralite' ? 7 : 5)) return true;
     return false;
   }
 

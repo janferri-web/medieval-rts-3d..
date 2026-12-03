@@ -86,6 +86,13 @@ Screenshots da etapa 4 (13 vistas × 3 zooms) em `docs/screenshots/etapa4/`; des
 - **Esquadrões 1–3**: toque seleciona; toque duplo centraliza a câmera; toque longo salva/soma a seleção atual ou limpa.
 - **Toque duplo num soldado**: seleciona os soldados próximos da mesma classe. Com tropas selecionadas, toque no terreno = mover; toque num inimigo = atacar.
 
+## Arco 1 — Os Senhores da Tempestade
+- Explore a floresta a oeste: Valerius avisa quando a aldeia bárbara de Tharok é descoberta. Entrar no território ou atacar a tribo declara guerra; as lâminas elétricas dos bárbaros atordoam e o aço comum quase não as fere.
+- Após a derrota, pesquise **O Segredo da Tempestade** na Universidade, afaste os lobos que guardam a mina de Aeralita, extraia 20 de Aeralita e pesquise **Metalurgia dos Ventos**. No Ferreiro (aba Ventos): Espada (+25%), Escudo (−40% elemental) e Armadura (−50% atordoamento).
+- Vença Tharok: ele se ajoelha, a tribo vira aliada e as incursões cessam. Estude o **Pergaminho do Raio** e treine a Lâmina da Tempestade no Quartel; o botão do raio aparece na barra das tropas.
+- Ignorar a ameaça traz incursões cada vez maiores. Conselhos ficam na aba Conselho do Salão Real.
+- Teste rápido: `?teste` abre uma vila desenvolvida com o painel "Arco 1" (atalhos de etapa).
+
 ## Controles
 
 | Ação | Toque | PC |
