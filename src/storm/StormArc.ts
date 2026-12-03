@@ -214,8 +214,9 @@ export class StormArc {
     if (f.wolvesCleared) {
       const miners = this.g.units.units.filter((u) => !u.dead && u.faction === 'kingdom' && (u as unknown as { job?: string }).job === 'aeralite').length;
       const need = STORM.research.metallurgy.cost.aeralite ?? 20;
-      const how = aer >= need || f.metallurgyDone ? '' : miners ? ` (${miners} mineiro${miners > 1 ? 's' : ''})` : ' — toque na mina e envie trabalhadores';
-      steps.push({ text: `Extrair Aeralita · ${Math.min(aer, need)}/${need}${how}`, done: aer >= need || f.metallurgyDone });
+      const got = aer >= need || f.metallurgyDone || this.g.kc.kingdom.study?.id === 'windMetallurgy';
+      const how = got ? '' : miners ? ` (${miners} mineiro${miners > 1 ? 's' : ''})` : ' — toque na mina e envie trabalhadores';
+      steps.push({ text: got ? 'Extrair Aeralita' : `Extrair Aeralita · ${Math.min(aer, need)}/${need}${how}`, done: got });
     }
     if (f.wolvesCleared) steps.push({ text: 'Metalurgia dos Ventos (Universidade)', done: f.metallurgyDone });
     if (f.metallurgyDone) steps.push({ text: 'Equipar soldados no Ferreiro (aba Ventos)', done: f.squadReady });
