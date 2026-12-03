@@ -95,7 +95,7 @@ Screenshots da etapa 4 (13 vistas × 3 zooms) em `docs/screenshots/etapa4/`; des
 - Toque em Kael para dar ordens (defender, patrulhar, seguir esquadrão, atacar, manter posição, voltar ao Salão) ou autorizar a Fúria Celestial. O botão com o retrato alterna entre a câmera estratégica e o **modo guerreiro** (terceira pessoa); o jogo nunca pausa.
 - Modo guerreiro: joystick à esquerda, botões à direita (Atacar — combo de 3 golpes, Defender — gasta fôlego, Esquivar, Lâmina da Tempestade, Investida Relâmpago, Fúria Celestial — segurar e arrastar para mirar). Arrastar numa área livre gira a câmera. PC: WASD, J, K, Espaço, 1/2/3, Esc.
 - Derrotado, Kael fica incapacitado e se recupera no Salão Real. Valores em `src/heroes/HeroConfig.ts`.
-- Teste: `?teste` → painel "Heróis" (liberar Kael, modo guerreiro, arenas com 4 a 22 inimigos).
+- Teste: `?teste` começa com Kael pronto numa arena de treino; toque no retrato para lutar contra ondas de inimigos. O painel "Heróis" tem arenas com 4 a 22 inimigos.
 - Ignorar a ameaça traz incursões cada vez maiores. Conselhos ficam na aba Conselho do Salão Real.
 - Teste rápido: `?teste` abre uma vila desenvolvida com o painel "Arco 1" (atalhos de etapa).
 

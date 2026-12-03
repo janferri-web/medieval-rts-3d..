@@ -211,7 +211,10 @@ export class Game {
     this.heroes = new HeroSystem(this);
     this.storm.onKael = () => this.heroes.unlock();
     if (this.storm.f.rewarded && !this.heroes.kael) this.heroes.unlock();
-    if (this.kc.sandbox) this.heroes.testPanel();
+    if (this.kc.sandbox) {
+      this.heroes.testPanel();
+      this.heroes.startArena();
+    }
     renderer.domElement.addEventListener('pointerdown', () => this.sfx.unlock(), { once: true });
     this.hud = new Hud(q.level);
     this.hud.onCompass = () => {
@@ -519,6 +522,7 @@ export class Game {
       this.combat.update(dt);
       this.kc.update(dt);
       this.storm.update(dt);
+      this.heroes?.updateArena(dt);
       this.units.update(dt, this.rts.camera);
       this.work.update(dt);
       this.fx.update(dt);

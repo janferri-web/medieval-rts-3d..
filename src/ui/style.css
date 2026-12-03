@@ -459,7 +459,7 @@ html, body {
 .astorm .sg { display: none; }
 
 /* ===================== heróis: modo guerreiro (Kael) ===================== */
-.htoggle { position: fixed; z-index: 13; left: max(8px, env(safe-area-inset-left)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: 54px; height: 54px; padding: 0; border-radius: 50%; border: none; cursor: pointer;
+.htoggle { position: fixed; z-index: 13; left: max(8px, env(safe-area-inset-left)); top: calc(max(6px, env(safe-area-inset-top)) + 150px); width: 54px; height: 54px; padding: 0; border-radius: 50%; border: none; cursor: pointer;
   background: conic-gradient(#c8443a var(--hp, 100%), #3a2a22 0); box-shadow: 0 3px 10px #000a; touch-action: none; }
 .htoggle > img, .htoggle > svg { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; background: #1d2a44; }
 .htoggle > img { z-index: 1; border: 1px solid #c0c8d4; }

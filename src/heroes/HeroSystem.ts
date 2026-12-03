@@ -349,6 +349,7 @@ export class HeroSystem {
   frame(dt: number) {
     const g = this.g;
     this.fx.apply(dt, g.lighting, g.scene.fog as THREE.Fog, g.scene, g.camera.position);
+    this.updateArena(dt);
     const c = this.current;
     if (c) this.hud.update(c);
     this.panelT -= dt;
@@ -480,17 +481,18 @@ export class HeroSystem {
     return c;
   }
   /** cria inimigos (invasores) diante de Kael: classes e quantidades variadas */
-  spawnArena(mix: 'swords' | 'mixed' | 'spears' | 'army' | 'wolves') {
+  spawnArena(mix: 'swords' | 'mixed' | 'spears' | 'army' | 'wolves', at?: { x: number; z: number; yaw: number }) {
     const g = this.g;
-    const c = this.testUnlock();
+    const c = at ? this.kael! : this.testUnlock();
     this.clearArena();
-    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const o = at ?? { x: c.pos.x, z: c.pos.z, yaw: c.yaw };
+    const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw);
     const plan: ('swordsman' | 'spearman' | 'archer')[] =
       mix === 'swords' ? ['swordsman', 'swordsman', 'swordsman', 'swordsman'] : mix === 'spears' ? Array(6).fill('spearman') : mix === 'mixed' ? ['swordsman', 'swordsman', 'swordsman', 'spearman', 'spearman', 'archer', 'archer', 'archer'] : mix === 'army' ? [...Array(10).fill('swordsman'), ...Array(6).fill('spearman'), ...Array(6).fill('archer')] : [];
     plan.forEach((k, i) => {
       const row = Math.floor(i / 6), col = (i % 6) - 2.5;
       const d = (k === 'archer' ? 24 : 15) + row * 2.2;
-      let x = c.pos.x + fx * d + fz * col * 1.9, z = c.pos.z + fz * d - fx * col * 1.9;
+      let x = o.x + fx * d + fz * col * 1.9, z = o.z + fz * d - fx * col * 1.9;
       const f = g.nav.nearestFree(x, z, 8);
       if (f) (x = f.x), (z = f.y);
       const s = g.units.spawnSoldier(k, x, z, `Invasor ${i + 1}`, 'invaders');
@@ -502,6 +504,92 @@ export class HeroSystem {
     if (mix === 'wolves') g.kc.toasts.say('Lobos: use "Ver lobos" no painel do Arco 1 e leve Kael até a alcateia', 'wolf');
     g.kc.toasts.say(`Arena: ${plan.length} inimigos`, 'hero');
   }
+  // ------------------------------------------------------------------ arena automática (modo ?teste)
+  private auto: { site: THREE.Vector3; yaw: number; wave: number; wait: number; started: boolean } | null = null;
+  private static WAVES: ('swords' | 'spears' | 'mixed')[] = ['swords', 'spears', 'mixed'];
+
+  /** campo aberto e plano, longe dos edifícios e das tropas da vila (para a luta não ser decidida por elas) */
+  private findArenaSite(): THREE.Vector3 {
+    const g = this.g;
+    const hall = g.kc.buildings.hall?.pos ?? g.kc.buildings.port.pos;
+    const builds = g.kc.buildings.buildings.map((b) => b.pos);
+    const troops = g.units.units.filter((u) => !u.dead && u.kind !== 'worker' && (u.faction === 'kingdom' || u.faction === 'barbarians') && !(u as Champion).isChampion).map((u) => u.pos);
+    // terreno aberto (sem mata, água ou encosta) num raio de ~15 m
+    const open = (x: number, z: number) => {
+      for (let j = 0; j < 13; j++) {
+        const aa = (j / 12) * Math.PI * 2, rr = j === 0 ? 0 : j % 2 ? 8 : 15;
+        const px = x + Math.cos(aa) * rr, pz = z + Math.sin(aa) * rr;
+        if (!g.world.isPlayable(px, pz) || g.world.waterDepth(px, pz) > 0 || !g.nav.isFree(px, pz) || g.world.slopeAt(px, pz) > 0.25 || g.world.forest.sample(px, pz) > 0.18) return false;
+      }
+      return true;
+    };
+    // afasta-se dos edifícios e das tropas da vila; afrouxa as exigências se não houver lugar
+    for (const [bc, tc] of [[70, 60], [50, 45], [38, 35], [28, 25]]) {
+      let best: THREE.Vector3 | null = null, bestD = Infinity;
+      for (let r = 40; r <= 260; r += 10) {
+        for (let i = 0; i < 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          const x = hall.x + Math.cos(a) * r, z = hall.z + Math.sin(a) * r;
+          if (builds.some((b) => Math.hypot(b.x - x, b.z - z) < bc) || troops.some((t) => Math.hypot(t.x - x, t.z - z) < tc) || !open(x, z)) continue;
+          const d = Math.hypot(x - hall.x, z - hall.z);
+          if (d < bestD) (bestD = d), (best = new THREE.Vector3(x, 0, z));
+        }
+        if (best) return best;
+      }
+    }
+    return new THREE.Vector3(hall.x, 0, hall.z + 40);
+  }
+
+  /** modo de teste: Kael já liberado numa arena de treino; os inimigos chegam em ondas ao assumir o controle */
+  startArena() {
+    const g = this.g;
+    const c = this.testUnlock();
+    g.storm.tribe.rearm();
+    const site = this.findArenaSite();
+    // de frente para o norte da arena (os inimigos chegam por ali)
+    const yaw = Math.PI;
+    c.place(site.x, site.z, yaw);
+    c.command({ kind: 'hold', at: site.clone() });
+    this.auto = { site, yaw, wave: 0, wait: 0, started: false };
+    g.setView(site.x, site.z + 10, 0.12);
+    g.kc.toasts.say('Arena de treino: toque no retrato de Kael para lutar — os inimigos chegam em ondas', 'hero');
+  }
+
+  /** ondas da arena automática (chamado no quadro e na simulação acelerada dos testes) */
+  updateArena(dt: number) {
+    const a = this.auto, c = this.kael;
+    if (!a || !c) return;
+    if (!a.started) {
+      if (!this.inHero) return;
+      a.started = true;
+      a.wait = 2.5;
+    }
+    // os inimigos da arena lutam contra Kael e não se dispersam pelo mapa
+    let alive = 0;
+    for (const s of this.arena) {
+      if (s.dead) continue;
+      alive++;
+      if (c.alive && Math.hypot(s.pos.x - c.pos.x, s.pos.z - c.pos.z) < 45) {
+        if (s.target !== c) s.target = c;
+      } else {
+        if (s.target) s.target = null;
+        if (!s.moving && Math.hypot(s.pos.x - a.site.x, s.pos.z - a.site.z) > 14) s.moveTo(a.site.x + (s.id % 5) - 2, a.site.z - 12 + (s.id % 3));
+      }
+    }
+    if (alive > 0) return;
+    if (a.wait <= 0) a.wait = this.arena.length ? 6 : 2.5;
+    a.wait -= dt;
+    if (a.wait > 0.0001 || c.incapacitated) return;
+    a.wait = 0;
+    const mix = HeroSystem.WAVES[a.wave % HeroSystem.WAVES.length];
+    a.wave++;
+    // a onda nasce diante de Kael se ele estiver na arena; senão, no centro dela
+    const near = Math.hypot(c.pos.x - a.site.x, c.pos.z - a.site.z) < 45;
+    const o = near ? { x: c.pos.x, z: c.pos.z, yaw: c.yaw } : { x: a.site.x, z: a.site.z, yaw: a.yaw };
+    this.spawnArena(mix, o);
+    this.hud.flash(`Onda ${a.wave}: ${mix === 'swords' ? '4 espadachins' : mix === 'spears' ? '6 lanceiros' : '8 mistos (com arqueiros)'}`);
+  }
+
   clearArena() {
     for (const s of this.arena) this.g.units.remove(s);
     this.arena = [];
