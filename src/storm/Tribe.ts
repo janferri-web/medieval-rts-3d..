@@ -569,7 +569,8 @@ export class Tribe {
       if (inVillage >= 4) return this.surrender();
     }
     if (!t.target) {
-      t.hp = Math.min(t.maxHp, t.hp + T.regen * dt);
+      // só se recupera longe do combate (sem tropas do reino por perto)
+      if (!this.g.combat.threatNear(t.pos, 'barbarians', 40)) t.hp = Math.min(t.maxHp, t.hp + T.regen * dt);
       if (!foe && !t.moving && !t.action && t.pos.distanceTo(this.tharokHome) > 4) this.walk(t, this.tharokHome);
       // não se afasta da aldeia para perseguir
     } else if (t.pos.distanceTo(this.village.center) > TRIBE.territory + 10) {
