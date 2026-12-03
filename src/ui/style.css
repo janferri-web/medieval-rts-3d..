@@ -402,6 +402,7 @@ html, body {
 .advice.valerius { border-color: #9a5a3a; }
 .advice.tharok { border-color: #6a86c0; box-shadow: 0 6px 18px #000a, 0 0 14px #4a70c044, inset 0 0 0 2px #1f1a14; }
 .aportrait, .hportrait, .rportrait, .sportrait { position: relative; flex: none; width: 54px; height: 54px; border-radius: 8px; overflow: hidden; background: #3a3024; border: 1px solid #b8924a99; display: grid; place-items: center; }
+.aportrait { width: 64px; height: 64px; }
 .aportrait svg, .hportrait svg, .rportrait svg, .sportrait svg { width: 60%; height: 60%; opacity: .75; }
 .aportrait img, .hportrait img, .rportrait img, .sportrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
 .atext { min-width: 0; }
