@@ -174,15 +174,27 @@ export class Worker extends Unit {
   /** destino da fuga atual */
   fleeDest: THREE.Vector3 | null = null;
   private savedJob: Job | null = null;
+  private savedDeposit: Deposit | null = null;
+  private savedQuota: number | null = null;
+  private savedTrees = 0;
+  private savedLoad = 0;
   /** Foge para um refúgio (interrompe o trabalho; a carga é largada). */
   flee(refuge: THREE.Vector3, force = false) {
     if (this.fleeing && !force) return;
     if (!this.fleeing) {
       this.savedJob = this.job;
+      this.savedDeposit = this.deposit ?? this.preferredDeposit;
+      this.savedQuota = this.quota;
+      this.savedTrees = this.treesDone;
+      // quem já leva carga foge com ela (nada some) e depois a entrega
+      this.savedLoad = this.job && this.load > 0 && (this.state === 'TRANSPORTAR' || this.state === 'DEPOSITAR') ? this.load : 0;
       this.savedFarm = this.farmer ? this.farmer.field : null;
       this.clearFarm();
       this.cancelWork();
-      this.avatar.equip('carry', null, 'basket');
+      if (!this.savedLoad) {
+        this.avatar.equip('carry', null, 'basket');
+        this.load = 0;
+      }
       this.job = null;
     }
     this.fleeDest = refuge.clone();
@@ -194,8 +206,24 @@ export class Worker extends Unit {
   /** Retoma a atividade anterior após o perigo. */
   resume() {
     this.fleeing = false;
-    if (this.savedJob && !this.dead) this.assign(this.savedJob);
-    else if (this.savedFarm && this.makeFarmerFor && !this.dead) this.setRole(this.makeFarmerFor(this.savedFarm));
+    if (this.savedJob && !this.dead && this.savedLoad > 0) {
+      // retoma a entrega interrompida, mantendo a mina/quota designada
+      this.job = this.savedJob;
+      this.quota = this.savedQuota;
+      this.treesDone = this.savedTrees;
+      this.preferredDeposit = this.savedDeposit;
+      this.deposit = this.savedDeposit;
+      this.load = this.savedLoad;
+      this.savedLoad = 0;
+      this.recalling = false;
+      this.avatar.equip('back', TOOL[this.job].tool, 'back');
+      this.refreshClips();
+      this.carryToCastle();
+    } else if (this.savedJob && !this.dead) {
+      const q = this.savedQuota, t = this.savedTrees;
+      this.assign(this.savedJob, { deposit: this.savedDeposit ?? undefined }, q);
+      this.treesDone = t;
+    } else if (this.savedFarm && this.makeFarmerFor && !this.dead) this.setRole(this.makeFarmerFor(this.savedFarm));
   }
   private savedFarm: Field | null = null;
   /** fábrica do comportamento agrícola (injetada pelo jogo) */

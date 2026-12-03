@@ -384,7 +384,7 @@ export class KingdomController {
 
   // ================================================================== trabalhadores
   workers(): Worker[] {
-    return this.g.units.units.filter((u) => u.kind === 'worker' && !u.dead) as Worker[];
+    return this.g.units.units.filter((u) => u.kind === 'worker' && !u.dead && u.faction === 'kingdom') as Worker[];
   }
   available(): Worker[] {
     return this.workers().filter((w) => w.available);
@@ -411,7 +411,7 @@ export class KingdomController {
     const w = this.takeAvailable(d.center);
     if (!w) return;
     w.assign(d.kind, { deposit: d });
-    this.toasts.say(`${w.name}: ${d.kind === 'clay' ? 'argila' : d.kind === 'gold' ? 'mina de ouro' : 'mina de ferro'}`, d.kind === 'clay' ? 'clay' : 'pick');
+    this.toasts.say(`${w.name}: ${d.kind === 'clay' ? 'argila' : d.kind === 'gold' ? 'mina de ouro' : d.kind === 'aeralite' ? 'mina de Aeralita' : 'mina de ferro'}`, d.kind === 'clay' ? 'clay' : d.kind === 'aeralite' ? 'aeralite' : 'pick');
     this.afterDesignate();
   }
   designateField(f: Field) {
