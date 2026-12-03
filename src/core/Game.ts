@@ -179,6 +179,7 @@ export class Game {
     }, q.level === 'low' ? 500 : q.level === 'medium' ? 800 : 1100);
     this.scene.add(this.naval.group);
     this.combat = new CombatSystem(() => this.units.units, this.naval, this.sfx);
+    this.combat.nav = this.nav;
     this.setupFarm();
     // etapa 5: o jogo começa só com o Porto, oito trabalhadores e o cargueiro
     this.kc = new KingdomController(this);

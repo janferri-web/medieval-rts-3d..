@@ -146,6 +146,7 @@ export class StormArc {
     this.tribe.onSurrender = () => this.onSurrender();
     this.tribe.onRaidStart = (r) => this.onRaidStart(r.kind);
     this.tribe.onRaidLoot = (_r, n) => this.onRaidLoot(n);
+    this.tribe.onRaidRecovered = (_r, n) => g.kc.toasts.say(`Saque recuperado: +${Math.round(n)} recursos`, 'defend');
     this.tribe.onBurst = (p) => {
       const c = p.clone().setY(p.y + 1);
       for (let i = 0; i < 6; i++) {
@@ -210,7 +211,12 @@ export class StormArc {
     if (f.defeated) steps.push({ text: 'Pesquisar O Segredo da Tempestade (Universidade)', done: f.secretDone });
     if (f.secretDone) steps.push({ text: 'Encontrar o depósito de Aeralita (serra a noroeste)', done: f.siteSeen || f.wolvesCleared });
     if (f.siteSeen || f.wolvesCleared) steps.push({ text: `Afastar a alcateia (${this.wolves.alive} lobos)`, done: f.wolvesCleared });
-    if (f.wolvesCleared) steps.push({ text: `Extrair Aeralita · ${Math.min(aer, 20)}/20`, done: aer >= 20 || f.metallurgyDone });
+    if (f.wolvesCleared) {
+      const miners = this.g.units.units.filter((u) => !u.dead && u.faction === 'kingdom' && (u as unknown as { job?: string }).job === 'aeralite').length;
+      const need = STORM.research.metallurgy.cost.aeralite ?? 20;
+      const how = aer >= need || f.metallurgyDone ? '' : miners ? ` (${miners} mineiro${miners > 1 ? 's' : ''})` : ' — toque na mina e envie trabalhadores';
+      steps.push({ text: `Extrair Aeralita · ${Math.min(aer, need)}/${need}${how}`, done: aer >= need || f.metallurgyDone });
+    }
     if (f.wolvesCleared) steps.push({ text: 'Metalurgia dos Ventos (Universidade)', done: f.metallurgyDone });
     if (f.metallurgyDone) steps.push({ text: 'Equipar soldados no Ferreiro (aba Ventos)', done: f.squadReady });
     if (f.metallurgyDone || f.defeated) steps.push({ text: 'Derrotar as forças de Tharok', done: f.surrendered });
@@ -425,12 +431,16 @@ export class StormArc {
           this.routed = true;
           g.kc.toasts.say('Nossas tropas recuam diante do raio!', 'retreat');
           const home = g.kc.store.gate;
-          for (const u of alive) {
-            u.target = null;
-            u.ordered = false;
-          }
-          g.kc.recruit.orderMove(alive.filter((u) => !g.kc.recruit.cavalry.isRider(u)), home.clone());
-          for (const r of alive.filter((u) => g.kc.recruit.cavalry.isRider(u))) g.kc.recruit.cavalry.moveRider(r, home.clone());
+          // retirada correndo, espalhada em volta do ponto de reunião, sem reagir no caminho
+          alive.forEach((u, i) => {
+            const a = (i / Math.max(1, alive.length)) * Math.PI * 2;
+            const f = g.nav.nearestFree(home.x + Math.cos(a) * 5, home.z + Math.sin(a) * 5, 6);
+            const p = f ? new THREE.Vector3(f.x, 0, f.y) : home.clone();
+            if (g.kc.recruit.cavalry.isRider(u)) {
+              u.retreatT = 40;
+              g.kc.recruit.cavalry.moveRider(u, p);
+            } else u.retreat(p, 60);
+          });
           this.engaged = true;
           this.losses = Math.max(this.losses, D.losses);
         }

@@ -5,7 +5,7 @@
 export const STORM = {
   /** Lâmina da Tempestade por portador */
   blade: {
-    barbarian: { duration: 22, cooldown: 14, elemental: 0.6, stun: 1.4, chance: 0.85 },
+    barbarian: { duration: 22, cooldown: 14, elemental: 0.6, stun: 1.2, chance: 0.55 },
     tharok: { duration: 22, cooldown: 18, elemental: 0.85, stun: 1.8, chance: 1 },
     /** versão ensinada aos espadachins do reino (treino no Quartel) */
     kingdom: { duration: 10, cooldown: 45, elemental: 0.3, stun: 1.0, chance: 1 },
@@ -18,12 +18,14 @@ export const STORM = {
     swordVsStorm: 1.25, // +25% de dano contra guerreiros do raio
     /** aura da lâmina acesa: fração do dano que o aço comum (sem Espada dos Ventos) consegue causar */
     auraWard: 0.5,
+    /** chance de um golpe da Espada dos Ventos dispersar a lâmina acesa do guerreiro atingido */
+    disperse: 0.3,
     shieldElemental: 0.6, // −40% de dano elemental
     armorStun: 0.5, // −50% de duração do atordoamento
     cost: {
-      windSword: { aeralite: 2, iron: 6, coins: 20 },
-      windShield: { aeralite: 2, wood: 6, iron: 4, coins: 18 },
-      windArmor: { aeralite: 3, iron: 10, coins: 26 },
+      windSword: { aeralite: 1, iron: 6, coins: 20 },
+      windShield: { aeralite: 1, wood: 6, iron: 4, coins: 18 },
+      windArmor: { aeralite: 2, iron: 10, coins: 26 },
     },
     /** tempo de forja por soldado */
     forgeTime: 6,
@@ -33,7 +35,7 @@ export const STORM = {
     warriors: 14,
     workers: 15,
     /** atributos (sobre a base do espadachim) */
-    warrior: { hp: 240, dmg: 26, block: 0.4, aggro: 26 },
+    warrior: { hp: 175, dmg: 22, block: 0.3, aggro: 26 },
     tharok: { hp: 900, dmg: 44, block: 0.5, aggro: 30, regen: 6, burstCd: 9, burstDmg: 34, burstStun: 1.6 },
     /** reposição de guerreiros mortos (só antes da rendição) */
     respawn: 75,
@@ -60,6 +62,8 @@ export const STORM = {
     /** fração do estoque interno roubada por incursão (por recurso, teto) */
     steal: 0.08,
     stealMax: 40,
+    /** trabalhadores do reino que uma incursão pode abater */
+    maxVictims: 2,
   },
   /** pesquisas */
   research: {
@@ -72,7 +76,7 @@ export const STORM = {
     barbarian: { cost: { coins: 70, iron: 8, food: 15 }, time: 14 },
   },
   /** Aeralita */
-  aeralite: { amount: 400, carry: 4 },
+  aeralite: { amount: 400, carry: 20 },
   /** lobos */
   wolves: { count: 5, hp: 95, dmg: 13, cd: 1.3, reach: 1.5, territory: 42, aggro: 30, run: 7.2, trot: 3.2, walk: 1.4 },
   /** conselheiros */
@@ -85,6 +89,10 @@ export const STORM = {
   },
   /** rendição: vida crítica de Tharok (fração) */
   surrenderAt: 0.25,
+  /** imunidade a novo atordoamento logo após um (s) */
+  stunGuard: 1.6,
+  /** Tharok ferido se rende quando restam no máximo estes guerreiros */
+  surrenderForces: 5,
 };
 
 export type BladeOwner = 'barbarian' | 'tharok' | 'kingdom';

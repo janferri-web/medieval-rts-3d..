@@ -171,16 +171,21 @@ export class Worker extends Unit {
   }
 
   fleeing = false;
+  /** destino da fuga atual */
+  fleeDest: THREE.Vector3 | null = null;
   private savedJob: Job | null = null;
   /** Foge para um refúgio (interrompe o trabalho; a carga é largada). */
-  flee(refuge: THREE.Vector3) {
-    if (this.fleeing) return;
-    this.savedJob = this.job;
-    this.savedFarm = this.farmer ? this.farmer.field : null;
-    this.clearFarm();
-    this.cancelWork();
-    this.avatar.equip('carry', null, 'basket');
-    this.job = null;
+  flee(refuge: THREE.Vector3, force = false) {
+    if (this.fleeing && !force) return;
+    if (!this.fleeing) {
+      this.savedJob = this.job;
+      this.savedFarm = this.farmer ? this.farmer.field : null;
+      this.clearFarm();
+      this.cancelWork();
+      this.avatar.equip('carry', null, 'basket');
+      this.job = null;
+    }
+    this.fleeDest = refuge.clone();
     this.fleeing = true;
     this.state = 'CAMINHAR';
     const r = refuge.clone().add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 6));

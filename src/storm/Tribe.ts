@@ -59,6 +59,9 @@ interface Raid {
   phase: 'go' | 'act' | 'home';
   t: number;
   loot: Partial<Record<ResourceType, number>>;
+  /** trabalhadores do reino mortos nesta incursão (limite por incursão) */
+  victims: Set<number>;
+  looted?: boolean;
 }
 
 /**
@@ -87,6 +90,8 @@ export class Tribe {
   onSurrender?: () => void;
   onRaidStart?: (r: Raid) => void;
   onRaidLoot?: (r: Raid, amount: number) => void;
+  /** saqueadores mortos: carga devolvida ao reino */
+  onRaidRecovered?: (r: Raid, amount: number) => void;
   /** baixas do reino causadas pela tribo (derrota) */
   kills = 0;
   private patrolRing: THREE.Vector3[] = [];
@@ -247,6 +252,15 @@ export class Tribe {
   private updateWarrior(m: WarriorMind, dt: number, foe: Unit | null) {
     const s = m.s;
     if (s.dead || s.stunT > 0 || s.blade?.state === 'charging' || m.duty === 'raid') return;
+    // não persegue além do território: larga o alvo e volta (ou alvo em retirada)
+    const tg = s.target as unknown as { retreatT?: number } | null;
+    if (s.target && (Math.hypot(s.pos.x - TRIBE.x, s.pos.z - TRIBE.z) > TRIBE.territory + 14 || (tg?.retreatT ?? 0) > 0)) {
+      s.target = null;
+      s.march = null;
+      this.walk(s, this.village.center, undefined, true);
+      m.busy = 4;
+      return;
+    }
     // aldeia invadida: todos largam o que fazem e correm para enfrentar o inimigo
     if (foe && !this.kneeling) {
       if (s.action === 'swKneelIdle' || s.action === 'swKneel') s.action = null;
@@ -382,7 +396,7 @@ export class Tribe {
     if (!free.length) return null;
     const target = this.raidTarget(kind);
     if (!target) return null;
-    const r: Raid = { kind, members: free.map((m) => m.s), target, phase: 'go', t: 0, loot: {} };
+    const r: Raid = { kind, members: free.map((m) => m.s), target, phase: 'go', t: 0, loot: {}, victims: new Set() };
     for (const m of free) {
       m.duty = 'raid';
       m.s.action = null;
@@ -419,7 +433,9 @@ export class Tribe {
   raidMayHit = (a: Unit, w: Unit) => {
     const r = this.raids.find((x) => x.members.includes(a as Soldier));
     if (!r || r.kind === 'patrol') return false;
-    return a.pos.distanceTo(w.pos) < 26;
+    // poucas vítimas por incursão; contra a aldeia só quem estiver colado ao guerreiro
+    if (r.victims.size >= STORM.raids.maxVictims) return false;
+    return a.pos.distanceTo(w.pos) < (r.kind === 'mines' || r.kind === 'workers' ? 26 : 5);
   };
 
   private updateRaids(dt: number) {
@@ -428,7 +444,19 @@ export class Tribe {
       r.t += dt;
       const alive = r.members.filter((s) => !s.dead);
       const home = this.village.hall.points.door;
+      for (const s of alive) {
+        const t = s.target as Unit | null;
+        if (t && (t as Unit).kind === 'worker' && t.dead) r.victims.add(t.id);
+      }
       if (!alive.length) {
+        // todos os saqueadores caíram: o reino recolhe o que eles carregavam
+        let back = 0;
+        for (const [res, n] of Object.entries(r.loot)) {
+          kc.store.addStock(res as ResourceType, n!);
+          kc.economy.deposit(res as ResourceType, n!);
+          back += n!;
+        }
+        if (back >= 1) this.onRaidRecovered?.(r, back);
         this.raids.splice(this.raids.indexOf(r), 1);
         continue;
       }
@@ -439,10 +467,22 @@ export class Tribe {
       }
       if (r.phase === 'act') {
         // saque: tira do estoque interno do reino (nada aparece do nada) e leva para casa
-        if (r.kind !== 'patrol' && r.t > 6 && !Object.keys(r.loot).length) {
+        if (r.kind !== 'patrol' && r.t > 6 && !r.looted) {
+          r.looted = true;
           const eco = kc.economy;
           let total = 0;
-          for (const res of ['wood', 'gold', 'iron', 'clay', 'potato', 'quinoa', 'barley', 'fava', 'wool', 'milk'] as ResourceType[]) {
+          const hall = kc.buildings.hall ?? kc.buildings.port;
+          const atStore = !!hall && hall.point('door').distanceTo(lead.pos) < 40;
+          // longe do armazém: levam o minério das minas próximas (nada sai do estoque do Salão)
+          if (!atStore)
+            for (const d of this.g.deposits.deposits) {
+              if (d.owner === 'tribe' || d.hidden || d.depleted || d.kind === 'clay' || d.center.distanceTo(lead.pos) > 30) continue;
+              const n = d.take(Math.min(STORM.raids.stealMax, d.amount));
+              if (n <= 0) continue;
+              r.loot[d.kind as ResourceType] = (r.loot[d.kind as ResourceType] ?? 0) + n;
+              total += n;
+            }
+          if (atStore) for (const res of ['wood', 'gold', 'iron', 'clay', 'potato', 'quinoa', 'barley', 'fava', 'wool', 'milk'] as ResourceType[]) {
             const have = eco.stock[res] ?? 0;
             if (have <= 0) continue;
             const take = Math.min(have * STORM.raids.steal, STORM.raids.stealMax / 2, have);
@@ -453,7 +493,7 @@ export class Tribe {
             total += take;
           }
           eco.changed();
-          for (const s of alive) s.avatar.equip('back', 'basket', 'back');
+          if (total > 0) for (const s of alive) s.avatar.equip('back', 'basket', 'back');
           this.onRaidLoot?.(r, total);
         }
         const fighting = alive.some((s) => s.target && s.target.alive);
@@ -522,7 +562,12 @@ export class Tribe {
     // nunca morre antes de render-se: no limite, recua para o salão (e se rende sem forças)
     if (t.hp < t.maxHp * 0.06) t.hp = t.maxHp * 0.06;
     const critical = t.hp <= t.maxHp * STORM.surrenderAt;
-    if (critical && Diplomacy.tribe === 'war' && this.forcesLeft() <= 2) return this.surrender();
+    if (critical && Diplomacy.tribe === 'war' && this.forcesLeft() <= STORM.surrenderForces) return this.surrender();
+    // sem guerreiros e com o exército do reino dentro da aldeia: Tharok depõe a espada mesmo ferido de leve
+    if (Diplomacy.tribe === 'war' && this.forcesLeft() === 0) {
+      const inVillage = this.g.units.units.filter((u) => !u.dead && u.faction === 'kingdom' && u.kind !== 'worker' && Math.hypot(u.pos.x - TRIBE.x, u.pos.z - TRIBE.z) < TRIBE.territory).length;
+      if (inVillage >= 4) return this.surrender();
+    }
     if (!t.target) {
       t.hp = Math.min(t.maxHp, t.hp + T.regen * dt);
       if (!foe && !t.moving && !t.action && t.pos.distanceTo(this.tharokHome) > 4) this.walk(t, this.tharokHome);
@@ -531,7 +576,7 @@ export class Tribe {
       t.target = null;
       this.walk(t, this.tharokHome, undefined, true);
     }
-    if (critical && this.forcesLeft() > 2 && t.target) {
+    if (critical && this.forcesLeft() > STORM.surrenderForces && t.target) {
       // recua para trás dos seus guerreiros
       t.target = null;
       this.walk(t, this.village.hall.points.door, undefined, true);
@@ -616,10 +661,10 @@ export class Tribe {
       const st = this.village.store.stock;
       if (alive < STORM.tribe.warriors && this.respawnT <= 0 && !this.g.combat.threatNear(this.village.center, 'barbarians', 60)) {
         this.respawnT = STORM.tribe.respawn;
-        if (st.iron >= 6 && st.barley >= 6) {
-          this.village.store.removeStock('iron', 6);
-          this.village.store.removeStock('barley', 6);
-        }
+        // economia tribal: um novo guerreiro custa ferro e cevada do armazém da aldeia
+        if (st.iron < 6 || st.barley < 6) return;
+        this.village.store.removeStock('iron', 6);
+        this.village.store.removeStock('barley', 6);
         // remove corpos antigos para não acumular
         const dead = this.warriors.find((m) => m.s.dead);
         if (dead) {

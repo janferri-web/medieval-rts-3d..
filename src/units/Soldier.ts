@@ -53,6 +53,18 @@ export class Soldier extends Unit {
   /** velocidades de marcha e corrida (cavalaria usa as do cavalo) */
   walkSpeed = BALANCE.walkSpeed;
   runSpeed = BALANCE.runSpeed;
+  /** retirada em curso (s): a IA não procura combate */
+  retreatT = 0;
+  /** recua correndo para um ponto, sem reagir a inimigos no caminho */
+  retreat(p: THREE.Vector3, time = 30) {
+    this.target = null;
+    this.march = null;
+    this.hold = p.clone();
+    this.retreatT = time;
+    this.ordered = false;
+    if (this.action && !this.action.endsWith('Idle')) this.action = null;
+    this.moveTo(p.x, p.z, undefined, { clip: `${this.prefix}Run`, speed: this.runSpeed });
+  }
   /** alvo montado (lanceiros têm vantagem) */
   mounted = false;
   /** atributos desta unidade (cópia da tabela do tipo; a tribo e Tharok sobrescrevem) */
@@ -61,6 +73,8 @@ export class Soldier extends Unit {
   blade: StormBlade | null = null;
   /** atordoamento restante (s) */
   stunT = 0;
+  /** imunidade curta depois de um atordoamento (evita atordoamento em cadeia) */
+  stunGuard = 0;
   /** equipamentos dos Ventos (forjados com Aeralita) */
   gear = { windSword: false, windShield: false, windArmor: false };
   /** espada empunhada (o clipe de sacar volta a ela) */
@@ -172,7 +186,10 @@ export class Soldier extends Unit {
   hit(damage: number, from: THREE.Vector3, opts: HitOpts = {}) {
     if (this.dead) return;
     const by = (opts.by as Soldier | undefined) ?? null;
-    if (by && by.faction !== this.faction) Soldier.onAttacked?.(this, by);
+    if (by && by.faction !== this.faction) {
+      Soldier.onAttacked?.(this, by);
+      if (!by.dead) this.combat?.callHelp(this, by);
+    }
     // raio: o Escudo dos Ventos absorve parte do dano elemental; a Armadura dos Ventos encurta o atordoamento
     let stun = opts.stun ?? 0;
     if (opts.elemental) {
@@ -191,9 +208,13 @@ export class Soldier extends Unit {
       this.combat?.sfx.clash(this.pos.x, this.pos.z);
     }
     // aura da Lâmina da Tempestade: o aço comum resvala na energia (a Espada dos Ventos a atravessa)
+    // (flechas atravessam: a aura protege do aço de perto); a Espada dos Ventos pode dispersar o raio
     if (this.blade?.active && this.faction !== 'kingdom') {
-      const g = (opts.by as Soldier | undefined)?.gear;
-      if (!g?.windSword) damage *= STORM.wind.auraWard;
+      const att = opts.by as Soldier | undefined;
+      if (att && att.kind !== 'archer') {
+        if (!att.gear?.windSword) damage *= STORM.wind.auraWard;
+        else if (Math.random() < STORM.wind.disperse) this.blade.extinguish(true);
+      }
     }
     this.hp -= damage / Soldier.defMul(this);
     if (this.hp <= 0) return this.die();
@@ -205,6 +226,7 @@ export class Soldier extends Unit {
   stun(dur: number) {
     if (this.dead || this.transfer || this.carrier) return;
     const fresh = this.stunT <= 0;
+    if (fresh && this.stunGuard > 0) return;
     this.stunT = Math.max(this.stunT, dur);
     this.stop();
     this.stance = null;
@@ -280,6 +302,13 @@ export class Soldier extends Unit {
     this.cd -= dt;
     this.repath -= dt;
     if (this.stunT > 0 || this.blade?.state === 'charging' || this.action === 'swKneel' || this.action === 'swKneelIdle') return;
+    // em retirada: não procura combate até chegar (ou o tempo acabar)
+    if (this.retreatT > 0) {
+      this.retreatT -= dt;
+      this.target = null;
+      if (!this.moving) this.retreatT = 0;
+      return;
+    }
     const st = this.stat;
     if (!this.target || !this.target.alive) {
       this.ordered = false;
@@ -341,8 +370,10 @@ export class Soldier extends Unit {
   }
 
   update(dt: number) {
+    if (this.stunGuard > 0) this.stunGuard -= dt;
     if (this.stunT > 0 && !this.dead) {
       this.stunT -= dt;
+      if (this.stunT <= 0) this.stunGuard = STORM.stunGuard;
       if (this.stunT <= 0 && (this.action === 'swStunned' || this.action?.endsWith('Hit'))) this.action = null;
     }
     this.blade?.update(dt);

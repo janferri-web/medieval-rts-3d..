@@ -18,7 +18,8 @@ export const RES_NAMES: Record<ResourceType, string> = {
 };
 export const isFood = (r: ResourceType) => FOOD_RESOURCES.includes(r);
 
-export type Cost = Partial<Record<ResourceType | 'coins', number>>;
+/** custo; `food` = alimento genérico (tirado das culturas proporcionalmente ao estoque) */
+export type Cost = Partial<Record<ResourceType | 'coins' | 'food', number>>;
 export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 0, clay: 0, gold: 0, potato: 0, quinoa: 0, barley: 0, fava: 0, wool: 0, milk: 0, manure: 0, aeralite: 0 });
 
 /**
@@ -68,7 +69,7 @@ export class Economy {
   canAfford(c: Cost) {
     for (const [k, v] of Object.entries(c)) {
       if (!v) continue;
-      if (k === 'coins' ? this.coins < v : this.stock[k as ResourceType] < v) return false;
+      if (k === 'coins' ? this.coins < v : k === 'food' ? this.food < v : this.stock[k as ResourceType] < v) return false;
     }
     return true;
   }
@@ -78,6 +79,7 @@ export class Economy {
     for (const [k, v] of Object.entries(c)) {
       if (!v) continue;
       if (k === 'coins') this.coins -= v;
+      else if (k === 'food') this.takeFood(v);
       else this.stock[k as ResourceType] -= v;
     }
     this.changed();
@@ -87,6 +89,7 @@ export class Economy {
     for (const [k, v] of Object.entries(c)) {
       if (!v) continue;
       if (k === 'coins') this.coins += v;
+      else if (k === 'food') this.stock.potato += v;
       else this.stock[k as ResourceType] += v;
     }
     this.changed();
@@ -96,6 +99,12 @@ export class Economy {
   foodVariety(population: number) {
     const min = Math.max(1, population * BALANCE.kingdom.diversity.minPerPerson);
     return FOOD_RESOURCES.filter((r) => this.stock[r] >= min);
+  }
+
+  private takeFood(n: number) {
+    const total = this.food;
+    if (total <= 0) return;
+    for (const r of FOOD_RESOURCES) this.stock[r] -= (this.stock[r] / total) * Math.min(n, total);
   }
 
   /** Consumo de alimentos: tira de cada cultura proporcionalmente ao estoque. Retorna a fração atendida (0..1). */

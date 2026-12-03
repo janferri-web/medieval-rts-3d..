@@ -4,7 +4,7 @@
  */
 export const BALANCE = {
   /** capacidade de transporte por viagem */
-  carry: { wood: 10, gold: 8, iron: 8, clay: 10, aeralite: 4 },
+  carry: { wood: 10, gold: 8, iron: 8, clay: 10, aeralite: 20 },
   /** quantidade inicial em cada depósito */
   deposit: { gold: 1200, iron: 1500, clay: 2000, aeralite: 400 },
   /** madeira por árvore (multiplicada pela escala da árvore) */
