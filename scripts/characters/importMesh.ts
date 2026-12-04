@@ -22,6 +22,8 @@ import { quantize } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { loadBase, loadSkeleton } from './mh';
 import { buildBody, BodySpec } from './body';
+import { loadGlb, normalize as normalizeMounted, weldMap as weldMounted, segment as segmentMounted } from './segmentMounted';
+import { readFileSync } from 'node:fs';
 
 type V3 = [number, number, number];
 const OUT = join(process.cwd(), 'public', 'characters');
@@ -31,12 +33,18 @@ const SPECS: Record<string, BodySpec> = {
   kael: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
   lanceiro: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
   espadachim: { female: false, muscle: 0.65, thin: 0.18, height: 0.08, asian: 0.0, african: 0 },
+  // cavaleiros (malha montada: o cavaleiro é separado do cavalo e ligado na pose sentada)
+  cav_leve: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
 };
 /**
  * Correção do ponto de empunhadura (m, referencial da mão), medida no estúdio: centróide da mão
  * fechada (clipe de repouso com espada) menos o `grip` — aplicada a 70% para o cabo passar por
  * dentro dos dedos, não sobre os nós.
  */
+/** personagens de luvas: as mãos transplantadas recebem a cor da luva, não a da pele */
+const GLOVED = new Set(['cav_leve']);
+/** marcadores de depuração (DEBUG_W) */
+const dbgMarks: V3[] = [];
 const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {
   // empunhadura medida no punho fechado (centróide dedos+palma+polegar menos grip, 70%)
   lanceiro: { R: [0.0184 * 0.7, 0.0292 * 0.7, -0.0095 * 0.7], L: [-0.0209 * 0.7, 0.0399 * 0.7, -0.005 * 0.7] },
@@ -169,22 +177,65 @@ async function main() {
     nrm.push(norm([wm[0] * n[0] + wm[4] * n[1] + wm[8] * n[2], wm[1] * n[0] + wm[5] * n[1] + wm[9] * n[2], wm[2] * n[0] + wm[6] * n[1] + wm[10] * n[2]]));
     uv.push(UV0.getElement(i, []) as [number, number]);
   }
-  const idx = Array.from(prim.getIndices()!.getArray()!);
+  let idx = Array.from(prim.getIndices()!.getArray()!);
+  // modo montado: só o cavaleiro (separado do cavalo), nas coordenadas normalizadas do cavalo
+  const MOUNT = process.env.MOUNTED_SEG;
+  let seatH: V3 = [0, 0, 0];
+  if (MOUNT) {
+    const Lm = await loadGlb(file);
+    normalizeMounted(Lm.pos);
+    const lab = segmentMounted(Lm, JSON.parse(readFileSync(MOUNT, 'utf8')), weldMounted(Lm.pos, 0.004));
+    const mp = new Map<number, number>();
+    pos.length = nrm.length = uv.length = 0;
+    idx = [];
+    for (let t = 0; t < Lm.idx.length; t += 3) {
+      const tv = [Lm.idx[t], Lm.idx[t + 1], Lm.idx[t + 2]];
+      if (!tv.every((v) => lab[v] === 1)) continue;
+      for (const v of tv) {
+        let j = mp.get(v);
+        if (j === undefined) {
+          j = pos.length;
+          mp.set(v, j);
+          pos.push([...Lm.pos[v]] as V3);
+          nrm.push(norm(Lm.nrm[v]));
+          uv.push(Lm.uv[v]);
+        }
+        idx.push(j);
+      }
+    }
+    nv = pos.length;
+    const top = Math.max(...pos.map((p) => p[1]));
+    const sp = pos.filter((p) => Math.abs(p[0]) < 0.08 && p[2] > -0.35 && p[2] < 0.12);
+    const seat = Math.min(...sp.map((p) => p[1]));
+    const seatPts = sp.filter((p) => p[1] < seat + 0.03);
+    seatH = [0, seat, seatPts.reduce((a, p) => a + p[2], 0) / seatPts.length];
+    (globalThis as unknown as { __mount: { top: number; seat: number } }).__mount = { top, seat };
+    console.log(`montado: cavaleiro ${nv} vértices, topo ${top.toFixed(3)}, assento ${seatH.map((v) => v.toFixed(3))}`);
+  }
   // ------------------------------------------------------------ corpo de referência
   const base = loadBase();
   const sk = loadSkeleton();
   const body = buildBody(base, sk, SPECS[id]);
   // o topo da malha fica acima do couro cabeludo: cabelo (Kael) ou elmo (lanceiro)
-  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06, espadachim: 0.07 };
+  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06, espadachim: 0.07, cav_leve: 0.07 };
   const H = hArg ? +hArg : body.lm.H + (TOP[id] ?? 0.02);
-  // escala e alinhamento: pés em 0, centro x = 0, tronco alinhado em z com o corpo de referência
-  let mn: V3 = [1e9, 1e9, 1e9], mx: V3 = [-1e9, -1e9, -1e9];
-  for (const p of pos) for (let k = 0; k < 3; k++) (mn[k] = Math.min(mn[k], p[k])), (mx[k] = Math.max(mx[k], p[k]));
-  const sc = H / (mx[1] - mn[1]);
-  for (const p of pos) {
-    p[0] = (p[0] - (mn[0] + mx[0]) / 2) * sc;
-    p[1] = (p[1] - mn[1]) * sc;
-    p[2] *= sc;
+  // assento do cavaleiro (≈ 9 cm abaixo da articulação do quadril) e escala pela altura sentado
+  const seatR: V3 = [0, body.lm.hipY - 0.09, body.bones[body.boneIndex.get('thigh.L')!].head[2]];
+  if (MOUNT) {
+    const { top, seat } = (globalThis as unknown as { __mount: { top: number; seat: number } }).__mount;
+    const sc = (H - seatR[1]) / (top - seat);
+    for (const p of pos) for (let k = 0; k < 3; k++) p[k] = (p[k] - seatH[k]) * sc + seatR[k];
+    console.log(`montado: escala do cavaleiro ${sc.toFixed(3)}`);
+  } else {
+    // escala e alinhamento: pés em 0, centro x = 0, tronco alinhado em z com o corpo de referência
+    let mn: V3 = [1e9, 1e9, 1e9], mx: V3 = [-1e9, -1e9, -1e9];
+    for (const p of pos) for (let k = 0; k < 3; k++) (mn[k] = Math.min(mn[k], p[k])), (mx[k] = Math.max(mx[k], p[k]));
+    const sc = H / (mx[1] - mn[1]);
+    for (const p of pos) {
+      p[0] = (p[0] - (mn[0] + mx[0]) / 2) * sc;
+      p[1] = (p[1] - mn[1]) * sc;
+      p[2] *= sc;
+    }
   }
   const bodyTris: number[] = [];
   for (const f of base.groups.get('body')!) bodyTris.push(f.v[0], f.v[1], f.v[2], f.v[0], f.v[2], f.v[3]);
@@ -198,6 +249,7 @@ async function main() {
   const lm = body.lm;
   const dz = zMean(used.map(mhP), lm.waistY, lm.chestY) - zMean(pos, lm.waistY, lm.chestY);
   for (const p of pos) p[2] += dz;
+  seatR[2] += dz;
 
   // ------------------------------------------------------------ soldagem
   // A malha exportada vem dividida em centenas de ilhas (uma por ilha UV) cujas bordas não
@@ -521,6 +573,119 @@ async function main() {
     return { at, T };
   };
   const handInfo: Record<string, { W: V3; d: V3; sx: number; L: number }> = {};
+  /** IK de dois segmentos: joelho/cotovelo entre A e C com comprimentos l1, l2, dobrando para `pole` */
+  const ik2 = (A: V3, C: V3, l1: number, l2: number, pole: V3): V3 => {
+    const d = sub(C, A);
+    const dist = Math.min(len(d), (l1 + l2) * 0.999);
+    const dir = norm(d);
+    const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const pp = norm(sub(pole, mul(dir, dot(pole, dir))));
+    return add(add(A, mul(dir, a)), mul(pp, h));
+  };
+  if (MOUNT)
+    for (const s of ['.L', '.R']) {
+      const sx = s === '.L' ? 1 : -1;
+      // pernas: tornozelo = centro do cano da bota acima da sola; ponta = frente do pé; joelho por IK
+      const side = samp.filter((p) => p[0] * sx > 0.06);
+      const sole = Math.min(...side.map((p) => p[1]));
+      const foot = side.filter((p) => p[1] < sole + 0.16);
+      const toe = foot.reduce((a, p) => (p[2] > a[2] ? p : a));
+      const sl = side.filter((p) => Math.abs(p[1] - (sole + 0.13)) < 0.015 && p[2] < toe[2] - 0.08);
+      const ank = mul(sl.reduce((a, p) => add(a, p), [0, 0, 0] as V3), 1 / sl.length);
+      const hip = head(bi.get('thigh' + s)!);
+      const lT = len(sub(R0('shin' + s), R0('thigh' + s))), lS = len(sub(R0('foot' + s), R0('shin' + s)));
+      const knee = ik2(hip, ank, lT, lS, norm([sx * 0.3, 0, 1]));
+      aim('thigh' + s, 'shin' + s, knee);
+      aim('shin' + s, 'foot' + s, ank);
+      const fd = norm([toe[0] - ank[0], 0, toe[2] - ank[2]]);
+      aim('foot' + s, 'toes' + s, [toe[0] - fd[0] * 0.075, sole + R0('toes' + s)[1], toe[2] - fd[2] * 0.075]);
+      // braços: ponta dos dedos = ponto da mão mais distante do ombro; punho recuado da ponta ao
+      // longo do antebraço; cotovelo por IK (para fora, para trás e para baixo)
+      const S = head(bi.get('upperarm' + s)!);
+      const e0 = R0('forearm' + s), w0 = R0('hand' + s);
+      const up = len(sub(e0, R0('upperarm' + s))), fo = len(sub(w0, e0));
+      let T: V3 = S, td = 0;
+      for (const p of samp) {
+        if (p[0] * sx < 0.02 || p[1] < seatR[1] + 0.05 || p[1] > S[1] || p[2] < seatR[2] - 0.05) continue;
+        const d = len(sub(p, S));
+        if (d > td) (td = d), (T = p);
+      }
+      const pole = norm([sx * 0.55, -0.35, -0.75]);
+      let Wr: V3 = sub(T, mul(norm(sub(T, S)), 0.11)), E: V3 = S;
+      for (let it = 0; it < 4; it++) {
+        E = ik2(S, Wr, up, fo, pole);
+        Wr = sub(T, mul(norm(sub(T, E)), 0.11));
+      }
+      // o braço do modelo é mais longo que o de referência: com o alcance no limite o IK alinha o
+      // cotovelo na reta ombro–punho, que atravessa o peito. Cotovelo pela geometria da manga:
+      // parte de um palpite aberto para fora/trás e converge ao eixo do tubo (média das amostras
+      // vizinhas, só do lado de fora do tronco).
+      {
+        const reach = len(sub(Wr, S)), k = Math.max(1, (reach * 1.12) / (up + fo));
+        let Eg = ik2(S, Wr, up * k, fo * k, norm([sx * 0.8, -0.2, -0.55]));
+        for (let it = 0; it < 8; it++) {
+          let c: V3 = [0, 0, 0], n = 0;
+          for (const p of samp)
+            if (p[0] * sx > 0.1 && len(sub(p, Eg)) < 0.1) (c = add(c, p)), n++;
+          if (n < 8) break;
+          Eg = mul(c, 1 / n);
+        }
+        // antebraço: segue o tubo a partir do cotovelo (centróide de fatias perpendiculares); a
+        // ponta dos dedos é o último ponto do tubo — a mão pousada na coxa não puxa para a túnica
+        {
+          let c = Eg, dir = norm(sub(Wr, Eg));
+          const path: V3[] = [];
+          let tip: V3 | null = null;
+          for (let st = 0; st < 22; st++) {
+            const nx = add(c, mul(dir, 0.03));
+            let cc: V3 = [0, 0, 0], n = 0;
+            const pts: V3[] = [];
+            for (const p of samp)
+              if (Math.abs(dot(sub(p, nx), dir)) < 0.018 && len(sub(p, nx)) < 0.075) (cc = add(cc, p)), n++, pts.push(p);
+            // a mão termina quando a fatia fica rala (sobram só alças/dobras soltas)
+            if (n < (st > 6 ? 10 : 3)) break;
+            cc = mul(cc, 1 / n);
+            const spread = pts.reduce((a, p) => a + len(sub(p, cc)), 0) / n;
+            const nd = norm(sub(cc, c));
+            if (st > 2 && dot(nd, dir) < 0.5) break;
+            dir = norm(add(mul(dir, 0.6), mul(nd, 0.4)));
+            c = cc;
+            path.push(c);
+            // farthest point of this slice along dir: candidate fingertip
+            let best = -1e9;
+            for (const p of pts) {
+              const pr = dot(sub(p, Eg), dir);
+              if (pr > best) (best = pr), (tip = p);
+            }
+            if (process.env.TUBE) console.log(`tubo ${s} ${st}: n ${n} dispersão ${spread.toFixed(3)} ${c.map((v) => v.toFixed(3))}`);
+            if (spread > 0.075) break;
+          }
+          if (tip && path.length > 4) {
+            const Tn = tip as V3;
+            if (process.env.TUBE) dbgMarks.push(...path, Tn);
+            console.log(`montado ${s}: tubo ${path.length} passos, dedos ${T.map((v) => v.toFixed(3))} → ${Tn.map((v) => v.toFixed(3))}`);
+            T = Tn;
+            Wr = sub(T, mul(norm(sub(T, Eg)), 0.11));
+          }
+        }
+        console.log(`montado ${s}: cotovelo IK ${E.map((v) => v.toFixed(3))} → manga ${Eg.map((v) => v.toFixed(3))} (alcance ${reach.toFixed(3)}, ref ${(up + fo).toFixed(3)})`);
+        E = Eg;
+      }
+      aim('upperarm' + s, 'forearm' + s, E);
+      aim('forearm' + s, 'hand' + s, Wr);
+      const hb = bi.get('hand' + s)!, mb = bi.get('middle1' + s)!;
+      const Wp = head(hb);
+      applyTo(hb, rotBetween(sub(head(mb), Wp), sub(T, Wp), Wp, Math.PI));
+      const m3b = bi.get('middle3' + s)!;
+      const tipNow = apply(M[m3b], bones[m3b].tail as V3);
+      const k = Math.min(1.35, Math.max(0.85, len(sub(T, Wp)) / Math.max(0.05, len(sub(tipNow, Wp)))));
+      applyTo(hb, { R: [k, 0, 0, 0, k, 0, 0, 0, k], t: sub(Wp, mul(Wp, k)) });
+      handInfo[s] = { W: Wp, d: norm(sub(T, Wp)), sx, L: len(sub(T, Wp)) };
+      const f3 = (v: V3) => v.map((x) => x.toFixed(3)).join(',');
+      console.log(`montado ${s}: quadril ${f3(hip)} joelho ${f3(knee)} tornozelo ${f3(ank)} ponta ${f3(toe)} | ombro ${f3(S)} cotovelo ${f3(E)} punho ${f3(Wr)} dedos ${f3(T)}`);
+    }
+  else
   for (const s of ['.L', '.R']) {
     const sx = s === '.L' ? 1 : -1;
     // pernas: joelho e tornozelo nas alturas anatômicas do corpo de referência, centrados na seção
@@ -648,8 +813,88 @@ async function main() {
   const allowed: Record<string, Set<string>> = { armL: new Set(['armL', 'core']), armR: new Set(['armR', 'core']), legL: new Set(['legL', 'core']), legR: new Set(['legR', 'core']) };
   let refiltered = 0;
   const armOwned = new Uint8Array(nw);
+  // montado: as mãos repousam no colo — a posse por distância ao osso confunde coxa/bolsa/cinto
+  // com o antebraço. Posse geodésica: crescimento de regiões pela malha soldada a partir de
+  // sementes inequívocas (perto de uma cadeia e longe das outras).
+  let geoLabel: string[] | null = null;
+  if (MOUNT) {
+    // montado: braços dobrados à frente do peito e mãos no colo. A distância bruta ao eixo do osso
+    // favorece os membros finos (o peito fica mais perto do eixo do braço que do da coluna). Posse
+    // pela distância à SUPERFÍCIE de cada osso: eixo menos o raio medido no corpo de referência.
+    const rad = new Float32Array(bones.length);
+    {
+      const acc: number[][] = bones.map(() => []);
+      for (let k = 0; k < used.length; k++) {
+        const v = used[k];
+        let bb = body.jIdx[v * 4], bw = body.jW[v * 4];
+        for (let j = 1; j < 4; j++) if (body.jW[v * 4 + j] > bw) (bw = body.jW[v * 4 + j]), (bb = body.jIdx[v * 4 + j]);
+        if (bw > 0.6) acc[bb].push(segD(tp[k], bb));
+      }
+      for (let b = 0; b < bones.length; b++) {
+        const a = acc[b].sort((x, y) => x - y);
+        rad[b] = a.length ? a[Math.floor(a.length / 2)] : 0.03;
+      }
+    }
+    const surfD = (p: V3, b: number) => segD(p, b) - rad[b];
+    const hipJY = J[bi.get('thigh.L')!][1];
+    const handBone = bones.map((b) => /^(hand|thumb|index|middle|ring|pinky)/.test(b.name));
+    const cnt: Record<string, number> = {};
+    geoLabel = [];
+    for (let i = 0; i < nw; i++) {
+      const best: Record<string, number> = {};
+      // a mão original é substituída pela do MakeHuman: os ossos da mão não reivindicam a túnica do colo
+      // e a superfície do braço precisa estar voltada para fora do eixo (a túnica sob o antebraço olha para cima)
+      for (const b of deforming) {
+        if (handBone[b]) continue;
+        const ch = chainIdx[b];
+        let d = surfD(wpos[i], b);
+        if (ch.startsWith('arm')) {
+          const ab = sub(segB[b], segA[b]);
+          const t = Math.min(1, Math.max(0, dot(sub(wpos[i], segA[b]), ab) / Math.max(1e-9, dot(ab, ab))));
+          const radial = norm(sub(wpos[i], add(segA[b], mul(ab, t))));
+          if (dot(radial, wnrm[i]) < 0) d += 0.1;
+        }
+        best[ch] = Math.min(best[ch] ?? 1e9, d);
+      }
+      const own = Object.entries(best).sort((a, b) => a[1] - b[1]);
+      let c = own[1][1] - own[0][1] < 0.02 && own[1][0] === 'core' ? 'core' : own[0][0];
+      // manga justa: longe da superfície do braço é roupa do tronco/colo (fica com o 2º colocado)
+      // (o punho/manopla alarga: perto do eixo do antebraço continua sendo braço)
+      if (c.startsWith('arm') && best[c] > 0.07 && segD(wpos[i], bi.get('forearm' + (c === 'armL' ? '.L' : '.R'))!) > 0.085)
+        c = own.find(([ch]) => !ch.startsWith('arm'))![0];
+      // cinto e cintura (acima da articulação do quadril) pertencem ao tronco
+      if (c.startsWith('leg') && wpos[i][1] > hipJY + 0.03) c = 'core';
+      geoLabel.push(c);
+      cnt[c] = (cnt[c] ?? 0) + 1;
+    }
+    const shoulderY = Math.min(J[bi.get('upperarm.L')!][1], J[bi.get('upperarm.R')!][1]);
+    console.log(`posse por superfície (raios ${['chest', 'spineMid', 'upperarm.L', 'forearm.L', 'thigh.L'].map((n) => bi.has(n) ? n + ' ' + rad[bi.get(n)!].toFixed(3) : '').join(', ')}; ombro ${shoulderY.toFixed(2)}):`, JSON.stringify(cnt));
+  }
   for (let i = 0; i < nw; i++) {
     const p = wpos[i];
+    if (geoLabel) {
+      const c0 = geoLabel[i];
+      if (c0.startsWith('arm')) armOwned[i] = 1;
+      // fora dos braços: nenhum peso de braço, exceto a costura do ombro
+      const keep = (b: number) => {
+        const c = chainIdx[b];
+        if (c0 === 'core') return !c.startsWith('arm') || (bones[b].name.startsWith('upperarm') && p[1] > J[b][1] - 0.12);
+        return c === c0 || c === 'core';
+      };
+      const m = new Map<number, number>();
+      let s = 0;
+      for (const [b, w] of W[i]) if (keep(b)) (m.set(b, w), (s += w));
+      if (s < 0.999) refiltered++;
+      if (s < 0.2) {
+        let bb = -1, bd = 1e9;
+        for (const b of deforming) if ((c0 === 'core' ? !chainIdx[b].startsWith('arm') : chainIdx[b] === c0) && segD(p, b) < bd) (bd = segD(p, b)), (bb = b);
+        W[i] = new Map([[bb, 1]]);
+      } else {
+        for (const [b, w] of m) m.set(b, w / s);
+        W[i] = m;
+      }
+      continue;
+    }
     const best: Record<string, number> = {};
     for (const b of deforming) {
       const c = chainIdx[b];
@@ -682,7 +927,7 @@ async function main() {
   const loose = new Float32Array(nw);
   for (let i = 0; i < nw; i++) {
     const p = wpos[i];
-    if (p[1] > hipY + 0.04 || p[1] < kneeY - 0.3 || armOwned[i]) continue;
+    if (MOUNT || p[1] > hipY + 0.04 || p[1] < kneeY - 0.3 || armOwned[i]) continue;
     const away = Math.min(1, Math.max(0, (dist[i] - 0.025) / 0.03));
     const gap = Math.abs(p[0]) < Math.abs(J[thL][0]) * 0.9 && p[1] < hipY - 0.05 ? 1 : 0;
     const fade = Math.min(1, (hipY + 0.04 - p[1]) / 0.08);
@@ -723,7 +968,12 @@ async function main() {
         continue;
       }
       const avg = new Map<number, number>();
-      const ns = [...adj[i]];
+      // montado: não mistura pesos através da fronteira entre membros (mão no colo)
+      const ns = [...adj[i]].filter((j) => !geoLabel || geoLabel[j] === geoLabel[i]);
+      if (!ns.length) {
+        next.push(W[i]);
+        continue;
+      }
       for (const j of ns) for (const [b, w] of W[j]) avg.set(b, (avg.get(b) ?? 0) + w / ns.length);
       const m = new Map<number, number>();
       for (const [b, w] of W[i]) m.set(b, w * (1 - lam));
@@ -746,6 +996,34 @@ async function main() {
     const top = [...W[i].entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
     const s = top.reduce((a, [, w]) => a + w, 0) || 1;
     top.forEach(([b, w], k) => ((wj[i * 4 + k] = b), (ww[i * 4 + k] = w / s)));
+  }
+  // dev: DEBUG_W=<saída.glb> — malha soldada colorida pela cadeia dominante (braço R vermelho, L azul, pernas verde/amarelo)
+  if (process.env.DEBUG_W) {
+    const d = new Document(), bf = d.createBuffer(), sc = d.createScene();
+    const P: number[] = [], C: number[] = [], I: number[] = [];
+    const col: Record<string, number[]> = { core: [0.7, 0.7, 0.7], armR: [1, 0.1, 0.1], armL: [0.1, 0.3, 1], legR: [0.1, 0.9, 0.1], legL: [1, 0.9, 0.1] };
+    for (let t = 0; t < idx.length; t += 3)
+      for (let k = 0; k < 3; k++) {
+        const w = weld[idx[t + k]];
+        const acc: Record<string, number> = {};
+        const key = (b: number) => {
+          if (!process.env.DEBUG_BONES) return chainIdx[b];
+          const n = bones[b].name;
+          return n.startsWith('upperarm') ? 'armR' : n.startsWith('forearm') ? 'legR' : chainIdx[b].startsWith('arm') ? 'armL' : 'core';
+        };
+        for (let j = 0; j < 4; j++) acc[key(wj[w * 4 + j])] = (acc[key(wj[w * 4 + j])] ?? 0) + ww[w * 4 + j];
+        const c = [0, 0, 0];
+        for (const [ch, x] of Object.entries(acc)) for (let q = 0; q < 3; q++) c[q] += (col[ch] ?? col.core)[q] * x;
+        P.push(...wpos[w]); C.push(...c); I.push(I.length);
+      }
+    for (const m of dbgMarks) {
+      const q = 0.012, b0 = P.length / 3;
+      for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) P.push(m[0] + x * q, m[1] + y * q, m[2] + z * q), C.push(1, 0, 1);
+      for (const k of [0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5]) I.push(b0 + k);
+    }
+    const acc = (a: number[], ty: 'VEC3' | 'SCALAR') => d.createAccessor().setType(ty).setArray(ty === 'SCALAR' ? new Uint32Array(a) : new Float32Array(a)).setBuffer(bf);
+    sc.addChild(d.createNode().setMesh(d.createMesh().addPrimitive(d.createPrimitive().setAttribute('POSITION', acc(P, 'VEC3')).setAttribute('COLOR_0', acc(C, 'VEC3')).setIndices(acc(I, 'SCALAR')))));
+    await new NodeIO().write(process.env.DEBUG_W, d);
   }
   for (let i = 0; i < nv; i++)
     for (let k = 0; k < 4; k++) {
@@ -828,15 +1106,31 @@ async function main() {
     };
     const skinLike = (c: V3) => c[0] > 0.42 && c[0] > c[1] + 0.05 && c[1] > c[2] - 0.03 && c[0] < 0.99;
     const keep: number[] = [];
-    let removed = 0;
+    let removed = 0, bridges = 0;
+    const armBridgeY = Math.min(J[bi.get('upperarm.L')!][1], J[bi.get('upperarm.R')!][1]) - 0.15;
     const skinTris: { uv: [number, number]; c: V3; a: number }[] = [];
+    const gloveTris: typeof skinTris = [];
     for (let t = 0; t < idx.length; t += 3) {
       const tv = [idx[t], idx[t + 1], idx[t + 2]];
       const cen = mul(add(add(pos[tv[0]], pos[tv[1]]), pos[tv[2]]), 1 / 3);
       const cuv: [number, number] = [(uv[tv[0]][0] + uv[tv[1]][0] + uv[tv[2]][0]) / 3, (uv[tv[0]][1] + uv[tv[1]][1] + uv[tv[2]][1]) / 3];
       let del = false;
+      // montado: a malha original funde o antebraço/mão com a coxa onde a mão repousa — as
+      // "pontes" entre braço e o resto (abaixo do ombro) esticariam como lâminas ao erguer o braço
+      if (MOUNT) {
+        const arm = tv.map((v) => {
+          const w = weld[v];
+          let a = 0;
+          for (let j = 0; j < 4; j++) if (chainIdx[wj[w * 4 + j]].startsWith('arm')) a += ww[w * 4 + j];
+          return a;
+        });
+        if (Math.max(...arm) > 0.6 && Math.min(...arm) < 0.25 && cen[1] < armBridgeY) {
+          bridges++;
+          continue;
+        }
+      }
       for (const h of Object.values(handInfo)) {
-        if (cen[0] * h.sx < 0.15 || len(sub(cen, h.W)) > 0.32) continue;
+        if ((!MOUNT && cen[0] * h.sx < 0.15) || len(sub(cen, h.W)) > 0.32) continue;
         const proj = dot(sub(cen, h.W), h.d);
         // distância ao eixo punho→ponta: só o volume da própria mão (o tabardo atrás dela fica)
         const ax = len(sub(sub(cen, h.W), mul(h.d, Math.min(h.L, Math.max(0, proj)))));
@@ -844,6 +1138,7 @@ async function main() {
         if (proj > h.L + 0.03 || ax > (skinLike(c) ? 0.085 : 0.06)) continue;
         if (proj > 0.03 || (proj > 0.008 && ax < 0.045) || (proj > -0.015 && skinLike(c))) {
           del = true;
+          if (proj > 0.04) gloveTris.push({ uv: cuv, c, a: 0 });
           if (proj > 0.04 && skinLike(c)) {
             const a = Math.abs((uv[tv[1]][0] - uv[tv[0]][0]) * (uv[tv[2]][1] - uv[tv[0]][1]) - (uv[tv[2]][0] - uv[tv[0]][0]) * (uv[tv[1]][1] - uv[tv[0]][1]));
             skinTris.push({ uv: cuv, c, a });
@@ -892,15 +1187,23 @@ async function main() {
     // triângulo de maior área UV com a cor mais próxima da média
     const mc = skinTris.reduce((acc, s2) => add(acc, s2.c), [0, 0, 0] as V3).map((v) => v / Math.max(1, skinTris.length)) as V3;
     skinTris.sort((x, y) => len(sub(x.c, mc)) - y.a * 2000 - (len(sub(y.c, mc)) - x.a * 2000));
-    const skinUV = skinTris[0]?.uv ?? [0.5, 0.5];
+    let skinUV = skinTris[0]?.uv ?? [0.5, 0.5];
+    // luvas (cavaleiros): as mãos de referência usam a cor mediana da própria luva
+    if (GLOVED.has(id) && gloveTris.length) {
+      const lum = (c: V3) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+      gloveTris.sort((x, y) => lum(x.c) - lum(y.c));
+      skinUV = gloveTris[Math.floor(gloveTris.length / 2)].uv;
+      console.log(`luvas: ${gloveTris.length} triângulos, cor ${gloveTris[Math.floor(gloveTris.length / 2)].c.map((v) => v.toFixed(2))}`);
+    }
     // mãos do corpo de referência
+    const hipJY = J[bi.get('thigh.L')!][1];
     const handBone = bones.map((b) => /^(forearm|hand|thumb|index|middle|ring|pinky)/.test(b.name));
     const handFaces = base.groups.get('body')!.filter((fc) =>
       fc.v.every((v) => {
         const p = posed(v);
         let wh = 0;
         for (let k = 0; k < 4; k++) if (handBone[body.jIdx[v * 4 + k]]) wh += body.jW[v * 4 + k];
-        return wh > 0.6 && Object.values(handInfo).some((h) => p[0] * h.sx > 0.15 && len(sub(p, h.W)) < 0.35 && dot(sub(p, h.W), h.d) > -0.035);
+        return wh > 0.6 && Object.values(handInfo).some((h) => (MOUNT ? p[0] * h.sx > h.W[0] * h.sx - 0.12 : p[0] * h.sx > 0.15) && len(sub(p, h.W)) < 0.35 && dot(sub(p, h.W), h.d) > -0.035);
       }),
     );
     const domCount = new Map<string, number>();
@@ -949,6 +1252,7 @@ async function main() {
     }
     for (const t of hTris) idx.push(off + t);
     nv = pos.length;
+    console.log(`pontes braço–corpo removidas: ${bridges}`);
     console.log(`mãos: ${removed} triângulos da malha original removidos, ${hTris.length / 3} da mão de referência (pele uv ${skinUV.map((v) => v.toFixed(3))})`);
   }
 
@@ -974,13 +1278,42 @@ async function main() {
   const aW = acc(jW, 'VEC4', Float32Array);
   const gmat = doc.createMaterial('body');
   const nodes: GNode[] = bones.map((b) => doc.createNode(b.name.replace('.', '_')));
+  // Ligação: em pé, o esqueleto já está na pose da malha (rotação identidade). Montado, a malha está
+  // sentada: o repouso é o esqueleto em pé com os comprimentos medidos (cada segmento "desrotacionado"
+  // pela rotação do osso pai) e as matrizes inversas de ligação são as da pose sentada medida (F⁻¹),
+  // de modo que os clipes montados reproduzem a malha sem alteração.
+  let Jr: V3[] = J;
+  const ibm: number[] = [];
+  if (MOUNT) {
+    const Rn = M.map((m) => {
+      const R = m.R;
+      const det = R[0] * (R[4] * R[8] - R[5] * R[7]) - R[1] * (R[3] * R[8] - R[5] * R[6]) + R[2] * (R[3] * R[7] - R[4] * R[6]);
+      const k = Math.cbrt(det);
+      return R.map((v) => v / k);
+    });
+    const tr = (R: number[], v: V3): V3 => [R[0] * v[0] + R[3] * v[1] + R[6] * v[2], R[1] * v[0] + R[4] * v[1] + R[7] * v[2], R[2] * v[0] + R[5] * v[1] + R[8] * v[2]];
+    const Sp: V3[] = bones.map((_, i) => head(i));
+    Jr = bones.map(() => [0, 0, 0] as V3);
+    bones.forEach((b, i) => {
+      const p = b.parent ? bi.get(b.parent)! : -1;
+      Jr[i] = p < 0 ? Sp[i] : add(Jr[p], tr(Rn[p], sub(Sp[i], Sp[p])));
+    });
+    if (gf) for (const sd of ['L', 'R'] as const) Jr[bi.get('grip.' + sd)!] = add(Jr[bi.get('grip.' + sd)!], gf[sd]);
+    for (let i = 0; i < nb; i++) {
+      // F = T(S)·R  →  F⁻¹ = Rᵀ·T(−S)  (coluna-major)
+      const R = Rn[i], t = tr(R, Sp[i]);
+      ibm.push(R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, -t[0], -t[1], -t[2], 1);
+    }
+    const pr = (n: string) => Jr[bi.get(n)!].map((v) => v.toFixed(3)).join(',');
+    console.log(`repouso em pé: quadril ${pr('hips')} joelho.L ${pr('shin.L')} pé.L ${pr('foot.L')} cotovelo.L ${pr('forearm.L')} punho.L ${pr('hand.L')}`);
+    const hipsS = Sp[bi.get('hips')!];
+    console.log(`sela: articulação do quadril em relação ao assento do cavalo ${sub(hipsS, seatR).map((v) => v.toFixed(3))} (assento do cavalo ${seatH.map((v) => v.toFixed(3))})`);
+  } else for (let i = 0; i < nb; i++) ibm.push(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -J[i][0], -J[i][1], -J[i][2], 1);
   bones.forEach((b, i) => {
-    const ph = b.parent ? J[bi.get(b.parent)!] : [0, 0, 0];
-    nodes[i].setTranslation([J[i][0] - ph[0], J[i][1] - ph[1], J[i][2] - ph[2]]);
+    const ph = b.parent ? Jr[bi.get(b.parent)!] : [0, 0, 0];
+    nodes[i].setTranslation([Jr[i][0] - ph[0], Jr[i][1] - ph[1], Jr[i][2] - ph[2]]);
     if (b.parent) nodes[bi.get(b.parent)!].addChild(nodes[i]);
   });
-  const ibm: number[] = [];
-  for (let i = 0; i < nb; i++) ibm.push(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -J[i][0], -J[i][1], -J[i][2], 1);
   const skin = doc.createSkin('skin').setInverseBindMatrices(acc(ibm, 'MAT4', Float32Array));
   nodes.forEach((nd) => skin.addJoint(nd));
   skin.setSkeleton(nodes[0]);

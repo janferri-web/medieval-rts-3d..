@@ -15,10 +15,12 @@ export type CharacterVariant =
   // heróis
   | 'kael'
   // exército do reino com malhas realistas
-  | 'lanceiro' | 'espadachim';
+  | 'lanceiro' | 'espadachim'
+  // cavaleiros com malhas realistas (montados)
+  | 'cav_leve';
 /** variantes vindas de malhas externas (scripts/characters/importMesh.ts) */
-export const IMPORTED = new Set<CharacterVariant>(['kael', 'lanceiro', 'espadachim']);
-export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman', 'archer', 'barb_warrior_a', 'barb_warrior_b', 'barb_worker_m', 'barb_worker_f', 'tharok', 'kael', 'lanceiro', 'espadachim'];
+export const IMPORTED = new Set<CharacterVariant>(['kael', 'lanceiro', 'espadachim', 'cav_leve']);
+export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman', 'archer', 'barb_warrior_a', 'barb_warrior_b', 'barb_worker_m', 'barb_worker_f', 'tharok', 'kael', 'lanceiro', 'espadachim', 'cav_leve'];
 
 /** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
 export interface Tints {

@@ -1,3 +1,4 @@
+import { loadHorseModels } from '../animals/HorseModel';
 import * as THREE from 'three';
 import { loadQuality, QualitySettings } from './Quality';
 import { loadGameTextures, GameTextures } from './Assets';
@@ -171,6 +172,8 @@ export class Game {
     loading.set(0.78, 'Carregando personagens…');
     this.characters = new CharacterAssets();
     await this.characters.load(ALL_VARIANTS, q.anisotropy, (p) => loading.set(0.78 + p * 0.06, 'Carregando personagens…'));
+    // cavalos com malha importada (cavalaria do reino)
+    await loadHorseModels(['horse_lc'], q.anisotropy);
     this.setupGameplay();
 
     loading.set(0.84, 'Preparando a frota…');

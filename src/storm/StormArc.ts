@@ -680,7 +680,8 @@ export class StormArc {
       s.swordKind = 'windSword';
       s.avatar.equip('main', 'windSword', 'rightFist');
     }
-    if (it === 'windShield' && s.kind === 'swordsman') s.avatar.equip('shield', 'windShield', 'leftArm');
+    // só troca um escudo que já existe (cavaleiros importados levam as rédeas na mão esquerda)
+    if (it === 'windShield' && s.kind === 'swordsman' && s.avatar.getSlot('shield')) s.avatar.equip('shield', 'windShield', 'leftArm');
     // modelos realistas importados já trazem armadura própria modelada: o efeito vale, a carapaça não é desenhada
     if (it === 'windArmor' && !this.shells.has(s.id) && !IMPORTED.has(s.avatar.variant)) {
       const sh = plateShells(s.avatar.inst.lods, s.avatar.rig, { variant: 'wind' });

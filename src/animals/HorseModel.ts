@@ -517,6 +517,14 @@ const lerpG = (a: Gait, b: Gait, k: number): Gait => ({
  * neutra do pescoço/cabeça/cauda do modelo (`restQ`) e comprimentos próprios de pescoço/cabeça.
  */
 export type HorseModelId = 'horse_lc';
+/**
+ * Ponto da sela (articulação do quadril do cavaleiro) no referencial do osso do peito, medido na malha
+ * montada original: assento do cavaleiro sobre a sela modelada + altura do quadril acima do assento
+ * (saída de importMesh no modo montado).
+ */
+const MODEL_SADDLE: Record<HorseModelId, [number, number, number]> = {
+  horse_lc: [0, 1.685 - 1.43, -0.167 - 0.45],
+};
 interface HorseModelData {
   lods: THREE.BufferGeometry[];
   ibm: THREE.Matrix4[];
@@ -646,6 +654,7 @@ export class Horse {
     this.coatIdx = coatIdx % COATS.length;
     this.heavy = !!opts.heavy;
     const model = (this.model = (opts.model && MODELS.get(opts.model)) || null);
+    if (model && opts.model) this.saddleLocal.set(...MODEL_SADDLE[opts.model]);
     const mats = horseMats();
     const list: THREE.Bone[] = [];
     for (const [n, p, o] of BONE_DEF) {

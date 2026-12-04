@@ -3,6 +3,11 @@ import * as THREE from 'three';
 import { createEnvironment, createSkyDome, SUN_DIRECTION } from '../render/Sky';
 import { globalUniforms } from '../render/GlobalUniforms';
 import { Horse, loadHorseModels, type HorseModelId } from '../animals/HorseModel';
+import { CharacterAssets, type CharacterVariant } from '../units/CharacterAssets';
+import { Avatar } from '../units/Avatar';
+import { EquipmentMaterials } from '../units/Equipment';
+import { Reins } from '../units/Cavalry';
+import { BALANCE } from '../config/balance';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -61,6 +66,34 @@ for (const h of horses) {
   if (params.has('graze')) Object.assign(h, { graze: 1, _gz: 1, grazeT: 99 });
 }
 for (let f = 0; f < frames; f++) for (const h of horses) h.update(1 / 30, speed, 0, () => 0);
+// cavaleiro montado (variante importada) na sela do primeiro cavalo, como em Rider.syncAvatar
+const riderV = params.get('rider') as CharacterVariant | null;
+if (riderV) {
+  const assets = new CharacterAssets();
+  await assets.load([riderV], 8);
+  const tl = new THREE.TextureLoader();
+  const eq = new EquipmentMaterials(tl.load(`${import.meta.env.BASE_URL}textures/bark_albedo.webp`), tl.load(`${import.meta.env.BASE_URL}textures/bark_normal.webp`), kingdom);
+  const av = new Avatar(assets, riderV, { skin: new THREE.Color(1, 1, 1), hair: new THREE.Color(1, 1, 1), primary: new THREE.Color('#3a5aa8'), secondary: new THREE.Color('#8a7a66') }, eq, true);
+  if (params.get('weapon') !== '0') av.equip('main', 'sword', 'rightFist');
+  const h = horses[0];
+  scene.add(av.root);
+  av.play(params.get('clip') ?? 'swIdle', { fade: 0 });
+  av.update(+(params.get('t') ?? 0.3), 5);
+  const reins = new Reins();
+  h.root.add(reins.mesh);
+  const p = new THREE.Vector3(), q = new THREE.Quaternion();
+  h.saddle(p, q);
+  const hipY = (av.rig.rest.get('hips')?.y ?? 0.95) * 0.98 * BALANCE.charScale;
+  av.root.quaternion.copy(q);
+  av.root.position.copy(p).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(q), -hipY);
+  av.root.updateMatrixWorld(true);
+  h.root.updateWorldMatrix(true, false);
+  const inv = h.root.matrixWorld.clone().invert();
+  const bit = h.bit(new THREE.Vector3()).applyMatrix4(inv);
+  const lh = av.inst.bones.get('grip_L')!.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+  reins.update(bit, lh, lh, h.neckTop(new THREE.Vector3()));
+  (window as unknown as { __rider: Avatar }).__rider = av;
+}
 const yaw = +(params.get('yaw') ?? 0.5), pitch = +(params.get('pitch') ?? 0.15), dist = +(params.get('dist') ?? (only !== null ? 5 : 11));
 const ty = +(params.get('ty') ?? 1.0), tx = +(params.get('tx') ?? 0), tz = +(params.get('tz') ?? 0);
 camera.position.set(tx + Math.sin(yaw) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * dist);

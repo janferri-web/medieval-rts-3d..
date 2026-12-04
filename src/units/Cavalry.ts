@@ -5,7 +5,8 @@ import { Avatar } from './Avatar';
 import type { Unit } from './Unit';
 import type { NavGrid } from '../game/NavGrid';
 import type { WorldMap } from '../world/WorldMap';
-import { Horse } from '../animals/HorseModel';
+import { Horse, type HorseModelId } from '../animals/HorseModel';
+import { IMPORTED, type CharacterVariant } from './CharacterAssets';
 import { patchMaterial } from '../render/Materials';
 import { BALANCE } from '../config/balance';
 import { cloak, greatHelm, lance } from './RiderGear';
@@ -18,6 +19,11 @@ export const MOUNTED: Record<MountedKind, { base: SoldierKind; hp: number; dmg: 
   lightCav: { base: 'swordsman', hp: 190, dmg: 24, reach: 2.2, armor: 0.1, trot: 3.6, gallop: 8.2 },
   heavyCav: { base: 'spearman', hp: 300, dmg: 34, reach: 3.0, armor: 0.3, trot: 3.2, gallop: 6.6 },
   horseArcher: { base: 'archer', hp: 160, dmg: 14, reach: 38, armor: 0.05, trot: 3.6, gallop: 7.6 },
+};
+
+/** cavalarias do reino com modelos realistas importados (cavaleiro sentado + cavalo com arreios próprios) */
+export const IMPORTED_CAV: Partial<Record<MountedKind, { rider: CharacterVariant; horse: HorseModelId }>> = {
+  lightCav: { rider: 'cav_leve', horse: 'horse_lc' },
 };
 
 const _p = new THREE.Vector3();
@@ -61,7 +67,12 @@ export class Rider extends Soldier {
     // equipamento conforme a referência: capa carmesim, elmo de chapéu (ligeira/arqueiro),
     // armadura de placas com elmo fechado, penacho e lança com flâmula (pesada)
     const eq = avatar.equipment;
-    if (mkind === 'heavyCav') {
+    if (IMPORTED.has(avatar.variant)) {
+      // malha realista: elmo, capa e roupas já vêm no modelo; só a arma do jogo (a mão esquerda leva as rédeas)
+      avatar.equip('shield', null, 'leftArm');
+      avatar.equip('helmet', null, 'head');
+      avatar.equip('scabbard', null, 'hip');
+    } else if (mkind === 'heavyCav') {
       avatar.attachObject('helmet', greatHelm(eq), 'head');
       this.plate = plateShells(avatar.inst.lods, avatar.rig);
       avatar.attachObject('main', lance(eq), 'twoHandLtoR');
@@ -206,7 +217,7 @@ const reinMat = () => (RM ??= patchMaterial(new THREE.MeshStandardMaterial({ col
  * ao pescoço e chegam às mãos com uma leve barriga (catenária). Seção em losango achatado para ter
  * volume visível de qualquer ângulo. Atualizadas a cada quadro no referencial do cavalo.
  */
-class Reins {
+export class Reins {
   static readonly N = 14;
   readonly mesh: THREE.Mesh;
   private pos: THREE.BufferAttribute;
@@ -317,10 +328,11 @@ export class CavalrySystem {
     }
     const base = MOUNTED[kind].base;
     const units = this.g.units;
-    const av = new Avatar(this.g.characters, base, riderTints(units.tints(base), kind), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
+    const imp = IMPORTED_CAV[kind];
+    const av = new Avatar(this.g.characters, imp?.rider ?? base, riderTints(units.tints(base), kind), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
     const blanket = this.kingdomColor().clone();
     const heavy = kind === 'heavyCav';
-    const horse = new Horse(heavy ? [2, 5][this.coat++ % 2] : [0, 1, 3, 4, 5, 0][this.coat++ % 6], { blanket, barding: heavy ? this.kingdomColor().clone() : undefined, heavy });
+    const horse = new Horse(heavy ? [2, 5][this.coat++ % 2] : [0, 1, 3, 4, 5, 0][this.coat++ % 6], { blanket, barding: heavy ? this.kingdomColor().clone() : undefined, heavy, model: imp?.horse });
     const r = new Rider(kind, av, this.g.nav, this.g.world, horse, this.kingdomColor());
     r.name = name;
     r.place(at.x, at.z, 0);
@@ -397,9 +409,10 @@ export class CavalrySystem {
     }
     const base = MOUNTED[kind].base;
     const units = this.g.units;
-    const av = new Avatar(this.g.characters, base, riderTints(units.tints(base), kind), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
+    const imp = IMPORTED_CAV[kind];
+    const av = new Avatar(this.g.characters, imp?.rider ?? base, riderTints(units.tints(base), kind), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
     const heavy = kind === 'heavyCav';
-    const horse = new Horse(heavy ? 2 : kind === 'lightCav' ? 0 : 5, { blanket: this.kingdomColor().clone(), barding: heavy ? this.kingdomColor().clone() : undefined, heavy });
+    const horse = new Horse(heavy ? 2 : kind === 'lightCav' ? 0 : 5, { blanket: this.kingdomColor().clone(), barding: heavy ? this.kingdomColor().clone() : undefined, heavy, model: imp?.horse });
     // terreno plano (y = 0) para a miniatura: mesma montagem da sela usada no jogo
     const flat = new Proxy(this.g.world, { get: (t, k) => (k === 'heightAt' ? () => 0 : Reflect.get(t, k)) });
     const r = new Rider(kind, av, this.g.nav, flat, horse, this.kingdomColor());
