@@ -3,7 +3,8 @@ import type { WorldMap } from '../world/WorldMap';
 import type { GameTextures } from '../core/Assets';
 import type { QualitySettings } from '../core/Quality';
 import { MAP } from '../world/MapConfig';
-import { RNG } from '../utils/random';
+import { RNG, hash2 } from '../utils/random';
+import { ForestThinning } from './ForestThinning';
 import { Simplex2 } from '../utils/noise';
 import { smoothstep, saturate, lerp } from '../utils/math';
 import { ChunkGrid, InstancedLayer } from '../render/InstancedLayer';
@@ -125,6 +126,8 @@ export class VegetationSystem {
       { rng: new RNG(MAP.seed + 9), x0: -H, x1: H, z0: -H, z1: H },
       { rng: new RNG(MAP.seed + 19), x0: w.bounds.x0 + 2, x1: -H, z0: w.bounds.z0 + 2, z1: w.bounds.z1 - 2 },
     ];
+    // raleamento do miolo da mata (passagens sinuosas e clareiras pequenas para o combate em 3ª pessoa)
+    const thin = new ForestThinning(MAP.seed + 61);
     for (const pass of passes) {
     const rng = pass.rng;
     for (let z = pass.z0; z < pass.z1; z += cell) {
@@ -182,8 +185,11 @@ export class VegetationSystem {
         _c.setRGB(bright * (1 + warm), bright, bright * (1 - warm * 1.5));
         // espruces: compensa o tom frio da luz ambiente do céu
         if (sp.id !== 'birch' && sp.id !== 'aspen') _c.multiply(new THREE.Color(1.04, 1.03, 0.86));
+        // decidido depois de todos os sorteios: as árvores que ficam não mudam
+        const playable = w.isPlayable(px, pz);
+        if (playable && A < 0.3 && V < 0.2 && !thin.keep(px, pz, f, hash2(Math.round(px * 64), Math.round(pz * 64), MAP.seed + 67))) continue;
         const inst = layer.add(_m, _c);
-        if (w.isPlayable(px, pz)) {
+        if (playable) {
           const node = w.addResource({ kind: 'wood', variant: sp.id, x: px, y: h, z: pz, radius: 0.5 * s, amount: Math.round(80 + 120 * s * (sp.baseHeight / 15)) });
           this.trees.set(node.id, {
             resourceId: node.id,
