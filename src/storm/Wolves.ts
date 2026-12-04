@@ -44,6 +44,12 @@ export class Wolf implements Target {
   private biteDone = false;
   readonly body: Wolf3D;
   onHurt?: (w: Wolf, by: Unit | null) => void;
+  /** abatido (quem deu o golpe final, se conhecido) */
+  onDeath?: (w: Wolf, by: unknown) => void;
+  /** tranquilo (descansando, vagando ou voltando): não assusta trabalhadores nem atrai tropas */
+  get calm() {
+    return this.state === 'rest' || this.state === 'roam' || this.state === 'return';
+  }
 
   constructor(
     readonly id: number,
@@ -52,8 +58,9 @@ export class Wolf implements Target {
     z: number,
     private world: WorldMap,
     private nav: NavGrid,
+    hp = STORM.wolves.hp,
   ) {
-    this.hp = this.maxHp = STORM.wolves.hp;
+    this.hp = this.maxHp = hp;
     this.body = new Wolf3D(coat);
     this.pos.set(x, world.heightAt(x, z), z);
   }
@@ -76,6 +83,7 @@ export class Wolf implements Target {
       this.t = 0;
       this.speed = 0;
       this.body.die();
+      this.onDeath?.(this, opts.by);
       return;
     }
     if ((opts.stun ?? 0) > 0.05) {
@@ -94,7 +102,8 @@ export class Wolf implements Target {
     this.goal = p.clone();
     this.repath = 1.2;
     const path = this.nav.findPath(this.pos.x, this.pos.z, p.x, p.z);
-    this.path = path ? path.slice(1) : [new THREE.Vector2(p.x, p.z)];
+    // findPath já exclui o ponto de partida
+    this.path = path ?? [new THREE.Vector2(p.x, p.z)];
   }
   halt() {
     this.goal = null;
@@ -166,6 +175,9 @@ export class Wolf implements Target {
     this.body.bite();
     this.biteDone = false;
     this.t = 0;
+  }
+  get biting() {
+    return this.body.biting;
   }
   biteReady(): boolean {
     if (this.biteDone || this.t < Wolf3D.BITE_IMPACT) return false;

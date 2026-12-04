@@ -145,4 +145,29 @@ export const BALANCE = {
     /** carga por viagem dos carregadores entre o Salão Real e o Porto */
     porterCarry: 12,
   },
+  /** lobos soltos na floresta (alcateias errantes; caça de Kael) */
+  forestWolves: {
+    /** alcateias e lobos por alcateia */
+    packs: 6,
+    size: [3, 4] as [number, number],
+    /** raio da área de cada alcateia (clareiras dentro dela) */
+    range: 48,
+    /** distância em que um campeão é notado / atacado */
+    notice: 16,
+    aggro: 11,
+    /** desiste da caça além desta distância da área */
+    leash: 30,
+    hp: 125,
+    dmg: 12,
+    cd: 1.4,
+    reach: 1.5,
+    run: 7.4,
+    trot: 3.2,
+    walk: 1.3,
+    /** couro por lobo abatido */
+    leather: 1,
+    /** corpo some após (s); um lobo novo volta à alcateia após (s), longe dos campeões */
+    corpse: 75,
+    respawn: 240,
+  },
 };

@@ -568,10 +568,11 @@ export class KingdomController {
     const p = g.groundPick(ndc);
     // lobo sob o toque: ataque (com tropas) ou aviso
     if (p && g.storm) {
-      const wolf = g.storm.wolves.wolves.find((w) => !w.dead && Math.hypot(w.pos.x - p.x, w.pos.z - p.z) < 1.6);
+      const near = (w: { dead: boolean; pos: THREE.Vector3 }) => !w.dead && Math.hypot(w.pos.x - p.x, w.pos.z - p.z) < 1.6;
+      const wolf = g.storm.wolves.wolves.find(near) ?? g.forestWolves?.wolves.find(near);
       if (wolf) {
         if (troops.length) this.recruit.orderAttackTarget(troops, wolf as unknown as Soldier);
-        else this.toasts.say('Lobo da alcateia · selecione tropas para afastá-la', 'wolf');
+        else this.toasts.say(g.storm.wolves.wolves.includes(wolf) ? 'Lobo da alcateia · selecione tropas para afastá-la' : 'Lobo da floresta · seu couro pode ser obtido por Kael', 'wolf');
         return true;
       }
     }

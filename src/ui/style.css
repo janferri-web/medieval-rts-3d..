@@ -521,3 +521,26 @@ body.hero-mode .topbar, body.hero-mode .campad, body.hero-mode .acol, body.hero-
 .rhero b { display: block; color: #dfe8f7; }
 .rhero small { display: block; opacity: 0.8; font-size: 11px; }
 body.hero-mode .advisors { top: calc(max(6px, env(safe-area-inset-top)) + 64px); width: min(330px, 46vw); opacity: 0.92; }
+
+/* inventário do campeão (bolsa sob as barras e painel) */
+/* bolsa no canto superior direito (os conselheiros ocupam o esquerdo) */
+.hbag { position: absolute; right: calc(max(8px, env(safe-area-inset-right)) + 4px); top: calc(max(8px, env(safe-area-inset-top)) + 4px); width: 40px; height: 40px; padding: 5px; border-radius: 10px; border: 1px solid #2a1c10; background: #f1e4c8e6; box-shadow: 0 1px 4px #0006; pointer-events: auto; cursor: pointer; }
+.hbag svg { width: 100%; height: 100%; display: block; }
+.hbag b { position: absolute; right: -6px; bottom: -6px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: #6b3a1a; color: #fff3dc; font: 700 11px/18px Georgia, serif; text-align: center; }
+.hbag b:empty { display: none; }
+.hbag.pulse { animation: hbagp 0.7s ease-out; }
+@keyframes hbagp { 0% { transform: scale(1); } 30% { transform: scale(1.25); box-shadow: 0 0 14px #ffd27a; } 100% { transform: scale(1); } }
+.hinv { position: absolute; right: calc(max(8px, env(safe-area-inset-right)) + 4px); top: calc(max(8px, env(safe-area-inset-top)) + 52px); width: min(300px, 46vw); max-height: 60vh; overflow: auto; padding: 8px; border-radius: 12px; border: 1px solid #2a1c10; background: #f1e4c8f2; box-shadow: 0 4px 14px #0007; pointer-events: auto; }
+.hinv header { display: flex; align-items: center; gap: 6px; font: 700 14px Georgia, serif; margin-bottom: 6px; }
+.hinv header svg { width: 22px; height: 22px; }
+.hinv header span { flex: 1; }
+.hinvx { width: 26px; height: 26px; padding: 3px; border: none; background: none; cursor: pointer; }
+.hinvx svg { width: 100%; height: 100%; }
+.hinvgrid { display: flex; flex-direction: column; gap: 6px; }
+.hitem { display: grid; grid-template-columns: 42px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 6px; border-radius: 8px; background: #fffaf0b3; border: 1px solid #c9b48e; position: relative; }
+.hitem svg { grid-row: span 2; width: 42px; height: 42px; }
+.hitem b { position: absolute; left: 30px; top: 30px; padding: 0 4px; border-radius: 8px; background: #6b3a1a; color: #fff3dc; font: 700 11px/16px Georgia, serif; }
+.hitem span { font: 700 13px Georgia, serif; }
+.hitem small { font: 11px/1.3 Georgia, serif; color: #5a4632; }
+.hinvempty { display: flex; align-items: center; gap: 6px; margin: 4px; font: 12px/1.35 Georgia, serif; color: #5a4632; }
+.hinvempty svg { width: 28px; height: 28px; flex: none; }

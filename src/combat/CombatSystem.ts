@@ -46,7 +46,7 @@ export class CombatSystem {
       }
     }
     for (const c of this.creatures()) {
-      if (!c.alive || !Diplomacy.hostile(c.faction, u.faction)) continue;
+      if (!c.alive || !Diplomacy.hostile(c.faction, u.faction) || (c as { calm?: boolean }).calm) continue;
       const d = Math.hypot(c.pos.x - u.pos.x, c.pos.z - u.pos.z);
       if (d < bd) {
         bd = d;
@@ -104,7 +104,7 @@ export class CombatSystem {
       }
     }
     for (const c of this.creatures()) {
-      if (!c.alive || !Diplomacy.hostile(c.faction, faction as never)) continue;
+      if (!c.alive || !Diplomacy.hostile(c.faction, faction as never) || (c as { calm?: boolean }).calm) continue;
       const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z);
       if (d < bd) {
         bd = d;
@@ -126,7 +126,7 @@ export class CombatSystem {
   /** inimigo mais próximo (qualquer tipo) de um ponto */
   threatNear(p: THREE.Vector3, faction: string, r: number): boolean {
     for (const o of this.units()) if (!o.dead && o.kind !== 'worker' && Diplomacy.hostile(o.faction, faction as never) && !o.carrier && !o.avatar.root.userData.hidden && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < r) return true;
-    for (const c of this.creatures()) if (c.alive && Diplomacy.hostile(c.faction, faction as never) && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < r) return true;
+    for (const c of this.creatures()) if (c.alive && !(c as { calm?: boolean }).calm && Diplomacy.hostile(c.faction, faction as never) && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < r) return true;
     return false;
   }
 

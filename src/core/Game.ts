@@ -30,6 +30,7 @@ import { Unit } from '../units/Unit';
 import { NavalWorld } from '../naval/NavalWorld';
 import { Sfx } from '../fx/Sfx';
 import type { Target } from '../combat/Targets';
+import { BALANCE } from '../config/balance';
 import { CombatSystem } from '../combat/CombatSystem';
 import { InvasionScenario } from '../naval/Invasion';
 import { FarmSystem } from '../farm/FarmSystem';
@@ -43,6 +44,9 @@ import { KingdomController } from '../game/KingdomController';
 import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
 import { HeroSystem } from '../heroes/HeroSystem';
+import type { Champion } from '../heroes/Champion';
+import { ForestWolves } from '../animals/ForestWolves';
+import { loadWolfModel } from '../storm/WolfModel';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -87,6 +91,7 @@ export class Game {
   storm!: StormArc;
   /** heróis jogáveis (Kael) e o modo guerreiro */
   heroes!: HeroSystem;
+  forestWolves!: ForestWolves;
   get economy() {
     return this.kc.economy;
   }
@@ -175,6 +180,8 @@ export class Game {
     await this.characters.load(ALL_VARIANTS, q.anisotropy, (p) => loading.set(0.78 + p * 0.06, 'Carregando personagens…'));
     // cavalos com malha importada (cavalaria do reino)
     await loadHorseModels(['horse_lc', 'horse_hc', 'horse_ha'], q.anisotropy);
+    // lobo realista (malha importada no esqueleto do lobo do jogo); sem ele, o procedural
+    await loadWolfModel('lobo', q.anisotropy).catch((e) => console.warn('lobo importado indisponível', e));
     this.setupGameplay();
 
     loading.set(0.84, 'Preparando a frota…');
@@ -193,6 +200,26 @@ export class Game {
     this.kc.start();
     this.storm = new StormArc(this);
     this.kc.afterStorm();
+    // lobos soltos pela floresta e clareiras (caça dos campeões: couro no inventário)
+    this.forestWolves = new ForestWolves(this.world, this.nav, () => this.units.units, this.sfx, this.naval.fx);
+    this.scene.add(this.forestWolves.group);
+    {
+      const arc = this.combat.creatures;
+      const all: (Target & { pos: THREE.Vector3 })[] = [];
+      this.combat.creatures = () => {
+        all.length = 0;
+        for (const c of arc()) all.push(c);
+        for (const w of this.forestWolves.wolves) all.push(w);
+        return all;
+      };
+    }
+    this.forestWolves.onKill = (_w, by) => {
+      const c = by as Champion | undefined;
+      if (!c || !c.isChampion) return;
+      c.inventory.add('leather', BALANCE.forestWolves.leather);
+      if (this.heroes?.active === c && this.heroes.inHero) this.heroes.hud.pickup('leather', BALANCE.forestWolves.leather);
+      else this.kc.toasts.say(`${c.name} obteve couro de lobo (${c.inventory.count('leather')})`, 'wolf');
+    };
     this.saves = new SaveSystem(this);
     // passos na água rasa (desembarque, riachos, bofedales): respingos e ondas circulares
     Unit.onWade = (u, d) => {
@@ -481,6 +508,7 @@ export class Game {
       this.combat.update(sdt);
       this.kc.update(sdt);
       this.storm.update(sdt);
+      this.forestWolves.update(sdt, cam.position);
       this.sfx.listener.x = (focus ?? this.rts.target).x;
       this.sfx.listener.z = (focus ?? this.rts.target).z;
       this.sfx.listener.dist = focus ? 22 : this.rts.distance;
@@ -595,6 +623,7 @@ export class Game {
       this.combat.update(dt);
       this.kc.update(dt);
       this.storm.update(dt);
+      this.forestWolves.update(dt, this.camera.position);
       this.heroes?.updateArena(dt);
       this.units.update(dt, this.rts.camera);
       this.work.update(dt);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createEnvironment, createSkyDome, SUN_DIRECTION } from '../render/Sky';
 import { globalUniforms } from '../render/GlobalUniforms';
-import { Wolf3D, WolfPose } from '../storm/WolfModel';
+import { Wolf3D, WolfPose, loadWolfModel } from '../storm/WolfModel';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -31,6 +31,8 @@ scene.add(ground);
 globalUniforms.uNoise.value = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/noise.png`);
 globalUniforms.uCloudParams.value.w = 0;
 
+// ?model=lobo: lobo importado (Meshy) no esqueleto do jogo
+if (params.get('model')) await loadWolfModel(params.get('model')!, 8);
 const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 200);
 const speed = +(params.get('speed') ?? 0);
 const lod = +(params.get('lod') ?? 0);

@@ -2,6 +2,7 @@ import { icon, IconName } from '../ui/Icons';
 import type { Champion } from './Champion';
 import type { AbilityId } from './ChampionDef';
 import { HERO } from './HeroConfig';
+import { ITEMS, type ItemId } from './Inventory';
 
 const el = (tag: string, cls = '', html = '') => {
   const e = document.createElement(tag);
@@ -39,6 +40,10 @@ export class HeroHud {
   private cancel = el('div', 'hcancel', icon('close'));
   private ultInfo = el('div', 'hultinfo');
   private hint = el('div', 'hhint');
+  /** bolsa (inventário): botão com contador e painel */
+  private bag = el('button', 'hbag', `${icon('bag')}<b></b>`);
+  private inv = el('div', 'hinv');
+  private champ: Champion | null = null;
   /** joystick: vetor de tela (-1..1, y para cima = frente) */
   readonly joy = { x: 0, y: 0, id: -1, cx: 0, cy: 0 };
   private cam = new Map<number, { x: number; y: number }>();
@@ -67,7 +72,15 @@ export class HeroHud {
     document.body.appendChild(this.toggle);
 
     this.root.hidden = true;
-    this.root.append(this.layer, this.bars, this.stick, this.cancel, this.ultInfo, this.hint);
+    this.root.append(this.layer, this.bars, this.stick, this.cancel, this.ultInfo, this.hint, this.bag, this.inv);
+    this.inv.hidden = true;
+    this.bag.title = 'Inventário';
+    this.bag.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.bag.onclick = (e) => {
+      e.stopPropagation();
+      this.showInventory(this.inv.hidden);
+    };
+    this.inv.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.stick.appendChild(this.knob);
     this.cancel.hidden = true;
     this.ultInfo.hidden = true;
@@ -228,6 +241,31 @@ export class HeroHud {
     }
   }
   /** aviso curto no centro (energia insuficiente, fora de alcance...) */
+  /** abre/fecha o painel do inventário */
+  showInventory(on: boolean) {
+    this.inv.hidden = !on;
+    if (!on) return;
+    const c = this.champ;
+    const list = c ? c.inventory.list() : [];
+    this.inv.innerHTML =
+      `<header>${icon('bag')}<span>Inventário${c ? ' · ' + c.name : ''}</span><button class="hinvx">${icon('close')}</button></header>` +
+      (list.length
+        ? `<div class="hinvgrid">${list.map((it) => `<div class="hitem" title="${it.desc}">${icon(it.icon)}<b>×${it.n}</b><span>${it.name}</span><small>${it.desc}</small></div>`).join('')}</div>`
+        : `<p class="hinvempty">${icon('wolf')} Vazio — derrube lobos na floresta para obter couro.</p>`);
+    (this.inv.querySelector('.hinvx') as HTMLElement).onclick = (e) => {
+      e.stopPropagation();
+      this.showInventory(false);
+    };
+  }
+  /** item recebido: aviso no centro e a bolsa pulsa */
+  pickup(id: ItemId, n: number) {
+    this.flash(`+${n} ${ITEMS[id].name}`);
+    this.bag.classList.remove('pulse');
+    void this.bag.offsetWidth;
+    this.bag.classList.add('pulse');
+    if (!this.inv.hidden) this.showInventory(true);
+  }
+
   flash(text: string) {
     this.hint.textContent = text;
     this.hint.classList.remove('on');
@@ -237,6 +275,10 @@ export class HeroHud {
 
   /** atualiza barras e botões (cada quadro, só com a interface visível) */
   update(c: Champion) {
+    this.champ = c;
+    const tot = c.inventory.total;
+    const bn = this.bag.querySelector('b') as HTMLElement;
+    if (bn.textContent !== (tot ? String(tot) : '')) bn.textContent = tot ? String(tot) : '';
     // retrato: vida em anel (também no modo estratégico)
     const hpK = c.hp / c.maxHp;
     this.toggle.style.setProperty('--hp', `${Math.round(hpK * 100)}%`);

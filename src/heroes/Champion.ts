@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Inventory } from './Inventory';
 import { Soldier } from '../units/Soldier';
 import { Unit, angDiff } from '../units/Unit';
 import type { Avatar } from '../units/Avatar';
@@ -45,6 +46,8 @@ export type Foe = Target & { pos: THREE.Vector3; radius: number };
  */
 export class Champion extends Soldier {
   readonly kit: ChampionKit;
+  /** itens carregados (couro dos lobos abatidos etc.) */
+  readonly inventory = new Inventory();
   /** fora da seleção militar e do exército comum */
   readonly isChampion = true;
   readonly S: ChampionDef['stats'];
@@ -848,6 +851,7 @@ export class Champion extends Soldier {
       recoverT: this.recoverT,
       order: this.order.kind === 'defend' || this.order.kind === 'hold' ? { kind: this.order.kind, x: this.order.at.x, z: this.order.at.z } : { kind: 'home' },
       kit: this.kit.serialize(),
+      inv: this.inventory.serialize(),
     };
   }
   loadHero(d: ReturnType<Champion['serializeHero']>) {
@@ -855,6 +859,7 @@ export class Champion extends Soldier {
     this.energy = d.energy;
     this.stamina = d.stamina;
     this.kit.load(d.kit);
+    this.inventory.load(d.inv);
     const o = d.order as { kind: string; x?: number; z?: number };
     if ((o.kind === 'defend' || o.kind === 'hold') && o.x !== undefined) this.order = { kind: o.kind, at: new THREE.Vector3(o.x, 0, o.z) };
     else this.order = { kind: 'home' };

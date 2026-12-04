@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { patchMaterial } from '../render/Materials';
 import { hairTexture, patchCoatShader } from '../animals/HorseAnatomy';
 import { BALANCE } from '../config/balance';
+import { loadEmbeddedGltf } from '../units/EmbeddedGltf';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
  * Lobo-cinzento procedural (arco 1): mesma técnica do cavalo aprovado — superfície implícita
@@ -36,7 +38,7 @@ const cone = (a: Vec, b: Vec, ra: number, rb: number, bone: string, k = 0.02, sx
 const groove = (p: Prim): Prim => ((p.sub = true), p);
 
 // ------------------------------------------------------------------ esqueleto (frente = +z, x = esquerda)
-const BONE_DEF: [string, string | null, Vec][] = [
+export const BONE_DEF: [string, string | null, Vec][] = [
   ['root', null, [0, 0, 0]],
   ['body', 'root', [0, 0.58, 0]],
   ['chest', 'body', [0, 0.04, 0.3]],
@@ -510,12 +512,78 @@ function wolfMats() {
   return MATS;
 }
 
+// ------------------------------------------------------------------ modelo importado (Meshy → esqueleto do jogo)
+interface WolfModelData {
+  lods: THREE.BufferGeometry[];
+  ibm: THREE.Matrix4[];
+  offsets: Map<string, THREE.Vector3>;
+  restQ: Map<string, THREE.Quaternion>;
+  mats: THREE.MeshStandardMaterial[];
+}
+let MODEL: WolfModelData | null = null;
+/** tons por indivíduo (cinzento, mais escuro, mais claro) sobre a mesma textura */
+const MODEL_TINTS: Vec[] = [[1, 1, 1], [0.78, 0.77, 0.8], [1.1, 1.06, 1.0]];
+/**
+ * Lobo realista importado (`scripts/characters/importWolf.ts`): 3 LODs ligados ao esqueleto do lobo
+ * procedural na pose ajustada ao modelo; sem ele, os lobos usam a malha procedural.
+ */
+export async function loadWolfModel(id: string, anisotropy: number) {
+  const base = import.meta.env.BASE_URL;
+  const tl = new THREE.TextureLoader();
+  const [gltf, alb, orm, nrm] = await Promise.all([
+    loadEmbeddedGltf(new GLTFLoader(), `${base}wolves/${id}.gltf.json`),
+    tl.loadAsync(`${base}wolves/${id}_albedo.webp`),
+    tl.loadAsync(`${base}wolves/${id}_orm.webp`),
+    tl.loadAsync(`${base}wolves/${id}_normal.webp`),
+  ]);
+  for (const t of [alb, orm, nrm]) {
+    t.flipY = false;
+    t.anisotropy = anisotropy;
+  }
+  alb.colorSpace = THREE.SRGBColorSpace;
+  const mats = MODEL_TINTS.map((c) =>
+    patchMaterial(
+      new THREE.MeshStandardMaterial({ map: alb, color: new THREE.Color(...c), normalMap: nrm, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, side: THREE.DoubleSide }),
+      {},
+    ) as THREE.MeshStandardMaterial,
+  );
+  const offsets = new Map<string, THREE.Vector3>();
+  let restQ = new Map<string, THREE.Quaternion>();
+  const meshes: THREE.SkinnedMesh[] = [];
+  gltf.scene.traverse((o) => {
+    if ((o as THREE.Bone).isBone) offsets.set(o.name, o.position.clone());
+    if (o.userData?.restQ) restQ = new Map(Object.entries(o.userData.restQ as Record<string, number[]>).map(([k, q]) => [k, new THREE.Quaternion().fromArray(q)]));
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
+  });
+  // a quantização das posições é por malha: as inversas de ligação de cada LOD levam ao espaço do LOD0
+  const order = (m: THREE.SkinnedMesh) => BONE_DEF.map(([n]) => m.skeleton.boneInverses[m.skeleton.bones.findIndex((b) => b.name === n)]);
+  const nameOf = (m: THREE.SkinnedMesh) => m.name || m.parent?.name || '';
+  const ref = meshes.find((m) => /LOD0/.test(nameOf(m))) ?? meshes[0];
+  const ibm = order(ref).map((m) => m.clone());
+  const lods: THREE.BufferGeometry[] = [];
+  for (const m of meshes) {
+    const src = m.geometry;
+    const g = new THREE.BufferGeometry();
+    g.setIndex(src.index!.clone());
+    for (const k of Object.keys(src.attributes)) {
+      const a = src.attributes[k] as THREE.BufferAttribute;
+      const f = k === 'skinIndex' ? new Uint16Array(a.count * a.itemSize) : new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j);
+      g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize));
+    }
+    g.applyMatrix4(ibm[0].clone().invert().multiply(order(m)[0]));
+    g.computeBoundingSphere();
+    lods[+(/LOD(\d)/.exec(nameOf(m))?.[1] ?? 0)] = g;
+  }
+  MODEL = { lods, ibm, offsets, restQ, mats };
+}
+
 // ------------------------------------------------------------------ animação
 type Gait = { duty: number; stride: number; offs: [number, number, number, number]; lift: number; bob: number };
 // fl, fr, hl, hr
-const WALK: Gait = { duty: 0.6, stride: 0.95, offs: [0.25, 0.75, 0.0, 0.5], lift: 0.07, bob: 0.008 };
-const TROT: Gait = { duty: 0.42, stride: 1.6, offs: [0.0, 0.5, 0.5, 0.0], lift: 0.1, bob: 0.02 };
-const GALLOP: Gait = { duty: 0.3, stride: 2.9, offs: [0.55, 0.45, 0.05, 0.0], lift: 0.14, bob: 0.04 };
+const WALK: Gait = { duty: 0.6, stride: 0.8, offs: [0.25, 0.75, 0.0, 0.5], lift: 0.07, bob: 0.008 };
+const TROT: Gait = { duty: 0.4, stride: 1.3, offs: [0.0, 0.5, 0.5, 0.0], lift: 0.1, bob: 0.02 };
+const GALLOP: Gait = { duty: 0.27, stride: 2.4, offs: [0.55, 0.45, 0.05, 0.0], lift: 0.14, bob: 0.04 };
 const lerpG = (a: Gait, b: Gait, k: number): Gait => ({
   duty: a.duty + (b.duty - a.duty) * k,
   stride: a.stride + (b.stride - a.stride) * k,
@@ -558,6 +626,9 @@ export class Wolf3D {
   private deathT = 0;
   private lod = -1;
   private coat: number;
+  private model: WolfModelData | null;
+  /** altura do tronco em repouso (a do modelo importado pode diferir da procedural) */
+  private bodyY = 0.58;
 
   constructor(coat: number) {
     this.coat = coat;
@@ -566,14 +637,27 @@ export class Wolf3D {
       const b = new THREE.Bone();
       b.name = n;
       b.position.set(...o);
+      if (MODEL) {
+        b.position.copy(MODEL.offsets.get(n) ?? b.position);
+        const q = MODEL.restQ.get(n);
+        if (q) b.quaternion.copy(q);
+      }
       if (p) this.bones.get(p)!.add(b);
       this.bones.set(n, b);
       list.push(b);
     }
-    this.mesh = new THREE.SkinnedMesh(wolfGeometry(coat, 0), wolfMats());
+    this.model = MODEL;
+    this.bodyY = this.bones.get('body')!.position.y;
+    if (MODEL) {
+      this.mesh = new THREE.SkinnedMesh(MODEL.lods[0], MODEL.mats[coat % MODEL.mats.length]);
+      this.mesh.add(list[0]);
+      this.mesh.bind(new THREE.Skeleton(list, MODEL.ibm.map((m) => m.clone())), new THREE.Matrix4());
+    } else {
+      this.mesh = new THREE.SkinnedMesh(wolfGeometry(coat, 0), wolfMats());
+      this.mesh.add(list[0]);
+      this.mesh.bind(new THREE.Skeleton(list));
+    }
     this.lod = 0;
-    this.mesh.add(list[0]);
-    this.mesh.bind(new THREE.Skeleton(list));
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
@@ -587,7 +671,7 @@ export class Wolf3D {
     const lod = dist < 30 ? 0 : dist < 80 ? 1 : 2;
     if (lod === this.lod) return;
     this.lod = lod;
-    this.mesh.geometry = wolfGeometry(this.coat, lod);
+    this.mesh.geometry = this.model ? this.model.lods[Math.min(lod, this.model.lods.length - 1)] : wolfGeometry(this.coat, lod);
     this.mesh.castShadow = lod < 2;
   }
 
@@ -604,6 +688,10 @@ export class Wolf3D {
   /** a mordida chega ao alvo neste instante do bote */
   static readonly BITE_IMPACT = 0.32;
   static readonly BITE_TIME = 0.7;
+  /** mordida em curso */
+  get biting() {
+    return this.biteT >= 0;
+  }
 
   private setRot(n: string, x: number, y = 0, z = 0) {
     const b = this.bones.get(n)!;
@@ -692,7 +780,7 @@ export class Wolf3D {
     const beats = this.gaitK > 1.5 ? 1 : 2;
     const bob = -g.bob * move * Math.cos(cyc * beats);
     const breath = Math.sin(this.t * (growl > 0.5 ? 5 : 1.8)) * 0.004;
-    body.position.y = 0.58 + bob + breath - 0.38 * lie - 0.05 * growl + 0.03 * lunge - 0.03 * flinch;
+    body.position.y = this.bodyY + bob + breath - 0.38 * lie - 0.05 * growl + 0.03 * lunge - 0.03 * flinch;
     body.position.z = 0.08 * lunge - 0.05 * flinch;
     this.lean += (THREE.MathUtils.clamp(-yawRate * speed * 0.06, -0.2, 0.2) - this.lean) * Math.min(1, dt * 4);
     const fw = new THREE.Vector3(0, 0, 0.38).applyMatrix4(this.root.matrixWorld), bw = new THREE.Vector3(0, 0, -0.4).applyMatrix4(this.root.matrixWorld);
@@ -722,7 +810,7 @@ export class Wolf3D {
         flex = flex * (1 - lie) + 1.15 * lie;
       } else {
         // traseiras dobradas sob o corpo (jarretes no chão, patas à frente)
-        target.z += 0.22 * lie - 0.04 * growl;
+        target.z += 0.22 * lie - 0.04 * growl + 0.06 * move * (1 - lie);
         target.x *= 1 + 0.7 * lie;
         flex = flex * (1 - lie) + 2.1 * lie;
       }
@@ -735,10 +823,12 @@ export class Wolf3D {
     const look = Math.sin(this.t * 0.35) * 0.25 * (1 - move) * (1 - growl) * (1 - lie * 0.5);
     this.setRot('neck', -0.15 * alert + 0.4 * growl + 0.15 * lie - 0.7 * howl + nod + 0.2 * lunge - 0.25 * flinch + (this.gaitK > 1.5 ? 0.18 * move : 0), look, 0.1 * flinch);
     this.setRot('head', 0.1 * alert - 0.3 * growl - 0.2 * lie - 0.5 * howl - nod * 0.6 - 0.15 * lunge, look * 0.4);
-    this.setRot('jaw', 0.18 * growl * (0.6 + 0.4 * Math.sin(this.t * 13)) + 0.55 * jaw + 0.22 * howl + (this.gaitK > 1.5 ? 0.12 * move : 0));
+    this.setRot('jaw', (this.model ? 0.6 : 1) * (0.18 * growl * (0.6 + 0.4 * Math.sin(this.t * 13)) + 0.55 * jaw + 0.22 * howl + (this.gaitK > 1.5 ? 0.12 * move : 0)));
     const pin = Math.max(growl, flinch);
-    this.setRot('earL', -0.15 * alert + 0.7 * pin, 0, 0.15 * pin + Math.sin(this.t * 0.8) * 0.06 * (1 - alert));
-    this.setRot('earR', -0.15 * alert + 0.7 * pin, 0, -0.15 * pin - Math.sin(this.t * 0.9 + 1) * 0.06 * (1 - alert));
+    // modelo importado: a base da orelha fica longe do pivô do osso, giro menor (não estica)
+    const ek = this.model ? 0.3 : 1;
+    this.setRot('earL', ek * (-0.15 * alert + 0.7 * pin), 0, ek * (0.15 * pin + Math.sin(this.t * 0.8) * 0.06 * (1 - alert)));
+    this.setRot('earR', ek * (-0.15 * alert + 0.7 * pin), 0, ek * (-0.15 * pin - Math.sin(this.t * 0.9 + 1) * 0.06 * (1 - alert)));
     // cauda: baixa no passo, horizontal no galope, erguida e rígida no rosnar, abanando de leve parado
     const wag = Math.sin(this.t * (moving ? 3 : 1.4)) * (moving ? 0.08 : 0.15) * (1 - growl);
     this.setRot('tail1', -0.25 * Math.max(0, this.gaitK - 1) * move - 0.35 * growl - 0.15 * alert + 0.2 * lie, wag);
@@ -754,7 +844,7 @@ export class Wolf3D {
     const k = Math.min(1, this.deathT / 1.1);
     const e = smooth(k);
     const body = this.bones.get('body')!;
-    body.position.y = 0.58 - e * 0.42;
+    body.position.y = this.bodyY - e * (this.bodyY - 0.16);
     this.setRot('body', 0, 0, e * 1.45);
     for (const pre of ['fl', 'fr', 'hl', 'hr']) {
       this.setRot(pre + 'U', (pre[0] === 'f' ? -0.5 : 0.5) * e);

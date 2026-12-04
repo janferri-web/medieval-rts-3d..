@@ -37,6 +37,7 @@ interface SaveData {
   storm?: ReturnType<Game['storm']['serialize']>;
   /** heróis liberados (Kael) */
   heroes?: ReturnType<Game['heroes']['serialize']>;
+  forestWolves?: ReturnType<Game['forestWolves']['serialize']>;
 }
 
 /**
@@ -109,6 +110,7 @@ export class SaveSystem {
       shipyard: kc.recruit.shipyard.map((y) => ({ cls: y.cls, t: y.t })),
       storm: g.storm.serialize(),
       heroes: g.heroes.serialize(),
+      forestWolves: g.forestWolves.serialize(),
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
@@ -221,6 +223,7 @@ export class SaveSystem {
     // tropas
     if (d.storm) g.storm.load(d.storm);
     if (d.heroes?.list.length) g.heroes.load(d.heroes);
+    if (d.forestWolves) g.forestWolves.load(d.forestWolves);
     else if (g.storm.f.rewarded) g.heroes.unlock();
     d.soldiers.forEach((s, i) => {
       const u = s.storm?.blade === 2 ? g.storm.spawnBarbarianRecruit(s.x, s.z, i) : (g.units.spawnSoldier(s.kind, s.x, s.z, s.name) as Soldier);

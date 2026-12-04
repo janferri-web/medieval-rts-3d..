@@ -427,7 +427,9 @@ export class HeroSystem {
     stats.innerHTML =
       chip(icon('health'), `${Math.ceil(c.hp)}`, 'Vitalidade', c.hp / c.maxHp) +
       chip(icon('bolt'), `${Math.ceil(c.energy)}`, 'Energia', c.energy / c.maxEnergy) +
-      chip(icon('hDodge'), `${Math.ceil(c.stamina)}`, 'Resistência', c.stamina / c.maxStamina);
+      chip(icon('hDodge'), `${Math.ceil(c.stamina)}`, 'Resistência', c.stamina / c.maxStamina) +
+      // inventário: couro dos lobos da floresta
+      chip(icon('leather'), `${c.inventory.count('leather')}`, 'Couro de lobo');
     b.appendChild(stats);
     const down = c.incapacitated;
     b.appendChild(actBtn(icon('sword'), 'Assumir o controle', '3ª pessoa', () => this.enter(c), down));
