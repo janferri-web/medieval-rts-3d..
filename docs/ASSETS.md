@@ -14,6 +14,7 @@ Todos os assets visuais desta etapa são **gerados proceduralmente** pelo própr
 
 | Asset | Origem | Licença |
 |---|---|---|
+| Captura de movimento de locomoção de Kael (`src/anim/mocap/kaelLoco.ts`: caminhada `35_01` quadros 123–258, corrida `09_01` quadros 1–82) | CMU Graphics Lab Motion Capture Database — http://mocap.cs.cmu.edu (conversão BVH de cgspeed, espelho https://github.com/una-dinosauria/cmu-mocap). Convertida e reajustada ao esqueleto de jogo por `scripts/anim/mocapToPose.ts` (BVH não versionado) | Uso livre, inclusive em produtos comerciais; proibido revender os dados brutos. Agradecimento pedido: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." |
 | Malha base humana hm08, esqueleto padrão, pesos de skinning e targets de forma (gênero, etnia, musculatura, peso, altura, proporções) | MakeHuman — https://github.com/makehumancommunity/makehuman (`makehuman/data`) | **CC0** (liberado em set/2020; ver LICENSE.md do repositório) |
 
 Sobre essa base, o projeto gera (`scripts/characters/`): roupas, texturas de pele/rosto/cabelo/tecidos, olhos, coque/lenço, saias, rig de jogo, LODs e todas as animações. Nenhum asset de Age of Empires foi utilizado.

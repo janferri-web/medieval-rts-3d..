@@ -3,6 +3,7 @@ import { BALANCE } from '../config/balance';
 import { CharacterAssets, CharacterInstance, CharacterVariant, Tints } from './CharacterAssets';
 import { BowRig, EquipmentMaterials, ToolKind, createTool } from './Equipment';
 import { RigInfo } from '../anim/Rig';
+import { twoBone } from '../anim/Pose';
 import { clipsFor } from '../anim/ClipBuilder';
 import { CLIPS } from '../anim/ClipLibrary';
 import { MILITARY_CLIPS, ARCHER_CLIPS } from '../anim/MilitaryClips';
@@ -35,6 +36,8 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _inv = new THREE.Matrix4();
 const _q2 = new THREE.Quaternion();
+const _ikA = new THREE.Vector3(), _ikB = new THREE.Vector3(), _ikC = new THREE.Vector3();
+const _ikQ1 = new THREE.Quaternion(), _ikQ2 = new THREE.Quaternion(), _ikQ3 = new THREE.Quaternion();
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
 const _qc = new THREE.Quaternion();
@@ -113,10 +116,126 @@ export class Avatar {
     return ((this.clips.get(name)?.userData.speed as number | undefined) ?? 0) * BALANCE.charScale;
   }
 
+  /**
+   * Mistura de locomoção ("blend space"): vários ciclos tocam com a MESMA fase normalizada
+   * (u = 0 = contato do pé esquerdo em todos), com pesos dados pelo chamador (velocidade e
+   * direção) e cadência `rate` (ciclos/s). Os pesos convergem suavemente (mudança de direção e
+   * de andar para correr sem saltos); a entrada e a saída da mistura são transições cruzadas.
+   */
+  locomote(nodes: [string, number][], rate: number, fade = 0.25) {
+    let b = this.blend;
+    if (!b) {
+      b = this.blend = { acts: new Map(), target: new Map(), phase: 0, rate, group: 1, fadeT: fade };
+      const prev = this.current;
+      const prevLoco = prev && prev.getClip().userData.speed ? prev : null;
+      if (prevLoco) b.phase = prevLoco.time / prevLoco.getClip().duration;
+      if (prev) {
+        // o clipe anterior sai enquanto a mistura entra (pesos somam 1)
+        if (!nodes.some(([n]) => this.clips.get(n) === prev.getClip())) {
+          prev.fadeOut(fade);
+          b.group = 0;
+        } else b.acts.set(prev.getClip().name, prev);
+      }
+      this.currentName = '~loco';
+    }
+    b.rate = rate;
+    b.fadeT = fade;
+    for (const k of b.target.keys()) b.target.set(k, 0);
+    for (const [n, w] of nodes) {
+      b.target.set(n, w);
+      if (!b.acts.has(n)) {
+        const clip = this.clips.get(n);
+        if (!clip) throw new Error('clipe inexistente: ' + n);
+        const a = this.mixer.clipAction(clip);
+        a.stopFading();
+        a.reset();
+        a.setLoop(THREE.LoopRepeat, Infinity);
+        a.enabled = true;
+        a.timeScale = 0;
+        a.setEffectiveWeight(0);
+        a.time = b.phase * clip.duration;
+        a.play();
+        b.acts.set(n, a);
+      }
+    }
+  }
+  private blend: { acts: Map<string, THREE.AnimationAction>; target: Map<string, number>; phase: number; rate: number; group: number; fadeT: number } | null = null;
+  /** fase normalizada da locomoção misturada (ou −1 fora dela) */
+  get locoPhase() {
+    return this.blend ? this.blend.phase : -1;
+  }
+
+  private updateBlend(step: number) {
+    const b = this.blend!;
+    b.phase = (b.phase + b.rate * step) % 1;
+    b.group = Math.min(1, b.group + step / Math.max(0.05, b.fadeT));
+    let best: THREE.AnimationAction | null = null, bw = -1, sum = 0;
+    const k = 1 - Math.exp(-9 * step);
+    const ws = new Map<string, number>();
+    for (const [n, a] of b.acts) {
+      const w = a.getEffectiveWeight() / Math.max(1e-3, b.group);
+      const t = b.target.get(n) ?? 0;
+      const nw = Math.abs(t - w) < 0.005 ? t : w + (t - w) * k;
+      ws.set(n, nw);
+      sum += nw;
+    }
+    for (const [n, a] of b.acts) {
+      const w = sum > 1e-4 ? ws.get(n)! / sum : 0;
+      a.time = b.phase * a.getClip().duration;
+      a.setEffectiveWeight(w * b.group);
+      if (w > bw) {
+        bw = w;
+        best = a;
+      }
+    }
+    if (best && best !== this.current) {
+      this.current = best;
+      this.lastTime = best.time;
+    }
+  }
+
+  private leaveBlend(fade: number) {
+    const b = this.blend;
+    if (!b) return;
+    this.blend = null;
+    for (const a of b.acts.values()) {
+      // continuam andando enquanto somem
+      a.timeScale = b.rate * a.getClip().duration;
+      if (a.getEffectiveWeight() > 0) a.fadeOut(fade);
+      else a.stop();
+    }
+    this.current = null;
+  }
+
   play(name: string, opts: { fade?: number; timeScale?: number; restart?: boolean } = {}) {
     const clip = this.clips.get(name);
     if (!clip) throw new Error('clipe inexistente: ' + name);
     const loop = clip.userData.loop as boolean;
+    if (this.blend) {
+      const b = this.blend;
+      // fase da mistura passa para o novo ciclo de locomoção (não troca o pé)
+      const phase = b.phase;
+      const fade = opts.fade ?? 0.25;
+      const keep = b.acts.get(name);
+      this.leaveBlend(fade);
+      this.currentName = '';
+      const action = keep ?? this.mixer.clipAction(clip);
+      action.stopFading();
+      if (!keep) action.reset();
+      action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+      action.clampWhenFinished = !loop;
+      action.timeScale = opts.timeScale ?? 1;
+      action.enabled = true;
+      if (clip.userData.speed) action.time = phase * clip.duration;
+      // já presente na mistura: assume o peso todo (o mixer normaliza a soma enquanto os outros somem)
+      action.setEffectiveWeight(1);
+      if (!keep) action.fadeIn(fade);
+      action.play();
+      this.current = action;
+      this.currentName = name;
+      this.lastTime = action.time;
+      return;
+    }
     if (this.currentName === name && !opts.restart) {
       if (opts.timeScale !== undefined && this.current) this.current.timeScale = opts.timeScale;
       return;
@@ -191,6 +310,7 @@ export class Avatar {
     if (this.accum < this.updateInterval) return;
     const step = this.accum;
     this.accum = 0;
+    if (this.blend) this.updateBlend(step);
     this.mixer.update(step);
     this.post?.();
     // eventos do clipe atual
@@ -227,6 +347,73 @@ export class Avatar {
       b.quaternion.premultiply(ql);
       b.updateMatrixWorld(true);
     }
+  }
+
+  /**
+   * IK dos pés no relevo (depois da amostragem): a pelve desce o necessário para o pé do lado
+   * mais baixo alcançar o chão, cada perna é resolvida (dois ossos, joelho no mesmo plano do
+   * clipe) até a altura real do terreno sob o pé, e o pé de apoio acompanha a inclinação.
+   * `ground(x, z)` = altura do terreno; o personagem está apoiado na altura do centro.
+   */
+  footIK(ground: (x: number, z: number) => number) {
+    const root = this.inst.root;
+    root.updateMatrixWorld(true);
+    const base = this.root.getWorldPosition(_ikA).y;
+    const sc = BALANCE.charScale;
+    const hips = this.inst.bones.get('hips');
+    if (!hips) return;
+    const d: number[] = [], feet: THREE.Vector3[] = [], lift: number[] = [];
+    for (const s of ['_L', '_R']) {
+      const f = this.inst.bones.get('foot' + s)!.getWorldPosition(new THREE.Vector3());
+      feet.push(f);
+      d.push(Math.max(-0.45, Math.min(0.45, ground(f.x, f.z) - base)));
+      lift.push(f.y - base);
+    }
+    if (Math.abs(d[0]) + Math.abs(d[1]) < 0.01) return;
+    // pelve: desce pelo pé mais baixo
+    const drop = Math.min(0, d[0], d[1]);
+    if (drop < 0 && hips.parent) {
+      const p = hips.getWorldPosition(_ikB);
+      p.y += drop;
+      hips.parent.worldToLocal(p);
+      hips.position.copy(p);
+      hips.updateMatrixWorld(true);
+    }
+    ['_L', '_R'].forEach((s, i) => {
+      const th = this.inst.bones.get('thigh' + s)!, sh = this.inst.bones.get('shin' + s)!, ft = this.inst.bones.get('foot' + s)!;
+      const footQ = ft.getWorldQuaternion(new THREE.Quaternion());
+      const H = th.getWorldPosition(new THREE.Vector3()), K = sh.getWorldPosition(new THREE.Vector3()), F = ft.getWorldPosition(new THREE.Vector3());
+      const T = feet[i].clone();
+      T.y += d[i];
+      const l1 = K.distanceTo(H), l2 = F.distanceTo(K);
+      const axis = F.clone().sub(H).normalize();
+      const pole = K.clone().sub(H);
+      pole.addScaledVector(axis, -pole.dot(axis));
+      if (pole.lengthSq() < 1e-8) pole.copy(this.root.getWorldDirection(_ikC));
+      const [u, l] = twoBone(H, T, l1, l2, pole.normalize());
+      const rotate = (b: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3) => {
+        const wq = b.getWorldQuaternion(_ikQ1);
+        const dq = _ikQ2.setFromUnitVectors(from.normalize(), to);
+        const nq = dq.multiply(wq);
+        const pq = b.parent!.getWorldQuaternion(_ikQ3);
+        b.quaternion.copy(pq.invert().multiply(nq));
+        b.updateMatrixWorld(true);
+      };
+      rotate(th, K.clone().sub(H), u);
+      const K2 = sh.getWorldPosition(new THREE.Vector3()), F2 = ft.getWorldPosition(new THREE.Vector3());
+      rotate(sh, F2.sub(K2), l);
+      // pé: mantém a orientação do clipe e, apoiado, deita-se no declive
+      const e = 0.35;
+      const nx = ground(T.x - e, T.z) - ground(T.x + e, T.z), nz = ground(T.x, T.z - e) - ground(T.x, T.z + e);
+      const n = _ikC.set(nx, 2 * e, nz).normalize();
+      const w = Math.max(0, Math.min(1, 1 - (lift[i] - 0.1 * sc) / (0.12 * sc)));
+      const tilt = _ikQ2.setFromUnitVectors(_ikB.set(0, 1, 0), n);
+      _ikQ1.identity().slerp(tilt, w);
+      const want = _ikQ1.multiply(footQ);
+      const pq = sh.getWorldQuaternion(_ikQ3);
+      ft.quaternion.copy(pq.invert().multiply(want));
+      ft.updateMatrixWorld(true);
+    });
   }
 
   /** Equipa um arco (rig especial entre as mãos). */

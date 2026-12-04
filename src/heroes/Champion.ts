@@ -576,19 +576,54 @@ export class Champion extends Soldier {
     this.pos.y = this.world.heightAt(this.pos.x, this.pos.z);
     const speed = this.vel.length();
     this.speed = speed;
-    // locomoção: o clipe e a cadência seguem a velocidade e a direção real
+    // locomoção: mistura sincronizada (parado/andar/correr e, com alvo travado, as quatro direções);
+    // pesos pela velocidade e direção reais, cadência = velocidade ÷ passada misturada (pés sem deslizar)
     const av = this.avatar;
-    if (speed < 0.1 && Math.abs(err) < 0.3) av.play(this.idleClip, { fade: 0.25 });
-    else if (speed < 0.1) av.play(this.clip('Walk'), { fade: 0.25, timeScale: 0.55 });
-    else {
-      const rel = angDiff(Math.atan2(this.vel.x, this.vel.y), this.yaw);
-      let name = 'Walk';
-      if (this.lock && Math.abs(rel) > 0.7) name = Math.abs(rel) > 2.3 ? 'WalkB' : rel > 0 ? 'WalkL' : 'WalkR';
-      else if (speed > this.walkSpeed * 1.25) name = 'Run';
-      const cs = Math.abs(av.clipSpeed(this.clip(name))) || 1.4;
-      av.play(this.clip(name), { fade: 0.22, timeScale: clamp(speed / cs, 0.45, 1.6) });
-    }
+    if (speed < 0.1 && Math.abs(err) < 0.3) av.play(this.idleClip, { fade: 0.3 });
+    // girando parado: passos curtos no lugar
+    else this.locomote(speed < 0.1 ? 0.5 : speed, speed < 0.1 ? 0 : angDiff(Math.atan2(this.vel.x, this.vel.y), this.yaw));
     this.syncAvatar();
+  }
+
+  /** comprimento do ciclo (2 passos, m) de um clipe de locomoção na escala do jogo */
+  private cycleLen(name: string) {
+    const c = this.avatar.clip(name);
+    return c ? Math.abs(this.avatar.clipSpeed(name)) * c.duration : 1;
+  }
+
+  /** escolhe os pesos da mistura de locomoção pela velocidade e pela direção do passo (`rel`, rad) */
+  private locomote(speed: number, rel: number) {
+    const W = this.clip('Walk'), R = this.clip('Run');
+    const nodes: [string, number][] = [];
+    // abaixo de ~meia velocidade natural: passos curtos misturados ao repouso, cadência mínima
+    const slow = Math.abs(this.avatar.clipSpeed(W)) * 0.5;
+    const move = Math.min(1, speed / slow);
+    if (move < 1) nodes.push([this.idleClip, 1 - move]);
+    let L = 0;
+    if (this.lock) {
+      // passos direcionais encarando o alvo (frente, trás, lados) com pesos pelo ângulo
+      const c = Math.cos(rel), sn = Math.sin(rel);
+      const dirs: [string, number][] = [
+        [W, Math.max(0, c)],
+        [this.clip('WalkB'), Math.max(0, -c)],
+        [this.clip('WalkL'), Math.max(0, sn)],
+        [this.clip('WalkR'), Math.max(0, -sn)],
+      ];
+      const tot = dirs.reduce((a, d) => a + d[1], 0) || 1;
+      for (const [n, w] of dirs) {
+        if (w <= 0.001) continue;
+        nodes.push([n, (w / tot) * move]);
+        L += (w / tot) * this.cycleLen(n);
+      }
+    } else {
+      const vW = this.walkSpeed, vR = this.runSpeed * 0.85;
+      const r = clamp((speed - vW) / (vR - vW), 0, 1);
+      const rs = r * r * (3 - 2 * r);
+      if (rs < 0.999) nodes.push([W, (1 - rs) * move]);
+      if (rs > 0.001) nodes.push([R, rs * move]);
+      L = this.cycleLen(W) * (1 - rs) + this.cycleLen(R) * rs;
+    }
+    this.avatar.locomote(nodes, Math.max(speed, slow) / Math.max(0.3, L), 0.25);
   }
 
   /** inclinação procedural: o tronco acompanha a aceleração e a curva (sem mexer nos pés) */
@@ -603,6 +638,8 @@ export class Champion extends Soldier {
     }
     this.prevSpeed = this.speed;
     if (Math.abs(this.lean.pitch) + Math.abs(this.lean.roll) > 0.004) this.avatar.bendSpine(this.lean.pitch, this.lean.roll);
+    // pés no relevo (só de perto; o mundo é a fonte da altura)
+    if (!this.dead && this.mode !== 'down' && this.avatar.updateInterval === 0) this.avatar.footIK((x, z) => this.world.heightAt(x, z));
   }
   private prevSpeed = 0;
 

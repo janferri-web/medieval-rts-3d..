@@ -1,6 +1,8 @@
 import { ArmPose, LegPose, Pose, V3, keys } from './Pose';
 import { ClipDef, RUN, WALK } from './ClipLibrary';
 import { G, gaitLeg, swordArm, lerpV, nrm, death, hit } from './MilitaryClips';
+import { MocapCycle, cycleMean, mocapArm, mocapBody, sampleCycle } from './MocapCycle';
+import { KAEL_RUN, KAEL_WALK } from './mocap/kaelLoco';
 
 /**
  * Heróis — clipes autorais de Kael (espada de uma mão, mão esquerda livre), prefixo `kl`:
@@ -72,45 +74,91 @@ function dirGait(u: number, thDeg: number, o: G, armL: (s: number) => ArmPose, a
   };
 }
 
-const KWALK: G = { ...WALK, stride: 1.62, stance: 0.6, lift: 0.12, bob: 0.034, lean: 3.5 };
-/** duração do ciclo da caminhada (2 passos): ritmo de marcha decidida */
-const KWALK_T = 1.0;
-
 /**
- * Caminhada de Kael — ciclo completo e solto, em marcha decidida (~2 m/s na escala do jogo):
- *  - pés: contato do calcanhar, rolamento, impulso nos dedos, joelho que sobe no balanço;
- *  - pelve: gira com a perna que avança, transfere o peso para a perna de apoio e cai do lado do
- *    balanço; sobe no meio do apoio e desce no contato (bob);
- *  - tórax em contrarrotação, cabeça estabilizada (olhar fixo à frente);
- *  - braço esquerdo em pêndulo OPOSTO à perna esquerda (com leve atraso, mais à frente que atrás);
- *  - braço da espada acompanha discretamente, lâmina baixa em guarda relaxada.
+ * Locomoção capturada (CMU, reajustada ao esqueleto de Kael por scripts/anim/mocapToPose.ts):
+ * pernas, pelve, coluna, cabeça e o braço livre vêm da captura (transferência de peso, rotação de
+ * quadril e ombros, flexões de joelho/tornozelo, contato do pé — tudo do movimento real).
+ * Ajustes sobre a captura:
+ *  - base dos pés na largura de Kael (couraça e tabardo largos) e abertura natural dos pés;
+ *  - braço livre: amplitude do pêndulo, abdução e flexão do cotovelo para a mão passar por fora
+ *    do cinto e do tabardo (o braço de Kael é curto para a altura dos ombros);
+ *  - braço da espada: camada própria — a guarda baixa recebe o desvio da mão capturada,
+ *    amortecido pelo peso da arma (atrasa e oscila menos que a mão livre).
  */
-function kaelWalk(u: number): Pose {
-  const o = KWALK;
-  const ph = u * TAU;
-  const fL = cos(ph); // +1: pé esquerdo à frente (contato do calcanhar esquerdo em u = 0)
-  const st = sin(ph); // +1: meio do apoio na perna esquerda
-  const lag = cos(ph - 0.32); // braços atrasam um pouco em relação às pernas
-  return {
-    hips: {
-      y: -o.bob * 0.5 - o.bob * 0.5 * cos(2 * ph),
-      x: 0.024 * sin(ph + 0.25),
-      yaw: -6.5 * fL,
-      roll: -2.6 * st,
-      pitch: o.lean * 0.4,
-    },
-    spine: { pitch: o.lean * 0.6 + 3 + 1.2 * cos(2 * ph), yaw: 10 * fL, roll: 1.6 * st },
-    neck: { pitch: -o.lean * 0.3 - 1, yaw: -3.5 * fL, roll: -1.2 * st },
-    head: { pitch: -0.8 * cos(2 * ph) },
-    armL: kaelFreeArm(lag < 0 ? -23 * lag : -16 * lag),
-    armR: guardR(1.3 * lag, 0.01),
-    legL: gaitLeg(u % 1, 1, o),
-    legR: gaitLeg((u + 0.5) % 1, -1, o),
+interface LocoStyle {
+  width: number; // meia-largura média dos tornozelos (referência)
+  yawAdd: number; // abertura extra dos pés (graus)
+  swing: number; // amplificação do pêndulo do braço livre
+  abduct: number; // abdução do braço livre (graus)
+  elbow: number; // flexão extra do cotovelo livre (graus)
+  curl: number;
+  headPitch: number; // correção do olhar (graus; − = levanta)
+  lean: number; // inclinação extra do tronco à frente (graus)
+  swordDamp: number; // fração do desvio da mão capturada aplicada à espada
+  swordLag: number; // atraso da espada (fração do ciclo)
+  sword: (dev: V3) => ArmPose;
+}
+function mocapLoco(c: MocapCycle, st: LocoStyle): (u: number) => Pose {
+  const mArmL = cycleMean(c, 'armL');
+  const mHandR = cycleMean(c, 'armR').slice(8, 11);
+  const sideMean = (k: 'legL' | 'legR', sg: number) => (cycleMean(c, k)[0] * sg);
+  const mL = sideMean('legL', 1), mR = sideMean('legR', -1);
+  const ARM = 0.55; // comprimento do braço (referência)
+  return (u) => {
+    const s = sampleCycle(c, u);
+    const p = mocapBody(s);
+    p.legL.ankle[0] = st.width + (p.legL.ankle[0] - mL);
+    p.legR.ankle[0] = -st.width + (p.legR.ankle[0] + mR);
+    p.legL.yaw = (p.legL.yaw ?? 0) + st.yawAdd;
+    p.legR.yaw = (p.legR.yaw ?? 0) + st.yawAdd;
+    p.head!.pitch = (p.head!.pitch ?? 0) + st.headPitch - st.lean * 0.5;
+    p.spine!.pitch = (p.spine!.pitch ?? 0) + st.lean;
+    p.neck!.pitch = (p.neck!.pitch ?? 0) - st.lean * 0.3;
+    // braço livre: pêndulo ampliado em torno da média do ciclo
+    const a = s.armL.slice();
+    for (let k = 0; k < 6; k++) a[k] = mArmL[k] + (a[k] - mArmL[k]) * st.swing;
+    p.armL = mocapArm(a, 1, { abduct: st.abduct, elbow: st.elbow, curl: st.curl });
+    const fo = p.armL.fore!;
+    p.armL.fingers = [fo[0] * 0.8 + 0.02, fo[1], fo[2] + 0.12];
+    p.armL.palm = [-1, 0, 0.25];
+    p.armL.thumb = 0.3;
+    // espada: desvio da mão capturada (com atraso), amortecido
+    const h = sampleCycle(c, u - st.swordLag).armR;
+    const k = st.swordDamp * ARM;
+    p.armR = st.sword([(h[8] - mHandR[0]) * k, (h[9] - mHandR[1]) * k, (h[10] - mHandR[2]) * k]);
+    return p;
   };
 }
+const KWALK_STYLE: LocoStyle = {
+  width: 0.105,
+  yawAdd: 9,
+  swing: 1.7,
+  abduct: 11,
+  elbow: 8,
+  curl: 0.38,
+  headPitch: -6,
+  lean: 1,
+  swordDamp: 0.5,
+  swordLag: 0.04,
+  sword: (d) => swordArm([-0.25 + d[0], 0.94 + d[1], 0.2 + d[2]], [0.1, 0.42 - d[2] * 0.6, 1], [0, -1, 0.1], [-0.8, -0.6, -0.3]),
+};
+const KRUN_STYLE: LocoStyle = {
+  width: 0.09,
+  yawAdd: 6,
+  swing: 1.0,
+  abduct: 8,
+  elbow: 0,
+  curl: 0.6,
+  headPitch: -4,
+  lean: 6,
+  swordDamp: 0.45,
+  swordLag: 0.05,
+  sword: (d) => swordArm([-0.27 + d[0], 1.02 + d[1], 0.08 + d[2]], [0.15, 0.25, -1], [0, -1, 0], [-0.8, -0.5, -0.2]),
+};
+const kaelWalk = mocapLoco(KAEL_WALK, KWALK_STYLE);
+const kaelRun = mocapLoco(KAEL_RUN, KRUN_STYLE);
 const KSIDE: G = { ...WALK, stride: 1.05, lift: 0.08, lean: 3 };
 const KBACK: G = { ...WALK, stride: 1.0, lift: 0.08, lean: 6 };
-const KRUN: G = { ...RUN, stride: 2.6, lean: 13 };
 
 /** pés afastados, joelhos flexionados (base de combate) */
 function base(width = 0.21, front = 0.2, back = -0.17, turn = 20): { legL: LegPose; legR: LegPose } {
@@ -256,24 +304,11 @@ export const HERO_CLIPS: Record<string, ClipDef> = {
       };
     },
   },
-  klWalk: { name: 'klWalk', duration: KWALK_T, loop: true, speed: KWALK.stride / KWALK_T, pose: kaelWalk },
+  klWalk: { name: 'klWalk', duration: KAEL_WALK.duration, loop: true, speed: KAEL_WALK.speed, pose: kaelWalk },
   klWalkB: { name: 'klWalkB', duration: 1.08, loop: true, speed: -1.0 / 1.08, pose: (u) => dirGait(u, 0, KBACK, swingL(8), () => guardR(0, 0.08), true) },
   klWalkL: { name: 'klWalkL', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, 90, KSIDE, swingL(6), () => guardR(0, 0.06)) },
   klWalkR: { name: 'klWalkR', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, -90, KSIDE, swingL(6), () => guardR(0, 0.06)) },
-  klRun: {
-    name: 'klRun',
-    duration: 0.72,
-    loop: true,
-    speed: 2.6 / 0.72,
-    pose: (u) =>
-      dirGait(
-        u,
-        0,
-        KRUN,
-        (s) => ({ hand: [0.24, 1.12 + 0.05 * s, 0.18 - 0.2 * s], pole: [1, -0.6, -0.3], curl: 0.8, thumb: 0.6 }),
-        (s) => swordArm([-0.26, 1.02 + 0.03 * s, 0.05 + 0.2 * s], [0.15, 0.25, -1], [0, -1, 0], [-0.8, -0.5, -0.2]),
-      ),
-  },
+  klRun: { name: 'klRun', duration: KAEL_RUN.duration, loop: true, speed: KAEL_RUN.speed, pose: kaelRun },
   // ================================================= combo
   klAtk1: { name: 'klAtk1', duration: 0.78, loop: false, events: [{ name: 'impact', u: 0.43 }, { name: 'chain', u: 0.62 }], pose: slash1 },
   klAtk2: { name: 'klAtk2', duration: 0.74, loop: false, events: [{ name: 'impact', u: 0.41 }, { name: 'chain', u: 0.6 }], pose: slash2 },
