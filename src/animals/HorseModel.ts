@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { patchMaterial } from '../render/Materials';
 import { BALANCE } from '../config/balance';
 import { buildHorseGeometry, hairTexture, patchCoatShader, type Coat } from './HorseAnatomy';
+import { loadEmbeddedGltf } from '../units/EmbeddedGltf';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Cavalo procedural com esqueleto, skinning e animação esquelética (etapa 5).
@@ -14,7 +17,7 @@ import { buildHorseGeometry, hairTexture, patchCoatShader, type Coat } from './H
 // ------------------------------------------------------------------ esqueleto
 // articulações nas posições anatômicas da malha implícita (HorseAnatomy): ombro, cotovelo, joelho;
 // quadril, soldra, jarrete; base do pescoço, meio do pescoço, nuca
-const BONE_DEF: [string, string | null, [number, number, number]][] = [
+export const BONE_DEF: [string, string | null, [number, number, number]][] = [
   ['root', null, [0, 0, 0]],
   ['body', 'root', [0, 1.18, 0]],
   ['chest', 'body', [0, 0.25, 0.45]],
@@ -507,6 +510,91 @@ const lerpG = (a: Gait, b: Gait, k: number): Gait => ({
   nod: a.nod + (b.nod - a.nod) * k,
 });
 
+// ------------------------------------------------------------------ cavalos importados
+/**
+ * Cavalos de malhas externas (scripts/characters/importHorse.ts): mesma hierarquia de ossos do cavalo
+ * procedural, ligados na postura do modelo (matrizes inversas de ligação do arquivo), com a postura
+ * neutra do pescoço/cabeça/cauda do modelo (`restQ`) e comprimentos próprios de pescoço/cabeça.
+ */
+export type HorseModelId = 'horse_lc';
+interface HorseModelData {
+  lods: THREE.BufferGeometry[];
+  ibm: THREE.Matrix4[];
+  offsets: Map<string, THREE.Vector3>;
+  restQ: Map<string, THREE.Quaternion>;
+  mats: THREE.Material[];
+}
+const MODELS = new Map<HorseModelId, HorseModelData>();
+/** atributos em arrays simples e do mesmo tipo (a quantização usa inteiros normalizados e buffers intercalados) */
+function toPlain(src: THREE.BufferGeometry) {
+  const c = new THREE.BufferGeometry();
+  c.setIndex(src.index!.clone());
+  for (const k of Object.keys(src.attributes)) {
+    const a = src.attributes[k] as THREE.BufferAttribute;
+    const f = k === 'skinIndex' ? new Uint16Array(a.count * a.itemSize) : new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j);
+    c.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize));
+  }
+  const n = c.attributes.position.count;
+  if (!c.attributes.uv) c.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  if (!c.attributes.color) c.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1), 4));
+  return c;
+}
+export async function loadHorseModels(ids: HorseModelId[], anisotropy: number) {
+  const gl = new GLTFLoader();
+  const tl = new THREE.TextureLoader();
+  const base = import.meta.env.BASE_URL;
+  await Promise.all(
+    ids.map(async (id) => {
+      const [gltf, alb, orm, nrm] = await Promise.all([
+        loadEmbeddedGltf(gl, `${base}horses/${id}.gltf.json`),
+        tl.loadAsync(`${base}horses/${id}_albedo.webp`),
+        tl.loadAsync(`${base}horses/${id}_orm.webp`),
+        tl.loadAsync(`${base}horses/${id}_normal.webp`),
+      ]);
+      for (const t of [alb, orm, nrm]) {
+        t.flipY = false;
+        t.anisotropy = anisotropy;
+      }
+      alb.colorSpace = THREE.SRGBColorSpace;
+      const skin = patchMaterial(
+        new THREE.MeshStandardMaterial({ map: alb, normalMap: nrm, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, side: THREE.DoubleSide }),
+        {},
+      ) as THREE.MeshStandardMaterial;
+      // base interna (vãos sob o cavaleiro): cor por vértice
+      const under = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), {}) as THREE.MeshStandardMaterial;
+      const offsets = new Map<string, THREE.Vector3>();
+      let restQ = new Map<string, THREE.Quaternion>();
+      const parts: THREE.BufferGeometry[][] = [];
+      let baseGeo: THREE.BufferGeometry | null = null;
+      let ibm: THREE.Matrix4[] = [];
+      gltf.scene.traverse((o) => {
+        if ((o as THREE.Bone).isBone) offsets.set(o.name, o.position.clone());
+        if (o.userData?.restQ) restQ = new Map(Object.entries(o.userData.restQ as Record<string, number[]>).map(([k, q]) => [k, new THREE.Quaternion().fromArray(q)]));
+      });
+      // a quantização das posições é desfeita pelas matrizes inversas de ligação de cada malha:
+      // leva cada malha ao espaço da primeira (D = IBMref⁻¹ · IBMmalha, igual para todos os ossos)
+      const meshes: THREE.SkinnedMesh[] = [];
+      gltf.scene.traverse((o) => (o as THREE.SkinnedMesh).isSkinnedMesh && meshes.push(o as THREE.SkinnedMesh));
+      const order = (m: THREE.SkinnedMesh) => BONE_DEF.map(([n]) => m.skeleton.boneInverses[m.skeleton.bones.findIndex((b) => b.name === n)]);
+      const ref = meshes.find((m) => /LOD0/.test(m.name || m.parent?.name || '')) ?? meshes[0];
+      ibm = order(ref).map((m) => m.clone());
+      for (const m of meshes) {
+        const nm = m.name || m.parent?.name || '';
+        const g = toPlain(m.geometry);
+        g.applyMatrix4(ibm[0].clone().invert().multiply(order(m)[0]));
+        if (/BASE/.test(nm)) baseGeo = g;
+        else (parts[+(/LOD(\d)/.exec(nm)?.[1] ?? 0)] ??= []).push(g);
+      }
+      // a base interna entra nos dois LODs próximos
+      if (baseGeo) for (let l = 0; l < Math.min(2, parts.length); l++) parts[l].push(baseGeo);
+      // cada LOD: superfície texturizada (grupo 0) + base interna (grupo 1, LODs próximos)
+      const merged = parts.map((list) => mergeGeometries(list, true)!);
+      MODELS.set(id, { lods: merged, ibm, offsets, restQ, mats: [skin, under] });
+    }),
+  );
+}
+
 const _m = new THREE.Matrix4();
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -551,30 +639,44 @@ export class Horse {
   private heavy: boolean;
   private lod = 0;
 
-  constructor(coatIdx: number, opts: TackOpts) {
+  /** modelo importado (sem arreios procedurais: sela, manta e cabeçada vêm da malha) */
+  readonly model: HorseModelData | null;
+
+  constructor(coatIdx: number, opts: TackOpts & { model?: HorseModelId }) {
     this.coatIdx = coatIdx % COATS.length;
     this.heavy = !!opts.heavy;
-    const geo = Horse.geometry(this.coatIdx, this.heavy, 0);
+    const model = (this.model = (opts.model && MODELS.get(opts.model)) || null);
     const mats = horseMats();
     const list: THREE.Bone[] = [];
     for (const [n, p, o] of BONE_DEF) {
       const b = new THREE.Bone();
       b.name = n;
       b.position.set(...o);
+      if (model) {
+        b.position.copy(model.offsets.get(n) ?? b.position);
+        const q = model.restQ.get(n);
+        if (q) b.quaternion.copy(q);
+      }
       if (p) this.bones.get(p)!.add(b);
       this.bones.set(n, b);
       list.push(b);
     }
-    this.mesh = new THREE.SkinnedMesh(geo, [mats.coat, mats.hair]);
-    this.mesh.add(list[0]);
-    this.mesh.bind(new THREE.Skeleton(list));
+    if (model) {
+      this.mesh = new THREE.SkinnedMesh(model.lods[0], model.mats);
+      this.mesh.add(list[0]);
+      this.mesh.bind(new THREE.Skeleton(list, model.ibm.map((m) => m.clone())), new THREE.Matrix4());
+    } else {
+      this.mesh = new THREE.SkinnedMesh(Horse.geometry(this.coatIdx, this.heavy, 0), [mats.coat, mats.hair]);
+      this.mesh.add(list[0]);
+      this.mesh.bind(new THREE.Skeleton(list));
+    }
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.root.add(this.mesh);
     this.root.scale.setScalar(BALANCE.charScale);
     for (const [n, b] of this.bones) this.restQ.set(n, b.quaternion.clone());
-    tack(this.bones, opts, mats);
+    if (!model) tack(this.bones, opts, mats);
   }
 
   /** geometria compartilhada por pelagem/porte/LOD */
@@ -593,7 +695,7 @@ export class Horse {
     const lod = dist < 45 ? 0 : dist < 110 ? 1 : 2;
     if (lod === this.lod) return;
     this.lod = lod;
-    this.mesh.geometry = Horse.geometry(this.coatIdx, this.heavy, lod);
+    this.mesh.geometry = this.model ? this.model.lods[lod] : Horse.geometry(this.coatIdx, this.heavy, lod);
     this.mesh.castShadow = lod < 2;
     for (const b of this.bones.values())
       for (const c of b.children)
@@ -789,9 +891,9 @@ export class Horse {
     const gz = (this._gz += (this.graze - this._gz) * Math.min(1, dt * 1.2));
     const nod = (g.nod * move * Math.sin(cyc * (this.gaitK > 1.5 ? 1 : 2) + 0.6) * Math.PI) / 180;
     const toss = Math.sin(this.reactT * 7) * 0.12 * rear;
-    this.setRot('neck1', nod * 0.5 - gz * 0.55 + (this.gaitK > 1.5 ? -0.12 * move : 0) + 0.25 * rear - 0.3 * flinch, Math.sin(this.t * 0.3) * 0.04 * (1 - move) + 0.3 * flinch + toss);
-    this.setRot('neck2', nod * 0.6 - gz * 0.45 + 0.15 * rear - 0.2 * flinch);
-    this.setRot('head', -nod * 0.4 + gz * 0.65 + Math.sin(this.t * 2.3) * 0.02 - 0.35 * rear - 0.3 * flinch);
+    this.setRot('neck1', nod * 0.5 + gz * 1.45 + (this.gaitK > 1.5 ? -0.12 * move : 0) + 0.25 * rear - 0.3 * flinch, Math.sin(this.t * 0.3) * 0.04 * (1 - move) + 0.3 * flinch + toss);
+    this.setRot('neck2', nod * 0.6 + gz * 0.2 + 0.15 * rear - 0.2 * flinch);
+    this.setRot('head', -nod * 0.4 + gz * -0.05 + Math.sin(this.t * 2.3) * 0.02 - 0.35 * rear - 0.3 * flinch);
     // orelhas para trás quando assustado
     const pin = Math.max(rear, flinch);
     this.setRot('earL', Math.sin(this.t * 0.9) * 0.15 * (1 - pin) - 0.9 * pin, 0, 0.1 + Math.sin(this.t * 0.37) * 0.15);
