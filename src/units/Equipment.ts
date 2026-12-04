@@ -43,7 +43,7 @@ export class EquipmentMaterials {
   readonly fur: THREE.MeshStandardMaterial;
   readonly tribePaint: THREE.MeshStandardMaterial;
 
-  constructor(barkMap: THREE.Texture, barkNormal: THREE.Texture, kingdom: THREE.Color) {
+  constructor(barkMap: THREE.Texture, barkNormal: THREE.Texture, _kingdom: THREE.Color) {
     const woodTex = canvasTex(256, (ctx, s) => {
       ctx.fillStyle = '#8a6a48';
       ctx.fillRect(0, 0, s, s);
@@ -83,27 +83,59 @@ export class EquipmentMaterials {
           ctx.fill();
         }
     });
+    // escudo coberto de couro (sem cores fortes): couro marrom manchado, borda escurecida e
+    // costurada, pinheiro do reino só gravado a fogo (um tom mais escuro, discreto)
     const shieldTex = canvasTex(256, (ctx, s) => {
-      ctx.fillStyle = '#' + kingdom.getHexString();
+      ctx.fillStyle = '#6e4d32';
       ctx.fillRect(0, 0, s, s);
-      // emblema: pinheiro dourado
-      ctx.fillStyle = '#c29a45';
+      // manchas e granulado do couro
+      for (let i = 0; i < 260; i++) {
+        const x = rnd() * s, y = rnd() * s, r = 4 + rnd() * 22;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const d = rnd() < 0.55;
+        g.addColorStop(0, d ? `rgba(45,28,16,${0.12 + rnd() * 0.12})` : `rgba(150,112,74,${0.08 + rnd() * 0.1})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let i = 0; i < 1400; i++) {
+        ctx.fillStyle = `rgba(${rnd() < 0.5 ? '35,22,12' : '160,125,90'},${rnd() * 0.12})`;
+        ctx.fillRect(rnd() * s, rnd() * s, 1, 1);
+      }
+      // borda gasta mais escura
+      const v = ctx.createRadialGradient(s / 2, s / 2, s * 0.28, s / 2, s / 2, s * 0.62);
+      v.addColorStop(0, 'rgba(0,0,0,0)');
+      v.addColorStop(1, 'rgba(30,18,10,0.45)');
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, s, s);
+      // costura ao longo da borda
+      ctx.fillStyle = 'rgba(40,26,15,0.7)';
+      for (let t = 0; t < s; t += 7) {
+        for (const [x, y] of [[t, s * 0.05], [t, s * 0.95], [s * 0.05, t], [s * 0.95, t]]) ctx.fillRect(x, y, 3, 2);
+      }
+      // pinheiro gravado a fogo
+      ctx.fillStyle = 'rgba(48,30,17,0.5)';
       const cx = s / 2;
       for (let t = 0; t < 4; t++) {
-        const top = s * (0.18 + t * 0.14);
-        const w = s * (0.12 + t * 0.06);
+        const top = s * (0.2 + t * 0.13);
+        const w = s * (0.1 + t * 0.05);
         ctx.beginPath();
         ctx.moveTo(cx, top);
-        ctx.lineTo(cx - w, top + s * 0.18);
-        ctx.lineTo(cx + w, top + s * 0.18);
+        ctx.lineTo(cx - w, top + s * 0.17);
+        ctx.lineTo(cx + w, top + s * 0.17);
         ctx.closePath();
         ctx.fill();
       }
-      ctx.fillRect(cx - s * 0.03, s * 0.76, s * 0.06, s * 0.1);
-      // desgaste
-      for (let i = 0; i < 300; i++) {
-        ctx.fillStyle = `rgba(30,25,20,${rnd() * 0.18})`;
-        ctx.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 4, 1 + rnd() * 3);
+      ctx.fillRect(cx - s * 0.025, s * 0.72, s * 0.05, s * 0.09);
+      // arranhões
+      ctx.strokeStyle = 'rgba(175,140,100,0.25)';
+      for (let i = 0; i < 18; i++) {
+        const x = rnd() * s, y = rnd() * s;
+        ctx.lineWidth = 0.6 + rnd();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 40);
+        ctx.stroke();
       }
     });
     // pelagem (tufos escuros e pontas claras) e tábuas pintadas dos escudos redondos da tribo
