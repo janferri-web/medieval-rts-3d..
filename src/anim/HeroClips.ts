@@ -1,5 +1,5 @@
 import { ArmPose, LegPose, Pose, V3, keys } from './Pose';
-import { ClipDef, RUN, WALK, relaxedArm } from './ClipLibrary';
+import { ClipDef, RUN, WALK } from './ClipLibrary';
 import { G, gaitLeg, swordArm, lerpV, nrm, death, hit } from './MilitaryClips';
 
 /**
@@ -22,9 +22,27 @@ const D2R = Math.PI / 180;
 /** espada baixa em guarda relaxada (ponta à frente e acima) */
 const guardR = (s = 0, lift = 0): ArmPose => swordArm([-0.25, 0.93 + lift + 0.02 * s, 0.2 + 0.05 * s], [0.1, 0.42, 1], [0, -1, 0.1], [-0.8, -0.6, -0.3]);
 /** mão esquerda livre: semi-fechada, à frente do quadril, balançando com o passo */
-/** braço esquerdo solto ao andar: pêndulo a partir do ombro (oposto à perna esquerda), cotovelo
- *  levemente dobrado que dobra mais à frente — nunca a mão presa num alvo fixo diante do quadril */
-const swingL = (amp: number) => (s: number): ArmPose => relaxedArm(1, -amp * s, 16, 0.5);
+/**
+ * Braço esquerdo solto (Kael): pende do ombro afastado do corpo — a mão passa por fora do cinto e do
+ * tabardo, nunca "apoiada na cintura" (os ombros de Kael são altos para o comprimento do braço) —,
+ * ombro levemente caído, cotovelo quase reto atrás e dobrando mais à frente, dedos soltos.
+ * `sw` em graus: + à frente, − atrás.
+ */
+function kaelFreeArm(sw: number): ArmPose {
+  const a = sw * D2R;
+  const e = (9 + Math.max(0, sw) * 0.75) * D2R;
+  return {
+    upper: [0.21, -cos(a), sin(a)],
+    fore: [0.12, -cos(a + e), sin(a + e)],
+    fingers: [0.05, -cos(a + e * 1.2), sin(a + e * 1.2)],
+    palm: [-1, 0, 0.3],
+    curl: 0.42,
+    thumb: 0.3,
+    shrug: -4,
+  };
+}
+/** pêndulo do braço esquerdo nos passos (`s` = −cos da fase: + quando a perna DIREITA está à frente) */
+const swingL = (amp: number) => (s: number): ArmPose => kaelFreeArm(s > 0 ? amp * s : amp * 0.7 * s);
 const freeL = (s = 0, k = 1): ArmPose => ({ hand: [0.26, 0.98 + 0.03 * s * k, 0.14 - 0.1 * s * k], pole: [1, -0.4, -0.4], curl: 0.55, thumb: 0.4 });
 
 /** gira um tornozelo do ciclo de passos para a direção `th` (rad; +90° = esquerda) */
@@ -54,7 +72,42 @@ function dirGait(u: number, thDeg: number, o: G, armL: (s: number) => ArmPose, a
   };
 }
 
-const KWALK: G = { ...WALK, stride: 1.4, lean: 4 };
+const KWALK: G = { ...WALK, stride: 1.62, stance: 0.6, lift: 0.12, bob: 0.034, lean: 3.5 };
+/** duração do ciclo da caminhada (2 passos): ritmo de marcha decidida */
+const KWALK_T = 1.0;
+
+/**
+ * Caminhada de Kael — ciclo completo e solto, em marcha decidida (~2 m/s na escala do jogo):
+ *  - pés: contato do calcanhar, rolamento, impulso nos dedos, joelho que sobe no balanço;
+ *  - pelve: gira com a perna que avança, transfere o peso para a perna de apoio e cai do lado do
+ *    balanço; sobe no meio do apoio e desce no contato (bob);
+ *  - tórax em contrarrotação, cabeça estabilizada (olhar fixo à frente);
+ *  - braço esquerdo em pêndulo OPOSTO à perna esquerda (com leve atraso, mais à frente que atrás);
+ *  - braço da espada acompanha discretamente, lâmina baixa em guarda relaxada.
+ */
+function kaelWalk(u: number): Pose {
+  const o = KWALK;
+  const ph = u * TAU;
+  const fL = cos(ph); // +1: pé esquerdo à frente (contato do calcanhar esquerdo em u = 0)
+  const st = sin(ph); // +1: meio do apoio na perna esquerda
+  const lag = cos(ph - 0.32); // braços atrasam um pouco em relação às pernas
+  return {
+    hips: {
+      y: -o.bob * 0.5 - o.bob * 0.5 * cos(2 * ph),
+      x: 0.024 * sin(ph + 0.25),
+      yaw: -6.5 * fL,
+      roll: -2.6 * st,
+      pitch: o.lean * 0.4,
+    },
+    spine: { pitch: o.lean * 0.6 + 3 + 1.2 * cos(2 * ph), yaw: 10 * fL, roll: 1.6 * st },
+    neck: { pitch: -o.lean * 0.3 - 1, yaw: -3.5 * fL, roll: -1.2 * st },
+    head: { pitch: -0.8 * cos(2 * ph) },
+    armL: kaelFreeArm(lag < 0 ? -23 * lag : -16 * lag),
+    armR: guardR(1.3 * lag, 0.01),
+    legL: gaitLeg(u % 1, 1, o),
+    legR: gaitLeg((u + 0.5) % 1, -1, o),
+  };
+}
 const KSIDE: G = { ...WALK, stride: 1.05, lift: 0.08, lean: 3 };
 const KBACK: G = { ...WALK, stride: 1.0, lift: 0.08, lean: 6 };
 const KRUN: G = { ...RUN, stride: 2.6, lean: 13 };
@@ -197,13 +250,13 @@ export const HERO_CLIPS: Record<string, ClipDef> = {
         hips: { y: -0.04, x: 0.012 * b, roll: -1.2 * b, yaw: 6 },
         spine: { pitch: 4 + 1.0 * b, yaw: -4 },
         neck: { yaw: 6 * look, pitch: -2 },
-        armL: { hand: [0.27, 0.97 + 0.006 * b, 0.12], pole: [1, -0.4, -0.4], curl: 0.55, thumb: 0.4 },
+        armL: kaelFreeArm(3 + 1.2 * b),
         armR: guardR(0, 0.005 * b),
         ...base(0.17, 0.1, -0.1, 16),
       };
     },
   },
-  klWalk: { name: 'klWalk', duration: 1.08, loop: true, speed: 1.4 / 1.08, pose: (u) => dirGait(u, 0, KWALK, swingL(17), (s) => guardR(s)) },
+  klWalk: { name: 'klWalk', duration: KWALK_T, loop: true, speed: KWALK.stride / KWALK_T, pose: kaelWalk },
   klWalkB: { name: 'klWalkB', duration: 1.08, loop: true, speed: -1.0 / 1.08, pose: (u) => dirGait(u, 0, KBACK, swingL(8), () => guardR(0, 0.08), true) },
   klWalkL: { name: 'klWalkL', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, 90, KSIDE, swingL(6), () => guardR(0, 0.06)) },
   klWalkR: { name: 'klWalkR', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, -90, KSIDE, swingL(6), () => guardR(0, 0.06)) },

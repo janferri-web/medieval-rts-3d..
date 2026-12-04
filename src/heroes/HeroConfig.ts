@@ -19,7 +19,7 @@ export const HERO = {
     /** custos de resistência física */
     staminaCost: { attack: [9, 10, 16], dodge: 22, sprintPerSec: 7, blockPerHit: 14, blockPerSec: 2.5 },
     /** velocidades (m/s); sem resistência a guarda quebra (cambaleia) e a corrida vira trote */
-    walkSpeed: 1.55,
+    walkSpeed: 1.98,
     runSpeed: 4.6,
     /** combo de três golpes: dano, alcance (m), arco (rad, metade), janela para encadear (s) */
     combo: [
