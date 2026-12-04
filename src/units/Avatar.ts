@@ -111,6 +111,11 @@ export class Avatar {
     return this.clips.get(name);
   }
 
+  /** Duração (s) de um clipe (0 se não existir). */
+  clipDuration(name: string): number {
+    return this.clips.get(name)?.duration ?? 0;
+  }
+
   /** Velocidade natural (m/s) do clipe de locomoção. */
   clipSpeed(name: string): number {
     // o personagem é ampliado: a passada (e a velocidade natural do clipe) cresce junto

@@ -133,14 +133,33 @@ export class UnitManager {
       for (let j = i + 1; j < this.units.length; j++) {
         const a = this.units[i], b = this.units[j];
         if (a.carrier || b.carrier || a.transfer || b.transfer || a.dead || b.dead || a.avatar.root.userData.hidden || b.avatar.root.userData.hidden) continue;
-        const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
+        let dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
+        // corpos: cavalos são cápsulas ao longo do rumo (pessoas, círculos) — mede entre os pontos
+        // mais próximos dos eixos, para ninguém ficar dentro do pescoço ou da garupa de um cavalo
+        const long = a.bodyHalf > 0 || b.bodyHalf > 0;
+        let R = (a.radius + b.radius) * 1.1;
+        if (long) {
+          if (dx * dx + dz * dz > 16) continue;
+          closestAxes(a, b, _ca, _cb);
+          dx = _ca.x - _cb.x;
+          dz = _ca.y - _cb.y;
+          R = ((a.bodyR || a.radius) + (b.bodyR || b.radius)) * 1.1;
+        }
         const d2 = dx * dx + dz * dz;
-        // raio de separação por par (cavalos ocupam mais espaço que pessoas a pé)
-        const R = (a.radius + b.radius) * 1.1;
-        if (d2 > R * R || d2 < 1e-6) continue;
-        const d = Math.sqrt(d2);
-        const push = ((R - d) / R) * 2.2;
+        if (d2 > R * R) continue;
+        if (d2 < 1e-6) (dx = a.id < b.id ? 0.01 : -0.01), (dz = 0.01);
+        const d = Math.sqrt(dx * dx + dz * dz);
+        const push = ((R - d) / R) * (long ? 4.5 : 2.2);
         const nx = dx / d, nz = dz / d;
+        // sobreposição funda (cavalos a galope): correção direta de posição, não só de velocidade
+        if (long && d < R * 0.75) {
+          const c = (R * 0.75 - d) * 0.5;
+          const wa0 = a.anchored ? 0 : b.anchored ? 1 : 0.5, wb0 = 1 - wa0;
+          const ax = a.pos.x + nx * c * wa0 * 2, az = a.pos.z + nz * c * wa0 * 2;
+          const bx = b.pos.x - nx * c * wb0 * 2, bz = b.pos.z - nz * c * wb0 * 2;
+          if (wa0 > 0 && this.nav.isFree(ax, az)) (a.pos.x = ax), (a.pos.z = az);
+          if (wb0 > 0 && this.nav.isFree(bx, bz)) (b.pos.x = bx), (b.pos.z = bz);
+        }
         const wa = a.anchored ? 0 : b.anchored ? 1 : 0.5;
         const wb = b.anchored ? 0 : a.anchored ? 1 : 0.5;
         a.sep.x += nx * push * wa * 2;
@@ -197,4 +216,29 @@ export class UnitManager {
     if (u) u.selected = true;
     this.onSelect?.(u);
   }
+}
+
+const _ca = new THREE.Vector2();
+const _cb = new THREE.Vector2();
+/** pontos mais próximos entre os eixos dos corpos de duas unidades (segmentos ao longo do rumo) */
+function closestAxes(a: Unit, b: Unit, pa: THREE.Vector2, pb: THREE.Vector2) {
+  const ax = Math.sin(a.yaw) * a.bodyHalf, az = Math.cos(a.yaw) * a.bodyHalf;
+  const bx = Math.sin(b.yaw) * b.bodyHalf, bz = Math.cos(b.yaw) * b.bodyHalf;
+  // segmentos P(s) = A + s·u, Q(t) = B + t·v, s,t ∈ [-1, 1]
+  const rx = a.pos.x - b.pos.x, rz = a.pos.z - b.pos.z;
+  const uu = ax * ax + az * az, vv = bx * bx + bz * bz, uv = ax * bx + az * bz;
+  const ur = ax * rx + az * rz, vr = bx * rx + bz * rz;
+  const cl = (x: number) => Math.max(-1, Math.min(1, x));
+  let s = 0, t = 0;
+  const den = uu * vv - uv * uv;
+  if (uu < 1e-9 && vv < 1e-9) s = t = 0;
+  else if (uu < 1e-9) t = cl(vr / vv);
+  else if (vv < 1e-9) s = cl(-ur / uu);
+  else {
+    s = den > 1e-9 ? cl((uv * vr - vv * ur) / den) : 0;
+    t = cl((uv * s + vr) / vv);
+    s = cl((uv * t - ur) / uu);
+  }
+  pa.set(a.pos.x + ax * s, a.pos.z + az * s);
+  pb.set(b.pos.x + bx * t, b.pos.z + bz * t);
 }

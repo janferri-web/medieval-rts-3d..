@@ -619,6 +619,12 @@ export class Horse {
   readonly bones = new Map<string, THREE.Bone>();
   private phase = 0;
   private gaitK = 0; // 0 = passo, 1 = trote, 2 = galope (contínuo)
+  /** passadas por segundo (o cavaleiro sobe e desce no mesmo compasso) */
+  cycleHz = 0;
+  /** marcha contínua: 0 = passo, 1 = trote, 2 = galope */
+  get gait() {
+    return this.gaitK;
+  }
   private t = Math.random() * 10;
   private lean = 0;
   dead = false;
@@ -820,6 +826,7 @@ export class Horse {
     const g = this.gaitK < 1 ? lerpG(WALK, TROT, this.gaitK) : lerpG(TROT, GALLOP, this.gaitK - 1);
     const moving = speed > 0.08;
     const f = moving ? speed / g.stride : 0;
+    this.cycleHz = f;
     this.phase = (this.phase + f * dt) % 1;
     const ph = this.phase;
     const move = Math.min(1, speed / 0.6);

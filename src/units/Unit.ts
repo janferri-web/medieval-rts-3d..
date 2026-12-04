@@ -87,6 +87,16 @@ export class Unit implements Target {
   readonly sep = new THREE.Vector2();
   selected = false;
   radius = 0.38;
+  /** corpo alongado (cavalo): meia-distância do eixo ao longo do rumo — a separação usa uma cápsula */
+  bodyHalf = 0;
+  /** raio da cápsula do corpo (0 = usa `radius`) */
+  bodyR = 0;
+  /** resposta da velocidade (1/s) e frenagem máxima (m/s²): cavalos não param de um galope num instante */
+  accel = 8;
+  brake = 40;
+  /** giro máximo (rad/s) andando e parado */
+  turnMax = 4.5;
+  turnMaxIdle = 3.2;
   name = '';
   /** quando verdadeiro, outras unidades desviam, mas esta não é empurrada (trabalhando) */
   anchored = false;
@@ -206,6 +216,12 @@ export class Unit implements Target {
         const turnErr = Math.abs(angDiff(this.yawGoal, this.yaw));
         // desacelera em curvas fechadas e na chegada
         wantSpeed = this.moveSpeed * Math.max(0.15, 1 - turnErr / 1.6) * (last ? Math.min(1, 0.4 + d / 1.5) : 1);
+        // distância de frenagem até o fim do caminho (só pesa para quem tem frenagem limitada)
+        if (this.brake < 20) {
+          const end = this.path[this.path.length - 1];
+          const rem = Math.hypot(end.x - this.pos.x, end.y - this.pos.z);
+          wantSpeed = Math.min(wantSpeed, Math.sqrt(2 * this.brake * rem) + 0.4);
+        }
         // água rasa: passos mais lentos (a cadência acompanha a velocidade real), respingos e ondas
         const wd = this.world.waterDepth(this.pos.x, this.pos.z);
         if (wd > 0.06) {
@@ -218,10 +234,14 @@ export class Unit implements Target {
         }
       }
     }
-    this.speed = damp(this.speed, wantSpeed, 8, dt);
+    // acelera pela resposta; desacelera no máximo pela frenagem
+    if (this.brake < 20) {
+      const ns = damp(this.speed, wantSpeed, this.accel * (wantSpeed < this.speed ? 1.6 : 1), dt);
+      this.speed = Math.max(ns, this.speed - this.brake * dt);
+    } else this.speed = damp(this.speed, wantSpeed, this.accel, dt);
     // giro suave
     const err = angDiff(this.yawGoal, this.yaw);
-    const rate = this.moving ? 4.5 : 3.2;
+    const rate = this.moving ? this.turnMax : this.turnMaxIdle;
     this.yaw += Math.sign(err) * Math.min(Math.abs(err), rate * dt);
     if (Math.abs(err) < 0.03 && this.turnCb) {
       const cb = this.turnCb;
@@ -245,11 +265,19 @@ export class Unit implements Target {
     if (!this.action && !this.dead) {
       const turning = Math.abs(err) > 0.25 && this.speed < 0.2;
       if (this.speed > 0.05 || turning) {
+        this.pickMoveClip();
         const cs = av.clipSpeed(this.moveClip) || 1.3;
-        av.play(this.moveClip, { fade: 0.3, timeScale: turning && this.speed < 0.2 ? 0.55 : Math.max(0.35, this.speed / cs) });
+        av.play(this.moveClip, { fade: 0.3, timeScale: turning && this.speed < 0.2 ? 0.55 : this.locoScale(cs) });
       } else av.play(this.idleClip, { fade: 0.35 });
     }
     this.syncAvatar();
+  }
+
+  /** escolha do clipe de locomoção pela velocidade real (cavalaria: passo × galope) */
+  protected pickMoveClip() {}
+  /** velocidade de reprodução do clipe de locomoção (cadência = velocidade real ÷ velocidade do clipe) */
+  protected locoScale(clipSpeed: number) {
+    return Math.max(0.35, this.speed / clipSpeed);
   }
 
   protected syncAvatar() {

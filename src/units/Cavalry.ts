@@ -61,7 +61,22 @@ export class Rider extends Soldier {
     this.horse = horse;
     this.mounted = true;
     this.radius = 1.05;
-    this.hp = this.maxHp = MOUNTED[mkind].hp;
+    // corpo do cavalo: cápsula ao longo do rumo (separação e distância de golpe)
+    this.bodyHalf = 0.85;
+    this.bodyR = 0.5;
+    // inércia de um animal de 500 kg: acelera e freia aos poucos, gira no lugar devagar
+    this.accel = 2.4;
+    this.brake = 6;
+    this.turnMaxIdle = 1.6;
+    const M = MOUNTED[mkind];
+    this.hp = this.maxHp = M.hp;
+    // atributos montados (não os do soldado a pé de mesma arma)
+    this.stat = { ...this.stat, dmg: M.dmg, reach: M.reach, aggro: mkind === 'horseArcher' ? this.stat.aggro : 30 };
+    if (mkind === 'horseArcher') this.stat.range = M.reach;
+    // carga: a cavalaria de choque chega a galope; a ligeira reduz perto do alvo para o corte
+    this.runDist = 0;
+    // o tranco no cavaleiro é raro (o cavalo recua/empina): a pé, cada golpe interrompe o ataque
+    this.hitReact = 0.3;
     this.walkSpeed = 1.6;
     this.runSpeed = MOUNTED[mkind].gallop;
     this.moveSpeed = 1.6;
@@ -92,6 +107,130 @@ export class Rider extends Soldier {
     return !this.dead;
   }
 
+  /** o alvo fica à direita (sabre) ou ligeiramente à direita da cabeça do cavalo (lança) */
+  protected get engageRel() {
+    return this.mkind === 'lightCav' ? -0.9 : this.mkind === 'heavyCav' ? -0.22 : 0;
+  }
+
+  /** aproximação de lado: chega com o alvo no lado do golpe, sem precisar girar o cavalo no lugar */
+  protected approachPoint(tp: THREE.Vector3, d: number, reach: number, out: THREE.Vector3) {
+    if (this.mkind === 'horseArcher') return super.approachPoint(tp, d, reach, out);
+    const h = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z) - this.engageRel * Math.min(1, 6 / Math.max(d, 1));
+    const r = reach * 0.85;
+    const a = h + this.engageRel;
+    out.set(tp.x - Math.sin(a) * r, 0, tp.z - Math.cos(a) * r);
+    // de longe: carga que atravessa — o destino fica além do alvo, o golpe sai na passagem
+    if (d > 7) {
+      const bx = out.x + Math.sin(h) * 10, bz = out.z + Math.cos(h) * 10;
+      if (this.nav.isFree(bx, bz)) out.set(bx, 0, bz);
+    }
+    return out;
+  }
+
+  /** passo × galope pela velocidade real (com histerese) — o clipe nunca é um galope em câmera lenta */
+  protected pickMoveClip() {
+    const m = /^(sw|sp|ar)(Walk|Run)$/.exec(this.moveClip);
+    if (!m) return;
+    // segue a marcha do cavalo: passo e trote têm dois tempos por passada (clipe Walk), o galope um (Run)
+    const k = this.horse.gait;
+    if (m[2] === 'Run' && k < 1.3) this.moveClip = `${m[1]}Walk`;
+    else if (m[2] === 'Walk' && k > 1.5) this.moveClip = `${m[1]}Run`;
+  }
+
+  /** o corpo do cavaleiro acompanha o compasso das passadas do cavalo, não só a velocidade */
+  protected locoScale(clipSpeed: number) {
+    const dur = this.avatar.clipDuration(this.moveClip);
+    if (!dur || this.horse.cycleHz <= 0) return super.locoScale(clipSpeed);
+    return Math.min(2.2, Math.max(0.35, this.horse.cycleHz * dur));
+  }
+
+  /** tempo parado em corpo a corpo (s) */
+  private meleeT = 0;
+
+  /** sai a galope para longe de (x, z): reto e, se bloqueado, em diagonal */
+  private rideAway(x: number, z: number, dist: number, speedK: number) {
+    let ax = this.pos.x - x, az = this.pos.z - z;
+    const l = Math.hypot(ax, az) || 1;
+    ax /= l;
+    az /= l;
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const cs = Math.cos(turn), sn = Math.sin(turn);
+      const dx = ax * cs - az * sn, dz = ax * sn + az * cs;
+      const px = this.pos.x + dx * dist, pz = this.pos.z + dz * dist;
+      if (this.nav.isFree(px, pz) && this.moveTo(px, pz, undefined, { clip: `${this.prefix}Run`, speed: this.runSpeed * speedK })) return true;
+    }
+    return false;
+  }
+
+  /** passagem depois da estocada a galope (s): segue em frente antes de virar para nova carga */
+  private passT = 0;
+  /** afastamento do arqueiro montado (s) */
+  private kiteT = 0;
+
+  protected think(dt: number) {
+    if (this.passT > 0) {
+      this.passT -= dt;
+      if (this.passT > 0) return;
+    }
+    if (this.kiteT > 0) {
+      this.kiteT -= dt;
+      if (this.kiteT > 0 && this.moving) return;
+    }
+    const c = this.combat;
+    if (this.ai && c && !this.dead && this.stunT <= 0 && this.retreatT <= 0) {
+      // golpe na passagem: a lança em riste (pesada) ou o sabre de lado (ligeira) acertam a galope
+      // e o cavalo segue em frente antes de virar para nova carga
+      const t = this.target;
+      const heavy = this.mkind === 'heavyCav';
+      if (this.mkind !== 'horseArcher' && !this.action && this.speed > (heavy ? 4.2 : 3.5) && t?.alive && t.targetKind === 'unit') {
+        const tp = t.aimPoint(_v);
+        // posição do alvo no referencial do cavalo (frente / direita) e antecipação: o impacto do
+        // clipe sai ~0,5 s depois, quando o cavalo já avançou alguns metros
+        const dx = tp.x - this.pos.x, dz = tp.z - this.pos.z;
+        const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+        const fwd = dx * fx + dz * fz, right = dz * fx - dx * fz; // +X local = esquerda do cavaleiro
+        const lead = this.speed * (heavy ? 0.53 : 0.65);
+        const hit = heavy
+          ? fwd > lead + 0.5 && fwd < lead + 3.5 && right > -0.6 && right < 1.6
+          : fwd > lead - 1.2 && fwd < lead + 1.2 && right > 0.5 && right < this.stat.reach + 0.6;
+        if (hit) {
+          const f = 14;
+          const ax = this.pos.x + Math.sin(this.yaw) * f, az = this.pos.z + Math.cos(this.yaw) * f;
+          if (this.nav.isFree(ax, az)) this.moveTo(ax, az, undefined, { clip: `${this.prefix}Run`, speed: this.runSpeed });
+          this.playAction(heavy ? 'spThrust' : 'swAttackH', () => (this.action = null), 0.15);
+          this.passT = heavy ? 1.7 : 1.5;
+          return;
+        }
+      }
+      // corpo a corpo parado tira a vantagem do cavalo: depois de alguns segundos, sai a galope
+      // para tomar distância e carregar de novo (ligeira mais cedo, pesada aguenta mais)
+      if (this.mkind !== 'horseArcher' && t?.alive && this.speed < 2 && t.targetKind === 'unit') {
+        const tp = t.aimPoint(_v);
+        if (Math.hypot(tp.x - this.pos.x, tp.z - this.pos.z) < 5) this.meleeT += dt;
+        else this.meleeT = Math.max(0, this.meleeT - dt);
+        if (this.meleeT > (this.mkind === 'lightCav' ? 3 : 5) && !this.action) {
+          this.meleeT = 0;
+          if (this.rideAway(tp.x, tp.z, 20, 1)) {
+            this.passT = 2.6;
+            return;
+          }
+        }
+      } else if (this.speed > 3) this.meleeT = 0;
+      // arqueiro montado: mantém distância da infantaria (atira enquanto se afasta)
+      if (this.mkind === 'horseArcher') {
+        const e = c.nearestEnemy(this, 11);
+        if (e && e.targetKind === 'unit' && (e as unknown as Soldier).kind !== 'archer') {
+          const ep = e.aimPoint(_v);
+          if (this.rideAway(ep.x, ep.z, 18, 0.8)) {
+            this.kiteT = 2.2;
+            return;
+          }
+        }
+      }
+    }
+    super.think(dt);
+  }
+
   commandMove(x: number, z: number) {
     if (this.dead) return;
     const far = Math.hypot(x - this.pos.x, z - this.pos.z) > 18;
@@ -102,6 +241,9 @@ export class Rider extends Soldier {
 
   update(dt: number) {
     this.lastDt = dt;
+    // raio de giro: a galope o cavalo faz curvas abertas
+    this.turnMax = Math.min(2.2, 9 / Math.max(this.speed, 1));
+    this.strikeSlack = this.speed * (this.mkind === 'heavyCav' ? 0.6 : 0.3);
     // arqueiro montado: dispara em movimento quando há alvo ao alcance
     // atira para o lado em que o alvo está — à frente, aos lados ou para trás (tiro parto)
     if (this.mkind === 'horseArcher' && this.ai && this.moving && this.combat && !this.dead) {
@@ -134,6 +276,8 @@ export class Rider extends Soldier {
 
   /** golpe recebido: o cavalo recua (ou empina com golpes fortes) e o cavaleiro sente o tranco */
   hit(damage: number, from: THREE.Vector3, opts: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean } = {}) {
+    // armadura da montaria e do cavaleiro (cota, placas, barda)
+    damage *= 1 - MOUNTED[this.mkind].armor;
     super.hit(damage, from, opts);
     if (this.dead) return;
     this.horse.react(damage > 22 || (opts.heavy && Math.random() < 0.5) || (this.speed < 0.5 && Math.random() < 0.12) ? 'rear' : 'flinch');

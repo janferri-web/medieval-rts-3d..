@@ -219,7 +219,7 @@ export class Soldier extends Unit {
     this.hp -= damage / Soldier.defMul(this);
     if (this.hp <= 0) return this.die();
     if (stun > 0.05) return this.stun(stun);
-    if (damage > 4 && !this.transfer && (!this.action || !/Attack|Thrust|Shoot/.test(this.action))) this.playAction(`${this.prefix}Hit`, () => (this.action = null), 0.08);
+    if (damage > 4 && !this.transfer && (!this.action || !/Attack|Thrust|Shoot|Hit/.test(this.action)) && Math.random() < this.hitReact) this.playAction(`${this.prefix}Hit`, () => (this.action = null), 0.08);
   }
 
   /** atordoamento pelo raio: interrompe tudo, espasmos e descargas no corpo */
@@ -247,8 +247,23 @@ export class Soldier extends Unit {
     this.avatar.play(`${this.prefix}Death`, { fade: 0.15, restart: true });
   }
 
-  private reach() {
+  protected reach() {
     return this.stat.range ?? this.stat.reach;
+  }
+  /** chance de o golpe recebido interromper a ação com o clipe de reação (montado: o cavalo absorve) */
+  hitReact = 1;
+  /** folga extra no golpe (cavalaria em investida: o alvo passa rápido pela ponta da lança) */
+  strikeSlack = 0;
+  /** ângulo do alvo em relação à frente na hora do golpe (+ = esquerda); cavaleiros golpeiam de lado */
+  protected get engageRel() {
+    return 0;
+  }
+  /** abaixo desta distância a aproximação é a passo (cavalaria carrega até o contato) */
+  protected runDist = 10;
+  /** ponto de aproximação para o corpo a corpo (padrão: na reta, até o alcance) */
+  protected approachPoint(tp: THREE.Vector3, d: number, reach: number, out: THREE.Vector3) {
+    const k = (d - reach * 0.8) / d;
+    return out.set(this.pos.x + (tp.x - this.pos.x) * k, 0, this.pos.z + (tp.z - this.pos.z) * k);
   }
 
   private onAnim(n: string, c: string) {
@@ -281,7 +296,7 @@ export class Soldier extends Unit {
       const t = this.target;
       if (t && t.alive) {
         const tp = t.aimPoint(_v);
-        if (Math.hypot(tp.x - this.pos.x, tp.z - this.pos.z) < this.reach() + 0.8) {
+        if (bodyDist(t, this.pos.x, this.pos.z, tp) < this.reach() + 0.8 + this.strikeSlack) {
           let dmg = this.stat.dmg * Soldier.atkMul(this) * Soldier.bonusVs(this, t) * (0.8 + Math.random() * 0.4);
           // Espada dos Ventos: vantagem contra os guerreiros do raio
           if (this.gear.windSword && (t as Soldier).blade && (t as Soldier).faction !== 'kingdom') dmg *= STORM.wind.swordVsStorm;
@@ -297,7 +312,7 @@ export class Soldier extends Unit {
   }
 
   /** IA de combate: alvo, aproximação, ataque. */
-  private think(dt: number) {
+  protected think(dt: number) {
     if (!this.combat || this.dead || this.transfer) return;
     this.cd -= dt;
     this.repath -= dt;
@@ -326,7 +341,8 @@ export class Soldier extends Unit {
       return;
     }
     const tp = t.aimPoint(_v);
-    const d = Math.hypot(tp.x - this.pos.x, tp.z - this.pos.z);
+    // distância até o corpo do alvo (o cavalo é comprido: conta a cápsula, não só o centro)
+    const d = bodyDist(t, this.pos.x, this.pos.z, tp);
     const yaw = Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z);
     if (d > st.aggro * 1.6 && !this.carrier) {
       this.target = null;
@@ -346,18 +362,19 @@ export class Soldier extends Unit {
       if (this.action?.startsWith('arShoot')) this.action = null;
       if (!this.moving || this.repath <= 0) {
         this.repath = 1.2;
-        const run = d > 10;
-        // para corpo a corpo: aproxima-se até o alcance, por um ponto ao lado do alvo
-        const k = (d - reach * 0.8) / d;
-        this.moveTo(this.pos.x + (tp.x - this.pos.x) * k, this.pos.z + (tp.z - this.pos.z) * k, undefined, { clip: `${this.prefix}${run ? 'Run' : 'Walk'}`, speed: run ? this.runSpeed : this.walkSpeed });
+        const run = d > this.runDist;
+        // para corpo a corpo: aproxima-se até o alcance (cavaleiros: por um ponto ao lado do alvo)
+        const ap = this.approachPoint(tp, d, reach, _w);
+        this.moveTo(ap.x, ap.z, undefined, { clip: `${this.prefix}${run ? 'Run' : 'Walk'}`, speed: run ? this.runSpeed : this.walkSpeed });
       }
       return;
     }
     // no alcance: para, vira para o alvo e ataca
     if (this.moving) this.stop();
-    if (this.carrier) this.faceOverride = yaw;
-    else this.faceTo(yaw);
-    if (Math.abs(angDiff(yaw, this.yaw)) > 0.5) return;
+    const face = yaw - this.engageRel;
+    if (this.carrier) this.faceOverride = face;
+    else this.faceTo(face);
+    if (Math.abs(angDiff(face, this.yaw)) > 0.5) return;
     if (this.kind === 'archer') {
       this.fireArrows = t.targetKind !== 'unit' || Math.random() < 0.25;
       if (this.action !== 'arShoot') this.playAction('arShoot', undefined, 0.25);
@@ -407,4 +424,18 @@ export class Soldier extends Unit {
     if (this.action) return 'Ação: ' + this.action;
     return this.moving ? 'Em movimento' : 'Em guarda';
   }
+}
+
+/**
+ * Distância horizontal de (x, z) ao corpo de um alvo, comparável à distância entre centros de
+ * dois homens a pé: para cavalos (cápsula ao longo do rumo) mede até o eixo do corpo e desconta
+ * a largura além de um homem.
+ */
+export function bodyDist(t: Target, x: number, z: number, tp: THREE.Vector3): number {
+  const u = t as unknown as { bodyHalf?: number; bodyR?: number; yaw?: number; pos?: THREE.Vector3 };
+  if (!u.bodyHalf || u.yaw === undefined || !u.pos) return Math.hypot(tp.x - x, tp.z - z);
+  const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw);
+  const s = Math.max(-u.bodyHalf, Math.min(u.bodyHalf, (x - u.pos.x) * fx + (z - u.pos.z) * fz));
+  const cx = u.pos.x + fx * s, cz = u.pos.z + fz * s;
+  return Math.max(0, Math.hypot(x - cx, z - cz) - Math.max(0, (u.bodyR ?? 0.4) - 0.4));
 }
