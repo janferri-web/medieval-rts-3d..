@@ -1,5 +1,5 @@
 import { ArmPose, LegPose, Pose, V3, keys } from './Pose';
-import { ClipDef, RUN, WALK } from './ClipLibrary';
+import { ClipDef, RUN, WALK, relaxedArm } from './ClipLibrary';
 import { G, gaitLeg, swordArm, lerpV, nrm, death, hit } from './MilitaryClips';
 
 /**
@@ -22,6 +22,9 @@ const D2R = Math.PI / 180;
 /** espada baixa em guarda relaxada (ponta à frente e acima) */
 const guardR = (s = 0, lift = 0): ArmPose => swordArm([-0.25, 0.93 + lift + 0.02 * s, 0.2 + 0.05 * s], [0.1, 0.42, 1], [0, -1, 0.1], [-0.8, -0.6, -0.3]);
 /** mão esquerda livre: semi-fechada, à frente do quadril, balançando com o passo */
+/** braço esquerdo solto ao andar: pêndulo a partir do ombro (oposto à perna esquerda), cotovelo
+ *  levemente dobrado que dobra mais à frente — nunca a mão presa num alvo fixo diante do quadril */
+const swingL = (amp: number) => (s: number): ArmPose => relaxedArm(1, -amp * s, 16, 0.5);
 const freeL = (s = 0, k = 1): ArmPose => ({ hand: [0.26, 0.98 + 0.03 * s * k, 0.14 - 0.1 * s * k], pole: [1, -0.4, -0.4], curl: 0.55, thumb: 0.4 });
 
 /** gira um tornozelo do ciclo de passos para a direção `th` (rad; +90° = esquerda) */
@@ -200,10 +203,10 @@ export const HERO_CLIPS: Record<string, ClipDef> = {
       };
     },
   },
-  klWalk: { name: 'klWalk', duration: 1.08, loop: true, speed: 1.4 / 1.08, pose: (u) => dirGait(u, 0, KWALK, (s) => freeL(s), (s) => guardR(s)) },
-  klWalkB: { name: 'klWalkB', duration: 1.08, loop: true, speed: -1.0 / 1.08, pose: (u) => dirGait(u, 0, KBACK, () => freeL(0), () => guardR(0, 0.08), true) },
-  klWalkL: { name: 'klWalkL', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, 90, KSIDE, () => freeL(0), () => guardR(0, 0.06)) },
-  klWalkR: { name: 'klWalkR', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, -90, KSIDE, () => freeL(0), () => guardR(0, 0.06)) },
+  klWalk: { name: 'klWalk', duration: 1.08, loop: true, speed: 1.4 / 1.08, pose: (u) => dirGait(u, 0, KWALK, swingL(17), (s) => guardR(s)) },
+  klWalkB: { name: 'klWalkB', duration: 1.08, loop: true, speed: -1.0 / 1.08, pose: (u) => dirGait(u, 0, KBACK, swingL(8), () => guardR(0, 0.08), true) },
+  klWalkL: { name: 'klWalkL', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, 90, KSIDE, swingL(6), () => guardR(0, 0.06)) },
+  klWalkR: { name: 'klWalkR', duration: 1.08, loop: true, speed: 1.05 / 1.08, pose: (u) => dirGait(u, -90, KSIDE, swingL(6), () => guardR(0, 0.06)) },
   klRun: {
     name: 'klRun',
     duration: 0.72,

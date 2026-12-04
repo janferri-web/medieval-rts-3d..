@@ -569,12 +569,12 @@ export class StormFX {
     lightCands.sort((a, b) => b.k / (1 + a.d * 0.02) - a.k / (1 + b.d * 0.02));
     this.lights.forEach((l, i) => {
       const c = lightCands[i];
+      // a luz nunca some (visible): mudar o número de luzes ativas recompila todos os materiais
+      // iluminados da cena (travadas de centenas de ms no celular) — apagada = intensidade zero
       if (!c) {
         l.intensity = 0;
-        l.visible = false;
         return;
       }
-      l.visible = true;
       l.position.copy(c.p);
       l.intensity = c.k * 2.2;
       l.distance = c.r ?? 7;
