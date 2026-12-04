@@ -240,7 +240,7 @@ export class Game {
     this.grid.update(this.rts.camera);
     this.vegetation.update();
     this.lighting.update(this.rts.target, this.rts.viewExtent());
-    renderer.compile(scene, this.rts.camera);
+    this.prewarm(this.rts.camera);
     // aguarda as texturas subirem para a GPU (evita travadas no primeiro frame)
     this.renderFrame(0);
     loading.set(1, 'Pronto');
@@ -506,6 +506,25 @@ export class Game {
       const i = this.renderer.info;
       return `qualidade: ${this.q.level}\ndraw calls: ${i.render.calls}\ntriângulos: ${(i.render.triangles / 1000).toFixed(0)}k\nzoom: ${this.rts.zoom.toFixed(2)}\nalvo: ${this.rts.target.x.toFixed(0)}, ${this.rts.target.z.toFixed(0)}`;
     });
+  }
+
+  /**
+   * Compila de antemão os sombreadores de tudo o que está na cena, inclusive o que ainda está
+   * escondido (efeitos do raio, da Fúria, mira, rastros, LODs): `renderer.compile` só percorre o
+   * visível, e um material visto pela primeira vez no meio do combate trava o jogo (no celular,
+   * de centenas de ms a segundos). Programas já em cache não custam nada — pode ser chamado de novo
+   * quando surgem sistemas novos (ex.: Kael liberado).
+   */
+  prewarm(cam: THREE.Camera = this.camera) {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    this.renderer.compile(this.scene, cam);
+    for (const o of hidden) o.visible = false;
   }
 
   /** câmera em uso (estratégica ou a do modo guerreiro) */

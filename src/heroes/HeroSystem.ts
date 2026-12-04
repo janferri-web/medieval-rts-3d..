@@ -112,6 +112,8 @@ export class HeroSystem {
     c.command({ kind: 'home' });
     this.current = c;
     this.hud.setAvailable(true);
+    // lâmina, rastros e efeitos do campeão novo: compila já, não no primeiro golpe
+    if (g.ready) g.prewarm();
     return c;
   }
   private spawn(def: ChampionDef, x: number, z: number) {
