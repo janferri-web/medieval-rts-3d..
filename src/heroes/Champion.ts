@@ -144,6 +144,8 @@ export class Champion extends Soldier {
         return 'Atordoado';
       default:
         if (this.controlled) return 'Sob seu comando';
+        // mesma regra da IA: pouca vitalidade (e ordem que não seja manter posição) = recuo
+        if (this.hp < this.maxHp * HERO.ai.retreatHp && this.order.kind !== 'hold') return 'Recuando para o Salão Real';
         return this.target ? 'Em combate' : ORDER_LABEL[this.order.kind];
     }
   }
