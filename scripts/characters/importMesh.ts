@@ -29,13 +29,17 @@ const OUT = join(process.cwd(), 'public', 'characters');
 /** Corpo de referência (mesmas proporções da variante MakeHuman anterior). */
 const SPECS: Record<string, BodySpec> = {
   kael: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
+  lanceiro: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
 };
 /**
  * Correção do ponto de empunhadura (m, referencial da mão), medida no estúdio: centróide da mão
  * fechada (clipe de repouso com espada) menos o `grip` — aplicada a 70% para o cabo passar por
  * dentro dos dedos, não sobre os nós.
  */
-const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {};
+const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {
+  // empunhadura medida no punho fechado (centróide dedos+palma+polegar menos grip, 70%)
+  lanceiro: { R: [0.0184 * 0.7, 0.0292 * 0.7, -0.0095 * 0.7], L: [-0.0209 * 0.7, 0.0399 * 0.7, -0.005 * 0.7] },
+};
 
 // ---------------------------------------------------------------- álgebra mínima
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -168,7 +172,9 @@ async function main() {
   const base = loadBase();
   const sk = loadSkeleton();
   const body = buildBody(base, sk, SPECS[id]);
-  const H = hArg ? +hArg : body.lm.H + 0.015; // cabelo acima do couro cabeludo
+  // o topo da malha fica acima do couro cabeludo: cabelo (Kael) ou elmo (lanceiro)
+  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06 };
+  const H = hArg ? +hArg : body.lm.H + (TOP[id] ?? 0.02);
   // escala e alinhamento: pés em 0, centro x = 0, tronco alinhado em z com o corpo de referência
   let mn: V3 = [1e9, 1e9, 1e9], mx: V3 = [-1e9, -1e9, -1e9];
   for (const p of pos) for (let k = 0; k < 3; k++) (mn[k] = Math.min(mn[k], p[k])), (mx[k] = Math.max(mx[k], p[k]));

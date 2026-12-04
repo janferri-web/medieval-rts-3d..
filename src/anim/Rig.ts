@@ -64,7 +64,8 @@ export class RigInfo {
         this.fingerHinge.set(fg + s, new THREE.Vector3().crossVectors(fd, n).normalize());
       }
       const td = this.dir.get('thumb1' + s)!;
-      this.fingerHinge.set('thumb' + s, new THREE.Vector3().crossVectors(td, n).normalize().lerp(f.clone().negate(), 0.4).normalize());
+      // a componente ao longo da mão precisa trocar de sinal no lado esquerdo (espelhamento de eixo de rotação)
+      this.fingerHinge.set('thumb' + s, new THREE.Vector3().crossVectors(td, n).normalize().lerp(s === '_R' ? f.clone().negate() : f.clone(), 0.4).normalize());
     }
     this.height = Math.max(...[...this.rest.values()].map((v) => v.y)) + 0.12;
     void byName;

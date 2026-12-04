@@ -95,7 +95,8 @@ export class UnitManager {
   }
 
   spawnSoldier(kind: SoldierKind, x: number, z: number, name: string, faction: FactionId = 'kingdom', variant?: CharacterVariant): Soldier {
-    const v = variant ?? kind;
+    // lanceiros do reino usam a malha realista própria (elmo e uniforme já na textura)
+    const v = variant ?? (kind === 'spearman' && faction === 'kingdom' ? 'lanceiro' : kind);
     const av = new Avatar(this.assets, v, this.tints(v, faction), this.eq);
     const s = new Soldier(kind, av, this.nav, this.world);
     s.name = name;

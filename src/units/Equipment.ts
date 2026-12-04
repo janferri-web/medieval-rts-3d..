@@ -178,8 +178,8 @@ export class EquipmentMaterials {
       [this.fur, [0.25, 0.375, 0.375, 0.5], 0.96, 0],
       [this.tribePaint, [0.375, 0.375, 0.5, 0.5], 0.75, 0],
       [this.darkWood, [0, 0.5, 0.25, 0.75], 0.8, 0],
-      [this.iron, [0.5, 0, 1, 0.25], 0.55, 0.6],
-      [this.steel, [0.5, 0.25, 1, 0.5], 0.35, 0.75],
+      [this.iron, [0.5, 0, 1, 0.25], 0.52, 0.65],
+      [this.steel, [0.5, 0.25, 1, 0.5], 0.36, 0.8],
       [this.leather, [0.25, 0.5, 0.5, 0.75], 0.65, 0],
       [this.wicker, [0, 0.75, 0.25, 1], 0.9, 0],
       [this.shieldPaint, [0.5, 0.5, 1, 1], 0.7, 0],
@@ -205,6 +205,14 @@ export class EquipmentMaterials {
       cx.globalCompositeOperation = 'multiply';
       cx.fillStyle = '#' + tint.getHexString();
       cx.fillRect(x, y, w, h);
+      // metais: o albedo é a cor de reflexão (F0) — precisa ser claro para ler como aço/ferro
+      const lift = mat === this.steel ? 0.5 : mat === this.iron ? 0.3 : mat === this.silver ? 0.35 : 0;
+      if (lift > 0) {
+        cx.globalCompositeOperation = 'screen';
+        const l = Math.round(lift * 255);
+        cx.fillStyle = `rgb(${l},${l},${l + 4})`;
+        cx.fillRect(x, y, w, h);
+      }
       cx.globalCompositeOperation = 'source-over';
       ox.fillStyle = `rgb(0,${Math.round(rough * 255)},${Math.round(metal * 255)})`;
       ox.fillRect(x, y, w, h);
@@ -284,6 +292,58 @@ function consolidate(g: THREE.Group, m: EquipmentMaterials): THREE.Group {
 }
 
 const cyl = (r0: number, r1: number, h: number, seg = 8, y = h / 2) => new THREE.CylinderGeometry(r1, r0, h, seg).translate(0, y, 0);
+
+/** lâmina de lança em folha: seção losangular (fios + nervura central), facetas nítidas */
+function leafBlade(y0: number, len: number, w: number, t: number): THREE.BufferGeometry {
+  const R = 28;
+  const ring = (i: number): THREE.Vector3[] => {
+    const u = i / R;
+    // largura: sai do alvado, alarga até ~35% e afina em curva até a ponta
+    const wu = u < 0.35 ? 0.45 + 0.55 * Math.sin((u / 0.35) * Math.PI * 0.5) : Math.pow(Math.cos(((u - 0.35) / 0.65) * Math.PI * 0.5), 0.85);
+    const ww = Math.max(0.0008, w * wu * (u < 0.02 ? 0.4 : 1));
+    const tt = Math.max(0.0006, t * (0.35 + 0.65 * (1 - u)) * (u < 0.35 ? 1 : 0.6 + 0.4 * wu));
+    const y = y0 + len * u;
+    return [new THREE.Vector3(ww, y, 0), new THREE.Vector3(0, y, tt), new THREE.Vector3(-ww, y, 0), new THREE.Vector3(0, y, -tt)];
+  };
+  const pts: number[] = [];
+  const push = (...v: THREE.Vector3[]) => v.forEach((p) => pts.push(p.x, p.y, p.z));
+  for (let i = 0; i < R; i++) {
+    const a = ring(i), b = ring(i + 1);
+    for (let k = 0; k < 4; k++) {
+      const k2 = (k + 1) % 4;
+      push(a[k], b[k], b[k2], a[k], b[k2], a[k2]);
+    }
+  }
+  const top = new THREE.Vector3(0, y0 + len + 0.004, 0);
+  const last = ring(R);
+  for (let k = 0; k < 4; k++) push(last[k], top, last[(k + 1) % 4]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  // UV métrica (como nas outras peças de aço): u na largura, v no comprimento
+  const uvs: number[] = [];
+  for (let i = 0; i < pts.length; i += 3) uvs.push(0.5 + pts[i] / (2 * w) * 0.4 + pts[i + 2] * 4, (pts[i + 1] - y0) / len);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.computeVertexNormals();
+  // garante normais para fora (a ordem dos vértices pode inverter conforme o lado)
+  const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute;
+  const idxFlip: number[] = [];
+  for (let i = 0; i < p.count; i += 3) {
+    const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    if (n.getX(i) * cx + n.getZ(i) * cz < 0) idxFlip.push(i);
+  }
+  for (const i of idxFlip) {
+    for (const a of [p, g.getAttribute('uv') as THREE.BufferAttribute]) {
+      const sz = a.itemSize;
+      for (let c = 0; c < sz; c++) {
+        const t1 = a.array[(i + 1) * sz + c];
+        (a.array as Float32Array)[(i + 1) * sz + c] = a.array[(i + 2) * sz + c];
+        (a.array as Float32Array)[(i + 2) * sz + c] = t1;
+      }
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 function axeHead(): THREE.BufferGeometry {
   // lâmina em forma de cunha com fio curvo
@@ -654,11 +714,17 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       return group([[blade, m.steel], [guard, m.iron], [grip, m.leather], [pommel, m.iron]]);
     }
     case 'spear': {
-      const shaft = cyl(0.017, 0.015, 2.6, 8, 0.9);
-      const tip = new THREE.ConeGeometry(0.028, 0.26, 4).scale(1, 1, 0.35).translate(0, 2.2 + 0.13, 0);
-      const socket = cyl(0.02, 0.018, 0.1, 8, 2.17);
-      const butt = cyl(0.019, 0.019, 0.05, 8, -0.38);
-      return group([[shaft, m.wood], [tip, m.steel], [socket, m.iron], [butt, m.iron]]);
+      // haste de freixo levemente cônica, ponta em folha com nervura, alvado com anéis e cravos, conteira
+      const shaft = cyl(0.0175, 0.015, 2.6, 16, 0.9);
+      const socket = mergeGeometries([
+        cyl(0.0195, 0.0165, 0.13, 16, 2.165),
+        cyl(0.0215, 0.0215, 0.012, 16, 2.108),
+        cyl(0.0185, 0.0185, 0.01, 16, 2.225),
+        new THREE.SphereGeometry(0.0045, 6, 4).translate(0.019, 2.14, 0),
+        new THREE.SphereGeometry(0.0045, 6, 4).translate(-0.019, 2.14, 0),
+      ])!;
+      const butt = mergeGeometries([cyl(0.0185, 0.0175, 0.06, 16, -0.37), new THREE.ConeGeometry(0.0175, 0.035, 16).rotateX(Math.PI).translate(0, -0.4175, 0)])!;
+      return group([[shaft, m.wood], [leafBlade(2.23, 0.26, 0.024, 0.0065), m.steel], [socket, m.iron], [butt, m.iron]]);
     }
     case 'shield': {
       // escudo heráldico (heater) levemente curvo; frente em +Z

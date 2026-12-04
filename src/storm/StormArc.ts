@@ -17,6 +17,7 @@ import { studyArt } from '../ui/StudyArt';
 import { TRIBE, AERALITE_SITE } from '../world/MapConfig';
 import type { Cost } from '../game/Economy';
 import { plateShells } from '../units/PlateShell';
+import { IMPORTED } from '../units/CharacterAssets';
 import type { Building } from '../buildings/Building';
 
 /** falas do arco (texto exato pedido) */
@@ -680,7 +681,8 @@ export class StormArc {
       s.avatar.equip('main', 'windSword', 'rightFist');
     }
     if (it === 'windShield' && s.kind === 'swordsman') s.avatar.equip('shield', 'windShield', 'leftArm');
-    if (it === 'windArmor' && !this.shells.has(s.id)) {
+    // modelos realistas importados já trazem armadura própria modelada: o efeito vale, a carapaça não é desenhada
+    if (it === 'windArmor' && !this.shells.has(s.id) && !IMPORTED.has(s.avatar.variant)) {
       const sh = plateShells(s.avatar.inst.lods, s.avatar.rig, { variant: 'wind' });
       this.shells.set(s.id, sh);
     }
