@@ -513,7 +513,8 @@ export class Avatar {
   private lanceDt = 0;
 
   private shieldOffset() {
-    return new THREE.Vector3(0.1, 0.02, 0.07);
+    // modelos importados volumosos (manga grossa, casaco largo): escudo mais afastado do antebraço
+    return new THREE.Vector3(0.1, 0.02, this.variant === 'barb_guerreiro' ? 0.15 : 0.07);
   }
 }
 

@@ -9,6 +9,7 @@ import { STORM } from '../storm/StormConfig';
 import { Diplomacy } from '../combat/Factions';
 import type { CombatSystem } from '../combat/CombatSystem';
 import { BALANCE } from '../config/balance';
+import { IMPORTED } from './CharacterAssets';
 
 export type SoldierDemo = 'draw' | 'attackH' | 'attackV' | 'thrust' | 'block' | 'combat' | 'hit' | 'retreat' | 'death' | 'rise';
 export type SoldierKind = 'swordsman' | 'spearman' | 'archer';
@@ -97,10 +98,10 @@ export class Soldier extends Unit {
       avatar.equip('main', 'sword', 'rightFist');
       avatar.equip('shield', 'shield', 'leftArm');
       avatar.equip('scabbard', 'scabbard', 'hip');
-      if (avatar.variant !== 'espadachim') avatar.equip('helmet', 'helmetNasal', 'head');
+      if (!IMPORTED.has(avatar.variant)) avatar.equip('helmet', 'helmetNasal', 'head');
     } else if (kind === 'spearman') {
       avatar.equip('main', 'spear', 'twoHandLtoR');
-      if (avatar.variant !== 'lanceiro') avatar.equip('helmet', 'helmetKettle', 'head');
+      if (!IMPORTED.has(avatar.variant)) avatar.equip('helmet', 'helmetKettle', 'head');
     } else {
       avatar.equipBow();
       avatar.equip('quiver', 'quiver', 'back');

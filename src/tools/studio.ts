@@ -27,7 +27,8 @@ const VARIANTS: { v: CharacterVariant; name: string }[] = [
   { v: 'lanceiro', name: 'Lanceiro do reino' },
   { v: 'spearman', name: 'Lanceiro (antigo)' },
   { v: 'archer', name: 'Arqueiro' },
-  { v: 'barb_warrior_a', name: 'Guerreiro bárbaro' },
+  { v: 'barb_guerreiro', name: 'Guerreiro bárbaro' },
+  { v: 'barb_warrior_a', name: 'Guerreiro bárbaro (antigo)' },
   { v: 'tharok', name: 'Tharok' },
   { v: 'worker_m_a', name: 'Trabalhador' },
 ];
@@ -165,6 +166,7 @@ function equip(a: Avatar) {
       a.nocked = true;
       break;
     case 'barb_warrior_a':
+    case 'barb_guerreiro':
       a.equip('main', 'barbSword', 'rightFist');
       a.equip('shield', 'roundShield', 'leftArm');
       break;

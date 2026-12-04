@@ -156,13 +156,14 @@ export class Tribe {
   private spawnWarrior(i: number, initial: boolean) {
     const g = this.g, v = this.village;
     const door = v.hall.points.door;
-    const variant: CharacterVariant = i % 2 ? 'barb_warrior_b' : 'barb_warrior_a';
+    // malha realista importada (Meshy): cabelo, pintura de guerra e manto de pele já no modelo
+    const variant: CharacterVariant = 'barb_guerreiro';
     const p = initial ? this.patrolRing[i % this.patrolRing.length] : door;
     const s = g.units.spawnSoldier('swordsman', p.x + (initial ? this.rng.range(-3, 3) : 0), p.z + (initial ? this.rng.range(-3, 3) : 0), NAMES_W[i % NAMES_W.length], 'barbarians', variant);
     s.avatar.equip('main', 'barbSword', 'rightFist');
     s.swordKind = 'barbSword';
     s.avatar.equip('shield', i % 4 === 3 ? null : 'roundShield', 'leftArm');
-    s.avatar.equip('helmet', i % 3 === 0 ? null : 'helmetSpangen', 'head');
+    s.avatar.equip('helmet', null, 'head');
     s.avatar.equip('scabbard', null, 'hip');
     const W = STORM.tribe.warrior;
     Object.assign(s.stat, { hp: W.hp, dmg: W.dmg, block: W.block, aggro: W.aggro });

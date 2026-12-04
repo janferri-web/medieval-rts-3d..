@@ -33,6 +33,8 @@ const SPECS: Record<string, BodySpec> = {
   kael: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
   lanceiro: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
   espadachim: { female: false, muscle: 0.65, thin: 0.18, height: 0.08, asian: 0.0, african: 0 },
+  // guerreiro da tribo de Tharok: corpulento, um pouco mais alto
+  barb_guerreiro: { female: false, muscle: 0.8, thin: 0.1, height: 0.16, asian: 0.0, african: 0 },
   // cavaleiros (malha montada: o cavaleiro é separado do cavalo e ligado na pose sentada)
   cav_leve: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
   cav_pesada: { female: false, muscle: 0.7, thin: 0.1, height: 0.1, asian: 0.0, african: 0 },
@@ -44,6 +46,10 @@ const SPECS: Record<string, BodySpec> = {
  */
 /** personagens de luvas: as mãos transplantadas recebem a cor da luva, não a da pele */
 const GLOVED = new Set(['cav_leve', 'cav_pesada']);
+/** mangas fundidas ao tronco: posse dos braços pela distância à superfície dos ossos (como montado) */
+const GEO_OWN = new Set(['barb_guerreiro']);
+/** mantos de pele/golas sobre os ombros: a camada externa segue a clavícula, não o braço */
+const MANTLE = new Set(['barb_guerreiro']);
 /** elmos com penacho: a altura sentada usa o topo do elmo, não a pluma */
 const PLUMED = new Set(['cav_pesada']);
 /**
@@ -241,7 +247,7 @@ async function main() {
   const sk = loadSkeleton();
   const body = buildBody(base, sk, SPECS[id]);
   // o topo da malha fica acima do couro cabeludo: cabelo (Kael) ou elmo (lanceiro)
-  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06, espadachim: 0.07, cav_leve: 0.07, cav_pesada: 0.07 };
+  const TOP: Record<string, number> = { barb_guerreiro: 0.04, kael: 0.015, lanceiro: 0.06, espadachim: 0.07, cav_leve: 0.07, cav_pesada: 0.07 };
   const H = hArg ? +hArg : body.lm.H + (TOP[id] ?? 0.02);
   // assento do cavaleiro (≈ 9 cm abaixo da articulação do quadril) e escala pela altura sentado
   const seatR: V3 = [0, body.lm.hipY - 0.09, body.bones[body.boneIndex.get('thigh.L')!].head[2]];
@@ -850,7 +856,8 @@ async function main() {
   // com o antebraço. Posse geodésica: crescimento de regiões pela malha soldada a partir de
   // sementes inequívocas (perto de uma cadeia e longe das outras).
   let geoLabel: string[] | null = null;
-  if (MOUNT) {
+  // GEO_OWN: a pé, mas com mangas fundidas ao casaco (Meshy) — mesma posse pela superfície dos ossos
+  if (MOUNT || GEO_OWN.has(id)) {
     // montado: braços dobrados à frente do peito e mãos no colo. A distância bruta ao eixo do osso
     // favorece os membros finos (o peito fica mais perto do eixo do braço que do da coluna). Posse
     // pela distância à SUPERFÍCIE de cada osso: eixo menos o raio medido no corpo de referência.
@@ -991,18 +998,70 @@ async function main() {
     for (const [b, w] of sk) m.set(b, (m.get(b) ?? 0) + w * loose[i]);
     W[i] = m;
   }
+  // mantos e golas sobre os ombros (pele, capuz): a camada de roupa por cima da articulação do ombro
+  // segue a clavícula e o peito, não o braço — senão estica junto quando o braço sobe
+  const mantle = new Float32Array(nw);
+  const furCls = new Uint8Array(nw); // 1 = pele do manto que segue o tronco, 2 = pele que segue o braço
+  if (!MOUNT && MANTLE.has(id)) {
+    let moved = 0;
+    for (const side of ['L', 'R'] as const) {
+      const ua = bi.get('upperarm.' + side)!, fa = bi.get('forearm.' + side)!, cl = bi.get('clavicle.' + side)!, ch = bi.get('chest')!;
+      const S = J[ua], E = J[fa];
+      const ax = sub(E, S), L = len(ax);
+      for (let i = 0; i < nw; i++) {
+        const p = wpos[i];
+        if (Math.sign(p[0]) !== (side === 'L' ? 1 : -1)) continue;
+        // só a camada de fora (roupa), não a pele do braço
+        const layer = dist[i] > 0.03 ? 1 : 0;
+        if (layer <= 0) continue;
+        // altura: plena acima do ombro, some até ~16 cm abaixo dele
+        const h = Math.min(1, Math.max(0, (p[1] - (S[1] - 0.36)) / 0.08));
+        // ao longo do braço: plena na raiz, some até 45% do úmero
+        const t = dot(sub(p, S), ax) / (L * L);
+        const along = Math.min(1, Math.max(0, (1.0 - t) / 0.25));
+        let k = layer * h * along;
+        // camada de pele (bem afastada do corpo): sem gradiente — ou segue o tronco ou o braço,
+        // senão os tufos intermediários esticam em tiras ao erguer o braço
+        if (p[1] > S[1] - 0.6) {
+          k = k > 0.35 ? 1 : 0;
+          furCls[i] = k ? 1 : 2;
+        }
+        if (k <= 0.01) continue;
+        let armW = 0;
+        for (const [bb, w] of W[i]) if (chainIdx[bb].startsWith('arm')) armW += w;
+        if (armW <= 0.01) continue;
+        const take = armW * k;
+        const m = new Map<number, number>();
+        for (const [bb, w] of W[i]) m.set(bb, chainIdx[bb].startsWith('arm') ? w * (1 - k) : w);
+        m.set(cl, (m.get(cl) ?? 0) + take * 0.65);
+        m.set(ch, (m.get(ch) ?? 0) + take * 0.35);
+        W[i] = m;
+        mantle[i] = Math.max(mantle[i], k);
+        armOwned[i] = 0;
+        moved++;
+      }
+    }
+    if (process.env.DEBUG_MANTLE) for (const side of ['L', 'R']) {
+      const S = J[bi.get('upperarm.' + side)!];
+      const hs: number[] = [];
+      for (let i = 0; i < nw; i++) { const p = wpos[i]; if (Math.abs(p[0]) > Math.abs(S[0]) && Math.abs(p[0] - S[0]) < 0.12 && Math.abs(p[1] - S[1]) < 0.06) hs.push(dist[i]); }
+      hs.sort((a, b) => a - b);
+      console.log(side, S.map((v) => v.toFixed(3)), 'n', hs.length, 'dist pct', [0.1, 0.3, 0.5, 0.7, 0.9].map((q) => hs[Math.floor(q * hs.length)]?.toFixed(3)));
+    }
+    console.log(`manto sobre os ombros: ${moved} vértices passados do braço para clavícula/peito`);
+  }
   // suavização laplaciana (mais forte nas peças soltas)
   for (let it = 0; it < 6; it++) {
     const next: Map<number, number>[] = [];
     for (let i = 0; i < nw; i++) {
-      const lam = it < 2 ? 0.5 : loose[i] > 0.05 ? 0.5 : 0;
+      const lam = it < 2 ? 0.5 : loose[i] > 0.05 || mantle[i] > 0.05 ? 0.5 : 0;
       if (!lam) {
         next.push(W[i]);
         continue;
       }
       const avg = new Map<number, number>();
       // montado: não mistura pesos através da fronteira entre membros (mão no colo)
-      const ns = [...adj[i]].filter((j) => !geoLabel || geoLabel[j] === geoLabel[i]);
+      const ns = [...adj[i]].filter((j) => (!geoLabel || geoLabel[j] === geoLabel[i]) && (!furCls[i] || !furCls[j] || furCls[i] === furCls[j]));
       if (!ns.length) {
         next.push(W[i]);
         continue;
@@ -1150,14 +1209,21 @@ async function main() {
       let del = false;
       // montado: a malha original funde o antebraço/mão com a coxa onde a mão repousa — as
       // "pontes" entre braço e o resto (abaixo do ombro) esticariam como lâminas ao erguer o braço
-      if (MOUNT) {
+      if (MOUNT || GEO_OWN.has(id)) {
         const arm = tv.map((v) => {
           const w = weld[v];
           let a = 0;
           for (let j = 0; j < 4; j++) if (chainIdx[wj[w * 4 + j]].startsWith('arm')) a += ww[w * 4 + j];
           return a;
         });
-        if (Math.max(...arm) > 0.6 && Math.min(...arm) < 0.25 && cen[1] < armBridgeY) {
+        // manto: as franjas de pele que ligam a manga à camada do manto (que segue o tronco) também
+        // (com o úmero de referência inserido por baixo, as tiras na região do braço podem sair)
+        const furLayer = MANTLE.has(id) && ['L', 'R'].some((sd) => {
+          const S = J[bi.get('upperarm.' + sd)!], E = J[bi.get('forearm.' + sd)!], ab = sub(E, S);
+          const t = dot(sub(cen, S), ab) / dot(ab, ab);
+          return t > -0.3 && t < 1.05 && len(sub(cen, add(S, mul(ab, Math.min(1, Math.max(0, t)))))) < 0.25;
+        });
+        if ((Math.max(...arm) > 0.6 && Math.min(...arm) < 0.25 && cen[1] < armBridgeY) || (furLayer && Math.max(...arm) - Math.min(...arm) > 0.12)) {
           bridges++;
           continue;
         }
@@ -1197,7 +1263,13 @@ async function main() {
         // montado: a luva original encostada na coxa pode sobrar como peça separada maior (dedos curvados)
         const rad = MOUNT ? 0.16 : 0.1, maxSz = MOUNT ? 400 : 60;
         const near = Object.values(handInfo).some((h) => len(sub(p, add(h.W, mul(h.d, Math.min(h.L, Math.max(0, dot(sub(p, h.W), h.d))))))) < rad && dot(sub(p, h.W), h.d) > -0.06);
-        if (near && size.get(r)! < maxSz) { frag++; if (process.env.DEBUG_HAND) console.log('lasca', size.get(r)); continue; }
+        // mão afastada da coxa (A-pose larga): restos da mão original herdam a perna mais próxima
+        // e ficariam flutuando ao lado do quadril quando a mão se move
+        const legByHand = GEO_OWN.has(id) && chainIdx[wj[weld[keep[t]] * 4]].startsWith('leg') && Object.values(handInfo).some((h) => {
+          const pr = dot(sub(p, h.W), h.d);
+          return pr > -0.03 && pr < h.L + 0.05 && len(sub(p, add(h.W, mul(h.d, Math.min(h.L, Math.max(0, pr)))))) < 0.17;
+        });
+        if ((near && size.get(r)! < maxSz) || legByHand) { frag++; if (process.env.DEBUG_HAND) console.log('lasca', size.get(r)); continue; }
         out.push(keep[t], keep[t + 1], keep[t + 2]);
       }
       keep.length = 0;
@@ -1300,6 +1372,60 @@ async function main() {
       }
     }
     for (const t of hTris) idx.push(off + t);
+    // manto de pele sem manga por baixo (Meshy funde a pele no antebraço): ao erguer o braço
+    // apareceria um vão. Insere o úmero do corpo de referência, um pouco para dentro (oculto em
+    // repouso), com a cor da manga junto ao cotovelo e os pesos do próprio MakeHuman.
+    if (MANTLE.has(id)) {
+      const sleeve: { uv: [number, number]; l: number }[] = [];
+      for (let t = 0; t < keep.length; t += 3) {
+        const tv = [keep[t], keep[t + 1], keep[t + 2]];
+        const cen = mul(add(add(pos[tv[0]], pos[tv[1]]), pos[tv[2]]), 1 / 3);
+        if (!['L', 'R'].some((sd) => len(sub(cen, J[bi.get('forearm.' + sd)!])) < 0.09)) continue;
+        const cuv: [number, number] = [(uv[tv[0]][0] + uv[tv[1]][0] + uv[tv[2]][0]) / 3, (uv[tv[0]][1] + uv[tv[1]][1] + uv[tv[2]][1]) / 3];
+        const c = texel(cuv[0], cuv[1]);
+        sleeve.push({ uv: cuv, l: c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 });
+      }
+      sleeve.sort((x, y) => x.l - y.l);
+      const sUV = sleeve[Math.floor(sleeve.length / 2)]?.uv ?? skinUV;
+      const upper = bones.map((bb) => bb.name.startsWith('upperarm'));
+      const armFaces = base.groups.get('body')!.filter((fc) =>
+        fc.v.every((v) => {
+          let wu = 0;
+          for (let k = 0; k < 4; k++) if (upper[body.jIdx[v * 4 + k]]) wu += body.jW[v * 4 + k];
+          // o deltoide do MakeHuman sairia pelo manto: só do ombro para baixo
+          return wu > 0.45 && posed(v)[1] < J[bi.get('upperarm.L')!][1] - 0.05;
+        }),
+      );
+      const rm = new Map<number, number>();
+      const ap: V3[] = [];
+      const aT: number[] = [];
+      for (const fc of armFaces) {
+        const q = fc.v.map((v) => {
+          let i = rm.get(v);
+          if (i === undefined) (i = ap.length), rm.set(v, i), ap.push(posed(v));
+          return i;
+        });
+        aT.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+      }
+      const an: V3[] = ap.map(() => [0, 0, 0]);
+      for (let t = 0; t < aT.length; t += 3) {
+        const fn = cross(sub(ap[aT[t + 1]], ap[aT[t]]), sub(ap[aT[t + 2]], ap[aT[t]]));
+        for (const v of [aT[t], aT[t + 1], aT[t + 2]]) an[v] = add(an[v], fn);
+      }
+      const off2 = pos.length;
+      for (const [v, i] of rm) {
+        const n = norm(an[i]);
+        pos[off2 + i] = add(ap[i], mul(n, -0.015));
+        nrm[off2 + i] = n;
+        uv[off2 + i] = [sUV[0], sUV[1]];
+        for (let k = 0; k < 4; k++) {
+          jIdx[(off2 + i) * 4 + k] = body.jIdx[v * 4 + k];
+          jW[(off2 + i) * 4 + k] = body.jW[v * 4 + k];
+        }
+      }
+      for (const t of aT) idx.push(off2 + t);
+      console.log(`manto: úmero de referência inserido sob a pele (${aT.length / 3} triângulos, manga uv ${sUV.map((v) => v.toFixed(3))})`);
+    }
     nv = pos.length;
     console.log(`pontes braço–corpo removidas: ${bridges}`);
     console.log(`mãos: ${removed} triângulos da malha original removidos, ${hTris.length / 3} da mão de referência (pele uv ${skinUV.map((v) => v.toFixed(3))})`);
@@ -1308,10 +1434,31 @@ async function main() {
   // ------------------------------------------------------------ LODs
   await MeshoptSimplifier.ready;
   const posF = new Float32Array(pos.flat());
-  const baseIdx = new Uint32Array(idx);
+  let baseIdx = new Uint32Array(idx);
+  // LOD0: as divisões das junções em T incham a malha; reduz só o imperceptível (erro 0,4%)
+  if (baseIdx.length / 3 > 36000) baseIdx = MeshoptSimplifier.simplify(baseIdx, posF, 3, 30000 * 3, 0.004, [])[0];
   const lods: Uint32Array[] = [baseIdx];
+  const uvF = new Float32Array(uv.flat());
+  const UVW = +(process.env.UVW ?? 1);
   for (const target of [11000, 3600]) {
-    const [ix] = MeshoptSimplifier.simplify(baseIdx, posF, 3, Math.min(baseIdx.length, target * 3), 0.05, []);
+    // peças soltas (pelos, franjas) travam a simplificação no limite de erro: relaxa aos poucos
+    let err = 0.05, ix = baseIdx;
+    const flags: ('Permissive' | 'Prune')[] = [];
+    for (;;) {
+      // com Permissive, as coordenadas UV entram no erro: só cruza costuras onde a textura casa
+      ix = flags.includes('Permissive')
+        ? MeshoptSimplifier.simplifyWithAttributes(baseIdx, posF, 3, uvF, 2, [UVW, UVW], null, Math.min(baseIdx.length, target * 3), err, flags)[0]
+        : MeshoptSimplifier.simplify(baseIdx, posF, 3, Math.min(baseIdx.length, target * 3), err, flags)[0];
+      if (ix.length / 3 <= target * 1.25) break;
+      // bordas abertas e costuras de UV travam o colapso: permite atravessá-las e poda lascas pequenas
+      // primeiro só poda lascas e relaxa o erro (costuras de UV preservadas); atravessar costuras
+      // (Permissive) borra a textura — último recurso
+      if (!flags.length) flags.push('Prune');
+      else if (err < 0.2) err *= 1.6;
+      else if (!flags.includes('Permissive')) (console.log(`LOD ${target}: sem atravessar costuras pára em ${ix.length / 3} tri`), flags.push('Permissive'), (err = 0.05));
+      else break;
+    }
+    if (err > 0.05 || flags.length) console.log(`LOD ${target}: erro ${err.toFixed(3)} ${flags.join('+')} (${ix.length / 3} tri)`);
     lods.push(ix);
   }
 

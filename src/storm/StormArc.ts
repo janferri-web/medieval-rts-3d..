@@ -698,11 +698,11 @@ export class StormArc {
   spawnBarbarianRecruit(x: number, z: number, i: number) {
     const g = this.g;
     const names = ['Brann', 'Hakon', 'Torvald', 'Ulf', 'Eirik', 'Gorm', 'Rurik', 'Halvar', 'Orm', 'Vidar'];
-    const s = g.units.spawnSoldier('swordsman', x, z, `${names[i % names.length]} (bárbaro)`, 'kingdom', i % 2 ? 'barb_warrior_b' : 'barb_warrior_a');
+    const s = g.units.spawnSoldier('swordsman', x, z, `${names[i % names.length]} (bárbaro)`, 'kingdom', 'barb_guerreiro');
     s.avatar.equip('main', 'barbSword', 'rightFist');
     s.swordKind = 'barbSword';
     s.avatar.equip('shield', 'roundShield', 'leftArm');
-    s.avatar.equip('helmet', i % 3 ? 'helmetSpangen' : null, 'head');
+    s.avatar.equip('helmet', null, 'head');
     s.avatar.equip('scabbard', null, 'hip');
     const W = STORM.tribe.warrior;
     Object.assign(s.stat, { hp: W.hp, dmg: W.dmg, block: W.block });

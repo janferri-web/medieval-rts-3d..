@@ -61,6 +61,8 @@ const lod = +(params.get('lod') ?? 0);
     const tool = params.get('tool') as ToolKind | null;
     const grip = (params.get('grip') ?? 'twoHandHeadR') as Parameters<Avatar['equip']>[2];
     if (tool) av.equip('main', tool, grip);
+    const shield = params.get('shield') as ToolKind | null;
+    if (shield) av.equip('shield', shield, 'leftArm');
     if (v === 'swordsman') {
       av.equip('main', 'sword', 'rightFist');
       av.equip('shield', 'shield', 'leftArm');
@@ -72,6 +74,25 @@ const lod = +(params.get('lod') ?? 0);
       av.nocked = true;
       av.fireArrow = params.has('fire');
     }
+    // wdbg: cores pela cadeia dos pesos (braço R vermelho, L azul, pernas verde/amarelo) — verificação de skinning posado
+    if (params.has('wdbg'))
+      av.root.traverse((o) => {
+        const sm = o as THREE.SkinnedMesh;
+        if (!sm.isSkinnedMesh || !sm.geometry.attributes.skinIndex) return;
+        const g = sm.geometry.clone(), si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+        const bones = sm.skeleton.bones.map((b) => b.name);
+        const byBone = params.get('wdbg') === '2';
+        const chain = (n: string) => byBone ? (n.startsWith('upperarm') ? [1, 0.1, 0.1] : n.startsWith('forearm') ? [0.1, 0.9, 0.1] : n.startsWith('clavicle') ? [0.1, 0.3, 1] : /^(hand|finger|thumb|index|middle|ring|pinky)/.test(n) ? [1, 0.9, 0.1] : [0.7, 0.7, 0.7]) : /^(clavicle|upperarm|forearm|hand|finger|thumb|grip)/.test(n) && !n.startsWith('clavicle') ? (n.endsWith('_R') ? [1, 0.1, 0.1] : [0.1, 0.3, 1]) : /^(thigh|shin|foot|toes)/.test(n) ? (n.endsWith('_R') ? [0.1, 0.9, 0.1] : [1, 0.9, 0.1]) : [0.7, 0.7, 0.7];
+        const c = new Float32Array(si.count * 3);
+        for (let i = 0; i < si.count; i++)
+          for (let k = 0; k < 4; k++) {
+            const w = sw.getComponent(i, k), cc = chain(bones[si.getComponent(i, k)] ?? '');
+            for (let q = 0; q < 3; q++) c[i * 3 + q] += cc[q] * w;
+          }
+        g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+        sm.geometry = g;
+        sm.material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      });
     const anim = params.get('anim');
     if (anim) {
       av.play(anim, { fade: 0 });
@@ -82,8 +103,8 @@ const lod = +(params.get('lod') ?? 0);
       if (t !== null) av.mixer.timeScale = 0;
     }
   });
-  void clipsFor; void RigInfo; void MILITARY_CLIPS; void CLIPS; void lod;
-  mixers.push({ update: (dt: number) => avatars.forEach((a) => a.update(dt, 5)) } as unknown as THREE.AnimationMixer);
+  void clipsFor; void RigInfo; void MILITARY_CLIPS; void CLIPS; 
+  mixers.push({ update: (dt: number) => avatars.forEach((a) => a.update(dt, [5, 50, 100][lod] ?? 5)) } as unknown as THREE.AnimationMixer);
   const H = +(params.get('fh') ?? 1.75);
   if (view === 'portrait') {
     // busto para retratos (conselheiros): H = altura dos olhos
@@ -94,6 +115,16 @@ const lod = +(params.get('lod') ?? 0);
     camera.position.set(0.35, H - 0.1, 0.9);
     camera.lookAt(0, H - 0.12, 0);
     camera.fov = 22;
+  } else if (view === 'hands') {
+    // mãos de perto (dedos, empunhadura)
+    camera.position.set(0, 1.3, 2.4);
+    camera.lookAt(0, 1.2, 0);
+    camera.fov = 24;
+  } else if (view === 'bust') {
+    // tronco e braços (verificação de pesos dos ombros/manto)
+    camera.position.set(0, 1.5, 2.6);
+    camera.lookAt(0, 1.3, 0);
+    camera.fov = 40;
   } else {
     const span = list.length * 0.9 + 1;
     camera.position.set(0, 1.2, span * 1.9 + 1.5);
