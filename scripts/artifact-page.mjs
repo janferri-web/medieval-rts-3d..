@@ -21,7 +21,7 @@ const sjs = [...sh.matchAll(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/scr
 const spre = [...sh.matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1].replace(/^\.\.\//, ''));
 writeFileSync(
   'dist/artifact-studio.html',
-  `<title>Estúdio · Kael</title>
+  `<title>Estúdio de personagens</title>
 <meta name="theme-color" content="#1b2421">
 ${scss.map((h) => `<link rel="stylesheet" href="${h}">`).join('\n')}
 ${spre.map((h) => `<link rel="modulepreload" crossorigin href="${h}">`).join('\n')}
