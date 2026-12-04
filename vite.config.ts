@@ -11,5 +11,7 @@ export default defineConfig({
     target: 'es2022',
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1200,
+    // estúdio de personagens (avaliação de modelos e animações) publicado junto com o jogo
+    rollupOptions: { input: { main: 'index.html', studio: 'tools/studio.html' } },
   },
 });

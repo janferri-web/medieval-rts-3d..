@@ -280,7 +280,7 @@ export function crystalCluster(seed: number, scale: number, at: THREE.Vector3): 
       col.set([c.r, c.g, c.b], v * 3);
     }
     one.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    one = one.toNonIndexed();
+    if (one.index) one = one.toNonIndexed();
     one.computeVertexNormals();
     parts.push(one);
   }

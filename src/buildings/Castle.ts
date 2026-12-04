@@ -531,7 +531,7 @@ ${RUIN_GLSL}
       barrels.push(barrel.clone().translate(x, 0, z));
       for (const y of [0.12, 0.78]) hoops.push(new THREE.TorusGeometry(0.31, 0.015, 4, 16).rotateX(Math.PI / 2).translate(x, y, z).toNonIndexed());
     }
-    const bmesh = new THREE.Mesh(mergeGeometries(barrels.map((b) => b.toNonIndexed()))!, barrelMat);
+    const bmesh = new THREE.Mesh(mergeGeometries(barrels.map((b) => (b.index ? b.toNonIndexed() : b)))!, barrelMat);
     bmesh.castShadow = bmesh.receiveShadow = true;
     g.add(bmesh);
     const hm = new THREE.MeshStandardMaterial({ color: 0x2c2b2a, metalness: 0.6, roughness: 0.5 });

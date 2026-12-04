@@ -165,8 +165,8 @@ export function solvePose(rig: RigInfo, pose: Pose, scale: number): SolvedPose {
     }
     const th = arm.thumb ?? curl * 0.8;
     const tax = rig.fingerHinge.get('thumb' + s)!;
-    setLocal('thumb1' + s, _q.setFromAxisAngle(tax, th * 25 * D2R));
-    setLocal('thumb2' + s, _q.setFromAxisAngle(tax, th * 35 * D2R));
+    setLocal('thumb1' + s, _q.setFromAxisAngle(tax, th * 50 * D2R));
+    setLocal('thumb2' + s, _q.setFromAxisAngle(tax, th * 55 * D2R));
     setLocal('thumb3' + s, _q.setFromAxisAngle(tax, th * 45 * D2R));
   }
 

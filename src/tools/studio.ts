@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CharacterAssets, CharacterVariant } from '../units/CharacterAssets';
-import { createEnvironment, createSkyDome, SUN_DIRECTION } from '../render/Sky';
+import { createEnvironment, createSkyDome } from '../render/Sky';
 import { globalUniforms } from '../render/GlobalUniforms';
 import { Avatar } from '../units/Avatar';
 import { EquipmentMaterials } from '../units/Equipment';
@@ -18,6 +18,8 @@ import { STORM_CLIPS } from '../anim/StormClips';
 import { BALANCE } from '../config/balance';
 
 const BASE = import.meta.env.BASE_URL;
+// luz do estúdio vinda da frente-esquerda do personagem (no jogo o sol vem de oés-noroeste)
+const STUDIO_SUN = new THREE.Vector3(-0.55, 0.75, 0.6).normalize();
 const VARIANTS: { v: CharacterVariant; name: string }[] = [
   { v: 'kael', name: 'Kael' },
   { v: 'swordsman', name: 'Espadachim' },
@@ -338,7 +340,7 @@ renderer.setAnimationLoop(() => {
   if (av) {
     // deslocamento real: a velocidade do clipe move o personagem; a câmera acompanha
     const clip = av.clip(st.clip);
-    const v = st.move && clip && !st.paused ? ((clip.userData.speed as number) ?? 0) * st.speed : 0;
+    const v = st.move && clip && !st.paused ? av.clipSpeed(st.clip) * st.speed : 0; // já inclui a escala do personagem
     prevRoot.copy(av.root.position);
     st.x += v * dt;
     if (Math.abs(st.x) > 12) st.x = 0;
@@ -347,7 +349,7 @@ renderer.setAnimationLoop(() => {
     camera.position.add(av.root.position.clone().sub(prevRoot));
     const dist = st.lod === -1 ? camera.position.distanceTo(av.root.position) : [1, 50, 100][st.lod];
     av.update(dt, dist);
-    sun.position.copy(av.root.position).addScaledVector(SUN_DIRECTION, 12);
+    sun.position.copy(av.root.position).addScaledVector(STUDIO_SUN, 12);
     sun.target.position.copy(av.root.position);
     hudT -= dt;
     if (hudT <= 0) {

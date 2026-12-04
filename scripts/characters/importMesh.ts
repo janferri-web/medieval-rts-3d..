@@ -35,9 +35,7 @@ const SPECS: Record<string, BodySpec> = {
  * fechada (clipe de repouso com espada) menos o `grip` — aplicada a 70% para o cabo passar por
  * dentro dos dedos, não sobre os nós.
  */
-const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {
-  kael: { R: [-0.0275 * 0.7, 0.0021 * 0.7, -0.0228 * 0.7], L: [0.0244 * 0.7, 0.0079 * 0.7, -0.0233 * 0.7] },
-};
+const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {};
 
 // ---------------------------------------------------------------- álgebra mínima
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -451,25 +449,104 @@ async function main() {
     }
   };
   const fingers = (s: string) => ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((f) => [1, 2, 3].map((k) => `${f}${k}${s}`));
-  for (let it = 0; it < 6; it++) {
-    const maxD = it < 2 ? 0.14 : 0.09;
-    for (const s of ['.L', '.R']) {
-      fitBone('thigh' + s, [], 'shin' + s, maxD);
-      fitBone('shin' + s, [], 'foot' + s, maxD);
-      fitBone('foot' + s, ['toes' + s], null, maxD);
-      fitBone('upperarm' + s, [], 'forearm' + s, maxD);
-      fitBone('forearm' + s, [], 'hand' + s, maxD);
-      fitBone('hand' + s, fingers(s), null, maxD);
-    }
-  }
-  // dedos: cada falange ajustada à própria geometria (curvatura da empunhadura sem deformar a mão)
-  for (let it = 0; it < 4; it++)
-    for (const s of ['.L', '.R'])
-      for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) {
-        fitBone(`${f}1${s}`, [], `${f}2${s}`, 0.03);
-        fitBone(`${f}2${s}`, [], `${f}3${s}`, 0.025);
-        fitBone(`${f}3${s}`, [], null, 0.02);
+  // ---- juntas medidas diretamente na geometria (linha central dos membros).
+  // O ICP por correspondência se deixa levar pelas roupas (tabardo, botas, braçadeiras) e
+  // desloca joelhos/cotovelos; a linha central das seções transversais não.
+  const R0 = (n: string): V3 => [...bones[bi.get(n)!].head] as V3;
+  const aim = (name: string, child: string, target: V3) => {
+    const b = bi.get(name)!, c = bi.get(child)!;
+    const P = head(b);
+    applyTo(b, rotBetween(sub(head(c), P), sub(target, P), P, Math.PI));
+    applyTo(c, { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: sub(target, head(c)) });
+  };
+  /** centróide das amostras de um lado do corpo numa fatia horizontal */
+  const hslice = (y: number, sx: number, h = 0.012, minX = 0.04): V3 | null => {
+    let sxm = 0, szm = 0, c = 0;
+    for (const p of samp)
+      if (Math.abs(p[1] - y) < h && p[0] * sx > minX) {
+        sxm += p[0];
+        szm += p[2];
+        c++;
       }
+    return c > 10 ? [sxm / c, y, szm / c] : null;
+  };
+  /** linha central do braço: fatias perpendiculares ao eixo, iteradas */
+  const armLine = (S: V3, sx: number) => {
+    let T: V3 = S, td = 0;
+    for (const p of samp) {
+      if (p[0] * sx < Math.abs(S[0]) + 0.12 || p[1] > S[1]) continue;
+      const d = len(sub(p, S));
+      if (d > td) (td = d), (T = p);
+    }
+    const N = 28;
+    let pts: V3[] = Array.from({ length: N + 1 }, (_, i) => add(S, mul(sub(T, S), i / N)));
+    for (let it = 0; it < 4; it++) {
+      const next = pts.map((p) => [...p] as V3);
+      for (let i = 4; i < N - 1; i++) {
+        const D = norm(sub(pts[i + 1], pts[i - 1]));
+        let acc: V3 = [0, 0, 0], c = 0;
+        for (const q of samp) {
+          if (q[0] * sx < 0.1) continue;
+          const r = sub(q, pts[i]);
+          const a = dot(r, D);
+          if (Math.abs(a) > 0.012) continue;
+          if (len(sub(r, mul(D, a))) > 0.085) continue;
+          acc = add(acc, q);
+          c++;
+        }
+        if (c > 6) next[i] = mul(acc, 1 / c);
+      }
+      // suaviza a linha (as braçadeiras/ombreiras não podem entortá-la)
+      for (let i = 1; i < N; i++) pts[i] = mul(add(add(next[i - 1], mul(next[i], 2)), next[i + 1]), 0.25);
+      pts[0] = S;
+      pts[N] = T;
+    }
+    const cum = [0];
+    for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + len(sub(pts[i], pts[i - 1])));
+    const at = (f: number): V3 => {
+      const L = f * cum[N];
+      let i = 1;
+      while (i < N && cum[i] < L) i++;
+      const t = (L - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+      return add(pts[i - 1], mul(sub(pts[i], pts[i - 1]), t));
+    };
+    return { at, T };
+  };
+  const handInfo: Record<string, { W: V3; d: V3; sx: number; L: number }> = {};
+  for (const s of ['.L', '.R']) {
+    const sx = s === '.L' ? 1 : -1;
+    // pernas: joelho e tornozelo nas alturas anatômicas do corpo de referência, centrados na seção
+    const knee0 = R0('shin' + s), ank0 = R0('foot' + s), toe0 = R0('toes' + s);
+    const kc = hslice(knee0[1], sx);
+    const ac = hslice(0.16, sx) ?? hslice(0.2, sx);
+    if (kc && ac) {
+      aim('thigh' + s, 'shin' + s, [kc[0], knee0[1], kc[2]]);
+      aim('shin' + s, 'foot' + s, [ac[0], ank0[1], ac[2]]);
+      // ponta do pé: frente da bota, recuada até a articulação dos dedos
+      let zf = -1e9;
+      for (const p of samp) if (p[1] < 0.06 && p[0] * sx > 0.04 && Math.abs(p[0] - ac[0]) < 0.08) zf = Math.max(zf, p[2]);
+      aim('foot' + s, 'toes' + s, [ac[0] + (toe0[0] - ank0[0]), toe0[1], zf - 0.075]);
+    }
+    // braços: proporções do corpo de referência ao longo da linha central do braço
+    const S = head(bi.get('upperarm' + s)!);
+    const e0 = R0('forearm' + s), w0 = R0('hand' + s), m3 = bones[bi.get('middle3' + s)!].tail as V3;
+    const up = len(sub(e0, R0('upperarm' + s))), fo = len(sub(w0, e0)), ha = len(sub(m3, w0));
+    const tot = up + fo + ha;
+    const line = armLine(S, sx);
+    const E = line.at(up / tot), Wr = line.at((up + fo) / tot);
+    aim('upperarm' + s, 'forearm' + s, E);
+    aim('forearm' + s, 'hand' + s, Wr);
+    // mão: o médio aponta para a ponta dos dedos
+    const hb = bi.get('hand' + s)!, mb = bi.get('middle1' + s)!;
+    const Wp = head(hb);
+    applyTo(hb, rotBetween(sub(head(mb), Wp), sub(line.T, Wp), Wp, Math.PI));
+    // tamanho da mão: escala uniforme em torno do punho até a ponta do médio alcançar a da malha
+    const m3b = bi.get('middle3' + s)!;
+    const tipNow = apply(M[m3b], bones[m3b].tail as V3);
+    const k = Math.min(1.35, Math.max(0.85, len(sub(line.T, Wp)) / Math.max(0.05, len(sub(tipNow, Wp)))));
+    applyTo(hb, { R: [k, 0, 0, 0, k, 0, 0, 0, k], t: sub(Wp, mul(Wp, k)) });
+    handInfo[s] = { W: Wp, d: norm(sub(line.T, Wp)), sx, L: len(sub(line.T, Wp)) };
+  }
   const J: V3[] = bones.map((_, i) => head(i));
   const gf = GRIP_FIX[id];
   if (gf) for (const sd of ['L', 'R'] as const) J[bi.get('grip.' + sd)!] = add(J[bi.get('grip.' + sd)!], gf[sd]);
@@ -628,21 +705,6 @@ async function main() {
     for (const [b, w] of sk) m.set(b, (m.get(b) ?? 0) + w * loose[i]);
     W[i] = m;
   }
-  // dedos da malha importada são pouco subdivididos e parcialmente unidos: indicador, anelar e
-  // mínimo seguem as falanges do médio (a mão fecha como um conjunto, sem rasgar entre dedos);
-  // o polegar continua independente
-  const fingerMap = new Map<number, number>();
-  for (const sd of ['.L', '.R'])
-    for (const f of ['index', 'ring', 'pinky']) for (let k = 1; k <= 3; k++) fingerMap.set(bi.get(`${f}${k}${sd}`)!, bi.get(`middle${k}${sd}`)!);
-  for (let i = 0; i < nw; i++) {
-    if (![...W[i].keys()].some((b) => fingerMap.has(b))) continue;
-    const m = new Map<number, number>();
-    for (const [b, w] of W[i]) {
-      const t = fingerMap.get(b) ?? b;
-      m.set(t, (m.get(t) ?? 0) + w);
-    }
-    W[i] = m;
-  }
   // suavização laplaciana (mais forte nas peças soltas)
   for (let it = 0; it < 6; it++) {
     const next: Map<number, number>[] = [];
@@ -670,7 +732,7 @@ async function main() {
       for (const [b, w] of W[j.c]) m.set(b, (m.get(b) ?? 0) + w * j.t);
       W[j.v] = m;
     }
-  const jIdx = new Uint16Array(nv * 4), jW = new Float32Array(nv * 4);
+  let jIdx: ArrayLike<number> & number[] = new Array(nv * 4).fill(0), jW: number[] = new Array(nv * 4).fill(0);
   const wj = new Uint16Array(nw * 4), ww = new Float32Array(nw * 4);
   for (let i = 0; i < nw; i++) {
     const top = [...W[i].entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -742,6 +804,145 @@ async function main() {
   // ORM do jogo: R = classe de tintura (255 = sem tintura), G = rugosidade, B = metal (igual ao glTF)
   await texOut(mat.getMetallicRoughnessTexture()?.getImage() ?? null, 'orm', 1024, { q: 92 });
   await texOut(mat.getNormalTexture()?.getImage() ?? null, 'normal', 2048, { q: 90 });
+
+  // ------------------------------------------------------------ mãos
+  // As mãos da malha gerada têm poucos polígonos e dedos parcialmente unidos: rasgam ao fechar.
+  // São substituídas pelas mãos do corpo de referência MakeHuman (dedos separados, pesos reais de
+  // cada falange), já posadas/escaladas no esqueleto ajustado, entrando por dentro do punho da
+  // manga; a pele usa um trecho uniforme da própria textura da mão original.
+  {
+    const alb = await sharp(mat.getBaseColorTexture()!.getImage()!).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const AW = alb.info.width, AH = alb.info.height;
+    const texel = (u: number, v: number): V3 => {
+      const x = Math.min(AW - 1, Math.max(0, Math.floor(u * AW))), y = Math.min(AH - 1, Math.max(0, Math.floor(v * AH)));
+      const i = (y * AW + x) * 3;
+      return [alb.data[i] / 255, alb.data[i + 1] / 255, alb.data[i + 2] / 255];
+    };
+    const skinLike = (c: V3) => c[0] > 0.42 && c[0] > c[1] + 0.05 && c[1] > c[2] - 0.03 && c[0] < 0.99;
+    const keep: number[] = [];
+    let removed = 0;
+    const skinTris: { uv: [number, number]; c: V3; a: number }[] = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const tv = [idx[t], idx[t + 1], idx[t + 2]];
+      const cen = mul(add(add(pos[tv[0]], pos[tv[1]]), pos[tv[2]]), 1 / 3);
+      const cuv: [number, number] = [(uv[tv[0]][0] + uv[tv[1]][0] + uv[tv[2]][0]) / 3, (uv[tv[0]][1] + uv[tv[1]][1] + uv[tv[2]][1]) / 3];
+      let del = false;
+      for (const h of Object.values(handInfo)) {
+        if (cen[0] * h.sx < 0.15 || len(sub(cen, h.W)) > 0.32) continue;
+        const proj = dot(sub(cen, h.W), h.d);
+        // distância ao eixo punho→ponta: só o volume da própria mão (o tabardo atrás dela fica)
+        const ax = len(sub(sub(cen, h.W), mul(h.d, Math.min(h.L, Math.max(0, proj)))));
+        const c = texel(cuv[0], cuv[1]);
+        if (proj > h.L + 0.03 || ax > (skinLike(c) ? 0.085 : 0.06)) continue;
+        if (proj > 0.03 || (proj > 0.008 && ax < 0.045) || (proj > -0.015 && skinLike(c))) {
+          del = true;
+          if (proj > 0.04 && skinLike(c)) {
+            const a = Math.abs((uv[tv[1]][0] - uv[tv[0]][0]) * (uv[tv[2]][1] - uv[tv[0]][1]) - (uv[tv[2]][0] - uv[tv[0]][0]) * (uv[tv[1]][1] - uv[tv[0]][1]));
+            skinTris.push({ uv: cuv, c, a });
+          }
+        }
+      }
+      if (del) removed++;
+      else keep.push(...tv);
+    }
+    // lascas soltas que sobraram da mão original (componentes pequenos junto ao punho)
+    {
+      const par = new Map<number, number>();
+      const find = (a: number): number => { let r = a; while (par.has(r) && par.get(r) !== r) r = par.get(r)!; return r; };
+      const uni = (a: number, b: number) => { const ra = find(a), rb = find(b); if (ra !== rb) par.set(ra, rb); };
+      for (let t = 0; t < keep.length; t += 3) { uni(weld[keep[t]], weld[keep[t + 1]]); uni(weld[keep[t]], weld[keep[t + 2]]); }
+      const size = new Map<number, number>();
+      for (let t = 0; t < keep.length; t += 3) { const r = find(weld[keep[t]]); size.set(r, (size.get(r) ?? 0) + 1); }
+      const out: number[] = [];
+      let frag = 0;
+      for (let t = 0; t < keep.length; t += 3) {
+        const r = find(weld[keep[t]]);
+        const p = pos[keep[t]];
+        const near = Object.values(handInfo).some((h) => len(sub(p, add(h.W, mul(h.d, Math.min(h.L, Math.max(0, dot(sub(p, h.W), h.d))))))) < 0.1 && dot(sub(p, h.W), h.d) > -0.06);
+        if (near && size.get(r)! < 60) { frag++; continue; }
+        out.push(keep[t], keep[t + 1], keep[t + 2]);
+      }
+      keep.length = 0;
+      keep.push(...out);
+      console.log(`mãos: ${frag} triângulos de lascas soltas removidos`);
+    }
+    // tom de pele: o do rosto (bochechas/testa), para as mãos não destoarem do resto da pele
+    const faceTris: typeof skinTris = [];
+    for (const t of keep.keys()) {
+      if (t % 3) continue;
+      const tv = [keep[t], keep[t + 1], keep[t + 2]];
+      const cen = mul(add(add(pos[tv[0]], pos[tv[1]]), pos[tv[2]]), 1 / 3);
+      if (cen[1] < 1.66 || cen[1] > 1.8 || Math.abs(cen[0]) > 0.06 || cen[2] < 0.05) continue;
+      const cuv: [number, number] = [(uv[tv[0]][0] + uv[tv[1]][0] + uv[tv[2]][0]) / 3, (uv[tv[0]][1] + uv[tv[1]][1] + uv[tv[2]][1]) / 3];
+      const c = texel(cuv[0], cuv[1]);
+      if (!skinLike(c)) continue;
+      const a = Math.abs((uv[tv[1]][0] - uv[tv[0]][0]) * (uv[tv[2]][1] - uv[tv[0]][1]) - (uv[tv[2]][0] - uv[tv[0]][0]) * (uv[tv[1]][1] - uv[tv[0]][1]));
+      faceTris.push({ uv: cuv, c, a });
+    }
+    console.log(`pele: ${faceTris.length} triângulos do rosto`);
+    if (faceTris.length > 20) skinTris.splice(0, skinTris.length, ...faceTris);
+    // triângulo de maior área UV com a cor mais próxima da média
+    const mc = skinTris.reduce((acc, s2) => add(acc, s2.c), [0, 0, 0] as V3).map((v) => v / Math.max(1, skinTris.length)) as V3;
+    skinTris.sort((x, y) => len(sub(x.c, mc)) - y.a * 2000 - (len(sub(y.c, mc)) - x.a * 2000));
+    const skinUV = skinTris[0]?.uv ?? [0.5, 0.5];
+    // mãos do corpo de referência
+    const handBone = bones.map((b) => /^(forearm|hand|thumb|index|middle|ring|pinky)/.test(b.name));
+    const handFaces = base.groups.get('body')!.filter((fc) =>
+      fc.v.every((v) => {
+        const p = posed(v);
+        let wh = 0;
+        for (let k = 0; k < 4; k++) if (handBone[body.jIdx[v * 4 + k]]) wh += body.jW[v * 4 + k];
+        return wh > 0.6 && Object.values(handInfo).some((h) => p[0] * h.sx > 0.15 && len(sub(p, h.W)) < 0.35 && dot(sub(p, h.W), h.d) > -0.035);
+      }),
+    );
+    const domCount = new Map<string, number>();
+    for (const fc of handFaces) for (const v of fc.v) { const n = bones[body.jIdx[v * 4]].name; domCount.set(n, (domCount.get(n) ?? 0) + 1); }
+    {
+      const acc = new Map<number, [V3, number]>();
+      for (const fc of handFaces) for (const v of fc.v) { const b = body.jIdx[v * 4]; const e = acc.get(b) ?? [[0, 0, 0] as V3, 0]; acc.set(b, [add(e[0], posed(v)), e[1] + 1]); }
+      for (const n of ['hand.R', 'index1.R', 'index2.R', 'index3.R', 'middle1.R', 'middle2.R', 'middle3.R', 'thumb1.R']) {
+        const b = bi.get(n)!; const e = acc.get(b);
+        console.log(n, 'J', J[b].map((x) => x.toFixed(3)).join(','), 'cen', e ? mul(e[0], 1 / e[1]).map((x) => x.toFixed(3)).join(',') : '-');
+      }
+    }
+    console.log('mãos — ossos dominantes:', [...domCount].map(([n, c]) => `${n}:${c}`).join(' '));
+    const remap = new Map<number, number>();
+    const hp: V3[] = [];
+    const hTris: number[] = [];
+    for (const fc of handFaces) {
+      const q = fc.v.map((v) => {
+        let i = remap.get(v);
+        if (i === undefined) {
+          i = hp.length;
+          remap.set(v, i);
+          hp.push(posed(v));
+        }
+        return i;
+      });
+      hTris.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+    }
+    const hn: V3[] = hp.map(() => [0, 0, 0]);
+    for (let t = 0; t < hTris.length; t += 3) {
+      const [a, b, c] = [hTris[t], hTris[t + 1], hTris[t + 2]];
+      const fn = cross(sub(hp[b], hp[a]), sub(hp[c], hp[a]));
+      for (const v of [a, b, c]) hn[v] = add(hn[v], fn);
+    }
+    const off = pos.length;
+    idx.length = 0;
+    idx.push(...keep);
+    for (const [v, i] of remap) {
+      pos[off + i] = hp[i];
+      nrm[off + i] = norm(hn[i]);
+      uv[off + i] = [skinUV[0], skinUV[1]];
+      for (let k = 0; k < 4; k++) {
+        jIdx[(off + i) * 4 + k] = body.jIdx[v * 4 + k];
+        jW[(off + i) * 4 + k] = body.jW[v * 4 + k];
+      }
+    }
+    for (const t of hTris) idx.push(off + t);
+    nv = pos.length;
+    console.log(`mãos: ${removed} triângulos da malha original removidos, ${hTris.length / 3} da mão de referência (pele uv ${skinUV.map((v) => v.toFixed(3))})`);
+  }
 
   // ------------------------------------------------------------ LODs
   await MeshoptSimplifier.ready;
