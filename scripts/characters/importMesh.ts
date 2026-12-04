@@ -33,6 +33,7 @@ const SPECS: Record<string, BodySpec> = {
   kael: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
   lanceiro: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
   espadachim: { female: false, muscle: 0.65, thin: 0.18, height: 0.08, asian: 0.0, african: 0 },
+  arqueiro: { female: false, muscle: 0.55, thin: 0.25, height: 0.08, asian: 0.0, african: 0 },
   // guerreiro da tribo de Tharok: corpulento, um pouco mais alto
   barb_guerreiro: { female: false, muscle: 0.8, thin: 0.1, height: 0.16, asian: 0.0, african: 0 },
   // cavaleiros (malha montada: o cavaleiro é separado do cavalo e ligado na pose sentada)
@@ -247,7 +248,7 @@ async function main() {
   const sk = loadSkeleton();
   const body = buildBody(base, sk, SPECS[id]);
   // o topo da malha fica acima do couro cabeludo: cabelo (Kael) ou elmo (lanceiro)
-  const TOP: Record<string, number> = { barb_guerreiro: 0.04, kael: 0.015, lanceiro: 0.06, espadachim: 0.07, cav_leve: 0.07, cav_pesada: 0.07 };
+  const TOP: Record<string, number> = { barb_guerreiro: 0.04, kael: 0.015, lanceiro: 0.06, espadachim: 0.07, arqueiro: 0.05, cav_leve: 0.07, cav_pesada: 0.07 };
   const H = hArg ? +hArg : body.lm.H + (TOP[id] ?? 0.02);
   // assento do cavaleiro (≈ 9 cm abaixo da articulação do quadril) e escala pela altura sentado
   const seatR: V3 = [0, body.lm.hipY - 0.09, body.bones[body.boneIndex.get('thigh.L')!].head[2]];

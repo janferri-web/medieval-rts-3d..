@@ -95,9 +95,9 @@ export class UnitManager {
   }
 
   spawnSoldier(kind: SoldierKind, x: number, z: number, name: string, faction: FactionId = 'kingdom', variant?: CharacterVariant): Soldier {
-    // espadachins e lanceiros de todas as facções usam as malhas realistas importadas (elmo e uniforme
+    // espadachins, lanceiros e arqueiros de todas as facções usam as malhas realistas importadas (elmo e uniforme
     // já na textura); os modelos antigos (MakeHuman com cota e túnica) foram aposentados
-    const v = variant ?? (kind === 'spearman' ? 'lanceiro' : kind === 'swordsman' ? 'espadachim' : kind);
+    const v = variant ?? (kind === 'spearman' ? 'lanceiro' : kind === 'swordsman' ? 'espadachim' : 'arqueiro');
     const av = new Avatar(this.assets, v, this.tints(v, faction), this.eq);
     const s = new Soldier(kind, av, this.nav, this.world);
     s.name = name;

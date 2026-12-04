@@ -61,6 +61,8 @@ const lod = +(params.get('lod') ?? 0);
     const tool = params.get('tool') as ToolKind | null;
     const grip = (params.get('grip') ?? 'twoHandHeadR') as Parameters<Avatar['equip']>[2];
     if (tool) av.equip('main', tool, grip);
+    const backTool = params.get('back') as ToolKind | null;
+    if (backTool) av.equip('back', backTool, 'back');
     const shield = params.get('shield') as ToolKind | null;
     if (shield) av.equip('shield', shield, 'leftArm');
     if (v === 'swordsman') {
@@ -68,7 +70,7 @@ const lod = +(params.get('lod') ?? 0);
       av.equip('shield', 'shield', 'leftArm');
     }
     if (v === 'spearman') av.equip('main', 'spear', 'twoHandLtoR');
-    if (v === 'archer') {
+    if (v === 'archer' || v === 'arqueiro') {
       av.equipBow();
       av.equip('quiver', 'quiver', 'back');
       av.nocked = true;
@@ -120,6 +122,11 @@ const lod = +(params.get('lod') ?? 0);
     camera.position.set(0, 1.3, 2.4);
     camera.lookAt(0, 1.2, 0);
     camera.fov = 24;
+  } else if (view === 'draw') {
+    // arco tensionado: mão do arco à esquerda/frente, mão da corda junto ao rosto
+    camera.position.set(0, 1.5, 2.2);
+    camera.lookAt(0, 1.45, 0);
+    camera.fov = 28;
   } else if (view === 'bust') {
     // tronco e braços (verificação de pesos dos ombros/manto)
     camera.position.set(0, 1.5, 2.6);

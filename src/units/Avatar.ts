@@ -499,6 +499,10 @@ export class Avatar {
           obj.quaternion.copy(upright.slerp(obj.quaternion, 0.35));
         }
         if (grip === 'shoulder') obj.position.add(new THREE.Vector3(0, 0.07, -0.02));
+        // costas: encosta no corpo (eixo Y local do objeto aponta para trás)
+        if (grip === 'back') obj.position.add(new THREE.Vector3(0, -0.075, 0).applyQuaternion(obj.quaternion));
+        // ferramentas de cabo (+Y) nas costas: cabo ao longo da coluna, cabeça junto ao ombro
+        if (grip === 'back' && obj.userData.kind !== 'quiver') obj.quaternion.multiply(_qBackTool);
         if (grip === 'head') obj.position.add(new THREE.Vector3(0, 0.112 * (this.rig.height / 1.94), 0.012).applyQuaternion(obj.quaternion));
         if (grip === 'leftArm') {
           const off = new THREE.Vector3(0, 0, 0).applyQuaternion(obj.quaternion);
@@ -518,6 +522,7 @@ export class Avatar {
   }
 }
 
+const _qBackTool = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
 const offsetCache = new WeakMap<RigInfo, Map<Grip, THREE.Quaternion>>();
 /** Orientação local fixa do objeto em relação ao osso de encaixe (calculada do referencial da mão em repouso). */
 function gripOffset(grip: Grip, rig: RigInfo): THREE.Quaternion {
@@ -543,7 +548,12 @@ function gripOffset(grip: Grip, rig: RigInfo): THREE.Quaternion {
     // toras (ao longo de X na geometria) apontando para frente, levemente inclinadas
     basis.makeRotationY(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationZ(0.18));
   } else if (grip === 'back') {
-    basis.makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-0.3, 0.2, -1).normalize(), new THREE.Vector3(1, 0, 0));
+    // eixo X do objeto ao longo das costas, topo inclinado para o ombro direito (−X), face para trás.
+    // (a base antiga era espelhada — determinante −1 — e virava a aljava para trás, na horizontal)
+    const x = new THREE.Vector3(-0.32, 1, -0.12).normalize();
+    const y = new THREE.Vector3(0, 0, -1);
+    y.addScaledVector(x, -y.dot(x)).normalize();
+    basis.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y));
   } else {
     // cintura: bainha inclinada para trás
     basis.makeRotationX(-0.35);
