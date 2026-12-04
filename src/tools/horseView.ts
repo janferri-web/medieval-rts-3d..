@@ -7,6 +7,7 @@ import { CharacterAssets, type CharacterVariant } from '../units/CharacterAssets
 import { Avatar } from '../units/Avatar';
 import { EquipmentMaterials } from '../units/Equipment';
 import { Reins } from '../units/Cavalry';
+import { lance } from '../units/RiderGear';
 import { BALANCE } from '../config/balance';
 
 const params = new URLSearchParams(location.search);
@@ -74,7 +75,8 @@ if (riderV) {
   const tl = new THREE.TextureLoader();
   const eq = new EquipmentMaterials(tl.load(`${import.meta.env.BASE_URL}textures/bark_albedo.webp`), tl.load(`${import.meta.env.BASE_URL}textures/bark_normal.webp`), kingdom);
   const av = new Avatar(assets, riderV, { skin: new THREE.Color(1, 1, 1), hair: new THREE.Color(1, 1, 1), primary: new THREE.Color('#3a5aa8'), secondary: new THREE.Color('#8a7a66') }, eq, true);
-  if (params.get('weapon') !== '0') av.equip('main', 'sword', 'rightFist');
+  if (params.get('weapon') === 'lance') av.attachObject('main', lance(eq), 'twoHandLtoR');
+  else if (params.get('weapon') !== '0') av.equip('main', 'sword', 'rightFist');
   const h = horses[0];
   scene.add(av.root);
   av.play(params.get('clip') ?? 'swIdle', { fade: 0 });

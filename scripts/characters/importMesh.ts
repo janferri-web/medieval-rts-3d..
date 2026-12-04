@@ -35,6 +35,7 @@ const SPECS: Record<string, BodySpec> = {
   espadachim: { female: false, muscle: 0.65, thin: 0.18, height: 0.08, asian: 0.0, african: 0 },
   // cavaleiros (malha montada: o cavaleiro é separado do cavalo e ligado na pose sentada)
   cav_leve: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
+  cav_pesada: { female: false, muscle: 0.7, thin: 0.1, height: 0.1, asian: 0.0, african: 0 },
 };
 /**
  * Correção do ponto de empunhadura (m, referencial da mão), medida no estúdio: centróide da mão
@@ -42,7 +43,19 @@ const SPECS: Record<string, BodySpec> = {
  * dentro dos dedos, não sobre os nós.
  */
 /** personagens de luvas: as mãos transplantadas recebem a cor da luva, não a da pele */
-const GLOVED = new Set(['cav_leve']);
+const GLOVED = new Set(['cav_leve', 'cav_pesada']);
+/** elmos com penacho: a altura sentada usa o topo do elmo, não a pluma */
+const PLUMED = new Set(['cav_pesada']);
+/**
+ * pontas dos dedos marcadas à mão (referencial final, após a escala) quando os punhos estão
+ * fundidos ao cinto/coxas e o rastreio do antebraço precisa de uma direção de partida
+ */
+const ELBOW: Record<string, Record<string, V3>> = {
+  cav_pesada: { '.L': [0.27, 1.2, 0.17] },
+};
+const HAND_TIP: Record<string, Record<string, V3>> = {
+  cav_pesada: { '.L': [0.15, 1.02, 0.4], '.R': [-0.3, 0.98, 0.36] },
+};
 /** marcadores de depuração (DEBUG_W) */
 const dbgMarks: V3[] = [];
 const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {
@@ -204,7 +217,18 @@ async function main() {
       }
     }
     nv = pos.length;
-    const top = Math.max(...pos.map((p) => p[1]));
+    // topo da cabeça/elmo: a fatia mais alta com largura de cabeça (penachos e plumas são estreitos)
+    let top = Math.max(...pos.map((p) => p[1]));
+    for (let y = top; PLUMED.has(id) && y > top - 0.6; y -= 0.01) {
+      const sl = pos.filter((p) => p[1] > y - 0.01 && p[1] <= y);
+      if (sl.length < 4) continue;
+      const w = Math.max(...sl.map((p) => p[0])) - Math.min(...sl.map((p) => p[0]));
+      if (w > 0.16) {
+        if (y < top - 0.02) console.log(`montado: topo sem penacho ${y.toFixed(3)} (malha ${top.toFixed(3)})`);
+        top = y;
+        break;
+      }
+    }
     const sp = pos.filter((p) => Math.abs(p[0]) < 0.08 && p[2] > -0.35 && p[2] < 0.12);
     const seat = Math.min(...sp.map((p) => p[1]));
     const seatPts = sp.filter((p) => p[1] < seat + 0.03);
@@ -217,7 +241,7 @@ async function main() {
   const sk = loadSkeleton();
   const body = buildBody(base, sk, SPECS[id]);
   // o topo da malha fica acima do couro cabeludo: cabelo (Kael) ou elmo (lanceiro)
-  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06, espadachim: 0.07, cav_leve: 0.07 };
+  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06, espadachim: 0.07, cav_leve: 0.07, cav_pesada: 0.07 };
   const H = hArg ? +hArg : body.lm.H + (TOP[id] ?? 0.02);
   // assento do cavaleiro (≈ 9 cm abaixo da articulação do quadril) e escala pela altura sentado
   const seatR: V3 = [0, body.lm.hipY - 0.09, body.bones[body.boneIndex.get('thigh.L')!].head[2]];
@@ -623,14 +647,21 @@ async function main() {
       // vizinhas, só do lado de fora do tronco).
       {
         const reach = len(sub(Wr, S)), k = Math.max(1, (reach * 1.12) / (up + fo));
-        let Eg = ik2(S, Wr, up * k, fo * k, norm([sx * 0.8, -0.2, -0.55]));
+        const eo = ELBOW[id]?.[s];
+        let Eg = eo ?? ik2(S, Wr, up * k, fo * k, norm([sx * 0.8, -0.2, -0.55]));
+        const minX = eo ? eo[0] * sx - 0.06 : 0.1;
         for (let it = 0; it < 8; it++) {
           let c: V3 = [0, 0, 0], n = 0;
           for (const p of samp)
-            if (p[0] * sx > 0.1 && len(sub(p, Eg)) < 0.1) (c = add(c, p)), n++;
+            if (p[0] * sx > minX && len(sub(p, Eg)) < 0.1) (c = add(c, p)), n++;
           if (n < 8) break;
           Eg = mul(c, 1 / n);
         }
+        if (HAND_TIP[id]) {
+          T = HAND_TIP[id][s];
+          Wr = sub(T, mul(norm(sub(T, Eg)), 0.11));
+          if (process.env.TUBE) dbgMarks.push(T, Wr);
+        } else
         // antebraço: segue o tubo a partir do cotovelo (centróide de fatias perpendiculares); a
         // ponta dos dedos é o último ponto do tubo — a mão pousada na coxa não puxa para a túnica
         {
@@ -649,6 +680,8 @@ async function main() {
             const spread = pts.reduce((a, p) => a + len(sub(p, cc)), 0) / n;
             const nd = norm(sub(cc, c));
             if (st > 2 && dot(nd, dir) < 0.5) break;
+            // não atravessa para o outro lado do corpo nem volta para trás
+            if (cc[0] * sx < -0.06 || nd[2] < -0.2) break;
             dir = norm(add(mul(dir, 0.6), mul(nd, 0.4)));
             c = cc;
             path.push(c);
@@ -1016,7 +1049,7 @@ async function main() {
         for (const [ch, x] of Object.entries(acc)) for (let q = 0; q < 3; q++) c[q] += (col[ch] ?? col.core)[q] * x;
         P.push(...wpos[w]); C.push(...c); I.push(I.length);
       }
-    for (const m of dbgMarks) {
+    for (const m of [...dbgMarks, ...(process.env.MARK ?? '').split(';').filter(Boolean).map((q) => q.split(',').map(Number) as V3)]) {
       const q = 0.012, b0 = P.length / 3;
       for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) P.push(m[0] + x * q, m[1] + y * q, m[2] + z * q), C.push(1, 0, 1);
       for (const k of [0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5]) I.push(b0 + k);

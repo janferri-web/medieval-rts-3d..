@@ -24,6 +24,7 @@ export const MOUNTED: Record<MountedKind, { base: SoldierKind; hp: number; dmg: 
 /** cavalarias do reino com modelos realistas importados (cavaleiro sentado + cavalo com arreios próprios) */
 export const IMPORTED_CAV: Partial<Record<MountedKind, { rider: CharacterVariant; horse: HorseModelId }>> = {
   lightCav: { rider: 'cav_leve', horse: 'horse_lc' },
+  heavyCav: { rider: 'cav_pesada', horse: 'horse_hc' },
 };
 
 const _p = new THREE.Vector3();
@@ -72,6 +73,7 @@ export class Rider extends Soldier {
       avatar.equip('shield', null, 'leftArm');
       avatar.equip('helmet', null, 'head');
       avatar.equip('scabbard', null, 'hip');
+      if (mkind === 'heavyCav') avatar.attachObject('main', lance(eq), 'twoHandLtoR');
     } else if (mkind === 'heavyCav') {
       avatar.attachObject('helmet', greatHelm(eq), 'head');
       this.plate = plateShells(avatar.inst.lods, avatar.rig);

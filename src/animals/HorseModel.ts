@@ -516,7 +516,7 @@ const lerpG = (a: Gait, b: Gait, k: number): Gait => ({
  * procedural, ligados na postura do modelo (matrizes inversas de ligação do arquivo), com a postura
  * neutra do pescoço/cabeça/cauda do modelo (`restQ`) e comprimentos próprios de pescoço/cabeça.
  */
-export type HorseModelId = 'horse_lc';
+export type HorseModelId = 'horse_lc' | 'horse_hc';
 /**
  * Ponto da sela (articulação do quadril do cavaleiro) no referencial do osso do peito, medido na malha
  * montada original: assento do cavaleiro sobre a sela modelada + altura do quadril acima do assento
@@ -524,6 +524,7 @@ export type HorseModelId = 'horse_lc';
  */
 const MODEL_SADDLE: Record<HorseModelId, [number, number, number]> = {
   horse_lc: [0, 1.685 - 1.43, -0.167 - 0.45],
+  horse_hc: [0, 1.571 + 0.085 - 1.43, -0.067 - 0.129 - 0.45],
 };
 interface HorseModelData {
   lods: THREE.BufferGeometry[];
