@@ -497,12 +497,9 @@ export class HeroSystem {
       let x = o.x + fx * d + fz * col * 1.9, z = o.z + fz * d - fx * col * 1.9;
       const f = g.nav.nearestFree(x, z, 8);
       if (f) (x = f.x), (z = f.y);
-      const s = g.units.spawnSoldier(k, x, z, `Invasor ${i + 1}`, 'invaders');
-      s.combat = g.combat;
-      s.ai = true;
-      s.place(x, z, Math.atan2(-fx, -fz));
-      this.arena.push(s);
+      this.pendingSpawns.push({ k, x, z, yaw: Math.atan2(-fx, -fz), i });
     });
+    this.flushSpawns();
     if (mix === 'wolves') g.kc.toasts.say('Lobos: use "Ver lobos" no painel do Arco 1 e leve Kael até a alcateia', 'wolf');
     g.kc.toasts.say(`Arena: ${plan.length} inimigos`, 'hero');
   }
@@ -557,8 +554,25 @@ export class HeroSystem {
     g.kc.toasts.say('Arena de treino: toque no retrato de Kael para lutar — os inimigos chegam em ondas', 'hero');
   }
 
+  /**
+   * Inimigos da arena a criar: um por quadro — clonar 6 a 8 soldados (esqueleto, materiais,
+   * equipamentos) num único quadro trava o jogo no celular.
+   */
+  private pendingSpawns: { k: 'swordsman' | 'spearman' | 'archer'; x: number; z: number; yaw: number; i: number }[] = [];
+  private flushSpawns() {
+    const p = this.pendingSpawns.shift();
+    if (!p) return;
+    const g = this.g;
+    const s = g.units.spawnSoldier(p.k, p.x, p.z, `Invasor ${p.i + 1}`, 'invaders');
+    s.combat = g.combat;
+    s.ai = true;
+    s.place(p.x, p.z, p.yaw);
+    this.arena.push(s);
+  }
+
   /** ondas da arena automática (chamado no quadro e na simulação acelerada dos testes) */
   updateArena(dt: number) {
+    this.flushSpawns();
     const a = this.auto, c = this.kael;
     if (!a || !c) return;
     if (!a.started) {
@@ -578,7 +592,7 @@ export class HeroSystem {
         if (!s.moving && Math.hypot(s.pos.x - a.site.x, s.pos.z - a.site.z) > 14) s.moveTo(a.site.x + (s.id % 5) - 2, a.site.z - 12 + (s.id % 3));
       }
     }
-    if (alive > 0) return;
+    if (alive > 0 || this.pendingSpawns.length) return;
     if (a.wait <= 0) a.wait = this.arena.length ? 6 : 2.5;
     a.wait -= dt;
     if (a.wait > 0.0001 || c.incapacitated) return;
@@ -595,6 +609,7 @@ export class HeroSystem {
   clearArena() {
     for (const s of this.arena) this.g.units.remove(s);
     this.arena = [];
+    this.pendingSpawns.length = 0;
   }
   /** painel de testes dos heróis (só no modo `?teste`) */
   testPanel() {

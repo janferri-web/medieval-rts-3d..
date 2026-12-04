@@ -530,7 +530,8 @@ export class Game {
   }
 
   /**
-   * Um exemplar de cada personagem (todas as variantes, nos 3 LODs) e de cada cavalo é desenhado
+   * Um exemplar de cada personagem (todas as variantes, nos 3 LODs), de cada cavalo e da árvore em
+   * derrubada é desenhado
    * uma vez diante da câmera, com sombra, e descartado: o sombreador de profundidade das sombras
    * (que `compile` não cobre) e os das variantes que ainda não estão em cena (ondas da arena,
    * primeiro recrutamento de uma classe, cavalaria) ficam prontos antes do jogo começar — sem
@@ -559,6 +560,12 @@ export class Game {
     horses.forEach((h, i) => {
       h.root.position.set(t.x + i * 3 - 4, this.world.heightAt(t.x, t.z), t.z + 4);
       g.add(h.root);
+    });
+    // árvore em derrubada (materiais próprios, não instanciados)
+    this.work.warmupMeshes().forEach((m, i) => {
+      m.position.set(t.x + i * 2 - 2, this.world.heightAt(t.x, t.z), t.z - 4);
+      m.scale.setScalar(i === 0 ? 1 : 0.25);
+      g.add(m);
     });
     this.scene.add(g);
     for (const d of [0, 50, 100]) {

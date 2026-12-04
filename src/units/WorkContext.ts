@@ -61,6 +61,19 @@ export class WorkContext {
     this.group.add(this.items.group);
   }
 
+  /**
+   * Malhas descartáveis com os materiais da árvore em derrubada (tronco, copa translúcida, toras):
+   * desenhadas uma vez no pré-aquecimento para que a primeira árvore derrubada não compile
+   * sombreadores no meio do jogo.
+   */
+  warmupMeshes(): THREE.Mesh[] {
+    const ref = this.veg.trees.values().next().value as TreeRef | undefined;
+    const out: THREE.Mesh[] = [new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1, 8), this.fallMats.barkPlain)];
+    if (ref) out.push(new THREE.Mesh(ref.lod0.bark, this.fallMats.bark), new THREE.Mesh(ref.lod0.foliage, this.fallMats.foliage));
+    for (const m of out) m.castShadow = m.receiveShadow = true;
+    return out;
+  }
+
   /** Árvore livre mais conveniente (perto do castelo e do trabalhador). */
   findTree(from: THREE.Vector3, workerId: number, near = false): TreeRef | null {
     const drop = this.castle.dropFor('wood').stand;
