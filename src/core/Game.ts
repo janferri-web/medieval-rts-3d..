@@ -1,4 +1,4 @@
-import { loadHorseModels } from '../animals/HorseModel';
+import { Horse, loadHorseModels } from '../animals/HorseModel';
 import * as THREE from 'three';
 import { loadQuality, QualitySettings } from './Quality';
 import { loadGameTextures, GameTextures } from './Assets';
@@ -19,6 +19,7 @@ import { Hud, LoadingScreen } from '../ui/Hud';
 import { DepositSystem } from '../resources/Deposits';
 import { ANDES_LAKE } from '../world/MapConfig';
 import { CharacterAssets, ALL_VARIANTS } from '../units/CharacterAssets';
+import type { Avatar } from '../units/Avatar';
 import { EquipmentMaterials } from '../units/Equipment';
 import { NavGrid } from '../game/NavGrid';
 import { Particles } from '../fx/Particles';
@@ -241,6 +242,7 @@ export class Game {
     this.vegetation.update();
     this.lighting.update(this.rts.target, this.rts.viewExtent());
     this.prewarm(this.rts.camera);
+    this.prewarmCharacters(this.rts.camera);
     // aguarda as texturas subirem para a GPU (evita travadas no primeiro frame)
     this.renderFrame(0);
     loading.set(1, 'Pronto');
@@ -525,6 +527,48 @@ export class Game {
     });
     this.renderer.compile(this.scene, cam);
     for (const o of hidden) o.visible = false;
+  }
+
+  /**
+   * Um exemplar de cada personagem (todas as variantes, nos 3 LODs) e de cada cavalo é desenhado
+   * uma vez diante da câmera, com sombra, e descartado: o sombreador de profundidade das sombras
+   * (que `compile` não cobre) e os das variantes que ainda não estão em cena (ondas da arena,
+   * primeiro recrutamento de uma classe, cavalaria) ficam prontos antes do jogo começar — sem
+   * travadas quando aparecem no meio do combate.
+   */
+  private prewarmCharacters(cam: THREE.PerspectiveCamera) {
+    const g = new THREE.Group();
+    const t = this.rts.target;
+    const avs: Avatar[] = [];
+    ALL_VARIANTS.forEach((v, i) => {
+      try {
+        const a = this.units.avatarFor(v);
+        a.root.position.set(t.x + (i % 6) * 1.6 - 4, this.world.heightAt(t.x, t.z), t.z + Math.floor(i / 6) * 1.6 - 1.6);
+        g.add(a.root);
+        avs.push(a);
+      } catch (e) {
+        console.warn('pré-aquecimento: variante', v, e);
+      }
+    });
+    const horses = [
+      new Horse(0, { blanket: new THREE.Color('#7a6a52') }),
+      new Horse(2, { blanket: new THREE.Color('#7a6a52'), barding: new THREE.Color('#3a4f7a'), heavy: true }),
+      new Horse(0, { blanket: new THREE.Color('#7a6a52'), model: 'horse_lc' }),
+      new Horse(2, { blanket: new THREE.Color('#7a6a52'), barding: new THREE.Color('#3a4f7a'), heavy: true, model: 'horse_hc' }),
+    ];
+    horses.forEach((h, i) => {
+      h.root.position.set(t.x + i * 3 - 4, this.world.heightAt(t.x, t.z), t.z + 4);
+      g.add(h.root);
+    });
+    this.scene.add(g);
+    for (const d of [0, 50, 100]) {
+      for (const a of avs) a.update(0, d);
+      for (const h of horses) h.setLod(d * 1.3);
+      this.prewarm(cam);
+      this.renderer.shadowMap.needsUpdate = true;
+      this.renderer.render(this.scene, cam);
+    }
+    this.scene.remove(g);
   }
 
   /** câmera em uso (estratégica ou a do modo guerreiro) */
