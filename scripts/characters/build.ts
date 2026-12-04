@@ -90,7 +90,9 @@ const VARIANTS: Variant[] = [
     outfit: tharok({ skin: hex('#bf9175'), hair: hex('#2e2620'), beard: 'full', hairStyle: 'long', eyebrow: 1.5, female: false }),
   },
   {
-    id: 'kael',
+    // a variante de jogo 'kael' agora vem da malha importada (importMesh.ts); esta é a referência
+    // de proporções usada para o ajuste do esqueleto e a transferência de pesos
+    id: 'kael_mh',
     body: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
     outfit: kael({ skin: hex('#c49478'), hair: hex('#141210'), beard: 'short', hairStyle: 'long', eyebrow: 1.3, female: false }),
   },

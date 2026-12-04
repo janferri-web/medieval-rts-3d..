@@ -13,6 +13,8 @@ export type CharacterVariant =
   | 'barb_warrior_a' | 'barb_warrior_b' | 'barb_worker_m' | 'barb_worker_f' | 'tharok' | 'aldren' | 'valerius'
   // heróis
   | 'kael';
+/** variantes vindas de malhas externas (scripts/characters/importMesh.ts) */
+export const IMPORTED = new Set<CharacterVariant>(['kael']);
 export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'swordsman', 'spearman', 'archer', 'barb_warrior_a', 'barb_warrior_b', 'barb_worker_m', 'barb_worker_f', 'tharok', 'kael'];
 
 /** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
@@ -69,6 +71,8 @@ export class CharacterAssets {
           metalnessMap: orm,
           roughness: 1,
           metalness: 1,
+          // malhas importadas (Meshy) têm micro-frestas entre ilhas: o verso preenche os furos
+          side: IMPORTED.has(v) ? THREE.DoubleSide : THREE.FrontSide,
         });
         this.variants.set(v, { scene: gltf.scene, material: mat });
         onProgress?.(++done / list.length);

@@ -1,0 +1,804 @@
+/**
+ * Importa uma malha externa texturizada (ex.: gerada no Meshy, licença registrada em docs/ASSETS.md)
+ * e a converte para o formato de personagem do jogo:
+ *  - normaliza escala/orientação (pés em y=0, frente +Z, altura alvo);
+ *  - ajusta o esqueleto de jogo (52 ossos + fixações) à malha: o corpo MakeHuman da variante de
+ *    referência é posado membro a membro (ICP articulado) até coincidir com a malha importada;
+ *  - transfere os pesos de pele pelo ponto mais próximo da superfície do corpo posado, com
+ *    tratamento das peças soltas (tabardo/saiotes entre as pernas) e suavização na malha soldada;
+ *  - gera LODs (meshoptimizer), corrige as frestas entre ilhas UV das texturas e exporta
+ *    `public/characters/<id>.gltf.json` + albedo/orm/normal em webp.
+ *
+ * Uso: npx tsx scripts/characters/importMesh.ts <arquivo.glb> <id> [altura_m]
+ * O esqueleto mantém nomes e convenções (rotação identidade no repouso), então todos os clipes
+ * (`clipsFor`) e encaixes de equipamento continuam funcionando sem alteração.
+ */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { Document, NodeIO, Node as GNode } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { quantize } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import { loadBase, loadSkeleton } from './mh';
+import { buildBody, BodySpec } from './body';
+
+type V3 = [number, number, number];
+const OUT = join(process.cwd(), 'public', 'characters');
+
+/** Corpo de referência (mesmas proporções da variante MakeHuman anterior). */
+const SPECS: Record<string, BodySpec> = {
+  kael: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
+};
+/**
+ * Correção do ponto de empunhadura (m, referencial da mão), medida no estúdio: centróide da mão
+ * fechada (clipe de repouso com espada) menos o `grip` — aplicada a 70% para o cabo passar por
+ * dentro dos dedos, não sobre os nós.
+ */
+const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {
+  kael: { R: [-0.0275 * 0.7, 0.0021 * 0.7, -0.0228 * 0.7], L: [0.0244 * 0.7, 0.0079 * 0.7, -0.0233 * 0.7] },
+};
+
+// ---------------------------------------------------------------- álgebra mínima
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+const norm = (a: V3): V3 => {
+  const l = len(a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+/** transformação afim: R (linha-major 3x3) + t */
+interface Xf {
+  R: number[];
+  t: V3;
+}
+const ident = (): Xf => ({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] });
+const apply = (m: Xf, p: V3): V3 => [
+  m.R[0] * p[0] + m.R[1] * p[1] + m.R[2] * p[2] + m.t[0],
+  m.R[3] * p[0] + m.R[4] * p[1] + m.R[5] * p[2] + m.t[1],
+  m.R[6] * p[0] + m.R[7] * p[1] + m.R[8] * p[2] + m.t[2],
+];
+const rotV = (m: Xf, p: V3): V3 => [m.R[0] * p[0] + m.R[1] * p[1] + m.R[2] * p[2], m.R[3] * p[0] + m.R[4] * p[1] + m.R[5] * p[2], m.R[6] * p[0] + m.R[7] * p[1] + m.R[8] * p[2]];
+const compose = (a: Xf, b: Xf): Xf => {
+  // a ∘ b
+  const R = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) R[i * 3 + j] += a.R[i * 3 + k] * b.R[k * 3 + j];
+  return { R, t: apply(a, b.t) };
+};
+/** rotação mínima que leva a direção u em v (ângulo limitado), em torno do pivô P */
+function rotBetween(u: V3, v: V3, P: V3, maxAng: number): Xf {
+  u = norm(u);
+  v = norm(v);
+  let ax = cross(u, v);
+  const s = len(ax);
+  const c = dot(u, v);
+  let ang = Math.atan2(s, c);
+  if (s < 1e-9) return ident();
+  ax = mul(ax, 1 / s);
+  ang = Math.min(ang, maxAng);
+  const [x, y, z] = ax;
+  const C = Math.cos(ang), S = Math.sin(ang), T = 1 - C;
+  const R = [T * x * x + C, T * x * y - S * z, T * x * z + S * y, T * x * y + S * z, T * y * y + C, T * y * z - S * x, T * x * z - S * y, T * y * z + S * x, T * z * z + C];
+  const m: Xf = { R, t: [0, 0, 0] };
+  const rp = rotV(m, P);
+  m.t = sub(P, rp);
+  return m;
+}
+
+/** grade espacial de pontos */
+class PointGrid {
+  cells = new Map<string, number[]>();
+  constructor(public pts: V3[], public h: number) {
+    pts.forEach((p, i) => {
+      const k = this.key(p);
+      let c = this.cells.get(k);
+      if (!c) this.cells.set(k, (c = []));
+      c.push(i);
+    });
+  }
+  key(p: V3) {
+    return `${Math.floor(p[0] / this.h)},${Math.floor(p[1] / this.h)},${Math.floor(p[2] / this.h)}`;
+  }
+  /** índices num raio (em células) */
+  *near(p: V3, rc: number) {
+    const cx = Math.floor(p[0] / this.h), cy = Math.floor(p[1] / this.h), cz = Math.floor(p[2] / this.h);
+    for (let x = cx - rc; x <= cx + rc; x++)
+      for (let y = cy - rc; y <= cy + rc; y++)
+        for (let z = cz - rc; z <= cz + rc; z++) {
+          const c = this.cells.get(`${x},${y},${z}`);
+          if (c) yield* c;
+        }
+  }
+}
+
+/** ponto mais próximo num triângulo (Ericson), devolve baricêntricas */
+function closestTri(p: V3, a: V3, b: V3, c: V3): [number, number, number] {
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot(ab, ap), d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return [1, 0, 0];
+  const bp = sub(p, b);
+  const d3 = dot(ab, bp), d4 = dot(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return [0, 1, 0];
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    const v = d1 / (d1 - d3);
+    return [1 - v, v, 0];
+  }
+  const cp = sub(p, c);
+  const d5 = dot(ab, cp), d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return [0, 0, 1];
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    const w = d2 / (d2 - d6);
+    return [1 - w, 0, w];
+  }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    const w = (d4 - d3) / (d4 - d3 + (d5 - d6));
+    return [0, 1 - w, w];
+  }
+  const den = 1 / (va + vb + vc);
+  const v = vb * den, w = vc * den;
+  return [1 - v - w, v, w];
+}
+
+async function main() {
+  const [file, id, hArg] = process.argv.slice(2);
+  if (!file || !id || !SPECS[id]) throw new Error('uso: importMesh.ts <arquivo.glb> <id: ' + Object.keys(SPECS).join('|') + '> [altura]');
+  const t0 = Date.now();
+  // ------------------------------------------------------------ malha importada
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  const src = await io.read(file);
+  const node = src.getRoot().listNodes().find((n) => n.getMesh())!;
+  const prim = node.getMesh()!.listPrimitives()[0];
+  const wm = node.getWorldMatrix();
+  const P0 = prim.getAttribute('POSITION')!, N0 = prim.getAttribute('NORMAL'), UV0 = prim.getAttribute('TEXCOORD_0')!;
+  let nv = P0.getCount();
+  const pos: V3[] = [], nrm: V3[] = [], uv: [number, number][] = [];
+  for (let i = 0; i < nv; i++) {
+    const p = P0.getElement(i, []) as V3;
+    pos.push([wm[0] * p[0] + wm[4] * p[1] + wm[8] * p[2] + wm[12], wm[1] * p[0] + wm[5] * p[1] + wm[9] * p[2] + wm[13], wm[2] * p[0] + wm[6] * p[1] + wm[10] * p[2] + wm[14]]);
+    const n = N0 ? (N0.getElement(i, []) as V3) : [0, 1, 0];
+    nrm.push(norm([wm[0] * n[0] + wm[4] * n[1] + wm[8] * n[2], wm[1] * n[0] + wm[5] * n[1] + wm[9] * n[2], wm[2] * n[0] + wm[6] * n[1] + wm[10] * n[2]]));
+    uv.push(UV0.getElement(i, []) as [number, number]);
+  }
+  const idx = Array.from(prim.getIndices()!.getArray()!);
+  // ------------------------------------------------------------ corpo de referência
+  const base = loadBase();
+  const sk = loadSkeleton();
+  const body = buildBody(base, sk, SPECS[id]);
+  const H = hArg ? +hArg : body.lm.H + 0.015; // cabelo acima do couro cabeludo
+  // escala e alinhamento: pés em 0, centro x = 0, tronco alinhado em z com o corpo de referência
+  let mn: V3 = [1e9, 1e9, 1e9], mx: V3 = [-1e9, -1e9, -1e9];
+  for (const p of pos) for (let k = 0; k < 3; k++) (mn[k] = Math.min(mn[k], p[k])), (mx[k] = Math.max(mx[k], p[k]));
+  const sc = H / (mx[1] - mn[1]);
+  for (const p of pos) {
+    p[0] = (p[0] - (mn[0] + mx[0]) / 2) * sc;
+    p[1] = (p[1] - mn[1]) * sc;
+    p[2] *= sc;
+  }
+  const bodyTris: number[] = [];
+  for (const f of base.groups.get('body')!) bodyTris.push(f.v[0], f.v[1], f.v[2], f.v[0], f.v[2], f.v[3]);
+  const used = [...new Set(bodyTris)];
+  const zMean = (pts: Iterable<V3>, y0: number, y1: number) => {
+    let s = 0, c = 0;
+    for (const p of pts) if (p[1] > y0 && p[1] < y1) (s += p[2]), c++;
+    return s / Math.max(1, c);
+  };
+  const mhP = (v: number): V3 => [body.pos[v * 3], body.pos[v * 3 + 1], body.pos[v * 3 + 2]];
+  const lm = body.lm;
+  const dz = zMean(used.map(mhP), lm.waistY, lm.chestY) - zMean(pos, lm.waistY, lm.chestY);
+  for (const p of pos) p[2] += dz;
+
+  // ------------------------------------------------------------ soldagem
+  // A malha exportada vem dividida em centenas de ilhas (uma por ilha UV) cujas bordas não
+  // compartilham vértices e ficam afastadas por ~1 mm. Soldamos por tolerância (vértices de
+  // ilhas vizinhas passam a ter posição e pesos idênticos) e prendemos as junções em T à aresta
+  // vizinha — assim a pele não abre frestas quando o corpo se deforma.
+  const TOL = 0.0035;
+  const par = new Int32Array(nv).map((_, i) => i);
+  const find = (i: number): number => {
+    while (par[i] !== i) i = par[i] = par[par[i]];
+    return i;
+  };
+  {
+    const g = new PointGrid(pos, TOL);
+    for (let i = 0; i < nv; i++)
+      for (const j of g.near(pos[i], 1)) {
+        if (j <= i) continue;
+        const d = sub(pos[i], pos[j]);
+        if (dot(d, d) < TOL * TOL) par[find(j)] = find(i);
+      }
+  }
+  let weld = new Int32Array(nv);
+  const wpos: V3[] = [];
+  const wnrm: V3[] = [];
+  {
+    const rootId = new Map<number, number>();
+    const cnt: number[] = [];
+    for (let i = 0; i < nv; i++) {
+      const r = find(i);
+      let w = rootId.get(r);
+      if (w === undefined) {
+        w = wpos.length;
+        rootId.set(r, w);
+        wpos.push([0, 0, 0]);
+        wnrm.push([0, 0, 0]);
+        cnt.push(0);
+      }
+      weld[i] = w;
+      wpos[w] = add(wpos[w], pos[i]);
+      cnt[w]++;
+    }
+    wpos.forEach((p, w) => (wpos[w] = mul(p, 1 / cnt[w])));
+  }
+  // junções em T: vértice de borda sobre a aresta de borda de outra ilha
+  const tj: { v: number; a: number; c: number; t: number }[] = [];
+  {
+    const eu = new Map<string, number>();
+    for (let t = 0; t < idx.length; t += 3)
+      for (let k = 0; k < 3; k++) {
+        const a = weld[idx[t + k]], b = weld[idx[t + ((k + 1) % 3)]];
+        if (a === b) continue;
+        const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+        eu.set(key, (eu.get(key) ?? 0) + 1);
+      }
+    const bEdges: [number, number][] = [];
+    const bVerts = new Set<number>();
+    for (const [k, c] of eu)
+      if (c === 1) {
+        const [a, b] = k.split('_').map(Number);
+        bEdges.push([a, b]);
+        bVerts.add(a);
+        bVerts.add(b);
+      }
+    const EH = 0.02;
+    const eg = new Map<string, number[]>();
+    bEdges.forEach(([a, b], ei) => {
+      const lo = [0, 1, 2].map((k) => Math.floor((Math.min(wpos[a][k], wpos[b][k]) - TOL) / EH));
+      const hi = [0, 1, 2].map((k) => Math.floor((Math.max(wpos[a][k], wpos[b][k]) + TOL) / EH));
+      for (let x = lo[0]; x <= hi[0]; x++)
+        for (let y = lo[1]; y <= hi[1]; y++)
+          for (let z = lo[2]; z <= hi[2]; z++) {
+            const k = `${x},${y},${z}`;
+            let l = eg.get(k);
+            if (!l) eg.set(k, (l = []));
+            l.push(ei);
+          }
+    });
+    for (const v of bVerts) {
+      const p = wpos[v];
+      let best = -1, bd = TOL * 1.2, bt = 0;
+      for (const ei of eg.get(p.map((c) => Math.floor(c / EH)).join(',')) ?? []) {
+        const [a, b] = bEdges[ei];
+        if (a === v || b === v) continue;
+        const ab = sub(wpos[b], wpos[a]);
+        const L2 = dot(ab, ab);
+        if (L2 < 1e-12) continue;
+        const t = dot(sub(p, wpos[a]), ab) / L2;
+        if (t <= 0.02 || t >= 0.98) continue;
+        const d = len(sub(p, add(wpos[a], mul(ab, t))));
+        if (d < bd) (bd = d), (best = ei), (bt = t);
+      }
+      if (best >= 0) {
+        const [a, c] = bEdges[best];
+        tj.push({ v, a, c, t: bt });
+      }
+    }
+    for (const j of tj) wpos[j.v] = add(mul(wpos[j.a], 1 - j.t), mul(wpos[j.c], j.t));
+    // divide o triângulo dono da aresta em cada junção: as bordas das ilhas passam a coincidir
+    // vértice a vértice (costura real), o que fecha as frestas e permite simplificar os LODs
+    const ek = (a: number, b: number) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+    const tri: number[][] = [];
+    for (let t = 0; t < idx.length; t += 3) tri.push([idx[t], idx[t + 1], idx[t + 2]]);
+    const owner = new Map<string, number>();
+    tri.forEach((tr, ti) => {
+      for (let k = 0; k < 3; k++) {
+        const key = ek(weld[tr[k]], weld[tr[(k + 1) % 3]]);
+        if (eu.get(key) === 1) owner.set(key, ti);
+      }
+    });
+    const byEdge = new Map<string, { v: number; a: number; t: number }[]>();
+    for (const j of tj) {
+      const key = ek(j.a, j.c);
+      let l = byEdge.get(key);
+      if (!l) byEdge.set(key, (l = []));
+      l.push({ v: j.v, a: j.a, t: j.t });
+    }
+    const wl = Array.from(weld);
+    let splits = 0;
+    for (const [key, list] of byEdge) {
+      const ti = owner.get(key);
+      if (ti === undefined) continue;
+      const tr = tri[ti];
+      let k = 0;
+      while (k < 3 && ek(wl[tr[k]], wl[tr[(k + 1) % 3]]) !== key) k++;
+      if (k === 3) continue;
+      const p0 = tr[k], p1 = tr[(k + 1) % 3], o = tr[(k + 2) % 3];
+      const pts = list
+        .map((j) => ({ v: j.v, s: wl[p0] === j.a ? j.t : 1 - j.t }))
+        .sort((x, y) => x.s - y.s)
+        .filter((j, i, arr) => i === 0 || j.s - arr[i - 1].s > 1e-4);
+      const chain = [p0];
+      for (const j of pts) {
+        const ni = pos.length;
+        pos.push([...wpos[j.v]] as V3);
+        nrm.push(norm(add(mul(nrm[p0], 1 - j.s), mul(nrm[p1], j.s))));
+        uv.push([uv[p0][0] * (1 - j.s) + uv[p1][0] * j.s, uv[p0][1] * (1 - j.s) + uv[p1][1] * j.s]);
+        wl.push(j.v);
+        chain.push(ni);
+        splits++;
+      }
+      chain.push(p1);
+      tri[ti] = [chain[0], chain[1], o];
+      for (let c = 1; c < chain.length - 1; c++) tri.push([chain[c], chain[c + 1], o]);
+      const last = tri.length - 1;
+      const kOut = ek(wl[p1], wl[o]);
+      if (owner.get(kOut) === ti) owner.set(kOut, last);
+    }
+    idx.length = 0;
+    for (const tr of tri) idx.push(...tr);
+    nv = pos.length;
+    weld = Int32Array.from(wl);
+    console.log(`soldagem: ${P0.getCount()} -> ${wpos.length} vértices, ${bEdges.length} arestas de borda, ${tj.length} junções em T (${splits} divisões)`);
+  }
+  for (let i = 0; i < nv; i++) pos[i] = [...wpos[weld[i]]] as V3;
+  const nw = wpos.length;
+  for (let t = 0; t < idx.length; t += 3) {
+    const [a, b, c] = [weld[idx[t]], weld[idx[t + 1]], weld[idx[t + 2]]];
+    const fn = cross(sub(wpos[b], wpos[a]), sub(wpos[c], wpos[a]));
+    for (const v of [a, b, c]) wnrm[v] = add(wnrm[v], fn);
+  }
+  for (let i = 0; i < nw; i++) wnrm[i] = norm(wnrm[i]);
+  const adj: Set<number>[] = Array.from({ length: nw }, () => new Set());
+  for (let t = 0; t < idx.length; t += 3) {
+    const v = [weld[idx[t]], weld[idx[t + 1]], weld[idx[t + 2]]];
+    for (let k = 0; k < 3; k++) {
+      adj[v[k]].add(v[(k + 1) % 3]);
+      adj[v[(k + 1) % 3]].add(v[k]);
+    }
+  }
+  for (const j of tj) {
+    for (const o of [j.a, j.c]) {
+      adj[j.v].add(o);
+      adj[o].add(j.v);
+    }
+  }
+  // amostras de superfície (vértices + centróides) para o ajuste
+  const samp: V3[] = [...wpos];
+  const sampN: V3[] = [...wnrm];
+  for (let t = 0; t < idx.length; t += 3) {
+    const [a, b, c] = [weld[idx[t]], weld[idx[t + 1]], weld[idx[t + 2]]];
+    samp.push(mul(add(add(wpos[a], wpos[b]), wpos[c]), 1 / 3));
+    sampN.push(norm(cross(sub(wpos[b], wpos[a]), sub(wpos[c], wpos[a]))));
+  }
+  const sgrid = new PointGrid(samp, 0.03);
+
+  // ------------------------------------------------------------ ICP articulado
+  const bones = body.bones;
+  const nb = bones.length;
+  const bi = body.boneIndex;
+  const M: Xf[] = bones.map(() => ident());
+  const children: number[][] = bones.map(() => []);
+  bones.forEach((b, i) => b.parent && children[bi.get(b.parent)!].push(i));
+  const subtree = (b: number): number[] => [b, ...children[b].flatMap(subtree)];
+  const dom = new Int32Array(base.nVerts).fill(-1);
+  for (const v of used) dom[v] = body.jIdx[v * 4];
+  // normais de repouso do corpo de referência
+  const mhN: V3[] = Array.from({ length: base.nVerts }, () => [0, 0, 0] as V3);
+  for (let t = 0; t < bodyTris.length; t += 3) {
+    const [a, b, c] = [bodyTris[t], bodyTris[t + 1], bodyTris[t + 2]];
+    const fn = cross(sub(mhP(b), mhP(a)), sub(mhP(c), mhP(a)));
+    for (const v of [a, b, c]) mhN[v] = add(mhN[v], fn);
+  }
+  for (const v of used) mhN[v] = norm(mhN[v]);
+  const posed = (v: number): V3 => {
+    let r: V3 = [0, 0, 0];
+    const p = mhP(v);
+    for (let k = 0; k < 4; k++) {
+      const w = body.jW[v * 4 + k];
+      if (w > 0) r = add(r, mul(apply(M[body.jIdx[v * 4 + k]], p), w));
+    }
+    return r;
+  };
+  const posedN = (v: number): V3 => norm(rotV(M[body.jIdx[v * 4]], mhN[v]));
+  const head = (b: number) => apply(M[b], bones[b].head);
+  const applyTo = (b: number, D: Xf) => {
+    for (const s of subtree(b)) M[s] = compose(D, M[s]);
+  };
+  /** correspondências: vértice do corpo (do osso) -> amostra mais próxima com normal compatível */
+  const pairs = (bset: Set<number>, maxD: number) => {
+    const P: V3[] = [], Q: V3[] = [];
+    for (const v of used) {
+      if (!bset.has(dom[v])) continue;
+      const p = posed(v), n = posedN(v);
+      let best = -1, bd = maxD * maxD;
+      for (const i of sgrid.near(p, Math.ceil(maxD / sgrid.h))) {
+        if (dot(sampN[i], n) < 0.25) continue;
+        const d = sub(samp[i], p);
+        const dd = dot(d, d);
+        if (dd < bd) (bd = dd), (best = i);
+      }
+      if (best >= 0) P.push(p), Q.push(samp[best]);
+    }
+    return { P, Q };
+  };
+  const mean = (a: V3[]) => mul(a.reduce((s, p) => add(s, p), [0, 0, 0] as V3), 1 / Math.max(1, a.length));
+  const fitBone = (name: string, extra: string[], child: string | null, maxD: number) => {
+    const b = bi.get(name)!;
+    const bset = new Set([b, ...extra.map((e) => bi.get(e)!)]);
+    const { P, Q } = pairs(bset, maxD);
+    if (P.length < 8) return;
+    const piv = head(b);
+    const cp = mean(P), cq = mean(Q);
+    applyTo(b, rotBetween(sub(cp, piv), sub(cq, piv), piv, 0.25));
+    if (child) {
+      // comprimento do segmento: razão das projeções médias no eixo do osso
+      const c = bi.get(child)!;
+      const ch = head(c);
+      const ax = norm(sub(ch, piv));
+      const { P: P2, Q: Q2 } = pairs(bset, maxD);
+      let sp = 0, sq = 0;
+      for (let i = 0; i < P2.length; i++) (sp += dot(sub(P2[i], piv), ax)), (sq += dot(sub(Q2[i], piv), ax));
+      if (sp > 1e-3) {
+        const s = Math.min(1.15, Math.max(0.87, sq / sp));
+        const L = dot(sub(ch, piv), ax);
+        applyTo(c, { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: mul(ax, (s - 1) * L) });
+      }
+    }
+  };
+  const fingers = (s: string) => ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((f) => [1, 2, 3].map((k) => `${f}${k}${s}`));
+  for (let it = 0; it < 6; it++) {
+    const maxD = it < 2 ? 0.14 : 0.09;
+    for (const s of ['.L', '.R']) {
+      fitBone('thigh' + s, [], 'shin' + s, maxD);
+      fitBone('shin' + s, [], 'foot' + s, maxD);
+      fitBone('foot' + s, ['toes' + s], null, maxD);
+      fitBone('upperarm' + s, [], 'forearm' + s, maxD);
+      fitBone('forearm' + s, [], 'hand' + s, maxD);
+      fitBone('hand' + s, fingers(s), null, maxD);
+    }
+  }
+  // dedos: cada falange ajustada à própria geometria (curvatura da empunhadura sem deformar a mão)
+  for (let it = 0; it < 4; it++)
+    for (const s of ['.L', '.R'])
+      for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) {
+        fitBone(`${f}1${s}`, [], `${f}2${s}`, 0.03);
+        fitBone(`${f}2${s}`, [], `${f}3${s}`, 0.025);
+        fitBone(`${f}3${s}`, [], null, 0.02);
+      }
+  const J: V3[] = bones.map((_, i) => head(i));
+  const gf = GRIP_FIX[id];
+  if (gf) for (const sd of ['L', 'R'] as const) J[bi.get('grip.' + sd)!] = add(J[bi.get('grip.' + sd)!], gf[sd]);
+  const fitLog = ['upperarm.L', 'forearm.L', 'hand.L', 'thigh.L', 'shin.L', 'foot.L'].map((n) => `${n} ${J[bi.get(n)!].map((v) => v.toFixed(3)).join(',')}`);
+  console.log('juntas ajustadas:\n  ' + fitLog.join('\n  '));
+
+  // ------------------------------------------------------------ transferência de pesos
+  const tp: V3[] = used.map(posed);
+  const tpI = new Map(used.map((v, i) => [v, i]));
+  const tris = bodyTris.map((v) => tpI.get(v)!);
+  const triGrid = new Map<string, number[]>();
+  const TH = 0.05;
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = tp[tris[t]], b = tp[tris[t + 1]], c = tp[tris[t + 2]];
+    const lo = [0, 1, 2].map((k) => Math.floor(Math.min(a[k], b[k], c[k]) / TH));
+    const hi = [0, 1, 2].map((k) => Math.floor(Math.max(a[k], b[k], c[k]) / TH));
+    for (let x = lo[0]; x <= hi[0]; x++)
+      for (let y = lo[1]; y <= hi[1]; y++)
+        for (let z = lo[2]; z <= hi[2]; z++) {
+          const k = `${x},${y},${z}`;
+          let l = triGrid.get(k);
+          if (!l) triGrid.set(k, (l = []));
+          l.push(t);
+        }
+  }
+  // segmentos dos ossos posados: evita herdar pesos de um membro vizinho (ex.: mão encostada na coxa)
+  const segA: V3[] = bones.map((_, b) => J[b]);
+  const segB: V3[] = bones.map((b, i) => apply(M[i], b.tail));
+  const segD = (p: V3, b: number) => {
+    const ab = sub(segB[b], segA[b]);
+    const L2 = dot(ab, ab);
+    const t = L2 > 1e-9 ? Math.min(1, Math.max(0, dot(sub(p, segA[b]), ab) / L2)) : 0;
+    return len(sub(p, add(segA[b], mul(ab, t))));
+  };
+  const deforming = bones.map((b, i) => (b.attach ? -1 : i)).filter((i) => i >= 0);
+  const triBone = (t: number) => body.jIdx[used[tris[t]] * 4];
+  const W: Map<number, number>[] = [];
+  const dist = new Float32Array(nw);
+  for (let i = 0; i < nw; i++) {
+    const p = wpos[i], n = wnrm[i];
+    let capMin = 1e9;
+    for (const b of deforming) capMin = Math.min(capMin, segD(p, b));
+    const capCache = new Map<number, number>();
+    let best = -1, bs = 1e9, bb: [number, number, number] = [1, 0, 0], bd = 0;
+    for (let r = 1; r <= 8 && best < 0; r *= 2) {
+      const c = p.map((v) => Math.floor(v / TH));
+      const seen = new Set<number>();
+      for (let x = c[0] - r; x <= c[0] + r; x++)
+        for (let y = c[1] - r; y <= c[1] + r; y++)
+          for (let z = c[2] - r; z <= c[2] + r; z++)
+            for (const t of triGrid.get(`${x},${y},${z}`) ?? []) {
+              if (seen.has(t)) continue;
+              seen.add(t);
+              const a = tp[tris[t]], b = tp[tris[t + 1]], cc = tp[tris[t + 2]];
+              const bc = closestTri(p, a, b, cc);
+              const q = add(add(mul(a, bc[0]), mul(b, bc[1])), mul(cc, bc[2]));
+              const d = len(sub(p, q));
+              const fn = norm(cross(sub(b, a), sub(cc, a)));
+              // penaliza superfícies voltadas para o lado oposto (ex.: a outra perna)
+              const tb = triBone(t);
+              let cd = capCache.get(tb);
+              if (cd === undefined) capCache.set(tb, (cd = segD(p, tb)));
+              const score = d * (1.6 - 0.6 * dot(fn, n)) + 0.8 * Math.max(0, cd - capMin - 0.04);
+              if (score < bs) (bs = score), (best = t), (bb = bc), (bd = d);
+            }
+    }
+    const m = new Map<number, number>();
+    if (best >= 0)
+      for (let k = 0; k < 3; k++) {
+        const v = used[tris[best + k]];
+        for (let j = 0; j < 4; j++) {
+          const w = body.jW[v * 4 + j] * bb[k];
+          if (w > 0) m.set(body.jIdx[v * 4 + j], (m.get(body.jIdx[v * 4 + j]) ?? 0) + w);
+        }
+      }
+    else m.set(0, 1);
+    W.push(m);
+    dist[i] = bd;
+  }
+  const hipYc = J[bi.get('thigh.L')!][1];
+  // posse dos membros: vértices claramente de um braço/perna só herdam ossos daquela cadeia
+  // (+ ossos de ligação), nunca de um membro vizinho encostado (mão na coxa, braço no tronco)
+  const chainOf = (name: string): string => {
+    const b = name.replace(/\.(L|R)$/, '');
+    const s = name.endsWith('.L') ? 'L' : name.endsWith('.R') ? 'R' : '';
+    if (['upperarm', 'forearm', 'hand'].includes(b) || /^(thumb|index|middle|ring|pinky)\d$/.test(b)) return 'arm' + s;
+    if (['thigh', 'shin', 'foot', 'toes'].includes(b)) return 'leg' + s;
+    return 'core';
+  };
+  const chainIdx = bones.map((b) => chainOf(b.name));
+  const allowed: Record<string, Set<string>> = { armL: new Set(['armL', 'core']), armR: new Set(['armR', 'core']), legL: new Set(['legL', 'core']), legR: new Set(['legR', 'core']) };
+  let refiltered = 0;
+  const armOwned = new Uint8Array(nw);
+  for (let i = 0; i < nw; i++) {
+    const p = wpos[i];
+    const best: Record<string, number> = {};
+    for (const b of deforming) {
+      const c = chainIdx[b];
+      best[c] = Math.min(best[c] ?? 1e9, segD(p, b));
+    }
+    const own = Object.entries(best).sort((a, b) => a[1] - b[1]);
+    const [c0, d0] = own[0];
+    if (c0 === 'core' || own[1][1] - d0 < 0.035) continue;
+    const ok = allowed[c0];
+    if (c0.startsWith('arm')) armOwned[i] = 1;
+    const m = new Map<number, number>();
+    let s = 0;
+    for (const [b, w] of W[i])
+      if (ok.has(chainIdx[b]) && (chainIdx[b] !== 'core' || p[1] > hipYc - 0.05 || c0.startsWith('leg'))) (m.set(b, w), (s += w));
+    if (s < 0.999) refiltered++;
+    if (s < 0.2) {
+      let bb = -1, bd = 1e9;
+      for (const b of deforming) if (chainIdx[b] === c0 && segD(p, b) < bd) (bd = segD(p, b)), (bb = b);
+      W[i] = new Map([[bb, 1]]);
+    } else {
+      for (const [b, w] of m) m.set(b, w / s);
+      W[i] = m;
+    }
+  }
+  console.log(`pesos refiltrados por membro: ${refiltered}`);
+  // peças soltas abaixo do quadril (tabardo, saiotes de couro): mistura quadril/coxas por x,
+  // como a saia dos outros personagens, para não rasgar quando as pernas se afastam
+  const hipsI = bi.get('hips')!, thL = bi.get('thigh.L')!, thR = bi.get('thigh.R')!;
+  const hipY = J[thL][1], kneeY = (J[bi.get('shin.L')!][1] + J[bi.get('shin.R')!][1]) / 2;
+  const loose = new Float32Array(nw);
+  for (let i = 0; i < nw; i++) {
+    const p = wpos[i];
+    if (p[1] > hipY + 0.04 || p[1] < kneeY - 0.3 || armOwned[i]) continue;
+    const away = Math.min(1, Math.max(0, (dist[i] - 0.025) / 0.03));
+    const gap = Math.abs(p[0]) < Math.abs(J[thL][0]) * 0.9 && p[1] < hipY - 0.05 ? 1 : 0;
+    const fade = Math.min(1, (hipY + 0.04 - p[1]) / 0.08);
+    loose[i] = Math.max(away, gap * Math.min(1, dist[i] / 0.02)) * fade;
+  }
+  for (let it = 0; it < 4; it++) {
+    const nl = new Float32Array(loose);
+    for (let i = 0; i < nw; i++) {
+      let s = loose[i], c = 1;
+      for (const j of adj[i]) (s += loose[j]), c++;
+      nl[i] = Math.max(loose[i] * 0.5, s / c);
+    }
+    loose.set(nl);
+  }
+  for (let i = 0; i < nw; i++) {
+    if (loose[i] <= 0.01 || armOwned[i]) continue;
+    const p = wpos[i];
+    const f = Math.min(1, Math.max(0, (hipY - p[1]) / Math.max(0.1, hipY - kneeY)));
+    const thighShare = 0.3 + 0.45 * f;
+    const l = Math.min(1, Math.max(0, p[0] / 0.16 * 0.5 + 0.5));
+    const sk = new Map<number, number>([
+      [hipsI, 1 - thighShare],
+      [thL, thighShare * l],
+      [thR, thighShare * (1 - l)],
+    ]);
+    const m = new Map<number, number>();
+    for (const [b, w] of W[i]) m.set(b, w * (1 - loose[i]));
+    for (const [b, w] of sk) m.set(b, (m.get(b) ?? 0) + w * loose[i]);
+    W[i] = m;
+  }
+  // dedos da malha importada são pouco subdivididos e parcialmente unidos: indicador, anelar e
+  // mínimo seguem as falanges do médio (a mão fecha como um conjunto, sem rasgar entre dedos);
+  // o polegar continua independente
+  const fingerMap = new Map<number, number>();
+  for (const sd of ['.L', '.R'])
+    for (const f of ['index', 'ring', 'pinky']) for (let k = 1; k <= 3; k++) fingerMap.set(bi.get(`${f}${k}${sd}`)!, bi.get(`middle${k}${sd}`)!);
+  for (let i = 0; i < nw; i++) {
+    if (![...W[i].keys()].some((b) => fingerMap.has(b))) continue;
+    const m = new Map<number, number>();
+    for (const [b, w] of W[i]) {
+      const t = fingerMap.get(b) ?? b;
+      m.set(t, (m.get(t) ?? 0) + w);
+    }
+    W[i] = m;
+  }
+  // suavização laplaciana (mais forte nas peças soltas)
+  for (let it = 0; it < 6; it++) {
+    const next: Map<number, number>[] = [];
+    for (let i = 0; i < nw; i++) {
+      const lam = it < 2 ? 0.5 : loose[i] > 0.05 ? 0.5 : 0;
+      if (!lam) {
+        next.push(W[i]);
+        continue;
+      }
+      const avg = new Map<number, number>();
+      const ns = [...adj[i]];
+      for (const j of ns) for (const [b, w] of W[j]) avg.set(b, (avg.get(b) ?? 0) + w / ns.length);
+      const m = new Map<number, number>();
+      for (const [b, w] of W[i]) m.set(b, w * (1 - lam));
+      for (const [b, w] of avg) m.set(b, (m.get(b) ?? 0) + w * lam);
+      next.push(m);
+    }
+    W.splice(0, nw, ...next);
+  }
+  // junções em T herdam a interpolação dos pesos da aresta (deformação contínua)
+  for (let pass = 0; pass < 3; pass++)
+    for (const j of tj) {
+      const m = new Map<number, number>();
+      for (const [b, w] of W[j.a]) m.set(b, w * (1 - j.t));
+      for (const [b, w] of W[j.c]) m.set(b, (m.get(b) ?? 0) + w * j.t);
+      W[j.v] = m;
+    }
+  const jIdx = new Uint16Array(nv * 4), jW = new Float32Array(nv * 4);
+  const wj = new Uint16Array(nw * 4), ww = new Float32Array(nw * 4);
+  for (let i = 0; i < nw; i++) {
+    const top = [...W[i].entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const s = top.reduce((a, [, w]) => a + w, 0) || 1;
+    top.forEach(([b, w], k) => ((wj[i * 4 + k] = b), (ww[i * 4 + k] = w / s)));
+  }
+  for (let i = 0; i < nv; i++)
+    for (let k = 0; k < 4; k++) {
+      jIdx[i * 4 + k] = wj[weld[i] * 4 + k];
+      jW[i * 4 + k] = ww[weld[i] * 4 + k];
+    }
+
+  // ------------------------------------------------------------ texturas (frestas entre ilhas UV)
+  const mat = prim.getMaterial()!;
+  const texOut = async (img: Uint8Array | null, name: string, size: number, opts: { flipG?: boolean; q: number }) => {
+    if (!img) throw new Error('textura ausente: ' + name);
+    const { data, info } = await sharp(img).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const w = info.width, h = info.height;
+    // máscara de cobertura: rasteriza os triângulos no espaço UV
+    const cov = new Uint8Array(w * h);
+    for (let t = 0; t < idx.length; t += 3) {
+      const q = [0, 1, 2].map((k) => [uv[idx[t + k]][0] * w - 0.5, uv[idx[t + k]][1] * h - 0.5]);
+      const x0 = Math.max(0, Math.floor(Math.min(q[0][0], q[1][0], q[2][0])) - 1), x1 = Math.min(w - 1, Math.ceil(Math.max(q[0][0], q[1][0], q[2][0])) + 1);
+      const y0 = Math.max(0, Math.floor(Math.min(q[0][1], q[1][1], q[2][1])) - 1), y1 = Math.min(h - 1, Math.ceil(Math.max(q[0][1], q[1][1], q[2][1])) + 1);
+      const ar = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
+      if (Math.abs(ar) < 1e-12) continue;
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const e = (ax: number, ay: number, bx: number, by: number) => ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / ar;
+          const w0 = e(q[1][0], q[1][1], q[2][0], q[2][1]), w1 = e(q[2][0], q[2][1], q[0][0], q[0][1]), w2 = e(q[0][0], q[0][1], q[1][0], q[1][1]);
+          if (w0 >= -0.02 && w1 >= -0.02 && w2 >= -0.02) cov[y * w + x] = 1;
+        }
+    }
+    // dilatação: preenche os texels fora das ilhas com a média dos vizinhos cobertos
+    for (let pass = 0; pass < 12; pass++) {
+      const nc = cov.slice();
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (cov[i]) continue;
+          let r = 0, g = 0, b = 0, c = 0;
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const xx = x + dx, yy = y + dy;
+              if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+              const j = yy * w + xx;
+              if (!cov[j]) continue;
+              r += data[j * 3];
+              g += data[j * 3 + 1];
+              b += data[j * 3 + 2];
+              c++;
+            }
+          if (c) {
+            data[i * 3] = r / c;
+            data[i * 3 + 1] = g / c;
+            data[i * 3 + 2] = b / c;
+            nc[i] = 1;
+          }
+        }
+      cov.set(nc);
+    }
+    if (opts.flipG) for (let i = 0; i < w * h; i++) data[i * 3 + 1] = 255 - data[i * 3 + 1];
+    await sharp(data, { raw: { width: w, height: h, channels: 3 } })
+      .resize(size, size, { kernel: 'lanczos3' })
+      .webp({ quality: opts.q, smartSubsample: true })
+      .toFile(join(OUT, `${id}_${name}.webp`));
+  };
+  await texOut(mat.getBaseColorTexture()?.getImage() ?? null, 'albedo', 2048, { q: 88 });
+  // ORM do jogo: R = classe de tintura (255 = sem tintura), G = rugosidade, B = metal (igual ao glTF)
+  await texOut(mat.getMetallicRoughnessTexture()?.getImage() ?? null, 'orm', 1024, { q: 92 });
+  await texOut(mat.getNormalTexture()?.getImage() ?? null, 'normal', 2048, { q: 90 });
+
+  // ------------------------------------------------------------ LODs
+  await MeshoptSimplifier.ready;
+  const posF = new Float32Array(pos.flat());
+  const baseIdx = new Uint32Array(idx);
+  const lods: Uint32Array[] = [baseIdx];
+  for (const target of [11000, 3600]) {
+    const [ix] = MeshoptSimplifier.simplify(baseIdx, posF, 3, Math.min(baseIdx.length, target * 3), 0.05, []);
+    lods.push(ix);
+  }
+
+  // ------------------------------------------------------------ glTF
+  const doc = new Document();
+  const buf = doc.createBuffer();
+  const acc = (arr: ArrayLike<number>, type: 'VEC2' | 'VEC3' | 'VEC4' | 'SCALAR' | 'MAT4', Ctor: typeof Float32Array | typeof Uint16Array | typeof Uint32Array) =>
+    doc.createAccessor().setType(type).setArray(new Ctor(arr as number[]) as Float32Array).setBuffer(buf);
+  const aPos = acc(posF, 'VEC3', Float32Array);
+  const aNrm = acc(nrm.flat(), 'VEC3', Float32Array);
+  const aUv = acc(uv.flat(), 'VEC2', Float32Array);
+  const aJ = acc(jIdx, 'VEC4', Uint16Array);
+  const aW = acc(jW, 'VEC4', Float32Array);
+  const gmat = doc.createMaterial('body');
+  const nodes: GNode[] = bones.map((b) => doc.createNode(b.name.replace('.', '_')));
+  bones.forEach((b, i) => {
+    const ph = b.parent ? J[bi.get(b.parent)!] : [0, 0, 0];
+    nodes[i].setTranslation([J[i][0] - ph[0], J[i][1] - ph[1], J[i][2] - ph[2]]);
+    if (b.parent) nodes[bi.get(b.parent)!].addChild(nodes[i]);
+  });
+  const ibm: number[] = [];
+  for (let i = 0; i < nb; i++) ibm.push(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -J[i][0], -J[i][1], -J[i][2], 1);
+  const skin = doc.createSkin('skin').setInverseBindMatrices(acc(ibm, 'MAT4', Float32Array));
+  nodes.forEach((nd) => skin.addJoint(nd));
+  skin.setSkeleton(nodes[0]);
+  const root = doc.createNode(id);
+  root.addChild(nodes[0]);
+  lods.forEach((ix, l) => {
+    const p = doc
+      .createPrimitive()
+      .setAttribute('POSITION', aPos)
+      .setAttribute('NORMAL', aNrm)
+      .setAttribute('TEXCOORD_0', aUv)
+      .setAttribute('JOINTS_0', aJ)
+      .setAttribute('WEIGHTS_0', aW)
+      .setIndices(acc(ix, 'SCALAR', Uint32Array))
+      .setMaterial(gmat);
+    const m = doc.createMesh(`LOD${l}`).addPrimitive(p);
+    root.addChild(doc.createNode(`LOD${l}`).setMesh(m).setSkin(skin));
+  });
+  doc.createScene(id).addChild(root);
+  await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14, quantizeWeight: 8 }));
+  const jd = await io.writeJSON(doc);
+  for (const b of jd.json.buffers ?? []) {
+    if (!b.uri) continue;
+    b.uri = 'data:application/octet-stream;base64,' + Buffer.from(jd.resources[b.uri]).toString('base64');
+  }
+  writeFileSync(join(OUT, `${id}.gltf.json`), JSON.stringify(jd.json));
+  console.log(`${id}: ${nv} vértices (${nw} soldados), tris LOD ${lods.map((l) => l.length / 3).join('/')} — altura ${H.toFixed(2)} m (${Date.now() - t0} ms)`);
+}
+
+main();

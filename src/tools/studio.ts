@@ -362,4 +362,4 @@ renderer.setAnimationLoop(() => {
 });
 
 const start = new URLSearchParams(location.search).get('v') as CharacterVariant | null;
-load(start ?? 'kael').then(() => ((window as unknown as { __ready: boolean }).__ready = true));
+load(start ?? 'kael').then(() => Object.assign(window as unknown as Record<string, unknown>, { __ready: true, __studio: { camera, controls, get av() { return av; } } }));

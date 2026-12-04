@@ -311,7 +311,285 @@ function axeHead(): THREE.BufferGeometry {
 
 /** Cria a malha de um equipamento. Cabos ao longo de +Y, origem na mão principal. */
 export function createTool(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
+  // a espada de Kael (herói, vista de perto) tem materiais e texturas próprios, fora do atlas
+  if (kind === 'kaelSword') return createKaelSword(m);
   return consolidate(createToolParts(kind, m), m);
+}
+
+// ---------------------------------------------------------------- Espada Ancestral de Kael
+let kaelMats: { blade: THREE.MeshStandardMaterial; hilt: THREE.MeshStandardMaterial; grip: THREE.MeshStandardMaterial } | null = null;
+let kaelGeo: { blade: THREE.BufferGeometry; hilt: THREE.BufferGeometry; grip: THREE.BufferGeometry } | null = null;
+
+/** Texturas pintadas da espada: aço polido com fio afiado, sulco central e o raio gravado/incrustado em prata. */
+function kaelSwordMaterials() {
+  if (kaelMats) return kaelMats;
+  const W = 128, H = 1024;
+  let sd = 4242;
+  const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  // u = através da lâmina (0..1, fio a fio), v = ao longo (0 = guarda, 1 = ponta; canvas invertido)
+  const mkCanvas = () => {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    return c;
+  };
+  const cc = mkCanvas(), oc = mkCanvas();
+  const cx = cc.getContext('2d')!, ox = oc.getContext('2d')!;
+  // base: aço claro levemente azulado, mais claro no bisel do fio
+  const g = cx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0, '#d9dde2');
+  g.addColorStop(0.14, '#c3c7cc');
+  g.addColorStop(0.42, '#a9adb3');
+  g.addColorStop(0.5, '#8d9198');
+  g.addColorStop(0.58, '#a9adb3');
+  g.addColorStop(0.86, '#c3c7cc');
+  g.addColorStop(1, '#d9dde2');
+  cx.fillStyle = g;
+  cx.fillRect(0, 0, W, H);
+  ox.fillStyle = 'rgb(255,82,235)';
+  ox.fillRect(0, 0, W, H);
+  ox.fillStyle = 'rgb(255,52,245)'; // fio polido
+  ox.fillRect(0, 0, W * 0.13, H);
+  ox.fillRect(W * 0.87, 0, W * 0.13, H);
+  // escovado longitudinal e pequenas marcas de uso
+  for (let i = 0; i < 520; i++) {
+    const x = r() * W, y = r() * H, l = 20 + r() * 160;
+    cx.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '40,44,50'},${0.04 + r() * 0.06})`;
+    cx.lineWidth = 0.6;
+    cx.beginPath();
+    cx.moveTo(x, y);
+    cx.lineTo(x + (r() - 0.5) * 2, y + l);
+    cx.stroke();
+  }
+  // gravura: raio em zigue-zague ao longo do sulco (sulco escuro + incrustação de prata)
+  const vy = (v: number) => (1 - v) * H;
+  const pts: [number, number][] = [];
+  let v = 0.05;
+  let side = 1;
+  while (v < 0.7) {
+    pts.push([W * (0.5 + side * 0.045), vy(v)]);
+    v += 0.028 + r() * 0.022;
+    side = -side;
+  }
+  const stroke = (w: number, c: string) => {
+    cx.strokeStyle = c;
+    cx.lineWidth = w;
+    cx.lineJoin = 'miter';
+    cx.beginPath();
+    pts.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y)));
+    cx.stroke();
+  };
+  stroke(7, '#2a2e35');
+  stroke(3.2, '#eef3f8');
+  ox.strokeStyle = 'rgb(255,40,250)';
+  ox.lineWidth = 3.2;
+  ox.beginPath();
+  pts.forEach(([x, y], i) => (i ? ox.lineTo(x, y) : ox.moveTo(x, y)));
+  ox.stroke();
+  // runas junto à guarda (losangos e traços de prata)
+  for (let k = 0; k < 3; k++) {
+    const y = vy(0.73 + k * 0.035);
+    cx.fillStyle = '#2a2e35';
+    cx.beginPath();
+    cx.moveTo(W / 2, y - 12);
+    cx.lineTo(W / 2 + 8, y);
+    cx.lineTo(W / 2, y + 12);
+    cx.lineTo(W / 2 - 8, y);
+    cx.closePath();
+    cx.fill();
+    cx.fillStyle = '#e6ecf2';
+    cx.beginPath();
+    cx.moveTo(W / 2, y - 7);
+    cx.lineTo(W / 2 + 4, y);
+    cx.lineTo(W / 2, y + 7);
+    cx.lineTo(W / 2 - 4, y);
+    cx.closePath();
+    cx.fill();
+  }
+  const tex = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  const mk = (o: THREE.MeshStandardMaterialParameters) => patchMaterial(new THREE.MeshStandardMaterial(o), {}) as THREE.MeshStandardMaterial;
+  const bc = tex(cc, true), bo = tex(oc, false);
+  const blade = mk({ map: bc, roughnessMap: bo, metalnessMap: bo, roughness: 1, metalness: 1 });
+  // empunhadura: tiras de couro escuro em espiral com fio de prata entre elas
+  const gc = document.createElement('canvas');
+  gc.width = gc.height = 256;
+  const gx = gc.getContext('2d')!;
+  gx.fillStyle = '#3b281b';
+  gx.fillRect(0, 0, 256, 256);
+  for (let i = -8; i < 16; i++) {
+    const y0 = i * 32;
+    const lg = gx.createLinearGradient(0, y0, 0, y0 + 30);
+    lg.addColorStop(0, '#24170f');
+    lg.addColorStop(0.5, '#5a3c27');
+    lg.addColorStop(1, '#24170f');
+    gx.fillStyle = lg;
+    gx.beginPath();
+    gx.moveTo(0, y0);
+    gx.lineTo(256, y0 + 128);
+    gx.lineTo(256, y0 + 156);
+    gx.lineTo(0, y0 + 28);
+    gx.closePath();
+    gx.fill();
+    gx.strokeStyle = '#c9ced6';
+    gx.lineWidth = 2.5;
+    gx.beginPath();
+    gx.moveTo(0, y0 + 29.5);
+    gx.lineTo(256, y0 + 157.5);
+    gx.stroke();
+  }
+  const gt = tex(gc, true);
+  gt.wrapS = gt.wrapT = THREE.RepeatWrapping;
+  const grip = mk({ map: gt, roughness: 0.62, metalness: 0.05 });
+  // guarda e pomo: aço escurecido com detalhes de prata (cor por vértice)
+  const hilt = mk({ color: 0xffffff, vertexColors: true, roughness: 0.34, metalness: 0.88, map: m_metalNoise() });
+  kaelMats = { blade, hilt, grip };
+  return kaelMats;
+}
+
+/** ruído leve de metal (reaproveitado na guarda/pomo) */
+function m_metalNoise() {
+  return canvasTex(64, (ctx, s) => {
+    ctx.fillStyle = '#bfbfbf';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 200; i++) {
+      ctx.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '30,30,30'},${rnd() * 0.12})`;
+      ctx.fillRect(rnd() * s, rnd() * s, 1 + rnd() * 3, 1 + rnd() * 2);
+    }
+  });
+}
+
+function kaelSwordGeometry() {
+  if (kaelGeo) return kaelGeo;
+  // lâmina: seção em losango com bisel e sulco em V, afinando até a ponta (facetas nítidas)
+  const y0 = 0.085, y1 = 1.0, RINGS = 64;
+  const ring = (v: number): [number, number][] => {
+    const tip = THREE.MathUtils.smoothstep(v, 0.78, 1);
+    const w = (0.0275 - 0.006 * Math.min(1, v / 0.8)) * Math.sqrt(Math.max(0, 1 - tip * tip * 0.995)) * (1 - 0.02 * tip);
+    const t = 0.0046 * (1 - 0.35 * v) * (1 - 0.85 * tip);
+    const fd = 0.0021 * (1 - THREE.MathUtils.smoothstep(v, 0.58, 0.8));
+    const fw = w * 0.24;
+    return [[w, 0], [w * 0.62, t], [fw, t], [0, t - fd], [-fw, t], [-w * 0.62, t], [-w, 0], [-w * 0.62, -t], [-fw, -t], [0, -t + fd], [fw, -t], [w * 0.62, -t]];
+  };
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const rings = Array.from({ length: RINGS + 1 }, (_, i) => ring(i / RINGS));
+  for (let k = 0; k < 12; k++) {
+    const k2 = (k + 1) % 12;
+    const base = pos.length / 3;
+    for (let i = 0; i <= RINGS; i++) {
+      const v = i / RINGS, y = y0 + (y1 - y0) * v;
+      const w = Math.max(1e-5, Math.abs(rings[i][0][0]));
+      for (const kk of [k, k2]) {
+        const [x, z] = rings[i][kk];
+        pos.push(x, y, z);
+        uv.push(THREE.MathUtils.clamp(0.5 - x / (2 * w), 0, 1), v);
+      }
+    }
+    for (let i = 0; i < RINGS; i++) {
+      const a = base + i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const blade = new THREE.BufferGeometry();
+  blade.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  blade.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  blade.setIndex(idx);
+  blade.computeVertexNormals();
+  // a ordem dos pontos dá normais para dentro em metade das faixas: corrige pelo sinal radial
+  {
+    const n = blade.getAttribute('normal') as THREE.BufferAttribute;
+    const p = blade.getAttribute('position') as THREE.BufferAttribute;
+    let flip = 0;
+    for (let i = 0; i < n.count; i++) flip += n.getX(i) * p.getX(i) + n.getZ(i) * p.getZ(i);
+    if (flip < 0) {
+      for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+      blade.setIndex(idx);
+      blade.computeVertexNormals();
+    }
+  }
+  // guarda: barra curva de seção oitavada com as pontas voltadas à lâmina, terminais e
+  // escudete central em losango; pomo em roda com anel de prata e botão
+  const dark = new THREE.Color(0x5d6068), silver = new THREE.Color(0xe4e8ee);
+  const paint = (geo: THREE.BufferGeometry, c: THREE.Color) => {
+    const n = geo.getAttribute('position').count;
+    const a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) geo.deleteAttribute(k);
+    return geo.index ? geo.toNonIndexed() : geo;
+  };
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.118, 0.092, 0),
+    new THREE.Vector3(-0.08, 0.072, 0),
+    new THREE.Vector3(0, 0.064, 0),
+    new THREE.Vector3(0.08, 0.072, 0),
+    new THREE.Vector3(0.118, 0.092, 0),
+  ]);
+  const bar = new THREE.TubeGeometry(curve, 40, 0.0095, 8, false);
+  // achata a barra na direção da lâmina (seção retangular arredondada)
+  {
+    const p = bar.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * 1.35);
+    bar.computeVertexNormals();
+  }
+  const ends = [1, -1].map((sx) => new THREE.SphereGeometry(0.0135, 12, 8).scale(1, 1.25, 1.1).translate(sx * 0.12, 0.095, 0));
+  const shield = new THREE.OctahedronGeometry(1, 1).scale(0.03, 0.04, 0.017).translate(0, 0.07, 0);
+  const shieldInlay = [1, -1].map((sz) => new THREE.OctahedronGeometry(1, 0).scale(0.012, 0.022, 0.004).translate(0, 0.07, sz * 0.015));
+  const langet = new THREE.BoxGeometry(0.03, 0.026, 0.014).translate(0, 0.094, 0);
+  const pommel = new THREE.LatheGeometry(
+    [[0.001, -0.013], [0.024, -0.013], [0.032, -0.008], [0.034, 0], [0.032, 0.008], [0.024, 0.013], [0.001, 0.013]].map(([x, y]) => new THREE.Vector2(x, y)),
+    24,
+  ).rotateX(Math.PI / 2).translate(0, -0.098, 0);
+  const pommelRing = [1, -1].map((sz) => new THREE.TorusGeometry(0.02, 0.0028, 6, 24).translate(0, -0.098, sz * 0.0128));
+  const pommelGem = [1, -1].map((sz) => new THREE.SphereGeometry(0.0085, 10, 6).scale(1, 1, 0.5).translate(0, -0.098, sz * 0.012));
+  const ferrule = new THREE.CylinderGeometry(0.018, 0.0165, 0.012, 14).translate(0, -0.08, 0);
+  const collar = new THREE.CylinderGeometry(0.0175, 0.019, 0.01, 14).translate(0, 0.057, 0);
+  const button = new THREE.ConeGeometry(0.008, 0.014, 10).rotateX(Math.PI).translate(0, -0.118, 0);
+  const hilt = mergeGeometries([
+    paint(bar, dark),
+    ...ends.map((e) => paint(e, silver)),
+    paint(shield, dark),
+    ...shieldInlay.map((e) => paint(e, silver)),
+    paint(langet, dark),
+    paint(pommel, dark),
+    ...pommelRing.map((e) => paint(e, silver)),
+    ...pommelGem.map((e) => paint(e, silver)),
+    paint(ferrule, silver),
+    paint(collar, silver),
+    paint(button, dark),
+  ])!;
+  // empunhadura: leve abaulado no meio
+  const prof: THREE.Vector2[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    prof.push(new THREE.Vector2(0.0148 + 0.0022 * Math.sin(t * Math.PI), -0.075 + t * 0.128));
+  }
+  const grip = new THREE.LatheGeometry(prof, 16);
+  const guv = grip.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < guv.count; i++) guv.setXY(i, guv.getX(i), guv.getY(i) * 2.2);
+  kaelGeo = { blade, hilt, grip };
+  return kaelGeo;
+}
+
+function createKaelSword(_m: EquipmentMaterials): THREE.Group {
+  const mats = kaelSwordMaterials();
+  const geo = kaelSwordGeometry();
+  const g = new THREE.Group();
+  for (const [ge, ma] of [
+    [geo.blade, mats.blade],
+    [geo.hilt, mats.hilt],
+    [geo.grip, mats.grip],
+  ] as [THREE.BufferGeometry, THREE.Material][]) {
+    const mesh = new THREE.Mesh(ge, ma);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+  return g;
 }
 
 function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
@@ -599,35 +877,6 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       const pgem = new THREE.OctahedronGeometry(0.016, 0).translate(0, -0.075, 0.022);
       return group([[blade, m.steel], ...ins, [guard, m.silver], ...guardEnds.map((g) => [g, m.silver] as [THREE.BufferGeometry, THREE.Material]), [gem, m.aeralite], [gem2, m.aeralite], [grip, m.leather], [pommel, m.silver], [pgem, m.aeralite]]);
     }
-    case 'kaelSword': {
-      // espada ancestral de Kael: lâmina longa de aço com sulco central, inscrição em zigue-zague de
-      // prata (o raio) correndo pelo sulco nos dois lados, guarda de ferro escuro com pontas de prata
-      // levemente voltadas à lâmina, empunhadura de couro com fio de prata e pomo em disco gravado
-      const blade = new THREE.BoxGeometry(0.054, 0.92, 0.0085, 1, 12, 1);
-      const p = blade.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i);
-        const k = THREE.MathUtils.smoothstep(y, 0.28, 0.46);
-        // perfil afunilado (bisel) com ponta aguda
-        p.setX(i, p.getX(i) * (1 - k * 0.94) * (1 - 0.18 * (y + 0.46)));
-      }
-      blade.computeVertexNormals();
-      blade.translate(0, 0.08 + 0.46, 0);
-      const fuller = new THREE.BoxGeometry(0.011, 0.66, 0.0095).translate(0, 0.44, 0);
-      const ins: [THREE.BufferGeometry, THREE.Material][] = [];
-      for (let i = 0; i < 12; i++) {
-        const y = 0.15 + i * 0.05;
-        for (const z of [0.0049, -0.0049]) ins.push([new THREE.BoxGeometry(0.0045, 0.03, 0.0012).rotateZ((i % 2 ? 1 : -1) * 0.62).translate((i % 2 ? 1 : -1) * 0.004, y, z), m.silver]);
-      }
-      const guard = new THREE.BoxGeometry(0.21, 0.022, 0.032).translate(0, 0.066, 0);
-      const tips = [1, -1].map((sx) => new THREE.ConeGeometry(0.012, 0.045, 6).rotateZ(-sx * 1.1).translate(sx * 0.115, 0.078, 0));
-      const collar = new THREE.BoxGeometry(0.06, 0.03, 0.036).translate(0, 0.09, 0);
-      const grip = cyl(0.0145, 0.016, 0.15, 8, -0.005);
-      const wire = [0, 1, 2, 3, 4].map((i) => new THREE.TorusGeometry(0.0158, 0.0022, 3, 10).rotateX(Math.PI / 2).translate(0, -0.06 + i * 0.03, 0));
-      const pommel = new THREE.CylinderGeometry(0.034, 0.034, 0.02, 14).rotateX(Math.PI / 2).translate(0, -0.09, 0);
-      const pommelInlay = [1, -1].map((sz) => new THREE.CircleGeometry(0.021, 12).translate(0, -0.09, sz * 0.0105).rotateY(sz > 0 ? 0 : Math.PI));
-      return group([[blade, m.steel], [fuller, m.iron], ...ins, [guard, m.iron], ...tips.map((g) => [g, m.silver] as [THREE.BufferGeometry, THREE.Material]), [collar, m.silver], [grip, m.leather], ...wire.map((g) => [g, m.silver] as [THREE.BufferGeometry, THREE.Material]), [pommel, m.iron], ...pommelInlay.map((g) => [g, m.silver] as [THREE.BufferGeometry, THREE.Material])]);
-    }
     case 'windShield': {
       // Escudo dos Ventos: heráldica do reino, orla e faixas de prata, umbo com cristal de Aeralita
       const sh = new THREE.Shape();
@@ -660,6 +909,8 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       const s = cyl(0.022, 0.016, 0.82, 8, -0.41).scale(1, 1, 0.5);
       return group([[s, m.leather]]);
     }
+    case 'kaelSword':
+      return createKaelSword(m);
   }
 }
 
