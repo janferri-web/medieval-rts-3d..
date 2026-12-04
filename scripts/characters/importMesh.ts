@@ -30,6 +30,7 @@ const OUT = join(process.cwd(), 'public', 'characters');
 const SPECS: Record<string, BodySpec> = {
   kael: { female: false, muscle: 0.82, thin: 0.12, height: 0.26, asian: 0.0, african: 0 },
   lanceiro: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
+  espadachim: { female: false, muscle: 0.65, thin: 0.18, height: 0.08, asian: 0.0, african: 0 },
 };
 /**
  * Correção do ponto de empunhadura (m, referencial da mão), medida no estúdio: centróide da mão
@@ -39,6 +40,7 @@ const SPECS: Record<string, BodySpec> = {
 const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {
   // empunhadura medida no punho fechado (centróide dedos+palma+polegar menos grip, 70%)
   lanceiro: { R: [0.0184 * 0.7, 0.0292 * 0.7, -0.0095 * 0.7], L: [-0.0209 * 0.7, 0.0399 * 0.7, -0.005 * 0.7] },
+  espadachim: { R: [0.0191 * 0.7, 0.027 * 0.7, -0.0059 * 0.7], L: [-0.0223 * 0.7, 0.0242 * 0.7, -0.0024 * 0.7] },
 };
 
 // ---------------------------------------------------------------- álgebra mínima
@@ -173,7 +175,7 @@ async function main() {
   const sk = loadSkeleton();
   const body = buildBody(base, sk, SPECS[id]);
   // o topo da malha fica acima do couro cabeludo: cabelo (Kael) ou elmo (lanceiro)
-  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06 };
+  const TOP: Record<string, number> = { kael: 0.015, lanceiro: 0.06, espadachim: 0.07 };
   const H = hArg ? +hArg : body.lm.H + (TOP[id] ?? 0.02);
   // escala e alinhamento: pés em 0, centro x = 0, tronco alinhado em z com o corpo de referência
   let mn: V3 = [1e9, 1e9, 1e9], mx: V3 = [-1e9, -1e9, -1e9];

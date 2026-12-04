@@ -293,6 +293,59 @@ function consolidate(g: THREE.Group, m: EquipmentMaterials): THREE.Group {
 
 const cyl = (r0: number, r1: number, h: number, seg = 8, y = h / 2) => new THREE.CylinderGeometry(r1, r0, h, seg).translate(0, y, 0);
 
+/** lâmina de espada: seção lenticular com bisel e sulco central (até ~2/3), estreitando até a ponta */
+function swordBlade(y0: number, len: number, w: number, t: number): THREE.BufferGeometry {
+  const R = 40;
+  // seção (meia-largura 1, meia-espessura 1): fio, bisel, borda do sulco, fundo do sulco
+  const sec = (fuller: number): [number, number][] => {
+    const half: [number, number][] = [[1, 0], [0.72, 0.62], [0.3, 0.95], [0, 0.95 - 0.45 * fuller]];
+    const top = [...half, ...half.slice(0, 3).reverse().map(([x, z]) => [-x, z] as [number, number])];
+    return [...top, ...top.slice(1, -1).reverse().map(([x, z]) => [x, -z] as [number, number])];
+  };
+  const ring = (i: number): THREE.Vector3[] => {
+    const u = i / R;
+    const ww = w * (u < 0.82 ? 1 - 0.38 * u : (1 - 0.38 * 0.82) * Math.max(0.02, Math.cos(((u - 0.82) / 0.18) * Math.PI * 0.5)));
+    const tt = t * (1 - 0.45 * u);
+    const fuller = u < 0.62 ? 1 : Math.max(0, 1 - (u - 0.62) / 0.1);
+    return sec(fuller).map(([x, z]) => new THREE.Vector3(x * ww, y0 + len * u, z * tt));
+  };
+  const pts: number[] = [];
+  const push = (...v: THREE.Vector3[]) => v.forEach((p) => pts.push(p.x, p.y, p.z));
+  let n = 0;
+  for (let i = 0; i < R; i++) {
+    const a = ring(i), b = ring(i + 1);
+    n = a.length;
+    for (let k = 0; k < n; k++) {
+      const k2 = (k + 1) % n;
+      push(a[k], b[k], b[k2], a[k], b[k2], a[k2]);
+    }
+  }
+  const tip = new THREE.Vector3(0, y0 + len + 0.006, 0), last = ring(R);
+  for (let k = 0; k < n; k++) push(last[k], tip, last[(k + 1) % n]);
+  // base fechada junto à guarda
+  const first = ring(0), c0 = new THREE.Vector3(0, y0, 0);
+  for (let k = 0; k < n; k++) push(first[(k + 1) % n], c0, first[k]);
+  return facetGeometry(pts, y0, len, w);
+}
+
+/** triângulos soltos → geometria com normais por face voltadas para fora do eixo Y e UV métrica */
+function facetGeometry(pts: number[], y0: number, len: number, w: number): THREE.BufferGeometry {
+  for (let i = 0; i < pts.length; i += 9) {
+    const ax = pts[i], ay = pts[i + 1], az = pts[i + 2];
+    const e1 = [pts[i + 3] - ax, pts[i + 4] - ay, pts[i + 5] - az], e2 = [pts[i + 6] - ax, pts[i + 7] - ay, pts[i + 8] - az];
+    const nx = e1[1] * e2[2] - e1[2] * e2[1], nz = e1[0] * e2[1] - e1[1] * e2[0];
+    const cx = (ax + pts[i + 3] + pts[i + 6]) / 3, cz = (az + pts[i + 5] + pts[i + 8]) / 3;
+    if (nx * cx + nz * cz < 0) for (let c = 0; c < 3; c++) [pts[i + 3 + c], pts[i + 6 + c]] = [pts[i + 6 + c], pts[i + 3 + c]];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const uvs: number[] = [];
+  for (let i = 0; i < pts.length; i += 3) uvs.push(0.5 + (pts[i] / (2 * w)) * 0.4 + pts[i + 2] * 4, (pts[i + 1] - y0) / len);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** lâmina de lança em folha: seção losangular (fios + nervura central), facetas nítidas */
 function leafBlade(y0: number, len: number, w: number, t: number): THREE.BufferGeometry {
   const R = 28;
@@ -698,20 +751,35 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       return g;
     }
     case 'sword': {
-      // lâmina ao longo de +Y a partir da guarda
-      const blade = new THREE.BoxGeometry(0.045, 0.82, 0.008, 1, 8, 1);
-      const p = blade.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i);
-        const k = THREE.MathUtils.smoothstep(y, 0.25, 0.41);
-        p.setX(i, p.getX(i) * (1 - k * 0.95));
+      // espada de armas: lâmina lenticular com sulco (fuller) até 2/3, ponta afilada; guarda arqueada
+      // de ponta afinada, empunhadura de couro com cordões, pomo em roda com botão
+      const blade = swordBlade(0.075, 0.82, 0.026, 0.0055);
+      const guard = new THREE.BoxGeometry(0.2, 0.02, 0.024, 16, 1, 1);
+      {
+        const p = guard.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), a = Math.abs(x) / 0.1;
+          const k = 1 - 0.38 * a * a;
+          p.setXYZ(i, x, p.getY(i) * k + 0.014 * a * a, p.getZ(i) * k);
+        }
+        guard.computeVertexNormals();
+        guard.translate(0, 0.064, 0);
       }
-      blade.computeVertexNormals();
-      blade.translate(0, 0.08 + 0.41, 0);
-      const guard = new THREE.BoxGeometry(0.2, 0.025, 0.03).translate(0, 0.065, 0);
-      const grip = cyl(0.014, 0.014, 0.12, 8, 0);
-      const pommel = new THREE.SphereGeometry(0.026, 10, 8).translate(0, -0.075, 0);
-      return group([[blade, m.steel], [guard, m.iron], [grip, m.leather], [pommel, m.iron]]);
+      const block = new THREE.BoxGeometry(0.036, 0.03, 0.03).translate(0, 0.062, 0);
+      const grip = new THREE.LatheGeometry(
+        [0, 0.12, 0.24, 0.36, 0.5, 0.64, 0.76, 0.88, 1].map((t) => new THREE.Vector2(0.0125 + 0.0025 * Math.sin(t * Math.PI), -0.07 + t * 0.12)),
+        12,
+      );
+      const cords = mergeGeometries([0.2, 0.5, 0.8].map((t) => new THREE.TorusGeometry(0.0145 + 0.002 * Math.sin(t * Math.PI), 0.0022, 5, 14).rotateX(Math.PI / 2).translate(0, -0.07 + t * 0.12, 0)))!;
+      const ferrule = mergeGeometries([cyl(0.0165, 0.0165, 0.012, 14, 0.044), cyl(0.0155, 0.0155, 0.01, 14, -0.073)])!;
+      const pommel = mergeGeometries([
+        new THREE.CylinderGeometry(0.03, 0.03, 0.018, 20).rotateX(Math.PI / 2).translate(0, -0.1, 0),
+        new THREE.CylinderGeometry(0.024, 0.024, 0.026, 20).rotateX(Math.PI / 2).translate(0, -0.1, 0),
+        new THREE.SphereGeometry(0.009, 10, 6).scale(1, 1, 0.8).translate(0, -0.1, 0.012),
+        new THREE.SphereGeometry(0.009, 10, 6).scale(1, 1, 0.8).translate(0, -0.1, -0.012),
+        cyl(0.007, 0.009, 0.012, 10, -0.133),
+      ])!;
+      return group([[blade, m.steel], [guard, m.iron], [block, m.iron], [grip, m.leather], [cords, m.darkWood], [ferrule, m.iron], [pommel, m.iron]]);
     }
     case 'spear': {
       // haste de freixo levemente cônica, ponta em folha com nervura, alvado com anéis e cravos, conteira
@@ -972,8 +1040,11 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       return group([[g, m.shieldPaint], [rim, m.silver], [bandH, m.silver], [bandV, m.silver], [boss, m.silver], [crystal, m.aeralite]]);
     }
     case 'scabbard': {
-      const s = cyl(0.022, 0.016, 0.82, 8, -0.41).scale(1, 1, 0.5);
-      return group([[s, m.leather]]);
+      // bainha de couro achatada com bocal e ponteira de ferro
+      const s = cyl(0.022, 0.015, 0.82, 16, -0.41).scale(1, 1, 0.45);
+      const locket = cyl(0.0235, 0.0235, 0.05, 16, -0.03).scale(1, 1, 0.5);
+      const chape = mergeGeometries([cyl(0.0165, 0.012, 0.06, 16, -0.79), new THREE.SphereGeometry(0.012, 10, 6).translate(0, -0.82, 0)])!.scale(1, 1, 0.5);
+      return group([[s, m.leather], [locket, m.iron], [chape, m.iron]]);
     }
     case 'kaelSword':
       return createKaelSword(m);

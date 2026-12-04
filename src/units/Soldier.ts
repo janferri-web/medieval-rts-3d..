@@ -97,7 +97,7 @@ export class Soldier extends Unit {
       avatar.equip('main', 'sword', 'rightFist');
       avatar.equip('shield', 'shield', 'leftArm');
       avatar.equip('scabbard', 'scabbard', 'hip');
-      avatar.equip('helmet', 'helmetNasal', 'head');
+      if (avatar.variant !== 'espadachim') avatar.equip('helmet', 'helmetNasal', 'head');
     } else if (kind === 'spearman') {
       avatar.equip('main', 'spear', 'twoHandLtoR');
       if (avatar.variant !== 'lanceiro') avatar.equip('helmet', 'helmetKettle', 'head');
