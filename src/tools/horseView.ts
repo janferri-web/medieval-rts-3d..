@@ -75,7 +75,7 @@ if (riderV) {
   const tl = new THREE.TextureLoader();
   const eq = new EquipmentMaterials(tl.load(`${import.meta.env.BASE_URL}textures/bark_albedo.webp`), tl.load(`${import.meta.env.BASE_URL}textures/bark_normal.webp`), kingdom);
   const av = new Avatar(assets, riderV, { skin: new THREE.Color(1, 1, 1), hair: new THREE.Color(1, 1, 1), primary: new THREE.Color('#3a5aa8'), secondary: new THREE.Color('#8a7a66') }, eq, true);
-  if (params.get('weapon') === 'lance') av.attachObject('main', lance(eq), 'twoHandLtoR');
+  if (params.get('weapon') === 'lance') av.attachObject('main', lance(eq), 'lance');
   else if (params.get('weapon') !== '0') av.equip('main', 'sword', 'rightFist');
   const h = horses[0];
   scene.add(av.root);
@@ -93,7 +93,7 @@ if (riderV) {
   const inv = h.root.matrixWorld.clone().invert();
   const bit = h.bit(new THREE.Vector3()).applyMatrix4(inv);
   const lh = av.inst.bones.get('grip_L')!.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
-  reins.update(bit, lh, lh, h.neckTop(new THREE.Vector3()));
+  reins.update(bit, lh, lh, h.neckTop(new THREE.Vector3()).applyMatrix4(inv));
   (window as unknown as { __rider: Avatar }).__rider = av;
 }
 const yaw = +(params.get('yaw') ?? 0.5), pitch = +(params.get('pitch') ?? 0.15), dist = +(params.get('dist') ?? (only !== null ? 5 : 11));

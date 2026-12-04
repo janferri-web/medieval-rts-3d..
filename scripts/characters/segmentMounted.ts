@@ -24,6 +24,9 @@ export interface SeedBox {
 }
 export interface SegRegions {
   seeds: SeedBox[];
+  /** reclassificação final (x com sinal): sobras soltas do cavaleiro presas ao cavalo — cls 1 devolve ao
+   * cavaleiro (coxa ao lado da sela), cls 2 descarta dos dois (mãos originais na cernelha) */
+  force?: { cls: 0 | 1 | 2; min: V3; max: V3 }[];
   /** caixa das rédeas (entre mãos e freio, acima do pescoço) */
   reins?: { zMin: number; zMax: number; xMax: number; yMin: number; yMax: number; thick: number };
 }
@@ -255,6 +258,11 @@ export function segment(L: Loaded, R: SegRegions, weld: Int32Array): Uint8Array 
       }
     }
   }
+  if (R.force)
+    for (const v of reps) {
+      const p = pos[v];
+      for (const b of R.force) if (p.every((x, k) => x >= b.min[k] && x <= b.max[k])) lab.set(v, b.cls);
+    }
   const out = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const r = weld[i];

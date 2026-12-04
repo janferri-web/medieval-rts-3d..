@@ -17,6 +17,7 @@ import { HERO_CLIPS } from '../anim/HeroClips';
 type Grip =
   | 'twoHandHeadR' // eixo +Y = mão direita - mão esquerda (machado, picareta)
   | 'twoHandLtoR' // eixo +Y = mão esquerda - mão direita (pá, lança)
+  | 'lance' // lança de cavaleiro: em pé no punho direito no repouso; em riste (esquerda→direita) na carga
   | 'rightFist' // espada
   | 'leftArm' // escudo
   | 'back' // nas costas
@@ -326,6 +327,7 @@ export class Avatar {
       }
       this.lastTime = t;
     }
+    this.lanceDt = step;
     if (this.slots.size || this.bow) this.placeEquipment();
   }
 
@@ -442,7 +444,22 @@ export class Avatar {
       this.bow.update(l, r, new THREE.Vector3(0, 0, 1), this.nocked, this.fireArrow);
     }
     for (const { obj, grip } of this.slots.values()) {
-      if (grip === 'twoHandHeadR' || grip === 'twoHandLtoR') {
+      if (grip === 'lance') {
+        // transição suave entre "em pé" (punho direito) e "em riste" (eixo entre as mãos)
+        const couched = /^(spRun|spCombat|spThrust)/.test(this.current?.getClip().name ?? '');
+        this.lanceK += ((couched ? 1 : 0) - this.lanceK) * Math.min(1, this.lanceDt * 6);
+        const r = _a.setFromMatrixPosition(gR.matrixWorld).applyMatrix4(_inv);
+        const l = _b.setFromMatrixPosition(gL.matrixWorld).applyMatrix4(_inv);
+        const yC = l.clone().sub(r).normalize();
+        const yU = new THREE.Vector3(0, 1, 0.1).normalize();
+        const y = yU.lerp(yC, this.lanceK).normalize();
+        const x = new THREE.Vector3(1, 0, 0);
+        x.addScaledVector(y, -x.dot(y)).normalize();
+        const z = new THREE.Vector3().crossVectors(x, y);
+        _m.makeBasis(x, y, z);
+        obj.quaternion.setFromRotationMatrix(_m);
+        obj.position.copy(r);
+      } else if (grip === 'twoHandHeadR' || grip === 'twoHandLtoR') {
         const r = _a.setFromMatrixPosition(gR.matrixWorld).applyMatrix4(_inv);
         const l = _b.setFromMatrixPosition(gL.matrixWorld).applyMatrix4(_inv);
         const y = grip === 'twoHandHeadR' ? r.clone().sub(l).normalize() : l.clone().sub(r).normalize();
@@ -486,6 +503,9 @@ export class Avatar {
       }
     }
   }
+
+  private lanceK = 0;
+  private lanceDt = 0;
 
   private shieldOffset() {
     return new THREE.Vector3(0.1, 0.02, 0.07);

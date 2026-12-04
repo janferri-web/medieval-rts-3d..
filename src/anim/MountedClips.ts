@@ -91,9 +91,10 @@ const shot = (name: string, deg: number): ClipDef => {
 };
 
 const swordReady = (hand: V3 = [-0.28, 1.08, 0.26]): ArmPose => ({ hand, pole: [-0.8, -0.6, -0.3], curl: 0.95, fingers: [0.05, 0.35, 1], palm: [-1, 0, 0] });
-/** lança em pé (descansando): direita embaixo, esquerda acima na haste — ponta para o céu */
-const lanceR = (b = 0): ArmPose => ({ hand: [-0.24, 0.98 + b, 0.2], pole: [-1, -0.4, -0.2], curl: 0.94 });
-const lanceL = (b = 0): ArmPose => ({ hand: [-0.2, 1.36 + b, 0.27], pole: [0.7, -0.7, 0], curl: 0.92 });
+/** lança em pé (descansando): só a direita, punho fechado ao lado da coxa, haste vertical com o conto
+ * junto ao estribo (encaixe `lance` do Avatar) — a esquerda fica nas rédeas, diante do arção */
+const lanceR = (b = 0): ArmPose => swordArm([-0.27, 1.02 + b, 0.2], [0, 1, 0.1], [0.25, 0, 1], [-1, -0.4, -0.3]);
+const lanceL = (b = 0): ArmPose => ({ hand: [0.09, 1.06 + b, 0.33], pole: [0.8, -0.6, -0.3], curl: 0.9, fingers: [-0.4, -0.2, 1], palm: [0, -1, 0] });
 /** lança em riste: haste apertada sob o braço direito, junto ao quadril; a esquerda guia à frente
  * e a ponta cruza sobre o pescoço do cavalo, levemente para a esquerda (posição de carga) */
 const couchR = (b = 0): ArmPose => ({ hand: [-0.17, 0.98 + b, -0.02], pole: [-1, -0.2, -0.6], curl: 0.95 });

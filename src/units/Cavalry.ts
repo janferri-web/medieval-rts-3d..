@@ -73,11 +73,11 @@ export class Rider extends Soldier {
       avatar.equip('shield', null, 'leftArm');
       avatar.equip('helmet', null, 'head');
       avatar.equip('scabbard', null, 'hip');
-      if (mkind === 'heavyCav') avatar.attachObject('main', lance(eq), 'twoHandLtoR');
+      if (mkind === 'heavyCav') avatar.attachObject('main', lance(eq), 'lance');
     } else if (mkind === 'heavyCav') {
       avatar.attachObject('helmet', greatHelm(eq), 'head');
       this.plate = plateShells(avatar.inst.lods, avatar.rig);
-      avatar.attachObject('main', lance(eq), 'twoHandLtoR');
+      avatar.attachObject('main', lance(eq), 'lance');
     } else {
       avatar.equip('helmet', 'helmetKettle', 'head');
       avatar.attachObject('cloak', cloak(kingdom, mkind === 'horseArcher'), 'cloak');
@@ -186,9 +186,10 @@ export class Rider extends Soldier {
     const inv = h.root.matrixWorld.clone().invert();
     const b = bit.applyMatrix4(inv);
     const lh = handL ? handL.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv) : b;
-    const twoHands = this.mkind === 'heavyCav';
+    // rédeas sempre na mão esquerda (a direita leva a lança)
+    const twoHands = false;
     const rh = handR && twoHands ? handR.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv) : lh;
-    this.reins.update(b, lh, rh, h.neckTop(new THREE.Vector3()));
+    this.reins.update(b, lh, rh, h.neckTop(new THREE.Vector3()).applyMatrix4(inv));
   }
 
   dispose() {

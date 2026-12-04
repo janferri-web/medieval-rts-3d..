@@ -1194,13 +1194,29 @@ async function main() {
       for (let t = 0; t < keep.length; t += 3) {
         const r = find(weld[keep[t]]);
         const p = pos[keep[t]];
-        const near = Object.values(handInfo).some((h) => len(sub(p, add(h.W, mul(h.d, Math.min(h.L, Math.max(0, dot(sub(p, h.W), h.d))))))) < 0.1 && dot(sub(p, h.W), h.d) > -0.06);
-        if (near && size.get(r)! < 60) { frag++; continue; }
+        // montado: a luva original encostada na coxa pode sobrar como peça separada maior (dedos curvados)
+        const rad = MOUNT ? 0.16 : 0.1, maxSz = MOUNT ? 400 : 60;
+        const near = Object.values(handInfo).some((h) => len(sub(p, add(h.W, mul(h.d, Math.min(h.L, Math.max(0, dot(sub(p, h.W), h.d))))))) < rad && dot(sub(p, h.W), h.d) > -0.06);
+        if (near && size.get(r)! < maxSz) { frag++; if (process.env.DEBUG_HAND) console.log('lasca', size.get(r)); continue; }
         out.push(keep[t], keep[t + 1], keep[t + 2]);
       }
       keep.length = 0;
       keep.push(...out);
       console.log(`mãos: ${frag} triângulos de lascas soltas removidos`);
+      if (process.env.DEBUG_HAND)
+        for (const [hn, h] of Object.entries(handInfo)) {
+          const bins = new Map<string, number>();
+          for (let t = 0; t < keep.length; t += 3) {
+            const p = pos[keep[t]];
+            const pr = dot(sub(p, h.W), h.d);
+            const d = len(sub(p, add(h.W, mul(h.d, Math.min(h.L, Math.max(0, pr))))));
+            if (d > 0.2) continue;
+            const w = weld[keep[t]];
+            const k = `${chainIdx[wj[w * 4]]} d${(Math.floor(d * 20) / 20).toFixed(2)} pr${(Math.floor(pr * 10) / 10).toFixed(1)} sz${find(w) % 1000}`;
+            bins.set(k, (bins.get(k) ?? 0) + 1);
+          }
+          console.log('DEBUG_HAND', hn, 'W', h.W.map((v) => v.toFixed(2)), 'd', h.d.map((v) => v.toFixed(2)), 'L', h.L.toFixed(2), [...bins.entries()].sort().map(([k, n]) => k + ':' + n).join('  '));
+        }
     }
     // tom de pele: o do rosto (bochechas/testa), para as mãos não destoarem do resto da pele
     const faceTris: typeof skinTris = [];
