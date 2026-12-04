@@ -29,6 +29,11 @@ export interface SegRegions {
   force?: { cls: 0 | 1 | 2; min: V3; max: V3 }[];
   /** caixa das rédeas (entre mãos e freio, acima do pescoço) */
   reins?: { zMin: number; zMax: number; xMax: number; yMin: number; yMax: number; thick: number };
+  /** reclassificação pela cor da textura dentro da caixa (x com sinal): aglomerados contínuos de vértices com a
+   * cor pedida e uma faixa de `grow` metros pela superfície em volta. Padrão: pele nua (mãos originais apoiadas
+   * na cernelha) → descarte (cls 2); com `sat`/`vMin`/`rb` e `cls` 0, p. ex. a manta vermelha e dourada da sela
+   * que o cavaleiro levou junto da perna */
+  skin?: { min: V3; max: V3; grow?: number; minCluster?: number; cls?: 0 | 1 | 2; sat?: [number, number]; vMin?: number; rb?: number }[];
 }
 
 export interface Loaded {
@@ -36,6 +41,8 @@ export interface Loaded {
   nrm: V3[];
   uv: [number, number][];
   idx: number[];
+  /** cor da textura base por vértice (0–255), quando disponível */
+  col?: [number, number, number][];
 }
 
 export async function loadGlb(file: string): Promise<Loaded & { src: Awaited<ReturnType<NodeIO['read']>> }> {
@@ -50,7 +57,20 @@ export async function loadGlb(file: string): Promise<Loaded & { src: Awaited<Ret
     nrm.push(N ? (N.getElement(i, []) as V3) : [0, 1, 0]);
     uv.push(U.getElement(i, []) as [number, number]);
   }
-  return { pos, nrm, uv, idx: Array.from(prim.getIndices()!.getArray()!), src };
+  // cor da textura base por vértice (para separar pele nua do pelo do cavalo)
+  let col: [number, number, number][] | undefined;
+  const bt = prim.getMaterial()?.getBaseColorTexture();
+  if (bt?.getImage()) {
+    const sharp = (await import('sharp')).default;
+    const r = await sharp(Buffer.from(bt.getImage()!)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const W = r.info.width, H = r.info.height;
+    col = uv.map(([u, v]) => {
+      const x = Math.min(W - 1, Math.max(0, Math.floor((u - Math.floor(u)) * W))), y = Math.min(H - 1, Math.max(0, Math.floor((v - Math.floor(v)) * H)));
+      const k = (y * W + x) * 3;
+      return [r.data[k], r.data[k + 1], r.data[k + 2]];
+    });
+  }
+  return { pos, nrm, uv, idx: Array.from(prim.getIndices()!.getArray()!), src, col };
 }
 
 /** cascos: os 4 aglomerados mais baixos (dianteiros/traseiros, esquerdo/direito) */
@@ -258,11 +278,47 @@ export function segment(L: Loaded, R: SegRegions, weld: Int32Array): Uint8Array 
       }
     }
   }
+  // a reclassificação forçada vence também a detecção das rédeas (crina fina junto às mãos)
   if (R.force)
     for (const v of reps) {
       const p = pos[v];
-      for (const b of R.force) if (p.every((x, k) => x >= b.min[k] && x <= b.max[k])) lab.set(v, b.cls);
+      for (const b of R.force) if (p.every((x, k) => x >= b.min[k] && x <= b.max[k])) (lab.set(v, b.cls), reinSet.delete(v));
     }
+  // pele nua (mãos originais apoiadas na cernelha): cor de pele na caixa + faixa em volta → descarte
+  if (R.skin && L.col) {
+    const col = L.col;
+    for (const b of R.skin) {
+      const [s0, s1] = b.sat ?? [0, 0.5], vMin = b.vMin ?? 140, rb = b.rb ?? 25;
+      const skinLike = (c: [number, number, number]) => {
+        const mx = Math.max(...c), mn = Math.min(...c), s = mx ? (mx - mn) / mx : 0;
+        return mx >= vMin && s >= s0 && s <= s1 && c[0] > c[2] + rb;
+      };
+      const inB = (p: V3) => p.every((x, k) => x >= b.min[k] && x <= b.max[k]);
+      const d = new Map<number, number>();
+      const st: number[] = [];
+      // só aglomerados contínuos de pele (descarta pontos soltos do pelo com tom parecido)
+      const sk = new Set<number>();
+      for (let i = 0; i < n; i++) if (inB(pos[i]) && skinLike(col[i])) sk.add(weld[i]);
+      const seen = new Set<number>();
+      for (const v0 of sk) {
+        if (seen.has(v0)) continue;
+        const comp = [v0], q = [v0];
+        seen.add(v0);
+        while (q.length) for (const [u] of adj.get(q.pop()!) ?? []) if (sk.has(u) && !seen.has(u)) (seen.add(u), comp.push(u), q.push(u));
+        if (comp.length >= (b.minCluster ?? 25)) for (const v of comp) (d.set(v, 0), st.push(v));
+      }
+      const grow = b.grow ?? 0.015;
+      while (st.length) {
+        const v = st.pop()!;
+        for (const [u] of adj.get(v) ?? []) {
+          const pu = pos[u], pv = pos[v];
+          const nd = d.get(v)! + Math.hypot(pu[0] - pv[0], pu[1] - pv[1], pu[2] - pv[2]);
+          if (nd <= grow && inB(pu) && nd < (d.get(u) ?? Infinity)) (d.set(u, nd), st.push(u));
+        }
+      }
+      for (const v of d.keys()) (lab.set(v, b.cls ?? REIN), reinSet.delete(v));
+    }
+  }
   const out = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const r = weld[i];

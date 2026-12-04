@@ -25,6 +25,7 @@ export const MOUNTED: Record<MountedKind, { base: SoldierKind; hp: number; dmg: 
 export const IMPORTED_CAV: Partial<Record<MountedKind, { rider: CharacterVariant; horse: HorseModelId }>> = {
   lightCav: { rider: 'cav_leve', horse: 'horse_lc' },
   heavyCav: { rider: 'cav_pesada', horse: 'horse_hc' },
+  horseArcher: { rider: 'cav_arqueiro', horse: 'horse_ha' },
 };
 
 const _p = new THREE.Vector3();
@@ -88,6 +89,8 @@ export class Rider extends Soldier {
       avatar.equip('shield', null, 'leftArm');
       avatar.equip('helmet', null, 'head');
       avatar.equip('scabbard', null, 'hip');
+      // arqueiro: o estojo de couro do modelo ocupa as costas (a aljava do jogo atravessaria o estojo)
+      if (mkind === 'horseArcher') avatar.equip('quiver', null, 'back');
       if (mkind === 'heavyCav') avatar.attachObject('main', lance(eq), 'lance');
     } else if (mkind === 'heavyCav') {
       avatar.attachObject('helmet', greatHelm(eq), 'head');
