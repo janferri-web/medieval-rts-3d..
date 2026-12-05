@@ -13,6 +13,12 @@ import { MAP } from '../world/MapConfig';
 import { TerrainSystem } from '../render/Terrain';
 import { createEnvironment, createSkyDome, SKY_COLORS } from '../render/Sky';
 import { Lighting } from '../render/Lighting';
+import { createAreiasWaters } from '../render/AreiasWater';
+import { createBridges } from '../buildings/Bridges';
+import { Minimap } from '../ui/Minimap';
+import { Ambience } from '../fx/Ambience';
+import { River, makeAreiasHeight } from '../world/Areias';
+import { TerrainType } from '../world/WorldMap';
 import { Water } from '../render/Water';
 import { createChapadaHorizon, createFarMountains } from '../render/FarMountains';
 import { globalUniforms } from '../render/GlobalUniforms';
@@ -75,6 +81,9 @@ export class Game {
   vegetation!: VegetationSystem;
   grid!: ChunkGrid;
   hud!: Hud;
+  minimap!: Minimap;
+  ambience!: Ambience;
+  private mmT = 0;
   /** armazém atual (Porto no início; Salão Real depois) */
   readonly store = new StoreRef(null as never);
   deposits!: DepositSystem;
@@ -166,6 +175,9 @@ export class Game {
     scene.add(this.water.mesh);
     // lago andino: mesmo material do lago principal
     scene.add(new Water(this.world, this.tex, q, { dist: this.world.lake2Distance, level: this.world.lake2Level, name: 'water.andes' }).mesh);
+    // Areias do Norte: rio e córregos (mesmo material) e pontes de madeira das trilhas
+    for (const m of createAreiasWaters(this.world, this.tex, q)) scene.add(m);
+    scene.add(createBridges(this.world, { ...this.tex.castle, bark: [this.tex.barkAlbedo, this.tex.barkNormal] }));
     scene.add(createFarMountains(this.world));
     scene.add(createChapadaHorizon(this.world));
     this.lighting = new Lighting(scene, q);
@@ -255,6 +267,41 @@ export class Game {
       this.heroes.startArena();
     }
     renderer.domElement.addEventListener('pointerdown', () => this.sfx.unlock(), { once: true });
+    // minimapa (canto superior direito) e mapa grande
+    this.minimap = new Minimap(this.world);
+    this.minimap.onPick = (x, z) => {
+      if (this.heroes?.inHero) return;
+      this.rts.target.set(x, this.world.heightAt(x, z), z);
+    };
+    // sons de ambiente (rio, corredeira, vento nas folhas, passos do campeão)
+    {
+      const w = this.world;
+      const river = new River();
+      const rq = { d: 0, s: 0, side: 0, lvl: 0, w: 0, lvlW: 0 };
+      const streams = makeAreiasHeight().streams;
+      const sq = { d: 0, s: 0, lvl: 0, w: 0 };
+      this.ambience = new Ambience({
+        water: (x, z) => {
+          if (w.areias.sample(x, z) < 0.05) return { d: 1e4, rapids: 0 };
+          river.query(x, z, rq);
+          const [r0, r1] = river.rapidsS;
+          const rap = rq.s > r0 - 20 && rq.s < r1 + 30 ? 1 : 0;
+          // córrego: murmúrio mais baixo (distância "aumentada")
+          let ds = 1e4;
+          for (const c of streams) if (c.query(x, z, sq)) ds = Math.min(ds, Math.max(0, sq.d - sq.w) * 1.6 + 6);
+          return { d: Math.min(Math.max(0, rq.d - rq.w), ds), rapids: rap };
+        },
+        leaves: (x, z) => Math.min(1, Math.max(w.forest.sample(x, z), w.vereda.sample(x, z) * 0.9, w.chapada.sample(x, z) * 0.3, w.areias.sample(x, z) * 0.3)),
+        surface: (x, z) => {
+          if (w.bridges.length && w.bridgeAt(x, z) !== null) return 'wood';
+          const t = w.terrainTypeAt(x, z);
+          if (t === TerrainType.Sand) return 'sand';
+          if (t === TerrainType.Rock || t === TerrainType.Path || t === TerrainType.Mountain) return 'gravel';
+          if (t === TerrainType.Wetland || t === TerrainType.Shore) return 'wet';
+          return w.areias.sample(x, z) > 0.5 ? 'sand' : 'grass';
+        },
+      });
+    }
     this.hud = new Hud(q.level);
     this.hud.onCompass = () => {
       // volta ao norte pelo caminho mais curto
@@ -491,6 +538,20 @@ export class Game {
     this.renderFrame(dt);
   }
 
+  /** cantos do chão visto pela câmera (para o minimapa) */
+  private viewQuad(cam: THREE.PerspectiveCamera) {
+    const y = this.rts.target.y;
+    const out: { x: number; z: number }[] = [];
+    const v = new THREE.Vector3();
+    for (const [nx, ny] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      v.set(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize();
+      const t = v.y < -0.02 ? (y - cam.position.y) / v.y : 2000;
+      const k = Math.min(t, 1200);
+      out.push({ x: cam.position.x + v.x * k, z: cam.position.z + v.z * k });
+    }
+    return out;
+  }
+
   renderFrame(dt: number) {
     this.elapsed += dt;
     globalUniforms.uTime.value = this.elapsed;
@@ -532,6 +593,11 @@ export class Game {
       this.sfx.listener.x = (focus ?? this.rts.target).x;
       this.sfx.listener.z = (focus ?? this.rts.target).z;
       this.sfx.listener.dist = focus ? 22 : this.rts.distance;
+      const au = this.sfx.audio;
+      if (au) this.ambience.attach(au.ctx, au.out);
+      const hc = this.heroes?.inHero ? this.heroes.active : null;
+      const ear = focus ?? this.rts.target;
+      this.ambience.update(dt, ear, focus ? 1 : 1 - Math.min(1, Math.max(0, (this.rts.distance - 40) / 120)), hc ? { x: hc.pos.x, z: hc.pos.z, running: hc.vel.length() > 3.2 } : null);
       dt = sdt;
       this.units.update(dt, cam);
       this.work.update(dt);
@@ -545,6 +611,14 @@ export class Game {
     fog.far = d * 4 + 700;
 
     this.heroes?.frame(dt);
+    // minimapa a ~8 Hz
+    this.mmT -= dt;
+    if (this.minimap && this.mmT <= 0) {
+      this.mmT = 0.12;
+      const hc = this.heroes?.inHero ? this.heroes.active : this.heroes?.kael ?? null;
+      const f = focus ?? this.rts.target;
+      this.minimap.update({ focus: { x: f.x, z: f.z }, view: focus ? undefined : this.viewQuad(cam), hero: hc ? { x: hc.pos.x, z: hc.pos.z, yaw: hc.yaw } : null, port: this.kc?.buildings?.port ? { x: this.kc.buildings.port.pos.x, z: this.kc.buildings.port.pos.z } : null });
+    }
     this.renderer.shadowMap.needsUpdate = true;
     if (this.q.waterReflection) {
       this.water.renderReflection(this.renderer, this.scene, cam, this.vegetation.layers.filter((l) => l.name.startsWith('ground.')).map((l) => l.group));

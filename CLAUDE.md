@@ -115,6 +115,15 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 - Horizonte norte: `createChapadaHorizon` (relevo da Chapada continuado + chapadões tabulares), fundido à cordilheira distante a oeste.
 - Testes: travessia `__game.crossing.start()` (caravela do Porto à praia norte, desembarque pela prancha, marcha para o cerrado; `status()`).
 
+## Areias do Norte (diretrizes permanentes)
+- Módulo de 600×450 m ao norte da Chapada (inspirado no Jalapão — só a vegetação e a paisagem): `MAP.bounds` z −1248…288, `AREIAS` em `MapConfig` (x −312…288, z −1186…−736; coordenadas locais `AW(leste, norte)`), máscara `areias`, relevo puro em `world/Areias.ts` (`makeAreiasHeight`: planície que segue o nível do rio, lomba, três cordões de dunas, serra de arenito com ravinas, patamar do mirante, rampa e saliência, rio com praia e corredeira, córregos `Stream` com nível calculado do relevo e sempre descendo, veredas). O horizonte (`createChapadaHorizon`) usa as mesmas funções.
+- Mapa aprovado intocado: `MAP.legacyZ0 = −736` é a borda antiga; os laços da vegetação antiga param nela; `WorldMap.asLegacy` repete os sorteios da Chapada sobre o relevo/trilhas anteriores (`legacyHeight`, `prePath`, `prePathClear`, descartados por `dropLegacy`) e as plantas que cairiam na trilha nova são puladas consumindo os sorteios. Conferir com o despejo das grades ao mudar a geração.
+- Terreno: camadas 14–17 na terceira texture array (`dune`, `beach`, `peat`, `sandstone` — arenito triplanar), `splatD`.
+- Trilhas (`AREIAS_PATHS`): `gradeTrail` (perfil com rampa máxima, carimbo pelo eixo mais próximo, talude limitado, corte da sela); onde cruzam a água viram pontes (`WorldMap.bridges`, `bridgeAt`, `groundAt` — unidades, campeão e cavalos andam pelo tabuleiro; a `NavGrid` libera o vão) com cabeceiras de aterro; modelo em `buildings/Bridges.ts`.
+- Águas: rio e córregos numa malha só (`render/AreiasWater.ts`) com o material `Water` (`WATER_FLOW` + `WATER_CLEAR`). Sem fervedouro (removido a pedido do usuário).
+- Formações (`world/AreiasZones.ts`): cerradão (árvores altas e densas, chão de folhiço), campos de capim dourado, campo cerrado, dunas abertas, buritis nas veredas e margens, ipês floridos (amarelo/roxo/branco, cor no material `ipeMat`).
+- Minimapa (`ui/Minimap.ts`, toque abre o mapa grande com nomes e escala) e sons de ambiente (`fx/Ambience.ts`: rio, corredeira, vento, passos por superfície, tábuas da ponte).
+
 ## Stack e comandos
 - Three.js (WebGL2) + TypeScript (strict) + Vite. Capacitor configurado em `capacitor.config.ts` (webDir `dist`).
 - `npm run dev` — servidor de desenvolvimento (acessível na rede local, `--host`).

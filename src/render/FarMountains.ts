@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { WorldMap } from '../world/WorldMap';
-import { grandAt as grandAtW, makeChapadaHeight, makePunaHeight } from '../world/MapGenerator';
+import { grandAt as grandAtW, makeChapadaHeight, makeNorthBase, makePunaHeight } from '../world/MapGenerator';
+import { makeAreiasHeight, makeAreiasMask } from '../world/Areias';
 import { MAP } from '../world/MapConfig';
-import { smoothstep } from '../utils/math';
+import { lerp, smoothstep } from '../utils/math';
 import { replaceChunk } from './GlobalUniforms';
 import { patchMaterial } from './Materials';
 import { Simplex2 } from '../utils/noise';
@@ -138,18 +139,45 @@ export function createChapadaHorizon(world: WorldMap): THREE.Mesh {
     const level = 60 + 70 * smoothstep(-900, -1900, z) + 40 * smoothstep(500, 1300, x);
     return out * (plateau * level + nM.ridged(x / 160, z / 160, 3) * 10 * out);
   };
+  // Areias do Norte: o relevo do módulo continua além da borda (vale do rio, serra de arenito)
+  const north = makeNorthBase();
+  const aMask = makeAreiasMask();
+  const ar = makeAreiasHeight();
+  const LZ0 = MAP.legacyZ0;
+  /** peso das Areias no vértice (para as cores) */
+  let lastM = 0;
   const height = (x: number, z: number) => {
+    lastM = 0;
     if (inside(x, z)) return world.heightAt(x, z) - 6;
-    const hc = chap.H(x, z) + far(x, z);
+    const hc0 = chap.H(x, z) + far(x, z);
     // oeste: funde-se ao relevo andino/boreal distante
     const w = smoothstep(-380, -560, x);
-    return w > 0 ? hc + (puna(x, z, grandAtW(x, z)) - hc) * w : hc;
+    let hc = w > 0 ? hc0 + (puna(x, z, grandAtW(x, z)) - hc0) * w : hc0;
+    if (z < LZ0) hc = lerp(hc, north(x, z), smoothstep(0, 64, LZ0 - z));
+    const M = aMask(x, z);
+    if (M > 0.001) {
+      hc = lerp(hc, ar.H(x, z), M);
+      lastM = M;
+    }
+    return hc;
   };
   const vx = nx + 1;
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3);
   const col = new Float32Array((nx + 1) * (nz + 1) * 3);
   const hs = new Float32Array((nx + 1) * (nz + 1));
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) hs[j * vx + i] = height(X0 + i * step, Z0 + j * step);
+  const ms = new Float32Array((nx + 1) * (nz + 1));
+  const ts = new Float32Array((nx + 1) * (nz + 1) * 3);
+  for (let j = 0; j <= nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const k = j * vx + i;
+      hs[k] = height(X0 + i * step, Z0 + j * step);
+      ms[k] = lastM;
+      if (lastM > 0) {
+        ts[k * 3] = Math.min(1, ar.terms.dune / 8);
+        ts[k * 3 + 1] = Math.max(ar.terms.cliff, ar.terms.plateau * 0.6);
+        ts[k * 3 + 2] = Math.max(ar.terms.wet, ar.terms.water > -100 ? 1 : 0);
+      }
+    }
   const hAt = (i: number, j: number) => hs[Math.min(nz, Math.max(0, j)) * vx + Math.min(nx, Math.max(0, i))];
   for (let j = 0; j <= nz; j++)
     for (let i = 0; i <= nx; i++) {
@@ -166,6 +194,18 @@ export function createChapadaHorizon(world: WorldMap): THREE.Mesh {
       let c = grass.map((v, q) => v + (gold[q] - v) * tg);
       c = c.map((v, q) => v + (soil[q] - v) * smoothstep(0.35, 0.7, slope + nb * 0.1) * 0.6);
       c = c.map((v, q) => v + (rock[q] - v) * smoothstep(0.6, 1.1, slope + nb * 0.2));
+      // Areias: campo de areia dourado, dunas laranja, arenito ocre em faixas, baixadas verdes
+      const M = ms[j * vx + i];
+      if (M > 0.01) {
+        const kk = (j * vx + i) * 3;
+        const sandC = [0.62, 0.5, 0.34], duneC = [0.7, 0.44, 0.27], stoneC = [0.6, 0.44, 0.32], wetC = [0.3, 0.34, 0.18];
+        let a = sandC.map((v, q) => v + (gold[q] - v) * 0.35 * tg);
+        a = a.map((v, q) => v + (duneC[q] - v) * ts[kk]);
+        const band = 0.92 + 0.1 * Math.sin(h * 1.3);
+        a = a.map((v, q) => v + (stoneC[q] * band - v) * Math.max(ts[kk + 1], smoothstep(0.5, 1.0, slope)));
+        a = a.map((v, q) => v + (wetC[q] - v) * ts[kk + 2] * 0.8);
+        c = c.map((v, q) => v + (a[q] - v) * M);
+      }
       const var1 = 0.86 + nC.fbm(x / 35 + 5, z / 35, 2) * 0.12;
       col[k] = c[0] * var1;
       col[k + 1] = c[1] * var1;

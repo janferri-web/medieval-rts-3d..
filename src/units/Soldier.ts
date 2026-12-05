@@ -402,7 +402,7 @@ export class Soldier extends Unit {
       const sp = Math.abs(this.avatar.clipSpeed(`${this.prefix}Retreat`)) || 0.8;
       const nx = this.pos.x - Math.sin(this.yaw) * sp * dt;
       const nz = this.pos.z - Math.cos(this.yaw) * sp * dt;
-      if (this.nav.isFree(nx, nz)) this.pos.set(nx, this.world.heightAt(nx, nz), nz);
+      if (this.nav.isFree(nx, nz)) this.pos.set(nx, this.world.groundAt(nx, nz), nz);
       if (this.retreatTime <= 0) this.action = null;
     }
     if (this.stance && this.stanceTimer > 0) {

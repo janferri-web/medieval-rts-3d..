@@ -21,6 +21,11 @@ export class Sfx {
     }
   }
 
+  /** contexto e saída principal (sons de ambiente), depois do primeiro toque */
+  get audio(): { ctx: AudioContext; out: GainNode } | null {
+    return this.ctx && this.master ? { ctx: this.ctx, out: this.master } : null;
+  }
+
   private noise(dur: number) {
     const c = this.ctx!;
     const b = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);

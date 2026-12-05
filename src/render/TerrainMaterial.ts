@@ -15,6 +15,7 @@ export function createTerrainMaterial(
   splat: THREE.DataTexture,
   splatB: THREE.DataTexture,
   splatC: THREE.DataTexture,
+  splatD: THREE.DataTexture,
   field: THREE.DataTexture,
   canopy: THREE.DataTexture,
   b: Bounds,
@@ -31,6 +32,7 @@ export function createTerrainMaterial(
     uSplatC: { value: splatC },
     uAlbedoArr3: { value: tex.terrainAlbedo3 },
     uNormalArr3: { value: tex.terrainNormal3 },
+    uSplatD: { value: splatD },
     /** raio (m) até onde a vegetação 3D está carregada; além dele as matas viram cor de copa no terreno */
     uStreamR: globalUniforms.uStreamR,
     uField: { value: field },
@@ -38,8 +40,8 @@ export function createTerrainMaterial(
     uOrigin: { value: new THREE.Vector2(b.x0, b.z0) },
     uExtent: { value: new THREE.Vector2(b.x1 - b.x0, b.z1 - b.z0) },
     // metros por repetição: grama, floresta, rocha, areia, lama | puna, bofedal, caminho, neve, terra lavrada
-    // | capim do cerrado, laterito, quartzito, areia quartzosa
-    uScales: { value: [5.0, 6.0, 7.5, 4.0, 5.0, 4.5, 4.0, 3.6, 9.0, 3.2, 4.6, 5.5, 13.0, 4.2] },
+    // | capim do cerrado, laterito, quartzito, areia quartzosa | duna, praia, turfa, arenito
+    uScales: { value: [5.0, 6.0, 7.5, 4.0, 5.0, 4.5, 4.0, 3.6, 9.0, 3.2, 4.6, 5.5, 13.0, 4.2, 6.5, 4.4, 4.2, 12.0] },
     uWaterLevel: { value: MAP.waterLevel },
   };
   mat.onBeforeCompile = (shader) => {
@@ -79,12 +81,13 @@ uniform sampler2D uSplatB;
 uniform sampler2D uSplatC;
 uniform sampler2DArray uAlbedoArr3;
 uniform sampler2DArray uNormalArr3;
+uniform sampler2D uSplatD;
 uniform float uStreamR;
 uniform sampler2D uField;
 uniform sampler2D uCanopy;
 uniform vec2 uOrigin;
 uniform vec2 uExtent;
-uniform float uScales[14];
+uniform float uScales[18];
 uniform float uWaterLevel;
 varying highp vec3 vWorldPosCS;
 varying vec3 vTNormal;
@@ -97,6 +100,7 @@ const mat2 ROT = mat2(0.7986, -0.6018, 0.6018, 0.7986);
 vec4 tA(int i, vec2 u, vec2 ddx, vec2 ddy) {
   if (i < 5) return textureGrad(uAlbedoArr, vec3(u, float(i)), ddx, ddy);
   if (i < 10) return textureGrad(uAlbedoArr2, vec3(u, float(i - 5)), ddx, ddy);
+  // camadas 10–17: Chapada e Areias do Norte (mesma array)
   return textureGrad(uAlbedoArr3, vec3(u, float(i - 10)), ddx, ddy);
 }
 vec4 tN(int i, vec2 u, vec2 ddx, vec2 ddy) {
@@ -141,27 +145,30 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   vec4 sp = texture2D(uSplat, suv);
   vec4 spB = texture2D(uSplatB, suv);
   vec4 spC = texture2D(uSplatC, suv);
+  vec4 spD = texture2D(uSplatD, suv);
   vec4 fld = texture2D(uField, suv);
   // quebra as bordas bilineares do splat com ruído
   float jitter = (macro2.a - 0.5) * 0.18 + (texture2D(uNoise, wp.xz / 9.0).g - 0.5) * 0.14;
   vec4 w4 = clamp(sp + jitter * step(0.02, sp) * (1.0 - step(0.98, sp)), 0.0, 1.0);
   vec4 w4b = clamp(spB + jitter * step(0.02, spB) * (1.0 - step(0.98, spB)), 0.0, 1.0);
   vec4 w4c = clamp(spC + jitter * step(0.02, spC) * (1.0 - step(0.98, spC)), 0.0, 1.0);
-  float wg = clamp(1.0 - dot(sp, vec4(1.0)) - dot(spB, vec4(1.0)) - dot(spC, vec4(1.0)) + jitter * 0.5, 0.0, 1.0);
+  vec4 w4d = clamp(spD + jitter * step(0.02, spD) * (1.0 - step(0.98, spD)), 0.0, 1.0);
+  float wg = clamp(1.0 - dot(sp, vec4(1.0)) - dot(spB, vec4(1.0)) - dot(spC, vec4(1.0)) - dot(spD, vec4(1.0)) + jitter * 0.5, 0.0, 1.0);
   // terra lavrada dos campos (pintada dinamicamente) substitui gradualmente as demais camadas
   float tilledRaw = clamp(fld.r, 0.0, 1.0);
   // contorno orgânico: ruído em duas escalas quebra a borda e deixa capim invadir a margem
   float edgeN = texture2D(uNoise, wp.xz / 2.7).g * 0.6 + texture2D(uNoise, wp.xz / 10.0 + 0.4).b * 0.4;
   float tilled = smoothstep(0.12, 0.88, tilledRaw + (edgeN - 0.5) * 0.6 * (1.0 - tilledRaw * tilledRaw));
   float keep = 1.0 - tilled;
-  float w[14];
+  float w[18];
   w[0] = wg * keep; w[1] = w4.r * keep; w[2] = w4.g * keep; w[3] = w4.b * keep; w[4] = w4.a * keep;
   w[5] = w4b.r * keep; w[6] = w4b.g * keep; w[7] = w4b.b * keep; w[8] = w4b.a * keep; w[9] = tilled;
   w[10] = w4c.r * keep; w[11] = w4c.g * keep; w[12] = w4c.b * keep; w[13] = w4c.a * keep;
+  w[14] = w4d.r * keep; w[15] = w4d.g * keep; w[16] = w4d.b * keep; w[17] = w4d.a * keep;
   float detail = smoothstep(0.35, 0.65, macro2.r);
-  vec4 alb[14]; vec4 nrm[14];
+  vec4 alb[18]; vec4 nrm[18];
   float ma = 0.0;
-  for (int i = 0; i < 14; i++) {
+  for (int i = 0; i < 18; i++) {
     alb[i] = vec4(0.0); nrm[i] = vec4(0.5, 0.5, 0.8, 1.0);
     if (w[i] > 0.003) {
       sampleLayer(i, uv, dx, dy, detail, alb[i], nrm[i]);
@@ -175,8 +182,8 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
     if (steep > 0.01) {
       vec3 bw = pow(abs(Ngt), vec3(4.0));
       bw /= (bw.x + bw.y + bw.z);
-      for (int q = 0; q < 4; q++) {
-        int li = q == 0 ? 2 : q == 1 ? 8 : q == 2 ? 12 : 11;
+      for (int q = 0; q < 5; q++) {
+        int li = q == 0 ? 2 : q == 1 ? 8 : q == 2 ? 12 : q == 3 ? 11 : 17;
         if (w[li] > 0.003) {
           float s = 1.0 / uScales[li];
           vec2 uX = vec2(wp.z, wp.y) * s, uZ = vec2(wp.x, wp.y) * s;
@@ -218,8 +225,8 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
     alb[9].a = clamp(alb[9].a * 0.5 + r01 * 0.5 * fade, 0.0, 1.0);
   }
   ma -= 0.18;
-  float bsum = 0.0; float b[14];
-  for (int i = 0; i < 14; i++) {
+  float bsum = 0.0; float b[18];
+  for (int i = 0; i < 18; i++) {
     // puna e grama se misturam de forma larga (transição de bioma sem contorno nítido)
     float hk = (i == 0 || i == 5) ? mix(0.55, 0.12, smoothstep(0.1, 0.5, w[5])) : 0.55;
     b[i] = w[i] > 0.003 ? max(w[i] + alb[i].a * hk - ma + (0.55 - hk) * 0.5, 0.0) : 0.0;
@@ -260,7 +267,7 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
     nrm[6].z = mix(nrm[6].z, 0.88, chapA);
     alb[13].rgb *= mix(1.0, 0.8, chapA);
   }
-  for (int i = 0; i < 14; i++) {
+  for (int i = 0; i < 18; i++) {
     float k = b[i] / bsum;
     tAlbedo += alb[i].rgb * k;
     nxy += (nrm[i].xy * 2.0 - 1.0) * k;
@@ -341,6 +348,6 @@ reflectedLight.indirectSpecular *= tAO;
 ${CLOUD_SHADOW_APPLY}`,
     );
   };
-  mat.customProgramCacheKey = () => `terrain2-${q.terrainDetailBlend}`;
+  mat.customProgramCacheKey = () => `terrain3-${q.terrainDetailBlend}`;
   return mat;
 }

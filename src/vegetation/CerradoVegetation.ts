@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { WorldMap } from '../world/WorldMap';
 import type { GameTextures } from '../core/Assets';
 import type { QualitySettings } from '../core/Quality';
-import { CHAPADA, MAP } from '../world/MapConfig';
+import { AREIAS, CHAPADA, MAP } from '../world/MapConfig';
 import { RNG, hash2 } from '../utils/random';
 import { Simplex2 } from '../utils/noise';
 import { smoothstep, saturate } from '../utils/math';
@@ -10,6 +10,7 @@ import { ChunkGrid, InstancedLayer } from '../render/InstancedLayer';
 import { createGroundCoverMaterials, createRockMaterial, patchMaterial } from '../render/Materials';
 import { rockGeometry } from './PlantGeometry';
 import { tussock } from './AndesVegetation';
+import { makeAreiasZones } from '../world/AreiasZones';
 import { CCELL, buriti, canelaDeEma, cerradoBush, cerradoRect, cerradoTuft, twistedTree, type CerradoTreeGeometry, type TwistedKind } from './CerradoModels';
 
 /**
@@ -36,7 +37,7 @@ export interface NavBlocker {
 }
 
 /** Retângulo do mundo coberto pela Chapada (para varreduras). */
-const AREA = { x0: CHAPADA.west - 60, x1: MAP.bounds.x1 - 2, z0: MAP.bounds.z0 + 2, z1: CHAPADA.south + 36 };
+const AREA = { x0: CHAPADA.west - 60, x1: MAP.bounds.x1 - 2, z0: MAP.legacyZ0 + 2, z1: CHAPADA.south + 36 };
 
 function cerradoMaterials(tex: GameTextures, q: QualitySettings) {
   const foliage = new THREE.MeshStandardMaterial({ map: tex.cerrado, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.84, metalness: 0 });
@@ -59,13 +60,13 @@ export function buildCerradoVegetation(
   const [d0, d1] = q.treeLodDistances;
   const blockers: NavBlocker[] = [];
 
-  const treeLayer = (name: string, make: (lod: number) => CerradoTreeGeometry, shadowLods = 1, far = Infinity) => {
+  const treeLayer = (name: string, make: (lod: number) => CerradoTreeGeometry, shadowLods = 1, far = Infinity, foliage: THREE.Material = mats.foliage) => {
     const lods = [0, 1, 2].map((lod) => {
       const g = make(lod);
       return {
         parts: [
           { geometry: g.bark, material: bark.bark, depthMaterial: bark.barkDepth },
-          { geometry: g.foliage, material: mats.foliage, depthMaterial: mats.foliageDepth },
+          { geometry: g.foliage, material: foliage, depthMaterial: mats.foliageDepth },
         ],
         maxDistance: lod === 0 ? d0 : lod === 1 ? d1 : far,
       };
@@ -79,6 +80,22 @@ export function buildCerradoVegetation(
     green: [0, 1, 2].map((v) => treeLayer(`tortuosa.${v}`, (lod) => twistedTree(1400 + v * 11, lod, 'green'))),
     purple: [0].map((v) => treeLayer(`quaresmeira.${v}`, (lod) => twistedTree(1460 + v * 11, lod, 'purple'))),
     pink: [treeLayer('pausanto', (lod) => twistedTree(1490, lod, 'pink'))],
+  };
+  // ipês floridos (amarelo, roxo, branco): copa só de flores, a cor vem do material (a casca não é tingida)
+  const ipeMat = (tint: number) => {
+    const m = mats.foliage.clone();
+    const u = { value: new THREE.Color(tint) };
+    patchMaterial(m, { wind: true, noBackfaceFlip: true, alphaMipFix: true, translucency: 0.25, nearFade: 9 }, (sh) => {
+      sh.uniforms.uIpe = u;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = uIpe * (0.35 + 1.9 * l); }').replace('void main() {', 'uniform vec3 uIpe;\nvoid main() {');
+    }, 'cerrado-ipe');
+    m.alphaToCoverage = mats.foliage.alphaToCoverage;
+    return m;
+  };
+  const ipes = {
+    amarelo: [0, 1].map((v) => treeLayer(`ipe.amarelo.${v}`, (lod) => twistedTree(1700 + v * 13, lod, 'pink'), 1, Infinity, ipeMat(0xd9a514))),
+    roxo: [treeLayer('ipe.roxo', (lod) => twistedTree(1731, lod, 'pink'), 1, Infinity, ipeMat(0xb0508f))],
+    branco: [treeLayer('ipe.branco', (lod) => twistedTree(1747, lod, 'pink'), 1, Infinity, ipeMat(0xe6e2d8))],
   };
   const canela = [0, 1].map((v) => treeLayer(`canela.${v}`, (lod) => canelaDeEma(1520 + v * 5, lod), 1, 220));
   const bushLayer = (name: string, cell: number, seed: number, size: number) => {
@@ -110,17 +127,13 @@ export function buildCerradoVegetation(
     return l;
   });
 
-  const rng = new RNG(MAP.seed + 811);
-  const n = new Simplex2(MAP.seed + 812);
-  const free = (x: number, z: number, r: number) => {
-    if (w.chapada.sample(x, z) < 0.45) return false;
-    if (w.reserved.sample(x, z) > 0.02 || w.pathClear.sample(x, z) > 0.35 || w.path.sample(x, z) > 0.1) return false;
-    if (w.lakeDistance.sample(x, z) < 6 + r) return false;
-    if (Math.hypot(x - CHAPADA.landing.x, z - CHAPADA.landing.z) < CHAPADA.landing.r) return false;
-    return true;
-  };
-  const put = (layers: InstancedLayer[], x: number, z: number, s: number, sy: number, tint: number, lean = 0.08, sink = 0.15) => {
-    const h = w.heightAt(x, z);
+  const rngL = new RNG(MAP.seed + 811);
+  // relevo e trilhas atuais (os sorteios usam o mapa anterior às Areias, ver `asLegacy`)
+  const liveH = (x: number, z: number) => (w.live ? w.live.height.sample(x, z) : w.heightAt(x, z));
+  const onNewTrail = (x: number, z: number) => !!w.live && w.live.pathClear.sample(x, z) > 0.35;
+  /** Planta (todos os sorteios acontecem sempre); devolve false se caiu sobre a trilha nova. */
+  const put = (layers: InstancedLayer[], x: number, z: number, s: number, sy: number, tint: number, lean = 0.08, sink = 0.15, rng: RNG = rngL): boolean => {
+    const h = liveH(x, z);
     const nr = w.normalAt(x, z);
     _e.set(nr.z * lean + rng.gauss() * 0.02, rng.next() * Math.PI * 2, -nr.x * lean + rng.gauss() * 0.02, 'YXZ');
     _q.setFromEuler(_e);
@@ -129,72 +142,181 @@ export function buildCerradoVegetation(
     _m.compose(_p, _q, _s);
     const warm = rng.gauss() * 0.04;
     _c.setRGB(tint * (1 + warm), tint, tint * (1 - warm * 1.4));
-    layers[rng.int(0, layers.length - 1)].add(_m, _c);
+    const layer = layers[rng.int(0, layers.length - 1)];
+    if (onNewTrail(x, z)) return false;
+    layer.add(_m, _c);
+    return true;
   };
 
-  // ---------- buritis: veredas (fileiras irregulares ao longo do eixo úmido) ----------
-  for (let z = AREA.z0; z < AREA.z1; z += 5) {
-    for (let x = AREA.x0; x < AREA.x1; x += 5) {
-      const px = x + rng.next() * 5, pz = z + rng.next() * 5;
-      const v = w.vereda.sample(px, pz);
-      if (v < 0.4) continue;
-      const p = smoothstep(0.4, 0.85, v) * (0.3 + 0.5 * smoothstep(-0.3, 0.4, n.fbm(px / 40, pz / 40, 2)));
-      if (rng.next() > p || !free(px, pz, 0)) continue;
-      put(buritis, px, pz, rng.range(0.82, 1.12), 1, rng.range(0.88, 1.06), 0.02, 0.05);
-      blockers.push({ x: px, z: pz, r: 0.6 });
+  // sorteios sobre o mapa anterior às Areias: as plantas aprovadas se repetem exatamente
+  w.asLegacy(() => {
+    const rng = rngL;
+    const n = new Simplex2(MAP.seed + 812);
+    const free = (x: number, z: number, r: number) => {
+      if (w.chapada.sample(x, z) < 0.45) return false;
+      if (w.reserved.sample(x, z) > 0.02 || w.pathClear.sample(x, z) > 0.35 || w.path.sample(x, z) > 0.1) return false;
+      if (w.lakeDistance.sample(x, z) < 6 + r) return false;
+      if (Math.hypot(x - CHAPADA.landing.x, z - CHAPADA.landing.z) < CHAPADA.landing.r) return false;
+      return true;
+    };
+    // ---------- buritis: veredas (fileiras irregulares ao longo do eixo úmido) ----------
+    for (let z = AREA.z0; z < AREA.z1; z += 5) {
+      for (let x = AREA.x0; x < AREA.x1; x += 5) {
+        const px = x + rng.next() * 5, pz = z + rng.next() * 5;
+        const v = w.vereda.sample(px, pz);
+        if (v < 0.4) continue;
+        const p = smoothstep(0.4, 0.85, v) * (0.3 + 0.5 * smoothstep(-0.3, 0.4, n.fbm(px / 40, pz / 40, 2)));
+        if (rng.next() > p || !free(px, pz, 0)) continue;
+        if (put(buritis, px, pz, rng.range(0.82, 1.12), 1, rng.range(0.88, 1.06), 0.02, 0.05)) blockers.push({ x: px, z: pz, r: 0.6 });
+      }
     }
-  }
 
-  // ---------- árvores, arbustos, canela e quartzito ----------
-  for (let z = AREA.z0; z < AREA.z1; z += 3) {
-    for (let x = AREA.x0; x < AREA.x1; x += 3) {
-      const px = x + rng.next() * 3, pz = z + rng.next() * 3;
-      const C = w.chapada.sample(px, pz);
-      const r0 = rng.next();
-      if (C < 0.45) continue;
-      const ver = w.vereda.sample(px, pz);
-      if (ver > 0.3) continue;
-      const rup = w.rupestre.sample(px, pz);
-      const slope = w.slopeAt(px, pz);
-      // manchas: campo limpo (aberto) × campo sujo × cerradinho
-      const sujo = smoothstep(-0.05, 0.35, n.fbm(px / 150 + 3, pz / 150, 3));
-      const mata = smoothstep(0.25, 0.55, n.fbm(px / 85 - 7, pz / 85, 3));
-      const hill = smoothstep(0.1, 0.5, rup);
-      // árvores tortuosas: cerrado rupestre (encostas e tálus) e capões de cerrado
-      const pTree = (hill * 0.11 + mata * 0.07 + sujo * 0.008) * (1 - smoothstep(0.75, 1.2, slope));
-      // arbustos nativos: campo sujo e bordas dos capões
-      const pBush = sujo * 0.05 + mata * 0.05 + hill * 0.03;
-      // canela-de-ema: lajedos e solo raso do campo rupestre
-      const pCanela = smoothstep(0.3, 0.7, rup) * 0.09;
-      // blocos de quartzito
-      const pRock = smoothstep(0.35, 0.8, rup) * 0.05 + smoothstep(0.9, 1.3, slope) * rup * 0.08;
-      if (r0 < pTree) {
-        if (!free(px, pz, 1) || slope > 0.9) continue;
-        const k = rng.next();
-        const kind: TwistedKind = k < 0.15 ? 'purple' : k < 0.23 ? 'pink' : 'green';
-        put(twisted[kind], px, pz, rng.range(0.75, 1.2), rng.range(0.9, 1.1), rng.range(0.86, 1.06));
-        blockers.push({ x: px, z: pz, r: 0.5 });
-      } else if (r0 < pTree + pBush) {
-        if (!free(px, pz, 0)) continue;
-        put(bushes, px, pz, rng.range(0.55, 1.25), rng.range(0.8, 1.15), rng.range(0.84, 1.06), 0.3, 0.1);
-      } else if (r0 < pTree + pBush + pCanela) {
-        if (!free(px, pz, 0)) continue;
-        put(canela, px, pz, rng.range(0.7, 1.25), 1, rng.range(0.85, 1.05), 0.05, 0.05);
-      } else if (r0 < pTree + pBush + pCanela + pRock) {
-        if (!free(px, pz, 0)) continue;
-        // lajes de quartzito: achatadas, alongadas, deitadas no declive
-        const size = rng.next() < 0.18 ? rng.range(1.4, 3.2) : rng.range(0.35, 1.1);
-        const h = w.heightAt(px, pz);
-        const nr = w.normalAt(px, pz);
-        _e.set(nr.z * 0.8 + rng.gauss() * 0.08, rng.next() * Math.PI * 2, -nr.x * 0.8 + rng.gauss() * 0.08, 'YXZ');
-        _q.setFromEuler(_e);
-        _p.set(px, h - size * 0.18, pz);
-        _s.set(size * rng.range(1.1, 1.7), size * rng.range(0.4, 0.65), size);
-        _m.compose(_p, _q, _s);
-        const b = rng.range(0.82, 1.05);
-        _c.setRGB(b, b * 0.98, b * 0.95);
-        rocks[rng.int(0, rocks.length - 1)].add(_m, _c);
-        if (size > 1.2) blockers.push({ x: px, z: pz, r: size * 0.8 });
+    // ---------- árvores, arbustos, canela e quartzito ----------
+    for (let z = AREA.z0; z < AREA.z1; z += 3) {
+      for (let x = AREA.x0; x < AREA.x1; x += 3) {
+        const px = x + rng.next() * 3, pz = z + rng.next() * 3;
+        const C = w.chapada.sample(px, pz);
+        const r0 = rng.next();
+        if (C < 0.45) continue;
+        const ver = w.vereda.sample(px, pz);
+        if (ver > 0.3) continue;
+        const rup = w.rupestre.sample(px, pz);
+        const slope = w.slopeAt(px, pz);
+        // manchas: campo limpo (aberto) × campo sujo × cerradinho
+        const sujo = smoothstep(-0.05, 0.35, n.fbm(px / 150 + 3, pz / 150, 3));
+        const mata = smoothstep(0.25, 0.55, n.fbm(px / 85 - 7, pz / 85, 3));
+        const hill = smoothstep(0.1, 0.5, rup);
+        // árvores tortuosas: cerrado rupestre (encostas e tálus) e capões de cerrado
+        const pTree = (hill * 0.11 + mata * 0.07 + sujo * 0.008) * (1 - smoothstep(0.75, 1.2, slope));
+        // arbustos nativos: campo sujo e bordas dos capões
+        const pBush = sujo * 0.05 + mata * 0.05 + hill * 0.03;
+        // canela-de-ema: lajedos e solo raso do campo rupestre
+        const pCanela = smoothstep(0.3, 0.7, rup) * 0.09;
+        // blocos de quartzito
+        const pRock = smoothstep(0.35, 0.8, rup) * 0.05 + smoothstep(0.9, 1.3, slope) * rup * 0.08;
+        if (r0 < pTree) {
+          if (!free(px, pz, 1) || slope > 0.9) continue;
+          const k = rng.next();
+          const kind: TwistedKind = k < 0.15 ? 'purple' : k < 0.23 ? 'pink' : 'green';
+          if (put(twisted[kind], px, pz, rng.range(0.75, 1.2), rng.range(0.9, 1.1), rng.range(0.86, 1.06))) blockers.push({ x: px, z: pz, r: 0.5 });
+        } else if (r0 < pTree + pBush) {
+          if (!free(px, pz, 0)) continue;
+          put(bushes, px, pz, rng.range(0.55, 1.25), rng.range(0.8, 1.15), rng.range(0.84, 1.06), 0.3, 0.1);
+        } else if (r0 < pTree + pBush + pCanela) {
+          if (!free(px, pz, 0)) continue;
+          put(canela, px, pz, rng.range(0.7, 1.25), 1, rng.range(0.85, 1.05), 0.05, 0.05);
+        } else if (r0 < pTree + pBush + pCanela + pRock) {
+          if (!free(px, pz, 0)) continue;
+          // lajes de quartzito: achatadas, alongadas, deitadas no declive
+          const size = rng.next() < 0.18 ? rng.range(1.4, 3.2) : rng.range(0.35, 1.1);
+          const h = liveH(px, pz);
+          const nr = w.normalAt(px, pz);
+          _e.set(nr.z * 0.8 + rng.gauss() * 0.08, rng.next() * Math.PI * 2, -nr.x * 0.8 + rng.gauss() * 0.08, 'YXZ');
+          _q.setFromEuler(_e);
+          _p.set(px, h - size * 0.18, pz);
+          _s.set(size * rng.range(1.1, 1.7), size * rng.range(0.4, 0.65), size);
+          _m.compose(_p, _q, _s);
+          const b = rng.range(0.82, 1.05);
+          _c.setRGB(b, b * 0.98, b * 0.95);
+          const rl = rocks[rng.int(0, rocks.length - 1)];
+          if (onNewTrail(px, pz)) continue;
+          rl.add(_m, _c);
+          if (size > 1.2) blockers.push({ x: px, z: pz, r: size * 0.8 });
+        }
+      }
+    }
+  });
+
+  // ---------- Areias do Norte: buritis nas baixadas, arvoretas tortas e arbustos no campo seco,
+  // blocos de arenito no tálus da serra; dunas, praias e cristas ficam abertas ----------
+  {
+    const rngA = new RNG(MAP.seed + 841);
+    const nA = new Simplex2(MAP.seed + 842);
+    const sandstone = createRockMaterial(tex, 0.04, undefined, { albedo: tex.terrainAlbedo3, normal: tex.terrainNormal3, layer: 7, scale: 4.5 });
+    const blocks = [0, 1].map((v) => {
+      const l = new InstancedLayer(
+        `areias.arenito.${v}`,
+        [
+          { parts: [{ geometry: rockGeometry(1650 + v, 4), material: sandstone }], maxDistance: d0 * 1.2 },
+          { parts: [{ geometry: rockGeometry(1650 + v, 2), material: sandstone }], maxDistance: Infinity },
+        ],
+        grid,
+        { castShadow: true, useColor: true, shadowLods: 1 },
+      );
+      out.push(l);
+      return l;
+    });
+    const A = AREIAS;
+    const zones = makeAreiasZones();
+    const freeA = (x: number, z: number) =>
+      w.areias.sample(x, z) > 0.6 && w.pathClear.sample(x, z) < 0.35 && w.path.sample(x, z) < 0.1 && w.reserved.sample(x, z) < 0.02 && w.waterDepth(x, z) <= 0;
+    for (let z = A.z0 + 2; z < A.z1; z += 4) {
+      for (let x = A.x0 + 2; x < Math.min(A.x1, MAP.bounds.x1 - 2); x += 4) {
+        const px = x + rngA.next() * 4, pz = z + rngA.next() * 4;
+        const r = rngA.next();
+        if (!freeA(px, pz)) continue;
+        const dune = w.splatDAt(px, pz, 0), beach = w.splatDAt(px, pz, 1), rock = w.splatDAt(px, pz, 3);
+        const ver = w.vereda.sample(px, pz);
+        const slope = w.slopeAt(px, pz);
+        // baixadas úmidas: buritis em grupos ao longo da água
+        if (ver > 0.4 && beach < 0.3) {
+          const pb = 0.2 * smoothstep(0.4, 0.8, ver) * smoothstep(-0.25, 0.25, nA.fbm(px / 26, pz / 26, 2));
+          if (r < pb && put(buritis, px, pz, rngA.range(0.8, 1.15), 1, rngA.range(0.88, 1.06), 0.02, 0.05, rngA)) blockers.push({ x: px, z: pz, r: 0.6 });
+          continue;
+        }
+        if (dune > 0.22 || beach > 0.3) continue;
+        // tálus e topo da serra: blocos de arenito caídos (paredões nus)
+        if (rock > 0.35) {
+          if (r < 0.06 * smoothstep(0.35, 0.7, rock) && slope < 1.4) {
+            const size = rngA.next() < 0.25 ? rngA.range(1.3, 3.0) : rngA.range(0.4, 1.1);
+            const nr = w.normalAt(px, pz);
+            _e.set(nr.z * 0.5 + rngA.gauss() * 0.1, rngA.next() * Math.PI * 2, -nr.x * 0.5 + rngA.gauss() * 0.1, 'YXZ');
+            _q.setFromEuler(_e);
+            _p.set(px, w.heightAt(px, pz) - size * 0.22, pz);
+            _s.set(size * rngA.range(1.0, 1.5), size * rngA.range(0.55, 0.85), size);
+            _m.compose(_p, _q, _s);
+            const b = rngA.range(0.86, 1.06);
+            _c.setRGB(b, b * 0.97, b * 0.93);
+            blocks[rngA.int(0, 1)].add(_m, _c);
+            if (size > 1.2) blockers.push({ x: px, z: pz, r: size * 0.8 });
+          }
+          continue;
+        }
+        if (slope > 0.75) continue;
+        const Z = zones(px, pz);
+        // cerradão: árvores altas e copas quase se tocando, sub-bosque de arbustos, ipês esparsos
+        if (Z.cerradao > 0.3) {
+          const k = smoothstep(0.3, 0.8, Z.cerradao);
+          if (r < 0.42 * k) {
+            const ipe = rngA.next();
+            if (ipe < 0.06) {
+              const c = rngA.next();
+              const L = c < 0.62 ? ipes.amarelo : c < 0.86 ? ipes.roxo : ipes.branco;
+              if (put(L, px, pz, rngA.range(1.25, 1.55), rngA.range(1.35, 1.6), rngA.range(0.92, 1.05), 0.03, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.55 });
+            } else {
+              const kind: TwistedKind = ipe < 0.9 ? 'green' : 'purple';
+              if (put(twisted[kind], px, pz, rngA.range(1.1, 1.55), rngA.range(1.25, 1.6), rngA.range(0.78, 0.98), 0.04, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.55 });
+            }
+          } else if (r < 0.42 * k + 0.3 * k) {
+            put(bushes, px, pz, rngA.range(0.7, 1.4), rngA.range(0.9, 1.3), rngA.range(0.78, 0.98), 0.3, 0.1, rngA);
+          }
+          if (Z.cerradao > 0.6) continue;
+        }
+        // campo seco: manchas de arvoretas tortas e arbustos baixos (campo cerrado ralo)
+        const wood = smoothstep(0.0, 0.5, nA.fbm(px / 60 + 7, pz / 60, 3)) * (1 - Z.dourado);
+        // ipês isolados no campo (florada que se vê de longe)
+        if (r > 0.995 && Z.dourado < 0.3) {
+          const c = rngA.next();
+          const L = c < 0.6 ? ipes.amarelo : c < 0.85 ? ipes.roxo : ipes.branco;
+          if (put(L, px, pz, rngA.range(1.1, 1.45), rngA.range(1.2, 1.5), rngA.range(0.92, 1.05), 0.04, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.5 });
+          continue;
+        }
+        if (r < 0.012 + wood * 0.05) {
+          const kind: TwistedKind = rngA.next() < 0.88 ? 'green' : 'pink';
+          if (put(twisted[kind], px, pz, rngA.range(0.55, 0.95), rngA.range(0.8, 1.0), rngA.range(0.86, 1.04), 0.08, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.45 });
+        } else if (r < 0.04 + wood * 0.11) {
+          put(bushes, px, pz, rngA.range(0.5, 1.1), rngA.range(0.75, 1.05), rngA.range(0.84, 1.04), 0.3, 0.1, rngA);
+        }
       }
     }
   }
@@ -212,6 +334,68 @@ export function buildCerradoVegetation(
  */
 export class CerradoCover {
   readonly layers: InstancedLayer[] = [];
+  /**
+   * Chão das Areias do Norte: dunas e praias quase nuas (tufos raros), capim dourado e ciperáceas
+   * nas clareiras úmidas, touceiras douradas ralas no campo de areia (o solo aparece entre elas).
+   */
+  private areiasTuft(px: number, pz: number, place: (layer: InstancedLayer, x: number, z: number, sx: number, sy: number, tint: [number, number, number], lean?: number) => void, rng: RNG) {
+    const w = this.w, n = this.n;
+    if (w.waterDepth(px, pz) > 0.02) return;
+    const dune = w.splatDAt(px, pz, 0), beach = w.splatDAt(px, pz, 1), peat = w.splatDAt(px, pz, 2), rock = w.splatDAt(px, pz, 3);
+    const ver = w.vereda.sample(px, pz);
+    const r2 = rng.next();
+    if (beach > 0.4) {
+      if (r2 < 0.02) place(this.sedge, px, pz, rng.range(0.6, 0.9), rng.range(0.7, 1.0), [0.95, 1, 0.9]);
+      return;
+    }
+    // vereda: ciperáceas no brejo; capim dourado (hastes douradas, capítulos claros) nas clareiras
+    if (ver > 0.4 || peat > 0.35) {
+      const clearing = smoothstep(0.1, 0.45, n.fbm(px / 9 + 70, pz / 9, 2));
+      if (r2 < 0.45 * clearing) place(this.chuveirinho, px, pz, rng.range(0.85, 1.25), rng.range(0.9, 1.3), [1.32, 1.06, 0.42], 0.15);
+      else {
+        // brejo: ciperáceas em moitas (densidade por manchas), capim verde baixo e solo úmido entre elas
+        const moita = smoothstep(-0.15, 0.45, n.fbm(px / 5 + 13, pz / 5, 2)) * (0.35 + 0.65 * smoothstep(0.3, 0.7, Math.max(peat, ver)));
+        const t = rng.range(0.82, 1.0);
+        if (r2 < 0.45 * clearing + 0.4 * moita) place(this.sedge, px, pz, rng.range(0.55, 1.2), rng.range(0.6, 1.25), [t * 0.95, t, t * 0.8]);
+        else if (r2 < 0.45 * clearing + 0.4 * moita + 0.12) place(this.green[0], px, pz, rng.range(0.45, 0.75), rng.range(0.8, 1.1), [0.92, 0.98, 0.78]);
+      }
+      return;
+    }
+    // dunas: só tufos isolados na base; cristas limpas
+    if (dune > 0.5) {
+      if (r2 < 0.012 * (1 - smoothstep(0.5, 0.9, dune))) place(this.gold[0], px, pz, rng.range(0.45, 0.75), rng.range(0.8, 1.1), [1.02, 1, 0.92]);
+      return;
+    }
+    if (rock > 0.5) {
+      if (r2 < 0.05) place(this.bromelia, px, pz, rng.range(0.7, 1.1), rng.range(0.8, 1.1), [1, 0.96, 0.9]);
+      return;
+    }
+    // campos de capim dourado: hastes douradas densas com capítulos claros, entre touceiras baixas
+    const Z = this.zones(px, pz);
+    if (Z.dourado > 0.25 && dune < 0.3) {
+      const k = smoothstep(0.25, 0.7, Z.dourado);
+      if (r2 < 0.6 * k) {
+        place(this.chuveirinho, px, pz, rng.range(0.85, 1.25), rng.range(0.9, 1.35), [1.45, 1.08, 0.3], 0.12);
+        return;
+      }
+      if (r2 < 0.97 * k) {
+        // touceiras douradas (palha clara) entre as hastes
+        const t = rng.range(0.95, 1.1);
+        place(this.gold[0], px, pz, rng.range(0.5, 0.85), rng.range(0.8, 1.1), [t * 1.18, t * 1.0, t * 0.55]);
+        return;
+      }
+      return;
+    }
+    // cerradão: chão sombreado com folhiço, pouco capim
+    if (Z.cerradao > 0.5 && r2 > 0.3) return;
+    // campo de areia: touceiras douradas em manchas, chão aparecendo
+    const clump = smoothstep(-0.3, 0.4, n.fbm(px / 8 + 31, pz / 8, 2)) * (1 - dune * 1.4);
+    if (r2 > 0.55 * clump) return;
+    const tone = rng.range(0.9, 1.08);
+    if (rng.next() < 0.82) place(this.gold[0], px, pz, rng.range(0.55, 1.0), rng.range(0.8, 1.15), [tone * 1.04, tone, tone * 0.9]);
+    else place(this.seedGrass, px, pz, rng.range(0.7, 1.1), rng.range(0.8, 1.2), [1.04, 1, 0.9]);
+  }
+
   private gold: InstancedLayer[];
   private green: InstancedLayer[];
   private seedGrass: InstancedLayer;
@@ -220,11 +404,14 @@ export class CerradoCover {
   private sedge: InstancedLayer;
   private bromelia: InstancedLayer;
   private n: Simplex2;
+  private zones = makeAreiasZones();
   private density: number;
   /** chunks gerados (índice → camadas tocadas) */
   readonly loaded = new Set<number>();
   /** chunks da grade que têm Chapada */
   readonly candidates: Int32Array;
+  /** Fileiras de chunks acrescentadas ao norte pelas Areias (semente relativa à borda antiga). */
+  private readonly jLegacy = Math.round((MAP.legacyZ0 - MAP.bounds.z0) / MAP.chunkSize);
   /** raio de geração (m) */
   readonly radius: number;
 
@@ -268,7 +455,7 @@ export class CerradoCover {
       for (let i = 0; i < grid.nx; i++) {
         const x0 = grid.x0 + i * grid.size, z0 = grid.z0 + j * grid.size;
         let any = false;
-        for (let s = 0; s <= 4 && !any; s++) for (let t = 0; t <= 4 && !any; t++) any = w.chapada.sample(x0 + (s / 4) * grid.size, z0 + (t / 4) * grid.size) > 0.3;
+        for (let s = 0; s <= 4 && !any; s++) for (let t = 0; t <= 4 && !any; t++) any = Math.max(w.chapada.sample(x0 + (s / 4) * grid.size, z0 + (t / 4) * grid.size), w.areias.sample(x0 + (s / 4) * grid.size, z0 + (t / 4) * grid.size)) > 0.3;
         if (any) cand.push(j * grid.nx + i);
       }
     this.candidates = Int32Array.from(cand);
@@ -281,7 +468,8 @@ export class CerradoCover {
     const g = this.grid, w = this.w, n = this.n;
     const i = c % g.nx, j = Math.floor(c / g.nx);
     const x0 = g.x0 + i * g.size, z0 = g.z0 + j * g.size;
-    const rng = new RNG(hash2(i, j, MAP.seed + 830) * 4294967296);
+    // semente pela fileira relativa à borda norte anterior às Areias (chunks antigos não mudam)
+    const rng = new RNG(hash2(i, j - this.jLegacy, MAP.seed + 830) * 4294967296);
     const buf = new Map<InstancedLayer, { m: number[]; c: number[] }>();
     const place = (layer: InstancedLayer, x: number, z: number, sx: number, sy: number, tint: [number, number, number], lean = 0.4) => {
       const h = w.heightAt(x, z);
@@ -301,9 +489,14 @@ export class CerradoCover {
       for (let x = x0; x < x0 + g.size; x += step) {
         const px = x + rng.next() * step, pz = z + rng.next() * step;
         const r = rng.next();
-        const C = w.chapada.sample(px, pz);
+        const M = w.areias.sample(px, pz);
+        const C = Math.max(w.chapada.sample(px, pz), M);
         if (C < 0.3 || r > C) continue;
         if (w.path.sample(px, pz) > 0.4 || w.reserved.sample(px, pz) > 0.3) continue;
+        if (M > 0.5) {
+          this.areiasTuft(px, pz, place, rng);
+          continue;
+        }
         const d = w.lakeDistance.sample(px, pz);
         if (d < 1.5) continue;
         const ver = w.vereda.sample(px, pz);

@@ -67,7 +67,9 @@ export class TerrainSystem {
       const wl = world.waterLevel.data[i];
       this.fieldData[i * 4 + 2] = half(wl > -100 ? wl : 0);
       // A = influência andina (gradiente contínuo de cor grama → puna); negativo = Chapada (cerrado)
-      this.fieldData[i * 4 + 3] = half(world.andes.data[i] - world.chapada.data[i]);
+      // Areias do Norte contam como Chapada (mesmo sol do cerrado, caminhos de terra arenosa)
+      const M = world.areias.data[i];
+      this.fieldData[i * 4 + 3] = half(world.andes.data[i] * (1 - M) - Math.max(world.chapada.data[i], M));
     }
     this.fieldTex = new THREE.DataTexture(this.fieldData, SX, SZ, THREE.RGBAFormat, THREE.HalfFloatType);
     this.fieldTex.magFilter = this.fieldTex.minFilter = THREE.LinearFilter;
@@ -75,7 +77,7 @@ export class TerrainSystem {
     this.fieldTex.needsUpdate = true;
     this.canopyData = new Uint8Array(SX * SZ * 4);
     this.canopyTex = mkTex(this.canopyData);
-    this.material = createTerrainMaterial(tex, mkTex(world.splat), mkTex(world.splatB), mkTex(world.splatC), this.fieldTex, this.canopyTex, b, q);
+    this.material = createTerrainMaterial(tex, mkTex(world.splat), mkTex(world.splatB), mkTex(world.splatC), mkTex(world.splatD), this.fieldTex, this.canopyTex, b, q);
 
     for (let z0 = b.z0; z0 < b.z1 - 1e-3; z0 += CHUNK)
       for (let x0 = b.x0; x0 < b.x1 - 1e-3; x0 += CHUNK) {

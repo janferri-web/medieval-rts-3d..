@@ -307,7 +307,7 @@ export class Rider extends Soldier {
     const dt = this.lastDt;
     const yawRate = dt > 0 ? angDelta(this.yaw, this.lastYaw) / dt : 0;
     this.lastYaw = this.yaw;
-    h.update(dt, this.speed, yawRate, (x, z) => this.world.heightAt(x, z));
+    h.update(dt, this.speed, yawRate, (x, z) => this.world.groundAt(x, z));
     const av = this.avatar;
     const hipY = (av.rig.rest.get('hips')?.y ?? 0.95) * 0.98 * BALANCE.charScale;
     h.saddle(_p, _q);
@@ -316,7 +316,7 @@ export class Rider extends Soldier {
       this.fallT += dt;
       const k = Math.min(1, Math.max(0, (this.fallT - 0.5) / 0.9));
       const side = _v.set(1.2, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
-      const ground = new THREE.Vector3(this.pos.x + side.x, this.world.heightAt(this.pos.x + side.x, this.pos.z + side.z), this.pos.z + side.z);
+      const ground = new THREE.Vector3(this.pos.x + side.x, this.world.groundAt(this.pos.x + side.x, this.pos.z + side.z), this.pos.z + side.z);
       const seat = _p.clone().addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(_q), -hipY);
       av.root.position.lerpVectors(seat, ground, k * k);
       av.root.rotation.set(0, this.yaw, 0);
@@ -471,7 +471,7 @@ export class CavalrySystem {
   spawn(kind: MountedKind | 'packHorse', at: THREE.Vector3, spot: THREE.Vector3, name: string) {
     if (kind === 'packHorse') {
       const h = new Horse(this.coat++, { blanket: new THREE.Color('#7a6a52'), pack: true });
-      h.root.position.set(at.x, this.g.world.heightAt(at.x, at.z), at.z);
+      h.root.position.set(at.x, this.g.world.groundAt(at.x, at.z), at.z);
       this.group.add(h.root);
       this.packHorses.push({ horse: h, pos: h.root.position.clone(), yaw: 0, wander: 3, target: spot.clone(), speed: 0 });
       return null;
@@ -537,10 +537,10 @@ export class CavalrySystem {
       ph.speed += (want - ph.speed) * Math.min(1, dt * 2);
       ph.pos.x += Math.sin(ph.yaw) * ph.speed * dt;
       ph.pos.z += Math.cos(ph.yaw) * ph.speed * dt;
-      ph.pos.y = this.g.world.heightAt(ph.pos.x, ph.pos.z);
+      ph.pos.y = this.g.world.groundAt(ph.pos.x, ph.pos.z);
       ph.horse.root.position.copy(ph.pos);
       ph.horse.root.rotation.y = ph.yaw;
-      ph.horse.update(dt, ph.speed, 0, (x, z) => this.g.world.heightAt(x, z));
+      ph.horse.update(dt, ph.speed, 0, (x, z) => this.g.world.groundAt(x, z));
     }
   }
 
@@ -564,7 +564,7 @@ export class CavalrySystem {
     const heavy = kind === 'heavyCav';
     const horse = new Horse(heavy ? 2 : kind === 'lightCav' ? 0 : 5, { blanket: this.kingdomColor().clone(), barding: heavy ? this.kingdomColor().clone() : undefined, heavy, model: imp?.horse });
     // terreno plano (y = 0) para a miniatura: mesma montagem da sela usada no jogo
-    const flat = new Proxy(this.g.world, { get: (t, k) => (k === 'heightAt' ? () => 0 : Reflect.get(t, k)) });
+    const flat = new Proxy(this.g.world, { get: (t, k) => (k === 'heightAt' || k === 'groundAt' ? () => 0 : Reflect.get(t, k)) });
     const r = new Rider(kind, av, this.g.nav, flat, horse, this.kingdomColor());
     grp.add(horse.root, av.root);
     r.place(0, 0, 0);

@@ -74,9 +74,10 @@ export class VegetationSystem {
     const near = createGroundCoverMaterials(this.tex, this.q, [62, 85], this.tex.andes, 0.25);
     buildAndesVegetation(this.world, this.grid, { andes: near.mat, andesDepth: near.depth, andesFar: far.mat, rock: createRockMaterial(this.tex, 0.12) }, this.q.groundCoverDensity, this.cover!, this.layers);
     // Chapada (expansão norte): sorteios e ids de recurso próprios, depois de toda a região aprovada
-    this.northIds(() => plant(2));
+    this.world.asLegacy(() => this.northIds(() => plant(2)));
     this.world.legacyForest = null;
     const ch = buildCerradoVegetation(this.world, this.grid, this.tex, this.q, this.treeMats!, this.layers);
+    this.world.dropLegacy();
     this.blockers = ch.blockers;
     this.cerradoCover = ch.cover;
     for (const l of this.layers) {
@@ -204,7 +205,7 @@ export class VegetationSystem {
       // faixa original (z ±286): mesma sequência aleatória de antes da expansão norte
       { rng: new RNG(MAP.seed + 19), x0: w.bounds.x0 + 2, x1: -H, z0: -286, z1: w.bounds.z1 - 2 },
       // expansão norte (Chapada): só a floresta boreal remanescente e as encostas a oeste
-      { rng: new RNG(MAP.seed + 29), x0: w.bounds.x0 + 2, x1: w.bounds.x1 - 2, z0: w.bounds.z0 + 2, z1: -286 },
+      { rng: new RNG(MAP.seed + 29), x0: w.bounds.x0 + 2, x1: w.bounds.x1 - 2, z0: MAP.legacyZ0 + 2, z1: -286 },
     ];
     // raleamento do miolo da mata (passagens sinuosas e clareiras pequenas para o combate em 3ª pessoa)
     const thin = new ForestThinning(MAP.seed + 61);
@@ -268,7 +269,9 @@ export class VegetationSystem {
         const s = lerp(sp.scaleRange[0], sp.scaleRange[1], Math.pow(rng.next(), 0.8)) * youth;
         const aniso = rng.range(0.92, 1.08);
         const n = w.normalAt(px, pz);
-        compose(px, h - 0.12 * s, pz, rng.next() * Math.PI * 2, n.z * 0.15 + rng.gauss() * 0.02, -n.x * 0.15 + rng.gauss() * 0.02, s * aniso, s, s / aniso);
+        // relevo atual (a trilha das Areias rebaixa um pouco o terreno perto dela)
+        const hy = w.live ? w.live.height.sample(px, pz) : h;
+        compose(px, hy - 0.12 * s, pz, rng.next() * Math.PI * 2, n.z * 0.15 + rng.gauss() * 0.02, -n.x * 0.15 + rng.gauss() * 0.02, s * aniso, s, s / aniso);
         // variação de tonalidade por instância
         const bright = rng.range(0.86, 1.1);
         const warm = rng.gauss() * 0.04 + (sp.id === 'birch' || sp.id === 'aspen' ? 0.03 : 0);
@@ -278,10 +281,15 @@ export class VegetationSystem {
         // decidido depois de todos os sorteios: as árvores que ficam não mudam
         const playable = w.isPlayable(px, pz);
         if (playable && A < 0.3 && V < 0.2 && !thin.keep(px, pz, f, hash2(Math.round(px * 64), Math.round(pz * 64), MAP.seed + 67))) continue;
+        // sobre a trilha das Areias: não planta, mas consome o id (os ids seguintes não mudam)
+        if (w.live && w.live.pathClear.sample(px, pz) > 0.5) {
+          if (playable) w.resourceIdCursor++;
+          continue;
+        }
         const inst = layer.add(_m, _c);
         if (playable) {
           // fileiras ao norte da retomada (Chapada): ids da faixa própria da expansão
-          const res = { kind: 'wood' as const, variant: sp.id, x: px, y: h, z: pz, radius: 0.5 * s, amount: Math.round(80 + 120 * s * (sp.baseHeight / 15)) };
+          const res = { kind: 'wood' as const, variant: sp.id, x: px, y: hy, z: pz, radius: 0.5 * s, amount: Math.round(80 + 120 * s * (sp.baseHeight / 15)) };
           const node = resumed ? w.addResource(res) : this.northIds(() => w.addResource(res));
           this.trees.set(node.id, {
             resourceId: node.id,

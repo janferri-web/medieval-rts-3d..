@@ -8,7 +8,9 @@ import type { Bounds } from './Grid';
 export const MAP = {
   seed: 1337,
   /** Retângulo total do terreno com dados em 1 m (inclui bordas decorativas e a cordilheira próxima). */
-  bounds: { x0: -736, x1: 288, z0: -736, z1: 288 } as Bounds,
+  bounds: { x0: -736, x1: 288, z0: -1248, z1: 288 } as Bounds,
+  /** Borda norte dos dados antes das Areias do Norte: varreduras da vegetação aprovada param aqui. */
+  legacyZ0: -736,
   /** Meia-largura do quadrado original (aldeia + lago); também usado pela navegação naval. */
   worldHalf: 288,
   /** Meia-largura da área jogável original. */
@@ -113,8 +115,11 @@ export const PLAY_AREAS: Bounds[] = [
   { x0: -160, x1: 160, z0: -160, z1: 160 },
   { x0: -560, x1: -150, z0: -232, z1: 232 },
   { x0: -120, x1: 262, z0: -690, z1: -150 },
+  // Areias do Norte (além da serra norte da Chapada) e o corredor da passagem
+  { x0: -296, x1: 276, z0: -1176, z1: -736 },
+  { x0: 30, x1: 112, z0: -742, z1: -686 },
 ];
-export const PLAY_BOUNDS: Bounds = { x0: -560, x1: 262, z0: -690, z1: 232 };
+export const PLAY_BOUNDS: Bounds = { x0: -560, x1: 276, z0: -1176, z1: 232 };
 
 /** Aldeia ampliada: área aberta reservada ao crescimento em volta do castelo. */
 export const VILLAGE = { x: 34, z: 16, rx: 92, rz: 72 };
@@ -200,4 +205,133 @@ export const CHAPADA_PATHS: { pts: [number, number][]; w: number }[] = [
   { w: 2.4, pts: [[62, -140], [58, -176], [46, -228], [28, -290], [4, -350], [-24, -404], [-52, -440], [-74, -456]] },
   // ramal leste: campo limpo até a vereda dos buritis junto à baía
   { w: 2.0, pts: [[46, -228], [96, -262], [150, -292], [208, -322]] },
+];
+
+/** Areias do Norte: coordenadas locais do módulo (leste, norte a partir do canto sudoeste) → mundo. */
+const AW = (e: number, n: number): [number, number] => [-312 + e, -736 - n];
+
+/**
+ * Areias do Norte (expansão inspirada no Jalapão, TO): módulo de 600 × 450 m além da serra norte
+ * da Chapada, alinhado aos 600 m mais orientais da borda antiga. Areia alaranjada, dunas ao pé de
+ * uma serra de arenito de topo plano, rio de água limpa com praia clara, córrego com buritis que
+ * nasce numa vereda a oeste, manchas de cerradão, campos de capim dourado e ipês. Pontes onde as
+ * trilhas cruzam a água. Posições escolhidas sobre o relevo real.
+ */
+export const AREIAS = {
+  /** retângulo do módulo (mundo) */
+  x0: -312,
+  x1: 288,
+  z0: -1186,
+  z1: -736,
+  /** largura (m) da faixa de transição Chapada → areia */
+  blend: 55,
+  /** sela da serra norte da Chapada por onde passa a trilha */
+  pass: AW(378, 0),
+  /** lomba de areia firme logo depois da entrada (esconde a vista até o alto) */
+  lomba: { at: AW(372, 46), top: 37.5, rx: 52, rz: 30 },
+  /** dunas: três cordões (linha da crista, altura acima da base); face suave a oeste, face de deslizamento a leste */
+  dunes: [
+    { h: 24, pts: [AW(148, 112), AW(166, 150), AW(160, 196), AW(171, 236), AW(166, 262)] },
+    { h: 17, pts: [AW(208, 128), AW(222, 160), AW(214, 200), AW(226, 236)] },
+    { h: 12, pts: [AW(252, 168), AW(262, 196), AW(256, 226)] },
+  ],
+  /** serra de arenito: linha do pé do paredão (o platô fica ao norte), alturas absolutas */
+  scarp: {
+    foot: [AW(-60, 300), AW(-10, 306), AW(40, 318), AW(95, 326), AW(145, 330), AW(195, 337), AW(245, 348), AW(290, 365), AW(318, 392), AW(338, 424), AW(390, 438), AW(460, 446), AW(540, 452), AW(660, 460)],
+    top: 100,
+    /** patamar do mirante (cortado no paredão), sua altura e a rampa que sobe pela face a partir do oeste */
+    bench: { a: AW(112, 342), b: AW(198, 352), h: 55, depth: 26 },
+    ramp: { a: AW(30, 317), b: AW(114, 336) },
+    /** saliência que desce do patamar para leste até o alto da margem do rio */
+    ledge: { a: AW(198, 343), mid: AW(246, 355), b: AW(296, 374) },
+  },
+  /** rio: eixo, nível da água (m) e meia-largura; continua para leste além da borda dos dados */
+  river: [
+    { p: AW(330, 404), lvl: 27.0, w: 2.2 },
+    { p: AW(352, 380), lvl: 26.7, w: 3.2 },
+    { p: AW(386, 356), lvl: 26.2, w: 4.2 },
+    { p: AW(430, 330), lvl: 25.7, w: 5 },
+    { p: AW(462, 300), lvl: 25.2, w: 5.5 },
+    { p: AW(480, 262), lvl: 24.7, w: 6 },
+    { p: AW(495, 220), lvl: 24.2, w: 6 },
+    { p: AW(506, 180), lvl: 23.7, w: 6.5 },
+    { p: AW(518, 148), lvl: 23.4, w: 7 },
+    { p: AW(514, 120), lvl: 23.1, w: 7 },
+    { p: AW(497, 100), lvl: 22.9, w: 6.5 },
+    { p: AW(486, 80), lvl: 22.7, w: 6.5 },
+    { p: AW(496, 62), lvl: 22.5, w: 6.5 },
+    { p: AW(522, 52), lvl: 22.3, w: 6 },
+    // corredeira (desnível sobre lajes de arenito)
+    { p: AW(540, 48), lvl: 22.1, w: 5 },
+    { p: AW(560, 45), lvl: 20.6, w: 4.6 },
+    { p: AW(582, 42), lvl: 20.3, w: 6 },
+    { p: AW(600, 40), lvl: 20.1, w: 6.5 },
+    { p: AW(660, 30), lvl: 19.5, w: 7 },
+    { p: AW(740, 14), lvl: 18.5, w: 7.5 },
+    { p: AW(840, -6), lvl: 17.2, w: 8 },
+    { p: AW(960, -30), lvl: 15.8, w: 9 },
+  ],
+  /** trecho da corredeira (índices dos nós) */
+  rapids: [14, 15] as [number, number],
+  /** praia clara na parte interna da curva */
+  beach: { at: AW(492, 138), r: 22 },
+  /**
+   * córregos: da nascente (vereda) até a foz no rio; nível calculado do relevo (sempre descendo) e
+   * meia-largura da nascente à foz
+   */
+  streams: [
+    {
+      name: 'Córrego das Dunas',
+      w0: 0.9,
+      w1: 3.2,
+      pts: [AW(18, 236), AW(50, 258), AW(84, 280), AW(120, 292), AW(160, 298), AW(205, 302), AW(250, 308), AW(292, 312), AW(318, 296), AW(342, 268), AW(366, 238), AW(394, 212), AW(428, 198), AW(466, 190), AW(503, 184)] as [number, number][],
+    },
+  ],
+  /** manchas de cerradão (mata seca alta) */
+  cerradao: [
+    { at: AW(66, 150), r: 58 },
+    { at: AW(318, 232), r: 40 },
+    { at: AW(566, 128), r: 34 },
+    { at: AW(250, 380), r: 30 },
+  ] as { at: [number, number]; r: number }[],
+  /** campos de capim dourado (areia úmida junto às veredas e ao córrego) */
+  dourado: [
+    { at: AW(52, 248), r: 34 },
+    { at: AW(412, 262), r: 30 },
+    { at: AW(300, 64), r: 36 },
+    { at: AW(200, 286), r: 26 },
+  ] as { at: [number, number]; r: number }[],
+  /** veredas (baixadas úmidas com buritis) */
+  wetlands: [
+    { at: AW(450, 298), r: 24 },
+    { at: AW(20, 232), r: 26 },
+  ],
+};
+
+/** Trilhas das Areias: extensão do ramal leste da Chapada (contorna o Morro da Baleia pelo lado seco das veredas) e o circuito. */
+export const AREIAS_PATHS: { pts: [number, number][]; w: number; grade?: number }[] = [
+  // ramal leste → lado seco da vereda leste → contorno da cabeça do Morro → lado seco da vereda norte → sela
+  {
+    w: 2.6,
+    grade: 0.25,
+    pts: [[208, -322], [196, -368], [210, -424], [226, -478], [231, -502], [233, -524], [234, -544], [233, -562], [228, -582], [212, -606], [188, -626], [160, -642], [130, -648], [104, -654], [84, -662], [68, -674], [59, -694], [60, -716], AW(378, 0), AW(376, 22), AREIAS.lomba.at, AW(368, 78)],
+  },
+  // braço oeste: dunas (pela face suave do cordão maior) → rampa → mirante → saliência → alto da margem
+  {
+    w: 2.3,
+    grade: 0.26,
+    pts: [AW(368, 78), AW(326, 106), AW(276, 124), AW(232, 126), AW(186, 108), AW(146, 120), AW(140, 156), AW(146, 196), AW(150, 236), AW(132, 270), AW(96, 296), AW(54, 312), AREIAS.scarp.ramp.a, AREIAS.scarp.ramp.b, AW(136, 350), AW(160, 354), AW(184, 350), AREIAS.scarp.ledge.a, AREIAS.scarp.ledge.mid, AREIAS.scarp.ledge.b, AW(316, 384)],
+  },
+  // braço leste: praia do rio → margem (ponte sobre o córrego) → vereda → margem alta → cabeceira (encontro)
+  {
+    w: 2.2,
+    grade: 0.22,
+    pts: [AW(368, 78), AW(410, 96), AW(452, 116), AW(482, 132), AW(476, 170), AW(462, 214), AW(446, 252), AW(430, 276), AW(414, 300), AW(398, 324), AW(370, 346), AW(344, 368), AW(316, 384)],
+  },
+  // ramal da corredeira: ponte sobre o rio e mirante na margem leste
+  {
+    w: 2.0,
+    grade: 0.22,
+    pts: [AW(452, 116), AW(466, 100), AW(478, 91), AW(504, 87), AW(530, 84), AW(556, 72)],
+  },
 ];

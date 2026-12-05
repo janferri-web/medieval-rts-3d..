@@ -18,6 +18,8 @@ export enum TerrainType {
   Puna = 8,
   /** encosta montanhosa (não construível) */
   Mountain = 9,
+  /** areia (dunas, praia de rio) */
+  Sand = 10,
 }
 
 /** Recursos naturais registrados no mapa (consumidos por sistemas futuros de coleta). */
@@ -72,6 +74,8 @@ export class WorldMap {
   readonly vereda: ScalarGrid;
   /** afloramentos de quartzito (campo/cerrado rupestre, paredões do Morro da Baleia) */
   readonly rupestre: ScalarGrid;
+  /** Areias do Norte: 0 = fora, 1 = módulo pleno (transição contínua a partir da serra norte da Chapada) */
+  readonly areias: ScalarGrid;
   readonly padHeights: number[] = [];
   /** Pesos de material por amostra: R=floresta, G=rocha, B=areia, A=lama (grama = restante). */
   splat!: Uint8Array;
@@ -79,6 +83,8 @@ export class WorldMap {
   splatB!: Uint8Array;
   /** Terceiro conjunto (Chapada): R=capim do cerrado, G=solo laterítico, B=quartzito, A=areia quartzosa. */
   splatC!: Uint8Array;
+  /** Quarto conjunto (Areias do Norte): R=areia alaranjada, G=areia clara de praia, B=terra úmida escura, A=arenito. */
+  splatD!: Uint8Array;
   /** Tipo de terreno por amostra. */
   terrainType!: Uint8Array;
   /** Máscara de caminhabilidade (1 = andável). Pré-cálculo para pathfinding futuro. */
@@ -90,6 +96,13 @@ export class WorldMap {
    * para repetir exatamente os sorteios da região aprovada; liberada depois (`dropLegacy`).
    */
   legacyForest: ScalarGrid | null = null;
+  /**
+   * Caminhos, faixa livre e relevo como eram antes das trilhas das Areias do Norte: os sorteios da
+   * vegetação da Chapada usam estes dados (mesma sequência aleatória); liberados após a montagem.
+   */
+  prePath: ScalarGrid | null = null;
+  prePathClear: ScalarGrid | null = null;
+  legacyHeight: ScalarGrid | null = null;
 
   constructor(
     readonly bounds: Bounds = MAP.bounds,
@@ -113,6 +126,16 @@ export class WorldMap {
     this.chapada = mk();
     this.vereda = mk();
     this.rupestre = mk();
+    this.areias = mk();
+  }
+
+  /** Inclinação com o relevo anterior às trilhas das Areias (sorteios da vegetação aprovada). */
+  /** Peso (0..1) de um canal do quarto conjunto de texturas (Areias). */
+  splatDAt(x: number, z: number, ch: number): number {
+    const g = this.height;
+    const ix = Math.round((x - g.x0) * g.resolution), iz = Math.round((z - g.z0) * g.resolution);
+    if (ix < 0 || iz < 0 || ix >= g.sizeX || iz >= g.sizeZ) return 0;
+    return this.splatD[(iz * g.sizeX + ix) * 4 + ch] / 255;
   }
 
   get sizeX() {
@@ -130,6 +153,32 @@ export class WorldMap {
 
   heightAt(x: number, z: number): number {
     return this.height.sample(x, z);
+  }
+
+  /** Pontes (trilhas sobre rio/córrego): eixo, alturas do tabuleiro nas cabeceiras, meia-largura. */
+  readonly bridges: Bridge[] = [];
+
+  /** Altura do tabuleiro de ponte em (x, z) ou null fora delas. */
+  bridgeAt(x: number, z: number): number | null {
+    for (const b of this.bridges) {
+      const dx = b.bx - b.ax, dz = b.bz - b.az;
+      const l2 = dx * dx + dz * dz;
+      const t = ((x - b.ax) * dx + (z - b.az) * dz) / l2;
+      if (t < -0.02 || t > 1.02) continue;
+      const tc = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = b.ax + dx * tc - x, pz = b.az + dz * tc - z;
+      if (px * px + pz * pz > b.hw * b.hw) continue;
+      return b.ha + (b.hb - b.ha) * tc + bridgeCamber(b, tc);
+    }
+    return null;
+  }
+
+  /** Chão para quem anda: relevo ou tabuleiro de ponte. */
+  groundAt(x: number, z: number): number {
+    const h = this.height.sample(x, z);
+    if (this.bridges.length === 0) return h;
+    const d = this.bridgeAt(x, z);
+    return d !== null && d > h - 0.3 ? Math.max(h, d) : h;
   }
 
   normalAt(x: number, z: number, out = new THREE.Vector3()): THREE.Vector3 {
@@ -173,8 +222,47 @@ export class WorldMap {
   }
 
   isPlayable(x: number, z: number): boolean {
-    for (const a of PLAY_AREAS) if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return true;
+    const n = this.legacyAreas ?? PLAY_AREAS.length;
+    for (let k = 0; k < n; k++) {
+      const a = PLAY_AREAS[k];
+      if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return true;
+    }
     return false;
+  }
+
+  /** Áreas jogáveis consideradas durante `asLegacy` (as anteriores às Areias). */
+  private legacyAreas: number | null = null;
+  /** Relevo e trilhas atuais enquanto `asLegacy` expõe os anteriores (posicionamento e exclusão). */
+  live: { height: ScalarGrid; path: ScalarGrid; pathClear: ScalarGrid } | null = null;
+
+  /**
+   * Executa `fn` vendo o mapa como era antes da expansão das Areias (relevo sem a trilha nova,
+   * trilhas antigas, áreas jogáveis antigas): os sorteios da vegetação aprovada se repetem
+   * exatamente. `live` dá acesso ao relevo/trilhas atuais.
+   */
+  asLegacy<T>(fn: () => T): T {
+    if (!this.legacyHeight || !this.prePath || !this.prePathClear) return fn();
+    const self = this as unknown as { height: ScalarGrid; path: ScalarGrid; pathClear: ScalarGrid };
+    const live = { height: this.height, path: this.path, pathClear: this.pathClear };
+    self.height = this.legacyHeight;
+    self.path = this.prePath;
+    self.pathClear = this.prePathClear;
+    this.live = live;
+    this.legacyAreas = 3;
+    try {
+      return fn();
+    } finally {
+      self.height = live.height;
+      self.path = live.path;
+      self.pathClear = live.pathClear;
+      this.live = null;
+      this.legacyAreas = null;
+    }
+  }
+
+  /** Descarta os instantâneos anteriores às Areias (depois de montar a vegetação). */
+  dropLegacy() {
+    this.legacyHeight = this.prePath = this.prePathClear = null;
   }
 
   terrainTypeAt(x: number, z: number): TerrainType {
@@ -199,3 +287,23 @@ export class WorldMap {
 }
 
 const _n = new THREE.Vector3();
+
+export interface Bridge {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  /** altura do tabuleiro em cada cabeceira */
+  ha: number;
+  hb: number;
+  /** meia-largura útil do tabuleiro */
+  hw: number;
+  /** nível d'água sob a ponte */
+  wl: number;
+}
+
+/** Leve arqueamento do tabuleiro (m) na fração t do vão. */
+export function bridgeCamber(b: Bridge, t: number) {
+  const L = Math.hypot(b.bx - b.ax, b.bz - b.az);
+  return Math.sin(Math.PI * t) * Math.min(0.35, L * 0.012);
+}

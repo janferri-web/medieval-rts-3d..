@@ -77,7 +77,7 @@ export class ForestWolves {
       return this.nav.isFree(x, z);
     };
     const b = w.bounds;
-    for (let z = b.z0 + 20; z < b.z1 - 20; z += 5)
+    for (let z = MAP.legacyZ0 + 20; z < b.z1 - 20; z += 5)
       for (let x = b.x0 + 20; x < b.x1 - 20; x += 5) {
         if (!w.isPlayable(x, z) || w.forest.sample(x, z) < 0.8 || w.andes.sample(x, z) > 0.2 || w.village.sample(x, z) > 0.02) continue;
         if (w.waterDepth(x, z) > 0 || w.slopeAt(x, z) > 0.35 || w.path.sample(x, z) > 0.2) continue;

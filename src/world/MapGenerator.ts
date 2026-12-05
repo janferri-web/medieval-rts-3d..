@@ -20,7 +20,11 @@ import {
   WHALE,
   VEREDAS,
   CHAPADA_PATHS,
+  AREIAS,
+  AREIAS_PATHS,
 } from './MapConfig';
+import { makeAreiasHeight, makeAreiasMask } from './Areias';
+import { makeAreiasZones } from './AreiasZones';
 import { TerrainType, WorldMap } from './WorldMap';
 import { ScalarGrid } from './Grid';
 
@@ -198,6 +202,33 @@ export function makeChapadaHeight() {
 }
 
 /**
+ * Relevo ao norte da borda antiga (fora das Areias): o mesmo da malha do horizonte — Chapada
+ * continuada, chapadões tabulares ao longe e, a oeste, o relevo andino distante. As fileiras novas
+ * dos dados usam esta função, então dados e horizonte se encontram sem degrau.
+ */
+export function makeNorthBase() {
+  const chap = makeChapadaHeight();
+  const puna = makePunaHeight();
+  const nM = new Simplex2(MAP.seed + 516);
+  const far = (x: number, z: number) => {
+    const out = Math.max(smoothstep(-760, -1000, z), smoothstep(300, 560, x));
+    if (out <= 0) return 0;
+    const e = nM.fbm(x / 420, z / 420, 4) + 0.35 * nM.fbm(x / 120 + 7, z / 120, 3);
+    // além das Areias: chapadões largos de topo plano (mesas), sem picos serrilhados
+    const kN = smoothstep(MAP.legacyZ0 - 40, MAP.legacyZ0 - 220, z);
+    const eN = nM.fbm(x / 760 + 3, z / 760, 3) + 0.15 * nM.fbm(x / 210 + 7, z / 210, 2);
+    const plateau = lerp(smoothstep(-0.05, 0.08, e), smoothstep(0.02, 0.1, eN), kN);
+    const level = 60 + 70 * smoothstep(-900, -1900, z) + 40 * smoothstep(500, 1300, x);
+    return out * (plateau * level * lerp(1, 0.75, kN) + nM.ridged(x / 160, z / 160, 3) * 10 * out * (1 - kN * 0.8));
+  };
+  return (x: number, z: number) => {
+    const hc = chap.H(x, z) + far(x, z);
+    const w = smoothstep(-380, -560, x);
+    return w > 0 ? hc + (puna(x, z, grandAt(x, z)) - hc) * w : hc;
+  };
+}
+
+/**
  * Gera relevo, máscaras de bioma, águas da puna, caminhos e pesos de textura.
  * Tudo é determinístico a partir de MAP.seed. A região original (aldeia, lago, floresta)
  * usa as mesmas funções aprovadas; a puna e a cordilheira entram a oeste com
@@ -212,6 +243,10 @@ export function generateWorld(): WorldMap {
   const punaHeight = makePunaHeight();
   const chap = makeChapadaHeight();
   const nCh = new Simplex2(MAP.seed + 720);
+  const northBase = makeNorthBase();
+  const areias = makeAreiasHeight();
+  const areiasMask = makeAreiasMask();
+  const LZ0 = MAP.legacyZ0;
 
   const warp = (x: number, z: number, scale: number, amp: number): [number, number] => [
     x + n2.fbm(x / scale, z / scale, 3) * amp,
@@ -296,6 +331,14 @@ export function generateWorld(): WorldMap {
     });
   }
 
+  // ---------- Areias do Norte (além da serra norte da Chapada) ----------
+  world.areias.fill(areiasMask);
+  // termos do relevo das Areias por célula (pesos de textura, águas, vereda); descartados ao fim
+  const NC = world.sizeX * world.sizeZ;
+  const aq = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  const AT = { dune: new Uint8Array(NC), cliff: new Uint8Array(NC), plateau: new Uint8Array(NC), bench: new Uint8Array(NC), beach: new Uint8Array(NC), wet: new Uint8Array(NC), rapids: new Uint8Array(NC), bank: new Float32Array(NC).fill(1e3), water: new Float32Array(NC).fill(-1e4), stream: new Float32Array(NC).fill(1e3) };
+  const gx0 = world.height.x0, gz0 = world.height.z0, gsx = world.sizeX, gres = world.height.resolution;
+
   // ---------- relevo ----------
   world.height.fill((x, z) => {
     const A = world.andes.sample(x, z);
@@ -342,6 +385,26 @@ export function generateWorld(): WorldMap {
         h = MAP.waterLevel - depth;
       }
     }
+    // fileiras ao norte da borda antiga: o relevo do horizonte (dados e horizonte coincidem)
+    if (z < LZ0) h = lerp(h, northBase(x, z), smoothstep(0, 64, LZ0 - z));
+    // Areias do Norte
+    const M = world.areias.sample(x, z);
+    if (M > 0.001) {
+      const ha = areias.H(x, z);
+      h = lerp(h, ha, M);
+      const t = areias.terms;
+      const i = Math.round((z - gz0) * gres) * gsx + Math.round((x - gx0) * gres);
+      AT.dune[i] = aq(t.dune / 25);
+      AT.cliff[i] = aq(t.cliff);
+      AT.plateau[i] = aq(t.plateau);
+      AT.bench[i] = aq(t.bench);
+      AT.beach[i] = aq(t.beach);
+      AT.wet[i] = aq(t.wet);
+      AT.rapids[i] = aq(t.rapids);
+      AT.bank[i] = t.bank;
+      AT.stream[i] = t.stream;
+      if (M > 0.5) AT.water[i] = t.water;
+    }
     return h;
   });
 
@@ -350,8 +413,10 @@ export function generateWorld(): WorldMap {
     const C = world.chapada.sample(x, z);
     if (C < 0.05) return 0;
     chap.H(x, z);
-    return C * Math.max(chap.terms.rup, chap.terms.cliff);
+    return C * Math.max(chap.terms.rup, chap.terms.cliff) * (1 - world.areias.sample(x, z));
   });
+  // baixada úmida das Areias entra na máscara de veredas (buritis, ciperáceas)
+  for (let i = 0; i < NC; i++) if (AT.wet[i] > 0) world.vereda.data[i] = Math.max(world.vereda.data[i], (AT.wet[i] / 255) * world.areias.data[i]);
 
   // ---------- plataformas niveladas (edificações) ----------
   const padDist = (x: number, z: number, p: (typeof BUILDING_PADS)[number]) => {
@@ -451,16 +516,31 @@ export function generateWorld(): WorldMap {
     });
   }
 
+  // águas das Areias: rio e córregos (nível inclinado)
+  for (let i = 0; i < NC; i++) if (AT.water[i] > -100) W.data[i] = Math.max(W.data[i], AT.water[i]);
+  // faixa molhada estreita junto às águas das Areias
+  for (let i = 0; i < NC; i++) {
+    const b = Math.min(AT.bank[i], AT.stream[i]);
+    if (b < 8 && world.areias.data[i] > 0.3) wet.data[i] = Math.max(wet.data[i], (1 - smoothstep(0.5, 6, b)) * 0.35);
+  }
+
   // ---------- caminhos de terra ----------
   const P = world.path;
   // trilha do dorso do Morro da Baleia: segue o eixo (o topo é largo), da cauda até perto da cabeça
   const whaleTrail: [number, number][] = [];
   for (let u = -0.12; u <= 0.74; u += 0.06) whaleTrail.push([WHALE.ax + (WHALE.bx - WHALE.ax) * u, WHALE.az + (WHALE.bz - WHALE.az) * u]);
-  const allPaths: { pts: [number, number][]; w: number; main?: boolean }[] = [...PATHS, ...CHAPADA_PATHS, { w: 1.9, pts: whaleTrail }];
+  const allPaths: { pts: [number, number][]; w: number; main?: boolean; grade?: number }[] = [...PATHS, ...CHAPADA_PATHS, { w: 1.9, pts: whaleTrail }, ...AREIAS_PATHS];
   // máscara de caminhos anterior à Chapada (só para reproduzir a floresta aprovada; descartada após a vegetação)
   let legacyPath: Float32Array | null = null;
   for (const path of allPaths) {
     if (path === allPaths[PATHS.length]) legacyPath = P.data.slice();
+    // estado anterior às trilhas das Areias (a vegetação da Chapada repete os mesmos sorteios)
+    if (path === AREIAS_PATHS[0]) {
+      world.prePath = new ScalarGrid(world.bounds, world.resolution);
+      world.prePath.data.set(P.data);
+      world.prePathClear = new ScalarGrid(world.bounds, world.resolution);
+      world.prePathClear.data.set(world.pathClear.data);
+    }
     const pts = sampleSpline(path.pts, 0.7);
     pts.forEach((p, k) => {
       const w = path.w * (0.78 + 0.44 * (n2.fbm(k / 40 + path.w, 3.3, 2) * 0.5 + 0.5));
@@ -480,11 +560,21 @@ export function generateWorld(): WorldMap {
       });
     });
   }
-  // leve depressão do caminho (terra compactada), sem achatar o relevo
+  // relevo como seria sem as trilhas das Areias (inclinações vistas pelos sorteios da Chapada)
+  const legacyH = new ScalarGrid(world.bounds, world.resolution);
+  legacyH.data.set(g.data);
+  // trilhas das Areias: perfil suavizado (rampa máxima), corte na sela da serra norte e pontes
+  // onde cruzam a água (cabeceiras de terra na altura do tabuleiro)
+  for (const path of AREIAS_PATHS) gradeTrail(world, path, path === AREIAS_PATHS[0] ? { x: AREIAS.pass[0], z: AREIAS.pass[1], h: 29.2 } : null);
+  // leve depressão do caminho (terra compactada), sem achatar o relevo; a trilha não é pintada na água
+  const pre = world.prePath!.data, LH = legacyH.data;
   for (let i = 0; i < P.data.length; i++) {
     const v = P.data[i];
-    if (v > 0 && W.data[i] < -100) g.data[i] -= v * 0.07;
+    if (W.data[i] > -100 && g.data[i] < W.data[i] + 0.25) P.data[i] = 0;
+    else if (v > 0 && W.data[i] < -100) g.data[i] -= v * 0.07;
+    if (pre[i] > 0 && W.data[i] < -100) LH[i] -= pre[i] * 0.07;
   }
+  world.legacyHeight = legacyH;
 
   // ---------- floresta ----------
   const forestAt = (x: number, z: number, legacy: boolean) => {
@@ -506,6 +596,7 @@ export function generateWorld(): WorldMap {
     // Chapada: a floresta boreal se abre em cerrado (sem faixa reta — a máscara já é ondulada)
     const C = legacy ? 0 : world.chapada.sample(x, z);
     if (C > 0) f *= 1 - smoothstep(0.08, 0.55, C);
+    if (z < LZ0) f *= 1 - smoothstep(0, 54, LZ0 - z);
     return saturate(f);
   };
   const legacyPathG = new ScalarGrid(world.bounds, world.resolution);
@@ -533,6 +624,9 @@ export function generateWorld(): WorldMap {
   world.splat = new Uint8Array(SX * SZ * 4);
   world.splatB = new Uint8Array(SX * SZ * 4);
   world.splatC = new Uint8Array(SX * SZ * 4);
+  world.splatD = new Uint8Array(SX * SZ * 4);
+  const nAr = new Simplex2(MAP.seed + 920);
+  const zonesA = makeAreiasZones();
   world.terrainType = new Uint8Array(SX * SZ);
   world.walkable = new Uint8Array(SX * SZ);
   for (let iz = 0; iz < SZ; iz++) {
@@ -604,7 +698,7 @@ export function generateWorld(): WorldMap {
       if (wl > -100) mudW = Math.max(mudW, smoothstep(0.05, -0.4, h - wl) * 0.85);
       let pathW = pw * (0.85 + 0.15 * nb);
       // neve: só nos picos mais altos, poupando paredões muito íngremes
-      const snowW = smoothstep(150 + nb2 * 22, 175 + nb2 * 22, h) * (1 - smoothstep(0.9, 1.4, slope));
+      let snowW = smoothstep(150 + nb2 * 22, 175 + nb2 * 22, h) * (1 - smoothstep(0.9, 1.4, slope));
       if (snowW > 0) rockW *= 1 - snowW * 0.7;
       punaW *= 1 - Math.max(bofW, pathW, mountain * 0.75, snowW);
       forestW *= 1 - pathW;
@@ -631,8 +725,46 @@ export function generateWorld(): WorldMap {
         latW *= 1 - pathW * 0.5;
       }
 
-      // normaliza os 12 pesos (grama = restante)
-      const total = forestW + rockW + sandW + mudW + punaW + bofW + pathW + snowW + cgW + latW + qzW + snW;
+      // ---- Areias do Norte: areia alaranjada (dunas), areia clara (praia/leito), terra úmida escura, arenito
+      const M = world.areias.data[i];
+      let dnW = 0, bcW = 0, ptW = 0, sdW = 0;
+      if (M > 0.004) {
+        const k = 1 - M;
+        forestW *= k; rockW *= k; sandW *= k; mudW *= k; punaW *= k; bofW *= k; snowW *= k; cgW *= k; latW *= k; qzW *= k; snW *= k;
+        const dune = (AT.dune[i] / 255) * 25, cliff = AT.cliff[i] / 255, plat = AT.plateau[i] / 255, bench = AT.bench[i] / 255;
+        const beach = AT.beach[i] / 255, wetA = AT.wet[i] / 255, rap = AT.rapids[i] / 255, bank = AT.bank[i];
+        const na = nAr.fbm(x / 17, z / 17, 3), na2 = nAr.fbm(x / 47 + 5, z / 47, 3);
+        const under = wl > -100 && h < wl - 0.02 ? 1 : 0;
+        // arenito: paredão, lajes do topo, bordas do patamar, corredeira
+        sdW = M * Math.max(cliff, smoothstep(0.55, 0.95, slope + nb * 0.15) * (1 - smoothstep(0.5, 3, dune)), rap * 0.85, plat * smoothstep(0.25, 0.6, na + 0.15) * 0.8, bench * smoothstep(0.1, 0.5, na) * 0.55);
+        // areia clara: praia, leitos do rio e do córrego, barrancos baixos
+        const streamK = (1 - smoothstep(-0.2, 1.4 + na * 0.8, AT.stream[i])) * 0.9;
+        bcW = M * Math.max(beach, under * (1 - rap * 0.7), streamK, (1 - smoothstep(0, 2.6 + na * 1.2, bank)) * 0.7 * (1 - wetA * 0.5)) * (1 - sdW * 0.8);
+        // terra úmida escura da vereda (com manchas de brejo verde)
+        ptW = M * wetA * smoothstep(-0.35, 0.25, na2 + wetA * 0.4) * (1 - bcW) * 0.72;
+        bofW = Math.max(bofW, M * wetA * (1 - bcW) * 0.42);
+        // areia alaranjada: dunas e manchas de areia solta no campo seco
+        const campo = 1 - Math.min(1, sdW + bcW + ptW + wetA * 0.6);
+        dnW = M * Math.max(smoothstep(0.25, 2.2, dune + na * 0.6), campo * (0.3 + 0.34 * smoothstep(-0.2, 0.5, na + nb2 * 0.3))) * (1 - sdW) * (1 - bcW);
+        // campo de areia: parte da areia é clara (lavada), não só laranja
+        const pale = dnW * (1 - smoothstep(0.5, 2.2, dune)) * 0.45;
+        dnW -= pale;
+        bcW = Math.max(bcW, pale);
+        const rest = Math.max(0, campo - dnW - pale);
+        // campo seco: capim do cerrado sobre areia, laterita em manchas, topo do platô com capim
+        // cerradão: chão de folhiço (camada da floresta) sob as copas
+        const Z = zonesA(x, z);
+        const litter = rest * smoothstep(0.35, 0.8, Z.cerradao) * (0.55 + 0.25 * smoothstep(-0.3, 0.3, na));
+        forestW += M * litter;
+        cgW += M * (rest - litter) * (0.72 + plat * 0.2);
+        latW += M * rest * smoothstep(0.3, 0.7, na2) * 0.25;
+        cgW *= 1 - pathW;
+        dnW *= 1 - pathW * 0.6;
+        ptW *= 1 - pathW * 0.6;
+      }
+
+      // normaliza os 16 pesos (grama = restante)
+      const total = forestW + rockW + sandW + mudW + punaW + bofW + pathW + snowW + cgW + latW + qzW + snW + dnW + bcW + ptW + sdW;
       const s = total > 1 ? 1 / total : 1;
       world.splat[i * 4] = Math.round(forestW * s * 255);
       world.splat[i * 4 + 1] = Math.round(rockW * s * 255);
@@ -646,6 +778,10 @@ export function generateWorld(): WorldMap {
       world.splatC[i * 4 + 1] = Math.round(latW * s * 255);
       world.splatC[i * 4 + 2] = Math.round(qzW * s * 255);
       world.splatC[i * 4 + 3] = Math.round(snW * s * 255);
+      world.splatD[i * 4] = Math.round(dnW * s * 255);
+      world.splatD[i * 4 + 1] = Math.round(bcW * s * 255);
+      world.splatD[i * 4 + 2] = Math.round(ptW * s * 255);
+      world.splatD[i * 4 + 3] = Math.round(sdW * s * 255);
 
       let t = TerrainType.Grass;
       const water = h < 0 || (wl > -100 && h < wl - 0.05);
@@ -655,7 +791,9 @@ export function generateWorld(): WorldMap {
       else if (d < 3) t = TerrainType.Shore;
       else if (pw > 0.5) t = TerrainType.Path;
       else if (bofW > 0.4 || wt > 0.7 || (C > 0.3 && world.vereda.data[i] > 0.75)) t = TerrainType.Wetland;
-      else if (qzW > 0.5) t = TerrainType.Rock;
+      else if (qzW > 0.5 || sdW > 0.5) t = TerrainType.Rock;
+      else if (ptW > 0.35) t = TerrainType.Wetland;
+      else if (dnW + bcW > 0.5) t = TerrainType.Sand;
       else if (A > 0.2 && h > 30 && slope > 0.35) t = TerrainType.Mountain;
       else if (rockW > 0.6) t = TerrainType.Rock;
       else if (f > 0.45) t = TerrainType.Forest;
@@ -666,4 +804,96 @@ export function generateWorld(): WorldMap {
     }
   }
   return world;
+}
+
+/**
+ * Trilha das Areias: o chão acompanha um perfil suavizado ao longo do eixo (sem degraus nem
+ * rampas acima de `path.grade`), com caimento lateral largo onde o corte/aterro é maior (barrancos
+ * naturais, nunca paredes). `notch` = ponto da sela onde a trilha corta a serra norte da Chapada.
+ */
+function gradeTrail(world: WorldMap, path: { pts: [number, number][]; w: number; grade?: number }, notch: { x: number; z: number; h: number } | null) {
+  const g = world.height;
+  const W = world.waterLevel;
+  const pts = sampleSpline(path.pts, 1);
+  const n = pts.length;
+  const h0 = pts.map((p) => g.sample(p.x, p.z));
+  // travessias de água no eixo (rio, córrego): vão da ponte com folga para os barrancos
+  const wetAt = (k: number) => {
+    const wl = W.sample(pts[k].x, pts[k].z);
+    return wl > -100 && h0[k] < wl + 0.1;
+  };
+  const spans: { a: number; b: number; wl: number }[] = [];
+  for (let k = 0; k < n; k++) {
+    if (!wetAt(k)) continue;
+    let e = k;
+    while (e + 1 < n && (wetAt(e + 1) || (e + 4 < n && (wetAt(e + 2) || wetAt(e + 3) || wetAt(e + 4))))) e++;
+    let wl = -1e4;
+    for (let q = k; q <= e; q++) wl = Math.max(wl, W.sample(pts[q].x, pts[q].z));
+    const pad = 3;
+    spans.push({ a: Math.max(0, k - pad), b: Math.min(n - 1, e + pad), wl });
+    k = e + pad;
+  }
+  // sob o vão o perfil é a reta entre as margens (o leito não puxa a média)
+  for (const sp of spans) for (let k = sp.a + 1; k < sp.b; k++) h0[k] = lerp(h0[sp.a], h0[sp.b], (k - sp.a) / (sp.b - sp.a));
+  // suavização ao longo do eixo (duas passadas de média móvel)
+  let hs = h0.slice();
+  for (const win of [10, 6]) {
+    const out = hs.slice();
+    for (let k = 0; k < n; k++) {
+      let a = 0, c = 0;
+      for (let j = Math.max(0, k - win); j <= Math.min(n - 1, k + win); j++) {
+        a += hs[j];
+        c++;
+      }
+      out[k] = a / c;
+    }
+    hs = out;
+  }
+  // corte da sela (a trilha atravessa a serra num desfiladeiro raso que se abre logo)
+  if (notch) {
+    for (let k = 0; k < n; k++) {
+      const d = Math.hypot(pts[k].x - notch.x, pts[k].z - notch.z);
+      hs[k] = Math.min(hs[k], notch.h + d * 0.22);
+    }
+  }
+  // rampa máxima: passadas para frente e para trás
+  const gmax = path.grade ?? 0.22;
+  for (let k = 1; k < n; k++) hs[k] = Math.min(hs[k], hs[k - 1] + gmax);
+  for (let k = n - 2; k >= 0; k--) hs[k] = Math.min(hs[k], hs[k + 1] + gmax);
+  // cabeceiras: o tabuleiro fica acima da água; aterro em rampa até ele dos dois lados
+  for (const sp of spans) {
+    const deck = sp.wl + 0.75 + Math.min(0.6, (sp.b - sp.a) * 0.02);
+    const ha = Math.max(hs[sp.a], deck), hb = Math.max(hs[sp.b], deck);
+    for (let k = 0; k < n; k++) {
+      if (k <= sp.a) hs[k] = Math.max(hs[k], ha - gmax * 0.8 * (sp.a - k));
+      else if (k >= sp.b) hs[k] = Math.max(hs[k], hb - gmax * 0.8 * (k - sp.b));
+      else hs[k] = lerp(ha, hb, (k - sp.a) / (sp.b - sp.a));
+    }
+    const A = pts[sp.a], B = pts[sp.b];
+    world.bridges.push({ ax: A.x, az: A.z, bx: B.x, bz: B.z, ha, hb, hw: path.w * 0.5 + 0.45, wl: sp.wl });
+  }
+  const inSpan = (k: number) => spans.some((sp) => k > sp.a && k < sp.b);
+  // carimbo: cada célula segue o ponto do eixo mais próximo. Leito plano na largura da
+  // trilha; fora dele o talude limita a diferença (k·distância) e some suavemente,
+  // preservando a encosta natural (sem cortes largos nos morros). Água e vãos de ponte ficam.
+  const tgt = new Map<number, { d: number; h: number; R: number; span: boolean }>();
+  const half = path.w * 0.5 + 1.1;
+  for (let k = 0; k < n; k++) {
+    const p = pts[k];
+    const R = half + 2 + 6 + Math.min(8, Math.abs(h0[k] - hs[k]));
+    const span = inSpan(k);
+    stamp(g, p.x, p.z, R, (i, _cx, _cz, d) => {
+      const cur = tgt.get(i);
+      if (!cur || d < cur.d) tgt.set(i, { d, h: hs[k], R, span });
+    });
+  }
+  const K = 1.4;
+  for (const [i, v] of tgt) {
+    if (v.span || W.data[i] > -100) continue;
+    const o = g.data[i];
+    const band = K * Math.max(0, v.d - half);
+    const c = Math.min(v.h + band, Math.max(v.h - band, o));
+    const w = 1 - smoothstep(half + 2, v.R, v.d);
+    g.data[i] = lerp(o, c, w);
+  }
 }

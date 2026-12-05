@@ -139,7 +139,8 @@ export const TERRAIN_LAYERS = ['grass', 'forest', 'rock', 'sand', 'mud'] as cons
 /** etapa 4: segunda array (512²) */
 export const TERRAIN_LAYERS2 = ['puna', 'bofedal', 'path', 'snow', 'tilled'] as const;
 /** Chapada: terceira array (512²) */
-export const TERRAIN_LAYERS3 = ['cerrado', 'laterite', 'quartzite', 'qsand'] as const;
+/** Chapada (4 primeiras) + Areias do Norte (areia das dunas, praia, turfa, arenito): terceira array (512²) */
+export const TERRAIN_LAYERS3 = ['cerrado', 'laterite', 'quartzite', 'qsand', 'dune', 'beach', 'peat', 'sandstone'] as const;
 
 export async function loadGameTextures(
   q: { textureScale: number; anisotropy: number },

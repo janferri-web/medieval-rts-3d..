@@ -114,7 +114,7 @@ export class Unit implements Target {
   }
 
   place(x: number, z: number, yaw = 0) {
-    this.pos.set(x, this.world.heightAt(x, z), z);
+    this.pos.set(x, this.world.groundAt(x, z), z);
     this.yaw = this.yawGoal = yaw;
     this.syncAvatar();
   }
@@ -260,7 +260,7 @@ export class Unit implements Target {
         this.pos.z = nz;
       }
     }
-    this.pos.y = this.world.heightAt(this.pos.x, this.pos.z);
+    this.pos.y = this.world.groundAt(this.pos.x, this.pos.z);
     // animação de locomoção
     if (!this.action && !this.dead) {
       const turning = Math.abs(err) > 0.25 && this.speed < 0.2;

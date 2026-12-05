@@ -473,7 +473,7 @@ export class Champion extends Soldier {
     // giro suave para o rumo pedido
     const err = angDiff(this.yawGoal, this.yaw);
     this.yaw += Math.sign(err) * Math.min(Math.abs(err), 9 * dt);
-    this.pos.y = this.world.heightAt(this.pos.x, this.pos.z);
+    this.pos.y = this.world.groundAt(this.pos.x, this.pos.z);
     this.speed = sp ? sp.length() : 0;
     this.syncAvatar();
   }
@@ -538,7 +538,7 @@ export class Champion extends Soldier {
       if (this.mode === 'block') {
         const err = angDiff(this.yawGoal, this.yaw);
         this.yaw += Math.sign(err) * Math.min(Math.abs(err), 5 * dt);
-        this.pos.y = this.world.heightAt(this.pos.x, this.pos.z);
+        this.pos.y = this.world.groundAt(this.pos.x, this.pos.z);
         this.syncAvatar();
       } else this.physicalStep(dt);
       return;
@@ -576,7 +576,7 @@ export class Champion extends Soldier {
     // separação (os outros se afastam, Kael é pouco empurrado)
     const sx = this.sep.x * 0.35, sz = this.sep.y * 0.35;
     if (!this.tryMove((this.vel.x + sx) * dt, (this.vel.y + sz) * dt)) this.vel.multiplyScalar(0.5);
-    this.pos.y = this.world.heightAt(this.pos.x, this.pos.z);
+    this.pos.y = this.world.groundAt(this.pos.x, this.pos.z);
     const speed = this.vel.length();
     this.speed = speed;
     // locomoção: mistura sincronizada (parado/andar/correr e, com alvo travado, as quatro direções);
@@ -642,7 +642,7 @@ export class Champion extends Soldier {
     this.prevSpeed = this.speed;
     if (Math.abs(this.lean.pitch) + Math.abs(this.lean.roll) > 0.004) this.avatar.bendSpine(this.lean.pitch, this.lean.roll);
     // pés no relevo (só de perto; o mundo é a fonte da altura)
-    if (!this.dead && this.mode !== 'down' && this.avatar.updateInterval === 0) this.avatar.footIK((x, z) => this.world.heightAt(x, z));
+    if (!this.dead && this.mode !== 'down' && this.avatar.updateInterval === 0) this.avatar.footIK((x, z) => this.world.groundAt(x, z));
   }
   private prevSpeed = 0;
 

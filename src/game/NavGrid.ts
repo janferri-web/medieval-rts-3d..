@@ -39,9 +39,11 @@ export class NavGrid {
         const x = i + this.x0, z = j + this.z0;
         const k = j * this.sx + i;
         const h = world.heightAt(x, z);
-        const wd = world.waterDepth(x, z);
-        if (h < 0.12 || wd > 0.55 || !world.isPlayable(x, z)) this.blocked[k] = 1;
-        const s = world.slopeAt(x, z);
+        // tabuleiro de ponte: livre e plano sobre a água
+        const onBridge = world.bridges.length > 0 && world.bridgeAt(x, z) !== null;
+        const wd = onBridge ? 0 : world.waterDepth(x, z);
+        if ((!onBridge && h < 0.12) || wd > 0.55 || !world.isPlayable(x, z)) this.blocked[k] = 1;
+        const s = onBridge ? 0 : world.slopeAt(x, z);
         if (s > 0.85) this.blocked[k] = 1;
         const t = world.terrainTypeAt(x, z);
         const path = world.path.sample(x, z);

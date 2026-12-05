@@ -10,6 +10,7 @@ import { FOLIAGE_CELLS } from './foliage';
 import { ANDES_CELLS } from './andes';
 import { CERRADO_CELLS } from './cerrado';
 import { cerradoGrassLayer, lateriteLayer, quartziteLayer, quartzSandLayer } from './terrain3';
+import { beachSandLayer, duneSandLayer, peatLayer, sandstoneLayer } from './terrain4';
 import { punaLayer, bofedalLayer, pathLayer, snowLayer, tilledLayer } from './terrain2';
 import { spruceBark, birchBark, waterNormalHeight, noiseTex } from './misc';
 import { ashlar, slate, planks, plaster } from './castle';
@@ -78,6 +79,26 @@ async function terrain3() {
     await save(join(OUT, `terrain_${name}_albedo.webp`), S, S, [[L.albedo, 0], [L.albedo, 1], [L.albedo, 2], [L.height, 0]], { quality: 90 });
     await save(join(OUT, `terrain_${name}_normal.webp`), S, S, [[nm, 0], [nm, 1], [L.rough, 0], [L.ao, 0]], { quality: 92 });
     console.log(`terrain3 ${name} ${Date.now() - t0}ms`);
+  }
+}
+
+/** Areias do Norte: quarta array de camadas (512²). */
+async function terrain4() {
+  const S = 512;
+  const layers: [string, () => Layer, number][] = [
+    ['dune', () => duneSandLayer(S, 1515), 3.2],
+    ['beach', () => beachSandLayer(S, 1616), 3],
+    ['peat', () => peatLayer(S, 1717), 4],
+    ['sandstone', () => sandstoneLayer(S, 1818), 6],
+  ];
+  for (const [name, fn, nStrength] of layers) {
+    if (process.argv[3] && !process.argv[3].split(',').includes(name)) continue;
+    const t0 = Date.now();
+    const L = fn();
+    const nm = normalFromHeight(L.height, nStrength * (S / 512));
+    await save(join(OUT, `terrain_${name}_albedo.webp`), S, S, [[L.albedo, 0], [L.albedo, 1], [L.albedo, 2], [L.height, 0]], { quality: 90 });
+    await save(join(OUT, `terrain_${name}_normal.webp`), S, S, [[nm, 0], [nm, 1], [L.rough, 0], [L.ao, 0]], { quality: 92 });
+    console.log(`terrain4 ${name} ${Date.now() - t0}ms`);
   }
 }
 
@@ -176,6 +197,7 @@ async function castle() {
   if (want('terrain')) await terrain();
   if (want('terrain2')) await terrain2();
   if (want('terrain3')) await terrain3();
+  if (want('terrain4')) await terrain4();
   if (want('andes')) await foliage(ANDES_CELLS, 'andes_atlas.webp', 5000);
   if (want('foliage')) await foliage();
   if (want('cerrado')) await foliage(CERRADO_CELLS, 'cerrado_atlas.webp', 7000);

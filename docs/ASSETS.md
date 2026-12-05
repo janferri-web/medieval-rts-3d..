@@ -78,3 +78,15 @@ Gerados pelo projeto na expansão da Chapada (cerrado de altitude inspirado no J
 | `public/textures/cerrado_atlas.webp` (capins dourado/verde/com sementes e vistos de cima, folha de buriti verde e seca, canela-de-ema, chuveirinho, folhagem de árvores do cerrado, quaresmeira roxa, pau-santo, arbustos, floradas, ciperáceas da vereda, bromélia) | `scripts/textures/cerrado.ts` |
 | Buriti, árvores tortuosas (3 tipos), canela-de-ema, arbustos nativos, touceiras, quartzito | `src/vegetation/CerradoModels.ts`, `src/vegetation/CerradoVegetation.ts` (geometria em tempo de execução) |
 | Relevo da Chapada, Morro da Baleia, veredas e horizonte de chapadões | `src/world/MapGenerator.ts` (`makeChapadaHeight`), `src/render/FarMountains.ts` (`createChapadaHorizon`) |
+
+Gerados pelo projeto na expansão das Areias do Norte (inspirada no Jalapão — referência apenas geográfica/botânica; nenhuma foto, som ou asset externo incorporado; tudo procedural):
+
+| Asset | Origem |
+|---|---|
+| `public/textures/terrain_{dune,beach,peat,sandstone}_*` (areia laranja das dunas com marcas onduladas do vento, areia clara de praia de rio, turfa escura e úmida de vereda, arenito ocre em estratos horizontais) — camadas 4–7 da terceira texture array | `scripts/textures/terrain4.ts` |
+| Relevo do módulo (lomba, cordões de dunas, serra de arenito com ravinas e patamar do mirante, rio com praia e corredeira, córrego com nível calculado do relevo, veredas) e continuação no horizonte | `src/world/Areias.ts`, `src/world/MapGenerator.ts`, `src/render/FarMountains.ts` |
+| Rio e córrego com corrente (mapa de fluxo) e corredeira — mesmo material de água do lago | `src/render/AreiasWater.ts`, `src/render/Water.ts` |
+| Pontes de madeira (cavaletes, longarinas, tabuado, guarda-corpo) onde as trilhas cruzam a água — texturas de madeira dos edifícios | `src/buildings/Bridges.ts` |
+| Vegetação do módulo (cerradão, campo cerrado, campos de capim dourado, ipês amarelo/roxo/branco — copa florida tingida no material —, buritis, arbustos, blocos de arenito, ciperáceas) — reutiliza os modelos do cerrado; formações em `src/world/AreiasZones.ts` | `src/vegetation/CerradoVegetation.ts` |
+| Sons de ambiente (rio, corredeira, vento nas folhas, passos em areia/cascalho/terra úmida/tábuas) sintetizados em WebAudio | `src/fx/Ambience.ts` |
+| Minimapa e mapa grande (gerados do `WorldMap` em tempo de execução) | `src/ui/Minimap.ts` |
