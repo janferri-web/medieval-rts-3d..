@@ -15,6 +15,11 @@ export class ChunkGrid {
   readonly distance: Float32Array;
   readonly minY: Float32Array;
   readonly maxY: Float32Array;
+  /**
+   * Streaming do mundo: 1 = setor carregado (a vegetação deste chunk pode ir para a GPU),
+   * 0 = descarregado (não desenhado e fora dos buffers). Escrito pelo WorldStreamer.
+   */
+  readonly active: Uint8Array;
   private frustum = new THREE.Frustum();
   private mat = new THREE.Matrix4();
   private box = new THREE.Box3();
@@ -28,6 +33,7 @@ export class ChunkGrid {
     this.distance = new Float32Array(c);
     this.minY = new Float32Array(c);
     this.maxY = new Float32Array(c);
+    this.active = new Uint8Array(c).fill(1);
     for (let j = 0; j < this.nz; j++)
       for (let i = 0; i < this.nx; i++) {
         let mn = 1e9;
@@ -47,6 +53,11 @@ export class ChunkGrid {
     const i = Math.min(this.nx - 1, Math.max(0, Math.floor((x - this.x0) / this.size)));
     const j = Math.min(this.nz - 1, Math.max(0, Math.floor((z - this.z0) / this.size)));
     return j * this.nx + i;
+  }
+
+  /** Marca mudança no conjunto de chunks ativos (as camadas reenviam os buffers). */
+  touch() {
+    this.version++;
   }
 
   update(camera: THREE.PerspectiveCamera) {
@@ -74,9 +85,21 @@ export interface LodSpec {
   maxDistance: number;
 }
 
+/** Instâncias de um chunk em camadas com streaming (geradas ao carregar, descartadas ao descarregar). */
+interface StreamChunk {
+  m: Float32Array;
+  c: Float32Array | null;
+  n: number;
+}
+
 /**
  * Camada de objetos instanciados (uma variante de árvore, um tipo de planta, rocha...)
  * com culling por chunk, seleção de LOD por distância e atualização incremental dos buffers.
+ *
+ * Streaming: só os chunks ativos (setores carregados) entram nos buffers, e os buffers de
+ * instâncias na GPU têm a capacidade do que está carregado (crescem e encolhem com histerese,
+ * liberando a memória de vídeo dos setores distantes). Em modo `streamed` as instâncias de cada
+ * chunk são fornecidas sob demanda (`setChunk`) e descartadas ao descarregar (`clearChunk`).
  */
 export class InstancedLayer {
   readonly group = new THREE.Group();
@@ -88,17 +111,21 @@ export class InstancedLayer {
   private chunkStart!: Int32Array;
   private chunkCount!: Int32Array;
   private lodMeshes: THREE.InstancedMesh[][] = [];
+  private caps: number[] = [];
   private lastSignature = -1;
   private lastVersion = -1;
+  private stream: Map<number, StreamChunk> | null = null;
+  private finalized = false;
   count = 0;
 
   constructor(
     readonly name: string,
     private lods: LodSpec[],
     private grid: ChunkGrid,
-    private opts: { castShadow: boolean; receiveShadow?: boolean; useColor?: boolean; /** só os LODs < n projetam sombra */ shadowLods?: number },
+    private opts: { castShadow: boolean; receiveShadow?: boolean; useColor?: boolean; /** só os LODs < n projetam sombra */ shadowLods?: number; /** instâncias fornecidas por chunk sob demanda */ streamed?: boolean },
   ) {
     this.group.name = name;
+    if (opts.streamed) this.stream = new Map();
   }
 
   /** Adiciona uma instância; retorna seu identificador (ordem de inserção). */
@@ -108,6 +135,23 @@ export class InstancedLayer {
     if (this.opts.useColor) this.colors.push(color?.r ?? 1, color?.g ?? 1, color?.b ?? 1);
     this.chunkOf.push(this.grid.chunkIndex(e[12], e[14]));
     return this.count++;
+  }
+
+  /** Streaming: define as instâncias de um chunk (matrizes 16 floats, cores 3 floats). */
+  setChunk(c: number, m: Float32Array, col: Float32Array | null, n: number) {
+    if (!this.stream) throw new Error(`${this.name}: camada sem streaming`);
+    if (n === 0) this.stream.delete(c);
+    else this.stream.set(c, { m, c: col, n });
+    this.lastVersion = -1;
+  }
+  clearChunk(c: number) {
+    if (this.stream?.delete(c)) this.lastVersion = -1;
+  }
+  /** instâncias residentes na CPU (streaming) */
+  get streamedCount() {
+    let n = 0;
+    if (this.stream) for (const v of this.stream.values()) n += v.n;
+    return n;
   }
 
   private sortedIndex!: Int32Array;
@@ -121,19 +165,26 @@ export class InstancedLayer {
 
   /** Remove visualmente as instâncias cuja posição satisfaz `fn` (ex.: área de um campo cultivado). */
   hideWhere(fn: (x: number, z: number) => boolean, x0: number, x1: number, z0: number, z1: number): number {
-    if (!this.sortedM) return 0;
     let n = 0;
     const c0 = this.grid.chunkIndex(x0, z0), c1 = this.grid.chunkIndex(x1, z1);
     const i0 = c0 % this.grid.nx, j0 = Math.floor(c0 / this.grid.nx), i1 = c1 % this.grid.nx, j1 = Math.floor(c1 / this.grid.nx);
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
         const c = j * this.grid.nx + i;
-        const s = this.chunkStart[c], e = s + this.chunkCount[c];
+        let arr: Float32Array, s: number, e: number;
+        if (this.stream) {
+          const sc = this.stream.get(c);
+          if (!sc) continue;
+          (arr = sc.m), (s = 0), (e = sc.n);
+        } else {
+          if (!this.sortedM) return 0;
+          (arr = this.sortedM), (s = this.chunkStart[c]), (e = s + this.chunkCount[c]);
+        }
         for (let k = s; k < e; k++) {
-          const x = this.sortedM[k * 16 + 12], z = this.sortedM[k * 16 + 14];
-          if (this.sortedM[k * 16 + 15] === 0) continue;
+          const x = arr[k * 16 + 12], z = arr[k * 16 + 14];
+          if (arr[k * 16 + 15] === 0) continue;
           if (fn(x, z)) {
-            this.sortedM.fill(0, k * 16, k * 16 + 16);
+            arr.fill(0, k * 16, k * 16 + 16);
             n++;
           }
         }
@@ -145,8 +196,13 @@ export class InstancedLayer {
     return n;
   }
 
-  /** Ordena instâncias por chunk e cria as malhas. Chamar após adicionar todas as instâncias. */
+  /** Ordena instâncias por chunk e prepara as malhas. Chamar após adicionar todas as instâncias. */
   finalize() {
+    this.finalized = true;
+    if (this.stream) {
+      for (let l = 0; l < this.lods.length; l++) this.buildLod(l, 64);
+      return;
+    }
     const n = this.count;
     const nChunks = this.grid.nx * this.grid.nz;
     this.chunkCount = new Int32Array(nChunks);
@@ -173,49 +229,68 @@ export class InstancedLayer {
     this.colors = [];
     this.chunkOf = [];
     if (n === 0) return;
-    for (const lod of this.lods) {
-      const meshes: THREE.InstancedMesh[] = [];
-      let sharedMatrix: THREE.InstancedBufferAttribute | null = null;
-      let sharedColor: THREE.InstancedBufferAttribute | null = null;
-      for (const part of lod.parts) {
-        const mesh = new THREE.InstancedMesh(part.geometry, part.material, n);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        if (sharedMatrix) mesh.instanceMatrix = sharedMatrix;
-        else sharedMatrix = mesh.instanceMatrix;
-        if (this.opts.useColor) {
-          if (!sharedColor) {
-            sharedColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-            sharedColor.setUsage(THREE.DynamicDrawUsage);
-          }
-          mesh.instanceColor = sharedColor;
-        }
-        mesh.count = 0;
-        mesh.frustumCulled = false;
-        mesh.castShadow = this.opts.castShadow && (this.opts.shadowLods === undefined || this.lodMeshes.length < this.opts.shadowLods);
-        mesh.receiveShadow = this.opts.receiveShadow ?? true;
-        if (part.depthMaterial) mesh.customDepthMaterial = part.depthMaterial;
-        mesh.name = `${this.name}.lod${this.lodMeshes.length}`;
-        meshes.push(mesh);
-        this.group.add(mesh);
-      }
-      this.lodMeshes.push(meshes);
-    }
+    // capacidade inicial pequena: cresce conforme o que está carregado e no campo de visão
+    for (let l = 0; l < this.lods.length; l++) this.buildLod(l, Math.min(n, 256));
   }
+
+  /** (Re)cria as malhas de um LOD com `cap` instâncias de capacidade (libera os buffers antigos da GPU). */
+  private buildLod(l: number, cap: number) {
+    const old = this.lodMeshes[l];
+    if (old)
+      for (const m of old) {
+        m.removeFromParent();
+        // libera instanceMatrix/instanceColor na GPU (a geometria e o material são compartilhados)
+        m.dispose();
+      }
+    const lod = this.lods[l];
+    const meshes: THREE.InstancedMesh[] = [];
+    let sharedMatrix: THREE.InstancedBufferAttribute | null = null;
+    let sharedColor: THREE.InstancedBufferAttribute | null = null;
+    for (const part of lod.parts) {
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, cap);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (sharedMatrix) mesh.instanceMatrix = sharedMatrix;
+      else sharedMatrix = mesh.instanceMatrix;
+      if (this.opts.useColor) {
+        if (!sharedColor) {
+          sharedColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+          sharedColor.setUsage(THREE.DynamicDrawUsage);
+        }
+        mesh.instanceColor = sharedColor;
+      }
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.castShadow = this.opts.castShadow && (this.opts.shadowLods === undefined || l < this.opts.shadowLods);
+      mesh.receiveShadow = this.opts.receiveShadow ?? true;
+      if (part.depthMaterial) mesh.customDepthMaterial = part.depthMaterial;
+      mesh.name = `${this.name}.lod${l}`;
+      meshes.push(mesh);
+      this.group.add(mesh);
+    }
+    this.lodMeshes[l] = meshes;
+    this.caps[l] = cap;
+  }
+
+  private lodOf = new Int8Array(0);
+  private need: number[] = [];
 
   /** Atualiza buffers conforme visibilidade/LOD dos chunks. Retorna nº de instâncias desenhadas. */
   update(): number {
-    if (this.count === 0) return 0;
+    if (!this.finalized || (this.count === 0 && !this.stream)) return 0;
     const g = this.grid;
     if (g.version === this.lastVersion) return -1;
     const forced = this.lastVersion === -1;
     this.lastVersion = g.version;
     const nChunks = g.nx * g.nz;
     const nL = this.lods.length;
+    if (this.lodOf.length !== nChunks) this.lodOf = new Int8Array(nChunks);
+    const lodOf = this.lodOf.fill(-1);
+    const need = this.need;
+    for (let l = 0; l < nL; l++) need[l] = 0;
     // assinatura do estado (chunk visível + LOD) para evitar reenvio desnecessário
     let sig = 0;
-    const lodOf = new Int8Array(nChunks).fill(-1);
-    for (let c = 0; c < nChunks; c++) {
-      if (!this.chunkCount[c] || !g.visible[c]) continue;
+    const consider = (c: number, cnt: number) => {
+      if (!cnt || !g.visible[c] || !g.active[c]) return;
       const d = g.distance[c];
       let l = -1;
       for (let k = 0; k < nL; k++)
@@ -224,24 +299,37 @@ export class InstancedLayer {
           break;
         }
       lodOf[c] = l;
-      if (l >= 0) sig = (Math.imul(sig, 31) + c * 4 + l + 1) | 0;
-    }
+      if (l >= 0) {
+        need[l] += cnt;
+        sig = (Math.imul(sig, 31) + c * 4 + l + 1) | 0;
+      }
+    };
+    if (this.stream) for (const [c, sc] of this.stream) consider(c, sc.n);
+    else for (let c = 0; c < nChunks; c++) consider(c, this.chunkCount[c]);
     if (sig === this.lastSignature && !forced) return -1;
     this.lastSignature = sig;
     let total = 0;
     for (let l = 0; l < nL; l++) {
+      // capacidade da GPU acompanha o que está carregado (histerese: cresce 1,4×, encolhe abaixo de 30%)
+      const cap = this.caps[l];
+      if (need[l] > cap) this.buildLod(l, Math.ceil(need[l] * 1.4) + 16);
+      else if (cap > 1024 && need[l] < cap * 0.3) this.buildLod(l, Math.max(256, Math.ceil(need[l] * 1.4)));
       const meshes = this.lodMeshes[l];
       const mArr = meshes[0].instanceMatrix.array as Float32Array;
       const cArr = meshes[0].instanceColor?.array as Float32Array | undefined;
       let off = 0;
-      for (let c = 0; c < nChunks; c++) {
-        if (lodOf[c] !== l) continue;
-        const s = this.chunkStart[c];
-        const cnt = this.chunkCount[c];
-        mArr.set(this.sortedM.subarray(s * 16, (s + cnt) * 16), off * 16);
-        if (cArr) cArr.set(this.sortedC.subarray(s * 3, (s + cnt) * 3), off * 3);
+      const put = (m: Float32Array, col: Float32Array | null, s: number, cnt: number) => {
+        mArr.set(m.subarray(s * 16, (s + cnt) * 16), off * 16);
+        if (cArr && col) cArr.set(col.subarray(s * 3, (s + cnt) * 3), off * 3);
         off += cnt;
-      }
+      };
+      if (this.stream) {
+        for (const [c, sc] of this.stream) if (lodOf[c] === l) put(sc.m, sc.c, 0, sc.n);
+      } else
+        for (let c = 0; c < nChunks; c++) {
+          if (lodOf[c] !== l) continue;
+          put(this.sortedM, this.sortedC, this.chunkStart[c], this.chunkCount[c]);
+        }
       for (const m of meshes) m.count = off;
       const im = meshes[0].instanceMatrix;
       im.clearUpdateRanges();
@@ -264,5 +352,12 @@ export class InstancedLayer {
     for (const meshes of this.lodMeshes)
       for (const m of meshes) t += ((m.geometry.index?.count ?? 0) / 3) * m.count;
     return t;
+  }
+
+  /** Estatística: bytes dos buffers de instâncias residentes na GPU. */
+  gpuBytes(): number {
+    let b = 0;
+    for (let l = 0; l < this.caps.length; l++) b += (this.caps[l] ?? 0) * (64 + (this.opts.useColor ? 12 : 0));
+    return b;
   }
 }

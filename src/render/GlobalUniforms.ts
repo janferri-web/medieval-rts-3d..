@@ -11,6 +11,10 @@ export const globalUniforms = {
   uCloudParams: { value: new THREE.Vector4(1 / 260, 0.0045, 0.0022, 0.32) },
   /** xy: direção do vento, z: força, w: rajada */
   uWind: { value: new THREE.Vector4(0.8, 0.6, 1.0, 0.0) },
+  /** streaming do mundo: raio (m) da vegetação 3D carregada em volta do foco */
+  uStreamR: { value: 100000 },
+  /** streaming do mundo: centro (x, z) da área carregada */
+  uStreamC: { value: new THREE.Vector2(0, 0) },
 };
 
 /** GLSL comum injetado nos fragment shaders. */

@@ -23,6 +23,11 @@ export interface PatchOptions {
    * Permite várias variedades (ex.: ichu dourado/verde/seco) numa única chamada de desenho.
    */
   atlasVariantU?: number;
+  /**
+   * Borda do streaming: a instância encolhe ao se aproximar do raio carregado (some suavemente
+   * antes de o setor sair da GPU). Padrão: ligado na vegetação com vento.
+   */
+  stream?: boolean;
 }
 
 /** Injeta vento, fade, sombras de nuvens e ajustes de folhagem em materiais padrão do three. */
@@ -39,10 +44,14 @@ export function patchMaterial(mat: THREE.Material, o: PatchOptions, extra?: (sha
     shader.uniforms.uFade = fadeU;
     shader.uniforms.uSunDir = sunDirU;
     shader.uniforms.uTransl = translU;
+    shader.uniforms.uStreamR = globalUniforms.uStreamR;
+    shader.uniforms.uStreamC = globalUniforms.uStreamC;
 
     let vHead = `#include <common>
 varying highp vec3 vWorldPosCS;
 uniform vec2 uFade;
+uniform float uStreamR;
+uniform vec2 uStreamC;
 `;
     if (o.atlasVariantU) vHead += '#ifdef USE_INSTANCING\nmat4 instMatFix;\nfloat instVariant;\n#define instanceMatrix instMatFix\n#endif\nuniform float uVariantU;\n';
     if (o.wind) vHead += `attribute vec2 aWind;\n${WIND_GLSL}`;
@@ -75,6 +84,7 @@ uniform vec2 uFade;
 #endif
 `;
     if (o.fade) vBody += `transformed *= 1.0 - smoothstep(uFade.x, uFade.y, distance(iPos, cameraPosition));\n`;
+    if (o.stream ?? o.wind) vBody += `transformed *= 1.0 - smoothstep(uStreamR, uStreamR + 48.0, distance(iPos.xz, uStreamC));\n`;
     if (o.wind)
       vBody += `{
   float phase = dot(iPos.xz, vec2(0.37, 0.23)) + aWind.y;
@@ -212,14 +222,21 @@ export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings
 }
 
 /** Rochas: projeção triplanar da camada de granito, musgo no topo e umidade junto à água. */
-export function createRockMaterial(tex: GameTextures, moss: number, ore?: 'gold' | 'iron' | 'aeralite'): THREE.MeshStandardMaterial {
+export function createRockMaterial(
+  tex: GameTextures,
+  moss: number,
+  ore?: 'gold' | 'iron' | 'aeralite',
+  /** outra camada de terreno (ex.: quartzito da Chapada = terceira array, camada 2) */
+  arr?: { albedo: THREE.Texture; normal: THREE.Texture; layer: number; scale?: number },
+): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
+  const L = (arr?.layer ?? 2).toFixed(1);
   const uniforms = {
-    uAlbedoArr: { value: tex.terrainAlbedo },
-    uNormalArr: { value: tex.terrainNormal },
+    uAlbedoArr: { value: arr?.albedo ?? tex.terrainAlbedo },
+    uNormalArr: { value: arr?.normal ?? tex.terrainNormal },
     uMoss: { value: moss },
   };
-  patchMaterial(mat, {}, (shader) => {
+  patchMaterial(mat, { stream: true }, (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = replaceChunk(
       shader.vertexShader,
@@ -250,13 +267,13 @@ vec3 rN; float rRough; float rMetal = 0.0;`,
   vec3 wp = vWorldPosCS;
   vec3 wn = normalize(vRockN);
   vec3 bw = pow(abs(wn), vec3(4.0)); bw /= dot(bw, vec3(1.0));
-  float s = 1.0 / 3.2;
-  vec4 ax = texture(uAlbedoArr, vec3(wp.zy * s, 2.0));
-  vec4 ay = texture(uAlbedoArr, vec3(wp.xz * s, 2.0));
-  vec4 az = texture(uAlbedoArr, vec3(wp.xy * s, 2.0));
-  vec4 nx = texture(uNormalArr, vec3(wp.zy * s, 2.0));
-  vec4 ny = texture(uNormalArr, vec3(wp.xz * s, 2.0));
-  vec4 nz = texture(uNormalArr, vec3(wp.xy * s, 2.0));
+  float s = 1.0 / ${(arr?.scale ?? 3.2).toFixed(2)};
+  vec4 ax = texture(uAlbedoArr, vec3(wp.zy * s, ${L}));
+  vec4 ay = texture(uAlbedoArr, vec3(wp.xz * s, ${L}));
+  vec4 az = texture(uAlbedoArr, vec3(wp.xy * s, ${L}));
+  vec4 nx = texture(uNormalArr, vec3(wp.zy * s, ${L}));
+  vec4 ny = texture(uNormalArr, vec3(wp.xz * s, ${L}));
+  vec4 nz = texture(uNormalArr, vec3(wp.xy * s, ${L}));
   vec3 alb = ax.rgb * bw.x + ay.rgb * bw.y + az.rgb * bw.z;
   vec2 tx = nx.xy * 2.0 - 1.0; vec2 ty = ny.xy * 2.0 - 1.0; vec2 tz = nz.xy * 2.0 - 1.0;
   rN = normalize(wn + vec3(0.0, tx.y, tx.x) * bw.x * 1.5 + vec3(ty.x, 0.0, ty.y) * bw.y * 1.5 + vec3(tz.x, tz.y, 0.0) * bw.z * 1.5);
@@ -322,6 +339,6 @@ vec3 rN; float rRough; float rMetal = 0.0;`,
       'normal = normalize((viewMatrix * vec4(rN, 0.0)).xyz);',
     );
   });
-  mat.customProgramCacheKey = () => 'rock-' + (ore ?? 'plain');
+  mat.customProgramCacheKey = () => 'rock-' + (ore ?? 'plain') + L + (arr?.scale ?? '');
   return mat;
 }

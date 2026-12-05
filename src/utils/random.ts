@@ -4,6 +4,13 @@ export class RNG {
   constructor(seed: number) {
     this.s = seed >>> 0 || 1;
   }
+  /** Estado interno (para retomar uma sequência gravada). */
+  get state() {
+    return this.s;
+  }
+  set state(v: number) {
+    this.s = v >>> 0;
+  }
   next(): number {
     let t = (this.s += 0x6d2b79f5);
     t = Math.imul(t ^ (t >>> 15), t | 1);

@@ -69,3 +69,12 @@ Gerados pelo projeto na etapa 5 (tudo procedural, em tempo de execução; nenhum
 As imagens de referência enviadas pelo usuário (cavaleiros, cavalaria pesada, arqueiro montado) serviram apenas como referência visual de proporções, cores e equipamento; nenhuma foi incorporada ao jogo.
 
 Caso no futuro sejam usadas bibliotecas externas (ex.: Poly Haven, ambientCG — CC0), registrar aqui nome, URL e licença.
+
+Gerados pelo projeto na expansão da Chapada (cerrado de altitude inspirado no Jardim de Maytrea e no Morro da Baleia, Chapada dos Veadeiros — referência apenas geográfica/botânica, nenhuma foto ou asset externo incorporado; tudo procedural):
+
+| Asset | Origem |
+|---|---|
+| `public/textures/terrain_{cerrado,laterite,quartzite,qsand}_*` (capim do cerrado verde-dourado, solo laterítico avermelhado, quartzito estratificado com liquens escuros, areia quartzosa) | `scripts/textures/terrain3.ts` |
+| `public/textures/cerrado_atlas.webp` (capins dourado/verde/com sementes e vistos de cima, folha de buriti verde e seca, canela-de-ema, chuveirinho, folhagem de árvores do cerrado, quaresmeira roxa, pau-santo, arbustos, floradas, ciperáceas da vereda, bromélia) | `scripts/textures/cerrado.ts` |
+| Buriti, árvores tortuosas (3 tipos), canela-de-ema, arbustos nativos, touceiras, quartzito | `src/vegetation/CerradoModels.ts`, `src/vegetation/CerradoVegetation.ts` (geometria em tempo de execução) |
+| Relevo da Chapada, Morro da Baleia, veredas e horizonte de chapadões | `src/world/MapGenerator.ts` (`makeChapadaHeight`), `src/render/FarMountains.ts` (`createChapadaHorizon`) |

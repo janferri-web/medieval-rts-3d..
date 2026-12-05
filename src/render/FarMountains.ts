@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldMap } from '../world/WorldMap';
-import { makePunaHeight } from '../world/MapGenerator';
+import { grandAt as grandAtW, makeChapadaHeight, makePunaHeight } from '../world/MapGenerator';
 import { MAP } from '../world/MapConfig';
 import { smoothstep } from '../utils/math';
 import { replaceChunk } from './GlobalUniforms';
@@ -66,7 +66,19 @@ export function createFarMountains(world: WorldMap): THREE.Mesh {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  const mesh = new THREE.Mesh(geo, farMaterial());
+  mesh.name = 'far-mountains';
+  mesh.receiveShadow = false;
+  mesh.castShadow = false;
+  mesh.matrixAutoUpdate = false;
+  return mesh;
+}
+
+let _farMat: THREE.MeshStandardMaterial | null = null;
+/** Material das malhas do horizonte (cor por vértice, detalhe por ruído, perspectiva atmosférica). */
+function farMaterial() {
+  if (_farMat) return _farMat;
+  const mat = (_farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
   patchMaterial(
     mat,
     {},
@@ -98,8 +110,83 @@ export function createFarMountains(world: WorldMap): THREE.Mesh {
     },
     'far-mountains',
   );
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.name = 'far-mountains';
+  return mat;
+}
+
+/**
+ * Horizonte norte (além dos dados da Chapada): mesmo relevo da Chapada (planície, colinas, serras
+ * das bordas) continuando para fora e chapadões tabulares com escarpas ao longe — malha de ~16 m,
+ * cores por vértice (capim do cerrado verde-dourado, solo avermelhado, paredões de quartzito
+ * cinza). A oeste se funde ao relevo da puna (mesma regra da cordilheira distante). Dentro da área
+ * de dados fica escondida sob o terreno real.
+ */
+export function createChapadaHorizon(world: WorldMap): THREE.Mesh {
+  const chap = makeChapadaHeight();
+  const puna = makePunaHeight();
+  const nC = new Simplex2(MAP.seed + 515);
+  const nM = new Simplex2(MAP.seed + 516);
+  const b = MAP.bounds;
+  const X0 = -600, X1 = 1500, Z0 = -2300, Z1 = -240, step = 16;
+  const nx = Math.round((X1 - X0) / step), nz = Math.round((Z1 - Z0) / step);
+  const inside = (x: number, z: number) => x > b.x0 + 6 && x < b.x1 - 6 && z > b.z0 + 6 && z < b.z1 - 6;
+  // chapadões ao longe: platôs com borda irregular (escarpa) acima da planície
+  const far = (x: number, z: number) => {
+    const out = Math.max(smoothstep(-760, -1000, z), smoothstep(300, 560, x));
+    if (out <= 0) return 0;
+    const e = nM.fbm(x / 420, z / 420, 4) + 0.35 * nM.fbm(x / 120 + 7, z / 120, 3);
+    const plateau = smoothstep(-0.05, 0.08, e);
+    const level = 60 + 70 * smoothstep(-900, -1900, z) + 40 * smoothstep(500, 1300, x);
+    return out * (plateau * level + nM.ridged(x / 160, z / 160, 3) * 10 * out);
+  };
+  const height = (x: number, z: number) => {
+    if (inside(x, z)) return world.heightAt(x, z) - 6;
+    const hc = chap.H(x, z) + far(x, z);
+    // oeste: funde-se ao relevo andino/boreal distante
+    const w = smoothstep(-380, -560, x);
+    return w > 0 ? hc + (puna(x, z, grandAtW(x, z)) - hc) * w : hc;
+  };
+  const vx = nx + 1;
+  const pos = new Float32Array((nx + 1) * (nz + 1) * 3);
+  const col = new Float32Array((nx + 1) * (nz + 1) * 3);
+  const hs = new Float32Array((nx + 1) * (nz + 1));
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) hs[j * vx + i] = height(X0 + i * step, Z0 + j * step);
+  const hAt = (i: number, j: number) => hs[Math.min(nz, Math.max(0, j)) * vx + Math.min(nx, Math.max(0, i))];
+  for (let j = 0; j <= nz; j++)
+    for (let i = 0; i <= nx; i++) {
+      const x = X0 + i * step, z = Z0 + j * step;
+      const k = (j * vx + i) * 3;
+      const h = hAt(i, j);
+      pos[k] = x;
+      pos[k + 1] = h;
+      pos[k + 2] = z;
+      const slope = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * step);
+      const nb = nC.fbm(x / 80, z / 80, 3);
+      const grass = [0.46, 0.45, 0.26], gold = [0.56, 0.5, 0.3], soil = [0.52, 0.36, 0.26], rock = [0.43, 0.41, 0.38];
+      const tg = smoothstep(-0.2, 0.4, nb);
+      let c = grass.map((v, q) => v + (gold[q] - v) * tg);
+      c = c.map((v, q) => v + (soil[q] - v) * smoothstep(0.35, 0.7, slope + nb * 0.1) * 0.6);
+      c = c.map((v, q) => v + (rock[q] - v) * smoothstep(0.6, 1.1, slope + nb * 0.2));
+      const var1 = 0.86 + nC.fbm(x / 35 + 5, z / 35, 2) * 0.12;
+      col[k] = c[0] * var1;
+      col[k + 1] = c[1] * var1;
+      col[k + 2] = c[2] * var1;
+    }
+  const idx: number[] = [];
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const a = j * vx + i, bb = a + 1, c = a + vx, d = c + 1;
+      const cx = X0 + (i + 0.5) * step, cz = Z0 + (j + 0.5) * step;
+      if (inside(cx - step, cz - step) && inside(cx + step, cz + step)) continue;
+      idx.push(a, c, bb, bb, c, d);
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, farMaterial());
+  mesh.name = 'chapada-horizon';
   mesh.receiveShadow = false;
   mesh.castShadow = false;
   mesh.matrixAutoUpdate = false;

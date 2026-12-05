@@ -66,17 +66,30 @@ export class WorldMap {
   readonly village: ScalarGrid;
   /** clareira da aldeia bárbara (arco 1): 1 = chão aberto/pisoteado, 0 = floresta */
   readonly tribe: ScalarGrid;
+  /** Chapada (cerrado de altitude ao norte do lago): 0 = fora, 1 = cerrado pleno */
+  readonly chapada: ScalarGrid;
+  /** veredas: depressões úmidas com buritis (1 = eixo encharcado) */
+  readonly vereda: ScalarGrid;
+  /** afloramentos de quartzito (campo/cerrado rupestre, paredões do Morro da Baleia) */
+  readonly rupestre: ScalarGrid;
   readonly padHeights: number[] = [];
   /** Pesos de material por amostra: R=floresta, G=rocha, B=areia, A=lama (grama = restante). */
   splat!: Uint8Array;
   /** Segundo conjunto: R=puna, G=bofedal, B=caminho, A=neve. */
   splatB!: Uint8Array;
+  /** Terceiro conjunto (Chapada): R=capim do cerrado, G=solo laterítico, B=quartzito, A=areia quartzosa. */
+  splatC!: Uint8Array;
   /** Tipo de terreno por amostra. */
   terrainType!: Uint8Array;
   /** Máscara de caminhabilidade (1 = andável). Pré-cálculo para pathfinding futuro. */
   walkable!: Uint8Array;
   readonly resources: ResourceNode[] = [];
   private nextResourceId = 1;
+  /**
+   * Floresta como era antes da expansão norte (Chapada). Usada só durante a montagem da vegetação
+   * para repetir exatamente os sorteios da região aprovada; liberada depois (`dropLegacy`).
+   */
+  legacyForest: ScalarGrid | null = null;
 
   constructor(
     readonly bounds: Bounds = MAP.bounds,
@@ -97,6 +110,9 @@ export class WorldMap {
     this.waterLevel = mk();
     this.village = mk();
     this.tribe = mk();
+    this.chapada = mk();
+    this.vereda = mk();
+    this.rupestre = mk();
   }
 
   get sizeX() {
@@ -137,6 +153,23 @@ export class WorldMap {
   /** Profundidade da água (0 em terra). */
   waterDepth(x: number, z: number): number {
     return Math.max(0, this.waterAt(x, z) - this.heightAt(x, z));
+  }
+
+  /** Próximo id de recurso (a vegetação restaura os ids aprovados; recursos da Chapada usam outra faixa). */
+  get resourceIdCursor() {
+    return this.nextResourceId;
+  }
+  set resourceIdCursor(v: number) {
+    this.nextResourceId = v;
+  }
+
+  /** Áreas jogáveis anteriores à Chapada (reproduz os ids dos recursos aprovados). */
+  isPlayableLegacy(x: number, z: number): boolean {
+    for (let k = 0; k < 2; k++) {
+      const a = PLAY_AREAS[k];
+      if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return true;
+    }
+    return false;
   }
 
   isPlayable(x: number, z: number): boolean {

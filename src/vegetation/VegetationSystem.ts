@@ -5,6 +5,8 @@ import type { QualitySettings } from '../core/Quality';
 import { MAP } from '../world/MapConfig';
 import { RNG, hash2 } from '../utils/random';
 import { ForestThinning } from './ForestThinning';
+import { LEGACY_RESUME } from './LegacyForest';
+import { buildCerradoVegetation, CerradoCover, type NavBlocker } from './CerradoVegetation';
 import { Simplex2 } from '../utils/noise';
 import { smoothstep, saturate, lerp } from '../utils/math';
 import { ChunkGrid, InstancedLayer } from '../render/InstancedLayer';
@@ -62,34 +64,109 @@ export class VegetationSystem {
   }
 
   build() {
-    this.buildTrees();
+    // ordem e sementes da região aprovada preservadas (mesmas árvores, pedras e ids de recurso)
+    const plant = this.buildTrees();
     this.buildGroundCover();
     this.buildRocksAndLogs();
+
     // etapa 4: floresta de transição a oeste e vegetação da puna
     const far = createGroundCoverMaterials(this.tex, this.q, [110, 150], this.tex.andes, 0.25);
     const near = createGroundCoverMaterials(this.tex, this.q, [62, 85], this.tex.andes, 0.25);
     buildAndesVegetation(this.world, this.grid, { andes: near.mat, andesDepth: near.depth, andesFar: far.mat, rock: createRockMaterial(this.tex, 0.12) }, this.q.groundCoverDensity, this.cover!, this.layers);
+    // Chapada (expansão norte): sorteios e ids de recurso próprios, depois de toda a região aprovada
+    this.northIds(() => plant(2));
+    this.world.legacyForest = null;
+    const ch = buildCerradoVegetation(this.world, this.grid, this.tex, this.q, this.treeMats!, this.layers);
+    this.blockers = ch.blockers;
+    this.cerradoCover = ch.cover;
     for (const l of this.layers) {
       l.finalize();
       this.group.add(l.group);
     }
   }
 
+  /** troncos sem recurso de madeira (cerrado) que bloqueiam a navegação */
+  blockers: NavBlocker[] = [];
+  cerradoCover?: CerradoCover;
+
   update() {
+    this.streamCover();
     for (const l of this.layers) l.update();
   }
 
+  /**
+   * Cobertura rasteira do cerrado: gera os chunks dentro do raio (mais próximos primeiro, com
+   * orçamento de tempo por quadro) e descarta os que saíram do raio + histerese ou do setor ativo.
+   */
+  private streamCover(budgetMs = 3) {
+    const cv = this.cerradoCover;
+    if (!cv) return;
+    const g = this.grid;
+    const R = cv.radius;
+    let best = -1;
+    let bestD = 1e9;
+    for (const c of cv.candidates) {
+      const d = g.distance[c];
+      const on = g.active[c] === 1;
+      if (cv.loaded.has(c)) {
+        if (d > R + 48 || !on) cv.unload(c);
+      } else if (on && d < R && d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    const t0 = performance.now();
+    while (best >= 0) {
+      cv.load(best);
+      if (performance.now() - t0 > budgetMs) break;
+      best = -1;
+      bestD = 1e9;
+      for (const c of cv.candidates) {
+        const d = g.distance[c];
+        if (!cv.loaded.has(c) && g.active[c] === 1 && d < R && d < bestD) (bestD = d), (best = c);
+      }
+    }
+  }
+
+  /** Gera de uma vez a cobertura em volta do ponto (pré-carga ao trocar de câmera ou teleportar). */
+  prefetchCover(x: number, z: number, r = 120) {
+    const cv = this.cerradoCover;
+    if (!cv) return;
+    const g = this.grid;
+    for (const c of cv.candidates) {
+      const cx = g.x0 + ((c % g.nx) + 0.5) * g.size, cz = g.z0 + (Math.floor(c / g.nx) + 0.5) * g.size;
+      if (Math.hypot(cx - x, cz - z) < r) cv.load(c);
+    }
+  }
+
   stats() {
-    let tris = 0;
-    for (const l of this.layers) tris += l.triangles();
-    return { triangles: tris };
+    let tris = 0, gpu = 0;
+    for (const l of this.layers) {
+      tris += l.triangles();
+      gpu += l.gpuBytes();
+    }
+    return { triangles: tris, gpuBytes: gpu, coverChunks: this.cerradoCover?.loaded.size ?? 0, coverInstances: this.cerradoCover?.residentInstances() ?? 0 };
+  }
+
+  /** Recursos da expansão norte usam uma faixa de ids própria (não desloca os ids salvos). */
+  private northCursor = 1_000_000;
+  private northIds<T>(fn: () => T): T {
+    const w = this.world;
+    const keep = w.resourceIdCursor;
+    w.resourceIdCursor = this.northCursor;
+    try {
+      return fn();
+    } finally {
+      this.northCursor = w.resourceIdCursor;
+      w.resourceIdCursor = keep;
+    }
   }
 
   // ------------------------------------------------------------------ árvores
   private treeMats?: ReturnType<typeof createTreeMaterials>;
   private cover?: CoverLayers;
 
-  private buildTrees() {
+  private buildTrees(): (pass: number) => void {
     const mats = (this.treeMats = this.treeMaterials = createTreeMaterials(this.tex, this.q));
     const lod0Of = new Map<InstancedLayer, { bark: THREE.BufferGeometry; foliage: THREE.BufferGeometry }>();
     const [d0, d1] = this.q.treeLodDistances;
@@ -124,13 +201,26 @@ export class VegetationSystem {
     // passe 1: quadrado original (mesma semente); passe 2: floresta de transição e puna a oeste
     const passes: { rng: RNG; x0: number; x1: number; z0: number; z1: number }[] = [
       { rng: new RNG(MAP.seed + 9), x0: -H, x1: H, z0: -H, z1: H },
-      { rng: new RNG(MAP.seed + 19), x0: w.bounds.x0 + 2, x1: -H, z0: w.bounds.z0 + 2, z1: w.bounds.z1 - 2 },
+      // faixa original (z ±286): mesma sequência aleatória de antes da expansão norte
+      { rng: new RNG(MAP.seed + 19), x0: w.bounds.x0 + 2, x1: -H, z0: -286, z1: w.bounds.z1 - 2 },
+      // expansão norte (Chapada): só a floresta boreal remanescente e as encostas a oeste
+      { rng: new RNG(MAP.seed + 29), x0: w.bounds.x0 + 2, x1: w.bounds.x1 - 2, z0: w.bounds.z0 + 2, z1: -286 },
     ];
     // raleamento do miolo da mata (passagens sinuosas e clareiras pequenas para o combate em 3ª pessoa)
     const thin = new ForestThinning(MAP.seed + 61);
-    for (const pass of passes) {
+    const plant = (pi: number) => {
+    const pass = passes[pi];
     const rng = pass.rng;
+    let resumed = pi !== 0;
     for (let z = pass.z0; z < pass.z1; z += cell) {
+      // a partir da margem norte do lago a floresta aprovada é idêntica: retoma a sequência gravada
+      // (estado do gerador e próximo id de recurso no início da fileira z = -55 do passe original)
+      if (!resumed && z >= LEGACY_RESUME.zRow) {
+        resumed = true;
+        rng.state = LEGACY_RESUME.tree.state;
+        w.resourceIdCursor = LEGACY_RESUME.tree.nextId;
+        thin.replaceBand(LEGACY_RESUME.thinZ, LEGACY_RESUME.thin);
+      }
       for (let x = pass.x0; x < pass.x1; x += cell) {
         const px = x + rng.next() * cell;
         const pz = z + rng.next() * cell;
@@ -190,7 +280,9 @@ export class VegetationSystem {
         if (playable && A < 0.3 && V < 0.2 && !thin.keep(px, pz, f, hash2(Math.round(px * 64), Math.round(pz * 64), MAP.seed + 67))) continue;
         const inst = layer.add(_m, _c);
         if (playable) {
-          const node = w.addResource({ kind: 'wood', variant: sp.id, x: px, y: h, z: pz, radius: 0.5 * s, amount: Math.round(80 + 120 * s * (sp.baseHeight / 15)) });
+          // fileiras ao norte da retomada (Chapada): ids da faixa própria da expansão
+          const res = { kind: 'wood' as const, variant: sp.id, x: px, y: h, z: pz, radius: 0.5 * s, amount: Math.round(80 + 120 * s * (sp.baseHeight / 15)) };
+          const node = resumed ? w.addResource(res) : this.northIds(() => w.addResource(res));
           this.trees.set(node.id, {
             resourceId: node.id,
             species: sp.id,
@@ -205,7 +297,10 @@ export class VegetationSystem {
         }
       }
     }
-    }
+    };
+    plant(0);
+    plant(1);
+    return plant;
   }
 
 
@@ -249,10 +344,21 @@ export class VegetationSystem {
     };
 
     const step = 0.62 / Math.sqrt(dens);
+    // retomada da sequência gravada na fileira z ≥ -56 (a Chapada mudou as fileiras ao norte)
+    const RESUME = LEGACY_RESUME.ground;
+    let resumed = false;
     for (let z = -H; z < H; z += step) {
+      if (!resumed && z >= LEGACY_RESUME.zRow) {
+        resumed = true;
+        const r = RESUME.find(([rz]) => Math.abs(rz - z) < 1e-6);
+        if (r) rng.state = r[1];
+        else console.warn('[vegetação] densidade sem ponto de retomada gravado', z);
+      }
       for (let x = -H; x < H; x += step) {
         const px = x + rng.next() * step;
         const pz = z + rng.next() * step;
+        // o cerrado tem cobertura própria (CerradoCover)
+        if (pz < -60 && w.chapada.sample(px, pz) > 0.3) continue;
         // a puna e a transição a oeste têm vegetação própria (AndesVegetation)
         if (px < -150 && w.andes.sample(px, pz) > 0.12) continue;
         if (w.path.sample(px, pz) > 0.45) continue;
@@ -333,14 +439,25 @@ export class VegetationSystem {
     const shore = mkRocks('shore', rockShoreMat);
     const forest = mkRocks('forest', rockForestMat);
 
-    const addRock = (layers: InstancedLayer[], x: number, z: number, size: number, register: boolean) => {
+    // floresta e áreas jogáveis como eram antes da Chapada: os sorteios abaixo percorrem o mapa todo
+    // e precisam consumir o gerador e os ids exatamente como antes ("seco" = sorteia sem colocar)
+    const fOld = w.legacyForest ?? w.forest;
+    const dryAt = (x: number, z: number) => z < -60 && w.chapada.sample(x, z) > 0.05;
+    const register = (x: number, z: number, dry: boolean, res: Parameters<WorldMap['addResource']>[0]) => {
+      if (w.isPlayableLegacy(x, z)) {
+        if (dry) w.resourceIdCursor++;
+        else w.addResource(res);
+      } else if (!dry && w.isPlayable(x, z)) this.northIds(() => w.addResource(res));
+    };
+    const addRock = (layers: InstancedLayer[], x: number, z: number, size: number, reg: boolean, dry = false) => {
       if (w.reserved.sample(x, z) > 0.02 || w.isNearDeposit(x, z, 3 + size)) return;
       const h = w.heightAt(x, z);
       compose(x, h - size * 0.22, z, rng.next() * Math.PI * 2, rng.gauss() * 0.12, rng.gauss() * 0.12, size, size * rng.range(0.8, 1.2), size);
       const b = rng.range(0.85, 1.1);
       _c.setRGB(b, b * rng.range(0.97, 1.02), b * rng.range(0.94, 1.0));
-      layers[rng.int(0, layers.length - 1)].add(_m, _c);
-      if (register && size > 0.9 && w.isPlayable(x, z)) w.addResource({ kind: 'stone', variant: 'granite', x, y: h, z, radius: size, amount: Math.round(size * 150) });
+      const layer = layers[rng.int(0, layers.length - 1)];
+      if (!dry) layer.add(_m, _c);
+      if (reg && size > 0.9) register(x, z, dry, { kind: 'stone', variant: 'granite', x, y: h, z, radius: size, amount: Math.round(size * 150) });
     };
 
     // margem do lago (inclusive parcialmente submersas)
@@ -372,15 +489,16 @@ export class VegetationSystem {
     for (let i = 0; i < 14000; i++) {
       const x = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
       const z = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
-      const f = w.forest.sample(x, z);
+      const f = fOld.sample(x, z);
       const r = w.rock.sample(x, z);
       if (w.lakeDistance.sample(x, z) < 5) continue;
+      const dry = dryAt(x, z);
       if (r > 0.3) {
-        if (rng.next() < 0.5) addRock(forest, x, z, rng.range(0.8, 3.6) * (0.6 + r * 0.6), true);
+        if (rng.next() < 0.5) addRock(forest, x, z, rng.range(0.8, 3.6) * (0.6 + r * 0.6), true, dry);
         continue;
       }
       if (f < 0.4 || rng.next() > 0.12) continue;
-      addRock(forest, x, z, Math.pow(rng.next(), 2) * 1.1 + 0.2, true);
+      addRock(forest, x, z, Math.pow(rng.next(), 2) * 1.1 + 0.2, true, dry);
     }
 
     // troncos caídos
@@ -403,8 +521,9 @@ export class VegetationSystem {
     for (let i = 0; i < 2600; i++) {
       const x = rng.range(-MAP.worldHalf + 10, MAP.worldHalf - 10);
       const z = rng.range(-MAP.worldHalf + 10, MAP.worldHalf - 10);
-      const f = w.forest.sample(x, z);
+      const f = fOld.sample(x, z);
       if (f < 0.45 || rng.next() > 0.35 || w.lakeDistance.sample(x, z) < 4 || w.reserved.sample(x, z) > 0.02) continue;
+      const dry = dryAt(x, z);
       const { l, L, R } = rng.pick(logLayers);
       const yaw = rng.next() * Math.PI * 2;
       const dx = Math.cos(yaw) * L * 0.5;
@@ -420,8 +539,8 @@ export class VegetationSystem {
       _m.compose(_p, _q, _s);
       const b = rng.range(0.8, 1.05);
       _c.setRGB(b, b, b);
-      l.add(_m, _c);
-      if (w.isPlayable(x, z)) w.addResource({ kind: 'wood', variant: 'deadwood', x, y: _p.y, z, radius: L * 0.5 * s, amount: 40 });
+      if (!dry) l.add(_m, _c);
+      register(x, z, dry, { kind: 'wood', variant: 'deadwood', x, y: _p.y, z, radius: L * 0.5 * s, amount: 40 });
     }
   }
 }

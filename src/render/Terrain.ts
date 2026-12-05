@@ -7,6 +7,8 @@ import { createTerrainMaterial } from './TerrainMaterial';
 const CHUNK = 128;
 /** distâncias (m) da câmera até o chunk para cada LOD */
 const LOD_DIST = [170, 340, 620];
+/** histerese (m) entre construir e descartar um LOD fino */
+const UNLOAD_MARGIN = 96;
 
 interface Chunk {
   x0: number;
@@ -36,6 +38,8 @@ export class TerrainSystem {
   private pm = new THREE.Matrix4();
   private spacing: number;
   private pending: { c: Chunk; lod: number }[] = [];
+  /** malhas finas descartadas pelo streaming (diagnóstico) */
+  released = 0;
 
   constructor(
     private world: WorldMap,
@@ -62,8 +66,8 @@ export class TerrainSystem {
     for (let i = 0; i < SX * SZ; i++) {
       const wl = world.waterLevel.data[i];
       this.fieldData[i * 4 + 2] = half(wl > -100 ? wl : 0);
-      // A = influência andina (gradiente contínuo de cor grama → puna)
-      this.fieldData[i * 4 + 3] = half(world.andes.data[i]);
+      // A = influência andina (gradiente contínuo de cor grama → puna); negativo = Chapada (cerrado)
+      this.fieldData[i * 4 + 3] = half(world.andes.data[i] - world.chapada.data[i]);
     }
     this.fieldTex = new THREE.DataTexture(this.fieldData, SX, SZ, THREE.RGBAFormat, THREE.HalfFloatType);
     this.fieldTex.magFilter = this.fieldTex.minFilter = THREE.LinearFilter;
@@ -71,7 +75,7 @@ export class TerrainSystem {
     this.fieldTex.needsUpdate = true;
     this.canopyData = new Uint8Array(SX * SZ * 4);
     this.canopyTex = mkTex(this.canopyData);
-    this.material = createTerrainMaterial(tex, mkTex(world.splat), mkTex(world.splatB), this.fieldTex, this.canopyTex, b, q);
+    this.material = createTerrainMaterial(tex, mkTex(world.splat), mkTex(world.splatB), mkTex(world.splatC), this.fieldTex, this.canopyTex, b, q);
 
     for (let z0 = b.z0; z0 < b.z1 - 1e-3; z0 += CHUNK)
       for (let x0 = b.x0; x0 < b.x1 - 1e-3; x0 += CHUNK) {
@@ -110,6 +114,17 @@ export class TerrainSystem {
         c.current = use;
       }
       c.meshes[use]!.visible = vis;
+      // streaming: LODs finos de setores que ficaram longe saem da memória (CPU e GPU);
+      // o LOD grosso permanece residente (proxy do mapa inteiro, sem buracos)
+      for (let l = 0; l < 3; l++) {
+        const m = c.meshes[l];
+        if (m && l !== use && dist > LOD_DIST[l] + UNLOAD_MARGIN) {
+          m.removeFromParent();
+          m.geometry.dispose();
+          c.meshes[l] = null;
+          this.released++;
+        }
+      }
     }
     // constrói primeiro o que está mais perto (mais detalhado)
     this.pending.sort((a, b) => a.lod - b.lod);
@@ -228,6 +243,14 @@ export class TerrainSystem {
         tris += m.geometry.index!.count / 3;
       }
     }
-    return { chunks: this.chunks.length, visible: vis, triangles: tris };
+    let resident = 0, bytes = 0;
+    for (const c of this.chunks)
+      for (const m of c.meshes)
+        if (m) {
+          resident++;
+          const g = m.geometry;
+          bytes += (g.attributes.position.array as Float32Array).byteLength * 2 + (g.index!.array as Uint16Array).byteLength;
+        }
+    return { chunks: this.chunks.length, visible: vis, triangles: tris, residentMeshes: resident, gpuBytes: bytes, released: this.released };
   }
 }

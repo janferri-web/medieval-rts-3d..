@@ -8,7 +8,7 @@ import type { Bounds } from './Grid';
 export const MAP = {
   seed: 1337,
   /** Retângulo total do terreno com dados em 1 m (inclui bordas decorativas e a cordilheira próxima). */
-  bounds: { x0: -736, x1: 288, z0: -288, z1: 288 } as Bounds,
+  bounds: { x0: -736, x1: 288, z0: -736, z1: 288 } as Bounds,
   /** Meia-largura do quadrado original (aldeia + lago); também usado pela navegação naval. */
   worldHalf: 288,
   /** Meia-largura da área jogável original. */
@@ -108,12 +108,13 @@ export const DEPOSITS: { kind: DepositKind; x: number; z: number; seed: number; 
   { kind: 'aeralite', x: AERALITE_SITE.x, z: AERALITE_SITE.z, seed: 51 },
 ];
 
-/** Áreas jogáveis (união): região original e o território andino a oeste. */
+/** Áreas jogáveis (união): região original, território andino a oeste e a Chapada ao norte do lago. */
 export const PLAY_AREAS: Bounds[] = [
   { x0: -160, x1: 160, z0: -160, z1: 160 },
   { x0: -560, x1: -150, z0: -232, z1: 232 },
+  { x0: -120, x1: 262, z0: -690, z1: -150 },
 ];
-export const PLAY_BOUNDS: Bounds = { x0: -560, x1: 160, z0: -232, z1: 232 };
+export const PLAY_BOUNDS: Bounds = { x0: -560, x1: 262, z0: -690, z1: 232 };
 
 /** Aldeia ampliada: área aberta reservada ao crescimento em volta do castelo. */
 export const VILLAGE = { x: 34, z: 16, rx: 92, rz: 72 };
@@ -163,3 +164,40 @@ export const ANDES_LAKE = {
   ],
   depth: 5.5,
 };
+
+/**
+ * Chapada (expansão norte): cerrado de altitude inspirado no Jardim de Maytrea e no Morro da Baleia
+ * (Chapada dos Veadeiros, GO), na margem do lago oposta ao Porto. Campos abertos (limpo/sujo),
+ * cerrado e campo rupestres nas colinas, veredas com buritis nas depressões úmidas.
+ */
+export const CHAPADA = {
+  /** início da transição a partir da margem norte do lago (z) e largura da faixa */
+  south: -128,
+  full: -185,
+  /** limite oeste (x) — a oeste continua a floresta boreal com colinas */
+  west: -120,
+  westFull: -70,
+  /** praia natural de desembarque na margem norte (oposta ao Porto) */
+  landing: { x: 62, z: -136, r: 34 },
+};
+
+/**
+ * Morro da Baleia: elevação isolada e alongada (cauda baixa a oeste, dorso longo, "cabeça" mais
+ * alta a leste), topo rochoso de quartzito com faixa de paredão e tálus de vegetação baixa.
+ */
+export const WHALE = { ax: -48, az: -468, bx: 202, bz: -540, height: 54, width: 24 };
+
+/** Veredas: depressões úmidas com buritis (polilinhas suavizadas; w = meia-largura úmida em m). */
+export const VEREDAS: { pts: [number, number][]; w: number }[] = [
+  { w: 15, pts: [[-110, -640], [-96, -580], [-74, -510], [-62, -440], [-58, -380], [-40, -310], [-18, -240], [4, -190], [22, -150], [26, -128]] },
+  { w: 14, pts: [[262, -680], [248, -620], [256, -560], [250, -490], [236, -420], [214, -350], [200, -290], [194, -236]] },
+  { w: 11, pts: [[10, -690], [40, -650], [86, -628], [130, -616], [168, -620]] },
+];
+
+/** Trilhas naturais da Chapada (mesmo sistema de caminhos de terra). */
+export const CHAPADA_PATHS: { pts: [number, number][]; w: number }[] = [
+  // da praia de desembarque ao campo aberto e à cauda do Morro da Baleia, onde começa a trilha do dorso (gerada pelo eixo do morro)
+  { w: 2.4, pts: [[62, -140], [58, -176], [46, -228], [28, -290], [4, -350], [-24, -404], [-52, -440], [-74, -456]] },
+  // ramal leste: campo limpo até a vereda dos buritis junto à baía
+  { w: 2.0, pts: [[46, -228], [96, -262], [150, -292], [208, -322]] },
+];

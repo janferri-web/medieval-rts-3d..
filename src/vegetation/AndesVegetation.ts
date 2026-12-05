@@ -78,7 +78,14 @@ const upN = (k: number) => (_p: THREE.Vector3, n: THREE.Vector3) => n.clone().mu
  * Touceira de ichu em forma de fonte: cards curvos que se abrem a partir de uma base estreita
  * (lâminas eretas no centro, arqueadas para fora na periferia). LODs com menos cards.
  */
-export function tussock(cell: number, topCell: number, seed: number, lod: number): THREE.BufferGeometry {
+export function tussock(
+  cell: number,
+  topCell: number,
+  seed: number,
+  lod: number,
+  /** UV das células (atlas andino por padrão; o cerrado usa o próprio atlas) */
+  rectOf: (cell: number, half?: 'top' | 'bottom') => [number, number, number, number] = andesRect,
+): THREE.BufferGeometry {
   const b = new GeometryBuilder();
   const rng = new RNG(seed);
   const side = lod === 0 ? 9 : lod === 1 ? 5 : 2;
@@ -96,7 +103,7 @@ export function tussock(cell: number, topCell: number, seed: number, lod: number
       side: lod === 2 ? new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) : new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)),
       width: h * (outer ? 0.8 : 0.62),
       cell,
-      rect: andesRect(cell),
+      rect: rectOf(cell),
       rows: lod === 0 ? 3 : 2,
       droop: outer ? h * tilt * 0.3 : 0,
       normal: upN(0.55),
@@ -122,7 +129,7 @@ export function tussock(cell: number, topCell: number, seed: number, lod: number
         side: new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(s),
         width: R * 2,
         cell: topCell,
-        rect: andesRect(topCell, half),
+        rect: rectOf(topCell, half),
         rows: lod === 0 ? 3 : 2,
         droop: y * 0.55,
         normal: () => new THREE.Vector3(0, 1, 0),

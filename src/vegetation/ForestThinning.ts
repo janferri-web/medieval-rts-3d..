@@ -89,6 +89,22 @@ export class ForestThinning {
     return Math.sqrt(d2);
   }
 
+  /** Substitui os troncos registrados com z > zMin pelos pontos dados (retomada de uma sequência gravada). */
+  replaceBand(zMin: number, pts: readonly [number, number][]) {
+    for (const [k, c] of this.cells) {
+      const keep: number[] = [];
+      for (let i = 0; i < c.length; i += 2) if (c[i + 1] <= zMin) keep.push(c[i], c[i + 1]);
+      if (keep.length) this.cells.set(k, keep);
+      else this.cells.delete(k);
+    }
+    for (const [x, z] of pts) {
+      const k = this.key(x, z);
+      const c = this.cells.get(k);
+      if (c) c.push(x, z);
+      else this.cells.set(k, [x, z]);
+    }
+  }
+
   /**
    * Decide se a árvore candidata é plantada. `f` = máscara da floresta no ponto; `roll` = sorteio
    * determinístico próprio (não consome o RNG da vegetação); `blocks` = o tronco bloqueia a passagem.

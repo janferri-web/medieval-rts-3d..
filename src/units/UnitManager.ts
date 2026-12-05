@@ -1,3 +1,4 @@
+import type { WorldStreamer } from '../core/WorldStreamer';
 import * as THREE from 'three';
 import { Unit } from './Unit';
 import { Worker, Job } from './Worker';
@@ -127,6 +128,15 @@ export class UnitManager {
     if (this.selected === u) this.select(null);
   }
 
+  /** streaming do mundo (unidades em setores descarregados ficam dormentes) */
+  streamer: WorldStreamer | null = null;
+  /** unidades dormentes no último quadro (diagnóstico) */
+  get dormantCount() {
+    let n = 0;
+    for (const u of this.units) if (u.avatar.dormant) n++;
+    return n;
+  }
+
   update(dt: number, camera: THREE.Camera) {
     // separação: unidades em movimento desviam das demais
     for (const u of this.units) u.sep.set(0, 0);
@@ -179,12 +189,16 @@ export class UnitManager {
     // culling manual (malhas com skinning não usam o culling automático): a animação e os eventos continuam
     _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_pm);
+    const st = this.streamer;
     for (const u of this.units) {
       u.update(dt);
+      // streaming: fora dos setores carregados a unidade segue simulada, sem desenho e com pose reduzida
+      const dormant = st ? !st.isActive(u.pos.x, u.pos.z) && !u.carrier : false;
+      u.avatar.dormant = dormant;
       _sphere.center.copy(u.pos).setY(u.pos.y + 1);
       _sphere.radius = 2.2;
-      u.avatar.root.visible = _frustum.intersectsSphere(_sphere) && u.avatar.root.userData.hidden !== true;
-      const dist = _p.copy(u.pos).distanceTo((camera as THREE.PerspectiveCamera).position);
+      u.avatar.root.visible = !dormant && _frustum.intersectsSphere(_sphere) && u.avatar.root.userData.hidden !== true;
+      const dist = dormant ? 1e4 : _p.copy(u.pos).distanceTo((camera as THREE.PerspectiveCamera).position);
       u.avatar.update(dt, dist);
     }
     if (this.selected) {

@@ -71,6 +71,8 @@ export class Avatar {
   /** passo de atualização reduzido para personagens distantes */
   private accum = 0;
   updateInterval = 0;
+  /** setor descarregado (streaming): pose a ~4 Hz, sem pós-processo nem equipamentos; eventos seguem */
+  dormant = false;
   private readonly bone: (n: string) => THREE.Bone;
   private lod = -1;
   bow: BowRig | null = null;
@@ -311,14 +313,14 @@ export class Avatar {
       for (const m of this.inst.lods) m.castShadow = lod < 2;
       if (this.bow) this.bow.lod = lod;
     }
-    this.updateInterval = distToCamera < 60 ? 0 : distToCamera < 110 ? 1 / 30 : 1 / 15;
+    this.updateInterval = this.dormant ? 0.25 : distToCamera < 60 ? 0 : distToCamera < 110 ? 1 / 30 : 1 / 15;
     this.accum += dt;
     if (this.accum < this.updateInterval) return;
     const step = this.accum;
     this.accum = 0;
     if (this.blend) this.updateBlend(step);
     this.mixer.update(step);
-    this.post?.();
+    if (!this.dormant) this.post?.();
     // eventos do clipe atual
     if (this.current && this.onEvent) {
       const clip = this.current.getClip();
@@ -333,7 +335,7 @@ export class Avatar {
       this.lastTime = t;
     }
     this.lanceDt = step;
-    if (this.slots.size || this.bow) this.placeEquipment();
+    if (!this.dormant && (this.slots.size || this.bow)) this.placeEquipment();
   }
 
   /**

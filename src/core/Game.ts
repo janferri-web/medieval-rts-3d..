@@ -1,5 +1,10 @@
 import { Horse, loadHorseModels } from '../animals/HorseModel';
 import * as THREE from 'three';
+import { WorldStreamer } from './WorldStreamer';
+import { CrossingTest } from '../naval/Crossing';
+
+/** raio (m) dos setores carregados em terceira pessoa */
+const HERO_STREAM_R = 420;
 import { loadQuality, QualitySettings } from './Quality';
 import { loadGameTextures, GameTextures } from './Assets';
 import { generateWorld } from '../world/MapGenerator';
@@ -9,7 +14,7 @@ import { TerrainSystem } from '../render/Terrain';
 import { createEnvironment, createSkyDome, SKY_COLORS } from '../render/Sky';
 import { Lighting } from '../render/Lighting';
 import { Water } from '../render/Water';
-import { createFarMountains } from '../render/FarMountains';
+import { createChapadaHorizon, createFarMountains } from '../render/FarMountains';
 import { globalUniforms } from '../render/GlobalUniforms';
 import { ChunkGrid } from '../render/InstancedLayer';
 import { VegetationSystem } from '../vegetation/VegetationSystem';
@@ -62,6 +67,7 @@ export class Game {
   world!: WorldMap;
   tex!: GameTextures;
   rts!: RTSCamera;
+  streamer!: WorldStreamer;
   input!: InputController;
   lighting!: Lighting;
   water!: Water;
@@ -161,6 +167,7 @@ export class Game {
     // lago andino: mesmo material do lago principal
     scene.add(new Water(this.world, this.tex, q, { dist: this.world.lake2Distance, level: this.world.lake2Level, name: 'water.andes' }).mesh);
     scene.add(createFarMountains(this.world));
+    scene.add(createChapadaHorizon(this.world));
     this.lighting = new Lighting(scene, q);
 
     loading.set(0.6, 'Preparando o reino…');
@@ -171,6 +178,7 @@ export class Game {
     loading.set(0.65, 'Plantando a floresta boreal…');
     await nextFrame();
     this.grid = new ChunkGrid((x, z) => this.world.heightAt(x, z));
+    this.streamer = new WorldStreamer(this.grid);
     this.vegetation = new VegetationSystem(this.world, this.grid, this.tex, q);
     this.vegetation.build();
     scene.add(this.vegetation.group);
@@ -286,6 +294,7 @@ export class Game {
       this.nav.disc(p.x, p.z, Math.max(0.5, t.trunkRadius * 2), 1);
     }
     for (const r of w.resources) if (r.kind === 'stone') this.nav.disc(r.x, r.z, r.radius * 0.8, 1);
+    for (const b of this.vegetation.blockers) this.nav.disc(b.x, b.z, b.r, 1);
     for (const d of this.deposits.deposits) for (const b of d.blockers) this.nav.disc(b.x, b.z, b.r, 1);
     const eq = new EquipmentMaterials(this.tex.barkAlbedo, this.tex.barkNormal, this.kingdomColor);
     this.fx = new Particles((x, z) => w.heightAt(x, z));
@@ -293,6 +302,7 @@ export class Game {
     this.work = new WorkContext(w, this.nav, this.vegetation, this.store, this.deposits, this.fx, null as never, eq);
     this.scene.add(this.work.group);
     this.units = new UnitManager(this.characters, eq, this.nav, w, this.work, this.kingdomColor);
+    this.units.streamer = this.streamer;
     this.scene.add(this.units.group);
   }
 
@@ -334,6 +344,13 @@ export class Game {
   prepWorker(w: Worker) {
     if (w.kind !== 'worker') return;
     w.makeFarmerFor = (f) => new FarmerBehavior(w, f, this.farm, this.store, this.economy, this.fx, this.work.group);
+  }
+
+  private _crossing: CrossingTest | null = null;
+  /** teste da travessia até a Chapada (Playwright/console) */
+  get crossing(): CrossingTest {
+    if (!this._crossing) this._crossing = new CrossingTest({ naval: this.naval, units: this.units, portPos: this.kc.buildings.port.pos });
+    return this._crossing;
   }
 
   /** cenário de invasão (etapa 3) — preservado para uso futuro; criado só sob demanda (testes) */
@@ -487,9 +504,11 @@ export class Game {
     const cam = this.heroes?.camera(dt) ?? this.rts.camera;
     const focus = this.heroes?.focus ?? null;
 
+    // streaming do mundo: setores carregados em volta do foco (câmera estratégica ou herói)
+    const streamChanged = this.updateStreaming(dt, cam, focus);
     // culling/LOD só quando a câmera muda
     const key = `${cam.position.x.toFixed(1)},${cam.position.y.toFixed(1)},${cam.position.z.toFixed(1)},${cam.aspect.toFixed(3)}`;
-    if (key !== this.lastCamKey) {
+    if (key !== this.lastCamKey || streamChanged) {
       this.lastCamKey = key;
       this.grid.update(cam);
       this.vegetation.update();
@@ -503,6 +522,7 @@ export class Game {
       this.naval.update(sdt);
       this.naval.updateLod(cam.position);
       this._scenario?.update(sdt);
+      this._crossing?.update(sdt);
       this.farm.update(sdt, cam, dt);
       this.updateHerds(sdt, cam);
       this.combat.update(sdt);
@@ -534,8 +554,76 @@ export class Game {
 
     this.hud?.update(dt, () => {
       const i = this.renderer.info;
-      return `qualidade: ${this.q.level}\ndraw calls: ${i.render.calls}\ntriângulos: ${(i.render.triangles / 1000).toFixed(0)}k\nzoom: ${this.rts.zoom.toFixed(2)}\nalvo: ${this.rts.target.x.toFixed(0)}, ${this.rts.target.z.toFixed(0)}`;
+      const st = this.streamStats();
+      return `qualidade: ${this.q.level}\ndraw calls: ${i.render.calls}\ntriângulos: ${(i.render.triangles / 1000).toFixed(0)}k\nzoom: ${this.rts.zoom.toFixed(2)}\nalvo: ${this.rts.target.x.toFixed(0)}, ${this.rts.target.z.toFixed(0)}\nsetores: ${st.sectors}/${st.total} (r ${st.radius} m)\nGPU veg./terreno: ${st.vegMB} / ${st.terrainMB} MB\ngeometrias: ${i.memory.geometries}, unid. dormentes: ${st.dormant}`;
     });
+  }
+
+  /** Estatísticas do streaming (HUD e testes: `__game.streamStats()`). */
+  streamStats() {
+    const v = this.vegetation.stats();
+    const t = this.terrain.stats();
+    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    return {
+      sectors: this.streamer.activeCount,
+      total: this.grid.active.length,
+      radius: Math.round(this.streamer.radius),
+      loads: this.streamer.loads,
+      unloads: this.streamer.unloads,
+      vegMB: (v.gpuBytes / 1048576).toFixed(1),
+      terrainMB: (t.gpuBytes / 1048576).toFixed(1),
+      terrainMeshes: t.residentMeshes,
+      terrainReleased: t.released,
+      coverChunks: v.coverChunks,
+      coverInstances: v.coverInstances,
+      dormant: this.units?.dormantCount ?? 0,
+      heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : -1,
+    };
+  }
+
+  private wasHero = false;
+  private _fwd = new THREE.Vector3();
+  /**
+   * Foco do streaming: no modo estratégico, o alvo da câmera (raio pelo zoom, adiantado na direção
+   * da vista e da inércia do arrasto); no modo guerreiro, o herói (raio fixo, adiantado pela
+   * velocidade). Ao trocar de modo a área nova é pré-carregada de uma vez. Navios em movimento
+   * mantêm as margens por onde passam carregadas.
+   */
+  private updateStreaming(dt: number, cam: THREE.PerspectiveCamera, focus: THREE.Vector3 | null): boolean {
+    const st = this.streamer;
+    if (!st) return false;
+    cam.getWorldDirection(this._fwd);
+    const fl = Math.hypot(this._fwd.x, this._fwd.z) || 1;
+    const fx = this._fwd.x / fl, fz = this._fwd.z / fl;
+    const hero = focus !== null;
+    if (this.naval) {
+      const pts: { x: number; z: number; r: number }[] = [];
+      for (const sh of this.naval.ships) if (sh.alive && Math.abs(sh.speed) > 0.4) pts.push({ x: sh.x, z: sh.z, r: 110 });
+      st.setInterests(pts);
+    }
+    let changed: boolean;
+    if (hero) {
+      const c = this.heroes?.active ?? this.heroes?.current;
+      const vx = c?.vel.x ?? 0, vz = c?.vel.y ?? 0;
+      if (!this.wasHero) {
+        changed = st.prefetch(focus.x + fx * 90, focus.z + fz * 90, HERO_STREAM_R);
+        this.vegetation.prefetchCover(focus.x, focus.z);
+      } else changed = st.update(dt, { x: focus.x, z: focus.z, fx, fz, vx, vz, r: HERO_STREAM_R });
+    } else {
+      const t = this.rts.target;
+      const r = THREE.MathUtils.clamp(this.rts.viewExtent() * 2.4 + 200, 340, 640);
+      if (this.wasHero) {
+        changed = st.prefetch(t.x + fx * r * 0.25, t.z + fz * r * 0.25, r);
+        this.vegetation.prefetchCover(t.x, t.z);
+      } else changed = st.update(dt, { x: t.x, z: t.z, fx, fz, vx: this.rts.velocity.x, vz: this.rts.velocity.y, r });
+    }
+    this.wasHero = hero;
+    if (changed && this.kc) {
+      const b = this.kc.buildings;
+      for (const x of b.buildings) x.group.visible = st.isActive(x.pos.x, x.pos.z);
+      b.port.group.visible = st.isActive(b.port.pos.x, b.port.pos.z);
+    }
+    return changed;
   }
 
   /**
@@ -618,6 +706,7 @@ export class Game {
       globalUniforms.uTime.value = this.elapsed;
       this.naval.update(dt);
       this._scenario?.update(dt);
+      this._crossing?.update(dt);
       this.farm.update(dt, this.rts.camera);
       this.updateHerds(dt, this.rts.camera);
       this.combat.update(dt);
