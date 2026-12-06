@@ -38,6 +38,8 @@ interface SaveData {
   /** heróis liberados (Kael) */
   heroes?: ReturnType<Game['heroes']['serialize']>;
   forestWolves?: ReturnType<Game['forestWolves']['serialize']>;
+  /** papel da partida e aventura de Arven (ausente nos jogos antigos = Rei) */
+  adventure?: ReturnType<Game['adventure']['serialize']>;
 }
 
 /**
@@ -45,6 +47,8 @@ interface SaveData {
  * aplica o jogo salvo sobre o mundo recém-gerado (o mapa é determinístico).
  */
 export class SaveSystem {
+  /** há um jogo salvo para aplicar neste carregamento */
+  pending = false;
   constructor(private g: Game) {
     // carregamento pendente (pedido antes de recarregar a página)
     let flag = false;
@@ -54,6 +58,7 @@ export class SaveSystem {
     } catch {
       /* sem armazenamento */
     }
+    this.pending = flag && this.hasSave();
     if (flag) queueMicrotask(() => this.apply());
   }
 
@@ -71,6 +76,9 @@ export class SaveSystem {
     const fields = g.farm.fields;
     const blds = kc.buildings.buildings.filter((b) => b.spec.id !== 'port');
     const deposits = g.deposits.deposits;
+    // figurantes das missões (guarda da enseada, colonos, rebanho do curral) ficam por conta da aventura
+    const quest = (o: unknown) => !!(o as { quest?: boolean }).quest;
+    const herds = g.herds.filter((h) => !quest(h));
     const data: SaveData = {
       v: 1,
       time: Date.now(),
@@ -85,7 +93,7 @@ export class SaveSystem {
           const r = w.role as unknown;
           const base = { name: w.name, v: w.avatar.variant, x: w.pos.x, z: w.pos.z };
           if (w.farmer) return { ...base, role: 'farmer', field: fields.indexOf(w.farmer.field) };
-          if (r instanceof ShepherdRole) return { ...base, role: 'shepherd', herd: g.herds.indexOf(r.herd) };
+          if (r instanceof ShepherdRole) return { ...base, role: 'shepherd', herd: herds.indexOf(r.herd) };
           if (r instanceof BuilderRole) return { ...base, role: 'builder', bld: blds.indexOf(r.b) };
           if (r instanceof PorterRole) return { ...base, role: 'idle' };
           if (w.job) {
@@ -94,7 +102,7 @@ export class SaveSystem {
           }
           return { ...base, role: 'idle' };
         }),
-      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom' && !(u as unknown as { isChampion?: boolean }).isChampion).map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp, storm: g.storm.soldierExtra(u as Soldier) })),
+      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom' && !quest(u) && !(u as unknown as { isChampion?: boolean }).isChampion).map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp, storm: g.storm.soldierExtra(u as Soldier) })),
       riders: kc.recruit.cavalry.riders.filter((r) => !r.dead).map((r) => ({ kind: r.mkind, name: r.name, x: r.pos.x, z: r.pos.z, hp: r.hp })),
       packHorses: kc.recruit.cavalry.packHorses.length,
       queues: (['barracks', 'stable'] as const).flatMap((at) => kc.recruit.queues[at].filter((q) => !q.dismiss).map((q) => ({ at, kind: q.spec.kind, paid: q.paid }))),
@@ -104,13 +112,14 @@ export class SaveSystem {
         for (const p of planted) gsum += g.farm.growthOf(f, p);
         return { crop: f.crop.id, cx: f.cx, cz: f.cz, g: planted.length ? gsum / planted.length : 0, planted: planted.length > f.plants.length * 0.5, fertility: f.baseFertility, level: f.level, boost: f.fertBoost };
       }),
-      herds: g.herds.map((h) => ({ x: h.pasture.x, z: h.pasture.z, n: h.sheep.length, level: h.level, improve: h.improve, health: h.health })),
+      herds: herds.map((h) => ({ x: h.pasture.x, z: h.pasture.z, n: h.sheep.length, level: h.level, improve: h.improve, health: h.health })),
       trader: kc.trader.serialize(),
       fleet: kc.recruit.fleet.filter((s) => s.alive).map((s) => ({ cls: s.spec.cls, x: s.x, z: s.z, h: s.heading, hp: s.hp, name: s.name })),
       shipyard: kc.recruit.shipyard.map((y) => ({ cls: y.cls, t: y.t })),
       storm: g.storm.serialize(),
       heroes: g.heroes.serialize(),
       forestWolves: g.forestWolves.serialize(),
+      adventure: g.adventure.serialize(),
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
@@ -260,6 +269,8 @@ export class SaveSystem {
     }
     kc.trader.voyages = d.trader.voyages;
     kc.trader.lastSale = d.trader.lastSale;
+    // papel de Guerreiro: Arven, missões, loja e colônia voltam por último (edifícios já existem)
+    g.adventure.load(d.adventure);
     kc.refreshTop();
     kc.toasts.say('Jogo carregado', 'load');
   }

@@ -55,6 +55,8 @@ import { KingdomController } from '../game/KingdomController';
 import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
 import { HeroSystem } from '../heroes/HeroSystem';
+import { Adventure } from '../arven/Adventure';
+import { TitleScreen } from '../ui/TitleScreen';
 import type { Champion } from '../heroes/Champion';
 import { ForestWolves } from '../animals/ForestWolves';
 import { loadWolfModel } from '../storm/WolfModel';
@@ -82,6 +84,8 @@ export class Game {
   grid!: ChunkGrid;
   hud!: Hud;
   minimap!: Minimap;
+  /** papel da partida (Rei ou Guerreiro) e a aventura de Arven */
+  adventure!: Adventure;
   ambience!: Ambience;
   private mmT = 0;
   /** armazém atual (Porto no início; Salão Real depois) */
@@ -132,6 +136,11 @@ export class Game {
       throw e;
     }
     loading.hide();
+    // tela inicial (pulada ao carregar um jogo salvo, no modo de teste e com ?papel=rei|guerreiro)
+    const papel = new URLSearchParams(location.search).get('papel');
+    if (this.saves.pending || this.kc.sandbox || this.adventure.warrior) return;
+    if (papel === 'guerreiro') this.adventure.beginWarrior();
+    else if (papel !== 'rei') new TitleScreen(this);
   }
 
   private async setup(loading: LoadingScreen) {
@@ -260,7 +269,9 @@ export class Game {
     this.input.onTap = (ndc) => this.handleTap(ndc);
     this.input.circle = this.kc.army;
     this.heroes = new HeroSystem(this);
-    this.storm.onKael = () => this.heroes.unlock();
+    this.storm.onKael = () => {
+      if (!this.adventure?.warrior) this.heroes.unlock();
+    };
     if (this.storm.f.rewarded && !this.heroes.kael) this.heroes.unlock();
     if (this.kc.sandbox) {
       this.heroes.testPanel();
@@ -303,6 +314,7 @@ export class Game {
       });
     }
     this.hud = new Hud(q.level);
+    this.adventure = new Adventure(this);
     this.hud.onCompass = () => {
       // volta ao norte pelo caminho mais curto
       const y = this.rts.yawGoal;
@@ -446,7 +458,10 @@ export class Game {
 
   /** Alvos terrestres (unidades) para projéteis e flechas. */
   landTargets(): (Target & { pos: THREE.Vector3 })[] {
-    return this.units.units.filter((u) => !u.dead);
+    const out: (Target & { pos: THREE.Vector3 })[] = this.units.units.filter((u) => !u.dead);
+    // criaturas (lobos): flechas e estilhaços também as atingem
+    for (const c of this.combat?.creatures() ?? []) if (c.alive) out.push(c);
+    return out;
   }
   /** edifícios atingíveis por projéteis (caixas alinhadas que envolvem cada parte) */
   buildingTargets(): { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] {
@@ -562,6 +577,7 @@ export class Game {
     // modo guerreiro: a câmera estratégica fica congelada (volta exatamente como estava)
     if (!this.heroes?.freezeRts) this.rts.update(dt, this.input.dragging);
     this.heroes?.input(dt);
+    this.adventure?.input(dt);
     const cam = this.heroes?.camera(dt) ?? this.rts.camera;
     const focus = this.heroes?.focus ?? null;
 
@@ -590,6 +606,7 @@ export class Game {
       this.kc.update(sdt);
       this.storm.update(sdt);
       this.forestWolves.update(sdt, cam.position);
+      this.adventure.update(sdt);
       this.sfx.listener.x = (focus ?? this.rts.target).x;
       this.sfx.listener.z = (focus ?? this.rts.target).z;
       this.sfx.listener.dist = focus ? 22 : this.rts.distance;
@@ -611,13 +628,14 @@ export class Game {
     fog.far = d * 4 + 700;
 
     this.heroes?.frame(dt);
+    this.adventure?.frame(dt);
     // minimapa a ~8 Hz
     this.mmT -= dt;
     if (this.minimap && this.mmT <= 0) {
       this.mmT = 0.12;
       const hc = this.heroes?.inHero ? this.heroes.active : this.heroes?.kael ?? null;
       const f = focus ?? this.rts.target;
-      this.minimap.update({ focus: { x: f.x, z: f.z }, view: focus ? undefined : this.viewQuad(cam), hero: hc ? { x: hc.pos.x, z: hc.pos.z, yaw: hc.yaw } : null, port: this.kc?.buildings?.port ? { x: this.kc.buildings.port.pos.x, z: this.kc.buildings.port.pos.z } : null });
+      this.minimap.update({ focus: { x: f.x, z: f.z }, view: focus ? undefined : this.viewQuad(cam), hero: hc ? { x: hc.pos.x, z: hc.pos.z, yaw: hc.yaw } : null, port: this.kc?.buildings?.port ? { x: this.kc.buildings.port.pos.x, z: this.kc.buildings.port.pos.z } : null, extra: this.adventure?.mapExtra() ?? undefined });
     }
     this.renderer.shadowMap.needsUpdate = true;
     if (this.q.waterReflection) {
@@ -787,6 +805,7 @@ export class Game {
       this.kc.update(dt);
       this.storm.update(dt);
       this.forestWolves.update(dt, this.camera.position);
+      this.adventure.update(dt);
       this.heroes?.updateArena(dt);
       this.units.update(dt, this.rts.camera);
       this.work.update(dt);

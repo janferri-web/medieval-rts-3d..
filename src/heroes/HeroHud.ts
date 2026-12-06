@@ -41,7 +41,12 @@ export class HeroHud {
   private ultInfo = el('div', 'hultinfo');
   private hint = el('div', 'hhint');
   /** bolsa (inventário): botão com contador e painel */
-  private bag = el('button', 'hbag', `${icon('bag')}<b></b>`);
+  readonly bag = el('button', 'hbag', `${icon('bag')}<b></b>`);
+  /** inventário próprio (modo Guerreiro): substitui o painel simples da bolsa */
+  onBag?: () => void;
+  /** botões extras (modo Guerreiro) */
+  onExtra?: (id: string) => void;
+  readonly padEl!: HTMLElement;
   private inv = el('div', 'hinv');
   private champ: Champion | null = null;
   /** joystick: vetor de tela (-1..1, y para cima = frente) */
@@ -78,7 +83,8 @@ export class HeroHud {
     this.bag.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.bag.onclick = (e) => {
       e.stopPropagation();
-      this.showInventory(this.inv.hidden);
+      if (this.onBag) this.onBag();
+      else this.showInventory(this.inv.hidden);
     };
     this.inv.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.stick.appendChild(this.knob);
@@ -102,9 +108,27 @@ export class HeroHud {
     mk('blade', 'hBlade', 'ab a1', 'Lâmina');
     mk('dash', 'hDash', 'ab a2', 'Investida');
     mk('ultimate', 'hUlt', 'ab a3 ult', 'Fúria');
+    (this as { padEl: HTMLElement }).padEl = pad;
+    this.mk = mk;
     this.root.appendChild(pad);
     document.body.appendChild(this.root);
     this.wire(pad);
+  }
+
+  private mk!: (id: string, ic: IconName, cls: string, label: string) => HTMLElement;
+  /** acrescenta um botão ao painel de ação (id livre → `onExtra`) */
+  addButton(id: string, ic: IconName, cls: string, label: string) {
+    return this.mk(id, ic, cls, label);
+  }
+  /** troca o ícone e o rótulo de um botão (ex.: atacar ↔ atirar) */
+  setButton(id: string, ic: IconName, label: string) {
+    const b = this.btns.get(id);
+    if (!b) return;
+    if (b.e.dataset.ic === ic) return;
+    b.e.dataset.ic = ic;
+    b.e.querySelector('svg')?.remove();
+    b.ring.insertAdjacentHTML('afterend', icon(ic));
+    (b.e.querySelector('em') as HTMLElement).textContent = label;
   }
 
   private wire(pad: HTMLElement) {
@@ -124,7 +148,8 @@ export class HeroHud {
         this.aiming = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, over: false };
         this.cancel.hidden = false;
         this.onAimStart?.();
-      } else this.onAbility?.(id as AbilityId);
+      } else if (id === 'blade' || id === 'dash') this.onAbility?.(id as AbilityId);
+      else this.onExtra?.(id);
     });
     pad.addEventListener('pointermove', (e) => {
       const a = this.aiming;

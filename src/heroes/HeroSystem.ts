@@ -84,6 +84,7 @@ export class HeroSystem {
       this.keys.add(k);
       const c = this.active;
       if (!c) return;
+      if (this.onKey?.(k)) return;
       if (k === 'j' || k === 'enter') c.attack();
       if (k === ' ') this.dodge();
       if (k === '1') this.ability('blade');
@@ -119,7 +120,7 @@ export class HeroSystem {
   private spawn(def: ChampionDef, x: number, z: number) {
     const g = this.g;
     const av = g.units.avatarFor(def.variant, true);
-    const c = new Champion(def, av, g.nav, g.world);
+    const c = def.create ? def.create(def, av, g.nav, g.world) : new Champion(def, av, g.nav, g.world);
     c.name = def.name;
     c.faction = 'kingdom';
     c.combat = g.combat;
@@ -162,7 +163,12 @@ export class HeroSystem {
 
   // ================================================================== modos
   /** alterna estratégico ↔ guerreiro */
+  /** modo Guerreiro (Arven): a terceira pessoa é permanente — sem alternância nem painel de ordens */
+  locked = false;
+  /** teclas extras do modo guerreiro (troca de arma, ação, mapa...) */
+  onKey?: (k: string) => boolean;
   toggle() {
+    if (this.locked) return;
     if (this.inHero && this.cam.dir === 1) this.leave();
     else this.enter();
   }
@@ -192,9 +198,15 @@ export class HeroSystem {
     document.body.classList.add('hero-mode');
     this.hud.show(true);
   }
+  /** entra direto em terceira pessoa, sem a transição da câmera estratégica (início como Guerreiro) */
+  enterNow(c: Champion) {
+    this.current = c;
+    this.enter(c);
+    this.cam.snap(c.pos, c.yaw);
+  }
   leave() {
     const c = this.active;
-    if (!this.inHero) return;
+    if (!this.inHero || this.locked) return;
     if (c) {
       c.controlled = false;
       c.input.mx = c.input.mz = 0;
@@ -366,7 +378,7 @@ export class HeroSystem {
   /** toque no mapa: ordens pendentes e toque no herói. true = tratado */
   tap(ndc: THREE.Vector2): boolean {
     const g = this.g;
-    if (this.inHero) return true;
+    if (this.inHero || this.locked) return true;
     const c = this.current;
     if (!c) return false;
     if (this.pending) {
@@ -462,7 +474,8 @@ export class HeroSystem {
 
   // ================================================================== salvamento
   serialize() {
-    return { list: this.champions.map((c) => ({ id: c.def.id, d: c.serializeHero() })) };
+    // Arven é salvo pela aventura (modo Guerreiro)
+    return { list: this.champions.filter((c) => c.def.id !== 'arven').map((c) => ({ id: c.def.id, d: c.serializeHero() })) };
   }
   load(d: ReturnType<HeroSystem['serialize']> | undefined) {
     if (!d) return;

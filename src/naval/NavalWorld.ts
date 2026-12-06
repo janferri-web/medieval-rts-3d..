@@ -34,6 +34,8 @@ export interface Arrow {
   t: number;
   stuck: number; // >0: cravada (tempo restante)
   stuckTo: { ship: Ship; local: THREE.Vector3 } | null;
+  /** mirada pelo jogador: teste de acerto também no meio do passo */
+  precise?: boolean;
 }
 interface Debris {
   p: THREE.Vector3;
@@ -85,6 +87,8 @@ export class NavalWorld {
   private debrisMesh: THREE.InstancedMesh;
   private balls: Ball[] = [];
   readonly arrows: Arrow[] = [];
+  /** flecha acertou um alvo em terra (dono, alvo, dano) — contribuição de Arven nas missões */
+  onArrowHit?: (owner: Target | null, target: Target, dmg: number) => void;
   private debris: Debris[] = [];
   private wakes: Wake[] = [];
   /** todas as esteiras numa malha só (uma chamada de desenho) */
@@ -300,16 +304,15 @@ export class NavalWorld {
   }
 
   // ------------------------------------------------------------------ flechas (arqueiros)
-  launchArrow(from: THREE.Vector3, target: THREE.Vector3, owner: Target | null, faction: string, dmg: number, fire: boolean) {
+  launchArrow(from: THREE.Vector3, target: THREE.Vector3, owner: Target | null, faction: string, dmg: number, fire: boolean, jitter = 0.03, precise = false) {
     const speed = 34;
     const dx = target.x - from.x, dz = target.z - from.z, dy = target.y - from.y;
     const d = Math.hypot(dx, dz) || 1;
     const v2 = speed * speed;
     const disc = v2 * v2 - G * (G * d * d + 2 * dy * v2);
     const ang = disc > 0 ? Math.atan((v2 - Math.sqrt(disc)) / (G * d)) + 0.04 : Math.PI / 4;
-    const jitter = 0.03;
     const dirx = dx / d + (Math.random() - 0.5) * jitter, dirz = dz / d + (Math.random() - 0.5) * jitter;
-    this.arrows.push({ p: from.clone(), v: new THREE.Vector3(dirx * Math.cos(ang) * speed, Math.sin(ang) * speed, dirz * Math.cos(ang) * speed), owner, faction, dmg, fire, t: 0, stuck: 0, stuckTo: null });
+    this.arrows.push({ p: from.clone(), v: new THREE.Vector3(dirx * Math.cos(ang) * speed, Math.sin(ang) * speed, dirz * Math.cos(ang) * speed), owner, faction, dmg, fire, t: 0, stuck: 0, stuckTo: null, precise });
     this.sfx.arrow(from.x, from.z);
   }
 
@@ -511,8 +514,15 @@ export class NavalWorld {
       if (!hit) {
         for (const u of this.hooks.landTargets()) {
           if (!u.alive || !Diplomacy.hostile(u.faction, a.faction as FactionId)) continue;
-          if (Math.abs(u.pos.x - a.p.x) < 0.45 && Math.abs(u.pos.z - a.p.z) < 0.45 && a.p.y > u.pos.y && a.p.y < u.pos.y + 1.9) {
+          let inside = Math.abs(u.pos.x - a.p.x) < 0.45 && Math.abs(u.pos.z - a.p.z) < 0.45 && a.p.y > u.pos.y && a.p.y < u.pos.y + 1.9;
+          // flecha mirada pelo jogador: confere também o meio do trecho percorrido (não atravessa o alvo entre dois quadros)
+          if (!inside && a.precise) {
+            const mx = a.p.x - a.v.x * dt * 0.5, my = a.p.y - a.v.y * dt * 0.5, mz = a.p.z - a.v.z * dt * 0.5;
+            inside = Math.abs(u.pos.x - mx) < 0.5 && Math.abs(u.pos.z - mz) < 0.5 && my > u.pos.y - 0.1 && my < u.pos.y + 2;
+          }
+          if (inside) {
             u.hit(a.dmg, a.p, { fire: a.fire });
+            this.onArrowHit?.(a.owner, u, a.dmg);
             a.stuck = 0.01;
             hit = true;
             break;

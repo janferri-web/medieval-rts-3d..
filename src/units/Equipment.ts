@@ -11,7 +11,9 @@ export type ToolKind =
   // arco 1: armas da tribo, espada ancestral de Tharok e equipamentos dos Ventos (aço, prata e Aeralita)
   | 'barbSword' | 'tharokSword' | 'roundShield' | 'helmetSpangen' | 'windSword' | 'windShield'
   // heróis: espada ancestral de Kael (Herdeiro do Trovão)
-  | 'kaelSword';
+  | 'kaelSword'
+  // modo Guerreiro (Arven): espadas e escudos do armeiro — madeira, couro, ferro e aço, sem pintura
+  | 'shortSword' | 'guardSword' | 'longSword' | 'woodShield' | 'oakShield' | 'ironShield';
 
 function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) {
   const c = document.createElement('canvas');
@@ -1080,7 +1082,99 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
     }
     case 'kaelSword':
       return createKaelSword(m);
+    case 'shortSword':
+      return armingSword(m, 0.64, 0.029, 0.16, 0.1, m.iron);
+    case 'guardSword':
+      return armingSword(m, 0.86, 0.027, 0.23, 0.12, m.silver);
+    case 'longSword':
+      return armingSword(m, 0.98, 0.028, 0.25, 0.17, m.iron);
+    case 'woodShield':
+    case 'oakShield':
+    case 'ironShield':
+      return plainShield(kind, m);
   }
+}
+
+/** Espada de armas parametrizada (comprimento/largura da lâmina, guarda, empunhadura, metal do pomo). */
+function armingSword(m: EquipmentMaterials, len: number, w: number, guardW: number, gripLen: number, pommelMat: THREE.Material): THREE.Group {
+  const blade = swordBlade(0.075, len, w, 0.0055);
+  const guard = new THREE.BoxGeometry(guardW, 0.02, 0.024, 16, 1, 1);
+  {
+    const p = guard.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), a = Math.abs(x) / (guardW / 2);
+      const k = 1 - 0.38 * a * a;
+      p.setXYZ(i, x, p.getY(i) * k + 0.012 * a * a, p.getZ(i) * k);
+    }
+    guard.computeVertexNormals();
+    guard.translate(0, 0.064, 0);
+  }
+  const block = new THREE.BoxGeometry(0.036, 0.03, 0.03).translate(0, 0.062, 0);
+  const y0 = 0.05 - gripLen;
+  const grip = new THREE.LatheGeometry([0, 0.12, 0.24, 0.36, 0.5, 0.64, 0.76, 0.88, 1].map((t) => new THREE.Vector2(0.0125 + 0.0025 * Math.sin(t * Math.PI), y0 + t * gripLen)), 12);
+  const cords = mergeGeometries([0.2, 0.5, 0.8].map((t) => new THREE.TorusGeometry(0.0145 + 0.002 * Math.sin(t * Math.PI), 0.0022, 5, 14).rotateX(Math.PI / 2).translate(0, y0 + t * gripLen, 0)))!;
+  const ferrule = mergeGeometries([cyl(0.0165, 0.0165, 0.012, 14, 0.044), cyl(0.0155, 0.0155, 0.01, 14, y0 - 0.003)])!;
+  const py = y0 - 0.03;
+  const pommel = mergeGeometries([
+    new THREE.CylinderGeometry(0.029, 0.029, 0.018, 20).rotateX(Math.PI / 2).translate(0, py, 0),
+    new THREE.CylinderGeometry(0.023, 0.023, 0.026, 20).rotateX(Math.PI / 2).translate(0, py, 0),
+    cyl(0.007, 0.009, 0.012, 10, py - 0.033),
+  ])!;
+  return group([[blade, m.steel], [guard, m.iron], [block, m.iron], [grip, m.leather], [cords, m.darkWood], [ferrule, m.iron], [pommel, pommelMat]]);
+}
+
+/** Escudos redondos sem pintura (frente em +Z): tábuas de pinho, carvalho ferrado ou chapa de ferro. */
+function plainShield(kind: 'woodShield' | 'oakShield' | 'ironShield', m: EquipmentMaterials): THREE.Group {
+  const R = kind === 'woodShield' ? 0.33 : 0.35;
+  const cy = -0.05;
+  // disco levemente abaulado (lente), UV ao longo das tábuas
+  const disc = new THREE.CylinderGeometry(R, R, 0.022, 28, 1).rotateX(Math.PI / 2);
+  {
+    const p = disc.getAttribute('position') as THREE.BufferAttribute;
+    const uv = disc.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i);
+      p.setZ(i, p.getZ(i) - (x * x + y * y) * 0.32);
+      uv.setXY(i, (x / R) * 0.5 + 0.5, (y / R) * 0.5 + 0.5);
+    }
+    disc.computeVertexNormals();
+    disc.translate(0, cy, 0);
+  }
+  const boss = new THREE.SphereGeometry(0.07, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, cy, 0.008);
+  const bossRing = new THREE.TorusGeometry(0.078, 0.008, 5, 20).translate(0, cy, 0.01);
+  const rimZ = -R * R * 0.32;
+  const rim = new THREE.TorusGeometry(R, 0.013, 6, 30).translate(0, cy, rimZ);
+  const parts: [THREE.BufferGeometry, THREE.Material][] = [];
+  if (kind === 'woodShield') parts.push([disc, m.wood], [boss, m.iron], [bossRing, m.iron], [rim, m.leather]);
+  else if (kind === 'oakShield') {
+    // travessas de ferro em cruz e cravos
+    const straps = mergeGeometries(
+      [0, Math.PI / 2].map((a) => {
+        const g = new THREE.BoxGeometry(R * 1.9, 0.034, 0.006, 12, 1, 1);
+        const p = g.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + 0.014 - p.getX(i) * p.getX(i) * 0.32);
+        g.computeVertexNormals();
+        return g.rotateZ(a).translate(0, cy, 0);
+      }),
+    )!;
+    const studs = mergeGeometries(
+      Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8, r = R * 0.72;
+        return new THREE.SphereGeometry(0.011, 6, 4).translate(Math.cos(a) * r, cy + Math.sin(a) * r, 0.012 - r * r * 0.32);
+      }),
+    )!;
+    parts.push([disc, m.darkWood], [straps, m.iron], [studs, m.iron], [boss, m.iron], [bossRing, m.iron], [rim, m.iron]);
+  } else {
+    const ring2 = new THREE.TorusGeometry(R * 0.62, 0.007, 5, 26).translate(0, cy, 0.012 - R * R * 0.62 * 0.62 * 0.32);
+    const studs = mergeGeometries(
+      Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2, r = R * 0.86;
+        return new THREE.SphereGeometry(0.009, 6, 4).translate(Math.cos(a) * r, cy + Math.sin(a) * r, 0.012 - r * r * 0.32);
+      }),
+    )!;
+    parts.push([disc, m.iron], [ring2, m.steel], [studs, m.steel], [boss, m.steel], [bossRing, m.steel], [rim, m.steel]);
+  }
+  return group(parts);
 }
 
 /** Pedaços de minério / argila para o cesto e para efeitos (instanciados). */
@@ -1109,6 +1203,24 @@ export class BowRig {
   readonly flame: THREE.Mesh;
   /** 0 perto (arco, corda, flecha); 1 médio (sem corda); 2 longe (oculto) */
   lod = 0;
+  /** tom da madeira (arcos de Arven: cada arco tem o seu) */
+  setTone(hex: number) {
+    const m = (this.limbs.material as THREE.MeshStandardMaterial).clone();
+    m.color.setHex(hex);
+    this.limbs.material = m;
+  }
+  /** arco guardado (costas): sem tensão, corda reta, sem flecha */
+  rest() {
+    this.limbs.scale.set(1, 1, 1);
+    const pos = this.string.geometry.getAttribute('position') as THREE.BufferAttribute;
+    pos.setXYZ(0, 0, 0.8, -0.16);
+    pos.setXYZ(1, 0, 0, -0.16);
+    pos.setXYZ(2, 0, -0.8, -0.16);
+    pos.needsUpdate = true;
+    this.arrow.visible = false;
+    this.string.visible = this.lod === 0;
+    this.obj.visible = this.lod < 2;
+  }
   constructor(m: EquipmentMaterials) {
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, -0.8, -0.16),

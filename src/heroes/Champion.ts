@@ -32,7 +32,7 @@ export interface HeroInput {
   block: boolean;
 }
 
-type Mode = 'free' | 'attack' | 'block' | 'dodge' | 'hit' | 'stun' | 'ability' | 'down' | 'rise' | 'wounded' | 'healing';
+type Mode = 'free' | 'shoot' | 'attack' | 'block' | 'dodge' | 'hit' | 'stun' | 'ability' | 'down' | 'rise' | 'wounded' | 'healing';
 
 export type Foe = Target & { pos: THREE.Vector3; radius: number };
 
@@ -59,7 +59,7 @@ export class Champion extends Soldier {
   maxEnergy: number;
   maxStamina: number;
   mode: Mode = 'free';
-  private modeT = 0;
+  protected modeT = 0;
   /** golpe do combo em curso (0..2) e próximo pedido (buffer) */
   combo = 0;
   private queued = false;
@@ -68,7 +68,7 @@ export class Champion extends Soldier {
   /** tempo desde o último dano causado/recebido (regeneração fora de combate) */
   calmT = 99;
   /** invulnerável (esquiva) */
-  private iframes = 0;
+  protected iframes = 0;
   private dodgeDir = new THREE.Vector2();
   private dodgeDone = 0;
   /** guarda quebrada: sem bloquear até recuperar parte do fôlego */
@@ -96,6 +96,15 @@ export class Champion extends Soldier {
   onRecovered?: () => void;
   /** ferramenta de alvo travado (strafe) */
   lock: Foe | null = null;
+  /** rumo de mira imposto (arco): o corpo encara este rumo e anda de lado/para trás */
+  aimYaw: number | null = null;
+  /** multiplicadores do equipamento: velocidade dos golpes, dano e fração do dano absorvida pela armadura */
+  atkSpeed = 1;
+  dmgMul = 1;
+  armor = 0;
+  /** guarda: fração do dano que passa e fôlego gasto por golpe aparado (escudos mudam isto) */
+  guardLeak = () => this.S.blockLeak;
+  guardCost = () => this.S.staminaCost.blockPerHit;
 
   constructor(readonly def: ChampionDef, avatar: Avatar, nav: NavGrid, world: WorldMap) {
     super('swordsman', avatar, nav, world);
@@ -131,7 +140,7 @@ export class Champion extends Soldier {
   get prefixH() {
     return this.def.clips;
   }
-  private clip(n: string) {
+  protected clip(n: string) {
     return this.def.clips + n;
   }
   get stateLabel() {
@@ -214,7 +223,7 @@ export class Champion extends Soldier {
     this.playAction(name, () => {
       if (this.action === name) this.toFree();
       this.comboReset = this.S.comboWindow;
-    }, i ? 0.1 : 0.14);
+    }, i ? 0.1 : 0.14, this.atkSpeed);
     return true;
   }
 
@@ -287,7 +296,7 @@ export class Champion extends Soldier {
     return true;
   }
 
-  private toFree() {
+  protected toFree() {
     this.mode = 'free';
     this.action = null;
     this.chainOpen = false;
@@ -312,9 +321,9 @@ export class Champion extends Soldier {
     const frontal = Math.abs(angDiff(fromYaw, this.yaw)) < this.S.blockArc;
     // guarda frontal: a espada apara o golpe e o fôlego paga a diferença
     if (this.mode === 'block' && frontal) {
-      damage *= this.S.blockLeak;
+      damage *= this.guardLeak();
       stun = 0;
-      this.stamina -= this.S.staminaCost.blockPerHit * (opts.heavy ? 1.6 : 1);
+      this.stamina -= this.guardCost() * (opts.heavy ? 1.6 : 1);
       this.combat?.sfx.clash(this.pos.x, this.pos.z);
       if (this.stamina <= 0) {
         this.stamina = 0;
@@ -325,7 +334,7 @@ export class Champion extends Soldier {
         if (this.mode === 'block') this.playAction(this.clip('Block'), undefined, 0.08);
       }, 0.05);
     }
-    this.hp -= damage / Soldier.defMul(this);
+    this.hp -= (damage * (1 - this.armor)) / Soldier.defMul(this);
     if (this.hp <= 0) return this.incapacitate();
     if (stun > 0.08) return this.stun(stun);
     if (this.mode !== 'block' && damage >= this.S.flinchDamage && this.mode !== 'ability' && this.mode !== 'hit' && !(this.mode === 'attack' && this.combo === 2)) {
@@ -369,7 +378,7 @@ export class Champion extends Soldier {
   }
 
   // ================================================================== eventos de animação
-  private heroAnim(n: string, c: string) {
+  protected heroAnim(n: string, c: string) {
     if (this.dead) return;
     if (c.startsWith(this.def.clips + 'Atk')) {
       if (n === 'impact') this.strikeNow(this.combo);
@@ -392,7 +401,7 @@ export class Champion extends Soldier {
       if (d > C.reach) continue;
       const a = Math.abs(angDiff(Math.atan2(dx, dz), this.yaw));
       if (a > C.arc && d > 0.5) continue;
-      let dmg = C.dmg * Soldier.atkMul(this) * (0.92 + Math.random() * 0.16);
+      let dmg = C.dmg * this.dmgMul * Soldier.atkMul(this) * (0.92 + Math.random() * 0.16);
       const st = this.kit.strike(dmg);
       const p = f.aimPoint(_v);
       if (st) {
@@ -433,6 +442,14 @@ export class Champion extends Soldier {
       this.updateDown(dt);
       return;
     }
+    // a bordo ou em deslocamento scriptado (prancha): segue o convés
+    if (this.transfer || this.carrier) {
+      this.vel.set(0, 0);
+      this.speed = 0;
+      this.aboard(dt);
+      Unit.prototype.update.call(this, dt);
+      return;
+    }
     if (this.target && (!this.target.alive || (this.target.targetKind === 'unit' && !Diplomacy.hostile(this.target.faction, this.faction)))) this.target = null;
     if (this.controlled) this.updateControlled(dt);
     else {
@@ -447,6 +464,9 @@ export class Champion extends Soldier {
     this.lastYaw = this.yaw;
     this.turnRate = damp(this.turnRate, dt > 0 ? dy / dt : 0, 8, dt);
   }
+
+  /** a bordo (subclasses: mira e tiro do convés) */
+  protected aboard(_dt: number) {}
 
   /** corpos não se atravessam: afasta Kael (e metade do empurrão no outro) de quem estiver colado */
   private separate() {
@@ -467,7 +487,7 @@ export class Champion extends Soldier {
   }
 
   /** movimentos fora da locomoção (esquiva, avanço do golpe), mantendo a altura do chão */
-  private physicalStep(dt: number) {
+  protected physicalStep(dt: number) {
     const sp = this.dodgeOrLunge(dt);
     if (sp) this.tryMove(sp.x * dt, sp.y * dt);
     // giro suave para o rumo pedido
@@ -492,7 +512,7 @@ export class Champion extends Soldier {
     }
     if (this.mode === 'attack') {
       const c = this.avatar.clip(this.clip(`Atk${this.combo + 1}`));
-      const u = c ? this.modeT / c.duration : 1;
+      const u = c ? (this.modeT * this.atkSpeed) / c.duration : 1;
       const lo = this.combo === 2 ? 0.3 : 0.22, hi = this.combo === 2 ? 0.52 : 0.46;
       if (u > lo && u < hi) {
         // não avança para dentro do inimigo
@@ -506,21 +526,26 @@ export class Champion extends Soldier {
   }
 
   /** desloca respeitando a navegação (desliza ao longo dos obstáculos) */
+  /** limite de movimento alternativo (interiores): quando definido, substitui a grade de navegação */
+  bounds: ((x: number, z: number) => boolean) | null = null;
+  private canStand(x: number, z: number) {
+    return this.bounds ? this.bounds(x, z) : this.nav.isFree(x, z) && this.world.waterDepth(x, z) < 0.5;
+  }
   tryMove(dx: number, dz: number): boolean {
     const nx = this.pos.x + dx, nz = this.pos.z + dz;
-    if (this.nav.isFree(nx, nz) && this.world.waterDepth(nx, nz) < 0.5) {
+    if (this.canStand(nx, nz)) {
       this.pos.x = nx;
       this.pos.z = nz;
       return true;
     }
-    if (Math.abs(dx) > 1e-4 && this.nav.isFree(this.pos.x + dx, this.pos.z) && this.world.waterDepth(this.pos.x + dx, this.pos.z) < 0.5) this.pos.x += dx;
-    else if (Math.abs(dz) > 1e-4 && this.nav.isFree(this.pos.x, this.pos.z + dz) && this.world.waterDepth(this.pos.x, this.pos.z + dz) < 0.5) this.pos.z += dz;
+    if (Math.abs(dx) > 1e-4 && this.canStand(this.pos.x + dx, this.pos.z)) this.pos.x += dx;
+    else if (Math.abs(dz) > 1e-4 && this.canStand(this.pos.x, this.pos.z + dz)) this.pos.z += dz;
     else return false;
     return true;
   }
 
   // ------------------------------------------------------------------ modo guerreiro
-  private updateControlled(dt: number) {
+  protected updateControlled(dt: number) {
     this.path = [];
     this.anchored = false;
     const inp = this.input;
@@ -561,17 +586,21 @@ export class Champion extends Soldier {
       }
     }
     const dirYaw = mag > 0 ? Math.atan2(inp.mx, inp.mz) : this.yaw;
-    if (this.lock) this.yawGoal = Math.atan2(this.lock.pos.x - this.pos.x, this.lock.pos.z - this.pos.z);
+    if (this.aimYaw !== null) {
+      this.lock = null;
+      this.yawGoal = this.aimYaw;
+      want = Math.min(want, this.walkSpeed * 1.25);
+    } else if (this.lock) this.yawGoal = Math.atan2(this.lock.pos.x - this.pos.x, this.lock.pos.z - this.pos.z);
     else if (mag > 0) this.yawGoal = dirYaw;
     // aceleração / frenagem progressivas
     const tvx = mag > 0 ? Math.sin(dirYaw) * want : 0, tvz = mag > 0 ? Math.cos(dirYaw) * want : 0;
     const err = angDiff(this.yawGoal, this.yaw);
     // virada brusca correndo: freia antes de virar
-    const sharp = !this.lock && Math.abs(err) > 2.2 && this.vel.length() > 2.5;
+    const sharp = !this.lock && this.aimYaw === null && Math.abs(err) > 2.2 && this.vel.length() > 2.5;
     const acc = mag > 0 ? (sharp ? 3 : 7) : 9;
     this.vel.x = damp(this.vel.x, sharp ? tvx * 0.2 : tvx, acc, dt);
     this.vel.y = damp(this.vel.y, sharp ? tvz * 0.2 : tvz, acc, dt);
-    const turnRate = this.lock ? 7 : this.vel.length() > 3 ? 6.5 : 10;
+    const turnRate = this.lock || this.aimYaw !== null ? 9 : this.vel.length() > 3 ? 6.5 : 10;
     this.yaw += Math.sign(err) * Math.min(Math.abs(err), turnRate * dt);
     // separação (os outros se afastam, Kael é pouco empurrado)
     const sx = this.sep.x * 0.35, sz = this.sep.y * 0.35;
@@ -603,7 +632,7 @@ export class Champion extends Soldier {
     const move = Math.min(1, speed / slow);
     if (move < 1) nodes.push([this.idleClip, 1 - move]);
     let L = 0;
-    if (this.lock) {
+    if (this.lock || this.aimYaw !== null) {
       // passos direcionais encarando o alvo (frente, trás, lados) com pesos pelo ângulo
       const c = Math.cos(rel), sn = Math.sin(rel);
       const dirs: [string, number][] = [
@@ -630,7 +659,7 @@ export class Champion extends Soldier {
   }
 
   /** inclinação procedural: o tronco acompanha a aceleração e a curva (sem mexer nos pés) */
-  private postPose() {
+  protected postPose() {
     if (this.dead || this.mode !== 'free') {
       this.lean.pitch = damp(this.lean.pitch, 0, 6, 1 / 30);
       this.lean.roll = damp(this.lean.roll, 0, 6, 1 / 30);
@@ -647,7 +676,7 @@ export class Champion extends Soldier {
   private prevSpeed = 0;
 
   // ------------------------------------------------------------------ incapacitação e recuperação
-  private updateDown(dt: number) {
+  protected updateDown(dt: number) {
     const S = this.S;
     if (this.mode === 'down') {
       this.syncAvatar();
@@ -821,6 +850,24 @@ export class Champion extends Soldier {
         this.moveTo(anchor.x, anchor.z, undefined, { clip: this.clip(run ? 'Run' : 'Walk'), speed: run ? this.runSpeed : this.walkSpeed });
       }
     }
+  }
+
+  /** volta a agir no ponto dado (modo Guerreiro: retomada depois da queda) */
+  revive(x: number, z: number, yaw: number, hpK = 1) {
+    this.carrier = null;
+    this.transfer = null;
+    this.mode = 'free';
+    this.action = null;
+    this.anchored = false;
+    this.stunT = 0;
+    this.retreatT = 0;
+    this.hp = this.maxHp * hpK;
+    this.stamina = this.maxStamina;
+    this.vel.set(0, 0);
+    this.target = null;
+    this.avatar.root.userData.hidden = false;
+    this.place(x, z, yaw);
+    this.avatar.play(this.idleClip, { fade: 0.1, restart: true });
   }
 
   /** vira imediatamente (habilidades) */

@@ -1,6 +1,9 @@
 import type { CharacterVariant } from '../units/CharacterAssets';
 import type { ToolKind } from '../units/Equipment';
 import type { Champion } from './Champion';
+import type { Avatar } from '../units/Avatar';
+import type { NavGrid } from '../game/NavGrid';
+import type { WorldMap } from '../world/WorldMap';
 import { HERO, KaelStats } from './HeroConfig';
 
 /** habilidades possíveis de um campeão (cada campeão usa as suas) */
@@ -59,6 +62,8 @@ export interface ChampionDef {
   /** cor do elemento (interface) */
   color: string;
   kit: (c: Champion) => ChampionKit;
+  /** classe própria do campeão (padrão: `Champion`) */
+  create?: (def: ChampionDef, avatar: Avatar, nav: NavGrid, world: WorldMap) => Champion;
 }
 
 const registry = new Map<string, ChampionDef>();

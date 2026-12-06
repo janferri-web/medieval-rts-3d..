@@ -33,6 +33,25 @@ export class HeroCamera {
   /** tempo desde o último arrasto manual (o acompanhamento automático só volta depois) */
   private sinceDrag = 99;
   onDone?: (dir: 1 | -1) => void;
+  /** mira com o arco: câmera mais perto, por cima do ombro direito, olhando ao longo da mira */
+  aim = false;
+  private aimK = 0;
+  /** parâmetros da mira (distância, deslocamento lateral, inclinação mínima em graus) */
+  aimCfg = { dist: 3.3, side: 0.55, minPitch: -30 };
+  /** sem transição (início já em terceira pessoa) */
+  /** restrição extra da posição da câmera (interiores): ajusta `pos` no lugar */
+  limit: ((pos: THREE.Vector3, look: THREE.Vector3) => void) | null = null;
+  snap(heroPos: THREE.Vector3, heroYaw: number) {
+    this.focus.copy(heroPos);
+    this.yaw = heroYaw + Math.PI;
+    this.t = 1;
+    this.dir = 1;
+  }
+  /** raio da mira (centro da tela): origem e direção no mundo */
+  aimRay(o: THREE.Vector3, d: THREE.Vector3) {
+    o.copy(this.camera.position);
+    this.camera.getWorldDirection(d);
+  }
 
   constructor(
     aspect: number,
@@ -71,7 +90,7 @@ export class HeroCamera {
   orbit(dx: number, dy: number) {
     const s = HERO.camera.sensitivity;
     this.yaw -= dx * s;
-    this.pitch = clamp(this.pitch + dy * s * 0.8, THREE.MathUtils.degToRad(HERO.camera.minPitch), THREE.MathUtils.degToRad(HERO.camera.maxPitch));
+    this.pitch = clamp(this.pitch + dy * s * 0.8, THREE.MathUtils.degToRad(this.aim ? this.aimCfg.minPitch : HERO.camera.minPitch), THREE.MathUtils.degToRad(HERO.camera.maxPitch));
     this.sinceDrag = 0;
   }
   zoomBy(k: number) {
@@ -94,16 +113,24 @@ export class HeroCamera {
     this.focus.y = damp(this.focus.y, hero.y, 9, dt);
     // acompanhamento automático: com o herói correndo e sem arrasto recente, a câmera volta devagar para trás dele
     this.sinceDrag += dt;
-    if (moving > 2.5 && this.sinceDrag > 1.5) {
+    this.aimK = damp(this.aimK, this.aim ? 1 : 0, 7, dt);
+    const ak = this.aimK;
+    if (!this.aim && this.pitch < THREE.MathUtils.degToRad(HERO.camera.minPitch)) this.pitch = damp(this.pitch, THREE.MathUtils.degToRad(HERO.camera.minPitch), 6, dt);
+    if (!this.aim && moving > 2.5 && this.sinceDrag > 1.5) {
       let d = heroYaw + Math.PI - this.yaw;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       this.yaw += d * Math.min(1, dt * 0.9);
     }
     const H = HERO.camera.height;
-    outLook.set(this.focus.x, this.focus.y + H * 0.82, this.focus.z);
+    outLook.set(this.focus.x, this.focus.y + H * (0.82 + 0.1 * ak), this.focus.z);
+    // mirando: o ponto de mira desloca-se para a direita da câmera (o herói fica à esquerda do centro)
+    if (ak > 0.001) {
+      outLook.x += Math.cos(this.yaw) * this.aimCfg.side * ak;
+      outLook.z -= Math.sin(this.yaw) * this.aimCfg.side * ak;
+    }
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    let dist = this.dist;
+    let dist = this.dist + (Math.min(this.dist, this.aimCfg.dist) - this.dist) * ak;
     // não atravessa o relevo: encurta a órbita se o terreno estiver no caminho
     for (let i = 1; i <= 8; i++) {
       const k = i / 8;
@@ -118,6 +145,8 @@ export class HeroCamera {
     outPos.set(outLook.x + Math.sin(this.yaw) * cp * dist, outLook.y + sp * dist, outLook.z + Math.cos(this.yaw) * cp * dist);
     const g = Math.max(this.heightAt(outPos.x, outPos.z), MAP.waterLevel) + 0.45;
     if (outPos.y < g) outPos.y = g;
+    // interiores: a câmera fica dentro da sala
+    this.limit?.(outPos, outLook);
     // tremor curto (impactos)
     if (this.shakeK > 0.001) {
       const s = this.shakeK * 0.12;

@@ -26,7 +26,9 @@ type Grip =
   | 'head' // elmo
   | 'chest' // peitoral (osso do peito)
   | 'cloak' // capa: presa ao peito, mas pende pela gravidade (só parte da inclinação do tronco)
-  | 'hip'; // na cintura
+  | 'hip' // na cintura
+  | 'sheath' // espada embainhada na cintura (lâmina para baixo, dentro da bainha)
+  | 'backFlat'; // escudo às costas (face para trás)
 
 const rigCache = new Map<string, { rig: RigInfo; clips: Map<string, THREE.AnimationClip> }>();
 
@@ -426,6 +428,14 @@ export class Avatar {
   }
 
   /** Equipa um arco (rig especial entre as mãos). */
+  /** arco guardado às costas (Arven com a espada na mão) */
+  bowStowed = false;
+  /** tira o arco (troca de arma) */
+  unequipBow() {
+    this.bow?.obj.removeFromParent();
+    this.bow = null;
+    this.nocked = false;
+  }
   equipBow() {
     if (this.bow) return this.bow;
     this.bow = new BowRig(this.eq);
@@ -445,7 +455,16 @@ export class Avatar {
     _inv.copy(this.root.matrixWorld).invert();
     const gR = this.bone('grip_R');
     const gL = this.bone('grip_L');
-    if (this.bow) {
+    if (this.bow && this.bowStowed) {
+      // atravessado nas costas, corda junto ao corpo, por fora da aljava
+      const bone = this.bone('back');
+      bone.matrixWorld.decompose(this.bow.obj.position, _q, _c);
+      this.bow.obj.position.applyMatrix4(_inv);
+      const rootQ = new THREE.Quaternion().setFromRotationMatrix(_inv);
+      this.bow.obj.quaternion.copy(rootQ.multiply(_q)).multiply(_qBowBack);
+      this.bow.obj.position.add(_a.set(0, 0.02, 0.2).applyQuaternion(this.bow.obj.quaternion));
+      this.bow.rest();
+    } else if (this.bow) {
       const l = new THREE.Vector3().setFromMatrixPosition(gL.matrixWorld).applyMatrix4(_inv);
       const r = new THREE.Vector3().setFromMatrixPosition(gR.matrixWorld).applyMatrix4(_inv);
       this.bow.update(l, r, new THREE.Vector3(0, 0, 1), this.nocked, this.fireArrow);
@@ -489,7 +508,7 @@ export class Avatar {
         const side = l.clone().sub(r);
         obj.rotation.set(0, Math.atan2(-side.z, side.x), 0);
       } else {
-        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.bone('hand_L') : grip === 'back' ? this.bone('back') : grip === 'shoulder' ? this.bone('carryShoulder') : grip === 'head' ? this.bone('head') : grip === 'chest' || grip === 'cloak' ? this.bone('chest') : this.bone('hipLeft');
+        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.bone('hand_L') : grip === 'back' || grip === 'backFlat' ? this.bone('back') : grip === 'shoulder' ? this.bone('carryShoulder') : grip === 'head' ? this.bone('head') : grip === 'chest' || grip === 'cloak' ? this.bone('chest') : this.bone('hipLeft');
         bone.matrixWorld.decompose(obj.position, _q, _c);
         obj.position.applyMatrix4(_inv);
         const rootQ = new THREE.Quaternion().setFromRotationMatrix(_inv);
@@ -505,6 +524,7 @@ export class Avatar {
         if (grip === 'back') obj.position.add(new THREE.Vector3(0, -0.075, 0).applyQuaternion(obj.quaternion));
         // ferramentas de cabo (+Y) nas costas: cabo ao longo da coluna, cabeça junto ao ombro
         if (grip === 'back' && obj.userData.kind !== 'quiver') obj.quaternion.multiply(_qBackTool);
+        if (grip === 'backFlat') obj.position.add(new THREE.Vector3(0, 0.03, 0.1).applyQuaternion(obj.quaternion));
         if (grip === 'head') obj.position.add(new THREE.Vector3(0, 0.112 * (this.rig.height / 1.94), 0.012).applyQuaternion(obj.quaternion));
         if (grip === 'leftArm') {
           const off = new THREE.Vector3(0, 0, 0).applyQuaternion(obj.quaternion);
@@ -524,6 +544,12 @@ export class Avatar {
   }
 }
 
+/** arco nas costas: braços (+Y) em diagonal sobre a coluna, dorso (+Z) para trás */
+const _qBowBack = (() => {
+  const y = new THREE.Vector3(0.42, 1, 0).normalize();
+  const z = new THREE.Vector3(0, 0, -1);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+})();
 const _qBackTool = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
 const offsetCache = new WeakMap<RigInfo, Map<Grip, THREE.Quaternion>>();
 /** Orientação local fixa do objeto em relação ao osso de encaixe (calculada do referencial da mão em repouso). */
@@ -556,6 +582,12 @@ function gripOffset(grip: Grip, rig: RigInfo): THREE.Quaternion {
     const y = new THREE.Vector3(0, 0, -1);
     y.addScaledVector(x, -y.dot(x)).normalize();
     basis.makeBasis(x, y, new THREE.Vector3().crossVectors(x, y));
+  } else if (grip === 'backFlat') {
+    // escudo: face (+Z) para trás, topo para cima
+    basis.makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1));
+  } else if (grip === 'sheath') {
+    // espada dentro da bainha: mesma inclinação, lâmina para baixo
+    basis.makeRotationX(-0.35).multiply(new THREE.Matrix4().makeRotationZ(Math.PI));
   } else {
     // cintura: bainha inclinada para trás
     basis.makeRotationX(-0.35);

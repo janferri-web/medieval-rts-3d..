@@ -2,6 +2,7 @@ import type { WorldMap } from '../world/WorldMap';
 import { TerrainType } from '../world/WorldMap';
 import { AREIAS, CHAPADA, MAP, TRIBE, VILLAGE, WHALE } from '../world/MapConfig';
 import { makeAreiasZones } from '../world/AreiasZones';
+import { pushBack, dropBack } from './BackStack';
 
 /**
  * Minimapa (canto superior direito) e mapa grande do reino, gerados do próprio `WorldMap`:
@@ -18,6 +19,13 @@ export interface MinimapState {
   /** campeão (posição e rumo `Unit.yaw`) */
   hero?: { x: number; z: number; yaw: number } | null;
   port?: { x: number; z: number } | null;
+  /** modo Guerreiro: objetivo acompanhado, inimigos em combate e lugares nomeados */
+  extra?: MinimapExtra | null;
+}
+export interface MinimapExtra {
+  objective: { x: number; z: number; hint: string; area?: number } | null;
+  enemies: { x: number; z: number; boss?: boolean }[];
+  places: { x: number; z: number; name: string }[];
 }
 
 const PX = 0.5; // pixels da imagem-base por metro
@@ -47,7 +55,7 @@ export class Minimap {
     this.el.title = 'Mapa';
     this.el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      this.openBig();
+      this.toggleBig();
     });
     document.body.appendChild(this.el);
   }
@@ -144,7 +152,48 @@ export class Minimap {
     const tx = (x: number) => (x - s.focus.x) * k + S / 2;
     const tz = (z: number) => (z - s.focus.z) * k + S / 2;
     this.marks(c, tx, tz, s, 1);
+    this.edge(c, s, S, R);
     if (this.big && this.bigCanvas) this.drawBig();
+  }
+
+  /** objetivo fora do alcance do minimapa: seta amarela na borda, na direção dele, com a distância em metros */
+  private edge(c: CanvasRenderingContext2D, s: MinimapState, S: number, R: number) {
+    const o = s.extra?.objective;
+    if (!o) return;
+    const from = s.hero ?? s.focus;
+    const dx = o.x - s.focus.x, dz = o.z - s.focus.z;
+    if (Math.max(Math.abs(dx), Math.abs(dz)) <= R * 0.94) return;
+    const a = Math.atan2(dz, dx);
+    // ponto na borda do quadrado
+    const m = S / 2 - 15;
+    const k = m / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    const x = S / 2 + Math.cos(a) * k, y = S / 2 + Math.sin(a) * k;
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    c.beginPath();
+    c.moveTo(13, 0);
+    c.lineTo(-7, -11);
+    c.lineTo(-2, 0);
+    c.lineTo(-7, 11);
+    c.closePath();
+    c.fillStyle = '#f2c531';
+    c.strokeStyle = '#1b140c';
+    c.lineWidth = 3.5;
+    c.stroke();
+    c.fill();
+    c.restore();
+    const dist = Math.round(Math.hypot(o.x - from.x, o.z - from.z));
+    const txt = `${dist} m`;
+    c.font = '700 25px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const tx = Math.min(S - 46, Math.max(46, x - Math.cos(a) * 44)), ty = Math.min(S - 20, Math.max(20, y - Math.sin(a) * 30));
+    c.lineWidth = 6;
+    c.strokeStyle = '#1b140c';
+    c.strokeText(txt, tx, ty);
+    c.fillStyle = '#ffe07a';
+    c.fillText(txt, tx, ty);
   }
 
   private marks(c: CanvasRenderingContext2D, tx: (x: number) => number, tz: (z: number) => number, s: MinimapState, sc: number) {
@@ -165,6 +214,68 @@ export class Minimap {
       c.fill();
       c.stroke();
     }
+    const ex = s.extra;
+    if (ex) {
+      // lugares nomeados (colônia): casinha clara
+      for (const p of ex.places) {
+        const x = tx(p.x), z = tz(p.z);
+        c.fillStyle = '#e8dcc0';
+        c.strokeStyle = '#1b140c';
+        c.lineWidth = 1.6 * sc;
+        c.beginPath();
+        c.moveTo(x, z - 7 * sc);
+        c.lineTo(x + 6 * sc, z - 1 * sc);
+        c.lineTo(x + 6 * sc, z + 5 * sc);
+        c.lineTo(x - 6 * sc, z + 5 * sc);
+        c.lineTo(x - 6 * sc, z - 1 * sc);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+      // objetivo: ponto amarelo com contorno escuro (e a área de busca, se houver)
+      const o = ex.objective;
+      if (o) {
+        const x = tx(o.x), z = tz(o.z);
+        if (o.area) {
+          const r = Math.abs(tx(o.x + o.area) - x);
+          c.beginPath();
+          c.arc(x, z, r, 0, Math.PI * 2);
+          c.fillStyle = '#f2c53133';
+          c.fill();
+          c.strokeStyle = '#f2c531';
+          c.lineWidth = 2 * sc;
+          c.setLineDash([6 * sc, 4 * sc]);
+          c.stroke();
+          c.setLineDash([]);
+        }
+        c.beginPath();
+        c.arc(x, z, 7 * sc, 0, Math.PI * 2);
+        c.fillStyle = '#f2c531';
+        c.strokeStyle = '#1b140c';
+        c.lineWidth = 3 * sc;
+        c.stroke();
+        c.fill();
+      }
+      // inimigos em combate: losango vermelho (chefe: maior, com miolo escuro)
+      for (const e of ex.enemies) {
+        const x = tx(e.x), z = tz(e.z), r = (e.boss ? 8 : 5.5) * sc;
+        c.beginPath();
+        c.moveTo(x, z - r);
+        c.lineTo(x + r, z);
+        c.lineTo(x, z + r);
+        c.lineTo(x - r, z);
+        c.closePath();
+        c.fillStyle = '#d23a2a';
+        c.strokeStyle = '#1b140c';
+        c.lineWidth = 1.6 * sc;
+        c.fill();
+        c.stroke();
+        if (e.boss) {
+          c.fillStyle = '#1b140c';
+          c.fillRect(x - 2 * sc, z - 2 * sc, 4 * sc, 4 * sc);
+        }
+      }
+    }
     if (s.hero) {
       const x = tx(s.hero.x), z = tz(s.hero.z);
       c.save();
@@ -177,18 +288,28 @@ export class Minimap {
       c.lineTo(0, 3 * sc);
       c.lineTo(-6 * sc, 6 * sc);
       c.closePath();
-      c.fillStyle = '#e8c45a';
+      // com a aventura (modo Guerreiro) a seta é clara: o amarelo fica para o objetivo
+      c.fillStyle = s.extra ? '#f7f3e8' : '#e8c45a';
       c.strokeStyle = '#2a1c10';
-      c.lineWidth = 1.6 * sc;
-      c.fill();
+      c.lineWidth = (s.extra ? 2.2 : 1.6) * sc;
       c.stroke();
+      c.fill();
       c.restore();
     }
   }
 
   // ---------------------------------------------------------------- mapa grande
-  private openBig() {
-    if (this.big) return this.closeBig();
+  /** vista do mapa grande: centro (mundo) e zoom relativo ao enquadramento do mapa inteiro */
+  private bv = { cx: 0, cz: 0, zoom: 1 };
+  /** o toque no mapa grande centraliza a câmera estratégica (jogo do rei); no modo Guerreiro, não */
+  pickEnabled = true;
+  toggleBig() {
+    if (this.big) this.closeBig();
+    else this.openBig();
+  }
+  private backFn = () => this.closeBig(true);
+  openBig() {
+    if (this.big) return;
     const ov = document.createElement('div');
     ov.className = 'bigmap';
     const cv = document.createElement('canvas');
@@ -200,47 +321,132 @@ export class Minimap {
       e.stopPropagation();
       this.closeBig();
     };
+    x.addEventListener('pointerdown', (e) => e.stopPropagation());
     ov.appendChild(x);
+    const hint = document.createElement('div');
+    hint.className = 'bmhint';
+    hint.hidden = true;
+    ov.appendChild(hint);
+    // vista inicial: mapa inteiro no jogo do rei; no modo Guerreiro, aproximado em Arven
+    const b = MAP.bounds;
+    const s = this.last;
+    if (s?.extra && s.hero) this.bv = { cx: s.hero.x, cz: s.hero.z, zoom: 2.6 };
+    else this.bv = { cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, zoom: 1 };
+    // arrastar move, dois dedos (ou a roda) aproximam; toque curto = escolher/consultar
+    const pts = new Map<number, { x: number; y: number }>();
+    let moved = 0, pinch = 0;
     ov.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
       if (e.target !== cv) return;
-      const r = cv.getBoundingClientRect();
-      const b = MAP.bounds;
-      const wx = b.x0 + ((e.clientX - r.left) / r.width) * (b.x1 - b.x0);
-      const wz = b.z0 + ((e.clientY - r.top) / r.height) * (b.z1 - b.z0);
-      this.onPick?.(wx, wz);
-      this.closeBig();
+      cv.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) moved = 0;
+      if (pts.size === 2) {
+        const [p, q] = [...pts.values()];
+        pinch = Math.hypot(p.x - q.x, p.y - q.y);
+        moved = 99;
+      }
     });
+    ov.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      const k = this.bigScale();
+      if (pts.size >= 2) {
+        p.x = e.clientX;
+        p.y = e.clientY;
+        const [a, q] = [...pts.values()];
+        const d = Math.hypot(a.x - q.x, a.y - q.y);
+        if (pinch > 0 && d > 0) this.bv.zoom = Math.min(9, Math.max(1, (this.bv.zoom * d) / pinch));
+        pinch = d;
+      } else {
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        this.bv.cx -= dx / k;
+        this.bv.cz -= dy / k;
+        p.x = e.clientX;
+        p.y = e.clientY;
+      }
+      this.drawBig();
+    });
+    const up = (e: PointerEvent) => {
+      const had = pts.delete(e.pointerId);
+      pinch = 0;
+      if (!had || pts.size || moved > 8 || e.type !== 'pointerup') return;
+      const r = cv.getBoundingClientRect();
+      const k = this.bigScale();
+      const wx = this.bv.cx + (e.clientX - r.left - r.width / 2) / k, wz = this.bv.cz + (e.clientY - r.top - r.height / 2) / k;
+      // toque no marcador amarelo: instrução da etapa
+      const o = this.last?.extra?.objective;
+      if (o && Math.hypot(o.x - wx, o.z - wz) * k < 26) {
+        hint.textContent = o.hint;
+        hint.hidden = false;
+        hint.style.left = `${Math.min(r.right - 120, Math.max(r.left + 120, r.left + r.width / 2 + (o.x - this.bv.cx) * k))}px`;
+        hint.style.top = `${Math.max(r.top + 34, r.top + r.height / 2 + (o.z - this.bv.cz) * k - 22)}px`;
+        return;
+      }
+      if (!hint.hidden) {
+        hint.hidden = true;
+        return;
+      }
+      if (this.pickEnabled && this.onPick) {
+        this.onPick(wx, wz);
+        this.closeBig();
+      }
+    };
+    ov.addEventListener('pointerup', up);
+    ov.addEventListener('pointercancel', up);
+    ov.addEventListener('wheel', (e) => {
+      e.stopPropagation();
+      this.bv.zoom = Math.min(9, Math.max(1, this.bv.zoom * (e.deltaY > 0 ? 0.87 : 1.15)));
+      this.drawBig();
+    }, { passive: true });
     document.body.appendChild(ov);
     this.big = ov;
     this.bigCanvas = cv;
     this.drawBig();
+    pushBack(this.backFn);
   }
-  closeBig() {
-    this.big?.remove();
+  /** `fromBack`: fechado pelo Voltar/Esc (a entrada do histórico já saiu) */
+  closeBig(fromBack = false) {
+    if (!this.big) return;
+    this.big.remove();
     this.big = this.bigCanvas = null;
+    if (!fromBack) dropBack(this.backFn);
   }
   get bigOpen() {
     return !!this.big;
+  }
+  /** px (CSS) por metro no mapa grande */
+  private bigScale() {
+    const b = MAP.bounds;
+    const W = window.innerWidth * 0.94, H = window.innerHeight * 0.9;
+    return Math.min(W / (b.x1 - b.x0), H / (b.z1 - b.z0)) * this.bv.zoom;
   }
 
   private drawBig() {
     const cv = this.bigCanvas!;
     const b = MAP.bounds;
-    const aspect = (b.x1 - b.x0) / (b.z1 - b.z0);
-    const maxH = window.innerHeight * 0.92, maxW = window.innerWidth * 0.92;
-    let h = maxH, w = h * aspect;
-    if (w > maxW) [w, h] = [maxW, maxW / aspect];
+    const k0 = this.bigScale();
+    // tela: o mapa inteiro quando cabe; aproximado, ocupa toda a área útil
+    const w = Math.min(window.innerWidth * 0.94, (b.x1 - b.x0) * k0), h = Math.min(window.innerHeight * 0.9, (b.z1 - b.z0) * k0);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr)) {
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
       cv.style.width = `${w}px`;
       cv.style.height = `${h}px`;
     }
+    // limites do deslocamento: a vista não sai do mapa
+    const hw = w / 2 / k0, hh = h / 2 / k0;
+    this.bv.cx = Math.min(b.x1 - hw, Math.max(b.x0 + hw, this.bv.cx));
+    this.bv.cz = Math.min(b.z1 - hh, Math.max(b.z0 + hh, this.bv.cz));
     const c = cv.getContext('2d')!;
-    const k = cv.width / (b.x1 - b.x0);
-    c.drawImage(this.base, 0, 0, cv.width, cv.height);
-    const tx = (x: number) => (x - b.x0) * k, tz = (z: number) => (z - b.z0) * k;
+    const k = k0 * dpr;
+    const tx = (x: number) => (x - this.bv.cx) * k + cv.width / 2, tz = (z: number) => (z - this.bv.cz) * k + cv.height / 2;
+    c.fillStyle = '#2a2418';
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.imageSmoothingEnabled = true;
+    c.drawImage(this.base, tx(b.x0), tz(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
     const sc = dpr;
     // nomes dos lugares
     const A = AREIAS;
@@ -260,6 +466,8 @@ export class Minimap {
       ['Capim dourado', ...P(300, 64)],
       ['Rio', ...P(500, 120)],
     ];
+    if (this.last?.port) labels.push(['Porto', this.last.port.x, this.last.port.z + 16]);
+    for (const p of this.last?.extra?.places ?? []) labels.push([p.name, p.x, p.z - 16]);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     for (const [t, x, z, em] of labels) {
@@ -270,20 +478,22 @@ export class Minimap {
       c.fillStyle = '#f6ead0';
       c.fillText(t, tx(x), tz(z));
     }
-    // barra de escala (200 m) e norte
-    const bar = 200 * k;
+    // barra de escala (comprimento redondo conforme o zoom) e norte
+    const want = 150 / k0;
+    const len = [25, 50, 100, 200, 500].reduce((a, v) => (Math.abs(v - want) < Math.abs(a - want) ? v : a), 200);
+    const bar = len * k;
     const y0 = cv.height - 18 * sc, x0 = 16 * sc;
     c.fillStyle = '#1b140ccc';
-    c.fillRect(x0 - 6 * sc, y0 - 16 * sc, bar + 52 * sc, 26 * sc);
+    c.fillRect(x0 - 6 * sc, y0 - 16 * sc, bar + 58 * sc, 26 * sc);
     c.fillStyle = '#f6ead0';
     c.fillRect(x0, y0, bar, 3 * sc);
     c.fillRect(x0, y0 - 5 * sc, 2 * sc, 8 * sc);
     c.fillRect(x0 + bar - 2 * sc, y0 - 5 * sc, 2 * sc, 8 * sc);
     c.font = `700 ${Math.round(11 * sc)}px Georgia, serif`;
     c.textAlign = 'left';
-    c.fillText('200 m', x0 + bar + 6 * sc, y0);
+    c.fillText(`${len} m`, x0 + bar + 6 * sc, y0);
     c.textAlign = 'center';
     c.fillText('N ↑', cv.width - 24 * sc, 18 * sc);
-    if (this.last) this.marks(c, tx, tz, this.last, sc);
+    if (this.last) this.marks(c, tx, tz, this.last, sc * 1.15);
   }
 }

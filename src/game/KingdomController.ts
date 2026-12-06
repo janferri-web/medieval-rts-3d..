@@ -895,7 +895,30 @@ export class KingdomController {
     this.sheet.close();
   }
 
-  private onBuilt(b: Building) {
+  /**
+   * Põe um edifício no ponto válido mais próximo do planejado (busca em espiral). `built`: já
+   * pronto (aldeia inicial do modo Guerreiro); senão, obra paga à espera de construtores.
+   */
+  foundAt(id: BuildingId, x0: number, z0: number, yaw: number, built: boolean, maxR = 90): Building | null {
+    for (let r = 0; r <= maxR; r += 3)
+      for (let a = 0; a < (r ? 12 : 1); a++) {
+        const x = x0 + Math.cos((a / 12) * Math.PI * 2) * r, z = z0 + Math.sin((a / 12) * Math.PI * 2) * r;
+        const c = this.buildings.check(id, x, z, yaw, { access: this.store.gate });
+        if (!c.ok) continue;
+        const b = this.buildings.place(id, x, z, yaw, c.y);
+        if (built) {
+          b.delivered = b.spec.trips;
+          b.prep = 1;
+          this.buildings.flatten(b, 1);
+          b.complete();
+          this.onBuilt(b);
+        } else b.paid = { ...b.spec.cost };
+        return b;
+      }
+    return null;
+  }
+
+  onBuilt(b: Building) {
     this.toasts.say(`${b.spec.name} concluído`, b.spec.id === 'house' ? 'house' : 'crown');
     if (b.spec.id === 'blacksmith') {
       // o ferreiro: um morador passa a trabalhar na forja (martelando metal, faíscas e fogo)

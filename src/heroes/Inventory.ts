@@ -1,9 +1,10 @@
 import type { IconName } from '../ui/Icons';
 
 /** itens que um campeão carrega consigo (troféus de caça, materiais) */
-export type ItemId = 'leather';
+export type ItemId = 'leather' | 'rareMetal';
 export const ITEMS: Record<ItemId, { name: string; desc: string; icon: IconName }> = {
   leather: { name: 'Couro de lobo', desc: 'Pele de lobo tirada na floresta. Grossa e resistente, serve para correias, botas e forro de armaduras.', icon: 'leather' },
+  rareMetal: { name: 'Metal raro', desc: 'Lingote de metal claro e leve tomado dos bárbaros. O armeiro saberá o que fazer com ele.', icon: 'aeralite' },
 };
 
 /** inventário pessoal do campeão (salvo com ele) */

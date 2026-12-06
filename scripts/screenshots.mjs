@@ -21,7 +21,7 @@ const page = await browser.newPage({ viewport: { width: Number(process.env.W ?? 
 const logs = [];
 page.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
-await page.goto(`${url}?q=${quality}`);
+await page.goto(`${url}?q=${quality}&papel=rei`);
 await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 600000 });
 // avança a simulação (trabalhadores em atividade) antes das capturas
 const simSecs = Number(process.env.SIM ?? 0);

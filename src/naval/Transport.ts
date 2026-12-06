@@ -238,6 +238,16 @@ export class LandingOp {
   private timer = 0;
   readonly landed: Unit[] = [];
   private side: 1 | -1 = 1;
+  /** mantém a prancha depois da tropa (o jogador desembarca quando quiser) */
+  keepPlank = false;
+  /** prancha armada (só depois da âncora) */
+  get exitPlank() {
+    return this.plank;
+  }
+  /** ponto do convés junto à prancha */
+  boardPoint(out = new THREE.Vector3()) {
+    return this.ship.toWorld(this.ship.model.boarding.find((p) => p.side === this.side)!.pos, out);
+  }
   private boatTrip: 'loading' | 'toBeach' | 'unloading' | 'toShip' | 'idle' = 'idle';
 
   constructor(
@@ -490,7 +500,7 @@ export class LandingOp {
 
   private finish() {
     this.phase = 'concluído';
-    if (this.plank) {
+    if (this.plank && !this.keepPlank) {
       this.plank.mesh.removeFromParent();
       this.plank = null;
     }
@@ -498,6 +508,7 @@ export class LandingOp {
 
   dispose() {
     this.plank?.mesh.removeFromParent();
+    this.plank = null;
   }
 }
 
