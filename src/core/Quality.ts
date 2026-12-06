@@ -21,6 +21,8 @@ export interface QualitySettings {
   treeLodDistances: [number, number];
   /** Multiplicador de densidade de vegetação rasteira (grama, flores, samambaias). */
   groundCoverDensity: number;
+  /** Instâncias de vegetação reenviadas à GPU por quadro (o resto fica para os quadros seguintes). */
+  uploadBudget: number;
   /** Distância máxima (m) da vegetação rasteira. */
   groundCoverDistance: number;
   /** Reflexo planar da água. */
@@ -49,6 +51,7 @@ const PRESETS: Record<QualityLevel, Omit<QualitySettings, 'level'>> = {
     terrainDetailBlend: false,
     treeLodDistances: [30, 70],
     groundCoverDensity: 0.4,
+    uploadBudget: 30000,
     groundCoverDistance: 45,
     waterReflection: false,
     reflectionScale: 0.35,
@@ -68,6 +71,7 @@ const PRESETS: Record<QualityLevel, Omit<QualitySettings, 'level'>> = {
     terrainDetailBlend: true,
     treeLodDistances: [45, 100],
     groundCoverDensity: 0.7,
+    uploadBudget: 50000,
     groundCoverDistance: 65,
     waterReflection: false,
     reflectionScale: 0.4,
@@ -87,6 +91,7 @@ const PRESETS: Record<QualityLevel, Omit<QualitySettings, 'level'>> = {
     terrainDetailBlend: true,
     treeLodDistances: [60, 140],
     groundCoverDensity: 1,
+    uploadBudget: 80000,
     groundCoverDistance: 90,
     waterReflection: true,
     reflectionScale: 0.5,

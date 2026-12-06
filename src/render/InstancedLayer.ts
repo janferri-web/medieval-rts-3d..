@@ -5,6 +5,11 @@ import { MAP } from '../world/MapConfig';
  * Grade de chunks compartilhada: a cada frame calcula visibilidade (frustum) e
  * distância de cada chunk até a câmera. As camadas instanciadas usam esse resultado.
  */
+/** histerese (m) na troca de LOD de um chunk */
+const LOD_HYST = 6;
+/** margem (m) do teste de visibilidade: girar um pouco a câmera não muda o conjunto de chunks */
+const CULL_MARGIN = 10;
+
 export class ChunkGrid {
   readonly nx: number;
   readonly nz: number;
@@ -71,8 +76,12 @@ export class ChunkGrid {
         const z0 = this.z0 + j * this.size;
         this.box.min.set(x0, this.minY[k], z0);
         this.box.max.set(x0 + this.size, this.maxY[k], z0 + this.size);
-        this.visible[k] = this.frustum.intersectsBox(this.box) ? 1 : 0;
         this.distance[k] = this.box.distanceToPoint(cp);
+        this.box.min.x -= CULL_MARGIN;
+        this.box.min.z -= CULL_MARGIN;
+        this.box.max.x += CULL_MARGIN;
+        this.box.max.z += CULL_MARGIN;
+        this.visible[k] = this.frustum.intersectsBox(this.box) ? 1 : 0;
       }
     this.version++;
   }
@@ -112,8 +121,13 @@ export class InstancedLayer {
   private chunkCount!: Int32Array;
   private lodMeshes: THREE.InstancedMesh[][] = [];
   private caps: number[] = [];
-  private lastSignature = -1;
   private lastVersion = -1;
+  /** assinatura por LOD do último envio (só reenvia o LOD cujo conjunto de chunks mudou) */
+  private lodSig: number[] = [];
+  /** LOD de cada chunk no último envio (histerese na fronteira entre LODs) */
+  private prevLod = new Int8Array(0);
+  /** envio adiado por falta de orçamento neste quadro */
+  pending = false;
   private stream: Map<number, StreamChunk> | null = null;
   private finalized = false;
   count = 0;
@@ -142,10 +156,11 @@ export class InstancedLayer {
     if (!this.stream) throw new Error(`${this.name}: camada sem streaming`);
     if (n === 0) this.stream.delete(c);
     else this.stream.set(c, { m, c: col, n });
+    if (this.lastVersion !== -1) this.lastVersion = -2;
     this.lastVersion = -1;
   }
   clearChunk(c: number) {
-    if (this.stream?.delete(c)) this.lastVersion = -1;
+    if (this.stream?.delete(c)) this.lastVersion = -2;
   }
   /** instâncias residentes na CPU (streaming) */
   get streamedCount() {
@@ -159,7 +174,6 @@ export class InstancedLayer {
   hide(id: number) {
     const k = this.sortedIndex[id];
     this.sortedM.fill(0, k * 16, k * 16 + 16);
-    this.lastSignature = -1;
     this.lastVersion = -1;
   }
 
@@ -190,8 +204,7 @@ export class InstancedLayer {
         }
       }
     if (n) {
-      this.lastSignature = -1;
-      this.lastVersion = -1;
+        this.lastVersion = -1;
     }
     return n;
   }
@@ -274,21 +287,34 @@ export class InstancedLayer {
   private lodOf = new Int8Array(0);
   private need: number[] = [];
 
-  /** Atualiza buffers conforme visibilidade/LOD dos chunks. Retorna nº de instâncias desenhadas. */
-  update(): number {
+  /**
+   * Atualiza buffers conforme visibilidade/LOD dos chunks. Retorna nº de instâncias desenhadas (-1 =
+   * nada mudou). Só o LOD cujo conjunto de chunks mudou é recopiado e reenviado à GPU; a fronteira
+   * entre LODs tem histerese (±`LOD_HYST` m) para um chunk não alternar a cada passo. Com `budget`
+   * (instâncias por quadro), a camada que não cabe no orçamento fica `pending` e é enviada no quadro
+   * seguinte (os buffers antigos continuam desenhados) — sem picos quando muitos chunks mudam juntos.
+   */
+  update(budget?: { n: number }): number {
     if (!this.finalized || (this.count === 0 && !this.stream)) return 0;
     const g = this.grid;
-    if (g.version === this.lastVersion) return -1;
+    if (g.version === this.lastVersion && !this.pending) return -1;
+    // -1: conteúdo alterado no lugar (hide/hideWhere) → reenvia todos os LODs
     const forced = this.lastVersion === -1;
-    this.lastVersion = g.version;
+    if (budget && budget.n <= 0 && !forced && this.lodSig.length) {
+      this.pending = true;
+      return -1;
+    }
     const nChunks = g.nx * g.nz;
     const nL = this.lods.length;
-    if (this.lodOf.length !== nChunks) this.lodOf = new Int8Array(nChunks);
+    if (this.lodOf.length !== nChunks) {
+      this.lodOf = new Int8Array(nChunks);
+      this.prevLod = new Int8Array(nChunks).fill(-1);
+    }
     const lodOf = this.lodOf.fill(-1);
+    const prev = this.prevLod;
     const need = this.need;
-    for (let l = 0; l < nL; l++) need[l] = 0;
-    // assinatura do estado (chunk visível + LOD) para evitar reenvio desnecessário
-    let sig = 0;
+    const sigL = this.sigL;
+    for (let l = 0; l < nL; l++) (need[l] = 0), (sigL[l] = 0);
     const consider = (c: number, cnt: number) => {
       if (!cnt || !g.visible[c] || !g.active[c]) return;
       const d = g.distance[c];
@@ -298,18 +324,31 @@ export class InstancedLayer {
           l = k;
           break;
         }
+      // histerese: mantém o LOD anterior enquanto a distância estiver perto da fronteira
+      const p = prev[c];
+      if (p >= 0 && p !== l) {
+        const lo = p > 0 ? this.lods[p - 1].maxDistance - LOD_HYST : -Infinity;
+        const hi = this.lods[p].maxDistance + LOD_HYST;
+        if (d > lo && d <= hi) l = p;
+      }
       lodOf[c] = l;
       if (l >= 0) {
         need[l] += cnt;
-        sig = (Math.imul(sig, 31) + c * 4 + l + 1) | 0;
+        sigL[l] = (Math.imul(sigL[l], 31) + c * 4 + l + 1) | 0;
       }
     };
     if (this.stream) for (const [c, sc] of this.stream) consider(c, sc.n);
     else for (let c = 0; c < nChunks; c++) consider(c, this.chunkCount[c]);
-    if (sig === this.lastSignature && !forced) return -1;
-    this.lastSignature = sig;
-    let total = 0;
+    this.lastVersion = g.version;
+    this.pending = false;
+    let total = 0, changed = false;
     for (let l = 0; l < nL; l++) {
+      if (!forced && this.lodSig[l] === sigL[l]) {
+        total += this.lodMeshes[l][0].count;
+        continue;
+      }
+      changed = true;
+      this.lodSig[l] = sigL[l];
       // capacidade da GPU acompanha o que está carregado (histerese: cresce 1,4×, encolhe abaixo de 30%)
       const cap = this.caps[l];
       if (need[l] > cap) this.buildLod(l, Math.ceil(need[l] * 1.4) + 16);
@@ -341,10 +380,13 @@ export class InstancedLayer {
         ic.addUpdateRange(0, off * 3);
         ic.needsUpdate = true;
       }
+      if (budget) budget.n -= off;
       total += off;
     }
-    return total;
+    prev.set(lodOf);
+    return changed ? total : -1;
   }
+  private sigL: number[] = [];
 
   /** Estatística: triângulos desenhados (aprox.). */
   triangles(): number {

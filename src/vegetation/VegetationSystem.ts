@@ -90,15 +90,26 @@ export class VegetationSystem {
   blockers: NavBlocker[] = [];
   cerradoCover?: CerradoCover;
 
-  update() {
+  /**
+   * Reenvio dos buffers com orçamento por quadro (instâncias): as camadas adiadas vão primeiro no
+   * quadro seguinte. Retorna true se ainda há trabalho pendente (o jogo chama de novo no próximo quadro
+   * mesmo com a câmera parada).
+   */
+  update(): boolean {
     this.streamCover();
-    for (const l of this.layers) l.update();
+    const budget = { n: this.q.uploadBudget };
+    let pending = false;
+    for (const l of this.layers) if (l.pending) l.update(budget);
+    for (const l of this.layers) if (!l.pending) l.update(budget);
+    for (const l of this.layers) pending ||= l.pending;
+    return pending || this.coverBusy;
   }
 
   /**
    * Cobertura rasteira do cerrado: gera os chunks dentro do raio (mais próximos primeiro, com
    * orçamento de tempo por quadro) e descarta os que saíram do raio + histerese ou do setor ativo.
    */
+  private coverBusy = false;
   private streamCover(budgetMs = 3) {
     const cv = this.cerradoCover;
     if (!cv) return;
@@ -117,9 +128,13 @@ export class VegetationSystem {
       }
     }
     const t0 = performance.now();
+    this.coverBusy = false;
     while (best >= 0) {
       cv.load(best);
-      if (performance.now() - t0 > budgetMs) break;
+      if (performance.now() - t0 > budgetMs) {
+        this.coverBusy = true;
+        break;
+      }
       best = -1;
       bestD = 1e9;
       for (const c of cv.candidates) {

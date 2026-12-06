@@ -130,7 +130,12 @@ export class TerrainSystem {
     }
     // constrói primeiro o que está mais perto (mais detalhado)
     this.pending.sort((a, b) => a.lod - b.lod);
-    for (let i = 0; i < Math.min(budget, this.pending.length); i++) this.build(this.pending[i].c, this.pending[i].lod);
+    // orçamento de tempo: no máximo `budget` malhas e, depois da primeira, só enquanto couber em ~3 ms
+    const t0 = performance.now();
+    for (let i = 0; i < Math.min(budget, this.pending.length); i++) {
+      if (i > 0 && performance.now() - t0 > 3) break;
+      this.build(this.pending[i].c, this.pending[i].lod);
+    }
     return this.pending.length;
   }
 

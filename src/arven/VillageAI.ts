@@ -31,6 +31,7 @@ export class VillageAI {
   planI = 0;
   private houses = 0;
 
+  private fieldRow = 0;
   constructor(private g: Game) {}
 
   /** aldeia inicial (só em partida nova): Salão Real, ferraria junto ao caminho do Porto, casas e mais gente */
@@ -134,7 +135,10 @@ export class VillageAI {
     }
     // 3) lavouras: duas roças perto da aldeia, com lavradores
     if (g.farm.fields.length < 2 && kc.available().length > 1) {
-      const site = g.farm.findSites(1, { x0: -60, x1: 110, z0: 20, z1: 130 })[0];
+      // procura uma faixa (fileira de 9 m) por vez: a varredura inteira custava dezenas de ms num quadro
+      const z = 20 + (this.fieldRow % 13) * 9;
+      this.fieldRow++;
+      const site = g.farm.findSites(1, { x0: -60, x1: 110, z0: z, z1: z })[0];
       if (site) g.farm.createField(g.farm.fields.length ? 'barley' : 'potato', site.x, site.z);
     }
     for (const f of g.farm.fields) {

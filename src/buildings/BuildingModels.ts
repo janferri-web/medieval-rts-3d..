@@ -159,6 +159,7 @@ export class Kit {
     for (const [lead, list] of parts) {
       const geo = mergeSimple(list.map((x) => (x.index ? x.toNonIndexed() : x)));
       const mesh = new THREE.Mesh(geo, mats[lead]);
+      mesh.userData.lead = lead;
       mesh.castShadow = castShadow && lead !== 'glow';
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;

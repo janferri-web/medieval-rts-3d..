@@ -21,6 +21,9 @@ let pileMats: { log: THREE.Material; stone: THREE.Material } | null = null;
  * andaimes e materiais no canteiro), alvo de combate (dano, incêndio, ruína e reconstrução).
  * O Salão Real usa o modelo do castelo aprovado.
  */
+/** modelos procedurais por tipo (kit + geometrias), compartilhados entre edifícios iguais */
+const MODEL_CACHE = new Map<string, { kit: Kit; parts: { geometry: THREE.BufferGeometry; lead: BMatKey; cast: boolean }[] }>();
+
 export class Building implements Target {
   static nextId = 1;
   readonly id = Building.nextId++;
@@ -72,10 +75,33 @@ export class Building implements Target {
       this.group.rotation.y = yaw;
       this.local = { blocks: [], points: { door: new THREE.Vector3(0, 0, 11) }, smoke: [] };
     } else {
-      const kit = buildingKit(id, kingdom, opts);
-      this.kit = kit;
+      // modelo por tipo gerado uma vez (geometria compartilhada); cada edifício tem os próprios
+      // materiais (corte da obra) — erguer a 2ª casa não refaz a geometria (sem travadas)
+      const key = `${id}|${kingdom.getHexString()}|${opts.pierLen ?? 0}`;
+      let tpl = MODEL_CACHE.get(key);
       const mats = makeBuildingMaterials(tex, this.cut, pos.y);
-      this.group.add(kit.build(mats, true, BUILD_DEPTH.get(this.cut)));
+      const depth = BUILD_DEPTH.get(this.cut);
+      if (!tpl) {
+        const kit = buildingKit(id, kingdom, opts);
+        const grp = kit.build(mats, true, depth);
+        tpl = { kit, parts: grp.children.map((m) => ({ geometry: (m as THREE.Mesh).geometry, lead: m.userData.lead as BMatKey, cast: m.castShadow })) };
+        MODEL_CACHE.set(key, tpl);
+        this.group.add(grp);
+      } else {
+        const grp = new THREE.Group();
+        for (const p of tpl.parts) {
+          const mesh = new THREE.Mesh(p.geometry, mats[p.lead]);
+          mesh.userData.lead = p.lead;
+          mesh.castShadow = p.cast;
+          mesh.receiveShadow = true;
+          mesh.matrixAutoUpdate = false;
+          if (depth) mesh.customDepthMaterial = depth;
+          grp.add(mesh);
+        }
+        this.group.add(grp);
+      }
+      const kit = tpl.kit;
+      this.kit = kit;
       this.group.position.copy(pos);
       this.group.rotation.y = yaw;
       this.local = { blocks: kit.blocks, points: kit.points, smoke: kit.smoke };

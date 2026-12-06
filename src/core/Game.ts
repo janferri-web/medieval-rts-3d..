@@ -636,8 +636,8 @@ export class Game {
     if (key !== this.lastCamKey || streamChanged) {
       this.lastCamKey = key;
       this.grid.update(cam);
-      this.vegetation.update();
-    }
+      this.vegPending = this.vegetation.update();
+    } else if (this.vegPending) this.vegPending = this.vegetation.update();
     // terreno: LOD/culling por chunk e construção progressiva das malhas que faltam
     this.terrain.update(cam, 2);
     this.lighting.update(focus ?? this.rts.target, focus ? 46 : this.rts.viewExtent());
@@ -724,6 +724,8 @@ export class Game {
   }
 
   private wasHero = false;
+  /** envio de vegetação adiado (orçamento por quadro) */
+  private vegPending = false;
   private _fwd = new THREE.Vector3();
   /**
    * Foco do streaming: no modo estratégico, o alvo da câmera (raio pelo zoom, adiantado na direção
