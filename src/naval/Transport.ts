@@ -364,15 +364,8 @@ export class LandingOp {
       const from = u.pos.clone();
       u.carrier = null;
       const fromLocal = from.clone().applyMatrix4(s.root.matrixWorld.clone().invert());
-      // anda pelo convés até a saída
-      u.transfer = {
-        from: () => s.toWorld(fromLocal, new THREE.Vector3()),
-        to: boardW,
-        t: 0,
-        dur: Math.max(0.8, from.distanceTo(boardW()) / 1.3),
-        arc: 0,
-        clip: walkClip(u),
-        onDone: () => {
+      // anda pelo convés até a saída, contornando mastros, escotilhas e canhões
+      walkDeck(u, s, fromLocal, deckRoute(s, fromLocal, boardLocal), 1.3, () => {
           this.busy = false; // o próximo já pode começar a andar
           // passa por cima da amurada até a cabeça da prancha e desce por ela
           const plank = this.plank!;
@@ -385,8 +378,7 @@ export class LandingOp {
             clip: walkClip(u),
             onDone: () => this.ashore(u),
           }));
-        },
-      };
+      });
       return;
     }
     if (!this.boat) {
@@ -412,30 +404,46 @@ export class LandingOp {
       const fromLocal = u.pos.clone().applyMatrix4(s.root.matrixWorld.clone().invert());
       u.carrier = null;
       boat.occupants[seat] = u;
-      u.transfer = {
-        from: () => s.toWorld(fromLocal, new THREE.Vector3()),
-        to: boardW,
-        t: 0,
-        dur: Math.max(0.8, u.pos.distanceTo(boardW()) / 1.3),
-        arc: 0,
-        clip: walkClip(u),
-        onDone: () => {
-          this.busy = false;
-          // desce pela escada do costado até o banco do bote
+      // pelo convés até a escada, por cima da amurada, desce a escada do costado e passa ao bote
+      // (nunca uma reta do convés ao bote atravessando o casco)
+      const side = this.side, topY = boardLocal.y + 0.94;
+      const seatW = () => boat.seats[seat].clone().applyMatrix4(boat.group.matrixWorld);
+      const ladAt = (y: number) => s.toWorld(new THREE.Vector3(side * (s.model.halfBeamAt(boardLocal.z, y) + LADDER_OFF), y, boardLocal.z), new THREE.Vector3());
+      const ladTop = () => ladAt(topY);
+      const ladLow = () => ladAt(Math.max(0.3, s.root.worldToLocal(seatW()).y + 0.35));
+      const faceHull = () => {
+        const a = s.toWorld(new THREE.Vector3(side, 0, 0), new THREE.Vector3()), b = s.toWorld(new THREE.Vector3(0, 0, 0), new THREE.Vector3());
+        return Math.atan2(b.x - a.x, b.z - a.z);
+      };
+      const climb = u.avatar.clip('klClimb') ? 'klClimb' : walkClip(u);
+      walkDeck(u, s, fromLocal, deckRoute(s, fromLocal, boardLocal), 1.3, () => {
+        this.busy = false;
+        railHop(u, s, boardW, ladTop, () => {
           u.transfer = {
-            from: boardW,
-            to: () => boat.seats[seat].clone().applyMatrix4(boat.group.matrixWorld),
+            from: ladTop,
+            to: ladLow,
             t: 0,
-            dur: 1.8,
-            arc: -0.2,
-            clip: 'crouch',
+            dur: Math.max(0.8, (topY - s.root.worldToLocal(ladLow()).y) / 0.65),
+            arc: 0,
+            clip: climb,
+            face: faceHull,
             onDone: () => {
-              u.carrier = { obj: boat.group, local: boat.seats[seat].clone(), yaw: 0 };
-              u.idleClip = 'crouch';
+              u.transfer = {
+                from: ladLow,
+                to: seatW,
+                t: 0,
+                dur: 0.9,
+                arc: 0.15,
+                clip: 'crouch',
+                onDone: () => {
+                  u.carrier = { obj: boat.group, local: boat.seats[seat].clone(), yaw: 0 };
+                  u.idleClip = 'crouch';
+                },
+              };
             },
           };
-        },
-      };
+        });
+      });
       return;
     }
     if (this.boatTrip === 'unloading') {
@@ -524,6 +532,9 @@ const _ia = new THREE.Vector3(), _ib = new THREE.Vector3(), _im = new THREE.Matr
  * Arco (m) de um deslocamento entre dois pontos (mundo) para que os pés passem por cima da amurada
  * onde a reta cruza o costado (sem atravessar a madeira).
  */
+/** distância do centro do corpo ao costado na escada do navio (canelas fora dos degraus) */
+const LADDER_OFF = 0.7;
+
 export function hopArc(ship: Ship, a: THREE.Vector3, b: THREE.Vector3) {
   _im.copy(ship.root.matrixWorld).invert();
   const la = _ia.copy(a).applyMatrix4(_im), lb = _ib.copy(b).applyMatrix4(_im);
@@ -604,20 +615,39 @@ export function deckRoute(ship: Ship, a: THREE.Vector3, b: THREE.Vector3): THREE
   const A = snap(a), B = snap(b);
   if (!A || !B) return [b.clone()];
   const key = (x: number, z: number) => (x + 500) * 2000 + (z + 1000);
+  const ok = (x: number, z: number) => m.deckWalk(x * S, z * S) !== null;
+  // custo maior junto de mastros, escotilhas, canhões e amuradas: a rota passa pelo meio do espaço
+  // livre (braços e pés balançando não roçam a madeira), não colada à folga mínima
+  const near = (x: number, z: number) => {
+    let n = 0;
+    for (const [i, j] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 2], [2, -2], [-2, 2], [-2, -2]]) if (!ok(x + i, z + j)) n++;
+    return n;
+  };
   const prev = new Map<number, number>([[key(A[0], A[1]), -1]]);
-  const q: [number, number][] = [[A[0], A[1]]];
+  const cost = new Map<number, number>([[key(A[0], A[1]), 0]]);
+  const open: [number, number, number][] = [[0, A[0], A[1]]];
   let found = false;
-  for (let h = 0; h < q.length && q.length < 6000; h++) {
-    const [x, z] = q[h];
+  for (let it = 0; open.length && it < 6000; it++) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+    const [c0, x, z] = open[bi];
+    open[bi] = open[open.length - 1];
+    open.pop();
+    if (c0 > (cost.get(key(x, z)) ?? Infinity)) continue;
     if (x === B[0] && z === B[1]) {
       found = true;
       break;
     }
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nx = x + dx, nz = z + dz, k = key(nx, nz);
-      if (prev.has(k) || m.deckWalk(nx * S, nz * S) === null) continue;
+      if (!ok(nx, nz)) continue;
+      // diagonal só com os dois lados livres (não corta quina de obstáculo)
+      if (dx && dz && (!ok(x + dx, z) || !ok(x, z + dz))) continue;
+      const nc = c0 + (dx && dz ? 1.414 : 1) + near(nx, nz) * 0.6;
+      if (nc >= (cost.get(k) ?? Infinity)) continue;
+      cost.set(k, nc);
       prev.set(k, key(x, z));
-      q.push([nx, nz]);
+      open.push([nc, nx, nz]);
     }
   }
   if (!found) return [b.clone()];

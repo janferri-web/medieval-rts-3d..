@@ -103,7 +103,7 @@ export class Avatar {
     let rc = rigCache.get(key);
     if (!rc) {
       const rig = mounted ? rigCache.get(variant)?.rig ?? new RigInfo(this.inst.root) : new RigInfo(this.inst.root);
-      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS, ...STORM_CLIPS, ...(variant === 'kael' ? HERO_CLIPS : {}) }) };
+      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS, ...STORM_CLIPS, ...(variant === 'kael' ? HERO_CLIPS : { klClimb: HERO_CLIPS.klClimb }) }) };
       rigCache.set(key, rc);
     }
     this.rig = rc.rig;
