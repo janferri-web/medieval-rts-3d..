@@ -645,7 +645,7 @@ export function walkDeck(u: Unit, ship: Ship, from: THREE.Vector3, route: THREE.
   const go = (i: number, a: THREE.Vector3) => {
     if (i >= route.length) return then();
     const b = route[i];
-    u.transfer = { from: () => ship.toWorld(a, new THREE.Vector3()), to: () => ship.toWorld(b, new THREE.Vector3()), t: 0, dur: Math.max(0.25, a.distanceTo(b) / speed), arc: 0, clip, onDone: () => go(i + 1, b) };
+    u.transfer = { from: () => ship.toWorld(a, new THREE.Vector3()), to: () => ship.toWorld(b, new THREE.Vector3()), t: 0, dur: Math.max(0.25, a.distanceTo(b) / speed), arc: 0, clip, deck: ship.root, onDone: () => go(i + 1, b) };
   };
   go(0, from.clone());
 }

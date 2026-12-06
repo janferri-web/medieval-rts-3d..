@@ -225,6 +225,9 @@ export class Arven extends Champion {
       const nx = L.x + dx * sp * dt, nz = L.z + dz * sp * dt;
       const y = cr.deck(nx, nz);
       if (y === null) continue;
+      // o pé da frente avança ~0,45 m além do centro (na direção do passo e na direção em que o corpo
+      // ainda está virado, com a largura dos pés): nada de pisar dentro de canhões, malaguetas ou escotilhas
+      if (!this.stepClear(cr, nx, nz, dx, dz) || !this.stepClear(cr, nx, nz, Math.sin(this.yaw - this.shipYaw(cr)), Math.cos(this.yaw - this.shipYaw(cr)))) continue;
       L.set(nx, y, nz);
       moved = true;
       break;
@@ -232,6 +235,17 @@ export class Arven extends Champion {
     if (!moved) return;
     this.deckSpeed = sp;
     cr.yaw = Math.atan2(_d.x, _d.z);
+  }
+
+  private shipYaw(cr: NonNullable<Arven['carrier']>) {
+    cr.obj.getWorldQuaternion(_q);
+    return _e.setFromQuaternion(_q, 'YXZ').y;
+  }
+  /** piso livre no ponto do pé da frente (centro e as duas laterais da passada) */
+  private stepClear(cr: NonNullable<Arven['carrier']>, x: number, z: number, dx: number, dz: number) {
+    const dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl, S = ARVEN.deckStride, W = 0.16;
+    for (const w of [0, W, -W]) if (cr.deck!(x + ux * S - uz * w, z + uz * S + ux * w) === null) return false;
+    return true;
   }
 
   hit(damage: number, from: THREE.Vector3, opts: HitOpts = {}) {
@@ -257,6 +271,7 @@ export class Arven extends Champion {
   }
 }
 
+const _e = new THREE.Euler();
 const _ray = new THREE.Raycaster(), _o2 = new THREE.Vector3(), _d2 = new THREE.Vector3();
 /**
  * Primeiro sólido do navio no caminho da flecha: do peito até a ponta da flecha encaixada (a flecha

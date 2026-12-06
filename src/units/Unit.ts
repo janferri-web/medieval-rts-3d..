@@ -26,6 +26,8 @@ export interface Transfer {
   onDone: () => void;
   /** rumo fixo (mundo) durante o deslocamento — ex.: de frente para o costado na escada */
   face?: () => number;
+  /** deslocamento sobre o convés deste navio (já a bordo: a câmera trata como convés) */
+  deck?: THREE.Object3D;
 }
 
 const _v = new THREE.Vector2();

@@ -344,7 +344,7 @@ export class Adventure {
     const bow = c.weapon === 'bow' && !this.selecting && !c.incapacitated;
     cam.aim = bow;
     // a bordo: a câmera não entra no casco, nos castelos nem nos mastros
-    const ship = c.carrier ? (c.carrier.obj as THREE.Object3D) : null;
+    const ship = c.carrier ? (c.carrier.obj as THREE.Object3D) : (c.transfer?.deck ?? null);
     if (ship && cam.limit !== this.deckCam) {
       if (!cam.limit) {
         this.deckShip = ship;
@@ -352,8 +352,8 @@ export class Adventure {
       }
     } else if (!ship && cam.limit === this.deckCam) cam.limit = null;
     if (ship) this.deckShip = ship;
-    // arco a bordo: primeira pessoa (sai ao trocar de arma, desembarcar ou cair)
-    cam.fp = bow && !!ship && !c.transfer && c.alive && !this.hud.busy;
+    // a bordo: primeira pessoa com qualquer arma (sai ao desembarcar ou cair)
+    cam.fp = !!ship && (!c.transfer || !!c.transfer.deck) && c.alive && !this.hud.busy;
     if (!cam.fpEye) cam.fpEye = (out) => this.eyePoint(out);
     if (bow) {
       cam.forward(_f);

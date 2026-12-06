@@ -322,7 +322,8 @@ export class MissionCove implements Mission {
     const root = port.pierRoot();
     // escada do costado do lado do píer: pé no tabuleiro, de frente para o casco, sobe degrau a degrau
     const lad = ship.model.boarding.find((b) => b.side === pierSide) ?? ship.model.boarding[0];
-    const ladX = (y: number) => lad.side * (ship.model.halfBeamAt(lad.pos.z, y) + 0.5);
+    // afastado do costado o bastante para canelas e joelhos passarem fora dos degraus (salientes 0,15 m)
+    const ladX = (y: number) => lad.side * (ship.model.halfBeamAt(lad.pos.z, y) + ARVEN.ladderOff);
     const pierLocalY = () => ship.root.worldToLocal(port.pierRoot()).y;
     const ladTopY = lad.pos.y + 0.94;
     // pé da escada sobre as tábuas do píer (em coordenadas do mundo: o balanço do navio não o afunda)

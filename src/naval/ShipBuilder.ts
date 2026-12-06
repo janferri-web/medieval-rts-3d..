@@ -721,10 +721,10 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
   })();
   for (const side of [1, -1] as const) {
     const t = ladT;
-    // degraus pregados no costado (salientes ~0,2 m, largos ao longo do casco)
+    // degraus pregados no costado (salientes ~0,15 m, largos ao longo do casco)
     for (let k = 0; k < 7; k++) {
       const y = 0.25 + k * ((H.deck(t) + 0.9 - 0.25) / 6);
-      W.add(metricBox(0.2, 0.07, 0.62), M(side * (H.halfBeamAtY(t, y) + 0.08), y, H.z(t)), hullColors.wale);
+      W.add(metricBox(0.16, 0.07, 0.62), M(side * (H.halfBeamAtY(t, y) + 0.07), y, H.z(t)), hullColors.wale);
     }
     // banzos laterais seguindo o costado, trecho a trecho
     for (const dz of [-0.33, 0.33]) {

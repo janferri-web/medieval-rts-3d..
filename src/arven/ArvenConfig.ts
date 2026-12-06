@@ -21,6 +21,10 @@ export const ARVEN = {
   bow: { range: 62, assist: 0.088, recover: 0.22, jitter: 0.006 },
   /** velocidade ao andar sobre o convés (m/s, em relação ao navio) */
   deckWalk: 1.6,
+  /** antecipação do passo no convés (m): o ponto à frente também precisa de piso livre */
+  deckStride: 0.45,
+  /** distância do centro do corpo ao costado subindo a escada do navio (m) */
+  ladderOff: 0.7,
   /** câmera ao mirar com o arco */
   aimCam: { dist: 3.3, side: 0.55, minPitch: -30 },
   /** queda: tempo caído antes de retomar no último ponto seguro */
