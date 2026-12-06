@@ -4,7 +4,7 @@ import { ARVEN } from './ArvenConfig';
 import { Prop, campfireKit, chestKit, palisadeKit, tentKit } from './QuestModels';
 import type { Soldier, SoldierKind } from '../units/Soldier';
 import type { Ship } from '../naval/Ship';
-import { LandingOp, railHop } from '../naval/Transport';
+import { LandingOp, railHop, deckRoute, walkDeck } from '../naval/Transport';
 import { SHIP_SPECS } from '../naval/ShipTypes';
 import type { Target } from '../combat/Targets';
 import { BALANCE } from '../config/balance';
@@ -318,7 +318,6 @@ export class MissionCove implements Mission {
     c.setWeapon('bow');
     const walk = 'klWalk';
     const slot = ship.model.slots[this.arvenSlot(ship)];
-    const deck = () => ship.toWorld(slot.pos, new THREE.Vector3());
     const pierSide = Math.sign(ship.root.worldToLocal(port.pos.clone()).x) || 1;
     const root = port.pierRoot();
     // escada do costado do lado do píer: pé no tabuleiro, de frente para o casco, sobe degrau a degrau
@@ -341,21 +340,22 @@ export class MissionCove implements Mission {
     const leg = (from: () => THREE.Vector3, to: () => THREE.Vector3, speed: number, arc: number, then: () => void) => {
       c.transfer = { from, to, t: 0, dur: Math.max(0.5, from().distanceTo(to()) / speed), arc, clip: walk, onDone: then };
     };
-    leg(() => from0, () => foot, 1.9, 0, () =>
-      port.rampTransfer(c, true, walk, () =>
-        leg(() => root, ladderLow, 1.8, 0, () => {
+    const onPier = (this.g.world.platformAt(c.pos.x, c.pos.z) ?? -1e9) > c.pos.y - 0.3;
+    const toPier = (then: () => void) => (onPier ? then() : leg(() => from0, () => foot, 1.9, 0, () => port.rampTransfer(c, true, walk, then)));
+    const pierStart = onPier ? () => from0 : () => root;
+    toPier(() =>
+        leg(pierStart, ladderLow, 1.8, 0, () => {
           // sobe a escada do costado (sem atravessar o casco) e passa por cima da amurada
           const h = Math.max(0.4, ladTopY - pierLocalY());
           c.transfer = { from: ladderLow, to: ladderTop, t: 0, dur: h / 0.65, arc: 0, clip: climbClip, face: faceHull, onDone: () =>
             railHop(c, ship, ladderTop, insideLad, () =>
-              leg(insideLad, deck, 1.3, 0, () => {
-                c.carrier = { obj: ship.root, local: slot.pos.clone(), yaw: 0 };
+              walkDeck(c, ship, lad.pos, deckRoute(ship, lad.pos, slot.pos), 1.3, () => {
+                c.carrier = { obj: ship.root, local: slot.pos.clone(), yaw: 0, deck: (x, z) => ship.model.deckWalk(x, z) };
                 this.depart();
               }),
             ),
           };
         }),
-      ),
     );
   }
   private depart() {
@@ -390,16 +390,23 @@ export class MissionCove implements Mission {
       this.g.heroes.hud.flash('Em terra — avance com a guarda');
     };
     if (!plank) {
-      // sem prancha (fundo irregular): salta para a rasa
+      // sem prancha (fundo irregular): salta por cima da amurada para um ponto firme e raso
+      const W = this.g.world;
+      if (W.waterDepth(beach.x, beach.z) > 0.45 || !this.g.nav.isFree(beach.x, beach.z)) {
+        const n = this.g.nav.nearestFree(beach.x, beach.z, 10);
+        if (n) beach.set(n.x, W.groundAt(n.x, n.y), n.y);
+      }
       const from = c.pos.clone();
-      c.transfer = { from: () => ship.toWorld(local, from), to: () => beach, t: 0, dur: 2.2, arc: 1.2, clip: walk, onDone: done };
+      railHop(c, ship, () => ship.toWorld(local, from), () => beach, done);
       return;
     }
     const end = plank.end.clone();
     const leg = (from: () => THREE.Vector3, to: () => THREE.Vector3, speed: number, then: () => void) => {
       c.transfer = { from, to, t: 0, dur: Math.max(0.6, from().distanceTo(to()) / speed), arc: 0, clip: walk, onDone: then };
     };
-    leg(() => ship.toWorld(local, new THREE.Vector3()), () => op.boardPoint(), 1.4, () =>
+    // pelo convés até o ponto de embarque, contornando mastros e escotilhas
+    const bl = ship.root.worldToLocal(op.boardPoint());
+    walkDeck(c, ship, local, deckRoute(ship, local, bl), 1.4, () =>
       railHop(c, ship, () => op.boardPoint(), () => plank.start(new THREE.Vector3()), () =>
         leg(() => plank.start(new THREE.Vector3()), () => end, 1.2, () =>
           leg(() => end, () => beach, 1.7, done),

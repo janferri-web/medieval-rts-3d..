@@ -583,3 +583,69 @@ export function embarkViaPlank(u: Unit, ship: Ship, plank: Gangplank, slot: numb
     };
   }, { clip: walkClip(u), speed: BALANCE.walkSpeed });
 }
+
+/**
+ * Rota sobre o convés (coordenadas locais) desviando de mastros, escotilhas e carga: busca em largura
+ * numa grade de 0,3 m sobre `ShipModel.deckWalk`; devolve os pontos de virada (sem o inicial). Se a
+ * origem ou o destino estão fora do piso andável (junto à amurada), liga-se ao ponto andável mais próximo.
+ */
+export function deckRoute(ship: Ship, a: THREE.Vector3, b: THREE.Vector3): THREE.Vector3[] {
+  const m = ship.model, S = 0.3;
+  const snap = (p: THREE.Vector3) => {
+    for (let r = 0; r <= 6; r++)
+      for (let j = -r; j <= r; j++)
+        for (let i = -r; i <= r; i++) {
+          if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+          const x = Math.round(p.x / S) + i, z = Math.round(p.z / S) + j;
+          if (m.deckWalk(x * S, z * S) !== null) return [x, z] as const;
+        }
+    return null;
+  };
+  const A = snap(a), B = snap(b);
+  if (!A || !B) return [b.clone()];
+  const key = (x: number, z: number) => (x + 500) * 2000 + (z + 1000);
+  const prev = new Map<number, number>([[key(A[0], A[1]), -1]]);
+  const q: [number, number][] = [[A[0], A[1]]];
+  let found = false;
+  for (let h = 0; h < q.length && q.length < 6000; h++) {
+    const [x, z] = q[h];
+    if (x === B[0] && z === B[1]) {
+      found = true;
+      break;
+    }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const nx = x + dx, nz = z + dz, k = key(nx, nz);
+      if (prev.has(k) || m.deckWalk(nx * S, nz * S) === null) continue;
+      prev.set(k, key(x, z));
+      q.push([nx, nz]);
+    }
+  }
+  if (!found) return [b.clone()];
+  const cells: [number, number][] = [];
+  for (let k = key(B[0], B[1]); k !== -1; k = prev.get(k)!) cells.push([Math.floor(k / 2000) - 500, (k % 2000) - 1000]);
+  cells.reverse();
+  // simplifica: mantém só onde a direção muda
+  const out: THREE.Vector3[] = [];
+  for (let i = 1; i < cells.length; i++) {
+    const last = i === cells.length - 1;
+    const d0 = [cells[i][0] - cells[i - 1][0], cells[i][1] - cells[i - 1][1]];
+    const d1 = last ? d0 : [cells[i + 1][0] - cells[i][0], cells[i + 1][1] - cells[i][1]];
+    if (last || d0[0] !== d1[0] || d0[1] !== d1[1]) {
+      const x = cells[i][0] * S, z = cells[i][1] * S;
+      out.push(new THREE.Vector3(x, m.deckWalk(x, z)!, z));
+    }
+  }
+  out.push(b.clone());
+  return out;
+}
+
+/** anda por uma rota no convés (pontos locais que seguem o navio) e chama `then` no fim */
+export function walkDeck(u: Unit, ship: Ship, from: THREE.Vector3, route: THREE.Vector3[], speed: number, then: () => void) {
+  const clip = walkClip(u);
+  const go = (i: number, a: THREE.Vector3) => {
+    if (i >= route.length) return then();
+    const b = route[i];
+    u.transfer = { from: () => ship.toWorld(a, new THREE.Vector3()), to: () => ship.toWorld(b, new THREE.Vector3()), t: 0, dur: Math.max(0.25, a.distanceTo(b) / speed), arc: 0, clip, onDone: () => go(i + 1, b) };
+  };
+  go(0, from.clone());
+}

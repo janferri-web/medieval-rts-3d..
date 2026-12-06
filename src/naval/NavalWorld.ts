@@ -317,6 +317,14 @@ export class NavalWorld {
     this.sfx.arrow(from.x, from.z);
   }
 
+  /** flecha que bate na madeira logo ao sair (amurada, mastro): fica cravada no navio */
+  stickArrow(p: THREE.Vector3, dir: THREE.Vector3, ship: Ship) {
+    _inv.copy(ship.root.matrixWorld).invert();
+    this.arrows.push({ p: p.clone(), v: dir.clone().multiplyScalar(34), owner: null, faction: ship.faction, dmg: 0, fire: false, t: 0, stuck: 6, stuckTo: { ship, local: p.clone().applyMatrix4(_inv) }, precise: true });
+    this.fx.emit('dust', p.x, p.y, p.z, 2, { size: 0.12, spread: 0.06 });
+    this.sfx.arrow(p.x, p.z);
+  }
+
   // ------------------------------------------------------------------ atualização
   update(dt: number) {
     this.t += dt;

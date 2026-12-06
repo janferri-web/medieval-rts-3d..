@@ -224,6 +224,7 @@ export class Game {
     this.scene.add(this.naval.group);
     this.combat = new CombatSystem(() => this.units.units, this.naval, this.sfx);
     this.combat.nav = this.nav;
+    this.combat.world = this.world;
     this.setupFarm();
     // etapa 5: o jogo começa só com o Porto, oito trabalhadores e o cargueiro
     this.kc = new KingdomController(this);
@@ -305,7 +306,7 @@ export class Game {
         },
         leaves: (x, z) => Math.min(1, Math.max(w.forest.sample(x, z), w.vereda.sample(x, z) * 0.9, w.chapada.sample(x, z) * 0.3, w.areias.sample(x, z) * 0.3)),
         surface: (x, z) => {
-          if (w.bridges.length && w.bridgeAt(x, z) !== null) return 'wood';
+          if ((w.bridges.length && w.bridgeAt(x, z) !== null) || (w.platforms.length && w.platformAt(x, z) !== null)) return 'wood';
           const t = w.terrainTypeAt(x, z);
           if (t === TerrainType.Sand) return 'sand';
           if (t === TerrainType.Rock || t === TerrainType.Path || t === TerrainType.Mountain) return 'gravel';
@@ -684,6 +685,8 @@ export class Game {
       const f = focus ?? this.rts.target;
       this.minimap.update({ focus: { x: f.x, z: f.z }, view: focus ? undefined : this.viewQuad(cam), hero: hc ? { x: hc.pos.x, z: hc.pos.z, yaw: hc.yaw } : null, port: this.kc?.buildings?.port ? { x: this.kc.buildings.port.pos.x, z: this.kc.buildings.port.pos.z } : null, extra: this.adventure?.mapExtra() ?? undefined });
     }
+    // primeira pessoa: câmera nos olhos na pose final deste quadro
+    if (this.heroes?.inHero && cam === this.heroes.cam.camera) this.heroes.cam.late();
     this.renderer.shadowMap.needsUpdate = true;
     if (this.q.waterReflection) {
       this.water.renderReflection(this.renderer, this.scene, cam, this.vegetation.layers.filter((l) => l.name.startsWith('ground.')).map((l) => l.group));

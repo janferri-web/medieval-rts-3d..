@@ -12,6 +12,8 @@ export interface Carrier {
   obj: THREE.Object3D;
   local: THREE.Vector3;
   yaw: number;
+  /** piso andável do convés (local): altura do piso ou null (amurada, mastro, castelo) — permite andar a bordo */
+  deck?: (x: number, z: number) => number | null;
 }
 /** Deslocamento scriptado entre dois pontos que podem se mover (prancha, escada, descida ao bote). */
 export interface Transfer {
@@ -40,6 +42,8 @@ export class Unit implements Target {
   maxHp = 100;
   dead = false;
   carrier: Carrier | null = null;
+  /** velocidade (m/s) andando sobre o convés em relação ao navio (0 = parado no posto) */
+  deckSpeed = 0;
   transfer: Transfer | null = null;
   onDied?: (u: Unit) => void;
   get alive() {
@@ -195,8 +199,14 @@ export class Unit implements Target {
       this.carrierPos(this.pos);
       const parentYaw = new THREE.Euler().setFromQuaternion(this.carrier.obj.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
       const want = parentYaw + this.carrier.yaw;
-      this.yaw += angDiff(this.faceOverride !== null ? this.faceOverride : want, this.yaw) * Math.min(1, dt * 4);
-      if (!this.action && !this.dead) av.play(this.idleClip, { fade: 0.35 });
+      this.yaw += angDiff(this.faceOverride !== null ? this.faceOverride : want, this.yaw) * Math.min(1, dt * (this.deckSpeed > 0.05 ? 8 : 4));
+      if (!this.action && !this.dead) {
+        // andando sobre o convés: passo com a cadência da velocidade real em relação ao piso
+        if (this.deckSpeed > 0.05) {
+          const wc = av.clip('klWalk') ? 'klWalk' : 'walk';
+          av.play(wc, { fade: 0.25, timeScale: Math.max(0.5, this.deckSpeed / (av.clipSpeed(wc) || 1.3)) });
+        } else av.play(this.idleClip, { fade: 0.35 });
+      }
       this.syncAvatar();
       return;
     }

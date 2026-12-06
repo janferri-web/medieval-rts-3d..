@@ -614,7 +614,13 @@ export class Champion extends Soldier {
   /** limite de movimento alternativo (interiores): quando definido, substitui a grade de navegação */
   bounds: ((x: number, z: number) => boolean) | null = null;
   private canStand(x: number, z: number) {
-    return this.bounds ? this.bounds(x, z) : this.nav.isFree(x, z) && this.world.waterDepth(x, z) < 0.5;
+    if (this.bounds) return this.bounds(x, z);
+    // pisos construídos (píer, rampa): sobe-se por onde o degrau é pequeno; a borda alta é parede
+    if (this.world.platforms.length) {
+      const p = this.world.platformAt(x, z);
+      if (p !== null && p > this.world.heightAt(x, z) - 0.3) return Math.abs(p - this.pos.y) < 0.45;
+    }
+    return this.nav.isFree(x, z) && this.world.waterDepth(x, z) < 0.5;
   }
   tryMove(dx: number, dz: number): boolean {
     const nx = this.pos.x + dx, nz = this.pos.z + dz;

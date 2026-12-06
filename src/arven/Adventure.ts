@@ -350,6 +350,9 @@ export class Adventure {
       }
     } else if (!ship && cam.limit === this.deckCam) cam.limit = null;
     if (ship) this.deckShip = ship;
+    // arco a bordo: primeira pessoa (sai ao trocar de arma, desembarcar ou cair)
+    cam.fp = bow && !!ship && !c.transfer && c.alive && !this.hud.busy;
+    if (!cam.fpEye) cam.fpEye = (out) => this.eyePoint(out);
     if (bow) {
       cam.forward(_f);
       c.aimYaw = Math.atan2(_f.x, _f.y);
@@ -465,9 +468,39 @@ export class Adventure {
   }
 
   /** interface (cada quadro desenhado) */
+  /** olhos de Arven (mundo): pouco à frente e acima do osso da cabeça, na direção da mira */
+  private eyePoint(out: THREE.Vector3) {
+    const c = this.arven!;
+    const s = c.avatar.root.scale.y;
+    out.setFromMatrixPosition(c.avatar.bone('head').matrixWorld);
+    this.g.heroes.cam.forward(_f);
+    out.x += _f.x * 0.11 * s;
+    out.z += _f.y * 0.11 * s;
+    out.y += 0.07 * s;
+    return out;
+  }
+  /** na primeira pessoa a cabeça (cabelo, elmo) some só para a câmera do jogador — sem ver o interior */
+  private headHidden = false;
+  private hideHead(on: boolean) {
+    const c = this.arven;
+    if (!c || on === this.headHidden) return;
+    this.headHidden = on;
+    const h = c.avatar.bone('head');
+    h.scale.setScalar(on ? 0.001 : 1);
+    h.updateMatrixWorld(true);
+  }
+
   frame(dt: number) {
     if (!this.warrior || !this.arven) return;
     const c = this.arven, g = this.g;
+    this.hideHead(g.heroes.cam.fpK > 0.35);
+    if (this.headHidden) {
+      const h = c.avatar.bone('head');
+      if (h.scale.x > 0.01) {
+        h.scale.setScalar(0.001);
+        h.updateMatrixWorld(true);
+      }
+    }
     if (this.selecting) {
       g.heroes.cam.yaw += dt * 0.22;
       g.heroes.cam.pitch = 0.16;

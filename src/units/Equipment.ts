@@ -1191,14 +1191,20 @@ export function lumpGeometry(seedN: number): THREE.BufferGeometry {
   return g;
 }
 
+/** meia-altura do arco e recuo das pontas onde a corda se prende (espaço do personagem, humano 1,8 m) */
+const BOW_TIP_Y = 0.6, BOW_TIP_Z = -0.1;
 /**
- * Arco longo: posicionado a cada frame entre as mãos (empunhadura na mão esquerda,
- * corda puxada pela direita). Corda e flecha encaixada são atualizadas conforme a tensão.
+ * Arco de caça (≈ 1,24 m, proporcional a um homem de 1,8 m): lâminas achatadas e afiladas com leve
+ * recurvo nas pontas, empunhadura de couro, pontas de chifre e corda com volume (dois segmentos que
+ * seguem o ponto de encaixe). Posicionado a cada frame entre as mãos (empunhadura na mão esquerda,
+ * corda puxada pela direita); corda e flecha encaixada acompanham a tensão.
  */
 export class BowRig {
   readonly obj = new THREE.Group();
   private limbs: THREE.Mesh;
-  private string: THREE.Line;
+  private grip: THREE.Mesh;
+  private strA: THREE.Mesh;
+  private strB: THREE.Mesh;
   readonly arrow: THREE.Mesh;
   readonly flame: THREE.Mesh;
   /** 0 perto (arco, corda, flecha); 1 médio (sem corda); 2 longe (oculto) */
@@ -1209,46 +1215,84 @@ export class BowRig {
     m.color.setHex(hex);
     this.limbs.material = m;
   }
+  /** corda: dois segmentos das pontas até o ponto de encaixe (z) */
+  private setString(tipY: number, tipZ: number, nockZ: number) {
+    const seg = (m: THREE.Mesh, y0: number) => {
+      _sa.set(0, y0, tipZ);
+      _sb.set(0, 0, nockZ);
+      const d = _sb.clone().sub(_sa);
+      m.position.copy(_sa).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(_up, d.clone().normalize());
+      m.scale.set(1, d.length(), 1);
+    };
+    seg(this.strA, tipY);
+    seg(this.strB, -tipY);
+  }
   /** arco guardado (costas): sem tensão, corda reta, sem flecha */
   rest() {
     this.limbs.scale.set(1, 1, 1);
-    const pos = this.string.geometry.getAttribute('position') as THREE.BufferAttribute;
-    pos.setXYZ(0, 0, 0.8, -0.16);
-    pos.setXYZ(1, 0, 0, -0.16);
-    pos.setXYZ(2, 0, -0.8, -0.16);
-    pos.needsUpdate = true;
+    this.setString(BOW_TIP_Y, BOW_TIP_Z, BOW_TIP_Z);
     this.arrow.visible = false;
-    this.string.visible = this.lod === 0;
+    this.strA.visible = this.strB.visible = this.lod === 0;
     this.obj.visible = this.lod < 2;
   }
   constructor(m: EquipmentMaterials) {
+    // eixo das lâminas: reto na empunhadura, curvando para trás e com recurvo curto nas pontas
+    const Y = BOW_TIP_Y;
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, -0.8, -0.16),
-      new THREE.Vector3(0, -0.45, -0.03),
-      new THREE.Vector3(0, 0, 0.02),
-      new THREE.Vector3(0, 0.45, -0.03),
-      new THREE.Vector3(0, 0.8, -0.16),
+      new THREE.Vector3(0, -Y - 0.025, -0.078),
+      new THREE.Vector3(0, -Y, BOW_TIP_Z),
+      new THREE.Vector3(0, -0.5, -0.095),
+      new THREE.Vector3(0, -0.3, -0.042),
+      new THREE.Vector3(0, -0.1, 0.004),
+      new THREE.Vector3(0, 0, 0.012),
+      new THREE.Vector3(0, 0.1, 0.004),
+      new THREE.Vector3(0, 0.3, -0.042),
+      new THREE.Vector3(0, 0.5, -0.095),
+      new THREE.Vector3(0, Y, BOW_TIP_Z),
+      new THREE.Vector3(0, Y + 0.025, -0.078),
     ]);
-    const tube = new THREE.TubeGeometry(curve, 24, 0.014, 5);
+    const tube = new THREE.TubeGeometry(curve, 48, 1, 8);
+    // seção elíptica: lâmina larga (x) e fina (z), afilando até as pontas; empunhadura mais grossa
     const p = tube.getAttribute('position') as THREE.BufferAttribute;
+    const c = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
-      const y = Math.abs(p.getY(i));
-      const k = y < 0.08 ? 1.6 : 1 - y * 0.45;
-      p.setX(i, p.getX(i) * k);
-      p.setZ(i, p.getZ(i) * (y < 0.08 ? 1 : 1));
+      const ring = Math.floor(i / 9);
+      const u = ring / 48;
+      curve.getPointAt(u, c);
+      const y = Math.abs(c.y);
+      const k = Math.min(1, y / Y);
+      const w = y < 0.075 ? 0.017 : 0.019 * (1 - k * 0.62);
+      const t = y < 0.075 ? 0.016 : 0.012 * (1 - k * 0.45);
+      p.setXYZ(i, c.x + (p.getX(i) - c.x) * w, c.y + (p.getY(i) - c.y) * t, c.z + (p.getZ(i) - c.z) * t);
     }
     tube.computeVertexNormals();
     this.limbs = new THREE.Mesh(tube, m.darkWood);
     this.limbs.castShadow = true;
-    const sg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.8, -0.16), new THREE.Vector3(0, 0, -0.16), new THREE.Vector3(0, -0.8, -0.16)]);
-    this.string = new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xd8d0bc }));
-    const shaft = new THREE.CylinderGeometry(0.006, 0.006, 0.78, 4).rotateX(Math.PI / 2).translate(0, 0, 0.39);
+    // empunhadura de couro enrolado e pontas de chifre
+    const gripG = new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10, 6);
+    const gp = gripG.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < gp.count; i++) {
+      const yy = gp.getY(i), wrap = 1 + 0.06 * Math.abs(Math.sin(yy * 150));
+      gp.setX(i, gp.getX(i) * wrap);
+      gp.setZ(i, gp.getZ(i) * wrap * 0.92 + 0.012);
+    }
+    gripG.computeVertexNormals();
+    const caps = mergeGeometries([1, -1].map((s) => new THREE.ConeGeometry(0.008, 0.045, 6).rotateX(s > 0 ? 0 : Math.PI).translate(0, s * (Y + 0.03), -0.074)))!;
+    this.grip = new THREE.Mesh(mergeGeometries([gripG, caps])!, m.leather);
+    // corda de linho encerado com volume
+    const strG = new THREE.CylinderGeometry(0.0024, 0.0024, 1, 4, 1, true).translate(0, 0, 0);
+    const strM = new THREE.MeshStandardMaterial({ color: 0xcfc6ae, roughness: 0.75 });
+    this.strA = new THREE.Mesh(strG, strM);
+    this.strB = new THREE.Mesh(strG, strM);
+    const shaft = new THREE.CylinderGeometry(0.0045, 0.0045, 0.72, 5).rotateX(Math.PI / 2).translate(0, 0, 0.36);
     this.arrow = new THREE.Mesh(shaft, m.wood);
     const fl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
-    fl.position.set(0, 0, 0.78);
+    fl.position.set(0, 0, 0.72);
     this.flame = fl;
     this.arrow.add(fl);
-    this.obj.add(this.limbs, this.string, this.arrow);
+    this.obj.add(this.limbs, this.grip, this.strA, this.strB, this.arrow);
+    this.rest();
   }
 
   /** gripL/gripR: posições (espaço da raiz do personagem); fwd: frente do personagem. */
@@ -1262,20 +1306,19 @@ export class BowRig {
     const y = new THREE.Vector3().crossVectors(z, x).normalize();
     this.obj.position.copy(gripL);
     this.obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-    const tension = drawing ? Math.min(1, (0.75 - pull) / 0.45 + 0.4) : 0;
-    this.limbs.scale.set(1, 1 - tension * 0.06, 1 + tension * 0.8);
-    const nockZ = drawing ? -pull : -0.16;
-    const pos = this.string.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const tipZ = -0.16 * (1 + tension * 0.8);
-    pos.setXYZ(0, 0, 0.8 * (1 - tension * 0.06), tipZ);
-    pos.setXYZ(1, 0, 0, nockZ);
-    pos.setXYZ(2, 0, -0.8 * (1 - tension * 0.06), tipZ);
-    pos.needsUpdate = true;
+    const tension = drawing ? Math.min(1, (0.72 - pull) / 0.45 + 0.4) : 0;
+    // as lâminas dobram para trás com a tensão (pontas recuam e se aproximam)
+    this.limbs.scale.set(1, 1 - tension * 0.07, 1 + tension * 1.1);
+    const nockZ = drawing ? -pull : BOW_TIP_Z;
+    this.setString(BOW_TIP_Y * (1 - tension * 0.07), BOW_TIP_Z * (1 + tension * 1.1), nockZ);
     this.arrow.visible = nocked && (this.lod === 0 || (fire && this.lod === 1));
     this.arrow.position.set(0, 0, nockZ);
     this.flame.visible = nocked && fire;
-    this.string.visible = this.lod === 0;
+    this.strA.visible = this.strB.visible = this.lod === 0;
+    this.grip.visible = this.lod < 2;
     this.obj.visible = this.lod < 2;
     this.limbs.castShadow = this.lod === 0;
   }
 }
+
+const _sa = new THREE.Vector3(), _sb = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);

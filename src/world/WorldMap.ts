@@ -173,9 +173,35 @@ export class WorldMap {
     return null;
   }
 
-  /** Chão para quem anda: relevo ou tabuleiro de ponte. */
+  /**
+   * Pisos construídos acima do relevo (píer, rampa do porto): retângulos orientados com a altura do
+   * tabuleiro variando linearmente de uma cabeceira à outra. Contam como chão para quem anda.
+   */
+  readonly platforms: Platform[] = [];
+
+  /** Altura do piso construído em (x, z) ou null fora deles. */
+  platformAt(x: number, z: number): number | null {
+    let best: number | null = null;
+    for (const b of this.platforms) {
+      const dx = b.bx - b.ax, dz = b.bz - b.az;
+      const l2 = dx * dx + dz * dz;
+      const t = ((x - b.ax) * dx + (z - b.az) * dz) / l2;
+      if (t < 0 || t > 1) continue;
+      const px = b.ax + dx * t - x, pz = b.az + dz * t - z;
+      if (px * px + pz * pz > b.hw * b.hw) continue;
+      const h = b.ha + (b.hb - b.ha) * t;
+      if (best === null || h > best) best = h;
+    }
+    return best;
+  }
+
+  /** Chão para quem anda: relevo, tabuleiro de ponte ou piso construído (píer). */
   groundAt(x: number, z: number): number {
-    const h = this.height.sample(x, z);
+    let h = this.height.sample(x, z);
+    if (this.platforms.length) {
+      const p = this.platformAt(x, z);
+      if (p !== null && p > h - 0.3) h = Math.max(h, p);
+    }
     if (this.bridges.length === 0) return h;
     const d = this.bridgeAt(x, z);
     return d !== null && d > h - 0.3 ? Math.max(h, d) : h;
@@ -303,6 +329,18 @@ export interface Bridge {
 }
 
 /** Leve arqueamento do tabuleiro (m) na fração t do vão. */
+/** Piso construído (ver `WorldMap.platforms`); `owner` identifica quem o registrou. */
+export interface Platform {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  ha: number;
+  hb: number;
+  hw: number;
+  owner: string;
+}
+
 export function bridgeCamber(b: Bridge, t: number) {
   const L = Math.hypot(b.bx - b.ax, b.bz - b.az);
   return Math.sin(Math.PI * t) * Math.min(0.35, L * 0.012);

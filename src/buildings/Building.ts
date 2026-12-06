@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Target } from '../combat/Targets';
+import type { Platform } from '../world/WorldMap';
 import { BUILDINGS, BuildingId, BuildingSpec } from './BuildingTypes';
 import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH } from './BuildingModels';
 import type { CastleTextures } from './Castle';
@@ -306,6 +307,9 @@ const PILE_KEYS: PileKind[] = ['wood', 'gold', 'iron', 'clay', 'food', 'wool', '
  * mercadorias de exportação (pilhas visíveis: toras, minério, argila, sacos, fardos, caixas),
  * píer com ponto de atracação do cargueiro.
  */
+/** altura do tabuleiro do píer e onde a rampa o encontra (z local), conforme o modelo do porto */
+const PIER_DECK = 0.66, RAMP_TOP_Z = -1.03;
+
 export class Port extends Building implements Store {
   readonly drop: Record<PileKind, DropPoint>;
   readonly gate: THREE.Vector3;
@@ -351,11 +355,34 @@ export class Port extends Building implements Store {
     out.y = this.pos.y;
     return out;
   }
-  /** sobe/desce a rampa entre o pé (terra) e o tabuleiro do píer */
+  /**
+   * Pisos do porto (mundo): a rampa (do pé, em terra, até encontrar o tabuleiro) e o tabuleiro do
+   * píer. Alturas = superfície de cima das tábuas do modelo (`buildingKit` 'port').
+   */
+  platforms(): Platform[] {
+    const P = (lz: number) => this.toWorld(0, 0, lz);
+    const L = this.pierLen, y0 = this.pos.y;
+    const r0 = P(-3.75), r1 = P(RAMP_TOP_Z), q1 = P(L);
+    return [
+      { ax: r0.x, az: r0.z, bx: r1.x, bz: r1.z, ha: y0 + 0.33, hb: y0 + PIER_DECK, hw: 1.65, owner: 'port' },
+      { ax: r1.x, az: r1.z, bx: q1.x, bz: q1.z, ha: y0 + PIER_DECK, hb: y0 + PIER_DECK, hw: 1.6, owner: 'port' },
+    ];
+  }
+  /** sobe/desce a rampa entre o pé (terra) e o tabuleiro do píer, pisando nas tábuas da rampa */
   rampTransfer(u: { transfer: unknown }, up: boolean, clip: string, then: () => void) {
-    const a = up ? () => this.pierFoot(new THREE.Vector3()) : () => this.pierRoot(new THREE.Vector3());
-    const b = up ? () => this.pierRoot(new THREE.Vector3()) : () => this.pierFoot(new THREE.Vector3());
-    u.transfer = { from: a, to: b, t: 0, dur: 3.0, arc: 0, clip, onDone: then };
+    const pts = [
+      () => this.pierFoot(new THREE.Vector3()),
+      () => this.toWorld(0, 0.33, -3.75),
+      () => this.toWorld(0, PIER_DECK, RAMP_TOP_Z),
+      () => this.pierRoot(new THREE.Vector3()),
+    ];
+    if (!up) pts.reverse();
+    const legs = [0.9, 1.7, 0.6];
+    const go = (i: number) => {
+      if (i >= 3) return then();
+      u.transfer = { from: pts[i], to: pts[i + 1], t: 0, dur: legs[up ? i : 2 - i], arc: 0, clip, onDone: () => go(i + 1) };
+    };
+    go(0);
   }
   pierRoot(out = new THREE.Vector3()) {
     return this.point('pierRoot', out);

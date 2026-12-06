@@ -19,6 +19,8 @@ export const ARVEN = {
   },
   /** arco: alcance útil, cone da mira assistida (rad), recuo antes de voltar a andar (fração do intervalo) */
   bow: { range: 62, assist: 0.088, recover: 0.22, jitter: 0.006 },
+  /** velocidade ao andar sobre o convés (m/s, em relação ao navio) */
+  deckWalk: 1.6,
   /** câmera ao mirar com o arco */
   aimCam: { dist: 3.3, side: 0.55, minPitch: -30 },
   /** queda: tempo caído antes de retomar no último ponto seguro */

@@ -132,6 +132,9 @@ export class BuildingSystem {
     this.clearGround(port);
     this.clearTrees(port, 3);
     this.blockNav(port, 1);
+    // píer e rampa contam como chão para quem anda (herói, carregadores)
+    for (let i = this.world.platforms.length - 1; i >= 0; i--) if (this.world.platforms[i].owner === 'port') this.world.platforms.splice(i, 1);
+    this.world.platforms.push(...port.platforms());
     this.buildings.push(port);
     this.group.add(port.group);
     this.port = port;

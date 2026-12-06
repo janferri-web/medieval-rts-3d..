@@ -53,6 +53,8 @@ export const HERO = {
   ultimate: { energy: 60, cooldown: 120, prepare: 3, range: 30, radius: 7.5, dmg: 190, falloff: 0.6, stun: 3.2, maxTargets: 14 },
   /** câmera em terceira pessoa */
   camera: { dist: 5.2, height: 1.75, pitch: 14, minPitch: -12, maxPitch: 55, fov: 52, transition: 1.25, sensitivity: 0.0062 },
+  /** primeira pessoa (arco a bordo): campo de visão, sensibilidade relativa, limites de inclinação (graus; negativo = para cima), suavização do olhar */
+  firstPerson: { fov: 62, sensitivity: 0.72, minPitch: -40, maxPitch: 45, blend: 6, eyeSmooth: 14, near: 0.05 },
   /** IA no modo estratégico */
   ai: { aggro: 26, guardRadius: 38, patrol: 22, follow: 4.5, bladeHp: 0.85, dashMin: 6, dashMax: 11, retreatHp: 0.18 },
   /** Pergaminho do Raio (Universidade): bônus na recuperação da energia de Kael */

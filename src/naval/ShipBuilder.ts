@@ -104,6 +104,8 @@ export interface ShipModel {
   boatSpot: THREE.Vector3 | null;
   deckY: (z: number) => number;
   halfBeamAt: (z: number, y: number) => number;
+  /** piso andável do convés principal em (x, z) local: altura ou null (amurada, mastros, castelos, carga) */
+  deckWalk: (x: number, z: number) => number | null;
   spec: ShipSpec;
 }
 
@@ -752,6 +754,8 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
   // mastros, cabrestante, barris, escotilha, cordame): cada posto fica onde um homem em pé (2,2 m na
   // escala do jogo, braços, escudo, arco) cabe sem atravessar nada.
   const obst = new DeckObstacles([W, D, I, R]);
+  const walkMemo = new Map<number, number>();
+  let walkZ0 = 0, walkZ1 = 0;
   const slots: DeckSlot[] = [];
   const nTroop = spec.capacity;
   const aftEnd = spec.aftcastle.len / L, foreStart = spec.forecastle ? 1 - spec.forecastle.len / L : 0.97;
@@ -778,6 +782,8 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
       }
     };
     for (const m of [0.75, 0.6, 0.48, 0.36, 0]) pick(nTroop, m);
+    walkZ0 = Math.min(z0, z1);
+    walkZ1 = Math.max(z0, z1);
     // da popa para a proa (ordem estável para quem distribui as tropas)
     slots.sort((p, q) => p.pos.z - q.pos.z || p.pos.x - q.pos.x);
   }
@@ -884,6 +890,9 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
   const flags = new THREE.Mesh(mergeGeometries(F)!, createFlagMaterial(f));
   detail.add(flags);
   group.add(detail);
+  // velas, bandeiras e cordame não detêm flechas (lona/cabos finos); casco, mastros e castelos sim
+  detail.userData.noBlock = true;
+  sails.userData.noBlock = true;
   return {
     group,
     detail,
@@ -897,6 +906,16 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
     boatSpot,
     deckY: (z) => H.deck(H.t(z)),
     halfBeamAt: (z, y) => H.halfBeamAtY(H.t(z), y),
+    deckWalk: (x, z) => {
+      if (z < walkZ0 || z > walkZ1) return null;
+      const t = H.t(z), y = H.deck(t);
+      if (Math.abs(x) > H.halfBeamAtY(t, y + 1.0) - 0.42) return null;
+      // folga medida contra a geometria real (memo em grade de 0,2 m; o corpo tem ~0,3 m de raio)
+      const k = Math.round(x * 5) * 10007 + Math.round(z * 5);
+      let c = walkMemo.get(k);
+      if (c === undefined) walkMemo.set(k, (c = obst.clearance(Math.round(x * 5) / 5, y, Math.round(z * 5) / 5)));
+      return c >= 0.32 ? y : null;
+    },
     spec,
   };
 }

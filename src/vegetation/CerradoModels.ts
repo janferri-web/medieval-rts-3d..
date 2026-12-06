@@ -169,20 +169,42 @@ export function buriti(seed: number, lod: number): CerradoTreeGeometry {
 }
 
 export type TwistedKind = 'green' | 'purple' | 'pink';
+/** Espécies com silhueta própria (a folhagem verde varia por espécie). */
+export type CerradoSpecies = 'tortuosa' | 'pauterra' | 'pequi' | 'lixeira' | 'barbatimao';
+interface SpeciesForm {
+  H: [number, number]; tilt: [number, number]; trunk: [number, number]; R: [number, number];
+  nMain: [number, number]; el: [number, number]; limb: number; wiggle: number; subs: [number, number];
+  tuft: [number, number]; flat: number; cards: number; cell?: number; tint: [number, number, number]; bark: [number, number, number];
+}
+/**
+ * Silhuetas: pau-terra (tronco torto e alto, casca suberosa clara, copa aberta e irregular de folhas
+ * grandes), pequi (tronco curto e grosso, copa larga, arredondada e densa, verde-escura), lixeira
+ * (galhos baixos muito tortos e espalhados, folhas ásperas ralas, cinza-esverdeadas), barbatimão
+ * (arvoreta fina, poucos galhos, copa achatada em guarda-chuva de folhagem miúda).
+ */
+const SPECIES: Record<CerradoSpecies, SpeciesForm> = {
+  tortuosa: { H: [3.2, 5.6], tilt: [0.15, 0.45], trunk: [1.0, 1.9], R: [0.13, 0.2], nMain: [2, 4], el: [0.35, 0.9], limb: 1, wiggle: 0.3, subs: [1, 3], tuft: [1.3, 2.0], flat: 1, cards: 4, tint: [1, 1, 1], bark: [0.64, 0.58, 0.52] },
+  pauterra: { H: [4.5, 7.0], tilt: [0.2, 0.5], trunk: [1.6, 2.6], R: [0.15, 0.22], nMain: [3, 4], el: [0.55, 1.05], limb: 0.9, wiggle: 0.42, subs: [1, 2], tuft: [1.2, 1.9], flat: 0.9, cards: 3, tint: [1.08, 1.06, 0.82], bark: [0.74, 0.69, 0.6] },
+  pequi: { H: [6.0, 8.5], tilt: [0.04, 0.14], trunk: [0.9, 1.4], R: [0.22, 0.3], nMain: [4, 5], el: [0.38, 0.75], limb: 1.15, wiggle: 0.17, subs: [2, 3], tuft: [1.9, 2.6], flat: 0.85, cards: 5, tint: [0.72, 0.84, 0.7], bark: [0.52, 0.47, 0.42] },
+  lixeira: { H: [3.0, 4.8], tilt: [0.45, 0.75], trunk: [0.5, 0.9], R: [0.12, 0.17], nMain: [3, 5], el: [0.08, 0.4], limb: 1.2, wiggle: 0.48, subs: [1, 2], tuft: [0.9, 1.3], flat: 0.8, cards: 3, tint: [0.92, 0.95, 0.86], bark: [0.6, 0.55, 0.5] },
+  barbatimao: { H: [2.6, 4.2], tilt: [0.08, 0.28], trunk: [1.5, 2.3], R: [0.08, 0.12], nMain: [2, 3], el: [0.15, 0.4], limb: 0.85, wiggle: 0.28, subs: [1, 2], tuft: [1.4, 1.9], flat: 0.45, cards: 4, cell: CCELL.shrubLeaves, tint: [0.9, 0.98, 0.84], bark: [0.48, 0.42, 0.38] },
+};
 
 /**
  * Árvore tortuosa do cerrado (pequi, pau-terra, lobeira; quaresmeira roxa; pau-santo claro):
  * tronco baixo inclinado e sinuoso, casca grossa e suberosa, ramos abertos e retorcidos,
  * copa irregular em tufos nas pontas dos ramos. Altura 3–6 m, copa mais larga que alta.
  */
-export function twistedTree(seed: number, lod: number, kind: TwistedKind): CerradoTreeGeometry {
+export function twistedTree(seed: number, lod: number, kind: TwistedKind, species: CerradoSpecies = 'tortuosa'): CerradoTreeGeometry {
   const rng = new RNG(seed);
   const bark = new GeometryBuilder();
   const fol = new GeometryBuilder();
-  const cell = kind === 'green' ? CCELL.broadleaf : kind === 'purple' ? CCELL.purpleFlower : CCELL.pinkFlower;
-  const barkTint: [number, number, number] = kind === 'pink' ? [0.78, 0.74, 0.68] : [0.64, 0.58, 0.52];
+  const F = SPECIES[species];
+  const cell = kind === 'green' ? (F.cell ?? CCELL.broadleaf) : kind === 'purple' ? CCELL.purpleFlower : CCELL.pinkFlower;
+  const barkTint: [number, number, number] = kind === 'pink' ? [0.78, 0.74, 0.68] : F.bark;
+  const tint = kind === 'green' ? F.tint : ([1, 1, 1] as [number, number, number]);
   const tips: { p: THREE.Vector3; d: THREE.Vector3; s: number }[] = [];
-  const H = rng.range(3.2, 5.6);
+  const H = rng.range(F.H[0], F.H[1]);
   const bendAt = (p: THREE.Vector3) => 0.05 * Math.pow(saturate(p.y / H), 2) * H;
   const sidesFor = (r: number) => (lod === 0 ? (r > 0.1 ? 7 : 5) : lod === 1 ? 4 : 3);
   /** galho sinuoso: direção inicial, comprimento, raio; devolve os pontos */
@@ -216,41 +238,43 @@ export function twistedTree(seed: number, lod: number, kind: TwistedKind): Cerra
     return { pts, end: p.clone(), dir: d.clone() };
   };
   // tronco: inclinado e torto até a primeira bifurcação
-  const tiltA = rng.next() * Math.PI * 2, tilt = rng.range(0.15, 0.45);
+  const tiltA = rng.next() * Math.PI * 2, tilt = rng.range(F.tilt[0], F.tilt[1]);
   const tdir = new THREE.Vector3(Math.cos(tiltA) * Math.sin(tilt), Math.cos(tilt), Math.sin(tiltA) * Math.sin(tilt));
-  const trunkLen = rng.range(1.0, 1.9);
-  const R = rng.range(0.13, 0.2);
-  const trunk = limb(new THREE.Vector3(0, -0.1, 0), tdir, trunkLen, R * 1.25, R * 0.85, 0.25, 0.05);
-  const nMain = rng.int(2, 4);
+  const trunkLen = rng.range(F.trunk[0], F.trunk[1]);
+  const R = rng.range(F.R[0], F.R[1]);
+  const trunk = limb(new THREE.Vector3(0, -0.1, 0), tdir, trunkLen, R * 1.25, R * 0.85, F.wiggle * 0.8, 0.05);
+  const nMain = rng.int(F.nMain[0], F.nMain[1]);
+  const ts = F.tuft[1] / 2.0;
   for (let m = 0; m < nMain; m++) {
     const a = tiltA + (m / nMain) * Math.PI * 2 + rng.gauss() * 0.5;
-    const el = rng.range(0.35, 0.9);
+    const el = rng.range(F.el[0], F.el[1]);
     const d = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
-    const L = rng.range(1.4, 2.6) * (H / 4.4);
-    const br = limb(trunk.end, d, L, R * 0.75, R * 0.35, 0.3, 0.08);
-    const nSub = lod === 0 ? rng.int(1, 3) : lod === 1 ? 1 : 0;
+    const L = rng.range(1.4, 2.6) * (H / 4.4) * F.limb;
+    const br = limb(trunk.end, d, L, R * 0.75, R * 0.35, F.wiggle, F.flat < 0.6 ? 0.02 : 0.08);
+    const nSub = lod === 0 ? rng.int(F.subs[0], F.subs[1]) : lod === 1 ? 1 : 0;
     for (let s = 0; s < nSub; s++) {
       const k = rng.int(Math.floor(br.pts.length * 0.4), br.pts.length - 1);
       const sa = a + rng.gauss() * 1.0;
-      const sd = new THREE.Vector3(Math.cos(sa) * 0.8, rng.range(0.3, 0.9), Math.sin(sa) * 0.8);
-      const sb = limb(br.pts[k], sd, rng.range(0.7, 1.4) * (H / 4.4), R * 0.32, R * 0.14, 0.35, 0.1);
-      tips.push({ p: sb.end, d: sb.dir, s: rng.range(1.1, 1.6) });
+      const sd = new THREE.Vector3(Math.cos(sa) * 0.8, rng.range(0.3, 0.9) * F.flat, Math.sin(sa) * 0.8);
+      const sb = limb(br.pts[k], sd, rng.range(0.7, 1.4) * (H / 4.4) * F.limb, R * 0.32, R * 0.14, F.wiggle * 1.15, 0.1 * F.flat);
+      tips.push({ p: sb.end, d: sb.dir, s: rng.range(1.1, 1.6) * ts });
     }
-    tips.push({ p: br.end, d: br.dir, s: rng.range(1.3, 2.0) });
+    tips.push({ p: br.end, d: br.dir, s: rng.range(F.tuft[0], F.tuft[1]) });
   }
   // copa: tufos nas pontas (cards cruzados com normais esféricas a partir do centro do tufo)
   const center = new THREE.Vector3();
   for (const t of tips) center.add(t.p);
   center.multiplyScalar(1 / tips.length);
   center.y -= 0.3;
-  const cardsPer = lod === 0 ? 4 : lod === 1 ? 2 : 0;
+  const cardsPer = lod === 0 ? F.cards : lod === 1 ? Math.max(2, Math.round(F.cards / 2)) : 0;
   for (const t of tips) {
     const S = t.s * (H / 4.4) * (lod === 1 ? 1.25 : 1);
     for (let c = 0; c < cardsPer; c++) {
       const a = rng.next() * Math.PI;
       const tiltC = rng.range(-0.5, 0.5);
       const side = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      const axis = new THREE.Vector3(-Math.sin(a) * Math.sin(tiltC), Math.cos(tiltC), Math.cos(a) * Math.sin(tiltC)).multiplyScalar(S);
+      // copa achatada (guarda-chuva): cards baixos e largos
+      const axis = new THREE.Vector3(-Math.sin(a) * Math.sin(tiltC), Math.cos(tiltC) * F.flat, Math.cos(a) * Math.sin(tiltC)).multiplyScalar(S);
       const base = t.p.clone().addScaledVector(axis, -0.45).add(new THREE.Vector3(rng.gauss() * 0.15, 0, rng.gauss() * 0.15));
       fol.card({
         base,
@@ -264,7 +288,7 @@ export function twistedTree(seed: number, lod: number, kind: TwistedKind): Cerra
         normal: (p, cn) => p.clone().sub(center).normalize().multiplyScalar(0.7).addScaledVector(cn, 0.3).normalize(),
         color: (p) => {
           const k = (0.6 + 0.45 * saturate((p.y - center.y + 0.6) / 2)) * (0.8 + 0.2 * saturate(p.distanceTo(center) / 2.5));
-          return [k, k, k];
+          return [k * tint[0], k * tint[1], k * tint[2]];
         },
         bend: (p) => bendAt(p) + 0.05 * p.distanceTo(t.p),
         phase: rng.next() * 6.28,
@@ -273,7 +297,7 @@ export function twistedTree(seed: number, lod: number, kind: TwistedKind): Cerra
     // tufo visto de cima (copa lida de longe na câmera estratégica)
     if (lod < 2) {
       const a = rng.next() * Math.PI;
-      const Rt = S * 0.55;
+      const Rt = S * (0.55 + (1 - F.flat) * 0.5);
       for (const half of ['top', 'bottom'] as const) {
         const sg = half === 'top' ? 1 : -1;
         fol.card({
@@ -286,7 +310,7 @@ export function twistedTree(seed: number, lod: number, kind: TwistedKind): Cerra
           rows: 1,
           droop: S * 0.15,
           normal: () => UP.clone(),
-          color: () => [0.95, 0.95, 0.95],
+          color: () => [0.95 * tint[0], 0.95 * tint[1], 0.95 * tint[2]],
           bend: (p) => bendAt(p) + 0.04,
           phase: rng.next() * 6.28,
         });
@@ -300,10 +324,10 @@ export function twistedTree(seed: number, lod: number, kind: TwistedKind): Cerra
     const c = span.getCenter(new THREE.Vector3());
     const sz = span.getSize(new THREE.Vector3());
     const W = Math.max(sz.x, sz.z) + 2.2;
-    const hgt = sz.y + 2.0;
+    const hgt = sz.y + 2.0 * F.flat;
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * Math.PI;
-      fol.card({ base: new THREE.Vector3(c.x, c.y - hgt * 0.45, c.z), axis: new THREE.Vector3(0, hgt, 0), side: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), width: W, cell, rect: cerradoRect(cell), rows: 1, normal: upN(0.5), color: () => [0.85, 0.85, 0.85], bend: () => 0.08 });
+      fol.card({ base: new THREE.Vector3(c.x, c.y - hgt * 0.45, c.z), axis: new THREE.Vector3(0, hgt, 0), side: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), width: W, cell, rect: cerradoRect(cell), rows: 1, normal: upN(0.5), color: () => [0.85 * tint[0], 0.85 * tint[1], 0.85 * tint[2]], bend: () => 0.08 });
     }
   }
   return { bark: bark.build(), foliage: fol.build() };

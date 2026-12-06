@@ -76,6 +76,7 @@ export class Rider extends Soldier {
     if (mkind === 'horseArcher') this.stat.range = M.reach;
     // carga: a cavalaria de choque chega a galope; a ligeira reduz perto do alvo para o corte
     this.runDist = 0;
+    this.useSlots = false;
     // o tranco no cavaleiro é raro (o cavalo recua/empina): a pé, cada golpe interrompe o ataque
     this.hitReact = 0.3;
     this.walkSpeed = 1.6;

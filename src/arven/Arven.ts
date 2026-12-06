@@ -10,6 +10,7 @@ import { ARVEN } from './ArvenConfig';
 import { GEAR, Loadout } from './Gear';
 
 const _v = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _d = new THREE.Vector3();
 
 /** kit sem habilidades: as habilidades especiais de Arven começam bloqueadas */
 export class ArvenKit implements ChampionKit {
@@ -161,6 +162,16 @@ export class Arven extends Champion {
     const from = this.avatar.arrowTip(_v).clone();
     const aim = this.aimAt ? this.aimAt.clone() : new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 30, this.pos.y + 1.2, this.pos.z + Math.cos(this.yaw) * 30);
     const dmg = (this.loadout.get('bow').dmg ?? 26) * Soldier.atkMul(this);
+    // a bordo: a madeira do próprio navio (amurada, mastro, castelo) detém a flecha desde a origem
+    const ship = this.carrier ? this.combat.naval.ships.find((s) => s.root === this.carrier!.obj) : undefined;
+    if (ship) {
+      const hit = shipBlock(ship.root, this.pos, this.avatar.root.scale.y, from, aim);
+      if (hit) {
+        this.combat.naval.stickArrow(hit.p, hit.d, ship);
+        this.calmT = 0;
+        return;
+      }
+    }
     this.combat.naval.launchArrow(from, aim, this, this.faction, dmg, false, ARVEN.bow.jitter, true);
     this.calmT = 0;
     this.onShot?.();
@@ -181,9 +192,35 @@ export class Arven extends Champion {
   }
 
   /** no convés: gira para a mira e segue atirando; o clipe de tiro corre sobre o balanço do barco */
-  protected aboard(_dt: number) {
+  protected aboard(dt: number) {
     this.faceOverride = this.weapon === 'bow' && this.aimYaw !== null ? this.aimYaw : null;
     if (this.mode === 'block') this.toFree();
+    this.deckSpeed = 0;
+    // convés como plataforma móvel: o joystick anda sobre o piso do navio (coordenadas locais, o
+    // balanço e o rumo vêm do navio — o deslocamento dele nunca é somado duas vezes)
+    const cr = this.carrier;
+    if (!cr || !cr.deck || this.transfer || this.mode !== 'free' || this.kit.busy) return;
+    const mag = Math.min(1, Math.hypot(this.input.mx, this.input.mz));
+    if (mag < 0.12) return;
+    cr.obj.getWorldQuaternion(_q).invert();
+    _d.set(this.input.mx, 0, this.input.mz).applyQuaternion(_q);
+    _d.y = 0;
+    _d.normalize();
+    const sp = ARVEN.deckWalk * Math.min(1, 0.4 + mag * 0.6);
+    const L = cr.local;
+    let moved = false;
+    for (const [dx, dz] of [[_d.x, _d.z], [_d.x, 0], [0, _d.z]]) {
+      if (Math.abs(dx) + Math.abs(dz) < 0.2) continue;
+      const nx = L.x + dx * sp * dt, nz = L.z + dz * sp * dt;
+      const y = cr.deck(nx, nz);
+      if (y === null) continue;
+      L.set(nx, y, nz);
+      moved = true;
+      break;
+    }
+    if (!moved) return;
+    this.deckSpeed = sp;
+    cr.yaw = Math.atan2(_d.x, _d.z);
   }
 
   hit(damage: number, from: THREE.Vector3, opts: HitOpts = {}) {
@@ -207,4 +244,28 @@ export class Arven extends Champion {
     this.applyGear();
     this.hp = Math.max(1, Math.min(this.maxHp, d.hp ?? this.maxHp));
   }
+}
+
+const _ray = new THREE.Raycaster(), _o2 = new THREE.Vector3(), _d2 = new THREE.Vector3();
+/**
+ * Primeiro sólido do navio no caminho da flecha: do peito até a ponta da flecha encaixada (a flecha
+ * não pode nascer do outro lado da amurada) e da ponta até 8 m na direção do alvo.
+ */
+function shipBlock(root: THREE.Object3D, pos: THREE.Vector3, s: number, tip: THREE.Vector3, aim: THREE.Vector3) {
+  const solid = (o: THREE.Object3D) => {
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q.userData.noBlock) return false;
+    return (o as THREE.Mesh).isMesh === true;
+  };
+  const test = (a: THREE.Vector3, b: THREE.Vector3, far: number) => {
+    _d2.copy(b).sub(a);
+    const L = Math.min(far, _d2.length());
+    if (L < 1e-3) return null;
+    _d2.normalize();
+    _ray.set(a, _d2);
+    _ray.far = L;
+    for (const h of _ray.intersectObject(root, true)) if (solid(h.object)) return { p: h.point.clone(), d: _d2.clone() };
+    return null;
+  };
+  _o2.set(pos.x, pos.y + 1.35 * s, pos.z);
+  return test(_o2, tip, 2) ?? test(tip, aim, 8);
 }

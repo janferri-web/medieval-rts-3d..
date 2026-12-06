@@ -77,7 +77,7 @@ export class Avatar {
   updateInterval = 0;
   /** setor descarregado (streaming): pose a ~4 Hz, sem pós-processo nem equipamentos; eventos seguem */
   dormant = false;
-  private readonly bone: (n: string) => THREE.Bone;
+  readonly bone: (n: string) => THREE.Bone;
   private lod = -1;
   bow: BowRig | null = null;
   /** materiais compartilhados de equipamentos */

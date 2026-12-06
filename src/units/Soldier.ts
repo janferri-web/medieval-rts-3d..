@@ -10,6 +10,7 @@ import { Diplomacy } from '../combat/Factions';
 import type { CombatSystem } from '../combat/CombatSystem';
 import { BALANCE } from '../config/balance';
 import { IMPORTED } from './CharacterAssets';
+import { ENGAGE } from '../combat/Engagement';
 
 export type SoldierDemo = 'draw' | 'attackH' | 'attackV' | 'thrust' | 'block' | 'combat' | 'hit' | 'retreat' | 'death' | 'rise';
 export type SoldierKind = 'swordsman' | 'spearman' | 'archer';
@@ -31,6 +32,13 @@ const _w = new THREE.Vector3();
  */
 export class Soldier extends Unit {
   private retreatTime = 0;
+  /** usa o cerco organizado (postos/vez); a cavalaria tem tática própria de carga */
+  protected useSlots = true;
+  private engaged = false;
+  private stuckT = 0;
+  private stuckD = 1e9;
+  private kiteT_ = 0;
+  private scanT = 0;
   private stance: string | null = null;
   private stanceTimer = 0;
   ai = false;
@@ -326,12 +334,25 @@ export class Soldier extends Unit {
       return;
     }
     const st = this.stat;
-    if (!this.target || !this.target.alive) {
+    if (this.target && !this.target.alive) this.target = null;
+    // procura de alvo escalonada: cada soldado olha em volta em seu próprio ritmo (não todos no mesmo quadro)
+    if (!this.target && (this.scanT -= dt) <= 0) {
+      this.scanT = 0.25 + (this.id % 7) * 0.03;
       this.ordered = false;
       this.target = this.combat.nearestEnemy(this, this.carrier ? st.aggro * 1.1 : st.aggro);
+      // percepção: quem está atrás de troncos ou de um morro só é notado de perto
+      const nt = this.target;
+      if (nt && nt.targetKind === 'unit' && !this.carrier) {
+        const np = nt.aimPoint(_w);
+        if (Math.hypot(np.x - this.pos.x, np.z - this.pos.z) > 9 && !this.combat.los(_v.set(this.pos.x, this.pos.y + 1.6, this.pos.z), np)) this.target = null;
+      }
       if (!this.target && this.kind === 'archer') this.target = this.combat.nearestEnemyShip(this, st.range! + 6);
     }
     const t = this.target;
+    if (this.engaged && (!t || !this.useSlots)) {
+      this.engaged = false;
+      this.combat.engage.release(this);
+    }
     if (!t) {
       this.faceOverride = null;
       if (this.action?.startsWith('arShoot')) this.action = null;
@@ -352,6 +373,12 @@ export class Soldier extends Unit {
     // a tribo acende a lâmina ao entrar em combate
     if (this.blade?.auto && this.blade.ready && d < 16 && t.targetKind === 'unit' && !this.carrier && this.blade.activate()) return;
     const reach = this.reach();
+    // corpo a corpo organizado: postos em volta do alvo, poucos atacam por vez, os outros cercam
+    if (this.kind !== 'archer' && this.useSlots && !this.carrier && t.targetKind === 'unit') {
+      if (this.engageMelee(dt, t, d, yaw, reach)) return;
+    } else if (this.kind === 'archer' && this.useSlots && !this.carrier && t.targetKind === 'unit') {
+      if (this.archerPosition(dt, t, tp, d)) return;
+    }
     if (d > reach) {
       if (this.carrier) {
         // a bordo: só arqueiros/ataques à distância; quem não alcança espera
@@ -381,10 +408,86 @@ export class Soldier extends Unit {
       if (this.action !== 'arShoot') this.playAction('arShoot', undefined, 0.25);
       return;
     }
+    if (this.action === 'swBlock' || this.action === 'spCombat') this.action = null;
     if (this.cd > 0 || (this.action && !this.action.endsWith('Idle'))) return;
     this.cd = st.cd * (0.85 + Math.random() * 0.4);
     const clip = this.kind === 'spearman' ? 'spThrust' : this.attackSeq++ % 2 ? 'swAttackV' : 'swAttackH';
     this.playAction(clip, () => (this.action = null), 0.2);
+    if (this.engaged) this.combat.engage.swung(this, t);
+  }
+
+  /** guarda de quem espera a vez (escudo erguido / lança em riste), sem andar com o clipe parado */
+  private guard(on: boolean) {
+    const g = this.kind === 'spearman' ? 'spCombat' : 'swBlock';
+    if (on) {
+      if (!this.action) this.playAction(g, undefined, 0.3);
+    } else if (this.action === g) this.action = null;
+  }
+  /** vai até o posto; se não avança por um tempo (tronco, rocha, outro soldado), pede outro posto */
+  private goSlot(dt: number, x: number, z: number, ds: number, run: boolean, t: Target) {
+    this.guard(false);
+    if (!this.moving || this.repath <= 0) {
+      this.repath = 0.5;
+      this.moveTo(x, z, undefined, { clip: `${this.prefix}${run ? 'Run' : 'Walk'}`, speed: run ? this.runSpeed : this.walkSpeed });
+    }
+    if (ds < this.stuckD - 0.3) {
+      this.stuckD = ds;
+      this.stuckT = 0;
+    } else if ((this.stuckT += dt) > ENGAGE.stuck) {
+      this.stuckT = 0;
+      this.stuckD = 1e9;
+      this.repath = 0;
+      this.combat?.engage.nudge(this, t);
+    }
+  }
+  /** decide a aproximação no corpo a corpo; true = já tratou o quadro (não ataca agora) */
+  private engageMelee(dt: number, t: Target, d: number, yaw: number, reach: number): boolean {
+    const hero = 'stamina' in (t as object);
+    const slot = this.combat!.engage.request(this, this.pos, t, reach, hero);
+    this.engaged = true;
+    const ds = Math.hypot(slot.pos.x - this.pos.x, slot.pos.z - this.pos.z);
+    if (slot.role === 'wait') {
+      // cerca o alvo no anel de fora, de frente para ele, guarda alta
+      if (ds > 0.9) this.goSlot(dt, slot.pos.x, slot.pos.z, ds, ds > 8, t);
+      else {
+        if (this.moving) this.stop();
+        this.stuckD = 1e9;
+        this.faceTo(yaw);
+        this.guard(Math.abs(angDiff(yaw, this.yaw)) < 0.6);
+      }
+      return true;
+    }
+    if (d > reach) {
+      this.goSlot(dt, slot.pos.x, slot.pos.z, ds, d > this.runDist, t);
+      return true;
+    }
+    this.stuckD = 1e9;
+    return false;
+  }
+  /** arqueiro: recua de quem chega perto com arma curta e procura linha de tiro livre */
+  private archerPosition(dt: number, _t: Target, tp: THREE.Vector3, d: number): boolean {
+    this.kiteT_ -= dt;
+    const range = this.stat.range ?? 30;
+    if (this.kiteT_ <= 0) {
+      this.kiteT_ = 0.4;
+      const th = this.combat!.nearestEnemy(this, 7) as unknown as (Target & { kind?: string; pos: THREE.Vector3 }) | null;
+      if (th && th.targetKind === 'unit' && th.kind !== 'archer') {
+        if (this.action?.startsWith('arShoot')) this.action = null;
+        const dx = this.pos.x - th.pos.x, dz = this.pos.z - th.pos.z, l = Math.hypot(dx, dz) || 1;
+        const n = this.nav.nearestFree(this.pos.x + (dx / l) * 9, this.pos.z + (dz / l) * 9, 4);
+        if (n) this.moveTo(n.x, n.y, undefined, { clip: 'arRun', speed: this.runSpeed });
+        return true;
+      }
+      if (d <= range && !this.moving && !this.combat!.los(_w.set(this.pos.x, this.pos.y + 1.5, this.pos.z), tp)) {
+        // sem linha de tiro: desloca-se de lado (alternando o lado por soldado)
+        if (this.action?.startsWith('arShoot')) this.action = null;
+        const side = this.id % 2 ? 1 : -1, dx = tp.x - this.pos.x, dz = tp.z - this.pos.z, l = Math.hypot(dx, dz) || 1;
+        const n = this.nav.nearestFree(this.pos.x - (dz / l) * 6 * side + (dx / l) * 2, this.pos.z + (dx / l) * 6 * side + (dz / l) * 2, 4);
+        if (n) this.moveTo(n.x, n.y, undefined, { clip: 'arWalk', speed: this.walkSpeed });
+        return true;
+      }
+    }
+    return this.moving && d <= range;
   }
 
   update(dt: number) {

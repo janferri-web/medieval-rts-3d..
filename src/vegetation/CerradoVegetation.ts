@@ -6,12 +6,13 @@ import { AREIAS, CHAPADA, MAP } from '../world/MapConfig';
 import { RNG, hash2 } from '../utils/random';
 import { Simplex2 } from '../utils/noise';
 import { smoothstep, saturate } from '../utils/math';
+const fract = (v: number) => v - Math.floor(v);
 import { ChunkGrid, InstancedLayer } from '../render/InstancedLayer';
 import { createGroundCoverMaterials, createRockMaterial, patchMaterial } from '../render/Materials';
 import { rockGeometry } from './PlantGeometry';
 import { tussock } from './AndesVegetation';
 import { makeAreiasZones } from '../world/AreiasZones';
-import { CCELL, buriti, canelaDeEma, cerradoBush, cerradoRect, cerradoTuft, twistedTree, type CerradoTreeGeometry, type TwistedKind } from './CerradoModels';
+import { CCELL, buriti, canelaDeEma, cerradoBush, cerradoRect, cerradoTuft, twistedTree, type CerradoSpecies, type CerradoTreeGeometry, type TwistedKind } from './CerradoModels';
 
 /**
  * Vegetação da Chapada (cerrado de altitude ao norte do lago), em cinco formações decididas por
@@ -77,7 +78,7 @@ export function buildCerradoVegetation(
   };
   const buritis = [0, 1, 2].map((v) => treeLayer(`buriti.${v}`, (lod) => buriti(1300 + v * 7, lod)));
   const twisted: Record<TwistedKind, InstancedLayer[]> = {
-    green: [0, 1, 2].map((v) => treeLayer(`tortuosa.${v}`, (lod) => twistedTree(1400 + v * 11, lod, 'green'))),
+    green: [0, 1].map((v) => treeLayer(`tortuosa.${v}`, (lod) => twistedTree(1400 + v * 11, lod, 'green'))),
     purple: [0].map((v) => treeLayer(`quaresmeira.${v}`, (lod) => twistedTree(1460 + v * 11, lod, 'purple'))),
     pink: [treeLayer('pausanto', (lod) => twistedTree(1490, lod, 'pink'))],
   };
@@ -97,6 +98,25 @@ export function buildCerradoVegetation(
     roxo: [treeLayer('ipe.roxo', (lod) => twistedTree(1731, lod, 'pink'), 1, Infinity, ipeMat(0xb0508f))],
     branco: [treeLayer('ipe.branco', (lod) => twistedTree(1747, lod, 'pink'), 1, Infinity, ipeMat(0xe6e2d8))],
   };
+  // espécies com silhueta própria (folhagem verde); a escolha vem de um hash da posição (não consome sorteios)
+  const species: Record<CerradoSpecies, InstancedLayer[]> = {
+    tortuosa: twisted.green,
+    pauterra: [0, 1].map((v) => treeLayer(`pauterra.${v}`, (lod) => twistedTree(1800 + v * 17, lod, 'green', 'pauterra'))),
+    pequi: [treeLayer('pequi', (lod) => twistedTree(1841, lod, 'green', 'pequi'))],
+    lixeira: [treeLayer('lixeira', (lod) => twistedTree(1863, lod, 'green', 'lixeira'))],
+    barbatimao: [treeLayer('barbatimao', (lod) => twistedTree(1887, lod, 'green', 'barbatimao'))],
+  };
+  /** espécie pelo hash da posição, com pesos por formação: [pau-terra, pequi, lixeira, barbatimão, tortuosa] */
+  const pickSp = (x: number, z: number, wts: number[]): CerradoSpecies => {
+    const h = fract(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453);
+    const names: CerradoSpecies[] = ['pauterra', 'pequi', 'lixeira', 'barbatimao', 'tortuosa'];
+    let acc = 0;
+    const tot = wts.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < names.length; i++) if (h * tot < (acc += wts[i])) return names[i];
+    return 'tortuosa';
+  };
+  /** fator de escala por espécie (as alturas-base já são próprias de cada uma) */
+  const spScale: Record<CerradoSpecies, number> = { tortuosa: 1, pauterra: 0.9, pequi: 0.82, lixeira: 1, barbatimao: 1 };
   const canela = [0, 1].map((v) => treeLayer(`canela.${v}`, (lod) => canelaDeEma(1520 + v * 5, lod), 1, 220));
   const bushLayer = (name: string, cell: number, seed: number, size: number) => {
     const l = new InstancedLayer(
@@ -198,7 +218,10 @@ export function buildCerradoVegetation(
           if (!free(px, pz, 1) || slope > 0.9) continue;
           const k = rng.next();
           const kind: TwistedKind = k < 0.15 ? 'purple' : k < 0.23 ? 'pink' : 'green';
-          if (put(twisted[kind], px, pz, rng.range(0.75, 1.2), rng.range(0.9, 1.1), rng.range(0.86, 1.06))) blockers.push({ x: px, z: pz, r: 0.5 });
+          // capões: pequi e pau-terra; encostas rupestres: pau-terra, barbatimão, lixeira; campo sujo: lixeira, barbatimão
+          const sp = kind === 'green' ? pickSp(px, pz, [0.3 * mata + 0.35 * hill + 0.05, 0.45 * mata, 0.2 * hill + 0.35 * (1 - mata), 0.25 * hill + 0.35 * (1 - mata), 0.25]) : 'tortuosa';
+          const L = kind === 'green' ? species[sp] : twisted[kind];
+          if (put(L, px, pz, rng.range(0.75, 1.2) * spScale[sp], rng.range(0.9, 1.1), rng.range(0.86, 1.06))) blockers.push({ x: px, z: pz, r: sp === 'pequi' ? 0.6 : 0.5 });
         } else if (r0 < pTree + pBush) {
           if (!free(px, pz, 0)) continue;
           put(bushes, px, pz, rng.range(0.55, 1.25), rng.range(0.8, 1.15), rng.range(0.84, 1.06), 0.3, 0.1);
@@ -295,7 +318,10 @@ export function buildCerradoVegetation(
               if (put(L, px, pz, rngA.range(1.25, 1.55), rngA.range(1.35, 1.6), rngA.range(0.92, 1.05), 0.03, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.55 });
             } else {
               const kind: TwistedKind = ipe < 0.9 ? 'green' : 'purple';
-              if (put(twisted[kind], px, pz, rngA.range(1.1, 1.55), rngA.range(1.25, 1.6), rngA.range(0.78, 0.98), 0.04, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.55 });
+              // cerradão: pequis e paus-terra altos dominam
+              const sp = kind === 'green' ? pickSp(px, pz, [0.35, 0.35, 0.05, 0.05, 0.2]) : 'tortuosa';
+              const f = sp === 'pequi' ? 0.68 : sp === 'pauterra' ? 0.8 : 1;
+              if (put(kind === 'green' ? species[sp] : twisted[kind], px, pz, rngA.range(1.1, 1.55) * f, rngA.range(1.25, 1.6) * (0.85 + 0.15 * f), rngA.range(0.78, 0.98), 0.04, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.55 });
             }
           } else if (r < 0.42 * k + 0.3 * k) {
             put(bushes, px, pz, rngA.range(0.7, 1.4), rngA.range(0.9, 1.3), rngA.range(0.78, 0.98), 0.3, 0.1, rngA);
@@ -313,7 +339,10 @@ export function buildCerradoVegetation(
         }
         if (r < 0.012 + wood * 0.05) {
           const kind: TwistedKind = rngA.next() < 0.88 ? 'green' : 'pink';
-          if (put(twisted[kind], px, pz, rngA.range(0.55, 0.95), rngA.range(0.8, 1.0), rngA.range(0.86, 1.04), 0.08, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.45 });
+          // campo cerrado: lixeiras e barbatimões baixos, alguns paus-terra
+          const sp = kind === 'green' ? pickSp(px, pz, [0.15, 0.03, 0.35, 0.35, 0.12]) : 'tortuosa';
+          const f = sp === 'lixeira' || sp === 'barbatimao' ? 1.3 : 1;
+          if (put(kind === 'green' ? species[sp] : twisted[kind], px, pz, rngA.range(0.55, 0.95) * f, rngA.range(0.8, 1.0), rngA.range(0.86, 1.04), 0.08, 0.15, rngA)) blockers.push({ x: px, z: pz, r: 0.45 });
         } else if (r < 0.04 + wood * 0.11) {
           put(bushes, px, pz, rngA.range(0.5, 1.1), rngA.range(0.75, 1.05), rngA.range(0.84, 1.04), 0.3, 0.1, rngA);
         }
@@ -533,7 +562,9 @@ export class CerradoCover {
         const goldK = saturate(0.55 + gp * 0.9 + (w.slopeAt(px, pz) - 0.3) * 0.3);
         // touceiras agrupadas (moitas e clareiras de capim baixo), nunca em grade
         const clump = smoothstep(-0.45, 0.35, n.fbm(px / 7 + 13, pz / 7, 2));
-        if (rng.next() > 0.35 + 0.65 * clump) continue;
+        // falhas de solo exposto (1,5–4 m) entre as manchas de capim: laterita/areia aparecem
+        const bare = smoothstep(0.12, 0.42, n.fbm(px / 3.1 + 91, pz / 3.1 - 17, 2)) * (0.6 + 0.4 * smoothstep(0.2, 0.9, w.slopeAt(px, pz) + rup));
+        if (rng.next() > (0.25 + 0.75 * clump) * (1 - 0.9 * bare)) continue;
         const s = rng.range(0.6, 1.1) * (0.85 + 0.3 * smoothstep(-0.3, 0.4, -gp));
         const tone = rng.range(0.88, 1.06);
         if (rng.next() < goldK) place(this.gold[0], px, pz, s, rng.range(0.85, 1.2), [tone, tone, tone * 0.96]);

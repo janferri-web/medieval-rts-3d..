@@ -5,6 +5,9 @@ import type { NavalWorld } from '../naval/NavalWorld';
 import type { Sfx } from '../fx/Sfx';
 import type { Worker } from '../units/Worker';
 import { Diplomacy } from './Factions';
+import { Engagement } from './Engagement';
+import type { NavGrid } from '../game/NavGrid';
+import type { WorldMap } from '../world/WorldMap';
 
 const _v = new THREE.Vector3();
 
@@ -21,6 +24,28 @@ export class CombatSystem {
   /** incursões: guerreiros bárbaros podem mirar trabalhadores do reino */
   raidTarget?: (attacker: Unit, worker: Unit) => boolean;
   private fleeTimer = new Map<number, number>();
+  /** cerco organizado do corpo a corpo (postos, vez de atacar) */
+  readonly engage = new Engagement();
+  /** grade/relevo para linha de visada (injetados pelo jogo) */
+  nav: NavGrid | null = null;
+  world: WorldMap | null = null;
+  /**
+   * Linha de visada/tiro entre dois pontos: troncos e obstáculos da grade de navegação no meio do
+   * caminho e o relevo (morros) bloqueiam. Barato (amostras a cada 1 m).
+   */
+  los(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    const nav = this.nav, w = this.world;
+    if (!nav || !w) return true;
+    const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
+    const n = Math.floor(L);
+    for (let i = 2; i < n - 1; i++) {
+      const k = i / L;
+      const x = a.x + dx * k, z = a.z + dz * k;
+      if (!nav.isFree(x, z) && w.waterDepth(x, z) < 0.3) return false;
+      if (w.heightAt(x, z) > a.y + (b.y - a.y) * k + 1.5) return false;
+    }
+    return true;
+  }
   /** criaturas fora do UnitManager (lobos): alvos e ameaças */
   creatures: () => (Target & { pos: THREE.Vector3 })[] = () => [];
 
@@ -113,8 +138,6 @@ export class CombatSystem {
     }
     return best;
   }
-  /** ponto de fuga a ~36 m, no sentido oposto à ameaça (caminhável, se a grade existir) */
-  nav: { nearestFree(x: number, z: number, r: number): { x: number; y: number } | null } | null = null;
   private awayFrom(p: THREE.Vector3, threat: THREE.Vector3) {
     const dx = p.x - threat.x, dz = p.z - threat.z;
     const l = Math.hypot(dx, dz) || 1;
@@ -131,6 +154,7 @@ export class CombatSystem {
   }
 
   update(dt: number) {
+    this.engage.update(dt);
     // trabalhadores fogem para trás do castelo quando o inimigo se aproxima e retomam depois
     for (const u of this.units()) {
       if (u.kind !== 'worker' || u.dead) continue;
