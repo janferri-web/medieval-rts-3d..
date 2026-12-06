@@ -297,10 +297,15 @@ export class MissionCove implements Mission {
 
   // ================================================================== embarque e desembarque
   /** posto de Arven no convés: o mais à proa entre os da tropa */
+  /** posto de Arven no convés: o mais afastado dos mastros (o arco e o escudo não atravessam a madeira) */
   private arvenSlot(ship: Ship) {
-    let best = 0, bz = -1e9;
+    let best = 0, bs = -1e9;
     ship.model.slots.forEach((sl, i) => {
-      if (sl.kind === 'troop' && sl.pos.z > bz && !ship.aboard.some((a) => a.slot === i)) (bz = sl.pos.z), (best = i);
+      if (sl.kind !== 'troop' || ship.aboard.some((a) => a.slot === i)) return;
+      let clear = Infinity;
+      for (const m of ship.spec.masts) clear = Math.min(clear, Math.hypot(sl.pos.x, sl.pos.z - m.z));
+      const score = Math.min(clear, 2.6) + sl.pos.z * 0.01;
+      if (score > bs) (bs = score), (best = i);
     });
     return best;
   }

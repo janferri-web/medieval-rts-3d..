@@ -670,8 +670,9 @@ export class Champion extends Soldier {
     }
     this.prevSpeed = this.speed;
     if (Math.abs(this.lean.pitch) + Math.abs(this.lean.roll) > 0.004) this.avatar.bendSpine(this.lean.pitch, this.lean.roll);
-    // pés no relevo (só de perto; o mundo é a fonte da altura)
-    if (!this.dead && this.mode !== 'down' && this.avatar.updateInterval === 0) this.avatar.footIK((x, z) => this.world.groundAt(x, z));
+    // pés no relevo (só de perto; o mundo é a fonte da altura). A bordo, no píer ou na prancha o piso é o
+    // convés/tabuado: o relevo ali é o fundo do lago e puxaria a pelve para dentro do navio
+    if (!this.dead && this.mode !== 'down' && !this.carrier && !this.transfer && this.avatar.updateInterval === 0) this.avatar.footIK((x, z) => this.world.groundAt(x, z));
   }
   private prevSpeed = 0;
 

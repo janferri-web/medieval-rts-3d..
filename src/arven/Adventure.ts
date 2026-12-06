@@ -68,6 +68,8 @@ const _o = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _f = new THREE.Vector2();
+const _ray = new THREE.Raycaster();
+const _hits: THREE.Intersection[] = [];
 
 interface AdvSave {
   role: Role;
@@ -330,6 +332,15 @@ export class Adventure {
     const g = this.g, cam = g.heroes.cam;
     const bow = c.weapon === 'bow' && !this.selecting && !c.incapacitated;
     cam.aim = bow;
+    // a bordo: a câmera não entra no casco, nos castelos nem nos mastros
+    const ship = c.carrier ? (c.carrier.obj as THREE.Object3D) : null;
+    if (ship && cam.limit !== this.deckCam) {
+      if (!cam.limit) {
+        this.deckShip = ship;
+        cam.limit = this.deckCam;
+      }
+    } else if (!ship && cam.limit === this.deckCam) cam.limit = null;
+    if (ship) this.deckShip = ship;
     if (bow) {
       cam.forward(_f);
       c.aimYaw = Math.atan2(_f.x, _f.y);
@@ -343,6 +354,32 @@ export class Adventure {
       c.input.block = false;
     }
   }
+
+  private deckShip: THREE.Object3D | null = null;
+  /** encurta a órbita até o primeiro sólido do navio entre o olhar e a câmera (velas e cordame não contam) */
+  private deckCam = (pos: THREE.Vector3, look: THREE.Vector3) => {
+    const s = this.deckShip;
+    if (!s) return;
+    const d = _p.copy(pos).sub(look);
+    const len = d.length();
+    if (len < 0.3) return;
+    d.divideScalar(len);
+    _ray.set(look, d);
+    _ray.far = len + 0.3;
+    _hits.length = 0;
+    _ray.intersectObject(s, true, _hits);
+    for (const h of _hits) {
+      const m = h.object as THREE.Mesh;
+      if (!m.isMesh || !m.visible) continue;
+      const g = m.geometry as THREE.BufferGeometry;
+      if (g.getAttribute('aSail') || g.getAttribute('aFlag')) continue;
+      const mat = m.material as THREE.Material;
+      if (mat.transparent) continue;
+      const k = Math.max(0.9, h.distance - 0.3);
+      if (k < len) pos.copy(look).addScaledVector(d, k);
+      return;
+    }
+  };
 
   private aimOut = new THREE.Vector3();
   /** ponto de mira: inimigo perto da linha de visada (ajuda discreta), senão o terreno sob a mira */
