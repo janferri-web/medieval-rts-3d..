@@ -24,6 +24,19 @@ export interface Gunport {
   side: 1 | -1; // +1 bombordo (+X), -1 estibordo
   row: 0 | 1;
 }
+/**
+ * Escada entre pisos (local): `foot` no piso de baixo diante do 1º degrau, `top` sobre o último degrau,
+ * `land` já no piso de cima, além da antepara. `lower`/`upper` = alturas dos dois pisos.
+ */
+export interface Stair {
+  foot: THREE.Vector3;
+  top: THREE.Vector3;
+  land: THREE.Vector3;
+  /** passagem no piso de baixo antes do pé (escadas atravessadas: contorna a própria escada) */
+  via?: THREE.Vector3;
+  lower: number;
+  upper: number;
+}
 export interface DeckSlot {
   pos: THREE.Vector3;
   kind: 'troop' | 'archer';
@@ -96,6 +109,8 @@ export interface ShipModel {
   hullMat: THREE.MeshStandardMaterial;
   gunports: Gunport[];
   slots: DeckSlot[];
+  /** escadas para os castelos (de popa e de proa), por nível */
+  stairs: Stair[];
   /** pontos de embarque (bordo baixo, meia-nau) por lado */
   boarding: { side: 1 | -1; pos: THREE.Vector3 }[];
   /** pontos de incêndio/fumaça (local) */
@@ -527,6 +542,7 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
     return g;
   };
   const deckCol = new THREE.Color(0.86, 0.76, 0.6);
+  const stairs: Stair[] = [];
   W.add(deckStrip((t) => H.deck(t), 0.005, 0.985), undefined, deckCol);
   // conveses dos castelos
   const aftT = spec.aftcastle.len / L;
@@ -540,6 +556,10 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
     W.add(metricBox(w, 2.0, 0.12), M(0, H.deck(tEnd) + (l - 1) * 2.05 + 1.0, zf), hullColors.upper.clone().lerp(faction, 0.15));
     D.add(new THREE.PlaneGeometry(0.85, 1.6), M(0, H.deck(tEnd) + (l - 1) * 2.05 + 0.8, zf + 0.07));
     for (const s of [1, -1]) D.add(new THREE.PlaneGeometry(0.5, 0.45), M(s * w * 0.3, H.deck(tEnd) + (l - 1) * 2.05 + 1.35, zf + 0.07));
+    // escada deste nível: ao longo do navio no 1º; atravessada (desviando de mastro) nos de cima
+    const zPrev = l > 1 ? H.z(aftT * (1 - (l - 2) * 0.22)) : 0, zs = Math.min(zf + 0.75, (zf + zPrev) / 2 - 0.05);
+    const sdir = l > 1 && spec.masts.some((m) => Math.abs(m.z - zs) < 1.1) ? -1 : 1, x0 = sdir > 0 ? -0.55 : 1.9;
+    const topX = l === 1 ? w * 0.3 : x0 + sdir * 1.1;
     // balaustrada no topo do nível mais alto
     if (l === spec.aftcastle.levels) {
       const yr = y(tEnd * 0.5) + 0.9;
@@ -547,10 +567,30 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
         const t = (i / 8) * tEnd;
         for (const s of [1, -1]) W.add(metricBox(0.08, 0.9, 0.08), M(s * (H.halfBeamAtY(t, yr) - 0.06), y(t) + 0.45, H.z(t)), hullColors.upper);
       }
-      W.add(metricBox(w, 0.08, 0.1), M(0, y(tEnd) + 0.9, zf + 0.05), hullColors.wale);
+      // corrimão frontal com vão onde a escada chega (sem barra atravessando o caminho)
+      const gx = topX, g0 = gx - 0.8, g1 = Math.min(w / 2 - 0.1, gx + 0.8);
+      for (const [a, b] of [[-w / 2, g0], [g1, w / 2]]) if (b - a > 0.05) W.add(metricBox(b - a, 0.08, 0.1), M((a + b) / 2, y(tEnd) + 0.9, zf + 0.05), hullColors.wale);
+      for (const x of [g0, g1]) W.add(metricBox(0.08, 0.9, 0.08), M(x, y(tEnd) + 0.45, zf + 0.05), hullColors.upper);
     }
-    // escada entre níveis
-    for (let k = 0; k < 6; k++) W.add(metricBox(0.9, 0.06, 0.28), M(w * 0.3, H.deck(tEnd) + (l - 1) * 2.05 + 0.3 + k * 0.33, zf + 0.35 + k * 0.22 * -1 + 1.3), deckCol);
+    // escadas: do convés ao 1º nível, ao longo do navio (boreste); dos níveis de cima, atravessada
+    // junto à antepara, sobre a faixa descoberta do nível de baixo (sem invadir a escada de baixo)
+    const sb = H.deck(tEnd) + (l - 1) * 2.05, rise = 2.05 / 6;
+    if (l === 1) {
+      for (let k = 0; k < 6; k++) W.add(metricBox(0.9, 0.06, 0.28), M(w * 0.3, sb + 0.3 + k * 0.33, zf + 0.35 + k * 0.22 * -1 + 1.3), deckCol);
+      stairs.push({ foot: new THREE.Vector3(w * 0.3, sb, zf + 2.15), top: new THREE.Vector3(w * 0.3, sb + 1.98, zf + 0.55), land: new THREE.Vector3(w * 0.3, sb + 2.05, zf - 0.45), lower: sb, upper: sb + 2.05 });
+    } else {
+      for (let k = 0; k < 6; k++) W.add(metricBox(0.28, 0.06, 0.8), M(x0 + sdir * k * 0.22, sb + rise * (k + 1) - 0.03, zs), deckCol);
+      const rl = Math.hypot(1.32, 2.05), ra = Math.atan2(2.05, 1.32);
+      for (const dz of [-0.42, 0.42]) W.add(metricBox(rl, 0.16, 0.06), M(x0 + sdir * 0.55, sb + 1.0, zs + dz, 0, 0, sdir * ra), deckCol);
+      stairs.push({
+        foot: new THREE.Vector3(x0 - sdir * 0.5, sb, zs),
+        top: new THREE.Vector3(topX, sb + 2.05 - 0.07, zs),
+        land: new THREE.Vector3(topX, sb + 2.05, zf - 0.45),
+        via: new THREE.Vector3(x0 - sdir * 0.5, sb, (zs + 0.45 + zPrev) / 2),
+        lower: sb,
+        upper: sb + 2.05,
+      });
+    }
   }
   if (spec.forecastle) {
     const fc = spec.forecastle;
@@ -562,6 +602,17 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
       const w = H.halfBeamAtY(tStart, H.deck(tStart) + l * 1.9 - 1) * 2;
       W.add(metricBox(w, 1.85, 0.12), M(0, H.deck(tStart) + (l - 1) * 1.9 + 0.93, zb), hullColors.upper.clone().lerp(faction, 0.15));
       D.add(new THREE.PlaneGeometry(0.8, 1.5), M(0, H.deck(tStart) + (l - 1) * 1.9 + 0.75, zb - 0.07, 0, Math.PI, 0));
+    }
+    // escada de acesso (bombordo), do convés direto ao nível mais alto (o de baixo é coberto pelo de
+    // cima); os degraus de cima passam por sobre a faixa do nível inferior, sem tocar a antepara
+    {
+      const tTop = t0 + (fc.levels - 1) * 0.02, zb = H.z(tTop), sb = H.deck(t0), R = fc.levels * 1.9;
+      const n = 6 * fc.levels, rise = R / n, x = -H.halfBeamAtY(tTop, H.deck(tTop) + R - 1) * 0.6;
+      const zTop = zb - 0.55, run = 0.22 * (n - 1);
+      for (let k = 0; k < n; k++) W.add(metricBox(0.9, 0.06, 0.28), M(x, sb + rise * (k + 1) - 0.03, zTop - run + k * 0.22), deckCol);
+      const rl = Math.hypot(run + 0.28, R), ra = Math.atan2(R, run + 0.28);
+      for (const sx of [-0.47, 0.47]) W.add(metricBox(0.06, 0.16, rl), M(x + sx, sb + R / 2, zTop - run / 2, -ra), deckCol);
+      stairs.push({ foot: new THREE.Vector3(x, sb, zTop - run - 0.6), top: new THREE.Vector3(x, sb + R - 0.03, zTop), land: new THREE.Vector3(x, sb + R, zb + 0.45), lower: sb, upper: sb + R });
     }
     // castelo de proa saliente (naus): plataforma triangular além da roda de proa
     if (fc.overhang > 0.5) {
@@ -917,6 +968,7 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
     hullMat,
     gunports,
     slots,
+    stairs,
     boarding,
     firePoints,
     boatSpot,

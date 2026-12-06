@@ -134,7 +134,7 @@ export class MissionWolf implements Mission {
     this.pen?.dispose();
     this.tracks?.dispose();
     this.tracks = null;
-    this.pen = new Prop(this.a.propTex, penKit(6.5, broken), this.penAt.x, this.penAt.y, this.penAt.z, 0, 1.6);
+    this.pen = new Prop(this.a.propTex, penKit(6.5, broken), this.penAt.x, this.penAt.y, this.penAt.z, 0, 1.6, g.nav);
     g.scene.add(this.pen.group);
     this.gap.copy(this.pen.world(-8.2, 0, 0));
     if (!broken) return;

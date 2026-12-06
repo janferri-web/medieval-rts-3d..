@@ -52,7 +52,7 @@ export class Building implements Target {
   private scaffold: THREE.Group | null = null;
   private sitePile: THREE.InstancedMesh | null = null;
   private collapseT = -1;
-  readonly local: { blocks: [number, number, number, number][]; points: Record<string, THREE.Vector3>; smoke: THREE.Vector3[] };
+  readonly local: { blocks: [number, number, number, number, number?][]; points: Record<string, THREE.Vector3>; smoke: THREE.Vector3[] };
 
   constructor(
     id: BuildingId,
@@ -369,7 +369,8 @@ export class Port extends Building implements Store {
 
   dropFor(r: ResourceType): DropPoint {
     const k: PileKind = r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : r === 'aeralite' ? 'gold' : (r as PileKind);
-    return this.drop[k];
+    // recurso sem pilha própria no Porto: entrega no estrado de mantimentos (nunca sem destino)
+    return this.drop[k] ?? this.drop.food;
   }
   addStock() {
     /* as pilhas seguem o estoque real (refreshPiles) */

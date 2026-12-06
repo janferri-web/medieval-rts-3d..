@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Adventure } from './Adventure';
 import { ARVEN } from './ArvenConfig';
-import { BannerCloth, Prop, campfireKit, depotKit, dockKit, poleKit, shelterKit, suppliesKit, tentKit } from './QuestModels';
+import { BannerCloth, DOCK_RAMP, Prop, campfireKit, depotKit, dockKit, poleKit, shelterKit, suppliesKit, tentKit } from './QuestModels';
 import type { Soldier } from '../units/Soldier';
 import type { Worker } from '../units/Worker';
 import type { Ship } from '../naval/Ship';
@@ -10,6 +10,7 @@ import { SHIP_SPECS } from '../naval/ShipTypes';
 import { MAP } from '../world/MapConfig';
 import { BALANCE } from '../config/balance';
 
+const DOCK_LEN = 13, DOCK_Y = 0.7;
 export type ColonyStage = 'none' | 'banner' | 'garrison' | 'voyage' | 'unload' | 'depot' | 'shelters' | 'dock' | 'done';
 const ORDER: ColonyStage[] = ['none', 'banner', 'garrison', 'voyage', 'unload', 'depot', 'shelters', 'dock', 'done'];
 const LINES: Record<ColonyStage, string> = {
@@ -161,9 +162,28 @@ export class Colony {
   private ensureDock(k: number) {
     if (!this.dock) {
       const p = this.dockPos();
-      this.dock = this.prop(dockKit(13, 0.7, 3.2), p.x, p.z, p.yaw, 1.8, MAP.waterLevel);
+      this.dock = this.prop(dockKit(DOCK_LEN, DOCK_Y, 3.2), p.x, p.z, p.yaw, 1.8, MAP.waterLevel);
     }
     this.dock.reveal(k);
+    if (k >= 1 && !this.dockFloor) this.dockAsFloor(this.dock);
+  }
+  private dockFloor = false;
+  /** doca pronta = piso de verdade: sobe-se pela rampa, anda-se no tabuleiro, ninguém passa por baixo */
+  private dockAsFloor(d: Prop) {
+    this.dockFloor = true;
+    const w = this.g.world, top = d.y + DOCK_Y + 0.035;
+    const foot = d.world(0, 0, -DOCK_RAMP), edge = d.world(0, 0, 0.1), end = d.world(0, 0, DOCK_LEN - 0.1);
+    const holes: [number, number, number][] = [[0.7, DOCK_LEN - 1.4, 0.55], [-0.7, 2.2, 0.6]].map(([x, z, r]) => {
+      const p = d.world(x, 0, z);
+      return [p.x, p.z, r];
+    });
+    w.platforms.push(
+      // rampa igual ao modelo (onde a margem é mais alta, o próprio terreno vale: `groundAt` usa o maior)
+      { ax: foot.x, az: foot.z, bx: edge.x, bz: edge.z, ha: d.y, hb: top, hw: 0.55, owner: 'colonyDock' },
+      { ax: edge.x, az: edge.z, bx: end.x, bz: end.z, ha: top, hb: top, hw: 1.0, owner: 'colonyDock', holes },
+    );
+    const c = d.world(0, 0, DOCK_LEN / 2);
+    this.g.nav.orect(c.x, c.z, 1.4, DOCK_LEN / 2, d.yaw, 1);
   }
 
   // ================================================================== gente

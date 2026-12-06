@@ -4,7 +4,7 @@ import { ARVEN } from './ArvenConfig';
 import { Prop, campfireKit, chestKit, palisadeKit, tentKit } from './QuestModels';
 import type { Soldier, SoldierKind } from '../units/Soldier';
 import type { Ship } from '../naval/Ship';
-import { LandingOp, railHop, deckRoute, walkDeck } from '../naval/Transport';
+import { LandingOp, railHop, shipWalk } from '../naval/Transport';
 import { SHIP_SPECS } from '../naval/ShipTypes';
 import type { Target } from '../combat/Targets';
 import { BALANCE } from '../config/balance';
@@ -355,7 +355,7 @@ export class MissionCove implements Mission {
           const h = Math.max(0.4, ladTopY - pierLocalY());
           c.transfer = { from: ladderLow, to: ladderTop, t: 0, dur: h / 0.65, arc: 0, clip: climbClip, face: faceHull, onDone: () =>
             railHop(c, ship, ladderTop, insideLad, () =>
-              walkDeck(c, ship, lad.pos, deckRoute(ship, lad.pos, slot.pos), 1.3, () => {
+              shipWalk(c, ship, lad.pos, slot.pos, 1.3, () => {
                 c.carrier = { obj: ship.root, local: slot.pos.clone(), yaw: 0, deck: (x, z) => ship.model.deckWalk(x, z) };
                 this.depart();
               }),
@@ -412,7 +412,7 @@ export class MissionCove implements Mission {
     };
     // pelo convés até o ponto de embarque, contornando mastros e escotilhas
     const bl = ship.root.worldToLocal(op.boardPoint());
-    walkDeck(c, ship, local, deckRoute(ship, local, bl), 1.4, () =>
+    shipWalk(c, ship, local, bl, 1.4, () =>
       railHop(c, ship, () => op.boardPoint(), () => plank.start(new THREE.Vector3()), () =>
         leg(() => plank.start(new THREE.Vector3()), () => end, 1.2, () =>
           leg(() => end, () => beach, 1.7, done),

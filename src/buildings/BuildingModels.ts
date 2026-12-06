@@ -97,8 +97,8 @@ export class Kit {
     roof: new GeoBucket(T.roof), tile: new GeoBucket(T.roof), thatch: new GeoBucket(T.wood), dark: new GeoBucket(1), iron: new GeoBucket(1), cloth: new GeoBucket(1), straw: new GeoBucket(1),
     paint: new GeoBucket(T.wood), glow: new GeoBucket(1),
   };
-  /** retângulos ocupados (local): [cx, cz, hw, hd] */
-  readonly blocks: [number, number, number, number][] = [];
+  /** retângulos ocupados (local): [cx, cz, hw, hd, rotação local opcional] */
+  readonly blocks: [number, number, number, number, number?][] = [];
   /** pontos locais de interesse */
   readonly points: Record<string, THREE.Vector3> = {};
   /** pontos de fogo/fumaça (forja, chaminés) */

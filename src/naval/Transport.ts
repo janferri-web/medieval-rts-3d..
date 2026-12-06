@@ -5,6 +5,7 @@ import type { NavalWorld } from './NavalWorld';
 import type { Unit } from '../units/Unit';
 import type { Soldier } from '../units/Soldier';
 import { HullShape } from './ShipBuilder';
+import type { ShipModel, Stair } from './ShipBuilder';
 import type { ShipSpec } from './ShipTypes';
 import { BALANCE } from '../config/balance';
 import { damp } from '../utils/math';
@@ -365,7 +366,7 @@ export class LandingOp {
       u.carrier = null;
       const fromLocal = from.clone().applyMatrix4(s.root.matrixWorld.clone().invert());
       // anda pelo convés até a saída, contornando mastros, escotilhas e canhões
-      walkDeck(u, s, fromLocal, deckRoute(s, fromLocal, boardLocal), 1.3, () => {
+      shipWalk(u, s, fromLocal, boardLocal, 1.3, () => {
           this.busy = false; // o próximo já pode começar a andar
           // passa por cima da amurada até a cabeça da prancha e desce por ela
           const plank = this.plank!;
@@ -416,7 +417,7 @@ export class LandingOp {
         return Math.atan2(b.x - a.x, b.z - a.z);
       };
       const climb = u.avatar.clip('klClimb') ? 'klClimb' : walkClip(u);
-      walkDeck(u, s, fromLocal, deckRoute(s, fromLocal, boardLocal), 1.3, () => {
+      shipWalk(u, s, fromLocal, boardLocal, 1.3, () => {
         this.busy = false;
         railHop(u, s, boardW, ladTop, () => {
           u.transfer = {
@@ -574,22 +575,14 @@ export function embarkViaPlank(u: Unit, ship: Ship, plank: Gangplank, slot: numb
         const local = ship.model.slots[slot].pos;
         const b = ship.model.boarding.find((p) => p.side === plank.side)!.pos;
         const board = () => ship.toWorld(b, new THREE.Vector3());
-        // salta a amurada para dentro e anda pelo convés até o posto
-        railHop(u, ship, () => plank.start(new THREE.Vector3()), board, () => {
-          u.transfer = {
-            from: board,
-            to: () => ship.toWorld(local, new THREE.Vector3()),
-            t: 0,
-            dur: Math.max(0.8, b.distanceTo(local) / 1.2),
-            arc: 0,
-            clip: walkClip(u),
-            onDone: () => {
-              u.carrier = { obj: ship.root, local: local.clone(), yaw: ship.model.slots[slot].yaw };
-              ship.aboard.push({ unit: u, slot });
-              then?.();
-            },
-          };
-        });
+        // salta a amurada para dentro e anda pelo convés (e escadas dos castelos) até o posto
+        railHop(u, ship, () => plank.start(new THREE.Vector3()), board, () =>
+          shipWalk(u, ship, b, local, 1.2, () => {
+            u.carrier = { obj: ship.root, local: local.clone(), yaw: ship.model.slots[slot].yaw };
+            ship.aboard.push({ unit: u, slot });
+            then?.();
+          }),
+        );
       },
     };
   }, { clip: walkClip(u), speed: BALANCE.walkSpeed });
@@ -700,6 +693,85 @@ export function deckRoute(ship: Ship, a: THREE.Vector3, b: THREE.Vector3): THREE
   }
   out.push(b.clone());
   return out;
+}
+
+/**
+ * Encaixe da linha de subida nos degraus: recuo (m, para longe da escada) e folga vertical do
+ * corpo; `walk` usa o clipe de andar (pés sob o corpo) em vez da escalada.
+ */
+export const STAIR_FIT = { back: 0.25, up: 0, walk: false };
+
+/** escadas a subir, do convés principal até o piso do ponto `p` (local); vazio no convés principal */
+function stairChain(m: ShipModel, p: THREE.Vector3): Stair[] {
+  if (p.y - m.deckY(p.z) < 0.8) return [];
+  // castelo de popa (escadas sobem para −z) ou de proa (sobem para +z): o do lado em que o ponto está
+  const aft = m.stairs.filter((s) => s.land.z < s.foot.z), fore = m.stairs.filter((s) => s.land.z > s.foot.z);
+  const grp = aft.length && p.z < (aft[0]?.foot.z ?? -1e9) ? aft : fore.length && p.z > (fore[0]?.foot.z ?? 1e9) ? fore : aft.length ? aft : fore;
+  return grp.filter((s) => s.upper <= p.y + 0.4).sort((a, b) => a.lower - b.lower);
+}
+
+/**
+ * Anda a bordo de `from` a `to` (locais), por qualquer piso: rota do convés principal desviando dos
+ * obstáculos (`deckRoute`) e escadas dos castelos degrau a degrau (sobe/desce de frente para a escada),
+ * nunca uma reta atravessando anteparas, degraus ou mastros.
+ */
+export function shipWalk(u: Unit, ship: Ship, from: THREE.Vector3, to: THREE.Vector3, speed: number, then: () => void) {
+  const m = ship.model;
+  const a0 = stairChain(m, from), b0 = stairChain(m, to);
+  const common = a0.filter((s) => b0.includes(s));
+  const down = a0.filter((s) => !common.includes(s)).reverse();
+  const up = b0.filter((s) => !common.includes(s));
+  type Leg = { a: THREE.Vector3; b: THREE.Vector3; climb?: Stair };
+  const legs: Leg[] = [];
+  let cur = from.clone();
+  const walk = (b: THREE.Vector3) => {
+    if (cur.distanceTo(b) > 0.05) legs.push({ a: cur, b: b.clone() });
+    cur = b.clone();
+  };
+  const onMain = (p: THREE.Vector3) => p.y - m.deckY(p.z) < 0.8;
+  // linha de subida deslocada (recuo/folga), ligada ao pé e ao topo por passos curtos
+  const fit = (st: Stair, p: THREE.Vector3) => {
+    const d = new THREE.Vector3(st.top.x - st.foot.x, 0, st.top.z - st.foot.z).normalize();
+    return p.clone().addScaledVector(d, -STAIR_FIT.back).add(new THREE.Vector3(0, STAIR_FIT.up, 0));
+  };
+  for (const st of down) {
+    walk(st.land);
+    walk(st.top);
+    const a = fit(st, st.top), b = fit(st, st.foot);
+    walk(a);
+    legs.push({ a, b, climb: st });
+    cur = b;
+    walk(st.foot);
+    if (st.via) walk(st.via);
+  }
+  const mid = up[0] ? up[0].via ?? up[0].foot : to;
+  if (onMain(cur) && onMain(mid)) for (const p of deckRoute(ship, cur, mid)) walk(p);
+  else walk(mid);
+  for (const st of up) {
+    if (st.via) walk(st.via);
+    walk(st.foot);
+    const a = fit(st, st.foot), b = fit(st, st.top);
+    walk(a);
+    legs.push({ a, b, climb: st });
+    cur = b;
+    walk(st.top);
+    walk(st.land);
+  }
+  walk(to);
+  const clip = walkClip(u), climbClip = !STAIR_FIT.walk && u.avatar?.clip('klClimb') ? 'klClimb' : clip;
+  const go = (i: number) => {
+    if (i >= legs.length) return then();
+    const L = legs[i];
+    const st = L.climb;
+    // de frente para os degraus (rumo do pé para o topo), subindo ou descendo
+    const face = st ? () => {
+      const p = ship.toWorld(st.foot, new THREE.Vector3()), q = ship.toWorld(st.top, new THREE.Vector3());
+      return Math.atan2(q.x - p.x, q.z - p.z);
+    } : undefined;
+    const dur = st ? Math.max(0.8, Math.abs(L.b.y - L.a.y) / 0.65) : Math.max(0.25, L.a.distanceTo(L.b) / speed);
+    u.transfer = { from: () => ship.toWorld(L.a, new THREE.Vector3()), to: () => ship.toWorld(L.b, new THREE.Vector3()), t: 0, dur, arc: 0, clip: st ? climbClip : clip, face, deck: ship.root, onDone: () => go(i + 1) };
+  };
+  go(0);
 }
 
 /** anda por uma rota no convés (pontos locais que seguem o navio) e chama `then` no fim */

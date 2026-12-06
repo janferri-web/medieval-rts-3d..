@@ -22,7 +22,7 @@ const WOOL = new THREE.Color(0xd9d2c2);
 export class Prop {
   readonly group = new THREE.Group();
   private cut = { value: 1e4 };
-  private blocked: [number, number, number][] = [];
+  private blocked: [number, number, number, number, number][] = [];
   constructor(
     tex: Tex,
     kit: Kit,
@@ -41,11 +41,11 @@ export class Prop {
     this.group.updateMatrixWorld(true);
     for (const c of g.children) c.updateMatrix();
     if (nav)
-      for (const [cx, cz, hw, hd] of kit.blocks) {
+      // a forma real ocupada (retângulo girado com o objeto), nunca atravessável
+      for (const [cx, cz, hw, hd, ry = 0] of kit.blocks) {
         const p = this.world(cx, 0, cz);
-        const r = Math.max(hw, hd);
-        nav.disc(p.x, p.z, r, 1);
-        this.blocked.push([p.x, p.z, r]);
+        nav.orect(p.x, p.z, hw, hd, yaw + ry, 1);
+        this.blocked.push([p.x, p.z, hw, hd, yaw + ry]);
       }
   }
   /** ponto local → mundo */
@@ -60,7 +60,7 @@ export class Prop {
   }
   dispose() {
     this.group.removeFromParent();
-    for (const [x, z, r] of this.blocked) this.nav?.disc(x, z, r, -1);
+    for (const [x, z, hw, hd, ry] of this.blocked) this.nav?.orect(x, z, hw, hd, ry, -1);
     this.blocked.length = 0;
   }
 }
@@ -108,6 +108,7 @@ export function campfireKit(): Kit {
   for (let i = 0; i < 4; i++) k.add('timber', tube(0.06, 0.05, 0.9, 6, 1), M(0, 0.2, 0, (i / 4) * Math.PI, Math.PI / 2 - 0.35));
   k.add('glow', new THREE.IcosahedronGeometry(0.2, 0), M(0, 0.12, 0));
   k.points.fire = new THREE.Vector3(0, 0.3, 0);
+  k.blocks.push([0, 0, 0.75, 0.75]);
   return k;
 }
 
@@ -133,6 +134,7 @@ export function chestKit(): Kit {
   k.add('wood', tube(0.275, 0.275, 0.9, 10, 1, false), M(0, 0.52, 0, 0, 0, Math.PI / 2));
   for (const x of [-0.32, 0.32]) k.box('iron', 0.07, 0.56, 0.59, x, 0.29, 0);
   k.box('iron', 0.12, 0.14, 0.04, 0, 0.42, 0.29);
+  k.blocks.push([0, 0, 0.45, 0.3]);
   return k;
 }
 
@@ -225,6 +227,8 @@ export function shelterKit(): Kit {
  * Doca da enseada: tabuleiro de pranchas sobre estacas, avançando sobre a água (eixo +Z);
  * `deckY` = altura do tabuleiro acima da origem, `depth` = comprimento das estacas.
  */
+/** comprimento horizontal da rampa de acesso da doca */
+export const DOCK_RAMP = 1.9;
 export function dockKit(len = 13, deckY = 0.7, depth = 3): Kit {
   const k = new Kit();
   const w = 2.6;
@@ -240,8 +244,15 @@ export function dockKit(len = 13, deckY = 0.7, depth = 3): Kit {
   // cabeços de amarração e um par de caixas
   k.barrel(0.7, len - 1.4, deckY + 0.04, 0.8);
   k.crate(-0.7, 2.2, 0.6, deckY + 0.04);
+  // rampa de acesso: da margem (origem = nível da água) até a borda do tabuleiro, sem degrau
+  const rl = Math.hypot(DOCK_RAMP, deckY), ra = Math.atan2(deckY, DOCK_RAMP);
+  for (let i = 0; i < 6; i++) k.add('wood', box(1.5, 0.06, rl / 6 - 0.02, 2), M(0, deckY * ((i + 0.5) / 6) - 0.02, -DOCK_RAMP + DOCK_RAMP * ((i + 0.5) / 6), ((i * 5) % 3) * 0.01 - 0.01, -ra));
+  for (const sx of [1, -1]) k.add('timber', box(0.1, 0.14, rl, 2), M(sx * 0.7, deckY / 2 - 0.09, -DOCK_RAMP / 2, 0, -ra));
   k.points.end = new THREE.Vector3(0, deckY, len - 0.8);
-  k.points.foot = new THREE.Vector3(0, 0, -0.8);
+  k.points.foot = new THREE.Vector3(0, 0, -DOCK_RAMP - 0.6);
+  // obstáculos sobre o tabuleiro (barril e caixa): círculos locais [x, z, r]
+  k.points.hole0 = new THREE.Vector3(0.7, 0.55, len - 1.4);
+  k.points.hole1 = new THREE.Vector3(-0.7, 0.6, 2.2);
   return k;
 }
 
@@ -263,6 +274,8 @@ export function penKit(r = 6.5, broken = true): Kit {
     if (broken && i === gap) continue;
     if (i === 0) continue;
     k.fence([pts[i], pts[i + 1]], 1.15);
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    k.blocks.push([(ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2, 0.4, Math.atan2(az - bz, bx - ax)]);
   }
   // porteira (aberta para fora quando o curral reabre — peça separada na missão; aqui só os mourões)
   k.box('timber', 0.18, 1.5, 0.18, pts[0][0], 0.65, pts[0][1]);
@@ -288,6 +301,7 @@ export function penKit(r = 6.5, broken = true): Kit {
   k.box('wood', 1.6, 0.35, 0.5, 0, 0.2, -r * 0.55);
   k.hay(1.6, r * 0.5, 0, 0.4);
   k.hay(2.3, r * 0.42, 0, 1.1);
+  k.blocks.push([0, -r * 0.55, 0.8, 0.25]);
   k.points.gate = new THREE.Vector3((pts[0][0] + pts[1][0]) / 2 + 1.6, 0, (pts[0][1] + pts[1][1]) / 2);
   k.points.center = new THREE.Vector3(0, 0, 0);
   return k;
