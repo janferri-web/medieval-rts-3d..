@@ -363,7 +363,10 @@ export class Port extends Building implements Store {
     const P = (lz: number) => this.toWorld(0, 0, lz);
     const L = this.pierLen, y0 = this.pos.y;
     const r0 = P(-3.75), r1 = P(RAMP_TOP_Z), q1 = P(L);
+    // patamar de terra batida diante da rampa (a área do porto é bloqueada na grade de navegação)
+    const a0 = P(-6.2);
     return [
+      { ax: a0.x, az: a0.z, bx: r0.x, bz: r0.z, ha: y0, hb: y0, hw: 1.7, owner: 'port' },
       { ax: r0.x, az: r0.z, bx: r1.x, bz: r1.z, ha: y0 + 0.33, hb: y0 + PIER_DECK, hw: 1.65, owner: 'port' },
       { ax: r1.x, az: r1.z, bx: q1.x, bz: q1.z, ha: y0 + PIER_DECK, hb: y0 + PIER_DECK, hw: 1.6, owner: 'port' },
     ];

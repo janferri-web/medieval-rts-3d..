@@ -325,9 +325,12 @@ export class MissionCove implements Mission {
     const ladX = (y: number) => lad.side * (ship.model.halfBeamAt(lad.pos.z, y) + 0.5);
     const pierLocalY = () => ship.root.worldToLocal(port.pierRoot()).y;
     const ladTopY = lad.pos.y + 0.94;
+    // pé da escada sobre as tábuas do píer (em coordenadas do mundo: o balanço do navio não o afunda)
     const ladderLow = () => {
       const y = pierLocalY();
-      return ship.toWorld(new THREE.Vector3(ladX(y), y, lad.pos.z), new THREE.Vector3());
+      const v = ship.toWorld(new THREE.Vector3(ladX(y), y, lad.pos.z), new THREE.Vector3());
+      v.y = this.g.world.platformAt(v.x, v.z) ?? port.pierRoot().y;
+      return v;
     };
     const ladderTop = () => ship.toWorld(new THREE.Vector3(ladX(ladTopY), ladTopY, lad.pos.z), new THREE.Vector3());
     const faceHull = () => {
@@ -340,7 +343,9 @@ export class MissionCove implements Mission {
     const leg = (from: () => THREE.Vector3, to: () => THREE.Vector3, speed: number, arc: number, then: () => void) => {
       c.transfer = { from, to, t: 0, dur: Math.max(0.5, from().distanceTo(to()) / speed), arc, clip: walk, onDone: then };
     };
-    const onPier = (this.g.world.platformAt(c.pos.x, c.pos.z) ?? -1e9) > c.pos.y - 0.3;
+    // já sobre as tábuas (elevadas acima do terreno), não no patamar de terra diante da rampa
+    const plat = this.g.world.platformAt(c.pos.x, c.pos.z) ?? -1e9;
+    const onPier = plat > c.pos.y - 0.3 && plat > this.g.world.heightAt(c.pos.x, c.pos.z) + 0.25;
     const toPier = (then: () => void) => (onPier ? then() : leg(() => from0, () => foot, 1.9, 0, () => port.rampTransfer(c, true, walk, then)));
     const pierStart = onPier ? () => from0 : () => root;
     toPier(() =>
