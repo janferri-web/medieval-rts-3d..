@@ -596,7 +596,7 @@ export function embarkViaPlank(u: Unit, ship: Ship, plank: Gangplank, slot: numb
 }
 
 /**
- * Rota sobre o convés (coordenadas locais) desviando de mastros, escotilhas e carga: busca em largura
+ * Rota sobre o convés (coordenadas locais) desviando de mastros, escotilhas e carga: Dijkstra
  * numa grade de 0,3 m sobre `ShipModel.deckWalk`; devolve os pontos de virada (sem o inicial). Se a
  * origem ou o destino estão fora do piso andável (junto à amurada), liga-se ao ponto andável mais próximo.
  */
@@ -625,14 +625,37 @@ export function deckRoute(ship: Ship, a: THREE.Vector3, b: THREE.Vector3): THREE
   };
   const prev = new Map<number, number>([[key(A[0], A[1]), -1]]);
   const cost = new Map<number, number>([[key(A[0], A[1]), 0]]);
-  const open: [number, number, number][] = [[0, A[0], A[1]]];
+  // fila de prioridade (heap binário): a lista aberta acumula entradas obsoletas; limite generoso
+  const open: [number, number, number][] = [];
+  const push = (e: [number, number, number]) => {
+    let i = open.push(e) - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (open[p][0] <= open[i][0]) break;
+      [open[p], open[i]] = [open[i], open[p]];
+      i = p;
+    }
+  };
+  const pop = () => {
+    const top = open[0], last = open.pop()!;
+    if (open.length) {
+      open[0] = last;
+      for (let i = 0; ; ) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < open.length && open[l][0] < open[m][0]) m = l;
+        if (r < open.length && open[r][0] < open[m][0]) m = r;
+        if (m === i) break;
+        [open[m], open[i]] = [open[i], open[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+  push([0, A[0], A[1]]);
   let found = false;
-  for (let it = 0; open.length && it < 6000; it++) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
-    const [c0, x, z] = open[bi];
-    open[bi] = open[open.length - 1];
-    open.pop();
+  for (let it = 0; open.length && it < 40000; it++) {
+    const [c0, x, z] = pop();
     if (c0 > (cost.get(key(x, z)) ?? Infinity)) continue;
     if (x === B[0] && z === B[1]) {
       found = true;
@@ -641,18 +664,28 @@ export function deckRoute(ship: Ship, a: THREE.Vector3, b: THREE.Vector3): THREE
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nx = x + dx, nz = z + dz, k = key(nx, nz);
       if (!ok(nx, nz)) continue;
-      // diagonal só com os dois lados livres (não corta quina de obstáculo)
-      if (dx && dz && (!ok(x + dx, z) || !ok(x, z + dz))) continue;
+      // diagonal: o ponto médio tem de ser andável (a amostra contínua decide; entre duas quinas a
+      // passagem existe quando o piso livre — que já desconta a folga do corpo — continua pelo meio)
+      if (dx && dz && m.deckWalk((x + dx / 2) * S, (z + dz / 2) * S) === null) continue;
       const nc = c0 + (dx && dz ? 1.414 : 1) + near(nx, nz) * 0.6;
       if (nc >= (cost.get(k) ?? Infinity)) continue;
       cost.set(k, nc);
       prev.set(k, key(x, z));
-      open.push([nc, nx, nz]);
+      push([nc, nx, nz]);
     }
   }
-  if (!found) return [b.clone()];
+  // sem caminho completo: vai até a célula alcançada mais próxima do destino (nunca uma reta cega
+  // atravessando mastros); dali segue para o destino
+  let end = key(B[0], B[1]);
+  if (!found) {
+    let bd = Infinity;
+    for (const k of prev.keys()) {
+      const d = Math.hypot(Math.floor(k / 2000) - 500 - B[0], (k % 2000) - 1000 - B[1]);
+      if (d < bd) (bd = d), (end = k);
+    }
+  }
   const cells: [number, number][] = [];
-  for (let k = key(B[0], B[1]); k !== -1; k = prev.get(k)!) cells.push([Math.floor(k / 2000) - 500, (k % 2000) - 1000]);
+  for (let k = end; k !== -1; k = prev.get(k)!) cells.push([Math.floor(k / 2000) - 500, (k % 2000) - 1000]);
   cells.reverse();
   // simplifica: mantém só onde a direção muda
   const out: THREE.Vector3[] = [];
