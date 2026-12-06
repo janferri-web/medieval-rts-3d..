@@ -713,11 +713,27 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
   }
   // escada de acesso no costado (meia-nau) e pontos de embarque
   const boarding: ShipModel['boarding'] = [];
+  // meia-nau, fora da faixa das enxárcias (quem salta a amurada não passa pelo cordame)
+  const ladT = (() => {
+    const z0 = H.z(0.47), clear = (z: number) => spec.masts.every((m) => z < m.z - 0.6 - 0.75 || z > m.z + 0.8 + 0.75);
+    for (let d = 0; d < 4; d += 0.1) for (const z of [z0 - d, z0 + d]) if (clear(z)) return H.t(z);
+    return 0.47;
+  })();
   for (const side of [1, -1] as const) {
-    const t = 0.47;
+    const t = ladT;
+    // degraus pregados no costado (salientes ~0,2 m, largos ao longo do casco)
     for (let k = 0; k < 7; k++) {
       const y = 0.25 + k * ((H.deck(t) + 0.9 - 0.25) / 6);
-      W.add(metricBox(0.75, 0.07, 0.14), M(side * (H.halfBeamAtY(t, y) + 0.08), y, H.z(t)), hullColors.wale);
+      W.add(metricBox(0.2, 0.07, 0.62), M(side * (H.halfBeamAtY(t, y) + 0.08), y, H.z(t)), hullColors.wale);
+    }
+    // banzos laterais seguindo o costado, trecho a trecho
+    for (const dz of [-0.33, 0.33]) {
+      const y1 = H.deck(t) + 0.95;
+      for (let k = 0; k < 8; k++) {
+        const ya = 0.2 + (k * (y1 - 0.2)) / 8, yb = 0.2 + ((k + 1) * (y1 - 0.2)) / 8;
+        const a = new THREE.Vector3(side * (H.halfBeamAtY(t, ya) + 0.07), ya, H.z(t) + dz), b = new THREE.Vector3(side * (H.halfBeamAtY(t, yb) + 0.07), yb, H.z(t) + dz);
+        W.add(spar(a, b, 0.032, 0.032, 5), undefined, hullColors.wale);
+      }
     }
     boarding.push({ side, pos: new THREE.Vector3(side * (H.halfBeamAtY(t, H.deck(t) + 1) - 0.65), H.deck(t), H.z(t)) });
   }

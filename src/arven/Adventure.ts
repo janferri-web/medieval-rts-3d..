@@ -496,6 +496,7 @@ export class Adventure {
     if (!this.warrior || !this.arven) return;
     const c = this.arven, g = this.g;
     this.hideHead(g.heroes.cam.fpK > 0.35);
+    c.fpReady = g.heroes.cam.fpK > 0.35;
     if (this.headHidden) {
       const h = c.avatar.bone('head');
       if (h.scale.x > 0.01) {

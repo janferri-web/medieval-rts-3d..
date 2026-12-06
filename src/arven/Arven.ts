@@ -182,7 +182,18 @@ export class Arven extends Champion {
     if (this.mode === 'shoot') this.toFree();
   }
 
+  /** primeira pessoa a bordo (Adventure): parado, segura o arco erguido com a flecha encaixada */
+  fpReady = false;
+  private baseIdle = '';
   update(dt: number) {
+    if (!this.baseIdle) this.baseIdle = this.idleClip;
+    const ready = this.fpReady && this.weapon === 'bow' && !!this.carrier && !this.transfer && !!this.avatar.clip('arReady');
+    const idle = ready ? 'arReady' : this.baseIdle;
+    if (this.idleClip !== idle) {
+      this.idleClip = idle;
+      if (!ready && this.mode !== 'shoot') this.avatar.nocked = false;
+    }
+    if (ready && this.mode === 'free') this.avatar.nocked = true;
     if (this.shotT > 0) this.shotT -= dt;
     if (this.mode === 'shoot') {
       if (this.aimYaw !== null) this.yawGoal = this.aimYaw;

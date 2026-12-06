@@ -189,6 +189,7 @@ export class WorldMap {
       if (t < 0 || t > 1) continue;
       const px = b.ax + dx * t - x, pz = b.az + dz * t - z;
       if (px * px + pz * pz > b.hw * b.hw) continue;
+      if (b.holes && b.holes.some(([hx, hz, r]) => (x - hx) ** 2 + (z - hz) ** 2 < r * r)) continue;
       const h = b.ha + (b.hb - b.ha) * t;
       if (best === null || h > best) best = h;
     }
@@ -339,6 +340,8 @@ export interface Platform {
   hb: number;
   hw: number;
   owner: string;
+  /** obstáculos sobre o piso (postes, guindaste): círculos [x, z, r] no mundo onde não se pisa */
+  holes?: [number, number, number][];
 }
 
 export function bridgeCamber(b: Bridge, t: number) {

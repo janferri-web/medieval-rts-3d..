@@ -409,6 +409,25 @@ export const ARCHER_CLIPS: Record<string, ClipDef> = {
     events: [{ name: 'nock', u: 0.16 }, { name: 'release', u: 0.7 }],
     pose: archerShot,
   },
+  // pronto para atirar (primeira pessoa a bordo): flecha encaixada, arco erguido à frente sem tensionar
+  arReady: {
+    name: 'arReady',
+    duration: 3.6,
+    loop: true,
+    pose: (u) => {
+      const b = sin(u * TAU), side = 0.62;
+      return {
+        hips: { yaw: -48 * side, y: -0.03 + 0.004 * b },
+        spine: { yaw: -22 * side, pitch: 2 + 0.6 * b, roll: 3 * side },
+        neck: { yaw: 38 * side },
+        head: { yaw: 22 * side, pitch: -2 },
+        armL: { hand: [0.09, 1.34 + 0.008 * b, 0.54], pole: [0.6, -0.8, -0.3], curl: 0.92, fingers: [-0.5, 0.2, 1], palm: [-1, 0, -0.2] },
+        armR: { hand: [-0.05, 1.33 + 0.008 * b, 0.3], pole: [-1, -0.3, -0.4], curl: 0.8 },
+        legL: { ankle: [0.2, ANKLE, 0.12], yaw: 20, pole: [0.3, 0, 1] },
+        legR: { ankle: [-0.18, ANKLE, -0.14], yaw: 40, pole: [-0.2, 0, 1] },
+      };
+    },
+  },
   arHit: { name: 'arHit', duration: 0.85, loop: false, pose: (u) => hit(u, bowLow(0), relaxedArm(-1, 3)) },
   arDeath: { name: 'arDeath', duration: 2.0, loop: false, pose: (u) => death(u, relaxedArm(1, 0), relaxedArm(-1, 0)) },
 };

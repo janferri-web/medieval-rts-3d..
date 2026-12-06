@@ -625,6 +625,8 @@ function grindstone(k: Kit, x: number, z: number) {
 
 // ====================================================================== modelos
 /** Monta o modelo de um edifício no referencial local (frente = +z, base em y = 0). */
+/** rampa do píer (coordenadas locais do Porto): topo da tábua de z0 (rente ao chão) a z1 (borda do tabuleiro) */
+export const RAMP = { z1: -2.0, run: 2.5, rise: 0.63, top: 0.66, x: 0.65, w: 1.7 };
 export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLen?: number } = {}): Kit {
   const k = new Kit();
   const O = new THREE.Matrix4();
@@ -1048,17 +1050,25 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       k.box('timber', 0.1, 2.4, 0.1, -1.2, 4.2, L + 0.6);
       k.crate(-1.2, L + 0.6, 0.6, 2.6);
       k.box('timber', 0.8, 0.08, 2.0, 2.0, 0.1, L - 4, 0, 0.5);
-      k.box('wood', 3.6, 0.2, 3.0, 0, 0.42, -2.2, 0, -0.12);
+      // rampa: nasce rente ao chão (z −4,75) e encosta na borda do tabuleiro (z −2,0, topo 0,66) sem
+      // degrau; estreita e deslocada para leste, no corredor entre a parede do armazém (x −0,4) e o
+      // estrado do armazenamento (x 1,6)
+      {
+        const th = Math.atan(RAMP.rise / RAMP.run), run = RAMP.run + 0.25, S = run / Math.cos(th);
+        const zm = RAMP.z1 - run / 2, ym = RAMP.top - (run / 2) * Math.tan(th);
+        k.box('wood', RAMP.w, 0.2, S, RAMP.x, ym - 0.1 * Math.cos(th), zm + 0.1 * Math.sin(th), 0, -th);
+        for (const s of [-1, 1]) k.box('timber', 0.12, 0.2, S, RAMP.x + s * (RAMP.w / 2 - 0.02), ym - 0.06 * Math.cos(th), zm + 0.06 * Math.sin(th), 0, -th);
+      }
       // armazenamento
       k.box('wood', 6.4, 0.12, 4.6, 4.8, 0.06, -5.0);
       k.fence([[1.6, -7.6], [8.2, -7.6], [8.2, -2.6]], 0.9);
-      k.barrel(1.8, -2.2);
-      k.barrel(2.4, -2.0, 0, 0.9);
+      k.barrel(2.4, -3.5);
+      k.barrel(3.0, -3.8, 0, 0.9);
       cart(k, 9.8, -4.4, 0.1, 'crates');
       banner(k, -9.2, -2.6, 6.5, kingdom);
-      // a área sob a rampa e o início do píer fica bloqueada: só se sobe pela rampa
-      k.blocks.push([-4.5, -6, 4.4, 3.6], [4.8, -5.0, 3.3, 2.5], [0, -1.0, 2.0, 2.6]);
-      k.points.pierFoot = new THREE.Vector3(0, 0, -4.6);
+      // a área sob a rampa e sob todo o píer fica bloqueada (não se anda por baixo das tábuas): só se sobe pela rampa
+      k.blocks.push([-4.5, -6, 4.4, 3.6], [5.0, -5.0, 3.5, 2.9], [0, (L - 3.6) / 2, 2.1, (L + 3.6) / 2], [9.8, -3.9, 1.3, 1.9]);
+      k.points.pierFoot = new THREE.Vector3(0.6, 0, -4.9);
       k.points.door = new THREE.Vector3(-4.5, 0, -2.0);
       k.points.storage = new THREE.Vector3(4.8, 0.12, -5.0);
       k.points.pierRoot = new THREE.Vector3(0, 0.66, -0.5);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Target } from '../combat/Targets';
 import type { Platform } from '../world/WorldMap';
 import { BUILDINGS, BuildingId, BuildingSpec } from './BuildingTypes';
-import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH } from './BuildingModels';
+import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH, RAMP } from './BuildingModels';
 import type { CastleTextures } from './Castle';
 import { Castle, PileKind } from './Castle';
 import type { Cost, ResourceType } from '../game/Economy';
@@ -334,7 +334,7 @@ const PILE_KEYS: PileKind[] = ['wood', 'gold', 'iron', 'clay', 'food', 'wool', '
  * píer com ponto de atracação do cargueiro.
  */
 /** altura do tabuleiro do píer e onde a rampa o encontra (z local), conforme o modelo do porto */
-const PIER_DECK = 0.66, RAMP_TOP_Z = -1.03;
+const PIER_DECK = RAMP.top, RAMP_TOP_Z = RAMP.z1, RAMP_FOOT_Z = RAMP.z1 - RAMP.run;
 
 export class Port extends Building implements Store {
   readonly drop: Record<PileKind, DropPoint>;
@@ -388,25 +388,33 @@ export class Port extends Building implements Store {
   platforms(): Platform[] {
     const P = (lz: number) => this.toWorld(0, 0, lz);
     const L = this.pierLen, y0 = this.pos.y;
-    const r0 = P(-3.75), r1 = P(RAMP_TOP_Z), q1 = P(L);
-    // patamar de terra batida diante da rampa (a área do porto é bloqueada na grade de navegação)
-    const a0 = P(-6.2);
+    const q1 = P(L);
+    // patamar de terra batida diante da rampa (a área do porto é bloqueada na grade de navegação):
+    // liga as células livres da grade (z ≤ −7,5) ao pé da rampa, entre a parede do armazém (x −0,5)
+    // e o estrado do armazenamento (x 1,6), descontado o raio do corpo
+    const a0 = this.toWorld(0.6, 0, -8.2), a1 = this.toWorld(0.6, 0, RAMP_FOOT_Z);
+    const r0 = this.toWorld(RAMP.x, 0, RAMP_FOOT_Z), r1 = this.toWorld(RAMP.x, 0, RAMP_TOP_Z), d0 = P(RAMP_TOP_Z);
+    // no tabuleiro: os cabeços (x ±1,7) ficam fora da faixa útil; o guindaste é obstáculo
+    const crane = ([[-2.5, 1.0], [-3.4, 0.7], [-1.6, 0.7]] as const).map(([dz, r]): [number, number, number] => {
+      const w = this.toWorld(-1.2, 0, L + dz);
+      return [w.x, w.z, r];
+    });
     return [
-      { ax: a0.x, az: a0.z, bx: r0.x, bz: r0.z, ha: y0, hb: y0, hw: 1.7, owner: 'port' },
-      { ax: r0.x, az: r0.z, bx: r1.x, bz: r1.z, ha: y0 + 0.33, hb: y0 + PIER_DECK, hw: 1.65, owner: 'port' },
-      { ax: r1.x, az: r1.z, bx: q1.x, bz: q1.z, ha: y0 + PIER_DECK, hb: y0 + PIER_DECK, hw: 1.6, owner: 'port' },
+      { ax: a0.x, az: a0.z, bx: a1.x, bz: a1.z, ha: y0, hb: y0, hw: 0.8, owner: 'port' },
+      { ax: r0.x, az: r0.z, bx: r1.x, bz: r1.z, ha: y0 + PIER_DECK - RAMP.rise, hb: y0 + PIER_DECK, hw: RAMP.w / 2 - 0.2, owner: 'port' },
+      { ax: d0.x, az: d0.z, bx: q1.x, bz: q1.z, ha: y0 + PIER_DECK, hb: y0 + PIER_DECK, hw: 1.3, owner: 'port', holes: crane },
     ];
   }
   /** sobe/desce a rampa entre o pé (terra) e o tabuleiro do píer, pisando nas tábuas da rampa */
   rampTransfer(u: { transfer: unknown }, up: boolean, clip: string, then: () => void) {
     const pts = [
       () => this.pierFoot(new THREE.Vector3()),
-      () => this.toWorld(0, 0.33, -3.75),
-      () => this.toWorld(0, PIER_DECK, RAMP_TOP_Z),
+      () => this.toWorld(RAMP.x, PIER_DECK - RAMP.rise / 2, RAMP_TOP_Z - RAMP.run / 2),
+      () => this.toWorld(RAMP.x, PIER_DECK, RAMP_TOP_Z),
       () => this.pierRoot(new THREE.Vector3()),
     ];
     if (!up) pts.reverse();
-    const legs = [0.9, 1.7, 0.6];
+    const legs = [0.95, 0.9, 1.0];
     const go = (i: number) => {
       if (i >= 3) return then();
       u.transfer = { from: pts[i], to: pts[i + 1], t: 0, dur: legs[up ? i : 2 - i], arc: 0, clip, onDone: () => go(i + 1) };
