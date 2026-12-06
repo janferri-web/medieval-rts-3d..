@@ -330,7 +330,10 @@ export class Toasts {
   constructor() {
     document.body.appendChild(this.el);
   }
-  say(html: string, ic: IconName = 'scroll') {
+  /** modo Guerreiro: só os avisos das missões aparecem (o resto do reino corre em silêncio) */
+  missionOnly = false;
+  say(html: string, ic: IconName = 'scroll', mission = false) {
+    if (this.missionOnly && !mission) return;
     const t = el('div', 'toast', `${icon(ic)}<span>${html}</span>`);
     this.el.prepend(t);
     while (this.el.children.length > 3) this.el.lastChild!.remove();

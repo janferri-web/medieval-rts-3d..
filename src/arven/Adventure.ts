@@ -120,8 +120,9 @@ export class Adventure {
   get warrior() {
     return this.role === 'warrior';
   }
+  /** aviso da aventura (missões, loja, queda): o único tipo que aparece no modo Guerreiro */
   toast(text: string, ic: IconName = 'scroll') {
-    this.g.kc.toasts.say(text, ic);
+    this.g.kc.toasts.say(text, ic, true);
   }
 
   // ================================================================== início
@@ -134,6 +135,7 @@ export class Adventure {
     const g = this.g;
     this.role = 'warrior';
     document.body.classList.add('warrior');
+    g.kc.toasts.missionOnly = true;
     this.steward = new VillageAI(g);
     if (!saved) this.steward.found();
     else this.steward.load(saved.steward);
