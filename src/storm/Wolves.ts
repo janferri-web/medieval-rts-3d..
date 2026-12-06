@@ -99,6 +99,13 @@ export class Wolf implements Target {
   go(p: THREE.Vector3, speed: number) {
     this.goalSpeed = speed;
     if (this.goal && this.goal.distanceTo(p) < 1.5 && this.repath > 0) return;
+    // alvo que se move (presa correndo, ronda em círculo): entre dois A* só a ponta do caminho acompanha
+    // o alvo — recalcular a rota a cada quadro custava dezenas de ms numa perseguição longa
+    if (this.goal && this.repath > 0 && this.path.length && this.goal.distanceTo(p) < 8) {
+      this.goal.copy(p);
+      this.path[this.path.length - 1].set(p.x, p.z);
+      return;
+    }
     this.goal = p.clone();
     this.repath = 1.2;
     const path = this.nav.findPath(this.pos.x, this.pos.z, p.x, p.z);

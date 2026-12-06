@@ -65,6 +65,9 @@ export const ARVEN = {
     scale: 1.28,
     /** distância em que o lobo nota Arven */
     notice: 15,
+    /** desiste da caça: Arven além de `giveUp` m ou o lobo além de `leash` m da clareira */
+    giveUp: 38,
+    leash: 70,
     circleR: 6.2,
     circleSpeed: 4.2,
     /** preparação visível do salto (s), duração e velocidade do salto, descanso depois */

@@ -8,7 +8,7 @@ import type { Herd } from '../animals/Herd';
 import type { Target } from '../combat/Targets';
 
 type Stage = 'offer' | 'talk' | 'fence' | 'search' | 'fight' | 'report' | 'done';
-type WMode = 'lurk' | 'circle' | 'crouch' | 'leap' | 'recover' | 'bite';
+type WMode = 'lurk' | 'home' | 'circle' | 'crouch' | 'leap' | 'recover' | 'bite';
 
 const KING_OFFER = 'Arven, os pastores perderam mais ovelhas esta noite. Um lobo feroz voltou a rondar os currais. Procure a pastora na estrada oeste. Ela conhece o rastro.';
 const KING_WIN = 'Os pastores voltaram a abrir o curral. Receba esta espada da minha guarda pelo serviço prestado ao reino.';
@@ -273,14 +273,15 @@ export class MissionWolf implements Mission {
         }
         this.g.heroes.hud.flash('O lobo! Defenda ou recue quando ele armar o bote');
       }
-    } else if (!c.alive) {
-      // presa caída: volta para a clareira
+    } else if (!c.alive || this.mode === 'home' || d > W.giveUp || Math.hypot(w.pos.x - this.clearing.x, w.pos.z - this.clearing.z) > W.leash) {
+      // presa caída ou fugiu para longe: volta para a clareira (não persegue pelo mapa todo)
+      if (this.mode !== 'home') this.setMode('home');
       w.state = 'return';
       w.go(this.clearing, 3);
       if (Math.hypot(w.pos.x - this.clearing.x, w.pos.z - this.clearing.z) < 3) {
         w.halt();
         this.setMode('lurk');
-        w.hp = Math.min(w.maxHp, w.hp + w.maxHp * 0.25);
+        if (!c.alive) w.hp = Math.min(w.maxHp, w.hp + w.maxHp * 0.25);
       }
     } else if (this.mode === 'circle') {
       w.state = 'chase';
