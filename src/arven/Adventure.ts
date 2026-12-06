@@ -207,12 +207,15 @@ export class Adventure {
   private wireHud() {
     const g = this.g, h = g.heroes.hud, c = this.arven!;
     h.addButton('swap', 'swap', 'ab a1 swap', 'Trocar arma');
+    h.addButton('jump', 'hJump', 'mid', 'Pular');
     h.onExtra = (id) => {
       if (id === 'swap') this.swap();
+      else if (id === 'jump') this.jump();
     };
     h.onBag = () => this.hud.openInventory();
     g.heroes.onKey = (k) => {
       if (k === 'q') return this.swap(), true;
+      if (k === 'f') return this.jump(), true;
       if (k === 'e') return this.interact(), true;
       if (k === 'm') return g.minimap.toggleBig(), true;
       if (k === 'i') return this.hud.openInventory(), true;
@@ -221,6 +224,12 @@ export class Adventure {
       if (k === 'j' || k === 'enter') return c.attack(), true;
       return false;
     };
+  }
+  jump() {
+    const c = this.arven;
+    if (!c || this.selecting) return;
+    if (c.carrier || c.transfer) return;
+    if (!c.jump() && c.stamina < c.S.staminaCost.jump) this.g.heroes.hud.flash('Sem fôlego');
   }
   swap() {
     const c = this.arven;

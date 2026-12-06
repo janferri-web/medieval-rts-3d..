@@ -379,9 +379,10 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
     let girth = 0;
     let prev: [number, number] | null = null;
     const pts: [number, number, number][] = [];
+    // borda de bombordo → quilha → borda de estibordo (aberto em cima: sem tampa sobre o convés)
     for (let k = -NV; k <= NV; k++) {
-      const v = 1 - Math.abs(k) / NV;
-      const [x, y] = H.section(t, Math.abs(v));
+      const v = Math.abs(k) / NV;
+      const [x, y] = H.section(t, v);
       const sx = k < 0 ? -x : x;
       if (prev) girth += Math.hypot(sx - prev[0], y - prev[1]);
       prev = [sx, y];
@@ -401,7 +402,7 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
   for (let i = 0; i < NS; i++)
     for (let k = 0; k < ring - 1; k++) {
       const a = i * ring + k, b = a + ring;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
     }
   const hull = new THREE.BufferGeometry();
   hull.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

@@ -17,7 +17,7 @@ export const HERO = {
       calm: 5,
     },
     /** custos de resistência física */
-    staminaCost: { attack: [9, 10, 16], dodge: 22, sprintPerSec: 7, blockPerHit: 14, blockPerSec: 2.5 },
+    staminaCost: { attack: [9, 10, 16], dodge: 22, jump: 10, sprintPerSec: 7, blockPerHit: 14, blockPerSec: 2.5 },
     /** velocidades (m/s); sem resistência a guarda quebra (cambaleia) e a corrida vira trote */
     walkSpeed: 1.98,
     runSpeed: 4.6,
@@ -33,6 +33,9 @@ export const HERO = {
     blockLeak: 0.12,
     /** esquiva: distância (m), duração (s) e invulnerabilidade (s, a partir do início) */
     dodge: { dist: 3.4, dur: 0.55, iframes: 0.34 },
+    /** pulo: preparo (agacha, s), velocidade vertical de saída (m/s), gravidade (m/s²), controle no ar
+     *  (resposta da direção), fração do impulso horizontal mantida e aterrissagem (s) */
+    jump: { prep: 0.13, vy: 4.4, g: 15, airCtl: 2.2, carry: 0.95, land: 0.3 },
     /** reação a golpes: dano mínimo para cambalear; atordoamento recebido é reduzido */
     flinchDamage: 30,
     stunResist: 0.6,

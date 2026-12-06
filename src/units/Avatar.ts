@@ -57,6 +57,8 @@ interface Slot {
  * eventos de clipe sincronizados (impactos, pegar, soltar) e equipamentos ligados ao esqueleto.
  */
 export class Avatar {
+  /** orçamento dos personagens (vem do perfil de qualidade: `Game` define ao iniciar) */
+  static lodCfg = { lod: [38, 85] as [number, number], anim: [60, 110] as [number, number], shadowLod: 1 };
   readonly root = new THREE.Group();
   readonly inst: CharacterInstance;
   readonly rig: RigInfo;
@@ -302,7 +304,8 @@ export class Avatar {
 
   update(dt: number, distToCamera: number) {
     // LOD e atualização reduzida à distância
-    const lod = distToCamera < 38 ? 0 : distToCamera < 85 ? 1 : 2;
+    const C = Avatar.lodCfg;
+    const lod = distToCamera < C.lod[0] ? 0 : distToCamera < C.lod[1] ? 1 : 2;
     if (lod !== this.lod) {
       this.lod = lod;
       this.inst.setLod(lod);
@@ -312,10 +315,10 @@ export class Avatar {
         s.obj.visible = lod === 0 || (lod === 1 ? !(name === 'scabbard' || name === 'back' || name === 'bag' || name === 'quiver') : name === 'carry' || name === 'shield' || name === 'carrySack' || name === 'sheaf' || name === 'cloak' || name === 'plate');
         s.obj.traverse((o) => ((o as THREE.Mesh).castShadow = lod === 0));
       }
-      for (const m of this.inst.lods) m.castShadow = lod < 2;
+      for (const m of this.inst.lods) m.castShadow = lod <= C.shadowLod;
       if (this.bow) this.bow.lod = lod;
     }
-    this.updateInterval = this.dormant ? 0.25 : distToCamera < 60 ? 0 : distToCamera < 110 ? 1 / 30 : 1 / 15;
+    this.updateInterval = this.dormant ? 0.25 : distToCamera < C.anim[0] ? 0 : distToCamera < C.anim[1] ? 1 / 30 : 1 / 15;
     this.accum += dt;
     if (this.accum < this.updateInterval) return;
     const step = this.accum;

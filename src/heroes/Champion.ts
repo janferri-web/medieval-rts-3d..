@@ -32,7 +32,7 @@ export interface HeroInput {
   block: boolean;
 }
 
-type Mode = 'free' | 'shoot' | 'attack' | 'block' | 'dodge' | 'hit' | 'stun' | 'ability' | 'down' | 'rise' | 'wounded' | 'healing';
+type Mode = 'free' | 'shoot' | 'attack' | 'block' | 'dodge' | 'jump' | 'hit' | 'stun' | 'ability' | 'down' | 'rise' | 'wounded' | 'healing';
 
 export type Foe = Target & { pos: THREE.Vector3; radius: number };
 
@@ -70,6 +70,9 @@ export class Champion extends Soldier {
   /** invulnerável (esquiva) */
   protected iframes = 0;
   private dodgeDir = new THREE.Vector2();
+  /** pulo: fase, velocidade vertical e altura (o corpo sai do chão; pés só voltam ao relevo na aterrissagem) */
+  private jumpPhase: 'prep' | 'air' | 'land' = 'prep';
+  private vy = 0;
   private dodgeDone = 0;
   /** guarda quebrada: sem bloquear até recuperar parte do fôlego */
   private guardBroken = 0;
@@ -296,6 +299,76 @@ export class Champion extends Soldier {
     return true;
   }
 
+  /** pulo: agacha, sai do chão com o impulso da corrida, voa sob a gravidade e amortece na aterrissagem */
+  jump() {
+    if (this.dead || this.incapacitated || this.stunT > 0 || this.kit.busy || this.carrier || this.transfer) return false;
+    if (this.mode !== 'free' && this.mode !== 'block') return false;
+    if (!this.spendStamina(this.S.staminaCost.jump)) return false;
+    this.mode = 'jump';
+    this.modeT = 0;
+    this.jumpPhase = 'prep';
+    this.vy = 0;
+    this.path = [];
+    this.playAction(this.clip('JumpUp'), undefined, 0.08);
+    return true;
+  }
+  /** no ar (pulo ou arremessado): a câmera e a interface podem consultar */
+  get airborne() {
+    return this.mode === 'jump' && this.jumpPhase === 'air';
+  }
+  private jumpStep(dt: number) {
+    const J = this.S.jump;
+    const ground = this.world.groundAt(this.pos.x, this.pos.z);
+    if (this.jumpPhase === 'prep') {
+      this.vel.multiplyScalar(Math.exp(-2.5 * dt));
+      this.pos.y = ground;
+      if (this.modeT >= J.prep) {
+        this.jumpPhase = 'air';
+        this.modeT = 0;
+        this.vy = J.vy;
+        this.vel.multiplyScalar(J.carry);
+        this.playAction(this.clip('JumpAir'), undefined, 0.06);
+      }
+    } else if (this.jumpPhase === 'air') {
+      // pouco controle no ar: a direção do joystick corrige o impulso sem freá-lo de vez
+      if (this.controlled) {
+        const inp = this.input;
+        const mag = Math.min(1, Math.hypot(inp.mx, inp.mz));
+        if (mag > 0.12) {
+          const cur = Math.max(this.vel.length(), this.walkSpeed * mag);
+          const yaw = Math.atan2(inp.mx, inp.mz);
+          this.vel.x = damp(this.vel.x, Math.sin(yaw) * cur, J.airCtl, dt);
+          this.vel.y = damp(this.vel.y, Math.cos(yaw) * cur, J.airCtl, dt);
+          this.yawGoal = yaw;
+        }
+      }
+      this.vy -= J.g * dt;
+      this.pos.y += this.vy * dt;
+      if (!this.tryMove(this.vel.x * dt, this.vel.y * dt)) this.vel.multiplyScalar(0.3);
+      const g2 = this.world.groundAt(this.pos.x, this.pos.z);
+      if (this.vy < 0 && this.pos.y <= g2) {
+        this.pos.y = g2;
+        this.vy = 0;
+        this.jumpPhase = 'land';
+        this.modeT = 0;
+        this.vel.multiplyScalar(0.55);
+        const name = this.clip('JumpLand');
+        this.playAction(name, () => {
+          if (this.action === name && this.mode === 'jump') this.toFree();
+        }, 0.05);
+      }
+    } else {
+      this.vel.multiplyScalar(Math.exp(-6 * dt));
+      this.tryMove(this.vel.x * dt, this.vel.y * dt);
+      this.pos.y = ground;
+      if (this.modeT > J.land + 0.15) this.toFree();
+    }
+    const err = angDiff(this.yawGoal, this.yaw);
+    this.yaw += Math.sign(err) * Math.min(Math.abs(err), 6 * dt);
+    this.speed = this.vel.length();
+    this.syncAvatar();
+  }
+
   protected toFree() {
     this.mode = 'free';
     this.action = null;
@@ -488,14 +561,26 @@ export class Champion extends Soldier {
 
   /** movimentos fora da locomoção (esquiva, avanço do golpe), mantendo a altura do chão */
   protected physicalStep(dt: number) {
+    if (this.mode === 'jump') return this.jumpStep(dt);
     const sp = this.dodgeOrLunge(dt);
     if (sp) this.tryMove(sp.x * dt, sp.y * dt);
     // giro suave para o rumo pedido
     const err = angDiff(this.yawGoal, this.yaw);
     this.yaw += Math.sign(err) * Math.min(Math.abs(err), 9 * dt);
-    this.pos.y = this.world.groundAt(this.pos.x, this.pos.z);
+    this.settle(dt);
     this.speed = sp ? sp.length() : 0;
     this.syncAvatar();
+  }
+  /** altura do corpo: no chão; se um golpe interrompeu o pulo no ar, cai sob a gravidade */
+  private settle(dt: number) {
+    const g = this.world.groundAt(this.pos.x, this.pos.z);
+    if (this.pos.y > g + 0.01) {
+      this.vy -= this.S.jump.g * dt;
+      this.pos.y = Math.max(g, this.pos.y + this.vy * dt);
+    } else {
+      this.pos.y = g;
+      this.vy = 0;
+    }
   }
   private _sp = new THREE.Vector2();
   /** velocidade do deslocamento físico da esquiva ou do passo do golpe */
@@ -559,7 +644,7 @@ export class Champion extends Soldier {
       if (mag > 0) this.yawGoal = Math.atan2(inp.mx, inp.mz);
     }
     if (this.mode !== 'free' || this.kit.busy) {
-      this.vel.multiplyScalar(Math.exp(-10 * dt));
+      if (this.mode !== 'jump') this.vel.multiplyScalar(Math.exp(-10 * dt));
       if (this.mode === 'block') {
         const err = angDiff(this.yawGoal, this.yaw);
         this.yaw += Math.sign(err) * Math.min(Math.abs(err), 5 * dt);
@@ -672,7 +757,7 @@ export class Champion extends Soldier {
     if (Math.abs(this.lean.pitch) + Math.abs(this.lean.roll) > 0.004) this.avatar.bendSpine(this.lean.pitch, this.lean.roll);
     // pés no relevo (só de perto; o mundo é a fonte da altura). A bordo, no píer ou na prancha o piso é o
     // convés/tabuado: o relevo ali é o fundo do lago e puxaria a pelve para dentro do navio
-    if (!this.dead && this.mode !== 'down' && !this.carrier && !this.transfer && this.avatar.updateInterval === 0) this.avatar.footIK((x, z) => this.world.groundAt(x, z));
+    if (!this.dead && this.mode !== 'down' && !this.carrier && !this.transfer && !(this.mode === 'jump' && this.jumpPhase === 'air') && this.pos.y <= this.world.groundAt(this.pos.x, this.pos.z) + 0.02 && this.avatar.updateInterval === 0) this.avatar.footIK((x, z) => this.world.groundAt(x, z));
   }
   private prevSpeed = 0;
 

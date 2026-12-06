@@ -30,7 +30,7 @@ import { Hud, LoadingScreen } from '../ui/Hud';
 import { DepositSystem } from '../resources/Deposits';
 import { ANDES_LAKE } from '../world/MapConfig';
 import { CharacterAssets, ALL_VARIANTS } from '../units/CharacterAssets';
-import type { Avatar } from '../units/Avatar';
+import { Avatar } from '../units/Avatar';
 import { EquipmentMaterials } from '../units/Equipment';
 import { NavGrid } from '../game/NavGrid';
 import { Particles } from '../fx/Particles';
@@ -124,6 +124,7 @@ export class Game {
 
   constructor(private container: HTMLElement) {
     this.q = loadQuality();
+    Avatar.lodCfg = { lod: this.q.charLod, anim: this.q.charAnim, shadowLod: this.q.charShadowLod };
   }
 
   async init() {
@@ -531,7 +532,8 @@ export class Game {
     if (!r) return;
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
-    const pr = Math.min(window.devicePixelRatio * this.q.renderScale, this.q.maxPixelRatio);
+    const base = Math.min(window.devicePixelRatio * this.q.renderScale, this.q.maxPixelRatio);
+    const pr = Math.max(Math.min(base, 0.75), base * this.dynScale);
     r.setPixelRatio(pr);
     r.setSize(w, h, false);
     if (this.heroes) {
@@ -549,8 +551,53 @@ export class Game {
 
   private tick() {
     this.timer.update();
-    const dt = Math.min(this.timer.getDelta(), 0.1);
+    const raw = this.timer.getDelta();
+    this.adaptResolution(raw);
+    const dt = Math.min(raw, 0.1);
     this.renderFrame(dt);
+  }
+
+  /**
+   * Resolução dinâmica: mede o tempo real dos quadros em janelas de ~1,5 s. Abaixo de ~45 FPS a
+   * resolução de renderização cai um degrau (até 55 % da base do perfil); com folga estável (> 57 FPS
+   * em duas janelas seguidas) volta a subir. A interface (HTML) não muda; só o 3D fica menos denso —
+   * em telas de celular a diferença quase não se vê, e a GPU (preenchimento, MSAA, sombreador do
+   * terreno) é o gargalo típico. Desligada com `?dyn=0`.
+   */
+  dynScale = 1;
+  private dynAcc = 0;
+  private dynN = 0;
+  private dynGood = 0;
+  private dynHold = 3;
+  private readonly dynOn = new URLSearchParams(location.search).get('dyn') !== '0';
+  private adaptResolution(raw: number) {
+    if (!this.dynOn || !this.units || document.hidden) return;
+    if (raw > 0.25) return; // aba em segundo plano, carregamento, pausa do sistema
+    if (this.dynHold > 0) {
+      this.dynHold -= raw;
+      return;
+    }
+    this.dynAcc += raw;
+    this.dynN++;
+    if (this.dynAcc < 1.5) return;
+    const ms = (this.dynAcc / this.dynN) * 1000;
+    this.dynAcc = 0;
+    this.dynN = 0;
+    let next = this.dynScale;
+    if (ms > 22) {
+      next = Math.max(0.55, this.dynScale * (ms > 33 ? 0.82 : 0.9));
+      this.dynGood = 0;
+    } else if (ms < 17.6) {
+      if (++this.dynGood >= 2) {
+        next = Math.min(1, this.dynScale * 1.08);
+        this.dynGood = 0;
+      }
+    } else this.dynGood = 0;
+    if (Math.abs(next - this.dynScale) > 0.01) {
+      this.dynScale = next;
+      this.resize();
+      this.dynHold = 1; // o quadro do redimensionamento não conta
+    }
   }
 
   /** cantos do chão visto pela câmera (para o minimapa) */
@@ -647,7 +694,7 @@ export class Game {
     this.hud?.update(dt, () => {
       const i = this.renderer.info;
       const st = this.streamStats();
-      return `qualidade: ${this.q.level}\ndraw calls: ${i.render.calls}\ntriângulos: ${(i.render.triangles / 1000).toFixed(0)}k\nzoom: ${this.rts.zoom.toFixed(2)}\nalvo: ${this.rts.target.x.toFixed(0)}, ${this.rts.target.z.toFixed(0)}\nsetores: ${st.sectors}/${st.total} (r ${st.radius} m)\nGPU veg./terreno: ${st.vegMB} / ${st.terrainMB} MB\ngeometrias: ${i.memory.geometries}, unid. dormentes: ${st.dormant}`;
+      return `qualidade: ${this.q.level} (resolução ${Math.round(this.renderer.getPixelRatio() * 100)} %)\ndraw calls: ${i.render.calls}\ntriângulos: ${(i.render.triangles / 1000).toFixed(0)}k\nzoom: ${this.rts.zoom.toFixed(2)}\nalvo: ${this.rts.target.x.toFixed(0)}, ${this.rts.target.z.toFixed(0)}\nsetores: ${st.sectors}/${st.total} (r ${st.radius} m)\nGPU veg./terreno: ${st.vegMB} / ${st.terrainMB} MB\ngeometrias: ${i.memory.geometries}, unid. dormentes: ${st.dormant}`;
     });
   }
 

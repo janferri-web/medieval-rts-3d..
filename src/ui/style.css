@@ -497,6 +497,8 @@ body.hero-mode .htoggle { top: max(8px, env(safe-area-inset-top)); }
 .hbtn.mid { width: 58px; height: 58px; }
 .hbtn.mid[data-id="block"] { right: 100px; bottom: 6px; }
 .hbtn.mid[data-id="dodge"] { right: 14px; bottom: 120px; }
+.hbtn.mid[data-id="jump"] { right: 104px; bottom: 100px; display: none; }
+body.warrior .hbtn.mid[data-id="jump"] { display: block; }
 .hbtn.ab { width: 56px; height: 56px; border-color: #7fb0ff; }
 .hbtn.a1 { right: 172px; bottom: 58px; }
 .hbtn.a2 { right: 132px; bottom: 124px; }

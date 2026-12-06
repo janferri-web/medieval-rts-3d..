@@ -251,6 +251,52 @@ function dodge(u: number, dir: 'L' | 'R' | 'B'): Pose {
   };
 }
 
+/**
+ * Pulo (o deslocamento vertical é feito pelo código; aqui só o corpo):
+ *  - impulso: agacha com o tronco à frente e o braço livre atrás, depois estende e sobe nas pontas;
+ *  - voo: um joelho sobe à frente, a outra perna fica atrás, braço livre à frente para o equilíbrio;
+ *    no fim as pernas estendem-se procurando o chão;
+ *  - aterrissagem: os joelhos absorvem o impacto e o corpo volta à base.
+ */
+function jumpUp(u: number): Pose {
+  const c = keys(u, [[0, 0], [0.6, 1], [1, 0.45]]);
+  const ext = keys(u, [[0.6, 0], [1, 1]]);
+  return {
+    hips: { y: -0.04 - 0.2 * c + 0.03 * ext, pitch: 12 * c - 4 * ext },
+    spine: { pitch: 4 + 18 * c - 8 * ext },
+    neck: { pitch: -10 * c + 4 * ext },
+    armL: kaelFreeArm(3 - 38 * c + 70 * ext),
+    armR: guardR(0, -0.05 * c + 0.12 * ext),
+    legL: { ankle: [0.17, ANKLE + 0.02 * ext, 0.08], yaw: 10, pole: [0.25, 0, 1], toes: 25 * ext, pitch: -12 * ext },
+    legR: { ankle: [-0.17, ANKLE + 0.02 * ext, -0.08], yaw: 14, pole: [-0.25, 0, 1], toes: 25 * ext, pitch: -12 * ext },
+  };
+}
+function jumpAir(u: number): Pose {
+  const tuck = keys(u, [[0, 0.25], [0.35, 1], [0.72, 0.85], [1, 0.1]]);
+  const reach = keys(u, [[0.6, 0], [1, 1]]);
+  return {
+    hips: { y: -0.02 - 0.06 * tuck, pitch: 6 * tuck },
+    spine: { pitch: 6 + 6 * tuck - 4 * reach },
+    neck: { pitch: -6 * tuck },
+    armL: kaelFreeArm(48 * tuck + 18 * reach),
+    armR: guardR(0, 0.12 * tuck),
+    legL: { ankle: [0.17, ANKLE + 0.36 * tuck, 0.1 + 0.12 * tuck], yaw: 10, pole: [0.25, 0, 1], pitch: -18 * tuck + 6 * reach },
+    legR: { ankle: [-0.17, ANKLE + 0.24 * tuck, -0.08 - 0.14 * tuck], yaw: 14, pole: [-0.25, 0, 1], pitch: -30 * tuck + 10 * reach, toes: -10 * tuck },
+  };
+}
+function jumpLand(u: number): Pose {
+  const c = keys(u, [[0, 0.35], [0.28, 1], [1, 0]]);
+  return {
+    hips: { y: -0.04 - 0.22 * c, pitch: 10 * c },
+    spine: { pitch: 4 + 16 * c },
+    neck: { pitch: -10 * c },
+    armL: kaelFreeArm(3 + 30 * c),
+    armR: guardR(0, -0.04 * c),
+    legL: { ankle: [0.18, ANKLE, 0.1], yaw: 10, pole: [0.25, 0, 1] },
+    legR: { ankle: [-0.18, ANKLE, -0.1], yaw: 14, pole: [-0.25, 0, 1] },
+  };
+}
+
 /** guarda com a espada atravessada (mão esquerda no dorso da lâmina) */
 function blockPose(k: number, jolt = 0): Pose {
   const hand: V3 = [-0.24, 1.3 - 0.04 * jolt, 0.34 - 0.06 * jolt];
@@ -343,6 +389,9 @@ export const HERO_CLIPS: Record<string, ClipDef> = {
   klDodgeL: { name: 'klDodgeL', duration: 0.55, loop: false, pose: (u) => dodge(u, 'L') },
   klDodgeR: { name: 'klDodgeR', duration: 0.55, loop: false, pose: (u) => dodge(u, 'R') },
   klDodgeB: { name: 'klDodgeB', duration: 0.55, loop: false, pose: (u) => dodge(u, 'B') },
+  klJumpUp: { name: 'klJumpUp', duration: 0.2, loop: false, pose: jumpUp },
+  klJumpAir: { name: 'klJumpAir', duration: 0.59, loop: false, pose: jumpAir },
+  klJumpLand: { name: 'klJumpLand', duration: 0.3, loop: false, pose: jumpLand },
   // ================================================= reações
   klHit: { name: 'klHit', duration: 0.6, loop: false, pose: (u) => hit(u, freeL(0), guardR(0)) },
   klStun: {

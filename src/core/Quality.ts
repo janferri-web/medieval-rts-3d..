@@ -30,6 +30,12 @@ export interface QualitySettings {
   anisotropy: number;
   /** Escala da resolução das texturas carregadas (1 = original). */
   textureScale: number;
+  /** Personagens: distâncias (m) de troca de LOD [LOD0→LOD1, LOD1→LOD2] */
+  charLod: [number, number];
+  /** Personagens: animação completa até [0] m, a 30 Hz até [1] m, depois 15 Hz */
+  charAnim: [number, number];
+  /** Personagens projetam sombra só até este LOD (0 = só o mais próximo) */
+  charShadowLod: number;
 }
 
 const PRESETS: Record<QualityLevel, Omit<QualitySettings, 'level'>> = {
@@ -48,6 +54,9 @@ const PRESETS: Record<QualityLevel, Omit<QualitySettings, 'level'>> = {
     reflectionScale: 0.35,
     anisotropy: 2,
     textureScale: 0.5,
+    charLod: [16, 45],
+    charAnim: [18, 50],
+    charShadowLod: 0,
   },
   medium: {
     renderScale: 1,
@@ -64,6 +73,9 @@ const PRESETS: Record<QualityLevel, Omit<QualitySettings, 'level'>> = {
     reflectionScale: 0.4,
     anisotropy: 4,
     textureScale: 1,
+    charLod: [24, 60],
+    charAnim: [28, 70],
+    charShadowLod: 0,
   },
   high: {
     renderScale: 1,
@@ -80,6 +92,9 @@ const PRESETS: Record<QualityLevel, Omit<QualitySettings, 'level'>> = {
     reflectionScale: 0.5,
     anisotropy: 8,
     textureScale: 1,
+    charLod: [38, 85],
+    charAnim: [60, 110],
+    charShadowLod: 1,
   },
 };
 
