@@ -297,6 +297,32 @@ function jumpLand(u: number): Pose {
   };
 }
 
+/**
+ * Escalada de escada (de frente para o costado): o corpo sobe em ritmo constante; cada pé fica
+ * apoiado num degrau (desce em relação ao quadril) e depois sobe ao seguinte; as mãos alternam nos
+ * degraus acima da cabeça, em oposição aos pés.
+ */
+function climb(u: number): Pose {
+  const step = 0.33;
+  // fase 0..1 de cada membro: 0–0,62 apoiado, 0,62–1 subindo ao próximo degrau
+  const limb = (ph: number) => {
+    const f = ((ph % 1) + 1) % 1;
+    if (f < 0.62) return { h: step * (1 - f / 0.62), lift: 0 };
+    const k = (f - 0.62) / 0.38;
+    return { h: step * k, lift: Math.sin(Math.PI * k) };
+  };
+  const fL = limb(u), fR = limb(u + 0.5), hL = limb(u + 0.5), hR = limb(u);
+  return {
+    hips: { y: -0.12, z: -0.06, pitch: 4 },
+    spine: { pitch: 8 },
+    neck: { pitch: -18 },
+    armL: { hand: [0.2, 1.62 + hL.h + 0.06 * hL.lift, 0.36 - 0.06 * hL.lift], pole: [1, -0.6, -0.5], curl: 0.9, thumb: 0.8 },
+    armR: { hand: [-0.2, 1.62 + hR.h + 0.06 * hR.lift, 0.36 - 0.06 * hR.lift], pole: [-1, -0.6, -0.5], curl: 0.9, thumb: 0.8 },
+    legL: { ankle: [0.13, ANKLE + fL.h + 0.08 * fL.lift, 0.2 - 0.08 * fL.lift], yaw: 4, pole: [0.15, 0, 1], pitch: 10 * fL.lift },
+    legR: { ankle: [-0.13, ANKLE + fR.h + 0.08 * fR.lift, 0.2 - 0.08 * fR.lift], yaw: 4, pole: [-0.15, 0, 1], pitch: 10 * fR.lift },
+  };
+}
+
 /** guarda com a espada atravessada (mão esquerda no dorso da lâmina) */
 function blockPose(k: number, jolt = 0): Pose {
   const hand: V3 = [-0.24, 1.3 - 0.04 * jolt, 0.34 - 0.06 * jolt];
@@ -389,6 +415,7 @@ export const HERO_CLIPS: Record<string, ClipDef> = {
   klDodgeL: { name: 'klDodgeL', duration: 0.55, loop: false, pose: (u) => dodge(u, 'L') },
   klDodgeR: { name: 'klDodgeR', duration: 0.55, loop: false, pose: (u) => dodge(u, 'R') },
   klDodgeB: { name: 'klDodgeB', duration: 0.55, loop: false, pose: (u) => dodge(u, 'B') },
+  klClimb: { name: 'klClimb', duration: 1.0, loop: true, speed: 0.66, pose: climb },
   klJumpUp: { name: 'klJumpUp', duration: 0.2, loop: false, pose: jumpUp },
   klJumpAir: { name: 'klJumpAir', duration: 0.59, loop: false, pose: jumpAir },
   klJumpLand: { name: 'klJumpLand', duration: 0.3, loop: false, pose: jumpLand },

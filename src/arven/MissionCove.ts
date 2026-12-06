@@ -4,7 +4,7 @@ import { ARVEN } from './ArvenConfig';
 import { Prop, campfireKit, chestKit, palisadeKit, tentKit } from './QuestModels';
 import type { Soldier, SoldierKind } from '../units/Soldier';
 import type { Ship } from '../naval/Ship';
-import { LandingOp } from '../naval/Transport';
+import { LandingOp, railHop } from '../naval/Transport';
 import { SHIP_SPECS } from '../naval/ShipTypes';
 import type { Target } from '../combat/Targets';
 import { BALANCE } from '../config/balance';
@@ -299,12 +299,11 @@ export class MissionCove implements Mission {
   /** posto de Arven no convés: o mais à proa entre os da tropa */
   /** posto de Arven no convés: o mais afastado dos mastros (o arco e o escudo não atravessam a madeira) */
   private arvenSlot(ship: Ship) {
+    // o posto livre com mais folga (arco aberto, escudo e capa não atravessam a madeira)
     let best = 0, bs = -1e9;
     ship.model.slots.forEach((sl, i) => {
       if (sl.kind !== 'troop' || ship.aboard.some((a) => a.slot === i)) return;
-      let clear = Infinity;
-      for (const m of ship.spec.masts) clear = Math.min(clear, Math.hypot(sl.pos.x, sl.pos.z - m.z));
-      const score = Math.min(clear, 2.6) + sl.pos.z * 0.01;
+      const score = sl.clear + sl.pos.z * 0.01;
       if (score > bs) (bs = score), (best = i);
     });
     return best;
@@ -320,25 +319,42 @@ export class MissionCove implements Mission {
     const walk = 'klWalk';
     const slot = ship.model.slots[this.arvenSlot(ship)];
     const deck = () => ship.toWorld(slot.pos, new THREE.Vector3());
-    // ponto do tabuleiro do píer em frente ao posto no convés
-    const o = port.toWorld(0, 0, 0), fw = port.toWorld(0, 0, 1).sub(o), rt = port.toWorld(1, 0, 0).sub(o);
-    const d = deck().sub(o);
-    const zl = THREE.MathUtils.clamp(d.dot(fw), 2, port.pierLen - 1), xl = Math.sign(d.dot(rt)) * 1.2;
+    const pierSide = Math.sign(ship.root.worldToLocal(port.pos.clone()).x) || 1;
     const root = port.pierRoot();
-    const beside = port.toWorld(xl, root.y - port.pos.y, zl);
-    beside.y = root.y;
+    // escada do costado do lado do píer: pé no tabuleiro, de frente para o casco, sobe degrau a degrau
+    const lad = ship.model.boarding.find((b) => b.side === pierSide) ?? ship.model.boarding[0];
+    const ladX = (y: number) => lad.side * (ship.model.halfBeamAt(lad.pos.z, y) + 0.5);
+    const pierLocalY = () => ship.root.worldToLocal(port.pierRoot()).y;
+    const ladTopY = lad.pos.y + 0.94;
+    const ladderLow = () => {
+      const y = pierLocalY();
+      return ship.toWorld(new THREE.Vector3(ladX(y), y, lad.pos.z), new THREE.Vector3());
+    };
+    const ladderTop = () => ship.toWorld(new THREE.Vector3(ladX(ladTopY), ladTopY, lad.pos.z), new THREE.Vector3());
+    const faceHull = () => {
+      const a = ship.toWorld(new THREE.Vector3(lad.side, 0, 0), new THREE.Vector3()), b = ship.toWorld(new THREE.Vector3(0, 0, 0), new THREE.Vector3());
+      return Math.atan2(b.x - a.x, b.z - a.z);
+    };
+    const insideLad = () => ship.toWorld(new THREE.Vector3(lad.pos.x, lad.pos.y, lad.pos.z), new THREE.Vector3());
+    const climbClip = c.avatar.clip('klClimb') ? 'klClimb' : walk;
     const from0 = c.pos.clone(), foot = port.pierFoot();
     const leg = (from: () => THREE.Vector3, to: () => THREE.Vector3, speed: number, arc: number, then: () => void) => {
       c.transfer = { from, to, t: 0, dur: Math.max(0.5, from().distanceTo(to()) / speed), arc, clip: walk, onDone: then };
     };
     leg(() => from0, () => foot, 1.9, 0, () =>
       port.rampTransfer(c, true, walk, () =>
-        leg(() => root, () => beside, 1.8, 0, () =>
-          leg(() => beside, deck, 1.5, 0.3, () => {
-            c.carrier = { obj: ship.root, local: slot.pos.clone(), yaw: 0 };
-            this.depart();
-          }),
-        ),
+        leg(() => root, ladderLow, 1.8, 0, () => {
+          // sobe a escada do costado (sem atravessar o casco) e passa por cima da amurada
+          const h = Math.max(0.4, ladTopY - pierLocalY());
+          c.transfer = { from: ladderLow, to: ladderTop, t: 0, dur: h / 0.65, arc: 0, clip: climbClip, face: faceHull, onDone: () =>
+            railHop(c, ship, ladderTop, insideLad, () =>
+              leg(insideLad, deck, 1.3, 0, () => {
+                c.carrier = { obj: ship.root, local: slot.pos.clone(), yaw: 0 };
+                this.depart();
+              }),
+            ),
+          };
+        }),
       ),
     );
   }
@@ -384,8 +400,10 @@ export class MissionCove implements Mission {
       c.transfer = { from, to, t: 0, dur: Math.max(0.6, from().distanceTo(to()) / speed), arc: 0, clip: walk, onDone: then };
     };
     leg(() => ship.toWorld(local, new THREE.Vector3()), () => op.boardPoint(), 1.4, () =>
-      leg(() => plank.start(new THREE.Vector3()), () => end, 1.2, () =>
-        leg(() => end, () => beach, 1.7, done),
+      railHop(c, ship, () => op.boardPoint(), () => plank.start(new THREE.Vector3()), () =>
+        leg(() => plank.start(new THREE.Vector3()), () => end, 1.2, () =>
+          leg(() => end, () => beach, 1.7, done),
+        ),
       ),
     );
   }

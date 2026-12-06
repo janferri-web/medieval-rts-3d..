@@ -214,7 +214,9 @@ export class Gangplank {
   }
   start(out = new THREE.Vector3()) {
     const b = this.ship.model.boarding.find((p) => p.side === this.side)!.pos;
-    return this.ship.toWorld(new THREE.Vector3(b.x + this.side * 0.7, b.y + 0.9, b.z), out);
+    // apoiada por fora da amurada, um pouco abaixo do corrimão
+    const y = b.y + 0.9;
+    return this.ship.toWorld(new THREE.Vector3(this.side * (this.ship.model.halfBeamAt(b.z, y) + 0.45), y, b.z), out);
   }
   update() {
     const a = this.start(_v);
@@ -372,9 +374,9 @@ export class LandingOp {
         clip: walkClip(u),
         onDone: () => {
           this.busy = false; // o próximo já pode começar a andar
-          // desce pela prancha
+          // passa por cima da amurada até a cabeça da prancha e desce por ela
           const plank = this.plank!;
-          u.transfer = {
+          railHop(u, s, boardW, () => plank.start(new THREE.Vector3()), () => (u.transfer = {
             from: () => plank.start(new THREE.Vector3()),
             to: () => plank.end.clone(),
             t: 0,
@@ -382,7 +384,7 @@ export class LandingOp {
             arc: 0,
             clip: walkClip(u),
             onDone: () => this.ashore(u),
-          };
+          }));
         },
       };
       return;
@@ -517,6 +519,35 @@ function walkClip(u: Unit) {
   return p ? `${p}Walk` : 'walk';
 }
 
+const _ia = new THREE.Vector3(), _ib = new THREE.Vector3(), _im = new THREE.Matrix4();
+/**
+ * Arco (m) de um deslocamento entre dois pontos (mundo) para que os pés passem por cima da amurada
+ * onde a reta cruza o costado (sem atravessar a madeira).
+ */
+export function hopArc(ship: Ship, a: THREE.Vector3, b: THREE.Vector3) {
+  _im.copy(ship.root.matrixWorld).invert();
+  const la = _ia.copy(a).applyMatrix4(_im), lb = _ib.copy(b).applyMatrix4(_im);
+  let arc = 0.2;
+  for (let i = 1; i < 24; i++) {
+    const t = i / 24;
+    const x = la.x + (lb.x - la.x) * t, y = la.y + (lb.y - la.y) * t, z = la.z + (lb.z - la.z) * t;
+    const rail = ship.model.deckY(z) + 1.05;
+    const hb = ship.model.halfBeamAt(z, rail);
+    // só sobre a própria amurada (a cabeça da prancha fica por fora do costado)
+    if (Math.abs(x) > hb - 0.22 && Math.abs(x) < hb + 0.22) arc = Math.max(arc, (rail + 0.15 - y) / Math.sin(Math.PI * t));
+  }
+  return Math.min(arc, 1.3);
+}
+/** clipe do salto sobre a amurada: o pulo dos campeões, senão o passo */
+export function hopClip(u: Unit) {
+  return u.avatar.clip('klJumpAir') ? 'klJumpAir' : walkClip(u);
+}
+/** salta a amurada entre dois pontos (mundo, funções porque o navio balança) */
+export function railHop(u: Unit, ship: Ship, from: () => THREE.Vector3, to: () => THREE.Vector3, then: () => void) {
+  const arc = hopArc(ship, from(), to());
+  u.transfer = { from, to, t: 0, dur: 0.75 + arc * 0.15, arc, clip: hopClip(u), onDone: then };
+}
+
 /** Embarque (processo inverso): a unidade caminha até a prancha, sobe e ocupa um posto no convés. */
 export function embarkViaPlank(u: Unit, ship: Ship, plank: Gangplank, slot: number, then?: () => void) {
   const end = plank.end.clone();
@@ -530,19 +561,24 @@ export function embarkViaPlank(u: Unit, ship: Ship, plank: Gangplank, slot: numb
       clip: walkClip(u),
       onDone: () => {
         const local = ship.model.slots[slot].pos;
-        u.transfer = {
-          from: () => plank.start(new THREE.Vector3()),
-          to: () => ship.toWorld(local, new THREE.Vector3()),
-          t: 0,
-          dur: 2.2,
-          arc: 0,
-          clip: walkClip(u),
-          onDone: () => {
-            u.carrier = { obj: ship.root, local: local.clone(), yaw: ship.model.slots[slot].yaw };
-            ship.aboard.push({ unit: u, slot });
-            then?.();
-          },
-        };
+        const b = ship.model.boarding.find((p) => p.side === plank.side)!.pos;
+        const board = () => ship.toWorld(b, new THREE.Vector3());
+        // salta a amurada para dentro e anda pelo convés até o posto
+        railHop(u, ship, () => plank.start(new THREE.Vector3()), board, () => {
+          u.transfer = {
+            from: board,
+            to: () => ship.toWorld(local, new THREE.Vector3()),
+            t: 0,
+            dur: Math.max(0.8, b.distanceTo(local) / 1.2),
+            arc: 0,
+            clip: walkClip(u),
+            onDone: () => {
+              u.carrier = { obj: ship.root, local: local.clone(), yaw: ship.model.slots[slot].yaw };
+              ship.aboard.push({ unit: u, slot });
+              then?.();
+            },
+          };
+        });
       },
     };
   }, { clip: walkClip(u), speed: BALANCE.walkSpeed });

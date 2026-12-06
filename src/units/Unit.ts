@@ -22,6 +22,8 @@ export interface Transfer {
   arc: number; // altura do arco (salto/descida)
   clip: string;
   onDone: () => void;
+  /** rumo fixo (mundo) durante o deslocamento — ex.: de frente para o costado na escada */
+  face?: () => number;
 }
 
 const _v = new THREE.Vector2();
@@ -175,7 +177,8 @@ export class Unit implements Target {
       this.pos.lerpVectors(a, b, tr.t);
       this.pos.y += Math.sin(Math.PI * tr.t) * tr.arc;
       const dx = b.x - a.x, dz = b.z - a.z;
-      if (Math.hypot(dx, dz) > 0.2) {
+      if (tr.face) this.yaw += angDiff(tr.face(), this.yaw) * Math.min(1, dt * 8);
+      else if (Math.hypot(dx, dz) > 0.2) {
         const want = Math.atan2(dx, dz);
         this.yaw += angDiff(want, this.yaw) * Math.min(1, dt * 8);
       }

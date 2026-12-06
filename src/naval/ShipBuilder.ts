@@ -29,6 +29,63 @@ export interface DeckSlot {
   kind: 'troop' | 'archer';
   /** direção preferida do olhar (yaw local) */
   yaw: number;
+  /** folga horizontal (m) até a estrutura sólida mais próxima, do piso até 2,3 m acima */
+  clear: number;
+}
+
+/**
+ * Pontos da geometria sólida do navio (amostrados sobre os triângulos, ~0,2 m) numa grade
+ * horizontal de 0,5 m, para medir a folga em volta de um posto no convés.
+ */
+class DeckObstacles {
+  private cells = new Map<number, number[]>();
+  private static key(ix: number, iz: number) {
+    return (ix + 512) * 4096 + (iz + 2048);
+  }
+  constructor(buckets: { parts: THREE.BufferGeometry[] }[]) {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
+    for (const bk of buckets)
+      for (const g of bk.parts) {
+        const p = g.getAttribute('position') as THREE.BufferAttribute;
+        if (g.getAttribute('aSail') || g.getAttribute('aFlag')) continue;
+        for (let i = 0; i + 2 < p.count; i += 3) {
+          a.fromBufferAttribute(p, i);
+          b.fromBufferAttribute(p, i + 1);
+          c.fromBufferAttribute(p, i + 2);
+          const n = Math.min(40, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.2));
+          for (let u = 0; u <= n; u++)
+            for (let v = 0; v <= n - u; v++) {
+              const w = n === 0 ? 1 : 1 - (u + v) / n;
+              const uu = n === 0 ? 0 : u / n, vv = n === 0 ? 0 : v / n;
+              q.set(0, 0, 0).addScaledVector(a, w).addScaledVector(b, uu).addScaledVector(c, vv);
+              this.push(q.x, q.y, q.z);
+            }
+        }
+      }
+  }
+  private push(x: number, y: number, z: number) {
+    const k = DeckObstacles.key(Math.floor(x / 0.5), Math.floor(z / 0.5));
+    let l = this.cells.get(k);
+    if (!l) this.cells.set(k, (l = []));
+    l.push(x, y, z);
+  }
+  /** menor distância horizontal (até 1,6 m) a um sólido entre floor + 0,1 m e floor + 2,3 m */
+  clearance(x: number, floor: number, z: number) {
+    let best = 1.6;
+    const ix = Math.floor(x / 0.5), iz = Math.floor(z / 0.5);
+    for (let j = -4; j <= 4; j++)
+      for (let i = -4; i <= 4; i++) {
+        const l = this.cells.get(DeckObstacles.key(ix + i, iz + j));
+        if (!l) continue;
+        for (let k = 0; k < l.length; k += 3) {
+          const y = l[k + 1];
+          if (y < floor + 0.1 || y > floor + 2.3) continue;
+          const d = Math.hypot(l[k] - x, l[k + 2] - z);
+          if (d < best) best = d;
+        }
+      }
+    return best;
+  }
 }
 
 export interface ShipModel {
@@ -660,7 +717,7 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
       const y = 0.25 + k * ((H.deck(t) + 0.9 - 0.25) / 6);
       W.add(metricBox(0.75, 0.07, 0.14), M(side * (H.halfBeamAtY(t, y) + 0.08), y, H.z(t)), hullColors.wale);
     }
-    boarding.push({ side, pos: new THREE.Vector3(side * (H.halfBeamAtY(t, H.deck(t)) - 0.4), H.deck(t), H.z(t)) });
+    boarding.push({ side, pos: new THREE.Vector3(side * (H.halfBeamAtY(t, H.deck(t) + 1) - 0.65), H.deck(t), H.z(t)) });
   }
   // cabrestante, escotilhas, barris
   {
@@ -691,36 +748,81 @@ export function buildShip(spec: ShipSpec, f: Faction, mats: ShipMaterials, lowDe
   }
 
   // ---- postos no convés para tropas e arqueiros
+  // Folga medida contra a geometria sólida real (amuradas inclinadas, antepara e escada dos castelos,
+  // mastros, cabrestante, barris, escotilha, cordame): cada posto fica onde um homem em pé (2,2 m na
+  // escala do jogo, braços, escudo, arco) cabe sem atravessar nada.
+  const obst = new DeckObstacles([W, D, I, R]);
   const slots: DeckSlot[] = [];
   const nTroop = spec.capacity;
-  const midDeck = { t0: spec.aftcastle.len / L + 0.04, t1: spec.forecastle ? 1 - spec.forecastle.len / L - 0.03 : 0.86 };
-  const cols = spec.cls === 'galleon' ? 4 : spec.cls === 'nau' ? 3 : 2;
-  const rowsN = Math.ceil(nTroop / cols);
-  for (let r = 0; r < rowsN; r++)
-    for (let c = 0; c < cols && slots.length < nTroop; c++) {
-      const t = midDeck.t0 + ((r + 0.5) / rowsN) * (midDeck.t1 - midDeck.t0);
-      const y = H.deck(t);
-      const hb = H.halfBeamAtY(t, y + 0.5) - 0.7;
-      const x = -hb + (c / (cols - 1)) * hb * 2;
-      if (Math.abs(x) < 0.7 && Math.abs(t - 0.56) < 0.05) continue;
-      slots.push({ pos: new THREE.Vector3(x * 0.85, y, H.z(t)), kind: 'troop', yaw: 0 });
+  const aftEnd = spec.aftcastle.len / L, foreStart = spec.forecastle ? 1 - spec.forecastle.len / L : 0.97;
+  {
+    // candidatos no convés principal (entre os castelos), numa grade fina
+    const cand: { p: THREE.Vector3; clear: number }[] = [];
+    const z0 = H.z(aftEnd + 0.015), z1 = H.z(foreStart - 0.015);
+    for (let z = z0; z <= z1; z += 0.3) {
+      const t = H.t(z), y = H.deck(t);
+      const hb = H.halfBeamAtY(t, y + 1.0);
+      for (let x = -hb + 0.3; x <= hb - 0.3; x += 0.25) {
+        const clear = Math.min(obst.clearance(x, y, z), hb - Math.abs(x) + 0.1);
+        cand.push({ p: new THREE.Vector3(x, y, z), clear });
+      }
     }
-  // arqueiros: junto às amuradas e no topo dos castelos
+    // escolha gulosa: maior folga primeiro, sem dois postos colados (1,15 m entre centros)
+    const pick = (need: number, minClear: number) => {
+      cand.sort((p, q) => q.clear - p.clear || p.p.z - q.p.z);
+      for (const c of cand) {
+        if (slots.length >= need) break;
+        if (c.clear < minClear) break;
+        if (slots.some((sl) => Math.hypot(sl.pos.x - c.p.x, sl.pos.z - c.p.z) < 1.15)) continue;
+        slots.push({ pos: c.p.clone(), kind: 'troop', yaw: 0, clear: c.clear });
+      }
+    };
+    for (const m of [0.75, 0.6, 0.48, 0.36, 0]) pick(nTroop, m);
+    // da popa para a proa (ordem estável para quem distribui as tropas)
+    slots.sort((p, q) => p.pos.z - q.pos.z || p.pos.x - q.pos.x);
+  }
+  // arqueiros: junto às amuradas e no topo dos castelos, recuados até caberem
+  // (no castelo de popa, desce um nível quando o topo é apertado demais para o arco)
   for (let a = 0; a < spec.archerSlots; a++) {
     const side = a % 2 === 0 ? 1 : -1;
-    let t: number, y: number;
-    if (a < 2) {
-      t = (spec.aftcastle.len / L) * 0.55;
-      y = H.deck(t) + spec.aftcastle.levels * 2.05;
-    } else if (a < 4 && spec.forecastle) {
-      t = 1 - (spec.forecastle.len / L) * 0.45;
-      y = H.deck(t) + spec.forecastle.levels * 1.9;
-    } else {
-      t = 0.3 + (Math.floor(a / 2) / Math.max(1, spec.archerSlots / 2)) * 0.45;
-      y = H.deck(t);
+    const levels = a < 2 ? Array.from({ length: spec.aftcastle.levels }, (_, i) => spec.aftcastle.levels - i) : [0];
+    let pick: { x: number; y: number; z: number; c: number } | null = null;
+    for (const lvl of levels) {
+      let t: number, y: number;
+      if (a < 2) {
+        const hi = aftEnd * (1 - (lvl - 1) * 0.22), lo = lvl < spec.aftcastle.levels ? aftEnd * (1 - lvl * 0.22) : 0;
+        t = lo > 0 ? (lo + hi) / 2 : hi * 0.55;
+        y = H.deck(t) + lvl * 2.05;
+      } else if (a < 4 && spec.forecastle) {
+        t = 1 - (spec.forecastle.len / L) * 0.45;
+        y = H.deck(t) + spec.forecastle.levels * 1.9;
+      } else {
+        t = 0.3 + (Math.floor(a / 2) / Math.max(1, spec.archerSlots / 2)) * 0.45;
+        y = H.deck(t);
+      }
+      // procura em volta do ponto nominal (junto à amurada) o lugar com folga, preferindo ficar perto dele
+      const z0 = H.z(t);
+      let best = { x: side * (H.halfBeamAtY(t, y + 0.6) - 0.55), z: z0, c: -1, score: -1e9 };
+      for (let dz = -1.6; dz <= 1.6; dz += 0.2) {
+        const z = z0 + dz, tz = H.t(z);
+        // mesmo piso (castelo ou convés) no ponto testado
+        const floor = a < 2 ? H.deck(tz) + lvl * 2.05 : a < 4 && spec.forecastle ? H.deck(tz) + spec.forecastle.levels * 1.9 : H.deck(tz);
+        if (Math.abs(floor - y) > 0.25) continue;
+        if (a < 2 && tz > aftEnd * (1 - (lvl - 1) * 0.22) - 0.02) continue;
+        if (a < 2 && lvl < spec.aftcastle.levels && tz < aftEnd * (1 - lvl * 0.22) + 0.02) continue; // sob o nível de cima (coberto)
+        if (a >= 2 && a < 4 && spec.forecastle && tz < foreStart + 0.02) continue;
+        const hb = H.halfBeamAtY(tz, y + 0.6);
+        for (let x = hb - 0.45; x > 0.2; x -= 0.1) {
+          const c = Math.min(obst.clearance(side * x, y, z), hb - x + 0.1);
+          if (slots.some((sl) => Math.abs(sl.pos.y - y) < 0.5 && Math.hypot(sl.pos.x - side * x, sl.pos.z - z) < 1.0)) continue;
+          const score = Math.min(c, 0.7) * 3 - Math.abs(dz) * 0.25 - (hb - x) * 0.3;
+          if (score > best.score) best = { x: side * x, z, c, score };
+        }
+      }
+      if (!pick || best.c > pick.c) pick = { x: best.x, y, z: best.z, c: best.c };
+      if (best.c >= 0.5) break;
     }
-    const hb = H.halfBeamAtY(t, y + 0.6) - 0.55;
-    slots.push({ pos: new THREE.Vector3(side * hb, y, H.z(t)), kind: 'archer', yaw: (side * Math.PI) / 2 });
+    slots.push({ pos: new THREE.Vector3(pick!.x, pick!.y, pick!.z), kind: 'archer', yaw: (side * Math.PI) / 2, clear: pick!.c });
   }
 
   // ---- montagem

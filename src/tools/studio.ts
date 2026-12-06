@@ -38,7 +38,7 @@ const VARIANTS: { v: CharacterVariant; name: string }[] = [
 const KAEL_LABELS: Record<string, string> = {
   klIdle: 'Repouso', klWalk: 'Caminhada', klWalkB: 'Caminhada para trás', klWalkL: 'Lateral esquerda', klWalkR: 'Lateral direita', klRun: 'Corrida',
   klAtk1: 'Golpe 1', klAtk2: 'Golpe 2', klAtk3: 'Golpe 3 (final)', klBlockIn: 'Guarda (entrada)', klBlock: 'Guarda', klBlockHit: 'Guarda: golpe aparado', klBlockBreak: 'Guarda quebrada',
-  klDodgeL: 'Esquiva esquerda', klDodgeR: 'Esquiva direita', klDodgeB: 'Esquiva para trás', klJumpUp: 'Pulo — impulso', klJumpAir: 'Pulo — no ar', klJumpLand: 'Pulo — aterrissagem', klHit: 'Reação ao impacto', klStun: 'Atordoado', klDown: 'Queda', klDownIdle: 'Caído', klRise: 'Levantar',
+  klDodgeL: 'Esquiva esquerda', klDodgeR: 'Esquiva direita', klDodgeB: 'Esquiva para trás', klJumpUp: 'Pulo — impulso', klClimb: 'Subir escada', klJumpAir: 'Pulo — no ar', klJumpLand: 'Pulo — aterrissagem', klHit: 'Reação ao impacto', klStun: 'Atordoado', klDown: 'Queda', klDownIdle: 'Caído', klRise: 'Levantar',
   klChannel: 'Lâmina da Tempestade (ativação)', klDashPrep: 'Investida (preparo)', klDashRun: 'Investida (avanço)', klDashHit: 'Investida (golpe)', klUltCharge: 'Fúria Celestial (preparo)', klUltStrike: 'Fúria Celestial (descarga)',
 };
 const GROUPS: { title: string; test: (n: string) => boolean }[] = [
