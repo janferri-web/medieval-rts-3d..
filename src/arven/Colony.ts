@@ -387,7 +387,11 @@ export class Colony {
       }
       if (this.hauled >= total) continue;
       if (Math.hypot(w.pos.x - b.x, w.pos.z - b.y) < 9) {
-        w.playAction('pickup', () => w.avatar.equip('carry', 'basket', 'basket'));
+        w.playAction('pickup', () => {
+          // volume nas mãos: a ação termina e o colono segue para a pilha
+          w.avatar.equip('carry', 'basket', 'basket');
+          w.action = null;
+        });
       } else {
         const f = this.g.nav.nearestFree(b.x + (this.pilePos().x - b.x) * 0.12, b.y + (this.pilePos().z - b.y) * 0.12, 8);
         if (!f || !w.moveTo(f.x, f.y, undefined, { clip: 'walk', speed: BALANCE.walkSpeed })) {

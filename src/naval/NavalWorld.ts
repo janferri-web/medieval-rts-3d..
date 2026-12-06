@@ -310,7 +310,8 @@ export class NavalWorld {
     const d = Math.hypot(dx, dz) || 1;
     const v2 = speed * speed;
     const disc = v2 * v2 - G * (G * d * d + 2 * dy * v2);
-    const ang = disc > 0 ? Math.atan((v2 - Math.sqrt(disc)) / (G * d)) + 0.04 : Math.PI / 4;
+    // tiro mirado pelo jogador segue a balística exata (o acréscimo dos arqueiros da IA passaria por cima do alvo)
+    const ang = disc > 0 ? Math.atan((v2 - Math.sqrt(disc)) / (G * d)) + (precise ? 0 : 0.04) : Math.PI / 4;
     const dirx = dx / d + (Math.random() - 0.5) * jitter, dirz = dz / d + (Math.random() - 0.5) * jitter;
     this.arrows.push({ p: from.clone(), v: new THREE.Vector3(dirx * Math.cos(ang) * speed, Math.sin(ang) * speed, dirz * Math.cos(ang) * speed), owner, faction, dmg, fire, t: 0, stuck: 0, stuckTo: null, precise });
     this.sfx.arrow(from.x, from.z);
@@ -517,8 +518,11 @@ export class NavalWorld {
           let inside = Math.abs(u.pos.x - a.p.x) < 0.45 && Math.abs(u.pos.z - a.p.z) < 0.45 && a.p.y > u.pos.y && a.p.y < u.pos.y + 1.9;
           // flecha mirada pelo jogador: confere também o meio do trecho percorrido (não atravessa o alvo entre dois quadros)
           if (!inside && a.precise) {
-            const mx = a.p.x - a.v.x * dt * 0.5, my = a.p.y - a.v.y * dt * 0.5, mz = a.p.z - a.v.z * dt * 0.5;
-            inside = Math.abs(u.pos.x - mx) < 0.5 && Math.abs(u.pos.z - mz) < 0.5 && my > u.pos.y - 0.1 && my < u.pos.y + 2;
+            for (let k = 1; k < 6 && !inside; k++) {
+              const f = (dt * k) / 6;
+              const mx = a.p.x - a.v.x * f, my = a.p.y - a.v.y * f, mz = a.p.z - a.v.z * f;
+              inside = Math.abs(u.pos.x - mx) < 0.5 && Math.abs(u.pos.z - mz) < 0.5 && my > u.pos.y - 0.1 && my < u.pos.y + 2;
+            }
           }
           if (inside) {
             u.hit(a.dmg, a.p, { fire: a.fire });

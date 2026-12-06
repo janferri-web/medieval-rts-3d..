@@ -488,12 +488,13 @@ export function leatherApron(): THREE.Group {
     g.add(m);
     return m;
   };
-  // peitilho, saia até acima dos joelhos, cinto e alça do pescoço
-  part(0.2, 0.3, 1.25, -0.02, 0.86, 0.74);
-  part(0.215, 0.62, 2.3, -0.47, 0.92, 0.8);
-  part(0.218, 0.05, Math.PI * 2, -0.18, 0.92, 0.8, 0.7);
+  // peitilho, saia até acima dos joelhos, cinto e alça do pescoço (à frente da túnica: o osso do peito fica
+  // perto das costas, então o couro é deslocado para a frente e alargado para não sumir dentro do tronco)
+  part(0.2, 0.3, 1.25, -0.02, 0.9, 0.95).position.z = 0.05;
+  part(0.215, 0.62, 2.3, -0.47, 0.95, 1.0).position.z = 0.05;
+  part(0.218, 0.05, Math.PI * 2, -0.18, 0.95, 1.0, 0.7).position.z = 0.04;
   const strap = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.012, 5, 14, Math.PI), mat);
-  strap.position.set(0, 0.12, 0.02);
+  strap.position.set(0, 0.12, 0.06);
   strap.rotation.x = -0.5;
   g.add(strap);
   return g;

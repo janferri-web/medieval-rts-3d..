@@ -65,10 +65,10 @@ export const SANDBOX = (() => {
 export const CROP_COST: Record<CropId, Cost> = { potato: { coins: 30 }, quinoa: { coins: 40 }, barley: { coins: 30 }, fava: { coins: 35 } };
 
 /** ferreiro na bigorna (ofício fixo do edifício) */
-class SmithRole {
+export class SmithRole {
   label = 'Ferreiro — forjando';
   private started = false;
-  constructor(private w: Worker, private b: Building, private fx: import('../fx/Particles').Particles) {
+  constructor(private w: Worker, readonly b: Building, private fx: import('../fx/Particles').Particles) {
     w.avatar.equip('main', 'hammer', 'rightFist');
     w.avatar.equip('back', null, 'back');
   }

@@ -8,6 +8,7 @@ import { FarmerBehavior } from '../farm/Farmer';
 import { ShepherdRole } from '../animals/Shepherd';
 import { BuilderRole } from '../units/Builder';
 import { PorterRole } from './Trade';
+import { SmithRole } from './KingdomController';
 import type { CropId } from '../farm/CropTypes';
 import type { ShipClass } from '../naval/ShipTypes';
 import { UNIT_SPECS, RecruitKind } from './Recruit';
@@ -72,7 +73,8 @@ export class SaveSystem {
 
   save() {
     const g = this.g, kc = g.kc;
-    const workers = kc.workers().filter((w) => !w.staff);
+    // o ferreiro é um morador com ofício fixo (staff): é salvo e volta à forja no carregamento
+    const workers = kc.workers().filter((w) => !w.staff || w.role instanceof SmithRole);
     const fields = g.farm.fields;
     const blds = kc.buildings.buildings.filter((b) => b.spec.id !== 'port');
     const deposits = g.deposits.deposits;
@@ -87,11 +89,16 @@ export class SaveSystem {
       kingdom: kc.kingdom.serialize(),
       felled: [...g.work.fallen.keys()],
       buildings: blds.map((b) => ({ id: b.spec.id, x: b.pos.x, z: b.pos.z, y: b.pos.y, yaw: b.yaw, state: b.state, progress: b.progress, delivered: b.delivered, prep: b.prep, hp: b.hp })),
-      workers: workers
-        .filter((w) => !w.reserved)
-        .map((w) => {
+      workers: workers.map((w) => {
           const r = w.role as unknown;
+          // reservados (imigrantes a bordo, recrutas na fila, carpinteiros do estaleiro): voltam disponíveis no Porto
+          // — as filas não são salvas, mas a pessoa não pode sumir da população
+          if (w.reserved || w.carrier || w.transfer) {
+            const gate = kc.buildings.port.gate;
+            return { name: w.name, v: w.avatar.variant, x: gate.x, z: gate.z, role: 'idle' };
+          }
           const base = { name: w.name, v: w.avatar.variant, x: w.pos.x, z: w.pos.z };
+          if (r instanceof SmithRole) return { ...base, role: 'smith', bld: blds.indexOf(r.b) };
           if (w.farmer) return { ...base, role: 'farmer', field: fields.indexOf(w.farmer.field) };
           if (r instanceof ShepherdRole) return { ...base, role: 'shepherd', herd: herds.indexOf(r.herd) };
           if (r instanceof BuilderRole) return { ...base, role: 'builder', bld: blds.indexOf(r.b) };
@@ -160,7 +167,7 @@ export class SaveSystem {
     if (!d || d.v !== 1) return;
     const g = this.g, kc = g.kc;
     // limpa o início padrão (mantém o Porto, o estivador e o cargueiro)
-    for (const w of kc.workers()) if (!w.staff) g.units.remove(w);
+    for (const w of kc.workers()) if (!w.staff || w.role instanceof SmithRole) g.units.remove(w);
     for (const h of [...g.herds]) {
       h.sheep.length = 0;
       g.removeHerd(h);
@@ -225,7 +232,10 @@ export class SaveSystem {
       kc.prepWorker(w);
       if (s.role === 'farmer' && s.field !== undefined && fields[s.field]) w.setRole(new FarmerBehavior(w, fields[s.field]!, g.farm, g.store, kc.economy, g.fx, g.work.group));
       else if (s.role === 'shepherd' && s.herd !== undefined && herds[s.herd]) w.setRole(new ShepherdRole(w, herds[s.herd], g.store, kc.economy, g.fx, g.work.group));
-      else if (s.role === 'builder' && s.bld !== undefined && blds[s.bld] && blds[s.bld].state === 'building') kc.assignBuilder(w, blds[s.bld]);
+      else if (s.role === 'smith' && s.bld !== undefined && blds[s.bld]) {
+        w.setRole(new SmithRole(w, blds[s.bld], g.fx));
+        w.staff = true;
+      } else if (s.role === 'builder' && s.bld !== undefined && blds[s.bld] && blds[s.bld].state === 'building') kc.assignBuilder(w, blds[s.bld]);
       else if (s.role === 'wood') w.assign('wood', undefined, s.quota ?? null);
       else if (s.role === 'gold' || s.role === 'iron' || s.role === 'clay') w.assign(s.role, { deposit: s.dep !== undefined && s.dep >= 0 ? g.deposits.deposits[s.dep] : undefined });
     }

@@ -18,7 +18,7 @@ export const ARVEN = {
     regen: { ...HERO.kael.regen, vitality: [1.2, 9] },
   },
   /** arco: alcance útil, cone da mira assistida (rad), recuo antes de voltar a andar (fração do intervalo) */
-  bow: { range: 62, assist: 0.062, recover: 0.22, jitter: 0.006 },
+  bow: { range: 62, assist: 0.088, recover: 0.22, jitter: 0.006 },
   /** câmera ao mirar com o arco */
   aimCam: { dist: 3.3, side: 0.55, minPitch: -30 },
   /** queda: tempo caído antes de retomar no último ponto seguro */

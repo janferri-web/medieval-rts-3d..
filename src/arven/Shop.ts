@@ -12,6 +12,8 @@ import type { Worker } from '../units/Worker';
  * (`Champion.bounds`) e a câmera fica presa à sala (`HeroCamera.limit`). No balcão, "Comprar" abre
  * o menu; "Sair" devolve Arven à porta do lado de fora. O salvamento grava sempre o lado de fora.
  */
+const _k = new THREE.Vector3();
+
 export class Shop {
   readonly ext: Prop;
   readonly int: Prop;
@@ -89,7 +91,7 @@ export class Shop {
     document.body.appendChild(this.fade);
     a.addInteraction({ id: 'shop-enter', label: 'Entrar', icon: 'door', r: 2.4, pos: () => (this.inside ? null : this.doorOut), run: () => this.go(true) });
     a.addInteraction({ id: 'shop', label: 'Comprar', icon: 'buy', r: 1.7, pos: () => (this.inside ? this.counter : null), run: () => a.hud.openShop() });
-    a.addInteraction({ id: 'shop-exit', label: 'Sair', icon: 'door', r: 1.5, pos: () => (this.inside ? this.doorIn : null), run: () => this.go(false) });
+    a.addInteraction({ id: 'shop-exit', label: 'Sair', icon: 'door', r: 1.2, pos: () => (this.inside ? this.doorIn : null), run: () => this.go(false) });
   }
 
   /** armas expostas: os próprios modelos do jogo, nas réguas das paredes */
@@ -128,18 +130,15 @@ export class Shop {
     const p = this.local(x, z);
     return Math.abs(p.x) < ARMORY.w / 2 - 0.4 && p.z < ARMORY.d / 2 - 0.4 && p.z > ARMORY.counterZ + 0.78;
   };
-  /** câmera dentro da sala: encurta a órbita até caber e não sai pelas paredes nem pelo forro */
+  /**
+   * câmera dentro da sala: fixa no canto alto junto à porta (como nas lojas de jogos de mundo aberto),
+   * enquadrando Arven, o balcão, o armeiro e as armas da parede do fundo; acompanha Arven só com o olhar
+   */
   private camLimit = (pos: THREE.Vector3, look: THREE.Vector3) => {
-    const hw = ARMORY.w / 2 - 0.25, hd = ARMORY.d / 2 - 0.25, y0 = this.ext.y + 0.35, y1 = this.ext.y + ARMORY.h - 0.3;
-    const fits = (k: number) => {
-      const x = look.x + (pos.x - look.x) * k, y = look.y + (pos.y - look.y) * k, z = look.z + (pos.z - look.z) * k;
-      const p = this.local(x, z);
-      return Math.abs(p.x) < hw && Math.abs(p.z) < hd && y > y0 && y < y1;
-    };
-    let k = 1;
-    while (k > 0.15 && !fits(k)) k -= 0.05;
-    pos.set(look.x + (pos.x - look.x) * k, look.y + (pos.y - look.y) * k, look.z + (pos.z - look.z) * k);
-    pos.y = Math.min(y1, Math.max(y0, pos.y));
+    const A = ARMORY;
+    this.int.world(A.w / 2 - 0.55, A.h - 0.42, A.d / 2 - 0.4, pos);
+    const k = this.int.world(0, 0, A.counterZ - 0.6, _k);
+    look.set(look.x * 0.45 + k.x * 0.55, this.ext.y + 1.2, look.z * 0.45 + k.z * 0.55);
   };
 
   /** transição de entrada/saída: escurece, troca fachada ↔ interior e põe Arven do outro lado da porta */
@@ -180,5 +179,7 @@ export class Shop {
   update(_dt: number) {
     // o armeiro só é desenhado com Arven dentro da loja
     this.keeper.avatar.root.visible = this.inside;
+    // câmera fixa: o joystick segue a direção da sala (para o fundo = para o balcão)
+    if (this.inside) this.a.g.heroes.cam.yaw = this.ext.yaw;
   }
 }
