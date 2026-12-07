@@ -882,12 +882,13 @@ function applyWind(world: WorldMap, n: Simplex2, n3: Simplex2) {
       const m = 1 - smoothstep(-0.5, edge, d);
       if (m > M.data[i]) M.data[i] = m;
       // chão batido nos patamares (borda irregular)
-      const pv = (1 - smoothstep(-2, 1.5, d)) * (pad.id === 'capital' ? 0.62 : pad.id.startsWith('tower') ? 0.5 : 0.55);
+      const pv = (1 - smoothstep(-2, 1.5, d)) * (pad.id === 'capital' ? 0.3 : pad.id.startsWith('tower') ? 0.5 : 0.55);
       if (pv > P.data[i] && W.data[i] < -100) P.data[i] = pv;
     });
   }
   // estradas: máscara de caminho e faixa sem árvores (como as trilhas), depois o perfil
   const before = P.data.slice();
+  const padM = M.data.slice();
   for (const road of WIND_ROADS) {
     const pts = sampleSpline(road.pts, 0.7);
     pts.forEach((p, k) => {
@@ -904,12 +905,12 @@ function applyWind(world: WorldMap, n: Simplex2, n3: Simplex2) {
         if (v > M.data[i]) M.data[i] = v;
       });
     });
-    gradeTrail(world, { pts: road.pts, w: road.w, grade: road.grade }, null);
+    if (!road.flat) gradeTrail(world, { pts: road.pts, w: road.w, grade: road.grade }, null);
   }
-  // terra compactada das estradas novas (leve rebaixo, como as trilhas)
+  // terra compactada das estradas novas (leve rebaixo, como as trilhas; não nas ruas da capital)
   for (let i = 0; i < P.data.length; i++) {
     const dv = P.data[i] - before[i];
-    if (dv > 0 && W.data[i] < -100) g.data[i] -= dv * 0.06;
+    if (dv > 0 && W.data[i] < -100 && padM[i] < 0.99) g.data[i] -= dv * 0.06;
   }
   void WIND_CAPITAL;
 }

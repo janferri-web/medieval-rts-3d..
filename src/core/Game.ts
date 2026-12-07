@@ -54,6 +54,8 @@ import { StoreRef } from '../buildings/Store';
 import { KingdomController } from '../game/KingdomController';
 import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
+import { WindKit } from '../wind/WindKit';
+import { WindTowns } from '../wind/WindTowns';
 import { HeroSystem } from '../heroes/HeroSystem';
 import { Adventure } from '../arven/Adventure';
 import { TitleScreen } from '../ui/TitleScreen';
@@ -108,6 +110,8 @@ export class Game {
   saves!: SaveSystem;
   /** arco 1: Os Senhores da Tempestade (tribo, raio, lobos, conselheiros) */
   storm!: StormArc;
+  /** País do Vento (Aldeia da Areia, povoados, minas, porto) */
+  wind!: WindTowns;
   /** heróis jogáveis (Kael) e o modo guerreiro */
   heroes!: HeroSystem;
   forestWolves!: ForestWolves;
@@ -213,6 +217,15 @@ export class Game {
     // lobo realista (malha importada no esqueleto do lobo do jogo); sem ele, o procedural
     await loadWolfModel('lobo', q.anisotropy).catch((e) => console.warn('lobo importado indisponível', e));
     this.setupGameplay();
+    // País do Vento: modelos importados (kits com texture array) montados nos assentamentos
+    loading.set(0.835, 'Erguendo o País do Vento…');
+    {
+      const kit = await WindKit.load(q.anisotropy);
+      this.wind = new WindTowns(kit, this.world, this.grid, this.nav);
+      this.wind.build();
+      for (const l of this.wind.layers) this.vegetation.layers.push(l);
+      scene.add(this.wind.group);
+    }
 
     loading.set(0.84, 'Preparando a frota…');
     await nextFrame();
@@ -653,6 +666,7 @@ export class Game {
       this.combat.update(sdt);
       this.kc.update(sdt);
       this.storm.update(sdt);
+      this.wind.update(sdt);
       this.forestWolves.update(sdt, cam.position);
       this.adventure.update(sdt);
       this.sfx.listener.x = (focus ?? this.rts.target).x;
@@ -856,6 +870,7 @@ export class Game {
       this.combat.update(dt);
       this.kc.update(dt);
       this.storm.update(dt);
+      this.wind.update(dt);
       this.forestWolves.update(dt, this.camera.position);
       this.adventure.update(dt);
       this.heroes?.updateArena(dt);

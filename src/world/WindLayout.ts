@@ -69,7 +69,16 @@ export const WIND_PADS: WindPad[] = [
 ];
 
 /** Estradas do País do Vento (mesmo sistema das trilhas: perfil com rampa máxima, carimbo pelo eixo). */
-export const WIND_ROADS: { id: string; pts: V2[]; w: number; grade?: number }[] = [
+export const WIND_ROADS: { id: string; pts: V2[]; w: number; grade?: number; /** rua sobre patamar: sem perfil nem rebaixo */ flat?: boolean }[] = [
+  // ruas da capital (terra batida sobre o patamar de areia firme)
+  { id: 'ruaPrincipal', w: 5.2, flat: true, pts: [[56.7, -857], [56.7, -880], [56.7, -900], [56.7, -921]] },
+  { id: 'ruaTransversal', w: 4.4, flat: true, pts: [[11, -890.5], [35, -890.5], [56.7, -890.5], [78, -890.5], [94, -890.5]] },
+  { id: 'travessaFerreiro', w: 3.6, flat: true, pts: [[72.6, -858.5], [72.6, -875], [72.6, -890]] },
+  { id: 'travessaEstabulo', w: 3.2, flat: true, pts: [[72.6, -871.4], [80, -871.4], [92, -871.4]] },
+  { id: 'largoMercado', w: 5.5, flat: true, pts: [[18, -870], [34, -870], [50, -870], [54, -870]] },
+  { id: 'patioPalacio', w: 5.0, flat: true, pts: [[32, -896], [32, -890.5]] },
+  { id: 'patioTreino', w: 12, flat: true, pts: [[78, -903], [90, -903]] },
+  { id: 'ruaOeste', w: 3.2, flat: true, pts: [[17.5, -878.5], [17.5, -890.5], [17.5, -905]] },
   // portão sul da capital → entroncamento da sela (trilha existente até o Morro e o porto)
   { id: 'capSul', w: 3.6, grade: 0.12, pts: [[56.7, -850], [56.6, -840], [56.2, -828], [56, -815]] },
   // portão norte → povoado agrícola (pela margem sul do córrego)

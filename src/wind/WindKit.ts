@@ -126,11 +126,7 @@ vPvUv = aUv;
   if (kind == 1.0) {
     float sw = aCol.a;
     float ph = uTime * 2.3 + transformed.x * 0.9 + transformed.z * 0.7 - sw * 3.0;
-    #ifdef DEPTH_PACKING
-    vec3 swN = vec3(0.7, 0.0, 0.7);
-#else
-    vec3 swN = objectNormal;
-#endif
+    vec3 swN = ${depth ? 'vec3(0.7, 0.0, 0.7)' : 'objectNormal'};
     transformed += swN * sin(ph) * 0.07 * sw + vec3(0.0, 0.0, sin(ph * 0.7) * 0.05 * sw);
   }
 ${oar ? `  if (kind >= 10.0 && kind < 30.0) {
@@ -147,7 +143,6 @@ ${oar ? `  if (kind >= 10.0 && kind < 30.0) {
 }
 `,
     );
-    void depth;
   };
   patchMaterial(m, {}, (shader) => {
     vertexMods(shader, false);
@@ -181,17 +176,22 @@ varying vec2 vPvUv;
 export class WindKit {
   readonly models = new Map<string, KitModel>();
   private textures = new Map<KitId, THREE.DataArrayTexture>();
+  /** nomes das camadas de textura de cada kit (índice = camada) */
+  readonly layers = new Map<KitId, string[]>();
+  /** material compartilhado de cada kit (peças procedurais usam o mesmo) */
+  readonly shared = new Map<KitId, { m: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial }>();
   /** remos da galé (todas as galés remam juntas) */
   readonly oar = { value: new THREE.Vector2() };
 
   static async load(aniso: number, onProgress?: (p: number) => void): Promise<WindKit> {
     const k = new WindKit();
-    const kit = (await (await fetch(BASE + 'kit.json')).json()) as { textures: Record<KitId, { file: string; res: number; layers: number }>; models: Record<string, ModelDesc> };
+    const kit = (await (await fetch(BASE + 'kit.json')).json()) as { textures: Record<KitId, { file: string; res: number; layers: number; names: string[] }>; models: Record<string, ModelDesc> };
+    for (const id of ['arch', 'naval'] as KitId[]) k.layers.set(id, kit.textures[id].names);
     for (const id of ['arch', 'naval'] as KitId[]) {
       const t = kit.textures[id];
       k.textures.set(id, await loadStrip(BASE + t.file, t.res, t.layers, aniso));
     }
-    const shared = new Map<KitId, { m: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial }>();
+    const shared = k.shared;
     for (const id of ['arch', 'naval'] as KitId[]) shared.set(id, makeMaterial(k.textures.get(id)!, null, null));
     const ids = Object.keys(kit.models);
     let done = 0;
@@ -252,6 +252,13 @@ export class WindKit {
       base ??= g;
     }
     return { name: p.name, pivot: p.pivot ? new THREE.Matrix4().fromArray(p.pivot) : null, lods: geos };
+  }
+
+  /** índice da camada de textura pelo nome (ex.: 't_stone') */
+  layer(kit: KitId, name: string): number {
+    const i = this.layers.get(kit)!.indexOf(name);
+    if (i < 0) throw new Error('País do Vento: camada inexistente ' + name);
+    return i;
   }
 
   get(id: string): KitModel {
