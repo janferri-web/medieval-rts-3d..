@@ -94,3 +94,4 @@ Gerados pelo projeto na expansão das Areias do Norte (inspirada no Jalapão —
 ## A Coroa da Serra (lote `rp_*`, fornecido pelo usuário)
 - Origem: pasta do Drive do usuário "Campanha — A Coroa da Serra" (GLBs estáticos com texturas embutidas, gerados para o projeto; hashes conferidos com `rp_manifesto.json`). Cópia de trabalho em `assets-src/coroa_da_serra/` (originais não alterados; prévias `*_previa.png` fora do versionamento).
 - `rp_rei_branor.glb` → `scripts/characters/mergeParts.ts` (une corpo + manto, debrum, gola e fecho num atlas 2048²) → `assets-src/characters/branor_merged.glb` → `importMesh.ts … branor` → `public/characters/branor.*`.
+- `rp_leal_vardano_a.glb` → `mergeParts.ts` → `assets-src/characters/leal_a_merged.glb` → `importMesh.ts … leal_a` → `public/characters/leal_a.*`.

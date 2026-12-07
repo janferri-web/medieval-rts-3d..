@@ -23,6 +23,7 @@ const STUDIO_SUN = new THREE.Vector3(-0.55, 0.75, 0.6).normalize();
 const VARIANTS: { v: CharacterVariant; name: string }[] = [
   { v: 'kael', name: 'Kael' },
   { v: 'branor', name: 'Rei Branor' },
+  { v: 'leal_a', name: 'Leal vardano A' },
   { v: 'espadachim', name: 'Espadachim do reino' },
   { v: 'swordsman', name: 'Espadachim (antigo)' },
   { v: 'lanceiro', name: 'Lanceiro do reino' },
@@ -177,6 +178,9 @@ function equip(a: Avatar) {
       a.equip('main', 'tharokSword', 'rightFist');
       break;
     case 'branor':
+      break;
+    case 'leal_a':
+      a.equip('main', 'sword', 'rightFist');
       break;
     default:
       a.equip('main', 'axe', 'twoHandHeadR');
