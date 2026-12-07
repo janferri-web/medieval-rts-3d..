@@ -469,7 +469,11 @@ export class CavalrySystem {
     return this.g.kingdomColor;
   }
 
-  spawn(kind: MountedKind | 'packHorse', at: THREE.Vector3, spot: THREE.Vector3, name: string) {
+  /**
+   * `opts.faction`/`opts.color`: cavaleiros de outra facção (País do Vento) — fora da lista do reino
+   * (contagem do exército, seleção); o dono cuida do LOD do cavalo.
+   */
+  spawn(kind: MountedKind | 'packHorse', at: THREE.Vector3, spot: THREE.Vector3, name: string, opts?: { faction: import('../combat/Targets').FactionId; color: THREE.Color }) {
     if (kind === 'packHorse') {
       const h = new Horse(this.coat++, { blanket: new THREE.Color('#7a6a52'), pack: true });
       h.root.position.set(at.x, this.g.world.groundAt(at.x, at.z), at.z);
@@ -481,10 +485,12 @@ export class CavalrySystem {
     const units = this.g.units;
     const imp = IMPORTED_CAV[kind];
     const av = new Avatar(this.g.characters, imp?.rider ?? base, riderTints(units.tints(base), kind), (units as unknown as { eq: import('./Equipment').EquipmentMaterials }).eq, true);
-    const blanket = this.kingdomColor().clone();
+    const col = opts?.color ?? this.kingdomColor();
+    const blanket = col.clone();
     const heavy = kind === 'heavyCav';
-    const horse = new Horse(heavy ? [2, 5][this.coat++ % 2] : [0, 1, 3, 4, 5, 0][this.coat++ % 6], { blanket, barding: heavy ? this.kingdomColor().clone() : undefined, heavy, model: imp?.horse });
-    const r = new Rider(kind, av, this.g.nav, this.g.world, horse, this.kingdomColor());
+    const horse = new Horse(heavy ? [2, 5][this.coat++ % 2] : [0, 1, 3, 4, 5, 0][this.coat++ % 6], { blanket, barding: heavy ? col.clone() : undefined, heavy, model: imp?.horse });
+    const r = new Rider(kind, av, this.g.nav, this.g.world, horse, col);
+    if (opts) r.faction = opts.faction;
     r.name = name;
     r.place(at.x, at.z, 0);
     r.combat = this.g.combat;
@@ -492,7 +498,7 @@ export class CavalrySystem {
     this.group.add(horse.root);
     units.group.add(av.root);
     units.units.push(r);
-    this.riders.push(r);
+    if (!opts) this.riders.push(r);
     r.hold = spot.clone();
     r.commandMove(spot.x, spot.z);
     return r;

@@ -17,6 +17,8 @@ export const Diplomacy = {
     const pair = (x: FactionId, y: FactionId) => (a === x && b === y) || (a === y && b === x);
     if (pair('kingdom', 'barbarians')) return this.tribe === 'war';
     if (pair('invaders', 'barbarians')) return true;
+    // País do Vento: neutro com o reino e com a tribo; hostil a invasores e feras
+    if (a === 'wind' || b === 'wind') return a === 'invaders' || b === 'invaders';
     return true;
   },
 };

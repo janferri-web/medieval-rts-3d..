@@ -118,7 +118,7 @@ export class WorkContext {
   }
 
   /** quem usa este contexto: o reino só procura minas próprias; a tribo, as do seu território */
-  owner: 'kingdom' | 'tribe' = 'kingdom';
+  owner: 'kingdom' | 'tribe' | 'wind' = 'kingdom';
   findDeposit(kind: 'gold' | 'iron' | 'clay' | 'aeralite', from: THREE.Vector3): Deposit | null {
     let best: Deposit | null = null;
     let bd = 1e9;

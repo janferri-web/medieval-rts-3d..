@@ -62,7 +62,7 @@ export const SANDBOX = (() => {
 })();
 
 /** custo para abrir uma lavoura (sementes/mudas) */
-export const CROP_COST: Record<CropId, Cost> = { potato: { coins: 30 }, quinoa: { coins: 40 }, barley: { coins: 30 }, fava: { coins: 35 } };
+export const CROP_COST: Record<CropId, Cost> = { potato: { coins: 30 }, quinoa: { coins: 40 }, barley: { coins: 30 }, fava: { coins: 35 }, millet: { coins: 30 }, sorghum: { coins: 30 } };
 
 /** ferreiro na bigorna (ofício fixo do edifício) */
 export class SmithRole {
@@ -184,7 +184,7 @@ export class KingdomController {
     this.trader.disembark = (t) => this.disembark(t);
     // recursos iniciais
     const S = BALANCE.kingdom.start;
-    for (const r of RESOURCE_TYPES) this.economy.stock[r] = S[r];
+    for (const r of RESOURCE_TYPES) this.economy.stock[r] = S[r as keyof typeof S] ?? 0;
     this.economy.coins = S.coins;
     // oito trabalhadores no acampamento do Porto + o estivador fixo
     const camp = port.gate;
@@ -594,7 +594,7 @@ export class KingdomController {
     if (this.sel?.kind === 'unit' && this.sel.u.kind === 'worker') {
       const w = this.sel.u as Worker;
       const fld = g.farm.fieldAt(p.x, p.z);
-      if (fld && w.makeFarmerFor && !w.staff && fld.workers.size < fld.maxWorkers) {
+      if (fld && !fld.foreign && w.makeFarmerFor && !w.staff && fld.workers.size < fld.maxWorkers) {
         w.setRole(w.makeFarmerFor(fld));
         this.clearSel();
         return true;
@@ -638,7 +638,7 @@ export class KingdomController {
     }
     // lavoura?
     const f = g.farm.fieldAt(p.x, p.z);
-    if (f) {
+    if (f && !f.foreign) {
       this.openField(f);
       return true;
     }

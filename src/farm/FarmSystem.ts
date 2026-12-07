@@ -15,6 +15,9 @@ import { lumpGeometry } from '../units/Equipment';
 import { patchMaterial } from '../render/Materials';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+/** espiga do painço (cinza-palha a castanho) e panícula do sorgo (castanho-avermelhado a ocre) */
+const MILLET_HEAD: [number, number, number][] = [[1.0, 0.96, 0.86], [0.92, 0.86, 0.74], [1.05, 1.0, 0.9]];
+const SORGHUM_HEAD: [number, number, number][] = [[1.0, 0.92, 0.88], [1.1, 0.9, 0.72], [0.9, 0.82, 0.8]];
 const PANICLE: [number, number, number][] = [
   [0.95, 0.32, 0.26], // vermelha
   [1.0, 0.58, 0.22], // laranja
@@ -39,6 +42,9 @@ export class FarmSystem {
   private geos = new Map<string, THREE.BufferGeometry>();
   private mat: THREE.Material;
   private depth: THREE.Material;
+  /** folhagem do País do Vento (painço, sorgo) */
+  private windMat: THREE.Material;
+  private windDepth: THREE.Material;
   private rebuildT = 0;
   private dirty: { x0: number; z0: number; x1: number; z1: number } | null = null;
   private uploadT = 0;
@@ -60,6 +66,9 @@ export class FarmSystem {
     const m = createGroundCoverMaterials(tex, q, [190, 250], tex.andes);
     this.mat = m.mat;
     this.depth = m.depth;
+    const wm = createGroundCoverMaterials(tex, q, [190, 250], tex.wind);
+    this.windMat = wm.mat;
+    this.windDepth = wm.depth;
     const pm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.preview = new THREE.Mesh(new THREE.BufferGeometry(), pm);
     this.preview.renderOrder = 6;
@@ -74,10 +83,11 @@ export class FarmSystem {
     if (!im) {
       let g = this.geos.get(name);
       if (!g) this.geos.set(name, (g = cropGeometry(crop, key, crop.length * 31 + (typeof key === 'number' ? key : key.length) * 7)));
-      im = new THREE.InstancedMesh(g, this.mat, 512);
+      const wind = crop === 'millet' || crop === 'sorghum';
+      im = new THREE.InstancedMesh(g, wind ? this.windMat : this.mat, 512);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(512 * 3), 3);
-      im.customDepthMaterial = this.depth;
+      im.customDepthMaterial = wind ? this.windDepth : this.depth;
       im.castShadow = key !== 0 && key !== 'stubble';
       im.receiveShadow = true;
       im.frustumCulled = false;
@@ -535,15 +545,16 @@ export class FarmSystem {
         _s.set(sc, sc * (0.92 + 0.16 * ((p.yaw * 7) % 1)), sc);
         _m.compose(_p, _q, _s);
         put(this.mesh(crop, key), _m, tint);
-        if (crop === 'quinoa' && !p.harvested && g >= 0.7) {
+        if ((crop === 'quinoa' || crop === 'millet' || crop === 'sorghum') && !p.harvested && g >= 0.7) {
           // panícula: aparece e ganha cor ao amadurecer
-          const col = PANICLE[Math.floor(Math.abs(p.yaw * 1000)) % PANICLE.length];
+          const pal = crop === 'quinoa' ? PANICLE : crop === 'millet' ? MILLET_HEAD : SORGHUM_HEAD;
+          const col = pal[Math.floor(Math.abs(p.yaw * 1000)) % pal.length];
           const ripe = Math.min(1, (g - 0.7) / 0.35);
           const c: [number, number, number] = [0.75 + (col[0] - 0.75) * ripe, 0.85 + (col[1] - 0.85) * ripe, 0.6 + (col[2] - 0.6) * ripe];
-          const k = 1.5 * sc;
+          const k = (crop === 'quinoa' ? 1.5 : 1) * sc;
           _s.set(sc, k * (0.95 + 0.1 * ripe), sc);
           _m.compose(_p, _q, _s);
-          put(this.mesh('quinoa', 'panicle'), _m, c);
+          put(this.mesh(crop, 'panicle'), _m, c);
         }
       }
     }
@@ -609,7 +620,7 @@ export class FarmSystem {
 }
 
 /** fração do solo coberta pela folhagem adulta de cada cultura */
-const CANOPY_COVER: Record<string, number> = { potato: 0.95, quinoa: 0.75, barley: 1, fava: 0.85 };
+const CANOPY_COVER: Record<string, number> = { potato: 0.95, quinoa: 0.75, barley: 1, fava: 0.85, millet: 0.8, sorghum: 0.85 };
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -624,6 +635,8 @@ const CANOPY_COLORS: Record<string, [[number, number, number], [number, number, 
   quinoa: [lin(0x62773a), lin(0x7a4c36)],
   barley: [lin(0x67803a), lin(0xa99256)],
   fava: [lin(0x58744a), lin(0x4f6440)],
+  millet: [lin(0x62783a), lin(0xb09a62)],
+  sorghum: [lin(0x56703a), lin(0x9a6a40)],
 };
 function canopyColor(id: string, g: number): [number, number, number] {
   const [a, b] = CANOPY_COLORS[id];

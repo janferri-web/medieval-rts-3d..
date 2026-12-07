@@ -75,7 +75,7 @@ export class SaveSystem {
     const g = this.g, kc = g.kc;
     // o ferreiro é um morador com ofício fixo (staff): é salvo e volta à forja no carregamento
     const workers = kc.workers().filter((w) => !w.staff || w.role instanceof SmithRole);
-    const fields = g.farm.fields;
+    const fields = g.farm.fields.filter((f) => !f.foreign);
     const blds = kc.buildings.buildings.filter((b) => b.spec.id !== 'port');
     const deposits = g.deposits.deposits;
     // figurantes das missões (guarda da enseada, colonos, rebanho do curral) ficam por conta da aventura

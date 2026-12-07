@@ -271,7 +271,7 @@ export class FarmerBehavior {
     this.u.avatar.attachObject('bag', g, 'hip');
   }
   private plantRow(r: Row): void {
-    this.label = this.field.crop.id === 'potato' ? 'Plantando batata-semente' : 'Plantando sementes de fava';
+    this.label = this.field.crop.id === 'potato' ? 'Plantando batata-semente' : this.field.crop.id === 'sorghum' ? 'Plantando sementes de sorgo' : 'Plantando sementes de fava';
     this.tool(null);
     this.ensureSeedBag();
     this.row = r;
@@ -366,7 +366,7 @@ export class FarmerBehavior {
         this.u.faceTo(this.yawTo(c.obj.position.x, c.obj.position.z), () => this.act('pickup', () => this.next()));
       });
     }
-    const label: Record<string, string> = { dig: 'Colhendo batatas', cutPanicle: 'Cortando panículas de quinoa', reap: 'Ceifando cevada', pick: 'Recolhendo vagens de fava' };
+    const label: Record<string, string> = { dig: 'Colhendo batatas', cutPanicle: `Colhendo ${this.field.crop.id === 'quinoa' ? 'panículas de quinoa' : this.field.crop.id === 'millet' ? 'espigas de painço' : 'panículas de sorgo'}`, reap: 'Ceifando cevada', pick: 'Recolhendo vagens de fava' };
     this.label = label[crop.harvest];
     if (crop.harvest === 'dig') {
       this.walk(p.x - d.x * 0.85, p.z - d.y * 0.85, () =>

@@ -18,6 +18,8 @@ export interface WorkSlot {
   occupant: number | null;
 }
 
+export type DepositOwner = 'kingdom' | 'tribe' | 'wind';
+
 export class Deposit {
   readonly group = new THREE.Group();
   amount: number;
@@ -28,8 +30,8 @@ export class Deposit {
   private pieces: THREE.Mesh[] = [];
   private baseScales: THREE.Vector3[] = [];
 
-  /** dono do depósito: 'tribe' = território bárbaro (o reino só o explora após a conquista) */
-  owner: 'kingdom' | 'tribe' = 'kingdom';
+  /** dono do depósito: 'tribe' = território bárbaro (o reino só o explora após a conquista); 'wind' = País do Vento */
+  owner: DepositOwner = 'kingdom';
   /** posto oculto (descoberta pendente, ex.: Aeralita antes da pesquisa) */
   hidden = false;
   constructor(
@@ -122,12 +124,12 @@ export class DepositSystem {
 
   constructor(world: WorldMap, tex: GameTextures) {
     this.group.name = 'depositos';
-    const goldMat = createRockMaterial(tex, 0.15, 'gold');
-    const ironMat = createRockMaterial(tex, 0.1, 'iron');
-    const aerMat = createRockMaterial(tex, 0.04, 'aeralite');
-    const crystalMat = aeraliteCrystalMaterial();
+    const goldMat = (this.goldMat = createRockMaterial(tex, 0.15, 'gold'));
+    const ironMat = (this.ironMat = createRockMaterial(tex, 0.1, 'iron'));
+    const aerMat = (this.aerMat = createRockMaterial(tex, 0.04, 'aeralite'));
+    const crystalMat = (this.crystalMat = aeraliteCrystalMaterial());
     const clayTex = clayTexture();
-    const clayMat = new THREE.MeshStandardMaterial({ map: clayTex, transparent: true, roughness: 0.55, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2 });
+    const clayMat = (this.clayMat = new THREE.MeshStandardMaterial({ map: clayTex, transparent: true, roughness: 0.55, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2 }));
     patchMaterial(clayMat, {}, (shader) => {
       shader.fragmentShader = replaceChunk(
         shader.fragmentShader,
@@ -135,111 +137,129 @@ export class DepositSystem {
         `float roughnessFactor = mix(0.3, 0.85, smoothstep(0.2, 0.75, texture2D(uNoise, vWorldPosCS.xz * 0.2).g));`,
       );
     }, 'clay');
-    let id = 1;
-    for (const d of DEPOSITS) {
-      const rng = new RNG(d.seed * 131);
-      const y = world.heightAt(d.x, d.z);
-      const dep = new Deposit(id++, d.kind, new THREE.Vector3(d.x, y, d.z));
-      if (d.owner) dep.owner = d.owner;
-      if (d.kind === 'clay') {
-        // manta de argila acompanhando o relevo
-        const R = 4.4;
-        const geo = new THREE.CircleGeometry(R, 40, 0, Math.PI * 2).rotateX(-Math.PI / 2);
-        const sub = new THREE.PlaneGeometry(R * 2, R * 2, 28, 28).rotateX(-Math.PI / 2);
-        const p = sub.getAttribute('position') as THREE.BufferAttribute;
-        for (let i = 0; i < p.count; i++) {
-          const x = p.getX(i), z = p.getZ(i);
-          const r = Math.hypot(x, z) / R;
-          const bump = 0.12 * Math.max(0, 1 - r * r) + (rng.next() - 0.5) * 0.03;
-          p.setY(i, world.heightAt(d.x + x, d.z + z) - y + 0.03 + bump);
-        }
-        sub.computeVertexNormals();
-        void geo;
-        const m = new THREE.Mesh(sub, clayMat);
-        m.position.copy(dep.center);
-        m.receiveShadow = true;
-        dep.addPiece(m);
-        for (let k = 0; k < 4; k++) {
-          const a = (k / 4) * Math.PI * 2 + 0.4;
-          const sp = new THREE.Vector3(d.x + Math.cos(a) * 2.2, 0, d.z + Math.sin(a) * 2.2);
-          sp.y = world.heightAt(sp.x, sp.z);
-          const hit = new THREE.Vector3(d.x + Math.cos(a) * 1.4, 0, d.z + Math.sin(a) * 1.4);
-          hit.y = world.heightAt(hit.x, hit.z);
-          dep.slots.push({ pos: sp, facing: Math.atan2(d.x - sp.x, d.z - sp.z), hit, occupant: null });
-        }
-      } else {
-        const mat = d.kind === 'gold' ? goldMat : d.kind === 'aeralite' ? aerMat : ironMat;
-        // afloramento: bloco principal + secundários + pedregulhos
-        const parts: [number, number, number, number][] = [
-          [0, 0, 2.5, 1.35],
-          [1.7, 0.9, 1.5, 1.1],
-          [-1.4, 1.2, 1.3, 1.0],
-          [0.6, -1.8, 1.0, 0.8],
-          [-1.9, -0.9, 0.7, 0.7],
-          [2.4, -1.0, 0.55, 0.6],
-        ];
-        const geos: THREE.BufferGeometry[] = [];
-        parts.forEach(([ox, oz, size, hk], k) => {
-          const g = rockGeometry(d.seed * 10 + k, size > 1 ? 4 : 3);
+    void goldMat;
+    void ironMat;
+    void aerMat;
+    void crystalMat;
+    for (const d of DEPOSITS) this.add(world, d);
+  }
+
+  private goldMat!: THREE.Material;
+  private ironMat!: THREE.Material;
+  private aerMat!: THREE.Material;
+  private crystalMat!: THREE.Material;
+  private clayMat!: THREE.Material;
+  private nextId = 1;
+
+  /** Cria uma jazida (afloramento ou manta de argila com postos de trabalho) e o recurso no mapa. */
+  add(world: WorldMap, d: { kind: DepositKind; x: number; z: number; seed: number; owner?: DepositOwner }): Deposit {
+    const { goldMat, ironMat, aerMat, crystalMat, clayMat } = this;
+    const id = this.nextId;
+    const rng = new RNG(d.seed * 131);
+    const y = world.heightAt(d.x, d.z);
+    const dep = new Deposit(id, d.kind, new THREE.Vector3(d.x, y, d.z));
+    if (d.owner) dep.owner = d.owner;
+    if (d.kind === 'clay') {
+      // manta de argila acompanhando o relevo
+      const R = 4.4;
+      const geo = new THREE.CircleGeometry(R, 40, 0, Math.PI * 2).rotateX(-Math.PI / 2);
+      const sub = new THREE.PlaneGeometry(R * 2, R * 2, 28, 28).rotateX(-Math.PI / 2);
+      const p = sub.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), z = p.getZ(i);
+        const r = Math.hypot(x, z) / R;
+        const bump = 0.12 * Math.max(0, 1 - r * r) + (rng.next() - 0.5) * 0.03;
+        p.setY(i, world.heightAt(d.x + x, d.z + z) - y + 0.03 + bump);
+      }
+      sub.computeVertexNormals();
+      void geo;
+      const m = new THREE.Mesh(sub, clayMat);
+      m.position.copy(dep.center);
+      m.receiveShadow = true;
+      dep.addPiece(m);
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + 0.4;
+        const sp = new THREE.Vector3(d.x + Math.cos(a) * 2.2, 0, d.z + Math.sin(a) * 2.2);
+        sp.y = world.heightAt(sp.x, sp.z);
+        const hit = new THREE.Vector3(d.x + Math.cos(a) * 1.4, 0, d.z + Math.sin(a) * 1.4);
+        hit.y = world.heightAt(hit.x, hit.z);
+        dep.slots.push({ pos: sp, facing: Math.atan2(d.x - sp.x, d.z - sp.z), hit, occupant: null });
+      }
+    } else {
+      const mat = d.kind === 'gold' ? goldMat : d.kind === 'aeralite' ? aerMat : ironMat;
+      // afloramento: bloco principal + secundários + pedregulhos
+      const parts: [number, number, number, number][] = [
+        [0, 0, 2.5, 1.35],
+        [1.7, 0.9, 1.5, 1.1],
+        [-1.4, 1.2, 1.3, 1.0],
+        [0.6, -1.8, 1.0, 0.8],
+        [-1.9, -0.9, 0.7, 0.7],
+        [2.4, -1.0, 0.55, 0.6],
+      ];
+      const geos: THREE.BufferGeometry[] = [];
+      parts.forEach(([ox, oz, size, hk], k) => {
+        const g = rockGeometry(d.seed * 10 + k, size > 1 ? 4 : 3);
+        const px = d.x + ox, pz = d.z + oz;
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(ox, world.heightAt(px, pz) + size * 0.22 - y, oz),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.gauss() * 0.08, rng.next() * 6.28, rng.gauss() * 0.08)),
+          new THREE.Vector3(size, size * hk, size * rng.range(0.85, 1.1)),
+        );
+        geos.push(g.applyMatrix4(m));
+        dep.blockers.push({ x: px, z: pz, r: size * 0.95 });
+      });
+      if (d.kind === 'aeralite') {
+        // afloramento maior encaixado na encosta: lajes inclinadas e blocos caídos
+        const extra: [number, number, number, number][] = [[-3.2, 0.4, 2.1, 1.25], [3.0, 2.2, 1.8, 0.9], [-0.6, 3.1, 1.6, 1.1], [1.2, -3.4, 1.2, 0.7], [-3.6, -2.6, 0.9, 0.6]];
+        extra.forEach(([ox, oz, size, hk], k) => {
+          const g = rockGeometry(d.seed * 10 + 20 + k, size > 1 ? 4 : 3);
           const px = d.x + ox, pz = d.z + oz;
           const m = new THREE.Matrix4().compose(
-            new THREE.Vector3(ox, world.heightAt(px, pz) + size * 0.22 - y, oz),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.gauss() * 0.08, rng.next() * 6.28, rng.gauss() * 0.08)),
+            new THREE.Vector3(ox, world.heightAt(px, pz) + size * 0.18 - y, oz),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.gauss() * 0.15, rng.next() * 6.28, rng.gauss() * 0.15)),
             new THREE.Vector3(size, size * hk, size * rng.range(0.85, 1.1)),
           );
           geos.push(g.applyMatrix4(m));
           dep.blockers.push({ x: px, z: pz, r: size * 0.95 });
         });
-        if (d.kind === 'aeralite') {
-          // afloramento maior encaixado na encosta: lajes inclinadas e blocos caídos
-          const extra: [number, number, number, number][] = [[-3.2, 0.4, 2.1, 1.25], [3.0, 2.2, 1.8, 0.9], [-0.6, 3.1, 1.6, 1.1], [1.2, -3.4, 1.2, 0.7], [-3.6, -2.6, 0.9, 0.6]];
-          extra.forEach(([ox, oz, size, hk], k) => {
-            const g = rockGeometry(d.seed * 10 + 20 + k, size > 1 ? 4 : 3);
-            const px = d.x + ox, pz = d.z + oz;
-            const m = new THREE.Matrix4().compose(
-              new THREE.Vector3(ox, world.heightAt(px, pz) + size * 0.18 - y, oz),
-              new THREE.Quaternion().setFromEuler(new THREE.Euler(rng.gauss() * 0.15, rng.next() * 6.28, rng.gauss() * 0.15)),
-              new THREE.Vector3(size, size * hk, size * rng.range(0.85, 1.1)),
-            );
-            geos.push(g.applyMatrix4(m));
-            dep.blockers.push({ x: px, z: pz, r: size * 0.95 });
-          });
-        }
-        const rocks = new THREE.Mesh(mergeGeometries(geos)!, mat);
-        rocks.position.copy(dep.center);
-        rocks.castShadow = rocks.receiveShadow = true;
-        dep.addPiece(rocks);
-        if (d.kind === 'aeralite') {
-          // drusas de cristais prateados nas fendas (prismas com terminação piramidal)
-          const cg: THREE.BufferGeometry[] = [];
-          const spots: [number, number, number][] = [[0.6, 0.9, 1.0], [-1.2, 1.0, 0.8], [1.6, 0.5, 0.7], [-0.3, 1.7, 0.6], [2.2, -0.4, 0.55], [-2.6, 0.2, 0.6], [0.4, -1.5, 0.5], [-1.0, 2.6, 0.5]];
-          spots.forEach(([ox, oz, sc], k) => {
-            const hx = d.x + ox, hz = d.z + oz;
-            let top = world.heightAt(hx, hz) - y;
-            // assenta sobre a rocha: sobe até a superfície aproximada dos blocos
-            for (const p of parts) if (Math.hypot(ox - p[0], oz - p[1]) < p[2]) top = Math.max(top, world.heightAt(d.x + p[0], d.z + p[1]) - y + p[2] * p[3] * 0.55);
-            cg.push(crystalCluster(d.seed * 31 + k, sc, new THREE.Vector3(ox, top, oz)));
-          });
-          const cm = new THREE.Mesh(mergeGeometries(cg)!, crystalMat);
-          cm.position.copy(dep.center);
-          cm.castShadow = true;
-          cm.receiveShadow = true;
-          dep.addPiece(cm);
-        }
-        // locais de trabalho ao redor do bloco principal
-        for (let k = 0; k < 4; k++) {
-          const a = (k / 4) * Math.PI * 2 + 2.2;
-          const r = 2.4 * 1.0 + 0.95;
-          const sp = new THREE.Vector3(d.x + Math.cos(a) * r, 0, d.z + Math.sin(a) * r);
-          sp.y = world.heightAt(sp.x, sp.z);
-          const hit = new THREE.Vector3(d.x + Math.cos(a) * 2.0, sp.y + 0.45, d.z + Math.sin(a) * 2.0);
-          dep.slots.push({ pos: sp, facing: Math.atan2(d.x - sp.x, d.z - sp.z), hit, occupant: null });
-        }
       }
-      this.deposits.push(dep);
-      this.group.add(dep.group);
-      world.addResource({ kind: d.kind, variant: d.kind, x: d.x, y, z: d.z, radius: d.kind === 'clay' ? 5 : d.kind === 'aeralite' ? 5 : 3, amount: dep.amount });
+      const rocks = new THREE.Mesh(mergeGeometries(geos)!, mat);
+      rocks.position.copy(dep.center);
+      rocks.castShadow = rocks.receiveShadow = true;
+      dep.addPiece(rocks);
+      if (d.kind === 'aeralite') {
+        // drusas de cristais prateados nas fendas (prismas com terminação piramidal)
+        const cg: THREE.BufferGeometry[] = [];
+        const spots: [number, number, number][] = [[0.6, 0.9, 1.0], [-1.2, 1.0, 0.8], [1.6, 0.5, 0.7], [-0.3, 1.7, 0.6], [2.2, -0.4, 0.55], [-2.6, 0.2, 0.6], [0.4, -1.5, 0.5], [-1.0, 2.6, 0.5]];
+        spots.forEach(([ox, oz, sc], k) => {
+          const hx = d.x + ox, hz = d.z + oz;
+          let top = world.heightAt(hx, hz) - y;
+          // assenta sobre a rocha: sobe até a superfície aproximada dos blocos
+          for (const p of parts) if (Math.hypot(ox - p[0], oz - p[1]) < p[2]) top = Math.max(top, world.heightAt(d.x + p[0], d.z + p[1]) - y + p[2] * p[3] * 0.55);
+          cg.push(crystalCluster(d.seed * 31 + k, sc, new THREE.Vector3(ox, top, oz)));
+        });
+        const cm = new THREE.Mesh(mergeGeometries(cg)!, crystalMat);
+        cm.position.copy(dep.center);
+        cm.castShadow = true;
+        cm.receiveShadow = true;
+        dep.addPiece(cm);
+      }
+      // locais de trabalho ao redor do bloco principal
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + 2.2;
+        const r = 2.4 * 1.0 + 0.95;
+        const sp = new THREE.Vector3(d.x + Math.cos(a) * r, 0, d.z + Math.sin(a) * r);
+        sp.y = world.heightAt(sp.x, sp.z);
+        const hit = new THREE.Vector3(d.x + Math.cos(a) * 2.0, sp.y + 0.45, d.z + Math.sin(a) * 2.0);
+        dep.slots.push({ pos: sp, facing: Math.atan2(d.x - sp.x, d.z - sp.z), hit, occupant: null });
+      }
     }
+    this.deposits.push(dep);
+    this.group.add(dep.group);
+    world.addResource({ kind: d.kind, variant: d.kind, x: d.x, y, z: d.z, radius: d.kind === 'clay' ? 5 : d.kind === 'aeralite' ? 5 : 3, amount: dep.amount });
+    this.nextId++;
+    return dep;
+
   }
 }
 

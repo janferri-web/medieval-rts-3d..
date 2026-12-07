@@ -125,6 +125,8 @@ export interface GameTextures {
   terrainNormal3: THREE.DataArrayTexture;
   /** Chapada: atlas da vegetação do cerrado */
   cerrado: THREE.Texture;
+  /** folhagem cultivada do País do Vento (tamareira, painço, sorgo) */
+  wind: THREE.Texture;
   foliage: THREE.Texture;
   /** etapa 4: vegetação andina e cultivos */
   andes: THREE.Texture;
@@ -153,7 +155,7 @@ export async function loadGameTextures(
       onProgress(++done / total);
       return v;
     });
-  const [terrainAlbedo, terrainNormal, terrainAlbedo2, terrainNormal2, foliage, andes, barkAlbedo, barkNormal, waterNormal, noise, terrainAlbedo3, terrainNormal3, cerrado] = await Promise.all([
+  const [terrainAlbedo, terrainNormal, terrainAlbedo2, terrainNormal2, foliage, andes, barkAlbedo, barkNormal, waterNormal, noise, terrainAlbedo3, terrainNormal3, cerrado, wind] = await Promise.all([
     tick(loadArrayTexture(TERRAIN_LAYERS.map((l) => `terrain_${l}_albedo.webp`), { srgb: true, scale: q.textureScale, anisotropy: q.anisotropy })),
     tick(loadArrayTexture(TERRAIN_LAYERS.map((l) => `terrain_${l}_normal.webp`), { srgb: false, scale: q.textureScale, anisotropy: q.anisotropy })),
     tick(loadArrayTexture(TERRAIN_LAYERS2.map((l) => `terrain_${l}_albedo.webp`), { srgb: true, scale: q.textureScale, anisotropy: q.anisotropy })),
@@ -167,7 +169,9 @@ export async function loadGameTextures(
     tick(loadArrayTexture(TERRAIN_LAYERS3.map((l) => `terrain_${l}_albedo.webp`), { srgb: true, scale: q.textureScale, anisotropy: q.anisotropy })),
     tick(loadArrayTexture(TERRAIN_LAYERS3.map((l) => `terrain_${l}_normal.webp`), { srgb: false, scale: q.textureScale, anisotropy: q.anisotropy })),
     tick(loadTexture('cerrado_atlas.webp', { srgb: true, anisotropy: Math.min(4, q.anisotropy), repeat: false })),
+    tick(loadTexture('wind_atlas.webp', { srgb: true, anisotropy: Math.min(4, q.anisotropy), repeat: false })),
   ]);
+  wind.wrapS = wind.wrapT = THREE.ClampToEdgeWrapping;
   cerrado.wrapS = cerrado.wrapT = THREE.ClampToEdgeWrapping;
   foliage.wrapS = foliage.wrapT = THREE.ClampToEdgeWrapping;
   andes.wrapS = andes.wrapT = THREE.ClampToEdgeWrapping;
@@ -180,5 +184,5 @@ export async function loadGameTextures(
       ]);
     }),
   );
-  return { terrainAlbedo, terrainNormal, terrainAlbedo2, terrainNormal2, terrainAlbedo3, terrainNormal3, cerrado, foliage, andes, barkAlbedo, barkNormal, waterNormal, noise, castle };
+  return { terrainAlbedo, terrainNormal, terrainAlbedo2, terrainNormal2, terrainAlbedo3, terrainNormal3, cerrado, wind, foliage, andes, barkAlbedo, barkNormal, waterNormal, noise, castle };
 }

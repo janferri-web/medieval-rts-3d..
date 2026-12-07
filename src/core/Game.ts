@@ -56,6 +56,7 @@ import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
 import { WindKit } from '../wind/WindKit';
 import { WindTowns } from '../wind/WindTowns';
+import { WindPeople } from '../wind/WindPeople';
 import { HeroSystem } from '../heroes/HeroSystem';
 import { Adventure } from '../arven/Adventure';
 import { TitleScreen } from '../ui/TitleScreen';
@@ -112,6 +113,8 @@ export class Game {
   storm!: StormArc;
   /** País do Vento (Aldeia da Areia, povoados, minas, porto) */
   wind!: WindTowns;
+  /** população, produção e transporte do País do Vento */
+  windPeople!: WindPeople;
   /** heróis jogáveis (Kael) e o modo guerreiro */
   heroes!: HeroSystem;
   forestWolves!: ForestWolves;
@@ -244,6 +247,9 @@ export class Game {
     this.kc.start();
     this.storm = new StormArc(this);
     this.kc.afterStorm();
+    // País do Vento: armazéns, minas, carregadores, lavouras, moradores e exército (neutros ao reino)
+    this.windPeople = new WindPeople(this);
+    this.windPeople.populate();
     // lobos soltos pela floresta e clareiras (caça dos campeões: couro no inventário)
     this.forestWolves = new ForestWolves(this.world, this.nav, () => this.units.units, this.sfx, this.naval.fx);
     this.scene.add(this.forestWolves.group);
@@ -667,6 +673,7 @@ export class Game {
       this.kc.update(sdt);
       this.storm.update(sdt);
       this.wind.update(sdt);
+      this.windPeople.update(sdt);
       this.forestWolves.update(sdt, cam.position);
       this.adventure.update(sdt);
       this.sfx.listener.x = (focus ?? this.rts.target).x;
@@ -871,6 +878,7 @@ export class Game {
       this.kc.update(dt);
       this.storm.update(dt);
       this.wind.update(dt);
+      this.windPeople.update(dt);
       this.forestWolves.update(dt, this.camera.position);
       this.adventure.update(dt);
       this.heroes?.updateArena(dt);

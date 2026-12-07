@@ -56,6 +56,16 @@ export class UnitManager {
         secondary: new THREE.Color(r.pick(['#ffffff', '#c8b8a4', '#9a8a78', '#e0d6c8', '#7a6a5a', '#b8a898'])),
       };
     }
+    if (faction === 'wind') {
+      // País do Vento: pele morena, cabelos escuros; azul-petróleo, ocre, marfim e areia
+      const k = r.range(0.62, 0.86);
+      return {
+        skin: new THREE.Color(k * 1.0, k * r.range(0.84, 0.9), k * r.range(0.7, 0.8)),
+        hair: new THREE.Color(r.pick(['#3a3030', '#2a2422', '#4a3a30', '#5a4636'])),
+        primary: new THREE.Color(v.startsWith('worker') ? r.pick(['#c8b48a', '#d8ccb0', '#b89a6a', '#e0d6c0', '#a88a5a']) : r.pick(['#1f5a5a', '#246262', '#1c5050'])),
+        secondary: new THREE.Color(r.pick(['#b8862e', '#c49a4a', '#e8dcc0', '#9a7a40'])),
+      };
+    }
     const skinK = r.range(0.92, 1.06);
     const hairs = ['#ffffff', '#c9b8a6', '#8a7a70', '#f0d8b0', '#6f5a4a'];
     const worker = ['#b9a98a', '#9aa08a', '#a9967a', '#8f9aa1', '#a68e78', '#b5ab90', '#8d8a6e'];

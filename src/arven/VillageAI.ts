@@ -134,14 +134,15 @@ export class VillageAI {
       if (w) w.assign(kind, { deposit: best });
     }
     // 3) lavouras: duas roças perto da aldeia, com lavradores
-    if (g.farm.fields.length < 2 && kc.available().length > 1) {
+    const own = g.farm.fields.filter((f) => !f.foreign);
+    if (own.length < 2 && kc.available().length > 1) {
       // procura uma faixa (fileira de 9 m) por vez: a varredura inteira custava dezenas de ms num quadro
       const z = 20 + (this.fieldRow % 13) * 9;
       this.fieldRow++;
       const site = g.farm.findSites(1, { x0: -60, x1: 110, z0: z, z1: z })[0];
-      if (site) g.farm.createField(g.farm.fields.length ? 'barley' : 'potato', site.x, site.z);
+      if (site) g.farm.createField(own.length ? 'barley' : 'potato', site.x, site.z);
     }
-    for (const f of g.farm.fields) {
+    for (const f of own) {
       if (f.workers.size >= Math.min(2, f.maxWorkers)) continue;
       const w = this.take(new THREE.Vector3(f.cx, 0, f.cz));
       if (w?.makeFarmerFor) w.setRole(w.makeFarmerFor(f));

@@ -47,6 +47,13 @@ export function fertility(w: WorldMap, crop: CropId, x: number, z: number): numb
     case 'fava':
       f = 0.12 + 0.45 * soil + 0.4 * moist - 0.2 * (1 - flat) - 0.15 * A * high;
       break;
+    // País do Vento: cereais de sequeiro, toleram areia e pouca água (rendem mais perto do córrego)
+    case 'millet':
+      f = 0.35 + 0.25 * flat + 0.2 * soil + 0.2 * Math.min(1, wet + nearWater) - 0.1 * forest;
+      break;
+    case 'sorghum':
+      f = 0.3 + 0.25 * flat + 0.25 * soil + 0.25 * Math.min(1, wet + nearWater) - 0.1 * forest;
+      break;
   }
   return Math.max(0.05, Math.min(1, f));
 }

@@ -63,6 +63,8 @@ const nF = new Simplex2(7171);
 export class Field {
   static nextId = 1;
   readonly id = Field.nextId++;
+  /** lavoura de outro povo (País do Vento): fora do salvamento, dos menus e da administração do reino */
+  foreign = false;
   stage: FieldStage = 'preparo';
   stageTime = 0;
   x0 = 0;

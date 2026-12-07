@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type FactionId = 'kingdom' | 'invaders' | 'barbarians' | 'wild';
+export type FactionId = 'kingdom' | 'invaders' | 'barbarians' | 'wild' | 'wind';
 
 /** Qualquer coisa que pode ser atingida (navio, unidade, edifício). */
 export interface Target {

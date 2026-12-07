@@ -4,6 +4,7 @@ import { ACELL, andesRect } from '../vegetation/AndesVegetation';
 import { RNG } from '../utils/random';
 import { saturate } from '../utils/math';
 import type { CropId, PlantStage } from './CropTypes';
+import { WCELL, windRect } from '../wind/WindAtlas';
 
 const upN = (k: number) => (_p: THREE.Vector3, n: THREE.Vector3) => n.clone().multiplyScalar(1 - k).add(new THREE.Vector3(0, k, 0)).normalize();
 
@@ -20,6 +21,8 @@ interface CardOpt {
   ao?: [number, number];
   normalK?: number;
   rows?: number;
+  /** atlas do País do Vento (painço, sorgo) em vez do andino */
+  wind?: boolean;
 }
 
 function card(b: GeometryBuilder, rng: RNG, o: CardOpt) {
@@ -34,7 +37,7 @@ function card(b: GeometryBuilder, rng: RNG, o: CardOpt) {
     side: tilt > 0.05 ? new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)) : new THREE.Vector3(Math.cos(a), 0, Math.sin(a)),
     width: o.w,
     cell: o.cell,
-    rect: andesRect(o.cell),
+    rect: o.wind ? windRect(o.cell) : andesRect(o.cell),
     rows: o.rows ?? 2,
     droop: o.droop ?? 0,
     normal: upN(o.normalK ?? 0.55),
@@ -57,6 +60,7 @@ function card(b: GeometryBuilder, rng: RNG, o: CardOpt) {
 export function cropGeometry(crop: CropId, stage: PlantStage | 'stubble' | 'panicle', seed: number): THREE.BufferGeometry {
   const b = new GeometryBuilder();
   const rng = new RNG(seed);
+  if (crop === 'millet' || crop === 'sorghum') return windCrop(b, rng, crop, stage);
   if (stage === 'panicle') {
     // panícula da quinoa (malha separada para tingir: vermelha, laranja, roxa, amarela)
     for (let k = 0; k < 3; k++) card(b, rng, { cell: ACELL.quinoaPanicle, h: 0.6, w: 0.38, a: (k / 3) * Math.PI + 0.4, tilt: k === 2 ? 0.3 : 0.04, base: new THREE.Vector3(0, 0.93, 0), y0: 0.93, flex: 0.22, ao: [0.85, 1.1], normalK: 0.35 });
@@ -112,4 +116,36 @@ export function cropGeometry(crop: CropId, stage: PlantStage | 'stubble' | 'pani
       return b.build();
     }
   }
+}
+
+/**
+ * Painço (milheto) e sorgo, no atlas do País do Vento. Painço: touceira de colmos finos (~1,8 m)
+ * com espigas em vela; sorgo: colmo grosso e alto (~2,3 m) com folhas largas de nervura clara e
+ * panícula compacta castanho-avermelhada. A espiga/panícula é a malha `panicle` (tingida por
+ * instância ao amadurecer); a folhagem madura seca para palha.
+ */
+function windCrop(b: GeometryBuilder, rng: RNG, crop: 'millet' | 'sorghum', stage: PlantStage | 'stubble' | 'panicle') {
+  const millet = crop === 'millet';
+  const H = millet ? 1.8 : 2.3;
+  if (stage === 'panicle') {
+    if (millet) for (let k = 0; k < 3; k++) card(b, rng, { wind: true, cell: WCELL.milletHead, h: 0.62, w: 0.13, a: (k / 3) * Math.PI + 0.3, tilt: 0.06 + k * 0.05, base: new THREE.Vector3(0, H * 0.72, 0), y0: H * 0.72, flex: 0.25, ao: [0.85, 1.1], normalK: 0.3, rows: 3 });
+    else for (let k = 0; k < 2; k++) card(b, rng, { wind: true, cell: WCELL.sorghumHead, h: 0.75, w: 0.42, a: (k / 2) * Math.PI + 0.5, tilt: 0.04, base: new THREE.Vector3(0, H * 0.74, 0), y0: H * 0.74, flex: 0.2, ao: [0.85, 1.1], normalK: 0.3, rows: 3 });
+    return b.build();
+  }
+  if (stage === 'stubble') {
+    for (let k = 0; k < 3; k++) card(b, rng, { wind: true, cell: WCELL.strawLeaves, h: 0.3, w: 0.35, a: (k / 3) * Math.PI, ao: [0.7, 1] });
+    return b.build();
+  }
+  if (stage === 0) {
+    for (let k = 0; k < 2; k++) card(b, rng, { wind: true, cell: millet ? WCELL.milletLeaves : WCELL.sorghumLeaves, h: 0.2, w: 0.22, a: (k / 2) * Math.PI, ao: [0.7, 1.05], flex: 0.03 });
+    return b.build();
+  }
+  const s = stage === 1 ? 0.3 : stage === 2 ? 0.62 : 1;
+  const cell = stage === 4 ? WCELL.strawLeaves : millet ? WCELL.milletLeaves : WCELL.sorghumLeaves;
+  const n = stage === 1 ? 2 : 3;
+  for (let k = 0; k < n; k++) card(b, rng, { wind: true, cell, h: H * s * 0.92, w: (millet ? 0.62 : 0.85) * Math.max(0.55, s), a: (k / n) * Math.PI + rng.gauss() * 0.12, tilt: 0.03, flex: 0.14, ao: [0.55, 1.05], rows: 3 });
+  // folhas abertas em volta (volume visto de cima)
+  const m = stage === 1 ? 2 : 4;
+  for (let k = 0; k < m; k++) card(b, rng, { wind: true, cell, h: H * s * 0.6, w: (millet ? 0.5 : 0.7) * Math.max(0.55, s), tilt: 0.5 + rng.next() * 0.35, a: (k / m) * Math.PI * 2 + rng.gauss() * 0.3, y0: H * s * 0.1, droop: 0.1 * s, flex: 0.14, ao: [0.6, 1.05] });
+  return b.build();
 }

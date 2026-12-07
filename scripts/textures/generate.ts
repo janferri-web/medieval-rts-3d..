@@ -9,6 +9,7 @@ import { grassLayer, forestFloorLayer, rockLayer, sandLayer, mudLayer, Layer } f
 import { FOLIAGE_CELLS } from './foliage';
 import { ANDES_CELLS } from './andes';
 import { CERRADO_CELLS } from './cerrado';
+import { WIND_CELLS } from './wind';
 import { cerradoGrassLayer, lateriteLayer, quartziteLayer, quartzSandLayer } from './terrain3';
 import { beachSandLayer, duneSandLayer, peatLayer, sandstoneLayer } from './terrain4';
 import { punaLayer, bofedalLayer, pathLayer, snowLayer, tilledLayer } from './terrain2';
@@ -201,6 +202,7 @@ async function castle() {
   if (want('andes')) await foliage(ANDES_CELLS, 'andes_atlas.webp', 5000);
   if (want('foliage')) await foliage();
   if (want('cerrado')) await foliage(CERRADO_CELLS, 'cerrado_atlas.webp', 7000);
+  if (want('wind')) await foliage(WIND_CELLS, 'wind_atlas.webp', 9000);
   if (want('bark')) await bark();
   if (want('water')) await water();
   if (want('noise')) await noise();
