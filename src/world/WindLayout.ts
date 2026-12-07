@@ -89,7 +89,7 @@ export const WIND_ROADS: { id: string; pts: V2[]; w: number; grade?: number; /**
   // trilha do Morro → povoado mineiro → ouro (sul) e ferro (sul)
   { id: 'minas', w: 3.0, grade: 0.2, pts: [[213, -432], [196, -436], [176, -436], [150, -436], [136, -436]] },
   { id: 'ouroA', w: 2.6, grade: 0.24, pts: [[124, -440], [114, -446], [104, -452]] },
-  { id: 'ferroA', w: 2.6, grade: 0.24, pts: [[150, -440], [150, -448], [150, -456]] },
+  { id: 'ferroA', w: 2.6, grade: 0.24, pts: [[150, -440], [150, -448], [150, -456], [150, -461]] },
   { id: 'ouroB', w: 2.6, grade: 0.24, pts: [[230, -497], [225, -498]] },
   // ferro norte: da trilha do contorno da cabeça do Morro
   { id: 'ferroB', w: 2.6, grade: 0.24, pts: [[176, -634], [166, -622], [154, -606], [144, -594]] },

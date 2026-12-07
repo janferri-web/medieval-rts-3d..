@@ -150,6 +150,8 @@ export class WindStore implements Store {
         sc.setScalar(k === 'millet' || k === 'sorghum' ? 1 : 0.9 + ((j * 37) % 7) * 0.04);
         im.setMatrixAt(j, m4.compose(new THREE.Vector3(off.x, y, off.z), q, sc));
       }
+      // a pilha ocupa espaço (ninguém a atravessa)
+      g.nav.disc(base.x, base.z, 0.75, 1);
       im.count = 0;
       im.castShadow = true;
       im.receiveShadow = true;
@@ -374,7 +376,15 @@ class CitizenRole {
     const pool = this.basket ? this.spots.filter((s) => s.kind === 'home') : this.spots;
     const s = pool[Math.floor(this.rng.next() * pool.length)];
     const a = this.rng.next() * Math.PI * 2, rr = s.kind === 'plaza' ? this.rng.range(0.5, 4) : this.rng.range(0, 0.8);
-    const x = s.p.x + Math.cos(a) * rr, z = s.p.z + Math.sin(a) * rr;
+    let x = s.p.x + Math.cos(a) * rr, z = s.p.z + Math.sin(a) * rr;
+    // destino sempre numa célula livre (nunca dentro de parede, poço ou barraca)
+    // (o centro da célula: o corpo inteiro fica fora das malhas)
+    x = Math.round(x);
+    z = Math.round(z);
+    if (!(this.w as unknown as { nav: import('../game/NavGrid').NavGrid }).nav.isFree(x, z)) {
+      x = s.p.x;
+      z = s.p.z;
+    }
     this.busy = true;
     this.label = s.kind === 'market' ? 'Morador: indo ao mercado' : s.kind === 'well' ? 'Morador: indo ao poço' : s.kind === 'home' ? 'Morador: voltando para casa' : 'Morador: passeando';
     const ok = w.moveTo(x, z, () =>
@@ -786,33 +796,36 @@ export class WindPeople {
   private wallStep(m: SoldierMind) {
     const s = m.s, route = m.route!;
     const stair = (m as SoldierMind & { stair: { base: { x: number; z: number }; top: { x: number; z: number }; y: number } }).stair;
-    const go = (to: THREE.Vector3, then: () => void) => {
+    const go = (to: THREE.Vector3, then: () => void, clip = 'swWalk', arc = 0) => {
       const from = s.pos.clone();
-      const d = from.distanceTo(to);
-      s.transfer = { from: () => from, to: () => to, t: 0, dur: Math.max(0.3, d / 1.05), arc: 0, clip: 'swWalk', onDone: then };
+      const d = Math.hypot(to.x - from.x, to.z - from.z);
+      s.transfer = { from: () => from, to: () => to, t: 0, dur: Math.max(0.3, d / 1.05), arc, clip, onDone: then };
     };
     if (s.pos.y < C.h + 2) {
-      // no chão: vai até a base da escada e sobe
-      const base = new THREE.Vector3(stair.base.x, C.h, stair.base.z);
-      const top = new THREE.Vector3(stair.top.x, C.h + WALK_Y, stair.top.z);
-      const onWall = new THREE.Vector3(stair.top.x + (stair.top.x - stair.base.x) * 0.15, C.h + WALK_Y, stair.top.z + (stair.top.z - stair.base.z) * 0.15);
-      const climb = () => go(top, () => {
-        // da escada ao eixo da passarela, então ao ponto mais próximo da ronda
-        const near = route.reduce((bi, p, i) => (p.distanceTo(onWall) < route[bi].distanceTo(onWall) ? i : bi), 0);
-        const axis = this.axisPoint(top, route);
-        go(axis, () => {
-          m.wp = near;
-          m.t = 0.5;
-          m.busy = false;
+      // no chão: vai até o pé da escada e sobe degrau por degrau (pisada de 0,27 m, espelho de 0,18 m)
+      const steps = stairSteps(stair.base, stair.top);
+      const chain = (i: number) => {
+        if (i < steps.length) return go(steps[i], () => chain(i + 1), i === 0 ? 'swWalk' : 'swWalk', 0.04);
+        // topo: entra no eixo da passarela e segue pelo trecho em que caiu
+        const top = steps[steps.length - 1];
+        const ax = this.axisPoint(top, route);
+        go(ax.p, () => {
+          // vai primeiro à ponta do trecho mais próxima (sempre ao longo do muro)
+          const a = route[ax.i], b = route[ax.i + 1];
+          const first = ax.p.distanceTo(a) < ax.p.distanceTo(b) ? ax.i : ax.i + 1;
+          m.dir = first === ax.i ? 1 : -1;
+          go(route[first], () => {
+            m.wp = first;
+            m.t = 0.5;
+            m.busy = false;
+          });
         });
-      });
-      if (Math.hypot(s.pos.x - base.x, s.pos.z - base.z) > 1) {
-        m.busy = true;
-        if (!s.moveTo(base.x, base.z, () => climb(), { clip: 'swWalk', speed: s.walkSpeed })) climb();
-      } else {
-        m.busy = true;
-        climb();
-      }
+      };
+      const foot = steps[0];
+      m.busy = true;
+      if (Math.hypot(s.pos.x - foot.x, s.pos.z - foot.z) > 0.6) {
+        if (!s.moveTo(foot.x, foot.z, () => chain(1), { clip: 'swWalk', speed: s.walkSpeed })) chain(0);
+      } else chain(1);
       return;
     }
     // na passarela: próximo ponto da ronda (vai e volta)
@@ -832,9 +845,9 @@ export class WindPeople {
     });
   }
 
-  /** ponto do eixo da passarela mais próximo de `p` (segmentos da ronda) */
+  /** ponto do eixo da passarela mais próximo de `p` e o trecho da ronda (i → i+1) em que está */
   private axisPoint(p: THREE.Vector3, route: THREE.Vector3[]) {
-    let best = route[0].clone(), bd = 1e9;
+    let best = route[0].clone(), bd = 1e9, bi = 0;
     for (let i = 0; i + 1 < route.length; i++) {
       const a = route[i], b = route[i + 1];
       const ab = b.clone().sub(a);
@@ -842,13 +855,14 @@ export class WindPeople {
       if (L2 < 1e-6) continue;
       const t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / L2));
       const q = a.clone().addScaledVector(ab, t);
-      const d = q.distanceTo(p);
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d < bd) {
         bd = d;
         best = q;
+        bi = i;
       }
     }
-    return best;
+    return { p: best, i: bi };
   }
 
   /** rumo para fora da capital a partir de um ponto da muralha */
@@ -988,3 +1002,23 @@ export class WindPeople {
   }
 }
 
+
+/**
+ * Degraus da escada interna da muralha (medidos na malha `muralha_escada`: primeira pisada a 0,18 m
+ * em z −9,9, espelho 0,18 m, piso 0,27 m, até a passarela a 5,69 m): pontos no meio de cada pisada,
+ * do pé da escada (chão) ao topo.
+ */
+function stairSteps(base: { x: number; z: number }, top: { x: number; z: number }) {
+  const L = Math.hypot(top.x - base.x, top.z - base.z); // 8,704 m (z −9,904 → −1,2)
+  const dx = (top.x - base.x) / L, dz = (top.z - base.z) / L;
+  const at = (s: number, y: number) => new THREE.Vector3(base.x + dx * s, C.h + y, base.z + dz * s);
+  const out = [at(-0.6, 0)];
+  for (let k = 0; ; k++) {
+    const s = 0.135 + k * 0.27;
+    const y = Math.min(WALK_Y, 0.18 * (k + 1));
+    if (s > L - 0.2) break;
+    out.push(at(s, y));
+  }
+  out.push(at(L, WALK_Y));
+  return out;
+}

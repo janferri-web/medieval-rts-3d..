@@ -262,10 +262,28 @@ export class WindOasis {
       const p = pts[Math.round(b / 0.75)];
       const h = w.heightAt(p[0], p[1]);
       const deck = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 1.7), plank);
-      deck.position.set(p[0], h + 0.22, p[1]);
+      deck.position.set(p[0], h + 0.15, p[1]);
       deck.rotation.y = Math.atan2(p[2], p[3]);
       deck.castShadow = deck.receiveShadow = true;
       this.group.add(deck);
+      // o tabuleiro é piso: quem atravessa pisa nas tábuas (não as atravessa)
+      const nx = -p[3], nz = p[2];
+      g.world.platforms.push({ ax: p[0] - nx * 0.75, az: p[1] - nz * 0.75, bx: p[0] + nx * 0.75, bz: p[1] + nz * 0.75, ha: h + 0.19, hb: h + 0.19, hw: 0.8, owner: 'pv' });
+      // rampas de tábuas nas cabeceiras: o pé sobe às tábuas, sem degrau contra a borda
+      for (const sd of [-1, 1]) {
+        const ex = p[0] + nx * sd * 1.3, ez = p[1] + nz * sd * 1.3;
+        const he = w.heightAt(ex, ez);
+        const mx = p[0] + nx * sd * 1.02, mz = p[1] + nz * sd * 1.02;
+        const rise = h + 0.19 - he;
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, Math.hypot(0.56, rise)), plank);
+        ramp.position.set(mx, (he + h + 0.19) / 2 - 0.03, mz);
+        ramp.rotation.order = 'YXZ';
+        ramp.rotation.y = Math.atan2(nx * sd, nz * sd);
+        ramp.rotation.x = Math.atan2(rise, 0.56);
+        ramp.castShadow = ramp.receiveShadow = true;
+        this.group.add(ramp);
+        g.world.platforms.push({ ax: p[0] + nx * sd * 0.74, az: p[1] + nz * sd * 0.74, bx: ex, bz: ez, ha: h + 0.19, hb: he, hw: 0.8, owner: 'pv' });
+      }
     }
   }
 
@@ -313,7 +331,20 @@ class DateHarvestRole {
     const a = this.rng.next() * Math.PI * 2;
     this.busy = true;
     this.label = 'Colhendo tâmaras';
-    const ok = w.moveTo(p.x + Math.cos(a) * 1.1, p.z + Math.sin(a) * 1.1, () =>
+    // pé da tamareira numa célula livre (o estipe e o canal bloqueiam)
+    let tx = Math.round(p.x + Math.cos(a) * 1.3), tz = Math.round(p.z + Math.sin(a) * 1.3);
+    const nav = (w as unknown as { nav: import('../game/NavGrid').NavGrid }).nav;
+    if (!nav.isFree(tx, tz)) {
+      const f = nav.nearestFree(tx, tz, 3);
+      if (!f) {
+        p.ripe = 60;
+        this.wait = 1;
+        return;
+      }
+      tx = f.x;
+      tz = f.y;
+    }
+    const ok = w.moveTo(tx, tz, () =>
       w.faceTo(Math.atan2(p.x - w.pos.x, p.z - w.pos.z), () =>
         w.playAction('tend', () =>
           w.playAction('gather', () => {

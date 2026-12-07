@@ -92,8 +92,9 @@ export class WindTowns {
       this.group.add(layer.group);
     }
 
-    // colisores (prismas simples)
+    // colisores: prismas simples (o volume interno) + tudo o que a malha visível ocupa na altura do corpo
     for (const p of this.placed) for (const r of worldRects(p)) this.nav.orect(r.cx, r.cz, r.hw, r.hd, r.yaw, 1);
+    this.meshCollision(byId);
     // passarelas e escadas
     for (const w of this.plan.walks) this.world.platforms.push({ ...w, owner: 'pv' });
     // cais: piso do tabuleiro (convés do módulo a +1,4 m), da terra à ponta
@@ -101,9 +102,50 @@ export class WindTowns {
       const y = WIND_QUAY.y + 1.4;
       this.world.platforms.push({ ax: WIND_QUAY.x, az: WIND_QUAY.z - 0.6, bx: WIND_QUAY.x, bz: WIND_QUAY.z + WIND_QUAY.modules * 6, ha: y, hb: y, hw: 1.45, owner: 'pv' });
     }
-    // portões
+    // portões (as folhas abertas também ocupam espaço: colisão na posição aberta)
     for (const g of this.plan.gates) this.addGate(g.x, g.y, g.z, g.yaw, g.name);
+    {
+      const set = new Set<number>();
+      for (const gt of this.gates) {
+        gt.group.updateMatrixWorld(true);
+        for (const l of gt.leaves)
+          l.piv.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const pts = bodyBandPoints(mesh.geometry, mesh.matrixWorld, 0.25, (x, z) => this.world.groundAt(x, z));
+            for (let i = 0; i < pts.length; i += 2) blockAround(this.nav, set, pts[i], pts[i + 1]);
+          });
+      }
+      this.nav.cells(set, 1);
+    }
   }
+
+  /**
+   * Colisão = malha visível: pontos da superfície (passo 0,25 m) entre 0,12 e 1,95 m acima do chão
+   * bloqueiam as células da grade a até 0,5 m (degraus, estacas, bases de estandartes, escadas,
+   * molduras, folhas abertas dos portões). Nada do assentamento é atravessável.
+   */
+  private meshCollision(byId: Map<string, (Placement & { y: number })[]>) {
+    const set = new Set<number>();
+    const add = (geo: THREE.BufferGeometry, m: THREE.Matrix4) => {
+      const pts = bodyBandPoints(geo, m, 0.25, (x, z) => this.world.groundAt(x, z));
+      for (let i = 0; i < pts.length; i += 2) {
+        const x = pts[i], z = pts[i + 1];
+        blockAround(this.nav, set, x, z);
+      }
+    };
+    for (const [id, list] of byId) {
+      if (id === 'cais') continue; // piso (plataforma); bordas do cais tratadas pela água
+      const geo = id.startsWith('proc:') ? this.procLods(id)[0].parts[0].geometry : this.kit.get(id).parts.find((p) => p.pivot === null)!.lods[0];
+      for (const p of list) {
+        _q.setFromAxisAngle(Y, p.yaw);
+        add(geo, new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), _q, _s));
+      }
+    }
+    this.nav.cells(set, 1);
+    this.meshBlocked = set.size;
+  }
+  meshBlocked = 0;
 
   /** LODs de um modelo do kit (parte estática). */
   private kitLods(id: string) {
@@ -249,4 +291,48 @@ export class WindTowns {
     this.procCache.set(id, g);
     return g;
   }
+}
+
+/**
+ * Pontos (x, z) da superfície de `geo` (transformada por `m`) entre 0,12 e 1,95 m acima do chão
+ * local — a faixa ocupada por um corpo humano.
+ */
+export function bodyBandPoints(geo: THREE.BufferGeometry, m: THREE.Matrix4, step: number, ground: (x: number, z: number) => number): number[] {
+  const pos = geo.getAttribute('position');
+  const idx = geo.index;
+  const n = idx ? idx.count : pos.count;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), P = new THREE.Vector3();
+  const out: number[] = [];
+  const get = (i: number, o: THREE.Vector3) => o.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m);
+  for (let t = 0; t + 2 < n; t += 3) {
+    get(t, A);
+    get(t + 1, B);
+    get(t + 2, C);
+    const gy = ground((A.x + B.x + C.x) / 3, (A.z + B.z + C.z) / 3);
+    if (Math.max(A.y, B.y, C.y) < gy - 0.5 || Math.min(A.y, B.y, C.y) > gy + 2.6) continue;
+    const nu = Math.max(4, Math.ceil(A.distanceTo(B) / step)), nv = Math.max(4, Math.ceil(A.distanceTo(C) / step));
+    for (let i = 0; i <= nu; i++)
+      for (let j = 0; j <= nv; j++) {
+        const u = i / nu, v = j / nv;
+        if (u + v > 1.0001) continue;
+        P.copy(A).addScaledVector(B.clone().sub(A), u).addScaledVector(C.clone().sub(A), v);
+        const h = P.y - ground(P.x, P.z);
+        if (h >= 0.06 && h <= 2.0) out.push(P.x, P.z);
+      }
+  }
+  return out;
+}
+
+/**
+ * Células da grade bloqueadas por um ponto de malha: a que contém o ponto e as vizinhas cujo centro
+ * está a até 0,75 m (meia célula + raio do corpo) — andando por células livres, nenhum corpo toca a malha.
+ */
+export function blockAround(nav: NavGrid, set: Set<number>, x: number, z: number) {
+  set.add(nav.idx(x, z));
+  const rx = Math.round(x), rz = Math.round(z);
+  for (let dz = -1; dz <= 1; dz++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const lx = rx + dx, lz = rz + dz;
+      if (Math.hypot(lx - x, lz - z) <= 0.75) set.add(nav.idx(lx, lz));
+    }
 }

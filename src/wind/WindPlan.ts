@@ -147,8 +147,11 @@ function capitalWalls(plan: TownPlan) {
   P.push({ id: 'muralha_canto', x: C.x0, z: C.z1, yaw: -Math.PI / 2, y, town });
   // ronda: volta completa pela passarela (os portões interrompem: a ronda volta por onde veio)
   const r = (x: number, z: number) => ({ x, y: wy, z });
-  plan.rounds.push([r(C.x0, C.z1), r(C.x0 + 3.2 + 40, C.z1), r(C.x0, C.z1), r(C.x0, C.z0), r(C.x0 + 3.2 + 40, C.z0)]);
-  plan.rounds.push([r(C.x1, C.z1), r(C.x1 - 3.2 - 40, C.z1), r(C.x1, C.z1), r(C.x1, C.z0), r(C.x1 - 3.2 - 40, C.z0)]);
+  // a ronda para 0,7 m antes das torres do portão (corpo da torre: |x| até 6,3 m do eixo do portão)
+  const gx = C.x0 + 3.2 + 40 + 5.5;
+  const wEnd = gx - 6.3 - 0.7, eEnd = gx + 6.3 + 0.7;
+  plan.rounds.push([r(C.x0, C.z1), r(wEnd, C.z1), r(C.x0, C.z1), r(C.x0, C.z0), r(wEnd, C.z0)]);
+  plan.rounds.push([r(C.x1, C.z1), r(eEnd, C.z1), r(C.x1, C.z1), r(C.x1, C.z0), r(eEnd, C.z0)]);
 }
 
 const H = Math.PI / 2;

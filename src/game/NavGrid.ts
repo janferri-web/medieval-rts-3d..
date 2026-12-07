@@ -62,6 +62,11 @@ export class NavGrid {
     return k >= 0 && this.blocked[k] === 0;
   }
 
+  /** Bloqueia (delta=+1) ou libera (delta=-1) uma lista de células (índices de `idx`). */
+  cells(list: Iterable<number>, delta: 1 | -1) {
+    for (const k of list) if (k >= 0) this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+  }
+
   /** Bloqueia (delta=+1) ou libera (delta=-1) um disco. */
   disc(x: number, z: number, r: number, delta: 1 | -1) {
     const r2 = r * r;
