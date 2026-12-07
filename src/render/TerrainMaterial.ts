@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameTextures } from '../core/Assets';
 import type { QualitySettings } from '../core/Quality';
-import { CLOUD_SHADOW_APPLY, CLOUD_SHADOW_GLSL, globalUniforms, replaceChunk } from './GlobalUniforms';
+import { CLOUD_SHADOW_APPLY, CLOUD_SHADOW_GLSL, applyFow, globalUniforms, replaceChunk } from './GlobalUniforms';
 import { MAP } from '../world/MapConfig';
 import type { Bounds } from '../world/Grid';
 
@@ -347,6 +347,7 @@ reflectedLight.indirectDiffuse *= tAO;
 reflectedLight.indirectSpecular *= tAO;
 ${CLOUD_SHADOW_APPLY}`,
     );
+    applyFow(shader);
   };
   mat.customProgramCacheKey = () => `terrain3-${q.terrainDetailBlend}`;
   return mat;

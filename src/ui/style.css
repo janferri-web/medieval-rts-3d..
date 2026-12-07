@@ -681,3 +681,47 @@ body.arven-indoor .minimap { display: none !important; }
   .trole { min-height: 120px; padding: 8px 12px 10px; }
   .adbox p { font-size: 13px; }
 }
+
+/* ===================== Campanha: A Coroa da Serra ===================== */
+.trole.timg { position: relative; overflow: hidden; }
+.trole.timg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .32; pointer-events: none; }
+.trole.timg > i, .trole.timg > b, .trole.timg > span { position: relative; }
+.tracker.ctrack { right: calc(max(8px, env(safe-area-inset-right)) + 126px); width: min(230px, 34vw); }
+.cjournal { position: fixed; z-index: 11; right: max(8px, env(safe-area-inset-right)); top: calc(max(4px, env(safe-area-inset-top)) + 164px); width: 40px; height: 40px; padding: 5px; border-radius: 10px; background: var(--parch); border: 1px solid var(--brass); box-shadow: 0 2px 10px #0008; cursor: pointer; }
+.cjournal svg { width: 100%; height: 100%; }
+body.titled .cjournal, body.hero-mode .cjournal { visibility: hidden; }
+.cmodal { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: #0a0806c4; color: var(--ink); font: 14px/1.45 Georgia, 'Times New Roman', serif; }
+.cmodal .cbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.cletter { display: flex; width: min(900px, 100%); max-height: 100%; border: 1px solid var(--brass); border-radius: 12px; overflow: hidden; box-shadow: 0 12px 44px #000d; background: #1f1a14; }
+.cportrait { flex: 0 0 34%; min-width: 0; background: #111; }
+.cportrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+.cparch { flex: 1; min-width: 0; overflow: auto; padding: 16px 22px 14px; color: #3a2a18; background: radial-gradient(ellipse at 30% 20%, #f4e7c6, #e3cf9f 70%, #cfb47c); box-shadow: inset 0 0 40px #8a6a3a66; font-size: 14.5px; }
+.cparch p { margin: 0 0 9px; text-indent: 1.2em; }
+.cparch .cgreet { text-indent: 0; font-style: italic; }
+.cparch .csign { text-indent: 0; text-align: right; font-weight: 700; font-style: italic; margin-top: 12px; }
+.ccard { display: flex; width: min(860px, 100%); max-height: 100%; border: 1px solid var(--brass); border-radius: 12px; overflow: hidden; background: var(--parch); box-shadow: 0 12px 44px #000d; }
+.ccard .cart { flex: 0 0 58%; min-width: 0; background: #000; }
+.ccard .cart img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ccard .cart img.cport { object-position: 50% 18%; }
+.ccard .cinfo { flex: 1; padding: 14px 16px; display: flex; flex-direction: column; overflow: auto; }
+.ccard .cinfo small { color: var(--brass); letter-spacing: .12em; text-transform: uppercase; font-size: 11px; }
+.ccard .cinfo h2 { margin: 2px 0 8px; color: #f4e3b4; font-size: 21px; font-weight: 600; }
+.ccard .cinfo p { margin: 0; }
+.ccard .cbtns { margin-top: auto; padding-top: 12px; }
+.cfound { list-style: none; margin: 10px 0 0; padding: 0; }
+.cfound li { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.cfound li svg { width: 15px; height: 15px; }
+.cfound li i { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; border: 1px solid var(--brass); }
+.cfound li.ok { opacity: .6; }
+.cjour { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 12px 14px; background: var(--parch); border: 1px solid var(--brass); border-radius: 12px; box-shadow: 0 12px 44px #000d; }
+.cjour h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 18px; color: #f4e3b4; font-weight: 600; }
+.cjour h2 svg { width: 24px; height: 24px; }
+.cjour .crow { display: block; width: 100%; text-align: left; margin: 0 0 6px; padding: 7px 10px; border-radius: 8px; border: 1px solid #b8924a66; background: #2a231a; color: var(--ink); font: 13px Georgia, serif; cursor: pointer; }
+.cjour .crow b { display: block; color: #f4e3b4; }
+.cjour .crow span { opacity: .75; font-size: 12px; }
+@media (max-height: 460px) {
+  .cmodal { font-size: 12.5px; }
+  .cparch { padding: 10px 14px; font-size: 12.5px; }
+  .cparch p { margin-bottom: 6px; }
+  .ccard .cinfo h2 { font-size: 17px; }
+}

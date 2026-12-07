@@ -147,23 +147,23 @@ export class Advisors {
 
 /** painel pequeno de investigação (objetivo atual do arco, opcional) */
 export class Tracker {
-  private e = el('div', 'tracker');
+  readonly el = el('div', 'tracker');
   private open = true;
   constructor() {
-    document.body.appendChild(this.e);
-    this.e.hidden = true;
-    this.e.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    this.e.onclick = () => {
+    document.body.appendChild(this.el);
+    this.el.hidden = true;
+    this.el.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    this.el.onclick = () => {
       this.open = !this.open;
-      this.e.classList.toggle('closed', !this.open);
+      this.el.classList.toggle('closed', !this.open);
     };
   }
   set(title: string, steps: { text: string; done: boolean }[] | null) {
     if (!steps) {
-      this.e.hidden = true;
+      this.el.hidden = true;
       return;
     }
-    this.e.hidden = false;
-    this.e.innerHTML = `<div class="ttitle">${icon('quest')}<span>${title}</span></div>` + steps.map((s) => `<div class="tstep${s.done ? ' ok' : ''}">${s.done ? icon('check') : '<i></i>'}<span>${s.text}</span></div>`).join('');
+    this.el.hidden = false;
+    this.el.innerHTML = `<div class="ttitle">${icon('quest')}<span>${title}</span></div>` + steps.map((s) => `<div class="tstep${s.done ? ' ok' : ''}">${s.done ? icon('check') : '<i></i>'}<span>${s.text}</span></div>`).join('');
   }
 }

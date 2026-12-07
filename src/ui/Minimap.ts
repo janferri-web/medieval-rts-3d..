@@ -3,6 +3,7 @@ import { TerrainType } from '../world/WorldMap';
 import { AREIAS, CHAPADA, MAP, VILLAGE, WHALE } from '../world/MapConfig';
 import { makeAreiasZones } from '../world/AreiasZones';
 import { pushBack, dropBack } from './BackStack';
+import { FOW, type FogOfWar } from '../campaign/FogOfWar';
 
 /**
  * Minimapa (canto superior direito) e mapa grande do reino, gerados do próprio `WorldMap`:
@@ -40,6 +41,11 @@ export class Minimap {
   radius = 260;
   private last: MinimapState | null = null;
   onPick: ((x: number, z: number) => void) | null = null;
+  /** neblina negra da campanha (o desconhecido sai preto, sem marcas nem nomes) */
+  fog: FogOfWar | null = null;
+  private fogCv: HTMLCanvasElement | null = null;
+  private fogVer = -1;
+  private baseDim = true;
 
   constructor(private world: WorldMap) {
     this.base = this.renderBase();
@@ -61,7 +67,7 @@ export class Minimap {
   }
 
   /** imagem-base: cor do bioma × relevo sombreado (luz de oés-noroeste) */
-  private renderBase(): HTMLCanvasElement {
+  private renderBase(dim = true): HTMLCanvasElement {
     const w = this.world;
     const b = MAP.bounds;
     const W = Math.round((b.x1 - b.x0) * PX), H = Math.round((b.z1 - b.z0) * PX);
@@ -110,7 +116,7 @@ export class Minimap {
         }
         if (w.path.sample(x, z) > 0.5 && wd <= 0) [r, g, bl, k] = [0.72, 0.6, 0.42, Math.min(1.1, shade)];
         // fora das áreas jogáveis: esmaecido
-        if (!w.isPlayable(x, z)) k *= 0.62;
+        if (dim && !w.isPlayable(x, z)) k *= 0.62;
         const p = (j * W + i) * 4;
         d[p] = Math.min(255, r * k * 255);
         d[p + 1] = Math.min(255, g * k * 255);
@@ -139,16 +145,68 @@ export class Minimap {
     return (z - MAP.bounds.z0) * PX;
   }
 
+  /** camada preta da neblina (1 px por célula), refeita só quando a máscara muda */
+  private fogLayer(): HTMLCanvasElement | null {
+    const f = this.fog;
+    if (!f?.active) return null;
+    if (this.baseDim) {
+      // campanha: sem o esmaecimento fora das áreas jogáveis (não entrega o contorno do território)
+      this.baseDim = false;
+      this.base = this.renderBase(false);
+    }
+    if (!this.fogCv || this.fogVer !== f.version) {
+      this.fogVer = f.version;
+      const cv = (this.fogCv ??= document.createElement('canvas'));
+      cv.width = f.w;
+      cv.height = f.h;
+      const ctx = cv.getContext('2d')!;
+      const img = ctx.createImageData(f.w, f.h);
+      for (let p = 0; p < f.data.length; p++) img.data[p * 4 + 3] = 255 - f.data[p];
+      ctx.putImageData(img, 0, 0);
+    }
+    return this.fogCv;
+  }
+  private fbox: { x0: number; x1: number; z0: number; z1: number } | null = null;
+  private fboxVer = -1;
+  /** área do mapa grande: o mundo todo, ou (com neblina) só o que já foi descoberto + margem — o mapa não entrega o tamanho do mundo */
+  private frame() {
+    const f = this.fog, M = MAP.bounds;
+    if (!f?.active) return M;
+    if (!this.fbox || this.fboxVer !== f.version) {
+      this.fboxVer = f.version;
+      let i0 = f.w, i1 = -1, j0 = f.h, j1 = -1;
+      for (let j = 0; j < f.h; j++)
+        for (let i = 0; i < f.w; i++)
+          if (f.data[j * f.w + i] >= 128) {
+            if (i < i0) i0 = i;
+            if (i > i1) i1 = i;
+            if (j < j0) j0 = j;
+            if (j > j1) j1 = j;
+          }
+      const C = FOW.cell, pad = 60;
+      this.fbox = i1 < 0 ? M : { x0: Math.max(M.x0, M.x0 + i0 * C - pad), x1: Math.min(M.x1, M.x0 + (i1 + 1) * C + pad), z0: Math.max(M.z0, M.z0 + j0 * C - pad), z1: Math.min(M.z1, M.z0 + (j1 + 1) * C + pad) };
+    }
+    return this.fbox;
+  }
+  private seen(x: number, z: number) {
+    return !this.fog || this.fog.known(x, z) > 0.5;
+  }
+
   update(s: MinimapState) {
     this.last = s;
     const c = this.small.getContext('2d')!;
     const S = this.small.width;
     const R = this.radius;
     const k = S / (2 * R); // px por metro no minimapa
-    c.fillStyle = '#2a2418';
+    const fl = this.fogLayer();
+    c.fillStyle = fl ? '#000' : '#2a2418';
     c.fillRect(0, 0, S, S);
     c.imageSmoothingEnabled = true;
     c.drawImage(this.base, this.bx(s.focus.x - R), this.bz(s.focus.z - R), 2 * R * PX, 2 * R * PX, 0, 0, S, S);
+    if (fl) {
+      const q = 1 / (FOW.cell * PX);
+      c.drawImage(fl, this.bx(s.focus.x - R) * q, this.bz(s.focus.z - R) * q, 2 * R * PX * q, 2 * R * PX * q, 0, 0, S, S);
+    }
     const tx = (x: number) => (x - s.focus.x) * k + S / 2;
     const tz = (z: number) => (z - s.focus.z) * k + S / 2;
     this.marks(c, tx, tz, s, 1);
@@ -218,6 +276,7 @@ export class Minimap {
     if (ex) {
       // lugares nomeados (colônia): casinha clara
       for (const p of ex.places) {
+        if (!this.seen(p.x, p.z)) continue;
         const x = tx(p.x), z = tz(p.z);
         c.fillStyle = '#e8dcc0';
         c.strokeStyle = '#1b140c';
@@ -258,6 +317,7 @@ export class Minimap {
       }
       // inimigos em combate: losango vermelho (chefe: maior, com miolo escuro)
       for (const e of ex.enemies) {
+        if (!this.seen(e.x, e.z)) continue;
         const x = tx(e.x), z = tz(e.z), r = (e.boss ? 8 : 5.5) * sc;
         c.beginPath();
         c.moveTo(x, z - r);
@@ -328,7 +388,7 @@ export class Minimap {
     hint.hidden = true;
     ov.appendChild(hint);
     // vista inicial: mapa inteiro no jogo do rei; no modo Guerreiro, aproximado em Arven
-    const b = MAP.bounds;
+    const b = this.frame();
     const s = this.last;
     if (s?.extra && s.hero) this.bv = { cx: s.hero.x, cz: s.hero.z, zoom: 2.6 };
     else this.bv = { cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, zoom: 1 };
@@ -418,14 +478,14 @@ export class Minimap {
   }
   /** px (CSS) por metro no mapa grande */
   private bigScale() {
-    const b = MAP.bounds;
+    const b = this.frame();
     const W = window.innerWidth * 0.94, H = window.innerHeight * 0.9;
     return Math.min(W / (b.x1 - b.x0), H / (b.z1 - b.z0)) * this.bv.zoom;
   }
 
   private drawBig() {
     const cv = this.bigCanvas!;
-    const b = MAP.bounds;
+    const b = this.frame(), M = MAP.bounds;
     const k0 = this.bigScale();
     // tela: o mapa inteiro quando cabe; aproximado, ocupa toda a área útil
     const w = Math.min(window.innerWidth * 0.94, (b.x1 - b.x0) * k0), h = Math.min(window.innerHeight * 0.9, (b.z1 - b.z0) * k0);
@@ -443,10 +503,12 @@ export class Minimap {
     const c = cv.getContext('2d')!;
     const k = k0 * dpr;
     const tx = (x: number) => (x - this.bv.cx) * k + cv.width / 2, tz = (z: number) => (z - this.bv.cz) * k + cv.height / 2;
-    c.fillStyle = '#2a2418';
+    const fl = this.fogLayer();
+    c.fillStyle = fl ? '#000' : '#2a2418';
     c.fillRect(0, 0, cv.width, cv.height);
     c.imageSmoothingEnabled = true;
-    c.drawImage(this.base, tx(b.x0), tz(b.z0), (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
+    c.drawImage(this.base, tx(M.x0), tz(M.z0), (M.x1 - M.x0) * k, (M.z1 - M.z0) * k);
+    if (fl) c.drawImage(fl, tx(M.x0), tz(M.z0), (M.x1 - M.x0) * k, (M.z1 - M.z0) * k);
     const sc = dpr;
     // nomes dos lugares
     const A = AREIAS;
@@ -470,6 +532,7 @@ export class Minimap {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     for (const [t, x, z, em] of labels) {
+      if (!this.seen(x, z)) continue;
       c.font = `${em ? 'italic 700' : '700'} ${Math.round((em ? 14 : 12) * sc)}px Georgia, serif`;
       c.lineWidth = 3 * sc;
       c.strokeStyle = '#1b140cdd';

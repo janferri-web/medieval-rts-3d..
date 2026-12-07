@@ -54,6 +54,7 @@ import { StoreRef } from '../buildings/Store';
 import { KingdomController } from '../game/KingdomController';
 import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
+import { Campaign } from '../campaign/Campaign';
 import { WindKit } from '../wind/WindKit';
 import { WindTowns } from '../wind/WindTowns';
 import { STATUES, bakeStatue } from '../wind/WindStatues';
@@ -112,6 +113,7 @@ export class Game {
   saves!: SaveSystem;
   /** arco 1: Os Senhores da Tempestade (tribo, raio, lobos, conselheiros) */
   storm!: StormArc;
+  campaign!: Campaign;
   /** País do Vento (Aldeia da Areia, povoados, minas, porto) */
   wind!: WindTowns;
   /** população, produção e transporte do País do Vento */
@@ -150,6 +152,7 @@ export class Game {
     if (this.saves.pending || this.kc.sandbox || this.adventure.warrior) return;
     if (papel === 'guerreiro') this.adventure.beginWarrior();
     else if (papel !== 'rei') new TitleScreen(this);
+    else if (new URLSearchParams(location.search).has('campanha')) this.campaign.startNew();
   }
 
   private async setup(loading: LoadingScreen) {
@@ -249,6 +252,7 @@ export class Game {
     this.kc = new KingdomController(this);
     this.kc.start();
     this.storm = new StormArc(this);
+    this.campaign = new Campaign(this);
     this.kc.afterStorm();
     // País do Vento: armazéns, minas, carregadores, lavouras, moradores e exército (neutros ao reino)
     this.windPeople = new WindPeople(this);
@@ -300,6 +304,7 @@ export class Game {
     renderer.domElement.addEventListener('pointerdown', () => this.sfx.unlock(), { once: true });
     // minimapa (canto superior direito) e mapa grande
     this.minimap = new Minimap(this.world);
+    this.minimap.fog = this.campaign.fog;
     this.minimap.onPick = (x, z) => {
       if (this.heroes?.inHero) return;
       this.rts.target.set(x, this.world.heightAt(x, z), z);
@@ -671,6 +676,7 @@ export class Game {
       this.combat.update(sdt);
       this.kc.update(sdt);
       this.storm.update(sdt);
+      this.campaign.update(sdt);
       this.wind.update(sdt);
       this.windPeople.update(sdt);
       this.forestWolves.update(sdt, cam.position);
@@ -876,6 +882,7 @@ export class Game {
       this.combat.update(dt);
       this.kc.update(dt);
       this.storm.update(dt);
+      this.campaign.update(dt);
       this.wind.update(dt);
       this.windPeople.update(dt);
       this.forestWolves.update(dt, this.camera.position);

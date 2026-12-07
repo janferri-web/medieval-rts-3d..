@@ -49,13 +49,29 @@ export class TitleScreen {
       };
       roles.appendChild(c);
     };
-    card('crown', 'JOGAR COMO REI', 'Administre a aldeia, controle os trabalhadores, construa edifícios e comande suas tropas.', () => this.startKing());
+    card('crown', 'JOGAR COMO REI', 'Administre a aldeia, controle os trabalhadores, construa edifícios e comande suas tropas.', () => this.kingModes());
     card('sword', 'JOGAR COMO GUERREIRO', 'Explore o reino em terceira pessoa, cumpra as missões do rei e conquiste armas e equipamentos.', () => this.pickHero());
     const back = () => this.main();
     this.root.querySelector('.tcol')!.append(this.btn('Voltar', back));
   }
-  private startKing() {
-    this.close();
+  /** Rei: jogo livre (como sempre) ou a campanha A Coroa da Serra */
+  private kingModes() {
+    this.root.innerHTML = `<div class="tbox wide"><h2>Jogar como Rei</h2><p class="tsub">Escolha a partida</p><div class="troles"></div><div class="tcol row"></div></div>`;
+    const roles = this.root.querySelector('.troles')!;
+    const card = (ic: Parameters<typeof icon>[0], title: string, text: string, fn: () => void, img?: string) => {
+      const c = el('button', 'trole' + (img ? ' timg' : ''), `${img ? `<img src="${img}" alt="">` : ''}<i>${icon(ic)}</i><b>${title}</b><span>${text}</span>`);
+      c.onclick = (e) => {
+        e.stopPropagation();
+        fn();
+      };
+      roles.appendChild(c);
+    };
+    card('crown', 'JOGO LIVRE', 'A aldeia, a economia e o exército sem roteiro: construa e explore no seu ritmo.', () => this.close());
+    card('scroll', 'CAMPANHA: A COROA DA SERRA', 'Funde a aldeia, receba a carta de Branor e cruze o lago para devolver a coroa aos Vardanos. Além do lago, tudo começa na escuridão.', () => {
+      this.close();
+      this.g.campaign.startNew();
+    }, 'campaign/rp_m01_a_outra_margem.jpg');
+    this.root.querySelector('.tcol')!.append(this.btn('Voltar', () => this.roles()));
   }
   /** seleção do personagem: o jogo aparece atrás, com Arven no Porto */
   private pickHero() {

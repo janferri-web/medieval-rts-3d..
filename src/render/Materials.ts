@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameTextures } from '../core/Assets';
 import type { QualitySettings } from '../core/Quality';
-import { CLOUD_SHADOW_APPLY, CLOUD_SHADOW_GLSL, WIND_GLSL, globalUniforms, replaceChunk } from './GlobalUniforms';
+import { CLOUD_SHADOW_APPLY, CLOUD_SHADOW_GLSL, WIND_GLSL, applyFow, globalUniforms, replaceChunk } from './GlobalUniforms';
 import { SUN_DIRECTION } from './Sky';
 
 export interface PatchOptions {
@@ -163,6 +163,7 @@ ${CLOUD_SHADOW_GLSL}`,
       shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <aomap_fragment>', after);
     }
     extra?.(shader);
+    if (!isDepth && shader.fragmentShader.includes('#include <premultiplied_alpha_fragment>')) applyFow(shader);
   };
   const key = JSON.stringify(o) + (extra ? 'x:' + extraKey : '');
   mat.customProgramCacheKey = () => key;

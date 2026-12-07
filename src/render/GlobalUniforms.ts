@@ -4,6 +4,9 @@ import * as THREE from 'three';
  * Uniforms compartilhados por referência entre todos os materiais customizados
  * (tempo, vento, sombras de nuvens). Atualizados uma vez por frame.
  */
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+WHITE.needsUpdate = true;
+
 export const globalUniforms = {
   uTime: { value: 0 },
   uNoise: { value: null as THREE.Texture | null },
@@ -15,7 +18,32 @@ export const globalUniforms = {
   uStreamR: { value: 100000 },
   /** streaming do mundo: centro (x, z) da área carregada */
   uStreamC: { value: new THREE.Vector2(0, 0) },
+  /** neblina negra da campanha (`campaign/FogOfWar`): máscara, limites (x0, z0, 1/largura, 1/altura) e liga/desliga */
+  uFow: { value: WHITE as THREE.Texture },
+  uFowB: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uFowOn: { value: 0 },
 };
+
+/** neblina negra: escurece o fragmento pelo que ainda não foi descoberto (usa vWorldPosCS) */
+export const FOW_GLSL = /* glsl */ `
+uniform sampler2D uFow;
+uniform vec4 uFowB;
+uniform float uFowOn;
+`;
+export const FOW_APPLY = /* glsl */ `
+if (uFowOn > 0.5) {
+  float fowK = texture2D(uFow, (vWorldPosCS.xz - uFowB.xy) * uFowB.zw).r;
+  gl_FragColor.rgb *= smoothstep(0.05, 0.95, fowK);
+}
+`;
+/** liga a neblina negra a um shader já patcheado (com vWorldPosCS no fragmento) */
+export function applyFow(shader: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }, anchor = '#include <premultiplied_alpha_fragment>') {
+  shader.uniforms.uFow = globalUniforms.uFow;
+  shader.uniforms.uFowB = globalUniforms.uFowB;
+  shader.uniforms.uFowOn = globalUniforms.uFowOn;
+  shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\n' + FOW_GLSL);
+  shader.fragmentShader = replaceChunk(shader.fragmentShader, anchor, FOW_APPLY + anchor);
+}
 
 /** GLSL comum injetado nos fragment shaders. */
 export const CLOUD_SHADOW_GLSL = /* glsl */ `
