@@ -1,0 +1,227 @@
+[
+  {
+    "name": "rp_rei_branor",
+    "bytes": 4214748,
+    "triangles": 16750,
+    "dimensions_m_xyz": [
+      0.969,
+      1.761,
+      0.435
+    ],
+    "meshes": 7,
+    "materials": 6,
+    "textures": 6,
+    "bounds_m_low_xyz": [
+      -0.485,
+      -0.001,
+      -0.256
+    ],
+    "bounds_m_high_xyz": [
+      0.484,
+      1.76,
+      0.178
+    ],
+    "sockets": {
+      "SOCKET_RAIZ": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_ALVO_DIALOGO": [
+        0.0,
+        1.6,
+        0.1
+      ]
+    },
+    "rig_or_animation": false
+  },
+  {
+    "name": "rp_leal_vardano_a",
+    "bytes": 4480632,
+    "triangles": 11940,
+    "dimensions_m_xyz": [
+      0.873,
+      1.732,
+      0.345
+    ],
+    "meshes": 7,
+    "materials": 5,
+    "textures": 6,
+    "bounds_m_low_xyz": [
+      -0.437,
+      -0.0,
+      -0.179
+    ],
+    "bounds_m_high_xyz": [
+      0.436,
+      1.731,
+      0.166
+    ],
+    "sockets": {
+      "SOCKET_RAIZ": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_ALVO_DIALOGO": [
+        0.0,
+        1.6,
+        0.1
+      ]
+    },
+    "rig_or_animation": false
+  },
+  {
+    "name": "rp_leal_vardano_b",
+    "bytes": 4786464,
+    "triangles": 13256,
+    "dimensions_m_xyz": [
+      0.939,
+      1.7,
+      0.358
+    ],
+    "meshes": 13,
+    "materials": 5,
+    "textures": 6,
+    "bounds_m_low_xyz": [
+      -0.468,
+      0.0,
+      -0.187
+    ],
+    "bounds_m_high_xyz": [
+      0.471,
+      1.7,
+      0.171
+    ],
+    "sockets": {
+      "SOCKET_RAIZ": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_ALVO_DIALOGO": [
+        0.0,
+        1.6,
+        0.1
+      ]
+    },
+    "rig_or_animation": false
+  },
+  {
+    "name": "rp_acampamento_branor",
+    "bytes": 857892,
+    "triangles": 12688,
+    "dimensions_m_xyz": [
+      11.166,
+      2.413,
+      7.547
+    ],
+    "meshes": 19,
+    "materials": 7,
+    "textures": 7,
+    "bounds_m_low_xyz": [
+      -5.807,
+      -0.046,
+      -4.622
+    ],
+    "bounds_m_high_xyz": [
+      5.359,
+      2.367,
+      2.925
+    ],
+    "sockets": {
+      "SOCKET_TENDA_BRANOR_ENTRADA": [
+        -3.223,
+        0.0,
+        -0.383
+      ],
+      "SOCKET_TENDA_LEAIS_ENTRADA": [
+        2.867,
+        0.0,
+        -0.348
+      ],
+      "SOCKET_ACESSO_TRILHA": [
+        0.0,
+        0.0,
+        3.3
+      ],
+      "SOCKET_ACESSO_FUNDOS": [
+        -0.25,
+        0.0,
+        -4.43
+      ],
+      "SOCKET_BRANOR_DIALOGO": [
+        -2.1,
+        0.0,
+        -0.02
+      ],
+      "SOCKET_LEAL_A": [
+        -2.6,
+        0.0,
+        2.34
+      ],
+      "SOCKET_LEAL_B": [
+        2.7,
+        0.0,
+        2.4
+      ],
+      "SOCKET_HORTA_REFERENCIA": [
+        7.65,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_FOGUEIRA": [
+        0.0,
+        0.12,
+        0.15
+      ]
+    },
+    "rig_or_animation": false
+  },
+  {
+    "name": "rp_horta_refugio",
+    "bytes": 143136,
+    "triangles": 944,
+    "dimensions_m_xyz": [
+      2.95,
+      0.384,
+      3.486
+    ],
+    "meshes": 10,
+    "materials": 5,
+    "textures": 5,
+    "bounds_m_low_xyz": [
+      -1.475,
+      0.0,
+      -1.743
+    ],
+    "bounds_m_high_xyz": [
+      1.475,
+      0.384,
+      1.743
+    ],
+    "sockets": {
+      "SOCKET_CULTIVO_01": [
+        0.0,
+        0.0,
+        1.28
+      ],
+      "SOCKET_CULTIVO_02": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_CULTIVO_03": [
+        0.0,
+        0.0,
+        -1.28
+      ],
+      "SOCKET_HORTA_ENTRADA": [
+        0.0,
+        0.0,
+        1.9
+      ]
+    },
+    "rig_or_animation": false
+  }
+]

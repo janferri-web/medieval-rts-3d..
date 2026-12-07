@@ -1,0 +1,483 @@
+{
+  "unidades": "metros",
+  "eixo_up": "+Y",
+  "glbs": [
+    {
+      "arquivo": "frota/rp_barco_arqueiros.glb",
+      "bytes": 731000,
+      "sha256": "5ecaa56f4b82baeca5455a886b3c872993f0fe896810fa1144bb439c7bba156f",
+      "triangulos_base": 17600,
+      "texturas": 8,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "FLAG_PIVOT",
+        "EMBARK_PORT_SOCKET",
+        "GANGWAY_PORT_PIVOT",
+        "EMBARK_STARBOARD_SOCKET",
+        "GANGWAY_STARBOARD_PIVOT",
+        "RUDDER_PIVOT",
+        "SAIL_01_PIVOT",
+        "SAIL_02_PIVOT",
+        "CARGO_01",
+        "CARGO_02",
+        "CARGO_03",
+        "CARGO_04",
+        "CARGO_05",
+        "LOOKOUT_SOCKET",
+        "LOOKOUT_SOCKET.001",
+        "NAV_DECK_01",
+        "NAV_DECK_02",
+        "NAV_DECK_03",
+        "NAV_DECK_04",
+        "NAV_DECK_05",
+        "NAV_DECK_06",
+        "NAV_DECK_07",
+        "STEER_SOCKET",
+        "UNIT_ARCHER_PORT_01",
+        "UNIT_ARCHER_PORT_02",
+        "UNIT_ARCHER_PORT_03",
+        "UNIT_ARCHER_PORT_04",
+        "UNIT_ARCHER_STARBOARD_01",
+        "UNIT_ARCHER_STARBOARD_02",
+        "UNIT_ARCHER_STARBOARD_03",
+        "UNIT_ARCHER_STARBOARD_04",
+        "UNIT_PORT_01",
+        "UNIT_PORT_02",
+        "UNIT_PORT_03",
+        "UNIT_PORT_04",
+        "UNIT_STARBOARD_01",
+        "UNIT_STARBOARD_02",
+        "UNIT_STARBOARD_03",
+        "UNIT_STARBOARD_04",
+        "SOCKETS"
+      ]
+    },
+    {
+      "arquivo": "frota/rp_barco_batedor.glb",
+      "bytes": 517244,
+      "sha256": "3f865eff2e5ecb77e4d622d999c14e5ded694345b01330c463da2eeb8df04a59",
+      "triangulos_base": 9872,
+      "texturas": 8,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "FLAG_PIVOT",
+        "EMBARK_PORT_SOCKET",
+        "GANGWAY_PORT_PIVOT",
+        "EMBARK_STARBOARD_SOCKET",
+        "GANGWAY_STARBOARD_PIVOT",
+        "OAR_01_PIVOT",
+        "OAR_02_PIVOT",
+        "RUDDER_PIVOT",
+        "SAIL_01_PIVOT",
+        "NAV_DECK_01",
+        "NAV_DECK_02",
+        "NAV_DECK_03",
+        "NAV_DECK_04",
+        "NAV_DECK_05",
+        "NAV_DECK_06",
+        "NAV_DECK_07",
+        "STEER_SOCKET",
+        "UNIT_PORT_01",
+        "UNIT_PORT_02",
+        "UNIT_STARBOARD_01",
+        "UNIT_STARBOARD_02",
+        "SOCKETS"
+      ]
+    },
+    {
+      "arquivo": "frota/rp_barco_carga.glb",
+      "bytes": 764880,
+      "sha256": "d4d91bb339e5daa58df371c32f24c8ebda07723cbc1768b0d25b949a206995b2",
+      "triangulos_base": 18240,
+      "texturas": 8,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "FLAG_PIVOT",
+        "EMBARK_PORT_SOCKET",
+        "GANGWAY_PORT_PIVOT",
+        "EMBARK_STARBOARD_SOCKET",
+        "GANGWAY_STARBOARD_PIVOT",
+        "RUDDER_PIVOT",
+        "SAIL_01_PIVOT",
+        "SAIL_02_PIVOT",
+        "CARGO_01",
+        "CARGO_02",
+        "CARGO_03",
+        "CARGO_04",
+        "CARGO_05",
+        "NAV_DECK_01",
+        "NAV_DECK_02",
+        "NAV_DECK_03",
+        "NAV_DECK_04",
+        "NAV_DECK_05",
+        "NAV_DECK_06",
+        "NAV_DECK_07",
+        "NAV_STERN_STAIR",
+        "NAV_STERN_UPPER",
+        "STEER_SOCKET",
+        "UNIT_PORT_01",
+        "UNIT_PORT_02",
+        "UNIT_PORT_03",
+        "UNIT_PORT_04",
+        "UNIT_STARBOARD_01",
+        "UNIT_STARBOARD_02",
+        "UNIT_STARBOARD_03",
+        "UNIT_STARBOARD_04",
+        "SOCKETS"
+      ]
+    },
+    {
+      "arquivo": "frota/rp_barco_colonos.glb",
+      "bytes": 587408,
+      "sha256": "1e716eb96059606d8487b9db008edd7bbeaccdd3d6026f3c1826d500bcd5c1bc",
+      "triangulos_base": 11324,
+      "texturas": 9,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "FLAG_PIVOT",
+        "EMBARK_PORT_SOCKET",
+        "GANGWAY_PORT_PIVOT",
+        "EMBARK_STARBOARD_SOCKET",
+        "GANGWAY_STARBOARD_PIVOT",
+        "RUDDER_PIVOT",
+        "SAIL_01_PIVOT",
+        "CARGO_01",
+        "CARGO_02",
+        "CARGO_03",
+        "CARGO_04",
+        "CARGO_05",
+        "NAV_DECK_01",
+        "NAV_DECK_02",
+        "NAV_DECK_03",
+        "NAV_DECK_04",
+        "NAV_DECK_05",
+        "NAV_DECK_06",
+        "NAV_DECK_07",
+        "STEER_SOCKET",
+        "UNIT_PORT_01",
+        "UNIT_PORT_02",
+        "UNIT_PORT_03",
+        "UNIT_PORT_04",
+        "UNIT_STARBOARD_01",
+        "UNIT_STARBOARD_02",
+        "UNIT_STARBOARD_03",
+        "UNIT_STARBOARD_04",
+        "SOCKETS"
+      ]
+    },
+    {
+      "arquivo": "bases/rp_armazem.glb",
+      "bytes": 1935760,
+      "sha256": "fecead46ae1005ea20bff3314b456d273ddec223a8404c99180cb57709b444c3",
+      "triangulos_base": 17990,
+      "texturas": 14,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_CARGA_CARROCA_DIR",
+        "SOCKET_CARGA_CARROCA_ESQ",
+        "SOCKET_CARROCA_CHEGADA",
+        "SOCKET_CARROCA_ESTACIONAR",
+        "SOCKET_CARROCA_SAIDA",
+        "SOCKET_DEPOSITO_INTERACAO",
+        "SOCKET_ENTRADA",
+        "SOCKET_ENTRADA_INTERNA",
+        "SOCKET_ENTREGA_RECURSO",
+        "SOCKET_ORIGEM"
+      ]
+    },
+    {
+      "arquivo": "bases/rp_base_militar.glb",
+      "bytes": 1694924,
+      "sha256": "f458e7e60b0636189090dda40d9188de44c0813ea5dfd66ddc909560f861154a",
+      "triangulos_base": 12900,
+      "texturas": 17,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_BANDEIRA",
+        "SOCKET_COMANDO",
+        "SOCKET_ENTRADA",
+        "SOCKET_ENTRADA_INTERNA",
+        "SOCKET_ORIGEM",
+        "SOCKET_REUNIAO"
+      ]
+    },
+    {
+      "arquivo": "bases/rp_estabulo.glb",
+      "bytes": 1400968,
+      "sha256": "a6f779b25773d6eb694dbcd5f311e97c56f2849571dcae100e4f1096efd3d2f5",
+      "triangulos_base": 10894,
+      "texturas": 13,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_BAIA_01",
+        "SOCKET_BAIA_02",
+        "SOCKET_BAIA_03",
+        "SOCKET_ENTRADA_BAIA_01",
+        "SOCKET_ENTRADA_BAIA_02",
+        "SOCKET_ENTRADA_BAIA_03",
+        "SOCKET_ORIGEM",
+        "SOCKET_SAIDA_MONTARIA"
+      ]
+    },
+    {
+      "arquivo": "bases/rp_forte.glb",
+      "bytes": 2537044,
+      "sha256": "4f970f9206de7c7302df71c1595b6397bbb6fcb30bcb3c8ed0bf1f1f73f3bc9a",
+      "triangulos_base": 26416,
+      "texturas": 16,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_BANDEIRA",
+        "SOCKET_ENTRADA",
+        "SOCKET_ENTRADA_INTERNA",
+        "SOCKET_ESCADA_BASE",
+        "SOCKET_ESCADA_TOPO",
+        "SOCKET_ORIGEM",
+        "SOCKET_REUNIAO"
+      ]
+    },
+    {
+      "arquivo": "bases/rp_oficina_cerco.glb",
+      "bytes": 1899888,
+      "sha256": "337fe73ac71dd43e23e5d8414c7a5f8b2533f57d52cabe979f460065ff00ee65",
+      "triangulos_base": 15520,
+      "texturas": 18,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_ENTRADA",
+        "SOCKET_ENTRADA_INTERNA",
+        "SOCKET_ESTOQUE",
+        "SOCKET_ORIGEM",
+        "SOCKET_PRODUCAO_INTERACAO",
+        "SOCKET_SAIDA_UNIDADE"
+      ]
+    },
+    {
+      "arquivo": "bases/rp_plantacao.glb",
+      "bytes": 552416,
+      "sha256": "139a01f8ffcc1f6b966e603c8e1cd9c15b5f84d291a4d32961d896408a699c6f",
+      "triangulos_base": 3852,
+      "texturas": 5,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_CENTRO",
+        "SOCKET_ENTRADA",
+        "SOCKET_ORIGEM",
+        "SOCKET_TRABALHO_01",
+        "SOCKET_TRABALHO_02",
+        "SOCKET_TRABALHO_03"
+      ]
+    },
+    {
+      "arquivo": "bases/rp_quartel.glb",
+      "bytes": 1622216,
+      "sha256": "24948a91b02c578d07a82e42917d643a056c789fb5cce1d8a57cb1b675e249f4",
+      "triangulos_base": 13150,
+      "texturas": 14,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_ENTRADA",
+        "SOCKET_ENTRADA_INTERNA",
+        "SOCKET_ESTANDARTE",
+        "SOCKET_ORIGEM",
+        "SOCKET_REUNIAO_TROPA",
+        "SOCKET_SAIDA_TROPA"
+      ]
+    },
+    {
+      "arquivo": "resistencia/rp_acampamento_branor.glb",
+      "bytes": 857892,
+      "sha256": "0b9d5bed6902be22c3729875a3b53ffc18f1aa12bdbcc6f49190adab6b468f24",
+      "triangulos_base": 12688,
+      "texturas": 7,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_TENDA_BRANOR_ENTRADA",
+        "SOCKET_TENDA_LEAIS_ENTRADA",
+        "SOCKET_ACESSO_TRILHA",
+        "SOCKET_ACESSO_FUNDOS",
+        "SOCKET_BRANOR_DIALOGO",
+        "SOCKET_LEAL_A",
+        "SOCKET_LEAL_B",
+        "SOCKET_HORTA_REFERENCIA",
+        "SOCKET_FOGUEIRA"
+      ]
+    },
+    {
+      "arquivo": "resistencia/rp_horta_refugio.glb",
+      "bytes": 143136,
+      "sha256": "bc3b2156c70f397c1fcf1926ebf13d2e2cd1c5696a0940f2af312acad6740d92",
+      "triangulos_base": 944,
+      "texturas": 5,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_CULTIVO_01",
+        "SOCKET_CULTIVO_02",
+        "SOCKET_CULTIVO_03",
+        "SOCKET_HORTA_ENTRADA"
+      ]
+    },
+    {
+      "arquivo": "resistencia/rp_leal_vardano_a.glb",
+      "bytes": 4480632,
+      "sha256": "58febe67fc1dc2ff0ac6c37d38652173e2d6aa1f503566b7e0ddc2f94e1c6582",
+      "triangulos_base": 11940,
+      "texturas": 6,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_RAIZ",
+        "SOCKET_ALVO_DIALOGO"
+      ]
+    },
+    {
+      "arquivo": "resistencia/rp_leal_vardano_b.glb",
+      "bytes": 4786464,
+      "sha256": "886831b3191addafe5a9b35db398a91da6666645bbae7f7bdbe3011e072ed00e",
+      "triangulos_base": 13256,
+      "texturas": 6,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_RAIZ",
+        "SOCKET_ALVO_DIALOGO"
+      ]
+    },
+    {
+      "arquivo": "resistencia/rp_rei_branor.glb",
+      "bytes": 4214748,
+      "sha256": "6432ad26267892a356495a13b1fe92a9568903987d647c92e90ba324404bb04c",
+      "triangulos_base": 16750,
+      "texturas": 6,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "SOCKET_RAIZ",
+        "SOCKET_ALVO_DIALOGO"
+      ]
+    },
+    {
+      "arquivo": "logistica/rp_carga_caixotes.glb",
+      "bytes": 858860,
+      "sha256": "11b33a117814bb9ef1e518313ee2a2e232c62c327082f05621c63f05d2d5cff5",
+      "triangulos_base": 3564,
+      "texturas": 6,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": []
+    },
+    {
+      "arquivo": "logistica/rp_carga_minerio.glb",
+      "bytes": 940268,
+      "sha256": "f24f39bbf87c42993e4f6b620eae739c4a458c4ac3bd2f528371e4921e6093dd",
+      "triangulos_base": 1260,
+      "texturas": 8,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": []
+    },
+    {
+      "arquivo": "logistica/rp_carga_sacos.glb",
+      "bytes": 830612,
+      "sha256": "4ac92670c4d1d94df3bbcec35cbf633338212d6b346202a402291251346c65d2",
+      "triangulos_base": 5008,
+      "texturas": 6,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": []
+    },
+    {
+      "arquivo": "logistica/rp_carroca_carga.glb",
+      "bytes": 1759348,
+      "sha256": "0c08ce22d9554d44a9767b4081f72184c80fc459a1e9994fadd03154864c3c2a",
+      "triangulos_base": 13152,
+      "texturas": 10,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "PIVOT_WHEEL_FRONT_L",
+        "PIVOT_WHEEL_FRONT_R",
+        "PIVOT_WHEEL_REAR_L",
+        "PIVOT_WHEEL_REAR_R",
+        "SOCKET_BOARD_DRIVER",
+        "SOCKET_CARGO_FRONT",
+        "SOCKET_CARGO_FULL",
+        "SOCKET_CARGO_REAR",
+        "SOCKET_DRIVER_SEAT",
+        "SOCKET_HITCH",
+        "SOCKET_LOAD_LEFT",
+        "SOCKET_LOAD_REAR",
+        "SOCKET_LOAD_RIGHT"
+      ]
+    },
+    {
+      "arquivo": "recursos/rp_no_argila.glb",
+      "bytes": 316372,
+      "sha256": "5b6d1bc7545ccd294cc79d2c1b0f6652c1cee3b75356e706d976aad512896ac4",
+      "triangulos_base": 1260,
+      "texturas": 2,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "WORK_01",
+        "WORK_02",
+        "WORK_03"
+      ]
+    },
+    {
+      "arquivo": "recursos/rp_no_enxofre.glb",
+      "bytes": 356396,
+      "sha256": "0387b3fcc5015469f402161c973cf7906478334bd8358bc9a465414131c868d3",
+      "triangulos_base": 1520,
+      "texturas": 2,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "WORK_01",
+        "WORK_02",
+        "WORK_03"
+      ]
+    },
+    {
+      "arquivo": "recursos/rp_no_ferro.glb",
+      "bytes": 358632,
+      "sha256": "bce7d0ef37023c544d39d025d97114c420c9d6845dee7006e06d21839d0be7f0",
+      "triangulos_base": 1520,
+      "texturas": 2,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "WORK_01",
+        "WORK_02",
+        "WORK_03"
+      ]
+    },
+    {
+      "arquivo": "recursos/rp_no_ouro.glb",
+      "bytes": 363800,
+      "sha256": "d0494e24818c41c68a3498d09e582c106424c965d920b911247b59df92f2a59d",
+      "triangulos_base": 1520,
+      "texturas": 2,
+      "animacoes": 0,
+      "rigs": 0,
+      "nos_relevantes": [
+        "WORK_01",
+        "WORK_02",
+        "WORK_03"
+      ]
+    }
+  ]
+}

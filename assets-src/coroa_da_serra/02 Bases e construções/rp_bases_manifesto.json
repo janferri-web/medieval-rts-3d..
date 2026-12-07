@@ -1,0 +1,352 @@
+{
+  "rp_armazem.glb": {
+    "bounds_m": [
+      9.95,
+      5.58,
+      10.151
+    ],
+    "triangles": 17990,
+    "vertices": 37660,
+    "texture_maps": 14,
+    "bytes": 1935760,
+    "sockets": {
+      "SOCKET_CARGA_CARROCA_DIR": [
+        2.12,
+        0.0,
+        2.48
+      ],
+      "SOCKET_CARGA_CARROCA_ESQ": [
+        -2.12,
+        0.0,
+        2.48
+      ],
+      "SOCKET_CARROCA_CHEGADA": [
+        0.0,
+        0.0,
+        7.35
+      ],
+      "SOCKET_CARROCA_ESTACIONAR": [
+        0.0,
+        0.0,
+        2.55
+      ],
+      "SOCKET_CARROCA_SAIDA": [
+        0.0,
+        0.0,
+        7.35
+      ],
+      "SOCKET_DEPOSITO_INTERACAO": [
+        -3.36,
+        0.0,
+        2.33
+      ],
+      "SOCKET_ENTRADA": [
+        0.0,
+        0.0,
+        4.3
+      ],
+      "SOCKET_ENTRADA_INTERNA": [
+        0.0,
+        0.0,
+        3.5
+      ],
+      "SOCKET_ENTREGA_RECURSO": [
+        3.5,
+        0.0,
+        2.37
+      ],
+      "SOCKET_ORIGEM": [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    "desc": "Armazém de pátio coberto; vão de 4,5 m e fundo fechado. Entrada e saída pela fachada, não atravessar o fundo. Manobrar nas áreas externas.",
+    "footprint": "9,7 × 8,8 m; pátio livre adicional ao sul (frente +Z)."
+  },
+  "rp_quartel.glb": {
+    "bounds_m": [
+      8.212,
+      4.614,
+      8.552
+    ],
+    "triangles": 13150,
+    "vertices": 28132,
+    "texture_maps": 14,
+    "bytes": 1622216,
+    "sockets": {
+      "SOCKET_ENTRADA": [
+        0.0,
+        0.0,
+        3.96
+      ],
+      "SOCKET_ENTRADA_INTERNA": [
+        0.0,
+        0.0,
+        2.06
+      ],
+      "SOCKET_ESTANDARTE": [
+        3.3,
+        2.5,
+        3.1
+      ],
+      "SOCKET_ORIGEM": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_REUNIAO_TROPA": [
+        0.0,
+        0.0,
+        5.85
+      ],
+      "SOCKET_SAIDA_TROPA": [
+        0.0,
+        0.0,
+        4.35
+      ]
+    },
+    "desc": "Quartel de madeira e taipa; alpendre habitável, entrada aberta, perfil largo e baixo. Sem armas embutidas.",
+    "footprint": "8,2 × 7,0 m, mais espaço de reunião na frente."
+  },
+  "rp_estabulo.glb": {
+    "bounds_m": [
+      10.7,
+      4.72,
+      7.444
+    ],
+    "triangles": 10894,
+    "vertices": 23092,
+    "texture_maps": 13,
+    "bytes": 1400968,
+    "sockets": {
+      "SOCKET_BAIA_01": [
+        -3.33,
+        0.0,
+        -1.27
+      ],
+      "SOCKET_BAIA_02": [
+        0.0,
+        0.0,
+        -1.27
+      ],
+      "SOCKET_BAIA_03": [
+        3.33,
+        0.0,
+        -1.27
+      ],
+      "SOCKET_ENTRADA_BAIA_01": [
+        -3.33,
+        0.0,
+        2.75
+      ],
+      "SOCKET_ENTRADA_BAIA_02": [
+        0.0,
+        0.0,
+        2.75
+      ],
+      "SOCKET_ENTRADA_BAIA_03": [
+        3.33,
+        0.0,
+        2.75
+      ],
+      "SOCKET_ORIGEM": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_SAIDA_MONTARIA": [
+        0.0,
+        0.0,
+        4.75
+      ]
+    },
+    "desc": "Estábulo aberto de três baias com divisórias reais, cochos e vãos transitáveis; não é um modelo de cavalo.",
+    "footprint": "10,5 × 7,4 m. Cada baia ~3,1 m de largura útil."
+  },
+  "rp_base_militar.glb": {
+    "bounds_m": [
+      9.204,
+      4.89,
+      8.78
+    ],
+    "triangles": 12900,
+    "vertices": 27460,
+    "texture_maps": 17,
+    "bytes": 1694924,
+    "sockets": {
+      "SOCKET_BANDEIRA": [
+        4.04,
+        4.45,
+        2.9
+      ],
+      "SOCKET_COMANDO": [
+        0.83,
+        0.0,
+        -0.16
+      ],
+      "SOCKET_ENTRADA": [
+        0.0,
+        0.0,
+        3.55
+      ],
+      "SOCKET_ENTRADA_INTERNA": [
+        0.0,
+        0.0,
+        0.75
+      ],
+      "SOCKET_ORIGEM": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_REUNIAO": [
+        0.0,
+        0.0,
+        5.0
+      ]
+    },
+    "desc": "Base militar de campanha: posto de comando, dois mastros e pátio acessível; sem quartel/estábulo fundidos.",
+    "footprint": "9,2 × 8,0 m, mais área de reunião frontal."
+  },
+  "rp_forte.glb": {
+    "bounds_m": [
+      16.908,
+      5.056,
+      15.1
+    ],
+    "triangles": 26416,
+    "vertices": 53252,
+    "texture_maps": 16,
+    "bytes": 2537044,
+    "sockets": {
+      "SOCKET_BANDEIRA": [
+        2.2,
+        3.72,
+        6.49
+      ],
+      "SOCKET_ENTRADA": [
+        0.0,
+        0.0,
+        7.0
+      ],
+      "SOCKET_ENTRADA_INTERNA": [
+        0.0,
+        0.0,
+        5.7
+      ],
+      "SOCKET_ESCADA_BASE": [
+        -6.4,
+        0.0,
+        0.28
+      ],
+      "SOCKET_ESCADA_TOPO": [
+        -6.4,
+        3.21,
+        -3.64
+      ],
+      "SOCKET_ORIGEM": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_REUNIAO": [
+        0.0,
+        0.0,
+        2.1
+      ]
+    },
+    "desc": "Forte de fronteira de paliçada, base de pedra, dois postos elevados e entrada permanentemente aberta nesta versão. O posto esquerdo tem escada e vão físico; usar rampa de colisão para subida suave. Posto direito é visual.",
+    "footprint": "16,9 × 14,4 m; entrada frontal com ~3,7 m úteis."
+  },
+  "rp_oficina_cerco.glb": {
+    "bounds_m": [
+      10.009,
+      5.712,
+      10.175
+    ],
+    "triangles": 15520,
+    "vertices": 33096,
+    "texture_maps": 18,
+    "bytes": 1899888,
+    "sockets": {
+      "SOCKET_ENTRADA": [
+        0.0,
+        0.0,
+        4.55
+      ],
+      "SOCKET_ENTRADA_INTERNA": [
+        0.0,
+        0.0,
+        1.44
+      ],
+      "SOCKET_ESTOQUE": [
+        2.65,
+        0.0,
+        3.81
+      ],
+      "SOCKET_ORIGEM": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_PRODUCAO_INTERACAO": [
+        -2.56,
+        0.0,
+        3.79
+      ],
+      "SOCKET_SAIDA_UNIDADE": [
+        0.0,
+        0.0,
+        4.95
+      ]
+    },
+    "desc": "Oficina de cerco: fachada e abrigo de trabalho. Sem arma, mecanismo, munição ou receita embutida; desbloqueio e produção são abstratos e pertencem ao jogo.",
+    "footprint": "10 × 8,9 m."
+  },
+  "rp_plantacao.glb": {
+    "bounds_m": [
+      6.0,
+      0.466,
+      7.143
+    ],
+    "triangles": 3852,
+    "vertices": 8184,
+    "texture_maps": 5,
+    "bytes": 552416,
+    "sockets": {
+      "SOCKET_CENTRO": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_ENTRADA": [
+        0.0,
+        0.0,
+        3.78
+      ],
+      "SOCKET_ORIGEM": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_TRABALHO_01": [
+        -1.27,
+        0.0,
+        1.4
+      ],
+      "SOCKET_TRABALHO_02": [
+        1.32,
+        0.0,
+        -0.0
+      ],
+      "SOCKET_TRABALHO_03": [
+        -0.5,
+        0.0,
+        -1.45
+      ]
+    },
+    "desc": "Parcela de cultivo modular; solo e folhagem separados, seis linhas. Adaptar espécie e estados de crescimento no runtime.",
+    "footprint": "5,85 × 7,07 m; tile sem cerca alta."
+  }
+}

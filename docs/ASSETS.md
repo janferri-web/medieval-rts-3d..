@@ -90,3 +90,7 @@ Gerados pelo projeto na expansão das Areias do Norte (inspirada no Jalapão —
 | Vegetação do módulo (cerradão, campo cerrado, campos de capim dourado, ipês amarelo/roxo/branco — copa florida tingida no material —, buritis, arbustos, blocos de arenito, ciperáceas) — reutiliza os modelos do cerrado; formações em `src/world/AreiasZones.ts` | `src/vegetation/CerradoVegetation.ts` |
 | Sons de ambiente (rio, corredeira, vento nas folhas, passos em areia/cascalho/terra úmida/tábuas) sintetizados em WebAudio | `src/fx/Ambience.ts` |
 | Minimapa e mapa grande (gerados do `WorldMap` em tempo de execução) | `src/ui/Minimap.ts` |
+
+## A Coroa da Serra (lote `rp_*`, fornecido pelo usuário)
+- Origem: pasta do Drive do usuário "Campanha — A Coroa da Serra" (GLBs estáticos com texturas embutidas, gerados para o projeto; hashes conferidos com `rp_manifesto.json`). Cópia de trabalho em `assets-src/coroa_da_serra/` (originais não alterados; prévias `*_previa.png` fora do versionamento).
+- `rp_rei_branor.glb` → `scripts/characters/mergeParts.ts` (une corpo + manto, debrum, gola e fecho num atlas 2048²) → `assets-src/characters/branor_merged.glb` → `importMesh.ts … branor` → `public/characters/branor.*`.

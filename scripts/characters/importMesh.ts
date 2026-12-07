@@ -40,6 +40,10 @@ const SPECS: Record<string, BodySpec> = {
   cav_leve: { female: false, muscle: 0.6, thin: 0.2, height: 0.08, asian: 0.0, african: 0 },
   cav_pesada: { female: false, muscle: 0.7, thin: 0.1, height: 0.1, asian: 0.0, african: 0 },
   cav_arqueiro: { female: false, muscle: 0.55, thin: 0.25, height: 0.06, asian: 0.0, african: 0 },
+  // A Coroa da Serra: rei Branor (maduro, manto cinza-oliva) e os leais vardanos
+  branor: { female: false, muscle: 0.55, thin: 0.22, height: 0.06, asian: 0.0, african: 0 },
+  leal_a: { female: false, muscle: 0.6, thin: 0.22, height: 0.04, asian: 0.0, african: 0 },
+  leal_b: { female: true, muscle: 0.5, thin: 0.25, height: 0.04, asian: 0.0, african: 0 },
 };
 /**
  * Correção do ponto de empunhadura (m, referencial da mão), medida no estúdio: centróide da mão
