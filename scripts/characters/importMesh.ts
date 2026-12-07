@@ -75,6 +75,8 @@ const HAND_TIP: Record<string, Record<string, V3>> = {
 const SLEEVE: Record<string, number> = { cav_arqueiro: 0.04 };
 // mãos sem luva: toda pele perto do punho original sai (restos de dedos fora da cápsula)
 const BARE_HAND = new Set(['cav_arqueiro']);
+/** tom das mãos tirado do antebraço (rosto pintado mais escuro que os braços) */
+const ARM_SKIN = new Set(['leal_b']);
 /** marcadores de depuração (DEBUG_W) */
 const dbgMarks: V3[] = [];
 const GRIP_FIX: Record<string, { L: V3; R: V3 }> = {
@@ -1376,7 +1378,8 @@ async function main() {
       if (t % 3) continue;
       const tv = [keep[t], keep[t + 1], keep[t + 2]];
       const cen = mul(add(add(pos[tv[0]], pos[tv[1]]), pos[tv[2]]), 1 / 3);
-      if (cen[1] < 1.66 || cen[1] > 1.8 || Math.abs(cen[0]) > 0.06 || cen[2] < 0.05) continue;
+      // faixa do rosto proporcional à altura (1,66–1,80 m num personagem de 1,80 m)
+      if (cen[1] < H * 0.922 || cen[1] > H || Math.abs(cen[0]) > 0.06 || cen[2] < 0.05) continue;
       const cuv: [number, number] = [(uv[tv[0]][0] + uv[tv[1]][0] + uv[tv[2]][0]) / 3, (uv[tv[0]][1] + uv[tv[1]][1] + uv[tv[2]][1]) / 3];
       const c = texel(cuv[0], cuv[1]);
       if (!skinLike(c)) continue;
@@ -1385,6 +1388,26 @@ async function main() {
     }
     console.log(`pele: ${faceTris.length} triângulos do rosto`);
     if (faceTris.length > 20) skinTris.splice(0, skinTris.length, ...faceTris);
+    // antebraço mais claro que o rosto (pele pintada diferente no modelo): a mão segue o braço vizinho
+    if (ARM_SKIN.has(id)) {
+      const armTris: typeof skinTris = [];
+      const wrists = ['hand.L', 'hand.R'].map((n) => J[bi.get(n)!]);
+      for (const t of keep.keys()) {
+        if (t % 3) continue;
+        const tv = [keep[t], keep[t + 1], keep[t + 2]];
+        const cen = mul(add(add(pos[tv[0]], pos[tv[1]]), pos[tv[2]]), 1 / 3);
+        const d = Math.min(...wrists.map((w) => len(sub(cen, w))));
+        if (d < 0.04 || d > 0.16) continue;
+        const cuv: [number, number] = [(uv[tv[0]][0] + uv[tv[1]][0] + uv[tv[2]][0]) / 3, (uv[tv[0]][1] + uv[tv[1]][1] + uv[tv[2]][1]) / 3];
+        if (cuv[0] < 0.02 || cuv[0] > 0.98 || cuv[1] < 0.02 || cuv[1] > 0.98) continue;
+        const c = texel(cuv[0], cuv[1]);
+        if (!skinLike(c)) continue;
+        const a = Math.abs((uv[tv[1]][0] - uv[tv[0]][0]) * (uv[tv[2]][1] - uv[tv[0]][1]) - (uv[tv[2]][0] - uv[tv[0]][0]) * (uv[tv[1]][1] - uv[tv[0]][1]));
+        armTris.push({ uv: cuv, c, a });
+      }
+      console.log(`pele do antebraço: ${armTris.length} triângulos`);
+      if (armTris.length > 10) skinTris.splice(0, skinTris.length, ...armTris);
+    }
     // triângulo de maior área UV com a cor mais próxima da média
     const mc = skinTris.reduce((acc, s2) => add(acc, s2.c), [0, 0, 0] as V3).map((v) => v / Math.max(1, skinTris.length)) as V3;
     skinTris.sort((x, y) => len(sub(x.c, mc)) - y.a * 2000 - (len(sub(y.c, mc)) - x.a * 2000));
