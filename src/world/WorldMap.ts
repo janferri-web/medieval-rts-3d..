@@ -130,6 +130,13 @@ export class WorldMap {
   }
 
   /** Inclinação com o relevo anterior às trilhas das Areias (sorteios da vegetação aprovada). */
+  /** Peso (0..1) de um canal do terceiro conjunto de texturas (cerrado, laterita, quartzito, areia). */
+  splatCAt(x: number, z: number, ch: number): number {
+    const g = this.height;
+    const ix = Math.round((x - g.x0) * g.resolution), iz = Math.round((z - g.z0) * g.resolution);
+    if (ix < 0 || iz < 0 || ix >= g.sizeX || iz >= g.sizeZ) return 0;
+    return this.splatC[(iz * g.sizeX + ix) * 4 + ch] / 255;
+  }
   /** Peso (0..1) de um canal do quarto conjunto de texturas (Areias). */
   splatDAt(x: number, z: number, ch: number): number {
     const g = this.height;

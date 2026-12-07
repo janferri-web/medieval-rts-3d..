@@ -278,7 +278,7 @@ export function buildCerradoVegetation(
       for (let x = A.x0 + 2; x < Math.min(A.x1, MAP.bounds.x1 - 2); x += 4) {
         const px = x + rngA.next() * 4, pz = z + rngA.next() * 4;
         const r = rngA.next();
-        if (!freeA(px, pz)) continue;
+        if (!freeA(px, pz) || w.splatCAt(px, pz, 2) > 0.14) continue;
         const dune = w.splatDAt(px, pz, 0), beach = w.splatDAt(px, pz, 1), rock = w.splatDAt(px, pz, 3);
         const ver = w.vereda.sample(px, pz);
         const slope = w.slopeAt(px, pz);
@@ -377,6 +377,12 @@ export class CerradoCover {
     const dune = w.splatDAt(px, pz, 0), beach = w.splatDAt(px, pz, 1), peat = w.splatDAt(px, pz, 2), rock = w.splatDAt(px, pz, 3);
     const ver = w.vereda.sample(px, pz);
     const r2 = rng.next();
+    // lajedo do rio: rocha nua, só um tufo raro nas fendas
+    const qz = w.splatCAt(px, pz, 2);
+    if (qz > 0.12) {
+      if (r2 < 0.04 * (1 - smoothstep(0.12, 0.3, qz))) place(this.gold[0], px, pz, rng.range(0.4, 0.65), rng.range(0.8, 1.05), [1.02, 1, 0.92]);
+      return;
+    }
     if (beach > 0.4) {
       if (r2 < 0.02) place(this.sedge, px, pz, rng.range(0.6, 0.9), rng.range(0.7, 1.0), [0.95, 1, 0.9]);
       return;

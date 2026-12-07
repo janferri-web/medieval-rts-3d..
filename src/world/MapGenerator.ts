@@ -336,7 +336,7 @@ export function generateWorld(): WorldMap {
   // termos do relevo das Areias por célula (pesos de textura, águas, vereda); descartados ao fim
   const NC = world.sizeX * world.sizeZ;
   const aq = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
-  const AT = { dune: new Uint8Array(NC), cliff: new Uint8Array(NC), plateau: new Uint8Array(NC), bench: new Uint8Array(NC), beach: new Uint8Array(NC), wet: new Uint8Array(NC), rapids: new Uint8Array(NC), bank: new Float32Array(NC).fill(1e3), water: new Float32Array(NC).fill(-1e4), stream: new Float32Array(NC).fill(1e3) };
+  const AT = { dune: new Uint8Array(NC), cliff: new Uint8Array(NC), plateau: new Uint8Array(NC), bench: new Uint8Array(NC), beach: new Uint8Array(NC), wet: new Uint8Array(NC), rapids: new Uint8Array(NC), rock: new Uint8Array(NC), bank: new Float32Array(NC).fill(1e3), water: new Float32Array(NC).fill(-1e4), stream: new Float32Array(NC).fill(1e3) };
   const gx0 = world.height.x0, gz0 = world.height.z0, gsx = world.sizeX, gres = world.height.resolution;
 
   // ---------- relevo ----------
@@ -401,6 +401,7 @@ export function generateWorld(): WorldMap {
       AT.beach[i] = aq(t.beach);
       AT.wet[i] = aq(t.wet);
       AT.rapids[i] = aq(t.rapids);
+      AT.rock[i] = aq(t.rock);
       AT.bank[i] = t.bank;
       AT.stream[i] = t.stream;
       if (M > 0.5) AT.water[i] = t.water;
@@ -732,22 +733,28 @@ export function generateWorld(): WorldMap {
         const k = 1 - M;
         forestW *= k; rockW *= k; sandW *= k; mudW *= k; punaW *= k; bofW *= k; snowW *= k; cgW *= k; latW *= k; qzW *= k; snW *= k;
         const dune = (AT.dune[i] / 255) * 25, cliff = AT.cliff[i] / 255, plat = AT.plateau[i] / 255, bench = AT.bench[i] / 255;
-        const beach = AT.beach[i] / 255, wetA = AT.wet[i] / 255, rap = AT.rapids[i] / 255, bank = AT.bank[i];
+        const beach = AT.beach[i] / 255, wetA = AT.wet[i] / 255, rap = AT.rapids[i] / 255, bank = AT.bank[i], rockA = AT.rock[i] / 255;
         const na = nAr.fbm(x / 17, z / 17, 3), na2 = nAr.fbm(x / 47 + 5, z / 47, 3);
         const under = wl > -100 && h < wl - 0.02 ? 1 : 0;
         // arenito: paredão, lajes do topo, bordas do patamar, corredeira
-        sdW = M * Math.max(cliff, smoothstep(0.55, 0.95, slope + nb * 0.15) * (1 - smoothstep(0.5, 3, dune)), rap * 0.85, plat * smoothstep(0.25, 0.6, na + 0.15) * 0.8, bench * smoothstep(0.1, 0.5, na) * 0.55);
+        sdW = M * Math.max(cliff, smoothstep(0.55, 0.95, slope + nb * 0.15) * (1 - smoothstep(0.5, 3, dune)) * (1 - rockA), rap * 0.3, plat * smoothstep(0.25, 0.6, na + 0.15) * 0.8, bench * smoothstep(0.1, 0.5, na) * 0.55);
         // areia clara: praia, leitos do rio e do córrego, barrancos baixos
         const streamK = (1 - smoothstep(-0.2, 1.4 + na * 0.8, AT.stream[i])) * 0.9;
-        bcW = M * Math.max(beach, under * (1 - rap * 0.7), streamK, (1 - smoothstep(0, 2.6 + na * 1.2, bank)) * 0.7 * (1 - wetA * 0.5)) * (1 - sdW * 0.8);
+        bcW = M * Math.max(beach, under * (1 - rap * 0.7), streamK, (1 - smoothstep(0, 2.6 + na * 1.2, bank)) * 0.7 * (1 - wetA * 0.5)) * (1 - sdW * 0.8) * (1 - rockA * 0.92);
+        // lajedo do rio: quartzito cinza (escurece na linha d'água pela umidade do terreno)
+        // (quartzito + um pouco de arenito e de terra escura: cinza-pardo, não concreto claro)
+        rockW += M * rockA * 0.55;
+        qzW += M * rockA * 0.32;
+        sdW = Math.max(sdW, M * rockA * 0.12);
+        ptW = Math.max(ptW, M * rockA * 0.22);
         // terra úmida escura da vereda (com manchas de brejo verde)
-        ptW = M * wetA * smoothstep(-0.35, 0.25, na2 + wetA * 0.4) * (1 - bcW) * 0.72;
+        ptW = Math.max(ptW, M * wetA * smoothstep(-0.35, 0.25, na2 + wetA * 0.4) * (1 - bcW) * 0.72);
         // areia molhada na linha d'água do rio (faixa irregular, mais larga na praia de pouco declive)
         const wetBank = (1 - under) * (1 - smoothstep(0.1, 0.9 + na * 0.6 + beach * 1.8, bank)) * smoothstep(-0.8, -0.1, bank);
-        ptW = Math.max(ptW, M * wetBank * 0.4 * (1 - sdW));
+        ptW = Math.max(ptW, M * wetBank * 0.4 * (1 - sdW) * (1 - rockA));
         bofW = Math.max(bofW, M * wetA * (1 - bcW) * 0.42);
         // areia alaranjada: dunas e manchas de areia solta no campo seco
-        const campo = 1 - Math.min(1, sdW + bcW + ptW + wetA * 0.6);
+        const campo = 1 - Math.min(1, sdW + bcW + ptW + wetA * 0.6 + rockA);
         dnW = M * Math.max(smoothstep(0.25, 2.2, dune + na * 0.6), campo * (0.3 + 0.34 * smoothstep(-0.2, 0.5, na + nb2 * 0.3))) * (1 - sdW) * (1 - bcW);
         // campo de areia: parte da areia é clara (lavada), não só laranja
         const pale = dnW * (1 - smoothstep(0.5, 2.2, dune)) * 0.45;

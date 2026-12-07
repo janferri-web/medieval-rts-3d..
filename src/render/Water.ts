@@ -163,7 +163,7 @@ vec3 wN; float wDepth;`,
   vec3 n1 = mix(texture2D(uWaterNormal, bA - off0 / 3.4).xyz, texture2D(uWaterNormal, bA - off1 / 3.4 + 0.37).xyz, 1.0 - fw) * 2.0 - 1.0;
   vec3 n2 = mix(texture2D(uWaterNormal, bB - off0 / 1.6).xyz, texture2D(uWaterNormal, bB - off1 / 1.6 + 0.61).xyz, 1.0 - fw) * 2.0 - 1.0;
   vec3 n3 = texture2D(uWaterNormal, wp.xz / 9.0 + vec2(t * 0.01, -t * 0.008)).xyz * 2.0 - 1.0;
-  vec2 nxy = (n1.xy * 0.6 + n2.xy * 0.35) * mix(0.7, 1.6, smoothstep(0.4, 2.0, spd)) + n3.xy * 0.2;
+  vec2 nxy = (n1.xy * 0.6 + n2.xy * 0.35) * mix(0.7, 1.25, smoothstep(0.4, 2.0, spd)) + n3.xy * 0.2;
 #else
   vec2 uv1 = wp.xz / 7.0 + vec2(t * 0.021, t * 0.012);
   vec2 uv2 = mat2(0.8, -0.6, 0.6, 0.8) * wp.xz / 19.0 - vec2(t * 0.011, -t * 0.017);
@@ -179,6 +179,8 @@ vec3 wN; float wDepth;`,
   float distK = 1.0 / (1.0 + length(vViewPosition) * 0.008);
   nxy *= 0.32 * calm * mix(0.55, 1.0, distK);
 #ifdef WATER_FLOW
+  // poços: espelho quase parado (o céu e as margens refletem); degraus e corredeira: crespa
+  nxy *= mix(0.22, 0.7, smoothstep(0.35, 1.6, spd));
   // água crespa em volta das pedras e na esteira
   nxy *= 1.0 + dd.g * 2.2;
 #endif
@@ -188,21 +190,24 @@ vec3 wN; float wDepth;`,
   // água cristalina sobre areia: o fundo aparece; verde-azulado só nas partes fundas
   // rio de areia do Jalapão: transparente no raso (o fundo claro aparece), verde-esmeralda no
   // meio, chá-escuro (taninos das veredas) no fundo
-  vec3 shallow = vec3(0.2, 0.34, 0.27);
-  vec3 mid = vec3(0.06, 0.2, 0.15);
-  vec3 deep = vec3(0.035, 0.075, 0.05);
-  vec3 col = mix(shallow, mid, smoothstep(0.05, 1.6, wDepth));
-  col = mix(col, deep, smoothstep(1.4, 4.5, wDepth));
-  float alpha = mix(0.04, 0.8, 1.0 - exp(-wDepth * 0.62));
+  // rio de lajedo do cerrado (Rio dos Couros): água limpa tingida pelos taninos das veredas —
+  // dourada sobre a laje rasa, âmbar no meio, chá-escuro quase preto nos poços
+  vec3 shallow = vec3(0.62, 0.38, 0.12);
+  vec3 mid = vec3(0.15, 0.055, 0.018);
+  vec3 deep = vec3(0.025, 0.011, 0.006);
+  vec3 col = mix(shallow, mid, smoothstep(0.1, 0.9, wDepth));
+  col = mix(col, deep, smoothstep(0.7, 2.2, wDepth));
+  float alpha = mix(0.03, 0.96, 1.0 - exp(-wDepth * 1.35));
   // cáusticas no fundo raso: rede de luz que dança com a superfície (só onde a luz chega ao fundo)
   {
     vec2 cu = wp.xz * 0.62;
     float ca = texture2D(uNoise, cu + vec2(t * 0.045, t * 0.03)).a;
     float cb = texture2D(uNoise, cu * 1.31 + vec2(-t * 0.035, t * 0.05) + 0.41).a;
     float caus = pow(1.0 - abs(ca - cb), 9.0);
-    float ck = smoothstep(0.04, 0.25, wDepth) * (1.0 - smoothstep(0.6, 2.2, wDepth)) * distK;
-    col += vec3(0.85, 0.9, 0.7) * caus * ck * 0.55;
-    alpha = max(alpha, caus * ck * 0.22);
+    // água tingida: a luz só chega ao fundo na lâmina rasa
+    float ck = smoothstep(0.03, 0.1, wDepth) * (1.0 - smoothstep(0.22, 0.55, wDepth)) * distK;
+    col += vec3(0.95, 0.8, 0.5) * caus * ck * 0.3;
+    alpha = max(alpha, caus * ck * 0.12);
   }
 #else
   vec3 shallow = vec3(0.13, 0.26, 0.22);
@@ -216,6 +221,10 @@ vec3 wN; float wDepth;`,
   // espuma fina junto à margem
   float fn = texture2D(uNoise, wp.xz / 3.0 + vec2(t * 0.02, -t * 0.015)).a;
   float foam = (1.0 - smoothstep(0.02, 0.28, wDepth)) * smoothstep(0.45, 0.75, fn) * smoothstep(0.0, 0.04, wDepth);
+#ifdef WATER_FLOW
+  // rio: a lâmina fina sobre a laje da corredeira não vira um lençol branco
+  foam *= (1.0 - smoothstep(0.1, 0.5, vFlow.z));
+#endif
   col = mix(col, vec3(0.75, 0.78, 0.76), foam * 0.55);
   alpha = max(alpha, foam * 0.6);
 #ifdef WATER_FLOW
@@ -228,10 +237,11 @@ vec3 wN; float wDepth;`,
     float s2 = texture2D(uNoise, vec2(fp.x / 1.2, fp.y / 0.4) + 0.31).r;
     float s3 = texture2D(uNoise, vec2(fp.x / 0.5, fp.y / 0.25) + 0.67).g;
     float fA = s1 * 0.55 + s2 * 0.3 + s3 * 0.15;
-    float rf = smoothstep(0.6, 0.78, fA) * vFlow.z;
+    float rf = smoothstep(0.6, 0.78, fA) * vFlow.z * smoothstep(0.03, 0.14, wDepth);
     // água agitada entre as faixas: mais escura e esverdeada (bolhas, sem reflexo calmo)
-    col = mix(col, vec3(0.07, 0.15, 0.11), vFlow.z * 0.5);
-    col = mix(col, vec3(0.86, 0.88, 0.86), rf * 0.85);
+    col = mix(col, vec3(0.2, 0.12, 0.05), vFlow.z * 0.45);
+    // espuma de rio de taninos: creme
+    col = mix(col, vec3(0.9, 0.86, 0.76), rf * 0.88);
     alpha = max(alpha, max(rf * 0.88, vFlow.z * 0.3));
   }
   // pedras aflorando: colarinho branco no contorno e esteira em V rio abaixo
@@ -239,7 +249,7 @@ vec3 wN; float wDepth;`,
     vec2 fu = wp.xz - vFlow.xy * t * 1.15;
     float fA = texture2D(uNoise, fu / 1.05).a * 0.55 + texture2D(uNoise, fu / 0.42 + 0.27).r * 0.45;
     float rk = smoothstep(0.62 - dd.g * 0.45, 0.8, fA + dd.g * 0.3) * dd.g;
-    col = mix(col, vec3(0.88, 0.9, 0.88), rk * 0.9);
+    col = mix(col, vec3(0.9, 0.86, 0.77), rk * 0.9);
     alpha = max(alpha, rk * 0.92);
     // bolhas escuras/claras logo atrás da pedra
     col *= 1.0 - dd.g * 0.12;
@@ -248,7 +258,7 @@ vec3 wN; float wDepth;`,
   {
     vec2 fu = wp.xz - vFlow.xy * t;
     float st = smoothstep(0.62, 0.8, texture2D(uNoise, fu / 1.3 + 0.7).a) * (1.0 - smoothstep(0.05, 0.6, wDepth)) * smoothstep(0.02, 0.06, wDepth);
-    col = mix(col, vec3(0.8, 0.8, 0.76), st * 0.5);
+    col = mix(col, vec3(0.84, 0.79, 0.68), st * 0.5);
     alpha = max(alpha, st * 0.5);
   }
 #endif
@@ -285,7 +295,7 @@ roughnessFactor = min(0.4, roughnessFactor + vFlow.z * 0.14 + texture2D(uDepthTe
   float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0);
 #ifdef WATER_FLOW
   // sem véu claro onde a lâmina some (margem) nem sobre a corredeira (superfície quebrada)
-  fres *= smoothstep(0.0, 0.25, wDepth) * (1.0 - vFlow.z * 0.6);
+  fres *= smoothstep(0.04, 0.35, wDepth) * (1.0 - vFlow.z * 0.85);
 #endif
   diffuseColor.a = clamp(diffuseColor.a + fres * 0.6, 0.0, 1.0);
 }

@@ -106,7 +106,7 @@ export function riverStones(w: WorldMap): RiverStone[] {
     tx /= tl;
     tz /= tl;
     const nx = -tz, nz = tx;
-    const { lvl, w: hw } = river.levelAtS(s);
+    const { lvl } = river.levelAtS(s);
     const rap = smoothstep(r0 - 10, r0, s) * smoothstep(r1 + 16, r1 + 2, s);
     const slope = Math.max(0, river.levelAtS(Math.max(0, s - 4)).lvl - river.levelAtS(s + 4).lvl) / 8;
     const spd = Math.min(2.8, 0.35 + slope * 32);
@@ -114,6 +114,7 @@ export function riverStones(w: WorldMap): RiverStone[] {
     const c0 = L.at(Math.max(0, s - 12)), c1 = L.at(Math.min(L.length, s + 12));
     const turn = Math.sign((p.x - c0.x) * (c1.z - p.z) - (p.z - c0.z) * (c1.x - p.x));
     for (const side of [-1, 1]) {
+      const hw = river.widthAtS(s, side);
       const sx0 = p.x + nx * side * hw, sz0 = p.z + nz * side * hw;
       const beachK = 1 - smoothstep(br * 0.7, br * 1.15, Math.hypot(sx0 - bx, sz0 - bz));
       const outer = side === -turn ? 1 : 0;
@@ -149,7 +150,8 @@ export function riverStones(w: WorldMap): RiverStone[] {
       const r = rng.next(), o = rng.next() * 2 - 1, q = rng.next(), yaw = rng.next(), v = rng.next();
       const pin = 0.012 + rap * 0.55;
       if (r < pin) {
-        const x = p.x + nx * o * hw * 0.92, z = p.z + nz * o * hw * 0.92;
+        const ow = river.widthAtS(s, o < 0 ? -1 : 1) * 0.92;
+        const x = p.x + nx * o * ow, z = p.z + nz * o * ow;
         if (free(x, z)) {
           const g = w.heightAt(x, z);
           const size = rap > 0.3 ? 0.55 + q * 1.3 : 0.45 + q * 0.8;
@@ -159,6 +161,30 @@ export function riverStones(w: WorldMap): RiverStone[] {
           const ang = kind === 1 && rap > 0.3 ? Math.atan2(nx, nz) + (yaw - 0.5) * 0.7 : yaw * Math.PI * 2;
           put({ x, z, y: g - size * flat * 0.25, lvl, r: size, sx: size * (kind === 1 ? 1.6 : 1.15), sy: size * flat, sz: size, yaw: ang, kind, tint: kind === 1 ? [0.97, 0.9, 0.84] : tones.pebble[Math.floor(v * 5) % 5] }, tx, tz, spd);
         }
+      }
+    }
+  }
+  // degraus: blocos de rocha nas pontas da soleira e caídos no poço logo abaixo (sorteio próprio)
+  {
+    const rd = new RNG(MAP.seed + 979);
+    for (const d of river.drops) {
+      const p = L.at(d.s);
+      if (p.x > B.x1 - 2) continue;
+      const nx = -p.tz, nz = p.tx;
+      const n0 = 2 + Math.round(Math.min(1, d.h / 0.4) * 3);
+      for (let k = 0; k < n0; k++) {
+        const side = rd.next() < 0.5 ? -1 : 1, q = rd.next(), v = rd.next(), yaw = rd.next() * Math.PI * 2;
+        const pool = k >= n0 - 1;
+        const ss = pool ? d.s + d.len * 0.5 + 2 + q * 6 : d.s - d.len * 0.5 - q * 2.5;
+        const hw = river.widthAtS(ss, side);
+        const off = pool ? hw * (0.55 + v * 0.4) : hw * (0.72 + v * 0.35);
+        const pp = L.at(ss);
+        const x = pp.x + nx * side * off, z = pp.z + nz * side * off;
+        if (!free(x, z)) continue;
+        const g = w.heightAt(x, z);
+        const size = 0.55 + q * 0.9;
+        const flat = 0.4 + v * 0.25;
+        put({ x, z, y: g - size * flat * 0.25, lvl: river.levelAtS(ss).lvl, r: size, sx: size * 1.35, sy: size * flat, sz: size, yaw, kind: 1, tint: [0.9 + v * 0.08, 0.86, 0.82] }, p.tx, p.tz, 1.6);
       }
     }
   }
