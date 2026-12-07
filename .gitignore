@@ -9,3 +9,6 @@ screenshots/tmp/
 .cache/
 apk/
 shots/
+assets-src/pais_do_vento/**/*_4vistas.png
+assets-src/pais_do_vento/**/*_vistas.png
+assets-src/pais_do_vento/**/*_variantes.png

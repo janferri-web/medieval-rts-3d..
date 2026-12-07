@@ -1,0 +1,1070 @@
+{
+  "arquitetura/pv_abrigo_acampamento.glb": {
+    "bytes": 367292,
+    "sha256": "a236c017f0ec16e8940236b739b86386c81662ba211b06422e193b55b1ad638a",
+    "triangulos": 2172,
+    "materiais": 7,
+    "imagens_embutidas": 7,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      6.3216,
+      3.2593,
+      4.86
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -3.1608,
+        -0.0113,
+        -2.42
+      ],
+      [
+        3.1608,
+        3.248,
+        2.44
+      ]
+    ],
+    "marcadores": [
+      "socket_acesso_abrigo"
+    ]
+  },
+  "arquitetura/pv_cais.glb": {
+    "bytes": 1942252,
+    "sha256": "496c48a7e8949eab630f9f14e4efffd772ce5539ff0a506d466575301db26022",
+    "triangulos": 6552,
+    "materiais": 8,
+    "imagens_embutidas": 5,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      3.428,
+      3.48,
+      6.0
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -1.714,
+        -1.56,
+        -0.0
+      ],
+      [
+        1.714,
+        1.92,
+        6.0
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_APPROACH_CENTER",
+      "SOCKET_CAIS_EXTEND",
+      "SOCKET_CAIS_SHORE",
+      "SOCKET_RAMPA_END",
+      "SOCKET_RAMPA_PORT",
+      "SOCKET_RAMPA_STARBOARD",
+      "SOCKET_WATERLINE"
+    ]
+  },
+  "arquitetura/pv_casa_menor.glb": {
+    "bytes": 1448916,
+    "sha256": "8c55b8367177d92fc9f56f716d7b7c082aafb61ca6f577853622859f62ccef2e",
+    "triangulos": 14500,
+    "materiais": 12,
+    "imagens_embutidas": 12,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      4.75,
+      5.86,
+      4.55
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -2.345,
+        0.0,
+        -2.025
+      ],
+      [
+        2.405,
+        5.86,
+        2.525
+      ]
+    ],
+    "marcadores": [
+      "socket_entrada"
+    ]
+  },
+  "arquitetura/pv_casa_torre_a.glb": {
+    "bytes": 4469484,
+    "sha256": "e3b0a6b889b50748cf5458b669529b59f6bf8dd69a6e12fd7e71389f57d36191",
+    "triangulos": 53930,
+    "materiais": 13,
+    "imagens_embutidas": 13,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      5.97,
+      9.783,
+      5.735
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -2.985,
+        0.0,
+        -2.49
+      ],
+      [
+        2.985,
+        9.783,
+        3.245
+      ]
+    ],
+    "marcadores": [
+      "socket_entrada"
+    ]
+  },
+  "arquitetura/pv_casa_torre_a_lod1.glb": {
+    "bytes": 2016232,
+    "sha256": "0c50247ddf0ef3b0a6a8736b1e03fc07985bd6bbf6fc57b3f52acd499f48d5ec",
+    "triangulos": 21733,
+    "materiais": 13,
+    "imagens_embutidas": 13,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      5.97,
+      9.7872,
+      5.735
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -2.985,
+        -0.0042,
+        -2.49
+      ],
+      [
+        2.985,
+        9.783,
+        3.245
+      ]
+    ],
+    "marcadores": [
+      "socket_entrada"
+    ]
+  },
+  "arquitetura/pv_estabulo.glb": {
+    "bytes": 1255320,
+    "sha256": "697e3bfcab2c52d42eec1c96bdb89b37107b91c12dab2d65f1d8cc8e3694b449",
+    "triangulos": 11806,
+    "materiais": 11,
+    "imagens_embutidas": 11,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      10.14,
+      4.79,
+      7.31
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -5.07,
+        0.0,
+        -3.655
+      ],
+      [
+        5.07,
+        4.79,
+        3.655
+      ]
+    ],
+    "marcadores": [
+      "socket_baia_1",
+      "socket_cavalo_1",
+      "socket_baia_2",
+      "socket_cavalo_2",
+      "socket_baia_3",
+      "socket_cavalo_3"
+    ]
+  },
+  "arquitetura/pv_muralha_canto.glb": {
+    "bytes": 602424,
+    "sha256": "0b43d87449f5895d3f92628426d7235976fe2be46305ecf9d9c335866ad95b9e",
+    "triangulos": 5296,
+    "materiais": 5,
+    "imagens_embutidas": 5,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      4.525,
+      6.658,
+      4.5306
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -3.2,
+        0.0,
+        -3.2056
+      ],
+      [
+        1.325,
+        6.658,
+        1.325
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_MURALHA_E",
+      "SOCKET_PASSARELA_E",
+      "SOCKET_MURALHA_INTERIOR",
+      "SOCKET_PASSARELA_INTERIOR"
+    ]
+  },
+  "arquitetura/pv_muralha_escada.glb": {
+    "bytes": 434384,
+    "sha256": "f55b95b4c001b3b2cc72d222f673b1e8398ab28be392a64f76ec225ff3797299",
+    "triangulos": 3816,
+    "materiais": 4,
+    "imagens_embutidas": 4,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      1.94,
+      6.0785,
+      8.704
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.97,
+        0.0,
+        -9.904
+      ],
+      [
+        0.97,
+        6.0785,
+        -1.2
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_ESCADA_TOPO",
+      "SOCKET_ESCADA_BASE"
+    ]
+  },
+  "arquitetura/pv_muralha_reta.glb": {
+    "bytes": 427804,
+    "sha256": "00009b585564f7bf8d70ff161e61af44279f28416978f3328abefe64108877c2",
+    "triangulos": 2988,
+    "materiais": 5,
+    "imagens_embutidas": 5,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      4.0,
+      6.658,
+      2.6067
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -2.0,
+        0.0,
+        -1.2817
+      ],
+      [
+        2.0,
+        6.658,
+        1.325
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_MURALHA_E",
+      "SOCKET_PASSARELA_E",
+      "SOCKET_MURALHA_D",
+      "SOCKET_PASSARELA_D"
+    ]
+  },
+  "arquitetura/pv_oficina_base.glb": {
+    "bytes": 1379700,
+    "sha256": "b357415783b215661be481e41da2db06d3b29cae5a8a2970b6d067b94cd0fd0b",
+    "triangulos": 12900,
+    "materiais": 12,
+    "imagens_embutidas": 12,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Base",
+      "Ferreiro",
+      "Deposito",
+      "Oficina"
+    ],
+    "envelope_gltf_xyz_m": [
+      8.214,
+      4.085,
+      7.2059
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -4.107,
+        -0.0,
+        -3.245
+      ],
+      [
+        4.107,
+        4.085,
+        3.9609
+      ]
+    ],
+    "marcadores": [
+      "socket_acesso_oficina",
+      "socket_placa",
+      "socket_acesso_oficina",
+      "socket_placa",
+      "socket_acesso_oficina",
+      "socket_placa",
+      "socket_acesso_oficina",
+      "socket_placa"
+    ]
+  },
+  "arquitetura/pv_palacio_central.glb": {
+    "bytes": 3214548,
+    "sha256": "b25512b72650b38281128192927f1b3a1c85dfd9d974524586fc5648308038f2",
+    "triangulos": 38920,
+    "materiais": 12,
+    "imagens_embutidas": 12,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      20.482,
+      12.87,
+      16.1
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -10.241,
+        -0.005,
+        -8.25
+      ],
+      [
+        10.241,
+        12.865,
+        7.85
+      ]
+    ],
+    "marcadores": [
+      "socket_entrada_patio",
+      "socket_entrada_salao",
+      "socket_centro_patio"
+    ]
+  },
+  "arquitetura/pv_portao_principal.glb": {
+    "bytes": 3452408,
+    "sha256": "04a8e1f8cb467b4eb14e9c60da39e9460cbabe6c1d376bd3f7d18108694d38f6",
+    "triangulos": 40700,
+    "materiais": 11,
+    "imagens_embutidas": 11,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      12.4944,
+      9.375,
+      4.4882
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -6.2528,
+        0.0,
+        -2.2372
+      ],
+      [
+        6.2416,
+        9.375,
+        2.251
+      ]
+    ],
+    "marcadores": [
+      "dobradica_porta_esq",
+      "dobradica_porta_dir",
+      "socket_muralha_esq",
+      "socket_muralha_dir",
+      "socket_passagem_frente",
+      "socket_passagem_interior"
+    ]
+  },
+  "arquitetura/pv_portao_principal_lod1.glb": {
+    "bytes": 1610936,
+    "sha256": "a490fbe2e09eee434bc850a3b073c7eaeb21200b92fed0a805e82053ce471513",
+    "triangulos": 16698,
+    "materiais": 11,
+    "imagens_embutidas": 11,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      12.4944,
+      9.375,
+      4.4882
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -6.2528,
+        0.0,
+        -2.2372
+      ],
+      [
+        6.2416,
+        9.375,
+        2.251
+      ]
+    ],
+    "marcadores": [
+      "dobradica_porta_esq",
+      "dobradica_porta_dir",
+      "socket_muralha_esq",
+      "socket_muralha_dir",
+      "socket_passagem_frente",
+      "socket_passagem_interior"
+    ]
+  },
+  "arquitetura/pv_rampa.glb": {
+    "bytes": 1469572,
+    "sha256": "06a05559e9fa40695f554e4776f74515bf743a05325f566be97d94f383c19faf",
+    "triangulos": 2180,
+    "materiais": 6,
+    "imagens_embutidas": 4,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      1.64,
+      0.34,
+      3.269
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.82,
+        -0.192,
+        -0.0685
+      ],
+      [
+        0.82,
+        0.148,
+        3.2005
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_HINGE",
+      "SOCKET_LANDING",
+      "SOCKET_NAV_CENTER"
+    ]
+  },
+  "arquitetura/pv_torre_vigilancia.glb": {
+    "bytes": 1121172,
+    "sha256": "3a9dc1d4d69da2b28b5daf061d8081e12ed232c1358180695ce25af8af502cce",
+    "triangulos": 10028,
+    "materiais": 10,
+    "imagens_embutidas": 10,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      4.25,
+      8.298,
+      4.15
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -2.125,
+        0.0,
+        -2.075
+      ],
+      [
+        2.125,
+        8.298,
+        2.075
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_MURALHA_E",
+      "SOCKET_PASSARELA_E",
+      "SOCKET_MURALHA_D",
+      "SOCKET_PASSARELA_D",
+      "SOCKET_POSTO_GUARDA"
+    ]
+  },
+  "identidade/pv_estandarte.glb": {
+    "bytes": 127484,
+    "sha256": "411c1e90a646c09fea3ce7fe5732a48c27d094320062b5fcdd9b28023726dd0f",
+    "triangulos": 1164,
+    "materiais": 3,
+    "imagens_embutidas": 3,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.975,
+      2.85,
+      0.1615
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.487,
+        0.0,
+        -0.042
+      ],
+      [
+        0.488,
+        2.85,
+        0.1195
+      ]
+    ],
+    "marcadores": []
+  },
+  "navios/pv_gale_patrulha.glb": {
+    "bytes": 3971712,
+    "sha256": "8bfb43450cd543248de312e07475e6ff13e970701083c269a917cda0667e3e64",
+    "triangulos": 23084,
+    "materiais": 13,
+    "imagens_embutidas": 10,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      7.6,
+      9.7989,
+      23.374
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -3.8,
+        -1.6861,
+        -11.037
+      ],
+      [
+        3.8,
+        8.1128,
+        12.337
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_ACCESS_PORT",
+      "SOCKET_ACCESS_STARBOARD",
+      "SOCKET_BOW",
+      "SOCKET_CARGO_CENTER",
+      "SOCKET_CREW_AFT",
+      "SOCKET_CREW_CENTER",
+      "SOCKET_CREW_FORWARD",
+      "SOCKET_STERN",
+      "SOCKET_WATERLINE"
+    ]
+  },
+  "navios/pv_navio_mercante.glb": {
+    "bytes": 3464064,
+    "sha256": "996a0e7c6514760f8c363b2eed64d3dcc1c57696d97a7b0288c4441255a09415",
+    "triangulos": 26186,
+    "materiais": 12,
+    "imagens_embutidas": 8,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      8.74,
+      10.6119,
+      17.4641
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -4.37,
+        -1.6589,
+        -8.2164
+      ],
+      [
+        4.37,
+        8.953,
+        9.2477
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_BOARD_STARBOARD",
+      "SOCKET_BOARD_PORT",
+      "SOCKET_BOW",
+      "SOCKET_CARGO_CENTER",
+      "SOCKET_DECK_FORWARD",
+      "SOCKET_STERN",
+      "SOCKET_WATERLINE"
+    ]
+  },
+  "personagens/pv_aljava.glb": {
+    "bytes": 110964,
+    "sha256": "b0b358afd7a8b5663a9ba7fa24f47ff0a6f068cd846a177d5698734a39ed746a",
+    "triangulos": 2156,
+    "materiais": 5,
+    "imagens_embutidas": 3,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.1738,
+      0.821,
+      0.1325
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.0869,
+        -0.323,
+        -0.0857
+      ],
+      [
+        0.0869,
+        0.498,
+        0.0468
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_BACK",
+      "SOCKET_DRAW"
+    ]
+  },
+  "personagens/pv_arco.glb": {
+    "bytes": 76072,
+    "sha256": "10696ee368824da637a3d91e96fac4270753da9638faa89fba4c92978bcb122c",
+    "triangulos": 1020,
+    "materiais": 4,
+    "imagens_embutidas": 3,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.052,
+      1.1596,
+      0.2126
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.026,
+        -0.5798,
+        -0.1326
+      ],
+      [
+        0.026,
+        0.5798,
+        0.08
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_GRIP",
+      "SOCKET_NOCK",
+      "SOCKET_STRING_TOP",
+      "SOCKET_STRING_BOTTOM"
+    ]
+  },
+  "personagens/pv_arqueiro.glb": {
+    "bytes": 3007668,
+    "sha256": "560063ab9e410f1769c54da5e25906fa695882b9a8123f3113f2afa28758dc06",
+    "triangulos": 10346,
+    "materiais": 4,
+    "imagens_embutidas": 5,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.8726,
+      1.7318,
+      0.3311
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.4367,
+        -0.0004,
+        -0.1653
+      ],
+      [
+        0.4359,
+        1.7314,
+        0.1658
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_cavaleiro.glb": {
+    "bytes": 2686644,
+    "sha256": "9f00b037ecb1c3b26d2e23d96b826e0e5c4c209ae93a089f8c7b8dc86771936f",
+    "triangulos": 10496,
+    "materiais": 6,
+    "imagens_embutidas": 6,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.9848,
+      1.791,
+      0.3908
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.4928,
+        -0.0011,
+        -0.182
+      ],
+      [
+        0.492,
+        1.7899,
+        0.2088
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_civil.glb": {
+    "bytes": 3199648,
+    "sha256": "1043686d91de1a20692f73c2a1b60159dd8c58df57f01bb2b0a38273b202c66d",
+    "triangulos": 11448,
+    "materiais": 3,
+    "imagens_embutidas": 5,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.9387,
+      1.7,
+      0.3464
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.4681,
+        0.0,
+        -0.1702
+      ],
+      [
+        0.4706,
+        1.7,
+        0.1762
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_escudo.glb": {
+    "bytes": 142496,
+    "sha256": "2146b5fbfa8903dfeaf01725fadcdac9e746f53ded2c9571464dadddaf6a9fc5",
+    "triangulos": 2148,
+    "materiais": 4,
+    "imagens_embutidas": 2,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.59,
+      0.704,
+      0.209
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.295,
+        -0.352,
+        -0.111
+      ],
+      [
+        0.295,
+        0.352,
+        0.098
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_espada.glb": {
+    "bytes": 33896,
+    "sha256": "3b9ac594ff0c9bb437a4573a05a04ef2cdb28e18056d095687690cb9ae184995",
+    "triangulos": 696,
+    "materiais": 4,
+    "imagens_embutidas": 0,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.152,
+      1.015,
+      0.036
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.076,
+        -0.105,
+        -0.018
+      ],
+      [
+        0.076,
+        0.91,
+        0.018
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_espadachim.glb": {
+    "bytes": 2928040,
+    "sha256": "4a0f26b4be14d26f9cd589714fb29ebcf093c7cca1561c008c7ba3e15c5b8397",
+    "triangulos": 11628,
+    "materiais": 5,
+    "imagens_embutidas": 6,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      1.0085,
+      1.7805,
+      0.3813
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.505,
+        0.0003,
+        -0.1949
+      ],
+      [
+        0.5035,
+        1.7808,
+        0.1864
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_lanca.glb": {
+    "bytes": 87364,
+    "sha256": "0737e39840617fcee3990b6ed7b8d0a4f71025f2c3bcf9c8cdaffd964a0af491",
+    "triangulos": 1092,
+    "materiais": 5,
+    "imagens_embutidas": 4,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.098,
+      2.28,
+      0.046
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.049,
+        -0.945,
+        -0.023
+      ],
+      [
+        0.049,
+        1.335,
+        0.023
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_GRIP",
+      "SOCKET_TIP"
+    ]
+  },
+  "personagens/pv_lanceiro.glb": {
+    "bytes": 3439456,
+    "sha256": "d18f777e139c66ef4610504f5711543b0e26c9f3ceac2150cc13accc3646bea4",
+    "triangulos": 9656,
+    "materiais": 5,
+    "imagens_embutidas": 6,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.9453,
+      1.8519,
+      0.3664
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.4727,
+        -0.0019,
+        -0.1894
+      ],
+      [
+        0.4726,
+        1.85,
+        0.177
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_mercadora.glb": {
+    "bytes": 3074276,
+    "sha256": "72f8770507eb2ed70536df7b10de1511750d9bf370d2de3465f9f729094c1d0b",
+    "triangulos": 11078,
+    "materiais": 3,
+    "imagens_embutidas": 5,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.8501,
+      1.64,
+      0.4008
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.4247,
+        0.0,
+        -0.2004
+      ],
+      [
+        0.4254,
+        1.64,
+        0.2004
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_picareta.glb": {
+    "bytes": 62580,
+    "sha256": "b2fc06a6d6a81b31960649825b29b74cb9bdd0ec23523dc8ec1ab51180e12f6d",
+    "triangulos": 772,
+    "materiais": 4,
+    "imagens_embutidas": 2,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.511,
+      0.98,
+      0.068
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.279,
+        -0.004,
+        -0.034
+      ],
+      [
+        0.232,
+        0.976,
+        0.034
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_EMPUNHADURA"
+    ]
+  },
+  "personagens/pv_trabalhador.glb": {
+    "bytes": 2685996,
+    "sha256": "6c4fe20a064bbe52980ceeecb0c8c927328865a58bc3e32f0ef3f6dcbeae528e",
+    "triangulos": 11470,
+    "materiais": 4,
+    "imagens_embutidas": 6,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.9462,
+      1.74,
+      0.3611
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.4731,
+        0.0,
+        -0.1745
+      ],
+      [
+        0.4731,
+        1.74,
+        0.1866
+      ]
+    ],
+    "marcadores": []
+  }
+}

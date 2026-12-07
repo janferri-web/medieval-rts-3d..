@@ -64,6 +64,17 @@ export class VegetationSystem {
   }
 
   build() {
+    // todos os sorteios veem o mapa anterior ao País do Vento (patamares/estradas mudam relevo,
+    // trilhas e pesos de textura); o que cai nas áreas ocupadas é suprimido depois dos sorteios
+    this.world.asPreWind(() => this.buildAll());
+    this.world.dropLegacy();
+    for (const l of this.layers) {
+      l.finalize();
+      this.group.add(l.group);
+    }
+  }
+
+  private buildAll() {
     // ordem e sementes da região aprovada preservadas (mesmas árvores, pedras e ids de recurso)
     const plant = this.buildTrees();
     this.buildGroundCover();
@@ -77,13 +88,8 @@ export class VegetationSystem {
     this.world.asLegacy(() => this.northIds(() => plant(2)));
     this.world.legacyForest = null;
     const ch = buildCerradoVegetation(this.world, this.grid, this.tex, this.q, this.treeMats!, this.layers);
-    this.world.dropLegacy();
     this.blockers = ch.blockers;
     this.cerradoCover = ch.cover;
-    for (const l of this.layers) {
-      l.finalize();
-      this.group.add(l.group);
-    }
   }
 
   /** troncos sem recurso de madeira (cerrado) que bloqueiam a navegação */
@@ -297,7 +303,7 @@ export class VegetationSystem {
         const playable = w.isPlayable(px, pz);
         if (playable && A < 0.3 && V < 0.2 && !thin.keep(px, pz, f, hash2(Math.round(px * 64), Math.round(pz * 64), MAP.seed + 67))) continue;
         // sobre a trilha das Areias: não planta, mas consome o id (os ids seguintes não mudam)
-        if (w.live && w.live.pathClear.sample(px, pz) > 0.5) {
+        if ((w.live && w.live.pathClear.sample(px, pz) > 0.5) || w.windOccupied(px, pz)) {
           if (playable) w.resourceIdCursor++;
           continue;
         }

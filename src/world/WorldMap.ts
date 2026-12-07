@@ -127,6 +127,52 @@ export class WorldMap {
     this.vereda = mk();
     this.rupestre = mk();
     this.areias = mk();
+    this.windMask = mk();
+  }
+
+  /**
+   * País do Vento: áreas ocupadas (patamares das cidades/minas e faixas das estradas novas; 1 =
+   * ocupado). A vegetação suprime o que cairia aqui sem mudar a sequência de sorteios.
+   */
+  readonly windMask: ScalarGrid;
+  /** Relevo/trilhas antes dos patamares e estradas do País do Vento (sorteios das Areias). */
+  preWind: { height: ScalarGrid; path: ScalarGrid; pathClear: ScalarGrid; splatC?: Uint8Array; splatD?: Uint8Array } | null = null;
+
+  /**
+   * Executa `fn` vendo o relevo e as trilhas anteriores ao País do Vento (os sorteios da vegetação
+   * das Areias se repetem exatamente); `live` dá o relevo/trilhas atuais para posicionar e excluir.
+   */
+  asPreWind<T>(fn: () => T): T {
+    const pw = this.preWind;
+    if (!pw || this.inPreWind) return fn();
+    this.inPreWind = true;
+    const self = this as unknown as { height: ScalarGrid; path: ScalarGrid; pathClear: ScalarGrid };
+    const live = { height: this.height, path: this.path, pathClear: this.pathClear };
+    self.height = pw.height;
+    self.path = pw.path;
+    self.pathClear = pw.pathClear;
+    const sC = this.splatC, sD = this.splatD;
+    if (pw.splatC) this.splatC = pw.splatC;
+    if (pw.splatD) this.splatD = pw.splatD;
+    const prevLive = this.live;
+    this.live = live;
+    try {
+      return fn();
+    } finally {
+      self.height = live.height;
+      self.path = live.path;
+      self.pathClear = live.pathClear;
+      this.splatC = sC;
+      this.splatD = sD;
+      this.live = prevLive;
+      this.inPreWind = false;
+    }
+  }
+  private inPreWind = false;
+
+  /** Área ocupada pelo País do Vento (patamares/estradas): sem vegetação nova. */
+  windOccupied(x: number, z: number, thr = 0.35): boolean {
+    return this.windMask.sample(x, z) > thr;
   }
 
   /** Inclinação com o relevo anterior às trilhas das Areias (sorteios da vegetação aprovada). */
@@ -282,7 +328,10 @@ export class WorldMap {
   asLegacy<T>(fn: () => T): T {
     if (!this.legacyHeight || !this.prePath || !this.prePathClear) return fn();
     const self = this as unknown as { height: ScalarGrid; path: ScalarGrid; pathClear: ScalarGrid };
-    const live = { height: this.height, path: this.path, pathClear: this.pathClear };
+    // dentro de `asPreWind` o relevo atual verdadeiro já está em `live`
+    const prevLive = this.live;
+    const cur = { height: this.height, path: this.path, pathClear: this.pathClear };
+    const live = prevLive ?? cur;
     self.height = this.legacyHeight;
     self.path = this.prePath;
     self.pathClear = this.prePathClear;
@@ -291,10 +340,10 @@ export class WorldMap {
     try {
       return fn();
     } finally {
-      self.height = live.height;
-      self.path = live.path;
-      self.pathClear = live.pathClear;
-      this.live = null;
+      self.height = cur.height;
+      self.path = cur.path;
+      self.pathClear = cur.pathClear;
+      this.live = prevLive;
       this.legacyAreas = null;
     }
   }
@@ -302,6 +351,7 @@ export class WorldMap {
   /** Descarta os instantâneos anteriores às Areias (depois de montar a vegetação). */
   dropLegacy() {
     this.legacyHeight = this.prePath = this.prePathClear = null;
+    this.preWind = null;
   }
 
   terrainTypeAt(x: number, z: number): TerrainType {

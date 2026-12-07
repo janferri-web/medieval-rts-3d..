@@ -23,6 +23,7 @@ import {
   AREIAS,
   AREIAS_PATHS,
 } from './MapConfig';
+import { WIND_PADS, WIND_ROADS, WIND_CAPITAL } from './WindLayout';
 import { makeAreiasHeight, makeAreiasMask } from './Areias';
 import { makeAreiasZones } from './AreiasZones';
 import { TerrainType, WorldMap } from './WorldMap';
@@ -577,6 +578,10 @@ export function generateWorld(): WorldMap {
   }
   world.legacyHeight = legacyH;
 
+  // ---------- País do Vento: patamares (cidades, minas, porto) e estradas ----------
+  // instantâneo anterior: a vegetação das Areias repete os mesmos sorteios sobre ele
+  applyWind(world, n, n3);
+
   // ---------- floresta ----------
   const forestAt = (x: number, z: number, legacy: boolean) => {
     const m = world.meadow.sample(x, z);
@@ -630,188 +635,204 @@ export function generateWorld(): WorldMap {
   const zonesA = makeAreiasZones();
   world.terrainType = new Uint8Array(SX * SZ);
   world.walkable = new Uint8Array(SX * SZ);
-  for (let iz = 0; iz < SZ; iz++) {
-    const z = g.coordZ(iz);
-    for (let ix = 0; ix < SX; ix++) {
-      const x = g.coordX(ix);
-      const i = iz * SX + ix;
-      const h = g.data[i];
-      const hx = g.getCell(ix + 1, iz) - g.getCell(ix - 1, iz);
-      const hz = g.getCell(ix, iz + 1) - g.getCell(ix, iz - 1);
-      const slope = Math.hypot(hx, hz) * 0.5 * g.resolution;
-      const d = Math.min(world.lakeDistance.data[i], world.lake2Distance.data[i]);
-      const f = world.forest.data[i];
-      const A = world.andes.data[i];
-      const wt = wet.data[i];
-      const pw = P.data[i];
-      const wl = W.data[i];
-      const nb = n.fbm(x / 7, z / 7, 3);
-      const nb2 = n2.fbm(x / 13 + 5, z / 13, 3);
+  type SplatOut = { splat: Uint8Array; splatB: Uint8Array; splatC: Uint8Array; splatD: Uint8Array; terrainType: Uint8Array; walkable: Uint8Array };
+  const splatPass = (g: ScalarGrid, P: ScalarGrid, S: SplatOut, only: Uint8Array | null) => {
+    for (let iz = 0; iz < SZ; iz++) {
+      const z = g.coordZ(iz);
+      for (let ix = 0; ix < SX; ix++) {
+        const x = g.coordX(ix);
+        const i = iz * SX + ix;
+        if (only && !only[i]) continue;
+        const h = g.data[i];
+        const hx = g.getCell(ix + 1, iz) - g.getCell(ix - 1, iz);
+        const hz = g.getCell(ix, iz + 1) - g.getCell(ix, iz - 1);
+        const slope = Math.hypot(hx, hz) * 0.5 * g.resolution;
+        const d = Math.min(world.lakeDistance.data[i], world.lake2Distance.data[i]);
+        const f = world.forest.data[i];
+        const A = world.andes.data[i];
+        const wt = wet.data[i];
+        const pw = P.data[i];
+        const wl = W.data[i];
+        const nb = n.fbm(x / 7, z / 7, 3);
+        const nb2 = n2.fbm(x / 13 + 5, z / 13, 3);
 
-      let forestW = smoothstep(0.15, 0.7, f + nb * 0.12);
-      let rockW = Math.max(smoothstep(0.55, 0.95, slope + nb * 0.15), smoothstep(0.35, 0.7, world.rock.data[i] + nb2 * 0.25));
-      const shore = 1 - smoothstep(1.2, 4.5 + nb2 * 2.5, d);
-      let sandW = shore * smoothstep(-0.35, 0.25, nb2 + 0.1);
-      let mudW = shore * (1 - sandW) * 0.9;
-      if (d < 0) {
-        const deep = smoothstep(-2, -14, d);
-        sandW = Math.max(sandW, (1 - deep) * 0.8);
-        mudW = Math.max(mudW, deep);
-        forestW = 0;
-      }
-      rockW = Math.max(rockW, shore * smoothstep(0.35, 0.6, nb) * 0.9);
-      // pátio do castelo e acesso ao portão
-      const cx = x - CASTLE_SITE.x, cz = z - CASTLE_SITE.z;
-      const yard = (cx > 11 && cx < 26 && cz > -9 && cz < 9 ? 1 : 0) * smoothstep(0, 2.5, Math.min(cx - 11, 26 - cx, cz + 9, 9 - cz));
-      const gatePath = (1 - smoothstep(1.2, 2.6 + nb * 0.8, Math.abs(cx - 0 + Math.sin(cz * 0.08) * 2))) * (cz > 8 && cz < 40 ? 1 : 0);
-      // etapa 5: o castelo não existe mais no início — sem pátio nem acesso pintados no terreno
-      const ground = 0 * Math.max(yard, gatePath);
-      mudW = Math.max(mudW, ground * 0.75);
-      sandW = Math.max(sandW, ground * 0.35 * smoothstep(-0.2, 0.3, nb2));
-      forestW *= 1 - ground;
-      // chão pisoteado da aldeia bárbara: terra batida em manchas (mais no centro, entre as fogueiras)
-      const T = world.tribe.data[i];
-      if (T > 0.05) {
-        const trod = T * smoothstep(-0.3, 0.45, nb2 + T * 0.55 - 0.35) * (1 - smoothstep(18, 34, Math.hypot(x - TRIBE.x, z - TRIBE.z) + nb * 6));
-        mudW = Math.max(mudW, trod * 0.55);
-        forestW *= 1 - T * 0.6;
-      }
-      for (const dp of DEPOSITS) {
-        const dd = Math.hypot(x - dp.x, z - dp.z);
-        if (dd > 9) continue;
-        const k = 1 - smoothstep(dp.kind === 'clay' ? 4 : 2.5, dp.kind === 'clay' ? 8 : dp.kind === 'aeralite' ? 8.5 : 5.5, dd + nb * 1.8);
-        if (dp.kind === 'clay') mudW = Math.max(mudW, k * 0.9);
-        else {
-          rockW = Math.max(rockW, k * 0.55);
-          sandW = Math.max(sandW, k * 0.25);
+        let forestW = smoothstep(0.15, 0.7, f + nb * 0.12);
+        let rockW = Math.max(smoothstep(0.55, 0.95, slope + nb * 0.15), smoothstep(0.35, 0.7, world.rock.data[i] + nb2 * 0.25));
+        const shore = 1 - smoothstep(1.2, 4.5 + nb2 * 2.5, d);
+        let sandW = shore * smoothstep(-0.35, 0.25, nb2 + 0.1);
+        let mudW = shore * (1 - sandW) * 0.9;
+        if (d < 0) {
+          const deep = smoothstep(-2, -14, d);
+          sandW = Math.max(sandW, (1 - deep) * 0.8);
+          mudW = Math.max(mudW, deep);
+          forestW = 0;
         }
-        forestW *= 1 - k;
+        rockW = Math.max(rockW, shore * smoothstep(0.35, 0.6, nb) * 0.9);
+        // pátio do castelo e acesso ao portão
+        const cx = x - CASTLE_SITE.x, cz = z - CASTLE_SITE.z;
+        const yard = (cx > 11 && cx < 26 && cz > -9 && cz < 9 ? 1 : 0) * smoothstep(0, 2.5, Math.min(cx - 11, 26 - cx, cz + 9, 9 - cz));
+        const gatePath = (1 - smoothstep(1.2, 2.6 + nb * 0.8, Math.abs(cx - 0 + Math.sin(cz * 0.08) * 2))) * (cz > 8 && cz < 40 ? 1 : 0);
+        // etapa 5: o castelo não existe mais no início — sem pátio nem acesso pintados no terreno
+        const ground = 0 * Math.max(yard, gatePath);
+        mudW = Math.max(mudW, ground * 0.75);
+        sandW = Math.max(sandW, ground * 0.35 * smoothstep(-0.2, 0.3, nb2));
+        forestW *= 1 - ground;
+        // chão pisoteado da aldeia bárbara: terra batida em manchas (mais no centro, entre as fogueiras)
+        const T = world.tribe.data[i];
+        if (T > 0.05) {
+          const trod = T * smoothstep(-0.3, 0.45, nb2 + T * 0.55 - 0.35) * (1 - smoothstep(18, 34, Math.hypot(x - TRIBE.x, z - TRIBE.z) + nb * 6));
+          mudW = Math.max(mudW, trod * 0.55);
+          forestW *= 1 - T * 0.6;
+        }
+        for (const dp of DEPOSITS) {
+          const dd = Math.hypot(x - dp.x, z - dp.z);
+          if (dd > 9) continue;
+          const k = 1 - smoothstep(dp.kind === 'clay' ? 4 : 2.5, dp.kind === 'clay' ? 8 : dp.kind === 'aeralite' ? 8.5 : 5.5, dd + nb * 1.8);
+          if (dp.kind === 'clay') mudW = Math.max(mudW, k * 0.9);
+          else {
+            rockW = Math.max(rockW, k * 0.55);
+            sandW = Math.max(sandW, k * 0.25);
+          }
+          forestW *= 1 - k;
+        }
+
+        // ---- puna, bofedal, caminho e neve
+        // páramo verde: o solo de puna só aparece em encostas, cascalheiras e pequenas clareiras
+        const exposed = 0.1 + 0.75 * smoothstep(0.3, 0.75, slope + nb * 0.2) + 0.4 * smoothstep(0.4, 0.75, nb2);
+        let punaW = smoothstep(0.22, 1.0, A + nb2 * 0.18) * (1 - forestW * 0.6) * Math.min(1, exposed);
+        // encostas da cordilheira: rocha e cascalho
+        const mountain = smoothstep(26, 60, h + nb * 6) * A;
+        rockW = Math.max(rockW, mountain * smoothstep(0.25, 0.6, slope + nb2 * 0.25), A * smoothstep(0.65, 1.0, slope + nb * 0.2));
+        let bofW = wt * smoothstep(0.15, 0.6, A + 0.3) * smoothstep(-0.25, 0.35, nb + wt * 0.6);
+        if (wl > -100) mudW = Math.max(mudW, smoothstep(0.05, -0.4, h - wl) * 0.85);
+        let pathW = pw * (0.85 + 0.15 * nb);
+        // neve: só nos picos mais altos, poupando paredões muito íngremes
+        let snowW = smoothstep(150 + nb2 * 22, 175 + nb2 * 22, h) * (1 - smoothstep(0.9, 1.4, slope));
+        if (snowW > 0) rockW *= 1 - snowW * 0.7;
+        punaW *= 1 - Math.max(bofW, pathW, mountain * 0.75, snowW);
+        forestW *= 1 - pathW;
+        sandW *= 1 - pathW;
+        pathW *= 1 - snowW;
+
+        // ---- Chapada: capim do cerrado, solo laterítico, quartzito, areia quartzosa, veredas
+        const C = world.chapada.data[i];
+        let cgW = 0, latW = 0, qzW = 0, snW = 0;
+        if (C > 0.01) {
+          const ver = world.vereda.data[i];
+          const rup = world.rupestre.data[i];
+          const nb3 = nCh.fbm(x / 23, z / 23, 3), nb4 = nCh.fbm(x / 61 + 9, z / 61, 3);
+          qzW = C * Math.max(smoothstep(0.38, 0.78, rup + nb * 0.25), smoothstep(0.8, 1.25, slope + nb * 0.15) * smoothstep(0.1, 0.4, rup + 0.25));
+          snW = C * (smoothstep(0.08, 0.42, rup + nb2 * 0.2) * (1 - qzW) * 0.45 + smoothstep(0.25, 0.6, ver) * (1 - smoothstep(0.7, 0.92, ver)) * 0.3 * smoothstep(-0.1, 0.3, nb2));
+          latW = C * (smoothstep(0.45, 0.8, nb3 * 0.7 + nb4 * 0.5) * 0.6 + smoothstep(0.5, 0.9, slope + nb * 0.2) * 0.45 * (1 - qzW)) * (1 - ver);
+          cgW = C * (1 - smoothstep(0.3, 0.78, ver + nb * 0.1));
+          // vereda: brejo verde (gramíneas e ciperáceas encharcadas); lama só em poças no eixo
+          bofW = Math.max(bofW, C * smoothstep(0.35, 0.8, ver + nb * 0.12) * 0.9);
+          mudW = Math.max(mudW, C * smoothstep(0.86, 1.0, ver + nb * 0.2) * smoothstep(0.1, 0.5, nb2) * 0.35);
+          rockW *= 1 - C;
+          punaW *= 1 - C;
+          cgW *= 1 - pathW;
+          latW *= 1 - pathW * 0.5;
+        }
+
+        // ---- Areias do Norte: areia alaranjada (dunas), areia clara (praia/leito), terra úmida escura, arenito
+        const M = world.areias.data[i];
+        let dnW = 0, bcW = 0, ptW = 0, sdW = 0;
+        if (M > 0.004) {
+          const k = 1 - M;
+          forestW *= k; rockW *= k; sandW *= k; mudW *= k; punaW *= k; bofW *= k; snowW *= k; cgW *= k; latW *= k; qzW *= k; snW *= k;
+          const dune = (AT.dune[i] / 255) * 25, cliff = AT.cliff[i] / 255, plat = AT.plateau[i] / 255, bench = AT.bench[i] / 255;
+          const beach = AT.beach[i] / 255, wetA = AT.wet[i] / 255, rap = AT.rapids[i] / 255, bank = AT.bank[i], rockA = AT.rock[i] / 255;
+          const na = nAr.fbm(x / 17, z / 17, 3), na2 = nAr.fbm(x / 47 + 5, z / 47, 3);
+          const under = wl > -100 && h < wl - 0.02 ? 1 : 0;
+          // arenito: paredão, lajes do topo, bordas do patamar, corredeira
+          sdW = M * Math.max(cliff, smoothstep(0.55, 0.95, slope + nb * 0.15) * (1 - smoothstep(0.5, 3, dune)) * (1 - rockA), rap * 0.3, plat * smoothstep(0.25, 0.6, na + 0.15) * 0.8, bench * smoothstep(0.1, 0.5, na) * 0.55);
+          // areia clara: praia, leitos do rio e do córrego, barrancos baixos
+          const streamK = (1 - smoothstep(-0.2, 1.4 + na * 0.8, AT.stream[i])) * 0.9;
+          bcW = M * Math.max(beach, under * (1 - rap * 0.7), streamK, (1 - smoothstep(0, 2.6 + na * 1.2, bank)) * 0.7 * (1 - wetA * 0.5)) * (1 - sdW * 0.8) * (1 - rockA * 0.92);
+          // lajedo do rio: quartzito cinza (escurece na linha d'água pela umidade do terreno)
+          // (quartzito + um pouco de arenito e de terra escura: cinza-pardo, não concreto claro)
+          rockW += M * rockA * 0.55;
+          qzW += M * rockA * 0.32;
+          sdW = Math.max(sdW, M * rockA * 0.12);
+          ptW = Math.max(ptW, M * rockA * 0.22);
+          // terra úmida escura da vereda (com manchas de brejo verde)
+          ptW = Math.max(ptW, M * wetA * smoothstep(-0.35, 0.25, na2 + wetA * 0.4) * (1 - bcW) * 0.72);
+          // areia molhada na linha d'água do rio (faixa irregular, mais larga na praia de pouco declive)
+          const wetBank = (1 - under) * (1 - smoothstep(0.1, 0.9 + na * 0.6 + beach * 1.8, bank)) * smoothstep(-0.8, -0.1, bank);
+          ptW = Math.max(ptW, M * wetBank * 0.4 * (1 - sdW) * (1 - rockA));
+          bofW = Math.max(bofW, M * wetA * (1 - bcW) * 0.42);
+          // areia alaranjada: dunas e manchas de areia solta no campo seco
+          const campo = 1 - Math.min(1, sdW + bcW + ptW + wetA * 0.6 + rockA);
+          dnW = M * Math.max(smoothstep(0.25, 2.2, dune + na * 0.6), campo * (0.3 + 0.34 * smoothstep(-0.2, 0.5, na + nb2 * 0.3))) * (1 - sdW) * (1 - bcW);
+          // campo de areia: parte da areia é clara (lavada), não só laranja
+          const pale = dnW * (1 - smoothstep(0.5, 2.2, dune)) * 0.45;
+          dnW -= pale;
+          bcW = Math.max(bcW, pale);
+          const rest = Math.max(0, campo - dnW - pale);
+          // campo seco: capim do cerrado sobre areia, laterita em manchas, topo do platô com capim
+          // cerradão: chão de folhiço (camada da floresta) sob as copas
+          const Z = zonesA(x, z);
+          const litter = rest * smoothstep(0.35, 0.8, Z.cerradao) * (0.55 + 0.25 * smoothstep(-0.3, 0.3, na));
+          forestW += M * litter;
+          cgW += M * (rest - litter) * (0.72 + plat * 0.2);
+          latW += M * rest * smoothstep(0.3, 0.7, na2) * 0.25;
+          cgW *= 1 - pathW;
+          dnW *= 1 - pathW * 0.6;
+          ptW *= 1 - pathW * 0.6;
+        }
+
+        // normaliza os 16 pesos (grama = restante)
+        const total = forestW + rockW + sandW + mudW + punaW + bofW + pathW + snowW + cgW + latW + qzW + snW + dnW + bcW + ptW + sdW;
+        const s = total > 1 ? 1 / total : 1;
+        S.splat[i * 4] = Math.round(forestW * s * 255);
+        S.splat[i * 4 + 1] = Math.round(rockW * s * 255);
+        S.splat[i * 4 + 2] = Math.round(sandW * s * 255);
+        S.splat[i * 4 + 3] = Math.round(mudW * s * 255);
+        S.splatB[i * 4] = Math.round(punaW * s * 255);
+        S.splatB[i * 4 + 1] = Math.round(bofW * s * 255);
+        S.splatB[i * 4 + 2] = Math.round(pathW * s * 255);
+        S.splatB[i * 4 + 3] = Math.round(snowW * s * 255);
+        S.splatC[i * 4] = Math.round(cgW * s * 255);
+        S.splatC[i * 4 + 1] = Math.round(latW * s * 255);
+        S.splatC[i * 4 + 2] = Math.round(qzW * s * 255);
+        S.splatC[i * 4 + 3] = Math.round(snW * s * 255);
+        S.splatD[i * 4] = Math.round(dnW * s * 255);
+        S.splatD[i * 4 + 1] = Math.round(bcW * s * 255);
+        S.splatD[i * 4 + 2] = Math.round(ptW * s * 255);
+        S.splatD[i * 4 + 3] = Math.round(sdW * s * 255);
+
+        let t = TerrainType.Grass;
+        const water = h < 0 || (wl > -100 && h < wl - 0.05);
+        const depth = water ? (h < 0 ? -h : wl - h) : 0;
+        if (water && depth > 1.5) t = TerrainType.DeepWater;
+        else if (water) t = TerrainType.ShallowWater;
+        else if (d < 3) t = TerrainType.Shore;
+        else if (pw > 0.5) t = TerrainType.Path;
+        else if (bofW > 0.4 || wt > 0.7 || (C > 0.3 && world.vereda.data[i] > 0.75)) t = TerrainType.Wetland;
+        else if (qzW > 0.5 || sdW > 0.5) t = TerrainType.Rock;
+        else if (ptW > 0.35) t = TerrainType.Wetland;
+        else if (dnW + bcW > 0.5) t = TerrainType.Sand;
+        else if (A > 0.2 && h > 30 && slope > 0.35) t = TerrainType.Mountain;
+        else if (rockW > 0.6) t = TerrainType.Rock;
+        else if (f > 0.45) t = TerrainType.Forest;
+        else if (A > 0.55) t = TerrainType.Puna;
+        S.terrainType[i] = t;
+        // água rasa da puna (até ~0,6 m) é atravessável a pé
+        S.walkable[i] = h >= 0 && (!water || h < 0 || depth < 0.6) && slope < 0.8 && !(h < 0) ? 1 : 0;
       }
-
-      // ---- puna, bofedal, caminho e neve
-      // páramo verde: o solo de puna só aparece em encostas, cascalheiras e pequenas clareiras
-      const exposed = 0.1 + 0.75 * smoothstep(0.3, 0.75, slope + nb * 0.2) + 0.4 * smoothstep(0.4, 0.75, nb2);
-      let punaW = smoothstep(0.22, 1.0, A + nb2 * 0.18) * (1 - forestW * 0.6) * Math.min(1, exposed);
-      // encostas da cordilheira: rocha e cascalho
-      const mountain = smoothstep(26, 60, h + nb * 6) * A;
-      rockW = Math.max(rockW, mountain * smoothstep(0.25, 0.6, slope + nb2 * 0.25), A * smoothstep(0.65, 1.0, slope + nb * 0.2));
-      let bofW = wt * smoothstep(0.15, 0.6, A + 0.3) * smoothstep(-0.25, 0.35, nb + wt * 0.6);
-      if (wl > -100) mudW = Math.max(mudW, smoothstep(0.05, -0.4, h - wl) * 0.85);
-      let pathW = pw * (0.85 + 0.15 * nb);
-      // neve: só nos picos mais altos, poupando paredões muito íngremes
-      let snowW = smoothstep(150 + nb2 * 22, 175 + nb2 * 22, h) * (1 - smoothstep(0.9, 1.4, slope));
-      if (snowW > 0) rockW *= 1 - snowW * 0.7;
-      punaW *= 1 - Math.max(bofW, pathW, mountain * 0.75, snowW);
-      forestW *= 1 - pathW;
-      sandW *= 1 - pathW;
-      pathW *= 1 - snowW;
-
-      // ---- Chapada: capim do cerrado, solo laterítico, quartzito, areia quartzosa, veredas
-      const C = world.chapada.data[i];
-      let cgW = 0, latW = 0, qzW = 0, snW = 0;
-      if (C > 0.01) {
-        const ver = world.vereda.data[i];
-        const rup = world.rupestre.data[i];
-        const nb3 = nCh.fbm(x / 23, z / 23, 3), nb4 = nCh.fbm(x / 61 + 9, z / 61, 3);
-        qzW = C * Math.max(smoothstep(0.38, 0.78, rup + nb * 0.25), smoothstep(0.8, 1.25, slope + nb * 0.15) * smoothstep(0.1, 0.4, rup + 0.25));
-        snW = C * (smoothstep(0.08, 0.42, rup + nb2 * 0.2) * (1 - qzW) * 0.45 + smoothstep(0.25, 0.6, ver) * (1 - smoothstep(0.7, 0.92, ver)) * 0.3 * smoothstep(-0.1, 0.3, nb2));
-        latW = C * (smoothstep(0.45, 0.8, nb3 * 0.7 + nb4 * 0.5) * 0.6 + smoothstep(0.5, 0.9, slope + nb * 0.2) * 0.45 * (1 - qzW)) * (1 - ver);
-        cgW = C * (1 - smoothstep(0.3, 0.78, ver + nb * 0.1));
-        // vereda: brejo verde (gramíneas e ciperáceas encharcadas); lama só em poças no eixo
-        bofW = Math.max(bofW, C * smoothstep(0.35, 0.8, ver + nb * 0.12) * 0.9);
-        mudW = Math.max(mudW, C * smoothstep(0.86, 1.0, ver + nb * 0.2) * smoothstep(0.1, 0.5, nb2) * 0.35);
-        rockW *= 1 - C;
-        punaW *= 1 - C;
-        cgW *= 1 - pathW;
-        latW *= 1 - pathW * 0.5;
-      }
-
-      // ---- Areias do Norte: areia alaranjada (dunas), areia clara (praia/leito), terra úmida escura, arenito
-      const M = world.areias.data[i];
-      let dnW = 0, bcW = 0, ptW = 0, sdW = 0;
-      if (M > 0.004) {
-        const k = 1 - M;
-        forestW *= k; rockW *= k; sandW *= k; mudW *= k; punaW *= k; bofW *= k; snowW *= k; cgW *= k; latW *= k; qzW *= k; snW *= k;
-        const dune = (AT.dune[i] / 255) * 25, cliff = AT.cliff[i] / 255, plat = AT.plateau[i] / 255, bench = AT.bench[i] / 255;
-        const beach = AT.beach[i] / 255, wetA = AT.wet[i] / 255, rap = AT.rapids[i] / 255, bank = AT.bank[i], rockA = AT.rock[i] / 255;
-        const na = nAr.fbm(x / 17, z / 17, 3), na2 = nAr.fbm(x / 47 + 5, z / 47, 3);
-        const under = wl > -100 && h < wl - 0.02 ? 1 : 0;
-        // arenito: paredão, lajes do topo, bordas do patamar, corredeira
-        sdW = M * Math.max(cliff, smoothstep(0.55, 0.95, slope + nb * 0.15) * (1 - smoothstep(0.5, 3, dune)) * (1 - rockA), rap * 0.3, plat * smoothstep(0.25, 0.6, na + 0.15) * 0.8, bench * smoothstep(0.1, 0.5, na) * 0.55);
-        // areia clara: praia, leitos do rio e do córrego, barrancos baixos
-        const streamK = (1 - smoothstep(-0.2, 1.4 + na * 0.8, AT.stream[i])) * 0.9;
-        bcW = M * Math.max(beach, under * (1 - rap * 0.7), streamK, (1 - smoothstep(0, 2.6 + na * 1.2, bank)) * 0.7 * (1 - wetA * 0.5)) * (1 - sdW * 0.8) * (1 - rockA * 0.92);
-        // lajedo do rio: quartzito cinza (escurece na linha d'água pela umidade do terreno)
-        // (quartzito + um pouco de arenito e de terra escura: cinza-pardo, não concreto claro)
-        rockW += M * rockA * 0.55;
-        qzW += M * rockA * 0.32;
-        sdW = Math.max(sdW, M * rockA * 0.12);
-        ptW = Math.max(ptW, M * rockA * 0.22);
-        // terra úmida escura da vereda (com manchas de brejo verde)
-        ptW = Math.max(ptW, M * wetA * smoothstep(-0.35, 0.25, na2 + wetA * 0.4) * (1 - bcW) * 0.72);
-        // areia molhada na linha d'água do rio (faixa irregular, mais larga na praia de pouco declive)
-        const wetBank = (1 - under) * (1 - smoothstep(0.1, 0.9 + na * 0.6 + beach * 1.8, bank)) * smoothstep(-0.8, -0.1, bank);
-        ptW = Math.max(ptW, M * wetBank * 0.4 * (1 - sdW) * (1 - rockA));
-        bofW = Math.max(bofW, M * wetA * (1 - bcW) * 0.42);
-        // areia alaranjada: dunas e manchas de areia solta no campo seco
-        const campo = 1 - Math.min(1, sdW + bcW + ptW + wetA * 0.6 + rockA);
-        dnW = M * Math.max(smoothstep(0.25, 2.2, dune + na * 0.6), campo * (0.3 + 0.34 * smoothstep(-0.2, 0.5, na + nb2 * 0.3))) * (1 - sdW) * (1 - bcW);
-        // campo de areia: parte da areia é clara (lavada), não só laranja
-        const pale = dnW * (1 - smoothstep(0.5, 2.2, dune)) * 0.45;
-        dnW -= pale;
-        bcW = Math.max(bcW, pale);
-        const rest = Math.max(0, campo - dnW - pale);
-        // campo seco: capim do cerrado sobre areia, laterita em manchas, topo do platô com capim
-        // cerradão: chão de folhiço (camada da floresta) sob as copas
-        const Z = zonesA(x, z);
-        const litter = rest * smoothstep(0.35, 0.8, Z.cerradao) * (0.55 + 0.25 * smoothstep(-0.3, 0.3, na));
-        forestW += M * litter;
-        cgW += M * (rest - litter) * (0.72 + plat * 0.2);
-        latW += M * rest * smoothstep(0.3, 0.7, na2) * 0.25;
-        cgW *= 1 - pathW;
-        dnW *= 1 - pathW * 0.6;
-        ptW *= 1 - pathW * 0.6;
-      }
-
-      // normaliza os 16 pesos (grama = restante)
-      const total = forestW + rockW + sandW + mudW + punaW + bofW + pathW + snowW + cgW + latW + qzW + snW + dnW + bcW + ptW + sdW;
-      const s = total > 1 ? 1 / total : 1;
-      world.splat[i * 4] = Math.round(forestW * s * 255);
-      world.splat[i * 4 + 1] = Math.round(rockW * s * 255);
-      world.splat[i * 4 + 2] = Math.round(sandW * s * 255);
-      world.splat[i * 4 + 3] = Math.round(mudW * s * 255);
-      world.splatB[i * 4] = Math.round(punaW * s * 255);
-      world.splatB[i * 4 + 1] = Math.round(bofW * s * 255);
-      world.splatB[i * 4 + 2] = Math.round(pathW * s * 255);
-      world.splatB[i * 4 + 3] = Math.round(snowW * s * 255);
-      world.splatC[i * 4] = Math.round(cgW * s * 255);
-      world.splatC[i * 4 + 1] = Math.round(latW * s * 255);
-      world.splatC[i * 4 + 2] = Math.round(qzW * s * 255);
-      world.splatC[i * 4 + 3] = Math.round(snW * s * 255);
-      world.splatD[i * 4] = Math.round(dnW * s * 255);
-      world.splatD[i * 4 + 1] = Math.round(bcW * s * 255);
-      world.splatD[i * 4 + 2] = Math.round(ptW * s * 255);
-      world.splatD[i * 4 + 3] = Math.round(sdW * s * 255);
-
-      let t = TerrainType.Grass;
-      const water = h < 0 || (wl > -100 && h < wl - 0.05);
-      const depth = water ? (h < 0 ? -h : wl - h) : 0;
-      if (water && depth > 1.5) t = TerrainType.DeepWater;
-      else if (water) t = TerrainType.ShallowWater;
-      else if (d < 3) t = TerrainType.Shore;
-      else if (pw > 0.5) t = TerrainType.Path;
-      else if (bofW > 0.4 || wt > 0.7 || (C > 0.3 && world.vereda.data[i] > 0.75)) t = TerrainType.Wetland;
-      else if (qzW > 0.5 || sdW > 0.5) t = TerrainType.Rock;
-      else if (ptW > 0.35) t = TerrainType.Wetland;
-      else if (dnW + bcW > 0.5) t = TerrainType.Sand;
-      else if (A > 0.2 && h > 30 && slope > 0.35) t = TerrainType.Mountain;
-      else if (rockW > 0.6) t = TerrainType.Rock;
-      else if (f > 0.45) t = TerrainType.Forest;
-      else if (A > 0.55) t = TerrainType.Puna;
-      world.terrainType[i] = t;
-      // água rasa da puna (até ~0,6 m) é atravessável a pé
-      world.walkable[i] = h >= 0 && (!water || h < 0 || depth < 0.6) && slope < 0.8 && !(h < 0) ? 1 : 0;
     }
+  };
+  splatPass(g, P, world as unknown as SplatOut, null);
+  // País do Vento: pesos como eram antes dos patamares/estradas, só nas células tocadas (os
+  // sorteios da vegetação das Areias leem splatC/splatD e precisam do mesmo mapa anterior)
+  if (world.preWind) {
+    const pw = world.preWind;
+    const only = new Uint8Array(g.data.length);
+    for (let i = 0; i < only.length; i++) if (pw.height.data[i] !== g.data[i] || pw.path.data[i] !== P.data[i]) only[i] = 1;
+    const S: SplatOut = { splat: world.splat.slice(), splatB: world.splatB.slice(), splatC: world.splatC.slice(), splatD: world.splatD.slice(), terrainType: world.terrainType.slice(), walkable: world.walkable.slice() };
+    splatPass(pw.height, pw.path, S, only);
+    pw.splatC = S.splatC;
+    pw.splatD = S.splatD;
   }
   return world;
 }
@@ -821,6 +842,78 @@ export function generateWorld(): WorldMap {
  * rampas acima de `path.grade`), com caimento lateral largo onde o corte/aterro é maior (barrancos
  * naturais, nunca paredes). `notch` = ponto da sela onde a trilha corta a serra norte da Chapada.
  */
+/**
+ * País do Vento: guarda o relevo/trilhas atuais (`world.preWind`), nivela os patamares (altura
+ * fixa ou média do relevo, transição suave) e abre as estradas (mesmo perfil das trilhas), com a
+ * máscara de ocupação `windMask` (patamares + faixa das estradas).
+ */
+function applyWind(world: WorldMap, n: Simplex2, n3: Simplex2) {
+  const g = world.height, P = world.path, W = world.waterLevel;
+  const snap = (s: ScalarGrid) => {
+    const c = new ScalarGrid(world.bounds, world.resolution);
+    c.data.set(s.data);
+    return c;
+  };
+  world.preWind = { height: snap(g), path: snap(P), pathClear: snap(world.pathClear) };
+  const M = world.windMask;
+  // patamares
+  for (const pad of WIND_PADS) {
+    const rect = pad.hx !== undefined;
+    const R = rect ? Math.hypot(pad.hx!, pad.hz!) : pad.r!;
+    const dist = (x: number, z: number) => {
+      if (!rect) return Math.hypot(x - pad.x, z - pad.z) - pad.r!;
+      const dx = Math.abs(x - pad.x) - pad.hx!, dz = Math.abs(z - pad.z) - pad.hz!;
+      return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
+    };
+    let h = pad.h;
+    if (h === undefined) {
+      let a = 0, c = 0;
+      stamp(g, pad.x, pad.z, R, (i, cx, cz) => {
+        if (dist(cx, cz) <= 0) (a += g.data[i]), c++;
+      });
+      h = a / Math.max(1, c) + (pad.dh ?? 0);
+    }
+    pad.h = h;
+    const edge = 2.2;
+    stamp(g, pad.x, pad.z, R + pad.blend + 2, (i, cx, cz) => {
+      const d = dist(cx, cz) + n.fbm(cx / 7, cz / 7, 2) * 1.1;
+      const t = smoothstep(0, pad.blend, d);
+      if (t < 1) g.data[i] = lerp(h!, g.data[i], t);
+      const m = 1 - smoothstep(-0.5, edge, d);
+      if (m > M.data[i]) M.data[i] = m;
+      // chão batido nos patamares (borda irregular)
+      const pv = (1 - smoothstep(-2, 1.5, d)) * (pad.id === 'capital' ? 0.62 : pad.id.startsWith('tower') ? 0.5 : 0.55);
+      if (pv > P.data[i] && W.data[i] < -100) P.data[i] = pv;
+    });
+  }
+  // estradas: máscara de caminho e faixa sem árvores (como as trilhas), depois o perfil
+  const before = P.data.slice();
+  for (const road of WIND_ROADS) {
+    const pts = sampleSpline(road.pts, 0.7);
+    pts.forEach((p, k) => {
+      const ww = road.w * (0.86 + 0.28 * (n3.fbm(k / 30 + road.w, 5.1, 2) * 0.5 + 0.5));
+      stamp(P, p.x, p.z, ww, (i, cx, cz, d) => {
+        const e = ww * 0.5 + n.fbm(cx / 2.2, cz / 2.2, 2) * 0.35;
+        const v = 1 - smoothstep(e - 0.8, e + 0.35, d);
+        if (v > P.data[i]) P.data[i] = v;
+      });
+      const clear = ww * 0.5 + 2.6;
+      stamp(world.pathClear, p.x, p.z, clear + 1, (i, _cx, _cz, d) => {
+        const v = 1 - smoothstep(clear - 1, clear + 1, d);
+        if (v > world.pathClear.data[i]) world.pathClear.data[i] = v;
+        if (v > M.data[i]) M.data[i] = v;
+      });
+    });
+    gradeTrail(world, { pts: road.pts, w: road.w, grade: road.grade }, null);
+  }
+  // terra compactada das estradas novas (leve rebaixo, como as trilhas)
+  for (let i = 0; i < P.data.length; i++) {
+    const dv = P.data[i] - before[i];
+    if (dv > 0 && W.data[i] < -100) g.data[i] -= dv * 0.06;
+  }
+  void WIND_CAPITAL;
+}
+
 function gradeTrail(world: WorldMap, path: { pts: [number, number][]; w: number; grade?: number }, notch: { x: number; z: number; h: number } | null) {
   const g = world.height;
   const W = world.waterLevel;

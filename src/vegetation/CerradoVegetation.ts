@@ -164,7 +164,8 @@ export function buildCerradoVegetation(
     const warm = rng.gauss() * 0.04;
     _c.setRGB(tint * (1 + warm), tint, tint * (1 - warm * 1.4));
     const layer = layers[rng.int(0, layers.length - 1)];
-    if (onNewTrail(x, z)) return false;
+    // trilhas novas e áreas do País do Vento: sorteios consumidos, planta suprimida
+    if (onNewTrail(x, z) || w.windOccupied(x, z)) return false;
     layer.add(_m, _c);
     return true;
   };
@@ -243,7 +244,7 @@ export function buildCerradoVegetation(
           const b = rng.range(0.82, 1.05);
           _c.setRGB(b, b * 0.98, b * 0.95);
           const rl = rocks[rng.int(0, rocks.length - 1)];
-          if (onNewTrail(px, pz)) continue;
+          if (onNewTrail(px, pz) || w.windOccupied(px, pz)) continue;
           rl.add(_m, _c);
           if (size > 1.2) blockers.push({ x: px, z: pz, r: size * 0.8 });
         }
@@ -253,6 +254,9 @@ export function buildCerradoVegetation(
 
   // ---------- Areias do Norte: buritis nas baixadas, arvoretas tortas e arbustos no campo seco,
   // blocos de arenito no tálus da serra; dunas, praias e cristas ficam abertas ----------
+  // sorteios sobre o mapa anterior ao País do Vento (relevo, trilhas e pesos de textura): as
+  // plantas aprovadas se repetem; as que caem nos patamares/estradas novas são suprimidas
+  w.asPreWind(() => {
   {
     const rngA = new RNG(MAP.seed + 841);
     const nA = new Simplex2(MAP.seed + 842);
@@ -296,13 +300,16 @@ export function buildCerradoVegetation(
             const nr = w.normalAt(px, pz);
             _e.set(nr.z * 0.5 + rngA.gauss() * 0.1, rngA.next() * Math.PI * 2, -nr.x * 0.5 + rngA.gauss() * 0.1, 'YXZ');
             _q.setFromEuler(_e);
-            _p.set(px, w.heightAt(px, pz) - size * 0.22, pz);
+            _p.set(px, liveH(px, pz) - size * 0.22, pz);
             _s.set(size * rngA.range(1.0, 1.5), size * rngA.range(0.55, 0.85), size);
             _m.compose(_p, _q, _s);
             const b = rngA.range(0.86, 1.06);
             _c.setRGB(b, b * 0.97, b * 0.93);
-            blocks[rngA.int(0, 1)].add(_m, _c);
-            if (size > 1.2) blockers.push({ x: px, z: pz, r: size * 0.8 });
+            const bl = blocks[rngA.int(0, 1)];
+            if (!w.windOccupied(px, pz)) {
+              bl.add(_m, _c);
+              if (size > 1.2) blockers.push({ x: px, z: pz, r: size * 0.8 });
+            }
           }
           continue;
         }
@@ -350,6 +357,7 @@ export function buildCerradoVegetation(
       }
     }
   }
+  });
 
   // ---------- margens do rio das Areias: seixos, cascalho e blocos (sorteios próprios) ----------
   buildRiverBanks(w, grid, tex, q, out, blockers);
@@ -531,7 +539,7 @@ export class CerradoCover {
         const M = w.areias.sample(px, pz);
         const C = Math.max(w.chapada.sample(px, pz), M);
         if (C < 0.3 || r > C) continue;
-        if (w.path.sample(px, pz) > 0.4 || w.reserved.sample(px, pz) > 0.3) continue;
+        if (w.path.sample(px, pz) > 0.4 || w.reserved.sample(px, pz) > 0.3 || w.windOccupied(px, pz, 0.2)) continue;
         if (M > 0.5) {
           this.areiasTuft(px, pz, place, rng);
           continue;

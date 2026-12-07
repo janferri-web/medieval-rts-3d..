@@ -1,0 +1,236 @@
+{
+  "arquitetura/pv_casa_torre_a.glb": {
+    "bytes": 4469484,
+    "sha256": "e3b0a6b889b50748cf5458b669529b59f6bf8dd69a6e12fd7e71389f57d36191",
+    "triangulos": 53930,
+    "materiais": 13,
+    "imagens_embutidas": 13,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      5.97,
+      9.783,
+      5.751
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -2.985,
+        0.0,
+        -2.49
+      ],
+      [
+        2.985,
+        9.783,
+        3.261
+      ]
+    ],
+    "marcadores": [
+      "socket_entrada"
+    ]
+  },
+  "arquitetura/pv_portao_principal.glb": {
+    "bytes": 3452408,
+    "sha256": "04a8e1f8cb467b4eb14e9c60da39e9460cbabe6c1d376bd3f7d18108694d38f6",
+    "triangulos": 40700,
+    "materiais": 11,
+    "imagens_embutidas": 11,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      12.6933,
+      9.375,
+      5.3865
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -6.3462,
+        0.0,
+        -2.6933
+      ],
+      [
+        6.3471,
+        9.375,
+        2.6932
+      ]
+    ],
+    "marcadores": [
+      "dobradica_porta_esq",
+      "dobradica_porta_dir",
+      "socket_muralha_esq",
+      "socket_muralha_dir",
+      "socket_passagem_frente",
+      "socket_passagem_interior"
+    ]
+  },
+  "identidade/pv_estandarte.glb": {
+    "bytes": 127484,
+    "sha256": "411c1e90a646c09fea3ce7fe5732a48c27d094320062b5fcdd9b28023726dd0f",
+    "triangulos": 1164,
+    "materiais": 3,
+    "imagens_embutidas": 3,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.975,
+      2.85,
+      0.1615
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.487,
+        0.0,
+        -0.042
+      ],
+      [
+        0.488,
+        2.85,
+        0.1195
+      ]
+    ],
+    "marcadores": []
+  },
+  "navios/pv_navio_mercante.glb": {
+    "bytes": 3464064,
+    "sha256": "996a0e7c6514760f8c363b2eed64d3dcc1c57696d97a7b0288c4441255a09415",
+    "triangulos": 26186,
+    "materiais": 12,
+    "imagens_embutidas": 8,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      8.74,
+      10.7472,
+      17.5446
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -4.37,
+        -1.7942,
+        -8.2969
+      ],
+      [
+        4.37,
+        8.953,
+        9.2477
+      ]
+    ],
+    "marcadores": [
+      "SOCKET_BOARD_STARBOARD",
+      "SOCKET_BOARD_PORT",
+      "SOCKET_BOW",
+      "SOCKET_CARGO_CENTER",
+      "SOCKET_DECK_FORWARD",
+      "SOCKET_STERN",
+      "SOCKET_WATERLINE"
+    ]
+  },
+  "personagens/pv_escudo.glb": {
+    "bytes": 142496,
+    "sha256": "2146b5fbfa8903dfeaf01725fadcdac9e746f53ded2c9571464dadddaf6a9fc5",
+    "triangulos": 2148,
+    "materiais": 4,
+    "imagens_embutidas": 2,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.59,
+      0.704,
+      0.209
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.295,
+        -0.352,
+        -0.111
+      ],
+      [
+        0.295,
+        0.352,
+        0.098
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_espada.glb": {
+    "bytes": 33896,
+    "sha256": "3b9ac594ff0c9bb437a4573a05a04ef2cdb28e18056d095687690cb9ae184995",
+    "triangulos": 696,
+    "materiais": 4,
+    "imagens_embutidas": 0,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      0.152,
+      1.015,
+      0.036
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.076,
+        -0.105,
+        -0.018
+      ],
+      [
+        0.076,
+        0.91,
+        0.018
+      ]
+    ],
+    "marcadores": []
+  },
+  "personagens/pv_espadachim.glb": {
+    "bytes": 2928040,
+    "sha256": "4a0f26b4be14d26f9cd589714fb29ebcf093c7cca1561c008c7ba3e15c5b8397",
+    "triangulos": 11628,
+    "materiais": 5,
+    "imagens_embutidas": 6,
+    "esqueletos": 0,
+    "animacoes": [],
+    "cena_principal": 0,
+    "cenas": [
+      "Scene"
+    ],
+    "envelope_gltf_xyz_m": [
+      1.0085,
+      1.7805,
+      0.3813
+    ],
+    "limites_gltf_xyz_m": [
+      [
+        -0.505,
+        0.0003,
+        -0.1949
+      ],
+      [
+        0.5035,
+        1.7808,
+        0.1864
+      ]
+    ],
+    "marcadores": []
+  }
+}
