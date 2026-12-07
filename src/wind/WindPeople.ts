@@ -9,6 +9,7 @@ import type { Unit } from '../units/Unit';
 import type { CharacterVariant } from '../units/CharacterAssets';
 import type { Field } from '../farm/Field';
 import { FarmerBehavior } from '../farm/Farmer';
+import { buildRoyalPalms } from './WindPalms';
 import { WindOasis } from './WindOasis';
 import { WIND_CAPITAL as C, WIND_DEPOSITS, WIND_PADS, WIND_ROADS } from '../world/WindLayout';
 import { windPlan, FOOTPRINT, WALK_Y, type Placement } from './WindPlan';
@@ -494,6 +495,13 @@ export class WindPeople {
     this.oasis = new WindOasis(this.g);
     this.group.add(this.oasis.group);
     for (const l of this.oasis.layers) this.g.vegetation.layers.push(l);
+    // palmeiras-imperiais da capital (nos canteiros da praça, do pátio e da avenida)
+    {
+      const spots = this.g.wind.placed.filter((p) => p.id === 'proc:canteiro').map((p) => ({ x: p.x, z: p.z, y: p.y }));
+      const palms = buildRoyalPalms(this.g, spots);
+      this.group.add(palms.group);
+      for (const l of palms.layers) this.g.vegetation.layers.push(l);
+    }
     this.farms();
     {
       const st = this.storeOf('agricola.celeiro');
@@ -681,6 +689,9 @@ export class WindPeople {
       else if (p.id === 'casa_torre') spots.push({ p: L(0, 4.2), face: p.yaw + Math.PI, kind: 'home' });
       else if (p.id === 'abrigo' && p.role === 'mercado') spots.push({ p: L(0, 3.4), face: p.yaw + Math.PI, kind: 'market' });
       else if (p.id === 'proc:poco') spots.push({ p: L(0, 2.2), face: p.yaw + Math.PI, kind: 'well' }, { p: L(0, -2.2), face: p.yaw, kind: 'well' });
+      else if (p.id === 'proc:chafariz')
+        // água do chafariz: quatro pontos em volta da bacia, de frente para ela
+        for (const a of [0.4, 2.0, 3.6, 5.2]) spots.push({ p: L(Math.sin(a) * 4.1, Math.cos(a) * 4.1), face: p.yaw + a + Math.PI, kind: 'well' });
     }
     const mk = this.storeOf('capital.mercado');
     spots.push({ p: mk.dropFor('millet').stand.clone(), face: mk.dropFor('millet').facing, kind: 'market' });
@@ -726,6 +737,11 @@ export class WindPeople {
         void wy;
       }
     });
+    // guarda de honra do palácio: dois lanceiros ladeando o arco de entrada, de frente para o pátio
+    {
+      const pal = P.placements.find((p) => p.id === 'palacio');
+      if (pal) for (const lx of [-3.0, 3.0]) this.soldier('spearman', new THREE.Vector3(pal.x + lx, 0, pal.z + 9.2), 'gate', pal.yaw);
+    }
     // sentinelas dos portões (por dentro, um de cada lado da passagem)
     for (const gt of P.gates) {
       const c = Math.cos(gt.yaw), s = Math.sin(gt.yaw);

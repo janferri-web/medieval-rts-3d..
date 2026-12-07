@@ -177,8 +177,25 @@ function capitalInterior(plan: TownPlan) {
   put('abrigo', 34, -864, Math.PI, 'mercado');
   put('abrigo', 42, -864, Math.PI, 'mercado');
   put('oficina_util', 34, -876, 0, 'mercado');
-  // praça central com o poço/cisterna e estandartes
-  put('proc:poco', 61.5, -891, 0, 'poco');
+  // Praça Imperial no cruzamento das ruas: lajes, chafariz com o imperador (a água dos moradores),
+  // palmeiras-imperiais nos cantos do sul (canteiros) e os estandartes nos cantos do norte
+  put('proc:praca', 56.7, -890.5, 0);
+  put('proc:chafariz', 56.7, -890.5, 0, 'poco');
+  put('proc:canteiro', 51.6, -885.2, 0, 'palmeira');
+  put('proc:canteiro', 61.8, -885.2, 0, 'palmeira');
+  // pátio do palácio: lajes, guardiões de mármore ladeando a entrada e palmeiras nas pontas
+  put('proc:patio', 33, -895.1, 0);
+  put('proc:estatua', 27.4, -895.3, 0);
+  put('proc:estatua', 38.6, -895.3, 0);
+  put('proc:canteiro', 23.2, -895.2, 0, 'palmeira');
+  put('proc:canteiro', 42.8, -895.2, 0, 'palmeira');
+  // portão principal: colunas triunfais com o sol dourado e avenida de palmeiras até a praça
+  put('proc:coluna', 51.4, -863.2, 0);
+  put('proc:coluna', 62.0, -863.2, 0);
+  for (const z of [-868.2, -879.6]) {
+    put('proc:canteiro', 51.9, z, 0, 'palmeira');
+    put('proc:canteiro', 61.5, z, 0, 'palmeira');
+  }
   put('estandarte', 51.8, -896.8, 0);
   put('estandarte', 61.6, -896.8, 0);
   put('estandarte', 52.6, -857.9 - 1.6, 0);

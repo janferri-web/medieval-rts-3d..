@@ -178,7 +178,7 @@ export class WindOasis {
         const t = rng.range(0.92, 1.06);
         variants[rng.int(0, 2)].add(m, c.setRGB(t, t, t * 0.98));
         this.palms.push({ x: px, z: pz, ripe: rng.range(0, 60) });
-        g.nav.disc(px, pz, 0.45, 1);
+        g.nav.disc(px, pz, 0.95, 1);
       }
     }
     for (const l of this.layers) l.finalize();
@@ -210,8 +210,11 @@ export class WindOasis {
     const W = 0.42, CW = 0.2, CH = 0.16;
     const quad = (arr: number[], a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => arr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
     const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    // pontilhões no ponto amostrado (passo 0,75 m) mais próximo de s = 10 e 26 m
+    const SPAN = [10, 26].map((b) => Math.round(b / 0.75) * 0.75);
     for (let i = 0; i + 1 < pts.length; i++) {
       const A = pts[i], B = pts[i + 1];
+      if (SPAN.some((b) => Math.abs(i * 0.75 + 0.375 - b) < 1.9)) continue;
       const nA = [-A[3], A[2]], nB = [-B[3], B[2]];
       const hA = w.heightAt(A[0], A[1]), hB = w.heightAt(B[0], B[1]);
       for (const sd of [-1, 1]) {
@@ -252,37 +255,38 @@ export class WindOasis {
     g.nav.disc(cx, cz, 2.0, 1);
     // pontilhões de tábuas (passagens sobre o canal); o resto do canal bloqueia a passagem
     const plank = new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.9 });
-    const bridges = [10, 26];
+    const bridges = SPAN;
     pts.forEach(([x, z], i) => {
       const s = i * 0.75;
-      if (bridges.some((b) => Math.abs(s - b) < 1.1)) return;
-      g.nav.disc(x, z, 0.55, 1);
+      if (bridges.some((b) => Math.abs(s - b) < 1.6)) return;
+      // guias (0,62 m do eixo) + corpo: nenhuma célula a menos de ~1 m do eixo fica livre
+      g.nav.disc(x, z, 1.0, 1);
     });
     for (const b of bridges) {
       const p = pts[Math.round(b / 0.75)];
       const h = w.heightAt(p[0], p[1]);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 1.7), plank);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 3.6), plank);
       deck.position.set(p[0], h + 0.15, p[1]);
       deck.rotation.y = Math.atan2(p[2], p[3]);
       deck.castShadow = deck.receiveShadow = true;
       this.group.add(deck);
       // o tabuleiro é piso: quem atravessa pisa nas tábuas (não as atravessa)
       const nx = -p[3], nz = p[2];
-      g.world.platforms.push({ ax: p[0] - nx * 0.75, az: p[1] - nz * 0.75, bx: p[0] + nx * 0.75, bz: p[1] + nz * 0.75, ha: h + 0.19, hb: h + 0.19, hw: 0.8, owner: 'pv' });
+      g.world.platforms.push({ ax: p[0] - nx * 0.75, az: p[1] - nz * 0.75, bx: p[0] + nx * 0.75, bz: p[1] + nz * 0.75, ha: h + 0.19, hb: h + 0.19, hw: 1.8, owner: 'pv' });
       // rampas de tábuas nas cabeceiras: o pé sobe às tábuas, sem degrau contra a borda
       for (const sd of [-1, 1]) {
         const ex = p[0] + nx * sd * 1.3, ez = p[1] + nz * sd * 1.3;
         const he = w.heightAt(ex, ez);
         const mx = p[0] + nx * sd * 1.02, mz = p[1] + nz * sd * 1.02;
         const rise = h + 0.19 - he;
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, Math.hypot(0.56, rise)), plank);
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, Math.hypot(0.56, rise)), plank);
         ramp.position.set(mx, (he + h + 0.19) / 2 - 0.03, mz);
         ramp.rotation.order = 'YXZ';
         ramp.rotation.y = Math.atan2(nx * sd, nz * sd);
         ramp.rotation.x = Math.atan2(rise, 0.56);
         ramp.castShadow = ramp.receiveShadow = true;
         this.group.add(ramp);
-        g.world.platforms.push({ ax: p[0] + nx * sd * 0.74, az: p[1] + nz * sd * 0.74, bx: ex, bz: ez, ha: h + 0.19, hb: he, hw: 0.8, owner: 'pv' });
+        g.world.platforms.push({ ax: p[0] + nx * sd * 0.74, az: p[1] + nz * sd * 0.74, bx: ex, bz: ez, ha: h + 0.19, hb: he, hw: 1.8, owner: 'pv' });
       }
     }
   }

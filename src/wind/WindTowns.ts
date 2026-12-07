@@ -54,6 +54,8 @@ export class WindTowns {
   readonly gates: GateState[] = [];
   /** colocações com altura resolvida */
   readonly placed: (Placement & { y: number })[] = [];
+  /** estátuas assadas (malha dos guerreiros posada): [perto, longe] por nome */
+  statues = new Map<string, [THREE.BufferGeometry, THREE.BufferGeometry]>();
 
   constructor(
     readonly kit: WindKit,
@@ -66,6 +68,7 @@ export class WindTowns {
   }
 
   build() {
+    this.addBanners();
     const byId = new Map<string, (Placement & { y: number })[]>();
     for (const p of this.plan.placements) {
       const y = p.y ?? this.world.heightAt(p.x, p.z);
@@ -209,15 +212,16 @@ export class WindTowns {
 
   private procLods(id: string) {
     const k: KitId = 'arch';
-    const g = this.procGeo(id);
     const mat = this.kit.shared.get(k)!;
-    return [
-      { parts: [{ geometry: g, material: mat.m, depthMaterial: mat.depth }], maxDistance: 140 },
-    ];
+    const lod = (g: THREE.BufferGeometry, maxDistance: number) => ({ parts: [{ geometry: g, material: mat.m, depthMaterial: mat.depth }], maxDistance });
+    // estátuas: malha detalhada de perto, simplificada de longe (monumentos visíveis de toda a cidade)
+    if (id === 'proc:chafariz' || id === 'proc:estatua') return [lod(this.procGeo(id, 0), 70), lod(this.procGeo(id, 1), 900)];
+    const near = id === 'proc:poco' || id === 'proc:minerio';
+    return [lod(this.procGeo(id), near ? 140 : 900)];
   }
 
   /** Converte uma geometria do three para os atributos do kit (camada, rugosidade, cor). */
-  private dress(g: THREE.BufferGeometry, layer: string, rough: number, color: number, uvScale = 1): THREE.BufferGeometry {
+  private dress(g: THREE.BufferGeometry, layer: string, rough: number, color: number, uvScale = 1, metal = 0): THREE.BufferGeometry {
     const geo = g.index ? g.toNonIndexed() : g;
     const n = geo.getAttribute('position').count;
     const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
@@ -230,7 +234,7 @@ export class WindTowns {
     const c = new THREE.Color(color);
     const aMat = new Uint8Array(n * 4), aCol = new Uint8Array(n * 4);
     for (let i = 0; i < n; i++) {
-      aMat.set([L, Math.round(rough * 255), 0, 0], i * 4);
+      aMat.set([L, Math.round(rough * 255), Math.round(metal * 255), 0], i * 4);
       aCol.set([Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), 0], i * 4);
     }
     const out = new THREE.BufferGeometry();
@@ -242,8 +246,9 @@ export class WindTowns {
     return out;
   }
 
-  private procGeo(id: string): THREE.BufferGeometry {
-    const hit = this.procCache.get(id);
+  private procGeo(id: string, lod = 0): THREE.BufferGeometry {
+    const ck = id + '#' + lod;
+    const hit = this.procCache.get(ck);
     if (hit) return hit;
     const parts: THREE.BufferGeometry[] = [];
     const at = (g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) => {
@@ -269,6 +274,8 @@ export class WindTowns {
         roof.rotateX(sz * 0.55);
         parts.push(this.dress(at(roof, 0, 2.15, sz * 0.4), 't_teal', 0.8, 0xffffff, 1));
       }
+    } else if (id.startsWith('proc:') && this.imperial(id, lod, parts, at)) {
+      // peças imperiais da capital (praça, chafariz, estátuas, colunas, canteiros, estandartes)
     } else if (id === 'proc:minerio') {
       // depósito de minério da mina: estrado de tábuas, caixotes e monte de minério
       parts.push(this.dress(at(new THREE.BoxGeometry(2.6, 0.18, 2.0), 0, 0.09, 0), 't_wood', 0.85, 0xc4aa86, 1));
@@ -288,10 +295,203 @@ export class WindTowns {
     const g = mergeGeometries(parts)!;
     g.computeBoundingBox();
     g.computeBoundingSphere();
-    this.procCache.set(id, g);
+    this.procCache.set(ck, g);
     return g;
   }
+
+  // ------------------------------------------------------------------ capital imperial
+  /**
+   * Peças imperiais (todas com o material do kit): pavimento de lajes com bordas e rosácea de
+   * terracota, chafariz octogonal de duas bacias com o imperador em bronze, pedestais com
+   * guardiões de mármore e placa do brasão, colunas triunfais com o sol dourado, canteiros das
+   * palmeiras-imperiais e estandartes pendentes (bandeira do brasão, haste dourada, rabo de andorinha).
+   */
+  private imperial(id: string, lod: number, parts: THREE.BufferGeometry[], at: (g: THREE.BufferGeometry, x: number, y: number, z: number, ry?: number) => THREE.BufferGeometry): boolean {
+    const GOLD = 0xe0b45e, CREAM = 0xf3ede0, STONE = 0xe8dfcc;
+    const flip = (g: THREE.BufferGeometry) => {
+      const ng = g.index ? g.toNonIndexed() : g;
+      const pos = ng.getAttribute('position') as THREE.BufferAttribute, uv = ng.getAttribute('uv') as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i += 3) {
+        for (const a of [pos, uv]) {
+          const t = [] as number[];
+          for (let j = 0; j < a.itemSize; j++) t.push(a.getComponent(i, j));
+          for (let j = 0; j < a.itemSize; j++) a.setComponent(i, j, a.getComponent(i + 2, j));
+          for (let j = 0; j < a.itemSize; j++) a.setComponent(i + 2, j, t[j]);
+        }
+      }
+      ng.computeVertexNormals();
+      return ng;
+    };
+    const flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
+    /** recorte da bandeira do brasão: u0..u1 × v0..v1 */
+    const crop = (g: THREE.BufferGeometry, u0: number, u1: number, v0: number, v1: number) => {
+      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+      return g;
+    };
+    /** lajes: campo em xadrez diagonal de dois tons, borda de terracota, furo circular opcional */
+    const paving = (w: number, d: number, hole: number) => {
+      const base = flat(new THREE.PlaneGeometry(w, d));
+      parts.push(this.dress(at(base, 0, 0.03, 0), 't_mortar', 0.95, 0xbcae96, w / 3));
+      const b = 0.55;
+      for (const [cx, cz, bw, bd] of [[0, -d / 2 + b / 2, w, b], [0, d / 2 - b / 2, w, b], [-w / 2 + b / 2, 0, b, d - 2 * b], [w / 2 - b / 2, 0, b, d - 2 * b]] as const)
+        parts.push(this.dress(at(new THREE.BoxGeometry(bw - 0.04, 0.06, bd - 0.04), cx, 0.06, cz), 't_stone', 0.9, 0xc8b394, 1));
+      const t = 1.0;
+      const nx = Math.floor((w - 2 * b) / t), nz = Math.floor((d - 2 * b) / t);
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < nz; j++) {
+          const x = -((nx - 1) * t) / 2 + i * t, z = -((nz - 1) * t) / 2 + j * t;
+          if (hole > 0 && Math.hypot(x, z) < hole + 0.5) continue;
+          const dark = (i + j) % 2 === 0;
+          const c = dark ? 0xdfd4c0 : 0xeee6d6;
+          parts.push(this.dress(at(new THREE.BoxGeometry(t - 0.05, 0.06, t - 0.05), x, 0.06, z), 't_stone', 0.85, c, 0.5));
+        }
+      if (hole > 0) {
+        // rosácea de terracota em volta do chafariz, com raios de pedra clara
+        const ring = flat(new THREE.RingGeometry(hole, hole + 1.3, 32, 1));
+        parts.push(this.dress(at(ring, 0, 0.085, 0), 't_stone', 0.9, 0xc8b394, 1));
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const ray = new THREE.BoxGeometry(0.12, 0.02, 1.3);
+          ray.rotateY(a);
+          parts.push(this.dress(at(ray, Math.sin(a) * (hole + 0.65), 0.095, Math.cos(a) * (hole + 0.65)), 't_stone', 0.8, CREAM, 0.3));
+        }
+      }
+    };
+    const statue = (name: string, y: number, layer: string, color: number, rough: number, metal: number) => {
+      const st = this.statues.get(name);
+      if (!st) return;
+      parts.push(this.dress(at(st[Math.min(lod, 1)].clone(), 0, y, 0), layer, rough, color, 2.5, metal));
+    };
+    /** placa com o brasão (frente +Z) */
+    const crest = (w: number, h: number, x: number, y: number, z: number) => {
+      parts.push(this.dress(at(new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.05), x, y, z - 0.01), 'branco', 0.4, GOLD, 1, 0.25));
+      parts.push(this.dress(at(crop(new THREE.PlaneGeometry(w, h), 0.27, 0.73, 0.16, 0.84), x, y, z + 0.02), 'pv_bandeira', 0.7, 0xffffff, 1));
+    };
+    if (id === 'proc:praca') paving(12, 12, 3.3);
+    else if (id === 'proc:patio') paving(23, 4.4, 0);
+    else if (id === 'proc:chafariz') {
+      // degrau octogonal, bacia larga, espelho d'água, coluna com bacia superior dourada e o imperador
+      parts.push(this.dress(at(new THREE.CylinderGeometry(3.4, 3.45, 0.14, 8), 0, 0.07, 0, Math.PI / 8), 't_stone', 0.9, 0xc8b394, 2));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(3.05, 3.1, 0.62, 8, 1, true), 0, 0.45, 0, Math.PI / 8), 't_stone', 0.85, STONE, 2));
+      parts.push(this.dress(at(flip(new THREE.CylinderGeometry(2.7, 2.7, 0.5, 8, 1, true)), 0, 0.51, 0, Math.PI / 8), 't_stone', 0.85, 0xc9bca4, 2));
+      parts.push(this.dress(at(flat(new THREE.RingGeometry(2.68, 3.2, 8, 1, Math.PI / 8)), 0, 0.77, 0), 't_mortar', 0.8, CREAM, 1));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(3.2, 3.2, 0.1, 8, 1, true), 0, 0.72, 0, Math.PI / 8), 't_mortar', 0.8, CREAM, 1));
+      parts.push(this.dress(at(flat(new THREE.CircleGeometry(2.7, 8, Math.PI / 8)), 0, 0.56, 0), 't_shadow', 0.06, 0x4f8c8a, 1, 0.1));
+      // carrancas: quatro bicas douradas na borda (bocas de vento)
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        parts.push(this.dress(at(new THREE.SphereGeometry(0.16, 10, 8), Math.sin(a) * 0.95, 1.55, Math.cos(a) * 0.95), 'branco', 0.35, GOLD, 1, 0.25));
+      }
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.95, 1.05, 0.9, 8), 0, 0.85, 0, Math.PI / 8), 't_mortar', 0.85, CREAM, 1.5));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.5, 0.58, 1.1, 16), 0, 1.85, 0), 't_mortar', 0.8, CREAM, 1.5));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(1.55, 0.5, 0.38, 24, 1, true), 0, 2.55, 0), 't_stone', 0.8, STONE, 1.5));
+      parts.push(this.dress(at(new THREE.TorusGeometry(1.55, 0.07, 6, 32).rotateX(Math.PI / 2), 0, 2.74, 0), 'branco', 0.35, GOLD, 1, 0.25));
+      parts.push(this.dress(at(flat(new THREE.CircleGeometry(1.5, 24)), 0, 2.68, 0), 't_shadow', 0.06, 0x4f8c8a, 1, 0.1));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.55, 0.62, 0.75, 8), 0, 3.05, 0, Math.PI / 8), 't_mortar', 0.85, CREAM, 1));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.72, 0.72, 0.14, 8), 0, 3.49, 0, Math.PI / 8), 't_stone', 0.85, 0xc8b394, 1));
+      statue('imperador', 3.56, 'branco', 0x8c6a40, 0.45, 0.3);
+    } else if (id === 'proc:estatua') {
+      // pedestal: soco, dado com a placa do brasão, cornija; guardião de mármore em cima
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.6, 0.3, 1.6), 0, 0.15, 0), 't_stone', 0.9, 0xcfc2aa, 1));
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.15, 1.5, 1.15), 0, 1.05, 0), 't_mortar', 0.85, CREAM, 1));
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.4, 0.18, 1.4), 0, 1.89, 0), 't_stone', 0.85, 0xc8b394, 1));
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.25, 0.12, 1.25), 0, 0.36, 0), 't_stone', 0.85, 0xc8b394, 1));
+      crest(0.72, 0.5, 0, 1.12, 0.6);
+      statue('guardiao', 1.98, 'branco', 0xe4ddcf, 0.55, 0);
+    } else if (id === 'proc:coluna') {
+      // coluna triunfal: soco, pedestal com o brasão, fuste com anéis dourados, capitel e sol dourado
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.7, 0.4, 1.7), 0, 0.2, 0), 't_stone', 0.9, 0xcfc2aa, 1));
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.25, 1.5, 1.25), 0, 1.15, 0), 't_mortar', 0.85, CREAM, 1));
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.45, 0.16, 1.45), 0, 1.98, 0), 't_stone', 0.85, 0xc8b394, 1));
+      crest(0.8, 0.55, 0, 1.2, 0.635);
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.36, 0.43, 6.2, 20), 0, 5.16, 0), 't_mortar', 0.8, CREAM, 1.5));
+      for (const y of [2.3, 5.2, 8.0]) parts.push(this.dress(at(new THREE.TorusGeometry(0.41, 0.05, 6, 24).rotateX(Math.PI / 2), 0, y, 0), 'branco', 0.35, GOLD, 1, 0.25));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.62, 0.4, 0.4, 20), 0, 8.45, 0), 't_mortar', 0.8, CREAM, 1));
+      parts.push(this.dress(at(new THREE.BoxGeometry(1.05, 0.18, 1.05), 0, 8.74, 0), 't_stone', 0.85, 0xc8b394, 1));
+      // sol do brasão: disco dourado com raios
+      const sun = new THREE.CylinderGeometry(0.6, 0.6, 0.12, 28).rotateX(Math.PI / 2);
+      parts.push(this.dress(at(sun, 0, 9.55, 0), 'branco', 0.3, GOLD, 1, 0.25));
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const ray = new THREE.ConeGeometry(0.09, 0.42, 6);
+        ray.rotateZ(-a);
+        parts.push(this.dress(at(ray, Math.sin(a) * 0.82, 9.55 + Math.cos(a) * 0.82, 0), 'branco', 0.3, GOLD, 1, 0.25));
+      }
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.08, 0.12, 0.7, 8), 0, 9.05, 0), 'branco', 0.35, GOLD, 1, 0.25));
+    } else if (id === 'proc:canteiro') {
+      // canteiro octogonal da palmeira-imperial: guia de pedra, coroamento de terracota, terra escura
+      parts.push(this.dress(at(new THREE.CylinderGeometry(1.25, 1.3, 0.45, 8, 1, true), 0, 0.22, 0, Math.PI / 8), 't_mortar', 0.85, CREAM, 1));
+      parts.push(this.dress(at(flip(new THREE.CylinderGeometry(1.0, 1.0, 0.45, 8, 1, true)), 0, 0.22, 0, Math.PI / 8), 't_mortar', 0.85, 0xe2d8c4, 1));
+      parts.push(this.dress(at(flat(new THREE.RingGeometry(0.98, 1.33, 8, 1, Math.PI / 8)), 0, 0.46, 0), 't_stone', 0.85, 0xc8b394, 1));
+      parts.push(this.dress(at(flat(new THREE.CircleGeometry(1.0, 8, Math.PI / 8)), 0, 0.34, 0), 't_earth_dark', 0.95, 0x8a7258, 1));
+    } else if (id === 'proc:pendao' || id === 'proc:pendao_t') {
+      // estandarte pendente (frente +Z): haste dourada no topo, brasão em cima, campo teal, rabo de andorinha
+      const W = id === 'proc:pendao' ? 1.5 : 1.25, H = id === 'proc:pendao' ? 3.8 : 3.0;
+      const E = W * 1.05;
+      const cloth = (y0: number, y1: number, tail: boolean, u: [number, number, number, number]) => {
+        const cols = 6, rows = 6;
+        const g = new THREE.PlaneGeometry(W, y1 - y0, cols, rows);
+        const pos = g.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          let y = pos.getY(i) + (y0 + y1) / 2;
+          if (tail && y < y0 + 1e-3) y = y0 + 0.5 * (1 - Math.abs((2 * x) / W));
+          pos.setXYZ(i, x, y, 0.045 * Math.sin((x / W) * Math.PI * 3) + 0.06);
+        }
+        crop(g, u[0], u[1], u[2], u[3]);
+        g.computeVertexNormals();
+        return g;
+      };
+      parts.push(this.dress(cloth(H - E * 0.86, H - 0.08, false, [0.24, 0.76, 0.1, 0.9]), 'pv_bandeira', 0.8, 0xffffff, 1));
+      parts.push(this.dress(cloth(0, H - E * 0.86, true, [0.06, 0.1, 0.4, 0.45]), 'pv_bandeira', 0.8, 0xffffff, 1));
+      // franja dourada nas bordas
+      for (const sx of [-1, 1]) parts.push(this.dress(at(new THREE.BoxGeometry(0.05, H - 0.1, 0.03), (sx * (W - 0.05)) / 2, H / 2 + 0.05, 0.1), 'branco', 0.35, GOLD, 1, 0.25));
+      parts.push(this.dress(at(new THREE.CylinderGeometry(0.035, 0.035, W + 0.35, 8).rotateZ(Math.PI / 2), 0, H, 0.1), 'branco', 0.3, GOLD, 1, 0.25));
+      for (const sx of [-1, 1]) parts.push(this.dress(at(new THREE.SphereGeometry(0.07, 8, 6), (sx * (W + 0.35)) / 2, H, 0.1), 'branco', 0.3, GOLD, 1, 0.25));
+    } else return false;
+    return true;
+  }
+
+  /**
+   * Estandartes pendentes da capital: dois na fachada do palácio (ladeando o arco) e um em cada
+   * torre do portão principal (por fora e por dentro), encostados à face medida na própria malha.
+   */
+  private addBanners() {
+    const face = (id: string, lx: number, y0: number, y1: number, side: 1 | -1) => {
+      const geo = this.kit.get(id).parts.find((p) => p.pivot === null)!.lods[0];
+      const pos = geo.getAttribute('position') as THREE.BufferAttribute;
+      let best = side > 0 ? -1e9 : 1e9;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        if (Math.abs(x - lx) > 0.35 || y < y0 || y > y1) continue;
+        best = side > 0 ? Math.max(best, z) : Math.min(best, z);
+      }
+      return Math.abs(best) < 1e8 ? best : null;
+    };
+    const add: Placement[] = [];
+    for (const p of this.plan.placements) {
+      if (p.town !== 'capital') continue;
+      const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+      const base = p.y ?? this.world.heightAt(p.x, p.z);
+      const put = (id: string, lx: number, lz: number, y: number, yaw: number) => add.push({ id, x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, yaw: p.yaw + yaw, y: base + y, town: 'capital' });
+      if (p.id === 'palacio') {
+        for (const lx of [-4.1, 4.1]) {
+          const z = face('palacio', lx, 1.8, 5.2, 1);
+          if (z !== null) put('proc:pendao', lx, z + 0.02, 1.35, 0);
+        }
+      } else if (p.id === 'portao') {
+        for (const lx of [-4.15, 4.15]) {
+          const zf = face('portao', lx, 3, 6, 1), zb = face('portao', lx, 3, 6, -1);
+          if (zf !== null) put('proc:pendao_t', lx, zf + 0.1, 3.0, 0);
+          if (zb !== null) put('proc:pendao_t', lx, zb - 0.1, 3.0, Math.PI);
+        }
+      }
+    }
+    this.plan.placements.push(...add);
+  }
 }
+
 
 /**
  * Pontos (x, z) da superfície de `geo` (transformada por `m`) entre 0,12 e 1,95 m acima do chão

@@ -56,6 +56,7 @@ import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
 import { WindKit } from '../wind/WindKit';
 import { WindTowns } from '../wind/WindTowns';
+import { STATUES, bakeStatue } from '../wind/WindStatues';
 import { WindPeople } from '../wind/WindPeople';
 import { HeroSystem } from '../heroes/HeroSystem';
 import { Adventure } from '../arven/Adventure';
@@ -225,6 +226,8 @@ export class Game {
     {
       const kit = await WindKit.load(q.anisotropy);
       this.wind = new WindTowns(kit, this.world, this.grid, this.nav);
+      // estátuas da capital: malhas dos guerreiros posadas e assadas (perto: LOD1; longe: LOD2)
+      for (const [name, spec] of Object.entries(STATUES)) this.wind.statues.set(name, [bakeStatue(this.units, spec, 1, 1.12), bakeStatue(this.units, spec, 2, 1.12)]);
       this.wind.build();
       for (const l of this.wind.layers) this.vegetation.layers.push(l);
       scene.add(this.wind.group);
