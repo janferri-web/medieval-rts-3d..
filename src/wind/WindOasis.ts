@@ -305,6 +305,7 @@ class DateHarvestRole {
   private wait = 3;
   private load = 0;
   private carrying = 0;
+  private looping: { clip: string; ev: string; n: number; max: number; then: () => void } | null = null;
   private rng = new RNG(515);
   constructor(
     private w: Worker,
@@ -346,15 +347,16 @@ class DateHarvestRole {
     }
     const ok = w.moveTo(tx, tz, () =>
       w.faceTo(Math.atan2(p.x - w.pos.x, p.z - w.pos.z), () =>
-        w.playAction('tend', () =>
-          w.playAction('gather', () => {
+        // 'tend' e 'gather' são laços: avança pela contagem dos eventos do clipe
+        this.loop('tend', 'pull', 2, () =>
+          this.loop('gather', 'drop', 2, () => {
             w.action = null;
             this.load += 4;
             p.ripe = this.rng.range(240, 420);
             this.busy = false;
             this.wait = 0.5;
-          }, 0.25),
-        0.3),
+          }),
+        ),
       ),
     { clip: 'walk', speed: BALANCE.walkSpeed });
     if (!ok) {
@@ -362,6 +364,11 @@ class DateHarvestRole {
       this.busy = false;
       this.wait = 3;
     }
+  }
+  /** toca um clipe em laço até `max` eventos `ev` e segue */
+  private loop(clip: string, ev: string, max: number, then: () => void) {
+    this.looping = { clip, ev, n: 0, max, then };
+    this.w.playAction(clip, undefined, 0.3);
   }
   private deliver() {
     const w = this.w;
@@ -387,6 +394,12 @@ class DateHarvestRole {
     if (this.wait <= 0) this.next();
   }
   onEvent(name: string, clip: string) {
+    const L = this.looping;
+    if (L && clip === L.clip && name === L.ev && ++L.n >= L.max) {
+      this.looping = null;
+      L.then();
+      return;
+    }
     if (clip === 'deposit' && name === 'release' && this.carrying > 0) {
       this.store.addStock('dates', this.carrying);
       this.load -= this.carrying;
