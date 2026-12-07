@@ -39,6 +39,8 @@ interface SaveData {
   /** heróis liberados (Kael) */
   heroes?: ReturnType<Game['heroes']['serialize']>;
   forestWolves?: ReturnType<Game['forestWolves']['serialize']>;
+  /** País do Vento: estoques, caixa e consumo (a população é recriada) */
+  wind?: ReturnType<NonNullable<Game['windPeople']>['serialize']>;
   /** papel da partida e aventura de Arven (ausente nos jogos antigos = Rei) */
   adventure?: ReturnType<Game['adventure']['serialize']>;
 }
@@ -126,6 +128,7 @@ export class SaveSystem {
       storm: g.storm.serialize(),
       heroes: g.heroes.serialize(),
       forestWolves: g.forestWolves.serialize(),
+      wind: g.windPeople?.serialize(),
       adventure: g.adventure.serialize(),
     };
     try {
@@ -242,8 +245,9 @@ export class SaveSystem {
     // tropas
     if (d.storm) g.storm.load(d.storm);
     if (d.heroes?.list.length) g.heroes.load(d.heroes);
-    if (d.forestWolves) g.forestWolves.load(d.forestWolves);
     else if (g.storm.f.rewarded) g.heroes.unlock();
+    if (d.forestWolves) g.forestWolves.load(d.forestWolves);
+    if (d.wind) g.windPeople?.load(d.wind);
     d.soldiers.forEach((s, i) => {
       const u = s.storm?.blade === 2 ? g.storm.spawnBarbarianRecruit(s.x, s.z, i) : (g.units.spawnSoldier(s.kind, s.x, s.z, s.name) as Soldier);
       u.hp = s.hp;
