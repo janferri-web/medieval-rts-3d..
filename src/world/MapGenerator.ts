@@ -742,6 +742,9 @@ export function generateWorld(): WorldMap {
         bcW = M * Math.max(beach, under * (1 - rap * 0.7), streamK, (1 - smoothstep(0, 2.6 + na * 1.2, bank)) * 0.7 * (1 - wetA * 0.5)) * (1 - sdW * 0.8);
         // terra úmida escura da vereda (com manchas de brejo verde)
         ptW = M * wetA * smoothstep(-0.35, 0.25, na2 + wetA * 0.4) * (1 - bcW) * 0.72;
+        // areia molhada na linha d'água do rio (faixa irregular, mais larga na praia de pouco declive)
+        const wetBank = (1 - under) * (1 - smoothstep(0.1, 0.9 + na * 0.6 + beach * 1.8, bank)) * smoothstep(-0.8, -0.1, bank);
+        ptW = Math.max(ptW, M * wetBank * 0.4 * (1 - sdW));
         bofW = Math.max(bofW, M * wetA * (1 - bcW) * 0.42);
         // areia alaranjada: dunas e manchas de areia solta no campo seco
         const campo = 1 - Math.min(1, sdW + bcW + ptW + wetA * 0.6);

@@ -222,22 +222,39 @@ export function createGroundCoverMaterials(tex: GameTextures, q: QualitySettings
 }
 
 /** Rochas: projeção triplanar da camada de granito, musgo no topo e umidade junto à água. */
+/** Nível d'água local numa textura R8 (12 m + v·20 m; 0 = sem água) cobrindo `min`..`min + size`. */
+export interface WetLevel {
+  tex: THREE.Texture;
+  min: THREE.Vector2;
+  size: THREE.Vector2;
+}
+
 export function createRockMaterial(
   tex: GameTextures,
   moss: number,
   ore?: 'gold' | 'iron' | 'aeralite',
   /** outra camada de terreno (ex.: quartzito da Chapada = terceira array, camada 2) */
   arr?: { albedo: THREE.Texture; normal: THREE.Texture; layer: number; scale?: number },
+  /** rio/córregos: faixa molhada e película de algas pelo nível d'água local */
+  wetLevel?: WetLevel,
 ): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, vertexColors: true });
+  if (wetLevel) {
+    const base = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = () => base.call(mat) + '-wetlvl';
+  }
   const L = (arr?.layer ?? 2).toFixed(1);
   const uniforms = {
     uAlbedoArr: { value: arr?.albedo ?? tex.terrainAlbedo },
     uNormalArr: { value: arr?.normal ?? tex.terrainNormal },
     uMoss: { value: moss },
+    uWetTex: { value: wetLevel?.tex ?? null },
+    uWetMin: { value: wetLevel?.min ?? new THREE.Vector2() },
+    uWetSize: { value: wetLevel?.size ?? new THREE.Vector2(1, 1) },
   };
   patchMaterial(mat, { stream: true }, (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    if (wetLevel) shader.defines = { ...(shader.defines ?? {}), ROCK_WETLEVEL: '' };
     shader.vertexShader = replaceChunk(
       shader.vertexShader,
       '#include <project_vertex>',
@@ -257,6 +274,7 @@ precision highp sampler2DArray;
 uniform sampler2DArray uAlbedoArr;
 uniform sampler2DArray uNormalArr;
 uniform float uMoss;
+uniform sampler2D uWetTex; uniform vec2 uWetMin; uniform vec2 uWetSize;
 varying vec3 vRockN;
 vec3 rN; float rRough; float rMetal = 0.0;`,
     );
@@ -288,6 +306,22 @@ vec3 rN; float rRough; float rMetal = 0.0;`,
   float wet = 1.0 - smoothstep(0.0, 0.5, wp.y);
   alb *= mix(1.0, 0.55, wet);
   rRough = mix(rRough, 0.25, wet);
+#ifdef ROCK_WETLEVEL
+  {
+    // rio: pedra escura e brilhante junto à linha d'água (faixa irregular que a marola molha),
+    // película de algas na parte submersa
+    float wv = texture2D(uWetTex, (wp.xz - uWetMin) / uWetSize).r;
+    float lvl = wv > 0.003 ? 12.0 + wv * 20.0 : -1e4;
+    float hw = wp.y - lvl;
+    float band = 0.12 + 0.3 * texture2D(uNoise, wp.xz * 0.9 + wp.y * 0.3).g;
+    float wetK = 1.0 - smoothstep(0.0, band, hw);
+    float sub = 1.0 - smoothstep(-0.06, 0.0, hw);
+    alb *= mix(1.0, 0.58, wetK);
+    rRough = mix(rRough, 0.16, wetK * (1.0 - sub * 0.5));
+    vec3 algae = alb * vec3(0.62, 0.74, 0.46) + vec3(0.012, 0.022, 0.004);
+    alb = mix(alb, algae, sub * smoothstep(0.2, 0.75, texture2D(uNoise, wp.xz * 2.3).b + 0.25));
+  }
+#endif
   ${ore === 'gold' ? `
   // veios de quartzo com ouro: faixas finas e irregulares, pontuais
   {

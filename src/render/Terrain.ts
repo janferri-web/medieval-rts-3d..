@@ -63,8 +63,33 @@ export class TerrainSystem {
     // B = nível d'água local, A = espaçamento das fileiras
     this.fieldData = new Uint16Array(SX * SZ * 4);
     const half = THREE.DataUtils.toHalfFloat;
+    // Areias: o nível d'água continua algumas células além da margem (só para o desenho). Sem isso a
+    // interpolação entre o nível do rio e 0 na célula da margem desenha a linha molhada em degraus
+    // da grade de 1 m (dentes ao longo do barranco).
+    const WL = world.waterLevel.data, AR = world.areias.data;
+    const wlDraw = (i: number) => {
+      const wl = WL[i];
+      if (wl > -100 || AR[i] < 0.02) return wl;
+      const ix = i % SX, iz = (i - ix) / SX;
+      let best = 1e9, v = wl;
+      for (let dz = -4; dz <= 4; dz++) {
+        const z = iz + dz;
+        if (z < 0 || z >= SZ) continue;
+        for (let dx = -4; dx <= 4; dx++) {
+          const x = ix + dx;
+          if (x < 0 || x >= SX) continue;
+          const o = WL[z * SX + x];
+          const d = dx * dx + dz * dz;
+          if (o > -100 && d < best) {
+            best = d;
+            v = o;
+          }
+        }
+      }
+      return v;
+    };
     for (let i = 0; i < SX * SZ; i++) {
-      const wl = world.waterLevel.data[i];
+      const wl = wlDraw(i);
       this.fieldData[i * 4 + 2] = half(wl > -100 ? wl : 0);
       // A = influência andina (gradiente contínuo de cor grama → puna); negativo = Chapada (cerrado)
       // Areias do Norte contam como Chapada (mesmo sol do cerrado, caminhos de terra arenosa)

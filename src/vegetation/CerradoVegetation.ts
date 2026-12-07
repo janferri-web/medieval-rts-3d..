@@ -12,6 +12,7 @@ import { createGroundCoverMaterials, createRockMaterial, patchMaterial } from '.
 import { rockGeometry } from './PlantGeometry';
 import { tussock } from './AndesVegetation';
 import { makeAreiasZones } from '../world/AreiasZones';
+import { buildRiverBanks } from './RiverBanks';
 import { CCELL, buriti, canelaDeEma, cerradoBush, cerradoRect, cerradoTuft, twistedTree, type CerradoSpecies, type CerradoTreeGeometry, type TwistedKind } from './CerradoModels';
 
 /**
@@ -349,6 +350,9 @@ export function buildCerradoVegetation(
       }
     }
   }
+
+  // ---------- margens do rio das Areias: seixos, cascalho e blocos (sorteios próprios) ----------
+  buildRiverBanks(w, grid, tex, q, out, blockers);
 
   // ---------- cobertura rasteira (gerada por chunk) ----------
   const cover = new CerradoCover(w, grid, tex, q);

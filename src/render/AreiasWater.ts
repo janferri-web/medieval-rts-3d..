@@ -6,6 +6,7 @@ import { MAP } from '../world/MapConfig';
 import { Polyline, makeAreiasHeight, type RiverQ, type StreamQ } from '../world/Areias';
 import { smoothstep } from '../utils/math';
 import { Water } from './Water';
+import { riverStones } from '../vegetation/RiverBanks';
 
 /**
  * Águas das Areias do Norte, com o mesmo material dos lagos (`Water`), numa única malha:
@@ -100,6 +101,42 @@ export function createAreiasWaters(world: WorldMap, tex: GameTextures, q: Qualit
     }
     return lv;
   };
-  const riverW = new Water(world, tex, q, { name: 'water.rio', geometry: geo, levelAt, box, clear: true });
+  // espuma das pedras que afloram (ou quase): colarinho + esteira rio abaixo pela corrente local
+  const stones = riverStones(world).filter((s) => s.r >= 0.18 && s.y + s.sy * 0.95 > s.lvl - 0.14 && s.y - s.sy * 0.4 < s.lvl);
+  const cell = new Map<number, typeof stones>();
+  const ck = (ix: number, iz: number) => ix * 92821 + iz;
+  for (const s of stones) {
+    const ix = Math.floor(s.x / 4), iz = Math.floor(s.z / 4);
+    const c = cell.get(ck(ix, iz));
+    if (c) c.push(s);
+    else cell.set(ck(ix, iz), [s]);
+  }
+  const foam = (x: number, z: number) => {
+    const ix = Math.floor(x / 4), iz = Math.floor(z / 4);
+    let f = 0;
+    for (let a = -2; a <= 2; a++)
+      for (let b = -2; b <= 2; b++) {
+        const c = cell.get(ck(ix + a, iz + b));
+        if (!c) continue;
+        for (const s of c) {
+          const dx = x - s.x, dz = z - s.z;
+          const R = Math.max(s.sx, s.sz);
+          const dist = Math.hypot(dx, dz) - R * 0.98;
+          if (dist > 7) continue;
+          const em = smoothstep(-0.14, 0.06, s.y + s.sy * 0.95 - s.lvl);
+          const sp = 0.45 + 0.55 * Math.min(1, s.spd / 1.3);
+          const ring = dist < 0 ? 0.7 : Math.exp(-dist / (0.22 + 0.1 * sp));
+          const along = dx * s.fx + dz * s.fz, lat = Math.abs(-dx * s.fz + dz * s.fx);
+          let wake = 0;
+          if (along > 0) {
+            const wd = R * 0.75 + along * 0.2;
+            wake = Math.exp(-along / (1.0 + s.spd * 1.8)) * Math.exp(-(lat * lat) / (wd * wd)) * 0.8;
+          }
+          f = Math.max(f, Math.max(ring, wake) * em * sp);
+        }
+      }
+    return f;
+  };
+  const riverW = new Water(world, tex, q, { name: 'water.rio', geometry: geo, levelAt, box, clear: true, foam });
   return [riverW.mesh];
 }
