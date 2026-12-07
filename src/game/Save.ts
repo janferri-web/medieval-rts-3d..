@@ -111,7 +111,7 @@ export class SaveSystem {
           }
           return { ...base, role: 'idle' };
         }),
-      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom' && !quest(u) && !(u as unknown as { isChampion?: boolean }).isChampion).map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp, storm: g.storm.soldierExtra(u as Soldier) })),
+      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom' && !quest(u) && !(u as unknown as { isChampion?: boolean }).isChampion).map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp })),
       riders: kc.recruit.cavalry.riders.filter((r) => !r.dead).map((r) => ({ kind: r.mkind, name: r.name, x: r.pos.x, z: r.pos.z, hp: r.hp })),
       packHorses: kc.recruit.cavalry.packHorses.length,
       queues: (['barracks', 'stable'] as const).flatMap((at) => kc.recruit.queues[at].filter((q) => !q.dismiss).map((q) => ({ at, kind: q.spec.kind, paid: q.paid }))),
@@ -245,16 +245,15 @@ export class SaveSystem {
     // tropas
     if (d.storm) g.storm.load(d.storm);
     if (d.heroes?.list.length) g.heroes.load(d.heroes);
-    else if (g.storm.f.rewarded) g.heroes.unlock();
     if (d.forestWolves) g.forestWolves.load(d.forestWolves);
     if (d.wind) g.windPeople?.load(d.wind);
-    d.soldiers.forEach((s, i) => {
-      const u = s.storm?.blade === 2 ? g.storm.spawnBarbarianRecruit(s.x, s.z, i) : (g.units.spawnSoldier(s.kind, s.x, s.z, s.name) as Soldier);
+    d.soldiers.forEach((s) => {
+      // guerreiros bárbaros de salvamentos antigos (tribo removida) voltam como espadachins comuns
+      const u = g.units.spawnSoldier(s.kind, s.x, s.z, s.name.replace(' (bárbaro)', '')) as Soldier;
       u.hp = s.hp;
       u.combat = g.combat;
       u.ai = true;
       u.hold = u.pos.clone();
-      if (s.storm) g.storm.applySoldierExtra(u, s.storm);
     });
     for (const s of d.riders) {
       const r = kc.recruit.cavalry.spawn(s.kind, new THREE.Vector3(s.x, 0, s.z), new THREE.Vector3(s.x, 0, s.z), s.name);

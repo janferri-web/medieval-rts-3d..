@@ -2,9 +2,8 @@ import { BALANCE } from '../config/balance';
 import type { Economy, Cost } from './Economy';
 import type { Market } from './Market';
 import type { IconName } from '../ui/Icons';
-import { STORM } from '../storm/StormConfig';
 
-export type ResearchId = 'agronomy' | 'mining' | 'logistics' | 'economics' | 'husbandry' | 'breeding' | 'grazing' | 'sanitary' | 'shearing' | 'administration' | 'stormSecret' | 'windMetallurgy' | 'stormScroll';
+export type ResearchId = 'agronomy' | 'mining' | 'logistics' | 'economics' | 'husbandry' | 'breeding' | 'grazing' | 'sanitary' | 'shearing' | 'administration';
 export type UpgradeId = 'swords' | 'armor' | 'arrows' | 'tools' | 'artillery';
 
 export interface ResearchSpec {
@@ -33,9 +32,6 @@ export const RESEARCH: Record<ResearchId, ResearchSpec> = {
   shearing: { id: 'shearing', name: 'Técnicas de tosquia', benefit: '+25% lã', cost: { coins: 120 }, time: 22, icon: 'shears', desc: 'Tesouras bem afiadas e o velo tirado inteiro, sem cortes. Cada tosquia rende mais lã para vender e vestir o povo.' },
   administration: { id: 'administration', name: 'Administração', benefit: '+10 satisfação', cost: { coins: 200 }, time: 35, icon: 'crown', desc: 'Escrivães, um conselho da aldeia e justiça previsível. O povo confia no governo e fica mais satisfeito, o que atrai imigrantes.' },
   // Arco 1 — Os Senhores da Tempestade (aparecem conforme a história avança)
-  stormSecret: { id: 'stormSecret', name: 'O Segredo da Tempestade', benefit: 'Revela a fraqueza do raio', cost: STORM.research.secret.cost, time: STORM.research.secret.time, icon: 'bolt', arc: true, desc: 'Aldren e os mestres estudam os manuscritos antigos guardados na Universidade em busca da origem da energia que corre nas espadas dos bárbaros.' },
-  windMetallurgy: { id: 'windMetallurgy', name: 'Metalurgia dos Ventos', benefit: 'Equipamentos de Aeralita no Ferreiro', cost: STORM.research.metallurgy.cost, time: STORM.research.metallurgy.time, icon: 'aeralite', arc: true, desc: 'Fundir a Aeralita ao aço: espadas, escudos e armaduras que dispersam a energia do raio. Requer 20 amostras do mineral trazidas ao Salão.' },
-  stormScroll: { id: 'stormScroll', name: 'Pergaminho do Raio', benefit: '+25% de recuperação da energia de Kael', cost: STORM.research.scroll.cost, time: STORM.research.scroll.time, icon: 'stormScroll', arc: true, desc: 'Estudar o Pergaminho do Raio e o Coração da Tempestade, presentes de Tharok. Os escribas decifram as técnicas de respiração dos mestres da tempestade, e Kael recupera a energia elemental mais depressa.' },
 };
 /** Melhorias do Ferreiro. */
 export const UPGRADES: Record<UpgradeId, ResearchSpec> = {

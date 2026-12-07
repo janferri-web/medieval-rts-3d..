@@ -1,6 +1,6 @@
 import type { WorldMap } from '../world/WorldMap';
 import { TerrainType } from '../world/WorldMap';
-import { AREIAS, CHAPADA, MAP, TRIBE, VILLAGE, WHALE } from '../world/MapConfig';
+import { AREIAS, CHAPADA, MAP, VILLAGE, WHALE } from '../world/MapConfig';
 import { makeAreiasZones } from '../world/AreiasZones';
 import { pushBack, dropBack } from './BackStack';
 
@@ -454,7 +454,6 @@ export class Minimap {
     const labels: [string, number, number, number?][] = [
       ['Aldeia', VILLAGE.x, VILLAGE.z - 30],
       ['Lago', 40, -150],
-      ['Tharok', TRIBE.x, TRIBE.z + 52],
       ['Andes', -520, 40],
       ['Chapada', CHAPADA.landing.x - 60, CHAPADA.landing.z - 70],
       ['Morro da Baleia', (WHALE.ax + WHALE.bx) / 2, (WHALE.az + WHALE.bz) / 2 + 40],

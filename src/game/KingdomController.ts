@@ -3,6 +3,7 @@ import type { Game } from '../core/Game';
 import { Economy, RESOURCE_TYPES, ResourceType, RES_NAMES, FOOD_RESOURCES, TRADE_TYPES, Cost } from './Economy';
 import { Market } from './Market';
 import { Kingdom, RESEARCH, UPGRADES } from './Kingdom';
+import { TRIBE } from '../world/MapConfig';
 import { BuildingSystem } from '../buildings/BuildingSystem';
 import { Building } from '../buildings/Building';
 import { studyArt } from '../ui/StudyArt';
@@ -236,7 +237,6 @@ export class KingdomController {
       }
       if (list.length) this.recruit.orderMove(list, new THREE.Vector3(yard.x, 0, yard.z + 22));
     }
-    g.storm.testPanel();
   }
 
   /**
@@ -313,7 +313,7 @@ export class KingdomController {
       if (t && !trees.includes(t)) trees.push(t);
     }
     for (const t of trees) this.designateWood(t);
-    for (const d of g.deposits.deposits) if (d.kind !== 'aeralite' && d.owner !== 'tribe') for (let k = 0; k < 2; k++) this.designateDeposit(d);
+    for (const d of g.deposits.deposits) if (d.kind !== 'aeralite' && Math.hypot(d.center.x - TRIBE.x, d.center.z - TRIBE.z) > TRIBE.territory) for (let k = 0; k < 2; k++) this.designateDeposit(d);
     if (g.herds[0]) {
       // rebanho de demonstração: nível máximo, pastagem melhorada e vários pastores
       const h = g.herds[0];
@@ -996,7 +996,6 @@ export class KingdomController {
         break;
       case 'blacksmith':
         tabs.push({ id: 'f', label: 'Melhorias', icon: 'anvil', render: (body) => this.renderStudies(body, 'upgrade') });
-        if (this.g.storm?.f.metallurgyDone) tabs.push({ id: 'wind', label: 'Ventos', icon: 'windSword', render: (body) => this.g.storm.renderWindForge(body, b) });
         break;
       case 'barracks':
         tabs.push({ id: 'r', label: 'Infantaria', icon: 'sword', render: (body) => this.recruit.renderRecruit(body, 'barracks') });
@@ -1232,7 +1231,6 @@ export class KingdomController {
     const cur = kind === 'research' ? k.study : k.forge;
     const wrap = el('div', 'slist');
     for (const [id, s] of Object.entries(list)) {
-      if ((s as { arc?: boolean }).arc && !this.g.storm?.unlocked(id)) continue;
       const done = k.done.has(id);
       const running = cur?.id === id;
       const c = el('div', `scard${done ? ' sdone' : ''}${running ? ' srun' : ''}`, `<div class="sart">${studyArt(id)}${done ? `<div class="done">${icon('check')}</div>` : ''}</div>

@@ -1,6 +1,6 @@
 import type { FactionId } from './Targets';
 
-/** Relação do reino com a tribo de Tharok (arco 1). */
+/** Relação do reino com a tribo de Tharok (arco 1, removido: fica sempre neutra). */
 export type TribeStance = 'neutral' | 'war' | 'allied';
 
 /**

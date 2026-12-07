@@ -22,7 +22,7 @@ export type CharacterVariant =
   | 'branor' | 'leal_a' | 'leal_b';
 /** variantes vindas de malhas externas (scripts/characters/importMesh.ts) */
 export const IMPORTED = new Set<CharacterVariant>(['kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro', 'branor', 'leal_a', 'leal_b']);
-export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'archer', 'barb_worker_m', 'barb_worker_f', 'tharok', 'kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro'];
+export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'archer', 'kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro'];
 
 /** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
 export interface Tints {

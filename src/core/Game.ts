@@ -293,10 +293,6 @@ export class Game {
     this.input.onTap = (ndc) => this.handleTap(ndc);
     this.input.circle = this.kc.army;
     this.heroes = new HeroSystem(this);
-    this.storm.onKael = () => {
-      if (!this.adventure?.warrior) this.heroes.unlock();
-    };
-    if (this.storm.f.rewarded && !this.heroes.kael) this.heroes.unlock();
     if (this.kc.sandbox) {
       this.heroes.testPanel();
       this.heroes.startArena();

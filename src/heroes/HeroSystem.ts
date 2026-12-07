@@ -103,12 +103,12 @@ export class HeroSystem {
   get kael() {
     return this.champions.find((c) => c.def.id === 'kael') ?? null;
   }
-  /** Kael passa a servir ao reino: sai da aldeia de Tharok e caminha até o Salão Real */
+  /** Kael passa a servir ao reino (hoje só na arena do `?teste`): surge junto ao Salão Real ou ao Porto */
   unlock(id = 'kael', at?: THREE.Vector3) {
     if (this.champions.some((c) => c.def.id === id)) return this.champions.find((c) => c.def.id === id)!;
     const def = Champions.get(id);
     const g = this.g;
-    const door = at ?? g.storm.tribe.village.hall.points.door;
+    const door = at ?? g.kc.store.gate;
     const c = this.spawn(def, door.x, door.z);
     c.command({ kind: 'home' });
     this.current = c;
@@ -486,10 +486,9 @@ export class HeroSystem {
   }
 
   // ================================================================== arena de testes (modo ?teste)
-  /** libera Kael pelo atalho do arco (rendição + recompensas) e o traz para perto da câmera */
+  /** libera Kael (testes) e o traz para perto da câmera */
   testUnlock() {
     const g = this.g;
-    if (!g.storm.f.rewarded) g.storm.skip('scroll');
     const c = this.kael ?? this.unlock();
     const t = g.rts.target;
     const f = g.nav.nearestFree(t.x, t.z, 20);
@@ -558,7 +557,6 @@ export class HeroSystem {
   startArena() {
     const g = this.g;
     const c = this.testUnlock();
-    g.storm.tribe.rearm();
     const site = this.findArenaSite();
     // de frente para o norte da arena (os inimigos chegam por ali)
     const yaw = Math.PI;
@@ -654,10 +652,6 @@ export class HeroSystem {
     btn('Arena: 8 mistos', () => this.spawnArena('mixed'));
     btn('Arena: 22 (exército)', () => this.spawnArena('army'));
     btn('Limpar arena', () => this.clearArena());
-    btn('Repor guerreiros da tribo', () => {
-      this.g.storm.tribe.rearm();
-      this.g.kc.toasts.say('Tribo: guerreiros repostos (reforços prontos)', 'tribe');
-    });
     btn('Energia cheia', () => {
       const c = this.kael;
       if (!c) return;

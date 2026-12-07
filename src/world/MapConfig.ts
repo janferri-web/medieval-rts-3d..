@@ -67,6 +67,8 @@ export const BUILDING_PADS: { x0: number; x1: number; z0: number; z1: number; fa
 ];
 
 /**
+ * Clareira da antiga aldeia de Tharok (tribo removida a pedido do usuário). A clareira, as trilhas
+ * e os patamares ficam: a máscara `tribe` decide sorteios da floresta aprovada e não pode mudar.
  * Arco 1 — Os Senhores da Tempestade: aldeia bárbara de Tharok numa clareira da floresta do
  * sudoeste (longe do castelo, ligada ao ramal do campo sudoeste por uma estrada de terra).
  * `r` = raio da clareira; `territory` = raio do território que os guerreiros defendem.
@@ -103,10 +105,10 @@ export const DEPOSITS: { kind: DepositKind; x: number; z: number; seed: number; 
   { kind: 'iron', x: -12, z: -44, seed: 22 },
   { kind: 'clay', x: 22, z: -27, seed: 31 },
   { kind: 'clay', x: 68, z: -14, seed: 32 },
-  // minas da tribo de Tharok (defendidas pelos guerreiros)
-  { kind: 'gold', x: TRIBE.x + 36, z: TRIBE.z + 6, seed: 41, owner: 'tribe' },
-  { kind: 'iron', x: TRIBE.x - 34, z: TRIBE.z + 26, seed: 42, owner: 'tribe' },
-  { kind: 'clay', x: TRIBE.x + 14, z: TRIBE.z - 34, seed: 43, owner: 'tribe' },
+  // jazidas da antiga clareira de Tharok (a tribo foi removida: minas livres do reino)
+  { kind: 'gold', x: TRIBE.x + 36, z: TRIBE.z + 6, seed: 41 },
+  { kind: 'iron', x: TRIBE.x - 34, z: TRIBE.z + 26, seed: 42 },
+  { kind: 'clay', x: TRIBE.x + 14, z: TRIBE.z - 34, seed: 43 },
   { kind: 'aeralite', x: AERALITE_SITE.x, z: AERALITE_SITE.z, seed: 51 },
 ];
 
