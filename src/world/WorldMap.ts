@@ -178,6 +178,11 @@ export class WorldMap {
    * tabuleiro variando linearmente de uma cabeceira à outra. Contam como chão para quem anda.
    */
   readonly platforms: Platform[] = [];
+  /**
+   * Cascos de navios (registrado pelo `NavalWorld`): verdadeiro se (x, z) cai dentro do contorno de
+   * algum casco — quem anda em terra/água rasa nunca entra na madeira de um navio encostado.
+   */
+  hullAt: (x: number, z: number) => boolean = () => false;
 
   /** Altura do piso construído em (x, z) ou null fora deles. */
   platformAt(x: number, z: number): number | null {

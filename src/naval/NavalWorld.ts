@@ -108,6 +108,19 @@ export class NavalWorld {
     readonly hooks: NavalHooks,
     fxCap = 900,
   ) {
+    // contorno de cada casco como obstáculo para quem anda fora do convés
+    world.hullAt = (x, z) => {
+      for (const sh of this.ships) {
+        if (sh.state === 'sunk') continue;
+        const L = sh.spec.length, B = sh.spec.beam, dx = x - sh.x, dz = z - sh.z;
+        if (dx * dx + dz * dz > L * L * 0.26) continue;
+        const sn = Math.sin(sh.heading), cs = Math.cos(sh.heading);
+        const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+        const u = (2 * lz) / L;
+        if (Math.abs(u) < 1 && Math.abs(lx) < (B / 2) * Math.sqrt(1 - u ** 4)) return true;
+      }
+      return false;
+    };
     this.group.name = 'naval';
     this.nav = new NavalNav(world);
     this.mats = createShipMaterials(planks[0], planks[1]);

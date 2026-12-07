@@ -94,7 +94,7 @@ export function tentKit(hide = false, s = 1): Kit {
   for (const z of [-d / 2, d / 2]) k.add('timber', tube(0.045, 0.045, h + 0.25, 6, 1), M(0, (h + 0.25) / 2, z));
   k.add('timber', tube(0.04, 0.04, d + 0.3, 6, 1), M(0, h + 0.02, 0, 0, Math.PI / 2));
   for (const sx of [1, -1]) for (const z of [-d / 2 + 0.2, 0, d / 2 - 0.2]) k.box('timber', 0.05, 0.3, 0.05, sx * (w / 2 + 0.12), 0.1, z, 0, 0, sx * 0.4);
-  k.blocks.push([0, 0, w / 2, d / 2]);
+  k.blocks.push([0, 0, w / 2 + 0.15, d / 2 + 0.05]);
   return k;
 }
 
@@ -148,6 +148,7 @@ export function poleKit(h = 6.2): Kit {
     k.add('stone', new THREE.IcosahedronGeometry(0.2, 0), M(Math.cos(a) * 0.28, 0.08, Math.sin(a) * 0.28, a));
   }
   k.points.top = new THREE.Vector3(0, h - 0.25, 0);
+  k.blocks.push([0, 0, 0.4, 0.4]);
   return k;
 }
 /** pano do estandarte (azul do reino, dessaturado, com faixa clara): ondula no vento pelo `update` */
@@ -184,20 +185,24 @@ export class BannerCloth {
 /** pilha de suprimentos (caixas, barris, sacos); `n` peças visíveis de 0 a 10 */
 export function suppliesKit(n = 10): Kit {
   const k = new Kit();
-  const items: (() => void)[] = [
-    () => k.crate(-0.9, -0.4, 0.75),
-    () => k.barrel(0.6, -0.6),
-    () => k.crate(-0.1, -0.5, 0.7, 0, 0.3),
-    () => k.sack(0.9, 0.5),
-    () => k.crate(-0.8, 0.5, 0.65, 0, -0.2),
-    () => k.barrel(1.5, -0.2, 0, 0.9),
-    () => k.sack(0.1, 0.5, 0, 0.6),
-    () => k.crate(-0.5, -0.45, 0.6, 0.75, 0.15),
-    () => k.sack(0.5, 0.45, 0.42, 1.1),
-    () => k.crate(-1.7, 0, 0.7, 0, 0.5),
+  // cada peça com o retângulo que ocupa no chão (as empilhadas não acrescentam área)
+  const items: [() => void, [number, number, number, number, number?] | null][] = [
+    [() => k.crate(-0.9, -0.4, 0.75), [-0.9, -0.4, 0.4, 0.4]],
+    [() => k.barrel(0.6, -0.6), [0.6, -0.6, 0.36, 0.36]],
+    [() => k.crate(-0.1, -0.5, 0.7, 0, 0.3), [-0.1, -0.5, 0.4, 0.4, 0.3]],
+    [() => k.sack(0.9, 0.5), [0.9, 0.5, 0.34, 0.3]],
+    [() => k.crate(-0.8, 0.5, 0.65, 0, -0.2), [-0.8, 0.5, 0.35, 0.35, -0.2]],
+    [() => k.barrel(1.5, -0.2, 0, 0.9), [1.5, -0.2, 0.33, 0.33]],
+    [() => k.sack(0.1, 0.5, 0, 0.6), [0.1, 0.5, 0.34, 0.3, 0.6]],
+    [() => k.crate(-0.5, -0.45, 0.6, 0.75, 0.15), null],
+    [() => k.sack(0.5, 0.45, 0.42, 1.1), null],
+    [() => k.crate(-1.7, 0, 0.7, 0, 0.5), [-1.7, 0, 0.4, 0.4, 0.5]],
   ];
-  for (let i = 0; i < Math.min(n, items.length); i++) items[i]();
-  if (n > 2) k.blocks.push([0, 0, 1.4, 0.9]);
+  for (let i = 0; i < Math.min(n, items.length); i++) {
+    items[i][0]();
+    const b = items[i][1];
+    if (b) k.blocks.push(b);
+  }
   return k;
 }
 
@@ -208,7 +213,7 @@ export function depotKit(): Kit {
   k.door(0, 2.36, 0, 1.9, 2.1);
   k.crate(2.2, 3.2, 0.7);
   k.barrel(-2.4, 3.1);
-  k.blocks.push([0, 0, 3.4, 2.5]);
+  k.blocks.push([0, 0, 3.4, 2.5], [2.2, 3.2, 0.4, 0.4], [-2.4, 3.1, 0.36, 0.36]);
   k.points.door = new THREE.Vector3(0, 0, 3.6);
   return k;
 }
@@ -301,7 +306,7 @@ export function penKit(r = 6.5, broken = true): Kit {
   k.box('wood', 1.6, 0.35, 0.5, 0, 0.2, -r * 0.55);
   k.hay(1.6, r * 0.5, 0, 0.4);
   k.hay(2.3, r * 0.42, 0, 1.1);
-  k.blocks.push([0, -r * 0.55, 0.8, 0.25]);
+  k.blocks.push([0, -r * 0.55, 0.8, 0.25], [1.6, r * 0.5, 0.55, 0.28, 0.4], [2.3, r * 0.42, 0.55, 0.28, 1.1]);
   k.points.gate = new THREE.Vector3((pts[0][0] + pts[1][0]) / 2 + 1.6, 0, (pts[0][1] + pts[1][1]) / 2);
   k.points.center = new THREE.Vector3(0, 0, 0);
   return k;
@@ -390,7 +395,7 @@ export function armoryKit(): Kit {
   }
   k.barrel(-1.7, A.extD / 2 + 0.7, 0, 0.85);
   k.crate(-2.6, A.extD / 2 + 0.7, 0.65);
-  k.blocks.push([-2.6, 0, 3.7, 3.7], [2.6, 0, 3.7, 3.7]);
+  k.blocks.push([-2.6, 0, 3.7, 3.7], [2.6, 0, 3.7, 3.7], [-1.7, A.extD / 2 + 0.7, 0.32, 0.32], [-2.6, A.extD / 2 + 0.7, 0.35, 0.35]);
   k.points.door = new THREE.Vector3(0, 0, A.extD / 2 + 1.5);
   return k;
 }

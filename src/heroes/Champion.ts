@@ -620,7 +620,7 @@ export class Champion extends Soldier {
       const p = this.world.platformAt(x, z);
       if (p !== null && p > this.world.heightAt(x, z) - 0.3) return Math.abs(p - this.pos.y) < 0.45;
     }
-    return this.nav.isFree(x, z) && this.world.waterDepth(x, z) < 0.5;
+    return this.nav.isFree(x, z) && this.world.waterDepth(x, z) < 0.5 && !this.world.hullAt(x, z);
   }
   tryMove(dx: number, dz: number): boolean {
     const nx = this.pos.x + dx, nz = this.pos.z + dz;
