@@ -516,7 +516,7 @@ const lerpG = (a: Gait, b: Gait, k: number): Gait => ({
  * procedural, ligados na postura do modelo (matrizes inversas de ligação do arquivo), com a postura
  * neutra do pescoço/cabeça/cauda do modelo (`restQ`) e comprimentos próprios de pescoço/cabeça.
  */
-export type HorseModelId = 'horse_lc' | 'horse_hc' | 'horse_ha' | 'horse_ha_bare';
+export type HorseModelId = 'horse_lc' | 'horse_hc' | 'horse_ha' | 'horse_ha_bare' | 'horse_draft';
 /**
  * Ponto da sela (articulação do quadril do cavaleiro) no referencial do osso do peito, medido na malha
  * montada original: assento do cavaleiro sobre a sela modelada + altura do quadril acima do assento
@@ -527,6 +527,7 @@ const MODEL_SADDLE: Record<HorseModelId, [number, number, number]> = {
   horse_hc: [0, 1.571 + 0.085 - 1.43, -0.067 - 0.129 - 0.45],
   horse_ha: [0, 1.674 + 0.086 - 1.43, -0.229 - 0.073 - 0.45],
   horse_ha_bare: [0, 1.674 + 0.086 - 1.43, -0.229 - 0.073 - 0.45],
+  horse_draft: [0, 1.674 + 0.086 - 1.43, -0.229 - 0.073 - 0.45],
 };
 interface HorseModelData {
   lods: THREE.BufferGeometry[];
@@ -536,6 +537,11 @@ interface HorseModelData {
   mats: THREE.Material[];
 }
 const MODELS = new Map<HorseModelId, HorseModelData>();
+/** referencial do arquivo de origem de cada modelo (novo = (antigo − off) × scale): peças do mesmo conjunto */
+const srcFrames = new Map<HorseModelId, { scale: number; off: THREE.Vector3 }>();
+export function horseSourceFrame(id: HorseModelId) {
+  return srcFrames.get(id) ?? null;
+}
 /** atributos em arrays simples e do mesmo tipo (a quantização usa inteiros normalizados e buffers intercalados) */
 function toPlain(src: THREE.BufferGeometry) {
   const c = new THREE.BufferGeometry();
@@ -698,8 +704,12 @@ export async function loadHorseModels(ids: HorseModelId[], anisotropy: number) {
         t.anisotropy = anisotropy;
       }
       alb.colorSpace = THREE.SRGBColorSpace;
+      // cavalo de tração: pelagem por cor de vértice × micropelagem repetida (UV fora de 0..1)
+      let vcol = false;
+      gltf.scene.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.attributes.color && (vcol = true));
+      if (vcol) for (const t of [alb, orm, nrm]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       const skin = patchMaterial(
-        new THREE.MeshStandardMaterial({ map: alb, normalMap: nrm, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ vertexColors: vcol, map: alb, normalMap: nrm, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, side: THREE.DoubleSide }),
         {},
       ) as THREE.MeshStandardMaterial;
       // base interna (vãos sob o cavaleiro): cor por vértice
@@ -711,6 +721,7 @@ export async function loadHorseModels(ids: HorseModelId[], anisotropy: number) {
       let ibm: THREE.Matrix4[] = [];
       gltf.scene.traverse((o) => {
         if ((o as THREE.Bone).isBone) offsets.set(o.name, o.position.clone());
+        if (o.userData?.srcScale) srcFrames.set(id, { scale: o.userData.srcScale as number, off: new THREE.Vector3().fromArray(o.userData.srcOff as number[]) });
         if (o.userData?.restQ) restQ = new Map(Object.entries(o.userData.restQ as Record<string, number[]>).map(([k, q]) => [k, new THREE.Quaternion().fromArray(q)]));
       });
       // a quantização das posições é desfeita pelas matrizes inversas de ligação de cada malha:

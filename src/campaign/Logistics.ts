@@ -7,6 +7,7 @@ import { WorkContext } from '../units/WorkContext';
 import type { Worker } from '../units/Worker';
 import { Avatar } from '../units/Avatar';
 import { Horse } from '../animals/HorseModel';
+import { draftCart, type DraftCart } from './CartModel';
 import { BALANCE } from '../config/balance';
 import { StevedoreRole } from '../game/Trade';
 import { LOGISTICS, NORTH_DEPOSITS } from './CampaignConfig';
@@ -206,34 +207,48 @@ export class Cart {
     this.z = z;
     this.heading = heading;
     const kit = (home.b.constructor as typeof Building).rpKit!;
-    this.body = kit.mesh('carroca', 0);
-    this.body.scale.setScalar(S);
-    this.body.traverse((o) => {
-      if (o.name.startsWith('pivot.PIVOT_WHEEL')) this.wheels.push(o);
-    });
-    const cf = kit.get('carroca').sockets.get('SOCKET_CARGO_FULL')!.p;
+    // carroça de duas rodas do conjunto com o cavalo de tração (sem o modelo: a carroça do kit)
+    this.dc = draftCart();
+    if (this.dc) {
+      this.body = this.dc.obj;
+      this.wheels.push(...this.dc.wheels);
+    } else {
+      this.body = kit.mesh('carroca', 0);
+      this.body.scale.setScalar(S);
+      this.body.traverse((o) => {
+        if (o.name.startsWith('pivot.PIVOT_WHEEL')) this.wheels.push(o);
+      });
+    }
+    const cf = this.local('SOCKET_CARGO_FULL');
     for (const id of ['carga_minerio', 'carga_sacos', 'carga_caixotes']) {
       const m = kit.mesh(id, 1);
+      m.scale.setScalar(S);
       m.position.copy(cf);
       m.visible = false;
-      this.body.add(m);
+      this.root.add(m);
       this.cargo.set(id, m);
     }
     this.root.add(this.body);
-    // mesmo modelo dos cavalos da cavalaria, em pelo (sem sela/manta)
-    this.horse = new Horse(3, { blanket: new THREE.Color('#6b5a44'), model: 'horse_ha_bare' });
+    // cavalo de tração do mesmo conjunto (com cabeçada e coleira); sem ele, o da cavalaria em pelo
+    this.horse = new Horse(3, { blanket: new THREE.Color('#6b5a44'), model: this.dc ? 'horse_draft' : 'horse_ha_bare' });
     this.root.name = 'carroca';
     g.scene.add(this.root, this.horse.root);
     this.place();
   }
 
-  /** ponto do kit (local da carroça) no mundo */
-  socket(name: string, out = new THREE.Vector3()) {
+  private readonly dc: DraftCart | null;
+  /** encaixe no referencial da carroça (escala aplicada) */
+  private local(name: string, out = new THREE.Vector3()) {
+    if (this.dc) return out.copy(this.dc.sockets.get(name)!);
     const kit = (this.home.b.constructor as typeof Building).rpKit!;
-    const p = kit.get('carroca').sockets.get(name)!.p;
+    return out.copy(kit.get('carroca').sockets.get(name)!.p).multiplyScalar(S);
+  }
+  /** encaixe (local da carroça) no mundo */
+  socket(name: string, out = new THREE.Vector3()) {
+    const p = this.local(name, out);
     const c = Math.cos(this.heading), s = Math.sin(this.heading);
-    const lx = p.x * S, lz = p.z * S;
-    return out.set(this.x + lx * c + lz * s, this.g.world.groundAt(this.x, this.z) + p.y * S, this.z - lx * s + lz * c);
+    const lx = p.x, lz = p.z;
+    return out.set(this.x + lx * c + lz * s, this.g.world.groundAt(this.x, this.z) + p.y, this.z - lx * s + lz * c);
   }
   /** ponto do chão ao lado da carroça onde o trabalhador fica para passar a carga */
   loadSpot(from: THREE.Vector3) {
@@ -526,7 +541,7 @@ export class Cart {
     const ds = this.speed * dt;
     this.x += Math.sin(this.heading) * ds;
     this.z += Math.cos(this.heading) * ds;
-    this.wheelA += ds / (0.536 * S);
+    this.wheelA += ds / (this.dc ? this.dc.wheelR : 0.536 * S);
     this.place(dt);
   }
 
@@ -543,9 +558,10 @@ export class Cart {
     this.root.rotation.set(0, 0, 0);
     this.root.quaternion.setFromEuler(new THREE.Euler(-pitch, this.heading, roll, 'YXZ'));
     for (const w of this.wheels) w.rotation.x = this.wheelA;
-    // cavalo à frente da lança
+    // cavalo à frente da lança (modelo do conjunto: entre os varais, no lugar de origem)
     const hit = this.socket('SOCKET_HITCH');
-    const hx = hit.x + s * 1.7, hz = hit.z + c * 1.7;
+    const ahead = this.dc ? 0 : 1.7;
+    const hx = hit.x + s * ahead, hz = hit.z + c * ahead;
     // na altura real do chão (na altura 0 ficava enterrado sob o relevo e a carroça andava sozinha)
     this.horse.root.position.set(hx, W.groundAt(hx, hz), hz);
     this.horse.root.rotation.y = this.heading;
@@ -555,8 +571,7 @@ export class Cart {
     this.root.updateMatrixWorld(true);
     // condutor no banco (bacia no encaixe do assento)
     if (this.seat) {
-      const kit = (this.home.b.constructor as typeof Building).rpKit!;
-      const sp = kit.get('carroca').sockets.get('SOCKET_DRIVER_SEAT')!.p.clone().multiplyScalar(S);
+      const sp = this.local('SOCKET_DRIVER_SEAT');
       const wp = this.root.localToWorld(sp);
       const hipY = (this.seat.rig.rest.get('hips')?.y ?? 0.95) * 0.98 * BALANCE.charScale;
       this.seat.root.quaternion.copy(this.root.quaternion);

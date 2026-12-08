@@ -13,6 +13,10 @@
  *  - a pose ajustada vira a pose de ligação (matrizes inversas de ligação), e a postura neutra do
  *    pescoço/cabeça/cauda do modelo vira o repouso (`extras.restQ`); as patas usam o repouso do jogo.
  *  - exporta `public/horses/<id>.gltf.json` (3 LODs) + albedo/orm/normal em webp.
+ *
+ * Cavalo sem cavaleiro (`-` no lugar das regiões, ex.: o cavalo de tração preparado por
+ * `prepDraftHorse.ts`): tudo é cavalo, sem base interna; a cor por vértice (COLOR_0) é mantida e a
+ * textura (pelo repetido, UV fora de 0..1) é exportada sem preenchimento de bordas.
  */
 import { Document, NodeIO } from '@gltf-transform/core';
 import { quantize } from '@gltf-transform/functions';
@@ -99,8 +103,17 @@ async function main() {
   const [file, id, regFile] = process.argv.slice(2);
   const t0 = Date.now();
   const L = await loadGlb(file);
+  const src0 = [...L.pos[0]];
   const scale = normalize(L.pos);
-  const lab = segment(L, JSON.parse(readFileSync(regFile, 'utf8')), weldMap(L.pos, 0.004));
+  // referencial de origem: novo = (antigo − srcOff) × escala (para posicionar peças do mesmo conjunto)
+  // (o preparo pode ter deslocado o conjunto: `extras.shift` do nó volta ao referencial original)
+  const shift = (L.src.getRoot().listNodes().find((n) => n.getMesh())!.getExtras().shift as number[] | undefined) ?? [0, 0, 0];
+  const srcOff = [0, 1, 2].map((k) => src0[k] - L.pos[0][k] / scale - shift[k]);
+  const solo = regFile === '-';
+  const lab = solo ? new Uint8Array(L.pos.length) : segment(L, JSON.parse(readFileSync(regFile, 'utf8')), weldMap(L.pos, 0.004));
+  // cor por vértice do original (cavalo sem cavaleiro)
+  const colA = L.src.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute('COLOR_0');
+  const col: number[] = [];
   // triângulos do cavalo → malha compacta
   const tri: number[] = [];
   for (let t = 0; t < L.idx.length; t += 3) if (lab[L.idx[t]] === 0 && lab[L.idx[t + 1]] === 0 && lab[L.idx[t + 2]] === 0) tri.push(L.idx[t], L.idx[t + 1], L.idx[t + 2]);
@@ -115,6 +128,7 @@ async function main() {
       const n = L.nrm[v];
       nrm.push(n);
       uv.push(L.uv[v]);
+      if (colA) col.push(...(colA.getElement(v, []) as number[]));
     }
     return j;
   });
@@ -318,7 +332,7 @@ async function main() {
   const bIdxSrc = buildHorseGeometry(coat, { heavy: false }, 1, (n) => HORSE_BONES.get(n)!).index!.array;
   const bMap = new Map<number, number>();
   const bPos: number[] = [], bNrm: number[] = [], bCol: number[] = [], bJ: number[] = [], bW: number[] = [], bIdx: number[] = [];
-  const keepV = (i: number) => trunk.has(pb.dom[i]) && qb.p[i * 3 + 1] > 0.95;
+  const keepV = (i: number) => !solo && trunk.has(pb.dom[i]) && qb.p[i * 3 + 1] > 0.95;
   for (let t = 0; t < bIdxSrc.length; t += 3) {
     const tv = [bIdxSrc[t], bIdxSrc[t + 1], bIdxSrc[t + 2]];
     if (!tv.every(keepV)) continue;
@@ -370,6 +384,7 @@ async function main() {
     const { data, info } = await sharp(img).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const w = info.width, h = info.height;
     const cov = new Uint8Array(w * h);
+    if (solo) cov.fill(1); // textura repetida: sem bordas a preencher
     for (let t = 0; t < idx.length; t += 3) {
       const qq = [0, 1, 2].map((k) => [uv[idx[t + k]][0] * w - 0.5, uv[idx[t + k]][1] * h - 0.5]);
       const x0 = Math.max(0, Math.floor(Math.min(qq[0][0], qq[1][0], qq[2][0])) - 1), x1 = Math.min(w - 1, Math.ceil(Math.max(qq[0][0], qq[1][0], qq[2][0])) + 1);
@@ -438,11 +453,12 @@ async function main() {
     const e = pose.get(n) ?? DEF;
     restQ[n] = new THREE.Quaternion().setFromEuler(new THREE.Euler(e[0], e[1], e[2], 'XYZ')).toArray();
   }
-  const root = doc.createNode(id).setExtras({ restQ, bindPose: Object.fromEntries(pose) });
+  const root = doc.createNode(id).setExtras({ restQ, bindPose: Object.fromEntries(pose), srcScale: scale, srcOff });
   root.addChild(nodes[0]);
   const gmat = doc.createMaterial('horse');
   const aPos = acc(P, 'VEC3', Float32Array), aNrm = acc(nrm.flat(), 'VEC3', Float32Array), aUv = acc(uv.flat(), 'VEC2', Float32Array);
   const aJ = acc(jIdx, 'VEC4', Uint16Array), aW = acc(jW, 'VEC4', Float32Array);
+  const aCol = col.length ? acc(col, 'VEC4', Float32Array) : null;
   const baseP = doc
     .createPrimitive()
     .setAttribute('POSITION', acc(bPos, 'VEC3', Float32Array))
@@ -454,11 +470,12 @@ async function main() {
     .setMaterial(doc.createMaterial('base'));
   lods.forEach((ix, l) => {
     const p = doc.createPrimitive().setAttribute('POSITION', aPos).setAttribute('NORMAL', aNrm).setAttribute('TEXCOORD_0', aUv).setAttribute('JOINTS_0', aJ).setAttribute('WEIGHTS_0', aW).setIndices(acc(ix, 'SCALAR', Uint32Array)).setMaterial(gmat);
+    if (aCol) p.setAttribute('COLOR_0', aCol);
     const mesh = doc.createMesh(`LOD${l}`).addPrimitive(p);
     root.addChild(doc.createNode(`LOD${l}`).setMesh(mesh).setSkin(skin));
   });
   // base interna num nó próprio (a quantização de posições é por malha)
-  root.addChild(doc.createNode('BASE').setMesh(doc.createMesh('BASE').addPrimitive(baseP)).setSkin(skin));
+  if (bIdx.length) root.addChild(doc.createNode('BASE').setMesh(doc.createMesh('BASE').addPrimitive(baseP)).setSkin(skin));
   doc.createScene(id).addChild(root);
   await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14, quantizeWeight: 8 }));
   const io = new NodeIO();

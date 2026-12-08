@@ -1,3 +1,4 @@
+import { loadDraftCart } from '../campaign/CartModel';
 import { Horse, loadHorseModels } from '../animals/HorseModel';
 import * as THREE from 'three';
 import { WorldStreamer } from './WorldStreamer';
@@ -226,7 +227,9 @@ export class Game {
     // campanha (nova ou salva): Branor e os leais entram já carregados (aliados salvos mantêm a aparência)
     if (wantsCampaign()) await this.characters.load(['branor', 'leal_a', 'leal_b'], q.anisotropy).catch((e) => console.warn('personagens da campanha', e));
     // cavalos com malha importada (cavalaria do reino)
-    await loadHorseModels(['horse_lc', 'horse_hc', 'horse_ha'], q.anisotropy);
+    await loadHorseModels(['horse_lc', 'horse_hc', 'horse_ha', 'horse_draft'], q.anisotropy);
+    // carroça de duas rodas do conjunto com o cavalo de tração (sem ela, a carroça do kit)
+    await loadDraftCart(q.anisotropy).catch((e) => console.warn('carroça importada indisponível', e));
     // lobo realista (malha importada no esqueleto do lobo do jogo); sem ele, o procedural
     await loadWolfModel('lobo', q.anisotropy).catch((e) => console.warn('lobo importado indisponível', e));
     this.setupGameplay();
