@@ -156,19 +156,16 @@ export class Minimap {
       this.base = this.renderBase(false);
     }
     const now = performance.now();
-    if (!this.fogCv || (this.fogVer !== f.version && now - this.fogAt > 600)) {
-      this.fogVer = f.version;
+    if (!this.fogCv || (this.fogVer !== f.exVersion && now - this.fogAt > 600)) {
+      this.fogVer = f.exVersion;
       this.fogAt = now;
       const cv = (this.fogCv ??= document.createElement('canvas'));
       cv.width = f.w;
       cv.height = f.h;
       const ctx = cv.getContext('2d')!;
       const img = ctx.createImageData(f.w, f.h);
-      // preto no inexplorado; véu escuro no explorado fora da visão atual
-      for (let p = 0, N = f.w * f.h; p < N; p++) {
-        const ex = f.data[p * 2], vis = f.data[p * 2 + 1];
-        img.data[p * 4 + 3] = 255 - ex + Math.round(ex * (255 - vis) * 0.42 / 255);
-      }
+      // preto só no inexplorado; o que já foi descoberto fica limpo
+      for (let p = 0, N = f.w * f.h; p < N; p++) img.data[p * 4 + 3] = 255 - f.data[p * 2];
       ctx.putImageData(img, 0, 0);
     }
     return this.fogCv;
