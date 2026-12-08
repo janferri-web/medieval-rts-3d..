@@ -87,6 +87,11 @@ export class CharacterAssets {
     );
   }
 
+  /** variante já carregada (personagens da campanha são carregados sob demanda) */
+  has(v: CharacterVariant) {
+    return this.variants.has(v);
+  }
+
   instantiate(v: CharacterVariant, tints: Tints): CharacterInstance {
     const src = this.variants.get(v);
     if (!src) throw new Error('variante não carregada: ' + v);

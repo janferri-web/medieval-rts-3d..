@@ -6,8 +6,8 @@ import type { VegetationSystem } from '../vegetation/VegetationSystem';
 import type { FarmSystem } from '../farm/FarmSystem';
 import type { CastleTextures } from './Castle';
 import { Castle } from './Castle';
-import { Building, Port } from './Building';
-import { BUILDINGS, BuildingId } from './BuildingTypes';
+import { Building, Port, kitLocal } from './Building';
+import { BUILDINGS, BuildingId, KIT_BUILDINGS, KIT_BUILDING_SCALE } from './BuildingTypes';
 import { buildingKit, BMAT_KEYS } from './BuildingModels';
 import { CASTLE_SITE } from '../world/MapConfig';
 import { BALANCE } from '../config/balance';
@@ -80,11 +80,12 @@ export class BuildingSystem {
 
   // ------------------------------------------------------------------ Porto inicial
   /** Escolhe a margem do lago próxima à aldeia com profundidade para o cargueiro e ergue o Porto. */
-  createPort(naval: NavalNav, cargo: ShipSpec): Port {
+  /** margem com profundidade para o cargueiro, terreno do armazém plano; `dist` = distância desejada até `target` */
+  findPortSite(naval: NavalNav, cargo: ShipSpec, box: { x0: number; x1: number; z0: number; z1: number }, target: { x: number; z: number }, dist: number) {
     const W = this.world;
     let best: { x: number; z: number; yaw: number; score: number; L: number } | null = null;
-    for (let z = -70; z <= -6; z += 2)
-      for (let x = -10; x <= 100; x += 2) {
+    for (let z = box.z0; z <= box.z1; z += 2)
+      for (let x = box.x0; x <= box.x1; x += 2) {
         const d = W.lakeDistance.sample(x, z);
         if (d < 0.5 || d > 3.5) continue;
         const h = W.heightAt(x, z);
@@ -121,10 +122,16 @@ export class BuildingSystem {
             if (!this.nav.isFree(wx, wz) && W.waterDepth(wx, wz) <= 0) blocked++;
           }
         if (hmin < 0.15 || hmax - hmin > 3.2) continue;
-        const dCastle = Math.hypot(x - CASTLE_SITE.x, z - (CASTLE_SITE.z + 10));
-        const score = Math.abs(dCastle - 55) + (hmax - hmin) * 6 + blocked * 3 + L * 0.6;
+        const dCastle = Math.hypot(x - target.x, z - target.z);
+        const score = Math.abs(dCastle - dist) + (hmax - hmin) * 6 + blocked * 3 + L * 0.6;
         if (!best || score < best.score) best = { x, z, yaw, score, L };
       }
+    return best;
+  }
+
+  createPort(naval: NavalNav, cargo: ShipSpec): Port {
+    const W = this.world;
+    const best = this.findPortSite(naval, cargo, { x0: -10, x1: 100, z0: -70, z1: -6 }, { x: CASTLE_SITE.x, z: CASTLE_SITE.z + 10 }, 55);
     const site = best ?? { x: 44, z: -30, yaw: Math.PI, L: 16, score: 0 };
     const y = Math.max(0.35, W.heightAt(site.x, site.z));
     const port = new Port(new THREE.Vector3(site.x, y, site.z), site.yaw, this.tex, this.kingdom, site.L);
@@ -139,6 +146,28 @@ export class BuildingSystem {
     this.group.add(port.group);
     this.port = port;
     return port;
+  }
+
+  /**
+   * Cais da fronteira (campanha): o mesmo modelo do Porto numa margem do norte; nasce como obra
+   * (o construtor ergue) e os pisos do píer só entram quando concluído (`addPlatforms`).
+   */
+  createFrontierPort(naval: NavalNav, cargo: ShipSpec, box: { x0: number; x1: number; z0: number; z1: number }, target: { x: number; z: number }): Port | null {
+    const site = this.findPortSite(naval, cargo, box, target, 0);
+    if (!site) return null;
+    const y = Math.max(0.35, this.world.heightAt(site.x, site.z));
+    const port = new Port(new THREE.Vector3(site.x, y, site.z), site.yaw, this.tex, this.kingdom, site.L, { owner: 'port.n', built: false });
+    port.setProgress(0);
+    this.clearGround(port);
+    this.clearTrees(port, 3);
+    this.blockNav(port, 1);
+    this.buildings.push(port);
+    this.group.add(port.group);
+    return port;
+  }
+  addPlatforms(port: Port) {
+    for (let i = this.world.platforms.length - 1; i >= 0; i--) if (this.world.platforms[i].owner === port.owner) this.world.platforms.splice(i, 1);
+    this.world.platforms.push(...port.platforms());
   }
 
   // ------------------------------------------------------------------ posicionamento
@@ -195,7 +224,7 @@ export class BuildingSystem {
   private kitPoints(id: BuildingId) {
     let p = this.kitCache.get(id);
     if (!p) {
-      p = buildingKit(id, this.kingdom).points;
+      p = KIT_BUILDINGS[id] ? kitLocal(Building.rpKit!, id).points : buildingKit(id, this.kingdom).points;
       this.kitCache.set(id, p);
     }
     return p;
@@ -232,6 +261,10 @@ export class BuildingSystem {
     if (id === 'hall') {
       const c = new Castle(this.tex, new THREE.Vector3(), this.kingdom, 0);
       g = c.group;
+    } else if (KIT_BUILDINGS[id]) {
+      g = new THREE.Group();
+      g.add(Building.rpKit!.mesh(KIT_BUILDINGS[id]!, 1));
+      g.children[0].scale.setScalar(KIT_BUILDING_SCALE);
     } else {
       const kit = buildingKit(id, this.kingdom);
       const m = this.ghostMat;
@@ -270,6 +303,7 @@ export class BuildingSystem {
 
   /** Nivelamento progressivo do terreno da obra (k = 0..1 do nivelamento completo). */
   flatten(b: Building, k: number, landOnly = false) {
+    if (b instanceof Port) landOnly = true;
     const W = this.world;
     const g = W.height;
     const c = Math.cos(b.yaw), s = Math.sin(b.yaw);

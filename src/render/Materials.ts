@@ -233,7 +233,7 @@ export interface WetLevel {
 export function createRockMaterial(
   tex: GameTextures,
   moss: number,
-  ore?: 'gold' | 'iron' | 'aeralite',
+  ore?: 'gold' | 'iron' | 'aeralite' | 'sulfur',
   /** outra camada de terreno (ex.: quartzito da Chapada = terceira array, camada 2) */
   arr?: { albedo: THREE.Texture; normal: THREE.Texture; layer: number; scale?: number },
   /** rio/córregos: faixa molhada e película de algas pelo nível d'água local */
@@ -336,6 +336,17 @@ vec3 rN; float rRough; float rMetal = 0.0;`,
     alb = mix(alb, vec3(0.78, 0.58, 0.2), gold * 0.85);
     rRough = mix(rRough, 0.32, gold);
     rMetal = gold * 0.85;
+  }` : ''}
+  ${ore === 'sulfur' ? `
+  // rocha vulcânica clara com crostas amarelas de enxofre nas fendas e faces voltadas para cima
+  {
+    alb *= vec3(0.78, 0.74, 0.66);
+    float n1 = texture2D(uNoise, wp.xz * 0.21 + wp.y * 0.11).g;
+    float n2 = texture2D(uNoise, wp.xz * 1.3 + wp.y * 0.7).r;
+    float crust = smoothstep(0.52, 0.68, n1 + (n2 - 0.5) * 0.35);
+    alb = mix(alb, vec3(0.8, 0.68, 0.16), crust * 0.85);
+    alb = mix(alb, vec3(0.92, 0.84, 0.36), crust * smoothstep(0.6, 0.8, n2) * 0.6);
+    rRough = mix(rRough, 0.7, crust);
   }` : ''}
   ${ore === 'iron' ? `
   // rocha escura com oxidação (ferrugem) e veios metálicos discretos

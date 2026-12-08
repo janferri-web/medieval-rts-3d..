@@ -97,7 +97,7 @@ export const TRIBE_LAYOUT: { id: TribeBuildingId; dx: number; dz: number; yaw: n
 export const AERALITE_SITE = { x: -468, z: -186 };
 
 /** Depósitos minerais naturais (`owner: 'tribe'` = território bárbaro). */
-export type DepositKind = 'gold' | 'iron' | 'clay' | 'aeralite';
+export type DepositKind = 'gold' | 'iron' | 'clay' | 'aeralite' | 'sulfur';
 export const DEPOSITS: { kind: DepositKind; x: number; z: number; seed: number; owner?: 'tribe' }[] = [
   { kind: 'gold', x: -20, z: -28, seed: 11 },
   { kind: 'gold', x: 58, z: 68, seed: 12 },

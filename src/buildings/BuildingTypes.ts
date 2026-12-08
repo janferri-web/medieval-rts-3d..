@@ -1,6 +1,8 @@
 import type { Cost } from '../game/Economy';
 
-export type BuildingId = 'hall' | 'house' | 'barracks' | 'stable' | 'market' | 'university' | 'port' | 'blacksmith' | 'church' | 'tavern';
+export type BuildingId = 'hall' | 'house' | 'barracks' | 'stable' | 'market' | 'university' | 'port' | 'blacksmith' | 'church' | 'tavern' | KitBuildingId;
+/** edifícios da fronteira (campanha A Coroa da Serra): modelos do kit `rp` */
+export type KitBuildingId = 'rp_warehouse' | 'rp_base' | 'rp_fort' | 'rp_siege';
 
 export interface BuildingSpec {
   id: BuildingId;
@@ -36,7 +38,19 @@ export const BUILDINGS: Record<BuildingId, BuildingSpec> = {
   church: { id: 'church', name: 'Igreja', cost: { wood: 120, clay: 180, coins: 120 }, time: 35, unique: true, w: 20, d: 24, h: 27, pop: 0, trips: 1, hp: 2400, buildable: true },
   tavern: { id: 'tavern', name: 'Taverna', cost: { wood: 100, clay: 60, coins: 60 }, time: 20, unique: true, w: 14, d: 12, h: 10, pop: 0, trips: 1, hp: 1200, buildable: true },
   blacksmith: { id: 'blacksmith', name: 'Ferreiro', cost: { wood: 80, clay: 80, iron: 60 }, time: 25, unique: true, w: 12, d: 10, h: 9, pop: 0, trips: 1, hp: 1500, buildable: true },
+  // fronteira (só na campanha, na margem norte; pegada = caixa do modelo × KIT_BUILDING_SCALE)
+  rp_warehouse: { id: 'rp_warehouse', name: 'Armazém da fronteira', cost: { wood: 80, clay: 40 }, time: 25, unique: false, w: 12.2, d: 12.6, h: 6.8, pop: 0, trips: 1, hp: 1500, buildable: false },
+  rp_base: { id: 'rp_base', name: 'Base militar', cost: { wood: 120, iron: 30, coins: 40 }, time: 30, unique: false, w: 11.2, d: 10.6, h: 5.8, pop: 0, trips: 1, hp: 2000, buildable: false },
+  rp_fort: { id: 'rp_fort', name: 'Forte', cost: { wood: 220, clay: 120, iron: 60 }, time: 45, unique: false, w: 20.7, d: 18.4, h: 6.2, pop: 0, trips: 2, hp: 4000, buildable: false },
+  rp_siege: { id: 'rp_siege', name: 'Oficina de cerco', cost: { wood: 160, iron: 60, coins: 80 }, time: 40, unique: true, w: 12.2, d: 12.4, h: 7.0, pop: 0, trips: 2, hp: 1800, buildable: false },
 };
+
+/** modelo do kit `rp` de cada edifício da fronteira */
+export const KIT_BUILDINGS: Partial<Record<BuildingId, string>> = { rp_warehouse: 'armazem', rp_base: 'base_militar', rp_fort: 'forte', rp_siege: 'oficina_cerco' };
+/** escala dos modelos do kit (mesma ampliação das pessoas, `BALANCE.charScale`) */
+export const KIT_BUILDING_SCALE = 1.22;
+/** o que se constrói na margem norte (campanha); a oficina só depois da pesquisa de cerco */
+export const NORTH_BUILD: BuildingId[] = ['rp_warehouse', 'rp_base', 'rp_fort', 'rp_siege'];
 
 export const BUILD_ORDER: BuildingId[] = ['hall', 'house', 'barracks', 'stable', 'market', 'university', 'blacksmith', 'church', 'tavern', 'port'];
 /** satisfação extra concedida por edifício concluído */

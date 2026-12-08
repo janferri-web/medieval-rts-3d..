@@ -9,6 +9,17 @@ import { Frontier, type Post, type PostState } from './Frontier';
 import { chip, actBtn } from '../ui/KingdomUI';
 import { CampaignFleet } from './Fleet';
 import { Soldier } from '../units/Soldier';
+import { Logistics } from './Logistics';
+import { LOGISTICS } from './CampaignConfig';
+import type { Building } from '../buildings/Building';
+import { NORTH_BUILD, type BuildingId } from '../buildings/BuildingTypes';
+import { costHtml, resIcon, type Tab } from '../ui/KingdomUI';
+import { RES_NAMES, RESOURCE_TYPES, type ResourceType } from '../game/Economy';
+import { Refuge } from './Refuge';
+import { SiegeSystem, SiegeEngine } from './Siege';
+import { CapitalFront } from './Capital';
+import { REFUGE, SIEGE, SECOND_SCROLL, BRANOR_PLAN, EPILOGUE } from './CampaignConfig';
+import { Soldier as SoldierCls } from '../units/Soldier';
 
 type ArtId = keyof typeof CAMPAIGN.art;
 
@@ -28,6 +39,14 @@ export class Campaign {
   readonly fog = new FogOfWar();
   readonly fleet: CampaignFleet;
   readonly frontier: Frontier;
+  readonly logistics: Logistics;
+  readonly refuge: Refuge;
+  readonly siege: SiegeSystem;
+  readonly capital: CapitalFront;
+  /** campanha vencida (Ravian derrotado, Branor restaurado): comércio com a capital aberto */
+  won = false;
+  /** pesquisa de cerco concluída (CS4): libera a Oficina de cerco */
+  siegeUnlocked = false;
   /** armazém da fronteira mais próximo (ponto de reunião/entrega dos colonos) — definido pela logística */
   frontierStore: ((near: THREE.Vector3) => THREE.Vector3 | null) | null = null;
   private tracker: Tracker | null = null;
@@ -40,6 +59,39 @@ export class Campaign {
     this.fleet = new CampaignFleet(g);
     this.frontier = new Frontier(g);
     this.frontier.onChange = (p, prev) => this.postChanged(p, prev);
+    this.logistics = new Logistics(g);
+    this.frontierStore = (near) => this.logistics.storeNear(near)?.gate ?? null;
+    this.refuge = new Refuge(g);
+    this.refuge.onClue = (i) => {
+      const k = this.g.kc;
+      k.toasts.say(`Pista ${this.refuge.clues.size}/${REFUGE.clues.length}: ${REFUGE.clues[i].text}`, 'map', true);
+      this.refreshTracker();
+      this.g.saves.save();
+    };
+    this.refuge.onFound = () => this.metBranor();
+    this.siege = new SiegeSystem(g);
+    this.siege.onResearched = () => {
+      this.siegeUnlocked = true;
+      g.kc.toasts.say('Pesquisa de cerco concluída: a Oficina de cerco pode ser erguida na fronteira', 'hammer', true);
+      g.sfx.chime();
+      this.refreshTracker();
+      g.saves.save();
+    };
+    this.siege.onEngine = (e, first) => this.engineReady(e, first);
+    this.capital = new CapitalFront(g);
+    this.capital.onWarn = () => g.kc.toasts.say('Zona de defesa da Aldeia da Areia: recue ou a guarnição de Ravian sairá do portão', 'attack', true);
+    this.capital.onResponse = () => g.kc.toasts.say('A guarnição de Ravian saiu pelo Portão do Sol — recue para fora dos estandartes', 'attack', true);
+    this.capital.onGateBroken = () => {
+      g.kc.toasts.say('O Portão do Sol cedeu! Ravian sai com a guarda pessoal', 'attack', true);
+      this.refreshTracker();
+    };
+    this.capital.onVictory = () => this.victory();
+  }
+
+  /** jazidas da campanha, sempre na mesma ordem (índices salvos dos mineiros) */
+  ensureDeposits() {
+    this.logistics.ensureDeposits();
+    this.refuge.ensureDeposits();
   }
 
   /** jogo novo pela tela inicial */
@@ -54,6 +106,7 @@ export class Campaign {
     this.fog.enable(true);
     this.mountUi();
     this.applyRules();
+    this.ensureDeposits();
   }
 
   /** regras fixas da campanha: frota sem canhões (cargueiro = barco de carga), flechas de fogo a bordo */
@@ -98,7 +151,11 @@ export class Campaign {
     if (this.stage === 0) this.tracker.set(`Fundação`, this.foundation());
     else if (this.stage === 1) this.tracker.set(st.title, this.stage1());
     else if (this.stage === 2) this.tracker.set(st.title, this.stage2());
-    else this.tracker.set(st.title, [{ text: st.goal, done: false }]);
+    else if (this.stage === 3) this.tracker.set(st.title, this.stage3());
+    else if (this.stage === 4) this.tracker.set(st.title, this.stage4());
+    else if (this.stage === 5) this.tracker.set(st.title, this.stage5());
+    else if (this.stage === 6 && !this.won) this.tracker.set(st.title, this.stage6());
+    else this.tracker.set('A Coroa da Serra', [{ text: 'Campanha concluída — Branor restaurado, comércio com a capital aberto', done: true }]);
   }
 
   // ======================================================================== etapas 1 e 2
@@ -124,11 +181,113 @@ export class Campaign {
     return rows;
   }
 
+  // ======================================================================== etapas 3–6
+  private stage3() {
+    const n = this.refuge.clues.size;
+    return [
+      { text: `Pistas do refúgio (${n}/${REFUGE.clues.length}) — comece pela Vereda Oeste`, done: n >= REFUGE.clues.length },
+      { text: 'Encontre o refúgio na serra', done: this.refuge.found },
+    ];
+  }
+  private stage4() {
+    const L = this.logistics;
+    const near = (b: { pos: THREE.Vector3 }) => this.refuge.sulfur.some((d) => d.center.distanceTo(b.pos) < 140);
+    const mining = this.g.kc.workers().some((w) => w.job === 'sulfur');
+    return [
+      { text: 'Armazém da fronteira perto do enxofre', done: L.stores.some((s) => s.b.done && near(s.b)) },
+      { text: 'Trabalhadores na jazida de enxofre', done: mining },
+      { text: 'Base avançada (Base militar ou Forte)', done: !!L.forwardBase() },
+      { text: 'Carroça com condutor no armazém', done: L.carts.some((c) => !!c.driver) },
+      { text: `Enxofre entregue na base: ${Math.min(SIEGE.sulfurGoal, Math.floor(L.sulfurDelivered))}/${SIEGE.sulfurGoal}`, done: L.sulfurDelivered >= SIEGE.sulfurGoal },
+    ];
+  }
+  private stage5() {
+    const S = this.siege;
+    return [
+      { text: S.researched ? 'Pesquisa de cerco concluída' : S.researchT >= 0 ? `Pesquisa de cerco (${Math.ceil(S.researchT)} s)` : 'Pesquise o cerco na base avançada', done: S.researched },
+      { text: 'Oficina de cerco', done: !!S.workshop() },
+      { text: S.buildT >= 0 ? `Bombarda em produção (${Math.ceil(S.buildT)} s)` : 'Primeira unidade de cerco pronta', done: S.firstDone },
+    ];
+  }
+  private stage6() {
+    const C = this.capital;
+    const engines = this.siege.engines.filter((e) => e.alive).length;
+    return [
+      { text: `Bombardas no campo: ${engines}`, done: engines > 0 },
+      { text: C.gate ? (C.gate.broken ? 'Portão do Sol rompido' : `Rompa o Portão do Sol (${Math.max(0, Math.round((C.gate.hp / C.gate.maxHp) * 100))}%)`) : 'Leve o cerco ao Portão do Sol', done: !!C.gate?.broken },
+      { text: 'Derrote Ravian', done: C.won },
+      { text: 'Poupe as casas dos moradores', done: true },
+    ];
+  }
+
+  /** encontro com Branor (uma única vez): retrato, plano, terreno aliado, enxofre */
+  private metBranor() {
+    const g = this.g;
+    g.sfx.chime();
+    this.showBranor(BRANOR_PLAN.title, BRANOR_PLAN.body, () => this.goStage(4));
+    g.kc.toasts.say('Jazidas de enxofre reveladas no setor aliado da serra', 'sulfur', true);
+    g.saves.save();
+  }
+  /** primeira bombarda pronta: aliados no ponto de reunião (uma vez) e o assalto liberado */
+  private engineReady(_e: SiegeEngine, first: boolean) {
+    const g = this.g;
+    g.kc.toasts.say('Bombarda de campanha pronta diante da Oficina de cerco', 'hammer', true);
+    if (first && !this.siege.alliesGiven) {
+      const base = this.logistics.forwardBase();
+      const at = base ? base.point('reuniao') : this.siege.workshop()?.pos ?? this.refuge.center;
+      this.siege.giveAllies(at);
+      g.kc.toasts.say('Os leais de Branor chegaram ao ponto de reunião', 'banner', true);
+      this.goStage(6);
+    }
+    this.refreshTracker();
+    g.saves.save();
+  }
+  /** vitória: segundo pergaminho, Branor restaurado, comércio com a capital, epílogo */
+  private victory() {
+    if (this.won) return;
+    this.won = true;
+    const g = this.g;
+    g.sfx.chime();
+    this.openTrade();
+    this.refreshTracker();
+    this.showBranor(SECOND_SCROLL.title, SECOND_SCROLL.body, () => this.showEpilogue());
+    g.saves.save();
+  }
+  /** comércio com a capital libertada: o mercado paga melhor pelas exportações (acesso comercial, sem anexação) */
+  private openTrade() {
+    this.g.kc.market.tradeBonus = EPILOGUE.tradeBonus;
+    // Flechas da Rã da Serra (efeito fictício): arqueiros do reino ferem mais
+    const prev = SoldierCls.atkMul;
+    SoldierCls.atkMul = (s) => prev(s) * (s.kind === 'archer' && s.faction === 'kingdom' ? EPILOGUE.frogArrows : 1);
+  }
+  showBranor(title: string, body: string[], after?: () => void) {
+    const n = el(
+      'div',
+      'cletter',
+      `<div class="cportrait"><img src="${CAMPAIGN.art.branor}" alt="Branor"></div>
+<div class="cparch"><p class="cgreet">${title}</p>${body.map((p) => `<p>${p}</p>`).join('')}<p class="csign">— Branor</p><div class="cbtns"></div></div>`,
+    );
+    const close = this.open(n, after);
+    const b = el('button', 'tbtn primary', 'Continuar');
+    b.onclick = () => close();
+    n.querySelector('.cbtns')!.appendChild(b);
+  }
+  showEpilogue() {
+    const n = el('div', 'ccard', `<div class="cart"><img src="${CAMPAIGN.art.m6}" alt=""></div><div class="cinfo"><small>Epílogo</small><h2>${EPILOGUE.title}</h2>${EPILOGUE.body.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
+    const close = this.open(n);
+    const b = el('button', 'tbtn primary', 'Continuar');
+    b.onclick = () => close();
+    n.querySelector('.cbtns')!.appendChild(b);
+  }
+
   /** avança de etapa: cartão ilustrado, novos postos e salvamento */
   private goStage(n: number) {
     if (n <= this.stage) return;
     this.stage = n;
     this.frontier.activate(n);
+    if (n >= 2) this.logistics.ensurePort();
+    if (n >= 3) this.refuge.build();
+    if (n >= 6) this.capital.startAssault();
     this.refreshTracker();
     this.g.sfx.chime();
     this.showStage(n);
@@ -154,6 +313,11 @@ export class Campaign {
   tap(ray: THREE.Ray, p: THREE.Vector3 | null) {
     if (this.fleet.tap(ray, p)) return true;
     if (!p) return false;
+    for (const e of this.siege.engines) {
+      if (!e.alive || Math.hypot(p.x - e.pos.x, p.z - e.pos.z) > 3.5) continue;
+      this.openEngine(e);
+      return true;
+    }
     for (const post of this.frontier.posts) {
       if (post.state === 'oculto' || !this.fog.known(post.def.x, post.def.z)) continue;
       if (Math.hypot(p.x - post.def.x, p.z - post.def.z) < Math.min(14, post.def.r * 0.45)) {
@@ -162,6 +326,39 @@ export class Campaign {
       }
     }
     return false;
+  }
+
+  /** ordens da bombarda: ir ao portão (com o assalto liberado), voltar à base */
+  openEngine(e: SiegeEngine) {
+    const k = this.g.kc;
+    k.panel.open('engine', e.name, icon('hammer'), 1, 1, e.moving ? 'em marcha' : e.target?.alive ? 'em posição de tiro' : 'parada', (b) => {
+      b.appendChild(el('div', 'mpchips', chip(icon('health'), `${Math.round(e.hp)}/${e.maxHp}`, 'resistência', e.hp / e.maxHp)));
+      const row = el('div', 'mpacts');
+      const C = this.capital;
+      row.appendChild(actBtn(icon('attack'), 'Bombardear o portão', this.stage >= 6 ? 'posição a 70 m do Portão do Sol' : 'assalto ainda não liberado', () => {
+        const Z = C.zone;
+        if (!Z || !C.gate) return;
+        const fx = Z.gx + Z.ox * 70 + (this.siege.engines.indexOf(e) % 3 - 1) * 6 * Z.oz;
+        const fz = Z.gz + Z.oz * 70 - (this.siege.engines.indexOf(e) % 3 - 1) * 6 * Z.ox;
+        const f = this.g.nav.nearestFree(fx, fz, 12);
+        if (f && e.moveTo(f.x, f.y)) {
+          e.target = C.gate;
+          k.toasts.say('Bombarda a caminho da posição de tiro', 'attack');
+        } else k.toasts.say('Sem caminho até a posição de tiro', 'close');
+        k.panel.refresh();
+      }, this.stage < 6 || !C.gate || C.gate.broken));
+      row.appendChild(actBtn(icon('retreat'), 'Voltar à base', 'recua para a base avançada', () => {
+        const base = this.logistics.forwardBase(e.pos);
+        const pt = base?.point('reuniao') ?? this.siege.workshop()?.pos;
+        if (pt) {
+          const f = this.g.nav.nearestFree(pt.x, pt.z, 12);
+          e.target = null;
+          if (f) e.moveTo(f.x, f.y);
+        }
+        k.panel.refresh();
+      }));
+      b.appendChild(row);
+    });
   }
 
   openPost(post: Post) {
@@ -192,6 +389,10 @@ export class Campaign {
     if (!this.active) return;
     this.fleet.update(dt);
     this.frontier.update(dt);
+    this.logistics.update(dt);
+    this.refuge.update(dt);
+    this.siege.update(dt);
+    this.capital.update(dt, this.stage >= 6);
     this.fog.update(dt, () => this.sources());
     this.checkT -= dt;
     if (this.checkT <= 0) {
@@ -200,9 +401,10 @@ export class Campaign {
         const steps = this.foundation();
         this.tracker?.set('Fundação', steps);
         if (!this.letter && this.letterT < 0 && steps.every((s) => s.done)) this.letterT = CAMPAIGN.letterDelay;
-      } else if (this.stage === 1 || this.stage === 2) {
+      } else if (!this.modal) {
         this.refreshTracker();
         if (this.stage === 2 && this.stage2Done()) this.goStage(3);
+        if (this.stage === 4 && this.logistics.sulfurDelivered >= SIEGE.sulfurGoal) this.goStage(5);
       }
     }
     if (this.letterT >= 0) {
@@ -211,12 +413,20 @@ export class Campaign {
     }
   }
 
+  /** enxofre descarregado na base avançada (contador da Estrada do Enxofre) */
+  onSulfur(n: number) {
+    const L = this.logistics;
+    this.g.kc.toasts.say(`+${Math.round(n)} enxofre na base avançada (${Math.min(SIEGE.sulfurGoal, Math.floor(L.sulfurDelivered))}/${SIEGE.sulfurGoal})`, 'sulfur');
+    this.refreshTracker();
+  }
+
   /** o que enxerga: unidades, navios e edifícios do reino */
   private sources(): FowSource[] {
     const g = this.g, s: FowSource[] = [], S = FOW.sight;
     for (const u of g.units.units) if (u.faction === 'kingdom' && u.alive) s.push({ x: u.pos.x, z: u.pos.z, r: u.kind === 'worker' ? S.worker : S.soldier });
     for (const sh of g.naval.ships) if (sh.faction === 'kingdom' && sh.state !== 'sunk') s.push({ x: sh.x, z: sh.z, r: S.ship });
     for (const b of g.kc.buildings.buildings) s.push({ x: b.pos.x, z: b.pos.z, r: S.building });
+    for (const e of this.siege.engines) if (e.alive) s.push({ x: e.pos.x, z: e.pos.z, r: S.soldier });
     return s;
   }
 
@@ -324,10 +534,117 @@ export class Campaign {
     n.querySelector('.cbtns')!.appendChild(b);
   }
 
+  // ======================================================================== edifícios da fronteira
+  /** o que se constrói na margem norte (lista de edifícios) */
+  northBuild(): BuildingId[] {
+    if (this.stage < 2) return [];
+    return NORTH_BUILD.filter((id) => id !== 'rp_siege' || this.siegeUnlocked);
+  }
+
+  /** painéis próprios: armazém da fronteira, cais da fronteira, base militar e forte */
+  buildingTabs(b: Building): { title: string; tabs: Tab[] } | null {
+    const L = this.logistics, k = this.g.kc;
+    const stockRows = (st: Record<ResourceType, number>) => {
+      const rows = [...RESOURCE_TYPES, 'sulfur' as ResourceType].filter((r) => st[r] >= 1).map((r) => chip(resIcon(r), `${Math.floor(st[r])}`, RES_NAMES[r])).join('');
+      return rows || `<div class="mpnote">vazio</div>`;
+    };
+    const destRow = (body: HTMLElement) => {
+      const row = el('div', 'mpacts');
+      row.appendChild(actBtn(icon('coins'), 'Vender', 'o cargueiro vende ao zarpar', () => {
+        L.dest = 'venda';
+        k.sheet.refresh();
+      }, L.dest === 'venda'));
+      row.appendChild(actBtn(icon('house'), 'Para a aldeia', 'entra no estoque ao atracar no Porto', () => {
+        L.dest = 'aldeia';
+        k.sheet.refresh();
+      }, L.dest === 'aldeia'));
+      body.appendChild(el('div', 'mpnote', `${icon('ship')}Destino da carga do cais: <b>${L.dest === 'venda' ? 'venda' : 'a própria aldeia'}</b>`));
+      body.appendChild(row);
+    };
+    if (b.spec.id === 'rp_warehouse') {
+      const st = L.stores.find((s) => s.b === b);
+      return {
+        title: b.spec.name,
+        tabs: [{ id: 'arm', label: 'Armazém', icon: 'cart', render: (body) => {
+          if (!st) return body.appendChild(el('div', 'mpnote', 'Aguardando a conclusão da obra.'));
+          body.appendChild(el('div', 'mpchips', stockRows(st.stock)));
+          const carts = L.carts.filter((c) => c.home === st);
+          for (const c of carts) body.appendChild(el('div', 'mpnote', `${icon('cart')}<b>${c.driver?.name ?? 'sem condutor'}</b> — ${L.labelOf[c.state]} · ${Math.round(c.total)} un.`));
+          const row = el('div', 'mpacts');
+          row.appendChild(actBtn(icon('cart'), 'Nova carroça', costHtml(LOGISTICS.cartCost, k.economy), () => {
+            L.buyCart(st);
+            k.sheet.refresh();
+          }, carts.length >= LOGISTICS.maxCarts || !k.economy.canAfford(LOGISTICS.cartCost)));
+          body.appendChild(row);
+          if (!L.port?.done) body.appendChild(el('div', 'mpnote', `${icon('anchor')}O cais da fronteira ainda não está pronto: as carroças esperam.`));
+          destRow(body);
+        } }],
+      };
+    }
+    if (b === L.port) {
+      return {
+        title: 'Cais da fronteira',
+        tabs: [{ id: 'cais', label: 'Cais', icon: 'anchor', render: (body) => {
+          body.appendChild(el('div', 'mpchips', stockRows(L.dock)));
+          const t = k.trader;
+          const where = t.dockedAt(b as never) ? 'atracado aqui — embarcando' : t.state === 'toFrontier' ? 'a caminho do cais' : t.dockedAt(k.buildings.port) ? 'no Porto da aldeia' : 'em viagem';
+          body.appendChild(el('div', 'mpnote', `${icon('ship')}Cargueiro: ${where} · porão livre ${Math.round(t.capacityLeft)}`));
+          body.appendChild(el('div', 'mpnote', `${icon('cart')}Estoque do cais ${Math.round(L.dock ? Object.values(L.dock).reduce((a, v) => a + v, 0) : 0)}/${LOGISTICS.dockCap}`));
+          destRow(body);
+        } }],
+      };
+    }
+    if (b.spec.id === 'rp_base' || b.spec.id === 'rp_fort') {
+      return {
+        title: b.spec.name,
+        tabs: [{ id: 'base', label: b.spec.name, icon: 'banner', render: (body) => {
+          const near = this.g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && u.pos.distanceTo(b.pos) < 40).length;
+          body.appendChild(el('div', 'mpchips', chip(icon('soldier'), `${near}`, 'tropas por perto') + chip(icon('banner'), b.spec.id === 'rp_fort' ? '60 m' : '40 m', 'apoio regional')));
+          body.appendChild(el('div', 'mpnote', `${icon('star')}${b.spec.id === 'rp_fort' ? 'Paliçada e vigias: amplia a área segura para construir e guarda a estrada.' : 'Posto de comando: amplia a área segura e serve de ponto de reunião das tropas.'}`));
+          if (this.stage >= 4) {
+            body.appendChild(el('div', 'mpchips', chip(resIcon('sulfur'), `${Math.floor(L.sulfurDelivered)}/${SIEGE.sulfurGoal}`, 'enxofre entregue') + chip(resIcon('sulfur'), `${Math.floor(L.sulfurStock)}`, 'reserva do cerco')));
+            body.appendChild(el('div', 'mpnote', `${icon('cart')}O enxofre chega por carroça do armazém e fica reservado ao cerco: nunca é vendido nem embarcado.`));
+          }
+          if (this.stage >= 5) {
+            const S = this.siege;
+            const row = el('div', 'mpacts');
+            row.appendChild(actBtn(icon('scroll'), S.researched ? 'Cerco pesquisado' : S.researchT >= 0 ? `Pesquisando… ${Math.ceil(S.researchT)} s` : 'Pesquisa de cerco', costHtml(SIEGE.research.cost as never, k.economy), () => {
+              if (S.startResearch()) k.toasts.say('Pesquisa de cerco iniciada', 'scroll');
+              else k.toasts.say('Recursos insuficientes', 'coins');
+              k.sheet.refresh();
+            }, S.researched || S.researchT >= 0 || !k.economy.canAfford(SIEGE.research.cost as never)));
+            body.appendChild(row);
+          }
+        } }],
+      };
+    }
+    if (b.spec.id === 'rp_siege') {
+      const S = this.siege;
+      return {
+        title: b.spec.name,
+        tabs: [{ id: 'cerco', label: 'Oficina', icon: 'hammer', render: (body) => {
+          if (!b.done) return body.appendChild(el('div', 'mpnote', 'Aguardando a conclusão da obra.'));
+          const alive = S.engines.filter((e) => e.alive).length;
+          body.appendChild(el('div', 'mpchips', chip(resIcon('sulfur'), `${Math.floor(L.sulfurStock)}`, 'reserva do cerco') + chip(icon('hammer'), `${alive}`, 'bombardas')));
+          const row = el('div', 'mpacts');
+          const cost = { ...SIEGE.unit.cost };
+          row.appendChild(actBtn(icon('hammer'), S.buildT >= 0 ? `Produzindo… ${Math.ceil(S.buildT)} s` : 'Bombarda de campanha', `${costHtml(cost as never, k.economy)} · ${SIEGE.unit.sulfur} enxofre`, () => {
+            if (S.startUnit()) k.toasts.say('Bombarda em produção', 'hammer');
+            else k.toasts.say(L.sulfurStock < SIEGE.unit.sulfur ? 'Enxofre insuficiente na reserva do cerco' : 'Recursos insuficientes', 'sulfur');
+            k.sheet.refresh();
+          }, !S.canBuild()));
+          body.appendChild(row);
+          body.appendChild(el('div', 'mpnote', `${icon('star')}Unidade de cerco terrestre: lenta, rebocada por cavalo, alcance ${90} m, recarga longa. Só ela rompe o Portão do Sol.`));
+        } }],
+      };
+    }
+    return null;
+  }
+
   // ======================================================================== salvamento
   serialize() {
     if (!this.active) return null;
-    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize(), posts: this.frontier.serialize(), fleet: this.fleet.serialize() };
+    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize(), posts: this.frontier.serialize(), fleet: this.fleet.serialize(), logistics: this.logistics.serialize(), siege: this.siegeUnlocked, refuge: this.refuge.serialize(), siegeSys: this.siege.serialize(), capital: this.capital.serialize(), won: this.won };
   }
   load(d: ReturnType<Campaign['serialize']> | undefined) {
     if (!d) return;
@@ -340,11 +657,22 @@ export class Campaign {
     this.mountUi();
     this.applyRules();
     this.frontier.load(d.posts);
+    this.siegeUnlocked = !!d.siege;
+    if (this.stage >= 2) this.logistics.ensurePort();
+    this.logistics.load(d.logistics);
+    this.refuge.load(d.refuge);
+    if (this.stage >= 3) this.refuge.build();
+    this.won = !!d.won;
+    if (this.won) this.openTrade();
   }
   /** depois de recriar unidades e navios (Save): tripulações a bordo e colonos */
   afterLoad(d: ReturnType<Campaign['serialize']> | undefined) {
     if (!d) return;
     this.fleet.restore(d.fleet);
+    this.logistics.resumeRoutes();
+    this.siege.load(d.siegeSys);
+    this.capital.load(d.capital);
+    if (this.stage >= 6 && !this.capital.assault) this.capital.startAssault();
     this.refreshTracker();
   }
 }

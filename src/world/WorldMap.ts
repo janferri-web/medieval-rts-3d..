@@ -23,7 +23,7 @@ export enum TerrainType {
 }
 
 /** Recursos naturais registrados no mapa (consumidos por sistemas futuros de coleta). */
-export type ResourceKind = 'wood' | 'stone' | 'fish' | 'berries' | 'gold' | 'iron' | 'clay' | 'aeralite';
+export type ResourceKind = 'wood' | 'stone' | 'fish' | 'berries' | 'gold' | 'iron' | 'clay' | 'aeralite' | 'sulfur';
 export interface ResourceNode {
   id: number;
   kind: ResourceKind;

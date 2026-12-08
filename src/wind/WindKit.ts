@@ -89,7 +89,7 @@ export interface OarState {
   lift: number;
 }
 
-function makeMaterial(tex: THREE.DataArrayTexture, oarPivots: THREE.Vector3[] | null, oar: { value: THREE.Vector2 } | null, side: THREE.Side = THREE.FrontSide) {
+function makeMaterial(tex: THREE.DataArrayTexture, oarPivots: THREE.Vector3[] | null, oar: { value: THREE.Vector2 } | null, side: THREE.Side = THREE.FrontSide, cut: { value: number } | null = null) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side });
   const uTex = { value: tex };
   const oarP = { value: oarPivots ?? [] };
@@ -110,14 +110,17 @@ varying vec4 vPvMat;
 varying vec3 vPvCol;
 varying vec2 vPvUv;
 ${oar ? 'uniform vec2 uOar;\nuniform vec3 uOarP[20];' : ''}
+${cut && depth ? 'varying vec3 vPvW;' : ''}
 `,
     );
+    if (cut) shader.uniforms.uCut = cut;
     shader.vertexShader = replaceChunk(
       shader.vertexShader,
       '#include <begin_vertex>',
       `#include <begin_vertex>
 vPvMat = aMat;
 vPvCol = pow(aCol.rgb, vec3(2.2));
+${cut && depth ? 'vPvW = (modelMatrix * vec4(position, 1.0)).xyz;' : ''}
 vPvUv = aUv;
 {
   float kind = floor(aMat.w * 255.0 + 0.5);
@@ -149,6 +152,7 @@ ${oar ? `  if (kind >= 10.0 && kind < 30.0) {
       shader.fragmentShader,
       '#include <common>',
       `#include <common>
+${cut ? 'uniform float uCut;' : ''}
 uniform highp sampler2DArray uPvTex;
 varying vec4 vPvMat;
 varying vec3 vPvCol;
@@ -159,6 +163,7 @@ varying vec2 vPvUv;
       shader.fragmentShader,
       '#include <map_fragment>',
       `{
+  ${cut ? 'if (vWorldPosCS.y > uCut) discard;' : ''}
   float layer = floor(vPvMat.x * 255.0 + 0.5);
   vec4 t = texture(uPvTex, vec3(vPvUv, layer));
   diffuseColor.rgb *= t.rgb * vPvCol;
@@ -166,9 +171,12 @@ varying vec2 vPvUv;
     );
     shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <roughnessmap_fragment>', 'float roughnessFactor = vPvMat.y;');
     shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <metalnessmap_fragment>', 'float metalnessFactor = vPvMat.z;');
-  }, oar ? 'pv-oar' : 'pv');
+  }, (oar ? 'pv-oar' : 'pv') + (cut ? '-cut' : '') + (side === THREE.DoubleSide ? '-2s' : ''));
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  patchMaterial(depth, {}, (shader) => vertexMods(shader, true), oar ? 'pvd-oar' : 'pvd');
+  patchMaterial(depth, {}, (shader) => {
+    vertexMods(shader, true);
+    if (cut) shader.fragmentShader = replaceChunk('varying vec3 vPvW;\nuniform float uCut;\n' + shader.fragmentShader, 'void main() {', 'void main() {\n  if (vPvW.y > uCut) discard;');
+  }, (oar ? 'pvd-oar' : 'pvd') + (cut ? '-cut' : ''));
   return { m, depth };
 }
 
@@ -287,6 +295,27 @@ export class WindKit {
       } else g.add(mesh);
     }
     return g;
+  }
+
+  /**
+   * Malha de um modelo com material próprio de obra: nada acima da altura de mundo `cut.value` é
+   * desenhado (nem projeta sombra) — construção revelada de baixo para cima.
+   */
+  cutMesh(id: string, cut: { value: number }, scale = 1): THREE.Group {
+    const m = this.get(id);
+    const mats = makeMaterial(this.texOf(m.kit), null, null, m.kit === 'rp' ? THREE.DoubleSide : THREE.FrontSide, cut);
+    const g = this.mesh(id);
+    g.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.material = mats.m;
+      mesh.customDepthMaterial = mats.depth;
+    });
+    g.scale.setScalar(scale);
+    return g;
+  }
+  private texOf(kit: KitId) {
+    return this.textures.get(kit)!;
   }
 
   /** atualiza o ciclo dos remos (fase em rad) */

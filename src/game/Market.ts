@@ -2,7 +2,7 @@ import { RESOURCE_TYPES, ResourceType } from './Economy';
 
 /** Preços base (moedas por unidade) — ajustáveis. */
 export const BASE_PRICE: Record<ResourceType, number> = {
-  wood: 1.2, iron: 3.2, clay: 1.0, gold: 6.0, potato: 1.4, quinoa: 2.6, barley: 1.6, fava: 1.8, wool: 3.4, milk: 1.9, manure: 0.3, aeralite: 14, millet: 1.5, sorghum: 1.6, dates: 3.0,
+  wood: 1.2, iron: 3.2, clay: 1.0, gold: 6.0, potato: 1.4, quinoa: 2.6, barley: 1.6, fava: 1.8, wool: 3.4, milk: 1.9, manure: 0.3, aeralite: 14, millet: 1.5, sorghum: 1.6, dates: 3.0, sulfur: 0,
 };
 
 /**
@@ -18,6 +18,8 @@ export class Market {
   private phase: Record<ResourceType, number> = Object.fromEntries(RESOURCE_TYPES.map((r, i) => [r, i * 1.7])) as Record<ResourceType, number>;
   private t = 0;
   private snapT = 0;
+  /** comércio aberto com a capital libertada (campanha): compradores pagam mais */
+  tradeBonus = 1;
 
   /** Volume vendido (exportado ou vendido no Mercado): satura a demanda. */
   sold(r: ResourceType, amount: number) {
@@ -40,7 +42,7 @@ export class Market {
       this.glut[r] += (0 - this.glut[r]) * Math.min(1, dt / 240);
       // ciclo lento do comércio internacional (±8%)
       const cyc = 1 + 0.08 * Math.sin(this.t / 170 + this.phase[r]);
-      const target = BASE_PRICE[r] * cyc * Math.max(0.45, Math.min(1.6, 1 - this.glut[r] * 0.5));
+      const target = BASE_PRICE[r] * this.tradeBonus * cyc * Math.max(0.45, Math.min(1.6, 1 - this.glut[r] * 0.5));
       this.price[r] += (target - this.price[r]) * Math.min(1, dt / 40);
     }
   }

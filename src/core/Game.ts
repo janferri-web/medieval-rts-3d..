@@ -55,6 +55,7 @@ import { KingdomController } from '../game/KingdomController';
 import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
 import { Campaign } from '../campaign/Campaign';
+import { Building } from '../buildings/Building';
 import { WindKit } from '../wind/WindKit';
 import { fitKitSpecs } from '../naval/KitShips';
 import { WindTowns } from '../wind/WindTowns';
@@ -222,6 +223,8 @@ export class Game {
     loading.set(0.78, 'Carregando personagens…');
     this.characters = new CharacterAssets();
     await this.characters.load(ALL_VARIANTS, q.anisotropy, (p) => loading.set(0.78 + p * 0.06, 'Carregando personagens…'));
+    // campanha (nova ou salva): Branor e os leais entram já carregados (aliados salvos mantêm a aparência)
+    if (wantsCampaign()) await this.characters.load(['branor', 'leal_a', 'leal_b'], q.anisotropy).catch((e) => console.warn('personagens da campanha', e));
     // cavalos com malha importada (cavalaria do reino)
     await loadHorseModels(['horse_lc', 'horse_hc', 'horse_ha'], q.anisotropy);
     // lobo realista (malha importada no esqueleto do lobo do jogo); sem ele, o procedural
@@ -232,6 +235,7 @@ export class Game {
     {
       const [kit, rp] = await Promise.all([WindKit.load(q.anisotropy), WindKit.load(q.anisotropy, undefined, './rp/', ['rp'])]);
       this.rpKit = rp;
+      Building.rpKit = rp;
       fitKitSpecs(rp);
       this.wind = new WindTowns(kit, this.world, this.grid, this.nav);
       // estátuas da capital: malhas dos guerreiros posadas e assadas (perto: LOD1; longe: LOD2)
@@ -912,3 +916,15 @@ export class Game {
 }
 
 export { MAP };
+
+/** a partida usa a campanha: ?campanha, ou o jogo salvo a carregar tem a campanha */
+function wantsCampaign() {
+  if (new URLSearchParams(location.search).has('campanha')) return true;
+  try {
+    if (sessionStorage.getItem('rts-medieval.loadOnStart') !== '1') return false;
+    const raw = localStorage.getItem('rts-medieval.save.v1' + (location.search.includes('teste') ? '.teste' : '')) ?? '';
+    return raw.includes('"campaign":{');
+  } catch {
+    return false;
+  }
+}

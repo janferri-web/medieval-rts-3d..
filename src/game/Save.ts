@@ -1,3 +1,4 @@
+import type { CharacterVariant } from '../units/CharacterAssets';
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import type { Worker } from '../units/Worker';
@@ -13,6 +14,9 @@ import type { CropId } from '../farm/CropTypes';
 import type { ShipClass } from '../naval/ShipTypes';
 import { UNIT_SPECS, RecruitKind } from './Recruit';
 
+/** variantes de soldado gravadas no salvamento (leais de Branor); as demais seguem o padrão da classe */
+const KEEP_VARIANT = new Set<CharacterVariant>(['leal_a', 'leal_b']);
+
 const KEY = 'rts-medieval.save.v1' + ((window as unknown as { __SANDBOX?: boolean }).__SANDBOX || location.search.includes('teste') ? '.teste' : '');
 const LOAD_FLAG = 'rts-medieval.loadOnStart';
 
@@ -25,7 +29,7 @@ interface SaveData {
   felled: number[];
   buildings: { id: BuildingId; x: number; z: number; y: number; yaw: number; state: string; progress: number; delivered: number; prep: number; hp: number }[];
   workers: { name: string; v: string; x: number; z: number; role: string; dep?: number; field?: number; herd?: number; bld?: number; quota?: number | null }[];
-  soldiers: { kind: SoldierKind; name: string; x: number; z: number; hp: number; storm?: { gear?: Soldier['gear']; blade?: number } }[];
+  soldiers: { kind: SoldierKind; name: string; x: number; z: number; hp: number; v?: string; storm?: { gear?: Soldier['gear']; blade?: number } }[];
   riders: { kind: MountedKind; name: string; x: number; z: number; hp: number }[];
   packHorses: number;
   queues: { at: 'barracks' | 'stable'; kind: RecruitKind; paid: number }[];
@@ -113,7 +117,7 @@ export class SaveSystem {
           }
           return { ...base, role: 'idle' };
         }),
-      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom' && !quest(u) && !(u as unknown as { isChampion?: boolean }).isChampion).map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp })),
+      soldiers: g.units.units.filter((u) => u.kind !== 'worker' && !u.dead && !(u instanceof Rider) && u.faction === 'kingdom' && !quest(u) && !(u as unknown as { isChampion?: boolean }).isChampion).map((u) => ({ kind: u.kind as SoldierKind, name: u.name, x: u.pos.x, z: u.pos.z, hp: u.hp, ...(KEEP_VARIANT.has(u.avatar.variant) ? { v: u.avatar.variant } : {}) })),
       riders: kc.recruit.cavalry.riders.filter((r) => !r.dead).map((r) => ({ kind: r.mkind, name: r.name, x: r.pos.x, z: r.pos.z, hp: r.hp })),
       packHorses: kc.recruit.cavalry.packHorses.length,
       queues: (['barracks', 'stable'] as const).flatMap((at) => kc.recruit.queues[at].filter((q) => !q.dismiss).map((q) => ({ at, kind: q.spec.kind, paid: q.paid }))),
@@ -232,6 +236,8 @@ export class SaveSystem {
       hd.refreshQuality();
       return hd;
     });
+    // campanha: jazidas da margem norte antes dos mineiros (os índices salvos apontam para elas)
+    if (d.campaign) g.campaign.ensureDeposits();
     // trabalhadores e suas funções
     for (const s of d.workers) {
       const w = g.units.spawnWorker(s.v as never, s.x, s.z, null, s.name) as Worker;
@@ -243,7 +249,7 @@ export class SaveSystem {
         w.staff = true;
       } else if (s.role === 'builder' && s.bld !== undefined && blds[s.bld] && blds[s.bld].state === 'building') kc.assignBuilder(w, blds[s.bld]);
       else if (s.role === 'wood') w.assign('wood', undefined, s.quota ?? null);
-      else if (s.role === 'gold' || s.role === 'iron' || s.role === 'clay') w.assign(s.role, { deposit: s.dep !== undefined && s.dep >= 0 ? g.deposits.deposits[s.dep] : undefined });
+      else if (s.role === 'gold' || s.role === 'iron' || s.role === 'clay' || s.role === 'sulfur') w.assign(s.role, { deposit: s.dep !== undefined && s.dep >= 0 ? g.deposits.deposits[s.dep] : undefined });
     }
     // tropas
     if (d.storm) g.storm.load(d.storm);
@@ -253,7 +259,7 @@ export class SaveSystem {
     if (d.wind) g.windPeople?.load(d.wind);
     d.soldiers.forEach((s) => {
       // guerreiros bárbaros de salvamentos antigos (tribo removida) voltam como espadachins comuns
-      const u = g.units.spawnSoldier(s.kind, s.x, s.z, s.name.replace(' (bárbaro)', '')) as Soldier;
+      const u = g.units.spawnSoldier(s.kind, s.x, s.z, s.name.replace(' (bárbaro)', ''), 'kingdom', s.v && KEEP_VARIANT.has(s.v as CharacterVariant) && g.characters.has(s.v as CharacterVariant) ? (s.v as CharacterVariant) : undefined) as Soldier;
       u.hp = s.hp;
       u.combat = g.combat;
       u.ai = true;

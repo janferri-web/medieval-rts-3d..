@@ -12,7 +12,7 @@ import { BALANCE } from '../config/balance';
 import type { FarmerBehavior } from '../farm/Farmer';
 import type { Field } from '../farm/Field';
 
-export type Job = 'wood' | 'gold' | 'iron' | 'clay' | 'aeralite';
+export type Job = 'wood' | 'gold' | 'iron' | 'clay' | 'aeralite' | 'sulfur' | 'sulfur';
 export type WorkerState = 'IDLE' | 'BUSCAR' | 'CAMINHAR' | 'POSICIONAR' | 'EXTRAIR' | 'AGUARDAR_QUEDA' | 'RECOLHER' | 'CARREGAR' | 'TRANSPORTAR' | 'DEPOSITAR' | 'RETORNAR';
 
 const TOOL: Record<Job, { tool: ToolKind; grip: 'twoHandHeadR' | 'twoHandLtoR'; container: ToolKind | null }> = {
@@ -21,6 +21,7 @@ const TOOL: Record<Job, { tool: ToolKind; grip: 'twoHandHeadR' | 'twoHandLtoR'; 
   iron: { tool: 'pickaxe', grip: 'twoHandHeadR', container: 'basket' },
   clay: { tool: 'shovel', grip: 'twoHandLtoR', container: 'bucket' },
   aeralite: { tool: 'pickaxe', grip: 'twoHandHeadR', container: 'basket' },
+  sulfur: { tool: 'pickaxe', grip: 'twoHandHeadR', container: 'basket' },
 };
 
 const _v = new THREE.Vector3();
@@ -136,12 +137,19 @@ export class Worker extends Unit {
   }
 
   /** Define um papel externo (lavoura, pastoreio, obra, logística). */
+  /** troca o armazém/contexto de trabalho (campanha: colonos da margem norte entregam no armazém da fronteira) */
+  setContext(ctx: WorkContext) {
+    this.ctx = ctx;
+  }
+  get context() {
+    return this.ctx;
+  }
   setRole(r: Worker['role'] | FarmerBehavior) {
     this.cancelWork();
     this.clearFarm();
     this.job = null;
     this.quota = null;
-    if ((r as FarmerBehavior).field) this.farmer = r as FarmerBehavior;
+    if (r && (r as FarmerBehavior).field) this.farmer = r as FarmerBehavior;
     else this.role = r as Worker['role'];
   }
 
@@ -382,7 +390,7 @@ export class Worker extends Unit {
   }
 
   private findDeposit(): void {
-    const kind = this.job as 'gold' | 'iron' | 'clay' | 'aeralite';
+    const kind = this.job as 'gold' | 'iron' | 'clay' | 'aeralite' | 'sulfur';
     if (!this.deposit || this.deposit.depleted || !this.slot) {
       if (this.slot) this.slot.occupant = null;
       this.deposit = this.preferredDeposit && !this.preferredDeposit.depleted && this.preferredDeposit.freeSlot() ? this.preferredDeposit : this.ctx.findDeposit(kind, this.pos);
@@ -546,13 +554,13 @@ export class Worker extends Unit {
       fx.burst('dust', hp, out, 2, 0.6, 1);
       if (this.job === 'gold') fx.burst('goldGlint', hp, out, 5, 2.4, 1);
       // fragmento de minério cai no chão à frente
-      const lump = this.ctx.items.lump(this.job as 'gold' | 'iron' | 'aeralite', 1.6);
+      const lump = this.ctx.items.lump(this.job as 'gold' | 'iron' | 'aeralite' | 'sulfur', 1.6);
       const lp = this.worldPoint(-0.25 + Math.random() * 0.4, 0, 0.65 + Math.random() * 0.25);
       lump.position.set(lp.x, this.world.heightAt(lp.x, lp.z) + 0.04, lp.z);
       this.ctx.items.group.add(lump);
       this.groundLumps.push(lump);
       if (++this.hits >= BALANCE.minePerLoad) {
-        this.load = this.deposit.take(BALANCE.carry[this.job as 'gold' | 'iron' | 'aeralite']);
+        this.load = this.deposit.take(BALANCE.carry[this.job as 'gold' | 'iron' | 'aeralite' | 'sulfur']);
         this.stowTool(() => this.startGather());
       }
       return;

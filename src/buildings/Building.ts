@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Target } from '../combat/Targets';
 import type { Platform } from '../world/WorldMap';
-import { BUILDINGS, BuildingId, BuildingSpec } from './BuildingTypes';
+import { BUILDINGS, BuildingId, BuildingSpec, KIT_BUILDINGS, KIT_BUILDING_SCALE } from './BuildingTypes';
+import type { WindKit } from '../wind/WindKit';
 import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH, RAMP } from './BuildingModels';
 import type { CastleTextures } from './Castle';
 import { Castle, PileKind } from './Castle';
@@ -24,8 +25,81 @@ let pileMats: { log: THREE.Material; stone: THREE.Material } | null = null;
 /** modelos procedurais por tipo (kit + geometrias), compartilhados entre edifícios iguais */
 const MODEL_CACHE = new Map<string, { kit: Kit; parts: { geometry: THREE.BufferGeometry; lead: BMatKey; cast: boolean }[] }>();
 
+/**
+ * Pontos e bloqueios (referencial local, já escalados) de um edifício do kit `rp`. Bloqueio por
+ * elemento, não por caixa única: a geometria real (partes estáticas, LOD0) é rasterizada numa grade
+ * de 0,5 m e só o que fica entre 0,25 m e 2,0 m de altura (paredes, pilares, paliçadas, cochos,
+ * bancadas) bloqueia — pisos, pátios e vãos de portão ficam livres; coberturas não contam.
+ */
+const KIT_LOCAL = new Map<string, { points: Record<string, THREE.Vector3>; blocks: [number, number, number, number][] }>();
+export function kitLocal(kit: WindKit, id: BuildingId) {
+  return kitShape(kit, KIT_BUILDINGS[id]!, KIT_BUILDING_SCALE);
+}
+/**
+ * Forma ocupada por um modelo do kit (qualquer adereço de campanha também): triângulos do LOD0 entre
+ * 0,25 e 2 m de altura rasterizados numa grade de 0,5 m → retângulos por fileira (nunca uma caixa
+ * única); encaixes viram pontos locais (escalados).
+ */
+export function kitShape(kit: WindKit, model: string, S: number) {
+  const key0 = model + '@' + S;
+  const hit = KIT_LOCAL.get(key0);
+  if (hit) return hit;
+  const m = kit.get(model);
+  const points: Record<string, THREE.Vector3> = {};
+  for (const [n, sk] of m.sockets) {
+    const key = n === 'SOCKET_ENTRADA' ? 'door' : n.replace(/^SOCKET_/, '').toLowerCase();
+    points[key] = sk.p.clone().multiplyScalar(S);
+  }
+  const C = 0.5, b = m.box;
+  const x0 = b.min.x * S - 1, z0 = b.min.z * S - 1;
+  const nx = Math.ceil((b.max.x - b.min.x) * S / C) + 4, nz = Math.ceil((b.max.z - b.min.z) * S / C) + 4;
+  const occ = new Uint8Array(nx * nz);
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3();
+  for (const part of m.parts) {
+    if (part.pivot) continue;
+    const g = part.lods[0], pos = g.getAttribute('position'), ix = g.index!;
+    for (let t = 0; t < ix.count; t += 3) {
+      A.fromBufferAttribute(pos, ix.getX(t)).multiplyScalar(S);
+      B.fromBufferAttribute(pos, ix.getX(t + 1)).multiplyScalar(S);
+      P.fromBufferAttribute(pos, ix.getX(t + 2)).multiplyScalar(S);
+      const lo = Math.min(A.y, B.y, P.y), hi = Math.max(A.y, B.y, P.y);
+      if (hi < 0.25 || lo > 2.0) continue;
+      // amostras baricêntricas a cada ~0,2 m
+      const L = Math.max(A.distanceTo(B), B.distanceTo(P), P.distanceTo(A));
+      const n = Math.min(60, Math.ceil(L / 0.2));
+      for (let i = 0; i <= n; i++)
+        for (let j = 0; j <= n - i; j++) {
+          const u = i / n, v = j / n;
+          Q.copy(A).multiplyScalar(1 - u - v).addScaledVector(B, u).addScaledVector(P, v);
+          if (Q.y < 0.25 || Q.y > 2.0) continue;
+          const cx = Math.floor((Q.x - x0) / C), cz = Math.floor((Q.z - z0) / C);
+          if (cx >= 0 && cz >= 0 && cx < nx && cz < nz) occ[cz * nx + cx] = 1;
+        }
+    }
+  }
+  // fileiras de células contíguas viram retângulos
+  const blocks: [number, number, number, number][] = [];
+  for (let cz = 0; cz < nz; cz++) {
+    let cx = 0;
+    while (cx < nx) {
+      if (!occ[cz * nx + cx]) {
+        cx++;
+        continue;
+      }
+      const a = cx;
+      while (cx < nx && occ[cz * nx + cx]) cx++;
+      blocks.push([x0 + ((a + cx) / 2) * C, z0 + (cz + 0.5) * C, ((cx - a) / 2) * C, C / 2]);
+    }
+  }
+  const r = { points, blocks };
+  KIT_LOCAL.set(key0, r);
+  return r;
+}
+
 export class Building implements Target {
   static nextId = 1;
+  /** kit `rp` (campanha): edifícios da fronteira */
+  static rpKit: WindKit | null = null;
   readonly id = Building.nextId++;
   readonly faction = 'kingdom' as const;
   readonly targetKind = 'building' as const;
@@ -74,6 +148,14 @@ export class Building implements Target {
       this.group.position.copy(pos);
       this.group.rotation.y = yaw;
       this.local = { blocks: [], points: { door: new THREE.Vector3(0, 0, 11) }, smoke: [] };
+    } else if (KIT_BUILDINGS[id]) {
+      // fronteira: modelo do kit com material próprio de obra (corte de baixo para cima)
+      const kit = Building.rpKit!;
+      this.group.add(kit.cutMesh(KIT_BUILDINGS[id]!, this.cut, KIT_BUILDING_SCALE));
+      this.group.position.copy(pos);
+      this.group.rotation.y = yaw;
+      const L = kitLocal(kit, id);
+      this.local = { blocks: L.blocks, points: L.points, smoke: [] };
     } else {
       // modelo por tipo gerado uma vez (geometria compartilhada); cada edifício tem os próprios
       // materiais (corte da obra) — erguer a 2ª casa não refaz a geometria (sem travadas)
@@ -343,12 +425,17 @@ export class Port extends Building implements Store {
   private piles: Partial<Record<PileKind, THREE.InstancedMesh>> = {};
   private slots: Partial<Record<PileKind, THREE.Matrix4[]>> = {};
   readonly pierLen: number;
+  /** dono dos pisos (rampa/tabuleiro) no `WorldMap.platforms` — 'port' (aldeia) ou 'port.n' (fronteira) */
+  readonly owner: string;
 
-  constructor(pos: THREE.Vector3, yaw: number, tex: CastleTextures, kingdom: THREE.Color, pierLen: number) {
+  constructor(pos: THREE.Vector3, yaw: number, tex: CastleTextures, kingdom: THREE.Color, pierLen: number, opts: { owner?: string; built?: boolean } = {}) {
     super('port', pos, yaw, tex, kingdom, { pierLen });
     this.pierLen = pierLen;
-    this.state = 'done';
-    this.setProgress(1);
+    this.owner = opts.owner ?? 'port';
+    if (opts.built !== false) {
+      this.state = 'done';
+      this.setProgress(1);
+    }
     const st = this.local.points.storage;
     const W = (x: number, z: number) => this.toWorld(st.x + x, 0, st.z + z);
     // pontos de entrega ao redor do estrado (o trabalhador fica de frente para a pilha)
@@ -401,9 +488,9 @@ export class Port extends Building implements Store {
       return [w.x, w.z, r];
     });
     return [
-      { ax: a0.x, az: a0.z, bx: a1.x, bz: a1.z, ha: y0, hb: y0, hw: 0.8, owner: 'port' },
-      { ax: r0.x, az: r0.z, bx: r1.x, bz: r1.z, ha: y0 + PIER_DECK - RAMP.rise, hb: y0 + PIER_DECK, hw: RAMP.w / 2 - 0.2, owner: 'port' },
-      { ax: d0.x, az: d0.z, bx: q1.x, bz: q1.z, ha: y0 + PIER_DECK, hb: y0 + PIER_DECK, hw: 1.3, owner: 'port', holes: crane },
+      { ax: a0.x, az: a0.z, bx: a1.x, bz: a1.z, ha: y0, hb: y0, hw: 0.8, owner: this.owner },
+      { ax: r0.x, az: r0.z, bx: r1.x, bz: r1.z, ha: y0 + PIER_DECK - RAMP.rise, hb: y0 + PIER_DECK, hw: RAMP.w / 2 - 0.2, owner: this.owner },
+      { ax: d0.x, az: d0.z, bx: q1.x, bz: q1.z, ha: y0 + PIER_DECK, hb: y0 + PIER_DECK, hw: 1.3, owner: this.owner, holes: crane },
     ];
   }
   /** sobe/desce a rampa entre o pé (terra) e o tabuleiro do píer, pisando nas tábuas da rampa */

@@ -122,7 +122,7 @@ export class DepositSystem {
   readonly group = new THREE.Group();
   readonly deposits: Deposit[] = [];
 
-  constructor(world: WorldMap, tex: GameTextures) {
+  constructor(world: WorldMap, private tex: GameTextures) {
     this.group.name = 'depositos';
     const goldMat = (this.goldMat = createRockMaterial(tex, 0.15, 'gold'));
     const ironMat = (this.ironMat = createRockMaterial(tex, 0.1, 'iron'));
@@ -147,6 +147,7 @@ export class DepositSystem {
   private goldMat!: THREE.Material;
   private ironMat!: THREE.Material;
   private aerMat!: THREE.Material;
+  private sulfurMat: THREE.Material | null = null;
   private crystalMat!: THREE.Material;
   private clayMat!: THREE.Material;
   private nextId = 1;
@@ -186,7 +187,7 @@ export class DepositSystem {
         dep.slots.push({ pos: sp, facing: Math.atan2(d.x - sp.x, d.z - sp.z), hit, occupant: null });
       }
     } else {
-      const mat = d.kind === 'gold' ? goldMat : d.kind === 'aeralite' ? aerMat : ironMat;
+      const mat = d.kind === 'gold' ? goldMat : d.kind === 'aeralite' ? aerMat : d.kind === 'sulfur' ? (this.sulfurMat ??= createRockMaterial(this.tex, 0.02, 'sulfur')) : ironMat;
       // afloramento: bloco principal + secundários + pedregulhos
       const parts: [number, number, number, number][] = [
         [0, 0, 2.5, 1.35],

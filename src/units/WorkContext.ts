@@ -14,7 +14,7 @@ import { patchMaterial } from '../render/Materials';
 export class GroundItems {
   readonly group = new THREE.Group();
   private geo = [lumpGeometry(1), lumpGeometry(2), lumpGeometry(3)];
-  readonly mats: Record<'gold' | 'iron' | 'clay' | 'aeralite', THREE.MeshStandardMaterial>;
+  readonly mats: Record<'gold' | 'iron' | 'clay' | 'aeralite' | 'sulfur', THREE.MeshStandardMaterial>;
   constructor() {
     const mk = (o: THREE.MeshStandardMaterialParameters) => patchMaterial(new THREE.MeshStandardMaterial(o), {}) as THREE.MeshStandardMaterial;
     this.mats = {
@@ -22,9 +22,10 @@ export class GroundItems {
       iron: mk({ color: 0x5c463a, roughness: 0.75, metalness: 0.25 }),
       clay: mk({ color: 0x83563a, roughness: 0.6 }),
       aeralite: mk({ color: 0xa9b8ae, roughness: 0.3, metalness: 0.7 }),
+      sulfur: mk({ color: 0xc9b23a, roughness: 0.7 }),
     };
   }
-  lump(kind: 'gold' | 'iron' | 'clay' | 'aeralite', scale = 1): THREE.Mesh {
+  lump(kind: 'gold' | 'iron' | 'clay' | 'aeralite' | 'sulfur', scale = 1): THREE.Mesh {
     const m = new THREE.Mesh(this.geo[Math.floor(Math.random() * 3)], this.mats[kind]);
     m.scale.setScalar(scale * (0.8 + Math.random() * 0.5));
     m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
@@ -119,7 +120,7 @@ export class WorkContext {
 
   /** quem usa este contexto: o reino só procura minas próprias; a tribo, as do seu território */
   owner: 'kingdom' | 'tribe' | 'wind' = 'kingdom';
-  findDeposit(kind: 'gold' | 'iron' | 'clay' | 'aeralite', from: THREE.Vector3): Deposit | null {
+  findDeposit(kind: 'gold' | 'iron' | 'clay' | 'aeralite' | 'sulfur', from: THREE.Vector3): Deposit | null {
     let best: Deposit | null = null;
     let bd = 1e9;
     for (const d of this.deposits.deposits) {

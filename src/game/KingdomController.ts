@@ -7,7 +7,7 @@ import { TRIBE } from '../world/MapConfig';
 import { BuildingSystem } from '../buildings/BuildingSystem';
 import { Building } from '../buildings/Building';
 import { studyArt } from '../ui/StudyArt';
-import { BUILDINGS, BuildingId, BUILD_ORDER, SATISFACTION_BONUS } from '../buildings/BuildingTypes';
+import { BUILDINGS, BuildingId, BUILD_ORDER, SATISFACTION_BONUS, KIT_BUILDINGS } from '../buildings/BuildingTypes';
 import { buildingKit, makeBuildingMaterials } from '../buildings/BuildingModels';
 import { StoreRef } from '../buildings/Store';
 import { CargoTrader, PorterRole, StevedoreRole } from './Trade';
@@ -417,10 +417,12 @@ export class KingdomController {
     this.afterDesignate();
   }
   designateDeposit(d: Deposit) {
+    const why = this.g.campaign?.active ? this.g.campaign.logistics.canMine(d) : null;
+    if (why) return this.toasts.say(why, 'pick');
     const w = this.takeAvailable(d.center);
     if (!w) return;
     w.assign(d.kind, { deposit: d });
-    this.toasts.say(`${w.name}: ${d.kind === 'clay' ? 'argila' : d.kind === 'gold' ? 'mina de ouro' : d.kind === 'aeralite' ? 'mina de Aeralita' : 'mina de ferro'}`, d.kind === 'clay' ? 'clay' : d.kind === 'aeralite' ? 'aeralite' : 'pick');
+    this.toasts.say(`${w.name}: ${d.kind === 'clay' ? 'argila' : d.kind === 'gold' ? 'mina de ouro' : d.kind === 'aeralite' ? 'mina de Aeralita' : d.kind === 'sulfur' ? 'jazida de enxofre' : 'mina de ferro'}`, d.kind === 'clay' ? 'clay' : d.kind === 'aeralite' ? 'aeralite' : d.kind === 'sulfur' ? 'sulfur' : 'pick');
     this.afterDesignate();
   }
   designateField(f: Field) {
@@ -614,6 +616,7 @@ export class KingdomController {
     // depósito?
     for (const d of g.deposits.deposits) {
       if (d.center.distanceTo(p) < (d.kind === 'clay' ? 6 : 4.5) && !d.depleted) {
+        if (d.hidden && d.kind !== 'aeralite') continue; // jazida ainda não descoberta (enxofre antes de Branor)
         if (d.hidden) {
           this.toasts.say('Aeralita · uma alcateia ocupa a região', 'wolf');
           return true;
@@ -621,7 +624,7 @@ export class KingdomController {
         this.select({ kind: 'deposit', d });
         const anchor = d.center.clone().setY(d.center.y + 2);
         const n = d.slots.filter((s) => s.occupant !== null).length;
-        this.bubble.show(() => this.screen(anchor), [{ icon: d.kind === 'clay' ? 'clay' : 'pick', label: 'Designar trabalhador', fn: () => this.designateDeposit(d), badge: n ? String(n) : '' }], d.kind === 'clay' ? 'Argila' : d.kind === 'gold' ? 'Mina de ouro' : d.kind === 'aeralite' ? 'Mina de Aeralita' : 'Mina de ferro');
+        this.bubble.show(() => this.screen(anchor), [{ icon: d.kind === 'clay' ? 'clay' : 'pick', label: 'Designar trabalhador', fn: () => this.designateDeposit(d), badge: n ? String(n) : '' }], d.kind === 'clay' ? 'Argila' : d.kind === 'gold' ? 'Mina de ouro' : d.kind === 'aeralite' ? 'Mina de Aeralita' : d.kind === 'sulfur' ? 'Jazida de enxofre' : 'Mina de ferro');
         this.ring(d.center, 4);
         return true;
       }
@@ -729,6 +732,7 @@ export class KingdomController {
     if (this.thumbs.has(key)) return this.thumbs.get(key);
     let obj: THREE.Object3D;
     if (id === 'hall') obj = (this.buildings.hall?.castle?.group ?? null)?.clone() ?? this.hallThumbObj();
+    else if (KIT_BUILDINGS[id]) obj = Building.rpKit!.mesh(KIT_BUILDINGS[id]!, 0);
     else {
       const kit = buildingKit(id, this.g.kingdomColor, { pierLen: 10 });
       obj = kit.build(makeBuildingMaterials({ ...this.g.tex.castle, bark: [this.g.tex.barkAlbedo, this.g.tex.barkNormal] }, { value: 999 }, 0), false);
@@ -744,9 +748,11 @@ export class KingdomController {
 
   private renderBuildList(body: HTMLElement, w: Worker | null) {
     const grid = el('div', 'grid');
-    for (const id of BUILD_ORDER) {
+    // campanha: edifícios da fronteira (margem norte); a oficina de cerco só depois da pesquisa
+    const extra = this.g.campaign?.active ? this.g.campaign.northBuild() : [];
+    for (const id of [...BUILD_ORDER, ...extra]) {
       const s = BUILDINGS[id];
-      if (!s.buildable) continue;
+      if (!s.buildable && !extra.includes(id)) continue;
       const exists = s.unique && this.buildings.get(id);
       const ruin = s.unique && this.buildings.ruinOf(id);
       const needHall = id !== 'hall' && id !== 'house' && !this.buildings.hall;
@@ -812,7 +818,7 @@ export class KingdomController {
     const c = this.buildings.check(m.id, m.x, m.z, m.yaw, { access });
     const afford = this.economy.canAfford(BUILDINGS[m.id].cost);
     // campanha: fora da margem inicial só perto de um posto seguro (nunca em zona hostil)
-    const zone = this.g.campaign?.active ? this.g.campaign.frontier.buildOk(m.x, m.z) : null;
+    const zone = this.g.campaign?.active ? (KIT_BUILDINGS[m.id] && !north ? 'só na margem norte' : this.g.campaign.frontier.buildOk(m.x, m.z)) : null;
     if (zone) {
       c.ok = false;
       c.reasons.unshift(zone);
@@ -905,7 +911,9 @@ export class KingdomController {
   }
 
   assignBuilder(w: Worker, b: Building) {
-    w.setRole(new BuilderRole(w, b, this.buildings, this.store, this.g.fx, this.g.nav, (bb) => this.onBuilt(bb)));
+    // campanha: obra na margem norte busca o material no armazém da fronteira (ou nas provisões do desembarque)
+    const store = (this.g.campaign?.active && b.pos.z < -118 ? this.g.campaign.logistics.builderStore(b.pos) : null) ?? this.store;
+    w.setRole(new BuilderRole(w, b, this.buildings, store, this.g.fx, this.g.nav, (bb) => this.onBuilt(bb)));
   }
   private rebuild(b: Building, w: Worker | null) {
     const builder = w && w.available ? w : this.takeAvailable(b.pos);
@@ -941,6 +949,7 @@ export class KingdomController {
 
   onBuilt(b: Building) {
     this.toasts.say(`${b.spec.name} concluído`, b.spec.id === 'house' ? 'house' : 'crown');
+    if (this.g.campaign?.active) this.g.campaign.logistics.onBuilt(b);
     if (b.spec.id === 'blacksmith') {
       // o ferreiro: um morador passa a trabalhar na forja (martelando metal, faíscas e fogo)
       const w = this.available()[0];
@@ -1024,6 +1033,12 @@ export class KingdomController {
       case 'stable':
         tabs.push({ id: 'r', label: 'Cavalaria', icon: 'horse', render: (body) => this.recruit.renderRecruit(body, 'stable') });
         break;
+    }
+    // campanha: armazém da fronteira, cais da fronteira, base e forte
+    const camp = this.g.campaign?.active ? this.g.campaign.buildingTabs(b) : null;
+    if (camp) {
+      this.sheet.open('b' + b.id, camp.title, img, camp.tabs);
+      return;
     }
     this.sheet.open('b' + b.id, b.spec.name, img, tabs);
   }

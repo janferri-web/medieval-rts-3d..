@@ -2,7 +2,7 @@ import { ICON, icon, IconName } from './Icons';
 import type { Cost, Economy, ResourceType } from '../game/Economy';
 
 const RES_ICON: Record<ResourceType | 'coins', IconName> = {
-  wood: 'wood', iron: 'iron', clay: 'clay', gold: 'gold', potato: 'potato', quinoa: 'quinoa', barley: 'barley', fava: 'fava', wool: 'wool', milk: 'milk', manure: 'manure', aeralite: 'aeralite', millet: 'millet', sorghum: 'sorghum', dates: 'dates', coins: 'coins',
+  wood: 'wood', iron: 'iron', clay: 'clay', gold: 'gold', potato: 'potato', quinoa: 'quinoa', barley: 'barley', fava: 'fava', wool: 'wool', milk: 'milk', manure: 'manure', aeralite: 'aeralite', millet: 'millet', sorghum: 'sorghum', dates: 'dates', sulfur: 'sulfur', coins: 'coins',
 };
 export const resIcon = (r: ResourceType | 'coins') => icon(RES_ICON[r]);
 

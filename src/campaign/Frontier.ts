@@ -267,6 +267,13 @@ export class Frontier {
     if (z > CHAPADA.south + 10) return null;
     for (const p of this.posts) if ((p.state === 'ocupado' || p.state === 'disputado') && Math.hypot(x - p.def.x, z - p.def.z) < p.def.r + 20) return 'zona hostil';
     for (const p of this.posts) if (p.held && Math.hypot(x - p.def.x, z - p.def.z) < p.def.buildR) return null;
+    // terreno aliado em volta do refúgio de Branor (depois do encontro)
+    if (this.g.campaign.refuge?.allied(x, z)) return null;
+    // apoio regional: base militar (40 m) e forte (60 m) concluídos ampliam a área segura
+    for (const b of this.g.kc.buildings.buildings) {
+      const r = b.spec.id === 'rp_fort' ? 60 : b.spec.id === 'rp_base' ? 40 : 0;
+      if (r && b.done && Math.hypot(x - b.pos.x, z - b.pos.z) < r) return null;
+    }
     return 'longe de um posto seguro';
   }
 

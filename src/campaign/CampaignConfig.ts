@@ -119,3 +119,124 @@ export const POSTS: PostDef[] = [
     props: [{ model: 'torre', dx: 11, dz: 2, yaw: 0 }, { model: 'torre', dx: -11, dz: 2, yaw: 0 }, { model: 'estandarte', dx: 0, dz: 5, yaw: 0 }],
   },
 ];
+
+/**
+ * Logística da fronteira (etapa 2+): armazém → carregador → carroça → cais da fronteira → estivador →
+ * cargueiro → venda (ou a própria aldeia). Valores ajustáveis.
+ */
+export const LOGISTICS = {
+  /** lote que o carregador põe na carroça (unidades) */
+  lot: 10,
+  /** lotes por carroça */
+  cartLots: 3,
+  /** custo de uma carroça (madeira, ferro, moedas) e limite por armazém */
+  cartCost: { wood: 60, iron: 10, coins: 20 },
+  maxCarts: 3,
+  /** velocidade da carroça (m/s) em reta plana; curva e subida reduzem */
+  cartSpeed: 3.6,
+  /** capacidade do estoque do cais da fronteira (unidades) */
+  dockCap: 180,
+  /** a carroça parte com carga parcial depois de esperar (s) sem estoque no armazém */
+  partialWait: 12,
+  /** onde procurar a margem do cais da fronteira (perto da praia de desembarque) */
+  dockBox: { x0: 20, x1: 120, z0: -170, z1: -120 },
+  dockTarget: { x: 62, z: -150 },
+};
+
+/** jazidas da margem norte (ids reais do sistema de jazidas; seed fixa) */
+export const NORTH_DEPOSITS: { kind: 'clay' | 'iron' | 'gold'; x: number; z: number; seed: number; post: string }[] = [
+  { kind: 'clay', x: 34, z: -186, seed: 701, post: 'praia' },
+  { kind: 'clay', x: 72, z: -258, seed: 702, post: 'entroncamento' },
+  { kind: 'iron', x: 162, z: -398, seed: 703, post: 'encosta' },
+  { kind: 'gold', x: -4, z: -372, seed: 704, post: 'vereda' },
+];
+
+/**
+ * Refúgio de Branor (etapa 3): recuo da serra a oeste, atrás da cauda do Morro da Baleia, fora da
+ * vista da margem e longe do portão da capital (acesso pela trilha da vereda). Pistas em sequência
+ * (marcas e rastros, fogueira apagada, rastros subindo o recuo); jazidas de enxofre no setor aliado.
+ */
+export const REFUGE = {
+  camp: { x: -100, z: -505, yaw: 0.9 },
+  /** raio do terreno aliado em volta do acampamento (construção e mineração livres) */
+  alliedR: 70,
+  clues: [
+    { kind: 'tracks', x: -30, z: -412, yaw: -0.9, text: 'Rastros de botas saindo da trilha e marcas de lâmina num tronco de buriti, apontando para o oeste.', steps: null },
+    { kind: 'fire', x: -62, z: -462, yaw: 0, text: 'Fogueira apagada com cinzas ainda mornas e restos de pão de quinoa — alguém acampou aqui há pouco.', steps: null },
+    { kind: 'tracks', x: -86, z: -488, yaw: -0.7, text: 'Pegadas subindo entre as rochas do recuo da serra, longe da vista da margem.', steps: null },
+  ] as { kind: 'tracks' | 'fire'; x: number; z: number; yaw: number; text: string; steps: [number, number, number][] | null }[],
+  sulfur: [
+    { x: -84, z: -540, seed: 801 },
+    { x: -112, z: -470, seed: 802 },
+  ],
+};
+
+/** fluxo do enxofre e do cerco (etapas 4–6), valores ajustáveis */
+export const SIEGE = {
+  /** meta da Estrada do Enxofre: unidades descarregadas na base avançada */
+  sulfurGoal: 40,
+  /** pesquisa fictícia de cerco (feita na base avançada) */
+  research: { time: 60, cost: { coins: 120, wood: 40 } as Record<string, number> },
+  /** unidade de cerco terrestre: custo (o enxofre sai do estoque do cerco), tempo de produção */
+  unit: { time: 40, cost: { wood: 80, iron: 40, coins: 60 } as Record<string, number>, sulfur: 20 },
+  /** aliados de Branor no ponto de reunião (uma única vez, quando a primeira unidade fica pronta) */
+  allies: ['swordsman', 'swordsman', 'spearman', 'spearman', 'spearman', 'archer', 'archer'] as const,
+};
+
+/** frente da capital (Aldeia da Areia): zona de defesa, resposta limitada e assalto final */
+export const CAPITAL = {
+  /** centro da zona a esta distância do Portão do Sol, para fora (m), e raio */
+  zoneOffset: 40,
+  zoneR: 75,
+  /** segundos de aviso antes da resposta */
+  warnGrace: 8,
+  /** no máximo `responses` respostas por janela (s): nunca uma cadeia sem fim */
+  responses: 2,
+  responseWindow: 300,
+  /** margem além da zona até onde a resposta persegue (m) */
+  chasePad: 12,
+  response: ['swordsman', 'swordsman', 'spearman', 'spearman', 'spearman', 'archer', 'archer', 'archer'] as const,
+  gateHp: 1400,
+  front: ['spearman', 'spearman', 'swordsman', 'swordsman', 'spearman', 'archer', 'archer', 'archer', 'swordsman', 'spearman'] as const,
+  guard: ['swordsman', 'swordsman', 'spearman', 'spearman', 'archer', 'archer'] as const,
+  ravianHp: 900,
+  /** reforços durante o assalto: a cada `waveEvery` s se restarem menos de `waveBelow`, até `maxWaves` */
+  waveEvery: 80,
+  waveBelow: 5,
+  maxWaves: 3,
+  wave: ['swordsman', 'spearman', 'spearman', 'archer'] as const,
+};
+
+/** encontro no refúgio: o plano de Branor (texto da interface, sobre o retrato dele) */
+export const BRANOR_PLAN = {
+  title: 'No refúgio da serra',
+  body: [
+    'Então foram vocês que seguiram as marcas. Poucos sabem ler o que deixamos nas pedras.',
+    'Ravian guarda a Aldeia da Areia atrás do Portão do Sol. Espadas sozinhas não o abrem. Mas nesta serra há enxofre, e os mestres de cerco do meu pai sabiam o que fazer com ele.',
+    'Levem o enxofre ao seu armazém e daí, em carroças, à sua base avançada. Nada disso vai para navios: é a reserva do cerco. Quando a primeira peça de cerco ficar pronta, meus leais se juntarão a vocês no ponto de reunião.',
+    'O terreno em volta deste acampamento é nosso. Construam e minerem aqui sem medo.',
+  ],
+};
+
+/** segundo pergaminho (recompensa da libertação) */
+export const SECOND_SCROLL = {
+  title: 'O Pergaminho das Flechas da Rã da Serra',
+  body: [
+    'O portão caiu, Ravian foi vencido e as famílias da Aldeia da Areia voltaram às ruas sem que uma casa fosse derrubada. Os Vardanos não esquecem quem lutou ao lado deles.',
+    'Entrego-lhes o pergaminho que meus guardas da serra guardaram por gerações: as Flechas da Rã da Serra. Seus arqueiros aprenderão a preparar as pontas como faziam nossos caçadores — um ferimento que enfraquece o inimigo.',
+    'As terras libertadas continuam livres, mas o cais da capital está aberto aos seus navios. Que o comércio entre nossos povos seja a nova muralha.',
+  ],
+};
+
+/** epílogo (arte da capital) e efeitos da vitória */
+export const EPILOGUE = {
+  title: 'A Coroa da Serra',
+  body: [
+    'Branor volta ao salão da Aldeia da Areia sem coroa na cabeça, de manto cinza-oliva, entre os moradores que nunca deixaram de esperar por ele.',
+    'Os reforços de Ravian não virão mais. Os comerciantes da capital agora compram as cargas do seu reino a preços melhores.',
+  ],
+  /** multiplicador dos preços de venda (comércio com a capital) */
+  tradeBonus: 1.15,
+  /** Flechas da Rã da Serra (efeito fictício): dano dos arqueiros do reino */
+  frogArrows: 1.2,
+};

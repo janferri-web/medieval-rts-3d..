@@ -7,12 +7,12 @@ import type { Port } from '../buildings/Building';
 import type { Store } from '../buildings/Store';
 import type { Worker } from '../units/Worker';
 import type { Economy, ResourceType } from './Economy';
-import { RESOURCE_TYPES } from './Economy';
+import { RESOURCE_TYPES, emptyStock } from './Economy';
 import type { Market } from './Market';
 import type { Particles } from '../fx/Particles';
 import { BALANCE } from '../config/balance';
 
-export type TraderState = 'docked' | 'departing' | 'away' | 'arriving' | 'docking';
+export type TraderState = 'docked' | 'departing' | 'away' | 'arriving' | 'docking' | 'toFrontier';
 
 /** ponto de entrada/saída do cargueiro (borda do mapa, na baía a nordeste) */
 const ENTRY = new THREE.Vector2(232, -222);
@@ -37,6 +37,15 @@ export class CargoTrader {
   /** chamada ao chegar (o jogo decide quantos moradores vêm) */
   onArrival: ((t: CargoTrader) => void) | null = null;
   private dockFrom: { x: number; z: number; h: number } | null = null;
+  /** cais onde está (ou para onde vai) atracar: o Porto da aldeia ou o cais da fronteira */
+  at: Port;
+  /**
+   * Campanha: parada no cais da fronteira antes de seguir viagem (o estivador de lá embarca a carga
+   * das carroças). `want` decide se vale a escala.
+   */
+  frontier: { port: Port; want: () => boolean } | null = null;
+  /** carga da fronteira expedida para a própria aldeia (creditada ao atracar no Porto; não é vendida) */
+  readonly homeCargo = emptyStock();
   private dockT = 0;
   private wood: THREE.Material;
 
@@ -46,6 +55,7 @@ export class CargoTrader {
     private economy: Economy,
     private market: Market,
   ) {
+    this.at = port;
     const b = port.berth(8);
     this.ship = naval.spawn('cargo', 'kingdom', b.x, b.z, b.heading, 'Santa Clara');
     this.wood = (naval as unknown as { mats: { wood: THREE.Material } }).mats?.wood ?? new THREE.MeshStandardMaterial({ color: 0x6a5038 });
@@ -69,9 +79,12 @@ export class CargoTrader {
   get docked() {
     return this.state === 'docked';
   }
+  dockedAt(p: Port) {
+    return this.state === 'docked' && this.at === p;
+  }
   get capacityLeft() {
     let s = 0;
-    for (const r of RESOURCE_TYPES) s += this.economy.shipCargo[r];
+    for (const r of RESOURCE_TYPES) s += this.economy.shipCargo[r] + this.homeCargo[r];
     return Math.max(0, BALANCE.port.shipCapacity - s);
   }
   get cargoTotal() {
@@ -86,7 +99,7 @@ export class CargoTrader {
     s.throttle = 0;
     s.root.updateMatrixWorld(true);
     const sides = s.model.boarding;
-    const pe = this.port.pierEnd();
+    const pe = this.at.pierEnd();
     let best = sides[0];
     let bd = 1e9;
     for (const b of sides) {
@@ -99,7 +112,7 @@ export class CargoTrader {
     }
     const bw = s.toWorld(best.pos, new THREE.Vector3());
     // fim da prancha: na borda do píer, em frente ao ponto de embarque
-    const root = this.port.pierRoot();
+    const root = this.at.pierRoot();
     const dir = new THREE.Vector3().subVectors(pe, root).setY(0).normalize();
     const t = THREE.MathUtils.clamp(new THREE.Vector3().subVectors(bw, root).dot(dir), 2, root.distanceTo(pe));
     const side = new THREE.Vector3(dir.z, 0, -dir.x);
@@ -122,7 +135,7 @@ export class CargoTrader {
   }
   /** ponta do píer junto à prancha */
   plankEndOnPier(out = new THREE.Vector3()) {
-    return out.copy(this.plank ? this.plank.end : this.port.pierEnd());
+    return out.copy(this.plank ? this.plank.end : this.at.pierEnd());
   }
 
   /** Embarca mercadorias (estivador) — tira do armazém do porto já ao pegar a carga. */
@@ -156,12 +169,12 @@ export class CargoTrader {
     switch (this.state) {
       case 'docked': {
         s.speed = 0;
-        const b = this.port.berth(s.spec.beam);
+        const b = this.at.berth(s.spec.beam);
         // mantém o casco junto ao píer (amarras)
         s.x += (b.x - s.x) * Math.min(1, dt * 0.8);
         s.z += (b.z - s.z) * Math.min(1, dt * 0.8);
         // parte quando o tempo acaba, todos desembarcaram e (carregamento concluído ou porão cheio)
-        const loading = this.loadingActive?.() ?? false;
+        const loading = (this.at === this.port ? this.loadingActive?.() : this.frontierLoading?.()) ?? false;
         if (this.timer <= 0 && !this.passengers.length && (!loading || this.capacityLeft <= 0 || this.timer < -40)) this.depart();
         break;
       }
@@ -189,7 +202,7 @@ export class CargoTrader {
         this.dockT += dt / 9;
         const k = Math.min(1, this.dockT);
         const e = k * k * (3 - 2 * k);
-        const b = this.port.berth(s.spec.beam);
+        const b = this.at.berth(s.spec.beam);
         const f = this.dockFrom!;
         let dh = b.heading - f.h;
         dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -201,20 +214,63 @@ export class CargoTrader {
           this.state = 'docked';
           this.timer = BALANCE.port.dockTime;
           this.moor();
-          this.disembark?.(this);
+          if (this.at === this.port) {
+            this.unloadHome();
+            this.disembark?.(this);
+          }
         }
         break;
       }
+      case 'toFrontier':
+        if (!s.navigating) {
+          s.stopNav();
+          this.state = 'docking';
+          this.dockFrom = { x: s.x, z: s.z, h: s.heading };
+          this.dockT = 0;
+        }
+        break;
     }
   }
 
   /** o jogo informa se o estivador ainda está carregando */
   loadingActive: (() => boolean) | null = null;
+  /** estivador do cais da fronteira ainda embarcando */
+  frontierLoading: (() => boolean) | null = null;
   /** o jogo conduz o desembarque dos passageiros */
   disembark: ((t: CargoTrader) => void) | null = null;
 
+  /** carga da fronteira para a aldeia: entra no estoque interno ao atracar no Porto */
+  private unloadHome() {
+    let n = 0;
+    for (const r of RESOURCE_TYPES) {
+      const q = this.homeCargo[r];
+      if (q <= 0) continue;
+      this.economy.stock[r] += q;
+      this.homeCargo[r] = 0;
+      n += q;
+    }
+    if (n > 0) {
+      this.economy.changed();
+      this.onHomeCargo?.(n);
+    }
+  }
+  onHomeCargo: ((n: number) => void) | null = null;
+
   private depart() {
     this.unmoor();
+    // escala na fronteira: a venda fica para a partida de lá (mesma regra: vendido ao zarpar para fora)
+    if (this.at === this.port && this.frontier && this.capacityLeft >= 6 && this.frontier.want()) {
+      const fp = this.frontier.port;
+      const b = fp.berth(this.ship.spec.beam);
+      const ax = b.x + Math.sin(b.heading) * 22, az = b.z + Math.cos(b.heading) * 22;
+      const appr = this.naval.nav.nearestOk(ax, az, this.ship.spec, 30);
+      if (appr && this.ship.goTo(appr.x, appr.y, undefined, 5)) {
+        this.at = fp;
+        this.state = 'toFrontier';
+        return;
+      }
+    }
+    this.at = this.port;
     this.sell();
     this.voyages++;
     this.state = 'departing';
@@ -264,8 +320,10 @@ export class StevedoreRole {
     private trader: CargoTrader,
     private economy: Economy,
     private fx: Particles,
+    /** cais da fronteira: estoque do cais e destino da carga (venda ou a própria aldeia) */
+    private opts: { stock?: Record<ResourceType, number>; toShip?: (r: ResourceType, n: number) => void; staff?: boolean } = {},
   ) {
-    w.staff = true;
+    if (opts.staff !== false) w.staff = true;
     w.avatar.equip('main', null, 'rightFist');
     w.avatar.equip('carry', null, 'basket');
   }
@@ -273,12 +331,19 @@ export class StevedoreRole {
   get active() {
     return this.busy || !!this.carrying;
   }
+  /** carga nas mãos (salvamento: volta ao estoque de origem) */
+  get inHand() {
+    return this.carrying;
+  }
+  private get stock() {
+    return this.opts.stock ?? this.economy.portStock;
+  }
 
   private pickResource(): ResourceType | null {
     let best: ResourceType | null = null;
     let bq = 0.99;
     for (const r of RESOURCE_TYPES) {
-      const q = this.economy.portStock[r];
+      const q = this.stock[r];
       if (q > bq) {
         bq = q;
         best = r;
@@ -290,8 +355,8 @@ export class StevedoreRole {
   update() {
     if (this.busy) return;
     const w = this.w;
-    if (!this.trader.docked || this.trader.capacityLeft < 1 || this.trader.passengers.length) {
-      this.label = this.trader.docked ? 'Estivador — aguardando' : 'Estivador — navio em viagem';
+    if (!this.trader.dockedAt(this.port) || this.trader.capacityLeft < 1 || this.trader.passengers.length) {
+      this.label = this.trader.dockedAt(this.port) ? 'Estivador — aguardando' : 'Estivador — navio em viagem';
       const home = this.port.drop.food.stand;
       if (!w.moving && w.pos.distanceTo(home) > 3) w.moveTo(home.x, home.z, undefined, { clip: 'walk', speed: BALANCE.walkSpeed });
       return;
@@ -307,13 +372,13 @@ export class StevedoreRole {
     w.moveTo(dp.stand.x, dp.stand.z, () =>
       w.faceTo(dp.facing, () =>
         w.playAction('liftCrate', () => {
-          const n = Math.min(this.economy.portStock[r], BALANCE.port.loaderCarry * (StevedoreRole.carryMul()), this.trader.capacityLeft);
+          const n = Math.min(this.stock[r], BALANCE.port.loaderCarry * (StevedoreRole.carryMul()), this.trader.capacityLeft);
           if (n <= 0) {
             this.busy = false;
             return;
           }
           // a carga sai do armazém e fica nas mãos do estivador (em trânsito)
-          this.economy.portStock[r] -= n;
+          this.stock[r] -= n;
           this.economy.inTransit[r] += n;
           this.carrying = { r, n };
           w.avatar.equip('carry', r === 'wood' ? 'logs' : 'basket', 'basket');
@@ -422,7 +487,7 @@ export class StevedoreRole {
   private abort() {
     if (this.carrying) {
       this.economy.inTransit[this.carrying.r] -= this.carrying.n;
-      this.economy.portStock[this.carrying.r] += this.carrying.n;
+      this.stock[this.carrying.r] += this.carrying.n;
       this.carrying = null;
     }
     this.w.avatar.equip('carry', null, 'basket');
@@ -433,7 +498,8 @@ export class StevedoreRole {
     if ((clip === 'deposit' || clip === 'depositLog') && name === 'release' && this.carrying) {
       const { r, n } = this.carrying;
       this.economy.inTransit[r] -= n;
-      this.trader.load(r, n);
+      if (this.opts.toShip) this.opts.toShip(r, n);
+      else this.trader.load(r, n);
       this.carrying = null;
       this.w.avatar.equip('carry', null, 'basket');
       const p = this.trader.deckPoint();
