@@ -196,6 +196,7 @@ export class Cart {
   private boardT = -1;
   private boardWait = 0;
   private reroutes = 0;
+  private lastLegT = 0;
   private boardStill = 0;
   private boardP = new THREE.Vector3();
   private seatClip = 'idle';
@@ -506,9 +507,14 @@ export class Cart {
       if (this.pathI === this.path.length - 1) target = Math.min(target, Math.max(0.6, dist * 0.6));
       const maxTurn = (Math.max(this.speed, 0.4) / 5.5) * dt; // raio de giro ~5,5 m (lança + animal)
       this.heading += THREE.MathUtils.clamp(err, -maxTurn, maxTurn);
-      if (this.pathI === this.path.length - 1 && dist < 1.2) {
+      // fim da rota: chegou; ou o ponto ficou dentro do círculo de giro (rodaria em volta dele para
+      // sempre) — para ali mesmo; e, por segurança, no máximo 10 s rodeando o último ponto
+      const lastLeg = this.pathI === this.path.length - 1;
+      this.lastLegT = lastLeg ? this.lastLegT + dt : 0;
+      if (lastLeg && (dist < 1.2 || (dist < 4.5 && Math.abs(err) > 0.9) || this.lastLegT > 10)) {
         this.path = [];
         target = 0;
+        this.lastLegT = 0;
       }
     }
     this.speed += THREE.MathUtils.clamp(target - this.speed, -2.2 * dt, 1.2 * dt);
