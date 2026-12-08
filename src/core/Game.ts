@@ -56,6 +56,7 @@ import { SaveSystem } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
 import { Campaign } from '../campaign/Campaign';
 import { WindKit } from '../wind/WindKit';
+import { fitKitSpecs } from '../naval/KitShips';
 import { WindTowns } from '../wind/WindTowns';
 import { STATUES, bakeStatue } from '../wind/WindStatues';
 import { WindPeople } from '../wind/WindPeople';
@@ -114,6 +115,8 @@ export class Game {
   /** arco 1: Os Senhores da Tempestade (tribo, raio, lobos, conselheiros) */
   storm!: StormArc;
   campaign!: Campaign;
+  /** kit dos modelos da campanha (barcos, bases, carroça, jazidas) */
+  rpKit: WindKit | null = null;
   /** País do Vento (Aldeia da Areia, povoados, minas, porto) */
   wind!: WindTowns;
   /** população, produção e transporte do País do Vento */
@@ -227,7 +230,9 @@ export class Game {
     // País do Vento: modelos importados (kits com texture array) montados nos assentamentos
     loading.set(0.835, 'Erguendo o País do Vento…');
     {
-      const kit = await WindKit.load(q.anisotropy);
+      const [kit, rp] = await Promise.all([WindKit.load(q.anisotropy), WindKit.load(q.anisotropy, undefined, './rp/', ['rp'])]);
+      this.rpKit = rp;
+      fitKitSpecs(rp);
       this.wind = new WindTowns(kit, this.world, this.grid, this.nav);
       // estátuas da capital: malhas dos guerreiros posadas e assadas (perto: LOD1; longe: LOD2)
       for (const [name, spec] of Object.entries(STATUES)) this.wind.statues.set(name, [bakeStatue(this.units, spec, 1, 1.12), bakeStatue(this.units, spec, 2, 1.12)]);
@@ -243,6 +248,7 @@ export class Game {
       buildings: () => this.buildingTargets(),
       onGroundImpact: (p, k) => this.groundImpact(p, k),
     }, q.level === 'low' ? 500 : q.level === 'medium' ? 800 : 1100);
+    this.naval.rpKit = this.rpKit;
     this.scene.add(this.naval.group);
     this.combat = new CombatSystem(() => this.units.units, this.naval, this.sfx);
     this.combat.nav = this.nav;

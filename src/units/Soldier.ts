@@ -51,6 +51,8 @@ export class Soldier extends Unit {
   combat: CombatSystem | null = null;
   fireArrows = false;
   /** multiplicadores das melhorias do Ferreiro (injetados pelo jogo; valem para existentes e novos) */
+  /** campanha: arqueiros embarcados sempre usam flechas de fogo */
+  static fireAboard = false;
   static atkMul: (s: Soldier) => number = () => 1;
   static defMul: (s: Soldier) => number = () => 1;
   /** vantagem por tipo de alvo (lanceiros contra cavalaria) */
@@ -404,7 +406,7 @@ export class Soldier extends Unit {
     else this.faceTo(face);
     if (Math.abs(angDiff(face, this.yaw)) > 0.5) return;
     if (this.kind === 'archer') {
-      this.fireArrows = t.targetKind !== 'unit' || Math.random() < 0.25;
+      this.fireArrows = t.targetKind !== 'unit' || Math.random() < 0.25 || (!!this.carrier && Soldier.fireAboard);
       if (this.action !== 'arShoot') this.playAction('arShoot', undefined, 0.25);
       return;
     }

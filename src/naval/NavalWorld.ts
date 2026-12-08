@@ -3,7 +3,9 @@ import { Diplomacy } from '../combat/Factions';
 import { Ship, GunState } from './Ship';
 import { NavalNav } from './NavalNav';
 import { buildShip, createShipMaterials, ShipMaterials } from './ShipBuilder';
-import { SHIP_SPECS, ShipClass, FACTIONS, Faction } from './ShipTypes';
+import { buildKitShip } from './KitShips';
+import type { WindKit } from '../wind/WindKit';
+import { SHIP_SPECS, ShipClass, FACTIONS, Faction, isKitShip } from './ShipTypes';
 import type { WorldMap } from '../world/WorldMap';
 import type { Target, FactionId } from '../combat/Targets';
 import { SpriteFX } from '../fx/SpriteFX';
@@ -80,6 +82,8 @@ export class NavalWorld {
   readonly fx: SpriteFX;
   readonly decals: WaterDecals;
   readonly mats: ShipMaterials;
+  /** kit dos barcos da campanha (modelos importados) */
+  rpKit: WindKit | null = null;
   private barrels: THREE.InstancedMesh;
   private carriages: THREE.InstancedMesh;
   private ballsMesh: THREE.InstancedMesh;
@@ -191,7 +195,8 @@ export class NavalWorld {
   }
 
   spawn(cls: ShipClass, faction: Faction['id'], x: number, z: number, heading: number, name: string): Ship {
-    const model = buildShip(SHIP_SPECS[cls], FACTIONS[faction], this.mats);
+    if (isKitShip(cls) && !this.rpKit) throw new Error('barco da campanha sem o kit rp: ' + cls);
+    const model = isKitShip(cls) ? buildKitShip(this.rpKit!, SHIP_SPECS[cls]) : buildShip(SHIP_SPECS[cls], FACTIONS[faction], this.mats);
     const s = new Ship(model, FACTIONS[faction], this.nav, this);
     s.name = name;
     s.place(x, z, heading);

@@ -3,7 +3,17 @@
  * Dimensões em metros, comprimidas ~0,7× em relação às históricas para caberem no lago mantendo
  * coerência com humanos de 1,8 m, árvores de 10–20 m e o castelo.
  */
-export type ShipClass = 'caravel' | 'nau' | 'galleon' | 'cargo';
+export type ShipClass = 'caravel' | 'nau' | 'galleon' | 'cargo' | KitShipClass;
+/** barcos da campanha (modelos importados do kit `rp`, ver `naval/KitShips`) */
+export type KitShipClass = 'rp_scout' | 'rp_colonist' | 'rp_archer' | 'rp_cargo';
+export const KIT_SHIP_CLASSES: KitShipClass[] = ['rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'];
+export function isKitShip(cls: ShipClass): cls is KitShipClass {
+  return cls.startsWith('rp_');
+}
+/** porte usado pela física (inércia, adernamento, balanço, tripulação) */
+export function hullSize(cls: ShipClass): 'caravel' | 'nau' | 'galleon' {
+  return cls === 'caravel' || cls === 'rp_scout' || cls === 'rp_colonist' || cls === 'rp_archer' ? 'caravel' : cls === 'nau' || cls === 'rp_cargo' ? 'nau' : 'galleon';
+}
 
 export interface MastSpec {
   z: number; // posição ao longo do casco (+Z proa)
@@ -234,6 +244,32 @@ SHIP_SPECS.cargo = {
   armor: 0.1,
   hasBoat: false,
 };
+
+/**
+ * Barcos da campanha (A Coroa da Serra): modelos importados, sem canhões. Comprimento, boca, calado e
+ * pontal são medidos da malha em `fitKitSpecs` (KitShips); aqui ficam os atributos de jogo.
+ */
+function kitSpec(cls: KitShipClass, name: string, o: Partial<ShipSpec>): ShipSpec {
+  return {
+    ...SHIP_SPECS.caravel,
+    cls,
+    name,
+    forecastle: null,
+    aftcastle: { len: 0, levels: 0 },
+    masts: [],
+    bowsprit: 0,
+    guns: [0, 0],
+    range: 0,
+    reload: 99,
+    damage: 0,
+    hasBoat: false,
+    ...o,
+  };
+}
+SHIP_SPECS.rp_scout = kitSpec('rp_scout', 'Barco batedor', { hp: 240, maxSpeed: 5.4, accel: 0.95, turnRate: 0.6, capacity: 4, archerSlots: 0, armor: 0.05 });
+SHIP_SPECS.rp_colonist = kitSpec('rp_colonist', 'Barco de colonos', { hp: 420, maxSpeed: 4.4, accel: 0.62, turnRate: 0.4, capacity: 8, archerSlots: 0, armor: 0.1 });
+SHIP_SPECS.rp_archer = kitSpec('rp_archer', 'Barco de arqueiros', { hp: 520, maxSpeed: 4.6, accel: 0.62, turnRate: 0.38, capacity: 8, archerSlots: 8, armor: 0.15 });
+SHIP_SPECS.rp_cargo = kitSpec('rp_cargo', 'Barco de carga', { hp: 600, maxSpeed: 3.9, accel: 0.45, turnRate: 0.28, capacity: 8, archerSlots: 0, armor: 0.12 });
 
 /** Identidade visual de cada povo. */
 export interface Faction {

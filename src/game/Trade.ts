@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { NavalWorld } from '../naval/NavalWorld';
 import type { Ship } from '../naval/Ship';
 import { Gangplank } from '../naval/Transport';
+import { SHIP_SPECS, type ShipClass } from '../naval/ShipTypes';
 import type { Port } from '../buildings/Building';
 import type { Store } from '../buildings/Store';
 import type { Worker } from '../units/Worker';
@@ -50,6 +51,19 @@ export class CargoTrader {
     this.wood = (naval as unknown as { mats: { wood: THREE.Material } }).mats?.wood ?? new THREE.MeshStandardMaterial({ color: 0x6a5038 });
     this.moor();
     this.timer = BALANCE.port.dockTime;
+  }
+
+  /** Troca o navio mercante (campanha: barco de carga do kit). Só no cais; a carga embarcada segue no novo. */
+  useClass(cls: ShipClass, name: string) {
+    if (this.ship.spec.cls === cls) return;
+    const wasDocked = this.state === 'docked';
+    this.unmoor();
+    const old = this.ship;
+    const b = this.port.berth(SHIP_SPECS[cls].beam);
+    this.ship = this.naval.spawn(cls, 'kingdom', b.x, b.z, b.heading, name);
+    this.ship.root.visible = old.root.visible;
+    this.naval.remove(old);
+    if (wasDocked) this.moor();
   }
 
   get docked() {

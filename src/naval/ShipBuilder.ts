@@ -122,6 +122,8 @@ export interface ShipModel {
   /** piso andável do convés principal em (x, z) local: altura ou null (amurada, mastros, castelos, carga) */
   deckWalk: (x: number, z: number) => number | null;
   spec: ShipSpec;
+  /** animação própria do modelo (barcos importados: leme, bandeira, remos) */
+  tick?: (ship: import('./Ship').Ship, dt: number, t: number) => void;
 }
 
 // ---------------------------------------------------------------- forma do casco

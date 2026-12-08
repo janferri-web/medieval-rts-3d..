@@ -23,7 +23,7 @@ export type { DropPoint } from './Store';
 export type PileKind = 'wood' | 'gold' | 'iron' | 'clay' | 'food' | 'wool' | 'manure';
 export const pileOf = (r: ResourceType): PileKind => (r === 'potato' || r === 'quinoa' || r === 'barley' || r === 'fava' || r === 'milk' ? 'food' : r === 'aeralite' ? 'gold' : (r as PileKind));
 
-function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTexture {
+export function flagTexture(kingdom: THREE.Color, w = 256, h = 160): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -62,7 +62,7 @@ const RUIN_GLSL = `{
 }`;
 
 /** Material de bandeira: tecido ondulando ao vento (vertex shader), preso na borda x=0. */
-function flagMaterial(tex: THREE.Texture, hanging: boolean) {
+export function flagMaterial(tex: THREE.Texture, hanging: boolean) {
   const m = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.85 });
   patchMaterial(m, {}, (shader) => {
     shader.vertexShader = replaceChunk(

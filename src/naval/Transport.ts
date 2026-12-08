@@ -243,6 +243,10 @@ export class LandingOp {
   private side: 1 | -1 = 1;
   /** mantém a prancha depois da tropa (o jogador desembarca quando quiser) */
   keepPlank = false;
+  /** arqueiros também desembarcam (padrão: ficam a bordo dando cobertura) */
+  withArchers = false;
+  /** já saíram do posto mas ainda não pisaram em terra (convés, amurada, prancha ou bote) */
+  inTransit = 0;
   /** prancha armada (só depois da âncora) */
   get exitPlank() {
     return this.plank;
@@ -321,7 +325,7 @@ export class LandingOp {
         this.naval.decals.ring(bow.x, 0.03, bow.z, 0.3, 3, 2.5, 0.6);
         this.phase = 'desembarcando';
         this.timer = 0;
-        this.queue = (s.aboard.map((a) => a.unit as Unit) as Unit[]).filter((u) => !u.dead && u.kind !== 'archer');
+        this.queue = (s.aboard.map((a) => a.unit as Unit) as Unit[]).filter((u) => !u.dead && (this.withArchers || u.kind !== 'archer'));
         this.setupExit();
       }
     }
@@ -344,6 +348,7 @@ export class LandingOp {
   }
 
   private release(u: Unit) {
+    this.inTransit++;
     const sAboard = this.ship.aboard;
     const i = sAboard.findIndex((a) => a.unit === u);
     if (i >= 0) sAboard.splice(i, 1);
@@ -501,6 +506,7 @@ export class LandingOp {
   }
 
   private ashore(u: Unit) {
+    this.inTransit = Math.max(0, this.inTransit - 1);
     u.idleClip = (u as Soldier).prefix ? `${(u as Soldier).prefix}Idle` : 'idle';
     const n = this.landed.length;
     this.landed.push(u);

@@ -478,7 +478,7 @@ export class InvasionScenario {
   shipInfo(s: Ship) {
     const troops = s.aboard.filter((a) => !(a.unit as Unit).dead);
     const arch = troops.filter((a) => (a.unit as Unit).kind === 'archer').length;
-    const cls = { caravel: 'Caravela de guerra', nau: 'Nau de guerra', galleon: 'Galeão pesado', cargo: 'Nau mercante' }[s.spec.cls];
+    const cls = ({ caravel: 'Caravela de guerra', nau: 'Nau de guerra', galleon: 'Galeão pesado', cargo: 'Nau mercante' } as Record<string, string>)[s.spec.cls] ?? s.spec.name;
     return {
       title: `${s.name} — ${cls}`,
       lines: [

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ShipModel } from './ShipBuilder';
-import type { ShipSpec, Faction } from './ShipTypes';
+import { hullSize, type ShipSpec, type Faction } from './ShipTypes';
 import type { NavalNav } from './NavalNav';
 import type { Target, FactionId } from '../combat/Targets';
 import type { NavalWorld } from './NavalWorld';
@@ -197,7 +197,8 @@ export class Ship implements Target {
     // curva: precisa de seguimento (velocidade) e tem inércia proporcional ao porte
     const steerK = THREE.MathUtils.clamp(this.speed / (s.maxSpeed * 0.35), 0.12, 1);
     const omT = this.rudder * s.turnRate * steerK;
-    const inertia = s.cls === 'caravel' ? 0.8 : s.cls === 'nau' ? 1.5 : 2.4;
+    const sz = hullSize(s.cls);
+    const inertia = sz === 'caravel' ? 0.8 : sz === 'nau' ? 1.5 : 2.4;
     this.omega += (omT - this.omega) * Math.min(1, dt / inertia);
     this.heading += this.omega * dt;
     let nx = this.x + Math.sin(this.heading) * this.speed * dt;
@@ -207,7 +208,9 @@ export class Ship implements Target {
     const fx = Math.sin(this.heading) * s.length * 0.45, fz = Math.cos(this.heading) * s.length * 0.45;
     const bowNow = this.nav.depthAt(this.x + fx, this.z + fz), bowNext = this.nav.depthAt(nx + fx, nz + fz);
     const hereNow = this.nav.depthAt(this.x, this.z), hereNext = this.nav.depthAt(nx, nz);
-    if (this.state === 'ok' && ((bowNext < 0.7 && bowNext <= bowNow + 1e-3) || (hereNext < s.draft * 0.6 && hereNext <= hereNow + 1e-3))) {
+    // barcos leves da campanha (calado < 1,5 m) encostam mais na praia: a proa só sente abaixo de 0,4 m
+    const bowMin = s.draft < 1.5 ? 0.4 : 0.7;
+    if (this.state === 'ok' && ((bowNext < bowMin && bowNext <= bowNow + 1e-3) || (hereNext < s.draft * 0.6 && hereNext <= hereNow + 1e-3))) {
       this.speed *= Math.max(0, 1 - dt * 3);
       nx = this.x;
       nz = this.z;
@@ -225,7 +228,7 @@ export class Ship implements Target {
     this.x = nx;
     this.z = nz;
     // adernamento: para fora da curva, maior nos navios pequenos
-    const heelK = s.cls === 'caravel' ? 0.11 : s.cls === 'nau' ? 0.07 : 0.05;
+    const heelK = sz === 'caravel' ? 0.11 : sz === 'nau' ? 0.07 : 0.05;
     this.heel = damp(this.heel, THREE.MathUtils.clamp(-this.omega * this.speed * heelK * 6, -0.14, 0.14), 1.5, dt);
     // impulsos (recuo de canhões, impactos): mola amortecida
     this.kickV += (-this.kick * 6 - this.kickV * 2.2) * dt;
@@ -233,6 +236,7 @@ export class Ship implements Target {
     // velas: enfunadas conforme a velocidade e o pano
     const u = this.model.sailMat.userData.u as { uFill: { value: number }; uTear: { value: number }; uBurn: { value: number } };
     u.uFill.value = damp(u.uFill.value, 0.25 + 0.75 * Math.min(1, this.throttle + this.speed / s.maxSpeed) * (this.state === 'ok' ? 1 : 0.2), 1.2, dt);
+    this.model.tick?.(this, dt, t);
     // canhões
     for (const g of this.guns) {
       if (g.reload > 0) g.reload -= dt;
@@ -246,7 +250,7 @@ export class Ship implements Target {
     if (this.fire > 0) {
       this.hp -= this.fire * 8 * dt;
       // a tripulação combate o fogo (navios maiores têm mais homens); acima de ~60% ele se alastra
-      const crew = s.cls === 'caravel' ? 0.035 : s.cls === 'nau' ? 0.05 : 0.065;
+      const crew = sz === 'caravel' ? 0.035 : sz === 'nau' ? 0.05 : 0.065;
       this.fire = THREE.MathUtils.clamp(this.fire + (this.fire > 0.62 ? 0.02 : -crew) * dt, 0, 1);
       u.uBurn.value = Math.max(u.uBurn.value, this.fire * 0.8);
       if (this.hp <= 0 && this.state === 'ok') this.destroy();
@@ -262,7 +266,8 @@ export class Ship implements Target {
   private syncTransform(t: number) {
     const s = this.spec;
     // ondas: navios pequenos balançam mais e mais rápido
-    const k = s.cls === 'caravel' ? 1 : s.cls === 'nau' ? 0.7 : 0.5;
+    const sz = hullSize(s.cls);
+    const k = sz === 'caravel' ? 1 : sz === 'nau' ? 0.7 : 0.5;
     const tt = t + this.wavePhase;
     const heave = (Math.sin(tt * 0.9 * (1.3 - k * 0.3)) * 0.12 + Math.sin(tt * 1.7 + 1) * 0.05) * k;
     const pitch = (Math.sin(tt * 0.75 + 0.5) * 0.018 + Math.sin(tt * 1.35) * 0.008) * k;

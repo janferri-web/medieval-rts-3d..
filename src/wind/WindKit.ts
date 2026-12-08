@@ -11,7 +11,7 @@ import { replaceChunk, globalUniforms } from '../render/GlobalUniforms';
  * cor); os remos da galé giram no sombreador em volta do tolete (`aMat.w` = 10+i bombordo, 20+i estibordo).
  */
 
-export type KitId = 'arch' | 'naval';
+export type KitId = 'arch' | 'naval' | 'rp';
 interface Range {
   o: number;
   n: number;
@@ -52,7 +52,6 @@ export interface KitModel {
   depth: THREE.MeshDepthMaterial;
 }
 
-const BASE = './pv/';
 
 async function fetchBuf(url: string): Promise<ArrayBuffer> {
   const r = await fetch(url);
@@ -90,8 +89,8 @@ export interface OarState {
   lift: number;
 }
 
-function makeMaterial(tex: THREE.DataArrayTexture, oarPivots: THREE.Vector3[] | null, oar: { value: THREE.Vector2 } | null) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: THREE.FrontSide });
+function makeMaterial(tex: THREE.DataArrayTexture, oarPivots: THREE.Vector3[] | null, oar: { value: THREE.Vector2 } | null, side: THREE.Side = THREE.FrontSide) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side });
   const uTex = { value: tex };
   const oarP = { value: oarPivots ?? [] };
   const vertexMods = (shader: THREE.WebGLProgramParametersWithUniforms, depth: boolean) => {
@@ -183,16 +182,18 @@ export class WindKit {
   /** remos da galé (todas as galés remam juntas) */
   readonly oar = { value: new THREE.Vector2() };
 
-  static async load(aniso: number, onProgress?: (p: number) => void): Promise<WindKit> {
+  /** `base`/`kits`: kit do País do Vento (padrão) ou o da campanha A Coroa da Serra (`./rp/`, ['rp']) */
+  static async load(aniso: number, onProgress?: (p: number) => void, BASE = './pv/', kits: KitId[] = ['arch', 'naval']): Promise<WindKit> {
     const k = new WindKit();
     const kit = (await (await fetch(BASE + 'kit.json')).json()) as { textures: Record<KitId, { file: string; res: number; layers: number; names: string[] }>; models: Record<string, ModelDesc> };
-    for (const id of ['arch', 'naval'] as KitId[]) k.layers.set(id, kit.textures[id].names);
-    for (const id of ['arch', 'naval'] as KitId[]) {
+    for (const id of kits) k.layers.set(id, kit.textures[id].names);
+    for (const id of kits) {
       const t = kit.textures[id];
       k.textures.set(id, await loadStrip(BASE + t.file, t.res, t.layers, aniso));
     }
     const shared = k.shared;
-    for (const id of ['arch', 'naval'] as KitId[]) shared.set(id, makeMaterial(k.textures.get(id)!, null, null));
+    // kit da campanha: velas, bandeiras e lonas são planos de face única no modelo → face dupla
+    for (const id of kits) shared.set(id, makeMaterial(k.textures.get(id)!, null, null, id === 'rp' ? THREE.DoubleSide : THREE.FrontSide));
     const ids = Object.keys(kit.models);
     let done = 0;
     await Promise.all(

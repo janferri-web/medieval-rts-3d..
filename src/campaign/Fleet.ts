@@ -1,0 +1,414 @@
+import * as THREE from 'three';
+import type { Game } from '../core/Game';
+import type { Ship } from '../naval/Ship';
+import type { Unit } from '../units/Unit';
+import type { Worker } from '../units/Worker';
+import { Soldier } from '../units/Soldier';
+import { Gangplank, LandingOp, embarkViaPlank, plankEnd } from '../naval/Transport';
+import { isKitShip } from '../naval/ShipTypes';
+import { chip, actBtn, stepper, el, icon } from '../ui/KingdomUI';
+import { BALANCE } from '../config/balance';
+
+/** embarque em curso: o barco encosta na margem mais próxima das unidades e arma a prancha */
+interface EmbarkOp {
+  ship: Ship;
+  units: Unit[];
+  slots: number[];
+  site: { anchor: THREE.Vector2; beach: THREE.Vector2; facing: number };
+  phase: 'aproximando' | 'estabilizando' | 'embarcando';
+  side: 1 | -1;
+  hold: number;
+  t: number;
+  plank: Gangplank | null;
+  done: number;
+}
+
+const _r = new THREE.Ray();
+const _m = new THREE.Matrix4();
+const _b = new THREE.Box3();
+const _p = new THREE.Vector3();
+
+/**
+ * Frota do jogador na campanha (barcos do kit, sem canhões). Toque num barco abre o painel
+ * compacto: Embarcar (tropas selecionadas ou colonos), Navegar (toque na água) e Desembarcar
+ * (toque na margem). O espaço no convés é reservado antes de as unidades saírem de terra; o
+ * embarque e o desembarque usam a prancha e os postos reais do convés (`LandingOp`,
+ * `embarkViaPlank`). Arqueiros embarcados atiram flechas de fogo. Barco perdido: quem estava a
+ * bordo nada até a margem mais próxima (ou se perde, se não houver margem por perto).
+ */
+export class CampaignFleet {
+  /** ação pendente à espera de um toque no mapa */
+  pending: { kind: 'sail' | 'land'; ship: Ship } | null = null;
+  readonly embarks: EmbarkOp[] = [];
+  readonly landings: LandingOp[] = [];
+  /** colonos desembarcados fora da aldeia (ficam à espera de obra ou base) */
+  readonly colonists = new Set<Worker>();
+  private colonistsWanted = 4;
+  private rescued = new Set<Ship>();
+
+  constructor(private g: Game) {}
+
+  /** barcos de guerra/transporte do jogador (o cargueiro do comércio fica de fora) */
+  ships(): Ship[] {
+    return this.g.kc.recruit.fleet.filter((s) => s.alive);
+  }
+
+  /** passageiros + vagas já reservadas */
+  private reserved(s: Ship) {
+    const set = new Set<number>(s.aboard.map((a) => a.slot));
+    for (const op of this.embarks) if (op.ship === s) for (const i of op.slots) set.add(i);
+    return set;
+  }
+  freeSlots(s: Ship) {
+    const r = this.reserved(s);
+    return s.model.slots.map((_, i) => i).filter((i) => !r.has(i));
+  }
+  private busy(s: Ship) {
+    return this.embarks.some((o) => o.ship === s) || this.landings.some((o) => o.ship === s && o.phase !== 'concluído');
+  }
+
+  // ======================================================================== toque
+  /** devolve true quando consumiu o toque */
+  tap(ray: THREE.Ray, p: THREE.Vector3 | null): boolean {
+    if (this.pending) {
+      const pd = this.pending;
+      this.pending = null;
+      if (!p || !pd.ship.alive) return true;
+      if (pd.kind === 'sail') this.sail(pd.ship, p);
+      else this.land(pd.ship, p);
+      return true;
+    }
+    const s = this.pick(ray);
+    if (!s) return false;
+    this.open(s);
+    return true;
+  }
+
+  pick(ray: THREE.Ray): Ship | null {
+    let best: Ship | null = null, bd = Infinity;
+    for (const s of this.ships()) {
+      if (!s.root.visible) continue;
+      _m.copy(s.root.matrixWorld).invert();
+      _r.copy(ray).applyMatrix4(_m);
+      const sp = s.spec;
+      _b.min.set(-sp.beam / 2 - 0.6, -1, -sp.length / 2 - 0.6);
+      _b.max.set(sp.beam / 2 + 0.6, 6, sp.length / 2 + 0.6);
+      if (_r.intersectBox(_b, _p)) {
+        const d = _p.applyMatrix4(s.root.matrixWorld).distanceTo(ray.origin);
+        if (d < bd) {
+          bd = d;
+          best = s;
+        }
+      }
+    }
+    return best;
+  }
+
+  // ======================================================================== painel
+  open(s: Ship) {
+    const k = this.g.kc;
+    const thumb = isKitShip(s.spec.cls) ? k.recruit.shipThumb(s.spec.cls as never) : icon('ship');
+    k.panel.open('ship:' + s.name, s.name, thumb, 1, 1, s.spec.name, (b) => this.render(s, b));
+  }
+
+  private render(s: Ship, body: HTMLElement) {
+    const k = this.g.kc;
+    const cap = s.model.slots.length;
+    const aboard = s.aboard.length;
+    const troops = k.army.current().filter((u) => !this.g.kc.recruit.cavalry.isRider(u));
+    const free = this.freeSlots(s).length;
+    const busy = this.busy(s);
+    const chips = el('div', 'mpchips');
+    chips.innerHTML =
+      chip(icon('health'), `${Math.round(s.hpFrac * 100)}%`, 'Casco', s.hpFrac) +
+      chip(icon('people'), `${aboard}/${cap}`, 'A bordo', aboard / Math.max(1, cap)) +
+      chip(icon('ship'), s.navigating ? 'Navegando' : busy ? 'Manobrando' : 'Parado', 'Estado');
+    body.appendChild(chips);
+    if (s.spec.archerSlots) body.appendChild(el('div', 'mpnote', `${icon('arrow')}Arqueiros a bordo lançam flechas de fogo`));
+    // colonos (trabalhadores disponíveis)
+    const avail = k.available().length;
+    this.colonistsWanted = Math.max(1, Math.min(this.colonistsWanted, free || 1));
+    body.appendChild(
+      stepper(icon('worker'), this.colonistsWanted, free, () => {
+        this.colonistsWanted = Math.max(1, this.colonistsWanted - 1);
+        k.panel.refresh();
+      }, () => {
+        this.colonistsWanted = Math.min(free, this.colonistsWanted + 1);
+        k.panel.refresh();
+      }, this.colonistsWanted < free),
+    );
+    const row = el('div', 'mpacts');
+    row.appendChild(actBtn(icon('worker'), 'Colonos', `${avail} livres`, () => this.embarkWorkers(s, this.colonistsWanted), busy || !free || !avail));
+    row.appendChild(actBtn(icon('embark'), 'Embarcar', troops.length ? `${troops.length} tropas` : 'selecione tropas', () => this.embark(s, troops), busy || !free || !troops.length));
+    row.appendChild(actBtn(icon('anchor'), 'Navegar', 'toque na água', () => this.ask('sail', s), s.state !== 'ok'));
+    row.appendChild(actBtn(icon('back'), 'Desembarcar', 'toque na margem', () => this.ask('land', s), busy || !aboard));
+    body.appendChild(row);
+  }
+
+  private ask(kind: 'sail' | 'land', s: Ship) {
+    this.pending = { kind, ship: s };
+    this.g.kc.panel.close();
+    this.g.kc.toasts.say(kind === 'sail' ? 'Toque na água para navegar' : 'Toque na margem para desembarcar', kind === 'sail' ? 'anchor' : 'back');
+  }
+
+  /** pontos que o ancoradouro deve evitar: o píer do Porto (os barcos não o atravessam) e outros barcos */
+  private avoid(self: Ship) {
+    const port = this.g.kc.buildings.port;
+    const a = port.pierRoot(), b = port.pierEnd();
+    const pts: THREE.Vector2[] = [];
+    for (let t = 0; t <= 1.001; t += 0.125) pts.push(new THREE.Vector2(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t));
+    for (const o of this.g.naval.ships) if (o !== self && o.alive && o.root.visible) pts.push(new THREE.Vector2(o.x, o.z));
+    return pts;
+  }
+
+  // ======================================================================== ordens
+  sail(s: Ship, p: THREE.Vector3) {
+    const nav = this.g.naval.nav;
+    const at = nav.depthAt(p.x, p.z) > s.spec.draft + 0.3 ? new THREE.Vector2(p.x, p.z) : nav.nearestOk(p.x, p.z, s.spec, 18);
+    if (!at || !s.goTo(at.x, at.y, undefined, Math.max(4, s.spec.length * 0.35))) {
+      this.g.kc.toasts.say('Sem rota navegável até lá', 'anchor');
+      return false;
+    }
+    this.g.kc.army.marker(new THREE.Vector3(at.x, 0, at.y));
+    return true;
+  }
+
+  land(s: Ship, p: THREE.Vector3) {
+    const g = this.g;
+    if (!s.aboard.length) return null;
+    const site = g.naval.nav.landingSite(p, s.spec, this.avoid(s));
+    if (!site) {
+      g.kc.toasts.say('Nenhuma praia acessível ali', 'back');
+      return null;
+    }
+    s.stopNav();
+    const op = new LandingOp(s, site, g.naval, g.naval.mats.wood, (u) => {
+      if (u.kind === 'worker') this.settle(u as Worker);
+    });
+    op.keepPlank = true;
+    // no barco de arqueiros eles ficam a bordo dando cobertura; nos demais, todos descem
+    if (!s.spec.archerSlots) op.withArchers = true;
+    this.landings.push(op);
+    g.kc.army.marker(new THREE.Vector3(site.beach.x, 0, site.beach.y));
+    return op;
+  }
+
+  /** Embarca tropas (reserva os postos antes de tirá-las de terra). */
+  embark(s: Ship, units: Unit[]) {
+    const free = this.freeSlots(s);
+    if (!free.length) return null;
+    // arqueiros preferem os postos de tiro
+    const list = [...units].filter((u) => !u.dead && !u.carrier && !u.transfer).slice(0, free.length);
+    if (!list.length) return null;
+    const slots: number[] = [];
+    const take = (pref: 'archer' | 'troop') => {
+      const i = free.findIndex((n) => s.model.slots[n].kind === pref);
+      return free.splice(i >= 0 ? i : 0, 1)[0];
+    };
+    for (const u of list) slots.push(take(u.kind === 'archer' ? 'archer' : 'troop'));
+    const c = new THREE.Vector3();
+    for (const u of list) c.add(u.pos);
+    c.multiplyScalar(1 / list.length);
+    const site = this.g.naval.nav.landingSite(c, s.spec, this.avoid(s));
+    if (!site) {
+      this.g.kc.toasts.say('Nenhuma margem acessível perto das unidades', 'embark');
+      return null;
+    }
+    this.g.kc.army.select([]);
+    for (const u of list) {
+      if (u.kind === 'worker') (u as Worker).reserved = true;
+      // aguardam junto à margem enquanto o barco encosta
+      u.moveTo(site.beach.x + (Math.random() - 0.5) * 3, site.beach.y + (Math.random() - 0.5) * 3, undefined, { clip: u instanceof Soldier && u.prefix ? `${u.prefix}Walk` : 'walk', speed: BALANCE.walkSpeed });
+    }
+    // já há um embarque em curso neste barco (ainda chegando): os novos entram na mesma operação
+    const cur = this.embarks.find((o) => o.ship === s && o.phase !== 'embarcando');
+    if (cur) {
+      cur.units.push(...list);
+      cur.slots.push(...slots);
+      for (const u of list) u.moveTo(cur.site.beach.x + (Math.random() - 0.5) * 3, cur.site.beach.y + (Math.random() - 0.5) * 3, undefined, { clip: u instanceof Soldier && u.prefix ? `${u.prefix}Walk` : 'walk', speed: BALANCE.walkSpeed });
+      this.g.kc.panel.close();
+      return cur;
+    }
+    s.stopNav();
+    // chega perto do ancoradouro (barcos leves giram curto)
+    s.goTo(site.anchor.x, site.anchor.y, undefined, Math.max(2.5, s.spec.length * 0.15));
+    const op: EmbarkOp = { ship: s, units: list, slots, site, phase: 'aproximando', t: 0, plank: null, done: 0, side: 1, hold: 0 };
+    this.embarks.push(op);
+    this.g.kc.panel.close();
+    return op;
+  }
+
+  embarkWorkers(s: Ship, n: number) {
+    const k = this.g.kc;
+    const ws = k.available().sort((a, b) => a.pos.distanceTo(s.root.position) - b.pos.distanceTo(s.root.position)).slice(0, n);
+    return this.embark(s, ws);
+  }
+
+  /** colono em terra fora da aldeia: fica disponível com ponto de reunião no posto seguro mais próximo */
+  settle(w: Worker) {
+    this.colonists.add(w);
+    w.reserved = false;
+    const at = new THREE.Vector3(w.pos.x, 0, w.pos.z);
+    w.home = () => this.rally(at);
+  }
+  /** ponto de reunião dos colonos: armazém da fronteira, posto seguro ou a própria praia */
+  rally(near: THREE.Vector3) {
+    const g = this.g;
+    const st = g.campaign.frontierStore?.(near);
+    if (st) return st;
+    const p = g.campaign.frontier.nearestHeld(near.x, near.z);
+    return p ? new THREE.Vector3(p.def.x, 0, p.def.z) : near;
+  }
+  /** mesma margem do lago? (a aldeia fica ao sul; colonos e postos, ao norte) */
+  static north(z: number) {
+    return z < -118;
+  }
+
+  // ======================================================================== simulação
+  update(dt: number) {
+    for (const op of [...this.embarks]) this.updateEmbark(op, dt);
+    for (const op of [...this.landings]) {
+      op.update(dt);
+      // recolhe a prancha só quando o último já pisou em terra
+      if (op.phase === 'concluído' && (op.inTransit <= 0 || !op.ship.alive)) {
+        op.dispose();
+        this.landings.splice(this.landings.indexOf(op), 1);
+      }
+    }
+    for (const w of [...this.colonists]) if (w.dead) this.colonists.delete(w);
+    // barco perdido com gente a bordo: todos saem para a margem mais próxima
+    for (const s of this.g.naval.ships) {
+      if (s.faction !== 'kingdom' || s.alive || this.rescued.has(s)) continue;
+      this.rescued.add(s);
+      this.rescue(s);
+    }
+  }
+
+  private updateEmbark(op: EmbarkOp, dt: number) {
+    const s = op.ship, g = this.g;
+    op.t += dt;
+    const end = () => {
+      op.plank?.mesh.removeFromParent();
+      this.embarks.splice(this.embarks.indexOf(op), 1);
+      for (const u of op.units) if (u.kind === 'worker' && !u.carrier) (u as Worker).reserved = false;
+    };
+    if (!s.alive) return end();
+    if (op.phase === 'aproximando') {
+      const d = Math.hypot(op.site.anchor.x - s.x, op.site.anchor.y - s.z);
+      // perto, encalhando na margem ou sem rota: alinha o costado com a praia
+      if (d < Math.max(3, s.spec.length * 0.2) || s.aground > 1.5 || (!s.navigating && op.t > 4) || op.t > 90) {
+        s.stopNav();
+        op.phase = 'estabilizando';
+        op.hold = 0;
+      }
+      return;
+    }
+    if (op.phase === 'estabilizando') {
+      const toBeach = Math.atan2(op.site.beach.x - s.x, op.site.beach.y - s.z);
+      op.side = s.bearingTo(op.site.beach.x, op.site.beach.y) > 0 ? 1 : -1;
+      s.holdHeading = toBeach - op.side * Math.PI / 2;
+      s.holdThrottle = 0.12;
+      op.hold += dt;
+      if (!((s.speed < 0.35 && op.hold > 4) || op.hold > 12)) return;
+      s.holdHeading = null;
+      s.holdThrottle = 0;
+      const pe = plankEnd(g.naval, s, op.side, op.site.beach);
+      if (!pe) {
+        g.kc.toasts.say('O barco não alcança a margem: aproxime-o de uma praia rasa', 'embark');
+        return end();
+      }
+      op.plank = new Gangplank(s, op.side, pe, g.naval.mats.wood);
+      g.naval.group.add(op.plank.mesh);
+      op.plank.update();
+      op.phase = 'embarcando';
+      op.units.forEach((u, i) => {
+        if (u.dead) return;
+        embarkViaPlank(u, s, op.plank!, op.slots[i], () => {
+          op.done++;
+          if (u.kind === 'worker') this.colonists.delete(u as Worker);
+        });
+      });
+      return;
+    }
+    op.plank?.update();
+    // segura o barco parado junto à margem enquanto embarcam
+    s.throttle = 0;
+    s.speed *= Math.max(0, 1 - dt * 2);
+    const pending = op.units.filter((u) => !u.dead && !u.carrier).length;
+    if (!pending || op.t > 120) {
+      // quem não conseguiu subir volta a ficar livre (nada é removido de terra sem vaga)
+      end();
+    }
+  }
+
+  /** náufragos: cada um nada até a margem mais próxima (sem duplicar nem ficar preso no casco) */
+  private rescue(s: Ship) {
+    const g = this.g;
+    const list = s.aboard.splice(0).map((a) => a.unit as Unit);
+    for (const u of list) {
+      if (u.dead) continue;
+      const from = u.pos.clone();
+      u.carrier = null;
+      const shore = g.nav.nearestFree(from.x, from.z, 40);
+      if (!shore) {
+        u.die();
+        continue;
+      }
+      const to = new THREE.Vector3(shore.x, g.world.heightAt(shore.x, shore.y), shore.y);
+      const dur = Math.max(2, from.distanceTo(to) / 0.9);
+      u.transfer = { from: () => from, to: () => to, t: 0, dur, arc: -0.9, clip: u instanceof Soldier && u.prefix ? `${u.prefix}Walk` : 'walk', onDone: () => {
+          if (u.kind === 'worker') CampaignFleet.north(to.z) ? this.settle(u as Worker) : ((u as Worker).reserved = false);
+        } };
+    }
+  }
+
+  // ======================================================================== salvamento
+  /** quem está a bordo de cada barco (índice na frota → postos) */
+  serialize() {
+    const fleet = this.g.kc.recruit.fleet.filter((s) => s.alive);
+    const u2 = (u: Unit) => ({ n: u.name, x: Math.round(u.pos.x * 10) / 10, z: Math.round(u.pos.z * 10) / 10 });
+    return {
+      aboard: fleet.map((s) => s.aboard.map((a) => ({ slot: a.slot, ...u2(a.unit as Unit) }))),
+      colonists: [...this.colonists].filter((w) => !w.dead).map(u2),
+    };
+  }
+
+  /** depois que unidades e navios foram recriados: volta cada um ao seu posto no convés */
+  restore(d: ReturnType<CampaignFleet['serialize']> | undefined) {
+    if (!d) return;
+    const g = this.g;
+    const fleet = g.kc.recruit.fleet;
+    const used = new Set<Unit>();
+    const find = (e: { n: string; x: number; z: number }) => {
+      let best: Unit | null = null, bd = 3;
+      for (const u of g.units.units) {
+        if (u.dead || used.has(u) || u.faction !== 'kingdom' || u.name !== e.n) continue;
+        const dd = Math.hypot(u.pos.x - e.x, u.pos.z - e.z);
+        if (dd < bd) {
+          bd = dd;
+          best = u;
+        }
+      }
+      if (best) used.add(best);
+      return best;
+    };
+    d.aboard.forEach((list, i) => {
+      const s = fleet[i];
+      if (!s) return;
+      s.root.updateMatrixWorld(true);
+      for (const e of list) {
+        const u = find(e);
+        const sl = s.model.slots[e.slot];
+        if (!u || !sl || s.aboard.some((a) => a.slot === e.slot)) continue;
+        u.stop?.();
+        if (u.kind === 'worker') (u as Worker).reserved = true;
+        u.carrier = { obj: s.root, local: sl.pos.clone(), yaw: sl.yaw };
+        s.aboard.push({ unit: u, slot: e.slot });
+      }
+    });
+    for (const e of d.colonists) {
+      const u = find(e);
+      if (u && u.kind === 'worker') this.settle(u as Worker);
+    }
+  }
+}

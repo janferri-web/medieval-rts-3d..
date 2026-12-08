@@ -55,6 +55,21 @@ export const SHIP_BUILD: Record<Exclude<ShipClass, 'cargo'>, { cost: Cost; time:
   caravel: { cost: { wood: 180, iron: 40, coins: 120 }, time: 40 },
   nau: { cost: { wood: 320, iron: 90, coins: 260 }, time: 60 },
   galleon: { cost: { wood: 520, iron: 160, coins: 450 }, time: 85 },
+  // barcos da campanha (A Coroa da Serra): sem canhões
+  rp_scout: { cost: { wood: 90, coins: 40 }, time: 22 },
+  rp_colonist: { cost: { wood: 160, iron: 20, coins: 80 }, time: 36 },
+  rp_archer: { cost: { wood: 220, iron: 50, coins: 140 }, time: 46 },
+  rp_cargo: { cost: { wood: 240, iron: 30, coins: 120 }, time: 50 },
+};
+/** nome curto de cada classe (cartões do estaleiro, nomes da frota) */
+export const SHIP_SHORT: Record<Exclude<ShipClass, 'cargo'>, string> = {
+  caravel: 'Caravela',
+  nau: 'Nau',
+  galleon: 'Galeão',
+  rp_scout: 'Batedor',
+  rp_colonist: 'Colonos',
+  rp_archer: 'Arqueiros',
+  rp_cargo: 'Carga',
 };
 
 /**
@@ -411,9 +426,11 @@ export class RecruitSystem {
 
   renderShipyard(body: HTMLElement) {
     const grid = el('div', 'grid');
-    for (const cls of ['caravel', 'nau', 'galleon'] as const) {
+    // na campanha o estaleiro só faz os barcos do reino de Branor (sem canhões)
+    const list: Exclude<ShipClass, 'cargo'>[] = this.g.campaign?.active ? ['rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'] : ['caravel', 'nau', 'galleon'];
+    for (const cls of list) {
       const b = SHIP_BUILD[cls];
-      grid.appendChild(card(this.shipThumb(cls), cls === 'caravel' ? 'Caravela' : cls === 'nau' ? 'Nau' : 'Galeão', `${costHtml(b.cost, this.k.economy)}<span class="cost">${icon('clock')}${b.time}s</span>`, {
+      grid.appendChild(card(this.shipThumb(cls), SHIP_SHORT[cls], `${costHtml(b.cost, this.k.economy)}<span class="cost">${icon('clock')}${b.time}s</span>`, {
         label: 'Construir',
         disabled: !!this.shipyard.length || !this.k.economy.canAfford(b.cost) || this.k.available().length < 1,
         fn: () => {
@@ -442,7 +459,7 @@ export class RecruitSystem {
     // carreira: ao lado oposto do píer, na água rasa junto à margem
     const p = port.toWorld(-(1.8 + spec.beam / 2 + 1.5), 0, port.pierLen * 0.55);
     const nav = this.g.naval.nav.nearestOk(p.x, p.z, spec, 30) ?? new THREE.Vector2(p.x, p.z);
-    const ship = this.g.naval.spawn(cls, 'kingdom', nav.x, nav.y, port.yaw, `${cls === 'caravel' ? 'Caravela' : cls === 'nau' ? 'Nau' : 'Galeão'} ${this.fleet.length + 1}`);
+    const ship = this.g.naval.spawn(cls, 'kingdom', nav.x, nav.y, port.yaw, `${SHIP_SPECS[cls].name} ${this.fleet.length + 1}`);
     ship.root.scale.setScalar(0.0001);
     w.reserved = true;
     const site = port.pierRoot();

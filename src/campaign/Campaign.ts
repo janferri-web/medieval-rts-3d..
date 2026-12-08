@@ -3,7 +3,12 @@ import { el, icon } from '../ui/KingdomUI';
 import { Tracker } from '../ui/Advisors';
 import { pushBack, dropBack } from '../ui/BackStack';
 import { FogOfWar, FOW, type FowSource } from './FogOfWar';
+import * as THREE from 'three';
 import { BRANOR_LETTER, CAMPAIGN, STAGES } from './CampaignConfig';
+import { Frontier, type Post, type PostState } from './Frontier';
+import { chip, actBtn } from '../ui/KingdomUI';
+import { CampaignFleet } from './Fleet';
+import { Soldier } from '../units/Soldier';
 
 type ArtId = keyof typeof CAMPAIGN.art;
 
@@ -21,13 +26,21 @@ export class Campaign {
   /** cartões de missão já vistos (pausam só na primeira abertura) */
   seen: number[] = [];
   readonly fog = new FogOfWar();
+  readonly fleet: CampaignFleet;
+  readonly frontier: Frontier;
+  /** armazém da fronteira mais próximo (ponto de reunião/entrega dos colonos) — definido pela logística */
+  frontierStore: ((near: THREE.Vector3) => THREE.Vector3 | null) | null = null;
   private tracker: Tracker | null = null;
   private checkT = 0;
   private letterT = -1;
   private journalBtn: HTMLElement | null = null;
   private modal: HTMLElement | null = null;
 
-  constructor(private g: Game) {}
+  constructor(private g: Game) {
+    this.fleet = new CampaignFleet(g);
+    this.frontier = new Frontier(g);
+    this.frontier.onChange = (p, prev) => this.postChanged(p, prev);
+  }
 
   /** jogo novo pela tela inicial */
   startNew() {
@@ -40,10 +53,19 @@ export class Campaign {
     this.stage = 0;
     this.fog.enable(true);
     this.mountUi();
+    this.applyRules();
+  }
+
+  /** regras fixas da campanha: frota sem canhões (cargueiro = barco de carga), flechas de fogo a bordo */
+  private applyRules() {
+    this.g.kc.trader.useClass('rp_cargo', 'Santa Clara');
+    Soldier.fireAboard = true;
   }
 
   private mountUi() {
     document.body.classList.add('campaign');
+    // inimigos e estrangeiros só aparecem sob a visão atual das tropas (o terreno descoberto continua visível)
+    this.g.units.veil = (u) => u.faction !== 'kingdom' && !this.fog.seesNow(u.pos.x, u.pos.z);
     this.tracker ??= new Tracker();
     this.tracker.el.classList.add('ctrack');
     if (!this.journalBtn) {
@@ -74,11 +96,102 @@ export class Campaign {
     if (!this.tracker) return;
     const st = STAGES[this.stage];
     if (this.stage === 0) this.tracker.set(`Fundação`, this.foundation());
+    else if (this.stage === 1) this.tracker.set(st.title, this.stage1());
+    else if (this.stage === 2) this.tracker.set(st.title, this.stage2());
     else this.tracker.set(st.title, [{ text: st.goal, done: false }]);
+  }
+
+  // ======================================================================== etapas 1 e 2
+  private northTroops() {
+    return this.g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && CampaignFleet.north(u.pos.z));
+  }
+  private stage1() {
+    const g = this.g;
+    const aboard = g.kc.recruit.fleet.some((s) => s.aboard.some((a) => (a.unit as { kind: string }).kind !== 'worker'));
+    const landed = this.northTroops().length > 0;
+    const beach = this.frontier.get('praia');
+    return [
+      { text: 'Embarque batedores e uma escolta (Porto → barco)', done: aboard || landed || beach.held },
+      { text: 'Desembarque na Praia Norte', done: landed || beach.held },
+      { text: beach.held ? 'Guarda da praia repelida' : `Repila a guarda de Ravian (${beach.garrison.length})`, done: beach.held },
+    ];
+  }
+  private stage2() {
+    const held = this.frontier.posts.filter((p) => p.def.id !== 'praia');
+    const rows = held.filter((p) => this.fog.known(p.def.x, p.def.z) || p.state !== 'ocupado').map((p) => ({ text: `${p.def.name} — ${p.label}`, done: p.state === 'bandeira' }));
+    rows.unshift({ text: 'Leve colonos à margem norte', done: this.fleet.colonists.size > 0 });
+    rows.push({ text: 'Armazém da fronteira', done: !!this.frontierStore?.(new THREE.Vector3(60, 0, -160)) });
+    return rows;
+  }
+
+  /** avança de etapa: cartão ilustrado, novos postos e salvamento */
+  private goStage(n: number) {
+    if (n <= this.stage) return;
+    this.stage = n;
+    this.frontier.activate(n);
+    this.refreshTracker();
+    this.g.sfx.chime();
+    this.showStage(n);
+    this.g.saves.save();
+  }
+
+  private postChanged(p: Post, prev: PostState) {
+    const k = this.g.kc;
+    if (p.state === 'seguro') {
+      if (p.def.id === 'praia') {
+        // praia: área marcada como segura automaticamente; libera o primeiro assentamento
+        this.frontier.raiseFlag(p);
+        k.toasts.say('Praia Norte segura — primeiro assentamento liberado', 'banner', true);
+        if (this.stage === 1) this.goStage(2);
+      } else k.toasts.say(`${p.def.name}: guarnição derrotada — hasteie a bandeira`, 'banner', true);
+    } else if (p.state === 'bandeira' && prev === 'seguro' && p.def.id !== 'praia') k.toasts.say(`${p.def.name}: bandeira do reino hasteada`, 'banner', true);
+    else if (p.state === 'ocupado' && (prev === 'bandeira' || prev === 'seguro')) k.toasts.say(`${p.def.name} foi retomado por Ravian`, 'attack', true);
+    else if (p.state === 'disputado' && prev === 'ocupado') k.toasts.say(`${p.def.name}: combate pelo posto`, 'attack', true);
+    this.refreshTracker();
+  }
+
+  // ======================================================================== toque (barcos e postos)
+  tap(ray: THREE.Ray, p: THREE.Vector3 | null) {
+    if (this.fleet.tap(ray, p)) return true;
+    if (!p) return false;
+    for (const post of this.frontier.posts) {
+      if (post.state === 'oculto' || !this.fog.known(post.def.x, post.def.z)) continue;
+      if (Math.hypot(p.x - post.def.x, p.z - post.def.z) < Math.min(14, post.def.r * 0.45)) {
+        this.openPost(post);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  openPost(post: Post) {
+    const k = this.g.kc, d = post.def;
+    const risk = { baixo: 0.25, médio: 0.6, alto: 0.95 }[d.risk];
+    k.panel.open('post:' + d.id, d.name, icon('banner'), 1, 1, post.label, (b) => {
+      const chips = el('div', 'mpchips');
+      chips.innerHTML = chip(icon('soldier'), `${post.garrison.length}`, 'Guarnição') + chip(icon('attack'), d.risk, 'Risco', risk) + chip(icon('banner'), post.held ? 'Reino' : 'Ravian', 'Domínio');
+      b.appendChild(chips);
+      b.appendChild(el('div', 'mpnote', `${icon('star')}${d.value}`));
+      b.appendChild(el('div', 'mpnote', `${icon('map')}${d.route}`));
+      const row = el('div', 'mpacts');
+      const troopsHere = this.g.units.units.some((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && Math.hypot(u.pos.x - d.x, u.pos.z - d.z) < d.r);
+      row.appendChild(actBtn(icon('banner'), 'Hastear', troopsHere ? 'bandeira do reino' : 'precisa de tropas', () => {
+        this.frontier.raiseFlag(post);
+        k.panel.refresh();
+      }, post.state !== 'seguro' || !troopsHere));
+      row.appendChild(actBtn(icon('hammer'), 'Desmontar', 'estruturas de Ravian', () => {
+        const w = this.frontier.clearProps(post);
+        if (w) k.toasts.say(`Estruturas desmontadas: +${w} madeira`, 'wood');
+        k.panel.refresh();
+      }, !post.held || post.cleared || !post.props.length));
+      b.appendChild(row);
+    });
   }
 
   update(dt: number) {
     if (!this.active) return;
+    this.fleet.update(dt);
+    this.frontier.update(dt);
     this.fog.update(dt, () => this.sources());
     this.checkT -= dt;
     if (this.checkT <= 0) {
@@ -87,6 +200,9 @@ export class Campaign {
         const steps = this.foundation();
         this.tracker?.set('Fundação', steps);
         if (!this.letter && this.letterT < 0 && steps.every((s) => s.done)) this.letterT = CAMPAIGN.letterDelay;
+      } else if (this.stage === 1 || this.stage === 2) {
+        this.refreshTracker();
+        if (this.stage === 2 && this.stage2Done()) this.goStage(3);
       }
     }
     if (this.letterT >= 0) {
@@ -105,9 +221,16 @@ export class Campaign {
   }
 
   // ======================================================================== carta e cartões
+  /** etapa 2 concluída: um posto além da praia com bandeira e um armazém na fronteira (não exige todos) */
+  private stage2Done() {
+    const flag = this.frontier.posts.some((p) => p.def.id !== 'praia' && p.state === 'bandeira');
+    return flag && !!this.frontierStore?.(new THREE.Vector3(60, 0, -160));
+  }
+
   private deliverLetter() {
     this.letter = true;
     this.stage = 1;
+    this.frontier.activate(1);
     this.refreshTracker();
     this.g.sfx.chime();
     this.showLetter(() => this.showStage(1));
@@ -204,7 +327,7 @@ export class Campaign {
   // ======================================================================== salvamento
   serialize() {
     if (!this.active) return null;
-    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize() };
+    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize(), posts: this.frontier.serialize(), fleet: this.fleet.serialize() };
   }
   load(d: ReturnType<Campaign['serialize']> | undefined) {
     if (!d) return;
@@ -215,5 +338,13 @@ export class Campaign {
     this.fog.enable(false);
     this.fog.load(d.fog);
     this.mountUi();
+    this.applyRules();
+    this.frontier.load(d.posts);
+  }
+  /** depois de recriar unidades e navios (Save): tripulações a bordo e colonos */
+  afterLoad(d: ReturnType<Campaign['serialize']> | undefined) {
+    if (!d) return;
+    this.fleet.restore(d.fleet);
+    this.refreshTracker();
   }
 }

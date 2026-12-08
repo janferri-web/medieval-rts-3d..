@@ -30,10 +30,12 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const SRC = join(ROOT, 'assets-src/pais_do_vento');
-const OUT = join(ROOT, 'public/pv');
-type Kit = 'arch' | 'naval';
-const KIT_RES: Record<Kit, number> = { arch: 512, naval: 256 };
+// `npx tsx scripts/pv/build.ts rp` converte o lote da campanha A Coroa da Serra (kit 'rp')
+const RP = process.argv[2] === 'rp';
+const SRC = join(ROOT, RP ? 'assets-src/coroa_da_serra' : 'assets-src/pais_do_vento');
+const OUT = join(ROOT, RP ? 'public/rp' : 'public/pv');
+type Kit = 'arch' | 'naval' | 'rp';
+const KIT_RES: Record<Kit, number> = { arch: 512, naval: 256, rp: 256 };
 
 interface ModelDef {
   id: string;
@@ -70,8 +72,34 @@ const MODELS: ModelDef[] = [
   { id: 'gale', file: N + 'pv_gale_patrulha.glb', kit: 'naval', parts: ['Vela_principal', 'Leme_bombordo', 'Leme_estibordo'], lods: [0.35, 0.1] },
 ];
 
+const F = '01 Frota do jogador/', B = '02 Bases e construções/', R = '03 Branor e o refúgio/', L = '04 Carroças e cargas/', S = '05 Recursos/';
+const BOAT = ['SAIL_01_PIVOT', 'SAIL_02_PIVOT', 'RUDDER_PIVOT', 'FLAG_PIVOT', 'GANGWAY_PORT_PIVOT', 'GANGWAY_STARBOARD_PIVOT', 'OAR_01_PIVOT', 'OAR_02_PIVOT'];
+const RP_MODELS: ModelDef[] = [
+  { id: 'barco_batedor', file: F + 'rp_barco_batedor.glb', kit: 'rp', parts: BOAT, lods: [0.4, 0.12] },
+  { id: 'barco_colonos', file: F + 'rp_barco_colonos.glb', kit: 'rp', parts: BOAT, lods: [0.4, 0.12] },
+  { id: 'barco_arqueiros', file: F + 'rp_barco_arqueiros.glb', kit: 'rp', parts: BOAT, lods: [0.4, 0.12] },
+  { id: 'barco_carga', file: F + 'rp_barco_carga.glb', kit: 'rp', parts: BOAT, lods: [0.4, 0.12] },
+  { id: 'armazem', file: B + 'rp_armazem.glb', kit: 'rp', lods: [0.3, 0.08] },
+  { id: 'quartel', file: B + 'rp_quartel.glb', kit: 'rp', lods: [0.3, 0.08] },
+  { id: 'estabulo', file: B + 'rp_estabulo.glb', kit: 'rp', lods: [0.3, 0.08] },
+  { id: 'base_militar', file: B + 'rp_base_militar.glb', kit: 'rp', lods: [0.3, 0.08] },
+  { id: 'forte', file: B + 'rp_forte.glb', kit: 'rp', lods: [0.3, 0.08] },
+  { id: 'oficina_cerco', file: B + 'rp_oficina_cerco.glb', kit: 'rp', lods: [0.3, 0.08] },
+  { id: 'plantacao', file: B + 'rp_plantacao.glb', kit: 'rp', lods: [0.4, 0.12] },
+  { id: 'acampamento_branor', file: R + 'rp_acampamento_branor.glb', kit: 'rp', lods: [0.35, 0.1] },
+  { id: 'horta_refugio', file: R + 'rp_horta_refugio.glb', kit: 'rp', lods: [0.5, 0.2] },
+  { id: 'carroca', file: L + 'rp_carroca_carga.glb', kit: 'rp', parts: ['PIVOT_WHEEL_FRONT_L', 'PIVOT_WHEEL_FRONT_R', 'PIVOT_WHEEL_REAR_L', 'PIVOT_WHEEL_REAR_R'], lods: [0.35, 0.1] },
+  { id: 'carga_caixotes', file: L + 'rp_carga_caixotes.glb', kit: 'rp', lods: [0.4, 0.12] },
+  { id: 'carga_sacos', file: L + 'rp_carga_sacos.glb', kit: 'rp', lods: [0.4, 0.12] },
+  { id: 'carga_minerio', file: L + 'rp_carga_minerio.glb', kit: 'rp', lods: [0.4, 0.12] },
+  { id: 'no_argila', file: S + 'rp_no_argila.glb', kit: 'rp', lods: [0.5, 0.2] },
+  { id: 'no_ferro', file: S + 'rp_no_ferro.glb', kit: 'rp', lods: [0.5, 0.2] },
+  { id: 'no_ouro', file: S + 'rp_no_ouro.glb', kit: 'rp', lods: [0.5, 0.2] },
+  { id: 'no_enxofre', file: S + 'rp_no_enxofre.glb', kit: 'rp', lods: [0.5, 0.2] },
+];
+
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const layers: Record<Kit, { hash: string; name: string; img: Uint8Array }[]> = { arch: [], naval: [] };
+const layers: Record<Kit, { hash: string; name: string; img: Uint8Array }[]> = { arch: [], naval: [], rp: [] };
 function layerOf(kit: Kit, name: string, img: Uint8Array | null): number {
   if (!img) return 0; // camada 0 = branco (materiais só de cor)
   const hash = createHash('md5').update(img).digest('hex');
@@ -134,11 +162,11 @@ async function collect(doc: Document, def: ModelDef, sceneName?: string) {
     const wm = worldMatrix(n);
     if (!n.getMesh()) {
       const nm = n.getName();
-      if (/^(socket|SOCKET|dobradica|OAR_|Acesso)/.test(nm)) {
+      if (/^(socket|SOCKET|dobradica|OAR_|Acesso)/.test(nm) || (RP && /^(UNIT_|EMBARK_|DECK_ACCESS|NAV_|CARGO_|STEER_|LOOKOUT_|WORK_|PIVOT_|SAIL_|FLAG_|RUDDER_|GANGWAY_)/.test(nm))) {
         const t = [wm[12], wm[13], wm[14]];
         // rotação do nó (só giro em Y é usado pelos encaixes)
         const q = n.getWorldRotation() as unknown as number[];
-        if (nm.startsWith('OAR_')) oars.push({ name: nm, p: t });
+        if (nm.startsWith('OAR_') && !RP) oars.push({ name: nm, p: t });
         else sockets.push({ name: nm, p: t.map((v) => +v.toFixed(4)), q: [...q].map((v) => +v.toFixed(4)) });
       }
       continue;
@@ -258,7 +286,7 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   const kitOut: Record<string, unknown> = {};
   const report: string[] = [];
-  for (const def of MODELS) {
+  for (const def of RP ? RP_MODELS : MODELS) {
     const doc = await io.read(join(SRC, def.file));
     const { parts, sockets, oars } = await collect(doc, def, def.scene);
     const bin = new Bin();
@@ -321,7 +349,7 @@ async function main() {
   }
   // texture arrays: faixa vertical (camada 0 = branco)
   const texOut: Record<string, unknown> = {};
-  for (const kit of ['arch', 'naval'] as Kit[]) {
+  for (const kit of (RP ? ['rp'] : ['arch', 'naval']) as Kit[]) {
     const R = KIT_RES[kit];
     const L = layers[kit];
     const tiles = [await sharp({ create: { width: R, height: R, channels: 3, background: '#ffffff' } }).png().toBuffer()];

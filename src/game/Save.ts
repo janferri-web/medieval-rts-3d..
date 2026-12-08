@@ -280,6 +280,7 @@ export class SaveSystem {
       sh.hp = s.hp;
       kc.recruit.fleet.push(sh);
     }
+    if (d.campaign) g.campaign.afterLoad(d.campaign);
     for (const y of d.shipyard) {
       // obra naval interrompida: reembolso para reconstruir
       void y;

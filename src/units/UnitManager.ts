@@ -56,7 +56,7 @@ export class UnitManager {
         secondary: new THREE.Color(r.pick(['#ffffff', '#c8b8a4', '#9a8a78', '#e0d6c8', '#7a6a5a', '#b8a898'])),
       };
     }
-    if (faction === 'wind') {
+    if (faction === 'wind' || faction === 'ravian') {
       // País do Vento: pele morena, cabelos escuros; azul-petróleo, ocre, marfim e areia
       const k = r.range(0.62, 0.86);
       return {
@@ -104,6 +104,9 @@ export class UnitManager {
     this.units.push(w);
     return w;
   }
+
+  /** neblina de guerra (campanha): true = unidade fora da visão atual, não é desenhada */
+  veil: ((u: Unit) => boolean) | null = null;
 
   spawnSoldier(kind: SoldierKind, x: number, z: number, name: string, faction: FactionId = 'kingdom', variant?: CharacterVariant): Soldier {
     // espadachins, lanceiros e arqueiros de todas as facções usam as malhas realistas importadas (elmo e uniforme
@@ -207,7 +210,7 @@ export class UnitManager {
       u.avatar.dormant = dormant;
       _sphere.center.copy(u.pos).setY(u.pos.y + 1);
       _sphere.radius = 2.2;
-      u.avatar.root.visible = !dormant && _frustum.intersectsSphere(_sphere) && u.avatar.root.userData.hidden !== true;
+      u.avatar.root.visible = !dormant && _frustum.intersectsSphere(_sphere) && u.avatar.root.userData.hidden !== true && !(this.veil && this.veil(u));
       const dist = dormant ? 1e4 : _p.copy(u.pos).distanceTo((camera as THREE.PerspectiveCamera).position);
       u.avatar.update(dt, dist);
     }

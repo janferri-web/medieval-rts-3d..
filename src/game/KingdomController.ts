@@ -391,7 +391,16 @@ export class KingdomController {
   }
   /** trabalhador disponível mais próximo de um ponto */
   takeAvailable(near?: THREE.Vector3): Worker | null {
-    const list = this.available();
+    let list = this.available();
+    // campanha: o lago separa a aldeia (sul) da fronteira (norte) — só serve quem está na mesma margem
+    if (near && this.g.campaign?.active) {
+      const north = near.z < -118;
+      list = list.filter((w) => w.pos.z < -118 === north);
+      if (!list.length) {
+        this.toasts.say(north ? 'Nenhum colono livre na margem norte — leve trabalhadores de barco' : 'Nenhum trabalhador disponível', 'worker');
+        return null;
+      }
+    }
     if (!list.length) {
       this.toasts.say('Nenhum trabalhador disponível', 'worker');
       return null;
@@ -566,6 +575,8 @@ export class KingdomController {
     ray.setFromCamera(ndc, cam);
     const b = this.buildings.pick(ray.ray);
     const p = g.groundPick(ndc);
+    // campanha: barcos do jogador (painel, navegar, desembarcar)
+    if (g.campaign?.active && g.campaign.tap(ray.ray, p)) return true;
     // lobo sob o toque: ataque (com tropas) ou aviso
     if (p && g.storm) {
       const near = (w: { dead: boolean; pos: THREE.Vector3 }) => !w.dead && Math.hypot(w.pos.x - p.x, w.pos.z - p.z) < 1.6;
@@ -794,8 +805,18 @@ export class KingdomController {
   private updateBuildGhost() {
     const m = this.mode;
     if (!m || m.kind !== 'build') return;
-    const c = this.buildings.check(m.id, m.x, m.z, m.yaw, { access: this.store.gate });
+    // campanha: obra na margem norte é alcançada a partir do ponto de reunião dos colonos
+    const camp = this.g.campaign?.active ? this.g.campaign : null;
+    const north = camp && m.z < -118;
+    const access = north ? camp.fleet.rally(new THREE.Vector3(m.x, 0, m.z)) : this.store.gate;
+    const c = this.buildings.check(m.id, m.x, m.z, m.yaw, { access });
     const afford = this.economy.canAfford(BUILDINGS[m.id].cost);
+    // campanha: fora da margem inicial só perto de um posto seguro (nunca em zona hostil)
+    const zone = this.g.campaign?.active ? this.g.campaign.frontier.buildOk(m.x, m.z) : null;
+    if (zone) {
+      c.ok = false;
+      c.reasons.unshift(zone);
+    }
     m.ok = c.ok && afford;
     m.y = c.y;
     this.buildings.showGhost(m.id, m.x, m.z, m.yaw, m.ok, c.y);

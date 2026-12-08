@@ -124,8 +124,17 @@ export class FogOfWar {
     this.t -= dt;
     if (this.t > 0) return;
     this.t = FOW.step;
-    for (const s of sources()) this.reveal(s.x, s.z, s.r);
+    this.sight = sources();
+    for (const s of this.sight) this.reveal(s.x, s.z, s.r);
     if (this.dirty) this.touch();
+  }
+
+  /** visão atual (não a exploração gravada): unidades hostis só aparecem dentro dela */
+  sight: FowSource[] = [];
+  seesNow(x: number, z: number) {
+    if (!this.active) return true;
+    for (const s of this.sight) if ((s.x - x) * (s.x - x) + (s.z - z) * (s.z - z) < s.r * s.r) return true;
+    return false;
   }
 
   private touch() {
