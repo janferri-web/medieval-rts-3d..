@@ -43,6 +43,7 @@ export class FrontierStore implements Store {
   }
   readonly gate: THREE.Vector3;
   readonly yardCenter: THREE.Vector3;
+  readonly waitSpot: THREE.Vector3;
   readonly ctx: WorkContext;
   private readonly drop: DropPoint;
   private piles: THREE.Object3D[] = [];
@@ -58,6 +59,9 @@ export class FrontierStore implements Store {
     const stand = free(b.point('entrega_recurso'), 3);
     const pile = b.toWorld(3.9, 0, 0.6);
     this.drop = { stand, facing: Math.atan2(pile.x - stand.x, pile.z - stand.z), pile };
+    // espera do carregador: 3,5 m ao lado do ponto de entrega, numa célula livre
+    const side = b.toWorld(-3.5, 0, 0).sub(b.pos);
+    this.waitSpot = free(stand.clone().add(side), 4);
     // pilhas: três de cada lado do pátio coberto, sobre o piso do armazém
     const kit = (b.constructor as typeof Building).rpKit!;
     const slots: [number, number][] = [[3.9, 0.6], [-3.9, 0.6], [3.9, -1.0], [-3.9, -1.0], [3.9, -2.6], [-3.9, -2.6]];
@@ -440,9 +444,9 @@ export class Cart {
 
   /** vaga diante do armazém (chegada/saída da carroça, fora do prédio) */
   park() {
-    const p = this.home.b.point('carroca_chegada');
-    const f = this.g.nav.nearestFree(p.x, p.z, 6);
-    return f ? new THREE.Vector3(f.x, 0, f.y) : p;
+    // cada carroça do armazém na sua vaga, lado a lado ao longo da fachada (nunca uma sobre a outra)
+    const i = Math.max(0, this.g.campaign.logistics.carts.filter((c) => c.home === this.home).indexOf(this));
+    return parkSlot(this.g, this.home.b, i);
   }
 
   private drive(dt: number) {
@@ -546,6 +550,16 @@ export class Cart {
   }
 }
 
+/** vaga i diante do armazém: a partir da chegada do kit, 4,5 m de lado a lado (alternando os lados) */
+function parkSlot(g: Game, b: Building, i: number) {
+  const p0 = b.point('carroca_chegada');
+  const side = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4.5;
+  const c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
+  const x = p0.x + side * c, z = p0.z - side * sn;
+  const f = g.nav.nearestFree(x, z, 6);
+  return f ? new THREE.Vector3(f.x, 0, f.y) : new THREE.Vector3(x, 0, z);
+}
+
 // ======================================================================== carregador e estivador
 /**
  * Carregador do armazém: tira um lote do estoque (já debitado ao pegar) e leva nas mãos até o lado da
@@ -568,8 +582,9 @@ class LoaderRole {
     const r = cart ? this.store.pickFor(cart, !!this.sys.forwardBase()) : this.store.richest();
     if (!cart || !r) {
       this.label = cart ? 'Carregador — armazém vazio' : 'Carregador — aguardando a carroça';
-      const st = this.store.dropFor().stand;
-      if (!this.w.moving && this.w.pos.distanceTo(st) > 3) this.w.moveTo(st.x, st.z, undefined, { clip: 'walk', speed: BALANCE.walkSpeed });
+      // espera ao lado do pátio, fora do ponto de entrega (quem chega com carga precisa da vaga livre)
+      const st = this.store.waitSpot;
+      if (!this.w.moving && this.w.pos.distanceTo(st) > 2) this.w.moveTo(st.x, st.z, undefined, { clip: 'walk', speed: BALANCE.walkSpeed });
       return;
     }
     this.busy = true;
@@ -835,7 +850,7 @@ export class Logistics {
     const w = kc.takeAvailable(store.gate);
     if (!w) return;
     if (!kc.economy.spend(L.cartCost)) return kc.toasts.say('Recursos insuficientes', 'coins');
-    const p = store.b.point('carroca_chegada');
+    const p = parkSlot(this.g, store.b, this.carts.filter((c) => c.home === store).length);
     const cart = new Cart(this.g, store, p.x, p.z, store.b.yaw);
     this.carts.push(cart);
     cart.assign(w);

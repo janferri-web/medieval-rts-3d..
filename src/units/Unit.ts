@@ -82,6 +82,7 @@ export class Unit implements Target {
   /** clipe de ação em execução (trabalho, combate...) — bloqueia a locomoção */
   action: string | null = null;
   private onArrive: (() => void) | null = null;
+  private blockT = 0;
   /** a bordo: direção forçada do olhar (mirar um alvo) */
   faceOverride: number | null = null;
   private turnCb: (() => void) | null = null;
@@ -218,7 +219,11 @@ export class Unit implements Target {
       _v.set(t.x - this.pos.x, t.y - this.pos.z);
       const d = _v.length();
       const last = this.pathIdx === this.path.length - 1;
-      if (d < (last ? 0.12 : 0.6)) {
+      // chegada bloqueada (alguém parado na vaga final, empurrão da separação): a menos de 1 m e quase
+      // parado por mais de 1,2 s conta como chegada — ninguém fica preso para sempre diante do destino
+      this.blockT = last && d < 1 && this.speed < 0.15 ? this.blockT + dt : 0;
+      if (d < (last ? 0.12 : 0.6) || this.blockT > 1.2) {
+        this.blockT = 0;
         this.pathIdx++;
         if (!this.moving) {
           this.speed = 0;
