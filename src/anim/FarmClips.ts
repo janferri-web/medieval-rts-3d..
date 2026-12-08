@@ -220,13 +220,17 @@ export const FARM_CLIPS: Record<string, ClipDef> = {
     events: [{ name: 'shear', u: 0.5 }],
     pose: (u) => {
       const k = kneel(u);
-      const s = keys(u, [[0, 0], [0.5, 1], [1, 0]]);
+      // golpe longo de tesoura rente ao velo (da anca para a paleta), volta erguida; a esquerda
+      // abre o velo cortado logo à frente da lâmina
+      const s = keys(u, [[0, 0], [0.12, 0], [0.62, 1], [0.78, 1], [1, 0]]);
+      const lift = keys(u, [[0, 0.04], [0.12, 0], [0.62, 0], [0.72, 0.08], [0.9, 0.1], [1, 0.04]]);
+      const snip = 0.5 + 0.5 * sin(u * TAU * 5);
       return {
-        hips: { y: -0.45, pitch: 18, z: -0.1 },
-        spine: { pitch: 26 },
-        neck: { pitch: -20 },
-        armL: { hand: [0.12, 0.52, 0.5], pole: [1, -0.2, -0.2], curl: 0.6 },
-        armR: { hand: [-0.08 + 0.12 * s, 0.5 + 0.06 * s, 0.52 - 0.04 * s], pole: [-1, -0.3, -0.2], curl: 0.85 },
+        hips: { y: -0.45, pitch: 18, z: -0.1, yaw: -6 + 10 * s },
+        spine: { pitch: 26 + 4 * s, yaw: -10 + 18 * s },
+        neck: { pitch: -20, yaw: -6 + 10 * s },
+        armL: { hand: [0.2 - 0.2 * s, 0.5 + 0.04 * s, 0.48 + 0.04 * s], pole: [1, -0.2, -0.2], curl: 0.55 + 0.3 * s },
+        armR: { hand: [0.14 - 0.4 * s, 0.46 + lift + 0.04 * Math.sin(Math.PI * s), 0.5 + 0.08 * Math.sin(Math.PI * s)], pole: [-1, -0.3, -0.2], curl: 0.75 + 0.2 * snip },
         legL: k.legL,
         legR: k.legR,
       };
@@ -303,8 +307,8 @@ export const FARM_CLIPS: Record<string, ClipDef> = {
         hips: { y: -0.56, pitch: 18, z: -0.12 },
         spine: { pitch: 30 + 1.5 * (a - b), roll: 2 * (a - b) },
         neck: { pitch: -18 },
-        armL: { hand: [0.07, 0.3 - 0.07 * b, 0.5], pole: [1, -0.4, 0], curl: 0.35 + 0.6 * b, palm: [-1, 0, 0] },
-        armR: { hand: [-0.07, 0.3 - 0.07 * a, 0.5], pole: [-1, -0.4, 0], curl: 0.35 + 0.6 * a, palm: [1, 0, 0] },
+        armL: { hand: [0.07, 0.31 - 0.11 * b, 0.5 - 0.02 * b], pole: [1, -0.4, 0], curl: 0.35 + 0.6 * b, palm: [-1, 0, 0] },
+        armR: { hand: [-0.07, 0.31 - 0.11 * a, 0.5 - 0.02 * a], pole: [-1, -0.4, 0], curl: 0.35 + 0.6 * a, palm: [1, 0, 0] },
         legL: k.legL,
         legR: k.legR,
       };
