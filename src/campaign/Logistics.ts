@@ -673,13 +673,13 @@ class DockRole {
   get loadingShip() {
     return this.ship.active;
   }
-  update() {
-    if (this.ship.active) return this.ship.update();
+  update(dt = 1 / 30) {
+    if (this.ship.active) return this.ship.update(dt);
     if (this.busy) return;
     const kc = this.sys.g.kc;
     if (kc.trader.dockedAt(this.port) && sum(this.sys.dock) >= 1 && kc.trader.capacityLeft >= 1) {
       this.label = 'Estivador do cais — embarcando';
-      return this.ship.update();
+      return this.ship.update(dt);
     }
     const cart = this.sys.carts.find((c) => c.state === 'descarregando' && c.total - c.pending * L.lot > 0.01);
     if (!cart) {

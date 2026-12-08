@@ -352,8 +352,19 @@ export class StevedoreRole {
     return best;
   }
 
-  update() {
-    if (this.busy) return;
+  private stallT = 0;
+  update(dt = 1 / 30) {
+    if (this.busy) {
+      // vigia: ocupado sem andar, sem transferência e sem animação por 15 s → desiste e devolve a carga
+      const w = this.w;
+      this.stallT = !w.moving && !w.transfer && !w.action ? this.stallT + dt : 0;
+      if (this.stallT > 15) {
+        this.stallT = 0;
+        this.abort();
+      }
+      return;
+    }
+    this.stallT = 0;
     const w = this.w;
     if (!this.trader.dockedAt(this.port) || this.trader.capacityLeft < 1 || this.trader.passengers.length) {
       this.label = this.trader.dockedAt(this.port) ? 'Estivador — aguardando' : 'Estivador — navio em viagem';
@@ -369,7 +380,7 @@ export class StevedoreRole {
     this.busy = true;
     this.label = 'Estivador — carregando o navio';
     const dp = this.port.dropFor(r);
-    w.moveTo(dp.stand.x, dp.stand.z, () =>
+    const ok = w.moveTo(dp.stand.x, dp.stand.z, () =>
       w.faceTo(dp.facing, () =>
         w.playAction('liftCrate', () => {
           const n = Math.min(this.stock[r], BALANCE.port.loaderCarry * (StevedoreRole.carryMul()), this.trader.capacityLeft);
@@ -390,6 +401,8 @@ export class StevedoreRole {
         }),
       ),
     { clip: 'walk', speed: BALANCE.walkSpeed });
+    // sem caminho até a pilha: tenta de novo depois (nunca fica ocupado para sempre)
+    if (!ok) this.busy = false;
   }
 
   static carryMul = () => 1;
@@ -402,7 +415,7 @@ export class StevedoreRole {
     const w = this.w;
     const root = this.port.pierRoot();
     const foot = this.port.pierFoot();
-    w.moveTo(foot.x, foot.z, () => this.port.rampTransfer(w, true, this.clip(), () => {
+    const ok = w.moveTo(foot.x, foot.z, () => this.port.rampTransfer(w, true, this.clip(), () => {
       const pe = this.trader.plankEndOnPier();
       w.transfer = {
         from: () => this.port.pierRoot(new THREE.Vector3()),
@@ -414,6 +427,8 @@ export class StevedoreRole {
         onDone: () => this.boardPlank(),
       };
     }), { clip: this.clip(), speed: BALANCE.carrySpeed });
+    // sem caminho até o píer: a carga volta ao armazém
+    if (!ok) this.abort();
   }
 
   private boardPlank() {
