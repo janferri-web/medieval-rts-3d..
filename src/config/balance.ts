@@ -30,13 +30,13 @@ export const BALANCE = {
     /** multiplicador do tempo de crescimento (menor = mais rápido; testes acelerados) */
     growthScale: 1,
     /** alimento carregado por viagem (cesto/saco cheio; com menos a colheita fica presa no transporte) */
-    carry: 40,
+    carry: 60,
     /** golpes de enxada por ponto da fileira */
     hoeStrikes: 1,
     /** plantio de covas (batata, fava, sorgo): cada gesto planta também as vizinhas da fileira até esta distância (m) */
     plantReach: 2,
     /** colheita: cada gesto também colhe as vizinhas da fileira até esta distância (m) */
-    harvestReach: 1,
+    harvestReach: 1.6,
     /** preparo: quanto a enxada avança (e lavra) pela fileira a cada golpe (m) */
     tillStride: 3,
     /** pausa (s) entre a colheita e o novo preparo do solo */
