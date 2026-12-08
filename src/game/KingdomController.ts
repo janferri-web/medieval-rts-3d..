@@ -1012,14 +1012,24 @@ export class KingdomController {
         break;
       case 'house':
         tabs.push({ id: 'h', label: 'Casa', icon: 'house', render: (body) => {
-          body.appendChild(el('div', 'stats5', `<div class="st">${icon('people')}<div>+${BALANCE.kingdom.houseCapacity}<small>moradores</small></div></div><div class="st">${icon('house')}<div>${this.buildings.count('house')}<small>casas</small></div></div>`));
+          const k = this.kingdom, free = Math.max(0, k.capacity - k.population);
+          const st = (ic: string, v: string, lab: string) => `<div class="st">${ic}<div>${v}<small>${lab}</small></div></div>`;
+          body.appendChild(el('div', 'stats5',
+            st(icon('people'), `+${BALANCE.kingdom.houseCapacity}`, 'moradores por casa') +
+            st(icon('house'), `${this.buildings.count('house')}`, 'casas no reino') +
+            st(icon('people'), `${k.population}/${k.capacity}`, 'população') +
+            st(icon(free > 0 ? 'check' : 'close'), `${free}`, 'vagas livres'),
+          ));
+          body.appendChild(el('div', 'desc', free > 0
+            ? 'Famílias de artesãos e lavradores vivem aqui. Com vagas livres e o povo satisfeito, imigrantes chegam pelo Porto.'
+            : 'Todas as casas estão ocupadas: construa mais casas para receber novos moradores.'));
         } });
         break;
       case 'church':
       case 'tavern':
         tabs.push({ id: 'h', label: b.spec.name, icon: b.spec.id === 'church' ? 'crown' : 'food', render: (body) => {
           const bonus = SATISFACTION_BONUS[b.spec.id] ?? 0;
-          body.appendChild(el('div', 'stats5', `<div class="st">${ICON.mood(this.kingdom.satisfaction)}<div>+${bonus}<small>satisfação</small></div></div><div class="st">${ICON.mood(this.kingdom.satisfaction)}<div>${Math.round(this.kingdom.satisfaction)}%<small>satisfação atual</small></div></div>`));
+          body.appendChild(el('div', 'stats5', `<div class="st">${icon('up')}<div>+${bonus}<small>satisfação dada</small></div></div><div class="st">${ICON.mood(this.kingdom.satisfaction)}<div>${Math.round(this.kingdom.satisfaction)}%<small>satisfação do reino</small></div></div><div class="st">${icon('people')}<div>${this.kingdom.population}<small>moradores atendidos</small></div></div>`));
           body.appendChild(el('div', 'desc', b.spec.id === 'church' ? 'Missas, festas de padroeiro e consolo nas horas difíceis: o povo se sente amparado e mais disposto a permanecer no reino.' : 'Cerveja de cevada, música e conversa depois do trabalho: a taverna anima a aldeia e atrai novos moradores.'));
         } });
         break;
@@ -1226,20 +1236,27 @@ export class KingdomController {
       return k > 0 ? icon('up') : k < 0 ? icon('down') : icon('flat');
     };
     const tb = el('table', 'table');
-    tb.innerHTML = `<tr style="opacity:.7;font-size:11px"><td></td><td class="num">${icon('coins').replace('<svg', '<svg style="width:14px;height:14px"')}</td><td></td><td class="num">armazém</td><td class="num">embarcado</td></tr>` +
-      TRADE_TYPES.map((r) => `<tr><td>${resIcon(r)}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${tr(r)}</td><td class="num">${fmt(e.portStock[r])}</td><td class="num">${fmt(e.shipCargo[r])}</td></tr>`).join('');
+    tb.innerHTML = `<tr class="thead"><td></td><td class="num">preço</td><td></td><td class="num">no armazém</td><td class="num">embarcado</td></tr>` +
+      TRADE_TYPES.map((r) => `<tr title="${RES_NAMES[r]}"><td>${resIcon(r)}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${tr(r)}</td><td class="num">${fmt(e.portStock[r])}</td><td class="num">${fmt(e.shipCargo[r])}</td></tr>`).join('');
     body.appendChild(tb);
+    body.appendChild(el('div', 'desc', 'O estivador embarca o que chega ao armazém do Porto; a venda é paga quando o navio zarpa, ao preço do dia. Ajuste no Salão Real quanto de cada recurso vai para exportação.'));
   }
 
   private renderMarket(body: HTMLElement) {
     const e = this.economy, m = this.market;
+    body.appendChild(el('div', 'stats5',
+      `<div class="st">${icon('coins')}<div>${fmt(e.coins)}<small>caixa</small></div></div>` +
+      `<div class="st">${icon('market')}<div>${Math.round((m.buyPrice(TRADE_TYPES[0]) / Math.max(0.01, m.price[TRADE_TYPES[0]]) - 1) * 100)}%<small>ágio na compra</small></div></div>`));
     const tb = el('table', 'table');
+    tb.innerHTML = `<tr class="thead"><td></td><td class="num">estoque</td><td class="num">preço</td><td></td><td class="num">negociar 10</td></tr>`;
     for (const r of TRADE_TYPES) {
       const tr = el('tr');
       const k = m.trend(r);
+      tr.title = RES_NAMES[r];
       tr.innerHTML = `<td>${resIcon(r)}</td><td class="num">${fmt(e.stock[r])}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${k > 0 ? icon('up') : k < 0 ? icon('down') : icon('flat')}</td>`;
       const td = el('td');
-      const sell = el('button', 'mini', 'Vender 10');
+      td.className = 'num';
+      const sell = el('button', 'mini', `Vender · +${Math.floor(10 * m.price[r])}`);
       sell.disabled = e.stock[r] < 10;
       sell.onclick = () => {
         e.stock[r] -= 10;
@@ -1248,7 +1265,7 @@ export class KingdomController {
         e.changed();
         this.sheet.refresh();
       };
-      const buy = el('button', 'mini', `Comprar 10 · ${Math.ceil(10 * m.buyPrice(r))}`);
+      const buy = el('button', 'mini', `Comprar · −${Math.ceil(10 * m.buyPrice(r))}`);
       buy.disabled = e.coins < 10 * m.buyPrice(r);
       buy.onclick = () => {
         const c = 10 * m.buyPrice(r);
@@ -1264,6 +1281,7 @@ export class KingdomController {
       tb.appendChild(tr);
     }
     body.appendChild(tb);
+    body.appendChild(el('div', 'desc', 'Venda imediata do estoque interno ao preço do dia; a compra custa um pouco mais. Para exportar em grande volume, use o Porto.'));
   }
 
   private renderStudies(body: HTMLElement, kind: 'research' | 'upgrade') {

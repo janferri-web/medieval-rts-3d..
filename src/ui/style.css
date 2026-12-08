@@ -231,6 +231,7 @@ html, body {
 .table td:first-child svg { width: 24px; height: 24px; vertical-align: middle; }
 .table .tr svg { width: 16px; height: 16px; vertical-align: middle; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table tr.thead td { font: 11px system-ui, sans-serif; opacity: .65; border-bottom: 1px solid #ffffff22; }
 .mini { padding: 3px 8px; background: linear-gradient(#5a4626, #46361e); border: 1px solid #8a6d3f; border-radius: 6px; color: #fff4d8; font: 700 12px system-ui; cursor: pointer; }
 .mini:disabled { opacity: 0.4; }
 .queue { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-top: 6px; }

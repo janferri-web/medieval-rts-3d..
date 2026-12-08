@@ -43,7 +43,7 @@ export class FrontierStore implements Store {
   }
   readonly gate: THREE.Vector3;
   readonly yardCenter: THREE.Vector3;
-  readonly waitSpot: THREE.Vector3;
+  waitSpot: THREE.Vector3;
   /** onde o carregador pega os lotes */
   readonly pick: DropPoint;
   readonly ctx: WorkContext;
@@ -67,7 +67,12 @@ export class FrontierStore implements Store {
     // o carregador pega do outro lado da pilha (nunca disputa a vaga de quem entrega)
     const away = pile.clone().sub(stand).setY(0);
     const ps = free(pile.clone().addScaledVector(away.lengthSq() > 0.01 ? away.normalize() : side.clone().normalize(), 1.3), 3);
-    this.pick = ps.distanceTo(stand) > 1.2 ? { stand: ps, facing: Math.atan2(pile.x - ps.x, pile.z - ps.z), pile } : { stand: this.waitSpot, facing: Math.atan2(pile.x - this.waitSpot.x, pile.z - this.waitSpot.z), pile };
+    // só vale um ponto alcançável a partir do pátio (uma célula livre presa entre paredes do kit não serve)
+    const reach = (p: THREE.Vector3) => !!g.nav.findPath(this.gate.x, this.gate.z, p.x, p.z);
+    const at = (p: THREE.Vector3): DropPoint => ({ stand: p, facing: Math.atan2(pile.x - p.x, pile.z - p.z), pile });
+    const cands = [ps.distanceTo(stand) > 1.2 ? ps : null, this.waitSpot, stand].filter((p): p is THREE.Vector3 => !!p);
+    this.pick = at(cands.find(reach) ?? stand);
+    if (!reach(this.waitSpot)) this.waitSpot = this.gate.clone();
     // pilhas: três de cada lado do pátio coberto, sobre o piso do armazém
     const kit = (b.constructor as typeof Building).rpKit!;
     const slots: [number, number][] = [[3.9, 0.6], [-3.9, 0.6], [3.9, -1.0], [-3.9, -1.0], [3.9, -2.6], [-3.9, -2.6]];
@@ -189,6 +194,9 @@ export class Cart {
   private retryT = 0;
   private lastYaw = 0;
   private boardT = -1;
+  private boardWait = 0;
+  private boardStill = 0;
+  private boardP = new THREE.Vector3();
   private seatClip = 'idle';
 
   constructor(private g: Game, readonly home: FrontierStore, x: number, z: number, heading: number) {
@@ -302,8 +310,25 @@ export class Cart {
     if (dt <= 0) return;
     const port = sys.port;
     switch (this.state) {
-      case 'aguardando':
+      case 'aguardando': {
+        // condutor a caminho do estribo: se a rota falhou ou ele parou longe, sobe direto (sem ficar preso)
+        const w = this.driver;
+        if (w && !this.seat) {
+          // sem sair do lugar por 4 s, ou 90 s sem conseguir subir
+          if (w.pos.distanceTo(this.boardP) > 0.3) {
+            this.boardP.copy(w.pos);
+            this.boardStill = 0;
+          } else this.boardStill += dt;
+          this.boardWait += dt;
+          if (this.boardStill > 4 || this.boardWait > 90) {
+            this.boardStill = 0;
+            this.boardWait = 0;
+            w.stop();
+            this.board();
+          }
+        }
         break;
+      }
       case 'carregando': {
         if (this.moving) break;
         // parte cheia, ou com carga parcial depois de esperar sem estoque
@@ -582,8 +607,27 @@ class LoaderRole {
   get inHand() {
     return this.hand;
   }
-  update() {
-    if (this.busy) return;
+  private stallT = 0;
+  private coolT = 0;
+  private stallP = new THREE.Vector3();
+  update(dt = 1 / 30) {
+    if (this.busy) {
+      // vigia: ocupado e sem sair do lugar por 20 s (rota perdida, clipe interrompido) → devolve o lote e recomeça
+      if (this.w.pos.distanceTo(this.stallP) > 0.3) {
+        this.stallP.copy(this.w.pos);
+        this.stallT = 0;
+      } else if ((this.stallT += dt) > 20) {
+        this.stallT = 0;
+        if (!this.hand) this.sys.carts.forEach((c) => c.home === this.store && c.pending > 0 && (c.pending = 0));
+        this.w.stop();
+        this.abort();
+      }
+      return;
+    }
+    this.stallT = 0;
+    this.stallP.copy(this.w.pos);
+    // rota falhou há pouco: espera antes de procurar caminho de novo (sem A* a cada quadro)
+    if (this.coolT > 0) return void (this.coolT -= dt);
     const cart = this.sys.carts.find((c) => c.home === this.store && c.state === 'carregando' && !c.moving && !c.full && c.driver);
     const r = cart ? this.store.pickFor(cart, !!this.sys.forwardBase()) : this.store.richest();
     if (!cart || !r) {
@@ -601,6 +645,7 @@ class LoaderRole {
     const fail = () => {
       cart.pending = Math.max(0, cart.pending - 1);
       this.busy = false;
+      this.coolT = 2;
     };
     const ok = w.moveTo(dp.stand.x, dp.stand.z, () =>
       w.faceTo(dp.facing, () =>

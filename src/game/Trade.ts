@@ -353,18 +353,24 @@ export class StevedoreRole {
   }
 
   private stallT = 0;
+  private stallP = new THREE.Vector3();
   update(dt = 1 / 30) {
     if (this.busy) {
       // vigia: ocupado sem andar, sem transferência e sem animação por 15 s → desiste e devolve a carga
       const w = this.w;
-      this.stallT = !w.moving && !w.transfer && !w.action ? this.stallT + dt : 0;
-      if (this.stallT > 15) {
+      // (o nome do clipe fica gravado depois de terminar: a vigia mede se ele saiu do lugar)
+      if (w.transfer || w.pos.distanceTo(this.stallP) > 0.3) {
+        this.stallP.copy(w.pos);
+        this.stallT = 0;
+      } else this.stallT += dt;
+      if (this.stallT > 20) {
         this.stallT = 0;
         this.abort();
       }
       return;
     }
     this.stallT = 0;
+    this.stallP.copy(this.w.pos);
     const w = this.w;
     if (!this.trader.dockedAt(this.port) || this.trader.capacityLeft < 1 || this.trader.passengers.length) {
       this.label = this.trader.dockedAt(this.port) ? 'Estivador — aguardando' : 'Estivador — navio em viagem';
