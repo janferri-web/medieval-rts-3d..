@@ -31,12 +31,15 @@ export const FARM_CLIPS: Record<string, ClipDef> = {
     events: [{ name: 'impact', u: 0.55 }],
     pose: (u) => {
       const { r, d } = track(u, [
-        [0.0, [[-0.05, 0.84, 0.36], [0.0, 0.5, -0.86]]],
-        [0.34, [[-0.07, 1.42, 0.26], [0.06, -0.8, -0.6]]],
-        [0.46, [[-0.06, 1.12, 0.38], [0.03, 0.2, -0.98]]],
+        // mão esquerda sempre à frente do tronco (z ≥ 0,13): o cabo nunca atravessa o corpo; a lâmina
+        // sobe pela frente, passa acima da cabeça e desce num arco até cravar ~1 m à frente dos pés
+        [0.0, [[-0.05, 0.88, 0.44], [0.0, 0.8, -0.6]]],
+        [0.18, [[-0.06, 1.15, 0.66], [0.03, 0.0, -1.0]]],
+        [0.34, [[-0.07, 1.5, 0.32], [0.05, -0.93, 0.36]]],
+        [0.46, [[-0.06, 1.15, 0.62], [0.03, 0.25, -0.97]]],
         [0.55, [[-0.03, 0.74, 0.42], [-0.01, 0.8, -0.6]]],
-        [0.72, [[-0.04, 0.7, 0.3], [-0.05, 0.86, -0.5]]],
-        [1.0, [[-0.05, 0.84, 0.36], [0.0, 0.5, -0.86]]],
+        [0.72, [[-0.04, 0.7, 0.36], [-0.05, 0.86, -0.5]]],
+        [1.0, [[-0.05, 0.88, 0.44], [0.0, 0.8, -0.6]]],
       ]);
       const [l, rr] = twoHands(r, d, 0.46);
       const up = keys(u, [[0, 0.1], [0.34, 1], [0.46, 0.5], [0.55, 0], [1, 0.1]]);
@@ -141,7 +144,8 @@ export const FARM_CLIPS: Record<string, ClipDef> = {
           pole: [1, -0.4, -0.3],
           curl: keys(u, [[0, 0.3], [0.2, 0.3], [0.26, 0.95], [0.82, 0.95], [0.88, 0.2], [1, 0.3]]),
         },
-        armR: { hand: [-0.12 + 0.22 * cutK, 1.02, 0.42 + 0.06 * reach], pole: [-1, -0.5, -0.2], curl: 0.92 },
+        // a foice sobe até logo abaixo da mão que segura a panícula e corta num arco lateral
+        armR: { hand: [-0.22 + 0.34 * cutK, 0.98 + 0.14 * reach - 0.1 * toSack, 0.42 + 0.1 * reach], pole: [-1, -0.5, -0.2], curl: 0.92 },
         ...legs(0.15, 10, 0.12, -0.1),
       };
     },

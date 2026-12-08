@@ -623,6 +623,70 @@ function grindstone(k: Kit, x: number, z: number) {
   k.add('timber', box(0.05, 0.3, 0.05, 1), M(x + 0.32, 0.6, z, 0, 0, 0.3));
 }
 
+// ====================================================================== peças "imperiais"
+const GOLD = new THREE.Color('#c9a24a');
+/** embasamento de cantaria em dois ressaltos: assenta o edifício num pódio de pedra */
+function plinth(k: Kit, base: THREE.Matrix4, w: number, d: number, h = 0.55) {
+  k.add('ashlar', box(w + 1.0, h * 0.45, d + 1.0, T.stone), at(base, 0, h * 0.225, 0));
+  k.add('ashlar', box(w + 0.55, h, d + 0.55, T.stone), at(base, 0, h / 2, 0));
+  k.add('stone', box(w + 0.62, 0.08, d + 0.62, T.stone), at(base, 0, h + 0.04, 0));
+}
+
+/** cornija de cantaria em três ressaltos (cinta entre pavimentos ou coroamento) */
+function cornice(k: Kit, base: THREE.Matrix4, w: number, d: number, y: number, out = 0.22) {
+  k.add('ashlar', box(w + out * 0.6, 0.14, d + out * 0.6, T.stone), at(base, 0, y + 0.07, 0));
+  k.add('ashlar', box(w + out * 1.3, 0.1, d + out * 1.3, T.stone), at(base, 0, y + 0.19, 0));
+  k.add('ashlar', box(w + out * 2, 0.12, d + out * 2, T.stone), at(base, 0, y + 0.3, 0));
+}
+
+/** pilastra de cantaria (base, fuste almofadado e capitel) numa fachada; normal = +z local após `ry` */
+function pilaster(k: Kit, base: THREE.Matrix4, x: number, z: number, y0: number, h: number, ry = 0, wd = 0.5) {
+  const B = at(base, x, 0, z, ry);
+  const a = (g: THREE.BufferGeometry, m: BMatKey, ly: number, lz: number) => k.add(m, g, M(0, ly, lz).premultiply(B));
+  a(box(wd + 0.16, 0.3, 0.3, T.stone), 'ashlar', y0 + 0.15, 0.1);
+  a(box(wd, h - 0.6, 0.18, T.stone), 'ashlar', y0 + h / 2, 0.06);
+  for (let i = 1; i < Math.floor((h - 0.6) / 0.5); i++) a(box(wd + 0.02, 0.05, 0.2, T.stone), 'stone', y0 + 0.3 + i * 0.5, 0.07);
+  a(box(wd + 0.2, 0.14, 0.3, T.stone), 'ashlar', y0 + h - 0.22, 0.1);
+  a(box(wd + 0.3, 0.1, 0.36, T.stone), 'ashlar', y0 + h - 0.08, 0.12);
+}
+
+/** brasão do reino: escudo nas cores do reino com faixa e moldura dourada, sob uma coroa */
+function crest(k: Kit, base: THREE.Matrix4, x: number, y: number, z: number, ry: number, kingdom: THREE.Color, s = 1) {
+  const B = at(base, x, y, z, ry);
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.42, 0.45);
+  sh.lineTo(0.42, 0.45);
+  sh.lineTo(0.42, -0.05);
+  sh.quadraticCurveTo(0.4, -0.42, 0, -0.62);
+  sh.quadraticCurveTo(-0.4, -0.42, -0.42, -0.05);
+  sh.closePath();
+  const back = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false, curveSegments: 6 }).scale(s * 1.16, s * 1.12, 1).translate(0, 0.02 * s, 0);
+  addColored(k, back, M(0, 0, 0).premultiply(B), GOLD);
+  const face = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false, curveSegments: 6 }).scale(s, s, 1);
+  addColored(k, face, M(0, 0, 0.05).premultiply(B), (p) => (Math.abs(p.x - p.y * 0.55) < 0.09 * s ? GOLD : kingdom));
+  // coroa: aro e três pontas
+  addColored(k, box(0.56 * s, 0.1 * s, 0.08, 1), M(0, 0.6 * s, 0.05).premultiply(B), GOLD);
+  for (const cx of [-0.22, 0, 0.22]) addColored(k, new THREE.ConeGeometry(0.06 * s, 0.2 * s, 4), M(cx * s, 0.74 * s, 0.05).premultiply(B), GOLD);
+  // mísula de pedra sob o escudo
+  k.add('ashlar', box(0.5 * s, 0.16, 0.22, T.stone), M(0, -0.7 * s, 0.06).premultiply(B));
+}
+
+/** escadaria de cantaria diante de uma porta, do alto do pódio (h) ao chão; desce para +z local */
+function steps(k: Kit, base: THREE.Matrix4, x: number, z: number, w: number, h: number, ry = 0) {
+  const n = Math.max(2, Math.round(h / 0.17)), rise = h / n, run = 0.3;
+  const B = at(base, x, 0, z, ry);
+  for (let i = 0; i < n; i++) k.add('ashlar', box(w + 0.1 * (n - i), rise * (n - i), run, T.stone), M(0, (rise * (n - i)) / 2, run * (i + 0.5)).premultiply(B));
+}
+
+/** remates de ferro nas pontas da cumeeira (cumeeira ao longo de x) */
+function finials(k: Kit, base: THREE.Matrix4, xs: number[], y: number, z = 0) {
+  for (const x of xs) {
+    k.add('iron', tube(0.03, 0.015, 0.9, 6, 1), at(base, x, y + 0.45, z));
+    k.add('iron', new THREE.SphereGeometry(0.07, 8, 6), at(base, x, y + 0.35, z));
+    addColored(k, new THREE.ConeGeometry(0.05, 0.18, 6), at(base, x, y + 0.98, z), GOLD);
+  }
+}
+
 // ====================================================================== modelos
 /** Monta o modelo de um edifício no referencial local (frente = +z, base em y = 0). */
 /** rampa do píer (coordenadas locais do Porto): topo da tábua de z0 (rente ao chão) a z1 (borda do tabuleiro) */
@@ -632,27 +696,34 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
   const O = new THREE.Matrix4();
   switch (id) {
     case 'house': {
-      // casa de dois pavimentos: térreo de pedra, andar enxaimel projetado, telhado de telha íngreme
-      const W = 5.6, D = 4.6, g0 = 2.6, j = 0.35, u = 2.4, rh = 3.3;
+      // casa senhorial: pódio de cantaria, térreo alto de pedra com pilastras, cinta de cornija,
+      // sobrado enxaimel projetado, telhado íngreme de telha com lucarnas e remates, brasão sobre a porta
+      const W = 5.6, D = 4.6, P = 0.5, g0 = 3.1, j = 0.32, u = 2.6, rh = 3.9;
+      plinth(k, O, W, D, P);
       stoneStorey(k, O, W, D, 0, g0);
-      corbels(k, O, W, D, g0, j);
-      timberStorey(k, O, W + 0.2, D + j * 2, g0, u, 1);
-      gable(k, O, W + 0.2, D + j * 2, g0 + u, rh, 'tile', 'plaster', 0.5);
-      dormer(k, O, -1.2, g0 + u, D + j * 2, rh, 1, 'tile');
-      chimney(k, O, 2.0, -0.9, g0 + u - 0.4, g0 + u + rh + 0.9);
-      doorF(k, O, 0.8, D / 2 + 0.02, 0, { w: 1.1, h: 2.1, stone: true, canopy: 'tile' });
-      windowF(k, O, -1.4, 1.45, D / 2 + 0.02, 0, { stone: true, w: 0.7, h: 0.8 });
-      for (const x of [-1.6, 1.4]) windowF(k, O, x, g0 + 1.25, D / 2 + j + 0.06, 0, { flowers: true, w: 0.75, h: 0.95 });
-      for (const x of [-1.2, 1.2]) windowF(k, O, x, g0 + 1.25, -(D / 2 + j + 0.06), Math.PI, { w: 0.7, h: 0.9 });
-      windowF(k, O, W / 2 + 0.02, 1.45, -0.6, Math.PI / 2, { stone: true, w: 0.6, h: 0.7 });
+      for (const x of [-W / 2 + 0.28, -0.1, W / 2 - 0.28]) pilaster(k, O, x, D / 2, P, g0 - P - 0.1, 0, 0.42);
+      cornice(k, O, W, D, g0 - 0.1, 0.2);
+      corbels(k, O, W, D, g0 + 0.2, j);
+      timberStorey(k, O, W + 0.2, D + j * 2, g0 + 0.2, u, 1);
+      gable(k, O, W + 0.2, D + j * 2, g0 + 0.2 + u, rh, 'tile', 'plaster', 0.5);
+      finials(k, O, [-(W + 0.2) / 2 - 0.5, (W + 0.2) / 2 + 0.5], g0 + 0.2 + u + rh + 0.12);
+      for (const x of [-1.3, 1.25]) dormer(k, O, x, g0 + 0.2 + u, D + j * 2, rh, 1, 'tile');
+      chimney(k, O, 2.0, -0.9, g0 + u - 0.2, g0 + u + rh + 1.3);
+      doorF(k, O, 1.05, D / 2 + 0.02, 0, { w: 1.1, h: 2.2, y: P, stone: true, arch: true });
+      steps(k, O, 1.05, D / 2 + 0.3, 1.5, P);
+      crest(k, O, 1.05, g0 + 0.2 + u * 0.55, D / 2 + j + 0.12, 0, kingdom, 0.62);
+      windowF(k, O, -1.35, P + 1.25, D / 2 + 0.02, 0, { stone: true, arch: true, w: 0.7, h: 1.0 });
+      for (const x of [-1.6, 1.4]) windowF(k, O, x, g0 + 0.2 + 1.25, D / 2 + j + 0.06, 0, { flowers: x < 0, w: 0.75, h: 1.0 });
+      for (const x of [-1.2, 1.2]) windowF(k, O, x, g0 + 0.2 + 1.25, -(D / 2 + j + 0.06), Math.PI, { w: 0.7, h: 0.9 });
+      windowF(k, O, W / 2 + 0.02, P + 1.2, -0.6, Math.PI / 2, { stone: true, arch: true, w: 0.6, h: 0.85 });
       // telheiro lateral com lenha, barril e cerca de horta
-      k.add('tile', gableRoof(1.4, 3.0, 0.5, 0.15, T.roof), M(-W / 2 - 0.75, 1.9, 0, Math.PI / 2));
-      for (const z of [-1.3, 1.3]) k.box('timber', 0.12, 1.9, 0.12, -W / 2 - 1.35, 0.95, z);
-      woodpile(k, -W / 2 - 0.8, 0, Math.PI / 2, 10);
-      k.barrel(W / 2 + 0.5, D / 2 + 0.4, 0, 0.9);
+      k.add('tile', gableRoof(1.4, 3.0, 0.5, 0.15, T.roof), M(-W / 2 - 0.85, 2.1, 0, Math.PI / 2));
+      for (const z of [-1.3, 1.3]) k.box('timber', 0.12, 2.1, 0.12, -W / 2 - 1.45, 1.05, z);
+      woodpile(k, -W / 2 - 0.9, 0, Math.PI / 2, 10);
+      k.barrel(W / 2 + 0.6, D / 2 + 0.5, 0, 0.9);
       k.fence([[-3.9, 3.3], [-3.9, 4.6], [-1.2, 4.6]], 0.75);
       k.blocks.push([0, 0, 3.6, 2.9]);
-      k.points.door = new THREE.Vector3(0.8, 0, 3.6);
+      k.points.door = new THREE.Vector3(1.05, 0, 3.6);
       break;
     }
     case 'barracks': {

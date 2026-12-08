@@ -227,11 +227,15 @@ html, body {
 .sect { font: 700 12px Georgia, serif; color: var(--brass2); margin: 8px 0 4px; display: flex; align-items: center; gap: 6px; }
 .sect svg { width: 18px; height: 18px; }
 .table { width: 100%; border-collapse: collapse; font: 13px system-ui, sans-serif; }
+.table td.nm { width: 100%; opacity: .9; }
+.sliderrow.named { grid-template-columns: 28px 78px 1fr 44px 44px; }
+.sliderrow .nm { font: 12px system-ui, sans-serif; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sliderrow.legend { font: 11px system-ui, sans-serif; opacity: .65; padding: 0; }
 .table td { padding: 3px 4px; border-bottom: 1px solid #ffffff10; }
 .table td:first-child svg { width: 24px; height: 24px; vertical-align: middle; }
 .table .tr svg { width: 16px; height: 16px; vertical-align: middle; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.table tr.thead td { font: 11px system-ui, sans-serif; opacity: .65; border-bottom: 1px solid #ffffff22; }
+.table tr.thead td { font: 11px system-ui, sans-serif; opacity: .65; white-space: nowrap; border-bottom: 1px solid #ffffff22; }
 .mini { padding: 3px 8px; background: linear-gradient(#5a4626, #46361e); border: 1px solid #8a6d3f; border-radius: 6px; color: #fff4d8; font: 700 12px system-ui; cursor: pointer; }
 .mini:disabled { opacity: 0.4; }
 .queue { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
@@ -342,6 +346,7 @@ html, body {
 .foodrow svg { width: 26px; height: 26px; }
 .foodrow .off { opacity: 0.25; filter: grayscale(1); }
 .foodrow b { margin-left: auto; font: 700 15px system-ui; color: #a9c75a; }
+.foodrow small + b { margin-left: 0; }
 @media (max-height: 420px) { .mp { top: 40px; max-height: calc(100vh - 46px); } .mpimg { width: 60px; height: 44px; } .mpact > svg { width: 24px; height: 24px; } }
 
 /* ---------- seleção militar (botão circular, esquadrões, barra de classes) ---------- */

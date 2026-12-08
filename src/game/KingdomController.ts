@@ -1103,7 +1103,7 @@ export class KingdomController {
     ));
     // diversidade alimentar (alimentos suficientes no estoque interno)
     const have = k.foodVariety;
-    body.appendChild(el('div', 'foodrow', FOOD_RESOURCES.map((r) => `<span class="${have.includes(r) ? '' : 'off'}" title="${RES_NAMES[r]}">${resIcon(r)}</span>`).join('') + `<b>+${k.diversityBonus}</b><small style="opacity:.7;margin-left:3px">${ICON.mood(70)}</small>`));
+    body.appendChild(el('div', 'foodrow', FOOD_RESOURCES.map((r) => `<span class="${have.includes(r) ? '' : 'off'}" title="${RES_NAMES[r]}">${resIcon(r)}</span>`).join('') + `<small style="opacity:.65;margin-left:auto;margin-right:6px">diversidade alimentar</small><b>+${k.diversityBonus}</b><small style="opacity:.7;margin-left:3px">${ICON.mood(70)}</small>`));
     // impostos
     const tax = el('div', 'sliderrow', `${icon('tax')}<input type="range" min="0" max="50" step="1" value="${Math.round(k.taxRate * 100)}"><span class="ex">${Math.round(k.taxRate * 100)}%</span><span class="in">${k.hourlyIncome().toFixed(0)}/h</span>`);
     const ti = tax.querySelector('input')!;
@@ -1116,9 +1116,10 @@ export class KingdomController {
     body.appendChild(tax);
     // estoque + consumo interno × exportação
     body.appendChild(el('div', 'sect', `${icon('ship')}Consumo interno · Exportação`));
+    body.appendChild(el('div', 'sliderrow named legend', `<span></span><span></span><span></span><span class="in">reino</span><span class="ex">exportar</span>`));
     for (const r of TRADE_TYPES) {
       const share = Math.round(e.exportShare[r] * 100);
-      const row = el('div', 'sliderrow', `${resIcon(r)}<input type="range" min="0" max="100" step="5" value="${share}" title="${RES_NAMES[r]}"><span class="in">${100 - share}%</span><span class="ex">${share}%</span>`);
+      const row = el('div', 'sliderrow named', `${resIcon(r)}<span class="nm">${RES_NAMES[r]}</span><input type="range" min="0" max="100" step="5" value="${share}" title="${RES_NAMES[r]}"><span class="in">${100 - share}%</span><span class="ex">${share}%</span>`);
       row.title = `${RES_NAMES[r]} — estoque ${fmt(e.stock[r])}`;
       const inp = row.querySelector('input')!;
       inp.oninput = () => {
@@ -1156,7 +1157,8 @@ export class KingdomController {
     const grid = el('div', 'grid');
     for (const c of CROP_IDS) {
       const n = this.g.farm.fields.filter((f) => f.crop.id === c).length;
-      grid.appendChild(card(this.cropThumb(c), CROPS[c].name, `${costHtml(CROP_COST[c], this.economy)}${n ? `<span class="cost">${icon('plow')}${n}</span>` : ''}`, {
+      const grow = Math.round((CROPS[c].growTime * BALANCE.farm.growthScale) / 60);
+      grid.appendChild(card(this.cropThumb(c), CROPS[c].name, `${costHtml(CROP_COST[c], this.economy)}<span class="cost" title="tempo de crescimento">${icon('clock')}${grow} min</span>${n ? `<span class="cost" title="lavouras deste cultivo">${icon('plow')}${n}</span>` : ''}${CROPS[c].needsWaterWithin ? `<span class="cost" title="precisa de água a até ${CROPS[c].needsWaterWithin} m">${icon('bucket')}</span>` : ''}`, {
         label: 'Cultivar',
         disabled: !this.economy.canAfford(CROP_COST[c]),
         fn: () => this.beginField(c),
@@ -1174,6 +1176,7 @@ export class KingdomController {
       fn: () => this.beginHerd(),
     }));
     body.appendChild(grid);
+    body.appendChild(el('div', 'desc', 'Toque em Cultivar e escolha o terreno: lavouras pedem chão plano e livre; a fava precisa de água por perto. Toque numa lavoura ou num rebanho para ampliar, adubar ou trocar trabalhadores. O primeiro rebanho é gratuito.'));
   }
 
   /** custo de um rebanho novo (o primeiro é gratuito) */
@@ -1236,8 +1239,8 @@ export class KingdomController {
       return k > 0 ? icon('up') : k < 0 ? icon('down') : icon('flat');
     };
     const tb = el('table', 'table');
-    tb.innerHTML = `<tr class="thead"><td></td><td class="num">preço</td><td></td><td class="num">no armazém</td><td class="num">embarcado</td></tr>` +
-      TRADE_TYPES.map((r) => `<tr title="${RES_NAMES[r]}"><td>${resIcon(r)}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${tr(r)}</td><td class="num">${fmt(e.portStock[r])}</td><td class="num">${fmt(e.shipCargo[r])}</td></tr>`).join('');
+    tb.innerHTML = `<tr class="thead"><td></td><td></td><td class="num">preço</td><td></td><td class="num">no armazém</td><td class="num">embarcado</td></tr>` +
+      TRADE_TYPES.map((r) => `<tr title="${RES_NAMES[r]}"><td>${resIcon(r)}</td><td class="nm">${RES_NAMES[r]}</td><td class="num">${m.price[r].toFixed(2)}</td><td class="tr">${tr(r)}</td><td class="num">${fmt(e.portStock[r])}</td><td class="num">${fmt(e.shipCargo[r])}</td></tr>`).join('');
     body.appendChild(tb);
     body.appendChild(el('div', 'desc', 'O estivador embarca o que chega ao armazém do Porto; a venda é paga quando o navio zarpa, ao preço do dia. Ajuste no Salão Real quanto de cada recurso vai para exportação.'));
   }

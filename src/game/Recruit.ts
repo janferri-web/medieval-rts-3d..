@@ -279,6 +279,9 @@ export class RecruitSystem {
       grid.appendChild(card(this.unitThumb(s.kind), s.name, sub, { label: 'Recrutar', disabled: coins < s.coins || (s.pop > 0 && avail < 1), fn: () => { this.recruit(s); this.k.sheet.refresh(); } }));
     }
     body.appendChild(grid);
+    body.appendChild(el('div', 'desc', at === 'barracks'
+      ? 'Um trabalhador disponível entra no Quartel e sai equipado. Lanceiros seguram a cavalaria, espadachins formam a linha principal, arqueiros atiram de trás.'
+      : 'Um trabalhador disponível entra no Estábulo e sai montado. A cavalaria carrega a galope e atropela; o arqueiro a cavalo fustiga de longe.'));
     const q = this.queues[at];
     if (q.length) {
       body.appendChild(el('div', 'sect', `${icon('clock')}Fila`));
@@ -444,7 +447,7 @@ export class RecruitSystem {
     if (this.fleet.length) {
       body.appendChild(el('div', 'sect', `${icon('anchor')}Frota`));
       const t = el('table', 'table');
-      t.innerHTML = this.fleet.filter((s) => s.alive).map((s) => `<tr><td>${icon('ship')}</td><td>${s.name}</td><td class="num">${Math.round(s.hpFrac * 100)}%</td></tr>`).join('');
+      t.innerHTML = this.fleet.filter((s) => s.alive).map((s) => `<tr><td>${icon('ship')}</td><td class="nm">${s.name}</td><td class="num">${Math.round(s.hpFrac * 100)}%</td></tr>`).join('');
       body.appendChild(t);
     }
   }
