@@ -389,6 +389,24 @@ export class FarmerBehavior {
     }
   }
 
+  /**
+   * As vizinhas da mesma fileira ao alcance da mão saem no mesmo gesto (o colhedor junta o que está
+   * ao lado): marca como colhidas e devolve o rendimento somado. `k`: rendimento de uma planta em
+   * relação a yieldPerPlant (batata desenterrada ≈ 2,8 com os tubérculos recolhidos).
+   */
+  private reapNeighbors(p0: Plant, post: Plant['post'], k = 1) {
+    const f = this.field, R = BALANCE.farm.harvestReach;
+    let y = 0;
+    for (const q of this.row?.plants ?? []) {
+      if (q === p0 || q.harvested || q.plantedAt < 0 || q.fresh || Math.hypot(q.x - p0.x, q.z - p0.z) > R) continue;
+      q.harvested = true;
+      q.post = post;
+      if (f.crop.harvest === 'dig') this.sys.tillAt(f, q.x, q.z, 0.6);
+      y += f.crop.yieldPerPlant * FarmerBehavior.yieldMul(f) * k;
+    }
+    return y;
+  }
+
   private addToBasket(m: THREE.Mesh) {
     const c = this.container!;
     const n = c.items.length;
@@ -445,9 +463,15 @@ export class FarmerBehavior {
         }
       } else if (this.task === 'till' && f.stage === 'preparo' && this.row) {
         this.sys.tillAt(f, blade.x, blade.z);
+        // a lâmina puxa a terra por todo o passo à frente
+        const step = BALANCE.farm.tillStride, d = this.rowDir(this.row);
+        for (let s = 1; s <= Math.ceil(step); s++) {
+          const t = Math.min(step, s);
+          this.sys.tillAt(f, blade.x + d.x * t, blade.z + d.y * t);
+        }
         if (++this.strikes >= BALANCE.farm.hoeStrikes) {
-          // avança ~1 m pela fileira
-          this.rowIdx += Math.max(1, Math.round(1.0 / f.crop.plantSpacing));
+          // avança um passo de enxada pela fileira
+          this.rowIdx += Math.max(1, Math.round(step / f.crop.plantSpacing));
           if (this.rowIdx >= this.row.plants.length) {
             this.row.tilled = true;
             this.row.claimed = null;
@@ -462,6 +486,7 @@ export class FarmerBehavior {
         p.harvested = true;
         p.post = 'none';
         this.sys.tillAt(f, p.x, p.z, 0.6);
+        this.load += this.reapNeighbors(p, 'none', 2.8);
         const n = 3 + Math.floor(Math.random() * 3);
         for (let i = 0; i < n; i++) {
           const t = new THREE.Mesh(GEO.tuber, mats().tuber);
@@ -575,6 +600,7 @@ export class FarmerBehavior {
         this.load += f.crop.yieldPerPlant * FarmerBehavior.yieldMul(this.field);
         this.plant.harvested = true;
         this.plant.post = 'leaves';
+        this.load += this.reapNeighbors(this.plant, 'leaves');
         this.u.action = null;
         this.next();
       }
@@ -590,6 +616,7 @@ export class FarmerBehavior {
       } else if (name === 'cut') {
         this.plant.harvested = true;
         this.plant.post = 'leaves';
+        this.load += this.reapNeighbors(this.plant, 'leaves');
         if (this.held) this.held.visible = true;
         this.fx.burst('dust', new THREE.Vector3(this.plant.x, this.plant.y + 1.1, this.plant.z), new THREE.Vector3(0, 0.2, 0), 2, 0.4, 0.4);
       } else if (name === 'drop' && this.held) {
@@ -607,6 +634,7 @@ export class FarmerBehavior {
     if (clip === 'reap' && this.plant && name === 'cut') {
       this.plant.harvested = true;
       this.plant.post = 'stubble';
+      this.load += this.reapNeighbors(this.plant, 'stubble');
       this.load += f.crop.yieldPerPlant * FarmerBehavior.yieldMul(this.field);
       const c = this.container!;
       // o feixe vai crescendo e é levado no ombro

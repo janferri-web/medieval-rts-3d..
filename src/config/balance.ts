@@ -34,7 +34,11 @@ export const BALANCE = {
     /** golpes de enxada por ponto da fileira */
     hoeStrikes: 1,
     /** plantio de covas (batata, fava, sorgo): cada gesto planta também as vizinhas da fileira até esta distância (m) */
-    plantReach: 0.9,
+    plantReach: 1.3,
+    /** colheita: cada gesto também colhe as vizinhas da fileira até esta distância (m) */
+    harvestReach: 0.85,
+    /** preparo: quanto a enxada avança (e lavra) pela fileira a cada golpe (m) */
+    tillStride: 2,
     /** pausa (s) entre a colheita e o novo preparo do solo */
     fallowTime: 18,
     /**
