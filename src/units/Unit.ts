@@ -307,7 +307,8 @@ export class Unit implements Target {
 
   protected syncAvatar() {
     this.avatar.root.position.copy(this.pos);
-    this.avatar.root.rotation.y = this.yaw;
+    // o setter do Euler recalcula o quaternion: só quando o rumo mudou
+    if (this.avatar.root.rotation.y !== this.yaw) this.avatar.root.rotation.y = this.yaw;
   }
 }
 

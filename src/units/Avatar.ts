@@ -471,27 +471,38 @@ export class Avatar {
 
   /** Posiciona equipamentos a partir dos pontos de empunhadura (contato exato com as mãos). */
   /** osso de topo do esqueleto (para atualizar só as matrizes dos ossos, não as malhas/LODs) */
-  private topBones: THREE.Object3D[] | null = null;
+  /** carimbo por osso: cada consulta atualiza só a cadeia raiz → osso pedido, uma vez por passo */
+  private wStamp = 1;
+  private wSeen = new Map<THREE.Object3D, number>();
   private updateBones() {
-    if (!this.topBones) {
-      this.topBones = [];
-      for (const b of this.inst.bones.values()) if (!(b.parent as THREE.Bone | null)?.isBone) this.topBones.push(b);
-    }
+    this.wStamp++;
     this.root.updateWorldMatrix(true, false);
-    for (const b of this.topBones) {
-      b.parent?.updateWorldMatrix(true, false);
-      b.updateMatrixWorld(true);
-    }
+    this.wSeen.set(this.root, this.wStamp);
+  }
+  /** osso com matrixWorld atualizada (ancestrais primeiro, sem descer aos filhos) */
+  private wb(n: string): THREE.Bone {
+    const b = this.inst.bones.get(n)!;
+    this.fresh(b);
+    return b;
+  }
+  private fresh(o: THREE.Object3D) {
+    if (this.wSeen.get(o) === this.wStamp) return;
+    const p = o.parent;
+    if (p) this.fresh(p);
+    if (o.matrixAutoUpdate) o.updateMatrix();
+    if (p) o.matrixWorld.multiplyMatrices(p.matrixWorld, o.matrix);
+    else o.matrixWorld.copy(o.matrix);
+    this.wSeen.set(o, this.wStamp);
   }
   private placeEquipment() {
     // só a cadeia raiz → ossos (as malhas dos 3 LODs e os equipamentos são atualizados no render)
     this.updateBones();
     _inv.copy(this.root.matrixWorld).invert();
-    const gR = this.bone('grip_R');
-    const gL = this.bone('grip_L');
+    const gR = this.wb('grip_R');
+    const gL = this.wb('grip_L');
     if (this.bow && this.bowStowed) {
       // atravessado nas costas, corda junto ao corpo, por fora da aljava
-      const bone = this.bone('back');
+      const bone = this.wb('back');
       bone.matrixWorld.decompose(this.bow.obj.position, _q, _c);
       this.bow.obj.position.applyMatrix4(_inv);
       const rootQ = new THREE.Quaternion().setFromRotationMatrix(_inv);
@@ -524,7 +535,7 @@ export class Avatar {
         const l = _b.setFromMatrixPosition(gL.matrixWorld).applyMatrix4(_inv);
         const y = grip === 'twoHandHeadR' ? r.clone().sub(l).normalize() : l.clone().sub(r).normalize();
         // fio/face voltados para longe do corpo (direção do golpe)
-        const chest = _c.setFromMatrixPosition(this.bone('chest').matrixWorld).applyMatrix4(_inv);
+        const chest = _c.setFromMatrixPosition(this.wb('chest').matrixWorld).applyMatrix4(_inv);
         const away = r.clone().addScaledVector(y, 0.5).sub(chest);
         let x = away.addScaledVector(y, -away.dot(y));
         if (grip === 'twoHandLtoR') x = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0);
@@ -542,7 +553,7 @@ export class Avatar {
         const side = l.clone().sub(r);
         obj.rotation.set(0, Math.atan2(-side.z, side.x), 0);
       } else {
-        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.bone('hand_L') : grip === 'back' || grip === 'backFlat' ? this.bone('back') : grip === 'shoulder' ? this.bone('carryShoulder') : grip === 'head' ? this.bone('head') : grip === 'chest' || grip === 'cloak' ? this.bone('chest') : this.bone('hipLeft');
+        const bone = grip === 'rightFist' ? gR : grip === 'leftArm' ? this.wb('hand_L') : grip === 'back' || grip === 'backFlat' ? this.wb('back') : grip === 'shoulder' ? this.wb('carryShoulder') : grip === 'head' ? this.wb('head') : grip === 'chest' || grip === 'cloak' ? this.wb('chest') : this.wb('hipLeft');
         bone.matrixWorld.decompose(obj.position, _q, _c);
         obj.position.applyMatrix4(_inv);
         const rootQ = new THREE.Quaternion().setFromRotationMatrix(_inv);

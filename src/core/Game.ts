@@ -852,6 +852,8 @@ export class Game {
       new Horse(2, { blanket: new THREE.Color('#7a6a52'), barding: new THREE.Color('#3a4f7a'), heavy: true }),
       new Horse(0, { blanket: new THREE.Color('#7a6a52'), model: 'horse_lc' }),
       new Horse(2, { blanket: new THREE.Color('#7a6a52'), barding: new THREE.Color('#3a4f7a'), heavy: true, model: 'horse_hc' }),
+      new Horse(0, { blanket: new THREE.Color('#7a6a52'), model: 'horse_ha' }),
+      new Horse(0, { blanket: new THREE.Color('#7a6a52'), model: 'horse_ha_bare' }),
     ];
     horses.forEach((h, i) => {
       h.root.position.set(t.x + i * 3 - 4, this.world.heightAt(t.x, t.z), t.z + 4);
