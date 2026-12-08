@@ -501,6 +501,10 @@ export class FarmerBehavior {
         this.tool(null);
         // recolhe as batatas uma a uma no cesto
         this.act('gather');
+      } else {
+        // o estágio mudou no meio do gesto (outro terminou o preparo, lavoura ampliada...): decide de novo
+        this.u.action = null;
+        this.next();
       }
       return;
     }
