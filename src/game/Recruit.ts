@@ -82,7 +82,7 @@ export class RecruitSystem {
   private nextId = 1;
   readonly cavalry: CavalrySystem;
   /** navios em construção junto ao Porto */
-  readonly shipyard: { cls: Exclude<ShipClass, 'cargo'>; t: number; total: number; ship: Ship; workers: Worker[] }[] = [];
+  readonly shipyard: { cls: Exclude<ShipClass, 'cargo'>; t: number; total: number; ship: Ship; workers: Worker[]; retry: number }[] = [];
   readonly fleet: Ship[] = [];
 
   constructor(private k: KingdomController) {
@@ -453,10 +453,12 @@ export class RecruitSystem {
   }
 
   /** Construção naval progressiva junto ao Porto: casco, mastros e velas surgem aos poucos. */
-  private buildShip(cls: Exclude<ShipClass, 'cargo'>) {
+  private buildShip(cls: Exclude<ShipClass, 'cargo'>, resumeT = -1) {
     const b = SHIP_BUILD[cls];
     const w = this.k.takeAvailable(this.k.buildings.port.pos);
-    if (!w || !this.k.economy.spend(b.cost)) return;
+    if (!w) return false;
+    // obra retomada de um salvamento já foi paga
+    if (resumeT < 0 && !this.k.economy.spend(b.cost)) return false;
     const port = this.k.buildings.port;
     const spec = SHIP_SPECS[cls];
     // carreira: ao lado oposto do píer, na água rasa junto à margem
@@ -465,16 +467,42 @@ export class RecruitSystem {
     const ship = this.g.naval.spawn(cls, 'kingdom', nav.x, nav.y, port.yaw, `${SHIP_SPECS[cls].name} ${this.fleet.length + 1}`);
     ship.root.scale.setScalar(0.0001);
     w.reserved = true;
-    const site = port.pierRoot();
-    w.moveTo(site.x - 2, site.z, () => w.playAction('hammer', undefined, 0.3), { clip: 'walk', speed: BALANCE.walkSpeed });
     w.avatar.equip('main', 'hammer', 'rightFist');
-    this.shipyard.push({ cls, t: 0, total: b.time, ship, workers: [w] });
+    const y = { cls, t: Math.max(0, resumeT), total: b.time, ship, workers: [w], retry: 0 };
+    this.shipyard.push(y);
+    this.toYard(w);
+    return true;
     this.k.toasts.say(`Estaleiro: ${spec.name}`, 'ship');
+  }
+
+  /** retoma a obra naval gravada no salvamento (sem cobrar de novo); sem trabalhador livre, devolve o custo */
+  resumeShip(cls: Exclude<ShipClass, 'cargo'>, t: number) {
+    if (!this.buildShip(cls, t)) this.k.economy.refund(SHIP_BUILD[cls].cost);
+  }
+
+  /** posto do carpinteiro naval: chão livre junto à raiz do píer (o píer e a rampa são bloqueados na grade) */
+  private yardSpot() {
+    const site = this.k.buildings.port.pierRoot();
+    const f = this.g.nav.nearestFree(site.x - 2, site.z, 8);
+    return f ? { x: f.x, z: f.y } : { x: site.x - 2, z: site.z };
+  }
+  private toYard(w: Worker) {
+    const p = this.yardSpot();
+    const ok = w.moveTo(p.x, p.z, () => w.playAction('hammer', undefined, 0.3), { clip: 'walk', speed: BALANCE.walkSpeed });
+    if (!ok) w.playAction('hammer', undefined, 0.3);
   }
 
   private updateShipyard(dt: number) {
     for (const y of [...this.shipyard]) {
       const w = y.workers[0];
+      // carpinteiro parado fora do posto (rota interrompida, carregamento): volta ao trabalho
+      if (w && w.action !== 'hammer' && !w.moving) {
+        y.retry += dt;
+        if (y.retry > 3) {
+          y.retry = 0;
+          this.toYard(w);
+        }
+      }
       if (w && w.action === 'hammer') y.t += dt * this.k.kingdom.workMul;
       const k = Math.min(1, y.t / y.total);
       // montagem: casco (escala vertical cresce), depois mastros e velas (escala total)

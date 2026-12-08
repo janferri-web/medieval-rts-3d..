@@ -293,10 +293,8 @@ export class SaveSystem {
     }
     if (d.campaign) g.campaign.afterLoad(d.campaign);
     else if (d.logistics) g.campaign.logistics.resumeRoutes();
-    for (const y of d.shipyard) {
-      // obra naval interrompida: reembolso para reconstruir
-      void y;
-    }
+    // obra naval interrompida: retoma de onde parou (o casco cresce de novo até o ponto gravado)
+    for (const y of d.shipyard ?? []) if (y.cls !== 'cargo') kc.recruit.resumeShip(y.cls, y.t);
     kc.trader.voyages = d.trader.voyages;
     kc.trader.lastSale = d.trader.lastSale;
     // papel de Guerreiro: Arven, missões, loja e colônia voltam por último (edifícios já existem)
