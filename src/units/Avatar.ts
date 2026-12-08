@@ -327,8 +327,8 @@ export class Avatar {
       for (const m of this.inst.lods) m.castShadow = lod <= C.shadowLod;
       if (this.bow) this.bow.lod = lod;
     }
-    // fora da tela (recortado/escondido): como os dormentes, a animação segue a 4 Hz só para os
-    // eventos do clipe (extração, entregas) — sem IK, encaixes nem matrizes do esqueleto a cada passo
+    // fora da tela (recortado/escondido): como os dormentes, a animação segue a 4 Hz para os eventos
+    // do clipe (extração, entregas) e os encaixes — sem IK e sem matrizes do esqueleto a cada passo
     const unseen = this.dormant || !this.root.visible;
     const k = Avatar.crowdK;
     this.updateInterval = unseen ? 0.25 : distToCamera < C.anim[0] ? 0 : distToCamera < C.anim[1] ? k / 30 : k / 15;
@@ -353,7 +353,9 @@ export class Avatar {
       this.lastTime = t;
     }
     this.lanceDt = step;
-    if (!unseen && (this.slots.size || this.bow)) this.placeEquipment();
+    // encaixes sempre (fora da tela no mesmo ritmo reduzido): um objeto recém-preso à mão guarda a
+    // posição antiga como deslocamento local até ser reposicionado — e a lógica lê a posição dele
+    if (this.slots.size || this.bow) this.placeEquipment();
   }
 
   /**

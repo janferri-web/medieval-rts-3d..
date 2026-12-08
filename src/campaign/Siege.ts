@@ -205,7 +205,7 @@ export class SiegeEngine implements Target {
     for (const w of this.wheels) w.rotation.x = this.wheelA;
     // cavalo atrelado à frente da lança
     const hx = this.pos.x + s * 4.1, hz = this.pos.z + c * 4.1;
-    this.horse.root.position.set(hx, 0, hz);
+    this.horse.root.position.set(hx, W.groundAt(hx, hz), hz);
     this.horse.root.rotation.y = this.yaw;
     const yawRate = dt > 0 ? Math.atan2(Math.sin(this.yaw - this.lastYaw), Math.cos(this.yaw - this.lastYaw)) / dt : 0;
     this.lastYaw = this.yaw;

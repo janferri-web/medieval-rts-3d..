@@ -220,7 +220,8 @@ export class Cart {
       this.cargo.set(id, m);
     }
     this.root.add(this.body);
-    this.horse = new Horse(3, { blanket: new THREE.Color('#6b5a44') });
+    // mesmo modelo dos cavalos da cavalaria, em pelo (sem sela/manta)
+    this.horse = new Horse(3, { blanket: new THREE.Color('#6b5a44'), model: 'horse_ha_bare' });
     this.root.name = 'carroca';
     g.scene.add(this.root, this.horse.root);
     this.place();
@@ -545,7 +546,8 @@ export class Cart {
     // cavalo à frente da lança
     const hit = this.socket('SOCKET_HITCH');
     const hx = hit.x + s * 1.7, hz = hit.z + c * 1.7;
-    this.horse.root.position.set(hx, 0, hz);
+    // na altura real do chão (na altura 0 ficava enterrado sob o relevo e a carroça andava sozinha)
+    this.horse.root.position.set(hx, W.groundAt(hx, hz), hz);
     this.horse.root.rotation.y = this.heading;
     const yawRate = dt > 0 ? Math.atan2(Math.sin(this.heading - this.lastYaw), Math.cos(this.heading - this.lastYaw)) / dt : 0;
     this.lastYaw = this.heading;
@@ -1148,6 +1150,9 @@ export class Logistics {
         this.staff();
       }
     }
+    // árvores derrubadas por quem entrega nos armazéns caem e são divididas no contexto do armazém
+    // (sem isto o lenhador ficava esperando a queda para sempre)
+    for (const s of this.stores) s.ctx.update(dt);
     for (const c of this.carts) c.update(dt, this);
     if (this.sulfurStock > 0 && !this.pilesShown) {
       this.pilesShown = true;

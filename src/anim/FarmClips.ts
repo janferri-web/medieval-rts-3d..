@@ -78,17 +78,17 @@ export const FARM_CLIPS: Record<string, ClipDef> = {
   /** semeadura a lanço caminhando: a mão direita varre um arco e solta as sementes (evento 'toss') */
   sow: {
     name: 'sow',
-    duration: 1.6,
+    duration: 1.25,
     loop: true,
-    speed: 0.72 / 1.6,
+    speed: 1.2 / 1.25,
     events: [{ name: 'toss', u: 0.42 }],
     pose: (u) => {
-      // passo lento (meio passo por ciclo de braço)
+      // passo de caminhada (um passo de cada pé por ciclo de braço)
       const ph = u * TAU;
       const step = (p: number, side: 1 | -1): V3 => {
         const q = (p % 1 + 1) % 1;
-        const z = q < 0.62 ? 0.18 - (q / 0.62) * 0.36 : -0.18 + ((q - 0.62) / 0.38) * 0.36;
-        const y = ANKLE + (q >= 0.62 ? 0.07 * sin(Math.PI * (q - 0.62) / 0.38) : 0);
+        const z = q < 0.62 ? 0.3 - (q / 0.62) * 0.6 : -0.3 + ((q - 0.62) / 0.38) * 0.6;
+        const y = ANKLE + (q >= 0.62 ? 0.1 * sin(Math.PI * (q - 0.62) / 0.38) : 0);
         return [side * 0.1, y, z];
       };
       const sweep = keys(u, [[0, 0], [0.12, 0], [0.42, 1], [0.62, 1], [1, 0]]);

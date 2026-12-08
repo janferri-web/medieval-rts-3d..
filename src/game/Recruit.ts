@@ -30,13 +30,13 @@ export interface UnitSpec {
 
 /** Tropas recrutáveis — valores configuráveis. */
 export const UNIT_SPECS: Record<RecruitKind, UnitSpec> = {
-  swordsman: { kind: 'swordsman', name: 'Espadachim', coins: 80, pop: 1, time: 15, at: 'barracks', speed: 1.4, atk: COMBAT.swordsman.dmg, def: 35, hp: COMBAT.swordsman.hp, range: COMBAT.swordsman.reach },
-  spearman: { kind: 'spearman', name: 'Lanceiro', coins: 60, pop: 1, time: 12, at: 'barracks', speed: 1.4, atk: COMBAT.spearman.dmg, def: 15, hp: COMBAT.spearman.hp, range: COMBAT.spearman.reach },
-  archer: { kind: 'archer', name: 'Arqueiro', coins: 100, pop: 1, time: 18, at: 'barracks', speed: 1.45, atk: COMBAT.archer.dmg, def: 0, hp: COMBAT.archer.hp, range: COMBAT.archer.range! },
-  lightCav: { kind: 'lightCav', name: 'Cavalaria leve', coins: 150, pop: 1, time: 20, at: 'stable', speed: MOUNTED.lightCav.gallop, atk: MOUNTED.lightCav.dmg, def: MOUNTED.lightCav.armor * 100, hp: MOUNTED.lightCav.hp, range: MOUNTED.lightCav.reach },
-  heavyCav: { kind: 'heavyCav', name: 'Cavalaria pesada', coins: 250, pop: 1, time: 30, at: 'stable', speed: MOUNTED.heavyCav.gallop, atk: MOUNTED.heavyCav.dmg, def: MOUNTED.heavyCav.armor * 100, hp: MOUNTED.heavyCav.hp, range: MOUNTED.heavyCav.reach },
-  horseArcher: { kind: 'horseArcher', name: 'Arqueiro montado', coins: 180, pop: 1, time: 25, at: 'stable', speed: MOUNTED.horseArcher.gallop, atk: MOUNTED.horseArcher.dmg, def: MOUNTED.horseArcher.armor * 100, hp: MOUNTED.horseArcher.hp, range: MOUNTED.horseArcher.reach },
-  packHorse: { kind: 'packHorse', name: 'Cavalo de transporte', coins: 100, pop: 0, time: 15, at: 'stable', speed: 1.6, atk: 0, def: 0, hp: 300, range: 0 },
+  swordsman: { kind: 'swordsman', name: 'Espadachim', coins: 80, pop: 1, time: 7, at: 'barracks', speed: 1.4, atk: COMBAT.swordsman.dmg, def: 35, hp: COMBAT.swordsman.hp, range: COMBAT.swordsman.reach },
+  spearman: { kind: 'spearman', name: 'Lanceiro', coins: 60, pop: 1, time: 6, at: 'barracks', speed: 1.4, atk: COMBAT.spearman.dmg, def: 15, hp: COMBAT.spearman.hp, range: COMBAT.spearman.reach },
+  archer: { kind: 'archer', name: 'Arqueiro', coins: 100, pop: 1, time: 9, at: 'barracks', speed: 1.45, atk: COMBAT.archer.dmg, def: 0, hp: COMBAT.archer.hp, range: COMBAT.archer.range! },
+  lightCav: { kind: 'lightCav', name: 'Cavalaria leve', coins: 150, pop: 1, time: 10, at: 'stable', speed: MOUNTED.lightCav.gallop, atk: MOUNTED.lightCav.dmg, def: MOUNTED.lightCav.armor * 100, hp: MOUNTED.lightCav.hp, range: MOUNTED.lightCav.reach },
+  heavyCav: { kind: 'heavyCav', name: 'Cavalaria pesada', coins: 250, pop: 1, time: 14, at: 'stable', speed: MOUNTED.heavyCav.gallop, atk: MOUNTED.heavyCav.dmg, def: MOUNTED.heavyCav.armor * 100, hp: MOUNTED.heavyCav.hp, range: MOUNTED.heavyCav.reach },
+  horseArcher: { kind: 'horseArcher', name: 'Arqueiro montado', coins: 180, pop: 1, time: 12, at: 'stable', speed: MOUNTED.horseArcher.gallop, atk: MOUNTED.horseArcher.dmg, def: MOUNTED.horseArcher.armor * 100, hp: MOUNTED.horseArcher.hp, range: MOUNTED.horseArcher.reach },
+  packHorse: { kind: 'packHorse', name: 'Cavalo de transporte', coins: 100, pop: 0, time: 7, at: 'stable', speed: 1.6, atk: 0, def: 0, hp: 300, range: 0 },
 };
 
 interface QueueItem {
@@ -51,6 +51,9 @@ interface QueueItem {
 }
 
 /** custo e tempo das embarcações construídas no Porto */
+/** recrutas treinados ao mesmo tempo em cada edifício */
+export const RECRUIT_PARALLEL = 3;
+
 export const SHIP_BUILD: Record<Exclude<ShipClass, 'cargo'>, { cost: Cost; time: number }> = {
   caravel: { cost: { wood: 180, iron: 40, coins: 120 }, time: 40 },
   nau: { cost: { wood: 320, iron: 90, coins: 260 }, time: 60 },
@@ -102,18 +105,38 @@ export class RecruitSystem {
   }
 
   // ------------------------------------------------------------------ recrutamento
-  recruitKind(kind: RecruitKind) {
-    this.recruit(UNIT_SPECS[kind]);
+  recruitKind(kind: RecruitKind, n = 1) {
+    this.recruitMany(UNIT_SPECS[kind], n);
   }
-  recruit(spec: UnitSpec) {
+  /** quantidade escolhida no painel de cada edifício (1, 3, 5, 10) */
+  readonly qty: Record<'barracks' | 'stable', number> = { barracks: 1, stable: 1 };
+  /** quantos dá para recrutar agora (ouro e trabalhadores disponíveis) */
+  canRecruit(spec: UnitSpec) {
+    const byCoins = Math.floor(this.k.economy.coins / Math.max(1, spec.coins));
+    return spec.pop > 0 ? Math.min(byCoins, this.k.available().length) : byCoins;
+  }
+  /** recruta até `n` de uma vez (para no que faltar de ouro/trabalhadores); devolve quantos entraram na fila */
+  recruitMany(spec: UnitSpec, n: number) {
+    let done = 0;
+    for (let i = 0; i < n; i++) {
+      if (!this.recruit(spec, i > 0)) break;
+      done++;
+    }
+    if (done > 1) this.k.toasts.say(`${done} × ${spec.name} na fila`, spec.at === 'stable' ? 'horse' : 'soldier');
+    return done;
+  }
+  recruit(spec: UnitSpec, quiet = false): boolean {
     const b = this.k.buildings.doneOf(spec.at);
-    if (!b) return;
+    if (!b) return false;
     const e = this.k.economy;
-    if (e.coins < spec.coins) return this.k.toasts.say('Ouro insuficiente', 'coins');
+    if (e.coins < spec.coins) {
+      if (!quiet) this.k.toasts.say('Ouro insuficiente', 'coins');
+      return false;
+    }
     let w: Worker | null = null;
     if (spec.pop > 0) {
       w = this.k.takeAvailable(b.pos);
-      if (!w) return;
+      if (!w) return false;
     }
     e.coins -= spec.coins;
     e.changed();
@@ -121,6 +144,7 @@ export class RecruitSystem {
     this.queues[spec.at].push(it);
     if (w) this.walkIn(w, b, it);
     this.k.refreshTop();
+    return true;
   }
 
   private walkIn(w: Worker, b: Building, it: QueueItem) {
@@ -238,13 +262,18 @@ export class RecruitSystem {
           }
         }
       }
-      // treina um de cada vez, na ordem; quem chega espera lá dentro
-      const it = q[0];
-      if (!it.entered) continue;
-      it.t += dt;
-      if (it.t >= it.spec.time) {
-        q.shift();
-        this.complete(at, it);
+      // treina até RECRUIT_PARALLEL ao mesmo tempo, na ordem; quem chega além disso espera lá dentro
+      let slots = RECRUIT_PARALLEL;
+      for (let i = 0; i < q.length && slots > 0; i++) {
+        const it = q[i];
+        if (it.dismiss && i > 0) break; // dispensas saem uma a uma, pela ordem
+        slots--;
+        if (!it.entered) continue;
+        it.t += dt;
+        if (it.t >= it.spec.time) {
+          q.splice(i--, 1);
+          this.complete(at, it);
+        }
       }
     }
     this.cavalry.update(dt);
@@ -272,11 +301,26 @@ export class RecruitSystem {
     const avail = this.k.available().length;
     const coins = this.k.economy.coins;
     body.appendChild(el('div', 'stats5', `<div class="st">${icon('worker')}<div>${avail}<small>disponíveis</small></div></div><div class="st">${icon('coins')}<div>${Math.floor(coins)}<small>ouro</small></div></div><div class="st">${icon('soldier')}<div>${this.k.kingdom.soldiers}<small>soldados</small></div></div>`));
+    // quantidade por toque: 1, 3, 5 ou 10 (para no que faltar de ouro ou de trabalhadores)
+    const qty = this.qty[at];
+    const qrow = el('div', 'qtysel', `<span>${icon('formation')}Quantidade</span>`);
+    for (const n of [1, 3, 5, 10]) {
+      const b = el('button', n === qty ? 'on' : '', `${n}`);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        this.qty[at] = n;
+        this.k.sheet.refresh();
+      };
+      qrow.appendChild(b);
+    }
+    body.appendChild(qrow);
     const grid = el('div', 'grid');
     for (const s of Object.values(UNIT_SPECS)) {
-      if (s.at !== at) continue;
-      const sub = `<span class="cost">${icon('coins')}${s.coins}</span>${s.pop ? `<span class="cost">${icon('worker')}${s.pop}</span>` : ''}<span class="cost">${icon('clock')}${s.time}s</span>`;
-      grid.appendChild(card(this.unitThumb(s.kind), s.name, sub, { label: 'Recrutar', disabled: coins < s.coins || (s.pop > 0 && avail < 1), fn: () => { this.recruit(s); this.k.sheet.refresh(); } }));
+      // o cavalo de carga vem junto com a carroça (Armazém de carroças), não se recruta sozinho
+      if (s.at !== at || s.kind === 'packHorse') continue;
+      const can = this.canRecruit(s), n = Math.min(qty, can);
+      const sub = `<span class="cost">${icon('coins')}${s.coins * Math.max(1, n)}</span>${s.pop ? `<span class="cost">${icon('worker')}${s.pop * Math.max(1, n)}</span>` : ''}<span class="cost">${icon('clock')}${s.time}s</span>`;
+      grid.appendChild(card(this.unitThumb(s.kind), s.name, sub, { label: n > 1 ? `Recrutar ${n}` : 'Recrutar', disabled: n < 1 || coins < s.coins || (s.pop > 0 && avail < 1), fn: () => { this.recruitMany(s, n); this.k.sheet.refresh(); } }));
     }
     body.appendChild(grid);
     body.appendChild(el('div', 'desc', at === 'barracks'
@@ -286,8 +330,8 @@ export class RecruitSystem {
     if (q.length) {
       body.appendChild(el('div', 'sect', `${icon('clock')}Fila`));
       const row = el('div', 'queue');
-      q.forEach((it, i) => {
-        const d = el('div', 'qi', `<img src="${this.unitThumb(it.dismiss ? 'swordsman' : it.spec.kind, true)}">${i === 0 && it.entered ? bar(it.t / it.spec.time) : bar(0, it.entered ? '' : '…')}`);
+      q.forEach((it) => {
+        const d = el('div', 'qi', `<img src="${this.unitThumb(it.dismiss ? 'swordsman' : it.spec.kind, true)}">${it.entered && it.t > 0 ? bar(it.t / it.spec.time) : bar(0, it.entered ? '' : '…')}`);
         if (!it.dismiss) {
           const x = el('button', '', icon('close'));
           x.onclick = (e) => {

@@ -413,12 +413,18 @@ export class FarmSystem {
   }
 
   /** reserva uma fileira para um trabalhador conforme o estágio do campo */
-  claimRow(f: Field, worker: number, need: (r: Row) => boolean): Row | null {
+  claimRow(f: Field, worker: number, need: (r: Row) => boolean, near?: { x: number; z: number }): Row | null {
     for (const r of f.rows) if (r.claimed === worker && need(r)) return r;
-    let best: Row | null = null;
+    let best: Row | null = null, bd = 1e9;
+    // a fileira livre mais próxima do trabalhador (sem atravessar a lavoura inteira); sem posição, a primeira
     for (const r of f.rows) if (r.claimed === null && need(r)) {
-      best = r;
-      break;
+      if (!near) {
+        best = r;
+        break;
+      }
+      const m = r.plants[r.plants.length >> 1];
+      const d = m ? Math.hypot(m.x - near.x, m.z - near.z) : 1e9;
+      if (d < bd) (bd = d), (best = r);
     }
     if (best) best.claimed = worker;
     return best;

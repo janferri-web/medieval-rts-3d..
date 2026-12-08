@@ -731,3 +731,9 @@ body.titled .cjournal, body.hero-mode .cjournal { visibility: hidden; }
   .cparch p { margin-bottom: 6px; }
   .ccard .cinfo h2 { font-size: 17px; }
 }
+/* seletor de quantidade do recrutamento */
+.qtysel { display: flex; align-items: center; gap: 5px; margin: 4px 0 6px; }
+.qtysel > span { display: flex; align-items: center; gap: 4px; margin-right: auto; font: 700 12px Georgia, serif; color: #e8d7b0; }
+.qtysel > span svg { width: 16px; height: 16px; }
+.qtysel button { min-width: 38px; padding: 5px 8px; background: linear-gradient(#4a3a20, #3a2c18); border: 1px solid var(--brass2); border-radius: 7px; color: #e8d7b0; font: 700 13px Georgia, serif; cursor: pointer; }
+.qtysel button.on { background: linear-gradient(#9a7a40, #6e5630); color: #fff4d8; box-shadow: 0 0 0 1px #e8c878 inset; }

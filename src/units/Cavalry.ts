@@ -475,7 +475,7 @@ export class CavalrySystem {
    */
   spawn(kind: MountedKind | 'packHorse', at: THREE.Vector3, spot: THREE.Vector3, name: string, opts?: { faction: import('../combat/Targets').FactionId; color: THREE.Color }) {
     if (kind === 'packHorse') {
-      const h = new Horse(this.coat++, { blanket: new THREE.Color('#7a6a52'), pack: true });
+      const h = new Horse(this.coat++, { blanket: new THREE.Color('#7a6a52'), pack: true, model: 'horse_ha_bare' });
       h.root.position.set(at.x, this.g.world.groundAt(at.x, at.z), at.z);
       this.group.add(h.root);
       this.packHorses.push({ horse: h, pos: h.root.position.clone(), yaw: 0, wander: 3, target: spot.clone(), speed: 0 });
@@ -559,7 +559,7 @@ export class CavalrySystem {
   thumbObject(kind: MountedKind | 'packHorse', pose?: { clip: string; t: number; react?: 'rear' | 'flinch'; reactT?: number; speed?: number }): THREE.Object3D {
     const grp = new THREE.Group();
     if (kind === 'packHorse') {
-      const h = new Horse(1, { blanket: new THREE.Color('#7a6a52'), pack: true });
+      const h = new Horse(1, { blanket: new THREE.Color('#7a6a52'), pack: true, model: 'horse_ha_bare' });
       h.update(0.016, 0, 0, () => 0);
       grp.add(h.root);
       return grp;

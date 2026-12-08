@@ -44,7 +44,11 @@ const GEO = {
   seedbag: new THREE.SphereGeometry(0.09, 8, 6).scale(1, 1.2, 0.7),
 };
 
-type Container = { obj: THREE.Object3D; items: THREE.Mesh[]; onGround: boolean; kind: 'basket' | 'sack' | 'sheaf' };
+function lastOf<T>(a: T[], ok: (v: T) => boolean): T | undefined {
+  for (let i = a.length - 1; i >= 0; i--) if (ok(a[i])) return a[i];
+  return undefined;
+}
+type Container = { obj: THREE.Object3D; items: THREE.Mesh[]; onGround: boolean; kind: 'basket' | 'sack' | 'sheaf'; hip?: boolean };
 
 /**
  * Comportamento agrícola de um trabalhador (o Worker delega a ele quando está numa lavoura).
@@ -78,6 +82,12 @@ export class FarmerBehavior {
   /** tarefa atual (os eventos dos clipes dependem dela) */
   private task: 'till' | 'tillSpot' | 'plant' | 'sow' | 'tend' | 'harvest' | 'freshPlant' | null = null;
   private spot: Plant | null = null;
+  /** colheita no sentido inverso da fileira (`rev`) e fileira em que foi decidido */
+  private rev = false;
+  private harvesting = false;
+  private revRow: Row | null = null;
+  /** levando a carga ao castelo (passo de carregador) */
+  private hauling = false;
 
   constructor(
     readonly u: Worker,
@@ -115,11 +125,12 @@ export class FarmerBehavior {
   private walk(x: number, z: number, then: () => void, clip?: string, speed?: number) {
     this.u.action = null;
     this.u.anchored = false;
-    const carrying = this.container && !this.container.onGround;
+    // carregando: cesto nos braços ou a carga cheia a caminho do castelo (feixe/saco pequenos não pesam na colheita)
+    const carrying = this.container && !this.container.onGround && !this.container.hip && (this.container.kind === 'basket' || this.hauling);
     const c = clip ?? (carrying ? (this.container!.kind === 'basket' ? 'carryBasket' : 'carryLog') : 'walk');
     this.u.moveClip = c;
     this.u.idleClip = carrying ? (this.container!.kind === 'basket' ? 'idleBasket' : 'idleLog') : 'idle';
-    const ok = this.u.moveTo(x, z, then, { clip: c, speed: speed ?? (carrying ? BALANCE.carrySpeed : BALANCE.walkSpeed) });
+    const ok = this.u.moveTo(x, z, then, { clip: c, speed: speed ?? (carrying ? BALANCE.carrySpeed : BALANCE.walkSpeed) * BALANCE.farm.walkMul });
     if (!ok) {
       this.busy = false;
       this.wait = 1.5;
@@ -137,7 +148,35 @@ export class FarmerBehavior {
   }
   private rowDir(row: Row): THREE.Vector2 {
     const a = row.plants[0], b = row.plants[row.plants.length - 1];
-    return new THREE.Vector2(b.x - a.x, b.z - a.z).normalize();
+    const d = new THREE.Vector2(b.x - a.x, b.z - a.z).normalize();
+    // colheita começa pela ponta da fileira mais próxima do trabalhador (sem atravessar a lavoura antes)
+    return this.task === 'harvest' || this.harvesting ? (this.rev ? d.negate() : d) : d;
+  }
+
+  /**
+   * Faixa de trabalho: a fileira `r` e as seguintes até `BALANCE.farm.band` m de largura (o gesto
+   * cobre várias fileiras estreitas de uma vez — ciclo curto). `off`: deslocamento lateral de cada uma.
+   */
+  private band(r: Row, width = BALANCE.farm.band): { row: Row; off: THREE.Vector2 }[] {
+    const f = this.field, i = f.rows.indexOf(r), d = this.rowDir(r);
+    const perp = new THREE.Vector2(-d.y, d.x);
+    const out = [{ row: r, off: new THREE.Vector2() }];
+    // a faixa nunca passa da parte de cada um (uma faixa por trabalhador): ninguém fica parado
+    const share = Math.max(1, Math.ceil(f.rows.length / Math.max(1, f.workers.size)));
+    const k = Math.max(0, Math.min(share, Math.round(width / f.crop.rowSpacing)) - 1);
+    const a = r.plants[0];
+    for (let n = 1; n <= k; n++) {
+      const q = f.rows[i + n];
+      if (!q || !a || !q.plants[0]) break;
+      const t = (q.plants[0].x - a.x) * perp.x + (q.plants[0].z - a.z) * perp.y;
+      out.push({ row: q, off: perp.clone().multiplyScalar(t) });
+    }
+    return out;
+  }
+
+  /** reserva as fileiras livres da faixa (os colegas pegam a faixa seguinte, sem trabalho repetido) */
+  private claimBand(r: Row, width?: number) {
+    for (const b of this.band(r, width)) if (b.row.claimed === null) b.row.claimed = this.u.id;
   }
 
   // ------------------------------------------------------------------ decisão
@@ -145,6 +184,7 @@ export class FarmerBehavior {
     this.busy = false;
     this.u.action = null;
     this.task = null;
+    this.harvesting = false;
     this.releaseSpot();
     const f = this.field;
     const cap = BALANCE.farm.carry;
@@ -247,6 +287,7 @@ export class FarmerBehavior {
   private till(r: Row): void {
     this.label = 'Preparando a terra com a enxada';
     this.row = r;
+    this.claimBand(r);
     if (this.rowIdx >= r.plants.length) this.rowIdx = 0;
     const p = r.plants[Math.min(this.rowIdx, r.plants.length - 1)];
     const d = this.rowDir(r);
@@ -277,6 +318,7 @@ export class FarmerBehavior {
     this.tool(null);
     this.ensureSeedBag();
     this.row = r;
+    this.claimBand(r, BALANCE.farm.plantBand);
     const p = r.plants.find((q) => q.plantedAt < 0);
     if (!p) return this.next();
     this.plant = p;
@@ -294,20 +336,25 @@ export class FarmerBehavior {
     // o lanço cobre uma faixa: as duas fileiras seguintes (se ninguém as pegou) são semeadas na mesma passada
     const f = this.field, i = f.rows.indexOf(r);
     this.sowRows = [r];
-    for (const n of [i + 1, i + 2]) {
+    // faixa do lanço: no máximo `sowBand` m, dividida por igual entre os agricultores (ninguém parado)
+    const share = Math.ceil(f.rows.length / Math.max(1, f.workers.size)) - 1;
+    const k = Math.max(2, Math.min(Math.round(BALANCE.farm.sowBand / f.crop.rowSpacing) - 1, share));
+    for (let n = i + 1; n <= i + k; n++) {
       const q = f.rows[n];
       if (!q || (q.claimed !== null && q.claimed !== this.u.id) || !q.plants.some((p) => p.plantedAt < 0)) break;
       q.claimed = this.u.id;
       this.sowRows.push(q);
     }
-    const a = r.plants[0], b = r.plants[r.plants.length - 1];
+    let a = r.plants[0], b = r.plants[r.plants.length - 1];
+    // a passada começa pela ponta mais próxima
+    if (Math.hypot(b.x - this.u.pos.x, b.z - this.u.pos.z) < Math.hypot(a.x - this.u.pos.x, a.z - this.u.pos.z)) [a, b] = [b, a];
     const go = () =>
       this.walk(b.x, b.z, () => {
         for (const q of this.sowRows) for (const p of q.plants) if (p.plantedAt < 0) p.plantedAt = this.sys.now;
         this.sowRow = null;
         this.sowRows = [];
         this.next();
-      }, 'sow', 0.45);
+      }, 'sow', BALANCE.farm.sowSpeed);
     if (Math.hypot(this.u.pos.x - a.x, this.u.pos.z - a.z) > 1.2) this.walk(a.x, a.z, go);
     else go();
   }
@@ -330,8 +377,10 @@ export class FarmerBehavior {
     if (this.container) return;
     const kind = this.field.crop.container;
     if (kind === 'basket') {
-      const obj = this.u.avatar.equip('carry', 'basket', 'basket')!;
-      this.container = { obj, items: [], onGround: false, kind };
+      // o cesto fica preso à cintura enquanto colhe (sem pousar e voltar a buscá-lo); vai aos braços na entrega
+      const obj = this.u.avatar.equip('bag', 'basket', 'hip')!;
+      obj.scale.setScalar(0.8);
+      this.container = { obj, items: [], onGround: false, kind, hip: true };
     } else if (kind === 'sack') {
       const g = new THREE.Group();
       const m = new THREE.Mesh(GEO.sack, mats().jute);
@@ -356,7 +405,7 @@ export class FarmerBehavior {
   /** cesto no chão, ao lado do trabalhador (à direita) */
   private putBasketDown(then: () => void) {
     const c = this.container!;
-    if (c.kind !== 'basket' || c.onGround) return then();
+    if (c.kind !== 'basket' || c.onGround || c.hip) return then();
     this.act('deposit', () => then());
     this.pendingBasketDown = true;
   }
@@ -365,14 +414,23 @@ export class FarmerBehavior {
   private harvest(r: Row): void {
     const crop = this.field.crop;
     this.row = r;
+    this.claimBand(r, BALANCE.farm.harvestBand);
     this.ensureContainer();
-    const p = r.plants.find((q) => !q.harvested && q.plantedAt >= 0 && !q.fresh);
+    const ok = (q: Plant) => !q.harvested && q.plantedAt >= 0 && !q.fresh;
+    if (this.revRow !== r) {
+      // sentido decidido uma vez por fileira: a ponta pendente mais próxima
+      this.revRow = r;
+      const a = r.plants.find(ok), b = lastOf(r.plants, ok);
+      this.rev = !!a && !!b && Math.hypot(b.x - this.u.pos.x, b.z - this.u.pos.z) < Math.hypot(a.x - this.u.pos.x, a.z - this.u.pos.z);
+    }
+    this.harvesting = true;
+    const p = this.rev ? lastOf(r.plants, ok) : r.plants.find(ok);
     if (!p) return this.next();
     this.plant = p;
     const d = this.rowDir(r);
     const c = this.container!;
     // cesto longe demais: recolhe e leva junto
-    if (c.kind === 'basket' && c.onGround && c.obj.position.distanceTo(new THREE.Vector3(p.x, c.obj.position.y, p.z)) > 2.4) {
+    if (c.kind === 'basket' && c.onGround && c.obj.position.distanceTo(new THREE.Vector3(p.x, c.obj.position.y, p.z)) > 14) {
       this.label = 'Levantando o cesto';
       return this.walk(c.obj.position.x - Math.sin(this.u.yaw) * 0.45, c.obj.position.z - Math.cos(this.u.yaw) * 0.45, () => {
         this.u.faceTo(this.yawTo(c.obj.position.x, c.obj.position.z), () => this.act('pickup', () => this.next()));
@@ -409,8 +467,16 @@ export class FarmerBehavior {
   private reapNeighbors(p0: Plant, post: Plant['post'], k = 1) {
     const f = this.field, R = BALANCE.farm.harvestReach;
     let y = 0;
-    for (const q of this.row?.plants ?? []) {
-      if (q === p0 || q.harvested || q.plantedAt < 0 || q.fresh || Math.hypot(q.x - p0.x, q.z - p0.z) > R) continue;
+    if (!this.row) return 0;
+    const d = this.rowDir(this.row);
+    const near: Plant[] = [];
+    for (const b of this.band(this.row, BALANCE.farm.harvestBand))
+      for (const q of b.row.plants) {
+        const along = (q.x - p0.x) * d.x + (q.z - p0.z) * d.y;
+        if (along >= -0.6 && along <= 2 * R) near.push(q);
+      }
+    for (const q of near) {
+      if (q === p0 || q.harvested || q.plantedAt < 0 || q.fresh) continue;
       q.harvested = true;
       q.post = post;
       if (f.crop.harvest === 'dig') this.sys.tillAt(f, q.x, q.z, 0.6);
@@ -432,6 +498,7 @@ export class FarmerBehavior {
   // ------------------------------------------------------------------ entrega
   private deliver(): void {
     const c = this.container;
+    this.hauling = true;
     this.tool(null);
     this.sys.releaseRows(this.field, this.u.id);
     if (c && c.kind === 'basket' && c.onGround) {
@@ -439,6 +506,13 @@ export class FarmerBehavior {
       return this.walk(c.obj.position.x - Math.sin(this.u.yaw) * 0.45, c.obj.position.z - Math.cos(this.u.yaw) * 0.45, () => {
         this.u.faceTo(this.yawTo(c.obj.position.x, c.obj.position.z), () => this.act('pickup', () => this.deliver()));
       });
+    }
+    if (c && c.hip) {
+      // cesto cheio sai da cintura para os braços
+      this.u.avatar.equip('bag', null, 'hip');
+      c.obj.scale.setScalar(1);
+      this.u.avatar.attachObject('carry', c.obj, 'basket');
+      c.hip = false;
     }
     if (c && c.kind === 'sack') {
       // saco cheio vai para o ombro
@@ -454,6 +528,7 @@ export class FarmerBehavior {
     });
   }
   private afterDeliver(): void {
+    this.hauling = false;
     this.label = 'Voltando à lavoura';
     this.walk(this.field.cx, this.field.cz, () => this.next());
   }
@@ -474,13 +549,14 @@ export class FarmerBehavior {
           this.next();
         }
       } else if (this.task === 'till' && f.stage === 'preparo' && this.row) {
-        this.sys.tillAt(f, blade.x, blade.z);
-        // a lâmina puxa a terra por todo o passo à frente
+        // a lâmina puxa a terra por todo o passo à frente, em toda a faixa de fileiras
         const step = BALANCE.farm.tillStride, d = this.rowDir(this.row);
-        for (let s = 1; s <= Math.ceil(step); s++) {
-          const t = Math.min(step, s);
-          this.sys.tillAt(f, blade.x + d.x * t, blade.z + d.y * t);
-        }
+        const band = this.band(this.row);
+        for (const b of band)
+          for (let s = 0; s <= Math.ceil(step); s++) {
+            const t = Math.min(step, s);
+            this.sys.tillAt(f, blade.x + b.off.x + d.x * t, blade.z + b.off.y + d.y * t);
+          }
         if (++this.strikes >= BALANCE.farm.hoeStrikes) {
           // avança um passo de enxada pela fileira
           this.rowIdx += Math.max(1, Math.round(step / f.crop.plantSpacing));
@@ -488,11 +564,14 @@ export class FarmerBehavior {
             this.row.tilled = true;
             this.row.claimed = null;
             this.rowIdx = 0;
-            // a faixa da enxada (~2 m) já revolveu a fileira vizinha quando elas são estreitas
-            if (f.crop.rowSpacing <= 0.7) {
-              const i = f.rows.indexOf(this.row), q = f.rows[i + 1];
-              if (q && !q.tilled && q.claimed === null) q.tilled = true;
-            }
+            // a faixa revolvida cobre as fileiras vizinhas livres
+            for (const b of band)
+              if (!b.row.tilled && (b.row.claimed === null || b.row.claimed === this.u.id)) {
+                // fileira vizinha mais comprida que a do trabalhador: a ponta que passou da enxada é lavrada também
+                for (const q of b.row.plants) if (f.tilledAt(q.x, q.z) < 0.5) this.sys.tillAt(f, q.x, q.z);
+                b.row.tilled = true;
+                b.row.claimed = null;
+              }
           }
           this.u.action = null;
           this.next();
@@ -504,7 +583,7 @@ export class FarmerBehavior {
         p.post = 'none';
         this.sys.tillAt(f, p.x, p.z, 0.6);
         this.load += this.reapNeighbors(p, 'none', 2.8);
-        const n = 3 + Math.floor(Math.random() * 3);
+        const n = 1 + Math.floor(Math.random() * 2);
         for (let i = 0; i < n; i++) {
           const t = new THREE.Mesh(GEO.tuber, mats().tuber);
           t.castShadow = true;
@@ -559,7 +638,17 @@ export class FarmerBehavior {
       // a cova e as vizinhas da mesma fileira ao alcance da mão (batata-semente/fava caem em sequência)
       const p0 = this.plant;
       this.plant.plantedAt = this.sys.now;
-      for (const q of this.row?.plants ?? []) if (q.plantedAt < 0 && Math.hypot(q.x - p0.x, q.z - p0.z) < BALANCE.farm.plantReach) q.plantedAt = this.sys.now;
+      // planta ao longo do alcance em toda a faixa de fileiras (covas em sequência, sem falhas)
+      if (this.row) {
+        const d = this.rowDir(this.row), R = BALANCE.farm.plantReach;
+        for (const b of this.band(this.row, BALANCE.farm.plantBand))
+          for (const q of b.row.plants) {
+            if (q.plantedAt >= 0) continue;
+            // janela à frente: o próximo gesto começa onde este terminou
+            const along = (q.x - p0.x) * d.x + (q.z - p0.z) * d.y;
+            if (along >= -0.6 && along <= 2 * R) q.plantedAt = this.sys.now;
+          }
+      }
       this.fx.burst('dust', new THREE.Vector3(this.plant.x, this.plant.y + 0.03, this.plant.z), new THREE.Vector3(0, 0.2, 0), 1, 0.3, 0.8);
       return;
     }
@@ -567,7 +656,7 @@ export class FarmerBehavior {
       // sementes caem à frente e à direita; as plantas ali passam a existir (mudas)
       const fwd = new THREE.Vector2(Math.sin(this.u.yaw), Math.cos(this.u.yaw));
       const hit = new THREE.Vector2(this.u.pos.x + fwd.x * 1.0 - fwd.y * 0.4, this.u.pos.z + fwd.y * 1.0 + fwd.x * 0.4);
-      for (const q of this.sowRows) for (const p of q.plants) if (p.plantedAt < 0 && Math.hypot(p.x - hit.x, p.z - hit.y) < 1.7) p.plantedAt = this.sys.now;
+      for (const q of this.sowRows) for (const p of q.plants) if (p.plantedAt < 0 && Math.abs((p.x - hit.x) * fwd.x + (p.z - hit.y) * fwd.y) < 1.7) p.plantedAt = this.sys.now;
       this.fx.burst('dust', new THREE.Vector3(hit.x, this.u.pos.y + 0.9, hit.y), new THREE.Vector3(-fwd.y, -0.4, fwd.x), 4, 1.4, 0.35);
       return;
     }
@@ -677,6 +766,13 @@ export class FarmerBehavior {
     if (c) {
       for (const m of c.items) m.removeFromParent();
       c.items = [];
+      if (c.kind === 'basket' && !c.onGround) {
+        // cesto vazio volta à cintura
+        this.u.avatar.equip('carry', null, 'basket');
+        c.obj.scale.setScalar(0.8);
+        this.u.avatar.attachObject('bag', c.obj, 'hip');
+        c.hip = true;
+      }
       if (c.kind === 'sack') {
         c.obj.children[0].scale.setScalar(0.45);
         c.obj.children[0].rotation.set(0, 0, 0);

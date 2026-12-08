@@ -516,7 +516,7 @@ const lerpG = (a: Gait, b: Gait, k: number): Gait => ({
  * procedural, ligados na postura do modelo (matrizes inversas de ligação do arquivo), com a postura
  * neutra do pescoço/cabeça/cauda do modelo (`restQ`) e comprimentos próprios de pescoço/cabeça.
  */
-export type HorseModelId = 'horse_lc' | 'horse_hc' | 'horse_ha';
+export type HorseModelId = 'horse_lc' | 'horse_hc' | 'horse_ha' | 'horse_ha_bare';
 /**
  * Ponto da sela (articulação do quadril do cavaleiro) no referencial do osso do peito, medido na malha
  * montada original: assento do cavaleiro sobre a sela modelada + altura do quadril acima do assento
@@ -526,6 +526,7 @@ const MODEL_SADDLE: Record<HorseModelId, [number, number, number]> = {
   horse_lc: [0, 1.685 - 1.43, -0.167 - 0.45],
   horse_hc: [0, 1.571 + 0.085 - 1.43, -0.067 - 0.129 - 0.45],
   horse_ha: [0, 1.674 + 0.086 - 1.43, -0.229 - 0.073 - 0.45],
+  horse_ha_bare: [0, 1.674 + 0.086 - 1.43, -0.229 - 0.073 - 0.45],
 };
 interface HorseModelData {
   lods: THREE.BufferGeometry[];
@@ -549,6 +550,136 @@ function toPlain(src: THREE.BufferGeometry) {
   if (!c.attributes.uv) c.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   if (!c.attributes.color) c.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1), 4));
   return c;
+}
+let bareFrom = '';
+let bareParts: THREE.BufferGeometry[][] | null = null;
+/** remove os triângulos do tronco cujo centro ou ao menos dois vértices caem na máscara do arreio */
+function stripMasked(src: THREE.BufferGeometry, inMask: (u: number, v: number) => boolean) {
+  const g = src.clone();
+  const idx = g.index!, uv = g.attributes.uv, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+  const dom = (v: number) => {
+    let best = 0, w = -1;
+    for (let j = 0; j < 4; j++) if (sw.getComponent(v, j) > w) (w = sw.getComponent(v, j)), (best = si.getComponent(v, j));
+    return best;
+  };
+  const keep: number[] = [];
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+    if (TRUNK.has(dom(a)) && TRUNK.has(dom(b)) && TRUNK.has(dom(c))) {
+      const u = (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3, v = (uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3;
+      let n = 0;
+      for (const k of [a, b, c]) if (inMask(uv.getX(k), uv.getY(k))) n++;
+      if (inMask(u, v) || n >= 2) continue;
+    }
+    keep.push(a, b, c);
+  }
+  g.setIndex(keep);
+  return g;
+}
+/** ossos do tronco e da parte alta das patas (onde ficam sela, manta e cilha) */
+const TRUNK = new Set(['body', 'chest', 'hips', 'flU', 'frU', 'hlU', 'hrU'].map((n) => BI.get(n)!));
+/** pixel de pelagem alazã? (limiares medidos na textura: matiz 15–34°, saturação ≥ 0,45, valor ≥ 0,38 —
+ *  couro escuro da sela, manta vermelho-escura, dourados e metal ficam de fora) */
+function coatPx(r: number, g: number, b: number) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  // valor 0,36–0,62 (dourado e bege da manta são mais claros; couro e vermelho, mais escuros/vermelhos)
+  if (mx !== r || mx < 92 || mx > 158 || (mx - mn) / mx < 0.55) return false;
+  const hue = ((g - b) / Math.max(1, mx - mn)) * 60;
+  return hue > 15 && hue < 32;
+}
+/**
+ * Texturas "em pelo" (cavalo de carga/tiro): na área da textura usada pelo tronco e pela parte alta
+ * das patas (onde ficam sela, manta e cilha), o que não é pelagem é repintado com a pelagem vizinha
+ * (média por blocos, preenchida para fora a partir do pelo) e o relevo dali fica liso.
+ */
+function bareTextures(geos: THREE.BufferGeometry[], alb: THREE.Texture, nrm: THREE.Texture, orm: THREE.Texture) {
+  const N = 1024;
+  const read = (t: THREE.Texture) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.drawImage(t.image as CanvasImageSource, 0, 0, N, N);
+    return { c, x, d: x.getImageData(0, 0, N, N) };
+  };
+  // máscara: triângulos do tronco desenhados no espaço UV
+  const mc = document.createElement('canvas');
+  mc.width = mc.height = N;
+  const mx = mc.getContext('2d', { willReadFrequently: true })!;
+  mx.fillStyle = '#fff';
+  mx.strokeStyle = '#fff';
+  mx.lineWidth = 2;
+  for (const g of geos) {
+    const idx = g.index!, uv = g.attributes.uv, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const dom = (v: number) => {
+      let best = 0, w = -1;
+      for (let j = 0; j < 4; j++) if (sw.getComponent(v, j) > w) (w = sw.getComponent(v, j)), (best = si.getComponent(v, j));
+      return best;
+    };
+    mx.beginPath();
+    for (let t = 0; t < idx.count; t += 3) {
+      const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+      if (!TRUNK.has(dom(a)) || !TRUNK.has(dom(b)) || !TRUNK.has(dom(c))) continue;
+      mx.moveTo(uv.getX(a) * N, uv.getY(a) * N);
+      mx.lineTo(uv.getX(b) * N, uv.getY(b) * N);
+      mx.lineTo(uv.getX(c) * N, uv.getY(c) * N);
+      mx.closePath();
+    }
+    mx.fill();
+    mx.stroke();
+  }
+  const mask = mx.getImageData(0, 0, N, N).data;
+  const A = read(alb), Nm = read(nrm), O = read(orm);
+  const ad = A.d.data, nd = Nm.d.data, od = O.d.data;
+  // cor da pelagem: mediana dos pixels de pelo do próprio tronco
+  const tack = new Uint8Array(N * N);
+  const rs: number[] = [], gs: number[] = [], bs: number[] = [], ro: number[] = [];
+  for (let p = 0; p < N * N; p++) {
+    const i = p * 4;
+    if (mask[i] < 128) continue;
+    if (coatPx(ad[i], ad[i + 1], ad[i + 2])) {
+      if ((p & 7) === 0) rs.push(ad[i]), gs.push(ad[i + 1]), bs.push(ad[i + 2]), ro.push(od[i + 1]);
+    } else tack[p] = 1;
+  }
+  const med = (a: number[]) => (a.sort((x, y) => x - y), a[a.length >> 1] ?? 0);
+  const coat = [med(rs), med(gs), med(bs)], rough = med(ro);
+  // fechamento: onde a vizinhança (9×9) é em boa parte arreio, o pixel também é (bordados e frisos somem)
+  const sat = new Uint32Array((N + 1) * (N + 1));
+  for (let y = 0; y < N; y++) {
+    let row = 0;
+    for (let x = 0; x < N; x++) {
+      row += tack[y * N + x];
+      sat[(y + 1) * (N + 1) + x + 1] = sat[y * (N + 1) + x + 1] + row;
+    }
+  }
+  const box = (x0: number, y0: number, x1: number, y1: number) => sat[y1 * (N + 1) + x1] - sat[y0 * (N + 1) + x1] - sat[y1 * (N + 1) + x0] + sat[y0 * (N + 1) + x0];
+  const r4 = 4;
+  const final = new Uint8Array(N * N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const p = y * N + x, i = p * 4;
+      if (mask[i] < 128) continue;
+      const x0 = Math.max(0, x - r4), y0 = Math.max(0, y - r4), x1 = Math.min(N, x + r4 + 1), y1 = Math.min(N, y + r4 + 1);
+      const f = box(x0, y0, x1, y1) / ((x1 - x0) * (y1 - y0));
+      if (!tack[p] && f < 0.35) continue;
+      final[p] = 1;
+      // repinta com a pelagem e um grão leve do pelo
+      const grain = 1 + 0.07 * Math.sin(x * 0.9 + y * 0.31) * Math.sin(y * 0.7 - x * 0.2);
+      for (let c = 0; c < 3; c++) ad[i + c] = coat[c] * grain;
+      od[i + 1] = rough;
+      od[i + 2] = 0; // sem metal
+      nd[i] = 128;
+      nd[i + 1] = 128;
+      nd[i + 2] = 255;
+    }
+  const out = (o: { c: HTMLCanvasElement; x: CanvasRenderingContext2D; d: ImageData }, src: THREE.Texture) => {
+    o.x.putImageData(o.d, 0, 0);
+    const t = new THREE.CanvasTexture(o.c);
+    t.flipY = false;
+    t.anisotropy = src.anisotropy;
+    t.colorSpace = src.colorSpace;
+    return t;
+  };
+  return { mask: final, N, alb: out(A, alb), nrm: out(Nm, nrm), orm: out(O, orm), coat: new THREE.Color(coat[0] / 255, coat[1] / 255, coat[2] / 255).convertSRGBToLinear() };
 }
 export async function loadHorseModels(ids: HorseModelId[], anisotropy: number) {
   const gl = new GLTFLoader();
@@ -596,11 +727,27 @@ export async function loadHorseModels(ids: HorseModelId[], anisotropy: number) {
         if (/BASE/.test(nm)) baseGeo = g;
         else (parts[+(/LOD(\d)/.exec(nm)?.[1] ?? 0)] ??= []).push(g);
       }
+      // cavalo em pelo (cavalo de carga e de tiro): o mesmo modelo, com sela/manta repintadas de pelagem
+      if (id === 'horse_ha' && baseGeo) {
+        const t = bareTextures(parts[0], alb, nrm, orm);
+        // triângulos do arreio saem (a base interna, na cor do pelo, fica no lugar); o resto é repintado
+        const inMask = (u: number, v: number) => t.mask[Math.min(t.N - 1, Math.max(0, Math.floor(v * t.N))) * t.N + Math.min(t.N - 1, Math.max(0, Math.floor(u * t.N)))] === 1;
+        bareParts = parts.map((list) => [...list.map((g) => stripMasked(g, inMask)), baseGeo!]);
+        const bareSkin = patchMaterial(
+          new THREE.MeshStandardMaterial({ map: t.alb, normalMap: t.nrm, normalScale: new THREE.Vector2(1, -1), roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1, side: THREE.DoubleSide }),
+          {},
+        ) as THREE.MeshStandardMaterial;
+        // base interna (sob o antigo assento) na cor do pelo
+        const bareUnder = patchMaterial(new THREE.MeshStandardMaterial({ color: t.coat, roughness: 0.85 }), {}) as THREE.MeshStandardMaterial;
+        MODELS.set('horse_ha_bare', { lods: [], ibm, offsets, restQ, mats: [bareSkin, bareUnder] });
+        bareFrom = 'horse_ha';
+      }
       // a base interna entra nos dois LODs próximos
       if (baseGeo) for (let l = 0; l < Math.min(2, parts.length); l++) parts[l].push(baseGeo);
       // cada LOD: superfície texturizada (grupo 0) + base interna (grupo 1, LODs próximos)
       const merged = parts.map((list) => mergeGeometries(list, true)!);
       MODELS.set(id, { lods: merged, ibm, offsets, restQ, mats: [skin, under] });
+      if (bareFrom === id && bareParts) MODELS.get('horse_ha_bare')!.lods.push(...bareParts.map((list) => mergeGeometries(list, true)!));
     }),
   );
 }

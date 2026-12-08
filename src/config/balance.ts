@@ -30,19 +30,30 @@ export const BALANCE = {
   /** agricultura (etapa 4) */
   farm: {
     /** multiplicador do tempo de crescimento (menor = mais rápido; testes acelerados) */
-    growthScale: 0.5,
-    /** alimento carregado por viagem (cesto/saco cheio; com menos a colheita fica presa no transporte) */
-    carry: 60,
+    growthScale: 0.05,
+    /** alimento carregado por viagem: alto — a colheita inteira vai numa viagem só, no fim (ciclo curto) */
+    carry: 2000,
     /** golpes de enxada por ponto da fileira */
     hoeStrikes: 1,
     /** plantio de covas (batata, fava, sorgo): cada gesto planta também as vizinhas da fileira até esta distância (m) */
-    plantReach: 2,
+    plantReach: 7.5,
     /** colheita: cada gesto também colhe as vizinhas da fileira até esta distância (m) */
-    harvestReach: 1.6,
+    harvestReach: 7.5,
     /** preparo: quanto a enxada avança (e lavra) pela fileira a cada golpe (m) */
-    tillStride: 3,
+    tillStride: 6,
     /** pausa (s) entre a colheita e o novo preparo do solo */
-    fallowTime: 8,
+    fallowTime: 3,
+    /** largura (m) da faixa de fileiras que cada passada de enxada/plantio cobre (ciclo de ~1,5 min) */
+    band: 6,
+    /** largura (m) da faixa plantada por gesto (covas) */
+    plantBand: 12,
+    /** largura (m) da faixa colhida por gesto */
+    harvestBand: 12,
+    /** semeadura a lanço: largura (m) da faixa e velocidade da passada */
+    sowBand: 12,
+    sowSpeed: 1.3,
+    /** agricultores andam com passo apressado (ciclo curto) */
+    walkMul: 1.4,
     /**
      * níveis da lavoura: meia-largura (R, ao longo das curvas de nível) e meia-profundidade (r) do lote,
      * capacidade de trabalhadores e custo da expansão para chegar a este nível
