@@ -195,6 +195,7 @@ export class Cart {
   private lastYaw = 0;
   private boardT = -1;
   private boardWait = 0;
+  private reroutes = 0;
   private boardStill = 0;
   private boardP = new THREE.Vector3();
   private seatClip = 'idle';
@@ -390,11 +391,18 @@ export class Cart {
     if (this.route(to)) {
       this.state = s;
       this.waitT = 0;
+      this.reroutes = 0;
     } else this.retryT = 3; // rota bloqueada: aguarda e tenta de novo, sem perder nem duplicar a carga
   }
   private arrived(p: THREE.Vector3) {
-    if (Math.hypot(this.x - p.x, this.z - p.z) < 4) return true;
+    const d = Math.hypot(this.x - p.x, this.z - p.z);
+    // perto da vaga; ou, depois de duas tentativas, no pátio (o raio de giro do cavalo não fecha a curva)
+    if (d < 4 || (this.reroutes >= 2 && d < 12)) {
+      this.reroutes = 0;
+      return true;
+    }
     // parou longe (desvio): refaz a rota
+    this.reroutes++;
     if (!this.route(p)) this.retryT = 3;
     return false;
   }
