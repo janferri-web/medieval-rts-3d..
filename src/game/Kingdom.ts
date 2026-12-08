@@ -155,7 +155,11 @@ export class Kingdom {
 
   /** ouro por hora com a taxa atual */
   hourlyIncome() {
-    return this.workers * BALANCE.kingdom.goldPerWorkerHour * this.taxRate * this.taxMul;
+    return this.workers * BALANCE.kingdom.goldPerWorkerHour * this.taxRate * this.taxMul * this.moodTax;
+  }
+  /** povo descontente paga menos: abaixo de 40 de satisfação a arrecadação cai (mínimo 40 %) */
+  get moodTax() {
+    return Math.min(1, Math.max(0.4, (this.satisfaction - 10) / 30));
   }
 
   /**
@@ -164,6 +168,8 @@ export class Kingdom {
   immigrants(): number {
     const room = this.capacity - this.population;
     if (room <= 0) return 0;
+    // ninguém se muda para um reino com fome (celeiro vazio e consumo não atendido)
+    if (this.economy.food < this.population && this.fed < 0.7) return 0;
     const foodK = Math.min(1.4, this.economy.food / Math.max(10, this.population * BALANCE.kingdom.foodPerPersonHour * 2));
     const happy = Math.max(0, (this.satisfaction - 25) / 55);
     const n = Math.round(BALANCE.kingdom.immigrantsPerTrip * happy * (0.35 + foodK * 0.65) + (this.satisfaction > 80 ? 1 : 0));

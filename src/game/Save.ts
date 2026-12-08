@@ -33,7 +33,7 @@ interface SaveData {
   riders: { kind: MountedKind; name: string; x: number; z: number; hp: number }[];
   packHorses: number;
   queues: { at: 'barracks' | 'stable'; kind: RecruitKind; paid: number }[];
-  fields: { crop: CropId; cx: number; cz: number; g: number; planted: boolean; fertility: number; level?: number; boost?: number }[];
+  fields: { crop: CropId; cx: number; cz: number; g: number; planted: boolean; fertility: number; level?: number; boost?: number; /** lavoura em plantio: fração das covas já plantadas */ sowing?: number }[];
   herds: { x: number; z: number; n: number; level?: number; improve?: number; health?: number }[];
   trader: { state: string; timer: number; voyages: number; lastSale: number };
   fleet: { cls: ShipClass; x: number; z: number; h: number; hp: number; name: string }[];
@@ -126,7 +126,7 @@ export class SaveSystem {
         const planted = f.plants.filter((p) => p.plantedAt >= 0 && !p.harvested);
         let gsum = 0;
         for (const p of planted) gsum += g.farm.growthOf(f, p);
-        return { crop: f.crop.id, cx: f.cx, cz: f.cz, g: planted.length ? gsum / planted.length : 0, planted: planted.length > f.plants.length * 0.5, fertility: f.baseFertility, level: f.level, boost: f.fertBoost };
+        return { crop: f.crop.id, cx: f.cx, cz: f.cz, g: planted.length ? gsum / planted.length : 0, planted: planted.length > f.plants.length * 0.5, fertility: f.baseFertility, level: f.level, boost: f.fertBoost, ...(f.stage === 'plantio' ? { sowing: planted.length / Math.max(1, f.plants.length) } : {}) };
       }),
       herds: herds.map((h) => ({ x: h.pasture.x, z: h.pasture.z, n: h.sheep.length, level: h.level, improve: h.improve, health: h.health })),
       trader: kc.trader.serialize(),
@@ -227,7 +227,8 @@ export class SaveSystem {
         g.farm.hidePreview();
         f.baseFertility = s.fertility;
         f.fertBoost = s.boost ?? 0;
-        if (s.planted) g.farm.fastForward(f, Math.max(0.05, s.g));
+        if (s.sowing !== undefined) g.farm.restorePlanting(f, s.sowing, s.g);
+        else if (s.planted) g.farm.fastForward(f, Math.max(0.05, s.g));
       }
       return f;
     });

@@ -4,7 +4,7 @@ import type { SoldierKind } from '../units/Soldier';
 /** Campanha "A Coroa da Serra" — todo o balanceamento e os textos fixos da campanha. */
 export const CAMPAIGN = {
   /** estoque inicial (sem enxofre nem cerco): o bastante para sair do chão */
-  start: { wood: 420, clay: 300, iron: 110, gold: 40, potato: 70, quinoa: 30, barley: 30, fava: 30, coins: 260 } as Record<string, number>,
+  start: { wood: 560, clay: 380, iron: 110, gold: 40, potato: 150, quinoa: 30, barley: 30, fava: 30, coins: 260 } as Record<string, number>,
   /** etapa 0 · Fundação: construções básicas (IDs reais). O Porto inicial já conta como concluído. */
   foundation: [
     { id: 'port', n: 1, label: 'Porto (inicial)' },

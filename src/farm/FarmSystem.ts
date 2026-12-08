@@ -610,6 +610,28 @@ export class FarmSystem {
     this.rebuildT = 0;
   }
 
+  /**
+   * Salvamento de lavoura em plantio (terra já lavrada, parte das covas plantada): refaz a lavra e
+   * planta as primeiras `frac` das covas na ordem das fileiras, com o crescimento médio `g`.
+   */
+  restorePlanting(f: Field, frac: number, g: number) {
+    f.tilled.fill(1);
+    for (const r of f.rows) r.tilled = true;
+    const T = f.crop.growTime * BALANCE.farm.growthScale;
+    let n = Math.round(f.plants.length * frac);
+    for (const r of f.rows)
+      for (const p of r.plants) {
+        if (n <= 0) break;
+        p.plantedAt = this.now - Math.max(0, g - p.vari) * T;
+        n--;
+      }
+    f.stage = 'plantio';
+    f.stageTime = 0;
+    this.writeField(f, false);
+    for (const l of this.veg.layers) if (l.name.startsWith('andes.') || l.name.startsWith('ground.')) l.hideWhere((px, pz) => f.maskAt(px, pz) > 0.15, f.x0, f.x0 + f.w, f.z0, f.z0 + f.h);
+    this.rebuildT = 0;
+  }
+
   stats() {
     let plants = 0;
     for (const f of this.fields) plants += f.plants.length;

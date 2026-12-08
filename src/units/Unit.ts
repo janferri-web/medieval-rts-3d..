@@ -130,7 +130,8 @@ export class Unit implements Target {
   }
 
   moveTo(x: number, z: number, onArrive?: () => void, opts: { clip?: string; speed?: number } = {}): boolean {
-    const p = this.nav.findPath(this.pos.x, this.pos.z, x, z);
+    // preso num bolsão (sem saída pela grade): sai atravessando o bloqueio imediato em volta
+    const p = this.nav.findPath(this.pos.x, this.pos.z, x, z) ?? this.nav.findPath(this.pos.x, this.pos.z, x, z, 4);
     this.action = null;
     this.anchored = false;
     if (opts.clip) this.moveClip = opts.clip;

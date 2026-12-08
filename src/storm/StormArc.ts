@@ -74,7 +74,14 @@ export class StormArc {
       if (a.advise('aldren', 'food', `Os celeiros estão baixos: ${Math.floor(e.food)} de alimento para ${pop} moradores. Mais lavouras ou menos exportação evitariam a fome.`)) return;
     }
     if (k.satisfaction < 45) {
-      if (a.advise('aldren', 'mood', `A satisfação do povo caiu para ${Math.round(k.satisfaction)}%. Impostos menores, uma taverna ou uma igreja acalmariam os ânimos.`)) return;
+      if (a.advise('aldren', 'mood', `A satisfação do povo caiu para ${Math.round(k.satisfaction)}%${k.moodTax < 1 ? ' e muitos já deixam de pagar impostos' : ''}. Impostos menores, uma taverna ou uma igreja acalmariam os ânimos.`)) return;
+    }
+    // material de construção no fim e ninguém produzindo: diz o que falta e onde se obtém
+    const jobs = new Set(g.kc.workers().map((w) => w.job));
+    const low = (['clay', 'wood', 'iron'] as const).find((r) => e.stock[r] < 40 && !jobs.has(r));
+    if (low) {
+      const tip = { clay: ['A argila', 'Designe trabalhadores numa jazida de argila: casas, quartel e estábulo dependem dela.'], wood: ['A madeira', 'Mande lenhadores à floresta: quase toda obra começa por ela.'], iron: ['O ferro', 'Abra uma mina de ferro: quartel, barcos e armas pedem ferro.'] }[low];
+      if (a.advise('aldren', 'low:' + low, `${tip[0]} está acabando (${Math.floor(e.stock[low])}) e ninguém trabalha nisso. ${tip[1]}`)) return;
     }
     const idle = g.kc.available().length;
     if (idle >= 5) {
@@ -91,8 +98,8 @@ export class StormArc {
       }
     }
     if (best) {
-      const names: Record<string, string> = { wool: 'lã', gold: 'ouro', quinoa: 'quinoa', milk: 'leite', wood: 'madeira', iron: 'ferro' };
-      a.advise('aldren', 'price:' + best, `O preço da ${names[best]} está em alta no mercado (${m.price[best as 'wool'].toFixed(1)}). É um bom momento para exportar parte do estoque.`);
+      const names: Record<string, string> = { wool: 'da lã', gold: 'do ouro', quinoa: 'da quinoa', milk: 'do leite', wood: 'da madeira', iron: 'do ferro' };
+      a.advise('aldren', 'price:' + best, `O preço ${names[best]} está em alta no mercado (${m.price[best as 'wool'].toFixed(1)}). É um bom momento para exportar parte do estoque.`);
     }
   }
 

@@ -104,9 +104,12 @@ export class CapitalFront {
   }
 
   // ------------------------------------------------------------ aproximação prematura
+  private clock = 0;
   private premature(dt: number, _ready: boolean) {
     const g = this.g;
-    const now = performance.now() / 1000;
+    // relógio de jogo (não o tempo real: pausa e simulação acelerada não podem mudar a janela)
+    this.clock += dt;
+    const now = this.clock;
     this.respT = this.respT.filter((t) => now - t < CAPITAL.responseWindow);
     this.squad = this.squad.filter((s) => !s.dead);
     const intr = this.intruders();

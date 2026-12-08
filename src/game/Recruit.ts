@@ -490,7 +490,7 @@ export class RecruitSystem {
           ww.action = null;
           ww.goHome();
         }
-        this.k.toasts.say(`${y.ship.name} lançada ao mar`, 'ship');
+        this.k.toasts.say(`${y.ship.name} ${/^(Caravela|Nau)/.test(y.ship.name) ? 'lançada' : 'lançado'} ao mar`, 'ship');
       }
     }
   }

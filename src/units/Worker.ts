@@ -300,6 +300,12 @@ export class Worker extends Unit {
     this.refreshClips();
     const ok = this.moveTo(p.x, p.z, then, { clip: this.moveClip, speed: this.moveSpeed });
     if (!ok) {
+      // sem caminho por muito tempo: desiste da designação e volta ao ponto de reunião (fica disponível)
+      if (retry >= 8) {
+        if (this.slot) this.slot.occupant = null;
+        this.slot = null;
+        return this.goHome();
+      }
       // tenta de novo mais tarde (caminho bloqueado temporariamente)
       this.state = 'IDLE';
       this.wait = 1.5 + retry;

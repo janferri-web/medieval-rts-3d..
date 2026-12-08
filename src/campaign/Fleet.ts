@@ -21,6 +21,8 @@ interface EmbarkOp {
   t: number;
   plank: Gangplank | null;
   done: number;
+  /** última nova tentativa de rota (s de operação) */
+  retry?: number;
 }
 
 const _r = new THREE.Ray();
@@ -296,7 +298,20 @@ export class CampaignFleet {
     if (op.phase === 'aproximando') {
       const d = Math.hypot(op.site.anchor.x - s.x, op.site.anchor.y - s.z);
       // perto, encalhando na margem ou sem rota: alinha o costado com a praia
-      if (d < Math.max(3, s.spec.length * 0.2) || s.aground > 1.5 || (!s.navigating && op.t > 4) || op.t > 90) {
+      // encalhe e parada só contam perto do destino: o barco que ficou na praia do último desembarque
+      // (encalhado) ou que perdeu a rota longe dali tenta navegar de novo
+      const near = d < Math.max(14, s.spec.length * 1.3);
+      if (!near && !s.navigating && op.t > 4 && op.t < 150) {
+        if (op.t - (op.retry ?? 0) > 4) {
+          op.retry = op.t;
+          if (!s.goTo(op.site.anchor.x, op.site.anchor.y, undefined, Math.max(2.5, s.spec.length * 0.15))) {
+            g.kc.toasts.say('Sem rota navegável até as unidades', 'embark');
+            return end();
+          }
+        }
+        return;
+      }
+      if (d < Math.max(3, s.spec.length * 0.2) || (near && s.aground > 1.5) || (!s.navigating && op.t > 4) || op.t > 150) {
         s.stopNav();
         op.phase = 'estabilizando';
         op.hold = 0;

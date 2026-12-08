@@ -510,7 +510,10 @@ export class FarmerBehavior {
       return;
     }
     if (clip === 'plantSeed' && name === 'plant' && this.plant) {
+      // a cova e as vizinhas da mesma fileira ao alcance da mão (batata-semente/fava caem em sequência)
+      const p0 = this.plant;
       this.plant.plantedAt = this.sys.now;
+      for (const q of this.row?.plants ?? []) if (q.plantedAt < 0 && Math.hypot(q.x - p0.x, q.z - p0.z) < BALANCE.farm.plantReach) q.plantedAt = this.sys.now;
       this.fx.burst('dust', new THREE.Vector3(this.plant.x, this.plant.y + 0.03, this.plant.z), new THREE.Vector3(0, 0.2, 0), 1, 0.3, 0.8);
       return;
     }

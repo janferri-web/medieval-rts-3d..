@@ -137,8 +137,13 @@ export class NavGrid {
   }
 
   /** Caminho de (ax,az) a (bx,bz). Retorna pontos (x,z) suavizados, ou null. */
-  findPath(ax: number, az: number, bx: number, bz: number): THREE.Vector2[] | null {
-    const s = this.nearestFree(ax, az, 6);
+  /**
+   * A* na grade. `escape` (m): células bloqueadas até essa distância da origem contam como livres —
+   * usado só quando a busca normal falha, para quem ficou preso num bolsão (empurrado pela separação
+   * para um canto ligado ao resto só pela quina) conseguir sair.
+   */
+  findPath(ax: number, az: number, bx: number, bz: number, escape = 0): THREE.Vector2[] | null {
+    const s = escape ? new THREE.Vector2(Math.round(ax), Math.round(az)) : this.nearestFree(ax, az, 6);
     const g = this.nearestFree(bx, bz, 14);
     if (!s || !g) return null;
     const S = this.idx(s.x, s.y), G = this.idx(g.x, g.y);
@@ -174,9 +179,11 @@ export class NavGrid {
         const nx = cx + DX[d], nz = cz + DZ[d];
         if (nx < 0 || nz < 0 || nx >= N || nz >= this.sz) continue;
         const nb = nz * N + nx;
-        if (this.blocked[nb]) continue;
+        const sx = S % N, sz = Math.floor(S / N);
+        const esc = (k: number) => escape > 0 && Math.hypot((k % N) - sx, Math.floor(k / N) - sz) <= escape;
+        if (this.blocked[nb] && !esc(nb)) continue;
         // não corta quinas bloqueadas na diagonal
-        if (d >= 4 && (this.blocked[cz * N + nx] || this.blocked[nz * N + cx])) continue;
+        if (d >= 4 && ((this.blocked[cz * N + nx] && !esc(cz * N + nx)) || (this.blocked[nz * N + cx] && !esc(nz * N + cx)))) continue;
         const ng = this.gScore[cur] + DC[d] * (1 + this.cost[nb]);
         if (this.stamp[nb] !== id || ng < this.gScore[nb]) {
           this.stamp[nb] = id;
