@@ -58,6 +58,11 @@ interface Slot {
  */
 export class Avatar {
   /** orçamento dos personagens (vem do perfil de qualidade: `Game` define ao iniciar) */
+  /**
+   * multidão: com muitos personagens na tela, os que não estão perto animam a uma taxa menor
+   * (1 = normal; o `UnitManager` ajusta pela contagem de visíveis do quadro anterior)
+   */
+  static crowdK = 1;
   static lodCfg = { lod: [38, 85] as [number, number], anim: [60, 110] as [number, number], shadowLod: 1 };
   readonly root = new THREE.Group();
   readonly inst: CharacterInstance;
@@ -108,6 +113,10 @@ export class Avatar {
     }
     this.rig = rc.rig;
     this.clips = rc.clips;
+    // a animação escreve só quaternions: sem recalcular o Euler (`rotation`) de cada osso a cada
+    // escrita — ninguém o lê, e com centenas de personagens isso pesava ~10% da simulação
+    const noop = () => {};
+    for (const b of this.inst.bones.values()) (b.quaternion as unknown as { _onChange(f: () => void): void })._onChange(noop);
     this.mixer = new THREE.AnimationMixer(this.inst.root);
     this.mixer.addEventListener('finished', (e) => this.onFinished?.((e.action as THREE.AnimationAction).getClip().name));
     this.bone = (n: string) => this.inst.bones.get(n)!;
@@ -318,14 +327,18 @@ export class Avatar {
       for (const m of this.inst.lods) m.castShadow = lod <= C.shadowLod;
       if (this.bow) this.bow.lod = lod;
     }
-    this.updateInterval = this.dormant ? 0.25 : distToCamera < C.anim[0] ? 0 : distToCamera < C.anim[1] ? 1 / 30 : 1 / 15;
+    // fora da tela (recortado/escondido): como os dormentes, a animação segue a 4 Hz só para os
+    // eventos do clipe (extração, entregas) — sem IK, encaixes nem matrizes do esqueleto a cada passo
+    const unseen = this.dormant || !this.root.visible;
+    const k = Avatar.crowdK;
+    this.updateInterval = unseen ? 0.25 : distToCamera < C.anim[0] ? 0 : distToCamera < C.anim[1] ? k / 30 : k / 15;
     this.accum += dt;
     if (this.accum < this.updateInterval) return;
     const step = this.accum;
     this.accum = 0;
     if (this.blend) this.updateBlend(step);
     this.mixer.update(step);
-    if (!this.dormant) this.post?.();
+    if (!unseen) this.post?.();
     // eventos do clipe atual
     if (this.current && this.onEvent) {
       const clip = this.current.getClip();
@@ -340,7 +353,7 @@ export class Avatar {
       this.lastTime = t;
     }
     this.lanceDt = step;
-    if (!this.dormant && (this.slots.size || this.bow)) this.placeEquipment();
+    if (!unseen && (this.slots.size || this.bow)) this.placeEquipment();
   }
 
   /**
@@ -448,13 +461,29 @@ export class Avatar {
 
   /** Ponta da flecha encaixada (mundo), para lançar o projétil exatamente do arco. */
   arrowTip(out = new THREE.Vector3()) {
-    if (!this.bow) return out.setFromMatrixPosition(this.bone('grip_L').matrixWorld);
-    return out.setFromMatrixPosition(this.bow.obj.matrixWorld);
+    // fora da tela as matrizes não são atualizadas a cada passo: recalcula a cadeia até a raiz
+    const o = this.bow ? this.bow.obj : this.bone('grip_L');
+    if (!this.root.visible || this.dormant) o.updateWorldMatrix(true, false);
+    return out.setFromMatrixPosition(o.matrixWorld);
   }
 
   /** Posiciona equipamentos a partir dos pontos de empunhadura (contato exato com as mãos). */
+  /** osso de topo do esqueleto (para atualizar só as matrizes dos ossos, não as malhas/LODs) */
+  private topBones: THREE.Object3D[] | null = null;
+  private updateBones() {
+    if (!this.topBones) {
+      this.topBones = [];
+      for (const b of this.inst.bones.values()) if (!(b.parent as THREE.Bone | null)?.isBone) this.topBones.push(b);
+    }
+    this.root.updateWorldMatrix(true, false);
+    for (const b of this.topBones) {
+      b.parent?.updateWorldMatrix(true, false);
+      b.updateMatrixWorld(true);
+    }
+  }
   private placeEquipment() {
-    this.root.updateMatrixWorld(true);
+    // só a cadeia raiz → ossos (as malhas dos 3 LODs e os equipamentos são atualizados no render)
+    this.updateBones();
     _inv.copy(this.root.matrixWorld).invert();
     const gR = this.bone('grip_R');
     const gL = this.bone('grip_L');

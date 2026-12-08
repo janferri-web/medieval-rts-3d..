@@ -756,7 +756,7 @@ export class KingdomController {
     document.body.classList.add('exploring');
     this.toasts.say(`Toque no mapa: para onde ${w.name} deve explorar`, 'map');
   }
-  /** deixa a função atual (a carga volta ao armazém) e anda até o ponto; lá fica de vigia até nova ordem */
+  /** deixa a função atual (a carga volta ao armazém), anda até o ponto e depois volta sozinho */
   sendExplorer(w: Worker, p: THREE.Vector3) {
     const role = new ExploreRole(w, p);
     w.setRole(role);

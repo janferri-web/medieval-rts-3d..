@@ -30,7 +30,7 @@ export const BALANCE = {
   /** agricultura (etapa 4) */
   farm: {
     /** multiplicador do tempo de crescimento (menor = mais rápido; testes acelerados) */
-    growthScale: 1,
+    growthScale: 0.5,
     /** alimento carregado por viagem (cesto/saco cheio; com menos a colheita fica presa no transporte) */
     carry: 60,
     /** golpes de enxada por ponto da fileira */
@@ -42,7 +42,7 @@ export const BALANCE = {
     /** preparo: quanto a enxada avança (e lavra) pela fileira a cada golpe (m) */
     tillStride: 3,
     /** pausa (s) entre a colheita e o novo preparo do solo */
-    fallowTime: 18,
+    fallowTime: 8,
     /**
      * níveis da lavoura: meia-largura (R, ao longo das curvas de nível) e meia-profundidade (r) do lote,
      * capacidade de trabalhadores e custo da expansão para chegar a este nível

@@ -49,6 +49,8 @@ export class FarmSystem {
   private dirty: { x0: number; z0: number; x1: number; z1: number } | null = null;
   private uploadT = 0;
   private canopyT = 0;
+  private canopyI = 0;
+  private scanT = 0;
   private preview: THREE.Mesh;
   previewField: Field | null = null;
   private frustum = new THREE.Frustum();
@@ -304,11 +306,11 @@ export class FarmSystem {
    * Cobertura de folhagem por célula (cor + fração), lida pelo terreno à distância:
    * plantas pequenas demais para a tela continuam visíveis como manchas sobre as leiras.
    */
-  private writeCanopy() {
+  private writeCanopy(fields: Field[] = this.fields) {
     const W = this.world, C = this.terrain.canopyData, SX = W.sizeX;
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     const acc = new Float32Array(4);
-    for (const f of this.fields) {
+    for (const f of fields) {
       const cw = f.w, ch = f.h;
       const buf = new Float32Array(cw * ch * 4);
       const T = f.crop.growTime * BALANCE.farm.growthScale;
@@ -435,8 +437,12 @@ export class FarmSystem {
   /** `dt` = tempo de jogo (respeita pausa/aceleração); `realDt` = tempo real (atualização visual) */
   update(dt: number, camera: THREE.Camera, realDt = dt) {
     this.now += dt;
+    // mudanças de etapa verificadas 2× por segundo (varrer milhares de plantas a cada passo pesava)
+    const scan = (this.scanT -= dt) <= 0;
+    if (scan) this.scanT = 0.5;
     for (const f of this.fields) {
       f.stageTime += dt;
+      if (!scan && f.stage !== 'pousio') continue;
       switch (f.stage) {
         case 'preparo':
           if (f.rows.every((r) => r.tilled)) this.setStage(f, 'plantio');
@@ -481,9 +487,13 @@ export class FarmSystem {
     }
     this.updateDung(dt);
     this.canopyT -= realDt;
-    if (this.canopyT <= 0) {
-      this.canopyT = 1.2;
-      this.writeCanopy();
+    if (this.canopyT <= 0 && this.fields.length) {
+      // uma lavoura por vez (cada uma renovada a cada ~1,2 s): com muitas lavouras, refazer todas
+      // de uma vez travava um quadro inteiro
+      const n = this.fields.length;
+      this.canopyT = 1.2 / n;
+      this.canopyI = (this.canopyI + 1) % n;
+      this.writeCanopy([this.fields[this.canopyI]]);
     }
     this.uploadT -= dt;
     if (this.dirty && this.uploadT <= 0) {

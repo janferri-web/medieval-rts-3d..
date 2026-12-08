@@ -55,11 +55,24 @@ export class CombatSystem {
     readonly sfx: Sfx,
   ) {}
 
+  /** unidades hostis a cada facção, montadas uma vez por passo (centenas de soldados procurando alvo) */
+  private enemyCache = new Map<string, { stamp: number; list: Unit[] }>();
+  private stamp = 0;
+  private enemiesOf(faction: string): Unit[] {
+    let c = this.enemyCache.get(faction);
+    if (!c) this.enemyCache.set(faction, (c = { stamp: -1, list: [] }));
+    if (c.stamp !== this.stamp) {
+      c.stamp = this.stamp;
+      c.list.length = 0;
+      for (const o of this.units()) if (!o.dead && Diplomacy.hostile(o.faction, faction as never)) c.list.push(o);
+    }
+    return c.list;
+  }
   nearestEnemy(u: Unit, maxDist: number): Target | null {
     let best: Target | null = null;
     let bd = maxDist;
-    for (const o of this.units()) {
-      if (o.dead || !Diplomacy.hostile(o.faction, u.faction) || o.avatar.root.userData.hidden) continue;
+    for (const o of this.enemiesOf(u.faction)) {
+      if (o.dead || o.avatar.root.userData.hidden) continue;
       // a tribo deixa partir quem bate em retirada
       if (u.faction === 'barbarians' && (o as unknown as { retreatT?: number }).retreatT! > 0) continue;
       // trabalhadores da tribo e do reino não são alvos automáticos (só por ordem direta)
@@ -120,23 +133,28 @@ export class CombatSystem {
   nearestThreat(p: THREE.Vector3, faction: string, r: number): THREE.Vector3 | null {
     let best: THREE.Vector3 | null = null;
     let bd = r;
-    for (const o of this.units()) {
-      if (o.dead || o.kind === 'worker' || o.carrier || o.avatar.root.userData.hidden || !Diplomacy.hostile(o.faction, faction as never)) continue;
-      const d = Math.hypot(o.pos.x - p.x, o.pos.z - p.z);
+    for (const q of this.hostiles(faction)) {
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d < bd) {
         bd = d;
-        best = o.pos;
-      }
-    }
-    for (const c of this.creatures()) {
-      if (!c.alive || !Diplomacy.hostile(c.faction, faction as never) || (c as { calm?: boolean }).calm) continue;
-      const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z);
-      if (d < bd) {
-        bd = d;
-        best = c.pos;
+        best = q;
       }
     }
     return best;
+  }
+  /**
+   * posições das ameaças hostis a uma facção (unidades armadas e criaturas não calmas). Durante o
+   * `update` a lista é montada uma vez por facção (antes: cada trabalhador varria todas as unidades).
+   */
+  private tcache: Map<string, THREE.Vector3[]> | null = null;
+  private hostiles(faction: string): THREE.Vector3[] {
+    const hit = this.tcache?.get(faction);
+    if (hit) return hit;
+    const out: THREE.Vector3[] = [];
+    for (const o of this.units()) if (!o.dead && o.kind !== 'worker' && !o.carrier && !o.avatar.root.userData.hidden && Diplomacy.hostile(o.faction, faction as never)) out.push(o.pos);
+    for (const c of this.creatures()) if (c.alive && !(c as { calm?: boolean }).calm && Diplomacy.hostile(c.faction, faction as never)) out.push(c.pos);
+    this.tcache?.set(faction, out);
+    return out;
   }
   private awayFrom(p: THREE.Vector3, threat: THREE.Vector3) {
     const dx = p.x - threat.x, dz = p.z - threat.z;
@@ -148,30 +166,35 @@ export class CombatSystem {
 
   /** inimigo mais próximo (qualquer tipo) de um ponto */
   threatNear(p: THREE.Vector3, faction: string, r: number): boolean {
-    for (const o of this.units()) if (!o.dead && o.kind !== 'worker' && Diplomacy.hostile(o.faction, faction as never) && !o.carrier && !o.avatar.root.userData.hidden && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < r) return true;
-    for (const c of this.creatures()) if (c.alive && !(c as { calm?: boolean }).calm && Diplomacy.hostile(c.faction, faction as never) && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < r) return true;
+    for (const q of this.hostiles(faction)) if (Math.hypot(q.x - p.x, q.z - p.z) < r) return true;
     return false;
   }
 
   update(dt: number) {
+    this.stamp++;
     this.engage.update(dt);
     // trabalhadores fogem para trás do castelo quando o inimigo se aproxima e retomam depois
-    for (const u of this.units()) {
-      if (u.kind !== 'worker' || u.dead) continue;
-      const w = u as Worker;
-      const threat = this.nearestThreat(w.pos, w.faction, 24);
-      if (threat) {
-        this.fleeTimer.set(w.id, 10);
-        // o refúgio só serve se o perigo não estiver lá: senão, foge para longe do inimigo
-        const refuge = this.refuges[w.faction] ?? this.refuge;
-        const unsafe = (p: THREE.Vector3) => this.threatNear(p, w.faction, 26);
-        if (!w.fleeing) w.flee(unsafe(refuge) ? this.awayFrom(w.pos, threat) : refuge);
-        else if (w.fleeDest && unsafe(w.fleeDest)) w.flee(this.awayFrom(w.pos, threat), true);
-      } else if (w.fleeing) {
-        const t = (this.fleeTimer.get(w.id) ?? 0) - dt;
-        this.fleeTimer.set(w.id, t);
-        if (t <= 0) w.resume();
+    this.tcache = new Map();
+    try {
+      for (const u of this.units()) {
+        if (u.kind !== 'worker' || u.dead) continue;
+        const w = u as Worker;
+        const threat = this.nearestThreat(w.pos, w.faction, 24);
+        if (threat) {
+          this.fleeTimer.set(w.id, 10);
+          // o refúgio só serve se o perigo não estiver lá: senão, foge para longe do inimigo
+          const refuge = this.refuges[w.faction] ?? this.refuge;
+          const unsafe = (p: THREE.Vector3) => this.threatNear(p, w.faction, 26);
+          if (!w.fleeing) w.flee(unsafe(refuge) ? this.awayFrom(w.pos, threat) : refuge);
+          else if (w.fleeDest && unsafe(w.fleeDest)) w.flee(this.awayFrom(w.pos, threat), true);
+        } else if (w.fleeing) {
+          const t = (this.fleeTimer.get(w.id) ?? 0) - dt;
+          this.fleeTimer.set(w.id, t);
+          if (t <= 0) w.resume();
+        }
       }
+    } finally {
+      this.tcache = null;
     }
   }
 

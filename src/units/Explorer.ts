@@ -4,13 +4,17 @@ import type { Worker } from './Worker';
 
 /**
  * Explorador: o trabalhador deixa a função (setRole já devolveu a carga/vaga), anda até o ponto
- * escolhido no mapa e fica ali de vigia até nova ordem. A neblina se abre sozinha pelo caminho:
+ * escolhido no mapa, olha em volta por alguns segundos e volta sozinho ao ponto de reunião
+ * (Salão Real ou Porto), ficando disponível. A neblina se abre sozinha pelo caminho:
  * toda unidade do reino é fonte de visão (`Campaign.sources`).
  */
 export class ExploreRole {
   label = 'Explorando';
   private arrived = false;
   private retryT = 0;
+  /** tempo olhando em volta no destino antes de voltar */
+  private watchT = 2.5;
+  private done = false;
 
   constructor(
     private w: Worker,
@@ -28,11 +32,22 @@ export class ExploreRole {
   private arrive() {
     this.arrived = true;
     this.w.state = 'IDLE';
-    this.label = 'Explorador · de vigia';
+    this.label = 'Explorador · voltando';
   }
 
   update(dt: number) {
-    if (this.arrived || this.w.moving) return;
+    if (this.done) return;
+    if (this.arrived) {
+      // chegou: um instante no destino e volta ao ponto de reunião (o explorado fica descoberto)
+      if ((this.watchT -= dt) <= 0) {
+        this.done = true;
+        const w = this.w;
+        w.setRole(null);
+        w.goHome();
+      }
+      return;
+    }
+    if (this.w.moving) return;
     // parou no caminho (desvio bloqueado): tenta de novo de tempos em tempos, senão fica onde está
     if ((this.retryT += dt) > 3) {
       this.retryT = 0;

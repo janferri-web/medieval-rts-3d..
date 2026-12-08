@@ -151,58 +151,38 @@ export class UnitManager {
   }
 
   update(dt: number, camera: THREE.Camera) {
-    // separação: unidades em movimento desviam das demais
-    for (const u of this.units) u.sep.set(0, 0);
-    for (let i = 0; i < this.units.length; i++)
-      for (let j = i + 1; j < this.units.length; j++) {
-        const a = this.units[i], b = this.units[j];
-        if (a.carrier || b.carrier || a.transfer || b.transfer || a.dead || b.dead || a.avatar.root.userData.hidden || b.avatar.root.userData.hidden) continue;
-        let dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
-        // corpos: cavalos são cápsulas ao longo do rumo (pessoas, círculos) — mede entre os pontos
-        // mais próximos dos eixos, para ninguém ficar dentro do pescoço ou da garupa de um cavalo
-        const long = a.bodyHalf > 0 || b.bodyHalf > 0;
-        let R = (a.radius + b.radius) * 1.1;
-        if (long) {
-          if (dx * dx + dz * dz > 16) continue;
-          closestAxes(a, b, _ca, _cb);
-          dx = _ca.x - _cb.x;
-          dz = _ca.y - _cb.y;
-          R = ((a.bodyR || a.radius) + (b.bodyR || b.radius)) * 1.1;
+    // separação: unidades em movimento desviam das demais. Grade espacial de 4 m (alcance máximo
+    // de um par = 4 m entre cavalos): só os vizinhos das células ao redor são comparados — antes
+    // eram todos os pares (n²), o que pesava com centenas de moradores.
+    const L = this.sepList;
+    L.length = 0;
+    for (const u of this.units) {
+      u.sep.set(0, 0);
+      if (u.carrier || u.transfer || u.dead || u.avatar.root.userData.hidden) continue;
+      L.push(u);
+    }
+    const H = this.sepHash;
+    H.clear();
+    const key = (cx: number, cz: number) => (cx + 4096) * 8192 + (cz + 4096);
+    for (let i = 0; i < L.length; i++) {
+      const k = key(Math.floor(L[i].pos.x / 4), Math.floor(L[i].pos.z / 4));
+      let arr = H.get(k);
+      if (!arr) H.set(k, (arr = []));
+      arr.push(i);
+    }
+    for (let i = 0; i < L.length; i++) {
+      const cx = Math.floor(L[i].pos.x / 4), cz = Math.floor(L[i].pos.z / 4);
+      for (let ox = -1; ox <= 1; ox++)
+        for (let oz = -1; oz <= 1; oz++) {
+          const arr = H.get(key(cx + ox, cz + oz));
+          if (arr) for (const j of arr) if (j > i) this.separate(L[i], L[j]);
         }
-        const d2 = dx * dx + dz * dz;
-        if (d2 > R * R) continue;
-        if (d2 < 1e-6) (dx = a.id < b.id ? 0.01 : -0.01), (dz = 0.01);
-        const d = Math.sqrt(dx * dx + dz * dz);
-        const push = ((R - d) / R) * (long ? 4.5 : 2.2);
-        const nx = dx / d, nz = dz / d;
-        // sobreposição funda (cavalos a galope): correção direta de posição, não só de velocidade
-        if (long && d < R * 0.75) {
-          const c = (R * 0.75 - d) * 0.5;
-          const wa0 = a.anchored ? 0 : b.anchored ? 1 : 0.5, wb0 = 1 - wa0;
-          const ax = a.pos.x + nx * c * wa0 * 2, az = a.pos.z + nz * c * wa0 * 2;
-          const bx = b.pos.x - nx * c * wb0 * 2, bz = b.pos.z - nz * c * wb0 * 2;
-          if (wa0 > 0 && this.nav.isFree(ax, az)) (a.pos.x = ax), (a.pos.z = az);
-          if (wb0 > 0 && this.nav.isFree(bx, bz)) (b.pos.x = bx), (b.pos.z = bz);
-        }
-        const wa = a.anchored ? 0 : b.anchored ? 1 : 0.5;
-        const wb = b.anchored ? 0 : a.anchored ? 1 : 0.5;
-        a.sep.x += nx * push * wa * 2;
-        a.sep.y += nz * push * wa * 2;
-        b.sep.x -= nx * push * wb * 2;
-        b.sep.y -= nz * push * wb * 2;
-        // desvio lateral para quem está andando contra alguém parado
-        if (a.moving && !b.moving) {
-          a.sep.x += -nz * 0.6;
-          a.sep.y += nx * 0.6;
-        } else if (b.moving && !a.moving) {
-          b.sep.x += nz * 0.6;
-          b.sep.y -= nx * 0.6;
-        }
-      }
+    }
     // culling manual (malhas com skinning não usam o culling automático): a animação e os eventos continuam
     _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_pm);
     const st = this.streamer;
+    let seen = 0;
     for (const u of this.units) {
       u.update(dt);
       // streaming: fora dos setores carregados a unidade segue simulada, sem desenho e com pose reduzida
@@ -213,11 +193,61 @@ export class UnitManager {
       u.avatar.root.visible = !dormant && _frustum.intersectsSphere(_sphere) && u.avatar.root.userData.hidden !== true && !(this.veil && this.veil(u));
       const dist = dormant ? 1e4 : _p.copy(u.pos).distanceTo((camera as THREE.PerspectiveCamera).position);
       u.avatar.update(dt, dist);
+      if (u.avatar.root.visible) seen++;
     }
+    // muitos na tela (aldeia grande, exército): animação dos médios/distantes mais espaçada
+    Avatar.crowdK = seen > 200 ? 2 : seen > 110 ? 1.5 : 1;
     if (this.selected) {
       this.ring.visible = true;
       this.ring.position.copy(this.selected.pos).setY(this.selected.pos.y + 0.06);
     } else this.ring.visible = false;
+  }
+
+  private sepList: Unit[] = [];
+  private sepHash = new Map<number, number[]>();
+  /** empurrão de separação entre duas unidades próximas */
+  private separate(a: Unit, b: Unit) {
+    let dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
+    // corpos: cavalos são cápsulas ao longo do rumo (pessoas, círculos) — mede entre os pontos
+    // mais próximos dos eixos, para ninguém ficar dentro do pescoço ou da garupa de um cavalo
+    const long = a.bodyHalf > 0 || b.bodyHalf > 0;
+    let R = (a.radius + b.radius) * 1.1;
+    if (long) {
+      if (dx * dx + dz * dz > 16) return;
+      closestAxes(a, b, _ca, _cb);
+      dx = _ca.x - _cb.x;
+      dz = _ca.y - _cb.y;
+      R = ((a.bodyR || a.radius) + (b.bodyR || b.radius)) * 1.1;
+    }
+    const d2 = dx * dx + dz * dz;
+    if (d2 > R * R) return;
+    if (d2 < 1e-6) (dx = a.id < b.id ? 0.01 : -0.01), (dz = 0.01);
+    const d = Math.sqrt(dx * dx + dz * dz);
+    const push = ((R - d) / R) * (long ? 4.5 : 2.2);
+    const nx = dx / d, nz = dz / d;
+    // sobreposição funda (cavalos a galope): correção direta de posição, não só de velocidade
+    if (long && d < R * 0.75) {
+      const c = (R * 0.75 - d) * 0.5;
+      const wa0 = a.anchored ? 0 : b.anchored ? 1 : 0.5, wb0 = 1 - wa0;
+      const ax = a.pos.x + nx * c * wa0 * 2, az = a.pos.z + nz * c * wa0 * 2;
+      const bx = b.pos.x - nx * c * wb0 * 2, bz = b.pos.z - nz * c * wb0 * 2;
+      if (wa0 > 0 && this.nav.isFree(ax, az)) (a.pos.x = ax), (a.pos.z = az);
+      if (wb0 > 0 && this.nav.isFree(bx, bz)) (b.pos.x = bx), (b.pos.z = bz);
+    }
+    const wa = a.anchored ? 0 : b.anchored ? 1 : 0.5;
+    const wb = b.anchored ? 0 : a.anchored ? 1 : 0.5;
+    a.sep.x += nx * push * wa * 2;
+    a.sep.y += nz * push * wa * 2;
+    b.sep.x -= nx * push * wb * 2;
+    b.sep.y -= nz * push * wb * 2;
+    // desvio lateral para quem está andando contra alguém parado
+    if (a.moving && !b.moving) {
+      a.sep.x += -nz * 0.6;
+      a.sep.y += nx * 0.6;
+    } else if (b.moving && !a.moving) {
+      b.sep.x += nz * 0.6;
+      b.sep.y -= nx * 0.6;
+    }
   }
 
   /** Seleção por toque: unidade mais próxima na tela (tolerante ao dedo). */
