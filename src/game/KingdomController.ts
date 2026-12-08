@@ -749,13 +749,15 @@ export class KingdomController {
   private renderBuildList(body: HTMLElement, w: Worker | null) {
     const grid = el('div', 'grid');
     // campanha: edifícios da fronteira (margem norte); a oficina de cerco só depois da pesquisa
-    const extra = this.g.campaign?.active ? this.g.campaign.northBuild() : [];
+    const extra: BuildingId[] = this.g.campaign?.active ? this.g.campaign.northBuild() : [];
+    // armazém de carroças: em qualquer lugar junto a uma estrada (jogo livre e campanha)
+    if (!extra.includes('rp_warehouse')) extra.unshift('rp_warehouse');
     for (const id of [...BUILD_ORDER, ...extra]) {
       const s = BUILDINGS[id];
       if (!s.buildable && !extra.includes(id)) continue;
       const exists = s.unique && this.buildings.get(id);
       const ruin = s.unique && this.buildings.ruinOf(id);
-      const needHall = id !== 'hall' && id !== 'house' && !this.buildings.hall;
+      const needHall = id !== 'hall' && id !== 'house' && id !== 'rp_warehouse' && !this.buildings.hall;
       const afford = this.economy.canAfford(s.cost);
       const sub = `${costHtml(s.cost, this.economy)}<span class="cost">${icon('clock')}${s.time}s</span>`;
       const label = exists ? 'Construído' : ruin ? 'Reconstruir' : 'Construir';
@@ -818,7 +820,10 @@ export class KingdomController {
     const c = this.buildings.check(m.id, m.x, m.z, m.yaw, { access });
     const afford = this.economy.canAfford(BUILDINGS[m.id].cost);
     // campanha: fora da margem inicial só perto de um posto seguro (nunca em zona hostil)
-    const zone = this.g.campaign?.active ? (KIT_BUILDINGS[m.id] && !north ? 'só na margem norte' : this.g.campaign.frontier.buildOk(m.x, m.z)) : null;
+    const roadOnly = m.id === 'rp_warehouse' && !north;
+    const zone = roadOnly
+      ? this.g.campaign.logistics.nearRoad(m.x, m.z) ? null : 'precisa ficar junto a uma estrada'
+      : this.g.campaign?.active ? (KIT_BUILDINGS[m.id] && !north ? 'só na margem norte' : this.g.campaign.frontier.buildOk(m.x, m.z)) : null;
     if (zone) {
       c.ok = false;
       c.reasons.unshift(zone);
@@ -949,7 +954,7 @@ export class KingdomController {
 
   onBuilt(b: Building) {
     this.toasts.say(`${b.spec.name} concluído`, b.spec.id === 'house' ? 'house' : 'crown');
-    if (this.g.campaign?.active) this.g.campaign.logistics.onBuilt(b);
+    this.g.campaign?.logistics.onBuilt(b);
     if (b.spec.id === 'blacksmith') {
       // o ferreiro: um morador passa a trabalhar na forja (martelando metal, faíscas e fogo)
       const w = this.available()[0];
@@ -1035,7 +1040,7 @@ export class KingdomController {
         break;
     }
     // campanha: armazém da fronteira, cais da fronteira, base e forte
-    const camp = this.g.campaign?.active ? this.g.campaign.buildingTabs(b) : null;
+    const camp = this.g.campaign?.active ? this.g.campaign.buildingTabs(b) : b.spec.id === 'rp_warehouse' ? this.g.campaign.logistics.warehouseTabs(b) : null;
     if (camp) {
       this.sheet.open('b' + b.id, camp.title, img, camp.tabs);
       return;

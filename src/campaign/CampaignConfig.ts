@@ -131,7 +131,9 @@ export const LOGISTICS = {
   cartLots: 3,
   /** custo de uma carroça (madeira, ferro, moedas) e limite por armazém */
   cartCost: { wood: 60, iron: 10, coins: 20 },
-  maxCarts: 3,
+  maxCarts: 6,
+  /** fora da fronteira: lenhadores e mineiros a até esta distância (m) entregam no armazém de carroças */
+  reach: 140,
   /** velocidade da carroça (m/s) em reta plana; curva e subida reduzem */
   cartSpeed: 3.6,
   /** capacidade do estoque do cais da fronteira (unidades) */

@@ -42,6 +42,7 @@ interface SaveData {
   storm?: ReturnType<Game['storm']['serialize']>;
   /** campanha A Coroa da Serra (null = jogo livre) */
   campaign?: ReturnType<Game['campaign']['serialize']>;
+  logistics?: ReturnType<Game['campaign']['logistics']['serialize']>;
   /** heróis liberados (Kael) */
   heroes?: ReturnType<Game['heroes']['serialize']>;
   forestWolves?: ReturnType<Game['forestWolves']['serialize']>;
@@ -133,6 +134,8 @@ export class SaveSystem {
       shipyard: kc.recruit.shipyard.map((y) => ({ cls: y.cls, t: y.t })),
       storm: g.storm.serialize(),
       campaign: g.campaign.serialize(),
+      /** armazéns de carroças e carroças do jogo livre (na campanha, dentro de `campaign`) */
+      logistics: g.campaign.active ? undefined : g.campaign.logistics.serialize(),
       heroes: g.heroes.serialize(),
       forestWolves: g.forestWolves.serialize(),
       wind: g.windPeople?.serialize(),
@@ -254,6 +257,7 @@ export class SaveSystem {
     // tropas
     if (d.storm) g.storm.load(d.storm);
     if (d.campaign) g.campaign.load(d.campaign);
+    else if (d.logistics) g.campaign.logistics.load(d.logistics);
     if (d.heroes?.list.length) g.heroes.load(d.heroes);
     if (d.forestWolves) g.forestWolves.load(d.forestWolves);
     if (d.wind) g.windPeople?.load(d.wind);
@@ -287,6 +291,7 @@ export class SaveSystem {
       kc.recruit.fleet.push(sh);
     }
     if (d.campaign) g.campaign.afterLoad(d.campaign);
+    else if (d.logistics) g.campaign.logistics.resumeRoutes();
     for (const y of d.shipyard) {
       // obra naval interrompida: reembolso para reconstruir
       void y;

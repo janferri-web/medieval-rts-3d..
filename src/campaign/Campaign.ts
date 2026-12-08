@@ -386,10 +386,11 @@ export class Campaign {
   }
 
   update(dt: number) {
+    // carroças e armazéns valem no reino inteiro (também no jogo livre)
+    this.logistics.update(dt);
     if (!this.active) return;
     this.fleet.update(dt);
     this.frontier.update(dt);
-    this.logistics.update(dt);
     this.refuge.update(dt);
     this.siege.update(dt);
     this.capital.update(dt, this.stage >= 6);
@@ -543,6 +544,8 @@ export class Campaign {
 
   /** painéis próprios: armazém da fronteira, cais da fronteira, base militar e forte */
   buildingTabs(b: Building): { title: string; tabs: Tab[] } | null {
+    // armazém de carroças fora da fronteira: painel comum do reino
+    if (b.spec.id === 'rp_warehouse' && b.pos.z >= -118) return this.logistics.warehouseTabs(b);
     const L = this.logistics, k = this.g.kc;
     const stockRows = (st: Record<ResourceType, number>) => {
       const rows = [...RESOURCE_TYPES, 'sulfur' as ResourceType].filter((r) => st[r] >= 1).map((r) => chip(resIcon(r), `${Math.floor(st[r])}`, RES_NAMES[r])).join('');
