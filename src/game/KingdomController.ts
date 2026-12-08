@@ -953,8 +953,11 @@ export class KingdomController {
   }
 
   onBuilt(b: Building) {
-    this.toasts.say(`${b.spec.name} ${/^(Casa|Base|Igreja|Oficina|Taverna|Universidade)/.test(b.spec.name) ? 'concluída' : 'concluído'}`, b.spec.id === 'house' ? 'house' : 'crown');
-    this.g.campaign?.logistics.onBuilt(b);
+    // cais e armazéns da logística têm aviso próprio (mais explicativo)
+    const lg = this.g.campaign?.logistics;
+    if (b.spec.id !== 'rp_warehouse' && b !== lg?.port)
+      this.toasts.say(`${b.spec.name} ${/^(Casa|Base|Igreja|Oficina|Taverna|Universidade)/.test(b.spec.name) ? 'concluída' : 'concluído'}`, b.spec.id === 'house' ? 'house' : 'crown');
+    lg?.onBuilt(b);
     if (b.spec.id === 'blacksmith') {
       // o ferreiro: um morador passa a trabalhar na forja (martelando metal, faíscas e fogo)
       const w = this.available()[0];
