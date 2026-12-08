@@ -823,6 +823,7 @@ export class Logistics {
   dest: 'venda' | 'aldeia' = 'venda';
   readonly deposits: Deposit[] = [];
   private loaders = new Map<FrontierStore, Worker>();
+  private noLoaderAt = new Map<FrontierStore, number>();
   private docker: Worker | null = null;
   private checkT = 0;
 
@@ -1076,7 +1077,15 @@ export class Logistics {
       const cur = this.loaders.get(s);
       if (cur && !cur.dead && cur.role instanceof LoaderRole) continue;
       const w = s.north ? kc.available().find((x) => north(x.pos.z)) : kc.available().filter((x) => !north(x.pos.z)).sort((a, b) => a.pos.distanceTo(s.gate) - b.pos.distanceTo(s.gate))[0];
-      if (!w) continue;
+      if (!w) {
+        // sem carregador a carroça fica parada no pátio: avisa (no máximo a cada 90 s por armazém)
+        const t = performance.now();
+        if (t - (this.noLoaderAt.get(s) ?? -1e9) > 90000) {
+          this.noLoaderAt.set(s, t);
+          kc.toasts.say(s.north ? 'Carroça parada: falta um colono livre na margem norte para carregá-la' : 'Carroça parada: falta um trabalhador livre para carregá-la', 'cart');
+        }
+        continue;
+      }
       w.setRole(new LoaderRole(w, this, s));
       this.loaders.set(s, w);
     }
