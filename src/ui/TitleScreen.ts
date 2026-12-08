@@ -66,8 +66,11 @@ export class TitleScreen {
       };
       roles.appendChild(c);
     };
-    card('crown', 'JOGO LIVRE', 'A aldeia, a economia e o exército sem roteiro: construa e explore no seu ritmo.', () => this.close());
-    card('scroll', 'CAMPANHA: A COROA DA SERRA', 'Funde a aldeia, receba a carta de Branor e cruze o lago para devolver a coroa aos Vardanos. Além do lago, tudo começa na escuridão.', () => {
+    card('crown', 'JOGO LIVRE', 'A aldeia, a economia e o exército sem roteiro: construa e explore no seu ritmo. O mapa se revela conforme suas unidades avançam.', () => {
+      this.close();
+      this.g.campaign.startFreeFog();
+    });
+    card('scroll', 'CAMPANHA: A COROA DA SERRA', 'Funde a aldeia, receba a carta de Branor e cruze o lago para devolver a coroa aos Vardanos. O mapa se revela conforme suas unidades avançam.', () => {
       this.close();
       this.g.campaign.startNew();
     }, 'campaign/rp_m01_a_outra_margem.jpg');

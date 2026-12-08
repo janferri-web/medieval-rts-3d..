@@ -109,7 +109,10 @@ function detectDefault(): QualityLevel {
   const touch = matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency ?? 4;
   if (!touch) return 'high';
-  return cores >= 8 ? 'medium' : 'low';
+  // celulares: o médio só em aparelhos com muita memória (8 núcleos já é comum em intermediários,
+  // que travavam com MSAA + resolução alta); o jogador pode subir nas configurações
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+  return cores >= 8 && mem >= 8 ? 'medium' : 'low';
 }
 
 export function loadQuality(): QualitySettings {

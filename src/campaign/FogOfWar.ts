@@ -3,11 +3,13 @@ import { MAP } from '../world/MapConfig';
 import { globalUniforms } from '../render/GlobalUniforms';
 
 /**
- * Neblina negra da campanha (exploração permanente). Grade de 4 m sobre `MAP.bounds`, um byte por
- * célula (0 = desconhecido, 255 = descoberto). Só a margem sul do lago (aldeia, floresta, Andes) é
- * conhecida num jogo novo; o resto é preto opaco no 3D (todos os materiais de `patchMaterial` e o
- * terreno escurecem pela textura `uFow`), no minimapa e no mapa grande. O que foi visto nunca
- * volta a ficar preto: a máscara é gravada no salvamento (RLE em base64).
+ * Neblina de guerra (campanha e jogo livre), no estilo dos RTS clássicos. Grade de 4 m sobre
+ * `MAP.bounds`, dois bytes por célula: R = explorado (permanente), G = visão atual das unidades,
+ * navios e edifícios do reino. Num jogo novo só um círculo em volta do Porto é conhecido; o resto é
+ * preto opaco no 3D (todos os materiais de `patchMaterial` e o terreno escurecem pela textura
+ * `uFow`), no minimapa e no mapa grande. O que já foi explorado nunca volta a ficar preto, mas fora
+ * da visão atual fica escurecido e dessaturado (e unidades estrangeiras somem). Só o canal R é
+ * gravado no salvamento (RLE em base64).
  *
  * Independente do streaming: a neblina só escurece; carregar/descarregar setores segue igual.
  */
@@ -20,6 +22,10 @@ export const FOW = {
   westZ: -250,
   /** largura (m) da transição suave nas bordas */
   soft: 10,
+  /** raio (m) conhecido em volta do Porto num jogo novo */
+  start: 58,
+  /** quanto a visão atual se apaga a cada marcação (0..255) depois que as unidades saem */
+  fade: 90,
   /** raio de visão (m) */
   sight: { worker: 22, soldier: 30, cavalry: 36, hero: 34, ship: 46, building: 28 },
   /** intervalo (s) entre as marcações */
@@ -40,6 +46,9 @@ export class FogOfWar {
   active = false;
   /** muda a cada alteração da máscara (minimapa refaz a camada) */
   version = 0;
+  /** muda só quando a área explorada cresce (enquadramento do mapa grande) */
+  exVersion = 0;
+  private exDirty = false;
   private t = 0;
   private dirty = false;
 
@@ -47,8 +56,8 @@ export class FogOfWar {
     const b = MAP.bounds;
     this.w = Math.round((b.x1 - b.x0) / FOW.cell);
     this.h = Math.round((b.z1 - b.z0) / FOW.cell);
-    this.data = new Uint8Array(this.w * this.h);
-    this.tex = new THREE.DataTexture(this.data, this.w, this.h, THREE.RedFormat, THREE.UnsignedByteType);
+    this.data = new Uint8Array(this.w * this.h * 2);
+    this.tex = new THREE.DataTexture(this.data, this.w, this.h, THREE.RGFormat, THREE.UnsignedByteType);
     this.tex.magFilter = THREE.LinearFilter;
     this.tex.minFilter = THREE.LinearFilter;
     this.tex.wrapS = this.tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -56,10 +65,10 @@ export class FogOfWar {
     this.tex.needsUpdate = true;
   }
 
-  /** liga a neblina; `fresh` = jogo novo (só a margem sul conhecida) */
+  /** liga a neblina; `fresh` = jogo novo (tudo desconhecido: quem chama revela o começo com `reveal`) */
   enable(fresh: boolean) {
     this.active = true;
-    if (fresh) this.initKnown();
+    if (fresh) this.data.fill(0);
     const b = MAP.bounds;
     globalUniforms.uFow.value = this.tex;
     globalUniforms.uFowB.value.set(b.x0, b.z0, 1 / (b.x1 - b.x0), 1 / (b.z1 - b.z0));
@@ -71,23 +80,7 @@ export class FogOfWar {
     globalUniforms.uFowOn.value = 0;
   }
 
-  private initKnown() {
-    const b = MAP.bounds, C = FOW.cell;
-    for (let j = 0; j < this.h; j++) {
-      const z = b.z0 + (j + 0.5) * C;
-      for (let i = 0; i < this.w; i++) {
-        const x = b.x0 + (i + 0.5) * C;
-        // borda ondulada (sem linha reta): duas senoides baixas
-        // a oeste da floresta (Andes, do nosso lado do lago) a região conhecida vai mais ao norte
-        const west = Math.min(1, Math.max(0, (FOW.westX - x) / 60));
-        const edge = FOW.knownZ + (FOW.westZ - FOW.knownZ) * west * west * (3 - 2 * west) + 9 * Math.sin(x * 0.021 + 1.3) + 5 * Math.sin(x * 0.057 + 0.4);
-        const k = Math.min(1, Math.max(0, (z - edge) / FOW.soft + 0.5));
-        this.data[j * this.w + i] = Math.round(k * 255);
-      }
-    }
-  }
-
-  /** descobre um círculo (borda suave); nunca escurece o que já foi visto */
+  /** descobre um círculo (borda suave) e o põe na visão atual; nunca escurece o que já foi explorado */
   reveal(x: number, z: number, r: number) {
     const b = MAP.bounds, C = FOW.cell, s = FOW.soft;
     const i0 = Math.max(0, Math.floor((x - r - b.x0) / C)), i1 = Math.min(this.w - 1, Math.ceil((x + r - b.x0) / C));
@@ -100,9 +93,14 @@ export class FogOfWar {
         const d = Math.hypot(cx, cz);
         if (d >= r) continue;
         const v = Math.round(Math.min(1, (r - d) / s) * 255);
-        const p = j * this.w + i;
+        const p = (j * this.w + i) * 2;
         if (v > this.data[p]) {
           this.data[p] = v;
+          this.exDirty = true;
+          ch = true;
+        }
+        if (v > this.data[p + 1]) {
+          this.data[p + 1] = v;
           ch = true;
         }
       }
@@ -116,7 +114,7 @@ export class FogOfWar {
     const b = MAP.bounds, C = FOW.cell;
     const i = Math.floor((x - b.x0) / C), j = Math.floor((z - b.z0) / C);
     if (i < 0 || j < 0 || i >= this.w || j >= this.h) return 0;
-    return this.data[j * this.w + i] / 255;
+    return this.data[(j * this.w + i) * 2] / 255;
   }
 
   update(dt: number, sources: () => FowSource[]) {
@@ -125,6 +123,13 @@ export class FogOfWar {
     if (this.t > 0) return;
     this.t = FOW.step;
     this.sight = sources();
+    // a visão atual se apaga aos poucos onde não há mais ninguém (o explorado fica)
+    const d = this.data, F = FOW.fade;
+    for (let p = 1; p < d.length; p += 2)
+      if (d[p]) {
+        d[p] = d[p] > F ? d[p] - F : 0;
+        this.dirty = true;
+      }
     for (const s of this.sight) this.reveal(s.x, s.z, s.r);
     if (this.dirty) this.touch();
   }
@@ -141,19 +146,23 @@ export class FogOfWar {
     this.dirty = false;
     this.tex.needsUpdate = true;
     this.version++;
+    if (this.exDirty) {
+      this.exDirty = false;
+      this.exVersion++;
+    }
   }
 
   /** fração descoberta do mapa (testes) */
   coverage() {
     let n = 0;
-    for (let p = 0; p < this.data.length; p++) if (this.data[p] >= 128) n++;
-    return n / this.data.length;
+    for (let p = 0; p < this.data.length; p += 2) if (this.data[p] >= 128) n++;
+    return n / (this.data.length / 2);
   }
 
   /** RLE (valor, repetições ≤ 255) em base64 */
   serialize(): string {
     const out: number[] = [];
-    const d = this.data;
+    const d = this.explored();
     for (let p = 0; p < d.length; ) {
       const v = d[p];
       let n = 1;
@@ -168,12 +177,24 @@ export class FogOfWar {
   }
   load(s: string) {
     const bin = atob(s);
+    const N = this.w * this.h, d = this.data;
+    d.fill(0);
     let p = 0;
-    for (let i = 0; i + 1 < bin.length && p < this.data.length; i += 2) {
+    for (let i = 0; i + 1 < bin.length && p < N; i += 2) {
       const v = bin.charCodeAt(i), n = bin.charCodeAt(i + 1);
-      this.data.fill(v, p, Math.min(this.data.length, p + n));
-      p += n;
+      for (const e = Math.min(N, p + n); p < e; p++) d[p * 2] = v;
     }
+    this.exDirty = true;
     this.touch();
+  }
+  /** canal explorado (1 byte por célula) */
+  explored() {
+    const N = this.w * this.h, o = new Uint8Array(N);
+    for (let p = 0; p < N; p++) o[p] = this.data[p * 2];
+    return o;
+  }
+  /** 0..255 da célula (i, j): explorado e visão atual */
+  cell(p: number) {
+    return { ex: this.data[p * 2], vis: this.data[p * 2 + 1] };
   }
 }

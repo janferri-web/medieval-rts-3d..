@@ -50,6 +50,7 @@ interface SaveData {
   wind?: ReturnType<NonNullable<Game['windPeople']>['serialize']>;
   /** papel da partida e aventura de Arven (ausente nos jogos antigos = Rei) */
   adventure?: ReturnType<Game['adventure']['serialize']>;
+  fog?: string;
 }
 
 /**
@@ -136,6 +137,8 @@ export class SaveSystem {
       campaign: g.campaign.serialize(),
       /** armazéns de carroças e carroças do jogo livre (na campanha, dentro de `campaign`) */
       logistics: g.campaign.active ? undefined : g.campaign.logistics.serialize(),
+      /** neblina de exploração do jogo livre (na campanha, dentro de `campaign`) */
+      fog: g.campaign.freeFog(),
       heroes: g.heroes.serialize(),
       forestWolves: g.forestWolves.serialize(),
       wind: g.windPeople?.serialize(),
@@ -259,6 +262,7 @@ export class SaveSystem {
     if (d.storm) g.storm.load(d.storm);
     if (d.campaign) g.campaign.load(d.campaign);
     else if (d.logistics) g.campaign.logistics.load(d.logistics);
+    if (!d.campaign) g.campaign.loadFreeFog(d.fog);
     if (d.heroes?.list.length) g.heroes.load(d.heroes);
     if (d.forestWolves) g.forestWolves.load(d.forestWolves);
     if (d.wind) g.windPeople?.load(d.wind);

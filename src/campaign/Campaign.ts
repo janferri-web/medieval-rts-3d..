@@ -106,10 +106,39 @@ export class Campaign {
     kc.spawnCampWorkers(Math.max(0, CAMPAIGN.workers - kc.workers().filter((w) => !w.staff).length));
     this.active = true;
     this.stage = 0;
-    this.fog.enable(true);
+    this.startFog();
     this.mountUi();
     this.applyRules();
     this.ensureDeposits();
+  }
+
+  /** neblina de um jogo novo: só um círculo em volta do Porto é conhecido */
+  private startFog() {
+    this.fog.enable(true);
+    const port = this.g.kc.buildings.buildings.find((b) => b.spec.id === 'port');
+    const c = port?.pos ?? this.g.kc.store.gate;
+    this.fog.reveal(c.x, c.z, FOW.start);
+    this.fog.update(1, () => this.sources());
+    this.veilForeign();
+  }
+  /** estrangeiros só aparecem sob a visão atual (o terreno explorado continua visível, escurecido) */
+  private veilForeign() {
+    this.g.units.veil = (u) => u.faction !== 'kingdom' && !this.fog.seesNow(u.pos.x, u.pos.z);
+  }
+  /** jogo livre novo pela tela inicial: a mesma neblina de exploração, sem o roteiro */
+  startFreeFog() {
+    if (this.active) return;
+    this.startFog();
+  }
+  /** salvamento do jogo livre (na campanha a neblina vai em `serialize`) */
+  freeFog() {
+    return !this.active && this.fog.active ? this.fog.serialize() : undefined;
+  }
+  loadFreeFog(s: string | undefined) {
+    if (!s || this.active) return;
+    this.fog.enable(false);
+    this.fog.load(s);
+    this.veilForeign();
   }
 
   /** regras fixas da campanha: frota sem canhões (cargueiro = barco de carga), flechas de fogo a bordo */
@@ -121,8 +150,7 @@ export class Campaign {
 
   private mountUi() {
     document.body.classList.add('campaign');
-    // inimigos e estrangeiros só aparecem sob a visão atual das tropas (o terreno descoberto continua visível)
-    this.g.units.veil = (u) => u.faction !== 'kingdom' && !this.fog.seesNow(u.pos.x, u.pos.z);
+    this.veilForeign();
     this.tracker ??= new Tracker();
     this.tracker.el.classList.add('ctrack');
     if (!this.journalBtn) {
@@ -392,13 +420,14 @@ export class Campaign {
   update(dt: number) {
     // carroças e armazéns valem no reino inteiro (também no jogo livre)
     this.logistics.update(dt);
+    // neblina de exploração: campanha e jogo livre iniciado pela tela inicial
+    this.fog.update(dt, () => this.sources());
     if (!this.active) return;
     this.fleet.update(dt);
     this.frontier.update(dt);
     this.refuge.update(dt);
     this.siege.update(dt);
     this.capital.update(dt, this.stage >= 6);
-    this.fog.update(dt, () => this.sources());
     this.checkT -= dt;
     if (this.checkT <= 0) {
       this.checkT = 1;

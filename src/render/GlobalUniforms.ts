@@ -24,7 +24,7 @@ export const globalUniforms = {
   uFowOn: { value: 0 },
 };
 
-/** neblina negra: escurece o fragmento pelo que ainda não foi descoberto (usa vWorldPosCS) */
+/** neblina de guerra: preto no inexplorado, escurecido fora da visão atual (usa vWorldPosCS) */
 export const FOW_GLSL = /* glsl */ `
 uniform sampler2D uFow;
 uniform vec4 uFowB;
@@ -32,8 +32,12 @@ uniform float uFowOn;
 `;
 export const FOW_APPLY = /* glsl */ `
 if (uFowOn > 0.5) {
-  float fowK = texture2D(uFow, (vWorldPosCS.xz - uFowB.xy) * uFowB.zw).r;
-  gl_FragColor.rgb *= smoothstep(0.05, 0.95, fowK);
+  // R = explorado (preto onde nunca se viu), G = visão atual (fora dela: escurecido e dessaturado)
+  vec2 fowS = texture2D(uFow, (vWorldPosCS.xz - uFowB.xy) * uFowB.zw).rg;
+  float fowVis = smoothstep(0.05, 0.95, fowS.g);
+  float fowL = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 fowDim = mix(vec3(fowL), gl_FragColor.rgb, 0.4) * 0.52;
+  gl_FragColor.rgb = mix(fowDim, gl_FragColor.rgb, fowVis) * smoothstep(0.05, 0.95, fowS.r);
 }
 `;
 /** liga a neblina negra a um shader já patcheado (com vWorldPosCS no fragmento) */

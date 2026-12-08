@@ -45,6 +45,7 @@ export class Minimap {
   fog: FogOfWar | null = null;
   private fogCv: HTMLCanvasElement | null = null;
   private fogVer = -1;
+  private fogAt = 0;
   private baseDim = true;
 
   constructor(private world: WorldMap) {
@@ -154,14 +155,20 @@ export class Minimap {
       this.baseDim = false;
       this.base = this.renderBase(false);
     }
-    if (!this.fogCv || this.fogVer !== f.version) {
+    const now = performance.now();
+    if (!this.fogCv || (this.fogVer !== f.version && now - this.fogAt > 600)) {
       this.fogVer = f.version;
+      this.fogAt = now;
       const cv = (this.fogCv ??= document.createElement('canvas'));
       cv.width = f.w;
       cv.height = f.h;
       const ctx = cv.getContext('2d')!;
       const img = ctx.createImageData(f.w, f.h);
-      for (let p = 0; p < f.data.length; p++) img.data[p * 4 + 3] = 255 - f.data[p];
+      // preto no inexplorado; véu escuro no explorado fora da visão atual
+      for (let p = 0, N = f.w * f.h; p < N; p++) {
+        const ex = f.data[p * 2], vis = f.data[p * 2 + 1];
+        img.data[p * 4 + 3] = 255 - ex + Math.round(ex * (255 - vis) * 0.42 / 255);
+      }
       ctx.putImageData(img, 0, 0);
     }
     return this.fogCv;
@@ -172,12 +179,12 @@ export class Minimap {
   private frame() {
     const f = this.fog, M = MAP.bounds;
     if (!f?.active) return M;
-    if (!this.fbox || this.fboxVer !== f.version) {
-      this.fboxVer = f.version;
+    if (!this.fbox || this.fboxVer !== f.exVersion) {
+      this.fboxVer = f.exVersion;
       let i0 = f.w, i1 = -1, j0 = f.h, j1 = -1;
       for (let j = 0; j < f.h; j++)
         for (let i = 0; i < f.w; i++)
-          if (f.data[j * f.w + i] >= 128) {
+          if (f.data[(j * f.w + i) * 2] >= 128) {
             if (i < i0) i0 = i;
             if (i > i1) i1 = i;
             if (j < j0) j0 = j;
