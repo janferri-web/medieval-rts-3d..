@@ -12,10 +12,8 @@ import type { Bounds } from '../world/Grid';
  */
 export function createTerrainMaterial(
   tex: GameTextures,
-  splat: THREE.DataTexture,
-  splatB: THREE.DataTexture,
-  splatC: THREE.DataTexture,
-  splatD: THREE.DataTexture,
+  /** splats A–D como camadas 0–3 de uma única texture array (cabe no limite de 16 amostradores dos celulares) */
+  splats: THREE.DataArrayTexture,
   field: THREE.DataTexture,
   canopy: THREE.DataTexture,
   b: Bounds,
@@ -27,12 +25,9 @@ export function createTerrainMaterial(
     uNormalArr: { value: tex.terrainNormal },
     uAlbedoArr2: { value: tex.terrainAlbedo2 },
     uNormalArr2: { value: tex.terrainNormal2 },
-    uSplat: { value: splat },
-    uSplatB: { value: splatB },
-    uSplatC: { value: splatC },
+    uSplats: { value: splats },
     uAlbedoArr3: { value: tex.terrainAlbedo3 },
     uNormalArr3: { value: tex.terrainNormal3 },
-    uSplatD: { value: splatD },
     /** raio (m) até onde a vegetação 3D está carregada; além dele as matas viram cor de copa no terreno */
     uStreamR: globalUniforms.uStreamR,
     uField: { value: field },
@@ -76,12 +71,9 @@ uniform sampler2DArray uAlbedoArr;
 uniform sampler2DArray uNormalArr;
 uniform sampler2DArray uAlbedoArr2;
 uniform sampler2DArray uNormalArr2;
-uniform sampler2D uSplat;
-uniform sampler2D uSplatB;
-uniform sampler2D uSplatC;
+uniform sampler2DArray uSplats;
 uniform sampler2DArray uAlbedoArr3;
 uniform sampler2DArray uNormalArr3;
-uniform sampler2D uSplatD;
 uniform float uStreamR;
 uniform sampler2D uField;
 uniform sampler2D uCanopy;
@@ -142,10 +134,10 @@ void sampleLayer(int i, vec2 uv, vec2 dx, vec2 dy, float detail, out vec4 alb, o
   vec2 suv = (wp.xz - uOrigin + 0.5) / (uExtent + 1.0);
   vec4 macro = texture2D(uNoise, wp.xz / 190.0);
   vec4 macro2 = texture2D(uNoise, wp.xz / 37.0 + 0.5);
-  vec4 sp = texture2D(uSplat, suv);
-  vec4 spB = texture2D(uSplatB, suv);
-  vec4 spC = texture2D(uSplatC, suv);
-  vec4 spD = texture2D(uSplatD, suv);
+  vec4 sp = texture(uSplats, vec3(suv, 0.0));
+  vec4 spB = texture(uSplats, vec3(suv, 1.0));
+  vec4 spC = texture(uSplats, vec3(suv, 2.0));
+  vec4 spD = texture(uSplats, vec3(suv, 3.0));
   vec4 fld = texture2D(uField, suv);
   // quebra as bordas bilineares do splat com ruído
   float jitter = (macro2.a - 0.5) * 0.18 + (texture2D(uNoise, wp.xz / 9.0).g - 0.5) * 0.14;

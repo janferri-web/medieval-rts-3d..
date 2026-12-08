@@ -101,8 +101,20 @@ export class TerrainSystem {
     this.fieldTex.generateMipmaps = false;
     this.fieldTex.needsUpdate = true;
     this.canopyData = new Uint8Array(SX * SZ * 4);
+    // os quatro splats (estáticos) numa só texture array: o sombreador do terreno precisa caber
+    // nos 16 amostradores por fragmento dos celulares (senão não compila e o chão fica branco)
+    const layer = SX * SZ * 4;
+    const sData = new Uint8Array(layer * 4);
+    [world.splat, world.splatB, world.splatC, world.splatD].forEach((d, i) => sData.set(d, i * layer));
+    const splats = new THREE.DataArrayTexture(sData, SX, SZ, 4);
+    splats.format = THREE.RGBAFormat;
+    splats.type = THREE.UnsignedByteType;
+    splats.magFilter = splats.minFilter = THREE.LinearFilter;
+    splats.wrapS = splats.wrapT = THREE.ClampToEdgeWrapping;
+    splats.generateMipmaps = false;
+    splats.needsUpdate = true;
     this.canopyTex = mkTex(this.canopyData);
-    this.material = createTerrainMaterial(tex, mkTex(world.splat), mkTex(world.splatB), mkTex(world.splatC), mkTex(world.splatD), this.fieldTex, this.canopyTex, b, q);
+    this.material = createTerrainMaterial(tex, splats, this.fieldTex, this.canopyTex, b, q);
 
     for (let z0 = b.z0; z0 < b.z1 - 1e-3; z0 += CHUNK)
       for (let x0 = b.x0; x0 < b.x1 - 1e-3; x0 += CHUNK) {
