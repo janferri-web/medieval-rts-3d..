@@ -1139,7 +1139,9 @@ export class KingdomController {
     const key = 'c:' + c;
     if (this.thumbs.has(key)) return this.thumbs.get(key);
     const g = new THREE.Group();
-    const mat = (this.g.farm as unknown as { mat: THREE.Material }).mat;
+    // material simples (o do campo esmaece com a distância e o streaming — a miniatura sairia vazia)
+    const src = (this.g.farm as unknown as { mat: THREE.MeshStandardMaterial }).mat;
+    const mat = new THREE.MeshStandardMaterial({ map: src.map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 });
     const geo = cropGeometry(c, 4, 7);
     for (let i = 0; i < 9; i++) {
       const m = new THREE.Mesh(geo, mat);
@@ -1332,7 +1334,7 @@ export class KingdomController {
       const fb = `<i class="boost" style="left:${Math.round(f.baseFertility * 100)}%;width:${Math.round((f.fertility - Math.min(1, f.baseFertility)) * 100)}%"></i>`;
       body.appendChild(el('div', 'mpgrid',
         chip(icon('fertile'), `${Math.round(f.fertility * 100)}%`, f.fertBoost > 0.004 ? `fertilidade · +${Math.round(f.fertBoost * 100)} adubo` : 'fertilidade', Math.min(1, f.baseFertility), fb) +
-        chip(icon(f.crop.id), `${prod.toFixed(0)}/h`, `produção · máx ${prodMax.toFixed(0)}`, prodMax ? prod / prodMax : 0) +
+        chip(icon(f.crop.id), `${prod.toFixed(0)}/h`, `máx ${prodMax.toFixed(0)}/h`, prodMax ? prod / prodMax : 0) +
         chip(icon('expand'), `${fmt(f.area)} m²`, 'área cultivada') +
         chip(icon('food'), fmt(f.harvestedFood), 'colhido'),
       ));
@@ -1408,7 +1410,7 @@ export class KingdomController {
         chip(icon('health'), `${Math.round(h.health * 100)}%`, 'saúde', h.health) +
         chip(icon('wool'), `${r.wool.toFixed(1)}/h`, 'lã'),
       ));
-      body.appendChild(el('div', 'mpgrid c3', chip(icon('milk'), `${r.milk.toFixed(1)}`, 'leite/h') + chip(icon('manure'), `${r.manure.toFixed(1)}`, 'esterco/h') + chip(icon('scroll'), `${h.dung.reduce((a, p) => a + p.amount, 0).toFixed(0)}`, 'no pasto')));
+      body.appendChild(el('div', 'mpgrid c3', chip(icon('milk'), `${r.milk.toFixed(1)}`, 'leite/h') + chip(icon('manure'), `${r.manure.toFixed(1)}`, 'adubo/h') + chip(icon('scroll'), `${h.dung.reduce((a, p) => a + p.amount, 0).toFixed(0)}`, 'adubo solto')));
       body.appendChild(stepper(icon('worker'), shep.length, h.maxShepherds, () => {
         const w = shep.find((x) => !(x.role as ShepherdRole).carried) ?? shep[0];
         if (w) {

@@ -696,34 +696,38 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
   const O = new THREE.Matrix4();
   switch (id) {
     case 'house': {
-      // casa senhorial: pódio de cantaria, térreo alto de pedra com pilastras, cinta de cornija,
-      // sobrado enxaimel projetado, telhado íngreme de telha com lucarnas e remates, brasão sobre a porta
-      const W = 5.6, D = 4.6, P = 0.5, g0 = 3.1, j = 0.32, u = 2.6, rh = 3.9;
+      // casa senhorial de pedra: pódio de cantaria, térreo de pedra, sobrado rebocado com cunhais e
+      // pilastras, cornijas em ressalto, empenas de pedra, telhado de ardósia com lucarnas e remates,
+      // brasão do reino ao centro da fachada
+      const W = 5.6, D = 4.6, P = 0.5, g0 = 3.0, u = 2.9, rh = 4.1;
+      const top = g0 + 0.36 + u;
       plinth(k, O, W, D, P);
       stoneStorey(k, O, W, D, 0, g0);
-      for (const x of [-W / 2 + 0.28, -0.1, W / 2 - 0.28]) pilaster(k, O, x, D / 2, P, g0 - P - 0.1, 0, 0.42);
-      cornice(k, O, W, D, g0 - 0.1, 0.2);
-      corbels(k, O, W, D, g0 + 0.2, j);
-      timberStorey(k, O, W + 0.2, D + j * 2, g0 + 0.2, u, 1);
-      gable(k, O, W + 0.2, D + j * 2, g0 + 0.2 + u, rh, 'tile', 'plaster', 0.5);
-      finials(k, O, [-(W + 0.2) / 2 - 0.5, (W + 0.2) / 2 + 0.5], g0 + 0.2 + u + rh + 0.12);
-      for (const x of [-1.3, 1.25]) dormer(k, O, x, g0 + 0.2 + u, D + j * 2, rh, 1, 'tile');
-      chimney(k, O, 2.0, -0.9, g0 + u - 0.2, g0 + u + rh + 1.3);
-      doorF(k, O, 1.05, D / 2 + 0.02, 0, { w: 1.1, h: 2.2, y: P, stone: true, arch: true });
-      steps(k, O, 1.05, D / 2 + 0.3, 1.5, P);
-      crest(k, O, 1.05, g0 + 0.2 + u * 0.55, D / 2 + j + 0.12, 0, kingdom, 0.62);
-      windowF(k, O, -1.35, P + 1.25, D / 2 + 0.02, 0, { stone: true, arch: true, w: 0.7, h: 1.0 });
-      for (const x of [-1.6, 1.4]) windowF(k, O, x, g0 + 0.2 + 1.25, D / 2 + j + 0.06, 0, { flowers: x < 0, w: 0.75, h: 1.0 });
-      for (const x of [-1.2, 1.2]) windowF(k, O, x, g0 + 0.2 + 1.25, -(D / 2 + j + 0.06), Math.PI, { w: 0.7, h: 0.9 });
-      windowF(k, O, W / 2 + 0.02, P + 1.2, -0.6, Math.PI / 2, { stone: true, arch: true, w: 0.6, h: 0.85 });
+      cornice(k, O, W, D, g0, 0.18);
+      k.add('plaster', box(W, u, D, T.plaster), at(O, 0, g0 + 0.36 + u / 2, 0));
+      quoins(k, O, W, D, g0 + 0.36, u);
+      for (const x of [-0.65, 0.65]) pilaster(k, O, x, D / 2, g0 + 0.36, u, 0, 0.34);
+      cornice(k, O, W, D, top, 0.26);
+      gable(k, O, W + 0.3, D + 0.5, top + 0.36, rh, 'roof', 'stone', 0.4);
+      finials(k, O, [-(W + 0.3) / 2 - 0.4, (W + 0.3) / 2 + 0.4], top + 0.36 + rh + 0.12);
+      for (const x of [-1.35, 1.35]) dormer(k, O, x, top + 0.36, D + 0.5, rh, 1, 'roof');
+      chimney(k, O, 2.0, -0.9, top - 0.4, top + rh + 1.4);
+      doorF(k, O, 1.15, D / 2 + 0.02, 0, { w: 1.1, h: 2.2, y: P, stone: true, arch: true });
+      steps(k, O, 1.15, D / 2 + 0.3, 1.5, P);
+      windowF(k, O, -1.25, P + 1.3, D / 2 + 0.02, 0, { stone: true, arch: true, w: 0.75, h: 1.05 });
+      crest(k, O, 0, g0 + 0.36 + u * 0.55, D / 2 + 0.1, 0, kingdom, 0.6);
+      for (const x of [-1.75, 1.75]) windowF(k, O, x, g0 + 0.36 + 1.35, D / 2 + 0.02, 0, { stone: true, arch: true, flowers: true, w: 0.72, h: 1.15 });
+      for (const x of [-1.2, 1.2]) windowF(k, O, x, g0 + 0.36 + 1.35, -(D / 2 + 0.02), Math.PI, { stone: true, w: 0.7, h: 1.0 });
+      windowF(k, O, W / 2 + 0.02, P + 1.25, -0.6, Math.PI / 2, { stone: true, arch: true, w: 0.6, h: 0.85 });
+      windowF(k, O, W / 2 + 0.02, g0 + 0.36 + 1.35, 0, Math.PI / 2, { stone: true, w: 0.65, h: 1.0 });
       // telheiro lateral com lenha, barril e cerca de horta
-      k.add('tile', gableRoof(1.4, 3.0, 0.5, 0.15, T.roof), M(-W / 2 - 0.85, 2.1, 0, Math.PI / 2));
+      k.add('roof', gableRoof(1.4, 3.0, 0.5, 0.15, T.roof), M(-W / 2 - 0.85, 2.1, 0, Math.PI / 2));
       for (const z of [-1.3, 1.3]) k.box('timber', 0.12, 2.1, 0.12, -W / 2 - 1.45, 1.05, z);
       woodpile(k, -W / 2 - 0.9, 0, Math.PI / 2, 10);
       k.barrel(W / 2 + 0.6, D / 2 + 0.5, 0, 0.9);
       k.fence([[-3.9, 3.3], [-3.9, 4.6], [-1.2, 4.6]], 0.75);
       k.blocks.push([0, 0, 3.6, 2.9]);
-      k.points.door = new THREE.Vector3(1.05, 0, 3.6);
+      k.points.door = new THREE.Vector3(1.15, 0, 3.6);
       break;
     }
     case 'barracks': {
