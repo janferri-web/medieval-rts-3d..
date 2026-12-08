@@ -83,6 +83,7 @@ export class Unit implements Target {
   action: string | null = null;
   private onArrive: (() => void) | null = null;
   private blockT = 0;
+  private prevD = Infinity;
   /** a bordo: direção forçada do olhar (mirar um alvo) */
   faceOverride: number | null = null;
   private turnCb: (() => void) | null = null;
@@ -221,7 +222,10 @@ export class Unit implements Target {
       const last = this.pathIdx === this.path.length - 1;
       // chegada bloqueada (alguém parado na vaga final, empurrão da separação): a menos de 1 m e quase
       // parado por mais de 1,2 s conta como chegada — ninguém fica preso para sempre diante do destino
-      this.blockT = last && d < 1 && this.speed < 0.15 ? this.blockT + dt : 0;
+      // (progresso real: a distância quase não cai, por mais que a unidade empurre)
+      const stalled = last && d < 1 && this.prevD - d < 0.2 * dt;
+      this.prevD = d;
+      this.blockT = stalled ? this.blockT + dt : 0;
       if (d < (last ? 0.12 : 0.6) || this.blockT > 1.2) {
         this.blockT = 0;
         this.pathIdx++;

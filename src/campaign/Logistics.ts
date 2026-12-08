@@ -44,6 +44,8 @@ export class FrontierStore implements Store {
   readonly gate: THREE.Vector3;
   readonly yardCenter: THREE.Vector3;
   readonly waitSpot: THREE.Vector3;
+  /** onde o carregador pega os lotes */
+  readonly pick: DropPoint;
   readonly ctx: WorkContext;
   private readonly drop: DropPoint;
   private piles: THREE.Object3D[] = [];
@@ -62,6 +64,10 @@ export class FrontierStore implements Store {
     // espera do carregador: 3,5 m ao lado do ponto de entrega, numa célula livre
     const side = b.toWorld(-3.5, 0, 0).sub(b.pos);
     this.waitSpot = free(stand.clone().add(side), 4);
+    // o carregador pega do outro lado da pilha (nunca disputa a vaga de quem entrega)
+    const away = pile.clone().sub(stand).setY(0);
+    const ps = free(pile.clone().addScaledVector(away.lengthSq() > 0.01 ? away.normalize() : side.clone().normalize(), 1.3), 3);
+    this.pick = ps.distanceTo(stand) > 1.2 ? { stand: ps, facing: Math.atan2(pile.x - ps.x, pile.z - ps.z), pile } : { stand: this.waitSpot, facing: Math.atan2(pile.x - this.waitSpot.x, pile.z - this.waitSpot.z), pile };
     // pilhas: três de cada lado do pátio coberto, sobre o piso do armazém
     const kit = (b.constructor as typeof Building).rpKit!;
     const slots: [number, number][] = [[3.9, 0.6], [-3.9, 0.6], [3.9, -1.0], [-3.9, -1.0], [3.9, -2.6], [-3.9, -2.6]];
@@ -590,7 +596,7 @@ class LoaderRole {
     this.busy = true;
     this.label = 'Carregador — enchendo a carroça';
     cart.pending++;
-    const dp = this.store.dropFor();
+    const dp = this.store.pick;
     const w = this.w;
     const fail = () => {
       cart.pending = Math.max(0, cart.pending - 1);
