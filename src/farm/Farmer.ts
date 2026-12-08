@@ -73,6 +73,8 @@ export class FarmerBehavior {
   private ground: THREE.Mesh[] = [];
   private pullCount = 0;
   private sowRow: Row | null = null;
+  /** fileiras cobertas pela passada atual do lanço */
+  private sowRows: Row[] = [];
   /** tarefa atual (os eventos dos clipes dependem dela) */
   private task: 'till' | 'tillSpot' | 'plant' | 'sow' | 'tend' | 'harvest' | 'freshPlant' | null = null;
   private spot: Plant | null = null;
@@ -289,11 +291,21 @@ export class FarmerBehavior {
     this.tool(null);
     this.ensureSeedBag();
     this.sowRow = r;
+    // o lanço cobre uma faixa: as duas fileiras seguintes (se ninguém as pegou) são semeadas na mesma passada
+    const f = this.field, i = f.rows.indexOf(r);
+    this.sowRows = [r];
+    for (const n of [i + 1, i + 2]) {
+      const q = f.rows[n];
+      if (!q || (q.claimed !== null && q.claimed !== this.u.id) || !q.plants.some((p) => p.plantedAt < 0)) break;
+      q.claimed = this.u.id;
+      this.sowRows.push(q);
+    }
     const a = r.plants[0], b = r.plants[r.plants.length - 1];
     const go = () =>
       this.walk(b.x, b.z, () => {
-        for (const p of r.plants) if (p.plantedAt < 0) p.plantedAt = this.sys.now;
+        for (const q of this.sowRows) for (const p of q.plants) if (p.plantedAt < 0) p.plantedAt = this.sys.now;
         this.sowRow = null;
+        this.sowRows = [];
         this.next();
       }, 'sow', 0.45);
     if (Math.hypot(this.u.pos.x - a.x, this.u.pos.z - a.z) > 1.2) this.walk(a.x, a.z, go);
@@ -476,6 +488,11 @@ export class FarmerBehavior {
             this.row.tilled = true;
             this.row.claimed = null;
             this.rowIdx = 0;
+            // a faixa da enxada (~2 m) já revolveu a fileira vizinha quando elas são estreitas
+            if (f.crop.rowSpacing <= 0.7) {
+              const i = f.rows.indexOf(this.row), q = f.rows[i + 1];
+              if (q && !q.tilled && q.claimed === null) q.tilled = true;
+            }
           }
           this.u.action = null;
           this.next();
@@ -550,7 +567,7 @@ export class FarmerBehavior {
       // sementes caem à frente e à direita; as plantas ali passam a existir (mudas)
       const fwd = new THREE.Vector2(Math.sin(this.u.yaw), Math.cos(this.u.yaw));
       const hit = new THREE.Vector2(this.u.pos.x + fwd.x * 1.0 - fwd.y * 0.4, this.u.pos.z + fwd.y * 1.0 + fwd.x * 0.4);
-      for (const p of this.sowRow.plants) if (p.plantedAt < 0 && Math.hypot(p.x - hit.x, p.z - hit.y) < 1.7) p.plantedAt = this.sys.now;
+      for (const q of this.sowRows) for (const p of q.plants) if (p.plantedAt < 0 && Math.hypot(p.x - hit.x, p.z - hit.y) < 1.7) p.plantedAt = this.sys.now;
       this.fx.burst('dust', new THREE.Vector3(hit.x, this.u.pos.y + 0.9, hit.y), new THREE.Vector3(-fwd.y, -0.4, fwd.x), 4, 1.4, 0.35);
       return;
     }
