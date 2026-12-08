@@ -1285,7 +1285,7 @@ export class Logistics {
         const st = this.stores.find((s) => s.b === b);
         if (!st) return void body.appendChild(el('div', 'mpnote', 'Aguardando a conclusão da obra.'));
         const rows = CARGO.filter((r) => st.stock[r] >= 1).map((r) => chip(resIcon(r), `${Math.floor(st.stock[r])}`, RES_NAMES[r])).join('');
-        body.appendChild(el('div', 'mpchips', rows || `<div class="mpnote">vazio</div>`));
+        body.appendChild(el('div', 'mpchips', rows || `<div class="mpnote">Estoque vazio — aguardando lenhadores e mineiros</div>`));
         const carts = this.carts.filter((c) => c.home === st);
         body.appendChild(el('div', 'mpchips', chip(icon('cart'), `${carts.length}/${L.maxCarts}`, 'carroças') + chip(icon('horse'), `${L.lot * L.cartLots}`, 'carga por viagem') + chip(icon('check'), `${Math.floor(this.delivered)}`, 'entregue pelas carroças')));
         for (const c of carts) body.appendChild(el('div', 'mpnote', `${icon('cart')}<b>${c.driver?.name ?? 'sem condutor'}</b> — ${CART_LABEL[c.state]} · ${Math.round(c.total)} un.`));
