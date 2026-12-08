@@ -456,7 +456,10 @@ export class Cart {
           this.load[res] -= n;
           this.unloadHand = { r: res, n };
           w.avatar.equip('carry', 'basket', 'basket');
-          const go = w.moveTo(drop.stand.x, drop.stand.z, () => w.faceTo(drop.facing, () => w.playAction('deposit', () => (this.unloading = false))), { clip: 'carryBasket', speed: BALANCE.carrySpeed });
+          const go = w.moveTo(drop.stand.x, drop.stand.z, () => w.faceTo(drop.facing, () => w.playAction('deposit', () => {
+            w.action = null;
+            this.unloading = false;
+          })), { clip: 'carryBasket', speed: BALANCE.carrySpeed });
           if (!go) {
             // sem caminho até o destino: a carga volta à carroça
             this.load[res] += n;
