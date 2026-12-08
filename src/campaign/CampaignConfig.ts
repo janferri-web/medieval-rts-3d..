@@ -7,8 +7,8 @@ export const CAMPAIGN = {
   start: { wood: 500, clay: 500, iron: 500, gold: 500, potato: 500, quinoa: 500, barley: 500, fava: 500, coins: 500 } as Record<string, number>,
   /** trabalhadores no início (o jogo livre começa com 8) */
   workers: 20,
-  /** o acampamento do Porto abriga todos os moradores iniciais (sem superlotação antes das casas) */
-  campCapacity: 20,
+  /** o acampamento do Porto abriga todos os moradores iniciais e o estivador (sem superlotação antes das casas) */
+  campCapacity: 21,
   /** etapa 0 · Fundação: construções básicas (IDs reais). O Porto inicial já conta como concluído. */
   foundation: [
     { id: 'port', n: 1, label: 'Porto (inicial)' },
