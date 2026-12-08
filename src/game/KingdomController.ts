@@ -188,14 +188,7 @@ export class KingdomController {
     for (const r of RESOURCE_TYPES) this.economy.stock[r] = S[r as keyof typeof S] ?? 0;
     this.economy.coins = S.coins;
     // oito trabalhadores no acampamento do Porto + o estivador fixo
-    const camp = port.gate;
-    const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const p = g.nav.nearestFree(camp.x + Math.cos(a) * 3.5, camp.z + Math.sin(a) * 3.5, 6) ?? new THREE.Vector2(camp.x, camp.z);
-      const w = g.units.spawnWorker(variants[i % 4], p.x, p.y, null, this.nextName());
-      this.prepWorker(w);
-    }
+    this.spawnCampWorkers(8);
     const sd = port.drop.food.stand;
     const st = g.units.spawnWorker('worker_m_b', sd.x, sd.z, null, 'Estivador Brás');
     this.prepWorker(st);
@@ -369,6 +362,18 @@ export class KingdomController {
     // a Aeralita nunca é infinita: o arco exige extraí-la da mina
     for (const r of RESOURCE_TYPES) if (r !== 'aeralite' && this.economy.stock[r] < 50000) this.economy.stock[r] = 99999;
     if (this.economy.coins < 50000) this.economy.coins = 99999;
+  }
+
+  /** moradores iniciais em volta do acampamento do Porto (a campanha acrescenta os seus) */
+  spawnCampWorkers(n: number) {
+    const g = this.g, camp = this.buildings.port.gate;
+    const variants = ['worker_m_a', 'worker_f_a', 'worker_m_b', 'worker_f_b'] as const;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, r = 3.5 + (i % 3) * 1.6;
+      const p = g.nav.nearestFree(camp.x + Math.cos(a) * r, camp.z + Math.sin(a) * r, 6) ?? new THREE.Vector2(camp.x, camp.z);
+      const w = g.units.spawnWorker(variants[i % 4], p.x, p.y, null, this.nextName());
+      this.prepWorker(w);
+    }
   }
 
   nextName() {

@@ -3,8 +3,12 @@ import type { SoldierKind } from '../units/Soldier';
 
 /** Campanha "A Coroa da Serra" — todo o balanceamento e os textos fixos da campanha. */
 export const CAMPAIGN = {
-  /** estoque inicial (sem enxofre nem cerco): o bastante para sair do chão */
-  start: { wood: 560, clay: 380, iron: 110, gold: 40, potato: 320, quinoa: 30, barley: 30, fava: 30, coins: 260 } as Record<string, number>,
+  /** estoque inicial (sem enxofre nem cerco), a pedido do usuário: 500 de cada recurso e 500 moedas */
+  start: { wood: 500, clay: 500, iron: 500, gold: 500, potato: 500, quinoa: 500, barley: 500, fava: 500, coins: 500 } as Record<string, number>,
+  /** trabalhadores no início (o jogo livre começa com 8) */
+  workers: 20,
+  /** o acampamento do Porto abriga todos os moradores iniciais (sem superlotação antes das casas) */
+  campCapacity: 20,
   /** etapa 0 · Fundação: construções básicas (IDs reais). O Porto inicial já conta como concluído. */
   foundation: [
     { id: 'port', n: 1, label: 'Porto (inicial)' },

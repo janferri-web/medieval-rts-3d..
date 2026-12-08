@@ -69,8 +69,10 @@ export class BuildingSystem {
     return this.doneOf('hall');
   }
   /** capacidade de moradia */
+  /** abrigo do acampamento inicial (a campanha aumenta) */
+  campCap = BALANCE.kingdom.camp;
   capacity() {
-    let c = BALANCE.kingdom.camp;
+    let c = this.campCap;
     for (const b of this.buildings) if (b.done) c += b.spec.id === 'house' ? BALANCE.kingdom.houseCapacity : b.spec.id === 'hall' ? BALANCE.kingdom.hallCapacity : 0;
     return c;
   }

@@ -101,6 +101,9 @@ export class Campaign {
       if (k === 'coins') e.coins = v;
       else (e.stock as Record<string, number>)[k] = v;
     }
+    // moradores iniciais da campanha (o Porto já trouxe os 8 do jogo livre)
+    const kc = this.g.kc;
+    kc.spawnCampWorkers(Math.max(0, CAMPAIGN.workers - kc.workers().filter((w) => !w.staff).length));
     this.active = true;
     this.stage = 0;
     this.fog.enable(true);
@@ -112,6 +115,7 @@ export class Campaign {
   /** regras fixas da campanha: frota sem canhões (cargueiro = barco de carga), flechas de fogo a bordo */
   private applyRules() {
     this.g.kc.trader.useClass('rp_cargo', 'Santa Clara');
+    this.g.kc.buildings.campCap = CAMPAIGN.campCapacity;
     Soldier.fireAboard = true;
   }
 
