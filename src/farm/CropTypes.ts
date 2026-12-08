@@ -29,12 +29,12 @@ export interface CropSpec {
 }
 
 export const CROPS: Record<CropId, CropSpec> = {
-  potato: { id: 'potato', name: 'Batata', rowSpacing: 0.8, plantSpacing: 0.4, growTime: 260, yieldPerPlant: 0.5, sowing: 'plant', harvest: 'dig', container: 'basket', needsWaterWithin: 0, color: '#6f8a3e' },
-  quinoa: { id: 'quinoa', name: 'Quinoa', rowSpacing: 0.65, plantSpacing: 0.42, growTime: 300, yieldPerPlant: 0.4, sowing: 'broadcast', harvest: 'cutPanicle', container: 'sack', needsWaterWithin: 0, color: '#b0533a' },
-  barley: { id: 'barley', name: 'Cevada', rowSpacing: 0.5, plantSpacing: 0.36, growTime: 240, yieldPerPlant: 0.35, sowing: 'broadcast', harvest: 'reap', container: 'sheaf', needsWaterWithin: 0, color: '#c9a95e' },
-  millet: { id: 'millet', name: 'Painço', rowSpacing: 0.75, plantSpacing: 0.45, growTime: 270, yieldPerPlant: 0.4, sowing: 'broadcast', harvest: 'cutPanicle', container: 'sack', needsWaterWithin: 0, color: '#a8956a' },
-  sorghum: { id: 'sorghum', name: 'Sorgo', rowSpacing: 0.85, plantSpacing: 0.5, growTime: 300, yieldPerPlant: 0.5, sowing: 'plant', harvest: 'cutPanicle', container: 'sack', needsWaterWithin: 0, color: '#9a4a2c' },
-  fava: { id: 'fava', name: 'Fava', rowSpacing: 0.7, plantSpacing: 0.34, growTime: 280, yieldPerPlant: 0.45, sowing: 'plant', harvest: 'pick', container: 'basket', needsWaterWithin: 90, color: '#62825c' },
+  potato: { id: 'potato', name: 'Batata', rowSpacing: 0.8, plantSpacing: 0.4, growTime: 260, yieldPerPlant: 0.8, sowing: 'plant', harvest: 'dig', container: 'basket', needsWaterWithin: 0, color: '#6f8a3e' },
+  quinoa: { id: 'quinoa', name: 'Quinoa', rowSpacing: 0.65, plantSpacing: 0.42, growTime: 300, yieldPerPlant: 0.64, sowing: 'broadcast', harvest: 'cutPanicle', container: 'sack', needsWaterWithin: 0, color: '#b0533a' },
+  barley: { id: 'barley', name: 'Cevada', rowSpacing: 0.5, plantSpacing: 0.36, growTime: 240, yieldPerPlant: 0.56, sowing: 'broadcast', harvest: 'reap', container: 'sheaf', needsWaterWithin: 0, color: '#c9a95e' },
+  millet: { id: 'millet', name: 'Painço', rowSpacing: 0.75, plantSpacing: 0.45, growTime: 270, yieldPerPlant: 0.64, sowing: 'broadcast', harvest: 'cutPanicle', container: 'sack', needsWaterWithin: 0, color: '#a8956a' },
+  sorghum: { id: 'sorghum', name: 'Sorgo', rowSpacing: 0.85, plantSpacing: 0.5, growTime: 300, yieldPerPlant: 0.8, sowing: 'plant', harvest: 'cutPanicle', container: 'sack', needsWaterWithin: 0, color: '#9a4a2c' },
+  fava: { id: 'fava', name: 'Fava', rowSpacing: 0.7, plantSpacing: 0.34, growTime: 280, yieldPerPlant: 0.72, sowing: 'plant', harvest: 'pick', container: 'basket', needsWaterWithin: 90, color: '#62825c' },
 };
 
 /** Estágios visuais da planta conforme o crescimento g (0..1, ≥1 = madura/colheita). */
