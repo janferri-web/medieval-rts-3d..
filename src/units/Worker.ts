@@ -85,6 +85,10 @@ export class Worker extends Unit {
   get available() {
     return !this.dead && !this.staff && !this.reserved && !this.job && !this.farmer && !this.role && !this.fleeing && !this.recalling && (this.state === 'IDLE' || this.state === 'RETORNAR') && !this.transfer && !this.carrier;
   }
+  /** mina/jazida onde está trabalhando (ou para onde foi designado) */
+  get mine(): Deposit | null {
+    return this.job ? this.deposit ?? this.preferredDeposit ?? null : null;
+  }
   /** ocupado com alguma função */
   get busy() {
     return !!(this.job || this.farmer || this.role);

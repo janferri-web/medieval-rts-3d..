@@ -167,7 +167,7 @@ export class BuilderRole {
     }
     if (this.phase === 'build' && this.hammering && this.w.action?.startsWith('hammer')) {
       const b = this.b;
-      b.setProgress(b.progress + (dt / b.spec.time) * BuilderRole.speedMul());
+      b.setProgress(b.progress + (dt / b.spec.time) * BuilderRole.speedMul() * BALANCE.build.speed);
       // a fundação termina: muda de golpes rentes ao chão para golpes em pé
       if (b.progress >= 0.15 && this.w.action === 'hammerLow') this.w.playAction('hammer', undefined, 0.3);
       this.spotT -= dt;
@@ -203,7 +203,7 @@ export class BuilderRole {
     if (clip === 'hoe' && name === 'impact' && this.phase === 'prep') {
       const p = w.pos.clone().add(new THREE.Vector3(Math.sin(w.yaw) * 0.9, 0.1, Math.cos(w.yaw) * 0.9));
       this.fx.burst('dust', p, new THREE.Vector3(0, 0.6, 0), 4, 0.9, 1.1);
-      if (++this.impacts >= 4) {
+      if (++this.impacts >= BALANCE.build.prepStrikes) {
         // nivelamento progressivo em três etapas
         const before = this.b.prep;
         this.b.prep = Math.min(1, Math.round(before * 3 + 1) / 3);

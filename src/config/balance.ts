@@ -3,6 +3,8 @@
  * Ajuste aqui (sem mexer na lógica) para calibrar a jogabilidade.
  */
 export const BALANCE = {
+  /** obras: multiplicador do ritmo do martelo e golpes de enxada por etapa do nivelamento */
+  build: { speed: 1.8, prepStrikes: 2 },
   /** capacidade de transporte por viagem */
   carry: { wood: 10, gold: 8, iron: 8, clay: 10, aeralite: 20, sulfur: 8 },
   /** quantidade inicial em cada depósito */

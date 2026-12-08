@@ -20,7 +20,8 @@ import { BALANCE } from '../config/balance';
 import { TopBar, ActionBubble, Sheet, PlaceBar, Toasts, MiniPanel, chip, stepper, actBtn, card, costHtml, resIcon, bar, el, icon, fmt, Tab } from '../ui/KingdomUI';
 import { herdArt } from '../ui/StudyArt';
 import { FertilizeRole } from '../farm/Fertilizer';
-import { ICON } from '../ui/Icons';
+import { ICON, type IconName } from '../ui/Icons';
+import { ExploreRole } from '../units/Explorer';
 import { Thumbs } from '../ui/Thumbs';
 import { CROPS, CROP_IDS, CropId } from '../farm/CropTypes';
 import { cropGeometry } from '../farm/CropModels';
@@ -582,6 +583,14 @@ export class KingdomController {
     ray.setFromCamera(ndc, cam);
     const b = this.buildings.pick(ray.ray);
     const p = g.groundPick(ndc);
+    // modo Explorar: o trabalhador escolhido anda até o ponto tocado, abrindo a neblina pelo caminho
+    if (this.exploring) {
+      const w = this.exploring;
+      this.exploring = null;
+      document.body.classList.remove('exploring');
+      if (p && !w.dead) this.sendExplorer(w, p);
+      return true;
+    }
     // campanha: barcos do jogador (painel, navegar, desembarcar)
     if (g.campaign?.active && g.campaign.tap(ray.ray, p)) return true;
     // lobo sob o toque: ataque (com tropas) ou aviso
@@ -629,7 +638,19 @@ export class KingdomController {
         this.select({ kind: 'deposit', d });
         const anchor = d.center.clone().setY(d.center.y + 2);
         const n = d.slots.filter((s) => s.occupant !== null).length;
-        this.bubble.show(() => this.screen(anchor), [{ icon: d.kind === 'clay' ? 'clay' : 'pick', label: 'Designar trabalhador', fn: () => this.designateDeposit(d), badge: n ? String(n) : '' }], d.kind === 'clay' ? 'Argila' : d.kind === 'gold' ? 'Mina de ouro' : d.kind === 'aeralite' ? 'Mina de Aeralita' : d.kind === 'sulfur' ? 'Jazida de enxofre' : 'Mina de ferro');
+        const miners = this.workers().filter((w) => w.mine === d);
+        const acts: { icon: IconName; label: string; fn: () => void; badge?: string }[] = [{ icon: d.kind === 'clay' ? 'clay' : 'pick', label: 'Designar trabalhador', fn: () => this.designateDeposit(d), badge: n ? String(n) : '' }];
+        if (miners.length)
+          acts.push({ icon: 'back', label: 'Recolher trabalhador', badge: String(miners.length), fn: () => {
+            // o mais próximo da saída: entrega o que carrega e volta ao Salão Real (ou ao Porto)
+            const w = miners.sort((a, b) => b.load - a.load)[0];
+            w.recall();
+            this.toasts.say(`${w.name} deixa a mina e volta ao ${this.buildings.hall?.done ? 'Salão Real' : 'Porto'}`, 'worker');
+            this.bubble.hide();
+            this.selRing.visible = false;
+            this.sel = null;
+          } });
+        this.bubble.show(() => this.screen(anchor), acts, d.kind === 'clay' ? 'Argila' : d.kind === 'gold' ? 'Mina de ouro' : d.kind === 'aeralite' ? 'Mina de Aeralita' : d.kind === 'sulfur' ? 'Jazida de enxofre' : 'Mina de ferro');
         this.ring(d.center, 4);
         return true;
       }
@@ -713,16 +734,39 @@ export class KingdomController {
       const w = u as Worker;
       if (w.staff) return this.bubble.show(anchor, [{ icon: 'anchor', label: 'Estivador', fn: () => this.openBuilding(this.buildings.port) }], w.name);
       if (w.reserved) return this.bubble.show(anchor, [], `${w.name} · ${w.carrier ? 'a bordo' : 'em recrutamento'}`);
+      const explore = { icon: 'map' as IconName, label: 'Explorar', fn: () => this.beginExplore(w) };
       if (w.busy || w.state !== 'IDLE') {
         this.bubble.show(anchor, [{ icon: 'back', label: 'Recolher', fn: () => {
           w.recall();
           this.toasts.say(`${w.name} voltará ao armazém`, 'worker');
           this.clearSel();
-        } }], `${w.name} · ${w.stateLabel}`);
+        } }, explore], `${w.name} · ${w.stateLabel}`);
       } else {
-        this.bubble.show(anchor, [{ icon: 'hammer', label: 'Construir', fn: () => this.openBuildMenu(w) }], `${w.name} · disponível`);
+        this.bubble.show(anchor, [{ icon: 'hammer', label: 'Construir', fn: () => this.openBuildMenu(w) }, explore], `${w.name} · disponível`);
       }
     } else this.recruit.showUnitBubble(u as Soldier, anchor);
+  }
+
+  // ================================================================== exploração
+  /** trabalhador escolhido para explorar: o próximo toque no mapa marca o destino */
+  private exploring: Worker | null = null;
+  beginExplore(w: Worker) {
+    this.clearSel();
+    this.exploring = w;
+    document.body.classList.add('exploring');
+    this.toasts.say(`Toque no mapa: para onde ${w.name} deve explorar`, 'map');
+  }
+  /** deixa a função atual (a carga volta ao armazém) e anda até o ponto; lá fica de vigia até nova ordem */
+  sendExplorer(w: Worker, p: THREE.Vector3) {
+    const role = new ExploreRole(w, p);
+    w.setRole(role);
+    if (!role.start()) {
+      w.setRole(null);
+      w.goHome();
+      return this.toasts.say('Sem caminho por terra até lá', 'map');
+    }
+    this.army.marker(p);
+    this.toasts.say(`${w.name} parte em exploração`, 'map');
   }
 
   // ================================================================== construção

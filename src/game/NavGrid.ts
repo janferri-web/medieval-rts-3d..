@@ -22,6 +22,18 @@ export class NavGrid {
   private stamp: Uint32Array;
   private closed: Uint32Array;
   private searchId = 1;
+  /**
+   * Regiões conectadas (4-vizinhança, a mesma do A* sem cortar quinas): um pedido de caminho entre
+   * regiões diferentes falha na hora, sem varrer a grade inteira (antes travava o jogo ~100 ms por
+   * tentativa no celular). Liberar células une regiões (union-find); bloquear só deixa os rótulos
+   * conservadores (o A* confirma) e a grade é rerrotulada depois de uma busca que falhou.
+   */
+  private lab: Int32Array | null = null;
+  private parent: number[] = [];
+  private splitDirty = false;
+  private labT = 0;
+  /** células por região (aproximado depois de uniões): bolsão = região pequena */
+  private count: number[] = [];
 
   constructor(world: WorldMap) {
     this.sx = PLAY_BOUNDS.x1 - PLAY_BOUNDS.x0 + 13;
@@ -64,7 +76,7 @@ export class NavGrid {
 
   /** Bloqueia (delta=+1) ou libera (delta=-1) uma lista de células (índices de `idx`). */
   cells(list: Iterable<number>, delta: 1 | -1) {
-    for (const k of list) if (k >= 0) this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+    for (const k of list) if (k >= 0) this.set(k, delta);
   }
 
   /** Bloqueia (delta=+1) ou libera (delta=-1) um disco. */
@@ -75,7 +87,7 @@ export class NavGrid {
         if (dx * dx + dz * dz > r2 + 0.25) continue;
         const k = this.idx(x + dx, z + dz);
         if (k < 0) continue;
-        this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+        this.set(k, delta);
       }
   }
 
@@ -83,7 +95,7 @@ export class NavGrid {
     for (let z = Math.floor(minZ); z <= Math.ceil(maxZ); z++)
       for (let x = Math.floor(minX); x <= Math.ceil(maxX); x++) {
         const k = this.idx(x, z);
-        if (k >= 0) this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+        if (k >= 0) this.set(k, delta);
       }
   }
 
@@ -98,8 +110,98 @@ export class NavGrid {
         const lx = dx * c - dz * s, lz = dx * s + dz * c;
         if (Math.abs(lx) > hw + 0.35 || Math.abs(lz) > hd + 0.35) continue;
         const k = this.idx(x, z);
-        if (k >= 0) this.blocked[k] = Math.max(0, this.blocked[k] + delta);
+        if (k >= 0) this.set(k, delta);
       }
+  }
+
+  private set(k: number, delta: 1 | -1) {
+    const was = this.blocked[k];
+    this.blocked[k] = Math.max(0, was + delta);
+    if (!this.lab) return;
+    if (delta > 0) {
+      if (!was) this.splitDirty = true;
+    } else if (was && !this.blocked[k]) this.freed(k);
+  }
+  private root(l: number) {
+    const P = this.parent;
+    while (P[l] !== l) l = P[l] = P[P[l]];
+    return l;
+  }
+  /** célula recém-liberada: entra na região dos vizinhos livres (unindo-as) ou abre uma nova */
+  private freed(k: number) {
+    const lab = this.lab!, N = this.sx;
+    const x = k % N, z = (k - x) / N;
+    let r = -1;
+    const nb = [x > 0 ? k - 1 : -1, x < N - 1 ? k + 1 : -1, z > 0 ? k - N : -1, z < this.sz - 1 ? k + N : -1];
+    for (const q of nb) {
+      if (q < 0 || this.blocked[q] || !lab[q]) continue;
+      const rq = this.root(lab[q]);
+      if (r < 0) r = rq;
+      else if (rq !== r) {
+        this.parent[rq] = r;
+        this.count[r] += this.count[rq];
+      }
+    }
+    if (r < 0) {
+      r = this.parent.length;
+      this.parent.push(r);
+      this.count.push(0);
+    }
+    lab[k] = r;
+    this.count[r]++;
+  }
+  /** rotula as regiões livres (busca em largura) */
+  private relabel() {
+    const n = this.sx * this.sz, N = this.sx;
+    const lab = (this.lab ??= new Int32Array(n));
+    lab.fill(0);
+    this.parent = [0];
+    this.count = [0];
+    const q = new Int32Array(n);
+    for (let s = 0; s < n; s++) {
+      if (this.blocked[s] || lab[s]) continue;
+      const id = this.parent.length;
+      this.parent.push(id);
+      let h = 0, t = 0;
+      q[t++] = s;
+      lab[s] = id;
+      while (h < t) {
+        const k = q[h++];
+        const x = k % N;
+        if (x > 0 && !this.blocked[k - 1] && !lab[k - 1]) (lab[k - 1] = id), (q[t++] = k - 1);
+        if (x < N - 1 && !this.blocked[k + 1] && !lab[k + 1]) (lab[k + 1] = id), (q[t++] = k + 1);
+        if (k >= N && !this.blocked[k - N] && !lab[k - N]) (lab[k - N] = id), (q[t++] = k - N);
+        if (k + N < n && !this.blocked[k + N] && !lab[k + N]) (lab[k + N] = id), (q[t++] = k + N);
+      }
+      this.count.push(t);
+    }
+    this.splitDirty = false;
+    this.labT = performance.now();
+  }
+  /** false = com certeza não há caminho entre as duas células livres */
+  private connected(a: number, b: number) {
+    if (!this.lab) this.relabel();
+    const la = this.lab![a], lb = this.lab![b];
+    if (!la || !lb) return true;
+    return this.root(la) === this.root(lb);
+  }
+
+  /** saída de bolsão: G precisa estar na região de alguma célula livre a até `r` do início */
+  private reachableNear(S: number, G: number, r: number) {
+    if (!this.lab) this.relabel();
+    const lab = this.lab!, lg = lab[G];
+    if (!lg) return true;
+    // quem está numa região grande e livre não está preso num bolsão: a saída forçada não se aplica
+    if (!this.blocked[S] && lab[S] && this.count[this.root(lab[S])] > 600) return false;
+    const rg = this.root(lg), N = this.sx, sx = S % N, sz = (S - sx) / N;
+    for (let dz = -r; dz <= r; dz++)
+      for (let dx = -r; dx <= r; dx++) {
+        const x = sx + dx, z = sz + dz;
+        if (x < 0 || z < 0 || x >= N || z >= this.sz) continue;
+        const k = z * N + x;
+        if (!this.blocked[k] && lab[k] && this.root(lab[k]) === rg) return true;
+      }
+    return false;
   }
 
   /** Recalcula o custo (encosta) numa região após mudanças no relevo (nivelamento de obras). */
@@ -148,6 +250,7 @@ export class NavGrid {
     if (!s || !g) return null;
     const S = this.idx(s.x, s.y), G = this.idx(g.x, g.y);
     if (S === G) return [new THREE.Vector2(bx, bz)];
+    if (!escape ? !this.connected(S, G) : !this.reachableNear(S, G, escape + 1)) return null;
     const id = ++this.searchId;
     const N = this.size;
     const heap = new BinaryHeap();
@@ -193,7 +296,11 @@ export class NavGrid {
         }
       }
     }
-    if (!found) return null;
+    if (!found) {
+      // a busca falhou com rótulos desatualizados por bloqueios: rerrotula (no máximo a cada 8 s)
+      if (!escape && this.splitDirty && performance.now() - this.labT > 8000) this.relabel();
+      return null;
+    }
     const cells: THREE.Vector2[] = [];
     for (let k = G; k !== -1; k = this.from[k]) cells.push(new THREE.Vector2((k % N) + this.x0, Math.floor(k / N) + this.z0));
     cells.reverse();
