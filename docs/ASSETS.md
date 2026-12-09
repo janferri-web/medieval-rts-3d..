@@ -102,5 +102,5 @@ Gerados pelo projeto na expansão das Areias do Norte (inspirada no Jalapão —
 - Bombarda de campanha (unidade de cerco) e balas de pedra: geometria procedural própria (`campaign/Siege.ts`) com os materiais dos edifícios.
 
 ## Trilha sonora (fornecida pelo usuário)
-- 10 faixas instrumentais fornecidas pelo usuário, geradas por ele no Suno (metadado "made with suno" em cada arquivo): Dawn on the Lake, Village Pulse, The Rope Bridge Grin, The Pass Awaits, Golden Dunes to Spring, Night Forest, The Dawn's Defiance, The Fox's Path Above Clouds, Kael's Ascent, The Lantern's Answer. O direito de uso comercial segue o plano da conta Suno do usuário (planos pagos concedem uso comercial).
-- Arquivos: `public/music/musica_01…10.mp3` (MP3 original, sem reconversão) + `index.json` (títulos e durações).
+- 11 faixas instrumentais fornecidas pelo usuário, geradas por ele no Suno (metadado "made with suno" em cada arquivo): Dawn on the Lake, Village Pulse, The Rope Bridge Grin, The Pass Awaits, Golden Dunes to Spring, Night Forest, The Dawn's Defiance, The Fox's Path Above Clouds, Kael's Ascent, The Lantern's Answer, Rooftop Dash. O direito de uso comercial segue o plano da conta Suno do usuário (planos pagos concedem uso comercial).
+- Arquivos: `public/music/musica_01…11.mp3` (MP3 original, sem reconversão) + `index.json` (títulos e durações).
