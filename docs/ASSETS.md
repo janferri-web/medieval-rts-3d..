@@ -101,8 +101,6 @@ Gerados pelo projeto na expansão das Areias do Norte (inspirada no Jalapão —
 - Ilustrações das missões (`06 Ilustrações das missões`, `rp_m00…m06`) → `public/campaign/*.jpg` (reduzidas, sem rótulos).
 - Bombarda de campanha (unidade de cerco) e balas de pedra: geometria procedural própria (`campaign/Siege.ts`) com os materiais dos edifícios.
 
-## Trilha sonora (original, procedural)
-- 11 músicas instrumentais **compostas à mão e sintetizadas pelo próprio projeto** (melodias escritas nota a nota no código) — nenhuma amostra, gravação ou trecho de música de terceiros. Inspiração apenas de gênero (música oriental tranquila; temas de aventura dos jogos de exploração); nenhuma melodia copiada.
-- Instrumentos sintetizados: cítara guzheng, guqin (corda solta, deslize e harmônicos), xiao grave soprada, ar/vento, pipa, flautas dizi/xiao, erhu, ocarina, trompete, onda quadrada, naipes de cordas (legato, staccato, pizzicato), trompas, violoncelos, coro, piano, harpa, caixinha de música, marimba/xilofone, sinos, gongo, taiko, tambor de moldura, bloco de madeira, caixa, chimbal/chocalho, tímpanos.
-- Composição: `scripts/music/compose.ts` (melodias, cifras, forma e estilo de acompanhamento de cada música) e `scripts/music/guqinLoop.ts` (Névoa no Vale, laço contínuo). Síntese: `scripts/music/synth.ts` (osciladores por tabela, cordas dedilhadas, vozes de sopro/arco com vibrato, portamento e trinado, percussão, reverberação). Determinístico pelas sementes.
-- Saída: `public/music/musica_NN.ogg` (Opus 64 kbps, codificado com ffmpeg) + `index.json`. Regenerar: `npm run music`.
+## Trilha sonora (fornecida pelo usuário)
+- 7 faixas instrumentais fornecidas pelo usuário, geradas por ele no Suno (metadado "made with suno" em cada arquivo): Dawn on the Lake, Village Pulse, The Rope Bridge Grin, The Pass Awaits, Golden Dunes to Spring, Night Forest, The Dawn's Defiance. O direito de uso comercial segue o plano da conta Suno do usuário (planos pagos concedem uso comercial).
+- Arquivos: `public/music/musica_01…07.mp3` (MP3 original, sem reconversão) + `index.json` (títulos e durações).

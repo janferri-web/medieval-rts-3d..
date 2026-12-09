@@ -1,58 +1,38 @@
 {
  "tracks": [
   {
-   "file": "musica_01.ogg",
-   "title": "Jardim de Chá",
-   "dur": 162
+   "file": "musica_01.mp3",
+   "title": "Dawn on the Lake",
+   "dur": 192
   },
   {
-   "file": "musica_02.ogg",
-   "title": "Lago de Lótus",
-   "dur": 147
+   "file": "musica_02.mp3",
+   "title": "Village Pulse",
+   "dur": 178
   },
   {
-   "file": "musica_03.ogg",
-   "title": "Vila ao Amanhecer",
-   "dur": 144
+   "file": "musica_03.mp3",
+   "title": "The Rope Bridge Grin",
+   "dur": 177
   },
   {
-   "file": "musica_04.ogg",
-   "title": "Rumo ao Horizonte",
-   "dur": 112
+   "file": "musica_04.mp3",
+   "title": "The Pass Awaits",
+   "dur": 166
   },
   {
-   "file": "musica_05.ogg",
-   "title": "Pulos e Moedas",
-   "dur": 128
+   "file": "musica_05.mp3",
+   "title": "Golden Dunes to Spring",
+   "dur": 176
   },
   {
-   "file": "musica_06.ogg",
-   "title": "Templo da Montanha",
-   "dur": 155
+   "file": "musica_06.mp3",
+   "title": "Night Forest",
+   "dur": 183
   },
   {
-   "file": "musica_07.ogg",
-   "title": "Mercado de Seda",
-   "dur": 138
-  },
-  {
-   "file": "musica_08.ogg",
-   "title": "Céu de Lanternas",
-   "dur": 179
-  },
-  {
-   "file": "musica_09.ogg",
-   "title": "Caverna de Cristal",
-   "dur": 138
-  },
-  {
-   "file": "musica_10.ogg",
-   "title": "Lenda do Dragão",
-   "dur": 142
-  },
-  {
-   "file": "musica_11.ogg",
-   "title": "Névoa no Vale",
+   "file": "musica_07.mp3",
+   "title": "The Dawn's Defiance",
    "dur": 182
   }
  ]

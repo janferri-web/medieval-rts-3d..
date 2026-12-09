@@ -10,7 +10,6 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "textures": "tsx scripts/textures/generate.ts",
-    "music": "tsx scripts/music/compose.ts",
     "screenshots": "node scripts/screenshots.mjs",
     "artifact": "npm run build && node scripts/artifact-page.mjs"
   },

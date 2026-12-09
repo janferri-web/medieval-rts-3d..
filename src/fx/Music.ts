@@ -1,7 +1,7 @@
 import { readVol, writeVol } from './Sfx';
 
 /**
- * Trilha sonora: 18 faixas originais (`public/music/`, geradas por `scripts/music/compose.ts`)
+ * Trilha sonora: as faixas do usuário em `public/music/` (lista em `index.json`)
  * tocadas em ordem aleatória sem repetir — um "saco" embaralhado com todas as faixas; só
  * reembaralha quando todas tocaram, e o saco novo nunca começa pela última que tocou.
  * O saco e a posição ficam guardados no aparelho, então a sequência continua entre sessões.
