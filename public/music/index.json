@@ -34,6 +34,21 @@
    "file": "musica_07.mp3",
    "title": "The Dawn's Defiance",
    "dur": 182
+  },
+  {
+   "file": "musica_08.mp3",
+   "title": "The Fox's Path Above Clouds",
+   "dur": 173
+  },
+  {
+   "file": "musica_09.mp3",
+   "title": "Kael's Ascent",
+   "dur": 195
+  },
+  {
+   "file": "musica_10.mp3",
+   "title": "The Lantern's Answer",
+   "dur": 195
   }
  ]
 }
