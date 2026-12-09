@@ -758,3 +758,5 @@ body.titled .cjournal, body.hero-mode .cjournal { visibility: hidden; }
 .menupop .nowplay { display: flex; align-items: center; gap: 8px; justify-content: space-between; color: #e8dab8; font-size: 13px; padding-left: 4px; }
 .menupop .nowplay span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .menupop .nowplay .mpbtn svg { width: 20px; height: 20px; }
+.menupop .audiobox .sharerow { grid-template-columns: 28px 64px 1fr 48px; }
+.menupop .audiobox .shbar { min-width: 96px; border: 1px solid #8a6d3f; }
