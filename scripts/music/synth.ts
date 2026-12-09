@@ -211,8 +211,16 @@ export function pluck(f: number, o: PluckOpts) {
 }
 
 // ------------------------------------------------------------------ vozes contínuas (sopros, arco)
-export interface LineNote { t: number; d: number; f: number; v: number; slide?: number; grace?: number }
-export type LineKind = 'dizi' | 'xiao' | 'erhu' | 'cello' | 'strings';
+export interface LineNote {
+  t: number; d: number; f: number; v: number;
+  /** chega deslizando de `slide` semitons */
+  slide?: number;
+  /** apojatura: começa `grace` semitons acima/abaixo por ~70 ms */
+  grace?: number;
+  /** trinado com a nota `trill` semitons acima (flautas) */
+  trill?: number;
+}
+export type LineKind = 'dizi' | 'xiao' | 'erhu' | 'cello' | 'strings' | 'violins' | 'spic' | 'horn' | 'bass';
 /**
  * Uma frase legato: frequência contínua com portamento entre notas ligadas, vibrato que entra
  * depois do ataque, ataque e respiração/arco próprios. `notes` em segundos (relativos ao início).
@@ -227,6 +235,10 @@ export function line(kind: LineKind, notes: LineNote[]) {
     erhu: { att: 0.09, rel: 0.12, glide: 0.11, vibR: 6.0, vibD: 0.013, vibDelay: 0.14, breath: 0.03 },
     cello: { att: 0.14, rel: 0.25, glide: 0.08, vibR: 5.2, vibD: 0.006, vibDelay: 0.25, breath: 0.015 },
     strings: { att: 0.35, rel: 0.6, glide: 0.06, vibR: 5.0, vibD: 0.004, vibDelay: 0.3, breath: 0 },
+    violins: { att: 0.16, rel: 0.45, glide: 0.07, vibR: 5.4, vibD: 0.006, vibDelay: 0.18, breath: 0 },
+    spic: { att: 0.008, rel: 0.07, glide: 0, vibR: 5, vibD: 0, vibDelay: 9, breath: 0 },
+    horn: { att: 0.12, rel: 0.3, glide: 0.06, vibR: 4.6, vibD: 0.003, vibDelay: 0.4, breath: 0.01 },
+    bass: { att: 0.2, rel: 0.4, glide: 0.05, vibR: 4.8, vibD: 0.003, vibDelay: 0.4, breath: 0 },
   }[kind];
   for (let k = 0; k < notes.length; k++) {
     const nt = notes[k], prev = notes[k - 1], next = notes[k + 1];
@@ -238,7 +250,8 @@ export function line(kind: LineKind, notes: LineNote[]) {
     for (let i = s0; i < s1 + (legOut ? 0 : Math.floor(P.rel * SR)) && i < n; i++) {
       const t = (i - s0) / SR;
       let f = nt.f;
-      if (nt.grace && t < 0.07) f = nt.f * Math.pow(2, nt.grace / 12);
+      if (nt.grace && t < 0.075) f = nt.f * Math.pow(2, nt.grace / 12);
+      else if (nt.trill && t > 0.12 && t < nt.d - 0.25) f = nt.f * (Math.floor((t - 0.12) * 15) % 2 ? Math.pow(2, nt.trill / 12) : 1);
       else if (gl > 0 && t < gl) {
         const u = t / gl;
         f = fromF + (nt.f - fromF) * (u * u * (3 - 2 * u));
@@ -259,17 +272,23 @@ export function line(kind: LineKind, notes: LineNote[]) {
   // suaviza a amplitude (sem cliques)
   let s = 0;
   for (let i = 0; i < n; i++) amp[i] = s += (amp[i] - s) * 0.004;
-  const ts = kind === 'dizi' ? FLUTE : kind === 'xiao' ? XIAO : kind === 'erhu' ? ERHU : SOFT_SAW;
+  const ts = kind === 'dizi' ? FLUTE : kind === 'xiao' ? XIAO : kind === 'erhu' ? ERHU : kind === 'horn' || kind === 'violins' ? SAW : SOFT_SAW;
   const osc = oscF(ts, freq);
   const out = new Float32Array(n);
   const nz = noise(n);
   const bLp = Biquad.lp(kind === 'xiao' ? 1800 : 3200), bHp = Biquad.hp(500);
   const f1 = kind === 'erhu' ? Biquad.peak(950, 1.6, 7) : null, f2 = kind === 'erhu' ? Biquad.peak(2600, 2.2, 5) : null;
-  const lp = Biquad.lp(kind === 'cello' ? 2200 : kind === 'strings' ? 2600 : kind === 'erhu' ? 5200 : 7000, 0.6);
+  const lp = Biquad.lp(
+    { cello: 2200, strings: 2600, erhu: 5200, violins: 3800, spic: 2600, horn: 1300, bass: 900, dizi: 7000, xiao: 7000 }[kind],
+    kind === 'horn' ? 0.9 : 0.6,
+  );
+  // violinos: corpo de madeira (ressonâncias) e brilho do arco
+  const body = kind === 'violins' ? [Biquad.peak(480, 1.2, 4), Biquad.peak(2900, 1.5, 3)] : kind === 'horn' ? [Biquad.peak(520, 1, 4)] : [];
   for (let i = 0; i < n; i++) {
     let v = osc[i];
     if (f1) v = f2!.run(f1.run(v)) * 0.5;
     v = lp.run(v);
+    for (const b of body) v = b.run(v);
     if (P.breath) v += bHp.run(bLp.run(nz[i])) * P.breath * (1 + 2 * Math.max(0, 1 - amp[i] * 3));
     out[i] = v * amp[i];
   }
@@ -297,6 +316,87 @@ export function pad(freqs: number[], dur: number, bright = 0.5) {
     const t = i / SR;
     const env = Math.min(1, t / 0.9) * (t > dur ? Math.max(0, 1 - (t - dur) / 1.3) : 1);
     out[i] = lp.run(out[i] * k) * env;
+  }
+  return out;
+}
+
+/**
+ * Seção de cordas: a mesma frase tocada por `voices` instrumentistas — afinação, vibrato e tempo
+ * levemente diferentes de cada um (o "chorus" natural de um naipe).
+ */
+export function section(kind: LineKind, notes: LineNote[], voices = 4, spread = 9) {
+  let out: Float32Array | null = null;
+  for (let k = 0; k < voices; k++) {
+    const cents = ((k / Math.max(1, voices - 1)) * 2 - 1) * spread;
+    const dt = k * 0.011;
+    const v = line(kind, notes.map((n) => ({ ...n, t: n.t + dt, f: n.f * Math.pow(2, cents / 1200), grace: undefined, trill: undefined })));
+    if (!out || v.length > out.length) {
+      const o2 = new Float32Array(v.length);
+      if (out) o2.set(out);
+      out = o2;
+    }
+    for (let i = 0; i < v.length; i++) out[i] += v[i] / Math.sqrt(voices);
+  }
+  return out!;
+}
+
+const VOWELS: Record<'a' | 'o' | 'u', [number, number, number][]> = {
+  a: [[730, 1, 6], [1090, 0.5, 8], [2440, 0.25, 10]],
+  o: [[500, 1, 6], [850, 0.45, 8], [2600, 0.15, 10]],
+  u: [[330, 1, 5], [800, 0.3, 7], [2400, 0.08, 10]],
+};
+/** coro etéreo (vogal sustentada): várias vozes por nota, filtros de formante, ataque lento */
+export function choir(freqs: number[], dur: number, vowel: 'a' | 'o' | 'u' = 'a') {
+  const n = Math.floor((dur + 2) * SR);
+  const raw = new Float32Array(n);
+  let seed = 0;
+  for (const f of freqs)
+    for (const cents of [-11, -4, 3, 12]) {
+      const fr = f * Math.pow(2, cents / 1200);
+      const freq = new Float32Array(n);
+      const r = 4.9 + ((seed * 0.37) % 1) * 0.8, ph = seed * 1.7;
+      for (let i = 0; i < n; i++) freq[i] = fr * (1 + 0.004 * Math.sin(2 * Math.PI * r * (i / SR) + ph) * Math.min(1, i / SR / 0.8));
+      const o = oscF(SAW, freq, (seed++ * 0.29) % 1);
+      for (let i = 0; i < n; i++) raw[i] += o[i];
+    }
+  const out = new Float32Array(n);
+  for (const [ff, g, q] of VOWELS[vowel]) {
+    const bp = Biquad.bp(ff, q);
+    for (let i = 0; i < n; i++) out[i] += bp.run(raw[i]) * g;
+  }
+  const nz = noise(n), bhp = Biquad.bp(3000, 1);
+  const k = 1.6 / (freqs.length * 4);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.min(1, Math.pow(t / 1.2, 1.5)) * (t > dur ? Math.max(0, 1 - (t - dur) / 1.8) : 1);
+    out[i] = (out[i] * k + bhp.run(nz[i]) * 0.012) * env;
+  }
+  return out;
+}
+
+/** piano suave: parciais levemente inarmônicos, decaimento em dois estágios, martelo abafado */
+export function piano(f: number, v = 0.7, max = 5) {
+  const dur = Math.min(max, 1.2 + 5 * Math.pow(220 / f, 0.5));
+  const n = Math.floor((dur + 0.2) * SR);
+  const out = new Float32Array(n);
+  const B = 0.00035;
+  for (let h = 1; h <= 14; h++) {
+    const fr = f * h * Math.sqrt(1 + B * h * h);
+    if (fr > 12000) break;
+    const a = Math.pow(h, -1.25) * (h === 1 ? 1 : 0.6 + 0.6 * v) * Math.exp(-(h - 1) * (0.25 - 0.12 * v));
+    const d1 = (0.45 + 1.2 * Math.pow(220 / f, 0.4)) / (1 + 0.25 * h), d2 = d1 * 6;
+    const det = h === 1 ? 1.0006 : 1;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      const e = 0.65 * Math.exp(-t / d1) + 0.35 * Math.exp(-t / d2);
+      out[i] += (Math.sin(2 * Math.PI * fr * t) + (h === 1 ? 0.5 * Math.sin(2 * Math.PI * fr * det * t) : 0)) * a * e;
+    }
+  }
+  const nz = noise(Math.floor(0.02 * SR)), bp = Biquad.bp(2200, 0.8);
+  for (let i = 0; i < nz.length; i++) out[i] += bp.run(nz[i]) * 0.04 * v * (1 - i / nz.length);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    out[i] *= 0.6 * Math.min(1, t / 0.003) * (t > dur ? Math.max(0, 1 - (t - dur) / 0.2) : 1);
   }
   return out;
 }
