@@ -80,6 +80,10 @@ const PLUCK_B = tableSet((n) => (Math.abs(Math.sin(n * Math.PI * 0.12)) + 0.08) 
 const PLUCK_D = tableSet((n) => (n > 10 ? 0 : 1 / (n * n)));
 const HARP_B = tableSet((n) => (Math.abs(Math.sin(n * Math.PI * 0.3)) + 0.05) / Math.pow(n, 1.1));
 const SINE = tableSet((n) => (n === 1 ? 1 : 0));
+// ocarina: quase senoidal, um pouco de 2º/3º harmônico
+const OCARINA = tableSet((n) => (n === 1 ? 1 : n === 2 ? 0.08 : n === 3 ? 0.05 : 0));
+// onda quadrada suavizada (timbre de "assobio" brilhante dos temas saltitantes)
+const SQUARE = tableSet((n) => (n % 2 ? 1 / Math.pow(n, 1.15) : 0.04 / n));
 
 // ------------------------------------------------------------------ filtros
 export class Biquad {
@@ -220,7 +224,7 @@ export interface LineNote {
   /** trinado com a nota `trill` semitons acima (flautas) */
   trill?: number;
 }
-export type LineKind = 'dizi' | 'xiao' | 'erhu' | 'cello' | 'strings' | 'violins' | 'spic' | 'horn' | 'bass';
+export type LineKind = 'dizi' | 'xiao' | 'erhu' | 'cello' | 'strings' | 'violins' | 'spic' | 'horn' | 'bass' | 'ocarina' | 'trumpet' | 'square';
 /**
  * Uma frase legato: frequência contínua com portamento entre notas ligadas, vibrato que entra
  * depois do ataque, ataque e respiração/arco próprios. `notes` em segundos (relativos ao início).
@@ -239,6 +243,9 @@ export function line(kind: LineKind, notes: LineNote[]) {
     spic: { att: 0.008, rel: 0.07, glide: 0, vibR: 5, vibD: 0, vibDelay: 9, breath: 0 },
     horn: { att: 0.12, rel: 0.3, glide: 0.06, vibR: 4.6, vibD: 0.003, vibDelay: 0.4, breath: 0.01 },
     bass: { att: 0.2, rel: 0.4, glide: 0.05, vibR: 4.8, vibD: 0.003, vibDelay: 0.4, breath: 0 },
+    ocarina: { att: 0.035, rel: 0.08, glide: 0.035, vibR: 5.2, vibD: 0.005, vibDelay: 0.25, breath: 0.05 },
+    trumpet: { att: 0.04, rel: 0.12, glide: 0.03, vibR: 5.4, vibD: 0.004, vibDelay: 0.3, breath: 0.012 },
+    square: { att: 0.01, rel: 0.05, glide: 0.02, vibR: 5.5, vibD: 0.004, vibDelay: 0.2, breath: 0 },
   }[kind];
   for (let k = 0; k < notes.length; k++) {
     const nt = notes[k], prev = notes[k - 1], next = notes[k + 1];
@@ -272,18 +279,22 @@ export function line(kind: LineKind, notes: LineNote[]) {
   // suaviza a amplitude (sem cliques)
   let s = 0;
   for (let i = 0; i < n; i++) amp[i] = s += (amp[i] - s) * 0.004;
-  const ts = kind === 'dizi' ? FLUTE : kind === 'xiao' ? XIAO : kind === 'erhu' ? ERHU : kind === 'horn' || kind === 'violins' ? SAW : SOFT_SAW;
+  const ts = kind === 'dizi' ? FLUTE : kind === 'xiao' ? XIAO : kind === 'erhu' ? ERHU : kind === 'ocarina' ? OCARINA : kind === 'square' ? SQUARE : kind === 'horn' || kind === 'violins' || kind === 'trumpet' ? SAW : SOFT_SAW;
   const osc = oscF(ts, freq);
   const out = new Float32Array(n);
   const nz = noise(n);
   const bLp = Biquad.lp(kind === 'xiao' ? 1800 : 3200), bHp = Biquad.hp(500);
   const f1 = kind === 'erhu' ? Biquad.peak(950, 1.6, 7) : null, f2 = kind === 'erhu' ? Biquad.peak(2600, 2.2, 5) : null;
   const lp = Biquad.lp(
-    { cello: 2200, strings: 2600, erhu: 5200, violins: 3800, spic: 2600, horn: 1300, bass: 900, dizi: 7000, xiao: 7000 }[kind],
+    { cello: 2200, strings: 2600, erhu: 5200, violins: 3800, spic: 2600, horn: 1300, bass: 900, dizi: 7000, xiao: 7000, ocarina: 4000, trumpet: 3200, square: 3600 }[kind],
     kind === 'horn' ? 0.9 : 0.6,
   );
   // violinos: corpo de madeira (ressonâncias) e brilho do arco
-  const body = kind === 'violins' ? [Biquad.peak(480, 1.2, 4), Biquad.peak(2900, 1.5, 3)] : kind === 'horn' ? [Biquad.peak(520, 1, 4)] : [];
+  const body =
+    kind === 'violins' ? [Biquad.peak(480, 1.2, 4), Biquad.peak(2900, 1.5, 3)]
+    : kind === 'horn' ? [Biquad.peak(520, 1, 4)]
+    : kind === 'trumpet' ? [Biquad.peak(1300, 1.1, 6), Biquad.peak(2600, 1.4, 3)]
+    : [];
   for (let i = 0; i < n; i++) {
     let v = osc[i];
     if (f1) v = f2!.run(f1.run(v)) * 0.5;
@@ -398,6 +409,81 @@ export function piano(f: number, v = 0.7, max = 5) {
     const t = i / SR;
     out[i] *= 0.6 * Math.min(1, t / 0.003) * (t > dur ? Math.max(0, 1 - (t - dur) / 0.2) : 1);
   }
+  return out;
+}
+
+/** marimba/xilofone: barra de madeira (parciais 1 · 3,9 · 9,2) com decaimento rápido e baqueta */
+export function marimba(f: number, v = 0.8, xylo = false) {
+  const dur = xylo ? 0.7 : 1.4;
+  const n = Math.floor(dur * SR);
+  const out = new Float32Array(n);
+  const parts: [number, number, number][] = xylo ? [[1, 1, 0.22], [3, 0.35, 0.08], [6.2, 0.12, 0.03]] : [[1, 1, 0.5], [3.93, 0.3 * v, 0.09], [9.2, 0.1 * v, 0.03]];
+  for (const [r, a, d] of parts) {
+    const fr = f * r;
+    if (fr > 15000) continue;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      out[i] += Math.sin(2 * Math.PI * fr * t) * a * Math.exp(-t / (d * Math.pow(440 / f, 0.3)));
+    }
+  }
+  const nz = noise(Math.floor(0.004 * SR)), bp = Biquad.bp(3000, 1);
+  for (let i = 0; i < nz.length; i++) out[i] += bp.run(nz[i]) * 0.15 * v;
+  for (let i = 0; i < n; i++) out[i] *= Math.min(1, i / 30) * 0.8;
+  return out;
+}
+/** caixinha de música: lâmina de aço afinada, brilho curto e cauda longa */
+export function musicBox(f: number) {
+  const dur = 3;
+  const n = Math.floor(dur * SR);
+  const out = new Float32Array(n);
+  const parts: [number, number, number][] = [[1, 1, 1.6], [2.0, 0.12, 0.8], [5.4, 0.3, 0.12], [8.9, 0.12, 0.05]];
+  for (const [r, a, d] of parts)
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      out[i] += Math.sin(2 * Math.PI * f * r * t) * a * Math.exp(-t / d) * Math.min(1, t / 0.001);
+    }
+  return out;
+}
+/** pizzicato de cordas */
+export function pizz(f: number, v = 0.8) {
+  return pluck(f, { decay: 0.28 + 30 / f, bright: 0.45 * v + 0.2, max: 0.9 });
+}
+/** caixa clara (corpo + esteira) */
+export function snare(v = 1) {
+  const n = Math.floor(0.35 * SR);
+  const out = new Float32Array(n);
+  const nz = noise(n), hp = Biquad.hp(1800), bp = Biquad.bp(4200, 0.7);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    ph += (2 * Math.PI * (190 + 60 * Math.exp(-t * 40))) / SR;
+    out[i] = (Math.sin(ph) * 0.5 * Math.exp(-t * 28) + (hp.run(nz[i]) * 0.6 + bp.run(nz[i]) * 0.5) * Math.exp(-t * 16)) * v;
+  }
+  return out;
+}
+/** chimbal/chocalho */
+export function hat(v = 1, open = false, shaker = false) {
+  const n = Math.floor((open ? 0.4 : shaker ? 0.12 : 0.06) * SR);
+  const out = new Float32Array(n);
+  const nz = noise(n), hp = Biquad.hp(shaker ? 5000 : 7000), bp = Biquad.bp(shaker ? 6500 : 10000, 0.8);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = shaker ? Math.min(1, t / 0.02) * Math.exp(-t * 30) : Math.exp(-t * (open ? 9 : 70));
+    out[i] = (hp.run(nz[i]) * 0.5 + bp.run(nz[i]) * 0.5) * env * v;
+  }
+  return out;
+}
+/** tímpano afinado */
+export function timpani(f: number, v = 1) {
+  const n = Math.floor(2.2 * SR);
+  const out = new Float32Array(n);
+  const nz = noise(n), lp = Biquad.lp(700);
+  for (const [r, a] of [[1, 1], [1.5, 0.45], [1.98, 0.25], [2.44, 0.12]] as const)
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      out[i] += Math.sin(2 * Math.PI * f * r * (1 + 0.01 * Math.exp(-t * 10)) * t) * a * Math.exp(-t * (1.6 + r));
+    }
+  for (let i = 0; i < n; i++) out[i] = (out[i] + lp.run(nz[i]) * 0.5 * Math.exp((-i / SR) * 40)) * v * 0.6;
   return out;
 }
 

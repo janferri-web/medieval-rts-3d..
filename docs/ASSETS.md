@@ -102,6 +102,7 @@ Gerados pelo projeto na expansão das Areias do Norte (inspirada no Jalapão —
 - Bombarda de campanha (unidade de cerco) e balas de pedra: geometria procedural própria (`campaign/Siege.ts`) com os materiais dos edifícios.
 
 ## Trilha sonora (original, procedural)
-- 18 faixas instrumentais em estilo de fantasia oriental (escalas pentatônicas, cítara guzheng, pipa, flautas dizi/xiao, erhu, naipe de cordas, coro sintetizado, piano, harpa, trompa, sinos, tambores) **compostas por regras e sintetizadas pelo próprio projeto** — nenhuma amostra, gravação ou trecho de música de terceiros. Inspiração apenas de gênero; nenhuma melodia copiada.
-- Composição: `scripts/music/compose.ts` (frases com motivo/variação, progressões por modo, cadências, arranjo). Síntese: `scripts/music/synth.ts` (osciladores por tabela, cordas dedilhadas, vozes de sopro/arco com vibrato e portamento, percussão, reverberação). Determinístico pelas sementes.
-- Saída: `public/music/faixa_NN.ogg` (Opus 48 kbps, codificado com ffmpeg) + `index.json`. Regenerar: `npm run music`.
+- 10 músicas instrumentais **compostas à mão e sintetizadas pelo próprio projeto** (melodias escritas nota a nota no código) — nenhuma amostra, gravação ou trecho de música de terceiros. Inspiração apenas de gênero (música oriental tranquila; temas de aventura dos jogos de exploração); nenhuma melodia copiada.
+- Instrumentos sintetizados: cítara guzheng, pipa, flautas dizi/xiao, erhu, ocarina, trompete, onda quadrada, naipes de cordas (legato, staccato, pizzicato), trompas, violoncelos, coro, piano, harpa, caixinha de música, marimba/xilofone, sinos, gongo, taiko, tambor de moldura, bloco de madeira, caixa, chimbal/chocalho, tímpanos.
+- Composição: `scripts/music/compose.ts` (melodias, cifras, forma e estilo de acompanhamento de cada música). Síntese: `scripts/music/synth.ts` (osciladores por tabela, cordas dedilhadas, vozes de sopro/arco com vibrato, portamento e trinado, percussão, reverberação). Determinístico pelas sementes.
+- Saída: `public/music/musica_NN.ogg` (Opus 64 kbps, codificado com ffmpeg) + `index.json`. Regenerar: `npm run music`.

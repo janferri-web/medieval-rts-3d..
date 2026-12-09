@@ -1,94 +1,54 @@
 {
  "tracks": [
   {
-   "file": "faixa_01.ogg",
-   "title": "Alvorada no Vale",
-   "dur": 199
+   "file": "musica_01.ogg",
+   "title": "Jardim de Chá",
+   "dur": 162
   },
   {
-   "file": "faixa_02.ogg",
-   "title": "Ventos da Serra",
-   "dur": 224
+   "file": "musica_02.ogg",
+   "title": "Lago de Lótus",
+   "dur": 147
   },
   {
-   "file": "faixa_03.ogg",
-   "title": "Porto ao Entardecer",
-   "dur": 211
+   "file": "musica_03.ogg",
+   "title": "Vila ao Amanhecer",
+   "dur": 144
   },
   {
-   "file": "faixa_04.ogg",
-   "title": "Campos de Cevada",
-   "dur": 195
+   "file": "musica_04.ogg",
+   "title": "Rumo ao Horizonte",
+   "dur": 112
   },
   {
-   "file": "faixa_05.ogg",
-   "title": "Lago Espelhado",
-   "dur": 213
+   "file": "musica_05.ogg",
+   "title": "Pulos e Moedas",
+   "dur": 128
   },
   {
-   "file": "faixa_06.ogg",
-   "title": "Caminho dos Mercadores",
-   "dur": 187
+   "file": "musica_06.ogg",
+   "title": "Templo da Montanha",
+   "dur": 155
   },
   {
-   "file": "faixa_07.ogg",
-   "title": "Lua sobre o Castelo",
-   "dur": 220
+   "file": "musica_07.ogg",
+   "title": "Mercado de Seda",
+   "dur": 138
   },
   {
-   "file": "faixa_08.ogg",
-   "title": "Estandartes do Reino",
-   "dur": 199
+   "file": "musica_08.ogg",
+   "title": "Céu de Lanternas",
+   "dur": 179
   },
   {
-   "file": "faixa_09.ogg",
-   "title": "Neve nos Picos",
-   "dur": 206
+   "file": "musica_09.ogg",
+   "title": "Caverna de Cristal",
+   "dur": 138
   },
   {
-   "file": "faixa_10.ogg",
-   "title": "Floresta Antiga",
-   "dur": 217
-  },
-  {
-   "file": "faixa_11.ogg",
-   "title": "Festa na Aldeia",
-   "dur": 173
-  },
-  {
-   "file": "faixa_12.ogg",
-   "title": "Memórias do Fundador",
-   "dur": 213
-  },
-  {
-   "file": "faixa_13.ogg",
-   "title": "Rio de Lajedo",
-   "dur": 189
-  },
-  {
-   "file": "faixa_14.ogg",
-   "title": "Chapada Dourada",
-   "dur": 205
-  },
-  {
-   "file": "faixa_15.ogg",
-   "title": "Céu de Tempestade",
-   "dur": 186
-  },
-  {
-   "file": "faixa_16.ogg",
-   "title": "Retorno ao Lar",
-   "dur": 224
-  },
-  {
-   "file": "faixa_17.ogg",
-   "title": "Jardins de Seda",
-   "dur": 194
-  },
-  {
-   "file": "faixa_18.ogg",
-   "title": "Horizonte Infinito",
-   "dur": 220
+   "file": "musica_10.ogg",
+   "title": "Lenda do Dragão",
+   "dur": 142
   }
  ]
 }

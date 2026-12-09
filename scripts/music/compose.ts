@@ -1,576 +1,636 @@
 /**
- * Trilha sonora original do jogo: 18 faixas compostas por regras e sintetizadas offline por
- * `synth.ts`, no estilo das trilhas de MMORPG de fantasia chinesa (orquestra + instrumentos
- * tradicionais): melodias pentatônicas líricas de notas longas com ornamentos (deslizes do erhu,
- * apojaturas e trinados da flauta dizi/xiao, tremolo e notas pressionadas da cítara guzheng),
- * sobre naipe de cordas sustentando os acordes, coro etéreo, arpejos de cítara/piano/harpa,
- * baixo de violoncelos e reverberação de salão. Cada faixa cresce em camadas até um clímax em que
- * os violinos dobram a melodia (tutti), e volta ao silêncio no final.
- * Nenhuma melodia, gravação ou amostra de terceiros: só regras de composição e síntese própria.
- * Determinístico: a mesma semente gera sempre a mesma faixa.
+ * Trilha sonora original do jogo: 10 músicas compostas à mão (melodia nota a nota, harmonia,
+ * forma e arranjo próprios de cada uma) e sintetizadas offline por `synth.ts`.
+ * Metade oriental e tranquila (cítara guzheng, flautas dizi/xiao, erhu, pipa, piano, caixinha de
+ * música), metade de aventura no espírito dos jogos de exploração (ocarina e cordas pastorais,
+ * marcha de metais, tema saltitante com xilofone, caverna de marimba, lenda épica com taikos).
+ * Nenhuma melodia, gravação ou amostra de terceiros. Determinístico.
  *
- *   npx tsx scripts/music/compose.ts            → todas as faixas em public/music/
- *   npx tsx scripts/music/compose.ts 3 7        → só as faixas 3 e 7 (1-based)
- *   WAV=1 …                                     → guarda também o .wav (.cache/music)
+ * Notação das melodias: `NOTA:duração` em tempos (ex. `F#5:1.5`), `-:1` = pausa, `|` separa
+ * compassos (conferidos). Sufixos: `*` nota sustentada ornamentada (tremolo na cítara/pipa,
+ * trinado nas flautas), `~` chega deslizando de baixo (erhu/flautas; nota pressionada na cítara),
+ * `^` apojatura de cima, `t` trinado.
+ *
+ *   npx tsx scripts/music/compose.ts        → todas em public/music/
+ *   npx tsx scripts/music/compose.ts 3 7    → só as músicas 3 e 7
  */
-import { writeFileSync, mkdirSync, existsSync, readFileSync, unlinkSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, readFileSync, unlinkSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { SR, Rng, mtof, Mix, Biquad, pluck, line, section, pad, choir, piano, bell, taiko, frameDrum, woodblock, swell, gong, reverb, sub, type LineNote, type LineKind } from './synth';
+import {
+  SR, Rng, mtof, Mix, Biquad, pluck, line, section, pad, choir, piano, bell, taiko, frameDrum, woodblock, swell, gong, reverb, sub,
+  marimba, musicBox, pizz, snare, hat, timpani, type LineNote, type LineKind,
+} from './synth';
 
-// ------------------------------------------------------------------ teoria
-const MAJOR = [0, 2, 4, 5, 7, 9, 11];
-const PENT = [0, 2, 4, 7, 9];
-type Mode = 'gong' | 'shang' | 'zhi' | 'yu';
-/** grau (escala maior da tônica "gong") onde o modo repousa */
-const HOME_DEG: Record<Mode, number> = { gong: 0, shang: 1, zhi: 4, yu: 5 };
-const PROGS: Record<Mode, number[][]> = {
-  gong: [[0, 5, 3, 4], [0, 3, 4, 0], [5, 3, 0, 4], [0, 2, 3, 4], [3, 4, 2, 5], [0, 4, 5, 3], [0, 5, 1, 4]],
-  zhi: [[4, 3, 0, 4], [4, 0, 3, 4], [4, 1, 3, 4], [4, 5, 3, 0]],
-  yu: [[5, 3, 4, 5], [5, 1, 4, 5], [5, 2, 3, 4], [5, 3, 0, 4], [5, 4, 3, 2], [5, 3, 1, 4]],
-  shang: [[1, 4, 1, 0], [1, 3, 4, 1], [1, 5, 3, 4]],
+// ------------------------------------------------------------------ notação
+const NAMES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function midi(s: string) {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(s);
+  if (!m) throw new Error('nota inválida ' + s);
+  return 12 * (Number(m[3]) + 1) + NAMES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+}
+interface N { t: number; d: number; p: number; v: number; orn: string }
+function mel(src: string, bar: number): N[] {
+  const out: N[] = [];
+  let t = 0;
+  src.split('|').forEach((bs, bi) => {
+    let sum = 0;
+    for (const tok of bs.trim().split(/\s+/).filter(Boolean)) {
+      const m = /^([^:]+):([\d.]+)([*~^t]*)$/.exec(tok);
+      if (!m) throw new Error('token inválido ' + tok);
+      const d = Number(m[2]);
+      if (m[1] !== '-') out.push({ t: t + sum, d, p: midi(m[1]), v: d >= 1.5 ? 0.85 : 0.75, orn: m[3] });
+      sum += d;
+    }
+    if (Math.abs(sum - bar) > 1e-6) throw new Error(`compasso ${bi + 1} soma ${sum} ≠ ${bar}: ${bs}`);
+    t += bar;
+  });
+  return out;
+}
+const QUAL: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], sus4: [0, 5, 7], sus2: [0, 2, 7], dim: [0, 3, 6], add9: [0, 4, 7, 2] };
+function chord(s: string) {
+  const m = /^([A-G])([#b]?)(.*)$/.exec(s);
+  if (!m || !(m[3] in QUAL)) throw new Error('acorde inválido ' + s);
+  const root = (NAMES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  return { root, pcs: QUAL[m[3]].map((x) => (root + x) % 12) };
+}
+type Chord = ReturnType<typeof chord>;
+/** notas do acorde entre lo e hi */
+const tones = (c: Chord, lo: number, hi: number) => {
+  const o: number[] = [];
+  for (let m = lo; m <= hi; m++) if (c.pcs.includes(m % 12)) o.push(m);
+  return o;
 };
-const chordPcs = (gong: number, deg: number) => [0, 2, 4].map((k) => (gong + MAJOR[(deg + k) % 7]) % 12);
+const rootIn = (c: Chord, lo: number) => lo + ((c.root - lo + 120) % 12);
 
-type Perc = 'none' | 'soft' | 'march' | 'festive' | 'epic' | 'tense';
-type Wind = 'dizi' | 'xiao' | 'erhu' | 'cello' | 'horn';
-type Plucked = 'guzheng' | 'pipa' | 'piano';
-type Lead = Wind | Plucked;
-const isPlucked = (l: string): l is Plucked => l === 'guzheng' || l === 'pipa' || l === 'piano';
-interface Spec {
+// ------------------------------------------------------------------ músicas
+type Lead = LineKind | 'guzheng' | 'pipa' | 'piano' | 'harp' | 'musicbox' | 'marimba' | 'xylo' | 'hornsec' | 'violsec';
+type Style = 'teagarden' | 'waltz' | 'pastoral' | 'march' | 'bouncy' | 'temple' | 'festival' | 'lantern' | 'cave' | 'epic';
+interface Pass {
+  sec: string;
+  lead?: Lead;
+  /** transposição da melodia (semitons) */
+  tr?: number;
+  /** dobras: instrumento e transposição */
+  dbl?: [Lead, number][];
+  /** 0 calmo … 3 pleno */
+  e: number;
+  /** contracanto sustentado */
+  counter?: Lead;
+  /** modulação de todo o trecho (semitons) */
+  key?: number;
+}
+interface Track {
   title: string;
   seed: number;
   bpm: number;
-  mode: Mode;
-  /** classe de altura da tônica gong (0 = dó) */
-  gong: number;
-  lead1: Lead;
-  lead2: Lead;
-  arp: 'guzheng' | 'harp' | 'pipa' | 'piano';
-  perc: Perc;
-  density: 'calm' | 'flow' | 'lively';
-  /** 0..1 reverberação */
+  bar: number;
+  style: Style;
   space: number;
-  /** duração alvo (s) */
-  len: number;
+  secs: Record<string, { mel?: string; ch: string[] }>;
+  form: Pass[];
 }
 
-const TRACKS: Spec[] = [
-  { title: 'Alvorada no Vale', seed: 101, bpm: 70, mode: 'gong', gong: 2, lead1: 'dizi', lead2: 'guzheng', arp: 'guzheng', perc: 'soft', density: 'flow', space: 0.75, len: 200 },
-  { title: 'Ventos da Serra', seed: 202, bpm: 62, mode: 'yu', gong: 5, lead1: 'erhu', lead2: 'xiao', arp: 'harp', perc: 'none', density: 'calm', space: 0.9, len: 210 },
-  { title: 'Porto ao Entardecer', seed: 303, bpm: 66, mode: 'yu', gong: 7, lead1: 'xiao', lead2: 'erhu', arp: 'piano', perc: 'soft', density: 'calm', space: 0.85, len: 205 },
-  { title: 'Campos de Cevada', seed: 404, bpm: 92, mode: 'gong', gong: 0, lead1: 'dizi', lead2: 'pipa', arp: 'pipa', perc: 'festive', density: 'lively', space: 0.6, len: 180 },
-  { title: 'Lago Espelhado', seed: 505, bpm: 56, mode: 'zhi', gong: 3, lead1: 'guzheng', lead2: 'xiao', arp: 'piano', perc: 'none', density: 'calm', space: 0.95, len: 210 },
-  { title: 'Caminho dos Mercadores', seed: 606, bpm: 96, mode: 'zhi', gong: 9, lead1: 'pipa', lead2: 'dizi', arp: 'guzheng', perc: 'festive', density: 'lively', space: 0.6, len: 180 },
-  { title: 'Lua sobre o Castelo', seed: 707, bpm: 54, mode: 'yu', gong: 0, lead1: 'xiao', lead2: 'erhu', arp: 'guzheng', perc: 'none', density: 'calm', space: 1, len: 215 },
-  { title: 'Estandartes do Reino', seed: 808, bpm: 80, mode: 'gong', gong: 5, lead1: 'erhu', lead2: 'horn', arp: 'pipa', perc: 'march', density: 'flow', space: 0.75, len: 195 },
-  { title: 'Neve nos Picos', seed: 909, bpm: 58, mode: 'shang', gong: 10, lead1: 'dizi', lead2: 'guzheng', arp: 'harp', perc: 'none', density: 'calm', space: 1, len: 210 },
-  { title: 'Floresta Antiga', seed: 1010, bpm: 64, mode: 'yu', gong: 2, lead1: 'erhu', lead2: 'guzheng', arp: 'guzheng', perc: 'soft', density: 'flow', space: 0.9, len: 205 },
-  { title: 'Festa na Aldeia', seed: 1111, bpm: 104, mode: 'gong', gong: 7, lead1: 'dizi', lead2: 'pipa', arp: 'pipa', perc: 'festive', density: 'lively', space: 0.55, len: 175 },
-  { title: 'Memórias do Fundador', seed: 1212, bpm: 56, mode: 'yu', gong: 8, lead1: 'erhu', lead2: 'piano', arp: 'piano', perc: 'none', density: 'calm', space: 0.95, len: 215 },
-  { title: 'Rio de Lajedo', seed: 1313, bpm: 74, mode: 'zhi', gong: 0, lead1: 'dizi', lead2: 'erhu', arp: 'guzheng', perc: 'soft', density: 'flow', space: 0.8, len: 195 },
-  { title: 'Chapada Dourada', seed: 1414, bpm: 68, mode: 'gong', gong: 4, lead1: 'cello', lead2: 'dizi', arp: 'harp', perc: 'soft', density: 'flow', space: 0.9, len: 200 },
-  { title: 'Céu de Tempestade', seed: 1515, bpm: 86, mode: 'yu', gong: 3, lead1: 'erhu', lead2: 'horn', arp: 'pipa', perc: 'tense', density: 'flow', space: 0.8, len: 185 },
-  { title: 'Retorno ao Lar', seed: 1616, bpm: 62, mode: 'gong', gong: 9, lead1: 'xiao', lead2: 'cello', arp: 'piano', perc: 'soft', density: 'calm', space: 0.9, len: 205 },
-  { title: 'Jardins de Seda', seed: 1717, bpm: 72, mode: 'zhi', gong: 5, lead1: 'guzheng', lead2: 'dizi', arp: 'harp', perc: 'soft', density: 'flow', space: 0.85, len: 195 },
-  { title: 'Horizonte Infinito', seed: 1818, bpm: 72, mode: 'yu', gong: 2, lead1: 'erhu', lead2: 'dizi', arp: 'guzheng', perc: 'epic', density: 'flow', space: 0.9, len: 215 },
+const TRACKS: Track[] = [
+  {
+    title: 'Jardim de Chá', seed: 11, bpm: 60, bar: 4, style: 'teagarden', space: 0.9,
+    secs: {
+      intro: { ch: ['D', 'G', 'D', 'A'] },
+      A: {
+        mel: 'A4:1.5 B4:.5 D5:2* | E5:1 D5:.5 B4:.5 A4:2 | B4:1 D5:1 E5:1.5~ F#5:.5 | E5:3* -:1 | F#5:1.5 E5:.5 D5:1 B4:1 | A4:1 B4:.5 A4:.5 F#4:2 | E4:1 F#4:1 A4:1 B4:1^ | D5:4*',
+        ch: ['D', 'G', 'Em7', 'A', 'Bm', 'D', 'A', 'D'],
+      },
+      B: {
+        mel: 'F#5:2^ A5:1 F#5:1 | E5:2 D5:2 | B4:1 D5:1 E5:2~ | F#5:4* | A5:1.5 F#5:.5 E5:1 D5:1 | E5:2 B4:2 | A4:1 B4:1 D5:1 E5:1 | D5:2* -:2',
+        ch: ['Bm', 'G', 'Em', 'F#m', 'D', 'G', 'Em7', 'D'],
+      },
+      outro: { mel: 'A4:1.5 B4:.5 D5:2* | E5:1 D5:.5 B4:.5 A4:2 | -:4 | -:4', ch: ['G', 'A', 'D', 'D'] },
+    },
+    form: [
+      { sec: 'intro', e: 0 },
+      { sec: 'A', lead: 'guzheng', e: 1 },
+      { sec: 'A', lead: 'xiao', e: 1, counter: 'guzheng' },
+      { sec: 'B', lead: 'xiao', e: 2 },
+      { sec: 'A', lead: 'guzheng', dbl: [['xiao', 0]], e: 2 },
+      { sec: 'outro', lead: 'guzheng', e: 0 },
+    ],
+  },
+  {
+    title: 'Lago de Lótus', seed: 22, bpm: 70, bar: 3, style: 'waltz', space: 0.85,
+    secs: {
+      intro: { ch: ['Bm', 'G', 'D', 'A'] },
+      A: { mel: 'F#5:2 E5:1 | D5:1 E5:1 F#5:1 | A5:3* | F#5:2 -:1 | E5:1.5 D5:.5 B4:1 | D5:2 E5:1 | F#5:1 E5:1 D5:1 | B4:3*', ch: ['Bm', 'G', 'D', 'Bm', 'Em', 'G', 'D', 'Bm'] },
+      B: { mel: 'A5:1 B5:1 D6:1 | B5:2 A5:1 | F#5:1 A5:1 B5:1 | E5:3* | D5:1 E5:1 F#5:1 | A5:2^ F#5:1 | E5:2 D5:1 | E5:3', ch: ['D', 'G', 'Bm', 'Em', 'G', 'D', 'A', 'A'] },
+      outro: { mel: 'F#5:2 E5:1 | D5:1 E5:1 F#5:1 | B4:3* | -:3', ch: ['Em', 'A', 'Bm', 'Bm'] },
+    },
+    form: [
+      { sec: 'intro', e: 0 },
+      { sec: 'A', lead: 'piano', e: 1 },
+      { sec: 'A', lead: 'dizi', e: 1 },
+      { sec: 'B', lead: 'dizi', e: 2, counter: 'violsec' },
+      { sec: 'B', lead: 'erhu', tr: -12, e: 2 },
+      { sec: 'A', lead: 'dizi', dbl: [['violsec', -12]], e: 3 },
+      { sec: 'A', lead: 'piano', e: 1 },
+      { sec: 'outro', lead: 'piano', e: 0 },
+    ],
+  },
+  {
+    title: 'Vila ao Amanhecer', seed: 33, bpm: 216, bar: 6, style: 'pastoral', space: 0.6,
+    secs: {
+      intro: { ch: ['G', 'D'] },
+      A: { mel: 'D5:2 G5:1 B5:2 A5:1 | G5:3 D5:3 | E5:2 F#5:1 G5:2 A5:1 | B5:6* | C6:2 B5:1 A5:2 G5:1 | E5:3 G5:3 | F#5:2 E5:1 D5:2 F#5:1 | G5:6', ch: ['G', 'G', 'C', 'G', 'Am', 'C', 'D', 'G'] },
+      B: { mel: 'E5:2 G5:1 B5:3 | A5:2 G5:1 F#5:3 | G5:2 A5:1 B5:2 D6:1 | C6:6* | B5:2 A5:1 G5:2 E5:1 | D5:3 G5:3 | A5:2 B5:1 A5:2 F#5:1 | D5:6', ch: ['Em', 'D', 'G', 'C', 'Em', 'G', 'D', 'D'] },
+      outro: { mel: 'D5:2 G5:1 B5:2 A5:1 | G5:6 | -:6', ch: ['C', 'G', 'G'] },
+    },
+    form: [
+      { sec: 'intro', e: 0 },
+      { sec: 'A', lead: 'ocarina', e: 1 },
+      { sec: 'A', lead: 'ocarina', e: 2, counter: 'violsec' },
+      { sec: 'B', lead: 'violsec', tr: -12, e: 2 },
+      { sec: 'A', lead: 'ocarina', dbl: [['violsec', -12]], e: 3 },
+      { sec: 'B', lead: 'ocarina', e: 2 },
+      { sec: 'A', lead: 'ocarina', dbl: [['dizi', 0]], e: 3 },
+      { sec: 'B', lead: 'dizi', e: 1, key: 2 },
+      { sec: 'A', lead: 'ocarina', e: 2, key: 2, counter: 'violsec' },
+      { sec: 'B', lead: 'violsec', tr: -12, dbl: [['ocarina', 0]], e: 3, key: 2 },
+      { sec: 'A', lead: 'ocarina', dbl: [['violsec', -12], ['dizi', 0]], e: 3, key: 2 },
+      { sec: 'outro', lead: 'ocarina', e: 1, key: 2 },
+    ],
+  },
+  {
+    title: 'Rumo ao Horizonte', seed: 44, bpm: 120, bar: 4, style: 'march', space: 0.65,
+    secs: {
+      intro: { mel: '-:2 F4:.5 F4:.5 Bb4:1 | F5:3 -:1 | Eb5:.5 D5:.5 C5:1 D5:1 F4:1 | Bb4:4', ch: ['Bb', 'Bb', 'F', 'Bb'] },
+      A: { mel: 'Bb4:1.5 F4:.5 Bb4:1 C5:.5 D5:.5 | Eb5:1.5 D5:.5 C5:2 | Bb4:1.5 F4:.5 Bb4:1 D5:.5 F5:.5 | Bb5:3 -:1 | Ab5:1.5 G5:.5 F5:1 Eb5:1 | F5:1.5 Eb5:.5 D5:2 | C5:1 D5:1 Eb5:1 C5:1 | F5:3 -:1', ch: ['Bb', 'Eb', 'Bb', 'Bb', 'Ab', 'Bb', 'Cm', 'F'] },
+      A2: { mel: 'Bb4:1.5 F4:.5 Bb4:1 C5:.5 D5:.5 | Eb5:1.5 D5:.5 C5:2 | Bb4:1.5 F4:.5 Bb4:1 D5:.5 F5:.5 | Bb5:3 -:1 | Ab5:1.5 G5:.5 F5:1 Eb5:1 | F5:1.5 Eb5:.5 D5:2 | Eb5:1 D5:1 C5:1 D5:1 | Bb4:4', ch: ['Bb', 'Eb', 'Bb', 'Bb', 'Ab', 'Bb', 'F', 'Bb'] },
+      B: { mel: 'G5:2 F5:1 D5:1 | Eb5:2 D5:1 C5:1 | D5:1.5 C5:.5 Bb4:1 A4:1 | G4:3 -:1 | Eb5:2 F5:1 G5:1 | Ab5:2 G5:1 F5:1 | G5:1 F5:1 Eb5:1 D5:1 | C5:2 F5:2', ch: ['Gm', 'Eb', 'F', 'Gm', 'Cm', 'Ab', 'Eb', 'F'] },
+      outro: { mel: 'Bb4:1 D5:1 F5:1 Bb5:1 | Bb5:4', ch: ['Bb', 'Bb'] },
+    },
+    form: [
+      { sec: 'intro', lead: 'hornsec', e: 1 },
+      { sec: 'A', lead: 'trumpet', e: 2 },
+      { sec: 'A2', lead: 'trumpet', e: 2 },
+      { sec: 'B', lead: 'violsec', e: 2, counter: 'hornsec' },
+      { sec: 'B', lead: 'violsec', dbl: [['trumpet', -12]], e: 3 },
+      { sec: 'A', lead: 'trumpet', dbl: [['violsec', 0]], e: 3 },
+      { sec: 'A2', lead: 'trumpet', dbl: [['hornsec', -12], ['violsec', 0]], e: 3 },
+      { sec: 'outro', lead: 'trumpet', dbl: [['hornsec', -12]], e: 3 },
+    ],
+  },
+  {
+    title: 'Pulos e Moedas', seed: 55, bpm: 144, bar: 4, style: 'bouncy', space: 0.4,
+    secs: {
+      intro: { ch: ['C', 'G7'] },
+      A: { mel: 'E5:.5 G5:.5 -:.5 C6:.5 -:.5 G5:.5 E5:1 | F5:.5 A5:.5 -:.5 C6:.5 B5:.5 A5:.5 G5:1 | E5:.5 G5:.5 -:.5 C6:.5 -:.5 D6:.5 E6:1 | D6:.5 C6:.5 A5:.5 G5:.5 -:2 | A5:.5 -:.5 A5:.5 B5:.5 C6:1 A5:1 | G5:.5 E5:.5 -:.5 C5:.5 D5:1 E5:1 | F5:.5 E5:.5 D5:.5 E5:.5 F5:.5 G5:.5 A5:.5 B5:.5 | C6:1 G5:.5 E5:.5 C5:1 -:1', ch: ['C', 'F', 'C', 'G', 'F', 'C', 'G7', 'C'] },
+      B: { mel: 'A5:1 -:.5 A5:.5 G5:.5 A5:.5 -:1 | F5:1 -:.5 F5:.5 E5:.5 F5:.5 -:1 | D5:.5 E5:.5 F5:.5 G5:.5 A5:.5 B5:.5 C6:1 | B5:2 G5:2 | A5:1 -:.5 A5:.5 G5:.5 A5:.5 C6:1 | D6:1 C6:.5 A5:.5 F5:1 -:1 | E5:.5 F5:.5 G5:.5 E5:.5 D5:1 G5:1 | G5:2 -:2', ch: ['Am', 'Dm', 'G', 'Em', 'Am', 'F', 'Dm7', 'G7'] },
+      C: { mel: 'C5:.5 E5:.5 G5:.5 C6:.5 -:2 | B4:.5 D5:.5 G5:.5 B5:.5 -:2 | A4:.5 C5:.5 F5:.5 A5:.5 -:2 | G5:.5 F5:.5 E5:.5 D5:.5 G4:1 -:1', ch: ['C', 'G', 'F', 'G7'] },
+      outro: { mel: 'C6:.5 -:.5 G5:.5 -:.5 C5:1 -:1 | -:4', ch: ['C', 'C'] },
+    },
+    form: [
+      { sec: 'intro', e: 1 },
+      { sec: 'A', lead: 'square', dbl: [['xylo', 0]], e: 2 },
+      { sec: 'B', lead: 'square', e: 2 },
+      { sec: 'A', lead: 'trumpet', dbl: [['xylo', 0]], e: 3 },
+      { sec: 'C', lead: 'xylo', e: 1 },
+      { sec: 'B', lead: 'marimba', dbl: [['square', 0]], e: 2 },
+      { sec: 'A', lead: 'square', dbl: [['xylo', 0]], e: 3 },
+      { sec: 'C', lead: 'xylo', e: 1, key: 2 },
+      { sec: 'A', lead: 'square', dbl: [['xylo', 0], ['trumpet', -12]], e: 3, key: 2 },
+      { sec: 'B', lead: 'square', dbl: [['xylo', 0]], e: 3, key: 2 },
+      { sec: 'A', lead: 'square', dbl: [['xylo', 0], ['trumpet', -12]], e: 3, key: 2 },
+      { sec: 'outro', lead: 'xylo', e: 2, key: 2 },
+    ],
+  },
+  {
+    title: 'Templo da Montanha', seed: 66, bpm: 76, bar: 4, style: 'temple', space: 1,
+    secs: {
+      intro: { ch: ['Dm', 'Dm', 'Eb', 'Dm'] },
+      A: { mel: 'D5:2~ Eb5:1 D5:1 | C5:1 A4:1 Bb4:2 | A4:1.5 G4:.5 F4:1 G4:1 | A4:4* | D5:1 F5:1 G5:1.5~ F5:.5 | Eb5:2 D5:2 | C5:1 Bb4:1 A4:1 G4:1 | A4:2 D5:2*', ch: ['Dm', 'Bb', 'F', 'Asus4', 'Dm', 'Eb', 'Cm', 'Dm'] },
+      B: { mel: 'F5:3 G5:1 | A5:2 G5:1 F5:1 | Eb5:3 D5:1 | C5:4* | D5:1 Eb5:1 F5:1 A5:1 | Bb5:2 A5:2 | G5:1.5 F5:.5 Eb5:1 C5:1 | D5:4*', ch: ['Bb', 'F', 'Eb', 'Cm', 'Dm', 'Bb', 'Cm', 'Dm'] },
+      outro: { ch: ['Dm', 'Eb', 'Dm', 'Dm'] },
+    },
+    form: [
+      { sec: 'intro', e: 0 },
+      { sec: 'A', lead: 'erhu', e: 1 },
+      { sec: 'B', lead: 'xiao', e: 1 },
+      { sec: 'A', lead: 'erhu', e: 2 },
+      { sec: 'B', lead: 'xiao', dbl: [['violsec', -12]], e: 3 },
+      { sec: 'A', lead: 'erhu', e: 2 },
+      { sec: 'outro', e: 0 },
+    ],
+  },
+  {
+    title: 'Mercado de Seda', seed: 77, bpm: 126, bar: 4, style: 'festival', space: 0.55,
+    secs: {
+      intro: { ch: ['A', 'E', 'A', 'E'] },
+      A: { mel: 'E5:.5 F#5:.5 A5:1 F#5:.5 E5:.5 C#5:1 | B4:.5 C#5:.5 E5:.5 F#5:.5 E5:2* | A5:.5 B5:.5 C#6:1 B5:.5 A5:.5 F#5:1 | E5:.5 F#5:.5 E5:.5 C#5:.5 B4:2 | C#5:.5 E5:.5 F#5:.5 A5:.5 B5:1 A5:1 | F#5:.5 E5:.5 C#5:.5 E5:.5 F#5:2* | E5:.5 C#5:.5 B4:.5 C#5:.5 E5:.5 F#5:.5 E5:.5 C#5:.5 | A4:2 -:2', ch: ['A', 'E', 'D', 'E', 'A', 'F#m', 'E', 'A'] },
+      B: { mel: 'A5:1.5^ B5:.5 C#6:2 | B5:.5 A5:.5 F#5:1 E5:2 | F#5:1 A5:1 B5:1 C#6:.5 B5:.5 | A5:4t | C#6:1.5 B5:.5 A5:1 F#5:1 | E5:1 F#5:.5 E5:.5 C#5:2 | B4:1 C#5:1 E5:1 F#5:1 | E5:4t', ch: ['A', 'D', 'Bm', 'A', 'F#m', 'A', 'E', 'E'] },
+      outro: { mel: 'A5:1 E5:1 A4:2 | -:4', ch: ['A', 'A'] },
+    },
+    form: [
+      { sec: 'intro', e: 1 },
+      { sec: 'A', lead: 'pipa', e: 2 },
+      { sec: 'A', lead: 'dizi', e: 2 },
+      { sec: 'B', lead: 'dizi', e: 2 },
+      { sec: 'A', lead: 'pipa', dbl: [['dizi', 0]], e: 3 },
+      { sec: 'B', lead: 'erhu', tr: -12, e: 2 },
+      { sec: 'A', lead: 'erhu', e: 2 },
+      { sec: 'B', lead: 'dizi', dbl: [['violsec', -12]], e: 3 },
+      { sec: 'A', lead: 'pipa', dbl: [['dizi', 0], ['violsec', -12]], e: 3 },
+      { sec: 'outro', lead: 'pipa', e: 2 },
+    ],
+  },
+  {
+    title: 'Céu de Lanternas', seed: 88, bpm: 66, bar: 3, style: 'lantern', space: 1,
+    secs: {
+      intro: { ch: ['Eb', 'Ab', 'Eb', 'Bb'] },
+      A: { mel: 'Bb5:1 G5:1 Eb5:1 | F5:2 G5:1 | Ab5:1 G5:1 F5:1 | Eb5:3 | C6:1 Bb5:1 G5:1 | Ab5:1.5 G5:.5 F5:1 | G5:1 F5:1 D5:1 | Bb4:3', ch: ['Eb', 'Bb', 'Ab', 'Eb', 'Cm', 'Fm', 'Bb', 'Bb'] },
+      A2: { mel: 'Bb5:1 G5:1 Eb5:1 | F5:2 G5:1 | Ab5:1 G5:1 F5:1 | Eb5:3 | C6:1 Bb5:1 G5:1 | Ab5:1.5 G5:.5 F5:1 | G5:1 F5:1 Bb4:1 | Eb5:3', ch: ['Eb', 'Bb', 'Ab', 'Eb', 'Cm', 'Fm', 'Bb', 'Eb'] },
+      B: { mel: 'G5:2 Ab5:1 | Bb5:2 C6:1 | Bb5:1 Ab5:1 G5:1 | F5:3* | Ab5:2 Bb5:1 | C6:1 D6:1 Eb6:1 | D6:1 C6:1 Bb5:1 | Bb5:3*', ch: ['Cm', 'Ab', 'Eb', 'Bb', 'Fm', 'Ab', 'Bb', 'Bb'] },
+      outro: { mel: 'Bb5:1 G5:1 Eb5:1 | F5:2 G5:1 | Eb5:3 | -:3', ch: ['Ab', 'Bb', 'Eb', 'Eb'] },
+    },
+    form: [
+      { sec: 'intro', e: 0 },
+      { sec: 'A', lead: 'musicbox', e: 0 },
+      { sec: 'A2', lead: 'musicbox', e: 1 },
+      { sec: 'B', lead: 'xiao', tr: -12, e: 2 },
+      { sec: 'A', lead: 'xiao', tr: -12, e: 2, counter: 'harp' },
+      { sec: 'A2', lead: 'musicbox', dbl: [['violsec', -12]], e: 2 },
+      { sec: 'B', lead: 'xiao', tr: -12, dbl: [['violsec', -12]], e: 3 },
+      { sec: 'A2', lead: 'musicbox', e: 1 },
+      { sec: 'outro', lead: 'musicbox', e: 0 },
+    ],
+  },
+  {
+    title: 'Caverna de Cristal', seed: 99, bpm: 100, bar: 4, style: 'cave', space: 0.95,
+    secs: {
+      intro: { ch: ['Am', 'Am', 'F', 'E'] },
+      A: { mel: 'E5:1.5 C5:.5 A4:1 B4:1 | C5:1 D5:1 E5:2 | F5:1.5 E5:.5 D5:1 C5:1 | B4:3 -:1 | E5:1 A5:1 G5:1 E5:1 | F5:1.5 E5:.5 D5:2 | C5:1 B4:1 A4:1 G#4:1 | A4:3 -:1', ch: ['Am', 'C', 'Dm', 'E', 'Am', 'Dm', 'E', 'Am'] },
+      B: { mel: 'C6:2 B5:1 A5:1 | G5:2 E5:2 | F5:1 G5:1 A5:1 B5:1 | C6:3 -:1 | D6:1.5 C6:.5 B5:1 A5:1 | G#5:2 E5:2 | A5:1 B5:1 C6:1 D6:1 | E6:2 -:2', ch: ['F', 'C', 'G', 'C', 'Dm', 'E', 'Am', 'E'] },
+      outro: { mel: 'E5:1.5 C5:.5 A4:1 B4:1 | A4:4 | -:4 | -:4', ch: ['Am', 'E', 'Am', 'Am'] },
+    },
+    form: [
+      { sec: 'intro', e: 0 },
+      { sec: 'A', lead: 'musicbox', e: 1 },
+      { sec: 'A', lead: 'ocarina', e: 2 },
+      { sec: 'B', lead: 'dizi', e: 2 },
+      { sec: 'A', lead: 'ocarina', dbl: [['musicbox', 12]], e: 2 },
+      { sec: 'B', lead: 'dizi', dbl: [['violsec', -12]], e: 3 },
+      { sec: 'A', lead: 'musicbox', e: 1 },
+      { sec: 'outro', lead: 'musicbox', e: 0 },
+    ],
+  },
+  {
+    title: 'Lenda do Dragão', seed: 110, bpm: 108, bar: 4, style: 'epic', space: 0.8,
+    secs: {
+      intro: { ch: ['Em', 'Em', 'C', 'D'] },
+      A: { mel: 'E5:1 G5:.5 A5:.5 B5:2~ | A5:.5 G5:.5 E5:1 D5:2 | E5:1 G5:.5 A5:.5 B5:1 D6:1 | B5:4* | E6:1.5 D6:.5 B5:1 A5:1 | G5:1 A5:.5 G5:.5 E5:2~ | D5:1 E5:.5 G5:.5 A5:1 B5:1 | E5:4*', ch: ['Em', 'D', 'Em', 'G', 'C', 'Em', 'D', 'Em'] },
+      B: { mel: 'G4:2 A4:1 B4:1 | D5:2 B4:2 | C5:1.5 B4:.5 A4:1 G4:1 | A4:4 | B4:2 C5:1 D5:1 | E5:2 D5:1 B4:1 | A4:1 B4:1 C5:1 A4:1 | B4:4', ch: ['C', 'G', 'Am', 'D', 'G', 'C', 'Am', 'B'] },
+      outro: { mel: 'E5:1 G5:.5 A5:.5 B5:2 | E5:4*', ch: ['Em', 'Em'] },
+    },
+    form: [
+      { sec: 'intro', e: 1 },
+      { sec: 'A', lead: 'erhu', e: 2 },
+      { sec: 'B', lead: 'hornsec', e: 2 },
+      { sec: 'A', lead: 'xiao', tr: -12, e: 1 },
+      { sec: 'B', lead: 'hornsec', dbl: [['violsec', 12]], e: 2 },
+      { sec: 'A', lead: 'erhu', dbl: [['violsec', 0]], e: 3 },
+      { sec: 'B', lead: 'hornsec', dbl: [['violsec', 12], ['trumpet', 12]], e: 3 },
+      { sec: 'A', lead: 'erhu', dbl: [['violsec', 0], ['dizi', 0]], e: 3 },
+      { sec: 'outro', lead: 'erhu', dbl: [['violsec', 0]], e: 3 },
+    ],
+  },
 ];
 
-// ------------------------------------------------------------------ melodia
-interface N {
-  t: number;
-  d: number;
-  p: number;
-  v: number;
-  grace?: number;
-  slide?: number;
-  trill?: number;
-  /** cítara/pipa: tremolo (dedo que repete a nota) */
-  trem?: boolean;
-  chord?: number[];
-  vowel?: 'a' | 'o' | 'u';
-}
-// ritmos líricos: notas longas, poucas notas por compasso, colcheias só como passagem
-const RHY = {
-  calm: [[3, 1], [2, 2], [4], [2, 1, 1], [1.5, 0.5, 2], [3, 0.5, 0.5], [1, 1, 2], [2.5, 0.5, 1]],
-  flow: [[2, 1, 1], [1.5, 0.5, 2], [1, 1, 2], [3, 1], [1, 0.5, 0.5, 2], [2, 2], [0.5, 0.5, 1, 2], [1.5, 0.5, 1, 1]],
-  lively: [[1, 1, 2], [0.5, 0.5, 1, 1, 1], [1, 0.5, 0.5, 2], [1.5, 0.5, 1, 1], [2, 1, 1], [0.5, 0.5, 1, 2]],
-};
-const CAD = { calm: [[4], [2, 2], [1, 3]], flow: [[1, 3], [4], [2, 2]], lively: [[1, 1, 2], [2, 2], [1, 3]] };
-/** contorno em arco da frase: posição relativa na tessitura por compasso */
-const ARCS = [[0.4, 0.6, 0.85, 0.5], [0.5, 0.75, 0.6, 0.4], [0.35, 0.55, 0.75, 0.55], [0.6, 0.85, 0.65, 0.45]];
-
-class Theory {
-  ladder: number[] = [];
-  constructor(readonly s: Spec) {
-    for (let m = 28; m <= 100; m++) if (PENT.includes((m - s.gong + 120) % 12)) this.ladder.push(m);
-  }
-  idxOf(m: number) {
-    let best = 0;
-    for (let i = 0; i < this.ladder.length; i++) if (Math.abs(this.ladder[i] - m) < Math.abs(this.ladder[best] - m)) best = i;
-    return best;
-  }
-  get homePc() {
-    return (this.s.gong + MAJOR[HOME_DEG[this.s.mode]]) % 12;
-  }
-  /** índice mais próximo de `i` cuja classe de altura satisfaz `ok` */
-  near(i: number, ok: (pc: number) => boolean, r: Rng) {
-    const c: number[] = [];
-    for (let k = 0; k <= 4 && c.length < 2; k++) for (const j of k ? [i - k, i + k] : [i]) if (j >= 0 && j < this.ladder.length && ok(this.ladder[j] % 12)) c.push(j);
-    return c.length ? (c.length > 1 && r.next() < 0.3 ? c[1] : c[0]) : i;
-  }
-  /** semitons até o vizinho pentatônico acima/abaixo */
-  up(p: number) {
-    const i = this.idxOf(p);
-    return this.ladder[Math.min(this.ladder.length - 1, i + 1)] - p;
-  }
-  down(p: number) {
-    const i = this.idxOf(p);
-    return this.ladder[Math.max(0, i - 1)] - p;
-  }
-}
-
-/** frase de 4 compassos: contorno em arco, notas fortes nos acordes, cadência longa no fim */
-function phrase(th: Theory, r: Rng, chords: number[], start: number, cad: 'half' | 'full', lo: number, hi: number, dens: Spec['density'], keep: N[] = [], keepBars = 0): N[] {
-  const out: N[] = keep.filter((n) => n.t < keepBars * 4).map((n) => ({ t: n.t, d: n.d, p: n.p, v: n.v }));
-  let cur = out.length ? th.idxOf(out[out.length - 1].p) : start;
-  let lastLeap = 0;
-  const arc = r.pick(ARCS);
-  for (let bar = keepBars; bar < 4; bar++) {
-    const pat = bar === 3 ? r.pick(CAD[dens]) : r.pick(RHY[dens]);
-    const pcs = chordPcs(th.s.gong, chords[bar]);
-    const target = lo + (hi - lo) * arc[bar];
-    let t = bar * 4;
-    pat.forEach((d, k) => {
-      const last = bar === 3 && k === pat.length - 1;
-      const strong = k === 0 || d >= 1.5;
-      let next: number;
-      if (last) {
-        const want = cad === 'full' ? (pc: number) => pc === th.homePc : (pc: number) => pcs.includes(pc) && pc !== th.homePc;
-        next = th.near(cur, want, r);
-      } else if (lastLeap) {
-        next = cur - Math.sign(lastLeap);
-      } else {
-        const dir = Math.sign(target - cur);
-        const w = (s: number) => (Math.sign(s) === dir ? 1.8 : 1);
-        const step = r.weighted([[-1, 28 * w(-1)], [1, 28 * w(1)], [0, 5], [-2, 10 * w(-2)], [2, 10 * w(2)], [-3, 3], [3, 4 * w(3)]] as const);
-        next = cur + step;
-        if (strong) next = th.near(next, (pc) => pcs.includes(pc), r);
-      }
-      next = Math.max(lo, Math.min(hi, next));
-      lastLeap = Math.abs(next - cur) >= 2 && !last ? next - cur : 0;
-      cur = next;
-      out.push({ t, d, p: th.ladder[cur], v: (strong ? 0.85 : 0.7) + r.range(-0.05, 0.05) });
-      t += d;
-    });
-  }
-  return out;
-}
-
-/** ornamentos idiomáticos de cada instrumento (decididos na composição, determinísticos) */
-function ornament(th: Theory, r: Rng, inst: Lead, ns: N[]): N[] {
-  return ns.map((n, k) => {
-    const o: N = { ...n };
-    const prev = ns[k - 1];
-    const next = ns[k + 1];
-    const endsPhrase = !next || next.t - (n.t + n.d) > 0.1 || n.d >= 3;
-    if (inst === 'dizi' || inst === 'xiao') {
-      if (n.d >= 1 && r.next() < (inst === 'dizi' ? 0.38 : 0.25)) o.grace = th.up(n.p);
-      if (n.d >= 2 && endsPhrase && r.next() < (inst === 'dizi' ? 0.45 : 0.25)) (o.trill = th.up(n.p)), (o.grace = undefined);
-    } else if (inst === 'erhu' || inst === 'cello' || inst === 'horn') {
-      if (prev && n.p > prev.p && n.d >= 1 && r.next() < 0.45) o.slide = th.down(n.p);
-      else if (n.d >= 2 && r.next() < 0.2) o.slide = th.down(n.p);
-    } else if (inst === 'guzheng' || inst === 'pipa') {
-      if (n.d >= 2 && r.next() < 0.5) o.trem = true;
-    }
-    return o;
-  });
-}
-
-// ------------------------------------------------------------------ partitura
-type Inst = Lead | 'violins' | 'counter' | 'pad' | 'choir' | 'bass' | 'arp' | 'spic' | 'perc' | 'bell' | 'gliss';
-interface Part { inst: Inst; notes: N[]; gain: number; pan: number; send: number }
-interface Score { bars: number; parts: Part[]; chords: number[]; sections: { at: number; kind: string }[] }
-/** energia de cada seção (0 introdução … 3 clímax) */
-const ENERGY: Record<string, number> = { intro: 0, A: 1, B: 2, C: 1, A2: 2, B2: 3, A3: 3, outro: 0 };
-const RANGE: Record<Lead, [number, number]> = { dizi: [72, 93], xiao: [60, 79], erhu: [62, 86], guzheng: [62, 86], pipa: [62, 84], piano: [64, 86], cello: [48, 67], horn: [55, 74] };
-
-function compose(s: Spec): Score {
-  const r = new Rng(s.seed);
-  const th = new Theory(s);
-  const home = HOME_DEG[s.mode];
-  const progs = PROGS[s.mode];
-  const rng = (l: Lead) => [th.idxOf(RANGE[l][0]), th.idxOf(RANGE[l][1])] as const;
-
-  // estrutura: introdução 4 + seções de 16 (+ ponte de 8) + final 4; termina no clímax
-  const totalBars = Math.round((s.len * s.bpm) / 240);
-  const main: string[] = [];
-  let left = totalBars - 8;
-  const cycle = ['A', 'B', 'A2', 'B2', 'A3'];
-  for (let i = 0; left >= 12 && i < cycle.length; i++) {
-    main.push(cycle[i]);
-    left -= 16;
-  }
-  if (main.length === 2) main[1] = 'B2';
-  if (main.length >= 3) {
-    main[main.length - 1] = main[main.length - 1].startsWith('A') ? 'A3' : 'B2';
-    if (main.length >= 4 && main[main.length - 2].startsWith('B')) main[main.length - 2] = 'B2';
-  }
-  if (left >= 6) main.splice(Math.min(2, main.length - 1), 0, 'C');
-
-  const chords: number[] = [];
-  const parts = new Map<string, Part>();
-  const P = (key: string, inst: Inst, gain: number, pan: number, send: number) => {
-    if (!parts.has(key)) parts.set(key, { inst, notes: [], gain, pan, send });
-    return parts.get(key)!;
-  };
-  const sections: Score['sections'] = [];
-  const progFor = (cad: 'half' | 'full') => {
-    const p = [...r.pick(progs)];
-    if (cad === 'full') {
-      p[3] = home;
-      if (p[2] === home) p[2] = (home + 3) % 7;
-    } else if (p[3] === home) p[3] = (home + 4) % 7;
-    return p;
-  };
-
-  // temas: A (lead1) e B (lead2)
-  const [a0, a1] = rng(s.lead1);
-  const [b0, b1] = rng(s.lead2);
-  const chA = [progFor('half'), progFor('full'), progFor('half'), progFor('full')];
-  const chB = [progFor('half'), progFor('full'), progFor('half'), progFor('full')];
-  const aStart = th.near(Math.round(a0 + (a1 - a0) * 0.4), (pc) => chordPcs(s.gong, chA[0][0]).includes(pc), r);
-  const pa = phrase(th, r, chA[0], aStart, 'half', a0, a1, s.density);
-  const pa2 = phrase(th, r, chA[1], aStart, 'full', a0, a1, s.density, pa, 2);
-  const pb = phrase(th, r, chA[2], Math.min(a1 - 2, aStart + 2), 'half', a0 + 1, a1, s.density);
-  const pa3 = phrase(th, r, chA[3], aStart, 'full', a0, a1, s.density, pa, 2);
-  const bStart = th.near(Math.round(b0 + (b1 - b0) * 0.5), (pc) => chordPcs(s.gong, chB[0][0]).includes(pc), r);
-  const pc_ = phrase(th, r, chB[0], bStart, 'half', b0, b1, s.density);
-  const pc2 = phrase(th, r, chB[1], bStart, 'full', b0, b1, s.density, pc_.map((n) => ({ ...n, p: th.ladder[Math.min(b1, th.idxOf(n.p) + 1)] })), 2);
-  const pd = phrase(th, r, chB[2], bStart - 1, 'half', b0, b1, s.density);
-  const pc3 = phrase(th, r, chB[3], bStart, 'full', b0, b1, s.density, pc_, 2);
-  const themeA = [pa, pa2, pb, pa3], themeB = [pc_, pc2, pd, pc3];
-
-  const put = (part: Part, ns: N[], at: number, tr = 0) => {
-    for (const n of ns) part.notes.push({ ...n, t: n.t + at * 4, p: n.p + tr });
-  };
-  /** oitava em que os violinos dobram a melodia (soam bem entre 55 e 84) */
-  const dblShift = (ns: N[]) => {
-    const m = ns.reduce((a, n) => a + n.p, 0) / ns.length;
-    return m > 80 ? -12 : m < 58 ? 12 : 0;
-  };
-
-  let bar = 0;
-  // introdução: acordes da casa em cordas e coro, glissando da cítara, sino
-  chords.push(home, home, (home + 3) % 7, (home + 4) % 7);
-  sections.push({ at: 0, kind: 'intro' });
-  P('bell', 'bell', 0.14, 0.3, 0.7).notes.push({ t: 0, d: 4, p: th.ladder[th.idxOf(84)], v: 0.8 });
-  P('gliss', 'gliss', 0.45, -0.2, 0.6).notes.push({ t: 0.5, d: 1, p: th.ladder[th.idxOf(55)], v: 0.7 });
-  // o instrumento solo anuncia o motivo em notas longas, sem acompanhamento rítmico
-  const lead1 = P('lead1', s.lead1, 0.6, -0.06, 0.5);
-  put(lead1, ornament(th, r, s.lead1, pa.filter((n) => n.t < 4).map((n) => ({ ...n, t: n.t * 2, d: n.d * 2, v: n.v * 0.8 })).filter((n) => n.t < 8)), 8 / 4);
-  bar = 4;
-  for (const sec of main) {
-    sections.push({ at: bar, kind: sec });
-    const e = ENERGY[sec];
-    if (sec === 'C') {
-      // ponte: respiro — só arpejo, cordas e o segundo solista em notas longas
-      const ch = [home, (home + 5) % 7, (home + 3) % 7, (home + 4) % 7, home, (home + 3) % 7, (home + 1) % 7, (home + 4) % 7];
-      chords.push(...ch);
-      const lead = P('lead2', s.lead2, 0.58, 0.14, 0.55);
-      const ns: N[] = [];
-      for (let k = 0; k < 8; k += 2) {
-        const pcs = chordPcs(s.gong, ch[k]);
-        const i = th.near(Math.round((b0 + b1) / 2), (pc) => pcs.includes(pc), r);
-        ns.push({ t: k * 4, d: 6, p: th.ladder[i], v: 0.6 }, { t: k * 4 + 6, d: 2, p: th.ladder[Math.min(b1, i + 1)], v: 0.55 });
-      }
-      put(lead, ornament(th, r, s.lead2, ns), bar);
-      bar += 8;
-      continue;
-    }
-    const isA = sec.startsWith('A');
-    const theme = isA ? themeA : themeB;
-    const prog = isA ? chA : chB;
-    const inst = isA ? s.lead1 : s.lead2;
-    for (let ph = 0; ph < 4; ph++) chords.push(...prog[ph]);
-    const lead = isA ? lead1 : P('lead2', s.lead2, 0.58, 0.14, 0.55);
-    theme.forEach((p, ph) => put(lead, ornament(th, r, inst, p), bar + ph * 4));
-    // clímax: naipe de violinos dobra a melodia (tutti)
-    if (e >= 3) {
-      const vl = P('violins', 'violins', isPlucked(inst) ? 0.42 : 0.3, 0.22, 0.65);
-      theme.forEach((p, ph) => put(vl, p, bar + ph * 4, dblShift(p)));
-    }
-    // energia 2: contracanto em notas longas (violinos, ou o outro solista de sopro/arco)
-    if (e === 2) {
-      const other = isA ? s.lead2 : s.lead1;
-      const useOther = !isPlucked(other) && other !== inst;
-      const cm = P(useOther ? 'counter_' + other : 'counter', useOther ? other : 'violins', useOther ? 0.34 : 0.26, -0.3, 0.7);
-      const [c0, c1] = useOther ? rng(other) : [th.idxOf(62), th.idxOf(79)];
-      let ci = th.idxOf((th.ladder[c0] + th.ladder[c1]) / 2);
-      for (let b = 2; b < 16; b += 2) {
-        const pcs = chordPcs(s.gong, prog[b >> 2][b & 3]);
-        ci = th.near(ci + (r.next() < 0.5 ? -1 : 1), (pc) => pcs.includes(pc), r);
-        ci = Math.max(c0, Math.min(c1, ci));
-        cm.notes.push({ t: (bar + b) * 4 + (b % 4 ? 0 : 1), d: b % 4 ? 8 : 7, p: th.ladder[ci], v: 0.5 });
-      }
-    }
-    // glissando de cítara e sino na entrada da seção
-    P('gliss', 'gliss', 0.45, -0.2, 0.6).notes.push({ t: bar * 4 - 1, d: 1, p: th.ladder[th.idxOf(55)], v: 0.5 + 0.1 * e });
-    if (e >= 2) P('bell', 'bell', 0.12, 0.3, 0.7).notes.push({ t: bar * 4, d: 4, p: th.ladder[th.near(th.idxOf(84), (pc) => chordPcs(s.gong, prog[0][0]).includes(pc), r)], v: 0.7 });
-    bar += 16;
-  }
-  // final: motivo inicial devagar, nota da casa sustentada, sino
-  sections.push({ at: bar, kind: 'outro' });
-  chords.push(home, (home + 3) % 7, home, home);
-  const fin = pa.filter((n) => n.t < 4).map((n) => ({ ...n, t: n.t * 1.5, d: n.d * 1.5, v: n.v * 0.75 })).filter((n) => n.t < 6);
-  fin.push({ t: 6, d: 10, p: th.ladder[th.near(th.idxOf(fin[fin.length - 1]?.p ?? pa[0].p), (pc) => pc === th.homePc, r)], v: 0.55 });
-  put(lead1, ornament(th, r, s.lead1, fin), bar);
-  P('bell', 'bell', 0.14, 0.3, 0.7).notes.push({ t: (bar + 2) * 4, d: 4, p: th.ladder[th.near(th.idxOf(84), (pc) => pc === th.homePc, r)], v: 0.8 });
-  bar += 4;
-
-  // ---------------------------------------------------------------- acompanhamento por compasso
-  const pcsAt = (b: number) => chordPcs(s.gong, chords[b]);
-  const secAt = (b: number) => {
-    let k = 'intro';
-    for (const x of sections) if (x.at <= b) k = x.kind;
-    return k;
-  };
-  let voicing = [55, 59, 62];
-  const padP = P('pad', 'pad', 0.3, 0, 0.75);
-  const choirP = P('choir', 'choir', 0.34, 0.1, 0.85);
-  const bassP = P('bass', 'bass', 0.42, -0.05, 0.35);
-  const arpP = P('arp', 'arp', s.arp === 'piano' ? 0.34 : s.arp === 'harp' ? 0.3 : 0.26, s.arp === 'harp' ? 0.35 : -0.3, 0.65);
-  const spicP = P('spic', 'spic', 0.22, 0.15, 0.4);
-  const pr = P('perc', 'perc', 0.5, 0, 0.35);
-  for (let b = 0; b < bar; b++) {
-    const pcs = pcsAt(b), sec = secAt(b), e = ENERGY[sec];
-    const fresh = b === 0 || chords[b] !== chords[b - 1];
-    // cordas: tríade em posição próxima da anterior (condução de vozes), acordes de 2 compassos quando iguais
-    const vo = pcs
-      .map((pc) => {
-        let best = 0, bd = 99;
-        for (let m = 50; m <= 70; m++) if (m % 12 === pc) for (const v of voicing) if (Math.abs(m - v) < bd) (bd = Math.abs(m - v)), (best = m);
-        return best;
-      })
-      .sort((x, y) => x - y);
-    voicing = vo;
-    const holdBars = chords[b + 1] === chords[b] ? 2 : 1;
-    if (fresh || b % 2 === 0) {
-      padP.notes.push({ t: b * 4, d: holdBars * 4, p: 0, v: [0.55, 0.7, 0.85, 1][e], chord: vo });
-      // coro: na introdução (bem baixo), nas seções B e no clímax
-      if (e >= 2 || (sec === 'intro' && b >= 1) || sec === 'C')
-        choirP.notes.push({ t: b * 4, d: holdBars * 4, p: 0, v: e >= 3 ? 1 : e === 2 ? 0.75 : 0.5, chord: e >= 3 ? [...vo, vo[2] + 12 - (vo[2] + 12 > 79 ? 12 : 0)] : vo, vowel: e >= 3 ? 'a' : e === 2 ? 'o' : 'u' });
-    }
-    // baixo: violoncelos/contrabaixos sustentados (animado: fundamental e quinta)
-    const root = 36 + ((pcs[0] - 36 + 120) % 12);
-    if (e >= 1 || sec === 'outro') {
-      if (s.density === 'lively' && e >= 1) bassP.notes.push({ t: b * 4, d: 1.8, p: root, v: 0.8 }, { t: b * 4 + 2, d: 1.8, p: root + 7, v: 0.65 });
-      else if (fresh || b % 2 === 0) bassP.notes.push({ t: b * 4, d: holdBars * 4 - 0.1, p: root, v: sec === 'C' || sec === 'outro' ? 0.55 : 0.75, chord: e >= 3 ? [1] : undefined });
-    } else if (b === 2) bassP.notes.push({ t: b * 4, d: 8, p: root, v: 0.5 });
-    // arpejo ondulante (sobe e desce ~1,5 oitava) — some no final, esparso na introdução
-    if (sec !== 'outro' && !(sec === 'intro' && b < 2)) {
-      const tones: number[] = [];
-      for (let m = 50; m <= 81; m++) if (pcs.includes(m % 12)) tones.push(m);
-      const up = tones.slice(0, Math.min(tones.length, 6));
-      const seqT = [...up, ...up.slice(1, -1).reverse()];
-      const step = s.density === 'calm' && s.bpm > 60 ? 1 : 0.5;
-      for (let k = 0; k < 4 / step; k++) {
-        if (sec === 'intro' && k % 2) continue;
-        arpP.notes.push({ t: b * 4 + k * step, d: step * 2, p: seqT[k % seqT.length], v: (k === 0 ? 0.75 : 0.55) * [0.75, 0.85, 0.95, 1][e] });
-      }
-    }
-    // cordas em staccato (ostinato) nas faixas de marcha/épicas/tensas
-    if ((s.perc === 'epic' || s.perc === 'tense' || s.perc === 'march') && e >= 2)
-      for (let k = 0; k < 8; k++) spicP.notes.push({ t: b * 4 + k * 0.5, d: 0.22, p: (k % 4 === 3 ? root + 7 : root) + 12, v: k % 2 ? 0.55 : 0.8 });
-    // percussão
-    const hit = (t: number, kind: number, v: number) => pr.notes.push({ t: b * 4 + t, d: 0.5, p: kind, v });
-    const active = e >= 1 && sec !== 'C';
-    if (s.perc === 'soft' && active) {
-      if (b % 2 === 0) hit(0, 1, 0.45 + 0.1 * e);
-      if (e >= 3 && b % 4 === 0) hit(0, 0, 0.5);
-    }
-    if (s.perc === 'march' && active) {
-      hit(0, 0, 0.8); hit(2, 0, 0.55);
-      hit(1.5, 1, 0.4); hit(3, 1, 0.45); if (e >= 2) hit(3.5, 1, 0.4);
-    }
-    if (s.perc === 'festive' && active) {
-      hit(0, 1, 0.7); hit(2, 1, 0.55);
-      for (let k = 0; k < 8; k++) if (k % 2 || e >= 2) hit(k * 0.5, 2, k % 2 ? 0.35 : 0.55);
-      if (e >= 2 && b % 4 === 3) hit(3, 0, 0.6);
-    }
-    if (s.perc === 'epic' && active && e >= 2) {
-      hit(0, 0, 0.9); if (b % 2) { hit(2.5, 0, 0.6); hit(3, 0, 0.7); }
-      if (b % 8 === 7) for (let k = 0; k < 8; k++) hit(2 + k * 0.25, 1, 0.3 + k * 0.06);
-    }
-    if (s.perc === 'tense' && active) {
-      hit(0, 0, 0.75); hit(0.75, 0, 0.45);
-      if (e >= 2) { hit(2, 0, 0.6); hit(3.25, 1, 0.4); hit(3.5, 1, 0.45); }
-    }
-    // prato em crescendo antes das seções fortes; gongo na entrada do clímax
-    const nx = sections.find((x) => x.at === b + 1);
-    if (nx && ENERGY[nx.kind] >= 2) hit(2, 3, ENERGY[nx.kind] >= 3 ? 0.6 : 0.4);
-    if (sections.some((x) => x.at === b && ENERGY[x.kind] >= 3) && s.perc !== 'festive') hit(0, 4, s.perc === 'none' || s.perc === 'soft' ? 0.35 : 0.7);
-  }
-  return { bars: bar, parts: [...parts.values()], chords, sections };
-}
-
-// ------------------------------------------------------------------ síntese da partitura
-function render(s: Spec, sc: Score) {
-  const r = new Rng(s.seed * 7 + 3);
-  const th = new Theory(s);
-  const spb = 60 / s.bpm;
-  const dur = sc.bars * 4 * spb + 7;
+// ------------------------------------------------------------------ síntese
+function render(T: Track) {
+  const r = new Rng(T.seed);
+  const spb = 60 / T.bpm;
+  let bars = 0;
+  for (const p of T.form) bars += T.secs[p.sec].ch.length;
+  const dur = bars * T.bar * spb + 8;
   const mix = new Mix(Math.floor(dur * SR));
-  const at = (beats: number) => Math.max(0, Math.floor((beats * spb + 0.3 + r.range(-0.006, 0.006)) * SR));
-  const sendK = 0.6 + 0.5 * s.space;
-  /** agrupa notas em frases ligadas (respiração entre frases) e toca como linha contínua */
-  const lines = (notes: N[], kind: LineKind, gain: number, pan: number, send: number, voices = 0) => {
-    const ns = [...notes].sort((a, b) => a.t - b.t);
-    let grp: N[] = [];
-    const flush = () => {
-      if (!grp.length) return;
-      const t0 = grp[0].t;
-      const ln: LineNote[] = grp.map((n, k) => {
-        const nx = grp[k + 1];
-        const d = (nx ? nx.t - n.t : n.d) * spb - (nx ? 0 : 0.15);
-        return { t: (n.t - t0) * spb, d: Math.max(0.1, d), f: mtof(n.p), v: n.v, slide: n.slide, grace: n.grace, trill: n.trill };
-      });
-      mix.add(voices ? section(kind, ln, voices) : line(kind, ln), at(t0), gain, pan, send);
-      grp = [];
-    };
-    for (const n of ns) {
-      const last = grp[grp.length - 1];
-      if (last && (n.t - (last.t + last.d) > 0.3 || (last.d >= 3 && n.t >= last.t + last.d - 0.01) || n.t - grp[0].t > 32)) flush();
-      grp.push(n);
+  const smp = (beat: number, jit = 0.006) => Math.max(0, Math.floor((beat * spb + 0.35 + r.range(-jit, jit)) * SR));
+  const sendK = 0.55 + 0.5 * T.space;
+  const add = (sig: Float32Array, beat: number, g: number, pan: number, send: number, jit = 0.006) =>
+    mix.add(sig, smp(beat, jit), g, Math.max(-1, Math.min(1, pan)), send * sendK);
+
+  // ---------------------------------------------------------------- vozes solistas
+  const WIND: Partial<Record<Lead, LineKind>> = { dizi: 'dizi', xiao: 'xiao', erhu: 'erhu', cello: 'cello', ocarina: 'ocarina', trumpet: 'trumpet', square: 'square', hornsec: 'horn', violsec: 'violins' };
+  const LEAD_G: Partial<Record<Lead, number>> = { dizi: 0.55, xiao: 0.62, erhu: 0.6, ocarina: 0.6, trumpet: 0.5, square: 0.32, hornsec: 0.62, violsec: 0.42, guzheng: 0.62, pipa: 0.55, piano: 0.75, harp: 0.5, musicbox: 0.42, marimba: 0.6, xylo: 0.5, cello: 0.6 };
+  function playLead(inst: Lead, ns: N[], at: number, gMul = 1, pan = 0) {
+    const g = (LEAD_G[inst] ?? 0.5) * gMul;
+    const kind = WIND[inst];
+    if (kind) {
+      // frases ligadas: separa nas pausas
+      let grp: N[] = [];
+      const flush = () => {
+        if (!grp.length) return;
+        const t0 = grp[0].t;
+        const ln: LineNote[] = grp.map((n, k) => {
+          const nx = grp[k + 1];
+          const staccato = inst === 'square' || inst === 'trumpet' ? 0.86 : 1;
+          const d = (nx ? (nx.t - n.t) * staccato : n.d * 0.95) * spb;
+          const flute = inst === 'dizi' || inst === 'xiao';
+          return {
+            t: (n.t - t0) * spb,
+            d: Math.max(0.08, d),
+            f: mtof(n.p),
+            v: n.v,
+            slide: n.orn.includes('~') && inst !== 'square' ? -2 : undefined,
+            grace: n.orn.includes('^') ? 2 : undefined,
+            trill: n.orn.includes('t') || (n.orn.includes('*') && flute) ? 2 : undefined,
+          };
+        });
+        const sig = inst === 'hornsec' ? section('horn', ln, 3, 8) : inst === 'violsec' ? section('violins', ln, 6, 10) : line(kind, ln);
+        add(sig, at + t0, g, pan, inst === 'square' ? 0.25 : 0.55);
+        grp = [];
+      };
+      for (const n of ns) {
+        const last = grp[grp.length - 1];
+        if (last && (n.t - (last.t + last.d) > 0.2 || n.t - grp[0].t > 28)) flush();
+        grp.push(n);
+      }
+      flush();
+      return;
     }
-    flush();
-  };
-  const plucked = (inst: 'guzheng' | 'pipa' | 'piano' | 'harp', notes: N[], g: number, pan: number, send: number, lead: boolean) => {
-    for (let k = 0; k < notes.length; k++) {
-      const n = notes[k];
+    for (const n of ns) {
       const f = mtof(n.p);
       const long = n.d * spb;
-      if (inst === 'piano') {
-        mix.add(piano(f, n.v, long + (lead ? 2.5 : 1.8)), at(n.t), g * n.v * 1.3, pan + (lead ? 0 : (n.p - 66) / 60), send);
-        continue;
+      const t = at + n.t;
+      if (n.orn.includes('^') && (inst === 'guzheng' || inst === 'pipa' || inst === 'harp')) add(pluck(mtof(n.p + 2), { decay: 0.3, bright: 0.7, max: 0.2 }), t - 0.12, g * 0.5, pan, 0.5);
+      switch (inst) {
+        case 'guzheng':
+        case 'pipa':
+          if (n.orn.includes('*') && long > 0.8) {
+            // tremolo: o dedo repete a nota, mais leve no meio
+            const rate = inst === 'pipa' ? 12 : 10;
+            const cnt = Math.floor(long * rate);
+            for (let j = 0; j < cnt; j++) add(pluck(f, { decay: 0.45, bright: 0.8, max: 0.3 }), t + j / rate / spb, g * n.v * (j ? 0.4 + 0.25 * Math.sin((Math.PI * j) / cnt) : 0.95), pan, 0.5, 0.002);
+          } else {
+            const bend = n.orn.includes('~') && inst === 'guzheng';
+            add(pluck(bend ? mtof(n.p - 2) : f, { decay: inst === 'pipa' ? 0.8 : 2.2, bright: inst === 'pipa' ? 0.95 : 0.85, vib: long > 0.7 ? 0.013 : 0, bend: bend ? 2 : 0, max: long + 1.5 }), t, g * n.v, pan, 0.5);
+          }
+          break;
+        case 'piano':
+          add(piano(f, n.v, long + 2.2), t, g * n.v, pan, 0.5);
+          break;
+        case 'harp':
+          add(pluck(f, { decay: 1.6, bright: 0.65, harp: true, max: long + 1.8 }), t, g * n.v, pan, 0.55);
+          break;
+        case 'musicbox':
+          add(musicBox(f), t, g * n.v, pan, 0.6);
+          break;
+        case 'marimba':
+        case 'xylo':
+          if (inst === 'marimba' && long >= 1) for (let j = 0; j < long * 8; j++) add(marimba(f, 0.6), t + j / 8 / spb, g * n.v * 0.6, pan, 0.4, 0.002);
+          else add(marimba(f, n.v, inst === 'xylo'), t, g * n.v, pan, 0.35);
+          break;
       }
-      if (inst === 'harp') {
-        mix.add(pluck(f, { decay: 1.6, bright: 0.65, harp: true, max: long + 1.8 }), at(n.t), g * n.v, pan + (n.p - 66) / 50, send);
-        continue;
-      }
-      if (n.trem) {
-        // tremolo: a mão direita repete a nota cada vez mais suave e depois cresce
-        const rate = inst === 'pipa' ? 11 : 9;
-        const cnt = Math.floor(long * rate);
-        for (let j = 0; j < cnt; j++) {
-          const u = j / Math.max(1, cnt - 1);
-          mix.add(pluck(f, { decay: 0.45, bright: 0.8, max: 0.3 }), at(n.t) + Math.floor((j / rate) * SR), g * n.v * (j ? 0.45 + 0.25 * Math.sin(Math.PI * u) : 0.95), pan, send);
-        }
-        continue;
-      }
-      const prev = notes[k - 1];
-      const bendUp = lead && inst === 'guzheng' && prev && n.p - prev.p === 2 && r.next() < 0.4;
-      const sig = pluck(bendUp ? mtof(n.p - 2) : f, {
-        decay: inst === 'pipa' ? 0.7 : lead ? 2.1 : 1.4,
-        bright: inst === 'pipa' ? 0.95 : lead ? 0.85 : 0.6,
-        vib: lead && long > 0.7 ? 0.014 : 0,
-        bend: bendUp ? 2 : 0,
-        max: Math.max(0.6, long + (lead ? 1.4 : 1.6)),
-      });
-      mix.add(sig, at(n.t), g * n.v * (lead ? 1 : 0.8), pan + (lead ? 0 : (n.p - 66) / 60), send);
+    }
+  }
+
+  // ---------------------------------------------------------------- acompanhamento por compasso
+  type Ctx = { c: Chord; nx: Chord; b0: number; e: number; first: boolean; bi: number; secBars: number };
+  let voicing = [55, 59, 62];
+  const voice = (c: Chord, lo = 50, hi = 70) => {
+    const vo = c.pcs.slice(0, 3).map((pc) => {
+      let best = 0, bd = 99;
+      for (let m = lo; m <= hi; m++) if (m % 12 === pc) for (const v of voicing) if (Math.abs(m - v) < bd) (bd = Math.abs(m - v)), (best = m);
+      return best;
+    }).sort((a, b) => a - b);
+    voicing = vo;
+    return vo;
+  };
+  const B = T.bar;
+  const strings = (x: Ctx, g: number, bright = 0.4) => add(pad(voice(x.c).map(mtof), B * spb, bright), x.b0, g, -0.2, 0.75);
+  const choirOn = (x: Ctx, g: number, vowel: 'a' | 'o' | 'u') => add(choir(voicing.map((p) => mtof(p < 57 ? p + 12 : p)), B * spb, vowel), x.b0, g, 0.15, 0.9);
+  const cello = (x: Ctx, g: number, d = B) => {
+    const p = rootIn(x.c, 36);
+    add(section('bass', [{ t: 0, d: d * spb, f: mtof(p), v: 0.8 }], 2, 6), x.b0, g, -0.05, 0.35);
+    add(sub(mtof(p), d * spb), x.b0, g * 0.3, 0, 0);
+  };
+  const harpArp = (x: Ctx, step: number, g: number, lo = 50, hi = 81) => {
+    const ts = tones(x.c, lo, hi).slice(0, 6);
+    const seq = [...ts, ...ts.slice(1, -1).reverse()];
+    for (let k = 0; k < B / step; k++) {
+      const p = seq[k % seq.length];
+      add(pluck(mtof(p), { decay: 1.5, bright: 0.6, harp: true, max: step * spb * 2 + 1.2 }), x.b0 + k * step, g * (k ? 0.75 : 1), 0.3 + (p - 66) / 50, 0.6);
     }
   };
-  for (const part of sc.parts) {
-    const g = part.gain, pan = part.pan, send = part.send * sendK;
-    const inst = part.inst;
-    switch (inst) {
-      case 'guzheng':
-      case 'pipa':
-      case 'piano':
-        plucked(inst, part.notes, g, pan, send, true);
-        break;
-      case 'dizi':
-      case 'xiao':
-      case 'erhu':
-      case 'cello':
-      case 'horn':
-        lines(part.notes, inst, g * (inst === 'cello' ? 1.1 : inst === 'horn' ? 1.2 : 1), pan, send, inst === 'horn' ? 3 : 0);
-        break;
-      case 'violins':
-      case 'counter':
-        lines(part.notes, 'violins', g, pan, send, 5);
-        break;
-      case 'arp':
-        plucked(s.arp, part.notes, g, pan, send, false);
-        break;
-      case 'spic':
-        for (const n of part.notes) mix.add(section('spic', [{ t: 0, d: n.d * spb, f: mtof(n.p), v: n.v }], 3, 7), at(n.t), g, pan, send);
-        break;
-      case 'pad':
-        for (const n of part.notes) {
-          mix.add(pad(n.chord!.map(mtof), n.d * spb, 0.2 + 0.45 * n.v), at(n.t), g * n.v, -0.25, send);
-          // segunda camada de cordas (violas) uma oitava acima no topo do acorde, à direita
-          mix.add(pad([mtof(n.chord![n.chord!.length - 1] + 12)], n.d * spb, 0.3), at(n.t), g * 0.35 * n.v, 0.35, send);
-        }
-        break;
-      case 'choir':
-        for (const n of part.notes) mix.add(choir(n.chord!.map((p) => mtof(p + (p < 57 ? 12 : 0))), n.d * spb, n.vowel), at(n.t), g * n.v, 0.1, send * 1.2);
-        break;
-      case 'bass':
-        for (const n of part.notes) {
-          mix.add(section('bass', [{ t: 0, d: n.d * spb, f: mtof(n.p), v: n.v }], 2, 6), at(n.t), g, pan, send);
-          mix.add(sub(mtof(n.p), n.d * spb), at(n.t), g * (n.chord ? 0.5 : 0.3) * n.v, 0, 0);
-          if (n.chord) mix.add(sub(mtof(n.p - 12), n.d * spb), at(n.t), g * 0.3 * n.v, 0, 0);
-        }
-        break;
-      case 'bell':
-        for (const n of part.notes) for (const [k, dp] of [[0, 0], [1, 7], [2, 12]] as const) mix.add(bell(mtof(n.p + dp), 4.5), at(n.t + k * 0.5), g * n.v * (k ? 0.6 : 1), pan - k * 0.2, send);
-        break;
-      case 'gliss': {
-        // glissando ascendente da cítara pela escala pentatônica (duas oitavas em ~0,9 s)
-        for (const n of part.notes) {
-          const i0 = th.idxOf(n.p);
-          for (let k = 0; k < 11; k++) mix.add(pluck(mtof(th.ladder[i0 + k]), { decay: 1.1, bright: 0.7, max: 2 }), at(n.t) + Math.floor(k * 0.075 * SR), g * n.v * (0.5 + k * 0.05), -0.4 + k * 0.07, send);
-        }
-        break;
+  const gliss = (x: Ctx, g: number, beat = -1) => {
+    const ts: number[] = [];
+    for (let m = 55; m < 92 && ts.length < 11; m++) if ([0, 2, 4, 7, 9].includes((m - x.c.root + 120) % 12)) ts.push(m);
+    ts.forEach((p, k) => add(pluck(mtof(p), { decay: 1.1, bright: 0.7, max: 2 }), x.b0 + beat + (k * 0.075) / spb, g * (0.5 + k * 0.05), -0.4 + k * 0.07, 0.6, 0));
+  };
+
+  const STYLE: Record<Style, (x: Ctx) => void> = {
+    teagarden: (x) => {
+      // cítara ondulando pela pentatônica do acorde, gotas d'água (caixinha), cordas e violoncelo suaves
+      const pent: number[] = [];
+      for (let m = 50; m < 80; m++) if ([0, 2, 4, 7, 9].includes((m - x.c.root + 120) % 12)) pent.push(m);
+      const step = x.e === 0 ? 1 : 0.5;
+      const n = B / step;
+      for (let k = 0; k < n; k++) {
+        const i = k < n / 2 ? k : n - k;
+        const p = pent[Math.min(pent.length - 1, i * 2 + (k % 2))];
+        add(pluck(mtof(p), { decay: 1.4, bright: 0.55, max: 1.6 }), x.b0 + k * step, 0.22 * (k ? 0.8 : 1), -0.35 + (p - 60) / 60, 0.6);
       }
-      case 'perc':
-        for (const n of part.notes) {
-          const sig = n.p === 0 ? taiko(1, s.perc === 'epic' ? 1.15 : 1) : n.p === 1 ? frameDrum(1) : n.p === 2 ? woodblock(1, 1100 + r.range(-60, 60)) : n.p === 3 ? swell(2 * spb, 1) : gong(1);
-          const gg = n.p === 0 ? 0.9 : n.p === 1 ? 0.55 : n.p === 2 ? 0.22 : n.p === 3 ? 0.16 : 0.45;
-          mix.add(sig, at(n.t), g * gg * n.v, n.p === 2 ? 0.3 : 0, n.p === 0 ? 0.35 : 0.55);
-        }
-        break;
+      if (x.e >= 1) strings(x, 0.13 + 0.05 * x.e, 0.3);
+      if (x.e >= 1 && (x.first || x.c.root !== x.nx.root || x.bi % 2 === 0)) cello(x, 0.28);
+      for (let k = 0; k < 2; k++) if (r.next() < 0.45) add(musicBox(mtof(pent[pent.length - 1 - r.int(0, 3)] + 12)), x.b0 + r.int(0, B * 2 - 1) / 2, 0.07, r.range(-0.6, 0.6), 0.9);
+      if (x.first) gliss(x, 0.35);
+    },
+    waltz: (x) => {
+      // piano em valsa (baixo no 1, acorde no 2 e no 3)
+      const root = rootIn(x.c, 38);
+      add(piano(mtof(root), 0.7, B * spb), x.b0, 0.55, -0.1, 0.45);
+      const vo = voice(x.c, 55, 72);
+      for (const k of [1, 2]) for (const p of vo) add(piano(mtof(p), 0.45, spb * 0.9), x.b0 + k, 0.22, 0.1, 0.45);
+      if (x.e >= 2) add(pad(vo.map(mtof), B * spb, 0.35), x.b0, 0.12 + 0.04 * x.e, -0.25, 0.75);
+      if (x.e >= 2) cello(x, 0.22);
+      if (x.e >= 3) harpArp(x, 0.5, 0.18, 62, 86);
+      if (x.first && x.e >= 2) add(swell(spb * 2, 1), x.b0 - 2, 0.06, 0, 0.6);
+    },
+    pastoral: (x) => {
+      // 6/8: pizzicato no 1 e no 4, harpa em colcheias quebradas, chocalho leve, cordas
+      const root = rootIn(x.c, 43);
+      add(pizz(mtof(root)), x.b0, 0.5, -0.1, 0.3);
+      add(pizz(mtof(root + 7)), x.b0 + 3, 0.42, -0.1, 0.3);
+      const ts = tones(x.c, 55, 79);
+      [0, 2, 1, 3, 2, 1].forEach((i, k) => add(pluck(mtof(ts[Math.min(ts.length - 1, i)]), { decay: 1.2, bright: 0.6, harp: true, max: 1.4 }), x.b0 + k, 0.2 * (k % 3 ? 0.75 : 1), 0.35, 0.5));
+      if (x.e >= 1) for (const k of [2, 5]) add(hat(0.6, false, true), x.b0 + k, 0.12, 0.4, 0.3);
+      if (x.e >= 2) add(pad(voice(x.c).map(mtof), B * spb, 0.35), x.b0, 0.13, -0.25, 0.7);
+      if (x.e >= 3) {
+        add(frameDrum(0.8), x.b0, 0.3, 0, 0.3);
+        if (x.bi % 2) add(frameDrum(0.5), x.b0 + 4, 0.2, 0, 0.3);
+      }
+    },
+    march: (x) => {
+      const root = rootIn(x.c, 36);
+      // cordas em staccato (colcheias) e tímpanos
+      for (let k = 0; k < 8; k++) add(section('spic', [{ t: 0, d: spb * 0.4, f: mtof(root + 12 + (k % 4 === 3 ? 7 : 0)), v: k % 2 ? 0.6 : 0.85 }], 3, 7), x.b0 + k * 0.5, 0.16 + 0.03 * x.e, 0.2, 0.4, 0.003);
+      const tp = root < 41 ? root + 12 : root;
+      add(timpani(mtof(tp)), x.b0, 0.5, 0, 0.35);
+      if (x.e >= 2) add(timpani(mtof(tp - 5)), x.b0 + 2, 0.4, 0, 0.35);
+      // caixa: marcha com rufo no fim da frase
+      const sn = x.bi % 4 === 3 ? [0, 1, 1.5, 2, 2.5, 3, 3.25, 3.5, 3.75] : [1, 1.75, 3, 3.5];
+      if (x.e >= 1) for (const s of sn) add(snare(s % 1 ? 0.55 : 0.8), x.b0 + s, 0.22, 0.1, 0.3, 0.003);
+      if (x.e >= 2) {
+        add(pad(voice(x.c).map(mtof), B * spb, 0.5), x.b0, 0.14, -0.25, 0.7);
+        if (x.first || x.c.root !== x.nx.root) add(section('horn', [{ t: 0, d: spb * 0.9, f: mtof(voicing[0]), v: 0.9 }], 3, 8), x.b0, 0.25, -0.3, 0.5);
+        cello(x, 0.25);
+      }
+      if (x.e >= 3 && x.first) add(gong(0.6), x.b0, 0.25, 0, 0.6);
+      if (x.bi === x.secBars - 1 && x.e >= 1) add(swell(spb * 2, 1), x.b0 + 2, 0.12, 0, 0.6);
+    },
+    bouncy: (x) => {
+      // baixo saltitante (fundamental/quinta), acordes no contratempo, chimbal, caixa no 2 e no 4
+      const root = rootIn(x.c, 36);
+      [root, root + 7, root + 12, root + 7].forEach((p, k) => {
+        add(pizz(mtof(p), 0.9), x.b0 + k, 0.5, -0.05, 0.15, 0.003);
+        add(sub(mtof(p), spb * 0.45), x.b0 + k, 0.22, 0, 0, 0.003);
+      });
+      const vo = voice(x.c, 57, 74);
+      for (const k of [0.5, 1.5, 2.5, 3.5]) for (const p of vo) add(piano(mtof(p), 0.55, spb * 0.35), x.b0 + k, 0.15, 0.2, 0.2, 0.003);
+      if (x.e >= 1) for (let k = 0; k < 8; k++) add(hat(k % 2 ? 0.5 : 0.8), x.b0 + k * 0.5, 0.12, 0.35, 0.1, 0.002);
+      if (x.e >= 2) {
+        add(taiko(0.6, 0.7), x.b0, 0.35, 0, 0.1);
+        add(taiko(0.5, 0.7), x.b0 + 2, 0.3, 0, 0.1);
+        add(snare(0.7), x.b0 + 1, 0.16, 0.05, 0.15);
+        add(snare(0.7), x.b0 + 3, 0.16, 0.05, 0.15);
+      }
+      if (x.e >= 3 && x.bi % 2 === 1) add(woodblock(0.8, 1300), x.b0 + 3.5, 0.18, -0.3, 0.2);
+      if (x.bi === x.secBars - 1 && x.e >= 2) add(hat(0.8, true), x.b0 + 3.5, 0.12, 0.3, 0.2);
+    },
+    temple: (x) => {
+      // bordão grave (fundamental + quinta), pulsação baixa, sinos esparsos, gongo
+      const root = rootIn(x.c, 38);
+      add(pad([mtof(root), mtof(root + 7), mtof(root + 12)], B * spb, 0.2), x.b0, 0.2, 0, 0.7);
+      for (let k = 0; k < 4; k++) add(section('spic', [{ t: 0, d: spb * 0.6, f: mtof(root), v: k ? 0.5 : 0.8 }], 2, 6), x.b0 + k, 0.13 + 0.03 * x.e, -0.15, 0.5);
+      if (r.next() < 0.35) add(bell(mtof(tones(x.c, 74, 88)[r.int(0, 2)]), 4), x.b0 + r.int(0, 3), 0.06, r.range(-0.5, 0.5), 0.9);
+      if (x.first) add(gong(0.7), x.b0, x.e >= 2 ? 0.28 : 0.18, 0, 0.8);
+      if (x.e >= 2) {
+        add(pad(voice(x.c).map(mtof), B * spb, 0.35), x.b0, 0.13, -0.25, 0.75);
+        choirOn(x, 0.14 + 0.06 * (x.e - 2), x.e >= 3 ? 'a' : 'u');
+        if (x.bi % 2 === 0) add(taiko(0.8, 1.2), x.b0, 0.35, 0, 0.5);
+      }
+    },
+    festival: (x) => {
+      // pipa em rasgueado no contratempo, bloco de madeira, tambor, baixo curto
+      const root = rootIn(x.c, 40);
+      add(section('bass', [{ t: 0, d: spb * 0.8, f: mtof(root), v: 0.8 }], 2, 6), x.b0, 0.3, -0.05, 0.3);
+      add(section('bass', [{ t: 0, d: spb * 0.8, f: mtof(root + 7), v: 0.7 }], 2, 6), x.b0 + 2, 0.26, -0.05, 0.3);
+      const vo = tones(x.c, 60, 76).slice(0, 3);
+      for (const k of [0.5, 1.5, 2.5, 3.5]) vo.forEach((p, j) => add(pluck(mtof(p), { decay: 0.4, bright: 0.9, max: 0.4 }), x.b0 + k + (j * 0.02) / spb, 0.12, -0.3, 0.35, 0.002));
+      if (x.e >= 1) for (let k = 0; k < 8; k++) add(woodblock(k % 2 ? 0.5 : 0.8, 1050), x.b0 + k * 0.5, 0.1, 0.35, 0.2, 0.002);
+      if (x.e >= 2) {
+        add(frameDrum(0.9), x.b0, 0.35, 0, 0.3);
+        add(frameDrum(0.6), x.b0 + 2, 0.28, 0, 0.3);
+        if (x.bi % 2) add(frameDrum(0.5), x.b0 + 3.5, 0.2, 0, 0.3);
+      }
+      if (x.e >= 3) add(pad(voice(x.c).map(mtof), B * spb, 0.5), x.b0, 0.12, -0.25, 0.7);
+      if (x.first && x.e >= 2) add(gong(0.4), x.b0, 0.15, 0.2, 0.6);
+    },
+    lantern: (x) => {
+      // harpa em semínimas (3/4), cordas e violoncelo bem suaves
+      const ts = tones(x.c, 50, 72);
+      [0, 2, 1].forEach((i, k) => add(pluck(mtof(ts[Math.min(ts.length - 1, i + (k === 1 ? 1 : 0))]), { decay: 1.8, bright: 0.5, harp: true, max: 2.4 }), x.b0 + k, 0.2, 0.3, 0.65));
+      add(pad(voice(x.c).map(mtof), B * spb, 0.25), x.b0, 0.1 + 0.04 * x.e, -0.25, 0.8);
+      if (x.e >= 1) cello(x, 0.2);
+      if (x.e >= 3) choirOn(x, 0.12, 'u');
+      if (x.first) add(bell(mtof(tones(x.c, 79, 91)[0]), 4), x.b0, 0.08, 0.4, 0.9);
+    },
+    cave: (x) => {
+      // marimba em ostinato de colcheias, pizzicato, chocalho, cordas e harpa nos trechos fortes
+      const ts = tones(x.c, 57, 81);
+      [0, 2, 3, 2, 4, 2, 3, 1].forEach((i, k) => add(marimba(mtof(ts[Math.min(ts.length - 1, i)]), k % 2 ? 0.55 : 0.8), x.b0 + k * 0.5, 0.2, -0.25, 0.5, 0.002));
+      const root = rootIn(x.c, 40);
+      add(pizz(mtof(root)), x.b0, 0.45, 0, 0.35);
+      add(pizz(mtof(root + 7)), x.b0 + 2.5, 0.35, 0, 0.35);
+      if (x.e >= 1) for (let k = 0; k < 8; k++) add(hat(k % 2 ? 0.45 : 0.7, false, true), x.b0 + k * 0.5, 0.08, 0.4, 0.3, 0.002);
+      if (x.e >= 2) add(pad(voice(x.c).map(mtof), B * spb, 0.3), x.b0, 0.13, 0.2, 0.75);
+      if (x.e >= 3) {
+        add(frameDrum(0.7), x.b0, 0.25, 0, 0.4);
+        if (x.first) gliss(x, 0.3);
+      }
+      if (r.next() < 0.3) add(musicBox(mtof(ts[ts.length - 1] + 12)), x.b0 + 3.5, 0.05, 0.5, 0.95);
+    },
+    epic: (x) => {
+      // ostinato de cordas, taikos, coro e gongo no clímax
+      const root = rootIn(x.c, 36);
+      for (let k = 0; k < 8; k++) add(section('spic', [{ t: 0, d: spb * 0.35, f: mtof(root + 12 + (k === 6 ? 7 : k === 7 ? 10 : 0)), v: k % 2 ? 0.6 : 0.9 }], 3, 8), x.b0 + k * 0.5, 0.15 + 0.03 * x.e, 0.2, 0.4, 0.003);
+      const tk = x.e >= 3 ? [0, 0.75, 1.5, 2, 2.75, 3.5] : x.e >= 2 ? [0, 1.5, 2, 3.5] : [0, 2];
+      for (const s of tk) add(taiko(s % 1 ? 0.6 : 0.95, 1.15), x.b0 + s, 0.45, 0, 0.35, 0.003);
+      if (x.bi === x.secBars - 1 && x.e >= 2) for (let k = 0; k < 8; k++) add(frameDrum(0.4 + k * 0.07), x.b0 + 2 + k * 0.25, 0.25, 0, 0.3, 0.002);
+      if (x.e >= 2) {
+        add(pad(voice(x.c).map(mtof), B * spb, 0.5), x.b0, 0.15, -0.25, 0.7);
+        cello(x, 0.28);
+      }
+      if (x.e >= 3) choirOn(x, 0.16, 'a');
+      if (x.first && x.e >= 2) add(gong(0.8), x.b0, 0.3, 0, 0.7);
+      if (x.bi === x.secBars - 1) add(swell(spb * 2, 1), x.b0 + 2, 0.12, 0, 0.6);
+    },
+  };
+
+  // ---------------------------------------------------------------- percorre a forma
+  const shift = (c: Chord, k: number): Chord => (k ? { root: (c.root + k) % 12, pcs: c.pcs.map((p) => (p + k) % 12) } : c);
+  const allChords: Chord[] = [];
+  for (const p of T.form) for (const s of T.secs[p.sec].ch) allChords.push(shift(chord(s), p.key ?? 0));
+  let beat = 0;
+  let ci = 0;
+  for (const p of T.form) {
+    const sec = T.secs[p.sec];
+    const key = p.key ?? 0;
+    const notes = sec.mel ? mel(sec.mel, T.bar) : [];
+    if (p.lead && notes.length) {
+      playLead(p.lead, notes.map((n) => ({ ...n, p: n.p + key + (p.tr ?? 0) })), beat, 1, 0);
+      for (const [inst, o] of p.dbl ?? []) playLead(inst, notes.map((n) => ({ ...n, p: n.p + key + o, orn: inst === 'violsec' ? '' : n.orn })), beat, 0.55, inst === 'violsec' ? 0.25 : -0.2);
     }
+    sec.ch.forEach((_, bi) => {
+      const x: Ctx = { c: allChords[ci], nx: allChords[Math.min(allChords.length - 1, ci + 1)], b0: beat + bi * T.bar, e: p.e, first: bi === 0, bi, secBars: sec.ch.length };
+      STYLE[T.style](x);
+      // contracanto sustentado em notas do acorde (a cada 2 compassos)
+      if (p.counter && bi % 2 === 0) {
+        const ts = tones(x.c, 60, 76);
+        const plucked = p.counter === 'guzheng' || p.counter === 'harp';
+        playLead(p.counter, [{ t: 0, d: T.bar * 2 - 0.5, p: ts[(bi / 2 + 1) % ts.length], v: 0.55, orn: '' }], x.b0 + (plucked ? 0 : 0.5), 0.5, -0.3);
+        if (plucked) playLead(p.counter, [{ t: 0, d: 2, p: ts[(bi / 2 + 2) % ts.length], v: 0.5, orn: '' }], x.b0 + T.bar, 0.45, -0.3);
+      }
+      ci++;
+    });
+    beat += sec.ch.length * T.bar;
   }
-  // reverberação de salão e mastering
-  const [wl, wr] = reverb(mix.sendL, mix.sendR, 0.87 + 0.08 * s.space, 0.24, 0.045);
+
+  // ---------------------------------------------------------------- reverberação e masterização
+  const [wl, wr] = reverb(mix.sendL, mix.sendR, 0.84 + 0.11 * T.space, 0.26, 0.04);
   const L = new Float32Array(mix.len), R = new Float32Array(mix.len);
   const hl = Biquad.hp(32), hr = Biquad.hp(32);
-  // leve brilho ("ar") e menos acúmulo nos graves médios
-  const al = Biquad.peak(8000, 0.6, 3), ar = Biquad.peak(8000, 0.6, 3);
-  const ml = Biquad.peak(180, 0.8, -1.5), mr = Biquad.peak(180, 0.8, -1.5);
+  const al = Biquad.peak(8000, 0.6, 2.5), ar = Biquad.peak(8000, 0.6, 2.5);
   for (let i = 0; i < mix.len; i++) {
-    L[i] = ml.run(al.run(hl.run(mix.L[i] + wl[i] * 1.25)));
-    R[i] = mr.run(ar.run(hr.run(mix.R[i] + wr[i] * 1.25)));
+    L[i] = al.run(hl.run(mix.L[i] + wl[i] * 1.2));
+    R[i] = ar.run(hr.run(mix.R[i] + wr[i] * 1.2));
   }
-  // nível médio igual entre faixas (RMS), limitador suave, entrada e saída em fade
   let ss = 0;
   for (let i = 0; i < mix.len; i++) ss += L[i] * L[i] + R[i] * R[i];
-  const rms = Math.sqrt(ss / (2 * mix.len));
-  const k = 0.11 / (rms || 1);
+  const k = 0.105 / (Math.sqrt(ss / (2 * mix.len)) || 1);
   const thr = 0.72;
   const lim = (x: number) => {
     const a = Math.abs(x);
     return a < thr ? x : Math.sign(x) * (thr + (1 - thr) * Math.tanh((a - thr) / (1 - thr)));
   };
-  const fo = 5 * SR;
-  for (let i = 0; i < mix.len; i++) {
-    const f = Math.min(1, i / (0.3 * SR)) * Math.min(1, (mix.len - i) / fo);
-    L[i] = lim(L[i] * k) * f * 0.97;
-    R[i] = lim(R[i] * k) * f * 0.97;
+  // corta o silêncio do fim (depois que a reverberação cai) e faz um fade curto
+  let end = mix.len;
+  while (end > SR && Math.abs(L[end - 1] * k) < 0.0008 && Math.abs(R[end - 1] * k) < 0.0008) end--;
+  end = Math.min(mix.len, end + Math.floor(0.3 * SR));
+  const fo = 2 * SR;
+  const oL = new Float32Array(end), oR = new Float32Array(end);
+  for (let i = 0; i < end; i++) {
+    const f = Math.min(1, i / (0.2 * SR)) * Math.min(1, (end - i) / fo);
+    oL[i] = lim(L[i] * k) * f * 0.97;
+    oR[i] = lim(R[i] * k) * f * 0.97;
   }
-  return [L, R] as const;
+  return [oL, oR, bars] as const;
 }
 
 function wav(path: string, L: Float32Array, R: Float32Array) {
@@ -578,9 +638,8 @@ function wav(path: string, L: Float32Array, R: Float32Array) {
   b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVE', 8); b.write('fmt ', 12);
   b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34);
   b.write('data', 36); b.writeUInt32LE(n * 4, 40);
-  // pontilhado triangular simples ao converter para 16 bits
   let s = 99991;
-  const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
+  const rnd = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
   for (let i = 0; i < n; i++) {
     const d = (rnd() - rnd()) / 32768;
     b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round((L[i] + d) * 32767))), 44 + i * 4);
@@ -591,23 +650,34 @@ function wav(path: string, L: Float32Array, R: Float32Array) {
 
 // ------------------------------------------------------------------ principal
 const OUT = join(process.cwd(), 'public', 'music');
-const TMP = process.env.MUSIC_TMP ?? join(process.cwd(), '.cache', 'music');
+const TMP = join(process.cwd(), '.cache', 'music');
 mkdirSync(OUT, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 const only = process.argv.slice(2).map(Number).filter((x) => x > 0);
+// confere toda a notação antes de sintetizar
+for (const T of TRACKS)
+  for (const [name, s] of Object.entries(T.secs)) {
+    s.ch.forEach(chord);
+    if (s.mel) {
+      mel(s.mel, T.bar);
+      if (s.mel.split('|').length !== s.ch.length) throw new Error(`${T.title}/${name}: ${s.mel.split('|').length} compassos de melodia × ${s.ch.length} acordes`);
+    }
+  }
 const idxPath = join(OUT, 'index.json');
-const index: { file: string; title: string; dur: number }[] = existsSync(idxPath) ? JSON.parse(readFileSync(idxPath, 'utf8')).tracks : [];
-TRACKS.forEach((s, i) => {
+const prev: { file: string; title: string; dur: number }[] = existsSync(idxPath) ? JSON.parse(readFileSync(idxPath, 'utf8')).tracks : [];
+const index = TRACKS.map((T, i) => prev.find((p) => p.title === T.title) ?? { file: `musica_${String(i + 1).padStart(2, '0')}.ogg`, title: T.title, dur: 0 });
+TRACKS.forEach((T, i) => {
   if (only.length && !only.includes(i + 1)) return;
   const t0 = Date.now();
-  const sc = compose(s);
-  const [L, R] = render(s, sc);
-  const file = `faixa_${String(i + 1).padStart(2, '0')}.ogg`;
+  const [L, R, bars] = render(T);
+  const file = `musica_${String(i + 1).padStart(2, '0')}.ogg`;
   const w = join(TMP, file.replace('.ogg', '.wav'));
   wav(w, L, R);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', w, '-c:a', 'libopus', '-b:a', '48k', '-vbr', 'on', '-application', 'audio', join(OUT, file)]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', w, '-c:a', 'libopus', '-b:a', '64k', '-vbr', 'on', '-application', 'audio', join(OUT, file)]);
   if (!process.env.WAV) unlinkSync(w);
-  index[i] = { file, title: s.title, dur: Math.round(L.length / SR) };
-  console.log(`${i + 1}. ${s.title} — ${sc.bars} compassos, ${Math.round(L.length / SR)} s, ${sc.sections.map((x) => x.kind).join(' ')} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+  index[i] = { file, title: T.title, dur: Math.round(L.length / SR) };
+  console.log(`${i + 1}. ${T.title} — ${bars} compassos, ${Math.round(L.length / SR)} s (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 });
-writeFileSync(idxPath, JSON.stringify({ tracks: index.filter(Boolean) }, null, 1));
+// remove arquivos da trilha anterior que não estão mais no índice
+for (const f of readdirSync(OUT)) if (f.endsWith('.ogg') && !index.some((x) => x.file === f)) unlinkSync(join(OUT, f));
+writeFileSync(idxPath, JSON.stringify({ tracks: index }, null, 1));
