@@ -1,5 +1,7 @@
 import { QUALITY_LEVELS, QualityLevel, saveQuality } from '../core/Quality';
 import { icon } from './Icons';
+import type { Music } from '../fx/Music';
+import type { Sfx } from '../fx/Sfx';
 
 const LABEL: Record<QualityLevel, string> = { low: 'Baixa', medium: 'Média', high: 'Alta' };
 
@@ -110,7 +112,7 @@ export class Hud {
   private current: QualityLevel;
   private menu: HTMLDivElement | null = null;
   /** Menu do jogo (engrenagem da barra superior): salvar, carregar, novo jogo, qualidade, FPS e tela cheia. */
-  toggleMenu(o: { save: () => void; load: () => void; fresh: () => void; hasSave: () => boolean }) {
+  toggleMenu(o: { save: () => void; load: () => void; fresh: () => void; hasSave: () => boolean; audio?: { music: Music; sfx: Sfx } }) {
     if (this.menu) {
       this.menu.remove();
       this.menu = null;
@@ -157,9 +159,61 @@ export class Hud {
           /* ignora */
         }
       });
+    if (o.audio) this.audioRows(m, o.audio.music, o.audio.sfx);
     m.addEventListener('pointerdown', (e) => e.stopPropagation());
     document.body.appendChild(m);
     this.menu = m;
+  }
+
+  /** volume da música e dos efeitos (− / + com barra, passo de 10 %) e faixa atual com "próxima" */
+  private audioRows(m: HTMLElement, music: Music, sfx: Sfx) {
+    const box = document.createElement('div');
+    box.className = 'audiobox';
+    const row = (ic: Parameters<typeof icon>[0], name: string, get: () => number, set: (v: number) => void) => {
+      const r = document.createElement('div');
+      r.className = 'sharerow named';
+      r.innerHTML = `${icon(ic)}<b>${name}</b><span class="shctl"><button class="mpbtn">${icon('minus')}</button><span class="shbar"><i></i></span><button class="mpbtn">${icon('plus')}</button></span><em></em>`;
+      const [mi, pl] = r.querySelectorAll('button');
+      const bar = r.querySelector('.shbar i') as HTMLElement, val = r.querySelector('em') as HTMLElement;
+      const show = () => {
+        const v = Math.round(get() * 100);
+        bar.style.width = `${v}%`;
+        val.textContent = v ? `${v}%` : 'mudo';
+        mi.disabled = v <= 0;
+        pl.disabled = v >= 100;
+      };
+      const step = (d: number) => (e: Event) => {
+        e.stopPropagation();
+        set(Math.round((get() + d) * 10) / 10);
+        show();
+      };
+      mi.onclick = step(-0.1);
+      pl.onclick = step(0.1);
+      show();
+      box.appendChild(r);
+    };
+    row('music', 'Música', () => music.volume, (v) => (music.volume = v));
+    row('speaker', 'Efeitos', () => sfx.volume, (v) => (sfx.volume = v));
+    const now = document.createElement('div');
+    now.className = 'nowplay';
+    const nb = document.createElement('button');
+    nb.className = 'mpbtn';
+    nb.title = 'Próxima música';
+    nb.innerHTML = icon('skip');
+    const tt = document.createElement('span');
+    const show = (t: string) => (tt.textContent = t ? `♪ ${t}` : 'Música começa ao tocar a tela');
+    show(music.title);
+    music.onChange = (t) => {
+      if (tt.isConnected) show(t);
+    };
+    nb.onclick = (e) => {
+      e.stopPropagation();
+      music.start();
+      music.next();
+    };
+    now.append(tt, nb);
+    box.appendChild(now);
+    m.appendChild(box);
   }
 
   update(dt: number, info: () => string) {

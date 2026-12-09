@@ -750,3 +750,11 @@ body.titled .cjournal, body.hero-mode .cjournal { visibility: hidden; }
 .shctl .mpbtn svg { width: 18px; height: 18px; }
 .shbar { flex: 1; height: 8px; border-radius: 4px; background: #3a2e22; overflow: hidden; }
 .shbar i { display: block; height: 100%; background: #c99a40; }
+
+/* menu: volume da música/efeitos e faixa atual */
+.menupop .audiobox { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #b8924a66; padding-top: 6px; margin-top: 2px; }
+.menupop .audiobox .sharerow svg { width: 24px; height: 24px; }
+.menupop .audiobox .sharerow em { min-width: 44px; text-align: right; font-style: normal; color: #f0e2bf; }
+.menupop .nowplay { display: flex; align-items: center; gap: 8px; justify-content: space-between; color: #e8dab8; font-size: 13px; padding-left: 4px; }
+.menupop .nowplay span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.menupop .nowplay .mpbtn svg { width: 20px; height: 20px; }

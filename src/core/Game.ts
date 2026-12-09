@@ -41,6 +41,7 @@ import type { Worker } from '../units/Worker';
 import { Unit } from '../units/Unit';
 import { NavalWorld } from '../naval/NavalWorld';
 import { Sfx } from '../fx/Sfx';
+import { Music } from '../fx/Music';
 import type { Target } from '../combat/Targets';
 import { BALANCE } from '../config/balance';
 import { CombatSystem } from '../combat/CombatSystem';
@@ -130,6 +131,8 @@ export class Game {
     return this.kc.economy;
   }
   readonly sfx = new Sfx();
+  /** trilha sonora (18 faixas originais, sem repetir) */
+  readonly music = new Music();
   /** escala de tempo da simulação (pausa/câmera lenta) */
   timeScale = 1;
   private timer = new THREE.Timer();
@@ -138,6 +141,14 @@ export class Game {
   ready = false;
 
   constructor(private container: HTMLElement) {
+    // a música começa no primeiro gesto em qualquer tela (política de autoplay)
+    const first = () => {
+      this.music.start();
+      window.removeEventListener('pointerdown', first, true);
+      window.removeEventListener('keydown', first, true);
+    };
+    window.addEventListener('pointerdown', first, true);
+    window.addEventListener('keydown', first, true);
     this.q = loadQuality();
     Avatar.lodCfg = { lod: this.q.charLod, anim: this.q.charAnim, shadowLod: this.q.charShadowLod };
   }
@@ -561,6 +572,7 @@ export class Game {
       load: () => this.saves.load(),
       fresh: () => this.saves.newGame(),
       hasSave: () => this.saves.hasSave(),
+      audio: { music: this.music, sfx: this.sfx },
     });
   }
 

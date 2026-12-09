@@ -2,19 +2,46 @@
  * Efeitos sonoros sintetizados (WebAudio, sem arquivos): disparo de canhão, impacto na água,
  * madeira partindo, flecha, fogo. Ativado no primeiro toque (política de autoplay).
  */
+export function readVol(key: string, def: number) {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? def : Math.max(0, Math.min(1, Number(v)));
+  } catch {
+    return def;
+  }
+}
+export function writeVol(key: string, v: number) {
+  try {
+    localStorage.setItem(key, String(Math.round(v * 100) / 100));
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   enabled = true;
   private last = new Map<string, number>();
   listener = { x: 0, z: 0, dist: 60 };
+  /** volume dos efeitos e do ambiente (0..1), escolhido no menu e guardado no aparelho */
+  private level = readVol('sfxVol', 1);
+
+  get volume() {
+    return this.level;
+  }
+  set volume(v: number) {
+    this.level = Math.max(0, Math.min(1, v));
+    writeVol('sfxVol', this.level);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(0.5 * this.level, this.ctx.currentTime, 0.05);
+  }
 
   unlock() {
     if (this.ctx) return;
     try {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
+      this.master.gain.value = 0.5 * this.level;
       this.master.connect(this.ctx.destination);
     } catch {
       this.ctx = null;
