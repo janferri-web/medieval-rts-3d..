@@ -141,14 +141,10 @@ export class Game {
   ready = false;
 
   constructor(private container: HTMLElement) {
-    // a música começa no primeiro gesto em qualquer tela (política de autoplay)
-    const first = () => {
-      this.music.start();
-      window.removeEventListener('pointerdown', first, true);
-      window.removeEventListener('keydown', first, true);
-    };
-    window.addEventListener('pointerdown', first, true);
-    window.addEventListener('keydown', first, true);
+    // a música começa sozinha; se o aparelho exigir um gesto, qualquer toque a destrava
+    const kick = () => this.music.kick();
+    window.addEventListener('pointerdown', kick, true);
+    window.addEventListener('keydown', kick, true);
     this.q = loadQuality();
     Avatar.lodCfg = { lod: this.q.charLod, anim: this.q.charAnim, shadowLod: this.q.charShadowLod };
   }

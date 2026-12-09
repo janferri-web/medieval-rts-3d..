@@ -5,8 +5,9 @@ import { readVol, writeVol } from './Sfx';
  * tocadas em ordem aleatória sem repetir — um "saco" embaralhado com todas as faixas; só
  * reembaralha quando todas tocaram, e o saco novo nunca começa pela última que tocou.
  * O saco e a posição ficam guardados no aparelho, então a sequência continua entre sessões.
- * Toca por <audio> (streaming, sem decodificar a faixa inteira na memória); começa no primeiro
- * toque (política de autoplay) e pausa com o app em segundo plano.
+ * Toca por <audio> (streaming, sem decodificar a faixa inteira na memória). Tenta começar sozinha
+ * ao abrir o jogo; se o aparelho exigir um gesto (política de autoplay), a reprodução recusada fica
+ * pendente e volta no próximo toque (`kick`) — nunca para de vez. Pausa com o app em segundo plano.
  */
 interface Track { file: string; title: string; dur: number }
 
@@ -20,7 +21,8 @@ export class Music {
   private vol = readVol('musicVol', 0.5);
   private bag: number[] = [];
   private pos = 0;
-  private started = false;
+  /** o aparelho recusou o play (sem gesto ainda): tenta de novo no próximo toque */
+  private blocked = false;
   private hidden = false;
   private gapT: number | null = null;
   private fadeK = 1;
@@ -36,14 +38,14 @@ export class Music {
       .then((j: { tracks: Track[] } | null) => {
         this.tracks = j?.tracks ?? [];
         this.loadBag();
-        if (this.started) this.play();
+        if (this.tracks.length) this.play();
       })
       .catch(() => undefined);
     document.addEventListener('visibilitychange', () => {
       this.hidden = document.hidden;
       if (!this.el) return;
       if (this.hidden) this.el.pause();
-      else if (this.started && !this.gapT && this.vol > 0) void this.el.play().catch(() => undefined);
+      else if (!this.gapT && this.vol > 0) this.tryPlay(this.el);
     });
   }
 
@@ -54,8 +56,8 @@ export class Music {
     this.vol = Math.max(0, Math.min(1, v));
     writeVol('musicVol', this.vol);
     this.apply();
-    if (this.vol > 0 && this.started && this.el?.paused && !this.gapT && !this.hidden) void this.el.play().catch(() => undefined);
-    if (this.vol > 0 && this.started && !this.el && !this.gapT) this.play();
+    if (this.vol > 0 && this.el?.paused && !this.gapT && !this.hidden) this.tryPlay(this.el);
+    if (this.vol > 0 && !this.el && !this.gapT) this.play();
   }
 
   /** título da faixa atual (vazio antes de começar) */
@@ -64,20 +66,35 @@ export class Music {
     return this.el && i !== undefined ? this.tracks[i]?.title ?? '' : '';
   }
 
-  /** primeiro gesto do jogador: pode começar a tocar */
+  /** compatibilidade: a música já começa sozinha; um gesto só destrava o play recusado */
   start() {
-    if (this.started) return;
-    this.started = true;
-    if (this.tracks.length) this.play();
+    this.kick();
+  }
+
+  /** gesto do jogador: retoma a faixa se o aparelho recusou tocar sem gesto */
+  kick() {
+    if (!this.blocked || !this.el || this.hidden || this.vol <= 0 || this.gapT) return;
+    this.tryPlay(this.el);
+  }
+
+  private tryPlay(el: HTMLAudioElement) {
+    void el.play().then(
+      () => {
+        if (el === this.el) this.blocked = false;
+      },
+      () => {
+        if (el === this.el) this.blocked = true;
+      },
+    );
   }
 
   /** pula para a próxima faixa (saída suave) */
   next() {
     if (!this.tracks.length) return;
     if (this.gapT) {
+      // na pausa entre faixas a próxima já foi escolhida: só antecipa (não pula nenhuma)
       clearTimeout(this.gapT);
       this.gapT = null;
-      this.advance();
       this.play();
       return;
     }
@@ -148,7 +165,7 @@ export class Music {
     el.addEventListener('ended', () => this.ended());
     el.addEventListener('error', () => this.ended());
     this.onChange?.(t.title);
-    if (!this.hidden && this.vol > 0) void el.play().catch(() => undefined);
+    if (!this.hidden && this.vol > 0) this.tryPlay(el);
   }
   private ended() {
     this.stopEl();
