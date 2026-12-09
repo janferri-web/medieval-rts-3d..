@@ -737,3 +737,16 @@ body.titled .cjournal, body.hero-mode .cjournal { visibility: hidden; }
 .qtysel > span svg { width: 16px; height: 16px; }
 .qtysel button { min-width: 38px; padding: 5px 8px; background: linear-gradient(#4a3a20, #3a2c18); border: 1px solid var(--brass2); border-radius: 7px; color: #e8d7b0; font: 700 13px Georgia, serif; cursor: pointer; }
 .qtysel button.on { background: linear-gradient(#9a7a40, #6e5630); color: #fff4d8; box-shadow: 0 0 0 1px #e8c878 inset; }
+/* impostos / exportação: − barra + (sem controle deslizante: o toque ao rolar mudava o valor) */
+.sharerow { display: grid; grid-template-columns: 28px 1fr 52px 44px; align-items: center; gap: 6px; padding: 2px 0; font: 700 12px system-ui, sans-serif; }
+.sharerow.named { grid-template-columns: 28px 78px 1fr 44px 44px; }
+.sharerow svg { width: 26px; height: 26px; }
+.sharerow .nm { font: 12px system-ui, sans-serif; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sharerow .in { color: #a9d38a; text-align: right; }
+.sharerow .ex { color: #e8c86a; text-align: right; }
+.sharerow.legend { font: 11px system-ui, sans-serif; opacity: .65; padding: 0; }
+.shctl { display: flex; align-items: center; gap: 5px; }
+.shctl .mpbtn { width: 30px; height: 30px; flex: none; padding: 0; }
+.shctl .mpbtn svg { width: 18px; height: 18px; }
+.shbar { flex: 1; height: 8px; border-radius: 4px; background: #3a2e22; overflow: hidden; }
+.shbar i { display: block; height: 100%; background: #c99a40; }

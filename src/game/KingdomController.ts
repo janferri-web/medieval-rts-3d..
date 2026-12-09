@@ -21,6 +21,8 @@ import { TopBar, ActionBubble, Sheet, PlaceBar, Toasts, MiniPanel, chip, stepper
 import { herdArt } from '../ui/StudyArt';
 import { FertilizeRole } from '../farm/Fertilizer';
 import { ICON, type IconName } from '../ui/Icons';
+import type { FrontierStore } from '../campaign/Logistics';
+import { LOGISTICS } from '../campaign/CampaignConfig';
 import { ExploreRole } from '../units/Explorer';
 import { Thumbs } from '../ui/Thumbs';
 import { CROPS, CROP_IDS, CropId } from '../farm/CropTypes';
@@ -1025,6 +1027,24 @@ export class KingdomController {
   }
 
   // ================================================================== edifícios: menus
+  private warehouseBubble(b: Building, st: FrontierStore) {
+    const lg = this.g.campaign.logistics;
+    this.sheet.close();
+    const anchor = b.pos.clone().setY(b.pos.y + b.spec.h + 1);
+    const carts = lg.cartsOf(st).filter((c) => !c.retire);
+    const acts: { icon: IconName; label: string; fn: () => void; badge?: string }[] = [{ icon: 'cart', label: 'Designar trabalhador', badge: carts.length ? String(carts.length) : '', fn: () => {
+      lg.designate(st);
+      this.warehouseBubble(b, st);
+    } }];
+    if (carts.length)
+      acts.push({ icon: 'back', label: 'Recolher trabalhador', badge: String(carts.length), fn: () => {
+        lg.recallCart(st);
+        this.warehouseBubble(b, st);
+      } });
+    const stock = Math.floor(st.total);
+    this.bubble.show(() => this.screen(anchor), acts, `Armazém · ${carts.length}/${LOGISTICS.maxCarts} carroças${stock ? ` · ${stock} em estoque` : ''}`);
+  }
+
   openBuilding(b: Building) {
     // tropas que estavam selecionadas ao tocar no edifício (Ferreiro/Quartel atendem a seleção)
     if (this.sel?.kind !== 'building') this.buildingArmy = this.army.current();
@@ -1041,6 +1061,9 @@ export class KingdomController {
         body.appendChild(card(img, b.spec.name, costHtml(b.spec.cost, this.economy), { label: 'Reconstruir', disabled: !this.economy.canAfford(b.spec.cost), fn: () => this.rebuild(b, null) }));
       } }]);
     }
+    // armazém do reino: funciona sozinho, sem menu — só Designar / Recolher trabalhador (cada um, uma carroça)
+    const lgs = b.spec.id === 'rp_warehouse' && b.pos.z >= -118 ? this.g.campaign.logistics.storeOf(b) : null;
+    if (lgs) return this.warehouseBubble(b, lgs);
     const tabs: Tab[] = [];
     switch (b.spec.id) {
       case 'hall':
@@ -1102,7 +1125,7 @@ export class KingdomController {
         break;
     }
     // campanha: armazém da fronteira, cais da fronteira, base e forte
-    const camp = this.g.campaign?.active ? this.g.campaign.buildingTabs(b) : b.spec.id === 'rp_warehouse' ? this.g.campaign.logistics.warehouseTabs(b) : null;
+    const camp = this.g.campaign?.active ? this.g.campaign.buildingTabs(b) : null;
     if (camp) {
       this.sheet.open('b' + b.id, camp.title, img, camp.tabs);
       return;
@@ -1139,6 +1162,30 @@ export class KingdomController {
     body.appendChild(row);
   }
 
+  /** linha ícone · (nome) · − barra + · dois valores; `set` aplica o valor e devolve os textos [reino/renda, exportar/%] */
+  private shareRow(ic: string, name: string, v0: number, min: number, max: number, step: number, set: (v: number) => [string, string], scale: number) {
+    const row = el('div', 'sharerow' + (name ? ' named' : ''), `${ic}${name ? `<span class="nm">${name}</span>` : ''}<div class="shctl"><button class="mpbtn">${icon('minus')}</button><div class="shbar"><i></i></div><button class="mpbtn">${icon('plus')}</button></div><span class="in"></span><span class="ex"></span>`);
+    const [minus, plus] = row.querySelectorAll('button');
+    const fill = row.querySelector('.shbar i') as HTMLElement;
+    let v = Math.round(v0);
+    const show = () => {
+      const [tin, tex] = set(v);
+      row.querySelector('.in')!.textContent = tin;
+      row.querySelector('.ex')!.textContent = tex;
+      fill.style.width = `${(v / scale) * 100}%`;
+      minus.disabled = v <= min;
+      plus.disabled = v >= max;
+    };
+    const go = (d: number) => {
+      v = Math.max(min, Math.min(max, Math.round((v + d) / step) * step));
+      show();
+    };
+    minus.onclick = (ev) => (ev.stopPropagation(), go(-step));
+    plus.onclick = (ev) => (ev.stopPropagation(), go(step));
+    show();
+    return row;
+  }
+
   private renderHallHome(body: HTMLElement) {
     const k = this.kingdom, e = this.economy;
     const ws = this.workers().filter((w) => !w.staff);
@@ -1157,28 +1204,23 @@ export class KingdomController {
     const have = k.foodVariety;
     body.appendChild(el('div', 'foodrow', FOOD_RESOURCES.map((r) => `<span class="${have.includes(r) ? '' : 'off'}" title="${RES_NAMES[r]}">${resIcon(r)}</span>`).join('') + `<small style="opacity:.65;margin-left:auto;margin-right:6px">diversidade alimentar</small><b>+${k.diversityBonus}</b><small style="opacity:.7;margin-left:3px">${ICON.mood(70)}</small>`));
     // impostos
-    const tax = el('div', 'sliderrow', `${icon('tax')}<input type="range" min="0" max="50" step="1" value="${Math.round(k.taxRate * 100)}"><span class="ex">${Math.round(k.taxRate * 100)}%</span><span class="in">${k.hourlyIncome().toFixed(0)}/h</span>`);
-    const ti = tax.querySelector('input')!;
-    ti.oninput = () => {
-      k.taxRate = Number(ti.value) / 100;
-      tax.querySelector('.ex')!.textContent = `${ti.value}%`;
-      tax.querySelector('.in')!.textContent = `${k.hourlyIncome().toFixed(0)}/h`;
-    };
+    // impostos e exportação: só os botões − / + mudam o valor (o controle deslizante mudava
+    // sozinho no toque ao rolar o painel no celular)
+    const tax = this.shareRow(icon('tax'), '', k.taxRate * 100, 0, 50, 1, (v) => {
+      k.taxRate = v / 100;
+      return [`${k.hourlyIncome().toFixed(0)}/h`, `${v}%`];
+    }, 50);
     body.appendChild(el('div', 'sect', `${icon('tax')}Impostos`));
     body.appendChild(tax);
     // estoque + consumo interno × exportação
     body.appendChild(el('div', 'sect', `${icon('ship')}Consumo interno · Exportação`));
-    body.appendChild(el('div', 'sliderrow named legend', `<span></span><span></span><span></span><span class="in">reino</span><span class="ex">exportar</span>`));
+    body.appendChild(el('div', 'sharerow named legend', `<span></span><span></span><span></span><span class="in">reino</span><span class="ex">exportar</span>`));
     for (const r of TRADE_TYPES) {
-      const share = Math.round(e.exportShare[r] * 100);
-      const row = el('div', 'sliderrow named', `${resIcon(r)}<span class="nm">${RES_NAMES[r]}</span><input type="range" min="0" max="100" step="5" value="${share}" title="${RES_NAMES[r]}"><span class="in">${100 - share}%</span><span class="ex">${share}%</span>`);
+      const row = this.shareRow(resIcon(r), RES_NAMES[r], e.exportShare[r] * 100, 0, 100, 10, (v) => {
+        e.setExportShare(r, v / 100);
+        return [`${100 - v}%`, `${v}%`];
+      }, 100);
       row.title = `${RES_NAMES[r]} — estoque ${fmt(e.stock[r])}`;
-      const inp = row.querySelector('input')!;
-      inp.oninput = () => {
-        e.setExportShare(r, Number(inp.value) / 100);
-        row.querySelector('.in')!.textContent = `${100 - Number(inp.value)}%`;
-        row.querySelector('.ex')!.textContent = `${inp.value}%`;
-      };
       body.appendChild(row);
     }
     body.appendChild(el('div', 'sect', `${icon('scroll')}Estoque`));
@@ -1620,8 +1662,8 @@ export class KingdomController {
       this.uiT = 0.5;
       this.refreshTop();
       this.refreshPiles();
-      if (this.panel.isOpen) this.panel.refresh();
-      if (this.sheet.isOpen && (this.sheet.current === 'home' || this.sheet.current === 'trade' || this.sheet.current === 'obra' || this.sheet.current === 'u' || this.sheet.current === 'f' || this.sheet.current === 'r' || this.sheet.current === 'ships' || this.sheet.current === 'wind' || this.sheet.current === 'storm')) this.sheet.refresh();
+      if (this.panel.isOpen) this.panel.refreshAuto();
+      if (this.sheet.isOpen && (this.sheet.current === 'home' || this.sheet.current === 'trade' || this.sheet.current === 'obra' || this.sheet.current === 'u' || this.sheet.current === 'f' || this.sheet.current === 'r' || this.sheet.current === 'ships' || this.sheet.current === 'wind' || this.sheet.current === 'storm')) this.sheet.refreshAuto();
       if (this.sel?.kind === 'building' && this.sel.b.state === 'done' && this.sheet.current === 'obra') this.openBuilding(this.sel.b);
     }
   }

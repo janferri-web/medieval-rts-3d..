@@ -148,9 +148,31 @@ export class Sheet {
       this.close();
     };
     this.el.append(this.head, close, this.tabsEl, this.body);
-    this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.touching = true;
+      this.touchT = performance.now();
+    });
+    const up = () => {
+      if (!this.touching) return;
+      this.touching = false;
+      this.touchT = performance.now();
+    };
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    this.el.addEventListener('scroll', () => (this.touchT = performance.now()), true);
     this.el.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
     document.body.appendChild(this.el);
+  }
+  private touching = false;
+  private touchT = -1e9;
+  /**
+   * Atualização periódica (números ao vivo): nunca redesenha enquanto o jogador toca, rola ou acabou
+   * de mexer no painel — redesenhar no meio do toque trocava os controles e o valor "mudava sozinho".
+   */
+  refreshAuto() {
+    if (this.touching || performance.now() - this.touchT < 2500) return;
+    this.refresh();
   }
   open(key: string, title: string, img: string, tabs: Tab[], tab?: string) {
     this.key = key;
@@ -214,7 +236,10 @@ export class MiniPanel {
       this.close();
     };
     this.el.append(this.head, close, this.body);
-    this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.touchT = performance.now();
+    });
     this.el.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
     document.body.appendChild(this.el);
   }
@@ -226,6 +251,12 @@ export class MiniPanel {
     const stars = Array.from({ length: maxLevel }, (_, i) => `<span class="${i <= level ? 'on' : ''}">${icon('star')}</span>`).join('');
     this.head.innerHTML = `${pic}<div class="mpt"><b>${title}</b><div class="mplv">${stars}<small>Nv ${level + 1}</small></div><div class="mpsub">${sub}</div></div>`;
     this.el.hidden = false;
+    this.refresh();
+  }
+  private touchT = -1e9;
+  /** atualização periódica: espera o jogador terminar de tocar no painel (o botão não troca sob o dedo) */
+  refreshAuto() {
+    if (performance.now() - this.touchT < 1200) return;
     this.refresh();
   }
   setSub(html: string) {

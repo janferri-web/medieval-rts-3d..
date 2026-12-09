@@ -23,7 +23,7 @@ export const FOW = {
   /** largura (m) da transição suave nas bordas */
   soft: 10,
   /** raio (m) conhecido em volta do Porto num jogo novo */
-  start: 58,
+  start: 90,
   /** quanto a visão atual se apaga a cada marcação (0..255) depois que as unidades saem */
   fade: 90,
   /** raio de visão (m) */

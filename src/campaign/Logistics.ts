@@ -13,8 +13,6 @@ import { StevedoreRole } from '../game/Trade';
 import { LOGISTICS, NORTH_DEPOSITS } from './CampaignConfig';
 import type { PileKind } from '../buildings/Castle';
 import type { Deposit } from '../resources/Deposits';
-import { el, icon, chip, actBtn, costHtml, resIcon, type Tab } from '../ui/KingdomUI';
-import { RES_NAMES } from '../game/Economy';
 
 const L = LOGISTICS;
 const S = 1.22; // escala dos modelos do kit (= BALANCE.charScale)
@@ -36,8 +34,8 @@ const cargoKind = (r: ResourceType) => (r === 'iron' || r === 'gold' || r === 'c
  */
 export class FrontierStore implements Store {
   readonly stock = emptyStock();
-  /** destino das carroças deste armazém (fora da fronteira da campanha): Porto (embarque) ou Salão Real */
-  dest: 'porto' | 'salao' = 'porto';
+  /** (salvamentos antigos) — as carroças do reino vão sempre ao Salão Real */
+  dest: 'porto' | 'salao' = 'salao';
   /** armazém da margem norte da campanha (carroças vão ao cais da fronteira) */
   get north() {
     return north(this.b.pos.z);
@@ -60,7 +58,10 @@ export class FrontierStore implements Store {
     this.gate = free(b.toWorld(-3, 0, 11.5));
     this.yardCenter = b.toWorld(0, 0, 3);
     const stand = free(b.point('entrega_recurso'), 3);
-    const pile = b.toWorld(3.9, 0, 0.6);
+    // pilhas sob o alpendre de carga (pontos do modelo do armazém)
+    const P = b.local.points;
+    const slots: [number, number][] = [0, 1, 2, 3, 4, 5].map((i) => P['pile' + i]).filter(Boolean).map((v) => [v.x, v.z]);
+    const pile = b.toWorld(slots[0][0], 0, slots[0][1]);
     this.drop = { stand, facing: Math.atan2(pile.x - stand.x, pile.z - stand.z), pile };
     // espera do carregador: 3,5 m ao lado do ponto de entrega, numa célula livre
     const side = b.toWorld(-3.5, 0, 0).sub(b.pos);
@@ -74,9 +75,8 @@ export class FrontierStore implements Store {
     const cands = [ps.distanceTo(stand) > 1.2 ? ps : null, this.waitSpot, stand].filter((p): p is THREE.Vector3 => !!p);
     this.pick = at(cands.find(reach) ?? stand);
     if (!reach(this.waitSpot)) this.waitSpot = this.gate.clone();
-    // pilhas: três de cada lado do pátio coberto, sobre o piso do armazém
+    // pilhas de carga do kit, sobre o piso do alpendre
     const kit = (b.constructor as typeof Building).rpKit!;
-    const slots: [number, number][] = [[3.9, 0.6], [-3.9, 0.6], [3.9, -1.0], [-3.9, -1.0], [3.9, -2.6], [-3.9, -2.6]];
     for (const [x, z] of slots) {
       const grp = new THREE.Group();
       for (const id of ['carga_minerio', 'carga_sacos', 'carga_caixotes']) {
@@ -86,7 +86,7 @@ export class FrontierStore implements Store {
         m.visible = false;
         grp.add(m);
       }
-      grp.position.set(x, 0, z);
+      grp.position.set(x, 0.08, z);
       grp.rotation.y = Math.PI / 2;
       b.group.add(grp);
       this.piles.push(grp);
@@ -288,6 +288,9 @@ export class Cart {
   private dropDriver() {
     const w = this.driver;
     if (!w) return;
+    this.putBackHand();
+    this.selfLoad = false;
+    this.loadBusy = false;
     this.driver = null;
     w.avatar.root.userData.hidden = false;
     const b = this.socket('SOCKET_BOARD_DRIVER');
@@ -349,6 +352,8 @@ export class Cart {
       }
       case 'carregando': {
         if (this.moving) break;
+        // armazém do reino (fora da fronteira): o próprio condutor desce e enche a carroça lote a lote
+        if (!this.home.north && this.driver && this.seat && this.selfLoadStep(dt)) break;
         // parte cheia, ou com carga parcial depois de esperar sem estoque
         const sulfur = this.load.sulfur > 0.01;
         const stockless = (sulfur ? this.home.stock.sulfur < 1 : this.home.richest() === null) && this.pending === 0;
@@ -359,7 +364,7 @@ export class Cart {
           if (sys.destReady('base', this)) this.go('aBase', sys.destPark('base', this));
         } else if (this.home.north) {
           if (port?.done) this.go('aoCais', sys.cartPark(this));
-        } else if (sys.destReady(this.home.dest, this)) this.go(TO[this.home.dest], sys.destPark(this.home.dest, this));
+        } else if (sys.destReady('salao', this)) this.go('aoSalao', sys.destPark('salao', this)); // sempre ao Salão Real (antes dele, o Porto)
         break;
       }
       case 'aBase':
@@ -397,6 +402,8 @@ export class Cart {
               this.load[r] = 0;
             }
           this.state = 'carregando';
+          if (this.retire) sys.dismiss(this);
+          return;
         }
         break;
     }
@@ -490,12 +497,119 @@ export class Cart {
   }
   /** evento do clipe do condutor (descarga): o lote só conta ao soltar a carga no destino */
   driverEvent(name: string, clip: string, sys: Logistics) {
+    if (clip === 'deposit' && name === 'release' && this.loadHand) {
+      // lote posto na carroça pelo próprio condutor
+      this.load[this.loadHand.r] += this.loadHand.n;
+      this.loadHand = null;
+      this.driver?.avatar.equip('carry', null, 'basket');
+      return;
+    }
     if (clip === 'deposit' && name === 'release' && this.unloadHand) {
       sys.credit(this.unloadKind, this.unloadHand.r, this.unloadHand.n, this);
       this.unloadHand = null;
       this.driver?.avatar.equip('carry', null, 'basket');
     }
   }
+  // ------------------------------------------------------------ carga no armazém pelo condutor
+  /** dispensada pelo jogador em viagem: some ao voltar ao armazém */
+  retire = false;
+  private selfLoad = false;
+  private loadBusy = false;
+  private loadT = 0;
+  private loadCool = 0;
+  private loadHand: { r: ResourceType; n: number } | null = null;
+  /** lote do armazém nas mãos do condutor (salvamento: volta ao estoque do armazém) */
+  get loadingHand() {
+    return this.loadHand;
+  }
+  /**
+   * Um passo da carga feita pelo condutor: desce do banco, pega um lote na pilha do armazém, leva ao
+   * lado da carroça e solta (conta no evento `release`); cheia ou sem estoque, volta ao banco.
+   * Devolve true enquanto o condutor está fora do banco (a carroça não parte).
+   */
+  private selfLoadStep(dt: number): boolean {
+    const w = this.driver!;
+    if (this.loadBusy) {
+      // vigia: preso por 25 s (rota perdida, clipe interrompido) → devolve o lote e recomeça
+      if ((this.loadT += dt) > 25) {
+        this.loadT = 0;
+        w.stop();
+        w.action = null;
+        this.putBackHand();
+        this.loadBusy = false;
+      }
+      return true;
+    }
+    this.loadT = 0;
+    if (this.loadCool > 0) this.loadCool -= dt;
+    const r = this.full || this.loadCool > 0 || this.retire ? null : this.home.richest();
+    if (!r) {
+      if (!this.selfLoad) return false;
+      // terminou: sobe de volta ao banco
+      this.loadBusy = true;
+      const b = this.socket('SOCKET_BOARD_DRIVER');
+      const up = () => {
+        this.loadBusy = false;
+        this.selfLoad = false;
+        w.avatar.root.userData.hidden = true;
+        if (this.seat) this.seat.root.visible = true;
+      };
+      if (!w.moveTo(b.x, b.z, up, { clip: 'walk', speed: BALANCE.walkSpeed })) up();
+      return true;
+    }
+    if (!this.selfLoad) {
+      // desce pelo estribo
+      this.selfLoad = true;
+      if (this.seat) this.seat.root.visible = false;
+      w.avatar.root.userData.hidden = false;
+      const b = this.socket('SOCKET_BOARD_DRIVER');
+      const f = this.g.nav.nearestFree(b.x, b.z, 4);
+      w.pos.set(f?.x ?? b.x, this.g.world.groundAt(f?.x ?? b.x, f?.y ?? b.z), f?.y ?? b.z);
+      w.avatar.equip('main', null, 'rightFist');
+    }
+    this.loadBusy = true;
+    const dp = this.home.pick;
+    const fail = () => {
+      this.loadBusy = false;
+      this.loadCool = 2;
+    };
+    const ok = w.moveTo(dp.stand.x, dp.stand.z, () =>
+      w.faceTo(dp.facing, () =>
+        w.playAction('liftCrate', () => {
+          const n = this.home.take(r, L.lot);
+          if (n <= 0) return fail();
+          this.loadHand = { r, n };
+          w.avatar.equip('carry', 'basket', 'basket');
+          const spot = this.loadSpot(w.pos);
+          const go = w.moveTo(spot.x, spot.z, () => {
+            const c = this.socket('SOCKET_CARGO_FULL');
+            w.faceTo(Math.atan2(c.x - w.pos.x, c.z - w.pos.z), () => w.playAction('deposit', () => {
+              w.action = null;
+              this.loadBusy = false;
+            }));
+          }, { clip: 'carryBasket', speed: BALANCE.carrySpeed });
+          if (!go) {
+            this.putBackHand();
+            fail();
+          }
+        }),
+      ),
+    { clip: 'walk', speed: BALANCE.walkSpeed });
+    if (!ok) fail();
+    return true;
+  }
+  /** o lote nas mãos volta à pilha do armazém */
+  private putBackHand() {
+    if (!this.loadHand) return;
+    this.home.put(this.loadHand.r, this.loadHand.n);
+    this.loadHand = null;
+    this.driver?.avatar.equip('carry', null, 'basket');
+  }
+  /** parada no armazém, sem ninguém com carga nas mãos (pode ser dispensada já) */
+  get idleAtHome() {
+    return (this.state === 'carregando' || this.state === 'aguardando') && !this.moving && this.pending === 0 && !this.loadBusy;
+  }
+
   /** lote nas mãos do condutor (salvamento: volta à carroça) */
   get driverHand() {
     return this.unloadHand;
@@ -874,7 +988,7 @@ export class Logistics {
     if (b.spec.id === 'rp_warehouse' && !this.stores.some((s) => s.b === b)) {
       const st = new FrontierStore(b, this.g);
       this.stores.push(st);
-      this.g.kc.toasts.say(st.north ? 'Armazém da fronteira pronto: os colonos entregam aqui' : 'Armazém de carroças pronto: compre carroças no painel do armazém', 'cart');
+      this.g.kc.toasts.say(st.north ? 'Armazém da fronteira pronto: os colonos entregam aqui' : 'Armazém pronto: designe trabalhadores — cada um conduz uma carroça ao Salão Real', 'cart');
     }
     if (b === this.port) {
       this.g.kc.buildings.addPlatforms(this.port);
@@ -1090,7 +1204,8 @@ export class Logistics {
     const kc = this.g.kc;
     // um carregador por armazém com carroça; um estivador no cais pronto
     for (const s of this.stores) {
-      if (!s.b.done || !this.carts.some((c) => c.home === s)) continue;
+      // armazéns do reino: cada condutor carrega a própria carroça (sem carregador à parte)
+      if (!s.north || !s.b.done || !this.carts.some((c) => c.home === s)) continue;
       const cur = this.loaders.get(s);
       if (cur && !cur.dead && cur.role instanceof LoaderRole) continue;
       const w = s.north ? kc.available().find((x) => north(x.pos.z)) : kc.available().filter((x) => !north(x.pos.z)).sort((a, b) => a.pos.distanceTo(s.gate) - b.pos.distanceTo(s.gate))[0];
@@ -1149,7 +1264,7 @@ export class Logistics {
       for (const s of this.stores) {
         if (s.north || !s.b.done || !this.carts.some((c) => c.home === s)) continue;
         const d = w.pos.distanceTo(s.gate);
-        if (d < bd && d + 10 < w.pos.distanceTo(main)) (bd = d), (best = s);
+        if (d < bd && d < w.pos.distanceTo(main)) (bd = d), (best = s); // só se o armazém estiver mais perto que o Salão
       }
       const want = best ? best.ctx : g.work;
       if (w.context !== want) w.setContext(want);
@@ -1193,6 +1308,7 @@ export class Logistics {
       const lw = this.loaders.get(s);
       const h = (lw?.role as unknown as LoaderRole | null)?.inHand;
       if (h && lw?.role instanceof LoaderRole) st[h.r] += h.n;
+      for (const c of this.carts) if (c.home === s && c.loadingHand) st[c.loadingHand.r] += c.loadingHand.n;
       return { x: s.b.pos.x, z: s.b.pos.z, stock: st, dest: s.dest };
     });
     const dock = { ...this.dock };
@@ -1292,55 +1408,55 @@ export class Logistics {
     return CART_LABEL;
   }
 
-  /** dispensa a última carroça do armazém: a carga volta ao estoque e o condutor fica livre */
-  removeCart(store: FrontierStore) {
-    const list = this.carts.filter((c) => c.home === store);
-    // prefere uma carroça parada no armazém
-    const c = list.find((x) => x.state === 'carregando' || x.state === 'aguardando') ?? null;
-    if (!c) return this.g.kc.toasts.say('As carroças estão em viagem: dispense quando voltarem', 'cart');
-    if (c.pending > 0) return this.g.kc.toasts.say('Carroça sendo carregada: tente de novo em instantes', 'cart');
+  /** carroças de um armazém */
+  cartsOf(store: FrontierStore) {
+    return this.carts.filter((c) => c.home === store);
+  }
+  /**
+   * Designar trabalhador ao armazém do reino: ele vira condutor de uma carroça nova (cada trabalhador,
+   * uma carroça — até `LOGISTICS.maxCarts`), que carrega no armazém e leva ao Salão Real sozinha.
+   */
+  designate(store: FrontierStore) {
+    const kc = this.g.kc;
+    const list = this.cartsOf(store);
+    if (list.length >= L.maxCarts) return kc.toasts.say(`O armazém já tem ${L.maxCarts} carroças`, 'cart');
+    const w = kc.takeAvailable(store.gate);
+    if (!w) return;
+    const p = parkSlot(this.g, store.b, list.length);
+    const cart = new Cart(this.g, store, p.x, p.z, store.b.yaw);
+    this.carts.push(cart);
+    cart.assign(w);
+    kc.toasts.say(`${w.name} conduz uma carroça do armazém`, 'cart');
+  }
+  /** Recolher trabalhador: a carroça parada sai já; em viagem, termina a entrega e sai ao voltar */
+  recallCart(store: FrontierStore) {
+    const list = this.cartsOf(store).filter((c) => !c.retire);
+    if (!list.length) return;
+    const c = list.find((x) => x.idleAtHome) ?? list[list.length - 1];
+    if (c.idleAtHome) return this.dismiss(c);
+    c.retire = true;
+    this.g.kc.toasts.say(`${c.driver?.name ?? 'O condutor'} entrega a carga e deixa o armazém`, 'cart');
+  }
+  /** tira a carroça do jogo: a carga volta ao armazém e o condutor volta ao ponto de reunião */
+  dismiss(c: Cart) {
+    const store = c.home;
     for (const r of CARGO) if (c.load[r] > 0.01) store.put(r, c.load[r]);
+    const w = c.driver;
     c.dispose();
     this.carts.splice(this.carts.indexOf(c), 1);
+    w?.goHome();
+  }
+  /** dispensa uma carroça do armazém (fronteira da campanha) */
+  removeCart(store: FrontierStore) {
+    const list = this.cartsOf(store);
+    const c = list.find((x) => x.idleAtHome) ?? null;
+    if (!c) return this.g.kc.toasts.say('As carroças estão em viagem: dispense quando voltarem', 'cart');
+    this.dismiss(c);
     this.g.kc.toasts.say('Carroça dispensada', 'cart');
   }
 
-  /** painel do armazém de carroças (resto do reino): estoque, destino, carroças e seus ciclos */
-  warehouseTabs(b: Building): { title: string; tabs: Tab[] } {
-    const k = this.g.kc;
-    return {
-      title: 'Armazém de carroças',
-      tabs: [{ id: 'arm', label: 'Carroças', icon: 'cart', render: (body) => {
-        const st = this.stores.find((s) => s.b === b);
-        if (!st) return void body.appendChild(el('div', 'mpnote', 'Aguardando a conclusão da obra.'));
-        const rows = CARGO.filter((r) => st.stock[r] >= 1).map((r) => chip(resIcon(r), `${Math.floor(st.stock[r])}`, RES_NAMES[r])).join('');
-        body.appendChild(el('div', 'mpchips', rows || `<div class="mpnote">Estoque vazio — aguardando lenhadores e mineiros</div>`));
-        const carts = this.carts.filter((c) => c.home === st);
-        body.appendChild(el('div', 'mpchips', chip(icon('cart'), `${carts.length}/${L.maxCarts}`, 'carroças') + chip(icon('horse'), `${L.lot * L.cartLots}`, 'carga por viagem') + chip(icon('check'), `${Math.floor(this.delivered)}`, 'entregue pelas carroças')));
-        for (const c of carts) body.appendChild(el('div', 'mpnote', `${icon('cart')}<b>${c.driver?.name ?? 'sem condutor'}</b> — ${CART_LABEL[c.state]} · ${Math.round(c.total)} un.`));
-        const row = el('div', 'mpacts');
-        row.appendChild(actBtn(icon('plus'), 'Nova carroça', costHtml(L.cartCost, k.economy), () => {
-          this.buyCart(st);
-          k.sheet.refresh();
-        }, carts.length >= L.maxCarts || !k.economy.canAfford(L.cartCost) || !k.available().length));
-        row.appendChild(actBtn(icon('minus'), 'Dispensar', 'a carga volta ao armazém', () => {
-          this.removeCart(st);
-          k.sheet.refresh();
-        }, !carts.length));
-        body.appendChild(row);
-        const dest = el('div', 'mpacts');
-        dest.appendChild(actBtn(icon('anchor'), 'Ao Porto', 'descarga no armazém do Porto; o estivador embarca no cargueiro', () => {
-          st.dest = 'porto';
-          k.sheet.refresh();
-        }, st.dest === 'porto'));
-        dest.appendChild(actBtn(icon('crown'), 'Ao Salão', 'entra no estoque do reino', () => {
-          st.dest = 'salao';
-          k.sheet.refresh();
-        }, st.dest === 'salao'));
-        body.appendChild(el('div', 'mpnote', `${icon('cart')}Destino das carroças: <b>${st.dest === 'porto' ? 'Porto — embarque no cargueiro' : 'Salão Real — estoque do reino'}</b>`));
-        body.appendChild(dest);
-        body.appendChild(el('div', 'mpnote', `${icon('axe')}Lenhadores e mineiros a até ${L.reach} m entregam aqui quando o armazém tem carroça. Cada carroça carrega, segue pela estrada, descarrega e volta — em ciclo.`));
-      } }],
-    };
+  /** armazém do reino tocado? (sem menu: só Designar / Recolher trabalhador na bolha) */
+  storeOf(b: Building) {
+    return this.stores.find((s) => s.b === b) ?? null;
   }
 }

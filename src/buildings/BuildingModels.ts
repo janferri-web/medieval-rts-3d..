@@ -1054,6 +1054,106 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       k.points.door = new THREE.Vector3(0.6, 0, 3.8);
       break;
     }
+    case 'rp_warehouse': {
+      // armazém: galpão comprido de pedra com sobrado enxaimel em balanço, dois portões em arco para
+      // carroças, lucarnas de carga, guincho no oitão leste (portas do sótão, viga com escora e
+      // telhadinho, roldana, corda, fardo içado, sarilho), alpendre de carga a oeste e pátio aberto a
+      // leste onde as pilhas crescem; barris, caixotes, sacos, balança e tabuleta com barril pintado
+      const W = 11.6, D = 6.2, g0 = 3.8, u = 2.7, rh = 4.0, cz = -3.0, J = 0.3;
+      const B = M(0, 0, cz);
+      const top = g0 + u;
+      stoneStorey(k, B, W, D, 0, g0);
+      corbels(k, B, W, D, g0, J);
+      timberStorey(k, B, W + 2 * J, D + 2 * J, g0, u, 1);
+      gable(k, B, W + 2 * J, D + 2 * J, top, rh, 'tile', 'plaster', 0.55);
+      // portões das carroças: vão escuro em arco, folhas de tábuas abertas para fora, frechal de cantaria
+      const fz = D / 2 + 0.02;
+      for (const x of [-2.9, 2.9]) {
+        const gw = 2.7, gh = 2.6;
+        k.add('dark', box(gw, gh, 0.12, 1), at(B, x, gh / 2, fz));
+        k.add('dark', new THREE.CylinderGeometry(gw / 2, gw / 2, 0.12, 14, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2), at(B, x, gh, fz));
+        k.add('ashlar', archRingGeo(gw, gh), at(B, x, 0, fz + 0.06));
+        for (const s2 of [1, -1]) {
+          const hx = x + s2 * (gw / 2 + 0.05);
+          k.add('paint', box(gw / 2, gh - 0.1, 0.09, T.wood), at(B, hx + s2 * 0.12, (gh - 0.1) / 2, fz + gw / 4 + 0.1, s2 * 1.35));
+          for (const yy of [0.5, gh - 0.6]) k.add('iron', box(gw / 2 - 0.1, 0.07, 0.03, 1), at(B, hx + s2 * 0.18, yy, fz + gw / 4 + 0.16, s2 * 1.35));
+          for (let i = 0; i < 4; i++) k.add('timber', box(0.03, gh - 0.2, 0.03, 1), at(B, hx + s2 * (0.16 + i * 0.03), (gh - 0.1) / 2, fz + 0.18 + i * 0.3, s2 * 1.35));
+        }
+        // marcos de pedra nos cantos do portão (protegem das rodas)
+        for (const s2 of [1, -1]) k.add('ashlar', new THREE.CylinderGeometry(0.16, 0.22, 0.6, 7), at(B, x + s2 * (gw / 2 + 0.35), 0.3, fz + 0.3));
+      }
+      // seteiras de ventilação no térreo (frente, fundos e oitões)
+      for (const x of [-5.0, 0, 5.0]) windowF(k, B, x, 2.2, fz, 0, { stone: true, w: 0.28, h: 1.0 });
+      for (const x of [-4, -1.3, 1.3, 4]) windowF(k, B, x, 2.2, -fz, Math.PI, { stone: true, w: 0.28, h: 1.0 });
+      for (const sx of [1, -1]) for (const z of [-1.4, 1.4]) windowF(k, B, sx * (W / 2 + 0.02), 2.2, z, sx * Math.PI / 2, { stone: true, w: 0.28, h: 1.0 });
+      // sobrado: janelas de venezianas na frente e nos fundos
+      for (const x of [-4.4, -2.2, 0, 2.2, 4.4]) windowF(k, B, x, g0 + 1.4, D / 2 + J + 0.02, 0, { w: 0.7, h: 0.9 });
+      for (const x of [-3.3, 0, 3.3]) windowF(k, B, x, g0 + 1.4, -(D / 2 + J + 0.02), Math.PI, { w: 0.7, h: 0.9 });
+      // lucarnas de carga na água da frente
+      for (const x of [-3.0, 3.0]) dormer(k, B, x, top, D + 2 * J, rh, 1, 'tile');
+      // guincho no oitão leste, sobre o pátio de carga: portas do sótão, viga em balanço com escora,
+      // roldana, corda e fardo içado a meia altura
+      const ex = W / 2 + J + 0.03;
+      for (const [y, h2] of [[g0 + 1.05, 1.9], [top + 1.2, 1.5]] as [number, number][]) {
+        k.add('dark', box(0.08, h2, 1.3, 1), at(B, ex, y, 0));
+        for (const s2 of [1, -1]) k.add('paint', box(0.07, h2, 0.65, T.wood), at(B, ex + 0.28, y, s2 * 0.95, s2 * 1.15));
+        k.add('timber', box(0.5, 0.16, 1.7, T.wood), at(B, ex + 0.18, y - h2 / 2 - 0.02, 0));
+      }
+      const by = top + rh - 0.7;
+      k.add('timber', box(2.6, 0.26, 0.26, T.wood), at(B, ex + 1.0, by, 0));
+      k.add('timber', box(1.3, 0.14, 0.14, T.wood), at(B, ex + 0.45, by - 0.55, 0, 0, 0, 0.85));
+      k.add('tile', gableRoof(1.4, 1.0, 0.45, 0.1, T.roof), at(B, ex + 1.75, by + 0.12, 0));
+      k.add('iron', new THREE.TorusGeometry(0.22, 0.05, 6, 14).rotateY(Math.PI / 2), at(B, ex + 2.05, by - 0.3, 0));
+      k.add('straw', box(0.03, 3.6, 0.03, 1), at(B, ex + 2.05, by - 2.3, 0.17));
+      k.add('straw', box(0.03, by - 0.3 - 1.0, 0.03, 1), at(B, ex + 2.05, (by - 0.3 + 1.0) / 2, -0.17));
+      k.add('straw', new THREE.SphereGeometry(0.42, 8, 6).scale(1, 1.25, 0.9), at(B, ex + 2.05, by - 4.5, 0.17));
+      k.add('iron', new THREE.TorusGeometry(0.09, 0.015, 4, 8), at(B, ex + 2.05, by - 4.0, 0.17));
+      // sarilho (molinete) junto ao oitão, onde o guincho é manobrado
+      k.add('timber', tube(0.18, 0.18, 1.3, 10, 1).rotateZ(Math.PI / 2), at(B, ex + 0.7, 1.1, 1.7));
+      for (const s2 of [1, -1]) k.add('timber', box(0.12, 1.2, 0.12, 1), at(B, ex + 0.7 + s2 * 0.7, 0.6, 1.7));
+      k.add('timber', box(0.06, 0.6, 0.06, 1), at(B, ex + 1.45, 1.1, 1.95, 0, 0.6));
+      // tabuleta do armazém (barril pintado) num braço de ferro no canto
+      k.add('iron', box(0.9, 0.05, 0.05, 1), at(B, W / 2 + 0.45, g0 - 0.5, D / 2 + 0.1));
+      k.add('paint', box(0.7, 0.55, 0.05, T.wood), at(B, W / 2 + 0.6, g0 - 0.9, D / 2 + 0.1));
+      k.add('wood', new THREE.CylinderGeometry(0.15, 0.15, 0.3, 10).rotateZ(Math.PI / 2), at(B, W / 2 + 0.6, g0 - 0.9, D / 2 + 0.15));
+      // alpendre de carga a oeste (meia-água de telha sobre esteios) e pátio aberto a leste, onde as
+      // pilhas de mercadoria crescem à vista
+      const p0 = D / 2 + cz, p1 = 4.4, py0 = g0 - 0.15, py1 = 2.85, x0 = -W / 2 - 0.2, x1 = -0.5;
+      const pl = Math.hypot(p1 - p0, py0 - py1), pa = Math.atan2(py0 - py1, p1 - p0), pw = x1 - x0, pc = (x0 + x1) / 2;
+      k.add('tile', box(pw + 0.5, 0.1, pl + 0.5, T.roof), M(pc, (py0 + py1) / 2 + 0.1, (p0 + p1) / 2 + 0.2, 0, pa));
+      k.box('timber', pw + 0.3, 0.22, 0.24, pc, py1 - 0.1, p1);
+      const posts = [x0 + 0.2, pc, x1 - 0.1];
+      for (const x of posts) {
+        k.box('timber', 0.26, py1, 0.26, x, py1 / 2, p1);
+        k.add('ashlar', box(0.44, 0.22, 0.44, T.stone), M(x, 0.11, p1));
+        for (const s2 of [1, -1]) if (x + s2 * 0.5 > x0 && x + s2 * 0.5 < x1) k.add('timber', box(0.12, 0.9, 0.12, 1), M(x + s2 * 0.32, py1 - 0.42, p1, 0, 0, s2 * 0.75));
+        k.box('timber', 0.14, 0.16, pl, x, (py0 + py1) / 2 - 0.02, (p0 + p1) / 2, 0, pa); // caibro
+      }
+      // piso de lajes do alpendre e do pátio
+      k.add('ashlar', box(W + 0.2, 0.08, p1 - p0 + 0.6, T.stone), M(0, 0.04, (p0 + p1) / 2 + 0.2));
+      // mercadoria fixa: barris empilhados, caixotes e sacos sob o alpendre; balança no pátio
+      for (const [x, z, y] of [[-5.4, 3.6, 0], [-4.8, 3.6, 0], [-5.1, 3.6, 0.9], [-5.5, 0.8, 0]] as [number, number, number][]) k.barrel(x, z, y, 0.95);
+      k.crate(-1.3, 0.9, 0.7, 0, 0.2);
+      k.crate(-1.3, 0.9, 0.5, 0.7, 0.6);
+      for (const [x, z, r] of [[-2.0, 3.7, 0.2], [-1.4, 3.75, 1.1], [-1.7, 3.7, 0.6]] as [number, number, number][]) k.sack(x, z, r > 1 ? 0.4 : 0, r);
+      k.box('timber', 0.14, 2.1, 0.14, 5.4, 1.05, 0.7);
+      k.box('timber', 1.4, 0.1, 0.1, 5.4, 2.1, 0.7);
+      for (const s2 of [1, -1]) {
+        k.add('iron', box(0.02, 0.9, 0.02, 1), M(5.4 + s2 * 0.65, 1.65, 0.7));
+        k.add('iron', new THREE.CylinderGeometry(0.28, 0.24, 0.05, 12), M(5.4 + s2 * 0.65, 1.2, 0.7));
+      }
+      banner(k, -6.0, 5.3, 4.6, kingdom);
+      k.blocks.push([0, cz, W / 2 + 0.2, D / 2 + 0.2]);
+      for (const x of posts) k.blocks.push([x, p1, 0.2, 0.2]);
+      k.blocks.push([-5.1, 3.6, 0.7, 0.45], [-5.5, 0.8, 0.4, 0.4], [-1.3, 0.9, 0.45, 0.45], [-1.7, 3.7, 0.5, 0.35], [5.4, 0.7, 0.12, 0.12], [W / 2 + 1.0, cz + 1.7, 0.8, 0.2]);
+      // pontos usados pela logística: entrega dos trabalhadores, pilhas (pátio e alpendre), chegada da carroça
+      k.points.entrega_recurso = new THREE.Vector3(0.9, 0, 2.6);
+      const piles: [number, number][] = [[2.6, 1.9], [4.4, 1.9], [2.6, 3.7], [4.4, 3.7], [-3.0, 1.8], [-4.4, 2.3]];
+      piles.forEach(([x, z], i) => (k.points['pile' + i] = new THREE.Vector3(x, 0, z)));
+      k.points.carroca_chegada = new THREE.Vector3(0, 0, 9.0);
+      k.points.door = new THREE.Vector3(0, 0, 5.6);
+      break;
+    }
     case 'blacksmith': {
       // ferreiro: oficina de pedra com telhado de telha, grande chaminé da forja, alpendre aberto,
       // bigorna, forja acesa, mó, cavalete de armas, barras de ferro, carvão e tina de têmpera

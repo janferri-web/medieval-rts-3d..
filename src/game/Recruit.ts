@@ -316,7 +316,7 @@ export class RecruitSystem {
     body.appendChild(qrow);
     const grid = el('div', 'grid');
     for (const s of Object.values(UNIT_SPECS)) {
-      // o cavalo de carga vem junto com a carroça (Armazém de carroças), não se recruta sozinho
+      // o cavalo de carga vem junto com a carroça (Armazém), não se recruta sozinho
       if (s.at !== at || s.kind === 'packHorse') continue;
       const can = this.canRecruit(s), n = Math.min(qty, can);
       const sub = `<span class="cost">${icon('coins')}${s.coins * Math.max(1, n)}</span>${s.pop ? `<span class="cost">${icon('worker')}${s.pop * Math.max(1, n)}</span>` : ''}<span class="cost">${icon('clock')}${s.time}s</span>`;
