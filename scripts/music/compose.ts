@@ -21,6 +21,7 @@ import {
   SR, Rng, mtof, Mix, Biquad, pluck, line, section, pad, choir, piano, bell, taiko, frameDrum, woodblock, swell, gong, reverb, sub,
   marimba, musicBox, pizz, snare, hat, timpani, type LineNote, type LineKind,
 } from './synth';
+import { renderGuqinLoop } from './guqinLoop';
 
 // ------------------------------------------------------------------ notação
 const NAMES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -89,6 +90,10 @@ interface Track {
   space: number;
   secs: Record<string, { mel?: string; ch: string[] }>;
   form: Pass[];
+  /** faixa com renderização própria (ex.: laço contínuo) */
+  custom?: () => readonly [Float32Array, Float32Array, number];
+  /** taxa do Opus (kbps) */
+  kbps?: number;
 }
 
 const TRACKS: Track[] = [
@@ -299,6 +304,11 @@ const TRACKS: Track[] = [
       { sec: 'A', lead: 'erhu', dbl: [['violsec', 0], ['dizi', 0]], e: 3 },
       { sec: 'outro', lead: 'erhu', dbl: [['violsec', 0]], e: 3 },
     ],
+  },
+  {
+    // laço contínuo de ~3 min: guqin, silêncio, resposta da xiao (ver guqinLoop.ts)
+    title: 'Névoa no Vale', seed: 121, bpm: 58, bar: 4, style: 'temple', space: 1, secs: {}, form: [],
+    custom: renderGuqinLoop, kbps: 96,
   },
 ];
 
@@ -669,11 +679,11 @@ const index = TRACKS.map((T, i) => prev.find((p) => p.title === T.title) ?? { fi
 TRACKS.forEach((T, i) => {
   if (only.length && !only.includes(i + 1)) return;
   const t0 = Date.now();
-  const [L, R, bars] = render(T);
+  const [L, R, bars] = T.custom ? T.custom() : render(T);
   const file = `musica_${String(i + 1).padStart(2, '0')}.ogg`;
   const w = join(TMP, file.replace('.ogg', '.wav'));
   wav(w, L, R);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', w, '-c:a', 'libopus', '-b:a', '64k', '-vbr', 'on', '-application', 'audio', join(OUT, file)]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', w, '-c:a', 'libopus', '-b:a', `${T.kbps ?? 64}k`, '-vbr', 'on', '-application', 'audio', join(OUT, file)]);
   if (!process.env.WAV) unlinkSync(w);
   index[i] = { file, title: T.title, dur: Math.round(L.length / SR) };
   console.log(`${i + 1}. ${T.title} — ${bars} compassos, ${Math.round(L.length / SR)} s (${((Date.now() - t0) / 1000).toFixed(1)} s)`);

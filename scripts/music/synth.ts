@@ -224,7 +224,7 @@ export interface LineNote {
   /** trinado com a nota `trill` semitons acima (flautas) */
   trill?: number;
 }
-export type LineKind = 'dizi' | 'xiao' | 'erhu' | 'cello' | 'strings' | 'violins' | 'spic' | 'horn' | 'bass' | 'ocarina' | 'trumpet' | 'square';
+export type LineKind = 'dizi' | 'xiao' | 'xiaob' | 'erhu' | 'cello' | 'strings' | 'violins' | 'spic' | 'horn' | 'bass' | 'ocarina' | 'trumpet' | 'square';
 /**
  * Uma frase legato: frequência contínua com portamento entre notas ligadas, vibrato que entra
  * depois do ataque, ataque e respiração/arco próprios. `notes` em segundos (relativos ao início).
@@ -236,6 +236,8 @@ export function line(kind: LineKind, notes: LineNote[]) {
   const P = {
     dizi: { att: 0.05, rel: 0.09, glide: 0.05, vibR: 5.6, vibD: 0.007, vibDelay: 0.22, breath: 0.08 },
     xiao: { att: 0.09, rel: 0.16, glide: 0.07, vibR: 4.8, vibD: 0.006, vibDelay: 0.3, breath: 0.14 },
+    // xiao grave e soprado: ataque lento, muito ar, vibrato tardio e estreito
+    xiaob: { att: 0.16, rel: 0.42, glide: 0.1, vibR: 4.2, vibD: 0.0045, vibDelay: 0.55, breath: 0.3 },
     erhu: { att: 0.09, rel: 0.12, glide: 0.11, vibR: 6.0, vibD: 0.013, vibDelay: 0.14, breath: 0.03 },
     cello: { att: 0.14, rel: 0.25, glide: 0.08, vibR: 5.2, vibD: 0.006, vibDelay: 0.25, breath: 0.015 },
     strings: { att: 0.35, rel: 0.6, glide: 0.06, vibR: 5.0, vibD: 0.004, vibDelay: 0.3, breath: 0 },
@@ -279,14 +281,14 @@ export function line(kind: LineKind, notes: LineNote[]) {
   // suaviza a amplitude (sem cliques)
   let s = 0;
   for (let i = 0; i < n; i++) amp[i] = s += (amp[i] - s) * 0.004;
-  const ts = kind === 'dizi' ? FLUTE : kind === 'xiao' ? XIAO : kind === 'erhu' ? ERHU : kind === 'ocarina' ? OCARINA : kind === 'square' ? SQUARE : kind === 'horn' || kind === 'violins' || kind === 'trumpet' ? SAW : SOFT_SAW;
+  const ts = kind === 'dizi' ? FLUTE : kind === 'xiao' || kind === 'xiaob' ? XIAO : kind === 'erhu' ? ERHU : kind === 'ocarina' ? OCARINA : kind === 'square' ? SQUARE : kind === 'horn' || kind === 'violins' || kind === 'trumpet' ? SAW : SOFT_SAW;
   const osc = oscF(ts, freq);
   const out = new Float32Array(n);
   const nz = noise(n);
-  const bLp = Biquad.lp(kind === 'xiao' ? 1800 : 3200), bHp = Biquad.hp(500);
+  const bLp = Biquad.lp(kind === 'xiao' ? 1800 : kind === 'xiaob' ? 1500 : 3200), bHp = Biquad.hp(500);
   const f1 = kind === 'erhu' ? Biquad.peak(950, 1.6, 7) : null, f2 = kind === 'erhu' ? Biquad.peak(2600, 2.2, 5) : null;
   const lp = Biquad.lp(
-    { cello: 2200, strings: 2600, erhu: 5200, violins: 3800, spic: 2600, horn: 1300, bass: 900, dizi: 7000, xiao: 7000, ocarina: 4000, trumpet: 3200, square: 3600 }[kind],
+    { cello: 2200, strings: 2600, erhu: 5200, violins: 3800, spic: 2600, horn: 1300, bass: 900, dizi: 7000, xiao: 7000, xiaob: 3800, ocarina: 4000, trumpet: 3200, square: 3600 }[kind],
     kind === 'horn' ? 0.9 : 0.6,
   );
   // violinos: corpo de madeira (ressonâncias) e brilho do arco
@@ -617,4 +619,92 @@ export function sub(f: number, dur: number) {
     o[i] *= Math.min(1, t / 0.05) * (t > dur ? Math.max(0, 1 - (t - dur) / 0.3) : 1);
   }
   return o;
+}
+
+// ------------------------------------------------------------------ guqin
+const GUQIN_B = tableSet((n) => (Math.abs(Math.sin((n * Math.PI) / 7.3)) + 0.06) / Math.pow(n, 1.05));
+export interface GuqinOpts {
+  v?: number;
+  /** nota presa que chega deslizando de `slide` semitons (hua yin) */
+  slide?: number;
+  /** vibrato largo e lento da mão esquerda (yin/nao), que morre aos poucos */
+  vib?: boolean;
+  /** harmônico (fan yin): som de sino puro, toque leve na corda */
+  harm?: boolean;
+  /** duração máxima (s) */
+  dur?: number;
+}
+/**
+ * Guqin: cítara de sete cordas de seda, registro grave, som escuro e longo, corpo de madeira
+ * ressonante; nota solta, nota presa com deslize/vibrato e harmônicos.
+ */
+export function guqin(f: number, o: GuqinOpts = {}) {
+  const dur = o.dur ?? 9;
+  const n = Math.floor(dur * SR);
+  const out = new Float32Array(n);
+  const v = o.v ?? 0.8;
+  if (o.harm) {
+    const nz = noise(Math.floor(0.02 * SR)), bp = Biquad.bp(3200, 1.2);
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      const env = Math.min(1, t / 0.003) * Math.exp(-t / 2.6) * (t > dur - 0.3 ? (dur - t) / 0.3 : 1);
+      const w = 2 * Math.PI * f * t;
+      out[i] = (Math.sin(w) + 0.1 * Math.sin(2 * w + 0.4) * Math.exp(-t / 0.8) + 0.04 * Math.sin(3 * w) * Math.exp(-t / 0.4)) * env * v * 0.75;
+      if (i < nz.length) out[i] += bp.run(nz[i]) * 0.05 * v * (1 - i / nz.length);
+    }
+    return out;
+  }
+  // curva de afinação: deslize da mão esquerda e vibrato que se apaga
+  const freq = new Float32Array(n);
+  const sl = o.slide ?? 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    let semi = 0;
+    if (sl) {
+      const u = Math.min(1, Math.max(0, (t - 0.16) / 0.5));
+      semi = sl * (1 - u * u * (3 - 2 * u));
+    }
+    let m = Math.pow(2, semi / 12);
+    if (o.vib && t > 0.45) m *= 1 + 0.0045 * Math.min(1, (t - 0.45) / 0.6) * Math.exp(-(t - 0.45) / 3.5) * Math.sin(2 * Math.PI * 3.1 * (t - 0.45));
+    freq[i] = f * m;
+  }
+  const b = oscF(GUQIN_B, freq), d = oscF(PLUCK_D, freq, 0.21);
+  const tau = 1.6 + 2.4 * Math.min(1, 110 / f) + (f < 110 ? 0.8 : 0);
+  const body = [Biquad.peak(118, 1.1, 4.5), Biquad.peak(236, 1.3, 3), Biquad.peak(520, 1.6, -2), Biquad.peak(1900, 1.4, 2)];
+  const lp = Biquad.lp(4200, 0.6);
+  const nz = noise(n), silk = Biquad.bp(1300, 0.9), squeak = Biquad.bp(2600, 2.5);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.min(1, t / 0.004) * (0.75 * Math.exp(-t / tau) + 0.25 * Math.exp(-t / (tau * 0.25))) * (t > dur - 0.4 ? (dur - t) / 0.4 : 1);
+    const m = 0.55 * Math.exp(-t / 0.32);
+    let x = d[i] * (1 - m) + b[i] * m;
+    for (const bq of body) x = bq.run(x);
+    x = lp.run(x) * env;
+    // seda raspando no ataque e no deslize
+    if (t < 0.04) x += silk.run(nz[i]) * 0.22 * (1 - t / 0.04);
+    if (sl && i > 0) {
+      const vel = Math.abs(freq[i] - freq[i - 1]) * SR / f;
+      x += squeak.run(nz[i]) * Math.min(0.06, vel * 0.08) * Math.exp(-t / tau);
+    }
+    out[i] = x * v;
+  }
+  return out;
+}
+
+/** ar/vento: ruído em banda que passeia devagar entre `lo` e `hi` Hz */
+export function air(dur: number, lo = 300, hi = 1100, phase = 0) {
+  const n = Math.floor(dur * SR);
+  const out = new Float32Array(n);
+  const nz = noise(n), bp = new Biquad(), bp2 = new Biquad();
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    if ((i & 63) === 0) {
+      const c = lo + (hi - lo) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 0.045 * t + phase) * Math.sin(2 * Math.PI * 0.017 * t + phase * 2));
+      bp.set('bp', c, 1.4);
+      bp2.set('bp', c * 2.1, 2);
+    }
+    const env = Math.min(1, t / 3) * Math.min(1, (dur - t) / 3);
+    out[i] = (bp.run(nz[i]) + 0.35 * bp2.run(nz[i])) * env;
+  }
+  return out;
 }
