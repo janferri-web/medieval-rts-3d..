@@ -200,7 +200,11 @@ export class CampaignFleet {
     const free = this.freeSlots(s);
     if (!free.length) return null;
     // arqueiros preferem os postos de tiro
-    const list = [...units].filter((u) => !u.dead && !u.carrier && !u.transfer).slice(0, free.length);
+    let list = [...units].filter((u) => !u.dead && !u.carrier && !u.transfer);
+    // unidades nas duas margens: embarca só as da margem com mais gente (um ponto de embarque por vez)
+    const nN = list.filter((u) => CampaignFleet.north(u.pos.z)).length;
+    if (nN && nN < list.length) list = list.filter((u) => CampaignFleet.north(u.pos.z) === nN * 2 >= list.length);
+    list = list.slice(0, free.length);
     if (!list.length) return null;
     const slots: number[] = [];
     const take = (pref: 'archer' | 'troop') => {
@@ -242,7 +246,11 @@ export class CampaignFleet {
 
   embarkWorkers(s: Ship, n: number) {
     const k = this.g.kc;
-    const ws = k.available().sort((a, b) => a.pos.distanceTo(s.root.position) - b.pos.distanceTo(s.root.position)).slice(0, n);
+    // colonos saem da aldeia (margem sul); só sem ninguém livre lá vêm os da margem norte — nunca das duas
+    // margens juntas (o ponto de embarque cairia no meio do lago)
+    const all = k.available();
+    const south = all.filter((w) => !CampaignFleet.north(w.pos.z));
+    const ws = (south.length ? south : all).sort((a, b) => a.pos.distanceTo(s.root.position) - b.pos.distanceTo(s.root.position)).slice(0, n);
     return this.embark(s, ws);
   }
 
