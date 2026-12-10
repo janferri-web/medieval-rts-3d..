@@ -319,7 +319,10 @@ export class Campaign {
     this.frontier.activate(n);
     if (n >= 2) this.logistics.ensurePort();
     if (n >= 3) this.refuge.build();
-    if (n >= 6) this.capital.startAssault();
+    if (n >= 6) {
+      this.capital.startAssault();
+      this.revealGate();
+    }
     this.refreshTracker();
     this.g.sfx.chime();
     this.showStage(n);
@@ -709,6 +712,16 @@ export class Campaign {
     this.siege.load(d.siegeSys);
     this.capital.load(d.capital);
     if (this.stage >= 6 && !this.capital.assault) this.capital.startAssault();
+    if (this.stage >= 6) this.revealGate();
     this.refreshTracker();
+  }
+  /**
+   * assalto liberado: o Portão do Sol e o campo diante dele ficam descobertos (a bombarda atira de
+   * 70 m, fora da visão das tropas — sem isso o jogador bombardearia um borrão preto). Só o
+   * terreno/muralha: a guarnição continua escondida fora da visão atual.
+   */
+  private revealGate() {
+    const Z = this.capital.zone;
+    if (Z && this.fog.active) this.fog.reveal(Z.gx + Z.ox * 30, Z.gz + Z.oz * 30, 60);
   }
 }
