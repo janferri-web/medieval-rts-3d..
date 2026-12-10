@@ -100,10 +100,18 @@ export class FrontierStore implements Store {
   }
   /** a pilha segue o estoque (o depósito em si é contabilizado por `deposit`) */
   addStock() {}
+  /**
+   * Armazém do reino (fora da fronteira norte): a carga já conta no estoque do reino na entrega aqui;
+   * a carroça só a leva fisicamente ao Salão Real, sem contar de novo (`Logistics.credit`).
+   */
+  get counts() {
+    return !this.north;
+  }
   private deposit(r: ResourceType, n: number) {
     this.stock[r] += n;
     this.refresh();
-    this.g.kc.economy.changed();
+    if (this.counts && RESOURCE_TYPES.includes(r)) this.g.kc.economy.deposit(r, n);
+    else this.g.kc.economy.changed();
   }
   take(r: ResourceType, n: number) {
     const q = Math.min(this.stock[r], n);
@@ -1176,6 +1184,9 @@ export class Logistics {
     if (k === 'porto' && TRADE_TYPES.includes(r)) {
       e.portStock[r] += n;
       e.changed();
+    } else if (k === 'salao' && cart.home.counts && RESOURCE_TYPES.includes(r)) {
+      // já contado na entrega no armazém: aqui só a pilha física muda de lugar
+      e.changed();
     } else e.deposit(r, n);
     this.delivered += n;
   }
@@ -1330,6 +1341,8 @@ export class Logistics {
       homeCargo: { ...kc.trader.homeCargo },
       sulfur: { delivered: this.sulfurDelivered, stock: this.sulfurStock },
       delivered: this.delivered,
+      /** cargas dos armazéns do reino já contadas no estoque do reino */
+      counted: true as boolean | undefined,
     };
   }
 
@@ -1383,6 +1396,12 @@ export class Logistics {
       } else cart.state = 'aguardando';
       // em viagem: refaz a rota até o destino da etapa
       (cart as unknown as { retryT: number }).retryT = 0;
+    }
+    // salvamentos antigos: a carga dos armazéns do reino só contava ao chegar ao Salão — passa a contar agora
+    if (!d.counted) {
+      const e = kc.economy;
+      for (const st of this.stores) if (st.counts) for (const r of RESOURCE_TYPES) if (st.stock[r] > 0) e.deposit(r, st.stock[r]);
+      for (const c of this.carts) if (c.home.counts) for (const r of RESOURCE_TYPES) if (c.load[r] > 0) e.deposit(r, c.load[r]);
     }
   }
   /** carroças em viagem retomam a rota depois do carregamento */

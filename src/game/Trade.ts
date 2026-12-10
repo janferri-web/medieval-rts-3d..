@@ -340,6 +340,8 @@ export class StevedoreRole {
   }
 
   private pickResource(): ResourceType | null {
+    // antes do Salão Real: a reserva de exportação do estoque (no próprio Porto) passa ao armazém do Porto
+    if (!this.opts.stock && this.economy.storeIsPort) this.economy.releaseToPort();
     let best: ResourceType | null = null;
     let bq = 0.99;
     for (const r of RESOURCE_TYPES) {
@@ -559,8 +561,8 @@ export class PorterRole {
     let best: ResourceType | null = null;
     let bq = 0.99;
     for (const r of RESOURCE_TYPES)
-      if (this.economy.exportQueue[r] > bq) {
-        bq = this.economy.exportQueue[r];
+      if (this.economy.reserved(r) > bq) {
+        bq = this.economy.reserved(r);
         best = r;
       }
     if (!best) return this.w.goHome();
@@ -570,9 +572,9 @@ export class PorterRole {
     w.moveTo(dp.stand.x, dp.stand.z, () =>
       w.faceTo(dp.facing, () =>
         w.playAction('pickup', () => {
-          const n = Math.min(this.economy.exportQueue[r], BALANCE.port.porterCarry * StevedoreRole.carryMul());
-          this.economy.exportQueue[r] -= n;
-          this.economy.inTransit[r] += n;
+          // só aqui a mercadoria sai do estoque do reino (já contada na entrega)
+          const n = this.economy.takeExport(r, BALANCE.port.porterCarry * StevedoreRole.carryMul());
+          if (n <= 0) return this.next();
           this.carrying = { r, n };
           if (r === 'wood') {
             w.avatar.equip('carry', 'logs', 'basket');
@@ -612,8 +614,7 @@ export class PorterRole {
     this.disposed = true;
     if (this.carrying) {
       // devolve à fila (nada se perde nem se duplica)
-      this.economy.inTransit[this.carrying.r] -= this.carrying.n;
-      this.economy.exportQueue[this.carrying.r] += this.carrying.n;
+      this.economy.returnExport(this.carrying.r, this.carrying.n);
       this.carrying = null;
     }
     this.w.avatar.equip('carry', null, 'basket');

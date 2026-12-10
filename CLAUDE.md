@@ -34,6 +34,7 @@ Plataforma principal: **Android (landscape)** via Capacitor. Durante o desenvolv
 
 ## Economia e trabalho
 - Recursos só contam após **entrega física** na área de recebimento do castelo (pilhas visíveis crescem).
+- A entrega conta **inteira** no estoque do reino na hora (Salão Real, Porto antes do Salão, ou Armazém do reino — a carroça do armazém só leva a pilha ao Salão, sem contar de novo). A parcela de exportação (`exportShare`) fica reservada dentro do estoque (`Economy.exportQueue`/`reserved`) e só sai dele quando o carregador a leva ao Porto (`takeExport`; antes do Salão, `releaseToPort` quando o estivador embarca). Produto com 0 % de exportação nunca vai ao Porto. A população come primeiro a parte livre.
 - Valores de balanceamento ficam em `src/config/balance.ts` (capacidade, quantidades, golpes por carga, velocidades).
 - Trabalhadores: máquina de estados em `src/units/Worker.ts`; navegação A* em `src/game/NavGrid.ts` (grade de 1 m sobre `WorldMap`); regiões conectadas rotuladas (union-find ao liberar células, rerrotula depois de uma busca que falhou) — caminho entre regiões diferentes falha sem varrer a grade, e a saída de bolsão (`escape`) só vale para regiões pequenas; reservas de árvores/vagas de trabalho evitam sobreposição.
 - Nada pode "teleportar": madeira e minério são visíveis do corte/extração até o depósito.

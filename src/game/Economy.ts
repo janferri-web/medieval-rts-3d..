@@ -26,8 +26,10 @@ export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 
 
 /**
  * Economia do reino:
- * - `stock`: estoque interno (Salão Real; antes dele, a área de armazenamento do Porto);
- * - `exportQueue`: parcela destinada à exportação, ainda no Salão Real, aguardando os carregadores;
+ * - `stock`: estoque do reino (Salão Real/Armazém; antes do Salão, a área de armazenamento do Porto) —
+ *   tudo o que foi entregue conta aqui na hora, inclusive a parcela que ainda vai ser exportada;
+ * - `exportQueue`: reserva DENTRO de `stock` (parcela destinada à exportação). Só sai do estoque quando
+ *   um carregador a leva ao Porto (ou, antes do Salão, quando o estivador a recolhe para o navio);
  * - `portStock`: mercadorias no armazém do Porto (ainda não vendidas);
  * - `shipCargo`: carga já embarcada no cargueiro (vendida somente na partida).
  * Nenhum recurso existe em dois lugares ao mesmo tempo: cada transferência tira de um e põe no outro.
@@ -52,14 +54,58 @@ export class Economy {
     for (const l of this.listeners) l();
   }
 
-  /** Entrega física no armazém: separa consumo interno e exportação. */
+  /** Entrega física no armazém: tudo entra no estoque; a parcela de exportação fica reservada nele. */
   deposit(r: ResourceType, amount: number) {
     if (amount <= 0) return;
-    const ex = amount * this.exportShare[r];
-    this.stock[r] += amount - ex;
-    if (this.storeIsPort) this.portStock[r] += ex;
-    else this.exportQueue[r] += ex;
+    this.stock[r] += amount;
+    this.exportQueue[r] += amount * this.exportShare[r];
     this.changed();
+  }
+
+  /** reserva de exportação ainda disponível no estoque (gastos podem consumir a reserva) */
+  reserved(r: ResourceType) {
+    return Math.max(0, Math.min(this.exportQueue[r], this.stock[r]));
+  }
+  /** parte livre para consumo interno */
+  free(r: ResourceType) {
+    return Math.max(0, this.stock[r] - this.exportQueue[r]);
+  }
+  /** a reserva nunca passa do estoque (um gasto do jogador tira dela) */
+  private clampReserve() {
+    for (const r of RESOURCE_TYPES) if (this.exportQueue[r] > this.stock[r]) this.exportQueue[r] = Math.max(0, this.stock[r]);
+  }
+  /** carregador pega um lote da reserva de exportação: sai do estoque e vai para as mãos dele */
+  takeExport(r: ResourceType, max: number) {
+    const n = Math.min(this.reserved(r), max);
+    if (n <= 0) return 0;
+    this.stock[r] -= n;
+    this.exportQueue[r] -= n;
+    this.inTransit[r] += n;
+    this.changed();
+    return n;
+  }
+  /** lote devolvido (carregador dispensado): volta ao estoque e à reserva */
+  returnExport(r: ResourceType, n: number) {
+    this.inTransit[r] -= n;
+    this.stock[r] += n;
+    this.exportQueue[r] += n;
+    this.changed();
+  }
+  /**
+   * Antes do Salão Real o Porto é o armazém: a reserva de exportação sai do estoque e passa ao armazém
+   * do Porto quando o estivador vai embarcar (ou quando o Salão fica pronto).
+   */
+  releaseToPort() {
+    let moved = false;
+    for (const r of RESOURCE_TYPES) {
+      const n = this.reserved(r);
+      this.exportQueue[r] = 0;
+      if (n <= 0) continue;
+      this.stock[r] -= n;
+      this.portStock[r] += n;
+      moved = true;
+    }
+    if (moved) this.changed();
   }
 
   get food() {
@@ -84,6 +130,7 @@ export class Economy {
       else if (k === 'food') this.takeFood(v);
       else this.stock[k as ResourceType] -= v;
     }
+    this.clampReserve();
     this.changed();
     return true;
   }
@@ -107,15 +154,26 @@ export class Economy {
     const total = this.food;
     if (total <= 0) return;
     for (const r of FOOD_RESOURCES) this.stock[r] -= (this.stock[r] / total) * Math.min(n, total);
+    this.clampReserve();
   }
 
   /** Consumo de alimentos: tira de cada cultura proporcionalmente ao estoque. Retorna a fração atendida (0..1). */
   consumeFood(amount: number): number {
     if (amount <= 0) return 1;
+    // a população come a parte livre; a reserva de exportação só é tocada se faltar comida
+    let freeTotal = 0;
+    for (const r of FOOD_RESOURCES) freeTotal += this.free(r);
     const total = this.food;
     if (total <= 0) return 0;
     const take = Math.min(total, amount);
-    for (const r of FOOD_RESOURCES) this.stock[r] -= (this.stock[r] / total) * take;
+    const a = Math.min(take, freeTotal);
+    if (a > 0) for (const r of FOOD_RESOURCES) this.stock[r] -= (this.free(r) / freeTotal) * a;
+    const rest = take - a;
+    if (rest > 0) {
+      const left = this.food;
+      if (left > 0) for (const r of FOOD_RESOURCES) this.stock[r] -= (this.stock[r] / left) * rest;
+      this.clampReserve();
+    }
     this.changed();
     return take / amount;
   }
@@ -123,18 +181,20 @@ export class Economy {
   /** Quanto falta transportar ao Porto (fila de exportação no Salão). */
   get exportPending() {
     let s = 0;
-    for (const r of RESOURCE_TYPES) s += this.exportQueue[r];
+    for (const r of RESOURCE_TYPES) s += this.reserved(r);
     return s;
   }
 
   setExportShare(r: ResourceType, share: number) {
     this.exportShare[r] = Math.max(0, Math.min(1, share));
+    // sem porcentagem de exportação nada desse produto vai ao Porto: a reserva volta a ser livre
+    if (this.exportShare[r] <= 0) this.exportQueue[r] = 0;
     this.changed();
   }
 
   /** Ouro bruto destinado ao consumo interno é cunhado aos poucos no caixa (moedas). */
   mint(dt: number) {
-    const g = this.stock.gold;
+    const g = this.free('gold');
     if (g <= 0) return;
     const n = Math.min(g, dt * BALANCE.kingdom.mintPerSecond);
     this.stock.gold -= n;
@@ -142,7 +202,7 @@ export class Economy {
   }
 
   serialize() {
-    return { stock: this.stock, exportQueue: this.exportQueue, portStock: this.portStock, shipCargo: this.shipCargo, coins: this.coins, exportShare: this.exportShare, storeIsPort: this.storeIsPort };
+    return { stock: this.stock, exportQueue: this.exportQueue, portStock: this.portStock, shipCargo: this.shipCargo, coins: this.coins, exportShare: this.exportShare, storeIsPort: this.storeIsPort, reserveInStock: true as boolean | undefined };
   }
   load(d: ReturnType<Economy['serialize']>) {
     Object.assign(this.stock, d.stock);
@@ -152,6 +212,8 @@ export class Economy {
     Object.assign(this.exportShare, d.exportShare);
     this.coins = d.coins;
     this.storeIsPort = d.storeIsPort;
+    // salvamentos antigos: a fila de exportação ficava fora do estoque — passa a contar nele
+    if (!d.reserveInStock) for (const r of RESOURCE_TYPES) this.stock[r] += this.exportQueue[r];
     this.changed();
   }
 }

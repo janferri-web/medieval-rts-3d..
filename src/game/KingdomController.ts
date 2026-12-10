@@ -1020,6 +1020,8 @@ export class KingdomController {
     if (b.spec.id === 'hall' && b.castle) {
       // o Salão Real passa a ser o armazém e o ponto de reunião; o estoque do porto (interno) muda-se para lá
       this.store.current = b.castle;
+      // a reserva de exportação acumulada no Porto já está lá: passa ao armazém do Porto
+      this.economy.releaseToPort();
       this.economy.storeIsPort = false;
       for (const w of this.available()) w.goHome();
     }
@@ -1225,7 +1227,7 @@ export class KingdomController {
     }
     body.appendChild(el('div', 'sect', `${icon('scroll')}Estoque`));
     const t = el('table', 'table');
-    t.innerHTML = RESOURCE_TYPES.map((r) => `<tr><td>${resIcon(r)}</td><td>${RES_NAMES[r]}</td><td class="num">${fmt(e.stock[r])}</td><td class="num" style="opacity:.7">${e.exportQueue[r] >= 1 ? '→ ' + fmt(e.exportQueue[r]) : ''}</td></tr>`).join('');
+    t.innerHTML = RESOURCE_TYPES.map((r) => `<tr><td>${resIcon(r)}</td><td>${RES_NAMES[r]}</td><td class="num">${fmt(e.stock[r])}</td><td class="num" style="opacity:.7">${e.reserved(r) >= 1 ? '→ ' + fmt(e.reserved(r)) : ''}</td></tr>`).join('');
     body.appendChild(t);
   }
 
@@ -1625,12 +1627,12 @@ export class KingdomController {
     port.refreshPiles(atPort);
     const hall = this.buildings.hall?.castle;
     if (hall) {
-      hall.setPile('wood', e.stock.wood + e.exportQueue.wood);
-      hall.setPile('gold', e.stock.gold + e.exportQueue.gold);
-      hall.setPile('iron', e.stock.iron + e.exportQueue.iron);
-      hall.setPile('clay', e.stock.clay + e.exportQueue.clay);
-      hall.setPile('food', food(e.stock) + food(e.exportQueue));
-      hall.setPile('wool', e.stock.wool + e.exportQueue.wool);
+      hall.setPile('wood', e.stock.wood);
+      hall.setPile('gold', e.stock.gold);
+      hall.setPile('iron', e.stock.iron);
+      hall.setPile('clay', e.stock.clay);
+      hall.setPile('food', food(e.stock));
+      hall.setPile('wool', e.stock.wool);
       hall.setPile('manure', e.stock.manure);
     }
   }
