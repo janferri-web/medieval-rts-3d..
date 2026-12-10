@@ -280,6 +280,11 @@ export class Cart {
     const ok = w.moveTo(b.x, b.z, () => this.board(), { clip: 'walk', speed: BALANCE.walkSpeed });
     if (!ok) this.board();
   }
+  /** condutor direto no banco (carregamento de salvamento com a carroça fora do armazém) */
+  seatNow() {
+    this.driver?.stop();
+    this.board();
+  }
   private board() {
     const w = this.driver;
     if (!w) return;
@@ -1393,6 +1398,9 @@ export class Logistics {
         const st0 = cart.state;
         cart.assign(w);
         cart.state = st0 === 'aguardando' ? 'carregando' : st0;
+        // em viagem ou descarregando: o condutor já está no banco (sem a caminhada até o estribo, que
+        // brigava com a descida para descarregar e deixava a carroça parada para sempre)
+        if (st0 !== 'aguardando' && st0 !== 'carregando') cart.seatNow();
       } else cart.state = 'aguardando';
       // em viagem: refaz a rota até o destino da etapa
       (cart as unknown as { retryT: number }).retryT = 0;
