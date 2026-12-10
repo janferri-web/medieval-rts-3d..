@@ -188,7 +188,9 @@ export class SiegeEngine implements Target {
   }
   /** boca do cano no mundo */
   muzzle(out = new THREE.Vector3()) {
-    this.body.updateMatrixWorld(true);
+    // pais incluídos: sem quadro desenhado (simulação acelerada, setor dormente) a matriz do reparo
+    // ainda estaria onde a bombarda nasceu e a bala sairia da oficina
+    this.body.updateWorldMatrix(true, false);
     return out.set(0, 1.12, -1.25).applyMatrix4(this.body.matrixWorld);
   }
 

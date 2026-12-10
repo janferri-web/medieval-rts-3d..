@@ -450,7 +450,9 @@ export class Campaign {
   /** enxofre descarregado na base avançada (contador da Estrada do Enxofre) */
   onSulfur(n: number) {
     const L = this.logistics;
-    this.g.kc.toasts.say(`+${Math.round(n)} enxofre na base avançada (${Math.min(SIEGE.sulfurGoal, Math.floor(L.sulfurDelivered))}/${SIEGE.sulfurGoal})`, 'sulfur');
+    // meta cumprida: o aviso passa a mostrar a reserva do cerco (não um 40/40 congelado a cada viagem)
+    const goal = L.sulfurDelivered - n >= SIEGE.sulfurGoal;
+    this.g.kc.toasts.say(goal ? `+${Math.round(n)} enxofre na reserva do cerco (${Math.floor(L.sulfurStock)})` : `+${Math.round(n)} enxofre na base avançada (${Math.min(SIEGE.sulfurGoal, Math.floor(L.sulfurDelivered))}/${SIEGE.sulfurGoal})`, 'sulfur');
     this.refreshTracker();
   }
 
