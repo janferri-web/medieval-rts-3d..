@@ -38,6 +38,9 @@ export class Soldier extends Unit {
   private stuckT = 0;
   private stuckD = 1e9;
   private kiteT_ = 0;
+  /** tempo recuando seguido / descanso: quem corre na mesma velocidade não pode ser fugido para sempre */
+  private kiteRun = 0;
+  private kiteRest = 0;
   private scanT = 0;
   private stance: string | null = null;
   private stanceTimer = 0;
@@ -469,13 +472,22 @@ export class Soldier extends Unit {
   /** arqueiro: recua de quem chega perto com arma curta e procura linha de tiro livre */
   private archerPosition(dt: number, _t: Target, tp: THREE.Vector3, d: number): boolean {
     this.kiteT_ -= dt;
+    this.kiteRest = Math.max(0, this.kiteRest - dt);
     const range = this.stat.range ?? 30;
     if (this.kiteT_ <= 0) {
       this.kiteT_ = 0.4;
       const th = this.combat!.nearestEnemy(this, 7) as unknown as (Target & { kind?: string; pos: THREE.Vector3 }) | null;
-      if (th && th.targetKind === 'unit' && th.kind !== 'archer') {
+      const threat = !!th && th.targetKind === 'unit' && th.kind !== 'archer';
+      if (!threat) this.kiteRun = Math.max(0, this.kiteRun - 0.4);
+      // perseguido sem ganhar distância por ~5 s: firma o pé e atira de perto por um tempo
+      else if (this.kiteRest <= 0 && (this.kiteRun += 0.4) > 5) {
+        this.kiteRun = 0;
+        this.kiteRest = 9;
+        if (this.moving) this.stop();
+      }
+      if (threat && this.kiteRest <= 0) {
         if (this.action?.startsWith('arShoot')) this.action = null;
-        const dx = this.pos.x - th.pos.x, dz = this.pos.z - th.pos.z, l = Math.hypot(dx, dz) || 1;
+        const dx = this.pos.x - th!.pos.x, dz = this.pos.z - th!.pos.z, l = Math.hypot(dx, dz) || 1;
         const n = this.nav.nearestFree(this.pos.x + (dx / l) * 9, this.pos.z + (dz / l) * 9, 4);
         if (n) this.moveTo(n.x, n.y, undefined, { clip: 'arRun', speed: this.runSpeed });
         return true;
