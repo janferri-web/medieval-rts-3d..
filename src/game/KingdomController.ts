@@ -559,8 +559,20 @@ export class KingdomController {
     }
     const cam = g.rts.camera;
     // unidade?
-    const u = g.units.pick(ndc, cam, cam.aspect);
+    let u = g.units.pick(ndc, cam, cam.aspect);
     const troops = this.army.current();
+    // soldado do reino a bordo: o toque vale para o barco (painel com Desembarcar)
+    if (u && !u.dead && u.carrier && u.faction === 'kingdom' && g.campaign) {
+      const r0 = new THREE.Raycaster();
+      r0.setFromCamera(ndc, cam);
+      const fl = g.campaign.fleet;
+      const sh = fl.pick(r0.ray);
+      if (sh && !fl.pending) {
+        fl.open(sh);
+        return true;
+      }
+      u = null;
+    }
     if (u && !u.dead) {
       // tropas selecionadas + toque num inimigo: ordem de ataque; sem tropas, só informação
       if (u.faction !== 'kingdom') {
@@ -593,8 +605,10 @@ export class KingdomController {
       if (p && !w.dead) this.sendExplorer(w, p);
       return true;
     }
-    // campanha: barcos do jogador (painel, navegar, desembarcar)
+    // campanha: barcos do jogador (painel, navegar, desembarcar) e postos
     if (g.campaign?.active && g.campaign.tap(ray.ray, p)) return true;
+    // jogo livre: barcos do reino (embarcar tropas, navegar, desembarcar)
+    if (g.campaign && !g.campaign.active && g.campaign.fleet.tap(ray.ray, p)) return true;
     // lobo sob o toque: ataque (com tropas) ou aviso
     if (p && g.storm) {
       const near = (w: { dead: boolean; pos: THREE.Vector3 }) => !w.dead && Math.hypot(w.pos.x - p.x, w.pos.z - p.z) < 1.6;

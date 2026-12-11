@@ -43,6 +43,7 @@ interface SaveData {
   /** campanha A Coroa da Serra (null = jogo livre) */
   campaign?: ReturnType<Game['campaign']['serialize']>;
   logistics?: ReturnType<Game['campaign']['logistics']['serialize']>;
+  fleetAboard?: ReturnType<Game['campaign']['fleet']['serialize']>;
   /** heróis liberados (Kael) */
   heroes?: ReturnType<Game['heroes']['serialize']>;
   forestWolves?: ReturnType<Game['forestWolves']['serialize']>;
@@ -132,6 +133,8 @@ export class SaveSystem {
       herds: herds.map((h) => ({ x: h.pasture.x, z: h.pasture.z, n: h.sheep.length, level: h.level, improve: h.improve, health: h.health })),
       trader: kc.trader.serialize(),
       fleet: kc.recruit.fleet.filter((s) => s.alive).map((s) => ({ cls: s.spec.cls, x: s.x, z: s.z, h: s.heading, hp: s.hp, name: s.name })),
+      /** tropas a bordo da frota no jogo livre (na campanha, dentro de `campaign`) */
+      fleetAboard: g.campaign.active ? undefined : g.campaign.fleet.serialize(),
       shipyard: kc.recruit.shipyard.map((y) => ({ cls: y.cls, t: y.t })),
       storm: g.storm.serialize(),
       campaign: g.campaign.serialize(),
@@ -327,6 +330,9 @@ export class SaveSystem {
       sh.hp = s.hp;
       kc.recruit.fleet.push(sh);
     }
+    // barcos amontoados ou com o casco em terra (salvamentos antigos) vão para vagas livres na margem
+    kc.recruit.spreadFleet();
+    if (!d.campaign) g.campaign.fleet.restore(d.fleetAboard);
     if (d.campaign) g.campaign.afterLoad(d.campaign);
     else if (d.logistics) g.campaign.logistics.resumeRoutes();
     // obra naval interrompida: retoma de onde parou (o casco cresce de novo até o ponto gravado)

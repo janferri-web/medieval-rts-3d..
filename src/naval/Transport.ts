@@ -779,6 +779,198 @@ export class LandingOp {
   }
 }
 
+/**
+ * Embarque pelo bote (naus e galeões, que não encostam na praia): o processo inverso do desembarque.
+ * O bote desce pelo costado, rema até a praia, as tropas entram pela proa uma a uma, o bote volta ao
+ * costado e cada um sobe a escada (de frente para o casco), passa por cima da amurada e anda pelo
+ * convés até o posto reservado. Repete até não restar ninguém em terra.
+ */
+export class BoatEmbark {
+  private trip: 'lowering' | 'toBeach' | 'loading' | 'toShip' | 'unloading' | 'done' = 'lowering';
+  private busy = false;
+  private queue: { u: Unit; slot: number }[];
+  private wait = 0;
+  /** saíram do bote e ainda sobem a escada / andam no convés */
+  private climbing = 0;
+  done = false;
+  constructor(
+    private ship: Ship,
+    private boat: Rowboat,
+    private side: 1 | -1,
+    private beach: THREE.Vector2,
+    list: { u: Unit; slot: number }[],
+    private naval: NavalWorld,
+    private onBoard: (u: Unit) => void,
+  ) {
+    this.queue = list.filter((e) => !e.u.dead);
+    if (boat.state === 'stowed') boat.lower(side, () => this.toBeach());
+    else if (boat.state === 'afloat') this.toBeach();
+  }
+  private toBeach() {
+    this.trip = 'toBeach';
+    const a = new THREE.Vector2(this.boat.x, this.boat.z), b = this.beach;
+    let last = a.clone();
+    for (let t = 0; t <= 1; t += 0.02) {
+      const p = a.clone().lerp(b, t);
+      if (this.naval.nav.depthAt(p.x, p.y) < 0.35) break;
+      last = p;
+    }
+    this.boat.rowTo(last.x, last.y, () => {
+      this.trip = 'loading';
+      this.wait = 0;
+    });
+  }
+  /** ponto em terra diante da proa do bote encalhado */
+  private bowShore(out = new THREE.Vector3()) {
+    const b = this.boat;
+    out.set(0, 0.3, 3.0).applyMatrix4(b.group.matrixWorld);
+    out.x += Math.sin(b.heading) * 1.2;
+    out.z += Math.cos(b.heading) * 1.2;
+    out.y = this.naval.world.heightAt(out.x, out.z);
+    return out;
+  }
+  /** passageiros a bordo do bote (já sentados ou entrando) */
+  private get seated() {
+    return this.boat.occupants.filter((o) => o).length;
+  }
+  update(dt: number) {
+    const s = this.ship, boat = this.boat;
+    if (this.done) return;
+    if (!s.alive) {
+      this.done = true;
+      return;
+    }
+    // bote ainda sendo içado de uma viagem anterior: espera chegar ao convés e desce de novo
+    if (this.trip === 'lowering') {
+      if (boat.state === 'stowed') boat.lower(this.side, () => this.toBeach());
+      return;
+    }
+    for (let i = 0; i < boat.occupants.length; i++) if (boat.occupants[i]?.dead) boat.occupants[i] = null;
+    if (this.trip === 'loading') {
+      this.wait += dt;
+      // todos sentados (ninguém mais vindo) ou bote cheio: volta ao navio
+      const coming = boat.occupants.some((o) => o && !o.carrier);
+      if (!coming && this.seated && (!this.queue.length || boat.free === 0 || this.wait > 90)) {
+        this.trip = 'toShip';
+        const sp = boat.sidePoint(this.side);
+        boat.rowTo(sp.x, sp.y, () => (this.trip = 'unloading'));
+        return;
+      }
+      if (!this.queue.length) {
+        if (!this.seated && !coming) this.finish();
+        return;
+      }
+      if (this.busy || boat.free === 0) return;
+      const e = this.queue.shift()!;
+      if (e.u.dead) return;
+      const seat = boat.occupants.findIndex((o) => !o);
+      boat.occupants[seat] = e.u;
+      (e.u as Unit & { _slot?: number })._slot = e.slot;
+      this.busy = true;
+      const u = e.u, shore = this.bowShore();
+      const step = () => {
+        this.busy = false;
+        const seatW = () => boat.seats[seat].clone().applyMatrix4(boat.group.matrixWorld);
+        u.transfer = {
+          from: () => this.bowShore(),
+          to: seatW,
+          t: 0,
+          dur: 1.6,
+          arc: 0.35,
+          clip: walkClip(u),
+          onDone: () => {
+            u.carrier = { obj: boat.group, local: boat.seats[seat].clone(), yaw: 0 };
+            u.idleClip = 'crouch';
+          },
+        };
+      };
+      // anda até a proa do bote; se não houver rota (água rasa), vai direto
+      if (u.pos.distanceTo(shore) < 1.2 || !u.moveTo(shore.x, shore.z, step, { clip: walkClip(u), speed: BALANCE.walkSpeed })) step();
+      return;
+    }
+    if (this.trip === 'done') {
+      if (this.climbing <= 0) this.done = true;
+      return;
+    }
+    if (this.trip === 'unloading') {
+      if (this.busy) return;
+      const k = boat.occupants.findIndex((o) => o && o.carrier);
+      if (k < 0) {
+        if (boat.occupants.every((o) => !o)) {
+          if (this.queue.length) this.toBeach();
+          else this.finish();
+        }
+        return;
+      }
+      const u = boat.occupants[k]!;
+      const slot = (u as Unit & { _slot?: number })._slot ?? 0;
+      this.busy = true;
+      const seatLocal = u.carrier!.local.clone();
+      u.carrier = null;
+      const side = this.side;
+      const boardLocal = s.model.boarding.find((p) => p.side === side)!.pos;
+      const boardW = () => s.toWorld(boardLocal, new THREE.Vector3());
+      const topY = boardLocal.y + 0.94;
+      const seatW = () => seatLocal.clone().applyMatrix4(boat.group.matrixWorld);
+      const ladAt = (y: number) => s.toWorld(new THREE.Vector3(side * (s.model.halfBeamAt(boardLocal.z, y) + LADDER_OFF), y, boardLocal.z), new THREE.Vector3());
+      const ladLow = () => ladAt(Math.max(0.3, s.root.worldToLocal(seatW()).y + 0.35));
+      const ladTop = () => ladAt(topY);
+      const faceHull = () => {
+        const a = s.toWorld(new THREE.Vector3(side, 0, 0), new THREE.Vector3()), b = s.toWorld(new THREE.Vector3(0, 0, 0), new THREE.Vector3());
+        return Math.atan2(b.x - a.x, b.z - a.z);
+      };
+      const climb = u.avatar.clip('klClimb') ? 'klClimb' : walkClip(u);
+      this.climbing++;
+      u.transfer = {
+        from: seatW,
+        to: ladLow,
+        t: 0,
+        dur: 0.9,
+        arc: 0.15,
+        clip: walkClip(u),
+        onDone: () => {
+          boat.occupants[k] = null;
+          // o próximo já pode deixar o banco quando este começa a subir
+          this.busy = false;
+          u.idleClip = (u as Soldier).prefix ? `${(u as Soldier).prefix}Idle` : 'idle';
+          u.transfer = {
+            from: ladLow,
+            to: ladTop,
+            t: 0,
+            dur: Math.max(0.8, (topY - s.root.worldToLocal(ladLow()).y) / 0.65),
+            arc: 0,
+            clip: climb,
+            face: faceHull,
+            onDone: () =>
+              railHop(u, s, ladTop, boardW, () =>
+                shipWalk(u, s, boardLocal, s.model.slots[slot].pos, 1.2, () => {
+                  u.carrier = { obj: s.root, local: s.model.slots[slot].pos.clone(), yaw: s.model.slots[slot].yaw };
+                  s.aboard.push({ unit: u, slot });
+                  this.climbing--;
+                  this.onBoard(u);
+                }),
+              ),
+          };
+        },
+      };
+      return;
+    }
+    void dt;
+  }
+  /** quem ainda não subiu (fila ou bote) */
+  get pending() {
+    return this.queue.length + this.boat.occupants.filter((o) => o).length;
+  }
+  private finish() {
+    this.trip = 'done';
+    this.boat.hoist();
+  }
+  /** cancela: quem estava na fila fica em terra */
+  abort() {
+    this.queue.length = 0;
+  }
+}
+
 function walkClip(u: Unit) {
   const p = (u as Soldier).prefix;
   return p ? `${p}Walk` : 'walk';

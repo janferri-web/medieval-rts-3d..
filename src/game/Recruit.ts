@@ -500,24 +500,91 @@ export class RecruitSystem {
   /** Construção naval progressiva junto ao Porto: casco, mastros e velas surgem aos poucos. */
   private buildShip(cls: BuildClass, resumeT = -1) {
     const b = SHIP_BUILD[cls];
+    const spec = SHIP_SPECS[cls];
+    // carreira: vaga livre na água junto à margem, perto do Porto (nunca sobre outro barco nem em terra)
+    const bth = this.berth(cls);
+    if (!bth) {
+      this.k.toasts.say('Sem espaço na margem para o estaleiro: afaste os barcos do Porto', 'ship');
+      return false;
+    }
     const w = this.k.takeAvailable(this.k.buildings.port.pos);
     if (!w) return false;
     // obra retomada de um salvamento já foi paga
     if (resumeT < 0 && !this.k.economy.spend(b.cost)) return false;
-    const port = this.k.buildings.port;
-    const spec = SHIP_SPECS[cls];
-    // carreira: ao lado oposto do píer, na água rasa junto à margem
-    const p = port.toWorld(-(1.8 + spec.beam / 2 + 1.5), 0, port.pierLen * 0.55);
-    const nav = this.g.naval.nav.nearestOk(p.x, p.z, spec, 30) ?? new THREE.Vector2(p.x, p.z);
-    const ship = this.g.naval.spawn(cls, 'kingdom', nav.x, nav.y, port.yaw, `${SHIP_SPECS[cls].name} ${this.fleet.length + 1}`);
+    const ship = this.g.naval.spawn(cls, 'kingdom', bth.x, bth.z, bth.h, `${SHIP_SPECS[cls].name} ${this.fleet.length + 1}`);
     ship.root.scale.setScalar(0.0001);
     w.reserved = true;
     w.avatar.equip('main', 'hammer', 'rightFist');
     const y = { cls, t: Math.max(0, resumeT), total: b.time, ship, workers: [w], retry: 0 };
     this.shipyard.push(y);
     this.toYard(w);
-    return true;
     this.k.toasts.say(`Estaleiro: ${spec.name}`, 'ship');
+    return true;
+  }
+
+  /**
+   * Vaga de ancoragem junto à margem perto do Porto para um barco desta classe: o casco inteiro
+   * (proa, popa e costados) em água com fundo, longe do píer (rota do cargueiro) e sem encostar em
+   * outro barco. Procura em anéis a partir da carreira ao lado do píer; prefere o rumo do Porto.
+   */
+  berth(cls: ShipClass, ignore: Ship[] = []): { x: number; z: number; h: number } | null {
+    const port = this.k.buildings.port;
+    const spec = SHIP_SPECS[cls];
+    const nav = this.g.naval.nav;
+    const a = port.pierRoot(), e = port.pierEnd();
+    const others = this.g.naval.ships.filter((o) => !ignore.includes(o) && o.alive);
+    const L = spec.length / 2 + 1, B = spec.beam / 2 + 1;
+    const segD = (x: number, z: number) => {
+      const dx = e.x - a.x, dz = e.z - a.z;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t));
+    };
+    const fits = (x: number, z: number, h: number) => {
+      const fx = Math.sin(h), fz = Math.cos(h);
+      for (let l = -L; l <= L + 0.01; l += Math.max(1.5, L / 4))
+        for (const w of [-B, 0, B]) {
+          const px = x + fx * l + fz * w, pz = z + fz * l - fx * w;
+          if (nav.depthAt(px, pz) < spec.draft + 0.4) return false;
+          // píer e a água diante dele ficam livres para o cargueiro atracar
+          if (segD(px, pz) < 7) return false;
+          for (const o of others) if (Math.hypot(px - o.x, pz - o.z) < o.spec.length / 2 + 2.5) return false;
+        }
+      return true;
+    };
+    const s0 = port.toWorld(-(1.8 + spec.beam / 2 + 6), 0, port.pierLen * 0.55);
+    const hs = [port.yaw, port.yaw + Math.PI / 2, port.yaw - Math.PI / 2, port.yaw + Math.PI / 4, port.yaw - Math.PI / 4];
+    for (let r = 0; r <= 160; r += 3) {
+      const n = r ? Math.max(8, Math.round((Math.PI * 2 * r) / 4)) : 1;
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * Math.PI * 2;
+        const x = s0.x + Math.cos(t) * r, z = s0.z + Math.sin(t) * r;
+        if (!nav.okAt(x, z, spec)) continue;
+        for (const h of hs) if (fits(x, z, h)) return { x, z, h };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Barcos parados uns sobre os outros ou com o casco em terra (salvamentos antigos): cada um vai para
+   * uma vaga livre na margem.
+   */
+  spreadFleet() {
+    const done: Ship[] = [];
+    for (const s of this.fleet) {
+      // a capitânia capturada fica atracada no píer de propósito
+      if (!s.alive || s.spec.cls.startsWith('cc_')) continue;
+      const bad =
+        done.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < (o.spec.length + s.spec.length) / 2 * 0.8) ||
+        this.g.naval.nav.depthAt(s.x + Math.sin(s.heading) * s.spec.length * 0.45, s.z + Math.cos(s.heading) * s.spec.length * 0.45) < s.spec.draft ||
+        this.g.naval.nav.depthAt(s.x - Math.sin(s.heading) * s.spec.length * 0.45, s.z - Math.cos(s.heading) * s.spec.length * 0.45) < s.spec.draft;
+      if (bad) {
+        // procura vaga ignorando os barcos ainda não conferidos (eles também podem mudar de lugar)
+        const b = this.berth(s.spec.cls as ShipClass, [s, ...this.fleet.filter((o) => o !== s && !done.includes(o))]);
+        if (b) s.place(b.x, b.z, b.h);
+      }
+      done.push(s);
+    }
   }
 
   /** retoma a obra naval gravada no salvamento (sem cobrar de novo); sem trabalhador livre, devolve o custo */

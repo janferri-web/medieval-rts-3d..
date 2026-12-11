@@ -449,8 +449,9 @@ export class Campaign {
     this.logistics.update(dt);
     // neblina de exploração: campanha e jogo livre iniciado pela tela inicial
     this.fog.update(dt, () => this.sources());
-    if (!this.active) return;
+    // embarque/desembarque nos barcos do reino (também no jogo livre)
     this.fleet.update(dt);
+    if (!this.active) return;
     this.frontier.update(dt);
     this.refuge.update(dt);
     this.siege.update(dt);
