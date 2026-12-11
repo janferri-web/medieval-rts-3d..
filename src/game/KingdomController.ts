@@ -361,6 +361,69 @@ export class KingdomController {
       this.recruit.fleet.push(ship);
     });
   }
+  /**
+   * Teste da travessia (campanha): a fundação já está de pé (Salão Real, Casas, Quartel, Estábulo,
+   * lavouras) com mais alguns edifícios da aldeia, moradores trabalhando, uma força de desembarque
+   * (batedores + escolta) no pátio do Quartel e barcos nas vagas do estaleiro, prontos para cruzar o lago.
+   */
+  crossingVillage() {
+    const g = this.g;
+    const say = this.toasts.say;
+    this.toasts.say = () => {};
+    const plan: [BuildingId, number, number, number][] = [
+      ['hall', 30, 4, 0.3], ['barracks', 4, 42, 0.2], ['stable', 48, 44, -0.3],
+      ['house', -14, 34, 0.2], ['house', -26, 22, -0.4], ['house', -6, 58, 0.5], ['house', 18, 62, -0.2], ['house', 76, 14, -0.9],
+      ['market', -28, 62, 0.4], ['blacksmith', -46, 42, 0.6], ['tavern', -20, 8, 0.5], ['church', 96, 66, -0.4],
+    ];
+    for (const [id, x, z, yaw] of plan) this.foundAt(id, x, z, yaw, true);
+    // lavouras do reino com trabalhadores
+    const sites = g.farm.findSites(3, { x0: -120, x1: 150, z0: -70, z1: 150 });
+    (['potato', 'barley', 'quinoa'] as const).forEach((c, i) => {
+      const st = sites[i];
+      if (!st) return;
+      const f = g.farm.createField(c, st.x, st.z) ?? g.farm.createField('barley', st.x, st.z);
+      if (!f) return;
+      g.farm.fastForward(f, 0.4 + i * 0.25);
+      for (let k = 0; k < 2; k++) this.designateField(f);
+    });
+    // lenha e uma mina perto da aldeia
+    const gate = this.store.gate;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      const t = g.work.findTree(new THREE.Vector3(gate.x + Math.cos(a) * 55, 0, gate.z + Math.sin(a) * 55), 9100 + i);
+      if (t) this.designateWood(t);
+    }
+    const dep = g.deposits.deposits
+      .filter((d) => d.kind !== 'aeralite' && d.center.z > -118 && !d.hidden)
+      .sort((a, b) => a.center.distanceTo(gate) - b.center.distanceTo(gate))[0];
+    if (dep) for (let k = 0; k < 2; k++) this.designateDeposit(dep);
+    // força de desembarque: batedores (arqueiros) e escolta (espadachins e lanceiros) no pátio do Quartel
+    const bar = this.buildings.doneOf('barracks');
+    if (bar) {
+      const yard = bar.point('yard');
+      const kinds = ['swordsman', 'swordsman', 'swordsman', 'swordsman', 'spearman', 'spearman', 'spearman', 'spearman', 'archer', 'archer', 'archer', 'archer'] as const;
+      const list: Soldier[] = [];
+      kinds.forEach((k, i) => {
+        const p = g.nav.nearestFree(yard.x + (i % 6) * 1.6 - 4, yard.z + Math.floor(i / 6) * 1.8 + 6, 10);
+        if (!p) return;
+        const sd = g.units.spawnSoldier(k, p.x, p.y, this.nextName());
+        sd.combat = g.combat;
+        sd.ai = true;
+        sd.hold = new THREE.Vector3(p.x, 0, p.y);
+        list.push(sd);
+      });
+      if (list.length) this.recruit.orderMove(list, new THREE.Vector3(yard.x, 0, yard.z + 12));
+    }
+    // barcos nas vagas do estaleiro (cada um no seu lugar, com fundo para o casco inteiro)
+    for (const cls of ['caravel', 'caravel', 'nau'] as const) {
+      const b = this.recruit.berth(cls);
+      if (!b) continue;
+      const ship = g.naval.spawn(cls, 'kingdom', b.x, b.z, b.h, `${SHIP_SPECS[cls].name} ${this.recruit.fleet.length + 1}`);
+      this.recruit.fleet.push(ship);
+    }
+    this.toasts.say = say;
+    this.refreshTop();
+  }
   private fillInfinite() {
     // a Aeralita nunca é infinita: o arco exige extraí-la da mina
     for (const r of RESOURCE_TYPES) if (r !== 'aeralite' && this.economy.stock[r] < 50000) this.economy.stock[r] = 99999;

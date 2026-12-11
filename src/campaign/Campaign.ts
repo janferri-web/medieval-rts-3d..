@@ -118,6 +118,25 @@ export class Campaign {
     this.ensureDeposits();
   }
 
+  /**
+   * Teste da travessia: a campanha começa com a fundação concluída e a carta de Branor já lida,
+   * direto na etapa 1 (A Outra Margem) — falta só embarcar as tropas e cruzar o lago até a Praia Norte.
+   */
+  startCrossing() {
+    this.startNew();
+    this.g.kc.crossingVillage();
+    this.letter = true;
+    this.stage = 1;
+    this.frontier.activate(1);
+    // aldeia já desenvolvida: o entorno da margem sul foi explorado (a margem norte continua no escuro)
+    const hall = this.g.kc.buildings.hall;
+    if (hall) this.fog.reveal(hall.pos.x, hall.pos.z, 170);
+    this.fog.update(1, () => this.sources());
+    this.refreshTracker();
+    this.showStage(1);
+    this.g.saves.save();
+  }
+
   /** neblina de um jogo novo: só um círculo em volta do Porto é conhecido */
   private startFog() {
     this.fog.enable(true);

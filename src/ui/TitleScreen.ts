@@ -74,6 +74,10 @@ export class TitleScreen {
       this.close();
       this.g.campaign.startNew();
     }, 'campaign/rp_m01_a_outra_margem.jpg');
+    // teste: campanha com a aldeia pronta, direto na travessia do lago (salvamento separado)
+    card('ship', 'TESTE: TRAVESSIA', 'Campanha com a aldeia já desenvolvida, tropas e barcos prontos: falta só cruzar o lago até a Praia Norte.', () => {
+      location.href = location.pathname + '?travessia';
+    });
     this.root.querySelector('.tcol')!.append(this.btn('Voltar', () => this.roles()));
   }
   /** seleção do personagem: o jogo aparece atrás, com Arven no Porto */

@@ -25,6 +25,8 @@ interface EmbarkOp {
   done: number;
   /** última nova tentativa de rota (s de operação) */
   retry?: number;
+  /** novas tentativas de aproximação depois de encostar no raso longe do ancoradouro */
+  retries?: number;
 }
 
 const _r = new THREE.Ray();
@@ -233,6 +235,37 @@ export class CampaignFleet {
   }
 
   // ======================================================================== ordens
+  /**
+   * Rota até o ancoradouro. Com o destino atrás da proa e pouco espaço (barco recém-saído do estaleiro,
+   * proa para o lago), faz a volta primeiro por um ponto de água funda à frente, do lado do destino —
+   * girar no lugar junto à margem encostava a proa no raso.
+   */
+  private approach(s: Ship, x: number, z: number, r: number) {
+    if (!s.goTo(x, z, undefined, r)) return false;
+    const first = s.path[0];
+    if (!first || Math.abs(s.bearingTo(first.x, first.y)) < 1.2) return true;
+    const nav = this.g.naval.nav, L = s.spec.length;
+    const toSide = Math.sign(s.bearingTo(x, z)) || 1;
+    let best: THREE.Vector2 | null = null, bd = 1e9;
+    for (const dist of [L * 1.2, L * 1.8, L * 2.5])
+      for (const off of [-1.1, -0.7, -0.35, 0.35, 0.7, 1.1]) {
+        const a = s.heading + off;
+        const px = s.x + Math.sin(a) * dist, pz = s.z + Math.cos(a) * dist;
+        if (!nav.okAt(px, pz, s.spec) || nav.clearanceAt(px, pz) < L * 0.7 || !nav.lineOk(s.x, s.z, px, pz, s.spec)) continue;
+        const c = dist + (Math.sign(off) === toSide ? 0 : 20) + Math.hypot(px - x, pz - z) * 0.5;
+        if (c < bd) {
+          bd = c;
+          best = new THREE.Vector2(px, pz);
+        }
+      }
+    if (!best) return true;
+    const rest = nav.path(best.x, best.y, x, z, s.spec);
+    if (!rest) return true;
+    s.path = [best, ...rest];
+    s.pathIdx = 0;
+    return true;
+  }
+
   /** ponto de chegada livre: com fundo para o casco e sem cair em cima de outro barco (parado ou a caminho) */
   private freeSpot(s: Ship, x: number, z: number) {
     const nav = this.g.naval.nav;
@@ -334,7 +367,7 @@ export class CampaignFleet {
     }
     s.stopNav();
     // chega perto do ancoradouro (barcos leves giram curto)
-    s.goTo(site.anchor.x, site.anchor.y, undefined, Math.max(2.5, s.spec.length * 0.15));
+    this.approach(s, site.anchor.x, site.anchor.y, Math.max(2.5, s.spec.length * 0.15));
     const op: EmbarkOp = { ship: s, units: list, slots, site, phase: 'aproximando', t: 0, plank: null, done: 0, side: 1, hold: 0 };
     this.embarks.push(op);
     this.g.kc.panel.close();
@@ -434,17 +467,31 @@ export class CampaignFleet {
       // encalhe e parada só contam perto do destino: o barco que ficou na praia do último desembarque
       // (encalhado) ou que perdeu a rota longe dali tenta navegar de novo
       const near = d < Math.max(14, s.spec.length * 1.3);
-      if (!near && !s.navigating && op.t > 4 && op.t < 150) {
+      // encostado no raso ainda longe do ancoradouro (fazendo a volta junto à margem): não para ali —
+      // dá ciá e tenta de novo (poucas vezes), em vez de armar a prancha onde ela não alcança a praia
+      const close = d < Math.max(8, s.spec.length * 0.7);
+      if (!close && (op.retries ?? 0) < 3 && op.t < 150 && ((!s.navigating && op.t > 4) || s.aground > 4)) {
         if (op.t - (op.retry ?? 0) > 4) {
           op.retry = op.t;
-          if (!s.goTo(op.site.anchor.x, op.site.anchor.y, undefined, Math.max(2.5, s.spec.length * 0.15))) {
+          op.retries = (op.retries ?? 0) + 1;
+          if (!this.approach(s, op.site.anchor.x, op.site.anchor.y, Math.max(2.5, s.spec.length * 0.15))) {
             g.kc.toasts.say('Sem rota navegável até as unidades', 'embark');
             return end();
           }
         }
         return;
       }
-      if (d < Math.max(3, s.spec.length * 0.2) || (near && s.aground > 1.5) || (!s.navigating && op.t > 4) || op.t > 150) {
+      if (!near && !s.navigating && op.t > 4 && op.t < 150) {
+        if (op.t - (op.retry ?? 0) > 4) {
+          op.retry = op.t;
+          if (!this.approach(s, op.site.anchor.x, op.site.anchor.y, Math.max(2.5, s.spec.length * 0.15))) {
+            g.kc.toasts.say('Sem rota navegável até as unidades', 'embark');
+            return end();
+          }
+        }
+        return;
+      }
+      if (d < Math.max(3, s.spec.length * 0.2) || ((close || (op.retries ?? 0) >= 3) && s.aground > 1.5) || (!s.navigating && op.t > 4) || op.t > 150) {
         s.stopNav();
         op.phase = 'estabilizando';
         op.hold = 0;

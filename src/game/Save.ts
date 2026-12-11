@@ -17,7 +17,12 @@ import { UNIT_SPECS, RecruitKind, type BuildClass } from './Recruit';
 /** variantes de soldado gravadas no salvamento (leais de Branor); as demais seguem o padrão da classe */
 const KEEP_VARIANT = new Set<CharacterVariant>(['leal_a', 'leal_b']);
 
-const KEY = 'rts-medieval.save.v1' + ((window as unknown as { __SANDBOX?: boolean }).__SANDBOX || location.search.includes('teste') ? '.teste' : '');
+/** chave do salvamento: o modo de teste e o teste da travessia têm a sua (não tocam no jogo do jogador) */
+export function saveKey() {
+  const q = location.search;
+  return 'rts-medieval.save.v1' + ((window as unknown as { __SANDBOX?: boolean }).__SANDBOX || q.includes('teste') ? '.teste' : q.includes('travessia') ? '.travessia' : '');
+}
+const KEY = saveKey();
 const LOAD_FLAG = 'rts-medieval.loadOnStart';
 
 interface SaveData {

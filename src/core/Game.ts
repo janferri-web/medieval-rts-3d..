@@ -54,7 +54,7 @@ import { Herd } from '../animals/Herd';
 import { ShepherdRole } from '../animals/Shepherd';
 import { StoreRef } from '../buildings/Store';
 import { KingdomController } from '../game/KingdomController';
-import { SaveSystem } from '../game/Save';
+import { SaveSystem, saveKey } from '../game/Save';
 import { StormArc } from '../storm/StormArc';
 import { Campaign } from '../campaign/Campaign';
 import { Building } from '../buildings/Building';
@@ -162,7 +162,8 @@ export class Game {
     // tela inicial (pulada ao carregar um jogo salvo, no modo de teste e com ?papel=rei|guerreiro)
     const papel = new URLSearchParams(location.search).get('papel');
     if (this.saves.pending || this.kc.sandbox || this.adventure.warrior) return;
-    if (papel === 'guerreiro') this.adventure.beginWarrior();
+    if (new URLSearchParams(location.search).has('travessia')) this.campaign.startCrossing();
+    else if (papel === 'guerreiro') this.adventure.beginWarrior();
     else if (papel !== 'rei') new TitleScreen(this);
     else if (new URLSearchParams(location.search).has('campanha')) this.campaign.startNew();
   }
@@ -932,10 +933,10 @@ export { MAP };
 
 /** a partida usa a campanha: ?campanha, ou o jogo salvo a carregar tem a campanha */
 function wantsCampaign() {
-  if (new URLSearchParams(location.search).has('campanha')) return true;
+  if (/[?&](campanha|travessia)\b/.test(location.search)) return true;
   try {
     if (sessionStorage.getItem('rts-medieval.loadOnStart') !== '1') return false;
-    const raw = localStorage.getItem('rts-medieval.save.v1' + (location.search.includes('teste') ? '.teste' : '')) ?? '';
+    const raw = localStorage.getItem(saveKey()) ?? '';
     return raw.includes('"campaign":{');
   } catch {
     return false;
