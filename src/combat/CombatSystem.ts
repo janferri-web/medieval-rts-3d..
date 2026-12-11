@@ -76,7 +76,8 @@ export class CombatSystem {
       // a tribo deixa partir quem bate em retirada
       if (u.faction === 'barbarians' && (o as unknown as { retreatT?: number }).retreatT! > 0) continue;
       // trabalhadores da tribo e do reino não são alvos automáticos (só por ordem direta)
-      if (o.kind === 'worker' && u.faction !== 'invaders' && u.faction !== 'wild' && !(u.faction === 'barbarians' && this.raidTarget?.(u, o))) continue;
+      // invasores que poupam a aldeia (Coroa Cativa: `noRaze`) só caçam soldados
+      if (o.kind === 'worker' && ((u as unknown as { noRaze?: boolean }).noRaze || (u.faction !== 'invaders' && u.faction !== 'wild' && !(u.faction === 'barbarians' && this.raidTarget?.(u, o))))) continue;
       const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
       if (d < bd) {
         bd = d;
@@ -151,7 +152,13 @@ export class CombatSystem {
     const hit = this.tcache?.get(faction);
     if (hit) return hit;
     const out: THREE.Vector3[] = [];
-    for (const o of this.units()) if (!o.dead && o.kind !== 'worker' && !o.carrier && !o.avatar.root.userData.hidden && Diplomacy.hostile(o.faction, faction as never)) out.push(o.pos);
+    for (const o of this.units()) {
+      if (o.dead || o.kind === 'worker' || o.carrier || o.avatar.root.userData.hidden || !Diplomacy.hostile(o.faction, faction as never)) continue;
+      // guarnição instalada que não está lutando (ocupação da Coroa Cativa): os trabalhadores seguem no serviço
+      const so = o as unknown as { settled?: boolean; target?: unknown };
+      if (so.settled && !so.target) continue;
+      out.push(o.pos);
+    }
     for (const c of this.creatures()) if (c.alive && !(c as { calm?: boolean }).calm && Diplomacy.hostile(c.faction, faction as never)) out.push(c.pos);
     this.tcache?.set(faction, out);
     return out;

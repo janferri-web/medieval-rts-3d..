@@ -23,27 +23,29 @@ export const CAPTIVE = {
   /** força dos invasores (multiplicadores sobre a tabela do tipo) */
   invHp: 1.1,
   invDmg: 1.05,
-  /** derrota: sem soldados do reino a este raio do Salão por este tempo, com invasores em terra */
+  /** ocupação: sem soldados do reino a este raio do Salão por este tempo, com invasores em terra */
   lossR: 140,
   lossT: 25,
-  /** recuo ao Jalapão: abrigo a esta distância do Portão do Sol (para fora), paliçada à frente */
-  refugeOff: 24,
-  palisadeOff: 36,
-  /** acampamento inimigo do cerco: distância do portão (para fora) */
-  campOff: 100,
-  /** cerco: duração (s) antes do ataque por terra; ondas do ataque */
-  siegeTime: 75,
-  siegeWaves: [
-    ['swordsman', 'swordsman', 'spearman', 'spearman', 'archer', 'swordsman'],
-    ['swordsman', 'spearman', 'swordsman', 'spearman', 'archer', 'archer', 'swordsman', 'spearman'],
-  ] as SoldierKind[][],
-  waveGap: 40,
-  /** leais de Branor que defendem a paliçada */
+  /** ocupação → mensagem do almirante oferecendo a rendição (s de jogo ativo) */
+  offerDelay: 240,
+  /** rendição aceita: o jogo volta ao salvamento de antes da invasão com este prazo (s) */
+  retryLeft: 300,
+  /** recusa → embarque para o norte (s); tempo máximo do embarque no píer */
+  migrateDelay: 90,
+  boardTimeout: 150,
+  /** guarnição que fica na aldeia ocupada; força mínima do ataque à Aldeia da Areia (completa com quem ficou a bordo) */
+  garrisonKeep: 10,
+  areiaForce: 16,
+  /** praia norte do desembarque (a mais perto do Portão do Sol por água) */
+  northLanding: { x: 62, z: -136 },
+  /** a Aldeia da Areia cai: atacantes junto ao portão sem defensores por perto por este tempo (s) */
+  areiaFallT: 15,
+  /** recuo à serra: tempo até os leais da serra se juntarem a Branor (s) */
+  serraTime: 120,
+  /** leais de Branor que defendem a Aldeia da Areia */
   allies: ['swordsman', 'spearman', 'swordsman', 'spearman', 'archer', 'archer'] as SoldierKind[],
-  /** contra-ataque: destacamento de leais que Branor envia para retomar a aldeia */
+  /** contra-ataque: destacamento de leais que Branor envia para retomar as aldeias */
   counterAllies: ['swordsman', 'swordsman', 'spearman', 'spearman', 'swordsman', 'archer', 'archer', 'spearman'] as SoldierKind[],
-  /** guarnição que ocupa a aldeia na rota da derrota */
-  garrison: ['swordsman', 'swordsman', 'spearman', 'spearman', 'archer', 'swordsman', 'spearman', 'archer', 'swordsman', 'swordsman'] as SoldierKind[],
   /** captura: tropas do reino a este raio do píer sem invasores por perto */
   captureR: 45,
   /** capitânia: resistência mínima (iça a bandeira branca em vez de afundar — continua recuperável) */
@@ -62,10 +64,12 @@ export const CAPTIVE = {
 /** Etapas da Coroa Cativa: título e objetivo curto (sempre visíveis no rastreador). */
 export const CC_STAGES = {
   prepare: { title: 'O Ultimato', goal: 'Prepare o porto: tropas na aldeia antes da frota.' },
-  repel: { title: 'A Frota do Falcão', goal: 'Repila o desembarque e mantenha o porto.' },
-  retreat: { title: 'O Recuo', goal: 'Os sobreviventes recuam para o Jalapão.' },
-  siege: { title: 'O Cerco do Jalapão', goal: 'Defenda o refúgio com Branor.' },
-  counter: { title: 'O Contra-ataque', goal: 'Retome a aldeia ocupada.' },
+  repel: { title: 'A Frota do Falcão', goal: 'Repila o desembarque — ou leve as tropas de barco para o outro lado do lago.' },
+  occupied: { title: 'A Aldeia Ocupada', goal: 'O falcão ocupa a aldeia. Reúna forças do outro lado do lago.' },
+  migrate: { title: 'A Recusa', goal: 'O falcão embarca para atacar a Aldeia da Areia.' },
+  areia: { title: 'O Ataque à Aldeia da Areia', goal: 'Defenda a Aldeia da Areia ao lado de Branor.' },
+  serra: { title: 'O Recuo à Serra', goal: 'Branor reúne os leais no refúgio da serra.' },
+  counter: { title: 'O Contra-ataque', goal: 'Retome as aldeias ocupadas pelo falcão.' },
   prisoners: { title: 'Os Prisioneiros', goal: 'Fale com o almirante e a piloto.' },
   crossing: { title: 'Do Outro Lado do Mar', goal: 'Embarque tropas, cavalos e provisões e ordene a partida.' },
 } as const;
@@ -78,14 +82,28 @@ export const CC_TEXT = {
   scrollFrom: 'Lacrado em cera bordô, chegou num barco de pesca vindo do mar.',
   arrival: 'Velas bordô no horizonte: a frota do falcão chegou à baía.',
   victory: ['O último invasor largou as armas no cais. A capitânia arriou o falcão e está presa ao píer.', 'O almirante e a piloto da frota foram rendidos a bordo.'],
-  defeat: ['A aldeia caiu. Os sobreviventes cruzaram o lago nos barcos de pesca e marcharam para o Jalapão.', 'Branor abriu o Portão do Sol aos refugiados — e recusou entregar Ravian ao falcão.'],
-  branorRefuge: [
-    'Ninguém que lutou por nós dorme ao relento. Ergam a paliçada diante do abrigo; meus leais ficam ao lado de vocês.',
-    'O falcão quer Ravian? Que venha buscá-lo atrás destas estacas. Eu não entrego um prisioneiro a quem ameaça o meu povo.',
+  occupied: [
+    'A aldeia caiu sem que uma casa ardesse: o falcão só queria os seus soldados. Quem cruzou o lago está a salvo — ninguém foi atrás.',
+    'Os trabalhadores voltaram às lavouras e às minas, mas o que entregam agora enche os porões do falcão.',
   ],
-  siegeBroken: 'O ataque se desfez diante da paliçada. Branor oferece os leais para retomar a sua aldeia.',
-  counterGo: 'Os leais de Branor marcham ao seu lado. A guarnição do falcão ocupa a aldeia.',
-  retaken: 'A aldeia é sua de novo. O almirante se rendeu na tenda de comando; a capitânia continua no píer.',
+  ravianMoved: 'Os carcereiros levaram Ravian num barco de pesca para a Aldeia da Areia, sob a guarda de Branor.',
+  offerTitle: 'Um arauto do falcão sob bandeira branca',
+  offer: [
+    '“A sua aldeia é nossa, e nenhuma casa ardeu. Entregue Ravian e a sua coroa, e o seu povo volta a trabalhar em paz.”',
+    '“Recuse, e a minha frota leva a guerra à Aldeia da Areia.”',
+  ],
+  yieldBtn: 'Render-se',
+  refuseBtn: 'Recusar',
+  yielded: ['Você entregou Ravian e a coroa ao falcão.', 'O capítulo termina em derrota: o jogo volta ao salvamento de antes da invasão, com alguns minutos para se preparar.'],
+  refused: 'O arauto voltou ao cais com a recusa. O falcão apronta a capitânia para o norte.',
+  migrate: 'Parte da guarnição embarca na capitânia pelo píer: a frota vai atacar a Aldeia da Areia.',
+  areiaGo: ['A frota do falcão cruza o lago rumo à praia norte. Os leais de Branor guardam o Portão do Sol.', 'Ataque os navios no caminho ou leve tropas para defender a Aldeia da Areia.'],
+  areiaFell: ['A Aldeia da Areia caiu. Branor recuou com os sobreviventes — e com Ravian — para o refúgio da serra.', 'Dali, com os leais da serra, ele promete retomar as duas aldeias ao seu lado.'],
+  serraReady: 'Os leais da serra se juntaram a Branor no refúgio. Retome a Aldeia da Areia e a sua aldeia.',
+  areiaHeld: ['A Aldeia da Areia resistiu ao falcão.', 'Branor envia os leais para retomar a sua aldeia: eles esperam na praia norte — leve-os de barco.'],
+  villageBack: 'A sua aldeia é sua de novo: as entregas voltam ao estoque do reino.',
+  areiaBack: 'A Aldeia da Areia está livre do falcão.',
+  retaken: 'O falcão não tem mais ninguém em terra. O almirante se rendeu na capitânia, que continua no píer.',
   admiral: [
     'Cumpri ordens do meu rei. Não espere de mim nem mapas nem desculpas.',
     'Ravian é irmão dele. Enquanto estiver preso aqui, outras frotas virão.',

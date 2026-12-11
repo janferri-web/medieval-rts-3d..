@@ -33,8 +33,15 @@ interface FleetShip {
   ramp: RampExit | null;
   /** ancorado ao largo depois do desembarque */
   anchored: boolean;
+  /** levando a força de ataque à praia norte (a capitânia volta ao píer depois) */
+  north?: boolean;
 }
-type InvRole = 'land' | 'crew' | 'garrison' | 'siege' | 'camp' | 'reserve';
+/**
+ * papéis dos invasores: `land`/`crew` desembarcando e atacando; `garrison` ocupa a aldeia; `migrant`
+ * a caminho da capitânia; `assault` rumo à Aldeia da Areia; `areia` ocupa a Aldeia da Areia
+ */
+type InvRole = 'land' | 'crew' | 'garrison' | 'migrant' | 'assault' | 'areia';
+type Flags = { noRaze?: boolean; settled?: boolean; quest?: boolean };
 interface Npc {
   av: Avatar;
   x: number;
@@ -85,10 +92,20 @@ export class CaptiveCrown {
   provisions = 0;
   private warned: number[] = [];
   private lossT = 0;
-  private siegeT = 0;
-  private wave = 0;
-  private waveT = 0;
   private sinceLaunch = 0;
+  /** aldeia / Aldeia da Areia ocupadas pelo falcão */
+  villageLost = false;
+  areiaLost = false;
+  /** produção entregue enquanto a aldeia estava ocupada (foi para o falcão) */
+  tribute = 0;
+  /** contadores (s de jogo ativo): mensagem do almirante, embarque, queda da Areia, recuo à serra */
+  private offerT = 0;
+  private migT = 0;
+  private boarding = false;
+  private areiaT = 0;
+  private serraT = 0;
+  private alliesSent = false;
+  private counterSent = false;
   private checkT = 0;
   kit: WindKit | null = null;
   private loading: Promise<boolean> | null = null;
@@ -98,8 +115,6 @@ export class CaptiveCrown {
   private objs: THREE.Object3D[] = [];
   cell: (Placed & { ravian: Npc | null }) | null = null;
   tent: Placed | null = null;
-  camp: Placed | null = null;
-  refuge: Placed | null = null;
   private crates: THREE.Object3D[] = [];
   /** fila de embarque/desembarque na capitânia (um por vez na rampa) */
   private queue: { u: Unit; dir: 'in' | 'out'; slot: number; horse: boolean; tries?: number }[] = [];
@@ -296,17 +311,12 @@ export class CaptiveCrown {
         this.sinceLaunch += sdt;
         if (tick) this.checkBattle(0.5);
         break;
-      case 'siege':
-        if (tick) {
-          this.tickSiege(0.5);
-          this.garrisonLeash();
-        }
-        break;
+      case 'occupied':
+      case 'migrate':
+      case 'areia':
+      case 'serra':
       case 'counter':
-        if (tick) {
-          this.garrisonLeash();
-          this.checkCounter();
-        }
+        if (tick) this.tickOccupation(0.5);
         break;
       case 'crossing':
         if (this.sailing) this.tickDeparture(sdt);
@@ -364,6 +374,9 @@ export class CaptiveCrown {
   // ======================================================================== frota
   private async launch() {
     if (this.stage !== 'prepare') return;
+    // cópia de antes da invasão (a rendição volta a ela, com alguns minutos de prazo)
+    this.left = CAPTIVE.retryLeft;
+    this.g.saves.snapshot('cc_pre');
     this.stage = 'repel';
     this.left = 0;
     this.takenBerths = [];
@@ -386,7 +399,7 @@ export class CaptiveCrown {
       const e = spots[n++];
       const toBay = Math.atan2(this.port.pos.x - e.x, this.port.pos.z - e.y);
       const s = g.naval.spawn(cls, 'invaders', e.x, e.y, toBay, name);
-      const f: FleetShip = { ship: s, role, op: null, dock: null, slideT: 0, from: null, ramp: null, anchored: false };
+      const f: FleetShip = { ship: s, role, op: null, dock: null, slideT: 0, from: null, ramp: null, anchored: false, north: false };
       this.fleet.push(f);
       return f;
     };
@@ -434,8 +447,9 @@ export class CaptiveCrown {
     s.stat.dmg *= CAPTIVE.invDmg;
     s.hp = s.maxHp = s.maxHp * CAPTIVE.invHp;
     if (k === 'swordsman' && v === 'cc_infantaria') s.avatar.equip('shield', 'falconShield', 'leftArm');
-    (s as unknown as { quest: boolean }).quest = true;
-    if (role === 'garrison') (s as unknown as { noRaze: boolean }).noRaze = true;
+    // só caçam soldados: nunca edifícios nem trabalhadores
+    (s as unknown as Flags).quest = true;
+    (s as unknown as Flags).noRaze = true;
     this.inv.set(s, role);
     return s;
   }
@@ -530,11 +544,12 @@ export class CaptiveCrown {
     ship.root.updateMatrixWorld(true);
     return found;
   }
-  private startLanding(f: FleetShip, i: number) {
+  private startLanding(f: FleetShip, i: number, north = false) {
     const g = this.g;
+    const target = (k: number) => (north ? this.northTarget(k) : this.beachTarget(k));
     let op: LandingOp | null = null;
     for (let k = i; k < i + 5 && !op; k++) {
-      const b = f.ship.model.gangway ? this.shoreBerth(f.ship, this.beachTarget(k)) : null;
+      const b = f.ship.model.gangway ? this.shoreBerth(f.ship, target(k)) : null;
       if (!b) continue;
       this.takenBerths.push(new THREE.Vector2(b.tip.x, b.tip.z));
       const site = { anchor: b.ap, beach: new THREE.Vector2(b.tip.x, b.tip.z), facing: b.h };
@@ -544,7 +559,7 @@ export class CaptiveCrown {
     if (!op) {
       // sem rampa possível: praia comum (prancha ou bote)
       let site = null;
-      for (let k = i; k < i + 5 && !site; k++) site = g.naval.nav.landingSite(this.beachTarget(k), f.ship.spec, this.avoid(f.ship));
+      for (let k = i; k < i + 5 && !site; k++) site = g.naval.nav.landingSite(target(k), f.ship.spec, this.avoid(f.ship));
       if (!site) {
         console.warn('A Coroa Cativa: sem praia para', f.ship.name);
         return;
@@ -560,9 +575,15 @@ export class CaptiveCrown {
     const t = new THREE.Vector3(hp.x + (Math.random() - 0.5) * 10, 0, hp.z + 8 + (Math.random() - 0.5) * 10);
     setTimeoutSim(this.g, 2.5, () => {
       if (u.dead || u.carrier || u.transfer) return;
+      if (this.inv.get(u) === 'assault') {
+        // praia norte: marcha sobre o Portão do Sol
+        const gp = this.gatePoint();
+        u.march = new THREE.Vector3(gp.x + (Math.random() - 0.5) * 12, 0, gp.z + (Math.random() - 0.5) * 12);
+        u.moveTo(u.march.x, u.march.z, undefined, { clip: `${u.prefix}Walk`, speed: u.walkSpeed });
+        return;
+      }
       if (this.route === 'defeat') {
-        // a aldeia já caiu: completa a guarnição (sem arrasar as casas); o excedente segue para o cerco
-        if (this.alive('garrison').length >= CAPTIVE.garrison.length) return this.toSiegeForce(u);
+        // a aldeia já caiu: quem ainda desembarca reforça a guarnição (sem arrasar as casas)
         this.occupy(u);
         u.hold = t.clone();
         u.moveTo(t.x, t.z, undefined, { clip: `${u.prefix}Walk`, speed: u.walkSpeed });
@@ -605,6 +626,13 @@ export class CaptiveCrown {
       f.op.dispose();
       f.op = null;
       f.anchored = true;
+      // a capitânia deixou a força na praia norte e volta ao píer do Porto
+      if (f.north && f.role === 'flagship' && s.alive) {
+        f.north = false;
+        f.anchored = false;
+        this.sail(f);
+      }
+      f.north = false;
     }
     if (f.ramp) f.ramp.update();
     // figurantes presos ao convés (almirante e piloto)
@@ -736,12 +764,11 @@ export class CaptiveCrown {
     const inTransit = this.fleet.some((f) => f.op && f.op.phase !== 'concluído') || all.some((s) => s.transfer);
     const aboard = all.filter((s) => s.carrier).length;
     const hp = this.hallPos();
-    const hallDown = this.g.kc.buildings.hall && !this.g.kc.buildings.hall.alive;
-    // derrota: o Salão caiu, ou nenhum soldado do reino defende a aldeia com invasores em terra
-    if (hallDown || (land.length >= 3 && this.kingdomNear(hp.x, hp.z, CAPTIVE.lossR) === 0)) this.lossT += dt;
+    // ocupação: nenhum soldado do reino na aldeia com invasores em terra (morreram ou cruzaram o lago)
+    if (land.length >= 3 && this.kingdomNear(hp.x, hp.z, CAPTIVE.lossR) === 0) this.lossT += dt;
     else this.lossT = Math.max(0, this.lossT - dt * 2);
-    if (this.lossT >= CAPTIVE.lossT || hallDown) return this.defeat();
-    this.hunt(land);
+    if (this.lossT >= CAPTIVE.lossT) return this.occupyVillage();
+    this.hunt(land, hp, CAPTIVE.lossR);
     // vitória: ninguém do falcão em terra nem descendo; quem ficou a bordo depois do desembarque se rende
     const fs = this.flag;
     const crewDocked = fs?.dock === 'docked' || !fs?.ship.alive;
@@ -751,14 +778,13 @@ export class CaptiveCrown {
     this.campaign.refreshTracker();
   }
   /**
-   * invasores em terra que chegaram ao Salão (ou ficaram sem alvo) vão atrás das tropas do reino
-   * mais próximas — sem isso, defensores parados nos postos e invasores parados no Salão empatavam
+   * invasores em terra que chegaram ao objetivo (ou ficaram sem alvo) vão atrás das tropas do reino
+   * mais próximas dele — sem isso, defensores parados nos postos e invasores parados no Salão
+   * empatavam. Só soldados: quem cruzou o lago (fora do raio) não é perseguido.
    */
   private stall = new WeakMap<Soldier, { x: number; z: number; t: number }>();
-  private hunt(land: Soldier[]) {
-    const king = this.g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && !u.transfer && !(u as { quest?: boolean }).quest);
-    if (!king.length) return;
-    const units = new Set<unknown>(this.g.units.units);
+  private hunt(land: Soldier[], home: THREE.Vector3, maxR: number) {
+    const king = this.kingdomSoldiers().filter((u) => Math.hypot(u.pos.x - home.x, u.pos.z - home.z) < maxR);
     for (const s of land) {
       // parado longe do destino (caminho perdido, empurrado para fora): refaz a ordem
       const st = this.stall.get(s) ?? { x: s.pos.x, z: s.pos.z, t: 0 };
@@ -769,19 +795,17 @@ export class CaptiveCrown {
         st.t = 0;
         s.march = null;
       }
-      // alvo vivo do reino: segue a luta; edifício: troca por soldado a até 120 m (não fica golpeando casas)
-      const onUnit = !!s.target && units.has(s.target);
-      if (onUnit || (!s.target && s.march && s.march.distanceTo(s.pos) > 6)) continue;
-      let best: Unit | null = null, bd = s.target ? 120 : 180;
+      // em luta: segue; marchando: segue a marcha
+      if (s.target || (s.march && s.march.distanceTo(s.pos) > 6)) continue;
+      let best: Unit | null = null, bd = 180;
       for (const u of king) {
         const d = Math.hypot(u.pos.x - s.pos.x, u.pos.z - s.pos.z);
         if (d < bd) (bd = d), (best = u);
       }
-      if (!best && !s.target && !s.march) {
-        // ninguém do reino por perto: volta a marchar sobre o Salão
-        const hp = this.hallPos();
-        s.march = new THREE.Vector3(hp.x, 0, hp.z + 8);
-        s.moveTo(hp.x, hp.z + 8, undefined, { clip: `${s.prefix}Walk`, speed: s.walkSpeed });
+      if (!best && !s.march) {
+        // ninguém do reino por perto: volta a marchar sobre o objetivo
+        s.march = new THREE.Vector3(home.x, 0, home.z + 8);
+        s.moveTo(home.x, home.z + 8, undefined, { clip: `${s.prefix}Walk`, speed: s.walkSpeed });
         continue;
       }
       if (!best || (s.march && s.march.distanceTo(best.pos) < 5)) continue;
@@ -805,380 +829,381 @@ export class CaptiveCrown {
     this.g.saves.save();
   }
 
-  // ======================================================================== derrota → Jalapão
-  private defeat() {
+  // ======================================================================== ocupação → rendição ou guerra no norte
+  /**
+   * A aldeia ficou sem soldados do reino: o falcão ocupa (não queima casas nem fere trabalhadores) e
+   * não persegue quem cruzou o lago. As entregas passam a ir para o ocupante até a aldeia ser retomada.
+   */
+  private occupyVillage() {
     if (this.route) return;
     this.route = 'defeat';
-    this.stage = 'retreat';
-    const g = this.g;
-    // os invasores em terra ocupam a aldeia (sem arrasar as casas) até o tamanho da guarnição; os que
-    // passam disso (e os que ainda desembarcam) seguem para o acampamento do cerco no Jalapão
-    const land = this.ashore();
-    land.forEach((s, i) => (i < CAPTIVE.garrison.length ? this.occupy(s) : this.toSiegeForce(s)));
-    // quem ficou a bordo permanece nos navios ancorados
+    this.stage = 'occupied';
+    this.villageLost = true;
+    for (const s of this.ashore()) this.occupy(s);
+    this.offerT = CAPTIVE.offerDelay;
+    this.divert();
+    // Ravian sai da cela antes de o falcão chegar a ela
+    if (this.cell?.ravian) {
+      this.dropNpc(this.cell.ravian);
+      this.cell.ravian = null;
+      this.g.kc.toasts.say(CC_TEXT.ravianMoved, 'crown', true);
+    }
     this.campaign.refreshTracker();
-    this.showStageCard('retreat', CC_TEXT.defeat, () => void this.toRefuge());
-    g.saves.save();
+    this.showStageCard('occupied', CC_TEXT.occupied);
+    this.g.saves.save();
   }
-  private occupy(s: Soldier) {
-    this.inv.set(s, 'garrison');
-    (s as unknown as { noRaze: boolean }).noRaze = true;
+  /** invasor que se instala (guarnição da aldeia ou da Aldeia da Areia): fica em posto, não assusta trabalhadores */
+  private occupy(s: Soldier, role: InvRole = 'garrison') {
+    this.inv.set(s, role);
+    const f = s as unknown as Flags;
+    f.noRaze = true;
+    f.settled = true;
     s.march = null;
     s.target = null;
     s.hold = s.pos.clone();
   }
-  /**
-   * Excedente da ocupação: marcha para o cerco. A viagem acontece durante o recuo (como a dos
-   * refugiados); antes de o acampamento existir, espera na reserva.
-   */
-  private toSiegeForce(s: Soldier) {
-    const c = this.camp;
-    s.target = null;
-    s.march = null;
-    if (!c) {
-      this.inv.set(s, 'reserve');
-      s.hold = s.pos.clone();
-      return;
-    }
-    // guarda da tenda; as ondas saem dela
-    this.inv.set(s, 'camp');
-    const n = this.alive('camp').length;
-    const q = this.g.nav.nearestFree(c.x + Math.cos(n * 1.3) * (6 + (n % 4) * 2), c.z + Math.sin(n * 1.3) * (6 + (n % 4) * 2), 12) ?? new THREE.Vector2(c.x, c.z);
-    s.stop?.();
-    s.place(q.x, q.y, Math.atan2(-this.gate().ox, -this.gate().oz));
-    s.hold = s.pos.clone();
+  /** entregas no Salão/Porto/armazém: para o falcão enquanto a aldeia estiver ocupada */
+  private divert() {
+    this.g.kc.economy.divert = this.villageLost ? (_r, n) => (this.tribute += n) : null;
   }
-  /** uma onda do cerco: sai da guarda do acampamento; só o que faltar chega de reforço */
-  private drawWave(kinds: SoldierKind[]) {
-    const c = this.camp!;
-    const pool = this.alive('camp');
-    const out: Soldier[] = [];
-    kinds.forEach((k, i) => {
-      const j = pool.findIndex((p) => p.kind === k);
-      const s = j >= 0 ? pool.splice(j, 1)[0] : pool.length > 3 ? pool.shift()! : null;
-      if (s) {
-        this.inv.set(s, 'siege');
-        out.push(s);
-        return;
-      }
-      const q = this.g.nav.nearestFree(c.x + Math.cos(i) * 6, c.z + Math.sin(i) * 6, 10) ?? new THREE.Vector2(c.x, c.z);
-      out.push(this.spawnInv(k, q.x, q.y, k === 'archer' ? 'cc_marinheira' : 'cc_infantaria', 'siege'));
-    });
-    return out;
-  }
-  /** aldeia retomada: a guarda do acampamento abandona a tenda e se retira pelo sertão */
-  private withdrawCamp() {
-    const G = this.gate(), g = this.g;
-    for (const s of [...this.alive('camp'), ...this.alive('siege'), ...this.alive('reserve')]) {
-      s.target = null;
-      s.hold = null;
-      s.march = null;
-      (s as unknown as { calm?: boolean }).calm = true;
-      const x = G.x + G.ox * 260 + (Math.random() - 0.5) * 40, z = G.z + G.oz * 260 + (Math.random() - 0.5) * 40;
-      const q = g.nav.nearestFree(x, z, 30) ?? new THREE.Vector2(x, z);
-      const gone = () => {
-        this.inv.delete(s);
-        if (!s.dead) g.units.remove(s);
-      };
-      if (!s.moveTo(q.x, q.y, gone, { clip: `${s.prefix}Walk`, speed: s.walkSpeed })) gone();
-    }
+  /** ponto de reunião diante do Portão do Sol (do lado de fora) */
+  private gatePoint() {
+    const G = this.gate();
+    return new THREE.Vector3(G.x + G.ox * 12, 0, G.z + G.oz * 12);
   }
   /** Portão do Sol: centro e direção para fora (da Coroa da Serra) */
   private gate() {
     const Z = this.campaign.capital.zone;
     return Z ? { x: Z.gx, z: Z.gz, ox: Z.ox, oz: Z.oz } : { x: 56.7, z: -855.6, ox: 0, oz: 1 };
   }
-  private async toRefuge() {
-    if (!(await this.ensure())) return;
-    const g = this.g;
-    this.buildRefuge();
-    // sobreviventes: soldados do reino (fora dos navios) chegam ao refúgio
-    const G = this.gate();
-    const base = { x: G.x + G.ox * (CAPTIVE.refugeOff + 4), z: G.z + G.oz * (CAPTIVE.refugeOff + 4) };
-    const soldiers = g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && !u.transfer) as Soldier[];
-    soldiers.forEach((u, i) => {
-      const a = (i / Math.max(1, soldiers.length)) * Math.PI * 2;
-      const q = g.nav.nearestFree(base.x + Math.cos(a) * (3 + (i % 3) * 2), base.z + Math.sin(a) * (3 + (i % 3) * 2), 12);
-      if (!q) return;
-      u.stop?.();
-      u.target = null;
-      u.march = null;
-      u.place(q.x, q.y, Math.atan2(G.ox, G.oz));
-    });
-    // leais de Branor ao lado dos refugiados
-    CAPTIVE.allies.forEach((k, i) => {
-      const lat = (i - CAPTIVE.allies.length / 2) * 2.2;
-      const x = G.x + G.ox * (CAPTIVE.palisadeOff - 4) + G.oz * lat, z = G.z + G.oz * (CAPTIVE.palisadeOff - 4) - G.ox * lat;
-      const q = g.nav.nearestFree(x, z, 10) ?? new THREE.Vector2(x, z);
-      const v: CharacterVariant | undefined = k === 'archer' ? undefined : i % 2 ? 'leal_b' : 'leal_a';
-      const s = g.units.spawnSoldier(k, q.x, q.y, k === 'archer' ? 'Arqueiro vardano' : 'Leal vardano', 'kingdom', (g.characters as unknown as { has?(v: CharacterVariant): boolean }).has?.(v!) ? v : undefined);
-      s.combat = g.combat;
-      s.hold = s.pos.clone();
-    });
-    this.stage = 'siege';
-    this.siegeT = CAPTIVE.siegeTime;
-    this.wave = 0;
-    this.spawnSiegeCamp();
-    g.rts.target.set(base.x, g.world.heightAt(base.x, base.z), base.z);
-    this.campaign.refreshTracker();
-    this.branorWelcome();
-    g.saves.save();
+  private kingdomSoldiers() {
+    return this.g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && !u.transfer && !(u as unknown as Flags).quest) as Soldier[];
   }
-  private branorWelcome() {
+  /** ordem de marcha (cavalaria pela própria condução) */
+  private orderTo(u: Soldier, x: number, z: number, run = false) {
+    const q = this.g.nav.nearestFree(x, z, 12) ?? new THREE.Vector2(x, z);
+    u.target = null;
+    u.march = null;
+    u.hold = new THREE.Vector3(q.x, 0, q.y);
+    if (u instanceof Rider) return this.g.kc.recruit.cavalry.moveRider(u, u.hold.clone());
+    u.moveTo(q.x, q.y, undefined, { clip: `${u.prefix}${run ? 'Run' : 'Walk'}`, speed: run ? u.runSpeed : u.walkSpeed });
+  }
+
+  private tickOccupation(dt: number) {
+    const hp = this.hallPos(), gp = this.gatePoint();
+    this.holdArea('garrison', hp, 50, 8);
+    this.defend('garrison', hp);
+    this.holdArea('areia', gp, 45, 0);
+    this.defend('areia', gp);
+    if (this.villageLost && !this.alive('garrison').length && !this.alive('migrant').length) {
+      this.villageLost = false;
+      this.divert();
+      this.g.kc.toasts.say(CC_TEXT.villageBack, 'crown', true);
+    }
+    if (this.areiaLost && !this.alive('areia').length) {
+      this.areiaLost = false;
+      this.g.kc.toasts.say(CC_TEXT.areiaBack, 'crown', true);
+    }
+    switch (this.stage) {
+      case 'occupied':
+        if ((this.offerT -= dt) <= 0 && !this.busy && !this.campaign.hasModal) this.offer();
+        break;
+      case 'migrate':
+        this.tickMigrate(dt);
+        break;
+      case 'areia':
+        this.tickAreia(dt, gp);
+        break;
+      case 'serra':
+        if ((this.serraT -= dt) <= 0) this.serraReady();
+        break;
+    }
+    // fim: nenhum invasor em terra nem a caminho dela → a capitânia é tomada
+    const all = this.alive();
+    const landing = this.fleet.some((f) => f.op && f.op.phase !== 'concluído') || all.some((s) => s.transfer) || this.queue.some((q) => this.inv.has(q.u as Soldier));
+    const sailing = all.some((s) => s.carrier && this.inv.get(s) === 'assault');
+    if (!all.some((s) => !s.carrier) && !landing && !sailing && this.stage !== 'serra') this.retaken();
+    this.campaign.refreshTracker();
+  }
+
+  // ------------------------------------------------------------------ mensagem do almirante
+  private offer() {
+    this.offerT = 1e9;
     const n = el(
       'div',
       'cletter',
-      `<div class="cportrait"><img src="campaign/rp_m00_retrato_branor.jpg" alt="Branor"></div>
-<div class="cparch"><p class="cgreet">Branor recebe os refugiados</p>${CC_TEXT.branorRefuge.map((p) => `<p>${p}</p>`).join('')}<p class="csign">— Branor</p><div class="cbtns"></div></div>`,
+      `<div class="cportrait"><img src="${CAPTIVE.art.admiral}" alt="Almirante"></div>
+<div class="cparch"><p class="cgreet">${CC_TEXT.offerTitle}</p>${CC_TEXT.offer.map((p) => `<p>${p}</p>`).join('')}<p class="csign">— o almirante do falcão</p><div class="cbtns"></div></div>`,
     );
-    this.modal(n, () => this.showStageCard('siege'));
-  }
-  /** abrigo vardano + paliçada modular (trechos separados, vãos de acesso) diante do Portão do Sol */
-  private buildRefuge() {
-    if (this.refuge) return;
-    const g = this.g, G = this.gate();
-    const face = Math.atan2(G.ox, G.oz); // de frente para fora (de onde vem o ataque)
-    const ax = G.x + G.ox * CAPTIVE.refugeOff, az = G.z + G.oz * CAPTIVE.refugeOff;
-    const sp = g.nav.nearestFree(ax, az, 14) ?? new THREE.Vector2(ax, az);
-    this.refuge = this.place('abrigo', sp.x, sp.y, face);
-    const br = this.at(this.refuge, 'branor');
-    this.npc('branor', br.x, br.z, face, 'idle', this.refuge.y);
-    const rf = this.at(this.refuge, 'refugiado');
-    for (let i = 0; i < 3; i++) this.npc(i % 2 ? 'worker_f_a' : 'worker_m_b', rf.x + (i - 1) * 0.8, rf.z + (i % 2) * 0.6, face + Math.PI + (i - 1) * 0.4, 'swKneelIdle', this.refuge.y);
-    // paliçada: módulos de 4,23 m em arco, em trechos de 2 com vão de 3 m entre eles
-    const M = 4.23 * S / 1.22;
-    const R = CAPTIVE.palisadeOff;
-    const cx = G.x, cz = G.z;
-    const baseA = Math.atan2(G.ox, G.oz);
-    let a = baseA - 0.62;
-    let n = 0;
-    while (a < baseA + 0.62 && n < 10) {
-      for (let k = 0; k < 2; k++, n++) {
-        const x = cx + Math.sin(a) * R, z = cz + Math.cos(a) * R;
-        if (!g.world.isWater(x, z) && g.world.slopeAt(x, z) < 0.45) this.place('palicada', x, z, a + Math.PI / 2);
-        a += M / R;
-      }
-      a += 3.2 / R;
-    }
-  }
-  private spawnSiegeCamp() {
-    const G = this.gate();
-    if (!this.camp) {
-      const x = G.x + G.ox * CAPTIVE.campOff, z = G.z + G.oz * CAPTIVE.campOff;
-      const sp = this.freeSpot(x, z, 0, 30, 'tenda', { x: G.x, z: G.z }) ?? { x, z, yaw: Math.atan2(-G.ox, -G.oz) };
-      this.camp = this.place('tenda', sp.x, sp.z, sp.yaw);
-      const bp = this.at(this.camp, 'estampante');
-      this.place('estandarte', bp.x, bp.z, sp.yaw, undefined, false);
-    }
-    // a reserva da ocupação chega ao acampamento
-    for (const r of this.alive('reserve')) this.toSiegeForce(r);
-    // primeira onda: postada diante da tenda (sai da guarda; completa só o que faltar)
-    if (!this.alive('siege').length && this.wave === 0) for (const s of this.drawWave(CAPTIVE.siegeWaves[0])) s.hold = s.pos.clone();
-  }
-  private fallT = 0;
-  /** leais do contra-ataque já enviados */
-  private counterSent = false;
-  private tickSiege(dt: number) {
-    this.leash();
-    const G = this.gate();
-    if (this.wave === 0) {
-      this.siegeT -= dt;
-      if (this.siegeT <= 0) {
-        this.wave = 1;
-        this.attack(this.alive('siege'));
-        this.g.kc.toasts.say('O falcão ataca a paliçada!', 'attack', true);
-        this.waveT = CAPTIVE.waveGap;
-        this.g.saves.save();
-      }
-    } else {
-      this.waveT -= dt;
-      if (this.wave < CAPTIVE.siegeWaves.length && this.waveT <= 0) {
-        const list = this.drawWave(CAPTIVE.siegeWaves[this.wave]);
-        this.wave++;
-        this.waveT = CAPTIVE.waveGap;
-        this.attack(list);
-        this.g.kc.toasts.say('Nova onda do falcão sai do acampamento', 'attack', true);
-      }
-      if (this.wave >= CAPTIVE.siegeWaves.length) {
-        // poucos restantes ou ataque travado: o que sobra debanda para a tenda e o cerco se rompe
-        const left = this.alive('siege');
-        const total = CAPTIVE.siegeWaves.reduce((n, w) => n + w.length, 0);
-        if (!left.length || left.length <= Math.ceil(total * 0.25) || this.waveT < -90) {
-          const c = this.camp;
-          for (const s of left) {
-            this.inv.set(s, 'camp');
-            s.target = null;
-            s.hold = null;
-            if (c) {
-              const q = this.g.nav.nearestFree(c.x + (Math.random() - 0.5) * 10, c.z + (Math.random() - 0.5) * 10, 10) ?? new THREE.Vector2(c.x, c.z);
-              s.march = null;
-              s.moveTo(q.x, q.y, () => (s.hold = s.pos.clone()), { clip: `${s.prefix}Run`, speed: s.runSpeed });
-            }
-          }
-          if (left.length) this.g.kc.toasts.say('Os restantes debandam para a tenda do almirante', 'retreat', true);
-          this.siegeBroken();
-        }
-      }
-    }
-    // nenhum defensor de pé no refúgio: os sobreviventes recuam para dentro da capital e o cerco recomeça
-    // o refúgio só cai com atacantes junto ao abrigo e nenhum defensor por perto por alguns segundos
-    // (defensores perseguindo o inimigo não contam como derrota)
-    const r = this.refuge;
-    const pressed = !!r && this.alive('siege').some((s) => Math.hypot(s.pos.x - r.x, s.pos.z - r.z) < 26);
-    this.fallT = this.wave > 0 && pressed && r && this.kingdomNear(r.x, r.z, 60) === 0 ? this.fallT + dt : 0;
-    void G;
-    if (this.fallT > 10) {
-      this.fallT = 0;
-      this.g.kc.toasts.say('A paliçada caiu — Branor recolhe todos atrás do Portão do Sol. Recrute e tente de novo.', 'retreat', true);
-      // os atacantes voltam à tenda; os defensores se reagrupam no abrigo
-      const c = this.camp;
-      for (const s of this.alive('siege')) {
-        this.inv.set(s, 'camp');
-        s.target = null;
-        s.march = null;
-        if (c) s.moveTo(c.x + (Math.random() - 0.5) * 12, c.z + (Math.random() - 0.5) * 12, () => (s.hold = s.pos.clone()), { clip: `${s.prefix}Walk`, speed: s.walkSpeed });
-      }
-      this.regroup();
-      this.wave = 0;
-      this.siegeT = CAPTIVE.siegeTime;
-      this.spawnSiegeCamp();
-    }
-    this.campaign.refreshTracker();
-  }
-  /** defensores (perto do Jalapão) voltam a postos em volta do abrigo */
-  private regroup() {
-    const r = this.refuge, g = this.g, G = this.gate();
-    if (!r) return;
-    const list = g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && !u.transfer && Math.hypot(u.pos.x - G.x, u.pos.z - G.z) < 320) as Soldier[];
-    list.forEach((u, i) => {
-      const a = (i / Math.max(1, list.length)) * Math.PI * 2;
-      const q = g.nav.nearestFree(r.x + Math.cos(a) * (4 + (i % 3) * 2), r.z + Math.sin(a) * (4 + (i % 3) * 2), 12);
-      if (!q) return;
-      u.target = null;
-      u.march = null;
-      u.hold = new THREE.Vector3(q.x, 0, q.y);
-      u.moveTo(q.x, q.y, undefined, { clip: `${u.prefix}Run`, speed: u.runSpeed });
+    let answered = false;
+    this.busy = true;
+    const close = this.campaign.open(n, () => {
+      this.busy = false;
+      // fechada sem resposta (Voltar): o arauto volta a perguntar daqui a pouco
+      if (!answered) this.offerT = 30;
     });
+    const yes = el('button', 'tbtn', CC_TEXT.yieldBtn);
+    yes.onclick = () => {
+      answered = true;
+      close();
+      this.surrender();
+    };
+    const no = el('button', 'tbtn primary', CC_TEXT.refuseBtn);
+    no.onclick = () => {
+      answered = true;
+      close();
+      this.refuse();
+    };
+    n.querySelector('.cbtns')!.append(yes, no);
   }
-  /** coleira do cerco: atacantes não entram na capital (os moradores ficam fora da luta) */
-  private leash() {
-    const G = this.gate(), r = this.refuge;
-    if (!r) return;
-    for (const s of this.alive('siege')) {
-      const d = (s.pos.x - G.x) * G.ox + (s.pos.z - G.z) * G.oz;
-      if (d > -6) continue;
-      s.target = null;
-      s.march = new THREE.Vector3(r.x, 0, r.z);
-      s.moveTo(r.x, r.z, undefined, { clip: `${s.prefix}Run`, speed: s.runSpeed });
-    }
+  /** rendição aceita: derrota do capítulo → volta ao salvamento de antes da invasão */
+  private surrender() {
+    const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.fleet}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>Derrota</h2>${CC_TEXT.yielded.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
+    this.modal(n, () => {
+      if (this.g.saves.restoreSnapshot('cc_pre')) return;
+      // sem a cópia de antes da invasão (salvamento antigo): o arauto espera outra resposta
+      this.g.kc.toasts.say('Não há salvamento de antes da invasão — a guerra continua', 'close', true);
+      this.offerT = 60;
+    }, 'Voltar ao salvamento');
   }
-  private attack(list: Soldier[]) {
-    const r = this.refuge!;
-    for (const s of list) {
-      s.hold = null;
-      s.march = new THREE.Vector3(r.x, 0, r.z);
-      s.moveTo(r.x, r.z, undefined, { clip: `${s.prefix}Walk`, speed: s.walkSpeed });
-    }
-  }
-  private siegeBroken() {
-    if (this.stage !== 'siege') return;
-    this.stage = 'counter';
+  private refuse() {
+    this.stage = 'migrate';
+    this.migT = CAPTIVE.migrateDelay;
+    this.boarding = false;
     this.g.sfx.chime();
-    this.showStageCard('counter', [CC_TEXT.siegeBroken, CC_TEXT.counterGo], () => this.marchBack());
+    this.showStageCard('migrate', [CC_TEXT.refused]);
+    this.campaign.refreshTracker();
     this.g.saves.save();
   }
-  /** contra-ataque: o exército (com os leais) chega aos arredores da aldeia ocupada */
-  private marchBack() {
-    const g = this.g, hp = this.hallPos();
-    const G = this.gate();
-    // todo o exército em terra (refugiados, leais e quem se afastou perseguindo o inimigo)
-    void G;
-    const army = g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && !u.transfer && !(u as unknown as { quest?: boolean }).quest) as Soldier[];
-    // concentração a oeste da aldeia (fora do alcance da guarnição)
-    const sx = hp.x - 70, sz = hp.z + 20;
-    army.forEach((u, i) => {
-      const q = g.nav.nearestFree(sx + (i % 6) * 1.8, sz + Math.floor(i / 6) * 1.8, 14);
-      if (!q) return;
-      u.stop?.();
-      u.hold = null;
-      u.place(q.x, q.y, Math.PI / 2);
+
+  // ------------------------------------------------------------------ migração pelos navios
+  private tickMigrate(dt: number) {
+    this.migT -= dt;
+    if (!this.boarding) {
+      if (this.migT <= 0) this.startMigration();
+      return;
+    }
+    // embarque pelo píer (um por vez na rampa); acabou a fila ou o tempo → a frota parte
+    const m = this.alive('migrant');
+    if (!m.length || (this.migT <= 0 && !m.some((s) => s.transfer))) this.sailNorth();
+  }
+  /** parte da guarnição (os mais perto do cais) embarca na capitânia pelo píer do Porto */
+  private startMigration() {
+    const f = this.flag;
+    this.boarding = true;
+    this.migT = CAPTIVE.boardTimeout;
+    if (!f?.ship.alive || f.dock !== 'docked' || !f.ramp) return this.sailNorth();
+    const q = this.quay();
+    const gar = this.alive('garrison').filter((s) => !s.carrier && !s.transfer);
+    gar.sort((a, b) => a.pos.distanceTo(q) - b.pos.distanceTo(q));
+    const free = this.troopSlots(f.ship);
+    const go = gar.slice(0, Math.max(0, Math.min(gar.length - CAPTIVE.garrisonKeep, free.length)));
+    go.forEach((s, i) => {
+      this.inv.set(s, 'migrant');
+      (s as unknown as Flags).settled = false;
+      this.queue.push({ u: s, dir: 'in', slot: free[i], horse: false });
+      this.toFoot(s, q, i);
     });
-    // destacamento de leais de Branor (uma única vez; no salvamento já são soldados do reino)
+    this.g.kc.toasts.say(CC_TEXT.migrate, 'ship', true);
+    this.g.saves.save();
+  }
+  /** a frota cruza o lago: capitânia com a força embarcada + navios de desembarque com quem ficou a bordo */
+  private sailNorth() {
+    this.boarding = false;
+    // quem não chegou à rampa fica na guarnição
+    for (const s of this.alive('migrant')) {
+      if (s.carrier || s.transfer) continue;
+      const k = this.queue.findIndex((q) => q.u === s);
+      if (k >= 0) this.queue.splice(k, 1);
+      this.occupy(s);
+    }
+    let n = 0;
+    const f = this.flag;
+    if (f?.ship.alive && f.ship.aboard.some((a) => this.inv.get(a.unit as Soldier) === 'assault')) {
+      f.ramp?.close();
+      f.ramp = null;
+      f.dock = null;
+      f.north = true;
+      f.anchored = false;
+      this.startLanding(f, n++, true);
+    }
+    let need = CAPTIVE.areiaForce - this.alive('assault').length;
+    for (const o of this.fleet) {
+      if (o.role === 'flagship' || !o.ship.alive || o.op) continue;
+      if (need > 0 && !o.ship.aboard.length) {
+        const kinds = CAPTIVE.landingTroops.slice(0, Math.min(need, o.ship.model.slots.length));
+        this.board(o.ship, kinds, o.role === 'escort' ? 'cc_marinheira' : 'cc_infantaria', 'assault');
+        need -= kinds.length;
+      }
+      for (const a of o.ship.aboard) if (this.inv.has(a.unit as Soldier)) this.inv.set(a.unit as Soldier, 'assault');
+      if (!o.ship.aboard.length) continue;
+      o.anchored = false;
+      o.north = true;
+      this.startLanding(o, n++, true);
+    }
+    this.stage = 'areia';
+    this.areiaT = 0;
+    this.spawnAreiaDefenders();
+    this.g.sfx.chime();
+    this.showStageCard('areia', CC_TEXT.areiaGo);
+    this.campaign.refreshTracker();
+    this.g.saves.save();
+  }
+  /** praias do norte (dos dois lados da praia de desembarque da Chapada) */
+  private northTarget(i: number) {
+    const L = CAPTIVE.northLanding;
+    const offs: [number, number][] = [[0, 0], [32, -8], [-32, -8], [56, -16], [-56, -16], [80, -20]];
+    const [dx, dz] = offs[i % offs.length];
+    return new THREE.Vector3(L.x + dx, 0, L.z + dz);
+  }
+  /** leais de Branor diante do Portão do Sol (moradores da Aldeia da Areia, uma única vez) */
+  private spawnAreiaDefenders() {
+    if (this.alliesSent) return;
+    this.alliesSent = true;
+    const G = this.gate();
+    CAPTIVE.allies.forEach((k, i) => {
+      const lat = (i - CAPTIVE.allies.length / 2) * 2.2;
+      const x = G.x + G.ox * 8 + G.oz * lat, z = G.z + G.oz * 8 - G.ox * lat;
+      const s = this.spawnAlly(k, x, z, i);
+      if (s) s.hold = s.pos.clone();
+    });
+  }
+  private spawnAlly(k: SoldierKind, x: number, z: number, i: number) {
+    const g = this.g;
+    const q = g.nav.nearestFree(x, z, 12);
+    if (!q) return null;
+    const v: CharacterVariant | undefined = k === 'archer' ? undefined : i % 2 ? 'leal_b' : 'leal_a';
+    const has = (g.characters as unknown as { has?(v: CharacterVariant): boolean }).has?.(v!);
+    const s = g.units.spawnSoldier(k, q.x, q.y, k === 'archer' ? 'Arqueiro vardano' : 'Leal vardano', 'kingdom', has ? v : undefined);
+    s.combat = g.combat;
+    return s;
+  }
+
+  // ------------------------------------------------------------------ ataque à Aldeia da Areia
+  private tickAreia(dt: number, gp: THREE.Vector3) {
+    // conta só quem está em terra ou num navio que ainda desembarca (o que encalhou a bordo não trava a etapa)
+    const as = this.alive('assault').filter((s) => !s.carrier || this.fleet.some((f) => f.op && f.ship.aboard.some((a) => a.unit === s)));
+    this.hunt(as.filter((s) => !s.carrier && !s.transfer), gp, 160);
+    const near = as.filter((s) => !s.carrier && Math.hypot(s.pos.x - gp.x, s.pos.z - gp.z) < 40).length;
+    if (near >= 2 && this.kingdomNear(gp.x, gp.z, 90) === 0) this.areiaT += dt;
+    else this.areiaT = Math.max(0, this.areiaT - dt * 2);
+    if (this.areiaT >= CAPTIVE.areiaFallT) return this.areiaFall();
+    if (!as.length) this.areiaHeld();
+  }
+  /** a Aldeia da Areia caiu: os atacantes a ocupam; Branor e os sobreviventes sobem a pé ao refúgio da serra */
+  private areiaFall() {
+    this.stage = 'serra';
+    this.areiaLost = true;
+    for (const s of this.alive('assault')) if (!s.carrier) this.occupy(s, 'areia');
+    const c = this.campaign.refuge.center, G = this.gate();
+    const list = this.kingdomSoldiers().filter((u) => Math.hypot(u.pos.x - G.x, u.pos.z - G.z) < 320);
+    list.forEach((u, i) => {
+      const a = i * 2.39, r = 4 + (i % 4) * 2;
+      this.orderTo(u, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, true);
+    });
+    this.serraT = CAPTIVE.serraTime;
+    this.g.sfx.chime();
+    this.showStageCard('serra', CC_TEXT.areiaFell);
+    this.campaign.refreshTracker();
+    this.g.saves.save();
+  }
+  /** os leais da serra chegam ao refúgio (vindos da trilha a oeste) e o contra-ataque começa */
+  private serraReady() {
+    this.stage = 'counter';
     if (!this.counterSent) {
       this.counterSent = true;
+      const c = this.campaign.refuge.center;
       CAPTIVE.counterAllies.forEach((k, i) => {
-        const q = g.nav.nearestFree(sx - 4 - (i % 4) * 1.8, sz + 6 + Math.floor(i / 4) * 1.8, 14);
-        if (!q) return;
-        const v: CharacterVariant | undefined = k === 'archer' ? undefined : i % 2 ? 'leal_b' : 'leal_a';
-        const s = g.units.spawnSoldier(k, q.x, q.y, k === 'archer' ? 'Arqueiro vardano' : 'Leal vardano', 'kingdom', (g.characters as unknown as { has?(v: CharacterVariant): boolean }).has?.(v!) ? v : undefined);
-        s.combat = g.combat;
+        const s = this.spawnAlly(k, c.x - 34 + (i % 4) * 1.8, c.z + Math.floor(i / 4) * 1.8, i);
+        if (s) this.orderTo(s, c.x - 6 + (i % 4) * 1.8, c.z + 4 + Math.floor(i / 4) * 1.8);
       });
-      g.kc.toasts.say('Branor envia seus leais para retomar a aldeia', 'attack', true);
     }
-    g.rts.target.set(sx, g.world.heightAt(sx, sz), sz);
+    this.g.sfx.chime();
+    this.showStageCard('counter', [CC_TEXT.serraReady]);
     this.campaign.refreshTracker();
-    g.saves.save();
+    this.g.saves.save();
   }
-  /** a guarnição ocupa a aldeia: quem se afasta (perseguindo trabalhadores) volta a um posto junto ao Salão */
-  private garrisonLeash() {
-    const hp = this.hallPos(), g = this.g;
+  /** a Aldeia da Areia resistiu: Branor manda os leais à praia norte (o jogador os leva de barco) */
+  private areiaHeld() {
+    this.stage = 'counter';
+    if (!this.counterSent) {
+      this.counterSent = true;
+      const G = this.gate(), L = CAPTIVE.northLanding;
+      CAPTIVE.counterAllies.forEach((k, i) => {
+        const s = this.spawnAlly(k, G.x + G.ox * 4 + (i % 4) * 1.8, G.z + G.oz * 4 + Math.floor(i / 4) * 1.8, i);
+        if (s) this.orderTo(s, L.x + (i % 4) * 1.8, L.z - 18 - Math.floor(i / 4) * 1.8);
+      });
+    }
+    this.g.sfx.chime();
+    this.showStageCard('counter', CC_TEXT.areiaHeld);
+    this.campaign.refreshTracker();
+    this.g.saves.save();
+  }
+
+  // ------------------------------------------------------------------ guarnições
+  /** quem se afasta do posto (perseguindo alguém) volta para perto do centro ocupado */
+  private holdArea(role: InvRole, c: THREE.Vector3, r: number, dz: number) {
+    const g = this.g;
     let i = 0;
-    for (const s of this.alive('garrison')) {
+    for (const s of this.alive(role)) {
       i++;
-      const d = Math.hypot(s.pos.x - hp.x, s.pos.z - hp.z);
+      if (s.carrier || s.transfer) continue;
+      const d = Math.hypot(s.pos.x - c.x, s.pos.z - c.z);
       const tp = s.target ? s.target.aimPoint(_w) : null;
-      const busy = !!tp && Math.hypot(tp.x - hp.x, tp.z - hp.z) < 60;
-      if (d < 50 || busy || (s.hold && Math.hypot(s.hold.x - hp.x, s.hold.z - hp.z) < 30 && s.moving)) continue;
-      const a = i * 2.39, r = 9 + (i % 3) * 5;
-      const q = g.nav.nearestFree(hp.x + Math.cos(a) * r, hp.z + 8 + Math.sin(a) * r, 12) ?? new THREE.Vector2(hp.x, hp.z + 10);
+      const busy = !!tp && Math.hypot(tp.x - c.x, tp.z - c.z) < r + 10;
+      if (d < r || busy || (s.hold && Math.hypot(s.hold.x - c.x, s.hold.z - c.z) < 30 && s.moving)) continue;
+      const a = i * 2.39, rr = 9 + (i % 3) * 5;
+      const q = g.nav.nearestFree(c.x + Math.cos(a) * rr, c.z + dz + Math.sin(a) * rr, 12) ?? new THREE.Vector2(c.x, c.z + dz);
       s.target = null;
       s.march = null;
       s.hold = new THREE.Vector3(q.x, 0, q.y);
       s.moveTo(q.x, q.y, undefined, { clip: `${s.prefix}Walk`, speed: s.walkSpeed });
     }
   }
-  private checkCounter() {
-    // a guarnição sai ao encontro das tropas do reino que entram na aldeia (não espera parada nos postos)
-    const king = this.g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && !u.transfer);
-    for (const s of this.alive('garrison')) {
+  /** a guarnição sai ao encontro das tropas do reino que entram na área; os últimos se rendem */
+  private defend(role: InvRole, c: THREE.Vector3) {
+    const list = this.alive(role).filter((s) => !s.carrier && !s.transfer);
+    if (!list.length) return;
+    const king = this.kingdomSoldiers();
+    for (const s of list) {
       if (s.target) continue;
       let best: Unit | null = null, bd = 55;
       for (const u of king) {
         const d = Math.hypot(u.pos.x - s.pos.x, u.pos.z - s.pos.z);
-        if (d < bd) (bd = d), (best = u);
+        if (d < bd && Math.hypot(u.pos.x - c.x, u.pos.z - c.z) < 90) (bd = d), (best = u);
       }
       if (!best || (s.march && s.march.distanceTo(best.pos) < 5)) continue;
       s.hold = null;
       s.march = best.pos.clone();
       s.moveTo(best.pos.x, best.pos.z, undefined, { clip: `${s.prefix}Run`, speed: s.runSpeed });
     }
-    // os últimos da guarnição largam as armas e se rendem (descem à praia como prisioneiros e embarcam de volta)
-    const rest = this.alive('garrison');
-    if (rest.length && rest.length <= 2 && !this.ashore(this.alive('land')).length && king.some((u) => Math.hypot(u.pos.x - this.hallPos().x, u.pos.z - this.hallPos().z) < 60)) {
-      const foot = this.quay();
-      for (const s of rest) {
-        this.inv.delete(s);
-        s.faction = 'wind';
-        s.target = null;
-        s.hold = null;
-        s.march = null;
-        (s as unknown as { ai: boolean }).ai = false;
-        const gone = () => {
-          if (!s.dead) this.g.units.remove(s);
-        };
-        if (!s.moveTo(foot.x, foot.z, gone, { clip: `${s.prefix}Walk`, speed: s.walkSpeed })) gone();
-      }
-      this.g.kc.toasts.say('Os últimos homens do falcão na aldeia se rendem', 'crown', true);
+    // os últimos (≤ 2) largam as armas quando o reino domina o lugar e vão embora a pé
+    if (list.length > 2 || this.kingdomNear(c.x, c.z, 60) < 3) return;
+    const G = this.gate();
+    const out = role === 'areia' ? new THREE.Vector3(G.x + G.ox * 120, 0, G.z + G.oz * 120) : this.quay();
+    for (const s of list) {
+      this.inv.delete(s);
+      s.faction = 'wind';
+      s.target = null;
+      s.hold = null;
+      s.march = null;
+      (s as unknown as { ai: boolean }).ai = false;
+      const gone = () => {
+        if (!s.dead) this.g.units.remove(s);
+      };
+      if (!s.moveTo(out.x, out.z, gone, { clip: `${s.prefix}Walk`, speed: s.walkSpeed })) gone();
     }
-    if (!this.alive('garrison').length && !this.ashore(this.alive('land')).length) {
-      this.stage = 'prisoners';
-      this.withdrawCamp();
-      this.capture();
-      this.g.sfx.chime();
-      this.showStageCard('prisoners', [CC_TEXT.retaken], () => this.focusTent());
-      this.g.saves.save();
-    }
-    this.campaign.refreshTracker();
+    this.g.kc.toasts.say(role === 'areia' ? 'Os últimos do falcão na Aldeia da Areia se rendem' : 'Os últimos homens do falcão na aldeia se rendem', 'crown', true);
+  }
+  /** nenhum invasor em terra: a capitânia é tomada e os prisioneiros vão para a tenda */
+  private retaken() {
+    this.villageLost = false;
+    this.areiaLost = false;
+    this.divert();
+    this.capture();
+    this.g.sfx.chime();
+    this.showStageCard('prisoners', [CC_TEXT.retaken], () => this.focusTent());
+    this.g.saves.save();
   }
 
   // ======================================================================== captura e prisioneiros
@@ -1190,7 +1215,16 @@ export class CaptiveCrown {
     const g = this.g;
     for (const s of this.alive()) if (s.carrier) s.die();
     const f = this.flag;
-    if (f) this.flip(f.ship);
+    if (f) {
+      this.flip(f.ship);
+      // longe do píer (levando tropas ao norte, ou à deriva): volta e atraca com as cores do reino
+      if (f.ship.alive && f.dock !== 'docked') {
+        f.op?.dispose();
+        f.op = null;
+        f.north = false;
+        this.sail(f);
+      }
+    }
     for (const o of this.fleet) {
       if (o.role === 'flagship' || !o.ship.alive) continue;
       o.op?.dispose();
@@ -1307,7 +1341,7 @@ export class CaptiveCrown {
       }
     }
     if (this.cell && p && Math.hypot(p.x - this.cell.x, p.z - this.cell.z) < 3) {
-      this.g.kc.toasts.say(this.cell.ravian ? 'Ravian está preso na cela, sob a guarda do reino' : 'Ravian está sob a guarda de Branor, no Jalapão', 'crown');
+      this.g.kc.toasts.say(this.cell.ravian ? 'Ravian está preso na cela, sob a guarda do reino' : this.areiaLost || this.stage === 'serra' ? 'Ravian está com Branor, no refúgio da serra' : 'Ravian está sob a guarda de Branor, na Aldeia da Areia', 'crown');
       return true;
     }
     return false;
@@ -1478,7 +1512,8 @@ export class CaptiveCrown {
         if (q.tries > 3 || !this.toFoot(q.u, foot.clone(), this.queue.indexOf(q))) {
           // sem caminho até o cais: sai da fila (o posto fica livre)
           this.queue.splice(this.queue.indexOf(q), 1);
-          this.g.kc.toasts.say(`${q.u.name || 'Um soldado'} não encontrou caminho até o cais`, 'embark');
+          if (this.inv.has(q.u as Soldier)) this.occupy(q.u as Soldier);
+          else this.g.kc.toasts.say(`${q.u.name || 'Um soldado'} não encontrou caminho até o cais`, 'embark');
         }
       }
     }
@@ -1493,6 +1528,8 @@ export class CaptiveCrown {
       this.onPier(q.u, () => ramp.end(new THREE.Vector3()), () =>
         ramp.up(q.u, local, () => {
           q.u.carrier = { obj: s.root, local, yaw: q.horse ? 0 : s.model.slots[q.slot].yaw };
+          // invasor embarcando para o norte vira força de ataque
+          if (this.inv.get(q.u as Soldier) === 'migrant') this.inv.set(q.u as Soldier, 'assault');
           if (q.horse) this.aboardHorse.set(q.slot, q.u);
           else s.aboard.push({ unit: q.u, slot: q.slot });
           this.g.kc.panel.refresh();
@@ -1582,8 +1619,16 @@ export class CaptiveCrown {
       steps.push({ text: `Invasores em terra: ${this.ashore(all).length}`, done: false });
       if (this.lossT > 0) steps.push({ text: `Aldeia sem defensores! (${Math.ceil(CAPTIVE.lossT - this.lossT)} s)`, done: false });
     }
-    if (this.stage === 'siege') steps.push({ text: this.wave === 0 ? `Ataque por terra em ${fmt(this.siegeT)}` : `Onda ${this.wave}/${CAPTIVE.siegeWaves.length} · inimigos ${this.alive('siege').length}`, done: false });
-    if (this.stage === 'counter') steps.push({ text: `Guarnição na aldeia: ${this.alive('garrison').length}`, done: false });
+    if (this.stage === 'occupied' && this.offerT < 1e8) steps.push({ text: `Mensagem do falcão em ${fmt(this.offerT)}`, done: false });
+    if (this.stage === 'migrate') steps.push({ text: this.boarding ? `Embarcando na capitânia: ${this.alive('migrant').length}` : `Embarque do falcão em ${fmt(this.migT)}`, done: false });
+    if (this.stage === 'areia') {
+      steps.push({ text: `Força do falcão: ${this.alive('assault').length}`, done: false });
+      if (this.areiaT > 0) steps.push({ text: `Portão do Sol sem defensores! (${Math.ceil(CAPTIVE.areiaFallT - this.areiaT)} s)`, done: false });
+    }
+    if (this.stage === 'serra') steps.push({ text: `Leais da serra em ${fmt(this.serraT)}`, done: false });
+    if (this.villageLost) steps.push({ text: `Guarnição na aldeia: ${this.alive('garrison').length + this.alive('migrant').length}`, done: false });
+    if (this.areiaLost) steps.push({ text: `Guarnição na Aldeia da Areia: ${this.alive('areia').length}`, done: false });
+    if (this.villageLost && this.tribute > 0) steps.push({ text: `Entregas tomadas pelo falcão: ${Math.round(this.tribute)}`, done: false });
     if (this.stage === 'prisoners') steps.push({ text: 'Toque na tenda do almirante', done: false });
     if (this.stage === 'crossing') {
       const f = this.flag;
@@ -1602,9 +1647,9 @@ export class CaptiveCrown {
     if (this.stage === 'idle' && !this.custody) return undefined;
     const r1 = (v: number) => Math.round(v * 10) / 10;
     const fleet = this.fleet.filter((f) => f.ship.state === 'ok').map((f) => ({
-      role: f.role, cls: f.ship.spec.cls, x: r1(f.ship.x), z: r1(f.ship.z), h: Math.round(f.ship.heading * 1000) / 1000, hp: Math.round(f.ship.hp), dock: f.dock, anchored: f.anchored || (!!f.op && f.op.phase === 'concluído'),
+      role: f.role, cls: f.ship.spec.cls, x: r1(f.ship.x), z: r1(f.ship.z), h: Math.round(f.ship.heading * 1000) / 1000, hp: Math.round(f.ship.hp), dock: f.dock, anchored: f.anchored || (!!f.op && f.op.phase === 'concluído'), north: !!f.north,
       // tropas do falcão a bordo (tipo, variante, vida) — as do reino vão por nome e posto
-      inv: f.ship.aboard.filter((a) => (a.unit as Unit).faction === 'invaders').map((a) => ({ k: (a.unit as Soldier).kind, v: (a.unit as Unit).avatar.variant, hp: Math.round((a.unit as Unit).hp), slot: a.slot })),
+      inv: f.ship.aboard.filter((a) => (a.unit as Unit).faction === 'invaders').map((a) => ({ k: (a.unit as Soldier).kind, v: (a.unit as Unit).avatar.variant, hp: Math.round((a.unit as Unit).hp), slot: a.slot, role: this.inv.get(a.unit as Soldier) })),
       own: f.ship.aboard.filter((a) => (a.unit as Unit).faction === 'kingdom').map((a) => ({ n: (a.unit as Unit).name, x: r1((a.unit as Unit).pos.x), z: r1((a.unit as Unit).pos.z), slot: a.slot })),
     }));
     // em terra (ou no meio da rampa: voltam ao pé da rampa)
@@ -1612,8 +1657,9 @@ export class CaptiveCrown {
     const horses = [...this.aboardHorse].map(([slot, u]) => ({ n: u.name, x: r1(u.pos.x), z: r1(u.pos.z), slot }));
     return {
       stage: this.stage, custody: this.custody, scroll: this.scroll, wait: this.wait, left: Math.round(this.left * 10) / 10, route: this.route, routeKnown: this.routeKnown, dealt: this.dealt,
-      captured: this.captured, departed: this.departed, next: this.nextChapter, provisions: this.provisions, warned: this.warned, siegeT: this.siegeT, wave: this.wave, waveT: this.waveT, since: this.sinceLaunch, counterSent: this.counterSent,
-      cell: this.cellSpot, tent: this.tent ? { x: this.tent.x, z: this.tent.z, yaw: this.tent.yaw } : null, refuge: !!this.refuge, camp: this.camp ? { x: this.camp.x, z: this.camp.z, yaw: this.camp.yaw } : null,
+      captured: this.captured, departed: this.departed, next: this.nextChapter, provisions: this.provisions, warned: this.warned, since: this.sinceLaunch, counterSent: this.counterSent,
+      villageLost: this.villageLost, areiaLost: this.areiaLost, tribute: Math.round(this.tribute), offerT: this.offerT >= 1e8 ? 30 : Math.round(this.offerT), migT: Math.round(this.migT), boarding: this.boarding, areiaT: this.areiaT, serraT: Math.round(this.serraT), alliesSent: this.alliesSent,
+      cell: this.cellSpot, tent: this.tent ? { x: this.tent.x, z: this.tent.z, yaw: this.tent.yaw } : null,
       fleet, inv, horses, voyage: this.voyage,
     };
   }
@@ -1632,19 +1678,24 @@ export class CaptiveCrown {
   private async loadInner(d: NonNullable<ReturnType<CaptiveCrown['serialize']>>) {
     Object.assign(this, {
       stage: d.stage, custody: d.custody, scroll: d.scroll, wait: d.wait, left: d.left, route: d.route, routeKnown: d.routeKnown, dealt: d.dealt, captured: d.captured, departed: d.departed,
-      nextChapter: d.next, provisions: d.provisions, warned: d.warned ?? [], siegeT: d.siegeT, wave: d.wave, waveT: d.waveT, sinceLaunch: d.since ?? 0, voyage: d.voyage ?? [], counterSent: d.counterSent ?? false,
+      nextChapter: d.next, provisions: d.provisions, warned: d.warned ?? [], sinceLaunch: d.since ?? 0, voyage: d.voyage ?? [], counterSent: d.counterSent ?? false,
+      villageLost: d.villageLost ?? false, areiaLost: d.areiaLost ?? false, tribute: d.tribute ?? 0, offerT: d.offerT ?? CAPTIVE.offerDelay, migT: d.migT ?? 0, boarding: false, areiaT: d.areiaT ?? 0, serraT: d.serraT ?? 0, alliesSent: d.alliesSent ?? false,
     });
+    // salvamentos da versão anterior (recuo automático ao Jalapão): continuam com a aldeia ocupada
+    const old = d.stage as string;
+    if (old === 'retreat' || old === 'siege') {
+      this.stage = 'occupied';
+      this.villageLost = true;
+      this.offerT = CAPTIVE.offerDelay;
+    }
+    // embarque interrompido: recomeça (quem estava a caminho da rampa volta à guarnição)
+    if (this.stage === 'migrate' && d.boarding) this.migT = 3;
+    this.divert();
     this.takenBerths = [];
     this.cellSpot = d.cell;
     if (!(await this.ensure())) return;
     const g = this.g;
     if (this.custody) this.setupCustody();
-    if (d.refuge) this.buildRefuge();
-    if (d.camp) {
-      this.camp = this.place('tenda', d.camp.x, d.camp.z, d.camp.yaw);
-      const bp = this.at(this.camp, 'estampante');
-      this.place('estandarte', bp.x, bp.z, d.camp.yaw, undefined, false);
-    }
     if (d.tent) {
       this.cellSpot = d.cell;
       const keep = this.freeSpot;
@@ -1652,11 +1703,11 @@ export class CaptiveCrown {
       this.pitchTent();
       this.freeSpot = keep;
     }
-    if (this.stage === 'repel' || this.stage === 'retreat' || this.stage === 'siege' || this.stage === 'counter' || this.stage === 'prisoners' || this.stage === 'crossing') g.kc.trader.hold = true;
+    if (this.stage !== 'idle' && this.stage !== 'prepare' && this.stage !== 'done') g.kc.trader.hold = true;
     for (const fs of d.fleet) {
       const s = g.naval.spawn(fs.cls as CcShipClass, this.captured && fs.role === 'flagship' ? 'kingdom' : 'invaders', fs.x, fs.z, fs.h, fs.role === 'flagship' ? 'Capitânia do Falcão' : fs.role === 'landing' ? 'Desembarque' : 'Escolta do Falcão');
       s.hp = fs.hp;
-      const f: FleetShip = { ship: s, role: fs.role as Role, op: null, dock: null, slideT: 0, from: null, ramp: null, anchored: fs.anchored };
+      const f: FleetShip = { ship: s, role: fs.role as Role, op: null, dock: null, slideT: 0, from: null, ramp: null, anchored: fs.anchored, north: false };
       this.fleet.push(f);
       if (fs.role === 'flagship') {
         s.minHp = s.spec.hp * CAPTIVE.flagshipMinHp;
@@ -1667,13 +1718,22 @@ export class CaptiveCrown {
       for (const e of fs.inv) {
         const sl = s.model.slots[e.slot];
         if (!sl) continue;
-        const so = this.spawnInv(e.k as SoldierKind, s.x, s.z, e.v as CharacterVariant, fs.role === 'flagship' ? 'crew' : 'land');
+        const role = (e as { role?: InvRole }).role === 'assault' ? 'assault' : fs.role === 'flagship' ? 'crew' : 'land';
+        const so = this.spawnInv(e.k as SoldierKind, s.x, s.z, e.v as CharacterVariant, role);
         so.hp = e.hp;
         so.carrier = { obj: s.root, local: sl.pos.clone(), yaw: sl.yaw };
         s.aboard.push({ unit: so, slot: e.slot });
       }
+      const north = (fs as { north?: boolean }).north && fs.inv.some((e) => (e as { role?: InvRole }).role === 'assault');
+      if (north) {
+        // a caminho da praia norte: refaz o desembarque de lá
+        f.north = true;
+        this.startLanding(f, this.fleet.length - 1, true);
+      }
       if (fs.role === 'flagship') {
-        if (fs.dock === 'docked' || fs.dock === 'slide') this.docked(f, true);
+        if (north) void 0;
+        else if (fs.dock === 'docked' || fs.dock === 'slide') this.docked(f, true);
+        else if ((fs as { north?: boolean }).north) this.sail(f);
         else if (fs.dock === 'approach') this.sail(f);
         for (const e of fs.own) {
           const u = this.findOwn(e);
@@ -1689,19 +1749,22 @@ export class CaptiveCrown {
           u.carrier = { obj: s.root, local: p.clone(), yaw: 0 };
           this.aboardHorse.set(e.slot, u);
         }
-      } else if (!fs.anchored && fs.inv.length && this.stage === 'repel') {
+      } else if (!north && !fs.anchored && fs.inv.length && this.stage === 'repel') {
         // desembarque interrompido pelo salvamento: recomeça da aproximação
         this.startLanding(f, fs.role === 'escort' ? 2 : this.fleet.filter((o) => o.role === 'landing').length - 1);
       }
     }
     for (const e of d.inv) {
       const q = g.nav.nearestFree(e.x, e.z, 8) ?? new THREE.Vector2(e.x, e.z);
-      const s = this.spawnInv(e.k as SoldierKind, q.x, q.y, e.v as CharacterVariant, e.role as InvRole);
+      // papéis da versão anterior (cerco do Jalapão) não voltam: a força do cerco se dispersou
+      const r0 = e.role as string;
+      if (r0 === 'siege' || r0 === 'camp' || r0 === 'reserve') continue;
+      const role: InvRole = r0 === 'migrant' ? 'garrison' : (r0 as InvRole);
+      const s = this.spawnInv(e.k as SoldierKind, q.x, q.y, e.v as CharacterVariant, role);
       s.hp = e.hp;
-      if (e.role === 'garrison') this.occupy(s);
+      if (role === 'garrison' || role === 'areia') this.occupy(s, role);
       else if (e.hold) s.hold = s.pos.clone();
-      else if (e.role === 'land' || e.role === 'crew') this.landed(s);
-      else if (e.role === 'siege' && this.wave > 0) this.attack([s]);
+      else this.landed(s);
     }
     if (this.captured) this.showCrates();
     this.campaign.refreshTracker();

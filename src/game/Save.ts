@@ -146,11 +146,43 @@ export class SaveSystem {
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
+      if (this.snapTag) localStorage.setItem(KEY + '.' + this.snapTag, JSON.stringify(data));
       kc.toasts.say('Jogo salvo', 'save');
     } catch (e) {
       kc.toasts.say('Não foi possível salvar', 'close');
       console.error(e);
     }
+  }
+
+  private snapTag: string | null = null;
+  /** salva e guarda uma cópia à parte (ex.: antes da invasão da Coroa Cativa) */
+  snapshot(tag: string) {
+    this.snapTag = tag;
+    try {
+      this.save();
+    } finally {
+      this.snapTag = null;
+    }
+  }
+  hasSnapshot(tag: string) {
+    try {
+      return !!localStorage.getItem(KEY + '.' + tag);
+    } catch {
+      return false;
+    }
+  }
+  /** volta à cópia guardada: ela vira o salvamento atual e o jogo recarrega */
+  restoreSnapshot(tag: string) {
+    try {
+      const v = localStorage.getItem(KEY + '.' + tag);
+      if (!v) return false;
+      localStorage.setItem(KEY, v);
+      localStorage.removeItem(KEY + '.' + tag);
+    } catch {
+      return false;
+    }
+    this.load();
+    return true;
   }
 
   load() {

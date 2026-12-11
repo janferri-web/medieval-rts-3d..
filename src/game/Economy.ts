@@ -36,6 +36,8 @@ export const emptyStock = (): Record<ResourceType, number> => ({ wood: 0, iron: 
  */
 export class Economy {
   readonly stock = emptyStock();
+  /** desvio das entregas (aldeia ocupada); null = normal */
+  divert: ((r: ResourceType, amount: number) => void) | null = null;
   readonly exportQueue = emptyStock();
   readonly portStock = emptyStock();
   readonly shipCargo = emptyStock();
@@ -57,6 +59,8 @@ export class Economy {
   /** Entrega física no armazém: tudo entra no estoque; a parcela de exportação fica reservada nele. */
   deposit(r: ResourceType, amount: number) {
     if (amount <= 0) return;
+    // aldeia ocupada (Coroa Cativa): o que se entrega vai para o ocupante, não para o estoque
+    if (this.divert) return this.divert(r, amount);
     this.stock[r] += amount;
     this.exportQueue[r] += amount * this.exportShare[r];
     this.changed();
