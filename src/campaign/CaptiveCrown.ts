@@ -824,6 +824,12 @@ export class CaptiveCrown {
         st.t = 0;
         s.march = null;
       }
+      // travado num alvo distante (sem caminho até ele) por 12 s: larga e volta à marcha
+      if (s.target && st.t >= 12 && s.target.aimPoint(_w).distanceTo(s.pos) > 6) {
+        st.t = 0;
+        s.target = null;
+        s.march = null;
+      }
       // em luta: segue; marchando: segue a marcha
       if (s.target || (s.march && s.march.distanceTo(s.pos) > 6)) continue;
       let best: Unit | null = null, bd = 180;
