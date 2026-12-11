@@ -188,7 +188,8 @@ export class Campaign {
     const cc = this.captive.track();
     if (cc) return this.tracker.set(cc[0], cc[1]);
     const st = STAGES[this.stage];
-    if (this.stage === 0) this.tracker.set(`Fundação`, this.foundation());
+    // etapa 0: a lista da Fundação não aparece na tela (a pedido do usuário); fica só no diário
+    if (this.stage === 0) this.tracker.set('', null);
     else if (this.stage === 1) this.tracker.set(st.title, this.stage1());
     else if (this.stage === 2) this.tracker.set(st.title, this.stage2());
     else if (this.stage === 3) this.tracker.set(st.title, this.stage3());
@@ -465,7 +466,7 @@ export class Campaign {
       this.checkT = 1;
       if (this.stage === 0) {
         const steps = this.foundation();
-        this.tracker?.set('Fundação', steps);
+        this.tracker?.set('', null);
         if (!this.letter && this.letterT < 0 && steps.every((s) => s.done)) this.letterT = CAMPAIGN.letterDelay;
       } else if (!this.modal) {
         this.refreshTracker();
