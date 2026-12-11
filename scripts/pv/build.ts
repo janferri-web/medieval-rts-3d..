@@ -25,17 +25,19 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { createHash } from 'crypto';
-import { mkdirSync, writeFileSync, existsSync } from 'fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
-// `npx tsx scripts/pv/build.ts rp` converte o lote da campanha A Coroa da Serra (kit 'rp')
-const RP = process.argv[2] === 'rp';
-const SRC = join(ROOT, RP ? 'assets-src/coroa_da_serra' : 'assets-src/pais_do_vento');
-const OUT = join(ROOT, RP ? 'public/rp' : 'public/pv');
-type Kit = 'arch' | 'naval' | 'rp';
-const KIT_RES: Record<Kit, number> = { arch: 512, naval: 256, rp: 256 };
+// `npx tsx scripts/pv/build.ts rp` converte o lote da campanha A Coroa da Serra (kit 'rp');
+// `… cc` o da campanha A Coroa Cativa (kit 'cc': frota do falcão, cela, abrigo, paliçada, tenda…)
+const CC = process.argv[2] === 'cc';
+const RP = process.argv[2] === 'rp' || CC;
+const SRC = join(ROOT, CC ? 'assets-src/coroa_cativa' : RP ? 'assets-src/coroa_da_serra' : 'assets-src/pais_do_vento');
+const OUT = join(ROOT, CC ? 'public/cc' : RP ? 'public/rp' : 'public/pv');
+type Kit = 'arch' | 'naval' | 'rp' | 'cc';
+const KIT_RES: Record<Kit, number> = { arch: 512, naval: 256, rp: 256, cc: 512 };
 
 interface ModelDef {
   id: string;
@@ -98,8 +100,25 @@ const RP_MODELS: ModelDef[] = [
   { id: 'no_enxofre', file: S + 'rp_no_enxofre.glb', kit: 'rp', lods: [0.5, 0.2] },
 ];
 
+// A Coroa Cativa: navios do reino do falcão (rampas articuladas, três velas, leme, bandeira) e adereços
+const CCSHIP = ['SAIL_01_PIVOT', 'SAIL_02_PIVOT', 'SAIL_03_PIVOT', 'RUDDER_PIVOT', 'FLAG_PIVOT', 'GANGWAY_PORT_PIVOT', 'GANGWAY_STARBOARD_PIVOT'];
+const CC_MODELS: ModelDef[] = [
+  { id: 'nau_capitania', file: 'cc_nau_capitania.glb', kit: 'cc', parts: CCSHIP, lods: [0.4, 0.12] },
+  { id: 'navio_desembarque', file: 'cc_navio_desembarque.glb', kit: 'cc', parts: CCSHIP, lods: [0.4, 0.12] },
+  { id: 'navio_escolta', file: 'cc_navio_escolta.glb', kit: 'cc', parts: CCSHIP, lods: [0.4, 0.12] },
+  { id: 'cela', file: 'cc_cela_de_ravian.glb', kit: 'cc', parts: ['PORTA_PIVOT'], lods: [0.4, 0.12] },
+  { id: 'abrigo', file: 'cc_abrigo_refugio.glb', kit: 'cc', lods: [0.4, 0.12] },
+  { id: 'tenda', file: 'cc_tenda_comando.glb', kit: 'cc', lods: [0.4, 0.12] },
+  { id: 'palicada', file: 'cc_palicada_reta.glb', kit: 'cc', lods: [0.5, 0.2] },
+  { id: 'estandarte', file: 'cc_estandarte_falcao.glb', kit: 'cc', parts: ['PIVOT_BANDEIRA'], lods: [0.5, 0.2] },
+  { id: 'provisoes', file: 'cc_provisoes.glb', kit: 'cc', lods: [0.5, 0.2] },
+  { id: 'carta', file: 'cc_carta_de_bordo.glb', kit: 'cc', lods: [0.4, 0.15] },
+  { id: 'pergaminho', file: 'cc_pergaminho_ultimato.glb', kit: 'cc', lods: [0.4, 0.15] },
+  { id: 'escudo', file: 'cc_escudo_falcao.glb', kit: 'cc', lods: [0.4, 0.15] },
+];
+
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const layers: Record<Kit, { hash: string; name: string; img: Uint8Array }[]> = { arch: [], naval: [], rp: [] };
+const layers: Record<Kit, { hash: string; name: string; img: Uint8Array }[]> = { arch: [], naval: [], rp: [], cc: [] };
 function layerOf(kit: Kit, name: string, img: Uint8Array | null): number {
   if (!img) return 0; // camada 0 = branco (materiais só de cor)
   const hash = createHash('md5').update(img).digest('hex');
@@ -112,7 +131,7 @@ function layerOf(kit: Kit, name: string, img: Uint8Array | null): number {
   return k + 1;
 }
 
-const CLOTH = /tecido|bandeira|vela|estandarte|flag|sail/i;
+const CLOTH = /tecido|bandeira|vela|estandarte|flag|sail|pano/i;
 
 interface Acc {
   pos: number[];
@@ -162,7 +181,7 @@ async function collect(doc: Document, def: ModelDef, sceneName?: string) {
     const wm = worldMatrix(n);
     if (!n.getMesh()) {
       const nm = n.getName();
-      if (/^(socket|SOCKET|dobradica|OAR_|Acesso)/.test(nm) || (RP && /^(UNIT_|EMBARK_|DECK_ACCESS|NAV_|CARGO_|STEER_|LOOKOUT_|WORK_|PIVOT_|SAIL_|FLAG_|RUDDER_|GANGWAY_)/.test(nm))) {
+      if (/^(socket|SOCKET|dobradica|OAR_|Acesso)/.test(nm) || (RP && /^(UNIT_|EMBARK_|DECK_ACCESS|NAV_|CARGO_|STEER_|LOOKOUT_|WORK_|PIVOT_|SAIL_|FLAG_|RUDDER_|GANGWAY_|TROPA_|CAVALO_|PROVISOES_|SNAP_|PORTA_)/.test(nm))) {
         const t = [wm[12], wm[13], wm[14]];
         // rotação do nó (só giro em Y é usado pelos encaixes)
         const q = n.getWorldRotation() as unknown as number[];
@@ -286,7 +305,7 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   const kitOut: Record<string, unknown> = {};
   const report: string[] = [];
-  for (const def of RP ? RP_MODELS : MODELS) {
+  for (const def of CC ? CC_MODELS : RP ? RP_MODELS : MODELS) {
     const doc = await io.read(join(SRC, def.file));
     const { parts, sockets, oars } = await collect(doc, def, def.scene);
     const bin = new Bin();
@@ -347,16 +366,97 @@ async function main() {
     };
     report.push(`${def.id}: ${(bin.off / 1024).toFixed(0)} KB, encaixes ${sockets.length}`);
   }
+  // A Coroa Cativa: versões capturadas da vela e da bandeira da capitânia (camadas extras usadas só
+  // pela instância capturada). Arquivos entregues (`cc_vela_capitania_capturada.png`,
+  // `cc_bandeira_capitania_capturada.png`) têm prioridade; sem eles, uma versão provisória gerada
+  // aqui: o bordô do falcão vira o azul do reino e o emblema dourado esmaece para linho.
+  const alt: Record<string, number> = {};
+  if (CC) {
+    for (const [name, file] of [['vela_capitania', 'cc_vela_capitania_capturada.png'], ['banner', 'cc_bandeira_capitania_capturada.png']] as const) {
+      const k = layers.cc.findIndex((l) => l.name === name);
+      if (k < 0) throw new Error('camada não encontrada ' + name);
+      let img: Uint8Array;
+      if (existsSync(join(SRC, file))) img = new Uint8Array(readFileSync(join(SRC, file)));
+      else {
+        const { data, info } = await sharp(Buffer.from(layers.cc[k].img)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        const kb = [0x2f, 0x4f, 0x9a];
+        const sail = name === 'vela_capitania';
+        const isRed = (r: number, g: number, b: number) => r > g * 1.35 && r > b * 1.2 && (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, r) > 0.3;
+        const isGold = (r: number, g: number, b: number) => r > b * 1.4 && g > b * 1.15 && (r - b) / Math.max(1, r) > 0.35 && 0.3 * r + 0.59 * g + 0.11 * b > 90;
+        // cor média do pano liso (vela: linho; bandeira: campo bordô já convertido)
+        let ar = 0, ag = 0, ab = 0, an = 0;
+        for (let i = 0; i < data.length; i += 3) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (sail ? !isRed(r, g, b) : isRed(r, g, b)) {
+            ar += r; ag += g; ab += b; an++;
+          }
+        }
+        ar /= an; ag /= an; ab /= an;
+        let cr = 0, cg = 0, cb = 0, cn = 1;
+        const gold: number[] = [];
+        for (let i = 0; i < data.length; i += 3) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+          if (sail) {
+            // vela: o falcão bordô some (linho no lugar); o debrum bordô vira azul do reino
+            if (!isRed(r, g, b)) continue;
+            const edge = (i / 3) % info.width; // faixas de debrum ficam junto às bordas de cima/baixo
+            const row = Math.floor(i / 3 / info.width);
+            if (row < info.height * 0.06 || row > info.height * 0.94) {
+              data[i] = kb[0] * 1.2; data[i + 1] = kb[1] * 1.2; data[i + 2] = kb[2] * 1.2;
+            } else {
+              data[i] = ar; data[i + 1] = ag; data[i + 2] = ab;
+            }
+            void edge;
+          } else if (isRed(r, g, b)) {
+            // bandeira: campo bordô → azul do reino (mantém a trama do tecido)
+            const t = Math.min(1.5, lum / (0.3 * ar + 0.59 * ag + 0.11 * ab));
+            data[i] = Math.min(255, kb[0] * t); data[i + 1] = Math.min(255, kb[1] * t); data[i + 2] = Math.min(255, kb[2] * t);
+            cr += data[i]; cg += data[i + 1]; cb += data[i + 2]; cn++;
+          } else if (isGold(r, g, b)) gold.push(i);
+        }
+        // emblema dourado e frisos → a cor média do campo azul (o falcão sai do pano capturado)
+        // máscara dilatada 3 px (as bordas suavizadas do emblema não deixam contorno)
+        const W0 = info.width, H0 = info.height;
+        let mask = new Uint8Array(W0 * H0);
+        for (const i of gold) mask[i / 3] = 1;
+        for (let it = 0; it < 3; it++) {
+          const m2 = mask.slice();
+          for (let y = 1; y < H0 - 1; y++) for (let x = 1; x < W0 - 1; x++) if (mask[y * W0 + x - 1] || mask[y * W0 + x + 1] || mask[(y - 1) * W0 + x] || mask[(y + 1) * W0 + x]) m2[y * W0 + x] = 1;
+          mask = m2;
+        }
+        for (let q = 0; q < W0 * H0; q++) {
+          if (!mask[q]) continue;
+          const y = Math.floor(q / W0), x = q % W0;
+          // as faixas da borda da bandeira ficam (só o emblema central sai)
+          if (x < W0 * 0.12 || x > W0 * 0.88 || y < H0 * 0.12 || y > H0 * 0.88) continue;
+          // copia a trama do campo ao lado (mesma linha, fora do emblema)
+          const i = q * 3;
+          for (const dx of [-0.3, 0.3, -0.36, 0.36]) {
+            const x2 = Math.round(x + dx * W0);
+            if (x2 < W0 * 0.12 || x2 > W0 * 0.88 || mask[y * W0 + x2]) continue;
+            const j = (y * W0 + x2) * 3;
+            data[i] = data[j]; data[i + 1] = data[j + 1]; data[i + 2] = data[j + 2];
+            break;
+          }
+        }
+        img = new Uint8Array(await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).png().toBuffer());
+      }
+      layers.cc.push({ hash: 'alt_' + name, name: name + '_capturada', img });
+      alt[name] = layers.cc.length; // índice da camada no array (0 = branco)
+      alt[name + '_src'] = k + 1;
+    }
+  }
   // texture arrays: faixa vertical (camada 0 = branco)
   const texOut: Record<string, unknown> = {};
-  for (const kit of (RP ? ['rp'] : ['arch', 'naval']) as Kit[]) {
+  for (const kit of (CC ? ['cc'] : RP ? ['rp'] : ['arch', 'naval']) as Kit[]) {
     const R = KIT_RES[kit];
     const L = layers[kit];
     const tiles = [await sharp({ create: { width: R, height: R, channels: 3, background: '#ffffff' } }).png().toBuffer()];
     for (const l of L) tiles.push(await sharp(Buffer.from(l.img)).resize(R, R, { fit: 'fill', kernel: 'lanczos3' }).removeAlpha().png().toBuffer());
     const strip = sharp({ create: { width: R, height: R * tiles.length, channels: 3, background: '#000' } }).composite(tiles.map((t, i) => ({ input: t, left: 0, top: i * R })));
     await strip.jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toFile(join(OUT, `tex_${kit}.jpg`));
-    texOut[kit] = { file: `tex_${kit}.jpg`, res: R, layers: tiles.length, names: ['branco', ...L.map((l) => l.name)] };
+    texOut[kit] = { file: `tex_${kit}.jpg`, res: R, layers: tiles.length, names: ['branco', ...L.map((l) => l.name)], ...(kit === 'cc' ? { alt } : {}) };
     report.push(`tex ${kit}: ${tiles.length} camadas ${R}²`);
   }
   writeFileSync(join(OUT, 'kit.json'), JSON.stringify({ textures: texOut, models: kitOut }));

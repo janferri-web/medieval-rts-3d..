@@ -25,6 +25,10 @@ const VARIANTS: { v: CharacterVariant; name: string }[] = [
   { v: 'branor', name: 'Rei Branor' },
   { v: 'leal_a', name: 'Leal vardano A' },
   { v: 'leal_b', name: 'Leal vardana B' },
+  { v: 'cc_infantaria', name: 'Infantaria do falcão' },
+  { v: 'cc_marinheira', name: 'Marinheira do falcão' },
+  { v: 'cc_almirante', name: 'Almirante' },
+  { v: 'cc_piloto', name: 'Piloto' },
   { v: 'espadachim', name: 'Espadachim do reino' },
   { v: 'swordsman', name: 'Espadachim (antigo)' },
   { v: 'lanceiro', name: 'Lanceiro do reino' },
@@ -179,6 +183,15 @@ function equip(a: Avatar) {
       a.equip('main', 'tharokSword', 'rightFist');
       break;
     case 'branor':
+    case 'cc_almirante':
+    case 'cc_piloto':
+      break;
+    case 'cc_infantaria':
+      a.equip('main', 'sword', 'rightFist');
+      a.equip('shield', 'roundShield', 'leftArm');
+      break;
+    case 'cc_marinheira':
+      a.equip('main', 'sword', 'rightFist');
       break;
     case 'leal_a':
     case 'leal_b':

@@ -7,6 +7,7 @@ import type { Soldier } from '../units/Soldier';
 import { HullShape } from './ShipBuilder';
 import type { ShipModel, Stair } from './ShipBuilder';
 import type { ShipSpec } from './ShipTypes';
+import { GANGWAY_CLOSED } from './KitShips';
 import { BALANCE } from '../config/balance';
 import { damp } from '../utils/math';
 
@@ -229,13 +230,142 @@ export class Gangplank {
 }
 
 /**
+ * Rampa articulada do modelo (kit cc, `ShipModel.gangway`): procura a elevação em que a ponta apoia
+ * no chão (terra, água rasa < 0,45 m ou piso construído como o píer). Só uma rampa aberta e apoiada
+ * vira caminho; se a ponta ficaria sobre água funda, a rampa desce até rente à água e uma prancha
+ * curta liga a ponta à margem (`ext`). `null` = nem assim alcança (o barco precisa chegar mais perto).
+ */
+export function rampSupport(naval: NavalWorld, ship: Ship, side: 1 | -1, beach?: THREE.Vector2): { elev: number; tip: THREE.Vector3; ext: THREE.Vector3 | null } | null {
+  const gw = ship.model.gangway;
+  if (!gw?.get(side)) return null;
+  ship.root.updateMatrixWorld(true);
+  const W = naval.world;
+  const tl = new THREE.Vector3(), tw = new THREE.Vector3();
+  let lastDry: { elev: number; tip: THREE.Vector3 } | null = null;
+  for (let e = 0.25; e >= -1.05; e -= 0.01) {
+    gw.tip(side, e, tl);
+    ship.toWorld(tl, tw);
+    const ground = W.groundAt(tw.x, tw.z);
+    const surf = W.waterAt(tw.x, tw.z);
+    const depth = Math.max(0, surf - W.heightAt(tw.x, tw.z));
+    const plat = ground > W.heightAt(tw.x, tw.z) + 0.05;
+    if (!plat && surf > -100 && tw.y < surf + 0.12) {
+      // a ponta chegaria à água antes de tocar o fundo raso: rampa rente à água + prancha
+      if (!lastDry) return null;
+      const dx = (beach?.x ?? tw.x) - lastDry.tip.x, dz = (beach?.y ?? tw.z) - lastDry.tip.z;
+      const L = Math.hypot(dx, dz) || 1;
+      // direção da prancha: para fora do costado (rumo da rampa), puxada para a praia
+      const out = ship.toWorld(new THREE.Vector3(side, 0, 0), new THREE.Vector3()).sub(ship.toWorld(new THREE.Vector3(), new THREE.Vector3())).setY(0).normalize();
+      const dir = new THREE.Vector3(dx / L, 0, dz / L).add(out).normalize();
+      for (let r = 0.5; r < 9; r += 0.25) {
+        const x = lastDry.tip.x + dir.x * r, z = lastDry.tip.z + dir.z * r;
+        if (W.waterDepth(x, z) < 0.45) return { elev: lastDry.elev, tip: lastDry.tip, ext: new THREE.Vector3(x, Math.max(W.groundAt(x, z), W.waterAt(x, z) - 0.35), z) };
+      }
+      return null;
+    }
+    lastDry = { elev: e, tip: tw.clone() };
+    if (tw.y <= ground + 0.03) {
+      if (!plat && depth > 0.45) return null;
+      // rampa muito íngreme não é caminho
+      if (e < -0.72) return null;
+      return { elev: e, tip: tw.clone(), ext: null };
+    }
+  }
+  return null;
+}
+
+/** Caminho de saída pela rampa do modelo: convés → acesso → dobradiça → ponta (→ prancha). */
+export class RampExit {
+  plank: Gangplank | null = null;
+  constructor(readonly ship: Ship, readonly side: 1 | -1, readonly elev: number, readonly ext: THREE.Vector3 | null, wood: THREE.Material, group: THREE.Object3D) {
+    ship.model.gangway!.set(side, elev);
+    if (ext) {
+      const p = new Gangplank(ship, side, ext, wood);
+      p.start = (out = new THREE.Vector3()) => this.tip(out);
+      this.plank = p;
+      group.add(p.mesh);
+    }
+  }
+  get ready() {
+    return this.ship.model.gangway!.settled(this.side);
+  }
+  get g() {
+    return this.ship.model.gangway!.get(this.side)!;
+  }
+  /** acesso interno ao convés (local) */
+  access(out = new THREE.Vector3()) {
+    const a = this.g.access;
+    return out.set(a.x, this.ship.model.deckY(a.z), a.z);
+  }
+  /** topo da rampa junto à dobradiça (local) */
+  hingeL(out = new THREE.Vector3()) {
+    const p = this.g.pivot;
+    return out.set(p.x, p.y + 0.04, p.z);
+  }
+  tip(out = new THREE.Vector3()) {
+    return this.ship.toWorld(this.ship.model.gangway!.tip(this.side, this.elev, out), out);
+  }
+  /** fim em terra (ponta ou fim da prancha) */
+  end(out = new THREE.Vector3()) {
+    return this.ext ? out.copy(this.ext) : this.tip(out);
+  }
+  update() {
+    this.plank?.update();
+  }
+  /** desce: do posto até a terra */
+  down(u: Unit, fromLocal: THREE.Vector3, then: () => void) {
+    const s = this.ship, clip = walkClip(u);
+    const acc = this.access(), hinge = this.hingeL();
+    shipWalk(u, s, fromLocal, acc, 1.3, () => {
+      u.transfer = {
+        from: () => s.toWorld(acc, new THREE.Vector3()), to: () => s.toWorld(hinge, new THREE.Vector3()), t: 0, dur: Math.max(0.4, acc.distanceTo(hinge) / 1.1), arc: 0, clip, deck: s.root,
+        onDone: () => (u.transfer = {
+          from: () => s.toWorld(hinge, new THREE.Vector3()), to: () => this.tip(new THREE.Vector3()), t: 0, dur: Math.max(1.2, this.g.len / 1.0), arc: 0, clip,
+          onDone: () => {
+            if (!this.ext) return then();
+            const ext = this.ext;
+            u.transfer = { from: () => this.tip(new THREE.Vector3()), to: () => ext.clone(), t: 0, dur: Math.max(0.8, this.tip(new THREE.Vector3()).distanceTo(ext) / 1.1), arc: 0, clip, onDone: then };
+          },
+        }),
+      };
+    });
+  }
+  /** sobe: da terra (fim da rampa/prancha) até um posto do convés */
+  up(u: Unit, toLocal: THREE.Vector3, then: () => void) {
+    const s = this.ship, clip = walkClip(u);
+    const acc = this.access(), hinge = this.hingeL();
+    const climb = () => (u.transfer = {
+      from: () => this.tip(new THREE.Vector3()), to: () => s.toWorld(hinge, new THREE.Vector3()), t: 0, dur: Math.max(1.2, this.g.len / 1.0), arc: 0, clip,
+      onDone: () => (u.transfer = {
+        from: () => s.toWorld(hinge, new THREE.Vector3()), to: () => s.toWorld(acc, new THREE.Vector3()), t: 0, dur: Math.max(0.4, acc.distanceTo(hinge) / 1.1), arc: 0, clip, deck: s.root,
+        onDone: () => shipWalk(u, s, acc, toLocal, 1.3, then),
+      }),
+    });
+    if (!this.ext) return climb();
+    const ext = this.ext;
+    u.transfer = { from: () => ext.clone(), to: () => this.tip(new THREE.Vector3()), t: 0, dur: Math.max(0.8, this.tip(new THREE.Vector3()).distanceTo(ext) / 1.1), arc: 0, clip, onDone: climb };
+  }
+  close() {
+    this.ship.model.gangway!.set(this.side, GANGWAY_CLOSED);
+    this.plank?.mesh.removeFromParent();
+    this.plank = null;
+  }
+}
+
+/**
  * Controla o embarque/desembarque de um navio: aproximação, estabilização, prancha ou bote,
  * fila de saída pelo convés, travessia, chegada à praia e reunião em formação.
  */
 export class LandingOp {
-  phase: 'aproximando' | 'estabilizando' | 'desembarcando' | 'concluído' = 'aproximando';
+  phase: 'aproximando' | 'estabilizando' | 'atracando' | 'desembarcando' | 'concluído' = 'aproximando';
+  /** manobra final dos navios com rampa: o costado encosta onde a rampa apoia */
+  private moor: { fx: number; fz: number; tx: number; tz: number; h: number; h1: number; t: number; dur: number } | null = null;
+  /** ponto de atracação calculado antes (casco com fundo e rampa apoiada em terra): substitui a busca lateral */
+  berth: { x: number; z: number; h: number; side: 1 | -1 } | null = null;
   private boat: Rowboat | null = null;
   private plank: Gangplank | null = null;
+  /** rampa articulada do modelo (kit cc), quando apoiada */
+  ramp: RampExit | null = null;
   private queue: Unit[] = [];
   private busy = false;
   private timer = 0;
@@ -247,6 +377,7 @@ export class LandingOp {
   withArchers = false;
   /** já saíram do posto mas ainda não pisaram em terra (convés, amurada, prancha ou bote) */
   inTransit = 0;
+  private rampGap = 0;
   /** prancha armada (só depois da âncora) */
   get exitPlank() {
     return this.plank;
@@ -313,7 +444,7 @@ export class LandingOp {
       const toBeach = Math.atan2(this.site.beach.x - s.x, this.site.beach.y - s.z);
       const b = s.bearingTo(this.site.beach.x, this.site.beach.y);
       this.side = b > 0 ? 1 : -1;
-      s.holdHeading = toBeach - this.side * Math.PI / 2;
+      s.holdHeading = this.berth ? this.berth.h : toBeach - this.side * Math.PI / 2;
       s.holdThrottle = 0.12;
       this.timer += dt;
       if ((s.speed < 0.35 && this.timer > 4) || this.timer > 12) {
@@ -323,17 +454,92 @@ export class LandingOp {
         const bow = s.toWorld(new THREE.Vector3(0, 0, s.spec.length * 0.42), new THREE.Vector3());
         this.naval.fx.emit('splash', bow.x, 0.1, bow.z, 8, { vy: 3, spread: 0.6 });
         this.naval.decals.ring(bow.x, 0.03, bow.z, 0.3, 3, 2.5, 0.6);
-        this.phase = 'desembarcando';
         this.timer = 0;
         this.queue = (s.aboard.map((a) => a.unit as Unit) as Unit[]).filter((u) => !u.dead && (this.withArchers || u.kind !== 'archer'));
+        const bt = this.berth;
+        const pose = bt ? { x: bt.x, z: bt.z, side: bt.side } : s.model.gangway ? this.moorPose() : null;
+        if (pose && Math.hypot(pose.x - s.x, pose.z - s.z) > 0.3) {
+          this.side = pose.side;
+          let dh = bt ? bt.h - s.heading : 0;
+          dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+          const dur = Math.max(6, Math.hypot(pose.x - s.x, pose.z - s.z) / 0.45, Math.abs(dh) / 0.06);
+          this.moor = { fx: s.x, fz: s.z, tx: pose.x, tz: pose.z, h: s.heading, h1: s.heading + dh, t: 0, dur };
+          this.phase = 'atracando';
+        } else {
+          this.phase = 'desembarcando';
+          this.setupExit();
+        }
+      }
+    }
+    if (this.phase === 'atracando') {
+      // desliza de lado até o costado (como a atracação do cargueiro), sem tocar o fundo
+      const m = this.moor!;
+      m.t += dt / m.dur;
+      const k = Math.min(1, m.t), e = k * k * (3 - 2 * k);
+      s.x = m.fx + (m.tx - m.fx) * e;
+      s.z = m.fz + (m.tz - m.fz) * e;
+      s.heading = m.h + (m.h1 - m.h) * e;
+      s.speed = 0;
+      s.throttle = 0;
+      if (k >= 1) {
+        this.phase = 'desembarcando';
         this.setupExit();
       }
     }
-    if (this.phase === 'desembarcando') this.unload(dt);
+    if (this.phase === 'desembarcando') {
+      if (this.rampGap > 0) this.rampGap -= dt;
+      else this.unload(dt);
+    }
+  }
+
+  /**
+   * Pose de atracação na praia para navios com rampa: o casco se desloca de lado (rumo mantido) até a
+   * rampa apoiar em terra ou na água rasa, sem que o casco chegue ao raso (profundidade ≥ metade do calado).
+   */
+  private moorPose(): { x: number; z: number; side: 1 | -1 } | null {
+    const s = this.ship, W = this.naval.world;
+    const x0 = s.x, z0 = s.z, h = s.heading;
+    const rx = Math.cos(h), rz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+    const half = s.spec.beam * 0.45, L2 = s.spec.length * 0.42, need = s.spec.draft * 0.55;
+    let best: { x: number; z: number; side: 1 | -1; ext: boolean } | null = null;
+    for (const side of [this.side, -this.side as 1 | -1]) {
+      for (let d = 0; d <= 34; d += 0.5) {
+        const cx = x0 + rx * side * d, cz = z0 + rz * side * d;
+        let wet = true;
+        for (const lz of [-L2, 0, L2])
+          for (const lx of [-half, half]) {
+            const px = cx + rx * lx + fx * lz, pz = cz + rz * lx + fz * lz;
+            if (W.waterDepth(px, pz) < need) wet = false;
+          }
+        if (!wet) break;
+        s.place(cx, cz, h);
+        s.root.updateMatrixWorld(true);
+        const r = rampSupport(this.naval, s, side, this.site.beach);
+        if (r && !r.ext) {
+          best = { x: cx, z: cz, side, ext: false };
+          break;
+        }
+        if (r && !best) best = { x: cx, z: cz, side, ext: true };
+      }
+      if (best && !best.ext) break;
+    }
+    s.place(x0, z0, h);
+    s.root.updateMatrixWorld(true);
+    return best;
   }
 
   private setupExit() {
     const s = this.ship;
+    if (s.model.gangway) {
+      // navios com rampa: a rampa do lado da praia (ou a do outro lado, se só ela apoia)
+      for (const side of [this.side, -this.side as 1 | -1]) {
+        const r = rampSupport(this.naval, s, side, this.site.beach);
+        if (!r) continue;
+        this.side = side;
+        this.ramp = new RampExit(s, side, r.elev, r.ext, this.wood, this.naval.group);
+        return;
+      }
+    }
     const end = plankEnd(this.naval, s, this.side, this.site.beach);
     if (end && !s.spec.hasBoat) {
       this.plank = new Gangplank(s, this.side, end, this.wood);
@@ -356,6 +562,28 @@ export class LandingOp {
 
   private unload(dt: number) {
     const s = this.ship;
+    if (this.ramp) {
+      // ancorado no ponto de atracação enquanto a rampa está baixada
+      if (this.moor) {
+        s.x = this.moor.tx;
+        s.z = this.moor.tz;
+        s.heading = this.moor.h1;
+      }
+      s.speed = 0;
+      s.throttle = 0;
+      this.ramp.update();
+      if (!this.ramp.ready || this.busy) return;
+      if (!this.queue.length) return this.finish();
+      const u = this.queue.shift()!;
+      if (u.dead) return;
+      this.release(u);
+      const fromLocal = u.pos.clone().applyMatrix4(s.root.matrixWorld.clone().invert());
+      u.carrier = null;
+      // um por vez na rampa: o próximo sai do posto com um intervalo
+      this.ramp.down(u, fromLocal, () => this.ashore(u));
+      this.rampGap = 1.4;
+      return;
+    }
     const boardLocal = s.model.boarding.find((p) => p.side === this.side)!.pos;
     const boardW = () => s.toWorld(boardLocal, new THREE.Vector3());
     if (this.plank) {
@@ -517,6 +745,10 @@ export class LandingOp {
 
   private finish() {
     this.phase = 'concluído';
+    if (this.ramp && !this.keepPlank) {
+      this.ramp.close();
+      this.ramp = null;
+    }
     if (this.plank && !this.keepPlank) {
       this.plank.mesh.removeFromParent();
       this.plank = null;
@@ -526,6 +758,8 @@ export class LandingOp {
   dispose() {
     this.plank?.mesh.removeFromParent();
     this.plank = null;
+    this.ramp?.close();
+    this.ramp = null;
   }
 }
 

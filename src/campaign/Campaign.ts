@@ -18,7 +18,8 @@ import { RES_NAMES, RESOURCE_TYPES, type ResourceType } from '../game/Economy';
 import { Refuge } from './Refuge';
 import { SiegeSystem, SiegeEngine } from './Siege';
 import { CapitalFront } from './Capital';
-import { REFUGE, SIEGE, SECOND_SCROLL, BRANOR_PLAN, EPILOGUE } from './CampaignConfig';
+import { REFUGE, SIEGE, SECOND_SCROLL, BRANOR_PLAN, EPILOGUE, GOVERNOR } from './CampaignConfig';
+import { CaptiveCrown, tickSimTimers } from './CaptiveCrown';
 import { Soldier as SoldierCls } from '../units/Soldier';
 
 type ArtId = keyof typeof CAMPAIGN.art;
@@ -43,8 +44,11 @@ export class Campaign {
   readonly refuge: Refuge;
   readonly siege: SiegeSystem;
   readonly capital: CapitalFront;
+  /** A Coroa Cativa (capítulo seguinte, modo Rei) */
+  readonly captive: CaptiveCrown;
   /** campanha vencida (Ravian derrotado, Branor restaurado): comércio com a capital aberto */
   won = false;
+  private rebuildUiT = 0;
   /** pesquisa de cerco concluída (CS4): libera a Oficina de cerco */
   siegeUnlocked = false;
   /** armazém da fronteira mais próximo (ponto de reunião/entrega dos colonos) — definido pela logística */
@@ -86,6 +90,8 @@ export class Campaign {
       this.refreshTracker();
     };
     this.capital.onVictory = () => this.victory();
+    this.capital.onRebuilt = () => this.governorship();
+    this.captive = new CaptiveCrown(g);
   }
 
   /** jazidas da campanha, sempre na mesma ordem (índices salvos dos mineiros) */
@@ -177,8 +183,10 @@ export class Campaign {
     });
   }
 
-  private refreshTracker() {
+  refreshTracker() {
     if (!this.tracker) return;
+    const cc = this.captive.track();
+    if (cc) return this.tracker.set(cc[0], cc[1]);
     const st = STAGES[this.stage];
     if (this.stage === 0) this.tracker.set(`Fundação`, this.foundation());
     else if (this.stage === 1) this.tracker.set(st.title, this.stage1());
@@ -187,7 +195,12 @@ export class Campaign {
     else if (this.stage === 4) this.tracker.set(st.title, this.stage4());
     else if (this.stage === 5) this.tracker.set(st.title, this.stage5());
     else if (this.stage === 6 && !this.won) this.tracker.set(st.title, this.stage6());
-    else this.tracker.set('A Coroa da Serra', [{ text: 'Campanha concluída — Branor restaurado, comércio com a capital aberto', done: true }]);
+    else if (!this.capital.rebuilt)
+      this.tracker.set('A Coroa da Serra', [
+        { text: 'Campanha concluída — Branor restaurado, comércio com a capital aberto', done: true },
+        { text: `Reconstrução da Aldeia da Areia: ${Math.round(this.capital.rebuildK * 100)} %`, done: false },
+      ]);
+    else this.tracker.set('A Coroa da Serra', [{ text: 'A Aldeia da Areia faz parte do reino — Branor é o governador da região', done: true }]);
   }
 
   // ======================================================================== etapas 1 e 2
@@ -285,6 +298,15 @@ export class Campaign {
     this.showBranor(SECOND_SCROLL.title, SECOND_SCROLL.body, () => this.showEpilogue());
     g.saves.save();
   }
+  /** obra concluída: Branor aceita governar a região como parte do reino (uma única vez) */
+  private governorship() {
+    const g = this.g;
+    g.sfx.chime();
+    g.kc.toasts.say('A Aldeia da Areia foi reconstruída e agora faz parte do reino', 'crown', true);
+    this.refreshTracker();
+    this.showBranor(GOVERNOR.title, GOVERNOR.body, undefined, GOVERNOR.sign);
+    g.saves.save();
+  }
   /** comércio com a capital libertada: o mercado paga melhor pelas exportações (acesso comercial, sem anexação) */
   private openTrade() {
     this.g.kc.market.tradeBonus = EPILOGUE.tradeBonus;
@@ -292,12 +314,12 @@ export class Campaign {
     const prev = SoldierCls.atkMul;
     SoldierCls.atkMul = (s) => prev(s) * (s.kind === 'archer' && s.faction === 'kingdom' ? EPILOGUE.frogArrows : 1);
   }
-  showBranor(title: string, body: string[], after?: () => void) {
+  showBranor(title: string, body: string[], after?: () => void, sign = 'Branor') {
     const n = el(
       'div',
       'cletter',
       `<div class="cportrait"><img src="${CAMPAIGN.art.branor}" alt="Branor"></div>
-<div class="cparch"><p class="cgreet">${title}</p>${body.map((p) => `<p>${p}</p>`).join('')}<p class="csign">— Branor</p><div class="cbtns"></div></div>`,
+<div class="cparch"><p class="cgreet">${title}</p>${body.map((p) => `<p>${p}</p>`).join('')}<p class="csign">— ${sign}</p><div class="cbtns"></div></div>`,
     );
     const close = this.open(n, after);
     const b = el('button', 'tbtn primary', 'Continuar');
@@ -346,6 +368,7 @@ export class Campaign {
 
   // ======================================================================== toque (barcos e postos)
   tap(ray: THREE.Ray, p: THREE.Vector3 | null) {
+    if (this.captive.tap(ray, p)) return true;
     if (this.fleet.tap(ray, p)) return true;
     if (!p) return false;
     for (const e of this.siege.engines) {
@@ -431,6 +454,12 @@ export class Campaign {
     this.refuge.update(dt);
     this.siege.update(dt);
     this.capital.update(dt, this.stage >= 6);
+    if (this.won && !this.capital.rebuilt && (this.rebuildUiT -= dt) <= 0) {
+      this.rebuildUiT = 3;
+      this.refreshTracker();
+    }
+    tickSimTimers(this.g, dt);
+    this.captive.update(dt);
     this.checkT -= dt;
     if (this.checkT <= 0) {
       this.checkT = 1;
@@ -487,7 +516,11 @@ export class Campaign {
   }
 
   /** pausa a simulação enquanto a janela está aberta; Voltar do Android fecha */
-  private open(node: HTMLElement, onClose?: () => void, pause = true) {
+  /** há uma janela da campanha aberta */
+  get hasModal() {
+    return !!this.modal;
+  }
+  open(node: HTMLElement, onClose?: () => void, pause = true) {
     this.modal?.remove();
     const g = this.g;
     const scale = g.timeScale;
@@ -555,6 +588,8 @@ export class Campaign {
     };
     if (this.letter) row('Carta de Branor', 'O pergaminho que abriu a campanha', () => this.showLetter());
     for (const { s, i } of rows) row(`${i} · ${s.title}${i < this.stage ? ' ✓' : ''}`, s.goal, () => (i === 0 ? this.showFoundation() : this.showStage(i)));
+    if (this.capital.rebuilt) row(GOVERNOR.title, 'Branor governa a região em nome do reino', () => this.showBranor(GOVERNOR.title, GOVERNOR.body, undefined, GOVERNOR.sign));
+    this.captive.journalRows(row);
     const b = el('button', 'tbtn', 'Fechar');
     b.onclick = () => close();
     n.querySelector('.cbtns')!.appendChild(b);
@@ -683,7 +718,7 @@ export class Campaign {
   // ======================================================================== salvamento
   serialize() {
     if (!this.active) return null;
-    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize(), posts: this.frontier.serialize(), fleet: this.fleet.serialize(), logistics: this.logistics.serialize(), siege: this.siegeUnlocked, refuge: this.refuge.serialize(), siegeSys: this.siege.serialize(), capital: this.capital.serialize(), won: this.won };
+    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize(), posts: this.frontier.serialize(), fleet: this.fleet.serialize(), logistics: this.logistics.serialize(), siege: this.siegeUnlocked, refuge: this.refuge.serialize(), siegeSys: this.siege.serialize(), capital: this.capital.serialize(), won: this.won, captive: this.captive.serialize() };
   }
   load(d: ReturnType<Campaign['serialize']> | undefined) {
     if (!d) return;
@@ -713,6 +748,7 @@ export class Campaign {
     this.capital.load(d.capital);
     if (this.stage >= 6 && !this.capital.assault) this.capital.startAssault();
     if (this.stage >= 6) this.revealGate();
+    if (d.captive) void this.captive.load(d.captive);
     this.refreshTracker();
   }
   /**

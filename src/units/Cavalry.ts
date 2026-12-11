@@ -275,6 +275,12 @@ export class Rider extends Soldier {
         }
       }
     }
+    // deslocamento scriptado (rampa, convés): o cavalo anda na velocidade real do trajeto
+    const tr = this.transfer;
+    if (tr) {
+      const a = tr.from(), b = tr.to();
+      this.speed = Math.hypot(b.x - a.x, b.z - a.z) / Math.max(0.1, tr.dur);
+    } else if (this.carrier) this.speed = this.deckSpeed;
     super.update(dt);
   }
 
@@ -308,7 +314,9 @@ export class Rider extends Soldier {
     const dt = this.lastDt;
     const yawRate = dt > 0 ? angDelta(this.yaw, this.lastYaw) / dt : 0;
     this.lastYaw = this.yaw;
-    h.update(dt, this.speed, yawRate, (x, z) => this.world.groundAt(x, z));
+    // a bordo ou numa rampa/prancha: os cascos apoiam no piso que a unidade pisa (convés, tábuas)
+    const onBoard = !!(this.carrier || this.transfer);
+    h.update(dt, this.speed, yawRate, (x, z) => (onBoard ? this.pos.y : this.world.groundAt(x, z)));
     const av = this.avatar;
     const hipY = (av.rig.rest.get('hips')?.y ?? 0.95) * 0.98 * BALANCE.charScale;
     h.saddle(_p, _q);

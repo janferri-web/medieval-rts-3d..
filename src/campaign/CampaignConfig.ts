@@ -245,4 +245,17 @@ export const EPILOGUE = {
   tradeBonus: 1.15,
   /** Flechas da Rã da Serra (efeito fictício): dano dos arqueiros do reino */
   frogArrows: 1.2,
+  /** reconstrução da Aldeia da Areia depois da vitória (s de jogo ativo) */
+  rebuildTime: 240,
+};
+
+/** Aldeia da Areia reconstruída: o novo rei aceita governar a região como parte do reino */
+export const GOVERNOR = {
+  title: 'A Aldeia da Areia reconstruída',
+  body: [
+    'O portão foi reerguido, as folhas cintadas de novo, e as ruas da Aldeia da Areia voltaram a ter mercado, forja e fogueiras acesas.',
+    'Os anciãos me ofereceram a coroa. Aceitei outra coisa: governar estas terras em seu nome. A Aldeia da Areia e o sertão do rio passam a fazer parte do seu reino, e eu respondo ao seu Salão como governador desta região.',
+    'Ravian segue sob a sua guarda, como combinamos. Que a nova paz seja longa.',
+  ],
+  sign: 'Branor, governador da Aldeia da Areia',
 };

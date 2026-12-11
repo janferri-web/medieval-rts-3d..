@@ -1,0 +1,45 @@
+A COROA CATIVA  /  DO OUTRO LADO DO MAR
+Guia dos modelos para Claude Code
+
+ESCOPO
+GLBs estáticos com materiais e texturas incluídos. Medidas em metros; glTF +Y para cima e +Z para a frente/proa. Nos navios, a origem é a linha de água; nos personagens e construções, é o solo. As prévias são renderizações dos próprios arquivos, não capturas do jogo. Não há animações, rig, colisores, sistema de navegação ou desempenho em Android verificado. Os corpos dos personagens foram adaptados de malhas que já estavam no projeto; o vestuário e os equipamentos visíveis da facção foram adaptados ou acrescentados para este lote. Mãos livres: não fundir armas/escudos ao corpo. Não criar uma nova versão jogável de Ravian, Branor nem dos cavalos se as atuais já estão disponíveis.
+
+1. ULTIMATO
+No modo Rei, após a restauração de Branor, a recompensa já existente e a captura de Ravian, exibir o novo pergaminho. Este lote não redefine os gatilhos ou recompensas do capítulo anterior. cc_pergaminho_ultimato.glb é a representação física, sem texto legível de campanha; o texto vem da UI. cc_cela_de_ravian.glb é opcional para a cena de custódia: porta em PORTA_PIVOT e posições SOCKET_CATIVO/SOCKET_VISITA; reutilizar o Ravian já registrado.
+O prazo (~30 minutos) e a exibição da mensagem são lógica do jogo, não componentes dos modelos. Ilustrar a missão com a prévia da frota ou com os retratos quando os personagens aparecerem.
+
+2. INVASÃO E DESEMBARQUE
+Instanciar cc_nau_capitania.glb, cc_navio_desembarque.glb e cc_navio_escolta.glb apenas na frota desta campanha; não trocar a frota inicial nem a do País do Vento. Os três pertencem à mesma facção bordô do falcão sobre ondas, nenhum contém canhão. Tropas de desembarque usam cc_infantaria_desembarque.glb (placas, capacete e ombreiras); combatentes do convés usam cc_marinheira.glb (gorro, roupa naval leve e bolsa lateral). cc_escudo_falcao.glb é um prop à parte; equipar por encaixe no rig do jogo se aplicável.
+As rampas são nós GANGWAY_PORT_PIVOT e GANGWAY_STARBOARD_PIVOT, com extremidade EMBARK_*_SOCKET e acesso interno DECK_ACCESS_*. No GLB a primeira está estendida e a segunda recolhida, para mostrar as duas posições. Fechar ambas em viagem e só criar caminho/colisor caminhável para uma rampa aberta e apoiada. Os vãos das grades não substituem verificação do desnível entre rampa, convés e terreno. Sail pivots SAIL_##_PIVOT, leme RUDDER_PIVOT. Colisores devem respeitar bordas, mastros, porões e passagens, sem atravessar o casco ou bloquear convés inteiro. Testar embarque e desembarque com a maior cápsula real, inclusive cavalo na capitânia; ajustar inclinação da rampa, trânsito ou ponto de embarque se necessário.
+
+3. DEFESA, RETIRADA E CONTRA-ATAQUE
+Se o jogador segurar a invasão, manter a aldeia e liberar a captura conforme o resultado da batalha. Se perder, manter a campanha ativa e recuar para o Jalapão já existente. cc_abrigo_refugio.glb tem posições sugeridas para refugiado e Branor. cc_palicada_reta.glb é um trecho modular com SNAP_ESQ / SNAP_DIR: usar trechos separados, com vãos de acesso e sem vedar caminhos. cc_tenda_comando.glb e cc_estandarte_falcao.glb marcam o acampamento inimigo, não o abrigo aliado. Após resistir com Branor, o objetivo é recuperar a aldeia. Não duplicar o mapa nem substituir construções atuais fora desta missão.
+
+4. PRISIONEIROS, ROTA E CAPITÂNIA
+cc_almirante.glb e cc_piloto.glb são NPCs distintos de diálogo com SOCKET_DIALOGO. Os dois retratos entregues foram renderizados dos próprios modelos. A carta de bordo tem um GLB de mesa e uma textura quadrada opcional para modal; não usar a imagem como o minimapa real. A negociação sobre a devolução de feridos e a revelação da rota pertencem à história. Unificar a revelação após vitória de qualquer rota válida e impedir duplicação do prêmio ao recarregar.
+Dar controle da mesma capitânia ao jogador depois da captura, sem criar um segundo casco ou reiniciar a frota. Usar as texturas cc_bandeira_capitania_capturada.png e cc_vela_capitania_capturada.png para trocar por instância os materiais do pano e das velas, preservando a aparência inimiga nas outras embarcações. Não alterar globalmente o material compartilhado. Usar TROPA_*, CAVALO_* e PROVISOES_* como pontos de partida de layout, não como capacidade confirmada; as cargas são alternativas e não devem nascer se interceptarem a passagem. cc_provisoes.glb é carga decorativa removível. Reutilizar cavalos existentes. Confirmar passagem em terceira pessoa, tanto na área ampla de carga como entre mastros e na rampa. A travessia encerra o escopo: não criar as missões depois do desembarque distante.
+
+CHECKLIST
+- Testar as duas resoluções da defesa em saves descartáveis, inclusive salvar/recarregar durante o prazo e antes de receber a rota. Não mexer em saves reais.
+- Verificar a restauração de Branor e as recompensas já existentes. Não adicionar ao jogo instruções realistas sobre substâncias: os itens da história são mecânicas fictícias.
+- Não carregar os modelos da frota no início do jogo só por este pacote existir. Medir Android em horizontal com várias instâncias dos navios e tropas; compartilhar instâncias/materiais onde possível.
+- Ajustar pesos dos personagens e roupas ao rig humano existente; validar a silhueta em câmera de estratégia e as dobras/placas em terceira pessoa, sem atravessar mãos ou membros.
+- A carta indica um destino de jogo ainda não definido; não transformar os traços ilustrativos em coordenadas reais.
+
+INVENTÁRIO
+cc_nau_capitania.glb | 12.05 × 17.15 × 29.48 m | 21,544 tri. | Três mastros, convés de carga e rampas articuláveis.
+cc_navio_desembarque.glb | 8.74 × 11.21 × 20.59 m | 13,788 tri. | Boca larga, acesso lateral e abrigo na popa.
+cc_navio_escolta.glb | 5.97 × 9.09 × 17.28 m | 18,068 tri. | Casco estreito e velas latinas.
+cc_infantaria_desembarque.glb | 1.01 × 1.85 × 0.37 m | 21,832 tri. | Placas, capacete de ferro e sarja bordô.
+cc_marinheira.glb | 0.95 × 1.75 × 0.34 m | 25,623 tri. | Gorro baixo, sobreveste curta e bolsa lateral.
+cc_almirante.glb | 1.01 × 1.79 × 0.46 m | 26,984 tri. | Manto de oficial, ombreiras e insígnia de bronze.
+cc_piloto.glb | 0.88 × 1.67 × 0.41 m | 23,443 tri. | Lenço costeiro e bolsa de instrumentos.
+cc_pergaminho_ultimato.glb | 0.40 × 0.12 × 0.09 m | 4,408 tri. | Carta física selada.
+cc_carta_de_bordo.glb | 0.74 × 0.22 × 0.65 m | 6,876 tri. | Rota ficcional a revelar.
+cc_cela_de_ravian.glb | 2.57 × 2.34 × 2.14 m | 4,524 tri. | Porta com pivô próprio.
+cc_escudo_falcao.glb | 0.62 × 0.83 × 0.17 m | 6,104 tri. | Acessório independente.
+cc_abrigo_refugio.glb | 5.16 × 2.38 × 4.00 m | 5,080 tri. | Refugiados do Jalapão.
+cc_tenda_comando.glb | 6.67 × 3.07 × 5.49 m | 5,728 tri. | Mesa para a carta e acampamento inimigo.
+cc_palicada_reta.glb | 4.22 × 2.20 × 1.15 m | 1,232 tri. | Módulo de 4,23 m entre encaixes.
+cc_estandarte_falcao.glb | 1.23 × 3.40 × 0.22 m | 2,868 tri. | Tecido e haste separados.
+cc_provisoes.glb | 1.24 × 1.10 × 1.09 m | 2,476 tri. | Carga removível para a capitânia.

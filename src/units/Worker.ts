@@ -452,7 +452,9 @@ export class Worker extends Unit {
       const logs = this.avatar.getSlot('carry');
       if (logs) this.avatar.attachObject('carry', logs, 'shoulder');
     }
-    const dp = this.ctx.castle.dropFor(this.job!);
+    const dp = this.job ? this.ctx.castle.dropFor(this.job) : undefined;
+    // armazém sem pilha para esta carga (ex.: enxofre no Salão) ou função perdida: não inventa entrega
+    if (!dp) return this.goHome();
     this.goTo(dp.stand, () => {
       this.state = 'DEPOSITAR';
       this.anchored = true;

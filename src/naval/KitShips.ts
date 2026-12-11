@@ -18,9 +18,38 @@ export const KIT_SHIP_MODEL: Record<KitShipClass, string> = {
   rp_colonist: 'barco_colonos',
   rp_archer: 'barco_arqueiros',
   rp_cargo: 'barco_carga',
+  // A Coroa Cativa (kit `cc`): convés pelos encaixes NAV_BB_*, postos TROPA_*, rampas articuladas
+  cc_flagship: 'nau_capitania',
+  cc_landing: 'navio_desembarque',
+  cc_escort: 'navio_escolta',
 };
 
 const ZS = 0.25; // passo da tabela de boca em z (m, espaço do modelo)
+const _z = new THREE.Vector3(0, 0, 1);
+/** rampa recolhida: em pé junto ao costado (ângulo do GLB entregue, ≈ 76°) */
+export const GANGWAY_CLOSED = 2 * Math.asin(0.616);
+const CLOSED = GANGWAY_CLOSED;
+export interface GangwaySide {
+  side: 1 | -1;
+  obj: THREE.Object3D;
+  /** dobradiça (local do navio, escala aplicada) */
+  pivot: THREE.Vector3;
+  len: number;
+  /** acesso interno ao convés junto à rampa (local) */
+  access: THREE.Vector3;
+  elev: number;
+  want: number;
+}
+export interface GangwayRig {
+  sides: GangwaySide[];
+  get(side: 1 | -1): GangwaySide | null;
+  /** pede um ângulo de elevação (rad); `now` posiciona sem animação (carregar salvamento) */
+  set(side: 1 | -1, elev: number, now?: boolean): void;
+  /** ponta da rampa (local do navio, topo das tábuas) para uma elevação */
+  tip(side: 1 | -1, elev: number, out: THREE.Vector3): THREE.Vector3;
+  settled(side: 1 | -1): boolean;
+  step(dt: number): void;
+}
 const YS = 0.2; // passo em y
 
 /** medidas derivadas da malha (espaço do modelo, sem escala) */
@@ -73,7 +102,8 @@ function hullOf(m: KitModel): Hull {
   }
   // o costado acima do convés só termina na borda: abaixo dela a boca nunca é menor que a do topo
   // da amurada da mesma seção (os vértices internos do convés não "afinam" o casco)
-  const deck = [...m.sockets].filter(([n]) => /^NAV_DECK_\d+$/.test(n)).map(([, s]) => ({ z: s.p.z, y: s.p.y })).sort((a, b) => a.z - b.z);
+  // linha do convés: NAV_DECK_* (kit rp) ou o bordo de bombordo NAV_BB_* (kit cc; a altura é a mesma nos dois bordos)
+  const deck = [...m.sockets].filter(([n]) => /^NAV_(DECK|BB)_\d+$/.test(n)).map(([, s]) => ({ z: s.p.z, y: s.p.y })).sort((a, b) => a.z - b.z);
   const masts = m.parts.filter((p) => /^SAIL_\d+_PIVOT$/.test(p.name) && p.pivot).map((p) => new THREE.Vector3().setFromMatrixPosition(p.pivot!).z);
   const h: Hull = { z0, y0, nz, ny, hb: out, deck, masts };
   HULLS.set(m.id, h);
@@ -172,7 +202,7 @@ export function buildKitShip(kit: WindKit, spec: ShipSpec): ShipModel {
   // postos: arqueiros nos encaixes próprios (o barco de arqueiros repete os mesmos pontos como UNIT_*)
   const slots: DeckSlot[] = [];
   const archerBoat = [...km.sockets.keys()].some((n) => n.startsWith('UNIT_ARCHER_'));
-  const re = archerBoat ? /^UNIT_ARCHER_(PORT|STARBOARD)_\d+$/ : /^UNIT_(PORT|STARBOARD)_\d+$/;
+  const re = archerBoat ? /^UNIT_ARCHER_(PORT|STARBOARD)_\d+$/ : /^(UNIT_(PORT|STARBOARD)|TROPA_(BB|BE))_\d+$/;
   const names = [...km.sockets.keys()].filter((n) => re.test(n)).sort();
   for (const n of names) {
     const s = km.sockets.get(n)!;
@@ -224,7 +254,9 @@ export function buildKitShip(kit: WindKit, spec: ShipSpec): ShipModel {
     flagPh += dt * (2.4 + ship.speed * 0.6);
     turn('FLAG_PIVOT', ax.set(0, 1, 0), Math.sin(flagPh) * 0.18 + Math.sin(flagPh * 2.3) * 0.06);
     // velas: leve oscilação de enfunar
-    for (const n of ['SAIL_01_PIVOT', 'SAIL_02_PIVOT']) turn(n, ax.set(0, 1, 0), Math.sin(t * 0.7 + n.length) * 0.03 * (0.4 + u.uFill.value));
+    for (const n of ['SAIL_01_PIVOT', 'SAIL_02_PIVOT', 'SAIL_03_PIVOT']) turn(n, ax.set(0, 1, 0), Math.sin(t * 0.7 + n.length + (n === 'SAIL_03_PIVOT' ? 2 : 0)) * 0.03 * (0.4 + u.uFill.value));
+    // rampas articuladas (kit cc): seguem o ângulo pedido, com movimento suave
+    if (gangway) gangway.step(dt);
     // remos do batedor: varrem com a velocidade (pá entra na água para trás)
     const row = Math.min(1, ship.speed / 1.2);
     rowPh += dt * (1.2 + ship.speed * 0.45) * row;
@@ -237,7 +269,88 @@ export function buildKitShip(kit: WindKit, spec: ShipSpec): ShipModel {
     }
   };
 
+  // ---------------------------------------------------------------- rampas articuladas (kit cc)
+  // GANGWAY_*_PIVOT: dobradiça em z no costado; a malha da rampa aponta para fora (+x bombordo,
+  // −x estibordo) com rotação nula = estendida na horizontal. Ângulo de elevação `elev` (rad, +
+  // para cima): giro em z de lado·elev. Recolhida = em pé junto ao costado (como no GLB entregue).
+  let gangway: GangwayRig | null = null;
+  const gw: GangwaySide[] = [];
+  for (const [side, nm, acc, emb] of [[1, 'GANGWAY_PORT_PIVOT', 'DECK_ACCESS_PORT', 'EMBARK_PORT_SOCKET'], [-1, 'GANGWAY_STARBOARD_PIVOT', 'DECK_ACCESS_STARBOARD', 'EMBARK_STARBOARD_SOCKET']] as const) {
+    const o = pivots.get(nm), part = km.parts.find((p) => p.name === nm), a = sock(acc);
+    if (!o || !part?.pivot || !a) continue;
+    const pv = new THREE.Vector3().setFromMatrixPosition(part.pivot);
+    // comprimento: da dobradiça à ponta (encaixe EMBARK_*, medido no próprio GLB)
+    const e = sock(emb);
+    const len = e ? Math.hypot(e.p.x - pv.x, e.p.y - pv.y) : 3;
+    gw.push({ side, obj: o, pivot: pv.multiplyScalar(S), len: len * S, access: new THREE.Vector3(a.p.x * S, a.p.y * S, a.p.z * S), elev: CLOSED, want: CLOSED });
+  }
+  if (gw.length) {
+    for (const g of gw) g.obj.quaternion.setFromAxisAngle(_z, g.side * g.elev);
+    gangway = {
+      sides: gw,
+      get(side) {
+        return gw.find((g) => g.side === side) ?? null;
+      },
+      set(side, elev, now = false) {
+        const g = gw.find((q) => q.side === side);
+        if (!g) return;
+        g.want = elev;
+        if (now) {
+          g.elev = elev;
+          g.obj.quaternion.setFromAxisAngle(_z, g.side * g.elev);
+        }
+      },
+      tip(side, elev, out) {
+        const g = gw.find((q) => q.side === side)!;
+        return out.set(g.pivot.x + g.side * Math.cos(elev) * g.len, g.pivot.y + Math.sin(elev) * g.len + 0.04 * S, g.pivot.z);
+      },
+      settled(side) {
+        const g = gw.find((q) => q.side === side);
+        return !!g && Math.abs(g.elev - g.want) < 0.01;
+      },
+      step(dt) {
+        for (const g of gw) {
+          if (g.elev === g.want) continue;
+          const d = g.want - g.elev, mx = dt * 0.55; // ~0,55 rad/s (guincho)
+          g.elev = Math.abs(d) <= mx ? g.want : g.elev + Math.sign(d) * mx;
+          g.obj.quaternion.setFromAxisAngle(_z, g.side * g.elev);
+        }
+      },
+    };
+  }
+  // postos de cavalos e de provisões (pontos de partida do layout; a capacidade real é conferida no jogo)
+  const pts = (re: RegExp) => [...km.sockets].filter(([n]) => re.test(n)).sort(([a], [b]) => a.localeCompare(b)).map(([, q]) => new THREE.Vector3(q.p.x * S, deckYm(h, q.p.z) * S, q.p.z * S));
+  const horseSlots = pts(/^CAVALO_\d+$/);
+  const cargoSlots = pts(/^PROVISOES_\d+$/);
+  // troca do pano (vela/bandeira) só nesta instância: as partes recebem uma cópia da geometria
+  // com a camada da textura remapeada (o material compartilhado do kit não muda)
+  const swapCloth = (map: Record<number, number>) => {
+    body.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const g0 = mesh.geometry as THREE.BufferGeometry;
+      const am = g0.getAttribute('aMat') as THREE.BufferAttribute;
+      const arr = am.array as Uint8Array;
+      let hit = false;
+      for (let i = 0; i < arr.length; i += 4) if (map[arr[i]] !== undefined) { hit = true; break; }
+      if (!hit) return;
+      const g1 = new THREE.BufferGeometry();
+      for (const n of Object.keys(g0.attributes)) g1.setAttribute(n, g0.getAttribute(n));
+      g1.setIndex(g0.getIndex());
+      g1.boundingBox = g0.boundingBox;
+      g1.boundingSphere = g0.boundingSphere;
+      const a2 = new Uint8Array(arr);
+      for (let i = 0; i < a2.length; i += 4) if (map[a2[i]] !== undefined) a2[i] = map[a2[i]];
+      g1.setAttribute('aMat', new THREE.BufferAttribute(a2, 4, true));
+      mesh.geometry = g1;
+    });
+  };
+
   return {
+    gangway: gangway ?? undefined,
+    horseSlots,
+    cargoSlots,
+    swapCloth,
     group,
     detail,
     sails,

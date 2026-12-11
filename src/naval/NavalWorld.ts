@@ -84,6 +84,8 @@ export class NavalWorld {
   readonly mats: ShipMaterials;
   /** kit dos barcos da campanha (modelos importados) */
   rpKit: WindKit | null = null;
+  /** kit da campanha A Coroa Cativa (carregado só quando o capítulo começa) */
+  ccKit: WindKit | null = null;
   private barrels: THREE.InstancedMesh;
   private carriages: THREE.InstancedMesh;
   private ballsMesh: THREE.InstancedMesh;
@@ -195,8 +197,9 @@ export class NavalWorld {
   }
 
   spawn(cls: ShipClass, faction: Faction['id'], x: number, z: number, heading: number, name: string): Ship {
-    if (isKitShip(cls) && !this.rpKit) throw new Error('barco da campanha sem o kit rp: ' + cls);
-    const model = isKitShip(cls) ? buildKitShip(this.rpKit!, SHIP_SPECS[cls]) : buildShip(SHIP_SPECS[cls], FACTIONS[faction], this.mats);
+    const kit = isKitShip(cls) ? (cls.startsWith('cc_') ? this.ccKit : this.rpKit) : null;
+    if (isKitShip(cls) && !kit) throw new Error('barco da campanha sem o kit: ' + cls);
+    const model = isKitShip(cls) ? buildKitShip(kit!, SHIP_SPECS[cls]) : buildShip(SHIP_SPECS[cls], FACTIONS[faction], this.mats);
     const s = new Ship(model, FACTIONS[faction], this.nav, this);
     s.name = name;
     s.place(x, z, heading);

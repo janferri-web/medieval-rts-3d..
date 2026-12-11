@@ -13,7 +13,9 @@ export type ToolKind =
   // heróis: espada ancestral de Kael (Herdeiro do Trovão)
   | 'kaelSword'
   // modo Guerreiro (Arven): espadas e escudos do armeiro — madeira, couro, ferro e aço, sem pintura
-  | 'shortSword' | 'guardSword' | 'longSword' | 'woodShield' | 'oakShield' | 'ironShield';
+  | 'shortSword' | 'guardSword' | 'longSword' | 'woodShield' | 'oakShield' | 'ironShield'
+  // A Coroa Cativa: escudo do falcão (malha do kit cc, registrada quando o kit carrega)
+  | 'falconShield';
 
 function canvasTex(size: number, draw: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) {
   const c = document.createElement('canvas');
@@ -457,7 +459,17 @@ function axeHead(): THREE.BufferGeometry {
 }
 
 /** Cria a malha de um equipamento. Cabos ao longo de +Y, origem na mão principal. */
+const EXTERNAL_TOOLS = new Map<ToolKind, () => THREE.Group>();
+/** Equipamento vindo de um kit importado (ex.: escudo do falcão): fábrica de malhas por instância. */
+export function registerTool(kind: ToolKind, make: () => THREE.Group) {
+  EXTERNAL_TOOLS.set(kind, make);
+}
+
 export function createTool(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
+  const ext = EXTERNAL_TOOLS.get(kind);
+  if (ext) return ext();
+  // escudo do falcão sem o kit carregado: escudo de ferro como substituto
+  if (kind === 'falconShield') kind = 'ironShield';
   // a espada de Kael (herói, vista de perto) tem materiais e texturas próprios, fora do atlas
   if (kind === 'kaelSword') return createKaelSword(m);
   return consolidate(createToolParts(kind, m), m);
@@ -1002,6 +1014,8 @@ function createToolParts(kind: ToolKind, m: EquipmentMaterials): THREE.Group {
       const pommel = new THREE.CylinderGeometry(0.038, 0.038, 0.022, 12).rotateX(Math.PI / 2).translate(0, -0.15, 0);
       return group([[blade, m.steel], [fuller, m.silver], [guard, m.iron], [guardBar, m.iron], [grip, m.leather], [pommel, m.iron]]);
     }
+    case 'falconShield':
+      return createToolParts('ironShield', m);
     case 'roundShield': {
       // escudo redondo de tábuas pintadas, umbo de ferro e borda de couro (frente em +Z)
       const disc = new THREE.CylinderGeometry(0.36, 0.36, 0.02, 20, 1).rotateX(Math.PI / 2).translate(0, -0.05, 0);

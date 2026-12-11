@@ -5,14 +5,19 @@
  */
 export type ShipClass = 'caravel' | 'nau' | 'galleon' | 'cargo' | KitShipClass;
 /** barcos da campanha (modelos importados do kit `rp`, ver `naval/KitShips`) */
-export type KitShipClass = 'rp_scout' | 'rp_colonist' | 'rp_archer' | 'rp_cargo';
-export const KIT_SHIP_CLASSES: KitShipClass[] = ['rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'];
+export type KitShipClass = 'rp_scout' | 'rp_colonist' | 'rp_archer' | 'rp_cargo' | CcShipClass;
+/** A Coroa Cativa: frota do reino do falcão (kit `cc`) — capitânia, navio de desembarque, escolta */
+export type CcShipClass = 'cc_flagship' | 'cc_landing' | 'cc_escort';
+export const KIT_SHIP_CLASSES: KitShipClass[] = ['rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo', 'cc_flagship', 'cc_landing', 'cc_escort'];
 export function isKitShip(cls: ShipClass): cls is KitShipClass {
-  return cls.startsWith('rp_');
+  return cls.startsWith('rp_') || cls.startsWith('cc_');
+}
+export function isCcShip(cls: ShipClass): cls is CcShipClass {
+  return cls.startsWith('cc_');
 }
 /** porte usado pela física (inércia, adernamento, balanço, tripulação) */
 export function hullSize(cls: ShipClass): 'caravel' | 'nau' | 'galleon' {
-  return cls === 'caravel' || cls === 'rp_scout' || cls === 'rp_colonist' || cls === 'rp_archer' ? 'caravel' : cls === 'nau' || cls === 'rp_cargo' ? 'nau' : 'galleon';
+  return cls === 'caravel' || cls === 'rp_scout' || cls === 'rp_colonist' || cls === 'rp_archer' || cls === 'cc_escort' ? 'caravel' : cls === 'nau' || cls === 'rp_cargo' || cls === 'cc_landing' ? 'nau' : 'galleon';
 }
 
 export interface MastSpec {
@@ -270,6 +275,10 @@ SHIP_SPECS.rp_scout = kitSpec('rp_scout', 'Barco batedor', { hp: 240, maxSpeed: 
 SHIP_SPECS.rp_colonist = kitSpec('rp_colonist', 'Barco de colonos', { hp: 420, maxSpeed: 4.4, accel: 0.62, turnRate: 0.4, capacity: 8, archerSlots: 0, armor: 0.1 });
 SHIP_SPECS.rp_archer = kitSpec('rp_archer', 'Barco de arqueiros', { hp: 520, maxSpeed: 4.6, accel: 0.62, turnRate: 0.38, capacity: 8, archerSlots: 8, armor: 0.15 });
 SHIP_SPECS.rp_cargo = kitSpec('rp_cargo', 'Barco de carga', { hp: 600, maxSpeed: 3.9, accel: 0.45, turnRate: 0.28, capacity: 8, archerSlots: 0, armor: 0.12 });
+// A Coroa Cativa (reino do falcão): sem canhões; capacidade = postos TROPA_* confirmados no convés
+SHIP_SPECS.cc_flagship = kitSpec('cc_flagship', 'Nau capitânia', { hp: 1400, maxSpeed: 4.2, accel: 0.32, turnRate: 0.2, capacity: 14, archerSlots: 0, armor: 0.25 });
+SHIP_SPECS.cc_landing = kitSpec('cc_landing', 'Navio de desembarque', { hp: 800, maxSpeed: 4.0, accel: 0.42, turnRate: 0.28, capacity: 14, archerSlots: 0, armor: 0.15 });
+SHIP_SPECS.cc_escort = kitSpec('cc_escort', 'Navio de escolta', { hp: 620, maxSpeed: 5.6, accel: 0.7, turnRate: 0.45, capacity: 14, archerSlots: 0, armor: 0.12 });
 
 /** Identidade visual de cada povo. */
 export interface Faction {

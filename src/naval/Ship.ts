@@ -70,12 +70,15 @@ export class Ship implements Target {
   private wavePhase = Math.random() * 100;
   readonly bob = new THREE.Vector3();
   radius: number;
+  /** resistência mínima (0 = pode afundar); ao chegar nela o navio se rende (`struck`) */
+  minHp = 0;
+  struck = false;
   /** bote auxiliar (naus e galeões) */
   boat: import('./Transport').Rowboat | null = null;
 
   constructor(
     readonly model: ShipModel,
-    readonly factionDef: Faction,
+    public factionDef: Faction,
     private nav: NavalNav,
     private world: NavalWorld,
   ) {
@@ -330,6 +333,11 @@ export class Ship implements Target {
     if (this.state !== 'ok') return;
     const d = damage * (1 - this.spec.armor);
     this.hp -= d;
+    // navio que não afunda nesta cena (capitânia do falcão): arria a bandeira em vez de ir a pique
+    if (this.minHp > 0 && this.hp < this.minHp) {
+      this.hp = this.minHp;
+      this.struck = true;
+    }
     // balanço pelo impacto (lado atingido)
     const side = Math.sign(this.bearingTo(from.x, from.z)) || 1;
     this.kickV -= side * Math.min(1.2, d / 40);

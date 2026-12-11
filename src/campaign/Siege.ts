@@ -283,6 +283,13 @@ export class GateTarget implements Target {
     }
     this.onBroken?.();
   }
+  /** reconstruído (depois da vitória): folhas endireitadas e reforçadas; a passagem segue aberta (cidade aliada) */
+  repair() {
+    const gt = this.gate;
+    if (!gt) return;
+    if (this.broken) for (const l of gt.leaves) l.piv.rotateZ(-0.06 * l.sign);
+    this.hp = this.maxHp;
+  }
 }
 
 /**

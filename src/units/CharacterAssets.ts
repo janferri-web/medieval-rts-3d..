@@ -19,9 +19,11 @@ export type CharacterVariant =
   // cavaleiros com malhas realistas (montados)
   | 'cav_leve' | 'cav_pesada' | 'cav_arqueiro'
   // A Coroa da Serra: rei Branor e os leais vardanos
-  | 'branor' | 'leal_a' | 'leal_b';
+  | 'branor' | 'leal_a' | 'leal_b'
+  // A Coroa Cativa: invasores do reino do falcão (infantaria, marinheira) e prisioneiros (almirante, piloto)
+  | 'cc_infantaria' | 'cc_marinheira' | 'cc_almirante' | 'cc_piloto';
 /** variantes vindas de malhas externas (scripts/characters/importMesh.ts) */
-export const IMPORTED = new Set<CharacterVariant>(['kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro', 'branor', 'leal_a', 'leal_b']);
+export const IMPORTED = new Set<CharacterVariant>(['kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro', 'branor', 'leal_a', 'leal_b', 'cc_infantaria', 'cc_marinheira', 'cc_almirante', 'cc_piloto']);
 export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'archer', 'kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro'];
 
 /** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */

@@ -44,6 +44,11 @@ const SPECS: Record<string, BodySpec> = {
   branor: { female: false, muscle: 0.55, thin: 0.22, height: 0.06, asian: 0.0, african: 0 },
   leal_a: { female: false, muscle: 0.6, thin: 0.22, height: 0.04, asian: 0.0, african: 0 },
   leal_b: { female: true, muscle: 0.5, thin: 0.25, height: 0.04, asian: 0.0, african: 0 },
+  // A Coroa Cativa: invasores do reino do falcão (infantaria de desembarque, combatente do convés) e os NPCs
+  cc_infantaria: { female: false, muscle: 0.65, thin: 0.18, height: 0.08, asian: 0.0, african: 0 },
+  cc_marinheira: { female: true, muscle: 0.55, thin: 0.22, height: 0.04, asian: 0.0, african: 0 },
+  cc_almirante: { female: false, muscle: 0.55, thin: 0.2, height: 0.05, asian: 0.0, african: 0 },
+  cc_piloto: { female: true, muscle: 0.45, thin: 0.28, height: 0.0, asian: 0.0, african: 0 },
 };
 /**
  * Correção do ponto de empunhadura (m, referencial da mão), medida no estúdio: centróide da mão

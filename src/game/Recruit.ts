@@ -6,7 +6,7 @@ import type { Unit } from '../units/Unit';
 import type { Building } from '../buildings/Building';
 import { BALANCE } from '../config/balance';
 import { card, el, icon, bar, costHtml } from '../ui/KingdomUI';
-import { SHIP_SPECS, ShipClass } from '../naval/ShipTypes';
+import { SHIP_SPECS, ShipClass, type CcShipClass } from '../naval/ShipTypes';
 import type { Ship } from '../naval/Ship';
 import type { Cost } from './Economy';
 import { CavalrySystem, MountedKind, MOUNTED } from '../units/Cavalry';
@@ -54,7 +54,8 @@ interface QueueItem {
 /** recrutas treinados ao mesmo tempo em cada edifício */
 export const RECRUIT_PARALLEL = 3;
 
-export const SHIP_BUILD: Record<Exclude<ShipClass, 'cargo'>, { cost: Cost; time: number }> = {
+export type BuildClass = Exclude<ShipClass, 'cargo' | CcShipClass>;
+export const SHIP_BUILD: Record<BuildClass, { cost: Cost; time: number }> = {
   caravel: { cost: { wood: 180, iron: 40, coins: 120 }, time: 40 },
   nau: { cost: { wood: 320, iron: 90, coins: 260 }, time: 60 },
   galleon: { cost: { wood: 520, iron: 160, coins: 450 }, time: 85 },
@@ -65,7 +66,7 @@ export const SHIP_BUILD: Record<Exclude<ShipClass, 'cargo'>, { cost: Cost; time:
   rp_cargo: { cost: { wood: 240, iron: 30, coins: 120 }, time: 50 },
 };
 /** nome curto de cada classe (cartões do estaleiro, nomes da frota) */
-export const SHIP_SHORT: Record<Exclude<ShipClass, 'cargo'>, string> = {
+export const SHIP_SHORT: Record<BuildClass, string> = {
   caravel: 'Caravela',
   nau: 'Nau',
   galleon: 'Galeão',
@@ -85,7 +86,7 @@ export class RecruitSystem {
   private nextId = 1;
   readonly cavalry: CavalrySystem;
   /** navios em construção junto ao Porto */
-  readonly shipyard: { cls: Exclude<ShipClass, 'cargo'>; t: number; total: number; ship: Ship; workers: Worker[]; retry: number }[] = [];
+  readonly shipyard: { cls: BuildClass; t: number; total: number; ship: Ship; workers: Worker[]; retry: number }[] = [];
   readonly fleet: Ship[] = [];
 
   constructor(private k: KingdomController) {
@@ -474,7 +475,7 @@ export class RecruitSystem {
   renderShipyard(body: HTMLElement) {
     const grid = el('div', 'grid');
     // na campanha o estaleiro só faz os barcos do reino de Branor (sem canhões)
-    const list: Exclude<ShipClass, 'cargo'>[] = this.g.campaign?.active ? ['rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'] : ['caravel', 'nau', 'galleon'];
+    const list: BuildClass[] = this.g.campaign?.active ? ['rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'] : ['caravel', 'nau', 'galleon'];
     for (const cls of list) {
       const b = SHIP_BUILD[cls];
       grid.appendChild(card(this.shipThumb(cls), SHIP_SHORT[cls], `${costHtml(b.cost, this.k.economy)}<span class="cost">${icon('clock')}${b.time}s</span>`, {
@@ -497,7 +498,7 @@ export class RecruitSystem {
   }
 
   /** Construção naval progressiva junto ao Porto: casco, mastros e velas surgem aos poucos. */
-  private buildShip(cls: Exclude<ShipClass, 'cargo'>, resumeT = -1) {
+  private buildShip(cls: BuildClass, resumeT = -1) {
     const b = SHIP_BUILD[cls];
     const w = this.k.takeAvailable(this.k.buildings.port.pos);
     if (!w) return false;
@@ -520,7 +521,7 @@ export class RecruitSystem {
   }
 
   /** retoma a obra naval gravada no salvamento (sem cobrar de novo); sem trabalhador livre, devolve o custo */
-  resumeShip(cls: Exclude<ShipClass, 'cargo'>, t: number) {
+  resumeShip(cls: BuildClass, t: number) {
     if (!this.buildShip(cls, t)) this.k.economy.refund(SHIP_BUILD[cls].cost);
   }
 

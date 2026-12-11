@@ -124,6 +124,13 @@ export interface ShipModel {
   spec: ShipSpec;
   /** animação própria do modelo (barcos importados: leme, bandeira, remos) */
   tick?: (ship: import('./Ship').Ship, dt: number, t: number) => void;
+  /** rampas articuladas do modelo (A Coroa Cativa) */
+  gangway?: import('./KitShips').GangwayRig;
+  /** postos de cavalos e de provisões do modelo (local) */
+  horseSlots?: THREE.Vector3[];
+  cargoSlots?: THREE.Vector3[];
+  /** troca as camadas de textura do pano só nesta instância (vela/bandeira capturadas) */
+  swapCloth?: (map: Record<number, number>) => void;
 }
 
 // ---------------------------------------------------------------- forma do casco

@@ -731,6 +731,16 @@ body.titled .cjournal, body.hero-mode .cjournal { visibility: hidden; }
   .cparch p { margin-bottom: 6px; }
   .ccard .cinfo h2 { font-size: 17px; }
 }
+/* ===================== Campanha: A Coroa Cativa ===================== */
+.cparch .ccquote { text-indent: 0; margin: 12px 4px; padding: 10px 12px; border-left: 3px solid #6e1f2a; background: #f7ecd2aa; font-size: 1.08em; font-style: italic; color: #3a1a14; }
+.cportrait.ccscroll img { object-position: 50% 50%; }
+.ccduo { display: flex; flex-wrap: wrap; gap: 10px; width: min(880px, 100%); max-height: 100%; overflow: auto; padding: 12px; background: var(--parch); border: 1px solid var(--brass); border-radius: 12px; box-shadow: 0 12px 44px #000d; }
+.ccduo .ccface { flex: 1 1 300px; min-width: 0; display: grid; grid-template-columns: 34% 1fr; grid-auto-rows: min-content; column-gap: 10px; }
+.ccduo .ccface img { grid-row: 1 / span 4; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 15%; border-radius: 8px; border: 1px solid var(--brass); background: #111; }
+.ccduo .ccface b { color: #f4e3b4; font-size: 16px; margin-bottom: 4px; }
+.ccduo .ccface p { margin: 0 0 6px; }
+.ccduo .cbtns { flex: 1 1 100%; }
+.ccchart .cart img { object-fit: contain; background: #2a2217; }
 /* seletor de quantidade do recrutamento */
 .qtysel { display: flex; align-items: center; gap: 5px; margin: 4px 0 6px; }
 .qtysel > span { display: flex; align-items: center; gap: 4px; margin-right: auto; font: 700 12px Georgia, serif; color: #e8d7b0; }

@@ -91,7 +91,7 @@ export class CombatSystem {
         best = c;
       }
     }
-    if (!best && u.faction === 'invaders' && !u.carrier)
+    if (!best && u.faction === 'invaders' && !u.carrier && !(u as unknown as { noRaze?: boolean }).noRaze)
       for (const b of this.buildings) {
         if (!b.alive) continue;
         const p = b.aimPoint(_v);

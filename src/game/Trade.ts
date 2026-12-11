@@ -25,6 +25,8 @@ const ENTRY = new THREE.Vector2(232, -222);
 export class CargoTrader {
   ship: Ship;
   state: TraderState = 'docked';
+  /** campanha: o Porto está ocupado (frota do falcão, capitânia atracada) — o cargueiro fica ao largo */
+  hold = false;
   timer = 0;
   plank: Gangplank | null = null;
   /** moradores a bordo aguardando o desembarque */
@@ -176,6 +178,8 @@ export class CargoTrader {
         // parte quando o tempo acaba, todos desembarcaram e (carregamento concluído ou porão cheio)
         const loading = (this.at === this.port ? this.loadingActive?.() : this.frontierLoading?.()) ?? false;
         if (this.timer <= 0 && !this.passengers.length && (!loading || this.capacityLeft <= 0 || this.timer < -40)) this.depart();
+        // cais ocupado (campanha: frota inimiga ou capitânia no píer): o cargueiro sai e espera ao largo
+        else if (this.hold && !this.passengers.length) this.depart();
         break;
       }
       case 'departing':
@@ -187,7 +191,7 @@ export class CargoTrader {
         }
         break;
       case 'away':
-        if (this.timer <= 0) this.arrive();
+        if (this.timer <= 0 && !this.hold) this.arrive();
         break;
       case 'arriving':
         if (!s.navigating) {

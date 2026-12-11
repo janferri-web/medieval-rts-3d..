@@ -11,7 +11,7 @@ import { replaceChunk, globalUniforms } from '../render/GlobalUniforms';
  * cor); os remos da galé giram no sombreador em volta do tolete (`aMat.w` = 10+i bombordo, 20+i estibordo).
  */
 
-export type KitId = 'arch' | 'naval' | 'rp';
+export type KitId = 'arch' | 'naval' | 'rp' | 'cc';
 interface Range {
   o: number;
   n: number;
@@ -187,21 +187,24 @@ export class WindKit {
   readonly layers = new Map<KitId, string[]>();
   /** material compartilhado de cada kit (peças procedurais usam o mesmo) */
   readonly shared = new Map<KitId, { m: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial }>();
+  /** camadas alternativas (A Coroa Cativa: vela/bandeira da capitânia capturada → índice da camada) */
+  readonly alt: Record<string, number> = {};
   /** remos da galé (todas as galés remam juntas) */
   readonly oar = { value: new THREE.Vector2() };
 
   /** `base`/`kits`: kit do País do Vento (padrão) ou o da campanha A Coroa da Serra (`./rp/`, ['rp']) */
   static async load(aniso: number, onProgress?: (p: number) => void, BASE = './pv/', kits: KitId[] = ['arch', 'naval']): Promise<WindKit> {
     const k = new WindKit();
-    const kit = (await (await fetch(BASE + 'kit.json')).json()) as { textures: Record<KitId, { file: string; res: number; layers: number; names: string[] }>; models: Record<string, ModelDesc> };
+    const kit = (await (await fetch(BASE + 'kit.json')).json()) as { textures: Record<KitId, { file: string; res: number; layers: number; names: string[]; alt?: Record<string, number> }>; models: Record<string, ModelDesc> };
     for (const id of kits) k.layers.set(id, kit.textures[id].names);
+    for (const id of kits) if (kit.textures[id].alt) Object.assign(k.alt, kit.textures[id].alt);
     for (const id of kits) {
       const t = kit.textures[id];
       k.textures.set(id, await loadStrip(BASE + t.file, t.res, t.layers, aniso));
     }
     const shared = k.shared;
     // kit da campanha: velas, bandeiras e lonas são planos de face única no modelo → face dupla
-    for (const id of kits) shared.set(id, makeMaterial(k.textures.get(id)!, null, null, id === 'rp' ? THREE.DoubleSide : THREE.FrontSide));
+    for (const id of kits) shared.set(id, makeMaterial(k.textures.get(id)!, null, null, id === 'rp' || id === 'cc' ? THREE.DoubleSide : THREE.FrontSide));
     const ids = Object.keys(kit.models);
     let done = 0;
     await Promise.all(
@@ -303,7 +306,7 @@ export class WindKit {
    */
   cutMesh(id: string, cut: { value: number }, scale = 1): THREE.Group {
     const m = this.get(id);
-    const mats = makeMaterial(this.texOf(m.kit), null, null, m.kit === 'rp' ? THREE.DoubleSide : THREE.FrontSide, cut);
+    const mats = makeMaterial(this.texOf(m.kit), null, null, m.kit === 'rp' || m.kit === 'cc' ? THREE.DoubleSide : THREE.FrontSide, cut);
     const g = this.mesh(id);
     g.traverse((o) => {
       const mesh = o as THREE.Mesh;

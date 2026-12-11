@@ -11,8 +11,8 @@ import { BuilderRole } from '../units/Builder';
 import { PorterRole } from './Trade';
 import { SmithRole } from './KingdomController';
 import type { CropId } from '../farm/CropTypes';
-import type { ShipClass } from '../naval/ShipTypes';
-import { UNIT_SPECS, RecruitKind } from './Recruit';
+import { isKitShip, type ShipClass } from '../naval/ShipTypes';
+import { UNIT_SPECS, RecruitKind, type BuildClass } from './Recruit';
 
 /** variantes de soldado gravadas no salvamento (leais de Branor); as demais seguem o padrão da classe */
 const KEEP_VARIANT = new Set<CharacterVariant>(['leal_a', 'leal_b']);
@@ -298,7 +298,7 @@ export class SaveSystem {
     if (d.campaign) g.campaign.afterLoad(d.campaign);
     else if (d.logistics) g.campaign.logistics.resumeRoutes();
     // obra naval interrompida: retoma de onde parou (o casco cresce de novo até o ponto gravado)
-    for (const y of d.shipyard ?? []) if (y.cls !== 'cargo') kc.recruit.resumeShip(y.cls, y.t);
+    for (const y of d.shipyard ?? []) if (y.cls !== 'cargo' && !isKitShip(y.cls)) kc.recruit.resumeShip(y.cls as BuildClass, y.t);
     kc.trader.voyages = d.trader.voyages;
     kc.trader.lastSale = d.trader.lastSale;
     // papel de Guerreiro: Arven, missões, loja e colônia voltam por último (edifícios já existem)

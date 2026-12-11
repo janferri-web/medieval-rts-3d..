@@ -45,13 +45,22 @@ async function main() {
   const texMats = extraMats.filter((m) => m.getBaseColorTexture());
   const flatMats = extraMats.filter((m) => !m.getBaseColorTexture());
   const slots = W / SLOT; // 4 quadros
-  if (texMats.length + (flatMats.length ? 1 : 0) > slots) throw new Error(`peças texturizadas demais: ${texMats.length}`);
-  // retângulo útil (px) de cada material extra no atlas
+  if (texMats.length > slots) throw new Error(`peças texturizadas demais: ${texMats.length}`);
+  // 4 quadros texturizados + cores lisas: o último quadro encolhe e as cores ficam numa coluna de 128 px
+  const squeeze = texMats.length === slots && flatMats.length > 0;
+  // retângulo útil (px) de cada material extra no atlas (+ largura do quadro com margem)
   const rect = new Map<Material, [number, number, number, number]>();
-  texMats.forEach((m, i) => rect.set(m, [i * SLOT + PAD, BODY_H + PAD, SLOT - 2 * PAD, SLOT - 2 * PAD]));
+  const slotW = new Map<Material, number>();
+  texMats.forEach((m, i) => {
+    const sw = squeeze && i === slots - 1 ? SLOT - 128 : SLOT;
+    slotW.set(m, sw);
+    rect.set(m, [i * SLOT + PAD, BODY_H + PAD, sw - 2 * PAD, SLOT - 2 * PAD]);
+  });
+  // lado dos quadradinhos de cor lisa
+  const FS = squeeze ? 32 : SLOT / 4;
   flatMats.forEach((m, i) => {
-    const s = SLOT / 4, x0 = texMats.length * SLOT;
-    rect.set(m, [x0 + (i % 4) * s + s / 2, BODY_H + Math.floor(i / 4) * s + s / 2, 0, 0]);
+    const s = FS, x0 = squeeze ? W - 128 : texMats.length * SLOT, per = squeeze ? 4 : 4;
+    rect.set(m, [x0 + (i % per) * s + s / 2, BODY_H + Math.floor(i / per) * s + s / 2, 0, 0]);
   });
 
   const alb = Buffer.alloc(W * W * 4), orm = Buffer.alloc(W * W * 4), nor = Buffer.alloc(W * W * 4);
@@ -82,14 +91,15 @@ async function main() {
       .extend({ top: PAD, bottom: PAD, left: PAD, right: PAD, extendWith: 'copy' })
       .raw()
       .toBuffer();
-    blit(alb, big, SLOT, SLOT, x - PAD, y - PAD);
-    fill(orm, x - PAD, y - PAD, SLOT, SLOT, [255, Math.round(m.getRoughnessFactor() * 255), Math.round(m.getMetallicFactor() * 255), 255]);
+    const sw = slotW.get(m)!;
+    blit(alb, big, sw, SLOT, x - PAD, y - PAD);
+    fill(orm, x - PAD, y - PAD, sw, SLOT, [255, Math.round(m.getRoughnessFactor() * 255), Math.round(m.getMetallicFactor() * 255), 255]);
   }
   // cores lisas (fatores sRGB → bytes)
   for (const m of flatMats) {
     const [cx, cy] = rect.get(m)!;
     const f = m.getBaseColorFactor();
-    const s = SLOT / 4;
+    const s = FS;
     const lin2s = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
     fill(alb, cx - s / 2, cy - s / 2, s, s, [lin2s(f[0]), lin2s(f[1]), lin2s(f[2]), 255]);
     fill(orm, cx - s / 2, cy - s / 2, s, s, [255, Math.round(m.getRoughnessFactor() * 255), Math.round(m.getMetallicFactor() * 255), 255]);

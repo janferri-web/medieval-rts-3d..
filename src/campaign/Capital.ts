@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import type { Soldier, SoldierKind } from '../units/Soldier';
 import { GateTarget } from './Siege';
-import { CAPITAL } from './CampaignConfig';
+import { CAPITAL, EPILOGUE } from './CampaignConfig';
 
 /**
  * Aldeia da Areia ocupada por Ravian (etapa 6). Zona de defesa sinalizada diante do Portão do Sol
@@ -36,6 +36,11 @@ export class CapitalFront {
   onResponse: (() => void) | null = null;
   onGateBroken: (() => void) | null = null;
   onVictory: (() => void) | null = null;
+  /** depois da vitória: reconstrução da Aldeia da Areia (s de jogo ativo restantes; < 0 = não começou) */
+  rebuildT = -1;
+  rebuilt = false;
+  onRebuilt: (() => void) | null = null;
+  private workT = 0;
 
   constructor(private g: Game) {
     const w = g.wind;
@@ -94,7 +99,8 @@ export class CapitalFront {
   }
 
   update(dt: number, ready: boolean) {
-    if (this.won || this.gateIndex < 0) return;
+    if (this.won) return this.rebuildTick(dt);
+    if (this.gateIndex < 0) return;
     this.checkT -= dt;
     if (this.checkT > 0) return;
     const step = 1 - this.checkT;
@@ -252,10 +258,39 @@ export class CapitalFront {
     }
     if (this.gate && !this.gate.broken) this.gate.breakOpen(true);
     if (!silent) this.onVictory?.();
+    if (!this.rebuilt && this.rebuildT < 0) this.rebuildT = EPILOGUE.rebuildTime;
+  }
+
+  /** progresso da reconstrução (0–1) */
+  get rebuildK() {
+    return this.rebuilt ? 1 : this.rebuildT < 0 ? 0 : 1 - this.rebuildT / EPILOGUE.rebuildTime;
+  }
+  /** obra no portão: poeira e marteladas enquanto os moradores reconstroem; no fim, folhas reparadas */
+  private rebuildTick(dt: number) {
+    if (this.rebuilt || this.rebuildT < 0) return;
+    // só jogo ativo (a simulação parada não reconstrói)
+    if (this.g.timeScale <= 0) return;
+    this.rebuildT -= dt;
+    this.workT -= dt;
+    const gt = this.gateIndex >= 0 ? this.g.wind.gates[this.gateIndex] : null;
+    if (gt && this.workT <= 0) {
+      this.workT = 2.5 + Math.random() * 2;
+      const y = this.g.world.groundAt(gt.x, gt.z);
+      this.g.naval.fx.emit('dust', gt.x + (Math.random() - 0.5) * 4, y + 1 + Math.random() * 3, gt.z, 4, { vy: 0.6, spread: 0.8 });
+      this.g.sfx.thud(gt.x, gt.z, 0.35);
+    }
+    if (this.rebuildT <= 0) this.finishRebuild(false);
+  }
+  private finishRebuild(silent: boolean) {
+    if (this.rebuilt) return;
+    this.rebuilt = true;
+    this.rebuildT = 0;
+    this.gate?.repair();
+    if (!silent) this.onRebuilt?.();
   }
 
   serialize() {
-    return { assault: this.assault, won: this.won, gateHp: this.gate?.hp ?? CAPITAL.gateHp, broken: !!this.gate?.broken, ravianDead: this.won || !!this.ravian?.dead, waves: this.waves };
+    return { rebuildT: Math.round(this.rebuildT), rebuilt: this.rebuilt, assault: this.assault, won: this.won, gateHp: this.gate?.hp ?? CAPITAL.gateHp, broken: !!this.gate?.broken, ravianDead: this.won || !!this.ravian?.dead, waves: this.waves };
   }
   load(d: ReturnType<CapitalFront['serialize']> | undefined) {
     if (!d) return;
@@ -264,6 +299,8 @@ export class CapitalFront {
       this.assault = true;
       this.gate = new GateTarget(this.g, this.gateIndex, CAPITAL.gateHp);
       if (this.gateIndex >= 0) this.gate.breakOpen(true);
+      this.rebuildT = d.rebuildT ?? EPILOGUE.rebuildTime;
+      if (d.rebuilt) this.finishRebuild(true);
       return;
     }
     if (d.assault) this.startAssault({ gateHp: d.gateHp, broken: d.broken, ravianDead: d.ravianDead, waves: d.waves });
