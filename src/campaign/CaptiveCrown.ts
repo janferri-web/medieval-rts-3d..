@@ -926,6 +926,8 @@ export class CaptiveCrown {
 
   private tickOccupation(dt: number) {
     const hp = this.hallPos(), gp = this.gatePoint();
+    // quem ainda descia a rampa quando a aldeia caiu (ou voltou assim do salvamento) entra na guarnição
+    for (const s of [...this.alive('land'), ...this.alive('crew')]) if (!s.carrier && !s.transfer) this.occupy(s);
     this.holdArea('garrison', hp, 50, 8);
     this.defend('garrison', hp);
     this.holdArea('areia', gp, 45, 0);
