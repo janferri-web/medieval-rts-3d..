@@ -57,14 +57,16 @@ export class CampaignFleet {
   private pulse = 0;
 
   constructor(private g: Game) {
-    const mat = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+    // com teste de profundidade: o casco cobre o anel (nada desenhado por cima do navio)
+    const mat = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
     this.selRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), mat(0x74d86a, 0.7));
     this.destMark = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 32).rotateX(-Math.PI / 2), mat(0x9ee88a, 0.8));
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(64 * 3), 3));
-    this.route = new THREE.Line(lg, new THREE.LineDashedMaterial({ color: 0x9ee88a, dashSize: 2, gapSize: 1.4, transparent: true, opacity: 0.75, depthTest: false }));
+    this.route = new THREE.Line(lg, new THREE.LineDashedMaterial({ color: 0x9ee88a, dashSize: 2, gapSize: 1.4, transparent: true, opacity: 0.8 }));
     for (const m of [this.selRing, this.destMark, this.route]) {
-      m.renderOrder = 8;
+      // depois da água (transparente), com teste de profundidade só contra o casco
+      m.renderOrder = 50;
       m.visible = false;
       m.frustumCulled = false;
       g.scene.add(m);
@@ -375,7 +377,7 @@ export class CampaignFleet {
     this.selRing.visible = !!s && s.root.visible;
     this.destMark.visible = this.route.visible = false;
     if (!s || !s.root.visible) return;
-    const y = 0.12;
+    const y = 0.45;
     this.selRing.position.set(s.x, y, s.z);
     this.selRing.rotation.y = s.heading;
     this.selRing.scale.set(s.spec.beam * 0.5 + 2, 1, s.spec.length * 0.5 + 2);
@@ -385,7 +387,7 @@ export class CampaignFleet {
     this.pulse = Math.max(0, this.pulse - dt * 1.5);
     this.destMark.visible = true;
     this.destMark.position.set(end.x, y, end.y);
-    this.destMark.scale.setScalar(2.2 + this.pulse * 2.5 + Math.sin(performance.now() / 300) * 0.15);
+    this.destMark.scale.setScalar(3.5 + this.pulse * 3 + Math.sin(performance.now() / 300) * 0.15);
     const pos = this.route.geometry.getAttribute('position') as THREE.BufferAttribute;
     const n = Math.min(64, pts.length + 1);
     pos.setXYZ(0, s.x, y, s.z);
