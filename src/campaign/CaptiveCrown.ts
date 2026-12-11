@@ -995,7 +995,12 @@ export class CaptiveCrown {
   private surrender() {
     const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.fleet}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>Derrota</h2>${CC_TEXT.yielded.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
     this.modal(n, () => {
-      if (this.g.saves.restoreSnapshot('cc_pre')) return;
+      // o fechamento do cartão volta o histórico (Voltar do Android); recarregar logo em seguida seria
+      // cancelado por essa navegação — o salvamento é restaurado um instante depois
+      if (this.g.saves.hasSnapshot('cc_pre')) {
+        setTimeout(() => this.g.saves.restoreSnapshot('cc_pre'), 400);
+        return;
+      }
       // sem a cópia de antes da invasão (salvamento antigo): o arauto espera outra resposta
       this.g.kc.toasts.say('Não há salvamento de antes da invasão — a guerra continua', 'close', true);
       this.offerT = 60;
