@@ -88,6 +88,8 @@ export class Unit implements Target {
   faceOverride: number | null = null;
   private turnCb: (() => void) | null = null;
   private wadeT = 0;
+  /** verificação (s) de água funda sob uma unidade parada */
+  private drownT = 1;
   /** efeito de passos na água (respingos/ondas), injetado pelo jogo */
   static onWade?: (u: Unit, depth: number) => void;
   /** girando no lugar até a orientação pedida */
@@ -214,6 +216,19 @@ export class Unit implements Target {
       }
       this.syncAvatar();
       return;
+    }
+    // parado em água funda fora de qualquer piso (empurrado para fora do píer, salvamento antigo):
+    // sai andando até a margem livre mais próxima — nunca fica no fundo do lago
+    if (!this.moving && !this.dead && (this.drownT -= dt) <= 0) {
+      this.drownT = 2;
+      if (this.world.waterDepth(this.pos.x, this.pos.z) > 0.9 && this.world.platformAt(this.pos.x, this.pos.z) === null) {
+        const q = this.nav.nearestFree(this.pos.x, this.pos.z, 30);
+        if (q) {
+          this.path = [q];
+          this.pathIdx = 0;
+          this.onArrive = null;
+        }
+      }
     }
     let wantSpeed = 0;
     if (this.moving) {

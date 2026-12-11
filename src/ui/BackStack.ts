@@ -14,22 +14,59 @@ let depth = 0;
  */
 let pending = 0;
 let timer = 0;
+/**
+ * recuo em andamento: history.go() só termina no popstate (assíncrono). Um pushState feito antes disso
+ * faria o recuo pendente cair na entrada errada, e o fechamento seguinte sairia da página (no Android,
+ * fecharia o jogo) — as entradas novas esperam o recuo terminar (`queued`).
+ */
+let inflight = false;
+let inflightT = 0;
+let queued = 0;
 function back() {
+  // um painel aberto durante o recuo ainda nem pôs a entrada: basta não pô-la
+  if (queued > 0) {
+    queued--;
+    return;
+  }
   if (depth - pending <= 0) return;
   pending++;
   if (!timer) timer = window.setTimeout(flush, 0);
 }
 function flush() {
   timer = 0;
-  if (pending <= 0) return;
+  if (pending <= 0 || inflight) return;
   const n = pending;
   pending = 0;
   depth -= n;
   skip++;
+  inflight = true;
+  // sem popstate (navegador que não o entrega): libera depois de um instante
+  clearTimeout(inflightT);
+  inflightT = window.setTimeout(settle, 600);
   try {
     history.go(-n);
   } catch {
     skip--;
+    settle();
+  }
+}
+/** o recuo terminou: põe as entradas que esperavam e faz o próximo recuo pedido */
+function settle() {
+  clearTimeout(inflightT);
+  if (!inflight) return;
+  inflight = false;
+  while (queued > 0) {
+    queued--;
+    push();
+  }
+  if (pending > 0) flush();
+}
+function push() {
+  try {
+    history.pushState({ ov: stack.length }, '');
+    depth++;
+  } catch {
+    /* sem histórico (arquivo local): o X e o Esc continuam valendo */
   }
 }
 
@@ -41,12 +78,11 @@ export function pushBack(close: () => void) {
     pending--;
     return;
   }
-  try {
-    history.pushState({ ov: stack.length }, '');
-    depth++;
-  } catch {
-    /* sem histórico (arquivo local): o X e o Esc continuam valendo */
+  if (inflight) {
+    queued++;
+    return;
   }
+  push();
 }
 /** o painel foi fechado pela própria interface (X): tira-o da pilha e desfaz a entrada do histórico */
 export function dropBack(close: () => void) {
@@ -68,6 +104,7 @@ export const backDepth = () => stack.length;
 window.addEventListener('popstate', () => {
   if (skip > 0) {
     skip--;
+    if (skip === 0) settle();
     return;
   }
   if (depth > 0) depth--;

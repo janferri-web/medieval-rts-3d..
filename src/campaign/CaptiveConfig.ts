@@ -26,6 +26,8 @@ export const CAPTIVE = {
   /** ocupação: sem soldados do reino a este raio do Salão por este tempo, com invasores em terra */
   lossR: 140,
   lossT: 25,
+  /** alarme: soldados do reino parados na aldeia saem ao encontro de invasores a até esta distância (m) */
+  alarmR: 45,
   /** ocupação → mensagem do almirante oferecendo a rendição (s de jogo ativo) */
   offerDelay: 240,
   /** rendição aceita: o jogo volta ao salvamento de antes da invasão com este prazo (s) */
@@ -50,6 +52,12 @@ export const CAPTIVE = {
   captureR: 45,
   /** capitânia: resistência mínima (iça a bandeira branca em vez de afundar — continua recuperável) */
   flagshipMinHp: 0.18,
+  /** escolta (navio do rei): resistência mínima — abaixo dela foge com o rei para o mar aberto (nunca afunda) */
+  escortMinHp: 0.4,
+  /** recompensa da missão: o cofre de guerra do rei, achado no porão da capitânia (moedas de ouro, uma única vez) */
+  reward: 5000,
+  /** prisioneiros ajoelhados diante da tenda (no máximo; os outros ficam presos no porão) */
+  maxKneel: 6,
   /** provisões a embarcar (caixas) */
   provisions: 4,
   art: {
@@ -67,10 +75,10 @@ export const CC_STAGES = {
   repel: { title: 'A Frota do Falcão', goal: 'Repila o desembarque — ou leve as tropas de barco para o outro lado do lago.' },
   occupied: { title: 'A Aldeia Ocupada', goal: 'O falcão ocupa a aldeia. Reúna forças do outro lado do lago.' },
   migrate: { title: 'A Recusa', goal: 'O falcão embarca para atacar a Aldeia da Areia.' },
-  areia: { title: 'O Ataque à Aldeia da Areia', goal: 'Defenda a Aldeia da Areia ao lado de Branor.' },
+  areia: { title: 'O Ataque à Aldeia da Areia', goal: 'Defenda o Portão do Sol ao lado dos leais de Branor.' },
   serra: { title: 'O Recuo à Serra', goal: 'Branor reúne os leais no refúgio da serra.' },
   counter: { title: 'O Contra-ataque', goal: 'Retome as aldeias ocupadas pelo falcão.' },
-  prisoners: { title: 'Os Prisioneiros', goal: 'Fale com o almirante e a piloto.' },
+  prisoners: { title: 'Os Prisioneiros', goal: 'Interrogue os prisioneiros na tenda do almirante.' },
   crossing: { title: 'Do Outro Lado do Mar', goal: 'Embarque tropas, cavalos e provisões e ordene a partida.' },
 } as const;
 export type CcStage = keyof typeof CC_STAGES;
@@ -81,7 +89,13 @@ export const CC_TEXT = {
   scrollTitle: 'Um pergaminho com o selo do falcão',
   scrollFrom: 'Lacrado em cera bordô, chegou num barco de pesca vindo do mar.',
   arrival: 'Velas bordô no horizonte: a frota do falcão chegou à baía.',
-  victory: ['O último invasor largou as armas no cais. A capitânia arriou o falcão e está presa ao píer.', 'O almirante e a piloto da frota foram rendidos a bordo.'],
+  victory: ['O último invasor largou as armas no cais. A capitânia arriou o falcão e está presa ao píer.', 'O almirante, a piloto e os sobreviventes da frota foram feitos prisioneiros.'],
+  /** o rei escapa (na escolta, ou num escaler se a escolta já não existe) */
+  kingFled: 'Na confusão, o rei do falcão — o irmão de Ravian — escapou na escolta, que ganhou o mar aberto antes que alguém a alcançasse.',
+  kingFledBoat: 'Na confusão, o rei do falcão — o irmão de Ravian — escapou num escaler para o mar aberto.',
+  kingFlees: 'A escolta do falcão foge para o mar aberto com o rei a bordo',
+  rewardTitle: 'O Cofre de Guerra',
+  reward: ['No porão da capitânia estava o cofre de guerra do rei: o soldo da frota inteira, em moedas de ouro cunhadas com o falcão.', 'O rei fugiu, mas o ouro ficou.'],
   occupied: [
     'A aldeia caiu sem que uma casa ardesse: o falcão só queria os seus soldados. Quem cruzou o lago está a salvo — ninguém foi atrás.',
     'Os trabalhadores voltaram às lavouras e às minas, mas o que entregam agora enche os porões do falcão.',
@@ -103,7 +117,7 @@ export const CC_TEXT = {
   areiaHeld: ['A Aldeia da Areia resistiu ao falcão.', 'Branor envia os leais para retomar a sua aldeia: eles esperam na praia norte — leve-os de barco.'],
   villageBack: 'A sua aldeia é sua de novo: as entregas voltam ao estoque do reino.',
   areiaBack: 'A Aldeia da Areia está livre do falcão.',
-  retaken: 'O falcão não tem mais ninguém em terra. O almirante se rendeu na capitânia, que continua no píer.',
+  retaken: 'O falcão não tem mais ninguém em terra. O almirante e a tripulação se renderam na capitânia, que é levada ao píer do Porto.',
   admiral: [
     'Cumpri ordens do meu rei. Não espere de mim nem mapas nem desculpas.',
     'Ravian é irmão dele. Enquanto estiver preso aqui, outras frotas virão.',
@@ -113,6 +127,35 @@ export const CC_TEXT = {
     'A rota não está nas estrelas — está nas marcas da costa. Sem mim, a capitânia não acha o porto.',
   ],
   pilotDeal: 'Devolver os feridos',
+  /** interrogatório dos prisioneiros (uma vez cada; fica no diário como relatório) */
+  intel: {
+    strong: {
+      title: 'Pontos fortes do falcão', who: 'O almirante', art: 'admiral' as const, needDeal: false,
+      lines: [
+        '“A frota é o orgulho do meu rei: mais navios do que vocês viram aqui, e tripulações que nasceram no convés.”',
+        '“A infantaria de desembarque usa placas e o escudo do falcão. Luta em fileira cerrada e não recua sem ordem.”',
+        '“O Porto do Falcão tem muralha de pedra, e à noite uma corrente de ferro fecha a baía entre as duas torres.”',
+      ],
+    },
+    geo: {
+      title: 'Geografia do reino do falcão', who: 'A piloto', art: 'pilot' as const, needDeal: true,
+      lines: [
+        '“Do outro lado do mar, a costa é alta e recortada. O Porto do Falcão fica no fundo de uma baía funda, entre dois cabos de rocha.”',
+        '“Ao norte da baía há bancos de areia que só os pilotos da terra conhecem; ao sul, uma enseada rasa onde os pescadores puxam os barcos à praia — dá para desembarcar ali.”',
+        '“Atrás do porto, a cidade sobe a encosta até a fortaleza do rei. Para dentro, colinas secas de pedra e mato, poucos rios, lavoura só nos vales estreitos.”',
+      ],
+    },
+    weak: {
+      title: 'Pontos fracos do falcão', who: 'Os marinheiros feridos', art: 'fleet' as const, needDeal: true,
+      lines: [
+        '“Nossos navios não levam canhões: abordam e desembarcam, mas não batem muralha nem aguentam um duelo de artilharia.”',
+        '“Quase não há cavalos no reino — as colinas não deixam. Uma carga de cavalaria em campo aberto desfaz a nossa fileira.”',
+        '“Temos poucos arqueiros. E o trigo vem pelo mar: com a baía fechada, a cidade passa fome em poucas semanas.”',
+        '“Desde que Ravian foi preso, os senhores das colinas murmuram contra o rei. Nem todos lutariam por ele.”',
+      ],
+    },
+  },
+  reportTitle: 'Relatório dos prisioneiros',
   route: [
     'A piloto abre a carta sobre a mesa da tenda: as marcas da costa levam a um único porto do outro lado do mar — o Porto do Falcão, de onde a frota partiu.',
     'Com a capitânia e a piloto a bordo, a travessia está aberta.',

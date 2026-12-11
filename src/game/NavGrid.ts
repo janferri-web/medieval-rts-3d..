@@ -249,7 +249,10 @@ export class NavGrid {
     const g = this.nearestFree(bx, bz, 14);
     if (!s || !g) return null;
     const S = this.idx(s.x, s.y), G = this.idx(g.x, g.y);
-    if (S === G) return [new THREE.Vector2(bx, bz)];
+    // destino dentro de bloqueio longe da célula livre (água funda, sob o píer, casco): termina na
+    // célula livre — antes o último passo ia reto até o ponto pedido e o soldado entrava andando no lago
+    const end = !this.isFree(bx, bz) && Math.hypot(bx - g.x, bz - g.y) > 1.8 ? new THREE.Vector2(g.x, g.y) : new THREE.Vector2(bx, bz);
+    if (S === G) return [end];
     if (!escape ? !this.connected(S, G) : !this.reachableNear(S, G, escape + 1)) return null;
     const id = ++this.searchId;
     const N = this.size;
@@ -304,7 +307,7 @@ export class NavGrid {
     const cells: THREE.Vector2[] = [];
     for (let k = G; k !== -1; k = this.from[k]) cells.push(new THREE.Vector2((k % N) + this.x0, Math.floor(k / N) + this.z0));
     cells.reverse();
-    cells[cells.length - 1] = new THREE.Vector2(bx, bz);
+    cells[cells.length - 1] = end;
     cells[0] = new THREE.Vector2(ax, az);
     // suavização: remove pontos intermediários com linha de visada livre
     const out: THREE.Vector2[] = [cells[0]];

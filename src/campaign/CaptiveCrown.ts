@@ -38,6 +38,9 @@ interface FleetShip {
   /** vigia do desembarque: tempo parado sem rota e tentativas */
   stuckT?: number;
   tries?: number;
+  /** retirando-se para o mar aberto (sai de cena fora da vista da câmera) */
+  leaving?: boolean;
+  leaveT?: number;
 }
 /**
  * papéis dos invasores: `land`/`crew` desembarcando e atacando; `garrison` ocupa a aldeia; `migrant`
@@ -65,14 +68,18 @@ interface Placed {
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _inv = new THREE.Matrix4();
+const _pm = new THREE.Matrix4();
+const _fr = new THREE.Frustum();
+const _sph = new THREE.Sphere();
 
 /**
  * "A Coroa Cativa" (modo Rei, depois da Coroa da Serra): Ravian preso numa cela junto ao Salão Real,
  * o ultimato do irmão dele (prazo de ~30 min de jogo ativo, salvo), a frota do falcão (capitânia,
- * navio de desembarque e escolta, sem canhões) que desembarca pelas rampas dos modelos, duas rotas
- * (vitória no Porto / recuo ao Jalapão → cerco → contra-ataque), prisioneiros, carta de bordo (rota
- * revelada uma vez) e a capitânia capturada, que o jogador carrega e faz partir. Os modelos `cc` e os
- * quatro personagens só carregam quando o capítulo começa.
+ * navios de desembarque e a escolta do rei, sem canhões) que desembarca pelas rampas dos modelos, duas
+ * rotas (vitória no Porto / aldeia ocupada → rendição ou ataque à Aldeia da Areia → contra-ataque), o
+ * rei que foge na escolta, prisioneiros (interrogatório, carta de bordo revelada uma vez), o cofre de
+ * guerra e a capitânia capturada, que o jogador carrega e faz partir. Os modelos `cc` e os quatro
+ * personagens só carregam quando o capítulo começa.
  */
 export class CaptiveCrown {
   stage: Stage = 'idle';
@@ -112,6 +119,14 @@ export class CaptiveCrown {
   /** força de ataque: reunida na praia norte (s desde o primeiro desembarque) / já em marcha */
   private rallyT = 0;
   private marched = false;
+  /** o rei do falcão fugiu na escolta (uma vez) */
+  kingFled = false;
+  /** cofre de guerra entregue (uma vez, nunca de novo ao recarregar) */
+  rewarded = false;
+  /** prisioneiros feitos (rendidos em terra e tripulação da capitânia) */
+  captives = 0;
+  /** interrogatório: assuntos já revelados (relatório no diário) */
+  intel: string[] = [];
   private checkT = 0;
   kit: WindKit | null = null;
   private loading: Promise<boolean> | null = null;
@@ -372,7 +387,15 @@ export class CaptiveCrown {
   }
   showStageCard(st: CcStage, extra: string[] = [], after?: () => void) {
     const s = CC_STAGES[st];
-    const art = st === 'prepare' || st === 'repel' ? CAPTIVE.art.fleet : st === 'prisoners' ? CAPTIVE.art.admiral : st === 'crossing' ? CAPTIVE.art.chart : CAPTIVE.art.fleet;
+    // ilustrações: frota (invasão/ocupação), Portão do Sol (Aldeia da Areia), refúgio da serra,
+    // travessia de barco (contra-ataque), almirante (prisioneiros), carta (travessia)
+    const art =
+      st === 'areia' ? 'campaign/rp_m06_a_queda_ravian.jpg'
+      : st === 'serra' ? 'campaign/rp_m03_o_rei_perdido.jpg'
+      : st === 'counter' ? 'campaign/rp_m01_a_outra_margem.jpg'
+      : st === 'prisoners' ? CAPTIVE.art.admiral
+      : st === 'crossing' ? CAPTIVE.art.chart
+      : CAPTIVE.art.fleet;
     const n = el('div', 'ccard', `<div class="cart"><img src="${art}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>${s.title}</h2>${extra.map((p) => `<p>${p}</p>`).join('')}<p><b>${s.goal}</b></p><div class="cbtns"></div></div>`);
     this.modal(n, after);
   }
@@ -414,15 +437,18 @@ export class CaptiveCrown {
     const l1 = spawn('cc_landing', 'Desembarque I', 'landing');
     const l2 = spawn('cc_landing', 'Desembarque II', 'landing');
     const es = spawn('cc_escort', 'Escolta do Falcão', 'escort');
+    es.ship.minHp = es.ship.spec.hp * CAPTIVE.escortMinHp;
     this.board(flag.ship, Array(CAPTIVE.flagshipCrew).fill('swordsman'), 'cc_marinheira', 'crew');
     this.board(l1.ship, CAPTIVE.landingTroops, 'cc_infantaria', 'land');
     this.board(l2.ship, CAPTIVE.landingTroops, 'cc_infantaria', 'land');
+    // escolta = navio do rei: a guarda fica no convés, ao largo (não desembarca nem conta na batalha)
     this.board(es.ship, CAPTIVE.escortTroops, 'cc_marinheira', 'land');
+    this.royalGuard(es);
     // almirante e piloto no tombadilho da capitânia (figurantes presos ao convés)
     this.deckNpcs(flag.ship);
     this.startLanding(l1, 0);
     this.startLanding(l2, 1);
-    this.startLanding(es, 2);
+    this.watch(es);
     this.sail(flag);
     g.sfx.chime();
     g.kc.toasts.say(CC_TEXT.arrival, 'ship', true);
@@ -431,6 +457,33 @@ export class CaptiveCrown {
     g.saves.save();
   }
 
+  /** a guarda do rei, no convés da escolta: fora da contagem da batalha */
+  private royalGuard(f: FleetShip) {
+    for (const a of f.ship.aboard) this.inv.delete(a.unit as Soldier);
+  }
+  /**
+   * a escolta do rei fica ao largo, perto da entrada da baía e fora do canal da frota (a reta da
+   * chegada ao Porto e às praias): no caminho, a capitânia se arrastava minutos atrás dela
+   */
+  private watch(f: FleetShip) {
+    const p = this.port.pos, st = CAPTIVE.fleetStart, nav = this.g.naval.nav;
+    const dx = p.x - st.x, dz = p.z - st.z, L = Math.hypot(dx, dz) || 1;
+    const ux = dx / L, uz = dz / L;
+    let w: THREE.Vector2 | null = null;
+    search: for (const along of [0.25, 0.15, 0.35])
+      for (const side of [70, -70, 55, -55, 90, -90]) {
+        const x = st.x + ux * L * along - uz * side, z = st.z + uz * L * along + ux * side;
+        const q = nav.nearestOk(x, z, f.ship.spec, 12);
+        if (!q) continue;
+        // longe da reta de chegada (distância ao segmento entrada → Porto)
+        const t = Math.max(0, Math.min(1, ((q.x - st.x) * ux + (q.y - st.z) * uz) / L));
+        if (Math.hypot(st.x + ux * L * t - q.x, st.z + uz * L * t - q.y) < 40) continue;
+        w = q;
+        break search;
+      }
+    f.anchored = true;
+    if (w) f.ship.goTo(w.x, w.y, undefined, 8);
+  }
   /** tropas do falcão nos postos do convés (nunca nascem em terra) */
   private board(s: Ship, kinds: SoldierKind[], v: CharacterVariant, role: InvRole, hp?: number[]) {
     const g = this.g;
@@ -633,6 +686,12 @@ export class CaptiveCrown {
   private tickShip(f: FleetShip, dt: number) {
     const s = f.ship;
     f.op?.update(dt);
+    if (f.leaving) return this.tickLeave(f, dt);
+    // escolta do rei batida (bandeira arriada): foge com o rei, sem deixar ninguém no meio da rampa
+    if (f.role === 'escort' && s.alive && s.struck && !this.captured && !(f.op && f.op.inTransit > 0)) {
+      this.kingFlee(f);
+      return;
+    }
     // desembarque sem rota até a praia (navio parado, ainda aproximando): tenta outra praia; depois de 3, desiste
     if (f.op && f.op.phase === 'aproximando' && !s.navigating && s.alive) {
       f.stuckT = (f.stuckT ?? 0) + dt;
@@ -798,11 +857,13 @@ export class CaptiveCrown {
     else this.lossT = Math.max(0, this.lossT - dt * 2);
     if (this.lossT >= CAPTIVE.lossT) return this.occupyVillage();
     this.hunt(land, hp, CAPTIVE.lossR);
+    this.alarm(land, hp);
     // vitória: ninguém do falcão em terra nem descendo; quem ficou a bordo depois do desembarque se rende
     const fs = this.flag;
     const crewDocked = fs?.dock === 'docked' || !fs?.ship.alive;
     // os últimos dispersos (≤ 2) largam as armas quando o reino domina claramente a aldeia
-    const stragglers = land.length <= 2 && this.sinceLaunch > 240 && this.kingdomNear(hp.x, hp.z, CAPTIVE.lossR) >= 6;
+    // (pelo menos o dobro deles na aldeia; antes exigia 6, e um invasor perdido segurava a batalha para sempre)
+    const stragglers = land.length <= 2 && this.sinceLaunch > 240 && this.kingdomNear(hp.x, hp.z, CAPTIVE.lossR) >= Math.max(2, land.length * 2);
     if ((!land.length || stragglers) && !inTransit && crewDocked && (aboard === 0 || this.sinceLaunch > 240) && this.sinceLaunch > 20) this.victory();
     this.campaign.refreshTracker();
   }
@@ -850,6 +911,23 @@ export class CaptiveCrown {
       s.moveTo(best.pos.x, best.pos.z, undefined, { clip: `${s.prefix}Run`, speed: s.runSpeed });
     }
   }
+  /**
+   * alarme na aldeia: soldado do reino parado no posto (sem ordem em curso) sai ao encontro do invasor
+   * em terra mais próximo a até `alarmR` m — antes só reagia ao alcance de visão (~22 m) e os grupos
+   * eram batidos um a um. O posto (`hold`) fica: vencida a luta, ele volta.
+   */
+  private alarm(land: Soldier[], hp: THREE.Vector3) {
+    if (!land.length) return;
+    for (const u of this.kingdomSoldiers()) {
+      if (u.target || u.moving || u.dead || Math.hypot(u.pos.x - hp.x, u.pos.z - hp.z) > CAPTIVE.lossR) continue;
+      let best: Soldier | null = null, bd = CAPTIVE.alarmR;
+      for (const s of land) {
+        const d = Math.hypot(s.pos.x - u.pos.x, s.pos.z - u.pos.z);
+        if (d < bd) (bd = d), (best = s);
+      }
+      if (best) u.target = best;
+    }
+  }
   get flag() {
     return this.fleet.find((f) => f.role === 'flagship') ?? null;
   }
@@ -857,10 +935,11 @@ export class CaptiveCrown {
   private victory() {
     if (this.route) return;
     this.route = 'victory';
-    for (const s of this.alive()) s.die();
+    // os dispersos em terra largam as armas e são levados presos (antes caíam mortos de uma vez)
+    this.yieldUnits(this.ashore(), this.quay());
     this.capture();
     this.g.sfx.chime();
-    this.showStageCard('prisoners', CC_TEXT.victory, () => this.focusTent());
+    this.showStageCard('prisoners', [...CC_TEXT.victory, this.fledText()], () => this.rewardCard(() => this.focusTent()));
     this.g.saves.save();
   }
 
@@ -1071,10 +1150,11 @@ export class CaptiveCrown {
     }
     let need = CAPTIVE.areiaForce - this.alive('assault').length;
     for (const o of this.fleet) {
-      if (o.role === 'flagship' || !o.ship.alive || o.op) continue;
+      // a escolta do rei não entra no ataque
+      if (o.role !== 'landing' || !o.ship.alive || o.op || o.leaving) continue;
       if (need > 0 && !o.ship.aboard.length) {
         const kinds = CAPTIVE.landingTroops.slice(0, Math.min(need, o.ship.model.slots.length));
-        this.board(o.ship, kinds, o.role === 'escort' ? 'cc_marinheira' : 'cc_infantaria', 'assault');
+        this.board(o.ship, kinds, 'cc_infantaria', 'assault');
         need -= kinds.length;
       }
       for (const a of o.ship.aboard) if (this.inv.has(a.unit as Soldier)) this.inv.set(a.unit as Soldier, 'assault');
@@ -1238,22 +1318,112 @@ export class CaptiveCrown {
     }
     // os últimos (≤ 2) largam as armas quando o reino domina o lugar e vão embora a pé
     if (list.length > 2 || this.kingdomNear(c.x, c.z, 60) < 3) return;
+    // presos: na aldeia, levados ao cais; na Aldeia da Areia, para dentro do Portão do Sol
     const G = this.gate();
-    const out = role === 'areia' ? new THREE.Vector3(G.x + G.ox * 120, 0, G.z + G.oz * 120) : this.quay();
+    this.yieldUnits(list, role === 'areia' ? new THREE.Vector3(G.x - G.ox * 14, 0, G.z - G.oz * 14) : this.quay());
+    this.g.kc.toasts.say(role === 'areia' ? 'Os últimos do falcão na Aldeia da Areia se rendem e são feitos prisioneiros' : 'Os últimos homens do falcão na aldeia se rendem e são feitos prisioneiros', 'crown', true);
+  }
+  /** invasores que largam as armas: andam desarmados até o ponto de guarda e saem de cena como prisioneiros */
+  private yieldUnits(list: Soldier[], to: THREE.Vector3) {
     for (const s of list) {
+      if (s.dead) continue;
       this.inv.delete(s);
+      this.captives++;
       s.faction = 'wind';
       s.target = null;
       s.hold = null;
       s.march = null;
       (s as unknown as { ai: boolean }).ai = false;
+      // armas no chão: anda desarmado (passo comum, sem a pose de guarda)
+      s.avatar.equip('main', null, 'rightFist');
+      s.avatar.equip('shield', null, 'leftArm');
+      s.avatar.unequipBow();
       const gone = () => {
         if (!s.dead) this.g.units.remove(s);
       };
-      if (!s.moveTo(out.x, out.z, gone, { clip: `${s.prefix}Walk`, speed: s.walkSpeed })) gone();
+      const q = this.g.nav.nearestFree(to.x + (Math.random() - 0.5) * 6, to.z + (Math.random() - 0.5) * 6, 8);
+      if (!q || !s.moveTo(q.x, q.y, gone, { clip: 'walk', speed: BALANCE.walkSpeed })) gone();
     }
-    this.g.kc.toasts.say(role === 'areia' ? 'Os últimos do falcão na Aldeia da Areia se rendem' : 'Os últimos homens do falcão na aldeia se rendem', 'crown', true);
   }
+  /** a escolta foge com o rei: larga o desembarque e ganha o mar aberto (os que estão a bordo vão com ela) */
+  private kingFlee(f: FleetShip, quiet = false) {
+    if (f.leaving) return;
+    this.kingFled = true;
+    this.leave(f);
+    if (!quiet) {
+      this.g.kc.toasts.say(CC_TEXT.kingFlees, 'ship', true);
+      this.g.saves.save();
+    }
+  }
+  /** navio do falcão que se retira: sem desembarque, ninguém a bordo conta mais na batalha */
+  private leave(f: FleetShip) {
+    f.leaving = true;
+    f.leaveT = 0;
+    f.op?.dispose();
+    f.op = null;
+    f.ramp?.close();
+    f.ramp = null;
+    f.anchored = false;
+    f.north = false;
+    for (const a of f.ship.aboard) this.inv.delete(a.unit as Soldier);
+    const ex = this.exitPoint(f.ship);
+    if (!f.ship.goTo(ex.x, ex.y, undefined, 12)) f.leaveT = 8;
+  }
+  /** saída para o mar aberto: além do ponto de chegada da frota, na água navegável mais a leste */
+  private exitPoint(s: Ship) {
+    const st = CAPTIVE.fleetStart, nav = this.g.naval.nav;
+    for (const [dx, dz] of [[56, -40], [40, -20], [20, 0], [0, 0]]) {
+      const p = nav.nearestOk(st.x + dx, st.z + dz, s.spec, 24);
+      if (p) return p;
+    }
+    return new THREE.Vector2(st.x, st.z);
+  }
+  /** chegou ao largo (ou parou): sai de cena só fora da vista da câmera — nunca some diante do jogador */
+  private tickLeave(f: FleetShip, dt: number) {
+    f.leaveT = (f.leaveT ?? 0) + dt;
+    const s = f.ship;
+    if (!s.alive) return this.dropShip(f);
+    const ex = this.exitPoint(s);
+    const there = Math.hypot(s.x - ex.x, s.z - ex.y) < 30 || (!s.navigating && f.leaveT > 8);
+    if (!there) return;
+    if (!s.navigating) s.throttle = 0;
+    if (!this.onScreen(s.x, s.z) || f.leaveT > 600) this.dropShip(f);
+  }
+  private onScreen(x: number, z: number) {
+    const cam = this.g.camera;
+    cam.updateMatrixWorld();
+    _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    _fr.setFromProjectionMatrix(_pm);
+    _v.set(x, 4, z);
+    return _fr.intersectsSphere(_sph.set(_v, 18)) && cam.position.distanceTo(_v) < 520;
+  }
+  private dropShip(f: FleetShip) {
+    for (const a of f.ship.aboard) {
+      const u = a.unit as Unit;
+      this.inv.delete(u as Soldier);
+      u.carrier = null;
+      if (!u.dead) this.g.units.remove(u);
+    }
+    f.ship.aboard.length = 0;
+    f.ship.root.visible = false;
+    this.g.naval.remove(f.ship);
+    const i = this.fleet.indexOf(f);
+    if (i >= 0) this.fleet.splice(i, 1);
+  }
+  private fledText() {
+    return this.fleet.some((o) => o.role === 'escort') || this.kingFled ? CC_TEXT.kingFled : CC_TEXT.kingFledBoat;
+  }
+  /** cartão da recompensa (o ouro já entrou no caixa na captura) */
+  private rewardCard(after?: () => void) {
+    const n = el(
+      'div',
+      'ccard',
+      `<div class="cart"><img src="${CAPTIVE.art.fleet}" alt=""></div><div class="cinfo"><small>A Coroa Cativa · Recompensa</small><h2>${CC_TEXT.rewardTitle}</h2>${CC_TEXT.reward.map((p) => `<p>${p}</p>`).join('')}<p class="ccreward">${icon('coins')}<b>+${CAPTIVE.reward.toLocaleString('pt-BR')} moedas de ouro</b></p><div class="cbtns"></div></div>`,
+    );
+    this.g.sfx.chime();
+    this.modal(n, after);
+  }
+
   /** nenhum invasor em terra: a capitânia é tomada e os prisioneiros vão para a tenda */
   private retaken() {
     this.villageLost = false;
@@ -1261,7 +1431,7 @@ export class CaptiveCrown {
     this.divert();
     this.capture();
     this.g.sfx.chime();
-    this.showStageCard('prisoners', [CC_TEXT.retaken], () => this.focusTent());
+    this.showStageCard('prisoners', [CC_TEXT.retaken, this.fledText()], () => this.rewardCard(() => this.focusTent()));
     this.g.saves.save();
   }
 
@@ -1272,8 +1442,19 @@ export class CaptiveCrown {
     this.captured = true;
     this.stage = 'prisoners';
     const g = this.g;
-    for (const s of this.alive()) if (s.carrier) s.die();
     const f = this.flag;
+    // a tripulação ainda a bordo da capitânia se rende com ela (presos no porão, não morrem no convés)
+    if (f) {
+      for (const a of [...f.ship.aboard]) {
+        const u = a.unit as Soldier;
+        if (u.faction !== 'invaders') continue;
+        f.ship.aboard.splice(f.ship.aboard.indexOf(a), 1);
+        this.inv.delete(u);
+        u.carrier = null;
+        g.units.remove(u);
+        this.captives++;
+      }
+    }
     if (f) {
       this.flip(f.ship);
       // longe do píer (levando tropas ao norte, ou à deriva): volta e atraca com as cores do reino
@@ -1284,12 +1465,18 @@ export class CaptiveCrown {
         this.sail(f);
       }
     }
-    for (const o of this.fleet) {
-      if (o.role === 'flagship' || !o.ship.alive) continue;
-      o.op?.dispose();
-      o.op = null;
-      const st = CAPTIVE.fleetStart;
-      o.ship.goTo(st.x, st.z, undefined, 12);
+    // os outros navios se retiram para o mar aberto; a escolta leva o rei
+    for (const o of [...this.fleet]) {
+      if (o.role === 'flagship' || !o.ship.alive || o.leaving) continue;
+      if (o.role === 'escort') this.kingFlee(o, true);
+      else this.leave(o);
+    }
+    if (!this.kingFled) this.kingFled = true;
+    // o cofre de guerra do rei (uma única vez)
+    if (!this.rewarded) {
+      this.rewarded = true;
+      g.kc.economy.coins += CAPTIVE.reward;
+      g.kc.economy.changed();
     }
     // almirante e piloto descem presos para a tenda de comando, na praia junto ao Porto
     for (const n of [...this.npcs] as (Npc & { ship?: Ship })[]) if (n.ship) this.dropNpc(n);
@@ -1335,6 +1522,24 @@ export class CaptiveCrown {
     this.npc('cc_piloto', se.x, se.z, T.yaw + Math.PI * 0.8, 'idle', T.y, 'invaders');
     const bp = this.at(T, 'estampante');
     this.place('estandarte', bp.x, bp.z, T.yaw, undefined, false);
+    this.kneelPrisoners();
+  }
+  /** prisioneiros ajoelhados em fila diante da tenda, sem armas, em células livres (os outros, no porão) */
+  private kneelPrisoners() {
+    const T = this.tent!, g = this.g;
+    const n = Math.min(CAPTIVE.maxKneel, Math.max(3, this.captives));
+    const fx = Math.sin(T.yaw), fz = Math.cos(T.yaw), rx = Math.cos(T.yaw), rz = -Math.sin(T.yaw);
+    let k = 0;
+    for (let row = 0; row < 3 && k < n; row++)
+      for (let i = 0; i < 4 && k < n; i++) {
+        const lat = (i - 1.5) * 1.5, fwd = 6.2 + row * 1.6;
+        const x = T.x + fx * fwd + rx * lat, z = T.z + fz * fwd + rz * lat;
+        if (!g.nav.isFree(x, z) || g.world.isWater(x, z)) continue;
+        const v: CharacterVariant = k % 3 === 2 ? 'cc_marinheira' : 'cc_infantaria';
+        // de frente para a tenda (vigiados pela sentinela)
+        this.npc(v, x, z, T.yaw + Math.PI, 'swKneelIdle', undefined, 'invaders');
+        k++;
+      }
   }
   private focusTent() {
     const T = this.tent;
@@ -1354,6 +1559,21 @@ export class CaptiveCrown {
     const close = this.campaign.open(n, () => (this.busy = false));
     this.busy = true;
     const btns = n.querySelector('.cbtns')!;
+    // interrogatório: o almirante fala dos pontos fortes por orgulho; geografia e pontos fracos só
+    // depois da troca dos feridos (a piloto e os marinheiros devolvidos)
+    const ask = el('div', 'ccask');
+    for (const [id, t] of Object.entries(CC_TEXT.intel)) {
+      const locked = t.needDeal && !this.dealt;
+      const b = el('button', 'tbtn' + (this.intel.includes(id) ? ' done' : ''), `${icon(id === 'geo' ? 'map' : id === 'strong' ? 'shield' : 'eye')}${t.title.replace(' do falcão', '').replace(' do reino', '')}${locked ? '<small> · após a troca</small>' : ''}`);
+      b.title = locked ? 'Depois da troca dos feridos' : t.who;
+      b.disabled = locked;
+      b.onclick = () => {
+        close();
+        this.showIntel(id as keyof typeof CC_TEXT.intel, () => this.showPrisoners());
+      };
+      ask.appendChild(b);
+    }
+    btns.before(ask);
     const deal = el('button', 'tbtn primary', this.routeKnown ? 'Ver a carta de bordo' : CC_TEXT.pilotDeal);
     deal.onclick = () => {
       close();
@@ -1363,6 +1583,24 @@ export class CaptiveCrown {
     const later = el('button', 'tbtn', 'Depois');
     later.onclick = () => close();
     btns.append(later, deal);
+  }
+  /** um assunto do interrogatório (revelado uma vez; depois fica no relatório do diário) */
+  showIntel(id: keyof typeof CC_TEXT.intel, after?: () => void) {
+    const t = CC_TEXT.intel[id];
+    if (!this.intel.includes(id)) {
+      this.intel.push(id);
+      this.g.saves.save();
+    }
+    const art = t.art === 'admiral' ? CAPTIVE.art.admiral : t.art === 'pilot' ? CAPTIVE.art.pilot : CAPTIVE.art.fleet;
+    const n = el('div', 'ccard', `<div class="cart"><img src="${art}" alt=""></div><div class="cinfo"><small>Interrogatório · ${t.who}</small><h2>${t.title}</h2>${t.lines.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
+    this.modal(n, after, 'Voltar');
+  }
+  /** relatório reunido de tudo o que os prisioneiros contaram (diário) */
+  showReport() {
+    const parts = (Object.keys(CC_TEXT.intel) as (keyof typeof CC_TEXT.intel)[]).filter((k) => this.intel.includes(k));
+    const body = parts.map((k) => `<p><b>${CC_TEXT.intel[k].title}</b> <small>(${CC_TEXT.intel[k].who.toLowerCase()})</small></p>${CC_TEXT.intel[k].lines.map((p) => `<p>${p}</p>`).join('')}`).join('');
+    const n = el('div', 'ccard ccreport', `<div class="cart"><img src="${CAPTIVE.art.chart}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>${CC_TEXT.reportTitle}</h2>${body}<div class="cbtns"></div></div>`);
+    this.modal(n);
   }
   /** rota revelada uma única vez: a travessia abre e a capitânia fica sob o comando do jogador */
   private revealRoute() {
@@ -1688,7 +1926,11 @@ export class CaptiveCrown {
     if (this.villageLost) steps.push({ text: `Guarnição na aldeia: ${this.alive('garrison').length + this.alive('migrant').length}`, done: false });
     if (this.areiaLost) steps.push({ text: `Guarnição na Aldeia da Areia: ${this.alive('areia').length}`, done: false });
     if (this.villageLost && this.tribute > 0) steps.push({ text: `Entregas tomadas pelo falcão: ${Math.round(this.tribute)}`, done: false });
-    if (this.stage === 'prisoners') steps.push({ text: 'Toque na tenda do almirante', done: false });
+    if (this.stage === 'prisoners' || this.stage === 'crossing') {
+      const all = Object.keys(CC_TEXT.intel).length;
+      if (this.stage === 'prisoners') steps.push({ text: 'Toque na tenda do almirante', done: false });
+      steps.push({ text: `Interrogatório: ${this.intel.length}/${all}`, done: this.intel.length >= all });
+    }
     if (this.stage === 'crossing') {
       const f = this.flag;
       steps.push({ text: `A bordo: ${f?.ship.aboard.length ?? 0} tropas, ${this.aboardHorse.size} cavalos, ${this.provisions} provisões`, done: false });
@@ -1699,6 +1941,8 @@ export class CaptiveCrown {
   journalRows(row: (label: string, sub: string, fn: () => void) => void) {
     if (this.scroll) row('Ultimato do falcão', 'O pergaminho do irmão de Ravian', () => this.showUltimatum());
     if (this.routeKnown) row('Carta de bordo', 'A rota para o Porto do Falcão', () => this.showChart());
+    if (this.intel.length) row(CC_TEXT.reportTitle, `${this.intel.length} de ${Object.keys(CC_TEXT.intel).length} assuntos — geografia, forças e fraquezas do falcão`, () => this.showReport());
+    if (this.rewarded) row(CC_TEXT.rewardTitle, `+${CAPTIVE.reward.toLocaleString('pt-BR')} moedas de ouro`, () => this.rewardCard());
   }
 
   // ======================================================================== salvamento
@@ -1706,7 +1950,7 @@ export class CaptiveCrown {
     if (this.stage === 'idle' && !this.custody) return undefined;
     const r1 = (v: number) => Math.round(v * 10) / 10;
     const fleet = this.fleet.filter((f) => f.ship.state === 'ok').map((f) => ({
-      role: f.role, cls: f.ship.spec.cls, x: r1(f.ship.x), z: r1(f.ship.z), h: Math.round(f.ship.heading * 1000) / 1000, hp: Math.round(f.ship.hp), dock: f.dock, anchored: f.anchored || (!!f.op && f.op.phase === 'concluído'), north: !!f.north,
+      role: f.role, leaving: !!f.leaving, cls: f.ship.spec.cls, x: r1(f.ship.x), z: r1(f.ship.z), h: Math.round(f.ship.heading * 1000) / 1000, hp: Math.round(f.ship.hp), dock: f.dock, anchored: f.anchored || (!!f.op && f.op.phase === 'concluído'), north: !!f.north,
       // tropas do falcão a bordo (tipo, variante, vida) — as do reino vão por nome e posto
       inv: f.ship.aboard.filter((a) => (a.unit as Unit).faction === 'invaders').map((a) => ({ k: (a.unit as Soldier).kind, v: (a.unit as Unit).avatar.variant, hp: Math.round((a.unit as Unit).hp), slot: a.slot, role: this.inv.get(a.unit as Soldier) })),
       own: f.ship.aboard.filter((a) => (a.unit as Unit).faction === 'kingdom').map((a) => ({ n: (a.unit as Unit).name, x: r1((a.unit as Unit).pos.x), z: r1((a.unit as Unit).pos.z), slot: a.slot })),
@@ -1718,6 +1962,7 @@ export class CaptiveCrown {
       stage: this.stage, custody: this.custody, scroll: this.scroll, wait: this.wait, left: Math.round(this.left * 10) / 10, route: this.route, routeKnown: this.routeKnown, dealt: this.dealt,
       captured: this.captured, departed: this.departed, next: this.nextChapter, provisions: this.provisions, warned: this.warned, since: this.sinceLaunch, counterSent: this.counterSent,
       villageLost: this.villageLost, areiaLost: this.areiaLost, tribute: Math.round(this.tribute), offerT: this.offerT >= 1e8 ? 30 : Math.round(this.offerT), migT: Math.round(this.migT), boarding: this.boarding, areiaT: this.areiaT, serraT: Math.round(this.serraT), alliesSent: this.alliesSent, rallyT: Math.round(this.rallyT), marched: this.marched,
+      kingFled: this.kingFled, rewarded: this.rewarded, captives: this.captives, intel: this.intel,
       cell: this.cellSpot, tent: this.tent ? { x: this.tent.x, z: this.tent.z, yaw: this.tent.yaw } : null,
       fleet, inv, horses, voyage: this.voyage,
     };
@@ -1739,7 +1984,14 @@ export class CaptiveCrown {
       stage: d.stage, custody: d.custody, scroll: d.scroll, wait: d.wait, left: d.left, route: d.route, routeKnown: d.routeKnown, dealt: d.dealt, captured: d.captured, departed: d.departed,
       nextChapter: d.next, provisions: d.provisions, warned: d.warned ?? [], sinceLaunch: d.since ?? 0, voyage: d.voyage ?? [], counterSent: d.counterSent ?? false,
       villageLost: d.villageLost ?? false, areiaLost: d.areiaLost ?? false, tribute: d.tribute ?? 0, offerT: d.offerT ?? CAPTIVE.offerDelay, migT: d.migT ?? 0, boarding: false, areiaT: d.areiaT ?? 0, serraT: d.serraT ?? 0, alliesSent: d.alliesSent ?? false, rallyT: d.rallyT ?? 0, marched: d.marched ?? false,
+      kingFled: d.kingFled ?? false, rewarded: d.rewarded ?? false, captives: d.captives ?? 0, intel: d.intel ?? [],
     });
+    // salvamento da versão anterior já com a capitânia tomada: o cofre de guerra entra agora (uma vez)
+    if (this.captured && !this.rewarded) {
+      this.rewarded = true;
+      this.g.kc.economy.coins += CAPTIVE.reward;
+      this.kingFled = true;
+    }
     // salvamentos da versão anterior (recuo automático ao Jalapão): continuam com a aldeia ocupada
     const old = d.stage as string;
     if (old === 'retreat' || old === 'siege') {
@@ -1773,6 +2025,7 @@ export class CaptiveCrown {
         if (this.captured) this.flip(s);
         else if (this.stage === 'repel') this.deckNpcs(s);
       }
+      if (fs.role === 'escort' && !this.captured) s.minHp = s.spec.hp * CAPTIVE.escortMinHp;
       s.root.updateMatrixWorld(true);
       for (const e of fs.inv) {
         const sl = s.model.slots[e.slot];
@@ -1782,6 +2035,11 @@ export class CaptiveCrown {
         so.hp = e.hp;
         so.carrier = { obj: s.root, local: sl.pos.clone(), yaw: sl.yaw };
         s.aboard.push({ unit: so, slot: e.slot });
+      }
+      // retirando-se (ou de uma versão anterior, parado ao largo depois da captura): segue para o mar aberto
+      if (fs.role !== 'flagship' && ((fs as { leaving?: boolean }).leaving || this.captured)) {
+        this.leave(f);
+        continue;
       }
       const north = (fs as { north?: boolean }).north && fs.inv.some((e) => (e as { role?: InvRole }).role === 'assault');
       if (north) {
@@ -1808,9 +2066,12 @@ export class CaptiveCrown {
           u.carrier = { obj: s.root, local: p.clone(), yaw: 0 };
           this.aboardHorse.set(e.slot, u);
         }
+      } else if (fs.role === 'escort') {
+        this.royalGuard(f);
+        if (!this.captured) this.watch(f);
       } else if (!north && !fs.anchored && fs.inv.length && this.stage === 'repel') {
         // desembarque interrompido pelo salvamento: recomeça da aproximação
-        this.startLanding(f, fs.role === 'escort' ? 2 : this.fleet.filter((o) => o.role === 'landing').length - 1);
+        this.startLanding(f, this.fleet.filter((o) => o.role === 'landing').length - 1);
       }
     }
     for (const e of d.inv) {
