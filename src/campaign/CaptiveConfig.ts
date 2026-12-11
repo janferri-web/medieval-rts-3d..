@@ -40,6 +40,8 @@ export const CAPTIVE = {
   waveGap: 40,
   /** leais de Branor que defendem a paliçada */
   allies: ['swordsman', 'spearman', 'swordsman', 'spearman', 'archer', 'archer'] as SoldierKind[],
+  /** contra-ataque: destacamento de leais que Branor envia para retomar a aldeia */
+  counterAllies: ['swordsman', 'swordsman', 'spearman', 'spearman', 'swordsman', 'archer', 'archer', 'spearman'] as SoldierKind[],
   /** guarnição que ocupa a aldeia na rota da derrota */
   garrison: ['swordsman', 'swordsman', 'spearman', 'spearman', 'archer', 'swordsman', 'spearman', 'archer', 'swordsman', 'swordsman'] as SoldierKind[],
   /** captura: tropas do reino a este raio do píer sem invasores por perto */

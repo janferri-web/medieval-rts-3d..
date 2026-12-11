@@ -292,10 +292,16 @@ export class CaptiveCrown {
         if (tick) this.checkBattle(0.5);
         break;
       case 'siege':
-        if (tick) this.tickSiege(0.5);
+        if (tick) {
+          this.tickSiege(0.5);
+          this.garrisonLeash();
+        }
         break;
       case 'counter':
-        if (tick) this.checkCounter();
+        if (tick) {
+          this.garrisonLeash();
+          this.checkCounter();
+        }
         break;
       case 'crossing':
         if (this.sailing) this.tickDeparture(sdt);
@@ -893,6 +899,8 @@ export class CaptiveCrown {
     if (!this.alive('siege').length && this.wave === 0) for (const s of this.drawWave(CAPTIVE.siegeWaves[0])) s.hold = s.pos.clone();
   }
   private fallT = 0;
+  /** leais do contra-ataque já enviados */
+  private counterSent = false;
   private tickSiege(dt: number) {
     this.leash();
     const G = this.gate();
@@ -1018,9 +1026,39 @@ export class CaptiveCrown {
       u.hold = null;
       u.place(q.x, q.y, Math.PI / 2);
     });
+    // destacamento de leais de Branor (uma única vez; no salvamento já são soldados do reino)
+    if (!this.counterSent) {
+      this.counterSent = true;
+      CAPTIVE.counterAllies.forEach((k, i) => {
+        const q = g.nav.nearestFree(sx - 4 - (i % 4) * 1.8, sz + 6 + Math.floor(i / 4) * 1.8, 14);
+        if (!q) return;
+        const v: CharacterVariant | undefined = k === 'archer' ? undefined : i % 2 ? 'leal_b' : 'leal_a';
+        const s = g.units.spawnSoldier(k, q.x, q.y, k === 'archer' ? 'Arqueiro vardano' : 'Leal vardano', 'kingdom', (g.characters as unknown as { has?(v: CharacterVariant): boolean }).has?.(v!) ? v : undefined);
+        s.combat = g.combat;
+      });
+      g.kc.toasts.say('Branor envia seus leais para retomar a aldeia', 'attack', true);
+    }
     g.rts.target.set(sx, g.world.heightAt(sx, sz), sz);
     this.campaign.refreshTracker();
     g.saves.save();
+  }
+  /** a guarnição ocupa a aldeia: quem se afasta (perseguindo trabalhadores) volta a um posto junto ao Salão */
+  private garrisonLeash() {
+    const hp = this.hallPos(), g = this.g;
+    let i = 0;
+    for (const s of this.alive('garrison')) {
+      i++;
+      const d = Math.hypot(s.pos.x - hp.x, s.pos.z - hp.z);
+      const tp = s.target ? s.target.aimPoint(_w) : null;
+      const busy = !!tp && Math.hypot(tp.x - hp.x, tp.z - hp.z) < 60;
+      if (d < 50 || busy || (s.hold && Math.hypot(s.hold.x - hp.x, s.hold.z - hp.z) < 30 && s.moving)) continue;
+      const a = i * 2.39, r = 9 + (i % 3) * 5;
+      const q = g.nav.nearestFree(hp.x + Math.cos(a) * r, hp.z + 8 + Math.sin(a) * r, 12) ?? new THREE.Vector2(hp.x, hp.z + 10);
+      s.target = null;
+      s.march = null;
+      s.hold = new THREE.Vector3(q.x, 0, q.y);
+      s.moveTo(q.x, q.y, undefined, { clip: `${s.prefix}Walk`, speed: s.walkSpeed });
+    }
   }
   private checkCounter() {
     // a guarnição sai ao encontro das tropas do reino que entram na aldeia (não espera parada nos postos)
@@ -1036,6 +1074,24 @@ export class CaptiveCrown {
       s.hold = null;
       s.march = best.pos.clone();
       s.moveTo(best.pos.x, best.pos.z, undefined, { clip: `${s.prefix}Run`, speed: s.runSpeed });
+    }
+    // os últimos da guarnição largam as armas e se rendem (descem à praia como prisioneiros e embarcam de volta)
+    const rest = this.alive('garrison');
+    if (rest.length && rest.length <= 2 && !this.ashore(this.alive('land')).length && king.some((u) => Math.hypot(u.pos.x - this.hallPos().x, u.pos.z - this.hallPos().z) < 60)) {
+      const foot = this.port.pierFoot(new THREE.Vector3());
+      for (const s of rest) {
+        this.inv.delete(s);
+        s.faction = 'wind';
+        s.target = null;
+        s.hold = null;
+        s.march = null;
+        (s as unknown as { ai: boolean }).ai = false;
+        const gone = () => {
+          if (!s.dead) this.g.units.remove(s);
+        };
+        if (!s.moveTo(foot.x, foot.z, gone, { clip: `${s.prefix}Walk`, speed: s.walkSpeed })) gone();
+      }
+      this.g.kc.toasts.say('Os últimos homens do falcão na aldeia se rendem', 'crown', true);
     }
     if (!this.alive('garrison').length && !this.ashore(this.alive('land')).length) {
       this.stage = 'prisoners';
@@ -1445,7 +1501,7 @@ export class CaptiveCrown {
     const horses = [...this.aboardHorse].map(([slot, u]) => ({ n: u.name, x: r1(u.pos.x), z: r1(u.pos.z), slot }));
     return {
       stage: this.stage, custody: this.custody, scroll: this.scroll, wait: this.wait, left: Math.round(this.left * 10) / 10, route: this.route, routeKnown: this.routeKnown, dealt: this.dealt,
-      captured: this.captured, departed: this.departed, next: this.nextChapter, provisions: this.provisions, warned: this.warned, siegeT: this.siegeT, wave: this.wave, waveT: this.waveT, since: this.sinceLaunch,
+      captured: this.captured, departed: this.departed, next: this.nextChapter, provisions: this.provisions, warned: this.warned, siegeT: this.siegeT, wave: this.wave, waveT: this.waveT, since: this.sinceLaunch, counterSent: this.counterSent,
       cell: this.cellSpot, tent: this.tent ? { x: this.tent.x, z: this.tent.z, yaw: this.tent.yaw } : null, refuge: !!this.refuge, camp: this.camp ? { x: this.camp.x, z: this.camp.z, yaw: this.camp.yaw } : null,
       fleet, inv, horses, voyage: this.voyage,
     };
@@ -1456,7 +1512,7 @@ export class CaptiveCrown {
     if (!d) return;
     Object.assign(this, {
       stage: d.stage, custody: d.custody, scroll: d.scroll, wait: d.wait, left: d.left, route: d.route, routeKnown: d.routeKnown, dealt: d.dealt, captured: d.captured, departed: d.departed,
-      nextChapter: d.next, provisions: d.provisions, warned: d.warned ?? [], siegeT: d.siegeT, wave: d.wave, waveT: d.waveT, sinceLaunch: d.since ?? 0, voyage: d.voyage ?? [],
+      nextChapter: d.next, provisions: d.provisions, warned: d.warned ?? [], siegeT: d.siegeT, wave: d.wave, waveT: d.waveT, sinceLaunch: d.since ?? 0, voyage: d.voyage ?? [], counterSent: d.counterSent ?? false,
     });
     this.takenBerths = [];
     this.cellSpot = d.cell;
