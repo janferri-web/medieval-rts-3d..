@@ -102,7 +102,7 @@ export class CaptiveCrown {
   refuge: Placed | null = null;
   private crates: THREE.Object3D[] = [];
   /** fila de embarque/desembarque na capitânia (um por vez na rampa) */
-  private queue: { u: Unit; dir: 'in' | 'out'; slot: number; horse: boolean }[] = [];
+  private queue: { u: Unit; dir: 'in' | 'out'; slot: number; horse: boolean; tries?: number }[] = [];
   private queueT = 0;
   readonly aboardHorse = new Map<number, Unit>();
   private sailing = 0;
@@ -244,6 +244,11 @@ export class CaptiveCrown {
   // ======================================================================== atualização
   update(dt: number) {
     const C = this.campaign;
+    // carregando (o kit chega assíncrono): sem lógica até a cena do capítulo estar reconstruída —
+    // antes, a batalha via "frota vazia" e dava vitória no meio do carregamento
+    if (this.restoring) return;
+    // só no modo Rei: o modo Guerreiro nunca dispara o ultimato nem a frota
+    if (this.g.adventure?.warrior) return;
     if (!C.active || this.stage === 'done' && this.departed && !this.sailing) {
       this.tickNpcs(dt);
       return;
@@ -497,6 +502,13 @@ export class CaptiveCrown {
             const out = ship.toWorld(_v.set(side, 0, 0), new THREE.Vector3()).sub(ship.toWorld(_v.set(0, 0, 0), new THREE.Vector3())).setY(0).normalize();
             if (!g.nav.isFree(t.x + out.x * 2.5, t.z + out.z * 2.5)) continue;
             if (this.takenBerths.some((q) => Math.hypot(q.x - t.x, q.y - t.z) < 28)) continue;
+            // a margem precisa ligar a pé ao alvo, sem volta enorme (outra margem do lago, ilha, bolsão)
+            const ox = t.x + out.x * 2.5, oz = t.z + out.z * 2.5;
+            const path = g.nav.findPath(ox, oz, target.x, target.z);
+            if (!path) continue;
+            let plen = 0;
+            for (let q = 1; q < path.length; q++) plen += path[q].distanceTo(path[q - 1]);
+            if (plen > Math.hypot(target.x - ox, target.z - oz) * 1.8 + 40) continue;
             // aproximação: recuada para o lado oposto à rampa, em água navegável; o deslize até a pose
             // passa só por água funda
             let ap: THREE.Vector2 | null = null;
@@ -662,21 +674,42 @@ export class CaptiveCrown {
     });
   }
   /** da ponta da rampa (no tabuleiro) até o chão: pelo píer e pela rampa do Porto */
+  /**
+   * entrada do patamar do Porto: o pé da rampa fica num patamar fora da grade de navegação (a área
+   * do porto é bloqueada), ligado às células livres em z local ≤ −7,5 — a tropa se reúne aqui
+   */
+  quay(out = new THREE.Vector3()) {
+    const p = this.port.toWorld(0.6, 0, -9.2);
+    const q = this.g.nav.nearestFree(p.x, p.z, 4);
+    return out.set(q?.x ?? p.x, this.port.pos.y, q?.y ?? p.z);
+  }
+  /** anda pelo patamar entre a entrada (grade) e o pé da rampa */
+  private terrace(u: Unit, up: boolean, clip: string, then: () => void) {
+    const port = this.port, a = u.pos.clone(), e = this.quay(), f = port.pierFoot(new THREE.Vector3());
+    const leg = (from: THREE.Vector3, to: THREE.Vector3, next: () => void) => {
+      if (from.distanceTo(to) < 0.2) return next();
+      u.transfer = { from: () => from, to: () => to, t: 0, dur: Math.max(0.4, from.distanceTo(to) / 1.25), arc: 0, clip, onDone: next };
+    };
+    if (up) leg(a, e, () => leg(e, f, then));
+    else leg(a, f, () => leg(f, e, then));
+  }
   private offPier(u: Unit, then: () => void) {
     const port = this.port, clip = walk(u);
     const from = u.pos.clone();
     const root = port.pierRoot(new THREE.Vector3());
     u.transfer = {
       from: () => from, to: () => root, t: 0, dur: Math.max(0.8, from.distanceTo(root) / 1.25), arc: 0, clip,
-      onDone: () => port.rampTransfer(u, false, clip, then),
+      onDone: () => port.rampTransfer(u, false, clip, () => this.terrace(u, false, clip, then)),
     };
   }
   private onPier(u: Unit, tip: () => THREE.Vector3, then: () => void) {
     const port = this.port, clip = walk(u);
-    port.rampTransfer(u, true, clip, () => {
-      const root = port.pierRoot(new THREE.Vector3());
-      u.transfer = { from: () => root, to: tip, t: 0, dur: Math.max(0.8, root.distanceTo(tip()) / 1.25), arc: 0, clip, onDone: then };
-    });
+    this.terrace(u, true, clip, () =>
+      port.rampTransfer(u, true, clip, () => {
+        const root = port.pierRoot(new THREE.Vector3());
+        u.transfer = { from: () => root, to: tip, t: 0, dur: Math.max(0.8, root.distanceTo(tip()) / 1.25), arc: 0, clip, onDone: then };
+      }),
+    );
   }
 
   // ======================================================================== batalha no Porto
@@ -708,11 +741,55 @@ export class CaptiveCrown {
     if (hallDown || (land.length >= 3 && this.kingdomNear(hp.x, hp.z, CAPTIVE.lossR) === 0)) this.lossT += dt;
     else this.lossT = Math.max(0, this.lossT - dt * 2);
     if (this.lossT >= CAPTIVE.lossT || hallDown) return this.defeat();
+    this.hunt(land);
     // vitória: ninguém do falcão em terra nem descendo; quem ficou a bordo depois do desembarque se rende
     const fs = this.flag;
     const crewDocked = fs?.dock === 'docked' || !fs?.ship.alive;
-    if (!land.length && !inTransit && crewDocked && (aboard === 0 || this.sinceLaunch > 240) && this.sinceLaunch > 20) this.victory();
+    // os últimos dispersos (≤ 2) largam as armas quando o reino domina claramente a aldeia
+    const stragglers = land.length <= 2 && this.sinceLaunch > 240 && this.kingdomNear(hp.x, hp.z, CAPTIVE.lossR) >= 6;
+    if ((!land.length || stragglers) && !inTransit && crewDocked && (aboard === 0 || this.sinceLaunch > 240) && this.sinceLaunch > 20) this.victory();
     this.campaign.refreshTracker();
+  }
+  /**
+   * invasores em terra que chegaram ao Salão (ou ficaram sem alvo) vão atrás das tropas do reino
+   * mais próximas — sem isso, defensores parados nos postos e invasores parados no Salão empatavam
+   */
+  private stall = new WeakMap<Soldier, { x: number; z: number; t: number }>();
+  private hunt(land: Soldier[]) {
+    const king = this.g.units.units.filter((u) => u.faction === 'kingdom' && !u.dead && u.kind !== 'worker' && !u.carrier && !u.transfer && !(u as { quest?: boolean }).quest);
+    if (!king.length) return;
+    const units = new Set<unknown>(this.g.units.units);
+    for (const s of land) {
+      // parado longe do destino (caminho perdido, empurrado para fora): refaz a ordem
+      const st = this.stall.get(s) ?? { x: s.pos.x, z: s.pos.z, t: 0 };
+      if (Math.hypot(s.pos.x - st.x, s.pos.z - st.z) > 1.5) (st.x = s.pos.x), (st.z = s.pos.z), (st.t = 0);
+      else st.t += 0.5;
+      this.stall.set(s, st);
+      if (!s.target && s.march && st.t >= 8 && s.march.distanceTo(s.pos) > 6) {
+        st.t = 0;
+        s.march = null;
+      }
+      // alvo vivo do reino: segue a luta; edifício: troca por soldado a até 120 m (não fica golpeando casas)
+      const onUnit = !!s.target && units.has(s.target);
+      if (onUnit || (!s.target && s.march && s.march.distanceTo(s.pos) > 6)) continue;
+      let best: Unit | null = null, bd = s.target ? 120 : 180;
+      for (const u of king) {
+        const d = Math.hypot(u.pos.x - s.pos.x, u.pos.z - s.pos.z);
+        if (d < bd) (bd = d), (best = u);
+      }
+      if (!best && !s.target && !s.march) {
+        // ninguém do reino por perto: volta a marchar sobre o Salão
+        const hp = this.hallPos();
+        s.march = new THREE.Vector3(hp.x, 0, hp.z + 8);
+        s.moveTo(hp.x, hp.z + 8, undefined, { clip: `${s.prefix}Walk`, speed: s.walkSpeed });
+        continue;
+      }
+      if (!best || (s.march && s.march.distanceTo(best.pos) < 5)) continue;
+      s.target = null;
+      s.hold = null;
+      s.march = best.pos.clone();
+      s.moveTo(best.pos.x, best.pos.z, undefined, { clip: `${s.prefix}Run`, speed: s.runSpeed });
+    }
   }
   get flag() {
     return this.fleet.find((f) => f.role === 'flagship') ?? null;
@@ -1078,7 +1155,7 @@ export class CaptiveCrown {
     // os últimos da guarnição largam as armas e se rendem (descem à praia como prisioneiros e embarcam de volta)
     const rest = this.alive('garrison');
     if (rest.length && rest.length <= 2 && !this.ashore(this.alive('land')).length && king.some((u) => Math.hypot(u.pos.x - this.hallPos().x, u.pos.z - this.hallPos().z) < 60)) {
-      const foot = this.port.pierFoot(new THREE.Vector3());
+      const foot = this.quay();
       for (const s of rest) {
         this.inv.delete(s);
         s.faction = 'wind';
@@ -1292,6 +1369,7 @@ export class CaptiveCrown {
     return ['potato', 'quinoa', 'barley', 'fava'].reduce((a, r) => a + (st[r] ?? 0), 0);
   }
   private addProvision() {
+    if (this.provisions >= this.cargoPosts().length || this.food() < 40) return;
     const st = this.g.kc.economy.stock as unknown as Record<string, number>;
     let need = 40;
     for (const r of ['potato', 'quinoa', 'barley', 'fava']) {
@@ -1343,19 +1421,31 @@ export class CaptiveCrown {
     if (!f?.ramp) return;
     const s = f.ship;
     const free = horse ? this.freeHorse(s) : this.troopSlots(s);
-    const foot = this.port.pierFoot(new THREE.Vector3());
+    const foot = this.quay();
     const list = units.filter((u) => !u.dead && !u.carrier && !u.transfer).slice(0, free.length);
     this.g.kc.army.select([]);
     list.forEach((u, i) => {
-      const so = u as Soldier;
-      so.target = null;
-      so.march = null;
-      so.hold = null;
       this.queue.push({ u, dir: 'in', slot: free[i], horse });
-      u.moveTo(foot.x + (Math.random() - 0.5) * 3, foot.z + (Math.random() - 0.5) * 3, undefined, { clip: walk(u), speed: BALANCE.walkSpeed });
+      this.toFoot(u, foot, i);
     });
     this.g.kc.panel.close();
     if (list.length) this.g.kc.toasts.say(`${list.length} ${horse ? 'cavaleiros' : 'soldados'} a caminho da capitânia`, 'embark');
+  }
+  /** marcha até o pé da rampa do Porto (ordem como a do jogador: posto guardado, a IA não a desfaz) */
+  private toFoot(u: Unit, foot: THREE.Vector3, i: number) {
+    const a = i * 2.4, r = 1.2 + (i % 3) * 1.1;
+    let q = this.g.nav.nearestFree(foot.x + Math.cos(a) * r, foot.z + Math.sin(a) * r, 4) ?? new THREE.Vector2(foot.x, foot.z);
+    // o posto de espera precisa ligar à entrada do patamar (não cair no bolsão fechado junto ao pé da rampa)
+    if (!this.g.nav.findPath(foot.x, foot.z, q.x, q.y)) q = new THREE.Vector2(foot.x, foot.z);
+    const so = u as Soldier;
+    so.target = null;
+    so.march = null;
+    so.hold = new THREE.Vector3(q.x, 0, q.y);
+    if (u instanceof Rider) {
+      this.g.kc.recruit.cavalry.moveRider(u, so.hold.clone());
+      return true;
+    }
+    return u.moveTo(q.x, q.y, undefined, { clip: walk(u), speed: BALANCE.walkSpeed }) !== false;
   }
   disembarkAll() {
     const f = this.flag;
@@ -1364,14 +1454,35 @@ export class CaptiveCrown {
     for (const [i, u] of this.aboardHorse) this.queue.push({ u, dir: 'out', slot: i, horse: true });
     this.g.kc.panel.close();
   }
+  /** no pé da rampa do Porto: perto dele, ou parado no próprio posto de espera em volta (até ~6 m) */
+  private atFoot(u: Unit, foot: THREE.Vector3) {
+    const d = Math.hypot(u.pos.x - foot.x, u.pos.z - foot.z);
+    if (d < 4.5) return true;
+    const h = (u as Soldier).hold;
+    return !!h && d < 9 && Math.hypot(u.pos.x - h.x, u.pos.z - h.z) < 1.5 && Math.hypot(h.x - foot.x, h.z - foot.z) < 9;
+  }
+  private refootT = 0;
   private tickQueue(dt: number) {
     const f = this.flag;
     if (!this.queue.length || !f?.ramp || !f.ramp.ready) return;
     this.queueT -= dt;
     if (this.queueT > 0) return;
-    const s = f.ship, foot = this.port.pierFoot(_v);
+    const s = f.ship, foot = this.quay(_v);
     // o próximo da fila que já está pronto (no pé da rampa do Porto, ou no convés para sair)
-    const i = this.queue.findIndex((q) => q.u.dead || (q.dir === 'in' ? !q.u.moving && !q.u.transfer && Math.hypot(q.u.pos.x - foot.x, q.u.pos.z - foot.z) < 4.5 : !q.u.transfer));
+    // quem parou longe do pé da rampa (desviado por outra unidade ou pelo combate) retoma a marcha
+    if ((this.refootT -= dt) <= 0) {
+      this.refootT = 6;
+      for (const q of [...this.queue]) {
+        if (q.dir !== 'in' || q.u.dead || q.u.moving || q.u.transfer || q.u.carrier || this.atFoot(q.u, foot)) continue;
+        q.tries = (q.tries ?? 0) + 1;
+        if (q.tries > 3 || !this.toFoot(q.u, foot.clone(), this.queue.indexOf(q))) {
+          // sem caminho até o cais: sai da fila (o posto fica livre)
+          this.queue.splice(this.queue.indexOf(q), 1);
+          this.g.kc.toasts.say(`${q.u.name || 'Um soldado'} não encontrou caminho até o cais`, 'embark');
+        }
+      }
+    }
+    const i = this.queue.findIndex((q) => q.u.dead || (q.dir === 'in' ? !q.u.moving && !q.u.transfer && this.atFoot(q.u, foot) : !q.u.transfer));
     if (i < 0) return;
     const q = this.queue.splice(i, 1)[0];
     if (q.u.dead) return;
@@ -1508,8 +1619,17 @@ export class CaptiveCrown {
   }
 
   /** depois que unidades e navios do reino foram recriados (Save): reconstrói a cena do capítulo */
+  private restoring = false;
   async load(d: ReturnType<CaptiveCrown['serialize']>) {
     if (!d) return;
+    this.restoring = true;
+    try {
+      await this.loadInner(d);
+    } finally {
+      this.restoring = false;
+    }
+  }
+  private async loadInner(d: NonNullable<ReturnType<CaptiveCrown['serialize']>>) {
     Object.assign(this, {
       stage: d.stage, custody: d.custody, scroll: d.scroll, wait: d.wait, left: d.left, route: d.route, routeKnown: d.routeKnown, dealt: d.dealt, captured: d.captured, departed: d.departed,
       nextChapter: d.next, provisions: d.provisions, warned: d.warned ?? [], siegeT: d.siegeT, wave: d.wave, waveT: d.waveT, sinceLaunch: d.since ?? 0, voyage: d.voyage ?? [], counterSent: d.counterSent ?? false,

@@ -14,7 +14,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0.55, 0.62, 0.66);
+scene.background = new THREE.Color(new URLSearchParams(location.search).get('bg') ? '#' + new URLSearchParams(location.search).get('bg') : '#8c9ea8');
 scene.add(new THREE.HemisphereLight(0xdde6ee, 0x55503f, 1.4));
 const sun = new THREE.DirectionalLight(0xfff4e6, 2.6);
 sun.position.set(2, 4, 3);

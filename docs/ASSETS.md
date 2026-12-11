@@ -101,6 +101,12 @@ Gerados pelo projeto na expansão das Areias do Norte (inspirada no Jalapão —
 - Ilustrações das missões (`06 Ilustrações das missões`, `rp_m00…m06`) → `public/campaign/*.jpg` (reduzidas, sem rótulos).
 - Bombarda de campanha (unidade de cerco) e balas de pedra: geometria procedural própria (`campaign/Siege.ts`) com os materiais dos edifícios.
 
+## A Coroa Cativa (lote `cc_*`, fornecido pelo usuário)
+- Origem: 16 GLBs estáticos e `cc_guia_para_claude.txt` enviados pelo usuário na conversa (o pacote do Drive não estava público; manifesto, retratos prontos, textura quadrada da carta e capturas PNG do pacote não foram recebidos). Cópia de trabalho em `assets-src/coroa_cativa/` (originais não alterados).
+- Kit `cc` (`public/cc/`, `scripts/pv/build.ts cc`): navios `nau_capitania`, `navio_desembarque`, `navio_escolta` (rampas `GANGWAY_*_PIVOT`, postos `TROPA_*`/`CAVALO_*`/`PROVISOES_*`), `cela`, `abrigo`, `tenda`, `palicada`, `estandarte`, `provisoes`, `carta`, `pergaminho`, `escudo` (escudo do falcão da infantaria). Vela e bandeira da capitânia capturada: camadas alternativas (troca por instância, material compartilhado intacto). Os PNGs `cc_vela_capitania_capturada.png`/`cc_bandeira_capitania_capturada.png` do pacote não foram recebidos: o build gera uma versão provisória (bordô → azul do reino, emblema esmaecido) e usa os arquivos entregues se forem colocados em `assets-src/coroa_cativa/`.
+- Personagens: `cc_infantaria_desembarque.glb`, `cc_marinheira.glb`, `cc_almirante.glb`, `cc_piloto.glb` → `mergeParts.ts` → `assets-src/characters/cc_*_merged.glb` → `importMesh.ts` → `public/characters/cc_infantaria|cc_marinheira|cc_almirante|cc_piloto.*`.
+- Ilustrações (`public/campaign/cc_*.jpg`): retratos do almirante e da piloto e o pergaminho renderizados dos próprios GLBs (`tools/glb.html`); a carta de bordo é a textura embutida em `cc_carta_de_bordo.glb`; a arte da frota é uma captura do próprio jogo (frota cc chegando ao lago).
+
 ## Trilha sonora (fornecida pelo usuário)
 - 11 faixas instrumentais fornecidas pelo usuário, geradas por ele no Suno (metadado "made with suno" em cada arquivo): Dawn on the Lake, Village Pulse, The Rope Bridge Grin, The Pass Awaits, Golden Dunes to Spring, Night Forest, The Dawn's Defiance, The Fox's Path Above Clouds, Kael's Ascent, The Lantern's Answer, Rooftop Dash. O direito de uso comercial segue o plano da conta Suno do usuário (planos pagos concedem uso comercial).
 - Arquivos: `public/music/musica_01…11.mp3` (MP3 original, sem reconversão) + `index.json` (títulos e durações).

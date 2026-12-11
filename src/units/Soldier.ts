@@ -42,6 +42,7 @@ export class Soldier extends Unit {
   private kiteRun = 0;
   private kiteRest = 0;
   private scanT = 0;
+  private failT = 0;
   private stance: string | null = null;
   private stanceTimer = 0;
   ai = false;
@@ -378,6 +379,18 @@ export class Soldier extends Unit {
     // a tribo acende a lâmina ao entrar em combate
     if (this.blade?.auto && this.blade.ready && d < 16 && t.targetKind === 'unit' && !this.carrier && this.blade.activate()) return;
     const reach = this.reach();
+    // alvo inalcançável (dentro de edifício, outra margem, bolsão): sem caminho e parado longe dele por
+    // 2 s → larga e procura de novo daqui a pouco (antes ficava parado para sempre com o alvo travado)
+    if (d > reach + 1.5 && this.lastPathFail && !this.moving && !this.carrier) {
+      if ((this.failT += dt) > 2) {
+        this.failT = 0;
+        this.lastPathFail = false;
+        this.target = null;
+        this.ordered = false;
+        this.scanT = 3;
+        return;
+      }
+    } else this.failT = 0;
     // corpo a corpo organizado: postos em volta do alvo, poucos atacam por vez, os outros cercam
     if (this.kind !== 'archer' && this.useSlots && !this.carrier && t.targetKind === 'unit') {
       if (this.engageMelee(dt, t, d, yaw, reach)) return;
