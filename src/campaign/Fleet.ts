@@ -50,7 +50,33 @@ export class CampaignFleet {
   private colonistsWanted = 4;
   private rescued = new Set<Ship>();
 
-  constructor(private g: Game) {}
+  /** anel do barco selecionado, destino e rota restante (na superfície da água) */
+  private selRing: THREE.Mesh;
+  private destMark: THREE.Mesh;
+  private route: THREE.Line;
+  private pulse = 0;
+
+  constructor(private g: Game) {
+    const mat = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+    this.selRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), mat(0x74d86a, 0.7));
+    this.destMark = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 32).rotateX(-Math.PI / 2), mat(0x9ee88a, 0.8));
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(64 * 3), 3));
+    this.route = new THREE.Line(lg, new THREE.LineDashedMaterial({ color: 0x9ee88a, dashSize: 2, gapSize: 1.4, transparent: true, opacity: 0.75, depthTest: false }));
+    for (const m of [this.selRing, this.destMark, this.route]) {
+      m.renderOrder = 8;
+      m.visible = false;
+      m.frustumCulled = false;
+      g.scene.add(m);
+    }
+  }
+
+  /** barco com o painel aberto = barco selecionado (toque na água navega, na margem desembarca) */
+  selected(): Ship | null {
+    const k = this.g.kc.panel;
+    if (!k.isOpen || !k.key.startsWith('ship:')) return null;
+    return this.ships().find((s) => 'ship:' + s.name === k.key) ?? null;
+  }
 
   /** barcos de guerra/transporte do jogador (o cargueiro do comércio fica de fora) */
   ships(): Ship[] {
@@ -83,9 +109,25 @@ export class CampaignFleet {
       return true;
     }
     const s = this.pick(ray);
-    if (!s) return false;
-    this.open(s);
-    return true;
+    if (s) {
+      this.open(s);
+      return true;
+    }
+    // barco selecionado: toque na água = navegar até lá; na margem com gente a bordo = desembarcar ali
+    const sel = this.selected();
+    if (!sel || !p || this.g.kc.army.current().length) return false;
+    const water = this.g.naval.nav.depthAt(p.x, p.z) > 0.3;
+    if (water) {
+      if (sel.state === 'ok') this.sail(sel, p);
+      this.g.kc.panel.refresh();
+      return true;
+    }
+    if (sel.aboard.length && !this.busy(sel)) {
+      this.land(sel, p);
+      this.g.kc.panel.refresh();
+      return true;
+    }
+    return false;
   }
 
   pick(ray: THREE.Ray): Ship | null {
@@ -145,9 +187,11 @@ export class CampaignFleet {
     const row = el('div', 'mpacts');
     if (camp) row.appendChild(actBtn(icon('worker'), 'Colonos', `${avail} livres`, () => this.embarkWorkers(s, this.colonistsWanted), busy || !free || !avail));
     row.appendChild(actBtn(icon('embark'), 'Embarcar', troops.length ? `${troops.length} tropas` : 'selecione tropas', () => this.embark(s, troops), busy || !free || !troops.length));
-    row.appendChild(actBtn(icon('anchor'), 'Navegar', 'toque na água', () => this.ask('sail', s), s.state !== 'ok'));
+    if (s.navigating) row.appendChild(actBtn(icon('anchor'), 'Parar', 'ancora aqui', () => this.halt(s)));
+    else row.appendChild(actBtn(icon('anchor'), 'Navegar', 'toque na água', () => this.ask('sail', s), s.state !== 'ok'));
     row.appendChild(actBtn(icon('back'), 'Desembarcar', 'toque na margem', () => this.ask('land', s), busy || !aboard));
     body.appendChild(row);
+    body.appendChild(el('div', 'mpnote', `${icon('anchor')}Com o barco selecionado: toque na água para navegar${aboard ? ', na margem para desembarcar' : ''}`));
   }
 
   private ask(kind: 'sail' | 'land', s: Ship) {
@@ -187,15 +231,43 @@ export class CampaignFleet {
   }
 
   // ======================================================================== ordens
-  sail(s: Ship, p: THREE.Vector3) {
+  /** ponto de chegada livre: com fundo para o casco e sem cair em cima de outro barco (parado ou a caminho) */
+  private freeSpot(s: Ship, x: number, z: number) {
     const nav = this.g.naval.nav;
-    const at = nav.depthAt(p.x, p.z) > s.spec.draft + 0.3 ? new THREE.Vector2(p.x, p.z) : nav.nearestOk(p.x, p.z, s.spec, 18);
+    const others = this.g.naval.ships.filter((o) => o !== s && o.alive && o.root.visible);
+    const taken = (px: number, pz: number) =>
+      others.some((o) => {
+        const end = o.navigating ? o.path[o.path.length - 1] : null;
+        const r = (o.spec.length + s.spec.length) / 2 * 0.75 + 2;
+        return Math.hypot(px - o.x, pz - o.z) < r || (end && Math.hypot(px - end.x, pz - end.y) < r);
+      });
+    // folga até a água rasa para o casco inteiro girar no ponto de chegada (a proa nunca encalha)
+    for (const need of [s.spec.length * 0.85 + 1, s.spec.length * 0.55 + 1])
+      for (let r = 0; r <= 70; r += 3) {
+        const n = r ? Math.max(8, Math.round(r * 1.5)) : 1;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+          if (nav.okAt(px, pz, s.spec) && nav.clearanceAt(px, pz) >= need && !taken(px, pz)) return new THREE.Vector2(px, pz);
+        }
+      }
+    return nav.nearestOk(x, z, s.spec, 30);
+  }
+
+  sail(s: Ship, p: THREE.Vector3) {
+    const at = this.freeSpot(s, p.x, p.z);
     if (!at || !s.goTo(at.x, at.y, undefined, Math.max(4, s.spec.length * 0.35))) {
       this.g.kc.toasts.say('Sem rota navegável até lá', 'anchor');
       return false;
     }
-    this.g.kc.army.marker(new THREE.Vector3(at.x, 0, at.y));
+    this.pulse = 1;
     return true;
+  }
+  /** para o barco onde está */
+  halt(s: Ship) {
+    s.stopNav();
+    s.throttle = 0;
+    this.g.kc.panel.refresh();
   }
 
   land(s: Ship, p: THREE.Vector3) {
@@ -297,8 +369,36 @@ export class CampaignFleet {
     return z < -118;
   }
 
+  /** anel do barco selecionado, rota tracejada e destino (por quadro) */
+  private marks(dt: number) {
+    const s = this.selected();
+    this.selRing.visible = !!s && s.root.visible;
+    this.destMark.visible = this.route.visible = false;
+    if (!s || !s.root.visible) return;
+    const y = 0.12;
+    this.selRing.position.set(s.x, y, s.z);
+    this.selRing.rotation.y = s.heading;
+    this.selRing.scale.set(s.spec.beam * 0.5 + 2, 1, s.spec.length * 0.5 + 2);
+    if (!s.navigating) return;
+    const pts = s.path.slice(s.pathIdx);
+    const end = pts[pts.length - 1];
+    this.pulse = Math.max(0, this.pulse - dt * 1.5);
+    this.destMark.visible = true;
+    this.destMark.position.set(end.x, y, end.y);
+    this.destMark.scale.setScalar(2.2 + this.pulse * 2.5 + Math.sin(performance.now() / 300) * 0.15);
+    const pos = this.route.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const n = Math.min(64, pts.length + 1);
+    pos.setXYZ(0, s.x, y, s.z);
+    for (let i = 1; i < n; i++) pos.setXYZ(i, pts[i - 1].x, y, pts[i - 1].y);
+    pos.needsUpdate = true;
+    this.route.geometry.setDrawRange(0, n);
+    this.route.computeLineDistances();
+    this.route.visible = true;
+  }
+
   // ======================================================================== simulação
   update(dt: number) {
+    this.marks(dt);
     for (const op of [...this.embarks]) this.updateEmbark(op, dt);
     for (const op of [...this.landings]) {
       op.update(dt);

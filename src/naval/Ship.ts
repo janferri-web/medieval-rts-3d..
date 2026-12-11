@@ -52,7 +52,7 @@ export class Ship implements Target {
   private sinkPitch = 0;
   readonly guns: GunState[];
   path: THREE.Vector2[] = [];
-  private pathIdx = 0;
+  pathIdx = 0;
   arriveRadius = 6;
   onArrive: (() => void) | null = null;
   /** quando definido, o navio mantém este rumo (ex.: bordada contra o alvo) */
