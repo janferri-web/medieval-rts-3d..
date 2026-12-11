@@ -237,12 +237,8 @@ export class InvasionScenario {
     s.ai = new ShipAI(s, naval);
     this.ais.push(s.ai);
     s.ai.landFire = () => this.landTargetsFor(s.faction);
-    if (s.spec.hasBoat) {
-      const b = new Rowboat(s, naval.mats.wood);
-      s.boat = b;
-      naval.group.add(b.group);
-      this.boats.push(b);
-    }
+    // o bote vem do NavalWorld.spawn (atualizado lá)
+    if (s.boat) this.boats.push(s.boat);
     s.root.updateMatrixWorld(true);
     return s;
   }
@@ -285,7 +281,6 @@ export class InvasionScenario {
   }
 
   update(dt: number) {
-    for (const b of this.boats) b.update(dt, this.h.naval.t);
     this.embark?.plank.update();
     this.updateRing();
     if (!this.running) return;

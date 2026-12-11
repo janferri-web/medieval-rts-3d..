@@ -8,7 +8,8 @@
  * layout (peças extras: normal plana, ORM com rugosidade/metal dos fatores do material).
  * O arquivo original não é alterado.
  *
- * uso: npx tsx scripts/characters/mergeParts.ts <entrada.glb> <saida.glb>
+ * uso: [SKIP=Nó1,Nó2] npx tsx scripts/characters/mergeParts.ts <entrada.glb> <saida.glb>
+ * SKIP: nós deixados de fora (peça mal posicionada no modelo de origem, p. ex. o lenço da piloto sobre a boca)
  */
 import { Document, NodeIO, Primitive, Material, Texture } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -32,9 +33,14 @@ async function main() {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const src = await io.read(inp);
   const parts: Part[] = [];
+  const skip = new Set((process.env.SKIP ?? '').split(',').map((s) => s.trim()).filter(Boolean));
   for (const n of src.getRoot().listNodes()) {
     const m = n.getMesh();
     if (!m) continue;
+    if (skip.has(n.getName()) || skip.has(m.getName())) {
+      console.log('fora:', n.getName());
+      continue;
+    }
     for (const p of m.listPrimitives()) parts.push({ prim: p, mat: p.getMaterial()!, world: n.getWorldMatrix() as number[] });
   }
   // corpo = material com mapa de normais (atlas PBR completo)

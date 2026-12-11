@@ -4,6 +4,7 @@ import { Ship, GunState } from './Ship';
 import { NavalNav } from './NavalNav';
 import { buildShip, createShipMaterials, ShipMaterials } from './ShipBuilder';
 import { buildKitShip } from './KitShips';
+import { Rowboat } from './Transport';
 import type { WindKit } from '../wind/WindKit';
 import { SHIP_SPECS, ShipClass, FACTIONS, Faction, isKitShip } from './ShipTypes';
 import type { WorldMap } from '../world/WorldMap';
@@ -205,6 +206,11 @@ export class NavalWorld {
     s.place(x, z, heading);
     this.group.add(s.root);
     this.ships.push(s);
+    // naus e galeões levam o bote de desembarque estivado no convés (qualquer facção, qualquer origem)
+    if (s.spec.hasBoat && !isKitShip(cls)) {
+      s.boat = new Rowboat(s, this.mats.wood);
+      this.group.add(s.boat.group);
+    }
     // esteira (faixa reservada na malha compartilhada)
     if (!this.wakeMesh) {
       const g = new THREE.BufferGeometry();
@@ -240,6 +246,7 @@ export class NavalWorld {
       this.wakes.splice(this.wakes.indexOf(w), 1);
     }
     this.ships.splice(this.ships.indexOf(s), 1);
+    s.boat?.group.removeFromParent();
   }
 
   clear() {
@@ -350,6 +357,11 @@ export class NavalWorld {
   update(dt: number) {
     this.t += dt;
     for (const s of this.ships) if (s.state !== 'sunk' || s.root.visible) s.update(dt, this.t);
+    for (const s of this.ships) {
+      if (!s.boat) continue;
+      if (s.boat.state === 'stowed') s.boat.group.visible = s.root.visible;
+      if (s.boat.state !== 'stowed' || s.root.visible) s.boat.update(dt, this.t);
+    }
     this.resolveShipCollisions();
     this.updateBalls(dt);
     this.updateArrows(dt);

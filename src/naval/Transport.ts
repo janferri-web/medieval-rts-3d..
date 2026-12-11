@@ -30,7 +30,7 @@ export class Rowboat {
   z = 0;
   heading = 0;
   speed = 0;
-  state: 'stowed' | 'lowering' | 'afloat' = 'stowed';
+  state: 'stowed' | 'lowering' | 'hoisting' | 'afloat' = 'stowed';
   private lowerT = 0;
   private dest: THREE.Vector2 | null = null;
   private onArrive: (() => void) | null = null;
@@ -125,6 +125,14 @@ export class Rowboat {
     this.lowerSide = side;
     this.onLowered = then;
   }
+  /** iça o bote de volta ao convés (o inverso de `lower`) */
+  hoist() {
+    if (this.state !== 'afloat') return;
+    this.state = 'hoisting';
+    this.lowerT = 1;
+    this.dest = null;
+    this.onArrive = null;
+  }
   private lowerSide: 1 | -1 = 1;
   private onLowered: (() => void) | null = null;
 
@@ -140,9 +148,14 @@ export class Rowboat {
       this.group.matrix.decompose(this.group.position, this.group.quaternion, this.group.scale);
       return;
     }
-    if (this.state === 'lowering') {
-      // içado pelos turcos/talhas: sobe, passa pela borda e desce até a água
-      this.lowerT = Math.min(1, this.lowerT + dt / 3.2);
+    if (this.state === 'lowering' || this.state === 'hoisting') {
+      // içado pelos turcos/talhas: sobe, passa pela borda e desce até a água (ou o caminho inverso)
+      const up = this.state === 'hoisting';
+      this.lowerT = up ? Math.max(0, this.lowerT - dt / 3.2) : Math.min(1, this.lowerT + dt / 3.2);
+      if (up && this.lowerT <= 0) {
+        this.state = 'stowed';
+        return;
+      }
       const m = this.stowMatrix(new THREE.Matrix4());
       const a = new THREE.Vector3().setFromMatrixPosition(m);
       const sp = this.sidePoint(this.lowerSide);
@@ -150,7 +163,7 @@ export class Rowboat {
       const k = this.lowerT;
       this.group.position.lerpVectors(a, b, THREE.MathUtils.smoothstep(k, 0.15, 0.8)).setY(a.y + (b.y - a.y) * THREE.MathUtils.smoothstep(k, 0.35, 1) + Math.sin(Math.PI * Math.min(1, k * 1.6)) * 1.2);
       this.group.quaternion.setFromEuler(new THREE.Euler(0, this.ship.heading, Math.sin(k * Math.PI) * 0.12 * this.lowerSide));
-      if (k >= 1) {
+      if (!up && k >= 1) {
         this.state = 'afloat';
         this.x = b.x;
         this.z = b.z;
@@ -541,7 +554,8 @@ export class LandingOp {
       }
     }
     const end = plankEnd(this.naval, s, this.side, this.site.beach);
-    if (end && !s.spec.hasBoat) {
+    // sem bote a bordo (nunca deveria faltar), a prancha serve de saída
+    if (end && (!s.spec.hasBoat || !s.boat)) {
       this.plank = new Gangplank(s, this.side, end, this.wood);
       this.naval.group.add(this.plank.mesh);
     } else {
@@ -745,6 +759,8 @@ export class LandingOp {
 
   private finish() {
     this.phase = 'concluído';
+    // bote vazio de volta ao lado do navio: sobe para o convés
+    if (this.boat && this.boat.occupants.every((o) => !o)) this.boat.hoist();
     if (this.ramp && !this.keepPlank) {
       this.ramp.close();
       this.ramp = null;

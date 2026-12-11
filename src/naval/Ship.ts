@@ -252,6 +252,12 @@ export class Ship implements Target {
     // incêndio: dano contínuo, propaga-se e é combatido pela tripulação
     if (this.fire > 0) {
       this.hp -= this.fire * 8 * dt;
+      // navio que não afunda nesta cena: o fogo também para no limite (a tripulação o domina)
+      if (this.minHp > 0 && this.hp < this.minHp) {
+        this.hp = this.minHp;
+        this.struck = true;
+        this.fire = Math.min(this.fire, 0.3);
+      }
       // a tripulação combate o fogo (navios maiores têm mais homens); acima de ~60% ele se alastra
       const crew = sz === 'caravel' ? 0.035 : sz === 'nau' ? 0.05 : 0.065;
       this.fire = THREE.MathUtils.clamp(this.fire + (this.fire > 0.62 ? 0.02 : -crew) * dt, 0, 1);

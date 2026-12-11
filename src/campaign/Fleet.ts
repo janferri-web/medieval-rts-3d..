@@ -188,8 +188,9 @@ export class CampaignFleet {
       if (u.kind === 'worker') this.settle(u as Worker);
     });
     op.keepPlank = true;
-    // no barco de arqueiros eles ficam a bordo dando cobertura; nos demais, todos descem
-    if (!s.spec.archerSlots) op.withArchers = true;
+    // no barco com postos de tiro os arqueiros ficam a bordo dando cobertura enquanto a infantaria desce;
+    // só com arqueiros a bordo (ou num barco sem postos de tiro), todos descem
+    if (!s.spec.archerSlots || s.aboard.every((a) => (a.unit as Unit).kind === 'archer')) op.withArchers = true;
     this.landings.push(op);
     g.kc.army.marker(new THREE.Vector3(site.beach.x, 0, site.beach.y));
     return op;
