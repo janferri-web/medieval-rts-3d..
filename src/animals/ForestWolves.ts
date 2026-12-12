@@ -78,7 +78,7 @@ export class ForestWolves {
     };
     const b = w.bounds;
     for (let z = MAP.legacyZ0 + 20; z < b.z1 - 20; z += 5)
-      for (let x = b.x0 + 20; x < b.x1 - 20; x += 5) {
+      for (let x = b.x0 + 20; x < MAP.legacyX1 - 20; x += 5) {
         if (!w.isPlayable(x, z) || w.forest.sample(x, z) < 0.8 || w.andes.sample(x, z) > 0.2 || w.village.sample(x, z) > 0.02) continue;
         if (w.waterDepth(x, z) > 0 || w.slopeAt(x, z) > 0.35 || w.path.sample(x, z) > 0.2) continue;
         if (Math.hypot(x - TRIBE.x, z - TRIBE.z) < TRIBE.territory + 45 || Math.hypot(x - AERALITE_SITE.x, z - AERALITE_SITE.z) < 75) continue;

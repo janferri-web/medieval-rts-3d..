@@ -8,9 +8,11 @@ import type { Bounds } from './Grid';
 export const MAP = {
   seed: 1337,
   /** Retângulo total do terreno com dados em 1 m (inclui bordas decorativas e a cordilheira próxima). */
-  bounds: { x0: -736, x1: 288, z0: -1248, z1: 288 } as Bounds,
+  bounds: { x0: -736, x1: 800, z0: -1248, z1: 288 } as Bounds,
   /** Borda norte dos dados antes das Areias do Norte: varreduras da vegetação aprovada param aqui. */
   legacyZ0: -736,
+  /** Borda leste dos dados antes do Mar do Falcão: varreduras da vegetação aprovada param aqui. */
+  legacyX1: 288,
   /** Meia-largura do quadrado original (aldeia + lago); também usado pela navegação naval. */
   worldHalf: 288,
   /** Meia-largura da área jogável original. */
@@ -120,8 +122,15 @@ export const PLAY_AREAS: Bounds[] = [
   // Areias do Norte (além da serra norte da Chapada) e o corredor da passagem
   { x0: -296, x1: 276, z0: -1176, z1: -736 },
   { x0: 30, x1: 112, z0: -742, z1: -686 },
+  // O Mar do Falcão: mar aberto e a Ilha do Falcão (a câmera só entra depois de liberado)
+  { x0: 300, x1: 792, z0: -700, z1: 280 },
 ];
-export const PLAY_BOUNDS: Bounds = { x0: -560, x1: 276, z0: -1176, z1: 232 };
+/** Índice da área do Mar do Falcão em `PLAY_AREAS` e o corredor do estreito (câmera). */
+export const FALCON_AREA = 5;
+export const FALCON_STRAIT: Bounds = { x0: 228, x1: 320, z0: -250, z1: -178 };
+/** Estado do mapa que muda durante o jogo (liberado pela campanha ou pelos testes). */
+export const MAP_STATE = { falconOpen: false };
+export const PLAY_BOUNDS: Bounds = { x0: -560, x1: 792, z0: -1176, z1: 280 };
 
 /** Aldeia ampliada: área aberta reservada ao crescimento em volta do castelo. */
 export const VILLAGE = { x: 34, z: 16, rx: 92, rz: 72 };

@@ -39,7 +39,7 @@ export interface NavBlocker {
 }
 
 /** Retângulo do mundo coberto pela Chapada (para varreduras). */
-const AREA = { x0: CHAPADA.west - 60, x1: MAP.bounds.x1 - 2, z0: MAP.legacyZ0 + 2, z1: CHAPADA.south + 36 };
+const AREA = { x0: CHAPADA.west - 60, x1: MAP.legacyX1 - 2, z0: MAP.legacyZ0 + 2, z1: CHAPADA.south + 36 };
 
 function cerradoMaterials(tex: GameTextures, q: QualitySettings) {
   const foliage = new THREE.MeshStandardMaterial({ map: tex.cerrado, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.84, metalness: 0 });
@@ -279,7 +279,7 @@ export function buildCerradoVegetation(
     const freeA = (x: number, z: number) =>
       w.areias.sample(x, z) > 0.6 && w.pathClear.sample(x, z) < 0.35 && w.path.sample(x, z) < 0.1 && w.reserved.sample(x, z) < 0.02 && w.waterDepth(x, z) <= 0;
     for (let z = A.z0 + 2; z < A.z1; z += 4) {
-      for (let x = A.x0 + 2; x < Math.min(A.x1, MAP.bounds.x1 - 2); x += 4) {
+      for (let x = A.x0 + 2; x < Math.min(A.x1, MAP.legacyX1 - 2); x += 4) {
         const px = x + rngA.next() * 4, pz = z + rngA.next() * 4;
         const r = rngA.next();
         if (!freeA(px, pz) || w.splatCAt(px, pz, 2) > 0.14) continue;
@@ -379,6 +379,40 @@ export class CerradoCover {
    * Chão das Areias do Norte: dunas e praias quase nuas (tufos raros), capim dourado e ciperáceas
    * nas clareiras úmidas, touceiras douradas ralas no campo de areia (o solo aparece entre elas).
    */
+  /**
+   * Ilha do Falcão e costa leste: prado de capim verde nos vales e dourado nas encostas secas,
+   * flores nas lavouras abandonadas, pouco capim sob a mata e nenhum na cidade.
+   */
+  private isleTuft(px: number, pz: number, place: (layer: InstancedLayer, x: number, z: number, sx: number, sy: number, tint: [number, number, number], lean?: number) => void, rng: RNG) {
+    const w = this.w, n = this.n;
+    const d = w.lakeDistance.sample(px, pz);
+    if (d < 1.6 || w.reserved.sample(px, pz) > 0.3 || w.path.sample(px, pz) > 0.4) return;
+    const m = w.meadow.sample(px, pz), f = w.forest.sample(px, pz), slope = w.slopeAt(px, pz);
+    const shore = smoothstep(1.6, 6, d);
+    const keep = (0.35 + 0.5 * m) * shore * (1 - 0.65 * smoothstep(0.4, 0.8, f)) * (1 - smoothstep(0.7, 1.1, slope));
+    if (rng.next() > keep) return;
+    const gp = n.fbm(px / 34 + 70, pz / 34, 3);
+    const fp = n.fbm(px / 18 + 140, pz / 18, 2);
+    const r2 = rng.next();
+    const fl = smoothstep(0.2, 0.5, fp) * m;
+    if (r2 < 0.04 + fl * 0.16) {
+      place(this.flowers, px, pz, rng.range(0.7, 1.15), rng.range(0.8, 1.2), [1, 1, 1], 0.3);
+      return;
+    }
+    if (r2 < 0.2) {
+      place(this.seedGrass, px, pz, rng.range(0.75, 1.2), rng.range(0.85, 1.3), [1, 0.98, 0.92]);
+      return;
+    }
+    const clump = smoothstep(-0.45, 0.35, n.fbm(px / 7 + 33, pz / 7, 2));
+    if (rng.next() > 0.3 + 0.7 * clump) return;
+    // seco nas encostas e no alto, verde nos vales cultivados
+    const goldK = saturate(0.3 + gp * 0.8 + (slope - 0.25) * 0.6 - m * 0.35);
+    const s = rng.range(0.6, 1.05);
+    const tone = rng.range(0.88, 1.04);
+    if (rng.next() < goldK) place(this.gold[0], px, pz, s, rng.range(0.85, 1.15), [tone, tone * 0.98, tone * 0.9]);
+    else place(this.green[0], px, pz, s, rng.range(0.85, 1.2), [tone * 0.94, tone, tone * 0.9]);
+  }
+
   private areiasTuft(px: number, pz: number, place: (layer: InstancedLayer, x: number, z: number, sx: number, sy: number, tint: [number, number, number], lean?: number) => void, rng: RNG) {
     const w = this.w, n = this.n;
     if (w.waterDepth(px, pz) > 0.02) return;
@@ -503,6 +537,9 @@ export class CerradoCover {
         const x0 = grid.x0 + i * grid.size, z0 = grid.z0 + j * grid.size;
         let any = false;
         for (let s = 0; s <= 4 && !any; s++) for (let t = 0; t <= 4 && !any; t++) any = Math.max(w.chapada.sample(x0 + (s / 4) * grid.size, z0 + (t / 4) * grid.size), w.areias.sample(x0 + (s / 4) * grid.size, z0 + (t / 4) * grid.size)) > 0.3;
+        // Mar do Falcão: costa leste do continente e a ilha (capim e flores próprios)
+        if (x0 >= MAP.legacyX1)
+          for (let s = 0; s <= 4 && !any; s++) for (let t = 0; t <= 4 && !any; t++) any = w.lakeDistance.sample(x0 + (s / 4) * grid.size, z0 + (t / 4) * grid.size) > 1.5;
         if (any) cand.push(j * grid.nx + i);
       }
     this.candidates = Int32Array.from(cand);
@@ -538,6 +575,10 @@ export class CerradoCover {
         const r = rng.next();
         const M = w.areias.sample(px, pz);
         const C = Math.max(w.chapada.sample(px, pz), M);
+        if (C < 0.3 && x0 >= MAP.legacyX1) {
+          this.isleTuft(px, pz, place, rng);
+          continue;
+        }
         if (C < 0.3 || r > C) continue;
         if (w.path.sample(px, pz) > 0.4 || w.reserved.sample(px, pz) > 0.3 || w.windOccupied(px, pz, 0.2)) continue;
         if (M > 0.5) {

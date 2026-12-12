@@ -173,17 +173,30 @@ export class FogOfWar {
     let s = '';
     const u = Uint8Array.from(out);
     for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
-    return btoa(s);
+    // largura da grade no prefixo: o mapa cresceu a leste (Mar do Falcão) — salvamentos antigos
+    // (sem prefixo) têm a largura da borda antiga
+    return 'w' + this.w + ':' + btoa(s);
   }
   load(s: string) {
+    let w = Math.round((MAP.legacyX1 - MAP.bounds.x0) / FOW.cell);
+    const m = /^w(\d+):/.exec(s);
+    if (m) {
+      w = +m[1];
+      s = s.slice(m[0].length);
+    }
     const bin = atob(s);
     const N = this.w * this.h, d = this.data;
     d.fill(0);
     let p = 0;
-    for (let i = 0; i + 1 < bin.length && p < N; i += 2) {
+    const M = w * this.h;
+    for (let i = 0; i + 1 < bin.length && p < M; i += 2) {
       const v = bin.charCodeAt(i), n = bin.charCodeAt(i + 1);
-      for (const e = Math.min(N, p + n); p < e; p++) d[p * 2] = v;
+      for (const e = Math.min(M, p + n); p < e; p++) {
+        const x = p % w, y = (p - x) / w;
+        if (x < this.w) d[(y * this.w + x) * 2] = v;
+      }
     }
+    void N;
     this.exDirty = true;
     this.touch();
   }

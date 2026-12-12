@@ -58,7 +58,8 @@ export function riverStones(w: WorldMap): RiverStone[] {
   const n = new Simplex2(MAP.seed + 978);
   const { river, streams } = makeAreiasHeight();
   const L = river.line;
-  const B = MAP.bounds;
+  // borda leste antiga: as pedras sorteadas além dela ficariam fora da sequência aprovada
+  const B = { ...MAP.bounds, x1: MAP.legacyX1 };
   const [r0, r1] = river.rapidsS;
   // espaçamento: hash espacial de 1 m com o raio de cada pedra
   const hash = new Map<number, RiverStone[]>();

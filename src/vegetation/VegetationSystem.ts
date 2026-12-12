@@ -90,6 +90,22 @@ export class VegetationSystem {
     const ch = buildCerradoVegetation(this.world, this.grid, this.tex, this.q, this.treeMats!, this.layers);
     this.blockers = ch.blockers;
     this.cerradoCover = ch.cover;
+    // Mar do Falcão: depois de toda a vegetação anterior, com faixa de ids própria
+    this.islandIds(() => plant(3));
+  }
+
+  /** Recursos do Mar do Falcão: faixa de ids própria (não desloca os da Chapada/Areias). */
+  private islandCursor = 2_000_000;
+  private islandIds<T>(fn: () => T): T {
+    const w = this.world;
+    const keep = w.resourceIdCursor;
+    w.resourceIdCursor = this.islandCursor;
+    try {
+      return fn();
+    } finally {
+      this.islandCursor = w.resourceIdCursor;
+      w.resourceIdCursor = keep;
+    }
   }
 
   /** troncos sem recurso de madeira (cerrado) que bloqueiam a navegação */
@@ -226,7 +242,9 @@ export class VegetationSystem {
       // faixa original (z ±286): mesma sequência aleatória de antes da expansão norte
       { rng: new RNG(MAP.seed + 19), x0: w.bounds.x0 + 2, x1: -H, z0: -286, z1: w.bounds.z1 - 2 },
       // expansão norte (Chapada): só a floresta boreal remanescente e as encostas a oeste
-      { rng: new RNG(MAP.seed + 29), x0: w.bounds.x0 + 2, x1: w.bounds.x1 - 2, z0: MAP.legacyZ0 + 2, z1: -286 },
+      { rng: new RNG(MAP.seed + 29), x0: w.bounds.x0 + 2, x1: MAP.legacyX1 - 2, z0: MAP.legacyZ0 + 2, z1: -286 },
+      // Mar do Falcão (faixa leste): costa do continente e a Ilha do Falcão, sorteio próprio
+      { rng: new RNG(MAP.seed + 1503), x0: MAP.legacyX1 + 1, x1: w.bounds.x1 - 2, z0: -720, z1: w.bounds.z1 - 2 },
     ];
     // raleamento do miolo da mata (passagens sinuosas e clareiras pequenas para o combate em 3ª pessoa)
     const thin = new ForestThinning(MAP.seed + 61);

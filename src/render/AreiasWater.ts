@@ -59,7 +59,7 @@ export function createAreiasWaters(world: WorldMap, tex: GameTextures, q: Qualit
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
     return [dx / l, dz / l];
   };
-  const xMax = MAP.bounds.x1 + 520;
+  const xMax = MAP.legacyX1 + 520;
   const [r0, r1] = river.rapidsS;
   /** estado da água na posição s do eixo: velocidade (declive local + estreitamento) e espuma */
   const flowAt = (s: number) => {
@@ -80,7 +80,7 @@ export function createAreiasWaters(world: WorldMap, tex: GameTextures, q: Qualit
   };
   // dentro do mapa: superfície em grade (0,75 m) com o nível do ponto — nas curvas fechadas a
   // água não dobra sobre si mesma e cada degrau desce exatamente onde o leito desce
-  const xCut = MAP.bounds.x1 + 30;
+  const xCut = MAP.legacyX1 + 30;
   {
     const G = 0.75;
     let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9;

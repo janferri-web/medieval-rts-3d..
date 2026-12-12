@@ -10,7 +10,7 @@ import { loadQuality, QualitySettings } from './Quality';
 import { loadGameTextures, GameTextures } from './Assets';
 import { generateWorld } from '../world/MapGenerator';
 import type { WorldMap } from '../world/WorldMap';
-import { MAP } from '../world/MapConfig';
+import { MAP, MAP_STATE } from '../world/MapConfig';
 import { TerrainSystem } from '../render/Terrain';
 import { createEnvironment, createSkyDome, SKY_COLORS } from '../render/Sky';
 import { Lighting } from '../render/Lighting';
@@ -161,6 +161,7 @@ export class Game {
     loading.hide();
     // tela inicial (pulada ao carregar um jogo salvo, no modo de teste e com ?papel=rei|guerreiro)
     const papel = new URLSearchParams(location.search).get('papel');
+    if (new URLSearchParams(location.search).has('ilha')) this.openFalcon(true, true);
     if (this.saves.pending || this.kc.sandbox || this.adventure.warrior) return;
     if (new URLSearchParams(location.search).has('travessia')) this.campaign.startCrossing();
     else if (papel === 'guerreiro') this.adventure.beginWarrior();
@@ -207,6 +208,17 @@ export class Game {
     scene.add(this.terrain.group);
     this.water = new Water(this.world, this.tex, q);
     scene.add(this.water.mesh);
+    // O Mar do Falcão: mar aberto além da borda leste antiga, até o horizonte (mesmo reflexo do lago)
+    scene.add(
+      new Water(this.world, this.tex, q, {
+        name: 'water.mar',
+        dist: this.world.lakeDistance,
+        box: { x0: MAP.legacyX1 + 12, x1: MAP.bounds.x1 - 6, z0: -730, z1: MAP.bounds.z1 - 6 },
+        res: 1,
+        extent: { x0: MAP.legacyX1 + 6, x1: 4200, z0: -736, z1: 4200 },
+        reflectWith: this.water,
+      }).mesh,
+    );
     // lago andino: mesmo material do lago principal
     scene.add(new Water(this.world, this.tex, q, { dist: this.world.lake2Distance, level: this.world.lake2Level, name: 'water.andes' }).mesh);
     // Areias do Norte: rio e córregos (mesmo material) e pontes de madeira das trilhas
@@ -449,6 +461,21 @@ export class Game {
   prepWorker(w: Worker) {
     if (w.kind !== 'worker') return;
     w.makeFarmerFor = (f) => new FarmerBehavior(w, f, this.farm, this.store, this.economy, this.fx, this.work.group);
+  }
+
+  /**
+   * Libera o Mar do Falcão (estreito, mar aberto e a Ilha do Falcão): a câmera passa a entrar na
+   * área nova. `reveal` descobre a neblina da área inteira (testes: `?ilha`, `__game.openFalcon()`).
+   */
+  openFalcon(reveal = false, focus = false) {
+    MAP_STATE.falconOpen = true;
+    if (reveal && this.campaign.fog.active) {
+      for (let z = -680; z <= 260; z += 70) for (let x = 230; x <= 790; x += 70) this.campaign.fog.reveal(x, z, 70);
+    }
+    if (focus) {
+      this.rts.target.set(470, 0, -205);
+      this.rts.zoomGoal = this.rts.zoom = 0.75;
+    }
   }
 
   private _crossing: CrossingTest | null = null;

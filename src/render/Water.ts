@@ -28,6 +28,15 @@ export interface WaterOpts {
   clear?: boolean;
   /** rio: espuma (0..1) em volta das pedras que afloram e na esteira rio abaixo (canal G da textura) */
   foam?: (x: number, z: number) => number;
+  /** pixels por metro da textura de profundidade (padrão 2) */
+  res?: number;
+  /** retângulo da malha quando maior que o da textura (mar aberto até o horizonte; fora da
+   * textura vale a borda dela — água funda) */
+  extent?: { x0: number; x1: number; z0: number; z1: number };
+  /** só as células com x ≤ este valor entram no contorno (lago principal sem o mar) */
+  maxX?: number;
+  /** usa o reflexo planar de outra água no mesmo nível (mar aberto continuando o lago) */
+  reflectWith?: Water;
 }
 
 /**
@@ -41,6 +50,8 @@ export class Water {
   private mirrorCam = new THREE.PerspectiveCamera();
   private textureMatrix = new THREE.Matrix4();
   private uniforms: Record<string, THREE.IUniform>;
+  /** águas que usam este reflexo (escondidas enquanto ele é desenhado) */
+  readonly linked: Water[] = [];
 
   private level: number;
 
@@ -52,12 +63,14 @@ export class Water {
     const level = (this.level = opts?.level ?? MAP.waterLevel);
     // área do lago (com margem) a partir da distância à margem
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    const g = opts?.box ? null : opts?.dist ?? world.lakeDistance;
-    if (g) {
+    const g = opts?.dist ?? (opts?.box ? null : world.lakeDistance);
+    const scanMaxX = opts?.maxX ?? (opts ? Infinity : MAP.legacyX1);
+    if (g && !opts?.box) {
       for (let iz = 0; iz < g.sizeZ; iz++)
         for (let ix = 0; ix < g.sizeX; ix++)
           if (g.data[iz * g.sizeX + ix] < 0.5) {
             const x = g.coordX(ix), z = g.coordZ(iz);
+            if (x > scanMaxX) continue;
             minX = Math.min(minX, x); maxX = Math.max(maxX, x);
             minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
           }
@@ -71,7 +84,7 @@ export class Water {
     const W = Math.ceil(maxX - minX);
     const D = Math.ceil(maxZ - minZ);
     // textura de profundidade (R: profundidade/8m, G: distância da margem)
-    const res = 2;
+    const res = opts?.res ?? 2;
     const tw = W * res, th = D * res;
     const data = new Uint8Array(tw * th * 4);
     for (let j = 0; j < th; j++)
@@ -93,8 +106,8 @@ export class Water {
       uBoxMin: { value: new THREE.Vector2(minX, minZ) },
       uBoxSize: { value: new THREE.Vector2(W, D) },
       uWaterNormal: { value: tex.waterNormal },
-      uReflTex: { value: null },
-      uTexMatrix: { value: this.textureMatrix },
+      uReflTex: opts?.reflectWith ? opts.reflectWith.uniforms.uReflTex : { value: null },
+      uTexMatrix: opts?.reflectWith ? opts.reflectWith.uniforms.uTexMatrix : { value: this.textureMatrix },
     };
 
     const mat = new THREE.MeshStandardMaterial({
@@ -104,7 +117,8 @@ export class Water {
       transparent: true,
       depthWrite: false,
     });
-    const useRefl = q.waterReflection && !opts;
+    const useRefl = q.waterReflection && (!opts || !!opts.reflectWith);
+    opts?.reflectWith?.linked.push(this);
     patchMaterial(mat, {}, (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       if (useRefl) shader.defines = { ...(shader.defines ?? {}), USE_PLANAR_REFL: '' };
@@ -308,6 +322,11 @@ roughnessFactor = min(0.4, roughnessFactor + vFlow.z * 0.14 + texture2D(uDepthTe
 
     if (opts?.geometry) {
       this.mesh = new THREE.Mesh(opts.geometry, mat);
+    } else if (opts?.extent) {
+      const e = opts.extent;
+      const geo = new THREE.PlaneGeometry(e.x1 - e.x0, e.z1 - e.z0, 1, 1).rotateX(-Math.PI / 2);
+      this.mesh = new THREE.Mesh(geo, mat);
+      this.mesh.position.set((e.x0 + e.x1) / 2, level, (e.z0 + e.z1) / 2);
     } else {
       const geo = new THREE.PlaneGeometry(W, D, 1, 1).rotateX(-Math.PI / 2);
       this.mesh = new THREE.Mesh(geo, mat);
@@ -318,7 +337,7 @@ roughnessFactor = min(0.4, roughnessFactor + vFlow.z * 0.14 + texture2D(uDepthTe
     this.mesh.name = opts?.name ?? 'water';
     void globalUniforms;
 
-    if (useRefl) {
+    if (useRefl && !opts?.reflectWith) {
       this.reflectionRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 });
     }
   }
@@ -366,12 +385,15 @@ roughnessFactor = min(0.4, roughnessFactor + vFlow.z * 0.14 + texture2D(uDepthTe
     const vis = hide.map((o) => o.visible);
     hide.forEach((o) => (o.visible = false));
     this.mesh.visible = false;
+    const lv = this.linked.map((l) => l.mesh.visible);
+    for (const l of this.linked) l.mesh.visible = false;
     const prevRT = renderer.getRenderTarget();
     renderer.setRenderTarget(rt);
     renderer.clear();
     renderer.render(scene, mc);
     renderer.setRenderTarget(prevRT);
     this.mesh.visible = true;
+    this.linked.forEach((l, i) => (l.mesh.visible = lv[i]));
     hide.forEach((o, i) => (o.visible = vis[i]));
     this.uniforms.uReflTex.value = rt.texture;
   }

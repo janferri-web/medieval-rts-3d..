@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp } from '../utils/math';
-import { MAP, PLAY_AREAS } from '../world/MapConfig';
+import { FALCON_AREA, FALCON_STRAIT, MAP, MAP_STATE, PLAY_AREAS } from '../world/MapConfig';
 
 export interface RTSCameraConfig {
   /** Distâncias (m) do alvo nos três níveis de zoom: próximo, médio, distante. */
@@ -119,6 +119,9 @@ export class RTSCamera {
   clampTarget() {
     const m = 8;
     const areas = [...PLAY_AREAS, { x0: 100, x1: 248, z0: -240, z1: -40 }];
+    // Mar do Falcão: só depois de liberado (estreito + mar e ilha)
+    if (MAP_STATE.falconOpen) areas.push(FALCON_STRAIT);
+    else areas.splice(FALCON_AREA, 1);
     let best = 1e18, bx = this.target.x, bz = this.target.z;
     for (const a of areas) {
       const x = clamp(this.target.x, a.x0 + m, a.x1 - m), z = clamp(this.target.z, a.z0 + m, a.z1 - m);

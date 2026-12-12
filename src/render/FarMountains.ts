@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldMap } from '../world/WorldMap';
 import { grandAt as grandAtW, makeChapadaHeight, makeNorthBase, makePunaHeight } from '../world/MapGenerator';
 import { makeAreiasHeight, makeAreiasMask } from '../world/Areias';
+import { makeFalconSea } from '../world/FalconIsle';
 import { MAP } from '../world/MapConfig';
 import { lerp, smoothstep } from '../utils/math';
 import { replaceChunk } from './GlobalUniforms';
@@ -146,6 +147,8 @@ export function createChapadaHorizon(world: WorldMap): THREE.Mesh {
   const LZ0 = MAP.legacyZ0;
   /** peso das Areias no vértice (para as cores) */
   let lastM = 0;
+  // Mar do Falcão: a leste da borda antiga e ao sul da costa norte, o horizonte é fundo de mar
+  const fsea = makeFalconSea();
   const height = (x: number, z: number) => {
     lastM = 0;
     if (inside(x, z)) return world.heightAt(x, z) - 6;
@@ -158,6 +161,10 @@ export function createChapadaHorizon(world: WorldMap): THREE.Mesh {
     if (M > 0.001) {
       hc = lerp(hc, ar.H(x, z), M);
       lastM = M;
+    }
+    if (x > MAP.legacyX1) {
+      const sw = smoothstep(-8, 10, z - fsea.coastZ(x)) * smoothstep(MAP.legacyX1, MAP.legacyX1 + 40, x);
+      if (sw > 0) hc = lerp(hc, -16, sw);
     }
     return hc;
   };

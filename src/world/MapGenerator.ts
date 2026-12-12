@@ -28,6 +28,7 @@ import { makeAreiasHeight, makeAreiasMask } from './Areias';
 import { makeAreiasZones } from './AreiasZones';
 import { TerrainType, WorldMap } from './WorldMap';
 import { ScalarGrid } from './Grid';
+import { applyFalconSea } from './FalconIsle';
 
 /** União suave (smooth-min) de distâncias. */
 function smin(a: number, b: number, k: number) {
@@ -248,6 +249,8 @@ export function generateWorld(): WorldMap {
   const areias = makeAreiasHeight();
   const areiasMask = makeAreiasMask();
   const LZ0 = MAP.legacyZ0;
+  /** borda leste antiga: a faixa além dela (mar do falcão) é feita por `applyFalconSea` */
+  const LX1 = MAP.legacyX1;
 
   const warp = (x: number, z: number, scale: number, amp: number): [number, number] => [
     x + n2.fbm(x / scale, z / scale, 3) * amp,
@@ -255,7 +258,7 @@ export function generateWorld(): WorldMap {
   ];
 
   const lakeSdf = (x: number, z: number) => {
-    if (x < -150 || z < -330) return 200; // o lago fica a leste: evita custo no oeste e na Chapada
+    if (x < -150 || z < -330 || x > LX1) return 200; // o lago fica a leste: evita custo no oeste e na Chapada
     const [wx, wz] = warp(x, z, 45, 11);
     let d = 1e9;
     for (const b of LAKE_BLOBS) d = smin(d, Math.hypot(wx - b.x, wz - b.z) - b.r, 16);
@@ -289,7 +292,7 @@ export function generateWorld(): WorldMap {
   // ---------- máscaras ----------
   world.lakeDistance.fill(lakeSdf);
   world.andes.fill(andesMask);
-  world.meadow.fill((x, z) => (x < -200 ? 0 : 1 - smoothstep(-22, 14, meadowSdf(x, z))));
+  world.meadow.fill((x, z) => (x < -200 || x > LX1 ? 0 : 1 - smoothstep(-22, 14, meadowSdf(x, z))));
   world.rock.fill((x, z) => {
     let r = 0;
     for (const o of OUTCROPS) {
@@ -315,7 +318,7 @@ export function generateWorld(): WorldMap {
 
   // ---------- Chapada (ao norte do lago) ----------
   world.chapada.fill((x, z) => {
-    if (z > CHAPADA.south + 40) return 0;
+    if (z > CHAPADA.south + 40 || x > LX1) return 0;
     const wob = nCh.fbm(x / 90, z / 90, 3) * 22 + nCh.fbm(x / 25, z / 25, 2) * 5;
     return smoothstep(CHAPADA.south, CHAPADA.full, z + wob) * smoothstep(CHAPADA.west, CHAPADA.westFull, x + wob * 1.2);
   });
@@ -333,7 +336,7 @@ export function generateWorld(): WorldMap {
   }
 
   // ---------- Areias do Norte (além da serra norte da Chapada) ----------
-  world.areias.fill(areiasMask);
+  world.areias.fill((x, z) => (x > LX1 ? 0 : areiasMask(x, z)));
   // termos do relevo das Areias por célula (pesos de textura, águas, vereda); descartados ao fim
   const NC = world.sizeX * world.sizeZ;
   const aq = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -342,6 +345,7 @@ export function generateWorld(): WorldMap {
 
   // ---------- relevo ----------
   world.height.fill((x, z) => {
+    if (x > LX1) return 0;
     const A = world.andes.sample(x, z);
     const V = world.village.sample(x, z);
     let h = 0;
@@ -581,6 +585,8 @@ export function generateWorld(): WorldMap {
   // ---------- País do Vento: patamares (cidades, minas, porto) e estradas ----------
   // instantâneo anterior: a vegetação das Areias repete os mesmos sorteios sobre ele
   applyWind(world, n, n3);
+  // ---------- O Mar do Falcão: estreito, mar aberto e a Ilha do Falcão (faixa leste nova) ----------
+  const seaFix = applyFalconSea(world);
 
   // ---------- floresta ----------
   const forestAt = (x: number, z: number, legacy: boolean) => {
@@ -636,7 +642,7 @@ export function generateWorld(): WorldMap {
   world.terrainType = new Uint8Array(SX * SZ);
   world.walkable = new Uint8Array(SX * SZ);
   type SplatOut = { splat: Uint8Array; splatB: Uint8Array; splatC: Uint8Array; splatD: Uint8Array; terrainType: Uint8Array; walkable: Uint8Array };
-  const splatPass = (g: ScalarGrid, P: ScalarGrid, S: SplatOut, only: Uint8Array | null) => {
+  const splatPass = (g: ScalarGrid, P: ScalarGrid, S: SplatOut, only: Uint8Array | null, fix: typeof seaFix | null) => {
     for (let iz = 0; iz < SZ; iz++) {
       const z = g.coordZ(iz);
       for (let ix = 0; ix < SX; ix++) {
@@ -644,10 +650,12 @@ export function generateWorld(): WorldMap {
         const i = iz * SX + ix;
         if (only && !only[i]) continue;
         const h = g.data[i];
-        const hx = g.getCell(ix + 1, iz) - g.getCell(ix - 1, iz);
+        // (na borda leste antiga a inclinação é a de antes: a vizinha era a própria célula)
+        const hx = (x === MAP.legacyX1 ? g.getCell(ix, iz) : g.getCell(ix + 1, iz)) - g.getCell(ix - 1, iz);
         const hz = g.getCell(ix, iz + 1) - g.getCell(ix, iz - 1);
         const slope = Math.hypot(hx, hz) * 0.5 * g.resolution;
-        const d = Math.min(world.lakeDistance.data[i], world.lake2Distance.data[i]);
+        let d = Math.min(world.lakeDistance.data[i], world.lake2Distance.data[i]);
+        if (fix && x >= fix.x0 && x < fix.x0 + fix.w && z >= fix.z0 && z < fix.z0 + fix.h) d = Math.min(d, fix.d[Math.round(z - fix.z0) * fix.w + Math.round(x - fix.x0)]);
         const f = world.forest.data[i];
         const A = world.andes.data[i];
         const wt = wet.data[i];
@@ -822,15 +830,26 @@ export function generateWorld(): WorldMap {
       }
     }
   };
-  splatPass(g, P, world as unknown as SplatOut, null);
+  splatPass(g, P, world as unknown as SplatOut, null, seaFix);
   // País do Vento: pesos como eram antes dos patamares/estradas, só nas células tocadas (os
   // sorteios da vegetação das Areias leem splatC/splatD e precisam do mesmo mapa anterior)
   if (world.preWind) {
     const pw = world.preWind;
     const only = new Uint8Array(g.data.length);
     for (let i = 0; i < only.length; i++) if (pw.height.data[i] !== g.data[i] || pw.path.data[i] !== P.data[i]) only[i] = 1;
+    // estreito do mar do falcão: as vizinhas das células rebaixadas também (a inclinação mudou)
+    for (let j = 1; j < g.sizeZ - 1; j++) {
+      const z = g.coordZ(j);
+      if (z < seaFix.z0 || z >= seaFix.z0 + seaFix.h) continue;
+      for (let ix = 1; ix < g.sizeX - 1; ix++) {
+        const x = g.coordX(ix);
+        if (x < seaFix.x0 || x > MAP.legacyX1) continue;
+        const i = j * g.sizeX + ix;
+        for (const k of [i - 1, i + 1, i - g.sizeX, i + g.sizeX]) if (pw.height.data[k] !== g.data[k]) only[i] = 1;
+      }
+    }
     const S: SplatOut = { splat: world.splat.slice(), splatB: world.splatB.slice(), splatC: world.splatC.slice(), splatD: world.splatD.slice(), terrainType: world.terrainType.slice(), walkable: world.walkable.slice() };
-    splatPass(pw.height, pw.path, S, only);
+    splatPass(pw.height, pw.path, S, only, null);
     pw.splatC = S.splatC;
     pw.splatD = S.splatD;
   }

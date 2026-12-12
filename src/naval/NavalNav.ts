@@ -10,8 +10,11 @@ import type { ShipSpec } from './ShipTypes';
  */
 export class NavalNav {
   readonly cell = 2;
-  readonly half: number;
-  readonly n: number;
+  /** canto noroeste e dimensões da grade (lago, baía e o Mar do Falcão a leste) */
+  readonly x0: number;
+  readonly z0: number;
+  readonly nx: number;
+  readonly nz: number;
   readonly depth: Float32Array;
   readonly clear: Float32Array; // distância (m) até água rasa (< 0,9 m) ou terra
   private g = new Float32Array(0);
@@ -21,20 +24,24 @@ export class NavalNav {
   private sid = 1;
 
   constructor(private world: WorldMap) {
-    this.half = MAP.worldHalf; // a navegação naval cobre o quadrado original (lago e baía)
-    this.n = Math.floor((this.half * 2) / this.cell) + 1;
-    const N = this.n * this.n;
+    // o quadrado original (lago e baía) + o Mar do Falcão a leste (estreito, mar aberto, canais)
+    const H = MAP.worldHalf;
+    this.x0 = -H;
+    this.z0 = -740;
+    this.nx = Math.floor((MAP.bounds.x1 - 2 - this.x0) / this.cell) + 1;
+    this.nz = Math.floor((H - this.z0) / this.cell) + 1;
+    const N = this.nx * this.nz;
     this.depth = new Float32Array(N);
     this.clear = new Float32Array(N);
-    for (let j = 0; j < this.n; j++)
-      for (let i = 0; i < this.n; i++) {
-        const k = j * this.n + i;
-        this.depth[k] = -world.heightAt(this.cx(i), this.cx(j));
+    for (let j = 0; j < this.nz; j++)
+      for (let i = 0; i < this.nx; i++) {
+        const k = j * this.nx + i;
+        this.depth[k] = -world.heightAt(this.cxi(i), this.czj(j));
         this.clear[k] = this.depth[k] < 0.9 ? 0 : 1e9;
       }
     // transformada de distância (chanfro 3-4) em duas passadas
-    const n = this.n, c = this.cell, d2 = c * Math.SQRT2;
-    for (let j = 0; j < n; j++)
+    const n = this.nx, nz = this.nz, c = this.cell, d2 = c * Math.SQRT2;
+    for (let j = 0; j < nz; j++)
       for (let i = 0; i < n; i++) {
         const k = j * n + i;
         let v = this.clear[k];
@@ -44,14 +51,14 @@ export class NavalNav {
         if (i < n - 1 && j > 0) v = Math.min(v, this.clear[k - n + 1] + d2);
         this.clear[k] = v;
       }
-    for (let j = n - 1; j >= 0; j--)
+    for (let j = nz - 1; j >= 0; j--)
       for (let i = n - 1; i >= 0; i--) {
         const k = j * n + i;
         let v = this.clear[k];
         if (i < n - 1) v = Math.min(v, this.clear[k + 1] + c);
-        if (j < n - 1) v = Math.min(v, this.clear[k + n] + c);
-        if (i < n - 1 && j < n - 1) v = Math.min(v, this.clear[k + n + 1] + d2);
-        if (i > 0 && j < n - 1) v = Math.min(v, this.clear[k + n - 1] + d2);
+        if (j < nz - 1) v = Math.min(v, this.clear[k + n] + c);
+        if (i < n - 1 && j < nz - 1) v = Math.min(v, this.clear[k + n + 1] + d2);
+        if (i > 0 && j < nz - 1) v = Math.min(v, this.clear[k + n - 1] + d2);
         this.clear[k] = v;
       }
     this.g = new Float32Array(N);
@@ -60,13 +67,16 @@ export class NavalNav {
     this.closed = new Uint32Array(N);
   }
 
-  private cx(i: number) {
-    return i * this.cell - this.half;
+  private cxi(i: number) {
+    return this.x0 + i * this.cell;
+  }
+  private czj(j: number) {
+    return this.z0 + j * this.cell;
   }
   idx(x: number, z: number) {
-    const i = Math.round((x + this.half) / this.cell), j = Math.round((z + this.half) / this.cell);
-    if (i < 0 || j < 0 || i >= this.n || j >= this.n) return -1;
-    return j * this.n + i;
+    const i = Math.round((x - this.x0) / this.cell), j = Math.round((z - this.z0) / this.cell);
+    if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return -1;
+    return j * this.nx + i;
   }
   depthAt(x: number, z: number) {
     return -this.world.heightAt(x, z);
@@ -110,7 +120,7 @@ export class NavalNav {
     if (this.lineOk(st.x, st.y, go.x, go.y, s)) return [go];
     const S = this.idx(st.x, st.y), G = this.idx(go.x, go.y);
     if (S < 0 || G < 0) return null;
-    const id = ++this.sid, n = this.n;
+    const id = ++this.sid, n = this.nx, nzz = this.nz;
     const heap: [number, number][] = [];
     const push = (k: number, f: number) => {
       heap.push([f, k]);
@@ -153,13 +163,13 @@ export class NavalNav {
         found = true;
         break;
       }
-      if (++it > 40000) break;
+      if (++it > 160000) break;
       const cxi = cur % n, czi = Math.floor(cur / n);
       for (let dz = -1; dz <= 1; dz++)
         for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dz) continue;
           const nx = cxi + dx, nz = czi + dz;
-          if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue;
+          if (nx < 0 || nz < 0 || nx >= n || nz >= nzz) continue;
           const nb = nz * n + nx;
           if (!this.ok(nb, s)) continue;
           const shore = Math.max(0, 1 - this.clear[nb] / 25);
@@ -174,7 +184,7 @@ export class NavalNav {
     }
     if (!found) return null;
     const cells: THREE.Vector2[] = [];
-    for (let k = G; k !== -1; k = this.from[k]) cells.push(new THREE.Vector2(this.cx(k % n), this.cx(Math.floor(k / n))));
+    for (let k = G; k !== -1; k = this.from[k]) cells.push(new THREE.Vector2(this.cxi(k % n), this.czj(Math.floor(k / n))));
     cells.reverse();
     cells[0] = st.clone();
     cells[cells.length - 1] = go.clone();
