@@ -19,6 +19,7 @@ import { Refuge } from './Refuge';
 import { SiegeSystem, SiegeEngine } from './Siege';
 import { CapitalFront } from './Capital';
 import { REFUGE, SIEGE, SECOND_SCROLL, BRANOR_PLAN, EPILOGUE, GOVERNOR } from './CampaignConfig';
+import { FalconSea } from './FalconSea';
 import { CaptiveCrown, tickSimTimers } from './CaptiveCrown';
 import { Soldier as SoldierCls } from '../units/Soldier';
 
@@ -46,6 +47,8 @@ export class Campaign {
   readonly capital: CapitalFront;
   /** A Coroa Cativa (capítulo seguinte, modo Rei) */
   readonly captive: CaptiveCrown;
+  /** O Mar do Falcão: marinha de guerra para o contra-ataque (depois da rota da piloto) */
+  readonly sea: FalconSea;
   /** campanha vencida (Ravian derrotado, Branor restaurado): comércio com a capital aberto */
   won = false;
   private rebuildUiT = 0;
@@ -92,6 +95,7 @@ export class Campaign {
     this.capital.onVictory = () => this.victory();
     this.capital.onRebuilt = () => this.governorship();
     this.captive = new CaptiveCrown(g);
+    this.sea = new FalconSea(g);
   }
 
   /** jazidas da campanha, sempre na mesma ordem (índices salvos dos mineiros) */
@@ -481,6 +485,7 @@ export class Campaign {
     }
     tickSimTimers(this.g, dt);
     this.captive.update(dt);
+    this.sea.update(dt);
     this.checkT -= dt;
     if (this.checkT <= 0) {
       this.checkT = 1;
@@ -739,7 +744,7 @@ export class Campaign {
   // ======================================================================== salvamento
   serialize() {
     if (!this.active) return null;
-    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize(), posts: this.frontier.serialize(), fleet: this.fleet.serialize(), logistics: this.logistics.serialize(), siege: this.siegeUnlocked, refuge: this.refuge.serialize(), siegeSys: this.siege.serialize(), capital: this.capital.serialize(), won: this.won, captive: this.captive.serialize() };
+    return { stage: this.stage, letter: this.letter, seen: this.seen, fog: this.fog.serialize(), posts: this.frontier.serialize(), fleet: this.fleet.serialize(), logistics: this.logistics.serialize(), siege: this.siegeUnlocked, refuge: this.refuge.serialize(), siegeSys: this.siege.serialize(), capital: this.capital.serialize(), won: this.won, captive: this.captive.serialize(), sea: this.sea.serialize() };
   }
   load(d: ReturnType<Campaign['serialize']> | undefined) {
     if (!d) return;
@@ -770,6 +775,7 @@ export class Campaign {
     if (this.stage >= 6 && !this.capital.assault) this.capital.startAssault();
     if (this.stage >= 6) this.revealGate();
     if (d.captive) void this.captive.load(d.captive);
+    this.sea.load(d.sea);
     this.refreshTracker();
   }
   /**

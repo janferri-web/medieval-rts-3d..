@@ -298,9 +298,11 @@ export interface Faction {
   name: string;
   color: string; // cor principal (faixas do casco, bandeiras)
   accent: string;
-  sailEmblem: 'pine' | 'cross';
+  sailEmblem: 'pine' | 'cross' | 'falcon';
 }
 export const FACTIONS: Record<Faction['id'], Faction> = {
   kingdom: { id: 'kingdom', name: 'Reino do Norte', color: '#2f4f9a', accent: '#c29a45', sailEmblem: 'pine' },
   invaders: { id: 'invaders', name: 'Invasores do Sul', color: '#8e1f1c', accent: '#e8e2d0', sailEmblem: 'cross' },
 };
+/** marinha de guerra do falcão (O Mar do Falcão): lado inimigo, bordô e ferro escurecido, falcão sobre ondas */
+export const FALCON_LOOK: Faction = { id: 'invaders', name: 'Marinha do Falcão', color: '#6a1a24', accent: '#2c2a2b', sailEmblem: 'falcon' };

@@ -79,7 +79,7 @@ export const CC_STAGES = {
   serra: { title: 'O Recuo à Serra', goal: 'Branor reúne os leais no refúgio da serra.' },
   counter: { title: 'O Contra-ataque', goal: 'Retome as aldeias ocupadas pelo falcão.' },
   prisoners: { title: 'Os Prisioneiros', goal: 'Interrogue os prisioneiros na tenda do almirante.' },
-  crossing: { title: 'Do Outro Lado do Mar', goal: 'Embarque tropas, cavalos e provisões e ordene a partida.' },
+  crossing: { title: 'O Mar do Falcão', goal: 'Monte uma marinha de guerra para o contra-ataque à Ilha do Falcão.' },
 } as const;
 export type CcStage = keyof typeof CC_STAGES;
 
@@ -132,23 +132,25 @@ export const CC_TEXT = {
     strong: {
       title: 'Pontos fortes do falcão', who: 'O almirante', art: 'admiral' as const, needDeal: false,
       lines: [
-        '“A frota é o orgulho do meu rei: mais navios do que vocês viram aqui, e tripulações que nasceram no convés.”',
-        '“A infantaria de desembarque usa placas e o escudo do falcão. Luta em fileira cerrada e não recua sem ordem.”',
-        '“O Porto do Falcão tem muralha de pedra, e à noite uma corrente de ferro fecha a baía entre as duas torres.”',
+        '“O que vocês venceram era a frota de desembarque. A marinha de guerra do meu rei ficou em casa: naus e galeões com duas cobertas de canhões, e tripulações que nasceram no convés.”',
+        '“Nos canais da ilha patrulham as galés do falcão — baixas, rápidas, viram no lugar. Quem entra num canal sem conhecê-lo não sai.”',
+        '“A infantaria usa placas e o escudo do falcão. Luta em fileira cerrada e não recua sem ordem.”',
+        '“O Porto do Falcão tem muralha de pedra, e à noite uma corrente de ferro fecha a entrada do canal grande entre as duas torres.”',
       ],
     },
     geo: {
       title: 'Geografia do reino do falcão', who: 'A piloto', art: 'pilot' as const, needDeal: true,
       lines: [
-        '“Do outro lado do mar, a costa é alta e recortada. O Porto do Falcão fica no fundo de uma baía funda, entre dois cabos de rocha.”',
-        '“Ao norte da baía há bancos de areia que só os pilotos da terra conhecem; ao sul, uma enseada rasa onde os pescadores puxam os barcos à praia — dá para desembarcar ali.”',
-        '“Atrás do porto, a cidade sobe a encosta até a fortaleza do rei. Para dentro, colinas secas de pedra e mato, poucos rios, lavoura só nos vales estreitos.”',
+        '“O reino do falcão é uma ilha, do outro lado do mar. Por dentro ela é cortada por canais fundos, de costa a costa — por eles os navios vão de uma cidade à outra sem sair ao mar aberto.”',
+        '“O canal grande leva ao Porto do Falcão, no meio da ilha, ao pé da fortaleza do rei. Os canais menores se ramificam entre as colinas e as aldeias.”',
+        '“Ao norte há bancos de areia que só os pilotos da terra conhecem; ao sul, uma enseada rasa onde os pescadores puxam os barcos à praia — dá para desembarcar ali.”',
+        '“Ninguém toma a ilha por terra: primeiro é preciso vencer no mar, e depois nos canais.”',
       ],
     },
     weak: {
       title: 'Pontos fracos do falcão', who: 'Os marinheiros feridos', art: 'fleet' as const, needDeal: true,
       lines: [
-        '“Nossos navios não levam canhões: abordam e desembarcam, mas não batem muralha nem aguentam um duelo de artilharia.”',
+        '“Os navios de desembarque não levam canhões. Os de guerra levam — mas a pólvora vem de fora: a ilha não tem enxofre. Cada barril é contado.”',
         '“Quase não há cavalos no reino — as colinas não deixam. Uma carga de cavalaria em campo aberto desfaz a nossa fileira.”',
         '“Temos poucos arqueiros. E o trigo vem pelo mar: com a baía fechada, a cidade passa fome em poucas semanas.”',
         '“Desde que Ravian foi preso, os senhores das colinas murmuram contra o rei. Nem todos lutariam por ele.”',
@@ -157,10 +159,10 @@ export const CC_TEXT = {
   },
   reportTitle: 'Relatório dos prisioneiros',
   route: [
-    'A piloto abre a carta sobre a mesa da tenda: as marcas da costa levam a um único porto do outro lado do mar — o Porto do Falcão, de onde a frota partiu.',
-    'Com a capitânia e a piloto a bordo, a travessia está aberta.',
+    'A piloto abre a carta sobre a mesa da tenda: as marcas da costa levam a uma ilha do outro lado do mar, cortada por canais — e ao Porto do Falcão, no fundo do canal grande.',
+    'A rota está aberta. Mas a capitânia sozinha não vence a marinha do falcão: o reino precisa de navios de guerra.',
   ],
   captured: 'A capitânia é sua: o falcão foi arriado e as velas trocadas pelas cores do reino.',
-  depart: 'A capitânia levanta âncora rumo ao Porto do Falcão.',
-  end: ['A capitânia some no horizonte com as cores do reino.', 'Continua em “Do Outro Lado do Mar”.'],
+  depart: 'A frota do reino levanta âncora rumo à Ilha do Falcão.',
+  end: ['A capitânia e os navios de guerra somem no horizonte com as cores do reino.', 'Continua em “A Ilha do Falcão”: a batalha no mar aberto e nos canais.'],
 };

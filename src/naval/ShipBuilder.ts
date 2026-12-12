@@ -274,6 +274,44 @@ function drawEmblem(x: CanvasRenderingContext2D, kind: Faction['sailEmblem'], cx
     };
     for (let k = 0; k < 4; k++) arm((k * Math.PI) / 2);
     x.fillRect(cx - r * 0.15, cy - r * 0.15, r * 0.3, r * 0.3);
+  } else if (kind === 'falcon') {
+    // falcão de asas abertas sobre três ondas
+    x.save();
+    x.translate(cx, cy);
+    x.beginPath();
+    x.moveTo(0, -r * 0.55);
+    x.quadraticCurveTo(r * 0.1, -r * 0.62, r * 0.12, -r * 0.48);
+    x.lineTo(r * 0.2, -r * 0.4);
+    x.quadraticCurveTo(r * 0.55, -r * 0.62, r * 0.92, -r * 0.5);
+    x.quadraticCurveTo(r * 0.7, -r * 0.38, r * 0.78, -r * 0.28);
+    x.quadraticCurveTo(r * 0.5, -r * 0.22, r * 0.58, -r * 0.1);
+    x.quadraticCurveTo(r * 0.32, -r * 0.08, r * 0.18, r * 0.05);
+    x.lineTo(r * 0.24, r * 0.32);
+    x.lineTo(0, r * 0.2);
+    x.lineTo(-r * 0.24, r * 0.32);
+    x.lineTo(-r * 0.18, r * 0.05);
+    x.quadraticCurveTo(-r * 0.32, -r * 0.08, -r * 0.58, -r * 0.1);
+    x.quadraticCurveTo(-r * 0.5, -r * 0.22, -r * 0.78, -r * 0.28);
+    x.quadraticCurveTo(-r * 0.7, -r * 0.38, -r * 0.92, -r * 0.5);
+    x.quadraticCurveTo(-r * 0.55, -r * 0.62, -r * 0.2, -r * 0.4);
+    x.lineTo(-r * 0.12, -r * 0.48);
+    x.quadraticCurveTo(-r * 0.1, -r * 0.62, 0, -r * 0.55);
+    x.closePath();
+    x.fill();
+    x.lineWidth = r * 0.08;
+    x.strokeStyle = color;
+    for (let k = 0; k < 3; k++) {
+      const y = r * (0.48 + k * 0.17);
+      x.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const u = -0.8 + (i / 24) * 1.6;
+        const yy = y + Math.sin(u * 9 + k) * r * 0.05;
+        if (i) x.lineTo(u * r, yy);
+        else x.moveTo(u * r, yy);
+      }
+      x.stroke();
+    }
+    x.restore();
   } else {
     for (let t = 0; t < 4; t++) {
       const top = cy - r * 0.85 + t * r * 0.34;
@@ -290,7 +328,7 @@ function drawEmblem(x: CanvasRenderingContext2D, kind: Faction['sailEmblem'], cx
 }
 
 function sailTexture(f: Faction) {
-  return canvasTex('sail-' + f.id, 512, 512, (x) => {
+  return canvasTex('sail-' + f.id + f.sailEmblem, 512, 512, (x) => {
     let s = 77;
     const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     x.fillStyle = '#e6dcc6';
@@ -317,18 +355,18 @@ function sailTexture(f: Faction) {
     x.strokeStyle = 'rgba(90,75,55,0.6)';
     x.lineWidth = 6;
     x.strokeRect(3, 3, 506, 506);
-    drawEmblem(x, f.sailEmblem, 256, 250, 150, f.sailEmblem === 'cross' ? '#a3201b' : '#2f4f9a');
+    drawEmblem(x, f.sailEmblem, 256, 250, 150, f.sailEmblem === 'cross' ? '#a3201b' : f.sailEmblem === 'falcon' ? f.color : '#2f4f9a');
   });
 }
 
 function flagTexture(f: Faction) {
-  return canvasTex('flag-' + f.id, 256, 160, (x) => {
+  return canvasTex('flag-' + f.id + f.sailEmblem, 256, 160, (x) => {
     x.fillStyle = f.sailEmblem === 'cross' ? '#f1ece0' : f.color;
     x.fillRect(0, 0, 256, 160);
-    x.fillStyle = f.sailEmblem === 'cross' ? f.color : f.accent;
+    x.fillStyle = f.sailEmblem === 'cross' ? f.color : f.sailEmblem === 'falcon' ? '#d9c8a4' : f.accent;
     x.fillRect(0, 8, 256, 10);
     x.fillRect(0, 142, 256, 10);
-    drawEmblem(x, f.sailEmblem, 128, 82, 62, f.sailEmblem === 'cross' ? f.color : f.accent);
+    drawEmblem(x, f.sailEmblem, 128, 82, 62, f.sailEmblem === 'cross' ? f.color : f.sailEmblem === 'falcon' ? '#d9c8a4' : f.accent);
   });
 }
 

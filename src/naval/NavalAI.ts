@@ -27,6 +27,8 @@ export class ShipAI {
   /** alvos terrestres permitidos para fogo oportunista (fase de bombardeio/apoio) */
   landFire: (() => Target[]) | null = null;
   retreatAt = 0.25;
+  /** navios do jogador: segundos sem atacar sozinho depois de uma ordem de navegar/parar */
+  manual = 0;
   home: THREE.Vector2;
 
   constructor(readonly ship: Ship, private naval: NavalWorld) {

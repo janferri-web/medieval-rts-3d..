@@ -197,11 +197,12 @@ export class NavalWorld {
     });
   }
 
-  spawn(cls: ShipClass, faction: Faction['id'], x: number, z: number, heading: number, name: string): Ship {
+  /** `look`: identidade visual própria (ex.: marinha do falcão) com a mesma facção de jogo */
+  spawn(cls: ShipClass, faction: Faction['id'], x: number, z: number, heading: number, name: string, look?: Faction): Ship {
     const kit = isKitShip(cls) ? (cls.startsWith('cc_') ? this.ccKit : this.rpKit) : null;
     if (isKitShip(cls) && !kit) throw new Error('barco da campanha sem o kit: ' + cls);
-    const model = isKitShip(cls) ? buildKitShip(kit!, SHIP_SPECS[cls]) : buildShip(SHIP_SPECS[cls], FACTIONS[faction], this.mats);
-    const s = new Ship(model, FACTIONS[faction], this.nav, this);
+    const model = isKitShip(cls) ? buildKitShip(kit!, SHIP_SPECS[cls]) : buildShip(SHIP_SPECS[cls], look ?? FACTIONS[faction], this.mats);
+    const s = new Ship(model, look ?? FACTIONS[faction], this.nav, this);
     s.name = name;
     s.place(x, z, heading);
     this.group.add(s.root);

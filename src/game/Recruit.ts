@@ -475,7 +475,10 @@ export class RecruitSystem {
   renderShipyard(body: HTMLElement) {
     const grid = el('div', 'grid');
     // na campanha o estaleiro só faz os barcos do reino de Branor (sem canhões)
-    const list: BuildClass[] = this.g.campaign?.active ? ['rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'] : ['caravel', 'nau', 'galleon'];
+    // O Mar do Falcão: depois da Artilharia naval o estaleiro também lança navios de guerra com canhões
+    const sea = this.g.campaign?.active ? this.g.campaign.sea : null;
+    sea?.renderShipyard(body);
+    const list: BuildClass[] = this.g.campaign?.active ? [...(sea?.powder ? (['caravel', 'nau', 'galleon'] as BuildClass[]) : []), 'rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'] : ['caravel', 'nau', 'galleon'];
     for (const cls of list) {
       const b = SHIP_BUILD[cls];
       grid.appendChild(card(this.shipThumb(cls), SHIP_SHORT[cls], `${costHtml(b.cost, this.k.economy)}<span class="cost">${icon('clock')}${b.time}s</span>`, {

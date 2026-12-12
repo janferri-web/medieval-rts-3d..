@@ -15,6 +15,7 @@ import { Rider } from '../units/Cavalry';
 import { kitShape } from '../buildings/Building';
 import { BALANCE } from '../config/balance';
 import { CAPTIVE, CC_STAGES, CC_TEXT, type CcStage } from './CaptiveConfig';
+import { SEA_TEXT } from './FalconSea';
 import { chip, actBtn, el, icon } from '../ui/KingdomUI';
 
 /** escala dos modelos do kit em cena (a mesma dos personagens) */
@@ -1611,7 +1612,7 @@ export class CaptiveCrown {
     this.g.kc.toasts.say('Os marinheiros feridos foram levados à praia com água e um barco de pesca', 'health');
     this.g.sfx.chime();
     this.campaign.refreshTracker();
-    this.showChart(() => this.showStageCard('crossing', [CC_TEXT.captured]));
+    this.showChart(() => this.showStageCard('crossing', [CC_TEXT.captured, ...SEA_TEXT.intro]));
     this.g.saves.save();
   }
   showChart(after?: () => void) {
@@ -1681,6 +1682,8 @@ export class CaptiveCrown {
       b.appendChild(chips);
       if (!this.routeKnown) {
         b.appendChild(el('div', 'mpnote', `${icon('map')}Sem a rota da piloto a capitânia não parte (fale com os prisioneiros)`));
+      } else if (!this.campaign.sea.ready) {
+        b.appendChild(el('div', 'mpnote', `${icon('cannon')}A capitânia só parte com a frota de guerra pronta (veja os objetivos)`));
       }
       const sel = k.army.current();
       const foot = sel.filter((u) => !(u instanceof Rider) && !u.carrier);
@@ -1691,7 +1694,7 @@ export class CaptiveCrown {
       row.appendChild(actBtn(icon('horse'), 'Cavalos', mounted.length ? `${mounted.length} selecionados` : 'selecione cavalaria', () => this.embark(mounted, true), !docked || !mounted.length || !this.freeHorse(s).length));
       row.appendChild(actBtn(icon('food'), 'Provisões', `40 de comida`, () => this.addProvision(), !docked || this.provisions >= this.cargoPosts().length || this.food() < 40));
       row.appendChild(actBtn(icon('back'), 'Desembarcar', 'todos ao cais', () => this.disembarkAll(), !docked || (!s.aboard.length && !this.aboardHorse.size)));
-      row.appendChild(actBtn(icon('anchor'), 'Partir', 'encerra o capítulo', () => this.confirmDepart(), !docked || !this.routeKnown || (!s.aboard.length && !this.aboardHorse.size)));
+      row.appendChild(actBtn(icon('anchor'), 'Partir', 'com a frota de guerra', () => this.confirmDepart(), !docked || !this.routeKnown || !this.campaign.sea.ready || (!s.aboard.length && !this.aboardHorse.size)));
       b.appendChild(row);
     });
   }
@@ -1845,7 +1848,7 @@ export class CaptiveCrown {
   }
 
   private confirmDepart() {
-    const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.chart}" alt=""></div><div class="cinfo"><small>Do Outro Lado do Mar</small><h2>Partir agora?</h2><p>A capitânia leva quem está a bordo rumo ao Porto do Falcão. O capítulo termina com a partida.</p><div class="cbtns"></div></div>`);
+    const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.chart}" alt=""></div><div class="cinfo"><small>O Mar do Falcão</small><h2>Partir agora?</h2><p>A capitânia e os navios de guerra levam quem está a bordo rumo à Ilha do Falcão. Quem ficar em terra fica guardando o reino.</p><div class="cbtns"></div></div>`);
     const close = this.campaign.open(n, () => (this.busy = false));
     this.busy = true;
     const no = el('button', 'tbtn', 'Ainda não');
@@ -1868,6 +1871,7 @@ export class CaptiveCrown {
     f.dock = null;
     const st = CAPTIVE.fleetStart;
     s.goTo(st.x, st.z, undefined, 14);
+    this.campaign.sea.sailAll();
     this.sailing = 1;
     this.g.kc.toasts.say(CC_TEXT.depart, 'anchor', true);
   }
@@ -1893,10 +1897,11 @@ export class CaptiveCrown {
     s.root.visible = false;
     this.g.naval.remove(s);
     this.fleet.splice(this.fleet.indexOf(f), 1);
+    this.campaign.sea.departAll();
     this.sailing = 0;
     this.departed = true;
     this.stage = 'done';
-    this.nextChapter = 'do_outro_lado_do_mar';
+    this.nextChapter = 'ilha_do_falcao';
     this.g.kc.trader.hold = false;
     this.campaign.refreshTracker();
     const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.fleet}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>Do Outro Lado do Mar</h2>${CC_TEXT.end.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
@@ -1907,7 +1912,7 @@ export class CaptiveCrown {
   // ======================================================================== rastreador e diário
   track(): [string, { text: string; done: boolean }[]] | null {
     if (this.stage === 'idle') return null;
-    if (this.stage === 'done') return ['A Coroa Cativa', [{ text: 'A capitânia partiu — continua em “Do Outro Lado do Mar”', done: true }]];
+    if (this.stage === 'done') return ['O Mar do Falcão', [{ text: 'A frota partiu — continua em “A Ilha do Falcão”', done: true }]];
     const st = CC_STAGES[this.stage];
     const steps: { text: string; done: boolean }[] = [{ text: st.goal, done: false }];
     if (this.stage === 'prepare') steps.push({ text: `Frota do falcão em ${fmt(this.left)}`, done: false });
@@ -1932,9 +1937,11 @@ export class CaptiveCrown {
       steps.push({ text: `Interrogatório: ${this.intel.length}/${all}`, done: this.intel.length >= all });
     }
     if (this.stage === 'crossing') {
-      const f = this.flag;
-      steps.push({ text: `A bordo: ${f?.ship.aboard.length ?? 0} tropas, ${this.aboardHorse.size} cavalos, ${this.provisions} provisões`, done: false });
-      steps.push({ text: 'Toque na capitânia para embarcar e partir', done: false });
+      steps.push(...this.campaign.sea.steps());
+      if (this.campaign.sea.ready) {
+        const f = this.flag;
+        steps.push({ text: `Capitânia: ${f?.ship.aboard.length ?? 0} tropas, ${this.aboardHorse.size} cavalos, ${this.provisions} provisões`, done: false });
+      }
     }
     return [st.title, steps];
   }

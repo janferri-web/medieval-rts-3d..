@@ -1,3 +1,5 @@
+import { Diplomacy } from '../combat/Factions';
+import { playerShipAI } from './FalconSea';
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import type { Ship } from '../naval/Ship';
@@ -102,6 +104,10 @@ export class CampaignFleet {
     const r = this.reserved(s);
     return s.model.slots.map((_, i) => i).filter((i) => !r.has(i));
   }
+  /** embarcando ou desembarcando (a IA de combate não tira o barco do lugar) */
+  isBusy(s: Ship) {
+    return this.busy(s);
+  }
   private busy(s: Ship) {
     return this.embarks.some((o) => o.ship === s) || this.landings.some((o) => o.ship === s && o.phase !== 'concluído');
   }
@@ -124,6 +130,14 @@ export class CampaignFleet {
     }
     // barco selecionado: toque na água = navegar até lá; na margem com gente a bordo = desembarcar ali
     const sel = this.selected();
+    // navio de guerra selecionado + toque num navio inimigo = atacar
+    if (sel && sel.guns.length && sel.state === 'ok') {
+      const e = this.pickEnemy(ray);
+      if (e) {
+        this.attack(sel, e);
+        return true;
+      }
+    }
     if (!sel || !p || this.g.kc.army.current().length) return false;
     const water = this.g.naval.nav.depthAt(p.x, p.z) > 0.3;
     if (water) {
@@ -137,6 +151,30 @@ export class CampaignFleet {
       return true;
     }
     return false;
+  }
+
+  /** navio inimigo sob o toque */
+  pickEnemy(ray: THREE.Ray): Ship | null {
+    for (const e of this.g.naval.ships) {
+      if (!e.alive || !e.root.visible || !Diplomacy.hostile(e.faction, 'kingdom')) continue;
+      _m.copy(e.root.matrixWorld).invert();
+      _r.copy(ray).applyMatrix4(_m);
+      const sp = e.spec;
+      _b.min.set(-sp.beam / 2 - 2, -1, -sp.length / 2 - 2);
+      _b.max.set(sp.beam / 2 + 2, 14, sp.length / 2 + 2);
+      if (_r.intersectBox(_b, _p)) return e;
+    }
+    return null;
+  }
+  /** ordem de ataque: o navio vai ao través do inimigo e abre fogo com o costado */
+  attack(s: Ship, e: Ship) {
+    const ai = playerShipAI(s, this.g.naval);
+    ai.enemy = e;
+    ai.order = { kind: 'engage' };
+    this.goal.delete(s);
+    this.g.kc.toasts.say(`${s.name}: atacar ${e.name}`, 'cannon');
+    this.g.kc.army.marker(new THREE.Vector3(e.x, 0, e.z));
+    this.g.kc.panel.refresh();
   }
 
   pick(ray: THREE.Ray): Ship | null {
@@ -177,8 +215,10 @@ export class CampaignFleet {
     chips.innerHTML =
       chip(icon('health'), `${Math.round(s.hpFrac * 100)}%`, 'Casco', s.hpFrac) +
       chip(icon('people'), `${aboard}/${cap}`, 'A bordo', aboard / Math.max(1, cap)) +
-      chip(icon('ship'), s.navigating ? 'Navegando' : busy ? 'Manobrando' : 'Parado', 'Estado');
+      chip(icon('ship'), s.ai?.order.kind === 'engage' ? 'Em combate' : s.navigating ? 'Navegando' : busy ? 'Manobrando' : 'Parado', 'Estado') +
+      (s.guns.length ? chip(icon('cannon'), String(s.guns.length), 'Canhões') : '');
     body.appendChild(chips);
+    if (s.guns.length) body.appendChild(el('div', 'mpnote', `${icon('cannon')}Toque num navio inimigo para atacar; parado, o navio abre fogo sozinho em quem se aproximar`));
     if (s.spec.archerSlots) body.appendChild(el('div', 'mpnote', `${icon('arrow')}Arqueiros a bordo lançam flechas de fogo`));
     // colonos: cada toque em "+ Colono" manda o trabalhador livre mais próximo embarcar (o painel fica
     // aberto; tocando de novo até lotar, eles vão embarcando sozinhos)
@@ -189,7 +229,7 @@ export class CampaignFleet {
     const row = el('div', 'mpacts');
     row.appendChild(actBtn(icon('worker'), '+ Colono', coming ? `${coming} a caminho · ${avail} livres` : `${avail} livres`, () => this.addColonist(s), s.state !== 'ok' || room <= 0 || !avail));
     row.appendChild(actBtn(icon('embark'), 'Embarcar', troops.length ? `${troops.length} tropas` : 'selecione tropas', () => this.embark(s, troops), busy || !free || !troops.length));
-    if (s.navigating) row.appendChild(actBtn(icon('anchor'), 'Parar', 'ancora aqui', () => this.halt(s)));
+    if (s.navigating || s.ai?.order.kind === 'engage') row.appendChild(actBtn(icon('anchor'), 'Parar', s.ai?.order.kind === 'engage' ? 'deixa o combate' : 'ancora aqui', () => this.halt(s)));
     else row.appendChild(actBtn(icon('anchor'), 'Navegar', 'toque na água', () => this.ask('sail', s), s.state !== 'ok'));
     // perto da costa: um toque desembarca todos na praia mais próxima; longe, escolhe-se a margem no mapa
     const shore = aboard && !busy && !s.navigating ? this.nearShore(s) : null;
@@ -294,6 +334,12 @@ export class CampaignFleet {
   }
 
   sail(s: Ship, p: THREE.Vector3) {
+    // a ordem do jogador vence a IA de combate (o fogo oportunista continua)
+    if (s.ai) {
+      s.ai.order = { kind: 'hold' };
+      s.ai.enemy = null;
+      s.ai.manual = 20;
+    }
     const at = this.freeSpot(s, p.x, p.z);
     if (!at || !s.goTo(at.x, at.y, undefined, Math.max(4, s.spec.length * 0.35))) {
       this.g.kc.toasts.say('Sem rota navegável até lá', 'anchor');
@@ -305,6 +351,12 @@ export class CampaignFleet {
   }
   /** para o barco onde está */
   halt(s: Ship) {
+    if (s.ai) {
+      s.ai.order = { kind: 'hold' };
+      s.ai.enemy = null;
+      s.ai.manual = 20;
+      s.holdHeading = null;
+    }
     s.stopNav();
     s.throttle = 0;
     this.g.kc.panel.refresh();
