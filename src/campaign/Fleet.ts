@@ -191,7 +191,13 @@ export class CampaignFleet {
     row.appendChild(actBtn(icon('embark'), 'Embarcar', troops.length ? `${troops.length} tropas` : 'selecione tropas', () => this.embark(s, troops), busy || !free || !troops.length));
     if (s.navigating) row.appendChild(actBtn(icon('anchor'), 'Parar', 'ancora aqui', () => this.halt(s)));
     else row.appendChild(actBtn(icon('anchor'), 'Navegar', 'toque na água', () => this.ask('sail', s), s.state !== 'ok'));
-    row.appendChild(actBtn(icon('back'), 'Desembarcar', 'toque na margem', () => this.ask('land', s), busy || !aboard));
+    // perto da costa: um toque desembarca todos na praia mais próxima; longe, escolhe-se a margem no mapa
+    const shore = aboard && !busy && !s.navigating ? this.nearShore(s) : null;
+    if (shore) {
+      const nT = s.aboard.filter((a) => (a.unit as Unit).kind !== 'worker').length, nC = aboard - nT;
+      const who = [nT ? `${nT} tropa${nT > 1 ? 's' : ''}` : '', nC ? `${nC} colono${nC > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+      row.appendChild(actBtn(icon('back'), 'Desembarcar todos', who, () => this.landAll(s)));
+    } else row.appendChild(actBtn(icon('back'), 'Desembarcar', aboard && !busy ? 'toque na margem' : 'ninguém a bordo', () => this.ask('land', s), busy || !aboard));
     body.appendChild(row);
     body.appendChild(el('div', 'mpnote', `${icon('anchor')}Com o barco selecionado: toque na água para navegar${aboard ? ', na margem para desembarcar' : ''}`));
   }
@@ -275,8 +281,8 @@ export class CampaignFleet {
         return Math.hypot(px - o.x, pz - o.z) < r || (end && Math.hypot(px - end.x, pz - end.y) < r);
       });
     // folga até a água rasa para o casco inteiro girar no ponto de chegada (a proa nunca encalha)
-    for (const need of [s.spec.length * 0.85 + 1, s.spec.length * 0.55 + 1])
-      for (let r = 0; r <= 70; r += 3) {
+    for (const [need, maxR] of [[s.spec.length * 0.85 + 1, 9], [s.spec.length * 0.55 + 1, 70]])
+      for (let r = 0; r <= maxR; r += 3) {
         const n = r ? Math.max(8, Math.round(r * 1.5)) : 1;
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2;
@@ -293,6 +299,7 @@ export class CampaignFleet {
       this.g.kc.toasts.say('Sem rota navegável até lá', 'anchor');
       return false;
     }
+    this.goal.set(s, new THREE.Vector3(p.x, 0, p.z));
     this.pulse = 1;
     return true;
   }
@@ -323,6 +330,42 @@ export class CampaignFleet {
     return op;
   }
 
+  /**
+   * Terra firme e andável perto do barco (até 60 m): a costa onde todos podem descer. Entre as margens ao
+   * alcance, prefere a do lado para onde o jogador mandou o barco (o ponto tocado ao navegar).
+   */
+  nearShore(s: Ship): THREE.Vector3 | null {
+    const g = this.g, nav = g.naval.nav;
+    const goal = this.goal.get(s);
+    const useGoal = goal && Math.hypot(goal.x - s.x, goal.z - s.z) < 90;
+    let best: THREE.Vector3 | null = null, bs = Infinity;
+    for (let r = 4; r <= 60; r += 3) {
+      if (best && r > bs) break; // nenhum ponto mais distante pode ganhar
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
+        if (nav.depthAt(x, z) > -0.3) continue;
+        const sc = r + (useGoal ? Math.hypot(x - goal!.x, z - goal!.z) * 0.8 : 0);
+        if (sc >= bs) continue;
+        const f = g.nav.nearestFree(x, z, 2);
+        if (!f) continue;
+        bs = sc;
+        best = new THREE.Vector3(f.x, g.world.heightAt(f.x, f.y), f.y);
+      }
+    }
+    return best;
+  }
+  /** Desembarcar todos: tropas e colonos descem na praia mais próxima (prancha ou bote) */
+  landAll(s: Ship) {
+    const p = this.nearShore(s);
+    if (!p) return this.g.kc.toasts.say('Aproxime o barco da costa para desembarcar', 'back');
+    const op = this.land(s, p);
+    if (op) {
+      this.g.kc.toasts.say(`${s.name}: desembarcando todos (${s.aboard.length})`, 'back');
+      this.g.kc.panel.close();
+    }
+  }
+
   /** Embarca tropas (reserva os postos antes de tirá-las de terra). */
   embark(s: Ship, units: Unit[], keepPanel = false) {
     const free = this.freeSlots(s);
@@ -349,7 +392,8 @@ export class CampaignFleet {
       return null;
     }
     // tropas embarcando saem da seleção (o painel do barco, quando mantido aberto, continua)
-    if (!keepPanel) this.g.kc.army.select([]);
+    // (sem deixar uma seleção de tropas vazia, que fecharia no quadro seguinte o painel aberto depois)
+    if (!keepPanel) this.g.kc.clearSel();
     for (const u of list) {
       if (u.kind === 'worker') (u as Worker).reserved = true;
       // aguardam junto à margem enquanto o barco encosta
@@ -484,8 +528,31 @@ export class CampaignFleet {
   }
 
   // ======================================================================== simulação
+  /** barcos que estavam navegando no passo anterior (chegada = abre o painel perto da costa) */
+  private sailing = new Set<Ship>();
+  private stall = new Map<Ship, number>();
+  /** ponto tocado na última ordem de navegar (a costa preferida para desembarcar) */
+  private goal = new Map<Ship, THREE.Vector3>();
   update(dt: number) {
     this.marks(dt);
+    for (const s of this.ships()) {
+      if (s.navigating) {
+        this.sailing.add(s);
+        // preso perto do destino (outro barco parado ali, baixio): quase parado por 4 s conta como chegada
+        const end = s.path[s.path.length - 1];
+        const near = end && Math.hypot(end.x - s.x, end.y - s.z) < Math.max(30, s.spec.length * 2);
+        const st = near && s.speed < 0.6 && !this.busy(s) ? (this.stall.get(s) ?? 0) + dt : 0;
+        this.stall.set(s, st);
+        if (st > 4) {
+          this.stall.delete(s);
+          s.stopNav();
+        } else continue;
+      }
+      if (!this.sailing.delete(s) || !s.alive || !s.aboard.length || this.busy(s)) continue;
+      // chegou com gente a bordo junto à costa: mostra o painel com "Desembarcar todos"
+      const k = this.g.kc;
+      if (this.nearShore(s) && (!k.panel.isOpen || this.selected() === s)) this.open(s);
+    }
     for (const op of [...this.embarks]) this.updateEmbark(op, dt);
     for (const op of [...this.landings]) {
       op.update(dt);
