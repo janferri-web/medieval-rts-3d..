@@ -806,7 +806,10 @@ body.cine .rftest, body.cine .fbar { display: none !important; }
 .fbar .fhp i { display: block; height: 100%; }
 .fbar .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 2px; }
 .fbar .fact { height: 36px; border-radius: 8px; background: #3a2c1ae8; border: 1px solid #b8924aaa; padding: 0; }
-.fbar .fact svg { width: 24px; height: 24px; margin-top: 2px; }
+.fbar .fact { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 40px; }
+.fbar .fact svg { width: 20px; height: 20px; }
+.fbar .fact i { font-style: normal; font-size: 9px; line-height: 10px; color: #f1e3c4; }
 .fbar .fact.on { background: #3d5a2e; border-color: #9ee88a; }
 .fbar .fact:disabled { opacity: 0.4; }
-@media (max-height: 420px) { .fbar { top: 46px; width: 84px; } .fbar .fship { height: 24px; } .fbar .fact { height: 32px; } }
+@media (max-height: 420px) { .fbar { top: 46px; width: 84px; } .fbar .fship { height: 24px; } .fbar .fact { height: 34px; } .fbar .fact svg { width: 17px; height: 17px; } }
+.fbar ~ .advisors, body:has(.fbar) .advisors { left: calc(max(8px, env(safe-area-inset-left)) + 100px); }

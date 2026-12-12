@@ -246,7 +246,10 @@ export class FalconRealmGame {
     // navios de guerra: seguem a capitânia em fila, cada um com a sua tripulação
     v.ships.forEach((e, i) => {
       if (!(e.cls in SHIP_SPECS)) return;
-      const x = A.x + (i % 2 ? 1 : -1) * (26 + i * 8), z = A.z + 50 + i * 34;
+      // em leque ao lado e atrás da capitânia, sempre dentro da água navegável do mapa (z ≤ 576)
+      const row = i >> 1;
+      const q = g.naval.nav.nearestOk(A.x + (i % 2 ? 1 : -1) * (42 + row * 44), A.z + 16 + row * 16, SHIP_SPECS[e.cls as ShipClass], 40);
+      const x = q?.x ?? A.x, z = q?.y ?? A.z + 30;
       const sh = g.naval.spawn(e.cls as ShipClass, 'kingdom', x, z, A.h, e.name);
       sh.hp = sh.spec.hp * Math.max(0.3, e.hp ?? 1);
       g.kc.recruit.fleet.push(sh);
@@ -259,7 +262,7 @@ export class FalconRealmGame {
         sh.aboard.push({ unit: u, slot: k });
       });
       // fundeio em leque na baía (longe do cais e do corredor da capitânia)
-      const an = [[-48, 120], [52, 118], [-20, 150], [36, 152], [0, 176]][i % 5];
+      const an = [[-48, 120], [52, 118], [-20, 150], [36, 152], [0, 176], [-64, 182]][i % 6];
       const p = g.naval.nav.nearestOk(an[0], an[1], sh.spec, 30);
       if (p) sh.goTo(p.x, p.y, undefined, 10);
     });

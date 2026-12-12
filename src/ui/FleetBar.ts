@@ -104,10 +104,10 @@ export class FleetBar {
     const acts = el('div', 'facts');
     const guns = sel.filter((s) => this.warship(s));
     const loaded = sel.filter((s) => this.aboard(s) > 0 && !this.fleet.isBusy(s));
-    acts.appendChild(this.btn('fact', icon('cannon'), 'Atacar: cada navio de guerra vai contra o inimigo mais próximo (ou toque num navio inimigo)', () => this.attackNearest(guns), !guns.length));
-    acts.appendChild(this.btn('fact' + (this.pending === 'sail' ? ' on' : ''), icon('anchor'), 'Mover: toque na água', () => this.ask('sail')));
-    acts.appendChild(this.btn('fact' + (this.pending === 'land' ? ' on' : ''), icon('back'), 'Desembarcar as tropas', () => this.landSel(loaded), !loaded.length));
-    acts.appendChild(this.btn('fact', icon('close'), 'Parar', () => sel.forEach((s) => this.fleet.halt(s))));
+    acts.appendChild(this.btn('fact', icon('cannon') + '<i>Atacar</i>', 'Atacar: cada navio de guerra vai contra o inimigo mais próximo (ou toque num navio inimigo)', () => this.attackNearest(guns), !guns.length));
+    acts.appendChild(this.btn('fact' + (this.pending === 'sail' ? ' on' : ''), icon('anchor') + '<i>Mover</i>', 'Mover: toque na água', () => this.ask('sail')));
+    acts.appendChild(this.btn('fact' + (this.pending === 'land' ? ' on' : ''), icon('soldier') + '<i>Desemb.</i>', 'Desembarcar as tropas', () => this.landSel(loaded), !loaded.length));
+    acts.appendChild(this.btn('fact', icon('hold') + '<i>Parar</i>', 'Parar', () => sel.forEach((s) => this.fleet.halt(s))));
     r.appendChild(acts);
   }
 
@@ -148,9 +148,10 @@ export class FleetBar {
 
   /** desembarque: perto da costa, cada um na praia mais próxima; senão, pede a margem */
   private landSel(list: Ship[]) {
-    const near = list.filter((s) => !s.navigating && this.fleet.nearShore(s));
-    if (near.length === list.length) {
-      for (const s of list) this.fleet.landAll(s);
+    // quem já está junto à costa desce logo; os outros esperam o toque na margem
+    const far = list.filter((s) => s.navigating || !this.fleet.nearShore(s));
+    for (const s of list) if (!far.includes(s)) this.fleet.landAll(s);
+    if (!far.length) {
       this.pending = null;
       return;
     }
@@ -167,9 +168,12 @@ export class FleetBar {
     const rx = Math.cos(a), rz = -Math.sin(a);
     // os mais à direita vão para a direita (sem cruzar rotas)
     const sorted = [...list].sort((s, o) => (s.x - cx) * rx + (s.z - cz) * rz - ((o.x - cx) * rx + (o.z - cz) * rz));
+    // até 4 por fileira; as fileiras seguintes ficam atrás (do lado de onde a frota vem)
+    const per = Math.min(4, sorted.length), bx = -Math.sin(a), bz = -Math.cos(a);
     return sorted.map((s, i) => {
-      const k = i - (sorted.length - 1) / 2;
-      return { s, q: new THREE.Vector3(p.x + rx * k * gap, 0, p.z + rz * k * gap) };
+      const row = Math.floor(i / per), inRow = Math.min(per, sorted.length - row * per);
+      const k = (i % per) - (inRow - 1) / 2, back = row * gap * 0.9;
+      return { s, q: new THREE.Vector3(p.x + rx * k * gap + bx * back, 0, p.z + rz * k * gap + bz * back) };
     });
   }
 
@@ -200,7 +204,8 @@ export class FleetBar {
       return true;
     }
     const loaded = sel.filter((s) => this.aboard(s) > 0 && !this.fleet.isBusy(s));
-    for (const { s, q } of this.spread(loaded, p, 26)) this.fleet.land(s, q);
+    // cada navio no seu trecho da margem; se ali não houver praia, tenta o ponto tocado e depois a costa mais perto
+    for (const { s, q } of this.spread(loaded, p, 26)) if (!this.fleet.land(s, q) && !this.fleet.land(s, p)) this.fleet.landAll(s);
     if (loaded.length) this.g.kc.toasts.say(`${loaded.length} navio${loaded.length > 1 ? 's' : ''} desembarcando`, 'back');
     return true;
   }

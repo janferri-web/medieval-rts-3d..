@@ -222,7 +222,7 @@ export class WorldMap {
   readonly bridges: Bridge[] = [];
 
   /** Altura do tabuleiro de ponte em (x, z) ou null fora delas. */
-  bridgeAt(x: number, z: number): number | null {
+  bridgeAt(x: number, z: number, pad = 0): number | null {
     for (const b of this.bridges) {
       const dx = b.bx - b.ax, dz = b.bz - b.az;
       const l2 = dx * dx + dz * dz;
@@ -230,7 +230,8 @@ export class WorldMap {
       if (t < -0.02 || t > 1.02) continue;
       const tc = t < 0 ? 0 : t > 1 ? 1 : t;
       const px = b.ax + dx * tc - x, pz = b.az + dz * tc - z;
-      if (px * px + pz * pz > b.hw * b.hw) continue;
+      const r = b.hw + pad;
+      if (px * px + pz * pz > r * r) continue;
       return b.ha + (b.hb - b.ha) * tc + bridgeCamber(b, tc);
     }
     return null;
@@ -272,7 +273,9 @@ export class WorldMap {
       if (p !== null && p > h - 0.3) h = Math.max(h, p);
     }
     if (this.bridges.length === 0) return h;
-    const d = this.bridgeAt(x, z);
+    // folga: a grade de navegação é de 1 m — quem anda numa célula livre do tabuleiro pode estar até
+    // ~0,7 m além da borda lógica; sem a folga ele "caía" ao fundo do canal (parecia andar na água)
+    const d = this.bridgeAt(x, z, 0.8);
     return d !== null && d > h - 0.3 ? Math.max(h, d) : h;
   }
 
