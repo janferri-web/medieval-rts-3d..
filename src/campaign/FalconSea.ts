@@ -27,6 +27,9 @@ export const SEA = {
   start: { x: 226, z: -214 },
   /** navios de guerra do reino parados atacam sozinhos navios inimigos a até esta distância (m) */
   engageR: 170,
+  /** reparo no Porto: navios de guerra a até `repairR` m da raiz do píer recuperam esta fração do casco por segundo */
+  repairR: 80,
+  repairRate: 0.006,
   /** presa da patrulha (moedas, uma única vez) */
   prize: 400,
   /** navio de carga e capitânia nunca afundam na escaramuça (içam a bandeira e ficam à deriva) */
@@ -84,6 +87,7 @@ export class FalconSea {
   /** navios de guerra que partiram com a capitânia (próxima etapa) */
   voyageFleet: { cls: string; name: string; hp: number; crew: { kind: string; name: string; v?: string }[] }[] = [];
   private checkT = 0;
+  private retarget = 0;
   private shown: string[] = [];
 
   constructor(private g: Game) {}
@@ -213,7 +217,8 @@ export class FalconSea {
       }
       if (ai.manual > 0 && !s.navigating) ai.manual -= dt;
       if (ai.order.kind === 'hold' && ai.manual <= 0 && !s.navigating && hostile.length && !fleet.isBusy(s)) {
-        let best: Ship | null = null, bd = SEA.engageR;
+        // patrulha do falcão na baía: os navios de guerra parados saem ao encontro dela, a qualquer distância
+        let best: Ship | null = null, bd = this.patrolState === 'fight' ? 1e9 : SEA.engageR;
         for (const e of hostile) {
           const d = Math.hypot(e.x - s.x, e.z - s.z);
           if (d < bd) {
@@ -227,6 +232,14 @@ export class FalconSea {
         }
       }
       ai.update(dt);
+      // reparo junto ao Porto: fora de combate, o estaleiro remenda o casco e apaga o fogo
+      if (ai.order.kind !== 'engage' && s.hp < s.spec.hp) {
+        const root = this.g.kc.buildings.port.pierRoot();
+        if (Math.hypot(s.x - root.x, s.z - root.z) < SEA.repairR) {
+          s.hp = Math.min(s.spec.hp, s.hp + s.spec.hp * SEA.repairRate * dt);
+          s.fire = Math.max(0, s.fire - dt * 0.2);
+        }
+      }
     }
   }
 
@@ -265,7 +278,22 @@ export class FalconSea {
   }
   private tickPatrol(dt: number) {
     if (this.patrolState !== 'fight') return;
+    // alvo da patrulha: os navios de guerra do reino primeiro; os rendidos/protegidos ficam por último
+    this.retarget -= dt;
+    const war = this.warships();
     for (const s of [...this.patrol]) {
+      if (s.alive && s.ai && s.ai.order.kind === 'engage' && this.retarget <= 0) {
+        const cands = war.length ? war : this.g.naval.ships.filter((e) => e.alive && e.faction === 'kingdom' && !(e.minHp > 0 && e.hp <= e.minHp + 1));
+        let best: Ship | null = null, bd = 1e9;
+        for (const e of cands) {
+          const d = Math.hypot(e.x - s.x, e.z - s.z);
+          if (d < bd) {
+            bd = d;
+            best = e;
+          }
+        }
+        if (best && best !== s.ai.enemy) s.ai.enemy = best;
+      }
       if (s.alive) s.ai?.update(dt);
       const gone = s.state === 'sunk';
       // em retirada: some na entrada da baía fora da vista da câmera
@@ -275,6 +303,7 @@ export class FalconSea {
         this.patrol.splice(this.patrol.indexOf(s), 1);
       }
     }
+    if (this.retarget <= 0) this.retarget = 4;
     if (!this.patrol.some((s) => s.alive && !(s.ai?.order.kind === 'retreat'))) {
       // os que fogem não voltam: a baía é do reino
       for (const s of this.patrol) if (s.alive && s.ai) s.ai.order = { kind: 'retreat', x: SEA.start.x, z: SEA.start.z };

@@ -133,7 +133,7 @@ export const CC_TEXT = {
       title: 'Pontos fortes do falcão', who: 'O almirante', art: 'admiral' as const, needDeal: false,
       lines: [
         '“O que vocês venceram era a frota de desembarque. A marinha de guerra do meu rei ficou em casa: naus e galeões com duas cobertas de canhões, e tripulações que nasceram no convés.”',
-        '“Nos canais da ilha patrulham as galés do falcão — baixas, rápidas, viram no lugar. Quem entra num canal sem conhecê-lo não sai.”',
+        '“Nos canais da ilha patrulham as caravelas ligeiras do falcão, e as torres dos canais têm canhões. Quem entra num canal sem conhecê-lo não sai.”',
         '“A infantaria usa placas e o escudo do falcão. Luta em fileira cerrada e não recua sem ordem.”',
         '“O Porto do Falcão tem muralha de pedra, e à noite uma corrente de ferro fecha a entrada do canal grande entre as duas torres.”',
       ],
