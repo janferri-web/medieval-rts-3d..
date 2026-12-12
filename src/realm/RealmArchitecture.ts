@@ -288,7 +288,8 @@ function towerBelem(k: Kit, O: THREE.Matrix4, w: number, h: number, lamp: boolea
   // baluarte baixo (embasamento chanfrado) e fuste
   k.add('ashlar', box(w + 1.2, 1.4, w + 1.2, TILE_M.stone), atM(O, 0, 0.7, 0));
   rope(k, O, w + 1.2, w + 1.2, 1.45, 0.12);
-  k.add('ashlar', box(w, h, w, TILE_M.stone), atM(O, 0, h / 2, 0));
+  // fuste de calcário claro (lioz): reboco de cal com os cunhais de cantaria
+  k.add('lime', box(w, h, w, TILE_M.plaster), atM(O, 0, h / 2, 0));
   quoins(k, O, w, w, 1.5, h - 2);
   for (const y of [h * 0.35, h * 0.68]) {
     cornice(k, O, w, w, y, 0.16);
@@ -320,7 +321,7 @@ function towerBelem(k: Kit, O: THREE.Matrix4, w: number, h: number, lamp: boolea
   // terraço superior (torre de vigia menor) com a esfera armilar
   if (!lamp && w >= 6) {
     const wt = w * 0.55, ht = Math.min(5, h * 0.2);
-    k.add('ashlar', box(wt, ht, wt, TILE_M.stone), atM(O, 0, h + ht / 2, 0));
+    k.add('lime', box(wt, ht, wt, TILE_M.plaster), atM(O, 0, h + ht / 2, 0));
     for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) archOpening(k, atM(O, 0, 0, 0, r), 0, h + 0.6, wt / 2 + 0.02, 0, 0.8, 2.0);
     cornice(k, O, wt, wt, h + ht - 0.3, 0.14);
     rope(k, O, wt + 0.2, wt + 0.2, h + ht, 0.08);
