@@ -16,7 +16,8 @@ import { kitShape } from '../buildings/Building';
 import { BALANCE } from '../config/balance';
 import { CAPTIVE, CC_STAGES, CC_TEXT, type CcStage } from './CaptiveConfig';
 import { SEA_TEXT } from './FalconSea';
-import { ISLE } from './IsleWar';
+import { FALCON } from '../world/FalconIsle';
+import { travelTo } from '../world/Region';
 import { chip, actBtn, el, icon } from '../ui/KingdomUI';
 
 /** escala dos modelos do kit em cena (a mesma dos personagens) */
@@ -1871,8 +1872,11 @@ export class CaptiveCrown {
     f.ramp?.close();
     f.ramp = null;
     f.dock = null;
-    // o estreito abre: a frota inteira navega até a reunião no mar aberto
-    this.campaign.isle.depart(s);
+    // o estreito abre: a capitânia e a frota de guerra saem para o mar aberto, rumo ao leste
+    this.g.openFalcon(false);
+    const o = FALCON.offing;
+    s.goTo(o.x, o.z, undefined, 14);
+    this.campaign.sea.sailAll(o);
     this.sailing = 1;
     this.g.kc.toasts.say(CC_TEXT.depart, 'anchor', true);
   }
@@ -1880,28 +1884,63 @@ export class CaptiveCrown {
     const f = this.flag;
     if (!f) return;
     this.sailing += dt;
-    const s = f.ship, st = ISLE.muster;
-    if (Math.hypot(s.x - st.x, s.z - st.z) < 35 || this.sailing > 220 || (!s.navigating && this.sailing > 12)) this.endChapter();
+    const s = f.ship, o = FALCON.offing;
+    if (Math.hypot(s.x - o.x, s.z - o.z) < 60 || s.x > o.x - 20 || this.sailing > 260 || (!s.navigating && this.sailing > 12)) this.endChapter();
   }
-  /** fim do capítulo: a frota passou o estreito — a capitânia, os navios de guerra e quem está a bordo seguem no mapa (A Ilha do Falcão) */
+  /**
+   * fim do capítulo: a frota deixa o mar conhecido. Quem está a bordo (tropas e cavalos da capitânia,
+   * tripulações dos navios de guerra) segue viagem guardado no salvamento; o Reino do Falcão é um
+   * mapa próprio, carregado depois do cartão (`travelTo('falcao')`).
+   */
   private endChapter() {
-    this.campaign.sea.stage = 'gone';
+    this.stow();
     this.sailing = 0;
     this.departed = true;
     this.stage = 'done';
-    this.nextChapter = 'ilha_do_falcao';
+    this.nextChapter = 'do_outro_lado_do_mar';
     this.g.kc.trader.hold = false;
     this.campaign.refreshTracker();
-    const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.fleet}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>Do Outro Lado do Mar</h2>${CC_TEXT.end.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
-    // depois do cartão: a frota do falcão espera no mar aberto (o capítulo seguinte começa aqui mesmo)
-    this.modal(n, () => this.campaign.isle.begin());
     this.g.saves.save();
+    this.voyageCard();
+  }
+  /** quem está a bordo da capitânia e dos navios de guerra sai de cena, guardado para a viagem */
+  private stow() {
+    const f = this.flag;
+    if (f) {
+    const s = f.ship;
+    const gone: Unit[] = [...s.aboard.map((a) => a.unit as Unit), ...this.aboardHorse.values()];
+    this.voyage = gone.filter((u) => !u.dead).map((u) => ({ kind: u instanceof Rider ? (u as Rider).mkind : u.kind, name: u.name, v: u.avatar.variant }));
+    for (const u of gone) {
+      u.carrier = null;
+      this.g.units.remove(u);
+    }
+    s.aboard.length = 0;
+    this.aboardHorse.clear();
+    s.root.visible = false;
+    this.g.naval.remove(s);
+    this.fleet.splice(this.fleet.indexOf(f), 1);
+    }
+    if (this.campaign.sea.warships().length) this.campaign.sea.departAll();
+  }
+  /** cartão da viagem: Seguir viagem carrega o Reino do Falcão (também ao reabrir um salvamento feito aqui) */
+  voyageCard() {
+    const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.fleet}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>Do Outro Lado do Mar</h2>${CC_TEXT.end.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
+    const close = this.campaign.open(n);
+    const later = el('button', 'tbtn', 'Ficar no reino');
+    later.onclick = () => close();
+    const go = el('button', 'tbtn primary', 'Seguir viagem');
+    go.onclick = () => {
+      close();
+      this.g.saves.save();
+      travelTo('falcao', 300);
+    };
+    n.querySelector('.cbtns')!.append(later, go);
   }
 
   // ======================================================================== rastreador e diário
   track(): [string, { text: string; done: boolean }[]] | null {
     if (this.stage === 'idle') return null;
-    if (this.stage === 'done') return this.campaign.isle.track() ?? ['O Mar do Falcão', [{ text: 'A frota partiu — continua em “A Ilha do Falcão”', done: true }]];
+    if (this.stage === 'done') return ['Do Outro Lado do Mar', [{ text: 'A frota partiu rumo ao Reino do Falcão — toque no diário para seguir viagem', done: false }]];
     const st = CC_STAGES[this.stage];
     const steps: { text: string; done: boolean }[] = [{ text: st.goal, done: false }];
     if (this.stage === 'prepare') steps.push({ text: `Frota do falcão em ${fmt(this.left)}`, done: false });
@@ -1938,6 +1977,7 @@ export class CaptiveCrown {
     if (this.scroll) row('Ultimato do falcão', 'O pergaminho do irmão de Ravian', () => this.showUltimatum());
     if (this.routeKnown) row('Carta de bordo', 'A rota para o Porto do Falcão', () => this.showChart());
     if (this.intel.length) row(CC_TEXT.reportTitle, `${this.intel.length} de ${Object.keys(CC_TEXT.intel).length} assuntos — geografia, forças e fraquezas do falcão`, () => this.showReport());
+    if (this.departed && this.stage === 'done') row('Do Outro Lado do Mar', 'Seguir viagem ao Reino do Falcão', () => this.voyageCard());
     if (this.rewarded) row(CC_TEXT.rewardTitle, `+${CAPTIVE.reward.toLocaleString('pt-BR')} moedas de ouro`, () => this.rewardCard());
   }
 
@@ -2083,6 +2123,14 @@ export class CaptiveCrown {
       else this.landed(s);
     }
     if (this.captured) this.showCrates();
+    // a frota já partiu (salvamento da versão com a ilha próxima: capitânia e frota ainda no mar
+    // aberto) — guarda quem está a bordo e oferece seguir viagem ao Reino do Falcão
+    if (this.departed && this.stage === 'done') {
+      if (this.flag || this.campaign.sea.warships().length) this.stow();
+      this.nextChapter = 'do_outro_lado_do_mar';
+      this.g.kc.trader.hold = false;
+      setTimeout(() => this.voyageCard(), 1500);
+    }
     this.campaign.refreshTracker();
   }
   private findOwn(e: { n: string; x: number; z: number }) {

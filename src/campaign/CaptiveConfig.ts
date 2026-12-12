@@ -163,6 +163,6 @@ export const CC_TEXT = {
     'A rota está aberta. Mas a capitânia sozinha não vence a marinha do falcão: o reino precisa de navios de guerra.',
   ],
   captured: 'A capitânia é sua: o falcão foi arriado e as velas trocadas pelas cores do reino.',
-  depart: 'A frota do reino levanta âncora rumo à Ilha do Falcão.',
-  end: ['A capitânia e os navios de guerra passam o estreito com as cores do reino. À frente, o mar aberto — e a Ilha do Falcão.', 'Continua em “A Ilha do Falcão”: a batalha no mar aberto, a corrente dos canais e a fortaleza do rei.'],
+  depart: 'A frota do reino levanta âncora e sai pelo estreito rumo ao mar aberto.',
+  end: ['A capitânia e os navios de guerra passam o estreito com as cores do reino e deixam a costa para trás. São dias de mar aberto até o Reino do Falcão.', 'Seguir viagem leva a frota ao outro lado do mar: a capitânia chega à ilha do irmão de Ravian com quem está a bordo. O reino fica guardado como está.'],
 };

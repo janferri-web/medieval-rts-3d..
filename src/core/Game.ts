@@ -554,7 +554,6 @@ export class Game {
         out.push({ target: b, minX: b.pos.x - r * 0.7, maxX: b.pos.x + r * 0.7, minZ: b.pos.z - r * 0.7, maxZ: b.pos.z + r * 0.7, top: b.pos.y + b.spec.h * 0.8 });
       }
     }
-    this.campaign?.isle.town.buildingBoxes(out);
     return out;
   }
   /** Impacto de bala no solo: pode derrubar árvores próximas. */

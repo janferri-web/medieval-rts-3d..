@@ -337,8 +337,7 @@ export class FalconSea {
 
   // ======================================================================== partida
   /** a frota de guerra acompanha a capitânia até a entrada da baía */
-  sailAll() {
-    const st = SEA.start;
+  sailAll(st: { x: number; z: number } = SEA.start) {
     this.warships().forEach((s, i) => {
       const a = (i / Math.max(1, this.warships().length)) * Math.PI * 2;
       s.ai && (s.ai.order = { kind: 'hold' });
