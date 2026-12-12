@@ -74,11 +74,35 @@ export class TitleScreen {
       this.close();
       this.g.campaign.startNew();
     }, 'campaign/rp_m01_a_outra_margem.jpg');
-    // teste: campanha com a aldeia pronta, direto na travessia do lago (salvamento separado)
-    card('ship', 'TESTE: TRAVESSIA', 'Campanha com a aldeia já desenvolvida, tropas e barcos prontos: falta só cruzar o lago até a Praia Norte.', () => {
+    card('gear', 'TESTAR MISSÕES', 'Comece direto numa missão já preparada (salvamento à parte, o seu jogo não é tocado).', () => this.tests());
+    this.root.querySelector('.tcol')!.append(this.btn('Voltar', () => this.roles()));
+  }
+  /** testes: cada missão começa pronta para ser jogada, com salvamento próprio */
+  private tests() {
+    this.root.innerHTML = `<div class="tbox wide"><h2>Testar missões</h2><p class="tsub">Cada teste começa do zero, com salvamento próprio</p><div class="troles"></div><div class="tcol row"></div></div>`;
+    const roles = this.root.querySelector('.troles')!;
+    const card = (ic: Parameters<typeof icon>[0], title: string, text: string, fn: () => void) => {
+      const c = el('button', 'trole', `<i>${icon(ic)}</i><b>${title}</b><span>${text}</span>`);
+      c.onclick = (e) => {
+        e.stopPropagation();
+        fn();
+      };
+      roles.appendChild(c);
+    };
+    // campanha com a aldeia pronta, direto na travessia do lago (salvamento separado)
+    card('ship', 'A COROA DA SERRA: TRAVESSIA', 'Aldeia já desenvolvida, tropas e barcos prontos: falta só cruzar o lago até a Praia Norte.', () => {
       location.href = location.pathname + '?travessia';
     });
-    this.root.querySelector('.tcol')!.append(this.btn('Voltar', () => this.roles()));
+    // Reino do Falcão: frota de guerra e exército veterano embarcados, chegando pelo mar
+    card('cannon', 'INVASÃO DA ILHA DO FALCÃO', 'A frota de guerra chega à ilha com o exército veterano a bordo (infantaria, arqueiros e cavalaria). A marinha do falcão resiste e a guarnição defende a ilha.', () => {
+      try {
+        for (const k of ['rts-medieval.save.v1.invasao', 'rts-medieval.save.v1.invasao.falcao']) localStorage.removeItem(k);
+      } catch {
+        /* sem armazenamento */
+      }
+      location.href = location.pathname + '?regiao=falcao&invasao';
+    });
+    this.root.querySelector('.tcol')!.append(this.btn('Voltar', () => this.kingModes()));
   }
   /** seleção do personagem: o jogo aparece atrás, com Arven no Porto */
   private pickHero() {

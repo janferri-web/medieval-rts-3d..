@@ -113,6 +113,7 @@ export class FalconRealmGame {
 
   /** expedição guardada no jogo salvo do reino (ou a de teste, sem salvamento) */
   voyage(): Voyage {
+    if (FalconRealmGame.invasionTest) return this.invasionVoyage();
     let d: Record<string, unknown> | null = null;
     try {
       d = JSON.parse(localStorage.getItem(homeSaveKey()) ?? 'null');
@@ -140,6 +141,33 @@ export class FalconRealmGame {
       stock: { potato: 80, barley: 80, wood: 60, iron: 20 },
       coins: 300,
     };
+  }
+
+  /** teste da invasão (`?invasao`, menu Testar missões): exército veterano e frota de guerra completa */
+  static readonly invasionTest = typeof location !== 'undefined' && new URLSearchParams(location.search).has('invasao');
+  private invasionVoyage(): Voyage {
+    const T = (kind: string, n: number, base: string) => Array.from({ length: n }, (_, i) => ({ kind, name: `${base} ${i + 1}` }));
+    return {
+      troops: [...T('swordsman', 12, 'Espadachim veterano'), ...T('spearman', 10, 'Lanceiro veterano'), ...T('archer', 8, 'Arqueiro veterano'), ...T('lightCav', 4, 'Cavaleiro'), ...T('heavyCav', 4, 'Lanceiro montado'), ...T('horseArcher', 3, 'Arqueiro montado')],
+      ships: [
+        { cls: 'galleon', name: 'Leão do Norte', hp: 1, crew: [...T('archer', 4, 'Besteiro do Leão'), ...T('swordsman', 6, 'Abordador do Leão')] },
+        { cls: 'galleon', name: 'Coroa de Ferro', hp: 1, crew: [...T('archer', 4, 'Besteiro da Coroa'), ...T('spearman', 6, 'Lanceiro da Coroa')] },
+        { cls: 'nau', name: 'Esperança', hp: 1, crew: [...T('archer', 3, 'Besteiro da Esperança'), ...T('swordsman', 5, 'Abordador da Esperança')] },
+        { cls: 'nau', name: 'Santa Clara', hp: 1, crew: [...T('archer', 3, 'Besteiro da Santa Clara'), ...T('spearman', 5, 'Lanceiro da Santa Clara')] },
+        { cls: 'caravel', name: 'Gaivota', hp: 1, crew: T('archer', 3, 'Besteiro da Gaivota') },
+        { cls: 'caravel', name: 'Andorinha', hp: 1, crew: T('archer', 3, 'Besteiro da Andorinha') },
+      ],
+      stock: { potato: 200, barley: 200, wood: 150, iron: 80 },
+      coins: 1000,
+    };
+  }
+  /** exército veterano do teste: mais resistência e golpes mais fortes (armas e armaduras do arsenal) */
+  private veteran(u: Unit) {
+    if (!FalconRealmGame.invasionTest) return;
+    u.maxHp *= 1.5;
+    u.hp = u.maxHp;
+    const st = (u as unknown as { stat?: { dmg: number } }).stat;
+    if (st) st.dmg *= 1.3;
   }
 
   /** câmera estratégica inicial: a praça de desembarque, vista do sul */
@@ -242,12 +270,15 @@ export class FalconRealmGame {
     const g = this.g;
     if ((MOUNTED as string[]).includes(e.kind)) {
       const p = new THREE.Vector3(x, 0, z);
-      return g.kc.recruit.cavalry.spawn(e.kind as MountedKind, p, p, e.name) as unknown as Unit;
+      const r = g.kc.recruit.cavalry.spawn(e.kind as MountedKind, p, p, e.name) as unknown as Unit | null;
+      if (r) this.veteran(r);
+      return r;
     }
     const kind = (FOOT as string[]).includes(e.kind) ? (e.kind as SoldierKind) : 'swordsman';
     const u = g.units.spawnSoldier(kind, x, z, e.name);
     u.combat = g.combat;
     u.ai = true;
+    this.veteran(u);
     return u;
   }
   /** pano capturado: vela e bandeira do reino só nesta instância */

@@ -18,14 +18,14 @@ import { UNIT_SPECS, RecruitKind, type BuildClass } from './Recruit';
 /** variantes de soldado gravadas no salvamento (leais de Branor); as demais seguem o padrão da classe */
 const KEEP_VARIANT = new Set<CharacterVariant>(['leal_a', 'leal_b']);
 
-/** chave do salvamento: o modo de teste e o teste da travessia têm a sua (não tocam no jogo do jogador) */
+/** chave do salvamento: o modo de teste e os testes da travessia e da invasão da ilha têm a sua (não tocam no jogo do jogador) */
 export function saveKey() {
   return homeSaveKey() + (IN_FALCON ? '.falcao' : '');
 }
 /** jogo salvo do reino (na região do Falcão, de onde vem a expedição) */
 export function homeSaveKey() {
   const q = location.search;
-  return 'rts-medieval.save.v1' + ((window as unknown as { __SANDBOX?: boolean }).__SANDBOX || q.includes('teste') ? '.teste' : q.includes('travessia') ? '.travessia' : '');
+  return 'rts-medieval.save.v1' + ((window as unknown as { __SANDBOX?: boolean }).__SANDBOX || q.includes('teste') ? '.teste' : q.includes('travessia') ? '.travessia' : q.includes('invasao') ? '.invasao' : '');
 }
 const KEY = saveKey();
 const LOAD_FLAG = 'rts-medieval.loadOnStart';
