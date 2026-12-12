@@ -83,9 +83,9 @@ export const REALM = {
   citadel: { x: 0, z: -448, r: 50, h: 42, gate: { x: 0, z: -398, h: 8.5, r: 20 } },
   /** praça central com o campanário */
   square: { x: 0, z: -326, r: 24, h: 3.4, bell: { x: 16, z: -338 } },
-  /** cais ao pé da rocha e escadaria lateral até a muralha */
+  /** cais ao pé da rocha e escadaria lateral (rampa em ziguezague) até a esplanada do portão */
   footQuay: { x: 42, z: -389, hw: 14, hd: 3.5, h: 1.9 },
-  stair: { pts: [[52, -391], [60, -400], [58, -414], [48, -424]] as Pt[], h0: 1.9, h1: 18, w: 4 },
+  stair: { pts: [[34, -391], [40, -400], [30, -405], [14, -396]] as Pt[], h0: 1.9, h1: 8.5, w: 4 },
   /** canais (largura, fundo) */
   canals: [
     { id: 'principal', name: 'Canal Principal', w: 18, bed: -2.6, quay: true, pts: [[0, 14], [6, -44], [-4, -104], [0, -168]] },
@@ -121,14 +121,14 @@ export const REALM = {
   ] as { id: string; w: number; pts: Pt[] }[],
   /** pontes (quem anda passa por cima; barcos passam por baixo se couberem no vão) */
   bridges: [
-    { id: 'foz', name: 'Ponte da Foz', a: [-13, 2], b: [13, 2], hw: 3.2, ha: 2.6, hb: 2.6, kind: 'pedra' },
+    { id: 'foz', name: 'Ponte da Foz', a: [-14, -6], b: [14, -6], hw: 3.2, ha: 2.6, hb: 2.6, kind: 'pedra' },
     { id: 'p1', name: 'Ponte do Peixe', a: [-14, -104], b: [12, -104], hw: 2.6, ha: 2.7, hb: 2.7, kind: 'pedra' },
     { id: 'merc-o', name: 'Ponte do Mercado', a: [-48, -128], b: [-44, -152], hw: 2.2, ha: 2.6, hb: 2.6, kind: 'pedra' },
     { id: 'merc-l', name: 'Ponte dos Tecelões', a: [20, -116], b: [16, -140], hw: 2.2, ha: 2.6, hb: 2.6, kind: 'pedra' },
-    { id: 'bacia-o', name: 'Ponte da Bacia', a: [-22, -168], b: [-36, -186], hw: 2.4, ha: 2.7, hb: 2.7, kind: 'pedra' },
-    { id: 'norte1', name: 'Ponte das Pedras', a: [-2, -244], b: [-24, -238], hw: 2.4, ha: 2.9, hb: 2.9, kind: 'pedra' },
+    { id: 'bacia-o', name: 'Ponte da Bacia', a: [-40, -178], b: [-40, -214], hw: 2.4, ha: 2.7, hb: 2.7, kind: 'pedra' },
+    { id: 'norte1', name: 'Ponte das Pedras', a: [4, -248], b: [-19, -241], hw: 2.4, ha: 2.9, hb: 2.9, kind: 'pedra' },
     { id: 'curt', name: 'Ponte dos Curtidores', a: [12, -244], b: [16, -268], hw: 2.4, ha: 3.0, hb: 3.0, kind: 'pedra' },
-    { id: 'leste', name: 'Ponte do Estaleiro', a: [118, -164], b: [138, -186], hw: 3.2, ha: 2.8, hb: 2.8, kind: 'pedra' },
+    { id: 'leste', name: 'Ponte do Estaleiro', a: [104, -162], b: [116, -185], hw: 3.2, ha: 2.8, hb: 2.8, kind: 'pedra' },
     { id: 'aldeia', name: 'Passarela das Palafitas', a: [-140, 12], b: [-176, 4], hw: 1.6, ha: 2.4, hb: 2.4, kind: 'madeira' },
     { id: 'aldeia-n', name: 'Passarela do Norte', a: [-202, -142], b: [-196, -194], hw: 1.6, ha: 2.4, hb: 2.4, kind: 'madeira' },
     { id: 'monumental', name: 'Ponte do Falcão', a: [0, -344], b: [0, -392], hw: 4.2, ha: 3.6, hb: 8.3, kind: 'monumental' },

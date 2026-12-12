@@ -12,6 +12,7 @@ import { generateWorld } from '../world/MapGenerator';
 import type { WorldMap } from '../world/WorldMap';
 import { MAP, MAP_STATE } from '../world/MapConfig';
 import { IN_FALCON } from '../world/Region';
+import { reserveSlip } from '../realm/RealmDressing';
 import { FalconRealmGame } from '../realm/FalconRealmGame';
 import { TerrainSystem } from '../render/Terrain';
 import { createEnvironment, createSkyDome, SKY_COLORS } from '../render/Sky';
@@ -210,7 +211,7 @@ export class Game {
     scene.background = SKY_COLORS.horizon.clone();
     scene.environment = createEnvironment(renderer);
     scene.environmentIntensity = 0.55;
-    scene.fog = new THREE.Fog(new THREE.Color(0.62, 0.71, 0.78), 150, 900);
+    scene.fog = new THREE.Fog(IN_FALCON ? new THREE.Color(0.72, 0.71, 0.68) : new THREE.Color(0.62, 0.71, 0.78), 150, 900);
     scene.add(createSkyDome());
     this.terrain = new TerrainSystem(this.world, this.tex, q);
     scene.add(this.terrain.group);
@@ -260,6 +261,8 @@ export class Game {
     await nextFrame();
     this.grid = new ChunkGrid((x, z) => this.world.heightAt(x, z));
     this.streamer = new WorldStreamer(this.grid);
+    // Reino do Falcão: carreiro da nau em obras reservado antes de plantar (sem árvores sobre ele)
+    if (IN_FALCON) reserveSlip(this.world);
     this.vegetation = new VegetationSystem(this.world, this.grid, this.tex, q);
     this.vegetation.build();
     scene.add(this.vegetation.group);

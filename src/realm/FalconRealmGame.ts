@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import { REALM } from '../world/FalconRealm';
+import { RealmDressing } from './RealmDressing';
+import { RealmArchitecture } from './RealmArchitecture';
 import { REALM_TIDE } from '../world/MapConfig';
 import { travelTo } from '../world/Region';
 import { WindKit } from '../wind/WindKit';
@@ -75,9 +77,18 @@ export class FalconRealmGame {
     g.naval.ccKit = kit;
     this.ccKit = kit;
     this.volumes = new RealmVolumes(g.world, g.grid, g.nav, g.naval.nav);
+    this.dressing = new RealmDressing(g);
+    const slip = this.dressing.findSlip();
+    if (slip) this.volumes.keepOut.push(slip);
     this.volumes.build();
     for (const l of this.volumes.layers) g.vegetation.layers.push(l);
     g.scene.add(this.volumes.group);
+    // arquitetura de inspiração portuguesa sobre as plantas dos volumes (casario instanciado, marcos, pontes)
+    const archi = new RealmArchitecture(g.world, g.grid, { ...g.tex.castle, bark: [g.tex.barkAlbedo, g.tex.barkNormal] });
+    archi.build(this.volumes.boxes);
+    for (const l of archi.layers) g.vegetation.layers.push(l);
+    g.scene.add(archi.group);
+    this.dressing.build(this.volumes.lamp);
     const v = this.voyage();
     const L = REALM.landing;
     g.kc.startRegion({ x: L.x, z: L.z, yaw: Math.PI }, v.stock, v.coins);
@@ -92,6 +103,7 @@ export class FalconRealmGame {
     this.boats.boats[0].wait = 1e9;
   }
   private ccKit: WindKit | null = null;
+  dressing!: RealmDressing;
 
   /** expedição guardada no jogo salvo do reino (ou a de teste, sem salvamento) */
   voyage(): Voyage {
@@ -153,16 +165,8 @@ export class FalconRealmGame {
     document.body.classList.add('regiao-falcao');
     if (new URLSearchParams(location.search).has('regiao')) this.testPanel();
     if (loaded) return;
-    // neblina de exploração: só o mar da chegada e a boca da baía são conhecidos
-    const fog = g.campaign.fog;
-    fog.enable(true);
-    // o que se vê do mar na chegada: a costa sul, a baía e o porto, o farol e a rocha da cidadela
-    fog.reveal(REALM.arrival.x, REALM.arrival.z - 40, 160);
-    fog.reveal(0, 120, 200);
-    fog.reveal(0, -10, 120);
-    fog.reveal(REALM.citadel.x, REALM.citadel.z, 80);
-    fog.reveal(REALM.cove.x, REALM.cove.z, 90);
-    g.units.veil = (u) => u.faction !== 'kingdom' && !fog.seesNow(u.pos.x, u.pos.z);
+    // sem neblina: a primeira vista (do convés) mostra a baía, o casario, o estaleiro e a cidadela;
+    // a ilha é explorada de fato andando por ela (como o modo Rei sem campanha)
     this.arrive();
     g.saves.save();
   }
@@ -392,8 +396,8 @@ export class FalconRealmGame {
     // olhos de quem está no castelo de proa (a 1,7 m do convés), horizonte nivelado
     s.root.updateMatrixWorld(true);
     const L = s.spec.length;
-    const z = L * 0.28;
-    s.toWorld(_v.set(-0.6, s.model.deckY(z) + 1.72 * BALANCE.charScale, z), _w);
+    const z = L * 0.4;
+    s.toWorld(_v.set(-1.5, s.model.deckY(z) + 1.72 * BALANCE.charScale, z), _w);
     c.position.copy(_w);
     const f = new THREE.Vector3(Math.sin(s.heading), 0, Math.cos(s.heading));
     // contornando os promontórios: o olhar se abre para a baía (citadela entre os mastros)
@@ -413,6 +417,7 @@ export class FalconRealmGame {
     const g = this.g;
     this.tide.update(dt);
     this.boats.update(dt, g.camera.position);
+    this.dressing.update(dt);
     if (this.bellT >= 0) {
       this.bellT += dt;
       if (this.bellT > 0.1) {
@@ -483,7 +488,7 @@ export class FalconRealmGame {
   checkRoutes() {
     const g = this.g, R = REALM;
     const foot = (a: readonly [number, number], b: readonly [number, number]) => {
-      const fa = g.nav.nearestFree(a[0], a[1], 8), fb = g.nav.nearestFree(b[0], b[1], 8);
+      const fa = g.nav.nearestFree(a[0], a[1], 20), fb = g.nav.nearestFree(b[0], b[1], 20);
       if (!fa || !fb) return -1;
       const p = g.nav.findPath(fa.x, fa.y, fb.x, fb.y);
       if (!p) return -1;

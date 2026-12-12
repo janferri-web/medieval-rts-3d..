@@ -68,7 +68,8 @@ export class StormArc {
   // ================================================================== conselhos baseados em dados
   private dataAdvice() {
     const g = this.g, k = g.kc.kingdom, e = g.kc.economy, a = this.advisors;
-    if (a.busy) return;
+    // Reino do Falcão: a expedição não é uma aldeia (sem conselhos de celeiro, moradia, impostos)
+    if (a.busy || g.kc.region) return;
     const pop = Math.max(1, k.population);
     if (e.food < pop * 6) {
       if (a.advise('aldren', 'food', `Os celeiros estão baixos: ${Math.floor(e.food)} de alimento para ${pop} moradores. Mais lavouras ou menos exportação evitariam a fome.`)) return;

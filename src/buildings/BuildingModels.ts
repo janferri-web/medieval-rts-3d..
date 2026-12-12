@@ -11,8 +11,11 @@ import type { BuildingId } from './BuildingTypes';
 const GROUP_OF: Record<BMatKey, BMatKey> = {
   stone: 'stone', ashlar: 'stone', plaster: 'plaster', wood: 'wood', timber: 'wood', paint: 'wood', thatch: 'wood',
   roof: 'roof', tile: 'roof', dark: 'cloth', iron: 'cloth', straw: 'cloth', cloth: 'cloth', glow: 'glow',
+  lime: 'plaster', ochre: 'plaster',
 };
 const TINT: Partial<Record<BMatKey, number>> = {
+  // cal branca e ocre (Reino do Falcão; fator > 1 clareia a textura do reboco)
+  lime: 0xfff8ec, ochre: 0xe8b860,
   ashlar: 0xd8d0c0, timber: 0x5e4f40, paint: 0x4a6a86, thatch: 0xe2c27e, tile: 0xffa27c, dark: 0x0e0f12, iron: 0x3a3a3c, straw: 0xc2a45e,
 };
 
@@ -22,8 +25,8 @@ export const BUILD_DEPTH = new WeakMap<object, THREE.MeshDepthMaterial>();
 /** metros por repetição de textura */
 const T = { stone: 3.2, roof: 2.4, wood: 2, plaster: 2.2 };
 
-export type BMatKey = 'stone' | 'ashlar' | 'plaster' | 'wood' | 'timber' | 'roof' | 'tile' | 'thatch' | 'dark' | 'iron' | 'cloth' | 'straw' | 'paint' | 'glow';
-export const BMAT_KEYS: BMatKey[] = ['stone', 'ashlar', 'plaster', 'wood', 'timber', 'roof', 'tile', 'thatch', 'dark', 'iron', 'cloth', 'straw', 'paint', 'glow'];
+export type BMatKey = 'stone' | 'ashlar' | 'plaster' | 'wood' | 'timber' | 'roof' | 'tile' | 'thatch' | 'dark' | 'iron' | 'cloth' | 'straw' | 'paint' | 'glow' | 'lime' | 'ochre';
+export const BMAT_KEYS: BMatKey[] = ['stone', 'ashlar', 'plaster', 'wood', 'timber', 'roof', 'tile', 'thatch', 'dark', 'iron', 'cloth', 'straw', 'paint', 'glow', 'lime', 'ochre'];
 
 /**
  * Materiais de um edifício. Todos compartilham o mesmo programa de sombreador; cada edifício tem sua
@@ -83,6 +86,8 @@ export function makeBuildingMaterials(tex: CastleTextures, cut: { value: number 
     iron: mk({ color: 0x2b2b2d, roughness: 0.5, metalness: 0.7 }, false),
     cloth: mk({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }, false),
     straw: mk({ color: 0xc2a45e, roughness: 1 }, false),
+    lime: mk({ map: pA, normalMap: pN, color: 0xfff8ec, roughness: 0.95 }),
+    ochre: mk({ map: pA, normalMap: pN, color: 0xe8b860, roughness: 0.95 }),
   };
 }
 
@@ -95,7 +100,7 @@ export class Kit {
   readonly b: Record<BMatKey, GeoBucket> = {
     stone: new GeoBucket(T.stone), ashlar: new GeoBucket(T.stone), plaster: new GeoBucket(T.plaster), wood: new GeoBucket(T.wood), timber: new GeoBucket(T.wood),
     roof: new GeoBucket(T.roof), tile: new GeoBucket(T.roof), thatch: new GeoBucket(T.wood), dark: new GeoBucket(1), iron: new GeoBucket(1), cloth: new GeoBucket(1), straw: new GeoBucket(1),
-    paint: new GeoBucket(T.wood), glow: new GeoBucket(1),
+    paint: new GeoBucket(T.wood), glow: new GeoBucket(1), lime: new GeoBucket(T.plaster), ochre: new GeoBucket(T.plaster),
   };
   /** retângulos ocupados (local): [cx, cz, hw, hd, rotação local opcional] */
   readonly blocks: [number, number, number, number, number?][] = [];
@@ -142,7 +147,7 @@ export class Kit {
       if (!geo) continue;
       const lead = GROUP_OF[k];
       // telhas de barro e colmo mais claros que a textura base (fator > 1 permitido na cor do vértice)
-      const tint = new THREE.Color(TINT[k] ?? 0xffffff).multiplyScalar(k === 'tile' ? 1.75 : k === 'thatch' ? 1.35 : 1);
+      const tint = new THREE.Color(TINT[k] ?? 0xffffff).multiplyScalar(k === 'tile' ? 1.75 : k === 'thatch' ? 1.35 : k === 'lime' ? 1.2 : 1);
       const n = geo.getAttribute('position').count;
       const c = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) c.set([tint.r, tint.g, tint.b], i * 3);
@@ -1257,3 +1262,6 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
   return k;
 }
 void P;
+
+/** peças arquitetônicas para outros módulos (Reino do Falcão) */
+export { quoins, windowF, doorF, cornice, pilaster, crest, plinth, gable, chimney, finials, steps, dormer, at as atM, M as mat4, T as TILE_M };

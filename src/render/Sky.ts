@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { globalUniforms } from './GlobalUniforms';
+import { IN_FALCON } from '../world/Region';
 
 /** Direção (normalizada) para o sol: oeste-noroeste, ~49° de elevação (tarde de verão no Alasca). */
 export const SUN_DIRECTION = new THREE.Vector3(-0.6, 0.78, -0.42).normalize();
@@ -9,6 +10,18 @@ export const SKY_COLORS = {
   horizon: new THREE.Color(0.66, 0.76, 0.86),
   ground: new THREE.Color(0.32, 0.36, 0.34),
 };
+
+/**
+ * Reino do Falcão: fim de tarde — sol baixo a oeste (~25° de elevação), horizonte e névoa mais quentes.
+ * Os vetores/cores são os mesmos objetos usados por referência em todos os materiais (mudança antes de
+ * qualquer material ser criado).
+ */
+export const LATE_AFTERNOON = IN_FALCON;
+if (LATE_AFTERNOON) {
+  SUN_DIRECTION.set(-0.86, 0.42, -0.24).normalize();
+  SKY_COLORS.zenith.setRGB(0.24, 0.39, 0.64);
+  SKY_COLORS.horizon.setRGB(0.8, 0.76, 0.7);
+}
 
 /**
  * Clima dramático (Fúria Celestial): `storm` 0..1 escurece o céu e fecha as nuvens; `flash` 0..1

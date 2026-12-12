@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { QualitySettings } from '../core/Quality';
-import { SUN_DIRECTION } from './Sky';
+import { LATE_AFTERNOON, SUN_DIRECTION } from './Sky';
 
 /** Sol direcional com sombra ajustada dinamicamente à área visível da câmera. */
 export class Lighting {
@@ -13,7 +13,9 @@ export class Lighting {
     scene: THREE.Scene,
     private q: QualitySettings,
   ) {
-    this.sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.95, 0.87), 3.3);
+    this.sun = LATE_AFTERNOON
+      ? new THREE.DirectionalLight(new THREE.Color(1.0, 0.84, 0.66), 3.1) // fim de tarde (Reino do Falcão)
+      : new THREE.DirectionalLight(new THREE.Color(1.0, 0.95, 0.87), 3.3);
     this.shadowsEnabled = q.shadowMapSize > 0;
     if (this.shadowsEnabled) {
       this.sun.castShadow = true;

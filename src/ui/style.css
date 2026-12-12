@@ -781,7 +781,7 @@ body.titled .cjournal, body.hero-mode .cjournal { visibility: hidden; }
 .menupop .audiobox .shbar { min-width: 96px; border: 1px solid #8a6d3f; }
 
 /* Reino do Falcão: chegada vista do convés (interface escondida) e painel de testes da região */
-body.cine .topbar, body.cine .minimap, body.cine .hud, body.cine .campad, body.cine .herobtn, body.cine .armybtn { display: none !important; }
+body.cine .topbar, body.cine .minimap, body.cine .hud, body.cine .campad, body.cine .herobtn, body.cine .armybtn, body.cine .advisors, body.cine .acol, body.cine .abar { display: none !important; }
 .cineskip { position: fixed; right: 16px; bottom: 18px; z-index: 60; display: flex; gap: 6px; align-items: center; }
 .cineskip svg { width: 18px; height: 18px; }
 .rftest { position: fixed; left: 8px; top: 52px; z-index: 55; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 8px; background: #1b140ccc; color: #f6ead0; font: 12px Georgia, serif; }

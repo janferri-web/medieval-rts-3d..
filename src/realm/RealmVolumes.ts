@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { InstancedLayer } from '../render/InstancedLayer';
 import type { ChunkGrid } from '../render/InstancedLayer';
 import { patchMaterial } from '../render/Materials';
@@ -19,6 +18,7 @@ import { RNG } from '../utils/random';
 /** tipo de volume: cor-base e proporções */
 type Kind = 'casa' | 'sobrado' | 'palafita' | 'armazem' | 'alfandega' | 'torre' | 'muralha' | 'palacio' | 'farol' | 'campanario' | 'galpao' | 'cais';
 
+export type RealmBox = Box;
 interface Box {
   kind: Kind;
   x: number;
@@ -33,19 +33,21 @@ interface Box {
 }
 
 const COLORS: Record<Kind, [number, number]> = {
-  // [paredes, telhado] — pedra cinza, reboco, madeira escura, ardósia
-  casa: [0xd8d0c0, 0x4a4f56],
-  sobrado: [0xcfc6b2, 0x40454c],
-  palafita: [0x6a5440, 0x5c5a4a],
-  armazem: [0x8d8a84, 0x43474d],
-  alfandega: [0x9d9a92, 0x3c4148],
-  torre: [0x7e7c78, 0x3a3e44],
-  muralha: [0x77756f, 0x77756f],
-  palacio: [0x8f8d87, 0x353a41],
-  farol: [0xc9c3b6, 0x2f3338],
-  campanario: [0x8a8780, 0x6b5a3a],
-  galpao: [0x5c4a3a, 0x4d4a42],
-  cais: [0x6f6d68, 0x6f6d68],
+  // [paredes, telhado] — arquitetura de inspiração portuguesa (referências do usuário: Coimbra, Mafra,
+  // Tomar, Jerónimos, Belém): cal branca, ocre nos edifícios nobres, calcário claro nas torres e
+  // muralhas, telha terracota; madeira só nas palafitas e galpões do estaleiro
+  casa: [0xece6d8, 0xa5573a],
+  sobrado: [0xe6d7ae, 0x9c4f35],
+  palafita: [0x6a5440, 0x8a6a48],
+  armazem: [0xdcd3c0, 0x95533a],
+  alfandega: [0xd9b968, 0x9a5236],
+  torre: [0xd8d1c0, 0xd8d1c0],
+  muralha: [0xcfc7b4, 0xcfc7b4],
+  palacio: [0xdcb764, 0xa35a3c],
+  farol: [0xe8e2d4, 0x2f3338],
+  campanario: [0xeee8da, 0x8c8a84],
+  galpao: [0x5c4a3a, 0x8f5a3e],
+  cais: [0xb8b0a0, 0xb8b0a0],
 };
 
 export class RealmVolumes {
@@ -66,6 +68,9 @@ export class RealmVolumes {
   ) {
     this.group.name = 'reino-do-falcao';
   }
+
+  /** áreas reservadas por outras peças (carreiro da nau): sem casas */
+  keepOut: { x: number; z: number; r: number }[] = [];
 
   build() {
     const rng = new RNG(MAP.seed + 3300);
@@ -129,8 +134,9 @@ export class RealmVolumes {
     this.add('torre', C.x + 18, C.z + 14, 0, 11, 11, 30, 7);
     // farol no promontório leste
     const L = R.lighthouse;
-    this.add('farol', L.x, L.z, 0, 6, 6, 22, 3);
-    this.lamp.set(L.x, this.world.heightAt(L.x, L.z) + 23, L.z);
+    // sem telhado próprio: a lanterna (vidro aceso e capuz) assenta no topo da torre
+    this.add('farol', L.x, L.z, 0, 6, 6, 22, 0);
+    this.lamp.set(L.x, this.boxes[this.boxes.length - 1].y + 22 + 0.7, L.z);
     // campanário na praça
     const B = R.square.bell;
     this.add('campanario', B.x, B.z, 0.2, 7, 7, 26, 6);
@@ -150,6 +156,7 @@ export class RealmVolumes {
   private town(rng: RNG) {
     const W = this.world, R = REALM;
     const taken: { x: number; z: number; r: number }[] = this.boxes.map((b) => ({ x: b.x, z: b.z, r: Math.max(b.w, b.d) * 0.6 }));
+    taken.push(...this.keepOut);
     const free = (x: number, z: number, r: number) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
     const nearRoad = (x: number, z: number) => {
       let best = { d: 1e9, yaw: 0 };
@@ -182,6 +189,8 @@ export class RealmVolumes {
         const vill = Math.hypot(px - R.village.x, pz - R.village.z) < R.village.r * 1.2;
         const yard = Math.hypot(px - R.yard.x, pz - R.yard.z) < R.yard.r;
         if (W.path.sample(px, pz) > 0.2 || W.bridgeAt(px, pz) !== null) continue;
+        // cabeceiras das pontes livres (quem desce da ponte não esbarra numa casa)
+        if (R.bridges.some((b) => Math.hypot(px - b.a[0], pz - b.a[1]) < 10 || Math.hypot(px - b.b[0], pz - b.b[1]) < 10)) continue;
         if (Math.hypot(px - R.square.x, pz - R.square.z) < R.square.r + 4) continue;
         if (Math.hypot(px - R.landing.x, pz - R.landing.z) < R.landing.r + 6) continue;
         if (Math.hypot(px - R.citadel.x, (pz - R.citadel.z) * 0.92) < R.citadel.r + 14) continue;
@@ -228,9 +237,10 @@ export class RealmVolumes {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
     const col = new THREE.Color();
     for (const b of this.boxes) {
+      // os edifícios têm modelo próprio (RealmArchitecture); aqui só os cais de cantaria
+      if (b.kind !== 'cais') continue;
       q.setFromAxisAngle(_Y, b.yaw);
-      // palafita: estacas até o fundo (a caixa desce até o chão)
-      const base = b.kind === 'palafita' ? Math.min(b.y - 1.6, this.world.heightAt(b.x, b.z)) : b.y - 0.6;
+      const base = b.y - 0.6;
       const top = b.y + b.h;
       const [cw, cr] = COLORS[b.kind];
       p.set(b.x, base, b.z);
@@ -251,45 +261,11 @@ export class RealmVolumes {
 
   // ------------------------------------------------------------------ pontes
   private bridges() {
-    const mat = patchMaterial(new THREE.MeshStandardMaterial({ color: 0x8a867e, roughness: 0.9 }), {});
-    const wood = patchMaterial(new THREE.MeshStandardMaterial({ color: 0x5a4636, roughness: 0.9 }), {});
-    const geos: THREE.BufferGeometry[] = [], woods: THREE.BufferGeometry[] = [];
+    // o modelo das pontes é da arquitetura (madeira lavrada / cantaria); aqui só o vão livre para os barcos
     for (const b of REALM.bridges) {
       const [ax, az] = b.a, [bx, bz] = b.b;
-      const L = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az);
-      const N = Math.max(2, Math.round(L / 2));
-      // tabuleiro em segmentos (arco suave entre as cabeceiras), parapeitos
-      for (let i = 0; i < N; i++) {
-        const t0 = i / N, t1 = (i + 1) / N, tm = (t0 + t1) / 2;
-        const hy = lerp(b.ha, b.hb, tm) + Math.sin(tm * Math.PI) * (b.kind === 'madeira' ? 0.1 : 0.35);
-        const g = new THREE.BoxGeometry(b.hw * 2 + 0.6, 0.5, L / N + 0.02).translate(0, hy - 0.25, 0);
-        g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw)).translate(lerp(ax, bx, tm), 0, lerp(az, bz, tm));
-        (b.kind === 'madeira' ? woods : geos).push(g.toNonIndexed());
-        for (const side of [-1, 1]) {
-          const r = new THREE.BoxGeometry(0.35, b.kind === 'madeira' ? 0.9 : 1.0, L / N + 0.02).translate(side * (b.hw + 0.15), hy + 0.45, 0);
-          r.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw)).translate(lerp(ax, bx, tm), 0, lerp(az, bz, tm));
-          (b.kind === 'madeira' ? woods : geos).push(r.toNonIndexed());
-        }
-      }
-      // pilares nos terços (arcos baixos: vão livre de ~2 m sobre a maré média)
-      for (const t of b.kind === 'monumental' ? [0.2, 0.4, 0.6, 0.8] : [0.5]) {
-        if (b.kind !== 'monumental' && L < 14) continue;
-        const x = lerp(ax, bx, t), z = lerp(az, bz, t), h = lerp(b.ha, b.hb, t);
-        const ground = Math.min(-0.5, this.world.heightAt(x, z));
-        const g = new THREE.BoxGeometry(b.hw * 2 + 0.8, h - ground - 0.4, 1.6).translate(0, (h - 0.4 + ground) / 2, 0);
-        g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw)).translate(x, 0, z);
-        (b.kind === 'madeira' ? woods : geos).push(g.toNonIndexed());
-      }
-      // vão livre para os barcos: face de baixo do tabuleiro (absoluta; a maré é descontada na navegação)
+      // face de baixo do tabuleiro (absoluta; a maré é descontada na navegação)
       this.naval.bridgeCeil(ax, az, bx, bz, b.hw + 1, Math.min(b.ha, b.hb) - 0.55);
-    }
-    for (const [list, m] of [[geos, mat], [woods, wood]] as const) {
-      if (!list.length) continue;
-      const g = mergeGeometries(list as THREE.BufferGeometry[])!;
-      g.computeVertexNormals();
-      const mesh = new THREE.Mesh(g, m);
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.group.add(mesh);
     }
   }
 }
