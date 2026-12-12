@@ -66,6 +66,16 @@ export class UnitManager {
         secondary: new THREE.Color(r.pick(['#b8862e', '#c49a4a', '#e8dcc0', '#9a7a40'])),
       };
     }
+    if (faction === 'invaders' && v.startsWith('worker')) {
+      // povo do falcão: linho, ocre, anil e bordô (o bordô do falcão só nos lenços e cintas)
+      const k = r.range(0.86, 1.04);
+      return {
+        skin: new THREE.Color(k, k * r.range(0.93, 0.98), k * r.range(0.86, 0.95)),
+        hair: new THREE.Color(r.pick(['#3a3030', '#4a3a30', '#2a2422', '#6a5040', '#8a7a70'])),
+        primary: new THREE.Color(r.pick(['#d8cdb4', '#c9a868', '#5a6a86', '#b8ad94', '#8c4a3a', '#e0d8c4', '#6f7a5c'])),
+        secondary: new THREE.Color(r.pick(['#6a1a24', '#7a5a3a', '#3c4a60', '#5e5446', '#8a2a2e'])),
+      };
+    }
     const skinK = r.range(0.92, 1.06);
     const hairs = ['#ffffff', '#c9b8a6', '#8a7a70', '#f0d8b0', '#6f5a4a'];
     const worker = ['#b9a98a', '#9aa08a', '#a9967a', '#8f9aa1', '#a68e78', '#b5ab90', '#8d8a6e'];

@@ -20,6 +20,7 @@ import { el, icon } from '../ui/KingdomUI';
 import { RealmVolumes } from './RealmVolumes';
 import { Tide } from './Tide';
 import { LocalBoats } from './LocalBoats';
+import { RealmPeople } from './RealmPeople';
 import type { RTSCamera } from '../camera/RTSCamera';
 
 /**
@@ -101,7 +102,12 @@ export class FalconRealmGame {
     this.boats = new LocalBoats(g);
     // o barco do canal só sai quando a capitânia contorna os promontórios
     this.boats.boats[0].wait = 1e9;
+    // povo, guarnição e marinha do falcão (só agressivos em terra depois do desembarque; os navios resistem sempre)
+    await RealmPeople.load(g, kit);
+    this.people = new RealmPeople(g, this.volumes.boxes, this.dressing.slip);
+    this.people.populate();
   }
+  people!: RealmPeople;
   private ccKit: WindKit | null = null;
   dressing!: RealmDressing;
 
@@ -418,6 +424,7 @@ export class FalconRealmGame {
     this.tide.update(dt);
     this.boats.update(dt, g.camera.position);
     this.dressing.update(dt);
+    this.people.update(dt);
     if (this.bellT >= 0) {
       this.bellT += dt;
       if (this.bellT > 0.1) {
@@ -541,12 +548,14 @@ export class FalconRealmGame {
       phase: this.phase,
       tide: this.tide.serialize(),
       boats: this.boats.serialize(),
+      people: this.people.serialize(),
     };
   }
   load(d: ReturnType<FalconRealmGame['serialize']>) {
     const g = this.g;
     this.tide.load(d.tide);
     this.boats.load(d.boats);
+    this.people.load(d.people);
     this.canalGo = true;
     if (this.boats.boats[0].wait > 1e8) this.boats.boats[0].wait = 0;
     // capitânia: a que o salvamento recriou na frota (pano capturado de novo)
