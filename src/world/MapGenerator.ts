@@ -609,6 +609,8 @@ export function generateWorld(): WorldMap {
     const C = legacy ? 0 : world.chapada.sample(x, z);
     if (C > 0) f *= 1 - smoothstep(0.08, 0.55, C);
     if (z < LZ0) f *= 1 - smoothstep(0, 54, LZ0 - z);
+    // Ilha do Falcão: cidade e topo da fortaleza sem chão de mata (as árvores já são suprimidas ali)
+    if (x > LX1) f *= 1 - world.reserved.sample(x, z);
     return saturate(f);
   };
   const legacyPathG = new ScalarGrid(world.bounds, world.resolution);
