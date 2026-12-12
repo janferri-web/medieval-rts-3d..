@@ -1256,6 +1256,219 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       k.points.camp = new THREE.Vector3(3, 0, -12);
       break;
     }
+    case 'fort': {
+      // Forte: muralha quadrada de cantaria com adarve e ameias, quatro baluartes redondos com
+      // telhado cônico de ardósia, portaria de duas torres com arco, grade levadiça e ponte levadiça
+      // baixada, guaritas nos cantos da portaria, torre de menagem no pátio, poço, escadas do adarve
+      const H = 7.6, R = 13, th = 2.2, TR = 3.3, TH = 10.6;
+      // panos de muralha (o da frente com vão da portaria)
+      const curtain = (x0: number, z0: number, x1: number, z1: number) => {
+        const L = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0);
+        const B = M((x0 + x1) / 2, 0, (z0 + z1) / 2, ry);
+        k.add('stone', box(L, H, th, T.stone), at(B, 0, H / 2, 0));
+        k.add('ashlar', box(L, 0.9, th + 0.5, T.stone), at(B, 0, 0.45, 0));          // talude da base
+        k.add('ashlar', box(L, 0.22, th + 0.24, T.stone), at(B, 0, H - 0.11, 0));   // cinta do adarve
+        // ameias (lado de fora) e parapeito baixo (lado de dentro)
+        const n = Math.max(2, Math.floor(L / 1.35));
+        for (let i = 0; i < n; i++) k.add('stone', box(0.78, 0.95, 0.5, T.stone), at(B, -L / 2 + (i + 0.5) * (L / n), H + 0.47, th / 2 - 0.25));
+        k.add('stone', box(L, 0.55, 0.35, T.stone), at(B, 0, H + 0.27, -th / 2 + 0.18));
+        // seteiras
+        for (let i = 1; i < n; i += 3) k.add('dark', box(0.12, 1.0, 0.06, 1), at(B, -L / 2 + i * (L / n), H * 0.55, th / 2 + 0.02));
+        if (Math.abs(x1 - x0) > Math.abs(z1 - z0)) k.blocks.push([(x0 + x1) / 2, (z0 + z1) / 2, L / 2, th / 2 + 0.3]);
+        else k.blocks.push([(x0 + x1) / 2, (z0 + z1) / 2, th / 2 + 0.3, L / 2]);
+      };
+      const gw = 3.6, gx = 4.3;       // vão do portão e eixo das torres da portaria
+      curtain(-R, -R, R, -R);
+      curtain(-R, -R, -R, R);
+      curtain(R, -R, R, R);
+      curtain(-R, R, -gx - 2.2, R);
+      curtain(gx + 2.2, R, R, R);
+      // baluartes
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const B = M(sx * R, 0, sz * R);
+        k.add('ashlar', tube(TR + 0.5, TR, 1.4, 18, T.stone, false), at(B, 0, 0.7, 0));
+        k.add('stone', tube(TR, TR, TH, 18, T.stone, false), at(B, 0, TH / 2, 0));
+        k.add('ashlar', tube(TR + 0.3, TR + 0.3, 0.3, 18, T.stone, false), at(B, 0, TH + 0.15, 0));
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          k.add('stone', box(0.75, 0.95, 0.45, T.stone), at(B, Math.cos(a) * (TR + 0.05), TH + 0.77, Math.sin(a) * (TR + 0.05), -a + Math.PI / 2));
+        }
+        k.add('roof', coneRoof(TR - 0.1, 4.2, 14, T.roof, 0.1), at(B, 0, TH + 0.4, 0));
+        finials(k, B, [0], TH + 4.5);
+        for (const y of [3.2, 6.6]) {
+          const a = Math.atan2(sz, sx);
+          k.add('dark', box(0.12, 1.0, 0.06, 1), at(B, Math.cos(a) * (TR + 0.02), y, Math.sin(a) * (TR + 0.02), -a + Math.PI / 2));
+        }
+        k.blocks.push([sx * R, sz * R, TR, TR]);
+      }
+      // portaria: duas torres quadradas, arco, grade levadiça, ponte levadiça e correntes
+      const PH = 11.2, pw = 4.4, pd = 5.6;
+      for (const s of [-1, 1]) {
+        const B = M(s * gx, 0, R + 0.6);
+        stoneStorey(k, B, pw, pd, 0, PH);
+        for (let i = 0; i < 4; i++) for (const sz2 of [1, -1]) k.add('stone', box(0.72, 0.95, 0.45, T.stone), at(B, -pw / 2 + (i + 0.5) * (pw / 4), PH + 0.47, sz2 * (pd / 2 - 0.22)));
+        for (let i = 0; i < 4; i++) k.add('stone', box(0.45, 0.95, 0.72, T.stone), at(B, s * (pw / 2 - 0.22), PH + 0.47, -pd / 2 + (i + 0.5) * (pd / 4)));
+        for (const y of [3.4, 7.2]) k.add('dark', box(0.14, 1.1, 0.06, 1), at(B, 0, y, pd / 2 + 0.02));
+        // guarita (balcão de vigia) no canto externo
+        const G = at(B, s * (pw / 2), PH - 1.2, pd / 2);
+        k.add('stone', new THREE.ConeGeometry(0.85, 1.4, 10).rotateX(Math.PI), G);
+        k.add('stone', tube(0.85, 0.85, 1.9, 10, T.stone, false), M(0, 1.65, 0).premultiply(G));
+        k.add('roof', coneRoof(1.0, 1.6, 10, T.roof, 0.08), M(0, 2.6, 0).premultiply(G));
+        k.add('dark', box(0.1, 0.6, 0.05, 1), M(0, 1.7, 0.86).premultiply(G));
+        k.blocks.push([s * gx, R + 0.6, pw / 2, pd / 2]);
+      }
+      const PB = M(0, 0, R + 0.6);
+      k.add('stone', archedWall(gw + 0.4 + 2 * (gx - pw / 2 - gw / 2 - 0.2), PH, pd, gw, 4.6, T.stone), at(PB, 0, 0, 0));
+      k.add('ashlar', archRingGeo(gw, 4.6), at(PB, 0, 0, pd / 2 - 0.12));
+      for (let i = 0; i < 5; i++) k.add('stone', box(0.7, 0.95, 0.45, T.stone), at(PB, -1.6 + i * 0.8, PH + 0.47, pd / 2 - 0.22));
+      // grade levadiça meio erguida e mísulas do balcão de mata-cães
+      for (let i = 0; i < 7; i++) k.add('iron', box(0.07, 2.2, 0.07, 1), at(PB, -gw / 2 + 0.25 + i * ((gw - 0.5) / 6), 3.5, pd / 2 - 0.7));
+      for (const y of [2.7, 3.5, 4.2]) k.add('iron', box(gw - 0.3, 0.07, 0.07, 1), at(PB, 0, y, pd / 2 - 0.7));
+      for (let i = 0; i < 5; i++) k.add('ashlar', box(0.3, 0.5, 0.6, T.stone), at(PB, -1.8 + i * 0.9, PH - 2.3, pd / 2 + 0.25));
+      k.add('stone', box(gw + 1.4, 1.1, 0.5, T.stone), at(PB, 0, PH - 1.55, pd / 2 + 0.55));
+      // ponte levadiça baixada sobre o fosso seco e correntes até a portaria
+      const DL = 5.2, dz = R + 0.6 + pd / 2 + DL / 2;
+      k.add('wood', box(gw - 0.2, 0.26, DL, T.wood), M(0, 0.32, dz));
+      for (let i = 0; i < 6; i++) k.add('timber', box(gw - 0.1, 0.08, 0.12, 1), M(0, 0.48, dz - DL / 2 + 0.5 + i * ((DL - 1) / 5)));
+      for (const s of [-1, 1]) {
+        const ax = s * (gw / 2 - 0.15), ay = 5.4, az = R + 0.6 + pd / 2 + 0.05, bz = dz + DL / 2 - 0.2;
+        const L = Math.hypot(ay - 0.5, bz - az);
+        k.add('iron', box(0.06, L, 0.06, 1), M(ax, (ay + 0.5) / 2, (az + bz) / 2, 0, -Math.atan2(bz - az, ay - 0.5)));
+      }
+      k.add('dark', box(gw + 2.4, 0.4, DL - 0.4, 1), M(0, -0.12, dz));
+      // brasão sobre o arco e estandartes
+      crest(k, PB, 0, 6.6, pd / 2 + 0.08, 0, kingdom, 1.25);
+      for (const s of [-1, 1]) banner(k, s * gx, R + 0.6, PH + 4.0, kingdom);
+      // torre de menagem
+      const KB = M(0, 0, -4.6), KW = 8.6, KH = 13.6;
+      plinth(k, KB, KW, KW, 0.8);
+      stoneStorey(k, KB, KW, KW, 0, KH);
+      for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
+        k.add('stone', box(0.75, 1.0, 0.5, T.stone), at(KB, -KW / 2 + (i + 0.5) * (KW / 6), KH + 0.5, sx * (KW / 2 - 0.25)));
+        k.add('stone', box(0.5, 1.0, 0.75, T.stone), at(KB, sx * (KW / 2 - 0.25), KH + 0.5, -KW / 2 + (i + 0.5) * (KW / 6)));
+      }
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        const tb = at(KB, x * KW / 2, KH - 1.5, z * KW / 2);
+        k.add('stone', tube(1.05, 1.05, 3.2, 12, T.stone, false), M(0, 1.6, 0).premultiply(tb));
+        k.add('stone', new THREE.ConeGeometry(1.05, 1.4, 12).rotateX(Math.PI), M(0, -0.7, 0).premultiply(tb));
+        k.add('roof', coneRoof(1.2, 2.2, 12, T.roof, 0.1), M(0, 3.2, 0).premultiply(tb));
+      }
+      doorF(k, KB, 0, KW / 2 + 0.02, 0, { w: 1.6, h: 2.8, y: 0.8, stone: true, arch: true });
+      steps(k, KB, 0, KW / 2 + 0.3, 2.2, 0.8);
+      for (const y of [5.2, 9.2]) for (const x of [-2.2, 2.2]) windowF(k, KB, x, y, KW / 2 + 0.02, 0, { stone: true, arch: true, w: 0.6, h: 1.1, lit: y < 6 });
+      for (const y of [5.2, 9.2]) for (const s of [-1, 1]) windowF(k, KB, s * (KW / 2 + 0.02), y, 0, s * Math.PI / 2, { stone: true, arch: true, w: 0.55, h: 1.0 });
+      crest(k, KB, 0, 11.6, KW / 2 + 0.1, 0, kingdom, 1.0);
+      banner(k, 0, -4.6, KH + 6.5, kingdom);
+      k.blocks.push([0, -4.6, KW / 2 + 0.4, KW / 2 + 0.4]);
+      // escadas do adarve (encostadas aos panos leste e oeste)
+      for (const s of [-1, 1]) {
+        const n = 16;
+        for (let i = 0; i < n; i++) k.add('ashlar', box(1.4, (i + 1) * (H / n), 0.5, T.stone), M(s * (R - th / 2 - 0.75), (i + 1) * (H / n) / 2, 6.5 - i * 0.5));
+        k.blocks.push([s * (R - th / 2 - 0.75), 6.5 - (n - 1) * 0.25, 0.75, n * 0.25 + 0.1]);
+      }
+      // pátio: poço, cavalete de armas, barris, feno, carroça
+      k.add('ashlar', tube(1.0, 1.0, 0.85, 14, T.stone), M(-6.4, 0.42, 4.6));
+      k.add('dark', new THREE.CircleGeometry(0.85, 14).rotateX(-Math.PI / 2), M(-6.4, 0.8, 4.6));
+      for (const s of [-1, 1]) k.box('timber', 0.14, 2.2, 0.14, -6.4 + s * 0.95, 1.1, 4.6);
+      k.box('timber', 2.1, 0.16, 0.16, -6.4, 2.25, 4.6);
+      k.add('roof', gableRoof(2.4, 1.6, 0.7, 0.1, T.roof), M(-6.4, 2.35, 4.6, Math.PI / 2));
+      k.blocks.push([-6.4, 4.6, 1.1, 1.1]);
+      weaponRack(k, 6.8, 3.6, -Math.PI / 2, kingdom);
+      k.barrel(7.6, 6.8);
+      k.barrel(8.2, 7.4, 0, 0.85);
+      k.hay(-8.2, -9.6);
+      k.hay(-7.0, -10.2, 0, 0.6);
+      cart(k, 7.4, -9.6, 0.6, 'crates');
+      k.points.door = new THREE.Vector3(0, 0, dz + DL / 2 + 1.0);
+      k.points.yard = new THREE.Vector3(0, 0, 5.4);
+      // postos dos arqueiros da guarnição (alto dos baluartes e da portaria)
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.points[`post${(sx + 1) + (sz + 1) / 2}`] = new THREE.Vector3(sx * R, TH + 0.3, sz * R);
+      k.points.top = new THREE.Vector3(0, PH + 0.3, R + 0.6);
+      break;
+    }
+    case 'tower': {
+      // Torre de defesa: base em talude, fuste quadrado de cantaria com seteiras, mata-cães sobre
+      // mísulas, parapeito ameado, guarita de madeira (hourd) com telhado de ardósia e estandarte
+      const W = 5.0, H = 10.8, B = O;
+      k.add('ashlar', box(W + 1.4, 1.2, W + 1.4, T.stone), at(B, 0, 0.6, 0));
+      k.add('ashlar', box(W + 0.7, 0.6, W + 0.7, T.stone), at(B, 0, 1.4, 0));
+      stoneStorey(k, B, W, W, 0, H);
+      for (const [x, z, r] of [[0, W / 2 + 0.02, 0], [0, -W / 2 - 0.02, Math.PI], [W / 2 + 0.02, 0, Math.PI / 2], [-W / 2 - 0.02, 0, -Math.PI / 2]] as const)
+        for (const y of [3.6, 6.4, 9.0]) {
+          k.add('dark', box(0.14, 1.1, 0.06, 1), at(B, x, y, z, r));
+          k.add('ashlar', box(0.5, 0.12, 0.1, 1), at(B, x, y + 0.62, z, r));
+        }
+      // mísulas e parapeito saliente
+      const P = W + 1.0;
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+        k.add('ashlar', box(0.32, 0.7, 0.6, T.stone), at(B, -W / 2 + 0.5 + i * ((W - 1) / 4), H - 0.35, s * (W / 2 + 0.25)));
+        k.add('ashlar', box(0.6, 0.7, 0.32, T.stone), at(B, s * (W / 2 + 0.25), H - 0.35, -W / 2 + 0.5 + i * ((W - 1) / 4)));
+      }
+      k.add('ashlar', box(P, 0.35, P, T.stone), at(B, 0, H + 0.17, 0));
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+        k.add('stone', box(0.85, 1.05, 0.42, T.stone), at(B, -P / 2 + 0.6 + i * ((P - 1.2) / 3), H + 0.87, s * (P / 2 - 0.21)));
+        k.add('stone', box(0.42, 1.05, 0.85, T.stone), at(B, s * (P / 2 - 0.21), H + 0.87, -P / 2 + 0.6 + i * ((P - 1.2) / 3)));
+      }
+      // guarita de madeira coberta no alto
+      for (const [x, z] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) k.box('timber', 0.22, 2.4, 0.22, x, H + 1.55, z);
+      k.add('roof', coneRoof(2.7, 2.6, 4, T.roof, 0.12), at(B, 0, H + 2.7, 0, Math.PI / 4));
+      finials(k, B, [0], H + 5.3);
+      banner(k, 1.9, -1.9, H + 6.2, kingdom);
+      doorF(k, B, 0, W / 2 + 0.02, 0, { w: 1.1, h: 2.2, y: 0, stone: true, arch: true });
+      crest(k, B, 0, 4.9, W / 2 + 0.1, 0, kingdom, 0.6);
+      k.blocks.push([0, 0, W / 2 + 0.7, W / 2 + 0.7]);
+      k.points.door = new THREE.Vector3(0, 0, W / 2 + 1.4);
+      k.points.top = new THREE.Vector3(0, H + 0.4, 0);
+      break;
+    }
+    case 'workshop': {
+      // Oficina de Catapultas: galpão aberto de esteios sobre muro de pedra, telhado de telha,
+      // bancada de carpintaria, catapulta em montagem no pátio, guindaste de roda, toras, pedras
+      // de arremesso e rolos de corda
+      const W = 14, D = 7, cz = -4.2, B = M(0, 0, cz);
+      k.add('stone', box(W, 3.0, 0.7, T.stone), at(B, 0, 1.5, -D / 2));
+      for (const s of [-1, 1]) k.add('stone', box(0.7, 3.0, D, T.stone), at(B, s * (W / 2), 1.5, 0));
+      quoins(k, B, W + 0.4, D + 0.4, 0, 3.0);
+      for (let i = 0; i <= 4; i++) k.add('timber', box(0.34, 4.4, 0.34, T.wood), at(B, -W / 2 + i * (W / 4), 2.2, D / 2));
+      k.add('timber', box(W + 0.4, 0.36, 0.4, T.wood), at(B, 0, 4.4, D / 2));
+      k.add('timber', box(W + 0.4, 0.3, 0.36, T.wood), at(B, 0, 3.1, -D / 2));
+      k.add('timber', box(0.3, 1.4, 0.3, T.wood), at(B, -W / 2 + W / 4, 3.7, -D / 2));
+      gable(k, B, W + 0.6, D + 0.8, 4.4, 3.2, 'tile', 'plaster', 0.6);
+      for (const x of [-W / 4, W / 4]) for (const s of [-1, 1]) k.add('timber', box(0.16, 1.4, 0.16, 1), at(B, x + s * 0.6, 3.75, D / 2 - 0.4, 0, 0, s * 0.6));
+      // bancada, toras e ferramentas no galpão
+      k.box('wood', 4.0, 0.16, 1.0, -3.0, 0.95, cz - 1.8);
+      for (const x of [-4.7, -1.3]) k.box('timber', 0.14, 0.9, 0.9, x, 0.45, cz - 1.8);
+      k.box('iron', 0.5, 0.06, 0.1, -3.6, 1.07, cz - 1.7);
+      k.box('timber', 0.08, 0.08, 0.6, -2.4, 1.07, cz - 1.9, 0.4);
+      for (let i = 0; i < 7; i++) k.add('wood', tube(0.22, 0.22, 5.0, 8, 1).rotateZ(Math.PI / 2), M(3.4, 0.24 + Math.floor(i / 4) * 0.4, cz - 2.4 + (i % 4) * 0.46 + (i >= 4 ? 0.23 : 0)));
+      // roda de guindaste e lança
+      const WB = M(-6.6, 0, 3.4);
+      for (const s of [-0.5, 0.5]) k.add('timber', new THREE.TorusGeometry(1.5, 0.08, 5, 18), at(WB, 0, 1.7, s, Math.PI / 2));
+      for (let i = 0; i < 8; i++) k.add('timber', box(0.08, 3.0, 0.08, 1), at(WB, 0, 1.7, 0, Math.PI / 2, 0, (i / 8) * Math.PI));
+      for (const s of [-0.8, 0.8]) k.box('timber', 0.2, 3.6, 0.2, -6.6, 1.8, 3.4 + s);
+      k.add('timber', box(0.22, 0.22, 4.8, 1), M(-6.6, 4.4, 4.6, 0, -0.5));
+      k.add('iron', box(0.03, 2.2, 0.03, 1), M(-6.6, 4.4, 6.6));
+      k.crate(-6.6, 6.6, 0.6, 2.8);
+      // catapulta em montagem (estrutura e braço apoiado)
+      const C = M(1.8, 0, 3.6, 0.35);
+      for (const s of [-0.75, 0.75]) k.add('timber', box(0.26, 0.26, 4.6, 1), at(C, s, 0.5, 0));
+      for (const z of [-1.9, 0, 1.9]) k.add('timber', box(1.8, 0.2, 0.2, 1), at(C, 0, 0.55, z));
+      for (const s of [-0.75, 0.75]) for (const z of [-0.5, 0.5]) k.add('timber', box(0.2, 2.2, 0.2, 1), at(C, s, 1.6, z * 1.0, 0, -z * 0.5));
+      k.add('timber', box(1.9, 0.22, 0.22, 1), at(C, 0, 2.6, 0));
+      k.add('timber', box(0.2, 0.2, 3.6, 1), at(C, 0, 1.5, 0.6, 0, 0.42));
+      k.add('straw', tube(0.32, 0.32, 1.3, 10, 1).rotateZ(Math.PI / 2), at(C, 0, 0.9, -0.6));
+      for (const s of [-1, 1]) for (const z of [-1.6, 1.6]) k.add('timber', new THREE.CylinderGeometry(0.45, 0.45, 0.14, 12).rotateZ(Math.PI / 2), at(C, s * 1.0, 0.45, z));
+      // pedras de arremesso e rolos de corda
+      for (let i = 0; i < 9; i++) k.add('stone', new THREE.IcosahedronGeometry(0.28, 1), M(5.6 + (i % 3) * 0.55, 0.26 + Math.floor(i / 6) * 0.42, 4.4 + Math.floor((i % 6) / 3) * 0.55));
+      for (const [x, z] of [[-1.6, 6.4], [-0.9, 6.7]]) k.add('straw', new THREE.TorusGeometry(0.32, 0.12, 6, 12).rotateX(Math.PI / 2), M(x, 0.12, z));
+      k.fence([[-9.6, 2.0], [-9.6, 7.6], [9.6, 7.6], [9.6, 2.0]], 1.0);
+      banner(k, 7.4, cz + D / 2 + 0.6, 6.2, kingdom);
+      k.blocks.push([0, cz - D / 2, W / 2 + 0.4, 0.5], [-W / 2, cz, 0.5, D / 2 + 0.3], [W / 2, cz, 0.5, D / 2 + 0.3], [3.4, cz - 1.7, 2.6, 1.0],
+        [-6.6, 3.4, 0.6, 1.4], [5.9, 4.7, 0.9, 0.7], [-9.6, 4.8, 0.2, 2.8], [9.6, 4.8, 0.2, 2.8], [0, 7.6, 9.6, 0.2]);
+      k.points.door = new THREE.Vector3(0, 0, 9.0);
+      k.points.yard = new THREE.Vector3(-2.2, 0, 4.4);
+      break;
+    }
     case 'hall':
       break;
   }

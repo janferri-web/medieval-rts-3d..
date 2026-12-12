@@ -25,6 +25,9 @@ export const BALANCE = {
   walkSpeed: 1.7,
   carrySpeed: 1.4,
   runSpeed: 3.6,
+  /** tropas a pé (Reinos Rivais: +35 % na marcha, +33 % na corrida): marcha acelerada com clipe próprio (`swJog`) */
+  troopWalk: 2.3,
+  troopRun: 4.8,
   /** raio de colisão dos personagens */
   unitRadius: 0.38,
   /** agricultura (etapa 4) */

@@ -6,6 +6,8 @@ import type { Sfx } from '../fx/Sfx';
 import type { Worker } from '../units/Worker';
 import { Diplomacy } from './Factions';
 import { Engagement } from './Engagement';
+import { preference } from '../config/counters';
+import { RIVAL_FACTIONS } from './Factions';
 import type { NavGrid } from '../game/NavGrid';
 import type { WorldMap } from '../world/WorldMap';
 
@@ -70,15 +72,21 @@ export class CombatSystem {
   }
   nearestEnemy(u: Unit, maxDist: number): Target | null {
     let best: Target | null = null;
-    let bd = maxDist;
+    // distância "percebida" (com a preferência de classe); o alcance real é sempre `maxDist`
+    let bd = 1e9;
     for (const o of this.enemiesOf(u.faction)) {
       if (o.dead || o.avatar.root.userData.hidden) continue;
       // a tribo deixa partir quem bate em retirada
       if (u.faction === 'barbarians' && (o as unknown as { retreatT?: number }).retreatT! > 0) continue;
       // trabalhadores da tribo e do reino não são alvos automáticos (só por ordem direta)
       // invasores que poupam a aldeia (Coroa Cativa: `noRaze`) só caçam soldados
-      if (o.kind === 'worker' && ((u as unknown as { noRaze?: boolean }).noRaze || (u.faction !== 'invaders' && u.faction !== 'wild' && !(u.faction === 'barbarians' && this.raidTarget?.(u, o))))) continue;
-      const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
+      // reinos rivais (Reinos Rivais): em guerra, os trabalhadores do outro reino também são alvo (por último)
+      const war = RIVAL_FACTIONS.has(o.faction) || RIVAL_FACTIONS.has(u.faction);
+      if (o.kind === 'worker' && ((u as unknown as { noRaze?: boolean }).noRaze || (u.faction !== 'invaders' && u.faction !== 'wild' && !war && !(u.faction === 'barbarians' && this.raidTarget?.(u, o))))) continue;
+      let d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
+      if (d > maxDist) continue;
+      // preferência: quem a unidade derrota parece "mais perto"; quem a derrota, mais longe (havendo escolha)
+      if (u.kind !== 'worker') d /= o.kind === 'worker' ? 0.55 : Math.min(1.6, Math.max(0.7, preference(u, o)));
       if (d < bd) {
         bd = d;
         best = o;
@@ -87,7 +95,7 @@ export class CombatSystem {
     for (const c of this.creatures()) {
       if (!c.alive || !Diplomacy.hostile(c.faction, u.faction) || (c as { calm?: boolean }).calm) continue;
       const d = Math.hypot(c.pos.x - u.pos.x, c.pos.z - u.pos.z);
-      if (d < bd) {
+      if (d < bd && d < maxDist) {
         bd = d;
         best = c;
       }

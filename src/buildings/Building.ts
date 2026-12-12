@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Target } from '../combat/Targets';
+import type { Target, FactionId, HitOpts } from '../combat/Targets';
 import type { Platform } from '../world/WorldMap';
 import { BUILDINGS, BuildingId, BuildingSpec, KIT_BUILDINGS, KIT_BUILDING_SCALE } from './BuildingTypes';
 import type { WindKit } from '../wind/WindKit';
@@ -16,6 +16,7 @@ type Fx = { emit: (k: 'fire' | 'darkSmoke' | 'dust' | 'smoke', x: number, y: num
 
 let scaffoldMat: THREE.MeshStandardMaterial | null = null;
 let pileMats: { log: THREE.Material; stone: THREE.Material } | null = null;
+let debrisMat: THREE.MeshStandardMaterial | null = null;
 
 /**
  * Edifício do reino: modelo procedural com revelação progressiva (construção de baixo para cima,
@@ -101,7 +102,8 @@ export class Building implements Target {
   /** kit `rp` (campanha): edifícios da fronteira */
   static rpKit: WindKit | null = null;
   readonly id = Building.nextId++;
-  readonly faction = 'kingdom' as const;
+  /** dono (reino do jogador ou rival); edifícios tomados mudam de dono */
+  faction: FactionId = 'kingdom';
   readonly targetKind = 'building' as const;
   readonly spec: BuildingSpec;
   readonly group = new THREE.Group();
@@ -126,6 +128,18 @@ export class Building implements Target {
   private scaffold: THREE.Group | null = null;
   private sitePile: THREE.InstancedMesh | null = null;
   private collapseT = -1;
+  /** entulho restante (unidades de trabalho de limpeza) e total ao desabar */
+  rubble = 0;
+  rubbleTotal = 0;
+  /** chamado uma vez quando o edifício cai (libera a navegação, território, avisos) */
+  onRuin: ((b: Building) => void) | null = null;
+  /** blocos do desabamento: caem com gravidade e viram o entulho da ruína */
+  private debris: THREE.InstancedMesh | null = null;
+  private pieces: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; s: THREE.Vector3; rest: boolean; on: boolean }[] = [];
+  /** última vez que um aviso de ataque saiu (s de jogo) */
+  lastHitT = -1e9;
+  static now = 0;
+  static onAttacked?: (b: Building, by: unknown) => void;
   readonly local: { blocks: [number, number, number, number, number?][]; points: Record<string, THREE.Vector3>; smoke: THREE.Vector3[] };
 
   constructor(
@@ -326,28 +340,167 @@ export class Building implements Target {
   }
 
   // ------------------------------------------------------------------ combate e ruína
-  hit(damage: number, from: THREE.Vector3, opts: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean } = {}) {
+  /** estrutura de pedra (forte, torre, muralha): o fogo pega pouco */
+  get stone() {
+    return this.spec.id === 'fort' || this.spec.id === 'tower' || this.spec.id === 'hall';
+  }
+  /**
+   * Dano por tipo (Reinos Rivais, etapa 3): cerco (catapulta, bombarda) derruba; bala de canhão de navio
+   * quase tanto; infantaria com tochas causa pouco (golpes lentos com fogo); flechas quase nada, a não
+   * ser incendiárias.
+   */
+  hit(damage: number, from: THREE.Vector3, opts: HitOpts & { siege?: boolean; torch?: boolean; arrow?: boolean } = {}) {
     if (!this.alive) return;
+    let k = 0.35, burn = opts.fire ? 0.12 : 0;
+    if (opts.siege) k = 1;
+    else if (opts.torch) {
+      k = 0.3;
+      burn = this.stone ? 0.01 : 0.05;
+    } else if (opts.arrow) {
+      k = opts.fire ? 0.06 : 0.02;
+      burn = opts.fire ? (this.stone ? 0.01 : 0.06) : 0;
+    } else if (opts.heavy) k = 0.8;
+    if (Building.now - this.lastHitT > 20) Building.onAttacked?.(this, opts.by);
+    this.lastHitT = Building.now;
     if (this.castle) {
-      this.castle.hit(damage, from, opts);
+      // o castelo aplica a própria absorção da alvenaria (0,3–0,4): compensa para a mesma escala
+      this.castle.hit(damage * k / (opts.heavy || opts.siege ? 0.4 : 0.3), from, { ...opts, fire: burn > 0.03, heavy: opts.heavy || opts.siege });
       this.hp = this.castle.hp;
-      if (!this.castle.alive) this.state = 'ruin';
+      if (!this.castle.alive && this.state !== 'ruin') this.ruin();
       return;
     }
-    this.hp -= damage * (opts.heavy ? 0.45 : 0.35);
-    if (opts.fire) this.fire = Math.min(1, this.fire + 0.2);
+    this.hp -= damage * k;
+    if (burn) this.fire = Math.min(1, this.fire + burn);
     if (this.hp <= 0) this.ruin();
   }
+  /** distância de (x, z) à pegada do edifício (0 dentro dela): alcance de quem ataca o edifício */
+  edgeDist(x: number, z: number) {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    const dx = x - this.pos.x, dz = z - this.pos.z;
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const hw = this.castle ? 15 : this.spec.w / 2, hd = this.castle ? 12 : this.spec.d / 2;
+    return Math.hypot(Math.max(0, Math.abs(lx) - hw), Math.max(0, Math.abs(lz) - hd));
+  }
+  /** ponto da borda da pegada mais próximo de (x, z) — para onde caminha quem ataca com tochas */
+  edgePoint(x: number, z: number, out = new THREE.Vector3()) {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    const dx = x - this.pos.x, dz = z - this.pos.z;
+    const lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const hw = (this.castle ? 15 : this.spec.w / 2) + 1, hd = (this.castle ? 12 : this.spec.d / 2) + 1;
+    let px = Math.max(-hw, Math.min(hw, lx)), pz = Math.max(-hd, Math.min(hd, lz));
+    if (Math.abs(px) < hw && Math.abs(pz) < hd) {
+      if (hw - Math.abs(px) < hd - Math.abs(pz)) px = Math.sign(px || 1) * hw;
+      else pz = Math.sign(pz || 1) * hd;
+    }
+    return this.toWorld(px, 0, pz, out);
+  }
   ruin() {
+    if (this.state === 'ruin') return;
+    const wasDone = this.state === 'done' || this.progress > 0.2;
     this.state = 'ruin';
     this.hp = 0;
     this.collapseT = 0;
+    this.fire = Math.max(this.fire, wasDone ? 0.5 : 0);
+    // entulho proporcional ao que estava erguido (custo em madeira/argila); obra no começo quase não deixa nada
+    const c = this.spec.cost;
+    this.rubbleTotal = this.rubble = Math.max(1, Math.round(((c.wood ?? 0) + (c.clay ?? 0)) * 0.03 * Math.max(0.2, this.progress)));
+    if (this.scaffold) this.scaffold.visible = false;
+    if (this.sitePile) this.sitePile.count = 0;
+    this.onRuin?.(this);
+  }
+  /** fração do entulho ainda no terreno (1 = recém-caído) */
+  get rubbleFrac() {
+    return this.rubbleTotal > 0 ? this.rubble / this.rubbleTotal : 0;
+  }
+  /** retira uma carga de entulho (limpeza): a ruína baixa e os blocos somem aos poucos */
+  takeRubble(): boolean {
+    if (this.rubble <= 0) return false;
+    this.rubble--;
+    const f = this.rubbleFrac;
+    if (!this.castle) this.cut.value = this.pos.y - 0.6 + (this.spec.h * 0.18 + 0.6) * f;
+    if (this.debris) this.debris.count = Math.ceil(this.pieces.length * f);
+    if (this.castle?.rubble) this.castle.rubble.count = Math.ceil(this.castle.rubble.instanceMatrix.count * f);
+    return true;
   }
 
+  /** blocos de pedra/madeira que caem durante o desabamento e ficam como entulho */
+  private makeDebris() {
+    const g = new THREE.IcosahedronGeometry(0.5, 0);
+    const pp = g.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < pp.count; i++) pp.setXYZ(i, pp.getX(i) * (0.8 + ((i * 7) % 5) * 0.1), pp.getY(i) * 0.65, pp.getZ(i) * (0.9 + ((i * 3) % 4) * 0.08));
+    g.computeVertexNormals();
+    debrisMat ??= patchMaterial(new THREE.MeshStandardMaterial({ color: 0x8e8982, roughness: 0.92 }), {}) as THREE.MeshStandardMaterial;
+    const N = Math.min(140, Math.round(20 + this.spec.w * this.spec.d * 0.35));
+    const im = new THREE.InstancedMesh(g, debrisMat, N);
+    im.castShadow = im.receiveShadow = true;
+    im.count = 0;
+    im.frustumCulled = false;
+    let sd = this.id * 97 + 13;
+    const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < N; i++) {
+      // nasce numa face da parede (a parte que cai), com um empurrão para fora
+      const side = Math.floor(rnd() * 4);
+      const u = rnd() * 2 - 1;
+      const hw = this.spec.w / 2, hd = this.spec.d / 2;
+      const lx = side < 2 ? u * hw : (side === 2 ? 1 : -1) * hw;
+      const lz = side < 2 ? (side === 0 ? 1 : -1) * hd : u * hd;
+      const w = this.toWorld(lx * 0.9, 0, lz * 0.9);
+      const out = new THREE.Vector3(w.x - this.pos.x, 0, w.z - this.pos.z).normalize().multiplyScalar(0.6 + rnd() * 2.2);
+      const sc = 0.45 + rnd() * 1.0;
+      this.pieces.push({ p: w, v: out.setY(rnd() * 1.5), r: new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3), w: new THREE.Vector3(rnd() * 4 - 2, rnd() * 4 - 2, rnd() * 4 - 2), s: new THREE.Vector3(sc * (0.9 + rnd() * 0.6), sc, sc * (0.9 + rnd() * 0.5)), rest: false, on: false });
+    }
+    this.debris = im;
+    this.group.parent?.add(im);
+  }
+  private stepDebris(dt: number, t: number, ground: (x: number, z: number) => number) {
+    if (!this.debris) this.makeDebris();
+    const im = this.debris!;
+    const n = this.pieces.length;
+    const want = Math.min(n, Math.ceil(n * Math.min(1, t * 1.2)));
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+    let moving = false;
+    for (let i = 0; i < want; i++) {
+      const pc = this.pieces[i];
+      if (!pc.on) {
+        // solta da altura atual do corte (o que está caindo agora)
+        pc.on = true;
+        pc.p.y = Math.max(this.pos.y + 0.5, this.cut.value - 0.5);
+      }
+      if (!pc.rest) {
+        moving = true;
+        pc.v.y -= 9.8 * dt;
+        pc.p.addScaledVector(pc.v, dt);
+        pc.r.x += pc.w.x * dt;
+        pc.r.y += pc.w.y * dt;
+        pc.r.z += pc.w.z * dt;
+        const gy = ground(pc.p.x, pc.p.z) + pc.s.y * 0.22;
+        if (pc.p.y <= gy) {
+          // quica pouco e assenta rente ao chão (nunca flutua nem atravessa o terreno)
+          pc.p.y = gy;
+          if (Math.abs(pc.v.y) > 2.2) {
+            pc.v.y *= -0.25;
+            pc.v.x *= 0.45;
+            pc.v.z *= 0.45;
+            pc.w.multiplyScalar(0.5);
+          } else {
+            pc.rest = true;
+            pc.p.y = gy;
+          }
+        }
+      }
+      m.compose(pc.p, q.setFromEuler(pc.r), pc.s);
+      im.setMatrixAt(i, m);
+    }
+    im.count = want;
+    im.instanceMatrix.needsUpdate = moving || want > 0;
+  }
+
+  /** altura do chão (injetada pelo sistema de edifícios): o entulho assenta no relevo */
+  ground: ((x: number, z: number) => number) | null = null;
   update(dt: number, fx: Fx) {
     if (this.castle) {
       this.castle.update(dt, fx);
-      if (this.castle.hp <= 0 && this.state !== 'ruin') this.state = 'ruin';
+      if (this.castle.hp <= 0 && this.state !== 'ruin') this.ruin();
       return;
     }
     // chaminés acesas (casas habitadas, forja)
@@ -372,15 +525,35 @@ export class Building implements Target {
       }
       if (this.hp <= 0 && this.state !== 'ruin') this.ruin();
     }
-    if (this.collapseT >= 0 && this.collapseT < 6) {
+    // estados de dano: danificado (fumaça clara nas rachaduras), em chamas (fogo próprio), ruína fumegante
+    if (this.state !== 'ruin' && this.hp < this.maxHp * 0.7 && Math.random() < dt * (this.hp < this.maxHp * 0.4 ? 3 : 1)) {
+      const p = this.toWorld((Math.random() - 0.5) * this.spec.w * 0.8, this.spec.h * (0.3 + Math.random() * 0.4), (Math.random() - 0.5) * this.spec.d * 0.8);
+      fx.emit(this.hp < this.maxHp * 0.4 ? 'darkSmoke' : 'smoke', p.x, p.y, p.z, 1, { spread: 0.8, size: 1.4 });
+      if (this.hp < this.maxHp * 0.4 && !this.stone) this.fire = Math.max(this.fire, 0.15);
+    }
+    if (this.collapseT >= 0 && this.collapseT < 9) {
       this.collapseT += dt;
       const t = Math.min(1, this.collapseT / 5);
-      this.cut.value = this.pos.y + this.spec.h * (1 - t * 0.82);
+      // desmorona em pedaços: o corte desce e os blocos da parte que cai despencam com gravidade
+      if (this.rubble > 0 || this.rubbleTotal === 0) this.cut.value = this.pos.y + this.spec.h * (1 - t * 0.82);
+      if (this.ground) this.stepDebris(dt, t, this.ground);
       if (Math.random() < dt * 14 && t < 1) {
         const p = this.toWorld((Math.random() - 0.5) * this.spec.w, 0, (Math.random() - 0.5) * this.spec.d);
         fx.emit('dust', p.x, this.cut.value, p.z, 3, { spread: 2, size: 2.6, vy: -0.8 });
+        if (Math.random() < 0.4) fx.emit('dust', p.x, this.pos.y + 0.6, p.z, 2, { spread: 2.5, size: 3 });
       }
+    } else if (this.state === 'ruin' && this.rubble > 0 && Math.random() < dt * 0.5 && this.collapseT < 120) {
+      this.collapseT += dt;
+      const p = this.toWorld((Math.random() - 0.5) * this.spec.w * 0.6, 0.5, (Math.random() - 0.5) * this.spec.d * 0.6);
+      fx.emit('darkSmoke', p.x, p.y, p.z, 1, { spread: 0.8, size: 1.6 });
     }
+  }
+
+  /** tira o edifício (e o entulho) da cena — terreno limpo */
+  dispose() {
+    this.group.removeFromParent();
+    this.debris?.removeFromParent();
+    this.sitePile?.removeFromParent();
   }
 
   /** Reconstrução de um edifício único destruído: volta ao canteiro. */

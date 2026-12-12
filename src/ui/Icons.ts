@@ -133,6 +133,17 @@ export const ICON = {
   map: S(`<g ${O}><path d="M4 7l8-3 8 3 8-3v21l-8 3-8-3-8 3z" fill="#e2cf9c"/><path d="M12 4v21M20 7v21" fill="none"/></g><path d="M7 14c2-2 3 1 5 0M22 13l3 3M25 13l-3 3" fill="none" stroke="#8a3a2a" stroke-width="1.4"/>`),
   banner: S(`<g ${O}><path d="M8 3v27" fill="none" stroke-width="2.2"/><path d="M9 5h17l-4 6 4 6H9z" fill="#3a4f7a"/></g><path d="M13 8v6M16 9v4" stroke="#d9c49a" stroke-width="1.2"/>`),
   pawn: S(`<g ${O}><ellipse cx="9" cy="10" rx="3.2" ry="3.8" fill="#4a3324"/><ellipse cx="16" cy="6.5" rx="2.6" ry="3.2" fill="#4a3324"/><ellipse cx="23" cy="10" rx="3.2" ry="3.8" fill="#4a3324"/><path d="M16 14c5 0 9 5 9 9 0 3-3 5-5 4-2-1-3-2-4-2s-2 1-4 2c-2 1-5-1-5-4 0-4 4-9 9-9z" fill="#4a3324"/></g>`),
+  // Reinos Rivais: classes de unidade, defesas e ruínas
+  spear: S(`<path d="M6 27L26 7" stroke="#7a5232" stroke-width="2.4"/><path d="M26 6l-6 2 4 4z" fill="#c9d0d4" stroke="#2a1c10" stroke-width="1.1"/><path d="M9 21l2 2" stroke="#b8452e" stroke-width="2"/>`),
+  lance: S(`<g ${O}><path d="M4 24l3-6c1-3 3-4 6-4h2l2-4 2 1-1 3 3 2-1 2-2-1-2 2v5h-2l-1-4h-4l-2 4z" fill="#5a4a3a"/></g><path d="M13 13L29 3" stroke="#c9d0d4" stroke-width="2"/><path d="M13 13L29 3" stroke="#2a1c10" stroke-width=".6"/>`),
+  horseBow: S(`<g ${O}><path d="M4 26l2-8c1-3 3-5 7-5h2l3-5 2 1-1 4 3 3-2 2-2-1-2 2v7h-2l-1-5h-5l-2 5z" fill="#7a5232"/></g><path d="M21 4c5 3 7 8 6 13" fill="none" stroke="#6a4a2a" stroke-width="1.8"/><path d="M21 4l6 13" stroke="#d9c49a" stroke-width=".8"/>`),
+  catapult: S(`<g ${O}><path d="M5 22h20v3H5z" fill="#7a5232"/><circle cx="8" cy="26" r="3" fill="#8a5d34"/><circle cx="22" cy="26" r="3" fill="#8a5d34"/><path d="M12 22l2-8 3 8" fill="#9c6a3c"/></g><path d="M14 16L25 5" stroke="#6a4a2a" stroke-width="2.4"/><circle cx="25" cy="5" r="2.4" fill="#8a9096" stroke="#2a1c10"/>`),
+  tower: S(`<g ${O}><path d="M10 29V11h12v18z" fill="#a39a8a"/><path d="M8 11V6h3v2h2V6h2v2h2V6h2v2h2V6h3v5z" fill="#b8b0a0"/></g><path d="M15 15h2v4h-2zM14 24h4v5h-4z" fill="#2a1c10"/>`),
+  wall: S(`<g ${O}><path d="M3 27V13h26v14z" fill="#a39a8a"/><path d="M3 13V9h3v2h3V9h3v2h3V9h3v2h3V9h3v2h3V9h3v4z" fill="#b8b0a0"/></g><path d="M3 18h26M3 23h26M9 13v5M17 18v5M23 13v5M12 23v4M21 23v4" stroke="#6a6258" stroke-width=".8"/>`),
+  fort: S(`<g ${O}><path d="M4 28V14h24v14z" fill="#a39a8a"/><path d="M2 14V8h6v6zM24 14V8h6v6z" fill="#b8b0a0"/><path d="M12 28v-7c0-3 2-4 4-4s4 1 4 4v7z" fill="#4a3324"/></g><path d="M16 4v9" stroke="#2a1c10" stroke-width="1.4"/><path d="M16 4h7l-2 2 2 2h-7z" fill="#b8452e"/>`),
+  ruin: S(`<g ${O}><path d="M4 28V17l4-3 2 4 3-6 3 5V28z" fill="#8a8274"/><path d="M18 28l3-5 4 1 3 4z" fill="#6a6258"/></g><path d="M20 10c2-2 1-4 3-6M24 12c1-2 0-3 2-5" fill="none" stroke="#7a7268" stroke-width="1.4"/>`),
+  workshop: S(`<g ${O}><path d="M3 28V14l13-8 13 8v14z" fill="#8a5d34"/><path d="M10 28v-9h12v9z" fill="#4a3324"/></g><path d="M5 12L16 5 27 12" fill="none" stroke="#5a3a24" stroke-width="2"/><path d="M19 22l6-6" stroke="#c9d0d4" stroke-width="2"/>`),
+  territory: S(`<circle cx="16" cy="16" r="12" fill="#6fc46a" fill-opacity=".25" stroke="#2a1c10" stroke-width="1.4" stroke-dasharray="3 2"/><path d="M16 8v12" stroke="#2a1c10" stroke-width="1.4"/><path d="M16 8h7l-2 2.5 2 2.5h-7z" fill="#3a4f7a" stroke="#2a1c10"/>`),
   aim: S(`<circle cx="16" cy="16" r="10" fill="none" stroke="#2a1c10" stroke-width="2"/><path d="M16 2v8M16 22v8M2 16h8M22 16h8" stroke="#2a1c10" stroke-width="2"/><circle cx="16" cy="16" r="1.8" fill="#8a3a2a"/>`),
 };
 

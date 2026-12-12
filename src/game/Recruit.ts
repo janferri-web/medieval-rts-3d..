@@ -5,6 +5,8 @@ import { Soldier, SoldierKind, COMBAT } from '../units/Soldier';
 import type { Unit } from '../units/Unit';
 import type { Building } from '../buildings/Building';
 import { BALANCE } from '../config/balance';
+import { counterMul, classOf } from '../config/counters';
+import { counterRow } from '../ui/CounterUI';
 import { card, el, icon, bar, costHtml } from '../ui/KingdomUI';
 import { SHIP_SPECS, ShipClass, type CcShipClass } from '../naval/ShipTypes';
 import type { Ship } from '../naval/Ship';
@@ -30,9 +32,9 @@ export interface UnitSpec {
 
 /** Tropas recrutáveis — valores configuráveis. */
 export const UNIT_SPECS: Record<RecruitKind, UnitSpec> = {
-  swordsman: { kind: 'swordsman', name: 'Espadachim', coins: 80, pop: 1, time: 7, at: 'barracks', speed: 1.4, atk: COMBAT.swordsman.dmg, def: 35, hp: COMBAT.swordsman.hp, range: COMBAT.swordsman.reach },
-  spearman: { kind: 'spearman', name: 'Lanceiro', coins: 60, pop: 1, time: 6, at: 'barracks', speed: 1.4, atk: COMBAT.spearman.dmg, def: 15, hp: COMBAT.spearman.hp, range: COMBAT.spearman.reach },
-  archer: { kind: 'archer', name: 'Arqueiro', coins: 100, pop: 1, time: 9, at: 'barracks', speed: 1.45, atk: COMBAT.archer.dmg, def: 0, hp: COMBAT.archer.hp, range: COMBAT.archer.range! },
+  swordsman: { kind: 'swordsman', name: 'Espadachim', coins: 80, pop: 1, time: 7, at: 'barracks', speed: BALANCE.troopWalk, atk: COMBAT.swordsman.dmg, def: 35, hp: COMBAT.swordsman.hp, range: COMBAT.swordsman.reach },
+  spearman: { kind: 'spearman', name: 'Lanceiro', coins: 60, pop: 1, time: 6, at: 'barracks', speed: BALANCE.troopWalk, atk: COMBAT.spearman.dmg, def: 15, hp: COMBAT.spearman.hp, range: COMBAT.spearman.reach },
+  archer: { kind: 'archer', name: 'Arqueiro', coins: 100, pop: 1, time: 9, at: 'barracks', speed: BALANCE.troopWalk, atk: COMBAT.archer.dmg, def: 0, hp: COMBAT.archer.hp, range: COMBAT.archer.range! },
   lightCav: { kind: 'lightCav', name: 'Cavalaria leve', coins: 150, pop: 1, time: 10, at: 'stable', speed: MOUNTED.lightCav.gallop, atk: MOUNTED.lightCav.dmg, def: MOUNTED.lightCav.armor * 100, hp: MOUNTED.lightCav.hp, range: MOUNTED.lightCav.reach },
   heavyCav: { kind: 'heavyCav', name: 'Cavalaria pesada', coins: 250, pop: 1, time: 14, at: 'stable', speed: MOUNTED.heavyCav.gallop, atk: MOUNTED.heavyCav.dmg, def: MOUNTED.heavyCav.armor * 100, hp: MOUNTED.heavyCav.hp, range: MOUNTED.heavyCav.reach },
   horseArcher: { kind: 'horseArcher', name: 'Arqueiro montado', coins: 180, pop: 1, time: 12, at: 'stable', speed: MOUNTED.horseArcher.gallop, atk: MOUNTED.horseArcher.dmg, def: MOUNTED.horseArcher.armor * 100, hp: MOUNTED.horseArcher.hp, range: MOUNTED.horseArcher.reach },
@@ -94,7 +96,8 @@ export class RecruitSystem {
     this.cavalry = new CavalrySystem(g);
     Soldier.atkMul = (s) => (s.faction !== 'kingdom' ? 1 : s.kind === 'archer' ? k.kingdom.arrowMul : s.kind === 'swordsman' ? k.kingdom.swordMul : 1);
     Soldier.defMul = (s) => (s.faction === 'kingdom' ? k.kingdom.armorMul : 1);
-    Soldier.bonusVs = (s, t) => (s.kind === 'spearman' && (t as unknown as { mounted?: boolean }).mounted ? 2.0 : 1);
+    // vantagens entre classes (tabela única em config/counters); edifícios têm o dano próprio (Building.hit)
+    Soldier.bonusVs = (s, t) => (t.targetKind === 'building' ? 1 : counterMul(s, t, s.kind === 'archer'));
   }
 
   private get g() {
@@ -202,7 +205,7 @@ export class RecruitSystem {
       it.entered = true;
     };
     if (mounted) this.cavalry.moveRider(u, door, done);
-    else (u as Soldier).moveTo(door.x, door.z, done, { clip: `${(u as Soldier).prefix}Walk`, speed: BALANCE.walkSpeed });
+    else (u as Soldier).moveTo(door.x, door.z, done, { clip: `${(u as Soldier).prefix}Walk`, speed: (u as Soldier).walkSpeed });
   }
 
   private finishDismiss(it: QueueItem, at: THREE.Vector3) {
@@ -321,7 +324,8 @@ export class RecruitSystem {
       if (s.at !== at || s.kind === 'packHorse') continue;
       const can = this.canRecruit(s), n = Math.min(qty, can);
       const sub = `<span class="cost">${icon('coins')}${s.coins * Math.max(1, n)}</span>${s.pop ? `<span class="cost">${icon('worker')}${s.pop * Math.max(1, n)}</span>` : ''}<span class="cost">${icon('clock')}${s.time}s</span>`;
-      grid.appendChild(card(this.unitThumb(s.kind), s.name, sub, { label: n > 1 ? `Recrutar ${n}` : 'Recrutar', disabled: n < 1 || coins < s.coins || (s.pop > 0 && avail < 1), fn: () => { this.recruitMany(s, n); this.k.sheet.refresh(); } }));
+      const cls = s.kind === 'swordsman' ? 'heavyInf' : s.kind === 'spearman' ? 'spear' : s.kind === 'archer' ? 'archer' : (s.kind as 'lightCav');
+      grid.appendChild(card(this.unitThumb(s.kind), s.name, sub, { label: n > 1 ? `Recrutar ${n}` : 'Recrutar', disabled: n < 1 || coins < s.coins || (s.pop > 0 && avail < 1), fn: () => { this.recruitMany(s, n); this.k.sheet.refresh(); } }, counterRow(cls, s.atk, s.hp)));
     }
     body.appendChild(grid);
     body.appendChild(el('div', 'desc', at === 'barracks'
@@ -357,7 +361,7 @@ export class RecruitSystem {
       { icon: 'defend', label: 'Defender', fn: () => this.orderDefend([u as Soldier]) },
       { icon: 'retreat', label: 'Recuar', fn: () => this.orderRetreat([u as Soldier]) },
       { icon: 'dismiss', label: 'Dispensar', fn: () => { this.dismiss(u); k.clearSel(); } },
-    ], `${u.name} · ${this.labelOf(u)}`);
+    ], `${u.name} · ${this.labelOf(u)}${counterRow(classOf(u), (u as Soldier).stat?.dmg, u.hp)}`);
   }
   labelOf(u: Unit) {
     if (this.cavalry.isRider(u)) return UNIT_SPECS[(u as unknown as { mkind: MountedKind }).mkind]?.name ?? 'Cavaleiro';
@@ -413,7 +417,7 @@ export class RecruitSystem {
     const facing = Math.atan2(p.x - c.x, p.z - c.z);
     const slots = this.formation(list, p, facing);
     // velocidade da marcha: a do mais lento do grupo (ninguém abandona a formação)
-    const slow = Math.min(...list.map((u) => (this.cavalry.isRider(u) ? 1.9 : BALANCE.walkSpeed)));
+    const slow = Math.min(...list.map((u) => (this.cavalry.isRider(u) ? 2.5 : u.walkSpeed)));
     for (const [u, s] of slots) {
       const f = this.g.nav.nearestFree(s.x, s.z, 6);
       if (!f) continue;
@@ -422,7 +426,7 @@ export class RecruitSystem {
       else {
         u.target = null;
         u.march = null;
-        u.moveTo(f.x, f.y, undefined, { clip: `${u.prefix}Walk`, speed: list.length > 1 ? slow : BALANCE.walkSpeed });
+        u.moveTo(f.x, f.y, undefined, { clip: `${u.prefix}Walk`, speed: list.length > 1 ? slow : u.walkSpeed });
       }
     }
   }

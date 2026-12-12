@@ -1,3 +1,5 @@
+import { CLASSES, classOf as clsOf } from '../config/counters';
+import { CLASS_ICON } from '../ui/CounterUI';
 import * as THREE from 'three';
 import type { KingdomController } from './KingdomController';
 import type { Game } from '../core/Game';
@@ -266,7 +268,11 @@ export class ArmySelect {
       const n = counts.get(c);
       if (!n) continue;
       const b = el('button', `aport${this.only === c ? ' on' : ''}`, `<img src="${R.unitThumb(c, true)}" alt=""><b>${n}</b>`) as HTMLButtonElement;
-      b.title = R.labelOf(this.all.find((u) => classOf(u) === c)!);
+      const one = this.all.find((u) => classOf(u) === c)!;
+      const vc = CLASSES[clsOf(one)];
+      b.title = `${R.labelOf(one)} — forte contra: ${vc.strong.map((x) => CLASSES[x].name).join(', ')}; fraco contra: ${vc.weak.map((x) => CLASSES[x].name).join(', ')}`;
+      // indicador de vantagens no retrato (mesmo da barra de recrutamento): ícones do que vence e do que teme
+      b.insertAdjacentHTML('beforeend', `<s class="avs">${vc.strong.slice(0, 2).map((x) => icon(CLASS_ICON[x])).join('')}</s>`);
       b.onclick = () => {
         this.only = c;
         this.select(this.all.filter((u) => !u.dead && classOf(u) === c), true);

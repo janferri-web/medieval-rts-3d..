@@ -65,9 +65,9 @@ export class Soldier extends Unit {
   ordered = false;
   /** ordem de posição a defender (formação) */
   hold: THREE.Vector3 | null = null;
-  /** velocidades de marcha e corrida (cavalaria usa as do cavalo) */
-  walkSpeed = BALANCE.walkSpeed;
-  runSpeed = BALANCE.runSpeed;
+  /** velocidades de marcha e corrida (cavalaria usa as do cavalo) — tropas mais ágeis que os trabalhadores */
+  walkSpeed = BALANCE.troopWalk;
+  runSpeed = BALANCE.troopRun;
   /** retirada em curso (s): a IA não procura combate */
   retreatT = 0;
   /** recua correndo para um ponto, sem reagir a inimigos no caminho */
@@ -121,6 +121,26 @@ export class Soldier extends Unit {
       avatar.equip('quiver', 'quiver', 'back');
     }
     avatar.onEvent = (n, c) => this.onAnim(n, c);
+  }
+
+  /**
+   * Andar × marcha acelerada × corrida pela velocidade real (histerese): o clipe escolhido é o que
+   * roda mais perto do próprio ritmo natural — nunca um andar acelerado além do natural (patinação)
+   * nem uma corrida em câmera lenta. Fronteiras na média geométrica das velocidades dos clipes.
+   */
+  protected pickMoveClip() {
+    const m = /^(sw|sp|ar)(Walk|Jog|Run)$/.exec(this.moveClip);
+    if (!m) return;
+    const av = this.avatar, p = m[1];
+    const j = av.clipSpeed(`${p}Jog`);
+    if (!j) return;
+    const w = av.clipSpeed(`${p}Walk`) || 1.5, r = av.clipSpeed(`${p}Run`) || 4;
+    const b1 = Math.sqrt(w * j), b2 = Math.sqrt(j * r), s = this.speed;
+    let k = m[2];
+    if (k === 'Walk' && s > b1 * 1.08) k = s > b2 * 1.08 ? 'Run' : 'Jog';
+    else if (k === 'Jog') k = s < b1 * 0.92 ? 'Walk' : s > b2 * 1.08 ? 'Run' : 'Jog';
+    else if (k === 'Run' && s < b2 * 0.92) k = s < b1 * 0.92 ? 'Walk' : 'Jog';
+    if (k !== m[2]) this.moveClip = p + k;
   }
 
   get skind() {

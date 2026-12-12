@@ -1,7 +1,8 @@
 import type * as THREE from 'three';
 
 /** 'ravian': forças de Ravian na campanha A Coroa da Serra (guarnições da fronteira, defesa da capital) */
-export type FactionId = 'kingdom' | 'invaders' | 'barbarians' | 'wild' | 'wind' | 'ravian';
+/** 'areia' e 'falcao': reinos rivais controlados pelo computador (Reinos Rivais) */
+export type FactionId = 'kingdom' | 'invaders' | 'barbarians' | 'wild' | 'wind' | 'ravian' | 'areia' | 'falcao';
 
 /** Qualquer coisa que pode ser atingida (navio, unidade, edifício). */
 export interface Target {

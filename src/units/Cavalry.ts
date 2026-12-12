@@ -9,6 +9,7 @@ import { Horse, type HorseModelId } from '../animals/HorseModel';
 import { IMPORTED, type CharacterVariant } from './CharacterAssets';
 import { patchMaterial } from '../render/Materials';
 import { BALANCE } from '../config/balance';
+import { counterMul } from '../config/counters';
 import { cloak, greatHelm, lance } from './RiderGear';
 import { plateShells } from './PlateShell';
 
@@ -16,9 +17,10 @@ export type MountedKind = 'lightCav' | 'heavyCav' | 'horseArcher';
 
 /** Atributos da cavalaria (configuráveis). */
 export const MOUNTED: Record<MountedKind, { base: SoldierKind; hp: number; dmg: number; reach: number; armor: number; trot: number; gallop: number }> = {
-  lightCav: { base: 'swordsman', hp: 190, dmg: 24, reach: 2.2, armor: 0.1, trot: 3.6, gallop: 8.2 },
-  heavyCav: { base: 'spearman', hp: 300, dmg: 34, reach: 3.0, armor: 0.3, trot: 3.2, gallop: 6.6 },
-  horseArcher: { base: 'archer', hp: 160, dmg: 14, reach: 38, armor: 0.05, trot: 3.6, gallop: 7.6 },
+  // Reinos Rivais: marchas ~30 % mais rápidas (a cadência do cavalo segue a velocidade real: passada ÷ velocidade)
+  lightCav: { base: 'swordsman', hp: 190, dmg: 24, reach: 2.2, armor: 0.1, trot: 4.7, gallop: 10.6 },
+  heavyCav: { base: 'spearman', hp: 300, dmg: 34, reach: 3.0, armor: 0.3, trot: 4.2, gallop: 8.6 },
+  horseArcher: { base: 'archer', hp: 160, dmg: 14, reach: 38, armor: 0.05, trot: 4.7, gallop: 9.9 },
 };
 
 /** cavalarias do reino com modelos realistas importados (cavaleiro sentado + cavalo com arreios próprios) */
@@ -79,9 +81,9 @@ export class Rider extends Soldier {
     this.useSlots = false;
     // o tranco no cavaleiro é raro (o cavalo recua/empina): a pé, cada golpe interrompe o ataque
     this.hitReact = 0.3;
-    this.walkSpeed = 1.6;
+    this.walkSpeed = 2.1;
     this.runSpeed = MOUNTED[mkind].gallop;
-    this.moveSpeed = 1.6;
+    this.moveSpeed = 2.1;
     // equipamento conforme a referência: capa carmesim, elmo de chapéu (ligeira/arqueiro),
     // armadura de placas com elmo fechado, penacho e lança com flâmula (pesada)
     const eq = avatar.equipment;
@@ -246,7 +248,7 @@ export class Rider extends Soldier {
   update(dt: number) {
     this.lastDt = dt;
     // raio de giro: a galope o cavalo faz curvas abertas
-    this.turnMax = Math.min(2.2, 9 / Math.max(this.speed, 1));
+    this.turnMax = Math.min(2.2, 11 / Math.max(this.speed, 1));
     this.strikeSlack = this.speed * (this.mkind === 'heavyCav' ? 0.6 : 0.3);
     // arqueiro montado: dispara em movimento quando há alvo ao alcance
     // atira para o lado em que o alvo está — à frente, aos lados ou para trás (tiro parto)
@@ -269,9 +271,20 @@ export class Rider extends Soldier {
         const rel = angDelta(Math.atan2(tp.x - this.pos.x, tp.z - this.pos.z), this.yaw);
         if (Math.abs(rel) < 0.7) {
           this.trampleCd = 0.7;
-          t.hit(MOUNTED[this.mkind].dmg * (this.mkind === 'heavyCav' ? 1.6 : 1.1), this.pos, { heavy: true });
+          const sp = t as unknown as Soldier;
+          // lanceiro firme (parado ou quase, de frente para a carga): a lança firmada no chão detém o cavalo —
+          // sem atropelo, o cavaleiro leva o golpe da haste e o cavalo empina e perde o embalo
+          const braced = sp.kind === 'spearman' && !sp.mounted && !sp.dead && sp.speed < 1.2 && Math.abs(angDelta(Math.atan2(this.pos.x - sp.pos.x, this.pos.z - sp.pos.z), sp.yaw)) < 1.3;
+          if (braced) {
+            this.hit(sp.stat.dmg * Soldier.atkMul(sp) * counterMul(sp, this) * 1.3, sp.pos, { by: sp, heavy: true } as never);
+            this.horse.react('rear');
+            this.speed *= 0.3;
+            if (!sp.action || sp.action.endsWith('Idle') || sp.action === 'spCombat') sp.playAction('spThrust', () => (sp.action = null), 0.1);
+          } else {
+            t.hit(MOUNTED[this.mkind].dmg * (this.mkind === 'heavyCav' ? 1.6 : 1.1) * counterMul(this, t), this.pos, { heavy: true, by: this } as never);
+            if (this.mkind === 'heavyCav' && Math.random() < 0.35) this.horse.react('rear');
+          }
           this.combat.sfx.clash(this.pos.x, this.pos.z);
-          if (this.mkind === 'heavyCav' && Math.random() < 0.35) this.horse.react('rear');
         }
       }
     }
@@ -286,8 +299,7 @@ export class Rider extends Soldier {
 
   /** golpe recebido: o cavalo recua (ou empina com golpes fortes) e o cavaleiro sente o tranco */
   hit(damage: number, from: THREE.Vector3, opts: { fire?: boolean; point?: THREE.Vector3; heavy?: boolean } = {}) {
-    // armadura da montaria e do cavaleiro (cota, placas, barda)
-    damage *= 1 - MOUNTED[this.mkind].armor;
+    // a armadura da montaria entra na tabela de vantagens (config/counters: armadura por classe)
     super.hit(damage, from, opts);
     if (this.dead) return;
     this.horse.react(damage > 22 || (opts.heavy && Math.random() < 0.5) || (this.speed < 0.5 && Math.random() < 0.12) ? 'rear' : 'flinch');

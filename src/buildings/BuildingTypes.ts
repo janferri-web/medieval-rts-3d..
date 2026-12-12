@@ -1,6 +1,6 @@
 import type { Cost } from '../game/Economy';
 
-export type BuildingId = 'hall' | 'house' | 'barracks' | 'stable' | 'market' | 'university' | 'port' | 'blacksmith' | 'church' | 'tavern' | KitBuildingId;
+export type BuildingId = 'hall' | 'house' | 'barracks' | 'stable' | 'market' | 'university' | 'port' | 'blacksmith' | 'church' | 'tavern' | 'fort' | 'tower' | 'workshop' | KitBuildingId;
 /** edifícios da fronteira (campanha A Coroa da Serra): modelos do kit `rp` */
 export type KitBuildingId = 'rp_warehouse' | 'rp_base' | 'rp_fort' | 'rp_siege';
 
@@ -38,6 +38,10 @@ export const BUILDINGS: Record<BuildingId, BuildingSpec> = {
   church: { id: 'church', name: 'Igreja', cost: { wood: 120, clay: 180, coins: 120 }, time: 35, unique: true, w: 20, d: 24, h: 27, pop: 0, trips: 1, hp: 2400, buildable: true },
   tavern: { id: 'tavern', name: 'Taverna', cost: { wood: 100, clay: 60, coins: 60 }, time: 20, unique: true, w: 14, d: 12, h: 10, pop: 0, trips: 1, hp: 1200, buildable: true },
   blacksmith: { id: 'blacksmith', name: 'Ferreiro', cost: { wood: 80, clay: 80, iron: 60 }, time: 25, unique: true, w: 12, d: 10, h: 9, pop: 0, trips: 1, hp: 1500, buildable: true },
+  // Reinos Rivais: defesas de pedra e a oficina de cerco da aldeia
+  fort: { id: 'fort', name: 'Forte', cost: { wood: 260, clay: 320, iron: 80, coins: 160 }, time: 70, unique: false, w: 30, d: 30, h: 14, pop: 0, trips: 2, hp: 7000, buildable: true },
+  tower: { id: 'tower', name: 'Torre', cost: { wood: 70, clay: 110, iron: 15 }, time: 28, unique: false, w: 7, d: 7, h: 14, pop: 0, trips: 1, hp: 2600, buildable: true },
+  workshop: { id: 'workshop', name: 'Oficina de Catapultas', cost: { wood: 180, clay: 60, iron: 40, coins: 80 }, time: 35, unique: true, w: 20, d: 16, h: 10, pop: 0, trips: 1, hp: 1900, buildable: true },
   // fronteira (só na campanha, na margem norte; pegada = caixa do modelo × KIT_BUILDING_SCALE)
   rp_warehouse: { id: 'rp_warehouse', name: 'Armazém', cost: { wood: 80, clay: 40 }, time: 25, unique: false, w: 12.2, d: 12.6, h: 10.8, pop: 0, trips: 1, hp: 1500, buildable: false },
   rp_base: { id: 'rp_base', name: 'Base militar', cost: { wood: 120, iron: 30, coins: 40 }, time: 30, unique: false, w: 11.2, d: 10.6, h: 5.8, pop: 0, trips: 1, hp: 2000, buildable: false },
@@ -52,6 +56,8 @@ export const KIT_BUILDING_SCALE = 1.22;
 /** o que se constrói na margem norte (campanha); a oficina só depois da pesquisa de cerco */
 export const NORTH_BUILD: BuildingId[] = ['rp_warehouse', 'rp_base', 'rp_fort', 'rp_siege'];
 
-export const BUILD_ORDER: BuildingId[] = ['hall', 'house', 'barracks', 'stable', 'market', 'university', 'blacksmith', 'church', 'tavern', 'port'];
+export const BUILD_ORDER: BuildingId[] = ['hall', 'house', 'barracks', 'stable', 'workshop', 'tower', 'fort', 'market', 'university', 'blacksmith', 'church', 'tavern', 'port'];
+/** projeção de território (m) dos edifícios de comando e defesa (Reinos Rivais) */
+export const TERRITORY_R: Partial<Record<BuildingId, number>> = { hall: 75, fort: 58, tower: 30, port: 42 };
 /** satisfação extra concedida por edifício concluído */
 export const SATISFACTION_BONUS: Partial<Record<BuildingId, number>> = { church: 8, tavern: 6 };

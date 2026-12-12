@@ -79,6 +79,10 @@ export function armedGait(u: number, o: G, armL: (s: number) => ArmPose, armR: (
   };
 }
 
+/** marcha acelerada (passo de trote das tropas): entre o andar e a corrida, com uma fase curta de voo */
+const JOG: G = { stride: 1.8, stance: 0.5, lift: 0.15, bob: 0.04, lean: 7, armSwing: 24, armElbow: 45, armCurl: 0.55 };
+const JOG_DUR = 0.9;
+
 const swordLow = (s: number) => swordArm([-0.24, 0.9 + 0.02 * s, 0.18 + 0.06 * s], [0.05, 0.35, 1], [0, -1, 0]);
 const shieldCarry = (s: number) => shieldArm([0.2, 1.05 + 0.01 * s, 0.25 - 0.03 * s]);
 const spearCarryR = (s: number): ArmPose => ({ hand: [-0.22, 1.0 + 0.015 * s, 0.08 - 0.05 * s], pole: [-1, -0.4, -0.3], curl: 0.92 });
@@ -140,6 +144,7 @@ export const MILITARY_CLIPS: Record<string, ClipDef> = {
     speed: 2.5 / 0.76,
     pose: (u) => armedGait(u, { ...RUN, stride: 2.5, lean: 12 }, (s) => shieldArm([0.2, 1.15 + 0.03 * s, 0.25 - 0.08 * s]), (s) => swordArm([-0.24, 1.05, 0.12 + 0.18 * s], [0.1, 0.7, 0.7], [0, -0.3, 1])),
   },
+  swJog: { name: 'swJog', duration: JOG_DUR, loop: true, speed: JOG.stride / JOG_DUR, pose: (u) => armedGait(u, JOG, (s) => shieldArm([0.2, 1.08 + 0.02 * s, 0.25 - 0.05 * s]), (s) => swordArm([-0.24, 0.96 + 0.02 * s, 0.16 + 0.1 * s], [0.08, 0.5, 0.85], [0, -0.7, 0.4])) },
   swDraw: {
     name: 'swDraw',
     duration: 1.1,
@@ -268,6 +273,7 @@ export const MILITARY_CLIPS: Record<string, ClipDef> = {
         (s) => ({ hand: [-0.2, 1.05 + 0.02 * s, 0.05], pole: [-1, -0.4, -0.3], curl: 0.92 }),
       ),
   },
+  spJog: { name: 'spJog', duration: JOG_DUR, loop: true, speed: JOG.stride / JOG_DUR, pose: (u) => armedGait(u, { ...JOG, lean: 8 }, spearCarryL, spearCarryR) },
   spCombat: {
     name: 'spCombat',
     duration: 2.2,
@@ -401,6 +407,7 @@ export const ARCHER_CLIPS: Record<string, ClipDef> = {
     },
   },
   arWalk: { name: 'arWalk', duration: 1.1, loop: true, speed: 1.4 / 1.1, pose: (u) => armedGait(u, { ...WALK, stride: 1.4 }, bowLow, (s) => relaxedArm(-1, 16 * s)) },
+  arJog: { name: 'arJog', duration: JOG_DUR, loop: true, speed: JOG.stride / JOG_DUR, pose: (u) => armedGait(u, JOG, (s) => ({ ...bowLow(s), hand: [0.19, 1.06 + 0.01 * s, 0.26 - 0.06 * s] }), (s) => relaxedArm(-1, 24 * s, 45, 0.55)) },
   arRun: { name: 'arRun', duration: 0.74, loop: true, speed: 2.6 / 0.74, pose: (u) => armedGait(u, { ...RUN, stride: 2.6, lean: 11 }, (s) => ({ ...bowLow(s), hand: [0.18, 1.12, 0.3 - 0.1 * s] }), (s) => relaxedArm(-1, 30 * s, 75, 0.7)) },
   arShoot: {
     name: 'arShoot',

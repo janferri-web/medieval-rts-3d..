@@ -813,3 +813,17 @@ body.cine .rftest, body.cine .fbar { display: none !important; }
 .fbar .fact:disabled { opacity: 0.4; }
 @media (max-height: 420px) { .fbar { top: 46px; width: 84px; } .fbar .fship { height: 24px; } .fbar .fact { height: 34px; } .fbar .fact svg { width: 17px; height: 17px; } }
 .fbar ~ .advisors, body:has(.fbar) .advisors { left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
+
+/* Reinos Rivais: vantagens entre unidades (forte contra / fraco contra) */
+.vsrow { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; justify-content: center; margin: 3px 0 2px; font-size: 11px; line-height: 1; }
+.vsrow svg { width: 15px; height: 15px; vertical-align: middle; }
+.vsrow .vsn { display: flex; gap: 6px; width: 100%; justify-content: center; }
+.vsrow .vsn span { display: inline-flex; align-items: center; gap: 1px; }
+.vsrow .vsg, .vsrow .vsb { display: inline-flex; align-items: center; gap: 1px; padding: 1px 3px; border-radius: 4px; }
+.vsrow .vsg { background: rgba(80, 140, 70, 0.28); }
+.vsrow .vsb { background: rgba(170, 60, 45, 0.28); }
+.vsrow .vsg > svg, .vsrow .vsb > svg { width: 11px; height: 11px; opacity: 0.85; }
+.vsrow i { display: inline-flex; font-style: normal; }
+.btitle .vsrow { justify-content: flex-start; }
+.aport .avs { position: absolute; left: 1px; bottom: 1px; display: flex; text-decoration: none; background: rgba(60, 110, 55, 0.72); border-radius: 3px; padding: 0 1px; }
+.aport .avs svg { width: 10px; height: 10px; }

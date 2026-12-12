@@ -120,7 +120,7 @@ export class Castle implements Target, Store {
   private readonly ruinU = { value: 999 };
   /** irregularidade do corte (ruína: bordas quebradas; obra: fiada nivelada) */
   private readonly ruinNoiseU = { value: 1 };
-  private rubble: THREE.InstancedMesh | null = null;
+  rubble: THREE.InstancedMesh | null = null;
   private ruinDepth: THREE.MeshDepthMaterial | null = null;
 
   private ray = new THREE.Raycaster();
