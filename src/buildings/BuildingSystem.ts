@@ -8,7 +8,7 @@ import type { CastleTextures } from './Castle';
 import { Castle } from './Castle';
 import { Building, Port, kitLocal } from './Building';
 import { BUILDINGS, BuildingId, KIT_BUILDINGS, KIT_BUILDING_SCALE } from './BuildingTypes';
-import { buildingKit, BMAT_KEYS } from './BuildingModels';
+import { buildingKit, BMAT_KEYS, type BStyle } from './BuildingModels';
 import { CASTLE_SITE } from '../world/MapConfig';
 import { BALANCE } from '../config/balance';
 import type { NavalNav } from '../naval/NavalNav';
@@ -38,6 +38,8 @@ export class BuildingSystem {
   ghostObject(id: BuildingId) {
     return this.makeGhost(id);
   }
+  /** estilo arquitetônico dos edifícios deste reino (mesmas plantas e capacidades) */
+  readonly style: BStyle;
   /** portões: há inimigo perto (fecha) ou gente do reino na passagem (fica aberto) */
   gateSense: ((b: Building) => { foe: boolean; friend: boolean }) | null = null;
   private gateT = 0;
@@ -55,6 +57,7 @@ export class BuildingSystem {
     /** dono dos edifícios deste sistema (reino do jogador ou rival) */
     readonly faction: FactionId = 'kingdom',
   ) {
+    this.style = faction === 'areia' || faction === 'falcao' ? faction : 'kingdom';
     this.group.name = 'edificios';
     const rg = new THREE.RingGeometry(0.96, 1, 48).rotateX(-Math.PI / 2);
     this.ghostRing = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x6fc46a, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
@@ -192,7 +195,7 @@ export class BuildingSystem {
     const site = this.findPortSite(naval, cargo, box, target, 0) ?? this.findPortSite(naval, cargo, box, target, 0, 6);
     if (!site) return null;
     const y = Math.max(0.35, this.world.heightAt(site.x, site.z));
-    const port = new Port(new THREE.Vector3(site.x, y, site.z), site.yaw, this.tex, this.kingdom, site.L, { owner });
+    const port = new Port(new THREE.Vector3(site.x, y, site.z), site.yaw, this.tex, this.kingdom, site.L, { owner, style: this.style });
     this.flatten(port, 1, true);
     this.clearGround(port);
     this.clearTrees(port, 3);
@@ -337,7 +340,7 @@ export class BuildingSystem {
 
   /** Inicia a obra: cria o edifício no estado de canteiro (sem nivelar ainda: o construtor prepara o terreno). */
   place(id: BuildingId, x: number, z: number, yaw: number, y: number): Building {
-    const b = new Building(id, new THREE.Vector3(x, y, z), yaw, this.tex, this.kingdom);
+    const b = new Building(id, new THREE.Vector3(x, y, z), yaw, this.tex, this.kingdom, { style: this.style });
     this.adoptBuilding(b);
     b.setProgress(0);
     this.buildings.push(b);

@@ -52,6 +52,13 @@ export const RIVALS = {
   /** leva desiste depois disto (s) e o assalto sem resultado depois disto (s) */
   waveMax: 900,
   assaultMax: 240,
+  /** sem Mercado: a venda rende menos e a compra custa mais (mesmo papel do Mercado do jogador) */
+  noMarket: { sell: 0.6, buy: 1.3 },
+  /** satisfação de base do povo rival (Igreja, Taverna e Administração somam como no jogador) */
+  satisfaction: 56,
+  /** ordem das pesquisas (Universidade) e melhorias (Ferreiro), com os custos e tempos do jogador */
+  research: ['economics', 'administration'] as const,
+  upgrades: ['armor', 'swords', 'arrows', 'tools'] as const,
 };
 
 export interface RivalDef {
@@ -86,7 +93,7 @@ export const RIVAL_DEF: Record<RivalId, RivalDef> = {
     ring: '#e0a83c',
     center: { x: 53, z: -817 },
     start: 'hall',
-    plan: ['house', 'house', 'barracks', 'stable', 'house', 'tower', 'house', 'workshop', 'tower', 'house', 'fort', 'tower', 'house'],
+    plan: ['house', 'house', 'barracks', 'stable', 'house', 'market', 'tower', 'blacksmith', 'house', 'workshop', 'tavern', 'tower', 'house', 'church', 'university', 'fort', 'tower', 'house'],
     mix: { swordsman: 0.22, spearman: 0.18, archer: 0.18, lightCav: 0.22, horseArcher: 0.12, heavyCav: 0.08 },
     variant: { swordsman: 'espadachim', spearman: 'lanceiro', archer: 'arqueiro' },
     navy: 0,
@@ -100,7 +107,7 @@ export const RIVAL_DEF: Record<RivalId, RivalDef> = {
     center: { x: 150, z: -262 },
     start: 'port',
     portBox: { x0: 60, x1: 260, z0: -320, z1: -150 },
-    plan: ['hall', 'house', 'house', 'barracks', 'house', 'tower', 'stable', 'house', 'workshop', 'tower', 'house', 'fort', 'tower'],
+    plan: ['hall', 'house', 'house', 'barracks', 'house', 'market', 'tower', 'stable', 'blacksmith', 'house', 'workshop', 'tavern', 'tower', 'church', 'university', 'house', 'fort', 'tower'],
     mix: { swordsman: 0.42, spearman: 0.16, archer: 0.3, lightCav: 0.12 },
     variant: { swordsman: 'cc_infantaria', spearman: 'lanceiro', archer: 'cc_marinheira' },
     navy: 2,

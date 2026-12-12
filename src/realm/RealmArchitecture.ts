@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, makeBuildingMaterials, addColored, windowF, doorF, cornice, pilaster, crest, quoins, chimney, finials, gable, steps, atM, mat4, TILE_M } from '../buildings/BuildingModels';
+import { Kit, makeBuildingMaterials, addColored, windowF, doorF, cornice, pilaster, crest, quoins, chimney, finials, gable, steps, hipRoof, atM, mat4, TILE_M } from '../buildings/BuildingModels';
 import type { BMatKey } from '../buildings/BuildingModels';
 import { box, tube } from '../buildings/GeoKit';
 import { InstancedLayer } from '../render/InstancedLayer';
@@ -30,34 +30,6 @@ const _Y = new THREE.Vector3(0, 1, 0);
 const PALE: Partial<Record<BMatKey, number>> = { ashlar: 1.55, stone: 1.12 };
 
 /** telhado de quatro águas (beiral `over`), base em y = 0, UV métrica */
-function hipRoof(w: number, d: number, h: number, over: number, tile: number): THREE.BufferGeometry {
-  if (w < d) return hipRoof(d, w, h, over, tile).rotateY(Math.PI / 2);
-  const hw = w / 2 + over, hd = d / 2 + over, ey = -over * 0.55, rx = Math.max(0, hw - hd);
-  const pos: number[] = [], uv: number[] = [];
-  const sl = Math.hypot(hd, h - ey);
-  const V = (p: number[], u: number) => {
-    pos.push(...p);
-    uv.push(u / tile, (((p[1] - ey) / (h - ey)) * sl) / tile);
-  };
-  const tri = (a: number[], b: number[], c: number[], ua: number, ub: number, uc: number) => {
-    V(a, ua);
-    V(b, ub);
-    V(c, uc);
-  };
-  // frente e fundo (trapézios), lados (triângulos)
-  tri([-hw, ey, hd], [hw, ey, hd], [rx, h, 0], -hw, hw, rx);
-  tri([-hw, ey, hd], [rx, h, 0], [-rx, h, 0], -hw, rx, -rx);
-  tri([hw, ey, -hd], [-hw, ey, -hd], [-rx, h, 0], hw, -hw, -rx);
-  tri([hw, ey, -hd], [-rx, h, 0], [rx, h, 0], hw, -rx, rx);
-  tri([hw, ey, hd], [hw, ey, -hd], [rx, h, 0], hd, -hd, 0);
-  tri([-hw, ey, -hd], [-hw, ey, hd], [-rx, h, 0], -hd, hd, 0);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return g;
-}
-
 /** telhado de 4 águas com cumeeira e espigões de telhas de capa */
 function roof(k: Kit, O: THREE.Matrix4, w: number, d: number, y: number, h: number, over = 0.5) {
   k.add('tile', hipRoof(w, d, h, over, TILE_M.roof), atM(O, 0, y, 0));

@@ -3,7 +3,7 @@ import type { Target, FactionId, HitOpts } from '../combat/Targets';
 import type { Platform } from '../world/WorldMap';
 import { BUILDINGS, BuildingId, BuildingSpec, KIT_BUILDINGS, KIT_BUILDING_SCALE } from './BuildingTypes';
 import type { WindKit } from '../wind/WindKit';
-import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH, RAMP, gateLeafKit } from './BuildingModels';
+import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH, RAMP, gateLeafKit, type BStyle } from './BuildingModels';
 import type { CastleTextures } from './Castle';
 import { Castle, PileKind } from './Castle';
 import type { Cost, ResourceType } from '../game/Economy';
@@ -157,14 +157,14 @@ export class Building implements Target {
     readonly yaw: number,
     tex: CastleTextures,
     kingdom: THREE.Color,
-    opts: { pierLen?: number } = {},
+    opts: { pierLen?: number; style?: BStyle } = {},
   ) {
     this.spec = BUILDINGS[id];
     this.pos = pos.clone();
     this.hp = this.maxHp = this.spec.hp;
     this.radius = Math.max(this.spec.w, this.spec.d) * 0.45;
     if (id === 'hall') {
-      this.castle = new Castle(tex, pos.clone(), kingdom, yaw);
+      this.castle = new Castle(tex, pos.clone(), kingdom, yaw, opts.style ?? 'kingdom');
       this.group.add(this.castle.group);
       this.castle.group.position.set(0, 0, 0);
       this.castle.group.rotation.y = 0;
@@ -182,7 +182,7 @@ export class Building implements Target {
     } else {
       // modelo por tipo gerado uma vez (geometria compartilhada); cada edifício tem os próprios
       // materiais (corte da obra) — erguer a 2ª casa não refaz a geometria (sem travadas)
-      const key = `${id}|${kingdom.getHexString()}|${opts.pierLen ?? 0}`;
+      const key = `${id}|${kingdom.getHexString()}|${opts.pierLen ?? 0}|${opts.style ?? 'kingdom'}`;
       let tpl = MODEL_CACHE.get(key);
       const mats = makeBuildingMaterials(tex, this.cut, pos.y);
       const depth = BUILD_DEPTH.get(this.cut);
@@ -633,8 +633,8 @@ export class Port extends Building implements Store {
   /** dono dos pisos (rampa/tabuleiro) no `WorldMap.platforms` — 'port' (aldeia) ou 'port.n' (fronteira) */
   readonly owner: string;
 
-  constructor(pos: THREE.Vector3, yaw: number, tex: CastleTextures, kingdom: THREE.Color, pierLen: number, opts: { owner?: string; built?: boolean } = {}) {
-    super('port', pos, yaw, tex, kingdom, { pierLen });
+  constructor(pos: THREE.Vector3, yaw: number, tex: CastleTextures, kingdom: THREE.Color, pierLen: number, opts: { owner?: string; built?: boolean; style?: BStyle } = {}) {
+    super('port', pos, yaw, tex, kingdom, { pierLen, style: opts.style });
     this.pierLen = pierLen;
     this.owner = opts.owner ?? 'port';
     if (opts.built !== false) {

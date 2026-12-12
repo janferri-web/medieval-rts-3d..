@@ -95,8 +95,33 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const M = (x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new THREE.Vector3(s, s, s));
 
+/**
+ * Estilo arquitetônico do reino dono do edifício (mesmo programa, mesma planta e capacidade):
+ * `kingdom` = aldeia do jogador (pedra, enxaimel, telhados íngremes); `areia` = País do Vento
+ * (taipa ocre sobre embasamento de pedra, ornamentos caiados, terraços com ameias, coberturas de
+ * tábuas); `falcao` = Reino do Falcão (cal branca, ocre, cantaria clara, telhados de quatro águas).
+ */
+export type BStyle = 'kingdom' | 'areia' | 'falcao';
+/** troca de material por estilo (aplicada ao acrescentar a peça) */
+const STYLE_REMAP: Record<BStyle, Partial<Record<BMatKey, BMatKey>>> = {
+  kingdom: {},
+  areia: { plaster: 'ochre', ashlar: 'lime', roof: 'wood', thatch: 'wood' },
+  falcao: { plaster: 'lime', roof: 'tile', thatch: 'tile' },
+};
+/** tons por estilo (substituem `TINT`) */
+const STYLE_TINT: Record<BStyle, Partial<Record<BMatKey, number>>> = {
+  kingdom: {},
+  // taipa queimada (laranja-terra), cal levemente amarelada, madeira escura, tinta verde-azulada
+  areia: { ochre: 0xdc9466, lime: 0xf6ecd8, paint: 0x2f6e6a, stone: 0xb8aa98, wood: 0xa88c70 },
+  // cal, ocre dourado, cantaria clara (lioz), venezianas verdes
+  falcao: { ochre: 0xe2b25a, paint: 0x3d6b3a, stone: 0xe6ddd0, ashlar: 0xf2ebdf },
+};
+const _bb = new THREE.Box3();
+
 /** Coleção de baldes por material (uma malha por material no final). */
 export class Kit {
+  /** estilo do reino (ver `BStyle`) — as peças compartilhadas consultam isto */
+  style: BStyle = 'kingdom';
   readonly b: Record<BMatKey, GeoBucket> = {
     stone: new GeoBucket(T.stone), ashlar: new GeoBucket(T.stone), plaster: new GeoBucket(T.plaster), wood: new GeoBucket(T.wood), timber: new GeoBucket(T.wood),
     roof: new GeoBucket(T.roof), tile: new GeoBucket(T.roof), thatch: new GeoBucket(T.wood), dark: new GeoBucket(1), iron: new GeoBucket(1), cloth: new GeoBucket(1), straw: new GeoBucket(1),
@@ -110,11 +135,69 @@ export class Kit {
   readonly smoke: THREE.Vector3[] = [];
 
   add(k: BMatKey, g: THREE.BufferGeometry, m?: THREE.Matrix4) {
+    this.b[this.styled(k, g, m)].add(g, m);
+  }
+  /** acrescenta sem trocar o material pelo estilo (embasamentos de pedra, degraus) */
+  raw(k: BMatKey, g: THREE.BufferGeometry, m?: THREE.Matrix4) {
     this.b[k].add(g, m);
   }
   box(k: BMatKey, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) {
-    const tile = this.b[k].tile;
-    this.b[k].add(box(w, h, d, tile), M(x, y, z, ry, rx, rz));
+    const g = box(w, h, d, this.b[k].tile), m = M(x, y, z, ry, rx, rz);
+    this.b[this.styled(k, g, m)].add(g, m);
+  }
+  private styled(k: BMatKey, g: THREE.BufferGeometry, m?: THREE.Matrix4): BMatKey {
+    if (this.style === 'kingdom') return k;
+    if (this.style === 'areia' && k === 'stone') {
+      // alvenaria alta vira taipa; a pedra fica só no embasamento (até ~1,6 m)
+      if (!g.boundingBox) g.computeBoundingBox();
+      _bb.copy(g.boundingBox!);
+      if (m) _bb.applyMatrix4(m);
+      return _bb.max.y > 1.7 && _bb.max.y - _bb.min.y > 1.1 ? 'ochre' : 'stone';
+    }
+    return STYLE_REMAP[this.style][k] ?? k;
+  }
+  /**
+   * Coruchéu/telhado cônico de torre (base em y = 0 do referencial `m`). No País do Vento vira
+   * terraço com ameias caiadas (os altos, cúpula de cal); nos outros estilos, o cone do material.
+   */
+  cone(mat: BMatKey, r: number, h: number, seg: number, flare: number, m: THREE.Matrix4) {
+    if (this.style !== 'areia') {
+      this.add(mat, coneRoof(r, h, seg, T.roof, flare), m);
+      return;
+    }
+    const L = (lx: number, ly: number, lz: number, ry = 0) => M(lx, ly, lz, ry).premultiply(m);
+    if (seg <= 4) {
+      // quadrada: o chamador gira π/4 para alinhar as faces; desfaz no referencial das ameias
+      const s = r / Math.SQRT2 - 0.1;
+      const R = (lx: number, ly: number, lz: number, ry = 0) => M(lx, ly, lz, ry).premultiply(M(0, 0, 0, -Math.PI / 4).premultiply(m));
+      this.raw('ochre', box(s * 2, 0.5, s * 2, T.plaster), R(0, 0.25, 0));
+      this.raw('lime', box(s * 2 + 0.16, 0.12, s * 2 + 0.16, T.plaster), R(0, 0.06, 0));
+      const n = Math.max(2, Math.round((s * 2) / 0.9));
+      for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]] as [number, number][])
+        for (let i = 0; i < n; i++) {
+          const t = -s + 0.25 + (i / (n - 1)) * (2 * s - 0.5);
+          const [x, z] = ax ? [sg * (s - 0.15), t] : [t, sg * (s - 0.15)];
+          this.raw('ochre', box(0.42, 0.42, 0.42, T.plaster), R(x, 0.71, z));
+          this.raw('lime', box(0.5, 0.07, 0.5, T.plaster), R(x, 0.95, z));
+        }
+      return;
+    }
+    const rr = r * 0.96;
+    this.raw('ochre', tube(rr, rr, 0.5, seg, T.plaster, false), L(0, 0.25, 0));
+    this.raw('lime', tube(rr + 0.08, rr + 0.08, 0.12, seg, T.plaster, false), L(0, 0.06, 0));
+    if (h >= 5) {
+      // cúpula caiada sobre tambor (igreja, torres altas)
+      this.raw('ochre', tube(rr * 0.78, rr * 0.78, 1.2, seg, T.plaster, false), L(0, 0.95, 0));
+      this.raw('lime', new THREE.SphereGeometry(rr * 0.8, Math.max(10, seg * 2), 8, 0, Math.PI * 2, 0, Math.PI / 2), L(0, 1.5, 0));
+      this.raw('lime', tube(0.06, 0.03, 1.2, 6, 1), L(0, 1.5 + rr * 0.8 + 0.5, 0));
+    }
+    const n = Math.max(6, Math.round((Math.PI * 2 * rr) / 0.95));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const x = Math.cos(a) * (rr - 0.18), z = Math.sin(a) * (rr - 0.18);
+      this.raw('ochre', box(0.42, 0.42, 0.36, T.plaster), L(x, 0.71, z, -a));
+      this.raw('lime', box(0.5, 0.07, 0.44, T.plaster), L(x, 0.95, z, -a));
+    }
   }
   /** pano colorido (toldo, estandarte) com cor por vértice */
   clothQuad(w: number, d: number, color: THREE.Color, m: THREE.Matrix4, sag = 0.12) {
@@ -147,7 +230,7 @@ export class Kit {
       if (!geo) continue;
       const lead = GROUP_OF[k];
       // telhas de barro e colmo mais claros que a textura base (fator > 1 permitido na cor do vértice)
-      const tint = new THREE.Color(TINT[k] ?? 0xffffff).multiplyScalar(k === 'tile' ? 1.75 : k === 'thatch' ? 1.35 : k === 'lime' ? 1.2 : 1).multiplyScalar(tintK?.[k] ?? 1);
+      const tint = new THREE.Color(STYLE_TINT[this.style][k] ?? TINT[k] ?? 0xffffff).multiplyScalar(k === 'tile' ? 1.75 : k === 'thatch' ? 1.35 : k === 'lime' ? 1.2 : 1).multiplyScalar(tintK?.[k] ?? 1);
       const n = geo.getAttribute('position').count;
       const c = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) c.set([tint.r, tint.g, tint.b], i * 3);
@@ -353,6 +436,64 @@ export function addColored(k: Kit, g: THREE.BufferGeometry, m: THREE.Matrix4, co
 }
 
 /** pedras de cunhal alternadas nas quinas (cantaria clara) */
+/** País do Vento: fiada de losangos caiados numa cinta (as quatro faces) */
+function diamonds(k: Kit, base: THREE.Matrix4, w: number, d: number, y: number) {
+  for (const [len, axis] of [[w, 'x'], [d, 'z']] as [number, 'x' | 'z'][])
+    for (const sg of [1, -1]) {
+      const n = Math.max(2, Math.floor(len / 0.75));
+      const off = (axis === 'x' ? d : w) / 2 + 0.02;
+      for (let i = 0; i < n; i++) {
+        const t = -len / 2 + ((i + 0.5) / n) * len;
+        const [x, z, ry] = axis === 'x' ? [t, sg * off, 0] : [sg * off, t, Math.PI / 2];
+        k.raw('lime', box(0.15, 0.15, 0.05, 1), at(base, x, y, z, ry, 0, Math.PI / 4));
+      }
+    }
+}
+/** País do Vento: pontas de vigas de madeira saindo da taipa nas faces longas */
+function vigas(k: Kit, base: THREE.Matrix4, w: number, d: number, y: number) {
+  const n = Math.max(2, Math.round(w / 1.05));
+  for (const sz of [1, -1]) for (let i = 0; i < n; i++) k.raw('timber', box(0.16, 0.16, 0.42, T.wood), at(base, -w / 2 + ((i + 0.5) / n) * w, y, sz * (d / 2 + 0.12)));
+}
+/**
+ * País do Vento: último pavimento de taipa com janelas em arco, cinta caiada com losangos, vigas e
+ * terraço com parapeito ameado (ameias com capa de cal) e casinha da escada — em lugar do telhado.
+ * Topo do parapeito em y0 + h (a mesma altura da cumeeira que substitui).
+ */
+function terrace(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number) {
+  const ah = Math.max(0.6, h - 1.0);
+  k.raw('ochre', box(w, ah, d, T.plaster), at(base, 0, y0 + ah / 2, 0));
+  vigas(k, base, w, d, y0 + ah - 0.75);
+  diamonds(k, base, w, d, y0 + ah - 0.32);
+  k.raw('lime', box(w + 0.18, 0.14, d + 0.18, T.plaster), at(base, 0, y0 + ah + 0.02, 0));
+  if (ah > 1.8) {
+    const nw = Math.max(1, Math.floor(w / 2.6));
+    for (const sz of [1, -1]) for (let i = 0; i < nw; i++) windowF(k, base, -w / 2 + ((i + 0.5) / nw) * w, y0 + ah * 0.45, sz * (d / 2 + 0.02), sz > 0 ? 0 : Math.PI, { w: 0.55, h: 0.8 });
+  }
+  // parapeito ameado
+  const py = y0 + ah, ph = 0.5, t = 0.26;
+  for (const [len, axis] of [[w, 'x'], [d, 'z']] as [number, 'x' | 'z'][])
+    for (const sg of [1, -1]) {
+      const off = (axis === 'x' ? d : w) / 2 - t / 2;
+      const [x, z, ry] = axis === 'x' ? [0, sg * off, 0] : [sg * off, 0, Math.PI / 2];
+      k.raw('ochre', box(len, ph, t, T.plaster), at(base, x, py + ph / 2, z, ry));
+      const n = Math.max(2, Math.round(len / 1.0));
+      for (let i = 0; i < n; i++) {
+        const u = -len / 2 + 0.25 + (i / (n - 1)) * (len - 0.5);
+        const [mx, mz] = axis === 'x' ? [u, sg * off] : [sg * off, u];
+        k.raw('ochre', box(0.44, 0.42, t + 0.04, T.plaster), at(base, mx, py + ph + 0.21, mz, ry));
+        k.raw('lime', box(0.52, 0.07, t + 0.12, T.plaster), at(base, mx, py + ph + 0.45, mz, ry));
+      }
+    }
+  // piso do terraço e casinha da escada
+  k.raw('tile', box(w - 2 * t, 0.12, d - 2 * t, T.roof), at(base, 0, py + 0.06, 0));
+  if (w > 6.5 && d > 4) {
+    const cx = w / 2 - 1.6, cz = -d / 2 + 1.3;
+    k.raw('ochre', box(1.9, 1.5, 1.7, T.plaster), at(base, cx, py + 0.75, cz));
+    k.raw('lime', box(2.05, 0.1, 1.85, T.plaster), at(base, cx, py + 1.55, cz));
+    k.raw('dark', box(0.7, 1.1, 0.04, 1), at(base, cx - 0.3, py + 0.55, cz + 0.86));
+  }
+}
+
 function quoins(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number) {
   const n = Math.max(2, Math.floor(h / 0.34));
   for (const sx of [1, -1])
@@ -366,6 +507,24 @@ function quoins(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h
 
 /** pavimento de pedra com cunhais, rodapé e cinta de cantaria */
 function stoneStorey(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number) {
+  if (k.style === 'areia') {
+    // embasamento de pedra rejuntada e taipa ocre acima, cinta caiada com losangos
+    const ph = y0 < 0.5 ? Math.min(1.2, h * 0.32) : 0;
+    if (ph > 0) k.raw('stone', box(w + 0.12, ph, d + 0.12, T.stone), at(base, 0, y0 + ph / 2, 0));
+    k.raw('ochre', box(w, h - ph, d, T.plaster), at(base, 0, y0 + ph + (h - ph) / 2, 0));
+    k.raw('lime', box(w + 0.14, 0.14, d + 0.14, T.plaster), at(base, 0, y0 + h - 0.07, 0));
+    diamonds(k, base, w, d, y0 + h - 0.4);
+    quoins(k, base, w, d, y0 + ph + 0.2, h - ph - 0.5);
+    return;
+  }
+  if (k.style === 'falcao') {
+    // térreo caiado com soco, cinta e cunhais de cantaria clara
+    k.raw('lime', box(w, h, d, T.plaster), at(base, 0, y0 + h / 2, 0));
+    k.add('ashlar', box(w + 0.24, Math.min(0.7, h * 0.2), d + 0.24, T.stone), at(base, 0, y0 + Math.min(0.35, h * 0.1), 0));
+    k.add('ashlar', box(w + 0.14, 0.18, d + 0.14, T.stone), at(base, 0, y0 + h - 0.09, 0));
+    quoins(k, base, w, d, y0 + 0.32, h - 0.5);
+    return;
+  }
   k.add('stone', box(w, h, d, T.stone), at(base, 0, y0 + h / 2, 0));
   k.add('ashlar', box(w + 0.24, 0.32, d + 0.24, T.stone), at(base, 0, y0 + 0.16, 0));
   k.add('ashlar', box(w + 0.14, 0.18, d + 0.14, T.stone), at(base, 0, y0 + h - 0.09, 0));
@@ -374,6 +533,23 @@ function stoneStorey(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: numb
 
 /** pavimento enxaimel: reboco claro e estrutura escura (postes, travessas, escoras e cruzes) */
 function timberStorey(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number, pattern = 0) {
+  if (k.style === 'areia') {
+    // pavimento de taipa: cinta caiada, losangos e pontas de vigas sob o piso de cima
+    k.raw('ochre', box(w, h, d, T.plaster), at(base, 0, y0 + h / 2, 0));
+    k.raw('lime', box(w + 0.14, 0.14, d + 0.14, T.plaster), at(base, 0, y0 + h - 0.07, 0));
+    diamonds(k, base, w, d, y0 + h - 0.4);
+    vigas(k, base, w, d, y0 + 0.25);
+    quoins(k, base, w, d, y0 + 0.2, h - 0.6);
+    return;
+  }
+  if (k.style === 'falcao') {
+    // sobrado caiado com pilastras de ocre nos cantos e cornija de cantaria
+    k.raw('lime', box(w, h, d, T.plaster), at(base, 0, y0 + h / 2, 0));
+    for (const sx of [1, -1]) for (const sz of [1, -1]) k.raw('ochre', box(0.5, h, 0.5, T.plaster), at(base, sx * (w / 2 - 0.2), y0 + h / 2, sz * (d / 2 - 0.2)));
+    k.add('ochre', box(w + 0.1, 0.3, d + 0.1, T.plaster), at(base, 0, y0 + 0.15, 0));
+    k.add('ashlar', box(w + 0.2, 0.16, d + 0.2, T.stone), at(base, 0, y0 + h - 0.08, 0));
+    return;
+  }
   k.add('plaster', box(w, h, d, T.plaster), at(base, 0, y0 + h / 2, 0));
   const beam = (bw: number, bh: number, bd: number, x: number, y: number, z: number, ry = 0, rz = 0) => k.add('timber', box(bw, bh, bd, T.wood), at(base, x, y, z, ry, 0, rz));
   for (const [side, len, axis] of [[1, w, 'x'], [-1, w, 'x'], [1, d, 'z'], [-1, d, 'z']] as [number, number, 'x' | 'z'][]) {
@@ -416,6 +592,27 @@ function corbels(k: Kit, base: THREE.Matrix4, w: number, d: number, y: number, j
 
 /** telhado de duas águas íngreme com empenas, guarda-ventos e cumeeira; cumeeira ao longo de x */
 function gable(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h: number, mat: BMatKey, gableMat: BMatKey = 'plaster', over = 0.45) {
+  if (k.style === 'falcao') {
+    // telhado de quatro águas de telha de barro sobre cimalha de cal (sem empenas)
+    const hh = Math.min(h * 0.8, Math.min(w, d) * 0.55);
+    k.raw('ashlar', box(w + 0.12, 0.24, d + 0.12, T.stone), at(base, 0, y0 - 0.02, 0));
+    k.raw('tile', hipRoof(w, d, hh, Math.min(over, 0.5), T.roof), at(base, 0, y0 + 0.1, 0));
+    const rx = Math.abs(w - d) / 2;
+    if (rx > 0.2) k.raw('tile', box(w >= d ? rx * 2 + 0.3 : 0.32, 0.2, w >= d ? 0.32 : rx * 2 + 0.3, 1), at(base, 0, y0 + 0.1 + hh + 0.02, 0));
+    return;
+  }
+  if (k.style === 'areia') {
+    if (mat === 'thatch' || gableMat === 'wood') {
+      // galpão: cobertura de tábuas de pouco caimento com cumeeira de barro, oitões de taipa
+      const hh = h * 0.42;
+      k.raw('wood', gableRoof(w, d, hh, over, T.wood), at(base, 0, y0, 0));
+      for (const sx of [1, -1]) k.raw('ochre', gableWall(d, hh, 0.2, T.plaster), at(base, sx * (w / 2 - 0.1), y0, 0, Math.PI / 2));
+      k.raw('tile', box(w + over * 2 + 0.1, 0.2, 0.36, T.roof), at(base, 0, y0 + hh + 0.04, 0));
+      return;
+    }
+    terrace(k, base, w - 0.2, d - 0.3, y0, h);
+    return;
+  }
   k.add(mat, gableRoof(w, d, h, over, T.roof), at(base, 0, y0, 0));
   for (const sx of [1, -1]) {
     k.add(gableMat, gableWall(d, h, 0.2, gableMat === 'stone' ? T.stone : T.plaster), at(base, sx * (w / 2 - 0.1), y0, 0, Math.PI / 2));
@@ -439,6 +636,7 @@ function gable(k: Kit, base: THREE.Matrix4, w: number, d: number, y0: number, h:
 
 /** lucarna (janela no telhado) na água da frente (sz = 1) ou de trás (sz = -1) */
 function dormer(k: Kit, base: THREE.Matrix4, x: number, y0: number, d: number, h: number, sz: 1 | -1, mat: BMatKey) {
+  if (k.style !== 'kingdom') return;
   const z = sz * d * 0.2, y = y0 + h * 0.36;
   k.add('plaster', box(1.1, 1.1, 1.3, T.plaster), at(base, x, y + 0.5, z + sz * 0.25));
   k.add(mat, gableRoof(1.1, 1.3, 0.6, 0.16, T.roof), at(base, x, y + 1.05, z + sz * 0.25, Math.PI / 2));
@@ -457,10 +655,39 @@ function chimney(k: Kit, base: THREE.Matrix4, x: number, z: number, y0: number, 
   k.smoke.push(new THREE.Vector3(x, top + 0.5, z).applyMatrix4(base));
 }
 
+/** telhado de quatro águas (cumeeira ao longo do lado maior), sem índice */
+export function hipRoof(w: number, d: number, h: number, over: number, tile: number): THREE.BufferGeometry {
+  if (w < d) return hipRoof(d, w, h, over, tile).rotateY(Math.PI / 2);
+  const hw = w / 2 + over, hd = d / 2 + over, ey = -over * 0.55, rx = Math.max(0, hw - hd);
+  const pos: number[] = [], uv: number[] = [];
+  const sl = Math.hypot(hd, h - ey);
+  const V = (p: number[], u: number) => {
+    pos.push(...p);
+    uv.push(u / tile, (((p[1] - ey) / (h - ey)) * sl) / tile);
+  };
+  const tri = (a: number[], b: number[], c: number[], ua: number, ub: number, uc: number) => {
+    V(a, ua);
+    V(b, ub);
+    V(c, uc);
+  };
+  tri([-hw, ey, hd], [hw, ey, hd], [rx, h, 0], -hw, hw, rx);
+  tri([-hw, ey, hd], [rx, h, 0], [-rx, h, 0], -hw, rx, -rx);
+  tri([hw, ey, -hd], [-hw, ey, -hd], [-rx, h, 0], hw, -hw, -rx);
+  tri([hw, ey, -hd], [-rx, h, 0], [rx, h, 0], hw, -rx, rx);
+  tri([hw, ey, hd], [hw, ey, -hd], [rx, h, 0], hd, -hd, 0);
+  tri([-hw, ey, -hd], [-hw, ey, hd], [-rx, h, 0], -hd, hd, 0);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 const FLOWERS = [new THREE.Color('#b8362a'), new THREE.Color('#e0b23a'), new THREE.Color('#c45a8a'), new THREE.Color('#f0e6d0')];
 /** janela com moldura, venezianas pintadas e (opcional) floreira; normal da fachada = +z local após `ry` */
 function windowF(k: Kit, base: THREE.Matrix4, x: number, y: number, z: number, ry: number, o: { w?: number; h?: number; stone?: boolean; flowers?: boolean; lit?: boolean; arch?: boolean } = {}) {
   const w = o.w ?? 0.8, h = o.h ?? 1.0;
+  if (k.style === 'areia') o = { ...o, arch: true, stone: true, flowers: false };
   const B = at(base, x, y, z, ry);
   const a = (gg: THREE.BufferGeometry, m: BMatKey, lx: number, ly: number, lz: number, r = 0) => k.add(m, gg, M(lx, ly, lz, r).premultiply(B));
   a(box(w, h, 0.06, 1), o.lit ? 'glow' : 'dark', 0, 0, 0.0);
@@ -632,6 +859,11 @@ function grindstone(k: Kit, x: number, z: number) {
 const GOLD = new THREE.Color('#c9a24a');
 /** embasamento de cantaria em dois ressaltos: assenta o edifício num pódio de pedra */
 function plinth(k: Kit, base: THREE.Matrix4, w: number, d: number, h = 0.55) {
+  if (k.style === 'areia') {
+    k.raw('stone', box(w + 1.0, h * 0.45, d + 1.0, T.stone), at(base, 0, h * 0.225, 0));
+    k.raw('stone', box(w + 0.55, h, d + 0.55, T.stone), at(base, 0, h / 2, 0));
+    return;
+  }
   k.add('ashlar', box(w + 1.0, h * 0.45, d + 1.0, T.stone), at(base, 0, h * 0.225, 0));
   k.add('ashlar', box(w + 0.55, h, d + 0.55, T.stone), at(base, 0, h / 2, 0));
   k.add('stone', box(w + 0.62, 0.08, d + 0.62, T.stone), at(base, 0, h + 0.04, 0));
@@ -680,11 +912,12 @@ function crest(k: Kit, base: THREE.Matrix4, x: number, y: number, z: number, ry:
 function steps(k: Kit, base: THREE.Matrix4, x: number, z: number, w: number, h: number, ry = 0) {
   const n = Math.max(2, Math.round(h / 0.17)), rise = h / n, run = 0.3;
   const B = at(base, x, 0, z, ry);
-  for (let i = 0; i < n; i++) k.add('ashlar', box(w + 0.1 * (n - i), rise * (n - i), run, T.stone), M(0, (rise * (n - i)) / 2, run * (i + 0.5)).premultiply(B));
+  for (let i = 0; i < n; i++) (k.style === 'areia' ? k.raw('stone', box(w + 0.1 * (n - i), rise * (n - i), run, T.stone), M(0, (rise * (n - i)) / 2, run * (i + 0.5)).premultiply(B)) : k.add('ashlar', box(w + 0.1 * (n - i), rise * (n - i), run, T.stone), M(0, (rise * (n - i)) / 2, run * (i + 0.5)).premultiply(B)));
 }
 
 /** remates de ferro nas pontas da cumeeira (cumeeira ao longo de x) */
 function finials(k: Kit, base: THREE.Matrix4, xs: number[], y: number, z = 0) {
+  if (k.style !== 'kingdom') return;
   for (const x of xs) {
     k.add('iron', tube(0.03, 0.015, 0.9, 6, 1), at(base, x, y + 0.45, z));
     k.add('iron', new THREE.SphereGeometry(0.07, 8, 6), at(base, x, y + 0.35, z));
@@ -696,8 +929,9 @@ function finials(k: Kit, base: THREE.Matrix4, xs: number[], y: number, z = 0) {
 /** Monta o modelo de um edifício no referencial local (frente = +z, base em y = 0). */
 /** rampa do píer (coordenadas locais do Porto): topo da tábua de z0 (rente ao chão) a z1 (borda do tabuleiro) */
 export const RAMP = { z1: -2.0, run: 2.5, rise: 0.63, top: 0.66, x: 0.65, w: 1.7 };
-export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLen?: number } = {}): Kit {
+export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLen?: number; style?: BStyle } = {}): Kit {
   const k = new Kit();
+  k.style = opts.style ?? 'kingdom';
   const O = new THREE.Matrix4();
   switch (id) {
     case 'house': {
@@ -756,7 +990,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
         k.add('stone', box(0.6, 0.8, 0.45, T.stone), at(T0, Math.round(Math.cos(a) * 1.7 * 1.2) / 1.2 * 0.95, 10.9, Math.round(Math.sin(a) * 1.7 * 1.2) / 1.2 * 0.95));
       }
       k.add('ashlar', box(4.3, 0.25, 4.3, T.stone), at(T0, 0, 10.5, 0));
-      k.add('roof', coneRoof(2.6, 3.4, 4, T.roof, 0.12), at(T0, 0, 10.6, 0, Math.PI / 4));
+      k.cone('roof', 2.6, 3.4, 4, 0.12, at(T0, 0, 10.6, 0, Math.PI / 4));
       for (const y of [4, 7.2]) windowF(k, T0, 0, y, 1.92, 0, { stone: true, w: 0.4, h: 0.8 });
       banner(k, 6.4, cz - 2.2 + 0.1, 15.8, kingdom);
       // escudos de armas na fachada
@@ -841,7 +1075,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       k.add('timber', box(1.3, 1.6, 1.3, T.wood), at(B, 2.2, top + 0.4, 0));
       k.add('dark', box(1.0, 0.9, 1.34, 1), at(B, 2.2, top + 0.6, 0));
       k.add('iron', new THREE.LatheGeometry([new THREE.Vector2(0.02, 0.4), new THREE.Vector2(0.16, 0.32), new THREE.Vector2(0.22, 0.05), new THREE.Vector2(0.26, 0)], 10), at(B, 2.2, top + 0.35, 0));
-      k.add('tile', coneRoof(1.05, 1.6, 4, T.roof, 0.15), at(B, 2.2, top + 1.2, 0, Math.PI / 4));
+      k.cone('tile', 1.05, 1.6, 4, 0.15, at(B, 2.2, top + 1.2, 0, Math.PI / 4));
       // balança e mercadorias sob a arcada
       k.box('timber', 0.1, 1.8, 0.1, -1.5, 0.9, cz);
       k.box('timber', 1.4, 0.06, 0.06, -1.5, 1.75, cz);
@@ -958,7 +1192,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       // abside (meio cilindro + meia cúpula cônica)
       const AP = at(NV, L / 2, 0, 0);
       k.add('stone', new THREE.CylinderGeometry(3.3, 3.3, h - 1.0, 14, 3, true, 0, Math.PI), AP.clone().multiply(M(0, (h - 1.0) / 2, 0)));
-      k.add('roof', coneRoof(3.6, 3.4, 14, T.roof, 0.1).applyMatrix4(new THREE.Matrix4()), AP.clone().multiply(M(0, h - 1.05, 0)));
+      k.cone('roof', 3.6, 3.4, 14, 0.1, AP.clone().multiply(M(0, h - 1.05, 0)));
       for (const a of [0.5, 1.57, 2.64]) windowF(k, AP, Math.sin(a) * 3.32, 3.6, Math.cos(a) * 3.32, a, { stone: true, w: 0.5, h: 1.8, arch: true });
       // torre sineira na fachada
       const TW = M(0, 0, 7.2);
@@ -973,7 +1207,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       }
       k.add('iron', new THREE.LatheGeometry([new THREE.Vector2(0.02, 0.7), new THREE.Vector2(0.28, 0.6), new THREE.Vector2(0.42, 0.1), new THREE.Vector2(0.5, 0)], 12), at(TW, 0, th - 3.2, 0));
       k.add('ashlar', box(5.1, 0.35, 5.1, T.stone), at(TW, 0, th + 0.1, 0));
-      k.add('roof', coneRoof(2.9, 9.0, 8, T.roof, 0.08), at(TW, 0, th + 0.25, 0, Math.PI / 8));
+      k.cone('roof', 2.9, 9.0, 8, 0.08, at(TW, 0, th + 0.25, 0, Math.PI / 8));
       for (let i = 0; i < 4; i++) {
         const a = Math.PI / 4 + (i * Math.PI) / 2;
         k.add('roof', new THREE.ConeGeometry(0.4, 1.6, 6), at(TW, Math.cos(a) * 2.25, th + 1.0, Math.sin(a) * 2.25));
@@ -1297,7 +1531,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
         quoins(k, at(O, x, 0, 0.2), tw + 0.3, T2 + 0.8, 0.4, H + 1.6);
         k.add('ashlar', box(tw + 0.6, 0.28, T2 + 1.1, T.stone), at(O, x, H + 2.5, 0.2));
         for (const [mx, mz] of [[-0.55, 1.75], [0.55, 1.75], [-0.55, -1.35], [0.55, -1.35]]) k.add('stone', box(0.6, 0.9, 0.5, T.stone), at(O, x + mx, H + 3.1, mz));
-        k.add('roof', coneRoof(1.55, 2.6, 4, T.roof, 0.1), at(O, x, H + 3.1, 0.2, Math.PI / 4));
+        k.cone('roof', 1.55, 2.6, 4, 0.1, at(O, x, H + 3.1, 0.2, Math.PI / 4));
         k.add('dark', box(0.1, 0.7, 0.06, 1), at(O, x, 4.6, T2 / 2 + 0.62));
       }
       // aduelas em volta do arco (frente e trás)
@@ -1364,7 +1598,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
           const a = (i / 12) * Math.PI * 2;
           k.add('stone', box(0.75, 0.95, 0.45, T.stone), at(B, Math.cos(a) * (TR + 0.05), TH + 0.77, Math.sin(a) * (TR + 0.05), -a + Math.PI / 2));
         }
-        k.add('roof', coneRoof(TR - 0.1, 4.2, 14, T.roof, 0.1), at(B, 0, TH + 0.4, 0));
+        k.cone('roof', TR - 0.1, 4.2, 14, 0.1, at(B, 0, TH + 0.4, 0));
         finials(k, B, [0], TH + 4.5);
         for (const y of [3.2, 6.6]) {
           const a = Math.atan2(sz, sx);
@@ -1384,7 +1618,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
         const G = at(B, s * (pw / 2), PH - 1.2, pd / 2);
         k.add('stone', new THREE.ConeGeometry(0.85, 1.4, 10).rotateX(Math.PI), G);
         k.add('stone', tube(0.85, 0.85, 1.9, 10, T.stone, false), M(0, 1.65, 0).premultiply(G));
-        k.add('roof', coneRoof(1.0, 1.6, 10, T.roof, 0.08), M(0, 2.6, 0).premultiply(G));
+        k.cone('roof', 1.0, 1.6, 10, 0.08, M(0, 2.6, 0).premultiply(G));
         k.add('dark', box(0.1, 0.6, 0.05, 1), M(0, 1.7, 0.86).premultiply(G));
         k.blocks.push([s * gx, R + 0.6, pw / 2, pd / 2]);
       }
@@ -1422,7 +1656,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
         const tb = at(KB, x * KW / 2, KH - 1.5, z * KW / 2);
         k.add('stone', tube(1.05, 1.05, 3.2, 12, T.stone, false), M(0, 1.6, 0).premultiply(tb));
         k.add('stone', new THREE.ConeGeometry(1.05, 1.4, 12).rotateX(Math.PI), M(0, -0.7, 0).premultiply(tb));
-        k.add('roof', coneRoof(1.2, 2.2, 12, T.roof, 0.1), M(0, 3.2, 0).premultiply(tb));
+        k.cone('roof', 1.2, 2.2, 12, 0.1, M(0, 3.2, 0).premultiply(tb));
       }
       doorF(k, KB, 0, KW / 2 + 0.02, 0, { w: 1.6, h: 2.8, y: 0.8, stone: true, arch: true });
       steps(k, KB, 0, KW / 2 + 0.3, 2.2, 0.8);
@@ -1482,7 +1716,7 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       }
       // guarita de madeira coberta no alto
       for (const [x, z] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) k.box('timber', 0.22, 2.4, 0.22, x, H + 1.55, z);
-      k.add('roof', coneRoof(2.7, 2.6, 4, T.roof, 0.12), at(B, 0, H + 2.7, 0, Math.PI / 4));
+      k.cone('roof', 2.7, 2.6, 4, 0.12, at(B, 0, H + 2.7, 0, Math.PI / 4));
       finials(k, B, [0], H + 5.3);
       banner(k, 1.9, -1.9, H + 6.2, kingdom);
       doorF(k, B, 0, W / 2 + 0.02, 0, { w: 1.1, h: 2.2, y: 0, stone: true, arch: true });
@@ -1540,8 +1774,56 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       k.points.yard = new THREE.Vector3(-2.2, 0, 4.4);
       break;
     }
-    case 'hall':
+    case 'hall': {
+      // Salão dos reinos rivais (o do jogador é a classe `Castle`): paço de dois pavimentos com
+      // pavilhão de entrada, torres de canto e ala dos fundos, na planta do castelo (x ±13,6,
+      // z −14,5…7,1; pátio de recebimento a leste fica por conta do `Castle`). As peças seguem o
+      // estilo do reino (taipa e terraços ameados na Areia; cal e telha de quatro águas no Falcão).
+      const cz = -5.2, W = 17, D = 10.5, g0 = 4.6, u = 4.0, rh = 5.2;
+      const B = M(0, 0, cz);
+      plinth(k, M(0, 0, -4.2), 22, 17.5, 0.7);
+      const Y = (m: THREE.Matrix4) => m.premultiply(M(0, 0.7, 0));
+      const BB = Y(B.clone());
+      stoneStorey(k, BB, W, D, 0, g0);
+      cornice(k, BB, W, D, g0, 0.2);
+      timberStorey(k, BB, W, D, g0 + 0.36, u, 1);
+      cornice(k, BB, W, D, g0 + 0.36 + u, 0.26);
+      gable(k, BB, W + 0.3, D + 0.5, g0 + 0.72 + u, rh, 'roof', 'stone', 0.5);
+      for (let i = 0; i < 6; i++) {
+        const x = -W / 2 + 1.4 + i * ((W - 2.8) / 5);
+        if (Math.abs(x) > 2.6) windowF(k, BB, x, 2.4, D / 2 + 0.02, 0, { stone: true, arch: true, w: 0.8, h: 1.4 });
+        windowF(k, BB, x, g0 + 0.36 + 1.9, D / 2 + 0.02, 0, { stone: true, w: 0.85, h: 1.5, flowers: i % 2 === 0 });
+        windowF(k, BB, x, g0 + 0.36 + 1.9, -D / 2 - 0.02, Math.PI, { stone: true, w: 0.8, h: 1.4 });
+      }
+      // pavilhão de entrada saliente
+      const PV = Y(M(0, 0, cz + D / 2 + 1.4));
+      const pw = 6.2, pd = 3.2;
+      stoneStorey(k, PV, pw, pd, 0, g0 + 0.36);
+      timberStorey(k, PV, pw, pd, g0 + 0.36, u + 0.8, 0);
+      gable(k, PV, pw + 0.2, pd + 0.4, g0 + 1.16 + u, rh * 0.75, 'roof', 'stone', 0.4);
+      doorF(k, PV, 0, pd / 2 + 0.02, 0, { w: 2.2, h: 3.2, stone: true, arch: true, canopy: null });
+      crest(k, PV, 0, g0 + 0.36 + 2.2, pd / 2 + 0.12, 0, kingdom, 1.0);
+      for (const x of [-1.9, 1.9]) windowF(k, PV, x, g0 + 0.36 + 2.2, pd / 2 + 0.02, 0, { stone: true, arch: true, w: 0.7, h: 1.4 });
+      steps(k, M(0, 0, cz + D / 2 + 1.4 + pd / 2 + 0.25), 0, 0, 3.0, 0.7);
+      // torres de canto
+      for (const sx of [1, -1]) {
+        const TW = Y(M(sx * 10.4, 0, -2.2));
+        stoneStorey(k, TW, 4.6, 4.6, 0, 12.5);
+        cornice(k, TW, 4.6, 4.6, 12.5, 0.3);
+        k.cone('roof', 3.7, 5.2, 4, 0.12, at(TW, 0, 12.95, 0, Math.PI / 4));
+        for (const y of [3.0, 6.6, 10.0]) windowF(k, TW, 0, y, 2.32, 0, { stone: true, arch: true, w: 0.55, h: 1.1 });
+        banner(k, sx * 7.2, 3.9, 6.5, kingdom);
+      }
+      // ala dos fundos, mais baixa
+      const AL = Y(M(0, 0, -12.4));
+      stoneStorey(k, AL, 12, 3.8, 0, 4.2);
+      gable(k, AL, 12.3, 4.3, 4.2, 3.4, 'roof', 'stone', 0.4);
+      for (const x of [-4, 0, 4]) windowF(k, AL, x, 2.4, -1.92, Math.PI, { stone: true, w: 0.7, h: 1.1 });
+      chimney(k, BB, -5.5, -2.5, g0 + u, g0 + u + rh + 1.6);
+      k.blocks.push([0, -4.2, 11.6, 9.4], [10.4, -2.2, 2.6, 2.6], [-10.4, -2.2, 2.6, 2.6]);
+      k.points.door = new THREE.Vector3(0, 0, 4.6);
       break;
+    }
   }
   return k;
 }

@@ -180,7 +180,7 @@ export class KingdomController {
     g.scene.add(this.selRing);
     this.army = new ArmySelect(this, g);
     FarmerBehavior.yieldMul = (f) => f.fertility * this.kingdom.farmMul * 1.15;
-    BuilderRole.speedMul = () => this.kingdom.workMul;
+    BuilderRole.speedMul = (w) => (!w || w.faction === 'kingdom' ? this.kingdom.workMul : (this.g.rivals?.get(w.faction)?.workMul ?? 1));
     StevedoreRole.carryMul = () => this.kingdom.carryMul;
   }
 

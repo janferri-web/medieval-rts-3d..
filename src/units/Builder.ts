@@ -25,7 +25,7 @@ export class BuilderRole {
   private hammering = false;
   private disposed = false;
   /** multiplicador de velocidade (melhorias do Ferreiro) */
-  static speedMul = () => 1;
+  static speedMul: (w?: Worker) => number = () => 1;
 
   constructor(
     private w: Worker,
@@ -167,7 +167,7 @@ export class BuilderRole {
     }
     if (this.phase === 'build' && this.hammering && this.w.action?.startsWith('hammer')) {
       const b = this.b;
-      b.setProgress(b.progress + (dt / b.spec.time) * BuilderRole.speedMul() * BALANCE.build.speed);
+      b.setProgress(b.progress + (dt / b.spec.time) * BuilderRole.speedMul(this.w) * BALANCE.build.speed);
       // a fundação termina: muda de golpes rentes ao chão para golpes em pé
       if (b.progress >= 0.15 && this.w.action === 'hammerLow') this.w.playAction('hammer', undefined, 0.3);
       this.spotT -= dt;

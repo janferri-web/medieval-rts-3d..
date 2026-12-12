@@ -7,6 +7,7 @@ import type { ResourceType } from '../game/Economy';
 import type { DropPoint, Store } from './Store';
 import type { Target } from '../combat/Targets';
 import { lumpGeometry } from '../units/Equipment';
+import { buildingKit, type BStyle, type BMatKey } from './BuildingModels';
 
 export interface CastleTextures {
   stone: [THREE.Texture, THREE.Texture];
@@ -170,6 +171,8 @@ export class Castle implements Target, Store {
     readonly position: THREE.Vector3,
     readonly kingdom: THREE.Color,
     readonly yaw = 0,
+    /** estilo do reino dono (rivais): troca o castelo pelo paço no estilo da aldeia; pátio igual */
+    readonly style: BStyle = 'kingdom',
   ) {
     this.group.position.copy(position);
     this.group.rotation.y = yaw;
@@ -406,13 +409,30 @@ ${RUIN_GLSL}
       mesh.receiveShadow = true;
       this.group.add(mesh);
     };
-    add(S, stoneM);
-    add(R, roofM);
-    add(W, woodM);
-    add(P, plasterM);
-    add(TB, timberM);
-    add(D, darkM, false);
-    add(I, ironM);
+    if (style === 'kingdom') {
+      add(S, stoneM);
+      add(R, roofM);
+      add(W, woodM);
+      add(P, plasterM);
+      add(TB, timberM);
+      add(D, darkM, false);
+      add(I, ironM);
+    } else {
+      // reinos rivais: paço no estilo da aldeia (mesma planta, mesmo pátio de recebimento); as
+      // bandeiras do castelo saem com ele. Materiais com tom por vértice, com corte de obra/ruína.
+      for (const c of [...this.group.children]) this.group.remove(c);
+      const vc = { vertexColors: true };
+      const mats = {
+        stone: std('stone', tex.stone, vc),
+        plaster: std('plaster', tex.plaster, { ...vc, roughness: 0.95 }),
+        wood: std('wood', tex.wood, { ...vc, roughness: 0.85 }),
+        roof: std('roof', tex.roof, { ...vc, roughness: 0.78 }),
+        cloth: this.ruinPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 'cloth'),
+        glow: this.ruinPatch(new THREE.MeshStandardMaterial({ color: 0x220a02, emissive: 0xff7a22, emissiveIntensity: 2.2, roughness: 1 }), 'glow'),
+      } as unknown as Record<BMatKey, THREE.MeshStandardMaterial>;
+      const grp = buildingKit('hall', kingdom, { style }).build(mats, true);
+      for (const c of [...grp.children]) this.group.add(c);
+    }
 
     // ---------------- área de recebimento (leste)
     this.buildYard(woodM, tex);

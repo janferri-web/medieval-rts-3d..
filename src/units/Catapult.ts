@@ -379,7 +379,17 @@ export class Catapult implements Target {
     this.root.updateWorldMatrix(true, true);
     return out.set(0, 0.16, 2.95).applyMatrix4(this.arm.matrixWorld);
   }
+  /** tripulantes vivos */
+  get crewN() {
+    return this.crew.reduce((n, w) => n + (w.dead ? 0 : 1), 0);
+  }
+  /** faltam tripulantes (e a máquina está em terra para recebê-los) */
+  get needsCrew() {
+    return !this.dead && !this.busy && this.crewN < CATAPULT.crew;
+  }
   private crewFollow(dt: number) {
+    // morto sai da lista: os postos voltam a ser ocupados pelos que restam (e pelos que chegam)
+    if (this.crew.some((w) => w.dead)) this.crew = this.crew.filter((w) => !w.dead);
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     this.crew.forEach((w, i) => {
       if (w.dead || w.carrier || w.transfer || this.mode === 'aboard') return;
@@ -451,6 +461,16 @@ export class CatapultSystem {
     }
     this.list.push(c);
     return c;
+  }
+  /** trabalhador livre vira tripulante de uma catapulta que perdeu gente (vai correndo ao posto) */
+  addCrew(c: Catapult, w: Worker) {
+    if (c.dead || c.crewN >= CATAPULT.crew) return false;
+    w.reserved = true;
+    (w as unknown as { noFlee?: boolean }).noFlee = true;
+    w.setRole({ label: 'Tripulação da catapulta', update: () => {}, onEvent: () => {}, dispose: () => {} });
+    c.crew = c.crew.filter((o) => !o.dead);
+    c.crew.push(w);
+    return true;
   }
   releaseCrew(w: Worker) {
     (w as unknown as { noFlee?: boolean }).noFlee = false;

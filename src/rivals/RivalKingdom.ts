@@ -23,6 +23,9 @@ import { ShipAI } from '../naval/NavalAI';
 import { FALCON_LOOK, SHIP_SPECS } from '../naval/ShipTypes';
 import type { MountedKind } from '../units/Cavalry';
 import type { Catapult } from '../units/Catapult';
+import { RESEARCH, UPGRADES } from '../game/Kingdom';
+import { SmithRole } from '../game/KingdomController';
+import { SATISFACTION_BONUS } from '../buildings/BuildingTypes';
 
 const _v = new THREE.Vector3();
 const NAMES = ['Abel', 'Bento', 'Caio', 'Dario', 'Elias', 'Fábio', 'Gil', 'Heitor', 'Ivo', 'Joel', 'Lauro', 'Mauro', 'Nuno', 'Otávio', 'Paulo', 'Rui', 'Saulo', 'Teo', 'Urbano', 'Vasco', 'Zeca', 'Ana', 'Bia', 'Clara', 'Dora', 'Eva', 'Inês', 'Lia', 'Mara', 'Rosa'];
@@ -84,6 +87,10 @@ export class RivalKingdom {
   private hasWood = false;
   /** soldados em treinamento (o trabalhador já entrou no edifício) */
   training = 0;
+  /** pesquisas da Universidade e melhorias do Ferreiro concluídas (mesmos ids do jogador) */
+  readonly done = new Set<string>();
+  /** estudo em andamento em cada edifício */
+  studies: { research?: { id: string; t: number }; upgrade?: { id: string; t: number } } = {};
   private center: THREE.Vector3;
   private failedSites = 0;
 
@@ -271,7 +278,8 @@ export class RivalKingdom {
       }
     }
     // tributo das terras e comércio (moedas), pelo ritmo da dificuldade
-    this.economy.coins += ((RIVALS.coinsPerMin * this.diff.tribute * this.def.trade) / 60) * dt * (this.hall?.done ? 1 : 0.6);
+    this.economy.coins += ((RIVALS.coinsPerMin * this.diff.tribute * this.def.trade * this.taxMul) / 60) * dt * (this.hall?.done ? 1 : 0.6);
+    this.studyStep(dt);
     this.immT += dt;
     this.tradeT += dt;
     this.recT += dt * this.diff.recruit;
@@ -329,7 +337,7 @@ export class RivalKingdom {
   private economyStep() {
     const e = this.economy;
     // imigração: moradia sobrando e comida
-    if (this.immT > RIVALS.immigrate / this.diff.gather && this.population() < this.capacity() && this.workers.length < RIVALS.maxWorkers && this.store.current) {
+    if (this.immT > (RIVALS.immigrate / this.diff.gather) * (62 / this.satisfaction()) && this.population() < this.capacity() && this.workers.length < RIVALS.maxWorkers && this.store.current) {
       this.immT = 0;
       this.spawnWorker();
     }
@@ -340,7 +348,7 @@ export class RivalKingdom {
         const want = r === 'wood' ? 260 : r === 'clay' ? 220 : 80;
         if (e.stock[r] >= want) continue;
         const lot = RIVALS.trade.lot * this.diff.gather;
-        const price = Math.ceil(lot * RIVALS.trade.price[r]);
+        const price = Math.ceil(lot * RIVALS.trade.price[r] * (this.market ? 1 : RIVALS.noMarket.buy));
         if (e.coins < price + 60) continue;
         e.coins -= price;
         e.deposit(r, lot);
@@ -353,7 +361,7 @@ export class RivalKingdom {
         if (n <= 0) continue;
         e.stock[r] -= n;
         this.store.removeStock(r, n);
-        e.coins += n * RIVALS.sell[r];
+        e.coins += n * RIVALS.sell[r] * (this.market ? 1 : RIVALS.noMarket.sell);
         e.changed();
       }
       // a comida da população: a lavoura do reino rival é abstrata (celeiro da capital / mantimentos do porto)
@@ -405,6 +413,7 @@ export class RivalKingdom {
   private onBuilt(b: Building) {
     this.stats.built++;
     this.dropObra(b);
+    if (b.spec.id === 'blacksmith') this.staffSmith(b);
     if (b.spec.id === 'hall') {
       this.hall = b;
       this.store.current = b.castle!;
@@ -428,7 +437,7 @@ export class RivalKingdom {
     const plan = this.def.plan;
     let id: BuildingId | null = null;
     // edifícios-chave perdidos (já construídos antes no plano) voltam primeiro
-    const lost = (['barracks', 'stable', 'workshop'] as BuildingId[]).find((x) => plan.slice(0, this.planIdx).includes(x) && !this.sys.get(x));
+    const lost = (['barracks', 'stable', 'workshop', 'market', 'blacksmith'] as BuildingId[]).find((x) => plan.slice(0, this.planIdx).includes(x) && !this.sys.get(x));
     if (this.hall && !this.hall.alive) id = 'hall';
     else if (lost) id = lost;
     else if (this.planIdx < plan.length) id = plan[this.planIdx];
@@ -495,6 +504,69 @@ export class RivalKingdom {
     this.stats.lost++;
     this.dropObra(b);
     this.mgr.onBuildingLost(this.faction, b);
+  }
+
+  // ------------------------------------------------------------------ edifícios do reino (mesmas capacidades do jogador)
+  /** Mercado de pé: comércio a preço cheio */
+  get market() {
+    return !!this.sys.doneOf('market');
+  }
+  /** satisfação do povo: Igreja e Taverna prontas e a pesquisa de Administração somam como no reino do jogador */
+  satisfaction() {
+    let s = RIVALS.satisfaction;
+    for (const [id, v] of Object.entries(SATISFACTION_BONUS)) if (this.sys.doneOf(id as BuildingId)) s += v!;
+    if (this.done.has('administration')) s += 10;
+    return Math.min(100, s);
+  }
+  /** arrecadação: Economia (+15 %) e o humor do povo */
+  get taxMul() {
+    return (this.done.has('economics') ? 1.15 : 1) * (1 + (this.satisfaction() - 60) / 200);
+  }
+  /** melhorias do Ferreiro (mesmos multiplicadores do jogador) */
+  get workMul() {
+    return this.done.has('tools') ? 1.2 : 1;
+  }
+  atkMul(s: Soldier) {
+    return s.kind === 'archer' ? (this.done.has('arrows') ? 1.15 : 1) : s.kind === 'swordsman' ? (this.done.has('swords') ? 1.15 : 1) : 1;
+  }
+  defMul() {
+    return this.done.has('armor') ? 1.15 : 1;
+  }
+  /** um morador passa a trabalhar na forja (como no reino do jogador) */
+  private staffSmith(b: Building) {
+    if (this.workers.some((w) => w.staff && !w.dead)) return;
+    const w = this.workers.find((x) => x.available && !x.dead) ?? this.workers.find((x) => !x.dead && !x.reserved && !x.job);
+    if (!w) {
+      this.after(20, () => b.alive && b.done && this.staffSmith(b));
+      return;
+    }
+    w.setRole(new SmithRole(w, b, this.g.fx) as never);
+    w.staff = true;
+  }
+  /** Universidade e Ferreiro: um estudo por edifício, com os custos e tempos do jogador */
+  private studyStep(dt: number) {
+    for (const kind of ['research', 'upgrade'] as const) {
+      const st = this.studies[kind];
+      const where = kind === 'research' ? 'university' : 'blacksmith';
+      if (st) {
+        if (!this.sys.doneOf(where)) continue; // edifício caído: o estudo para
+        const spec = kind === 'research' ? RESEARCH[st.id as keyof typeof RESEARCH] : UPGRADES[st.id as keyof typeof UPGRADES];
+        if ((st.t += dt) >= spec.time) {
+          this.done.add(st.id);
+          this.studies[kind] = undefined;
+          this.mgr.note('estudo', `${this.def.short}: ${spec.name}`);
+        }
+        continue;
+      }
+      if (!this.sys.doneOf(where) || this.underAttack) continue;
+      const next = (kind === 'research' ? RIVALS.research : RIVALS.upgrades).find((id) => !this.done.has(id));
+      if (!next) continue;
+      const spec = kind === 'research' ? RESEARCH[next as keyof typeof RESEARCH] : UPGRADES[next as keyof typeof UPGRADES];
+      // só com folga: o estudo não pode tirar as moedas do exército nem das catapultas
+      if ((this.economy.coins - (spec.cost.coins ?? 0)) < this.savingFor() + 60) continue;
+      if (!this.economy.spend(spec.cost)) continue;
+      this.studies[kind] = { id: next, t: 0 };
+    }
   }
 
   // ------------------------------------------------------------------ recrutamento
@@ -594,6 +666,21 @@ export class RivalKingdom {
   /** trabalhadores a caminho do quartel/estábulo para virar soldados */
   private enlisting = new Set<Worker>();
   private siegeStep() {
+    // catapulta sem gente não anda nem atira: um trabalhador livre vai repor a tripulação
+    for (const c of this.siege) {
+      if (!c.needsCrew || this.workers.length <= RIVALS.minWorkers) continue;
+      let w: Worker | null = null, bd = Infinity;
+      for (const o of this.workers) {
+        if (!o.available || o.dead) continue;
+        const d = o.pos.distanceTo(c.pos);
+        if (d < bd) (bd = d), (w = o);
+      }
+      if (!w) break;
+      this.workers.splice(this.workers.indexOf(w), 1);
+      this.g.catapults.addCrew(c, w);
+      this.mgr.note('cerco', `${this.def.short}: tripulante novo para ${c.name} (${c.crewN})`);
+      break;
+    }
     const ws = this.sys.doneOf('workshop');
     if (!ws || this.siege.length >= 2 || this.economy.coins < 200 || this.economy.stock.wood < 120) return;
     if (this.soldiers().length < 6) return;
@@ -820,6 +907,8 @@ export class RivalKingdom {
       workers: this.workers.filter((w) => !w.dead).length,
       army: this.soldiers().map((s) => ({ k: ((s as unknown as { mkind?: string }).mkind ?? s.kind) as RecruitKind, x: +s.pos.x.toFixed(1), z: +s.pos.z.toFixed(1), hp: Math.round(s.hp) })),
       siege: this.siege.filter((c) => c.alive).map((c) => ({ x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), hp: Math.round(c.hp) })),
+      done: [...this.done],
+      studies: this.studies,
     };
   }
   /** recria o reino salvo (edifícios, estoque, trabalhadores, exército) sobre o mundo recém-gerado */
@@ -871,10 +960,14 @@ export class RivalKingdom {
       this.store.current = hall.castle!;
     }
     this.loading = false;
+    for (const id of d.done ?? []) this.done.add(id);
+    if (d.studies) this.studies = d.studies;
     this.economy.load(d.eco);
     for (const w of [...this.workers]) g.units.remove(w);
     this.workers.length = 0;
     for (let i = 0; i < d.workers; i++) this.spawnWorker();
+    const smith = this.sys.doneOf('blacksmith');
+    if (smith) this.staffSmith(smith);
     for (const a of d.army) {
       const s = this.spawnUnit(a.k, new THREE.Vector3(a.x, 0, a.z));
       if (s) {

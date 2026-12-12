@@ -103,9 +103,19 @@ export class SiegeControl {
       const ship = this.nearShip(c);
       row.appendChild(actBtn(icon('embark'), 'Embarcar', ship ? ship.name : 'nenhum barco perto', () => this.embark(c, ship!), c.busy || !ship || !crew));
       if (c.target || c.speed > 0.05) row.appendChild(actBtn(icon('anchor'), 'Parar', '', () => c.stop()));
+      if (crew < CATAPULT.crew) row.appendChild(actBtn(icon('worker'), 'Tripulação', `+1 · ${this.k.available().length} livres`, () => this.recrew(c), !this.k.available().length));
     }
     body.appendChild(row);
     body.appendChild(el('div', 'mpnote', `${icon('catapult')}Alcance ${CATAPULT.range} m · mínimo ${CATAPULT.minRange} m. Sem ordem, atira sozinha no edifício inimigo mais próximo ao alcance.`));
+  }
+  /** repõe um tripulante: o trabalhador livre mais próximo corre até a catapulta */
+  private recrew(c: Catapult) {
+    const w = this.k.takeAvailable(c.pos);
+    if (!w) return this.k.toasts.say('Nenhum trabalhador disponível', 'worker');
+    if (!this.g.catapults.addCrew(c, w)) return;
+    this.k.toasts.say(`${c.name}: tripulante a caminho (${c.crewN}/${CATAPULT.crew})`, 'worker');
+    this.k.refreshTop();
+    this.open(c);
   }
   private ask(kind: 'move' | 'attack', c: Catapult) {
     this.pending = { kind, c };

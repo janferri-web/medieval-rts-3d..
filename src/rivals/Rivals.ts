@@ -10,6 +10,11 @@ import type { FactionId } from '../combat/Targets';
 import type { Unit } from '../units/Unit';
 import type { Catapult } from '../units/Catapult';
 import { CATAPULT } from '../units/Catapult';
+import { Soldier } from '../units/Soldier';
+import { RESEARCH, UPGRADES } from '../game/Kingdom';
+
+/** multiplicadores do reino do jogador (antes de os rivais entrarem na conta) */
+let BASE_MUL: { atk: (s: Soldier) => number; def: (s: Soldier) => number } | null = null;
 import type { CharacterVariant } from '../units/CharacterAssets';
 import { el, icon } from '../ui/KingdomUI';
 
@@ -51,6 +56,10 @@ export class Rivals {
     this.rings.frustumCulled = false;
     this.rings.renderOrder = 3;
     g.scene.add(this.rings);
+    // melhorias do Ferreiro de cada reino rival (as do jogador continuam com o reino do jogador)
+    const base = (BASE_MUL ??= { atk: Soldier.atkMul, def: Soldier.defMul });
+    Soldier.atkMul = (s) => this.get(s.faction)?.atkMul(s) ?? base.atk(s);
+    Soldier.defMul = (s) => this.get(s.faction)?.defMul() ?? base.def(s);
   }
 
   get active() {
@@ -430,7 +439,8 @@ export class Rivals {
         const row = el('div', 'rrrow');
         const peace = Diplomacy.peace[Diplomacy.pairKey('kingdom', k.faction)] ?? 0;
         const state = k.eliminated ? 'Derrotado' : Diplomacy.hostile('kingdom', k.faction) ? (k.wave?.target === 'kingdom' ? 'Marchando contra nós' : k.wave ? `Atacando ${this.get(k.wave.target)?.def.short ?? ''}` : 'Em guerra') : `Trégua: ${fmtTime(Math.max(0, peace - this.time))}`;
-        row.innerHTML = `<b style="color:${k.def.ring}">${k.def.name}</b><span>${state}</span><span>${icon('people')}${k.population()} ${icon('sword')}${k.soldiers().length} ${icon('house')}${k.sys.buildings.filter((x) => x.alive).length} ${icon('catapult')}${k.siege.length}</span>`;
+        const studied = [...k.done].map((id) => (RESEARCH as Record<string, { name: string }>)[id]?.name ?? (UPGRADES as Record<string, { name: string }>)[id]?.name ?? id);
+        row.innerHTML = `<b style="color:${k.def.ring}">${k.def.name}</b><span>${state}</span><span>${icon('people')}${k.population()} ${icon('sword')}${k.soldiers().length} ${icon('house')}${k.sys.buildings.filter((x) => x.alive).length} ${icon('catapult')}${k.siege.length} ${icon('crown')}${Math.round(k.satisfaction())}%</span>${studied.length ? `<small>${studied.join(' · ')}</small>` : ''}`;
         b.appendChild(row);
       }
       const t = el('div', 'mpacts');
