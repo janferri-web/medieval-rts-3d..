@@ -111,6 +111,14 @@ export class ArmySelect {
       this.setActive(!this.active);
     };
     this.col.appendChild(this.selBtn);
+    // todo o exército em terra de uma vez (depois filtra por classe na barra ou salva em esquadrão)
+    const allBtn = el('button', 'abtn aarmy', icon('formation')) as HTMLButtonElement;
+    allBtn.title = 'Todo o exército';
+    allBtn.onclick = (e) => {
+      e.stopPropagation();
+      this.selectArmy();
+    };
+    this.col.appendChild(allBtn);
     for (let i = 0; i < SQUADS; i++) {
       const b = el('button', 'abtn asq') as HTMLButtonElement;
       this.bindSquad(b, i);
@@ -332,6 +340,16 @@ export class ArmySelect {
   }
   private alive(i: number) {
     return (this.squads[i] = this.squads[i].filter((u) => !u.dead));
+  }
+  /** todas as tropas do reino em terra (fora navios, heróis e figurantes de missão) */
+  selectArmy() {
+    const list = this.g.units.units.filter(
+      (u) => !u.dead && u.faction === 'kingdom' && u.kind !== 'worker' && !u.carrier && !u.transfer && !(u as unknown as { isChampion?: boolean }).isChampion && !(u as unknown as { quest?: boolean }).quest,
+    ) as Soldier[];
+    if (!list.length) return this.g.kc.toasts.say('Nenhuma tropa em terra', 'soldier');
+    this.only = null;
+    this.select(list);
+    this.setActive(false);
   }
   selectSquad(i: number) {
     this.pop.hidden = true;

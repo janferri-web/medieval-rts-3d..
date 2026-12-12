@@ -36,6 +36,7 @@ import { RNG } from '../utils/random';
  * o estado dos navios.
  */
 
+const _t = new THREE.Vector3();
 const SHIP_AGGRO = 150;
 const SHIP_LEASH = 250;
 /** navios do reino parados atacam sozinhos até esta distância */
@@ -54,6 +55,19 @@ interface Mind {
   wp: number;
   dir: 1 | -1;
   leash: number;
+  co: Company;
+  /** posição na companhia (0 = quem conduz a patrulha) */
+  rank: number;
+}
+
+/** companhia: soldados que lutam juntos (um vê o inimigo, todos vão) e voltam juntos ao posto */
+interface Company {
+  members: Mind[];
+  target: import('../combat/Targets').Target | null;
+  home: THREE.Vector3;
+  face: number;
+  leash: number;
+  name: string;
 }
 
 type SpotKind = 'home' | 'market' | 'plaza' | 'quay' | 'work';
@@ -242,6 +256,8 @@ class Carpenter extends Routine {
 // ------------------------------------------------------------------ população
 export class RealmPeople {
   readonly soldiers: Mind[] = [];
+  private readonly companies: Company[] = [];
+  private coT = 0;
   readonly workers: Worker[] = [];
   /** todos os do falcão em terra, na ordem de criação (o salvamento grava os índices dos mortos) */
   private roster: Unit[] = [];
@@ -298,9 +314,9 @@ export class RealmPeople {
   }
 
   // ---------------------------------------------------------------- guerreiros
-  private soldier(kind: SoldierKind, x: number, z: number, duty: Duty, face = 0, leash = 30): Mind | null {
+  private soldier(kind: SoldierKind, x: number, z: number, duty: Duty, face = 0, leash = 30, co?: Company): Mind | null {
     const g = this.g;
-    const p = this.free(x, z);
+    const p = this.free(x, z, 4);
     if (!p) return null;
     const v: CharacterVariant = kind === 'archer' ? 'cc_marinheira' : 'cc_infantaria';
     const nm = kind === 'archer' ? 'Besteira do falcão' : kind === 'spearman' ? 'Lanceiro do falcão' : 'Guarda do falcão';
@@ -314,10 +330,17 @@ export class RealmPeople {
     f.noRaze = true;
     f.settled = true;
     f.quest = true;
-    const m: Mind = { s, duty, post: p, face, t: this.rng.range(0.5, 6), wp: 0, dir: 1, leash };
+    const m: Mind = { s, duty, post: p, face, t: this.rng.range(0.5, 6), wp: 0, dir: 1, leash, co: co ?? this.company(p, face, leash), rank: 0 };
+    m.rank = m.co.members.length;
+    m.co.members.push(m);
     this.soldiers.push(m);
     this.roster.push(s);
     return m;
+  }
+  private company(home: THREE.Vector3, face: number, leash: number, name = ''): Company {
+    const c: Company = { members: [], target: null, home: home.clone(), face, leash, name };
+    this.companies.push(c);
+    return c;
   }
   /** rota de patrulha: pontos livres e ligados a pé (trechos sem caminho são cortados) */
   private route(pts: readonly (readonly [number, number])[]) {
@@ -330,20 +353,43 @@ export class RealmPeople {
     }
     return out;
   }
-  private patrol(kinds: SoldierKind[], pts: readonly (readonly [number, number])[], leash = 45) {
+  /** patrulha em coluna: o primeiro conduz, os outros seguem atrás dele em fila */
+  private patrol(kinds: SoldierKind[], pts: readonly (readonly [number, number])[], leash = 45, name = 'Patrulha') {
     const r = this.route(pts);
     if (r.length < 2) return;
+    const co = this.company(r[0], 0, leash, name);
+    const d = r[1].clone().sub(r[0]).setY(0).normalize();
     kinds.forEach((k, i) => {
-      const m = this.soldier(k, r[0].x + (i % 2) * 1.4, r[0].z + Math.floor(i / 2) * 1.4, 'patrol', 0, leash);
+      const m = this.soldier(k, r[0].x - d.x * i * 1.8, r[0].z - d.z * i * 1.8, 'patrol', Math.atan2(d.x, d.z), leash, co);
       if (!m) return;
       m.route = r;
-      m.t = 2 + i * 0.7;
+      m.t = 3;
     });
   }
+  /**
+   * Companhia em formação: fileiras (da frente para trás) de frente para `face`, espaçadas de `gap`;
+   * lanceiros/espadachins na frente, besteiras atrás.
+   */
+  private block(rows: [SoldierKind, number][], x: number, z: number, face: number, name: string, leash = 32, gap = 1.7) {
+    const fx = Math.sin(face), fz = Math.cos(face), rx = Math.cos(face), rz = -Math.sin(face);
+    const c = this.free(x, z, 8);
+    if (!c) return null;
+    const co = this.company(c, face, leash, name);
+    rows.forEach(([kind, n], ri) => {
+      for (let i = 0; i < n; i++) {
+        const k = i - (n - 1) / 2;
+        const back = ri * 2.0;
+        this.soldier(kind, c.x + rx * k * gap - fx * back, c.z + rz * k * gap - fz * back, 'post', face, leash, co);
+      }
+    });
+    return co;
+  }
   /** par de sentinelas (lado a lado, de frente para `face`) */
-  private pair(kind: SoldierKind, x: number, z: number, face: number, gap = 3) {
+  private pair(kind: SoldierKind, x: number, z: number, face: number, gap = 3, name = 'Sentinelas') {
     const c = Math.cos(face), s = Math.sin(face);
-    for (const side of [-1, 1]) this.soldier(kind, x + c * side * gap * 0.5, z - s * side * gap * 0.5, 'post', face);
+    const p = this.free(x, z) ?? new THREE.Vector3(x, 0, z);
+    const co = this.company(p, face, 28, name);
+    for (const side of [-1, 1]) this.soldier(kind, x + c * side * gap * 0.5, z - s * side * gap * 0.5, 'post', face, 28, co);
   }
   private boxesOf(kind: RealmBox['kind']) {
     return this.boxes.filter((b) => b.kind === kind);
@@ -375,96 +421,71 @@ export class RealmPeople {
   private garrison() {
     const R = REALM, G = R.citadel.gate, C = R.citadel, Q = R.quay;
     const gate = this.free(G.x, G.z - 2, 10) ?? new THREE.Vector3(G.x, 0, G.z);
-    // --- cidadela: portão, esplanada, torres do portão
-    // de frente para a ponte (o sul, +Z, é o rumo 0)
-    this.pair('spearman', G.x, G.z - 3, 0, 4.4);
-    this.pair('swordsman', G.x, G.z + 4, 0, 8);
-    for (const dx of [-8, 8]) this.soldier('archer', G.x + dx, G.z - 1, 'post', 0, 25);
-    for (const dx of [-12, 12]) this.soldier('archer', G.x + dx, G.z + 3, 'post', 0, 25);
-    // topo da cidadela (se houver subida a pé): guarda de honra, menagem, pátio de treino, ronda
+    // --- cidadela: companhia do portão em três fileiras (lanças, espadas, bestas), de frente para a ponte
+    this.block([['spearman', 4], ['swordsman', 4], ['archer', 4]], G.x, G.z + 2, 0, 'Guarda do Portão', 30);
+    for (const dx of [-10, 10]) this.soldier('archer', G.x + dx, G.z - 2, 'post', 0, 25);
+    // topo da cidadela (se houver subida a pé): guarda de honra, pátio de treino, ronda
     const top = this.free(C.x - 6, C.z + 18, 10);
     this.topOk = !!top && this.reach(gate, top);
     if (this.topOk && top) {
-      this.pair('spearman', C.x - 6, C.z + 14, 0, 5);
-      this.pair('swordsman', C.x + 18, C.z + 22, 0, 3);
-      for (let i = 0; i < 6; i++) {
-        const x = C.x - 22 + (i >> 1) * 4.5, z = C.z + 24 + (i & 1 ? 1.3 : -1.3);
-        this.soldier('swordsman', x, z, 'train', i & 1 ? Math.PI : 0, 20);
-      }
-      this.patrol(['spearman', 'archer', 'spearman'], [
-        [C.x - 24, C.z + 26],
-        [C.x - 30, C.z - 4],
-        [C.x - 6, C.z - 30],
-        [C.x + 26, C.z - 10],
-        [C.x + 28, C.z + 22],
-      ], 35);
+      this.block([['spearman', 4], ['swordsman', 4]], C.x - 6, C.z + 16, 0, 'Guarda do Palácio', 25);
+      const tr = this.company(new THREE.Vector3(C.x - 16, 0, C.z + 24), 0, 20, 'Treino');
+      for (let i = 0; i < 6; i++) this.soldier('swordsman', C.x - 22 + (i >> 1) * 4.5, C.z + 24 + (i & 1 ? 1.3 : -1.3), 'train', i & 1 ? Math.PI : 0, 20, tr);
+      this.patrol(['spearman', 'spearman', 'archer'], [[C.x - 24, C.z + 26], [C.x - 30, C.z - 4], [C.x - 6, C.z - 30], [C.x + 26, C.z - 10], [C.x + 28, C.z + 22]], 35, 'Ronda da Cidadela');
     } else {
-      // sem subida: treino na esplanada do portão
-      for (let i = 0; i < 4; i++) this.soldier('swordsman', G.x - 6 + (i >> 1) * 4.5, G.z + 8 + (i & 1 ? 1.3 : -1.3), 'train', i & 1 ? Math.PI : 0, 20);
+      // sem subida: treino em pares na esplanada do portão
+      const tr = this.company(new THREE.Vector3(G.x, 0, G.z + 10), 0, 20, 'Treino');
+      for (let i = 0; i < 6; i++) this.soldier('swordsman', G.x - 8 + (i >> 1) * 4.5, G.z + 11 + (i & 1 ? 1.3 : -1.3), 'train', i & 1 ? Math.PI : 0, 20, tr);
     }
-    // --- Ponte do Falcão: sentinelas nas duas cabeceiras
-    this.pair('spearman', 0, -341, 0, 6);
-    this.pair('swordsman', 0, -395, 0, 6);
-    // --- praça do sino: guarda no campanário e ronda em volta da praça
+    // --- Ponte do Falcão: companhia na cabeceira sul, de frente para a cidade
+    this.block([['spearman', 3], ['swordsman', 3]], 0, -337, 0, 'Guarda da Ponte do Falcão', 30);
+    // --- praça do sino: companhia diante do campanário e ronda em coluna em volta da praça
     const S = R.square, B = S.bell;
-    this.pair('spearman', B.x - 1, B.z + 6, 0.2, 3.2);
-    this.soldier('archer', S.x - 16, S.z + 8, 'post', Math.PI * 0.75, 25);
-    this.patrol(['swordsman', 'spearman', 'swordsman', 'archer'], [
-      [S.x - 18, S.z + 14],
-      [S.x + 20, S.z + 14],
-      [S.x + 22, S.z - 12],
-      [S.x - 20, S.z - 14],
-      [S.x - 18, S.z + 14],
-    ], 40);
-    // --- pontes de pedra da cidade: uma sentinela em cada cabeceira
+    this.block([['spearman', 3], ['swordsman', 3], ['archer', 2]], S.x - 4, S.z + 10, 0, 'Guarda da Praça', 34);
+    this.pair('spearman', B.x - 1, B.z + 6, 0.2, 3.2, 'Guarda do Campanário');
+    this.patrol(['swordsman', 'spearman', 'swordsman', 'archer'], [[S.x - 18, S.z + 14], [S.x + 20, S.z + 14], [S.x + 22, S.z - 12], [S.x - 20, S.z - 14], [S.x - 18, S.z + 14]], 40, 'Ronda da Praça');
+    // --- pontes de pedra da cidade: duas sentinelas numa cabeceira de cada ponte
     for (const b of R.bridges) {
       if (b.kind !== 'pedra' || b.id === 'foz') continue;
       const yaw = Math.atan2(b.b[0] - b.a[0], b.b[1] - b.a[1]);
       const ux = Math.sin(yaw), uz = Math.cos(yaw);
-      this.soldier(b.id.length % 2 ? 'spearman' : 'swordsman', b.a[0] - ux * 3.5 + uz * 2.4, b.a[1] - uz * 3.5 - ux * 2.4, 'post', yaw, 28);
-      this.soldier('spearman', b.b[0] + ux * 3.5 - uz * 2.4, b.b[1] + uz * 3.5 + ux * 2.4, 'post', yaw + Math.PI, 28);
+      this.pair(b.id.length % 2 ? 'spearman' : 'swordsman', b.a[0] - ux * 3.5, b.a[1] - uz * 3.5, yaw, 3.2, `Guarda da ${b.name}`);
     }
-    // --- porto externo: alfândega, armazéns, ronda do cais, besteiras
+    // --- porto externo: companhia da alfândega de frente para o cais, guarda dos armazéns, ronda do cais
     for (const a of this.boxesOf('alfandega')) {
-      const f = this.front(a, 2.2, new THREE.Vector3(a.x, 0, Q.z));
-      if (f) this.pair('spearman', f.p.x, f.p.z, f.face + Math.PI, 3.4);
-      this.soldier('archer', a.x - a.w / 2 - 3, a.z + 4, 'post', 0, 30);
-      this.soldier('archer', a.x + a.w / 2 + 3, a.z + 4, 'post', 0, 30);
+      const f = this.front(a, 4, new THREE.Vector3(a.x, 0, Q.z));
+      if (f) this.block([['spearman', 4], ['swordsman', 4], ['archer', 3]], f.p.x, f.p.z + 2, 0, 'Guarda da Alfândega', 32);
     }
-    for (const a of this.boxesOf('armazem').slice(0, 2)) {
-      const f = this.front(a, 2.2, new THREE.Vector3(a.x, 0, Q.z));
-      if (f) this.soldier('swordsman', f.p.x + 3, f.p.z, 'post', f.face + Math.PI, 30);
+    const wh = this.boxesOf('armazem');
+    if (wh.length) {
+      const cx = wh.reduce((t, b) => t + b.x, 0) / wh.length, z0 = Math.max(...wh.map((b) => b.z + b.d / 2));
+      this.block([['swordsman', 3], ['archer', 2]], cx, z0 + 4, 0, 'Guarda dos Armazéns', 30);
     }
-    this.patrol(['spearman', 'swordsman', 'spearman'], [
-      [-58, 1],
-      [-20, -2],
-      [20, -2],
-      [58, 1],
-    ], 40);
-    // --- estradas da cidade: patrulhas
-    this.patrol(['swordsman', 'spearman', 'spearman', 'archer'], R.roads.find((r) => r.id === 'porto-centro')!.pts, 45);
-    this.patrol(['spearman', 'swordsman', 'archer'], R.roads.find((r) => r.id === 'porto-leste')!.pts, 45);
-    this.patrol(['swordsman', 'spearman', 'swordsman'], R.roads.find((r) => r.id === 'centro-praca')!.pts, 45);
-    // --- estaleiros: guarda do portão de serviço e ronda pela estrada
+    this.patrol(['spearman', 'swordsman', 'spearman'], [[-58, 1], [-20, -2], [20, -2], [58, 1]], 40, 'Ronda do Cais');
+    // --- estradas da cidade: patrulhas em coluna
+    this.patrol(['swordsman', 'spearman', 'spearman', 'archer'], R.roads.find((r) => r.id === 'porto-centro')!.pts, 45, 'Patrulha da Estrada do Centro');
+    this.patrol(['spearman', 'swordsman', 'archer'], R.roads.find((r) => r.id === 'porto-leste')!.pts, 45, 'Patrulha da Estrada do Leste');
+    this.patrol(['swordsman', 'spearman', 'swordsman'], R.roads.find((r) => r.id === 'centro-praca')!.pts, 45, 'Patrulha da Praça');
+    // --- estaleiros: companhia do portão de serviço e ronda pela estrada
     const Y = R.cove;
-    this.pair('spearman', Y.x - 4, Y.z - Y.r - 34, 0, 4);
-    this.soldier('archer', Y.x + 20, Y.z - Y.r - 34, 'post', 0, 30);
-    this.patrol(['swordsman', 'spearman', 'archer'], R.roads.find((r) => r.id === 'estaleiro')!.pts, 50);
+    this.block([['spearman', 3], ['swordsman', 3], ['archer', 2]], Y.x + 4, Y.z - Y.r - 34, 0, 'Guarda dos Estaleiros', 34);
+    this.patrol(['swordsman', 'spearman', 'archer'], R.roads.find((r) => r.id === 'estaleiro')!.pts, 50, 'Patrulha do Estaleiro');
     // --- aldeia das palafitas: atalho de pedras e passarela
     const K = R.causeway;
-    this.pair('spearman', K.b[0] + 5, K.b[1], Math.PI / 2 + Math.PI, 3);
-    this.pair('swordsman', -136, 14, -Math.PI / 2, 3);
-    this.patrol(['spearman', 'archer'], R.roads.find((r) => r.id === 'aldeia-centro')!.pts, 45);
+    this.block([['spearman', 2], ['archer', 2]], K.b[0] + 6, K.b[1], -Math.PI / 2, 'Guarda do Atalho', 28);
+    this.block([['swordsman', 2], ['archer', 1]], -134, 14, -Math.PI / 2, 'Guarda da Passarela', 28);
+    this.patrol(['spearman', 'archer'], R.roads.find((r) => r.id === 'aldeia-centro')!.pts, 45, 'Patrulha da Aldeia');
     // --- farol: besteiras de vigia (se houver caminho)
     const L = R.lighthouse;
     const lp = this.free(L.x - 6, L.z - 6, 10);
     if (lp && this.reach(this.free(0, -10) ?? lp, lp)) {
-      this.soldier('archer', lp.x, lp.z, 'post', 0, 25);
-      this.soldier('archer', lp.x + 2.5, lp.z - 1, 'post', 0.6, 25);
+      const co = this.company(lp, 0, 25, 'Vigia do Farol');
+      this.soldier('archer', lp.x, lp.z, 'post', 0, 25, co);
+      this.soldier('archer', lp.x + 2.5, lp.z - 1, 'post', 0.6, 25, co);
     }
     // --- cais ao pé da rocha
     const F = R.footQuay;
-    this.pair('spearman', F.x, F.z - 1, 0, 6);
+    this.pair('spearman', F.x, F.z - 1, 0, 6, 'Guarda do Cais da Rocha');
   }
 
   // ---------------------------------------------------------------- trabalhadores
@@ -738,6 +759,10 @@ export class RealmPeople {
       const landed = g.units.units.some((u) => !u.dead && u.faction === 'kingdom' && u.kind !== 'worker' && !u.carrier && !u.transfer);
       if (landed) this.raise();
     }
+    if ((this.coT -= dt) <= 0) {
+      this.coT = 0.4;
+      this.tickCompanies();
+    }
     for (const m of this.soldiers) this.tickSoldier(m, dt);
   }
   /** a ilha resiste ao desembarque: a guarnição toda passa a combater (perto dos postos) */
@@ -755,13 +780,47 @@ export class RealmPeople {
     const s = m.s;
     return s.moveTo(p.x, p.z, then, { clip: run ? 'swRun' : 'swWalk', speed: run ? s.runSpeed : s.walkSpeed });
   }
+  /** quem conduz a companhia (patrulha): o primeiro vivo */
+  private leader(co: Company) {
+    return co.members.find((o) => !o.s.dead) ?? null;
+  }
+  /**
+   * Companhias: um soldado que avista o inimigo puxa a companhia inteira para o mesmo alvo (dentro da
+   * área do posto); sem combate, quem está em posto vira-se para a tropa do reino mais próxima.
+   */
+  private tickCompanies() {
+    const g = this.g;
+    for (const co of this.companies) {
+      const live = co.members.filter((o) => !o.s.dead);
+      if (!live.length) continue;
+      if (co.target && (!co.target.alive || Math.hypot(co.target.aimPoint(_t).x - co.home.x, _t.z - co.home.z) > co.leash + 14)) co.target = null;
+      if (!co.target) co.target = live.find((o) => o.s.target?.alive)?.s.target ?? null;
+      if (!this.alert) continue;
+      if (co.target) {
+        for (const o of live) {
+          const s = o.s;
+          if (s.target || s.retreatT > 0 || s.transfer || !s.ai) continue;
+          s.target = co.target;
+          if (s.action === 'swKneelIdle' || s.action?.startsWith('swAttack') || s.action === 'swBlock') s.action = null;
+        }
+        continue;
+      }
+      // prontidão: a formação encara a ameaça mais próxima
+      const th = g.combat.nearestThreat(co.home, 'invaders', 75);
+      if (!th) continue;
+      const yaw = Math.atan2(th.x - co.home.x, th.z - co.home.z);
+      for (const o of live) if (o.duty === 'post' && !o.s.moving && !o.s.target) o.s.faceTo(yaw);
+    }
+  }
+
   private tickSoldier(m: Mind, dt: number) {
     const s = m.s;
     if (s.dead || s.transfer) return;
     if (s.target) {
-      // combate perto do posto: além da corda, larga o alvo e volta
+      // combate perto do posto: além da corda, larga o alvo e volta (a companhia volta junto)
       const anchor = m.duty === 'patrol' && m.route ? m.route[m.wp] : m.post;
       if (Math.hypot(s.pos.x - anchor.x, s.pos.z - anchor.z) > m.leash) {
+        if (m.co.target === s.target) m.co.target = null;
         s.target = null;
         s.retreatT = 8;
         this.walk(m, anchor, undefined, true);
@@ -774,12 +833,18 @@ export class RealmPeople {
     if (m.t > 0) return;
     switch (m.duty) {
       case 'post': {
-        if (Math.hypot(s.pos.x - m.post.x, s.pos.z - m.post.z) > 1.5) this.walk(m, m.post, () => s.faceTo(m.face));
-        else s.faceTo(m.face + this.rng.range(-0.5, 0.5));
-        m.t = this.rng.range(6, 14);
+        if (Math.hypot(s.pos.x - m.post.x, s.pos.z - m.post.z) > 1.2) this.walk(m, m.post, () => s.faceTo(m.face));
+        else if (!this.alert) s.faceTo(m.face + this.rng.range(-0.25, 0.25));
+        m.t = this.rng.range(5, 10);
         return;
       }
       case 'train': {
+        if (this.alert) {
+          // com o alarme o treino acaba: ficam de prontidão no lugar
+          m.duty = 'post';
+          m.t = 0.5;
+          return;
+        }
         if (Math.hypot(s.pos.x - m.post.x, s.pos.z - m.post.z) > 1.2) {
           this.walk(m, m.post, () => s.faceTo(m.face));
           m.t = 4;
@@ -793,7 +858,20 @@ export class RealmPeople {
       }
       case 'patrol': {
         const route = m.route!;
+        const lead = this.leader(m.co);
+        if (lead !== m) {
+          // seguidor: só se afasta demais da coluna é que corre de volta para trás do condutor
+          if (lead && !s.moving && Math.hypot(s.pos.x - lead.s.pos.x, s.pos.z - lead.s.pos.z) > 14) this.walk(m, lead.s.pos, undefined, true);
+          m.t = 3;
+          return;
+        }
         if (s.moving) {
+          m.t = 1;
+          return;
+        }
+        // a coluna inteira parada perto do condutor antes de seguir
+        const lag = m.co.members.some((o) => !o.s.dead && o !== m && (o.s.moving || o.s.target));
+        if (lag) {
           m.t = 1;
           return;
         }
@@ -802,9 +880,21 @@ export class RealmPeople {
           m.dir = (m.dir === 1 ? -1 : 1) as 1 | -1;
           nx = m.wp + m.dir;
         }
+        const from = route[m.wp], to = route[nx];
+        const d = to.clone().sub(from).setY(0).normalize();
         m.wp = nx;
-        if (!this.walk(m, route[nx], () => (m.t = this.rng.range(2, 6)))) m.t = 3;
-        else m.t = 40;
+        if (!this.walk(m, to, () => (m.t = this.rng.range(3, 7)))) m.t = 3;
+        else m.t = 60;
+        // seguidores em fila atrás do condutor, cada um no seu lugar da coluna
+        let k = 1;
+        for (const o of m.co.members) {
+          if (o === m || o.s.dead || o.s.target) continue;
+          o.wp = nx;
+          const p = this.free(to.x - d.x * k * 1.8, to.z - d.z * k * 1.8, 3) ?? to;
+          const oo = o;
+          this.walk(o, p, () => oo.s.faceTo(Math.atan2(d.x, d.z)));
+          k++;
+        }
         return;
       }
     }

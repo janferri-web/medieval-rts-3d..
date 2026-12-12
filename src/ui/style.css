@@ -786,4 +786,27 @@ body.cine .topbar, body.cine .minimap, body.cine .hud, body.cine .campad, body.c
 .cineskip svg { width: 18px; height: 18px; }
 .rftest { position: fixed; left: 8px; top: 52px; z-index: 55; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 8px; background: #1b140ccc; color: #f6ead0; font: 12px Georgia, serif; }
 .rftest .tbtn { padding: 4px 8px; font-size: 12px; }
-body.cine .rftest { display: none; }
+body.cine .rftest, body.cine .fbar { display: none !important; }
+
+/* painel compacto da frota (Reino do Falcão) */
+.fbar { position: fixed; z-index: 12; left: max(8px, env(safe-area-inset-left)); top: 52px; display: flex; flex-direction: column; gap: 4px; width: 92px; max-height: calc(100vh - 250px); overflow-y: auto; scrollbar-width: none; }
+.fbar[hidden] { display: none !important; }
+.fbar button { font: inherit; color: var(--ink); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.fbar .fhead { display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px; border-radius: 17px; background: #1f1a14d8; border: 1px solid #b8924a99; }
+.fbar .fhead svg { width: 24px; height: 24px; }
+.fbar .fhead b { font-size: 13px; }
+.fbar .fhead.on { border-color: #e0c070; }
+.fbar .fship { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 2px; height: 28px; padding: 0 6px 4px; border-radius: 6px; background: #1f1a14c8; border: 1px solid #6a5636aa; font-size: 11px; text-align: left; }
+.fbar .fship.on { background: #2f4a26e0; border-color: #9ee88a; }
+.fbar .fship.fight { box-shadow: inset 3px 0 0 #d0583c; }
+.fbar .fship.fall { justify-content: center; padding-bottom: 0; font-size: 12px; }
+.fbar .fship .fn { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fbar .fship .fa { font-size: 10px; padding: 0 4px; border-radius: 6px; background: #b8924a55; }
+.fbar .fhp { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 3px; border-radius: 2px; background: #00000066; overflow: hidden; }
+.fbar .fhp i { display: block; height: 100%; }
+.fbar .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 2px; }
+.fbar .fact { height: 36px; border-radius: 8px; background: #3a2c1ae8; border: 1px solid #b8924aaa; padding: 0; }
+.fbar .fact svg { width: 24px; height: 24px; margin-top: 2px; }
+.fbar .fact.on { background: #3d5a2e; border-color: #9ee88a; }
+.fbar .fact:disabled { opacity: 0.4; }
+@media (max-height: 420px) { .fbar { top: 46px; width: 84px; } .fbar .fship { height: 24px; } .fbar .fact { height: 32px; } }

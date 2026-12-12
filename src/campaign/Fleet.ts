@@ -96,6 +96,8 @@ export class CampaignFleet {
     for (const e of this.extra) if (e.alive && !out.includes(e)) out.push(e);
     return out;
   }
+  /** painel compacto da frota (Reino do Falcão): ordens para vários navios */
+  bar: { tap(ray: THREE.Ray, p: THREE.Vector3 | null): boolean } | null = null;
   /** barcos do reino fora do estaleiro (a capitânia capturada na travessia): mesmos comandos */
   readonly extra: Ship[] = [];
   /** passageiros fora dos postos de tropa (cavalos da capitânia) */
@@ -131,6 +133,8 @@ export class CampaignFleet {
   // ======================================================================== toque
   /** devolve true quando consumiu o toque */
   tap(ray: THREE.Ray, p: THREE.Vector3 | null): boolean {
+    // painel da frota com navios selecionados (ordens para vários navios de uma vez)
+    if (this.bar?.tap(ray, p)) return true;
     if (this.pending) {
       const pd = this.pending;
       this.pending = null;

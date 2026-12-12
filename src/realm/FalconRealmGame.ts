@@ -21,6 +21,7 @@ import { RealmVolumes } from './RealmVolumes';
 import { Tide } from './Tide';
 import { LocalBoats } from './LocalBoats';
 import { RealmPeople } from './RealmPeople';
+import { FleetBar } from '../ui/FleetBar';
 import type { RTSCamera } from '../camera/RTSCamera';
 
 /**
@@ -108,6 +109,7 @@ export class FalconRealmGame {
     this.people.populate();
   }
   people!: RealmPeople;
+  fleetBar: FleetBar | null = null;
   private ccKit: WindKit | null = null;
   dressing!: RealmDressing;
 
@@ -197,7 +199,10 @@ export class FalconRealmGame {
   afterInit(loaded: boolean) {
     const g = this.g;
     document.body.classList.add('regiao-falcao');
-    if (new URLSearchParams(location.search).has('regiao')) this.testPanel();
+    // painel de testes só para o desenvolvimento (a maré é automática, sem botões na tela)
+    if (new URLSearchParams(location.search).has('painel')) this.testPanel();
+    this.fleetBar = new FleetBar(g);
+    g.campaign.fleet.bar = this.fleetBar;
     if (loaded) return;
     // sem neblina: a primeira vista (do convés) mostra a baía, o casario, o estaleiro e a cidadela;
     // a ilha é explorada de fato andando por ela (como o modo Rei sem campanha)
@@ -456,6 +461,7 @@ export class FalconRealmGame {
     this.boats.update(dt, g.camera.position);
     this.dressing.update(dt);
     this.people.update(dt);
+    this.fleetBar?.update(dt);
     if (this.bellT >= 0) {
       this.bellT += dt;
       if (this.bellT > 0.1) {
