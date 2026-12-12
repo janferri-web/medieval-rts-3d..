@@ -221,7 +221,7 @@ export class Unit implements Target {
     // sai andando até a margem livre mais próxima — nunca fica no fundo do lago
     if (!this.moving && !this.dead && (this.drownT -= dt) <= 0) {
       this.drownT = 2;
-      if (this.world.waterDepth(this.pos.x, this.pos.z) > 0.9 && this.world.platformAt(this.pos.x, this.pos.z) === null) {
+      if (this.world.waterAt(this.pos.x, this.pos.z) - this.world.groundAt(this.pos.x, this.pos.z) > 0.9) {
         const q = this.nav.nearestFree(this.pos.x, this.pos.z, 30);
         if (q) {
           this.path = [q];
@@ -263,7 +263,8 @@ export class Unit implements Target {
           wantSpeed = Math.min(wantSpeed, Math.sqrt(2 * this.brake * rem) + 0.4);
         }
         // água rasa: passos mais lentos (a cadência acompanha a velocidade real), respingos e ondas
-        const wd = this.world.waterDepth(this.pos.x, this.pos.z);
+        // profundidade medida dos pés (tabuleiro de ponte, píer e plataformas ficam fora d'água)
+        const wd = this.world.waterAt(this.pos.x, this.pos.z) - this.world.groundAt(this.pos.x, this.pos.z);
         if (wd > 0.06) {
           wantSpeed *= Math.max(0.42, 1 - wd * 1.3);
           this.wadeT -= dt;

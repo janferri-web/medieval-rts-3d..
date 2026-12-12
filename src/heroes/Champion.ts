@@ -620,6 +620,8 @@ export class Champion extends Soldier {
       const p = this.world.platformAt(x, z);
       if (p !== null && p > this.world.heightAt(x, z) - 0.3) return Math.abs(p - this.pos.y) < 0.45;
     }
+    // ponte: o tabuleiro é o chão (a água do canal fica embaixo)
+    if (this.world.bridges.length && this.world.bridgeAt(x, z) !== null) return this.nav.isFree(x, z) && Math.abs(this.world.groundAt(x, z) - this.pos.y) < 0.6;
     return this.nav.isFree(x, z) && this.world.waterDepth(x, z) < 0.5 && !this.world.hullAt(x, z);
   }
   tryMove(dx: number, dz: number): boolean {

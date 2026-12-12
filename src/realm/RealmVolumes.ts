@@ -207,11 +207,24 @@ export class RealmVolumes {
           continue;
         }
         if (ld < 4 || W.slopeAt(px, pz) > 0.3 || roll < 0.18) continue;
+        // casario mais aberto (jogabilidade): parte dos lotes vira quintal/largo, decidido por hash
+        // da posição depois dos sorteios (a sequência aleatória não muda)
+        if (!yard && hash(px * 1.7 + 3.1, pz * 1.3 - 5.7) < 0.32) continue;
         const r = Math.max(wv, dv) * 0.55;
-        if (!free(px, pz, r)) continue;
+        // folga entre casas: ruelas onde as tropas passam
+        if (!free(px, pz, r + 1.6)) continue;
         // fachada recuada da rua; casas altas e estreitas no centro, baixas no porto
         const tall = pz < -80 && !yard;
-        const kind: Kind = yard ? 'galpao' : tall && hv > 0.4 ? 'sobrado' : 'casa';
+        // cara de império: solares de cantaria com fachada para as ruas principais do centro
+        if (tall && road.d < 10 && hash(px + 7.3, pz - 2.9) < 0.16 && free(px, pz, 10)) {
+          // fachada (+z local) voltada para a rua: o lado perpendicular que encontra a via
+          const ya = road.yaw + Math.PI / 2, yb = road.yaw - Math.PI / 2;
+          const pv = (a: number) => W.path.sample(px + Math.sin(a) * 9, pz + Math.cos(a) * 9);
+          this.add('palacio', px, pz, pv(ya) >= pv(yb) ? ya : yb, 15 + hv * 4, 11, 11 + hv * 3, 6);
+          taken.push({ x: px, z: pz, r: 10 });
+          continue;
+        }
+        const kind: Kind = yard ? 'galpao' : tall && hv > 0.25 ? 'sobrado' : 'casa';
         const h = kind === 'sobrado' ? 9 + rng.next() * 4 : kind === 'galpao' ? 6 : 5.5 + rng.next() * 2.5;
         this.add(kind, px, pz, road.d < 12 ? road.yaw : rng.next() * Math.PI, wv, dv, h, 3 + rng.next() * 2);
         taken.push({ x: px, z: pz, r });
