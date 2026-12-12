@@ -5,7 +5,7 @@ import { Market } from './Market';
 import { Kingdom, RESEARCH, UPGRADES } from './Kingdom';
 import { TRIBE } from '../world/MapConfig';
 import { BuildingSystem } from '../buildings/BuildingSystem';
-import { Building } from '../buildings/Building';
+import { Building, Port } from '../buildings/Building';
 import { studyArt } from '../ui/StudyArt';
 import { BUILDINGS, BuildingId, BUILD_ORDER, SATISFACTION_BONUS, KIT_BUILDINGS } from '../buildings/BuildingTypes';
 import { buildingKit, makeBuildingMaterials } from '../buildings/BuildingModels';
@@ -207,6 +207,34 @@ export class KingdomController {
     this.recruit = new RecruitSystem(this);
     g.combat.buildings = this.buildings.buildings;
     if (SANDBOX) this.setupSandbox();
+    this.refreshTop();
+  }
+
+  /**
+   * Reino do Falcão (região própria): a expedição não tem aldeia. Um ponto de reunião invisível na
+   * praça de desembarque faz as vezes do Porto (estoque da expedição, ponto de reunião); sem
+   * trabalhadores, estivador nem cargueiro (o navio mercante fica fora de cena).
+   */
+  region = false;
+  startRegion(at: { x: number; z: number; yaw: number }, stock: Partial<Record<ResourceType, number>>, coins: number) {
+    const g = this.g;
+    this.region = true;
+    this.buildings = new BuildingSystem(g.world, g.nav, g.terrain, g.vegetation, g.farm, { ...g.tex.castle, bark: [g.tex.barkAlbedo, g.tex.barkNormal] }, g.kingdomColor);
+    g.scene.add(this.buildings.group);
+    const y = g.world.heightAt(at.x, at.z);
+    const port = new Port(new THREE.Vector3(at.x, y, at.z), at.yaw, { ...g.tex.castle, bark: [g.tex.barkAlbedo, g.tex.barkNormal] }, g.kingdomColor, 16);
+    port.group.visible = false;
+    this.buildings.port = port;
+    this.store.current = port;
+    this.economy.storeIsPort = true;
+    this.trader = new CargoTrader(g.naval, port, this.economy, this.market);
+    this.trader.hold = true;
+    this.trader.ship.root.visible = false;
+    g.naval.remove(this.trader.ship);
+    for (const r of RESOURCE_TYPES) this.economy.stock[r] = stock[r] ?? 0;
+    this.economy.coins = coins;
+    this.recruit = new RecruitSystem(this);
+    g.combat.buildings = this.buildings.buildings;
     this.refreshTop();
   }
 
@@ -1718,7 +1746,7 @@ export class KingdomController {
     const atPort = e.storeIsPort
       ? { wood: e.stock.wood + e.portStock.wood, gold: e.stock.gold + e.portStock.gold, iron: e.stock.iron + e.portStock.iron, clay: e.stock.clay + e.portStock.clay, food: food(e.stock) + food(e.portStock), wool: e.stock.wool + e.portStock.wool, manure: e.stock.manure }
       : { wood: e.portStock.wood, gold: e.portStock.gold, iron: e.portStock.iron, clay: e.portStock.clay, food: food(e.portStock), wool: e.portStock.wool, manure: 0 };
-    port.refreshPiles(atPort);
+    if (!this.region) port.refreshPiles(atPort);
     const hall = this.buildings.hall?.castle;
     if (hall) {
       hall.setPile('wood', e.stock.wood);
@@ -1748,7 +1776,7 @@ export class KingdomController {
     k.capacity = this.buildings.capacity();
     k.buildingBonus = this.buildings.buildings.reduce((a, b) => a + (b.done ? SATISFACTION_BONUS[b.spec.id] ?? 0 : 0), 0);
     k.update(dt);
-    this.trader.update(dt);
+    if (!this.region) this.trader.update(dt);
     this.buildings.update(dt, this.g.naval.fx);
     this.autoPorters(dt);
     this.recruit.update(dt);

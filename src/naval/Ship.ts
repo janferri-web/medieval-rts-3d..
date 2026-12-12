@@ -286,7 +286,7 @@ export class Ship implements Target {
     const roll = (Math.sin(tt * 0.62 + 2.1) * 0.03 + Math.sin(tt * 1.15) * 0.012) * k + this.heel + this.kick * 0.05;
     const sinkY = this.state === 'ok' ? 0 : this.sinkDepth();
     this.bob.set(heave, pitch, roll);
-    this.root.position.set(this.x, heave - sinkY, this.z);
+    this.root.position.set(this.x, this.nav.level + heave - sinkY, this.z);
     this.root.rotation.set(pitch + this.sinkPitch, this.heading, roll + this.sinkRoll, 'YXZ');
     this.root.updateMatrixWorld(true);
   }

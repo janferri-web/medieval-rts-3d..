@@ -122,7 +122,7 @@ export class DepositSystem {
   readonly group = new THREE.Group();
   readonly deposits: Deposit[] = [];
 
-  constructor(world: WorldMap, private tex: GameTextures) {
+  constructor(world: WorldMap, private tex: GameTextures, home = true) {
     this.group.name = 'depositos';
     const goldMat = (this.goldMat = createRockMaterial(tex, 0.15, 'gold'));
     const ironMat = (this.ironMat = createRockMaterial(tex, 0.1, 'iron'));
@@ -141,7 +141,8 @@ export class DepositSystem {
     void ironMat;
     void aerMat;
     void crystalMat;
-    for (const d of DEPOSITS) this.add(world, d);
+    // jazidas do reino (o Reino do Falcão não tem jazidas nesta etapa)
+    if (home) for (const d of DEPOSITS) this.add(world, d);
   }
 
   private goldMat!: THREE.Material;

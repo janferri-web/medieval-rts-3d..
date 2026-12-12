@@ -26,6 +26,10 @@ export interface WaterOpts {
   levelAt?: (x: number, z: number) => number;
   /** água cristalina (rios de areia do Jalapão): fundo visível, menos absorção */
   clear?: boolean;
+  /** água principal com reflexo planar próprio (Reino do Falcão: o mar é a única água) */
+  main?: boolean;
+  /** maré: profundidade codificada com folga negativa e nível ajustável (`setTide`) */
+  tide?: boolean;
   /** rio: espuma (0..1) em volta das pedras que afloram e na esteira rio abaixo (canal G da textura) */
   foam?: (x: number, z: number) => number;
   /** pixels por metro da textura de profundidade (padrão 2) */
@@ -93,7 +97,8 @@ export class Water {
         const z = minZ + (j + 0.5) / res;
         const depth = levelAt(x, z) - world.heightAt(x, z);
         const k = (j * tw + i) * 4;
-        data[k] = Math.max(0, Math.min(255, Math.round((depth / 8) * 255)));
+        // com maré: R = (profundidade + 2) / 10 (terra até 2 m acima do nível médio ainda conta)
+        data[k] = Math.max(0, Math.min(255, Math.round((opts?.tide ? (depth + 2) / 10 : depth / 8) * 255)));
         data[k + 1] = g ? Math.max(0, Math.min(255, Math.round((-g.sample(x, z) / 30) * 255))) : opts?.foam ? Math.round(Math.min(1, opts.foam(x, z)) * 255) : 0;
         data[k + 3] = 255;
       }
@@ -103,6 +108,7 @@ export class Water {
 
     this.uniforms = {
       uDepthTex: { value: depthTex },
+      uTide: { value: 0 },
       uBoxMin: { value: new THREE.Vector2(minX, minZ) },
       uBoxSize: { value: new THREE.Vector2(W, D) },
       uWaterNormal: { value: tex.waterNormal },
@@ -117,13 +123,14 @@ export class Water {
       transparent: true,
       depthWrite: false,
     });
-    const useRefl = q.waterReflection && (!opts || !!opts.reflectWith);
+    const useRefl = q.waterReflection && (!opts || !!opts.reflectWith || !!opts.main);
     opts?.reflectWith?.linked.push(this);
     patchMaterial(mat, {}, (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       if (useRefl) shader.defines = { ...(shader.defines ?? {}), USE_PLANAR_REFL: '' };
       if (opts?.geometry) shader.defines = { ...(shader.defines ?? {}), WATER_FLOW: '' };
       if (opts?.clear) shader.defines = { ...(shader.defines ?? {}), WATER_CLEAR: '' };
+      if (opts?.tide) shader.defines = { ...(shader.defines ?? {}), WATER_TIDE: '' };
       shader.vertexShader = replaceChunk(
         shader.vertexShader,
         '#include <common>',
@@ -149,6 +156,7 @@ vFlow = aFlow;
         '#include <common>',
         `#include <common>
 uniform sampler2D uDepthTex;
+uniform float uTide;
 uniform vec2 uBoxMin; uniform vec2 uBoxSize;
 uniform sampler2D uWaterNormal;
 uniform sampler2D uReflTex;
@@ -164,7 +172,11 @@ vec3 wN; float wDepth;`,
         `{
   vec3 wp = vWorldPosCS;
   vec4 dd = texture2D(uDepthTex, (wp.xz - uBoxMin) / uBoxSize);
+#ifdef WATER_TIDE
+  wDepth = max(0.0, dd.r * 10.0 - 2.0 + uTide);
+#else
   wDepth = dd.r * 8.0;
+#endif
   float t = uTime;
 #ifdef WATER_FLOW
   // corrente: mapa de fluxo com duas fases defasadas (a textura escorre rio abaixo sem esticar)
@@ -318,7 +330,7 @@ roughnessFactor = min(0.4, roughnessFactor + vFlow.z * 0.14 + texture2D(uDepthTe
     });
     // garante o recompilar se mudar o modo de reflexo
     const baseKey = mat.customProgramCacheKey;
-    mat.customProgramCacheKey = () => baseKey.call(mat) + (useRefl ? '-refl' : '') + (opts?.geometry ? '-flow' : '') + (opts?.clear ? '-clear' : '');
+    mat.customProgramCacheKey = () => baseKey.call(mat) + (useRefl ? '-refl' : '') + (opts?.geometry ? '-flow' : '') + (opts?.clear ? '-clear' : '') + (opts?.tide ? '-tide' : '');
 
     if (opts?.geometry) {
       this.mesh = new THREE.Mesh(opts.geometry, mat);
@@ -342,6 +354,14 @@ roughnessFactor = min(0.4, roughnessFactor + vFlow.z * 0.14 + texture2D(uDepthTe
     }
   }
 
+  /** nível da maré (m em relação ao médio): sobe a superfície e a profundidade vista no sombreador */
+  setTide(t: number) {
+    this.uniforms.uTide.value = t;
+    this.mesh.position.y = this.level + t;
+    this.tideY = t;
+  }
+  private tideY = 0;
+
   setSize(w: number, h: number) {
     if (this.reflectionRT) this.reflectionRT.setSize(Math.max(1, Math.round(w * this.q.reflectionScale)), Math.max(1, Math.round(h * this.q.reflectionScale)));
   }
@@ -350,7 +370,7 @@ roughnessFactor = min(0.4, roughnessFactor + vFlow.z * 0.14 + texture2D(uDepthTe
   renderReflection(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, hide: THREE.Object3D[]) {
     const rt = this.reflectionRT;
     if (!rt) return;
-    const y = this.level;
+    const y = this.level + this.tideY;
     const mc = this.mirrorCam;
     mc.copy(camera, false);
     // espelha a posição/orientação em relação ao plano y = nível da água

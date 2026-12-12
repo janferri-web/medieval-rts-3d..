@@ -299,6 +299,32 @@ export class Sfx {
     o.stop(t + dur + 0.05);
     lfo.stop(t + dur + 0.05);
   }
+  /**
+   * sino de bronze do campanário (maré virando): parciais inarmônicas de sino — prima, terça menor,
+   * quinta, oitava, nominal — batidas `n` vezes, com decaimento longo e um pouco de batimento
+   */
+  bell(x: number, z: number, n = 3) {
+    if (!this.ctx || !this.enabled || !this.gate('bell', 1500)) return;
+    const c = this.ctx, t0 = c.currentTime;
+    const v = Math.max(0.05, this.vol(x, z, 0.16));
+    const f0 = 196;
+    const parts: [number, number, number][] = [[0.5, 0.5, 5], [1, 1, 3.6], [1.183, 0.45, 2.8], [1.506, 0.35, 2.2], [2.0, 0.4, 1.8], [2.51, 0.16, 1.2], [2.98, 0.1, 0.9]];
+    for (let k = 0; k < n; k++) {
+      const t = t0 + k * 2.1;
+      for (const [r, a, d] of parts) {
+        const o = c.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = f0 * r * (1 + (k % 2) * 0.0015);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v * a, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g).connect(this.master!);
+        o.start(t);
+        o.stop(t + d + 0.05);
+      }
+    }
+  }
   /** sino de alerta (notificação dos conselheiros) */
   chime() {
     if (!this.ctx || !this.enabled || !this.gate('chime', 800)) return;

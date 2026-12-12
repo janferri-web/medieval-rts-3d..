@@ -1,7 +1,13 @@
 import * as THREE from 'three';
-import { MAP } from '../world/MapConfig';
+import { MAP, REALM_TIDE } from '../world/MapConfig';
 import type { WorldMap } from '../world/WorldMap';
 import type { ShipSpec } from './ShipTypes';
+import { IN_FALCON } from '../world/Region';
+
+/** altura acima da água (m) que o navio precisa para passar sob uma ponte (mastros) */
+export function airDraft(s: ShipSpec) {
+  return s.air ?? (s.masts.length ? Math.max(...s.masts.map((m) => m.height)) + s.depth : s.length * 0.9);
+}
 
 /**
  * Grade de navegação naval (2 m): profundidade e distância até a margem/obstáculos.
@@ -28,10 +34,12 @@ export class NavalNav {
   constructor(private world: WorldMap) {
     // o quadrado original (lago e baía) + o Mar do Falcão a leste (estreito, mar aberto, canais)
     const H = MAP.worldHalf;
-    this.x0 = -H;
-    this.z0 = -740;
-    this.nx = Math.floor((MAP.bounds.x1 - 2 - this.x0) / this.cell) + 1;
-    this.nz = Math.floor((H - this.z0) / this.cell) + 1;
+    const B = MAP.bounds;
+    // Reino do Falcão (mapa próprio): a grade cobre o mapa inteiro
+    this.x0 = IN_FALCON ? B.x0 + 2 : -H;
+    this.z0 = IN_FALCON ? B.z0 + 2 : -740;
+    this.nx = Math.floor((B.x1 - 2 - this.x0) / this.cell) + 1;
+    this.nz = Math.floor(((IN_FALCON ? B.z1 - 2 : H) - this.z0) / this.cell) + 1;
     const N = this.nx * this.nz;
     this.depth = new Float32Array(N);
     this.clear = new Float32Array(N);
@@ -39,7 +47,8 @@ export class NavalNav {
     for (let j = 0; j < this.nz; j++)
       for (let i = 0; i < this.nx; i++) {
         const k = j * this.nx + i;
-        this.depth[k] = -world.heightAt(this.cxi(i), this.czj(j));
+        // Reino do Falcão: fundo medido na maré baixa (navio nunca encalha quando a maré desce)
+        this.depth[k] = (IN_FALCON ? REALM_TIDE.low : 0) - world.heightAt(this.cxi(i), this.czj(j));
         this.clear[k] = this.depth[k] < 0.9 ? 0 : 1e9;
       }
     // transformada de distância (chanfro 3-4) em duas passadas
@@ -92,8 +101,10 @@ export class NavalNav {
     if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return -1;
     return j * this.nx + i;
   }
+  /** nível atual da água (maré do Reino do Falcão; 0 no reino) */
+  level = 0;
   depthAt(x: number, z: number) {
-    return -this.world.heightAt(x, z);
+    return this.level - this.world.heightAt(x, z);
   }
   clearanceAt(x: number, z: number) {
     const k = this.idx(x, z);
@@ -101,7 +112,66 @@ export class NavalNav {
   }
   /** célula navegável para um navio com este desenho */
   ok(k: number, s: ShipSpec, margin = 1) {
-    return this.block[k] === 0 && this.depth[k] >= s.draft + 0.5 && this.clear[k] >= s.beam * 0.5 + 2.5 * margin;
+    if (this.block[k] !== 0 || this.depth[k] < s.draft + 0.5 || this.clear[k] < s.beam * 0.5 + 2.5 * margin) return false;
+    return !this.ceil || this.ceil[k] - this.level >= airDraft(s);
+  }
+  /** face de baixo do tabuleiro (m, absoluta) por célula — só onde há ponte; sem ponte = sem limite */
+  ceil: Float32Array | null = null;
+  /** marca a face de baixo de uma ponte (retângulo orientado do eixo a→b, meia-largura hw); o vão livre é ela menos a maré */
+  bridgeCeil(ax: number, az: number, bx: number, bz: number, hw: number, clearance: number) {
+    if (!this.ceil) this.ceil = new Float32Array(this.nx * this.nz).fill(1e9);
+    const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+    const c = this.cell, pad = c;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - hw - pad - this.x0) / c)), i1 = Math.min(this.nx - 1, Math.ceil((Math.max(ax, bx) + hw + pad - this.x0) / c));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - hw - pad - this.z0) / c)), j1 = Math.min(this.nz - 1, Math.ceil((Math.max(az, bz) + hw + pad - this.z0) / c));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const x = this.cxi(i) - ax, z = this.czj(j) - az;
+        const t = x * ux + z * uz, d = Math.abs(-x * uz + z * ux);
+        if (t < -pad || t > L + pad || d > hw + pad) continue;
+        const k = j * this.nx + i;
+        this.ceil[k] = Math.min(this.ceil[k], clearance);
+      }
+  }
+  /**
+   * Maré (Reino do Falcão): profundidade = nível − fundo nas células da zona e distância à margem
+   * recalculada só no retângulo dela (com folga), sem tocar o resto da grade.
+   */
+  retide(x0: number, z0: number, x1: number, z1: number, level: number) {
+    const c = this.cell, n = this.nx, pad = 24;
+    const i0 = Math.max(0, Math.floor((x0 - pad - this.x0) / c)), i1 = Math.min(n - 1, Math.ceil((x1 + pad - this.x0) / c));
+    const j0 = Math.max(0, Math.floor((z0 - pad - this.z0) / c)), j1 = Math.min(this.nz - 1, Math.ceil((z1 + pad - this.z0) / c));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const k = j * n + i, x = this.cxi(i), z = this.czj(j);
+        const inner = x >= x0 && x <= x1 && z >= z0 && z <= z1;
+        if (inner) this.depth[k] = level - this.world.heightAt(x, z);
+        this.clear[k] = this.depth[k] < 0.9 ? 0 : 1e9;
+      }
+    // a borda da janela herda a distância de fora (já correta); chanfro só dentro dela
+    const d2 = c * Math.SQRT2;
+    const edge = (i: number, j: number) => i === i0 || j === j0 || i === i1 || j === j1;
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const k = j * n + i;
+        if (edge(i, j) && this.clear[k] > 0) this.clear[k] = Math.min(this.clear[k], 40);
+        let v = this.clear[k];
+        if (i > i0) v = Math.min(v, this.clear[k - 1] + c);
+        if (j > j0) v = Math.min(v, this.clear[k - n] + c);
+        if (i > i0 && j > j0) v = Math.min(v, this.clear[k - n - 1] + d2);
+        if (i < i1 && j > j0) v = Math.min(v, this.clear[k - n + 1] + d2);
+        this.clear[k] = v;
+      }
+    for (let j = j1; j >= j0; j--)
+      for (let i = i1; i >= i0; i--) {
+        const k = j * n + i;
+        let v = this.clear[k];
+        if (i < i1) v = Math.min(v, this.clear[k + 1] + c);
+        if (j < j1) v = Math.min(v, this.clear[k + n] + c);
+        if (i < i1 && j < j1) v = Math.min(v, this.clear[k + n + 1] + d2);
+        if (i > i0 && j < j1) v = Math.min(v, this.clear[k + n - 1] + d2);
+        this.clear[k] = v;
+      }
   }
   okAt(x: number, z: number, s: ShipSpec, margin = 1) {
     const k = this.idx(x, z);

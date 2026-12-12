@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp } from '../utils/math';
 import { FALCON_AREA, FALCON_STRAIT, MAP, MAP_STATE, PLAY_AREAS } from '../world/MapConfig';
+import { IN_FALCON } from '../world/Region';
 
 export interface RTSCameraConfig {
   /** Distâncias (m) do alvo nos três níveis de zoom: próximo, médio, distante. */
@@ -118,9 +119,10 @@ export class RTSCamera {
   /** Mantém o alvo dentro da união das áreas jogáveis (aldeia/lago, baía naval e território andino). */
   clampTarget() {
     const m = 8;
-    const areas = [...PLAY_AREAS, { x0: 100, x1: 248, z0: -240, z1: -40 }];
+    const areas = IN_FALCON ? [...PLAY_AREAS] : [...PLAY_AREAS, { x0: 100, x1: 248, z0: -240, z1: -40 }];
     // Mar do Falcão: só depois de liberado (estreito + mar e ilha)
-    if (MAP_STATE.falconOpen) areas.push(FALCON_STRAIT);
+    if (IN_FALCON) void 0;
+    else if (MAP_STATE.falconOpen) areas.push(FALCON_STRAIT);
     else areas.splice(FALCON_AREA, 1);
     let best = 1e18, bx = this.target.x, bz = this.target.z;
     for (const a of areas) {

@@ -33,7 +33,10 @@ uniform float uFowOn;
 export const FOW_APPLY = /* glsl */ `
 if (uFowOn > 0.5) {
   // R = explorado: preto onde nunca se viu; o que já foi descoberto fica limpo para sempre
-  float fowEx = texture2D(uFow, (vWorldPosCS.xz - uFowB.xy) * uFowB.zw).r;
+  vec2 fowUv = (vWorldPosCS.xz - uFowB.xy) * uFowB.zw;
+  float fowEx = texture2D(uFow, fowUv).r;
+  // uFowOn = 2 (Reino do Falcão): fora do mapa é mar aberto/horizonte, sempre à vista
+  if (uFowOn > 1.5 && (fowUv.x < 0.0 || fowUv.y < 0.0 || fowUv.x > 1.0 || fowUv.y > 1.0)) fowEx = 1.0;
   gl_FragColor.rgb *= smoothstep(0.05, 0.95, fowEx);
 }
 `;

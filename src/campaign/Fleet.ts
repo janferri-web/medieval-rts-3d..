@@ -640,6 +640,8 @@ export class CampaignFleet {
       if (!this.sailing.delete(s) || !s.alive || !this.load(s) || this.busy(s)) continue;
       // chegou com gente a bordo junto à costa: mostra o painel com "Desembarcar todos"
       const k = this.g.kc;
+      // (não durante a chegada ao Reino do Falcão: a câmera está no convés da capitânia)
+      if (this.g.realm && this.g.realm.phase !== 'landed') continue;
       if (this.nearShore(s) && (!k.panel.isOpen || this.selected() === s)) this.open(s);
     }
     for (const op of [...this.embarks]) this.updateEmbark(op, dt);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { IN_FALCON } from '../world/Region';
 import type { WorldMap } from '../world/WorldMap';
 import type { NavGrid } from '../game/NavGrid';
 import type { Unit } from '../units/Unit';
@@ -67,6 +68,8 @@ export class ForestWolves {
 
   /** áreas das alcateias: miolo da mata, perto de clareiras, longe da aldeia, da tribo e da mina */
   private findHomes() {
+    // Reino do Falcão: sem alcateias (nada de confronto nesta etapa)
+    if (IN_FALCON) return [];
     const w = this.world;
     const cands: THREE.Vector3[] = [];
     const clear = (x: number, z: number, r: number) => {

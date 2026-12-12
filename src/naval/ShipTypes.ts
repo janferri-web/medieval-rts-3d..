@@ -61,6 +61,8 @@ export interface ShipSpec {
   damage: number; // dano por bala
   armor: number; // redução de dano (0..1)
   hasBoat: boolean; // leva bote auxiliar para desembarque
+  /** altura acima da água (m) para passar sob pontes; sem ela, estimada pelos mastros */
+  air?: number;
 }
 
 export const SHIP_SPECS = {

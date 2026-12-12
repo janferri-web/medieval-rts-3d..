@@ -48,6 +48,9 @@ export class Minimap {
   private fogAt = 0;
   private baseDim = true;
 
+  /** nomes dos lugares de outra região (Reino do Falcão); null = os do reino */
+  labels: [string, number, number, number?][] | null = null;
+
   constructor(private world: WorldMap) {
     this.base = this.renderBase();
     this.el = document.createElement('div');
@@ -517,7 +520,7 @@ export class Minimap {
     // nomes dos lugares
     const A = AREIAS;
     const P = (e: number, n: number): [number, number] => [-312 + e, -736 - n];
-    const labels: [string, number, number, number?][] = [
+    const labels: [string, number, number, number?][] = this.labels ? [...this.labels] : [
       ['Aldeia', VILLAGE.x, VILLAGE.z - 30],
       ['Lago', 40, -150],
       ['Andes', -520, 40],

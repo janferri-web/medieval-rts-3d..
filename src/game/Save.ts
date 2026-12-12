@@ -1,4 +1,5 @@
 import type { CharacterVariant } from '../units/CharacterAssets';
+import { IN_FALCON } from '../world/Region';
 import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import type { Worker } from '../units/Worker';
@@ -19,6 +20,10 @@ const KEEP_VARIANT = new Set<CharacterVariant>(['leal_a', 'leal_b']);
 
 /** chave do salvamento: o modo de teste e o teste da travessia têm a sua (não tocam no jogo do jogador) */
 export function saveKey() {
+  return homeSaveKey() + (IN_FALCON ? '.falcao' : '');
+}
+/** jogo salvo do reino (na região do Falcão, de onde vem a expedição) */
+export function homeSaveKey() {
   const q = location.search;
   return 'rts-medieval.save.v1' + ((window as unknown as { __SANDBOX?: boolean }).__SANDBOX || q.includes('teste') ? '.teste' : q.includes('travessia') ? '.travessia' : '');
 }
@@ -56,6 +61,8 @@ interface SaveData {
   wind?: ReturnType<NonNullable<Game['windPeople']>['serialize']>;
   /** papel da partida e aventura de Arven (ausente nos jogos antigos = Rei) */
   adventure?: ReturnType<Game['adventure']['serialize']>;
+  /** Reino do Falcão: maré, expedição, barcos locais */
+  realm?: ReturnType<NonNullable<Game['realm']>['serialize']>;
   fog?: string;
 }
 
@@ -75,6 +82,8 @@ export class SaveSystem {
     } catch {
       /* sem armazenamento */
     }
+    // Reino do Falcão: a região sempre continua do próprio salvamento (a chegada só acontece uma vez)
+    if (IN_FALCON && this.hasSave()) flag = true;
     this.pending = flag && this.hasSave();
     if (flag) queueMicrotask(() => this.apply());
   }
@@ -151,6 +160,7 @@ export class SaveSystem {
       forestWolves: g.forestWolves.serialize(),
       wind: g.windPeople?.serialize(),
       adventure: g.adventure.serialize(),
+      realm: g.realm?.serialize(),
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
@@ -336,7 +346,7 @@ export class SaveSystem {
       kc.recruit.fleet.push(sh);
     }
     // barcos amontoados ou com o casco em terra (salvamentos antigos) vão para vagas livres na margem
-    kc.recruit.spreadFleet();
+    if (!IN_FALCON) kc.recruit.spreadFleet();
     if (!d.campaign) g.campaign.fleet.restore(d.fleetAboard);
     if (d.campaign) g.campaign.afterLoad(d.campaign);
     else if (d.logistics) g.campaign.logistics.resumeRoutes();
@@ -346,6 +356,7 @@ export class SaveSystem {
     kc.trader.lastSale = d.trader.lastSale;
     // papel de Guerreiro: Arven, missões, loja e colônia voltam por último (edifícios já existem)
     g.adventure.load(d.adventure);
+    if (d.realm) g.realm?.load(d.realm);
     kc.refreshTop();
     kc.toasts.say('Jogo carregado', 'load');
   }

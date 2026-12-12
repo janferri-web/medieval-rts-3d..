@@ -198,8 +198,18 @@ export class WorldMap {
     return this.height.sizeZ;
   }
 
+  /**
+   * Reino do Falcão: nível do mar com a maré (m). Com ele, a água cobre também a terra baixa que a
+   * maré alta alcança (bairro baixo, atalho de pedras); null no reino (nível fixo do lago).
+   */
+  tideLevel: number | null = null;
+
   /** Nível de água local (lago principal ou águas da puna), ou -1e4. */
   waterAt(x: number, z: number): number {
+    if (this.tideLevel !== null) {
+      const t = this.tideLevel;
+      return this.lakeDistance.sample(x, z) < 0 || this.height.sample(x, z) < t ? t : -1e4;
+    }
     const w = this.waterLevel.sample(x, z);
     return w > -100 ? w : this.lakeDistance.sample(x, z) < 0 ? MAP.waterLevel : -1e4;
   }
@@ -299,6 +309,7 @@ export class WorldMap {
 
   /** Áreas jogáveis anteriores à Chapada (reproduz os ids dos recursos aprovados). */
   isPlayableLegacy(x: number, z: number): boolean {
+    if (PLAY_AREAS.length < 2) return this.isPlayable(x, z);
     for (let k = 0; k < 2; k++) {
       const a = PLAY_AREAS[k];
       if (x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1) return true;

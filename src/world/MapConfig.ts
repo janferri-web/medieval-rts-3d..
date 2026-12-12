@@ -1,4 +1,12 @@
 import type { Bounds } from './Grid';
+import { IN_FALCON } from './Region';
+
+/** Reino do Falcão (mapa próprio, `world/FalconRealm`): ilha + mar aberto, 1 m. */
+export const REALM_BOUNDS: Bounds = { x0: -544, x1: 544, z0: -640, z1: 576 };
+/** área jogável do Reino do Falcão (ilha e o mar da chegada ao sul) */
+export const REALM_PLAY: Bounds = { x0: -480, x1: 480, z0: -560, z1: 520 };
+/** marés do Reino do Falcão (nível da água em relação ao médio, m) */
+export const REALM_TIDE = { low: -0.7, high: 0.7 };
 
 /**
  * Parâmetros globais do mapa. Unidades em metros; Y para cima; -Z = norte.
@@ -8,7 +16,7 @@ import type { Bounds } from './Grid';
 export const MAP = {
   seed: 1337,
   /** Retângulo total do terreno com dados em 1 m (inclui bordas decorativas e a cordilheira próxima). */
-  bounds: { x0: -736, x1: 800, z0: -1248, z1: 288 } as Bounds,
+  bounds: (IN_FALCON ? REALM_BOUNDS : { x0: -736, x1: 800, z0: -1248, z1: 288 }) as Bounds,
   /** Borda norte dos dados antes das Areias do Norte: varreduras da vegetação aprovada param aqui. */
   legacyZ0: -736,
   /** Borda leste dos dados antes do Mar do Falcão: varreduras da vegetação aprovada param aqui. */
@@ -115,7 +123,7 @@ export const DEPOSITS: { kind: DepositKind; x: number; z: number; seed: number; 
 ];
 
 /** Áreas jogáveis (união): região original, território andino a oeste e a Chapada ao norte do lago. */
-export const PLAY_AREAS: Bounds[] = [
+export const PLAY_AREAS: Bounds[] = IN_FALCON ? [REALM_PLAY] : [
   { x0: -160, x1: 160, z0: -160, z1: 160 },
   { x0: -560, x1: -150, z0: -232, z1: 232 },
   { x0: -120, x1: 262, z0: -690, z1: -150 },
@@ -130,7 +138,7 @@ export const FALCON_AREA = 5;
 export const FALCON_STRAIT: Bounds = { x0: 228, x1: 320, z0: -250, z1: -178 };
 /** Estado do mapa que muda durante o jogo (liberado pela campanha ou pelos testes). */
 export const MAP_STATE = { falconOpen: false };
-export const PLAY_BOUNDS: Bounds = { x0: -560, x1: 792, z0: -1176, z1: 280 };
+export const PLAY_BOUNDS: Bounds = IN_FALCON ? REALM_PLAY : { x0: -560, x1: 792, z0: -1176, z1: 280 };
 
 /** Aldeia ampliada: área aberta reservada ao crescimento em volta do castelo. */
 export const VILLAGE = { x: 34, z: 16, rx: 92, rz: 72 };

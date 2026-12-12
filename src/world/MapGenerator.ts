@@ -29,6 +29,8 @@ import { makeAreiasZones } from './AreiasZones';
 import { TerrainType, WorldMap } from './WorldMap';
 import { ScalarGrid } from './Grid';
 import { applyFalconSea } from './FalconIsle';
+import { generateFalconRealm } from './FalconRealm';
+import { IN_FALCON } from './Region';
 
 /** União suave (smooth-min) de distâncias. */
 function smin(a: number, b: number, k: number) {
@@ -237,6 +239,8 @@ export function makeNorthBase() {
  * transição gradual.
  */
 export function generateWorld(): WorldMap {
+  // Reino do Falcão: mapa próprio (nada do reino é gerado)
+  if (IN_FALCON) return generateFalconRealm();
   const world = new WorldMap();
   const n = new Simplex2(MAP.seed);
   const n2 = new Simplex2(MAP.seed + 101);

@@ -11,6 +11,8 @@ import { loadGameTextures, GameTextures } from './Assets';
 import { generateWorld } from '../world/MapGenerator';
 import type { WorldMap } from '../world/WorldMap';
 import { MAP, MAP_STATE } from '../world/MapConfig';
+import { IN_FALCON } from '../world/Region';
+import { FalconRealmGame } from '../realm/FalconRealmGame';
 import { TerrainSystem } from '../render/Terrain';
 import { createEnvironment, createSkyDome, SKY_COLORS } from '../render/Sky';
 import { Lighting } from '../render/Lighting';
@@ -121,6 +123,8 @@ export class Game {
   /** arco 1: Os Senhores da Tempestade (tribo, raio, lobos, conselheiros) */
   storm!: StormArc;
   campaign!: Campaign;
+  /** Reino do Falcão (região própria): cenário, maré, expedição */
+  realm: FalconRealmGame | null = null;
   /** kit dos modelos da campanha (barcos, bases, carroça, jazidas) */
   rpKit: WindKit | null = null;
   /** País do Vento (Aldeia da Areia, povoados, minas, porto) */
@@ -165,6 +169,7 @@ export class Game {
     // tela inicial (pulada ao carregar um jogo salvo, no modo de teste e com ?papel=rei|guerreiro)
     const papel = new URLSearchParams(location.search).get('papel');
     if (new URLSearchParams(location.search).has('ilha')) this.openFalcon(true, true);
+    if (this.realm) return this.realm.afterInit(this.saves.pending);
     if (this.saves.pending || this.kc.sandbox || this.adventure.warrior) return;
     if (new URLSearchParams(location.search).has('travessia')) this.campaign.startCrossing();
     else if (papel === 'guerreiro') this.adventure.beginWarrior();
@@ -209,31 +214,46 @@ export class Game {
     scene.add(createSkyDome());
     this.terrain = new TerrainSystem(this.world, this.tex, q);
     scene.add(this.terrain.group);
-    this.water = new Water(this.world, this.tex, q);
-    scene.add(this.water.mesh);
-    // O Mar do Falcão: mar aberto além da borda leste antiga, até o horizonte (mesmo reflexo do lago)
-    scene.add(
-      new Water(this.world, this.tex, q, {
+    if (IN_FALCON) {
+      // Reino do Falcão: o mar é a única água (reflexo próprio, maré, até o horizonte)
+      const B = MAP.bounds;
+      this.water = new Water(this.world, this.tex, q, {
         name: 'water.mar',
         dist: this.world.lakeDistance,
-        box: { x0: MAP.legacyX1 + 12, x1: MAP.bounds.x1 - 6, z0: -730, z1: MAP.bounds.z1 - 6 },
+        box: { x0: B.x0 + 2, x1: B.x1 - 2, z0: B.z0 + 2, z1: B.z1 - 2 },
         res: 1,
-        extent: { x0: MAP.legacyX1 + 6, x1: 4200, z0: -736, z1: 4200 },
-        reflectWith: this.water,
-      }).mesh,
-    );
-    // lago andino: mesmo material do lago principal
-    scene.add(new Water(this.world, this.tex, q, { dist: this.world.lake2Distance, level: this.world.lake2Level, name: 'water.andes' }).mesh);
-    // Areias do Norte: rio e córregos (mesmo material) e pontes de madeira das trilhas
-    for (const m of createAreiasWaters(this.world, this.tex, q)) scene.add(m);
-    scene.add(createBridges(this.world, { ...this.tex.castle, bark: [this.tex.barkAlbedo, this.tex.barkNormal] }));
-    scene.add(createFarMountains(this.world));
-    scene.add(createChapadaHorizon(this.world));
+        extent: { x0: -4600, x1: 4600, z0: -4600, z1: 4600 },
+        main: true,
+        tide: true,
+      });
+      scene.add(this.water.mesh);
+    } else {
+      this.water = new Water(this.world, this.tex, q);
+      scene.add(this.water.mesh);
+      // O Mar do Falcão: mar aberto além da borda leste antiga, até o horizonte (mesmo reflexo do lago)
+      scene.add(
+        new Water(this.world, this.tex, q, {
+          name: 'water.mar',
+          dist: this.world.lakeDistance,
+          box: { x0: MAP.legacyX1 + 12, x1: MAP.bounds.x1 - 6, z0: -730, z1: MAP.bounds.z1 - 6 },
+          res: 1,
+          extent: { x0: MAP.legacyX1 + 6, x1: 4200, z0: -736, z1: 4200 },
+          reflectWith: this.water,
+        }).mesh,
+      );
+      // lago andino: mesmo material do lago principal
+      scene.add(new Water(this.world, this.tex, q, { dist: this.world.lake2Distance, level: this.world.lake2Level, name: 'water.andes' }).mesh);
+      // Areias do Norte: rio e córregos (mesmo material) e pontes de madeira das trilhas
+      for (const m of createAreiasWaters(this.world, this.tex, q)) scene.add(m);
+      scene.add(createBridges(this.world, { ...this.tex.castle, bark: [this.tex.barkAlbedo, this.tex.barkNormal] }));
+      scene.add(createFarMountains(this.world));
+      scene.add(createChapadaHorizon(this.world));
+    }
     this.lighting = new Lighting(scene, q);
 
     loading.set(0.6, 'Preparando o reino…');
     await nextFrame();
-    this.deposits = new DepositSystem(this.world, this.tex);
+    this.deposits = new DepositSystem(this.world, this.tex, !IN_FALCON);
     scene.add(this.deposits.group);
 
     loading.set(0.65, 'Plantando a floresta boreal…');
@@ -264,9 +284,12 @@ export class Game {
       Building.rpKit = rp;
       fitKitSpecs(rp);
       this.wind = new WindTowns(kit, this.world, this.grid, this.nav);
-      // estátuas da capital: malhas dos guerreiros posadas e assadas (perto: LOD1; longe: LOD2)
-      for (const [name, spec] of Object.entries(STATUES)) this.wind.statues.set(name, [bakeStatue(this.units, spec, 1, 1.12), bakeStatue(this.units, spec, 2, 1.12)]);
-      this.wind.build();
+      // Reino do Falcão: o País do Vento fica do outro lado do mar (só o kit rp é usado, pelos barcos)
+      if (!IN_FALCON) {
+        // estátuas da capital: malhas dos guerreiros posadas e assadas (perto: LOD1; longe: LOD2)
+        for (const [name, spec] of Object.entries(STATUES)) this.wind.statues.set(name, [bakeStatue(this.units, spec, 1, 1.12), bakeStatue(this.units, spec, 2, 1.12)]);
+        this.wind.build();
+      }
       for (const l of this.wind.layers) this.vegetation.layers.push(l);
       scene.add(this.wind.group);
     }
@@ -280,7 +303,7 @@ export class Game {
     }, q.level === 'low' ? 500 : q.level === 'medium' ? 800 : 1100);
     this.naval.rpKit = this.rpKit;
     // estreito fechado à navegação até o capítulo do contra-ataque (a fuga da escolta e as rotas ficam na baía)
-    this.naval.nav.barrier(STRAIT_GATE.x0, STRAIT_GATE.z0, STRAIT_GATE.x1, STRAIT_GATE.z1, true);
+    if (!IN_FALCON) this.naval.nav.barrier(STRAIT_GATE.x0, STRAIT_GATE.z0, STRAIT_GATE.x1, STRAIT_GATE.z1, true);
     this.scene.add(this.naval.group);
     this.combat = new CombatSystem(() => this.units.units, this.naval, this.sfx);
     this.combat.nav = this.nav;
@@ -288,13 +311,17 @@ export class Game {
     this.setupFarm();
     // etapa 5: o jogo começa só com o Porto, oito trabalhadores e o cargueiro
     this.kc = new KingdomController(this);
-    this.kc.start();
+    if (IN_FALCON) {
+      // Reino do Falcão: a expedição chega pelo mar (sem aldeia, sem Porto do reino)
+      this.realm = new FalconRealmGame(this);
+      await this.realm.boot();
+    } else this.kc.start();
     this.storm = new StormArc(this);
     this.campaign = new Campaign(this);
     this.kc.afterStorm();
     // País do Vento: armazéns, minas, carregadores, lavouras, moradores e exército (neutros ao reino)
     this.windPeople = new WindPeople(this);
-    this.windPeople.populate();
+    if (!IN_FALCON) this.windPeople.populate();
     // lobos soltos pela floresta e clareiras (caça dos campeões: couro no inventário)
     this.forestWolves = new ForestWolves(this.world, this.nav, () => this.units.units, this.sfx, this.naval.fx);
     this.scene.add(this.forestWolves.group);
@@ -327,6 +354,7 @@ export class Game {
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
     this.rts = new RTSCamera(aspect, (x, z) => this.world.heightAt(x, z));
     this.rts.target.copy(this.kc.buildings.port.pos).add(new THREE.Vector3(-4, 0, -6));
+    if (this.realm) this.realm.frameStart(this.rts);
     // modo de teste: começa olhando a aldeia já construída
     const hall = this.kc.sandbox ? this.kc.buildings.hall : null;
     if (hall) this.rts.target.set(hall.pos.x - 6, 0, hall.pos.z + 26);
@@ -343,6 +371,7 @@ export class Game {
     // minimapa (canto superior direito) e mapa grande
     this.minimap = new Minimap(this.world);
     this.minimap.fog = this.campaign.fog;
+    if (this.realm) this.minimap.labels = this.realm.labels();
     this.minimap.onPick = (x, z) => {
       if (this.heroes?.inHero) return;
       this.rts.target.set(x, this.world.heightAt(x, z), z);
@@ -705,8 +734,8 @@ export class Game {
     if (!this.heroes?.freezeRts) this.rts.update(dt, this.input.dragging);
     this.heroes?.input(dt);
     this.adventure?.input(dt);
-    const cam = this.heroes?.camera(dt) ?? this.rts.camera;
-    const focus = this.heroes?.focus ?? null;
+    const cam = this.realm?.camera(dt) ?? this.heroes?.camera(dt) ?? this.rts.camera;
+    const focus = this.realm?.focus ?? this.heroes?.focus ?? null;
 
     // streaming do mundo: setores carregados em volta do foco (câmera estratégica ou herói)
     const streamChanged = this.updateStreaming(dt, cam, focus);
@@ -733,6 +762,7 @@ export class Game {
       this.kc.update(sdt);
       this.storm.update(sdt);
       this.campaign.update(sdt);
+      this.realm?.update(sdt);
       this.wind.update(sdt);
       this.windPeople.update(sdt);
       this.forestWolves.update(sdt, cam.position);
@@ -765,7 +795,7 @@ export class Game {
       this.mmT = 0.12;
       const hc = this.heroes?.inHero ? this.heroes.active : this.heroes?.kael ?? null;
       const f = focus ?? this.rts.target;
-      this.minimap.update({ focus: { x: f.x, z: f.z }, view: focus ? undefined : this.viewQuad(cam), hero: hc ? { x: hc.pos.x, z: hc.pos.z, yaw: hc.yaw } : null, port: this.kc?.buildings?.port ? { x: this.kc.buildings.port.pos.x, z: this.kc.buildings.port.pos.z } : null, extra: this.adventure?.mapExtra() ?? undefined });
+      this.minimap.update({ focus: { x: f.x, z: f.z }, view: focus ? undefined : this.viewQuad(cam), hero: hc ? { x: hc.pos.x, z: hc.pos.z, yaw: hc.yaw } : null, port: this.kc?.buildings?.port && !this.realm ? { x: this.kc.buildings.port.pos.x, z: this.kc.buildings.port.pos.z } : null, extra: this.adventure?.mapExtra() ?? undefined });
     }
     // primeira pessoa: câmera nos olhos na pose final deste quadro
     if (this.heroes?.inHero && cam === this.heroes.cam.camera) this.heroes.cam.late();
@@ -941,6 +971,7 @@ export class Game {
       this.kc.update(dt);
       this.storm.update(dt);
       this.campaign.update(dt);
+      this.realm?.update(dt);
       this.wind.update(dt);
       this.windPeople.update(dt);
       this.forestWolves.update(dt, this.camera.position);

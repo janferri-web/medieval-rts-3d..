@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { IN_FALCON } from '../world/Region';
 import { MAP } from '../world/MapConfig';
 import { globalUniforms } from '../render/GlobalUniforms';
 
@@ -72,7 +73,8 @@ export class FogOfWar {
     const b = MAP.bounds;
     globalUniforms.uFow.value = this.tex;
     globalUniforms.uFowB.value.set(b.x0, b.z0, 1 / (b.x1 - b.x0), 1 / (b.z1 - b.z0));
-    globalUniforms.uFowOn.value = 1;
+    // Reino do Falcão (2): fora do mapa é mar aberto, sempre à vista
+    globalUniforms.uFowOn.value = IN_FALCON ? 2 : 1;
     this.touch();
   }
   disable() {

@@ -6,6 +6,7 @@ import { MAP } from '../world/MapConfig';
 import { RNG, hash2 } from '../utils/random';
 import { ForestThinning } from './ForestThinning';
 import { LEGACY_RESUME } from './LegacyForest';
+import { IN_FALCON } from '../world/Region';
 import { buildCerradoVegetation, CerradoCover, type NavBlocker } from './CerradoVegetation';
 import { Simplex2 } from '../utils/noise';
 import { smoothstep, saturate, lerp } from '../utils/math';
@@ -79,6 +80,8 @@ export class VegetationSystem {
     const plant = this.buildTrees();
     this.buildGroundCover();
     this.buildRocksAndLogs();
+    // Reino do Falcão: mapa próprio — só árvores, cobertura, pedras e troncos (sorteios próprios)
+    if (IN_FALCON) return;
 
     // etapa 4: floresta de transição a oeste e vegetação da puna
     const far = createGroundCoverMaterials(this.tex, this.q, [110, 150], this.tex.andes, 0.25);
@@ -237,7 +240,10 @@ export class VegetationSystem {
     const cell = 3.0;
     const H = MAP.worldHalf - 2;
     // passe 1: quadrado original (mesma semente); passe 2: floresta de transição e puna a oeste
-    const passes: { rng: RNG; x0: number; x1: number; z0: number; z1: number }[] = [
+    const passes: { rng: RNG; x0: number; x1: number; z0: number; z1: number }[] = IN_FALCON ? [
+      // Reino do Falcão: um passe sobre o mapa inteiro, semente própria
+      { rng: new RNG(MAP.seed + 2101), x0: w.bounds.x0 + 2, x1: w.bounds.x1 - 2, z0: w.bounds.z0 + 2, z1: w.bounds.z1 - 2 },
+    ] : [
       { rng: new RNG(MAP.seed + 9), x0: -H, x1: H, z0: -H, z1: H },
       // faixa original (z ±286): mesma sequência aleatória de antes da expansão norte
       { rng: new RNG(MAP.seed + 19), x0: w.bounds.x0 + 2, x1: -H, z0: -286, z1: w.bounds.z1 - 2 },
@@ -251,7 +257,7 @@ export class VegetationSystem {
     const plant = (pi: number) => {
     const pass = passes[pi];
     const rng = pass.rng;
-    let resumed = pi !== 0;
+    let resumed = pi !== 0 || IN_FALCON;
     for (let z = pass.z0; z < pass.z1; z += cell) {
       // a partir da margem norte do lago a floresta aprovada é idêntica: retoma a sequência gravada
       // (estado do gerador e próximo id de recurso no início da fileira z = -55 do passe original)
@@ -300,6 +306,13 @@ export class VegetationSystem {
           wts[0] = wts[1] = 0;
           wts[3] *= 0.3;
         }
+        if (IN_FALCON) {
+          // costa atlântica: mais caducifólias (bétulas, álamos), espruces só no miolo da mata
+          wts[0] *= 0.35 + 0.65 * smoothstep(20, 70, lakeD);
+          wts[1] *= 0.3;
+          wts[3] *= 1.6;
+          wts[4] *= 1.8;
+        }
         const sp = rng.weighted(SPECIES, wts);
         const layers = layersBySpecies.get(sp.id)!;
         const layer = layers[rng.int(0, layers.length - 1)];
@@ -310,7 +323,9 @@ export class VegetationSystem {
         const n = w.normalAt(px, pz);
         // relevo atual (a trilha das Areias rebaixa um pouco o terreno perto dela)
         const hy = w.live ? w.live.height.sample(px, pz) : h;
-        compose(px, hy - 0.12 * s, pz, rng.next() * Math.PI * 2, n.z * 0.15 + rng.gauss() * 0.02, -n.x * 0.15 + rng.gauss() * 0.02, s * aniso, s, s / aniso);
+        // Reino do Falcão: árvores da costa curvadas pelo vento do sudoeste (copa para nordeste)
+        const lean = IN_FALCON ? 0.16 * (1 - smoothstep(6, 70, lakeD)) * (0.6 + 0.4 * smoothstep(-0.3, 0.3, nSp.fbm(px / 40, pz / 40, 2))) : 0;
+        compose(px, hy - 0.12 * s, pz, rng.next() * Math.PI * 2, n.z * 0.15 + rng.gauss() * 0.02 - lean * 0.7, -n.x * 0.15 + rng.gauss() * 0.02 - lean * 0.7, s * aniso, s, s / aniso);
         // variação de tonalidade por instância
         const bright = rng.range(0.86, 1.1);
         const warm = rng.gauss() * 0.04 + (sp.id === 'birch' || sp.id === 'aspen' ? 0.03 : 0);
@@ -346,7 +361,7 @@ export class VegetationSystem {
     }
     };
     plant(0);
-    plant(1);
+    if (!IN_FALCON) plant(1);
     return plant;
   }
 
@@ -390,18 +405,20 @@ export class VegetationSystem {
       layers[rng.int(0, layers.length - 1)].add(_m, _c);
     };
 
-    const step = 0.62 / Math.sqrt(dens);
+    // Reino do Falcão: a ilha inteira, um pouco menos densa (área ~3× a da aldeia)
+    const step = 0.62 / Math.sqrt(dens) * (IN_FALCON ? 1.2 : 1);
+    const GB = IN_FALCON ? { x0: -390, x1: 390, z0: -500, z1: 230 } : { x0: -H, x1: H, z0: -H, z1: H };
     // retomada da sequência gravada na fileira z ≥ -56 (a Chapada mudou as fileiras ao norte)
     const RESUME = LEGACY_RESUME.ground;
-    let resumed = false;
-    for (let z = -H; z < H; z += step) {
+    let resumed = IN_FALCON;
+    for (let z = GB.z0; z < GB.z1; z += step) {
       if (!resumed && z >= LEGACY_RESUME.zRow) {
         resumed = true;
         const r = RESUME.find(([rz]) => Math.abs(rz - z) < 1e-6);
         if (r) rng.state = r[1];
         else console.warn('[vegetação] densidade sem ponto de retomada gravado', z);
       }
-      for (let x = -H; x < H; x += step) {
+      for (let x = GB.x0; x < GB.x1; x += step) {
         const px = x + rng.next() * step;
         const pz = z + rng.next() * step;
         // o cerrado tem cobertura própria (CerradoCover)
@@ -507,10 +524,16 @@ export class VegetationSystem {
       if (reg && size > 0.9) register(x, z, dry, { kind: 'stone', variant: 'granite', x, y: h, z, radius: size, amount: Math.round(size * 150) });
     };
 
+    // caixas dos sorteios (no Reino do Falcão, a ilha; no reino, as mesmas de sempre)
+    const WH = MAP.worldHalf;
+    const RB = IN_FALCON ? { x0: -400, x1: 400, z0: -510, z1: 240 } : { x0: -WH + 5, x1: WH - 5, z0: -WH + 5, z1: WH - 5 };
+    const LB = IN_FALCON ? RB : { x0: -WH + 10, x1: WH - 10, z0: -WH + 10, z1: WH - 10 };
+    const PH = IN_FALCON ? 360 : MAP.playHalf;
+    const kN = IN_FALCON ? 1.9 : 1;
     // margem do lago (inclusive parcialmente submersas)
-    for (let i = 0; i < 9000; i++) {
-      const x = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
-      const z = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
+    for (let i = 0; i < 9000 * kN; i++) {
+      const x = rng.range(RB.x0, RB.x1);
+      const z = rng.range(RB.z0, RB.z1);
       const d = w.lakeDistance.sample(x, z);
       if (d < -5 || d > 5) continue;
       const cluster = smoothstep(-0.1, 0.45, n.fbm(x / 22, z / 22, 3));
@@ -520,9 +543,9 @@ export class VegetationSystem {
       addRock(shore, x, z, size, big);
     }
     // blocos erráticos no campo
-    for (let i = 0; i < 900; i++) {
-      const x = rng.range(-MAP.playHalf, MAP.playHalf);
-      const z = rng.range(-MAP.playHalf, MAP.playHalf);
+    for (let i = 0; i < 900 * kN; i++) {
+      const x = rng.range(-PH, PH);
+      const z = rng.range(-PH, PH);
       const m = w.meadow.sample(x, z);
       if (m < 0.5 || w.lakeDistance.sample(x, z) < 6) continue;
       if (rng.next() > 0.14) continue;
@@ -533,9 +556,9 @@ export class VegetationSystem {
       for (let j = 0; j < k; j++) addRock(shore, x + rng.gauss() * size * 1.5, z + rng.gauss() * size * 1.5, rng.range(0.12, 0.35), false);
     }
     // floresta: pedras musgosas e afloramentos
-    for (let i = 0; i < 14000; i++) {
-      const x = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
-      const z = rng.range(-MAP.worldHalf + 5, MAP.worldHalf - 5);
+    for (let i = 0; i < 14000 * kN; i++) {
+      const x = rng.range(RB.x0, RB.x1);
+      const z = rng.range(RB.z0, RB.z1);
       const f = fOld.sample(x, z);
       const r = w.rock.sample(x, z);
       if (w.lakeDistance.sample(x, z) < 5) continue;
@@ -565,9 +588,9 @@ export class VegetationSystem {
       this.layers.push(l);
       return { l, L, R };
     });
-    for (let i = 0; i < 2600; i++) {
-      const x = rng.range(-MAP.worldHalf + 10, MAP.worldHalf - 10);
-      const z = rng.range(-MAP.worldHalf + 10, MAP.worldHalf - 10);
+    for (let i = 0; i < 2600 * kN; i++) {
+      const x = rng.range(LB.x0, LB.x1);
+      const z = rng.range(LB.z0, LB.z1);
       const f = fOld.sample(x, z);
       if (f < 0.45 || rng.next() > 0.35 || w.lakeDistance.sample(x, z) < 4 || w.reserved.sample(x, z) > 0.02) continue;
       const dry = dryAt(x, z);
