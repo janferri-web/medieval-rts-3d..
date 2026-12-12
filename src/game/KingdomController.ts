@@ -414,6 +414,8 @@ export class KingdomController {
       });
       if (list.length) this.recruit.orderMove(list, new THREE.Vector3(yard.x, 0, yard.z + 12));
     }
+    // colonos livres no ponto de reunião (para lotar os barcos da travessia)
+    this.spawnCampWorkers(8);
     // barcos nas vagas do estaleiro (cada um no seu lugar, com fundo para o casco inteiro)
     for (const cls of ['caravel', 'caravel', 'nau'] as const) {
       const b = this.recruit.berth(cls);
@@ -624,6 +626,19 @@ export class KingdomController {
     // unidade?
     let u = g.units.pick(ndc, cam, cam.aspect);
     const troops = this.army.current();
+    // trabalhador selecionado + toque num barco do reino: ele vai embarcar (colono)
+    const selW = this.sel?.kind === 'unit' && this.sel.u.kind === 'worker' ? (this.sel.u as Worker) : null;
+    if (selW && !selW.dead && !selW.staff && !selW.reserved && !selW.carrier && g.campaign && !troops.length) {
+      const r0 = new THREE.Raycaster();
+      r0.setFromCamera(ndc, cam);
+      const sh = g.campaign.fleet.pick(r0.ray);
+      if (sh) {
+        if (selW.busy || selW.state !== 'IDLE') selW.recall();
+        this.clearSel();
+        g.campaign.fleet.board(sh, [selW]);
+        return true;
+      }
+    }
     // soldado do reino a bordo: o toque vale para o barco (painel com Desembarcar)
     if (u && !u.dead && u.carrier && u.faction === 'kingdom' && g.campaign) {
       const r0 = new THREE.Raycaster();
@@ -814,14 +829,16 @@ export class KingdomController {
       if (w.staff) return this.bubble.show(anchor, [{ icon: 'anchor', label: 'Estivador', fn: () => this.openBuilding(this.buildings.port) }], w.name);
       if (w.reserved) return this.bubble.show(anchor, [], `${w.name} · ${w.carrier ? 'a bordo' : 'em recrutamento'}`);
       const explore = { icon: 'map' as IconName, label: 'Explorar', fn: () => this.beginExplore(w) };
+      // embarcar: com o trabalhador selecionado, o próximo toque num barco o leva a bordo
+      const embark = { icon: 'embark' as IconName, label: 'Embarcar', fn: () => this.toasts.say(`Toque num barco para ${w.name} embarcar`, 'embark') };
       if (w.busy || w.state !== 'IDLE') {
         this.bubble.show(anchor, [{ icon: 'back', label: 'Recolher', fn: () => {
           w.recall();
           this.toasts.say(`${w.name} voltará ao armazém`, 'worker');
           this.clearSel();
-        } }, explore], `${w.name} · ${w.stateLabel}`);
+        } }, explore, embark], `${w.name} · ${w.stateLabel}`);
       } else {
-        this.bubble.show(anchor, [{ icon: 'hammer', label: 'Construir', fn: () => this.openBuildMenu(w) }, explore], `${w.name} · disponível`);
+        this.bubble.show(anchor, [{ icon: 'hammer', label: 'Construir', fn: () => this.openBuildMenu(w) }, explore, embark], `${w.name} · disponível`);
       }
     } else this.recruit.showUnitBubble(u as Soldier, anchor);
   }

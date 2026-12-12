@@ -280,6 +280,18 @@ SHIP_SPECS.cc_flagship = kitSpec('cc_flagship', 'Nau capitânia', { hp: 1400, ma
 SHIP_SPECS.cc_landing = kitSpec('cc_landing', 'Navio de desembarque', { hp: 800, maxSpeed: 4.0, accel: 0.42, turnRate: 0.28, capacity: 14, archerSlots: 0, armor: 0.15 });
 SHIP_SPECS.cc_escort = kitSpec('cc_escort', 'Navio de escolta', { hp: 620, maxSpeed: 5.6, accel: 0.7, turnRate: 0.45, capacity: 14, archerSlots: 0, armor: 0.12 });
 
+/**
+ * Barcos do jogador um pouco mais rápidos (pedido do usuário): velocidade máxima e aceleração ×1,4,
+ * giro ×1,15. A frenagem e o raio de chegada acompanham (calculados da aceleração).
+ */
+export const SHIP_SPEED_K = 1.4;
+for (const cls of ['caravel', 'nau', 'galleon', 'rp_scout', 'rp_colonist', 'rp_archer', 'rp_cargo'] as const) {
+  const sp = SHIP_SPECS[cls];
+  sp.maxSpeed *= SHIP_SPEED_K;
+  sp.accel *= SHIP_SPEED_K;
+  sp.turnRate *= 1.15;
+}
+
 /** Identidade visual de cada povo. */
 export interface Faction {
   id: 'kingdom' | 'invaders';
