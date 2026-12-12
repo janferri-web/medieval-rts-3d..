@@ -371,6 +371,7 @@ export class RampExit {
  */
 export class LandingOp {
   phase: 'aproximando' | 'estabilizando' | 'atracando' | 'desembarcando' | 'concluído' = 'aproximando';
+  private slowT = 0;
   /** manobra final dos navios com rampa: o costado encosta onde a rampa apoia */
   private moor: { fx: number; fz: number; tx: number; tz: number; h: number; h1: number; t: number; dur: number } | null = null;
   /** ponto de atracação calculado antes (casco com fundo e rampa apoiada em terra): substitui a busca lateral */
@@ -388,6 +389,10 @@ export class LandingOp {
   keepPlank = false;
   /** arqueiros também desembarcam (padrão: ficam a bordo dando cobertura) */
   withArchers = false;
+  /** passageiros fora dos postos de tropa (cavalos da capitânia): saem pela rampa depois da tropa */
+  extra: Unit[] = [];
+  /** chamado quando cada um deixa o posto (o dono dos postos extras os libera) */
+  onRelease: ((u: Unit) => void) | null = null;
   /** já saíram do posto mas ainda não pisaram em terra (convés, amurada, prancha ou bote) */
   inTransit = 0;
   private rampGap = 0;
@@ -438,7 +443,9 @@ export class LandingOp {
     if (this.phase === 'aproximando') {
       this.approachT += dt;
       const d = Math.hypot(this.site.anchor.x - s.x, this.site.anchor.y - s.z);
-      if (d < this.arrive * 1.2 || (this.approachT > 80 && d < 30)) {
+      // em águas estreitas (canais) o casco grande não consegue girar: preso devagar perto do destino, fica ali
+      this.slowT = s.speed < 0.5 ? this.slowT + dt : 0;
+      if (d < this.arrive * 1.2 || (this.approachT > 80 && d < 30) || (this.slowT > 10 && d < 70)) {
         // perto o bastante: não insiste em manobras finas (navios grandes giram largo)
         s.stopNav();
         this.phase = 'estabilizando';
@@ -469,6 +476,8 @@ export class LandingOp {
         this.naval.decals.ring(bow.x, 0.03, bow.z, 0.3, 3, 2.5, 0.6);
         this.timer = 0;
         this.queue = (s.aboard.map((a) => a.unit as Unit) as Unit[]).filter((u) => !u.dead && (this.withArchers || u.kind !== 'archer'));
+        // cavalos só pela rampa do modelo (prancha e bote não os levam)
+        if (s.model.gangway) this.queue.push(...this.extra.filter((u) => !u.dead));
         const bt = this.berth;
         const pose = bt ? { x: bt.x, z: bt.z, side: bt.side } : s.model.gangway ? this.moorPose() : null;
         if (pose && Math.hypot(pose.x - s.x, pose.z - s.z) > 0.3) {
@@ -572,6 +581,7 @@ export class LandingOp {
     const sAboard = this.ship.aboard;
     const i = sAboard.findIndex((a) => a.unit === u);
     if (i >= 0) sAboard.splice(i, 1);
+    this.onRelease?.(u);
   }
 
   private unload(dt: number) {

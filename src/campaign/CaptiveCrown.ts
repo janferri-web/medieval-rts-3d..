@@ -16,6 +16,7 @@ import { kitShape } from '../buildings/Building';
 import { BALANCE } from '../config/balance';
 import { CAPTIVE, CC_STAGES, CC_TEXT, type CcStage } from './CaptiveConfig';
 import { SEA_TEXT } from './FalconSea';
+import { ISLE } from './IsleWar';
 import { chip, actBtn, el, icon } from '../ui/KingdomUI';
 
 /** escala dos modelos do kit em cena (a mesma dos personagens) */
@@ -547,7 +548,7 @@ export class CaptiveCrown {
    * que o casco inteiro tem fundo (≥ 60 % do calado) e uma das rampas do modelo apoia em terra firme
    * e livre; devolve também o ponto de aproximação navegável, recuado para a água funda.
    */
-  private shoreBerth(ship: Ship, target: THREE.Vector3) {
+  shoreBerth(ship: Ship, target: THREE.Vector3) {
     const g = this.g, W = g.naval.world, sp = ship.spec;
     const half = sp.beam * 0.5, L2 = sp.length * 0.45, need = sp.draft * 0.6;
     const x0 = ship.x, z0 = ship.z, h0 = ship.heading;
@@ -1628,7 +1629,8 @@ export class CaptiveCrown {
       return true;
     }
     const f = this.flag;
-    if (f && this.captured && f.ship.alive && f.ship.root.visible) {
+    // depois da partida, a capitânia é comandada pelo painel dos barcos (O Mar do Falcão)
+    if (f && this.captured && !this.departed && f.ship.alive && f.ship.root.visible) {
       f.ship.root.updateMatrixWorld(true);
       const r = ray.clone().applyMatrix4(_inv.copy(f.ship.root.matrixWorld).invert());
       const sp = f.ship.spec;
@@ -1869,9 +1871,8 @@ export class CaptiveCrown {
     f.ramp?.close();
     f.ramp = null;
     f.dock = null;
-    const st = CAPTIVE.fleetStart;
-    s.goTo(st.x, st.z, undefined, 14);
-    this.campaign.sea.sailAll();
+    // o estreito abre: a frota inteira navega até a reunião no mar aberto
+    this.campaign.isle.depart(s);
     this.sailing = 1;
     this.g.kc.toasts.say(CC_TEXT.depart, 'anchor', true);
   }
@@ -1879,25 +1880,12 @@ export class CaptiveCrown {
     const f = this.flag;
     if (!f) return;
     this.sailing += dt;
-    const s = f.ship, st = CAPTIVE.fleetStart;
-    if (Math.hypot(s.x - st.x, s.z - st.z) < 30 || this.sailing > 150 || (!s.navigating && this.sailing > 8)) this.endChapter();
+    const s = f.ship, st = ISLE.muster;
+    if (Math.hypot(s.x - st.x, s.z - st.z) < 35 || this.sailing > 220 || (!s.navigating && this.sailing > 12)) this.endChapter();
   }
-  /** fim do capítulo: quem está a bordo segue viagem (guardado para o próximo capítulo) */
+  /** fim do capítulo: a frota passou o estreito — a capitânia, os navios de guerra e quem está a bordo seguem no mapa (A Ilha do Falcão) */
   private endChapter() {
-    const f = this.flag!;
-    const s = f.ship;
-    const gone: Unit[] = [...s.aboard.map((a) => a.unit as Unit), ...this.aboardHorse.values()];
-    this.voyage = gone.filter((u) => !u.dead).map((u) => ({ kind: u instanceof Rider ? (u as Rider).mkind : u.kind, name: u.name, v: u.avatar.variant }));
-    for (const u of gone) {
-      u.carrier = null;
-      this.g.units.remove(u);
-    }
-    s.aboard.length = 0;
-    this.aboardHorse.clear();
-    s.root.visible = false;
-    this.g.naval.remove(s);
-    this.fleet.splice(this.fleet.indexOf(f), 1);
-    this.campaign.sea.departAll();
+    this.campaign.sea.stage = 'gone';
     this.sailing = 0;
     this.departed = true;
     this.stage = 'done';
@@ -1905,14 +1893,15 @@ export class CaptiveCrown {
     this.g.kc.trader.hold = false;
     this.campaign.refreshTracker();
     const n = el('div', 'ccard', `<div class="cart"><img src="${CAPTIVE.art.fleet}" alt=""></div><div class="cinfo"><small>A Coroa Cativa</small><h2>Do Outro Lado do Mar</h2>${CC_TEXT.end.map((p) => `<p>${p}</p>`).join('')}<div class="cbtns"></div></div>`);
-    this.modal(n);
+    // depois do cartão: a frota do falcão espera no mar aberto (o capítulo seguinte começa aqui mesmo)
+    this.modal(n, () => this.campaign.isle.begin());
     this.g.saves.save();
   }
 
   // ======================================================================== rastreador e diário
   track(): [string, { text: string; done: boolean }[]] | null {
     if (this.stage === 'idle') return null;
-    if (this.stage === 'done') return ['O Mar do Falcão', [{ text: 'A frota partiu — continua em “A Ilha do Falcão”', done: true }]];
+    if (this.stage === 'done') return this.campaign.isle.track() ?? ['O Mar do Falcão', [{ text: 'A frota partiu — continua em “A Ilha do Falcão”', done: true }]];
     const st = CC_STAGES[this.stage];
     const steps: { text: string; done: boolean }[] = [{ text: st.goal, done: false }];
     if (this.stage === 'prepare') steps.push({ text: `Frota do falcão em ${fmt(this.left)}`, done: false });

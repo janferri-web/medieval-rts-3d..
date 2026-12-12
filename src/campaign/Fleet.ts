@@ -7,7 +7,8 @@ import type { Unit } from '../units/Unit';
 import type { Worker } from '../units/Worker';
 import { Soldier } from '../units/Soldier';
 import { BoatEmbark, Gangplank, LandingOp, embarkViaPlank, plankEnd } from '../naval/Transport';
-import { isKitShip } from '../naval/ShipTypes';
+import { isKitShip, isCcShip } from '../naval/ShipTypes';
+import type { Target } from '../combat/Targets';
 import { chip, actBtn, el, icon } from '../ui/KingdomUI';
 import { BALANCE } from '../config/balance';
 
@@ -91,7 +92,22 @@ export class CampaignFleet {
 
   /** barcos de guerra/transporte do jogador (o cargueiro do comércio fica de fora) */
   ships(): Ship[] {
-    return this.g.kc.recruit.fleet.filter((s) => s.alive);
+    const out = this.g.kc.recruit.fleet.filter((s) => s.alive);
+    for (const e of this.extra) if (e.alive && !out.includes(e)) out.push(e);
+    return out;
+  }
+  /** barcos do reino fora do estaleiro (a capitânia capturada na travessia): mesmos comandos */
+  readonly extra: Ship[] = [];
+  /** passageiros fora dos postos de tropa (cavalos da capitânia) */
+  extraAboard: ((s: Ship) => Unit[]) | null = null;
+  /** atracação própria (navios com rampa do kit): ancoradouro, praia e pose */
+  landHook: ((s: Ship, p: THREE.Vector3) => { site: { anchor: THREE.Vector2; beach: THREE.Vector2; facing: number }; berth: { x: number; z: number; h: number; side: 1 | -1 } } | null) | null = null;
+  /** desembarque criado (o dono dos passageiros extras liga a saída deles) */
+  onLanding: ((op: LandingOp) => void) | null = null;
+  /** alvo em terra sob o toque (torres da corrente): navio de guerra selecionado bombardeia */
+  pickLand: ((ray: THREE.Ray) => Target | null) | null = null;
+  private load(s: Ship) {
+    return s.aboard.length + (this.extraAboard?.(s).length ?? 0);
   }
 
   /** passageiros + vagas já reservadas */
@@ -137,6 +153,11 @@ export class CampaignFleet {
         this.attack(sel, e);
         return true;
       }
+      const t = this.pickLand?.(ray);
+      if (t) {
+        this.bombard(sel, t);
+        return true;
+      }
     }
     if (!sel || !p || this.g.kc.army.current().length) return false;
     const water = this.g.naval.nav.depthAt(p.x, p.z) > 0.3;
@@ -145,7 +166,7 @@ export class CampaignFleet {
       this.g.kc.panel.refresh();
       return true;
     }
-    if (sel.aboard.length && !this.busy(sel)) {
+    if (this.load(sel) && !this.busy(sel)) {
       this.land(sel, p);
       this.g.kc.panel.refresh();
       return true;
@@ -174,6 +195,18 @@ export class CampaignFleet {
     this.goal.delete(s);
     this.g.kc.toasts.say(`${s.name}: atacar ${e.name}`, 'cannon');
     this.g.kc.army.marker(new THREE.Vector3(e.x, 0, e.z));
+    this.g.kc.panel.refresh();
+  }
+
+  /** ordem de bombardeio: o navio procura posição de tiro e martela o alvo em terra com o costado */
+  bombard(s: Ship, t: Target) {
+    const ai = playerShipAI(s, this.g.naval);
+    ai.enemy = null;
+    ai.order = { kind: 'bombard', target: () => (t.alive ? t : null) };
+    ai.landFire ??= () => (t.alive ? [t] : []);
+    this.goal.delete(s);
+    this.g.kc.toasts.say(`${s.name}: bombardear`, 'cannon');
+    this.g.kc.army.marker(t.aimPoint(new THREE.Vector3()).setY(0));
     this.g.kc.panel.refresh();
   }
 
@@ -207,7 +240,8 @@ export class CampaignFleet {
   private render(s: Ship, body: HTMLElement) {
     const k = this.g.kc;
     const cap = s.model.slots.length;
-    const aboard = s.aboard.length;
+    const aboard = this.load(s);
+    const cc = isCcShip(s.spec.cls);
     const troops = k.army.current().filter((u) => !this.g.kc.recruit.cavalry.isRider(u));
     const free = this.freeSlots(s).length;
     const busy = this.busy(s);
@@ -218,7 +252,7 @@ export class CampaignFleet {
       chip(icon('ship'), s.ai?.order.kind === 'engage' ? 'Em combate' : s.navigating ? 'Navegando' : busy ? 'Manobrando' : 'Parado', 'Estado') +
       (s.guns.length ? chip(icon('cannon'), String(s.guns.length), 'Canhões') : '');
     body.appendChild(chips);
-    if (s.guns.length) body.appendChild(el('div', 'mpnote', `${icon('cannon')}Toque num navio inimigo para atacar; parado, o navio abre fogo sozinho em quem se aproximar`));
+    if (s.guns.length) body.appendChild(el('div', 'mpnote', `${icon('cannon')}Toque num navio inimigo para atacar${this.pickLand ? ' ou numa torre para bombardear' : ''}; parado, o navio abre fogo sozinho em quem se aproximar`));
     if (s.spec.archerSlots) body.appendChild(el('div', 'mpnote', `${icon('arrow')}Arqueiros a bordo lançam flechas de fogo`));
     // colonos: cada toque em "+ Colono" manda o trabalhador livre mais próximo embarcar (o painel fica
     // aberto; tocando de novo até lotar, eles vão embarcando sozinhos)
@@ -227,8 +261,8 @@ export class CampaignFleet {
     const room = free - queued;
     const coming = this.incoming(s);
     const row = el('div', 'mpacts');
-    row.appendChild(actBtn(icon('worker'), '+ Colono', coming ? `${coming} a caminho · ${avail} livres` : `${avail} livres`, () => this.addColonist(s), s.state !== 'ok' || room <= 0 || !avail));
-    row.appendChild(actBtn(icon('embark'), 'Embarcar', troops.length ? `${troops.length} tropas` : 'selecione tropas', () => this.embark(s, troops), busy || !free || !troops.length));
+    row.appendChild(actBtn(icon('worker'), '+ Colono', coming ? `${coming} a caminho · ${avail} livres` : `${avail} livres`, () => this.addColonist(s), cc || s.state !== 'ok' || room <= 0 || !avail));
+    row.appendChild(actBtn(icon('embark'), 'Embarcar', troops.length ? `${troops.length} tropas` : 'selecione tropas', () => this.embark(s, troops), cc || busy || !free || !troops.length));
     if (s.navigating || s.ai?.order.kind === 'engage') row.appendChild(actBtn(icon('anchor'), 'Parar', s.ai?.order.kind === 'engage' ? 'deixa o combate' : 'ancora aqui', () => this.halt(s)));
     else row.appendChild(actBtn(icon('anchor'), 'Navegar', 'toque na água', () => this.ask('sail', s), s.state !== 'ok'));
     // perto da costa: um toque desembarca todos na praia mais próxima; longe, escolhe-se a margem no mapa
@@ -364,8 +398,9 @@ export class CampaignFleet {
 
   land(s: Ship, p: THREE.Vector3) {
     const g = this.g;
-    if (!s.aboard.length) return null;
-    const site = this.site(s, p);
+    if (!this.load(s)) return null;
+    const hook = this.landHook?.(s, p) ?? null;
+    const site = hook?.site ?? this.site(s, p);
     if (!site) {
       g.kc.toasts.say('Nenhuma praia acessível ali', 'back');
       return null;
@@ -377,6 +412,8 @@ export class CampaignFleet {
     op.keepPlank = true;
     // ordem do jogador: todos descem, arqueiros também
     op.withArchers = true;
+    if (hook) op.berth = hook.berth;
+    this.onLanding?.(op);
     this.landings.push(op);
     g.kc.army.marker(new THREE.Vector3(site.beach.x, 0, site.beach.y));
     return op;
@@ -413,7 +450,7 @@ export class CampaignFleet {
     if (!p) return this.g.kc.toasts.say('Aproxime o barco da costa para desembarcar', 'back');
     const op = this.land(s, p);
     if (op) {
-      this.g.kc.toasts.say(`${s.name}: desembarcando todos (${s.aboard.length})`, 'back');
+      this.g.kc.toasts.say(`${s.name}: desembarcando todos (${this.load(s)})`, 'back');
       this.g.kc.panel.close();
     }
   }
@@ -600,7 +637,7 @@ export class CampaignFleet {
           s.stopNav();
         } else continue;
       }
-      if (!this.sailing.delete(s) || !s.alive || !s.aboard.length || this.busy(s)) continue;
+      if (!this.sailing.delete(s) || !s.alive || !this.load(s) || this.busy(s)) continue;
       // chegou com gente a bordo junto à costa: mostra o painel com "Desembarcar todos"
       const k = this.g.kc;
       if (this.nearShore(s) && (!k.panel.isOpen || this.selected() === s)) this.open(s);

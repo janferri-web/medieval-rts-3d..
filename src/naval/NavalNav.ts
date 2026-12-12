@@ -17,6 +17,8 @@ export class NavalNav {
   readonly nz: number;
   readonly depth: Float32Array;
   readonly clear: Float32Array; // distância (m) até água rasa (< 0,9 m) ou terra
+  /** barreiras móveis (estreito fechado antes do capítulo, corrente das torres): contagem por célula */
+  block: Uint8Array;
   private g = new Float32Array(0);
   private from = new Int32Array(0);
   private stamp = new Uint32Array(0);
@@ -33,6 +35,7 @@ export class NavalNav {
     const N = this.nx * this.nz;
     this.depth = new Float32Array(N);
     this.clear = new Float32Array(N);
+    this.block = new Uint8Array(N);
     for (let j = 0; j < this.nz; j++)
       for (let i = 0; i < this.nx; i++) {
         const k = j * this.nx + i;
@@ -73,6 +76,17 @@ export class NavalNav {
   private czj(j: number) {
     return this.z0 + j * this.cell;
   }
+  /** liga/desliga uma barreira retangular (o casco inteiro não passa: folga de `pad` m) */
+  barrier(x0: number, z0: number, x1: number, z1: number, on: boolean, pad = 0) {
+    const c = this.cell;
+    const i0 = Math.max(0, Math.floor((Math.min(x0, x1) - pad - this.x0) / c)), i1 = Math.min(this.nx - 1, Math.ceil((Math.max(x0, x1) + pad - this.x0) / c));
+    const j0 = Math.max(0, Math.floor((Math.min(z0, z1) - pad - this.z0) / c)), j1 = Math.min(this.nz - 1, Math.ceil((Math.max(z0, z1) + pad - this.z0) / c));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const k = j * this.nx + i;
+        this.block[k] = on ? Math.min(255, this.block[k] + 1) : Math.max(0, this.block[k] - 1);
+      }
+  }
   idx(x: number, z: number) {
     const i = Math.round((x - this.x0) / this.cell), j = Math.round((z - this.z0) / this.cell);
     if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return -1;
@@ -87,7 +101,7 @@ export class NavalNav {
   }
   /** célula navegável para um navio com este desenho */
   ok(k: number, s: ShipSpec, margin = 1) {
-    return this.depth[k] >= s.draft + 0.5 && this.clear[k] >= s.beam * 0.5 + 2.5 * margin;
+    return this.block[k] === 0 && this.depth[k] >= s.draft + 0.5 && this.clear[k] >= s.beam * 0.5 + 2.5 * margin;
   }
   okAt(x: number, z: number, s: ShipSpec, margin = 1) {
     const k = this.idx(x, z);

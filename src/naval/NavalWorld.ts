@@ -300,6 +300,30 @@ export class NavalWorld {
     this.sfx.cannon(pos.x, pos.z, Math.min(1.4, big));
   }
 
+  /**
+   * Canhão de terra (torres da corrente): bala balística da boca `pos` ao alvo, com a mesma dispersão de
+   * pontaria dos navios (sem o balanço do convés), clarão, fumaça e estampido.
+   */
+  shoreCannon(pos: THREE.Vector3, target: THREE.Vector3, dmg: number, cal: number) {
+    const big = cal / 0.08, speed = 46 + big * 8;
+    const dx = target.x - pos.x, dz = target.z - pos.z, dh = Math.hypot(dx, dz) || 1;
+    const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+    const lat = gauss() * dh * 0.03, lon = gauss() * dh * 0.07;
+    const ty = target.y + gauss() * 1.2;
+    const ux = dx / dh, uz = dz / dh;
+    const tx = dx + ux * lon - uz * lat, tz = dz + uz * lon + ux * lat;
+    const d2 = Math.hypot(tx, tz), dy = ty - pos.y, v2 = speed * speed;
+    const disc = v2 * v2 - G * (G * d2 * d2 + 2 * dy * v2);
+    const ang = disc > 0 ? Math.atan((v2 - Math.sqrt(disc)) / (G * d2)) : Math.PI / 4;
+    const vel = new THREE.Vector3((tx / d2) * Math.cos(ang) * speed, Math.sin(ang) * speed, (tz / d2) * Math.cos(ang) * speed);
+    this.balls.push({ p: pos.clone(), v: vel, owner: null, dmg: dmg * (0.85 + Math.random() * 0.3), cal, t: 0, atShip: true });
+    this.stats.shots++;
+    this.fx.emit('flash', pos.x, pos.y, pos.z, 2, { size: big });
+    this.fx.emit('spark', pos.x, pos.y, pos.z, 6, { vx: ux * 8, vy: 1, vz: uz * 8, spread: 1.5 });
+    this.fx.emit('smoke', pos.x + ux * 1.2, pos.y, pos.z + uz * 1.2, Math.round(6 * big), { vx: ux * 4, vy: 0.9, vz: uz * 4, spread: 0.9, size: 0.9 + big * 0.5 });
+    this.sfx.cannon(pos.x, pos.z, Math.min(1.4, big));
+  }
+
   shipDestroyed(s: Ship) {
     const p = s.root.position;
     this.fx.emit('darkSmoke', p.x, 3, p.z, 10, { spread: 2, size: 1.5 });

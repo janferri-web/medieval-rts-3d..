@@ -164,5 +164,5 @@ export const CC_TEXT = {
   ],
   captured: 'A capitânia é sua: o falcão foi arriado e as velas trocadas pelas cores do reino.',
   depart: 'A frota do reino levanta âncora rumo à Ilha do Falcão.',
-  end: ['A capitânia e os navios de guerra somem no horizonte com as cores do reino.', 'Continua em “A Ilha do Falcão”: a batalha no mar aberto e nos canais.'],
+  end: ['A capitânia e os navios de guerra passam o estreito com as cores do reino. À frente, o mar aberto — e a Ilha do Falcão.', 'Continua em “A Ilha do Falcão”: a batalha no mar aberto, a corrente dos canais e a fortaleza do rei.'],
 };

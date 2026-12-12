@@ -20,6 +20,8 @@ export type NavalOrder =
  */
 export class ShipAI {
   order: NavalOrder = { kind: 'hold' };
+  /** postos de tiro já descartados por falta de rota */
+  private noSpot: THREE.Vector2[] = [];
   private repath = 0;
   private aimTimer = Math.random() * 1.5;
   /** alvo naval atual */
@@ -86,7 +88,8 @@ export class ShipAI {
     let best: Ship | null = null;
     let bd = maxD;
     for (const e of this.naval.ships) {
-      if (!e.alive || e.faction === this.ship.faction) continue;
+      // navio que arriou a bandeira não é mais alvo
+      if (!e.alive || e.struck || e.faction === this.ship.faction) continue;
       const d = Math.hypot(e.x - this.ship.x, e.z - this.ship.z);
       if (d < bd) {
         bd = d;
@@ -138,11 +141,22 @@ export class ShipAI {
   private bombard(o: Extract<NavalOrder, { kind: 'bombard' }>) {
     const s = this.ship;
     const t = o.target();
-    if (!t) return;
+    if (!t) {
+      // alvo destruído: para e volta a guardar a posição
+      s.stopNav();
+      this.order = { kind: 'hold' };
+      return;
+    }
     const tp = t.aimPoint(_p);
     if (!o.spot) {
       o.spot = this.findFiringSpot(tp) ?? undefined;
-      if (o.spot) s.goTo(o.spot.x, o.spot.y, undefined, 6);
+      // posto sem rota (outro lado de uma corrente, barra de areia): descarta e procura outro
+      if (o.spot && !s.goTo(o.spot.x, o.spot.y, undefined, 6) && Math.hypot(o.spot.x - s.x, o.spot.y - s.z) > 10) {
+        if (this.noSpot.length > 24) this.noSpot.shift();
+        this.noSpot.push(o.spot);
+        o.spot = undefined;
+        return;
+      }
     }
     const d = Math.hypot(tp.x - s.x, tp.z - s.z);
     if (o.spot && !s.navigating && d < s.spec.range * 0.98) {
@@ -167,6 +181,7 @@ export class ShipAI {
         const r = s.spec.range * f;
         const x = tp.x + Math.sin(ang) * r, z = tp.z + Math.cos(ang) * r;
         if (!this.naval.nav.okAt(x, z, s.spec, 1.2)) continue;
+        if (this.noSpot.some((b) => Math.hypot(b.x - x, b.y - z) < 26)) continue;
         // evita posições ocupadas por outros navios
         let crowd = 0;
         for (const o of others) {
@@ -189,13 +204,13 @@ export class ShipAI {
   /** dispara contra qualquer alvo válido em alcance: navios primeiro, depois terra (se permitido). */
   private opportunisticFire() {
     const s = this.ship;
-    if (s.state !== 'ok') return;
+    if (s.state !== 'ok' || s.struck) return;
     const salvo = s.spec.cls !== 'caravel' || Math.random() < 0.5;
     // navios inimigos
     let best: Ship | null = null;
     let bd = s.spec.range;
     for (const e of this.naval.ships) {
-      if (!e.alive || e.faction === s.faction) continue;
+      if (!e.alive || e.struck || e.faction === s.faction) continue;
       const d = Math.hypot(e.x - s.x, e.z - s.z);
       if (d < bd && (s.canBear(1, e.x, e.z) || s.canBear(-1, e.x, e.z))) {
         bd = d;

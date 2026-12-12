@@ -72,6 +72,9 @@ export class Ship implements Target {
   radius: number;
   /** resistência mínima (0 = pode afundar); ao chegar nela o navio se rende (`struck`) */
   minHp = 0;
+  /** veteranos do Almirantado do Falcão: recarga (fator) e velocidade (fator) próprios do navio */
+  reloadK = 1;
+  speedK = 1;
   struck = false;
   /** bote auxiliar (naus e galeões) */
   boat: import('./Transport').Rowboat | null = null;
@@ -194,7 +197,7 @@ export class Ship implements Target {
     this.steer(dt);
     // velocidade com inércia (avarias e incêndio reduzem a velocidade máxima)
     const dmgK = this.state !== 'ok' ? 0 : 0.45 + 0.55 * Math.min(1, this.hpFrac / 0.4);
-    const vT = this.throttle * s.maxSpeed * dmgK * (1 - this.fire * 0.25);
+    const vT = this.throttle * s.maxSpeed * this.speedK * dmgK * (1 - this.fire * 0.25);
     const a = vT > this.speed ? s.accel : s.accel * 0.55;
     this.speed += THREE.MathUtils.clamp(vT - this.speed, -a * dt, a * dt);
     // curva: precisa de seguimento (velocidade) e tem inércia proporcional ao porte
@@ -316,7 +319,7 @@ export class Ship implements Target {
       list.forEach((g, i) => {
         g.target = target.clone();
         g.prep = 0.35 + i * (this.spec.cls === 'galleon' ? 0.16 : 0.22) + Math.random() * 0.08;
-        g.reload = this.spec.reload * (0.9 + Math.random() * 0.25) + g.prep;
+        g.reload = this.spec.reload * this.reloadK * (0.9 + Math.random() * 0.25) + g.prep;
         // pavio aceso (faísca) — preparação visual
         this.world.gunSpark(this, g);
         n++;

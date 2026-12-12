@@ -50,6 +50,19 @@ export const FALCON = {
     { x: 640, z: -548, r: 32 },
     { x: 700, z: -530, r: 26 },
   ],
+  /** barras de areia nas bocas dos canais Norte, Leste e Sul: só botes passam — o único caminho dos
+   *  navios até o porto é o Canal Grande, fechado pela corrente das duas torres */
+  bars: [
+    { x: 608, z: -482, r: 24 },
+    { x: 742, z: -216, r: 22 },
+    { x: 607, z: 160, r: 26 },
+  ],
+  /** rampas de desembarque da cidade (sem cais: a margem desce em praia até a água) */
+  slips: [
+    { x: 628, z: -216, r: 22 },
+  ],
+  /** estrada da fortaleza: sobe da cidade (margem norte do Canal Leste) ao topo, rampa ≈ 21 % */
+  keepRoad: [[630, -228], [662, -240], [686, -258], [704, -276], [704, -292], [692, -294]] as [number, number][],
   /** torres da corrente na boca do Canal Grande */
   chainTowers: [
     { x: 446, z: -232 },
@@ -77,6 +90,20 @@ function polyDist(pts: readonly (readonly [number, number])[], x: number, z: num
     d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t));
   }
   return d;
+}
+
+/** Distância à polilinha e posição (m) ao longo dela. */
+function polyProj(pts: readonly (readonly [number, number])[], x: number, z: number) {
+  let d = 1e9, at = 0, acc = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const vx = bx - ax, vz = bz - az, L = Math.hypot(vx, vz);
+    const t = saturate(((x - ax) * vx + (z - az) * vz) / (L * L));
+    const dd = Math.hypot(x - ax - vx * t, z - az - vz * t);
+    if (dd < d) (d = dd), (at = acc + t * L);
+    acc += L;
+  }
+  return { d, s: at, len: acc };
 }
 
 /**
@@ -197,7 +224,7 @@ export function applyFalconSea(world: WorldMap) {
 
       // ---- terra firme (sem a beira d'água)
       let hIn: number;
-      let meadow = 0, rock = 0, cliffK = 0, cityK = 0, reserve = 0;
+      let meadow = 0, rock = 0, cliffK = 0, cityK = 0, reserve = 0, road = 0;
       if (onIsle) {
         const s = Math.max(0, sI);
         const hn = n.fbm(x / 150, z / 150, 4) * 0.5 + 0.5;
@@ -213,8 +240,15 @@ export function applyFalconSea(world: WorldMap) {
         hIn = smax(hIn, fh + (dF < Fo.r ? 0 : detail * 0.5), 5);
         // cidade em volta do porto: terraços baixos que sobem devagar
         const dH = Math.hypot(x - H.x, z - H.z) - H.r;
-        cityK = (1 - smoothstep(28, 140, dH)) * (1 - smoothstep(Fo.r + 12, Fo.r + 64, dF));
+        cityK = (1 - smoothstep(28, 140, dH)) * smoothstep(Fo.r + 10, Fo.r + 52, dF);
         hIn = lerp(hIn, 2.1 + Math.max(0, dH) * 0.045 + n2.fbm(x / 30, z / 30, 2) * 0.25, cityK * 0.9);
+        // estrada da fortaleza: leito com rampa constante, aterro/corte nos lados
+        const rd = polyProj(FALCON.keepRoad, x, z);
+        if (rd.d < 15) {
+          const kr = 1 - smoothstep(3.2, 14, rd.d + n3.fbm(x / 8, z / 8, 2) * 1.2);
+          hIn = lerp(hIn, lerp(3.4, Fo.h, saturate(rd.s / rd.len)), kr);
+          road = 1 - smoothstep(1.8, 3.4, rd.d);
+        }
         // vales cultivados (campo aberto) e paredões na costa alta
         meadow = (1 - smoothstep(0.32, 0.58, hn + n3.fbm(x / 40, z / 40, 2) * 0.12)) * smoothstep(12, 40, s) * (1 - cityK) * (1 - cliffK * 0.8);
         rock = cliffK * (1 - smoothstep(10, 26, s));
@@ -232,7 +266,10 @@ export function applyFalconSea(world: WorldMap) {
       // ---- beira d'água: praia baixa, cais nos canais da cidade, paredões na costa alta
       let h: number;
       if (dW >= 0) {
-        const quay = onIsle && cn <= dW + 0.01 ? cityK : 0;
+        // cais de pedra nos canais da cidade, menos nas rampas de desembarque (praia de pedra lisa)
+        let slip = 0;
+        for (const l of FALCON.slips) slip = Math.max(slip, 1 - smoothstep(l.r * 0.6, l.r, Math.hypot(x - l.x, z - l.z)));
+        const quay = onIsle && cn <= dW + 0.01 ? cityK * (1 - slip) : 0;
         const band = lerp(lerp(26, 7, cliffK), 5, quay);
         const shoreH = lerp(0.25 + dW * 0.09 + n2.fbm(x / 7, z / 7, 2) * 0.12, 1.5, quay);
         h = lerp(shoreH, hIn, smoothstep(0, band, dW));
@@ -252,6 +289,10 @@ export function applyFalconSea(world: WorldMap) {
             if (kb > 0) floor = lerp(floor, Math.max(floor, -0.55 + n.fbm(x / 6, z / 6, 2) * 0.25), kb);
           }
         }
+        for (const b of FALCON.bars) {
+          const kb = 1 - smoothstep(b.r * 0.85, b.r * 1.4, Math.hypot(x - b.x, z - b.z) + n3.fbm(x / 9, z / 9, 2) * 4);
+          if (kb > 0) floor = lerp(floor, Math.max(floor, -0.75 + n.fbm(x / 5, z / 5, 2) * 0.2), kb);
+        }
         h = floor;
       }
       // emenda com a borda antiga (sem degrau) — o estreito continua água
@@ -261,7 +302,9 @@ export function applyFalconSea(world: WorldMap) {
       world.lakeDistance.data[i] = dW;
       world.meadow.data[i] = meadow;
       world.rock.data[i] = rock;
-      world.reserved.data[i] = reserve;
+      world.reserved.data[i] = Math.max(reserve, road);
+      if (road > world.path.data[i]) world.path.data[i] = road;
+      if (road > 0 && world.pathClear.data[i] < road) world.pathClear.data[i] = road;
       const keep = onIsle ? 0 : smoothstep(4, 30, dW);
       world.chapada.data[i] = eC * keep;
       world.areias.data[i] = eM * keep;

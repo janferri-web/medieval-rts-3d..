@@ -77,6 +77,9 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
  * Futuros sistemas (unidades, construções, IA...) devem ser registrados aqui como
  * módulos independentes que leem o WorldMap.
  */
+/** barreira naval no estreito (x além da boca da baía) enquanto o Mar do Falcão está fechado */
+const STRAIT_GATE = { x0: 300, z0: -256, x1: 306, z1: -170 };
+
 export class Game {
   readonly q: QualitySettings;
   renderer!: THREE.WebGLRenderer;
@@ -276,6 +279,8 @@ export class Game {
       onGroundImpact: (p, k) => this.groundImpact(p, k),
     }, q.level === 'low' ? 500 : q.level === 'medium' ? 800 : 1100);
     this.naval.rpKit = this.rpKit;
+    // estreito fechado à navegação até o capítulo do contra-ataque (a fuga da escolta e as rotas ficam na baía)
+    this.naval.nav.barrier(STRAIT_GATE.x0, STRAIT_GATE.z0, STRAIT_GATE.x1, STRAIT_GATE.z1, true);
     this.scene.add(this.naval.group);
     this.combat = new CombatSystem(() => this.units.units, this.naval, this.sfx);
     this.combat.nav = this.nav;
@@ -468,6 +473,8 @@ export class Game {
    * área nova. `reveal` descobre a neblina da área inteira (testes: `?ilha`, `__game.openFalcon()`).
    */
   openFalcon(reveal = false, focus = false) {
+    // o estreito deixa de ser barreira para os navios (antes do capítulo, ninguém sai da baía)
+    if (!MAP_STATE.falconOpen) this.naval.nav.barrier(STRAIT_GATE.x0, STRAIT_GATE.z0, STRAIT_GATE.x1, STRAIT_GATE.z1, false);
     MAP_STATE.falconOpen = true;
     if (reveal && this.campaign.fog.active) {
       for (let z = -680; z <= 260; z += 70) for (let x = 230; x <= 790; x += 70) this.campaign.fog.reveal(x, z, 70);
@@ -547,6 +554,7 @@ export class Game {
         out.push({ target: b, minX: b.pos.x - r * 0.7, maxX: b.pos.x + r * 0.7, minZ: b.pos.z - r * 0.7, maxZ: b.pos.z + r * 0.7, top: b.pos.y + b.spec.h * 0.8 });
       }
     }
+    this.campaign?.isle.town.buildingBoxes(out);
     return out;
   }
   /** Impacto de bala no solo: pode derrubar árvores próximas. */

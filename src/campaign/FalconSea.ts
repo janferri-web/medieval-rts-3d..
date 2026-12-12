@@ -206,7 +206,7 @@ export class FalconSea {
    */
   private tickWarships(dt: number) {
     const naval = this.g.naval;
-    const hostile = naval.ships.filter((e) => e.alive && Diplomacy.hostile(e.faction, 'kingdom'));
+    const hostile = naval.ships.filter((e) => e.alive && !e.struck && Diplomacy.hostile(e.faction, 'kingdom'));
     const fleet = this.g.campaign.fleet;
     for (const s of this.warships()) {
       const ai = playerShipAI(s, naval);
