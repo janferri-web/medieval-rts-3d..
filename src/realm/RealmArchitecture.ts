@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, makeBuildingMaterials, addColored, windowF, doorF, cornice, pilaster, crest, quoins, chimney, finials, gable, atM, mat4, TILE_M } from '../buildings/BuildingModels';
+import { Kit, makeBuildingMaterials, addColored, windowF, doorF, cornice, pilaster, crest, quoins, chimney, finials, gable, steps, atM, mat4, TILE_M } from '../buildings/BuildingModels';
 import type { BMatKey } from '../buildings/BuildingModels';
 import { box, tube } from '../buildings/GeoKit';
 import { InstancedLayer } from '../render/InstancedLayer';
@@ -26,6 +26,8 @@ const BORDEAUX = new THREE.Color('#6e1a24');
 const WHITE = new THREE.Color('#f2eee4');
 const GOLD = new THREE.Color('#c9a24a');
 const _Y = new THREE.Vector3(0, 1, 0);
+/** cantaria de calcário claro (Jerónimos/Belém): a cantaria do reino de casa é mais escura */
+const PALE: Partial<Record<BMatKey, number>> = { ashlar: 1.55, stone: 1.12 };
 
 /** telhado de quatro águas (beiral `over`), base em y = 0, UV métrica */
 function hipRoof(w: number, d: number, h: number, over: number, tile: number): THREE.BufferGeometry {
@@ -236,93 +238,265 @@ function galpao(): Arch {
 }
 
 // ====================================================================== marcos (medidas exatas)
-/** torre ameada de calcário com guaritas nas quinas (Torre de Belém) */
-function towerBelem(k: Kit, O: THREE.Matrix4, w: number, h: number) {
+/** cordão manuelino: corda de pedra torcida em volta de um bloco w×d na altura y */
+function rope(k: Kit, O: THREE.Matrix4, w: number, d: number, y: number, r = 0.11) {
+  for (const [L, x, z, ry] of [
+    [w, 0, d / 2, 0],
+    [w, 0, -d / 2, 0],
+    [d, w / 2, 0, Math.PI / 2],
+    [d, -w / 2, 0, Math.PI / 2],
+  ] as const) {
+    k.add('ashlar', tube(r, r, L + r * 2, 6, 1).rotateZ(Math.PI / 2), atM(O, x, y, z, ry));
+    // torção: anéis inclinados ao longo da corda
+    const n = Math.max(2, Math.round(L / 0.5));
+    for (let i = 0; i <= n; i++) {
+      const t = -L / 2 + (i * L) / n;
+      const B = atM(O, x, y, z, ry);
+      k.add('ashlar', new THREE.TorusGeometry(r * 1.05, r * 0.42, 3, 6).rotateY(Math.PI / 2).rotateZ(0.5), mat4(t, 0, 0).premultiply(B));
+    }
+  }
+}
+
+/** esfera armilar (Manuel I): três aros dourados e eixo */
+function armillary(k: Kit, O: THREE.Matrix4, x: number, y: number, z: number, r = 0.7) {
+  k.add('ashlar', tube(0.12, 0.2, 0.7, 8, 1), atM(O, x, y + 0.35, z));
+  const c = new THREE.Vector3(x, y + 0.7 + r, z).applyMatrix4(O);
+  const P = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z);
+  addColored(k, new THREE.TorusGeometry(r, 0.05, 4, 20), P.clone(), GOLD);
+  addColored(k, new THREE.TorusGeometry(r, 0.05, 4, 20).rotateY(Math.PI / 2), P.clone(), GOLD);
+  addColored(k, new THREE.TorusGeometry(r, 0.05, 4, 20).rotateX(Math.PI / 2).rotateZ(0.4), P.clone(), GOLD);
+  addColored(k, new THREE.CylinderGeometry(0.03, 0.03, r * 2.6, 5).rotateZ(0.4), P.clone(), GOLD);
+}
+
+/** escudo com a cruz da Ordem (merlões manuelinos) */
+function shieldCross(k: Kit, O: THREE.Matrix4, x: number, y: number, z: number, ry: number) {
+  const B = atM(O, x, y, z, ry);
+  k.add('ashlar', new THREE.CylinderGeometry(0.26, 0.26, 0.08, 10, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), mat4(0, 0, 0.05).premultiply(B));
+  k.add('ashlar', box(0.52, 0.3, 0.08, 1), mat4(0, 0.15, 0.05).premultiply(B));
+  addColored(k, box(0.09, 0.42, 0.03, 1), mat4(0, 0.06, 0.1).premultiply(B), BORDEAUX);
+  addColored(k, box(0.36, 0.09, 0.03, 1), mat4(0, 0.12, 0.1).premultiply(B), BORDEAUX);
+}
+
+// ====================================================================== marcos (medidas exatas)
+/**
+ * Torre de Belém: fuste de calcário com cordão manuelino, guaritas de cúpula gomada nas quinas,
+ * janelas geminadas, loggia com sacada, merlões com escudo da cruz e esfera armilar no topo
+ * (o farol leva a lanterna no lugar da esfera).
+ */
+function towerBelem(k: Kit, O: THREE.Matrix4, w: number, h: number, lamp: boolean) {
   k.add('stone', box(w + 0.6, 3, w + 0.6, TILE_M.stone), atM(O, 0, -1.2, 0));
+  // baluarte baixo (embasamento chanfrado) e fuste
+  k.add('ashlar', box(w + 1.2, 1.4, w + 1.2, TILE_M.stone), atM(O, 0, 0.7, 0));
+  rope(k, O, w + 1.2, w + 1.2, 1.45, 0.12);
   k.add('ashlar', box(w, h, w, TILE_M.stone), atM(O, 0, h / 2, 0));
-  for (const y of [h * 0.35, h * 0.68]) cornice(k, O, w, w, y, 0.16);
-  battlements(k, O, w, w, h);
+  quoins(k, O, w, w, 1.5, h - 2);
+  for (const y of [h * 0.35, h * 0.68]) {
+    cornice(k, O, w, w, y, 0.16);
+    rope(k, O, w + 0.12, w + 0.12, y + 0.45, 0.09);
+  }
+  cornice(k, O, w, w, h - 0.35, 0.18);
+  rope(k, O, w + 0.3, w + 0.3, h - 0.05, 0.1);
+  // merlões com escudo da cruz
+  const step = 1.25;
+  for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const B = atM(O, 0, 0, 0, r);
+    for (let x = -w / 2 + 0.9; x <= w / 2 - 0.8; x += step) {
+      k.add('ashlar', box(0.62, 0.95, 0.45, TILE_M.stone), mat4(x, h + 0.5, w / 2 - 0.05).premultiply(B));
+      k.add('ashlar', new THREE.ConeGeometry(0.2, 0.4, 4).rotateY(Math.PI / 4), mat4(x, h + 1.17, w / 2 - 0.05).premultiply(B));
+      shieldCross(k, B, x, h + 0.36, w / 2 + 0.17, 0);
+    }
+  }
   for (const sx of [1, -1]) for (const sz of [1, -1]) garita(k, O, (sx * w) / 2, h - 0.2, (sz * w) / 2, 0.55 * Math.min(1.5, w / 6), 1.7);
-  // janelas geminadas e a varanda (loggia) da frente
+  // janelas geminadas (com colunelo) e a loggia da frente
   for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2])
     for (const y of [h * 0.22, h * 0.52, h * 0.82]) {
       const B = atM(O, 0, 0, 0, r);
       archOpening(k, B, -0.45, y, w / 2 + 0.02, 0, 0.7, 1.6);
       archOpening(k, B, 0.45, y, w / 2 + 0.02, 0, 0.7, 1.6);
+      k.add('ashlar', tube(0.07, 0.07, 1.1, 6, 1), mat4(0, y + 0.55, w / 2 + 0.14).premultiply(B));
     }
   balcony(k, O, 0, h * 0.5 - 0.15, w / 2, 0, Math.min(w - 1, 4));
   crest(k, O, 0, h * 0.68 + 1.2, w / 2 + 0.06, 0, BORDEAUX, 1.2);
+  // terraço superior (torre de vigia menor) com a esfera armilar
+  if (!lamp && w >= 6) {
+    const wt = w * 0.55, ht = Math.min(5, h * 0.2);
+    k.add('ashlar', box(wt, ht, wt, TILE_M.stone), atM(O, 0, h + ht / 2, 0));
+    for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) archOpening(k, atM(O, 0, 0, 0, r), 0, h + 0.6, wt / 2 + 0.02, 0, 0.8, 2.0);
+    cornice(k, O, wt, wt, h + ht - 0.3, 0.14);
+    rope(k, O, wt + 0.2, wt + 0.2, h + ht, 0.08);
+    for (const sx of [1, -1]) for (const sz of [1, -1]) k.add('ashlar', new THREE.ConeGeometry(0.22, 1.1, 6), atM(O, (sx * wt) / 2, h + ht + 0.55, (sz * wt) / 2));
+    armillary(k, O, 0, h + ht, 0, 0.75);
+  }
 }
 
-/** campanário (Coimbra): fuste de cal com cunhais, relógio, sineira em arcos, balaustrada e cúpula */
+/**
+ * Torre da Universidade de Coimbra: fuste de cal com cunhais, mostradores de relógio, sineira com
+ * dois arcos por face entre pilastras (sinos de bronze à vista), balaustrada com pináculos nas quinas
+ * e coroamento em cúpula bulbosa ("cabaça") com lanternim.
+ */
 function bellTower(k: Kit, O: THREE.Matrix4, w: number, h: number) {
-  const hs = h * 0.74;
+  const hs = h * 0.72;
   k.add('stone', box(w + 0.6, 3, w + 0.6, TILE_M.stone), atM(O, 0, -1.2, 0));
+  k.add('ashlar', box(w + 0.3, 1.0, w + 0.3, TILE_M.stone), atM(O, 0, 0.5, 0));
   k.add('lime', box(w, hs, w, TILE_M.plaster), atM(O, 0, hs / 2, 0));
-  quoins(k, O, w, w, 0.4, hs - 0.4);
+  quoins(k, O, w, w, 1.0, hs - 1.3);
   for (const y of [hs * 0.33, hs * 0.66]) cornice(k, O, w, w, y, 0.14);
-  cornice(k, O, w, w, hs - 0.2, 0.25);
-  // relógio na frente e atrás
+  cornice(k, O, w, w, hs - 0.25, 0.3);
+  // portal em baixo, janelas e relógio (frente e fundo)
+  doorF(k, O, 0, w / 2 + 0.03, 0, { stone: true, arch: true, w: 1.6, h: 2.9, canopy: null });
   for (const r of [0, Math.PI]) {
-    const B = atM(O, 0, hs * 0.83, 0, r);
-    addColored(k, new THREE.CylinderGeometry(1.15, 1.15, 0.12, 24).rotateX(Math.PI / 2), mat4(0, 0, w / 2 + 0.06).premultiply(B), WHITE);
-    k.add('ashlar', new THREE.TorusGeometry(1.2, 0.1, 4, 24), mat4(0, 0, w / 2 + 0.1).premultiply(B));
-    k.add('iron', box(0.08, 0.8, 0.04, 1), mat4(0, 0.36, w / 2 + 0.14).premultiply(B));
-    k.add('iron', box(0.55, 0.08, 0.04, 1), mat4(0.24, 0, w / 2 + 0.15).premultiply(B));
-    windowF(k, B, 0, -hs * 0.3, w / 2 + 0.03, 0, { stone: true, w: 0.8, h: 1.6, arch: true });
+    const B = atM(O, 0, hs * 0.85, 0, r);
+    k.add('ashlar', box(2.9, 2.9, 0.12, 1), mat4(0, 0, w / 2 + 0.04).premultiply(B));
+    addColored(k, new THREE.CylinderGeometry(1.15, 1.15, 0.12, 24).rotateX(Math.PI / 2), mat4(0, 0, w / 2 + 0.12).premultiply(B), WHITE);
+    k.add('ashlar', new THREE.TorusGeometry(1.2, 0.1, 4, 24), mat4(0, 0, w / 2 + 0.16).premultiply(B));
+    k.add('iron', box(0.08, 0.8, 0.04, 1), mat4(0, 0.36, w / 2 + 0.2).premultiply(B));
+    k.add('iron', box(0.55, 0.08, 0.04, 1), mat4(0.24, 0, w / 2 + 0.21).premultiply(B));
+    for (const y of [-hs * 0.32, -hs * 0.55]) windowF(k, B, 0, y, w / 2 + 0.03, 0, { stone: true, w: 0.8, h: 1.5, arch: true });
   }
-  // sineira: pilares de quina e um arco por face
-  const wb = w - 0.6, hb = h - hs - 1.6;
-  k.add('dark', box(wb - 0.6, hb, wb - 0.6, 1), atM(O, 0, hs + hb / 2, 0));
-  for (const sx of [1, -1]) for (const sz of [1, -1]) k.add('ashlar', box(1.0, hb, 1.0, TILE_M.stone), atM(O, (sx * (wb - 1)) / 2, hs + hb / 2, (sz * (wb - 1)) / 2));
-  for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) archOpening(k, atM(O, 0, 0, 0, r), 0, hs, wb / 2 - 0.25, 0, wb - 2.2, hb - 0.1);
-  cornice(k, O, wb, wb, hs + hb, 0.22);
-  // balaustrada e cúpula com lanternim
-  const yb = hs + hb + 0.45;
+  for (const r of [Math.PI / 2, -Math.PI / 2]) windowF(k, atM(O, 0, 0, 0, r), 0, hs * 0.55, w / 2 + 0.03, 0, { stone: true, w: 0.8, h: 1.5, arch: true });
+  // sineira: paredes de cal, dois arcos por face, pilastras de cantaria, sinos à vista
+  const wb = w - 0.4, hb = Math.max(4.2, h - hs - 3.2);
+  k.add('lime', box(wb, hb, wb, TILE_M.plaster), atM(O, 0, hs + hb / 2, 0));
+  const aw = Math.min(1.5, wb * 0.24), ah = hb - 1.1;
+  for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const B = atM(O, 0, 0, 0, r);
+    for (const x of [-wb * 0.22, wb * 0.22]) {
+      archOpening(k, B, x, hs + 0.5, wb / 2 + 0.02, 0, aw, ah);
+      // sino de bronze no vão
+      addColored(k, new THREE.CylinderGeometry(aw * 0.18, aw * 0.36, aw * 0.5, 10), mat4(x, hs + 0.5 + ah - aw * 0.75, wb / 2 + 0.12).premultiply(B), GOLD);
+      k.add('iron', box(aw * 0.9, 0.08, 0.08, 1), mat4(x, hs + 0.5 + ah - aw * 0.45, wb / 2 + 0.12).premultiply(B));
+    }
+    for (const x of [-wb / 2 + 0.25, 0, wb / 2 - 0.25]) pilaster(k, B, x, wb / 2 + 0.02, hs + 0.1, hb - 0.3, 0, 0.42);
+  }
+  cornice(k, O, wb, wb, hs + hb - 0.1, 0.32);
+  // balaustrada com pináculos nas quinas
+  const yb = hs + hb + 0.3;
   for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     const B = atM(O, 0, yb, 0, r);
-    k.add('ashlar', box(wb + 0.3, 0.12, 0.2, 1), mat4(0, 0.75, wb / 2).premultiply(B));
-    for (let x = -wb / 2 + 0.2; x <= wb / 2 - 0.1; x += 0.32) k.add('ashlar', tube(0.07, 0.1, 0.7, 6, 1), mat4(x, 0.35, wb / 2).premultiply(B));
+    k.add('ashlar', box(wb + 0.3, 0.12, 0.22, 1), mat4(0, 0.78, wb / 2).premultiply(B));
+    for (let x = -wb / 2 + 0.35; x <= wb / 2 - 0.3; x += 0.32) k.add('ashlar', tube(0.07, 0.1, 0.7, 6, 1), mat4(x, 0.36, wb / 2).premultiply(B));
   }
-  k.add('ashlar', tube(1.5, 1.5, 0.8, 12, TILE_M.stone), atM(O, 0, yb + 0.4, 0));
-  k.add('lime', new THREE.SphereGeometry(1.55, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), atM(O, 0, yb + 0.8, 0));
-  k.add('ashlar', tube(0.35, 0.35, 0.8, 8, 1), atM(O, 0, yb + 2.7, 0));
-  finials(k, O, [0], yb + 2.9);
+  for (const sx of [1, -1])
+    for (const sz of [1, -1]) {
+      const x = (sx * wb) / 2, z = (sz * wb) / 2;
+      k.add('ashlar', box(0.45, 1.0, 0.45, 1), atM(O, x, yb + 0.5, z));
+      k.add('ashlar', new THREE.SphereGeometry(0.26, 8, 6), atM(O, x, yb + 1.25, z));
+    }
+  // tambor, cúpula bulbosa (cabaça), lanternim e cruz
+  const rd = Math.min(1.9, wb * 0.33);
+  k.add('lime', tube(rd, rd, 1.4, 14, TILE_M.plaster), atM(O, 0, yb + 0.7, 0));
+  k.add('ashlar', tube(rd + 0.15, rd + 0.15, 0.22, 14, 1), atM(O, 0, yb + 1.45, 0));
+  const prof: [number, number][] = [[1.0, 0], [1.08, 0.3], [1.0, 0.6], [0.75, 0.95], [0.42, 1.25], [0.2, 1.5], [0.12, 1.85]];
+  const bulb = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(rd * r, rd * y)), 14);
+  k.add('ashlar', bulb, atM(O, 0, yb + 1.55, 0));
+  const yl = yb + 1.55 + rd * 1.85;
+  k.add('ashlar', tube(0.32, 0.32, 0.9, 8, 1), atM(O, 0, yl + 0.45, 0));
+  k.add('ashlar', new THREE.SphereGeometry(0.4, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), atM(O, 0, yl + 0.9, 0));
+  finials(k, O, [0], yl + 1.2);
 }
 
-/** palácio ocre (Mafra/Coimbra): pilastras e molduras de calcário, portal com frontão e brasão */
+/**
+ * Palácio (Mafra / Paço das Escolas): fachada ocre com pilastras e molduras de calcário; no palácio
+ * real (crown) torreões de cal nas pontas com cúpulas e corpo central saliente com pórtico de colunas
+ * (Évora), frontão com brasão do falcão, escadaria e sacada.
+ */
 function palace(k: Kit, O: THREE.Matrix4, w: number, d: number, h: number, crown: boolean) {
   const floors = h > 10 ? 3 : 2, fh = h / floors;
   k.add('stone', box(w + 0.6, 3, d + 0.6, TILE_M.stone), atM(O, 0, -1.2, 0));
   k.add('ashlar', box(w + 0.4, 0.7, d + 0.4, TILE_M.stone), atM(O, 0, 0.35, 0));
   k.add('ochre', box(w, h, d, TILE_M.plaster), atM(O, 0, h / 2, 0));
+  quoins(k, O, w, d, 0.7, h - 1.0);
   for (let f = 1; f < floors; f++) cornice(k, O, w, d, fh * f - 0.1, 0.12);
   cornice(k, O, w, d, h - 0.2, 0.3);
   roof(k, O, w, d, h + 0.35, Math.min(5, d * 0.32), 0.6);
-  const bays = Math.max(3, Math.round(w / 3.4)), sp = w / bays;
-  for (let i = 0; i <= bays; i++) for (const s of [1, -1]) pilaster(k, O, -w / 2 + i * sp, (s * d) / 2 + s * 0.02, 0.7, h - 0.9, s > 0 ? 0 : Math.PI, 0.5);
+  // balaustrada no beiral da frente (Mafra)
+  for (let x = -w / 2 + 0.4; x <= w / 2 - 0.3; x += 0.36) k.add('ashlar', tube(0.07, 0.1, 0.62, 6, 1), atM(O, x, h + 0.42, d / 2 + 0.12));
+  k.add('ashlar', box(w, 0.12, 0.26, 1), atM(O, 0, h + 0.78, d / 2 + 0.12));
+  const tw = crown ? Math.min(7, w * 0.2) : 0; // torreões das pontas
+  const cw = crown ? Math.min(10, w * 0.32) : 0; // corpo central
+  const inner = w / 2 - tw;
+  const bays = Math.max(3, Math.round((w - tw * 2) / 3.4)), sp = (w - tw * 2) / bays;
+  for (let i = 0; i <= bays; i++) for (const s of [1, -1]) pilaster(k, O, -inner + i * sp, (s * d) / 2 + s * 0.02, 0.7, h - 0.9, s > 0 ? 0 : Math.PI, 0.5);
   for (let i = 0; i < bays; i++) {
-    const x = -w / 2 + (i + 0.5) * sp, center = i === Math.floor(bays / 2);
+    const x = -inner + (i + 0.5) * sp, center = crown ? Math.abs(x) < cw / 2 : i === Math.floor(bays / 2);
     for (let f = 0; f < floors; f++) {
       const y = f * fh + fh * 0.5 + (f === 0 ? 0.3 : 0);
-      if (f === 0 && center) continue;
-      windowF(k, O, x, y, d / 2 + 0.03, 0, { stone: true, w: 1.1, h: fh * 0.45, arch: f === floors - 1 });
+      if (!center || f > 0 || !crown) {
+        if (!(f === 0 && center))
+          windowF(k, O, x, y, d / 2 + (center && crown ? 1.03 : 0.03), 0, { stone: true, w: 1.1, h: fh * 0.45, arch: f === floors - 1 });
+      }
       windowF(k, O, x, y, -d / 2 - 0.03, Math.PI, { stone: true, w: 1.1, h: fh * 0.45 });
     }
   }
+  const zf = crown ? d / 2 + 1.0 : d / 2;
+  if (crown) {
+    // corpo central saliente (cal), pilastras dobradas, frontão
+    k.add('lime', box(cw, h + 1.2, 2.0, TILE_M.plaster), atM(O, 0, (h + 1.2) / 2, d / 2));
+    k.add('ashlar', box(cw + 0.4, 0.7, 2.4, TILE_M.stone), atM(O, 0, 0.35, d / 2 + 0.1));
+    cornice(k, O, cw, 2.0, h + 1.0, 0.3);
+    for (const x of [-cw / 2 + 0.3, cw / 2 - 0.3]) pilaster(k, O, x, zf + 0.02, 0.7, h + 0.2, 0, 0.6);
+    const tri = new THREE.Shape();
+    tri.moveTo(-cw / 2 - 0.2, 0);
+    tri.lineTo(cw / 2 + 0.2, 0);
+    tri.lineTo(0, 2.4);
+    tri.closePath();
+    k.add('ashlar', new THREE.ExtrudeGeometry(tri, { depth: 2.3, bevelEnabled: false }), atM(O, 0, h + 1.2, d / 2 - 1.2));
+    crest(k, O, 0, h + 2.0, zf + 0.25, 0, BORDEAUX, 1.0);
+    finials(k, O, [-cw / 2, cw / 2], h + 1.4, zf - 0.3);
+    // pórtico de colunas (Évora) diante do térreo e escadaria
+    const nc = 4;
+    for (let i = 0; i < nc; i++) {
+      const x = -cw / 2 + 1.0 + (i * (cw - 2)) / (nc - 1);
+      k.add('ashlar', box(0.8, 0.4, 0.8, 1), atM(O, x, 0.9, zf + 1.6));
+      k.add('ashlar', tube(0.3, 0.36, fh - 0.4, 12, 1), atM(O, x, 1.1 + (fh - 0.4) / 2, zf + 1.6));
+      k.add('ashlar', box(0.85, 0.35, 0.85, 1), atM(O, x, 1.1 + fh - 0.25, zf + 1.6));
+    }
+    k.add('ashlar', box(cw - 0.6, 0.5, 2.4, TILE_M.stone), atM(O, 0, fh + 1.1, zf + 1.0));
+    balcony(k, O, 0, fh + 1.35, zf + 1.6, 0, cw - 1.2);
+    k.add('ashlar', box(cw, 0.4, 2.8, TILE_M.stone), atM(O, 0, 0.7, zf + 1.4));
+    steps(k, O, 0, zf + 2.8, cw - 1, 0.9);
+    // torreões das pontas com cúpula
+    for (const s of [1, -1]) {
+      const x = s * (w / 2 - tw / 2), th = h + 3.5;
+      const T = atM(O, x, 0, 0);
+      k.add('lime', box(tw, th, d + 1.2, TILE_M.plaster), atM(T, 0, th / 2, 0));
+      quoins(k, T, tw, d + 1.2, 0.7, th - 1);
+      for (let f = 1; f < floors; f++) cornice(k, T, tw, d + 1.2, fh * f - 0.1, 0.12);
+      cornice(k, T, tw, d + 1.2, th - 0.25, 0.3);
+      for (let f = 0; f < floors + 1; f++) {
+        const y = f * fh + fh * 0.5 + (f === 0 ? 0.3 : 0);
+        if (y > th - 1.2) continue;
+        windowF(k, T, 0, y, (d + 1.2) / 2 + 0.03, 0, { stone: true, w: 1.2, h: Math.min(2.2, fh * 0.45), arch: f >= floors - 1 });
+        windowF(k, T, (s * tw) / 2 + s * 0.03, y, 0, (s * Math.PI) / 2, { stone: true, w: 1.1, h: Math.min(2.0, fh * 0.42) });
+      }
+      const rr = Math.min(tw, d) * 0.36;
+      k.add('lime', tube(rr, rr, 1.6, 16, TILE_M.plaster), atM(T, 0, th + 0.8, 0));
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        k.add('ashlar', box(0.35, 1.6, 0.3, 1), atM(T, Math.cos(a) * rr, th + 0.8, Math.sin(a) * rr, -a));
+      }
+      k.add('ashlar', tube(rr + 0.2, rr + 0.2, 0.25, 16, 1), atM(T, 0, th + 1.7, 0));
+      k.add('roof', new THREE.SphereGeometry(rr + 0.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.25, 1), atM(T, 0, th + 1.8, 0));
+      k.add('ashlar', tube(0.4, 0.4, 1.0, 8, 1), atM(T, 0, th + 1.8 + rr * 1.25 + 0.4, 0));
+      k.add('ashlar', new THREE.SphereGeometry(0.48, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), atM(T, 0, th + 2.3 + rr * 1.25 + 0.4, 0));
+      finials(k, T, [0], th + 2.7 + rr * 1.25 + 0.4);
+      for (const sx of [1, -1]) for (const sz of [1, -1]) k.add('ashlar', new THREE.SphereGeometry(0.3, 8, 6), atM(T, (sx * tw) / 2, th + 0.3, (sz * (d + 1.2)) / 2));
+    }
+  }
   // portal: arco, colunas, frontão triangular, brasão do falcão (bordô) e sacada sobre o portal
-  doorF(k, O, 0, d / 2 + 0.03, 0, { stone: true, arch: true, w: 2.2, h: 3.4, canopy: null });
-  for (const s of [1, -1]) k.add('ashlar', tube(0.24, 0.28, fh * 0.92, 10, 1), atM(O, s * 1.9, fh * 0.46 + 0.7, d / 2 + 0.35));
-  const tri = new THREE.Shape();
-  tri.moveTo(-2.6, 0);
-  tri.lineTo(2.6, 0);
-  tri.lineTo(0, 1.4);
-  tri.closePath();
-  k.add('ashlar', new THREE.ExtrudeGeometry(tri, { depth: 0.4, bevelEnabled: false }), atM(O, 0, h - 0.1, d / 2 - 0.1));
-  crest(k, O, 0, fh + fh * 0.5, d / 2 + 0.12, 0, BORDEAUX, 1.3);
-  balcony(k, O, 0, fh + 0.05, d / 2, 0, 3.4);
-  if (crown) finials(k, O, [-w / 2 + 0.4, w / 2 - 0.4], h + 0.2, d / 2);
-  for (const sx of [1, -1]) chimney(k, O, sx * w * 0.3, -d * 0.15, h + 1.6, h + 4.2);
+  doorF(k, O, 0, zf + 0.03, 0, { stone: true, arch: true, w: 2.2, h: 3.4, y: crown ? 0.7 : 0, canopy: null });
+  if (!crown) {
+    for (const s of [1, -1]) k.add('ashlar', tube(0.24, 0.28, fh * 0.92, 10, 1), atM(O, s * 1.9, fh * 0.46 + 0.7, d / 2 + 0.35));
+    const tri = new THREE.Shape();
+    tri.moveTo(-2.6, 0);
+    tri.lineTo(2.6, 0);
+    tri.lineTo(0, 1.4);
+    tri.closePath();
+    k.add('ashlar', new THREE.ExtrudeGeometry(tri, { depth: 0.4, bevelEnabled: false }), atM(O, 0, h - 0.1, d / 2 - 0.1));
+    crest(k, O, 0, fh + fh * 0.5, d / 2 + 0.12, 0, BORDEAUX, 1.3);
+    balcony(k, O, 0, fh + 0.05, d / 2, 0, 3.4);
+  } else crest(k, O, 0, fh * 1.6 + 0.7, zf + 0.12, 0, BORDEAUX, 1.3);
+  for (const sx of [1, -1]) chimney(k, O, sx * w * 0.22, -d * 0.15, h + 1.6, h + 4.2);
 }
 
 /** armazém do porto: pedra com cunhais, portões em arco, telha */
@@ -520,10 +694,10 @@ export class RealmArchitecture {
       const O = mat4(b.x, b.y, b.z, b.yaw);
       switch (b.kind) {
         case 'farol':
-          towerBelem(land, O, b.w, b.h);
+          towerBelem(land, O, b.w, b.h, true);
           break;
         case 'torre':
-          towerBelem(land, O, b.w, b.h);
+          towerBelem(land, O, b.w, b.h, false);
           break;
         case 'campanario':
           bellTower(land, O, b.w, b.h);
@@ -547,14 +721,14 @@ export class RealmArchitecture {
       if (def?.kind === 'monumental') stoneBridge(land, W, br);
       else woodBridge(land, W, br);
     }
-    const lg = land.build(this.mats, true);
+    const lg = land.build(this.mats, true, undefined, PALE);
     this.group.add(lg);
     // ---- camadas instanciadas (2 LODs; o distante só projeta sombra do volume)
     for (const [key, A] of Object.entries(arch)) {
       const list = lists[key];
       if (!list.length) continue;
       const parts = (kit: Kit) =>
-        kit.build(this.mats, true).children.map((m) => ({ geometry: (m as THREE.Mesh).geometry, material: (m as THREE.Mesh).material as THREE.Material }));
+        kit.build(this.mats, true, undefined, PALE).children.map((m) => ({ geometry: (m as THREE.Mesh).geometry, material: (m as THREE.Mesh).material as THREE.Material }));
       const layer = new InstancedLayer(
         'rf.' + key,
         [

@@ -139,7 +139,7 @@ export class Kit {
    * Monta as malhas agrupando materiais que compartilham textura (o tom de cada peça vai na cor do
    * vértice): cantaria, reboco, madeiras, telhados, peças lisas e brasas — ≈ 6 malhas por edifício.
    */
-  build(mats: Record<BMatKey, THREE.MeshStandardMaterial>, castShadow = true, depth?: THREE.Material): THREE.Group {
+  build(mats: Record<BMatKey, THREE.MeshStandardMaterial>, castShadow = true, depth?: THREE.Material, tintK?: Partial<Record<BMatKey, number>>): THREE.Group {
     const g = new THREE.Group();
     const parts = new Map<BMatKey, THREE.BufferGeometry[]>();
     for (const k of Object.keys(this.b) as BMatKey[]) {
@@ -147,7 +147,7 @@ export class Kit {
       if (!geo) continue;
       const lead = GROUP_OF[k];
       // telhas de barro e colmo mais claros que a textura base (fator > 1 permitido na cor do vértice)
-      const tint = new THREE.Color(TINT[k] ?? 0xffffff).multiplyScalar(k === 'tile' ? 1.75 : k === 'thatch' ? 1.35 : k === 'lime' ? 1.2 : 1);
+      const tint = new THREE.Color(TINT[k] ?? 0xffffff).multiplyScalar(k === 'tile' ? 1.75 : k === 'thatch' ? 1.35 : k === 'lime' ? 1.2 : 1).multiplyScalar(tintK?.[k] ?? 1);
       const n = geo.getAttribute('position').count;
       const c = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) c.set([tint.r, tint.g, tint.b], i * 3);
