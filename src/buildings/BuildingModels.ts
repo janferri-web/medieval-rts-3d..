@@ -1256,6 +1256,77 @@ export function buildingKit(id: BuildingId, kingdom: THREE.Color, opts: { pierLe
       k.points.camp = new THREE.Vector3(3, 0, -12);
       break;
     }
+    case 'wall': {
+      // Muralha (lanço de 6 m; +Z local = lado de fora): talude de cantaria, pano de alvenaria com
+      // fiadas, contraforte externo, adarve com ameias e seteiras por fora e parapeito baixo por dentro;
+      // pilar na ponta −X mais alto que o parapeito (fecha a junta com o lanço vizinho, mesmo em ângulo)
+      const L = 6.1, T2 = 2.2, H = 5.6;
+      k.add('ashlar', box(L, 0.9, T2 + 0.9, T.stone), at(O, 0, 0.45, 0.2));
+      k.add('stone', box(L, H - 0.8, T2, T.stone), at(O, 0, 0.8 + (H - 0.8) / 2, 0));
+      for (const y of [1.7, 3.1, 4.5]) for (const s of [-1, 1]) k.add('ashlar', box(L + 0.02, 0.13, 0.06, T.stone), at(O, 0, y, s * (T2 / 2 + 0.01)));
+      k.add('ashlar', box(L + 0.06, 0.3, T2 + 0.5, T.stone), at(O, 0, H + 0.15, 0));
+      k.add('stone', box(L + 0.06, 0.5, 0.45, T.stone), at(O, 0, H + 0.55, T2 / 2 + 0.02));
+      for (let i = 0; i < 3; i++) {
+        const x = -L / 2 + 1.55 + i * 1.75;
+        k.add('stone', box(0.95, 1.05, 0.45, T.stone), at(O, x, H + 1.3, T2 / 2 + 0.02));
+        k.add('ashlar', box(1.05, 0.12, 0.55, T.stone), at(O, x, H + 1.86, T2 / 2 + 0.02));
+        k.add('dark', box(0.1, 0.62, 0.06, 1), at(O, x, H + 1.3, T2 / 2 + 0.26));
+      }
+      k.add('stone', box(L + 0.06, 0.8, 0.35, T.stone), at(O, 0, H + 0.7, -T2 / 2 - 0.05));
+      k.add('stone', box(1.3, H * 0.72, 0.8, T.stone), at(O, 0.4, (H * 0.72) / 2, T2 / 2 + 0.4));
+      k.add('ashlar', box(1.4, 0.24, 0.9, T.stone), at(O, 0.4, H * 0.72, T2 / 2 + 0.4));
+      // pilar da junta (cunhais) e seu topo
+      k.add('ashlar', box(1.0, H + 1.6, T2 + 0.5, T.stone), at(O, -L / 2 + 0.3, (H + 1.6) / 2, 0));
+      k.add('ashlar', box(1.2, 0.22, T2 + 0.7, T.stone), at(O, -L / 2 + 0.3, H + 1.71, 0));
+      k.add('stone', box(0.7, 0.5, 0.7, T.stone), at(O, -L / 2 + 0.3, H + 2.07, 0));
+      k.blocks.push([0, 0, L / 2, T2 / 2 + 0.7]);
+      k.points.door = new THREE.Vector3(0, 0, -T2 / 2 - 2.4);
+      k.points.top = new THREE.Vector3(0, H + 0.4, 0);
+      break;
+    }
+    case 'gate': {
+      // Portão da muralha (6 m): duas torrinhas de cantaria com ameias e telhado de ardósia, arco de
+      // volta perfeita com aduelas, mata-cães sobre o arco, brasão; folhas de madeira ferradas são
+      // peças à parte (`gateLeaves`) que giram para dentro ao abrir
+      const H = 7.4, T2 = 3.0, tw = 1.7, gw = 2.8, gh = 4.2;
+      k.add('stone', archedWall(6.1, H, T2, gw, gh, T.stone), at(O, 0, 0, -T2 / 2));
+      for (const s of [-1, 1]) {
+        const x = s * (6.1 / 2 - tw / 2);
+        k.add('ashlar', box(tw + 0.5, 1.1, T2 + 1.2, T.stone), at(O, x, 0.55, 0.3));
+        k.add('stone', box(tw + 0.3, H + 2.4, T2 + 0.8, T.stone), at(O, x, (H + 2.4) / 2, 0.2));
+        quoins(k, at(O, x, 0, 0.2), tw + 0.3, T2 + 0.8, 0.4, H + 1.6);
+        k.add('ashlar', box(tw + 0.6, 0.28, T2 + 1.1, T.stone), at(O, x, H + 2.5, 0.2));
+        for (const [mx, mz] of [[-0.55, 1.75], [0.55, 1.75], [-0.55, -1.35], [0.55, -1.35]]) k.add('stone', box(0.6, 0.9, 0.5, T.stone), at(O, x + mx, H + 3.1, mz));
+        k.add('roof', coneRoof(1.55, 2.6, 4, T.roof, 0.1), at(O, x, H + 3.1, 0.2, Math.PI / 4));
+        k.add('dark', box(0.1, 0.7, 0.06, 1), at(O, x, 4.6, T2 / 2 + 0.62));
+      }
+      // aduelas em volta do arco (frente e trás)
+      for (const fz of [T2 / 2 + 0.01, -T2 / 2 - 0.01])
+        for (let i = 0; i <= 8; i++) {
+          const a = Math.PI - (i / 8) * Math.PI;
+          const r = gw / 2 + 0.22;
+          k.add('ashlar', box(0.36, 0.5, 0.08, T.stone), at(O, Math.cos(a) * r, gh - gw / 2 + Math.sin(a) * r, fz, 0, 0, a - Math.PI / 2));
+        }
+      // mata-cães sobre o arco e parapeito com ameias
+      for (let i = 0; i < 4; i++) k.add('ashlar', box(0.3, 0.6, 0.6, T.stone), at(O, -1.2 + i * 0.8, H - 0.4, T2 / 2 + 0.25));
+      k.add('stone', box(2.9, 1.0, 0.5, T.stone), at(O, 0, H + 0.3, T2 / 2 + 0.3));
+      for (const x of [-0.9, 0.9]) k.add('stone', box(0.7, 0.8, 0.5, T.stone), at(O, x, H + 1.2, T2 / 2 + 0.3));
+      k.add('ashlar', box(2.9, 0.26, T2, T.stone), at(O, 0, H + 0.13, 0));
+      crest(k, O, 0, gh + 1.1, T2 / 2 + 0.05, 0, kingdom, 0.55);
+      banner(k, 2.2, -0.4, H + 5.4, kingdom);
+      // tímpano de pedra sobre as folhas (as folhas têm 3,3 m; o arco sobe a 4,2 m)
+      k.add('ashlar', box(gw, gh - 3.3, 0.36, T.stone), at(O, 0, (3.3 + gh) / 2, T2 / 2 - 0.62));
+      // soleira e trilhos de ferro
+      k.add('ashlar', box(gw + 0.2, 0.12, T2 + 0.4, T.stone), at(O, 0, 0.06, 0));
+      for (const s of [-1, 1]) k.add('iron', box(0.06, gh - gw / 2, 0.08, 1), at(O, s * (gw / 2 - 0.04), (gh - gw / 2) / 2, T2 / 2 - 0.5));
+      // torres bloqueiam; a passagem é bloqueada à parte quando o portão fecha
+      for (const s of [-1, 1]) k.blocks.push([s * (6.1 / 2 - tw / 2), 0.2, tw / 2 + 0.25, T2 / 2 + 0.6]);
+      k.points.door = new THREE.Vector3(0, 0, -T2 / 2 - 2.4);
+      k.points.top = new THREE.Vector3(0, H + 0.6, 0.6);
+      k.points.passA = new THREE.Vector3(0, 0, T2 / 2 + 0.6);
+      k.points.passB = new THREE.Vector3(0, 0, -T2 / 2 - 0.6);
+      break;
+    }
     case 'fort': {
       // Forte: muralha quadrada de cantaria com adarve e ameias, quatro baluartes redondos com
       // telhado cônico de ardósia, portaria de duas torres com arco, grade levadiça e ponte levadiça
@@ -1478,3 +1549,22 @@ void P;
 
 /** peças arquitetônicas para outros módulos (Reino do Falcão) */
 export { quoins, windowF, doorF, cornice, pilaster, crest, plinth, gable, chimney, finials, steps, dormer, at as atM, M as mat4, T as TILE_M };
+
+/**
+ * Folha do portão da muralha (uma de duas): tábuas verticais de carvalho com mata-juntas, três
+ * ferragens horizontais com dobradiças longas, cravos e argola. Dobradiça na origem; a folha avança
+ * para +X (`side` = −1, folha esquerda) ou −X (`side` = +1, direita), 1,38 × 3,3 m.
+ */
+export function gateLeafKit(side: -1 | 1): Kit {
+  const k = new Kit();
+  const W = 1.38, H = 3.3, dir = -side;
+  for (let i = 0; i < 6; i++) k.box('wood', W / 6 - 0.012, H, 0.12, dir * (W / 12 + (i * W) / 6), H / 2, 0);
+  for (const y of [0.5, 1.65, 2.8]) {
+    k.box('iron', W - 0.06, 0.1, 0.03, dir * (W / 2), y, 0.075);
+    k.box('iron', 0.12, 0.16, 0.05, dir * 0.06, y, 0.06);
+    for (let i = 0; i < 5; i++) k.box('iron', 0.05, 0.05, 0.03, dir * (0.2 + i * 0.26), y, 0.095);
+  }
+  k.box('wood', W - 0.1, 0.14, 0.06, dir * (W / 2), 1.1, -0.085, 0, 0, dir * 0.85);
+  k.add('iron', new THREE.TorusGeometry(0.09, 0.018, 5, 12), M(dir * (W - 0.22), 1.45, 0.1));
+  return k;
+}

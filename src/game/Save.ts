@@ -37,7 +37,7 @@ interface SaveData {
   market: ReturnType<Game['kc']['market']['serialize']>;
   kingdom: ReturnType<Game['kc']['kingdom']['serialize']>;
   felled: number[];
-  buildings: { id: BuildingId; x: number; z: number; y: number; yaw: number; state: string; progress: number; delivered: number; prep: number; hp: number }[];
+  buildings: { id: BuildingId; x: number; z: number; y: number; yaw: number; state: string; progress: number; delivered: number; prep: number; hp: number; rubble?: number }[];
   workers: { name: string; v: string; x: number; z: number; role: string; dep?: number; field?: number; herd?: number; bld?: number; quota?: number | null }[];
   soldiers: { kind: SoldierKind; name: string; x: number; z: number; hp: number; v?: string; storm?: { gear?: Soldier['gear']; blade?: number } }[];
   riders: { kind: MountedKind; name: string; x: number; z: number; hp: number }[];
@@ -64,6 +64,9 @@ interface SaveData {
   /** Reino do Falcão: maré, expedição, barcos locais */
   realm?: ReturnType<NonNullable<Game['realm']>['serialize']>;
   fog?: string;
+  /** Reinos Rivais: estado dos dois reinos do computador e catapultas do jogador */
+  rivals?: ReturnType<NonNullable<Game['rivals']>['serialize']>;
+  catapults?: ReturnType<Game['catapults']['serialize']>;
 }
 
 /**
@@ -113,7 +116,7 @@ export class SaveSystem {
       market: kc.market.serialize(),
       kingdom: kc.kingdom.serialize(),
       felled: [...g.work.fallen.keys()],
-      buildings: blds.map((b) => ({ id: b.spec.id, x: b.pos.x, z: b.pos.z, y: b.pos.y, yaw: b.yaw, state: b.state, progress: b.progress, delivered: b.delivered, prep: b.prep, hp: b.hp })),
+      buildings: blds.map((b) => ({ id: b.spec.id, x: b.pos.x, z: b.pos.z, y: b.pos.y, yaw: b.yaw, state: b.state, progress: b.progress, delivered: b.delivered, prep: b.prep, hp: b.hp, rubble: b.rubble })),
       workers: workers.map((w) => {
           const r = w.role as unknown;
           // reservados (imigrantes a bordo, recrutas na fila, carpinteiros do estaleiro): voltam disponíveis no Porto
@@ -156,6 +159,8 @@ export class SaveSystem {
       logistics: g.campaign.active ? undefined : g.campaign.logistics.serialize(),
       /** neblina de exploração do jogo livre (na campanha, dentro de `campaign`) */
       fog: g.campaign.freeFog(),
+      rivals: g.rivals?.serialize(),
+      catapults: g.catapults.serialize(),
       heroes: g.heroes.serialize(),
       forestWolves: g.forestWolves.serialize(),
       wind: g.windPeople?.serialize(),
@@ -260,7 +265,10 @@ export class SaveSystem {
         b.complete();
         b.hp = s.hp;
       } else b.setProgress(s.progress);
-      if (s.state === 'ruin') b.ruin();
+      if (s.state === 'ruin') {
+        b.ruin();
+        if (s.rubble !== undefined) b.rubble = Math.min(b.rubble, s.rubble);
+      }
       return b;
     });
     const hall = kc.buildings.hall;
@@ -357,6 +365,9 @@ export class SaveSystem {
     // papel de Guerreiro: Arven, missões, loja e colônia voltam por último (edifícios já existem)
     g.adventure.load(d.adventure);
     if (d.realm) g.realm?.load(d.realm);
+    // Reinos Rivais: os dois reinos do computador voltam com edifícios, estoques e exércitos
+    if (d.rivals) void g.startRivals(d.rivals.difficulty, d.rivals);
+    for (const c of d.catapults ?? []) g.kc.siege.restore(c);
     kc.refreshTop();
     kc.toasts.say('Jogo carregado', 'load');
   }

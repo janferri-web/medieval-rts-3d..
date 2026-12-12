@@ -18,7 +18,7 @@ export interface WorkSlot {
   occupant: number | null;
 }
 
-export type DepositOwner = 'kingdom' | 'tribe' | 'wind';
+export type DepositOwner = 'kingdom' | 'tribe' | 'wind' | 'areia' | 'falcao';
 
 export class Deposit {
   readonly group = new THREE.Group();

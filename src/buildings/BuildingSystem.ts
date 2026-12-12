@@ -13,6 +13,7 @@ import { CASTLE_SITE } from '../world/MapConfig';
 import { BALANCE } from '../config/balance';
 import type { NavalNav } from '../naval/NavalNav';
 import type { ShipSpec } from '../naval/ShipTypes';
+import type { FactionId } from '../combat/Targets';
 
 export interface PlaceCheck {
   ok: boolean;
@@ -31,6 +32,15 @@ export class BuildingSystem {
   port!: Port;
   private ghost: THREE.Group | null = null;
   private ghostId: BuildingId | null = null;
+  /** fantasmas da ferramenta de muralha (vários lanços de uma vez) */
+  readonly ghostOk = new THREE.MeshStandardMaterial({ color: 0x6fc46a, transparent: true, opacity: 0.5, roughness: 0.8, depthWrite: false });
+  readonly ghostBad = new THREE.MeshStandardMaterial({ color: 0xd65a4a, transparent: true, opacity: 0.5, roughness: 0.8, depthWrite: false });
+  ghostObject(id: BuildingId) {
+    return this.makeGhost(id);
+  }
+  /** portões: há inimigo perto (fecha) ou gente do reino na passagem (fica aberto) */
+  gateSense: ((b: Building) => { foe: boolean; friend: boolean }) | null = null;
+  private gateT = 0;
   private ghostMat = new THREE.MeshStandardMaterial({ color: 0x6fc46a, transparent: true, opacity: 0.55, roughness: 0.8, depthWrite: false });
   private ghostRing: THREE.Mesh;
 
@@ -42,6 +52,8 @@ export class BuildingSystem {
     private farm: FarmSystem | null,
     private tex: CastleTextures,
     private kingdom: THREE.Color,
+    /** dono dos edifícios deste sistema (reino do jogador ou rival) */
+    readonly faction: FactionId = 'kingdom',
   ) {
     this.group.name = 'edificios';
     const rg = new THREE.RingGeometry(0.96, 1, 48).rotateX(-Math.PI / 2);
@@ -50,6 +62,11 @@ export class BuildingSystem {
     this.ghostRing.visible = false;
     this.group.add(this.ghostRing);
   }
+
+  /** regra de território (Reinos Rivais): motivo para recusar a obra, ou null */
+  territory: ((id: BuildingId, x: number, z: number) => string | null) | null = null;
+  /** outros sistemas de edifícios (reinos rivais): pegadas também contam na sobreposição */
+  others: () => BuildingSystem[] = () => [];
 
   setFarm(f: FarmSystem) {
     this.farm = f;
@@ -83,7 +100,7 @@ export class BuildingSystem {
   // ------------------------------------------------------------------ Porto inicial
   /** Escolhe a margem do lago próxima à aldeia com profundidade para o cargueiro e ergue o Porto. */
   /** margem com profundidade para o cargueiro, terreno do armazém plano; `dist` = distância desejada até `target` */
-  findPortSite(naval: NavalNav, cargo: ShipSpec, box: { x0: number; x1: number; z0: number; z1: number }, target: { x: number; z: number }, dist: number) {
+  findPortSite(naval: NavalNav, cargo: ShipSpec, box: { x0: number; x1: number; z0: number; z1: number }, target: { x: number; z: number }, dist: number, flatMax = 3.2) {
     const W = this.world;
     let best: { x: number; z: number; yaw: number; score: number; L: number } | null = null;
     for (let z = box.z0; z <= box.z1; z += 2)
@@ -123,7 +140,7 @@ export class BuildingSystem {
             hmax = Math.max(hmax, hh);
             if (!this.nav.isFree(wx, wz) && W.waterDepth(wx, wz) <= 0) blocked++;
           }
-        if (hmin < 0.15 || hmax - hmin > 3.2) continue;
+        if (hmin < 0.15 || hmax - hmin > flatMax) continue;
         const dCastle = Math.hypot(x - target.x, z - target.z);
         const score = Math.abs(dCastle - dist) + (hmax - hmin) * 6 + blocked * 3 + L * 0.6;
         if (!best || score < best.score) best = { x, z, yaw, score, L };
@@ -141,6 +158,7 @@ export class BuildingSystem {
     this.clearGround(port);
     this.clearTrees(port, 3);
     this.blockNav(port, 1);
+    this.adoptBuilding(port);
     // píer e rampa contam como chão para quem anda (herói, carregadores)
     for (let i = this.world.platforms.length - 1; i >= 0; i--) if (this.world.platforms[i].owner === 'port') this.world.platforms.splice(i, 1);
     this.world.platforms.push(...port.platforms());
@@ -163,8 +181,27 @@ export class BuildingSystem {
     this.clearGround(port);
     this.clearTrees(port, 3);
     this.blockNav(port, 1);
+    this.adoptBuilding(port);
     this.buildings.push(port);
     this.group.add(port.group);
+    return port;
+  }
+  /** Porto de um reino rival: pronto, numa margem da caixa dada, com pisos próprios (`owner`) */
+  createRivalPort(naval: NavalNav, cargo: ShipSpec, box: { x0: number; x1: number; z0: number; z1: number }, target: { x: number; z: number }, owner: string): Port | null {
+    // margem íngreme: aceita um armazém em encosta (o aterro nivela)
+    const site = this.findPortSite(naval, cargo, box, target, 0) ?? this.findPortSite(naval, cargo, box, target, 0, 6);
+    if (!site) return null;
+    const y = Math.max(0.35, this.world.heightAt(site.x, site.z));
+    const port = new Port(new THREE.Vector3(site.x, y, site.z), site.yaw, this.tex, this.kingdom, site.L, { owner });
+    this.flatten(port, 1, true);
+    this.clearGround(port);
+    this.clearTrees(port, 3);
+    this.blockNav(port, 1);
+    this.adoptBuilding(port);
+    this.buildings.push(port);
+    this.group.add(port.group);
+    this.port = port;
+    this.addPlatforms(port);
     return port;
   }
   addPlatforms(port: Port) {
@@ -173,7 +210,7 @@ export class BuildingSystem {
   }
 
   // ------------------------------------------------------------------ posicionamento
-  check(id: BuildingId, x: number, z: number, yaw: number, opts: { access?: THREE.Vector3 | null; ignoreUnique?: boolean } = {}): PlaceCheck {
+  check(id: BuildingId, x: number, z: number, yaw: number, opts: { access?: THREE.Vector3 | null; ignoreUnique?: boolean; wall?: boolean } = {}): PlaceCheck {
     const spec = BUILDINGS[id];
     const reasons: string[] = [];
     const W = this.world;
@@ -194,7 +231,10 @@ export class BuildingSystem {
         if (W.waterDepth(wx, wz) > 0.02 || h < 0.3) water++;
         else if (!this.nav.isFree(wx, wz)) blocked++;
         if (this.farm?.fieldAt(wx, wz)) field++;
-        for (const b of this.buildings) {
+        for (const b of this.allBuildings()) {
+          if (b.state === 'ruin' && b.rubble <= 0) continue;
+          // lanços de muralha se encostam (a linha nova pode partir da ponta de outra)
+          if (opts.wall && (b.spec.id === 'wall' || b.spec.id === 'gate')) continue;
           if (Math.hypot(b.pos.x - wx, b.pos.z - wz) > Math.hypot(b.spec.w, b.spec.d) / 2 + 1) continue;
           const lx2 = (wx - b.pos.x) * Math.cos(b.yaw) - (wz - b.pos.z) * Math.sin(b.yaw);
           const lz2 = (wx - b.pos.x) * Math.sin(b.yaw) + (wz - b.pos.z) * Math.cos(b.yaw);
@@ -205,6 +245,8 @@ export class BuildingSystem {
     if (water) reasons.push('água');
     if (blocked > (id === 'hall' ? 4 : 1)) reasons.push('obstáculos');
     if (field) reasons.push('lavoura');
+    const terr = this.territory?.(id, x, z);
+    if (terr) reasons.push(terr);
     const maxDiff = id === 'hall' ? 5.5 : 2.8;
     if (hmax - hmin > maxDiff) reasons.push('terreno inclinado');
     // acesso: a porta precisa ser alcançável a partir do armazém
@@ -284,9 +326,19 @@ export class BuildingSystem {
     return g;
   }
 
+  /** edifícios deste sistema e dos outros reinos */
+  allBuildings(): Building[] {
+    const o = this.others();
+    if (!o.length) return this.buildings;
+    const out = [...this.buildings];
+    for (const s of o) if (s !== this) out.push(...s.buildings);
+    return out;
+  }
+
   /** Inicia a obra: cria o edifício no estado de canteiro (sem nivelar ainda: o construtor prepara o terreno). */
   place(id: BuildingId, x: number, z: number, yaw: number, y: number): Building {
     const b = new Building(id, new THREE.Vector3(x, y, z), yaw, this.tex, this.kingdom);
+    this.adoptBuilding(b);
     b.setProgress(0);
     this.buildings.push(b);
     this.group.add(b.group);
@@ -294,11 +346,39 @@ export class BuildingSystem {
     this.blockNav(b, 1);
     return b;
   }
+  /** liga o edifício ao sistema: dono, chão do entulho, navegação liberada na ruína e de volta na reconstrução */
+  adoptBuilding(b: Building) {
+    b.faction = this.faction;
+    b.ground = (x, z) => this.world.groundAt(x, z);
+    b.onRuin = (bb) => {
+      this.blockNav(bb, -1);
+      if (bb.passBlocked) {
+        bb.passBlocked = false;
+        this.nav.orect(bb.pos.x, bb.pos.z, 1.45, 2.2, bb.yaw, -1);
+      }
+      if (bb instanceof Port) for (let i = this.world.platforms.length - 1; i >= 0; i--) if (this.world.platforms[i].owner === bb.owner) this.world.platforms.splice(i, 1);
+      this.onRuin?.(bb);
+    };
+    b.onRestart = (bb) => this.blockNav(bb, 1);
+  }
+  /** aviso de edifício caído (Reinos Rivais: território, avisos) */
+  onRuin: ((b: Building) => void) | null = null;
 
   /** Remove uma obra cancelada (o chamador reembolsa). */
   cancel(b: Building) {
     this.blockNav(b, -1);
     b.group.removeFromParent();
+    const i = this.buildings.indexOf(b);
+    if (i >= 0) this.buildings.splice(i, 1);
+  }
+  /** tira do mapa uma ruína já limpa (o terreno fica livre para outra obra) */
+  remove(b: Building) {
+    if (b.state !== 'ruin') this.blockNav(b, -1);
+    if (b.passBlocked) {
+      b.passBlocked = false;
+      this.nav.orect(b.pos.x, b.pos.z, 1.45, 2.2, b.yaw, -1);
+    }
+    b.dispose();
     const i = this.buildings.indexOf(b);
     if (i >= 0) this.buildings.splice(i, 1);
   }
@@ -363,7 +443,30 @@ export class BuildingSystem {
   }
 
   private blockNav(b: Building, delta: 1 | -1) {
+    // conta uma vez só (ruína libera, reconstrução bloqueia de novo)
+    if ((delta > 0) === b.navBlocked) return;
+    b.navBlocked = delta > 0;
     for (const [cx, cz, hw, hd] of b.worldBlocks()) this.nav.orect(cx, cz, hw, hd, b.yaw, delta);
+  }
+
+  /**
+   * Portões: abertos por padrão; fecham (passagem bloqueada na navegação) com inimigos a menos de 18 m
+   * e ninguém do reino no vão; reabrem quando o perigo passa. Na ruína a passagem fica livre.
+   */
+  private updateGates() {
+    for (const b of this.buildings) {
+      if (b.spec.id !== 'gate') continue;
+      let shut = false;
+      if (b.state === 'done' && this.gateSense) {
+        const s = this.gateSense(b);
+        shut = s.foe && !s.friend;
+      }
+      b.gateWant = shut ? 0 : 1;
+      if (shut !== b.passBlocked) {
+        b.passBlocked = shut;
+        this.nav.orect(b.pos.x, b.pos.z, 1.45, 2.2, b.yaw, shut ? 1 : -1);
+      }
+    }
   }
 
   /** Edifício sob o toque. */
@@ -382,6 +485,10 @@ export class BuildingSystem {
 
   update(dt: number, fx: Parameters<Building['update']>[1]) {
     for (const b of this.buildings) b.update(dt, fx);
+    if ((this.gateT -= dt) <= 0) {
+      this.gateT = 0.5;
+      this.updateGates();
+    }
   }
 }
 

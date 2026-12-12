@@ -201,8 +201,8 @@ export class NavalWorld {
   spawn(cls: ShipClass, faction: Faction['id'], x: number, z: number, heading: number, name: string, look?: Faction): Ship {
     const kit = isKitShip(cls) ? (cls.startsWith('cc_') ? this.ccKit : this.rpKit) : null;
     if (isKitShip(cls) && !kit) throw new Error('barco da campanha sem o kit: ' + cls);
-    const model = isKitShip(cls) ? buildKitShip(kit!, SHIP_SPECS[cls]) : buildShip(SHIP_SPECS[cls], look ?? FACTIONS[faction], this.mats);
-    const s = new Ship(model, look ?? FACTIONS[faction], this.nav, this);
+    const model = isKitShip(cls) ? buildKitShip(kit!, SHIP_SPECS[cls]) : buildShip(SHIP_SPECS[cls], look ?? FACTIONS[faction as 'kingdom'], this.mats);
+    const s = new Ship(model, look ?? FACTIONS[faction as 'kingdom'], this.nav, this);
     s.name = name;
     s.place(x, z, heading);
     this.group.add(s.root);
@@ -508,7 +508,8 @@ export class NavalWorld {
     // edifícios
     for (const bd of this.hooks.buildings()) {
       if (p.x > bd.minX && p.x < bd.maxX && p.z > bd.minZ && p.z < bd.maxZ && p.y < bd.top && bd.target.alive) {
-        bd.target.hit(b.dmg, p, { heavy: true, point: p.clone() });
+        // bala do próprio lado não fere (navio do reino atirando por cima da própria aldeia)
+        if (!b.owner || Diplomacy.hostile(b.owner.faction as FactionId, bd.target.faction)) bd.target.hit(b.dmg, p, { heavy: true, point: p.clone(), by: b.owner ?? undefined });
         this.stats.hits++;
         this.chips.burst('rock', p, b.v.clone().normalize().negate().setY(0.5), Math.round(14 * big), 4.5, 1);
         this.chips.burst('woodChip', p, new THREE.Vector3(0, 1, 0), Math.round(4 * big), 3, 1);
@@ -594,6 +595,18 @@ export class NavalWorld {
             u.hit(a.dmg, a.p, { fire: a.fire });
             this.onArrowHit?.(a.owner, u, a.dmg);
             a.stuck = 0.01;
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (!hit) {
+        // edifícios: a flecha crava na parede; só fere edifício inimigo (incendiária pega fogo)
+        for (const bd of this.hooks.buildings()) {
+          if (a.p.x > bd.minX && a.p.x < bd.maxX && a.p.z > bd.minZ && a.p.z < bd.maxZ && a.p.y < bd.top && a.p.y > bd.top - 18 && bd.target.alive) {
+            if (Diplomacy.hostile(bd.target.faction, a.faction as FactionId)) (bd.target as Target & { hit: (d: number, f: THREE.Vector3, o: object) => void }).hit(a.dmg, a.p, { arrow: true, fire: a.fire, by: a.owner ?? undefined });
+            if (a.fire) this.fx.emit('fire', a.p.x, a.p.y, a.p.z, 2, { size: 0.5 });
+            a.stuck = a.fire ? 5 : 6;
             hit = true;
             break;
           }

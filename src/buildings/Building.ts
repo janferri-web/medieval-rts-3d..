@@ -3,7 +3,7 @@ import type { Target, FactionId, HitOpts } from '../combat/Targets';
 import type { Platform } from '../world/WorldMap';
 import { BUILDINGS, BuildingId, BuildingSpec, KIT_BUILDINGS, KIT_BUILDING_SCALE } from './BuildingTypes';
 import type { WindKit } from '../wind/WindKit';
-import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH, RAMP } from './BuildingModels';
+import { buildingKit, Kit, makeBuildingMaterials, BMatKey, BUILD_DEPTH, RAMP, gateLeafKit } from './BuildingModels';
 import type { CastleTextures } from './Castle';
 import { Castle, PileKind } from './Castle';
 import type { Cost, ResourceType } from '../game/Economy';
@@ -131,6 +131,15 @@ export class Building implements Target {
   /** entulho restante (unidades de trabalho de limpeza) e total ao desabar */
   rubble = 0;
   rubbleTotal = 0;
+  /** portão da muralha: folhas, abertura atual (0 fechado … 1 aberto), pedida, e passagem bloqueada */
+  readonly leaves: THREE.Group[] = [];
+  gateK = 1;
+  gateWant = 1;
+  passBlocked = false;
+  /** a pegada está bloqueada na grade de navegação */
+  navBlocked = false;
+  /** reconstrução de uma ruína (bloqueia a navegação de novo) */
+  onRestart: ((b: Building) => void) | null = null;
   /** chamado uma vez quando o edifício cai (libera a navegação, território, avisos) */
   onRuin: ((b: Building) => void) | null = null;
   /** blocos do desabamento: caem com gravidade e viram o entulho da ruína */
@@ -195,6 +204,16 @@ export class Building implements Target {
           grp.add(mesh);
         }
         this.group.add(grp);
+      }
+      // portão da muralha: duas folhas articuladas (mesmos materiais: sobem com a obra)
+      if (id === 'gate') {
+        for (const side of [-1, 1] as const) {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * 1.4, 0, 1.5 - 0.42);
+          pivot.add(gateLeafKit(side).build(mats, true, depth));
+          this.group.add(pivot);
+          this.leaves.push(pivot);
+        }
       }
       const kit = tpl.kit;
       this.kit = kit;
@@ -498,6 +517,12 @@ export class Building implements Target {
   /** altura do chão (injetada pelo sistema de edifícios): o entulho assenta no relevo */
   ground: ((x: number, z: number) => number) | null = null;
   update(dt: number, fx: Fx) {
+    if (this.leaves.length) {
+      const want = this.state === 'done' ? this.gateWant : this.state === 'ruin' ? this.gateK : 1;
+      this.gateK += THREE.MathUtils.clamp(want - this.gateK, -dt * 0.7, dt * 0.7);
+      this.leaves[0].rotation.y = this.gateK * 1.45;
+      this.leaves[1].rotation.y = -this.gateK * 1.45;
+    }
     if (this.castle) {
       this.castle.update(dt, fx);
       if (this.castle.hp <= 0 && this.state !== 'ruin') this.ruin();
@@ -558,6 +583,13 @@ export class Building implements Target {
 
   /** Reconstrução de um edifício único destruído: volta ao canteiro. */
   restartConstruction() {
+    this.onRestart?.(this);
+    this.rubble = this.rubbleTotal = 0;
+    if (this.debris) {
+      this.debris.removeFromParent();
+      this.debris = null;
+      this.pieces.length = 0;
+    }
     this.state = 'building';
     this.hp = this.maxHp;
     this.fire = 0;

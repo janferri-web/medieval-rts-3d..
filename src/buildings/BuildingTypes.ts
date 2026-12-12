@@ -1,6 +1,6 @@
 import type { Cost } from '../game/Economy';
 
-export type BuildingId = 'hall' | 'house' | 'barracks' | 'stable' | 'market' | 'university' | 'port' | 'blacksmith' | 'church' | 'tavern' | 'fort' | 'tower' | 'workshop' | KitBuildingId;
+export type BuildingId = 'hall' | 'house' | 'barracks' | 'stable' | 'market' | 'university' | 'port' | 'blacksmith' | 'church' | 'tavern' | 'fort' | 'tower' | 'workshop' | 'wall' | 'gate' | KitBuildingId;
 /** edifícios da fronteira (campanha A Coroa da Serra): modelos do kit `rp` */
 export type KitBuildingId = 'rp_warehouse' | 'rp_base' | 'rp_fort' | 'rp_siege';
 
@@ -41,6 +41,8 @@ export const BUILDINGS: Record<BuildingId, BuildingSpec> = {
   // Reinos Rivais: defesas de pedra e a oficina de cerco da aldeia
   fort: { id: 'fort', name: 'Forte', cost: { wood: 260, clay: 320, iron: 80, coins: 160 }, time: 70, unique: false, w: 30, d: 30, h: 14, pop: 0, trips: 2, hp: 7000, buildable: true },
   tower: { id: 'tower', name: 'Torre', cost: { wood: 70, clay: 110, iron: 15 }, time: 28, unique: false, w: 7, d: 7, h: 14, pop: 0, trips: 1, hp: 2600, buildable: true },
+  wall: { id: 'wall', name: 'Muralha', cost: { clay: 22, wood: 6 }, time: 9, unique: false, w: 6, d: 2.6, h: 7.8, pop: 0, trips: 1, hp: 1600, buildable: false },
+  gate: { id: 'gate', name: 'Portão', cost: { clay: 40, wood: 24, iron: 6 }, time: 15, unique: false, w: 6, d: 4.2, h: 10.5, pop: 0, trips: 1, hp: 2400, buildable: false },
   workshop: { id: 'workshop', name: 'Oficina de Catapultas', cost: { wood: 180, clay: 60, iron: 40, coins: 80 }, time: 35, unique: true, w: 20, d: 16, h: 10, pop: 0, trips: 1, hp: 1900, buildable: true },
   // fronteira (só na campanha, na margem norte; pegada = caixa do modelo × KIT_BUILDING_SCALE)
   rp_warehouse: { id: 'rp_warehouse', name: 'Armazém', cost: { wood: 80, clay: 40 }, time: 25, unique: false, w: 12.2, d: 12.6, h: 10.8, pop: 0, trips: 1, hp: 1500, buildable: false },

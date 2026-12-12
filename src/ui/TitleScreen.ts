@@ -49,14 +49,33 @@ export class TitleScreen {
       };
       roles.appendChild(c);
     };
-    card('crown', 'JOGAR COMO REI', 'Administre a aldeia, controle os trabalhadores, construa edifícios e comande suas tropas.', () => this.kingModes());
-    card('sword', 'JOGAR COMO GUERREIRO', 'Explore o reino em terceira pessoa, cumpra as missões do rei e conquiste armas e equipamentos.', () => this.pickHero());
+    card('crown', 'JOGAR COMO REI', 'Construa seu reino do zero enquanto a Aldeia da Areia e o Reino do Falcão crescem, se armam e disputam o mapa — inclusive contra você.', () => this.rivalModes());
+    card('gear', 'TESTES', 'Missões e campanhas pausadas, o jogo livre sem rivais e o modo Guerreiro, para testes.', () => this.kingModes());
     const back = () => this.main();
     this.root.querySelector('.tcol')!.append(this.btn('Voltar', back));
   }
-  /** Rei: jogo livre (como sempre) ou a campanha A Coroa da Serra */
+  /** Reinos Rivais: escolha da dificuldade */
+  private rivalModes() {
+    this.root.innerHTML = `<div class="tbox wide"><h2>Reinos Rivais</h2><p class="tsub">Escolha a dificuldade dos reinos rivais</p><div class="troles"></div><div class="tcol row"></div></div>`;
+    const roles = this.root.querySelector('.troles')!;
+    const card = (ic: Parameters<typeof icon>[0], title: string, text: string, d: 'facil' | 'normal' | 'dificil') => {
+      const c = el('button', 'trole', `<i>${icon(ic)}</i><b>${title}</b><span>${text}</span>`);
+      c.onclick = (e) => {
+        e.stopPropagation();
+        this.close();
+        this.g.campaign.startFreeFog();
+        void this.g.startRivals(d);
+      };
+      roles.appendChild(c);
+    };
+    card('shield', 'FÁCIL', 'Trégua de 20 minutos, rivais mais lentos e levas pequenas.', 'facil');
+    card('sword', 'NORMAL', 'Trégua de 15 minutos; os rivais crescem no seu ritmo e atacam com força crescente.', 'normal');
+    card('fort', 'DIFÍCIL', 'Trégua de 10 minutos, economia rival acelerada e exércitos grandes.', 'dificil');
+    this.root.querySelector('.tcol')!.append(this.btn('Voltar', () => this.roles()));
+  }
+  /** Testes (missões pausadas): jogo livre sem rivais, campanha, guerreiro e missões prontas */
   private kingModes() {
-    this.root.innerHTML = `<div class="tbox wide"><h2>Jogar como Rei</h2><p class="tsub">Escolha a partida</p><div class="troles"></div><div class="tcol row"></div></div>`;
+    this.root.innerHTML = `<div class="tbox wide"><h2>Testes</h2><p class="tsub">Missões pausadas — só para testes</p><div class="troles"></div><div class="tcol row"></div></div>`;
     const roles = this.root.querySelector('.troles')!;
     const card = (ic: Parameters<typeof icon>[0], title: string, text: string, fn: () => void, img?: string) => {
       const c = el('button', 'trole' + (img ? ' timg' : ''), `${img ? `<img src="${img}" alt="">` : ''}<i>${icon(ic)}</i><b>${title}</b><span>${text}</span>`);
@@ -66,7 +85,7 @@ export class TitleScreen {
       };
       roles.appendChild(c);
     };
-    card('crown', 'JOGO LIVRE', 'A aldeia, a economia e o exército sem roteiro: construa e explore no seu ritmo. O mapa se revela conforme suas unidades avançam.', () => {
+    card('crown', 'JOGO LIVRE', 'A aldeia, a economia e o exército sem rivais nem roteiro. O mapa se revela conforme suas unidades avançam.', () => {
       this.close();
       this.g.campaign.startFreeFog();
     });
@@ -74,6 +93,7 @@ export class TitleScreen {
       this.close();
       this.g.campaign.startNew();
     }, 'campaign/rp_m01_a_outra_margem.jpg');
+    card('sword', 'JOGAR COMO GUERREIRO', 'Explore o reino em terceira pessoa, cumpra as missões do rei e conquiste armas e equipamentos.', () => this.pickHero());
     card('gear', 'TESTAR MISSÕES', 'Comece direto numa missão já preparada (salvamento à parte, o seu jogo não é tocado).', () => this.tests());
     this.root.querySelector('.tcol')!.append(this.btn('Voltar', () => this.roles()));
   }

@@ -72,6 +72,9 @@ import { TitleScreen } from '../ui/TitleScreen';
 import type { Champion } from '../heroes/Champion';
 import { ForestWolves } from '../animals/ForestWolves';
 import { loadWolfModel } from '../storm/WolfModel';
+import type { BuildingSystem } from '../buildings/BuildingSystem';
+import { Rivals } from '../rivals/Rivals';
+import { CatapultSystem } from '../units/Catapult';
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -120,6 +123,9 @@ export class Game {
   readonly herds: Herd[] = [];
   /** jogo do reino (etapa 5): economia, edifícios, interface */
   kc!: KingdomController;
+  /** Reinos Rivais (partida no modo Rei): null fora dela */
+  rivals: Rivals | null = null;
+  catapults!: CatapultSystem;
   saves!: SaveSystem;
   /** arco 1: Os Senhores da Tempestade (tribo, raio, lobos, conselheiros) */
   storm!: StormArc;
@@ -174,7 +180,10 @@ export class Game {
     if (this.saves.pending || this.kc.sandbox || this.adventure.warrior) return;
     if (new URLSearchParams(location.search).has('travessia')) this.campaign.startCrossing();
     else if (papel === 'guerreiro') this.adventure.beginWarrior();
-    else if (papel !== 'rei') new TitleScreen(this);
+    else if (new URLSearchParams(location.search).has('rivais')) {
+      this.campaign.startFreeFog();
+      void this.startRivals((new URLSearchParams(location.search).get('rivais') || 'normal') as never);
+    } else if (papel !== 'rei') new TitleScreen(this);
     else if (new URLSearchParams(location.search).has('campanha')) this.campaign.startNew();
   }
 
@@ -313,6 +322,8 @@ export class Game {
     this.combat.world = this.world;
     this.setupFarm();
     // etapa 5: o jogo começa só com o Porto, oito trabalhadores e o cargueiro
+    this.catapults = new CatapultSystem(this);
+    this.combat.engineList = () => this.catapults.list;
     this.kc = new KingdomController(this);
     if (IN_FALCON) {
       // Reino do Falcão: a expedição chega pelo mar (sem aldeia, sem Porto do reino)
@@ -573,13 +584,36 @@ export class Game {
     const out: (Target & { pos: THREE.Vector3 })[] = this.units.units.filter((u) => !u.dead);
     // criaturas (lobos): flechas e estilhaços também as atingem
     for (const c of this.combat?.creatures() ?? []) if (c.alive) out.push(c);
+    // catapultas em terra (flechas e balas também as atingem)
+    for (const c of this.catapults?.list ?? []) if (c.alive && !c.busy) out.push(c);
+    return out;
+  }
+  /** começa (ou recarrega) a partida de Reinos Rivais */
+  async startRivals(difficulty: import('../rivals/RivalConfig').Difficulty, saved?: ReturnType<Rivals['serialize']>) {
+    if (this.rivals) return this.rivals;
+    const r = (this.rivals = new Rivals(this));
+    if (saved) await r.load(saved);
+    else await r.start(difficulty);
+    return r;
+  }
+  /** sistemas de edifícios de todos os reinos (o do jogador primeiro) */
+  buildingSystems(): BuildingSystem[] {
+    const out: BuildingSystem[] = this.kc?.buildings ? [this.kc.buildings] : [];
+    if (this.rivals) for (const r of this.rivals.kingdoms) out.push(r.sys);
+    return out;
+  }
+  allBuildings(): Building[] {
+    const sys = this.buildingSystems();
+    if (sys.length === 1) return sys[0].buildings;
+    const out: Building[] = [];
+    for (const s of sys) out.push(...s.buildings);
     return out;
   }
   /** edifícios atingíveis por projéteis (caixas alinhadas que envolvem cada parte) */
   buildingTargets(): { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] {
     const out: { target: Target; minX: number; maxX: number; minZ: number; maxZ: number; top: number }[] = [];
-    for (const b of this.kc?.buildings.buildings ?? []) {
-      if (!b.alive || b.state !== 'done') continue;
+    for (const b of this.allBuildings()) {
+      if (!b.alive || (b.state !== 'done' && b.progress < 0.3)) continue;
       if (b.castle) for (const o of b.castle.obstacles) out.push({ target: b, ...o, top: b.pos.y + 15 });
       else {
         const r = Math.hypot(b.spec.w, b.spec.d) / 2;
@@ -763,6 +797,8 @@ export class Game {
       this.updateHerds(sdt, cam);
       this.combat.update(sdt);
       this.kc.update(sdt);
+      this.rivals?.update(sdt);
+      this.catapults.update(sdt);
       this.storm.update(sdt);
       this.campaign.update(sdt);
       this.realm?.update(sdt);
@@ -972,6 +1008,8 @@ export class Game {
       this.updateHerds(dt, this.rts.camera);
       this.combat.update(dt);
       this.kc.update(dt);
+      this.rivals?.update(dt);
+      this.catapults.update(dt);
       this.storm.update(dt);
       this.campaign.update(dt);
       this.realm?.update(dt);

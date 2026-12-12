@@ -296,13 +296,13 @@ for (const cls of ['caravel', 'nau', 'galleon', 'rp_scout', 'rp_colonist', 'rp_a
 
 /** Identidade visual de cada povo. */
 export interface Faction {
-  id: 'kingdom' | 'invaders';
+  id: 'kingdom' | 'invaders' | 'areia' | 'falcao';
   name: string;
   color: string; // cor principal (faixas do casco, bandeiras)
   accent: string;
   sailEmblem: 'pine' | 'cross' | 'falcon';
 }
-export const FACTIONS: Record<Faction['id'], Faction> = {
+export const FACTIONS: Record<'kingdom' | 'invaders', Faction> = {
   kingdom: { id: 'kingdom', name: 'Reino do Norte', color: '#2f4f9a', accent: '#c29a45', sailEmblem: 'pine' },
   invaders: { id: 'invaders', name: 'Invasores do Sul', color: '#8e1f1c', accent: '#e8e2d0', sailEmblem: 'cross' },
 };

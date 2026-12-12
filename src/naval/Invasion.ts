@@ -223,7 +223,7 @@ export class InvasionScenario {
       ['swordsman', 38, 0, 'Eirik'], ['spearman', 36, -2, 'Ulf'],
     ];
     for (const [k, x, z, nm] of guard) this.arm(this.spawnLand(k, x, z, nm, 'kingdom'));
-    combat.buildings = [castle];
+    combat.buildingList = () => [castle];
     combat.refuge.set(castle.yardCenter.x - 18, 0, castle.yardCenter.z + 22);
     this.running = true;
     this.phase = 1;

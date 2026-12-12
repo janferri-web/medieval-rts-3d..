@@ -18,8 +18,11 @@ const _v = new THREE.Vector3();
  * fuga dos trabalhadores e contagem de forças.
  */
 export class CombatSystem {
-  /** edifícios atacáveis em terra (castelo) */
-  buildings: Target[] = [];
+  /** edifícios atacáveis em terra (todos os reinos) */
+  buildingList: () => Target[] = () => [];
+  get buildings() {
+    return this.buildingList();
+  }
   refuge = new THREE.Vector3();
   /** refúgio por facção (a tribo foge para o salão de Tharok) */
   refuges: Partial<Record<string, THREE.Vector3>> = {};
@@ -48,6 +51,10 @@ export class CombatSystem {
     }
     return true;
   }
+  /** partida de Reinos Rivais: as tropas do jogador também atacam edifícios inimigos ao alcance */
+  rivalsOn = false;
+  /** máquinas de cerco (catapultas): alvos de qualquer soldado inimigo ao alcance */
+  engineList: () => (Target & { pos: THREE.Vector3; busy?: boolean })[] = () => [];
   /** criaturas fora do UnitManager (lobos): alvos e ameaças */
   creatures: () => (Target & { pos: THREE.Vector3 })[] = () => [];
 
@@ -107,6 +114,31 @@ export class CombatSystem {
         const d = Math.hypot(p.x - u.pos.x, p.z - u.pos.z) - b.radius;
         if (d < Math.min(maxDist, 8)) best = b;
       }
+    // reinos em guerra (Reinos Rivais): sem tropas inimigas por perto, a infantaria ataca os edifícios
+    // inimigos ao alcance (a cavalaria não derruba paredes; o cerco tem a própria mira)
+    if (!best && !u.carrier && u.kind !== 'worker') {
+      let bc = maxDist;
+      for (const c of this.engineList()) {
+        if (!c.alive || c.busy || !Diplomacy.hostile(c.faction, u.faction)) continue;
+        const d = Math.hypot(c.pos.x - u.pos.x, c.pos.z - u.pos.z);
+        if (d < bc) {
+          bc = d;
+          best = c;
+        }
+      }
+    }
+    if (!best && !u.carrier && (u as unknown as { mounted?: boolean }).mounted !== true && u.kind !== 'worker' && (RIVAL_FACTIONS.has(u.faction) || this.rivalsOn)) {
+      let bb = maxDist + 6;
+      for (const t of this.buildings) {
+        const b = t as Target & { edgeDist?: (x: number, z: number) => number; state?: string };
+        if (!b.alive || !b.edgeDist || b.state === 'ruin' || !Diplomacy.hostile(b.faction, u.faction)) continue;
+        const d = b.edgeDist(u.pos.x, u.pos.z);
+        if (d < bb) {
+          bb = d;
+          best = b;
+        }
+      }
+    }
     return best;
   }
 
@@ -192,7 +224,7 @@ export class CombatSystem {
     this.tcache = new Map();
     try {
       for (const u of this.units()) {
-        if (u.kind !== 'worker' || u.dead) continue;
+        if (u.kind !== 'worker' || u.dead || (u as unknown as { noFlee?: boolean }).noFlee) continue;
         const w = u as Worker;
         const threat = this.nearestThreat(w.pos, w.faction, 24);
         if (threat) {

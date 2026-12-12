@@ -339,6 +339,12 @@ export class Soldier extends Unit {
           if (st) {
             t.hit(dmg + st.elemental, this.pos, { by: this, elemental: st.elemental, stun: st.stun });
             Soldier.onStormHit?.(t, this, tp, st.stun);
+          } else if (t.targetKind === 'building') {
+            // infantaria contra edifício: tocha e machado (pouco dano, fogo na madeira)
+            (t as unknown as { hit: (d: number, f: THREE.Vector3, o: object) => void }).hit(dmg, this.pos, { by: this, torch: true });
+            const fp = _w.set(this.pos.x + Math.sin(this.yaw) * 1.4, this.pos.y + 1.4, this.pos.z + Math.cos(this.yaw) * 1.4);
+            this.combat?.naval.fx.emit('fire', fp.x, fp.y, fp.z, 2, { spread: 0.3, size: 0.6, vy: 0.6 });
+            this.combat?.naval.fx.emit('smoke', fp.x, fp.y + 0.6, fp.z, 1, { spread: 0.3, size: 0.8 });
           } else t.hit(dmg, this.pos, { by: this });
           this.combat?.sfx.clash(this.pos.x, this.pos.z);
         }
@@ -429,8 +435,10 @@ export class Soldier extends Unit {
       if (!this.moving || this.repath <= 0) {
         this.repath = 1.2;
         const run = d > this.runDist;
-        // para corpo a corpo: aproxima-se até o alcance (cavaleiros: por um ponto ao lado do alvo)
-        const ap = this.approachPoint(tp, d, reach, _w);
+        // para corpo a corpo: aproxima-se até o alcance (cavaleiros: por um ponto ao lado do alvo);
+        // edifício: vai à parede mais próxima, cada soldado num trecho dela (tochas ao redor)
+        const eb = t.targetKind === 'building' && this.kind !== 'archer' ? (t as unknown as { edgePoint?: (x: number, z: number, o: THREE.Vector3) => THREE.Vector3 }) : null;
+        const ap = eb?.edgePoint ? eb.edgePoint(this.pos.x + Math.sin(this.id * 2.4) * 7, this.pos.z + Math.cos(this.id * 2.4) * 7, _w) : this.approachPoint(tp, d, reach, _w);
         this.moveTo(ap.x, ap.z, undefined, { clip: `${this.prefix}${run ? 'Run' : 'Walk'}`, speed: run ? this.runSpeed : this.walkSpeed });
       }
       return;
@@ -583,6 +591,11 @@ export class Soldier extends Unit {
  * a largura além de um homem.
  */
 export function bodyDist(t: Target, x: number, z: number, tp: THREE.Vector3): number {
+  // edifício: até a borda da pegada (a parede), não até o centro
+  if (t.targetKind === 'building') {
+    const b = t as unknown as { edgeDist?: (x: number, z: number) => number };
+    if (b.edgeDist) return Math.max(0, b.edgeDist(x, z) - 1.1);
+  }
   const u = t as unknown as { bodyHalf?: number; bodyR?: number; yaw?: number; pos?: THREE.Vector3 };
   if (!u.bodyHalf || u.yaw === undefined || !u.pos) return Math.hypot(tp.x - x, tp.z - z);
   const fx = Math.sin(u.yaw), fz = Math.cos(u.yaw);

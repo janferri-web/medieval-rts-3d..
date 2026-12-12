@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Ship } from './Ship';
 import type { NavalWorld } from './NavalWorld';
 import type { Target } from '../combat/Targets';
+import { Diplomacy } from '../combat/Factions';
+import type { FactionId } from '../combat/Targets';
 
 const _p = new THREE.Vector3();
 
@@ -89,7 +91,7 @@ export class ShipAI {
     let bd = maxD;
     for (const e of this.naval.ships) {
       // navio que arriou a bandeira não é mais alvo
-      if (!e.alive || e.struck || e.faction === this.ship.faction) continue;
+      if (!e.alive || e.struck || !Diplomacy.hostile(e.faction as FactionId, this.ship.faction as FactionId)) continue;
       const d = Math.hypot(e.x - this.ship.x, e.z - this.ship.z);
       if (d < bd) {
         bd = d;
@@ -210,7 +212,7 @@ export class ShipAI {
     let best: Ship | null = null;
     let bd = s.spec.range;
     for (const e of this.naval.ships) {
-      if (!e.alive || e.struck || e.faction === s.faction) continue;
+      if (!e.alive || e.struck || !Diplomacy.hostile(e.faction as FactionId, s.faction as FactionId)) continue;
       const d = Math.hypot(e.x - s.x, e.z - s.z);
       if (d < bd && (s.canBear(1, e.x, e.z) || s.canBear(-1, e.x, e.z))) {
         bd = d;

@@ -827,3 +827,13 @@ body.cine .rftest, body.cine .fbar { display: none !important; }
 .btitle .vsrow { justify-content: flex-start; }
 .aport .avs { position: absolute; left: 1px; bottom: 1px; display: flex; text-decoration: none; background: rgba(60, 110, 55, 0.72); border-radius: 3px; padding: 0 1px; }
 .aport .avs svg { width: 10px; height: 10px; }
+
+/* Reinos Rivais: estado dos dois rivais (trégua ou exército) logo abaixo da barra superior */
+.rrchip { position: fixed; z-index: 11; top: calc(max(6px, env(safe-area-inset-top)) + 44px); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 3px 6px; border-radius: 14px; border: 1px solid rgba(230, 194, 90, 0.35); background: rgba(24, 20, 14, 0.72); color: #f1e6cc; font: 600 12px/1 system-ui, sans-serif; cursor: pointer; }
+.rrchip .rrk { display: flex; align-items: center; gap: 3px; padding: 3px 6px 3px 4px; border-radius: 10px; border-left: 3px solid var(--c); background: rgba(255, 255, 255, 0.05); }
+.rrchip .rrk svg { width: 14px; height: 14px; }
+.rrchip .rrk.dead { opacity: 0.55; text-decoration: line-through; }
+body.titled .rrchip { display: none; }
+.rrrow { display: grid; grid-template-columns: 1fr; gap: 3px; padding: 8px 10px; margin: 4px 0; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.rrrow span { display: flex; align-items: center; gap: 4px; font-size: 12px; opacity: 0.9; }
+.rrrow span svg { width: 14px; height: 14px; }

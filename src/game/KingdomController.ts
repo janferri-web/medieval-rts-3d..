@@ -7,7 +7,7 @@ import { TRIBE } from '../world/MapConfig';
 import { BuildingSystem } from '../buildings/BuildingSystem';
 import { Building, Port } from '../buildings/Building';
 import { studyArt } from '../ui/StudyArt';
-import { BUILDINGS, BuildingId, BUILD_ORDER, SATISFACTION_BONUS, KIT_BUILDINGS } from '../buildings/BuildingTypes';
+import { BUILDINGS, BuildingId, BUILD_ORDER, SATISFACTION_BONUS, KIT_BUILDINGS, TERRITORY_R } from '../buildings/BuildingTypes';
 import { buildingKit, makeBuildingMaterials } from '../buildings/BuildingModels';
 import { StoreRef } from '../buildings/Store';
 import { CargoTrader, PorterRole, StevedoreRole } from './Trade';
@@ -18,6 +18,7 @@ import type { Soldier } from '../units/Soldier';
 import { SHIP_SPECS } from '../naval/ShipTypes';
 import { BALANCE } from '../config/balance';
 import { TopBar, ActionBubble, Sheet, PlaceBar, Toasts, MiniPanel, chip, stepper, actBtn, card, costHtml, resIcon, bar, el, icon, fmt, Tab } from '../ui/KingdomUI';
+import { DEFENSE } from '../rivals/RivalConfig';
 import { herdArt } from '../ui/StudyArt';
 import { FertilizeRole } from '../farm/Fertilizer';
 import { ICON, type IconName } from '../ui/Icons';
@@ -36,6 +37,10 @@ import type { Deposit } from '../resources/Deposits';
 import { Herd } from '../animals/Herd';
 import { ShepherdRole } from '../animals/Shepherd';
 import { RecruitSystem } from './Recruit';
+import { SiegeControl } from '../rivals/SiegeControl';
+import { WallTool, WALL_STEP } from '../rivals/WallTool';
+import { Diplomacy } from '../combat/Factions';
+import { Building as BuildingCls } from '../buildings/Building';
 import { ArmySelect, classOf } from './ArmySelect';
 
 type Mode =
@@ -44,6 +49,7 @@ type Mode =
   | { kind: 'expand'; f: Field; n: Field; ok: boolean }
   | { kind: 'pasture'; h: Herd; ok: boolean }
   | { kind: 'herd'; x: number; z: number; placed: boolean; ok: boolean }
+  | { kind: 'wall'; ok: boolean }
   | null;
 
 type Sel =
@@ -119,10 +125,14 @@ export class KingdomController {
   readonly placeBar = new PlaceBar();
   readonly toasts = new Toasts();
   readonly panel = new MiniPanel();
+  /** catapultas, ruínas e ataque a edifícios rivais (Reinos Rivais) */
+  readonly siege: SiegeControl;
   private pastureMesh: THREE.Mesh | null = null;
   private availEl = el('div', 'avail');
   readonly fert: FertilityOverlay;
   mode: Mode = null;
+  /** ferramenta de muralha (lanços + portão) */
+  readonly walls: WallTool;
   sel: Sel = null;
   private uiT = 0;
   private nameI = 0;
@@ -141,6 +151,7 @@ export class KingdomController {
 
   constructor(private g: Game) {
     this.kingdom = new Kingdom(this.economy, this.market);
+    this.siege = new SiegeControl(g, this);
     this.store = g.store;
     g.work.economy = this.economy;
     this.thumbs = new Thumbs(g.renderer, g.scene.environment);
@@ -157,6 +168,7 @@ export class KingdomController {
       if (this.sel?.kind === 'field' || this.sel?.kind === 'herd') this.sel = null;
       this.selRing.visible = false;
     };
+    this.walls = new WallTool(this.g, this);
     this.placeBar.onCancel = () => this.cancelMode();
     this.placeBar.onConfirm = () => this.confirmMode();
     this.placeBar.onRotate = (d) => this.rotateMode(d);
@@ -170,6 +182,35 @@ export class KingdomController {
     FarmerBehavior.yieldMul = (f) => f.fertility * this.kingdom.farmMul * 1.15;
     BuilderRole.speedMul = () => this.kingdom.workMul;
     StevedoreRole.carryMul = () => this.kingdom.carryMul;
+  }
+
+  /** regras dos Reinos Rivais no sistema de edifícios do jogador (território, sobreposição, perdas) */
+  private hookRivals() {
+    const g = this.g;
+    this.buildings.others = () => g.buildingSystems();
+    this.buildings.territory = (id, x, z) => (g.rivals ? g.rivals.territory.check('kingdom', id, x, z, !!this.buildings.hall?.alive) : null);
+    this.buildings.onRuin = (b) => {
+      g.rivals?.playerLost(b);
+      if (this.sel?.kind === 'building' && this.sel.b === b) this.clearSel();
+    };
+    // portões da muralha: fecham com inimigo a 18 m e ninguém do reino no vão (5 m)
+    this.buildings.gateSense = (b) => {
+      let foe = false, friend = false;
+      for (const u of g.units.units) {
+        if (u.dead) continue;
+        const d = Math.hypot(u.pos.x - b.pos.x, u.pos.z - b.pos.z);
+        if (d > 18) continue;
+        if (u.faction === 'kingdom') friend ||= d < 5;
+        else if (Diplomacy.hostile(u.faction, 'kingdom')) foe = true;
+      }
+      return { foe, friend };
+    };
+    // edifício do reino atacado: aviso (no máximo a cada 20 s por edifício)
+    BuildingCls.onAttacked = (b) => {
+      if (b.faction !== 'kingdom' || !g.rivals) return;
+      const by = g.rivals.kingdoms.find((k) => k.wave?.target === 'kingdom');
+      this.toasts.say(`${b.spec.name} sob ataque${by ? ` (${by.def.short})` : ''}`, 'attack');
+    };
   }
 
   // ================================================================== início da partida
@@ -205,7 +246,8 @@ export class KingdomController {
       g.addHerd(new THREE.Vector3(pas.x, 0, pas.z), 9);
     }
     this.recruit = new RecruitSystem(this);
-    g.combat.buildings = this.buildings.buildings;
+    g.combat.buildingList = () => g.allBuildings();
+    this.hookRivals();
     if (SANDBOX) this.setupSandbox();
     this.refreshTop();
   }
@@ -234,7 +276,7 @@ export class KingdomController {
     for (const r of RESOURCE_TYPES) this.economy.stock[r] = stock[r] ?? 0;
     this.economy.coins = coins;
     this.recruit = new RecruitSystem(this);
-    g.combat.buildings = this.buildings.buildings;
+    g.combat.buildingList = () => g.allBuildings();
     this.refreshTop();
   }
 
@@ -651,9 +693,11 @@ export class KingdomController {
       return true;
     }
     const cam = g.rts.camera;
+    const troops = this.army.current();
+    // ordem pendente da catapulta (mover / atacar)
+    if (this.siege.pending) return this.siege.tap(g.groundPick(ndc), troops);
     // unidade?
     let u = g.units.pick(ndc, cam, cam.aspect);
-    const troops = this.army.current();
     // trabalhador selecionado + toque num barco do reino: ele vai embarcar (colono)
     const selW = this.sel?.kind === 'unit' && this.sel.u.kind === 'worker' ? (this.sel.u as Worker) : null;
     if (selW && !selW.dead && !selW.staff && !selW.reserved && !selW.carrier && g.campaign && !troops.length) {
@@ -682,8 +726,10 @@ export class KingdomController {
     if (u && !u.dead) {
       // tropas selecionadas + toque num inimigo: ordem de ataque; sem tropas, só informação
       if (u.faction !== 'kingdom') {
-        if (troops.length) this.recruit.orderAttackTarget(troops, u as unknown as Soldier);
-        else this.selectUnit(u);
+        if (troops.length) {
+          g.rivals?.breakTruce(u.faction);
+          this.recruit.orderAttackTarget(troops, u as unknown as Soldier);
+        } else this.selectUnit(u);
         return true;
       }
       // toque duplo num soldado: seleciona os próximos da mesma classe
@@ -723,6 +769,18 @@ export class KingdomController {
         if (troops.length) this.recruit.orderAttackTarget(troops, wolf as unknown as Soldier);
         else this.toasts.say(g.storm.wolves.wolves.includes(wolf) ? 'Lobo da alcateia · selecione tropas para afastá-la' : 'Lobo da floresta · seu couro pode ser obtido por Kael', 'wolf');
         return true;
+      }
+    }
+    // catapulta sob o toque (própria: painel; inimiga: atacar com as tropas)
+    if (!b && this.siege.tap(p, troops)) return true;
+    // edifício (ou ruína) de outro reino: atacar com as tropas, informação ou limpar a ruína
+    if (!b && g.rivals) {
+      for (const k of g.rivals.kingdoms) {
+        const rb = k.sys.pick(ray.ray);
+        if (rb) {
+          this.siege.rivalBuilding(rb, k.sys, troops);
+          return true;
+        }
       }
     }
     // com soldados selecionados, toque no chão = ordem de movimento
@@ -940,7 +998,23 @@ export class KingdomController {
         fn: () => (ruin ? this.rebuild(ruin, w) : this.beginPlacement(id, w)),
       }, needHall ? '<div class="csub" style="opacity:.7">requer Salão Real</div>' : ''));
     }
+    // muralha: traçada em lanços de 6 m, com portão
+    {
+      const ws = BUILDINGS.wall;
+      const needHall = !this.buildings.hall;
+      const sub = `${costHtml(ws.cost, this.economy)}<span class="cost">/${WALL_STEP} m</span>`;
+      grid.appendChild(card(this.buildingThumb('gate'), 'Muralha', sub, { label: 'Traçar', disabled: needHall || !this.economy.canAfford(ws.cost), fn: () => this.beginWall() }, needHall ? '<div class="csub" style="opacity:.7">requer Salão Real</div>' : '<div class="csub" style="opacity:.75">toque no início e no fim · setas: portão</div>'));
+    }
     body.appendChild(grid);
+  }
+
+  beginWall() {
+    this.sheet.close();
+    this.bubble.hide();
+    this.mode = { kind: 'wall', ok: false };
+    this.walls.begin();
+    this.placeBar.show(true);
+    this.walls.info();
   }
 
   beginPlacement(id: BuildingId, builder: Worker | null) {
@@ -955,6 +1029,11 @@ export class KingdomController {
   private modeTap(p: THREE.Vector3) {
     const m = this.mode!;
     if (m.kind === 'expand' || m.kind === 'pasture') return;
+    if (m.kind === 'wall') {
+      this.walls.tap(p);
+      m.ok = this.walls.ok;
+      return;
+    }
     if (m.kind === 'herd') {
       m.x = p.x;
       m.z = p.z;
@@ -1009,6 +1088,11 @@ export class KingdomController {
   }
   private rotateMode(d: 1 | -1) {
     const m = this.mode;
+    if (m?.kind === 'wall') {
+      this.walls.shiftGate(d);
+      m.ok = this.walls.ok;
+      return;
+    }
     if (m?.kind !== 'build') return;
     m.yaw += d * (Math.PI / 12);
     this.updateBuildGhost();
@@ -1018,6 +1102,7 @@ export class KingdomController {
     this.mode = null;
     this.placeBar.hide();
     this.buildings.hideGhost();
+    if (m?.kind === 'wall') this.walls.cancel();
     this.g.farm.hidePreview();
     this.fert.hide();
     if (this.pastureMesh) this.pastureMesh.visible = false;
@@ -1027,6 +1112,15 @@ export class KingdomController {
   }
   private confirmMode() {
     const m = this.mode;
+    if (m?.kind === 'wall') {
+      if (!this.walls.ok) return this.toasts.say('Recursos insuficientes', 'coins');
+      if (this.walls.confirm()) {
+        this.mode = null;
+        this.placeBar.hide();
+        this.refreshTop();
+      }
+      return;
+    }
     if (!m || !m.ok) return;
     if (m.kind === 'expand') {
       const cost = BALANCE.farm.levels[m.f.level + 1].cost as Cost;
@@ -1091,7 +1185,11 @@ export class KingdomController {
   assignBuilder(w: Worker, b: Building) {
     // campanha: obra na margem norte busca o material no armazém da fronteira (ou nas provisões do desembarque)
     const store = (this.g.campaign?.active && b.pos.z < -118 ? this.g.campaign.logistics.builderStore(b.pos) : null) ?? this.store;
-    w.setRole(new BuilderRole(w, b, this.buildings, store, this.g.fx, this.g.nav, (bb) => this.onBuilt(bb)));
+    w.setRole(new BuilderRole(w, b, this.buildings, store, this.g.fx, this.g.nav, (bb) => {
+      this.onBuilt(bb);
+      // muralha: o construtor segue para o próximo lanço sem construtor
+      if (bb.spec.id === 'wall' || bb.spec.id === 'gate') this.later(0.3, () => this.walls.next(bb, w));
+    }));
   }
   private rebuild(b: Building, w: Worker | null) {
     const builder = w && w.available ? w : this.takeAvailable(b.pos);
@@ -1128,7 +1226,7 @@ export class KingdomController {
   onBuilt(b: Building) {
     // cais e armazéns da logística têm aviso próprio (mais explicativo)
     const lg = this.g.campaign?.logistics;
-    if (b.spec.id !== 'rp_warehouse' && b !== lg?.port)
+    if (b.spec.id !== 'rp_warehouse' && b !== lg?.port && b.spec.id !== 'wall' && b.spec.id !== 'gate')
       this.toasts.say(`${b.spec.name} ${/^(Casa|Base|Igreja|Oficina|Taverna|Universidade)/.test(b.spec.name) ? 'concluída' : 'concluído'}`, b.spec.id === 'house' ? 'house' : 'crown');
     lg?.onBuilt(b);
     if (b.spec.id === 'blacksmith') {
@@ -1181,6 +1279,11 @@ export class KingdomController {
       return this.sheet.open('b' + b.id, b.spec.name, img, [{ id: 'obra', label: 'Obra', icon: 'hammer', render: (body) => this.renderSite(body, b) }]);
     }
     if (b.state === 'ruin') {
+      // Reinos Rivais: entulho de verdade (limpa-se antes de reerguer ou construir outra coisa no lugar)
+      if (this.g.rivals && b.rubble > 0) {
+        this.sheet.close();
+        return this.siege.openRuin(b, this.buildings);
+      }
       return this.sheet.open('b' + b.id, `${b.spec.name} (ruína)`, img, [{ id: 'r', label: 'Ruína', icon: 'hammer', render: (body) => {
         body.appendChild(card(img, b.spec.name, costHtml(b.spec.cost, this.economy), { label: 'Reconstruir', disabled: !this.economy.canAfford(b.spec.cost), fn: () => this.rebuild(b, null) }));
       } }]);
@@ -1247,6 +1350,13 @@ export class KingdomController {
       case 'stable':
         tabs.push({ id: 'r', label: 'Cavalaria', icon: 'horse', render: (body) => this.recruit.renderRecruit(body, 'stable') });
         break;
+      case 'workshop':
+        tabs.push({ id: 'c', label: 'Catapultas', icon: 'catapult', render: (body) => this.siege.renderWorkshop(body, b) });
+        break;
+      case 'tower':
+      case 'fort':
+        tabs.push({ id: 'd', label: 'Defesa', icon: 'tower', render: (body) => this.renderDefense(body, b) });
+        break;
     }
     // campanha: armazém da fronteira, cais da fronteira, base e forte
     const camp = this.g.campaign?.active ? this.g.campaign.buildingTabs(b) : null;
@@ -1255,6 +1365,18 @@ export class KingdomController {
       return;
     }
     this.sheet.open('b' + b.id, b.spec.name, img, tabs);
+  }
+
+  /** Torre e Forte: resistência, alcance das flechas e território que sustentam */
+  private renderDefense(body: HTMLElement, b: Building) {
+    const d = DEFENSE[b.spec.id as keyof typeof DEFENSE];
+    const chips = el('div', 'mpchips');
+    chips.innerHTML =
+      chip(icon('health'), `${Math.round((b.hp / b.maxHp) * 100)}%`, 'Resistência', b.hp / b.maxHp) +
+      (d ? chip(icon('arrow'), `${d.range} m`, 'Alcance') + chip(icon('sword'), `${d.arrows}×${d.dmg}`, 'Flechas') : '') +
+      chip(icon('territory'), `${TERRITORY_R[b.spec.id] ?? 0} m`, 'Território');
+    body.appendChild(chips);
+    body.appendChild(el('div', 'mpnote', `${icon('tower')}Atira sozinha nos inimigos ao alcance. Catapultas e tochas a derrubam mais depressa; flechas quase não a danificam.`));
   }
 
   private renderSite(body: HTMLElement, b: Building) {
@@ -1761,6 +1883,7 @@ export class KingdomController {
 
   update(dt: number) {
     if (this.sandbox) this.fillInfinite();
+    this.siege.update(dt);
     for (let i = this.timers.length - 1; i >= 0; i--) {
       const tm = this.timers[i];
       tm.t -= dt;
