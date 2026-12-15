@@ -6,3 +6,5 @@ coroas/dist-offline/
 *.jks
 *.keystore
 __pycache__/
+android-elementos/sdk/
+android-elementos/build/

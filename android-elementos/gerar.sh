@@ -4,7 +4,9 @@ cd "$(dirname "$0")"
 root="$(pwd)"
 bt="$root/sdk/android-15"
 jar="$root/sdk/android-35/android.jar"
-out="$root/../Tres-Coroas-Elementos-1.10.1.apk"
+ver="$(sed -n 's/.*versionName="\([^"]*\)".*/\1/p' app/AndroidManifest.xml)"
+out="$root/../entrega/Tres-Coroas-$ver.apk"
+[ -e "$out" ] && { echo "Já existe $out (não sobrescrevo)"; exit 1; }
 mkdir -p build/{classes,web}
 cp -r ../coroas/{src,index.html,package.json} build/web/
 ln -sfn "$root/../coroas/node_modules" build/web/node_modules

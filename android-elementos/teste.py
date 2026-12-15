@@ -3,7 +3,8 @@ from urllib.parse import unquote,urlsplit
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 import mimetypes
-apk=ZipFile('../Tres-Coroas-Elementos-1.10.1.apk')
+import sys
+apk=ZipFile(sys.argv[1] if len(sys.argv)>1 else '../entrega/Tres-Coroas-1.11.0-redesenho-teste.apk')
 assert apk.testzip() is None
 for src in Path('build/web/dist').rglob('*'):
  if src.is_file():assert apk.read('assets/game/'+str(src.relative_to('build/web/dist')))==src.read_bytes()

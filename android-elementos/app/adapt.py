@@ -29,7 +29,9 @@ patch('src/main.js', '  progress(0, e.message);', '''  progress(0, /WebGL/i.test
   retry.onclick=()=>location.reload();
   $("load").append(retry);''')
 for file in ('src/view.js','src/varkor.js'):
-    patch(file,'Math.min(1.6, devicePixelRatio)','Math.min(1.35, devicePixelRatio, Math.sqrt(1450000 / (innerWidth * innerHeight)))')
+    # Nitidez no celular: até 1,75× (antes 1,35×) com teto de ~1,9 milhão de pixels;
+    # o ajuste adaptativo do jogo baixa até 1× se o aparelho ficar lento.
+    patch(file,'Math.min(2, devicePixelRatio)','Math.min(1.75, devicePixelRatio, Math.sqrt(1900000 / (innerWidth * innerHeight)))')
 patch('src/view.js','sun.shadow.mapSize.set(1536, 1536)','sun.shadow.mapSize.set(1024, 1024)')
 patch('src/view.js','antialias: true','antialias: (navigator.deviceMemory || 4) >= 6')
 patch('index.html','<head>','''<head>
