@@ -23,6 +23,7 @@ import {
 } from "./game.js";
 import { inSight, sources } from "./sight.js";
 import { announced } from "./dragon.js";
+import { escortStep } from "./escort.js";
 
 export const escortSize = 6;
 const ranks = [
@@ -96,9 +97,12 @@ export function setPilot(s, on) {
   f.escortRequested = false;
   f.squad = [];
   halt(h);
+  delete f.escortOrder;
   for (const u of guards(s, f)) {
     delete u.escort;
     delete u.rejoin;
+    delete u.quiet;
+    leaveCover(u);
     halt(u);
   }
 }
@@ -188,8 +192,11 @@ export function requestEscort(w, s, types) {
     }
     delete u.escort;
     delete u.rejoin;
+    delete u.quiet;
+    leaveCover(u);
     halt(u);
   }
+  if (!types.length) delete f.escortOrder;
   f.squad = types.slice();
   f.escortRequested = !!types.length;
   enlist(w, s, f, h);
@@ -207,52 +214,11 @@ function enlist(w, s, f, h) {
     u.escort = true;
   }
 }
-export function formation(w, s, f, list) {
+export function formation(w, s, f, list, note) {
   const h = champion(s, f);
   if (!h || !f.escortRequested) return;
   if (s.time % 1 === 0) enlist(w, s, f, h);
-  let n = 0;
-  for (const u of list) {
-    if (!u.escort) continue;
-    const index = n++;
-    if (u.evading > s.time) continue;
-    const gap = dist(h, u);
-    // Os soldados mais distantes conservam a rota por alguns passos.
-    if (gap > 12 || (u.rejoin && gap > 5)) {
-      if (!u.rejoin || !u.dest || dist(h, u.dest) > 4) {
-        command(w, [u], h);
-        u.rejoin = true;
-      }
-      u.withdraw = true;
-      continue;
-    }
-    u.rejoin = false;
-    u.withdraw = false;
-    if (h.mark != null) u.mark = h.mark;
-    else delete u.mark;
-    u.expedition = h.expedition;
-    const b = s.sites[h.focus];
-    if (destructible(b)) {
-      if (u.focus !== h.focus) {
-        u.wp = null;
-        u.focus = h.focus;
-        u.dest = b.slots[index + 1] || b.gate;
-      }
-      continue;
-    }
-    u.focus = null;
-    const [angle, radius] = ranks[index % ranks.length];
-    const a = (h.angle || 0) + angle,
-      r = radius + (mounted(u.kind) ? 0.75 : 0);
-    const slot = w.near({ x: h.x + r * Math.sin(a), z: h.z + r * Math.cos(a) });
-    if (!slot) continue;
-    if (dist(u, slot) < 1.45) {
-      u.dest = u.wp = null;
-    } else if (!u.dest || dist(u.dest, slot) > 1.6) {
-      u.dest = slot;
-      u.wp = null;
-    }
-  }
+  escortStep(w, s, f, list, note);
 }
 export function attackNearest(w, s, aim = null) {
   const f = s.teams[s.player],

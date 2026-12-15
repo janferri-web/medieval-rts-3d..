@@ -1375,6 +1375,11 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
     return;
   }
   if (u.ambush && !u.dest) return;
+  // Escolta escondida com o herói: só reage se for atingida.
+  if (u.quiet && !u.dest && !(s.time - u.hurt < 3)) {
+    u.mode = "idle";
+    return;
+  }
   if (u.evading > s.time && !u.dest) return;
   if (u.withdraw && u.dest) {
     u.mode = "walk";
@@ -1917,7 +1922,7 @@ function worldTick(w, s) {
     if (f.auto && !f.civilOnly && fire && fire.at - s.time === 1.5)
       evade(w, s, f.heroMode ? list.filter((u) => u.kind !== "hero") : list);
     if (f.heroMode) {
-      formation(w, s, f, list);
+      formation(w, s, f, list, note);
       if (f.auto && s.time % 1 === 0) {
         royalSupport(w, s, f, note);
         royalMarch(w, s, f, note);
@@ -2079,11 +2084,16 @@ function worldTick(w, s) {
       const f = s.teams[u.team];
       f.revive = s.time + 45;
       if (f.heroMode) {
+        // Libera as reservas; o último pedido fica guardado para o retorno.
+        if (f.squad?.length) f.lastSquad = f.squad.slice();
         f.escortRequested = false;
         f.squad = [];
+        delete f.escortOrder;
         for (const soldier of owned(s, f))
           if (soldier.escort) {
             delete soldier.escort;
+            delete soldier.quiet;
+            leaveBrush(soldier);
             halt(soldier);
           }
       }

@@ -21,6 +21,7 @@ import { heroDock, chronicle } from "./masteryUI.js";
 import { specialize } from "./mastery.js";
 import { fieldsFor } from "./groves.js";
 import { brush, setAmbush, leaveBrush, brushAt } from "./ambush.js";
+import { setOrder } from "./escort.js";
 import { brushMap } from "./brushView";
 import {
   installArt,
@@ -123,7 +124,12 @@ async function start() {
     acc = 0,
     until = 0,
     seen = null;
-  const pad = pilotControls();
+  const pad = pilotControls((kind) => {
+    const r = setOrder(w, s, kind);
+    show(r.msg, 1.3);
+    if (r.ok) tone(560);
+    update();
+  });
   let watching = false;
   let follow = true,
     draft = [],
@@ -1076,7 +1082,7 @@ async function start() {
     if (id === "help" && me().heroMode) {
       h = "Modo Herói";
       body =
-        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Após uma queda, o herói retorna em 45 s.</p>";
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
     }
     if (id === "goals") {
       const badges = {
@@ -2351,6 +2357,13 @@ async function start() {
           l: "shop",
           escape: "halt",
         }[key];
+        const order = { z: "proteger", x: "focar", c: "emboscar", v: "recuar", b: "manter" }[key];
+        if (order) {
+          const r = setOrder(w, s, order);
+          show(r.msg, 1.3);
+          update();
+          return;
+        }
         if (button) action(button);
       }
       return;

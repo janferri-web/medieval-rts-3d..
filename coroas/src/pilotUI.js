@@ -6,8 +6,10 @@ import { champion } from "./game.js";
 import { escortSize, guards } from "./pilot.js";
 import { dist } from "./world.js";
 import { reserveInfo } from "./march.js";
+import { ESCOLTA } from "./config/melhorias.js";
+import { orders, orderLabel, orderIcon, escortOrder } from "./escort.js";
 
-export function pilotControls() {
+export function pilotControls(onOrder = () => {}) {
   const root = document.createElement("div");
   root.id = "pilot";
   document.body.insertBefore(root, document.getElementById("modal"));
@@ -21,7 +23,10 @@ export function pilotControls() {
  </div>
  <div id="squad"><strong id="aid"></strong><button data-act="escort">${pic("flag")}<span>Escolta</span><b></b></button>
  <button data-act="halt" aria-label="Parar ou cancelar mira">■ <span>Parar</span></button></div>
- <div id="returning"></div>`;
+ <div id="returning"></div>
+ <div id="radial" hidden role="menu" aria-label="Ordens da escolta">${orders
+   .map((k) => `<span role="menuitem" data-order="${k}">${pic(orderIcon[k])}<small>${orderLabel[k]}</small></span>`)
+   .join("")}<i></i></div>`;
   const stick = root.querySelector("#stick"),
     ball = stick.querySelector("b"),
     squad = root.querySelector("[data-act=escort]"),
@@ -78,6 +83,93 @@ export function pilotControls() {
       d = Math.sin(yaw);
     return { x: a * c + b * d, z: -a * d + b * c };
   }
+  // Menu radial: segurar o botão Escolta abre as cinco ordens; arrastar
+  // escolhe, soltar confirma e voltar ao centro cancela. Toque curto continua
+  // abrindo a ficha de tropas.
+  const radial = root.querySelector("#radial"),
+    items = [...radial.querySelectorAll("[data-order]")];
+  const R = 92;
+  let press = null,
+    timer = 0,
+    swallow = false,
+    picked = null,
+    ambushReady = false;
+  function openRadial() {
+    const r = squad.getBoundingClientRect();
+    const cx = Math.max(R + 40, Math.min(innerWidth - R - 40, r.left + r.width / 2)),
+      cy = Math.max(R + 36, Math.min(innerHeight - 40, r.top - 26));
+    radial.style.left = cx + "px";
+    radial.style.top = cy + "px";
+    items.forEach((el, i) => {
+      // Semicírculo acima do botão: nada cobre a escolta nem o analógico.
+      const a = -Math.PI + (i * Math.PI) / 4;
+      el.style.transform = `translate(${Math.cos(a) * R}px,${Math.sin(a) * R}px)`;
+      el.dataset.angle = a;
+    });
+    items[2].querySelector("small").textContent = ambushReady ? "Disparar" : orderLabel.emboscar;
+    radial.hidden = false;
+    swallow = true;
+    pick(null);
+  }
+  function pick(k) {
+    picked = k;
+    items.forEach((el) => el.classList.toggle("chosen", el.dataset.order === k));
+    radial.classList.toggle("cancel", !k);
+  }
+  function closeRadial(apply) {
+    clearTimeout(timer);
+    timer = 0;
+    const was = !radial.hidden;
+    radial.hidden = true;
+    press = null;
+    if (was && apply && picked) onOrder(picked);
+    picked = null;
+  }
+  squad.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || press != null) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    swallow = false;
+    squad.setPointerCapture?.(e.pointerId);
+    timer = setTimeout(openRadial, ESCOLTA.segurar * 1000);
+  });
+  squad.addEventListener("pointermove", (e) => {
+    if (!press || e.pointerId !== press.id || radial.hidden) return;
+    const r = radial.getBoundingClientRect();
+    const dx = e.clientX - r.left,
+      dy = e.clientY - r.top,
+      d = Math.hypot(dx, dy);
+    if (d < R * ESCOLTA.centro * 1.6) return pick(null);
+    const a = Math.atan2(dy, dx);
+    let best = null,
+      gap = Infinity;
+    for (const el of items) {
+      const b = +el.dataset.angle,
+        g = Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      if (g < gap) {
+        gap = g;
+        best = el.dataset.order;
+      }
+    }
+    pick(best);
+  });
+  const finish = (apply) => (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    closeRadial(apply);
+  };
+  squad.addEventListener("pointerup", finish(true));
+  squad.addEventListener("pointercancel", finish(false));
+  squad.addEventListener("lostpointercapture", finish(true));
+  // O clique que encerra um toque longo não abre a ficha.
+  squad.addEventListener(
+    "click",
+    (e) => {
+      if (!swallow) return;
+      swallow = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
   function render(s, f, tool) {
     const active = !!f.heroMode;
     document.body.classList.toggle("piloting", active);
@@ -105,13 +197,21 @@ export function pilotControls() {
       ? "A caminho · " + moving
       : "";
     squad.setAttribute("aria-pressed", !!f.escortRequested);
+    const order = escortOrder(f);
+    ambushReady = order === "emboscar" && group.some((u) => u.ambush);
+    squad.dataset.order = f.escortRequested ? order : "";
+    const icon = f.escortRequested ? orderIcon[order] : "flag";
+    if (squad.dataset.icon !== icon) {
+      squad.dataset.icon = icon;
+      squad.querySelector(".art").outerHTML = pic(icon);
+    }
     squad.querySelector("span").textContent = !f.escortRequested
       ? "Pedir escolta"
       : group.length === 0
         ? "Aguardando"
-        : count < f.squad.length
-          ? "A caminho"
-          : "Escolta";
+        : order !== "proteger" || count >= f.squad.length
+          ? orderLabel[order]
+          : "A caminho";
     squad.querySelector("b").textContent = f.escortRequested
       ? count + "/" + f.squad.length
       : "×" + escortSize;
@@ -122,6 +222,7 @@ export function pilotControls() {
         (group.length - count) +
         " a caminho"
       : "Solicitar até seis soldados";
+    if (f.escortRequested) squad.title += " · segure para dar ordens";
     const aiming = tool.startsWith("aim");
     root.querySelector("[data-act=halt] span").textContent = aiming
       ? "Cancelar"
@@ -205,7 +306,7 @@ export function pilotControls() {
     root.dataset.realm = f.id;
     showRealm = f.id;
   }
-  return { reset, keys, vector, render };
+  return { reset, keys, vector, render, closeRadial };
 }
 import {
   roster,

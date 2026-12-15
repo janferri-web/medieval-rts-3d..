@@ -610,3 +610,67 @@ body.piloting #modal [data-act="load"][disabled] {
     top: 104px;
   }
 }
+
+/* Escolta tática: menu radial de cinco ordens (segurar e arrastar). */
+#radial {
+  position: fixed;
+  z-index: 40;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+#radial[hidden] {
+  display: none;
+}
+#radial > i {
+  position: absolute;
+  left: -27px;
+  top: -27px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px dashed #f3c86c88;
+  background: radial-gradient(#0b1a20cc, #0b1a2088);
+}
+#radial.cancel > i {
+  border-color: #f3c86c;
+  background: radial-gradient(#3a1a12dd, #0b1a20aa);
+}
+#radial > span {
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: var(--glass, #0b1a20e6);
+  border: 1px solid var(--metal, #857a62);
+  color: var(--ivory, #f4ead2);
+  transition: transform 0.12s ease-out, box-shadow 0.12s;
+  box-shadow: 0 3px 10px #0008;
+}
+#radial > span .art {
+  width: 30px;
+  height: 30px;
+}
+#radial > span small {
+  max-width: 58px;
+  letter-spacing: -0.2px;
+  font-size: 10px;
+  line-height: 1;
+  margin-top: 1px;
+}
+#radial > span.chosen {
+  border-color: var(--focus, #f3c86c);
+  box-shadow: 0 0 0 2px #0b1a20, 0 0 14px #f3c86caa;
+  background: #23414c;
+}
+body.piloting #squad [data-act="escort"][data-order="focar"],
+body.piloting #squad [data-act="escort"][data-order="emboscar"],
+body.piloting #squad [data-act="escort"][data-order="recuar"],
+body.piloting #squad [data-act="escort"][data-order="manter"] {
+  border-color: #f3c86c;
+}

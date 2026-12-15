@@ -27,6 +27,8 @@ export const ESCOLTA = {
   focoAlcance: 26,
   emboscadaBusca: 34, // capim aceito a até N m do herói
   recuoSeguro: 18, // distância de segurança de rivais visíveis
+  giro: 0.6, // rad por tique: giro máximo da formação em curvas fechadas
+  disparo: 22, // Emboscar de novo: ataca o rival visível mais próximo até N m
 };
 
 // 3. Heróis adversários
