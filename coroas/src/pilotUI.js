@@ -23,7 +23,8 @@ export function pilotControls(onOrder = () => {}) {
  ${[2, 3].map((i) => '<button class="orb cast c' + i + '" data-act="cast-' + i + '"><b></b><span></span></button>').join("")}
  </div>
  <div id="squad"><strong id="aid"></strong><button data-act="escort">${pic("flag")}<span>Escolta</span><b></b></button>
- <button data-act="halt" aria-label="Parar ou cancelar mira">■ <span>Parar</span></button></div>
+ <button data-act="halt" aria-label="Parar ou cancelar mira">■ <span>Parar</span></button>
+ <button class="recall" data-act="recall" aria-label="Retornar à praça">${pic("home")}<span>Retornar</span></button></div>
  <div id="returning"></div>
  <div id="radial" hidden role="menu" aria-label="Ordens da escolta">${orders
    .map((k) => `<span role="menuitem" data-order="${k}">${pic(orderIcon[k])}<small>${orderLabel[k]}</small></span>`)
@@ -232,6 +233,19 @@ export function pilotControls(onOrder = () => {}) {
       "chosen",
       h.mark != null || h.focus != null || h.expedition != null,
     );
+    // Retornar: o anel enche durante o canal; toque de novo cancela.
+    const back = root.querySelector(".recall"),
+      r = f.recall;
+    back.classList.toggle("channel", !!r);
+    back.style.setProperty(
+      "--progress",
+      r ? Math.min(1, (s.time - r.at) / (r.until - r.at)) * 360 + "deg" : "0deg",
+    );
+    back.querySelector("span").textContent = r
+      ? Math.max(0, Math.ceil(r.until - s.time)) + " s"
+      : "Retornar";
+    back.title = r ? "Cancelar retorno" : "Retornar à praça · 6 s parado (T)";
+    back.setAttribute("aria-pressed", !!r);
     const roll = root.querySelector(".evade"),
       left = Math.ceil((h.rollReady || 0) - s.time);
     roll.disabled = left > 0;

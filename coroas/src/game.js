@@ -95,6 +95,7 @@ import {
 } from "./dragon.js";
 import { dist, edge, cell } from "./world.js";
 import { initLookouts, lookoutStep, scoutStep } from "./recon.js";
+import { recallStep } from "./recall.js";
 import { logHit, heroDown } from "./bounty.js";
 import {
   is as specIs,
@@ -2152,6 +2153,7 @@ function worldTick(w, s) {
     }
   }
   clearNest(w, s);
+  recallStep(w, s, note);
   for (const u of s.units)
     if (u.hp <= 0 && (u.kind !== "w" || u.damageAt === s.time))
       s.fallen.push({ ...u, since: s.time });

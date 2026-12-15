@@ -226,6 +226,18 @@
 #squad b {
   color: #ace4da;
 }
+/* Retornar: o contorno enche como um relógio durante o canal. */
+#squad .recall {
+  position: relative;
+}
+#squad .recall.channel {
+  border-color: transparent;
+  background:
+    linear-gradient(#284953, #0b222b) padding-box,
+    conic-gradient(#ffd27a var(--progress), #ffffff26 0) border-box;
+  border: 2px solid transparent;
+  color: #fff3cf;
+}
 #pilot:not(.down) #returning,
 #pilot.down :is(#duel, #squad, #stick) {
   display: none;

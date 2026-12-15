@@ -3,6 +3,7 @@ import { shopSheet } from "./royalShop.js";
 import { portrait } from "./portraits.js";
 import { trade, selectTalent, level as heroLevel } from "./legacy.js";
 import { sidestep, switchWeapon } from "./pilot.js";
+import { startRecall, cancelRecall } from "./recall.js";
 import { skillPad, aimFromStick } from "./skillPad.js";
 import "./settlement.css";
 import {
@@ -25,7 +26,7 @@ import { setOrder } from "./escort.js";
 import { brushMap } from "./brushView";
 import { drawRecon, scoutMenu } from "./reconUI.js";
 import { requestScout } from "./recon.js";
-import { RECONHECIMENTO } from "./config/melhorias.js";
+import { RECONHECIMENTO, RETORNO } from "./config/melhorias.js";
 import {
   installArt,
   illustrate,
@@ -1085,7 +1086,7 @@ async function start() {
     if (id === "help" && me().heroMode) {
       h = "Modo Herói";
       body =
-        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. Segure o minimapa (ou clique com o botão direito) para enviar um batedor. Fique 6 s sozinho junto a uma torre de observação para tomá-la. A mordida de Varkor marca o chão: role no fechamento.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. Segure o minimapa (ou clique com o botão direito) para enviar um batedor. Fique 6 s sozinho junto a uma torre de observação para tomá-la. A mordida de Varkor marca o chão: role no fechamento. Retornar (tecla T) leva o herói à praça após 6 s parado; dano, movimento, golpe, técnica ou esquiva interrompem, e a escolta volta andando.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
     }
     if (id === "goals") {
       const badges = {
@@ -1269,9 +1270,30 @@ async function start() {
         if (hero) v.panTo(hero);
         return;
       }
+      if (id === "recall") {
+        if (!hero) return;
+        if (f.recall) {
+          cancelRecall(s, f);
+          show("Retorno cancelado", 1.2);
+        } else {
+          const error = startRecall(s, f, hero);
+          if (error) show(error, 1.3);
+          else {
+            pad.reset();
+            follow = true;
+            show("Retornando · " + RETORNO.canal + " s parado", 1.4, null, {
+              icon: pic("home"),
+            });
+          }
+        }
+        tool = "";
+        update();
+        return;
+      }
       if (["strike", "protect", "halt"].includes(id)) {
         if (!hero) return;
         if (id === "halt") {
+          cancelRecall(s, f);
           lower(hero);
           if (!aiming()) {
             pad.reset();
@@ -2433,6 +2455,7 @@ async function start() {
           f: "strike",
 
           q: "roll",
+          t: "recall",
           e: "swap",
           l: "shop",
           escape: "halt",

@@ -1388,6 +1388,25 @@ export function criarCena(
     const dragao = s.events?.[6]?.guard;
     if (dragao?.kind === "dragon" && dragao.hp > 0 && mostrar(s.events[6], dragao))
       varkor(dragao, s, t);
+    // Retorno (melhoria 8): só o dono vê o canal — não revela herói escondido.
+    for (const f of s.teams || []) {
+      const r = f.recall;
+      if (!r || !meu(f.id)) continue;
+      const h = s.units.find((u) => u.id === r.id && u.hp > 0);
+      if (!h) continue;
+      const k = Math.min(1, Math.max(0, (t - r.at) / (r.until - r.at)));
+      const n = 40,
+        lit = Math.round(n * k);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283 - 1.571;
+        grao(lado(h, a, 1.6, 0.12), i < lit ? 0.17 : 0.1, i < lit ? 0xffd77a : 0x8fb7c4, i < lit ? 0.95 : 0.45);
+      }
+      for (let i = 0; i < 8; i++) {
+        const v = (t * 0.8 + noise(i, 96)) % 1;
+        grao(lado(h, noise(i, 97) * 6.283, 0.9 * noise(i, 98), 0.2 + v * (1.5 + 2 * k)), 0.1, 0xfff2c0, (0.3 + 0.6 * k) * (1 - v));
+      }
+      aura(acima(h, 0.9), 0.8 + 0.5 * k, 0xffd77a, 0.12 + 0.25 * k);
+    }
     for (const q of s.poison || []) {
       const u = s.units.find((x) => x.id === q.id && x.hp > 0);
       if (!u || !(meu(u.team) || mostrar(u, q))) continue;

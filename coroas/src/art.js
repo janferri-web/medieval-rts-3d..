@@ -68,6 +68,13 @@ const eye =
   round(24, 24, 5, "#0b2635") +
   round(21, 21, 2, "white", "none");
 const art = {
+  // Retornar: Salão com a porta acesa e a seta de volta.
+  home:
+    g("timber", "M10 22L24 11L38 22V42H10Z") +
+    g("red", "M5 24L24 7L43 24L39 27L24 14L9 27Z") +
+    g("coin", "M19 42V32Q24 26 29 32V42Z", "#7a3d12", 1.3) +
+    g("blue", "M24 7V1L32 3.5L24 6Z", "#20365c", 1) +
+    pen("M44 36Q44 46 34 46M34 46L37 42M34 46L38 48", "#fff0be", 2.4),
   wood: log(6, 23) + log(18, 27) + log(10, 13),
   food:
     group(

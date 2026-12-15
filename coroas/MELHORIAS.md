@@ -14,7 +14,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 5 | Visão e reconhecimento | implementado · verificado | `test/visao.js`, `test/visaoUI.py` (capturas em `verificacao/visao`) |
 | 6 | Recompensa pela cabeça do herói | implementado · verificado | `test/recompensa.js`, `test/recompensaUI.py` (capturas em `verificacao/recompensa`) |
 | 7 | Varkor e a disputa pelo Coração | implementado · verificado | `test/varkor.js`, `test/crown.js`, `test/varkorUI.py` (capturas em `verificacao/varkor7`) |
-| 8 | Retorno voluntário à base | pendente | |
+| 8 | Retorno voluntário à base | implementado · verificado | `test/retorno.js`, `test/retornoUI.py` (capturas em `verificacao/retorno`) |
 | 9 | Renascimento por nível | pendente | |
 | 10 | Carreira permanente e conquistas | pendente | |
 
@@ -198,3 +198,22 @@ Mantidos: modelo 3D, 840 PV, aviso de 35 s, as três caldeiras, a bolsa de
   partidas completas de IA (até 3 despertares por partida, quedas ≤
   despertares, capturas ≤ quedas). Capturas renderizadas em toque (844 ×
   390) e desktop (1280 × 720), um reino por passada.
+
+## 8. Retorno voluntário
+
+- Botão **Retornar** (ícone do Salão) ao lado de Parar; tecla **T** no
+  desktop. O herói canaliza **6 s parado** (`RETORNO.canal`): o contorno do
+  botão enche como um relógio e mostra os segundos; um anel de luz enche no
+  chão sob o herói (desenhado só para o dono, para não revelar herói
+  escondido no capim).
+- Usa o relógio da simulação: a pausa congela o canal e o save guarda o
+  progresso. Uma segunda ativação durante o canal cancela (não há canais
+  sobrepostos).
+- Interrompem: dano (inclusive no último passo), movimento, ataque,
+  técnica, esquiva, atordoamento, morte, tocar de novo, Parar e a queda do
+  Salão durante o canal. Aviso curto "Retorno interrompido · motivo".
+- Chegada num ponto livre a 2–9 m da porta do Salão vivo, sem sobrepor
+  ninguém. Na praça, sem dano por 4 s, cura 12 PV/s (já existente).
+- A escolta **não** é teleportada: reorganiza-se e volta andando
+  (velocidade de reagrupamento). Nenhuma unidade é criada.
+- Indisponível fora do Modo Herói, atordoado, já na praça ou sem Salão.
