@@ -1,0 +1,173 @@
+.warGuide .crowns {
+  display: flex;
+  gap: 7px;
+}
+.crowns > div {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  background: #162c34;
+  border: 1px solid #a9a07e44;
+  padding: 9px;
+  border-radius: 7px;
+  gap: 4px;
+}
+.crowns .fallen {
+  opacity: 0.54;
+  filter: grayscale(1);
+}
+.crowns svg {
+  width: 35px;
+  height: 38px;
+}
+.warCard {
+  border-left: 3px solid #cea764;
+  background: #0d1b22ab;
+  padding: 13px 16px;
+  margin: 14px 0;
+  border-radius: 4px;
+}
+.warGuide .warCard h4 {
+  display: flex;
+  align-items: center;
+  margin: 0 0 6px;
+  gap: 9px;
+  font-size: 22px;
+}
+.warCard strong {
+  color: #b9e6d0;
+  font-size: 13px;
+}
+.warCard p {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.warCard .art,
+.reserveNote .art {
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+}
+.gauge {
+  height: 4px;
+  background: #413d30;
+  margin-top: 9px;
+}
+.gauge i {
+  height: 100%;
+  display: block;
+  background: #ecc263;
+}
+.reserveNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 13px;
+  color: #edd196;
+}
+#goal button.warActive {
+  background: linear-gradient(110deg, #803820, #39231a);
+  border-color: #e4a750;
+}
+
+#panel:has(.muster) {
+  width: auto;
+  max-width: calc(100vw - 2 * var(--pad));
+  padding: 5px;
+  bottom: calc(var(--pad) + 74px);
+}
+.muster {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.muster button {
+  min-height: 43px;
+  padding: 6px 10px;
+}
+.readyGroup {
+  padding: 0 7px;
+}
+.readyGroup b {
+  display: flex;
+  align-items: center;
+  color: #ffe2a3;
+  gap: 5px;
+}
+.readyGroup small {
+  font-size: 11px;
+  color: #9de3ce;
+  display: block;
+}
+.readyGroup .art {
+  width: 19px;
+  height: 19px;
+}
+.muster button.join {
+  width: 46px;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3px;
+  background: linear-gradient(#354d52, #192e36);
+  border-color: #ab945e;
+}
+.join .artTitle {
+  gap: 0;
+}
+.join sup,
+.join em {
+  position: absolute;
+  line-height: 1;
+  font-weight: bold;
+  font-style: normal;
+  text-shadow: 0 1px 2px #06111e;
+}
+.join sup {
+  right: 3px;
+  top: 1px;
+  color: #9bf1ca;
+  font-size: 15px;
+}
+.join em {
+  left: 1px;
+  bottom: 1px;
+  font-size: 11px;
+  color: #ffdf8b;
+  padding: 1px 3px;
+  background: #0c212b;
+  border-radius: 4px;
+}
+.join:disabled {
+  opacity: 0.55;
+}
+.join:disabled sup {
+  display: none;
+}
+@media (max-height: 540px), (max-width: 850px) {
+  #panel:has(.muster) {
+    bottom: calc(var(--pad) + 58px);
+    padding: 4px;
+  }
+  .muster {
+    gap: 3px;
+    font-size: 13px;
+  }
+  .muster button {
+    padding: 4px 7px;
+    min-height: 40px;
+    font-size: 12px;
+  }
+  .muster button.join {
+    width: 39px;
+  }
+  .join .artTitle .art {
+    width: 22px;
+    height: 22px;
+  }
+  .readyGroup {
+    padding: 0 3px;
+  }
+}

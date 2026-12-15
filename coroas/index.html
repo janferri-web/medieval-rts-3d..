@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <link rel="icon" href="data:," />
+    <title>Império Medieval · Três Coroas</title>
+  </head>
+  <body>
+    <canvas id="scene"></canvas><canvas id="overlay"></canvas>
+    <header>
+      <button id="realm" title="Voltar à praça"></button>
+      <div id="stats"></div>
+      <button id="clock"></button
+      ><button id="pause" aria-label="Pausar partida">Ⅱ</button
+      ><button id="menu" aria-label="Menu da partida">☰</button>
+    </header>
+    <div id="heroDock"></div>
+    <div id="goal"></div>
+    <div id="royal"></div>
+    <div id="toasts"></div>
+    <aside>
+      <button id="plus">+</button><button id="minus">−</button
+      ><button id="home" aria-label="Praça">⌂</button>
+    </aside>
+    <div id="map"><canvas id="mini" width="320" height="320"></canvas></div>
+    <div id="actions"></div>
+    <div id="panel" hidden></div>
+    <div id="modal" hidden></div>
+    <div id="load">
+      <b>TRÊS COROAS</b><span id="progress">Preparando a ilha…</span
+      ><progress max="100" value="5"></progress>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

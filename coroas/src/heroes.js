@@ -1,0 +1,604 @@
+import { tidePoint, summon } from "./tide.js";
+import {
+  selfCast,
+  technique,
+  techniquePower,
+  guardFactor,
+  lower,
+} from "./seals.js";
+import {
+  chosen,
+  level,
+  life,
+  armor,
+  strength,
+  groupPower,
+  recharge,
+  purse,
+} from "./legacy.js";
+import { history, moment, paired } from "./mastery.js";
+import { dist } from "./world.js";
+import { leaveBrush, expose } from "./ambush.js";
+
+export const heroHealth = 320;
+export const passives = [
+  ["Presença real", "Aliados a até 12 m recebem 8% menos dano."],
+  ["Predador das dunas", "Ao sair do capim, ganha 30% de velocidade por 3 s."],
+  ["Precisão real", "Cada terceiro ataque básico causa 50% de dano extra."],
+];
+export const spells = [
+  [
+    ["Luz da aurora", "Cura 30 PV", 28, "heal", 0, 16],
+    ["Égide solar", "−35% de dano recebido", 32, "guard", 4, 16],
+    [
+      "Investida imperial",
+      "Avança, empurra e causa 34 de dano",
+      16,
+      "rush",
+      0,
+      11,
+      2.8,
+      0.5,
+      34,
+    ],
+    [
+      "Julgamento do Sol",
+      "60 de dano e proteção aos aliados",
+      65,
+      "sun",
+      5,
+      21,
+      8,
+      1.25,
+      60,
+    ],
+  ],
+  [
+    ["Vento das dunas", "+45% de velocidade", 18, "haste", 8, 18],
+    ["Miragem", "Inimigos causam −50% de dano", 24, "weaken", 8, 21],
+    [
+      "Lâmina do deserto",
+      "Corta em linha e avança até 5 m",
+      14,
+      "blade",
+      0,
+      19,
+      2.4,
+      0.5,
+      43,
+    ],
+    [
+      "Tempestade de areia",
+      "38 de dano, −45% de visão e −35% de marcha",
+      60,
+      "storm",
+      6,
+      24,
+      10,
+      1,
+      38,
+    ],
+  ],
+  [
+    ["Olhos do falcão", "Revela até 85 m", 22, "scout", 10, 85],
+    ["Garras de prata", "+45% de dano", 28, "power", 8, 16],
+    [
+      "Flecha perfurante",
+      "Perfura em linha e recua até 4 m",
+      13,
+      "arrow",
+      0,
+      28,
+      1.9,
+      0.75,
+      48,
+    ],
+    [
+      "Chuva de prata",
+      "72 de dano em área após 1,5 s",
+      65,
+      "rain",
+      0,
+      27,
+      8,
+      1.5,
+      72,
+    ],
+  ],
+];
+export const gear = [
+  [
+    "Coroa dos Conquistadores",
+    105,
+    "Comando",
+    "Tropas aliadas a até 14 m do herói ganham 10% de dano nos ataques básicos.",
+    "crown",
+    "#f3bf57",
+  ],
+  [
+    "Escudo de Obsidiana",
+    85,
+    "Defesa",
+    "O herói recebe 18% menos dano, inclusive de criaturas e torres.",
+    "obsidian",
+    "#bc94ff",
+  ],
+  [
+    "Espada do Eclipse",
+    95,
+    "Ataque",
+    "Aumenta o dano dos ataques básicos e das habilidades do herói em 20%.",
+    "eclipse",
+    "#ff9466",
+  ],
+  [
+    "Botas do Mensageiro",
+    55,
+    "Mobilidade",
+    "Aumentam em 20% a velocidade de marcha do herói.",
+    "boots",
+    "#78e8ba",
+  ],
+  [
+    "Anel da Eternidade",
+    90,
+    "Magia",
+    "Reduz a recarga das próximas habilidades em 20%, incluindo a suprema.",
+    "eternal",
+    "#80caff",
+  ],
+  [
+    "Amuleto de Varkor",
+    75,
+    "Expedição",
+    "O herói causa 35% mais dano a criaturas e recebe 30% menos dano delas.",
+    "amulet",
+    "#ff836c",
+  ],
+];
+export const equipped = (f, i) => !f.heroMode && !!f.items?.includes(i);
+export const refund = (i) => Math.floor((gear[i][1] * 7) / 10);
+export function exchange(s, f, i, sell = false) {
+  const item = gear[i];
+  if (
+    !Number.isInteger(i) ||
+    !item ||
+    !s.teams.includes(f) ||
+    f.dead ||
+    s.winner != null ||
+    !s.units.some((u) => u.team === f.id && u.kind === "hero" && u.hp > 0)
+  )
+    return false;
+  const bag = (f.items ??= []);
+  if (sell) {
+    if (!bag.includes(i)) return false;
+    bag.splice(bag.indexOf(i), 1);
+    f.stock[2] += refund(i);
+  } else {
+    if (bag.includes(i) || bag.length >= 4 || f.stock[2] < item[1])
+      return false;
+    f.stock[2] -= item[1];
+    bag.push(i);
+    moment(s, f, gear[i][0]);
+  }
+  return true;
+}
+export function shopAI(s, f) {
+  const order = [
+    [0, 1, 4, 3],
+    [3, 2, 5, 1],
+    [2, 4, 0, 5],
+  ][f.id];
+  const next = order.find((i) => !equipped(f, i));
+  if (next != null && f.stock[2] >= gear[next][1] + 100) exchange(s, f, next);
+}
+export function gainXP(s, h, amount, note) {
+  const f = s.teams[h.team],
+    old = h.rank || 0,
+    before = level(f),
+    cap = life(f);
+  h.xp = (h.xp || 0) + amount;
+  f.heroXP = h.xp;
+  h.rank = Math.min(3, Math.floor(h.xp / 50));
+  if (f.heroMode) {
+    h.level = level(f);
+    if (h.level > before) {
+      h.hp = Math.min(life(f), h.hp + life(f) - cap);
+      h.ascended = s.time;
+      const label =
+        "Nível " +
+        h.level +
+        (h.level === 5
+          ? " · Suprema"
+          : h.level === 10
+            ? " · Suprema II"
+            : h.level === 15
+              ? " · Lendário"
+              : "");
+      moment(s, f, label);
+      note(s, h.team, label, h);
+    }
+    return;
+  }
+  if (h.rank > old) {
+    h.ascended = s.time;
+    moment(s, f, "Grau " + h.rank);
+  }
+  if (h.rank > old)
+    note(
+      s,
+      h.team,
+      h.rank === 1 ? "Grau 1 • Suprema liberada" : "Herói • Grau " + h.rank,
+      h,
+    );
+}
+export function battleXP(s, team, enemy, note, attacker) {
+  const h = s.units.find(
+    (u) =>
+      u.team === team && u.kind === "hero" && u.hp > 0 && dist(u, enemy) <= 28,
+  );
+  if (h && attacker !== h.id) history(s.teams[team]).assists++;
+  if (h)
+    purse(
+      s.teams[team],
+      enemy.kind === "hero"
+        ? attacker === h.id
+          ? 50
+          : 30
+        : attacker === h.id
+          ? 16
+          : 9,
+      s,
+      h,
+    );
+  if (h) gainXP(s, h, enemy.kind === "hero" ? 30 : 15, note);
+}
+export function cooldown(f, i) {
+  return (
+    Math.ceil(
+      (f.heroMode && i >= 2 ? technique(f, i)[2] : spells[f.id][i][2]) *
+        recharge(f) *
+        (f.heroMode ? 1 - (f.runes?.[i] || 0) * 0.06 : 1) *
+        (equipped(f, 4) ? 0.8 : 1) *
+        (i === 0 && paired(f, 1) ? 0.85 : 1) *
+        4,
+    ) / 4
+  );
+}
+export function incoming(s, u, amount, creature = false) {
+  const f = s.teams[u.team];
+  if (
+    u.kind !== "hero" &&
+    u.kind !== "w" &&
+    paired(f, 0) &&
+    s.units.some(
+      (h) =>
+        h.kind === "hero" && h.team === u.team && h.hp > 0 && dist(h, u) <= 14,
+    )
+  )
+    amount *= 0.94;
+  let d = amount * guardFactor(u, s.time);
+  if (u.kind === "hero") {
+    if (f.heroMode) d *= armor(f);
+    if (equipped(f, 1)) d *= 0.82;
+    if (creature && equipped(f, 5)) d *= 0.7;
+  }
+  if (
+    u.team === 0 &&
+    s.units.some(
+      (h) => h.team === 0 && h.hp > 0 && h.kind === "hero" && dist(h, u) <= 12,
+    )
+  )
+    d *= 0.92;
+  if (u.sandWard > s.time && u.sandHP > 0) {
+    const absorbed = Math.min(u.sandHP, d);
+    u.sandHP -= absorbed;
+    d -= absorbed;
+    u.block = true;
+  }
+  return d;
+}
+export function bonus(s, u, t, attack) {
+  const f = s.teams[u.team];
+  let k =
+    f.heroMode && u.kind === "hero"
+      ? strength(f, attack, t)
+      : u.escort
+        ? groupPower(f)
+        : 1;
+  if (
+    attack &&
+    equipped(f, 0) &&
+    s.units.some(
+      (h) =>
+        h.team === u.team && h.kind === "hero" && h.hp > 0 && dist(h, u) <= 14,
+    )
+  )
+    k *= 1.1;
+  if (u.kind === "hero") {
+    if (equipped(f, 2)) k *= 1.2;
+    if (equipped(f, 5) && t.team === -1) k *= 1.35;
+    if (attack && u.team === 2 && u.swing % 3 === 0)
+      k *= f.path === 1 ? 1.75 : 1.5;
+  }
+  return k;
+}
+// A prévia e a simulação usam o mesmo segmento e as mesmas bordas.
+export function skillPlan(w, s, h, i, p) {
+  const f = s.teams[h.team],
+    spell = f.heroMode ? technique(f, i) : spells[h.team]?.[i];
+  if (f.heroMode && selfCast(f, i)) p = h;
+  if (!spell || i < 2 || !Number.isFinite(p?.x) || !Number.isFinite(p?.z))
+    return;
+  const [name, , , key, duration, range, radius, delay, damage] = spell;
+  const evolved = f.heroMode && i === 3 && level(f) >= 10;
+  const r = radius + (evolved && f.id === 1 ? 1.5 : 0);
+  const len = dist(h, p),
+    line = !f.heroMode && i === 2,
+    dx = (p.x - h.x) / (len || 1),
+    dz = (p.z - h.z) / (len || 1);
+  if (line && len < 0.35) return;
+  const distance = line && key !== "rush" ? range : Math.min(range, len);
+  const end = { x: h.x + distance * dx, z: h.z + distance * dz };
+  let error = !line && len > range + 0.01 ? "Fora de alcance" : null;
+  if (Math.max(Math.abs(end.x), Math.abs(end.z)) > 318) error = "Fora do mapa";
+  const start = { x: h.x, z: h.z };
+  const move = f.heroMode
+    ? 0
+    : key === "rush"
+      ? distance
+      : key === "blade"
+        ? Math.min(5, len)
+        : key === "arrow"
+          ? -4
+          : 0;
+  let landing = start;
+  if ((key === "salto" || key === "duplo") && !error) {
+    const q = tidePoint(w, s, h, end);
+    if (!q) error = "Destino bloqueado";
+    else landing = q;
+  }
+  // A investida exige trajeto livre. Recuo e passo curto param antes da barreira.
+  for (let m = Math.abs(move); m > 0.1; m -= 0.25) {
+    const q = {
+      x: h.x + Math.sign(move) * m * dx,
+      z: h.z + Math.sign(move) * m * dz,
+    };
+    if (safe(w, s, h, q)) {
+      landing = q;
+      break;
+    }
+    if (key === "rush") {
+      error = "Caminho bloqueado";
+      break;
+    }
+  }
+  return {
+    id: h.id,
+    team: h.team,
+    name,
+    key,
+    duration,
+    range,
+    r,
+    delay,
+    release: s.time + delay,
+    evolved,
+    elemental: !!f.heroMode,
+    sealMode: !!f.heroMode,
+    damage: f.heroMode ? techniquePower(f, i) : damage,
+    line,
+    start,
+    end,
+    landing,
+    dx,
+    dz,
+    distance,
+    error,
+    at:
+      s.time +
+      delay +
+      (key === "veneno" ? Math.max(0.25, Math.ceil(len / 9) * 0.25) : 0),
+    born: s.time,
+  };
+}
+function safe(w, s, a, b) {
+  if (!w.clearLine(a, b)) return false;
+  const g = s.events[6]?.guard;
+  if (!(g?.hp > 0)) return true;
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const t = Math.max(
+    0,
+    Math.min(
+      1,
+      ((g.x - a.x) * dx + (g.z - a.z) * dz) / (dx * dx + dz * dz || 1),
+    ),
+  );
+  return Math.hypot(a.x + t * dx - g.x, a.z + t * dz - g.z) >= 4;
+}
+export function prepareSkill(s, h, i, p, w, note, offset = 0) {
+  if (
+    !w ||
+    h.casting > s.time ||
+    (i === 3 &&
+      !(s.teams[h.team].heroMode ? level(s.teams[h.team]) >= 5 : h.rank >= 1))
+  )
+    return false;
+  const fx = skillPlan(w, s, h, i, p);
+  if (!fx || fx.error) return false;
+  leaveBrush(h);
+  expose(s, h);
+  h.dest = h.wp = h.focus = h.expedition = null;
+  h.withdraw = false;
+  if (fx.distance > 0) h.angle = Math.atan2(fx.dx, fx.dz);
+  if (offset > 0 && offset < 0.25) {
+    const flight = fx.at - fx.release;
+    fx.born += offset;
+    fx.release = Math.round((fx.born + fx.delay) * 4) / 4;
+    fx.delay = fx.release - fx.born;
+    fx.at = fx.release + flight;
+  }
+  lower(h);
+  h.casting = fx.release;
+  h.motion = fx.sealMode
+    ? {
+        salto: "tideCut",
+        duplo: "tideCall",
+        manto: "sandLift",
+        sepulcro: "sandBind",
+        veneno: "arShoot",
+        raio: "voltDrive",
+      }[fx.key]
+    : fx.key;
+  h.motionAt = fx.born;
+  (h.cool ??= [])[i] = s.time + cooldown(s.teams[h.team], i);
+  history(s.teams[h.team]).casts[i]++;
+  (s.magic ??= []).push(fx);
+  if (!fx.sealMode) note(s, h.team, fx.name, h);
+  return true;
+}
+export function inside(fx, u) {
+  if (!fx.line) return dist(u, fx.end) <= fx.r;
+  const x = u.x - fx.start.x,
+    z = u.z - fx.start.z;
+  const d = x * fx.dx + z * fx.dz;
+  return d >= 0 && d <= fx.distance && Math.abs(x * fx.dz - z * fx.dx) <= fx.r;
+}
+export function travelSkill(w, s, h, fx, time) {
+  const k = Math.min(1, (time - fx.born) / fx.delay);
+  if (fx.line) {
+    const q = {
+      x: fx.start.x + (fx.landing.x - fx.start.x) * k,
+      z: fx.start.z + (fx.landing.z - fx.start.z) * k,
+    };
+    if (safe(w, s, h, q)) Object.assign(h, q);
+  }
+}
+
+// Uma dose por alvo e arqueira. A toxina preserva o crédito do lançamento.
+function poisonStep(s, impact) {
+  if (!s.poison?.length) return;
+  const pool = [...s.units, ...s.events.map((e) => e.guard)];
+  s.poison = s.poison.filter((q) => {
+    const u = pool.find(
+      (u) => u && u.id === q.id && u.team === q.team && u.hp > 0,
+    );
+    if (!u) return false;
+    if (s.time >= q.next) {
+      impact(u, {
+        from: q.from,
+        team: q.owner,
+        target: u.id,
+        d: q.d,
+        magic: true,
+      });
+      q.next++;
+      q.left--;
+    }
+    return q.left > 0 && u.hp > 0;
+  });
+}
+export function magicStep(w, s, impact) {
+  poisonStep(s, impact);
+  if (!s.magic?.length) return;
+  s.magic = s.magic.filter((fx) => {
+    if (fx.done)
+      return s.time < fx.at + Math.max(1, fx.key === "manto" ? fx.duration : 0);
+    let h = s.units.find((u) => u.id === fx.id && u.hp > 0);
+    const arrow = fx.key === "veneno";
+    // Depois de sair do arco, a flecha continua até o local escolhido.
+    if (!(arrow && fx.launched)) {
+      if (!h) return false;
+      if (fx.elemental && h.stun > s.time) {
+        h.casting = s.time;
+        delete h.motionAt;
+        delete h.motion;
+        return false;
+      }
+      if (arrow && s.time >= fx.release) fx.launched = true;
+    }
+    if (!h) h = { id: fx.id, team: fx.team, kind: "hero", ...fx.start };
+    if (fx.line) travelSkill(w, s, h, fx, s.time);
+    if (s.time < fx.at) return true;
+    fx.done = true;
+    if (fx.key === "duplo" || fx.key === "salto") {
+      const q = tidePoint(w, s, h, fx.landing);
+      if (!q) {
+        h.cool[fx.key === "salto" ? 2 : 3] = s.time;
+        return false;
+      }
+      fx.landing = fx.end = q;
+      if (fx.key === "duplo") {
+        summon(s, h, fx);
+        const f = s.teams[h.team];
+        if (chosen(f, 1, 0)) {
+          h.hp = Math.min(life(f), h.hp + 20);
+          h.heal = s.time + 1;
+        }
+        return true;
+      }
+      h.flash = { from: fx.start, at: fx.at };
+      Object.assign(h, q);
+      h.prevX = q.x;
+      h.prevZ = q.z;
+    }
+    if (fx.key === "manto") {
+      h.sandHP = fx.damage;
+      h.sandWard = s.time + fx.duration;
+      return true;
+    }
+    for (const t of [...s.units, ...s.events.map((e) => e.guard)]) {
+      if (
+        !t ||
+        t.hp <= 0 ||
+        (!fx.elemental && t.kind === "w") ||
+        !inside(fx, t)
+      )
+        continue;
+      if (t.team === h.team) {
+        if (fx.key === "sun")
+          t.guard = Math.max(t.guard || 0, s.time + fx.duration);
+        continue;
+      }
+      if (t.roll?.until >= s.time) {
+        t.avoided = s.time;
+        continue;
+      }
+      const d =
+        fx.damage *
+        bonus(s, h, t, false) *
+        (h.power > s.time ? 1.45 : 1) *
+        (h.weaken > s.time ? 0.5 : 1);
+      impact(t, { d, from: h.id, team: h.team, target: t.id, magic: true });
+      if (t.hp <= 0) continue;
+      if (arrow) {
+        s.poison = (s.poison || []).filter(
+          (q) => q.id !== t.id || q.from !== h.id,
+        );
+        s.poison.push({
+          id: t.id,
+          team: t.team,
+          from: h.id,
+          owner: h.team,
+          d: d * 0.35,
+          next: s.time + 1,
+          left: 4,
+        });
+      }
+      if (t.team < 0) continue;
+      if (fx.key === "sepulcro")
+        t.stun = Math.max(t.stun || 0, s.time + fx.duration);
+      if (fx.key === "storm") t.sand = s.time + fx.duration;
+      if (fx.key === "rush") {
+        const q = { x: t.x + fx.dx * 2.6, z: t.z + fx.dz * 2.6 };
+        if (safe(w, s, t, q)) {
+          Object.assign(t, q);
+          t.wp = null;
+        }
+        t.stun = s.time + 0.5;
+      }
+    }
+    return true;
+  });
+}

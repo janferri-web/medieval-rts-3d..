@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { patchMaterial } from '../render/Materials';
+import { replaceChunk } from '../render/GlobalUniforms';
+import { loadEmbeddedGltf } from './EmbeddedGltf';
+
+const BASE = import.meta.env.BASE_URL;
+
+/** Variantes de personagens geradas por scripts/characters/build.ts. */
+export type CharacterVariant =
+  | 'worker_m_a' | 'worker_m_b' | 'worker_f_a' | 'worker_f_b' | 'swordsman' | 'spearman' | 'archer'
+  // arco 1: tribo de Tharok e conselheiros (estes só nos retratos e no visualizador)
+  | 'barb_warrior_a' | 'barb_warrior_b' | 'barb_worker_m' | 'barb_worker_f' | 'tharok' | 'aldren' | 'valerius'
+  // heróis
+  | 'kael'
+  // exército do reino com malhas realistas
+  | 'lanceiro' | 'espadachim' | 'arqueiro' | 'barb_guerreiro'
+  // cavaleiros com malhas realistas (montados)
+  | 'cav_leve' | 'cav_pesada' | 'cav_arqueiro'
+  // A Coroa da Serra: rei Branor e os leais vardanos
+  | 'branor' | 'leal_a' | 'leal_b'
+  // A Coroa Cativa: invasores do reino do falcão (infantaria, marinheira) e prisioneiros (almirante, piloto)
+  | 'cc_infantaria' | 'cc_marinheira' | 'cc_almirante' | 'cc_piloto';
+/** variantes vindas de malhas externas (scripts/characters/importMesh.ts) */
+export const IMPORTED = new Set<CharacterVariant>(['kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro', 'branor', 'leal_a', 'leal_b', 'cc_infantaria', 'cc_marinheira', 'cc_almirante', 'cc_piloto']);
+export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'archer', 'kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro'];
+
+/** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
+export interface Tints {
+  skin: THREE.Color;
+  hair: THREE.Color;
+  primary: THREE.Color;
+  secondary: THREE.Color;
+}
+
+interface LoadedVariant {
+  scene: THREE.Object3D;
+  material: THREE.MeshStandardMaterial;
+}
+
+export interface CharacterInstance {
+  root: THREE.Object3D;
+  bones: Map<string, THREE.Bone>;
+  lods: THREE.SkinnedMesh[];
+  material: THREE.MeshStandardMaterial;
+  setLod(l: number): void;
+}
+
+/**
+ * Carrega e instancia personagens. Malha, esqueleto e texturas são compartilhados por variante;
+ * cada instância tem apenas um material próprio (tinturas individuais) que reutiliza o mesmo programa.
+ */
+export class CharacterAssets {
+  private variants = new Map<CharacterVariant, LoadedVariant>();
+
+  async load(list: CharacterVariant[], anisotropy: number, onProgress?: (p: number) => void) {
+    const gl = new GLTFLoader();
+    const tl = new THREE.TextureLoader();
+    let done = 0;
+    await Promise.all(
+      list.map(async (v) => {
+        const [gltf, alb, orm, nrm] = await Promise.all([
+          loadEmbeddedGltf(gl, `${BASE}characters/${v}.gltf.json`),
+          tl.loadAsync(`${BASE}characters/${v}_albedo.webp`),
+          tl.loadAsync(`${BASE}characters/${v}_orm.webp`),
+          tl.loadAsync(`${BASE}characters/${v}_normal.webp`),
+        ]);
+        for (const t of [alb, orm, nrm]) {
+          t.flipY = false;
+          t.anisotropy = anisotropy;
+          t.needsUpdate = true;
+        }
+        alb.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.MeshStandardMaterial({
+          map: alb,
+          normalMap: nrm,
+          normalScale: new THREE.Vector2(1, -1),
+          roughnessMap: orm,
+          metalnessMap: orm,
+          roughness: 1,
+          metalness: 1,
+          // malhas importadas (Meshy) têm micro-frestas entre ilhas: o verso preenche os furos
+          side: IMPORTED.has(v) ? THREE.DoubleSide : THREE.FrontSide,
+        });
+        this.variants.set(v, { scene: gltf.scene, material: mat });
+        onProgress?.(++done / list.length);
+      }),
+    );
+  }
+
+  /** variante já carregada (personagens da campanha são carregados sob demanda) */
+  has(v: CharacterVariant) {
+    return this.variants.has(v);
+  }
+
+  instantiate(v: CharacterVariant, tints: Tints): CharacterInstance {
+    const src = this.variants.get(v);
+    if (!src) throw new Error('variante não carregada: ' + v);
+    const root = SkeletonUtils.clone(src.scene);
+    const material = createCharacterMaterial(src.material, tints);
+    const bones = new Map<string, THREE.Bone>();
+    const lods: THREE.SkinnedMesh[] = [];
+    root.traverse((o) => {
+      if ((o as THREE.Bone).isBone) bones.set(o.name, o as THREE.Bone);
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) {
+        const m = o as THREE.SkinnedMesh;
+        m.material = material;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        lods[+m.name.replace(/\D/g, '') || 0] = m;
+      }
+    });
+    lods.forEach((m, i) => (m.visible = i === 0));
+    let cur = 0;
+    return {
+      root,
+      bones,
+      lods,
+      material,
+      setLod(l: number) {
+        if (l === cur) return;
+        lods[cur].visible = false;
+        lods[l].visible = true;
+        cur = l;
+      },
+    };
+  }
+}
+
+/** Material do personagem: PBR + tintura por classe (pele, cabelo, roupas) + sombras de nuvens. */
+export function createCharacterMaterial(base: THREE.MeshStandardMaterial, t: Tints): THREE.MeshStandardMaterial {
+  const mat = base.clone();
+  const tints = { value: [t.skin, t.hair, t.primary, t.secondary, new THREE.Color(1, 1, 1)] };
+  patchMaterial(mat, {}, (shader) => {
+    shader.uniforms.uTints = tints;
+    shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 uTints[5];');
+    shader.fragmentShader = replaceChunk(
+      shader.fragmentShader,
+      '#include <color_fragment>',
+      `#include <color_fragment>
+{
+  float cls = texture2D(roughnessMap, vRoughnessMapUv).r * 4.0 + 0.5;
+  int ci = int(cls);
+  vec3 tint = ci == 0 ? uTints[0] : ci == 1 ? uTints[1] : ci == 2 ? uTints[2] : ci == 3 ? uTints[3] : uTints[4];
+  vec3 a=diffuseColor.rgb;
+  float cloth=ci==4?smoothstep(.008,.055,a.r-2.45*a.g)*smoothstep(-.009,.015,a.b-.43*a.g):0.;
+  diffuseColor.rgb=mix(a*tint,uTints[2]*(.24+3.5*a.r),cloth);
+}`,
+    );
+  });
+  mat.customProgramCacheKey = () => 'character-v1';
+  return mat;
+}

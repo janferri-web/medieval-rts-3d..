@@ -1,0 +1,26 @@
+[
+  {
+    "version": "1.5",
+    "fullStickMs": 100,
+    "simulatedHz": 60,
+    "heroes": 3,
+    "phases": 15,
+    "tests": 45,
+    "noMovement": 0,
+    "meters": [
+      0.63
+    ]
+  },
+  {
+    "version": "1.6",
+    "fullStickMs": 100,
+    "simulatedHz": 60,
+    "heroes": 3,
+    "phases": 15,
+    "tests": 45,
+    "noMovement": 0,
+    "meters": [
+      0.78
+    ]
+  }
+]

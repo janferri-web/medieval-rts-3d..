@@ -1,0 +1,230 @@
+[
+  {
+    "seed": 9040,
+    "realm": "Aurora",
+    "seconds": 1573.25,
+    "crew": [
+      "ar",
+      "ar",
+      "sp",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 175,
+    "heroLosses": 1,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9041,
+    "realm": "Areia",
+    "seconds": 435,
+    "crew": [
+      "ar",
+      "ar",
+      "sp",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 120,
+    "heroLosses": 2,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9042,
+    "realm": "Falcão",
+    "seconds": 477.75,
+    "crew": [
+      "ar",
+      "ar",
+      "sp",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 205,
+    "heroLosses": 3,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9043,
+    "realm": "Aurora",
+    "seconds": 1220.25,
+    "crew": [
+      "sw",
+      "sp",
+      "ar",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 175,
+    "heroLosses": 0,
+    "blocked": 0,
+    "stuck": 0,
+    "won": true,
+    "ended": true
+  },
+  {
+    "seed": 9044,
+    "realm": "Areia",
+    "seconds": 308,
+    "crew": [
+      "sw",
+      "sp",
+      "ar",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 110,
+    "heroLosses": 1,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9045,
+    "realm": "Falcão",
+    "seconds": 757.5,
+    "crew": [
+      "sw",
+      "sp",
+      "ar",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 175,
+    "heroLosses": 1,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9046,
+    "realm": "Aurora",
+    "seconds": 243,
+    "crew": [
+      "lc",
+      "ha",
+      "hc",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 200,
+    "heroLosses": 1,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9047,
+    "realm": "Areia",
+    "seconds": 247.25,
+    "crew": [
+      "lc",
+      "ha",
+      "hc",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 155,
+    "heroLosses": 1,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9048,
+    "realm": "Falcão",
+    "seconds": 385.5,
+    "crew": [
+      "lc",
+      "ha",
+      "hc",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 0,
+    "heroLosses": 4,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9049,
+    "realm": "Aurora",
+    "seconds": 951.25,
+    "crew": [
+      "ha",
+      "ha",
+      "lc",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 345,
+    "heroLosses": 2,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9050,
+    "realm": "Areia",
+    "seconds": 536.25,
+    "crew": [
+      "ha",
+      "ha",
+      "lc",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 150,
+    "heroLosses": 1,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  },
+  {
+    "seed": 9051,
+    "realm": "Falcão",
+    "seconds": 527,
+    "crew": [
+      "ha",
+      "ha",
+      "lc",
+      "sw",
+      "sp",
+      "ar"
+    ],
+    "complete": 285,
+    "heroLosses": 3,
+    "blocked": 0,
+    "stuck": 0,
+    "won": false,
+    "ended": true
+  }
+]

@@ -1,0 +1,455 @@
+// Símbolos vetoriais compartilhados pelo cabeçalho, pelos custos e pelas ordens.
+export const resources = ["wood", "food", "gold", "iron", "people", "mood"];
+export const labels = [
+  "Madeira",
+  "Alimento",
+  "Ouro",
+  "Ferro",
+  "Moradores",
+  "Satisfação",
+];
+const palette = {
+  bronze: ["fff4bd", "efb65d", "955423"],
+  coin: ["fffec4", "ffc737", "b86112"],
+  timber: ["e9a263", "ae5d31", "60341e"],
+  silver: ["fffdf0", "a8bdcf", "4d667f"],
+  blue: ["91e2f1", "4584b6", "20365c"],
+  red: ["ffaf6b", "d44228", "811d1e"],
+  leaf: ["dbf594", "7cb453", "28544b"],
+  cream: ["fff5cc", "f4cc88", "ad7342"],
+};
+const stops = Object.entries(palette)
+  .map(
+    ([k, p]) =>
+      `<linearGradient id="paint-${k}" x1="0" y1="0" x2=".24" y2="1">${p.map((v, i) => `<stop offset="${[0, 0.48, 1][i]}" stop-color="#${v}"/>`).join("")}</linearGradient>`,
+  )
+  .join("");
+const g = (c, d, stroke = "#271e1a", w = 1.5) =>
+  `<path d="${d}" fill="${palette[c] ? "url(#paint-" + c + ")" : c}" stroke="${stroke}" stroke-width="${w}"/>`;
+const pen = (d, c = "#fff0be", w = 1.4) => g("none", d, c, w);
+const group = (t, d) => `<g transform="${t}">${d}</g>`;
+const round = (x, y, r, c, border = "#39271b", width = 1.5) =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${palette[c] ? "url(#paint-" + c + ")" : c}" stroke="${border}" stroke-width="${width}"/>`;
+const log = (x, y) =>
+  group(
+    `translate(${x} ${y})`,
+    g("timber", "M2 1L18 -9Q26 -11 26 1L8 12Z") +
+      pen("M7 3L21 -5M12 6L23 0", "#e6ab62", 1.4) +
+      round(5, 7, 6.5, "cream") +
+      round(5, 7, 3.2, "none", "#b06b36", 1.3) +
+      pen("M5 7L3 1", "#9d592f", 1.1),
+  );
+const coin = (x, y) =>
+  group(
+    `translate(${x} ${y})`,
+    g("coin", "M0 0Q11 -8 22 0V5Q13 12 0 5Z") +
+      g("coin", "M0 0Q9 -8 22 0Q15 7 0 0Z", "#844813", 1) +
+      pen("M3 4V6M7 5V7M12 6V8"),
+  );
+const bust = (c, hair) =>
+  g(c, "M1 28Q2 16 11 16L14 14L19 17Q27 18 27 28Q14 34 1 28Z") +
+  g("cream", "M8 7Q14 1 20 7L20 13L14 21L8 14Z") +
+  g(hair, "M7 11Q4 0 15 1Q23 1 21 12L16 6L7 11Z") +
+  pen("M8 18L14 23L20 18", "#ffda85");
+const shine = g("#fffbd6", "M0 -6L1 -1L5 0L1 1L0 6L-1 1L-5 0L-1 -1Z", "none");
+const blade =
+  g("silver", "M20 30V10L24 1L28 10V30Z") +
+  pen("M24 6V28", "#fff9d8", 1) +
+  g("timber", "M22 32H26V45H22Z") +
+  g("bronze", "M13 28H35V34L25 32L13 34Z") +
+  round(24, 44, 3, "coin");
+const eye =
+  g("cream", "M2 24Q24 -4 46 24Q24 50 2 24Z") +
+  round(24, 24, 10, "blue") +
+  round(24, 24, 5, "#0b2635") +
+  round(21, 21, 2, "white", "none");
+const art = {
+  wood: log(6, 23) + log(18, 27) + log(10, 13),
+  food:
+    group(
+      "rotate(-28 24 26)",
+      g("bronze", "M4 26C3 13 12 10 25 11S45 14 44 25Q42 34 23 34Q6 34 4 26Z") +
+        pen("M15 13L11 20M24 12L19 21M33 14L28 21", "#8c471e", 3) +
+        pen("M16 13L12 20M25 12L20 21M34 14L29 21", "#fff0ac", 1.6),
+    ) +
+    g("red", "M31 26C18 20 18 39 28 43L32 42Q40 46 44 33Q44 22 33 26Z") +
+    g("leaf", "M32 25Q33 15 44 18Q41 26 32 25Z") +
+    pen("M32 26L29 19", "#72391c", 2.8) +
+    pen("M24 33L26 29", "#ffda99", 2),
+  gold:
+    coin(3, 31) +
+    coin(3, 25) +
+    coin(3, 19) +
+    coin(3, 13) +
+    round(32, 29, 12.8, "coin") +
+    round(32, 29, 9, "none", "#b96b1b", 1.5) +
+    g("#fff0a2", "M32 22L36 29L32 36L28 29Z", "#b67320", 1) +
+    group("translate(32 9)", shine),
+  iron: [
+    [1, 26],
+    [17, 31],
+    [8, 17],
+  ]
+    .map(([x, y]) =>
+      group(
+        `translate(${x} ${y})`,
+        g("silver", "M0 7L3 -1L19 -10L28 -8L30 0L13 10Z") +
+          g("#516982", "M13 10L11 1L28 -8L30 0Z", "#2c3c4d", 1) +
+          g("#e3f1fb", "M3 -1L19 -10L28 -8L11 1Z", "#617f90", 0.9) +
+          pen("M6 0L11 1L12 6", "#faf8f1"),
+      ),
+    )
+    .join(""),
+  people:
+    group("translate(1 10)scale(.87)", bust("red", "timber")) +
+    group("translate(24 9)scale(.86)", bust("leaf", "bronze")) +
+    group("translate(8 9) scale(1.14)", bust("blue", "timber")),
+  mood:
+    round(24, 24, 18, "leaf", "#e2c278", 1.8) +
+    round(24, 24, 15.4, "none", "#366349", 1.1) +
+    pen(
+      "M15 21Q18 15 20 21M28 21Q31 15 34 21M15 27Q24 38 33 27",
+      "#183d33",
+      2.8,
+    ) +
+    pen("M13 17Q17 10 25 10", "#ffffcf", 1.7),
+  crown:
+    g("coin", "M5 13L16 23L24 6L32 23L43 13L38 36L10 36Z") +
+    g("bronze", "M9 33H39V40H9Z") +
+    [5, 24, 43].map((x) => round(x, x === 24 ? 6 : 13, 3, "cream")).join("") +
+    g("red", "M24 18L29 25L24 31L19 25Z") +
+    pen("M13 36H35"),
+  battle: group("rotate(43 24 24)", blade) + group("rotate(-43 24 24)", blade),
+  scroll: group(
+    "rotate(12 24 24)",
+    g("cream", "M8 4H39Q45 5 43 13H36V37Q36 43 31 43H5Q1 39 5 34H9Z") +
+      pen(
+        "M10 34H28Q26 39 31 43M36 13Q35 6 39 5M15 13H30M15 19H29M15 25H24",
+        "#874c21",
+        2,
+      ) +
+      g("red", "M30 33L28 45L34 42L40 45L37 33Z") +
+      round(34, 32, 6.4, "red") +
+      round(34, 32, 3, "none", "#ffca72", 1),
+  ),
+  eye,
+  scout: eye,
+  brush:
+    g(
+      "leaf",
+      "M21 41Q18 25 4 16Q17 17 22 26Q19 12 27 4Q31 20 28 27Q34 17 45 15Q34 26 30 41Z",
+    ) + pen("M24 38L26 16M30 35L37 23", "#fff4bd", 1.7),
+  hammer: group(
+    "rotate(39 24 24)",
+    g("timber", "M21 16H27L28 44H20Z") +
+      g("silver", "M4 7H30Q39 8 44 18L31 15H4Z") +
+      g("bronze", "M18 5H29V18H18Z") +
+      pen("M6 9H16M32 10L36 12", "#fffbd3", 2),
+  ),
+  flag:
+    g("blue", "M11 8Q20 3 26 8Q36 14 44 9L41 30Q34 35 25 30Q17 26 11 31Z") +
+    g("bronze", "M7 4H12V45H7Z") +
+    round(9.5, 5, 3, "coin") +
+    group("translate(26 19)scale(1.25)", shine),
+  compass:
+    round(24, 24, 20, "bronze") +
+    round(24, 24, 16, "#193640") +
+    pen("M24 10V13M24 35V38M10 24H13M35 24H38") +
+    g("red", "M36 10L27 27L20 21Z", "#f7d6a1", 1) +
+    g("silver", "M20 21L27 27L12 38Z") +
+    round(24, 24, 3, "coin"),
+  medal:
+    g("red", "M6 3H18L25 20L31 3H43L31 26H17Z") +
+    round(24, 30, 15, "coin") +
+    round(24, 30, 11, "none", "#a06020", 1.4) +
+    g(
+      "#fff2a2",
+      "M24 21L27 27L34 28L29 33L30 39L24 35L18 39L19 33L14 28L21 27Z",
+      "#995716",
+      1,
+    ),
+  shield:
+    g("blue", "M24 3L44 10Q43 36 24 46Q5 36 4 10Z", "#ffdc8d", 2) +
+    g("silver", "M24 7L39 13Q37 32 24 41Z") +
+    pen("M9 13L24 7V41Q11 33 9 13", "#efc370"),
+  horse:
+    g(
+      "cream",
+      "M6 24L18 11L18 3L25 8L30 4L31 11Q45 19 42 43H14L25 24L10 32L5 29Z",
+    ) +
+    g("timber", "M30 10Q44 14 45 40L36 40Q40 24 30 10Z") +
+    round(21, 16, 2, "#180e0a") +
+    pen("M12 21L16 28L30 18M8 26H10", "#5a2c1b", 2.4),
+  helmet:
+    g("silver", "M6 23Q8 6 23 6Q41 6 42 23L39 39L29 44L31 30H17L19 44L9 39Z") +
+    g("#17232a", "M9 22L40 22L34 29H14Z") +
+    g("bronze", "M20 6L24 2L28 6L26 36L23 40L21 36Z") +
+    pen("M12 17L17 11", "#ffffe2", 2),
+  bow:
+    pen("M3 9L39 10L39 45", "#eee2b6") +
+    pen("M4 8Q35 14 40 44", "#4d281b", 6) +
+    pen("M4 8Q35 14 40 44", "#eeba63", 3) +
+    pen("M6 42L37 12", "#f8d78c", 3) +
+    g("silver", "M30 9L44 4L39 19Z"),
+  heal:
+    g("leaf", "M17 5H31V17H43V31H31V43H17V31H5V17H17Z", "#efdaa2", 2) +
+    group("translate(27 16)", shine),
+  aim:
+    round(24, 24, 15, "none", "#f5c775", 3) +
+    round(24, 24, 6, "red") +
+    pen("M3 24H14M34 24H45M24 3V14M24 34V45", "#fff2c1", 3),
+};
+art.sp = group(
+  "rotate(40 24 24)",
+  g("timber", "M22 13H26V47H22Z") +
+    g("silver", "M24 1L31 14L24 20L17 14Z") +
+    g("red", "M26 18L39 22L36 28L26 24Z"),
+);
+art.sw = group("rotate(36 24 24)", blade);
+art.hc = art.horse + group("translate(22 21)scale(.54)", art.shield);
+art.ha = art.horse + group("translate(21 20)scale(.58)", art.bow);
+art.obsidian =
+  g("bronze", "M24 2L43 10L40 28Q36 40 24 46Q10 39 7 28L5 10Z") +
+  g("#30234d", "M24 6L39 13L36 29L24 41L11 28L9 13Z") +
+  g("#8766bd", "M24 7V40L12 27L10 14Z") +
+  pen("M11 14L24 25L37 14M14 28L24 25L34 29", "#d4b6ff") +
+  g("bronze", "M24 10L33 23L24 36L15 23Z") +
+  g("#ebdcff", "M24 14L29 23L24 31L19 23Z");
+art.eclipse =
+  round(27, 19, 14, "red") +
+  round(30, 16, 11, "#3d1e39") +
+  g("silver", "M11 31L34 6L45 3L41 14L17 36Z") +
+  pen("M14 34L41 7", "#fff", 2) +
+  g("bronze", "M4 22L12 24L24 36L26 44L19 41L13 34L6 44L3 41L11 32L5 28Z") +
+  round(14, 33, 3, "red");
+art.boots = group(
+  "rotate(12 24 24)",
+  g("timber", "M14 7L36 5L30 26Q30 33 41 34L44 41L12 41L13 30L19 26Z") +
+    g(
+      "bronze",
+      "M12 5L38 3L36 11L14 14ZM12 38L44 37L44 43L12 44ZM15 24L31 21L32 26L15 29Z",
+    ) +
+    g("leaf", "M20 21L1 12L6 22L16 28L6 27L13 33L22 29Z") +
+    pen("M5 17L17 24M23 14L28 19M26 13L31 18"),
+);
+art.eternal =
+  round(24, 27, 16, "bronze") +
+  round(24, 27, 10, "#17374e") +
+  pen("M10 30Q12 40 24 41M34 20L37 29", "#fff6c2", 2) +
+  g("silver", "M9 12L16 4H32L39 12L24 26Z") +
+  g("blue", "M12 12L18 6H30L36 12L24 23Z") +
+  pen("M12 12H36M18 6L24 22L30 6M40 4V13M36 8H45");
+art.amulet =
+  pen("M5 2L24 23L43 2", "#bd7842", 4) +
+  pen("M5 2L24 23L43 2", "#ffdf84") +
+  g("bronze", "M8 11L18 18L24 12L30 18L40 11L36 28L24 46L12 28Z") +
+  g("red", "M24 16L33 27L24 41L15 27Z") +
+  g("#ffeb90", "M24 19L28 27L24 36L20 27Z") +
+  pen("M10 25L3 17M38 25L45 17", "#ff9e56", 2);
+art.sun =
+  Array.from({ length: 8 }, (_, i) =>
+    group("rotate(" + 45 * i + " 24 24)", g("bronze", "M20 14L24 1L28 14Z")),
+  ).join("") +
+  round(24, 24, 12, "coin") +
+  round(24, 24, 7, "cream");
+art.storm =
+  pen(
+    "M5 11Q33 0 44 13Q48 19 22 21Q-1 22 9 16Q20 9 34 13M10 29Q47 14 38 26Q35 32 18 33Q6 34 17 28M26 36L18 44L34 34",
+    "#ffc577",
+    4,
+  ) + pen("M5 10Q32 0 43 12M9 28L30 21M16 31L33 28", "#fff8c0");
+const arrowArt =
+  g("silver", "M12 33L34 11L29 9L45 2L39 18L36 14L14 36L12 43L3 46L7 36Z") +
+  pen("M14 33L39 8", "#ffed95");
+art.arrow = arrowArt + pen("M4 32L25 11M15 44L36 23", "#79e7ff", 2);
+art.rain = [-12, 0, 12]
+  .map((x) =>
+    group("translate(" + (x + 42) + " 42) rotate(180)scale(.72)", arrowArt),
+  )
+  .join("");
+art.rush = art.shield + group("translate(8 -4)scale(.92)", arrowArt);
+art.blade =
+  art.eclipse + pen("M4 14Q2 44 40 39M7 19Q12 35 36 34", "#ffdd80", 2);
+
+art.thunder =
+  round(24, 24, 18, "#122753") +
+  pen("M9 29A16 16 0 0 1 32 10M39 18A16 16 0 0 1 16 38", "#69ecff", 3) +
+  g("silver", "M29 2L9 28H21L17 46L40 18H27Z", "#132037", 2) +
+  pen("M28 7L15 24H27L21 39", "#94fafa", 2);
+art.twin =
+  group("translate(-3 -1)scale(.85)", arrowArt) +
+  group("translate(8 9)scale(.82)", arrowArt) +
+  pen("M6 26Q14 12 25 6M22 43Q36 37 42 24", "#ffc773", 3);
+art.waterTwin =
+  round(24, 24, 20, "#0d3d62") +
+  round(17, 17, 7, "silver") +
+  round(31, 17, 7, "blue") +
+  g("blue", "M5 36Q15 12 27 35Q34 20 43 30L39 39H9Z") +
+  pen("M4 34Q12 29 21 35T44 31M10 40Q20 37 25 41T39 37", "#93faff", 2.5);
+art.veneno =
+  arrowArt +
+  g("leaf", "M12 6Q-2 24 12 24Q25 24 12 6Z") +
+  pen("M6 43L32 17", "#a3ff75", 3);
+art.manto =
+  g("coin", "M5 8L24 3L43 8L40 28Q36 39 24 45Q12 39 8 28Z") +
+  pen("M10 24Q24 12 38 19M11 30Q22 20 36 25M15 35Q23 29 32 30", "#814021", 3);
+art.sepulcro =
+  g("bronze", "M3 39L7 7L18 16L21 34L27 32L33 12L42 5L46 40Z") +
+  pen("M5 42H43M9 21L18 29M40 18L32 27", "#ffdd85", 3);
+art.duplo = art.waterTwin;
+art.salto =
+  g("blue", "M2 30Q9 6 31 7Q46 9 43 25Q36 13 27 23Q25 33 46 34Q21 51 2 30Z") +
+  pen("M4 29Q15 13 25 14M13 32Q22 42 39 35", "#9dffff", 3);
+art.raio = art.thunder;
+export function installArt() {
+  const sprite = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  sprite.setAttribute("class", "atlas");
+  sprite.setAttribute("aria-hidden", "true");
+  sprite.innerHTML =
+    "<defs>" +
+    stops +
+    Object.entries(art)
+      .map(
+        ([k, d]) => `<symbol id="art-${k}" viewBox="0 0 48 48">${d}</symbol>`,
+      )
+      .join("") +
+    "</defs>";
+  document.body.prepend(sprite);
+}
+export function pic(k, cls = "") {
+  return `<svg class="art ${cls}" aria-hidden="true" viewBox="0 0 48 48"><use href="#art-${k}"/></svg>`;
+}
+
+const pictograms = {
+  "open-laws": "scroll",
+  "open-intel": "eye",
+  "open-hunt": "compass",
+  "open-king": "crown",
+  "open-army": "helmet",
+  "open-build": "hammer",
+  "decree-harvest": "food",
+  "decree-levy": "helmet",
+  "decree-eyes": "eye",
+  "decree-trade": "gold",
+  "decree-guild": "hammer",
+  "decree-march": "horse",
+  "train-lc": "horse",
+  "train-hc": "hc",
+  "train-ha": "ha",
+  "train-ar": "bow",
+  "train-sp": "sp",
+  "train-sw": "sw",
+  "train-hero": "crown",
+  "plan-0": "gold",
+  "plan-1": "flag",
+  "plan-2": "battle",
+  findHero: "crown",
+  allArmy: "flag",
+  ambush: "brush",
+  ambushArmy: "brush",
+  waiting: "brush",
+  release: "battle",
+  retreat: "shield",
+  center: "flag",
+  ward: "eye",
+  grassWard: "eye",
+  signal: "battle",
+  switchMode: "brush",
+  recall: "flag",
+  "task-madeira": "wood",
+  "task-lavoura": "food",
+  "task-ouro": "gold",
+  "task-ferro": "iron",
+  save: "scroll",
+  load: "compass",
+  goals: "medal",
+  help: "eye",
+  alerts: "flag",
+  new: "crown",
+};
+export const skillArt = {
+  rush: "rush",
+  sun: "sun",
+  storm: "storm",
+  blade: "blade",
+  rain: "rain",
+  arrow: "arrow",
+  heal: "heal",
+  guard: "shield",
+  haste: "horse",
+  weaken: "eye",
+  power: "battle",
+  scout: "scout",
+};
+export function illustrate(id, text) {
+  const key = pictograms[id];
+  return key
+    ? `<span class="artTitle">${pic(key)}<span>${text}</span></span>`
+    : text;
+}
+export function costs(values, stock) {
+  return (
+    '<span class="costs">' +
+    values
+      .map((v, i) => {
+        if (!v) return "";
+        const shortage = Math.ceil(v - stock[i]);
+        const label =
+          v +
+          " " +
+          labels[i].toLowerCase() +
+          (shortage > 0 ? " · faltam " + shortage : "");
+        return `<span title="${label}" class="price${shortage > 0 ? " short" : ""}">${pic(resources[i])}<span class="sr">${labels[i]} </span>${v}</span>`;
+      })
+      .join("") +
+    "</span>"
+  );
+}
+export function counters(f, q) {
+  const values = [
+    ...f.stock.map(Math.floor),
+    q.total + "/" + q.cap,
+    Math.round(f.mood) + "%",
+  ];
+  const warnings = [
+    false,
+    f.stock[1] < q.total * 2,
+    false,
+    false,
+    q.total >= q.cap,
+    f.mood < 40,
+  ];
+  return labels
+    .map(
+      (name, i) =>
+        `<button class="counter${warnings[i] ? " warning" : ""}" data-act="${i < 4 ? "open-stock" : "open-king"}" title="${name} · ${i < 4 ? "Ver recursos e entregas" : "Abrir o Conselho"}">${pic(resources[i])}<span><b>${values[i]}</b><small>${name}</small></span></button>`,
+    )
+    .join("");
+}
+export function ledger(f, q, workers, sites, tasks) {
+  const lines = resources
+    .slice(0, 4)
+    .map((k, i) => {
+      const assigned = workers.filter(
+        (u) => sites[u.job]?.type === tasks[i],
+      ).length;
+      const transit = workers
+        .concat(f.freight || [])
+        .reduce((n, u) => n + (u.bag?.[0] === i ? u.bag[1] : 0), 0);
+      return `<tr><th>${pic(k)}${labels[i]}</th><td>${Math.floor(f.stock[i])}</td><td>${assigned}</td><td>${transit}</td><td>${f.delivered[i]}</td></tr>`;
+    })
+    .join("");
+  return (
+    '<table class="ledger"><thead><tr><th>Recurso</th><th>Estoque</th><th>Equipe</th><th>A caminho</th><th>Entregue</th></tr></thead><tbody>' +
+    lines +
+    '</tbody></table><p>Os recursos entram no estoque quando os trabalhadores chegam ao Salão. O total entregue inclui apenas a coleta desta partida.</p><div class="flows">' +
+    pic("gold") +
+    " Impostos +" +
+    q.income.toFixed(1).replace(".", ",") +
+    "/min " +
+    pic("food") +
+    " Consumo −" +
+    q.food.toFixed(1).replace(".", ",") +
+    "/min</div>"
+  );
+}

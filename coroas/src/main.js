@@ -1,0 +1,2424 @@
+import { selfCast, technique, lower } from "./seals.js";
+import { shopSheet } from "./royalShop.js";
+import { portrait } from "./portraits.js";
+import { trade, selectTalent } from "./legacy.js";
+import { sidestep, switchWeapon } from "./pilot.js";
+import { skillPad, aimFromStick } from "./skillPad.js";
+import "./settlement.css";
+import {
+  openTown,
+  design,
+  available,
+  suggest,
+  obstruction,
+} from "./settlement.js";
+import { notice } from "./notices.js";
+import { hallHP } from "./conquest.js";
+import { status as warStatus, warGuide, warning } from "./warUI.js";
+import "./war.css";
+import { heroDock, chronicle } from "./masteryUI.js";
+import { specialize } from "./mastery.js";
+import { fieldsFor } from "./groves.js";
+import { brush, setAmbush, leaveBrush, brushAt } from "./ambush.js";
+import { brushMap } from "./brushView";
+import {
+  installArt,
+  illustrate,
+  pic,
+  counters,
+  costs,
+  ledger,
+  skillArt,
+} from "./art.js";
+import { royalUI, sigil, mapIntel } from "./royalUI";
+import { enact, edicts } from "./court";
+import { announced } from "./dragon";
+import { isScout, deploy, wardSite, wardCost } from "./sight";
+import { dispatch, evade, migrate, signalTarget, signal } from "./game";
+import { InputController } from "./input/InputController";
+import { crests } from "./heraldry";
+import {
+  encounters,
+  destructible,
+  siege,
+  champion,
+  heroes,
+  spells,
+  school,
+  cast,
+  mounted,
+} from "./game";
+import "./style.css";
+import "./hero.css";
+import "./mastery.css";
+import "./pilot.css";
+import "./coroa.css";
+import {
+  attackNearest,
+  defend,
+  requestEscort,
+  setPilot,
+  halt,
+  upgrade,
+  roster,
+  escortSize,
+} from "./pilot.js";
+import {
+  pilotControls,
+  portraitHUD,
+  skillSheet,
+  escortSheet,
+} from "./pilotUI.js";
+import { gear, exchange, skillPlan, cooldown } from "./heroes.js";
+import { skillBar, arsenal, journal } from "./heroUI.js";
+import { terrain, view } from "./view";
+import {
+  create,
+  advanceFrame,
+  tick,
+  place,
+  gatherTree,
+  recruit,
+  engage,
+  price,
+  recruitmentError,
+  assign,
+  command,
+  site,
+  owned,
+  capacity,
+  predict,
+  has,
+  title,
+  affordable,
+  upgrades,
+  tasks,
+  names,
+  colors,
+} from "./game";
+import { dist, edge, N, point } from "./world";
+const $ = (id) => document.getElementById(id);
+const time = (t) =>
+  Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+const progress = (n, t) => {
+  $("progress").textContent = t;
+  document.querySelector("progress").value = n;
+};
+async function start() {
+  installArt();
+  const w = await terrain(),
+    v = await view(w, progress);
+  let s = create(w),
+    selection = new Set(),
+    circle = null,
+    tool = "",
+    manualAmbush = false,
+    panel = "",
+    speed = 1,
+    paused = true,
+    modal = "",
+    last = performance.now(),
+    acc = 0,
+    until = 0,
+    seen = null;
+  const pad = pilotControls();
+  let follow = true,
+    draft = [],
+    lastHero = null;
+  function syncHero() {
+    if (!me().heroMode) return;
+    const h = champion(s, me());
+    if (h?.id !== lastHero) {
+      clearSkillTouch();
+      lastHero = h?.id;
+      tool = "";
+      pad.reset();
+      follow = true;
+      if (h) v.panTo(h);
+    }
+    if (h) {
+      if (selection.size !== 1 || !selection.has(h.id))
+        selection = new Set([h.id]);
+    } else {
+      selection.clear();
+      tool = "";
+    }
+  }
+  let layout = null;
+  function planAt(p, turn = layout.turn) {
+    const f = me(),
+      k = layout.kind,
+      plot = design(w, s, f, k, p, turn);
+    layout = { kind: k, turn, plot, reason: obstruction(w, s, plot) };
+  }
+  const placing = () => tool === "place" && layout;
+  let choice = 0,
+    receipt = "",
+    aimPoint = null;
+  const aiming = () => tool.startsWith("aim");
+  const demo = create(w);
+  for (const b of demo.sites)
+    if (b.type !== "casa" || b.id % 2 === 1) b.ready = true;
+  let sound;
+  const tone = (hz = 360, delay = 0) => {
+    try {
+      sound ??= new AudioContext();
+      if (sound.state === "suspended") sound.resume();
+      const a = sound.createOscillator(),
+        g = sound.createGain(),
+        t = sound.currentTime + delay;
+      a.type = "triangle";
+      a.frequency.setValueAtTime(hz, t);
+      a.frequency.exponentialRampToValueAtTime(hz * 1.5, t + 0.15);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.045, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.23);
+      a.connect(g).connect(sound.destination);
+      a.start(t);
+      a.stop(t + 0.25);
+    } catch {}
+  };
+  const me = () => s.teams[s.player],
+    units = () => owned(s, me()),
+    selected = () => units().filter((u) => selection.has(u.id));
+  const workers = () => units().filter((u) => u.kind === "w" && !u.train),
+    army = () => units().filter((u) => u.kind !== "w");
+  const saveKey = "imperio.coroas.2",
+    medalsKey = "imperio.coroas.honras";
+  let location = null;
+  let priority = 0,
+    lastEvent = "",
+    lastEventTime = -Infinity;
+  $("toasts").onclick = () => {
+    if (location) {
+      follow = false;
+      v.panTo(location);
+      until = 0;
+    }
+  };
+  const show = (msg, seconds = 2.4, point = null, event = null) => {
+    location = point;
+    priority = event?.priority ?? 1;
+    const host = $("toasts");
+    host.className =
+      (point ? "linked " : "") +
+      (priority === 3 ? "urgent " : "") +
+      (event?.royal ? "royal" : "");
+    const symbol = /ataque|ruínas|rivais/i.test(msg)
+      ? "battle"
+      : /Obra|constru/i.test(msg)
+        ? "hammer"
+        : /trabalhador|livres/i.test(msg)
+          ? "people"
+          : "aim";
+    host.innerHTML = (event?.icon || pic(symbol)) + "<span></span>";
+    host.lastChild.textContent = msg;
+    if (point) host.insertAdjacentHTML("beforeend", pic("aim", "jump"));
+    until = performance.now() + seconds * 1000;
+  };
+  function report() {
+    const fresh = [];
+    for (const e of s.log) {
+      if (e === seen) break;
+      const n = notice(e.msg, wildlifeSeal);
+      if (n.priority) fresh.push({ ...n, point: e.point });
+    }
+    seen = s.log[0];
+    record();
+    const item = fresh.sort((a, b) => b.priority - a.priority)[0];
+    const now = performance.now();
+    if (
+      !item ||
+      (item.text === lastEvent && now - lastEventTime < 6000) ||
+      (item.priority <= priority && now < until) ||
+      (item.priority < 3 && (placing() || tool === "circle" || aiming()))
+    )
+      return;
+    lastEvent = item.text;
+    lastEventTime = now;
+    show(
+      item.text,
+      item.royal ? 3.5 : item.priority === 3 ? 3 : 1.9,
+      item.point,
+      item,
+    );
+    tone(item.priority === 3 ? 250 : 460);
+  }
+  const readStore = (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  function save() {
+    try {
+      localStorage.setItem(
+        saveKey,
+        JSON.stringify({ ...s, frameOffset: acc, explored: v.vision.save() }),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function record() {
+    const medals = JSON.parse(readStore(medalsKey) || "[]");
+    for (const a of s.awards) if (!medals.includes(a)) medals.push(a);
+    try {
+      localStorage.setItem(medalsKey, JSON.stringify(medals));
+    } catch {}
+    return medals;
+  }
+  const seals = [
+    "M20 34L13 24L12 15L20 19L28 15L27 24ZM15 17L8 12L6 5M10 13L12 5M25 17L32 12L34 5M30 13L28 5M16 23L18 24M24 23L22 24",
+    "M6 5L17 13H23L34 5L32 20L36 23L30 24L31 28L20 35L9 28L10 24L4 23L8 20ZM12 19L17 21M28 19L23 21M17 26H23L20 29Z",
+    "M4 12L14 7Q25 5 22 13L17 20Q15 25 34 18Q28 33 14 29Q6 25 15 17L18 12ZM17 29L15 36M22 29L25 36",
+    "M3 23Q7 4 23 9Q30 11 32 20L37 25L29 24L25 31L21 25L14 26L10 31L9 24ZM13 11Q10 16 12 24M19 9Q16 19 19 24M25 11Q23 18 26 23",
+    "M20 14L24 16L37 6L34 15L30 15L32 18L24 23L26 31L20 28L14 31L16 23L8 18L10 15L6 15L3 6L16 16ZM17 16L20 10L24 11L21 15",
+    "M12 12L7 10L13 4L23 6Q36 12 24 21Q17 26 14 22Q9 17 19 16Q5 16 7 26Q11 37 32 29L36 24Q19 32 19 28Q41 20 31 7L27 4M10 13L6 17L3 16M6 17V20",
+  ];
+  seals.push(sigil);
+  const wildlifeSeal = (i) =>
+    '<svg class="seal" aria-hidden="true" viewBox="0 0 40 40"><path d="' +
+    seals[i] +
+    '"/></svg>';
+  const btn = (id, text, desc = "", cls = "", disabled = false) =>
+    '<button data-act="' +
+    id +
+    '" class="' +
+    cls +
+    '" ' +
+    (disabled ? "disabled" : "") +
+    ">" +
+    illustrate(id, text) +
+    (desc ? "<small>" + desc + "</small>" : "") +
+    "</button>";
+  const info = (k) => costs(price(s, me(), k), me().stock);
+  const menuBox = (head, content) =>
+    '<div class="line"><b>' +
+    head +
+    "</b>" +
+    btn("close", "×") +
+    "</div>" +
+    content;
+  function clear() {
+    selection.clear();
+    tool = "";
+    circle = null;
+    panel = "";
+    update();
+  }
+  function select(list) {
+    selection = new Set(list.map((u) => u.id));
+    tool = "";
+    panel = "";
+    update();
+  }
+  // Com vários grupos à espera, o sinal nunca dispara em outro campo
+  // quando um grupo específico está selecionado.
+  function signalGroup(l) {
+    const held = army().filter((u) => u.ambush?.manual && u.ambush.ready);
+    const selectedField = l.find((u) => u.ambush?.manual)?.ambush.id;
+    if (selectedField != null)
+      return held.filter((u) => u.ambush.id === selectedField);
+    if (new Set(held.map((u) => u.ambush.id)).size > 1) return [];
+    return held;
+  }
+  function selectedScout(l) {
+    return l.find((u) => wardSite(u, s));
+  }
+  function wardButton(l, f) {
+    const u = selectedScout(l);
+    if (!u) return "";
+    const b = wardSite(u, s),
+      wait = Math.ceil((f.nextWard || 0) - s.time);
+    return btn(
+      "grassWard",
+      "Vigia no capim",
+      wait > 0
+        ? "Aguarde " + wait + " s"
+        : Math.ceil(dist(u, b)) + " m · " + wardCost(s, f) + " madeira",
+      "",
+      wait > 0 || f.stock[0] < wardCost(s, f),
+    );
+  }
+  const troops = ["sp", "sw", "ar", "lc", "hc", "ha"];
+  function musterBar(f, l) {
+    const more = troops
+      .filter((k) => has(s, f, school(k)))
+      .map((k) => {
+        const reason = recruitmentError(s, f, k);
+        const amount = l.filter((u) => u.kind === k).length;
+        return (
+          '<button class="join" data-act="train-' +
+          k +
+          '" aria-label="Recrutar ' +
+          title[k] +
+          '" title="' +
+          title[k] +
+          (reason ? " · " + reason : "") +
+          '" ' +
+          (reason ? "disabled" : "") +
+          ">" +
+          illustrate("train-" + k, '<span class="sr">' + title[k] + "</span>") +
+          "<sup>+</sup>" +
+          (amount ? "<em>" + amount + "</em>" : "") +
+          "</button>"
+        );
+      })
+      .join("");
+    return (
+      '<div class="muster"><div class="readyGroup"><b>' +
+      pic("flag") +
+      l.length +
+      (l.length === 1 ? " pronto" : " prontos") +
+      "</b><small>Toque para mover</small></div>" +
+      more +
+      btn("tactics", "Ordens", "", "gold") +
+      btn("close", "×") +
+      "</div>"
+    );
+  }
+  function panelUI() {
+    const f = me(),
+      l = selected(),
+      n = l.filter((u) => u.kind === "w").length;
+    if (
+      placing() ||
+      tool === "ambush" ||
+      aiming() ||
+      (!panel && l.length === 1 && l[0].kind === "hero")
+    )
+      return "";
+    if (panel === "muster") return l.length ? musterBar(f, l) : "";
+    if (panel.startsWith("lot:")) {
+      const b = s.sites[+panel.slice(4)];
+      if (!b || !v.vision.visible(b)) return "";
+      const own = b.team === s.player,
+        crew = workers().filter((u) => u.job === b.id);
+      const task = tasks.includes(b.type) || b.started;
+      const desc =
+        b.hp <= 0
+          ? "Em ruínas"
+          : b.started
+            ? "Em obras • " + Math.floor(b.progress * 100) + "%"
+            : {
+                salao: "Governo, entregas e crescimento da população",
+                quartel: "Libera infantaria e o retorno do herói",
+                estabulo: "Libera cavalaria e acelera entregas em 30%",
+                casa:
+                  "Abriga 4 moradores • " +
+                  units().length +
+                  "/" +
+                  capacity(s, f) +
+                  " vagas usadas",
+                torre: "25 de dano a cada 2 s • Alcance de 30 m",
+                ferreiro: "Todas as tropas causam 20% mais dano",
+                lavoura: upgrades.lavoura,
+                madeira: "20 de madeira por carga",
+                ouro: "16 de ouro por carga",
+                ferro: "14 de ferro por carga",
+              }[b.type];
+      const health =
+        Math.ceil(b.hp) + " / " + (b.type === "salao" ? hallHP : 450) + " PV";
+      return menuBox(
+        crests[b.team] + title[b.type] + " · " + names[b.team],
+        '<div class="place"><img src="' +
+          v.portrait(b) +
+          '"><div>' +
+          desc +
+          "<p>" +
+          (destructible(b) ? health : "") +
+          (own && task ? " • " + crew.length + " em serviço" : "") +
+          '</p></div></div><div class="tiles">' +
+          (!own
+            ? btn(
+                "target-" + b.id,
+                "Atacar com o exército",
+                "",
+                "gold",
+                !army().length || !destructible(b),
+              )
+            : b.hp <= 0
+              ? btn("open-build", "Reconstruir")
+              : task
+                ? btn(
+                    "send-" + b.id,
+                    "Enviar livres",
+                    "",
+                    "gold",
+                    !workers().some((u) => u.job == null && !u.bag),
+                  ) +
+                  btn(
+                    "crew-" + b.id,
+                    "Selecionar equipe",
+                    "",
+                    "",
+                    !crew.length,
+                  ) +
+                  btn("return-" + b.id, "Recolher", "", "", !crew.length)
+                : b.type === "salao"
+                  ? btn("open-king", "Conselho") +
+                    btn("idle", "Selecionar livres") +
+                    btn("open-hunt", "Expedições")
+                  : ["quartel", "estabulo"].includes(b.type)
+                    ? btn("open-army", "Recrutar", "", "gold") +
+                      btn("allArmy", "Agrupar tropas", "", "", !army().length)
+                    : b.type === "casa"
+                      ? btn("open-build", "Construir") +
+                        btn("open-king", "População")
+                      : btn("open-army", "Exército") +
+                        btn(
+                          "defend-" + b.id,
+                          "Defender local",
+                          "",
+                          "",
+                          !army().length,
+                        )) +
+          "</div>",
+      );
+    }
+    if (panel === "stock")
+      return menuBox(
+        "Recursos e entregas",
+        ledger(f, predict(s, f), workers(), s.sites, tasks),
+      );
+    const royal = royalUI(s, f, v.vision, btn, time, wildlifeSeal);
+    if (panel === "laws")
+      return menuBox("Conselho Real · Decretos", royal.laws());
+    if (panel === "intel")
+      return menuBox("Vigias e reconhecimento", royal.intelPanel());
+    if (panel === "dragon")
+      return menuBox(
+        "Varkor, o Dragão da Caldeira",
+        royal.dragon(l.filter((u) => u.kind !== "w").length, army().length),
+      );
+    if (panel === "hunt")
+      return menuBox(
+        "Expedições • " +
+          s.events.slice(0, 6).filter((e) => e.owner === f.id).length +
+          "/6",
+        btn(
+          "open-dragon",
+          wildlifeSeal(6) + "Varkor",
+          "Coração do Dragão · 150 ouro",
+          "ember",
+        ) +
+          "<p>" +
+          pic("flag") +
+          " 6 s sem rivais · até 8 m　" +
+          pic("gold") +
+          " 35　" +
+          pic("crown") +
+          " 25 XP</p><div class='tiles'>" +
+          s.events
+            .slice(0, 6)
+            .map((e) =>
+              btn(
+                "quest-" + e.index,
+                wildlifeSeal(e.index) + encounters[e.index][0],
+                e.owner >= 0
+                  ? "Relíquia de " + names[e.owner]
+                  : encounters[e.index][1] + " • " + encounters[e.index][2],
+                "",
+                e.owner >= 0,
+              ),
+            )
+            .join("") +
+          "</div><details><summary>Como disputar</summary><p>Selecione tropas para enviá-las. Sem seleção, toque para ver o local.</p><p>O ouro é dividido pelo dano (80%) e pelo golpe final (20%). Heróis participantes próximos recebem XP.</p></details>",
+      );
+    if (panel === "build")
+      return menuBox(
+        pic("hammer") + " Construir",
+        '<div class="tiles lots">' +
+          ["casa", "lavoura", "quartel", "estabulo", "torre", "ferreiro"]
+            .map((k) => {
+              const hasRoom = k === "lavoura" || available(s, f, k);
+              return btn(
+                "build-" + k,
+                '<span class="lotTitle"><img src="' +
+                  v.portrait(site(s, f, k)) +
+                  '">' +
+                  (k === "lavoura" ? "Plantação" : title[k]) +
+                  "</span>",
+                hasRoom ? info(k) : "Limite atingido",
+                "",
+                !hasRoom || !affordable(f, k),
+              );
+            })
+            .join("") +
+          "</div>",
+      );
+    const hero = champion(s, f);
+    const skillButtons = () =>
+      spells[f.id]
+        .map(([name, desc, cd, key, dur, r], i) => {
+          const left = Math.ceil((hero.cool?.[i] || 0) - s.time);
+          const locked = i === 3 && !hero.rank;
+          return btn(
+            "cast-" + i,
+            pic(skillArt[key]) + name + (left > 0 ? " · " + left + " s" : ""),
+            desc +
+              (dur ? " por " + dur + " s" : "") +
+              (key !== "scout" ? " • " + r + " m" : "") +
+              " • Recarga " +
+              cooldown(f, i) +
+              " s" +
+              (locked ? " • Requer 50 XP" : ""),
+            "gold",
+            left > 0 || locked,
+          );
+        })
+        .join("");
+    if (panel === "army") {
+      const trained = hero?.kind === "hero",
+        wait = Math.ceil((f.revive || 0) - s.time);
+      return menuBox(
+        pic("helmet") + " Exército • " + army().length,
+        '<div class="tiles roster">' +
+          btn(
+            trained ? "findHero" : "train-hero",
+            heroes[f.id],
+            trained
+              ? "Selecionar herói • " + Math.ceil(hero.hp) + " PV"
+              : wait > 0
+                ? "Retorna em " + wait + " s"
+                : (has(s, f, "quartel") ? info("hero") : "Requer Quartel") +
+                  "<br>" +
+                  spells[f.id].map((x) => x[0]).join(" • "),
+            "gold",
+            !trained &&
+              (!!hero ||
+                wait > 0 ||
+                !has(s, f, "quartel") ||
+                !!recruitmentError(s, f, "hero")),
+          ) +
+          btn(
+            "arsenal",
+            pic("eclipse") + " Arsenal Real",
+            "Equipamentos do herói",
+          ) +
+          btn(
+            "allArmy",
+            "Selecionar tropas",
+            "Toque no mapa para marchar",
+            "",
+            !army().length,
+          ) +
+          btn(
+            "ambushArmy",
+            "Emboscar",
+            "Até 6 tropas no capim alto",
+            "",
+            !army().length,
+          ) +
+          troops
+            .map((k, i) =>
+              btn(
+                "train-" + k,
+                title[k],
+                (has(s, f, school(k))
+                  ? [
+                      "+50% contra cavalaria",
+                      "+25% contra lanceiro",
+                      "+25% contra lanceiro",
+                      "Explora até 53 m",
+                      "Resiste e lidera a carga",
+                      "Dispara a 17 m",
+                    ][i]
+                  : "Requer " + title[school(k)]) +
+                  "<br>" +
+                  info(k),
+                "",
+                !!recruitmentError(s, f, k),
+              ),
+            )
+            .join("") +
+          "</div>" +
+          warning(w, s, f, workers().length),
+      );
+    }
+    if (panel === "king") {
+      const q = predict(s, f);
+      return menuBox(
+        crests[f.id] + "Conselho de " + names[f.id],
+        '<div class="cabinet"><div class="tiles commissions">' +
+          royal.council +
+          royal.intel +
+          btn("open-hunt", "Expedições") +
+          btn("goals", "Conquistas") +
+          '</div><div class="tributes"><div class="taxes">' +
+          btn("tax-", "−") +
+          "<span>Impostos <b>" +
+          f.tax +
+          "%</b></span>" +
+          btn("tax+", "+") +
+          "</div><span>" +
+          pic("gold") +
+          " +" +
+          q.income.toFixed(1).replace(".", ",") +
+          "/min</span><span>" +
+          pic("food") +
+          " −" +
+          q.food.toFixed(1).replace(".", ",") +
+          "/min</span></div>" +
+          '<div class="civilInfo">' +
+          pic("people") +
+          q.civil +
+          " civis · " +
+          (q.total - q.civil) +
+          " soldados · " +
+          q.total +
+          "/" +
+          q.cap +
+          " moradores " +
+          pic("mood") +
+          Math.round(f.mood) +
+          "% → " +
+          Math.round(q.target) +
+          "%</div><small>" +
+          (q.total >= q.cap
+            ? "Construa uma casa para crescer."
+            : f.stock[1] <= 20
+              ? "Faltam alimentos para receber moradores."
+              : f.mood < 40
+                ? "O povo está descontente."
+                : "Imigração em andamento.") +
+          '</small><div class="policy"><div class="tiles plans">' +
+          ["Economia", "Centro", "Ofensiva"]
+            .map((k, i) => btn("plan-" + i, k, "", f.plan === i ? "gold" : ""))
+            .join("") +
+          '</div><div class="tiles management">' +
+          btn("manual", "Manual", "", !f.auto ? "gold" : "") +
+          btn("civil", "Aldeia", "", f.auto && f.civilOnly ? "gold" : "") +
+          btn("auto", "Tudo", "", f.auto && !f.civilOnly ? "gold" : "") +
+          "</div></div><small>" +
+          (f.auto
+            ? f.civilOnly
+              ? "O Conselho gere a aldeia. Você decide decretos e marchas."
+              : "O Conselho também decide decretos e marchas."
+            : "Controle manual. O plano vale ao delegar a gestão.") +
+          "</small></div>",
+      );
+    }
+    if (n)
+      return (
+        '<div class="workBar"><b>' +
+        pic("people") +
+        n +
+        "</b>" +
+        tasks
+          .map((k) => btn("task-" + k, title[k], "", "", !has(s, f, k)))
+          .join("") +
+        btn("recall", "Recolher", "", "gold") +
+        btn("close", "×") +
+        "</div>"
+      );
+    if (l.length)
+      return menuBox(
+        l.length === 1
+          ? l[0].kind === "hero"
+            ? "♛ " + heroes[f.id] + " • " + Math.ceil(hero.hp) + " PV"
+            : title[l[0].kind]
+          : l.length + " soldados",
+        (l.includes(hero)
+          ? "<p>Grau " +
+            (hero.rank || 0) +
+            " · " +
+            (hero.xp || 0) +
+            " XP · +" +
+            8 * (hero.rank || 0) +
+            "% de dano</p>"
+          : "") +
+          (l.some((u) => u.ambush?.manual)
+            ? "<p>Ao meu sinal · pressione F quando houver um rival por perto. Se o grupo sofrer dano, ele reage.</p>"
+            : l.some((u) => u.ambush)
+              ? "<p>Automático · ataque ao primeiro soldado ou herói rival visível a até 13 m. Trabalhadores e criaturas não ativam a ordem.</p>"
+              : l.some((u) => brushAt(u, fieldsFor(s)))
+                ? "<p>O capim dá cobertura. Atacar, usar uma habilidade ou erguer vigia expõe a unidade por 3 s.</p>"
+                : "<p>Toque no chão ou no minimapa para marchar. As tropas combatem ao se aproximar.</p>") +
+          '<div class="tiles">' +
+          btn("ambush", "Emboscar · B", "Escolha o capim no mapa") +
+          (l.some((u) => u.ambush)
+            ? btn(
+                "switchMode",
+                l.some((u) => u.ambush && !u.ambush.manual)
+                  ? "Aguardar sinal"
+                  : "Ativar automático",
+                l.some((u) => u.ambush && !u.ambush.manual)
+                  ? "Atacar com F ou ao sofrer dano"
+                  : "Atacar a 13 m",
+              ) + btn("release", "Sair da emboscada", "Retomar combate normal")
+            : "") +
+          (l.includes(hero)
+            ? btn("arsenal", pic("eclipse") + " Arsenal Real") +
+              btn("journal", "Habilidades") +
+              skillButtons()
+            : "") +
+          (l.some(isScout) ? wardButton(l, f) + royal.watch : "") +
+          btn("center", "Fortaleza") +
+          s.teams
+            .filter(
+              (a) => a !== f && !a.dead && v.vision.seen(site(s, a, "salao")),
+            )
+            .map((a) => btn("attack-" + a.id, "Atacar " + names[a.id]))
+            .join("") +
+          btn("retreat", "Recuar") +
+          btn("open-hunt", "Expedições") +
+          "</div>",
+      );
+    return "";
+  }
+  let triumph;
+  function update() {
+    const f = me(),
+      q = predict(s, f),
+      idle = workers().filter(
+        (u) => u.job == null && !u.bag && !u.returning && !u.dest,
+      ).length;
+    const put = (id, str) => {
+      if ($(id)._html !== str) {
+        $(id).innerHTML = str;
+        $(id)._html = str;
+      }
+    };
+    if (!modal) syncHero();
+    pad.render(s, f, tool);
+    put(
+      "heroDock",
+      f.heroMode
+        ? portraitHUD(s, f, champion(s, f))
+        : heroDock(s, f, champion(s, f)),
+    );
+    put("realm", crests[f.id] + names[f.id]);
+    $("realm").style.color = colors[f.id];
+    put("stats", f.heroMode ? "" : counters(f, q));
+    put("clock", time(s.time) + "  ·  " + speed + "×");
+    $("pause").setAttribute(
+      "aria-label",
+      paused ? "Retomar partida" : "Pausar partida",
+    );
+    put("pause", paused ? "▷" : "❚❚");
+    put("goal", warStatus(s, btn, time));
+    if (tool === "ambush" && !selected().length) tool = "";
+    const waiting = army().filter((u) => u.ambush);
+    const ready = waiting.length && signalTarget(s, f, signalGroup(selected()));
+    $("map").classList.toggle("aiming", tool === "ambush");
+    put(
+      "royal",
+      f.heroMode
+        ? ""
+        : royalUI(s, f, v.vision, btn, time, wildlifeSeal).status +
+            (ready && tool !== "ambush"
+              ? btn("signal", "Atacar · F", "Rival ao alcance", "gold")
+              : "") +
+            (waiting.length && tool !== "ambush"
+              ? btn(
+                  "waiting",
+                  "Emboscada · " + waiting.length,
+                  waiting.filter((u) => u.ambush.ready).length + " em posição",
+                )
+              : ""),
+    );
+    const solo = selected();
+    const personal = solo.length === 1 && solo[0].kind === "hero";
+    if (aiming() && !solo.some((u) => u.kind === "hero")) tool = "";
+    put(
+      "actions",
+      f.heroMode
+        ? ""
+        : placing()
+          ? plotButtons()
+          : aiming()
+            ? btn("cancelAim", "Cancelar mira", "Esc")
+            : personal && !tool && !panel
+              ? skillBar(s, solo[0], f, tool)
+              : tool === "ambush"
+                ? btn(
+                    "autoMode",
+                    "Automático",
+                    "1º rival a até 13 m",
+                    manualAmbush ? "" : "gold",
+                  ) +
+                  btn(
+                    "manualMode",
+                    "Ao meu sinal",
+                    "Ataque com F",
+                    manualAmbush ? "gold" : "",
+                  ) +
+                  btn("cancelBrush", "Cancelar")
+                : btn(
+                    "circle",
+                    pic("aim") + "Círculo",
+                    "",
+                    tool === "circle" ? "gold" : "",
+                  ) +
+                  btn("idle", pic("people") + "Livres (" + idle + ")") +
+                  btn("build", pic("hammer") + "Construir") +
+                  btn("army", pic("battle") + "Exército") +
+                  btn("king", pic("crown") + "Conselho"),
+    );
+    document.body.classList.toggle("planning", !!placing());
+    const html = f.heroMode ? "" : panelUI();
+    $("panel").hidden = !html;
+    const panelChanged = $("panel").dataset.page !== panel;
+    const expanded = !panelChanged && $("panel").querySelector("details[open]");
+    put("panel", html);
+    if (expanded && $("panel").querySelector("details"))
+      $("panel").querySelector("details").open = true;
+    if (panelChanged) {
+      $("panel").dataset.page = panel;
+      $("panel").scrollTop = 0;
+    }
+    if (s.log[0] && s.log[0] !== seen) report();
+    if (f.triumph && triumph !== f.triumph) {
+      triumph = f.triumph;
+      if (performance.now() > until || priority < 2)
+        show(triumph.event, 2, null, { icon: pic("medal") });
+      const base = [392, 330, 440][f.id];
+      [1, 1.25, 1.5, 2].forEach((m, i) => tone(base * m, i * 0.1));
+    }
+    if (performance.now() > until) {
+      location = null;
+      $("toasts").className = "";
+      $("toasts").textContent = placing()
+        ? ""
+        : aiming()
+          ? f.heroMode
+            ? "Toque no terreno · até " + technique(f, +tool.slice(3))[5] + " m"
+            : spells[f.id][+tool.slice(3)][0] + " · toque no terreno"
+          : tool === "ambush"
+            ? "Toque no capim"
+            : tool
+              ? "Circule os trabalhadores"
+              : "";
+    }
+    drawMap();
+  }
+  function plotButtons() {
+    const { plot, kind } = layout;
+    const reason =
+      obstruction(w, s, plot) ||
+      (!affordable(me(), kind) ? "Faltam recursos" : "");
+    layout.reason = reason;
+    return (
+      '<div class="plotState ' +
+      (reason ? "bad" : "") +
+      '"><img src="' +
+      v.portrait(site(s, me(), kind)) +
+      '"><div><b>' +
+      title[kind] +
+      "</b><small>" +
+      (reason || "Toque para mover") +
+      "</small></div></div>" +
+      btn("rotatePlot", "↻ Girar") +
+      btn("cancelPlot", "Cancelar") +
+      btn("confirmPlot", "✓ Confirmar", "", "gold", !!reason)
+    );
+  }
+  function home() {
+    const p = w.towns[s.player];
+    v.panTo({ x: p.x + (s.player === 0 ? -10 : 0), z: p.z + 3 });
+  }
+  function dialog(id) {
+    modal = id;
+    clearSkillTouch();
+    pad.reset();
+    document.body.classList.toggle("first", id === "first");
+    $("modal").hidden = !id;
+    if (!id) return;
+    if (id === "shop") {
+      $("modal").innerHTML = shopSheet(me());
+      return;
+    }
+    if (id === "escort" || id === "skills") {
+      $("modal").innerHTML =
+        id === "escort" ? escortSheet(w, s, me(), draft) : skillSheet(me());
+      return;
+    }
+    if (id === "arsenal" || id === "journal") {
+      const f = me(),
+        h = champion(s, f);
+      $("modal").innerHTML =
+        id === "arsenal" ? arsenal(s, f, h, choice, receipt) : journal(s, f, h);
+      return;
+    }
+    let h = "",
+      body = "",
+      foot = btn("resume", "Voltar ao jogo", "", "gold");
+    if (id === "menu") {
+      h = "Império Medieval";
+      body =
+        "<p>Ilha das Três Coroas • " +
+        names[s.player] +
+        " • " +
+        time(s.time) +
+        '</p><div class="tiles">' +
+        btn(
+          "togglePilot",
+          me().heroMode ? "Modo clássico" : "Modo Herói",
+          me().heroMode ? "Administrar reino" : "Conselho automático",
+          "gold",
+        ) +
+        btn("save", "Salvar") +
+        btn("load", "Carregar", "", "", !readStore(saveKey)) +
+        btn("goals", "Objetivos") +
+        btn("help", "Controles") +
+        btn("alerts", "Avisos", s.log.length + " registros") +
+        btn("new", "Nova partida") +
+        "</div>";
+    }
+    if (id === "new" || id === "first") {
+      h = "Três Coroas";
+      body =
+        '<div class="realms" role="group" aria-label="Escolha seu reino">' +
+        names
+          .map(
+            (n, i) =>
+              `<button data-act="realm-${i}" aria-pressed="${s.player === i}" class="realmCard team${i}">${portrait(s.teams[i])}<span><b>${n}</b><small>${heroes[i]} · ${["Água", "Areia", "Tempestade"][i]}</small></span>${crests[i]}</button>`,
+          )
+          .join("") +
+        '</div><h4>Dificuldade</h4><div class="tiles">' +
+        ["Fácil", "Normal", "Difícil"]
+          .map((n, i) =>
+            btn("level-" + i, n, "", s.difficulty === i ? "gold" : ""),
+          )
+          .join("") +
+        "</div><p>No Modo Herói, você luta e o Conselho governa. No clássico, você comanda o reino.</p>";
+      foot =
+        btn(
+          "startHero",
+          "Jogar com " + heroes[s.player],
+          "Modo Herói",
+          "gold",
+        ) +
+        btn("start", "Clássico") +
+        (id === "first"
+          ? readStore(saveKey)
+            ? btn("load", "Continuar salvo")
+            : ""
+          : btn("cancel", "Cancelar"));
+    }
+    if (id === "alerts") {
+      h = "Avisos do reino";
+      body = s.log.length
+        ? s.log
+            .map((e, i) =>
+              btn(
+                "locate-" + i,
+                notice(e.msg, wildlifeSeal).icon + "<span>" + e.msg + "</span>",
+                time(e.time) + (e.point ? "　⌖" : ""),
+                "logEntry",
+                !e.point,
+              ),
+            )
+            .join("")
+        : "<p>Ainda não há avisos nesta partida.</p>";
+    }
+    if (id === "help") {
+      h = "Comandos";
+      body = [
+        [
+          "people",
+          "Trabalhadores",
+          "Toque em um trabalhador ou use Círculo. Depois toque na árvore, mina ou plantação. Só os selecionados vão até lá. Recolher traz o grupo de volta com a carga.",
+        ],
+        [
+          "hammer",
+          "Construir",
+          "Escolha o edifício ou Plantação. Toque no terreno para mover, gire e confirme em verde. Os construtores da lavoura passam a colher quando ela fica pronta.",
+        ],
+        [
+          "compass",
+          "Câmera",
+          "Arraste ou use WASD para mover a câmera. Gire com Q/E ou com dois dedos. A névoa esconde inimigos fora da visão. Use a roda, pinça ou + e − para aproximar. Toque no brasão para voltar à praça.",
+        ],
+        [
+          "battle",
+          "Tropas e herói",
+          "Em Exército, os reforços aparecem selecionados na praça. Use + para reunir mais e toque no mapa para marchar. Toque em um rival visível para concentrar o ataque. Tropas sem outra ameaça atacam trabalhadores inimigos próximos. Com tropas selecionadas, o minimapa envia uma ordem. Sem tropas selecionadas, ele move a câmera. O herói começa na praça. Após uma queda, aguarde 45 s e recrute-o de novo no Quartel. Toque no retrato ou pressione H para selecioná-lo. O nome abre o livro de habilidades. Com 50 XP, toque na coroa e escolha sua especialização até o fim da partida. Pressione I para abrir o Arsenal e combinar peças. Toque no relógio para acelerar.",
+        ],
+        [
+          "brush",
+          "Emboscada",
+          "Em Exército, use Emboscar e escolha o capim verde no minimapa. O capim esconde tropas assim que entram, mesmo em marcha. Emboscar posiciona até seis soldados. O modo Automático ataca o primeiro soldado ou herói inimigo visível a até 13 m do centro da faixa. Escolha Ao meu sinal para esperar até tocar em Atacar ou pressionar F. Se sofrerem dano em posição, eles reagem. Consulte Visão do reino para descobrir emboscadas.",
+        ],
+        [
+          "crown",
+          "Conselho e dragão",
+          "No Conselho Real, decrete uma lei por sessão a partir de 0:30. Heróis e cavaleiros leves instalam vigias. Dispute o losango vermelho no minimapa para conquistar o Coração de Varkor. Use Esquivar ou a tecla X para sair do sopro.",
+        ],
+      ]
+        .map(
+          ([k, label, desc], i) =>
+            '<details class="lesson" ' +
+            (i === 0 ? "open" : "") +
+            "><summary>" +
+            pic(k) +
+            label +
+            "</summary><p>" +
+            desc +
+            "</p></details>",
+        )
+        .join("");
+    }
+    if (id === "help" && me().heroMode) {
+      h = "Modo Herói";
+      body =
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno. Toque novamente no botão para cancelar. Duplo e Manto são imediatos. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Após uma queda, o herói retorna em 45 s.</p>";
+    }
+    if (id === "goals") {
+      const badges = {
+        "Coração de Varkor": "Domine a Caldeira após a queda do dragão",
+        "Coroa roubada": "Tome o Coração depois do golpe final de outro reino",
+        "Guardião das relíquias": "Recupere uma relíquia em uma expedição",
+        "As quatro colheitas": "Entregue os quatro recursos",
+        "Aldeia próspera": "Alcance 18 moradores e 75% de satisfação",
+        "Guarda da Coroa": "Derrote cinco adversários em combate",
+        "Sentinela do centro": "Acumule 30 s de domínio",
+
+        Conquista: "Vença pela queda dos rivais",
+      };
+      const medals = record().filter((k) => Object.hasOwn(badges, k));
+      h = "Conquista militar";
+      body =
+        warGuide(s, btn, crests, time) +
+        "<h4>Conquistas • " +
+        medals.length +
+        "/" +
+        Object.keys(badges).length +
+        "</h4>" +
+        Object.entries(badges)
+          .map(
+            ([key, value]) =>
+              '<p class="badge ' +
+              (medals.includes(key) ? "won" : "") +
+              '">' +
+              pic("medal") +
+              key +
+              "<small>" +
+              value +
+              "</small></p>",
+          )
+          .join("");
+    }
+    if (id === "end") {
+      h =
+        s.winner === -1
+          ? "Empate"
+          : s.winner === s.player
+            ? "Vitória de " + names[s.player]
+            : "Derrota";
+      body =
+        "<p>" +
+        time(s.time) +
+        " • " +
+        (s.winner === -1
+          ? "Todos os Salões caíram."
+          : me().dead
+            ? "Seu Salão Real caiu."
+            : names[s.winner] + " venceu por " + s.reason + ".") +
+        "</p><p>" +
+        me()
+          .delivered.map(
+            (n, i) => n + " " + ["madeira", "alimentos", "ouro", "ferro"][i],
+          )
+          .join(" · ") +
+        "</p><p>" +
+        (s.awards.join(" • ") || "Nenhuma insígnia nesta partida.") +
+        "</p>";
+      body += chronicle(me(), time);
+      foot =
+        btn(
+          me().heroMode ? "startHero" : "start",
+          "Jogar novamente",
+          "",
+          "gold",
+        ) + btn("new", "Mudar reino");
+    }
+    $("modal").innerHTML =
+      (id === "first" || id === "new"
+        ? '<article class="realmIntro"><small>ESCOLHA SEU REINO</small><h1>'
+        : "<article><small>IMPÉRIO MEDIEVAL</small><h1>") +
+      h +
+      "</h1>" +
+      body +
+      "<footer>" +
+      foot +
+      "</footer></article>";
+  }
+  let backup;
+  function action(id) {
+    tone(240);
+    const f = me(),
+      l = selected(),
+      [type, k] = id.split("-");
+    if (id === "togglePilot") {
+      setPilot(s, !f.heroMode);
+      lastHero = null;
+      follow = true;
+      layout = null;
+      dialog("");
+      clear();
+      show(f.heroMode ? "Conselho no comando" : "Gestão manual");
+      return;
+    }
+    if (f.heroMode && !["first", "new", "end"].includes(modal)) {
+      const hero = champion(s, f);
+      if (id === "shop") {
+        dialog("shop");
+        return;
+      }
+      if (modal === "shop" && ["buy", "vend"].includes(type)) {
+        if (trade(s, hero, +k, type === "vend")) {
+          const scroll = $("modal").firstElementChild.scrollTop;
+          dialog("shop");
+          $("modal").firstElementChild.scrollTop = scroll;
+          update();
+        }
+        return;
+      }
+      if (type === "perk" && modal === "skills") {
+        if (selectTalent(f, hero, +k, +id.split("-")[2])) {
+          dialog("skills");
+          update();
+        }
+        return;
+      }
+      if (id === "swap") {
+        if (switchWeapon(s, acc)) {
+          tool = "";
+          update();
+          tone(hero.blade ? 420 : 590);
+        }
+        return;
+      }
+      if (id === "roll") {
+        if (sidestep(w, s, pad.vector(v.rts.yaw), acc)) {
+          follow = true;
+          tool = "";
+          update();
+        } else show("Esquiva indisponível", 1);
+        return;
+      }
+      if (["arsenal", "journal", "skills"].includes(id)) {
+        dialog("skills");
+        return;
+      }
+      if (id === "escort" && hero) {
+        draft = f.squad?.slice() || [];
+        dialog("escort");
+        return;
+      }
+      if (modal === "escort") {
+        if (type === "add" || type === "drop") {
+          if (!roster.includes(k)) return;
+          if (type === "add" && draft.length < escortSize) draft.push(k);
+          if (type === "drop" && draft.includes(k))
+            draft.splice(draft.indexOf(k), 1);
+          dialog("escort");
+          return;
+        }
+        if (id === "sendEscort" || id === "dismiss") {
+          requestEscort(w, s, id === "dismiss" ? [] : draft);
+          dialog("");
+          update();
+          show(
+            f.escortRequested ? "Escolta solicitada" : "Escolta dispensada",
+            1.3,
+          );
+          return;
+        }
+      }
+      if (type === "learn" && modal === "skills") {
+        if (upgrade(f, +k)) {
+          tone(625);
+          dialog("skills");
+          update();
+        }
+        return;
+      }
+      if (id === "findHero") {
+        follow = true;
+        if (hero) v.panTo(hero);
+        return;
+      }
+      if (["strike", "protect", "halt"].includes(id)) {
+        if (!hero) return;
+        if (id === "halt") {
+          lower(hero);
+          if (!aiming()) {
+            pad.reset();
+            halt(hero);
+          }
+        }
+        if (id === "strike") {
+          const msg = attackNearest(w, s);
+          if (msg) show(msg, 1.5);
+          else follow = true;
+        }
+        if (id === "protect") defend(s, false, acc);
+        tool = "";
+        update();
+        return;
+      }
+      if (type === "cast") {
+        if (!hero || +k < 2) return;
+        if (tool === "aim" + k) return action("cancelAim");
+        tool = "";
+      }
+    }
+    if (
+      placing() &&
+      !modal &&
+      !["rotatePlot", "confirmPlot", "cancelPlot"].includes(id)
+    ) {
+      layout = null;
+      tool = "";
+    }
+    if (type === "path" && modal === "journal") {
+      if (specialize(s, f, +k)) {
+        tone(494);
+        tone(740, 0.13);
+        dialog("journal");
+        update();
+      }
+      return;
+    }
+    if (id === "returnHero") {
+      dialog("");
+      update();
+      return;
+    }
+    if (id === "arsenal" || id === "journal") {
+      if (id === "journal" && champion(s, f)?.kind !== "hero") return;
+      receipt = "";
+      tool = "";
+      dialog(id);
+      return;
+    }
+    if (modal === "arsenal" && ["item", "sell", "buy"].includes(type)) {
+      choice = +k;
+      receipt = "";
+      if (type !== "item") {
+        const ok = exchange(s, f, choice, type === "sell");
+        receipt = ok
+          ? type === "sell"
+            ? "Vendido · ouro recebido"
+            : "Equipado com sucesso"
+          : "Compra indisponível";
+        if (ok) {
+          tone(type === "sell" ? 355 : 660);
+          if (f.auto && !f.heroMode) f.civilOnly = true;
+        }
+      }
+      dialog("arsenal");
+      update();
+      return;
+    }
+    if (id === "tactics") {
+      panel = "tactics";
+      update();
+      return;
+    }
+    if (id === "cancelAim") {
+      vectorAim = null;
+      tool = "";
+      until = 0;
+      update();
+      return;
+    }
+    if (type === "realm" || type === "level") {
+      if (type === "realm") {
+        s.player = +k;
+        if (modal === "first")
+          v.panTo({ x: w.towns[+k].x - 5, z: w.towns[+k].z + 10 });
+      } else s.difficulty = +k;
+      dialog(modal);
+      return;
+    }
+    if (id === "new") {
+      backup = [s.player, s.difficulty];
+      dialog("new");
+      return;
+    }
+    if (id === "cancel") {
+      [s.player, s.difficulty] = backup;
+      dialog(s.winner != null || me().dead ? "end" : "menu");
+      return;
+    }
+    if (id === "visitFort") {
+      dialog("");
+      clear();
+      follow = false;
+      v.panTo({ x: 0, z: 0 });
+      return;
+    }
+    if (type === "locate") {
+      const e = s.log[+k];
+      if (e?.point) {
+        follow = false;
+        v.panTo(e.point);
+        dialog("");
+        show(e.msg, 5, e.point);
+      }
+      return;
+    }
+    if (id === "help" || id === "goals" || id === "alerts") {
+      dialog(id);
+      return;
+    }
+    if (id === "save") {
+      show(save() ? "Partida salva" : "Falha ao salvar");
+      dialog("");
+      return;
+    }
+    if (id === "start" || id === "startHero" || id === "load") {
+      s =
+        id === "load"
+          ? JSON.parse(readStore(saveKey))
+          : create(
+              w,
+              s.player,
+              s.difficulty,
+              1 + Math.floor(Math.random() * 9999),
+            );
+      migrate(w, s);
+      openTown(w, s);
+      if (id === "startHero") setPilot(s, true);
+      lastHero = null;
+      follow = true;
+      pad.reset();
+      layout = null;
+      lastEvent = "";
+      until = 0;
+      v.rts.yaw = v.rts.yawGoal = v.rts.tilt = v.rts.tiltGoal = 0;
+      v.rts.zoom = v.rts.zoomGoal = 0.5;
+      v.refresh(s);
+      paused = false;
+      speed = 1;
+      acc = s.frameOffset >= 0 && s.frameOffset < 0.25 ? s.frameOffset : 0;
+      seen = s.log[0];
+      triumph = me().triumph;
+      dialog("");
+      home();
+      clear();
+      show(
+        id === "load"
+          ? "Partida recuperada"
+          : me().heroMode
+            ? "Você controla o herói · Conselho ativo"
+            : "Escolha seus trabalhadores",
+        me().heroMode ? 2 : 6,
+      );
+      return;
+    }
+    if (id === "resume") {
+      dialog("");
+      return;
+    }
+    if (
+      tool === "ambush" &&
+      (type === "open" || id === "dodge" || id === "look" || type === "quest")
+    ) {
+      tool = "";
+      until = 0;
+    }
+    if (type === "open") {
+      panel = k;
+      update();
+      return;
+    }
+    if (type === "decree" || id === "ward" || id === "grassWard") {
+      if (type === "decree" && enact(s, f, k))
+        show("Decreto real • " + edicts[k][0]);
+      if (id === "ward" || id === "grassWard") {
+        const u = id === "grassWard" ? selectedScout(l) : l.find(isScout);
+        const p = id === "grassWard" ? wardSite(u, s) : u;
+        if (p && deploy(s, f, u, p))
+          show(
+            brushAt(p, fieldsFor(s))
+              ? "Capim vigiado • 90 s"
+              : "Vigia erguida • 90 s",
+            4,
+            p,
+          );
+        else show("A vigia precisa ficar a 15 m de outra sua");
+      }
+      v.vision.time = -1;
+      v.refresh(s);
+      update();
+      return;
+    }
+    if (type === "beacon") {
+      const p = s.wards.filter((p) => p.team === f.id)[+k];
+      if (p) v.panTo(p);
+      clear();
+      return;
+    }
+    if (id === "signal") {
+      if (tool === "ambush") return;
+      if (signal(s, f, signalGroup(l))) clear();
+      else show("Escolha um grupo à espera com um rival próximo");
+      return;
+    }
+    if (id === "switchMode") {
+      const manual = l.some((u) => u.ambush && !u.ambush.manual);
+      for (const u of l) if (u.ambush) u.ambush.manual = manual;
+      if (f.auto && !f.heroMode) f.civilOnly = true;
+      update();
+      return;
+    }
+    if (id === "autoMode" || id === "manualMode") {
+      manualAmbush = id === "manualMode";
+      update();
+      return;
+    }
+    if (id === "waiting") {
+      const ids = [
+        ...new Set(
+          army()
+            .filter((u) => u.ambush)
+            .map((u) => u.ambush.id),
+        ),
+      ];
+      const next = ids[(ids.indexOf(l[0]?.ambush?.id) + 1) % ids.length];
+      const group = army().filter((u) => u.ambush && u.ambush.id === next);
+      if (group.length) {
+        select(group);
+        v.panTo(brush[next]);
+      }
+      return;
+    }
+    if (id === "release") {
+      l.forEach(leaveBrush);
+      clear();
+      show("Ordem de emboscada encerrada");
+      return;
+    }
+    if (id === "cancelBrush") {
+      tool = "";
+      until = 0;
+      update();
+      return;
+    }
+    if (id === "ambushArmy" || id === "ambush") {
+      const group = (id === "ambushArmy" ? army() : l).filter(
+        (u) => u.kind !== "w",
+      );
+      if (!group.length) return;
+      selection = new Set(group.map((u) => u.id));
+      panel = "";
+      circle = null;
+      manualAmbush = false;
+      tool = "ambush";
+      until = 0;
+      update();
+      return;
+    }
+    if (id === "dodge") {
+      const n = evade(w, s, army());
+      if (n) show(n + " em evasão", 1);
+      update();
+      return;
+    }
+    if (id === "look" || type === "quest") {
+      const e = s.events[id === "look" ? 6 : +k];
+      if (!e || !announced(s, e)) return;
+      v.panTo(e);
+      let group = l.filter((u) => u.kind !== "w");
+      if (type === "quest") {
+        if (e.index === 6 && !group.length)
+          group = army()
+            .sort((a, b) => dist(a, e) - dist(b, e))
+            .slice(0, 6);
+        if (dispatch(w, s, group, e)) {
+          if (f.auto && !f.heroMode) f.civilOnly = true;
+          show(
+            "Expedição a caminho • " +
+              (e.index === 6 ? "Varkor" : encounters[e.index][0]),
+          );
+        }
+      }
+      clear();
+      return;
+    }
+    if (["send", "crew", "return", "target", "defend"].includes(type)) {
+      const b = s.sites[+k],
+        team = workers().filter((u) => u.job === b.id);
+      if (type === "crew") {
+        select(team);
+        return;
+      }
+      if (type === "target") order(army(), b);
+      if (type === "defend") command(w, army(), b.gate);
+      if (type === "send" || type === "return") {
+        f.auto = false;
+        const n =
+          type === "send"
+            ? assign(
+                s,
+                workers().filter((u) => u.job == null && !u.bag),
+                b,
+              )
+            : assign(s, team, null);
+        show(
+          n +
+            " trabalhadores • " +
+            (type === "send" ? title[b.type] : "Retorno ao Salão"),
+        );
+      }
+      clear();
+      return;
+    }
+    if (id === "close") {
+      clear();
+      return;
+    }
+    if (id === "circle") {
+      const toggled = tool !== "circle";
+      clear();
+      tool = toggled ? "circle" : "";
+      until = 0;
+    }
+    if (id === "idle") {
+      const ws = workers().filter(
+        (u) => u.job == null && !u.bag && !u.returning && !u.dest,
+      );
+      select(ws);
+      if (!ws.length) show("Sem civis livres");
+    }
+    if (["army", "king", "build"].includes(id)) panel = panel === id ? "" : id;
+    if (type === "task" || type === "site" || id === "recall") {
+      if (f.auto) {
+        f.auto = false;
+        show("Comando manual retomado");
+      }
+      const b =
+        id === "recall" ? null : type === "task" ? site(s, f, k) : s.sites[+k];
+      const n = assign(s, l, b);
+      show(n + (b ? " → " + title[b.type] : " voltando ao Salão"));
+      clear();
+    }
+    if (type === "build" && k) {
+      if (!affordable(f, k)) return show("Faltam recursos");
+      const plot = suggest(w, s, f, k, v.focus);
+      if (!plot) return show("Sem espaço livre");
+      layout = { kind: k, plot, turn: 0, reason: "" };
+      tool = "place";
+      panel = "";
+      until = 0;
+      circle = null;
+      if (!l.every((u) => u.kind === "w")) selection.clear();
+      v.panTo(plot);
+      update();
+      return;
+    }
+    if (placing() && id === "rotatePlot") {
+      planAt(layout.plot, (layout.turn + 1) % 4);
+      update();
+      return;
+    }
+    if (placing() && id === "cancelPlot") {
+      tool = "";
+      layout = null;
+      until = 0;
+      update();
+      return;
+    }
+    if (placing() && id === "confirmPlot") {
+      const { plot, kind, turn } = layout;
+      if (!place(w, s, f, kind, plot, turn, l)) {
+        show(
+          obstruction(w, s, plot) ||
+            (!affordable(f, kind) ? "Faltam recursos" : "Sem construtor livre"),
+        );
+        update();
+        return;
+      }
+      f.auto = false;
+      v.vision.time = -1;
+      v.refresh(s);
+      layout = null;
+      clear();
+      show(title[kind] + " em construção", 1.8, plot, { icon: pic("hammer") });
+      return;
+    }
+    if (id === "findHero") {
+      const h = champion(s, f);
+      if (h?.kind === "hero") {
+        select([h]);
+        v.panTo(h);
+      }
+    }
+    if (type === "cast") {
+      const h = champion(s, f);
+      if (l.includes(h) && +k >= 2) {
+        if (h.cool?.[+k] > s.time || h.casting > s.time)
+          return show("Aguarde a recarga");
+        if (+k === 3 && !h.rank) return show("Suprema disponível com 50 XP");
+        panel = "";
+        tool = "aim" + k;
+        until = 0;
+        if (f.heroMode && selfCast(f, +k)) {
+          if (!castAt(h)) tool = "";
+          return;
+        }
+        aimPoint = {
+          x: h.x + 8 * Math.sin(h.angle || 0),
+          z: h.z + 8 * Math.cos(h.angle || 0),
+        };
+        if (!v.project(h).visible) v.panTo(h);
+        update();
+        return;
+      }
+      if (l.includes(h) && cast(s, h, +k)) {
+        tone(570);
+        v.vision.time = -1;
+        v.refresh(s);
+      } else show("Sem alvo válido ou em recarga");
+    }
+    if (type === "train") {
+      const reason = recruitmentError(s, f, k);
+      if (reason) return show(reason);
+      const unit = recruit(s, f, k, l);
+      if (!unit) return show("Abra espaço na praça");
+      // Só os reforços desta leva recebem a primeira ordem juntos.
+      const batch = panel === "muster" ? l.filter((u) => u.kind !== "w") : [];
+      selection = new Set([...batch, unit].map((u) => u.id));
+      tool = "";
+      circle = null;
+      panel = k === "hero" && !batch.length ? "" : "muster";
+      if (f.auto && !f.heroMode) f.civilOnly = true;
+      v.vision.time = -1;
+      v.refresh(s);
+      const point = v.project(unit, 1.5);
+      if (
+        !batch.length ||
+        !point.visible ||
+        point.z > innerHeight - 130 ||
+        point.z < 82
+      )
+        v.panTo(w.towns[f.id]);
+      tone(485, 0.05);
+      until = 0;
+      update();
+      return;
+    }
+    if (id === "allArmy") select(army());
+    if (["center", "attack", "retreat"].includes(type)) {
+      command(
+        w,
+        l,
+        type === "center"
+          ? { x: 0, z: 0 }
+          : type === "attack"
+            ? site(s, s.teams[+k], "salao").gate
+            : w.towns[f.id],
+      );
+      if (type === "retreat") for (const u of l) u.withdraw = true;
+      if (type === "attack") order(l, site(s, s.teams[+k], "salao"));
+      clear();
+      if (type !== "attack") show("Ordem de marcha recebida");
+    }
+    if (id === "tax-" || id === "tax+") f.auto = false;
+    if (id === "tax-" || id === "tax+")
+      f.tax = Math.min(50, Math.max(0, f.tax + (id === "tax+" ? 5 : -5)));
+    if (type === "plan") {
+      f.plan = +k;
+    }
+    if (["auto", "civil", "manual"].includes(id)) {
+      f.auto = id !== "manual";
+      f.civilOnly = id === "civil";
+      show(f.auto ? "Conselho no comando" : "Controle manual");
+    }
+    update();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearSkillTouch();
+      pad.reset();
+      if (s.time > 0 && !modal) paused = true;
+    }
+  });
+  document.addEventListener("click", (e) => {
+    let a = e.target.closest("[data-act]");
+    if (a) action(a.dataset.act);
+  });
+  $("realm").onclick = $("home").onclick = () => {
+    follow = false;
+    home();
+  };
+  $("pause").onclick = () => {
+    clearSkillTouch();
+    paused = !paused;
+    pad.reset();
+    update();
+  };
+  $("clock").onclick = () => {
+    speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+    update();
+  };
+  $("menu").onclick = () => dialog("menu");
+  $("plus").onclick = () => v.zoomBy(0.8);
+  $("minus").onclick = () => v.zoomBy(1.25);
+  const mini = $("mini"),
+    mc = mini.getContext("2d"),
+    base = document.createElement("canvas");
+  base.width = base.height = 320;
+  let bg = base.getContext("2d"),
+    map = bg.createImageData(320, 320);
+  for (let z = 0; z < 320; z++)
+    for (let x = 0; x < 320; x++) {
+      const i = z * 2 * N + x * 2,
+        h = w.height[i],
+        t = w.road[i] / 255;
+      map.data.set(
+        h < 0
+          ? [37, 78, 94, 255]
+          : [
+              96 + h * 2 + t * 115,
+              122 + h + t * 56,
+              75 + h * 1.7 + t * 45,
+              255,
+            ],
+        (x + 320 * z) * 4,
+      );
+    }
+  bg.putImageData(map, 0, 0);
+  function drawMap() {
+    mc.drawImage(base, 0, 0);
+    mc.drawImage(v.overlay, 0, 0);
+    if (tool !== "ambush") brushMap(mc, s, v.vision, false);
+    for (const b of s.sites)
+      if (b.ready && v.vision.visible(b)) {
+        mc.fillStyle = b.type === "salao" ? colors[b.team] : "#f5e2ae";
+        let size = b.type === "salao" ? 16 : 4;
+        mc.fillRect(
+          160 + b.x / 2 - size / 2,
+          160 + b.z / 2 - size / 2,
+          size,
+          size,
+        );
+      }
+    for (const u of s.units) {
+      if (!v.vision.visible(u)) continue;
+      mc.fillStyle = colors[u.team];
+      mc.fillRect(159 + u.x / 2, 159 + u.z / 2, 4, 4);
+    }
+    mapIntel(mc, s, me(), v.vision);
+    mc.save();
+    mc.translate(160, 160);
+    mc.strokeStyle = s.fort.contested ? "#ff795c" : "#ffdfac";
+    mc.lineWidth = 2;
+    mc.fillStyle = colors[s.fort.owner] || "#635538";
+    mc.beginPath();
+    mc.arc(0, 0, 9, 0, Math.PI * 2);
+    mc.fill();
+    mc.stroke();
+    mc.fillStyle = "#fff7cc";
+    mc.fillRect(-5, -3, 10, 8);
+    for (let i = -5; i <= 3; i += 4) mc.fillRect(i, -6, 2, 4);
+    mc.restore();
+    for (const e of s.events || []) {
+      if (e.owner < 0 && announced(s, e)) {
+        mc.fillStyle = e.index === 6 ? "#ff5724" : "#e4bf6b";
+        mc.save();
+        mc.translate(160 + e.x / 2, 160 + e.z / 2);
+        mc.rotate(Math.PI / 4);
+        if (e.index === 6) {
+          mc.strokeStyle = "#ffe0a8";
+          mc.lineWidth = 2;
+          mc.fillRect(-7, -7, 14, 14);
+          mc.strokeRect(-7, -7, 14, 14);
+        } else mc.fillRect(-4, -4, 8, 8);
+        mc.restore();
+      }
+    }
+    if (location && performance.now() < until) {
+      mc.strokeStyle = "#ff6746";
+      mc.lineWidth = 4;
+      mc.beginPath();
+      mc.arc(
+        160 + location.x / 2,
+        160 + location.z / 2,
+        12 + 4 * Math.sin(s.time * 5),
+        0,
+        Math.PI * 2,
+      );
+      mc.stroke();
+    }
+    mc.strokeStyle = "#ffdc8b";
+    mc.lineWidth = 3;
+    mc.beginPath();
+    mc.arc(160, 160, 8, 0, Math.PI * 2);
+    mc.stroke();
+    mc.strokeStyle = "white";
+    mc.lineWidth = 2;
+    let d = v.zoom * 0.6;
+    mc.save();
+    mc.translate(160 + v.focus.x / 2, 160 + v.focus.z / 2);
+    mc.rotate(-v.rts.yaw);
+    mc.strokeRect(-d * 0.5, -d * 0.4, d, d * 0.8);
+    mc.restore();
+    if (tool === "ambush") brushMap(mc, s, v.vision, true);
+  }
+  function chooseBrush(p, tolerance) {
+    const b = fieldsFor(s).reduce((a, b) => (dist(a, p) < dist(b, p) ? a : b));
+    if (dist(p, b) > tolerance) {
+      show("Toque em um círculo verde no minimapa", 2);
+      return;
+    }
+    const group = selected();
+    const n = setAmbush(w, s, me(), group, b, command, false, manualAmbush);
+    if (!n) {
+      show("Sem novas vagas ou tropas disponíveis", 2);
+      return;
+    }
+    if (me().auto && !me().heroMode) me().civilOnly = true;
+    clear();
+    v.panTo(b);
+    show(
+      n +
+        (manualAmbush
+          ? " em marcha · ao meu sinal"
+          : " em marcha · automático a 13 m") +
+        (group.length > n ? " • demais mantêm ordens" : ""),
+      3,
+      b,
+    );
+  }
+  mini.onclick = (e) => {
+    let r = mini.getBoundingClientRect(),
+      p = {
+        x: ((e.clientX - r.x) / r.width) * 640 - 320,
+        z: ((e.clientY - r.y) / r.height) * 640 - 320,
+      };
+    if (me().heroMode) {
+      const hero = champion(s, me());
+      if (!hero || aiming()) return;
+      const event = s.events.find(
+        (e) =>
+          e.owner < 0 &&
+          announced(s, e) &&
+          dist(p, e) < (e.index === 6 ? 20 : 13),
+      );
+      if (event) dispatch(w, s, [hero], event);
+      else command(w, [hero], p);
+      follow = true;
+      show("Em marcha", 1);
+      return;
+    }
+    if (placing() || aiming()) {
+      v.panTo(p);
+      return;
+    }
+    if (tool === "ambush") return chooseBrush(p, 27);
+    if (selected()[0]?.kind !== "w" && selected().length) {
+      const e = s.events.find(
+        (e) =>
+          e.owner < 0 &&
+          announced(s, e) &&
+          dist(p, e) < (e.index === 6 ? 20 : 13),
+      );
+      if (e) dispatch(w, s, selected(), e);
+      else command(w, selected(), p);
+      if (me().auto && !me().heroMode) me().civilOnly = true;
+      clear();
+      show("Marchando");
+    } else v.panTo(p);
+  };
+  function order(list, b) {
+    if (!siege(w, s, list, b)) return;
+    if (me().auto && !me().heroMode) me().civilOnly = true;
+    show("Cerco · " + title[b.type], 1.4, b, { icon: pic("battle") });
+  }
+  const input = new InputController($("scene"), v.rts);
+  input.circle = {
+    get active() {
+      return tool === "circle";
+    },
+    start(_, x, y) {
+      circle = { x, z: y, r: 12 };
+    },
+    move(_, x, y) {
+      if (circle) circle.r = Math.max(12, dist(circle, { x, z: y }));
+    },
+    cancel() {
+      circle = null;
+    },
+    end() {
+      if (!circle) return true;
+      const list = workers().filter((u) => {
+        const o = v.project(u, 1);
+        return o.visible && dist(circle, o) <= circle.r;
+      });
+      circle = null;
+      select(list);
+      if (!list.length) show("Nenhum trabalhador dentro do círculo");
+      return true;
+    },
+  };
+  $("scene").addEventListener("pointermove", (e) => {
+    if (aiming() && !modal && e.pointerType === "mouse")
+      aimPoint = v.pick(e.clientX, e.clientY);
+  });
+  function castAt(target) {
+    const l = selected();
+    aimPoint = target;
+    const plan = preview(),
+      h = champion(s, me());
+    if (!plan || plan.error) {
+      show(plan?.error || "Escolha uma direção", 1.4);
+      return;
+    }
+    if (
+      !l.includes(h) ||
+      !cast(s, h, +tool.slice(3), target, w, me().heroMode ? acc : 0)
+    ) {
+      show("Habilidade indisponível", 1.4);
+      return;
+    }
+    if (me().auto && !me().heroMode) me().civilOnly = true;
+    tone(plan.line ? 460 : 200);
+    tool = "";
+    until = 0;
+    v.vision.time = -1;
+    v.refresh(s);
+    update();
+
+    return true;
+  }
+  let vectorAim = null;
+  function clearSkillTouch() {
+    stopSkillTouch();
+    const h = champion(s, me());
+    if (h) delete h.bracing;
+    if (vectorAim) tool = "";
+    vectorAim = null;
+  }
+  function dragTarget() {
+    const h = champion(s, me());
+    if (!h || !vectorAim) return null;
+    return aimFromStick(
+      h,
+      vectorAim,
+      technique(me(), +tool.slice(3))[5],
+      v.rts.yaw,
+    );
+  }
+  function guardInput(down) {
+    const h = champion(s, me());
+    if (!h || !me().heroMode) return;
+    if (!down) {
+      delete h.bracing;
+      return;
+    }
+    if (!modal && defend(s, true, acc)) {
+      tool = "";
+      vectorAim = null;
+      update();
+    }
+  }
+  window.addEventListener("keyup", (e) => {
+    if (e.key.toLowerCase() === "g") guardInput(false);
+  });
+  window.addEventListener("blur", () => guardInput(false));
+  const stopSkillTouch = skillPad(
+    $("duel"),
+    action,
+    (i, vec, release) => {
+      if (modal || !me().heroMode) return;
+      const h = champion(s, me());
+      if (!h) return;
+      if (!vec) {
+        vectorAim = null;
+        if (tool === "aim" + i) action("cancelAim");
+        return;
+      }
+      if (h.cool?.[i] > s.time || h.casting > s.time || (i === 3 && !h.rank)) {
+        if (release)
+          show(
+            i === 3 && !h.rank
+              ? "Suprema disponível com 50 XP"
+              : "Aguarde a recarga",
+            1.4,
+          );
+        return;
+      }
+      if (selfCast(me(), i)) {
+        if (release) action("cast-" + i);
+        return;
+      }
+      const first = tool !== "aim" + i;
+      tool = "aim" + i;
+      vectorAim = vec;
+      follow = true;
+      aimPoint = dragTarget();
+      if (first) update();
+      if (release) {
+        vectorAim = null;
+        if (!castAt(aimPoint)) action("cancelAim");
+      }
+    },
+    (vec, held) => {
+      if (modal || !me().heroMode) return;
+      const h = champion(s, me());
+      if (!h || h.roll || h.bracing) return;
+      if (
+        held &&
+        h.mark != null &&
+        s.units.some((t) => t.id === h.mark && t.hp > 0)
+      ) {
+        if (!h.cd) h.strikeUntil = s.time + 0.5;
+        return;
+      }
+      const target = vec
+        ? aimFromStick({ x: 0, z: 0 }, vec, 1, v.rts.yaw)
+        : null;
+      const msg = attackNearest(w, s, target);
+      if (!msg) {
+        follow = true;
+        tool = "";
+        update();
+      } else if (!held) show(msg, 1.1);
+    },
+    guardInput,
+  );
+  function preview() {
+    const h = champion(s, me());
+    return (
+      aiming() &&
+      h?.kind === "hero" &&
+      skillPlan(w, s, h, +tool.slice(3), vectorAim ? dragTarget() : aimPoint)
+    );
+  }
+  input.onTap = (ndc) => {
+    if (modal) return;
+    const p = {
+      x: ((ndc.x + 1) * innerWidth) / 2,
+      z: ((1 - ndc.y) * innerHeight) / 2,
+    };
+    const target = v.pick(p.x, p.z),
+      l = selected();
+    if (!target) return;
+    if (me().heroMode) {
+      if (!champion(s, me())) return;
+      follow = true;
+    }
+    if (placing()) {
+      planAt(target);
+      until = 0;
+      update();
+      return;
+    }
+    if (aiming()) return castAt(target);
+    if (tool === "ambush") return chooseBrush(target, 11);
+    const b =
+      s.sites[v.hitSite(p.x, p.z)] ||
+      s.sites.find(
+        (b) =>
+          (b.started || b.ready) && v.vision.visible(b) && edge(b, target) < 1,
+      );
+    const onDragon =
+      s.events[6].guard?.hp > 0 &&
+      v.vision.visible(s.events[6]) &&
+      v.hitDragon(p.x, p.z);
+    if (l.length && l[0].kind !== "w") {
+      if (
+        me().heroMode &&
+        b &&
+        b.team !== s.player &&
+        destructible(b) &&
+        v.vision.visible(b)
+      ) {
+        order(l, b);
+        update();
+        return;
+      }
+      const rival = s.units
+        .filter((u) => u.team !== s.player && u.hp > 0 && v.vision.visible(u))
+        .map((u) => ({ u, pt: v.project(u, mounted(u.kind) ? 3 : 1.75) }))
+        .filter((t) => t.pt.visible && dist(t.pt, p) < (b ? 13 : 18))
+        .sort((a, b) => dist(a.pt, p) - dist(b.pt, p))[0]?.u;
+      if (rival) {
+        if (!engage(w, s, me(), l, rival)) return show("Alvo fora de visão");
+        show("Alvo · " + title[rival.kind], 1.35, null, {
+          icon: pic("battle"),
+        });
+      } else if (b && b.team !== s.player && destructible(b)) order(l, b);
+      else {
+        const e = onDragon
+          ? s.events[6]
+          : s.events.find(
+              (e) =>
+                e.owner < 0 &&
+                announced(s, e) &&
+                dist(e, target) < (e.index === 6 ? 5 : 3),
+            );
+        if (e) dispatch(w, s, l, e);
+        else {
+          command(w, l, b?.gate || target);
+          const fire = s.events[6].guard?.cast;
+          if (fire)
+            for (const u of l) if (dist(u, fire) <= fire.r) u.withdraw = true;
+        }
+        if (me().auto && !me().heroMode) me().civilOnly = true;
+      }
+      if (l.length === 1 && l[0].kind === "hero") select(l);
+      else clear();
+      return;
+    }
+    if (l.length && l[0].kind === "w") {
+      const tree = (!b || b.type === "madeira") && v.hitTree(p, target);
+      let count = 0,
+        kind;
+      if (tree) {
+        count = gatherTree(w, s, me(), l, tree);
+        kind = "madeira";
+      } else if (
+        b?.team === s.player &&
+        (b.started || (b.ready && tasks.includes(b.type)))
+      ) {
+        count = assign(s, l, b);
+        kind = b.type;
+      }
+      if (kind) {
+        if (!count) return show("Sem acesso");
+        me().auto = false;
+        clear();
+        const glyph = {
+          madeira: "wood",
+          lavoura: "food",
+          ouro: "gold",
+          ferro: "iron",
+        }[kind];
+        show(count + " → " + title[kind], 1.6, null, {
+          icon: pic(!tree && b?.started ? "hammer" : glyph),
+        });
+        return;
+      }
+    }
+    const u = units()
+      .filter((u) => !u.train)
+      .sort((a, b) => dist(v.project(a, 1), p) - dist(v.project(b, 1), p))[0];
+    if (u && dist(v.project(u, 1), p) < 19) {
+      select([u]);
+      return;
+    }
+    if (l.length) {
+      command(w, l, target);
+      clear();
+      return;
+    }
+    clear();
+    if (onDragon) {
+      panel = "dragon";
+      update();
+      return;
+    }
+    if (b) {
+      panel = "lot:" + b.id;
+      update();
+    }
+  };
+  window.onkeydown = (e) => {
+    if (modal === "escort" || modal === "skills" || modal === "shop") {
+      if (e.key === "Escape") action("resume");
+      return;
+    }
+    if (modal === "arsenal" || modal === "journal") {
+      if (e.key === "Escape" || e.key.toLowerCase() === "i")
+        action("returnHero");
+      return;
+    }
+    if (modal) return;
+    if (me().heroMode) {
+      const key = e.key.toLowerCase();
+      if (
+        [
+          "w",
+          "a",
+          "s",
+          "d",
+          "arrowup",
+          "arrowdown",
+          "arrowleft",
+          "arrowright",
+        ].includes(key)
+      ) {
+        pad.keys.add(key);
+        e.preventDefault();
+        return;
+      }
+      if (e.repeat) return;
+      if (key === "g") guardInput(true);
+      else if (["1", "2", "3", "4"].includes(key))
+        action("cast-" + (2 + ((+key - 1) % 2)));
+      else if (key === " ") $("pause").click();
+      else {
+        const button = {
+          i: "skills",
+          r: "escort",
+          h: "findHero",
+          f: "strike",
+
+          q: "roll",
+          e: "swap",
+          l: "shop",
+          escape: "halt",
+        }[key];
+        if (button) action(button);
+      }
+      return;
+    }
+    if (e.key === "Escape" && placing()) return action("cancelPlot");
+    if (e.key === "Escape" && aiming()) return action("cancelAim");
+    if (!e.repeat && e.key.toLowerCase() === "i") return action("arsenal");
+    if (e.key === "Escape") clear();
+    if (e.key === " ") $("pause").click();
+    if (!e.repeat && e.key.toLowerCase() === "b")
+      action(tool === "ambush" ? "cancelBrush" : "ambush");
+    if (!e.repeat && e.key.toLowerCase() === "f") action("signal");
+    if (e.key === "h") action("findHero");
+    if (!e.repeat && ["1", "2", "3", "4"].includes(e.key))
+      action("cast-" + (+e.key - 1));
+    if (e.key === "c") action("circle");
+    if (!e.repeat && e.key.toLowerCase() === "x" && s.events[6].guard?.cast)
+      action("dodge");
+  };
+  let still = "",
+    hud = 0;
+  let lastPaint = 0,
+    lastIntro = 0;
+  function frame(now) {
+    if (modal === "first" && now - lastIntro < 66) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    lastIntro = now;
+    const dt = Math.min(0.5, (now - last) / 1000);
+    last = now;
+    if (!paused && !modal && !document.hidden) {
+      v.adjustScale(dt, me().heroMode);
+      acc = advanceFrame(
+        w,
+        s,
+        acc,
+        dt * speed,
+        me().heroMode ? pad.vector(v.rts.yaw) : null,
+      );
+      if (s.winner != null || me().dead) {
+        record();
+        dialog("end");
+      }
+    }
+    input.enabled = !modal;
+    if (modal === "arsenal" || modal === "journal") {
+      requestAnimationFrame(frame);
+      return;
+    }
+    input.update(dt, !!me().heroMode);
+    if (!modal && me().heroMode) {
+      syncHero();
+      const hero = champion(s, me());
+      if (input.dragging) follow = false;
+      if (pad.vector(v.rts.yaw)) follow = true;
+      if (hero && follow) {
+        v.rts.velocity.set(0, 0);
+        const d = 1 - Math.exp(-15 * dt);
+        v.focus.x += (hero.x - v.focus.x) * d;
+        v.focus.z += (hero.z - v.focus.z) * d;
+      }
+    }
+    if (!modal) v.rts.update(dt, input.dragging);
+    if (!modal) v.refresh(s);
+    if (now > hud) {
+      update();
+      hud = now + 240;
+    }
+    const key =
+      modal && modal !== "first" && modal !== "end"
+        ? [modal, s.time, innerWidth, innerHeight].join("|")
+        : paused && !modal
+          ? [
+              s.time,
+              v.focus.x,
+              v.focus.z,
+              v.rts.zoom,
+              v.rts.yaw,
+              v.rts.tilt,
+              s.wards.length,
+              me().court?.law,
+              tool,
+              ...s.units
+                .filter((u) => u.team === s.player && u.mark != null)
+                .map((u) => "m" + u.mark),
+              ...s.units
+                .filter((u) => u.ambush)
+                .map((u) => u.id + "@" + u.ambush.id + ":" + u.ambush.manual),
+              manualAmbush,
+              aiming() && aimPoint?.x,
+              aiming() && aimPoint?.z,
+              ...selection,
+              circle?.r,
+              placing()?.plot?.x,
+              placing()?.plot?.z,
+              placing()?.turn,
+              placing()?.reason,
+              s.layout,
+              innerWidth,
+              innerHeight,
+              s.log[0]?.msg,
+            ].join("|")
+          : "";
+    if (key && key === still && now - lastPaint < 1400) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    still = key;
+    lastPaint = now;
+    v.draw(
+      modal === "first" ? demo : s,
+      selection,
+      circle,
+      modal === "first" || modal === "end"
+        ? dt
+        : paused || modal
+          ? 0
+          : dt * speed,
+      acc,
+      tool === "ambush",
+      manualAmbush,
+      me().heroMode ? null : preview(),
+      placing() || null,
+    );
+    requestAnimationFrame(frame);
+  }
+  v.panTo({ x: -9, z: 221 });
+  v.refresh(s);
+  update();
+  dialog("first");
+  $("load").hidden = true;
+  requestAnimationFrame(frame);
+  if (import.meta.env.DEV)
+    window.inspectGame = {
+      get state() {
+        return s;
+      },
+      w,
+      v,
+      action,
+      selected,
+      advance: (n) => {
+        for (let i = 0; i < n * 4 && s.winner == null; i++)
+          tick(w, s, me().heroMode ? pad.vector(v.rts.yaw) : null);
+        update();
+      },
+    };
+}
+start().catch((e) => {
+  console.error(e);
+  progress(0, e.message);
+});

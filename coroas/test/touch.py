@@ -1,0 +1,42 @@
+import os
+from playwright.sync_api import sync_playwright
+pw=sync_playwright().start()
+b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
+p=b.new_page(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)
+p.set_default_timeout(150000)
+p.on('pageerror',lambda e:print('ERR',str(e)[:480],flush=True))
+p.on('console',lambda m:print(m.type,m.text[:500],flush=True) if m.type in ['error','warning'] else None)
+p.goto(os.getenv('TEST_URL','http://localhost:5173/'))
+p.wait_for_selector('[data-act=start]')
+sess=p.context.new_cdp_session(p)
+def frame():p.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))')
+def tap(s):p.locator('[data-act='+s+']').tap(force=True)
+def circle(x,y,r):
+ tap('circle')
+ for event,pts in [('touchStart',[{'x':x,'y':y}]),('touchMove',[{'x':x+r,'y':y}]),('touchEnd',[])]:
+  sess.send('Input.dispatchTouchEvent',{'type':event,'touchPoints':pts})
+ print('selected',p.evaluate('inspectGame.selected().length'),flush=True)
+tap('start')
+p.locator('#pause').tap(force=True)
+frame()
+circle(515,173,79)
+assert p.evaluate('inspectGame.selected().length')==12
+tap('task-madeira')
+p.evaluate("""()=>{const a=inspectGame;for(let i=0;i<180&&!a.state.units.filter(u=>u.team===0&&u.kind==="w").every(u=>u.bag);i++)a.advance(.25);a.v.panTo({x:76,z:215})}""")
+frame()
+print('bags',p.evaluate('inspectGame.state.units.filter(u=>u.team===0&&u.kind===`w`).filter(u=>u.bag).length'),flush=True)
+circle(422,190,164)
+assert p.evaluate('inspectGame.selected().length')==12
+tap('recall')
+p.evaluate('inspectGame.advance(50)')
+assert p.evaluate('inspectGame.state.teams[0].delivered[0]')==240
+print('recall success',flush=True)
+p.evaluate("inspectGame.v.panTo({x:-10,z:210});inspectGame.action('king');inspectGame.action('plan-1');inspectGame.action('auto');inspectGame.action('close');inspectGame.advance(330)")
+frame()
+p.screenshot(path='finaltown.png')
+p.evaluate("inspectGame.v.panTo({x:0,z:0});inspectGame.v.zoomBy(.6)")
+p.wait_for_timeout(600)
+p.screenshot(path='center.png')
+p.evaluate("inspectGame.advance(2700)")
+print('completed',p.evaluate('[inspectGame.state.winner,inspectGame.state.reason]'),flush=True)
+b.close()

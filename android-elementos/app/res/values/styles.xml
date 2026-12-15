@@ -1,0 +1,9 @@
+<resources>
+    <color name="fundo">#091A23</color>
+    <style name="Imperio" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:colorAccent">#F5C26F</item>
+    </style>
+</resources>

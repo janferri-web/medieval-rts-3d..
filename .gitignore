@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coroas/dist/
+coroas/dist-offline/
+*.apk
+*.jks
+*.keystore
+__pycache__/

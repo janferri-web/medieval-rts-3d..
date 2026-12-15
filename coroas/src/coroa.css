@@ -1,0 +1,323 @@
+#pilot .orb.evade {
+  bottom: 1.36em;
+  right: 1.72em;
+  width: 1em;
+  height: 1em;
+  background: radial-gradient(#297970, #0b2635);
+  border-color: #80e7cf;
+}
+#pilot .strike.holding {
+  box-shadow:
+    0 0 0 3px #ffba55,
+    0 0 18px #f88c39;
+}
+#pilot .strike.dragAim::after {
+  content: "";
+  position: absolute;
+  inset: 25%;
+  transform: translate(calc(2 * var(--dx)), calc(2 * var(--dy)));
+  border: 3px solid #ffebb2;
+  border-radius: 50%;
+  background: #ffa34c88;
+  pointer-events: none;
+}
+body.piloting #heroDock .wallet {
+  color: #ffda77;
+  min-width: 37px;
+  gap: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-left: 1px solid #e3c97852;
+  border-radius: 0;
+}
+body.piloting #heroDock .wallet .art {
+  width: 24px;
+  height: 22px;
+  margin: 0;
+}
+body.piloting #heroDock .wallet small {
+  color: #ffdb7e;
+  display: block;
+  font: bold 11px system-ui;
+}
+#modal article.realmIntro {
+  width: min(620px, 96vw);
+  padding: 19px 23px;
+}
+.realms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 11px 0;
+}
+#modal .realms .realmCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 9px 3px;
+  gap: 6px;
+  color: #fff2d5;
+  justify-content: center;
+  border-radius: 9px;
+  background: radial-gradient(ellipse at top, var(--team), #0a1724 95%);
+  border: 1px solid #96ada878;
+}
+.team0 {
+  --team: #334d9a;
+}
+.team1 {
+  --team: #a45319;
+}
+.team2 {
+  --team: #851936;
+}
+#modal .realms .realmCard[aria-pressed="true"] {
+  border-color: #ffce70;
+  box-shadow:
+    inset 0 0 0 1px #ffe7a6,
+    0 0 9px #f9c86c55;
+}
+#modal .realmCard[aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  color: #ffda78;
+  font: bold 16px system-ui;
+}
+.realmCard .effigy {
+  width: clamp(39px, 11vh, 70px);
+}
+.realmCard .insignia,
+.realmCard > svg {
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  width: 24px;
+  height: 29px;
+}
+.realmCard b {
+  font:
+    600 18px Georgia,
+    serif;
+}
+#modal .realmCard small {
+  display: block;
+  font: 11px system-ui;
+  color: #d2e2e1;
+}
+#modal .heroSheet .xpTrack {
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #ffdf95;
+}
+.xpBar {
+  height: 4px;
+  background: #051b21;
+  border-radius: 4px;
+  margin: 6px 0;
+}
+.xpBar i {
+  display: block;
+  background: linear-gradient(90deg, #369589, #90f3ce);
+  height: 100%;
+}
+#modal .gifts button {
+  background: linear-gradient(120deg, #514326, #264343);
+}
+#modal .heroSheet.bazaar {
+  width: min(720px, 96vw);
+}
+.ware > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  font-size: 12px;
+}
+#modal .ware small {
+  font: 11px system-ui;
+  white-space: normal;
+  color: #e2e6d8;
+  display: block;
+  margin: 4px 0;
+}
+#modal .ware .art {
+  width: 24px;
+  height: 24px;
+}
+#modal .ware button {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px;
+  font-size: 12px;
+  color: #ffda87;
+}
+#modal .ware button:enabled {
+  background: #59452b;
+  border: 1px solid #eabd69;
+}
+#modal .ware.worn {
+  border-color: #8dd9b3;
+}
+#modal .recipe .have {
+  color: #83edb9;
+}
+@media (max-height: 500px) {
+  #modal article.realmIntro {
+    padding: 13px 20px;
+    max-height: 98vh;
+  }
+  #modal .realmIntro h1 {
+    font-size: 24px;
+    margin: 0 0 5px;
+  }
+  #modal .realmIntro h4,
+  #modal .realmIntro p,
+  #modal .realmIntro footer,
+  .realms {
+    margin: 5px 0;
+  }
+  #modal .realmIntro p {
+    font-size: 11px;
+  }
+  #modal .realmIntro .realmCard {
+    gap: 3px;
+    padding: 5px 3px;
+  }
+  #modal .realmIntro .tiles {
+    grid-template-columns: repeat(3, 1fr);
+    margin: 3px 0;
+  }
+  #modal .realmIntro .tiles button {
+    min-height: 32px;
+    padding: 2px;
+  }
+  #modal .heroSheet h4 {
+    margin: 6px 0;
+  }
+  #modal .ware {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4px;
+  }
+}
+@media (max-width: 700px) {
+  body.piloting #heroDock .vitals {
+    width: 86px;
+  }
+  body.piloting #heroDock {
+    gap: 3px;
+    padding: 3px;
+  }
+  body.piloting #heroDock .wallet {
+    min-width: 31px;
+  }
+  body.piloting #heroDock .vitals b {
+    font-size: 12px;
+  }
+  body.piloting #heroDock .vitals small {
+    font-size: 10px;
+  }
+  #modal .heroSheet .xpTrack {
+    font-size: 10px;
+  }
+}
+#aid:not(:empty) {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #0e303ddd;
+  color: #a5f5e6;
+  font: bold 11px system-ui;
+  pointer-events: none;
+}
+@media (max-height: 420px) {
+  #modal .bazaar .headHero h1 {
+    font-size: 19px;
+  }
+  #modal .bazaar p {
+    margin: 4px 0;
+  }
+  #modal .bazaar .ware small {
+    margin: 1px 0;
+  }
+}
+#pilot .strike.counter {
+  border-color: #c9ffff;
+  box-shadow:
+    0 0 0 3px #1fc2f7,
+    0 0 22px #41e6ff;
+}
+#pilot .orb.evade {
+  bottom: 0.16em;
+  right: 3.41em;
+  width: 1.09em;
+  height: 1.09em;
+}
+#pilot .orb.c2 {
+  bottom: 1.67em;
+  right: 2.14em;
+  width: 1.35em;
+  height: 1.35em;
+}
+#pilot .orb.c3 {
+  bottom: 2.17em;
+  right: 0.21em;
+  width: 1.44em;
+  height: 1.44em;
+}
+#pilot .protect.chosen {
+  background: radial-gradient(#48bdcb, #104265);
+}
+#modal .talents.arts button {
+  height: auto;
+  min-height: 95px;
+}
+#modal .arts button:disabled {
+  opacity: 0.95;
+}
+#modal .arts button:disabled strong {
+  opacity: 0.35;
+}
+#pilot .orb.swap {
+  right: 3.77em;
+  bottom: 1.57em;
+  width: 0.96em;
+  height: 0.96em;
+  background: radial-gradient(#536080, #142837);
+  border-color: #c8e3ed;
+}
+#pilot .orb.swap[hidden] {
+  display: none;
+}
+#modal p.awakening {
+  color: #dfc48b;
+  font-size: 11px;
+  margin: 5px 0;
+}
+
+body.piloting #toasts.royal:not(:empty) {
+  background: linear-gradient(100deg, #392715f7, #191e2af5 52%, #152632f7);
+  border: 1px solid #c79650;
+  box-shadow:
+    0 3px 12px #0007,
+    inset 0 0 0 2px #251e16;
+  border-radius: 7px;
+  padding: 6px 10px;
+  color: #fff2d0;
+  font-weight: 600;
+  gap: 6px;
+  line-height: 1.2;
+}
+#toasts.royal svg:first-child {
+  width: 23px;
+  height: 23px;
+}

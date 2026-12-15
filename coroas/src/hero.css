@@ -1,0 +1,401 @@
+#actions:has(.spellbar) {
+  max-width: calc(100vw - 2 * var(--pad) - 153px);
+  border-color: #dfc48780;
+}
+.spellbar {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  max-width: 100%;
+  overflow: auto;
+}
+#actions .spellbar button {
+  padding: 4px 7px;
+  min-width: 0;
+  position: relative;
+  color: #ffebc0;
+  gap: 2px;
+  min-height: 54px;
+}
+#actions .spellbar .art {
+  width: 31px;
+  height: 31px;
+}
+#actions .spellbar .rune {
+  width: clamp(86px, 9.8vw, 132px);
+  background: radial-gradient(ellipse at 50% 15%, #476062, #182c37 75%);
+  border-bottom: 2px solid var(--realm);
+}
+#actions .spellbar button:is(.targeting, :hover) {
+  background: #5c5435;
+  outline: 1px solid var(--realm);
+  outline-offset: -2px;
+}
+#actions .spellbar .rune:disabled {
+  opacity: 0.72;
+  filter: saturate(0.4);
+}
+.spellbar i {
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  font: normal bold 12px Georgia;
+  color: var(--realm);
+}
+.spellbar span {
+  font-size: 11px;
+  line-height: 1.05;
+}
+.spellbar b {
+  font: 16px Georgia;
+  color: var(--realm);
+  white-space: nowrap;
+}
+.spellbar meter {
+  width: 78px;
+  height: 8px;
+  accent-color: #73ca96;
+}
+#actions .spellbar .bag {
+  background: linear-gradient(#654d30, #352a22);
+  border-color: #b88e4e;
+}
+#modal:has(.vault) {
+  background: #031017bc;
+  justify-content: center;
+  padding: 6px;
+  backdrop-filter: blur(4px);
+  z-index: 20;
+}
+#modal .vault {
+  width: min(880px, 97vw);
+  padding: clamp(12px, 2.4vw, 28px);
+  border: 1px solid #b69358;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0 0, #2e4747, transparent 60%),
+    linear-gradient(120deg, #142b30, #0a161e);
+  box-shadow:
+    inset 0 0 0 4px #06192188,
+    0 14px 70px #0009;
+  max-height: 97vh;
+}
+.vhead,
+.equipped {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.vhead > div {
+  flex: 1;
+}
+.vhead small,
+.inspect > small {
+  font: 700 11px system-ui;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.19em;
+}
+#modal .vhead h1 {
+  font: normal 34px Georgia;
+  color: #fff1cd;
+  margin: 3px 0 0;
+}
+.vhead strong,
+.relic span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffdb8b;
+}
+.vhead strong {
+  font-size: 19px;
+}
+.vhead strong span {
+  font-size: 13px;
+  font-weight: 400;
+}
+.vhead button {
+  font-size: 23px;
+  width: 38px;
+  padding: 0;
+}
+.vhead .art {
+  width: 33px;
+  height: 33px;
+}
+.vbody,
+.stockroom,
+.scrolls {
+  display: grid;
+  gap: 10px;
+}
+.vbody {
+  grid-template-columns: 1.65fr 1fr;
+  margin: 20px 0;
+  gap: 16px;
+}
+.stockroom {
+  grid-template-columns: repeat(3, 1fr);
+}
+.relic {
+  flex-direction: column;
+  padding: 10px 5px;
+  background: linear-gradient(130deg, #23363a, #13212a);
+  border: 1px solid #93836288;
+  gap: 5px;
+  border-radius: 8px;
+}
+.relicArt {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--hue) 33%, transparent),
+    transparent 70%
+  );
+  position: relative;
+}
+.relicArt:before {
+  content: "";
+  position: absolute;
+  inset: 10%;
+  border: 1px solid color-mix(in srgb, var(--hue) 40%, transparent);
+  transform: rotate(45deg);
+  border-radius: 6px;
+}
+.relicArt .art {
+  width: 88%;
+  height: 88%;
+  filter: drop-shadow(1px 3px 3px #0009);
+}
+.relic b {
+  max-width: 125px;
+  line-height: 1.15;
+  min-height: 2.3em;
+  display: grid;
+  place-items: center;
+  font: normal 16px/1.1 Georgia;
+}
+.relic span .art,
+.inspect .art {
+  width: 21px;
+  height: 21px;
+}
+.relic[aria-pressed="true"],
+.relic:hover {
+  border-color: var(--hue);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--hue) 23%, #172831),
+    #142327
+  );
+  box-shadow: inset 0 0 0 2px #16232a;
+}
+.inspect {
+  border: 1px solid #b08c4c6b;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(#0b1a209e, #08161b);
+}
+.inspect h2 {
+  font: normal 26px/1.1 Georgia;
+  margin: 10px 0;
+  color: #ffedc3;
+}
+.inspect > small {
+  color: var(--hue);
+}
+#modal .vault p {
+  margin: 8px 0 16px;
+  color: #d1e1dd;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.receipt {
+  margin: auto 0 10px;
+  font-size: 12px;
+  color: #c4c2a7;
+}
+.equipped {
+  border-top: 1px solid #dac1814a;
+  padding-top: 15px;
+  gap: 7px;
+}
+.equipped b {
+  font-size: 13px;
+  margin-right: 8px;
+}
+.equipped small {
+  margin-left: auto;
+  text-align: right;
+  letter-spacing: 0;
+  font-size: 12px;
+  color: #b6c7bf;
+}
+.equipped button,
+.equipped > span {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  border: 1px dashed #f3dba344;
+  border-radius: 6px;
+  color: #9d9a79;
+}
+.equipped button {
+  border: 1px solid #ddac66;
+}
+.equipped .art {
+  width: 33px;
+  height: 33px;
+}
+.scrolls {
+  grid-template-columns: 1fr 1fr;
+}
+.scrolls section {
+  background: #0919209e;
+  border: 1px solid #efcc8c33;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  gap: 10px;
+}
+.scrolls .art {
+  height: 40px;
+  width: 40px;
+  flex-shrink: 0;
+}
+.tome b {
+  color: #ffdf98;
+}
+@media (max-height: 540px), (max-width: 920px) {
+  #modal .vault {
+    padding: 12px 16px;
+  }
+  #modal .vhead h1 {
+    font-size: 24px;
+  }
+  .vhead small,
+  .inspect > small {
+    font-size: 9px;
+  }
+  .vbody {
+    margin: 9px 0;
+    gap: 10px;
+  }
+  .stockroom {
+    gap: 6px;
+  }
+  .relic {
+    padding: 4px;
+    gap: 2px;
+  }
+  .relicArt {
+    height: 41px;
+    width: 41px;
+  }
+  .relic b {
+    min-height: 2em;
+    font: 600 12px/1.05 system-ui;
+  }
+  .relic span {
+    font-size: 11px;
+  }
+  .relic span .art {
+    height: 16px;
+    width: 16px;
+  }
+  .inspect {
+    padding: 10px;
+  }
+  .inspect h2 {
+    font-size: 20px;
+    margin: 5px 0;
+  }
+  #modal .vault p {
+    font-size: 12px;
+    margin: 4px 0 8px;
+  }
+  .receipt {
+    margin-bottom: 6px;
+    font-size: 11px;
+  }
+  .equipped {
+    padding-top: 7px;
+  }
+  .equipped button,
+  .equipped > span {
+    width: 34px;
+    height: 34px;
+  }
+  .equipped .art {
+    width: 26px;
+    height: 26px;
+  }
+  .equipped small {
+    font-size: 10px;
+  }
+  #actions .spellbar .rune {
+    width: clamp(68px, 10.4vw, 98px);
+  }
+  #actions .spellbar button {
+    padding: 3px;
+    min-height: 45px;
+    font-size: 10px;
+  }
+  #actions .spellbar .art {
+    width: 25px;
+    height: 25px;
+  }
+  .spellbar span {
+    font-size: 10px;
+  }
+  .spellbar b {
+    font-size: 13px;
+  }
+  .spellbar meter {
+    width: 54px;
+  }
+  .spellbar i {
+    font-size: 10px;
+    top: 3px;
+  }
+  .scrolls section {
+    padding: 8px;
+  }
+}
+@media (max-width: 760px) {
+  #actions:has(.spellbar) {
+    max-width: calc(100vw - 128px);
+  }
+  .spellbar {
+    gap: 2px;
+  }
+  .spellbar button span {
+    font-size: 9px;
+  }
+  #actions .spellbar .rune {
+    width: 10vw;
+  }
+  .vbody {
+    grid-template-columns: 1.4fr 1fr;
+  }
+}
+@media (max-width: 570px) {
+  .vbody,
+  .scrolls {
+    grid-template-columns: 1fr;
+  }
+  .equipped small {
+    display: none;
+  }
+}

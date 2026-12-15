@@ -1,0 +1,299 @@
+#panel:has(.workBar) {
+  width: auto;
+  max-width: calc(100vw - 2 * var(--pad));
+  padding: 5px;
+  bottom: calc(var(--pad) + 74px);
+  overflow: visible;
+}
+.workBar,
+.plotState,
+.workBar b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.workBar b {
+  color: var(--gold);
+  padding: 0 6px;
+}
+.workBar b .art,
+.plotState .art {
+  width: 24px;
+  height: 24px;
+}
+.workBar button {
+  padding: 5px 8px;
+}
+.workBar .artTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+}
+.workBar .art {
+  width: 26px;
+  height: 26px;
+}
+.plotState {
+  padding: 0 10px 0 2px;
+  gap: 9px;
+  color: #a1f4d5;
+}
+.plotState.bad,
+.plotState.bad small {
+  color: #ffab95;
+}
+.plotState img {
+  width: 51px;
+  height: 47px;
+  object-fit: cover;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+}
+.plotState small {
+  display: block;
+  font-size: 12px;
+}
+.planning #actions button {
+  min-height: 46px;
+  min-width: 72px;
+}
+.planning #heroDock,
+.planning #royal button:not(.danger) {
+  display: none;
+}
+#toasts:not(:empty) {
+  border: 1px solid #bb995766;
+  border-radius: 20px;
+  padding: 5px 12px;
+  gap: 7px;
+  font-size: 13px;
+  max-width: 38vw;
+}
+#toasts.urgent {
+  background: #542722ed;
+  border-color: #f5a372;
+  color: #ffebce;
+}
+#toasts .art,
+#toasts .seal {
+  width: 25px;
+  height: 25px;
+}
+#toasts .jump {
+  width: 16px;
+  height: 16px;
+}
+#toasts .seal,
+.logEntry .seal {
+  fill: #f2c57b;
+  stroke: #f2c57b;
+}
+#modal .logEntry {
+  margin: 5px 0;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 32px 1fr auto;
+  text-align: left;
+  gap: 9px;
+  align-items: center;
+  padding: 8px 10px;
+}
+#modal .logEntry:disabled {
+  opacity: 0.85;
+}
+#modal .logEntry .art,
+#modal .logEntry .seal {
+  width: 29px;
+  height: 29px;
+}
+#modal .logEntry small {
+  margin: 0;
+  color: #e0bf85;
+}
+#modal .logEntry span {
+  font-size: 14px;
+}
+#panel .lots button {
+  padding: 6px 4px;
+}
+#panel .lots .costs {
+  margin: 0;
+}
+#panel .lots small {
+  margin-top: 2px;
+}
+#panel .lots .lotTitle {
+  font-size: 14px;
+}
+@media (max-height: 540px), (max-width: 850px) {
+  #panel:has(.workBar) {
+    bottom: calc(var(--pad) + 58px);
+    padding: 3px;
+  }
+  .workBar {
+    gap: 3px;
+  }
+  .workBar b {
+    font-size: 13px;
+    padding: 0 2px;
+  }
+  .workBar button {
+    padding: 4px 6px;
+  }
+  .workBar .artTitle {
+    font-size: 11px;
+  }
+  .workBar .art {
+    width: 21px;
+    height: 21px;
+  }
+  .plotState {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .plotState img {
+    width: 38px;
+    height: 38px;
+  }
+  .plotState small {
+    font-size: 11px;
+  }
+  .planning #actions button {
+    min-height: 39px;
+    min-width: 63px;
+    font-size: 12px;
+    padding: 5px;
+  }
+  #toasts:not(:empty) {
+    padding: 4px 8px;
+    font-size: 11px;
+    max-width: 36vw;
+  }
+  #panel:has(.lots) {
+    width: min(440px, 65vw);
+    padding: 8px;
+    max-height: calc(100vh - 118px);
+    bottom: calc(var(--pad) + 60px);
+  }
+  #panel:has(.lots) .line {
+    margin-bottom: 4px;
+  }
+  #panel .lots {
+    gap: 5px;
+  }
+  #panel .lots .lotTitle {
+    font-size: 12px;
+    flex-direction: row;
+    gap: 4px;
+  }
+  #panel .lots .lotTitle img {
+    width: 38px;
+    height: 38px;
+  }
+  #panel .lots .price {
+    font-size: 11px;
+  }
+  #panel .lots .price .art {
+    width: 17px;
+    height: 17px;
+  }
+}
+@media (max-width: 740px) {
+  #panel .lots .lotTitle img {
+    width: 28px;
+    height: 28px;
+  }
+  .workBar button {
+    padding: 3px 4px;
+  }
+}
+.dragonTitle img {
+  width: 90px;
+  height: 62px;
+  object-fit: contain;
+}
+#panel .dragonTitle {
+  padding: 3px 9px;
+}
+#panel .dragonTitle small {
+  display: block;
+  font: 13px system-ui;
+  color: #ffe8b3;
+}
+#panel details {
+  margin: 6px 0;
+  padding: 6px 0;
+  border-top: 1px solid #ffd7813b;
+}
+#panel summary {
+  font-size: 13px;
+  color: #f5d28c;
+  cursor: pointer;
+}
+#panel p .art {
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+}
+.boons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  text-align: center;
+  padding: 5px 0;
+}
+.boons > div {
+  background: #0b161fa8;
+  border-radius: 6px;
+  padding: 5px 0;
+}
+.boons .art {
+  height: 24px;
+  width: 24px;
+}
+.boons b,
+.boons small {
+  display: block;
+  font-size: 12px;
+}
+.boons b {
+  color: #ffe19b;
+}
+#modal .lesson summary {
+  color: #ffe3a8;
+  cursor: pointer;
+  padding: 7px 0;
+  border-bottom: 1px solid #f0be8033;
+}
+.lesson .art {
+  vertical-align: middle;
+  width: 25px;
+  height: 25px;
+  margin-right: 9px;
+}
+@media (max-height: 460px) {
+  #panel:has(.dragonTitle) {
+    padding: 7px 9px;
+  }
+  #panel:has(.dragonTitle) .line {
+    margin-bottom: 4px;
+  }
+  #panel:has(.dragonTitle) p {
+    font-size: 12px;
+    margin: 5px 0;
+  }
+  .dragonTitle img {
+    height: 46px;
+    width: 70px;
+  }
+  #panel .dragonTitle {
+    font-size: 16px;
+  }
+  #panel .boons {
+    padding: 3px 0;
+  }
+  #panel .boons small {
+    margin: 0;
+  }
+}

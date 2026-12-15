@@ -1,0 +1,24 @@
+{
+  "name": "imperio-tres-coroas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "test": "node test/check.js && node test/extra.js && node test/crown.js && node test/frontiers.js && node test/dragonModel.js && node test/ambush.js && node test/groves.js && node test/automatic.js && node test/heroes.js && node test/mastery.js && node test/conquest.js && node test/settlement.js && node test/marcha.js && node test/vanguarda.js && node test/jornada.js && node test/impulso.js && node test/ginga.js && node test/vinculo.js && node test/coroa.js && node test/selos.js",
+    "sim": "node test/matches.js 162",
+    "offline": "npm run build && node tools/offline.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.3.0",
+    "prettier": "3.7.4",
+    "sharp": "0.35.6",
+    "vite": "8.4.0"
+  }
+}
