@@ -72,7 +72,7 @@ function strike(s, team, d, target = -7) {
   s.events.pop();
   delete s.wards;
   const restored = migrate(w, JSON.parse(JSON.stringify(s)));
-  assert.equal(restored.events.length, 7);
+  assert.equal(restored.events.length, 11);
   assert.equal(restored.wards.length, 0);
 }
 {
@@ -140,11 +140,14 @@ function strike(s, team, d, target = -7) {
   step(s, 30);
   assert.equal(e.owner, 0);
   assert.deepEqual(e.gold, [150, 0, 0]);
+  // Criaturas não pagam o tesouro do reino; quem acerta ganha ouro pessoal e XP.
   const wolf = s.events[3];
   strike(s, 0, 70, -4);
   strike(s, 2, 100, -4);
   step(s);
-  assert.deepEqual(wolf.gold, [14, 0, 21]);
+  assert(wolf.guard.hp <= 0);
+  assert((wolf.gold || []).every((n) => !n));
+  assert.equal(wolf.owner, -1);
 }
 for (const law of ["eyes", "levy", "harvest", "guild", "trade", "march"]) {
   const s = init(),

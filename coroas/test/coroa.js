@@ -192,16 +192,15 @@ function fight(n = 3, army = 4) {
   g.hp -= 100;
   hitGuardian(s, g, { team: 1, d: 80 }, note);
   g.hp = 0;
-  assert.equal(
-    e.gold.reduce((a, b) => a + b),
-    35,
-  );
+  // Toca: o lobo paga ouro pessoal e XP ao herói, nada ao tesouro, e volta depois.
+  assert((e.gold || []).every((n) => !n));
   assert.equal(f.coins, 24);
+  assert.equal(f.heroXP, 25);
   for (let j = 0; j < 24; j++) tick(w, s);
-  assert.equal(e.owner, 0);
-  assert.equal(f.coins, 39);
-  assert.equal(f.heroXP, 35);
-  assert(h.guard > s.time);
+  assert.equal(e.owner, -1);
+  assert.equal(f.coins, 24);
+  assert.equal(f.heroXP, 25);
+  assert(e.returnAt > s.time);
   s.time = e.returnAt - 0.25;
   tick(w, s);
   assert.equal(e.owner, -1);

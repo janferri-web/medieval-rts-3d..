@@ -90,6 +90,34 @@ export const ESPECIALIZACAO = {
   arcoAlcance: 14,
 };
 
+// Criaturas e zonas ricas (redesenho): o herói evolui caçando. Cada abate de
+// criatura dá XP e ouro pessoal ao herói de cada reino que causou dano (com o
+// herói a até 28 m). As zonas ricas, guardadas por um guardião, rendem
+// recursos ao reino que as liberta até as criaturas voltarem.
+export const CRIATURAS = {
+  tipos: {
+    jovem: { nome: "Lobo jovem", vida: 90, dano: 10, escala: 0.95, xp: 15, ouro: 12 },
+    lobo: { nome: "Lobo cinzento", vida: 145, dano: 17, escala: 1.17, xp: 25, ouro: 24 },
+    alfa: { nome: "Lobo alfa", vida: 270, dano: 24, escala: 1.5, xp: 45, ouro: 40 },
+    guardiao: { nome: "Guardião", vida: 320, dano: 26, escala: 1.6, xp: 50, ouro: 45 },
+  },
+  retorno: 90, // s até uma toca voltar a ter criatura
+  zona: {
+    captura: 6, // s ocupando a zona, sem rivais, depois do guardião cair
+    raio: 8,
+    duracao: 300, // s de posse; depois o guardião volta e a zona fica neutra
+    intervalo: 60, // s entre entregas de recursos
+    heroiOuro: 15,
+    heroiXP: 10,
+  },
+  // Renda por entrega: madeira, alimento, ouro, ferro.
+  zonas: [
+    { nome: "Vale Fértil", renda: [30, 40, 0, 0] },
+    { nome: "Mina Velha", renda: [0, 0, 35, 0] },
+    { nome: "Veio de Ferro", renda: [0, 0, 15, 30] },
+  ],
+};
+
 // 5. Visão: memória da última posição vista (batedor e torres de observação
 // foram retirados no redesenho).
 export const RECONHECIMENTO = {
@@ -171,7 +199,8 @@ export const CARREIRA = {
     heroi: 18,
     assistencia: 3,
     edificio: 10,
-    expedicao: 12,
+    criatura: 2, // por criatura abatida com o herói
+    zona: 12, // por zona rica libertada
     varkor: 30,
     coracao: 25,
     defesa: 20,

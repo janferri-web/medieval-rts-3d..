@@ -74,6 +74,16 @@ export function notice(msg, seal) {
       msg.startsWith("Varkor •") ? "Varkor em breve" : msg.split(" • ")[0],
       2,
     );
+  // Zonas ricas: a renda periódica fica só no histórico (prioridade 0).
+  if (/^(Vale Fértil|Mina Velha|Veio de Ferro) • \+/.test(msg))
+    return item("gold", msg, 0);
+  if (msg.includes(" libertada • "))
+    return item("flag", msg.split(" • ")[0], 2);
+  if (msg.includes(" libertou ")) return item("flag", msg, 1);
+  if (msg.includes("o guardião voltou"))
+    return item("shield", msg.replace(" • o guardião voltou", " perdida"), 1);
+  if (msg.startsWith("Guardião caiu"))
+    return item("flag", "Ocupe a zona · 6 s", 1);
   if (msg.includes("Guardião derrotado"))
     return item("gold", msg.split(" • ")[1]);
   if (msg.includes("Guerra Total"))

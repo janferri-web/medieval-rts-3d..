@@ -2,7 +2,7 @@ import { purse, life } from "./legacy.js";
 import { history, paired, moment } from "./mastery.js";
 import { heroHealth, incoming, gainXP } from "./heroes.js";
 import { dist } from "./world.js";
-import { VARKOR } from "./config/melhorias.js";
+import { VARKOR, CRIATURAS } from "./config/melhorias.js";
 export const dragonHP = 840;
 export const roosts = ["Sudeste", "Sudoeste", "Norte"];
 export function nest(w, seed, opening, prev) {
@@ -159,8 +159,11 @@ function burn(s, u, d) {
 }
 // O dano é creditado uma única vez e limitado aos PV antes do impacto.
 export function hitGuardian(s, g, a, note) {
+  // Criatura já caída não paga de novo (golpes que chegam no mesmo passo).
+  if (!(g.hp > 0)) return;
   const e = s.events[-g.id - 1],
-    boss = g.kind === "dragon";
+    boss = g.kind === "dragon",
+    beast = CRIATURAS.tipos[g.tier] || CRIATURAS.tipos.lobo;
   const ledger = (g.contrib ??= [0, 0, 0]);
   ledger[a.team] += Math.min(a.d, g.hp);
   if (boss && !g.struck) {
@@ -172,9 +175,10 @@ export function hitGuardian(s, g, a, note) {
   g.lastTeam = a.team;
   delete g.cast;
   // 80% pelo dano causado e 20% para o último golpe (VARKOR.parteDano).
-  const pool = boss ? VARKOR.bolsa : 35,
+  // Só Varkor paga o tesouro do reino; as criaturas pagam o herói.
+  const pool = boss ? VARKOR.bolsa : 0,
     part = Math.round(pool * VARKOR.parteDano);
-  const sum = ledger.reduce((a, b) => a + b, 0);
+  const sum = ledger.reduce((a, b) => a + b, 0) || 1;
   const shares = ledger.map((n) => Math.floor((n * part) / sum));
   const order = [0, 1, 2].sort(
     (a, b) =>
@@ -201,13 +205,14 @@ export function hitGuardian(s, g, a, note) {
       );
       if (hero) {
         history(f).hunts++;
-        purse(f, boss ? 75 : 24, s, hero);
+        purse(f, boss ? 75 : beast.ouro, s, hero);
+        f.creatureKills = (f.creatureKills || 0) + (boss ? 0 : 1);
         if (boss) moment(s, f, "Participou da queda de Varkor");
         if (paired(f, 2)) {
           hero.hp = Math.min(life(f), hero.hp + 30);
           hero.heal = s.time + 1;
         }
-        gainXP(s, hero, boss ? 60 : 25, note);
+        gainXP(s, hero, boss ? 60 : beast.xp, note);
       }
     }
   }
@@ -220,8 +225,8 @@ export function hitGuardian(s, g, a, note) {
         "Dispute o Coração",
       e,
     );
-  else if (shares[s.player])
-    note(s, s.player, "Guardião derrotado • +" + shares[s.player] + " ouro", e);
+  else if (e.index < 3 && ledger[s.player] > 0)
+    note(s, s.player, "Guardião caiu • ocupe a zona por " + CRIATURAS.zona.captura + " s", e);
 }
 // A arena é transitável antes e depois do encontro. Durante a luta, contorne o corpo.
 export function clearNest(w, s) {

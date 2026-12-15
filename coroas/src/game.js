@@ -11,7 +11,7 @@ import {
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
 import { rivalHero } from "./rivalHero.js";
-import { RETORNO, VARKOR, respawnTime } from "./config/melhorias.js";
+import { RETORNO, VARKOR, CRIATURAS, respawnTime } from "./config/melhorias.js";
 import { royalMarch } from "./march.js";
 import { gainXP } from "./heroes.js";
 import {
@@ -302,87 +302,93 @@ function spawn(s, f, p) {
   s.units.push(u);
   return u;
 }
+// Locais do mapa. 0-2: zonas ricas (guardião; quem ocupa depois de derrubá-lo
+// recebe recursos até as criaturas voltarem). 3-5 e 7-10: tocas de lobos (o
+// abate dá XP e ouro ao herói). 6: Varkor. [nome, tipo da criatura]
 export const encounters = [
-  [
-    "Fonte de Âmbar",
-    "Frasco de âmbar",
-    "Cura 80 PV e entrega 55 alimentos",
-    "cervo",
-    "frasco",
-  ],
-  [
-    "Areias do Tempo",
-    "Ampulheta de areia",
-    "Restaura as habilidades e entrega 40 de ouro",
-    "lince",
-    "ampulheta",
-  ],
-  [
-    "Mirante de Cobre",
-    "Luneta de cobre",
-    "Visão de 85 m por 90 s e 45 de ferro",
-    "garca",
-    "luneta",
-  ],
-  [
-    "Lobo de Basalto",
-    "Selo de basalto",
-    "Proteção por 60 s e 70 de madeira",
-    "tatu",
-    "selo",
-  ],
-  [
-    "Lobo do Poente",
-    "Bússola do poente",
-    "Marcha rápida por 75 s e 50 de ouro",
-    "condor",
-    "bussola",
-  ],
-  [
-    "Lobo da Crista",
-    "Berrante da crista",
-    "Dano reforçado por 60 s e 35 de ferro",
-    "serpe",
-    "berrante",
-  ],
+  ["Vale Fértil", "guardiao"],
+  ["Mina Velha", "guardiao"],
+  ["Veio de Ferro", "guardiao"],
+  ["Toca de Basalto", "lobo"],
+  ["Toca do Poente", "lobo"],
+  ["Toca da Crista", "lobo"],
+  ["Varkor", "dragao"],
+  ["Toca da Aurora", "jovem"],
+  ["Toca das Areias", "jovem"],
+  ["Toca do Falcão", "jovem"],
+  ["Covil do Centro", "alfa"],
+];
+export const isZone = (e) => e.index < 3;
+export const isDen = (e) => e.index >= 3 && e.index !== 6;
+export const creatureType = (e) => CRIATURAS.tipos[encounters[e.index]?.[1]];
+// Há o que fazer no local: criatura viva, zona livre ou Varkor sem dono.
+export const openSite = (e) =>
+  e.owner < 0 && (e.index === 6 || isZone(e) || e.guard?.hp > 0);
+function creature(e) {
+  const k = creatureType(e);
+  return {
+    x: e.x,
+    z: e.z,
+    team: -1,
+    id: -1 - e.index,
+    hp: k.vida,
+    max: k.vida,
+    kind: "wolf",
+    tier: encounters[e.index][1],
+    angle: 0,
+  };
+}
+const fixedDens = [
+  [7, "vJ"],
+  [8, "vA"],
+  [9, "vF"],
+  [10, "C"],
 ];
 export function expedition(w, seed = 1, difficulty = 1) {
-  return encounters
-    .map((_, i) => {
-      // Rodízio independente das relíquias de cada anel para variar as rotas.
-      const sector = (i + pick(seed, i < 3 ? 61 : 62, 3)) % 3;
-      const [x, z] = w.map.pontos_xz[(i < 3 ? "r" : "b") + "JAF"[sector]];
-      const spot = w.near({ x, z });
-      return {
-        ...spot,
-        index: i,
-        owner: -1,
-        claim: 0,
-        holder: -1,
-        guard:
-          i >= 3
-            ? { ...spot, team: -1, id: -1 - i, hp: 145, kind: "wolf", angle: 0 }
-            : null,
-      };
-    })
-    .concat(nest(w, seed, opening[difficulty]));
+  const list = [];
+  for (let i = 0; i < 6; i++) {
+    // Rodízio das zonas e das tocas do anel do meio para variar as rotas.
+    const sector = (i + pick(seed, i < 3 ? 61 : 62, 3)) % 3;
+    const [x, z] = w.map.pontos_xz[(i < 3 ? "r" : "b") + "JAF"[sector]];
+    list.push({ ...w.near({ x, z }), index: i, owner: -1, claim: 0, holder: -1 });
+  }
+  list.push(nest(w, seed, opening[difficulty]));
+  for (const [index, key] of fixedDens) {
+    const [x, z] = w.map.pontos_xz[key];
+    list.push({ ...w.near({ x, z }), index, owner: -1, claim: 0, holder: -1 });
+  }
+  for (const e of list) if (e.index !== 6) e.guard = creature(e);
+  return list;
 }
 function explore(w, s) {
+  const Z = CRIATURAS.zona;
   for (const e of s.events) {
-    if (e.index >= 3 && e.index < 6 && e.owner >= 0 && s.time >= e.returnAt) {
-      e.owner = e.holder = -1;
-      e.claim = 0;
-      delete e.gold;
-      delete e.returnAt;
-      e.guard = {
-        x: e.x,
-        z: e.z,
-        team: -1,
-        id: -1 - e.index,
-        hp: 145,
-        kind: "wolf",
-        angle: 0,
-      };
+    if (e.index !== 6) {
+      // Zona libertada: entrega periódica ao dono enquanto ele estiver de pé.
+      if (isZone(e) && e.owner >= 0) {
+        const f = s.teams[e.owner];
+        if (f.dead) e.returnAt = s.time;
+        else if (s.time >= e.income && s.time < e.returnAt) {
+          const r = CRIATURAS.zonas[e.index].renda;
+          r.forEach((n, k) => (f.stock[k] += n));
+          f.zoneIncome = (f.zoneIncome || 0) + r.reduce((a, b) => a + b, 0);
+          e.income += Z.intervalo;
+          note(s, f.id, encounters[e.index][0] + " • " + incomeText(r), e);
+        }
+      }
+      // Toca vazia: a criatura volta depois de CRIATURAS.retorno.
+      if (isDen(e) && e.guard?.hp <= 0 && e.returnAt == null)
+        e.returnAt = (e.guard.since ?? s.time) + CRIATURAS.retorno;
+      if (e.returnAt != null && s.time >= e.returnAt) {
+        if (isZone(e) && e.owner >= 0)
+          note(s, e.owner, encounters[e.index][0] + " • o guardião voltou", e);
+        e.owner = e.holder = -1;
+        e.claim = 0;
+        delete e.gold;
+        delete e.returnAt;
+        delete e.income;
+        e.guard = creature(e);
+      }
     }
     if (e.owner >= 0) continue;
     if (e.index === 6) {
@@ -414,7 +420,7 @@ function explore(w, s) {
             prey.hp -= incoming(
               s,
               prey,
-              17 * (g.weaken > s.time ? 0.5 : 1),
+              creatureType(e).dano * (g.weaken > s.time ? 0.5 : 1),
               true,
             );
           }
@@ -422,8 +428,10 @@ function explore(w, s) {
       }
       continue;
     }
+    // Tocas não têm posse: só zonas e o Coração de Varkor são ocupados.
+    if (isDen(e)) continue;
     const party = near.filter(
-      (u) => dist(e, u) < (e.index === 6 ? VARKOR.coracaoRaio : 8),
+      (u) => dist(e, u) < (e.index === 6 ? VARKOR.coracaoRaio : Z.raio),
     );
     const team = party[0]?.team;
     if (e.index === 6) heartAdvice(w, s, e, party, note);
@@ -436,16 +444,15 @@ function explore(w, s) {
       e.claim = 0;
     }
     e.claim += step;
-    if (e.claim < (e.index === 6 ? VARKOR.coracaoTempo : 6)) continue;
+    if (e.claim < (e.index === 6 ? VARKOR.coracaoTempo : Z.captura)) continue;
     e.owner = team;
     const i = e.index,
       f = s.teams[team];
     const h = party.find((u) => u.kind === "hero");
     if (h && heroRules(f)) {
-      purse(f, i === 6 ? 40 : 15, s, h);
-      gainXP(s, h, i === 6 ? 25 : 10, note);
+      purse(f, i === 6 ? 40 : Z.heroiOuro, s, h);
+      gainXP(s, h, i === 6 ? 25 : Z.heroiXP, note);
     }
-    if (i >= 3 && i < 6) e.returnAt = s.time + 120;
     if (i === 6) {
       f.heart = s.time + VARKOR.bonus;
       e.returnAt = s.time + VARKOR.retorno;
@@ -479,21 +486,27 @@ function explore(w, s) {
       );
       continue;
     }
-    f.stock[[1, 2, 3, 0, 2, 3][i]] += [55, 40, 45, 70, 50, 35][i];
-    for (const u of owned(s, f)) {
-      if (u.kind === "w") continue;
-      if (i === 0)
-        u.hp = Math.min(healthCap(s, u, stats[u.kind][0]), u.hp + 80);
-      if (i === 1 && u.kind === "hero") u.cool = [0, 0, 0, 0];
-      if (i >= 2)
-        u[["scout", "guard", "haste", "power"][i - 2]] =
-          s.time + [90, 60, 75, 60][i - 2];
-    }
-    f.relics = (f.relics || 0) + 1;
-    award(s, team, "Guardião das relíquias");
-    note(s, team, encounters[i][1] + " • " + encounters[i][2]);
+    // Zona rica libertada: primeira entrega na hora, depois a cada intervalo.
+    e.returnAt = s.time + Z.duracao;
+    e.income = s.time;
+    f.zones = (f.zones || 0) + 1;
+    award(s, team, "Libertador");
+    note(
+      s,
+      s.player === team ? team : -1,
+      s.player === team
+        ? encounters[i][0] + " libertada • " + incomeText(CRIATURAS.zonas[i].renda) + "/min"
+        : names[team] + " libertou " + encounters[i][0],
+      e,
+    );
   }
 }
+const resourceNames = ["madeira", "alimento", "ouro", "ferro"];
+export const incomeText = (r) =>
+  r
+    .map((n, k) => (n ? "+" + n + " " + resourceNames[k] : ""))
+    .filter(Boolean)
+    .join(" ");
 export function create(w, player = 0, difficulty = 1, seed = 1) {
   w.sync(null);
   const s = {
@@ -887,7 +900,7 @@ function collapse(s, b) {
   note(s, b.team, title[b.type] + " em ruínas", b);
 }
 export function dispatch(w, s, list, e) {
-  if (!e || e.owner >= 0 || !announced(s, e)) return false;
+  if (!e || !openSite(e) || !announced(s, e)) return false;
   const group = list.filter((u) => u.hp > 0 && u.kind !== "w");
   if (!group.length) return false;
   command(w, group, e);
@@ -1229,7 +1242,7 @@ export function planAI(w, s, f) {
         const ranked = [...patrol].sort(
           (a, b) => dist(a, objective) - dist(b, objective),
         );
-        const count = call ? Math.min(6, army.length) : 2;
+        const count = call ? Math.min(6, army.length) : 3;
         dispatch(w, s, ranked.slice(0, count), objective);
         patrol = ranked.slice(count);
       }
@@ -1372,7 +1385,7 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
   const speed = (pace(s, u) * dt) / step;
   let focus = s.sites[u.focus];
   const trip = s.events[u.expedition];
-  if (trip?.owner >= 0) {
+  if (trip && !openSite(trip)) {
     u.expedition = null;
     u.dest = null;
     u.withdraw = false;
@@ -1657,9 +1670,15 @@ export function migrate(w, s) {
     s.groveLayout = 2;
   }
   s.events ??= expedition(w, s.seed, s.difficulty);
-  for (const e of s.events.slice(3, 6))
-    if (e.owner >= 0) e.returnAt ??= s.time + 120;
   s.events[6] ??= nest(w, s.seed, opening[s.difficulty]);
+  // Saves com relíquias (7 locais): zonas e tocas novas, Varkor preservado.
+  if (s.events.length < encounters.length) {
+    const fresh = expedition(w, s.seed, s.difficulty);
+    fresh[6] = s.events[6];
+    s.events = fresh;
+    for (const u of s.units) if (u.expedition != null && u.expedition !== 6) u.expedition = null;
+    for (const f of s.teams) delete f.relics;
+  }
   s.wards ??= [];
   // Saves anteriores à Fortaleza (sem s.fort e sem a marca noFort) ganham o
   // ajuste antigo; a Fortaleza Imperial foi retirada do jogo.
@@ -2194,8 +2213,10 @@ function worldTick(w, s) {
 
 // O arredondamento das coordenadas na grade de 1 m não deve fixar o primeiro confronto.
 // Desempate estável por partida e reino, sem consultar ordens ou posições rivais.
+// Objetivo da IA dos reinos: a zona rica livre mais próxima (as tocas só
+// rendem ao herói, então a tropa do reino não perde tempo com elas).
 export function nearbyExpedition(w, s, f) {
-  const open = s.events.slice(0, 6).filter((e) => e.owner < 0);
+  const open = s.events.filter((e) => isZone(e) && openSite(e));
   if (!open.length) return null;
   const town = w.towns[f.id];
   const nearest = Math.min(...open.map((e) => dist(e, town)));

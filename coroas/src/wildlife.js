@@ -1,8 +1,8 @@
-import { relics } from "./relics.js";
 import * as T from "three";
 import { SheepRenderer } from "./animals/SheepRenderer";
 import { Wolf3D, loadWolfModel } from "./animals/WolfModel";
-import { encounters, colors } from "./game";
+import { encounters, colors, names, isZone, creatureType } from "./game";
+import { CRIATURAS } from "./config/melhorias.js";
 const glyphs = [
   "M-6 -12H6M-4 -12V-4Q-16 7 -6 11H6Q16 7 4 -4V-12M-8 3H8",
   "M-9 -12H9M-9 12H9M-7 -12C-7 0 7 0 7 12H-7C-7 0 7 0 7 -12Z",
@@ -39,7 +39,6 @@ export async function wildlife(w, scene, camera, project, ctx, vision, gl) {
           darkFace: i % 2,
         })),
     );
-  const updateRelics = relics(scene, w);
   const extras = new Map();
   for (const [path, url] of Object.entries(
     import.meta.glob(["./encounters/*.glb", "!./encounters/varkor.glb"], {
@@ -92,7 +91,6 @@ export async function wildlife(w, scene, camera, project, ctx, vision, gl) {
       ),
       camera,
     );
-    updateRelics(s, t, intro, vision);
     for (const o of extras.values()) o.visible = false;
     for (const e of s.events || []) {
       if (e.index === 6) continue;
@@ -106,24 +104,17 @@ export async function wildlife(w, scene, camera, project, ctx, vision, gl) {
         wolf = null;
       }
       if (wolf) wolf.root.visible = false;
-      if (intro || e.owner >= 0 || !p.visible || !vision.visible(e)) continue;
-      const [name, relic, , animal, item] = encounters[e.index];
-      for (const key of [animal, item]) {
-        const o = extras.get(key);
-        if (o) {
-          o.visible = true;
-          o.position.set(
-            e.x + (key === item ? 2 : -2),
-            w.h(e.x, e.z) + 0.12,
-            e.z,
-          );
-        }
-      }
+      const zone = isZone(e);
+      // Tocas vazias somem; zonas mostram a posse enquanto durar.
+      if (intro || !p.visible || !vision.visible(e)) continue;
+      if (!zone && !(g?.hp > 0) && !(g && t - g.since < 2)) continue;
+      const [name] = encounters[e.index];
+      const kind = creatureType(e);
       if (g && (g.hp > 0 || t - g.since < 2)) {
         if (!wolf) {
           wolf = new Wolf3D(0);
           wolf.guard = g;
-          wolf.root.scale.multiplyScalar(1.17);
+          wolf.root.scale.multiplyScalar(kind.escala);
           scene.add(wolf.root);
           wolves.set(e.index, wolf);
         }
@@ -154,7 +145,7 @@ export async function wildlife(w, scene, camera, project, ctx, vision, gl) {
       ctx.stroke();
       ctx.save();
       ctx.translate(-64, 0);
-      ctx.stroke(glyphs[e.index]);
+      ctx.stroke(glyphs[zone ? e.index : 3 + (e.index % 3)]);
       ctx.restore();
       ctx.fillStyle = "#ffe7ba";
       ctx.fillText(name, 14, -3);
@@ -162,13 +153,12 @@ export async function wildlife(w, scene, camera, project, ctx, vision, gl) {
       ctx.font = "11px system-ui";
       ctx.fillText(
         g?.hp > 0
-          ? ["Proteção", "Velocidade", "Dano"][e.index - 3] +
-              " · " +
-              Math.ceil(g.hp) +
-              " PV"
-          : e.claim
-            ? "Coleta · " + Math.floor((e.claim * 100) / 6) + "%"
-            : relic,
+          ? kind.nome + " · " + Math.ceil(g.hp) + " PV"
+          : e.owner >= 0
+            ? names[e.owner] + " · " + Math.max(0, Math.ceil((e.returnAt - s.time) / 60)) + " min"
+            : e.claim
+              ? "Ocupando · " + Math.floor((e.claim * 100) / CRIATURAS.zona.captura) + "%"
+              : "Livre · ocupe 6 s",
         14,
         13,
       );

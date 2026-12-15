@@ -49,7 +49,8 @@ import { royalUI, sigil, mapIntel } from "./royalUI";
 import { enact, edicts } from "./court";
 import { announced } from "./dragon";
 import { isScout, deploy, wardSite, wardCost } from "./sight";
-import { dispatch, evade, migrate, signalTarget, signal, varkorWarning } from "./game";
+import { dispatch, evade, migrate, signalTarget, signal, varkorWarning, openSite, isZone, creatureType, incomeText } from "./game";
+import { CRIATURAS } from "./config/melhorias.js";
 import { InputController } from "./input/InputController";
 import { crests } from "./heraldry";
 import {
@@ -349,7 +350,7 @@ async function start() {
   seals.push(sigil);
   const wildlifeSeal = (i) =>
     '<svg class="seal" aria-hidden="true" viewBox="0 0 40 40"><path d="' +
-    seals[i] +
+    (seals[i] ?? seals[3 + (i % 3)]) +
     '"/></svg>';
   const btn = (id, text, desc = "", cls = "", disabled = false) =>
     '<button data-act="' +
@@ -529,7 +530,7 @@ async function start() {
                 : b.type === "salao"
                   ? btn("open-king", "Conselho") +
                     btn("idle", "Selecionar livres") +
-                    btn("open-hunt", "Expedições")
+                    btn("open-hunt", "Caça e zonas")
                   : ["quartel", "estabulo"].includes(b.type)
                     ? btn("open-army", "Recrutar", "", "gold") +
                       btn("allArmy", "Agrupar tropas", "", "", !army().length)
@@ -562,11 +563,12 @@ async function start() {
         "Varkor, o Dragão da Caldeira",
         royal.dragon(l.filter((u) => u.kind !== "w").length, army().length),
       );
-    if (panel === "hunt")
+    if (panel === "hunt") {
+      const zones = s.events.filter(isZone),
+        dens = s.events.filter((e) => e.index > 2 && e.index !== 6);
+      const minutes = (e) => Math.max(0, Math.ceil((e.returnAt - s.time) / 60));
       return menuBox(
-        "Expedições • " +
-          s.events.slice(0, 6).filter((e) => e.owner === f.id).length +
-          "/6",
+        "Caça e zonas • " + zones.filter((e) => e.owner === f.id).length + "/3",
         btn(
           "open-dragon",
           wildlifeSeal(6) + "Varkor",
@@ -574,28 +576,36 @@ async function start() {
           "ember",
         ) +
           "<p>" +
-          pic("flag") +
-          " 6 s sem rivais · até 8 m　" +
-          pic("gold") +
-          " 35　" +
           pic("crown") +
-          " 25 XP</p><div class='tiles'>" +
-          s.events
-            .slice(0, 6)
-            .map((e) =>
-              btn(
+          " Cada criatura abatida dá XP e ouro ao herói. Zonas ricas: derrube o guardião e ocupe " +
+          CRIATURAS.zona.captura +
+          " s.</p><div class='tiles'>" +
+          [...zones, ...dens]
+            .map((e) => {
+              const k = creatureType(e),
+                alive = e.guard?.hp > 0;
+              return btn(
                 "quest-" + e.index,
                 wildlifeSeal(e.index) + encounters[e.index][0],
-                e.owner >= 0
-                  ? "Relíquia de " + names[e.owner]
-                  : encounters[e.index][1] + " • " + encounters[e.index][2],
+                isZone(e)
+                  ? e.owner >= 0
+                    ? names[e.owner] + " · " + minutes(e) + " min"
+                    : (alive ? k.nome + " · " : "Livre · ") +
+                      incomeText(CRIATURAS.zonas[e.index].renda) +
+                      "/min"
+                  : alive
+                    ? k.nome + " · +" + k.xp + " XP · +" + k.ouro + " ouro"
+                    : "Volta em " + Math.max(0, Math.ceil((e.returnAt ?? s.time) - s.time)) + " s",
                 "",
-                e.owner >= 0,
-              ),
-            )
+                !openSite(e),
+              );
+            })
             .join("") +
-          "</div><details><summary>Como disputar</summary><p>Selecione tropas para enviá-las. Sem seleção, toque para ver o local.</p><p>O ouro é dividido pelo dano (80%) e pelo golpe final (20%). Heróis participantes próximos recebem XP.</p></details>",
+          "</div><details><summary>Como funciona</summary><p>Selecione tropas para enviá-las; sem seleção, toque para ver o local.</p><p>O herói precisa estar a até 28 m e ter causado dano para receber XP e ouro. As tocas voltam a ter criaturas em " +
+          CRIATURAS.retorno +
+          " s. A zona rende a cada minuto ao reino que a libertou, até o guardião voltar.</p></details>",
       );
+    }
     if (panel === "build")
       return menuBox(
         pic("hammer") + " Construir",
@@ -714,7 +724,7 @@ async function start() {
         '<div class="cabinet"><div class="tiles commissions">' +
           royal.council +
           royal.intel +
-          btn("open-hunt", "Expedições") +
+          btn("open-hunt", "Caça e zonas") +
           btn("goals", "Conquistas") +
           '</div><div class="tributes"><div class="taxes">' +
           btn("tax-", "−") +
@@ -832,7 +842,7 @@ async function start() {
             .map((a) => btn("attack-" + a.id, "Atacar " + names[a.id]))
             .join("") +
           btn("retreat", "Recuar") +
-          btn("open-hunt", "Expedições") +
+          btn("open-hunt", "Caça e zonas") +
           "</div>",
       );
     return "";
@@ -1144,7 +1154,7 @@ async function start() {
       const badges = {
         "Coração de Varkor": "Domine a Caldeira após a queda do dragão",
         "Coroa roubada": "Tome o Coração depois do golpe final de outro reino",
-        "Guardião das relíquias": "Recupere uma relíquia em uma expedição",
+        Libertador: "Liberte uma zona rica",
         "As quatro colheitas": "Entregue os quatro recursos",
         "Aldeia próspera": "Alcance 18 moradores e 75% de satisfação",
         "Guarda da Coroa": "Derrote cinco adversários em combate",
@@ -1695,7 +1705,7 @@ async function start() {
         if (dispatch(w, s, group, e)) {
           if (f.auto && !f.heroMode) f.civilOnly = true;
           show(
-            "Expedição a caminho • " +
+            "A caminho • " +
               (e.index === 6 ? "Varkor" : encounters[e.index][0]),
           );
         }
@@ -1973,8 +1983,8 @@ async function start() {
     }
     mapIntel(mc, s, me(), v.vision);
     for (const e of s.events || []) {
-      if (e.owner < 0 && announced(s, e)) {
-        mc.fillStyle = e.index === 6 ? "#ff5724" : "#e4bf6b";
+      if (openSite(e) && announced(s, e)) {
+        mc.fillStyle = e.index === 6 ? "#ff5724" : isZone(e) ? "#8fe3b0" : "#e4bf6b";
         mc.save();
         mc.translate(160 + e.x / 2, 160 + e.z / 2);
         mc.rotate(Math.PI / 4);
@@ -2111,7 +2121,7 @@ async function start() {
       if (!hero || aiming()) return;
       const event = s.events.find(
         (e) =>
-          e.owner < 0 &&
+          openSite(e) &&
           announced(s, e) &&
           dist(p, e) < (e.index === 6 ? 20 : 13),
       );
@@ -2129,7 +2139,7 @@ async function start() {
     if (selected()[0]?.kind !== "w" && selected().length) {
       const e = s.events.find(
         (e) =>
-          e.owner < 0 &&
+          openSite(e) &&
           announced(s, e) &&
           dist(p, e) < (e.index === 6 ? 20 : 13),
       );
@@ -2364,7 +2374,7 @@ async function start() {
           ? s.events[6]
           : s.events.find(
               (e) =>
-                e.owner < 0 &&
+                openSite(e) &&
                 announced(s, e) &&
                 dist(e, target) < (e.index === 6 ? 5 : 3),
             );

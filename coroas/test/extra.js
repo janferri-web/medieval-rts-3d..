@@ -112,7 +112,9 @@ for (const kind of [
     assert.equal(b.hp, 450);
   } else assert(f.dead);
 }
-for (let i = 0; i < 6; i++) {
+// Zonas ricas (0-2): o guardião cai, o herói ocupa e o reino recebe renda.
+// Tocas (3-5, 7-10): a criatura cai e volta depois; nada fica com dono.
+for (const i of [0, 1, 2, 3, 4, 5, 7, 8, 9, 10]) {
   const s = init(),
     e = s.events[i];
   s.time = 185;
@@ -121,9 +123,14 @@ for (let i = 0; i < 6; i++) {
   h.hp = 290;
   h.x = e.x;
   h.z = e.z + 2;
+  const before = s.teams[0].stock.slice();
   advance(s, 22);
-  assert.equal(e.owner, 0);
-  assert(s.awards.includes("Guardião das relíquias"));
+  assert(e.guard.hp <= 0, JSON.stringify([i, e.guard.hp, h.hp]));
+  if (i < 3) {
+    assert.equal(e.owner, 0, "zona " + i);
+    assert(s.awards.includes("Libertador"));
+    assert(s.teams[0].stock.some((n, k) => n > before[k]));
+  } else assert.equal(e.owner, -1, "toca " + i);
   const a = s.teams[0].delivered.slice();
   advance(s, 2);
   assert.deepEqual(a, s.teams[0].delivered);

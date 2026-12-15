@@ -64,7 +64,7 @@ export function shopSheet(f) {
  <button data-act="${equipped ? "vend" : "buy"}-${i}" ${!equipped && error ? "disabled" : ""}>${equipped ? "Vender · " + resale(i) : error && error !== "Falta ouro" ? error : (needs ? "Forjar" : "Comprar") + " · " + price}</button></div>`;
   };
   return `<article class="heroSheet bazaar"><div class="headHero">${pic("gold")}<h1>Loja do herói</h1><b>${f.coins || 0} ouro · ${bag.length}/6</b><button data-act="resume" aria-label="Fechar">×</button></div>
- <p>Ganhe ouro em combates, relíquias e conquistas. A bolsa é pessoal.</p>
+ <p>Ganhe ouro caçando criaturas, derrotando guerreiros rivais e derrubando edifícios. A bolsa é pessoal.</p>
  <div class="roster">${catalog
    .slice(0, 6)
    .map((_, i) => item(i))
