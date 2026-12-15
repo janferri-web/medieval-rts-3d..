@@ -33,6 +33,16 @@ export function royalNotice(s, f, note, kind, text, point) {
   return true;
 }
 
+// As marchas planejadas têm fala própria e curta: estrada • soldados • prazo.
+export function marchNotice(s, f, note, text, point) {
+  if (f.id !== s.player || !f.heroMode || f.dead || s.winner != null)
+    return false;
+  const voice = (f.royalVoice ??= {});
+  voice.at = s.time;
+  voice.last = "march";
+  note(s, f.id, "Rei · Marcha · " + text, point ? { x: point.x, z: point.z } : null);
+  return true;
+}
 // Reavalia o combate a cada segundo. Os destacamentos são tropas do reino
 // com ordens temporárias. Não integram os seis lugares da escolta.
 export function royalSupport(w, s, f, note) {
@@ -117,8 +127,8 @@ export function royalSupport(w, s, f, note) {
         ),
       };
   }
-  const wave = s.time % 45 === 0;
-  if (!best && !wave) return;
+  // As ondas periódicas deram lugar às marchas planejadas (march.js).
+  if (!best) return;
   const group = best?.a || hero;
   if (!group) return;
   const missing = outstanding(f, guards(s, f));
@@ -132,9 +142,9 @@ export function royalSupport(w, s, f, note) {
       return dist(u, group) > 18 || dist(u, w.towns[f.id]) < 20;
     })
     .sort((a, b) => dist(a, group) - dist(b, group));
-  const limit = best?.need ?? Math.min(6, 2 + Math.floor(s.time / 300));
-  // Preserve a guarnição para marchas comuns. Uma emergência pode chamar um único reforço.
-  const count = Math.max(0, free.length - (best ? 1 : 2));
+  const limit = best.need;
+  // Preserve a guarnição da praça. Uma emergência pode chamar um único reforço.
+  const count = Math.max(0, free.length - 1);
   let squad = free.slice(0, Math.min(limit, count));
   if (
     best &&
@@ -146,7 +156,7 @@ export function royalSupport(w, s, f, note) {
     const u = recruit(s, f, "ar") || recruit(s, f, "sp") || recruit(s, f, "sw");
     if (u) squad.push(u);
   }
-  if (!squad.length || (!best && squad.length < 2)) {
+  if (!squad.length) {
     if (best) {
       f.supportState = "Sem reserva";
       f.nextSupport = s.time + 5;
@@ -167,26 +177,18 @@ export function royalSupport(w, s, f, note) {
     }
     return;
   }
-  let target = group;
-  if (!best) {
-    const rivals = s.teams.filter((t) => t !== f && !t.dead);
-    if (!rivals.length) return;
-    const rival = rivals[Math.floor(s.time / 45) % rivals.length];
-    target = w.towns[rival.id];
-  }
+  const target = group;
   command(w, squad, target);
-  const key = best ? "supportCount" : "waveCount";
-  f[key] = (f[key] || 0) + 1;
+  f.supportCount = (f.supportCount || 0) + 1;
   for (const u of squad)
     u.relief = {
       lead: group.id,
-      until:
-        s.time + (best ? 35 + dist(u, target) / 6 : 35 + dist(u, target) / 4),
-      patrol: !best,
+      until: s.time + 35 + dist(u, target) / 6,
+      patrol: false,
     };
-  f.nextSupport = s.time + (best ? 24 : 4);
-  f.supportState = best ? "Socorro" : "Marcha";
-  if (best) {
+  f.nextSupport = s.time + 24;
+  f.supportState = "Socorro";
+  {
     const close = hero && dist(hero, group) < 18;
     const text = close
       ? squad.length === 1

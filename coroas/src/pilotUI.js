@@ -5,6 +5,7 @@ import { pic } from "./art.js";
 import { champion } from "./game.js";
 import { escortSize, guards } from "./pilot.js";
 import { dist } from "./world.js";
+import { reserveInfo } from "./march.js";
 
 export function pilotControls() {
   const root = document.createElement("div");
@@ -234,8 +235,23 @@ export function escortSheet(w, s, f, draft) {
         waiting +
         " aguardando reforços"
       : "O Conselho envia os livres e recruta se houver recursos.";
+  // Mostra a reserva real e o efeito do pedido sobre as marchas do rei.
+  const info = reserveInfo(w, s, f);
+  const taking = draft.length - current.length;
+  const left = Math.max(0, info.free + current.length - draft.length - info.garrison);
+  const reserveLine =
+    "Reserva " +
+    info.free +
+    " livres · guarnição " +
+    info.garrison +
+    (info.marching ? " · " + info.marching + " em marcha" : "") +
+    " · após confirmar: " +
+    left +
+    " para o rei" +
+    (taking > 0 ? " (−" + taking + ")" : taking < 0 ? " (+" + -taking + ")" : "");
   return `<article class="heroSheet"><div class="headHero">${pic("flag")}<h1>Escolta</h1><b>${draft.length} / ${escortSize}</b><button data-act="resume" aria-label="Fechar">×</button></div>
  <p>${summary}</p>
+ <p class="reserve" data-reserve="${left}">${reserveLine}</p>
  <div class="roster">${roster
    .map((kind) => {
      const count = draft.filter((k) => k === kind).length;

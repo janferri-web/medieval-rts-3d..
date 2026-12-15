@@ -10,6 +10,7 @@ import {
   chosen,
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
+import { royalMarch } from "./march.js";
 import { gainXP } from "./heroes.js";
 import {
   rollStep,
@@ -1128,7 +1129,12 @@ export function planAI(w, s, f) {
   if (f.civilOnly) return;
   if (f.heroMode) {
     for (let i = army.length - 1; i >= 0; i--)
-      if (army[i].kind === "hero" || army[i].escort || army[i].relief)
+      if (
+        army[i].kind === "hero" ||
+        army[i].escort ||
+        army[i].relief ||
+        army[i].march != null
+      )
         army.splice(i, 1);
     if (!army.length) return;
   } else if (army.some((u) => u.kind === "hero")) shopAI(s, f);
@@ -1152,7 +1158,9 @@ export function planAI(w, s, f) {
   if (scout && f.stock[0] > 55)
     deploy(s, f, scout, wardSite(scout, s) || scout);
   const duel = enemies.length === 1;
+  // No Modo Herói, as saídas do rei são planejadas em march.js.
   const rally =
+    !f.heroMode &&
     !duel &&
     s.fort.owner !== f.id &&
     army.length >= 3 &&
@@ -1166,6 +1174,7 @@ export function planAI(w, s, f) {
         !(f.heart > s.time) &&
         !inSight(lights, site(s, enemy, "salao"))));
   const march =
+    !f.heroMode &&
     !rally &&
     (s.time >= 480 ||
       (p === 2 && s.time >= 325) ||
@@ -1176,7 +1185,7 @@ export function planAI(w, s, f) {
     threat ||
     (march
       ? f.known?.[enemy.id] || w.towns[enemy.id]
-      : rally || p === 1
+      : !f.heroMode && (rally || p === 1)
         ? center
         : w.towns[f.id]);
   const ambushers = army.filter((u) => u.ambush);
@@ -1187,7 +1196,10 @@ export function planAI(w, s, f) {
     if (!threat && s.time < warTime && !(f.heart > s.time) && !rally) {
       const dragon = s.events[6];
       const call =
-        dragon.owner < 0 && announced(s, dragon) && s.time < dragon.spawn + 150;
+        !f.heroMode &&
+        dragon.owner < 0 &&
+        announced(s, dragon) &&
+        s.time < dragon.spawn + 150;
       const closest = nearbyExpedition(w, s, f);
       const objective = call ? dragon : closest;
       if (
@@ -1898,6 +1910,7 @@ function worldTick(w, s) {
       formation(w, s, f, list);
       if (f.auto && s.time % 1 === 0) {
         royalSupport(w, s, f, note);
+        royalMarch(w, s, f, note);
         list = owned(s, f);
       }
     }

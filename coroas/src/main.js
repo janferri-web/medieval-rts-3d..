@@ -14,6 +14,7 @@ import {
 } from "./settlement.js";
 import { notice } from "./notices.js";
 import { hallHP } from "./conquest.js";
+import { marchFlag, marchCenter, reserveInfo } from "./march.js";
 import { status as warStatus, warGuide, warning } from "./warUI.js";
 import "./war.css";
 import { heroDock, chronicle } from "./masteryUI.js";
@@ -123,6 +124,7 @@ async function start() {
     until = 0,
     seen = null;
   const pad = pilotControls();
+  let watching = false;
   let follow = true,
     draft = [],
     lastHero = null;
@@ -1850,6 +1852,46 @@ async function start() {
         mc.restore();
       }
     }
+    const flag = me().heroMode && marchFlag(s, me());
+    if (flag) {
+      // Bandeira do rei: destino, soldados e contagem. Só posições próprias.
+      const fx = 160 + flag.x / 2,
+        fz = 160 + flag.z / 2;
+      const column = marchCenter(s, me());
+      if (column) {
+        mc.strokeStyle = "rgba(255,223,140,.75)";
+        mc.setLineDash([5, 4]);
+        mc.lineWidth = 2;
+        mc.beginPath();
+        mc.moveTo(160 + column.x / 2, 160 + column.z / 2);
+        mc.lineTo(fx, fz);
+        mc.stroke();
+        mc.setLineDash([]);
+      }
+      mc.fillStyle = colors[me().id];
+      mc.strokeStyle = "#2a1d0e";
+      mc.lineWidth = 2;
+      mc.beginPath();
+      mc.moveTo(fx, fz);
+      mc.lineTo(fx, fz - 22);
+      mc.stroke();
+      mc.beginPath();
+      mc.moveTo(fx, fz - 22);
+      mc.lineTo(fx + 15, fz - 17);
+      mc.lineTo(fx, fz - 12);
+      mc.closePath();
+      mc.fill();
+      mc.stroke();
+      mc.font = "bold 15px system-ui,sans-serif";
+      mc.textAlign = "left";
+      const label =
+        flag.soldiers + (flag.phase === "preparo" ? " · " + flag.countdown + "s" : "");
+      mc.lineWidth = 4;
+      mc.strokeStyle = "#1c140a";
+      mc.strokeText(label, fx + 4, fz + 14);
+      mc.fillStyle = flag.phase === "retorno" ? "#ff9a7a" : "#fff3c8";
+      mc.fillText(label, fx + 4, fz + 14);
+    }
     if (location && performance.now() < until) {
       mc.strokeStyle = "#ff6746";
       mc.lineWidth = 4;
@@ -1910,6 +1952,23 @@ async function start() {
         z: ((e.clientY - r.y) / r.height) * 640 - 320,
       };
     if (me().heroMode) {
+      // Toque na bandeira (ou na coluna) da marcha: a câmera acompanha o grupo.
+      const flag = marchFlag(s, me()),
+        column = marchCenter(s, me());
+      if (
+        flag &&
+        column &&
+        (dist(p, flag) < 22 || dist(p, column) < 18) &&
+        !aiming()
+      ) {
+        watching = true;
+        follow = false;
+        show(
+          flag.road + " · " + flag.soldiers + " soldados · mova o analógico para voltar",
+          2.2,
+        );
+        return;
+      }
       const hero = champion(s, me());
       if (!hero || aiming()) return;
       const event = s.events.find(
@@ -2380,9 +2439,20 @@ async function start() {
     if (!modal && me().heroMode) {
       syncHero();
       const hero = champion(s, me());
-      if (input.dragging) follow = false;
-      if (pad.vector(v.rts.yaw)) follow = true;
-      if (hero && follow) {
+      if (input.dragging) follow = watching = false;
+      // O joystick cancela na hora o acompanhamento da marcha.
+      if (pad.vector(v.rts.yaw)) {
+        follow = true;
+        watching = false;
+      }
+      const column = watching && marchCenter(s, me());
+      if (watching && !column) watching = false;
+      if (column) {
+        v.rts.velocity.set(0, 0);
+        const d = 1 - Math.exp(-6 * dt);
+        v.focus.x += (column.x - v.focus.x) * d;
+        v.focus.z += (column.z - v.focus.z) * d;
+      } else if (hero && follow) {
         v.rts.velocity.set(0, 0);
         const goal = cameraLead(hero, dt);
         const d = 1 - Math.exp(-15 * dt);

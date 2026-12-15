@@ -1,3 +1,4 @@
+import { royalMarch } from "../src/march.js";
 import assert from "node:assert/strict";
 import { w } from "./map.js";
 import { create, champion, site, workers, tick, migrate } from "../src/game.js";
@@ -140,10 +141,15 @@ function fight(n = 3, army = 4) {
 {
   const { s, f } = begin(),
     army = troops(s, f, 6);
+  // As ondas de 45 s deram lugar às marchas planejadas (melhoria 1).
   s.time = 45;
   royalSupport(w, s, f, note);
-  assert.equal(f.waveCount, 1);
-  assert.equal(army.filter((u) => u.relief?.patrol).length, 2);
+  assert(!army.some((u) => u.relief));
+  s.time = 210;
+  f.auto = true;
+  royalMarch(w, s, f, note);
+  assert.equal(f.march?.phase, "preparo");
+  assert.equal(army.filter((u) => u.march === f.march.id).length, 3);
 }
 {
   const { s, f, h } = begin(2);

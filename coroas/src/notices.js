@@ -10,6 +10,22 @@ export function notice(msg, seal) {
   });
   // Bloco C: aviso do rei = brasão + ícone do assunto + frase curta.
   // O texto completo continua no histórico.
+  // Marcha do rei: "Norte • 8 soldados • 20 s", depois partida, cancelamento ou desvio.
+  if (msg.startsWith("Rei · Marcha · ")) {
+    const body = msg.slice(15);
+    const plain = body.includes(" soldados") || body.includes(" soldado ");
+    const turned = body.startsWith("Redirecionada");
+    return {
+      ...item(
+        turned ? "shield" : "flag",
+        plain ? body : "Marcha " + body.charAt(0).toLowerCase() + body.slice(1),
+        turned ? 3 : 2,
+      ),
+      royal: true,
+      march: true,
+      full: msg,
+    };
+  }
   if (msg.startsWith("Rei · ")) {
     const body = msg.slice(6);
     const soldiers = body.match(/Enviei (\d+|um) soldado/);

@@ -47,6 +47,7 @@ export function candidates(w, s, f) {
       !u.escort &&
       !u.relief &&
       !u.ambush &&
+      u.march == null &&
       u.expedition == null &&
       u.focus == null &&
       u.mark == null &&
