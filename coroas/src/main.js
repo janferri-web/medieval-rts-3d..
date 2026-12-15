@@ -39,7 +39,7 @@ import { royalUI, sigil, mapIntel } from "./royalUI";
 import { enact, edicts } from "./court";
 import { announced } from "./dragon";
 import { isScout, deploy, wardSite, wardCost } from "./sight";
-import { dispatch, evade, migrate, signalTarget, signal } from "./game";
+import { dispatch, evade, migrate, signalTarget, signal, varkorWarning } from "./game";
 import { InputController } from "./input/InputController";
 import { crests } from "./heraldry";
 import {
@@ -1066,7 +1066,7 @@ async function start() {
         [
           "crown",
           "Conselho e dragão",
-          "No Conselho Real, decrete uma lei por sessão a partir de 0:30. Heróis e cavaleiros leves instalam vigias. Dispute o losango vermelho no minimapa para conquistar o Coração de Varkor. Use Esquivar ou a tecla X para sair do sopro.",
+          "No Conselho Real, decrete uma lei por sessão a partir de 0:30. Heróis e cavaleiros leves instalam vigias. Dispute o losango vermelho no minimapa para conquistar o Coração de Varkor. Use Esquivar ou a tecla X para sair do sopro e das asas.",
         ],
       ]
         .map(
@@ -1085,7 +1085,7 @@ async function start() {
     if (id === "help" && me().heroMode) {
       h = "Modo Herói";
       body =
-        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. Segure o minimapa (ou clique com o botão direito) para enviar um batedor. Fique 6 s sozinho junto a uma torre de observação para tomá-la.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. Segure o minimapa (ou clique com o botão direito) para enviar um batedor. Fique 6 s sozinho junto a uma torre de observação para tomá-la. A mordida de Varkor marca o chão: role no fechamento.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
     }
     if (id === "goals") {
       const badges = {
@@ -2328,7 +2328,7 @@ async function start() {
         if (e) dispatch(w, s, l, e);
         else {
           command(w, l, b?.gate || target);
-          const fire = s.events[6].guard?.cast;
+          const fire = varkorWarning(s);
           if (fire)
             for (const u of l) if (dist(u, fire) <= fire.r) u.withdraw = true;
         }
@@ -2460,7 +2460,7 @@ async function start() {
     if (!e.repeat && ["1", "2", "3", "4"].includes(e.key))
       action("cast-" + (+e.key - 1));
     if (e.key === "c") action("circle");
-    if (!e.repeat && e.key.toLowerCase() === "x" && s.events[6].guard?.cast)
+    if (!e.repeat && e.key.toLowerCase() === "x" && varkorWarning(s))
       action("dodge");
   };
   // Antecipação discreta da câmera (bloco A). Ao correr, o enquadramento abre

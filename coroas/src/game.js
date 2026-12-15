@@ -11,7 +11,7 @@ import {
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
 import { rivalHero } from "./rivalHero.js";
-import { RETORNO } from "./config/melhorias.js";
+import { RETORNO, VARKOR } from "./config/melhorias.js";
 import { royalMarch } from "./march.js";
 import { gainXP } from "./heroes.js";
 import {
@@ -90,6 +90,8 @@ import {
   hitGuardian,
   announced,
   clearNest,
+  scales,
+  heartAdvice,
 } from "./dragon.js";
 import { dist, edge, cell } from "./world.js";
 import { initLookouts, lookoutStep, scoutStep } from "./recon.js";
@@ -364,7 +366,7 @@ export function expedition(w, seed = 1, difficulty = 1) {
     })
     .concat(nest(w, seed, opening[difficulty]));
 }
-function explore(s) {
+function explore(w, s) {
   for (const e of s.events) {
     if (e.index >= 3 && e.index < 6 && e.owner >= 0 && s.time >= e.returnAt) {
       e.owner = e.holder = -1;
@@ -419,8 +421,11 @@ function explore(s) {
       }
       continue;
     }
-    const party = near.filter((u) => dist(e, u) < 8);
+    const party = near.filter(
+      (u) => dist(e, u) < (e.index === 6 ? VARKOR.coracaoRaio : 8),
+    );
     const team = party[0]?.team;
+    if (e.index === 6) heartAdvice(w, s, e, party, note);
     if (team == null || party.some((u) => u.team !== team)) {
       e.claim = 0;
       continue;
@@ -430,7 +435,7 @@ function explore(s) {
       e.claim = 0;
     }
     e.claim += step;
-    if (e.claim < 6) continue;
+    if (e.claim < (e.index === 6 ? VARKOR.coracaoTempo : 6)) continue;
     e.owner = team;
     const i = e.index,
       f = s.teams[team];
@@ -441,8 +446,9 @@ function explore(s) {
     }
     if (i >= 3 && i < 6) e.returnAt = s.time + 120;
     if (i === 6) {
-      f.heart = s.time + 90;
-      e.returnAt = s.time + 420;
+      f.heart = s.time + VARKOR.bonus;
+      e.returnAt = s.time + VARKOR.retorno;
+      e.taken = s.time;
       for (const unit of owned(s, f))
         if (unit.kind !== "w") {
           unit.hp = Math.min(
@@ -453,7 +459,19 @@ function explore(s) {
         }
       award(s, team, "Coração de Varkor");
       if (e.guard.lastTeam !== team) award(s, team, "Coroa roubada");
-      note(s, -1, names[team] + " tomou o Coração de Varkor • 90 s", e);
+      // O dono recebe o efeito; os rivais recebem as saídas possíveis.
+      note(
+        s,
+        s.player === team ? team : -1,
+        s.player === team
+          ? "Coração de Varkor • +" +
+            Math.round(VARKOR.cercoCoracao * 100) +
+            "% cerco por " +
+            VARKOR.bonus +
+            " s"
+          : names[team] + " tomou o Coração • recue ou pressione o Salão",
+        e,
+      );
       continue;
     }
     f.stock[[1, 2, 3, 0, 2, 3][i]] += [55, 40, 45, 70, 50, 35][i];
@@ -1329,8 +1347,14 @@ export function signal(s, f, list) {
   return true;
 }
 
+// Área anunciada de Varkor: o sopro ou, no segundo despertar, as asas.
+export function varkorWarning(s) {
+  const g = s.events[6]?.guard;
+  if (!(g?.hp > 0)) return null;
+  return g.cast || (g.wing && { x: g.x, z: g.z, r: g.wing.r, at: g.wing.at, wing: true });
+}
 export function evade(w, s, list) {
-  const fire = s.events[6]?.guard?.cast;
+  const fire = varkorWarning(s);
   if (!fire) return 0;
   let n = 0;
   for (const u of list)
@@ -1762,9 +1786,8 @@ function worldTick(w, s) {
   }
   const dragon = s.events[6];
   if (dragon.owner >= 0 && s.time >= dragon.returnAt - 35) {
-    const next = nest(w, s.seed, opening[s.difficulty]);
+    const next = nest(w, s.seed, opening[s.difficulty], dragon);
     next.spawn = dragon.returnAt;
-    next.cycle = (dragon.cycle || 1) + 1;
     s.events[6] = next;
   }
   if (s.time === warTime - 60) note(s, -1, "Guerra Total em 1 minuto", center);
@@ -1834,6 +1857,7 @@ function worldTick(w, s) {
       }
     }
     target.hurt = s.time;
+    if (target.kind === "dragon") a = { ...a, d: a.d * scales(s, target) };
     if (a.target < 0) hitGuardian(s, target, a, note);
     const impact = a.hall || a.target < 0 ? a.d : incoming(s, target, a.d);
     recordHit(s, a, target, impact);
@@ -1887,7 +1911,7 @@ function worldTick(w, s) {
     }
   watch(s, note);
   lookoutStep(s, note);
-  explore(s);
+  explore(w, s);
   updateAmbush(s, note, (id) => {
     const lights = sources(s, id);
     return (u) => inSight(lights, u);
@@ -1951,8 +1975,8 @@ function worldTick(w, s) {
       planAI(w, s, f);
       list = owned(s, f);
     }
-    const fire = s.events[6]?.guard?.cast;
-    if (f.auto && !f.civilOnly && fire && fire.at - s.time === 1.5)
+    const fire = varkorWarning(s);
+    if (f.auto && !f.civilOnly && fire && fire.at - s.time === (fire.wing ? 1 : 1.5))
       evade(w, s, f.heroMode ? list.filter((u) => u.kind !== "hero") : list);
     if (f.heroMode) {
       formation(w, s, f, list, note);

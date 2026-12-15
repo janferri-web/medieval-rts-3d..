@@ -130,7 +130,17 @@ export const VARKOR = {
   aviso: 35,
   furia: 0.4,
   // Segundo despertar: as asas varrem uma faixa e as escamas endurecem.
-  segundo: { asaRaio: 9, asaDano: 26, asaRecarga: 11, aviso: 1.25, escamas: 0.85 },
+  segundo: {
+    asaRaio: 9,
+    asaDano: 26,
+    asaRecarga: 11,
+    aviso: 1.25, // s de anel de aviso antes da varredura
+    escamas: 0.85, // dano recebido fora da abertura
+    exposto: 1.25, // dano recebido logo após a varredura (contra-jogada)
+    exposto_s: 2.5,
+  },
+  mordida: 0.75, // s entre o aviso da mordida e o fechamento
+  retorno: 420, // s entre a captura do Coração e o próximo despertar
   ajudaRei: 24, // raio para o rei pedir ajuda na disputa
 };
 

@@ -13,7 +13,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 4 | Especializações no nível 7 | implementado · verificado | `test/especializacoes.js`, `test/especializacoesUI.py` (capturas em `verificacao/especializacoes`) |
 | 5 | Visão e reconhecimento | implementado · verificado | `test/visao.js`, `test/visaoUI.py` (capturas em `verificacao/visao`) |
 | 6 | Recompensa pela cabeça do herói | implementado · verificado | `test/recompensa.js`, `test/recompensaUI.py` (capturas em `verificacao/recompensa`) |
-| 7 | Varkor e a disputa pelo Coração | pendente | |
+| 7 | Varkor e a disputa pelo Coração | implementado · verificado | `test/varkor.js`, `test/crown.js`, `test/varkorUI.py` (capturas em `verificacao/varkor7`) |
 | 8 | Retorno voluntário à base | pendente | |
 | 9 | Renascimento por nível | pendente | |
 | 10 | Carreira permanente e conquistas | pendente | |
@@ -158,3 +158,43 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 - Medição: em 3 partidas de IA (900 s cada) houve 2 quedas de herói e
   nenhuma sequência chegou a 3; a recompensa aparece sobretudo nas lutas do
   jogador.
+
+## 7. Varkor e o Coração
+
+Mantidos: modelo 3D, 840 PV, aviso de 35 s, as três caldeiras, a bolsa de
+150 moedas do reino e o bônus de 90 s com +60% de cerco (valores em
+`VARKOR`, `src/config/melhorias.js`).
+
+- **Créditos**: 80% da bolsa pelo dano causado e 20% para o último golpe;
+  a soma é exata. A **queda** é creditada uma vez por despertar
+  (`e.slain`, `varkorKills` do reino), separada da **captura** do Coração.
+- **Coração**: anel de 8 m; 6 s sem rivais dentro. Dois reinos no anel
+  zeram a contagem; o rótulo mostra "DISPUTA · A × B" e as gemas alternam
+  as cores. O progresso aparece no anel, no rótulo e no minimapa.
+- **Bônus**: 90 s, +60% contra edifícios, **não soma** com a Fortaleza
+  (vale o maior). O dono recebe "Coração de Varkor · +60% cerco por 90 s".
+- **Rivais**: aviso curto do rei ao jogador quando outro reino começa a
+  tomar o Coração ("Coração em risco · entre no anel" se o herói está a
+  24 m; senão "conteste ou pressione o Salão"), no máximo a cada 15 s. Na
+  captura por outro reino: "X tomou o Coração · recue ou pressione o
+  Salão". A IA com tropas a até 24 m entra no anel para contestar. As
+  demais saídas (visão por torre/batedor, emboscada, recuo, pressão num
+  Salão distante) continuam livres.
+- **Sinais e esquiva**: o sopro marca o chão 2 s antes; a **mordida** agora
+  marca o chão sob a presa e fecha em 0,75 s (rolar no fechamento ou sair
+  de 7,5 m evita); a fúria (40%) ruge e muda o rótulo para "FÚRIA".
+- **Segundo despertar**: Varkor volta 7 min após a captura, sempre em
+  **outra caldeira** (anúncio "Varkor retorna · Caldeira X · asas"). As asas
+  varrem 9 m (26 de dano) depois de um anel dourado de 1,25 s ("ASAS!");
+  as escamas reduzem o dano recebido a 85%, mas depois da varredura ele
+  fica **exposto** 2,5 s (+25%, rótulo "EXPOSTO"). A esquiva da IA e o
+  botão "Esquivar" do rei tratam as asas como o sopro.
+- **Arena**: o centro continua alcançável em linha reta por todos os lados;
+  o rótulo do Coração não cobre mais o minimapa.
+- **Testes** (`test/varkor.js`): créditos 80/20, queda única, anel de 8 m,
+  contestação, bônus/expiração/Fortaleza, aviso do rei, IA contestando,
+  janela da mordida, segundo despertar (3 regiões, asas, escamas,
+  abertura), três disputas com save/reload sem pagamento duplicado, e 3
+  partidas completas de IA (até 3 despertares por partida, quedas ≤
+  despertares, capturas ≤ quedas). Capturas renderizadas em toque (844 ×
+  390) e desktop (1280 × 720), um reino por passada.

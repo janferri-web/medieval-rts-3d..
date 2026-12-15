@@ -2,7 +2,7 @@ import { pic } from "./art.js";
 import { activeLaw, agenda, councilEnd, edicts } from "./court.js";
 import { wardCost } from "./sight.js";
 import { announced, dragonHP, roosts } from "./dragon.js";
-import { names, colors } from "./game.js";
+import { names, colors, varkorWarning } from "./game.js";
 import { dist } from "./world.js";
 
 export const sigil =
@@ -12,7 +12,7 @@ export function royalUI(s, f, vision, btn, time, seal) {
     remaining = time(Math.ceil(councilEnd(s) - s.time));
   const e = s.events[6],
     g = e.guard,
-    fire = g?.cast;
+    fire = varkorWarning(s);
   const open = announced(s, e),
     sight = vision.visible(e);
   const danger =
@@ -54,7 +54,7 @@ export function royalUI(s, f, vision, btn, time, seal) {
             "ember",
           )
         : "") +
-      (danger ? btn("dodge", "Esquivar", "Sopro de fogo", "danger") : ""),
+      (danger ? btn("dodge", "Esquivar", fire.wing ? "Asas de Varkor" : "Sopro de fogo", "danger") : ""),
     council: btn(
       "open-laws",
       "Conselho Real",

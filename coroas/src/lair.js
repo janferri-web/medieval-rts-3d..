@@ -1,6 +1,7 @@
 import { rigVarkor, fireStream } from "./varkor.js";
 import * as T from "three";
-import { dragonHP, announced } from "./dragon.js";
+import { dragonHP, announced, awakened } from "./dragon.js";
+import { VARKOR } from "./config/melhorias.js";
 import { colors, names } from "./game.js";
 import { sigil } from "./royalUI.js";
 
@@ -109,9 +110,10 @@ async function loadDragon(gl, group) {
           ? "Death"
           : t - g.blast?.at < 0.95
             ? "Breath"
-            : t - g.bite < 0.86
+            : t - g.bite >= VARKOR.mordida - 0.5 &&
+                t - g.bite < VARKOR.mordida + 0.36
               ? "Bite"
-              : t - g.roar < 1.25
+              : t - g.roar < 1.25 || g.wing
                 ? "Roar"
                 : "Idle";
       const clip =
@@ -126,7 +128,7 @@ async function loadDragon(gl, group) {
             : pose === "Bite"
               ? g.bite
               : pose === "Roar"
-                ? g.roar
+                ? (g.wing?.at ?? g.roar)
                 : 0;
       if (clip && (current?.getClip() !== clip || event !== key)) {
         current?.fadeOut(0.13);
@@ -310,7 +312,8 @@ export async function lair(w, scene, project, ctx, vision, gl) {
     return ray.intersectObject(body, true).length > 0;
   }
   const header = document.querySelector("header"),
-    notice = document.getElementById("toasts");
+    notice = document.getElementById("toasts"),
+    minimap = document.getElementById("map");
   function draw(s, dt, t, intro) {
     base.visible = false;
     stream(null);
@@ -383,7 +386,7 @@ export async function lair(w, scene, project, ctx, vision, gl) {
           inside.add(u.team);
       if (inside.size > 1) rivals = [...inside];
     }
-    const lit = owner != null ? (e.claim / 6) * gems.length : 0,
+    const lit = owner != null ? (e.claim / VARKOR.coracaoTempo) * gems.length : 0,
       beat = Math.floor(t * 6) % 2;
     gems.forEach((m, j) => {
       if (alive || !g) m.color.copy(flame.color);
@@ -417,6 +420,10 @@ export async function lair(w, scene, project, ctx, vision, gl) {
       const ceiling = header.getBoundingClientRect().bottom + 22;
       q.z = Math.max(q.z, ceiling);
       q.x = T.MathUtils.clamp(q.x, 78, innerWidth - 78);
+      // Não cobre o minimapa: desloca o rótulo para a direita dele.
+      const mm = minimap?.getBoundingClientRect();
+      if (mm?.width && q.z - 16 < mm.bottom && q.x - 78 < mm.right)
+        q.x = Math.max(q.x, mm.right + 80);
       if (notice.textContent) {
         const area = notice.getBoundingClientRect();
         if (
@@ -432,12 +439,26 @@ export async function lair(w, scene, project, ctx, vision, gl) {
       const text = !g
         ? "VARKOR  ·  " + Math.ceil(e.spawn - s.time) + " s"
         : alive
-          ? (g.angry ? "FÚRIA" : "VARKOR") + "  ·  " + Math.ceil(g.hp) + " PV"
+          ? (g.exposed > s.time
+              ? "EXPOSTO"
+              : g.wing
+                ? "ASAS!"
+                : g.angry
+                  ? "FÚRIA"
+                  : awakened(e)
+                    ? "VARKOR II"
+                    : "VARKOR") +
+            "  ·  " +
+            Math.ceil(g.hp) +
+            " PV"
           : rivals
             ? "DISPUTA  ·  " + names[rivals[0]] + " × " + names[rivals[1]]
             : e.claim
-              ? names[e.holder] + " toma · " + Math.ceil(6 - e.claim) + " s"
-              : "CORAÇÃO  ·  6 s";
+              ? names[e.holder] +
+                " toma · " +
+                Math.ceil(VARKOR.coracaoTempo - e.claim) +
+                " s"
+              : "CORAÇÃO  ·  " + VARKOR.coracaoTempo + " s";
       ctx.save();
       const half = Math.max(69, ctx.measureText(text).width / 2 + 10);
       ctx.fillStyle = "#1f1011ef";

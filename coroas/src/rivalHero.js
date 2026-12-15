@@ -5,7 +5,7 @@
 // Aurel flanqueia, invade e foge com o Duplo; Nadir segura território,
 // protege o exército e antecipa grupos; Elara caça, mantém distância, troca
 // de arma e aproveita oportunidades.
-import { HEROI_IA } from "./config/melhorias.js";
+import { HEROI_IA, VARKOR } from "./config/melhorias.js";
 import { dist } from "./world.js";
 import { cast, command, owned, site } from "./game.js";
 import { skillPlan } from "./heroes.js";
@@ -116,6 +116,14 @@ function dodge(w, s, f, h) {
   const fire = s.events?.[6]?.guard?.cast;
   if (!danger && fire && fire.at - s.time < 1 && fire.at - s.time > 0.1 && dist(h, fire) <= fire.r + 0.5)
     danger = fire;
+  // Asas e mordida de Varkor: mesmo aviso que o jogador vê.
+  const g = s.events?.[6]?.guard;
+  if (!danger && g?.hp > 0) {
+    const wing = g.wing && g.wing.at - s.time,
+      bite = g.prey === h.id && g.bite + VARKOR.mordida - s.time;
+    if (wing > 0.1 && wing < 1 && dist(h, g) <= g.wing.r + 0.5) danger = g;
+    else if (bite > 0.1 && bite <= 0.5 && s.time - g.bite >= delay) danger = g;
+  }
   if (!danger) return false;
   const d = dist(h, danger) || 1;
   const dir = { x: (h.x - danger.x) / d || 1, z: (h.z - danger.z) / d };

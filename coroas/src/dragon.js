@@ -2,11 +2,18 @@ import { purse, life } from "./legacy.js";
 import { history, paired, moment } from "./mastery.js";
 import { heroHealth, incoming, gainXP } from "./heroes.js";
 import { dist } from "./world.js";
+import { VARKOR } from "./config/melhorias.js";
 export const dragonHP = 840;
 export const roosts = ["Sudeste", "Sudoeste", "Norte"];
-export function nest(w, seed, opening) {
+export function nest(w, seed, opening, prev) {
   // Evita associar a clareira ao plano da IA, que depende de seed % 3 nos ensaios.
-  const region = ((Math.imul(seed, 2654435761) >>> 0) % 65536) % 3;
+  let region = ((Math.imul(seed, 2654435761) >>> 0) % 65536) % 3;
+  // Os despertares seguintes mudam de caldeira (nunca a mesma da anterior).
+  const cycle = prev ? (prev.cycle || 1) + 1 : 1;
+  if (prev)
+    region =
+      (prev.region + 1 + ((Math.imul(seed + 97 * cycle, 2246822519) >>> 0) % 2)) %
+      3;
   const [x, z] = w.map.pontos_xz[["mJ", "mA", "mF"][region]];
   return {
     ...w.near({ x, z }),
@@ -17,7 +24,17 @@ export function nest(w, seed, opening) {
     claim: 0,
     holder: -1,
     guard: null,
+    cycle,
   };
+}
+// Segundo despertar em diante: asas e escamas endurecidas.
+export const awakened = (e) => (e?.cycle || 1) >= 2;
+// Multiplicador do dano recebido por Varkor: escamas endurecidas no segundo
+// despertar, abertas por alguns segundos depois da varredura das asas.
+export function scales(s, g) {
+  const e = s.events[-g.id - 1];
+  if (g.kind !== "dragon" || !awakened(e)) return 1;
+  return g.exposed > s.time ? VARKOR.segundo.exposto : VARKOR.segundo.escamas;
 }
 export const announced = (s, e) => e.index !== 6 || s.time >= e.spawn - 35;
 export function dragonStep(s, e, note) {
@@ -27,11 +44,12 @@ export function dragonStep(s, e, note) {
     note(
       s,
       -1,
-      "Varkor • Caldeira " +
+      (awakened(e) ? "Varkor retorna • Caldeira " : "Varkor • Caldeira ") +
         roosts[e.region] +
         " em " +
         Math.max(0, e.spawn - s.time) +
-        " s",
+        " s" +
+        (awakened(e) ? " • asas" : ""),
       e,
     );
   }
@@ -52,6 +70,17 @@ export function dragonStep(s, e, note) {
   }
   const g = e.guard;
   if (g.hp <= 0) return;
+  const W = VARKOR.segundo,
+    soft = g.weaken > s.time ? 0.5 : 1;
+  // Varredura das asas: anel de aviso, impacto em área e escamas abertas.
+  if (g.wing && s.time >= g.wing.at) {
+    for (const u of s.units)
+      if (u.kind !== "w" && u.hp > 0 && dist(u, g) <= g.wing.r)
+        burn(s, u, W.asaDano * soft);
+    g.gust = g.wing.at;
+    g.exposed = s.time + W.exposto_s;
+    delete g.wing;
+  }
   const targets = s.units
     .filter((u) => u.kind !== "w" && u.hp > 0 && dist(u, g) <= 23)
     .sort((a, b) => dist(g, a) - dist(g, b));
@@ -69,6 +98,8 @@ export function dragonStep(s, e, note) {
       g.angry = false;
       g.struck = false;
       g.breath = s.time + 4;
+      delete g.wing;
+      delete g.exposed;
     }
     return;
   }
@@ -80,7 +111,17 @@ export function dragonStep(s, e, note) {
   }
   const target = targets.find((u) => u.hp > 0);
   if (!target) return;
-  if (!g.cast && s.time >= g.breath) {
+  if (
+    awakened(e) &&
+    !g.wing &&
+    !g.cast &&
+    s.time >= (g.wingNext ??= s.time + 6) &&
+    targets.some((u) => dist(u, g) <= W.asaRaio)
+  ) {
+    g.wing = { at: s.time + W.aviso, r: W.asaRaio };
+    g.wingNext = s.time + W.asaRecarga;
+  }
+  if (!g.cast && !g.wing && s.time >= g.breath) {
     const p = targets.filter((u) => u.hp > 0).at(-1);
     g.cast = {
       at: s.time + 2,
@@ -93,16 +134,18 @@ export function dragonStep(s, e, note) {
   }
   const face = g.cast || target;
   g.angle = Math.atan2(face.x - g.x, face.z - g.z);
-  if (!g.cast && s.time >= g.next && dist(g, target) < 7) {
+  if (!g.cast && !g.wing && s.time >= g.next && dist(g, target) < 7) {
     g.bite = s.time;
     g.next = s.time + 2;
     g.prey = target.id;
   }
-  if (g.bite === s.time - 0.5) {
+  // A mordida avisa sob a presa e fecha depois de VARKOR.mordida s: rolar
+  // no fechamento ou sair do alcance evita o golpe.
+  if (s.time - g.bite === VARKOR.mordida) {
     const prey = targets.find(
       (u) => u.id === g.prey && u.hp > 0 && dist(u, g) < 7.5,
     );
-    if (prey) burn(s, prey, 17 * (g.weaken > s.time ? 0.5 : 1));
+    if (prey) burn(s, prey, 17 * soft);
   }
 }
 function burn(s, u, d) {
@@ -128,18 +171,26 @@ export function hitGuardian(s, g, a, note) {
   g.since = s.time;
   g.lastTeam = a.team;
   delete g.cast;
-  const pool = boss ? 150 : 35;
+  // 80% pelo dano causado e 20% para o último golpe (VARKOR.parteDano).
+  const pool = boss ? VARKOR.bolsa : 35,
+    part = Math.round(pool * VARKOR.parteDano);
   const sum = ledger.reduce((a, b) => a + b, 0);
-  const shares = ledger.map((n) => Math.floor((n * pool * 0.8) / sum));
+  const shares = ledger.map((n) => Math.floor((n * part) / sum));
   const order = [0, 1, 2].sort(
     (a, b) =>
-      (ledger[b] * pool * 0.8) / sum -
+      (ledger[b] * part) / sum -
       shares[b] -
-      ((ledger[a] * pool * 0.8) / sum - shares[a]),
+      ((ledger[a] * part) / sum - shares[a]),
   );
-  const rest = pool * 0.8 - shares.reduce((a, b) => a + b, 0);
+  const rest = part - shares.reduce((a, b) => a + b, 0);
   for (let i = 0; i < rest; i++) shares[order[i]]++;
-  shares[a.team] += pool * 0.2;
+  shares[a.team] += pool - part;
+  // Crédito da queda (separado da captura do Coração): uma vez por despertar.
+  if (boss && e.slain == null) {
+    e.slain = a.team;
+    const k = s.teams[a.team];
+    k.varkorKills = (k.varkorKills || 0) + 1;
+  }
   e.gold = shares;
   for (const f of s.teams) {
     f.stock[2] += shares[f.id];
@@ -195,5 +246,64 @@ export function clearNest(w, s) {
       u.z = p.z;
       u.wp = null;
     }
+  }
+}
+// Disputa do Coração (8 m, 6 s sem rivais). O rei avisa o jogador com uma
+// frase curta quando um rival começa a tomar o Coração; os exércitos da IA
+// que já estão perto (VARKOR.ajudaRei) entram no anel para contestar.
+export function heartAdvice(w, s, e, party, note) {
+  const teams = [...new Set(party.map((u) => u.team))];
+  e.contested = teams.length > 1;
+  const holder = teams.length === 1 ? teams[0] : -1;
+  const p = s.player,
+    me = s.teams[p];
+  if (me && !me.dead && holder >= 0 && holder !== p) {
+    if (e.warned !== holder || s.time - (e.warnAt ?? -99) >= 15) {
+      const hero = s.units.find(
+        (u) => u.team === p && u.kind === "hero" && u.hp > 0,
+      );
+      e.warned = holder;
+      e.warnAt = s.time;
+      note(
+        s,
+        p,
+        hero && dist(hero, e) <= VARKOR.ajudaRei
+          ? "Coração em risco • entre no anel"
+          : "Coração em risco • conteste ou pressione o Salão",
+        e,
+      );
+    }
+  }
+  if (holder < 0) return;
+  for (const f of s.teams) {
+    if (f.dead || f.id === holder || !f.auto || f.civilOnly || f.heroMode)
+      continue;
+    if ((e.aiCall?.[f.id] ?? -1) > s.time) continue;
+    const list = s.units.filter(
+      (u) =>
+        u.team === f.id &&
+        u.hp > 0 &&
+        u.kind !== "w" &&
+        u.kind !== "hero" &&
+        !u.batedor &&
+        !u.train &&
+        dist(u, e) <= VARKOR.ajudaRei &&
+        dist(u, e) >= VARKOR.coracaoRaio - 1.5,
+    );
+    if (!list.length) continue;
+    (e.aiCall ??= {})[f.id] = s.time + 4;
+    list.forEach((u, i) => {
+      const theta = Math.atan2(u.z - e.z, u.x - e.x) + ((i % 5) - 2) * 0.3;
+      const p = w.near({
+        x: e.x + 4.5 * Math.cos(theta),
+        z: e.z + 4.5 * Math.sin(theta),
+      });
+      if (!p) return;
+      u.dest = p;
+      u.wp = u.chase = u.focus = null;
+      // Entra no anel sem parar para trocar golpes no caminho.
+      u.withdraw = true;
+      u.expedition = 6;
+    });
   }
 }

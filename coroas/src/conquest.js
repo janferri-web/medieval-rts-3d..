@@ -2,6 +2,7 @@ import { purse } from "./legacy.js";
 export const hallHP = 1750;
 import { dist } from "./world.js";
 import { gainXP } from "./heroes.js";
+import { VARKOR } from "./config/melhorias.js";
 export const plaza = { x: 0, z: 0 };
 export const warTime = 1500,
   captureTime = 25;
@@ -26,7 +27,7 @@ export function reserve(w, s, f, opening) {
 }
 export function siegeFactor(s, f) {
   const bonus = Math.max(
-    f.heart > s.time ? 0.6 : 0,
+    f.heart > s.time ? VARKOR.cercoCoracao : 0,
     s.fort?.owner === f.id ? 0.25 : 0,
   );
   return 1 + bonus + escalation(s) * 0.35;

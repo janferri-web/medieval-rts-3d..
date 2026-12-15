@@ -1,4 +1,5 @@
 import { dist } from "./world.js";
+import { VARKOR } from "./config/melhorias.js";
 const pos = (p) => ({ x: p.x, z: p.z });
 const ponto = (a, b, k) => ({
   x: a.x + (b.x - a.x) * k,
@@ -1247,16 +1248,41 @@ export function criarCena(
         }
       }
     }
-    const mordida = t - g.bite;
-    if (mordida >= 0 && mordida < 0.8) {
+    // Asas (segundo despertar): anel que se fecha até a varredura; depois,
+    // poeira para fora e as escamas abertas brilham enquanto expostas.
+    if (g.wing) {
+      const k = curva(1 - (g.wing.at - t) / VARKOR.segundo.aviso);
+      cobrir(g, g.wing.r, 12, 91, 0xffd27a, 0.08 + 0.28 * k, 1.3, true, 0.75 + 0.25 * k);
+      // Borda nítida no raio real e uma segunda borda que se fecha até ela.
+      for (let i = 0; i < 44; i++) {
+        const a = (i / 44) * 6.283;
+        grao(lado(g, a, g.wing.r, 0.2), 0.26, 0xffe07a, 0.55 + 0.45 * k);
+        grao(lado(g, a + t * 0.8, g.wing.r * (1.6 - 0.6 * k), 0.3), 0.16, 0xfff6d0, 0.25 + 0.6 * k);
+      }
+    }
+    const rajada = t - g.gust;
+    if (rajada >= 0 && rajada < 0.9) {
+      for (let i = 0; i < 12; i++) {
+        const a = noise(i, 92) * 6.283;
+        nuvem(lado(g, a, 2 + 7 * rajada, 0.5), 1.6, 1.1, 0xc9a77a, 0.4 * (1 - rajada / 0.9), a, i);
+      }
+    }
+    if (g.exposed > t && g.hp > 0) {
+      aura(acima(g, 2.6), 3.2, 0xfff4c8, 0.3 + 0.12 * Math.sin(t * 10));
+      for (let i = 0; i < 10; i++)
+        grao(lado(g, noise(i, 93) * 6.283, 1.5 + 2.5 * noise(i, 94), 1 + ((t * 1.5 + noise(i, 95)) % 1) * 3), 0.14, 0xfff8e0, 0.8);
+    }
+    const mordida = t - g.bite,
+      fecha = VARKOR.mordida;
+    if (mordida >= 0 && mordida < fecha + 0.3) {
       const presa = s.units.find((u) => u.id === g.prey);
       if (presa) {
-        if (mordida < 0.5) {
-          const k = mordida / 0.5;
+        if (mordida < fecha) {
+          const k = mordida / fecha;
           mancha(acima(presa, 0.07), 0.9 + 0.7 * k, 0.9 + 0.7 * k, 0xff3a12, 0.3 + 0.5 * k, 0, 81, true);
           aura(acima(presa, 1.1), 0.4 + 0.5 * k, 0xff6a2a, 0.35 * k);
         } else {
-          const w = (mordida - 0.5) / 0.3;
+          const w = (mordida - fecha) / 0.3;
           aura(acima(presa, 1.2), 1.1 * (1 - w) + 0.3, 0xffa040, 0.7 * (1 - w));
           gotas(presa, 10, 1.4, w, 82 + Math.floor(g.bite), 0xffc060, 1.4, 0.09);
         }

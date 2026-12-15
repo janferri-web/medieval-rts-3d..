@@ -55,5 +55,5 @@ export function warGuide(s, btn, crests, time) {
  ${btn("visitFort", "Ver Fortaleza no mapa", "", "gold")}</div>
  <div class="warCard"><h4>${pic("battle")}Guerra Total</h4><strong>${wave}</strong>
  <p>Aos 25 min e a cada 2 min, todos ganham 60 alimentos, 50 de ouro e +35 pontos percentuais de dano contra edifícios, até +175%. Com menos de 5 militares e uma vaga livre, chega um espadachim.</p></div>
- <p>Varkor retorna 7 minutos após cada captura. O Coração substitui o bônus de cerco da Fortaleza enquanto estiver ativo. A Guerra Total se soma ao maior bônus.</p></div>`;
+ <p>Varkor retorna 7 minutos após cada captura, em outra caldeira e com asas: saia do anel dourado e golpeie enquanto estiver exposto. O Coração substitui o bônus de cerco da Fortaleza enquanto estiver ativo. A Guerra Total se soma ao maior bônus.</p></div>`;
 }
