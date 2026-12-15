@@ -6,6 +6,7 @@ import { wheat } from "./wheat.js";
 import { plotView, treeAt } from "./plotView.js";
 import { fortress } from "./fortView.js";
 import { lookoutTowers } from "./lookoutView.js";
+import { bounty } from "./bounty.js";
 import { drawRank, heroPose, drawMagic, drawHit } from "./heroFX.js";
 import { plantBrush } from "./meadow";
 import { drawBrush } from "./brushView";
@@ -1742,6 +1743,22 @@ export async function view(w, progress) {
           ctx.strokeText(label, top.x, top.z - 6);
           ctx.fillStyle = "#efe6d0";
           ctx.fillText(label, top.x, top.z - 6);
+        }
+        // Melhoria 6: preço discreto pela cabeça do herói rival.
+        const head = u.team !== s.player ? bounty(s.teams[u.team]) : 0;
+        if (head) {
+          const hx = top.x + 34,
+            hy = top.z + 1;
+          ctx.beginPath();
+          ctx.arc(hx - 9, hy - 3, 3.6, 0, 2 * Math.PI);
+          ctx.fillStyle = "#ffc737";
+          ctx.fill();
+          ctx.font = "bold 9px system-ui";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#0b1418d0";
+          ctx.strokeText(String(head), hx + 2, hy);
+          ctx.fillStyle = "#ffe08a";
+          ctx.fillText(String(head), hx + 2, hy);
         }
         ctx.restore();
         if (t - u.rewardAt < 1.2 || t - u.avoided < 0.65) {

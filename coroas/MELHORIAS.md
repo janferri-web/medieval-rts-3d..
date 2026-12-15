@@ -12,7 +12,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 3 | IA dos heróis adversários | implementado · verificado | `test/rivais.js`, `test/rivaisFX.py` (capturas em `verificacao/rivais`) |
 | 4 | Especializações no nível 7 | implementado · verificado | `test/especializacoes.js`, `test/especializacoesUI.py` (capturas em `verificacao/especializacoes`) |
 | 5 | Visão e reconhecimento | implementado · verificado | `test/visao.js`, `test/visaoUI.py` (capturas em `verificacao/visao`) |
-| 6 | Recompensa pela cabeça do herói | pendente | |
+| 6 | Recompensa pela cabeça do herói | implementado · verificado | `test/recompensa.js`, `test/recompensaUI.py` (capturas em `verificacao/recompensa`) |
 | 7 | Varkor e a disputa pelo Coração | pendente | |
 | 8 | Retorno voluntário à base | pendente | |
 | 9 | Renascimento por nível | pendente | |
@@ -138,3 +138,23 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
   usa o batedor.
 - Contra-jogo: matar o batedor; espalhar a emboscada fora dos 30 m dele;
   disputar a torre com qualquer soldado.
+
+## 6. Recompensa pela cabeça
+
+- Só abates de **heróis** contam para a sequência (trabalhadores, soldados,
+  Duplo e criaturas não). Abater o mesmo herói de novo em menos de 90 s não
+  conta (sem fazenda de mortes). A morte zera a sequência.
+- Faixas: 3 → 50, 5 → 100, 7 → 150 de ouro pessoal; paga só a mais alta.
+- Na queda, a cabeça é paga **uma vez** (marca no corpo): 60% ao reino do
+  último golpe (a escolta conta) e 40% pela parte do dano dos últimos 12 s;
+  a soma é exata. Morte fora de golpe (fogo de Varkor, torre): paga quem
+  mais causou dano; sem dano recente, ninguém recebe. Mortes simultâneas
+  pagam cada cabeça separadamente.
+- Interface discreta: o valor da própria cabeça aparece num selo no retrato;
+  o dos rivais, numa moeda pequena ao lado da barra. Aviso curto quando uma
+  cabeça passa a valer mais ("Cabeça a prêmio · 100") e ao receber
+  ("Recompensa · +60").
+- A IA não persegue cabeças (nenhuma regra de perseguição foi criada).
+- Medição: em 3 partidas de IA (900 s cada) houve 2 quedas de herói e
+  nenhuma sequência chegou a 3; a recompensa aparece sobretudo nas lutas do
+  jogador.

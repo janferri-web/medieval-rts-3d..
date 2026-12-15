@@ -1,3 +1,4 @@
+import { bounty } from "./bounty.js";
 import { technique, techniquePower, braced } from "./seals.js";
 import { nextUnlock, level as heroLevel, life, stages } from "./legacy.js";
 import { talentsUI } from "./royalShop.js";
@@ -371,7 +372,8 @@ export function portraitHUD(s, f, h) {
     xp = f.heroXP || 0,
     lvl = heroLevel(f),
     choose = stages.some((n, i) => lvl >= n && f.perks?.[i] == null);
-  return `<button class="face" data-act="findHero" aria-label="Seguir herói">${portrait(f)}<i>${lvl}</i></button>
+  const head = bounty(f);
+  return `<button class="face" data-act="findHero" aria-label="Seguir herói">${portrait(f)}<i>${lvl}</i>${head ? `<em class="bounty" title="Sua cabeça vale ${head} de ouro">${head}</em>` : ""}</button>
  <button class="vitals" data-act="skills"><b>${heroes[f.id]}<span>${Math.ceil(h?.hp || 0)} PV</span></b>
  <i><u style="width:${(100 * (h?.hp || 0)) / life(f)}%"></u></i><small>${xp} XP · ${choose ? "Talento +" : points > 0 ? "Evoluir +" + points : "Poderes"}</small></button>
  <button class="learn ${points > 0 || choose ? "available" : ""}" data-act="skills" aria-label="Evoluir habilidades">${pic("crown")}</button>

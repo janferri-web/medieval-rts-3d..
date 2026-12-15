@@ -93,6 +93,7 @@ import {
 } from "./dragon.js";
 import { dist, edge, cell } from "./world.js";
 import { initLookouts, lookoutStep, scoutStep } from "./recon.js";
+import { logHit, heroDown } from "./bounty.js";
 import {
   is as specIs,
   migrateSpec,
@@ -1836,6 +1837,7 @@ function worldTick(w, s) {
     if (a.target < 0) hitGuardian(s, target, a, note);
     const impact = a.hall || a.target < 0 ? a.d : incoming(s, target, a.d);
     recordHit(s, a, target, impact);
+    if (!a.hall && a.target >= 0) logHit(s, target, a, Math.min(target.hp, impact));
     target.hp -= impact;
     target.damageAt = s.time;
     target.lastDamage = impact;
@@ -1848,6 +1850,8 @@ function worldTick(w, s) {
       }
     }
     if (target.hp <= 0 && !a.hall && a.target >= 0) spreadPoison(s, target);
+    if (target.hp <= 0 && target.kind === "hero" && !a.hall && a.target >= 0)
+      heroDown(s, target, a, note);
 
     if (target.hp <= 0) {
       if (a.hall) {
@@ -2130,6 +2134,8 @@ function worldTick(w, s) {
   for (const u of s.units)
     if (u.kind === "hero" && u.hp <= 0) {
       const f = s.teams[u.team];
+      // Mortes fora de golpe (fogo de Varkor, torre, queda do Salão).
+      if (!u.bountyPaid) heroDown(s, u, null, note);
       f.revive = s.time + 45;
       if (f.heroMode) {
         // Libera as reservas; o último pedido fica guardado para o retorno.

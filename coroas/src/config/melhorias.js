@@ -114,6 +114,7 @@ export const RECOMPENSA = {
     [3, 50],
   ],
   janela: 12, // s de participação recente
+  ultimoGolpe: 0.6, // parte do último golpe; o resto pelo dano recente
   raioParticipacao: 28,
   repeticao: 90, // s: mortes repetidas do mesmo herói pelo mesmo matador não reiniciam a sequência
 };

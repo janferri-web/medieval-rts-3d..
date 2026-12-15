@@ -588,3 +588,28 @@ button.later {
   border: 1px solid #708b8666;
   color: #d9e4de;
 }
+
+/* Melhoria 6: preço pela cabeça no retrato (discreto). */
+.face {
+  position: relative;
+}
+.face em.bounty {
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 4px 2px 3px;
+  border-radius: 8px;
+  background: #3b2a0d;
+  color: #ffe08a;
+  border: 1px solid #ffc737;
+  pointer-events: none;
+}
+.face em.bounty::before {
+  content: "●";
+  color: #ffc737;
+  margin-right: 1px;
+}
