@@ -289,6 +289,35 @@ export function drawMagic(ctx, project, vision, s, t, preview) {
     ctx.restore();
   }
 }
+// Ritmo das técnicas (bloco B, referência de ação dos jogos de anime): o corpo
+// carrega a energia na pose de preparação (0 a 0,55 do clipe), sustenta a
+// carga com um leve tremor, dispara nos últimos ~28% da janela até o impacto
+// (0,72, mesmo instante da simulação), segura a pose de impacto por 0,06 s e
+// recupera desacelerando. Sempre crescente e encerrado em 0,26 s.
+const CHARGE = {
+  arShoot: [0.5, 0.7],
+  tideCut: [0.5, 0.72],
+  tideCall: [0.55, 0.7],
+  sandLift: [0.52, 0.66],
+  sandBind: [0.56, 0.74],
+  voltDrive: [0.58, 0.72],
+  falconCall: [0.55, 0.7],
+};
+export function techniquePhase(motion, k, after) {
+  if (after >= 0) {
+    if (after < 0.06) return 0.72;
+    const x = Math.min(1, (after - 0.06) / 0.2);
+    return 0.72 + 0.28 * (1 - (1 - x) * (1 - x));
+  }
+  const [coil, snap] = CHARGE[motion] || [0.5, 0.7];
+  const c = Math.max(0, Math.min(1, k));
+  if (c < snap) {
+    const x = c / snap;
+    return coil * (1 - (1 - x) * (1 - x) * (1 - x));
+  }
+  const x = (c - snap) / (1 - snap);
+  return coil + (0.72 - coil) * x * x * x;
+}
 export function heroPose(u, t) {
   if (u.kind !== "hero" || u.hp <= 0) return;
   const age = t - u.motionAt,
@@ -307,7 +336,7 @@ export function heroPose(u, t) {
       "falconCall",
     ].includes(u.motion)
   )
-    return [u.motion, 0.72 * k + (0.28 * Math.max(0, after)) / 0.26];
+    return [u.motion, techniquePhase(u.motion, k, after)];
   if (u.team === 2) return ["arShoot", k * 0.82 + Math.max(0, after) * 0.65];
   if (u.motion === "rush")
     return k < 0.64

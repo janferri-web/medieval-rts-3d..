@@ -1223,6 +1223,9 @@ export class BowRig {
   readonly flame: THREE.Mesh;
   /** 0 perto (arco, corda, flecha); 1 médio (sem corda); 2 longe (oculto) */
   lod = 0;
+  private wasDrawing = false;
+  private lastTension = 0;
+  private releasedAt = -10;
   /** tom da madeira (arcos de Arven: cada arco tem o seu) */
   setTone(hex: number) {
     const m = (this.limbs.material as THREE.MeshStandardMaterial).clone();
@@ -1321,9 +1324,17 @@ export class BowRig {
     this.obj.position.copy(gripL);
     this.obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
     const tension = drawing ? Math.min(1, (0.72 - pull) / 0.45 + 0.4) : 0;
+    // Bloco B: ao soltar, a corda passa do ponto de descanso e volta em
+    // oscilação curta e amortecida (~0,25 s), e as lâminas acompanham.
+    const now = (globalThis.performance?.now() ?? 0) / 1000;
+    if (this.wasDrawing && !drawing && this.lastTension > 0.35) this.releasedAt = now;
+    this.wasDrawing = drawing;
+    this.lastTension = tension;
+    const since = now - this.releasedAt;
+    const ring = !drawing && since < 0.3 ? Math.exp(-since * 14) * Math.cos(since * 62) : 0;
     // as lâminas dobram para trás com a tensão (pontas recuam e se aproximam)
-    this.limbs.scale.set(1, 1 - tension * 0.07, 1 + tension * 1.1);
-    const nockZ = drawing ? -pull : BOW_TIP_Z;
+    this.limbs.scale.set(1, 1 - tension * 0.07, 1 + tension * 1.1 + ring * 0.35);
+    const nockZ = drawing ? -pull : BOW_TIP_Z + ring * 0.09;
     this.setString(BOW_TIP_Y * (1 - tension * 0.07), BOW_TIP_Z * (1 + tension * 1.1), nockZ);
     this.arrow.visible = nocked && (this.lod === 0 || (fire && this.lod === 1));
     this.arrow.position.set(0, 0, nockZ);

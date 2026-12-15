@@ -236,22 +236,41 @@ export async function lair(w, scene, project, ctx, vision, gl) {
     }
     ctx.closePath();
   }
-  function burn(g, fire, t) {
+  function burn(g, fire, t, hero) {
     const left = fire.at - t,
       q = project(fire, 0.4);
     if (!q.visible || left < -0.85) return;
     ctx.save();
     ring(fire, fire.r);
-    ctx.strokeStyle = "#ffd49f";
-    ctx.lineWidth = 2.5;
-    ctx.fillStyle = left > 0 ? "#ef310858" : "#ff941a66";
-    ctx.fill();
-    ctx.stroke();
-    if (left > 0) {
-      ring(fire, Math.max(0.01, fire.r * (1 - left / 2)));
-      ctx.strokeStyle = "#ff6a32";
-      ctx.lineWidth = 3;
+    if (hero) {
+      // Modo Herói (bloco B): a área já aparece como brasa no chão (3D).
+      // Fica só a borda fina, que pulsa mais rápido perto do sopro.
+      if (left <= 0) {
+        ctx.restore();
+        return;
+      }
+      const beat = 0.5 + 0.5 * Math.sin(t * (6 + 14 * (1 - left / 2)));
+      ctx.strokeStyle = "#ffb070";
+      ctx.globalAlpha = 0.35 + 0.35 * beat;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([9, 6]);
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.strokeStyle = "#ffd49f";
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = left > 0 ? "#ef310858" : "#ff941a66";
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (left > 0) {
+      if (!hero) {
+        ring(fire, Math.max(0.01, fire.r * (1 - left / 2)));
+        ctx.strokeStyle = "#ff6a32";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
       ctx.fillStyle = "#fff3bd";
       ctx.shadowColor = "#370500";
       ctx.shadowBlur = 4;
@@ -379,8 +398,9 @@ export async function lair(w, scene, project, ctx, vision, gl) {
       );
       ctx.restore();
     }
-    if (alive && g.cast) burn(g, g.cast, t);
-    if (alive && g.blast && t - g.blast.at < 0.85) burn(g, g.blast, t);
+    const hero = !!s.teams[s.player]?.heroMode;
+    if (alive && g.cast) burn(g, g.cast, t, hero);
+    if (alive && g.blast && t - g.blast.at < 0.85) burn(g, g.blast, t, hero);
   }
   return { hit, draw };
 }

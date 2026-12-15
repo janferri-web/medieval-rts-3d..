@@ -1,7 +1,28 @@
 // O deslocamento e o contato vêm da simulação. O mixer só escolhe a pose.
+// Direção visual (bloco B): a preparação assenta o peso devagar, o golpe
+// acelera nos últimos 35% da janela, a pose de impacto segura um instante e a
+// recuperação desacelera até a guarda. O contato continua no mesmo instante.
+const easeOut = (x) => 1 - (1 - x) * (1 - x);
+const easeIn = (x) => x * x * x;
+export function strikeCurve(x, coil = 0.5, snap = 0.65) {
+  const k = Math.max(0, Math.min(1, x));
+  if (k < snap) return coil * easeOut(k / snap);
+  return coil + (1 - coil) * easeIn((k - snap) / (1 - snap));
+}
+export function settleCurve(x) {
+  const k = Math.max(0, Math.min(1, x));
+  return 1 - Math.pow(1 - k, 2.2);
+}
 export function attackPhase(age, windup, contact, recovery) {
-  if (age < windup) return (contact * Math.max(0, age)) / windup;
-  return Math.min(1, contact + ((1 - contact) * (age - windup)) / recovery);
+  if (age < windup)
+    return contact * strikeCurve(Math.max(0, age) / windup, 0.46, 0.62);
+  const after = age - windup,
+    hold = Math.min(0.05, recovery * 0.18);
+  if (after < hold) return contact;
+  return Math.min(
+    1,
+    contact + (1 - contact) * settleCurve((after - hold) / (recovery - hold)),
+  );
 }
 const unit = (x) => Math.max(0, Math.min(x, 1));
 export function gait(a, speed, dt, archer = false) {

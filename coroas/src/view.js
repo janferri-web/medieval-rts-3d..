@@ -923,6 +923,14 @@ export async function view(w, progress) {
   const rimHero = new T.Color(1.0, 0.74, 0.38).multiplyScalar(0.62),
     rimThreat = new T.Color(1.0, 0.2, 0.1).multiplyScalar(0.55),
     rimNone = new T.Color(0, 0, 0),
+    elementRim = {
+      salto: new T.Color(0.25, 0.85, 1.25),
+      duplo: new T.Color(0.25, 0.85, 1.25),
+      manto: new T.Color(1.15, 0.66, 0.24),
+      sepulcro: new T.Color(1.15, 0.66, 0.24),
+      veneno: new T.Color(0.55, 1.15, 0.2),
+      raio: new T.Color(0.55, 0.55, 1.45),
+    },
     haloTint = new T.Color();
   const ring = new T.Mesh(
     new T.RingGeometry(13.65, 14, 72).rotateX(-Math.PI / 2),
@@ -994,7 +1002,9 @@ export async function view(w, progress) {
     T,
     scene,
     (x, z) => w.h(x, z),
-    (p, e) => e.owner != null || e.key === "dissolver" || vision.visible(p),
+    // Bloco B: o efeito inimigo só aparece onde a visão alcança; o do
+    // próprio reino é sempre desenhado (a decisão fica em elementFX).
+    (p) => vision.visible(p),
     (id) => {
       const blade = actors.get(id)?.getSlot("main");
       if (!blade?.visible) return null;
@@ -1002,6 +1012,29 @@ export async function view(w, progress) {
       return {
         base: v(0, 0.18, 0).applyMatrix4(blade.matrixWorld),
         tip: v(0, 0.89, 0).applyMatrix4(blade.matrixWorld),
+      };
+    },
+    // Pontos do corpo para a reunião do elemento (mãos e ponta da flecha).
+    (id) => {
+      const a = actors.get(id);
+      if (!a?.root.visible) return null;
+      const bone = (n) => {
+        const b = a.inst.bones.get(n);
+        if (!b) return null;
+        b.updateWorldMatrix(true, false);
+        return v().setFromMatrixPosition(b.matrixWorld);
+      };
+      return {
+        maoE: bone("hand_L"),
+        maoD: bone("hand_R"),
+        peito: bone("chest"),
+        arco: a.bow?.obj.visible ? a.arrowTip(v()) : null,
+        escudo: (() => {
+          const sh = a.getSlot("shield");
+          if (!sh?.visible) return null;
+          sh.updateWorldMatrix(true, false);
+          return v(0, 0, 0.08).applyMatrix4(sh.matrixWorld);
+        })(),
       };
     },
   );
@@ -1346,10 +1379,26 @@ export async function view(w, progress) {
       if (a.horse) a.horse.root.visible = true;
       animate(a, u, dt, t, s);
       const isMine = !!mine && u.id === mine.id;
-      if (!u.water && a.inst.material.userData.rim)
-        a.inst.material.userData.rim.value.copy(
+      if (!u.water && a.inst.material.userData.rim) {
+        const rim = a.inst.material.userData.rim.value.copy(
           isMine ? rimHero : threats.has(u.id) ? rimThreat : rimNone,
         );
+        // Bloco B: durante a carga de uma técnica, o contorno do herói
+        // ganha a cor do elemento e cresce até o instante de soltar.
+        if (u.kind === "hero" && u.casting > t - 0.25) {
+          const m = s.magic?.find(
+            (m) => m.id === u.id && m.elemental && !m.done,
+          );
+          if (m) {
+            const k =
+              t < m.release
+                ? Math.max(0, (t - m.born) / Math.max(0.1, m.release - m.born))
+                : Math.max(0, 1 - (t - m.release) / 0.25);
+            rim.lerp(elementRim[m.key] || rimNone, Math.min(1, k * k * 1.2));
+          }
+        } else if (u.kind === "hero" && u.sandWard > t && u.sandHP > 0)
+          rim.lerp(elementRim.manto, 0.45);
+      }
       const sel = selection.has(u.id),
         hurt = u.hp < healthCap(s, u, stats[u.kind][0]),
         r = Math.max(5, (innerHeight / zoom) * 1.08);
@@ -1433,7 +1482,8 @@ export async function view(w, progress) {
       }
       if (u.damageAt != null && t - u.damageAt < 0.78) hits.push({ u, top });
       if (u.kind === "hero") occupied.push({ x: top.x, y: top.z - 5, w: 33 });
-      if (u.sand > t || u.stun > t || u.sprint > t) {
+      // No Modo Herói o atordoamento do sepulcro já aparece como areia 3D.
+      if (u.sand > t || (u.stun > t && !heroMode) || u.sprint > t) {
         const c = u.stun > t ? "#fff8ac" : u.sand > t ? "#ffb156" : "#92efff";
         ctx.save();
         ctx.strokeStyle = c;
