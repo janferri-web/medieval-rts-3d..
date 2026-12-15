@@ -226,6 +226,53 @@
 #squad b {
   color: #ace4da;
 }
+/* Espera do renascimento: contagem, barra, aliados e escolta. */
+#returning {
+  align-items: center;
+  gap: 10px;
+}
+#returning b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#returning .art {
+  width: 22px;
+  height: 22px;
+}
+#returning > i {
+  width: 90px;
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff22;
+  overflow: hidden;
+}
+#returning > i u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d9b77c, #ffe7a8);
+}
+#returning .watch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#returning button {
+  min-width: 34px;
+  min-height: 30px;
+  border-radius: 7px;
+  border: 1px solid #d9b77c88;
+  background: #0b222b;
+  color: #ffdda2;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#returning .again[aria-pressed="true"] {
+  border-color: #ffe7a8;
+  background: #24524a;
+}
 /* Retornar: o contorno enche como um relógio durante o canal. */
 #squad .recall {
   position: relative;

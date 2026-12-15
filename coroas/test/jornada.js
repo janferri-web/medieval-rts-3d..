@@ -15,6 +15,8 @@ import {
 } from "../src/game.js";
 import { incoming, cooldown } from "../src/heroes.js";
 import { dist } from "../src/world.js";
+import { respawnTime } from "../src/config/melhorias.js";
+import { level } from "../src/legacy.js";
 import {
   attackNearest,
   defend,
@@ -137,7 +139,9 @@ for (let i = 0; i < 3; i++) {
   h.hp = 0;
   run(s, 0.25);
   assert(!champion(s, f));
-  run(s, 44.75);
+  // Melhoria 9: o tempo de volta depende do nível (antes, 45 s fixos).
+  const wait = respawnTime(level(f));
+  run(s, wait - 0.25);
   assert(!champion(s, f));
   run(s, 0.25);
   const next = champion(s, f);

@@ -15,7 +15,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 6 | Recompensa pela cabeça do herói | implementado · verificado | `test/recompensa.js`, `test/recompensaUI.py` (capturas em `verificacao/recompensa`) |
 | 7 | Varkor e a disputa pelo Coração | implementado · verificado | `test/varkor.js`, `test/crown.js`, `test/varkorUI.py` (capturas em `verificacao/varkor7`) |
 | 8 | Retorno voluntário à base | implementado · verificado | `test/retorno.js`, `test/retornoUI.py` (capturas em `verificacao/retorno`) |
-| 9 | Renascimento por nível | pendente | |
+| 9 | Renascimento por nível | implementado · verificado | `test/renascimento.js`, `test/renascimentoUI.py` (capturas em `verificacao/renascimento`) |
 | 10 | Carreira permanente e conquistas | pendente | |
 
 ## 1. Marchas do rei
@@ -217,3 +217,22 @@ Mantidos: modelo 3D, 840 PV, aviso de 35 s, as três caldeiras, a bolsa de
 - A escolta **não** é teleportada: reorganiza-se e volta andando
   (velocidade de reagrupamento). Nenhuma unidade é criada.
 - Indisponível fora do Modo Herói, atordoado, já na praça ou sem Salão.
+
+## 9. Renascimento por nível
+
+- Tempo de volta pelo nível do herói no momento da queda (`RENASCIMENTO`):
+  1–3 → 15 s, 4–6 → 20 s, 7–9 → 25 s, 10–12 → 35 s, 13–15 → 45 s.
+  Substitui os 45 s fixos (morte em combate e entrada no Modo Herói sem
+  herói). A IA segue a mesma regra; no modo clássico, o mesmo tempo vale
+  para recrutar de novo no Quartel.
+- Na queda, as reservas de escolta são liberadas e o último pedido fica
+  guardado. Na espera, um painel discreto mostra "Renasce em N s" com
+  barra, ◀ ▶ para observar os aliados (a névoa continua a do reino) e o
+  botão **Escolta ×N**: um toque marca o pedido para ser repetido ao
+  renascer, conforme as tropas livres (nada é reservado antes). O retrato
+  mostra os segundos restantes.
+- Na volta: XP, itens, especialização e ouro pessoal mantidos; PV cheios;
+  câmera e controles restaurados no herói.
+- Cancelado se o reino cai durante a espera; com a partida encerrada o
+  herói não volta. Save/reload na espera mantém o tempo; saves antigos
+  mantêm os 45 s já gravados.

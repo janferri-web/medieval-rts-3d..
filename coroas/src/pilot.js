@@ -8,6 +8,7 @@ import {
   life,
   heroRules,
 } from "./legacy.js";
+import { respawnTime } from "./config/melhorias.js";
 // Os controles pertencem à partida local. O vetor do joystick nunca vai para o salvamento.
 import { dist, edge } from "./world.js";
 import {
@@ -92,7 +93,10 @@ export function setPilot(s, on) {
     }
     for (const u of owned(s, f)) delete u.relief;
   }
-  if (on && !h) f.revive ??= s.time + 45;
+  if (on && !h && !f.dead) {
+    f.reviveTotal ??= respawnTime(level(f));
+    f.revive ??= s.time + f.reviveTotal;
+  }
   // Na partida do Modo Herói, os três reinos seguem as mesmas regras de
   // herói; só o comando muda (jogador ou IA).
   for (const t of s.teams) {

@@ -172,6 +172,25 @@ export function pilotControls(onOrder = () => {}) {
     },
     true,
   );
+  // Melhoria 9 — espera do renascimento: contagem e barra, observar aliados
+  // (a câmera respeita a visão do reino) e repetir a última escolta ao voltar.
+  function waiting(s, f) {
+    const total = f.reviveTotal || 45,
+      left = Math.max(0, Math.ceil((f.revive || 0) - s.time)),
+      k = f.revive ? Math.min(1, Math.max(0, 1 - (f.revive - s.time) / total)) : 0;
+    const over = f.dead || s.winner != null || f.revive == null;
+    const key = [left, Math.round(k * 50), !!f.reEscort, f.lastSquad?.length, over].join();
+    if (status.dataset.key === key) return;
+    status.dataset.key = key;
+    status.innerHTML = over
+      ? `<b>${f.dead ? "Reino eliminado" : "Batalha encerrada"}</b>`
+      : `<b>${pic("helmet")}<span>Renasce em ${left} s</span></b><i><u style="width:${(k * 100).toFixed(1)}%"></u></i>
+ <span class="watch"><button data-act="watch-prev" aria-label="Aliado anterior">◀</button><small>Aliados</small><button data-act="watch-next" aria-label="Próximo aliado">▶</button></span>${
+   f.lastSquad?.length
+     ? `<button class="again" data-act="reEscort" aria-pressed="${!!f.reEscort}" title="Repetir o último pedido de escolta ao renascer">${pic("flag")}<span>${f.reEscort ? "Escolta ✓" : "Escolta ×" + f.lastSquad.length}</span></button>`
+     : ""
+ }`;
+  }
   function render(s, f, tool) {
     const active = !!f.heroMode;
     document.body.classList.toggle("piloting", active);
@@ -180,12 +199,11 @@ export function pilotControls(onOrder = () => {}) {
       group = guards(s, f),
       count = h ? group.filter((u) => dist(u, h) <= 12).length : 0;
     root.classList.toggle("down", !h);
-    status.textContent = !h
-      ? "Retorno à praça em " +
-        Math.max(0, Math.ceil((f.revive || 0) - s.time)) +
-        " s"
-      : "";
-    if (!h) return;
+    if (!h) {
+      waiting(s, f);
+      return;
+    }
+    status.dataset.key = "";
     const moving = s.units.filter(
       (u) =>
         u.team === f.id &&
@@ -388,7 +406,7 @@ export function portraitHUD(s, f, h) {
     choose = stages.some((n, i) => lvl >= n && f.perks?.[i] == null);
   const head = bounty(f);
   return `<button class="face" data-act="findHero" aria-label="Seguir herói">${portrait(f)}<i>${lvl}</i>${head ? `<em class="bounty" title="Sua cabeça vale ${head} de ouro">${head}</em>` : ""}</button>
- <button class="vitals" data-act="skills"><b>${heroes[f.id]}<span>${Math.ceil(h?.hp || 0)} PV</span></b>
+ <button class="vitals" data-act="skills"><b>${heroes[f.id]}<span>${h ? Math.ceil(h.hp) + " PV" : f.revive > s.time ? Math.ceil(f.revive - s.time) + " s" : "0 PV"}</span></b>
  <i><u style="width:${(100 * (h?.hp || 0)) / life(f)}%"></u></i><small>${xp} XP · ${choose ? "Talento +" : points > 0 ? "Evoluir +" + points : "Poderes"}</small></button>
  <button class="learn ${points > 0 || choose ? "available" : ""}" data-act="skills" aria-label="Evoluir habilidades">${pic("crown")}</button>
  <button data-act="shop" aria-label="Loja do herói" class="wallet">${pic("gold")}<small>${f.coins || 0}</small></button>`;

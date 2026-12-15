@@ -11,7 +11,7 @@ import {
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
 import { rivalHero } from "./rivalHero.js";
-import { RETORNO, VARKOR } from "./config/melhorias.js";
+import { RETORNO, VARKOR, respawnTime } from "./config/melhorias.js";
 import { royalMarch } from "./march.js";
 import { gainXP } from "./heroes.js";
 import {
@@ -24,6 +24,8 @@ import {
   homeThreat,
   candidates,
   guards,
+  requestEscort,
+  escortSize,
 } from "./pilot.js";
 import {
   available,
@@ -1924,6 +1926,9 @@ function worldTick(w, s) {
     const hall = site(s, f, "salao");
     if (hall.hp <= 0) {
       f.dead = true;
+      // Reino eliminado: nenhum renascimento pendente.
+      delete f.revive;
+      delete f.reEscort;
       hall.ready = false;
       for (const u of owned(s, f)) u.hp = 0;
       note(s, -1, names[f.id] + " perdeu o Salão");
@@ -1947,6 +1952,8 @@ function worldTick(w, s) {
       const point = musterPoint(s, f, "hero", null) || hall.gate;
       const hero = spawn(s, f, point);
       delete f.revive;
+      delete f.reviveTotal;
+      f.revived = s.time;
       Object.assign(hero, {
         kind: "hero",
         hp: life(f),
@@ -1955,6 +1962,11 @@ function worldTick(w, s) {
       });
       initHero(f, hero);
       moment(s, f, "Retornou à batalha");
+      // Um toque durante a espera repete o último pedido de escolta,
+      // conforme as tropas livres (sem reservar nada antes do retorno).
+      if (f.reEscort && f.heroMode && f.lastSquad?.length && f.id === s.player)
+        requestEscort(w, s, f.lastSquad.slice(0, escortSize));
+      delete f.reEscort;
     }
     let list = owned(s, f);
     const lights = sources(s, f.id);
@@ -2162,7 +2174,11 @@ function worldTick(w, s) {
       const f = s.teams[u.team];
       // Mortes fora de golpe (fogo de Varkor, torre, queda do Salão).
       if (!u.bountyPaid) heroDown(s, u, null, note);
-      f.revive = s.time + 45;
+      // Melhoria 9: o tempo cresce com o nível (a IA segue a mesma regra).
+      f.reviveTotal = respawnTime(level(f));
+      f.revive = s.time + f.reviveTotal;
+      f.fellAt = s.time;
+      delete f.recall;
       if (f.heroMode) {
         // Libera as reservas; o último pedido fica guardado para o retorno.
         if (f.squad?.length) f.lastSquad = f.squad.slice();

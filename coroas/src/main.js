@@ -137,7 +137,8 @@ async function start() {
   let watching = false;
   let follow = true,
     draft = [],
-    lastHero = null;
+    lastHero = null,
+    spectate = null; // aliado observado enquanto o herói espera o renascimento
   function syncHero() {
     if (!me().heroMode) return;
     const h = champion(s, me());
@@ -147,6 +148,7 @@ async function start() {
       tool = "";
       pad.reset();
       follow = true;
+      spectate = null;
       if (h) v.panTo(h);
     }
     if (h) {
@@ -1057,7 +1059,7 @@ async function start() {
         [
           "battle",
           "Tropas e herói",
-          "Em Exército, os reforços aparecem selecionados na praça. Use + para reunir mais e toque no mapa para marchar. Toque em um rival visível para concentrar o ataque. Tropas sem outra ameaça atacam trabalhadores inimigos próximos. Com tropas selecionadas, o minimapa envia uma ordem. Sem tropas selecionadas, ele move a câmera. O herói começa na praça. Após uma queda, aguarde 45 s e recrute-o de novo no Quartel. Toque no retrato ou pressione H para selecioná-lo. O nome abre o livro de habilidades. Com 50 XP, toque na coroa e escolha sua especialização até o fim da partida. Pressione I para abrir o Arsenal e combinar peças. Toque no relógio para acelerar.",
+          "Em Exército, os reforços aparecem selecionados na praça. Use + para reunir mais e toque no mapa para marchar. Toque em um rival visível para concentrar o ataque. Tropas sem outra ameaça atacam trabalhadores inimigos próximos. Com tropas selecionadas, o minimapa envia uma ordem. Sem tropas selecionadas, ele move a câmera. O herói começa na praça. Após uma queda, aguarde de 15 a 45 s (cresce com o nível) e recrute-o de novo no Quartel. Toque no retrato ou pressione H para selecioná-lo. O nome abre o livro de habilidades. Com 50 XP, toque na coroa e escolha sua especialização até o fim da partida. Pressione I para abrir o Arsenal e combinar peças. Toque no relógio para acelerar.",
         ],
         [
           "brush",
@@ -1086,7 +1088,7 @@ async function start() {
     if (id === "help" && me().heroMode) {
       h = "Modo Herói";
       body =
-        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. Segure o minimapa (ou clique com o botão direito) para enviar um batedor. Fique 6 s sozinho junto a uma torre de observação para tomá-la. A mordida de Varkor marca o chão: role no fechamento. Retornar (tecla T) leva o herói à praça após 6 s parado; dano, movimento, golpe, técnica ou esquiva interrompem, e a escolta volta andando.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. Segure o minimapa (ou clique com o botão direito) para enviar um batedor. Fique 6 s sozinho junto a uma torre de observação para tomá-la. A mordida de Varkor marca o chão: role no fechamento. Retornar (tecla T) leva o herói à praça após 6 s parado; dano, movimento, golpe, técnica ou esquiva interrompem, e a escolta volta andando.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói renasce na praça em 15 a 45 s, conforme o nível; na espera, ◀ ▶ mostram os aliados e Escolta repete o último pedido.</p>";
     }
     if (id === "goals") {
       const badges = {
@@ -1268,6 +1270,28 @@ async function start() {
       if (id === "findHero") {
         follow = true;
         if (hero) v.panTo(hero);
+        return;
+      }
+      // Espera do renascimento: percorre os aliados vivos (unidades do próprio
+      // reino; a névoa continua a do reino) e marca a escolta para o retorno.
+      if (id === "watch-next" || id === "watch-prev") {
+        const list = [
+          ...owned(s, f).filter((u) => u.hp > 0 && u.kind !== "w"),
+          ...s.sites.filter((b) => b.team === f.id && b.hp > 0 && b.type === "salao"),
+        ];
+        if (!list.length) return;
+        const i = list.indexOf(spectate),
+          next = list[(i + (id === "watch-next" ? 1 : list.length - 1) + (i < 0 && id === "watch-prev" ? 1 : 0)) % list.length];
+        spectate = next;
+        follow = false;
+        v.panTo(next);
+        show(next.type ? title[next.type] : title[next.kind] || "Aliado", 0.9);
+        return;
+      }
+      if (id === "reEscort") {
+        f.reEscort = !f.reEscort;
+        show(f.reEscort ? "Escolta pedida ao renascer" : "Escolta ao renascer cancelada", 1.1);
+        update();
         return;
       }
       if (id === "recall") {
@@ -2577,6 +2601,15 @@ async function start() {
         const d = 1 - Math.exp(-6 * dt);
         v.focus.x += (column.x - v.focus.x) * d;
         v.focus.z += (column.z - v.focus.z) * d;
+      } else if (!hero && spectate) {
+        // Observa o aliado escolhido; se ele cai, a câmera fica onde está.
+        if (!(spectate.hp > 0)) spectate = null;
+        else {
+          v.rts.velocity.set(0, 0);
+          const d = 1 - Math.exp(-6 * dt);
+          v.focus.x += (spectate.x - v.focus.x) * d;
+          v.focus.z += (spectate.z - v.focus.z) * d;
+        }
       } else if (hero && follow) {
         v.rts.velocity.set(0, 0);
         const goal = cameraLead(hero, dt);
