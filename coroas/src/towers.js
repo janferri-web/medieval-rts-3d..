@@ -302,8 +302,8 @@ export function towerStep(w, s, f, enemies, step, note) {
     if (edge(b, u) > TORRES.entrada || garrison(s, b).length >= TORRES.vagas)
       continue;
     const k = garrison(s, b).length,
-      ox = (k % 2 ? 1 : -1) * 0.9,
-      oz = (k > 1 ? 1 : -1) * 0.9;
+      ox = (k % 2 ? 1 : -1) * 1.15,
+      oz = (k > 1 ? 1 : -1) * 1.15;
     delete u.toTower;
     delete u.towerUntil;
     Object.assign(u, {

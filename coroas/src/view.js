@@ -13,7 +13,6 @@ import { debris } from "./debris";
 import { RTSCamera } from "./camera/RTSCamera";
 import { seeThrough, aimOcclusion, occlusionMode } from "./render/occlusion.js";
 import { BALANCE } from "./config/balance";
-const TOWER_DECK = 0.6; // altura da galeria da torre (fração da altura do modelo)
 import { Horse, loadHorseModels } from "./animals/HorseModel";
 import { wildlife } from "./wildlife";
 import { lance, Reins } from "./units/RiderGear";
@@ -364,21 +363,23 @@ export async function view(w, progress) {
         light = new T.DirectionalLight(0xffe8bf, 3);
       preview.background = new T.Color(0x233841);
       light.position.set(-3, 5, 5);
-      preview.add(
-        new T.HemisphereLight(0xfff7ed, 0xb7b7a9, 1.7),
-        light,
-        new T.Mesh(g, m),
-      );
+      let body = new T.Mesh(g, m),
+        frame = size;
+      if (b.type === "torre") {
+        body = defenseTower(b.team);
+        frame = new T.Box3().setFromObject(body).getSize(v());
+      }
+      preview.add(new T.HemisphereLight(0xfff7ed, 0xb7b7a9, 1.7), light, body);
       if (b.type === "lavoura") {
         const sheaves = crops();
         sheaves.scale.setScalar(Math.max(size.x, size.z) / 16.65);
         preview.add(sheaves);
       }
       const cam = new T.PerspectiveCamera(32, 1, 0.001, 5000);
-      const center = v(0, size.y * 0.45, 0);
+      const center = v(0, frame.y * 0.45, 0);
       cam.position
         .copy(center)
-        .addScaledVector(v(0.63, 0.62, 1).normalize(), size.length() * 1.48);
+        .addScaledVector(v(0.63, 0.62, 1).normalize(), frame.length() * 1.48);
       cam.lookAt(center);
       const c = document.createElement("canvas");
       c.width = c.height = 160;
@@ -403,51 +404,77 @@ export async function view(w, progress) {
     }
     return portraits.get(k);
   }
-  // Torre de defesa: galeria de madeira com parapeito, abaixo do beiral, onde
-  // ficam os soldados abrigados. Altura e raio saem do perfil do modelo.
-  const galleryCache = new Map();
-  function gallery(group, g, scale, height) {
-    if (!galleryCache.has(g)) {
-      const p = g.attributes.position;
-      g.computeBoundingBox();
-      const c = g.boundingBox.getCenter(v()),
-        y0 = g.boundingBox.min.y,
-        span = g.boundingBox.max.y - y0;
-      let wall = 0;
-      for (let i = 0; i < p.count; i++) {
-        const k = (p.getY(i) - y0) / span;
-        if (k > 0.25 && k < 0.6)
-          wall = Math.max(wall, Math.hypot(p.getX(i) - c.x, p.getZ(i) - c.z));
-      }
-      galleryCache.set(g, { wall, cx: c.x, cz: c.z });
-    }
-    const { wall, cx, cz } = galleryCache.get(g);
-    const r = wall * scale,
-      y = height * TOWER_DECK;
-    const wood = new T.MeshStandardMaterial({ color: 0x5a3f2a, roughness: 0.95 });
-    const deck = new T.Mesh(new T.CylinderGeometry(r + 1.15, r + 0.9, 0.28, 20), wood);
-    deck.position.set(cx * scale, y, cz * scale);
-    deck.castShadow = deck.receiveShadow = true;
-    const rail = new T.Mesh(
-      new T.CylinderGeometry(r + 1.2, r + 1.2, 0.75, 20, 1, true),
-      new T.MeshStandardMaterial({ color: 0x6b4c33, roughness: 0.95, side: T.DoubleSide }),
-    );
-    rail.position.set(cx * scale, y + 0.5, cz * scale);
-    rail.castShadow = true;
-    const beams = new T.Group();
+  // Torre de defesa (redesenho): fuste octogonal de pedra, sem telhado, com
+  // mísulas, plataforma de tábuas e ameias. Os abrigados ficam de pé no alto,
+  // à vista da câmera. Cores de acabamento por reino.
+  const TOWER = { top: 7.35, inner: 2.45 };
+  const towerTrim = [0xd6ae56, 0xb0743c, 0xc9ccd4];
+  const towerParts = new Map();
+  function towerKit(team) {
+    if (towerParts.has(team)) return towerParts.get(team);
+    const rock = stone.clone();
+    rock.wrapS = rock.wrapT = T.RepeatWrapping;
+    rock.repeat.set(3, 2.2);
+    rock.needsUpdate = true;
+    const kit = {
+      wall: new T.MeshStandardMaterial({ map: rock, color: 0xd9d2c2, roughness: 0.93 }),
+      dark: new T.MeshStandardMaterial({ map: rock, color: 0x9a9284, roughness: 0.95 }),
+      wood: new T.MeshStandardMaterial({ color: 0x6e4e33, roughness: 0.9 }),
+      plank: new T.MeshStandardMaterial({ color: 0x8a6544, roughness: 0.88 }),
+      hole: new T.MeshStandardMaterial({ color: 0x15110e, roughness: 1 }),
+      trim: new T.MeshStandardMaterial({ color: towerTrim[team] ?? 0xd6ae56, metalness: 0.5, roughness: 0.45 }),
+    };
+    towerParts.set(team, kit);
+    return kit;
+  }
+  function defenseTower(team) {
+    const k = towerKit(team),
+      g = new T.Group(),
+      top = TOWER.top;
+    const add = (geo, mat, x, y, z, ry = 0) => {
+      const o = new T.Mesh(geo, mat);
+      o.position.set(x, y, z);
+      o.rotation.y = ry;
+      o.castShadow = o.receiveShadow = true;
+      g.add(o);
+      return o;
+    };
+    const oct = Math.PI / 8;
+    add(new T.CylinderGeometry(2.62, 2.85, 0.7, 8), k.dark, 0, 0.35, 0, oct);
+    add(new T.CylinderGeometry(2.05, 2.45, top - 1.3, 8), k.wall, 0, 0.7 + (top - 1.3) / 2 - 0.05, 0, oct);
+    // Mísulas e cinta: a plataforma avança sobre o fuste.
+    add(new T.CylinderGeometry(2.8, 2.05, 0.75, 8), k.dark, 0, top - 0.62, 0, oct);
+    add(new T.CylinderGeometry(2.42, 2.42, 0.14, 8), k.trim, 0, 3.0, 0, oct);
+    // Piso de tábuas e parapeito baixo com ameias.
+    add(new T.CylinderGeometry(2.82, 2.82, 0.22, 8), k.dark, 0, top - 0.14, 0, oct);
+    add(new T.CylinderGeometry(2.42, 2.42, 0.06, 8), k.plank, 0, top + 0.0, 0, oct);
+    const R = 2.62,
+      side = 2 * R * Math.tan(Math.PI / 8);
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2,
-        beam = new T.Mesh(new T.BoxGeometry(0.2, 1.4, 0.2), wood);
-      beam.position.set(
-        cx * scale + Math.cos(a) * (r + 0.6),
-        y - 0.75,
-        cz * scale + Math.sin(a) * (r + 0.6),
-      );
-      beam.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
-      beams.add(beam);
+      const a = (i / 8) * Math.PI * 2;
+      // parede baixa de cada face
+      add(new T.BoxGeometry(side + 0.02, 0.5, 0.32), k.wall, Math.sin(a) * R, top + 0.25, Math.cos(a) * R, a);
+      // duas ameias por face, deixando a seteira no meio
+      for (const s of [-1, 1])
+        add(
+          new T.BoxGeometry(side * 0.3, 0.62, 0.36),
+          k.wall,
+          Math.sin(a) * R + Math.cos(a) * s * side * 0.3,
+          top + 0.81,
+          Math.cos(a) * R - Math.sin(a) * s * side * 0.3,
+          a,
+        );
+      // seteira no fuste
+      if (i % 2 === 0)
+        add(new T.BoxGeometry(0.16, 0.85, 0.1), k.hole, Math.sin(a) * 2.2, top * 0.55, Math.cos(a) * 2.2, a);
     }
-    group.add(deck, rail, beams);
-    group.userData.deck = { y, r: r + 0.45 };
+    // Porta de madeira com arco e ferragens.
+    add(new T.BoxGeometry(1.15, 1.75, 0.2), k.wood, 0, 1.05, 2.4);
+    add(new T.CylinderGeometry(0.58, 0.58, 0.2, 12, 1, false, 0, Math.PI), k.wood, 0, 1.92, 2.4).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    add(new T.BoxGeometry(1.3, 0.08, 0.24), k.trim, 0, 1.45, 2.42);
+    // Alçapão e escada de mão no piso (lê como acesso por dentro).
+    add(new T.BoxGeometry(0.75, 0.04, 0.75), k.wood, -1.2, top + 0.04, 1.0);
+    return g;
   }
   function building(b) {
     const group = new T.Group(),
@@ -494,10 +521,15 @@ export async function view(w, progress) {
       apron.position.y = 0.17;
       apron.receiveShadow = true;
       group.add(apron);
-      capital.fortify(group, b);
+      capital.fortify(group, b, b.type === "torre" ? TOWER.top : 0);
     }
     group.userData.h = b.type === "lavoura" ? 1.7 : size.y * mesh.scale.y;
-    if (b.type === "torre") gallery(group, g, mesh.scale.x, size.y * mesh.scale.y);
+    if (b.type === "torre") {
+      mesh.visible = false;
+      group.add(defenseTower(b.team));
+      group.userData.h = TOWER.top + 0.9;
+      group.userData.deck = { y: TOWER.top + 0.03, r: 1.3 };
+    }
     scene.add(group);
     group.userData.site = b;
     objects.set(b.id, group);
@@ -956,11 +988,10 @@ export async function view(w, progress) {
       const top = objects.get(u.tower),
         deck = top?.userData.deck,
         b = s.sites[u.tower];
-      // Na galeria, do lado para onde olha; cada um com seu lugar.
-      const slot = ((u.id % 4) - 1.5) * 0.5;
-      dest.x = b.x + Math.sin(u.angle + slot) * (deck?.r ?? 2.5);
-      dest.z = b.z + Math.cos(u.angle + slot) * (deck?.r ?? 2.5);
-      dest.y = (top?.position.y ?? w.h(b.x, b.z)) + (deck?.y ?? 6) + 0.14;
+      // De pé na plataforma, no lugar marcado pela simulação.
+      dest.x = u.x;
+      dest.z = u.z;
+      dest.y = (top?.position.y ?? w.h(b.x, b.z)) + (deck?.y ?? 7.4);
     }
     root.position.copy(dest);
     const angle = Math.atan2(

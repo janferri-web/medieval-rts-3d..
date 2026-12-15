@@ -165,9 +165,14 @@ export function imperial(scene, w, stone) {
     floor.receiveShadow = true;
     scene.add(floor);
   }
-  function fortify(group, b) {
+  function fortify(group, b, top = 0) {
     const i = b.team,
       hall = b.type === "salao";
+    // Torre de defesa: estandarte num canto da plataforma.
+    if (b.type === "torre" && top) {
+      post(group, i, 1.75, -1.75, 0.58, top);
+      return;
+    }
     if (!hall) {
       post(group, i, b.w * 0.37, b.d * 0.42, b.type === "casa" ? 0.78 : 1);
       return;
