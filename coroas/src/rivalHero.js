@@ -215,6 +215,16 @@ function objective(w, s, f, h, army) {
     b.goal = "pressão";
     return f.known?.[absent.id] || w.towns[absent.id];
   }
+  // Torre de observação próxima sem dono (ou do rival): ocupa por alguns segundos.
+  if (hash(s.seed, f.id * 7 + Math.floor(s.time / 90)) < 0.5) {
+    const tower = (s.lookouts || [])
+      .filter((t) => t.owner !== f.id && dist(h, t) < 120)
+      .sort((a, c) => dist(h, a) - dist(h, c))[0];
+    if (tower) {
+      b.goal = "torre";
+      return w.near({ x: tower.x + 4 * Math.sign(h.x - tower.x || 1), z: tower.z });
+    }
+  }
   // Caça contestada: criaturas anunciadas ainda sem dono, perto o bastante.
   if (f.id === 2 || hash(s.seed, f.id * 5 + Math.floor(s.time / 120)) < 0.35) {
     const hunt = (s.events || [])

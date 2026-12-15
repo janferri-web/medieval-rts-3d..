@@ -2,6 +2,8 @@ import { fieldPoint, fieldsFor } from "./groves.js";
 import { brushAt, concealment, expose, leaveBrush } from "./ambush.js";
 import { activeLaw } from "./court.js";
 import { dist } from "./world.js";
+import { lookoutLights, scoutLights } from "./recon.js";
+import { RECONHECIMENTO as R } from "./config/melhorias.js";
 export const isScout = (u) => u.kind === "lc" || u.kind === "hero";
 export function wardCost(s, f) {
   return activeLaw(s, f) === "eyes" ? 0 : 15;
@@ -84,8 +86,10 @@ export function sources(s, id) {
   for (const b of s.sites)
     if (b.team === id && (b.ready || b.started) && fixed[b.type])
       result.push({ x: b.x, z: b.z, r: (b.started ? 13 : fixed[b.type]) * k });
+  result.push(...lookoutLights(s, id, k));
   for (const u of s.units)
-    if (u.team === id && u.hp > 0)
+    if (u.team === id && u.hp > 0 && u.batedor) result.push(...scoutLights(u, k));
+    else if (u.team === id && u.hp > 0)
       result.push({
         x: u.x,
         z: u.z,
@@ -119,5 +123,5 @@ export function recordIntel(s, f, lights) {
     if (pos.until <= s.time || inSight(lights, pos)) delete old[id];
   for (const u of s.units)
     if (u.hp > 0 && u.kind !== "w" && u.team !== f.id && inSight(lights, u))
-      old[u.id] = { x: u.x, z: u.z, team: u.team, until: s.time + 12 };
+      old[u.id] = { x: u.x, z: u.z, team: u.team, until: s.time + R.memoria };
 }

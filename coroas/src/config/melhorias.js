@@ -95,8 +95,10 @@ export const RECONHECIMENTO = {
   batedorDuracao: 45,
   batedorRecarga: 60,
   batedorAtivos: 1,
-  batedorRaio: 30, // detecção ao redor do batedor
+  batedorRaio: 30, // revela o capim só neste raio
+  batedorVisao: 45, // visão comum do batedor
   batedorVida: 70,
+  batedorVelocidade: 7.8,
   segurar: 0.5, // toque longo no minimapa
   torreRaio: 40,
   torreCaptura: 6,

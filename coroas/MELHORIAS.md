@@ -11,7 +11,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 2 | Escolta tática e formações | implementado · verificado | `test/escolta.js`, `test/escoltaUI.py` (capturas em `verificacao/escolta`) |
 | 3 | IA dos heróis adversários | implementado · verificado | `test/rivais.js`, `test/rivaisFX.py` (capturas em `verificacao/rivais`) |
 | 4 | Especializações no nível 7 | implementado · verificado | `test/especializacoes.js`, `test/especializacoesUI.py` (capturas em `verificacao/especializacoes`) |
-| 5 | Visão e reconhecimento | pendente | |
+| 5 | Visão e reconhecimento | implementado · verificado | `test/visao.js`, `test/visaoUI.py` (capturas em `verificacao/visao`) |
 | 6 | Recompensa pela cabeça do herói | pendente | |
 | 7 | Varkor e a disputa pelo Coração | pendente | |
 | 8 | Retorno voluntário à base | pendente | |
@@ -112,3 +112,29 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 - Efeitos: raio secundário azul entre alvos, gota verde que salta, faíscas
   na lâmina por carga (brilho forte na carga cheia) e descarga em área;
   barreira de areia aparece também nos soldados.
+
+## 5. Visão e reconhecimento
+
+- **Névoa em três estados**: desconhecido (preto), explorado (escurecido,
+  guardado no save) e visível. A última posição de um rival visto fica no
+  minimapa por 12 s (`RECONHECIMENTO.memoria`) e some antes se o ponto
+  voltar à visão vazio.
+- **Batedor** (toque longo de 0,5 s no minimapa ou clique direito): menu
+  com custo (12 alimento, 8 ouro), duração (45 s) e recarga (60 s); um ativo
+  por reino. O cavaleiro sai do portão do Salão e **anda** até o ponto (sem
+  teleporte), observa até o fim do tempo e volta; ao chegar deixa o campo
+  sem baixa. Pode ser abatido; o custo não volta e a recarga continua. Não
+  entra em exército, marcha, escolta nem conta como morador. Revela
+  escondidos no capim **só no raio de 30 m** e só enquanto vive. O toque
+  curto continua movendo; arrastar o dedo cancela o toque longo; "Mover
+  aqui" no menu dá a ordem normal.
+- **Torres de observação** neutras em (−45, 36), (45, 36) e (−18, −57), em
+  chão livre longe das arenas de Varkor e dos acampamentos. Quem fica
+  sozinho a 7 m por 6 s toma a torre (anel no chão e no minimapa mostra o
+  progresso; dois reinos juntos congelam a disputa). A torre dá 40 m de
+  visão comum e **não revela o capim**. Aviso curto de captura e de perda.
+  Fora da visão, o minimapa e a bandeira mostram o último dono visto.
+- IA: os heróis rivais ocupam torres próximas em parte do tempo; a IA não
+  usa o batedor.
+- Contra-jogo: matar o batedor; espalhar a emboscada fora dos 30 m dele;
+  disputar a torre com qualquer soldado.

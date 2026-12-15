@@ -92,6 +92,7 @@ import {
   clearNest,
 } from "./dragon.js";
 import { dist, edge, cell } from "./world.js";
+import { initLookouts, lookoutStep, scoutStep } from "./recon.js";
 import {
   is as specIs,
   migrateSpec,
@@ -536,6 +537,7 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
     Object.assign(h, { kind: "hero", hp: stats.hero[0], rank: 0, xp: 0 });
     moment(s, f, "Entrou em campo");
   }
+  initLookouts(s);
   return s;
 }
 export const owned = (s, f) =>
@@ -881,7 +883,7 @@ export function dispatch(w, s, list, e) {
 export function predict(s, f) {
   const law = activeLaw(s, f);
 
-  const all = owned(s, f),
+  const all = owned(s, f).filter((u) => !u.batedor),
     civil = all.filter((u) => u.kind === "w").length,
     cap = capacity(s, f);
   const target = Math.max(
@@ -1030,7 +1032,7 @@ function work(w, s, f, u, hall) {
 }
 export function planAI(w, s, f) {
   const list = owned(s, f),
-    army = list.filter((u) => u.kind !== "w"),
+    army = list.filter((u) => u.kind !== "w" && !u.batedor),
     p = f.plan;
   let ws = workers(s, f);
   const own = s.sites.filter((b) => b.team === f.id);
@@ -1608,6 +1610,7 @@ export function migrate(w, s) {
       if (t !== player && t.sealed == null) t.sealed = true;
   for (const t of s.teams)
     if (heroRules(t) && !t.sealVersion) initHero(t, champion(s, t));
+  initLookouts(s);
   // Talentos antigos do nível 7 viram uma escolha livre entre três especializações.
   for (const t of s.teams) migrateSpec(t);
   if (!s.mobilization) {
@@ -1879,6 +1882,7 @@ function worldTick(w, s) {
         note(s, f.id, "Conselho Real • Escolha um decreto");
     }
   watch(s, note);
+  lookoutStep(s, note);
   explore(s);
   updateAmbush(s, note, (id) => {
     const lights = sources(s, id);
@@ -2027,6 +2031,7 @@ function worldTick(w, s) {
       if (u.hp <= 0) continue;
       if (!isPilot(f, u)) u.mode = "idle";
       if (u.kind === "w") work(w, s, f, u, hall);
+      else if (u.batedor) scoutStep(w, s, u, move);
       else {
         if (u.kind === "hero") {
           history(f).active += step;

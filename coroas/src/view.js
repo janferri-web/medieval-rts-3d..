@@ -5,6 +5,7 @@ import { gait, attackPhase, adaptiveScale, bodyMotion } from "./motion.js";
 import { wheat } from "./wheat.js";
 import { plotView, treeAt } from "./plotView.js";
 import { fortress } from "./fortView.js";
+import { lookoutTowers } from "./lookoutView.js";
 import { drawRank, heroPose, drawMagic, drawHit } from "./heroFX.js";
 import { plantBrush } from "./meadow";
 import { drawBrush } from "./brushView";
@@ -1088,6 +1089,7 @@ export async function view(w, progress) {
   ring.position.y = w.h(0, 0) + 0.15;
   scene.add(ring);
   const updateFort = fortress(scene, w, stone, ring);
+  const updateLookouts = lookoutTowers(scene, w, stone);
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
@@ -1315,6 +1317,7 @@ export async function view(w, progress) {
     zoom = rts.distance;
     capital.update(dt);
     updateFort(s, t);
+    updateLookouts(s, t, (p) => intro || vision.visible({ ...p, team: -9 }));
     wind(t, s);
     camera.updateMatrixWorld();
     sun.position.copy(focus).add(v(-64, 103, 52));

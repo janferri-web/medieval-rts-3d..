@@ -23,6 +23,9 @@ import { fieldsFor } from "./groves.js";
 import { brush, setAmbush, leaveBrush, brushAt } from "./ambush.js";
 import { setOrder } from "./escort.js";
 import { brushMap } from "./brushView";
+import { drawRecon, scoutMenu } from "./reconUI.js";
+import { requestScout } from "./recon.js";
+import { RECONHECIMENTO } from "./config/melhorias.js";
 import {
   installArt,
   illustrate,
@@ -1082,7 +1085,7 @@ async function start() {
     if (id === "help" && me().heroMode) {
       h = "Modo Herói";
       body =
-        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. Segure o minimapa (ou clique com o botão direito) para enviar um batedor. Fique 6 s sozinho junto a uma torre de observação para tomá-la.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói retorna em 45 s.</p>";
     }
     if (id === "goals") {
       const badges = {
@@ -1839,6 +1842,7 @@ async function start() {
       mc.fillRect(159 + u.x / 2, 159 + u.z / 2, 4, 4);
     }
     mapIntel(mc, s, me(), v.vision);
+    drawRecon(mc, s, me(), v.vision);
     mc.save();
     mc.translate(160, 160);
     mc.strokeStyle = s.fort.contested ? "#ff795c" : "#ffdfac";
@@ -1960,12 +1964,88 @@ async function start() {
       b,
     );
   }
+  // Melhoria 5: segurar o minimapa abre o menu contextual (batedor). O toque
+  // curto continua movendo; arrastar o dedo cancela o toque longo.
+  const miniPoint = (e) => {
+    const r = mini.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.x) / r.width) * 640 - 320,
+      z: ((e.clientY - r.y) / r.height) * 640 - 320,
+    };
+  };
+  const miniMenu = document.createElement("div");
+  miniMenu.id = "miniMenu";
+  miniMenu.hidden = true;
+  document.body.append(miniMenu);
+  let holdTimer = 0,
+    holdFrom = null,
+    held = false,
+    menuAt = null;
+  function openMiniMenu(p, x, y) {
+    if (s.winner != null || !me() || me().dead) return;
+    held = true;
+    menuAt = p;
+    miniMenu.innerHTML = scoutMenu(s, me());
+    miniMenu.hidden = false;
+    const box = miniMenu.getBoundingClientRect();
+    miniMenu.style.left = Math.max(6, Math.min(innerWidth - box.width - 6, x + 14)) + "px";
+    miniMenu.style.top = Math.max(6, Math.min(innerHeight - box.height - 6, y - box.height / 2)) + "px";
+    tone(480);
+  }
+  const closeMiniMenu = () => {
+    miniMenu.hidden = true;
+    menuAt = null;
+  };
+  mini.addEventListener("pointerdown", (e) => {
+    held = false;
+    clearTimeout(holdTimer);
+    holdFrom = { x: e.clientX, y: e.clientY };
+    const p = miniPoint(e);
+    holdTimer = setTimeout(
+      () => openMiniMenu(p, holdFrom.x, holdFrom.y),
+      RECONHECIMENTO.segurar * 1000,
+    );
+  });
+  mini.addEventListener("pointermove", (e) => {
+    if (holdFrom && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > 12)
+      clearTimeout(holdTimer);
+  });
+  for (const k of ["pointerup", "pointercancel", "pointerleave"])
+    mini.addEventListener(k, () => clearTimeout(holdTimer));
+  mini.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    clearTimeout(holdTimer);
+    openMiniMenu(miniPoint(e), e.clientX, e.clientY);
+    held = false; // o clique direito não gera clique comum depois
+  });
+  miniMenu.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mini]");
+    if (!b || !menuAt) return;
+    const p = menuAt;
+    closeMiniMenu();
+    if (b.dataset.mini === "scout") {
+      const r = requestScout(w, s, me(), p, site(s, me(), "salao"));
+      show(r.msg, 1.4);
+      if (r.ok) tone(620);
+      update();
+    } else {
+      held = false;
+      mini.onclick({ ...p, direct: true });
+    }
+  });
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!miniMenu.hidden && !miniMenu.contains(e.target) && e.target !== mini) closeMiniMenu();
+    },
+    true,
+  );
   mini.onclick = (e) => {
-    let r = mini.getBoundingClientRect(),
-      p = {
-        x: ((e.clientX - r.x) / r.width) * 640 - 320,
-        z: ((e.clientY - r.y) / r.height) * 640 - 320,
-      };
+    if (held) {
+      held = false;
+      return;
+    }
+    const p = e.direct ? { x: e.x, z: e.z } : miniPoint(e);
     if (me().heroMode) {
       // Toque na bandeira (ou na coluna) da marcha: a câmera acompanha o grupo.
       const flag = marchFlag(s, me()),

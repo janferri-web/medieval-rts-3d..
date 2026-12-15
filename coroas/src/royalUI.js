@@ -237,7 +237,7 @@ export function mapIntel(mc, s, f, vision) {
   mc.save();
   for (const p of Object.values(f.intel || {}))
     if (p.until > s.time && !vision.visible(p)) {
-      mc.globalAlpha = (p.until - s.time) / 12;
+      mc.globalAlpha = Math.min(1, (p.until - s.time) / 12);
       mc.strokeStyle = colors[p.team];
       mc.lineWidth = 2;
       mc.beginPath();
