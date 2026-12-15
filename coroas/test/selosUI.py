@@ -100,7 +100,9 @@ with sync_playwright() as pw:
  v.panTo(h);a.advance(1);v.refresh(s);v.draw(s,new Set([h.id]),null,.06,.08)""")
  message=p.locator('#toasts').inner_text()
  print(message,run("return [s.time,f.supportState,s.log.slice(0,2)]"))
- assert 'Rei · Enviei' in message
+ # Aviso do rei: frase curta + brasão no campo; frase completa no histórico.
+ assert 'Reforços a caminho' in message and p.locator('#toasts .kingCrest').count()==1, message
+ assert run("return s.log.some(e=>e.msg.startsWith('Rei · Enviei'))")
  shot('rei')
  p.locator('.c2').tap()
  assert p.locator('.c2').get_attribute('aria-pressed')=='true'

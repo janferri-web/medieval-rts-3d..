@@ -1,0 +1,576 @@
+/* Bloco C — superfícies do Modo Herói.
+   Petróleo escuro nas superfícies, texto marfim, bordas de metal envelhecido.
+   O dourado fica reservado a foco (mira, seleção) e recompensa.
+   Vale só com body.piloting: o modo clássico não muda. */
+body.piloting {
+  --hud-900: #0b1a20;
+  --hud-800: #11262d;
+  --hud-700: #193640;
+  --hud-600: #24474f;
+  --ivory: #efe6d0;
+  --ivory-dim: #b9b3a2;
+  --metal: #857a62;
+  --metal-dark: #3f3a2f;
+  --focus: #f3c86c;
+  --glass: linear-gradient(160deg, #15303af2, #0b1a20f2);
+  --rim: 1px solid #857a6280;
+  --el: #6fd6ff;
+}
+body.piloting #pilot[data-realm="1"] {
+  --el: #f1b25c;
+}
+body.piloting #pilot[data-realm="2"] {
+  --el: #a99bff;
+}
+
+/* Cartão do herói (topo esquerdo): marfim, metal, ouro só no ponto livre. */
+body.piloting #heroDock {
+  background: var(--glass);
+  border: var(--rim);
+  color: var(--ivory);
+}
+body.piloting #heroDock .vitals b,
+body.piloting #heroDock .vitals span,
+body.piloting #heroDock small {
+  color: var(--ivory);
+}
+body.piloting #heroDock .learn:not(.available),
+body.piloting #heroDock .wallet {
+  background: var(--hud-700);
+  border-color: var(--metal);
+}
+
+/* Centro superior mais leve: uma linha, sem caixa pesada. */
+body.piloting #goal button {
+  background: #0b1a20b3;
+  border: 1px solid #857a6255;
+  box-shadow: none;
+  padding: 3px 10px;
+  min-height: 0;
+  color: var(--ivory);
+  font-size: 12px;
+  font-weight: 600;
+}
+body.piloting #goal button small,
+body.piloting #goal button br {
+  display: none;
+}
+body.piloting #goal .art {
+  width: 18px;
+  height: 18px;
+}
+
+/* Joystick: base quase transparente em repouso, plena quando tocado. */
+body.piloting #stick {
+  border-color: #857a6266;
+  background: radial-gradient(circle, #0b1a2030 45%, #0b1a2052 46%);
+  box-shadow: inset 0 0 14px #0716214d;
+  transition:
+    opacity 0.18s,
+    border-color 0.18s;
+}
+body.piloting #stick:not(.held) {
+  opacity: 0.5;
+}
+body.piloting #stick:not(.held) span {
+  opacity: 0.45;
+}
+body.piloting #stick b {
+  border-color: var(--ivory-dim);
+}
+body.piloting #stick.held {
+  opacity: 1;
+  border-color: var(--ivory);
+}
+
+/* Botões de ação: metal envelhecido; rótulo marfim. */
+body.piloting #pilot .orb {
+  border-color: var(--metal);
+  background: radial-gradient(circle at 50% 18%, var(--hud-600), var(--hud-900) 76%);
+  box-shadow:
+    inset 0 0 0 2px #0b1a20,
+    0 2px 6px #000a;
+  transition:
+    transform 0.08s,
+    opacity 0.15s,
+    filter 0.15s;
+}
+body.piloting #pilot .orb span {
+  color: var(--ivory);
+  background: #0b1a20f0;
+  border: 1px solid #857a6255;
+}
+body.piloting #pilot .strike {
+  border: 3px solid #a3845a;
+  background: radial-gradient(circle at 50% 30%, #b8613c, #5a1d1f 74%);
+}
+body.piloting #pilot .strike.counter {
+  border-color: var(--focus);
+}
+body.piloting #pilot .protect {
+  border-color: #8aa7ad;
+}
+
+/* Técnicas: o anel interno leva a cor do elemento do reino. */
+body.piloting #pilot .cast {
+  border-color: var(--metal);
+  background: radial-gradient(circle at 50% 20%, var(--hud-600), var(--hud-900) 76%);
+}
+body.piloting #pilot .cast.ready {
+  box-shadow:
+    inset 0 0 0 2px #0b1a20,
+    inset 0 0 0 4px color-mix(in srgb, var(--el) 55%, transparent),
+    0 0 9px color-mix(in srgb, var(--el) 40%, transparent),
+    0 2px 6px #000a;
+}
+body.piloting #pilot .c3.ready {
+  border-color: #a3845a;
+}
+/* Pressionado: afunda e clareia. */
+body.piloting #pilot .orb:active:not(:disabled) {
+  transform: scale(0.93);
+  filter: brightness(1.18);
+}
+/* Mirando: o único anel dourado da tela, pulsando devagar. */
+body.piloting #pilot .orb.chosen,
+body.piloting #pilot .cast[aria-pressed="true"] {
+  border-color: var(--focus);
+  box-shadow:
+    0 0 0 2px #0b1a20,
+    0 0 0 4px var(--focus),
+    0 0 14px #f3c86c88;
+  animation: hudAim 1.1s ease-in-out infinite;
+}
+@keyframes hudAim {
+  50% {
+    box-shadow:
+      0 0 0 2px #0b1a20,
+      0 0 0 4px #f3c86c99,
+      0 0 6px #f3c86c44;
+  }
+}
+/* Recarga: varredura escura e segundos grandes no centro. */
+body.piloting #pilot .cast.cooling .art {
+  opacity: 0.45;
+}
+body.piloting #pilot .cast:disabled span {
+  background: none;
+  border: 0;
+  font-size: clamp(14px, 3.6vh, 18px);
+  text-shadow: 0 1px 3px #000;
+  color: var(--ivory);
+}
+/* Bloqueada por nível: escura, ícone apagado, cadeado e o nível exigido. */
+body.piloting #pilot .orb.locked {
+  filter: none;
+  opacity: 1;
+  background: radial-gradient(circle at 50% 20%, #1a2a2f, #081217 76%);
+  border-color: var(--metal-dark);
+  box-shadow: inset 0 0 0 2px #050c10;
+}
+body.piloting #pilot .orb.locked .art {
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.6;
+}
+body.piloting #pilot .orb.locked::after {
+  content: "";
+  position: absolute;
+  width: 34%;
+  height: 34%;
+  top: 30%;
+  left: 33%;
+  background: no-repeat center/contain
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11V8a5 5 0 0 1 10 0v3' fill='none' stroke='%23b9b3a2' stroke-width='2.4'/%3E%3Crect x='4.5' y='11' width='15' height='10' rx='2' fill='%23b9b3a2'/%3E%3Ccircle cx='12' cy='16' r='1.8' fill='%230b1a20'/%3E%3C/svg%3E");
+}
+body.piloting #pilot .orb.locked span {
+  color: var(--ivory-dim);
+}
+/* Indisponível agora (atordoado ou outra técnica em curso). */
+body.piloting #pilot .orb.blocked,
+body.piloting #pilot .orb:disabled:not(.cast) {
+  filter: saturate(0.3) brightness(0.8);
+  opacity: 0.7;
+}
+
+/* Escolta: controle compacto e ilustrado; alvos de toque de 44 px. */
+body.piloting #squad {
+  gap: 4px;
+  align-items: center;
+}
+body.piloting #squad button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 3px 10px 3px 6px;
+  background: var(--glass);
+  border: 1px solid var(--metal);
+  color: var(--ivory);
+  border-radius: 22px;
+}
+body.piloting #squad [data-act="escort"] .art {
+  width: 30px;
+  height: 30px;
+}
+body.piloting #squad [data-act="escort"] b {
+  min-width: 26px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #0b1a20;
+  border: 1px solid #857a6266;
+  color: var(--ivory);
+  font-size: 12px;
+}
+body.piloting #squad [aria-pressed="true"] {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px #0b1a20, 0 0 8px #f3c86c55;
+}
+body.piloting #squad [data-act="halt"] {
+  padding: 3px 12px;
+}
+body.piloting #squad #aid {
+  font-size: 11px;
+  color: var(--ivory-dim);
+}
+
+/* Aviso do rei: brasão, ícone e uma frase. */
+body.piloting #toasts.royal:not(:empty) {
+  background: linear-gradient(100deg, #1d3a44f5, #0b1a20f5 60%);
+  border: 1px solid var(--metal);
+  color: var(--ivory);
+  padding: 4px 12px 4px 5px;
+  gap: 8px;
+}
+body.piloting #toasts.royal.urgent:not(:empty) {
+  background: linear-gradient(100deg, #5a2a22f5, #2a1416f5 60%);
+  border-color: #d9875a;
+}
+#toasts .kingCrest {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  flex: none;
+  border-radius: 6px;
+  background: #0b1a20;
+  border: 1px solid var(--metal);
+}
+#toasts .kingCrest .insignia {
+  height: 28px;
+  margin: 0;
+}
+body.piloting #toasts.royal svg:first-of-type {
+  width: 24px;
+  height: 24px;
+}
+
+/* Janelas do herói: mesma família de cor. */
+body.piloting #modal .heroSheet {
+  border-color: var(--metal);
+  background: linear-gradient(150deg, #173038f8, #0b1a20fc);
+  color: var(--ivory);
+}
+body.piloting #modal .heroSheet p {
+  color: var(--ivory-dim);
+}
+
+/* Cena B — tela de técnicas. */
+#modal .arts-sheet .headHero .free {
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--metal, #857a62);
+  color: var(--ivory-dim, #b9b3a2);
+  font-size: 13px;
+}
+#modal .arts-sheet .headHero .free.has {
+  color: #1a1408;
+  background: var(--focus, #f3c86c);
+  border-color: #fff0c0;
+}
+#modal .arts-sheet .headHero button {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border-color: #857a6266;
+  color: var(--ivory-dim, #b9b3a2);
+}
+.arts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.art-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #11262dcc;
+  border: 1px solid #857a6266;
+}
+.art-card .cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.art-card .cardHead .art {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 20%, #24474f, #0b1a20 76%);
+  border: 1px solid #857a62;
+  padding: 3px;
+}
+.art-card .cardHead div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.art-card .cardHead b {
+  font: 600 15px Georgia, serif;
+  color: var(--ivory, #efe6d0);
+}
+.art-card .cardHead em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--ivory-dim, #b9b3a2);
+  align-self: start;
+  border: 1px solid #857a6255;
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+.art-card .pips {
+  display: flex;
+  gap: 3px;
+}
+.art-card .pips i {
+  width: 14px;
+  height: 5px;
+  border-radius: 2px;
+  background: #0b1a20;
+  border: 1px solid #857a6288;
+}
+.art-card .pips i.on {
+  background: #d8cfb6;
+  border-color: #efe6d0;
+}
+.art-card small {
+  color: var(--ivory-dim, #b9b3a2);
+  font-size: 11px;
+  line-height: 1.25;
+}
+#modal .art-card p {
+  margin: 0;
+  font-size: 12px;
+}
+#modal .art-card p.now {
+  color: var(--ivory, #efe6d0);
+  font-weight: 600;
+}
+#modal .art-card p.gain {
+  color: #9fe3c9;
+}
+.art-card button {
+  margin-top: 4px;
+  min-height: 44px;
+  color: var(--ivory, #efe6d0);
+  background: #193640;
+  border: 1px solid #857a62;
+}
+.art-card button:enabled {
+  color: #1a1408;
+  background: linear-gradient(#f6d58c, #d9a94e);
+  border-color: #fff0c0;
+}
+.art-card.locked {
+  opacity: 0.8;
+}
+.art-card.locked header .art {
+  filter: grayscale(1) brightness(0.6);
+}
+#modal .arts-sheet p.ahead {
+  margin: 8px 0 0;
+  color: var(--ivory-dim, #b9b3a2);
+  font-size: 11px;
+}
+.arts-sheet footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.arts-sheet footer button {
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid #857a6266;
+  color: var(--ivory-dim, #b9b3a2);
+}
+.arts-sheet footer .back {
+  min-width: 110px;
+}
+@media (max-height: 420px) {
+  .art-card {
+    padding: 6px 8px;
+  }
+  .art-card small {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  #modal .arts-sheet .xpTrack {
+    font-size: 11px;
+  }
+}
+/* O × de voltar fica sempre visível, mesmo com a janela rolada. */
+#modal .arts-sheet .headHero {
+  position: sticky;
+  top: -13px;
+  z-index: 2;
+  margin: -13px -17px 0;
+  padding: 8px 17px 6px;
+  background: #13292ff5;
+  border-bottom: 1px solid #857a6240;
+}
+@media (max-height: 390px) {
+  #modal .arts-sheet .headHero {
+    top: -8px;
+    margin: -8px -12px 0;
+    padding: 6px 12px;
+  }
+}
+
+/* Escolha de reino: identidade de cada coroa.
+   Aurora — azul profundo e ouro, sol, pedra clara.
+   Areia — terracota e marfim, motivos angulares, bronze patinado.
+   Falcão — vinho e prata, asas, madeira escura. */
+#modal .realms .realmCard.team0 {
+  background:
+    repeating-conic-gradient(from -90deg at 50% -8%, #f3c86c1c 0 4deg, transparent 4deg 14deg),
+    radial-gradient(ellipse at top, #2f4fa8, #0c1734 95%);
+  border-color: #c9a35a99;
+}
+#modal .realms .realmCard.team1 {
+  background:
+    linear-gradient(135deg, #f3e6c80f 25%, transparent 25%) 0 0 / 18px 18px,
+    linear-gradient(225deg, #f3e6c80f 25%, transparent 25%) 0 0 / 18px 18px,
+    radial-gradient(ellipse at top, #b35a2a, #2a140c 95%);
+  border-color: #6f8f74;
+}
+#modal .realms .realmCard.team1 b,
+#modal .realms .realmCard.team1 small {
+  color: #f3e6c8;
+}
+#modal .realms .realmCard.team2 {
+  background:
+    no-repeat center 30% / 92% auto
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 50'%3E%3Cpath d='M60 30C48 14 26 6 2 8c14 6 22 12 28 20-8-2-16-1-22 2 12 2 22 6 30 12 6-6 14-10 22-12zM60 30c12-16 34-24 58-22-14 6-22 12-28 20 8-2 16-1 22 2-12 2-22 6-30 12-6-6-14-10-22-12z' fill='%23c8d0da' opacity='.16'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at top, #8a1d3c, #1d0a12 95%);
+  border-color: #b8c0c8aa;
+}
+#modal .realms .realmCard[aria-pressed="true"] {
+  border-color: #f3c86c;
+}
+
+/* Loja: o ouro fica no preço (recompensa), não no botão inteiro. */
+body.piloting #modal .ware button:enabled {
+  background: #193640;
+  border: 1px solid var(--metal);
+  color: var(--ivory);
+}
+body.piloting #modal .ware button:enabled:active {
+  border-color: var(--focus);
+}
+body.piloting #modal .ware button:disabled {
+  color: var(--ivory-dim);
+  opacity: 0.75;
+}
+body.piloting #modal .ware.worn button {
+  color: #9fe3c9;
+}
+body.piloting #modal .ware button {
+  min-height: 40px;
+}
+
+/* Fim de partida no Modo Herói: brasão, retrato e resultado. */
+#modal .endBanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid #857a62;
+  background: linear-gradient(100deg, #1d3a44, #0b1a20 70%);
+}
+#modal .endBanner.win {
+  border-color: #f3c86c;
+  background: linear-gradient(100deg, #4a3a16, #0b1a20 70%);
+}
+#modal .endBanner.lose {
+  background: linear-gradient(100deg, #4a1d1d, #0b1a20 70%);
+}
+#modal .endBanner .insignia {
+  height: 40px;
+  margin: 0;
+}
+#modal .endBanner .effigy {
+  width: 46px;
+}
+#modal .endBanner b {
+  font: 600 20px Georgia, serif;
+  color: #efe6d0;
+}
+#modal .endBanner small {
+  display: block;
+  color: #b9b3a2;
+}
+
+/* Pausa e demais janelas no Modo Herói. */
+body.piloting #modal article {
+  background: linear-gradient(150deg, #173038f8, #0b1a20fc);
+  border-color: #857a62;
+  color: #efe6d0;
+}
+
+/* Alvos de toque de 44 px no Modo Herói, em todas as resoluções. */
+body.piloting header :is(#pause, #menu, #clock) {
+  min-height: 44px;
+  min-width: 44px;
+}
+body.piloting #heroDock :is(.face, .learn, .wallet) {
+  min-width: 44px;
+  min-height: 44px;
+}
+body.piloting #heroDock .vitals {
+  min-height: 44px;
+}
+body.piloting #pilot .swap {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* O objetivo fica visualmente leve; a área de toque é ampliada por fora. */
+body.piloting #goal button {
+  position: relative;
+}
+body.piloting #goal button::before {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
+}
+@media (max-width: 690px) {
+  body.piloting #goal {
+    top: calc(var(--pad) + 52px);
+  }
+  body.piloting #squad {
+    flex-direction: row;
+    left: 50%;
+  }
+  body.piloting #squad button {
+    min-height: 44px;
+    font-size: 11px;
+  }
+  body.piloting #squad [data-act="escort"] span,
+  body.piloting #squad [data-act="halt"] span {
+    display: none;
+  }
+}

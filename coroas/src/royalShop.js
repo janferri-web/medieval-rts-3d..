@@ -18,7 +18,7 @@ export function talentsUI(f) {
   const next = milestones[lvl];
   const t = next ? f.heroXP || 0 : milestones[14];
   return `<div class="xpTrack"><span>Nv. ${lvl} · ${next ? t + " / " + next + " XP" : "Lendário"} · ${life(f)} PV</span>
-  <span>${earned.join(" · ") || "Suprema no nível 5"}</span></div>
+  <span>${earned.join(" · ") || (lvl < 5 ? "Suprema no nível 5" : "")}</span></div>
   <div class="xpBar"><i style="width:${next ? (100 * (t - milestones[lvl - 1])) / (next - milestones[lvl - 1]) : 100}%"></i></div>
   ${
     i < 0

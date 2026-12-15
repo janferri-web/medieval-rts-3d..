@@ -1,7 +1,7 @@
 import { selfCast, technique, lower } from "./seals.js";
 import { shopSheet } from "./royalShop.js";
 import { portrait } from "./portraits.js";
-import { trade, selectTalent } from "./legacy.js";
+import { trade, selectTalent, level as heroLevel } from "./legacy.js";
 import { sidestep, switchWeapon } from "./pilot.js";
 import { skillPad, aimFromStick } from "./skillPad.js";
 import "./settlement.css";
@@ -53,6 +53,7 @@ import "./hero.css";
 import "./mastery.css";
 import "./pilot.css";
 import "./coroa.css";
+import "./heroHUD.css";
 import {
   attackNearest,
   defend,
@@ -211,8 +212,15 @@ async function start() {
         : /trabalhador|livres/i.test(msg)
           ? "people"
           : "aim";
-    host.innerHTML = (event?.icon || pic(symbol)) + "<span></span>";
+    host.innerHTML =
+      (event?.royal && s.teams[s.player]?.heroMode
+        ? '<i class="kingCrest">' + crests[s.player] + "</i>"
+        : "") +
+      (event?.icon || pic(symbol)) +
+      "<span></span>";
     host.lastChild.textContent = msg;
+    if (event?.full) host.title = event.full;
+    else host.removeAttribute("title");
     if (point) host.insertAdjacentHTML("beforeend", pic("aim", "jump"));
     until = performance.now() + seconds * 1000;
   };
@@ -1129,6 +1137,12 @@ async function start() {
         (s.awards.join(" • ") || "Nenhuma insígnia nesta partida.") +
         "</p>";
       body += chronicle(me(), time);
+      if (me().heroMode) {
+        const win = s.winner === s.player;
+        body =
+          `<div class="endBanner ${win ? "win" : s.winner === -1 ? "" : "lose"}">${crests[s.player]}${portrait(me())}<span><b>${win ? "Vitória" : s.winner === -1 ? "Empate" : "Derrota"}</b><small>${heroes[s.player]} · nível ${heroLevel(me())} · ${me().heroXP || 0} XP</small></span></div>` +
+          body;
+      }
       foot =
         btn(
           me().heroMode ? "startHero" : "start",

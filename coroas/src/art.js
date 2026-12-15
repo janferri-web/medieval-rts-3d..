@@ -17,6 +17,10 @@ const palette = {
   red: ["ffaf6b", "d44228", "811d1e"],
   leaf: ["dbf594", "7cb453", "28544b"],
   cream: ["fff5cc", "f4cc88", "ad7342"],
+  water: ["d4fcff", "3fb4e6", "114878"],
+  sand: ["ffe9b4", "d99c52", "7e4320"],
+  venom: ["efffa6", "8bd63c", "2c5913"],
+  violet: ["eeeaff", "8f82ff", "33298a"],
 };
 const stops = Object.entries(palette)
   .map(
@@ -286,21 +290,65 @@ art.waterTwin =
   round(31, 17, 7, "blue") +
   g("blue", "M5 36Q15 12 27 35Q34 20 43 30L39 39H9Z") +
   pen("M4 34Q12 29 21 35T44 31M10 40Q20 37 25 41T39 37", "#93faff", 2.5);
-art.veneno =
-  arrowArt +
-  g("leaf", "M12 6Q-2 24 12 24Q25 24 12 6Z") +
-  pen("M6 43L32 17", "#a3ff75", 3);
-art.manto =
-  g("coin", "M5 8L24 3L43 8L40 28Q36 39 24 45Q12 39 8 28Z") +
-  pen("M10 24Q24 12 38 19M11 30Q22 20 36 25M15 35Q23 29 32 30", "#814021", 3);
-art.sepulcro =
-  g("bronze", "M3 39L7 7L18 16L21 34L27 32L33 12L42 5L46 40Z") +
-  pen("M5 42H43M9 21L18 29M40 18L32 27", "#ffdd85", 3);
-art.duplo = art.waterTwin;
+// Bloco C: seis técnicas com desenho próprio, mesma luz (alto à esquerda),
+// contorno escuro de 1,5 e um único tom de destaque por elemento.
+const orbita = (rot, rx, ry, w = 3.2) =>
+  `<ellipse cx="24" cy="25" rx="${rx}" ry="${ry}" transform="rotate(${rot} 24 25)" fill="none" stroke="#3a2212" stroke-width="${w + 2}"/>` +
+  `<ellipse cx="24" cy="25" rx="${rx}" ry="${ry}" transform="rotate(${rot} 24 25)" fill="none" stroke="url(#paint-sand)" stroke-width="${w}"/>`;
+const gota = (x, y, r, c) =>
+  g(c, `M${x} ${y - r * 1.7}Q${x - r} ${y - r * 0.2} ${x} ${y + r}Q${x + r} ${y - r * 0.2} ${x} ${y - r * 1.7}Z`, "#16222c", 1.2);
+// Salto da Maré: crista que se enrola e gotas em arco para o destino.
 art.salto =
-  g("blue", "M2 30Q9 6 31 7Q46 9 43 25Q36 13 27 23Q25 33 46 34Q21 51 2 30Z") +
-  pen("M4 29Q15 13 25 14M13 32Q22 42 39 35", "#9dffff", 3);
-art.raio = art.thunder;
+  pen("M10 22Q22 3 43 9", "#bff8ff", 1.6) +
+  gota(30, 9, 2.6, "water") +
+  gota(37, 8, 2.1, "water") +
+  gota(42.5, 11.5, 1.6, "water") +
+  g("water", "M3 40Q4 22 19 18Q31 15 36 25Q30 21 25 25Q21 30 28 34Q35 37 43 31Q39 43 24 44Q9 45 3 40Z") +
+  pen("M7 37Q12 29 21 29M27 37Q33 38 39 35", "#e9ffff", 2);
+// Clone d'água: o corpo e o duplo translúcido que nasce da poça.
+art.duplo =
+  round(31, 13, 5.6, "water", "#16222c") +
+  g("water", "M20 41Q20 24 31 22Q42 24 43 41Z", "#16222c") +
+  pen("M24 33Q31 28 39 33", "#d4fcff", 1.6) +
+  round(18, 16, 5.8, "silver") +
+  g("silver", "M6 42Q7 26 18 25Q29 26 30 42Z") +
+  pen("M3 44Q11 40 19 44T35 44T46 42", "#93faff", 2.4);
+// Manto de Areia: três faixas em órbitas cruzadas e grãos soltos.
+art.manto =
+  g("cream", "M24 15Q28 15 28 20Q28 24 24 24Q20 24 20 20Q20 15 24 15ZM16 37Q17 27 24 26Q31 27 32 37Z") +
+  orbita(-20, 20, 6.5) +
+  orbita(24, 19, 5.5, 2.8) +
+  orbita(0, 15, 4, 2.4) +
+  round(8, 12, 1.6, "sand", "#3a2212", 1) +
+  round(41, 38, 1.8, "sand", "#3a2212", 1) +
+  round(40, 10, 1.3, "sand", "#3a2212", 1);
+// Sepulcro de Areia: duas massas se erguem nos lados e fecham sobre o alvo.
+art.sepulcro =
+  g("sand", "M3 43Q1 22 12 11Q18 6 22 9Q15 13 14 23Q13 34 21 42Z") +
+  g("sand", "M45 43Q47 22 36 11Q30 6 26 9Q33 13 34 23Q35 34 27 42Z") +
+  g("red", "M24 27L28 32L24 37L20 32Z") +
+  pen("M2 44H46", "#ffdd85", 2.4) +
+  pen("M7 33Q8 22 14 15M41 33Q40 22 34 15", "#fff0c4", 1.6) +
+  round(24, 17, 1.4, "sand", "#3a2212", 1) +
+  round(20, 21, 1.1, "sand", "#3a2212", 1) +
+  round(28, 21, 1.2, "sand", "#3a2212", 1);
+// Flecha Venenosa: ponta gotejando e névoa baixa onde cai.
+art.veneno =
+  round(13, 40, 6.5, "#8fd64fc8", "#2c5913", 1) +
+  round(23, 42, 5, "#b7ec6ab0", "#2c5913", 1) +
+  pen("M7 41L33 15", "#4a2a18", 4.4) +
+  pen("M7 41L33 15", "#c98a52", 2.2) +
+  g("cream", "M9 35L3 37L6 43L12 40Z") +
+  g("venom", "M42 6L37 21L32 16L27 11Z") +
+  gota(37, 30, 2.6, "venom") +
+  gota(31, 37, 1.8, "venom");
+// Descarga da Tempestade: espada erguida recebendo o raio do céu.
+art.raio =
+  group("translate(-9 -1)scale(1.3)", g("violet", "M33 1L25 10L29 11L22 19L36 8L31 7L37 1Z", "#1d1740", 1.2)) +
+  g("silver", "M21.5 37V17L24 10L26.5 17V37Z") +
+  g("bronze", "M14 36H34V40H14Z") +
+  g("timber", "M22 40H26V46H22Z") +
+  pen("M18 32L14 28L18 25L14 21M30 32L34 28L30 25L34 21", "#b9b0ff", 1.8);
 export function installArt() {
   const sprite = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   sprite.setAttribute("class", "atlas");

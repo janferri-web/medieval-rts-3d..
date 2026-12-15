@@ -192,7 +192,16 @@ export function pilotControls() {
       );
       b.classList.toggle("locked", locked);
       b.classList.toggle("chosen", tool === "aim" + i);
+      // Bloco C: seis estados legíveis — pronto, pressionado (:active),
+      // mirando (chosen), bloqueado por nível (locked, mostra o nível),
+      // indisponível agora (atordoado ou em outra técnica) e recarga.
+      const blocked =
+        !locked && delay <= 0 && (h.stun > s.time || h.casting > s.time) && tool !== "aim" + i;
+      b.classList.toggle("blocked", blocked);
+      b.classList.toggle("ready", !locked && delay <= 0 && !blocked);
+      b.classList.toggle("cooling", delay > 0);
     });
+    root.dataset.realm = f.id;
     showRealm = f.id;
   }
   return { reset, keys, vector, render };
@@ -251,33 +260,68 @@ export function portraitHUD(s, f, h) {
  <button class="learn ${points > 0 || choose ? "available" : ""}" data-act="skills" aria-label="Evoluir habilidades">${pic("crown")}</button>
  <button data-act="shop" aria-label="Loja do herói" class="wallet">${pic("gold")}<small>${f.coins || 0}</small></button>`;
 }
+// Bloco C, Cena B: cada técnica mostra o grau atual, o que o próximo grau
+// rende, o nível em que ele libera e o custo. Pontos livres no cabeçalho,
+// próximo desbloqueio do herói em uma linha. "Voltar" fica discreto, mas o
+// × do cabeçalho e o botão do rodapé estão sempre à vista.
 export function skillSheet(f) {
-  const points = skillPoints(f);
-  return `<article class="heroSheet"><div class="headHero">${portrait(f)}<h1>${heroes[f.id]}</h1><b>${points} pt · ${f.heroXP || 0} XP</b><button data-act="resume" aria-label="Fechar">×</button></div>
+  const points = skillPoints(f),
+    lvl = heroLevel(f);
+  const awakening = ["clone por 11 s", "mais 1,5 m de raio", "descarga reforçada"][f.id];
+  const unlocksAhead = [
+    lvl < 5 && [5, "Suprema"],
+    ...stages.map((n, j) => f.perks?.[j] == null && lvl < n && [n, ["Passiva", "Especialização", "Talento"][j]]),
+    lvl < 10 && [10, "Suprema II · " + awakening],
+  ]
+    .filter(Boolean)
+    .sort((a, b) => a[0] - b[0]);
+  const ahead = unlocksAhead[0];
+  const cards = [2, 3]
+    .map((i) => {
+      const [name, description, , key] = technique(f, i);
+      const rank = f.runes?.[i] || 0,
+        locked = i === 3 && lvl < 5;
+      const scale = key === "manto" ? 1 : 1 + 0.025 * (lvl - 1);
+      const damage = Math.round(techniquePower(f, i) * scale);
+      const unit = key === "manto" ? " de proteção" : key === "duplo" ? " por golpe" : " de dano";
+      const desc0 = lvl >= 10 && key === "sepulcro" ? description.replace("Raio 6 m", "Raio 7,5 m") : description;
+      const desc = lvl >= 10 && f.id === 0 ? desc0.replace("9 s", "11 s") : desc0;
+      const required = nextUnlock(f, i),
+        maxed = rank >= 4,
+        ready = lvl >= required;
+      const next = { ...f, runes: Object.assign([], f.runes || [], { [i]: rank + 1 }) };
+      const gain = maxed
+        ? "Grau máximo"
+        : "Próximo grau: +" +
+          (Math.round(techniquePower(next, i) * scale) - damage) +
+          unit +
+          " · −" +
+          String(Math.round((cooldown(f, i) - cooldown(next, i)) * 100) / 100).replace(".", ",") +
+          " s de recarga";
+      const action = locked
+        ? "Libera no nível 5"
+        : maxed
+          ? "Completa"
+          : !ready
+            ? "Nível " + required
+            : points > 0
+              ? "Evoluir · 1 ponto"
+              : "Sem pontos";
+      const pips = [0, 1, 2, 3, 4]
+        .map((n) => `<i class="${!locked && n <= rank ? "on" : ""}"></i>`)
+        .join("");
+      return `<section class="art-card ${locked ? "locked" : ""}">
+   <div class="cardHead">${pic(key)}<div><b>${name}</b><span class="pips" aria-label="Grau ${locked ? 0 : rank + 1} de 5">${pips}</span></div><em>${i === 2 ? "Técnica" : "Suprema"} · equipada</em></div>
+   <small>${desc}</small>
+   <p class="now">${locked ? "—" : damage + unit + " · " + String(cooldown(f, i)).replace(".", ",") + " s"}</p>
+   <p class="gain">${locked ? "Grau 1 ao chegar ao nível 5" : gain}</p>
+   <button data-act="learn-${i}" ${points > 0 && ready && !locked && !maxed ? "" : "disabled"}>${action}</button>
+  </section>`;
+    })
+    .join("");
+  return `<article class="heroSheet arts-sheet"><div class="headHero">${portrait(f)}<h1>${heroes[f.id]}</h1><b class="free ${points ? "has" : ""}">${points} ${points === 1 ? "ponto livre" : "pontos livres"}</b><button data-act="resume" aria-label="Voltar ao jogo">×</button></div>
  ${talentsUI(f)}
- <p>Por ponto · +12% de dano base e −6% de recarga.</p>
- <p class="awakening">${heroLevel(f) >= 10 ? "Suprema II" : "Nível 10"} · +30% de dano · ${["clone por 11 s", "mais 1,5 m de raio", "descarga reforçada"][f.id]}.</p>
- <div class="talents arts">${[2, 3]
-   .map((i) => {
-     const [name, description, , key] = technique(f, i);
-     const rank = f.runes?.[i] || 0,
-       locked = i === 3 && heroLevel(f) < 5;
-     const damage = Math.round(
-       techniquePower(f, i) *
-         (key === "manto" ? 1 : 1 + 0.025 * (heroLevel(f) - 1)),
-     );
-     const unit =
-       key === "manto" ? " proteção" : key === "duplo" ? " por golpe" : " dano";
-     const desc =
-       heroLevel(f) >= 10 && key === "sepulcro"
-         ? description.replace("Raio 6 m", "Raio 7,5 m")
-         : description;
-     const required = nextUnlock(f, i),
-       ready = heroLevel(f) >= required;
-     return `<button data-act="learn-${i}" ${points > 0 && ready ? "" : "disabled"}>${pic(key)}<div><b>${name}${locked ? "" : " · " + (rank + 1) + "/5"}</b><small>${heroLevel(f) >= 10 && f.id === 0 ? desc.replace("9 s", "11 s") : desc}</small>
-   <small>${locked ? "Libera no nível 5" : damage + unit + " · " + cooldown(f, i) + " s" + (!ready && rank < 4 ? " · Próx. nv. " + required : "")}</small></div><strong>${rank === 4 ? "✓" : !ready ? "" : "+"}</strong></button>`;
-   })
-   .join(
-     "",
-   )}</div><footer><button data-act="shop">Loja</button><button data-act="resume" class="gold">Voltar ao jogo</button></footer></article>`;
+ <div class="arts-grid arts">${cards}</div>
+ <p class="ahead">${ahead ? "Próximo desbloqueio · nível " + ahead[0] + " · " + ahead[1] : "Tudo desbloqueado"} · cada grau: +12% de dano base e −6% de recarga</p>
+ <footer><button data-act="shop">Loja</button><button data-act="resume" class="back">Voltar</button></footer></article>`;
 }

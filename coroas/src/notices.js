@@ -8,11 +8,30 @@ export function notice(msg, seal) {
     text,
     priority,
   });
-  if (msg.startsWith("Rei · "))
+  // Bloco C: aviso do rei = brasão + ícone do assunto + frase curta.
+  // O texto completo continua no histórico.
+  if (msg.startsWith("Rei · ")) {
+    const body = msg.slice(6);
+    const soldiers = body.match(/Enviei (\d+|um) soldado/);
+    const [key, text] = soldiers
+      ? ["helmet", "Reforços a caminho · ×" + (soldiers[1] === "um" ? 1 : soldiers[1])]
+      : body.startsWith("Enviei reforços")
+        ? ["flag", "Reforços à frente"]
+        : body.startsWith("Sem reservas")
+          ? ["shield", "Sem reservas. Recue!"]
+          : body.startsWith("Poucos recursos")
+            ? ["gold", "Poucos recursos. Recue!"]
+            : body.startsWith("Proteja")
+              ? ["shield", "Proteja a praça!"]
+              : ["crown", body];
     return {
-      ...item("crown", msg, msg.startsWith("Rei · Proteja") ? 3 : 2),
+      ...item(key, text, body.startsWith("Proteja") ? 3 : 2),
       royal: true,
+      full: msg,
     };
+  }
+  if (msg.startsWith("Varkor despertou"))
+    return { ...item("dragon", "Varkor despertou", 2), royal: true, full: msg };
   if (msg === "Trabalhadores sob ataque") return item("people", msg, 3);
   if (msg === "Novo trabalhador") return item("people", msg);
   if (/sob ataque|perto da praça|em ruínas|perdeu o Salão/.test(msg))
