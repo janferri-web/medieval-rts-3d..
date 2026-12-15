@@ -13,6 +13,7 @@ import { debris } from "./debris";
 import { RTSCamera } from "./camera/RTSCamera";
 import { seeThrough, aimOcclusion, occlusionMode } from "./render/occlusion.js";
 import { BALANCE } from "./config/balance";
+const TOWER_DECK = 0.6; // altura da galeria da torre (fração da altura do modelo)
 import { Horse, loadHorseModels } from "./animals/HorseModel";
 import { wildlife } from "./wildlife";
 import { lance, Reins } from "./units/RiderGear";
@@ -402,6 +403,52 @@ export async function view(w, progress) {
     }
     return portraits.get(k);
   }
+  // Torre de defesa: galeria de madeira com parapeito, abaixo do beiral, onde
+  // ficam os soldados abrigados. Altura e raio saem do perfil do modelo.
+  const galleryCache = new Map();
+  function gallery(group, g, scale, height) {
+    if (!galleryCache.has(g)) {
+      const p = g.attributes.position;
+      g.computeBoundingBox();
+      const c = g.boundingBox.getCenter(v()),
+        y0 = g.boundingBox.min.y,
+        span = g.boundingBox.max.y - y0;
+      let wall = 0;
+      for (let i = 0; i < p.count; i++) {
+        const k = (p.getY(i) - y0) / span;
+        if (k > 0.25 && k < 0.6)
+          wall = Math.max(wall, Math.hypot(p.getX(i) - c.x, p.getZ(i) - c.z));
+      }
+      galleryCache.set(g, { wall, cx: c.x, cz: c.z });
+    }
+    const { wall, cx, cz } = galleryCache.get(g);
+    const r = wall * scale,
+      y = height * TOWER_DECK;
+    const wood = new T.MeshStandardMaterial({ color: 0x5a3f2a, roughness: 0.95 });
+    const deck = new T.Mesh(new T.CylinderGeometry(r + 1.15, r + 0.9, 0.28, 20), wood);
+    deck.position.set(cx * scale, y, cz * scale);
+    deck.castShadow = deck.receiveShadow = true;
+    const rail = new T.Mesh(
+      new T.CylinderGeometry(r + 1.2, r + 1.2, 0.75, 20, 1, true),
+      new T.MeshStandardMaterial({ color: 0x6b4c33, roughness: 0.95, side: T.DoubleSide }),
+    );
+    rail.position.set(cx * scale, y + 0.5, cz * scale);
+    rail.castShadow = true;
+    const beams = new T.Group();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2,
+        beam = new T.Mesh(new T.BoxGeometry(0.2, 1.4, 0.2), wood);
+      beam.position.set(
+        cx * scale + Math.cos(a) * (r + 0.6),
+        y - 0.75,
+        cz * scale + Math.sin(a) * (r + 0.6),
+      );
+      beam.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+      beams.add(beam);
+    }
+    group.add(deck, rail, beams);
+    group.userData.deck = { y, r: r + 0.45 };
+  }
   function building(b) {
     const group = new T.Group(),
       res = ["ouro", "ferro", "madeira"].includes(b.type),
@@ -450,6 +497,7 @@ export async function view(w, progress) {
       capital.fortify(group, b);
     }
     group.userData.h = b.type === "lavoura" ? 1.7 : size.y * mesh.scale.y;
+    if (b.type === "torre") gallery(group, g, mesh.scale.x, size.y * mesh.scale.y);
     scene.add(group);
     group.userData.site = b;
     objects.set(b.id, group);
@@ -902,6 +950,17 @@ export async function view(w, progress) {
       dest.x = T.MathUtils.lerp(u.prevX, u.x, k);
       dest.z = T.MathUtils.lerp(u.prevZ, u.z, k);
       dest.y = w.h(dest.x, dest.z);
+    }
+    // Abrigado na torre: em pé no alto, entre as ameias.
+    if (u.tower != null && m !== "dead") {
+      const top = objects.get(u.tower),
+        deck = top?.userData.deck,
+        b = s.sites[u.tower];
+      // Na galeria, do lado para onde olha; cada um com seu lugar.
+      const slot = ((u.id % 4) - 1.5) * 0.5;
+      dest.x = b.x + Math.sin(u.angle + slot) * (deck?.r ?? 2.5);
+      dest.z = b.z + Math.cos(u.angle + slot) * (deck?.r ?? 2.5);
+      dest.y = (top?.position.y ?? w.h(b.x, b.z)) + (deck?.y ?? 6) + 0.14;
     }
     root.position.copy(dest);
     const angle = Math.atan2(

@@ -118,6 +118,29 @@ export const CRIATURAS = {
   ],
 };
 
+// Torres de defesa: o rei e o herói erguem torres (a da aldeia conta no
+// limite). Abrigam soldados de infantaria e arqueiros, ampliam a visão e dão
+// alcance longo aos arqueiros lá em cima. Custo: tabela `cost.torre`.
+export const TORRES = {
+  max: 4, // torres de pé ou em obra por reino
+  obra: 18, // s de obra com um construtor (herói ou soldado) por perto
+  ajudante: 0.5, // cada construtor extra acelera +50% (até 4 extras)
+  raioObra: 7, // m da torre para ajudar na obra
+  vagas: 4, // soldados abrigados por torre
+  tipos: ["sp", "sw", "ar"], // a cavalaria não sobe
+  entrada: 3.5, // m da porta para entrar
+  chamado: 45, // m: soldados livres que atendem ao herói
+  visao: 72, // raio de visão da torre pronta (a obra vê 13 m)
+  alcance: 30, // tiro da própria torre
+  dano: 25,
+  cadencia: 2, // s entre tiros da torre
+  arqueiro: { alcance: 34, recarga: 1.5, dano: 1.15 }, // arqueiro abrigado
+  protecao: 0.75, // parte do dano evitada pelos abrigados
+  cura: 3, // PV/s dos abrigados
+  rival: 75, // m mínimos até o Salão rival para erguer
+  ia: { inicio: 240, campo: 2, vagas: 2, distancia: 58 }, // rei: torres de campo
+};
+
 // 5. Visão: memória da última posição vista (batedor e torres de observação
 // foram retirados no redesenho).
 export const RECONHECIMENTO = {

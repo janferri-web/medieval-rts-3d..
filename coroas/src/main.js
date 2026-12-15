@@ -87,6 +87,8 @@ import {
   escortSheet,
 } from "./pilotUI.js";
 import { gear, exchange, skillPlan, cooldown } from "./heroes.js";
+import { useTower, shelter, vacate, garrison } from "./towers.js";
+import { TORRES } from "./config/melhorias.js";
 import { skillBar, arsenal, journal } from "./heroUI.js";
 import { terrain, view } from "./view";
 import {
@@ -482,7 +484,15 @@ async function start() {
                   "/" +
                   capacity(s, f) +
                   " vagas usadas",
-                torre: "25 de dano a cada 2 s • Alcance de 30 m",
+                torre:
+                  "Vê " +
+                  TORRES.visao +
+                  " m • atira a " +
+                  TORRES.alcance +
+                  " m • abrigados " +
+                  garrison(s, b).length +
+                  "/" +
+                  TORRES.vagas,
                 ferreiro: "Todas as tropas causam 20% mais dano",
                 lavoura: upgrades.lavoura,
                 madeira: "20 de madeira por carga",
@@ -537,7 +547,16 @@ async function start() {
                     : b.type === "casa"
                       ? btn("open-build", "Construir") +
                         btn("open-king", "População")
-                      : btn("open-army", "Exército") +
+                      : b.type === "torre" && b.ready
+                        ? btn(
+                            "garrison-" + b.id,
+                            "Abrigar tropas",
+                            "Arqueiros e infantaria a até " + TORRES.chamado + " m",
+                            "gold",
+                            garrison(s, b).length >= TORRES.vagas,
+                          ) +
+                          btn("vacate-" + b.id, "Esvaziar", "", "", !garrison(s, b).length)
+                        : btn("open-army", "Exército") +
                         btn(
                           "defend-" + b.id,
                           "Defender local",
@@ -1377,6 +1396,13 @@ async function start() {
         update();
         return;
       }
+      if (id === "tower") {
+        if (!hero) return;
+        const r = useTower(w, s, f, hero);
+        show(r.msg || "Torre", 1.3, null, { icon: pic("tower") });
+        update();
+        return;
+      }
       if (id === "recall") {
         if (!hero) return;
         if (f.recall) {
@@ -1711,6 +1737,28 @@ async function start() {
         }
       }
       clear();
+      return;
+    }
+    if (type === "garrison" || type === "vacate") {
+      const b = s.sites[+k];
+      const n =
+        type === "vacate"
+          ? vacate(w, s, b)
+          : shelter(
+              w,
+              s,
+              f,
+              b,
+              army().filter((u) => dist(u, b) <= TORRES.chamado),
+            );
+      show(
+        type === "vacate"
+          ? "Torre esvaziada · " + n
+          : n
+            ? "Torre · " + n + " a caminho"
+            : "Sem infantaria ou arqueiros por perto",
+      );
+      update();
       return;
     }
     if (["send", "crew", "return", "target", "defend"].includes(type)) {
@@ -2487,6 +2535,7 @@ async function start() {
 
           q: "roll",
           t: "recall",
+          y: "tower",
           e: "swap",
           l: "shop",
           escape: "halt",

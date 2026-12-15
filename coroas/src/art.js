@@ -75,6 +75,16 @@ const art = {
     g("coin", "M19 42V32Q24 26 29 32V42Z", "#7a3d12", 1.3) +
     g("blue", "M24 7V1L32 3.5L24 6Z", "#20365c", 1) +
     pen("M44 36Q44 46 34 46M34 46L37 42M34 46L38 48", "#fff0be", 2.4),
+  // Torre de defesa: fuste de pedra, ameias, seteira e bandeira.
+  tower:
+    g("silver", "M13 18H35L33 45H15Z") +
+    g("silver", "M10 9H16V13H20V9H28V13H32V9H38V19H10Z") +
+    g("#17232a", "M21 45V36Q24 32 27 36V45Z") +
+    g("#17232a", "M23 22H25V29H23Z") +
+    pen("M15 26H33M16 34H32", "#8fa3ad", 1.2) +
+    g("bronze", "M23 9V1H25V9Z") +
+    g("red", "M25 1.5L33 4L25 6.5Z", "#7a1f1a", 1) +
+    pen("M14 19V42", "#fffbe0", 1.6),
   wood: log(6, 23) + log(18, 27) + log(10, 13),
   food:
     group(

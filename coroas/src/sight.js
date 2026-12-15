@@ -2,7 +2,7 @@ import { fieldPoint, fieldsFor } from "./groves.js";
 import { brushAt, concealment, expose, leaveBrush } from "./ambush.js";
 import { activeLaw } from "./court.js";
 import { dist } from "./world.js";
-import { RECONHECIMENTO as R } from "./config/melhorias.js";
+import { RECONHECIMENTO as R, TORRES } from "./config/melhorias.js";
 export const isScout = (u) => u.kind === "lc" || u.kind === "hero";
 export function wardCost(s, f) {
   return activeLaw(s, f) === "eyes" ? 0 : 15;
@@ -69,7 +69,7 @@ const fixed = {
   madeira: 14,
   ouro: 10,
   ferro: 10,
-  torre: 62,
+  torre: TORRES.visao,
   estabulo: 26,
   quartel: 26,
   casa: 18,

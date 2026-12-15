@@ -11,7 +11,7 @@ import {
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
 import { rivalHero } from "./rivalHero.js";
-import { RETORNO, VARKOR, CRIATURAS, respawnTime } from "./config/melhorias.js";
+import { RETORNO, VARKOR, CRIATURAS, TORRES, respawnTime } from "./config/melhorias.js";
 import { royalMarch } from "./march.js";
 import { gainXP } from "./heroes.js";
 import {
@@ -95,6 +95,7 @@ import {
 } from "./dragon.js";
 import { dist, edge, cell } from "./world.js";
 import { recallStep } from "./recall.js";
+import { towerStep, kingTowers } from "./towers.js";
 import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
 import {
@@ -158,7 +159,7 @@ export const stats = {
 // Ritmo da reserva civil, das expedições e do dragão. Combate sempre liberado.
 export const opening = [270, 180, 120];
 export const upgrades = {
-  torre: "Defende a praça",
+  torre: "Vê longe, atira e abriga 4 soldados",
   ferreiro: "Tropas causam +20% de dano",
   estabulo: "Cavalaria e transporte +30%",
   quartel: "Permite treinar soldados",
@@ -818,8 +819,9 @@ export function command(w, list, p) {
   const goal = w.near(p);
   if (!goal) return;
   for (const u of list)
-    if (!u.train && u.hp > 0) {
+    if (!u.train && u.hp > 0 && u.tower == null) {
       leaveBrush(u);
+      delete u.toTower;
       const i = list.indexOf(u),
         r = 1.48 * Math.sqrt(i);
       u.focus = null;
@@ -1068,7 +1070,7 @@ function work(w, s, f, u, hall) {
 }
 export function planAI(w, s, f) {
   const list = owned(s, f),
-    army = list.filter((u) => u.kind !== "w"),
+    army = list.filter((u) => u.kind !== "w" && u.tower == null),
     p = f.plan;
   let ws = workers(s, f);
   const own = s.sites.filter((b) => b.team === f.id);
@@ -1486,7 +1488,11 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
     }
     if (!t)
       for (const b of s.sites)
-        if (b.type === "salao" && b.team !== u.team && b.hp > 0) {
+        if (
+          b.team !== u.team &&
+          b.hp > 0 &&
+          (b.type === "salao" || (b.type === "torre" && (b.ready || b.started)))
+        ) {
           const d = edge(b, u);
           if (d < near) {
             t = b;
@@ -1715,7 +1721,7 @@ function advancePilot(w, s, f, offset, elapsed, stick, origin) {
   if (h.mark != null || h.expedition != null || h.focus != null) {
     const lights = sources(s, f.id);
     for (const u of s.units)
-      if (u.team !== f.id && u.hp > 0 && inSight(lights, u))
+      if (u.team !== f.id && u.hp > 0 && u.tower == null && inSight(lights, u))
         (u.kind === "w" ? civilians : enemies).push(u);
     for (const e of s.events)
       if (e.guard?.hp > 0 && inSight(lights, e.guard)) enemies.push(e.guard);
@@ -1861,6 +1867,9 @@ function worldTick(w, s) {
     }
     target.hurt = s.time;
     if (target.kind === "dragon") a = { ...a, d: a.d * scales(s, target) };
+    // Abrigado na torre: a muralha segura a maior parte do golpe.
+    if (target.tower != null && !a.hall)
+      a = { ...a, d: a.d * (1 - TORRES.protecao) };
     if (a.target < 0) hitGuardian(s, target, a, note);
     const impact = a.hall || a.target < 0 ? a.d : incoming(s, target, a.d);
     recordHit(s, a, target, impact);
@@ -1993,6 +2002,14 @@ function worldTick(w, s) {
       planAI(w, s, f);
       list = owned(s, f);
     }
+    // Rei: guarnece torres e ergue torres de campo (towers.js).
+    if (f.auto && !f.civilOnly && s.time % 5 === 0)
+      kingTowers(
+        w,
+        s,
+        f,
+        list.filter((u) => u.kind !== "w" && u.kind !== "hero" && u.tower == null),
+      );
     const fire = varkorWarning(s);
     if (f.auto && !f.civilOnly && fire && fire.at - s.time === (fire.wing ? 1 : 1.5))
       evade(w, s, f.heroMode ? list.filter((u) => u.kind !== "hero") : list);
@@ -2037,7 +2054,12 @@ function worldTick(w, s) {
     const enemies = [],
       civilians = [];
     for (const rival of s.units) {
-      if (rival.team === f.id || rival.hp <= 0 || !inSight(lights, rival))
+      if (
+        rival.team === f.id ||
+        rival.hp <= 0 ||
+        rival.tower != null ||
+        !inSight(lights, rival)
+      )
         continue;
       (rival.kind === "w" ? civilians : enemies).push(rival);
     }
@@ -2061,20 +2083,14 @@ function worldTick(w, s) {
         note(s, f.id, "Tropas rivais perto da praça!", w.towns[f.id]);
       f.alarm = s.time + 35;
     }
-    if (has(s, f, "torre") && s.time % 2 === 0) {
-      const victim = enemies.find((e) => dist(e, site(s, f, "torre")) < 30);
-      if (victim) {
-        victim.hurt = s.time;
-        victim.block = victim.guard > s.time;
-        victim.hp -= incoming(s, victim, 25);
-      }
-    }
+    // Torres: obra em campo, tiro, abrigados e entrada (towers.js).
+    towerStep(w, s, f, enemies, step, note);
     const threats = guardians.length
       ? enemies.concat(guardians.filter((g) => inSight(lights, g)))
       : enemies;
 
     for (const u of list) {
-      if (u.hp <= 0) continue;
+      if (u.hp <= 0 || u.tower != null) continue;
       if (!isPilot(f, u)) u.mode = "idle";
       if (u.kind === "w") work(w, s, f, u, hall);
       else {
@@ -2131,6 +2147,7 @@ function worldTick(w, s) {
   const resting = s.units.filter(
     (u) =>
       u.hp > 0 &&
+      u.tower == null &&
       !u.wp &&
       u.job == null &&
       !u.train &&

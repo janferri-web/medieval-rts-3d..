@@ -9,6 +9,8 @@ import { dist } from "./world.js";
 import { reserveInfo } from "./march.js";
 import { ESCOLTA } from "./config/melhorias.js";
 import { orders, orderLabel, orderIcon, escortOrder } from "./escort.js";
+import { towerAction } from "./towers.js";
+import { cost } from "./game.js";
 
 export function pilotControls(onOrder = () => {}) {
   const root = document.createElement("div");
@@ -24,6 +26,7 @@ export function pilotControls(onOrder = () => {}) {
  </div>
  <div id="squad"><strong id="aid"></strong><button data-act="escort">${pic("flag")}<span>Escolta</span><b></b></button>
  <button data-act="halt" aria-label="Parar ou cancelar mira">■ <span>Parar</span></button>
+ <button class="tower" data-act="tower" aria-label="Torre de defesa">${pic("tower")}<span>Erguer</span></button>
  <button class="recall" data-act="recall" aria-label="Retornar à praça">${pic("home")}<span>Retornar</span></button></div>
  <div id="returning"></div>
  <div id="radial" hidden role="menu" aria-label="Ordens da escolta">${orders
@@ -251,6 +254,19 @@ export function pilotControls(onOrder = () => {}) {
       "chosen",
       h.mark != null || h.focus != null || h.expedition != null,
     );
+    // Torre: erguer à frente, abrigar soldados ou esvaziar (tecla Y).
+    const tw = root.querySelector(".tower"),
+      act = towerAction(null, s, f, h);
+    tw.querySelector("span").textContent = act.label;
+    tw.disabled = !act.kind;
+    tw.title =
+      act.kind === "raise"
+        ? "Erguer torre à frente · " + cost.torre[0] + " madeira, " + cost.torre[2] + " ouro, " + cost.torre[3] + " ferro (Y)"
+        : act.kind === "shelter"
+          ? "Abrigar escolta e soldados próximos (Y)"
+          : act.kind === "vacate"
+            ? "Tirar os soldados da torre (Y)"
+            : act.error || "";
     // Retornar: o anel enche durante o canal; toque de novo cancela.
     const back = root.querySelector(".recall"),
       r = f.recall;

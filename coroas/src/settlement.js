@@ -7,8 +7,9 @@ export function openTown(w, s) {
   w.sync(s);
 }
 export function available(s, f, k) {
+  // Torres de campo destruídas ficam em ruínas; não viram lote da aldeia.
   return s.sites.find(
-    (b) => b.team === f.id && b.type === k && !b.started && !b.ready,
+    (b) => b.team === f.id && b.type === k && !b.started && !b.ready && !b.field,
   );
 }
 export function design(w, s, f, k, p, turn = 0) {
@@ -35,10 +36,18 @@ export function design(w, s, f, k, p, turn = 0) {
   };
   return b;
 }
-export function obstruction(w, s, b) {
+// `field`: torre erguida em campo aberto (herói ou rei), longe da aldeia.
+export function obstruction(w, s, b, field = false) {
   if (!b || !Number.isFinite(b.x + b.z)) return "Escolha o local";
   const town = w.towns[b.team];
-  if (dist(b, town) > 112) return "Fora da aldeia";
+  if (!field && dist(b, town) > 112) return "Fora da aldeia";
+  if (
+    field &&
+    s.sites.some(
+      (h) => h.type === "salao" && h.team !== b.team && dist(b, h) < field,
+    )
+  )
+    return "Perto do rival";
   if (edge(b, town) < 9.5) return "Praça reservada";
   if (s.units.some((u) => u.hp > 0 && edge(b, u) < 2))
     return "Unidade no local";

@@ -47,6 +47,8 @@ export function candidates(w, s, f) {
     (u) =>
       roster.includes(u.kind) &&
       !u.escort &&
+      u.tower == null &&
+      u.toTower == null &&
       !u.relief &&
       !u.ambush &&
       u.march == null &&
