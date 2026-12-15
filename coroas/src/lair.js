@@ -187,6 +187,8 @@ export async function lair(w, scene, project, ctx, vision, gl) {
   };
   const basalt = new T.DodecahedronGeometry(1),
     gem = new T.OctahedronGeometry(0.34);
+  const gems = [],
+    gemMeshes = [];
   for (let i = 0; i < 16; i++) {
     const a = (i * Math.PI) / 8,
       x = 7.8 * Math.cos(a),
@@ -194,16 +196,22 @@ export async function lair(w, scene, project, ctx, vision, gl) {
     const rock = add(base, basalt, stone, x, 0, z);
     rock.scale.set(0.54, i % 2 ? 0.42 : 0.84, 0.53);
     rock.rotation.y = a;
-    if (i % 2 === 0) add(base, gem, flame, x, 0.9, z).scale.y = 1.6;
+    if (i % 2 === 0) {
+      const m = flame.clone();
+      gems.push(m);
+      gemMeshes.push(add(base, gem, m, x, 0.9, z));
+      gemMeshes.at(-1).scale.y = 1.6;
+    }
   }
+  const heartMat = new T.MeshStandardMaterial({
+    color: 0xffb324,
+    emissive: 0xff4f04,
+    flatShading: true,
+  });
   const heart = add(
     base,
     new T.OctahedronGeometry(1.05),
-    new T.MeshStandardMaterial({
-      color: 0xffb324,
-      emissive: 0xff4f04,
-      flatShading: true,
-    }),
+    heartMat,
     0,
     2.4,
     0,
@@ -358,6 +366,52 @@ export async function lair(w, scene, project, ctx, vision, gl) {
     heart.visible = !!g && !alive && (!animate || t - g.since >= 1.1);
     heart.position.y = 2.4 + 0.28 * Math.sin(t * 3);
     heart.rotation.y = t * 1.6;
+    // Disputa do Coração: as gemas do anel (8 m, o raio da regra) acendem na
+    // cor de quem domina, na proporção do tempo de domínio. Com rivais
+    // visíveis dentro do anel elas alternam as duas cores e o coração pisca.
+    let rivals = null;
+    const owner = !alive && g && e.claim > 0 ? e.holder : null;
+    if (!alive && g) {
+      const inside = new Set();
+      for (const u of s.units)
+        if (
+          u.hp > 0 &&
+          u.kind !== "w" &&
+          Math.hypot(u.x - e.x, u.z - e.z) < 8 &&
+          vision.visible(u)
+        )
+          inside.add(u.team);
+      if (inside.size > 1) rivals = [...inside];
+    }
+    const lit = owner != null ? (e.claim / 6) * gems.length : 0,
+      beat = Math.floor(t * 6) % 2;
+    gems.forEach((m, j) => {
+      if (alive || !g) m.color.copy(flame.color);
+      else if (rivals) m.color.set(colors[rivals[(j + beat) % 2]]);
+      else if (j < lit) m.color.set(colors[owner]);
+      else m.color.set(0x5e3f24);
+      const on = !alive && g && (rivals || j < lit);
+      gemMeshes[j].scale.set(on ? 1.35 : 1, on ? 2.3 : 1.6, on ? 1.35 : 1);
+    });
+    heartMat.color.set(owner != null && !rivals ? colors[owner] : 0xffb324);
+    heartMat.emissive.set(
+      rivals
+        ? Math.sin(t * 14) > 0
+          ? 0xfff2d8
+          : 0xff4f04
+        : owner != null
+          ? colors[owner]
+          : 0xff4f04,
+    );
+    if (owner != null && !rivals) heartMat.emissive.multiplyScalar(0.42);
+    heart.scale.setScalar(
+      1 +
+        (rivals
+          ? 0.1 * Math.sin(t * 14)
+          : owner != null
+            ? 0.12 * Math.sin(t * (4 + e.claim))
+            : 0),
+    );
     const q = project(e, animate && alive ? 8.25 : 6);
     if (q.visible || project(e, 2).visible) {
       const ceiling = header.getBoundingClientRect().bottom + 22;
@@ -379,17 +433,29 @@ export async function lair(w, scene, project, ctx, vision, gl) {
         ? "VARKOR  ·  " + Math.ceil(e.spawn - s.time) + " s"
         : alive
           ? (g.angry ? "FÚRIA" : "VARKOR") + "  ·  " + Math.ceil(g.hp) + " PV"
-          : e.claim
-            ? names[e.holder] + " · " + Math.ceil(6 - e.claim) + " s"
-            : "CORAÇÃO  ·  6 s";
+          : rivals
+            ? "DISPUTA  ·  " + names[rivals[0]] + " × " + names[rivals[1]]
+            : e.claim
+              ? names[e.holder] + " toma · " + Math.ceil(6 - e.claim) + " s"
+              : "CORAÇÃO  ·  6 s";
       ctx.save();
+      const half = Math.max(69, ctx.measureText(text).width / 2 + 10);
       ctx.fillStyle = "#1f1011ef";
       ctx.beginPath();
-      ctx.roundRect(q.x - 69, q.z - 14, 138, 26, 6);
+      ctx.roundRect(q.x - half, q.z - 14, 2 * half, 26, 6);
       ctx.fill();
+      if (rivals || owner != null) {
+        ctx.strokeStyle = rivals ? (beat ? "#fff2d8" : "#ff7a4a") : colors[owner];
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
       ctx.fillStyle = "#ffdd95";
       ctx.fillText(text, q.x, q.z + 2);
-      ctx.fillStyle = alive ? "#ff6333" : "#ffc053";
+      ctx.fillStyle = alive
+        ? "#ff6333"
+        : owner != null
+          ? colors[owner]
+          : "#ffc053";
       ctx.fillRect(
         q.x - 64,
         q.z + 6,

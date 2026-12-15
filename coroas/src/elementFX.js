@@ -365,10 +365,27 @@ export function criarCena(
       const ponta = (k) =>
         lado(f.para, a + 0.25 * k, raio * k, 0.15 + alturaMax * 4 * k * (1 - k));
       const k = limite(u * (1.6 + 0.4 * noise(i, 30)));
-      const r = (0.22 + 0.2 * noise(i, 7)) * (1 - k);
+      const r = (0.3 + 0.24 * noise(i, 7)) * (1 - 0.8 * k);
       fio(ponta(k * 0.4), ponta(k * 0.73), r, 0x138fcb);
       fio(ponta(k * 0.73), ponta(k), r * 0.64, 0x51dcff);
       fio(ponta(k), ponta(limite(k + 0.048)), r * 0.53, 0x86fff5);
+    }
+    // Coroa de água: parede baixa que sobe na borda e desaba para fora,
+    // marcando o alcance real do impacto sem anel desenhado no chão.
+    if (u < 0.7) {
+      const c = limite(u / 0.7),
+        R = alcance * (0.45 + 0.55 * Math.sqrt(c)),
+        queda = Math.pow(1 - c, 1.4);
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2 + 0.3 * noise(i, f.n + 3);
+        const H = (1.1 + 1.3 * noise(i, f.n + 9)) * queda;
+        const pe = lado(f.para, a, R, 0.08),
+          meio = lado(f.para, a + 0.03, R * 1.04, H * 0.7),
+          topo = lado(f.para, a + 0.05, R * 1.12, H);
+        fio(pe, meio, 0.34 * queda + 0.05, 0x1a7fb8, 0.9, 0.2);
+        fio(meio, topo, 0.24 * queda + 0.04, 0x51dcff, 0.9, 0.5);
+        fio(topo, lado(f.para, a + 0.06, R * 1.2, H * 0.92), 0.14 * queda + 0.03, 0xd8fdff);
+      }
     }
     gotas(f.para, 26, alcance, limite(u * 1.4), seed + 5, 0xc8fdff, 2.6, 0.12);
     for (let k = 0; k < 7; k++) {
