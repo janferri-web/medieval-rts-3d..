@@ -33,6 +33,7 @@ const optional = async (n) => {
   }
 };
 const spec = await optional("specialization.js");
+const towers = await optional("towers.js");
 const career = await optional("career.js");
 const data = path.join(root, "../public/06_Mapa_e_dados/");
 const read = (n) => fs.readFileSync(path.join(data, n));
@@ -52,7 +53,7 @@ export const plans = [
   "Priorizar Varkor",
   "Caça inicial",
   "Escolta de seis",
-  "Fortaleza",
+  "Zonas e torre",
   "Defender e avançar",
   "Sem escolta",
   "Invasão imediata",
@@ -110,7 +111,10 @@ function run(sc) {
     marchas: 0,
     reforcos: 0,
     perdasEconomicas: 0,
-    fortaleza: 0,
+    zonas: 0,
+    criaturas: 0,
+    gloria: 0,
+    torres: 0,
     varkorGolpeFinal: "",
     varkorParticipou: 0,
     coracao: "",
@@ -136,9 +140,13 @@ function run(sc) {
       : w.towns[f.id];
     const dragonOpen =
       e6.owner < 0 && dragon.announced(s, e6) && !(e6.guard && e6.guard.hp <= 0);
+    // Caça: zonas ricas e tocas abertas (na base 1.10.1, as relíquias 0–5).
+    const open = game.openSite || ((e) => e.owner < 0);
     const hunt = s.events
-      .slice(0, 6)
-      .filter((e) => e.owner < 0)
+      .filter((e) => e.index !== 6 && open(e) && e.owner < 0)
+      .sort((a, b) => dist(a, h) - dist(b, h))[0];
+    const zone = s.events
+      .filter((e) => (game.isZone ? game.isZone(e) : e.index < 3) && open(e) && e.owner < 0)
       .sort((a, b) => dist(a, h) - dist(b, h))[0];
     switch (sc.plan) {
       case 0:
@@ -155,8 +163,10 @@ function run(sc) {
         if (hunt && t < 480) return { event: hunt };
         return threat ? { p: threat } : { p: front };
       case 4:
+        // Liberta zonas ricas até a Guerra Total e ergue torre no caminho.
         if (threat) return { p: threat };
-        return t < conquest.warTime ? { p: { x: 0, z: 0 } } : { p: front };
+        if (zone && t < conquest.warTime) return { event: zone };
+        return { p: front };
       case 5:
         if (threat || t < 160) return { p: threat || w.towns[f.id] };
         return { p: front };
@@ -221,9 +231,18 @@ function run(sc) {
           siege(w, s, [h], hall);
         else attackNearest(w, s);
         if (h.hp < legacy.life(f) * 0.4) defend(s);
+        if (sc.plan === 4 && towers.useTower && s.time >= 300 && s.time % 5 === 0) {
+          const a = towers.towerAction(w, s, f, h);
+          if (a.kind === "raise") towers.useTower(w, s, f, h);
+        }
       }
       tick(w, s);
-      if (s.events.slice(0, 6).some((e) => e.owner === f.id)) hunted = true;
+      if (
+        (f.creatureKills || 0) > 0 ||
+        (f.zones || 0) > 0 ||
+        s.events.slice(0, 6).some((e) => e.owner === f.id && !(game.isDen?.(e)))
+      )
+        hunted = true;
       if (h && (s.time - (h.hurt ?? -99) < 5 || s.time - (h.hit ?? -99) < 5))
         lastActive = s.time;
       else if (h && s.time - lastActive > 5) out.foraDeCombate += 0.25;
@@ -231,7 +250,6 @@ function run(sc) {
         out.primeiraCompra = s.time;
       if (out.nivel5 == null && level(f) >= 5) out.nivel5 = s.time;
       if (out.nivel10 == null && level(f) >= 10) out.nivel10 = s.time;
-      if (s.fort?.owner === f.id) out.fortaleza += 0.25;
       const g = s.events[6].guard;
       if (g && g.hp <= 0 && g.since === s.time) {
         out.varkorGolpeFinal = s.teams[g.lastTeam]?.name || "";
@@ -273,6 +291,10 @@ function run(sc) {
   const hearts = (t) => t.hearts ?? (t.heart != null ? 1 : 0);
   out.coracao = s.teams.filter((t) => hearts(t) > 0).map((t) => t.name).join("+");
   out.recompensas = f.bounties || 0;
+  out.zonas = f.zones || 0;
+  out.criaturas = f.creatureKills || 0;
+  out.gloria = f.glory || 0;
+  out.torres = f.towersRaised || 0;
   out.capturasCoracao = s.teams.map(hearts).join("/");
   out.quedasVarkor = s.teams.map((t) => t.varkorKills || 0).join("/");
   // Estado final: quem ainda tem Salão e quanto resta de cada um (diagnóstico do limite).

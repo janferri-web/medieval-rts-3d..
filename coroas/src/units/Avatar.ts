@@ -64,7 +64,7 @@ export class Avatar {
    * (1 = normal; o `UnitManager` ajusta pela contagem de visíveis do quadro anterior)
    */
   static crowdK = 1;
-  static lodCfg = { lod: [38, 85] as [number, number], anim: [60, 110] as [number, number], shadowLod: 1 };
+  static lodCfg = { lod: [42, 88] as [number, number], anim: [60, 110] as [number, number], shadowLod: 1, detail: 0.55 };
   readonly root = new THREE.Group();
   readonly inst: CharacterInstance;
   readonly rig: RigInfo;
@@ -327,10 +327,13 @@ export class Avatar {
     this.current.timeScale=0
     this.current.time=Math.max(0,Math.min(.9999,fraction))*this.current.getClip().duration
   }
-  update(dt: number, distToCamera: number, priority = false) {
-    // LOD e atualização reduzida à distância
+  update(dt: number, distToCamera: number, priority = false, detail = false) {
+    // LOD e atualização reduzida à distância. Heróis, trabalhadores e a escolta
+    // (detail/priority) mantêm a malha completa até ~1,8× mais longe: a câmera do
+    // Modo Herói fica a 40–66 m, além do limite comum do LOD0.
     const C = Avatar.lodCfg;
-    const lod = distToCamera < C.lod[0] ? 0 : distToCamera < C.lod[1] ? 1 : 2;
+    const far = priority || detail ? distToCamera * C.detail : distToCamera;
+    const lod = far < C.lod[0] ? 0 : far < C.lod[1] ? 1 : 2;
     if (lod !== this.lod) {
       this.lod = lod;
       this.inst.setLod(lod);

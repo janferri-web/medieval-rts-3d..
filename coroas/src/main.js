@@ -46,6 +46,7 @@ import {
   skillArt,
 } from "./art.js";
 import { royalUI, sigil, mapIntel } from "./royalUI";
+import { threatLayer } from "./miniThreats.js";
 import { enact, edicts } from "./court";
 import { announced } from "./dragon";
 import { isScout, deploy, wardSite, wardCost } from "./sight";
@@ -2024,11 +2025,9 @@ async function start() {
           size,
         );
       }
-    for (const u of s.units) {
-      if (!v.vision.visible(u)) continue;
-      mc.fillStyle = colors[u.team];
-      mc.fillRect(159 + u.x / 2, 159 + u.z / 2, 4, 4);
-    }
+    // Unidades, heróis e ameaças (praça atacada pulsa; a borda do mapa acende).
+    const danger = threatLayer(mc, s, me(), w.towns[me().id], colors, (u) => v.vision.visible(u));
+    $("map").classList.toggle("alert", danger.home.length > 0);
     mapIntel(mc, s, me(), v.vision);
     for (const e of s.events || []) {
       if (openSite(e) && announced(s, e)) {

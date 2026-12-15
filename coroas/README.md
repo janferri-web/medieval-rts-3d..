@@ -91,23 +91,32 @@ Abra **Exército → Emboscar** ou selecione tropas e pressione **B**. Toque no 
 ## Comandos do reino
  
 - Toque em um recurso na barra superior para abrir **Recursos e entregas**. Veja quantos trabalhadores estão em cada tarefa e a quantidade em trânsito. Os ícones nas construções e tropas mostram o custo. Um valor sublinhado indica falta daquele recurso. Toque nos moradores ou na satisfação para abrir o Conselho.
-- A IA escolhe entre relíquias quase equidistantes por reino e partida. Os detalhes da análise de Aurora estão em [TESTES.md](TESTES.md).
+- A IA dos reinos manda tropas à zona rica livre mais próxima. Os detalhes da análise de Aurora estão em [TESTES.md](TESTES.md).
 
 - Toque nas construções para ver seus modelos, vida e ações. O menu **Avisos** registra os últimos eventos. O símbolo de alvo leva a câmera até a ocorrência.
 - Use WASD ou as setas para deslocar, Q e E para girar, arraste o botão direito para girar e inclinar ou use dois dedos na tela. O zoom se ajusta a três distâncias.
 - O Quartel libera a infantaria e permite recuperar o herói. O Estábulo libera as cavalarias leve, pesada e arqueira. Selecione o herói pelo menu **Exército** ou por H. Os botões de habilidade e as teclas 1 a 4 usam o herói selecionado. Um herói derrotado pode ser recrutado novamente após 45 s.
-- No **Conselho** ou no painel das tropas abra **Expedições**. Escolha um destino com tropas selecionadas para enviar o grupo. Com a seleção vazia a câmera mostra o destino. Mantenha o grupo por seis segundos a até oito metros do objetivo, sem disputa. Três dos seis locais de relíquias têm lobos guardiões. Os losangos dourados do minimapa marcam os objetivos.
+- No **Conselho** ou no painel das tropas abra **Caça e zonas**. Há três **zonas ricas** (Vale Fértil, Mina Velha, Veio de Ferro) guardadas por um Guardião: derrube-o e ocupe a zona por 6 s para o reino receber recursos a cada minuto, por 5 minutos. Sete **tocas** de lobos (jovem, cinzento, alfa) dão ouro pessoal e XP ao herói e voltam 90 s depois. Os marcadores do minimapa indicam os locais abertos (verde: zona rica).
 - Aurel cura e reduz o dano recebido. Nadir acelera a marcha e enfraquece inimigos. Elara amplia a visão e aumenta o dano. Os nomes e os parâmetros são propostas desta versão.
 
 ## Economia e vitória
 
 Uma pessoa só credita o lote ao retornar ao Salão. A lavoura rende 22 alimentos, a madeira rende 20, o ouro 16 e o ferro 14 por viagem. Os recursos são renováveis nesta versão. Cada morador consome 1 alimento por minuto. A imigração depende de vagas, comida e satisfação. O recrutamento imediato converte um civil em soldado e preserva ao menos três trabalhadores. Uma carga em trânsito continua a caminho do Salão mesmo quando o trabalhador é recrutado.
 
-Selecione soldados e toque em uma construção rival para concentrar o ataque. Um lote destruído pode ser reconstruído. Perder o Salão elimina o reino. A Torre defende o entorno, o Estábulo acelera o transporte e o Ferreiro melhora as tropas. A trégua inicial dura 270, 180 ou 120 segundos. Áreas desconhecidas ficam pretas e o terreno já explorado permanece escurecido. Inimigos saem de vista ao abandonar o campo de visão.
+Selecione soldados e toque em uma construção rival para concentrar o ataque. Um lote destruído pode ser reconstruído. Perder o Salão elimina o reino. A Torre de defesa vê longe, atira sozinha e abriga até quatro soldados de infantaria ou arqueiros no alto (veja abaixo). O Estábulo acelera o transporte e o Ferreiro melhora as tropas. A trégua inicial dura 270, 180 ou 120 segundos. Áreas desconhecidas ficam pretas e o terreno já explorado permanece escurecido. Inimigos saem de vista ao abandonar o campo de visão.
 
 - Conquista é a única vitória. Se todos os Salões restantes caírem no mesmo passo da simulação, a partida termina empatada.
-- Ao fim da trégua, dispute a Fortaleza Imperial no centro. O controle dá visão, suprimentos e bônus de cerco. O Coração de Varkor oferece uma vantagem temporária ainda maior.
+- O objetivo é derrubar os Salões Reais rivais. O Coração de Varkor dá +60% de dano contra edifícios por 90 s.
 - Aos 25 minutos começa a Guerra Total. Os reinos sobreviventes recebem suprimentos e bônus progressivo contra construções. A partida segue até a queda dos Salões.
+
+## Modo Herói (redesenho)
+
+Você faz parte de um reino, mas controla o herói, que anda livre pelo mapa.
+
+- **Escolta**: peça até seis soldados; o reino forma a escolta conforme os recursos que tem.
+- **Evolução**: criaturas, zonas ricas e guerreiros rivais dão XP e ouro pessoal. O nível dá pontos; cada grau de técnica custa 1 ponto + ouro (30/55/85/120). A loja (L) vende equipamento com o mesmo ouro. A cada 6 guerreiros rivais derrubados pelo herói, **Glória** +1: +3% de dano e +10 PV (até 8).
+- **Torre (Y)**: ergue uma torre de pedra à frente, paga pelo reino; o herói e os soldados por perto constroem em 18 s. Perto de uma torre pronta, o mesmo botão **abriga** a escolta e soldados livres (até 4, sem cavalaria) ou **esvazia**. Abrigados sofrem só 25% do dano, recuperam vida e, se arqueiros, atiram a 34 m. A torre vê 72 m. O rei também ergue e guarnece torres.
+- **Conselhos do rei**: avisos curtos ao longo da partida — recuar quando a escolta não tem recursos ou o herói está ferido, derrotar Varkor, libertar uma zona rica, atacar um Salão fraco, fortalecer uma técnica, erguer torre e socorrer a praça quando a aldeia é atacada.
 
 O painel de objetivos registra oito conquistas locais. O jogador eliminado vê o resultado de imediato. O simulador continua até o vencedor global.
 

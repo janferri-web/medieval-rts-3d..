@@ -199,7 +199,7 @@ export function fireStream(scene) {
     if (!strength) return;
     cloud.visible = true;
     material.uniforms.height.value =
-      innerHeight * Math.min(1.6, devicePixelRatio);
+      innerHeight * Math.min(2, devicePixelRatio);
     mouth.getWorldPosition(center);
     end.set(shot.x, w.h(shot.x, shot.z) + 0.25, shot.z);
     for (let i = 0; i < n; i++) {

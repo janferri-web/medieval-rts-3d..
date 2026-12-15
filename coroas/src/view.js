@@ -106,7 +106,8 @@ export async function view(w, progress) {
     alpha: false,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(1.6, devicePixelRatio));
+  // Nitidez: até 2× em telas densas; o ajuste adaptativo baixa até 1× se ficar lento.
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const adjustScale = adaptiveScale(renderer);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
@@ -286,7 +287,8 @@ export async function view(w, progress) {
         "cav_pesada",
         "cav_arqueiro",
       ],
-      2,
+      // Filtragem anisotrópica: texturas de roupa e armadura nítidas em ângulo.
+      Math.min(8, renderer.capabilities.getMaxAnisotropy()),
     ),
     ...files.map(async (k) => {
       const model = (await gl.loadAsync("./" + k + ".glb")).scene;
@@ -1060,7 +1062,7 @@ export async function view(w, progress) {
         archer &&
         !!(blocking || channel || drawSword || (swap && pose?.[1] > 0.28));
     a.hurt = u.hurt;
-    a.update(!dt && changed ? 0.082 : dt, d, local || !!u.escort);
+    a.update(!dt && changed ? 0.082 : dt, d, local || !!u.escort, u.kind === "hero" || u.kind === "w");
     // A troca de distância pode redefinir os acessórios. A pose atual decide o que mostrar.
     if (hero) {
       if (archer) {

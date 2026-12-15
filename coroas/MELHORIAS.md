@@ -11,12 +11,13 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 2 | Escolta tática e formações | implementado · verificado | `test/escolta.js`, `test/escoltaUI.py` (capturas em `verificacao/escolta`) |
 | 3 | IA dos heróis adversários | implementado · verificado | `test/rivais.js`, `test/rivaisFX.py` (capturas em `verificacao/rivais`) |
 | 4 | Especializações no nível 7 | implementado · verificado | `test/especializacoes.js`, `test/especializacoesUI.py` (capturas em `verificacao/especializacoes`) |
-| 5 | Visão e reconhecimento | implementado · verificado | `test/visao.js`, `test/visaoUI.py` (capturas em `verificacao/visao`) |
+| 5 | Visão e reconhecimento (batedor e torres de observação removidos no redesenho; fica a memória de 12 s) | implementado · verificado | `test/visao.js` |
 | 6 | Recompensa pela cabeça do herói | implementado · verificado | `test/recompensa.js`, `test/recompensaUI.py` (capturas em `verificacao/recompensa`) |
 | 7 | Varkor e a disputa pelo Coração | implementado · verificado | `test/varkor.js`, `test/crown.js`, `test/varkorUI.py` (capturas em `verificacao/varkor7`) |
 | 8 | Retorno voluntário à base | implementado · verificado | `test/retorno.js`, `test/retornoUI.py` (capturas em `verificacao/retorno`) |
 | 9 | Renascimento por nível | implementado · verificado | `test/renascimento.js`, `test/renascimentoUI.py` (capturas em `verificacao/renascimento`) |
 | 10 | Carreira permanente e conquistas | implementado · verificado | `test/carreira.js`, `test/carreiraUI.py` (capturas em `verificacao/carreira`) |
+| R | Redesenho do Modo Herói: sem Fortaleza, batedor e torres de observação; criaturas e zonas ricas; torres de defesa; progressão por ouro e Glória; conselhos do rei | implementado · verificado | `test/criaturas.js`, `test/torres.js`, `test/torresUI.py`, `test/progressao.js`, `test/conselhos.js`, `test/conquest.js`, `test/visao.js` (capturas em `verificacao/torres`) |
 
 ## 1. Marchas do rei
 
@@ -392,3 +393,106 @@ não preveem o desempenho de um celular com GPU.
 3. Cerca de 110 chamadas de desenho a mais na cena cheia; vale juntar
    efeitos por unidade (anéis e marcas) num desenho instanciado.
 4. Falta medir em celular Android físico e com jogadores humanos.
+
+## Redesenho do Modo Herói (dezembro de 2026)
+
+Pedido: o jogador faz parte de um reino, mas controla o herói, que anda livre
+pelo mapa; o objetivo é derrubar os Salões Reais rivais. Valores em
+`src/config/melhorias.js` (`CRIATURAS`, `PROGRESSAO`, `TORRES`, `CONSELHOS`).
+
+### Removido
+- **Fortaleza Imperial** do centro (captura, visão, renda e bônus de cerco).
+- **Batedor** e **torres de observação** neutras. As torres de defesa dos
+  reinos ficaram e foram ampliadas (abaixo).
+- **Relíquias**. Saves antigos migram: Fortaleza, batedores, torres de
+  observação e relíquias somem; Varkor e o resto da partida são mantidos.
+
+### Criaturas e zonas ricas (`CRIATURAS`)
+- 3 zonas ricas com Guardião (320 PV): derrubar e ocupar 6 s; o reino recebe
+  70, 35 ou 45 recursos por minuto durante 5 min (5 entregas); depois o
+  Guardião volta. Reino eliminado perde a zona na hora.
+- 7 tocas de lobos: jovem (+12 ouro/+15 XP), cinzento (+24/+25), alfa
+  (+40/+45); Guardião paga +45/+50. Só o herói recebe; o tesouro do reino não
+  muda. A criatura volta em 90 s. Golpes tardios no mesmo passo não pagam
+  de novo.
+- A IA dos reinos manda 3 soldados à zona livre mais próxima.
+
+### Torres de defesa (`TORRES`)
+- O herói ergue (botão **Torre** / Y) à frente, pagando 75 madeira, 50 ouro
+  e 20 ferro do reino; ele e soldados próximos constroem em 18 s. O rei
+  ergue até duas torres de campo rumo ao rival e guarnece com arqueiros.
+  Até 4 torres por reino.
+- Torre pronta: visão de 72 m, tiro próprio de 25 a cada 2 s até 30 m, abriga
+  até 4 soldados de infantaria ou arqueiros (sem cavalaria). Abrigados
+  sofrem 25% do dano, recuperam 3 PV/s e os arqueiros atiram a 34 m (19 m no
+  chão). Escolta abrigada sai do pedido, para o reino não pagar substitutos
+  sem você pedir. Torre destruída devolve os abrigados ao chão.
+- Visual: torre octogonal de pedra sem telhado, com plataforma de tábuas,
+  ameias, seteiras, porta e estandarte do reino; os abrigados ficam de pé no
+  alto, à vista da câmera (`verificacao/torres/topo.png`, `tres.png`,
+  `retratos.png`).
+
+### Progressão (`PROGRESSAO`)
+- XP dá nível e pontos; cada grau de técnica custa 1 ponto + ouro pessoal
+  (30/55/85/120). A loja usa o mesmo ouro para equipamento.
+- Abates: soldado +16 ouro/+15 XP (ajuda +9), herói rival +50/+30.
+- Glória: a cada 6 guerreiros rivais derrubados pelo próprio herói, +3% de
+  dano e +10 PV, até 8 níveis (+24%, +80 PV). Heróis rivais da IA seguem as
+  mesmas regras e pagam ouro pelos graus.
+
+### Conselhos do rei (`CONSELHOS`, `src/advice.js`)
+Uma fala por vez (18 s entre falas, espera própria por assunto; socorro na
+praça pode interromper após 5 s). Ícone + até 34 letras na tela; frase
+completa no histórico:
+recuar ferido · escolta sem recursos (recue enquanto o reino junta mais) ·
+Varkor desperto · Salão rival fraco · zona rica livre · ouro e ponto para
+técnica · caça no começo · torre na fronteira · loja · aldeia atacada
+("Proteja a praça! A aldeia pede socorro.").
+
+### Interface: ajustes do relatório de teste
+- **Botões sobrepostos (🔴):** a fileira Escolta · Parar · Torre · Retornar
+  agora ocupa só o vão entre o direcional e os botões de combate. Em vão
+  estreito mostra só ícones; se ainda faltar espaço, sobe para uma segunda
+  linha (o canto inferior fica livre). `test/sobreposicaoUI.py` mede as caixas
+  renderizadas: **21/21** combinações (3 heróis × 568×320, 640×360, 667×375,
+  740×360, 844×390, 915×412, 1280×720) sem sobreposição, com escolta pedida e
+  todos os botões visíveis (`verificacao/sobreposicao/`).
+- **Descrições cortadas:** em telas baixas a descrição da técnica era limitada
+  a 2 linhas com reticências. Agora aparece inteira (a janela rola).
+  `test/cortesUI.py`: 0 textos cortados nas fichas de técnicas e na loja, 3
+  heróis × 4 tamanhos (`verificacao/cortes/`).
+- **Minimapa e ameaças (`src/miniThreats.js`):** pontos maiores com contorno;
+  herói próprio em anel branco; heróis rivais em losango com contorno vermelho;
+  rival perto da praça (58 m) ou do herói (26 m) ganha contorno vermelho; a
+  praça atacada pulsa em vermelho e a borda do minimapa acende; torres rivais
+  mostram o alcance tracejado. Só usa o que o reino enxerga.
+  `test/minimapaUI.py` (`verificacao/minimapa/`).
+- **Nitidez de heróis e trabalhadores:** a câmera do Modo Herói fica a 40–66 m,
+  mas a malha completa (LOD0) só era usada até 38 m — heróis e trabalhadores
+  apareciam sempre na versão simplificada (¼ dos triângulos). Agora heróis,
+  trabalhadores e escolta mantêm o LOD0 até ~76 m. Filtragem anisotrópica das
+  roupas 2× → 8× e resolução 3D até 2× (antes 1,6×) em telas densas; o ajuste
+  adaptativo continua baixando até 1× se o aparelho ficar lento
+  (`verificacao/redesenho/nitidez-*.png`). Para um salto maior de qualidade,
+  prompts de modelos novos em `MESHY-HEROIS.md`.
+- **Não validado aqui:** toque curto e longo em celular físico (o ambiente só
+  tem navegador emulado); desempenho real com LOD0 mais longe e resolução 2×
+  num aparelho intermediário.
+
+### Bateria do redesenho (8 sementes × 3 dificuldades × 9 planos = 216 partidas)
+`node test/bateria.js --seeds 8` · **159/216 vitórias, 0 erros**
+(fácil 61/72, normal 49/72, difícil 49/72). Mediana por partida: 1 zona, 2
+criaturas, Glória 17 abates, 3 torres erguidas (186 partidas com torre).
+Dados: `verificacao/redesenho/bateria-216.json`.
+
+| Plano | Vitórias | No limite |
+| --- | --- | --- |
+| Caça seguida de Varkor | 22/24 | 0 |
+| Caça inicial | 20/24 | 0 |
+| Defender e avançar | 19/24 | 1 |
+| Invasão imediata | 19/24 | 3 |
+| Priorizar Varkor | 18/24 | 3 |
+| Sem escolta | 18/24 | 2 |
+| Escolta de seis | 17/24 | 3 |
+| Zonas e torre | 16/24 | 4 |
+| Sem comandos (controle) | 10/24 | 4 |
