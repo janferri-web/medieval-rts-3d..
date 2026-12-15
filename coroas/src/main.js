@@ -2365,6 +2365,11 @@ async function start() {
       }
     }
     input.enabled = !modal;
+    // Aviso discreto de pausa no Modo Herói (o CSS só o mostra em body.piloting).
+    document.body.classList.toggle(
+      "halted",
+      paused && !modal && s.time > 0 && s.winner == null,
+    );
     if (modal === "arsenal" || modal === "journal") {
       requestAnimationFrame(frame);
       return;
