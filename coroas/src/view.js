@@ -18,6 +18,7 @@ import { wildlife } from "./wildlife";
 import { lance, Reins } from "./units/RiderGear";
 import { cloth, trim, flags } from "./heraldry";
 import { imperial } from "./imperial";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { fog } from "./fog";
 import { mounted, heroes, pace } from "./game";
 import { plant } from "./forest";
@@ -396,6 +397,61 @@ export async function view(w, progress) {
     paint.map.colorSpace = T.SRGBColorSpace;
     return paint;
   });
+  // Bloco A: penacho do elmo com a identidade do reino, legível de cima.
+  // Aurora: disco solar azul com aro de ouro. Areia: crista angular
+  // terracota com fio de marfim. Falcão: duas penas em asa, vinho e prata.
+  // Uma malha por soldado (geometria e material compartilhados).
+  const crestMaterial = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.55,
+    metalness: 0.35,
+  });
+  const crestGeometry = [0, 1, 2].map((team) => {
+    const paint = (g, hex) => {
+      const c = new T.Color(hex),
+        n = g.attributes.position.count;
+      g.setAttribute(
+        "color",
+        new T.Float32BufferAttribute(
+          Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]),
+          3,
+        ),
+      );
+      return g.toNonIndexed ? (g.index ? g.toNonIndexed() : g) : g;
+    };
+    const parts =
+      team === 0
+        ? [
+            paint(new T.CylinderGeometry(0.13, 0.13, 0.03, 14).translate(0, 0.02, 0), "#e8b84a"),
+            paint(new T.CylinderGeometry(0.09, 0.09, 0.035, 14).translate(0, 0.04, 0), "#2c4cc0"),
+            paint(new T.ConeGeometry(0.035, 0.09, 6).translate(0, 0.1, 0), "#ffd56d"),
+          ]
+        : team === 1
+          ? [
+              paint(new T.BoxGeometry(0.1, 0.12, 0.3).translate(0, 0.06, -0.02), "#c25a22"),
+              paint(new T.BoxGeometry(0.11, 0.025, 0.31).translate(0, 0.13, -0.02), "#f3e6c8"),
+              paint(new T.BoxGeometry(0.16, 0.03, 0.06).translate(0, 0.03, 0.1), "#6f8f74"),
+            ]
+          : [-1, 1].flatMap((side) => [
+              paint(
+                new T.BoxGeometry(0.05, 0.22, 0.09)
+                  .translate(0, 0.11, 0)
+                  .rotateZ(-side * 0.55)
+                  .translate(side * 0.04, 0, -0.02),
+                "#8b1439",
+              ),
+              paint(
+                new T.BoxGeometry(0.052, 0.06, 0.092)
+                  .translate(0, 0.2, 0)
+                  .rotateZ(-side * 0.55)
+                  .translate(side * 0.04, 0, -0.02),
+                "#dfe6ee",
+              ),
+            ]);
+    const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
+    g.computeVertexNormals();
+    return g;
+  });
   function make(u) {
     const kind = u.kind,
       variant = {
@@ -454,6 +510,15 @@ export async function view(w, progress) {
       }
       a.attachObject("arms", badge, "chest");
       a.badge = tab;
+      if (kind !== "hero") {
+        const crest = new T.Mesh(crestGeometry[u.team] || crestGeometry[0], crestMaterial);
+        crest.position.y = 0.06;
+        crest.scale.setScalar(1.25);
+        const holder = new T.Group();
+        holder.add(crest);
+        a.attachObject("crest", holder, "head");
+        a.crest = holder;
+      }
     }
     if (mounted(kind)) {
       const team = new T.Color(cloth[u.team]);
@@ -1378,6 +1443,7 @@ export async function view(w, progress) {
       a.root.visible = true;
       if (a.horse) a.horse.root.visible = true;
       animate(a, u, dt, t, s);
+      if (a.crest) a.crest.visible = heroMode;
       const isMine = !!mine && u.id === mine.id;
       if (!u.water && a.inst.material.userData.rim) {
         const rim = a.inst.material.userData.rim.value.copy(
@@ -1572,9 +1638,19 @@ export async function view(w, progress) {
         0,
         Math.min(1, u.hp / healthCap(s, u, stats[u.kind][0])),
       );
-      if (heroMode && (hurt || marked.has(u.id) || u.kind !== "w"))
+      // Soldado intacto e fora de combate não leva barra: o penacho do reino
+      // identifica o lado e a cabeça fica livre. Heróis sempre têm barra.
+      if (
+        heroMode &&
+        (u.kind === "hero" ||
+          hurt ||
+          marked.has(u.id) ||
+          threats.has(u.id) ||
+          sel ||
+          (u.damageAt != null && t - u.damageAt < 4))
+      )
         lifeBar(ctx, u, top, life, isMine, u.team === s.player, threats.has(u.id));
-      else if (hurt || marked.has(u.id) || u.kind !== "w") {
+      else if (!heroMode && (hurt || marked.has(u.id) || u.kind !== "w")) {
         ctx.fillStyle = "#101922";
         ctx.fillRect(top.x - 10, top.z - 2, 20, 5);
         ctx.fillStyle = colors[u.team];
