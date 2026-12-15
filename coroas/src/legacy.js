@@ -1,4 +1,8 @@
 // Evolução restrita à partida. Nenhuma transação aqui acessa o estoque da aldeia.
+// Regras de combate do Modo Herói (técnicas, progressão, talentos, itens e
+// ouro pessoal). Valem para o herói do jogador e, na mesma partida, para os
+// heróis rivais comandados pela IA: a origem do comando fica em `heroMode`.
+export const heroRules = (f) => !!(f?.heroMode || f?.sealed);
 export const milestones = [
   0, 10, 20, 35, 50, 70, 95, 120, 150, 185, 225, 265, 310, 355, 405,
 ];
@@ -52,12 +56,12 @@ export const catalog = [
     [0, 5],
   ],
 ];
-export const hasItem = (f, i) => !!f?.heroMode && !!f.pack?.includes(i);
+export const hasItem = (f, i) => !!heroRules(f) && !!f.pack?.includes(i);
 export const chosen = (f, i, choice) =>
-  f?.heroMode && level(f) >= stages[i] && f.perks?.[i] === choice;
+  heroRules(f) && level(f) >= stages[i] && f.perks?.[i] === choice;
 export const life = (f) =>
   320 +
-  (f?.heroMode
+  (heroRules(f)
     ? 9 * (level(f) - 1) +
       (chosen(f, 0, 1) ? 45 : 0) +
       (hasItem(f, 6) ? 130 : hasItem(f, 4) ? 100 : 0)
@@ -89,9 +93,9 @@ export const groupPower = (f) =>
   hasItem(f, 8) ? 1.2 : hasItem(f, 5) ? 1.15 : 1;
 export const recharge = (f) =>
   (hasItem(f, 7) ? 0.8 : hasItem(f, 3) ? 0.85 : 1) *
-  (f.heroMode && level(f) === 15 ? 0.9 : 1);
+  (heroRules(f) && level(f) === 15 ? 0.9 : 1);
 export function purse(f, n, s, h) {
-  if (!f.heroMode || n <= 0) return;
+  if (!heroRules(f) || n <= 0) return;
   f.coins = (f.coins || 0) + n;
   f.earned = (f.earned || 0) + n;
   if (h) {
@@ -116,7 +120,7 @@ export function initHero(f, h) {
 }
 export function selectTalent(f, h, i, n) {
   if (
-    !f.heroMode ||
+    !heroRules(f) ||
     !h ||
     h.hp <= 0 ||
     h.team !== f.id ||
@@ -141,7 +145,7 @@ export const resale = (i) =>
 export function shopError(f, i) {
   const item = catalog[i],
     bag = f.pack || [];
-  if (!item || !Number.isInteger(i) || !f.heroMode) return "Indisponível";
+  if (!item || !Number.isInteger(i) || !heroRules(f)) return "Indisponível";
   if (bag.includes(i) || bag.some((j) => catalog[j][4]?.includes(i)))
     return "Equipado";
   if (item[4]?.some((j) => !bag.includes(j))) return "Faltam peças";
@@ -149,9 +153,9 @@ export function shopError(f, i) {
   return (f.coins || 0) < item[1] ? "Falta ouro" : "";
 }
 export function trade(s, h, i, sell = false) {
-  const f = s.teams[s.player];
+  const f = s.teams[h?.team];
   if (
-    !f.heroMode ||
+    !heroRules(f) ||
     !h ||
     !s.units.includes(h) ||
     h.team !== f.id ||

@@ -9,7 +9,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | — | Técnicas novas: Dragão d'água, Mão do deserto e Investida relâmpago (substituem Salto, Escudo de areia e Flecha venenosa) | implementado · verificado | `test/selos.js`, `test/impulso.js`, `test/vinculo.js`, `test/selosFX.py`, `test/selosUI.py`, `test/tecnicasNovas.py` (capturas em `verificacao/tecnicas`) |
 | 1 | Marchas militares do rei | implementado · verificado | `test/melhorias.js`, `test/coroa.js`, `test/bateria.js` |
 | 2 | Escolta tática e formações | implementado · verificado | `test/escolta.js`, `test/escoltaUI.py` (capturas em `verificacao/escolta`) |
-| 3 | IA dos heróis adversários | pendente | |
+| 3 | IA dos heróis adversários | implementado · verificado | `test/rivais.js`, `test/rivaisFX.py` (capturas em `verificacao/rivais`) |
 | 4 | Especializações no nível 7 | pendente | |
 | 5 | Visão e reconhecimento | pendente | |
 | 6 | Recompensa pela cabeça do herói | pendente | |
@@ -54,3 +54,29 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 - Morte do líder: as reservas são liberadas e o último pedido fica guardado.
 - Dispensa parcial pela ficha (−); recrutas entram nas vagas abertas.
 - A ordem ativa aparece no botão (ícone e nome).
+
+## 3. Heróis rivais
+
+- Regras separadas da origem do comando: `heroRules(f)` (técnicas, alcance,
+  recarga, progressão, talentos, itens e ouro pessoal) vale para os três
+  reinos na partida do Modo Herói; `heroMode` continua indicando só o
+  controle humano. A economia, as construções e o exército dos rivais seguem
+  com a IA do reino.
+- Os rivais usam o kit atual (Dragão/Duplo, Mão/Sepulcro, Investida/
+  Tormenta); os poderes antigos são recusados para todos; a suprema só a
+  partir do nível 5. Gastam pontos de técnica, escolhem talentos (a
+  especialização do nível 7 espera o fim do combate) e compram itens com o
+  ouro pessoal perto do próprio Salão.
+- Percepção só com a visão do próprio reino, com atraso humano: 1,25 s
+  (fácil), 0,75 s (normal) e 0,5 s (difícil), variando ±20% por semente.
+- Avaliam vida, aliados, recargas, visão, ameaça à praça e objetivo; recuam
+  com pouca vida, reagrupam com o exército, defendem a praça, esquivam de
+  áreas anunciadas (mesma recarga de 5 s do jogador) e trocam de objetivo.
+- Personalidades: **Aurel** flanqueia e invade, usa o Duplo para fugir;
+  **Nadir** segura o território entre a praça e o exército, puxa o herói ou
+  o arqueiro com a Mão e lança o Sepulcro onde o grupo vai estar; **Elara**
+  caça criaturas e heróis, mantém distância de arco, troca para a espada de
+  perto e usa a Investida para atravessar filas ou fugir.
+- Herói rival caído (anunciado a todos): os outros pressionam aquele reino.
+- Regra comum nova: cura rápida (12 PV/s) perto do próprio Salão após 4 s
+  sem dano, para o jogador e para os rivais.

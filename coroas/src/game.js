@@ -8,8 +8,11 @@ import {
   purse,
   speedBoost,
   chosen,
+  heroRules,
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
+import { rivalHero } from "./rivalHero.js";
+import { RETORNO } from "./config/melhorias.js";
 import { royalMarch } from "./march.js";
 import { gainXP } from "./heroes.js";
 import {
@@ -183,7 +186,7 @@ export function cast(s, h, i, p, w, offset = 0) {
     h.hp <= 0 ||
     !s.units.includes(h) ||
     s.winner != null ||
-    (s.teams[h.team].heroMode &&
+    (heroRules(s.teams[h.team]) &&
       (i < 2 || h.bracing || h.swapUntil > s.time + offset)) ||
     h.roll ||
     h.stun > s.time ||
@@ -423,7 +426,7 @@ function explore(s) {
     const i = e.index,
       f = s.teams[team];
     const h = party.find((u) => u.kind === "hero");
-    if (h && f.heroMode) {
+    if (h && heroRules(f)) {
       purse(f, i === 6 ? 40 : 15, s, h);
       gainXP(s, h, i === 6 ? 25 : 10, note);
     }
@@ -1074,7 +1077,7 @@ export function planAI(w, s, f) {
     const i = (army.length + f.order) % 6;
     const k = ["sp", "ar", "sw", "ar", "sp", "sw"][i];
     const crowned =
-      !f.heroMode &&
+      !heroRules(f) &&
       army.length >= 2 &&
       !champion(s, f) &&
       recruit(s, f, "hero");
@@ -1127,6 +1130,10 @@ export function planAI(w, s, f) {
     if (i !== j) assign(s, [u], site(s, f, tasks[j]));
   }
   if (f.civilOnly) return;
+  // O herói rival segue a própria IA (rivalHero.js), fora do exército.
+  if (!f.heroMode && heroRules(f))
+    for (let i = army.length - 1; i >= 0; i--)
+      if (army[i].kind === "hero") army.splice(i, 1);
   if (f.heroMode) {
     for (let i = army.length - 1; i >= 0; i--)
       if (
@@ -1137,7 +1144,8 @@ export function planAI(w, s, f) {
       )
         army.splice(i, 1);
     if (!army.length) return;
-  } else if (army.some((u) => u.kind === "hero")) shopAI(s, f);
+  } else if (!heroRules(f) && army.some((u) => u.kind === "hero"))
+    shopAI(s, f);
   const enemies = s.teams.filter((e) => e !== f && !e.dead);
   if (!enemies.length) return;
   // Os rivais só usam placares públicos e observações com posição e prazo.
@@ -1342,7 +1350,8 @@ export function evade(w, s, list) {
   return n;
 }
 function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
-  const direct = isPilot(f, u);
+  const direct = isPilot(f, u),
+    ruled = u.kind === "hero" && heroRules(f);
   u.cd = Math.max(0, u.cd - dt);
   if (u.cd < 1e-8) u.cd = 0;
   if (u.stun > now || (direct ? u.casting > now : u.casting >= now)) {
@@ -1461,7 +1470,7 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
           }
         }
     if (t) {
-      const elara = direct && u.team === 2 && !u.blade;
+      const elara = ruled && u.team === 2 && !u.blade;
       const reach = elara
         ? chosen(f, 1, 0)
           ? 18
@@ -1475,12 +1484,12 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
         u.angle = Math.atan2(t.x - u.x, t.z - u.z);
         u.mode = "attack";
         if (!u.cd) {
-          u.cd = direct
+          u.cd = ruled
             ? u.team === 1 && chosen(f, 1, 0)
               ? 1.0625
               : 1.25
             : 1.5;
-          if (direct)
+          if (ruled)
             u.combo = now - u.hit < 2.1 ? ((u.combo || 0) % 3) + 1 : 1;
           u.swing = (u.swing || 0) + 1;
           u.hit = now;
@@ -1495,12 +1504,12 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
             d *= 1.4;
             delete u.counterUntil;
           }
-          if (direct && u.combo === 3 && u.team !== 2) d *= 1.25;
+          if (ruled && u.combo === 3 && u.team !== 2) d *= 1.25;
           if (t.type && ranged) d *= 0.33;
           if (u.kind === "sp" && mounted(t.kind)) d *= 1.5;
           if (t.type) d *= siegeFactor(s, f);
           else if (f.heart > s.time) d *= 1.35;
-          if (u.kind === "hero" && !direct) d *= 1 + 0.08 * (u.rank || 0);
+          if (u.kind === "hero" && !ruled) d *= 1 + 0.08 * (u.rank || 0);
           if (u.power > s.time) d *= 1.45;
           if (u.weaken > s.time) d *= 0.5;
           if (
@@ -1518,7 +1527,7 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
             at: s.time + (ranged && !elara ? 0.75 : 0.5) + travel,
             finisher:
               counter ||
-              (direct && (u.team === 2 ? u.swing % 3 === 0 : u.combo === 3)),
+              (ruled && (u.team === 2 ? u.swing % 3 === 0 : u.combo === 3)),
             travel,
             mounted: mounted(u.kind),
             from: u.id,
@@ -1591,8 +1600,11 @@ export function migrate(w, s) {
       );
     for (const u of s.units) delete u.flash;
   }
-  if (player.heroMode && !player.sealVersion)
-    initHero(player, champion(s, player));
+  // Partidas do Modo Herói salvas antes da IA dos rivais: mesmas regras.
+  if (player.heroMode)
+    for (const t of s.teams) if (t !== player && t.sealed == null) t.sealed = true;
+  for (const t of s.teams)
+    if (heroRules(t) && !t.sealVersion) initHero(t, champion(s, t));
   if (!s.mobilization) {
     // Partidas anteriores já pagaram pelos civis em treino.
     for (const u of [...s.units]) {
@@ -1825,7 +1837,7 @@ function worldTick(w, s) {
       if (a.hall) {
         const team = s.teams[a.team],
           hero = champion(s, team);
-        if (team.heroMode && hero && dist(hero, target) < 34) {
+        if (heroRules(team) && hero && dist(hero, target) < 34) {
           purse(team, target.type === "salao" ? 90 : 30, s, hero);
           gainXP(s, hero, target.type === "salao" ? 50 : 15, note);
         }
@@ -1882,7 +1894,7 @@ function worldTick(w, s) {
       });
     }
     if (
-      f.heroMode &&
+      heroRules(f) &&
       s.time >= f.revive &&
       !s.units.some((u) => u.team === f.id && u.kind === "hero")
     ) {
@@ -1944,7 +1956,7 @@ function worldTick(w, s) {
       }
     } else f.relief = 0;
     if (
-      list.length + (f.heroMode && !champion(s, f) ? 1 : 0) < q.cap &&
+      list.length + (heroRules(f) && !champion(s, f) ? 1 : 0) < q.cap &&
       a[1] > 20 &&
       f.mood >= 40
     ) {
@@ -2007,14 +2019,32 @@ function worldTick(w, s) {
           history(f).active += step;
           if (
             f.auto &&
-            !f.heroMode &&
+            !heroRules(f) &&
             !f.civilOnly &&
             u.xp >= 50 &&
             f.path == null
           )
             specialize(s, f, f.plan === 2 ? 1 : f.plan === 1 ? 0 : f.order % 2);
         }
-        if (
+        if (u.kind === "hero" && heroRules(f)) {
+          // Cura rápida em segurança perto do próprio Salão (mesma regra
+          // para o jogador e para os rivais).
+          if (
+            hall &&
+            u.hp < life(f) &&
+            dist(u, hall.gate || hall) < RETORNO.curaRaio &&
+            s.time - (u.hurt ?? -99) > RETORNO.seguro
+          )
+            u.hp = Math.min(life(f), u.hp + RETORNO.cura * step);
+          if (!u.ambush && f.auto && !f.civilOnly && !f.heroMode) {
+            rivalHero(w, s, f, u, threats);
+            if (u.roll) {
+              rollStep(w, u, s.time + step);
+              u.mode = "walk";
+              continue;
+            }
+          }
+        } else if (
           !u.ambush &&
           f.auto &&
           !f.civilOnly &&

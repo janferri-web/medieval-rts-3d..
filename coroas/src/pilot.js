@@ -7,6 +7,7 @@ import {
   initHero,
   life,
   chosen,
+  heroRules,
 } from "./legacy.js";
 // Os controles pertencem à partida local. O vetor do joystick nunca vai para o salvamento.
 import { dist, edge } from "./world.js";
@@ -92,6 +93,15 @@ export function setPilot(s, on) {
     for (const u of owned(s, f)) delete u.relief;
   }
   if (on && !h) f.revive ??= s.time + 45;
+  // Na partida do Modo Herói, os três reinos seguem as mesmas regras de
+  // herói; só o comando muda (jogador ou IA).
+  for (const t of s.teams) {
+    if (t === f) continue;
+    t.sealed = on;
+    const rival = champion(s, t);
+    if (on) initHero(t, rival);
+    else if (rival) lower(rival);
+  }
   f.auto = on;
   f.civilOnly = false;
   f.escortRequested = false;
@@ -345,7 +355,7 @@ export function skillPoints(f) {
 }
 export function upgrade(f, i) {
   if (
-    !f.heroMode ||
+    !heroRules(f) ||
     !Number.isInteger(i) ||
     i < 2 ||
     level(f) < nextUnlock(f, i) ||

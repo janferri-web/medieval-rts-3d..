@@ -19,6 +19,7 @@ import {
   groupPower,
   recharge,
   purse,
+  heroRules,
 } from "./legacy.js";
 import { history, moment, paired } from "./mastery.js";
 import { dist } from "./world.js";
@@ -160,7 +161,7 @@ export const gear = [
     "#ff836c",
   ],
 ];
-export const equipped = (f, i) => !f.heroMode && !!f.items?.includes(i);
+export const equipped = (f, i) => !heroRules(f) && !!f.items?.includes(i);
 export const refund = (i) => Math.floor((gear[i][1] * 7) / 10);
 export function exchange(s, f, i, sell = false) {
   const item = gear[i];
@@ -204,7 +205,7 @@ export function gainXP(s, h, amount, note) {
   h.xp = (h.xp || 0) + amount;
   f.heroXP = h.xp;
   h.rank = Math.min(3, Math.floor(h.xp / 50));
-  if (f.heroMode) {
+  if (heroRules(f)) {
     h.level = level(f);
     if (h.level > before) {
       h.hp = Math.min(life(f), h.hp + life(f) - cap);
@@ -260,9 +261,9 @@ export function battleXP(s, team, enemy, note, attacker) {
 export function cooldown(f, i) {
   return (
     Math.ceil(
-      (f.heroMode && i >= 2 ? technique(f, i)[2] : spells[f.id][i][2]) *
+      (heroRules(f) && i >= 2 ? technique(f, i)[2] : spells[f.id][i][2]) *
         recharge(f) *
-        (f.heroMode ? 1 - (f.runes?.[i] || 0) * 0.06 : 1) *
+        (heroRules(f) ? 1 - (f.runes?.[i] || 0) * 0.06 : 1) *
         (equipped(f, 4) ? 0.8 : 1) *
         (i === 0 && paired(f, 1) ? 0.85 : 1) *
         4,
@@ -283,7 +284,7 @@ export function incoming(s, u, amount, creature = false) {
     amount *= 0.94;
   let d = amount * guardFactor(u, s.time);
   if (u.kind === "hero") {
-    if (f.heroMode) d *= armor(f);
+    if (heroRules(f)) d *= armor(f);
     if (equipped(f, 1)) d *= 0.82;
     if (creature && equipped(f, 5)) d *= 0.7;
   }
@@ -305,7 +306,7 @@ export function incoming(s, u, amount, creature = false) {
 export function bonus(s, u, t, attack) {
   const f = s.teams[u.team];
   let k =
-    f.heroMode && u.kind === "hero"
+    heroRules(f) && u.kind === "hero"
       ? strength(f, attack, t)
       : u.escort
         ? groupPower(f)
@@ -371,7 +372,7 @@ export function lockTarget(s, h, p, range) {
 // A prévia e a simulação usam o mesmo segmento e as mesmas bordas.
 export function skillPlan(w, s, h, i, p) {
   const f = s.teams[h.team],
-    sealed = !!f.heroMode,
+    sealed = heroRules(f),
     spell = sealed ? technique(f, i) : spells[h.team]?.[i];
   if (sealed && selfCast(f, i)) p = h;
   if (!spell || i < 2 || !Number.isFinite(p?.x) || !Number.isFinite(p?.z))
@@ -504,7 +505,7 @@ export function prepareSkill(s, h, i, p, w, note, offset = 0) {
     !w ||
     h.casting > s.time ||
     (i === 3 &&
-      !(s.teams[h.team].heroMode ? level(s.teams[h.team]) >= 5 : h.rank >= 1))
+      !(heroRules(s.teams[h.team]) ? level(s.teams[h.team]) >= 5 : h.rank >= 1))
   )
     return false;
   const fx = skillPlan(w, s, h, i, p);

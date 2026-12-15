@@ -1,6 +1,6 @@
 import { dist } from "./world.js";
 import { inSight, sources } from "./sight.js";
-import { level } from "./legacy.js";
+import { level, heroRules } from "./legacy.js";
 
 export function freeLanding(w, s, h, q) {
   const g = s.events[6]?.guard;
@@ -47,7 +47,7 @@ export function tideStep(w, s, move, impact) {
   const u = s.tide;
   if (!u) return;
   const h = s.units.find((t) => t.id === u.master && t.hp > 0);
-  if (!h || !s.teams[u.team].heroMode || s.time >= u.until) {
+  if (!h || !heroRules(s.teams[u.team]) || s.time >= u.until) {
     s.splash = { x: u.x, z: u.z, at: s.time };
     delete s.tide;
     return;
