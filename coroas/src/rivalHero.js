@@ -22,10 +22,12 @@ const hash = (a, b) => {
 };
 // Talentos (níveis 3, 7 e 12) e itens por personalidade; a semente da
 // partida troca uma escolha de vez em quando, para os rivais não repetirem.
+// No nível 7 a especialização preferida (Assassino, Imperador, Venenosa)
+// vale em metade das partidas; na outra metade a semente sorteia entre as três.
 const TALENTOS = [
-  [0, 1, 1],
-  [1, 0, 0],
   [0, 0, 1],
+  [1, 0, 0],
+  [0, 1, 1],
 ];
 const COMPRAS = [
   [0, 3, 1, 2, 7, 5, 8, 4, 6],
@@ -57,7 +59,10 @@ function grow(s, f, h) {
   stages.forEach((n, i) => {
     if (level(f) < n || f.perks?.[i] != null) return;
     let c = TALENTOS[f.id][i];
-    if (hash(s.seed, f.id * 11 + i) < 0.25) c = 1 - c;
+    const roll = hash(s.seed, f.id * 11 + i);
+    if (i === 1) {
+      if (roll >= 0.5) c = Math.floor((roll - 0.5) * 6) % 3;
+    } else if (roll < 0.25) c = 1 - c;
     // A especialização do nível 7 pode esperar o fim de um combate.
     if (i === 1 && h.brain.fighting) return;
     selectTalent(f, h, i, c);

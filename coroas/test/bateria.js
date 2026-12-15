@@ -176,7 +176,9 @@ function run(sc) {
       } else dead = false;
       if (h && s.time % 1 === 0 && sc.plan !== 8) {
         const lvl = level(f);
-        for (let i = 0; i < 3; i++) selectTalent(f, h, i, (sc.k + i) % 2);
+        // Nível 7: as três especializações se alternam pelas sementes.
+        for (let i = 0; i < 3; i++)
+          selectTalent(f, h, i, i === 1 ? sc.k % 3 : (sc.k + i) % 2);
         if (spec.chooseSpecialization && lvl >= 7)
           spec.chooseSpecialization(s, f, sc.choice);
         for (const j of [1, 4, 6, 3, 2, 7, 0, 5, 8]) trade(s, h, j);

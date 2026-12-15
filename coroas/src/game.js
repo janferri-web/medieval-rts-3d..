@@ -7,7 +7,6 @@ import {
   healthCap,
   purse,
   speedBoost,
-  chosen,
   heroRules,
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
@@ -93,6 +92,14 @@ import {
   clearNest,
 } from "./dragon.js";
 import { dist, edge, cell } from "./world.js";
+import {
+  is as specIs,
+  migrateSpec,
+  bowReach,
+  poison,
+  spreadPoison,
+  swordCharge,
+} from "./specialization.js";
 export const names = ["Aurora", "Areia", "Falcão"],
   colors = ["#66c6ff", "#ffbc50", "#ff7768"];
 export const title = {
@@ -222,7 +229,7 @@ export function cast(s, h, i, p, w, offset = 0) {
     if (key === "heal") {
       u.hp = Math.min(
         healthCap(s, u, stats[u.kind][0]),
-        u.hp + (f.id === 0 && chosen(f, 1, 0) ? 50 : f.path === 0 ? 45 : 30),
+        u.hp + (f.path === 0 ? 45 : 30),
       );
       u.heal = s.time + 1;
     } else u[key] = Math.max(u[key] || 0, s.time + duration);
@@ -1144,8 +1151,7 @@ export function planAI(w, s, f) {
       )
         army.splice(i, 1);
     if (!army.length) return;
-  } else if (!heroRules(f) && army.some((u) => u.kind === "hero"))
-    shopAI(s, f);
+  } else if (!heroRules(f) && army.some((u) => u.kind === "hero")) shopAI(s, f);
   const enemies = s.teams.filter((e) => e !== f && !e.dead);
   if (!enemies.length) return;
   // Os rivais só usam placares públicos e observações com posição e prazo.
@@ -1472,9 +1478,7 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
     if (t) {
       const elara = ruled && u.team === 2 && !u.blade;
       const reach = elara
-        ? chosen(f, 1, 0)
-          ? 18
-          : 14
+        ? bowReach(f)
         : t.type
           ? Math.max(3.25, stats[u.kind][2])
           : Math.max(t.kind === "dragon" ? 5.6 : 0, stats[u.kind][2]);
@@ -1484,13 +1488,8 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
         u.angle = Math.atan2(t.x - u.x, t.z - u.z);
         u.mode = "attack";
         if (!u.cd) {
-          u.cd = ruled
-            ? u.team === 1 && chosen(f, 1, 0)
-              ? 1.0625
-              : 1.25
-            : 1.5;
-          if (ruled)
-            u.combo = now - u.hit < 2.1 ? ((u.combo || 0) % 3) + 1 : 1;
+          u.cd = ruled ? 1.25 : 1.5;
+          if (ruled) u.combo = now - u.hit < 2.1 ? ((u.combo || 0) % 3) + 1 : 1;
           u.swing = (u.swing || 0) + 1;
           u.hit = now;
           // O contato coincide com o passo que resolve o dano, entre 250 e 500 ms.
@@ -1539,6 +1538,9 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
             tx: t.x,
             tz: t.z,
             d,
+            // Especializações de Elara: flecha venenosa e carga da espada.
+            venom: elara && specIs(f, 2, 1),
+            sword: ruled && u.team === 2 && !!u.blade && specIs(f, 2, 2),
           });
         }
         return;
@@ -1602,9 +1604,12 @@ export function migrate(w, s) {
   }
   // Partidas do Modo Herói salvas antes da IA dos rivais: mesmas regras.
   if (player.heroMode)
-    for (const t of s.teams) if (t !== player && t.sealed == null) t.sealed = true;
+    for (const t of s.teams)
+      if (t !== player && t.sealed == null) t.sealed = true;
   for (const t of s.teams)
     if (heroRules(t) && !t.sealVersion) initHero(t, champion(s, t));
+  // Talentos antigos do nível 7 viram uma escolha livre entre três especializações.
+  for (const t of s.teams) migrateSpec(t);
   if (!s.mobilization) {
     // Partidas anteriores já pagaram pelos civis em treino.
     for (const u of [...s.units]) {
@@ -1832,6 +1837,14 @@ function worldTick(w, s) {
     target.damageAt = s.time;
     target.lastDamage = impact;
     target.magicHit = !!a.magic;
+    if (target.hp > 0 && !a.hall && a.target >= 0) {
+      if (a.venom) poison(s, target, { id: a.from, team: a.team });
+      if (a.sword) {
+        const actor = s.units.find((u) => u.id === a.from && u.hp > 0);
+        if (actor) swordCharge(s, actor, target, deal);
+      }
+    }
+    if (target.hp <= 0 && !a.hall && a.target >= 0) spreadPoison(s, target);
 
     if (target.hp <= 0) {
       if (a.hall) {

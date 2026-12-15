@@ -2,6 +2,7 @@
 // Regras de combate do Modo Herói (técnicas, progressão, talentos, itens e
 // ouro pessoal). Valem para o herói do jogador e, na mesma partida, para os
 // heróis rivais comandados pela IA: a origem do comando fica em `heroMode`.
+import { specs, migrateSpec } from "./specialization.js";
 export const heroRules = (f) => !!(f?.heroMode || f?.sealed);
 export const milestones = [
   0, 10, 20, 35, 50, 70, 95, 120, 150, 185, 225, 265, 310, 355, 405,
@@ -20,20 +21,8 @@ export const talents = (f) => [
     ["Passo leve", "+6% de velocidade"],
     ["Vigor", "+45 PV"],
   ],
-  [
-    [
-      ["Paladino", "Duplo cura 20 PV ao surgir"],
-      ["Conquistador", "+25% contra edifícios"],
-    ],
-    [
-      ["Duelista", "Ataques 15% mais rápidos"],
-      ["Miragem", "Esquiva a cada 3 s"],
-    ],
-    [
-      ["Atiradora", "+4 m de alcance"],
-      ["Caçadora", "+40% contra criaturas"],
-    ],
-  ][f.id],
+  // Nível 7: especialização exclusiva entre três (ver specialization.js).
+  specs[f.id].map(([name, , gain, loss]) => [name, gain, loss]),
   [
     ["Muralha", "−10% de dano recebido"],
     ["Fúria", "+15% nos ataques básicos"],
@@ -85,8 +74,6 @@ export function strength(f, attack, t) {
     k *=
       (chosen(f, 2, 1) ? 1.15 : 1) *
       (hasItem(f, 6) ? 1.28 : hasItem(f, 1) ? 1.2 : 1);
-  if (f.id === 0 && chosen(f, 1, 1) && t.type) k *= 1.25;
-  if (f.id === 2 && chosen(f, 1, 1) && t.team === -1) k *= 1.4;
   return k;
 }
 export const groupPower = (f) =>
@@ -111,6 +98,7 @@ export function initHero(f, h) {
   }
   f.pack ??= [];
   f.perks ??= [];
+  migrateSpec(f);
   f.coins ??= 0;
   if (h) {
     if (f.id === 2) h.blade = !!f.blade;
@@ -127,11 +115,12 @@ export function selectTalent(f, h, i, n) {
     !Number.isInteger(i) ||
     !stages[i] ||
     level(f) < stages[i] ||
-    ![0, 1].includes(n) ||
+    !(i === 1 ? [0, 1, 2] : [0, 1]).includes(n) ||
     f.perks?.[i] != null
   )
     return false;
   const max = life(f);
+  f.specVersion = 1;
   (f.perks ??= [])[i] = n;
   h.hp += life(f) - max;
   return true;

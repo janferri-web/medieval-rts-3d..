@@ -1050,6 +1050,61 @@ export function criarCena(
     grao(lado(u, v * 6, 0.35, 1.9 - v * 1.4), 0.07, 0xabed46, 0.8 * (1 - v));
   }
 
+  // Raio secundário (Senhora da Tempestade), gota que salta (Caçadora
+  // Venenosa) e descarga em área (Espadachim Elétrica).
+  function encadear(s, a, dt, t) {
+    const k = 1 - dt / 0.45,
+      seed = Math.round(a.at * 4) * 31 + Math.floor(t * 24);
+    if (a.burst) {
+      if (!(meu2(s, a.team) || mostrar(a.burst, a))) return;
+      const w = saida(dt / 0.3);
+      aura(acima(a.burst, 0.9), 0.8 + 3.2 * w, 0x7a9bff, 0.55 * k);
+      aura(acima(a.burst, 0.9), 0.5, 0xf2f6ff, dt < 0.08 ? 0.9 : 0);
+      for (let i = 0; i < 8; i++) {
+        const ang = i * 0.785 + noise(i, seed) * 0.5;
+        descarga(acima(a.burst, 0.7), lado(a.burst, ang, 1 + 3 * w, 0.15), 0.07 * k, i % 2 ? 0xd3fbff : 0x8f8bff, seed + i, 0.7, k, 0.6);
+      }
+      mancha(acima(a.burst, 0.05), 3.6 * w + 0.4, 3.6 * w + 0.4, 0x24306a, 0.32 * k, 0, seed);
+      return;
+    }
+    for (const l of a.links || []) {
+      const u = s.units.find((x) => x.id === l.to);
+      if (!u) continue;
+      if (!(meu2(s, a.team) || mostrar(u, a) || mostrar(l.from, a))) continue;
+      const de = acima(l.from, 1.1),
+        para = acima(u, 1.0);
+      if (a.venom) {
+        const w = limite(dt / 0.35),
+          m = misturar(de, para, w);
+        m.y += Math.sin(w * Math.PI) * 1.8;
+        grao(m, 0.18, 0xabed46, k);
+        aura(m, 0.45, 0x6fbf2a, 0.45 * k);
+        if (w >= 1) nuvem(acima(u, 1.1), 0.9, 0.6, 0x7fbf2a, 0.5 * k, seed, 1);
+      } else {
+        descarga(de, para, (dt < 0.08 ? 0.12 : 0.07) * k, dt < 0.08 ? 0xf2f6ff : 0xa9c4ff, seed, 0.9, k, dt < 0.08 ? 0.9 : 0.4);
+        aura(para, 0.6, 0x6a8cff, 0.45 * k);
+      }
+    }
+  }
+  // Cargas da espada: uma faísca por golpe; na carga máxima a lâmina brilha
+  // (o rival sabe que a próxima espadada descarrega).
+  function cargas(u, t) {
+    const sword = arma(u.id);
+    if (!sword) return;
+    const n = Math.min(4, u.charge),
+      cheia = n >= 4,
+      seed = u.id * 5 + Math.floor(t * 16);
+    for (let i = 0; i < n; i++) {
+      const x = (i + 1) / 5;
+      aura(misturar(sword.base, sword.tip, x), cheia ? 0.2 : 0.13, 0xbfd8ff, 0.75);
+    }
+    if (cheia) {
+      aura(sword.tip, 0.45 + 0.1 * Math.sin(t * 18), 0x5f86ff, 0.5);
+      descarga(sword.base, sword.tip, 0.03, 0xd3fbff, seed, 0.25, 0.9);
+    }
+  }
+  const meu2 = (s, team) => s.player != null && team === s.player;
+
   // TEMPESTADE — Raio: arcos correm pela lâmina na carga; o golpe desce
   // do céu com núcleo branco por um instante, galhos azul-violeta dentro
   // do raio e reflexo azul no chão, que se apaga junto com as faíscas.
@@ -1312,6 +1367,15 @@ export function criarCena(
       if (!u || !(meu(u.team) || mostrar(u, q))) continue;
       pulso(u, q, t);
     }
+    // Especializações: raios encadeados, salto do veneno, descarga da espada.
+    for (const a of s.arcs || []) {
+      const dt = t - a.at;
+      if (dt < 0 || dt > 0.45) continue;
+      encadear(s, a, dt, t);
+    }
+    for (const u of s.units || [])
+      if (u.kind === "hero" && u.team === 2 && u.hp > 0 && u.charge > 0 && u.blade && (meu(u.team) || mostrar(u, u)))
+        cargas(u, t);
     for (const l of lotes) {
       l.visible = l.count > 0;
       if (l.count) l.instanceMatrix.needsUpdate = true;

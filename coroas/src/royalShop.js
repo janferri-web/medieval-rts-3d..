@@ -9,6 +9,19 @@ import {
   milestones,
   life,
 } from "./legacy.js";
+import { specs } from "./specialization.js";
+// Três cartões pequenos: ícone, vantagem e o que se perde. A escolha pode
+// esperar (Depois) e fica marcada no herói.
+function specCards(f) {
+  return `<h4>Especialização · uma por partida</h4>
+  <div class="specs">${specs[f.id]
+    .map(
+      ([name, icon, gain, loss], n) =>
+        `<button data-act="perk-1-${n}">${pic(icon)}<b>${name}</b><small class="gain">${gain}</small><small class="loss">${loss}</small></button>`,
+    )
+    .join("")}</div>
+  <button class="later" data-act="resume">Depois</button>`;
+}
 export function talentsUI(f) {
   const lvl = level(f);
   const i = stages.findIndex((n, j) => n <= lvl && f.perks?.[j] == null);
@@ -23,7 +36,9 @@ export function talentsUI(f) {
   ${
     i < 0
       ? ""
-      : `<h4>${["Passiva", "Especialização", "Talento"][i]} · Escolha uma por partida</h4>
+      : i === 1
+        ? specCards(f)
+        : `<h4>${["Passiva", "Especialização", "Talento"][i]} · Escolha uma por partida</h4>
   <div class="talents gifts">${talents(f)
     [i].map(
       ([name, desc], n) =>

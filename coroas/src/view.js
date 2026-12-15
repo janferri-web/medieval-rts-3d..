@@ -1592,7 +1592,7 @@ export async function view(w, progress) {
                 : Math.max(0, 1 - (t - m.release) / 0.25);
             rim.lerp(elementRim[m.key] || rimNone, Math.min(1, k * k * 1.2));
           }
-        } else if (u.kind === "hero" && u.sandWard > t && u.sandHP > 0)
+        } else if (u.sandWard > t && u.sandHP > 0)
           rim.lerp(elementRim.manto, 0.45);
       }
       const sel = selection.has(u.id),

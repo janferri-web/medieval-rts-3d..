@@ -11,7 +11,6 @@ import {
 } from "./seals.js";
 import { sources, inSight } from "./sight.js";
 import {
-  chosen,
   level,
   life,
   armor,
@@ -24,6 +23,17 @@ import {
 import { history, moment, paired } from "./mastery.js";
 import { dist } from "./world.js";
 import { leaveBrush, expose } from "./ambush.js";
+import {
+  is as specIs,
+  specCooldown,
+  specCooldownAdd,
+  specDamage,
+  isolated,
+  guardianShield,
+  sandWall,
+  chainLightning,
+} from "./specialization.js";
+import { ESPECIALIZACAO as ESP } from "./config/melhorias.js";
 
 export const heroHealth = 320;
 export const passives = [
@@ -215,11 +225,13 @@ export function gainXP(s, h, amount, note) {
         h.level +
         (h.level === 5
           ? " · Suprema"
-          : h.level === 10
-            ? " · Suprema II"
-            : h.level === 15
-              ? " · Lendário"
-              : "");
+          : h.level === 7 && before < 7
+            ? " · Especialização"
+            : h.level === 10
+              ? " · Suprema II"
+              : h.level === 15
+                ? " · Lendário"
+                : "");
       moment(s, f, label);
       note(s, h.team, label, h);
     }
@@ -266,8 +278,11 @@ export function cooldown(f, i) {
         (heroRules(f) ? 1 - (f.runes?.[i] || 0) * 0.06 : 1) *
         (equipped(f, 4) ? 0.8 : 1) *
         (i === 0 && paired(f, 1) ? 0.85 : 1) *
+        specCooldown(f, i) *
         4,
-    ) / 4
+    ) /
+      4 +
+    specCooldownAdd(f, i)
   );
 }
 export function incoming(s, u, amount, creature = false) {
@@ -282,7 +297,7 @@ export function incoming(s, u, amount, creature = false) {
     )
   )
     amount *= 0.94;
-  let d = amount * guardFactor(u, s.time);
+  let d = amount * guardFactor(u, s.time) * guardianShield(s, u);
   if (u.kind === "hero") {
     if (heroRules(f)) d *= armor(f);
     if (equipped(f, 1)) d *= 0.82;
@@ -320,6 +335,7 @@ export function bonus(s, u, t, attack) {
     )
   )
     k *= 1.1;
+  if (u.kind === "hero" && heroRules(f)) k *= specDamage(s, f, u, t, attack);
   if (u.kind === "hero") {
     if (equipped(f, 2)) k *= 1.2;
     if (equipped(f, 5) && t.team === -1) k *= 1.35;
@@ -334,9 +350,7 @@ export function bonus(s, u, t, attack) {
 export function lockTarget(s, h, p, range) {
   if (!p) return null;
   const lights = sources(s, h.team);
-  const pool = s.units.filter(
-    (u) => u.team !== h.team && u.hp > 0 && u !== h,
-  );
+  const pool = s.units.filter((u) => u.team !== h.team && u.hp > 0 && u !== h);
   for (const e of s.events || []) if (e.guard?.hp > 0) pool.push(e.guard);
   const ok = pool.filter(
     (u) => dist(h, u) <= range + 0.5 && inSight(lights, u),
@@ -377,9 +391,16 @@ export function skillPlan(w, s, h, i, p) {
   if (sealed && selfCast(f, i)) p = h;
   if (!spell || i < 2 || !Number.isFinite(p?.x) || !Number.isFinite(p?.z))
     return;
-  const [name, , , key, duration, range, radius, delay, damage] = spell;
+  let [name, , , key, duration, range, radius, delay, damage] = spell;
   const evolved = sealed && i === 3 && level(f) >= 10;
-  const r = radius + (evolved && f.id === 1 ? 1.5 : 0);
+  let r = radius + (evolved && f.id === 1 ? 1.5 : 0);
+  // Especializações do nível 7 que mudam área e prisão.
+  if (sealed && key === "sepulcro" && specIs(f, 1, 0)) {
+    r += ESP.imperadorRaio;
+    duration += ESP.imperadorPrisao;
+  }
+  if (sealed && key === "mao" && specIs(f, 1, 2))
+    duration += ESP.carrascoPrende;
   let error = null,
     lock = null;
   if (sealed && lockOn(key)) {
@@ -564,12 +585,18 @@ export function travelSkill(w, s, h, fx, time) {
 function poisonStep(s, impact) {
   if (!s.poison?.length) return;
   const pool = [...s.units, ...s.events.map((e) => e.guard)];
-  s.poison = s.poison.filter((q) => {
-    const u = pool.find(
-      (u) => u && u.id === q.id && u.team === q.team && u.hp > 0,
-    );
-    if (!u) return false;
+  const find = (q) =>
+    pool.find((u) => u && u.id === q.id && u.team === q.team && u.hp > 0);
+  // Copia a lista: uma morte por veneno pode espalhar uma nova dose.
+  for (const q of [...s.poison]) {
+    const u = find(q);
+    if (!u) {
+      q.left = 0;
+      continue;
+    }
     if (s.time >= q.next) {
+      q.next++;
+      q.left--;
       impact(u, {
         from: q.from,
         team: q.owner,
@@ -577,11 +604,9 @@ function poisonStep(s, impact) {
         d: q.d,
         magic: true,
       });
-      q.next++;
-      q.left--;
     }
-    return q.left > 0 && u.hp > 0;
-  });
+  }
+  s.poison = s.poison.filter((q) => q.left > 0 && find(q));
 }
 // Mão do deserto: o alvo agarrado é arrastado em 0,5 s, sem atravessar paredes.
 function pullStep(w, s) {
@@ -641,22 +666,32 @@ function dragonFlight(w, s, h, fx, impact) {
   fx.at = s.time;
   fx.end = hit;
   fx.push = { x: kx, z: kz };
+  // Assassino das Marés: só o alvo escolhido, mais forte se estiver isolado.
+  const f = s.teams[fx.team];
+  const assassin = specIs(f, 0, 0);
+  const lone = assassin && target && !late && isolated(s, target);
+  fx.focus = assassin;
   for (const t of [...s.units, ...s.events.map((e) => e.guard)]) {
     if (!t || t.hp <= 0 || t.team === fx.team) continue;
     const main = t === target && !late;
-    if (!main && dist(t, hit) > fx.r) continue;
+    if (!main && (assassin || dist(t, hit) > fx.r)) continue;
     if (t.roll?.until >= s.time) {
       t.avoided = s.time;
       continue;
     }
     impact(t, {
-      d: fx.damage * (main ? 1 : 0.5) * might(s, h, t),
+      d:
+        fx.damage *
+        (main ? 1 : 0.5) *
+        (main && lone ? ESP.assassinoIsolado : 1) *
+        might(s, h, t),
       from: h.id,
       team: h.team,
       target: t.id,
       magic: true,
     });
-    if (t.hp <= 0 || t.team < 0) continue;
+    if (main && lone) fx.lone = true;
+    if (t.hp <= 0 || t.team < 0 || assassin) continue;
     // O jato empurra 1,8 m na direção do avanço, sem atravessar barreiras.
     const q = { x: t.x + kx * 1.8, z: t.z + kz * 1.8 };
     if (safe(w, s, t, q) && w.free(q.x, q.z)) {
@@ -711,11 +746,14 @@ function grab(w, s, h, fx, impact) {
     fx.pullTo = { x: to.x, z: to.z };
     fx.grabbed = s.time;
   }
+  if (h) fx.wall = sandWall(s, h).length;
   return true;
 }
 // Sepulcro: quem continuar preso ao fim da prisão é esmagado uma vez.
 function crushStep(s, fx, impact) {
   fx.crushed = s.time;
+  // Carrasco das Dunas troca o esmagamento por dano contra imobilizados.
+  if (specIs(s.teams[fx.team], 1, 2)) return;
   const h = s.units.find((u) => u.id === fx.id) || {
     id: fx.id,
     team: fx.team,
@@ -736,6 +774,7 @@ function crushStep(s, fx, impact) {
 export function magicStep(w, s, impact) {
   poisonStep(s, impact);
   pullStep(w, s);
+  if (s.arcs?.length) s.arcs = s.arcs.filter((a) => s.time - a.at < 1);
   if (!s.magic?.length) return;
   s.magic = s.magic.filter((fx) => {
     if (fx.done) {
@@ -748,7 +787,15 @@ export function magicStep(w, s, impact) {
         crushStep(s, fx, impact);
       return (
         s.time <
-        fx.at + Math.max(1, fx.key === "sepulcro" ? fx.duration + 0.6 : 0)
+        fx.at +
+          Math.max(
+            1,
+            fx.key === "sepulcro"
+              ? fx.duration + 0.6
+              : fx.key === "manto"
+                ? fx.duration
+                : 0,
+          )
       );
     }
     let h = s.units.find((u) => u.id === fx.id && u.hp > 0);
@@ -778,13 +825,15 @@ export function magicStep(w, s, impact) {
       fx.landing = fx.end = q;
       summon(s, h, fx);
       const f = s.teams[h.team];
-      if (chosen(f, 1, 0)) {
-        h.hp = Math.min(life(f), h.hp + 20);
+      if (specIs(f, 0, 1)) {
+        h.hp = Math.min(life(f), h.hp + ESP.clonesCura);
         h.heal = s.time + 1;
       }
       return true;
     }
     if (fx.key === "mao") return grab(w, s, h, fx, impact);
+    const hits = [];
+    const storm = specIs(s.teams[h.team], 2, 0);
     for (const t of [...s.units, ...s.events.map((e) => e.guard)]) {
       if (
         !t ||
@@ -809,12 +858,13 @@ export function magicStep(w, s, impact) {
         target: t.id,
         magic: true,
       });
+      if (t.team >= 0) hits.push(t);
       if (t.hp <= 0 || t.team < 0) continue;
       if (fx.key === "sepulcro") {
         t.stun = Math.max(t.stun || 0, s.time + fx.duration);
         if (fx.sealMode) (fx.bound ??= []).push(t.id);
       }
-      if (fx.key === "investida")
+      if (fx.key === "investida" && !storm)
         t.stun = Math.max(t.stun || 0, s.time + fx.duration);
       if (fx.key === "storm") t.sand = s.time + fx.duration;
       if (fx.key === "rush") {
@@ -826,6 +876,13 @@ export function magicStep(w, s, impact) {
         t.stun = s.time + 0.5;
       }
     }
+    // Senhora da Tempestade: raios secundários a partir de quem foi atingido.
+    if (fx.sealMode && (fx.key === "raio" || fx.key === "investida"))
+      fx.chain = chainLightning(s, h, hits, fx.damage, impact).length;
     return true;
   });
+  if (s.magicLater) {
+    s.magic.push(...s.magicLater);
+    delete s.magicLater;
+  }
 }

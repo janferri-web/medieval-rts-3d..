@@ -1,6 +1,8 @@
 import { dist } from "./world.js";
 import { inSight, sources } from "./sight.js";
 import { level, heroRules } from "./legacy.js";
+import { is } from "./specialization.js";
+import { ESPECIALIZACAO as E } from "./config/melhorias.js";
 
 export function freeLanding(w, s, h, q) {
   const g = s.events[6]?.guard;
@@ -32,13 +34,16 @@ export function summon(s, h, fx) {
     team: h.team,
     master: h.id,
     born: s.time,
-    until: s.time + (fx.evolved ? 11 : 9),
+    until: s.time + (fx.evolved ? 11 : 9) + (is(f, 0, 1) ? E.clonesDuracao : 0),
     angle: h.angle,
     mode: "idle",
     hit: -100,
     hurt: -100,
     next: s.time + 0.25,
-    damage: fx.damage * (1 + 0.025 * (level(f) - 1)),
+    damage:
+      fx.damage *
+      (1 + 0.025 * (level(f) - 1)) *
+      (is(f, 0, 1) ? E.clonesDano : 1),
     ...fx.landing,
   };
 }

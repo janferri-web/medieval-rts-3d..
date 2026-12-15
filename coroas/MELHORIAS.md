@@ -10,7 +10,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 1 | Marchas militares do rei | implementado · verificado | `test/melhorias.js`, `test/coroa.js`, `test/bateria.js` |
 | 2 | Escolta tática e formações | implementado · verificado | `test/escolta.js`, `test/escoltaUI.py` (capturas em `verificacao/escolta`) |
 | 3 | IA dos heróis adversários | implementado · verificado | `test/rivais.js`, `test/rivaisFX.py` (capturas em `verificacao/rivais`) |
-| 4 | Especializações no nível 7 | pendente | |
+| 4 | Especializações no nível 7 | implementado · verificado | `test/especializacoes.js`, `test/especializacoesUI.py` (capturas em `verificacao/especializacoes`) |
 | 5 | Visão e reconhecimento | pendente | |
 | 6 | Recompensa pela cabeça do herói | pendente | |
 | 7 | Varkor e a disputa pelo Coração | pendente | |
@@ -80,3 +80,35 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 - Herói rival caído (anunciado a todos): os outros pressionam aquele reino.
 - Regra comum nova: cura rápida (12 PV/s) perto do próprio Salão após 4 s
   sem dano, para o jogador e para os rivais.
+
+## 4. Especializações no nível 7
+
+- Uma escolha exclusiva entre três, guardada no herói (`f.perks[1]`). Os
+  talentos dos níveis 3 e 12 continuam. Os talentos antigos do nível 7
+  (Paladino, Conquistador, Duelista, Miragem, Atiradora, Caçadora) saíram;
+  efeitos úteis foram absorvidos sem duplicar (a cura do Duplo foi para o
+  Mestre dos Clones e o bônus contra criaturas, para a Caçadora Venenosa).
+- Ficha do herói: três cartões pequenos com ícone, vantagem (+) e perda (−).
+  **Depois** fecha sem escolher; o aviso "Nível 7 · Especialização" e o
+  botão do retrato lembram a escolha pendente. A escolha vale até o fim da
+  partida, sobrevive à morte e ao save. Saves antigos voltam a ter a
+  escolha livre (os talentos antigos tinham outro sentido).
+- Mesmo número de botões. Valores em `ESPECIALIZACAO`.
+
+| Herói | Especialização | Vantagem | Perda | Contra-jogo |
+|-------|----------------|----------|-------|-------------|
+| Aurel | Assassino das Marés | Dragão recarrega 30% mais rápido (6,5 s); +40% no alvo sem aliados a 5 m | Sem respingo nem empurrão | Andar em grupo |
+| Aurel | Mestre dos Clones | Duplo +3 s, +25% de dano, cura 20 PV ao surgir | Dragão recarrega 20% mais devagar | Afastar-se de Aurel (o Duplo só luta a 16 m dele) |
+| Aurel | Guardião das Águas | Aliados a 10 m recebem −12% de dano | −15% nos ataques básicos | Separar Aurel do exército |
+| Nadir | Imperador do Deserto | Sepulcro +1,5 m de raio e +0,3 s de prisão | Mão recarrega +3 s | Espalhar-se durante o aviso de 1 s |
+| Nadir | Muralha de Areia | Mão que agarra dá barreira: 45 PV em Nadir, 25 PV em até 6 soldados da escolta a 8 m, por 4 s | −10% nos ataques básicos | Rolar na Mão (sem agarrão, sem barreira) |
+| Nadir | Carrasco das Dunas | +30% contra imobilizados; Mão prende +0,4 s | Sepulcro sem esmagamento | Rolar ao ser preso / não ficar parado |
+| Elara | Senhora da Tempestade | Raio e Investida saltam para até 3 inimigos a 7 m (45%) | Investida sem choque | Manter distância entre as tropas |
+| Elara | Caçadora Venenosa | Flechas envenenam (5/s por 4 s, renova sem acumular); ao morrer o envenenado, o veneno salta até 2 vezes, sem voltar a quem já teve; dobro em criaturas | Arco com 12 m (era 14 m) | Espaçar a tropa a mais de 5 m |
+| Elara | Espadachim Elétrica | 4 espadadas carregam a lâmina; a 5ª descarrega 40 em 4 m e atordoa 0,4 s | −20% nas flechas | Fugir quando a lâmina brilha (carga cheia) |
+
+- IA rival: escolhe pela personalidade em metade das partidas e sorteia pela
+  semente na outra metade; adia a escolha durante combate.
+- Efeitos: raio secundário azul entre alvos, gota verde que salta, faíscas
+  na lâmina por carga (brilho forte na carga cheia) e descarga em área;
+  barreira de areia aparece também nos soldados.

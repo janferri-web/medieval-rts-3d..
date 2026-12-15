@@ -42,35 +42,51 @@ export const HEROI_IA = {
 // 4. Especializações (nível 7)
 export const ESPECIALIZACAO = {
   nivel: 7,
-  // Aurel
-  saltoRecarga: 0.7,
-  saltoPouso: 26,
-  cloneVida: 1.6,
-  cloneDuracao: 3,
-  cloneCura: 6, // PV por segundo a aliados a até 6 m do Duplo
-  cloneCuraRaio: 6,
-  cloneCuraDano: 0.6, // o Duplo guardião bate mais fraco
-  // Nadir
-  sepulcroRaio: 2.5,
-  sepulcroRecarga: 1.15,
-  muralhaParte: 0.4, // fração do Manto repartida
+  // Aurel · Assassino das Marés: o dragão mira um só alvo.
+  assassinoRecarga: 0.7, // × recarga do Dragão d'água
+  assassinoIsolado: 1.4, // × dano no alvo sem aliados a 5 m
+  isoladoRaio: 5,
+  // Aurel · Mestre dos Clones
+  clonesDuracao: 3, // s a mais no Duplo
+  clonesDano: 1.25,
+  clonesCura: 20, // PV em Aurel quando o Duplo surge
+  clonesRecargaDragao: 1.2, // perda: Dragão recarrega mais devagar
+  // Aurel · Guardião das Águas
+  guardiaoRaio: 10,
+  guardiaoDefesa: 0.88, // × dano recebido pelos aliados perto de Aurel
+  guardiaoBasico: 0.85, // perda: ataques básicos
+  // Nadir · Imperador do Deserto
+  imperadorRaio: 1.5,
+  imperadorPrisao: 0.3,
+  imperadorRecargaMao: 3, // perda: s a mais na Mão do deserto
+  // Nadir · Muralha de Areia (reparte a proteção com a escolta)
   muralhaRaio: 8,
-  muralhaVidaPropria: 0.75,
-  carrascoDano: 1.45,
-  carrascoJanela: 1.5, // s depois de o alvo sair da prisão
-  carrascoBasico: 0.9, // fora da prisão
-  // Elara
-  tempestadeAlvos: 3,
+  muralhaHeroi: 45, // PV de barreira em Nadir quando a Mão agarra
+  muralhaEscolta: 25, // PV de barreira em cada soldado perto
+  muralhaAlvos: 6,
+  muralhaDuracao: 4,
+  muralhaBasico: 0.9, // perda
+  // Nadir · Carrasco das Dunas
+  carrascoDano: 1.3, // × dano contra alvo imobilizado
+  carrascoPrende: 0.4, // s a mais na Mão
+  // Elara · Senhora da Tempestade
+  tempestadeAlvos: 3, // limite de raios secundários por técnica
   tempestadeDano: 0.45,
   tempestadeRaio: 7,
-  tempestadeRecarga: 1.2,
+  // Elara · Caçadora Venenosa
+  venenoDano: 5, // por segundo
+  venenoTiques: 4,
   venenoSaltos: 2,
   venenoRaio: 5,
-  venenoDano: 0.7,
+  venenoCriaturas: 2, // × contra criaturas e guardiões
+  venenoAlcance: 12, // perda: arco com 12 m em vez de 14 m
+  // Elara · Espadachim Elétrica
   eletricaCargas: 4,
   eletricaDano: 40,
   eletricaRaio: 4,
-  eletricaArco: 0.85, // flechas um pouco mais fracas
+  eletricaChoque: 0.4,
+  eletricaArco: 0.8, // perda: flechas
+  arcoAlcance: 14,
 };
 
 // 5. Visão e reconhecimento

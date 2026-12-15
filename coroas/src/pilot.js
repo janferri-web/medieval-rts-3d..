@@ -6,7 +6,6 @@ import {
   availablePoints,
   initHero,
   life,
-  chosen,
   heroRules,
 } from "./legacy.js";
 // Os controles pertencem à partida local. O vetor do joystick nunca vai para o salvamento.
@@ -406,7 +405,7 @@ export function sidestep(w, s, stick, offset = 0) {
   halt(h);
   leaveCover(h);
   h.roll = { x: h.x, z: h.z, end, at: now, until: now + 0.32 };
-  h.rollReady = now + (h.team === 1 && chosen(f, 1, 1) ? 3 : 5);
+  h.rollReady = now + 5;
   h.angle = Math.atan2(-d.x, -d.z);
   return true;
 }
