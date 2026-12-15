@@ -11,7 +11,7 @@ import { drawBrush } from "./brushView";
 import { lair } from "./lair";
 import { debris } from "./debris";
 import { RTSCamera } from "./camera/RTSCamera";
-import { seeThrough, aimOcclusion } from "./render/occlusion.js";
+import { seeThrough, aimOcclusion, occlusionMode } from "./render/occlusion.js";
 import { BALANCE } from "./config/balance";
 import { Horse, loadHorseModels } from "./animals/HorseModel";
 import { wildlife } from "./wildlife";
@@ -207,16 +207,20 @@ export async function view(w, progress) {
  vec3 soil=texture2D(path,vMapUv*70.).rgb;
  g=mix(g,stone,smoothstep(.05,.85,m.g));
  g=mix(g,texture2D(sand,vMapUv*42.).rgb,m.b);
- float worn=texture2D(path,vMapUv*9.).g;
- vec3 lowN=texture2D(path,vMapUv*2.3).rgb;
- float rd=texture2D(ruts,uv0).r*10.2+(lowN.r-.5)*.9;
- float fade=mix(.5,1.,smoothstep(.3,.62,texture2D(path,vMapUv*1.1+.37).g));
- float rut=(exp(-pow((rd-2.35)/.3,2.))+exp(-pow((rd-3.95)/.3,2.)))*smoothstep(1.,2.,rd);
- float ridge=exp(-pow((rd-3.15)/.35,2.));
- float lane=smoothstep(1.6,2.2,rd)*(1.-smoothstep(4.4,5.,rd));
- soil*=1.-.14*lane;
- soil*=1.+.08*ridge*fade;
- soil*=mix(vec3(1.),vec3(.5,.52,.56),rut*fade*(.5+.4*smoothstep(.2,.55,worn)));
+ // Sulcos só de perto: de longe ficariam menores que um pixel.
+ float metersPerPixel=length(fwidth(vMapUv))*640.;
+ if(m.r>.02&&metersPerPixel<.35){
+  float worn=soil.g;
+  vec3 lowN=texture2D(path,vMapUv*2.3).rgb;
+  float rd=texture2D(ruts,uv0).r*10.2+(lowN.r-.5)*.9;
+  float fade=mix(.5,1.,smoothstep(.3,.62,lowN.b))*(1.-smoothstep(.22,.35,metersPerPixel));
+  float rut=(exp(-pow((rd-2.35)/.3,2.))+exp(-pow((rd-3.95)/.3,2.)))*smoothstep(1.,2.,rd);
+  float ridge=exp(-pow((rd-3.15)/.35,2.));
+  float lane=smoothstep(1.6,2.2,rd)*(1.-smoothstep(4.4,5.,rd));
+  soil*=1.-.14*lane;
+  soil*=1.+.08*ridge*fade;
+  soil*=mix(vec3(1.),vec3(.5,.52,.56),rut*fade*(.5+.4*smoothstep(.2,.55,worn)));
+ }
  diffuseColor.rgb*=mix(g,soil*vec3(1.3,1.1,.9),m.r*.92);`,
       );
   };
@@ -1507,6 +1511,7 @@ export async function view(w, progress) {
     // que heróis e soldados liderem a leitura; o Salão Real recua mais.
     if (toned !== heroMode) {
       toned = heroMode;
+      occlusionMode(heroMode);
       for (const [k, { m }] of Object.entries(models)) {
         if (!m?.color || k.startsWith("05_")) continue;
         m.userData.base ??= m.color.clone();

@@ -25,13 +25,29 @@ const chunkFragment = `{
   }
 }
 #include <clipping_planes_fragment>`;
+// O recorte só existe no Modo Herói: fora dele o shader não leva o discard,
+// que desliga o teste de profundidade antecipado mesmo quando não é usado.
+const registered = new Set();
+let enabled = false;
+export function occlusionMode(on) {
+  if (on === enabled) return;
+  enabled = on;
+  for (const m of registered) m.needsUpdate = true;
+}
 export function seeThrough(material) {
   if (material.userData.seeThrough) return material;
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.userData.seeThrough = true;
+  registered.add(material);
+  const dispose = material.dispose.bind(material);
+  material.dispose = () => {
+    registered.delete(material);
+    dispose();
+  };
   material.onBeforeCompile = function (shader, renderer) {
     if (before) before.call(this, shader, renderer);
+    if (!enabled) return;
     shader.uniforms.uOccl = occlusion;
     shader.vertexShader =
       "varying float vOcclDepth;\n" +
@@ -43,7 +59,7 @@ export function seeThrough(material) {
         chunkFragment,
       );
   };
-  material.customProgramCacheKey = () => key + "|occl1";
+  material.customProgramCacheKey = () => key + (enabled ? "|occl1" : "|occl0");
   material.needsUpdate = true;
   return material;
 }
