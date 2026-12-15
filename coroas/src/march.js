@@ -147,6 +147,20 @@ function close(w, s, f, note, phase, text, toward) {
   if (text) api.notice(s, f, note, text, m);
 }
 
+// Ameaça que justifica desviar uma marcha já em curso: MARCHA.desvio rivais vistos
+// perto da praça, ou o herói rival. Batedores isolados ficam com a guarnição e as
+// torres; sem isso, um único soldado rival a cada minuto anulava todas as marchas.
+export function seriousThreat(w, s, f) {
+  const home = w.towns[f.id];
+  const seen = Object.entries(f.intel || {}).filter(
+    ([, p]) => p.until > s.time && dist(p, home) < 46,
+  );
+  return (
+    seen.length >= MARCHA.desvio ||
+    seen.some(([id]) => s.units.find((u) => u.id === +id)?.kind === "hero")
+  );
+}
+
 export function royalMarch(w, s, f, note) {
   if (s.time % 1 !== 0 || f.dead || !f.heroMode || !f.auto) return;
   const m = f.march;
@@ -172,7 +186,7 @@ export function royalMarch(w, s, f, note) {
     }
     if (m.phase === "marcha" || m.phase === "retorno") {
       if (!group.length) return close(w, s, f, note, "encerrada", "Perdida", null);
-      if (threat && m.phase === "marcha") {
+      if (threat && m.phase === "marcha" && seriousThreat(w, s, f)) {
         m.phase = "retorno";
         m.redirected = s.time;
         m.target = { x: threat.x, z: threat.z };

@@ -15,6 +15,7 @@ export const MARCHA = {
   chegada: 12, // raio em que o grupo é considerado no destino
   inicio: 200, // nenhuma marcha antes desse tempo de partida
   estoqueMinimo: 45, // alimento mínimo para sustentar a saída
+  desvio: 3, // rivais vistos perto da praça para desviar uma marcha já em curso (ou o herói rival)
 };
 
 // 2. Escolta tática

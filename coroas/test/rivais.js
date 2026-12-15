@@ -189,4 +189,28 @@ const report = [];
   assert(pressed >= 3, "ausência aproveitada em " + pressed + "/" + runs);
   report.push("caça contestada em " + contested + "/" + runs + " · ausência do herói aproveitada em " + pressed + "/" + runs);
 }
+// Regressão (bateria final): os outros dois Salões caem no mesmo tique, antes
+// de a vitória ser registrada. O herói rival do último reino não pode quebrar.
+{
+  let ran = 0;
+  for (const seed of [31794, 31418, 31129, 31456]) {
+    const s = start(1, 1, seed);
+    for (let k = 0; k < 250 * 4; k++) tick(w, s);
+    if (s.winner != null) continue;
+    const h = champion(s, s.teams[0]);
+    if (!h) continue;
+    h.brain = { ...(h.brain || {}), next: 0, at: 0 };
+    for (const id of [1, 2]) s.teams[id].dead = true;
+    for (const u of s.units) if (u.team !== 0) u.hp = 0;
+    // Mantém o tique em que a vitória ainda não foi registrada por 90 s de jogo.
+    for (let k = 0; k < 90 * 4; k++) {
+      s.winner = null;
+      tick(w, s);
+    }
+    assert.equal(s.winner, 0);
+    ran++;
+  }
+  assert(ran >= 2, "cenário de último reino em " + ran + "/4");
+  report.push("último Salão de pé sem rivais: " + ran + "/4 sem erro");
+}
 console.log("Heróis rivais OK • " + report.join(" · "));

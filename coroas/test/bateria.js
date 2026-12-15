@@ -268,9 +268,24 @@ function run(sc) {
   out.perdasEconomicas =
     (f.workersLost || 0) +
     s.sites.filter((b) => b.team === f.id && b.destroyed != null).length;
-  out.coracao = s.teams.find((t) => t.heartTaken)?.name || "";
-  out.recompensas = f.bountyPaid || 0;
-  out.capturasCoracao = s.teams.map((t) => t.heartCount || 0).join("/");
+  // Corações: a versão nova conta cada captura (t.hearts); a base só guarda
+  // o fim do último bônus (t.heart), então ali vale "ao menos uma".
+  const hearts = (t) => t.hearts ?? (t.heart != null ? 1 : 0);
+  out.coracao = s.teams.filter((t) => hearts(t) > 0).map((t) => t.name).join("+");
+  out.recompensas = f.bounties || 0;
+  out.capturasCoracao = s.teams.map(hearts).join("/");
+  out.quedasVarkor = s.teams.map((t) => t.varkorKills || 0).join("/");
+  // Estado final: quem ainda tem Salão e quanto resta de cada um (diagnóstico do limite).
+  out.reinosVivos = s.teams.filter((t) => !t.dead).map((t) => t.name).join("+");
+  out.saloes = s.teams
+    .map((t) => {
+      const b = site(s, t, "salao");
+      return b && !t.dead ? Math.round((100 * b.hp) / (b.max || b.hp || 1)) : 0;
+    })
+    .join("/");
+  out.exercitos = s.teams
+    .map((t) => s.units.filter((u) => u.team === t.id && u.hp > 0 && u.kind !== "w" && u.kind !== "hero").length)
+    .join("/");
   return out;
 }
 

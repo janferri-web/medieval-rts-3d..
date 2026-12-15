@@ -71,7 +71,10 @@ const reload = (s) => {
   const ids = marching(s, f).map((u) => u.id);
   // Um rival real aparece na praça (teletransportado só pelo teste).
   const intruder = (at) => {
-    const u = s.units.find((u) => u.team !== f.id && u.kind !== "w" && u.kind !== "hero");
+    const u = s.units.find(
+      (u) => u.team !== f.id && u.kind !== "w" && u.kind !== "hero" && !u.intruder,
+    );
+    u.intruder = true;
     Object.assign(u, w.near(at), { dest: null, wp: null, stun: s.time + 6, hp: 900 });
     return u;
   };
@@ -91,12 +94,15 @@ const reload = (s) => {
   // Salvar e carregar no meio da marcha mantém a mesma coluna.
   const copy = reload(s);
   assert.equal(marching(copy, copy.teams[copy.player]).length, marching(s, f).length);
+  // Um batedor isolado fica com a guarnição: a marcha segue.
   spy = intruder({ x: w.towns[f.id].x, z: w.towns[f.id].z + 6 });
   while (s.time % 1 !== 0) tick(w, s);
-  tick(w, s);
-  tick(w, s);
-  tick(w, s);
-  tick(w, s);
+  for (let k = 0; k < 8; k++) tick(w, s);
+  assert.equal(f.march?.phase, "marcha");
+  // Três rivais vistos na praça desviam a marcha.
+  for (let k = 1; k < MARCHA.desvio; k++)
+    intruder({ x: w.towns[f.id].x + 3 * k, z: w.towns[f.id].z + 6 });
+  for (let k = 0; k < 8; k++) tick(w, s);
   assert.equal(f.march?.phase, "retorno");
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   console.log(

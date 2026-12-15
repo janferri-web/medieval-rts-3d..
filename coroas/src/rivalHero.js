@@ -243,7 +243,8 @@ function objective(w, s, f, h, army) {
       return hunt;
     }
   }
-  if (f.id === 0 && s.time > 240) {
+  // Sem rival vivo (os outros Salões caíram neste mesmo tique): segura o exército.
+  if (f.id === 0 && s.time > 240 && rivals.length) {
     // Flanco: aproxima-se do Salão rival pelo lado, longe da estrada.
     const t = rivals[Math.floor(hash(s.seed, Math.floor(s.time / 150)) * rivals.length)];
     const goal = f.known?.[t.id] || w.towns[t.id];
