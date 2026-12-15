@@ -2288,6 +2288,42 @@ async function start() {
     if (!e.repeat && e.key.toLowerCase() === "x" && s.events[6].guard?.cast)
       action("dodge");
   };
+  // Antecipação discreta da câmera (bloco A). Ao correr, o enquadramento abre
+  // alguns metros à frente; na mira, desliza em direção ao ponto escolhido para
+  // que o alcance de 24 m caiba na área útil. O amortecimento exponencial não
+  // depende do FPS e ignora oscilações pequenas do analógico.
+  const lead = { x: 0, z: 0, hero: null };
+  function cameraLead(hero, dt) {
+    if (lead.hero !== hero.id || !(dt > 0)) {
+      if (lead.hero !== hero.id) lead.x = lead.z = 0;
+      lead.hero = hero.id;
+      return { x: hero.x + lead.x, z: hero.z + lead.z };
+    }
+    let gx = 0,
+      gz = 0,
+      rate = 1.8;
+    const stick = pad.vector(v.rts.yaw);
+    if (aiming() && aimPoint) {
+      const dx = aimPoint.x - hero.x,
+        dz = aimPoint.z - hero.z,
+        len = Math.hypot(dx, dz);
+      const k = len > 0.5 ? (Math.min(len, 24) * 0.4) / len : 0;
+      gx = dx * k;
+      gz = dz * k;
+      rate = 3.2;
+    } else if (stick && !(hero.casting > s.time)) {
+      const m = Math.hypot(stick.x, stick.z);
+      if (m > 0.55) {
+        const k = (3.2 * Math.min(1, (m - 0.55) / 0.35)) / m;
+        gx = stick.x * k;
+        gz = stick.z * k;
+      }
+    }
+    const a = 1 - Math.exp(-rate * dt);
+    lead.x += (gx - lead.x) * a;
+    lead.z += (gz - lead.z) * a;
+    return { x: hero.x + lead.x, z: hero.z + lead.z };
+  }
   let still = "",
     hud = 0;
   let lastPaint = 0,
@@ -2320,6 +2356,8 @@ async function start() {
       return;
     }
     input.update(dt, !!me().heroMode);
+    // Direção visual (bloco A): o Modo Herói usa o enquadramento próprio da câmera.
+    if (!modal) v.rts.setProfile(me().heroMode ? "hero" : "rts");
     if (!modal && me().heroMode) {
       syncHero();
       const hero = champion(s, me());
@@ -2327,10 +2365,11 @@ async function start() {
       if (pad.vector(v.rts.yaw)) follow = true;
       if (hero && follow) {
         v.rts.velocity.set(0, 0);
+        const goal = cameraLead(hero, dt);
         const d = 1 - Math.exp(-15 * dt);
-        v.focus.x += (hero.x - v.focus.x) * d;
-        v.focus.z += (hero.z - v.focus.z) * d;
-      }
+        v.focus.x += (goal.x - v.focus.x) * d;
+        v.focus.z += (goal.z - v.focus.z) * d;
+      } else lead.x = lead.z = 0;
     }
     if (!modal) v.rts.update(dt, input.dragging);
     if (!modal) v.refresh(s);

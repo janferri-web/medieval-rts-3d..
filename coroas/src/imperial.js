@@ -1,5 +1,6 @@
 import * as T from "three";
 import { flags, cloth, trim } from "./heraldry";
+import { seeThrough } from "./render/occlusion.js";
 export function imperial(scene, w, stone) {
   const standards = flags.map((c) => {
     const map = new T.CanvasTexture(c);
@@ -43,6 +44,7 @@ export function imperial(scene, w, stone) {
     return g;
   }
   const marble = new T.MeshStandardMaterial({ map: stone, color: 0xc0b89f });
+  [bronze, pole, marble].forEach(seeThrough);
   const deck = document.createElement("canvas");
   deck.width = deck.height = 1024;
   const ctx = deck.getContext("2d");
@@ -106,7 +108,9 @@ export function imperial(scene, w, stone) {
       post(group, i, b.w * 0.37, b.d * 0.42, b.type === "casa" ? 0.78 : 1);
       return;
     }
-    const cap = new T.MeshStandardMaterial({ color: cloth[i], roughness: 0.6 });
+    const cap = seeThrough(
+      new T.MeshStandardMaterial({ color: cloth[i], roughness: 0.6 }),
+    );
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
         const g = new T.Group();

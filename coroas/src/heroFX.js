@@ -354,7 +354,9 @@ export function drawHit(ctx, u, top, t, occupied) {
 }
 
 // A chamada acontece depois do teste de visibilidade de cada unidade.
-export function drawRank(ctx, u, t, pos, top, r) {
+// orbit = false no Modo Herói: sem arcos girando em volta do corpo (o nível
+// aparece no selo da barra), preservando o aviso de subida e a coroa.
+export function drawRank(ctx, u, t, pos, top, r, orbit = true) {
   const grade = u.level ? Math.floor(u.level / 5) : u.rank || 0,
     color = colors[u.team],
     age = t - u.triumph,
@@ -366,7 +368,7 @@ export function drawRank(ctx, u, t, pos, top, r) {
   ctx.fillStyle = "#fff2b6";
   ctx.shadowBlur = 5;
   ctx.shadowColor = color;
-  for (let i = 0; i < grade; i++) {
+  for (let i = 0; i < (orbit ? grade : 0); i++) {
     const a = t * 0.95 + (i * TAU) / grade,
       R = Math.max(r * 1.35, 12);
     ctx.beginPath();
@@ -404,7 +406,7 @@ export function drawRank(ctx, u, t, pos, top, r) {
     ctx.fillText("♛", 0, top.z - pos.z - 22 - 19 * a);
   }
   ctx.restore();
-  if (grade) {
+  if (grade && orbit) {
     ctx.save();
     ctx.textAlign = "center";
     ctx.font = "bold 10px system-ui";

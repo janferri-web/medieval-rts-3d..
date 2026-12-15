@@ -2,6 +2,7 @@ import * as T from "three";
 import { towers } from "./world.js";
 import { flags, cloth } from "./heraldry.js";
 import { captureTime } from "./conquest.js";
+import { seeThrough } from "./render/occlusion.js";
 // As torres ocupam os mesmos discos bloqueados pela malha de caminhos.
 // A praça entre as torres é totalmente transitável.
 export function fortress(scene, w, stone, ring) {
@@ -16,6 +17,7 @@ export function fortress(scene, w, stone, ring) {
   const shade = new T.MeshStandardMaterial({ color: 0x24252a });
   const blocks = new T.MeshStandardMaterial({ map: stone, color: 0xd0c7ae });
   const roof = new T.MeshStandardMaterial({ color: 0x315364 });
+  [gold, rim, shade, blocks, roof].forEach(seeThrough);
   const cube = new T.BoxGeometry(1, 1, 1);
   function obj(parent, geo, mat, x, y, z) {
     const m = new T.Mesh(geo, mat);

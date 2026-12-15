@@ -133,9 +133,33 @@ export class CharacterAssets {
 export function createCharacterMaterial(base: THREE.MeshStandardMaterial, t: Tints): THREE.MeshStandardMaterial {
   const mat = base.clone();
   const tints = { value: [t.skin, t.hair, t.primary, t.secondary, new THREE.Color(1, 1, 1)] };
+  // Leitura (direção visual, bloco A): luz de recorte suave controlada por instância.
+  // uRim = cor e força do recorte; uFlow > 0 ativa o brilho ondulado da cópia de água.
+  const rim = { value: new THREE.Color(0, 0, 0) };
+  const flow = { value: 0 };
+  mat.userData.rim = rim;
+  mat.userData.flow = flow;
   patchMaterial(mat, {}, (shader) => {
     shader.uniforms.uTints = tints;
-    shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 uTints[5];');
+    shader.uniforms.uRim = rim;
+    shader.uniforms.uFlow = flow;
+    shader.fragmentShader = replaceChunk(shader.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 uTints[5];\nuniform vec3 uRim;\nuniform float uFlow;');
+    shader.fragmentShader = replaceChunk(
+      shader.fragmentShader,
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+{
+  float facing = clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+  float edge = 1. - facing;
+  float rimK = edge * edge * (1.2 - .2 * edge);
+  if (uFlow > 0.) {
+    // cópia de água: reflexos frios correndo pelo corpo e espuma nas bordas
+    float wave = .5 + .5 * sin(vViewPosition.y * 7.3 + vViewPosition.x * 4.1 + uFlow * 5.7);
+    float foam = smoothstep(.62, .9, edge + .16 * wave);
+    totalEmissiveRadiance += uRim * (rimK * (.55 + .7 * wave)) + vec3(.82, .97, 1.) * foam * .55;
+  } else totalEmissiveRadiance += uRim * rimK * rimK * 1.6;
+}`,
+    );
     shader.fragmentShader = replaceChunk(
       shader.fragmentShader,
       '#include <color_fragment>',
@@ -150,6 +174,6 @@ export function createCharacterMaterial(base: THREE.MeshStandardMaterial, t: Tin
 }`,
     );
   });
-  mat.customProgramCacheKey = () => 'character-v1';
+  mat.customProgramCacheKey = () => 'character-v2';
   return mat;
 }

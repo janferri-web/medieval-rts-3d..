@@ -11,6 +11,7 @@ import { drawBrush } from "./brushView";
 import { lair } from "./lair";
 import { debris } from "./debris";
 import { RTSCamera } from "./camera/RTSCamera";
+import { seeThrough, aimOcclusion } from "./render/occlusion.js";
 import { BALANCE } from "./config/balance";
 import { Horse, loadHorseModels } from "./animals/HorseModel";
 import { wildlife } from "./wildlife";
@@ -255,6 +256,7 @@ export async function view(w, progress) {
             );
         };
       }
+      if (!k.endsWith("lavoura")) seeThrough(mesh.material);
       models[k] = { g, m: mesh.material, size };
       progress(
         20 + Math.floor((++done / 24) * 72),
@@ -512,11 +514,15 @@ export async function view(w, progress) {
     a.root.position.set(u.x, w.h(u.x, u.z), u.z);
     scene.add(a.root);
     if (u.water) {
+      // A cópia é um corpo articulado de água: reflexos frios correndo e espuma
+      // nas bordas. O original mantém material opaco e recorte quente.
       const mat = a.inst.material;
       mat.transparent = true;
-      mat.opacity = 0.84;
-      mat.depthWrite = false;
-      mat.emissive.setHex(0x045973);
+      mat.opacity = 0.8;
+      mat.depthWrite = true;
+      mat.emissive.setHex(0x03324a);
+      mat.userData.rim?.value.setRGB(0.28, 0.82, 1.15);
+      if (mat.userData.flow) mat.userData.flow.value = 1;
       a.root.traverse((obj) => {
         if (obj.isMesh) obj.castShadow = false;
       });
@@ -864,6 +870,60 @@ export async function view(w, progress) {
         );
     }
   }
+  // Marca do herói do jogador (bloco A): sombra de contato curta e um brilho
+  // dourado suave no chão. Fica sob os pés, com teste de profundidade, e nunca
+  // se desenha sobre o corpo como a elipse 2D anterior.
+  const groundTexture = (paint) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    paint(c.getContext("2d"));
+    const tx = new T.CanvasTexture(c);
+    tx.colorSpace = T.SRGBColorSpace;
+    return tx;
+  };
+  const contactTex = groundTexture((g) => {
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(0,0,0,.62)");
+    grad.addColorStop(0.45, "rgba(0,0,0,.34)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  });
+  const haloTex = groundTexture((g) => {
+    const grad = g.createRadialGradient(64, 64, 30, 64, 64, 63);
+    grad.addColorStop(0, "rgba(255,214,120,0)");
+    grad.addColorStop(0.62, "rgba(255,214,120,.18)");
+    grad.addColorStop(0.8, "rgba(255,226,150,.85)");
+    grad.addColorStop(0.9, "rgba(255,206,110,.32)");
+    grad.addColorStop(1, "rgba(255,200,100,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  });
+  const decal = (map, size, blending, order) => {
+    const m = new T.Mesh(
+      new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({
+        map,
+        transparent: true,
+        depthWrite: false,
+        blending,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        toneMapped: false,
+      }),
+    );
+    m.renderOrder = order;
+    m.visible = false;
+    scene.add(m);
+    return m;
+  };
+  const contact = decal(contactTex, 2.6, T.NormalBlending, 1),
+    halo = decal(haloTex, 3.3, T.AdditiveBlending, 2);
+  const rimHero = new T.Color(1.0, 0.74, 0.38).multiplyScalar(0.62),
+    rimThreat = new T.Color(1.0, 0.2, 0.1).multiplyScalar(0.55),
+    rimNone = new T.Color(0, 0, 0),
+    haloTint = new T.Color();
   const ring = new T.Mesh(
     new T.RingGeometry(13.65, 14, 72).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
@@ -945,6 +1005,77 @@ export async function view(w, progress) {
       };
     },
   );
+  // Barras do Modo Herói (bloco A). Aliado: barra lisa e curta, sem bandeira.
+  // Rival: moldura escura com ponta em losango na cor do reino. Quem ameaça o
+  // herói ganha moldura acesa. O herói do jogador tem a barra mais larga, com
+  // marcas a cada 100 PV e o nível num selo dourado.
+  function lifeBar(ctx, u, top, life, isMine, ally, threat) {
+    const color = colors[u.team];
+    ctx.save();
+    if (isMine) {
+      const w = 46,
+        x = top.x - w / 2 + 6,
+        y = top.z - 4;
+      ctx.fillStyle = "#0b0f12e6";
+      ctx.beginPath();
+      ctx.roundRect(x - 1.5, y - 1.5, w + 3, 9, 3);
+      ctx.fill();
+      ctx.fillStyle = life > 0.3 ? "#7ee06a" : "#ff6a4a";
+      ctx.fillRect(x, y, w * life, 6);
+      ctx.fillStyle = "#ffffff30";
+      ctx.fillRect(x, y, w * life, 2);
+      ctx.fillStyle = "#0b0f12";
+      const cap = u.hp / Math.max(0.01, life);
+      for (let k = 100; k < cap; k += 100) ctx.fillRect(x + (w * k) / cap, y, 1, 6);
+      ctx.beginPath();
+      ctx.arc(x - 6, y + 3, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#1a140c";
+      ctx.fill();
+      ctx.strokeStyle = "#ffd77a";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = "#ffe7a6";
+      ctx.font = "bold 9px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(String(u.level || 1), x - 6, y + 6.2);
+    } else if (u.kind === "hero") {
+      const w = 34,
+        x = top.x - w / 2,
+        y = top.z - 2;
+      ctx.fillStyle = ally ? "#0d1a14e0" : "#2a0b08e8";
+      ctx.fillRect(x - 1.5, y - 1.5, w + 3, 8);
+      if (!ally) {
+        ctx.strokeStyle = threat ? "#ff6a48" : "#a8362a";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x - 1.5, y - 1.5, w + 3, 8);
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w * life, 5);
+    } else {
+      const w = ally ? 16 : 20,
+        x = top.x - w / 2,
+        y = top.z - 2;
+      ctx.fillStyle = ally ? "#0d1a14c8" : "#2a0b08e0";
+      ctx.fillRect(x - 1, y - 1, w + 2, 5);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w * life, 3);
+      if (!ally) {
+        // losango do rival: forma além da cor
+        ctx.beginPath();
+        ctx.moveTo(x - 6, y + 1.5);
+        ctx.lineTo(x - 3, y - 2);
+        ctx.lineTo(x, y + 1.5);
+        ctx.lineTo(x - 3, y + 5);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = threat ? "#ff8a5c" : "#2a0b08";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   function draw(
     s,
     selection,
@@ -1160,14 +1291,9 @@ export async function view(w, progress) {
       if (p.visible) {
         animate(a, u, dt, t, s);
         const k = Math.min(1, (u.until - t) * 2, (t - u.born) * 4);
-        a.inst.material.opacity = 0.84 * Math.max(0.1, k);
-        ctx.save();
-        for (let j = 0; j < 8; j++) {
-          const q = project(u, (t * 2 + j * 0.45) % 3.6);
-          ctx.fillStyle = "#9affff";
-          ctx.fillRect(q.x + Math.cos(j * 2.4 + t * 4) * 9, q.z, 2, 2);
-        }
-        ctx.restore();
+        a.inst.material.opacity = 0.8 * Math.max(0.1, k);
+        if (a.inst.material.userData.flow)
+          a.inst.material.userData.flow.value = 1 + t;
       }
     }
     if (!intro) drawBrush(ctx, s, project, vision, aiming, manual);
@@ -1176,6 +1302,37 @@ export async function view(w, progress) {
         .filter((u) => u.team === s.player && u.mark != null)
         .map((u) => u.mark),
     );
+    // Leitura do Modo Herói: quem é o herói do jogador e quem o ameaça agora.
+    const heroMode = !intro && !!s.teams[s.player]?.heroMode;
+    const mine = heroMode
+      ? s.units.find(
+          (u) =>
+            u.kind === "hero" && u.team === s.player && u.hp > 0 && !u.water,
+        )
+      : null;
+    const threats = new Set();
+    // Ameaça imediata: corpo a corpo encostado, arqueiro voltado para o herói
+    // dentro do alcance ou herói rival próximo. Usa só unidades já visíveis.
+    if (mine)
+      for (const u of s.units) {
+        if (u.team === s.player || u.team < 0 || u.hp <= 0 || u.kind === "w")
+          continue;
+        const d = dist(u, mine);
+        const ranged = u.kind === "ar" || u.kind === "ha";
+        const facing =
+          Math.cos(Math.atan2(mine.x - u.x, mine.z - u.z) - (u.angle || 0)) >
+          0.82;
+        if (
+          (u.kind === "hero"
+            ? d <= 12
+            : ranged
+              ? d <= 13 && facing && u.mode !== "walk"
+              : d <= 4.6) &&
+          vision.visible(u)
+        )
+          threats.add(u.id);
+      }
+    contact.visible = halo.visible = false;
     for (const u of s.units) {
       const p = project(u, 1),
         prev = actors.get(u.id);
@@ -1188,6 +1345,11 @@ export async function view(w, progress) {
       a.root.visible = true;
       if (a.horse) a.horse.root.visible = true;
       animate(a, u, dt, t, s);
+      const isMine = !!mine && u.id === mine.id;
+      if (!u.water && a.inst.material.userData.rim)
+        a.inst.material.userData.rim.value.copy(
+          isMine ? rimHero : threats.has(u.id) ? rimThreat : rimNone,
+        );
       const sel = selection.has(u.id),
         hurt = u.hp < healthCap(s, u, stats[u.kind][0]),
         r = Math.max(5, (innerHeight / zoom) * 1.08);
@@ -1230,7 +1392,15 @@ export async function view(w, progress) {
         ctx.stroke();
         ctx.restore();
       }
-      if (
+      if (isMine) {
+        const g = a.horse?.root.position || a.root.position;
+        contact.position.set(g.x, w.h(g.x, g.z) + 0.05, g.z);
+        halo.position.copy(contact.position);
+        halo.position.y += 0.01;
+        halo.material.color.set(glow[effect] || "#ffffff");
+        halo.material.opacity = effect ? 1 : 0.85;
+        contact.visible = halo.visible = true;
+      } else if (
         sel ||
         effect ||
         u.kind === "hero" ||
@@ -1276,9 +1446,24 @@ export async function view(w, progress) {
         }
         ctx.restore();
       }
-      if (u.kind !== "w" && u.kind !== "hero")
+      if (u.kind !== "w" && u.kind !== "hero" && !heroMode)
         ctx.drawImage(flags[u.team], top.x - 23, top.z - 10, 13, 17);
-      if (u.kind === "hero") {
+      if (isMine) {
+        // Herói do jogador: sem nome (o retrato já o identifica). Nível e vida
+        // ficam numa placa curta acima da cabeça.
+        drawRank(ctx, u, t, pos, top, r, false);
+        if (t - u.rewardAt < 1.2 || t - u.avoided < 0.65) {
+          ctx.save();
+          ctx.fillStyle = t - u.avoided < 0.65 ? "#89fff2" : "#ffda75";
+          const text =
+            t - u.avoided < 0.65 ? "Esquiva" : "+" + u.reward + " ouro";
+          ctx.strokeStyle = "#12202e";
+          ctx.lineWidth = 3;
+          ctx.strokeText(text, top.x, top.z - 22);
+          ctx.fillText(text, top.x, top.z - 22);
+          ctx.restore();
+        }
+      } else if (u.kind === "hero") {
         ctx.fillStyle = "#171310dc";
         ctx.fillRect(top.x - 33, top.z - 20, 66, 17);
         ctx.fillStyle = "#ffde8c";
@@ -1287,7 +1472,7 @@ export async function view(w, progress) {
           top.x,
           top.z - 7,
         );
-        drawRank(ctx, u, t, pos, top, r);
+        drawRank(ctx, u, t, pos, top, r, !heroMode);
         if (t - u.rewardAt < 1.2 || t - u.avoided < 0.65) {
           ctx.save();
           ctx.fillStyle = t - u.avoided < 0.65 ? "#89fff2" : "#ffda75";
@@ -1333,16 +1518,17 @@ export async function view(w, progress) {
         ctx.stroke();
         ctx.restore();
       }
-      if (hurt || marked.has(u.id) || u.kind !== "w") {
+      const life = Math.max(
+        0,
+        Math.min(1, u.hp / healthCap(s, u, stats[u.kind][0])),
+      );
+      if (heroMode && (hurt || marked.has(u.id) || u.kind !== "w"))
+        lifeBar(ctx, u, top, life, isMine, u.team === s.player, threats.has(u.id));
+      else if (hurt || marked.has(u.id) || u.kind !== "w") {
         ctx.fillStyle = "#101922";
         ctx.fillRect(top.x - 10, top.z - 2, 20, 5);
         ctx.fillStyle = colors[u.team];
-        ctx.fillRect(
-          top.x - 9,
-          top.z - 1,
-          (18 * u.hp) / healthCap(s, u, stats[u.kind][0]),
-          3,
-        );
+        ctx.fillRect(top.x - 9, top.z - 1, 18 * life, 3);
       } else {
         ctx.beginPath();
         ctx.arc(top.x, top.z, 2, 0, Math.PI * 2);
@@ -1362,6 +1548,15 @@ export async function view(w, progress) {
       ctx.setLineDash([]);
     }
     drawPlot(placement);
+    if (mine) {
+      const g = actors.get(mine.id)?.root.position;
+      aimOcclusion(
+        renderer,
+        camera,
+        g ? v(g.x, g.y + 1.9, g.z) : null,
+        (innerHeight / zoom) * 4.6,
+      );
+    } else aimOcclusion(renderer, camera, null);
     elements.desenhar(intro ? {} : s, t);
     renderer.render(scene, camera);
   }

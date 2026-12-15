@@ -104,7 +104,10 @@ with sync_playwright() as pw:
  shot('rei')
  p.locator('.c2').tap()
  assert p.locator('.c2').get_attribute('aria-pressed')=='true'
- p.touchscreen.tap(191,167)
+ # Ponto a 29 m (fora dos 24 m da flecha), projetado pela câmera atual.
+ far=run("const q=v.project({x:h.x-29,z:h.z});return q.visible?q:v.project({x:h.x,z:h.z-29})")
+ assert far['visible'],far
+ p.touchscreen.tap(far['x'],far['z'])
  assert run("return !h.cool?.[2]")
  assert p.locator('.c2').get_attribute('aria-pressed')=='true'
  pt=run("return v.project({x:h.x+4,z:h.z+8})")

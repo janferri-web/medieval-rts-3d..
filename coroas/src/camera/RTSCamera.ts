@@ -21,6 +21,18 @@ const DEFAULT: RTSCameraConfig = {
 };
 
 /**
+ * Modo Herói: perspectiva mais comprimida (campo de visão menor, câmera um pouco mais
+ * longe). O herói fica ~15% mais alto na tela no zoom inicial sem ampliar os modelos,
+ * e as unidades mudam menos de tamanho entre o alto e o pé da tela.
+ * Medido em 844 × 390 (altura nominal do herói): 24,8 → 28 px (verificacao/direcao).
+ */
+export const HERO_VIEW: Pick<RTSCameraConfig, 'distances' | 'pitches' | 'fov'> = {
+  distances: [40, 66, 160],
+  pitches: [46, 52, 58],
+  fov: 31.5,
+};
+
+/**
  * Câmera de estratégia: perspectiva inclinada com orientação fixa (olhando para o norte),
  * zoom contínuo entre 3 níveis com encaixe suave, ancorado no ponto do gesto.
  */
@@ -46,12 +58,17 @@ export class RTSCamera {
   private raycaster = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+  /** perfil em uso: 'rts' (Clássico) ou 'hero' (Modo Herói) */
+  profile: 'rts' | 'hero' = 'rts';
+  private base!: Pick<RTSCameraConfig, 'distances' | 'pitches' | 'fov'>;
+
   constructor(
     aspect: number,
     private heightAt: (x: number, z: number) => number,
     cfg: Partial<RTSCameraConfig> = {},
   ) {
     this.cfg = { ...DEFAULT, ...cfg };
+    this.base = { distances: [...this.cfg.distances] as [number, number, number], pitches: [...this.cfg.pitches] as [number, number, number], fov: this.cfg.fov };
     this.camera = new THREE.PerspectiveCamera(this.cfg.fov, aspect, 1, 2500);
     this.smoothY = this.groundHeight(0, 0);
     this.target.y = this.smoothY;
@@ -59,6 +76,19 @@ export class RTSCamera {
   }
 
   static readonly LEVELS = [0, 0.5, 1];
+
+  /** Troca o enquadramento entre o Clássico e o Modo Herói, sem mexer no zoom escolhido. */
+  setProfile(profile: 'rts' | 'hero') {
+    if (profile === this.profile) return;
+    this.profile = profile;
+    const p = profile === 'hero' ? HERO_VIEW : this.base;
+    this.cfg.distances = [...p.distances] as [number, number, number];
+    this.cfg.pitches = [...p.pitches] as [number, number, number];
+    this.cfg.fov = p.fov;
+    this.camera.fov = p.fov;
+    this.camera.updateProjectionMatrix();
+    this.apply();
+  }
 
   distanceFor(z: number): number {
     const [a, b, c] = this.cfg.distances;

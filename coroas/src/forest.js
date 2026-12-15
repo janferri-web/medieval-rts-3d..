@@ -5,6 +5,7 @@ import { SPECIES, generateBroadleaf } from "./vegetation/TreeGenerator";
 import { crossTuft, shrubDome } from "./vegetation/PlantGeometry";
 import { RNG } from "./utils/random";
 import { cell, edge } from "./world";
+import { seeThrough } from "./render/occlusion.js";
 export function plant(scene, w, bark, atlas) {
   const rng = new RNG(5239);
   const mat = new T.MeshStandardMaterial({
@@ -23,6 +24,8 @@ export function plant(scene, w, bark, atlas) {
     alphaTest: 0.38,
   });
   const wood = new T.MeshStandardMaterial({ map: bark, vertexColors: true });
+  // Copas e troncos na frente do herói ganham recorte localizado.
+  [mat, cover, wood].forEach(seeThrough);
   const pine = SPECIES[0].build(87, 1),
     leaf = SPECIES[3].build(155, 1);
   const terrain = [
