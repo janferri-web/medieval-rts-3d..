@@ -4,8 +4,6 @@ import { healthCap } from "./legacy.js";
 import { gait, attackPhase, adaptiveScale, bodyMotion } from "./motion.js";
 import { wheat } from "./wheat.js";
 import { plotView, treeAt } from "./plotView.js";
-import { fortress } from "./fortView.js";
-import { lookoutTowers } from "./lookoutView.js";
 import { bounty } from "./bounty.js";
 import { drawRank, heroPose, drawMagic, drawHit } from "./heroFX.js";
 import { plantBrush } from "./meadow";
@@ -1079,18 +1077,6 @@ export async function view(w, progress) {
       raio: new T.Color(0.55, 0.55, 1.45),
     },
     haloTint = new T.Color();
-  const ring = new T.Mesh(
-    new T.RingGeometry(13.65, 14, 72).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({
-      color: 0xffdf8f,
-      transparent: true,
-      opacity: 0.85,
-    }),
-  );
-  ring.position.y = w.h(0, 0) + 0.15;
-  scene.add(ring);
-  const updateFort = fortress(scene, w, stone, ring);
-  const updateLookouts = lookoutTowers(scene, w, stone);
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
@@ -1317,8 +1303,6 @@ export async function view(w, progress) {
     } else rts.apply();
     zoom = rts.distance;
     capital.update(dt);
-    updateFort(s, t);
-    updateLookouts(s, t, (p) => intro || vision.visible({ ...p, team: -9 }));
     wind(t, s);
     camera.updateMatrixWorld();
     sun.position.copy(focus).add(v(-64, 103, 52));

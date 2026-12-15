@@ -2,7 +2,6 @@ import { fieldPoint, fieldsFor } from "./groves.js";
 import { brushAt, concealment, expose, leaveBrush } from "./ambush.js";
 import { activeLaw } from "./court.js";
 import { dist } from "./world.js";
-import { lookoutLights, scoutLights } from "./recon.js";
 import { RECONHECIMENTO as R } from "./config/melhorias.js";
 export const isScout = (u) => u.kind === "lc" || u.kind === "hero";
 export function wardCost(s, f) {
@@ -82,14 +81,11 @@ export function sources(s, id) {
     k = activeLaw(s, s.teams[id]) === "eyes" ? 1.25 : 1;
   result.time = s.time;
   result.fields = fieldsFor(s);
-  if (s.fort?.owner === id) result.push({ x: 0, z: 0, r: 68 * k });
   for (const b of s.sites)
     if (b.team === id && (b.ready || b.started) && fixed[b.type])
       result.push({ x: b.x, z: b.z, r: (b.started ? 13 : fixed[b.type]) * k });
-  result.push(...lookoutLights(s, id, k));
   for (const u of s.units)
-    if (u.team === id && u.hp > 0 && u.batedor) result.push(...scoutLights(u, k));
-    else if (u.team === id && u.hp > 0)
+    if (u.team === id && u.hp > 0)
       result.push({
         x: u.x,
         z: u.z,

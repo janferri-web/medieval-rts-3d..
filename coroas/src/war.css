@@ -48,16 +48,6 @@
   height: 27px;
   flex-shrink: 0;
 }
-.gauge {
-  height: 4px;
-  background: #413d30;
-  margin-top: 9px;
-}
-.gauge i {
-  height: 100%;
-  display: block;
-  background: #ecc263;
-}
 .reserveNote {
   display: flex;
   align-items: center;

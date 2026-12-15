@@ -134,7 +134,6 @@ for (let i = 0; i < count; i++) {
       delivered: f.delivered,
       population: owned(s, f).length,
       hall: Math.max(0, Math.round(site(s, f, "salao").hp)),
-      control: f.dom,
     })),
   });
 }

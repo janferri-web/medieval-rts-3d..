@@ -1,6 +1,6 @@
 // Melhoria 7 — Varkor e a disputa pelo Coração.
 // Créditos (80% dano / 20% último golpe), queda separada da captura,
-// anel de 8 m e 6 s sem rivais, bônus de 90 s sem somar com a Fortaleza,
+// anel de 8 m e 6 s sem rivais, bônus de 90 s,
 // aviso do rei, contestação da IA, sinais com janela real de esquiva,
 // segundo despertar (outra caldeira, asas, escamas e abertura), três disputas,
 // save/reload sem pagamento ou crédito duplicado.
@@ -132,13 +132,10 @@ function paidBy(s, run) {
   const f = s.teams[0];
   assert.equal(f.heart, s.time + VARKOR.bonus);
   assert.equal(siegeFactor(s, f), 1 + VARKOR.cercoCoracao);
-  s.fort.owner = 0;
-  assert.equal(siegeFactor(s, f), 1 + VARKOR.cercoCoracao, "não soma com a Fortaleza");
-  s.fort.owner = -1;
   step(s, VARKOR.bonus);
   assert(!(f.heart > s.time));
   assert.equal(siegeFactor(s, f), 1);
-  ok("Coração: 8 m, 6 s, contestação zera; +60% por 90 s, expira, não soma com a Fortaleza");
+  ok("Coração: 8 m, 6 s, contestação zera; +60% por 90 s, expira");
 }
 
 // 3. Aviso do rei e contestação pela IA.

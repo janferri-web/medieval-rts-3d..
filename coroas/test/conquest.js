@@ -10,15 +10,7 @@ import {
   command,
   migrate,
 } from "../src/game.js";
-import {
-  reserve,
-  advanceFort,
-  siegeFactor,
-  escalation,
-  hallHP,
-} from "../src/conquest.js";
-import { sources, inSight } from "../src/sight.js";
-import { towers } from "../src/world.js";
+import { reserve, siegeFactor, escalation, hallHP } from "../src/conquest.js";
 function setup() {
   const s = create(w, 0, 1, 7120);
   for (const f of s.teams) {
@@ -36,10 +28,9 @@ function setup() {
 const advance = (s, n) => {
   for (let i = 0; i < n * 4; i++) tick(w, s);
 };
-for (const p of towers) {
-  assert(!w.free(p.x, p.z));
-  assert(w.next({ x: 0, z: 0 }, w.towns[0]));
-}
+// Sem a Fortaleza Imperial: o centro do mapa é passagem livre e não há estado s.fort.
+assert(w.free(0, 0) && w.free(0, -17) && w.free(15, 9));
+assert(w.next({ x: 0, z: 0 }, w.towns[0]));
 {
   const s = setup(),
     f = s.teams[0];
@@ -54,59 +45,22 @@ for (const p of towers) {
 }
 {
   const s = setup(),
-    f = s.teams[0],
-    h = champion(s, f);
-  function place(f) {
-    const h = champion(s, f);
-    Object.assign(h, { x: 0, z: -3 });
-    owned(s, f)
-      .slice(0, 2)
-      .forEach((u, i) =>
-        Object.assign(u, { x: 4 * i - 2, z: 0, kind: "sw", hp: 155 }),
-      );
-  }
-  place(f);
-  advance(s, 24);
-  assert.equal(s.fort.owner, -1);
-  const rival = champion(s, s.teams[1]);
-  const pos = { x: rival.x, z: rival.z };
-  Object.assign(rival, { x: 12, z: 0 });
-  const fort = (n) =>
-    advanceFort(
-      s,
-      n,
-      () => {},
-      () => {},
-    );
-  fort(1);
-  assert.equal(s.fort.progress, 23);
-  assert(s.fort.contested);
-  Object.assign(rival, pos);
-  advance(s, 2);
-  assert.equal(s.fort.owner, 0);
-  assert.equal(h.xp, 20);
-  assert.equal(siegeFactor(s, f), 1.25);
-  assert(inSight(sources(s, 0), { x: 64, z: 0 }));
-  const saved = migrate(w, JSON.parse(JSON.stringify(s)));
-  assert.deepEqual(saved.fort, s.fort);
-  const gold = f.stock[2];
-  s.time += 60;
-  fort(0.25);
-  assert.equal(f.stock[2], gold + 20);
-  for (const u of owned(s, f)) Object.assign(u, w.towns[0]);
-  place(s.teams[1]);
-  fort(25);
-  assert.equal(s.fort.owner, 1);
-  assert(!inSight(sources(s, 0), { x: 64, z: 0 }));
+    f = s.teams[0];
+  assert.equal(s.fort, undefined);
   assert.equal(siegeFactor(s, f), 1);
-  s.teams[1].dead = true;
-  fort(0.25);
-  assert.equal(s.fort.owner, -1);
+  // Save antigo com Fortaleza: o carregamento apaga o estado e as torres.
+  const old = JSON.parse(JSON.stringify(s));
+  old.fort = { owner: 0, challenger: -1, progress: 0, contested: false, next: 0 };
+  old.lookouts = [{ x: 1, z: 1, owner: 0 }];
+  delete old.noFort;
+  const loaded = migrate(w, old);
+  assert.equal(loaded.fort, undefined);
+  assert.equal(loaded.lookouts, undefined);
+  assert.equal(siegeFactor(loaded, loaded.teams[0]), 1);
 }
 {
   const s = setup(),
     f = s.teams[0];
-  f.dom = 190;
   f.stock.fill(999);
   f.mood = 90;
   site(s, f, "ferreiro").ready = true;
@@ -164,5 +118,5 @@ for (const p of towers) {
   assert.equal(s.winner, -1);
 }
 console.log(
-  "Conquista • abertura, reserva, Fortaleza, visão, Guerra Total, Varkor, eliminação e empate OK",
+  "Conquista • abertura, reserva, sem Fortaleza, Guerra Total, Varkor, eliminação e empate OK",
 );

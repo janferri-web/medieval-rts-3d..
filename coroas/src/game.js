@@ -37,10 +37,8 @@ import {
 import {
   hallHP,
   warTime,
-  newFort,
   reserve,
   escalation,
-  advanceFort,
   siegeFactor,
 } from "./conquest.js";
 import {
@@ -96,7 +94,6 @@ import {
   heartAdvice,
 } from "./dragon.js";
 import { dist, edge, cell } from "./world.js";
-import { initLookouts, lookoutStep, scoutStep } from "./recon.js";
 import { recallStep } from "./recall.js";
 import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
@@ -501,8 +498,8 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
   w.sync(null);
   const s = {
     seq: 0,
+    noFort: true,
     mobilization: 1,
-    fort: newFort(),
     fieldIds: drawFields((i, n) => pick(seed, i, n)),
     events: expedition(w, seed, difficulty),
     wards: [],
@@ -536,7 +533,6 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
       tax: 15,
       mood: 78,
       growth: 0,
-      dom: 0,
 
       delivered: [0, 0, 0, 0],
       kills: 0,
@@ -565,7 +561,6 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
     Object.assign(h, { kind: "hero", hp: stats.hero[0], rank: 0, xp: 0 });
     moment(s, f, "Entrou em campo");
   }
-  initLookouts(s);
   return s;
 }
 export const owned = (s, f) =>
@@ -911,7 +906,7 @@ export function dispatch(w, s, list, e) {
 export function predict(s, f) {
   const law = activeLaw(s, f);
 
-  const all = owned(s, f).filter((u) => !u.batedor),
+  const all = owned(s, f),
     civil = all.filter((u) => u.kind === "w").length,
     cap = capacity(s, f);
   const target = Math.max(
@@ -1060,7 +1055,7 @@ function work(w, s, f, u, hall) {
 }
 export function planAI(w, s, f) {
   const list = owned(s, f),
-    army = list.filter((u) => u.kind !== "w" && !u.batedor),
+    army = list.filter((u) => u.kind !== "w"),
     p = f.plan;
   let ws = workers(s, f);
   const own = s.sites.filter((b) => b.team === f.id);
@@ -1203,41 +1198,18 @@ export function planAI(w, s, f) {
     deploy(s, f, scout, wardSite(scout, s) || scout);
   const duel = enemies.length === 1;
   // No Modo Herói, as saídas do rei são planejadas em march.js.
-  const rally =
-    !f.heroMode &&
-    !duel &&
-    s.fort.owner !== f.id &&
-    army.length >= 3 &&
-    ((p === 1 && s.time < 460) ||
-      (s.fort.challenger === f.id && s.time < warTime) ||
-      (p === 0 && s.time >= 390 && s.time < 480 && s.fort.owner < 0) ||
-      (s.time >= 600 &&
-        s.time < warTime &&
-        army.length >= 5 &&
-        s.time % 360 < 100 &&
-        !(f.heart > s.time) &&
-        !inSight(lights, site(s, enemy, "salao"))));
   const march =
     !f.heroMode &&
-    !rally &&
-    (s.time >= 480 ||
-      (p === 2 && s.time >= 325) ||
-      duel ||
-      f.heart > s.time ||
-      (s.fort.owner === f.id && army.length >= 6));
+    (s.time >= 480 || (p === 2 && s.time >= 325) || duel || f.heart > s.time);
   const target =
     threat ||
-    (march
-      ? f.known?.[enemy.id] || w.towns[enemy.id]
-      : !f.heroMode && (rally || p === 1)
-        ? center
-        : w.towns[f.id]);
+    (march ? f.known?.[enemy.id] || w.towns[enemy.id] : w.towns[f.id]);
   const ambushers = army.filter((u) => u.ambush);
-  const emergency = threat || rally || s.time >= warTime || f.heart > s.time;
+  const emergency = threat || s.time >= warTime || f.heart > s.time;
   if (emergency) for (const u of ambushers) leaveBrush(u);
   if (army.length >= (threat || s.time >= warTime ? 1 : p === 0 ? 2 : 3)) {
     let patrol = army.filter((u) => !u.ambush && !(u.evading > s.time));
-    if (!threat && s.time < warTime && !(f.heart > s.time) && !rally) {
+    if (!threat && s.time < warTime && !(f.heart > s.time)) {
       const dragon = s.events[6];
       const call =
         !f.heroMode &&
@@ -1271,13 +1243,10 @@ export function planAI(w, s, f) {
       patrol.length >= 6 &&
       s.events[6].owner >= 0 &&
       s.time >= (f.nextAmbush || 0) &&
-      (enemy.dom > 0 ||
-        Object.values(f.intel || {}).some(
-          (pos) =>
-            pos.team === enemy.id &&
-            pos.until > s.time &&
-            dist(pos, center) < 30,
-        ))
+      Object.values(f.intel || {}).some(
+        (pos) =>
+          pos.team === enemy.id && pos.until > s.time && dist(pos, center) < 30,
+      )
     ) {
       const outer = fieldsFor(s).find(
         (b) => Math.floor((b.id - 15) / 3) === enemy.id,
@@ -1644,7 +1613,6 @@ export function migrate(w, s) {
       if (t !== player && t.sealed == null) t.sealed = true;
   for (const t of s.teams)
     if (heroRules(t) && !t.sealVersion) initHero(t, champion(s, t));
-  initLookouts(s);
   // Talentos antigos do nível 7 viram uma escolha livre entre três especializações.
   for (const t of s.teams) migrateSpec(t);
   if (!s.mobilization) {
@@ -1693,8 +1661,9 @@ export function migrate(w, s) {
     if (e.owner >= 0) e.returnAt ??= s.time + 120;
   s.events[6] ??= nest(w, s.seed, opening[s.difficulty]);
   s.wards ??= [];
-  if (!s.fort) {
-    s.fort = newFort();
+  // Saves anteriores à Fortaleza (sem s.fort e sem a marca noFort) ganham o
+  // ajuste antigo; a Fortaleza Imperial foi retirada do jogo.
+  if (!s.fort && !s.noFort) {
     for (const u of s.units) {
       if (!w.free(u.x, u.z)) Object.assign(u, w.near(u));
       if (u.dest && !w.free(u.dest.x, u.dest.z)) u.dest = w.near(u.dest);
@@ -1708,6 +1677,12 @@ export function migrate(w, s) {
         (s.teams[e.owner].heart || s.time) + 330,
       );
   }
+  delete s.fort;
+  s.noFort = true;
+  // Batedores e torres de observação também saíram do jogo.
+  delete s.lookouts;
+  s.units = s.units.filter((u) => !u.batedor);
+  for (const f of s.teams) delete f.dom;
   return s;
 }
 // A aldeia e os impactos mantêm o relógio de 250 ms. O controle local
@@ -1925,7 +1900,6 @@ function worldTick(w, s) {
         note(s, f.id, "Conselho Real • Escolha um decreto");
     }
   watch(s, note);
-  lookoutStep(s, note);
   explore(w, s);
   updateAmbush(s, note, (id) => {
     const lights = sources(s, id);
@@ -2084,7 +2058,6 @@ function worldTick(w, s) {
       if (u.hp <= 0) continue;
       if (!isPilot(f, u)) u.mode = "idle";
       if (u.kind === "w") work(w, s, f, u, hall);
-      else if (u.batedor) scoutStep(w, s, u, move);
       else {
         if (u.kind === "hero") {
           history(f).active += step;
@@ -2210,7 +2183,6 @@ function worldTick(w, s) {
       moment(s, f, "Caiu em batalha");
     }
   s.units = s.units.filter((u) => u.hp > 0);
-  advanceFort(s, step, note, award);
   const live = s.teams.filter((f) => !f.dead);
   if (!live.length) {
     s.winner = -1;

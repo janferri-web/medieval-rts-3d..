@@ -4,7 +4,7 @@
 // (u.relief). A guarnição fica na praça. Nada aqui recruta ou cria tropas.
 import { MARCHA } from "./config/melhorias.js";
 import { dist } from "./world.js";
-import { hallHP, warTime } from "./conquest.js";
+import { hallHP } from "./conquest.js";
 import { announced } from "./dragon.js";
 import { inSight, sources } from "./sight.js";
 
@@ -100,14 +100,6 @@ function objectives(w, s, f) {
       label: "Salão de " + t.name,
     });
   }
-  if (s.fort && s.fort.owner !== f.id && s.time < warTime)
-    list.push({
-      kind: "fortaleza",
-      x: 0,
-      z: 0,
-      score: (s.fort.owner >= 0 ? 6.5 : 5) - dist(home, { x: 0, z: 0 }) / 60,
-      label: "Fortaleza",
-    });
   const e = s.events[6];
   if (
     e &&
@@ -270,7 +262,6 @@ function done(s, f, m) {
     const t = s.teams[m.team];
     return !t || t.dead;
   }
-  if (m.objective === "fortaleza") return s.fort.owner === f.id && !s.fort.contested;
   if (m.objective === "varkor") {
     const e = s.events[6];
     return e.owner >= 0 || (e.guard && e.guard.hp <= 0 && s.time - e.guard.since > 10);

@@ -46,7 +46,6 @@ export function candidates(w, s, f) {
   return owned(s, f).filter(
     (u) =>
       roster.includes(u.kind) &&
-      !u.batedor &&
       !u.escort &&
       !u.relief &&
       !u.ambush &&

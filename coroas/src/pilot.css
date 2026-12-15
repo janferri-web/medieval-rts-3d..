@@ -597,57 +597,6 @@ button.later {
   padding: 2px 18px;
 }
 
-/* Melhoria 5: menu do toque longo no minimapa. */
-#miniMenu {
-  position: fixed;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 170px;
-  padding: 8px 9px;
-  border-radius: 10px;
-  background: #0d1c22ee;
-  border: 1px solid #edc376;
-  color: #f9d191;
-  font-size: 13px;
-  box-shadow: 0 4px 16px #0008;
-}
-#miniMenu[hidden] {
-  display: none;
-}
-#miniMenu b {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-}
-#miniMenu b .art {
-  width: 26px;
-  height: 26px;
-}
-#miniMenu small {
-  color: #d9e4de;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-#miniMenu small .art {
-  width: 16px;
-  height: 16px;
-}
-#miniMenu button {
-  min-height: 36px;
-  border-radius: 7px;
-  font-size: 14px;
-}
-#miniMenu button.plain {
-  background: transparent;
-  border: 1px solid #708b8666;
-  color: #d9e4de;
-}
-
 /* Melhoria 6: preço pela cabeça no retrato (discreto). */
 .face {
   position: relative;

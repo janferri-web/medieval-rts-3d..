@@ -64,9 +64,6 @@ export function notice(msg, seal) {
   if (msg.startsWith("Conselho Real")) return item("scroll", "Novo decreto", 0);
   if (msg.includes("pronto para marchar"))
     return item("helmet", msg.split(" pronto")[0] + " ✓");
-  if (msg.includes("conquistou a Fortaleza"))
-    return item("flag", "Fortaleza · " + msg.split(" ")[0], 2);
-  if (msg.startsWith("Fortaleza •")) return item("flag", "Suprimentos", 0);
   if (msg.includes("tomou o Coração"))
     return item("dragon", "Coração · " + msg.split(" ")[0], 2);
   if (msg.startsWith("Varkor caiu"))

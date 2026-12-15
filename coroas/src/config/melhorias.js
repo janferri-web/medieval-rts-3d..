@@ -90,20 +90,9 @@ export const ESPECIALIZACAO = {
   arcoAlcance: 14,
 };
 
-// 5. Visão e reconhecimento
+// 5. Visão: memória da última posição vista (batedor e torres de observação
+// foram retirados no redesenho).
 export const RECONHECIMENTO = {
-  batedorCusto: [0, 12, 8, 0], // madeira, alimento, ouro, ferro
-  batedorDuracao: 45,
-  batedorRecarga: 60,
-  batedorAtivos: 1,
-  batedorRaio: 30, // revela o capim só neste raio
-  batedorVisao: 45, // visão comum do batedor
-  batedorVida: 70,
-  batedorVelocidade: 7.8,
-  segurar: 0.5, // toque longo no minimapa
-  torreRaio: 40,
-  torreCaptura: 6,
-  torreArea: 7,
   memoria: 12, // s que a última posição conhecida dura
 };
 

@@ -27,18 +27,12 @@ for (let i = +slot; i < +n; i += 4) {
     badStock = 0,
     blocked = 0,
     orders = 0,
-    firstHeart,
-    fort = -1,
-    changes = 0;
+    firstHeart;
   while (s.winner == null && s.time < 2700) {
     tick(w, s);
     for (const f of s.teams) {
       if (f.dead && falls[f.id] == null) falls[f.id] = s.time;
       if (f.stock.some((v) => !Number.isFinite(v) || v < 0)) badStock++;
-    }
-    if (s.fort.owner >= 0 && s.fort.owner !== fort) {
-      changes++;
-      fort = s.fort.owner;
     }
     if (s.events[6].owner >= 0) firstHeart ??= s.events[6].owner;
     for (const u of s.units) {
@@ -60,7 +54,6 @@ for (let i = +slot; i < +n; i += 4) {
     reason: s.reason,
     time: s.time,
     falls,
-    changes,
     firstHeart,
     events: s.events[6].cycle || 1,
     points,

@@ -192,7 +192,7 @@ export function royalUI(s, f, vision, btn, time, seal) {
               "</small></div>",
           )
           .join("") +
-        "</div><details><summary>Combate e recompensas</summary><p>Rivais na área zeram a captura. Cada militar recupera até 40 PV. O bônus contra edifícios substitui o da Fortaleza. Varkor volta em 7 min.</p>" +
+        "</div><details><summary>Combate e recompensas</summary><p>Rivais na área zeram a captura. Cada militar recupera até 40 PV. Varkor volta em 7 min.</p>" +
         "<p><b>Varkor · " +
         dragonHP +
         " PV</b><br>Mordida de 17. Saia do círculo de fogo em 2 s. Aos 40% de vida, o sopro passa de 38 para 52 de dano e se repete a cada 5 s. Após 14 s sem tropas num raio de 23 m, a luta reinicia.</p>" +

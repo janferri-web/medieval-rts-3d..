@@ -285,7 +285,6 @@ export function heartAdvice(w, s, e, party, note) {
         u.hp > 0 &&
         u.kind !== "w" &&
         u.kind !== "hero" &&
-        !u.batedor &&
         !u.train &&
         dist(u, e) <= VARKOR.ajudaRei &&
         dist(u, e) >= VARKOR.coracaoRaio - 1.5,

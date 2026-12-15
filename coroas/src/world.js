@@ -1,16 +1,4 @@
-export const towers = [
-  { x: 0, z: -17 },
-  { x: 15, z: 9 },
-  { x: -15, z: 9 },
-];
 import { saplings } from "./groves.js";
-// Torres de observação neutras (melhoria 5): entre cada par de reinos, em
-// terreno livre, longe das arenas de Varkor e dos acampamentos.
-export const lookouts = [
-  { x: -45, z: 36 },
-  { x: 45, z: 36 },
-  { x: -18, z: -57 },
-];
 // Todos os pontos usam metros e o eixo Z do mapa do Drive.
 export const keys = ["J", "A", "F"],
   N = 641;
@@ -112,10 +100,6 @@ export function world(map, height, road) {
     for (let a = -1; a <= 1; a++)
       for (let b = -1; b <= 1; b++) blocked[cell(x + a, z + b)] = 1;
   }
-  for (const { x, z } of [...towers, ...lookouts])
-    for (let a = -4; a <= 4; a++)
-      for (let b = -4; b <= 4; b++)
-        if (a * a + b * b <= 12.25) blocked[cell(x + a, z + b)] = 1;
   // Os terrenos sugeridos só ficam reservados nas aldeias controladas pelo simulador.
   const natural = blocked.slice();
   for (const b of sites) reserve(b);
