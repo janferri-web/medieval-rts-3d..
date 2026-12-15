@@ -1031,15 +1031,47 @@ export async function view(w, progress) {
       { x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 },
       camera,
     );
-    let p = v(),
-      plane = new T.Plane(v(0, 1, 0), -focus.y);
-    for (let i = 0; i < 4; i++) {
-      if (!ray.ray.intersectPlane(plane, p)) return null;
-      if (Math.max(Math.abs(p.x), Math.abs(p.z)) > 319) return null;
-      plane.constant = -w.h(p.x, p.z);
+    // Marcha ao longo do raio entre o teto e o piso do relevo e refina por
+    // bissecção: em encostas íngremes o toque cai no ponto visível do chão
+    // (a iteração por planos oscilava e errava dezenas de metros).
+    if (!reliefRange) {
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const k of w.height) {
+        if (k < lo) lo = k;
+        if (k > hi) hi = k;
+      }
+      reliefRange = [lo, hi];
     }
-    return { x: p.x, z: p.z };
+    const o = ray.ray.origin,
+      d = ray.ray.direction;
+    if (d.y > -1e-4) return null;
+    const gap = (t) => {
+      const x = o.x + d.x * t,
+        z = o.z + d.z * t;
+      if (Math.max(Math.abs(x), Math.abs(z)) > 319) return NaN;
+      return o.y + d.y * t - w.h(x, z);
+    };
+    let a = Math.max(0, (reliefRange[1] + 0.5 - o.y) / d.y),
+      end = (reliefRange[0] - 0.5 - o.y) / d.y;
+    for (let t = a + 0.4; t <= end + 0.4; t += 0.4) {
+      const g = gap(t);
+      if (!(g <= 0)) {
+        a = t;
+        continue;
+      }
+      let b = t;
+      for (let i = 0; i < 18; i++) {
+        const m = (a + b) / 2;
+        if (gap(m) > 0) a = m;
+        else b = m;
+      }
+      const t2 = (a + b) / 2;
+      return { x: o.x + d.x * t2, z: o.z + d.z * t2 };
+    }
+    return null;
   }
+  let reliefRange = null;
   function hitSite(x, y) {
     ray.setFromCamera(
       { x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 },
