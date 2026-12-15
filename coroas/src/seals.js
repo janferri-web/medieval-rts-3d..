@@ -3,16 +3,16 @@
 export const techniques = [
   [
     [
-      "Salto da maré",
-      "Salta até 16 m. A água atinge inimigos a 4 m da chegada.",
-      8,
-      "salto",
+      "Dragão d'água",
+      "Um dragão de água persegue o inimigo escolhido, causa dano, respinga a 3 m e empurra. Alcance 20 m.",
+      9,
+      "dragao",
       0,
-      16,
-      4,
-      0.5,
-      38,
-      "Salto",
+      20,
+      3,
+      0.55,
+      44,
+      "Dragão",
     ],
     [
       "Duplo da maré",
@@ -29,23 +29,23 @@ export const techniques = [
   ],
   [
     [
-      "Manto de areia",
-      "Um toque ergue a proteção por até 4 s.",
-      12,
-      "manto",
-      4,
-      0,
-      0,
-      0.25,
-      65,
-      "Manto",
+      "Mão do deserto",
+      "Uma mão gigante de areia agarra o inimigo escolhido e o puxa até Nadir. Alcance 18 m.",
+      11,
+      "mao",
+      0.9,
+      18,
+      2.5,
+      0.6,
+      30,
+      "Mão",
     ],
     [
       "Sepulcro das dunas",
-      "A areia se fecha após 1 s e prende por 0,75 s. Alcance 23 m. Raio 6 m.",
-      38,
+      "A areia se fecha após 1 s, prende por 1,2 s e esmaga quem continuar preso. Alcance 23 m. Raio 6 m.",
+      36,
       "sepulcro",
-      0.75,
+      1.2,
       23,
       6,
       1,
@@ -55,16 +55,16 @@ export const techniques = [
   ],
   [
     [
-      "Flecha venenosa",
-      "Alcance 24 m. Envenena num raio de 4 m. Quatro pulsos de 35% de dano.",
+      "Investida relâmpago",
+      "Carrega a espada de eletricidade e avança até 12 m, atravessando a formação. Choque de 0,4 s.",
       10,
-      "veneno",
-      4,
-      24,
-      4,
-      0.5,
-      22,
-      "Veneno",
+      "investida",
+      0.4,
+      12,
+      1.8,
+      0.45,
+      42,
+      "Investida",
     ],
     [
       "Espada da tormenta",
@@ -80,6 +80,12 @@ export const techniques = [
     ],
   ],
 ];
+// Técnicas que exigem um inimigo escolhido (a mira trava no alvo visível).
+export const lockOn = (key) => key === "dragao" || key === "mao";
+// Fração do dano do Sepulcro no esmagamento final, só em quem segue preso.
+export const crush = 0.35;
+// Antecipação antes da corrida da Investida: o resto do preparo é o avanço.
+export const dashCharge = 0.25;
 export const selfCast = (f, i) => technique(f, i)?.[5] === 0;
 export const technique = (f, i) => techniques[f.id]?.[i - 2];
 export const techniquePower = (f, i) =>

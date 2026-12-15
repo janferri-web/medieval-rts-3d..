@@ -101,52 +101,32 @@ for (let i = 0; i < 3; i++) {
     const { s, f, h, t } = setup(i);
     assert(cast(s, h, 2, t, w));
     wait(s, 0.75);
-    if (i !== 1) assert(t.hp < 1000);
+    assert(t.hp < 1000);
     if (i === 0) {
-      assert(h.flash && h.z > 44 && dist(h, t) < 3 && w.free(h.x, h.z));
-      assert.equal(h.cool[2], 8);
-      assert(!cast(s, h, 2, { x: 0, z: 55 }, w));
-      wait(s, 7.25);
-      assert(cast(s, h, 2, { x: 0, z: 55 }, w));
+      // Dragão d'água: alcança o alvo escolhido e o empurra 1,8 m.
+      assert.equal(h.cool[2], 9);
+      near(h.z, 43);
+      assert(t.z > 49 && w.free(t.x, t.z));
+      assert(!cast(s, h, 2, t, w));
+      wait(s, 8.25);
+      assert(cast(s, h, 2, t, w));
+      // Sem inimigo visível perto do ponto nem na direção, a técnica não sai.
+      wait(s, 9.25);
+      assert(!cast(s, h, 2, { x: 0, z: 30 }, w));
     }
     if (i === 1) {
-      assert.equal(h.sandHP, 65);
-      assert.equal(t.hp, 1000);
-      s.strikes.push({
-        target: h.id,
-        from: t.id,
-        d: 50,
-        travel: 0.25,
-        at: s.time + 0.25,
-        team: t.team,
-      });
-      wait(s, 0.25);
-      near(h.hp, 320);
-      near(h.sandHP, 15);
-      s.strikes.push({
-        target: h.id,
-        from: t.id,
-        d: 20,
-        travel: 0.25,
-        at: s.time + 0.25,
-        team: t.team,
-      });
-      wait(s, 0.25);
-      near(h.hp, 315);
-      near(h.sandHP, 0);
+      // Mão do deserto: agarra e arrasta o alvo até a frente de Nadir.
+      wait(s, 0.5);
+      assert(dist(h, t) < 3 && w.free(t.x, t.z));
+      near(h.z, 43);
+      assert.equal(h.cool[2], 11);
     }
     if (i === 2) {
-      near(t.hp, 978);
-      near(h.z, 43);
-      assert.equal(s.poison[0].left, 4);
-      t.z = 65;
-      wait(s, 1);
-      near(t.hp, 970.3);
-      const save = JSON.parse(JSON.stringify(s));
-      migrate(w, save);
-      wait(save, 4);
-      near(save.units.find((u) => u.id === t.id).hp, 947.2);
-      assert(!save.poison.length);
+      // Investida relâmpago: atravessa o alvo e para 2,5 m adiante; a espada
+      // só aparece na pose e Elara mantém a arma escolhida.
+      assert(h.z > 49 && w.free(h.x, h.z));
+      assert(!h.blade && !f.blade);
+      assert.equal(h.cool[2], 10);
     }
   }
   {
@@ -215,7 +195,7 @@ for (let i = 0; i < 3; i++) {
       assert(
         enemies[0].hp < 500 && enemies[1].hp === 500 && enemies[2].hp === 500,
       );
-      if (i === 1) near(t.stun, s.time + 0.75);
+      if (i === 1) near(t.stun, s.time + 1.2);
     }
   }
   {
@@ -340,14 +320,36 @@ console.log(
   "amostras de matrizes 3D válidas, seis técnicas, três frequências.",
 );
 {
-  const { s, h, t } = setup(2);
+  // Depois de solto, o dragão segue até o alvo mesmo se Aurel cair.
+  const { s, h, t } = setup(0);
+  t.z = 60;
   assert(cast(s, h, 2, t, w));
-  wait(s, 0.5);
-  assert(s.magic[0].launched);
+  wait(s, 0.75);
+  assert(s.magic[0].launched && !s.magic[0].done);
   h.hp = 0;
-  wait(s, 0.25);
-  near(t.hp, 978);
-  assert.equal(s.poison.length, 1);
+  wait(s, 1);
+  assert(t.hp < 1000);
+}
+{
+  // A esquiva no instante certo escapa da mão; quem se afasta 3 m também.
+  const { s, h, t } = setup(1);
+  assert(cast(s, h, 2, t, w));
+  t.z = 52;
+  wait(s, 1);
+  assert.equal(t.hp, 1000);
+  assert(s.magic.at(-1)?.missed);
+}
+{
+  // O Sepulcro esmaga quem continuar preso ao fim da prisão.
+  const { s, h, t } = setup(1);
+  gainXP(s, h, 50, () => {});
+  t.stun = 0;
+  assert(cast(s, h, 3, t, w));
+  wait(s, 1.25);
+  const after = t.hp;
+  assert(after < 1000);
+  wait(s, 1.5);
+  assert(t.hp < after);
 }
 {
   const { s, h, t, f } = setup(1);

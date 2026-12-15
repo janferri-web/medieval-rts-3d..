@@ -349,6 +349,39 @@ art.raio =
   g("bronze", "M14 36H34V40H14Z") +
   g("timber", "M22 40H26V46H22Z") +
   pen("M18 32L14 28L18 25L14 21M30 32L34 28L30 25L34 21", "#b9b0ff", 1.8);
+// Dragão d'água: corpo em S que sai da poça, mandíbula aberta e bigodes.
+art.dragao =
+  g("water", "M4 43Q5 31 15 31Q25 31 23 22Q21 12 32 9L41 4L39 10L46 12L38 16Q33 18 32 23Q31 34 20 38Q12 41 11 45Z", "#16222c") +
+  pen("M33 9Q38 2 45 3", "#d8fdff", 1.5) +
+  pen("M38 16Q43 21 47 19", "#d8fdff", 1.3) +
+  pen("M9 40Q12 34 18 34M22 30Q27 25 25 18", "#e9ffff", 2) +
+  pen("M26 14L23 10M29 21L26 19M27 29L24 28", "#86fff5", 1.4) +
+  round(35.5, 10.5, 1.6, "#e8ffff", "#16222c", 0.9) +
+  gota(43, 27, 2, "water") +
+  gota(38.5, 34, 1.5, "water") +
+  pen("M2 45Q10 42 18 45T34 45", "#93faff", 2.2);
+// Mão do deserto: mão gigante de areia que brota do chão e agarra o alvo.
+art.mao =
+  g("red", "M24 27L27.5 31.5L24 36L20.5 31.5Z") +
+  g("sand", "M11 44L12 31Q10 23 13 17Q15 14 17.5 17L18.5 25L19.5 12Q21.5 8 24.5 11L24.5 24L26.5 10Q29.5 7 31.5 11L30.5 25L33.5 14Q36.5 12 37.5 16L35 31Q34 39 31 44Z", "#3a2212") +
+  g("sand", "M12 31Q6 28 5 23Q6 19.5 9.5 21.5L14.5 27Z", "#3a2212") +
+  pen("M19 27Q22 29 25 27M26 28Q29 30 31 28", "#3a2212", 1.2) +
+  pen("M14 21Q14.5 17 16.5 16.5M21 14Q22 11 24 11.5", "#fff0c4", 1.4) +
+  pen("M2 45H46", "#ffdd85", 2.4) +
+  round(6, 40, 1.4, "sand", "#3a2212", 1) +
+  round(41, 39, 1.6, "sand", "#3a2212", 1) +
+  round(42, 8, 1.2, "sand", "#3a2212", 1);
+// Investida relâmpago: lâmina carregada avançando com rastro e raio.
+art.investida =
+  pen("M2 30H15M4 36H17M7 42H19", "#b9b0ff", 2.2) +
+  group(
+    "rotate(-50 26 26)",
+    g("silver", "M24.5 42V13L27 5L29.5 13V42Z") +
+      g("bronze", "M19.5 41H34.5V44H19.5Z") +
+      g("timber", "M25 44H29V48H25Z"),
+  ) +
+  g("violet", "M37 3L29 16L34 16L27 28L44 11L38 11L43 3Z", "#1d1740", 1.2) +
+  pen("M20 34L24 31L22 29L27 25", "#d3fbff", 1.5);
 export function installArt() {
   const sprite = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   sprite.setAttribute("class", "atlas");

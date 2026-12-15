@@ -87,6 +87,9 @@ for (let i = 0; i < 3; i++) {
   for (let d = 0; d < 3; d++) {
     const { s, h } = start(i, d);
     Object.assign(h, { x: 0, z: 43 });
+    // As técnicas de alvo precisam de um inimigo visível no ponto.
+    const foe = s.units.find((u) => u.team !== h.team && u.kind === "w");
+    Object.assign(foe, { kind: "sw", hp: 5000, x: 0, z: 51, stun: 500 });
     assert(cast(s, h, 2, { x: 0, z: 51 }, w));
     assert.equal(s.magic[0].born, 0);
     const b = start(i, d),

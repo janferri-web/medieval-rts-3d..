@@ -950,12 +950,21 @@ export async function view(w, progress) {
     }
     const channel =
       pose &&
-      ["tideCall", "sandLift", "sandBind", "falconCall"].includes(pose[0]);
+      [
+        "tideCall",
+        "tideDragon",
+        "sandLift",
+        "sandGrip",
+        "sandBind",
+        "falconCall",
+      ].includes(pose[0]);
     const drawSword =
       archer &&
       (swap
         ? pose?.[1] >= 0.56
-        : pose?.[0] === "voltDrive" || (u.blade && pose?.[0] !== "arShoot"));
+        : pose?.[0] === "voltDrive" ||
+          pose?.[0] === "voltRush" ||
+          (u.blade && pose?.[0] !== "arShoot"));
     if (a.bow && hero && u.team === 2)
       a.bowStowed =
         archer &&
@@ -983,7 +992,7 @@ export async function view(w, progress) {
           a.getSlot("sheathed").visible = false;
         }
       }
-      if (local && ["voltDrive", "tideCut"].includes(pose?.[0]))
+      if (local && ["voltDrive", "voltRush", "tideCut"].includes(pose?.[0]))
         trace(a, u, t, t - u.casting, true);
       else if (local && !elara)
         trace(a, u, t, age - windup, m === "attack" && !pose);
@@ -1059,11 +1068,12 @@ export async function view(w, progress) {
     rimThreat = new T.Color(1.0, 0.2, 0.1).multiplyScalar(0.55),
     rimNone = new T.Color(0, 0, 0),
     elementRim = {
-      salto: new T.Color(0.25, 0.85, 1.25),
+      dragao: new T.Color(0.25, 0.85, 1.25),
       duplo: new T.Color(0.25, 0.85, 1.25),
       manto: new T.Color(1.15, 0.66, 0.24),
+      mao: new T.Color(1.15, 0.66, 0.24),
       sepulcro: new T.Color(1.15, 0.66, 0.24),
-      veneno: new T.Color(0.55, 1.15, 0.2),
+      investida: new T.Color(0.6, 0.75, 1.6),
       raio: new T.Color(0.55, 0.55, 1.45),
     },
     haloTint = new T.Color();

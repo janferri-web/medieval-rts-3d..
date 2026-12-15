@@ -1576,6 +1576,16 @@ export function migrate(w, s) {
     s.elementVersion = 1;
     if (s.magic) s.magic = s.magic.filter((m) => !m.sealMode || m.elemental);
   }
+  // Versão 2: Salto, Manto e Flecha venenosa deram lugar a Dragão d'água,
+  // Mão do deserto e Investida relâmpago. Efeitos antigos em voo são descartados.
+  if (s.elementVersion < 2) {
+    s.elementVersion = 2;
+    if (s.magic)
+      s.magic = s.magic.filter(
+        (m) => !m.sealMode || !["salto", "manto", "veneno"].includes(m.key),
+      );
+    for (const u of s.units) delete u.flash;
+  }
   if (player.heroMode && !player.sealVersion)
     initHero(player, champion(s, player));
   if (!s.mobilization) {

@@ -1,4 +1,4 @@
-import { selfCast, technique, lower } from "./seals.js";
+import { selfCast, technique, lower, lockOn } from "./seals.js";
 import { shopSheet } from "./royalShop.js";
 import { portrait } from "./portraits.js";
 import { trade, selectTalent, level as heroLevel } from "./legacy.js";
@@ -1076,7 +1076,7 @@ async function start() {
     if (id === "help" && me().heroMode) {
       h = "Modo Herói";
       body =
-        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno. Toque novamente no botão para cancelar. Duplo e Manto são imediatos. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Após uma queda, o herói retorna em 45 s.</p>";
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Após uma queda, o herói retorna em 45 s.</p>";
     }
     if (id === "goals") {
       const badges = {
@@ -1680,6 +1680,15 @@ async function start() {
         if (f.heroMode && selfCast(f, +k)) {
           if (!castAt(h)) tool = "";
           return;
+        }
+        // Técnica com alvo e inimigo já em combate: um toque lança nele.
+        const marked =
+          f.heroMode &&
+          lockOn(technique(f, +k)[3]) &&
+          s.units.find((u) => u.id === h.mark && u.hp > 0);
+        if (marked && v.vision.visible(marked)) {
+          if (castAt(marked)) return;
+          tool = "aim" + k;
         }
         aimPoint = {
           x: h.x + 8 * Math.sin(h.angle || 0),
@@ -2519,7 +2528,7 @@ async function start() {
       acc,
       tool === "ambush",
       manualAmbush,
-      me().heroMode ? null : preview(),
+      preview(),
       placing() || null,
     );
     requestAnimationFrame(frame);

@@ -33,16 +33,13 @@ with sync_playwright() as pw:
   assert run("a.advance(.5);return fireSeal(s,h,2)")
   run("a.advance(.25)")
   draw('tecnica')
-  assert run("return v.actors.get(h.id).currentName") == ['tideCut','sandLift','arShoot'][i]
-  if i==2:assert run("const actor=v.actors.get(h.id);return actor.currentName==='arShoot'&&!actor.getSlot('main').visible&&!actor.bowStowed&&actor.getSlot('sheathed').visible")
-  if i==0:
-   run("a.advance(.5)")
-   draw("salto")
-   assert run("return !!h.flash&&h.cool[2]>s.time")
-  if i==1:
-   run("a.advance(.25)");draw('manto')
-  if i==2:
-   run('a.advance(.25)');draw('flecha');run('a.advance(.5)');draw('veneno');assert run('return s.poison?.length>=3')
+  assert run("return v.actors.get(h.id).currentName") == ['tideDragon','sandGrip','voltRush'][i]
+  if i==2:assert run("const actor=v.actors.get(h.id);return actor.getSlot('main').visible&&actor.bowStowed")
+  run("a.advance(.5)")
+  draw(['dragao','mao','investida'][i])
+  assert run("return h.cool[2]>s.time&&s.magic.some(m=>m.key===['dragao','mao','investida'][f.id])")
+  if i==1: assert run("a.advance(.75);return s.units.some(u=>u.team!==f.id&&u.hp<400&&Math.hypot(u.x-h.x,u.z-h.z)<3.5)")
+  if i==2: assert run("return h.z>50")
   assert run("a.advance(1);return fireSeal(s,h,3)")
   if i==2:
    run("a.advance(.5)");draw("espadaRaio")

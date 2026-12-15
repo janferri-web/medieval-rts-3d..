@@ -5,7 +5,11 @@ import {
   techniquePower,
   guardFactor,
   lower,
+  lockOn,
+  crush,
+  dashCharge,
 } from "./seals.js";
+import { sources, inSight } from "./sight.js";
 import {
   chosen,
   level,
@@ -323,27 +327,84 @@ export function bonus(s, u, t, attack) {
   }
   return k;
 }
+// Técnicas com alvo: o inimigo visível mais próximo do ponto escolhido. Sem
+// ninguém perto do ponto, o mais alinhado à direção, dentro do alcance.
+// Trabalhadores só são escolhidos quando não há combatentes em vista.
+export function lockTarget(s, h, p, range) {
+  if (!p) return null;
+  const lights = sources(s, h.team);
+  const pool = s.units.filter(
+    (u) => u.team !== h.team && u.hp > 0 && u !== h,
+  );
+  for (const e of s.events || []) if (e.guard?.hp > 0) pool.push(e.guard);
+  const ok = pool.filter(
+    (u) => dist(h, u) <= range + 0.5 && inSight(lights, u),
+  );
+  if (!ok.length) return null;
+  const extra = (u) => (u.kind === "w" ? 3.5 : 0);
+  let best = null,
+    score = Infinity;
+  for (const u of ok) {
+    const d = dist(u, p);
+    if (d <= 4.5 && d + extra(u) < score) {
+      best = u;
+      score = d + extra(u);
+    }
+  }
+  if (best) return best;
+  const len = dist(h, p);
+  for (const u of ok) {
+    const cos =
+      len < 0.35
+        ? 1
+        : ((u.x - h.x) * (p.x - h.x) + (u.z - h.z) * (p.z - h.z)) /
+          ((dist(h, u) || 1) * len);
+    if (cos < 0.8) continue;
+    const v = 30 * (1 - cos) + dist(h, u) * 0.3 + extra(u);
+    if (v < score) {
+      best = u;
+      score = v;
+    }
+  }
+  return best;
+}
 // A prévia e a simulação usam o mesmo segmento e as mesmas bordas.
 export function skillPlan(w, s, h, i, p) {
   const f = s.teams[h.team],
-    spell = f.heroMode ? technique(f, i) : spells[h.team]?.[i];
-  if (f.heroMode && selfCast(f, i)) p = h;
+    sealed = !!f.heroMode,
+    spell = sealed ? technique(f, i) : spells[h.team]?.[i];
+  if (sealed && selfCast(f, i)) p = h;
   if (!spell || i < 2 || !Number.isFinite(p?.x) || !Number.isFinite(p?.z))
     return;
   const [name, , , key, duration, range, radius, delay, damage] = spell;
-  const evolved = f.heroMode && i === 3 && level(f) >= 10;
+  const evolved = sealed && i === 3 && level(f) >= 10;
   const r = radius + (evolved && f.id === 1 ? 1.5 : 0);
+  let error = null,
+    lock = null;
+  if (sealed && lockOn(key)) {
+    const prey = lockTarget(s, h, p, range);
+    if (!prey) error = "Escolha um inimigo";
+    else {
+      lock = prey.id;
+      p = { x: prey.x, z: prey.z };
+    }
+  }
+  const dash = sealed && key === "investida";
   const len = dist(h, p),
-    line = !f.heroMode && i === 2,
+    line = (!sealed && i === 2) || dash,
     dx = (p.x - h.x) / (len || 1),
     dz = (p.z - h.z) / (len || 1);
   if (line && len < 0.35) return;
-  const distance = line && key !== "rush" ? range : Math.min(range, len);
-  const end = { x: h.x + distance * dx, z: h.z + distance * dz };
-  let error = !line && len > range + 0.01 ? "Fora de alcance" : null;
+  // A Investida atravessa o ponto escolhido e termina 2,5 m adiante.
+  let distance =
+    line && key !== "rush" && !dash
+      ? range
+      : Math.min(range, len + (dash ? 2.5 : 0));
+  let end = { x: h.x + distance * dx, z: h.z + distance * dz };
+  if (!line && !lock && len > range + 0.01) error = "Fora de alcance";
   if (Math.max(Math.abs(end.x), Math.abs(end.z)) > 318) error = "Fora do mapa";
   const start = { x: h.x, z: h.z };
-  const move = f.heroMode
+  const move = sealed
     ? 0
     : key === "rush"
       ? distance
@@ -353,10 +414,21 @@ export function skillPlan(w, s, h, i, p) {
           ? -4
           : 0;
   let landing = start;
-  if ((key === "salto" || key === "duplo") && !error) {
+  if (key === "duplo" && !error) {
     const q = tidePoint(w, s, h, end);
     if (!q) error = "Destino bloqueado";
     else landing = q;
+  }
+  // A Investida para antes de paredes e do corpo de Varkor, mas atravessa tropas.
+  if (dash && !error) {
+    for (let m = 0.25; m <= distance + 1e-6; m += 0.25) {
+      const q = { x: h.x + m * dx, z: h.z + m * dz };
+      if (!w.free(q.x, q.z) || !safe(w, s, h, q)) break;
+      landing = q;
+    }
+    distance = dist(start, landing);
+    end = { x: landing.x, z: landing.z };
+    if (distance < 1) error = "Caminho bloqueado";
   }
   // A investida exige trajeto livre. Recuo e passo curto param antes da barreira.
   for (let m = Math.abs(move); m > 0.1; m -= 0.25) {
@@ -384,10 +456,12 @@ export function skillPlan(w, s, h, i, p) {
     delay,
     release: s.time + delay,
     evolved,
-    elemental: !!f.heroMode,
-    sealMode: !!f.heroMode,
-    damage: f.heroMode ? techniquePower(f, i) : damage,
+    elemental: sealed,
+    sealMode: sealed,
+    damage: sealed ? techniquePower(f, i) : damage,
     line,
+    lock,
+    charge: dash ? dashCharge : 0,
     start,
     end,
     landing,
@@ -398,7 +472,7 @@ export function skillPlan(w, s, h, i, p) {
     at:
       s.time +
       delay +
-      (key === "veneno" ? Math.max(0.25, Math.ceil(len / 9) * 0.25) : 0),
+      (key === "dragao" ? Math.max(0.25, Math.ceil(len / 6) * 0.25) : 0),
     born: s.time,
   };
 }
@@ -417,6 +491,14 @@ function safe(w, s, a, b) {
   );
   return Math.hypot(a.x + t * dx - g.x, a.z + t * dz - g.z) >= 4;
 }
+export const motions = {
+  dragao: "tideDragon",
+  duplo: "tideCall",
+  mao: "sandGrip",
+  sepulcro: "sandBind",
+  investida: "voltRush",
+  raio: "voltDrive",
+};
 export function prepareSkill(s, h, i, p, w, note, offset = 0) {
   if (
     !w ||
@@ -441,16 +523,10 @@ export function prepareSkill(s, h, i, p, w, note, offset = 0) {
   }
   lower(h);
   h.casting = fx.release;
-  h.motion = fx.sealMode
-    ? {
-        salto: "tideCut",
-        duplo: "tideCall",
-        manto: "sandLift",
-        sepulcro: "sandBind",
-        veneno: "arShoot",
-        raio: "voltDrive",
-      }[fx.key]
-    : fx.key;
+  h.motion = fx.sealMode ? motions[fx.key] || fx.key : fx.key;
+  // A Investida concentra o raio na espada: a pose voltRush a empunha só
+  // durante o golpe e Elara volta à arma que tinha escolhido.
+  if (fx.key === "investida") delete h.swapUntil;
   h.motionAt = fx.born;
   (h.cool ??= [])[i] = s.time + cooldown(s.teams[h.team], i);
   history(s.teams[h.team]).casts[i]++;
@@ -466,11 +542,18 @@ export function inside(fx, u) {
   return d >= 0 && d <= fx.distance && Math.abs(x * fx.dz - z * fx.dx) <= fx.r;
 }
 export function travelSkill(w, s, h, fx, time) {
-  const k = Math.min(1, (time - fx.born) / fx.delay);
+  // Com antecipação (Investida), o corpo só parte depois da carga.
+  const k = fx.charge
+    ? Math.max(
+        0,
+        Math.min(1, (time - fx.born - fx.charge) / (fx.delay - fx.charge)),
+      )
+    : Math.min(1, (time - fx.born) / fx.delay);
   if (fx.line) {
+    const e = fx.charge ? k * k * (3 - 2 * k) : k;
     const q = {
-      x: fx.start.x + (fx.landing.x - fx.start.x) * k,
-      z: fx.start.z + (fx.landing.z - fx.start.z) * k,
+      x: fx.start.x + (fx.landing.x - fx.start.x) * e,
+      z: fx.start.z + (fx.landing.z - fx.start.z) * e,
     };
     if (safe(w, s, h, q)) Object.assign(h, q);
   }
@@ -499,16 +582,178 @@ function poisonStep(s, impact) {
     return q.left > 0 && u.hp > 0;
   });
 }
+// Mão do deserto: o alvo agarrado é arrastado em 0,5 s, sem atravessar paredes.
+function pullStep(w, s) {
+  for (const u of s.units) {
+    const p = u.pull;
+    if (!p) continue;
+    if (u.hp <= 0) {
+      delete u.pull;
+      continue;
+    }
+    const k = Math.min(1, (s.time - p.at) / (p.until - p.at)),
+      e = k * (2 - k);
+    const q = { x: p.x0 + (p.x1 - p.x0) * e, z: p.z0 + (p.z1 - p.z0) * e };
+    if (w.free(q.x, q.z) && w.clearLine(u, q)) {
+      u.x = q.x;
+      u.z = q.z;
+      u.wp = u.chase = null;
+    } else delete u.pull;
+    if (k >= 1) delete u.pull;
+  }
+}
+const prey = (s, id) =>
+  s.units.find((u) => u.id === id && u.hp > 0) ||
+  s.events.map((e) => e.guard).find((g) => g?.id === id && g.hp > 0);
+const might = (s, h, t) =>
+  bonus(s, h, t, false) *
+  (h.power > s.time ? 1.45 : 1) *
+  (h.weaken > s.time ? 0.5 : 1);
+// Dragão d'água: a cabeça persegue o alvo a 24 m/s por até 1,75 s.
+function dragonFlight(w, s, h, fx, impact) {
+  const target = prey(s, fx.lock);
+  if (target) fx.end = { x: target.x, z: target.z };
+  if (!fx.head) {
+    fx.head = { x: fx.start.x + fx.dx * 1.2, z: fx.start.z + fx.dz * 1.2 };
+    fx.trail = [{ ...fx.head, t: fx.release }];
+  }
+  const late = s.time >= fx.release + 1.75;
+  const gap = dist(fx.head, fx.end);
+  if (gap > 6 && !late) {
+    fx.head = {
+      x: fx.head.x + ((fx.end.x - fx.head.x) / gap) * 6,
+      z: fx.head.z + ((fx.end.z - fx.head.z) / gap) * 6,
+    };
+    fx.trail.push({ ...fx.head, t: s.time });
+    if (fx.trail.length > 8) fx.trail.shift();
+    fx.at = s.time + 0.25;
+    return true;
+  }
+  const hit = target && !late ? { x: target.x, z: target.z } : fx.head;
+  const from = fx.trail.at(-1);
+  const len = dist(from, hit) || 1;
+  const kx = (hit.x - from.x) / len || fx.dx,
+    kz = (hit.z - from.z) / len || fx.dz;
+  fx.head = hit;
+  fx.trail.push({ ...hit, t: s.time });
+  fx.done = true;
+  fx.at = s.time;
+  fx.end = hit;
+  fx.push = { x: kx, z: kz };
+  for (const t of [...s.units, ...s.events.map((e) => e.guard)]) {
+    if (!t || t.hp <= 0 || t.team === fx.team) continue;
+    const main = t === target && !late;
+    if (!main && dist(t, hit) > fx.r) continue;
+    if (t.roll?.until >= s.time) {
+      t.avoided = s.time;
+      continue;
+    }
+    impact(t, {
+      d: fx.damage * (main ? 1 : 0.5) * might(s, h, t),
+      from: h.id,
+      team: h.team,
+      target: t.id,
+      magic: true,
+    });
+    if (t.hp <= 0 || t.team < 0) continue;
+    // O jato empurra 1,8 m na direção do avanço, sem atravessar barreiras.
+    const q = { x: t.x + kx * 1.8, z: t.z + kz * 1.8 };
+    if (safe(w, s, t, q) && w.free(q.x, q.z)) {
+      Object.assign(t, q);
+      t.wp = t.chase = null;
+    }
+    if (main) t.stun = Math.max(t.stun || 0, s.time + 0.25);
+  }
+  return true;
+}
+// Mão do deserto: agarra só se o alvo continuar no ponto marcado pela areia.
+function grab(w, s, h, fx, impact) {
+  const target = prey(s, fx.lock);
+  if (!target || dist(target, fx.end) > fx.r + 0.5) {
+    fx.missed = true;
+    return true;
+  }
+  if (target.roll?.until >= s.time) {
+    target.avoided = s.time;
+    fx.missed = true;
+    return true;
+  }
+  impact(target, {
+    d: fx.damage * might(s, h, target),
+    from: h.id,
+    team: h.team,
+    target: target.id,
+    magic: true,
+  });
+  fx.grabbed = target.id;
+  fx.end = { x: target.x, z: target.z };
+  if (target.hp <= 0 || target.team < 0) return true;
+  target.stun = Math.max(target.stun || 0, s.time + fx.duration);
+  leaveBrush(target);
+  target.dest = target.wp = target.chase = null;
+  const len = dist(h, target);
+  const to =
+    len > 2.8 &&
+    w.near({
+      x: h.x + ((target.x - h.x) / len) * 2.2,
+      z: h.z + ((target.z - h.z) / len) * 2.2,
+    });
+  if (to) {
+    target.pull = {
+      x0: target.x,
+      z0: target.z,
+      x1: to.x,
+      z1: to.z,
+      at: s.time,
+      until: s.time + 0.5,
+    };
+    fx.pullTo = { x: to.x, z: to.z };
+    fx.grabbed = s.time;
+  }
+  return true;
+}
+// Sepulcro: quem continuar preso ao fim da prisão é esmagado uma vez.
+function crushStep(s, fx, impact) {
+  fx.crushed = s.time;
+  const h = s.units.find((u) => u.id === fx.id) || {
+    id: fx.id,
+    team: fx.team,
+    kind: "hero",
+  };
+  for (const id of fx.bound || []) {
+    const t = s.units.find((u) => u.id === id && u.hp > 0);
+    if (!t || dist(t, fx.end) > fx.r + 1) continue;
+    impact(t, {
+      d: fx.damage * crush * might(s, h, t),
+      from: fx.id,
+      team: fx.team,
+      target: t.id,
+      magic: true,
+    });
+  }
+}
 export function magicStep(w, s, impact) {
   poisonStep(s, impact);
+  pullStep(w, s);
   if (!s.magic?.length) return;
   s.magic = s.magic.filter((fx) => {
-    if (fx.done)
-      return s.time < fx.at + Math.max(1, fx.key === "manto" ? fx.duration : 0);
+    if (fx.done) {
+      if (
+        fx.key === "sepulcro" &&
+        fx.sealMode &&
+        !fx.crushed &&
+        s.time >= fx.at + fx.duration
+      )
+        crushStep(s, fx, impact);
+      return (
+        s.time <
+        fx.at + Math.max(1, fx.key === "sepulcro" ? fx.duration + 0.6 : 0)
+      );
+    }
     let h = s.units.find((u) => u.id === fx.id && u.hp > 0);
-    const arrow = fx.key === "veneno";
-    // Depois de sair do arco, a flecha continua até o local escolhido.
-    if (!(arrow && fx.launched)) {
+    const flies = fx.key === "dragao";
+    // Depois de solto, o dragão continua até o alvo mesmo sem o herói.
+    if (!(flies && fx.launched)) {
       if (!h) return false;
       if (fx.elemental && h.stun > s.time) {
         h.casting = s.time;
@@ -516,38 +761,29 @@ export function magicStep(w, s, impact) {
         delete h.motion;
         return false;
       }
-      if (arrow && s.time >= fx.release) fx.launched = true;
+      if (flies && s.time >= fx.release) fx.launched = true;
     }
     if (!h) h = { id: fx.id, team: fx.team, kind: "hero", ...fx.start };
     if (fx.line) travelSkill(w, s, h, fx, s.time);
+    if (flies) return s.time < fx.release || dragonFlight(w, s, h, fx, impact);
     if (s.time < fx.at) return true;
     fx.done = true;
-    if (fx.key === "duplo" || fx.key === "salto") {
+    if (fx.key === "duplo") {
       const q = tidePoint(w, s, h, fx.landing);
       if (!q) {
-        h.cool[fx.key === "salto" ? 2 : 3] = s.time;
+        h.cool[3] = s.time;
         return false;
       }
       fx.landing = fx.end = q;
-      if (fx.key === "duplo") {
-        summon(s, h, fx);
-        const f = s.teams[h.team];
-        if (chosen(f, 1, 0)) {
-          h.hp = Math.min(life(f), h.hp + 20);
-          h.heal = s.time + 1;
-        }
-        return true;
+      summon(s, h, fx);
+      const f = s.teams[h.team];
+      if (chosen(f, 1, 0)) {
+        h.hp = Math.min(life(f), h.hp + 20);
+        h.heal = s.time + 1;
       }
-      h.flash = { from: fx.start, at: fx.at };
-      Object.assign(h, q);
-      h.prevX = q.x;
-      h.prevZ = q.z;
-    }
-    if (fx.key === "manto") {
-      h.sandHP = fx.damage;
-      h.sandWard = s.time + fx.duration;
       return true;
     }
+    if (fx.key === "mao") return grab(w, s, h, fx, impact);
     for (const t of [...s.units, ...s.events.map((e) => e.guard)]) {
       if (
         !t ||
@@ -565,29 +801,19 @@ export function magicStep(w, s, impact) {
         t.avoided = s.time;
         continue;
       }
-      const d =
-        fx.damage *
-        bonus(s, h, t, false) *
-        (h.power > s.time ? 1.45 : 1) *
-        (h.weaken > s.time ? 0.5 : 1);
-      impact(t, { d, from: h.id, team: h.team, target: t.id, magic: true });
-      if (t.hp <= 0) continue;
-      if (arrow) {
-        s.poison = (s.poison || []).filter(
-          (q) => q.id !== t.id || q.from !== h.id,
-        );
-        s.poison.push({
-          id: t.id,
-          team: t.team,
-          from: h.id,
-          owner: h.team,
-          d: d * 0.35,
-          next: s.time + 1,
-          left: 4,
-        });
+      impact(t, {
+        d: fx.damage * might(s, h, t),
+        from: h.id,
+        team: h.team,
+        target: t.id,
+        magic: true,
+      });
+      if (t.hp <= 0 || t.team < 0) continue;
+      if (fx.key === "sepulcro") {
+        t.stun = Math.max(t.stun || 0, s.time + fx.duration);
+        if (fx.sealMode) (fx.bound ??= []).push(t.id);
       }
-      if (t.team < 0) continue;
-      if (fx.key === "sepulcro")
+      if (fx.key === "investida")
         t.stun = Math.max(t.stun || 0, s.time + fx.duration);
       if (fx.key === "storm") t.sand = s.time + fx.duration;
       if (fx.key === "rush") {

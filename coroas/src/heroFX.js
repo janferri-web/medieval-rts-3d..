@@ -6,8 +6,36 @@ const polar = (p, r, a) => ({
   x: p.x + Math.cos(a) * r,
   z: p.z + Math.sin(a) * r,
 });
+// Mira com alvo (Dragão d'água e Mão do deserto): só uma pequena seta sobre
+// o inimigo escolhido, na cor do elemento. Sem círculos no chão.
+const lockTone = { dragao: "#5fdcff", mao: "#f3b45a" };
+function drawLock(ctx, project, s, fx, t) {
+  const target =
+    s.units.find((u) => u.id === fx.lock && u.hp > 0) ||
+    s.events?.map((e) => e.guard).find((g) => g?.id === fx.lock && g.hp > 0);
+  if (!target) return;
+  const tall = target.kind === "dragon" ? 7 : ["lc", "hc", "ha"].includes(target.kind) ? 3.6 : 2.7;
+  const q = project(target, tall + 0.25 * Math.sin(t * 6));
+  if (!q || !Number.isFinite(q.x)) return;
+  const c = lockTone[fx.key] || "#fff0c0";
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(q.x - 9, q.z - 12);
+  ctx.lineTo(q.x + 9, q.z - 12);
+  ctx.lineTo(q.x, q.z);
+  ctx.closePath();
+  ctx.fillStyle = c;
+  ctx.strokeStyle = "#1b120c";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
 export function drawMagic(ctx, project, vision, s, t, preview) {
   for (const fx of [...(s.magic || []), preview]) {
+    if (fx && fx === preview && fx.sealMode && fx.lock != null && !fx.error)
+      drawLock(ctx, project, s, fx, t);
     if (!fx || fx.sealMode) continue;
     const guide = fx === preview,
       enemy = fx.team !== s.player;
@@ -297,6 +325,9 @@ export function drawMagic(ctx, project, vision, s, t, preview) {
 const CHARGE = {
   arShoot: [0.5, 0.7],
   tideCut: [0.5, 0.72],
+  tideDragon: [0.6, 0.76],
+  sandGrip: [0.5, 0.68],
+  voltRush: [0.56, 0.64],
   tideCall: [0.55, 0.7],
   sandLift: [0.52, 0.66],
   sandBind: [0.56, 0.74],
@@ -329,6 +360,9 @@ export function heroPose(u, t) {
     [
       "arShoot",
       "tideCut",
+      "tideDragon",
+      "sandGrip",
+      "voltRush",
       "tideCall",
       "sandLift",
       "sandBind",

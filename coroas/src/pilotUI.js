@@ -297,9 +297,9 @@ export function skillSheet(f) {
       const [name, description, , key] = technique(f, i);
       const rank = f.runes?.[i] || 0,
         locked = i === 3 && lvl < 5;
-      const scale = key === "manto" ? 1 : 1 + 0.025 * (lvl - 1);
+      const scale = 1 + 0.025 * (lvl - 1);
       const damage = Math.round(techniquePower(f, i) * scale);
-      const unit = key === "manto" ? " de proteção" : key === "duplo" ? " por golpe" : " de dano";
+      const unit = key === "duplo" ? " por golpe" : " de dano";
       const desc0 = lvl >= 10 && key === "sepulcro" ? description.replace("Raio 6 m", "Raio 7,5 m") : description;
       const desc = lvl >= 10 && f.id === 0 ? desc0.replace("9 s", "11 s") : desc0;
       const required = nextUnlock(f, i),

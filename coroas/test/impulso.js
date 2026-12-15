@@ -60,14 +60,18 @@ for (let i = 0; i < 3; i++) {
   for (const offset of [0.01, 0.11, 0.14, 0.22, 0.245]) {
     const { s, h } = start(i);
     s.time = 190;
+    // Dragão d'água e Mão do deserto exigem um inimigo visível no ponto.
+    const foe = owned(s, s.teams[(i + 1) % 3]).find((u) => u.kind === "w");
+    Object.assign(foe, { kind: "sw", hp: 5000, x: 0, z: 51, stun: 500 });
     assert(cast(s, h, 2, { x: 0, z: 51 }, w, offset));
     const fx = s.magic.at(-1);
     close(fx.born, s.time + offset);
     let acc = advanceFrame(w, s, offset, 1 / 60);
-    close(h.z, i === 0 ? 43 : 43 + (fx.landing.z - 43) / fx.delay / 60);
+    // A Investida só parte depois da carga; as outras não movem o herói.
+    close(h.z, 43);
     acc = advanceFrame(w, s, acc, fx.delay - 1 / 60);
     close(h.z, fx.landing.z);
-    if (i === 2) {
+    if (i === 0) {
       assert(fx.launched && !fx.done && fx.at > fx.release);
     } else assert(fx.done);
     advanceFrame(w, s, acc, 1 / 60, up);

@@ -61,7 +61,27 @@ function technique(
         right = v(6),
         blade = v(7, -lead * 0.49);
       const flex =
-        name === "sandBind"
+        name === "sandGrip"
+          ? keys(u, [
+              [0, 0.35],
+              [0.3, 0.05],
+              [0.64, 0.08],
+              [0.72, 0.98],
+              [0.9, 0.95],
+              [1, 0.4],
+            ])
+          : name === "tideDragon"
+            ? keys(u, [
+                [0, 0.38],
+                [0.16, 0.7],
+                [0.3, 0.2],
+                [0.44, 0.75],
+                [0.6, 0.55],
+                [0.72, 0.04],
+                [0.88, 0.1],
+                [1, 0.4],
+              ])
+            : name === "sandBind"
           ? keys(u, [
               [0, 0.33],
               [0.48, 0.06],
@@ -203,6 +223,84 @@ export const SEAL_CLIPS: Record<string, ClipDef> = {
     [0.55, -0.08, 0.19, 0, 7, [0.065, 1.43, 0.37], [-0.065, 1.43, 0.37], empty],
     [0.72, 0.08, 0.07, 0, 4, [0.51, 1.4, 0.48], [-0.51, 1.4, 0.48], empty],
     [0.83, 0.09, 0.07, 0, 2, [0.68, 1.32, 0.26], [-0.68, 1.32, 0.26], empty],
+    rest,
+  ]),
+  // Dragão d'água: três selos rápidos diante do peito, mãos recolhidas
+  // ao quadril e as duas palmas lançadas à frente no instante do jato.
+  tideDragon: technique("tideDragon", 0.8, "seal", [
+    ready,
+    [0.16, -0.02, 0.1, 4, 8, [0.06, 1.3, 0.33], [-0.06, 1.3, 0.33], empty],
+    [0.3, -0.03, 0.12, -6, 9, [0.03, 1.43, 0.3], [-0.09, 1.37, 0.35], empty],
+    [0.44, -0.04, 0.16, 6, 10, [0.08, 1.2, 0.37], [-0.06, 1.23, 0.33], empty],
+    [0.6, -0.11, 0.2, 36, 13, [-0.04, 1.06, -0.03], [-0.26, 1.0, -0.02], empty],
+    [0.72, 0.19, 0.1, -9, -6, [0.14, 1.36, 0.73], [-0.14, 1.36, 0.73], empty],
+    [0.86, 0.15, 0.11, -6, -3, [0.16, 1.32, 0.67], [-0.16, 1.32, 0.67], empty],
+    rest,
+  ]),
+  // Mão do deserto: a palma aberta sobe e se estende; no impacto o punho
+  // fecha e o braço arranca o alvo de volta para junto de Nadir.
+  sandGrip: technique("sandGrip", 0.86, "seal", [
+    ready,
+    [0.25, 0.02, 0.1, 12, 6, [0.22, 1.14, 0.28], [-0.2, 1.56, 0.6], empty],
+    [0.5, 0.08, 0.14, 6, 12, [0.26, 1.05, 0.2], [-0.15, 1.42, 0.8], empty],
+    [0.72, 0.06, 0.16, 2, 14, [0.25, 1.06, 0.2], [-0.16, 1.3, 0.75], empty],
+    [0.86, -0.14, 0.12, 26, -5, [0.27, 1.1, 0.24], [-0.3, 1.12, -0.04], empty],
+    rest,
+  ]),
+  // Investida relâmpago: Elara afunda, leva a lâmina para trás e dispara
+  // num corte baixo que atravessa a linha e termina do outro lado do corpo.
+  voltRush: technique("voltRush", 0.72, "sword", [
+    ready,
+    [
+      0.3,
+      -0.1,
+      0.22,
+      40,
+      22,
+      [0.3, 1.15, 0.36],
+      [-0.38, 0.95, -0.34],
+      [0.05, -0.2, -1],
+    ],
+    [
+      0.56,
+      -0.13,
+      0.27,
+      44,
+      26,
+      [0.32, 1.12, 0.38],
+      [-0.4, 0.92, -0.38],
+      [0.08, -0.25, -1],
+    ],
+    [
+      0.64,
+      0.06,
+      0.24,
+      18,
+      30,
+      [0.26, 1.08, 0.2],
+      [-0.3, 1.0, 0.3],
+      [0.3, 0, 1],
+    ],
+    [
+      0.72,
+      0.2,
+      0.2,
+      -34,
+      24,
+      [0.12, 1.12, -0.1],
+      [0.25, 1.15, 0.7],
+      [1, 0.05, 0.3],
+    ],
+    [
+      0.86,
+      0.16,
+      0.16,
+      -40,
+      14,
+      [0.1, 1.1, -0.12],
+      [0.4, 1.2, 0.4],
+      [0.9, 0.1, -0.3],
+    ],
     rest,
   ]),
   // Nadir ergue a areia com as palmas e fecha o punho na segunda pulsação.

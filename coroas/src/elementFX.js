@@ -132,11 +132,19 @@ const frag = `
      if(mode<2.5){
        alpha*=endFade*(.9*exp(-d*d*32.)+.35*exp(-d*d*4.));
        c=mix(c,vec3(1.),detail.z*exp(-d*d*95.));
-     }else{
+     }else if(mode<3.2){
        vec3 f=texture2D(mist,vec2(p.x*.32+detail.z-clock*.43,p.y*.5)).rgb;
        float flow=abs(p.y+(f.g-.5)*.4);
        alpha*=endFade*(1.-smoothstep(.08,.61,flow))*smoothstep(.18,.48,f.r+.18);
        c+=.52*vec3(.6,.95,1.)*smoothstep(.44,.7,f.g);
+     }else{
+       // Massa sólida (areia, corpo de água): cilindro sombreado com
+       // contorno escuro, para ler a forma a distância de jogo.
+       float n=sqrt(max(0.,1.-d*d));
+       vec3 f=texture2D(mist,vec2(p.x*.7+detail.z*.37,p.y*.45+detail.z*.11)).rgb;
+       alpha*=(1.-smoothstep(.72,1.,abs(p.x)))*(1.-smoothstep(.84,1.,d));
+       c*=.46+.62*n+.42*(f.r-.5)+.2*(f.g-.5);
+       c=mix(c,c*.3,fract(detail.z)*smoothstep(.66,.94,d));
      }
    }
    if(alpha<.006) discard;
@@ -225,6 +233,9 @@ export function criarCena(
       pincel(1, p, q, r * 2.15, r, tom, 0.86 * k, 3, 0, p.x * 0.13 + p.z * 0.06);
     else pincel(2, p, q, Math.max(0.05, r * 3.1), r, tom, k, 2, 0, branco);
   }
+  // Tubo sólido de raio `r` metros; `contorno` (0 a 0,99) escurece a borda.
+  const massa = (p, q, r, tom, k = 1, contorno = 0.6) =>
+    pincel(1, p, q, r, r, tom, k, 3.25, 0, Math.min(0.99, contorno));
   const noise = (i, s) => {
     const a = Math.sin(i * 91.731 + s * 18.4) * 813.31;
     return a - Math.floor(a);
@@ -304,101 +315,218 @@ export function criarCena(
     }
   }
 
-  // ÁGUA — Salto da Maré: a água sobe em espiral pelo corpo de Aurel,
-  // ele se desfaz na origem e irrompe no destino com cristas e gotas.
-  function salto(f, t) {
-    const dt = t - f.at,
-      seed = f.n;
-    const corpoAgora = f.vDe ? corpo(f.owner) : null;
-    if (dt < 0) {
-      const k = curva((t - f.inicio) / (f.at - f.inicio));
-      if (f.vDe) {
-        mancha(acima(f.de, 0.06), 0.8 + 1.1 * k, 0.7 + k, 0x0f4f74, 0.42 * k, seed, seed);
-        mancha(acima(f.de, 0.07), 0.5 + 0.9 * k, 0.5 + 0.8 * k, 0x2b9fd6, 0.2 * k, seed + 1, seed + 0.5, true);
-        espiral(f.de, 1.1, 0.4 + 1.9 * k, 1.05 - 0.25 * k, 3, t, seed, k, 0.24);
-        for (const m of [corpoAgora?.maoE, corpoAgora?.maoD])
-          if (m)
-            for (let i = 0; i < 4; i++) {
-              const a = t * 9 + i * 1.57;
-              grao(
-                { x: m.x + Math.sin(a) * 0.22, y: m.y + Math.cos(a * 1.3) * 0.12, z: m.z + Math.cos(a) * 0.22 },
-                0.07,
-                0x9ef6ff,
-                k,
-              );
-            }
+  // ÁGUA — Dragão d'água (inspirado nos jutsus de água): os selos juntam
+  // gotas nas mãos, uma poça se abre à frente de Aurel e dela sai um dragão
+  // de água em corpo serpentino que persegue o alvo na mesma rota da
+  // simulação, morde e estoura numa coroa de espuma do tamanho do respingo.
+  const AZUL = [0x138fcb, 0x239ace, 0x2f7fb4, 0x51dcff];
+  function cabecaDragao(m, t) {
+    const trail = m.trail || [];
+    if (!trail.length) return null;
+    if (t <= trail[0].t) return { ...pos(trail[0]) };
+    for (let i = 1; i < trail.length; i++)
+      if (t <= trail[i].t) {
+        const a = trail[i - 1],
+          b = trail[i];
+        return ponto(a, b, limite((t - a.t) / Math.max(1e-3, b.t - a.t)));
       }
-      if (f.vPara) {
-        mancha(acima(f.para, 0.06), 0.4 + 1.6 * k, 0.4 + 1.4 * k, 0x1a6a94, 0.3 * k, -seed, seed + 2);
-        mancha(acima(f.para, 0.07), 0.3 + 1.1 * k, 0.3 + k, 0x2b9fd6, 0.16 * k, seed, seed + 3, true);
+    // Entre dois passos da simulação, a cabeça segue até o alvo a 24 m/s.
+    const last = trail.at(-1);
+    if (m.done) return pos(last);
+    const alvo = m.end,
+      d = dist(last, alvo),
+      ir = Math.min(d, 24 * (t - last.t));
+    return d > 1e-3 ? ponto(last, alvo, ir / d) : pos(last);
+  }
+  function dragaoAgua(f, t) {
+    const m = f.m,
+      seed = f.n;
+    const boca = { x: f.de.x + m.dx * 1.2, z: f.de.z + m.dz * 1.2 };
+    // Carga: selos, gotas orbitando as mãos e a poça que se abre.
+    if (t < f.soltar) {
+      if (!f.vDe) return;
+      const k = curva((t - f.inicio) / (f.soltar - f.inicio));
+      const c = corpo(f.owner);
+      for (const mao of [c?.maoE, c?.maoD])
+        if (mao)
+          for (let i = 0; i < 7; i++) {
+            const a = t * 11 + i * 0.9,
+              r = 0.18 + 0.3 * (1 - k);
+            grao(
+              { x: mao.x + Math.sin(a) * r, y: mao.y + Math.cos(a * 1.7) * 0.14, z: mao.z + Math.cos(a) * r },
+              0.06 + 0.03 * k,
+              i % 2 ? 0x9ef6ff : 0x51dcff,
+              0.4 + 0.6 * k,
+            );
+          }
+      mancha(acima(boca, 0.06), 0.4 + 1.5 * k, 0.4 + 1.2 * k, 0x0f4f74, 0.5 * k, seed, seed);
+      mancha(acima(boca, 0.07), 0.3 + 1.1 * k, 0.3 + 0.9 * k, 0x2b9fd6, 0.25 * k, seed + 1, seed + 0.5, true);
+      if (k > 0.55) {
+        const e = (k - 0.55) / 0.45;
+        espiral(boca, 1.2, 0.3 + 1.6 * e, 0.7, 3, t, seed, e, 0.2);
+        gotas(boca, 10, 0.9, (t * 2.3) % 1, seed + 2, 0xc8fdff, 1.2 * e, 0.08);
       }
       return;
     }
-    const u = limite(dt / (f.fim - f.at));
-    // Origem: o corpo vira água e desaba em gotas.
-    if (f.vDe && dt < 0.5) {
-      const w = dt / 0.5;
-      gotas(f.de, 14, 1.3, w, seed + 3, 0x86fff5, 1.8, 0.11);
-      nuvem(acima(f.de, 1.2 - w), 1.4 + w, 1.6, 0xb7faff, 0.5 * (1 - w), 0, seed);
-      mancha(acima(f.de, 0.06), 2 + w, 1.8 + w, 0x0f4f74, 0.42 * (1 - w), seed, seed);
-    }
-    // Trajeto: risco de água rápido, só nos primeiros quadros.
-    if (dt < 0.16) {
-      const w = dt / 0.16;
-      for (let j = 0; j < 7; j++) {
-        const a = limite(w - 0.07 * j),
-          b = limite(a + 0.08);
-        const arco = (x) => acima(ponto(f.de, f.para, x), 0.9 + Math.sin(x * Math.PI) * 2.2);
-        if (b > a) fio(arco(a), arco(b), (0.3 - j * 0.03) * (1 - w * 0.6), j % 2 ? 0x86fff5 : 0x239ace);
+    const head = cabecaDragao(m, t);
+    if (!head) return;
+    const fim = m.done ? t - m.at : -1;
+    // Voo: corpo serpentino que sai da poça e segue a rota da cabeça.
+    if (fim < 0.18 && (f.vDe || f.vPara || mostrar(head, m) || f.meu)) {
+      const rota = [boca, ...(m.trail || []).map(pos)].filter(
+        (p, i, a) => !i || dist(p, a[i - 1]) > 0.05,
+      );
+      // Polilinha da poça até a cabeça (só os pontos já percorridos).
+      const pts = [];
+      for (const p of rota) if (!pts.length || dist(p, head) > 0.05) pts.push(p);
+      pts.push(head);
+      let total = 0;
+      const seg = [];
+      for (let i = pts.length - 1; i > 0; i--) {
+        const l = dist(pts[i], pts[i - 1]);
+        seg.push([pts[i], pts[i - 1], l]);
+        total += l;
       }
+      const L = Math.min(11, total + 1.2),
+        N = 28,
+        some = fim > 0 ? 1 - fim / 0.18 : 1;
+      const back = (sDist) => {
+        let r = sDist;
+        for (const [a, b, l] of seg) {
+          if (r <= l) return ponto(a, b, l > 0 ? r / l : 0);
+          r -= l;
+        }
+        return pos(boca);
+      };
+      const dirAt = (sDist) => {
+        const a = back(Math.max(0, sDist - 0.4)),
+          b = back(sDist + 0.4);
+        const l = dist(a, b) || 1;
+        return { x: (a.x - b.x) / l, z: (a.z - b.z) / l };
+      };
+      const corpoPts = [];
+      for (let i = 0; i <= N; i++) {
+        const sd = (i / N) * L;
+        const p = back(sd),
+          d = dirAt(sd);
+        const fora = Math.min(total + 1.2 - sd, sd + 0.6); // perto da poça desce
+        const onda = Math.sin(sd * 1.25 - t * 14 + seed);
+        const lat = onda * 0.55 * Math.min(1, sd / 2);
+        const y =
+          Math.max(0.05, Math.min(1, fora / 2.6)) *
+          (2.3 + 0.6 * Math.sin(sd * 0.9 - t * 9 + seed * 0.3));
+        corpoPts.push(acima({ x: p.x - d.z * lat, z: p.z + d.x * lat }, y));
+      }
+      for (let i = 0; i < N; i++) {
+        const a = corpoPts[i],
+          b = corpoPts[i + 1],
+          k = i / N;
+        const r = (0.82 - 0.62 * k) * some;
+        // Núcleo translúcido dá volume; o fio de corrente corre por cima.
+        massa(a, b, r * 0.95, i % 2 ? 0x1f86c4 : 0x2a96d2, 0.7 * some, 0.5);
+        massa(a, b, r * 0.32, 0x9ff3ff, 0.35 * some, 0);
+        fio(a, b, r * 0.7, AZUL[i % 4], 0.85 * some);
+        if (i % 2 === 0) {
+          const top = { ...a, y: a.y + r * 0.45 },
+            top2 = { ...b, y: b.y + r * 0.45 };
+          fio(top, top2, r * 0.35, 0x86fff5, 0.9 * some);
+        }
+        // Escamas de espuma e gotas que se soltam do corpo.
+        if (i % 3 === 1)
+          grao({ ...a, y: a.y - 0.25 - ((t * 3 + i * 0.37) % 1) * 1.1 }, 0.07, 0xc8fdff, 0.7 * some);
+        // Barbatana dorsal: crista fina a cada poucos segmentos.
+        if (i % 4 === 2 && i < N - 3)
+          fio(a, { ...a, y: a.y + 0.85 * (1 - k) + 0.2 }, 0.1 * some, 0xd8fdff, 0.85 * some);
+        mancha(acima(a, 0.05), 0.55 * (1 - k * 0.6), 0.4, 0x0f4f74, 0.18 * some * (1 - k), i, seed + i);
+      }
+      // Fitas de água em espiral em volta do corpo.
+      for (let j = 0; j < 2; j++) {
+        let antes = null;
+        for (let i = 0; i <= 14; i++) {
+          const q = corpoPts[Math.min(N, Math.round((i / 14) * N * 0.7))];
+          const a = i * 1.3 + t * 12 + j * Math.PI;
+          const r = 0.55 * (1 - i / 18);
+          const p = { x: q.x + Math.sin(a) * r, y: q.y + Math.cos(a) * r * 0.8, z: q.z + Math.cos(a) * r };
+          if (antes) fio(antes, p, 0.06 * some, j ? 0x86fff5 : 0x51dcff, 0.8 * some);
+          antes = p;
+        }
+      }
+      // Cabeça: crânio, focinho, mandíbulas abertas, chifres, juba de
+      // espuma, bigodes longos e olhos claros.
+      const H = corpoPts[0],
+        d = dirAt(0),
+        px = -d.z,
+        pz = d.x;
+      const G = 1.35; // a cabeça é maior que o pescoço
+      const frente = (k, y, l = 0) => ({ x: H.x + (d.x * k + px * l) * G, y: H.y + y * G, z: H.z + (d.z * k + pz * l) * G });
+      const abre = 0.35 + 0.25 * Math.sin(t * 9);
+      // Crânio e focinho (maxila), com dorso claro.
+      massa(frente(-0.7, 0.1), frente(0.35, 0.28), 0.936 * some, 0x1f86c4, 0.85 * some, 0.55);
+      massa(frente(0.2, 0.25), frente(1.75, 0.18 + abre * 0.35), 0.546 * some, 0x2a96d2, 0.9 * some, 0.55);
+      massa(frente(-0.4, 0.62), frente(1.5, 0.42 + abre * 0.35), 0.182 * some, 0xbff8ff, 0.6 * some, 0);
+      // Mandíbula inferior.
+      massa(frente(-0.1, -0.22), frente(1.45, -0.42 - abre * 0.75), 0.39 * some, 0x166fa8, 0.9 * some, 0.6);
+      // Dentes de espuma nas duas arcadas.
+      for (let i = 0; i < 4; i++) {
+        const k = 0.6 + i * 0.3;
+        fio(frente(k, 0.0 + abre * 0.2 * (k / 1.75)), frente(k + 0.05, -0.2 + abre * 0.1), 0.05 * some, 0xf2ffff, some);
+        fio(frente(k - 0.1, -0.35 - abre * 0.6 * (k / 1.45)), frente(k - 0.05, -0.15 - abre * 0.45 * (k / 1.45)), 0.045 * some, 0xf2ffff, some);
+      }
+      fio(frente(-0.3, 0.05), frente(1.75, 0.18 + abre * 0.35), 0.3 * some, 0x239ace, 0.8 * some);
+      for (const lado2 of [-1, 1]) {
+        // Chifres longos para trás e juba de espuma.
+        massa(frente(-0.35, 0.65, 0.32 * lado2), frente(-1.1, 1.25, 0.5 * lado2), 0.169 * some, 0x9ff3ff, 0.95 * some, 0.4);
+        massa(frente(-1.1, 1.25, 0.5 * lado2), frente(-1.9, 1.55, 0.58 * lado2), 0.104 * some, 0xd8fdff, 0.9 * some, 0.3);
+        for (let i = 0; i < 3; i++)
+          fio(frente(-0.6 - i * 0.35, 0.45, 0.45 * lado2), frente(-1.3 - i * 0.4, 0.9 + 0.3 * Math.sin(t * 8 + i), 0.95 * lado2), 0.09 * some, 0xd8fdff, 0.8 * some);
+        // Bigodes que ondulam ao longo do voo.
+        let antes = frente(1.45, 0.15, 0.3 * lado2);
+        for (let i = 1; i <= 4; i++) {
+          const q = frente(1.45 - i * 0.55, -0.3 - i * 0.12 + Math.sin(t * 7 + i) * 0.18, (0.3 + i * 0.32) * lado2);
+          fio(antes, q, 0.05 * some * (1 - i * 0.15), 0xd8fdff, 0.85 * some);
+          antes = q;
+        }
+        // Olho: brilho claro com pupila escura.
+        aura(frente(0.45, 0.55, 0.36 * lado2), 0.55, 0xe8ffff, 0.95 * some);
+        grao(frente(0.48, 0.56, 0.38 * lado2), 0.1, 0x0b3550, 0.9 * some);
+      }
+      gotas(frente(1.6, 0), 8, 1.1, (t * 3.1) % 1, seed + 9, 0xd8fdff, 1, 0.1);
+      nuvem(frente(-0.6, 0.3), 1.8, 1.1, 0xb7faff, 0.28 * some, 0, seed);
     }
-    if (!f.vPara) return;
-    const alcance = f.raio || 4;
-    // Destino: espuma cobrindo a área real, cristas e gotas.
-    cobrir(f.para, alcance, 8, seed + 11, 0x0f4f74, 0.4 * (1 - u), 1.7, false, saida(u * 3));
-    cobrir(f.para, alcance, 6, seed + 12, 0xd4fbff, 0.36 * (1 - u) * (1 - u), 1.1, false, saida(u * 3));
-    cobrir(f.para, alcance * 0.8, 4, seed + 13, 0x2b9fd6, 0.28 * (1 - u), 1.3, true, saida(u * 4));
-    for (let i = 0; i < 16; i++) {
-      const a = noise(i, f.n) * Math.PI * 2;
-      const raio = alcance * (0.55 + 0.4 * noise(i, 44));
-      const alturaMax = 1.4 + 2.4 * noise(i, 6);
-      const ponta = (k) =>
-        lado(f.para, a + 0.25 * k, raio * k, 0.15 + alturaMax * 4 * k * (1 - k));
-      const k = limite(u * (1.6 + 0.4 * noise(i, 30)));
-      const r = (0.3 + 0.24 * noise(i, 7)) * (1 - 0.8 * k);
-      fio(ponta(k * 0.4), ponta(k * 0.73), r, 0x138fcb);
-      fio(ponta(k * 0.73), ponta(k), r * 0.64, 0x51dcff);
-      fio(ponta(k), ponta(limite(k + 0.048)), r * 0.53, 0x86fff5);
-    }
-    // Coroa de água: parede baixa que sobe na borda e desaba para fora,
-    // marcando o alcance real do impacto sem anel desenhado no chão.
+    if (fim < 0 || !f.vPara) return;
+    // Impacto: a cabeça estoura numa coroa de espuma no raio do respingo.
+    const u = limite(fim / (f.fim - m.at)),
+      R0 = f.raio || 3,
+      alvo = m.end;
+    cobrir(alvo, R0, 8, seed + 11, 0x0f4f74, 0.42 * (1 - u), 1.6, false, saida(u * 3));
+    cobrir(alvo, R0, 6, seed + 12, 0xd4fbff, 0.36 * (1 - u) * (1 - u), 1.05, false, saida(u * 3));
     if (u < 0.7) {
       const c = limite(u / 0.7),
-        R = alcance * (0.45 + 0.55 * Math.sqrt(c)),
+        R = R0 * (0.45 + 0.55 * Math.sqrt(c)),
         queda = Math.pow(1 - c, 1.4);
-      for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * Math.PI * 2 + 0.3 * noise(i, f.n + 3);
-        const H = (1.1 + 1.3 * noise(i, f.n + 9)) * queda;
-        const pe = lado(f.para, a, R, 0.08),
-          meio = lado(f.para, a + 0.03, R * 1.04, H * 0.7),
-          topo = lado(f.para, a + 0.05, R * 1.12, H);
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 + 0.3 * noise(i, seed + 3);
+        const H = (1.3 + 1.6 * noise(i, seed + 9)) * queda;
+        const pe = lado(alvo, a, R, 0.08),
+          meio = lado(alvo, a + 0.03, R * 1.05, H * 0.7),
+          topo = lado(alvo, a + 0.05, R * 1.14, H);
         fio(pe, meio, 0.34 * queda + 0.05, 0x1a7fb8, 0.9, 0.2);
         fio(meio, topo, 0.24 * queda + 0.04, 0x51dcff, 0.9, 0.5);
-        fio(topo, lado(f.para, a + 0.06, R * 1.2, H * 0.92), 0.14 * queda + 0.03, 0xd8fdff);
+        fio(topo, lado(alvo, a + 0.06, R * 1.22, H * 0.9), 0.13 * queda + 0.03, 0xd8fdff);
       }
     }
-    gotas(f.para, 26, alcance, limite(u * 1.4), seed + 5, 0xc8fdff, 2.6, 0.12);
-    for (let k = 0; k < 7; k++) {
-      const a = noise(k, f.n) * 6.28;
-      nuvem(
-        lado(f.para, a, alcance * (0.3 + noise(k, f.n + 6) * 0.5) * Math.sqrt(u), 0.4 + u * 1.2),
-        1.5,
-        0.95,
-        k % 2 ? 0x5ad4ff : 0xd8fdff,
-        0.42 * (1 - u),
-        a,
-        k * 0.29,
-      );
+    // Jato que segue a direção do empurrão.
+    const ex = m.push || { x: m.dx, z: m.dz };
+    for (let i = 0; i < 9; i++) {
+      const k = limite(u * 1.8 - i * 0.04);
+      const a0 = acima({ x: alvo.x + ex.x * k * 2.6, z: alvo.z + ex.z * k * 2.6 }, 0.5 + 1.4 * k * (1 - k));
+      const a1 = acima({ x: alvo.x + ex.x * (k * 2.6 + 0.6), z: alvo.z + ex.z * (k * 2.6 + 0.6) }, 0.4 + 1.2 * k * (1 - k));
+      fio(lado(a0, i * 0.7, 0.25 * noise(i, seed), a0.lift), lado(a1, i * 0.7, 0.25 * noise(i, seed), a1.lift), 0.16 * (1 - u), i % 2 ? 0x86fff5 : 0x239ace, 1 - u);
+    }
+    gotas(alvo, 28, R0 * 1.1, limite(u * 1.3), seed + 5, 0xc8fdff, 2.8, 0.12);
+    for (let k = 0; k < 6; k++) {
+      const a = noise(k, seed) * 6.28;
+      nuvem(lado(alvo, a, R0 * (0.3 + noise(k, seed + 6) * 0.5) * Math.sqrt(u), 0.4 + u * 1.2), 1.5, 0.95, k % 2 ? 0x5ad4ff : 0xd8fdff, 0.42 * (1 - u), a, k * 0.29);
     }
   }
 
@@ -635,10 +763,38 @@ export function criarCena(
       cobrir(p, f.raio, 10, f.n + 4, 0xa4733e, 0.34 * (1 - a), 1.9);
       gotas(p, 18, f.raio * 0.8, a, f.n + 9, 0xf1cc82, 1.2, 0.1);
     }
+    // Esmagamento: no fim da prisão a areia aperta de novo e estoura.
+    const esm = dt - (f.m?.duration || 1.2);
+    if (f.m?.sealMode && esm > -0.25 && esm < 0.6) {
+      const w2 = limite((esm + 0.25) / 0.85),
+        aperto = curva(w2 * 2.2);
+      for (let i = 0; i < 16; i++) {
+        const a = noise(i, f.n + 50) * 6.283;
+        const r = f.raio * (0.95 - 0.75 * aperto) + 0.3;
+        nuvem(
+          lado(p, a, r, 0.5 + 1.8 * (1 - aperto) + 0.6 * noise(i, 3)),
+          1.9,
+          1.3,
+          [0x975122, 0xca823e, 0xffd282][i % 3],
+          0.75 * (1 - curva((w2 - 0.55) / 0.45)),
+          a,
+          i * 0.3,
+        );
+      }
+      if (w2 > 0.45) {
+        const q = (w2 - 0.45) / 0.55;
+        gotas(p, 24, f.raio * 0.9, q, f.n + 60, 0xf1cc82, 2.4, 0.12);
+        cobrir(p, f.raio * 0.8, 8, f.n + 61, 0x6e4320, 0.4 * (1 - q), 1.7);
+        for (let i = 0; i < 8; i++) {
+          const a = noise(i, f.n + 62) * 6.283;
+          nuvem(lado(p, a, f.raio * 0.6 * saida(q), 0.5 + q * 1.8), 2.2, 1.4, 0xe0b27a, 0.5 * (1 - q), a, i);
+        }
+      }
+    }
   }
   // Quem ficou preso afunda os pés num monte de areia até o fim do atordoamento.
-  function preso(u, t, fimStun) {
-    const k = limite((fimStun - t) / 0.2) * curva((t - (fimStun - 0.75)) / 0.12);
+  function preso(u, t, fimStun, dura = 1.2) {
+    const k = limite((fimStun - t) / 0.2) * curva((t - (fimStun - dura)) / 0.12);
     for (let i = 0; i < 7; i++) {
       const a = i * 0.9 + noise(u.id, i);
       nuvem(lado(u, a, 0.55, 0.32 + 0.2 * noise(i, 3)), 0.75, 0.55, i % 2 ? 0xca823e : 0x975122, 0.7 * k, a, i);
@@ -651,65 +807,236 @@ export function criarCena(
     mancha(acima(u, 0.06), 0.95, 0.9, 0xa4733e, 0.45 * k, u.id, u.id);
   }
 
-  // VENENO — Elara reúne a toxina na ponta da flecha, o rastro sai do arco
-  // real e, no impacto, uma névoa baixa e irregular cobre o raio e some.
-  const saidas = new Map();
-  function veneno(f, t) {
-    const dt = t - f.at,
-      soltar = f.soltar;
-    if (t < soltar) {
-      if (!f.vDe) return;
-      const k = curva((t - f.inicio) / (soltar - f.inicio));
-      const b = corpo(f.owner),
-        ponta = b?.arco;
-      if (!ponta) return;
-      aura(ponta, 0.25 + 0.4 * k, 0x7dff2a, 0.5 * k);
-      for (let i = 0; i < 5; i++) {
-        const v = (t * 1.7 + i / 5) % 1,
-          a = i * 1.26 + t * 4;
-        grao(
-          { x: ponta.x + Math.sin(a) * 0.35 * (1 - v), y: ponta.y - 0.5 * v * v, z: ponta.z + Math.cos(a) * 0.35 * (1 - v) },
-          0.05 + 0.03 * k,
-          i % 2 ? 0xb7ed4b : 0x4f8a1d,
-          k * (1 - v * 0.6),
-        );
-      }
-      saidas.set(f.n, { x: ponta.x, y: ponta.y, z: ponta.z });
-      return;
-    }
+  // AREIA — Mão do deserto (inspirada no caixão de areia): a areia corre de
+  // Nadir até o alvo e ferve sob ele durante a carga; no impacto uma mão
+  // gigante emerge, fecha os dedos sobre o alvo, arrasta-o pelo chão até
+  // Nadir deixando um sulco e desaba em grãos. Errou: fecha no vazio.
+  function mao(f, t) {
+    const m = f.m,
+      seed = f.n,
+      alvo = m.end,
+      dt = t - m.at;
+    const de = f.de;
+    const ang = Math.atan2(alvo.x - de.x, alvo.z - de.z); // de Nadir ao alvo
     if (dt < 0) {
-      const origem = saidas.get(f.n) || acima(f.de, 1.45);
-      const u = limite((t - soltar) / (f.at - soltar));
-      const fim = acima(f.para, 0.35),
-        arco = 0.9 + 0.08 * dist(f.de, f.para);
-      const caminho = (k) => {
-        const q = misturar(origem, fim, k);
-        q.y += arco * 4 * k * (1 - k);
-        return q;
-      };
-      const cauda = limite(u - 2.2 / Math.max(6, dist(f.de, f.para)));
-      if (!(f.vDe || f.vPara)) return;
-      aura(caminho(u), 0.75, 0x7dff2a, 0.7);
-      fio(caminho(cauda), caminho(u), 0.09, 0x97f135, 0.94, 0.35);
-      for (let i = 1; i < 5; i++) {
-        const z = u - i * 0.045;
-        if (z > 0) grao(caminho(z), 0.08 * (1 - i / 5), 0xb7ed4b, 0.7 * (1 - i / 5));
+      const u = limite((t - f.inicio) / (m.at - f.inicio));
+      // Fios de areia rastejando de Nadir até o alvo.
+      if (f.vDe || f.vPara) {
+        const frente = saida(u / 0.5),
+          longe = dist(de, alvo);
+        for (let j = 0; j < 3; j++)
+          for (let i = 0; i < 9; i++) {
+            const k = (i / 9) * frente;
+            if (k < 0.05) continue;
+            const base = ponto(de, alvo, k);
+            const sway = Math.sin(k * longe * 0.6 + j * 2 + t * 7) * (0.35 + 0.2 * j);
+            const q = lado(base, ang + Math.PI / 2, sway, 0.1);
+            grao(q, 0.13, j % 2 ? 0xe0a85c : 0x7a4220, 1 - u * 0.5);
+            mancha(q, 0.5, 0.3, 0x8c5a2c, 0.4 * (1 - u * 0.4), ang, i + j * 5);
+          }
+      }
+      if (!f.vPara) return;
+      // A areia ferve sob o alvo: aviso legível para esquivar.
+      const k = curva((u - 0.25) / 0.75);
+      cobrir(alvo, f.raio * 1.05, 9, seed + 4, 0x8a5a2b, 0.4 * k, 1.5, false, 0.4 + 0.6 * k);
+      cobrir(alvo, f.raio * 0.6, 5, seed + 5, 0xd9a45a, 0.22 * k, 1.1, false, k);
+      for (let i = 0; i < 16; i++) {
+        const a = noise(i, seed + 2) * 6.283 + t * 1.5,
+          d = f.raio * Math.sqrt(noise(i, seed + 6));
+        const v = (t * (1.1 + noise(i, 5)) + noise(i, 7)) % 1;
+        grao(lado(alvo, a, d * (1 - 0.4 * v), 0.1 + v * 1.4 * k), 0.08, i % 3 ? 0xf1cc82 : 0x8a4b29, k * (1 - v));
+      }
+      // Rachaduras escuras se abrindo do centro.
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * 6.283 + noise(i, seed) * 0.6;
+        fio(lado(alvo, a, 0.2, 0.06), lado(alvo, a + 0.2 * noise(i, 3), f.raio * k, 0.06), 0.05, 0x3a2212, 0.7 * k, 0);
       }
       return;
     }
-    saidas.delete(f.n);
-    if (!f.vPara) return;
-    const u = limite(dt / (f.fim - f.at));
-    const abre = saida(u * 3);
-    cobrir(f.para, f.raio, 9, f.n + 2, 0x3f6e17, 0.42 * (1 - u), 1.6, false, abre);
-    cobrir(f.para, f.raio, 5, f.n + 3, 0x8fe03a, 0.16 * (1 - u), 1.2, true, abre);
-    for (let i = 0; i < 12; i++) {
-      const a = noise(i, f.n + 1) * 6.283 + u * 0.4;
-      const d = f.raio * 0.75 * Math.sqrt(noise(i, f.n + 2)) * abre;
-      nuvem(lado(f.para, a, d, 0.35 + 0.5 * u * noise(i, 6)), 1.5, 0.75, i % 2 ? 0x5c8f22 : 0xa9e04a, 0.5 * (1 - u) * (1 - u), a, i * 0.7);
+    if (!f.vPara && !f.vDe) return;
+    const total = f.fim - m.at;
+    // Emergência (0 a 0,25 s), arrasto (0,1 a 0,6 s) e desmoronamento (até o fim).
+    const e = curva((dt + 0.12) / 0.3),
+      c = curva((dt - ((m.grabbed ?? m.at) - m.at) + 0.18) / 0.22),
+      agarra = (m.grabbed ?? m.at) - m.at,
+      soltaDe = m.missed ? 0.4 : agarra + 0.82,
+      solta = curva((dt - soltaDe) / (total - soltaDe));
+    let centro = alvo;
+    if (m.pullTo && !m.missed) {
+      // As unidades aparecem com um tique de atraso: a mão arrasta junto.
+      const k = limite((dt - agarra - 0.25) / 0.5);
+      centro = ponto(alvo, m.pullTo, k * (2 - k));
+      // Sulco deixado pelo punho arrastado.
+      for (let i = 0; i < 8; i++) {
+        const q = ponto(alvo, centro, i / 7);
+        mancha(acima(q, 0.06), 0.9, 0.55, 0x5e3a1c, 0.45 * (1 - solta), ang, seed + i);
+      }
     }
-    gotas(f.para, 14, f.raio * 0.7, limite(u * 2), f.n + 7, 0xd2fa61, 1.1, 0.09);
+    // Mão gigante: antebraço sai do chão atrás do alvo, a palma se ergue
+    // e quatro dedos de três falanges (mais o polegar) fecham sobre ele.
+    const F = { x: -Math.sin(ang), z: -Math.cos(ang) }, // do alvo para Nadir
+      S = { x: Math.cos(ang), z: -Math.sin(ang) };
+    const vivo = e * (1 - solta);
+    const ergue = (y, i) =>
+      y * e - (1 - e) * 1.4 - solta * (0.6 + 0.9 * noise(i, seed + 50)) * y * 0.6;
+    const P = (fk, sk, y, i = 0) =>
+      acima(
+        { x: centro.x + F.x * fk + S.x * sk, z: centro.z + F.z * fk + S.z * sk },
+        ergue(y, i),
+      );
+    const tons = [0x9a5f2a, 0xb57537, 0xcf9149, 0xe7b264];
+    // Erupção do chão: anel de areia rachada em volta do antebraço.
+    const raiz = P(-1.55, 0, 0);
+    cobrir(raiz, 2.1, 8, seed + 60, 0x6b4321, 0.5 * vivo, 1.3);
+    gotas(raiz, 16, 2.2, limite((dt + 0.12) / 0.55), seed + 61, 0xe7b264, 2.4, 0.13);
+    // Antebraço e pulso.
+    const pulso = [P(-1.25, 0, 1.25), P(-1.15, 0, 1.35)];
+    massa(P(-1.7, 0, -0.4), pulso[0], 0.62, tons[1], vivo, 0.55);
+    massa(P(-1.65, 0.12, 0.2), P(-1.3, 0.1, 1.2), 0.3, tons[3], 0.55 * vivo, 0.1);
+    // Palma: quatro faixas do pulso até os nós dos dedos.
+    const dedos = [-0.66, -0.22, 0.22, 0.66];
+    const nos = dedos.map((sk) => [-0.95, sk * 1.05, 2.55]);
+    for (let j = 0; j < 4; j++) {
+      const n = nos[j];
+      massa(P(-1.22, dedos[j] * 0.6, 1.25, j), P(n[0], n[1], n[2], j), 0.36, tons[1 + (j % 2)], vivo, 0.5);
+    }
+    massa(P(-1.15, 0, 1.6), P(-0.98, 0, 2.35), 0.55, tons[2], vivo, 0.25);
+    // Dedos: o ângulo de cada falange cresce com o fechamento `c`.
+    const tamanhos = [1.05, 0.9, 0.75];
+    const pontas = [];
+    for (let j = 0; j < 4; j++) {
+      const comp = j === 0 || j === 3 ? 0.88 : 1;
+      let [fk, sk, y] = nos[j];
+      let th = 0.35 + 0.15 * (1 - c) + c * 0.55 + Math.sin(t * 6 + j) * 0.04 * (1 - c);
+      const curvar = 0.2 + c * 0.82;
+      let antes = P(fk, sk, y, j);
+      for (let k = 0; k < 3; k++) {
+        th += k ? curvar : 0;
+        const l = tamanhos[k] * comp;
+        fk += Math.sin(th) * l;
+        y += Math.cos(th) * l;
+        sk *= 0.96 - 0.06 * c;
+        const q = P(fk, sk, y, j + k);
+        const r = (0.27 - 0.045 * k) * comp;
+        massa(antes, q, r, tons[1 + ((j + k) % 3)], vivo, 0.6);
+        massa(antes, q, r * 0.38, tons[3], 0.5 * vivo, 0.05);
+        if (k < 2) massa(q, { ...q, y: q.y + 0.02 }, r * 1.05, tons[2], vivo, 0.5);
+        antes = q;
+      }
+      pontas.push(antes);
+    }
+    // Polegar do lado de fora, fechando contra os dedos.
+    {
+      const lado2 = 1;
+      const b0 = P(-1.05, 0.82 * lado2, 1.6),
+        b1 = P(-0.55 + 0.75 * c, (1.25 - 0.35 * c) * lado2, 2.3 - 0.6 * c),
+        b2 = P(0.0 + 0.6 * c, (1.35 - 1.05 * c) * lado2, 3.0 - 1.65 * c);
+      massa(b0, b1, 0.32, tons[1], vivo, 0.6);
+      massa(b1, b2, 0.25, tons[2], vivo, 0.6);
+      massa(b1, { ...b1, y: b1.y + 0.02 }, 0.33, tons[2], vivo, 0.5);
+    }
+    // Areia escorrendo das pontas e dos nós.
+    for (let j = 0; j < pontas.length; j++)
+      for (let i = 0; i < 2; i++) {
+        const v = (t * 1.8 + j * 0.27 + i * 0.5) % 1;
+        const q = pontas[j];
+        grao({ ...q, y: q.y - v * Math.max(0.3, q.lift) }, 0.1, i ? 0xf1cc82 : 0xc88a48, 0.85 * vivo * (1 - v));
+      }
+    nuvem(P(-1.4, 0, 0.5), 2.6, 1.3, 0xd2a066, 0.35 * vivo, ang, seed * 0.2);
+    // Poeira do arrasto e queda final.
+    gotas(centro, 18, 2.4, limite(dt / 0.6), seed + 9, 0xf1cc82, 1.6, 0.11);
+    if (solta > 0) {
+      for (let i = 0; i < 10; i++) {
+        const a = noise(i, seed + 31) * 6.283;
+        nuvem(lado(centro, a, 1.6 * solta * noise(i, 4), 0.4 + (1 - solta) * 1.6), 2, 1.2, 0xe0b27a, 0.45 * (1 - solta), a, i * 0.4);
+      }
+      cobrir(centro, 2.2, 7, seed + 40, 0xa4733e, 0.35 * (1 - solta), 1.6);
+    }
   }
+
+  // RAIO — Investida relâmpago: arcos correm pela lâmina na carga; no
+  // avanço um traço branco-azulado acompanha Elara, com descargas entre o
+  // corpo e o chão; no fim, o caminho fica riscado por arcos e chamuscado.
+  function investida(f, t) {
+    const m = f.m,
+      seed = f.n + Math.floor(t * 24);
+    const a0 = m.start,
+      a1 = m.landing || m.end;
+    const ang = Math.atan2(m.dx, m.dz);
+    const parte = m.born + (m.charge || 0.25);
+    if (t < parte) {
+      if (!f.vDe) return;
+      const k = limite((t - f.inicio) / (parte - f.inicio));
+      const sword = arma(f.owner);
+      const base = sword?.base ?? lado(a0, ang + 2.6, 0.5, 0.9);
+      const ponta = sword?.tip ?? lado(a0, ang + 2.9, 1.2, 0.6);
+      aura(ponta, 0.3 + 0.7 * k, 0x5f8bff, 0.55 * k);
+      aura(misturar(base, ponta, 0.5), 0.5 + 0.4 * k, 0x9fb6ff, 0.3 * k);
+      for (let i = 0; i < 3 + Math.round(4 * k); i++) {
+        const x = noise(i, seed),
+          y = limite(x + 0.2 + 0.25 * noise(i, seed + 1));
+        descarga(misturar(base, ponta, x), misturar(base, ponta, y), 0.03 + 0.035 * k, i % 2 ? 0xd3fbff : 0x8f8bff, seed + i, 0.3);
+      }
+      // Estalos no chão em volta dos pés.
+      for (let i = 0; i < 3; i++) {
+        const q = lado(a0, noise(i, seed) * 6.28, 0.4 + 0.8 * noise(i, seed + 2), 0.05);
+        descarga(acima(a0, 0.3), q, 0.03 * k, 0xadfaff, seed + 7 + i, 0.4, k);
+      }
+      return;
+    }
+    const corrida = t < m.release;
+    const u = corrida ? 0 : limite((t - m.release) / (f.fim - m.release));
+    const k = corrida
+      ? curva((t - parte) / Math.max(0.05, m.release - parte))
+      : 1;
+    const frente = ponto(a0, a1, k);
+    if (!(f.vDe || f.vPara)) return;
+    // Rastro: núcleo branco do início até Elara e fantasmas de luz.
+    const brilho = corrida ? 1 : 1 - u;
+    descarga(acima(a0, 1.0), acima(frente, 1.0), (corrida ? 0.24 : 0.11) * brilho, corrida ? 0xeaf3ff : 0x7f9bff, seed, 0.55, brilho, corrida ? 0.9 : 0.4);
+    descarga(acima(a0, 0.5), acima(frente, 0.7), 0.1 * brilho, 0x8971ff, seed + 3, 0.9, brilho * 0.9, 0.3);
+    descarga(acima(a0, 1.5), acima(frente, 1.3), 0.07 * brilho, 0xadfaff, seed + 5, 0.7, brilho * 0.8, 0.5);
+    // Imagens residuais de Elara: colunas de luz que ficam no caminho.
+    for (let i = 1; i <= 5; i++) {
+      const q = ponto(a0, frente, Math.max(0, 1 - i * 0.14));
+      const k2 = brilho * (1 - i * 0.16);
+      aura(acima(q, 1.1), 1.2 - i * 0.12, 0x6a8cff, 0.4 * k2);
+      fio(acima(q, 0.15), acima(q, 1.75), 0.26 * k2, 0x8fb0ff, 0.55 * k2, 0.6);
+    }
+    // Galhos que saltam do traço para o chão e para os lados.
+    for (let i = 0; i < 8; i++) {
+      const q = ponto(a0, frente, noise(i, f.n));
+      const ponta = lado(q, ang + (noise(i, f.n + 2) > 0.5 ? 1.6 : -1.6), 0.6 + 1.6 * noise(i, f.n + 3), 0.1);
+      descarga(acima(q, 0.9), ponta, 0.05 * brilho, i % 2 ? 0xadfaff : 0x8f8bff, seed + i, 0.6, brilho);
+    }
+    // Chão chamuscado ao longo do caminho.
+    const passos = Math.max(2, Math.round(dist(a0, frente) / 1.2));
+    for (let i = 0; i <= passos; i++) {
+      const q = ponto(a0, frente, i / passos);
+      mancha(acima(q, 0.05), 1.0, 0.5, 0x1a1c26, 0.42 * (1 - u), ang, f.n + i);
+      if (i % 2 === 0) mancha(acima(q, 0.06), 0.85, 0.32, 0x2f5bff, 0.3 * (1 - u) * (1 - u), ang, f.n + i, true);
+    }
+    if (corrida) {
+      aura(acima(frente, 1.0), 2.0, 0xbfd4ff, 0.7);
+      aura(acima(frente, 1.0), 0.9, 0xffffff, 0.6);
+      faiscas(frente, 10, 1.8, (t * 4) % 1, f.n + 11, 0xd3fbff, 1.8);
+      return;
+    }
+    // Clarão final no ponto de chegada.
+    if (u < 0.35) aura(acima(a1, 1.0), 3.2 * (1 - u), 0xd8e6ff, 0.8 * (1 - u / 0.35));
+    faiscas(a1, 18, 2.4, u, f.n + 12, 0xb9f7ff, 2.4);
+  }
+  // Quem levou o choque treme com pequenos arcos até o fim da paralisia.
+  function choque(u, t, fim) {
+    const k = limite((fim - t) / 0.15);
+    const s2 = u.id * 7 + Math.floor(t * 20);
+    for (let i = 0; i < 3; i++) {
+      const a = noise(i, s2) * 6.28;
+      descarga(acima(u, 0.4 + 1.2 * noise(i, s2 + 1)), lado(u, a, 0.5, 0.3 + 1.4 * noise(i, s2 + 2)), 0.03, i % 2 ? 0xd3fbff : 0x8f8bff, s2 + i, 0.3, k);
+    }
+    aura(acima(u, 1.0), 0.6, 0x6a8cff, 0.3 * k);
+  }
+
   // Pulso de toxina sincronizado com o tique de dano real.
   function pulso(u, q, t) {
     const dano = q.next - 1,
@@ -891,7 +1218,7 @@ export function criarCena(
     for (const m of s.magic || []) {
       if (!m.elemental) continue;
       const h = s.units.find((u) => u.id === m.id && u.hp > 0);
-      const alvo = m.key === "duplo" || m.key === "salto" ? m.landing : m.end;
+      const alvo = m.key === "duplo" ? m.landing : m.end;
       const f = {
         key: m.key,
         owner: m.id,
@@ -902,10 +1229,20 @@ export function criarCena(
         inicio: m.born,
         fim:
           m.at +
-          ({ manto: m.duration || 4, veneno: 1, salto: 0.9, duplo: 0.7, sepulcro: 0.85, raio: 0.6 }[m.key] ?? 0.6),
+          ({
+            manto: m.duration || 4,
+            dragao: 0.95,
+            duplo: 0.7,
+            mao: m.missed ? 0.8 : 1.45 + (m.grabbed ?? m.at) - m.at,
+            sepulcro: (m.duration || 1.2) + 0.65,
+            investida: 0.55,
+            raio: 0.6,
+          }[m.key] ?? 0.6),
         n: m.id + Math.round(m.born * 4),
         raio: m.r,
         valor: m.damage,
+        m,
+        meu: meu(m.team),
         agora: s.time,
         // Neblina: o inimigo só aparece onde a visão alcança.
         vDe: meu(m.team) || mostrar(m.start, m),
@@ -919,10 +1256,14 @@ export function criarCena(
         continue;
       }
       fx.push(f);
+      if (m.key === "investida" && m.done && t < m.at + (m.duration || 0.4))
+        for (const u of s.units)
+          if (u.hp > 0 && u.stun > t && u.stun <= m.at + (m.duration || 0.4) + 0.01 && (meu(u.team) || mostrar(u, m)))
+            choque(u, t, u.stun);
       if (m.key === "sepulcro" && m.done && t < m.at + (m.duration || 0.75) + 0.2)
         for (const u of s.units)
           if (u.hp > 0 && u.stun > t && u.stun <= m.at + (m.duration || 0.75) + 0.01 && dist(u, m.end) <= m.r + 0.6 && (meu(u.team) || mostrar(u, m)))
-            preso(u, t, u.stun);
+            preso(u, t, u.stun, m.duration || 0.75);
     }
     // Manto que acabou de se romper ainda desaba por 0,6 s.
     for (const [id, last] of mantos)
@@ -947,8 +1288,9 @@ export function criarCena(
       if (t < f.inicio || t >= f.fim || !(f.vDe || f.vPara)) continue;
       if (f.key === "sepulcro") sepulcro(f, t);
       else if (f.key === "raio") tormenta(f, t);
-      else if (f.key === "veneno") veneno(f, t);
-      else if (f.key === "salto") salto(f, t);
+      else if (f.key === "dragao") dragaoAgua(f, t);
+      else if (f.key === "mao") mao(f, t);
+      else if (f.key === "investida") investida(f, t);
       else if (f.key === "duplo") duplo(f, t);
       else if (f.key === "dissolver") {
         if (f.vPara) dissolver(f, t);

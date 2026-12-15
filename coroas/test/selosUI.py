@@ -15,6 +15,8 @@ with sync_playwright() as pw:
   return p.evaluate('()=>{const a=inspectGame,s=a.state,v=a.v,f=s.teams[s.player],h=s.units.find(u=>u.team===s.player&&u.kind==="hero");'+code+'}')
  run("a.action('startHero');document.querySelector('#pause').click()")
  run("Object.assign(h,{x:0,z:43,angle:0});v.panTo(h);v.refresh(s)")
+ # Dragão d'água persegue um inimigo: um soldado imóvel na linha da mira.
+ run("Object.assign(s.units.find(u=>u.team!==s.player&&u.kind==='w'),{x:0,z:52,kind:'sw',hp:900,stun:999,mode:'idle'})")
  assert "Trégua" not in p.locator("body").inner_text()
  assert p.locator(".strike span").inner_text()=="Atacar"
  print("ataque inicial OK")
@@ -106,16 +108,12 @@ with sync_playwright() as pw:
  shot('rei')
  p.locator('.c2').tap()
  assert p.locator('.c2').get_attribute('aria-pressed')=='true'
- # Ponto a 29 m (fora dos 24 m da flecha), projetado pela câmera atual.
+ # Investida relâmpago: um toque longe (29 m) avança só até o alcance de 12 m.
  far=run("const q=v.project({x:h.x-29,z:h.z});return q.visible?q:v.project({x:h.x,z:h.z-29})")
  assert far['visible'],far
  p.touchscreen.tap(far['x'],far['z'])
- assert run("return !h.cool?.[2]")
- assert p.locator('.c2').get_attribute('aria-pressed')=='true'
- pt=run("return v.project({x:h.x+4,z:h.z+8})")
- p.touchscreen.tap(pt['x'],pt['z'])
- assert run("return h.cool[2]>s.time&&s.magic.at(-1).key==='veneno'")
- print('Fora do alcance, nova mira e ataque de veneno OK')
+ assert run("const m=s.magic.at(-1);return h.cool[2]>s.time&&m.key==='investida'&&m.distance<=12.01")
+ print('Investida limitada ao alcance OK')
  assert run("return document.querySelector('.swap').getBoundingClientRect().width>0")
  for width,height in [(568,320),(640,360),(844,390),(1024,600)]:
   p.set_viewport_size({'width':width,'height':height})
