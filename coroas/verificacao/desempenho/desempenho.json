@@ -1,0 +1,105 @@
+{
+ "ambiente": "Contêiner de nuvem Linux, 4 núcleos Intel Xeon 2,3 GHz, 15 GB; Chromium 158 headless com WebGL2 por SwiftShader (renderização por software, sem GPU). Não representa um celular Android físico.",
+ "cena": "Modo Herói (Aurora), Varkor desperto com vida elevada a 60000 para continuar vivo durante a medida, 120 soldados extras (40 por reino) em volta dele em combate real; 60 quadros medidos depois de 10 de aquecimento; cada quadro = 1 passo de simulação de 0,25 s + desenho completo + leitura de 1 pixel para esperar a GPU.",
+ "versoes": {
+  "base 1.10.1": {
+   "versao": "base",
+   "844x390": {
+    "unidades": 159,
+    "varkor": true,
+    "hp": 60000,
+    "simMed_ms": 2.5,
+    "simP95_ms": 4.6,
+    "quadroMed_ms": 1032.5,
+    "quadroP95_ms": 1517.2,
+    "chamadasMed": 762,
+    "vivos": 83,
+    "varkorHp": 55474
+   },
+   "1280x720": {
+    "unidades": 159,
+    "varkor": true,
+    "hp": 60000,
+    "simMed_ms": 2.4,
+    "simP95_ms": 5.4,
+    "quadroMed_ms": 1350.7,
+    "quadroP95_ms": 2118.2,
+    "chamadasMed": 713,
+    "vivos": 94,
+    "varkorHp": 55420
+   }
+  },
+  "antes das 10 melhorias (b53fb9e, com a direção visual)": {
+   "versao": "pre10",
+   "844x390": {
+    "unidades": 159,
+    "varkor": true,
+    "hp": 60000,
+    "simMed_ms": 2.3,
+    "simP95_ms": 4.9,
+    "quadroMed_ms": 1048.2,
+    "quadroP95_ms": 1387.3,
+    "chamadasMed": 838,
+    "vivos": 93,
+    "varkorHp": 54330
+   },
+   "1280x720": {
+    "unidades": 159,
+    "varkor": true,
+    "hp": 60000,
+    "simMed_ms": 2,
+    "simP95_ms": 5.3,
+    "quadroMed_ms": 1468.3,
+    "quadroP95_ms": 1951.3,
+    "chamadasMed": 823,
+    "vivos": 93,
+    "varkorHp": 55518
+   }
+  },
+  "nova (10 melhorias)": {
+   "versao": "nova",
+   "844x390": {
+    "unidades": 159,
+    "varkor": true,
+    "hp": 60000,
+    "simMed_ms": 2.5,
+    "simP95_ms": 5.6,
+    "quadroMed_ms": 1172.8,
+    "quadroP95_ms": 1474.3,
+    "chamadasMed": 948,
+    "vivos": 99,
+    "varkorHp": 55033
+   },
+   "1280x720": {
+    "unidades": 159,
+    "varkor": true,
+    "hp": 60000,
+    "simMed_ms": 2.6,
+    "simP95_ms": 6.6,
+    "quadroMed_ms": 1685.2,
+    "quadroP95_ms": 2086.3,
+    "chamadasMed": 953,
+    "vivos": 88,
+    "varkorHp": 56010
+   }
+  }
+ },
+ "repeticao_844x390_30_quadros": {
+  "antes das 10 (39 unidades)": {
+   "chamadas": 240,
+   "quadro_ms": 345.2
+  },
+  "antes das 10 (159 unidades)": {
+   "chamadas": 1074,
+   "quadro_ms": 1325.6
+  },
+  "nova (39 unidades)": {
+   "chamadas": 263,
+   "quadro_ms": 348.9
+  },
+  "nova (159 unidades)": {
+   "chamadas": 1132,
+   "quadro_ms": 1370.5
+  }
+ }
+}

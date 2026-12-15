@@ -2,6 +2,12 @@
 
 Versão jogável em 3D, em português, para navegador com WebGL 2 e orientação horizontal. A partida é local contra duas IAs. Este projeto é independente do Reino do Lago.
 
+## As 10 melhorias • sobre a 1.10.1
+
+Marchas do rei, escolta tática, heróis rivais, especializações no nível 7, visão e reconhecimento, recompensa pela cabeça, Varkor e o Coração, retorno à praça, renascimento por nível e carreira permanente. Estado de cada item, valores de equilíbrio (`src/config/melhorias.js`), bateria base × nova, desempenho e pendências em [MELHORIAS.md](MELHORIAS.md).
+
+Para rodar: `npm ci`, depois `npm run dev` (navegador) ou `npm run offline` (gera `Tres-Coroas.html`, que abre sem rede). Testes: `npm test`, `npm run build`, `python test/melhoriasOffline.py` e os testes renderizados listados em MELHORIAS.md.
+
 ## Elementos • versão 1.10.1
 
 [Habilidades, alcances, animações e verificações](ELEMENTOS.md).

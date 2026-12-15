@@ -280,7 +280,7 @@ function run(sc) {
   out.saloes = s.teams
     .map((t) => {
       const b = site(s, t, "salao");
-      return b && !t.dead ? Math.round((100 * b.hp) / (b.max || b.hp || 1)) : 0;
+      return b && !t.dead ? Math.round((100 * b.hp) / conquest.hallHP) : 0;
     })
     .join("/");
   out.exercitos = s.teams

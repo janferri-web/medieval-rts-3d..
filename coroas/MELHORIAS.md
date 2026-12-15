@@ -266,3 +266,129 @@ Mantidos: modelo 3D, 840 PV, aviso de 35 s, as três caldeiras, a bolsa de
   um perfil "real" antes, confere que nada se perde, equipa a moldura,
   vence uma partida com a rede desligada, fecha/reabre e recarrega o save
   sem contar a partida duas vezes.
+
+## Validação final (15/12/2026)
+
+### Correções feitas durante a validação
+
+- **Queda da IA rival** (`src/rivalHero.js`): quando os dois outros Salões
+  caíam no mesmo tique, antes de a vitória ser registrada, o herói rival de
+  Aurora lia um rival inexistente e o jogo parava com erro. A primeira
+  bateria nova registrou 7 erros em 648 partidas, todos neste ponto. Teste
+  de regressão em `test/rivais.js` (falha sem a correção, passa com ela).
+- **Marchas do rei desviadas por um batedor** (`src/march.js`,
+  `MARCHA.desvio = 3`): qualquer rival visto perto da praça fazia a marcha
+  voltar. A IA rival manda soldados isolados com frequência, então nenhuma
+  marcha chegava ao Salão inimigo e as partidas paravam até o limite de
+  60 min (77/648). Agora só três rivais vistos na praça, ou o herói rival,
+  desviam uma marcha em curso. Os soldados isolados ficam com a guarnição e
+  as torres. Teste em `test/melhorias.js`: 1 intruso não desvia, 3 desviam.
+- Testado e **descartado**: obrigar a IA rival a reunir 6 soldados antes de
+  atacar. Uma variável, 216 partidas: quase nenhum efeito (vitórias do
+  jogador passivo 42 → 38/72; Caça inicial 65 → 63; Defender 55 → 55). O
+  código foi revertido e os dados ficaram em
+  `verificacao/bateria/ablacao/reunir-rivais.json`.
+
+### Bateria base 1.10.1 × nova (mesmo roteiro, mesma semente)
+
+`node test/bateria.js [--src base/src] --plans … --out … --csv …`
+(24 sementes × 3 reinos × 9 planos = 648 partidas) e `--novel --seeds 6`
+(162 cenários inéditos). Limite de 3600 s. Base e nova rodaram com o mesmo
+`test/bateria.js`; a base usa `--src` apontando para a pasta da 1.10.1.
+Os arquivos completos estão em `verificacao/bateria/` (`base/`, `nova/`,
+`comparativo.csv`, `comparativo.json`, `resumo.txt`).
+
+| Plano (n = 72 cada) | Vitórias base → nova | Tempo limite | Erros | Duração mediana (s) | Mortes do herói (mediana) |
+|---|---|---|---|---|---|
+| Caça seguida de Varkor | 58 → 59 | 0 → 2 | 0 → 0 | 470 → 640 | 2 → 3 |
+| Priorizar Varkor | 49 → 64 | 0 → 1 | 0 → 0 | 647 → 1012 | 1 → 2 |
+| Caça inicial | 44 → 65 | 0 → 2 | 0 → 0 | 520 → 645 | 0 → 1 |
+| Escolta de seis | 36 → 55 | 0 → 0 | 0 → 0 | 441 → 583 | 1 → 1 |
+| Fortaleza | 22 → 56 | 0 → 3 | 0 → 0 | 1405 → 1836 | 1 → 1 |
+| Defender e avançar | 45 → 55 | 0 → 1 | 0 → 0 | 589 → 694 | 1 → 2 |
+| Sem escolta | 38 → 69 | 0 → 3 | 0 → 0 | 597 → 1174 | 2 → 5,5 |
+| Invasão imediata | 44 → 55 | 0 → 0 | 0 → 0 | 421 → 567 | 2 → 4 |
+| Sem comandos | 1 → 42 | 0 → 14 | 0 → 0 | 724 → 2274 | 0 → 0 |
+| **Total (648)** | **337 → 520** | **0 → 26** | **0 → 0** | 564 → 865 | 1 → 2 |
+| Inéditos (162) | 88 → 119 | 0 → 6 | 0 → 0 | 544 → 978 | 1 → 2 |
+
+- Os 26 + 6 casos de tempo limite terminaram com **dois** reinos de pé.
+  Nenhum terminou com os três reinos de pé. A coluna de vida dos Salões
+  desta rodada foi removida porque estava errada (o roteiro dividia a vida
+  pela própria vida). O roteiro já está corrigido para as próximas rodadas.
+- Nível 10 alcançado: 510 → 621/648. Primeira compra (mediana): 190 → 199 s.
+- Recompensa pela cabeça paga em 30/648 partidas (1848 de ouro no total).
+  Na base não existe; o campo vale 0.
+- Coração com o jogador (ao menos uma captura): 181 → 144/648. A base só
+  guarda o fim do último bônus, então ali o campo significa "ao menos uma
+  captura". A nova conta cada captura. As duas colunas são comparáveis
+  nesse sentido.
+- Por dificuldade, vitórias do jogador: fácil 104 → 177, normal 109 → 175,
+  difícil 124 → 168 (n = 216 cada).
+
+### Atribuição: ablação sem marchas do rei
+
+`MARCHA.inicio = 1e9` numa cópia isolada do código (planos 2, 5 e 8,
+216 partidas, em `verificacao/bateria/ablacao/sem-marchas.json`):
+
+| Plano | Base | Nova sem marchas | Nova |
+|---|---|---|---|
+| Caça inicial | 44 | 58 | 65 |
+| Defender e avançar | 45 | 53 | 55 |
+| Sem comandos | 1 (0 limite) | 2 (47 limite) | 42 (14 limite) |
+
+As marchas do rei explicam quase todas as vitórias do jogador passivo. Sem
+elas, o jogador passivo também já não perde: no Modo Herói o exército fica
+em casa como guarnição, e a IA rival perde os soldados um a um na praça do
+jogador. Numa partida analisada, Falcão recrutou 76 soldados e perdeu 68 na
+praça rival.
+
+### Desempenho (exército grande + Varkor)
+
+Ambiente: contêiner de nuvem Linux, 4 núcleos Xeon 2,3 GHz, Chromium 158
+headless, WebGL2 por SwiftShader (renderização por software, **sem GPU**).
+Cena: Varkor desperto, 159 unidades em combate real, 60 quadros. Detalhes e
+roteiro em `verificacao/desempenho/`.
+
+| Versão | Chamadas de desenho (844×390) | Quadro mediano 844×390 | Quadro mediano 1280×720 | Simulação por passo |
+|---|---|---|---|---|
+| Base 1.10.1 | 762 | 1033 ms | 1351 ms | 2,5 ms |
+| Antes das 10 (com a direção visual) | 838 | 1048 ms | 1468 ms | 2,3 ms |
+| Nova | 948 | 1173 ms | 1685 ms | 2,5 ms |
+
+Repetição curta (30 quadros, 844×390): antes das 10 → nova, 240 → 263
+chamadas com 39 unidades e 1074 → 1132 com 159 unidades. O custo extra é
+pequeno por unidade (cerca de 0,3 chamada) mais cerca de 23 fixas. Os tempos
+em SwiftShader medem a CPU rasterizando e variam ±10% entre execuções. Eles
+não preveem o desempenho de um celular com GPU.
+
+### Testes finais
+
+- `npm test`: EXIT 0 (cadeia completa, 30 arquivos).
+- `npm run build` e `npm run offline`: EXIT 0 (`Tres-Coroas.html`, 99 MB).
+- `python test/melhoriasOffline.py`: o arquivo único foi carregado com a
+  rede desligada e o servidor parado. Carreira com 6 conquistas, Modo Herói
+  com Areia, Retornar recusado na praça ("Já na praça") e salvamento local.
+  Sem pedidos de rede e sem erros. Capturas em `verificacao/offline/`.
+- Telas por reino, toque e desktop: os testes renderizados de cada melhoria
+  (itens 2 a 10) rodaram nos três reinos durante as etapas.
+
+### Pendências e o que pode melhorar
+
+1. **Equilíbrio, pendente de decisão.** A versão nova ficou bem mais fácil
+   para o jogador (52% → 80% de vitórias no roteiro), e a dificuldade quase
+   não separa os resultados. O jogador passivo vence 42/72, porque o rei
+   conquista sozinho. Opções, cada uma para testar isoladamente:
+   (a) marcha máxima menor ou mais lenta no fácil/normal;
+   (b) IA rival com ataques maiores, usando os recursos parados (ela chega a
+   ter mais de 2000 de ouro sem recrutar, presa à reserva de civis);
+   (c) guarnição do Modo Herói menor quando o herói está longe.
+   Nenhuma foi aplicada sem pedido.
+2. Partidas mais longas (mediana 564 → 865 s), com 26/648 no limite. Todas
+   terminaram com dois reinos de pé (o duelo final empaca). Em 28 dos 32
+   casos (648 + 162), o reino que caiu foi Aurora. Numa partida analisada
+   (semente 31119), o rival ficou com 3 a 5 soldados, porque perdia cada
+   reforço na praça do jogador.
+3. Cerca de 110 chamadas de desenho a mais na cena cheia; vale juntar
+   efeitos por unidade (anéis e marcas) num desenho instanciado.
+4. Falta medir em celular Android físico e com jogadores humanos.

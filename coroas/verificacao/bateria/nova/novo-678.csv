@@ -1,217 +1,217 @@
-seed,reino,dificuldade,estrategia,plano,escolta,primeiroRival,especializacao,resultado,vencedor,duracao,mortes,tempoMorto,foraDeCombate,primeiraCompra,nivel5,nivel10,marchas,reforcos,perdasEconomicas,fortaleza,varkorGolpeFinal,varkorParticipou,coracao,recompensas,erro,fim,capturasCoracao,quedasVarkor,reinosVivos,saloes,exercitos
-31006,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,1239.75,7,205,502.5,364.25,364,482.25,6,12,0,418,Falcão,0,Falcão,0,,1239.75,0/0/2,0/0/2,Aurora,100/0/0,11/0/0
-31043,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,818.5,3,90,393,215.25,223.25,499.75,2,7,1,0,Aurora,1,Aurora+Areia,0,,818.5,1/1/0,1/1/0,Aurora,100/0/0,8/0/0
-31080,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,1480.5,9,345,500.25,181.25,184,345.75,5,21,0,387,Aurora,2,Aurora+Falcão,50,,1480.5,1/0/2,2/0/1,Aurora,100/0/0,14/0/0
-31117,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,804.75,4,135,374.75,218.25,221,370.5,3,13,0,220.75,Areia,1,Areia,0,,804.75,0/1/0,0/1/0,Aurora,100/0/0,11/0/0
-31154,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,822,4,145,341.5,212.25,219.5,301.75,4,10,0,225,Falcão,2,Aurora,0,,822,1/0/0,1/0/1,Aurora,100/0/0,9/0/0
-31191,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,1966,1,25,1760.25,195.25,196.75,423.75,7,16,0,1517,Aurora,1,Aurora+Areia,0,,1966,2/1/0,1/1/1,Aurora,100/0/0,12/0/0
-31228,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,780.75,4,115,327.25,263.25,382.75,472.25,3,10,0,469,Areia,0,Areia,0,,780.75,0/1/0,0/1/0,Aurora,100/0/0,8/0/0
-31265,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,2798.5,3,105,2288,236.25,254.5,357.75,12,25,0,2291.75,Aurora,2,Aurora+Areia,0,,2798.5,1/3/0,2/2/0,Aurora,100/0/0,10/0/0
-31302,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,1193,9,286.5,555.75,227.25,228.75,441.75,4,18,0,826.5,Falcão,1,Areia+Falcão,0,,1193,0/1/1,1/0/1,Aurora,100/0/0,6/0/0
-31339,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,587,2,55,275,313.25,312.5,433.75,2,8,0,21.5,Areia,0,Areia,0,,587,0/1/0,0/1/0,Aurora,100/0/0,11/0/0
-31376,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,1176,6,250,448.5,242.25,249.5,304,6,16,0,594.25,Falcão,1,Aurora+Falcão,0,,1176,1/0/1,0/0/2,Aurora,100/0/0,9/0/0
-31413,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,1014,6,180,371,305.25,342.5,534.75,5,13,0,552,Areia,0,Areia+Falcão,0,,1014,0/1/1,0/2/0,Aurora,100/0/0,5/0/0
-31450,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,1783.5,5,115,1329,326.25,326,530.5,7,16,0,827,Aurora,2,Aurora+Areia,0,,1783.5,1/1/0,1/1/1,Aurora,100/0/0,10/0/0
-31487,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,856,4,135,371.25,215.25,305,463.75,4,10,0,296.75,Aurora,1,Aurora+Falcão,0,,856,1/0/1,1/0/1,Aurora,100/0/0,14/0/0
-31524,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,1460.25,8,265,799.5,278.25,645,763.5,3,8,0,509,Falcão,1,Falcão,0,,1460.25,0/0/3,0/0/3,Aurora,100/0/0,1/0/0
-31561,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,528,2,60,266,200.25,199.75,348.5,2,6,0,171,Areia,0,Areia,0,,528,0/1/0,0/1/0,Aurora,100/0/0,11/0/0
-31598,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,1107.25,7,235,431,328.25,306.25,384.25,5,16,0,255.5,Aurora,1,Falcão,0,,1107.25,0/0/2,1/0/1,Aurora,100/0/0,14/0/0
-31635,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,1172.25,8,275,477.25,255.25,291.5,543.25,6,13,0,638,Aurora,1,Falcão,0,,1172.25,0/0/1,1/0/1,Aurora,100/0/0,9/0/0
-31672,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,670.5,4,95,335.25,321.25,323.25,435.25,3,11,0,379.25,Falcão,0,Falcão,0,,670.5,0/0/1,0/0/1,Aurora,100/0/0,7/0/0
-31709,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,723.25,2,70,314.25,247.25,246.75,406.5,3,10,0,111.25,Areia,0,Areia,0,,723.25,0/1/0,0/1/0,Aurora,100/0/0,9/0/0
-31746,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,585.5,2,60,276,200.25,217,387.25,1,5,0,43.75,Falcão,0,Falcão,0,,585.5,0/0/1,0/0/1,Aurora,100/0/0,8/0/0
-31783,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,493.5,1,25,214.25,207.25,248.75,375.25,1,5,0,0,Areia,0,Areia,0,,493.5,0/1/0,0/1/0,Aurora,100/0/0,7/0/0
-31820,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,1912.25,4,110,1502.25,211.25,281.75,463.25,8,18,0,927.75,Aurora,2,Aurora+Falcão,0,,1912.25,2/0/2,2/0/2,Aurora,100/0/0,12/0/0
-31857,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,676.75,4,105,359.75,221.25,220.75,590.25,3,6,0,205.75,Aurora,1,Aurora,0,,676.75,1/0/0,1/0/0,Aurora,100/0/0,16/0/0
-31013,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,1111.5,9,300,514.25,283.25,282.75,466,6,16,0,332,Areia,1,Aurora,50,,1111.5,1/0/0,0/1/0,Areia,0/100/0,0/13/0
-31050,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,vitória,Areia,664.25,3,85,317.25,189.25,201.75,375.25,2,13,0,119.75,Areia,1,Falcão,0,,664.25,0/0/1,0/1/0,Areia,0/100/0,0/6/0
-31087,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1028,7,195,459.5,310.25,313.5,517.5,5,16,0,330.25,Aurora,1,Aurora+Areia,0,,1028,1/1/0,1/0/1,Areia,0/100/0,0/8/0
-31124,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,819,5,130,424.75,354.25,356.75,505.75,2,13,0,299,Areia,1,Areia+Falcão,0,,819,0/1/1,0/1/1,Areia,0/100/0,0/12/0
-31161,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,1103.5,6,260,446,189.25,191,211,4,18,0,407.25,Aurora,1,Aurora,0,,1103.5,2/0/0,1/1/0,Areia,0/100/0,0/15/0
-31198,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,vitória,Areia,1347.75,5,110,984.75,999.25,902.75,1140.75,7,18,0,700,Areia,1,Areia+Falcão,0,,1347.75,0/1/1,0/1/1,Areia,0/100/0,0/5/0
-31235,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,1561.75,5,120,1058,709.25,741.75,1155.75,8,17,0,494,Falcão,0,Aurora+Areia+Falcão,0,,1561.75,1/1/1,1/0/2,Areia,0/100/0,0/13/0
-31272,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,vitória,Areia,762,4,105,365,281.25,322,457,3,11,0,433.25,Aurora,0,Aurora,0,,762,1/0/0,1/0/0,Areia,0/100/0,0/5/0
-31309,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1090,7,190,539,349.25,351,709.5,5,10,0,343.5,Aurora,0,Aurora+Areia,0,,1090,1/1/0,1/0/1,Areia,0/100/0,0/12/0
-31346,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,693.5,4,90,355.25,282.25,282,563.75,2,11,0,216.75,Aurora,0,Falcão,0,,693.5,0/0/1,1/0/0,Areia,0/100/0,0/6/0
-31383,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,1229.75,7,155,833,513.25,516.75,876.25,4,17,1,753,Aurora,0,Aurora,0,,1229.75,3/0/0,3/0/0,Areia,0/100/0,0/10/0
-31420,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,vitória,Areia,757.75,4,115,379.75,298.25,307.75,429.5,2,11,0,0,Falcão,0,Falcão,0,,757.75,0/0/1,0/0/1,Areia,0/100/0,0/9/0
-31457,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,919.5,6,200,458.25,216.25,282,359.25,2,11,3,470,Areia,1,Aurora,0,,919.5,2/0/0,1/1/0,Areia,0/100/0,0/6/0
-31494,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,tempo limite,,3600,3,55,3423.25,359.25,360,506.5,12,20,0,3288.25,Areia,3,Areia+Falcão,0,,3600,0/3/2,0/3/2,Areia+Falcão,0/100/100,0/12/3
-31531,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1547.5,4,80,1293.75,387.25,386.5,461.5,7,22,0,999.5,Areia,1,Aurora+Areia+Falcão,0,,1547.5,1/1/1,1/1/1,Areia,0/100/0,0/11/0
-31568,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,1062.25,6,200,451,215.25,218.5,469,3,8,0,105.75,Falcão,0,Falcão,0,,1062.25,0/0/1,0/0/2,Areia,0/100/0,0/13/0
-31605,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,937,6,170,419.25,245.25,334.5,663.5,3,11,0,175.5,Areia,1,Aurora,0,,937,1/0/0,1/1/0,Areia,0/100/0,0/11/0
-31642,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,tempo limite,,3600,4,70,3411.5,391.25,398.25,528.75,12,34,0,2941,Falcão,0,Falcão,0,,3600,0/0/3,0/0/3,Areia+Falcão,0/100/100,0/12/2
-31679,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,830.75,6,160,400,267.25,272,583.25,4,13,0,389.25,Aurora,0,Aurora,0,,830.75,1/0/0,2/0/0,Areia,0/100/0,0/10/0
-31716,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,vitória,Areia,1193.5,8,245,629,300.25,375.5,573.75,6,15,0,372.25,Falcão,1,Areia+Falcão,0,,1193.5,0/1/1,0/1/1,Areia,0/100/0,0/10/0
-31753,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1488.25,2,35,1331.25,293.25,292.5,,7,13,0,1191.5,Aurora,0,Aurora,0,,1488.25,3/0/0,3/0/0,Areia,0/100/0,0/11/0
-31790,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,1411.75,5,165,939.25,321.25,320.5,469.25,5,12,3,684.75,Aurora,0,Aurora+Falcão,0,,1411.75,1/0/2,1/0/2,Areia,0/100/0,0/4/0
-31827,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,1351.25,10,300,576.75,281.25,416,704.75,4,18,0,908.5,Areia,2,Areia+Falcão,0,,1351.25,0/1/1,1/2/0,Areia,0/100/0,0/4/0
-31864,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,vitória,Areia,842.25,5,160,419,298.25,373.25,421,3,15,0,517,Falcão,0,Falcão,0,,842.25,0/0/1,0/0/1,Areia,0/100/0,0/5/0
-31020,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,vitória,Falcão,1743.25,8,360,446,194.25,198.75,218.75,5,19,0,831.75,Areia,1,Aurora+Areia,0,,1743.25,1/2/0,0/2/1,Falcão,0/0/100,0/0/7
-31057,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,2009.5,12,444.5,589,361.25,360.5,437.5,9,31,0,1029.75,Falcão,1,Aurora,0,,2009.5,3/0/0,3/0/1,Falcão,0/0/100,0/0/16
-31094,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,3216,16,680,1299.75,253.25,257.5,332.75,16,48,0,2664.25,Falcão,4,Falcão,50,,3216,0/0/5,1/0/4,Falcão,0/0/100,0/0/10
-31131,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,1796.25,10,305,580.75,360.25,359.75,689.25,5,19,1,371.75,Falcão,1,Aurora+Falcão,0,,1796.25,3/0/1,3/0/1,Falcão,0/0/100,0/0/13
-31168,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1664.75,7,235,959.5,332.25,335.5,362,7,20,0,1321.5,Falcão,1,Areia+Falcão,0,,1664.75,0/2/1,0/2/1,Falcão,0/0/100,0/0/10
-31205,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1412.25,9,305,437.25,340.25,340.75,565,7,19,0,754,Falcão,1,Aurora+Areia+Falcão,0,,1412.25,1/1/1,2/0/1,Falcão,0/0/100,0/0/12
-31242,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,tempo limite,,3600,5,110,3252.75,233.25,369.75,655.75,15,34,0,2748.25,Falcão,5,Areia+Falcão,0,,3600,0/2/4,0/3/4,Areia+Falcão,0/100/100,0/2/12
-31279,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,894.75,4,95,336.75,309.25,355.75,652.25,4,11,0,447.75,Aurora,0,Areia,0,,894.75,0/1/0,1/0/0,Falcão,0/0/100,0/0/12
-31316,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,2572.75,16,580,930.25,279.25,283.5,626.75,10,40,0,595.5,Falcão,1,Areia+Falcão,50,,2572.75,0/2/1,0/3/1,Falcão,0/0/100,0/0/8
-31353,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,1278.75,9,285,537.25,305.25,304.25,525.5,6,22,0,764.5,Falcão,1,,100,,1278.75,0/0/0,0/0/1,Falcão,0/0/100,0/0/9
-31390,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1728.5,10,355,546.5,224.25,360,488.25,8,24,0,922,Areia,1,Areia,0,,1728.5,0/3/0,0/2/1,Falcão,0/0/100,0/0/10
-31427,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1489.5,7,250,562,405.25,519.75,724.25,5,20,2,779.75,Falcão,1,Aurora,50,,1489.5,2/0/0,2/0/1,Falcão,0/0/100,0/0/11
-31464,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,vitória,Falcão,1725.75,14,480,663.5,208.25,401.5,612.75,7,24,2,925.75,Areia,0,Aurora+Falcão,0,,1725.75,1/0/2,1/2/0,Falcão,0/0/100,0/0/15
-31501,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,1662.5,8,305,662.5,268.25,274.5,606.75,8,19,1,1254,Aurora,1,Aurora+Falcão,0,,1662.5,2/0/1,2/0/1,Falcão,0/0/100,0/0/10
-31538,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,2472.5,12,420,931.5,301.25,330.5,723.5,12,39,1,1995.75,Falcão,4,Areia+Falcão,0,,2472.5,0/3/2,0/1/4,Falcão,0/0/100,0/0/9
-31575,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,480.75,2,40,267.75,254.25,260.5,480.75,2,3,0,189.5,Aurora,0,Aurora,0,,480.75,1/0/0,1/0/0,Falcão,0/0/100,0/0/14
-31612,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1010.5,5,170,325.75,233.25,242.75,418,4,13,0,556.5,Falcão,1,Areia+Falcão,0,,1010.5,0/1/1,0/1/1,Falcão,0/0/100,0/0/9
-31649,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1011.25,4,145,461.5,256.25,277.25,490.75,4,13,1,512,Aurora,1,Aurora,0,,1011.25,2/0/0,2/0/0,Falcão,0/0/100,0/0/11
-31686,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,vitória,Falcão,1990.5,12,445,628,295.25,351.75,447.75,8,32,0,1513.75,Areia,3,Areia,50,,1990.5,0/4/0,0/2/2,Falcão,0/0/100,0/0/6
-31723,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,653.5,1,35,436.75,353.25,273.75,508.75,3,8,0,169.25,Aurora,0,Aurora,0,,653.5,1/0/0,1/0/0,Falcão,0/0/100,0/0/9
-31760,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,1146,6,135,742,375.25,374.25,985,4,15,0,528.75,Falcão,1,Areia+Falcão,0,,1146,0/1/1,0/1/1,Falcão,0/0/100,0/0/9
-31797,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,796,2,65,293,261.25,318.75,415.25,2,10,0,229.5,Falcão,1,Aurora+Falcão,0,,796,1/0/1,1/0/1,Falcão,0/0/100,0/0/12
-31834,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1539,9,295,512.5,242.25,393.5,530,3,17,1,0,Areia,1,Areia,0,,1539,0/2/0,0/2/0,Falcão,0/0/100,0/0/12
-31871,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1375,8,260,433.25,267.25,269.5,535,9,20,0,945.5,Falcão,1,Aurora+Falcão,0,,1375,2/0/1,1/1/1,Falcão,0/0/100,0/0/18
-31007,Aurora,0,Invasão imediata,7,ar+ar+sp,Areia,Assassino das Marés,vitória,Aurora,1970.25,7,200,1505,142.25,141.25,463.75,4,13,0,0,Falcão,0,Falcão,0,,1970.25,0/0/3,0/0/4,Aurora,100/0/0,14/0/0
-31044,Aurora,1,Invasão imediata,7,sw+sp+ar,Falcão,Mestre dos Clones,derrota,Areia,310,2,40,110.5,134.25,133.5,256.75,0,2,2,0,Areia,0,Areia,0,,400,0/1/0,0/1/0,Areia,0/100/0,0/11/0
-31081,Aurora,2,Invasão imediata,7,lc+ha+hc,Areia,Guardião das Águas,vitória,Aurora,812.25,5,175,207.5,168.25,167.25,320,3,7,0,0,Falcão,0,Falcão,0,,812.25,0/0/1,0/0/1,Aurora,100/0/0,6/0/0
-31118,Aurora,0,Invasão imediata,7,sp+sw+ha,Falcão,Assassino das Marés,vitória,Aurora,435,3,50,181.75,214.25,213.5,335.25,0,3,1,0,Areia,0,Areia,0,,435,0/1/0,0/1/0,Aurora,100/0/0,2/0/0
-31155,Aurora,1,Invasão imediata,7,ar+ar+sp,Areia,Mestre dos Clones,vitória,Aurora,1031.75,8,270,288.5,154.25,154,313.25,0,5,0,0,Falcão,0,Falcão,0,,1031.75,0/0/2,0/0/2,Aurora,100/0/0,3/0/0
-31192,Aurora,2,Invasão imediata,7,sw+sp+ar,Falcão,Guardião das Águas,vitória,Aurora,458.75,2,45,127.75,62.25,62,277.75,0,5,0,0,Areia,0,Areia,0,,458.75,0/1/0,0/1/0,Aurora,100/0/0,6/0/0
-31229,Aurora,0,Invasão imediata,7,lc+ha+hc,Areia,Assassino das Marés,vitória,Aurora,2028.5,5,120,1753.25,149.25,148.75,415,5,13,0,831.75,Aurora,1,Aurora+Falcão,0,,2028.5,1/0/3,1/0/3,Aurora,100/0/0,14/0/0
-31266,Aurora,1,Invasão imediata,7,sp+sw+ha,Falcão,Mestre dos Clones,vitória,Aurora,280.75,1,20,89.25,62.25,61.75,196.25,0,3,0,0,Areia,0,,0,,280.75,0/0/0,0/1/0,Aurora,100/0/0,8/0/0
-31303,Aurora,2,Invasão imediata,7,ar+ar+sp,Areia,Guardião das Águas,vitória,Aurora,1323.5,2,40,1117,142.25,141.25,248.75,4,8,0,681.75,Falcão,0,Falcão,0,,1323.5,0/0/3,0/0/3,Aurora,100/0/0,14/0/0
-31340,Aurora,0,Invasão imediata,7,sw+sp+ar,Falcão,Assassino das Marés,vitória,Aurora,299.25,1,15,90.75,130.25,138.5,232,0,2,0,0,,0,,0,,299.25,0/0/0,0/0/0,Aurora,100/0/0,7/0/0
-31377,Aurora,1,Invasão imediata,7,lc+ha+hc,Areia,Mestre dos Clones,vitória,Aurora,780,6,210,219.5,145.25,145,219.5,2,11,0,83.5,Aurora,1,Falcão,0,,780,0/0/1,1/0/1,Aurora,100/0/0,9/0/0
-31414,Aurora,2,Invasão imediata,7,sp+sw+ha,Falcão,Guardião das Águas,vitória,Aurora,572.75,3,75,172.5,145.25,136,256.5,0,5,0,0,Areia,0,Areia,0,,572.75,0/1/0,0/1/0,Aurora,100/0/0,5/0/0
-31451,Aurora,0,Invasão imediata,7,ar+ar+sp,Areia,Assassino das Marés,derrota,Falcão,429.25,4,75,191.25,199.25,198.75,373.25,0,4,1,0,Aurora,1,Falcão,50,,429.25,0/0/1,1/0/0,Falcão,0/0/100,0/0/13
-31488,Aurora,1,Invasão imediata,7,sw+sp+ar,Falcão,Mestre dos Clones,vitória,Aurora,655.75,5,140,245.75,290.25,290,316.75,0,5,0,0,Areia,0,Areia,0,,655.75,0/1/0,0/1/0,Aurora,100/0/0,5/0/0
-31525,Aurora,2,Invasão imediata,7,lc+ha+hc,Areia,Guardião das Águas,vitória,Aurora,718.25,5,150,240.75,180.25,177.5,204.5,0,5,0,0,Aurora,1,Falcão,0,,718.25,0/0/1,1/0/0,Aurora,100/0/0,6/0/0
-31562,Aurora,0,Invasão imediata,7,sp+sw+ha,Falcão,Assassino das Marés,derrota,Falcão,232.5,2,40,70,124.25,140,,0,1,1,0,,0,Areia+Falcão,0,,1274.75,0/1/2,0/1/2,Falcão,0/0/100,0/0/5
-31599,Aurora,1,Invasão imediata,7,ar+ar+sp,Areia,Mestre dos Clones,vitória,Aurora,566.25,4,95,193.25,196.25,196,349,0,4,0,0,Areia,0,Areia,0,,566.25,0/1/0,0/1/0,Aurora,100/0/0,5/0/0
-31636,Aurora,2,Invasão imediata,7,sw+sp+ar,Falcão,Guardião das Águas,vitória,Aurora,459.5,3,70,155.75,62.25,62,296.5,0,3,0,0,Areia,0,Areia,0,,459.5,0/1/0,0/1/0,Aurora,100/0/0,6/0/0
-31673,Aurora,0,Invasão imediata,7,lc+ha+hc,Areia,Assassino das Marés,vitória,Aurora,589,4,120,225,133.25,130.25,235.75,0,4,0,0,Aurora,1,Falcão,0,,589,0/0/1,1/0/0,Aurora,100/0/0,2/0/0
-31710,Aurora,1,Invasão imediata,7,sp+sw+ha,Falcão,Mestre dos Clones,vitória,Aurora,382.75,2,50,124.75,132.25,131.25,219,0,4,0,0,,0,,0,,382.75,0/0/0,0/0/0,Aurora,100/0/0,5/0/0
-31747,Aurora,2,Invasão imediata,7,ar+ar+sp,Areia,Guardião das Águas,vitória,Aurora,375.25,3,65,146.25,132.25,131.5,327.75,0,3,0,0,Falcão,0,Falcão,0,,375.25,0/0/1,0/0/1,Aurora,100/0/0,4/0/0
-31784,Aurora,0,Invasão imediata,7,sw+sp+ar,Falcão,Assassino das Marés,vitória,Aurora,534.75,3,85,144.25,134.25,133.75,218,0,4,0,0,Aurora,1,,0,,534.75,0/0/0,1/0/0,Aurora,100/0/0,6/0/0
-31821,Aurora,1,Invasão imediata,7,lc+ha+hc,Areia,Mestre dos Clones,derrota,,420,5,90,207.75,167.25,166.5,407.75,0,2,1,0,Falcão,0,Falcão,0,,3600,0/0/3,0/0/4,Areia+Falcão,0/100/100,0/1/1
-31858,Aurora,2,Invasão imediata,7,sp+sw+ha,Falcão,Guardião das Águas,vitória,Aurora,483.75,3,75,175.75,141.25,103.75,326.5,0,4,0,0,Areia,0,Areia,0,,483.75,0/1/0,0/1/0,Aurora,100/0/0,7/0/0
-31014,Areia,1,Invasão imediata,7,ar+ar+sp,Falcão,Imperador do Deserto,vitória,Areia,706.75,6,180,259.25,127.25,126.5,374.25,0,4,0,0,Aurora,0,Aurora,0,,706.75,1/0/0,1/0/0,Areia,0/100/0,0/2/0
-31051,Areia,2,Invasão imediata,7,sw+sp+ar,Aurora,Muralha de Areia,vitória,Areia,338.75,2,35,129.25,118.25,120.25,206.75,0,2,0,0,Areia,1,Falcão,0,,338.75,0/0/1,0/1/0,Areia,0/100/0,0/6/0
-31088,Areia,0,Invasão imediata,7,lc+ha+hc,Falcão,Carrasco das Dunas,vitória,Areia,566.75,4,120,200,125.25,124.25,251.75,0,5,0,0,Aurora,0,Aurora,0,,566.75,1/0/0,1/0/0,Areia,0/100/0,0/7/0
-31125,Areia,1,Invasão imediata,7,sp+sw+ha,Aurora,Imperador do Deserto,vitória,Areia,520.75,4,90,194.5,248.25,247.5,291,1,6,0,34.5,Areia,1,Falcão,0,,520.75,0/0/1,0/1/0,Areia,0/100/0,0/8/0
-31162,Areia,2,Invasão imediata,7,ar+ar+sp,Falcão,Muralha de Areia,derrota,Aurora,475.5,4,95,179,134.25,133.5,286,0,3,2,0,Areia,1,Areia,0,,475.5,0/1/0,0/1/0,Aurora,100/0/0,5/0/0
-31199,Areia,0,Invasão imediata,7,sw+sp+ar,Aurora,Carrasco das Dunas,vitória,Areia,280.75,1,15,89.25,137.25,136.75,190.75,0,3,0,0,,0,,0,,280.75,0/0/0,0/0/0,Areia,0/100/0,0/4/0
-31236,Areia,1,Invasão imediata,7,lc+ha+hc,Falcão,Imperador do Deserto,vitória,Areia,2856.5,8,185,2491.25,235.25,234.75,2712,5,28,4,0,Falcão,0,Aurora+Falcão,50,,2856.5,1/0/2,1/0/3,Areia,0/100/0,0/5/0
-31273,Areia,2,Invasão imediata,7,sp+sw+ha,Aurora,Muralha de Areia,vitória,Areia,322,2,35,123.5,126.25,187.25,210.25,0,5,0,0,Areia,1,Falcão,0,,322,0/0/1,0/1/0,Areia,0/100/0,0/5/0
-31310,Areia,0,Invasão imediata,7,ar+ar+sp,Falcão,Carrasco das Dunas,vitória,Areia,1315.5,5,145,879.75,134.25,133.5,321.75,3,16,0,280.5,Aurora,0,Aurora,0,,1315.5,2/0/0,2/0/0,Areia,0/100/0,0/7/0
-31347,Areia,1,Invasão imediata,7,sw+sp+ar,Aurora,Imperador do Deserto,vitória,Areia,384,3,50,183.25,261.25,258,307,0,4,0,0,Falcão,0,Falcão,0,,384,0/0/1,0/0/1,Areia,0/100/0,0/7/0
-31384,Areia,2,Invasão imediata,7,lc+ha+hc,Falcão,Muralha de Areia,vitória,Areia,573.75,5,125,185.25,106.25,126.75,288.75,0,6,0,0,Aurora,1,Aurora,0,,573.75,1/0/0,1/0/0,Areia,0/100/0,0/4/0
-31421,Areia,0,Invasão imediata,7,sp+sw+ha,Aurora,Carrasco das Dunas,vitória,Areia,482,4,60,249.25,340.25,338.25,389,0,5,0,0,Falcão,0,Falcão,0,,482,0/0/1,0/0/1,Areia,0/100/0,0/9/0
-31458,Areia,1,Invasão imediata,7,ar+ar+sp,Falcão,Imperador do Deserto,derrota,Aurora,331.25,2,40,132.75,132.25,130.25,242.5,0,4,1,0,Aurora,1,Aurora,0,,331.25,1/0/0,1/0/0,Aurora,100/0/0,10/0/0
-31495,Areia,2,Invasão imediata,7,sw+sp+ar,Aurora,Muralha de Areia,vitória,Areia,411.5,3,60,169,149.25,148.25,286.75,0,2,0,0,Falcão,0,Falcão,0,,411.5,0/0/1,0/0/1,Areia,0/100/0,0/4/0
-31532,Areia,0,Invasão imediata,7,lc+ha+hc,Falcão,Carrasco das Dunas,vitória,Areia,558.25,4,115,198.25,154.25,153.75,273.75,0,7,0,0,,0,,0,,558.25,0/0/0,0/0/0,Areia,0/100/0,0/4/0
-31569,Areia,1,Invasão imediata,7,sp+sw+ha,Aurora,Imperador do Deserto,vitória,Areia,485,3,105,165.25,143.25,136.25,194,0,7,0,0,Areia,1,Falcão,0,,485,0/0/1,0/1/0,Areia,0/100/0,0/4/0
-31606,Areia,2,Invasão imediata,7,ar+ar+sp,Falcão,Muralha de Areia,derrota,Aurora,501.75,5,120,219,122.25,127.5,402,0,2,4,0,Aurora,0,Aurora,0,,1167.25,3/0/0,3/0/0,Aurora,100/0/0,4/0/0
-31643,Areia,0,Invasão imediata,7,sw+sp+ar,Aurora,Carrasco das Dunas,vitória,Areia,1022,9,305,303,129.25,129,362.5,0,9,0,0,Areia,1,Falcão,0,,1022,0/0/1,0/1/1,Areia,0/100/0,0/4/0
-31680,Areia,1,Invasão imediata,7,lc+ha+hc,Falcão,Imperador do Deserto,vitória,Areia,494.75,3,70,196.25,118.25,128,285.75,0,2,0,0,Aurora,0,Aurora,0,,494.75,1/0/0,1/0/0,Areia,0/100/0,0/3/0
-31717,Areia,2,Invasão imediata,7,sp+sw+ha,Aurora,Muralha de Areia,derrota,Falcão,313.75,2,40,121.75,117.25,130.5,267.75,0,3,1,0,Falcão,0,Falcão,0,,313.75,0/0/1,0/0/1,Falcão,0/0/100,0/0/4
-31754,Areia,0,Invasão imediata,7,ar+ar+sp,Falcão,Carrasco das Dunas,vitória,Areia,1380,7,235,693.5,140.25,157,322.75,0,4,0,0,Areia,1,Aurora+Falcão,0,,1380,1/0/1,1/1/1,Areia,0/100/0,0/5/0
-31791,Areia,1,Invasão imediata,7,sw+sp+ar,Aurora,Imperador do Deserto,vitória,Areia,682,5,135,252.25,207.25,206.75,296,0,4,2,0,Falcão,0,Falcão,0,,682,0/0/1,0/0/1,Areia,0/100/0,0/7/0
-31828,Areia,2,Invasão imediata,7,lc+ha+hc,Falcão,Muralha de Areia,derrota,Aurora,256.25,3,60,112,105.25,123,,0,0,1,0,Aurora,0,Aurora,0,,363,1/0/0,1/0/0,Aurora,100/0/0,6/0/0
-31865,Areia,0,Invasão imediata,7,sp+sw+ha,Aurora,Carrasco das Dunas,vitória,Areia,458.5,3,45,191,293.25,297.25,345,0,5,0,0,Falcão,0,Falcão,0,,458.5,0/0/1,0/0/1,Areia,0/100/0,0/7/0
-31021,Falcão,2,Invasão imediata,7,ar+ar+sp,Aurora,Senhora da Tempestade,vitória,Falcão,951,6,190,258.75,200.25,200,272.5,0,9,0,0,Falcão,2,Areia,0,,951,0/1/0,0/0/2,Falcão,0/0/100,0/0/6
-31058,Falcão,0,Invasão imediata,7,sw+sp+ar,Areia,Caçadora Venenosa,derrota,Aurora,434.75,4,70,152.75,213.25,215.75,322.75,0,3,1,0,Aurora,0,Aurora+Areia,0,,1320.25,1/1/0,1/1/0,Aurora,100/0/0,1/0/0
-31095,Falcão,1,Invasão imediata,7,lc+ha+hc,Aurora,Espadachim Elétrica,vitória,Falcão,2641,17,695,905,157.25,171.25,253.75,7,35,0,1579,Falcão,3,Areia+Falcão,0,,2641,0/2/2,0/1/3,Falcão,0/0/100,0/0/7
-31132,Falcão,2,Invasão imediata,7,sp+sw+ha,Areia,Senhora da Tempestade,vitória,Falcão,589.25,3,85,172.5,165.25,167.25,282.75,0,8,0,0,Aurora,1,Aurora,0,,589.25,1/0/0,1/0/0,Falcão,0/0/100,0/0/7
-31169,Falcão,0,Invasão imediata,7,ar+ar+sp,Aurora,Caçadora Venenosa,derrota,Aurora,238.5,3,47.25,112.25,171.25,170.75,,0,3,1,0,,0,Aurora+Areia,0,,912.5,1/1/0,1/1/0,Aurora,100/0/0,3/0/0
-31206,Falcão,1,Invasão imediata,7,sw+sp+ar,Areia,Espadachim Elétrica,vitória,Falcão,714.5,4,130,190,134.25,133.5,272.5,0,6,0,0,Aurora,0,Aurora,0,,714.5,1/0/0,1/0/0,Falcão,0/0/100,0/0/4
-31243,Falcão,2,Invasão imediata,7,lc+ha+hc,Aurora,Senhora da Tempestade,vitória,Falcão,1288.5,7,230,525.25,175.25,175.5,254.5,2,17,0,151.75,Falcão,1,Areia,0,,1288.5,0/2/0,0/1/1,Falcão,0/0/100,0/0/6
-31280,Falcão,0,Invasão imediata,7,sp+sw+ha,Areia,Caçadora Venenosa,vitória,Falcão,702,3,95,181.75,180.25,194.5,282,0,5,4,0,Aurora,0,Aurora,0,,702,1/0/0,1/0/0,Falcão,0/0/100,0/0/0
-31317,Falcão,1,Invasão imediata,7,ar+ar+sp,Aurora,Espadachim Elétrica,vitória,Falcão,1273.25,8,285,332.25,179.25,175.75,261.25,0,11,0,0,Areia,1,Areia,50,,1273.25,0/1/0,0/1/1,Falcão,0/0/100,0/0/5
-31354,Falcão,2,Invasão imediata,7,sw+sp+ar,Areia,Senhora da Tempestade,vitória,Falcão,690.75,5,145,210.75,149.25,142.5,350.75,0,7,3,0,Aurora,0,Aurora,0,,690.75,1/0/0,1/0/0,Falcão,0/0/100,0/0/4
-31391,Falcão,0,Invasão imediata,7,lc+ha+hc,Aurora,Caçadora Venenosa,vitória,Falcão,860,6,144,232.75,196.25,199,321,0,7,1,0,Areia,0,Areia,0,,860,0/1/0,0/1/0,Falcão,0/0/100,0/0/5
-31428,Falcão,1,Invasão imediata,7,sp+sw+ha,Areia,Espadachim Elétrica,vitória,Falcão,837.75,6,145,291.5,141.25,201.5,556.5,0,11,0,0,Aurora,0,Aurora,0,,837.75,1/0/0,1/0/0,Falcão,0/0/100,0/0/6
-31465,Falcão,2,Invasão imediata,7,ar+ar+sp,Aurora,Senhora da Tempestade,derrota,Aurora,839.5,8,250,284,159.25,166.5,398.75,0,6,1,0,Areia,0,Aurora+Areia,0,,1588,1/2/0,0/3/0,Aurora,100/0/0,3/0/0
-31502,Falcão,0,Invasão imediata,7,sw+sp+ar,Areia,Caçadora Venenosa,derrota,Aurora,484.5,3,70,219,160.25,159.5,252,0,6,2,0,Aurora,0,Aurora,0,,484.5,1/0/0,1/0/0,Aurora,100/0/0,7/0/0
-31539,Falcão,1,Invasão imediata,7,lc+ha+hc,Aurora,Espadachim Elétrica,vitória,Falcão,1907.75,6,160,1530.5,143.25,142.25,411.25,7,19,0,1370.5,Areia,1,Aurora+Areia,0,,1907.75,2/1/0,0/3/0,Falcão,0/0/100,0/0/14
-31576,Falcão,2,Invasão imediata,7,sp+sw+ha,Areia,Senhora da Tempestade,vitória,Falcão,1029.25,9,235,307.25,273.25,273,537,3,16,0,222.75,Aurora,1,Aurora,0,,1029.25,1/0/0,2/0/0,Falcão,0/0/100,0/0/7
-31613,Falcão,0,Invasão imediata,7,ar+ar+sp,Aurora,Caçadora Venenosa,derrota,Areia,413.25,4,60,241.5,308.25,307.75,362.75,0,6,2,0,Areia,0,Areia,0,,517.75,0/1/0,0/1/0,Areia,0/100/0,0/9/0
-31650,Falcão,1,Invasão imediata,7,sw+sp+ar,Areia,Espadachim Elétrica,derrota,Aurora,726,3,65,495.25,143.25,142.75,323.75,0,4,2,0,Aurora,0,Aurora,0,,726,1/0/0,1/0/0,Aurora,100/0/0,2/0/0
-31687,Falcão,2,Invasão imediata,7,lc+ha+hc,Aurora,Senhora da Tempestade,vitória,Falcão,1032.5,8,230,281.75,239.25,239,290.5,0,11,0,0,Falcão,1,Areia,50,,1032.5,0/1/0,0/1/1,Falcão,0/0/100,0/0/5
-31724,Falcão,0,Invasão imediata,7,sp+sw+ha,Areia,Caçadora Venenosa,vitória,Falcão,1120.75,7,235,285.5,158.25,209.25,396.75,0,5,8,0,Aurora,0,Aurora,0,,1120.75,1/0/0,1/0/0,Falcão,0/0/100,0/0/4
-31761,Falcão,1,Invasão imediata,7,ar+ar+sp,Aurora,Espadachim Elétrica,vitória,Falcão,2015.75,14,525,440.75,107.25,144.75,344.5,0,21,0,0,Falcão,1,Areia,100,,2015.75,0/2/0,0/2/1,Falcão,0/0/100,0/0/5
-31798,Falcão,2,Invasão imediata,7,sw+sp+ar,Areia,Senhora da Tempestade,derrota,Aurora,519.75,4,100,151.25,142.25,130,320.25,0,6,1,0,Aurora,0,Aurora,0,,901.75,2/0/0,2/0/0,Aurora,100/0/0,3/0/0
-31835,Falcão,0,Invasão imediata,7,lc+ha+hc,Aurora,Caçadora Venenosa,vitória,Falcão,925.5,6,170,282,107.25,146,408,0,9,0,0,Areia,1,Areia,0,,925.5,0/2/0,0/2/0,Falcão,0/0/100,0/0/6
-31872,Falcão,1,Invasão imediata,7,sp+sw+ha,Areia,Espadachim Elétrica,derrota,Aurora,448.25,4,100,154.25,150.25,150,306.75,0,6,1,0,Aurora,0,Aurora+Areia,0,,897,1/1/0,1/1/0,Aurora,100/0/0,2/0/0
-31008,Aurora,0,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3595,,1640.25,2274,14,29,0,2678.25,Aurora,4,Aurora+Falcão,0,,3600,4/0/3,4/1/2,Aurora+Areia,100/100/0,12/3/0
-31045,Aurora,1,Sem comandos,8,,Falcão,,vitória,Aurora,2122.25,0,0,2117.25,,811.75,1149,10,11,0,559,Aurora,2,Aurora+Falcão,0,,2122.25,1/0/2,2/0/2,Aurora,100/0/0,15/0/0
-31082,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,1694.25,0,0,1689.25,,1056.75,1578.75,9,14,0,1227.25,Falcão,0,Falcão,0,,1694.25,0/0/3,0/0/4,Aurora,100/0/0,12/0/0
-31119,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,2103.25,0,0,2098.25,,1218.5,1534.5,10,13,0,1511.5,Aurora,2,Aurora+Areia+Falcão,0,,2103.25,2/1/1,2/2/0,Aurora,100/0/0,11/0/0
-31156,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,1405.5,0,0,1386,,363.75,1238.25,7,15,0,943.5,Areia,0,Areia+Falcão,0,,1405.5,0/1/2,0/3/0,Aurora,100/0/0,12/0/0
-31193,Aurora,2,Sem comandos,8,,Falcão,,vitória,Aurora,1950.25,0,0,1945.25,,264.75,901.75,10,12,0,1284.25,Aurora,1,Areia+Falcão,0,,1950.25,0/2/1,1/2/1,Aurora,100/0/0,14/0/0
-31230,Aurora,0,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3570.5,,411,984,10,17,0,2771,Aurora,1,Falcão,0,,3600,0/0/3,1/2/1,Aurora+Areia,100/100/0,12/3/0
-31267,Aurora,1,Sem comandos,8,,Falcão,,derrota,Falcão,1670,0,0,1665,,308.25,822.25,7,7,1,740.25,Falcão,0,Areia+Falcão,0,,1670,0/1/2,0/1/2,Falcão,0/0/100,0/0/3
-31304,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,2302.25,0,0,2297.25,,563,1241.75,10,16,0,1991.75,Areia,1,Areia+Falcão,0,,2302.25,0/2/1,0/2/1,Aurora,100/0/0,11/0/0
-31341,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,2135.5,0,0,2130.5,,549,1187,8,16,0,1330.25,Aurora,1,Aurora+Falcão,0,,2135.5,1/0/3,1/0/3,Aurora,100/0/0,12/0/0
-31378,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,2343.75,0,0,2338.75,,666.75,1406.75,10,13,0,535.5,Aurora,3,Aurora+Areia+Falcão,0,,2343.75,2/1/2,3/1/1,Aurora,100/0/0,11/0/0
-31415,Aurora,2,Sem comandos,8,,Falcão,,vitória,Aurora,671.75,0,0,666.75,,,,3,4,0,378,Falcão,0,Falcão,0,,671.75,0/0/1,0/0/2,Aurora,100/0/0,14/0/0
-31452,Aurora,0,Sem comandos,8,,Areia,,vitória,Aurora,508.5,0,0,503.5,,,,2,3,0,200.5,Areia,0,Areia,0,,508.5,0/1/0,0/1/0,Aurora,100/0/0,13/0/0
-31489,Aurora,1,Sem comandos,8,,Falcão,,vitória,Aurora,2179.5,0,0,2174.5,,579.75,1520.25,9,17,0,1158.5,Falcão,1,Falcão,0,,2179.5,0/0/1,1/0/1,Aurora,100/0/0,12/0/0
-31526,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,2686.75,0,0,2681.75,,676,1408.75,10,14,0,2022.75,Aurora,1,,0,,2686.75,0/0/0,1/0/0,Aurora,100/0/0,16/0/0
-31563,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,2684.25,0,0,2679.25,,657,1043,11,14,0,1961.5,Falcão,0,Areia+Falcão,0,,2684.25,0/1/2,0/1/3,Aurora,100/0/0,15/0/0
-31600,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,3279.75,0,0,3274.75,,695.75,1618.75,15,22,0,2129.75,Aurora,1,,0,,3279.75,0/0/0,1/0/0,Aurora,100/0/0,11/0/0
-31637,Aurora,2,Sem comandos,8,,Falcão,,derrota,Areia,3206.75,0,0,3188,,258,704,10,27,1,2254.75,Areia,1,Areia+Falcão,0,,3206.75,0/2/1,0/2/1,Areia,0/100/0,0/2/0
-31674,Aurora,0,Sem comandos,8,,Areia,,vitória,Aurora,2066.25,0,0,2061.25,,646.5,1066,9,12,0,1649.5,Areia,0,Areia+Falcão,0,,2066.25,0/2/1,0/2/1,Aurora,100/0/0,12/0/0
-31711,Aurora,1,Sem comandos,8,,Falcão,,vitória,Aurora,1545.75,0,0,1540.75,,1115,1468.25,8,10,0,1131.75,Falcão,1,Falcão,0,,1545.75,0/0/3,1/0/2,Aurora,100/0/0,13/0/0
-31748,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,2421.5,0,0,2416.5,,413.25,1354.75,10,16,0,1614.75,Falcão,1,Aurora+Areia,0,,2421.5,1/2/0,1/2/1,Aurora,100/0/0,16/0/0
-31785,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,3402.5,0,0,3397.5,,458.75,2140.25,14,22,1,0,Aurora,4,Aurora+Areia+Falcão,0,,3402.5,2/1/2,3/0/3,Aurora,100/0/0,11/0/0
-31822,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,2071.75,0,0,2066.75,,604.75,1009.5,11,15,0,1457.5,Aurora,2,Aurora+Areia,0,,2071.75,2/2/0,2/2/0,Aurora,100/0/0,12/0/0
-31859,Aurora,2,Sem comandos,8,,Falcão,,vitória,Aurora,3222.25,0,0,3217.25,,1015.5,2048.25,14,26,0,527.25,Aurora,4,Aurora+Areia+Falcão,0,,3222.25,3/1/1,4/1/1,Aurora,100/0/0,11/0/0
-31015,Areia,1,Sem comandos,8,,Falcão,,derrota,Falcão,2925,0,0,2900.25,,1566,1896.75,11,24,4,440.25,Aurora,0,Aurora+Areia,0,,2925,1/1/0,2/0/0,Falcão,0/0/100,0/0/3
-31052,Areia,2,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,424.75,1473.75,14,27,0,3048.5,Areia,1,Falcão,0,,3600,0/0/3,1/1/1,Areia+Falcão,0/100/100,0/5/2
-31089,Areia,0,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,512.25,1323,14,29,4,2988.5,Areia,2,Aurora+Areia+Falcão,0,,3600,1/1/2,0/1/3,Areia+Falcão,0/100/100,0/9/2
-31126,Areia,1,Sem comandos,8,,Aurora,,vitória,Areia,2347.75,0,0,2342.75,,537,925,11,14,8,1800,Aurora,0,Aurora+Falcão,0,,2347.75,2/0/1,3/0/0,Areia,0/100/0,0/14/0
-31163,Areia,2,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,569.75,1260.75,13,19,0,3097.75,Areia,1,Aurora+Falcão,0,,3600,1/0/2,1/1/2,Areia+Falcão,0/100/100,0/16/3
-31200,Areia,0,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,891.25,1702,14,36,0,2175.25,Areia,2,Aurora+Areia,0,,3600,3/1/0,2/2/0,Areia+Falcão,0/100/100,0/11/3
-31237,Areia,1,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,465,980.25,12,11,32,291.75,Aurora,0,Aurora+Falcão,0,,3600,1/0/2,3/0/0,Aurora+Areia,100/100/0,3/16/0
-31274,Areia,2,Sem comandos,8,,Aurora,,derrota,Falcão,3057.75,0,0,3052.75,,512.5,811.75,9,13,1,2191,Falcão,3,Aurora+Areia+Falcão,0,,3057.75,1/1/1,1/1/2,Falcão,0/0/100,0/0/2
-31311,Areia,0,Sem comandos,8,,Falcão,,vitória,Areia,2301.75,0,0,2286.75,,506,1260,11,20,0,0,Areia,2,Aurora+Areia,0,,2301.75,2/2/0,2/2/0,Areia,0/100/0,0/16/0
-31348,Areia,1,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,1255,1943.5,18,28,0,614.5,Falcão,3,Aurora+Areia+Falcão,0,,3600,1/2/2,1/1/4,Areia+Falcão,0/100/100,0/12/3
-31385,Areia,2,Sem comandos,8,,Falcão,,vitória,Areia,2567.5,0,0,2562.5,,1255.5,1696.5,10,13,16,1889,Areia,2,Aurora+Areia+Falcão,0,,2567.5,2/1/1,2/2/0,Areia,0/100/0,0/14/0
-31422,Areia,0,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,1217.5,2193.5,13,32,4,3078.5,Falcão,0,Aurora+Areia+Falcão,0,,3600,1/1/2,1/0/3,Areia+Falcão,0/100/100,0/12/2
-31459,Areia,1,Sem comandos,8,,Falcão,,vitória,Areia,1978.25,0,0,1973.25,,684.5,1587.75,9,14,0,1464,Areia,1,Aurora+Areia+Falcão,0,,1978.25,1/1/1,1/1/1,Areia,0/100/0,0/11/0
-31496,Areia,2,Sem comandos,8,,Aurora,,derrota,Falcão,3188.75,0,0,3183.75,,930.5,1362.25,13,14,1,1976.75,Falcão,1,Aurora+Falcão,0,,3188.75,2/0/2,2/0/2,Falcão,0/0/100,0/0/2
-31533,Areia,0,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,668.5,1301,14,29,0,2983.75,Falcão,0,Aurora+Falcão,0,,3600,1/0/2,0/0/3,Areia+Falcão,0/100/100,0/16/3
-31570,Areia,1,Sem comandos,8,,Aurora,,derrota,Aurora,1860.75,0,0,1830.25,,510.75,1536.5,5,19,8,669.5,Areia,2,Aurora+Areia+Falcão,0,,1860.75,1/1/2,1/1/2,Aurora,100/0/0,3/0/0
-31607,Areia,2,Sem comandos,8,,Falcão,,vitória,Areia,2061.5,0,0,2056.5,,246.25,692,10,10,0,1522.5,Areia,1,Aurora+Areia+Falcão,0,,2061.5,1/1/2,2/1/1,Areia,0/100/0,0/12/0
-31644,Areia,0,Sem comandos,8,,Aurora,,vitória,Areia,1748,0,0,1743,,1134.5,,8,14,0,1028.25,Aurora,1,Aurora+Falcão,0,,1748,1/0/2,3/0/0,Areia,0/100/0,0/10/0
-31681,Areia,1,Sem comandos,8,,Falcão,,derrota,Aurora,1587.75,5,117.25,1450.5,,589.5,,7,12,10,1086.5,Falcão,1,Aurora+Falcão,0,,1998.5,1/0/1,1/0/2,Aurora,100/0/0,5/0/0
-31718,Areia,2,Sem comandos,8,,Aurora,,derrota,Aurora,1870,2,46.75,1777.75,,313.75,754,4,8,11,1344.75,Falcão,0,Aurora+Falcão,0,,1870,1/0/2,0/0/3,Aurora,100/0/0,2/0/0
-31755,Areia,0,Sem comandos,8,,Falcão,,vitória,Areia,1909,0,0,1889.5,,416.75,1258.25,7,15,0,1326.5,Aurora,2,Aurora+Falcão,0,,1909,1/0/1,1/1/1,Areia,0/100/0,0/11/0
-31792,Areia,1,Sem comandos,8,,Aurora,,derrota,Falcão,2667,0,0,2662,,520.5,1418,11,20,1,1979.75,Areia,1,Aurora+Areia+Falcão,0,,2667,1/1/2,0/1/3,Falcão,0/0/100,0/0/1
-31829,Areia,2,Sem comandos,8,,Falcão,,derrota,Falcão,2246.25,0,0,2241.25,,410.25,733.75,9,7,1,1739.25,Aurora,0,Aurora+Falcão,0,,2246.25,2/0/1,2/0/1,Falcão,0/0/100,0/0/3
-31866,Areia,0,Sem comandos,8,,Aurora,,derrota,Falcão,2912.75,0,0,2907.75,,1213.75,1826.25,12,14,2,2400,Areia,2,Areia+Falcão,0,,2912.75,0/1/3,0/2/2,Falcão,0/0/100,0/0/2
-31022,Falcão,2,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,277.5,740,15,23,1,2748.5,Areia,2,Aurora+Areia+Falcão,0,,3600,1/2/2,1/3/2,Areia+Falcão,0/100/100,0/2/12
-31059,Falcão,0,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3595,,282,1067.25,13,36,0,3138.25,Falcão,3,Areia,0,,3600,0/3/0,1/1/2,Areia+Falcão,0/100/100,0/3/12
-31096,Falcão,1,Sem comandos,8,,Aurora,,vitória,Falcão,1836.25,0,0,1831.25,,936,1251.75,9,13,3,1323.75,Falcão,1,,0,,1836.25,0/0/0,0/0/1,Falcão,0/0/100,0/0/12
-31133,Falcão,2,Sem comandos,8,,Areia,,derrota,Aurora,1719,0,0,1704,,345,813,1,14,4,0,Aurora,0,Aurora+Areia,0,,1719,2/1/0,2/1/0,Aurora,100/0/0,3/0/0
-31170,Falcão,0,Sem comandos,8,,Aurora,,vitória,Falcão,1843.5,0,0,1838.5,,706,1649.25,9,15,1,720,Aurora,0,Aurora,0,,1843.5,3/0/0,2/1/0,Falcão,0/0/100,0/0/10
-31207,Falcão,1,Sem comandos,8,,Areia,,derrota,Aurora,972.5,0,0,956,,348.5,,5,8,1,300.25,Areia,0,Aurora+Areia,0,,2394.25,1/2/0,1/3/0,Aurora,100/0/0,1/0/0
-31244,Falcão,2,Sem comandos,8,,Aurora,,vitória,Falcão,1504.75,0,0,1499.75,,251.25,1147.75,6,9,1,730.25,Aurora,0,Aurora,0,,1504.75,3/0/0,3/0/0,Falcão,0/0/100,0/0/9
-31281,Falcão,0,Sem comandos,8,,Areia,,vitória,Falcão,2655.25,0,0,2650.25,,561.5,,13,18,1,1826.75,Falcão,1,Aurora+Areia+Falcão,0,,2655.25,1/2/1,1/2/1,Falcão,0/0/100,0/0/11
-31318,Falcão,1,Sem comandos,8,,Aurora,,vitória,Falcão,1549.5,0,0,1544.5,,1010.75,,8,14,0,922.75,Aurora,0,Aurora,0,,1549.5,2/0/0,3/0/0,Falcão,0/0/100,0/0/9
-31355,Falcão,2,Sem comandos,8,,Areia,,vitória,Falcão,1916.75,0,0,1911.75,,1395.5,1734,9,17,0,1381.25,Falcão,1,Aurora+Areia+Falcão,0,,1916.75,1/2/1,1/2/1,Falcão,0/0/100,0/0/10
-31392,Falcão,0,Sem comandos,8,,Aurora,,vitória,Falcão,2492.5,0,0,2487.5,,530,2378.75,9,20,0,2180.75,Aurora,1,Aurora+Areia,0,,2492.5,2/1/0,3/0/0,Falcão,0/0/100,0/0/11
-31429,Falcão,1,Sem comandos,8,,Areia,,vitória,Falcão,3171.75,0,0,3166.75,,347.25,1669.5,12,23,0,2725.25,Areia,1,Areia,0,,3171.75,0/3/0,1/2/0,Falcão,0/0/100,0/0/11
-31466,Falcão,2,Sem comandos,8,,Aurora,,derrota,Aurora,1578.25,1,25,1531.75,,1055.5,,7,11,7,966.25,Aurora,1,Aurora+Areia,0,,1666,2/1/0,3/0/0,Aurora,100/0/0,5/0/0
-31503,Falcão,0,Sem comandos,8,,Areia,,vitória,Falcão,1665.75,0,0,1660.75,,615.25,,7,13,2,804.25,Aurora,0,Aurora+Areia,0,,1665.75,2/1/0,2/1/0,Falcão,0/0/100,0/0/14
-31540,Falcão,1,Sem comandos,8,,Aurora,,vitória,Falcão,2208.25,0,0,2203.25,,372.5,1645.75,11,13,0,761.75,Falcão,2,Aurora+Falcão,0,,2208.25,2/0/1,2/0/2,Falcão,0/0/100,0/0/15
-31577,Falcão,2,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3580.5,,898.25,1310.25,13,26,1,2973.5,Areia,0,Areia,0,,3600,0/3/0,1/2/0,Areia+Falcão,0/100/100,0/2/12
-31614,Falcão,0,Sem comandos,8,,Aurora,,derrota,Aurora,636,3,38.25,577,,,,0,4,4,0,Aurora,0,Aurora,0,,636,1/0/0,1/0/0,Aurora,100/0/0,12/0/0
-31651,Falcão,1,Sem comandos,8,,Areia,,vitória,Falcão,2316.75,1,15,2281.75,,1100.5,1942.5,10,28,0,1751.75,Falcão,3,Aurora+Falcão,0,,2316.75,1/0/3,0/1/3,Falcão,0/0/100,0/0/7
-31688,Falcão,2,Sem comandos,8,,Aurora,,derrota,Aurora,1120.25,0,0,1115.25,,279.25,,5,6,2,467.5,Aurora,0,Aurora+Areia,0,,1120.25,1/1/0,2/0/0,Aurora,100/0/0,4/0/0
-31725,Falcão,0,Sem comandos,8,,Areia,,vitória,Falcão,1788.75,0,0,1783.75,,716,,8,15,2,962,Aurora,1,Aurora+Falcão,0,,1788.75,2/0/1,3/0/0,Falcão,0/0/100,0/0/7
-31762,Falcão,1,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,1771.25,2405,13,21,0,532.5,Aurora,1,Aurora+Areia+Falcão,0,,3600,1/1/1,3/1/0,Areia+Falcão,0/100/100,0/4/16
-31799,Falcão,2,Sem comandos,8,,Areia,,vitória,Falcão,2091.25,0,0,2086.25,,1636.5,,10,12,0,1704.25,Aurora,1,Aurora,0,,2091.25,2/0/0,2/1/0,Falcão,0/0/100,0/0/9
-31836,Falcão,0,Sem comandos,8,,Aurora,,vitória,Falcão,2212.75,0,0,2207.75,,1704.75,,9,18,0,1690.75,Falcão,3,Areia+Falcão,0,,2212.75,0/3/1,2/1/1,Falcão,0/0/100,0/0/12
-31873,Falcão,1,Sem comandos,8,,Areia,,vitória,Falcão,2682.5,0,0,2677.5,,1371.25,1976.5,12,18,0,2126.5,Falcão,4,Areia+Falcão,0,,2682.5,0/1/4,0/1/4,Falcão,0/0/100,0/0/15
+seed,reino,dificuldade,estrategia,plano,escolta,primeiroRival,especializacao,resultado,vencedor,duracao,mortes,tempoMorto,foraDeCombate,primeiraCompra,nivel5,nivel10,marchas,reforcos,perdasEconomicas,fortaleza,varkorGolpeFinal,varkorParticipou,coracao,recompensas,erro,fim,capturasCoracao,quedasVarkor,reinosVivos,exercitos
+31006,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,1239.75,7,205,502.5,364.25,364,482.25,6,12,0,418,Falcão,0,Falcão,0,,1239.75,0/0/2,0/0/2,Aurora,11/0/0
+31043,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,818.5,3,90,393,215.25,223.25,499.75,2,7,1,0,Aurora,1,Aurora+Areia,0,,818.5,1/1/0,1/1/0,Aurora,8/0/0
+31080,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,1480.5,9,345,500.25,181.25,184,345.75,5,21,0,387,Aurora,2,Aurora+Falcão,50,,1480.5,1/0/2,2/0/1,Aurora,14/0/0
+31117,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,804.75,4,135,374.75,218.25,221,370.5,3,13,0,220.75,Areia,1,Areia,0,,804.75,0/1/0,0/1/0,Aurora,11/0/0
+31154,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,822,4,145,341.5,212.25,219.5,301.75,4,10,0,225,Falcão,2,Aurora,0,,822,1/0/0,1/0/1,Aurora,9/0/0
+31191,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,1966,1,25,1760.25,195.25,196.75,423.75,7,16,0,1517,Aurora,1,Aurora+Areia,0,,1966,2/1/0,1/1/1,Aurora,12/0/0
+31228,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,780.75,4,115,327.25,263.25,382.75,472.25,3,10,0,469,Areia,0,Areia,0,,780.75,0/1/0,0/1/0,Aurora,8/0/0
+31265,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,2798.5,3,105,2288,236.25,254.5,357.75,12,25,0,2291.75,Aurora,2,Aurora+Areia,0,,2798.5,1/3/0,2/2/0,Aurora,10/0/0
+31302,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,1193,9,286.5,555.75,227.25,228.75,441.75,4,18,0,826.5,Falcão,1,Areia+Falcão,0,,1193,0/1/1,1/0/1,Aurora,6/0/0
+31339,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,587,2,55,275,313.25,312.5,433.75,2,8,0,21.5,Areia,0,Areia,0,,587,0/1/0,0/1/0,Aurora,11/0/0
+31376,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,1176,6,250,448.5,242.25,249.5,304,6,16,0,594.25,Falcão,1,Aurora+Falcão,0,,1176,1/0/1,0/0/2,Aurora,9/0/0
+31413,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,1014,6,180,371,305.25,342.5,534.75,5,13,0,552,Areia,0,Areia+Falcão,0,,1014,0/1/1,0/2/0,Aurora,5/0/0
+31450,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,1783.5,5,115,1329,326.25,326,530.5,7,16,0,827,Aurora,2,Aurora+Areia,0,,1783.5,1/1/0,1/1/1,Aurora,10/0/0
+31487,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,856,4,135,371.25,215.25,305,463.75,4,10,0,296.75,Aurora,1,Aurora+Falcão,0,,856,1/0/1,1/0/1,Aurora,14/0/0
+31524,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,1460.25,8,265,799.5,278.25,645,763.5,3,8,0,509,Falcão,1,Falcão,0,,1460.25,0/0/3,0/0/3,Aurora,1/0/0
+31561,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,528,2,60,266,200.25,199.75,348.5,2,6,0,171,Areia,0,Areia,0,,528,0/1/0,0/1/0,Aurora,11/0/0
+31598,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,1107.25,7,235,431,328.25,306.25,384.25,5,16,0,255.5,Aurora,1,Falcão,0,,1107.25,0/0/2,1/0/1,Aurora,14/0/0
+31635,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,1172.25,8,275,477.25,255.25,291.5,543.25,6,13,0,638,Aurora,1,Falcão,0,,1172.25,0/0/1,1/0/1,Aurora,9/0/0
+31672,Aurora,0,Sem escolta,6,,Areia,Assassino das Marés,vitória,Aurora,670.5,4,95,335.25,321.25,323.25,435.25,3,11,0,379.25,Falcão,0,Falcão,0,,670.5,0/0/1,0/0/1,Aurora,7/0/0
+31709,Aurora,1,Sem escolta,6,,Falcão,Mestre dos Clones,vitória,Aurora,723.25,2,70,314.25,247.25,246.75,406.5,3,10,0,111.25,Areia,0,Areia,0,,723.25,0/1/0,0/1/0,Aurora,9/0/0
+31746,Aurora,2,Sem escolta,6,,Areia,Guardião das Águas,vitória,Aurora,585.5,2,60,276,200.25,217,387.25,1,5,0,43.75,Falcão,0,Falcão,0,,585.5,0/0/1,0/0/1,Aurora,8/0/0
+31783,Aurora,0,Sem escolta,6,,Falcão,Assassino das Marés,vitória,Aurora,493.5,1,25,214.25,207.25,248.75,375.25,1,5,0,0,Areia,0,Areia,0,,493.5,0/1/0,0/1/0,Aurora,7/0/0
+31820,Aurora,1,Sem escolta,6,,Areia,Mestre dos Clones,vitória,Aurora,1912.25,4,110,1502.25,211.25,281.75,463.25,8,18,0,927.75,Aurora,2,Aurora+Falcão,0,,1912.25,2/0/2,2/0/2,Aurora,12/0/0
+31857,Aurora,2,Sem escolta,6,,Falcão,Guardião das Águas,vitória,Aurora,676.75,4,105,359.75,221.25,220.75,590.25,3,6,0,205.75,Aurora,1,Aurora,0,,676.75,1/0/0,1/0/0,Aurora,16/0/0
+31013,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,1111.5,9,300,514.25,283.25,282.75,466,6,16,0,332,Areia,1,Aurora,50,,1111.5,1/0/0,0/1/0,Areia,0/13/0
+31050,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,vitória,Areia,664.25,3,85,317.25,189.25,201.75,375.25,2,13,0,119.75,Areia,1,Falcão,0,,664.25,0/0/1,0/1/0,Areia,0/6/0
+31087,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1028,7,195,459.5,310.25,313.5,517.5,5,16,0,330.25,Aurora,1,Aurora+Areia,0,,1028,1/1/0,1/0/1,Areia,0/8/0
+31124,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,819,5,130,424.75,354.25,356.75,505.75,2,13,0,299,Areia,1,Areia+Falcão,0,,819,0/1/1,0/1/1,Areia,0/12/0
+31161,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,1103.5,6,260,446,189.25,191,211,4,18,0,407.25,Aurora,1,Aurora,0,,1103.5,2/0/0,1/1/0,Areia,0/15/0
+31198,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,vitória,Areia,1347.75,5,110,984.75,999.25,902.75,1140.75,7,18,0,700,Areia,1,Areia+Falcão,0,,1347.75,0/1/1,0/1/1,Areia,0/5/0
+31235,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,1561.75,5,120,1058,709.25,741.75,1155.75,8,17,0,494,Falcão,0,Aurora+Areia+Falcão,0,,1561.75,1/1/1,1/0/2,Areia,0/13/0
+31272,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,vitória,Areia,762,4,105,365,281.25,322,457,3,11,0,433.25,Aurora,0,Aurora,0,,762,1/0/0,1/0/0,Areia,0/5/0
+31309,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1090,7,190,539,349.25,351,709.5,5,10,0,343.5,Aurora,0,Aurora+Areia,0,,1090,1/1/0,1/0/1,Areia,0/12/0
+31346,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,693.5,4,90,355.25,282.25,282,563.75,2,11,0,216.75,Aurora,0,Falcão,0,,693.5,0/0/1,1/0/0,Areia,0/6/0
+31383,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,1229.75,7,155,833,513.25,516.75,876.25,4,17,1,753,Aurora,0,Aurora,0,,1229.75,3/0/0,3/0/0,Areia,0/10/0
+31420,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,vitória,Areia,757.75,4,115,379.75,298.25,307.75,429.5,2,11,0,0,Falcão,0,Falcão,0,,757.75,0/0/1,0/0/1,Areia,0/9/0
+31457,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,919.5,6,200,458.25,216.25,282,359.25,2,11,3,470,Areia,1,Aurora,0,,919.5,2/0/0,1/1/0,Areia,0/6/0
+31494,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,tempo limite,,3600,3,55,3423.25,359.25,360,506.5,12,20,0,3288.25,Areia,3,Areia+Falcão,0,,3600,0/3/2,0/3/2,Areia+Falcão,0/12/3
+31531,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1547.5,4,80,1293.75,387.25,386.5,461.5,7,22,0,999.5,Areia,1,Aurora+Areia+Falcão,0,,1547.5,1/1/1,1/1/1,Areia,0/11/0
+31568,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,1062.25,6,200,451,215.25,218.5,469,3,8,0,105.75,Falcão,0,Falcão,0,,1062.25,0/0/1,0/0/2,Areia,0/13/0
+31605,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,937,6,170,419.25,245.25,334.5,663.5,3,11,0,175.5,Areia,1,Aurora,0,,937,1/0/0,1/1/0,Areia,0/11/0
+31642,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,tempo limite,,3600,4,70,3411.5,391.25,398.25,528.75,12,34,0,2941,Falcão,0,Falcão,0,,3600,0/0/3,0/0/3,Areia+Falcão,0/12/2
+31679,Areia,1,Sem escolta,6,,Falcão,Imperador do Deserto,vitória,Areia,830.75,6,160,400,267.25,272,583.25,4,13,0,389.25,Aurora,0,Aurora,0,,830.75,1/0/0,2/0/0,Areia,0/10/0
+31716,Areia,2,Sem escolta,6,,Aurora,Muralha de Areia,vitória,Areia,1193.5,8,245,629,300.25,375.5,573.75,6,15,0,372.25,Falcão,1,Areia+Falcão,0,,1193.5,0/1/1,0/1/1,Areia,0/10/0
+31753,Areia,0,Sem escolta,6,,Falcão,Carrasco das Dunas,vitória,Areia,1488.25,2,35,1331.25,293.25,292.5,,7,13,0,1191.5,Aurora,0,Aurora,0,,1488.25,3/0/0,3/0/0,Areia,0/11/0
+31790,Areia,1,Sem escolta,6,,Aurora,Imperador do Deserto,vitória,Areia,1411.75,5,165,939.25,321.25,320.5,469.25,5,12,3,684.75,Aurora,0,Aurora+Falcão,0,,1411.75,1/0/2,1/0/2,Areia,0/4/0
+31827,Areia,2,Sem escolta,6,,Falcão,Muralha de Areia,vitória,Areia,1351.25,10,300,576.75,281.25,416,704.75,4,18,0,908.5,Areia,2,Areia+Falcão,0,,1351.25,0/1/1,1/2/0,Areia,0/4/0
+31864,Areia,0,Sem escolta,6,,Aurora,Carrasco das Dunas,vitória,Areia,842.25,5,160,419,298.25,373.25,421,3,15,0,517,Falcão,0,Falcão,0,,842.25,0/0/1,0/0/1,Areia,0/5/0
+31020,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,vitória,Falcão,1743.25,8,360,446,194.25,198.75,218.75,5,19,0,831.75,Areia,1,Aurora+Areia,0,,1743.25,1/2/0,0/2/1,Falcão,0/0/7
+31057,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,2009.5,12,444.5,589,361.25,360.5,437.5,9,31,0,1029.75,Falcão,1,Aurora,0,,2009.5,3/0/0,3/0/1,Falcão,0/0/16
+31094,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,3216,16,680,1299.75,253.25,257.5,332.75,16,48,0,2664.25,Falcão,4,Falcão,50,,3216,0/0/5,1/0/4,Falcão,0/0/10
+31131,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,1796.25,10,305,580.75,360.25,359.75,689.25,5,19,1,371.75,Falcão,1,Aurora+Falcão,0,,1796.25,3/0/1,3/0/1,Falcão,0/0/13
+31168,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1664.75,7,235,959.5,332.25,335.5,362,7,20,0,1321.5,Falcão,1,Areia+Falcão,0,,1664.75,0/2/1,0/2/1,Falcão,0/0/10
+31205,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1412.25,9,305,437.25,340.25,340.75,565,7,19,0,754,Falcão,1,Aurora+Areia+Falcão,0,,1412.25,1/1/1,2/0/1,Falcão,0/0/12
+31242,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,tempo limite,,3600,5,110,3252.75,233.25,369.75,655.75,15,34,0,2748.25,Falcão,5,Areia+Falcão,0,,3600,0/2/4,0/3/4,Areia+Falcão,0/2/12
+31279,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,894.75,4,95,336.75,309.25,355.75,652.25,4,11,0,447.75,Aurora,0,Areia,0,,894.75,0/1/0,1/0/0,Falcão,0/0/12
+31316,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,2572.75,16,580,930.25,279.25,283.5,626.75,10,40,0,595.5,Falcão,1,Areia+Falcão,50,,2572.75,0/2/1,0/3/1,Falcão,0/0/8
+31353,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,1278.75,9,285,537.25,305.25,304.25,525.5,6,22,0,764.5,Falcão,1,,100,,1278.75,0/0/0,0/0/1,Falcão,0/0/9
+31390,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1728.5,10,355,546.5,224.25,360,488.25,8,24,0,922,Areia,1,Areia,0,,1728.5,0/3/0,0/2/1,Falcão,0/0/10
+31427,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1489.5,7,250,562,405.25,519.75,724.25,5,20,2,779.75,Falcão,1,Aurora,50,,1489.5,2/0/0,2/0/1,Falcão,0/0/11
+31464,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,vitória,Falcão,1725.75,14,480,663.5,208.25,401.5,612.75,7,24,2,925.75,Areia,0,Aurora+Falcão,0,,1725.75,1/0/2,1/2/0,Falcão,0/0/15
+31501,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,1662.5,8,305,662.5,268.25,274.5,606.75,8,19,1,1254,Aurora,1,Aurora+Falcão,0,,1662.5,2/0/1,2/0/1,Falcão,0/0/10
+31538,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,2472.5,12,420,931.5,301.25,330.5,723.5,12,39,1,1995.75,Falcão,4,Areia+Falcão,0,,2472.5,0/3/2,0/1/4,Falcão,0/0/9
+31575,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,480.75,2,40,267.75,254.25,260.5,480.75,2,3,0,189.5,Aurora,0,Aurora,0,,480.75,1/0/0,1/0/0,Falcão,0/0/14
+31612,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1010.5,5,170,325.75,233.25,242.75,418,4,13,0,556.5,Falcão,1,Areia+Falcão,0,,1010.5,0/1/1,0/1/1,Falcão,0/0/9
+31649,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1011.25,4,145,461.5,256.25,277.25,490.75,4,13,1,512,Aurora,1,Aurora,0,,1011.25,2/0/0,2/0/0,Falcão,0/0/11
+31686,Falcão,2,Sem escolta,6,,Aurora,Senhora da Tempestade,vitória,Falcão,1990.5,12,445,628,295.25,351.75,447.75,8,32,0,1513.75,Areia,3,Areia,50,,1990.5,0/4/0,0/2/2,Falcão,0/0/6
+31723,Falcão,0,Sem escolta,6,,Areia,Caçadora Venenosa,vitória,Falcão,653.5,1,35,436.75,353.25,273.75,508.75,3,8,0,169.25,Aurora,0,Aurora,0,,653.5,1/0/0,1/0/0,Falcão,0/0/9
+31760,Falcão,1,Sem escolta,6,,Aurora,Espadachim Elétrica,vitória,Falcão,1146,6,135,742,375.25,374.25,985,4,15,0,528.75,Falcão,1,Areia+Falcão,0,,1146,0/1/1,0/1/1,Falcão,0/0/9
+31797,Falcão,2,Sem escolta,6,,Areia,Senhora da Tempestade,vitória,Falcão,796,2,65,293,261.25,318.75,415.25,2,10,0,229.5,Falcão,1,Aurora+Falcão,0,,796,1/0/1,1/0/1,Falcão,0/0/12
+31834,Falcão,0,Sem escolta,6,,Aurora,Caçadora Venenosa,vitória,Falcão,1539,9,295,512.5,242.25,393.5,530,3,17,1,0,Areia,1,Areia,0,,1539,0/2/0,0/2/0,Falcão,0/0/12
+31871,Falcão,1,Sem escolta,6,,Areia,Espadachim Elétrica,vitória,Falcão,1375,8,260,433.25,267.25,269.5,535,9,20,0,945.5,Falcão,1,Aurora+Falcão,0,,1375,2/0/1,1/1/1,Falcão,0/0/18
+31007,Aurora,0,Invasão imediata,7,ar+ar+sp,Areia,Assassino das Marés,vitória,Aurora,1970.25,7,200,1505,142.25,141.25,463.75,4,13,0,0,Falcão,0,Falcão,0,,1970.25,0/0/3,0/0/4,Aurora,14/0/0
+31044,Aurora,1,Invasão imediata,7,sw+sp+ar,Falcão,Mestre dos Clones,derrota,Areia,310,2,40,110.5,134.25,133.5,256.75,0,2,2,0,Areia,0,Areia,0,,400,0/1/0,0/1/0,Areia,0/11/0
+31081,Aurora,2,Invasão imediata,7,lc+ha+hc,Areia,Guardião das Águas,vitória,Aurora,812.25,5,175,207.5,168.25,167.25,320,3,7,0,0,Falcão,0,Falcão,0,,812.25,0/0/1,0/0/1,Aurora,6/0/0
+31118,Aurora,0,Invasão imediata,7,sp+sw+ha,Falcão,Assassino das Marés,vitória,Aurora,435,3,50,181.75,214.25,213.5,335.25,0,3,1,0,Areia,0,Areia,0,,435,0/1/0,0/1/0,Aurora,2/0/0
+31155,Aurora,1,Invasão imediata,7,ar+ar+sp,Areia,Mestre dos Clones,vitória,Aurora,1031.75,8,270,288.5,154.25,154,313.25,0,5,0,0,Falcão,0,Falcão,0,,1031.75,0/0/2,0/0/2,Aurora,3/0/0
+31192,Aurora,2,Invasão imediata,7,sw+sp+ar,Falcão,Guardião das Águas,vitória,Aurora,458.75,2,45,127.75,62.25,62,277.75,0,5,0,0,Areia,0,Areia,0,,458.75,0/1/0,0/1/0,Aurora,6/0/0
+31229,Aurora,0,Invasão imediata,7,lc+ha+hc,Areia,Assassino das Marés,vitória,Aurora,2028.5,5,120,1753.25,149.25,148.75,415,5,13,0,831.75,Aurora,1,Aurora+Falcão,0,,2028.5,1/0/3,1/0/3,Aurora,14/0/0
+31266,Aurora,1,Invasão imediata,7,sp+sw+ha,Falcão,Mestre dos Clones,vitória,Aurora,280.75,1,20,89.25,62.25,61.75,196.25,0,3,0,0,Areia,0,,0,,280.75,0/0/0,0/1/0,Aurora,8/0/0
+31303,Aurora,2,Invasão imediata,7,ar+ar+sp,Areia,Guardião das Águas,vitória,Aurora,1323.5,2,40,1117,142.25,141.25,248.75,4,8,0,681.75,Falcão,0,Falcão,0,,1323.5,0/0/3,0/0/3,Aurora,14/0/0
+31340,Aurora,0,Invasão imediata,7,sw+sp+ar,Falcão,Assassino das Marés,vitória,Aurora,299.25,1,15,90.75,130.25,138.5,232,0,2,0,0,,0,,0,,299.25,0/0/0,0/0/0,Aurora,7/0/0
+31377,Aurora,1,Invasão imediata,7,lc+ha+hc,Areia,Mestre dos Clones,vitória,Aurora,780,6,210,219.5,145.25,145,219.5,2,11,0,83.5,Aurora,1,Falcão,0,,780,0/0/1,1/0/1,Aurora,9/0/0
+31414,Aurora,2,Invasão imediata,7,sp+sw+ha,Falcão,Guardião das Águas,vitória,Aurora,572.75,3,75,172.5,145.25,136,256.5,0,5,0,0,Areia,0,Areia,0,,572.75,0/1/0,0/1/0,Aurora,5/0/0
+31451,Aurora,0,Invasão imediata,7,ar+ar+sp,Areia,Assassino das Marés,derrota,Falcão,429.25,4,75,191.25,199.25,198.75,373.25,0,4,1,0,Aurora,1,Falcão,50,,429.25,0/0/1,1/0/0,Falcão,0/0/13
+31488,Aurora,1,Invasão imediata,7,sw+sp+ar,Falcão,Mestre dos Clones,vitória,Aurora,655.75,5,140,245.75,290.25,290,316.75,0,5,0,0,Areia,0,Areia,0,,655.75,0/1/0,0/1/0,Aurora,5/0/0
+31525,Aurora,2,Invasão imediata,7,lc+ha+hc,Areia,Guardião das Águas,vitória,Aurora,718.25,5,150,240.75,180.25,177.5,204.5,0,5,0,0,Aurora,1,Falcão,0,,718.25,0/0/1,1/0/0,Aurora,6/0/0
+31562,Aurora,0,Invasão imediata,7,sp+sw+ha,Falcão,Assassino das Marés,derrota,Falcão,232.5,2,40,70,124.25,140,,0,1,1,0,,0,Areia+Falcão,0,,1274.75,0/1/2,0/1/2,Falcão,0/0/5
+31599,Aurora,1,Invasão imediata,7,ar+ar+sp,Areia,Mestre dos Clones,vitória,Aurora,566.25,4,95,193.25,196.25,196,349,0,4,0,0,Areia,0,Areia,0,,566.25,0/1/0,0/1/0,Aurora,5/0/0
+31636,Aurora,2,Invasão imediata,7,sw+sp+ar,Falcão,Guardião das Águas,vitória,Aurora,459.5,3,70,155.75,62.25,62,296.5,0,3,0,0,Areia,0,Areia,0,,459.5,0/1/0,0/1/0,Aurora,6/0/0
+31673,Aurora,0,Invasão imediata,7,lc+ha+hc,Areia,Assassino das Marés,vitória,Aurora,589,4,120,225,133.25,130.25,235.75,0,4,0,0,Aurora,1,Falcão,0,,589,0/0/1,1/0/0,Aurora,2/0/0
+31710,Aurora,1,Invasão imediata,7,sp+sw+ha,Falcão,Mestre dos Clones,vitória,Aurora,382.75,2,50,124.75,132.25,131.25,219,0,4,0,0,,0,,0,,382.75,0/0/0,0/0/0,Aurora,5/0/0
+31747,Aurora,2,Invasão imediata,7,ar+ar+sp,Areia,Guardião das Águas,vitória,Aurora,375.25,3,65,146.25,132.25,131.5,327.75,0,3,0,0,Falcão,0,Falcão,0,,375.25,0/0/1,0/0/1,Aurora,4/0/0
+31784,Aurora,0,Invasão imediata,7,sw+sp+ar,Falcão,Assassino das Marés,vitória,Aurora,534.75,3,85,144.25,134.25,133.75,218,0,4,0,0,Aurora,1,,0,,534.75,0/0/0,1/0/0,Aurora,6/0/0
+31821,Aurora,1,Invasão imediata,7,lc+ha+hc,Areia,Mestre dos Clones,derrota,,420,5,90,207.75,167.25,166.5,407.75,0,2,1,0,Falcão,0,Falcão,0,,3600,0/0/3,0/0/4,Areia+Falcão,0/1/1
+31858,Aurora,2,Invasão imediata,7,sp+sw+ha,Falcão,Guardião das Águas,vitória,Aurora,483.75,3,75,175.75,141.25,103.75,326.5,0,4,0,0,Areia,0,Areia,0,,483.75,0/1/0,0/1/0,Aurora,7/0/0
+31014,Areia,1,Invasão imediata,7,ar+ar+sp,Falcão,Imperador do Deserto,vitória,Areia,706.75,6,180,259.25,127.25,126.5,374.25,0,4,0,0,Aurora,0,Aurora,0,,706.75,1/0/0,1/0/0,Areia,0/2/0
+31051,Areia,2,Invasão imediata,7,sw+sp+ar,Aurora,Muralha de Areia,vitória,Areia,338.75,2,35,129.25,118.25,120.25,206.75,0,2,0,0,Areia,1,Falcão,0,,338.75,0/0/1,0/1/0,Areia,0/6/0
+31088,Areia,0,Invasão imediata,7,lc+ha+hc,Falcão,Carrasco das Dunas,vitória,Areia,566.75,4,120,200,125.25,124.25,251.75,0,5,0,0,Aurora,0,Aurora,0,,566.75,1/0/0,1/0/0,Areia,0/7/0
+31125,Areia,1,Invasão imediata,7,sp+sw+ha,Aurora,Imperador do Deserto,vitória,Areia,520.75,4,90,194.5,248.25,247.5,291,1,6,0,34.5,Areia,1,Falcão,0,,520.75,0/0/1,0/1/0,Areia,0/8/0
+31162,Areia,2,Invasão imediata,7,ar+ar+sp,Falcão,Muralha de Areia,derrota,Aurora,475.5,4,95,179,134.25,133.5,286,0,3,2,0,Areia,1,Areia,0,,475.5,0/1/0,0/1/0,Aurora,5/0/0
+31199,Areia,0,Invasão imediata,7,sw+sp+ar,Aurora,Carrasco das Dunas,vitória,Areia,280.75,1,15,89.25,137.25,136.75,190.75,0,3,0,0,,0,,0,,280.75,0/0/0,0/0/0,Areia,0/4/0
+31236,Areia,1,Invasão imediata,7,lc+ha+hc,Falcão,Imperador do Deserto,vitória,Areia,2856.5,8,185,2491.25,235.25,234.75,2712,5,28,4,0,Falcão,0,Aurora+Falcão,50,,2856.5,1/0/2,1/0/3,Areia,0/5/0
+31273,Areia,2,Invasão imediata,7,sp+sw+ha,Aurora,Muralha de Areia,vitória,Areia,322,2,35,123.5,126.25,187.25,210.25,0,5,0,0,Areia,1,Falcão,0,,322,0/0/1,0/1/0,Areia,0/5/0
+31310,Areia,0,Invasão imediata,7,ar+ar+sp,Falcão,Carrasco das Dunas,vitória,Areia,1315.5,5,145,879.75,134.25,133.5,321.75,3,16,0,280.5,Aurora,0,Aurora,0,,1315.5,2/0/0,2/0/0,Areia,0/7/0
+31347,Areia,1,Invasão imediata,7,sw+sp+ar,Aurora,Imperador do Deserto,vitória,Areia,384,3,50,183.25,261.25,258,307,0,4,0,0,Falcão,0,Falcão,0,,384,0/0/1,0/0/1,Areia,0/7/0
+31384,Areia,2,Invasão imediata,7,lc+ha+hc,Falcão,Muralha de Areia,vitória,Areia,573.75,5,125,185.25,106.25,126.75,288.75,0,6,0,0,Aurora,1,Aurora,0,,573.75,1/0/0,1/0/0,Areia,0/4/0
+31421,Areia,0,Invasão imediata,7,sp+sw+ha,Aurora,Carrasco das Dunas,vitória,Areia,482,4,60,249.25,340.25,338.25,389,0,5,0,0,Falcão,0,Falcão,0,,482,0/0/1,0/0/1,Areia,0/9/0
+31458,Areia,1,Invasão imediata,7,ar+ar+sp,Falcão,Imperador do Deserto,derrota,Aurora,331.25,2,40,132.75,132.25,130.25,242.5,0,4,1,0,Aurora,1,Aurora,0,,331.25,1/0/0,1/0/0,Aurora,10/0/0
+31495,Areia,2,Invasão imediata,7,sw+sp+ar,Aurora,Muralha de Areia,vitória,Areia,411.5,3,60,169,149.25,148.25,286.75,0,2,0,0,Falcão,0,Falcão,0,,411.5,0/0/1,0/0/1,Areia,0/4/0
+31532,Areia,0,Invasão imediata,7,lc+ha+hc,Falcão,Carrasco das Dunas,vitória,Areia,558.25,4,115,198.25,154.25,153.75,273.75,0,7,0,0,,0,,0,,558.25,0/0/0,0/0/0,Areia,0/4/0
+31569,Areia,1,Invasão imediata,7,sp+sw+ha,Aurora,Imperador do Deserto,vitória,Areia,485,3,105,165.25,143.25,136.25,194,0,7,0,0,Areia,1,Falcão,0,,485,0/0/1,0/1/0,Areia,0/4/0
+31606,Areia,2,Invasão imediata,7,ar+ar+sp,Falcão,Muralha de Areia,derrota,Aurora,501.75,5,120,219,122.25,127.5,402,0,2,4,0,Aurora,0,Aurora,0,,1167.25,3/0/0,3/0/0,Aurora,4/0/0
+31643,Areia,0,Invasão imediata,7,sw+sp+ar,Aurora,Carrasco das Dunas,vitória,Areia,1022,9,305,303,129.25,129,362.5,0,9,0,0,Areia,1,Falcão,0,,1022,0/0/1,0/1/1,Areia,0/4/0
+31680,Areia,1,Invasão imediata,7,lc+ha+hc,Falcão,Imperador do Deserto,vitória,Areia,494.75,3,70,196.25,118.25,128,285.75,0,2,0,0,Aurora,0,Aurora,0,,494.75,1/0/0,1/0/0,Areia,0/3/0
+31717,Areia,2,Invasão imediata,7,sp+sw+ha,Aurora,Muralha de Areia,derrota,Falcão,313.75,2,40,121.75,117.25,130.5,267.75,0,3,1,0,Falcão,0,Falcão,0,,313.75,0/0/1,0/0/1,Falcão,0/0/4
+31754,Areia,0,Invasão imediata,7,ar+ar+sp,Falcão,Carrasco das Dunas,vitória,Areia,1380,7,235,693.5,140.25,157,322.75,0,4,0,0,Areia,1,Aurora+Falcão,0,,1380,1/0/1,1/1/1,Areia,0/5/0
+31791,Areia,1,Invasão imediata,7,sw+sp+ar,Aurora,Imperador do Deserto,vitória,Areia,682,5,135,252.25,207.25,206.75,296,0,4,2,0,Falcão,0,Falcão,0,,682,0/0/1,0/0/1,Areia,0/7/0
+31828,Areia,2,Invasão imediata,7,lc+ha+hc,Falcão,Muralha de Areia,derrota,Aurora,256.25,3,60,112,105.25,123,,0,0,1,0,Aurora,0,Aurora,0,,363,1/0/0,1/0/0,Aurora,6/0/0
+31865,Areia,0,Invasão imediata,7,sp+sw+ha,Aurora,Carrasco das Dunas,vitória,Areia,458.5,3,45,191,293.25,297.25,345,0,5,0,0,Falcão,0,Falcão,0,,458.5,0/0/1,0/0/1,Areia,0/7/0
+31021,Falcão,2,Invasão imediata,7,ar+ar+sp,Aurora,Senhora da Tempestade,vitória,Falcão,951,6,190,258.75,200.25,200,272.5,0,9,0,0,Falcão,2,Areia,0,,951,0/1/0,0/0/2,Falcão,0/0/6
+31058,Falcão,0,Invasão imediata,7,sw+sp+ar,Areia,Caçadora Venenosa,derrota,Aurora,434.75,4,70,152.75,213.25,215.75,322.75,0,3,1,0,Aurora,0,Aurora+Areia,0,,1320.25,1/1/0,1/1/0,Aurora,1/0/0
+31095,Falcão,1,Invasão imediata,7,lc+ha+hc,Aurora,Espadachim Elétrica,vitória,Falcão,2641,17,695,905,157.25,171.25,253.75,7,35,0,1579,Falcão,3,Areia+Falcão,0,,2641,0/2/2,0/1/3,Falcão,0/0/7
+31132,Falcão,2,Invasão imediata,7,sp+sw+ha,Areia,Senhora da Tempestade,vitória,Falcão,589.25,3,85,172.5,165.25,167.25,282.75,0,8,0,0,Aurora,1,Aurora,0,,589.25,1/0/0,1/0/0,Falcão,0/0/7
+31169,Falcão,0,Invasão imediata,7,ar+ar+sp,Aurora,Caçadora Venenosa,derrota,Aurora,238.5,3,47.25,112.25,171.25,170.75,,0,3,1,0,,0,Aurora+Areia,0,,912.5,1/1/0,1/1/0,Aurora,3/0/0
+31206,Falcão,1,Invasão imediata,7,sw+sp+ar,Areia,Espadachim Elétrica,vitória,Falcão,714.5,4,130,190,134.25,133.5,272.5,0,6,0,0,Aurora,0,Aurora,0,,714.5,1/0/0,1/0/0,Falcão,0/0/4
+31243,Falcão,2,Invasão imediata,7,lc+ha+hc,Aurora,Senhora da Tempestade,vitória,Falcão,1288.5,7,230,525.25,175.25,175.5,254.5,2,17,0,151.75,Falcão,1,Areia,0,,1288.5,0/2/0,0/1/1,Falcão,0/0/6
+31280,Falcão,0,Invasão imediata,7,sp+sw+ha,Areia,Caçadora Venenosa,vitória,Falcão,702,3,95,181.75,180.25,194.5,282,0,5,4,0,Aurora,0,Aurora,0,,702,1/0/0,1/0/0,Falcão,0/0/0
+31317,Falcão,1,Invasão imediata,7,ar+ar+sp,Aurora,Espadachim Elétrica,vitória,Falcão,1273.25,8,285,332.25,179.25,175.75,261.25,0,11,0,0,Areia,1,Areia,50,,1273.25,0/1/0,0/1/1,Falcão,0/0/5
+31354,Falcão,2,Invasão imediata,7,sw+sp+ar,Areia,Senhora da Tempestade,vitória,Falcão,690.75,5,145,210.75,149.25,142.5,350.75,0,7,3,0,Aurora,0,Aurora,0,,690.75,1/0/0,1/0/0,Falcão,0/0/4
+31391,Falcão,0,Invasão imediata,7,lc+ha+hc,Aurora,Caçadora Venenosa,vitória,Falcão,860,6,144,232.75,196.25,199,321,0,7,1,0,Areia,0,Areia,0,,860,0/1/0,0/1/0,Falcão,0/0/5
+31428,Falcão,1,Invasão imediata,7,sp+sw+ha,Areia,Espadachim Elétrica,vitória,Falcão,837.75,6,145,291.5,141.25,201.5,556.5,0,11,0,0,Aurora,0,Aurora,0,,837.75,1/0/0,1/0/0,Falcão,0/0/6
+31465,Falcão,2,Invasão imediata,7,ar+ar+sp,Aurora,Senhora da Tempestade,derrota,Aurora,839.5,8,250,284,159.25,166.5,398.75,0,6,1,0,Areia,0,Aurora+Areia,0,,1588,1/2/0,0/3/0,Aurora,3/0/0
+31502,Falcão,0,Invasão imediata,7,sw+sp+ar,Areia,Caçadora Venenosa,derrota,Aurora,484.5,3,70,219,160.25,159.5,252,0,6,2,0,Aurora,0,Aurora,0,,484.5,1/0/0,1/0/0,Aurora,7/0/0
+31539,Falcão,1,Invasão imediata,7,lc+ha+hc,Aurora,Espadachim Elétrica,vitória,Falcão,1907.75,6,160,1530.5,143.25,142.25,411.25,7,19,0,1370.5,Areia,1,Aurora+Areia,0,,1907.75,2/1/0,0/3/0,Falcão,0/0/14
+31576,Falcão,2,Invasão imediata,7,sp+sw+ha,Areia,Senhora da Tempestade,vitória,Falcão,1029.25,9,235,307.25,273.25,273,537,3,16,0,222.75,Aurora,1,Aurora,0,,1029.25,1/0/0,2/0/0,Falcão,0/0/7
+31613,Falcão,0,Invasão imediata,7,ar+ar+sp,Aurora,Caçadora Venenosa,derrota,Areia,413.25,4,60,241.5,308.25,307.75,362.75,0,6,2,0,Areia,0,Areia,0,,517.75,0/1/0,0/1/0,Areia,0/9/0
+31650,Falcão,1,Invasão imediata,7,sw+sp+ar,Areia,Espadachim Elétrica,derrota,Aurora,726,3,65,495.25,143.25,142.75,323.75,0,4,2,0,Aurora,0,Aurora,0,,726,1/0/0,1/0/0,Aurora,2/0/0
+31687,Falcão,2,Invasão imediata,7,lc+ha+hc,Aurora,Senhora da Tempestade,vitória,Falcão,1032.5,8,230,281.75,239.25,239,290.5,0,11,0,0,Falcão,1,Areia,50,,1032.5,0/1/0,0/1/1,Falcão,0/0/5
+31724,Falcão,0,Invasão imediata,7,sp+sw+ha,Areia,Caçadora Venenosa,vitória,Falcão,1120.75,7,235,285.5,158.25,209.25,396.75,0,5,8,0,Aurora,0,Aurora,0,,1120.75,1/0/0,1/0/0,Falcão,0/0/4
+31761,Falcão,1,Invasão imediata,7,ar+ar+sp,Aurora,Espadachim Elétrica,vitória,Falcão,2015.75,14,525,440.75,107.25,144.75,344.5,0,21,0,0,Falcão,1,Areia,100,,2015.75,0/2/0,0/2/1,Falcão,0/0/5
+31798,Falcão,2,Invasão imediata,7,sw+sp+ar,Areia,Senhora da Tempestade,derrota,Aurora,519.75,4,100,151.25,142.25,130,320.25,0,6,1,0,Aurora,0,Aurora,0,,901.75,2/0/0,2/0/0,Aurora,3/0/0
+31835,Falcão,0,Invasão imediata,7,lc+ha+hc,Aurora,Caçadora Venenosa,vitória,Falcão,925.5,6,170,282,107.25,146,408,0,9,0,0,Areia,1,Areia,0,,925.5,0/2/0,0/2/0,Falcão,0/0/6
+31872,Falcão,1,Invasão imediata,7,sp+sw+ha,Areia,Espadachim Elétrica,derrota,Aurora,448.25,4,100,154.25,150.25,150,306.75,0,6,1,0,Aurora,0,Aurora+Areia,0,,897,1/1/0,1/1/0,Aurora,2/0/0
+31008,Aurora,0,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3595,,1640.25,2274,14,29,0,2678.25,Aurora,4,Aurora+Falcão,0,,3600,4/0/3,4/1/2,Aurora+Areia,12/3/0
+31045,Aurora,1,Sem comandos,8,,Falcão,,vitória,Aurora,2122.25,0,0,2117.25,,811.75,1149,10,11,0,559,Aurora,2,Aurora+Falcão,0,,2122.25,1/0/2,2/0/2,Aurora,15/0/0
+31082,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,1694.25,0,0,1689.25,,1056.75,1578.75,9,14,0,1227.25,Falcão,0,Falcão,0,,1694.25,0/0/3,0/0/4,Aurora,12/0/0
+31119,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,2103.25,0,0,2098.25,,1218.5,1534.5,10,13,0,1511.5,Aurora,2,Aurora+Areia+Falcão,0,,2103.25,2/1/1,2/2/0,Aurora,11/0/0
+31156,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,1405.5,0,0,1386,,363.75,1238.25,7,15,0,943.5,Areia,0,Areia+Falcão,0,,1405.5,0/1/2,0/3/0,Aurora,12/0/0
+31193,Aurora,2,Sem comandos,8,,Falcão,,vitória,Aurora,1950.25,0,0,1945.25,,264.75,901.75,10,12,0,1284.25,Aurora,1,Areia+Falcão,0,,1950.25,0/2/1,1/2/1,Aurora,14/0/0
+31230,Aurora,0,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3570.5,,411,984,10,17,0,2771,Aurora,1,Falcão,0,,3600,0/0/3,1/2/1,Aurora+Areia,12/3/0
+31267,Aurora,1,Sem comandos,8,,Falcão,,derrota,Falcão,1670,0,0,1665,,308.25,822.25,7,7,1,740.25,Falcão,0,Areia+Falcão,0,,1670,0/1/2,0/1/2,Falcão,0/0/3
+31304,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,2302.25,0,0,2297.25,,563,1241.75,10,16,0,1991.75,Areia,1,Areia+Falcão,0,,2302.25,0/2/1,0/2/1,Aurora,11/0/0
+31341,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,2135.5,0,0,2130.5,,549,1187,8,16,0,1330.25,Aurora,1,Aurora+Falcão,0,,2135.5,1/0/3,1/0/3,Aurora,12/0/0
+31378,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,2343.75,0,0,2338.75,,666.75,1406.75,10,13,0,535.5,Aurora,3,Aurora+Areia+Falcão,0,,2343.75,2/1/2,3/1/1,Aurora,11/0/0
+31415,Aurora,2,Sem comandos,8,,Falcão,,vitória,Aurora,671.75,0,0,666.75,,,,3,4,0,378,Falcão,0,Falcão,0,,671.75,0/0/1,0/0/2,Aurora,14/0/0
+31452,Aurora,0,Sem comandos,8,,Areia,,vitória,Aurora,508.5,0,0,503.5,,,,2,3,0,200.5,Areia,0,Areia,0,,508.5,0/1/0,0/1/0,Aurora,13/0/0
+31489,Aurora,1,Sem comandos,8,,Falcão,,vitória,Aurora,2179.5,0,0,2174.5,,579.75,1520.25,9,17,0,1158.5,Falcão,1,Falcão,0,,2179.5,0/0/1,1/0/1,Aurora,12/0/0
+31526,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,2686.75,0,0,2681.75,,676,1408.75,10,14,0,2022.75,Aurora,1,,0,,2686.75,0/0/0,1/0/0,Aurora,16/0/0
+31563,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,2684.25,0,0,2679.25,,657,1043,11,14,0,1961.5,Falcão,0,Areia+Falcão,0,,2684.25,0/1/2,0/1/3,Aurora,15/0/0
+31600,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,3279.75,0,0,3274.75,,695.75,1618.75,15,22,0,2129.75,Aurora,1,,0,,3279.75,0/0/0,1/0/0,Aurora,11/0/0
+31637,Aurora,2,Sem comandos,8,,Falcão,,derrota,Areia,3206.75,0,0,3188,,258,704,10,27,1,2254.75,Areia,1,Areia+Falcão,0,,3206.75,0/2/1,0/2/1,Areia,0/2/0
+31674,Aurora,0,Sem comandos,8,,Areia,,vitória,Aurora,2066.25,0,0,2061.25,,646.5,1066,9,12,0,1649.5,Areia,0,Areia+Falcão,0,,2066.25,0/2/1,0/2/1,Aurora,12/0/0
+31711,Aurora,1,Sem comandos,8,,Falcão,,vitória,Aurora,1545.75,0,0,1540.75,,1115,1468.25,8,10,0,1131.75,Falcão,1,Falcão,0,,1545.75,0/0/3,1/0/2,Aurora,13/0/0
+31748,Aurora,2,Sem comandos,8,,Areia,,vitória,Aurora,2421.5,0,0,2416.5,,413.25,1354.75,10,16,0,1614.75,Falcão,1,Aurora+Areia,0,,2421.5,1/2/0,1/2/1,Aurora,16/0/0
+31785,Aurora,0,Sem comandos,8,,Falcão,,vitória,Aurora,3402.5,0,0,3397.5,,458.75,2140.25,14,22,1,0,Aurora,4,Aurora+Areia+Falcão,0,,3402.5,2/1/2,3/0/3,Aurora,11/0/0
+31822,Aurora,1,Sem comandos,8,,Areia,,vitória,Aurora,2071.75,0,0,2066.75,,604.75,1009.5,11,15,0,1457.5,Aurora,2,Aurora+Areia,0,,2071.75,2/2/0,2/2/0,Aurora,12/0/0
+31859,Aurora,2,Sem comandos,8,,Falcão,,vitória,Aurora,3222.25,0,0,3217.25,,1015.5,2048.25,14,26,0,527.25,Aurora,4,Aurora+Areia+Falcão,0,,3222.25,3/1/1,4/1/1,Aurora,11/0/0
+31015,Areia,1,Sem comandos,8,,Falcão,,derrota,Falcão,2925,0,0,2900.25,,1566,1896.75,11,24,4,440.25,Aurora,0,Aurora+Areia,0,,2925,1/1/0,2/0/0,Falcão,0/0/3
+31052,Areia,2,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,424.75,1473.75,14,27,0,3048.5,Areia,1,Falcão,0,,3600,0/0/3,1/1/1,Areia+Falcão,0/5/2
+31089,Areia,0,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,512.25,1323,14,29,4,2988.5,Areia,2,Aurora+Areia+Falcão,0,,3600,1/1/2,0/1/3,Areia+Falcão,0/9/2
+31126,Areia,1,Sem comandos,8,,Aurora,,vitória,Areia,2347.75,0,0,2342.75,,537,925,11,14,8,1800,Aurora,0,Aurora+Falcão,0,,2347.75,2/0/1,3/0/0,Areia,0/14/0
+31163,Areia,2,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,569.75,1260.75,13,19,0,3097.75,Areia,1,Aurora+Falcão,0,,3600,1/0/2,1/1/2,Areia+Falcão,0/16/3
+31200,Areia,0,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,891.25,1702,14,36,0,2175.25,Areia,2,Aurora+Areia,0,,3600,3/1/0,2/2/0,Areia+Falcão,0/11/3
+31237,Areia,1,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,465,980.25,12,11,32,291.75,Aurora,0,Aurora+Falcão,0,,3600,1/0/2,3/0/0,Aurora+Areia,3/16/0
+31274,Areia,2,Sem comandos,8,,Aurora,,derrota,Falcão,3057.75,0,0,3052.75,,512.5,811.75,9,13,1,2191,Falcão,3,Aurora+Areia+Falcão,0,,3057.75,1/1/1,1/1/2,Falcão,0/0/2
+31311,Areia,0,Sem comandos,8,,Falcão,,vitória,Areia,2301.75,0,0,2286.75,,506,1260,11,20,0,0,Areia,2,Aurora+Areia,0,,2301.75,2/2/0,2/2/0,Areia,0/16/0
+31348,Areia,1,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,1255,1943.5,18,28,0,614.5,Falcão,3,Aurora+Areia+Falcão,0,,3600,1/2/2,1/1/4,Areia+Falcão,0/12/3
+31385,Areia,2,Sem comandos,8,,Falcão,,vitória,Areia,2567.5,0,0,2562.5,,1255.5,1696.5,10,13,16,1889,Areia,2,Aurora+Areia+Falcão,0,,2567.5,2/1/1,2/2/0,Areia,0/14/0
+31422,Areia,0,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,1217.5,2193.5,13,32,4,3078.5,Falcão,0,Aurora+Areia+Falcão,0,,3600,1/1/2,1/0/3,Areia+Falcão,0/12/2
+31459,Areia,1,Sem comandos,8,,Falcão,,vitória,Areia,1978.25,0,0,1973.25,,684.5,1587.75,9,14,0,1464,Areia,1,Aurora+Areia+Falcão,0,,1978.25,1/1/1,1/1/1,Areia,0/11/0
+31496,Areia,2,Sem comandos,8,,Aurora,,derrota,Falcão,3188.75,0,0,3183.75,,930.5,1362.25,13,14,1,1976.75,Falcão,1,Aurora+Falcão,0,,3188.75,2/0/2,2/0/2,Falcão,0/0/2
+31533,Areia,0,Sem comandos,8,,Falcão,,tempo limite,,3600,0,0,3595,,668.5,1301,14,29,0,2983.75,Falcão,0,Aurora+Falcão,0,,3600,1/0/2,0/0/3,Areia+Falcão,0/16/3
+31570,Areia,1,Sem comandos,8,,Aurora,,derrota,Aurora,1860.75,0,0,1830.25,,510.75,1536.5,5,19,8,669.5,Areia,2,Aurora+Areia+Falcão,0,,1860.75,1/1/2,1/1/2,Aurora,3/0/0
+31607,Areia,2,Sem comandos,8,,Falcão,,vitória,Areia,2061.5,0,0,2056.5,,246.25,692,10,10,0,1522.5,Areia,1,Aurora+Areia+Falcão,0,,2061.5,1/1/2,2/1/1,Areia,0/12/0
+31644,Areia,0,Sem comandos,8,,Aurora,,vitória,Areia,1748,0,0,1743,,1134.5,,8,14,0,1028.25,Aurora,1,Aurora+Falcão,0,,1748,1/0/2,3/0/0,Areia,0/10/0
+31681,Areia,1,Sem comandos,8,,Falcão,,derrota,Aurora,1587.75,5,117.25,1450.5,,589.5,,7,12,10,1086.5,Falcão,1,Aurora+Falcão,0,,1998.5,1/0/1,1/0/2,Aurora,5/0/0
+31718,Areia,2,Sem comandos,8,,Aurora,,derrota,Aurora,1870,2,46.75,1777.75,,313.75,754,4,8,11,1344.75,Falcão,0,Aurora+Falcão,0,,1870,1/0/2,0/0/3,Aurora,2/0/0
+31755,Areia,0,Sem comandos,8,,Falcão,,vitória,Areia,1909,0,0,1889.5,,416.75,1258.25,7,15,0,1326.5,Aurora,2,Aurora+Falcão,0,,1909,1/0/1,1/1/1,Areia,0/11/0
+31792,Areia,1,Sem comandos,8,,Aurora,,derrota,Falcão,2667,0,0,2662,,520.5,1418,11,20,1,1979.75,Areia,1,Aurora+Areia+Falcão,0,,2667,1/1/2,0/1/3,Falcão,0/0/1
+31829,Areia,2,Sem comandos,8,,Falcão,,derrota,Falcão,2246.25,0,0,2241.25,,410.25,733.75,9,7,1,1739.25,Aurora,0,Aurora+Falcão,0,,2246.25,2/0/1,2/0/1,Falcão,0/0/3
+31866,Areia,0,Sem comandos,8,,Aurora,,derrota,Falcão,2912.75,0,0,2907.75,,1213.75,1826.25,12,14,2,2400,Areia,2,Areia+Falcão,0,,2912.75,0/1/3,0/2/2,Falcão,0/0/2
+31022,Falcão,2,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,277.5,740,15,23,1,2748.5,Areia,2,Aurora+Areia+Falcão,0,,3600,1/2/2,1/3/2,Areia+Falcão,0/2/12
+31059,Falcão,0,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3595,,282,1067.25,13,36,0,3138.25,Falcão,3,Areia,0,,3600,0/3/0,1/1/2,Areia+Falcão,0/3/12
+31096,Falcão,1,Sem comandos,8,,Aurora,,vitória,Falcão,1836.25,0,0,1831.25,,936,1251.75,9,13,3,1323.75,Falcão,1,,0,,1836.25,0/0/0,0/0/1,Falcão,0/0/12
+31133,Falcão,2,Sem comandos,8,,Areia,,derrota,Aurora,1719,0,0,1704,,345,813,1,14,4,0,Aurora,0,Aurora+Areia,0,,1719,2/1/0,2/1/0,Aurora,3/0/0
+31170,Falcão,0,Sem comandos,8,,Aurora,,vitória,Falcão,1843.5,0,0,1838.5,,706,1649.25,9,15,1,720,Aurora,0,Aurora,0,,1843.5,3/0/0,2/1/0,Falcão,0/0/10
+31207,Falcão,1,Sem comandos,8,,Areia,,derrota,Aurora,972.5,0,0,956,,348.5,,5,8,1,300.25,Areia,0,Aurora+Areia,0,,2394.25,1/2/0,1/3/0,Aurora,1/0/0
+31244,Falcão,2,Sem comandos,8,,Aurora,,vitória,Falcão,1504.75,0,0,1499.75,,251.25,1147.75,6,9,1,730.25,Aurora,0,Aurora,0,,1504.75,3/0/0,3/0/0,Falcão,0/0/9
+31281,Falcão,0,Sem comandos,8,,Areia,,vitória,Falcão,2655.25,0,0,2650.25,,561.5,,13,18,1,1826.75,Falcão,1,Aurora+Areia+Falcão,0,,2655.25,1/2/1,1/2/1,Falcão,0/0/11
+31318,Falcão,1,Sem comandos,8,,Aurora,,vitória,Falcão,1549.5,0,0,1544.5,,1010.75,,8,14,0,922.75,Aurora,0,Aurora,0,,1549.5,2/0/0,3/0/0,Falcão,0/0/9
+31355,Falcão,2,Sem comandos,8,,Areia,,vitória,Falcão,1916.75,0,0,1911.75,,1395.5,1734,9,17,0,1381.25,Falcão,1,Aurora+Areia+Falcão,0,,1916.75,1/2/1,1/2/1,Falcão,0/0/10
+31392,Falcão,0,Sem comandos,8,,Aurora,,vitória,Falcão,2492.5,0,0,2487.5,,530,2378.75,9,20,0,2180.75,Aurora,1,Aurora+Areia,0,,2492.5,2/1/0,3/0/0,Falcão,0/0/11
+31429,Falcão,1,Sem comandos,8,,Areia,,vitória,Falcão,3171.75,0,0,3166.75,,347.25,1669.5,12,23,0,2725.25,Areia,1,Areia,0,,3171.75,0/3/0,1/2/0,Falcão,0/0/11
+31466,Falcão,2,Sem comandos,8,,Aurora,,derrota,Aurora,1578.25,1,25,1531.75,,1055.5,,7,11,7,966.25,Aurora,1,Aurora+Areia,0,,1666,2/1/0,3/0/0,Aurora,5/0/0
+31503,Falcão,0,Sem comandos,8,,Areia,,vitória,Falcão,1665.75,0,0,1660.75,,615.25,,7,13,2,804.25,Aurora,0,Aurora+Areia,0,,1665.75,2/1/0,2/1/0,Falcão,0/0/14
+31540,Falcão,1,Sem comandos,8,,Aurora,,vitória,Falcão,2208.25,0,0,2203.25,,372.5,1645.75,11,13,0,761.75,Falcão,2,Aurora+Falcão,0,,2208.25,2/0/1,2/0/2,Falcão,0/0/15
+31577,Falcão,2,Sem comandos,8,,Areia,,tempo limite,,3600,0,0,3580.5,,898.25,1310.25,13,26,1,2973.5,Areia,0,Areia,0,,3600,0/3/0,1/2/0,Areia+Falcão,0/2/12
+31614,Falcão,0,Sem comandos,8,,Aurora,,derrota,Aurora,636,3,38.25,577,,,,0,4,4,0,Aurora,0,Aurora,0,,636,1/0/0,1/0/0,Aurora,12/0/0
+31651,Falcão,1,Sem comandos,8,,Areia,,vitória,Falcão,2316.75,1,15,2281.75,,1100.5,1942.5,10,28,0,1751.75,Falcão,3,Aurora+Falcão,0,,2316.75,1/0/3,0/1/3,Falcão,0/0/7
+31688,Falcão,2,Sem comandos,8,,Aurora,,derrota,Aurora,1120.25,0,0,1115.25,,279.25,,5,6,2,467.5,Aurora,0,Aurora+Areia,0,,1120.25,1/1/0,2/0/0,Aurora,4/0/0
+31725,Falcão,0,Sem comandos,8,,Areia,,vitória,Falcão,1788.75,0,0,1783.75,,716,,8,15,2,962,Aurora,1,Aurora+Falcão,0,,1788.75,2/0/1,3/0/0,Falcão,0/0/7
+31762,Falcão,1,Sem comandos,8,,Aurora,,tempo limite,,3600,0,0,3595,,1771.25,2405,13,21,0,532.5,Aurora,1,Aurora+Areia+Falcão,0,,3600,1/1/1,3/1/0,Areia+Falcão,0/4/16
+31799,Falcão,2,Sem comandos,8,,Areia,,vitória,Falcão,2091.25,0,0,2086.25,,1636.5,,10,12,0,1704.25,Aurora,1,Aurora,0,,2091.25,2/0/0,2/1/0,Falcão,0/0/9
+31836,Falcão,0,Sem comandos,8,,Aurora,,vitória,Falcão,2212.75,0,0,2207.75,,1704.75,,9,18,0,1690.75,Falcão,3,Areia+Falcão,0,,2212.75,0/3/1,2/1/1,Falcão,0/0/12
+31873,Falcão,1,Sem comandos,8,,Areia,,vitória,Falcão,2682.5,0,0,2677.5,,1371.25,1976.5,12,18,0,2126.5,Falcão,4,Areia+Falcão,0,,2682.5,0/1/4,0/1/4,Falcão,0/0/15

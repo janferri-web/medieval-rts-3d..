@@ -1,217 +1,217 @@
-seed,reino,dificuldade,estrategia,plano,escolta,primeiroRival,especializacao,resultado,vencedor,duracao,mortes,tempoMorto,foraDeCombate,primeiraCompra,nivel5,nivel10,marchas,reforcos,perdasEconomicas,fortaleza,varkorGolpeFinal,varkorParticipou,coracao,recompensas,erro,fim,capturasCoracao,quedasVarkor,reinosVivos,saloes,exercitos
-31003,Aurora,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,1114,1,45,951.75,213.25,212.25,412.75,1,1,2,0,Aurora,1,Aurora+Falcão,0,,1114,1/0/1,0/0/0,Falcão,0/0/100,0/0/3
-31040,Aurora,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,derrota,Areia,616.75,1,45,469.75,192.25,192.5,321.25,0,2,1,0,Areia,0,Areia,0,,616.75,0/1/0,0/0/0,Areia,0/100/0,0/5/0
-31077,Aurora,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,derrota,Falcão,271.75,0,0,198.75,231.25,230.25,,0,0,1,0,Falcão,0,Falcão,0,,380.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/7
-31114,Aurora,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,derrota,Areia,375.5,0,0,285.5,194.25,194,257,0,2,1,0,Areia,0,Areia,0,,375.5,0/1/0,0/0/0,Areia,0/100/0,0/14/0
-31151,Aurora,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,341.25,0,0,284,208.25,202.75,,0,1,1,0,Falcão,1,Falcão,0,,434.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/10
-31188,Aurora,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,vitória,Aurora,768.25,2,90,533.25,226.25,215.25,537.25,1,5,0,0,Aurora,1,Aurora+Falcão,0,,768.25,1/0/1,0/0/0,Aurora,100/0/0,3/0/0
-31225,Aurora,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,vitória,Aurora,570,2,90,293.5,212.25,211.75,468.25,0,3,0,0,Falcão,0,Falcão,0,,570,0/0/1,0/0/0,Aurora,100/0/0,6/0/0
-31262,Aurora,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,derrota,Areia,336.5,0,0,213.5,212.25,198.5,271,0,1,1,0,Areia,0,Areia,0,,336.5,0/1/0,0/0/0,Areia,0/100/0,0/8/0
-31299,Aurora,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,vitória,Aurora,517.5,1,45,285,221.25,212,366.75,0,2,0,0,Falcão,0,Areia,0,,517.5,0/1/0,0/0/0,Aurora,100/0/0,8/0/0
-31336,Aurora,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,vitória,Aurora,927.5,2,90,630.25,224.25,223.25,336,0,8,0,0,Aurora,2,Aurora,0,,927.5,1/0/0,0/0/0,Aurora,100/0/0,3/0/0
-31373,Aurora,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,derrota,Areia,381.5,2,64,258.75,212.25,210,358.75,0,2,5,0,Falcão,0,Areia+Falcão,0,,1851.25,0/1/1,0/0/0,Areia,0/100/0,0/2/0
-31410,Aurora,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,vitória,Aurora,454,1,45,249.75,221.25,222,304.25,0,3,0,0,Areia,0,Areia,0,,454,0/1/0,0/0/0,Aurora,100/0/0,2/0/0
-31447,Aurora,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,528.25,2,90,293.25,303.25,301.25,457.5,0,2,1,0,Falcão,0,Falcão,0,,528.25,0/0/1,0/0/0,Falcão,0/0/100,0/0/9
-31484,Aurora,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,derrota,Areia,330.75,0,0,227,207.25,206.5,246,0,1,1,0,Areia,0,Areia,0,,330.75,0/1/0,0/0/0,Areia,0/100/0,0/9/0
-31521,Aurora,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,vitória,Aurora,320.5,1,4.5,207.75,219.25,218.25,249.25,0,1,0,0,Areia,0,Falcão,0,,320.5,0/0/1,0/0/0,Aurora,100/0/0,11/0/0
-31558,Aurora,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,vitória,Aurora,417.5,1,45,250.25,237.25,236.25,402.25,0,3,0,0,Areia,0,Areia,0,,417.5,0/1/0,0/0/0,Aurora,100/0/0,7/0/0
-31595,Aurora,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,924.25,6,270,369,215.25,214.5,573.5,0,3,2,47.25,Aurora,1,Falcão,0,,924.25,0/0/1,0/0/0,Falcão,0/0/100,0/0/2
-31632,Aurora,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,derrota,Areia,725.25,1,45,497.5,193.25,192.5,354.25,0,4,1,0,Areia,0,Areia,0,,725.25,0/1/0,0/0/0,Areia,0/100/0,0/5/0
-31669,Aurora,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,vitória,Aurora,569,1,45,299.5,224.25,197.75,351.5,0,3,0,0,Aurora,1,Falcão,0,,569,0/0/1,0/0/0,Aurora,100/0/0,3/0/0
-31706,Aurora,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,derrota,Areia,323,0,0,271.5,192.25,192,,0,1,1,0,Falcão,0,Areia,0,,429.25,0/1/0,0/0/0,Areia,0/100/0,0/11/0
-31743,Aurora,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,395.25,0,0,247.5,187.25,186.25,213.75,1,0,1,0,Aurora,1,Falcão,0,,395.25,0/0/1,0/0/0,Falcão,0/0/100,0/0/5
-31780,Aurora,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,vitória,Aurora,316.5,0,0,202.5,224.25,223.25,311.75,1,2,0,0,,0,,0,,316.5,0/0/0,0/0/0,Aurora,100/0/0,11/0/0
-31817,Aurora,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,derrota,Falcão,321.75,0,0,233.25,214.25,213.25,256.5,0,1,1,0,Falcão,0,Falcão,0,,321.75,0/0/1,0/0/0,Falcão,0/0/100,0/0/4
-31854,Aurora,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,vitória,Aurora,470.5,1,45,255,140.25,139.5,360.5,0,2,0,0,Falcão,0,Falcão,0,,470.5,0/0/1,0/0/0,Aurora,100/0/0,8/0/0
-31010,Areia,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,317.75,0,0,215.75,226.25,222,276,0,1,1,0,Aurora,0,Aurora,0,,317.75,1/0/0,0/0/0,Aurora,100/0/0,4/0/0
-31047,Areia,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,derrota,Falcão,243.5,0,0,201.75,238.25,216,,0,0,1,0,Falcão,0,Falcão,0,,336.75,0/0/1,0/0/0,Falcão,0/0/100,0/0/10
-31084,Areia,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,derrota,Aurora,407.75,1,45,258,176.25,175.25,395,0,0,2,0,Aurora,0,Aurora,0,,508.75,1/0/0,0/0/0,Aurora,100/0/0,8/0/0
-31121,Areia,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Aurora,608.75,1,16.75,500.5,183.25,182.5,507,0,3,1,0,Aurora,0,Falcão,0,,974.25,0/0/1,0/0/0,Aurora,100/0/0,2/0/0
-31158,Areia,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,vitória,Areia,463.75,1,45,272.5,205.25,201.75,259.5,1,5,0,0,Aurora,0,Falcão,0,,463.75,0/0/1,0/0/0,Areia,0/100/0,0/3/0
-31195,Areia,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,derrota,Falcão,415,1,45,257,232.25,227.25,356.75,0,2,1,0,Falcão,1,Falcão,0,,415,0/0/1,0/0/0,Falcão,0/0/100,0/0/13
-31232,Areia,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,322.75,1,8.75,225.25,233.25,242.5,,0,1,0,0,Aurora,0,Aurora,0,,322.75,1/0/0,0/0/0,Areia,0/100/0,0/5/0
-31269,Areia,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Falcão,244,0,0,183,208.25,206.25,,0,1,1,0,Falcão,0,Falcão,0,,244,0/0/1,0/0/0,Falcão,0/0/100,0/0/8
-31306,Areia,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,488.75,2,90,270.75,323.25,322.5,,0,1,1,0,Aurora,0,Aurora,0,,563.75,1/0/0,0/0/0,Aurora,100/0/0,12/0/0
-31343,Areia,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,vitória,Areia,503.5,1,45,296.75,232.25,232,358.25,0,2,0,0,Falcão,0,Falcão,0,,503.5,0/0/1,0/0/0,Areia,0/100/0,0/6/0
-31380,Areia,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,derrota,Aurora,271.5,0,0,199.25,237.25,236.25,,0,1,1,0,Aurora,0,Aurora,0,,271.5,1/0/0,0/0/0,Aurora,100/0/0,10/0/0
-31417,Areia,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Aurora,439.5,2,90,284.25,309.25,308.5,,0,3,1,0,Falcão,0,Areia,0,,690.25,0/1/0,0/0/0,Aurora,100/0/0,5/0/0
-31454,Areia,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,vitória,Areia,526,2,90,268.75,163.25,162.5,367.5,0,2,0,0,Aurora,0,Aurora,0,,526,1/0/0,0/0/0,Areia,0/100/0,0/3/0
-31491,Areia,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,vitória,Areia,394.75,0,0,227.75,193.25,192.25,259.25,0,1,0,0,Aurora,0,Falcão,0,,394.75,0/0/1,0/0/0,Areia,0/100/0,0/8/0
-31528,Areia,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,394.5,0,0,212.75,208.25,213.25,268.75,0,2,0,0,Areia,1,,0,,394.5,0/0/0,0/0/0,Areia,0/100/0,0/8/0
-31565,Areia,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Falcão,421,1,45,281.5,303.25,219,346.25,0,3,1,0,Areia,1,Areia,0,,421,0/1/0,0/0/0,Falcão,0/0/100,0/0/5
-31602,Areia,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,718.25,3,135,335.75,248.25,248,334.75,0,1,1,0,Aurora,0,Aurora,0,,718.25,1/0/0,0/0/0,Aurora,100/0/0,5/0/0
-31639,Areia,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,derrota,Falcão,439.5,1,45,215.75,182.25,182,340.75,0,0,1,0,Falcão,0,Falcão,0,,439.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/5
-31676,Areia,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,306.5,0,0,218.5,208.25,210.25,296.75,0,1,0,0,Areia,1,Areia,0,,306.5,0/1/0,0/0/0,Areia,0/100/0,0/12/0
-31713,Areia,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,vitória,Areia,439.5,0,0,262.5,196.25,194.25,261.75,0,2,0,0,Falcão,0,Falcão,0,,439.5,0/0/1,0/0/0,Areia,0/100/0,0/9/0
-31750,Areia,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,424.75,1,45,260,213.25,215.5,342.25,0,0,1,0,Aurora,0,Aurora,0,,424.75,1/0/0,0/0/0,Aurora,100/0/0,7/0/0
-31787,Areia,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,vitória,Areia,533.5,1,45,297.75,183.25,182.75,355.5,0,3,0,0,Falcão,0,Falcão,0,,533.5,0/0/1,0/0/0,Areia,0/100/0,0/7/0
-31824,Areia,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,632.75,3,135,365.75,288.25,287.75,497,0,3,1,0,Falcão,0,Aurora,0,,632.75,1/0/0,0/0/0,Areia,0/100/0,0/2/0
-31861,Areia,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,vitória,Areia,842,1,45,599.75,176.25,175.75,608,4,3,0,441.5,Falcão,0,Falcão,0,,842,0/0/1,0/0/0,Areia,0/100/0,0/6/0
-31017,Falcão,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,vitória,Falcão,521.75,0,0,233,213.25,213,319,0,3,0,0,Aurora,0,Aurora,0,,521.75,1/0/0,0/0/0,Falcão,0/0/100,0/0/8
-31054,Falcão,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,592.25,2,90,281.25,222.25,226,341.75,0,3,0,0,Aurora,0,Falcão,0,,592.25,0/0/1,0/0/0,Falcão,0/0/100,0/0/3
-31091,Falcão,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,derrota,Areia,443.25,1,45,247.75,263.25,217.75,371.5,0,3,1,0,Areia,0,Areia,0,,443.25,0/1/0,0/0/0,Areia,0/100/0,0/6/0
-31128,Falcão,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,516.75,1,45,226.5,221.25,223.75,277.75,0,3,0,0,Areia,0,Aurora,0,,516.75,1/0/0,0/0/0,Falcão,0/0/100,0/0/3
-31165,Falcão,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,vitória,Falcão,642.75,3,135,289.25,217.25,300.5,477.75,0,0,0,0,Areia,0,Areia,0,,642.75,0/1/0,0/0/0,Falcão,0/0/100,0/0/1
-31202,Falcão,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,derrota,Aurora,333.75,0,0,215.75,211.25,222,260.5,0,1,1,0,Aurora,1,Aurora,0,,333.75,1/0/0,0/0/0,Aurora,100/0/0,9/0/0
-31239,Falcão,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,661,2,90,293.75,318.25,317.75,380.25,1,4,0,381.25,Aurora,0,Areia,0,,661,0/1/0,0/0/0,Falcão,0/0/100,0/0/3
-31276,Falcão,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,1471,2,90,1109.75,216.25,215.5,942.5,0,1,0,0,Falcão,2,Areia,0,,1471,0/1/0,0/0/0,Falcão,0/0/100,0/0/2
-31313,Falcão,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,derrota,Areia,403.5,1,45,225.25,214.25,213.25,,0,3,2,0,Areia,0,Areia,0,,454.25,0/1/0,0/0/0,Areia,0/100/0,0/8/0
-31350,Falcão,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,667.25,2,90,236,141.25,141.5,208,0,4,0,0,Aurora,0,Aurora,0,,667.25,1/0/0,0/0/0,Falcão,0/0/100,0/0/3
-31387,Falcão,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,550.5,1,45,230,218.25,221,282,0,2,0,0,Areia,1,Falcão,0,,550.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/4
-31424,Falcão,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,derrota,Aurora,412.25,1,45,251,302.25,301.25,310,0,1,1,0,Aurora,1,Falcão,0,,412.25,0/0/1,0/0/0,Aurora,100/0/0,4/0/0
-31461,Falcão,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,vitória,Falcão,360.75,1,45,228.25,188.25,187.5,360.75,0,0,0,0,Aurora,1,Areia,0,,360.75,0/1/0,0/0/0,Falcão,0/0/100,0/0/5
-31498,Falcão,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,526.25,2,90,243.25,159.25,199,486.5,0,4,0,0,Areia,0,Aurora,0,,526.25,1/0/0,0/0/0,Falcão,0/0/100,0/0/5
-31535,Falcão,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,723,3,135,285.75,335.25,335,408,0,3,0,0,Aurora,0,Aurora,0,,723,1/0/0,0/0/0,Falcão,0/0/100,0/0/5
-31572,Falcão,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,757.25,2,90,251.5,286.25,302.75,390.25,0,3,0,0,Areia,0,Areia,0,,757.25,0/1/0,0/0/0,Falcão,0/0/100,0/0/5
-31609,Falcão,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,derrota,Areia,501.5,2,90,276.75,410.25,419,494.5,0,0,1,0,Areia,0,Falcão,0,,501.5,0/0/1,0/0/0,Areia,0/100/0,0/9/0
-31646,Falcão,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,derrota,Aurora,335.5,1,44,197.25,239.25,238.5,,0,0,1,0,Areia,0,Aurora+Areia,0,,1047.75,1/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31683,Falcão,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,1030.25,4,180,314.5,186.25,188.75,262,0,4,0,0,Areia,0,Aurora+Falcão,0,,1030.25,1/0/1,0/0/0,Falcão,0/0/100,0/0/8
-31720,Falcão,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,derrota,Aurora,454.5,2,83.25,210.75,303.25,302.25,,0,3,3,0,Aurora,0,Aurora,0,,730.25,1/0/0,0/0/0,Aurora,100/0/0,4/0/0
-31757,Falcão,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,derrota,Areia,314.75,0,0,193.5,213.25,212.75,293.25,0,1,1,0,Areia,0,Areia,0,,314.75,0/1/0,0/0/0,Areia,0/100/0,0/4/0
-31794,Falcão,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,398.75,0,0,226,215.25,214.5,323,0,0,0,0,Areia,0,Aurora,0,,398.75,1/0/0,0/0/0,Falcão,0/0/100,0/0/9
-31831,Falcão,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,derrota,Areia,406.25,0,0,218.5,224.25,221.75,315.75,0,2,1,0,Areia,0,Areia,0,,406.25,0/1/0,0/0/0,Areia,0/100/0,0/12/0
-31868,Falcão,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,374.5,1,45,237.25,336.25,326,,0,0,0,0,Aurora,0,Aurora,0,,374.5,1/0/0,0/0/0,Falcão,0/0/100,0/0/4
-31004,Aurora,0,Fortaleza,4,ar+ar+sp,Areia,,vitória,Aurora,1605,3,107,1324.25,197.25,197,342.75,2,6,0,1395,Aurora,3,Aurora+Falcão,0,,1605,1/0/1,0/0/0,Aurora,100/0/0,4/0/0
-31041,Aurora,1,Fortaleza,4,sw+sp+ar,Falcão,,vitória,Aurora,1631.25,2,90,1244.75,190.25,163.25,217.5,0,8,0,1441.75,Aurora,1,Areia,0,,1631.25,0/1/0,0/0/0,Aurora,100/0/0,5/0/0
-31078,Aurora,2,Fortaleza,4,lc+ha+hc,Areia,,derrota,Areia,1755.25,0,0,1598.25,87.25,86.5,389.25,4,5,2,1366,Areia,0,Areia,0,,1755.25,0/1/0,0/0/0,Areia,0/100/0,0/5/0
-31115,Aurora,0,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,448.75,0,0,368.25,116.25,115.25,276.75,0,4,1,316,Areia,0,Areia,0,,520.5,0/1/0,0/0/0,Areia,0/100/0,0/11/0
-31152,Aurora,1,Fortaleza,4,ar+ar+sp,Areia,,derrota,Areia,751.5,4,180,431,205.25,204.75,412.25,0,3,1,125.25,Falcão,1,Areia+Falcão,0,,1746.75,0/1/1,0/0/0,Areia,0/100/0,0/3/0
-31189,Aurora,2,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Areia,1420.5,1,45,1204.75,89.25,88.25,275.25,2,10,1,1276.5,Areia,1,Aurora+Areia,0,,1420.5,1/1/0,0/0/0,Areia,0/100/0,0/3/0
-31226,Aurora,0,Fortaleza,4,lc+ha+hc,Areia,,vitória,Aurora,1802.5,4,180,1232,171.25,167.75,336,1,9,0,1448.75,Aurora,2,Falcão,0,,1802.5,0/0/1,0/0/0,Aurora,100/0/0,2/0/0
-31263,Aurora,1,Fortaleza,4,sp+sw+ha,Falcão,,vitória,Aurora,853.75,2,90,629.25,178.25,177.25,470,4,4,0,507,Aurora,1,Aurora+Areia,0,,853.75,1/1/0,0/0/0,Aurora,100/0/0,8/0/0
-31300,Aurora,2,Fortaleza,4,ar+ar+sp,Areia,,vitória,Aurora,1594.25,2,90,1353,277.25,276.25,1045.5,3,9,0,1318.25,Aurora,2,Aurora+Areia,0,,1594.25,1/1/0,0/0/0,Aurora,100/0/0,6/0/0
-31337,Aurora,0,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Falcão,862.75,0,0,812.75,343.25,343,,2,3,1,783,Falcão,1,Areia+Falcão,0,,862.75,0/1/1,0/0/0,Falcão,0/0/100,0/0/6
-31374,Aurora,1,Fortaleza,4,lc+ha+hc,Areia,,derrota,Areia,368,1,45,232,172.25,170.5,320,0,3,1,148.5,Falcão,1,Falcão,0,,455.25,0/0/1,0/0/0,Areia,0/100/0,0/5/0
-31411,Aurora,2,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,1274,2,90,1013,190.25,189.75,354.75,1,8,2,885.75,Areia,1,Areia,0,,1274,0/1/0,0/0/0,Areia,0/100/0,0/2/0
-31448,Aurora,0,Fortaleza,4,ar+ar+sp,Areia,,derrota,Areia,1584.75,3,135,1268.25,215.25,214.25,373.25,3,8,2,1091,Falcão,2,Areia+Falcão,0,,3152.75,0/1/1,0/0/0,Areia,0/100/0,0/2/0
-31485,Aurora,1,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Areia,1390,1,45,1243,245.25,245.5,451.75,1,5,1,1244.5,Areia,1,Aurora+Areia,0,,1390,1/1/0,0/0/0,Areia,0/100/0,0/5/0
-31522,Aurora,2,Fortaleza,4,lc+ha+hc,Areia,,vitória,Aurora,1674,3,135,1320,212.25,211.75,665.25,3,8,0,1584.5,Falcão,2,Aurora+Areia,0,,1674,1/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31559,Aurora,0,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,1013.5,1,45,788,98.25,97.75,301.75,2,9,1,748.75,Areia,0,Areia,0,,1013.5,0/1/0,0/0/0,Areia,0/100/0,0/4/0
-31596,Aurora,1,Fortaleza,4,ar+ar+sp,Areia,,vitória,Aurora,1621.75,4,150.75,1263.25,213.25,213,686.25,2,9,0,1451,Falcão,2,Aurora+Falcão,0,,1621.75,1/0/1,0/0/0,Aurora,100/0/0,9/0/0
-31633,Aurora,2,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Areia,1799,1,45,1602.75,81.25,88.5,277.75,3,8,1,434.75,Areia,0,Areia+Falcão,0,,1837.5,0/1/1,0/0/0,Areia,0/100/0,0/4/0
-31670,Aurora,0,Fortaleza,4,lc+ha+hc,Areia,,derrota,Falcão,1667.5,2,90,1355,396.25,398.5,762,2,11,1,1577.75,Areia,1,Areia+Falcão,0,,1667.5,0/1/1,0/0/0,Falcão,0/0/100,0/0/2
-31707,Aurora,1,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,1656.75,0,0,1555.25,84.25,92.75,238.5,3,11,2,1577,Areia,2,Aurora+Areia,0,,1656.75,1/1/0,0/0/0,Areia,0/100/0,0/3/0
-31744,Aurora,2,Fortaleza,4,ar+ar+sp,Areia,,derrota,Areia,399.75,2,90,255.25,237.25,236.5,,0,3,1,163.25,Areia,0,Areia,0,,399.75,0/1/0,0/0/0,Areia,0/100/0,0/5/0
-31781,Aurora,0,Fortaleza,4,sw+sp+ar,Falcão,,vitória,Aurora,1620.75,2,90,1238.25,91.25,90.75,209.5,2,12,0,1411.5,Areia,2,Aurora+Areia+Falcão,0,,1620.75,1/1/1,0/0/0,Aurora,100/0/0,5/0/0
-31818,Aurora,1,Fortaleza,4,lc+ha+hc,Areia,,derrota,Areia,1619,3,135,1324,327.25,326.25,945,2,8,1,1529.25,Areia,2,Aurora+Areia+Falcão,0,,1619,1/1/1,0/0/0,Areia,0/100/0,0/3/0
-31855,Aurora,2,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Falcão,1767,2,90,1535.75,172.25,194.5,632.5,3,6,1,1687.25,Falcão,1,Aurora+Falcão,0,,1804.75,1/0/1,0/0/0,Falcão,0/0/100,0/0/4
-31011,Areia,1,Fortaleza,4,ar+ar+sp,Falcão,,vitória,Areia,1727.75,2,90,1386,249.25,248.25,552,1,8,1,1653.25,Areia,3,Aurora+Areia+Falcão,0,,1727.75,1/1/1,0/0/0,Areia,0/100/0,0/3/0
-31048,Areia,2,Fortaleza,4,sw+sp+ar,Aurora,,vitória,Areia,1652,2,90,1363.75,518.25,518.5,697.5,3,10,0,1577.5,Aurora,2,Aurora+Areia+Falcão,0,,1652,1/1/1,0/0/0,Areia,0/100/0,0/3/0
-31085,Areia,0,Fortaleza,4,lc+ha+hc,Falcão,,vitória,Areia,1618.25,0,0,1372.5,96.25,99.5,354,2,2,0,1474.5,Aurora,3,Aurora+Falcão,0,,1618.25,1/0/1,0/0/0,Areia,0/100/0,0/4/0
-31122,Areia,1,Fortaleza,4,sp+sw+ha,Aurora,,vitória,Areia,699.5,0,0,584.25,91.25,90.5,243.75,2,7,0,620,Aurora,0,Aurora,0,,699.5,1/0/0,0/0/0,Areia,0/100/0,0/7/0
-31159,Areia,2,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Falcão,1728.25,1,45,1510.5,187.25,186.25,556,2,7,2,1653.5,Falcão,0,Aurora+Areia,0,,1752.75,1/1/0,0/0/0,Falcão,0/0/100,0/0/4
-31196,Areia,0,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Falcão,1466,2,78.5,1179.25,112.25,111.75,272.5,0,5,1,1391.25,Falcão,1,Falcão,0,,1795.25,0/0/1,0/0/0,Falcão,0/0/100,0/0/4
-31233,Areia,1,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Falcão,1541,0,0,1451,92.25,96,233.5,3,5,4,1364.75,Aurora,1,Aurora+Falcão,0,,1541,1/0/1,0/0/0,Falcão,0/0/100,0/0/2
-31270,Areia,2,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,1195.75,1,45,1021.75,175.25,174.5,614,1,6,2,1121,Aurora,2,Aurora+Falcão,0,,1195.75,1/0/1,0/0/0,Aurora,100/0/0,3/0/0
-31307,Areia,0,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Falcão,1099,1,45,973.5,114.25,117.5,336,2,2,1,999.25,Areia,1,Areia+Falcão,0,,1099,0/1/1,0/0/0,Falcão,0/0/100,0/0/2
-31344,Areia,1,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Aurora,861.25,0,0,721.5,86.25,94.25,304,2,5,1,781.5,Falcão,1,Falcão,0,,1675.25,0/0/1,0/0/0,Aurora,100/0/0,7/0/0
-31381,Areia,2,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Falcão,2085.75,1,18,1880.5,83.25,89.25,382.75,2,2,1,1939.25,Falcão,0,Falcão,0,,2085.75,0/0/1,0/0/0,Falcão,0/0/100,0/0/2
-31418,Areia,0,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,406,0,0,370.25,320.25,319.5,,3,1,1,331.25,Falcão,1,Falcão,0,,761.5,0/0/1,0/0/0,Aurora,100/0/0,2/0/0
-31455,Areia,1,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Aurora,896.5,2,90,731.75,109.25,114,264,2,3,1,206,Aurora,0,Aurora,0,,1523.5,1/0/0,0/0/0,Aurora,100/0/0,5/0/0
-31492,Areia,2,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Falcão,1431,0,0,1311.75,191.25,190.75,677,3,6,5,1059,Aurora,3,Aurora+Areia,0,,1643.25,1/1/0,0/0/0,Falcão,0/0/100,0/0/3
-31529,Areia,0,Fortaleza,4,lc+ha+hc,Falcão,,vitória,Areia,589,1,45,430.25,194.25,194,458.75,2,3,0,395.25,Aurora,0,Aurora,0,,589,1/0/0,0/0/0,Areia,0/100/0,0/11/0
-31566,Areia,1,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,1591.25,0,0,1398.25,113.25,112.75,245,1,5,2,1516.5,Aurora,2,Aurora+Falcão,0,,1591.25,1/0/1,0/0/0,Aurora,100/0/0,3/0/0
-31603,Areia,2,Fortaleza,4,ar+ar+sp,Falcão,,vitória,Areia,1590.75,2,55.75,1362.5,201.25,200.75,367.5,1,7,0,1409.75,Aurora,0,Aurora,0,,1590.75,1/0/0,0/0/0,Areia,0/100/0,0/3/0
-31640,Areia,0,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Falcão,525.25,0,0,462.25,344.25,345.25,432,0,1,1,450.5,Aurora,1,Aurora,0,,525.25,1/0/0,0/0/0,Falcão,0/0/100,0/0/7
-31677,Areia,1,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Aurora,1383.75,1,45,1167,91.25,93.75,264.25,4,9,2,1251,Aurora,0,Aurora+Falcão,0,,1420,1/0/1,0/0/0,Aurora,100/0/0,2/0/0
-31714,Areia,2,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,248.5,1,45,176.5,189.25,188.5,,0,1,1,173.75,Aurora,0,Aurora,0,,353.5,1/0/0,0/0/0,Aurora,100/0/0,6/0/0
-31751,Areia,0,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Falcão,1383.75,0,0,1252.5,322.25,323.75,399.25,2,2,3,1309,Falcão,2,Falcão,0,,1383.75,0/0/1,0/0/0,Falcão,0/0/100,0/0/3
-31788,Areia,1,Fortaleza,4,sw+sp+ar,Aurora,,vitória,Areia,1708.25,2,90,1342.75,87.25,86.75,195,6,10,0,1552.75,Aurora,2,Aurora+Areia,0,,1708.25,1/1/0,0/0/0,Areia,0/100/0,0/4/0
-31825,Areia,2,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Falcão,1859.75,2,90,1547.25,175.25,174.5,611,0,7,12,1770,Falcão,2,Areia+Falcão,0,,1859.75,0/1/1,0/0/0,Falcão,0/0/100,0/0/3
-31862,Areia,0,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,1229.75,1,45,1004,109.25,120.75,288,0,3,3,1150,Areia,2,Aurora,0,,1229.75,1/0/0,0/0/0,Aurora,100/0/0,3/0/0
-31018,Falcão,2,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Areia,250,1,45,151,201.25,201,,0,1,1,71.25,Areia,0,Areia,0,,702.5,0/1/0,0/0/0,Areia,0/100/0,0/5/0
-31055,Falcão,0,Fortaleza,4,sw+sp+ar,Areia,,derrota,Areia,641.25,0,0,536.5,342.25,344.75,455.5,2,0,1,561.5,Aurora,1,Aurora,0,,1069.75,1/0/0,0/0/0,Areia,0/100/0,0/3/0
-31092,Falcão,1,Fortaleza,4,lc+ha+hc,Aurora,,derrota,Areia,748.5,1,45,601.75,238.25,237.5,441,2,1,1,581.5,Areia,0,Areia,0,,748.5,0/1/0,0/0/0,Areia,0/100/0,0/3/0
-31129,Falcão,2,Fortaleza,4,sp+sw+ha,Areia,,vitória,Falcão,1650.25,2,90,1315.5,166.25,178.75,899,4,4,0,1570.75,Falcão,3,Aurora+Areia+Falcão,0,,1650.25,1/1/1,0/0/0,Falcão,0/0/100,0/0/5
-31166,Falcão,0,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,639.75,1,45,464.75,219.25,219,360.5,0,4,3,447.5,Falcão,1,Aurora+Falcão,0,,876.5,1/0/1,0/0/0,Aurora,100/0/0,6/0/0
-31203,Falcão,1,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,1638.75,1,45,1335.5,86.25,91.75,224.75,1,3,1,1461.75,Falcão,2,Aurora+Areia+Falcão,0,,1692.25,1/1/1,0/0/0,Aurora,100/0/0,2/0/0
-31240,Falcão,2,Fortaleza,4,lc+ha+hc,Aurora,,vitória,Falcão,1709.25,2,90,1409.25,503.25,510.25,739.75,2,9,0,1619.75,Falcão,1,Aurora,0,,1709.25,1/0/0,0/0/0,Falcão,0/0/100,0/0/6
-31277,Falcão,0,Fortaleza,4,sp+sw+ha,Areia,,derrota,Areia,779.5,0,0,663,335.25,335,419,3,3,1,699.75,Falcão,1,Falcão,0,,779.5,0/0/1,0/0/0,Areia,0/100/0,0/1/0
-31314,Falcão,1,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,1307,0,0,1195.5,269.25,268.5,359.5,3,5,1,1202.25,Falcão,1,Areia,0,,1307,0/1/0,0/0/0,Aurora,100/0/0,5/0/0
-31351,Falcão,2,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,235.5,1,45,128,83.25,156.5,,0,2,1,19.75,Aurora,0,Aurora,0,,323.25,1/0/0,0/0/0,Aurora,100/0/0,10/0/0
-31388,Falcão,0,Fortaleza,4,lc+ha+hc,Aurora,,vitória,Falcão,1558,1,45,1305.5,371.25,370.75,600.75,4,8,1,1468.5,Aurora,1,Aurora+Areia,0,,1558,1/1/0,0/0/0,Falcão,0/0/100,0/0/5
-31425,Falcão,1,Fortaleza,4,sp+sw+ha,Areia,,derrota,Aurora,348.5,0,0,283.25,189.25,188.25,303.75,0,2,1,268.75,Areia,0,Aurora+Areia,0,,1739,1/1/0,0/0/0,Aurora,100/0/0,2/0/0
-31462,Falcão,2,Fortaleza,4,ar+ar+sp,Aurora,,vitória,Falcão,2073.75,4,180,1345.5,193.25,193,365.75,4,9,0,1895.25,Falcão,2,Aurora+Areia,0,,2073.75,1/1/0,0/0/0,Falcão,0/0/100,0/0/5
-31499,Falcão,0,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,563.25,1,45,457,331.25,382,514,0,1,2,283,Falcão,1,Areia,0,,563.25,0/1/0,0/0/0,Aurora,100/0/0,2/0/0
-31536,Falcão,1,Fortaleza,4,lc+ha+hc,Aurora,,vitória,Falcão,1720,3,135,1354.75,440.25,440,1179.5,2,12,0,1508.75,Areia,3,Areia,0,,1720,0/1/0,0/0/0,Falcão,0/0/100,0/0/4
-31573,Falcão,2,Fortaleza,4,sp+sw+ha,Areia,,vitória,Falcão,1546,2,90,1227.5,188.25,188,372.25,1,4,0,1242.75,Areia,0,Aurora+Areia,0,,1546,1/1/0,0/0/0,Falcão,0/0/100,0/0/8
-31610,Falcão,0,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,1107.75,2,90,795.75,341.25,314.5,379,1,10,1,767,Aurora,0,Aurora,0,,1665.25,1/0/0,0/0/0,Aurora,100/0/0,3/0/0
-31647,Falcão,1,Fortaleza,4,sw+sp+ar,Areia,,vitória,Falcão,1682.25,1,45,1284,83.25,163.25,234,4,6,0,1475.75,Falcão,2,Aurora+Falcão,0,,1682.25,1/0/1,0/0/0,Falcão,0/0/100,0/0/7
-31684,Falcão,2,Fortaleza,4,lc+ha+hc,Aurora,,derrota,Aurora,683,1,45,589.75,175.25,174.75,,2,3,1,507.25,Areia,1,Aurora+Areia,0,,1035,1/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31721,Falcão,0,Fortaleza,4,sp+sw+ha,Areia,,derrota,Areia,870,1,45,720.5,254.25,316.75,721,3,0,2,701,Areia,1,Areia,0,,870,0/1/0,0/0/0,Areia,0/100/0,0/4/0
-31758,Falcão,1,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,729.25,1,45,651.5,141.25,143.75,,2,4,1,0,Aurora,0,Aurora,0,,729.25,1/0/0,0/0/0,Aurora,100/0/0,3/0/0
-31795,Falcão,2,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,245,0,0,183.25,84.25,91.5,,0,0,1,89.5,Areia,0,Areia,0,,466.25,0/1/0,0/0/0,Aurora,100/0/0,7/0/0
-31832,Falcão,0,Fortaleza,4,lc+ha+hc,Aurora,,derrota,Aurora,1336.75,1,45,1121,102.25,110.75,362.75,1,5,1,1247,Aurora,3,Aurora,0,,1336.75,1/0/0,0/0/0,Aurora,100/0/0,3/0/0
-31869,Falcão,1,Fortaleza,4,sp+sw+ha,Areia,,derrota,Aurora,1699,1,45,1437.75,430.25,429.5,777.75,4,6,1,1505.75,Aurora,0,Aurora+Areia,0,,1699,1/1/0,0/0/0,Aurora,100/0/0,4/0/0
-31005,Aurora,0,Defender e avançar,5,ar+ar+sp,Areia,,vitória,Aurora,681,3,135,298.75,218.25,221,416,1,3,0,381.25,Aurora,1,Falcão,0,,681,0/0/1,0/0/0,Aurora,100/0/0,2/0/0
-31042,Aurora,1,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,679.75,2,90,320,164.25,164.25,344.25,1,5,0,0,Areia,0,Areia,0,,679.75,0/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31079,Aurora,2,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,663.5,3,135,369,185.25,188.25,277.5,2,6,0,0,Areia,0,Areia,0,,663.5,0/1/0,0/0/0,Aurora,100/0/0,2/0/0
-31116,Aurora,0,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,616.75,3,135,277.75,212.25,211.75,398.25,0,2,0,0,Areia,0,Areia,0,,616.75,0/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31153,Aurora,1,Defender e avançar,5,ar+ar+sp,Areia,,derrota,Areia,677,5,215,332.75,334.25,366.25,616.75,1,6,1,420,Falcão,0,Areia+Falcão,0,,2201.75,0/1/1,0/0/0,Areia,0/100/0,0/2/0
-31190,Aurora,2,Defender e avançar,5,sw+sp+ar,Falcão,,derrota,Areia,326.25,0,0,236.75,216.25,215.5,,0,0,1,0,Areia,0,Areia,0,,326.25,0/1/0,0/0/0,Areia,0/100/0,0/7/0
-31227,Aurora,0,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,816.5,4,139.5,349.25,317.25,321.5,572.25,1,7,0,0,Aurora,1,Areia,0,,816.5,0/1/0,0/0/0,Aurora,100/0/0,5/0/0
-31264,Aurora,1,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,460.25,1,45,228.5,162.25,162,360,2,1,0,164.5,Areia,0,Falcão,0,,460.25,0/0/1,0/0/0,Aurora,100/0/0,2/0/0
-31301,Aurora,2,Defender e avançar,5,ar+ar+sp,Areia,,vitória,Aurora,787.25,3,135,354.75,146.25,145.25,442.5,0,4,0,0,Aurora,1,Aurora+Falcão,0,,787.25,1/0/1,0/0/0,Aurora,100/0/0,5/0/0
-31338,Aurora,0,Defender e avançar,5,sw+sp+ar,Falcão,,derrota,Areia,408.75,0,0,322.75,215.25,221.25,256,2,2,1,0,Areia,0,Areia,0,,408.75,0/1/0,0/0/0,Areia,0/100/0,0/14/0
-31375,Aurora,1,Defender e avançar,5,lc+ha+hc,Areia,,derrota,Falcão,772.75,5,225,328,162.25,162,493.75,1,6,1,0,Aurora,2,Areia+Falcão,0,,772.75,0/1/1,0/0/0,Falcão,0/0/100,0/0/4
-31412,Aurora,2,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,372.5,0,0,209.75,224.25,228.75,264.25,0,2,0,0,Falcão,0,Areia,0,,372.5,0/1/0,0/0/0,Aurora,100/0/0,8/0/0
-31449,Aurora,0,Defender e avançar,5,ar+ar+sp,Areia,,derrota,Falcão,588.5,2,90,328.5,314.25,313.75,489,1,1,1,328.75,Falcão,1,Falcão,0,,588.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/3
-31486,Aurora,1,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,680.25,2,90,330.5,216.25,217,331.25,0,1,0,0,Areia,0,Areia,0,,680.25,0/1/0,0/0/0,Aurora,100/0/0,6/0/0
-31523,Aurora,2,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,613.25,1,45,361.25,216.25,213,272.75,1,4,0,0,Areia,0,Falcão,0,,613.25,0/0/1,0/0/0,Aurora,100/0/0,5/0/0
-31560,Aurora,0,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,523,2,90,275.75,206.25,205.5,360.5,0,5,0,0,Areia,0,Areia,0,,523,0/1/0,0/0/0,Aurora,100/0/0,5/0/0
-31597,Aurora,1,Defender e avançar,5,ar+ar+sp,Areia,,derrota,Areia,312.75,1,45,250.75,,,,0,2,1,0,Falcão,0,Falcão,0,,392,0/0/1,0/0/0,Areia,0/100/0,0/9/0
-31634,Aurora,2,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,459,0,0,265,218.25,224.75,292.75,1,0,0,0,Falcão,1,Areia,0,,459,0/1/0,0/0/0,Aurora,100/0/0,5/0/0
-31671,Aurora,0,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,1064.5,1,45,846.25,175.25,175,562,1,7,0,0,Falcão,2,Aurora+Falcão,0,,1064.5,1/0/1,0/0/0,Aurora,100/0/0,2/0/0
-31708,Aurora,1,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,432.5,1,45,236.25,221.25,223.5,350.75,1,2,0,0,Areia,0,Areia,0,,432.5,0/1/0,0/0/0,Aurora,100/0/0,4/0/0
-31745,Aurora,2,Defender e avançar,5,ar+ar+sp,Areia,,vitória,Aurora,396.5,0,0,251.5,227.25,227,296,1,1,0,215.75,Areia,0,Aurora,0,,396.5,1/0/0,0/0/0,Aurora,100/0/0,8/0/0
-31782,Aurora,0,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,616.5,2,90,305,227.25,226.25,419.5,1,3,2,0,Areia,1,Areia,0,,616.5,0/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31819,Aurora,1,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,533,1,45,278,322.25,318.5,361.5,1,4,0,0,Falcão,0,Falcão,0,,533,0/0/1,0/0/0,Aurora,100/0/0,8/0/0
-31856,Aurora,2,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,366.25,0,0,207.5,220.25,235.75,283,0,2,0,0,Areia,0,Falcão,0,,366.25,0/0/1,0/0/0,Aurora,100/0/0,4/0/0
-31012,Areia,1,Defender e avançar,5,ar+ar+sp,Falcão,,vitória,Areia,779.5,3,135,416,309.25,308.25,510,1,3,0,0,Falcão,0,Falcão,0,,779.5,0/0/1,0/0/0,Areia,0/100/0,0/3/0
-31049,Areia,2,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,358.75,0,0,217.25,234.25,234,319.5,0,1,0,0,Aurora,0,Falcão,0,,358.75,0/0/1,0/0/0,Areia,0/100/0,0/6/0
-31086,Areia,0,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Aurora,435.5,0,0,364.25,217.25,216.75,360.5,1,3,1,0,Aurora,1,Aurora,0,,435.5,1/0/0,0/0/0,Aurora,100/0/0,14/0/0
-31123,Areia,1,Defender e avançar,5,sp+sw+ha,Aurora,,derrota,Falcão,834.75,4,180,495.75,364.25,366.25,660,1,4,2,0,Falcão,1,Falcão,0,,1039.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/6
-31160,Areia,2,Defender e avançar,5,ar+ar+sp,Falcão,,derrota,Aurora,531.25,0,0,451,235.25,234.25,,2,2,1,125.25,Aurora,0,Aurora,0,,531.25,1/0/0,0/0/0,Aurora,100/0/0,6/0/0
-31197,Areia,0,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,406.75,0,0,210.75,231.25,231,291,1,2,0,0,Areia,1,Areia,0,,406.75,0/1/0,0/0/0,Areia,0/100/0,0/5/0
-31234,Areia,1,Defender e avançar,5,lc+ha+hc,Falcão,,vitória,Areia,428.5,0,0,241.25,206.25,205.5,258,1,4,0,0,Aurora,0,Aurora,0,,428.5,1/0/0,0/0/0,Areia,0/100/0,0/8/0
-31271,Areia,2,Defender e avançar,5,sp+sw+ha,Aurora,,vitória,Areia,587.25,2,66.25,284.75,218.25,215.25,376.75,0,2,0,0,Aurora,0,Areia,0,,587.25,0/1/0,0/0/0,Areia,0/100/0,0/7/0
-31308,Areia,0,Defender e avançar,5,ar+ar+sp,Falcão,,vitória,Areia,660,3,135,304.5,373.25,372.25,432.5,1,3,0,0,Aurora,1,Aurora,0,,660,1/0/0,0/0/0,Areia,0/100/0,0/3/0
-31345,Areia,1,Defender e avançar,5,sw+sp+ar,Aurora,,derrota,Falcão,1000.25,4,180,712.75,533.25,533,,0,6,3,0,Aurora,0,Falcão,0,,1026.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/3
-31382,Areia,2,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Aurora,269.5,0,0,192.75,209.25,209,,0,1,1,0,Aurora,1,Aurora,0,,269.5,1/0/0,0/0/0,Aurora,100/0/0,4/0/0
-31419,Areia,0,Defender e avançar,5,sp+sw+ha,Aurora,,vitória,Areia,541.25,1,45,261,181.25,183.25,373,0,3,0,0,Aurora,1,Falcão,0,,541.25,0/0/1,0/0/0,Areia,0/100/0,0/5/0
-31456,Areia,1,Defender e avançar,5,ar+ar+sp,Falcão,,derrota,Aurora,369.25,1,45,253.75,288.25,226.75,,1,2,1,0,Aurora,0,Aurora,0,,490.75,1/0/0,0/0/0,Aurora,100/0/0,5/0/0
-31493,Areia,2,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,373.75,0,0,222.75,221.25,220.5,297.75,0,3,0,0,Falcão,0,Falcão,0,,373.75,0/0/1,0/0/0,Areia,0/100/0,0/8/0
-31530,Areia,0,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Aurora,498.75,2,90,283.75,219.25,218.75,491.25,0,5,1,0,Falcão,1,Aurora,0,,498.75,1/0/0,0/0/0,Aurora,100/0/0,6/0/0
-31567,Areia,1,Defender e avançar,5,sp+sw+ha,Aurora,,vitória,Areia,405.25,1,45,246.5,288.25,287.5,328.25,1,3,0,0,Areia,1,Areia,0,,405.25,0/1/0,0/0/0,Areia,0/100/0,0/4/0
-31604,Areia,2,Defender e avançar,5,ar+ar+sp,Falcão,,vitória,Areia,488.25,1,45,237.75,223.25,221.5,262,2,3,0,0,Falcão,0,Areia,0,,488.25,0/1/0,0/0/0,Areia,0/100/0,0/3/0
-31641,Areia,0,Defender e avançar,5,sw+sp+ar,Aurora,,derrota,Falcão,831.5,3,135,591.25,288.25,287.75,517,2,3,2,0,Falcão,0,Falcão,0,,831.5,0/0/1,0/0/0,Falcão,0/0/100,0/0/3
-31678,Areia,1,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Falcão,345.5,2,85,243.25,,,,0,2,1,96.5,Aurora,0,Aurora,0,,436.5,1/0/0,0/0/0,Falcão,0/0/100,0/0/6
-31715,Areia,2,Defender e avançar,5,sp+sw+ha,Aurora,,derrota,Falcão,363.25,0,0,242.75,203.25,206.25,275.25,0,0,2,0,Falcão,0,Falcão,0,,363.25,0/0/1,0/0/0,Falcão,0/0/100,0/0/4
-31752,Areia,0,Defender e avançar,5,ar+ar+sp,Falcão,,derrota,Aurora,531,1,45,344.5,223.25,223,467,0,2,1,0,Aurora,0,Aurora,0,,531,1/0/0,0/0/0,Aurora,100/0/0,2/0/0
-31789,Areia,1,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,328.5,0,0,217.5,220.25,237.25,328.5,0,1,1,0,Areia,1,Areia,0,,328.5,0/1/0,0/0/0,Areia,0/100/0,0/7/0
-31826,Areia,2,Defender e avançar,5,lc+ha+hc,Falcão,,vitória,Areia,393.5,1,5.5,229.5,238.25,238,273,0,3,0,0,Falcão,0,Aurora,0,,393.5,1/0/0,0/0/0,Areia,0/100/0,0/9/0
-31863,Areia,0,Defender e avançar,5,sp+sw+ha,Aurora,,derrota,Falcão,931.5,1,45,799.25,315.25,311.5,362.25,0,4,1,664,Falcão,1,Areia+Falcão,0,,931.5,0/1/1,0/0/0,Falcão,0/0/100,0/0/3
-31019,Falcão,2,Defender e avançar,5,ar+ar+sp,Aurora,,vitória,Falcão,907,2,90,244.75,141.25,140.5,251.25,0,1,1,0,Falcão,2,Areia,0,,907,0/1/0,0/0/0,Falcão,0/0/100,0/0/5
-31056,Falcão,0,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,867.25,3,135,364,309.25,312.25,472,1,3,0,602,Areia,1,Aurora,0,,867.25,1/0/0,0/0/0,Falcão,0/0/100,0/0/5
-31093,Falcão,1,Defender e avançar,5,lc+ha+hc,Aurora,,derrota,Aurora,754.75,4,180,372.5,194.25,196.5,633,1,3,1,0,Falcão,1,Areia,0,,1690.25,0/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31130,Falcão,2,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Aurora,471.25,1,45,198.75,203.25,238,417,1,4,1,0,Aurora,0,Areia,0,,535.25,0/1/0,0/0/0,Aurora,100/0/0,7/0/0
-31167,Falcão,0,Defender e avançar,5,ar+ar+sp,Aurora,,derrota,Areia,746.25,3,135,422,215.25,301.5,432.5,2,4,4,0,Areia,1,Areia,0,,746.25,0/1/0,0/0/0,Areia,0/100/0,0/5/0
-31204,Falcão,1,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,721,3,91,319.5,159.25,159,340,2,7,0,0,Aurora,0,Aurora,0,,721,1/0/0,0/0/0,Falcão,0/0/100,0/0/8
-31241,Falcão,2,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,1168,6,270,405.25,323.25,322.75,655.75,0,10,0,165.75,Falcão,2,Areia+Falcão,0,,1168,0/1/1,0/0/0,Falcão,0/0/100,0/0/4
-31278,Falcão,0,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Aurora,652.25,1,45,399,209.25,209,378.75,1,5,1,0,Aurora,0,Aurora,0,,652.25,1/0/0,0/0/0,Aurora,100/0/0,4/0/0
-31315,Falcão,1,Defender e avançar,5,ar+ar+sp,Aurora,,derrota,Areia,749.75,4,174.75,361,227.25,226.75,326,1,2,2,0,Areia,0,Areia,0,,1889.5,0/1/0,0/0/0,Areia,0/100/0,0/4/0
-31352,Falcão,2,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,590,1,45,255,246.25,246,316.25,0,5,0,0,Aurora,0,Aurora,0,,590,1/0/0,0/0/0,Falcão,0/0/100,0/0/4
-31389,Falcão,0,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,800.5,3,135,335.75,306.25,310,423,2,5,0,0,Falcão,1,Areia,0,,800.5,0/1/0,0/0/0,Falcão,0/0/100,0/0/2
-31426,Falcão,1,Defender e avançar,5,sp+sw+ha,Areia,,vitória,Falcão,540.75,1,45,291.75,314.25,330.5,443.75,1,3,0,0,Falcão,1,Falcão,0,,540.75,0/0/1,0/0/0,Falcão,0/0/100,0/0/6
-31463,Falcão,2,Defender e avançar,5,ar+ar+sp,Aurora,,vitória,Falcão,596,0,0,307.5,230.25,232.5,403.25,1,2,0,414.5,Areia,0,Areia,0,,596,0/1/0,0/0/0,Falcão,0/0/100,0/0/6
-31500,Falcão,0,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,840.5,3,135,380.75,294.25,293.75,400,0,5,0,0,Falcão,1,Aurora,0,,840.5,1/0/0,0/0/0,Falcão,0/0/100,0/0/3
-31537,Falcão,1,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,882.75,3,135,299.5,228.25,226,396,0,6,0,0,Areia,0,Areia,0,,882.75,0/1/0,0/0/0,Falcão,0/0/100,0/0/4
-31574,Falcão,2,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Aurora,708.25,0,0,636.75,226.25,225.25,,3,3,1,0,Aurora,1,Aurora+Falcão,0,,708.25,1/0/1,0/0/0,Aurora,100/0/0,3/0/0
-31611,Falcão,0,Defender e avançar,5,ar+ar+sp,Aurora,,derrota,Aurora,455,2,90,284.5,329.25,329,453.75,0,4,1,0,Areia,0,Areia,0,,1032.5,0/1/0,0/0/0,Aurora,100/0/0,3/0/0
-31648,Falcão,1,Defender e avançar,5,sw+sp+ar,Areia,,derrota,Aurora,428,1,45,243,223.25,225,344.75,1,1,1,0,Falcão,1,Falcão,0,,428,0/0/1,0/0/0,Aurora,100/0/0,5/0/0
-31685,Falcão,2,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,743.75,1,45,207.75,145.25,144.25,234.75,0,3,0,0,Areia,1,Areia,0,,743.75,0/1/0,0/0/0,Falcão,0/0/100,0/0/3
-31722,Falcão,0,Defender e avançar,5,sp+sw+ha,Areia,,vitória,Falcão,817.75,3,135,329.5,183.25,218.75,477.75,1,5,0,0,Falcão,1,Falcão,0,,817.75,0/0/1,0/0/0,Falcão,0/0/100,0/0/3
-31759,Falcão,1,Defender e avançar,5,ar+ar+sp,Aurora,,vitória,Falcão,1057.5,6,226.5,427.75,332.25,412,693.5,1,3,0,0,Aurora,0,Aurora+Falcão,0,,1057.5,1/0/1,0/0/0,Falcão,0/0/100,0/0/6
-31796,Falcão,2,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,518.75,1,45,239.25,192.25,191.75,271.75,0,3,0,0,Areia,0,Falcão,0,,518.75,0/0/1,0/0/0,Falcão,0/0/100,0/0/6
-31833,Falcão,0,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,689.25,2,90,287,191.25,199.75,337,1,4,0,0,Falcão,1,Falcão,0,,689.25,0/0/1,0/0/0,Falcão,0/0/100,0/0/4
-31870,Falcão,1,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Areia,337,0,0,249.5,168.25,168,,1,1,1,0,Aurora,0,Aurora+Areia,0,,1733.75,1/1/0,0/0/0,Areia,0/100/0,0/3/0
+seed,reino,dificuldade,estrategia,plano,escolta,primeiroRival,especializacao,resultado,vencedor,duracao,mortes,tempoMorto,foraDeCombate,primeiraCompra,nivel5,nivel10,marchas,reforcos,perdasEconomicas,fortaleza,varkorGolpeFinal,varkorParticipou,coracao,recompensas,erro,fim,capturasCoracao,quedasVarkor,reinosVivos,exercitos
+31003,Aurora,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,1114,1,45,951.75,213.25,212.25,412.75,1,1,2,0,Aurora,1,Aurora+Falcão,0,,1114,1/0/1,0/0/0,Falcão,0/0/3
+31040,Aurora,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,derrota,Areia,616.75,1,45,469.75,192.25,192.5,321.25,0,2,1,0,Areia,0,Areia,0,,616.75,0/1/0,0/0/0,Areia,0/5/0
+31077,Aurora,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,derrota,Falcão,271.75,0,0,198.75,231.25,230.25,,0,0,1,0,Falcão,0,Falcão,0,,380.5,0/0/1,0/0/0,Falcão,0/0/7
+31114,Aurora,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,derrota,Areia,375.5,0,0,285.5,194.25,194,257,0,2,1,0,Areia,0,Areia,0,,375.5,0/1/0,0/0/0,Areia,0/14/0
+31151,Aurora,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,341.25,0,0,284,208.25,202.75,,0,1,1,0,Falcão,1,Falcão,0,,434.5,0/0/1,0/0/0,Falcão,0/0/10
+31188,Aurora,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,vitória,Aurora,768.25,2,90,533.25,226.25,215.25,537.25,1,5,0,0,Aurora,1,Aurora+Falcão,0,,768.25,1/0/1,0/0/0,Aurora,3/0/0
+31225,Aurora,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,vitória,Aurora,570,2,90,293.5,212.25,211.75,468.25,0,3,0,0,Falcão,0,Falcão,0,,570,0/0/1,0/0/0,Aurora,6/0/0
+31262,Aurora,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,derrota,Areia,336.5,0,0,213.5,212.25,198.5,271,0,1,1,0,Areia,0,Areia,0,,336.5,0/1/0,0/0/0,Areia,0/8/0
+31299,Aurora,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,vitória,Aurora,517.5,1,45,285,221.25,212,366.75,0,2,0,0,Falcão,0,Areia,0,,517.5,0/1/0,0/0/0,Aurora,8/0/0
+31336,Aurora,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,vitória,Aurora,927.5,2,90,630.25,224.25,223.25,336,0,8,0,0,Aurora,2,Aurora,0,,927.5,1/0/0,0/0/0,Aurora,3/0/0
+31373,Aurora,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,derrota,Areia,381.5,2,64,258.75,212.25,210,358.75,0,2,5,0,Falcão,0,Areia+Falcão,0,,1851.25,0/1/1,0/0/0,Areia,0/2/0
+31410,Aurora,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,vitória,Aurora,454,1,45,249.75,221.25,222,304.25,0,3,0,0,Areia,0,Areia,0,,454,0/1/0,0/0/0,Aurora,2/0/0
+31447,Aurora,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,528.25,2,90,293.25,303.25,301.25,457.5,0,2,1,0,Falcão,0,Falcão,0,,528.25,0/0/1,0/0/0,Falcão,0/0/9
+31484,Aurora,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,derrota,Areia,330.75,0,0,227,207.25,206.5,246,0,1,1,0,Areia,0,Areia,0,,330.75,0/1/0,0/0/0,Areia,0/9/0
+31521,Aurora,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,vitória,Aurora,320.5,1,4.5,207.75,219.25,218.25,249.25,0,1,0,0,Areia,0,Falcão,0,,320.5,0/0/1,0/0/0,Aurora,11/0/0
+31558,Aurora,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,vitória,Aurora,417.5,1,45,250.25,237.25,236.25,402.25,0,3,0,0,Areia,0,Areia,0,,417.5,0/1/0,0/0/0,Aurora,7/0/0
+31595,Aurora,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,924.25,6,270,369,215.25,214.5,573.5,0,3,2,47.25,Aurora,1,Falcão,0,,924.25,0/0/1,0/0/0,Falcão,0/0/2
+31632,Aurora,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,derrota,Areia,725.25,1,45,497.5,193.25,192.5,354.25,0,4,1,0,Areia,0,Areia,0,,725.25,0/1/0,0/0/0,Areia,0/5/0
+31669,Aurora,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,vitória,Aurora,569,1,45,299.5,224.25,197.75,351.5,0,3,0,0,Aurora,1,Falcão,0,,569,0/0/1,0/0/0,Aurora,3/0/0
+31706,Aurora,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,derrota,Areia,323,0,0,271.5,192.25,192,,0,1,1,0,Falcão,0,Areia,0,,429.25,0/1/0,0/0/0,Areia,0/11/0
+31743,Aurora,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Areia,,derrota,Falcão,395.25,0,0,247.5,187.25,186.25,213.75,1,0,1,0,Aurora,1,Falcão,0,,395.25,0/0/1,0/0/0,Falcão,0/0/5
+31780,Aurora,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Falcão,,vitória,Aurora,316.5,0,0,202.5,224.25,223.25,311.75,1,2,0,0,,0,,0,,316.5,0/0/0,0/0/0,Aurora,11/0/0
+31817,Aurora,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Areia,,derrota,Falcão,321.75,0,0,233.25,214.25,213.25,256.5,0,1,1,0,Falcão,0,Falcão,0,,321.75,0/0/1,0/0/0,Falcão,0/0/4
+31854,Aurora,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Falcão,,vitória,Aurora,470.5,1,45,255,140.25,139.5,360.5,0,2,0,0,Falcão,0,Falcão,0,,470.5,0/0/1,0/0/0,Aurora,8/0/0
+31010,Areia,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,317.75,0,0,215.75,226.25,222,276,0,1,1,0,Aurora,0,Aurora,0,,317.75,1/0/0,0/0/0,Aurora,4/0/0
+31047,Areia,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,derrota,Falcão,243.5,0,0,201.75,238.25,216,,0,0,1,0,Falcão,0,Falcão,0,,336.75,0/0/1,0/0/0,Falcão,0/0/10
+31084,Areia,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,derrota,Aurora,407.75,1,45,258,176.25,175.25,395,0,0,2,0,Aurora,0,Aurora,0,,508.75,1/0/0,0/0/0,Aurora,8/0/0
+31121,Areia,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Aurora,608.75,1,16.75,500.5,183.25,182.5,507,0,3,1,0,Aurora,0,Falcão,0,,974.25,0/0/1,0/0/0,Aurora,2/0/0
+31158,Areia,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,vitória,Areia,463.75,1,45,272.5,205.25,201.75,259.5,1,5,0,0,Aurora,0,Falcão,0,,463.75,0/0/1,0/0/0,Areia,0/3/0
+31195,Areia,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,derrota,Falcão,415,1,45,257,232.25,227.25,356.75,0,2,1,0,Falcão,1,Falcão,0,,415,0/0/1,0/0/0,Falcão,0/0/13
+31232,Areia,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,322.75,1,8.75,225.25,233.25,242.5,,0,1,0,0,Aurora,0,Aurora,0,,322.75,1/0/0,0/0/0,Areia,0/5/0
+31269,Areia,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Falcão,244,0,0,183,208.25,206.25,,0,1,1,0,Falcão,0,Falcão,0,,244,0/0/1,0/0/0,Falcão,0/0/8
+31306,Areia,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,488.75,2,90,270.75,323.25,322.5,,0,1,1,0,Aurora,0,Aurora,0,,563.75,1/0/0,0/0/0,Aurora,12/0/0
+31343,Areia,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,vitória,Areia,503.5,1,45,296.75,232.25,232,358.25,0,2,0,0,Falcão,0,Falcão,0,,503.5,0/0/1,0/0/0,Areia,0/6/0
+31380,Areia,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,derrota,Aurora,271.5,0,0,199.25,237.25,236.25,,0,1,1,0,Aurora,0,Aurora,0,,271.5,1/0/0,0/0/0,Aurora,10/0/0
+31417,Areia,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Aurora,439.5,2,90,284.25,309.25,308.5,,0,3,1,0,Falcão,0,Areia,0,,690.25,0/1/0,0/0/0,Aurora,5/0/0
+31454,Areia,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,vitória,Areia,526,2,90,268.75,163.25,162.5,367.5,0,2,0,0,Aurora,0,Aurora,0,,526,1/0/0,0/0/0,Areia,0/3/0
+31491,Areia,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,vitória,Areia,394.75,0,0,227.75,193.25,192.25,259.25,0,1,0,0,Aurora,0,Falcão,0,,394.75,0/0/1,0/0/0,Areia,0/8/0
+31528,Areia,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,394.5,0,0,212.75,208.25,213.25,268.75,0,2,0,0,Areia,1,,0,,394.5,0/0/0,0/0/0,Areia,0/8/0
+31565,Areia,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,derrota,Falcão,421,1,45,281.5,303.25,219,346.25,0,3,1,0,Areia,1,Areia,0,,421,0/1/0,0/0/0,Falcão,0/0/5
+31602,Areia,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,718.25,3,135,335.75,248.25,248,334.75,0,1,1,0,Aurora,0,Aurora,0,,718.25,1/0/0,0/0/0,Aurora,5/0/0
+31639,Areia,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,derrota,Falcão,439.5,1,45,215.75,182.25,182,340.75,0,0,1,0,Falcão,0,Falcão,0,,439.5,0/0/1,0/0/0,Falcão,0/0/5
+31676,Areia,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,306.5,0,0,218.5,208.25,210.25,296.75,0,1,0,0,Areia,1,Areia,0,,306.5,0/1/0,0/0/0,Areia,0/12/0
+31713,Areia,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,vitória,Areia,439.5,0,0,262.5,196.25,194.25,261.75,0,2,0,0,Falcão,0,Falcão,0,,439.5,0/0/1,0/0/0,Areia,0/9/0
+31750,Areia,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Falcão,,derrota,Aurora,424.75,1,45,260,213.25,215.5,342.25,0,0,1,0,Aurora,0,Aurora,0,,424.75,1/0/0,0/0/0,Aurora,7/0/0
+31787,Areia,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Aurora,,vitória,Areia,533.5,1,45,297.75,183.25,182.75,355.5,0,3,0,0,Falcão,0,Falcão,0,,533.5,0/0/1,0/0/0,Areia,0/7/0
+31824,Areia,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Falcão,,vitória,Areia,632.75,3,135,365.75,288.25,287.75,497,0,3,1,0,Falcão,0,Aurora,0,,632.75,1/0/0,0/0/0,Areia,0/2/0
+31861,Areia,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Aurora,,vitória,Areia,842,1,45,599.75,176.25,175.75,608,4,3,0,441.5,Falcão,0,Falcão,0,,842,0/0/1,0/0/0,Areia,0/6/0
+31017,Falcão,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,vitória,Falcão,521.75,0,0,233,213.25,213,319,0,3,0,0,Aurora,0,Aurora,0,,521.75,1/0/0,0/0/0,Falcão,0/0/8
+31054,Falcão,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,592.25,2,90,281.25,222.25,226,341.75,0,3,0,0,Aurora,0,Falcão,0,,592.25,0/0/1,0/0/0,Falcão,0/0/3
+31091,Falcão,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,derrota,Areia,443.25,1,45,247.75,263.25,217.75,371.5,0,3,1,0,Areia,0,Areia,0,,443.25,0/1/0,0/0/0,Areia,0/6/0
+31128,Falcão,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,516.75,1,45,226.5,221.25,223.75,277.75,0,3,0,0,Areia,0,Aurora,0,,516.75,1/0/0,0/0/0,Falcão,0/0/3
+31165,Falcão,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,vitória,Falcão,642.75,3,135,289.25,217.25,300.5,477.75,0,0,0,0,Areia,0,Areia,0,,642.75,0/1/0,0/0/0,Falcão,0/0/1
+31202,Falcão,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,derrota,Aurora,333.75,0,0,215.75,211.25,222,260.5,0,1,1,0,Aurora,1,Aurora,0,,333.75,1/0/0,0/0/0,Aurora,9/0/0
+31239,Falcão,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,661,2,90,293.75,318.25,317.75,380.25,1,4,0,381.25,Aurora,0,Areia,0,,661,0/1/0,0/0/0,Falcão,0/0/3
+31276,Falcão,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,1471,2,90,1109.75,216.25,215.5,942.5,0,1,0,0,Falcão,2,Areia,0,,1471,0/1/0,0/0/0,Falcão,0/0/2
+31313,Falcão,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,derrota,Areia,403.5,1,45,225.25,214.25,213.25,,0,3,2,0,Areia,0,Areia,0,,454.25,0/1/0,0/0/0,Areia,0/8/0
+31350,Falcão,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,667.25,2,90,236,141.25,141.5,208,0,4,0,0,Aurora,0,Aurora,0,,667.25,1/0/0,0/0/0,Falcão,0/0/3
+31387,Falcão,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,550.5,1,45,230,218.25,221,282,0,2,0,0,Areia,1,Falcão,0,,550.5,0/0/1,0/0/0,Falcão,0/0/4
+31424,Falcão,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,derrota,Aurora,412.25,1,45,251,302.25,301.25,310,0,1,1,0,Aurora,1,Falcão,0,,412.25,0/0/1,0/0/0,Aurora,4/0/0
+31461,Falcão,2,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,vitória,Falcão,360.75,1,45,228.25,188.25,187.5,360.75,0,0,0,0,Aurora,1,Areia,0,,360.75,0/1/0,0/0/0,Falcão,0/0/5
+31498,Falcão,0,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,526.25,2,90,243.25,159.25,199,486.5,0,4,0,0,Areia,0,Aurora,0,,526.25,1/0/0,0/0/0,Falcão,0/0/5
+31535,Falcão,1,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,723,3,135,285.75,335.25,335,408,0,3,0,0,Aurora,0,Aurora,0,,723,1/0/0,0/0/0,Falcão,0/0/5
+31572,Falcão,2,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,757.25,2,90,251.5,286.25,302.75,390.25,0,3,0,0,Areia,0,Areia,0,,757.25,0/1/0,0/0/0,Falcão,0/0/5
+31609,Falcão,0,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,derrota,Areia,501.5,2,90,276.75,410.25,419,494.5,0,0,1,0,Areia,0,Falcão,0,,501.5,0/0/1,0/0/0,Areia,0/9/0
+31646,Falcão,1,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,derrota,Aurora,335.5,1,44,197.25,239.25,238.5,,0,0,1,0,Areia,0,Aurora+Areia,0,,1047.75,1/1/0,0/0/0,Aurora,3/0/0
+31683,Falcão,2,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,vitória,Falcão,1030.25,4,180,314.5,186.25,188.75,262,0,4,0,0,Areia,0,Aurora+Falcão,0,,1030.25,1/0/1,0/0/0,Falcão,0/0/8
+31720,Falcão,0,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,derrota,Aurora,454.5,2,83.25,210.75,303.25,302.25,,0,3,3,0,Aurora,0,Aurora,0,,730.25,1/0/0,0/0/0,Aurora,4/0/0
+31757,Falcão,1,Escolta de seis,3,ar+ar+sp+sw+sp+ar,Aurora,,derrota,Areia,314.75,0,0,193.5,213.25,212.75,293.25,0,1,1,0,Areia,0,Areia,0,,314.75,0/1/0,0/0/0,Areia,0/4/0
+31794,Falcão,2,Escolta de seis,3,sw+sp+ar+lc+ha+hc,Areia,,vitória,Falcão,398.75,0,0,226,215.25,214.5,323,0,0,0,0,Areia,0,Aurora,0,,398.75,1/0/0,0/0/0,Falcão,0/0/9
+31831,Falcão,0,Escolta de seis,3,lc+ha+hc+sp+sw+ha,Aurora,,derrota,Areia,406.25,0,0,218.5,224.25,221.75,315.75,0,2,1,0,Areia,0,Areia,0,,406.25,0/1/0,0/0/0,Areia,0/12/0
+31868,Falcão,1,Escolta de seis,3,sp+sw+ha+ar+ar+sp,Areia,,vitória,Falcão,374.5,1,45,237.25,336.25,326,,0,0,0,0,Aurora,0,Aurora,0,,374.5,1/0/0,0/0/0,Falcão,0/0/4
+31004,Aurora,0,Fortaleza,4,ar+ar+sp,Areia,,vitória,Aurora,1605,3,107,1324.25,197.25,197,342.75,2,6,0,1395,Aurora,3,Aurora+Falcão,0,,1605,1/0/1,0/0/0,Aurora,4/0/0
+31041,Aurora,1,Fortaleza,4,sw+sp+ar,Falcão,,vitória,Aurora,1631.25,2,90,1244.75,190.25,163.25,217.5,0,8,0,1441.75,Aurora,1,Areia,0,,1631.25,0/1/0,0/0/0,Aurora,5/0/0
+31078,Aurora,2,Fortaleza,4,lc+ha+hc,Areia,,derrota,Areia,1755.25,0,0,1598.25,87.25,86.5,389.25,4,5,2,1366,Areia,0,Areia,0,,1755.25,0/1/0,0/0/0,Areia,0/5/0
+31115,Aurora,0,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,448.75,0,0,368.25,116.25,115.25,276.75,0,4,1,316,Areia,0,Areia,0,,520.5,0/1/0,0/0/0,Areia,0/11/0
+31152,Aurora,1,Fortaleza,4,ar+ar+sp,Areia,,derrota,Areia,751.5,4,180,431,205.25,204.75,412.25,0,3,1,125.25,Falcão,1,Areia+Falcão,0,,1746.75,0/1/1,0/0/0,Areia,0/3/0
+31189,Aurora,2,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Areia,1420.5,1,45,1204.75,89.25,88.25,275.25,2,10,1,1276.5,Areia,1,Aurora+Areia,0,,1420.5,1/1/0,0/0/0,Areia,0/3/0
+31226,Aurora,0,Fortaleza,4,lc+ha+hc,Areia,,vitória,Aurora,1802.5,4,180,1232,171.25,167.75,336,1,9,0,1448.75,Aurora,2,Falcão,0,,1802.5,0/0/1,0/0/0,Aurora,2/0/0
+31263,Aurora,1,Fortaleza,4,sp+sw+ha,Falcão,,vitória,Aurora,853.75,2,90,629.25,178.25,177.25,470,4,4,0,507,Aurora,1,Aurora+Areia,0,,853.75,1/1/0,0/0/0,Aurora,8/0/0
+31300,Aurora,2,Fortaleza,4,ar+ar+sp,Areia,,vitória,Aurora,1594.25,2,90,1353,277.25,276.25,1045.5,3,9,0,1318.25,Aurora,2,Aurora+Areia,0,,1594.25,1/1/0,0/0/0,Aurora,6/0/0
+31337,Aurora,0,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Falcão,862.75,0,0,812.75,343.25,343,,2,3,1,783,Falcão,1,Areia+Falcão,0,,862.75,0/1/1,0/0/0,Falcão,0/0/6
+31374,Aurora,1,Fortaleza,4,lc+ha+hc,Areia,,derrota,Areia,368,1,45,232,172.25,170.5,320,0,3,1,148.5,Falcão,1,Falcão,0,,455.25,0/0/1,0/0/0,Areia,0/5/0
+31411,Aurora,2,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,1274,2,90,1013,190.25,189.75,354.75,1,8,2,885.75,Areia,1,Areia,0,,1274,0/1/0,0/0/0,Areia,0/2/0
+31448,Aurora,0,Fortaleza,4,ar+ar+sp,Areia,,derrota,Areia,1584.75,3,135,1268.25,215.25,214.25,373.25,3,8,2,1091,Falcão,2,Areia+Falcão,0,,3152.75,0/1/1,0/0/0,Areia,0/2/0
+31485,Aurora,1,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Areia,1390,1,45,1243,245.25,245.5,451.75,1,5,1,1244.5,Areia,1,Aurora+Areia,0,,1390,1/1/0,0/0/0,Areia,0/5/0
+31522,Aurora,2,Fortaleza,4,lc+ha+hc,Areia,,vitória,Aurora,1674,3,135,1320,212.25,211.75,665.25,3,8,0,1584.5,Falcão,2,Aurora+Areia,0,,1674,1/1/0,0/0/0,Aurora,3/0/0
+31559,Aurora,0,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,1013.5,1,45,788,98.25,97.75,301.75,2,9,1,748.75,Areia,0,Areia,0,,1013.5,0/1/0,0/0/0,Areia,0/4/0
+31596,Aurora,1,Fortaleza,4,ar+ar+sp,Areia,,vitória,Aurora,1621.75,4,150.75,1263.25,213.25,213,686.25,2,9,0,1451,Falcão,2,Aurora+Falcão,0,,1621.75,1/0/1,0/0/0,Aurora,9/0/0
+31633,Aurora,2,Fortaleza,4,sw+sp+ar,Falcão,,derrota,Areia,1799,1,45,1602.75,81.25,88.5,277.75,3,8,1,434.75,Areia,0,Areia+Falcão,0,,1837.5,0/1/1,0/0/0,Areia,0/4/0
+31670,Aurora,0,Fortaleza,4,lc+ha+hc,Areia,,derrota,Falcão,1667.5,2,90,1355,396.25,398.5,762,2,11,1,1577.75,Areia,1,Areia+Falcão,0,,1667.5,0/1/1,0/0/0,Falcão,0/0/2
+31707,Aurora,1,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Areia,1656.75,0,0,1555.25,84.25,92.75,238.5,3,11,2,1577,Areia,2,Aurora+Areia,0,,1656.75,1/1/0,0/0/0,Areia,0/3/0
+31744,Aurora,2,Fortaleza,4,ar+ar+sp,Areia,,derrota,Areia,399.75,2,90,255.25,237.25,236.5,,0,3,1,163.25,Areia,0,Areia,0,,399.75,0/1/0,0/0/0,Areia,0/5/0
+31781,Aurora,0,Fortaleza,4,sw+sp+ar,Falcão,,vitória,Aurora,1620.75,2,90,1238.25,91.25,90.75,209.5,2,12,0,1411.5,Areia,2,Aurora+Areia+Falcão,0,,1620.75,1/1/1,0/0/0,Aurora,5/0/0
+31818,Aurora,1,Fortaleza,4,lc+ha+hc,Areia,,derrota,Areia,1619,3,135,1324,327.25,326.25,945,2,8,1,1529.25,Areia,2,Aurora+Areia+Falcão,0,,1619,1/1/1,0/0/0,Areia,0/3/0
+31855,Aurora,2,Fortaleza,4,sp+sw+ha,Falcão,,derrota,Falcão,1767,2,90,1535.75,172.25,194.5,632.5,3,6,1,1687.25,Falcão,1,Aurora+Falcão,0,,1804.75,1/0/1,0/0/0,Falcão,0/0/4
+31011,Areia,1,Fortaleza,4,ar+ar+sp,Falcão,,vitória,Areia,1727.75,2,90,1386,249.25,248.25,552,1,8,1,1653.25,Areia,3,Aurora+Areia+Falcão,0,,1727.75,1/1/1,0/0/0,Areia,0/3/0
+31048,Areia,2,Fortaleza,4,sw+sp+ar,Aurora,,vitória,Areia,1652,2,90,1363.75,518.25,518.5,697.5,3,10,0,1577.5,Aurora,2,Aurora+Areia+Falcão,0,,1652,1/1/1,0/0/0,Areia,0/3/0
+31085,Areia,0,Fortaleza,4,lc+ha+hc,Falcão,,vitória,Areia,1618.25,0,0,1372.5,96.25,99.5,354,2,2,0,1474.5,Aurora,3,Aurora+Falcão,0,,1618.25,1/0/1,0/0/0,Areia,0/4/0
+31122,Areia,1,Fortaleza,4,sp+sw+ha,Aurora,,vitória,Areia,699.5,0,0,584.25,91.25,90.5,243.75,2,7,0,620,Aurora,0,Aurora,0,,699.5,1/0/0,0/0/0,Areia,0/7/0
+31159,Areia,2,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Falcão,1728.25,1,45,1510.5,187.25,186.25,556,2,7,2,1653.5,Falcão,0,Aurora+Areia,0,,1752.75,1/1/0,0/0/0,Falcão,0/0/4
+31196,Areia,0,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Falcão,1466,2,78.5,1179.25,112.25,111.75,272.5,0,5,1,1391.25,Falcão,1,Falcão,0,,1795.25,0/0/1,0/0/0,Falcão,0/0/4
+31233,Areia,1,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Falcão,1541,0,0,1451,92.25,96,233.5,3,5,4,1364.75,Aurora,1,Aurora+Falcão,0,,1541,1/0/1,0/0/0,Falcão,0/0/2
+31270,Areia,2,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,1195.75,1,45,1021.75,175.25,174.5,614,1,6,2,1121,Aurora,2,Aurora+Falcão,0,,1195.75,1/0/1,0/0/0,Aurora,3/0/0
+31307,Areia,0,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Falcão,1099,1,45,973.5,114.25,117.5,336,2,2,1,999.25,Areia,1,Areia+Falcão,0,,1099,0/1/1,0/0/0,Falcão,0/0/2
+31344,Areia,1,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Aurora,861.25,0,0,721.5,86.25,94.25,304,2,5,1,781.5,Falcão,1,Falcão,0,,1675.25,0/0/1,0/0/0,Aurora,7/0/0
+31381,Areia,2,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Falcão,2085.75,1,18,1880.5,83.25,89.25,382.75,2,2,1,1939.25,Falcão,0,Falcão,0,,2085.75,0/0/1,0/0/0,Falcão,0/0/2
+31418,Areia,0,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,406,0,0,370.25,320.25,319.5,,3,1,1,331.25,Falcão,1,Falcão,0,,761.5,0/0/1,0/0/0,Aurora,2/0/0
+31455,Areia,1,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Aurora,896.5,2,90,731.75,109.25,114,264,2,3,1,206,Aurora,0,Aurora,0,,1523.5,1/0/0,0/0/0,Aurora,5/0/0
+31492,Areia,2,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Falcão,1431,0,0,1311.75,191.25,190.75,677,3,6,5,1059,Aurora,3,Aurora+Areia,0,,1643.25,1/1/0,0/0/0,Falcão,0/0/3
+31529,Areia,0,Fortaleza,4,lc+ha+hc,Falcão,,vitória,Areia,589,1,45,430.25,194.25,194,458.75,2,3,0,395.25,Aurora,0,Aurora,0,,589,1/0/0,0/0/0,Areia,0/11/0
+31566,Areia,1,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,1591.25,0,0,1398.25,113.25,112.75,245,1,5,2,1516.5,Aurora,2,Aurora+Falcão,0,,1591.25,1/0/1,0/0/0,Aurora,3/0/0
+31603,Areia,2,Fortaleza,4,ar+ar+sp,Falcão,,vitória,Areia,1590.75,2,55.75,1362.5,201.25,200.75,367.5,1,7,0,1409.75,Aurora,0,Aurora,0,,1590.75,1/0/0,0/0/0,Areia,0/3/0
+31640,Areia,0,Fortaleza,4,sw+sp+ar,Aurora,,derrota,Falcão,525.25,0,0,462.25,344.25,345.25,432,0,1,1,450.5,Aurora,1,Aurora,0,,525.25,1/0/0,0/0/0,Falcão,0/0/7
+31677,Areia,1,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Aurora,1383.75,1,45,1167,91.25,93.75,264.25,4,9,2,1251,Aurora,0,Aurora+Falcão,0,,1420,1/0/1,0/0/0,Aurora,2/0/0
+31714,Areia,2,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,248.5,1,45,176.5,189.25,188.5,,0,1,1,173.75,Aurora,0,Aurora,0,,353.5,1/0/0,0/0/0,Aurora,6/0/0
+31751,Areia,0,Fortaleza,4,ar+ar+sp,Falcão,,derrota,Falcão,1383.75,0,0,1252.5,322.25,323.75,399.25,2,2,3,1309,Falcão,2,Falcão,0,,1383.75,0/0/1,0/0/0,Falcão,0/0/3
+31788,Areia,1,Fortaleza,4,sw+sp+ar,Aurora,,vitória,Areia,1708.25,2,90,1342.75,87.25,86.75,195,6,10,0,1552.75,Aurora,2,Aurora+Areia,0,,1708.25,1/1/0,0/0/0,Areia,0/4/0
+31825,Areia,2,Fortaleza,4,lc+ha+hc,Falcão,,derrota,Falcão,1859.75,2,90,1547.25,175.25,174.5,611,0,7,12,1770,Falcão,2,Areia+Falcão,0,,1859.75,0/1/1,0/0/0,Falcão,0/0/3
+31862,Areia,0,Fortaleza,4,sp+sw+ha,Aurora,,derrota,Aurora,1229.75,1,45,1004,109.25,120.75,288,0,3,3,1150,Areia,2,Aurora,0,,1229.75,1/0/0,0/0/0,Aurora,3/0/0
+31018,Falcão,2,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Areia,250,1,45,151,201.25,201,,0,1,1,71.25,Areia,0,Areia,0,,702.5,0/1/0,0/0/0,Areia,0/5/0
+31055,Falcão,0,Fortaleza,4,sw+sp+ar,Areia,,derrota,Areia,641.25,0,0,536.5,342.25,344.75,455.5,2,0,1,561.5,Aurora,1,Aurora,0,,1069.75,1/0/0,0/0/0,Areia,0/3/0
+31092,Falcão,1,Fortaleza,4,lc+ha+hc,Aurora,,derrota,Areia,748.5,1,45,601.75,238.25,237.5,441,2,1,1,581.5,Areia,0,Areia,0,,748.5,0/1/0,0/0/0,Areia,0/3/0
+31129,Falcão,2,Fortaleza,4,sp+sw+ha,Areia,,vitória,Falcão,1650.25,2,90,1315.5,166.25,178.75,899,4,4,0,1570.75,Falcão,3,Aurora+Areia+Falcão,0,,1650.25,1/1/1,0/0/0,Falcão,0/0/5
+31166,Falcão,0,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,639.75,1,45,464.75,219.25,219,360.5,0,4,3,447.5,Falcão,1,Aurora+Falcão,0,,876.5,1/0/1,0/0/0,Aurora,6/0/0
+31203,Falcão,1,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,1638.75,1,45,1335.5,86.25,91.75,224.75,1,3,1,1461.75,Falcão,2,Aurora+Areia+Falcão,0,,1692.25,1/1/1,0/0/0,Aurora,2/0/0
+31240,Falcão,2,Fortaleza,4,lc+ha+hc,Aurora,,vitória,Falcão,1709.25,2,90,1409.25,503.25,510.25,739.75,2,9,0,1619.75,Falcão,1,Aurora,0,,1709.25,1/0/0,0/0/0,Falcão,0/0/6
+31277,Falcão,0,Fortaleza,4,sp+sw+ha,Areia,,derrota,Areia,779.5,0,0,663,335.25,335,419,3,3,1,699.75,Falcão,1,Falcão,0,,779.5,0/0/1,0/0/0,Areia,0/1/0
+31314,Falcão,1,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,1307,0,0,1195.5,269.25,268.5,359.5,3,5,1,1202.25,Falcão,1,Areia,0,,1307,0/1/0,0/0/0,Aurora,5/0/0
+31351,Falcão,2,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,235.5,1,45,128,83.25,156.5,,0,2,1,19.75,Aurora,0,Aurora,0,,323.25,1/0/0,0/0/0,Aurora,10/0/0
+31388,Falcão,0,Fortaleza,4,lc+ha+hc,Aurora,,vitória,Falcão,1558,1,45,1305.5,371.25,370.75,600.75,4,8,1,1468.5,Aurora,1,Aurora+Areia,0,,1558,1/1/0,0/0/0,Falcão,0/0/5
+31425,Falcão,1,Fortaleza,4,sp+sw+ha,Areia,,derrota,Aurora,348.5,0,0,283.25,189.25,188.25,303.75,0,2,1,268.75,Areia,0,Aurora+Areia,0,,1739,1/1/0,0/0/0,Aurora,2/0/0
+31462,Falcão,2,Fortaleza,4,ar+ar+sp,Aurora,,vitória,Falcão,2073.75,4,180,1345.5,193.25,193,365.75,4,9,0,1895.25,Falcão,2,Aurora+Areia,0,,2073.75,1/1/0,0/0/0,Falcão,0/0/5
+31499,Falcão,0,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,563.25,1,45,457,331.25,382,514,0,1,2,283,Falcão,1,Areia,0,,563.25,0/1/0,0/0/0,Aurora,2/0/0
+31536,Falcão,1,Fortaleza,4,lc+ha+hc,Aurora,,vitória,Falcão,1720,3,135,1354.75,440.25,440,1179.5,2,12,0,1508.75,Areia,3,Areia,0,,1720,0/1/0,0/0/0,Falcão,0/0/4
+31573,Falcão,2,Fortaleza,4,sp+sw+ha,Areia,,vitória,Falcão,1546,2,90,1227.5,188.25,188,372.25,1,4,0,1242.75,Areia,0,Aurora+Areia,0,,1546,1/1/0,0/0/0,Falcão,0/0/8
+31610,Falcão,0,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,1107.75,2,90,795.75,341.25,314.5,379,1,10,1,767,Aurora,0,Aurora,0,,1665.25,1/0/0,0/0/0,Aurora,3/0/0
+31647,Falcão,1,Fortaleza,4,sw+sp+ar,Areia,,vitória,Falcão,1682.25,1,45,1284,83.25,163.25,234,4,6,0,1475.75,Falcão,2,Aurora+Falcão,0,,1682.25,1/0/1,0/0/0,Falcão,0/0/7
+31684,Falcão,2,Fortaleza,4,lc+ha+hc,Aurora,,derrota,Aurora,683,1,45,589.75,175.25,174.75,,2,3,1,507.25,Areia,1,Aurora+Areia,0,,1035,1/1/0,0/0/0,Aurora,3/0/0
+31721,Falcão,0,Fortaleza,4,sp+sw+ha,Areia,,derrota,Areia,870,1,45,720.5,254.25,316.75,721,3,0,2,701,Areia,1,Areia,0,,870,0/1/0,0/0/0,Areia,0/4/0
+31758,Falcão,1,Fortaleza,4,ar+ar+sp,Aurora,,derrota,Aurora,729.25,1,45,651.5,141.25,143.75,,2,4,1,0,Aurora,0,Aurora,0,,729.25,1/0/0,0/0/0,Aurora,3/0/0
+31795,Falcão,2,Fortaleza,4,sw+sp+ar,Areia,,derrota,Aurora,245,0,0,183.25,84.25,91.5,,0,0,1,89.5,Areia,0,Areia,0,,466.25,0/1/0,0/0/0,Aurora,7/0/0
+31832,Falcão,0,Fortaleza,4,lc+ha+hc,Aurora,,derrota,Aurora,1336.75,1,45,1121,102.25,110.75,362.75,1,5,1,1247,Aurora,3,Aurora,0,,1336.75,1/0/0,0/0/0,Aurora,3/0/0
+31869,Falcão,1,Fortaleza,4,sp+sw+ha,Areia,,derrota,Aurora,1699,1,45,1437.75,430.25,429.5,777.75,4,6,1,1505.75,Aurora,0,Aurora+Areia,0,,1699,1/1/0,0/0/0,Aurora,4/0/0
+31005,Aurora,0,Defender e avançar,5,ar+ar+sp,Areia,,vitória,Aurora,681,3,135,298.75,218.25,221,416,1,3,0,381.25,Aurora,1,Falcão,0,,681,0/0/1,0/0/0,Aurora,2/0/0
+31042,Aurora,1,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,679.75,2,90,320,164.25,164.25,344.25,1,5,0,0,Areia,0,Areia,0,,679.75,0/1/0,0/0/0,Aurora,3/0/0
+31079,Aurora,2,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,663.5,3,135,369,185.25,188.25,277.5,2,6,0,0,Areia,0,Areia,0,,663.5,0/1/0,0/0/0,Aurora,2/0/0
+31116,Aurora,0,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,616.75,3,135,277.75,212.25,211.75,398.25,0,2,0,0,Areia,0,Areia,0,,616.75,0/1/0,0/0/0,Aurora,3/0/0
+31153,Aurora,1,Defender e avançar,5,ar+ar+sp,Areia,,derrota,Areia,677,5,215,332.75,334.25,366.25,616.75,1,6,1,420,Falcão,0,Areia+Falcão,0,,2201.75,0/1/1,0/0/0,Areia,0/2/0
+31190,Aurora,2,Defender e avançar,5,sw+sp+ar,Falcão,,derrota,Areia,326.25,0,0,236.75,216.25,215.5,,0,0,1,0,Areia,0,Areia,0,,326.25,0/1/0,0/0/0,Areia,0/7/0
+31227,Aurora,0,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,816.5,4,139.5,349.25,317.25,321.5,572.25,1,7,0,0,Aurora,1,Areia,0,,816.5,0/1/0,0/0/0,Aurora,5/0/0
+31264,Aurora,1,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,460.25,1,45,228.5,162.25,162,360,2,1,0,164.5,Areia,0,Falcão,0,,460.25,0/0/1,0/0/0,Aurora,2/0/0
+31301,Aurora,2,Defender e avançar,5,ar+ar+sp,Areia,,vitória,Aurora,787.25,3,135,354.75,146.25,145.25,442.5,0,4,0,0,Aurora,1,Aurora+Falcão,0,,787.25,1/0/1,0/0/0,Aurora,5/0/0
+31338,Aurora,0,Defender e avançar,5,sw+sp+ar,Falcão,,derrota,Areia,408.75,0,0,322.75,215.25,221.25,256,2,2,1,0,Areia,0,Areia,0,,408.75,0/1/0,0/0/0,Areia,0/14/0
+31375,Aurora,1,Defender e avançar,5,lc+ha+hc,Areia,,derrota,Falcão,772.75,5,225,328,162.25,162,493.75,1,6,1,0,Aurora,2,Areia+Falcão,0,,772.75,0/1/1,0/0/0,Falcão,0/0/4
+31412,Aurora,2,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,372.5,0,0,209.75,224.25,228.75,264.25,0,2,0,0,Falcão,0,Areia,0,,372.5,0/1/0,0/0/0,Aurora,8/0/0
+31449,Aurora,0,Defender e avançar,5,ar+ar+sp,Areia,,derrota,Falcão,588.5,2,90,328.5,314.25,313.75,489,1,1,1,328.75,Falcão,1,Falcão,0,,588.5,0/0/1,0/0/0,Falcão,0/0/3
+31486,Aurora,1,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,680.25,2,90,330.5,216.25,217,331.25,0,1,0,0,Areia,0,Areia,0,,680.25,0/1/0,0/0/0,Aurora,6/0/0
+31523,Aurora,2,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,613.25,1,45,361.25,216.25,213,272.75,1,4,0,0,Areia,0,Falcão,0,,613.25,0/0/1,0/0/0,Aurora,5/0/0
+31560,Aurora,0,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,523,2,90,275.75,206.25,205.5,360.5,0,5,0,0,Areia,0,Areia,0,,523,0/1/0,0/0/0,Aurora,5/0/0
+31597,Aurora,1,Defender e avançar,5,ar+ar+sp,Areia,,derrota,Areia,312.75,1,45,250.75,,,,0,2,1,0,Falcão,0,Falcão,0,,392,0/0/1,0/0/0,Areia,0/9/0
+31634,Aurora,2,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,459,0,0,265,218.25,224.75,292.75,1,0,0,0,Falcão,1,Areia,0,,459,0/1/0,0/0/0,Aurora,5/0/0
+31671,Aurora,0,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,1064.5,1,45,846.25,175.25,175,562,1,7,0,0,Falcão,2,Aurora+Falcão,0,,1064.5,1/0/1,0/0/0,Aurora,2/0/0
+31708,Aurora,1,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,432.5,1,45,236.25,221.25,223.5,350.75,1,2,0,0,Areia,0,Areia,0,,432.5,0/1/0,0/0/0,Aurora,4/0/0
+31745,Aurora,2,Defender e avançar,5,ar+ar+sp,Areia,,vitória,Aurora,396.5,0,0,251.5,227.25,227,296,1,1,0,215.75,Areia,0,Aurora,0,,396.5,1/0/0,0/0/0,Aurora,8/0/0
+31782,Aurora,0,Defender e avançar,5,sw+sp+ar,Falcão,,vitória,Aurora,616.5,2,90,305,227.25,226.25,419.5,1,3,2,0,Areia,1,Areia,0,,616.5,0/1/0,0/0/0,Aurora,3/0/0
+31819,Aurora,1,Defender e avançar,5,lc+ha+hc,Areia,,vitória,Aurora,533,1,45,278,322.25,318.5,361.5,1,4,0,0,Falcão,0,Falcão,0,,533,0/0/1,0/0/0,Aurora,8/0/0
+31856,Aurora,2,Defender e avançar,5,sp+sw+ha,Falcão,,vitória,Aurora,366.25,0,0,207.5,220.25,235.75,283,0,2,0,0,Areia,0,Falcão,0,,366.25,0/0/1,0/0/0,Aurora,4/0/0
+31012,Areia,1,Defender e avançar,5,ar+ar+sp,Falcão,,vitória,Areia,779.5,3,135,416,309.25,308.25,510,1,3,0,0,Falcão,0,Falcão,0,,779.5,0/0/1,0/0/0,Areia,0/3/0
+31049,Areia,2,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,358.75,0,0,217.25,234.25,234,319.5,0,1,0,0,Aurora,0,Falcão,0,,358.75,0/0/1,0/0/0,Areia,0/6/0
+31086,Areia,0,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Aurora,435.5,0,0,364.25,217.25,216.75,360.5,1,3,1,0,Aurora,1,Aurora,0,,435.5,1/0/0,0/0/0,Aurora,14/0/0
+31123,Areia,1,Defender e avançar,5,sp+sw+ha,Aurora,,derrota,Falcão,834.75,4,180,495.75,364.25,366.25,660,1,4,2,0,Falcão,1,Falcão,0,,1039.5,0/0/1,0/0/0,Falcão,0/0/6
+31160,Areia,2,Defender e avançar,5,ar+ar+sp,Falcão,,derrota,Aurora,531.25,0,0,451,235.25,234.25,,2,2,1,125.25,Aurora,0,Aurora,0,,531.25,1/0/0,0/0/0,Aurora,6/0/0
+31197,Areia,0,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,406.75,0,0,210.75,231.25,231,291,1,2,0,0,Areia,1,Areia,0,,406.75,0/1/0,0/0/0,Areia,0/5/0
+31234,Areia,1,Defender e avançar,5,lc+ha+hc,Falcão,,vitória,Areia,428.5,0,0,241.25,206.25,205.5,258,1,4,0,0,Aurora,0,Aurora,0,,428.5,1/0/0,0/0/0,Areia,0/8/0
+31271,Areia,2,Defender e avançar,5,sp+sw+ha,Aurora,,vitória,Areia,587.25,2,66.25,284.75,218.25,215.25,376.75,0,2,0,0,Aurora,0,Areia,0,,587.25,0/1/0,0/0/0,Areia,0/7/0
+31308,Areia,0,Defender e avançar,5,ar+ar+sp,Falcão,,vitória,Areia,660,3,135,304.5,373.25,372.25,432.5,1,3,0,0,Aurora,1,Aurora,0,,660,1/0/0,0/0/0,Areia,0/3/0
+31345,Areia,1,Defender e avançar,5,sw+sp+ar,Aurora,,derrota,Falcão,1000.25,4,180,712.75,533.25,533,,0,6,3,0,Aurora,0,Falcão,0,,1026.5,0/0/1,0/0/0,Falcão,0/0/3
+31382,Areia,2,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Aurora,269.5,0,0,192.75,209.25,209,,0,1,1,0,Aurora,1,Aurora,0,,269.5,1/0/0,0/0/0,Aurora,4/0/0
+31419,Areia,0,Defender e avançar,5,sp+sw+ha,Aurora,,vitória,Areia,541.25,1,45,261,181.25,183.25,373,0,3,0,0,Aurora,1,Falcão,0,,541.25,0/0/1,0/0/0,Areia,0/5/0
+31456,Areia,1,Defender e avançar,5,ar+ar+sp,Falcão,,derrota,Aurora,369.25,1,45,253.75,288.25,226.75,,1,2,1,0,Aurora,0,Aurora,0,,490.75,1/0/0,0/0/0,Aurora,5/0/0
+31493,Areia,2,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,373.75,0,0,222.75,221.25,220.5,297.75,0,3,0,0,Falcão,0,Falcão,0,,373.75,0/0/1,0/0/0,Areia,0/8/0
+31530,Areia,0,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Aurora,498.75,2,90,283.75,219.25,218.75,491.25,0,5,1,0,Falcão,1,Aurora,0,,498.75,1/0/0,0/0/0,Aurora,6/0/0
+31567,Areia,1,Defender e avançar,5,sp+sw+ha,Aurora,,vitória,Areia,405.25,1,45,246.5,288.25,287.5,328.25,1,3,0,0,Areia,1,Areia,0,,405.25,0/1/0,0/0/0,Areia,0/4/0
+31604,Areia,2,Defender e avançar,5,ar+ar+sp,Falcão,,vitória,Areia,488.25,1,45,237.75,223.25,221.5,262,2,3,0,0,Falcão,0,Areia,0,,488.25,0/1/0,0/0/0,Areia,0/3/0
+31641,Areia,0,Defender e avançar,5,sw+sp+ar,Aurora,,derrota,Falcão,831.5,3,135,591.25,288.25,287.75,517,2,3,2,0,Falcão,0,Falcão,0,,831.5,0/0/1,0/0/0,Falcão,0/0/3
+31678,Areia,1,Defender e avançar,5,lc+ha+hc,Falcão,,derrota,Falcão,345.5,2,85,243.25,,,,0,2,1,96.5,Aurora,0,Aurora,0,,436.5,1/0/0,0/0/0,Falcão,0/0/6
+31715,Areia,2,Defender e avançar,5,sp+sw+ha,Aurora,,derrota,Falcão,363.25,0,0,242.75,203.25,206.25,275.25,0,0,2,0,Falcão,0,Falcão,0,,363.25,0/0/1,0/0/0,Falcão,0/0/4
+31752,Areia,0,Defender e avançar,5,ar+ar+sp,Falcão,,derrota,Aurora,531,1,45,344.5,223.25,223,467,0,2,1,0,Aurora,0,Aurora,0,,531,1/0/0,0/0/0,Aurora,2/0/0
+31789,Areia,1,Defender e avançar,5,sw+sp+ar,Aurora,,vitória,Areia,328.5,0,0,217.5,220.25,237.25,328.5,0,1,1,0,Areia,1,Areia,0,,328.5,0/1/0,0/0/0,Areia,0/7/0
+31826,Areia,2,Defender e avançar,5,lc+ha+hc,Falcão,,vitória,Areia,393.5,1,5.5,229.5,238.25,238,273,0,3,0,0,Falcão,0,Aurora,0,,393.5,1/0/0,0/0/0,Areia,0/9/0
+31863,Areia,0,Defender e avançar,5,sp+sw+ha,Aurora,,derrota,Falcão,931.5,1,45,799.25,315.25,311.5,362.25,0,4,1,664,Falcão,1,Areia+Falcão,0,,931.5,0/1/1,0/0/0,Falcão,0/0/3
+31019,Falcão,2,Defender e avançar,5,ar+ar+sp,Aurora,,vitória,Falcão,907,2,90,244.75,141.25,140.5,251.25,0,1,1,0,Falcão,2,Areia,0,,907,0/1/0,0/0/0,Falcão,0/0/5
+31056,Falcão,0,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,867.25,3,135,364,309.25,312.25,472,1,3,0,602,Areia,1,Aurora,0,,867.25,1/0/0,0/0/0,Falcão,0/0/5
+31093,Falcão,1,Defender e avançar,5,lc+ha+hc,Aurora,,derrota,Aurora,754.75,4,180,372.5,194.25,196.5,633,1,3,1,0,Falcão,1,Areia,0,,1690.25,0/1/0,0/0/0,Aurora,3/0/0
+31130,Falcão,2,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Aurora,471.25,1,45,198.75,203.25,238,417,1,4,1,0,Aurora,0,Areia,0,,535.25,0/1/0,0/0/0,Aurora,7/0/0
+31167,Falcão,0,Defender e avançar,5,ar+ar+sp,Aurora,,derrota,Areia,746.25,3,135,422,215.25,301.5,432.5,2,4,4,0,Areia,1,Areia,0,,746.25,0/1/0,0/0/0,Areia,0/5/0
+31204,Falcão,1,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,721,3,91,319.5,159.25,159,340,2,7,0,0,Aurora,0,Aurora,0,,721,1/0/0,0/0/0,Falcão,0/0/8
+31241,Falcão,2,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,1168,6,270,405.25,323.25,322.75,655.75,0,10,0,165.75,Falcão,2,Areia+Falcão,0,,1168,0/1/1,0/0/0,Falcão,0/0/4
+31278,Falcão,0,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Aurora,652.25,1,45,399,209.25,209,378.75,1,5,1,0,Aurora,0,Aurora,0,,652.25,1/0/0,0/0/0,Aurora,4/0/0
+31315,Falcão,1,Defender e avançar,5,ar+ar+sp,Aurora,,derrota,Areia,749.75,4,174.75,361,227.25,226.75,326,1,2,2,0,Areia,0,Areia,0,,1889.5,0/1/0,0/0/0,Areia,0/4/0
+31352,Falcão,2,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,590,1,45,255,246.25,246,316.25,0,5,0,0,Aurora,0,Aurora,0,,590,1/0/0,0/0/0,Falcão,0/0/4
+31389,Falcão,0,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,800.5,3,135,335.75,306.25,310,423,2,5,0,0,Falcão,1,Areia,0,,800.5,0/1/0,0/0/0,Falcão,0/0/2
+31426,Falcão,1,Defender e avançar,5,sp+sw+ha,Areia,,vitória,Falcão,540.75,1,45,291.75,314.25,330.5,443.75,1,3,0,0,Falcão,1,Falcão,0,,540.75,0/0/1,0/0/0,Falcão,0/0/6
+31463,Falcão,2,Defender e avançar,5,ar+ar+sp,Aurora,,vitória,Falcão,596,0,0,307.5,230.25,232.5,403.25,1,2,0,414.5,Areia,0,Areia,0,,596,0/1/0,0/0/0,Falcão,0/0/6
+31500,Falcão,0,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,840.5,3,135,380.75,294.25,293.75,400,0,5,0,0,Falcão,1,Aurora,0,,840.5,1/0/0,0/0/0,Falcão,0/0/3
+31537,Falcão,1,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,882.75,3,135,299.5,228.25,226,396,0,6,0,0,Areia,0,Areia,0,,882.75,0/1/0,0/0/0,Falcão,0/0/4
+31574,Falcão,2,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Aurora,708.25,0,0,636.75,226.25,225.25,,3,3,1,0,Aurora,1,Aurora+Falcão,0,,708.25,1/0/1,0/0/0,Aurora,3/0/0
+31611,Falcão,0,Defender e avançar,5,ar+ar+sp,Aurora,,derrota,Aurora,455,2,90,284.5,329.25,329,453.75,0,4,1,0,Areia,0,Areia,0,,1032.5,0/1/0,0/0/0,Aurora,3/0/0
+31648,Falcão,1,Defender e avançar,5,sw+sp+ar,Areia,,derrota,Aurora,428,1,45,243,223.25,225,344.75,1,1,1,0,Falcão,1,Falcão,0,,428,0/0/1,0/0/0,Aurora,5/0/0
+31685,Falcão,2,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,743.75,1,45,207.75,145.25,144.25,234.75,0,3,0,0,Areia,1,Areia,0,,743.75,0/1/0,0/0/0,Falcão,0/0/3
+31722,Falcão,0,Defender e avançar,5,sp+sw+ha,Areia,,vitória,Falcão,817.75,3,135,329.5,183.25,218.75,477.75,1,5,0,0,Falcão,1,Falcão,0,,817.75,0/0/1,0/0/0,Falcão,0/0/3
+31759,Falcão,1,Defender e avançar,5,ar+ar+sp,Aurora,,vitória,Falcão,1057.5,6,226.5,427.75,332.25,412,693.5,1,3,0,0,Aurora,0,Aurora+Falcão,0,,1057.5,1/0/1,0/0/0,Falcão,0/0/6
+31796,Falcão,2,Defender e avançar,5,sw+sp+ar,Areia,,vitória,Falcão,518.75,1,45,239.25,192.25,191.75,271.75,0,3,0,0,Areia,0,Falcão,0,,518.75,0/0/1,0/0/0,Falcão,0/0/6
+31833,Falcão,0,Defender e avançar,5,lc+ha+hc,Aurora,,vitória,Falcão,689.25,2,90,287,191.25,199.75,337,1,4,0,0,Falcão,1,Falcão,0,,689.25,0/0/1,0/0/0,Falcão,0/0/4
+31870,Falcão,1,Defender e avançar,5,sp+sw+ha,Areia,,derrota,Areia,337,0,0,249.5,168.25,168,,1,1,1,0,Aurora,0,Aurora+Areia,0,,1733.75,1/1/0,0/0/0,Areia,0/3/0
