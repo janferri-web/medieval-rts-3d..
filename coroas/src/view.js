@@ -1107,6 +1107,9 @@ export async function view(w, progress) {
   // Rival: moldura escura com ponta em losango na cor do reino. Quem ameaça o
   // herói ganha moldura acesa. O herói do jogador tem a barra mais larga, com
   // marcas a cada 100 PV e o nível num selo dourado.
+  let toned = null;
+  const recessHall = new T.Color(0.78, 0.78, 0.8),
+    recessBuilding = new T.Color(0.9, 0.9, 0.91);
   function lifeBar(ctx, u, top, life, isMine, ally, threat) {
     const color = colors[u.team];
     ctx.save();
@@ -1402,6 +1405,20 @@ export async function view(w, progress) {
     );
     // Leitura do Modo Herói: quem é o herói do jogador e quem o ameaça agora.
     const heroMode = !intro && !!s.teams[s.player]?.heroMode;
+    // No Modo Herói as construções recuam um pouco em brilho e saturação para
+    // que heróis e soldados liderem a leitura; o Salão Real recua mais.
+    if (toned !== heroMode) {
+      toned = heroMode;
+      for (const [k, { m }] of Object.entries(models)) {
+        if (!m?.color || k.startsWith("05_")) continue;
+        m.userData.base ??= m.color.clone();
+        m.color.copy(m.userData.base);
+        if (heroMode)
+          m.color.multiply(
+            k.endsWith("salao") ? recessHall : recessBuilding,
+          );
+      }
+    }
     const mine = heroMode
       ? s.units.find(
           (u) =>
@@ -1577,6 +1594,49 @@ export async function view(w, progress) {
           ctx.lineWidth = 3;
           ctx.strokeText(text, top.x, top.z - 22);
           ctx.fillText(text, top.x, top.z - 22);
+          ctx.restore();
+        }
+      } else if (u.kind === "hero" && heroMode) {
+        // Modo Herói: o nome não ocupa a área do duelo. Longe, só o texto
+        // curto acima da barra; perto (duelo), apenas um selo com o nível
+        // colado à barra, na cor do reino.
+        ctx.save();
+        if (mine && dist(u, mine) < 12) {
+          const bx = top.x - 24,
+            by = top.z + 1;
+          ctx.beginPath();
+          ctx.moveTo(bx, by - 6);
+          ctx.lineTo(bx + 6, by);
+          ctx.lineTo(bx, by + 6);
+          ctx.lineTo(bx - 6, by);
+          ctx.closePath();
+          ctx.fillStyle = "#0b1418";
+          ctx.fill();
+          ctx.strokeStyle = colors[u.team];
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#efe6d0";
+          ctx.font = "bold 8px system-ui";
+          ctx.fillText(String(u.level || "♛"), bx, by + 3);
+        } else {
+          ctx.font = "600 10px system-ui";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#0b1418d0";
+          const label = (u.level ? u.level + " · " : "") + heroes[u.team];
+          ctx.strokeText(label, top.x, top.z - 6);
+          ctx.fillStyle = "#efe6d0";
+          ctx.fillText(label, top.x, top.z - 6);
+        }
+        ctx.restore();
+        if (t - u.rewardAt < 1.2 || t - u.avoided < 0.65) {
+          ctx.save();
+          ctx.fillStyle = t - u.avoided < 0.65 ? "#89fff2" : "#ffda75";
+          const text =
+            t - u.avoided < 0.65 ? "Esquiva" : "+" + u.reward + " ouro";
+          ctx.strokeStyle = "#12202e";
+          ctx.lineWidth = 3;
+          ctx.strokeText(text, top.x, top.z - 20);
+          ctx.fillText(text, top.x, top.z - 20);
           ctx.restore();
         }
       } else if (u.kind === "hero") {
