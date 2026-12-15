@@ -1,6 +1,21 @@
 import { pic } from "./art.js";
 
 // O histórico guarda o aviso completo. No campo aparece só um sinal por vez.
+// Conselhos do rei (advice.js): ícone + frase de poucas palavras.
+function advice(body) {
+  const pick = [
+    ["Sem recursos para a escolta", "gold", "Escolta sem recursos. Recue!"],
+    ["Varkor despertou", "dragon", "Derrote Varkor!"],
+    ["O Salão de ", "battle", body.split(" está")[0].replace("O ", "") + " fraco!"],
+    ["Liberte ", "flag", body.split(":")[0]],
+    ["Ouro e ponto", "crown", "Fortaleça uma técnica (I)"],
+    ["Cace as feras", "bow", "Cace feras: ouro e XP"],
+    ["Erga uma torre", "tower", "Erga uma torre (Y)"],
+    ["Recue! Volte", "home", "Recue e cure-se (T)"],
+    ["Ouro de sobra", "gold", "Equipamento na loja (L)"],
+  ].find(([start]) => body.startsWith(start));
+  return pick ? [pick[1], pick[2]] : ["crown", body];
+}
 export function notice(msg, seal) {
   const icon = (key) => (key === "dragon" ? seal(6) : pic(key));
   const item = (key, text, priority = 1) => ({
@@ -39,7 +54,7 @@ export function notice(msg, seal) {
             ? ["gold", "Poucos recursos. Recue!"]
             : body.startsWith("Proteja")
               ? ["shield", "Proteja a praça!"]
-              : ["crown", body];
+              : advice(body);
     return {
       ...item(key, text, body.startsWith("Proteja") ? 3 : 2),
       royal: true,

@@ -96,6 +96,7 @@ import {
 import { dist, edge, cell } from "./world.js";
 import { recallStep } from "./recall.js";
 import { towerStep, kingTowers } from "./towers.js";
+import { kingAdvice } from "./advice.js";
 import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
 import {
@@ -2018,6 +2019,7 @@ function worldTick(w, s) {
       if (f.auto && s.time % 1 === 0) {
         royalSupport(w, s, f, note);
         royalMarch(w, s, f, note);
+        kingAdvice(w, s, f, note);
         list = owned(s, f);
       }
     }
@@ -2079,7 +2081,7 @@ function worldTick(w, s) {
       s.time >= (f.alarm || 0) &&
       enemies.some((u) => dist(u, w.towns[f.id]) < 58)
     ) {
-      if (!royalNotice(s, f, note, "home", "Proteja a praça!", w.towns[f.id]))
+      if (!royalNotice(s, f, note, "home", "Proteja a praça! A aldeia pede socorro.", w.towns[f.id]))
         note(s, f.id, "Tropas rivais perto da praça!", w.towns[f.id]);
       f.alarm = s.time + 35;
     }

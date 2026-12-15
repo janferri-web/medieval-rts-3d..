@@ -38,6 +38,8 @@ function setup(i) {
   const t = workers(s, enemy)[0];
   Object.assign(h, { x: 0, z: 43 });
   Object.assign(t, { x: 0, z: 48, kind: "sw", stun: 999, hp: 1000 });
+  // Graus de técnica custam ouro (PROGRESSAO); aqui o teste é sobre os selos.
+  f.coins = 9999;
   return { s, f, h, enemy, t };
 }
 for (let i = 0; i < 3; i++) {

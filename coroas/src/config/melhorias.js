@@ -133,6 +133,19 @@ export const gloryLevel = (f) =>
     Math.floor((f?.glory || 0) / PROGRESSAO.gloria.passo),
   );
 
+// Conselhos do rei (advice.js): limiares de cada fala curta.
+export const CONSELHOS = {
+  vida: 0.3, // fração de vida do herói com rival a 18 m
+  escortaEspera: 4, // s de escolta pedida sem recursos antes do aviso
+  varkorNivel: 3, // só sugere Varkor a partir deste nível
+  salaoFraco: 0.45, // fração de vida do Salão rival
+  zonaRaio: 110, // m do herói até a zona rica livre
+  tocaRaio: 80,
+  cacaDe: 40, // s: janela das dicas de caça
+  cacaAte: 420,
+  torreDe: 300, // s: a partir daqui sugere torre de campo
+};
+
 // Torres de defesa: o rei e o herói erguem torres (a da aldeia conta no
 // limite). Abrigam soldados de infantaria e arqueiros, ampliam a visão e dão
 // alcance longo aos arqueiros lá em cima. Custo: tabela `cost.torre`.

@@ -15,7 +15,7 @@ import { life } from "./legacy.js";
 import { inSight, sources } from "./sight.js";
 
 // Uma fala por vez. Só uma mudança de risco justifica interromper o silêncio.
-export function royalNotice(s, f, note, kind, text, point) {
+export function royalNotice(s, f, note, kind, text, point, wait) {
   if (f.id !== s.player || !f.heroMode || f.dead || s.winner != null)
     return false;
   const voice = (f.royalVoice ??= {});
@@ -28,7 +28,7 @@ export function royalNotice(s, f, note, kind, text, point) {
     return false;
   voice.at = s.time;
   voice.last = kind;
-  voice[kind] = s.time + (kind === "help" ? 32 : 60);
+  voice[kind] = s.time + (wait ?? (kind === "help" ? 32 : 60));
   note(s, f.id, "Rei · " + text, point);
   return true;
 }
