@@ -40,6 +40,57 @@ const loadFile = async (path) => {
   if (!r.ok) throw Error(path);
   return path.endsWith("json") ? r.json() : r.arrayBuffer();
 };
+// Distância euclidiana exata (Felzenszwalb) do leito (255) até fora dele,
+// limitada a 10 m e guardada em 0..250 (25 por metro).
+function roadDistance(road) {
+  const INF = 1e9,
+    f = new Float64Array(N * N);
+  for (let i = 0; i < N * N; i++) f[i] = road[i] === 255 ? INF : 0;
+  const line = new Float64Array(N),
+    out = new Float64Array(N),
+    v = new Int32Array(N),
+    z = new Float64Array(N + 1);
+  function pass(get, set) {
+    for (let q = 0; q < N; q++) line[q] = get(q);
+    let k = 0;
+    v[0] = 0;
+    z[0] = -INF;
+    z[1] = INF;
+    for (let q = 1; q < N; q++) {
+      let s;
+      while (
+        (s =
+          (line[q] + q * q - (line[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k])) <=
+        z[k]
+      )
+        k--;
+      k++;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = INF;
+    }
+    k = 0;
+    for (let q = 0; q < N; q++) {
+      while (z[k + 1] < q) k++;
+      out[q] = (q - v[k]) ** 2 + line[v[k]];
+    }
+    for (let q = 0; q < N; q++) set(q, out[q]);
+  }
+  for (let x = 0; x < N; x++)
+    pass(
+      (q) => f[x + q * N],
+      (q, d) => (f[x + q * N] = d),
+    );
+  for (let r = 0; r < N; r++)
+    pass(
+      (q) => f[q + r * N],
+      (q, d) => (f[q + r * N] = d),
+    );
+  const data = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++)
+    data[i] = Math.min(250, Math.round(Math.sqrt(f[i]) * 25));
+  return data;
+}
 export async function terrain() {
   const [map, h, r] = await Promise.all(
     ["mapa.json", "alturas.f32.bin", "estradas.u8.bin"].map(loadFile),
@@ -133,12 +184,17 @@ export async function view(w, progress) {
   const blend = new T.DataTexture(mask, N, N);
   blend.magFilter = blend.minFilter = T.LinearFilter;
   blend.needsUpdate = true;
+  // Marcas de roda: distância euclidiana (em m) de cada ponto do leito da
+  // estrada até a borda; o shader desenha sulcos a distâncias fixas da borda.
+  const ruts = new T.DataTexture(roadDistance(w.road), N, N, T.RedFormat);
+  ruts.magFilter = ruts.minFilter = T.LinearFilter;
+  ruts.needsUpdate = true;
   const groundMat = new T.MeshStandardMaterial({ roughness: 1, map: grass });
   groundMat.onBeforeCompile = (shader) => {
-    for (const [key, value] of Object.entries({ blend, path, rock, sand }))
+    for (const [key, value] of Object.entries({ blend, path, rock, sand, ruts }))
       shader.uniforms[key] = { value };
     shader.fragmentShader =
-      "uniform sampler2D blend,path,rock,sand;\n" +
+      "uniform sampler2D blend,path,rock,sand,ruts;\n" +
       shader.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -151,6 +207,16 @@ export async function view(w, progress) {
  vec3 soil=texture2D(path,vMapUv*70.).rgb;
  g=mix(g,stone,smoothstep(.05,.85,m.g));
  g=mix(g,texture2D(sand,vMapUv*42.).rgb,m.b);
+ float worn=texture2D(path,vMapUv*9.).g;
+ vec3 lowN=texture2D(path,vMapUv*2.3).rgb;
+ float rd=texture2D(ruts,uv0).r*10.2+(lowN.r-.5)*.9;
+ float fade=mix(.5,1.,smoothstep(.3,.62,texture2D(path,vMapUv*1.1+.37).g));
+ float rut=(exp(-pow((rd-2.35)/.3,2.))+exp(-pow((rd-3.95)/.3,2.)))*smoothstep(1.,2.,rd);
+ float ridge=exp(-pow((rd-3.15)/.35,2.));
+ float lane=smoothstep(1.6,2.2,rd)*(1.-smoothstep(4.4,5.,rd));
+ soil*=1.-.14*lane;
+ soil*=1.+.08*ridge*fade;
+ soil*=mix(vec3(1.),vec3(.5,.52,.56),rut*fade*(.5+.4*smoothstep(.2,.55,worn)));
  diffuseColor.rgb*=mix(g,soil*vec3(1.3,1.1,.9),m.r*.92);`,
       );
   };

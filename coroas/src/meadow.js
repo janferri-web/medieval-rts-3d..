@@ -116,11 +116,44 @@ export function plantBrush(scene, w, atlas) {
   ];
   const o = new T.Object3D(),
     patches = [];
+  // Chão da moita de emboscada: terra pisada e sombra densa sob o capim alto,
+  // para que ela se distinga do capim decorativo mesmo de longe.
+  const bed = document.createElement("canvas");
+  bed.width = bed.height = 128;
+  const bctx = bed.getContext("2d"),
+    grad = bctx.createRadialGradient(64, 64, 10, 64, 64, 64);
+  grad.addColorStop(0, "rgba(38,46,22,0.72)");
+  grad.addColorStop(0.72, "rgba(52,56,26,0.6)");
+  grad.addColorStop(0.9, "rgba(70,60,30,0.32)");
+  grad.addColorStop(1, "rgba(70,60,30,0)");
+  bctx.fillStyle = grad;
+  bctx.fillRect(0, 0, 128, 128);
+  const bedMat = new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(bed),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  bedMat.map.colorSpace = T.SRGBColorSpace;
+  const tint = new T.Color(0.86, 0.9, 0.78);
   for (const b of brush) {
     const group = new T.Group();
     group.visible = false;
     patches.push(group);
     scene.add(group);
+    const ring = new T.RingGeometry(0.0001, 1, 40, 5);
+    const pos = ring.attributes.position;
+    for (let j = 0; j < pos.count; j++) {
+      const u = pos.getX(j) * 1.12,
+        v = pos.getY(j) * 1.12;
+      const q = fieldPoint(b, halfWidth * u, halfLength * v);
+      pos.setXYZ(j, q.x, w.h(q.x, q.z) + 0.05, q.z);
+    }
+    ring.computeBoundingSphere();
+    const floor = new T.Mesh(ring, bedMat);
+    floor.renderOrder = -1;
+    group.add(floor);
     const trunks = saplings.filter((p) => p.field === b.id);
     for (const [layer, [g, mat, fullCount]] of layers.entries()) {
       if (layer === 5 && !trunks.length) continue;
@@ -172,7 +205,10 @@ export function plantBrush(scene, w, atlas) {
           layer === 0
             ? new T.Color(0xbfd890).lerp(new T.Color(0xffda82), patch)
             : new T.Color(0xdcf6ae).lerp(new T.Color(0xffedb6), patch);
-        mesh.setColorAt(placed++, color.multiplyScalar(rng.range(0.93, 1.44)));
+        mesh.setColorAt(
+          placed++,
+          color.multiplyScalar(rng.range(0.93, 1.44)).multiply(tint),
+        );
       }
       mesh.count = placed;
       group.add(mesh);
