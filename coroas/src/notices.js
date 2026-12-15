@@ -88,6 +88,7 @@ export function notice(msg, seal) {
     return item("gold", msg.split(" • ")[1]);
   if (msg.includes("Guerra Total"))
     return item("battle", msg.replace(" contra edifícios", ""), 2);
+  if (msg.startsWith("Glória ")) return item("battle", msg.split(" • ")[0] + " · mais forte", 2);
   if (msg.includes("Grau"))
     return item("crown", msg.replace("Grau 1 • ", ""), 2);
   if (/alvo|Sinal dado/.test(msg))

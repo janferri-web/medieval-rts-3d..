@@ -4,10 +4,10 @@ import { nextUnlock, level as heroLevel, life, stages } from "./legacy.js";
 import { talentsUI } from "./royalShop.js";
 import { pic } from "./art.js";
 import { champion } from "./game.js";
-import { escortSize, guards } from "./pilot.js";
+import { escortSize, guards, techniquePrice } from "./pilot.js";
 import { dist } from "./world.js";
 import { reserveInfo } from "./march.js";
-import { ESCOLTA } from "./config/melhorias.js";
+import { ESCOLTA, gloryLevel } from "./config/melhorias.js";
 import { orders, orderLabel, orderIcon, escortOrder } from "./escort.js";
 import { towerAction } from "./towers.js";
 import { cost } from "./game.js";
@@ -423,7 +423,7 @@ export function portraitHUD(s, f, h) {
   const head = bounty(f);
   return `<button class="face" data-act="findHero" aria-label="Seguir herói">${portrait(f)}<i>${lvl}</i>${head ? `<em class="bounty" title="Sua cabeça vale ${head} de ouro">${head}</em>` : ""}</button>
  <button class="vitals" data-act="skills"><b>${heroes[f.id]}<span>${h ? Math.ceil(h.hp) + " PV" : f.revive > s.time ? Math.ceil(f.revive - s.time) + " s" : "0 PV"}</span></b>
- <i><u style="width:${(100 * (h?.hp || 0)) / life(f)}%"></u></i><small>${xp} XP · ${choose ? "Talento +" : points > 0 ? "Evoluir +" + points : "Poderes"}</small></button>
+ <i><u style="width:${(100 * (h?.hp || 0)) / life(f)}%"></u></i><small>${xp} XP${gloryLevel(f) ? " · ⚔" + gloryLevel(f) : ""} · ${choose ? "Talento +" : points > 0 ? "Evoluir +" + points : "Poderes"}</small></button>
  <button class="learn ${points > 0 || choose ? "available" : ""}" data-act="skills" aria-label="Evoluir habilidades">${pic("crown")}</button>
  <button data-act="shop" aria-label="Loja do herói" class="wallet">${pic("gold")}<small>${f.coins || 0}</small></button>`;
 }
@@ -471,9 +471,11 @@ export function skillSheet(f) {
           ? "Completa"
           : !ready
             ? "Nível " + required
-            : points > 0
-              ? "Evoluir · 1 ponto"
-              : "Sem pontos";
+            : points <= 0
+              ? "Sem pontos"
+              : (f.coins || 0) < techniquePrice(f, i)
+                ? "Falta ouro · " + techniquePrice(f, i)
+                : "Evoluir · 1 ponto + " + techniquePrice(f, i) + " ouro";
       const pips = [0, 1, 2, 3, 4]
         .map((n) => `<i class="${!locked && n <= rank ? "on" : ""}"></i>`)
         .join("");
@@ -482,13 +484,13 @@ export function skillSheet(f) {
    <small>${desc}</small>
    <p class="now">${locked ? "—" : damage + unit + " · " + String(cooldown(f, i)).replace(".", ",") + " s"}</p>
    <p class="gain">${locked ? "Grau 1 ao chegar ao nível 5" : gain}</p>
-   <button data-act="learn-${i}" ${points > 0 && ready && !locked && !maxed ? "" : "disabled"}>${action}</button>
+   <button data-act="learn-${i}" ${points > 0 && ready && !locked && !maxed && (f.coins || 0) >= techniquePrice(f, i) ? "" : "disabled"}>${action}</button>
   </section>`;
     })
     .join("");
-  return `<article class="heroSheet arts-sheet"><div class="headHero">${portrait(f)}<h1>${heroes[f.id]}</h1><b class="free ${points ? "has" : ""}">${points} ${points === 1 ? "ponto livre" : "pontos livres"}</b><button data-act="resume" aria-label="Voltar ao jogo">×</button></div>
+  return `<article class="heroSheet arts-sheet"><div class="headHero">${portrait(f)}<h1>${heroes[f.id]}</h1><b class="free ${points ? "has" : ""}">${points} ${points === 1 ? "ponto livre" : "pontos livres"} · ${pic("gold")} ${Math.floor(f.coins || 0)}${gloryLevel(f) ? " · Glória " + gloryLevel(f) : ""}</b><button data-act="resume" aria-label="Voltar ao jogo">×</button></div>
  ${talentsUI(f)}
  <div class="arts-grid arts">${cards}</div>
- <p class="ahead">${ahead ? "Próximo desbloqueio · nível " + ahead[0] + " · " + ahead[1] : "Tudo desbloqueado"} · cada grau: +12% de dano base e −6% de recarga</p>
+ <p class="ahead">${ahead ? "Próximo desbloqueio · nível " + ahead[0] + " · " + ahead[1] : "Tudo desbloqueado"} · cada grau: +12% de dano base e −6% de recarga · nível dá o ponto, a caça e a guerra dão o ouro</p>
  <footer><button data-act="shop">Loja</button><button data-act="resume" class="back">Voltar</button></footer></article>`;
 }

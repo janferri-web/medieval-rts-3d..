@@ -3,6 +3,7 @@
 // ouro pessoal). Valem para o herói do jogador e, na mesma partida, para os
 // heróis rivais comandados pela IA: a origem do comando fica em `heroMode`.
 import { specs, migrateSpec } from "./specialization.js";
+import { PROGRESSAO, gloryLevel } from "./config/melhorias.js";
 export const heroRules = (f) => !!(f?.heroMode || f?.sealed);
 export const milestones = [
   0, 10, 20, 35, 50, 70, 95, 120, 150, 185, 225, 265, 310, 355, 405,
@@ -52,6 +53,7 @@ export const life = (f) =>
   320 +
   (heroRules(f)
     ? 9 * (level(f) - 1) +
+      gloryLevel(f) * PROGRESSAO.gloria.vida +
       (chosen(f, 0, 1) ? 45 : 0) +
       (hasItem(f, 6) ? 130 : hasItem(f, 4) ? 100 : 0)
     : 0);
@@ -69,7 +71,7 @@ export function armor(f) {
 }
 export function strength(f, attack, t) {
   const lvl = level(f);
-  let k = 1 + 0.025 * (lvl - 1);
+  let k = (1 + 0.025 * (lvl - 1)) * (1 + gloryLevel(f) * PROGRESSAO.gloria.dano);
   if (attack)
     k *=
       (chosen(f, 2, 1) ? 1.15 : 1) *

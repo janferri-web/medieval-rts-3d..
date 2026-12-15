@@ -22,6 +22,7 @@ import {
   trade,
 } from "../src/legacy.js";
 import { dist } from "../src/world.js";
+import { PROGRESSAO } from "../src/config/melhorias.js";
 const note = () => {};
 function begin(i = 0) {
   const s = create(w, i, 1, 550 + i);
@@ -56,9 +57,19 @@ for (let i = 0; i < 3; i++) {
     assert(!selectTalent(f, h, j, 0));
   }
   assert(!upgrade(f, 0) && !upgrade(f, 1));
+  // Cada grau: 1 ponto + ouro pessoal (30, 55, 85, 120). Sem ouro, não evolui.
+  f.coins = 0;
+  assert(!upgrade(f, 2));
+  assert.equal(skillPoints(f), 8);
   for (let k of [2, 3]) {
-    for (let i = 0; i < 4; i++) assert(upgrade(f, k));
+    for (let i = 0; i < 4; i++) {
+      purse(f, PROGRESSAO.tecnicaOuro[i], s, h);
+      assert(upgrade(f, k));
+      assert.equal(f.coins, 0);
+    }
+    purse(f, 999, s, h);
     assert(!upgrade(f, k));
+    f.coins = 0;
   }
   assert.equal(skillPoints(f), 0);
   assert(!trade(s, h, 1));

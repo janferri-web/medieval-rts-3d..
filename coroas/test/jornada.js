@@ -117,7 +117,9 @@ for (let i = 0; i < 3; i++) {
   assert(!upgrade(f, 2));
   h.xp = f.heroXP = 50;
   h.rank = 1;
+  f.coins = 30 + 55; // dois graus: 1 ponto + ouro cada
   assert(upgrade(f, 2) && upgrade(f, 2) && !upgrade(f, 2) && !upgrade(f, 0));
+  assert.equal(f.coins, 0);
   assert(cooldown(f, 2) < cd && skillPoints(f) === 0);
   run(s, 10);
   assert(defend(s));

@@ -118,6 +118,21 @@ export const CRIATURAS = {
   ],
 };
 
+// Progressão do herói (redesenho): XP dá nível e pontos; ouro pessoal compra
+// equipamento e também paga cada grau de técnica. Guerreiros rivais
+// derrubados pelo herói (último golpe) somam Glória: mais dano e mais vida.
+export const PROGRESSAO = {
+  tecnicaOuro: [30, 55, 85, 120], // ouro do grau 2, 3, 4 e 5 de cada técnica
+  soldado: { ouro: 16, apoio: 9, xp: 15 }, // último golpe / ajuda a até 28 m
+  heroi: { ouro: 50, apoio: 30, xp: 30 },
+  gloria: { passo: 6, dano: 0.03, vida: 10, max: 8 }, // a cada 6 abates
+};
+export const gloryLevel = (f) =>
+  Math.min(
+    PROGRESSAO.gloria.max,
+    Math.floor((f?.glory || 0) / PROGRESSAO.gloria.passo),
+  );
+
 // Torres de defesa: o rei e o herói erguem torres (a da aldeia conta no
 // limite). Abrigam soldados de infantaria e arqueiros, ampliam a visão e dão
 // alcance longo aos arqueiros lá em cima. Custo: tabela `cost.torre`.

@@ -33,7 +33,7 @@ import {
   sandWall,
   chainLightning,
 } from "./specialization.js";
-import { ESPECIALIZACAO as ESP } from "./config/melhorias.js";
+import { ESPECIALIZACAO as ESP, PROGRESSAO, gloryLevel } from "./config/melhorias.js";
 
 export const heroHealth = 320;
 export const passives = [
@@ -255,20 +255,29 @@ export function battleXP(s, team, enemy, note, attacker) {
       u.team === team && u.kind === "hero" && u.hp > 0 && dist(u, enemy) <= 28,
   );
   if (h && attacker !== h.id) history(s.teams[team]).assists++;
-  if (h)
-    purse(
-      s.teams[team],
-      enemy.kind === "hero"
-        ? attacker === h.id
-          ? 50
-          : 30
-        : attacker === h.id
-          ? 16
-          : 9,
-      s,
-      h,
-    );
-  if (h) gainXP(s, h, enemy.kind === "hero" ? 30 : 15, note);
+  const r = enemy.kind === "hero" ? PROGRESSAO.heroi : PROGRESSAO.soldado,
+    f = s.teams[team];
+  if (h) purse(f, attacker === h.id ? r.ouro : r.apoio, s, h);
+  if (h) gainXP(s, h, r.xp, note);
+  // Glória: guerreiros rivais derrubados pelo próprio herói (último golpe).
+  if (h && attacker === h.id && heroRules(f)) {
+    const before = gloryLevel(f),
+      cap = life(f);
+    f.glory = (f.glory || 0) + 1;
+    if (gloryLevel(f) > before) {
+      h.hp = Math.min(life(f), h.hp + life(f) - cap);
+      note(
+        s,
+        team,
+        "Glória " +
+          gloryLevel(f) +
+          " • +" +
+          Math.round(gloryLevel(f) * PROGRESSAO.gloria.dano * 100) +
+          "% de dano",
+        h,
+      );
+    }
+  }
 }
 export function cooldown(f, i) {
   return (

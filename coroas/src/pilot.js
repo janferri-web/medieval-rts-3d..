@@ -8,7 +8,7 @@ import {
   life,
   heroRules,
 } from "./legacy.js";
-import { respawnTime } from "./config/melhorias.js";
+import { respawnTime, PROGRESSAO } from "./config/melhorias.js";
 // Os controles pertencem à partida local. O vetor do joystick nunca vai para o salvamento.
 import { dist, edge } from "./world.js";
 import {
@@ -358,6 +358,8 @@ export function steer(w, s, h, stick, dt = 0.25, now = s.time, origin) {
 export function skillPoints(f) {
   return availablePoints(f) - (f.runes || []).reduce((sum, n) => sum + n, 0);
 }
+export const techniquePrice = (f, i) =>
+  PROGRESSAO.tecnicaOuro[f.runes?.[i] || 0] ?? Infinity;
 export function upgrade(f, i) {
   if (
     !heroRules(f) ||
@@ -370,6 +372,10 @@ export function upgrade(f, i) {
     return false;
   const levels = (f.runes ??= [0, 0, 0, 0]);
   if (levels[i] >= 4) return false;
+  // Cada grau custa 1 ponto (nível) e ouro pessoal (PROGRESSAO.tecnicaOuro).
+  const price = techniquePrice(f, i);
+  if ((f.coins || 0) < price) return false;
+  f.coins -= price;
   levels[i]++;
   return true;
 }
