@@ -1195,3 +1195,155 @@ header {
   border-color: #9dcc71;
   color: #e6ffbf;
 }
+
+/* Melhoria 10 — carreira: título, conquistas ilustradas e molduras. */
+.careerHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+}
+.careerHead .rank {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  filter: drop-shadow(0 2px 2px #0008);
+}
+.careerHead span {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 3px;
+}
+.careerHead b {
+  color: var(--gold);
+  font-size: 18px;
+}
+.careerHead i,
+.featCard i {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #ffffff1c;
+  overflow: hidden;
+}
+.careerHead u,
+.featCard u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c99a2a, #ffe7a8);
+}
+.careerStats,
+.careerNote {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.feats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.featCard {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 1px solid #e7cc8a40;
+  border-radius: 9px;
+  background: #0b1b2299;
+}
+.featCard.won {
+  border-color: #e7cc8aa8;
+}
+.featCard .feat {
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+.featCard .feat.dim {
+  filter: grayscale(1) brightness(0.7);
+  opacity: 0.7;
+}
+.featCard > span {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.featCard b {
+  font-size: 13px;
+}
+.featCard small {
+  font-size: 11px;
+  opacity: 0.8;
+  white-space: normal;
+}
+.featCard em {
+  font-style: normal;
+  font-size: 11px;
+  color: #ffe7a8;
+}
+.featCard button {
+  flex: none;
+  min-width: 70px;
+  min-height: 34px;
+  font-size: 12px;
+}
+.featCard button[aria-pressed="true"] {
+  background: #24524a;
+}
+.featCard button .art {
+  width: 20px;
+  height: 20px;
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.careerLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px auto 0;
+  text-align: left;
+}
+.careerLink .rank {
+  width: 36px;
+  height: 36px;
+}
+.careerLink span {
+  display: flex;
+  flex-direction: column;
+}
+.careerEnd {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e7cc8a2e;
+}
+/* Molduras do retrato (cosméticos das conquistas). */
+body[data-frame] #heroDock .face {
+  border-radius: 50%;
+}
+body[data-frame="dragao"] #heroDock .face,
+body[data-frame="dragao"] .face {
+  box-shadow: 0 0 0 2px #ff7a2a, 0 0 9px #ff5a1a;
+}
+body[data-frame="coroa"] #heroDock .face,
+body[data-frame="coroa"] .face {
+  box-shadow: 0 0 0 2px #ffd86a, 0 0 7px #ffcf4a;
+}
+body[data-frame="sombra"] #heroDock .face,
+body[data-frame="sombra"] .face {
+  box-shadow: 0 0 0 2px #6fbf5a, 0 0 8px #2f6b3a;
+}
+body[data-frame="muralha"] #heroDock .face,
+body[data-frame="muralha"] .face {
+  box-shadow: 0 0 0 3px #8a96a0, 0 0 0 4px #2c343c;
+}
+body[data-frame="invicto"] #heroDock .face,
+body[data-frame="invicto"] .face {
+  box-shadow: 0 0 0 2px #fff4c0, 0 0 12px #fff2b0;
+}
+body[data-frame="conquista"] #heroDock .face,
+body[data-frame="conquista"] .face {
+  box-shadow: 0 0 0 2px #d43a2a, 0 0 8px #ff7a5a;
+}

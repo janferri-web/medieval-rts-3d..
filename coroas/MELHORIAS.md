@@ -16,7 +16,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 7 | Varkor e a disputa pelo Coração | implementado · verificado | `test/varkor.js`, `test/crown.js`, `test/varkorUI.py` (capturas em `verificacao/varkor7`) |
 | 8 | Retorno voluntário à base | implementado · verificado | `test/retorno.js`, `test/retornoUI.py` (capturas em `verificacao/retorno`) |
 | 9 | Renascimento por nível | implementado · verificado | `test/renascimento.js`, `test/renascimentoUI.py` (capturas em `verificacao/renascimento`) |
-| 10 | Carreira permanente e conquistas | pendente | |
+| 10 | Carreira permanente e conquistas | implementado · verificado | `test/carreira.js`, `test/carreiraUI.py` (capturas em `verificacao/carreira`) |
 
 ## 1. Marchas do rei
 
@@ -236,3 +236,33 @@ Mantidos: modelo 3D, 840 PV, aviso de 35 s, as três caldeiras, a bolsa de
 - Cancelado se o reino cai durante a espera; com a partida encerrada o
   herói não volta. Save/reload na espera mantém o tempo; saves antigos
   mantêm os 45 s já gravados.
+
+## 10. Carreira permanente
+
+- Perfil local versionado (`tres-coroas-carreira`, `CARREIRA.versao`),
+  separado do save da partida. Acesso pela tela inicial ("Carreira ·
+  título") e pelo menu; resumo da carreira no fim de cada partida
+  ("+N pontos", novo título, conquistas ganhas).
+- Títulos por pontos: Escudeiro 0, Cavaleiro 300, Capitão 900, General
+  2000, Marechal 3800, Senhor da Guerra 6500, Lenda Imperial 10500. Pontos
+  por abates, heróis derrubados, apoio, edifícios, relíquias, Varkor,
+  Coração, defesa (a cada 5 baixas junto ao Salão), resultado e minutos em
+  campo (até 30) — valores em `CARREIRA.pontos`.
+- Seis conquistas com contadores reais da partida, ilustração própria e
+  moldura de retrato equipável (só visual): Matador de Dragões (10 golpes
+  finais em Varkor), Ladrão de Coroas (5 Corações roubados), Senhor das
+  Sombras (20 emboscadas: começa no disparo e conta na primeira baixa
+  inimiga em até 12 s; depois disso fecha sem contar), Protetor do Reino
+  (40 baixas inimigas a até 30 m do Salão), Invencível (3 vitórias no Modo
+  Herói sem queda do herói) e Conquistador (50 edifícios derrubados).
+- Nenhum valor de combate: a simulação não lê a carreira (teste confere
+  os imports). Cada partida tem um id gravado no save; o perfil guarda os
+  ids já registrados, então recarregar um save terminado não conta de novo.
+- Robustez: perfil antigo ou incompleto recebe valores padrão; números
+  inválidos viram 0; moldura não desbloqueada é descartada; JSON quebrado é
+  guardado em `tres-coroas-carreira.corrompido` antes de recomeçar; sem
+  armazenamento (modo privado/offline) o jogo segue sem erro.
+- Testes: os de Node usam armazenamento falso; o teste renderizado grava
+  um perfil "real" antes, confere que nada se perde, equipa a moldura,
+  vence uma partida com a rede desligada, fecha/reabre e recarrega o save
+  sem contar a partida duas vezes.

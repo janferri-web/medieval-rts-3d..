@@ -190,4 +190,15 @@ export const CARREIRA = {
     minutoAtivo: 2,
   },
   ativoMinimo: 0.25, // fração da partida em combate para valer "participação"
+  emboscadaJanela: 12, // s entre o disparo e a primeira baixa inimiga
+  minutosMax: 30, // minutos de partida que contam pontos
+  // Conquistas: contador da partida, meta e cosmético (só visual).
+  conquistas: [
+    { id: "dragao", nome: "Matador de Dragões", desc: "Dê o golpe final em Varkor", meta: 10, conta: "varkor", cosmetico: "Moldura de brasas" },
+    { id: "coroa", nome: "Ladrão de Coroas", desc: "Tome o Coração depois do golpe final de outro reino", meta: 5, conta: "roubos", cosmetico: "Moldura da coroa roubada" },
+    { id: "sombra", nome: "Senhor das Sombras", desc: "Emboscadas com baixa inimiga em até 12 s do disparo", meta: 20, conta: "emboscadas", cosmetico: "Moldura do capim" },
+    { id: "muralha", nome: "Protetor do Reino", desc: "Derrube inimigos a até 30 m do seu Salão", meta: 40, conta: "defesas", cosmetico: "Moldura de pedra" },
+    { id: "invicto", nome: "Invencível", desc: "Vença sem que seu herói caia", meta: 3, conta: "invicto", cosmetico: "Moldura de luz" },
+    { id: "conquista", nome: "Conquistador", desc: "Derrube edifícios inimigos", meta: 50, conta: "edificios", cosmetico: "Moldura do estandarte" },
+  ],
 };

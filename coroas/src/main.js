@@ -4,6 +4,17 @@ import { portrait } from "./portraits.js";
 import { trade, selectTalent, level as heroLevel } from "./legacy.js";
 import { sidestep, switchWeapon } from "./pilot.js";
 import { startRecall, cancelRecall } from "./recall.js";
+import {
+  loadCareer,
+  saveCareer,
+  careerTitle,
+  matchSummary,
+  applyMatch,
+  unlocked,
+  equip,
+  matchKey,
+} from "./career.js";
+import { feat, rank } from "./careerArt.js";
 import { skillPad, aimFromStick } from "./skillPad.js";
 import "./settlement.css";
 import {
@@ -26,7 +37,7 @@ import { setOrder } from "./escort.js";
 import { brushMap } from "./brushView";
 import { drawRecon, scoutMenu } from "./reconUI.js";
 import { requestScout } from "./recon.js";
-import { RECONHECIMENTO, RETORNO } from "./config/melhorias.js";
+import { RECONHECIMENTO, RETORNO, CARREIRA } from "./config/melhorias.js";
 import {
   installArt,
   illustrate,
@@ -283,6 +294,43 @@ async function start() {
     } catch {
       return false;
     }
+  }
+  // Melhoria 10 — carreira local (chave própria, separada do save da partida).
+  const store = (() => {
+    try {
+      return localStorage;
+    } catch {
+      return null;
+    }
+  })();
+  let career = loadCareer(store),
+    careerResult = null,
+    careerBack = "resume";
+  const showFrame = () =>
+    (document.body.dataset.frame = career.cosmetico || "");
+  showFrame();
+  function recordCareer() {
+    // Relê do disco: outra aba ou um teste pode ter mudado o perfil.
+    career = loadCareer(store);
+    const sum = matchSummary(s, me());
+    const r = applyMatch(career, sum);
+    if (r.novo) saveCareer(store, career);
+    careerResult = { ...r, sum, id: sum.id };
+    return careerResult;
+  }
+  function careerCard(c) {
+    const n = career.contadores[c.conta],
+      won = n >= c.meta,
+      on = career.cosmetico === c.id;
+    return `<div class="featCard ${won ? "won" : "locked"}">${feat(c.id, won ? "" : "dim")}<span><b>${c.nome}</b><small>${c.desc}</small><i><u style="width:${Math.min(100, (100 * n) / c.meta).toFixed(1)}%"></u></i><em>${Math.min(n, c.meta)}/${c.meta}</em></span>${
+      won
+        ? `<button data-act="${on ? "unequip" : "equip-" + c.id}" aria-pressed="${on}" title="${c.cosmetico}">${on ? "Equipado" : "Equipar"}</button>`
+        : `<button disabled title="${c.cosmetico}">${pic("medal")}</button>`
+    }</div>`;
+  }
+  function careerHead() {
+    const t = careerTitle(career.pontos);
+    return `<div class="careerHead">${rank(t.i)}<span><b>${t.nome}</b><small>${career.pontos} pontos${t.proximo ? " · " + t.proximo + " em " + t.falta : " · título máximo"}</small><i><u style="width:${(t.k * 100).toFixed(1)}%"></u></i></span></div>`;
   }
   function record() {
     const medals = JSON.parse(readStore(medalsKey) || "[]");
@@ -947,7 +995,10 @@ async function start() {
     modal = id;
     clearSkillTouch();
     pad.reset();
-    document.body.classList.toggle("first", id === "first");
+    document.body.classList.toggle(
+      "first",
+      id === "first" || (id === "career" && careerBack === "first"),
+    );
     $("modal").hidden = !id;
     if (!id) return;
     if (id === "shop") {
@@ -986,6 +1037,7 @@ async function start() {
         btn("save", "Salvar") +
         btn("load", "Carregar", "", "", !readStore(saveKey)) +
         btn("goals", "Objetivos") +
+        btn("career", "Carreira", careerTitle(career.pontos).nome) +
         btn("help", "Controles") +
         btn("alerts", "Avisos", s.log.length + " registros") +
         btn("new", "Nova partida") +
@@ -1007,7 +1059,8 @@ async function start() {
             btn("level-" + i, n, "", s.difficulty === i ? "gold" : ""),
           )
           .join("") +
-        "</div><p>No Modo Herói, você luta e o Conselho governa. No clássico, você comanda o reino.</p>";
+        "</div><p>No Modo Herói, você luta e o Conselho governa. No clássico, você comanda o reino.</p>" +
+        `<button class="careerLink" data-act="career">${rank(careerTitle(career.pontos).i)}<span><b>Carreira · ${careerTitle(career.pontos).nome}</b><small>${unlocked(career).length}/${CARREIRA.conquistas.length} conquistas</small></span></button>`;
       foot =
         btn(
           "startHero",
@@ -1125,7 +1178,19 @@ async function start() {
           )
           .join("");
     }
+    if (id === "career") {
+      h = "Carreira";
+      body =
+        careerHead() +
+        `<p class="careerStats">${career.partidas} partidas · ${career.vitorias} vitórias · ${career.abates} abates</p>` +
+        '<div class="feats">' +
+        CARREIRA.conquistas.map(careerCard).join("") +
+        "</div><p class=\"careerNote\">Títulos e molduras são só visuais: não mudam o combate.</p>";
+      foot = btn("careerBack", careerBack === "resume" ? "Voltar ao jogo" : "Voltar", "", "gold");
+    }
     if (id === "end") {
+      // Uma vez por partida; reabrir o resumo não registra de novo.
+      if (careerResult?.id !== matchKey(s)) recordCareer();
       h =
         s.winner === -1
           ? "Empate"
@@ -1157,13 +1222,25 @@ async function start() {
           `<div class="endBanner ${win ? "win" : s.winner === -1 ? "" : "lose"}">${crests[s.player]}${portrait(me())}<span><b>${win ? "Vitória" : s.winner === -1 ? "Empate" : "Derrota"}</b><small>${heroes[s.player]} · nível ${heroLevel(me())} · ${me().heroXP || 0} XP</small></span></div>` +
           body;
       }
+      if (careerResult) {
+        const r = careerResult,
+          sum = r.sum;
+        body +=
+          `<section class="careerEnd">${careerHead()}<p>${r.novo ? "+" + sum.pontos + " pontos" : "Partida já registrada"}${r.subiu ? " · novo título!" : ""}</p>` +
+          (r.ganhos.length
+            ? '<div class="feats">' +
+              CARREIRA.conquistas.filter((c) => r.ganhos.includes(c.id)).map(careerCard).join("") +
+              "</div>"
+            : "") +
+          "</section>";
+      }
       foot =
         btn(
           me().heroMode ? "startHero" : "start",
           "Jogar novamente",
           "",
           "gold",
-        ) + btn("new", "Mudar reino");
+        ) + btn("new", "Mudar reino") + btn("career", "Carreira");
     }
     $("modal").innerHTML =
       (id === "first" || id === "new"
@@ -1409,6 +1486,24 @@ async function start() {
       dialog(modal);
       return;
     }
+    if (id === "career") {
+      careerBack = ["first", "end", "menu"].includes(modal) ? modal : "resume";
+      career = loadCareer(store);
+      dialog("career");
+      return;
+    }
+    if (id === "careerBack") {
+      dialog(careerBack === "resume" ? "" : careerBack);
+      return;
+    }
+    if (id === "unequip" || type === "equip") {
+      if (equip(career, id === "unequip" ? null : k)) {
+        saveCareer(store, career);
+        showFrame();
+      }
+      dialog("career");
+      return;
+    }
     if (id === "new") {
       backup = [s.player, s.difficulty];
       dialog("new");
@@ -1457,6 +1552,10 @@ async function start() {
             );
       migrate(w, s);
       openTown(w, s);
+      // Identificador da partida para a carreira (vai junto no save).
+      if (id !== "load")
+        s.matchId =
+          Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
       if (id === "startHero") setPilot(s, true);
       lastHero = null;
       follow = true;

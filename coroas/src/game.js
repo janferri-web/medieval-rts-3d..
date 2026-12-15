@@ -98,6 +98,7 @@ import {
 import { dist, edge, cell } from "./world.js";
 import { initLookouts, lookoutStep, scoutStep } from "./recon.js";
 import { recallStep } from "./recall.js";
+import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
 import {
   is as specIs,
@@ -461,7 +462,11 @@ function explore(w, s) {
           unit.heal = s.time + 1;
         }
       award(s, team, "Coração de Varkor");
-      if (e.guard.lastTeam !== team) award(s, team, "Coroa roubada");
+      f.hearts = (f.hearts || 0) + 1;
+      if (e.guard.lastTeam !== team) {
+        award(s, team, "Coroa roubada");
+        f.stolenHearts = (f.stolenHearts || 0) + 1;
+      }
       // O dono recebe o efeito; os rivais recebem as saídas possíveis.
       note(
         s,
@@ -487,6 +492,7 @@ function explore(w, s) {
         u[["scout", "guard", "haste", "power"][i - 2]] =
           s.time + [90, 60, 75, 60][i - 2];
     }
+    f.relics = (f.relics || 0) + 1;
     award(s, team, "Guardião das relíquias");
     note(s, team, encounters[i][1] + " • " + encounters[i][2]);
   }
@@ -1888,6 +1894,7 @@ function worldTick(w, s) {
           purse(team, target.type === "salao" ? 90 : 30, s, hero);
           gainXP(s, hero, target.type === "salao" ? 50 : 15, note);
         }
+        team.razed = (team.razed || 0) + 1;
         collapse(s, target);
       } else if (a.target < 0) target.since = s.time;
       else if (target.kind === "w") {
@@ -1895,7 +1902,12 @@ function worldTick(w, s) {
         owner.workersLost = (owner.workersLost || 0) + 1;
         target.bag = null;
       } else {
-        s.teams[a.team].kills++;
+        const k = s.teams[a.team];
+        k.kills++;
+        if (target.kind === "hero") k.heroKills = (k.heroKills || 0) + 1;
+        // Defesa: baixas inimigas a até 30 m do próprio Salão.
+        const home = s.sites.find((b) => b.team === k.id && b.type === "salao");
+        if (home && dist(target, home) < 30) k.defenseKills = (k.defenseKills || 0) + 1;
         battleXP(s, a.team, target, note, a.from);
       }
     }
@@ -2166,6 +2178,7 @@ function worldTick(w, s) {
   }
   clearNest(w, s);
   recallStep(w, s, note);
+  featsStep(s);
   for (const u of s.units)
     if (u.hp <= 0 && (u.kind !== "w" || u.damageAt === s.time))
       s.fallen.push({ ...u, since: s.time });
