@@ -34,18 +34,20 @@ import { mounted, heroes, pace } from "./game";
 import { plant } from "./forest";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { valdoriaCity } from "./valdoriaView.js";
 import { CharacterAssets } from "./units/CharacterAssets";
 import { Avatar } from "./units/Avatar";
 import { EquipmentMaterials } from "./units/Equipment";
-import { world, dist, cell, N } from "./world";
+import { world, dist, cell, N, wallDistance } from "./world";
+import { FOLDERS, valdoriaMap } from "./chapter.js";
 import { colors, tasks, stats, title } from "./game";
 const $ = (s) => document.getElementById(s),
   v = (...a) => new T.Vector3(...a);
 const folder = ["01_Aurora/aur_", "02_Areia/are_", "03_Falcao/fal_"];
-const loadFile = async (path) => {
+const loadFile = async (path, folder = "06_Mapa_e_dados/") => {
   const r = await fetch(
-    window.assetPath?.("./06_Mapa_e_dados/" + path) ??
-      "./06_Mapa_e_dados/" + path,
+    window.assetPath?.("./" + folder + path) ?? "./" + folder + path,
   );
   if (!r.ok) throw Error(path);
   return path.endsWith("json") ? r.json() : r.arrayBuffer();
@@ -101,11 +103,13 @@ function roadDistance(road) {
     data[i] = Math.min(250, Math.round(Math.sqrt(f[i]) * 25));
   return data;
 }
-export async function terrain() {
+// 2.0 • Cada capítulo carrega só o próprio mapa (a página recarrega na marcha).
+export async function terrain(chapter = 1, player = 0) {
+  const folder = FOLDERS[chapter] || FOLDERS[1];
   const [map, h, r] = await Promise.all(
-    ["mapa.json", "alturas.f32.bin", "estradas.u8.bin"].map(loadFile),
+    ["mapa.json", "alturas.f32.bin", "estradas.u8.bin"].map((n) => loadFile(n, folder)),
   );
-  return world(map, new Float32Array(h), new Uint8Array(r));
+  return world(valdoriaMap(map, player), new Float32Array(h), new Uint8Array(r));
 }
 export async function view(w, progress) {
   if (window.assetPath)
@@ -149,7 +153,7 @@ export async function view(w, progress) {
   scene.add(new T.HemisphereLight(0xfff7ec, 0xcac6bb, 1.53), sun, sun.target);
   const ray = new T.Raycaster(),
     ctx = $("overlay").getContext("2d"),
-    gl = new GLTFLoader(),
+    gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
     tl = new T.TextureLoader();
   const assets = new CharacterAssets(),
     models = {},
@@ -356,7 +360,21 @@ export async function view(w, progress) {
   const trees = plant(scene, w, bark, leaves);
   const wind = plantBrush(scene, w, leaves);
   const capital = imperial(scene, w, stone);
+  // 2.0 • Valdória: a cidade entra antes da névoa para ser escurecida por ela.
+  let city = null;
+  if (w.chapter === 2) {
+    progress(93, "Erguendo as muralhas de Valdória");
+    const [wood, woodNormal] = await Promise.all([tex("castle_wood_albedo"), tex("castle_wood_normal", false)]);
+    city = await valdoriaCity(scene, w, gl, { wood, woodNormal, stone }, w.map.roles.empire);
+  }
   const { vision, overlay, refresh } = fog(scene);
+  if (city) {
+    const poly = w.map.muralha.pontos;
+    vision.boost = new Uint8Array(320 * 320);
+    for (let j = 0; j < 320; j++)
+      for (let i = 0; i < 320; i++)
+        if (wallDistance(poly, (i - 160) * 2 + 1, (j - 160) * 2 + 1) < 24) vision.boost[i + 320 * j] = 190;
+  }
   const drawPlot = plotView(scene, w, models, folder, ctx, project);
   const ruins = debris(scene, stone);
   const jewels = gemView(w,scene,vision,project,ctx);
@@ -639,6 +657,16 @@ export async function view(w, progress) {
   }
   function building(b) {
     if (b.type === "acampamento") return campSite(b);
+    const monument = city?.site(b);
+    if (monument) {
+      monument.position.set(b.x, w.h(b.x, b.z) - 0.13, b.z);
+      monument.rotation.y = -b.yaw;
+      monument.userData.h = monument.userData.cityH;
+      monument.userData.site = b;
+      scene.add(monument);
+      objects.set(b.id, monument);
+      return monument;
+    }
     const group = new T.Group(),
       res = ["ouro", "ferro", "madeira"].includes(b.type),
       k = res
@@ -1561,6 +1589,7 @@ export async function view(w, progress) {
     } else rts.apply();
     zoom = rts.distance;
     capital.update(dt);
+    city?.update(s, dt, camera, (p) => intro || vision.visible(p));
     wind(t, s);
     camera.updateMatrixWorld();
     sun.position.copy(focus).add(v(-64, 103, 52));
@@ -1596,7 +1625,9 @@ export async function view(w, progress) {
       let o = objects.get(b.id);
       const ruin = b.destroyed != null && b.hp <= 0,
         age = t - b.destroyed;
-      if ((!ruin && !b.ready && !b.started) || (!intro && !vision.visible(b))) {
+      // 2.0 • Os monumentos do império ficam à vista depois de avistados.
+      const landmark = city && b.team === city.empire && vision.seen(b);
+      if ((!ruin && !b.ready && !b.started) || (!intro && !landmark && !vision.visible(b))) {
         if (o) o.visible = false;
         continue;
       }
@@ -1642,7 +1673,12 @@ export async function view(w, progress) {
       const isHall = b.type === "salao",
         res = tasks.includes(b.type);
       const p = project(b, o.userData.h * o.scale.y + 0.6);
+      // 2.0 • Na cidade imperial só o palácio, os portões e o que está ferido.
+      const quiet =
+        city && b.team === city.empire && !isHall && !focused &&
+        b.type !== "portao" && !(b.hp < (b.maxHp || b.hp));
       if (
+        !quiet &&
         !document.body.classList.contains("first") &&
         p.visible &&
         (focused ||
@@ -1659,7 +1695,9 @@ export async function view(w, progress) {
             : isHall
               ? "♛ " + s.teams[b.team].name + "   " + Math.ceil(b.hp)
               : title[b.type] +
-                (b.hp < 450 ? " • " + Math.ceil(b.hp) + " PV" : "");
+                (b.hp < 450 || (city && b.team === city.empire && b.hp < b.maxHp)
+                  ? " • " + Math.ceil(b.hp) + " PV"
+                  : "");
         let width = ctx.measureText(label).width + 20;
         ctx.fillStyle = "#101d22da";
         ctx.beginPath();

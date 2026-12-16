@@ -100,6 +100,8 @@ import { dist, edge, cell } from "./world.js";
 import { recallStep } from "./recall.js";
 import { towerStep, kingTowers } from "./towers.js";
 import { occupy } from "./occupation.js";
+import { setupWar, warStep } from "./valdoria.js";
+import { applyIdentity } from "./identity.js";
 import { campStep, kingCamps, campRest } from "./camps.js";
 import { ACAMPAMENTO } from "./config/melhorias.js";
 import { kingAdvice } from "./advice.js";
@@ -127,6 +129,7 @@ export const title = {
   acampamento: "Acampamento",
   ferreiro: "Ferreiro",
   casa: "Casa",
+  portao: "Portão",
   hero: "Soberano",
   lc: "Cavaleiro leve",
   hc: "Cavaleiro pesado",
@@ -312,6 +315,7 @@ function pick(seed, index, n) {
 }
 const center = { x: 0, z: 0 },
   step = 0.25;
+export { spawn as spawnUnit };
 function spawn(s, f, p) {
   const u = {
     id: ++s.seq,
@@ -514,6 +518,10 @@ export const incomeText = (r) =>
     .join(" ");
 export function create(w, player = 0, difficulty = 1, seed = 1) {
   w.sync(null);
+  // 2.0 • No Capítulo 2 o mapa já foi montado para o reino do jogador.
+  const roles = w.chapter === 2 ? w.map.roles : null;
+  if (roles) player = roles.player;
+  applyIdentity(roles);
   const s = {
     seq: 0,
     noFort: true,
@@ -544,6 +552,7 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
     awards: [],
   };
   terrainByMatch.set(s, w);
+  if (roles) s.chapter = 2;
   for (let id = 0; id < 3; id++) {
     const f = {
       id,
@@ -564,6 +573,16 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
       priority: pick(seed, 21 + id, 3),
     };
     s.teams.push(f);
+    // 2.0 • Reino ausente (sem nada no mapa) e império (sem trabalhadores:
+    // a cidade vive do tesouro imperial; guarnição em valdoria.js).
+    if (roles && id === roles.absent) {
+      Object.assign(f, { dead: true, absent: true, auto: false });
+      continue;
+    }
+    if (roles && id === roles.empire) {
+      Object.assign(f, { imperial: true, stock: [400, 400, 400, 200] });
+      continue;
+    }
     for (let i = 0; i < 10; i++)
       spawn(
         s,
@@ -575,14 +594,17 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
       );
   }
   for (const f of s.teams) {
+    if (f.absent) continue;
     const at = w.towns[f.id];
-    for (const x of [-1, 1])
-      spawn(s, f, w.near({ x: at.x + x * 2, z: at.z + 4 }));
+    if (!f.imperial)
+      for (const x of [-1, 1])
+        spawn(s, f, w.near({ x: at.x + x * 2, z: at.z + 4 }));
     const h = spawn(s, f, w.near({ x: at.x, z: at.z - 3 }));
     Object.assign(h, { kind: "hero", hp: stats.hero[0], rank: 0, xp: 0 });
     moment(s, f, "Entrou em campo");
   }
   seedGems(w,s);
+  if (roles) setupWar(w, s);
   return s;
 }
 export const owned = (s, f) =>
@@ -1891,8 +1913,8 @@ function worldTick(w, s) {
     next.spawn = dragon.returnAt;
     s.events[6] = next;
   }
-  if (s.time === warTime - 60) note(s, -1, "Guerra Total em 1 minuto", center);
-  if (s.time >= warTime && (s.time - warTime) % 120 === 0) {
+  if (s.chapter !== 2 && s.time === warTime - 60) note(s, -1, "Guerra Total em 1 minuto", center);
+  if (s.chapter !== 2 && s.time >= warTime && (s.time - warTime) % 120 === 0) {
     note(
       s,
       -1,
@@ -2039,7 +2061,9 @@ function worldTick(w, s) {
     const lights = sources(s, id);
     return (u) => inSight(lights, u);
   });
-  pirateStep(w, s, note, move, incoming);
+  // 2.0 • Valdória fica longe do mar: sem piratas. A guerra imperial avança.
+  if (s.chapter !== 2) pirateStep(w, s, note, move, incoming);
+  else warStep(w, s);
   const guardians = s.events.map((e) => e.guard).filter((g) => g?.hp > 0);
   for (let fi = 0; fi < 3; fi++) {
     const f = s.teams[(fi + s.seed + Math.floor(s.time * 4)) % 3];
@@ -2076,6 +2100,7 @@ function worldTick(w, s) {
     }
     if (
       f.auto &&
+      !f.imperial &&
       (s.time === step ||
         s.time % (f.id === s.player ? 5 : [10, 5, 3][s.difficulty]) === 0)
     ) {
@@ -2083,7 +2108,7 @@ function worldTick(w, s) {
       list = owned(s, f);
     }
     // Rei: guarnece torres e ergue torres de campo (towers.js).
-    if (f.auto && !f.civilOnly && s.time % 5 === 0)
+    if (f.auto && !f.civilOnly && !f.imperial && s.time % 5 === 0)
       kingTowers(
         w,
         s,
@@ -2091,7 +2116,7 @@ function worldTick(w, s) {
         list.filter((u) => u.kind !== "w" && u.kind !== "hero" && u.tower == null),
       );
     // Rei: guarnece, ergue e ataca acampamentos (camps.js).
-    if (!f.civilOnly && s.time % 5 === 0)
+    if (!f.civilOnly && !f.imperial && s.time % 5 === 0)
       kingCamps(
         w,
         s,
@@ -2106,7 +2131,8 @@ function worldTick(w, s) {
       formation(w, s, f, list, note);
       if (f.auto && s.time % 1 === 0) {
         royalSupport(w, s, f, note);
-        royalMarch(w, s, f, note);
+        // 2.0 • Em Valdória as frentes do rei são planejadas em valdoria.js.
+        if (s.chapter !== 2) royalMarch(w, s, f, note);
         kingAdvice(w, s, f, note);
         list = owned(s, f);
       }
@@ -2117,7 +2143,9 @@ function worldTick(w, s) {
     a[2] += (q.income * step) / 60;
     f.mood += ((q.target - f.mood) * step) / 22;
     // Com o Salão intacto, é possível se recuperar mesmo sem produção.
-    if (!list.some((u) => u.kind === "w" && !u.train)) {
+    if (f.imperial) {
+      // O império não cresce por trabalhadores (saídas em valdoria.js).
+    } else if (!list.some((u) => u.kind === "w" && !u.train)) {
       f.relief = (f.relief || 0) + step;
       if (f.relief >= 45 && list.length < q.cap) {
         spawn(s, f, hall.gate);
@@ -2126,6 +2154,7 @@ function worldTick(w, s) {
       }
     } else f.relief = 0;
     if (
+      !f.imperial &&
       list.length < q.cap &&
       a[1] > 20 &&
       f.mood >= 40
@@ -2316,7 +2345,7 @@ function worldTick(w, s) {
   if (live.length === 1) {
     victory(s, live[0], "Conquista");
     // 1.20 • A ilha passa a ser nossa (bases militares, minas com nossos trabalhadores).
-    if (live[0].id === s.player) occupy(w, s);
+    if (live[0].id === s.player && s.chapter !== 2) occupy(w, s);
   }
 }
 

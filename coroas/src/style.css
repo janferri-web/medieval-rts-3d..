@@ -1347,3 +1347,230 @@ body[data-frame="conquista"] #heroDock .face,
 body[data-frame="conquista"] .face {
   box-shadow: 0 0 0 2px #d43a2a, 0 0 8px #ff7a5a;
 }
+
+/* 2.0 • Guerra de Valdória: cartão da fase e missão ativa (pouco texto). */
+#goal .warCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 7px 8px;
+  min-width: 150px;
+}
+#goal .warCard > .art {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+#goal .warCard b {
+  display: block;
+  font-size: 13px;
+  color: var(--gold);
+  line-height: 1.1;
+}
+#goal .pips {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 3px;
+}
+#goal .pips i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #efcb8488;
+  background: #0b171e;
+}
+#goal .pips i.done {
+  background: #efcb84;
+  border-color: #efcb84;
+}
+#goal .pips i.now {
+  background: #e0503c;
+  border-color: #ffd7a0;
+  box-shadow: 0 0 6px #e0503c;
+}
+#goal .warBar {
+  display: block;
+  width: 98px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff22;
+  overflow: hidden;
+}
+#goal .warBar em {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #efcb84, #e0503c);
+}
+#goal .missionChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px 4px 6px;
+  color: #fff3d6;
+  border-color: #e0503c99;
+}
+#goal .missionChip > .art {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+#goal .missionChip span {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+#goal .missionChip small {
+  display: block;
+  font-weight: 500;
+  opacity: 0.75;
+}
+#goal .missionChip.late small {
+  color: #ff9a80;
+  opacity: 1;
+}
+.warPhases p {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  margin: 0 0 6px;
+  opacity: 0.55;
+}
+.warPhases p.now,
+.warPhases p.done {
+  opacity: 1;
+}
+.warPhases p.now b {
+  color: #ff9a80;
+}
+.warPhases .art {
+  width: 32px;
+  height: 32px;
+  grid-row: span 2;
+}
+.warPhases small {
+  display: block;
+  opacity: 0.8;
+}
+.warNote {
+  opacity: 0.8;
+  font-size: 12px;
+}
+.warBrief {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.warBrief img {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid #efcb84;
+  flex: none;
+}
+.warBrief p {
+  margin: 0;
+}
+.warTribute {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--gold);
+  font-size: 12px;
+}
+.warTribute .art {
+  width: 20px;
+  height: 20px;
+}
+@media (max-height: 340px) {
+  #goal .warCard > .art {
+    width: 26px;
+    height: 26px;
+  }
+  #goal .warBar {
+    width: 80px;
+  }
+  .warBrief img {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* No Modo Herói (centro superior): cartão e missão lado a lado, numa faixa. */
+body.chapter2.piloting #goal {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+body.chapter2.piloting #goal button.warCard,
+body.chapter2.piloting #goal button.missionChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 9px 4px 5px;
+}
+body.chapter2.piloting #goal .warCard > .art {
+  width: 26px;
+  height: 26px;
+}
+body.chapter2.piloting #goal .missionChip > .art {
+  width: 22px;
+  height: 22px;
+}
+body.chapter2.piloting #goal button.missionChip small {
+  display: inline;
+  margin-left: 5px;
+}
+body.chapter2.piloting #goal .pips {
+  margin: 2px 0;
+}
+body.chapter2.piloting #goal button.missionChip {
+  border-color: #e0503caa;
+}
+@media (max-width: 730px) {
+  body.chapter2.piloting #goal {
+    display: flex;
+    top: calc(var(--pad) + 52px);
+    left: calc(var(--pad) + clamp(80px, 23vh, 149px) + 12px);
+    transform: none;
+  }
+  body.chapter2.piloting #goal .warCard b,
+  body.chapter2.piloting #goal .warBar {
+    display: none;
+  }
+}
+/* Diálogo do Capítulo 2: o rodapé com "Marchar" fica sempre à vista. */
+body.chapter2 #modal article > footer {
+  position: sticky;
+  bottom: -2px;
+  z-index: 2;
+  background: linear-gradient(#0f1f2600, #0f1f26f2 22%);
+  padding-top: 10px;
+}
+.warTribute .mapChip {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 4px;
+  font-size: 12px;
+  border-radius: 14px;
+  background: #0b171e;
+  border: 1px solid #efcb8466;
+  color: var(--gold);
+}
+.warTribute .mapChip .art {
+  width: 20px;
+  height: 20px;
+}
+@media (max-height: 340px) {
+  body.chapter2 .warBrief img {
+    display: none;
+  }
+  body.chapter2 .warBrief p {
+    font-size: 12px;
+  }
+}

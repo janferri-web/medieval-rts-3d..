@@ -103,9 +103,11 @@ import { gear, exchange, skillPlan, cooldown } from "./heroes.js";
 import { useTower, shelter, vacate, garrison } from "./towers.js";
 import { requestCamp } from "./camps.js";
 import { note as logNote } from "./game.js";
-import { TORRES, ACAMPAMENTO } from "./config/melhorias.js";
+import { TORRES, ACAMPAMENTO, GUERRA } from "./config/melhorias.js";
 import { skillBar, arsenal, journal } from "./heroUI.js";
 import { terrain, view } from "./view";
+import { requestedChapter, requestedKingdom, setChapterRequest } from "./chapter.js";
+import { setTribute, isWar, missionInfo, phaseName, warProgress } from "./valdoria.js";
 import {
   create,
   HERO_DEFEAT,
@@ -141,9 +143,25 @@ const progress = (n, t) => {
 };
 async function start() {
   installArt();
-  const w = await terrain(),
+  // 2.0 • Capítulo da página: o Capítulo 2 só abre com Valdória desbloqueada,
+  // e com um reino que venceu o Capítulo 1.
+  const boot = (() => {
+    let c = null;
+    try {
+      c = loadCareer(localStorage);
+    } catch {}
+    const open = !!c?.campanha?.regioes?.includes("valdoria");
+    const asked = requestedChapter();
+    const won = c?.campanha?.vencidos || [];
+    const kingdom = requestedKingdom();
+    const chapter = asked === 2 && open && window.location.hash !== "#treino-piratas" ? 2 : 1;
+    if (asked === 2 && chapter === 1) setChapterRequest(1);
+    return { chapter, kingdom: chapter === 2 ? (won.includes(kingdom) ? kingdom : won.at(-1) ?? kingdom ?? 0) : 0, won };
+  })();
+  document.body.classList.toggle("chapter2", boot.chapter === 2);
+  const w = await terrain(boot.chapter, boot.kingdom),
     v = await view(w, progress);
-  let s = create(w),
+  let s = create(w, boot.kingdom),
     selection = new Set(),
     circle = null,
     tool = "",
@@ -227,7 +245,8 @@ async function start() {
   // Atalho opcional no pacote offline. O treino usa dados separados da carreira.
   const training = window.location.hash === "#treino-piratas";
   const suffix = training ? ".treino-piratas" : "";
-  const saveKey = "imperio.coroas.2" + suffix,
+  // 2.0 • O Capítulo 2 grava num espaço próprio (o save da ilha fica intacto).
+  const saveKey = "imperio.coroas.2" + suffix + (boot.chapter === 2 ? ".valdoria" : ""),
     medalsKey = "imperio.coroas.honras" + suffix;
   let location = null;
   let priority = 0,
@@ -1176,7 +1195,28 @@ async function start() {
         btn("new", "Nova partida") +
         "</div>";
     }
-    if (id === "new" || id === "first") {
+    if ((id === "new" || id === "first") && boot.chapter === 2) {
+      // 2.0 • Capítulo 2: só o Modo Herói; reino entre os que venceram a ilha.
+      h = "Capítulo 2 · Valdória";
+      const terr = career.campanha.territorio;
+      body =
+        `<div class="warBrief"><img alt="" src="${kingImage(s.player)}"><p><b>O rei marcha contra o império.</b> Ajude o exército, cumpra missões e derrube o palácio.</p></div>` +
+        '<div class="realms" role="group" aria-label="Reino da campanha">' +
+        boot.won
+          .map(
+            (i) =>
+              `<button data-act="realm-${i}" aria-pressed="${s.player === i}" class="realmCard team${i}">${portrait(s.teams[i])}<span><b>${names[i]}</b><small>${heroes[i]} · vencedor da ilha</small></span>${crests[i]}</button>`,
+          )
+          .join("") +
+        '</div><h4>Dificuldade</h4><div class="tiles">' +
+        ["Fácil", "Normal", "Difícil"].map((n, i) => btn("level-" + i, n, "", s.difficulty === i ? "gold" : "")).join("") +
+        "</div>" +
+        `<p class="warTribute">${terr ? `${pic("gold")} Tributo da ilha: ${incomeText(terr.tributo)}` : ""}<button class="mapChip" data-act="worldmap">${pic("compass")}Mapa</button></p>`;
+      foot =
+        btn("startHero", "Marchar com " + heroes[s.player], "Herói chega no nível 6", "gold") +
+        btn("island", "Voltar à ilha", "Capítulo 1") +
+        (id === "first" ? (readStore(saveKey) ? btn("load", "Continuar salvo") : "") : btn("cancel", "Cancelar"));
+    } else if (id === "new" || id === "first") {
       h = "Três Coroas";
       body =
         '<div class="realms" role="group" aria-label="Escolha seu reino">' +
@@ -1282,7 +1322,28 @@ async function start() {
       body =
         "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. A mordida de Varkor marca o chão: role no fechamento. Retornar (tecla T) leva o herói à praça após 6 s parado; dano, movimento, golpe, técnica ou esquiva interrompem, e a escolta volta andando.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Cada herói tem uma vida. Se o seu cair, a partida termina. Para vencer, derrube os Salões dos rivais, mesmo que eles já tenham perdido seus heróis.</p>";
     }
-    if (id === "goals") {
+    if (id === "goals" && isWar(s)) {
+      // 2.0 • Guerra de Valdória: as cinco fases com o que falta em cada uma.
+      const n = s.war.phase,
+        tips = [
+          "O exército se organiza no acampamento.",
+          "Tome a planície e os povoados.",
+          "Escolte as catapultas até um portão.",
+          "Entre pela brecha com o exército.",
+          "Derrube o palácio imperial.",
+        ];
+      h = "Guerra de Valdória";
+      body =
+        '<div class="warPhases">' +
+        GUERRA.fases
+          .map(
+            (f, i) =>
+              `<p class="${i < n - 1 ? "done" : i === n - 1 ? "now" : ""}">${pic(["tent", "flag", "catapult", "gate", "eagle"][i])}<b>${f}</b><small>${tips[i]}</small></p>`,
+          )
+          .join("") +
+        "</div>" +
+        `<p class="warNote">${Math.round(warProgress(s) * 100)}% da guerra · o rei comanda o exército; o herói ajuda onde quiser.</p>`;
+    } else if (id === "goals") {
       const badges = {
         "Coração de Varkor": "Domine a Caldeira após a queda do dragão",
         "Coroa roubada": "Tome o Coração depois do golpe final de outro reino",
@@ -1656,6 +1717,13 @@ async function start() {
       return;
     }
     if (type === "realm" || type === "level") {
+      if (type === "realm" && boot.chapter === 2) {
+        if (+k !== s.player && boot.won.includes(+k)) {
+          setChapterRequest(2, +k);
+          setTimeout(() => window.location.reload(), 60);
+        }
+        return;
+      }
       if (type === "realm") {
         s.player = +k;
         if (modal === "first")
@@ -1698,7 +1766,31 @@ async function start() {
       dialog("worldmap");
       return;
     }
-    if (id === "march") return;
+    if (id === "march") {
+      // 2.0 • Marcha para Valdória: grava o capítulo e recarrega (um mapa por vez).
+      career = loadCareer(store);
+      if (!career.campanha.regioes.includes("valdoria")) return;
+      const won = career.campanha.vencidos;
+      setChapterRequest(2, won.includes(s.player) ? s.player : won.at(-1) ?? s.player);
+      document.body.classList.add("marching");
+      setTimeout(() => window.location.reload(), 60);
+      return;
+    }
+    if (id === "mission") {
+      // 2.0 • A missão mostra o lugar; o herói decide se vai.
+      const m = missionInfo(s.war?.mission);
+      if (m && !m.done && !m.failed) {
+        follow = false;
+        v.panTo(m);
+        show(m.nome, 2.6, m, { icon: pic(m.icone) });
+      }
+      return;
+    }
+    if (id === "island") {
+      setChapterRequest(1);
+      setTimeout(() => window.location.reload(), 60);
+      return;
+    }
     if (id === "careerBack") {
       dialog(careerBack === "resume" ? "" : careerBack);
       return;
@@ -1759,9 +1851,11 @@ async function start() {
       if (id === "startHero") {
         setPilot(s, true);
         // 1.20 • Presente do rei já equipado (uma vez por partida, só o jogador).
-        s.chapter = 1;
+        s.chapter = boot.chapter;
         career = loadCareer(store);
         if (career.campanha.recompensa) grantGift(s, me(), career.campanha.recompensa);
+        // 2.0 • O tributo da ilha conquistada abastece a guerra.
+        if (isWar(s)) setTribute(s, career.campanha.territorio?.tributo);
       }
       lastHero = null;
       follow = true;
@@ -3005,6 +3099,7 @@ async function start() {
       v,
       action,
       selected,
+      follow: (on) => (follow = !!on),
       advance: (n) => {
         for (let i = 0; i < n * 4 && s.winner == null; i++)
           tick(w, s, me().heroMode ? pad.vector(v.rts.yaw) : null);

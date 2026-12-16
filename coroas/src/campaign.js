@@ -173,10 +173,10 @@ ${region(606, 270, won ? "Império de Valdória" : "Além das montanhas", won ? 
 <g transform="translate(70 380)"><circle r="26" fill="#efe0b8" stroke="#5a3a1a" stroke-width="1.4"/><path d="M0 -24L5 0L0 24L-5 0Z" fill="#6a2a1a"/><path d="M-24 0L0 -5L24 0L0 5Z" fill="#3a2a1a"/><text y="-30" text-anchor="middle" class="mlbl small">N</text></g>
 <g transform="translate(560 40)"><rect x="-90" y="-18" width="180" height="30" rx="4" fill="#efe0b8" stroke="#5a3a1a" stroke-width="1.4"/><text y="3" text-anchor="middle" class="mttl">Campanha Imperial</text></g>
 </svg>`;
-  const canMarch = false; // Valdória chega na 2.0
+  const canMarch = true; // 2.0: o Capítulo 2 está jogável
   const legend = `<div class="mapLegend">${terr ? `<span class="trib">${pic("gold")}Tributo da ilha para a guerra: ${tribute(terr)}</span>` : ""}<span class="l done">Conquistado</span><span class="l next">Revelado</span><span class="l unknown">Desconhecido</span></div>`;
   const foot =
-    `<button data-act="march" class="gold" ${won && canMarch ? "" : "disabled"} title="${won ? "O Capítulo 2 chega na versão 2.0" : "Vença o Capítulo 1 com o herói"}">${won ? (canMarch ? "Marchar para Valdória" : "Valdória · na 2.0") : "Valdória · bloqueada"}<small>${won ? "Capítulo 2 em preparação" : "Vença o Capítulo 1"}</small></button>` +
+    `<button data-act="march" class="gold" ${won && canMarch ? "" : "disabled"} title="${won ? "Capítulo 2 · Guerra imperial" : "Vença o Capítulo 1 com o herói"}">${won ? (canMarch ? "Marchar para Valdória" : "Valdória · na 2.0") : "Valdória · bloqueada"}<small>${won ? "Capítulo 2 · Guerra imperial" : "Vença o Capítulo 1"}</small></button>` +
     `<button data-act="startHero">Capítulo 1<small>${heroes[realm]} · ${names[realm]}</small></button>` +
     (c.pendente ? '<button data-act="rewards">Recompensa<small>Escolha pendente</small></button>' : "") +
     `<button data-act="${opts.back || "mapBack"}">${opts.backLabel || "Voltar"}</button>`;

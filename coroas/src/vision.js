@@ -15,6 +15,9 @@ export class Vision {
         for (let i = 0; i < cells; i++)
           if (saved.charCodeAt(i >> 3) & (1 << (i % 8))) this.memory[i] = 91;
       }
+      // 2.0 • Marcos avistados de longe (a cidade imperial) ficam mais claros.
+      if (this.boost)
+        for (let i = 0; i < cells; i++) if (this.memory[i]) this.memory[i] = Math.max(this.memory[i], this.boost[i]);
     }
     this.time = s.time;
     this.player = s.player;
@@ -41,7 +44,7 @@ export class Vision {
         let n = i + size * j,
           d = R - Math.sqrt((cx - i) ** 2 + (cz - j) ** 2);
         if (d <= 0) continue;
-        if (d > 1) this.memory[n] = 91;
+        if (d > 1) this.memory[n] = Math.max(this.memory[n], 91);
         this.data[n] = Math.max(this.data[n], Math.min(255, d * 75));
       }
   }

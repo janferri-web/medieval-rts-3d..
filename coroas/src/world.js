@@ -1,4 +1,5 @@
-import { saplings } from "./groves.js";
+import { saplings, setFields } from "./groves.js";
+import { setPasses } from "./gems.js";
 // Todos os pontos usam metros e o eixo Z do mapa do Drive.
 export const keys = ["J", "A", "F"],
   N = 641;
@@ -19,7 +20,26 @@ export function edge(b, u) {
     Math.max(0, Math.abs(z) - b.d / 2),
   );
 }
+// 2.0 • Distância com sinal até a muralha (negativa por dentro).
+export function wallDistance(poly, x, z) {
+  let d = Infinity,
+    inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j],
+      [bx, bz] = poly[i],
+      dx = bx - ax,
+      dz = bz - az,
+      t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
+    if (bz > z !== az > z && x < ((ax - bx) * (z - bz)) / (az - bz) + bx) inside = !inside;
+  }
+  return inside ? -d : d;
+}
 export function world(map, height, road) {
+  // 2.0 • Capim e passagens das joias seguem o mapa carregado.
+  setFields(map.capim);
+  setPasses(map.passagens);
+  const chapter = map.capitulo || 1;
   const blocked = new Uint8Array(N * N),
     sites = [],
     trees = [],
@@ -49,6 +69,8 @@ export function world(map, height, road) {
     sites.push(b);
   }
   function reserve(b) {
+    // 2.0 • Portão em ruínas libera a passagem.
+    if (b.type === "portao" && b.destroyed != null) return;
     const { x, z, w, d } = b;
     const r = Math.ceil(Math.hypot(w, d) / 2 + 2);
     for (let a = -r; a <= r; a++)
@@ -61,13 +83,26 @@ export function world(map, height, road) {
   }
   keys.forEach((k, f) => {
     const p = (id) => pair(map.pontos_xz[id + k]),
-      a = (-map.reinos[k].rotacao_graus * Math.PI) / 180;
+      a = (-map.reinos[k].rotacao_graus * Math.PI) / 180,
+      realm = map.reinos[k];
     towns.push(p(""));
+    if (realm.ausente) return;
     for (const lot of map.lotes[k]) {
       const type = lot.id.slice(4);
       if (["casa", "salao", "quartel", "estabulo", "ferreiro"].includes(type))
         site(f, type, lot.x, lot.z, lot.largura, lot.profundidade, a);
     }
+    // 2.0 • A cidade imperial não tem minas nem torre de campo: portões e
+    // torres da muralha vêm do mapa.
+    if (realm.papel === "imperio") {
+      for (const g of map.portoes || []) {
+        site(f, "portao", g.x, g.z, g.largura, g.profundidade, g.yaw);
+        sites.at(-1).portao = g.id;
+      }
+      for (const t of map.torres || []) site(f, "torre", t.x, t.z, 6, 6, 0);
+      return;
+    }
+    if (realm.recursos === false) return;
     for (const [id, type, w] of [
       ["i", "ferro", 8],
       ["g", "ouro", 8],
@@ -102,15 +137,40 @@ export function world(map, height, road) {
     for (let a = -1; a <= 1; a++)
       for (let b = -1; b <= 1; b++) blocked[cell(x + a, z + b)] = 1;
   }
+  // 2.0 • Muralha da cidade imperial: corpo de pedra intransponível. Os vãos dos
+  // portões ficam com o próprio sítio (bloqueado enquanto o portão estiver de pé).
+  const wall = map.muralha;
+  if (wall?.pontos) {
+    const half = (wall.espessura || 3.6) / 2 + 0.6;
+    const gates = (map.portoes || []).map((g) => ({ ...g, c: Math.cos(g.yaw), s: Math.sin(g.yaw) }));
+    for (let i = 0; i < N * N; i++) {
+      const { x, z } = point(i);
+      if (Math.abs(x) > 140 || z > -60 || z < -275) continue;
+      const d = wallDistance(wall.pontos, x, z);
+      if (Math.abs(d) > half) continue;
+      if (gates.some((g) => Math.abs((x - g.x) * g.c + (z - g.z) * g.s) < g.largura / 2 && Math.abs((z - g.z) * g.c - (x - g.x) * g.s) < 6)) continue;
+      blocked[i] = 1;
+    }
+  }
   // Os terrenos sugeridos só ficam reservados nas aldeias controladas pelo simulador.
   const natural = blocked.slice();
   for (const b of sites) reserve(b);
   // Exclui bolsões desconectados antes de escolher portas, pontos de coleta e destinos.
   const queue = new Int32Array(N * N);
+  // 2.0 • A cidade murada é um bolsão fechado enquanto os portões resistem:
+  // a enchente também parte da praça imperial, para o interior continuar
+  // navegável (e alcançável assim que um portão cair).
+  const seeds = [{ x: 0, z: 0 }];
+  if (map.muralha) seeds.push(pair(map.pontos_xz.e || [0, -168]));
   function flood() {
-    queue[0] = cell(0, 0);
-    blocked[queue[0]] = 2;
-    let tail = 1;
+    let tail = 0;
+    for (const p of seeds) {
+      const i = cell(p.x, p.z);
+      if (blocked[i] === 0) {
+        blocked[i] = 2;
+        queue[tail++] = i;
+      }
+    }
     for (let head = 0; head < tail; head++) {
       const i = queue[head];
       for (const d of [N, -N, 1, -1])
@@ -265,7 +325,9 @@ export function world(map, height, road) {
   for (const b of sites) access(b);
   function access(b) {
     const town = towns[b.team];
-    const [x, z] = local(b, town.x, town.z);
+    let [x, z] = local(b, town.x, town.z);
+    // 2.0 • O cerco a um portão acontece pelo lado de fora (oposto à cidade).
+    if (b.type === "portao") [x, z] = [-x, -z];
     let ux = 0,
       uz = 0;
     if (Math.abs(x) > Math.abs(z)) ux = Math.sign(x) * (b.w / 2 + 1.8);
@@ -353,6 +415,7 @@ export function world(map, height, road) {
     }
   }
   return {
+    chapter,
     sync,
     access,
     sites,

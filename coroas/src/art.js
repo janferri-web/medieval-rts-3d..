@@ -407,6 +407,39 @@ art.investida =
   ) +
   g("violet", "M37 3L29 16L34 16L27 28L44 11L38 11L43 3Z", "#1d1740", 1.2) +
   pen("M20 34L24 31L22 29L27 25", "#d3fbff", 1.5);
+// 2.0 • Guerra de Valdória: águia imperial, catapulta, joia, garra, trompa
+// e portão, no mesmo traço dos demais ícones.
+art.eagle =
+  g("red", "M24 10L30 16L44 12L40 20L46 22L36 28L38 34L28 30L24 44L20 30L10 34L12 28L2 22L8 20L4 12L18 16Z", "#4a0c16", 1.4) +
+  g("coin", "M20 8Q24 2 28 8L27 14H21Z", "#6b4414", 1.2) +
+  g("coin", "M27 9L33 10L27 12Z", "#6b4414", 1) +
+  pen("M24 18V30M19 22L24 26L29 22", "#ffe3a1", 1.4);
+art.catapult =
+  g("timber", "M6 38H42L40 34H8Z") +
+  g("timber", "M14 34L24 18L34 34", "#3a2a1c", 2.2) +
+  g("timber", "M23 25L40 7", "#3a2a1c", 3) +
+  g("silver", "M37 4Q44 3 43 10Q38 12 36 7Z") +
+  g("iron", "M9 44A4 4 0 1 1 17 44A4 4 0 1 1 9 44ZM31 44A4 4 0 1 1 39 44A4 4 0 1 1 31 44Z") +
+  g("silver", "M4 10A4 4 0 1 1 12 10A4 4 0 1 1 4 10Z");
+art.gem =
+  g("violet", "M12 18L18 8H30L36 18L24 42Z", "#2a1650", 1.4) +
+  pen("M12 18H36M18 8L24 18L30 8M24 18V42", "#e2d6ff", 1.1) +
+  pen("M38 6L40 2M42 10L46 9M8 8L5 5", "#fff0be", 1.6);
+art.claw =
+  g("silver", "M10 40Q8 22 20 8Q16 24 18 40Z") +
+  g("silver", "M20 42Q20 22 32 8Q27 26 28 42Z") +
+  g("silver", "M30 42Q32 26 42 14Q38 30 38 42Z") +
+  pen("M8 44H40", "#8a3a2a", 2.4);
+art.horn =
+  g("cream", "M6 34Q8 20 26 14L40 6L44 16L30 20Q18 24 16 38Z") +
+  g("coin", "M38 5L45 17", "#6b4414", 3) +
+  g("bronze", "M5 33L16 39L14 43L3 37Z") +
+  pen("M22 30Q26 36 32 34M24 40Q30 44 36 40", "#fff0be", 1.4);
+art.gate =
+  g("red", "M4 44V14H12V8H16V14H32V8H36V14H44V44Z", "#4a1a12", 1.4) +
+  g("#17232a", "M16 44V28Q24 18 32 28V44Z") +
+  pen("M18 30V44M22 25V44M26 25V44M30 30V44M16 34H32M16 39H32", "#9aa3ad", 1.3) +
+  g("coin", "M20 6H28V2H20Z", "#6b4414", 1);
 export function installArt() {
   const sprite = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   sprite.setAttribute("class", "atlas");

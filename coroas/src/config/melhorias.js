@@ -438,7 +438,7 @@ export const ACAMPAMENTO = {
 export const CAMPANHA = {
   regioes: [
     { id: "coroas", nome: "Ilha das Três Coroas", capitulo: 1 },
-    { id: "valdoria", nome: "Império de Valdória", capitulo: 2, jogavel: false },
+    { id: "valdoria", nome: "Império de Valdória", capitulo: 2, jogavel: true },
   ],
   recompensas: ["guarda_imperial", "amuleto_conquistadores", "coroa_comandante"],
   // Uma linha por recompensa, na cerimônia.
@@ -459,4 +459,52 @@ export const OCUPACAO = {
   porMina: 2,
   // [madeira, alimento, ouro, ferro] por minuto, por local ocupado com trabalhadores.
   tributo: { ouro: [0, 0, 6, 0], ferro: [0, 0, 0, 6], madeira: [8, 0, 0, 0], lavoura: [0, 8, 0, 0] },
+};
+
+// 2.0 • Capítulo 2: a Guerra Imperial em Valdória (src/valdoria.js).
+// O jogador controla só o herói; o rei conduz o nosso exército e o império
+// reage. A guerra avança por fases ligadas ao que acontece no mapa.
+export const GUERRA = {
+  fases: ["Chegada", "Campos exteriores", "Avanço imperial", "Entrada na cidade", "Conquista imperial"],
+  chegada: 40, // s de chegada antes das primeiras saídas
+  // Pontos de controle fora da cidade (planície e os dois povoados).
+  pontos: { raio: 18, posse: 18 }, // s com tropas sem rivais para tomar
+  avanco: { pontos: 2, tempo: 480 }, // fase 3: dois pontos ou o relógio
+  legiao: {
+    intervalo: [110, 95, 80], // s entre saídas por dificuldade
+    tamanho: [3, 4, 5],
+    limite: [6, 8, 10], // soldados imperiais fora das muralhas
+    tipos: ["sp", "sw", "ar", "sw", "sp", "lc", "ar", "hc"],
+  },
+  guarnicao: 10, // defensores dentro da cidade no início
+  // O grande exército que o rei enviou (chega com o herói).
+  exercito: ["sw", "sw", "sw", "sp", "sp", "sp", "ar", "ar", "ar", "lc", "lc", "hc"],
+  reforcoGuarnicao: { intervalo: 120, maximo: 12 },
+  vida: { salao: 3600, portao: 3200, torre: 900, quartel: 900, estabulo: 800, ferreiro: 700, casa: 450 },
+  cerco: {
+    catapultas: 3,
+    vida: 760,
+    velocidade: 2.4,
+    alcance: 44,
+    distancia: 36, // m do portão onde a catapulta arma
+    dano: 140, // por pedra no portão (as torres recebem 60%)
+    cadencia: 8, // s entre pedras
+    ataque: 16, // dano por segundo de cada soldado imperial colado nela
+    reposicao: 140, // s até o rei mandar outra catapulta perdida
+  },
+  reforcos: { intervalo: 120, tamanho: 5, tipos: ["sw", "ar", "sp", "lc", "sw"] },
+  // Tributo da ilha conquistada (por minuto) e nível inicial do herói.
+  heroi: { xpInicial: 90 },
+  missoes: {
+    intervalo: 22, // s entre ofertas
+    prazo: 120, // s para cumprir (depois some sem castigo)
+    socorro: { ouro: 40, xp: 30 },
+    acampamento: { ouro: 30, xp: 20 },
+    reforcos: { ouro: 35, xp: 25 },
+    povoado: { recursos: [60, 60, 40, 20], ouro: 30, xp: 30 },
+    criatura: { ouro: 30, xp: 30, bonus: 0.12, duracao: 150 },
+    joia: { ouro: 60, xp: 30 },
+    vitoria: { ouro: 50, xp: 25 },
+    coluna: { ouro: 50, xp: 40 },
+  },
 };

@@ -30,10 +30,11 @@ const fields = [
 ];
 export const halfLength = 7.4,
   halfWidth = 3.25;
-export const brush = fields.map(([x, z, degrees], id) => {
+const toBrush = ([x, z, degrees], id) => {
   const angle = (degrees * Math.PI) / 180;
   return { id, x, z, nx: Math.cos(angle), nz: Math.sin(angle) };
-});
+};
+export const brush = fields.map(toBrush);
 // A partida guarda só os IDs. O catálogo e os troncos nunca mudam.
 export function drawFields(pick) {
   const ids = [0, 1, 2];
@@ -41,7 +42,7 @@ export function drawFields(pick) {
   for (let i = 0; i < 3; i++) ids.push(15 + i * 3 + pick(106 + i, 3));
   return ids;
 }
-const layouts = new WeakMap();
+let layouts = new WeakMap();
 export function fieldsFor(s) {
   const ids = s.fieldIds;
   let active = layouts.get(ids);
@@ -51,9 +52,21 @@ export function fieldsFor(s) {
   }
   return active;
 }
-export const saplings = fields.flatMap(([x, z, degrees, ...points], field) =>
-  points.map(([x, z], variant) => ({ x, z, field, variant })),
-);
+const toSaplings = (list) =>
+  list.flatMap(([x, z, degrees, ...points], field) =>
+    points.map(([x, z], variant) => ({ x, z, field, variant })),
+  );
+export const saplings = toSaplings(fields);
+// 2.0 • Cada capítulo tem as próprias faixas de capim (mapa.json: capim). As
+// listas exportadas são trocadas no lugar, para todos os módulos verem o mesmo.
+const island = fields.slice();
+export function setFields(list = island) {
+  if (!list || list.length !== island.length) list = island;
+  fields.splice(0, fields.length, ...list);
+  brush.splice(0, brush.length, ...fields.map(toBrush));
+  saplings.splice(0, saplings.length, ...toSaplings(fields));
+  layouts = new WeakMap();
+}
 export function fieldPoint(b, across, along) {
   return {
     x: b.x + across * b.nx - along * b.nz,

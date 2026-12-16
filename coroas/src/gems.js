@@ -25,6 +25,12 @@ const passes = [
   { x: 0, z: -67 }, // Areia e Falcão
   { x: 44, z: 26 }, // Falcão e Aurora
 ];
+// 2.0 • O mapa de Valdória traz as próprias passagens (mapa.json: passagens).
+const islandPasses = passes.map((p) => ({ ...p }));
+export function setPasses(list = islandPasses) {
+  if (!Array.isArray(list) || list.length !== 3) list = islandPasses;
+  passes.splice(0, 3, ...list.map((p) => ({ x: p.x, z: p.z })));
+}
 function syncCarriers(s) {
   for (const f of s.teams) f.gemMask = 0;
   for (const g of s.gems)

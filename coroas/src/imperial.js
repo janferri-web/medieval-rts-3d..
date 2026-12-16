@@ -149,6 +149,8 @@ export function imperial(scene, w, stone) {
     ctx.restore();
   }
   for (const [i, t] of w.towns.entries()) {
+    // 2.0 • Em Valdória só o acampamento aliado tem praça de mosaico.
+    if (w.map?.roles && i !== w.map.roles.player) continue;
     paint(i, i);
     const map = new T.CanvasTexture(
       Object.assign(document.createElement("canvas"), {
