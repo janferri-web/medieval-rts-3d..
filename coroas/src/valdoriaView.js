@@ -11,6 +11,8 @@ import { IMPERIO } from "./chapter.js";
 
 const DIR = "./08_Valdoria/";
 const NEAR = 95; // m: abaixo disso, modelo detalhado; acima, versão leve.
+const CROWD_NEAR = 48; // m do ponto olhado: casas de enfeite detalhadas
+const CROWD_MAX = 14; // casas de enfeite detalhadas de cada tipo, no máximo
 const v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const M = (x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = sx, sz = sx) =>
   new T.Matrix4().compose(
@@ -284,16 +286,20 @@ function crowd(scene, model, list) {
   const near = make(model.near, true),
     far = make(model.far, false);
   let last = null;
-  function update(cam) {
-    if (last && last.distanceToSquared(cam) < 16) return;
-    last = (last || v3()).copy(cam);
+  // Detalhe só perto do ponto que a câmera olha, e no máximo CROWD_MAX casas.
+  function update(focus) {
+    if (last && last.distanceToSquared(focus) < 9) return;
+    last = (last || v3()).copy(focus);
+    const order = list
+      .map((it) => [Math.hypot(it.x - focus.x, it.z - focus.z), it])
+      .sort((p, q) => p[0] - q[0]);
     let a = 0,
       b = 0;
-    for (const it of list) {
-      const d = Math.hypot(it.x - cam.x, it.z - cam.z);
-      if (d < NEAR) for (const m of near) m.setMatrixAt(a, it.m);
+    for (const [d, it] of order) {
+      const close = d < CROWD_NEAR && a < CROWD_MAX;
+      if (close) for (const m of near) m.setMatrixAt(a, it.m);
       else for (const m of far) m.setMatrixAt(b, it.m);
-      d < NEAR ? a++ : b++;
+      close ? a++ : b++;
     }
     for (const m of near) (m.count = a), (m.instanceMatrix.needsUpdate = true);
     for (const m of far) (m.count = b), (m.instanceMatrix.needsUpdate = true);
@@ -852,10 +858,17 @@ export async function valdoriaCity(scene, w, gl, tex, empire) {
     g.removeFromParent();
     return g;
   }
+  const look = v3(),
+    focus = v3();
   function update(s, dt, camera, visible) {
     const t = s.time;
     wave.value = t;
-    for (const c of crowds) c.update(camera.position);
+    // Ponto do chão que a câmera olha (o centro da tela).
+    camera.getWorldDirection(look);
+    const ground = w.h(camera.position.x, camera.position.z);
+    const k = look.y < -0.05 ? (camera.position.y - ground) / -look.y : 60;
+    focus.set(camera.position.x + look.x * k, 0, camera.position.z + look.z * k);
+    for (const c of crowds) c.update(focus);
     // fumaça
     for (let i = 0; i < chimneys.length; i++) {
       const c = chimneys[i];

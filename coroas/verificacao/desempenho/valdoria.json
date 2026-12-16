@@ -1,0 +1,45 @@
+{
+ "observacao": "SwiftShader (CPU), 844x390: compara cenas; não é FPS do celular",
+ "antes_lod_palacio": {
+  "mediana_ms": 829.9,
+  "chamadas": 494,
+  "triangulos": 4200008
+ },
+ "depois": {
+  "ilha-heroi": {
+   "mediana_ms": 485.6,
+   "chamadas": 170,
+   "triangulos": 646262
+  },
+  "ilha-longe": {
+   "mediana_ms": 598.9,
+   "chamadas": 308,
+   "triangulos": 602094
+  },
+  "acampamento": {
+   "mediana_ms": 531.9,
+   "chamadas": 295,
+   "triangulos": 1137166
+  },
+  "cidade-ao-longe": {
+   "mediana_ms": 514.1,
+   "chamadas": 337,
+   "triangulos": 815145
+  },
+  "portao": {
+   "mediana_ms": 394.3,
+   "chamadas": 338,
+   "triangulos": 1101462
+  },
+  "palacio": {
+   "mediana_ms": 518,
+   "chamadas": 474,
+   "triangulos": 1405835
+  },
+  "floresta": {
+   "mediana_ms": 802,
+   "chamadas": 273,
+   "triangulos": 1111484
+  }
+ }
+}

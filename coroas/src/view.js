@@ -2181,6 +2181,8 @@ export async function view(w, progress) {
     renderer.render(scene, camera);
   }
   return {
+    scene, // só leitura (inspeção de desempenho nos testes)
+    camera,
     draw,
     adjustScale,
     portrait,
