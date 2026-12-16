@@ -136,5 +136,26 @@ with sync_playwright() as pw:
  save()
  assert not saved()['teams'][s['player']]['escortRequested']
  print('Clássico, retorno ao salvamento e dispensa OK. Erros',errors)
+ # 2.0 • Capítulo 2: Valdória carrega os modelos compactados (WebAssembly).
+ import json
+ c2=b.new_page(viewport={'width':844,'height':390},has_touch=True,is_mobile=True,device_scale_factor=1)
+ c2.route('https://**/*',route)
+ c2.route('http://**/*',route)
+ c2.on('pageerror',error)
+ c2.on('console',lambda m:error(m.text) if m.type=='error' else None)
+ c2.set_default_timeout(240000)
+ career={"versao":1,"vitorias":1,"partidas":1,"campanha":{"regioes":["coroas","valdoria"],"vencidos":[0],"pendente":False,"revelada":True}}
+ c2.add_init_script("localStorage.setItem('tres-coroas-carreira',"+json.dumps(json.dumps(career))+");localStorage.setItem('tres-coroas-capitulo',"+json.dumps(json.dumps({"capitulo":2,"reino":0}))+");")
+ c2.goto(host+'/index.html')
+ c2.wait_for_function('!!window.inspectGame')
+ assert c2.evaluate('inspectGame.state.chapter')==2
+ c2.evaluate("inspectGame.action('startHero')")
+ c2.wait_for_timeout(2500)
+ for n in ['palacio','portao','muralha','casa_torre']:
+  assert any(x.endswith('/08_Valdoria/'+n+'.glb') for x in paths),n
+ city=c2.evaluate("(()=>{let n=0;inspectGame.v.scene.traverse(o=>{if(o.isMesh)n++});return n})()")
+ assert city>200,city
+ c2.screenshot(path='build/valdoria.png')
+ print('Capítulo 2 (Valdória) no APK: modelos carregados,',city,'malhas. Erros',errors)
  assert not errors
  b.close()

@@ -127,7 +127,7 @@ export function gemStep(w, s, note) {
       hall = hallOf(s, f);
     if (!hall || dist(h, hall.gate) > G.entrega) continue;
     kind.renda.forEach((v, i) => (f.stock[i] += v));
-    if (kind.reparo) hall.hp = Math.min(hallHP, hall.hp + kind.reparo);
+    if (kind.reparo) hall.hp = Math.max(hall.hp, Math.min(hall.maxHp || hallHP, hall.hp + kind.reparo));
     const deliveries = (f.gemDeliveries ??= [0, 0, 0]);
     deliveries[g.i]++;
     delete g.carrier;

@@ -35,7 +35,7 @@ import {
   sandWall,
   chainLightning,
 } from "./specialization.js";
-import { ESPECIALIZACAO as ESP, PROGRESSAO, gloryLevel, GRAUS } from "./config/melhorias.js";
+import { ESPECIALIZACAO as ESP, PROGRESSAO, gloryLevel, GRAUS, GUERRA } from "./config/melhorias.js";
 import { luaStep } from "./lua.js";
 
 export const heroHealth = 320;
@@ -317,6 +317,8 @@ export function incoming(s, u, amount, creature = false) {
     if (!u.water) d *= 1 - gemBonus(f,0)/100;
     if (equipped(f, 1)) d *= 0.82;
     if (creature && equipped(f, 5)) d *= 0.7;
+    // 2.0 • Guerra Imperial: o herói do jogador luta no meio de exércitos.
+    if (s.war && u.team === s.player) d *= GUERRA.defesaHeroi;
   }
   if (
     u.team === 0 &&

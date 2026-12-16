@@ -35,7 +35,7 @@ for file in ('src/view.js','src/varkor.js'):
 patch('src/view.js','sun.shadow.mapSize.set(1536, 1536)','sun.shadow.mapSize.set(1024, 1024)')
 patch('src/view.js','antialias: true','antialias: (navigator.deviceMemory || 4) >= 6')
 patch('index.html','<head>','''<head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none';">''')
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none';">''')
 with open('src/style.css','a') as css:css.write("""
 #load span{max-width:80vw;text-align:center;line-height:1.4}
 body.first #modal article footer{position:sticky;bottom:0;z-index:2;background:#102831;padding:8px 0}

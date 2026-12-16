@@ -92,14 +92,14 @@ export function setupWar(w, s) {
   const palace = site(s, e, "salao");
   for (let i = 0; i < G.guarnicao; i++) {
     const kind = ["sw", "sp", "ar", "sw", "hc", "ar", "sp", "sw", "ar", "sp"][i % 10];
-    const p = w.near({ x: palace.gate.x + ((i % 5) - 2) * 3, z: palace.gate.z + 4 + Math.floor(i / 5) * 3 });
+    const p = w.near({ x: palace.gate.x + ((i % 8) - 3.5) * 3, z: palace.gate.z + 4 + Math.floor(i / 8) * 3 });
     const u = spawnUnit(s, e, p);
     Object.assign(u, { kind, hp: stats[kind][0], garrison: true, home: { x: p.x, z: p.z } });
   }
   // Guardas dos povoados exteriores.
   for (const pt of points.filter((p) => p.povoado))
-    for (let i = 0; i < 3; i++) {
-      const kind = ["sp", "ar", "sw"][i];
+    for (let i = 0; i < G.guardasPovoado; i++) {
+      const kind = ["sp", "ar", "sw", "ar"][i % 4];
       const p = w.near({ x: pt.x + ((i % 2) * 2 - 1) * 3, z: pt.z + (i < 2 ? -3 : 3) });
       const u = spawnUnit(s, e, p);
       Object.assign(u, { kind, hp: stats[kind][0], post: pt.id, home: { x: p.x, z: p.z } });
@@ -107,7 +107,7 @@ export function setupWar(w, s) {
   // O grande exército do rei chega com o herói, em formação diante do acampamento.
   const camp = w.towns[me.id];
   G.exercito.forEach((kind, i) => {
-    const p = w.near({ x: camp.x + ((i % 6) - 2.5) * 2.4, z: camp.z - 30 - Math.floor(i / 6) * 2.6 });
+    const p = w.near({ x: camp.x + ((i % 8) - 3.5) * 2.4, z: camp.z - 30 - Math.floor(i / 8) * 2.6 });
     const u = spawnUnit(s, me, p);
     Object.assign(u, { kind, hp: stats[kind][0], angle: Math.PI });
   });
@@ -155,6 +155,11 @@ export function warStep(w, s) {
 function retreatWarning(w, s, e, me) {
   const h = owned(s, me).find((u) => u.kind === "hero" && u.hp > 0);
   if (!h || s.time - (h.hurt ?? -99) > 1 || s.war.recue > s.time) return;
+  if (h.hp <= lifeOf(me) * G.ferido) {
+    s.war.recue = s.time + 40;
+    announce(s, "Recue e se cure!", h);
+    return;
+  }
   if (h.hp > lifeOf(me) * G.recue) return;
   const tower = s.sites.find((b) => b.team === e.id && b.hp > 0 && b.ready !== false && b.type === "torre" && b.shot?.at > s.time - 2 && dist(b, h) < 34);
   if (!tower) return;
@@ -268,7 +273,21 @@ function imperial(w, s, e, me) {
     list = owned(s, e).filter(soldier);
   const field = list.filter((u) => u.legion != null);
   // Saída de uma legião por um portão (o portão se abre por instantes).
-  if (war.phase >= 2 && s.time >= war.nextLegion && field.length < L.limite[d]) {
+  // Cidade invadida: as legiões voltam para defender o palácio (sem saídas).
+  if (war.breached.length && field.length) {
+    const palace = site(s, e, "salao");
+    for (const u of field) {
+      delete u.legion;
+      u.garrison = true;
+      u.home = w.near({ x: palace.gate.x + ((u.id % 8) - 3.5) * 3, z: palace.gate.z + 4 + (u.id % 3) * 3 }) || palace.gate;
+      command(w, [u], u.home);
+    }
+    if (!war.recall) {
+      war.recall = true;
+      note(s, me.id, "As legiões recuam para o palácio", palace);
+    }
+  }
+  if (war.phase >= 2 && !war.breached.length && s.time >= war.nextLegion && field.length < L.limite[d]) {
     war.nextLegion = s.time + L.intervalo[d];
     const target = legionTarget(s, e, me);
     // Portão sob o fogo das catapultas não se abre para saídas.
@@ -320,7 +339,7 @@ function imperial(w, s, e, me) {
     if (u.post) {
       const p = s.war.points.find((q) => q.id === u.post);
       if (p && p.owner !== e.id) delete u.post; // povoado perdido: vira legião sem rumo
-      else if (u.home && dist(u, u.home) > 14 && !u.dest) command(w, [u], u.home);
+      else if (u.home && !u.dest && u.mode !== "attack") command(w, [u], roam(w, s, u, p || u.home, 10));
       if (!u.post) u.legion = 0;
       continue;
     }
@@ -329,10 +348,47 @@ function imperial(w, s, e, me) {
       const foe = intruders.sort((a, b) => dist(a, palace) - dist(b, palace))[0];
       if (foe && dist(foe, u) < 90) {
         if (!u.dest || dist(u.dest, foe) > 5) command(w, [u], { x: foe.x, z: foe.z });
-      } else if (u.home && dist(u, u.home) > 6 && !u.dest) command(w, [u], u.home);
+      } else if (!u.dest && u.mode !== "attack") {
+        // Sem invasores: rondas pelas ruas, portões e em volta do palácio.
+        const route = patrolRoute(w, s, e);
+        if (route.length) {
+          u.beat = ((u.beat ?? u.id) + 1) % route.length;
+          command(w, [u], route[u.id % 2 ? u.beat % 4 : u.beat]);
+        }
+      }
     }
   }
 }
+// Ronda da guarnição: 4 cantos do palácio primeiro (metade fica neles), depois
+// o lado de dentro de cada portão de pé e o pátio do quartel.
+function patrolRoute(w, s, e) {
+  const war = s.war;
+  if (war.route && war.routeLayout === s.layout) return war.route;
+  const palace = site(s, e, "salao");
+  const ring = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([a, b]) => w.near({ x: palace.x + a * 20, z: palace.z + b * 20 }));
+  const inner = gates(s).map((g) => {
+    const dx = palace.x - g.x,
+      dz = palace.z - g.z,
+      n = Math.hypot(dx, dz) || 1;
+    return w.near({ x: g.x + (dx / n) * 16, z: g.z + (dz / n) * 16 });
+  });
+  const q = site(s, e, "quartel");
+  war.route = [...ring, ...inner, q && w.near(q.gate)].filter(Boolean);
+  war.routeLayout = s.layout;
+  return war.route;
+}
+// Um ponto qualquer (determinístico) a até r metros do centro.
+function roam(w, s, u, c, r) {
+  const a = (u.id * 2.399 + s.time * 0.37) % (Math.PI * 2),
+    d = r * (0.35 + 0.65 * (((u.id * 7 + Math.floor(s.time)) % 10) / 10));
+  return w.near({ x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d }) || c;
+}
+
 // Alvo de uma legião: ponto em disputa ou nosso, coluna de cerco, acampamento.
 function legionTarget(s, e, me, u) {
   const war = s.war;
@@ -377,10 +433,17 @@ function allied(w, s, e, me) {
   const free = warFree(w, s, me).sort((a, b) => dist(a, camp) - dist(b, camp));
   const keep = threat ? G.guarda : 3; // guarnição do acampamento
   const pool = free.slice(keep);
+  // Formação: cada soldado tem o seu lugar em fileiras de 8 ao redor do
+  // objetivo (nada de todos no mesmo ponto).
+  const slot = (u, p) => {
+    if (!p) return p;
+    const i = u.id % 40;
+    return w.near({ x: p.x + ((i % 8) - 3.5) * 2.4, z: p.z + (Math.floor(i / 8) - 2) * 2.4 }) || p;
+  };
   const assign = (list, tag, goal) => {
     for (const u of list) {
       u.march = "frente:" + tag;
-      command(w, [u], goal);
+      command(w, [u], slot(u, goal));
     }
   };
   // Objetivo por fase.
@@ -441,15 +504,19 @@ function allied(w, s, e, me) {
     if (u.march === "frente:coluna") continue;
     if (u.march !== "frente:" + tag) u.march = "frente:" + tag;
     if (tag === "cidade" && !war.assault) {
-      if (u.focus == null && (!u.dest || dist(u.dest, war.rally) > 6) && dist(u, war.rally) > 8) command(w, [u], war.rally);
+      const spot = slot(u, war.rally);
+      if (u.focus == null && (!u.dest || dist(u.dest, spot) > 4) && dist(u, spot) > 3) command(w, [u], spot);
     } else if (tag === "cidade") {
       // Cerco: primeiro o portão aberto, depois o palácio.
       if (u.focus == null && dist(u, palace) < 60) siege(w, s, [u], palace);
-      else if (u.focus == null && (!u.dest || dist(u.dest, breach.gate) > 4) && !insideCity(w, u))
+      else if (u.focus == null && !insideCity(w, u) && dist(u, breach.gate) > 6 && (!u.dest || dist(u.dest, breach.gate) > 4))
         command(w, [u], breach.gate);
-      else if (u.focus == null && insideCity(w, u) && (!u.dest || dist(u.dest, palace.gate) > 6))
+      else if (u.focus == null && (insideCity(w, u) || dist(u, breach.gate) <= 6) && (!u.dest || dist(u.dest, palace.gate) > 6))
         command(w, [u], palace.gate);
-    } else if (goal && (!u.dest || dist(u.dest, goal) > 8) && dist(u, goal) > 10) command(w, [u], goal);
+    } else if (goal) {
+      const spot = slot(u, goal);
+      if ((!u.dest || dist(u.dest, spot) > 4) && dist(u, spot) > 3) command(w, [u], spot);
+    }
   }
 }
 
@@ -534,7 +601,7 @@ function engines(w, s, e, me) {
     c.load += step;
     if (c.load >= C.cadencia) {
       c.load = 0;
-      const dmg = target.type === "portao" ? C.dano : target.type === "salao" ? C.dano * 0.25 : C.dano * 0.6;
+      const dmg = target.type === "portao" ? C.dano : target.type === "salao" ? C.dano * C.palacio : C.dano * 0.6;
       war.shots.push({ from: { x: c.x, z: c.z }, to: { x: target.x, z: target.z }, at: s.time, engine: c.id });
       target.hp = Math.max(0, target.hp - dmg);
       if (!(target.warn > s.time)) {
@@ -585,7 +652,7 @@ function convoy(w, s, e, me) {
   const siege = war.phase >= 3;
   war.nextConvoy = s.time + (siege ? R.cerco.intervalo : R.intervalo);
   const army = owned(s, me).filter(soldier).length;
-  if (army >= 40) return; // o rei não manda mais do que o acampamento sustenta
+  if (army >= R.limite) return; // o rei não manda mais do que o acampamento sustenta
   const from = w.near(w.map.clareiras?.find((c) => c.k === "x0") || { x: -96, z: 210 });
   const ids = [];
   for (let i = 0; i < (siege ? R.cerco.tamanho : R.tamanho); i++) {

@@ -363,6 +363,8 @@ export async function view(w, progress) {
   const capital = imperial(scene, w, stone);
   // 2.0 • Valdória: a cidade entra antes da névoa para ser escurecida por ela.
   let city = null;
+  // 2.0 • Guerra com muitos soldados: sombra só no detalhe total (a ilha mantém o padrão).
+  Avatar.lodCfg = { ...Avatar.lodCfg, shadowLod: w.chapter === 2 ? 0 : 1 };
   if (w.chapter === 2) {
     progress(93, "Erguendo as muralhas de Valdória");
     const [wood, woodNormal] = await Promise.all([tex("castle_wood_albedo"), tex("castle_wood_normal", false)]);
@@ -1001,6 +1003,9 @@ export async function view(w, progress) {
     ribbon.setDrawRange(0, 6 * (trailPoints.length - 1));
     trail.visible = true;
   }
+  // 2.0 • Orçamento de detalhe dos soldados na guerra: [detalhe total, média].
+  const CROWD_LOD = [12, 30];
+  let crowdRank = null;
   function animate(a, u, dt, t, s) {
     const archer =
         u.kind === "hero" && s.teams[u.team].heroMode && u.team === 2,
@@ -1225,7 +1230,15 @@ export async function view(w, progress) {
       local && dt && !striking && !pose
         ? Math.max(-22 * dt, Math.min(22 * dt, turn))
         : turn;
-    const d = root.position.distanceTo(camera.position);
+    let d = root.position.distanceTo(camera.position);
+    // 2.0 • Guerra: orçamento de detalhe. Além dos mais próximos, versão média
+    // e depois a silhueta leve (menos triângulos, sombras e animação).
+    const rank = crowdRank?.get(u.id);
+    if (rank != null) {
+      const L = Avatar.lodCfg.lod;
+      if (rank >= CROWD_LOD[1]) d = Math.max(d, L[1] + 1);
+      else if (rank >= CROWD_LOD[0]) d = Math.max(d, L[0] + 1);
+    }
     if (a.horse) {
       const h = a.horse;
       h.dead = m === "dead";
@@ -1855,6 +1868,16 @@ export async function view(w, progress) {
           threats.add(u.id);
       }
     contact.visible = halo.visible = false;
+    crowdRank = null;
+    if (s.war && !intro) {
+      const soldiers = visibleActors.filter((u) => u.kind !== "hero" && u.kind !== "w" && !u.escort && u.hp > 0);
+      if (soldiers.length > CROWD_LOD[0]) {
+        const cx = camera.position.x,
+          cz = camera.position.z;
+        soldiers.sort((p, q) => (p.x - cx) ** 2 + (p.z - cz) ** 2 - ((q.x - cx) ** 2 + (q.z - cz) ** 2));
+        crowdRank = new Map(soldiers.map((u, i) => [u.id, i]));
+      }
+    }
     for (const u of visibleActors) {
       const p = project(u, 1),
         prev = actors.get(u.id);

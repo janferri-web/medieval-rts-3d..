@@ -558,7 +558,7 @@ async function start() {
                 ferro: "14 de ferro por carga",
               }[b.type];
       const health =
-        Math.ceil(b.hp) + " / " + (b.type === "salao" ? hallHP : b.type === "acampamento" ? ACAMPAMENTO.vida : 450) + " PV";
+        Math.ceil(b.hp) + " / " + (b.type === "salao" ? b.maxHp || hallHP : b.type === "acampamento" ? ACAMPAMENTO.vida : 450) + " PV";
       return menuBox(
         crests[b.team] + title[b.type] + " · " + names[b.team],
         '<div class="place"><img src="' +

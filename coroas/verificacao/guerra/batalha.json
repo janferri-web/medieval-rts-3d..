@@ -1,0 +1,44 @@
+{
+ "batalha-90s-zoom0.25": {
+  "mediana_ms": 535.3,
+  "chamadas": 323,
+  "triangulos": 917546,
+  "soldadosNaArea": 24,
+  "soldadosNoMapa": 75
+ },
+ "batalha-90s-zoom0.6": {
+  "mediana_ms": 525.6,
+  "chamadas": 346,
+  "triangulos": 1029734,
+  "soldadosNaArea": 24,
+  "soldadosNoMapa": 75
+ },
+ "batalha-300s-zoom0.25": {
+  "mediana_ms": 837.4,
+  "chamadas": 362,
+  "triangulos": 1130066,
+  "soldadosNaArea": 34,
+  "soldadosNoMapa": 106
+ },
+ "batalha-300s-zoom0.6": {
+  "mediana_ms": 920.9,
+  "chamadas": 380,
+  "triangulos": 1234254,
+  "soldadosNaArea": 34,
+  "soldadosNoMapa": 106
+ },
+ "batalha-560s-zoom0.25": {
+  "mediana_ms": 829.8,
+  "chamadas": 367,
+  "triangulos": 1038431,
+  "soldadosNaArea": 10,
+  "soldadosNoMapa": 34
+ },
+ "batalha-560s-zoom0.6": {
+  "mediana_ms": 955.8,
+  "chamadas": 400,
+  "triangulos": 1199691,
+  "soldadosNaArea": 10,
+  "soldadosNoMapa": 34
+ }
+}

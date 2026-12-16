@@ -474,16 +474,20 @@ export const GUERRA = {
   pontos: { raio: 18, posse: 18 }, // s com tropas sem rivais para tomar
   avanco: { pontos: 2, tempo: 480 }, // fase 3: dois pontos ou o relógio
   legiao: {
-    intervalo: [110, 95, 80], // s entre saídas por dificuldade
-    tamanho: [3, 4, 5],
-    limite: [6, 8, 10], // soldados imperiais fora das muralhas
+    intervalo: [72, 64, 56], // s entre saídas por dificuldade
+    tamanho: [6, 7, 7],
+    limite: [16, 19, 22], // soldados imperiais fora das muralhas
     tipos: ["sp", "sw", "ar", "sw", "sp", "lc", "ar", "hc"],
   },
-  guarnicao: 10, // defensores dentro da cidade no início
+  guarnicao: 24, // defensores dentro da cidade no início (patrulham ruas e portões)
+  guardasPovoado: 6, // guardas que rondam cada povoado
   // O grande exército que o rei enviou (chega com o herói).
-  exercito: ["sw", "sw", "sw", "sp", "sp", "sp", "ar", "ar", "ar", "lc", "lc", "hc"],
-  reforcoGuarnicao: { intervalo: 120, maximo: 16, brecha: 1.5 }, // brecha: intervalo ×1,5 com a muralha aberta
-  vida: { salao: 3600, portao: 3200, torre: 900, quartel: 900, estabulo: 800, ferreiro: 700, casa: 450 },
+  exercito: [
+    ...["sw", "sw", "sw", "sw", "sw", "sw", "sw", "sp", "sp", "sp", "sp", "sp", "sp"],
+    ...["ar", "ar", "ar", "ar", "ar", "ar", "lc", "lc", "lc", "lc", "hc", "hc", "hc", "ha", "ha", "ha", "ar"],
+  ], // 30 soldados
+  reforcoGuarnicao: { intervalo: 120, maximo: 28, brecha: 1.5 }, // brecha: intervalo ×1,5 com a muralha aberta
+  vida: { salao: 6000, portao: 3200, torre: 900, quartel: 900, estabulo: 800, ferreiro: 700, casa: 450 },
   cerco: {
     catapultas: 3,
     vida: 760,
@@ -492,23 +496,26 @@ export const GUERRA = {
     distancia: 36, // m do portão onde a catapulta arma
     dano: 140, // por pedra no portão (as torres recebem 60%)
     cadencia: 8, // s entre pedras
+    palacio: 0.5, // fração do dano de uma pedra no palácio
     ataque: 16, // dano por segundo de cada soldado imperial colado nela
     reposicao: 140, // s até o rei mandar outra catapulta perdida
   },
-  reforcos: { intervalo: 120, tamanho: 5, tipos: ["sw", "ar", "sp", "lc", "sw"], cerco: { intervalo: 100, tamanho: 6 } },
+  reforcos: { intervalo: 70, tamanho: 8, tipos: ["sw", "ar", "sp", "lc", "sw", "ar", "hc", "sp"], cerco: { intervalo: 70, tamanho: 10 }, limite: 60 },
   // Tributo da ilha conquistada (por minuto) e nível inicial do herói.
   heroi: { xpInicial: 90 },
+  defesaHeroi: 0.8, // dano recebido pelo herói do jogador na guerra
+  ferido: 0.3, // vida do herói para o aviso "Recue e se cure!"
   torreHeroi: 0.5, // dano das torres da muralha no herói (elas miram a tropa)
   recue: 0.5, // vida do herói sob fogo das torres para o aviso de recuar
-  exercitoRei: 20, // soldados que o rei mantém em campanha (fora das torres)
+  exercitoRei: 45, // soldados que o rei mantém em campanha (fora das torres)
   reservaCivis: 6, // civis mínimos antes de recrutar no acampamento de guerra
   voluntarios: 1.5, // ritmo de novos civis no acampamento de guerra
-  tendas: 16, // vagas extras de população do rei no acampamento de guerra
+  tendas: 40, // vagas extras de população do rei no acampamento de guerra
   guarda: 4, // soldados que ficam no acampamento quando há ameaça
   escoltaMinima: 4, // soldados junto da catapulta para ela marchar
   esperaEscolta: 50, // s no máximo esperando a escolta
   // Ataque à cidade em onda: o exército junta diante da brecha e entra junto.
-  onda: { minimo: 8, espera: 60, recuo: 3, raio: 18 },
+  onda: { minimo: 12, espera: 60, recuo: 3, raio: 18 },
   missoes: {
     intervalo: 22, // s entre ofertas
     prazo: 120, // s para cumprir (depois some sem castigo)
