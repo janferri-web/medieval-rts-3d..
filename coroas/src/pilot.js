@@ -50,6 +50,7 @@ export function candidates(w, s, f) {
       !u.escort &&
       u.tower == null &&
       u.toTower == null &&
+      u.camp == null &&
       !u.relief &&
       !u.ambush &&
       u.march == null &&

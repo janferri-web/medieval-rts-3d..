@@ -1,3 +1,4 @@
+import { campRelief, leaveCamp } from "./camps.js";
 import { dist } from "./world.js";
 import { homeThreat, guards, candidates, outstanding, halt } from "./pilot.js";
 import {
@@ -132,7 +133,9 @@ export function royalSupport(w, s, f, note) {
   const group = best?.a || hero;
   if (!group) return;
   const missing = outstanding(f, guards(s, f));
-  const free = candidates(w, s, f)
+  // 1.19: o acampamento é ponto de reunião — seus guardas (menos 2) entram
+  // na lista e, por estarem mais perto, saem primeiro.
+  const free = [...candidates(w, s, f), ...campRelief(s, f)]
     .filter((u) => {
       const i = missing.indexOf(u.kind);
       if (i >= 0) {
@@ -180,6 +183,7 @@ export function royalSupport(w, s, f, note) {
   const target = group;
   command(w, squad, target);
   f.supportCount = (f.supportCount || 0) + 1;
+  for (const u of squad) leaveCamp(u);
   for (const u of squad)
     u.relief = {
       lead: group.id,

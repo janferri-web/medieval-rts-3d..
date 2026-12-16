@@ -2,7 +2,8 @@ import { fieldPoint, fieldsFor } from "./groves.js";
 import { brushAt, concealment, expose, leaveBrush } from "./ambush.js";
 import { activeLaw } from "./court.js";
 import { dist } from "./world.js";
-import { RECONHECIMENTO as R, TORRES } from "./config/melhorias.js";
+import { RECONHECIMENTO as R, TORRES, ACAMPAMENTO } from "./config/melhorias.js";
+const campSight = (b) => (b.ready ? TORRES.visao * ACAMPAMENTO.visaoTorre : 13);
 export const isScout = (u) => u.kind === "lc" || u.kind === "hero";
 export function wardCost(s, f) {
   return activeLaw(s, f) === "eyes" ? 0 : 15;
@@ -82,7 +83,9 @@ export function sources(s, id) {
   result.time = s.time;
   result.fields = fieldsFor(s);
   for (const b of s.sites)
-    if (b.team === id && (b.ready || b.started) && fixed[b.type])
+    if (b.team === id && (b.ready || b.started) && b.hp > 0 && b.type === "acampamento")
+      result.push({ x: b.x, z: b.z, r: campSight(b) * k });
+    else if (b.team === id && (b.ready || b.started) && fixed[b.type])
       result.push({ x: b.x, z: b.z, r: (b.started ? 13 : fixed[b.type]) * k });
   for (const u of s.units)
     if (u.team === id && u.hp > 0)

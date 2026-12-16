@@ -56,6 +56,8 @@ export function world(map, height, road) {
         const i = cell(x + a, z + t);
         if (edge(b, point(i)) < 1.23) blocked[i] = 1;
       }
+    // 1.19: tendas e paliçadas do acampamento (as ruínas liberam a área).
+    if (b.parts && b.destroyed == null) for (const p of b.parts) reserve(p);
   }
   keys.forEach((k, f) => {
     const p = (id) => pair(map.pontos_xz[id + k]),

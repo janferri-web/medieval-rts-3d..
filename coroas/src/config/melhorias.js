@@ -392,3 +392,33 @@ export const GRAUS = {
   // Lançado no chão (sem alvo): fração do dano em cada inimigo da área.
   chao: { dragao: 0.85, mao: 0.8 },
 };
+
+// 1.19 • Acampamentos militares. O herói pede ao rei; o rei avalia e manda
+// um destacamento que caminha até o local e constrói. Custos em
+// [madeira, alimento, ouro, ferro], tirados do estoque do reino.
+export const ACAMPAMENTO = {
+  custo: [90, 40, 40, 10],
+  reconstrucao: 0.5, // fração do custo para reerguer sobre as ruínas
+  max: 2, // acampamentos simultâneos (de pé ou em obra) por reino
+  destacamento: 4, // soldados enviados para construir (ficam de guarda)
+  minimo: 3, // menos que isso o rei recusa
+  guarnicao: 6, // vagas: 2 arqueiros na torre de vigia + 4 de guarda
+  vigias: 2, // arqueiros no alto da torre
+  obra: 30, // s de obra com um soldado; cada ajudante +50% (até 3)
+  ajudante: 0.5,
+  raioObra: 6, // m do núcleo para ajudar na obra
+  vida: 650,
+  distancia: { min: 40, max: 175 }, // m da aldeia
+  rival: 75, // m mínimos até o Salão rival
+  entre: 45, // m mínimos entre dois acampamentos do mesmo reino
+  inclinacao: 1.8, // m de desnível máximo dentro da área
+  area: { w: 17, d: 15 }, // m: área ocupada pelo conjunto (tendas, paliçada)
+  raio: 15, // m: área de descanso (recuperação acelerada)
+  curaTropas: 2, // +100% na recuperação dos soldados próximos
+  curaHeroi: 1.5, // +50% na recuperação do herói próximo
+  alcanceArqueiro: 1.35, // +35% no alcance dos arqueiros da torre de vigia
+  visaoTorre: 1.4, // +40% no campo de visão da torre de vigia
+  guarda: 16, // m: guardas defendem dentro deste raio e voltam ao posto
+  reforco: 2, // guardas que ficam no acampamento quando o rei manda reforços
+  ia: { inicio: 300, max: [1, 1, 2], distancia: 72, exercito: 6, folga: 60, ataque: 50 },
+};

@@ -2,17 +2,18 @@
 // Detecta qualquer perda de vida (golpes, flechas, poderes, veneno, feras,
 // torres, Varkor...) comparando a vida atual com a do passo anterior: assim
 // nenhuma fonte nova de dano escapa da regra "dano interrompe a recuperação".
-import { RECUPERACAO } from "./config/melhorias.js";
+import { RECUPERACAO, ACAMPAMENTO } from "./config/melhorias.js";
 
 const near = (a, b, r) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 <= r * r;
 
-// Locais que aceleram a recuperação (o Salão; os acampamentos entram na 1.19).
+// Locais que aceleram a recuperação (o Salão e os acampamentos prontos).
 export function restSpots(s, f) {
   const out = [];
   const hall = s.sites?.find((b) => b.team === f.id && b.type === "salao" && b.hp > 0);
   if (hall) out.push({ x: (hall.gate || hall).x, z: (hall.gate || hall).z, r: RECUPERACAO.salao.raio, k: RECUPERACAO.salao.fator });
-  for (const c of s.camps || [])
-    if (c.team === f.id && c.ready && c.hp > 0) out.push({ x: c.x, z: c.z, r: c.raio, k: c.cura });
+  for (const c of s.sites || [])
+    if (c.type === "acampamento" && c.team === f.id && c.ready && c.hp > 0)
+      out.push({ x: c.x, z: c.z, r: ACAMPAMENTO.raio, k: ACAMPAMENTO.curaTropas });
   return out;
 }
 

@@ -99,6 +99,8 @@ import {
 import { dist, edge, cell } from "./world.js";
 import { recallStep } from "./recall.js";
 import { towerStep, kingTowers } from "./towers.js";
+import { campStep, kingCamps, campRest } from "./camps.js";
+import { ACAMPAMENTO } from "./config/melhorias.js";
 import { kingAdvice } from "./advice.js";
 import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
@@ -121,6 +123,7 @@ export const title = {
   quartel: "Quartel",
   estabulo: "Estábulo",
   torre: "Torre",
+  acampamento: "Acampamento",
   ferreiro: "Ferreiro",
   casa: "Casa",
   hero: "Soberano",
@@ -1862,7 +1865,9 @@ function recoverHeroes(s) {
       h.combatAt ?? 0,
     );
     if (s.time - last <= (home ? RETORNO.seguro : REGENERACAO.espera)) continue;
-    const rate = home ? RETORNO.cura : cap * REGENERACAO.taxa;
+    const rate = home
+      ? RETORNO.cura
+      : cap * REGENERACAO.taxa * (campRest(s, f, h) ? ACAMPAMENTO.curaHeroi : 1);
     h.hp = Math.min(cap, h.hp + rate * step);
     h.regenerating = h.hp < cap;
   }
@@ -2081,6 +2086,15 @@ function worldTick(w, s) {
         f,
         list.filter((u) => u.kind !== "w" && u.kind !== "hero" && u.tower == null),
       );
+    // Rei: guarnece, ergue e ataca acampamentos (camps.js).
+    if (!f.civilOnly && s.time % 5 === 0)
+      kingCamps(
+        w,
+        s,
+        f,
+        list.filter((u) => u.kind !== "w" && u.kind !== "hero" && u.tower == null),
+        note,
+      );
     const fire = varkorWarning(s);
     if (f.auto && !f.civilOnly && fire && fire.at - s.time === (fire.wing ? 1 : 1.5))
       evade(w, s, f.heroMode ? list.filter((u) => u.kind !== "hero") : list);
@@ -2210,6 +2224,17 @@ function worldTick(w, s) {
         }
       }
     }
+    // Acampamentos: obra, vigias, guardas (depois das ordens de combate,
+    // para a obra manter o gesto de construção).
+    campStep(w, s, f, enemies, step, note);
+    for (const u of list)
+      if (u.campWork && u.hp > 0 && u.tower == null && !u.dest && !u.wp && u.mode !== "attack") {
+        const b = s.sites[u.camp];
+        if (b && !b.ready && b.builders?.includes(u.id)) {
+          u.mode = "build";
+          u.angle = Math.atan2(b.x - u.x, b.z - u.z);
+        }
+      }
     if (f.mood >= 75 && q.total >= 18) award(s, f.id, "Aldeia próspera");
     if (f.kills >= 5) award(s, f.id, "Guarda da Coroa");
   }
