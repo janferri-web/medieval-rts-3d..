@@ -77,6 +77,16 @@ with sync_playwright() as pw:
  save()
  a=hero(saved())
  print('Modo Herói • entrada OK')
+ # 1.17: loja com a vitrine 3D do herói e as ilustrações vindas do APK.
+ tap('shop')
+ p.wait_for_selector('#vitrine')
+ p.wait_for_timeout(3500)
+ px=p.evaluate("(()=>{const c=document.getElementById('vitrine');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>0)n++;return n})()")
+ icons=[x for x in paths if '/equipamentos/icones/' in x]
+ p.screenshot(path='build/loja.png')
+ assert px>2000 and len(icons)>=3,(px,icons)
+ print('Loja • vitrine 3D',px,'pixels e',len(icons),'ilustrações OK')
+ tap('resume')
  pad=p.locator('#stick').bounding_box()
  cdp=p.context.new_cdp_session(p)
  touch={'x':pad['x']+pad['width']*.8,'y':pad['y']+pad['height']*.5,'id':1}

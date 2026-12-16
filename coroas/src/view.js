@@ -455,8 +455,10 @@ export async function view(w, progress) {
     return st;
   }
   function stageFrame(st, canvas, dt) {
-    const W = Math.max(64, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio))),
-      H = Math.max(64, Math.round(canvas.clientHeight * Math.min(2, devicePixelRatio)));
+    // Mesma densidade do quadro principal (no Android já vem limitada).
+    const dpr = renderer.getPixelRatio(),
+      W = Math.max(64, Math.round(canvas.clientWidth * dpr)),
+      H = Math.max(64, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== W || canvas.height !== H) {
       canvas.width = W;
       canvas.height = H;
