@@ -98,7 +98,9 @@ Corrigido: botas (e o talento Passo leve) agora valem para os heróis rivais.
 
 ## Modelos Meshy que faltam
 
-- **Retratos e modelo 3D do rei** de cada reino (1.18).
+- ~~Retratos e modelo 3D do rei~~ — vêm do jogo da aldeia (Aldren, Valerius, Tharok, almirante), adaptados; ver `REAPROVEITAMENTO-ALDEIA.md`.
+- Catapulta, tendas, paliçadas, estandartes, muralhas, portões e palácio também vêm da aldeia.
+- Podem faltar para Valdória (2.0): catedral e mercado.
 - **Variantes próprias por raridade** (opcional): espada real, armadura lendária, elmo real com crista, botas do vento — hoje são o mesmo modelo com outro acabamento.
 - **Catapulta/aríete** e unidades de cerco (2.0).
 - Mais **edifícios de Valdória** além dos seis do pacote (casas, mercado, quartel).

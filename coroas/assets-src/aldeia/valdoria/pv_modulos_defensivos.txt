@@ -1,0 +1,37 @@
+PAÍS DO VENTO • módulos defensivos, lote 02
+
+Metros, glTF +Y para cima / +Z face exterior no trecho reto. Origem no
+solo. Espessura nominal do corpo: 2,40 m, sem contar o relevo da pedra e
+as saliências do coroamento. Passarela e patamares: Y=5,69 m. Prefira
+colisores de prismas simples; não use todos os chanfros, pedras e molduras
+como colisores. Os PNGs são quatro vistas renderizadas a partir dos GLBs.
+
+pv_muralha_reta.glb  —  projete a malha com trechos de 4,00 m entre
+encaixes X=-2,00 m e X=+2,00 m. Saliências da cantaria ficam no exterior.
+Alinhar SOCKET_MURALHA_E/D em conexão nominal geral, ou efetuar sobreposição
+oculta de 0,55–0,65 m ao encontrar a torre curva do portão. A borda interna
+fica sem soleira para receber escadas; trate a queda no navmesh e, se
+desejado, instancie uma proteção na borda fora dos acessos.
+
+pv_muralha_canto.glb  —  curva exterior em L. As saídas são (-3,20;0;0)
+e (0;0;-3,20) em X,Y,Z. Posicione o segundo trecho reto com rotação local
+Y=+90° em relação ao primeiro, de modo que sua face +Z gire para +X.
+Use as posições dos encaixes e confira orientação/paredes visíveis; os
+vazios SOCKET_PASSARELA dão o ponto de continuidade para o navmesh.
+
+pv_muralha_escada.glb  —  encaixe superior (0;5,69;-1,20); origem XZ
+projetada no centro da muralha reta. Base (0;0;-9,904). 32 degraus de
+subida de ~0,178 m e piso de 0,272 m; largura interna livre de 1,62 m;
+subida rumo a +Z. Não centralizar pela caixa envolvente. Recomendo
+colisor contínuo em rampa sob a geometria e ligação no mesmo Y=5,69.
+
+pv_torre_vigilancia.glb  —  posto coberto, estrutura exterior. Entrada
+lateral nas pontas X=−2,00 m e +2,00 m, passarela Y=5,69 e ponto de guarda
+no centro. O vão livre para passagem segue de ponta a ponta no eixo X.
+As aberturas decorativas dos pavimentos de baixo não são um interior
+jogável. A cobertura não é acessível. Ponte entre torres do portão e
+muralha, se desejada, depende do navmesh e do desenho no jogo.
+
+Nenhum destes ativos inclui animações, armature, scripts, colisores ou LOD.
+Texturas coloridas embutidas com materiais glTF de roughness e metalness.
+A malha reimporta no Blender; desempenho no Android não verificado.
