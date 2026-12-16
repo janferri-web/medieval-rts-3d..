@@ -1,0 +1,19 @@
+Bateria 1.19 — 108 partidas (9 estratégias × 3 reinos × 4 sementes), node test/bateria.js --seeds 4
+Comparação com a 1.18 (mesmas sementes):
+                         1.18    1.19
+Caça seguida de Varkor   1/12    1/12
+Priorizar Varkor         3/12    3/12
+Caça inicial             1/12    1/12
+Escolta de seis          0/12    0/12
+Zonas e torre            0/12    0/12
+Defender e avançar       1/12    1/12
+Sem escolta              0/12    0/12
+Invasão imediata         1/12    1/12
+Sem comandos             6/12    6/12
+Total                   13/108  13/108
+Erros                      0       0
+Tempo limite               2       3
+Acampamentos dos rivais: 7 erguidos, todos nas 6 partidas longas de "Sem comandos"
+(duração > 30 min); nenhum destruído. A mediana das partidas é 240 s, antes dos 300 s
+em que a IA passa a acampar, por isso as outras estratégias não mudam.
+O jogador da bateria não manda acampar (o botão é só do jogador humano).

@@ -1039,3 +1039,9 @@ body.piloting #toasts.king:not(:empty) {
   height: 26px;
   border-radius: 3px;
 }
+
+/* 1.19 • Acampar: aceso enquanto o jogador escolhe o local. */
+body.piloting #squad .camp.chosen {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px #0b1a20, 0 0 10px #f3c86c77;
+}

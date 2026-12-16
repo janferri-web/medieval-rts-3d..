@@ -97,7 +97,9 @@ import {
 } from "./pilotUI.js";
 import { gear, exchange, skillPlan, cooldown } from "./heroes.js";
 import { useTower, shelter, vacate, garrison } from "./towers.js";
-import { TORRES } from "./config/melhorias.js";
+import { requestCamp } from "./camps.js";
+import { note as logNote } from "./game.js";
+import { TORRES, ACAMPAMENTO } from "./config/melhorias.js";
 import { skillBar, arsenal, journal } from "./heroUI.js";
 import { terrain, view } from "./view";
 import {
@@ -277,7 +279,8 @@ async function start() {
     }
     seen = s.log[0];
     record();
-    const item = fresh.sort((a, b) => b.priority - a.priority)[0];
+    // Mesma prioridade: a fala do rei (resposta a um pedido) passa à frente.
+    const item = fresh.sort((a, b) => b.priority - a.priority || Number(!!b.royal) - Number(!!a.royal))[0];
     const now = performance.now();
     if (
       !item ||
@@ -512,13 +515,22 @@ async function start() {
                   "/" +
                   TORRES.vagas,
                 ferreiro: "Todas as tropas causam 20% mais dano",
+                acampamento:
+                  "Cura tropas ×2 e herói ×1,5 • vigias " +
+                  garrison(s, b).length +
+                  "/" +
+                  ACAMPAMENTO.vigias +
+                  " • guarda " +
+                  s.units.filter((u) => u.camp === b.id && u.hp > 0).length +
+                  "/" +
+                  ACAMPAMENTO.guarnicao,
                 lavoura: upgrades.lavoura,
                 madeira: "20 de madeira por carga",
                 ouro: "16 de ouro por carga",
                 ferro: "14 de ferro por carga",
               }[b.type];
       const health =
-        Math.ceil(b.hp) + " / " + (b.type === "salao" ? hallHP : 450) + " PV";
+        Math.ceil(b.hp) + " / " + (b.type === "salao" ? hallHP : b.type === "acampamento" ? ACAMPAMENTO.vida : 450) + " PV";
       return menuBox(
         crests[b.team] + title[b.type] + " · " + names[b.team],
         '<div class="place"><img src="' +
@@ -538,7 +550,9 @@ async function start() {
                 !army().length || !destructible(b),
               )
             : b.hp <= 0
-              ? btn("open-build", "Reconstruir")
+              ? b.type === "acampamento"
+                ? btn("camp", "Reerguer (metade do custo)")
+                : btn("open-build", "Reconstruir")
               : task
                 ? btn(
                     "send-" + b.id,
@@ -992,7 +1006,9 @@ async function start() {
           ? f.heroMode
             ? "Toque no terreno · até " + meters(technique(f, +tool.slice(3))[5]) + " m"
             : spells[f.id][+tool.slice(3)][0] + " · toque no terreno"
-          : tool === "ambush"
+          : tool === "camp"
+            ? "Toque no local do acampamento"
+            : tool === "ambush"
             ? "Toque no capim"
             : tool
               ? "Circule os trabalhadores"
@@ -1431,6 +1447,14 @@ async function start() {
       if (id === "findHero") {
         follow = true;
         if (hero) v.panTo(hero);
+        return;
+      }
+      // 1.19: pedir ao rei um acampamento; o próximo toque no terreno escolhe o local.
+      if (id === "camp") {
+        if (!hero) return;
+        tool = tool === "camp" ? "" : "camp";
+        until = 0;
+        update();
         return;
       }
       if (id === "tower") {
@@ -2051,7 +2075,27 @@ async function start() {
     mc.drawImage(base, 0, 0);
     mc.drawImage(v.overlay, 0, 0);
     if (tool !== "ambush") brushMap(mc, s, v.vision, false);
-    for (const b of s.sites)
+    for (const b of s.sites) {
+      // 1.19: acampamento = pequena tenda na cor do reino (contorno se em obra).
+      if (b.type === "acampamento" && (b.ready || b.started) && b.hp > 0 && v.vision.visible(b)) {
+        const x = 160 + b.x / 2,
+          z = 160 + b.z / 2;
+        mc.beginPath();
+        mc.moveTo(x, z - 6);
+        mc.lineTo(x + 6, z + 5);
+        mc.lineTo(x - 6, z + 5);
+        mc.closePath();
+        mc.fillStyle = colors[b.team];
+        mc.strokeStyle = "#111c";
+        mc.lineWidth = 1.5;
+        if (b.ready) mc.fill();
+        mc.stroke();
+        if (!b.ready) {
+          mc.strokeStyle = colors[b.team];
+          mc.stroke();
+        }
+        continue;
+      }
       if (b.ready && v.vision.visible(b)) {
         mc.fillStyle = b.type === "salao" ? colors[b.team] : "#f5e2ae";
         let size = b.type === "salao" ? 16 : 4;
@@ -2062,6 +2106,7 @@ async function start() {
           size,
         );
       }
+    }
     // Unidades, heróis e ameaças (praça atacada pulsa; a borda do mapa acende).
     const danger = threatLayer(mc, s, me(), w.towns[me().id], colors, (u) => v.vision.visible(u));
     $("map").classList.toggle("alert", danger.home.length > 0);
@@ -2429,6 +2474,14 @@ async function start() {
       update();
       return;
     }
+    if (tool === "camp") {
+      // O rei avalia e responde (aviso com retrato); aprovado, o destacamento sai.
+      tool = "";
+      requestCamp(w, s, me(), target, logNote);
+      until = 0;
+      update();
+      return;
+    }
     if (aiming()) {
       // 1.18: toque sobre o corpo de um inimigo = lançamento nele; no chão = no ponto.
       const onBody = bodyAt(p);
@@ -2602,6 +2655,7 @@ async function start() {
           q: "roll",
           t: "recall",
           y: "tower",
+          u: "camp",
           e: "swap",
           l: "shop",
           escape: "halt",

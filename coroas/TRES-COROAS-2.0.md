@@ -7,7 +7,7 @@ estável e salva no GitHub antes da próxima.
 |---|---|---|
 | 1.17 | Regeneração das tropas; loja e equipamentos em seis espaços | pronta |
 | 1.18 | Retratos do rei, avisos e habilidades em área | pronta |
-| 1.19 | Acampamentos militares | a fazer |
+| 1.19 | Acampamentos militares | pronta |
 | 1.20 | Campanha, recompensas e mapa-múndi | a fazer |
 | 2.0 | Império de Valdória e grande guerra | a fazer |
 
@@ -143,6 +143,52 @@ Corrigido: botas (e o talento Passo leve) agora valem para os heróis rivais.
 - A areia da Mão no chão ainda é discreta sobre a estrada de terra (ganhou contorno escuro).
 - Os rivais usam a mesma regra de lançamento; a bateria não mostrou desequilíbrio, mas
   vale olhar de novo com a campanha (1.20).
+
+## 1.19 — Etapa 5: acampamentos militares (`ACAMPAMENTO`)
+
+- Botão ilustrado **Acampar** (tenda) na barra do esquadrão, tecla **U**. Tocar no botão e depois
+  no local; tocar de novo (ou "Cancelar") desiste.
+- O rei avalia o pedido e recusa com uma frase curta quando:
+  a aldeia está sob ataque · já há 2 acampamentos · faltam recursos · o local está perto
+  demais da aldeia (< 40 m) ou longe demais (> 175 m) · perto demais do rival (< 75 m) ·
+  há outro acampamento a menos de 45 m · o terreno é inclinado ou ocupado · não há
+  soldados livres (mínimo 3).
+- Aprovado: paga **uma vez** 90 madeira, 40 pedra, 40 comida, 10 ouro do reino e manda um
+  destacamento de até 4 soldados. Eles **caminham** até o local e **constroem** (gesto de
+  martelar); a obra só avança com soldados parados a até 6 m. Nada aparece pronto.
+- Composição (modelos do jogo da aldeia, tingidos com o pano, a bandeira e o metal de cada
+  reino): tenda de comando, abrigo, toldo de descanso, fogueira com bancos (chama animada),
+  duas pilhas de provisões, três paliçadas, dois estandartes e torre de vigia.
+  A obra sobe por partes: paliçadas e provisões primeiro, tendas erguidas, torre por último.
+- Pronto: tropas a até 15 m recuperam **×2**, o herói **×1,5**; 2 arqueiros vigiam do alto
+  da torre (alcance **+35%**), a visão da torre é **+40%** (100,8 m); guarnição de até 6,
+  que defende 16 m em volta e volta aos postos. O rei completa a guarnição com soldados
+  ociosos, sempre deixando 4 em casa.
+- Ponto de reunião: os reforços do rei também saem da guarnição dos acampamentos.
+- Pode ser destruído (650 de vida). A ruína fica no mapa e pode ser **reerguida pela metade
+  do custo**. Os rivais seguem as mesmas regras: constroem (depois de 5 min, com estoque e
+  ≥ 6 soldados livres) e sitiam acampamentos inimigos visíveis.
+- Os acampamentos entram no salvamento (obra, vida, guarnição, ruínas).
+
+## Testes executados (1.19)
+
+| Teste | Resultado |
+|---|---|
+| `npm test` (suíte completa, inclui o novo `acampamentos.js`) | aprovado |
+| `test/acampamentos.js`: 9 recusas; paga uma vez; caminha (> 8 s) e constrói (~12 s); gesto de obra; nenhum soldado criado; 2 vigias na torre; colisão das peças e portão livre; visão 100,8 m; arqueiro acerta a 42 m; rei automático não desvia o destacamento nem põe aldeões na obra; cura ×2 e ×1,5; guarnição 6; reforço saindo do acampamento; salvar/carregar no meio da obra; cerco destrói, vira ruína, reergue pela metade; rival constrói o seu; limite 2; frases do rei ≤ 34 caracteres | aprovado |
+| `test/acampamentoUI.py` (navegador real, 844×390 e 568×320): botão com ícone sem sobreposição; recusa "Perto demais" e aprovação com retrato do rei; custo exato descontado uma vez; "Acampar 1/2" ao terminar | aprovado |
+| `test/sobreposicaoUI.py` (21/21), `test/cortesUI.py` (0 cortes), `test/coroaUI.py`, `test/selosUI.py` | aprovados |
+| Render real nos 3 reinos: obra 40%, 75%, pronto e com guarda (`verificacao/acampamento/`) | conferido |
+| Bateria 108 partidas 1.18 × 1.19 (`verificacao/bateria/v119/`) | 13 × 13 vitórias; limite 2 × 3; 0 erros; rivais ergueram 7 acampamentos nas partidas longas |
+| `test/heroUI.py` | não executado (aponta para a porta antiga 5173) |
+
+## Problemas que restam (1.19)
+
+- Em 568×320 a barra do esquadrão quebra em duas linhas (sem sobrepor nada).
+- Durante a pausa, o rótulo "PAUSADO" cobre o título do aviso do rei.
+- Os soldados martelam com a própria arma (não há modelo de martelo para eles).
+- Nas partidas da bateria nenhum acampamento rival foi destruído (o cerco só foi testado no cenário dirigido).
+- Quando a escolta do herói reserva soldados, o destacamento pode sair com 3.
 
 ## Modelos Meshy que faltam
 

@@ -75,6 +75,14 @@ const art = {
     g("coin", "M19 42V32Q24 26 29 32V42Z", "#7a3d12", 1.3) +
     g("blue", "M24 7V1L32 3.5L24 6Z", "#20365c", 1) +
     pen("M44 36Q44 46 34 46M34 46L37 42M34 46L38 48", "#fff0be", 2.4),
+  // 1.19 Acampamento: tenda de lona com estacas, fogueira e estandarte.
+  tent:
+    g("timber", "M4 44L24 9L44 44Z") +
+    g("red", "M7 43L24 13L41 43H29L24 28L19 43Z", "#5e1a16", 1.3) +
+    g("#17232a", "M19 43L24 28L29 43Z") +
+    pen("M24 9V4M4 44L1 47M44 44L47 47", "#3a2a1c", 1.6) +
+    g("blue", "M24 4V0.8L31 2.4L24 4Z", "#20365c", 1) +
+    g("coin", "M33 46Q35 39 38 42Q40 38 41 46Z", "#7a3d12", 1),
   // Torre de defesa: fuste de pedra, ameias, seteira e bandeira.
   tower:
     g("silver", "M13 18H35L33 45H15Z") +

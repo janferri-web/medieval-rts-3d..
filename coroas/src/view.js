@@ -26,6 +26,7 @@ import { Horse, loadHorseModels } from "./animals/HorseModel";
 import { wildlife } from "./wildlife";
 import { lance, Reins } from "./units/RiderGear";
 import { cloth, trim, flags } from "./heraldry";
+import { loadCampKit, campGroup, CAMP_DECK, CAMP_HEIGHT } from "./campModel.js";
 import { imperial } from "./imperial";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { fog } from "./fog";
@@ -120,6 +121,8 @@ export async function view(w, progress) {
   const adjustScale = adaptiveScale(renderer);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
+  // 1.19: a obra do acampamento sobe cortada na altura já construída.
+  renderer.localClippingEnabled = true;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.23;
   const scene = new T.Scene(),
@@ -279,8 +282,10 @@ export async function view(w, progress) {
     "05_Mundo/ferro",
     "05_Mundo/ouro",
   ];
-  let done = 0;
+  let done = 0,
+    campKit = null;
   await Promise.all([
+    loadCampKit(gl).then((k) => (campKit = k)),
     loadHorseModels(["horse_lc", "horse_hc", "horse_ha"], 4),
     assets.load(
       [
@@ -366,12 +371,12 @@ export async function view(w, progress) {
   });
   const pixels = new Uint8Array(160 * 160 * 4);
   function portrait(b) {
-    const k =
+    const k = b.type === "acampamento" ? "camp" + b.team :
       tasks.includes(b.type) && b.type !== "lavoura"
         ? "05_Mundo/" + (b.type === "madeira" ? "pinheiro" : b.type)
         : folder[b.team] + b.type;
     if (!portraits.has(k)) {
-      const { g, m, size } = models[k];
+      const { g, m, size } = models[k] || models[folder[b.team] + "torre"];
       const preview = new T.Scene(),
         light = new T.DirectionalLight(0xffe8bf, 3);
       preview.background = new T.Color(0x233841);
@@ -381,6 +386,11 @@ export async function view(w, progress) {
       if (b.type === "torre") {
         body = defenseTower(b.team);
         frame = new T.Box3().setFromObject(body).getSize(v());
+      }
+      if (b.type === "acampamento") {
+        body = campGroup(campKit, b.team, { x: 0, z: 0, yaw: 0, y: 0 }, () => 0, { cloth, flag: flags[b.team], trim });
+        body.userData.camp.update(1, true, 0, 0);
+        frame = new T.Box3().setFromObject(body).getSize(v()).multiplyScalar(0.8);
       }
       preview.add(new T.HemisphereLight(0xfff7ed, 0xb7b7a9, 1.7), light, body);
       if (b.type === "lavoura") {
@@ -611,7 +621,24 @@ export async function view(w, progress) {
     add(new T.BoxGeometry(0.75, 0.04, 0.75), k.wood, -1.2, top + 0.04, 1.0);
     return g;
   }
+  function campSite(b) {
+    const y = w.h(b.x, b.z) - 0.13;
+    const group = campGroup(campKit, b.team, { x: b.x, z: b.z, yaw: b.yaw, y }, w.h, {
+      cloth,
+      flag: flags[b.team],
+      trim,
+    });
+    group.position.set(b.x, y, b.z);
+    group.rotation.y = -b.yaw;
+    group.userData.h = CAMP_HEIGHT;
+    group.userData.deck = { ...CAMP_DECK };
+    scene.add(group);
+    group.userData.site = b;
+    objects.set(b.id, group);
+    return group;
+  }
   function building(b) {
+    if (b.type === "acampamento") return campSite(b);
     const group = new T.Group(),
       res = ["ouro", "ferro", "madeira"].includes(b.type),
       k = res
@@ -1574,9 +1601,11 @@ export async function view(w, progress) {
       o.visible = true;
       if (ruin) ruins.show(b, age, w.h(b.x, b.z));
       const fall = ruin ? T.MathUtils.smoothstep(age, 0, 1.8) : 0;
+      const camp = o.userData.camp;
+      if (camp && !ruin) camp.update(b.progress, b.ready, t, o.position.y);
       o.scale.y = ruin
         ? 1 - 0.952 * fall
-        : b.ready
+        : b.ready || camp
           ? 1
           : 0.08 + 0.92 * b.progress;
       o.rotation.z = ruin ? 0.065 * Math.sin(fall * Math.PI) : 0;

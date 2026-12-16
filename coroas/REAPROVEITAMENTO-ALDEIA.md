@@ -28,3 +28,9 @@ regras de jogo daqui (tick determinista, simulação separada da vista).
 Com isso, dos modelos que eu pediria no Meshy, deixam de faltar: retratos dos reis, catapulta,
 tendas/paliçadas/estandartes, muralhas, portões e palácio. Ainda podem faltar uma catedral e um
 mercado para Valdória (avaliar na 2.0).
+
+## Usado na 1.19
+
+- `public/07_Acampamento/`: tenda, abrigo, toldo, paliçada, provisões, estandarte e vigia
+  copiados da aldeia; a fogueira com bancos foi extraída de `rp_acampamento_branor`
+  (`tools/acampamento-glb.mjs`). Lona, bandeira e metal tingidos por reino em `src/campModel.js`.

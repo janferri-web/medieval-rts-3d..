@@ -163,6 +163,28 @@ let saved;
   saved = { s, f, b, crewIds: crew.map((u) => u.id), h };
 }
 
+// 2b. Como no jogo: rei automático ligado. O destacamento não é desviado
+//     para expedições, e os civis não constroem o acampamento.
+{
+  const { s, f } = begin(0, 77);
+  f.auto = true;
+  troops(s, f, ["ar", "ar", "sw", "sp", "sw", "sw"]);
+  const r = requestCamp(w, s, f, toward(f, 80), note);
+  assert(r.ok, r.error);
+  const ids = r.crew.map((u) => u.id);
+  for (let t = 0; t < 90 && !r.site.ready; t++) {
+    run(s, 1);
+    assert(
+      !s.units.some((u) => u.kind === "w" && u.job === r.site.id),
+      "civil não trabalha no acampamento",
+    );
+  }
+  assert(r.site.ready, "pronto com o rei automático");
+  const crew = s.units.filter((u) => ids.includes(u.id));
+  assert(crew.every((u) => u.camp === r.site.id && dist(u, r.site) < A.guarda), "destacamento ficou no acampamento");
+  lines.push("Com o rei automático: destacamento não é desviado, civis não constroem");
+}
+
 // 3. Recuperação: soldado +100% e herói +50% perto do acampamento.
 {
   const { s, f, b, h } = saved;
@@ -336,6 +358,27 @@ let saved;
   const r = campReview(w, s, f, side(130, 0));
   assert.equal(r.error, "Já temos 2 acampamentos.");
   lines.push("Limite de 2 acampamentos por reino");
+}
+
+// 9. Falas do rei sobre o acampamento: curtas (≤ 34 letras) e todas ditas.
+{
+  const said = [...notes, ...saved.s.log.map((l) => l.msg)]
+    .filter((m) => m.startsWith("Rei · "))
+    .map((m) => m.slice(6));
+  for (const m of [
+    ...said,
+    "Perto demais da aldeia.",
+    "Longe demais da aldeia.",
+    "Perto demais do rival.",
+    "Já há um acampamento perto.",
+    "Já temos 2 acampamentos.",
+    "Terreno ruim para acampar.",
+    "Não temos soldados disponíveis.",
+    "A aldeia está sob ataque!",
+  ])
+    assert(m.length <= 34, m);
+  assert(said.some((m) => m.startsWith("Acampamento pronto")), "rei avisa quando fica pronto");
+  lines.push(`Falas do rei curtas (≤ 34 letras): ${new Set(said).size} distintas nos testes`);
 }
 
 console.log("Acampamentos OK •\n  • " + lines.join("\n  • "));

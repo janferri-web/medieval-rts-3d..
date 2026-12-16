@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#233841">
+<canvas id="c" width="480" height="360"></canvas>
+<script type="module">
+import * as T from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+const q = new URLSearchParams(location.search);
+const r = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping;
+const sc = new T.Scene(); sc.background = new T.Color(0x4a6a3a);
+sc.add(new T.HemisphereLight(0xfff7ed, 0x6b7a5a, 1.6));
+const L = new T.DirectionalLight(0xffe8bf, 2.6); L.position.set(-4, 7, 5); sc.add(L);
+const g = (await new GLTFLoader().loadAsync(q.get("f"))).scene;
+sc.add(g);
+const box = new T.Box3().setFromObject(g), size = box.getSize(new T.Vector3()), mid = box.getCenter(new T.Vector3());
+const cam = new T.PerspectiveCamera(32, 480 / 360, 0.01, 500);
+const yaw = +(q.get("yaw") || 0.6);
+cam.position.copy(mid).add(new T.Vector3(Math.sin(yaw), 0.75, Math.cos(yaw)).normalize().multiplyScalar(size.length() * 1.5));
+cam.lookAt(mid);
+r.render(sc, cam); window.done = [size.x, size.y, size.z].map(v => +v.toFixed(2));
+</script>

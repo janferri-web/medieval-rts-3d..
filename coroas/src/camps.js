@@ -29,19 +29,19 @@ const soldier = (u) => ["sp", "sw", "ar"].includes(u.kind);
 // Cada reino tem a sua disposição (espelhada, tendas trocadas de lado).
 export function campLayout(team) {
   const m = team === 1 ? -1 : 1;
-  const base = [
-    { k: "tenda", x: -5.9 * m, z: 3.1, w: 6.2, d: 5, yaw: team === 2 ? 0.12 : 0 },
-    { k: "abrigo", x: 6.1 * m, z: 3.2, w: 5.2, d: 4, yaw: Math.PI },
-    { k: "palicada", x: -4.3, z: 7.3, w: 4.3, d: 0.9, yaw: 0 },
-    { k: "palicada", x: 0, z: 7.6, w: 4.3, d: 0.9, yaw: 0 },
-    { k: "palicada", x: 4.3, z: 7.3, w: 4.3, d: 0.9, yaw: 0 },
-    { k: "provisoes", x: -2.9 * m, z: -3.4, w: 1.4, d: 1.2, yaw: 0.4 * m },
-    { k: "provisoes", x: (team === 2 ? 4.6 : -4.4) * m, z: -0.4, w: 1.4, d: 1.2, yaw: -0.9 * m },
-    { k: "estandarte", x: -2.7, z: -6.4, yaw: 0 },
-    { k: "estandarte", x: 2.7, z: -6.4, yaw: 0 },
-    { k: "fogueira", x: 3.4 * m, z: -3.9 },
+  return [
+    { k: "tenda", x: -6.0 * m, z: 3.0, w: 6.4, d: 5.2, yaw: team === 2 ? 0.1 : 0 },
+    { k: "abrigo", x: 6.2 * m, z: 3.2, w: 5.0, d: 3.9, yaw: Math.PI },
+    { k: "toldo", x: 5.6 * m, z: -3.6, yaw: team === 2 ? -0.25 : 0.15, scale: 0.55 },
+    { k: "fogueira", x: -3.4 * m, z: -4.2, w: 1.5, d: 1.5, yaw: 0.6 * m },
+    { k: "provisoes", x: -7.4 * m, z: -0.9, w: 1.4, d: 1.2, yaw: 0.4 * m },
+    { k: "provisoes", x: 2.9 * m, z: 5.2, w: 1.4, d: 1.2, yaw: -0.9 * m },
+    { k: "palicada", x: -4.3, z: 7.4, w: 4.3, d: 0.9, yaw: 0 },
+    { k: "palicada", x: 0, z: 7.7, w: 4.3, d: 0.9, yaw: 0 },
+    { k: "palicada", x: 4.3, z: 7.4, w: 4.3, d: 0.9, yaw: 0 },
+    { k: "estandarte", x: -2.6, z: -6.6, yaw: 0 },
+    { k: "estandarte", x: 2.6, z: -6.6, yaw: 0 },
   ];
-  return base;
 }
 const toWorld = (b, x, z) => ({ x: b.x + b.c * x - b.s * z, z: b.z + b.s * x + b.c * z });
 // Retângulos (no mundo) que bloqueiam a passagem; o núcleo é o próprio lote.
@@ -56,12 +56,12 @@ export function campParts(b) {
 }
 // Postos de guarda (em volta da fogueira e da entrada).
 const POSTS = [
-  [2.2, -4.6],
-  [4.6, -3.0],
-  [-1.2, -5.3],
-  [-4.6, -2.6],
-  [1.0, 4.6],
-  [-1.0, 4.6],
+  [-1.6, -5.6],
+  [4.2, -2.8],
+  [-5.4, -2.6],
+  [6.8, -4.6],
+  [0.6, -6.4],
+  [-1.0, 5.0],
 ];
 export function campPost(w, b, i) {
   const m = b.team === 1 ? -1 : 1,

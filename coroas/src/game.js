@@ -602,7 +602,7 @@ export const workers = (s, f) =>
   owned(s, f).filter((u) => u.kind === "w" && !u.train);
 const freeBuilder = (s, u) =>
   !u.bag && (!u.job || s.sites[u.job]?.ready) && !u.train;
-function note(s, id, msg, location) {
+export function note(s, id, msg, location) {
   if (id === s.player || id === -1) {
     s.log.unshift({
       time: s.time,
@@ -1088,7 +1088,8 @@ export function planAI(w, s, f) {
     f.heroMode && f.escortRequested && !threat
       ? outstanding(f, [...guards(s, f), ...candidates(w, s, f)])
       : [];
-  const start = own.find((b) => b.started);
+  // 1.19: o acampamento é obra dos soldados do destacamento, não dos civis.
+  const start = own.find((b) => b.started && b.type !== "acampamento");
   if (start && !ws.some((u) => u.job === start.id)) {
     const worker = ws.find((u) => freeBuilder(s, u));
     if (worker) assign(s, [worker], start);
@@ -1172,6 +1173,8 @@ export function planAI(w, s, f) {
     if (i !== j) assign(s, [u], site(s, f, tasks[j]));
   }
   if (f.civilOnly) return;
+  // 1.19: o destacamento e os guardas do acampamento ficam fora dos planos do exército.
+  for (let i = army.length - 1; i >= 0; i--) if (army[i].camp != null) army.splice(i, 1);
   // O herói rival segue a própria IA (rivalHero.js), fora do exército.
   if (!f.heroMode && heroRules(f))
     for (let i = army.length - 1; i >= 0; i--)

@@ -7,7 +7,7 @@ import { champion } from "./game.js";
 import { escortSize, guards, techniquePrice } from "./pilot.js";
 import { dist } from "./world.js";
 import { reserveInfo } from "./march.js";
-import { ESCOLTA, gloryLevel } from "./config/melhorias.js";
+import { ESCOLTA, gloryLevel, ACAMPAMENTO } from "./config/melhorias.js";
 import { orders, orderLabel, orderIcon, escortOrder } from "./escort.js";
 import { towerAction } from "./towers.js";
 import { cost } from "./game.js";
@@ -27,6 +27,7 @@ export function pilotControls(onOrder = () => {}) {
  <div id="squad"><strong id="aid"></strong><button data-act="escort">${pic("flag")}<span>Escolta</span><b></b></button>
  <button data-act="halt" aria-label="Parar ou cancelar mira">■ <span>Parar</span></button>
  <button class="tower" data-act="tower" aria-label="Torre de defesa">${pic("tower")}<span>Erguer</span></button>
+ <button class="camp" data-act="camp" aria-label="Estabelecer acampamento">${pic("tent")}<span>Acampar</span></button>
  <button class="recall" data-act="recall" aria-label="Retornar à praça">${pic("home")}<span>Retornar</span></button></div>
  <div id="radial" hidden role="menu" aria-label="Ordens da escolta">${orders
    .map((k) => `<span role="menuitem" data-order="${k}">${pic(orderIcon[k])}<small>${orderLabel[k]}</small></span>`)
@@ -221,7 +222,13 @@ export function pilotControls(onOrder = () => {}) {
         " a caminho"
       : "Solicitar até seis soldados";
     if (f.escortRequested) squad.title += " · segure para dar ordens";
-    const aiming = tool.startsWith("aim");
+    const aiming = tool.startsWith("aim") || tool === "camp";
+    // 1.19 Acampamento: pedido ao rei; mostra quantos de pé (limite 2).
+    const tent = root.querySelector(".camp"),
+      mine = s.sites.filter((b) => b.type === "acampamento" && b.team === f.id && (b.ready || b.started) && b.hp > 0);
+    tent.classList.toggle("chosen", tool === "camp");
+    tent.querySelector("span").textContent = tool === "camp" ? "Onde?" : mine.length ? "Acampar " + mine.length + "/" + ACAMPAMENTO.max : "Acampar";
+    tent.title = "Estabelecer acampamento · " + ACAMPAMENTO.custo[0] + " madeira, " + ACAMPAMENTO.custo[1] + " alimento, " + ACAMPAMENTO.custo[2] + " ouro, " + ACAMPAMENTO.custo[3] + " ferro (U)";
     root.querySelector("[data-act=halt] span").textContent = aiming
       ? "Cancelar"
       : "Parar";

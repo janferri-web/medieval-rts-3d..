@@ -15,6 +15,17 @@ function advice(body) {
     ["Erga uma torre", "tower", "Erga uma torre (Y)"],
     ["Recue! Volte", "home", "Recue e cure-se (T)"],
     ["Ouro de sobra", "gold", "Equipamento na loja (L)"],
+    // 1.19 • respostas do rei ao pedido de acampamento
+    ["Destacamento a caminho", "tent", body],
+    ["Acampamento pronto", "tent", body],
+    ["Perto demais", "tent", body],
+    ["Longe demais", "tent", body],
+    ["Já há um acampamento", "tent", body],
+    ["Já temos", "tent", body],
+    ["Terreno ruim", "tent", body],
+    ["Faltam recursos", "gold", body],
+    ["Não temos soldados", "helmet", body],
+    ["A aldeia está sob ataque", "shield", body],
   ].find(([start]) => body.startsWith(start));
   return pick ? [pick[1], pick[2]] : ["crown", body];
 }

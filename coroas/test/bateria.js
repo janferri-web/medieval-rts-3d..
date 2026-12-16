@@ -115,6 +115,7 @@ function run(sc) {
     criaturas: 0,
     gloria: 0,
     torres: 0,
+    acampamentos: "",
     varkorGolpeFinal: "",
     varkorParticipou: 0,
     coracao: "",
@@ -295,6 +296,13 @@ function run(sc) {
   out.criaturas = f.creatureKills || 0;
   out.gloria = f.glory || 0;
   out.torres = f.towersRaised || 0;
+  // 1.19: acampamentos por reino ao fim (prontos+em obra/ruínas).
+  out.acampamentos = s.teams
+    .map((t) => {
+      const c = s.sites.filter((b) => b.type === "acampamento" && b.team === t.id);
+      return c.filter((b) => b.destroyed == null).length + "+" + c.filter((b) => b.destroyed != null).length;
+    })
+    .join("/");
   out.capturasCoracao = s.teams.map(hearts).join("/");
   out.quedasVarkor = s.teams.map((t) => t.varkorKills || 0).join("/");
   // Estado final: quem ainda tem Salão e quanto resta de cada um (diagnóstico do limite).
