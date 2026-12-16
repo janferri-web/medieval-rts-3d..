@@ -98,12 +98,12 @@ with sync_playwright() as pw:
  p.wait_for_timeout(3000)
  run("""Object.assign(h,{x:0,z:43});s.teams.forEach(t=>t.auto=t.id===f.id);
  for(const [j,u] of s.units.filter(u=>u.team!==s.player&&u.kind==='w').slice(0,3).entries())Object.assign(u,{x:j,z:48,kind:'sw',hp:320,stun:300});
- for(const u of s.units.filter(u=>u.team===s.player&&u.kind==='w').slice(0,4))Object.assign(u,{kind:'sw',hp:155,mode:'idle'});
+ for(const u of s.units.filter(u=>u.team===s.player&&u.kind==='w').slice(0,10))Object.assign(u,{kind:'sw',hp:155,mode:'idle'});
  v.panTo(h);a.advance(1);v.refresh(s);v.draw(s,new Set([h.id]),null,.06,.08)""")
  message=p.locator('#toasts').inner_text()
  print(message,run("return [s.time,f.supportState,s.log.slice(0,2)]"))
  # Aviso do rei: retrato, título e frase curta no campo; frase completa no histórico.
- assert 'enviando reforços' in message and 'Rei de' in message and p.locator('#toasts .kingFace').count()==1, message
+ assert 'enviando reforços' in message and 'rei de' in message.lower() and p.locator('#toasts .kingFace').count()==1, message
  assert run("return s.log.some(e=>e.msg.startsWith('Rei · Enviei'))")
  shot('rei')
  p.locator('.c2').tap()

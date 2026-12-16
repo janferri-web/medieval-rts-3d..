@@ -35,7 +35,7 @@ import {
   sandWall,
   chainLightning,
 } from "./specialization.js";
-import { ESPECIALIZACAO as ESP, PROGRESSAO, gloryLevel } from "./config/melhorias.js";
+import { ESPECIALIZACAO as ESP, PROGRESSAO, gloryLevel, GRAUS } from "./config/melhorias.js";
 
 export const heroHealth = 320;
 export const passives = [
@@ -359,7 +359,7 @@ export function bonus(s, u, t, attack) {
 // Técnicas com alvo: o inimigo visível mais próximo do ponto escolhido. Sem
 // ninguém perto do ponto, o mais alinhado à direção, dentro do alcance.
 // Trabalhadores só são escolhidos quando não há combatentes em vista.
-export function lockTarget(s, h, p, range) {
+export function lockTarget(s, h, p, range, near = Infinity) {
   if (!p) return null;
   const lights = sources(s, h.team);
   const pool = combatUnits(s).filter((u) => u.team !== h.team && u.hp > 0 && u !== h);
@@ -373,12 +373,12 @@ export function lockTarget(s, h, p, range) {
     score = Infinity;
   for (const u of ok) {
     const d = dist(u, p);
-    if (d <= 4.5 && d + extra(u) < score) {
+    if (d <= Math.min(4.5, near) && d + extra(u) < score) {
       best = u;
       score = d + extra(u);
     }
   }
-  if (best) return best;
+  if (best || near < Infinity) return best;
   const len = dist(h, p);
   for (const u of ok) {
     const cos =
@@ -415,10 +415,11 @@ export function skillPlan(w, s, h, i, p) {
     duration += ESP.carrascoPrende;
   let error = null,
     lock = null;
+  // 1.18: só persegue um alvo se o ponto foi tocado em cima de um inimigo
+  // (ou é o alvo marcado). Num ponto livre, a técnica vai exatamente ali.
   if (sealed && lockOn(key)) {
-    const prey = lockTarget(s, h, p, range);
-    if (!prey) error = "Escolha um inimigo";
-    else {
+    const prey = lockTarget(s, h, p, range, GRAUS.trava);
+    if (prey) {
       lock = prey.id;
       p = { x: prey.x, z: prey.z };
     }
@@ -667,7 +668,12 @@ function dragonFlight(w, s, h, fx, impact) {
     fx.at = s.time + 0.25;
     return true;
   }
-  const hit = target && !late ? { x: target.x, z: target.z } : fx.head;
+  const hit = target && !late
+    ? { x: target.x, z: target.z }
+    : fx.lock == null && !late
+      ? { ...fx.end }
+      : fx.head;
+  const ground = fx.lock == null;
   const from = fx.trail.at(-1);
   const len = dist(from, hit) || 1;
   const kx = (hit.x - from.x) / len || fx.dx,
@@ -683,9 +689,16 @@ function dragonFlight(w, s, h, fx, impact) {
   const assassin = specIs(f, 0, 0);
   const lone = assassin && target && !late && isolated(s, target);
   fx.focus = assassin;
+  // No chão, o Assassino das Marés acerta só o inimigo mais perto do impacto.
+  const solo =
+    ground && assassin
+      ? [...combatUnits(s), ...s.events.map((e) => e.guard)]
+          .filter((t) => t && t.hp > 0 && t.team !== fx.team && dist(t, hit) <= 1.6)
+          .sort((a, b) => dist(a, hit) - dist(b, hit))[0]
+      : null;
   for (const t of [...combatUnits(s), ...s.events.map((e) => e.guard)]) {
     if (!t || t.hp <= 0 || t.team === fx.team) continue;
-    const main = t === target && !late;
+    const main = (t === target && !late) || t === solo;
     if (!main && (assassin || dist(t, hit) > fx.r)) continue;
     if (t.roll?.until >= s.time) {
       t.avoided = s.time;
@@ -694,7 +707,7 @@ function dragonFlight(w, s, h, fx, impact) {
     impact(t, {
       d:
         fx.damage *
-        (main ? 1 : 0.5) *
+        (ground && !solo ? GRAUS.chao.dragao : main ? 1 : 0.5) *
         (main && lone ? ESP.assassinoIsolado : 1) *
         might(s, h, t),
       from: h.id,
@@ -716,6 +729,7 @@ function dragonFlight(w, s, h, fx, impact) {
 }
 // Mão do deserto: agarra só se o alvo continuar no ponto marcado pela areia.
 function grab(w, s, h, fx, impact) {
+  if (fx.lock == null) return sandField(w, s, h, fx, impact);
   const target = prey(s, fx.lock);
   if (!target || dist(target, fx.end) > 3) {
     fx.missed = true;
@@ -761,6 +775,56 @@ function grab(w, s, h, fx, impact) {
       at: s.time,
       until: s.time + 0.5,
     };
+    fx.pullTo = { x: to.x, z: to.z };
+    fx.grabbed = s.time;
+  }
+  if (h) fx.wall = sandWall(s, h).length;
+  return true;
+}
+// 1.18 • Mão do deserto lançada no chão: a areia sobe no ponto escolhido, fere
+// todos na área e a mão agarra quem estiver mais perto do centro.
+function sandField(w, s, h, fx, impact) {
+  const pool = [...combatUnits(s), ...s.events.map((e) => e.guard)].filter(
+    (t) => t && t.hp > 0 && t.team !== h.team && dist(t, fx.end) <= fx.r,
+  );
+  if (!pool.length) {
+    fx.missed = true;
+    return true;
+  }
+  let caught = null;
+  for (const t of pool) {
+    if (t.roll?.until >= s.time) {
+      t.avoided = s.time;
+      continue;
+    }
+    impact(t, {
+      d: fx.damage * GRAUS.chao.mao * might(s, h, t),
+      from: h.id,
+      team: h.team,
+      target: t.id,
+      magic: true,
+    });
+    if (t.hp > 0 && t.team >= 0 && (!caught || dist(t, fx.end) < dist(caught, fx.end))) caught = t;
+  }
+  if (!caught) {
+    fx.missed = true;
+    return true;
+  }
+  fx.lock = caught.id;
+  fx.field = true;
+  fx.grabbed = caught.id;
+  caught.stun = Math.max(caught.stun || 0, s.time + fx.duration);
+  leaveBrush(caught);
+  caught.dest = caught.wp = caught.chase = null;
+  const len = dist(h, caught);
+  const to =
+    len > 2.8 &&
+    w.near({
+      x: h.x + ((caught.x - h.x) / len) * 2.2,
+      z: h.z + ((caught.z - h.z) / len) * 2.2,
+    });
+  if (to) {
+    caught.pull = { x0: caught.x, z0: caught.z, x1: to.x, z1: to.z, at: s.time, until: s.time + 0.5 };
     fx.pullTo = { x: to.x, z: to.z };
     fx.grabbed = s.time;
   }

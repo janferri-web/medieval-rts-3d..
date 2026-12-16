@@ -6,7 +6,7 @@ estável e salva no GitHub antes da próxima.
 | Versão | Conteúdo | Situação |
 |---|---|---|
 | 1.17 | Regeneração das tropas; loja e equipamentos em seis espaços | pronta |
-| 1.18 | Retratos do rei, avisos e habilidades em área | a fazer |
+| 1.18 | Retratos do rei, avisos e habilidades em área | pronta |
 | 1.19 | Acampamentos militares | a fazer |
 | 1.20 | Campanha, recompensas e mapa-múndi | a fazer |
 | 2.0 | Império de Valdória e grande guerra | a fazer |
@@ -95,6 +95,54 @@ Corrigido: botas (e o talento Passo leve) agora valem para os heróis rivais.
 - O Nadir tem manto: nas costas ele cobre a armadura (escolha intencional).
 - A raridade das botas é discreta (o modelo é quase só couro): a moldura colorida na loja ajuda.
 - Rivais compraram pouco nas partidas de teste (ouro de rival é escasso); vale revisar na 1.20.
+
+## 1.18 — Etapa 3: retratos e avisos do rei
+
+- Retratos pintados dos três reis (`public/reis/*.webp`, 320 px), feitos a partir dos
+  retratos do jogo da aldeia (Aldren → Aurora, Tharok → Areia, Valerius → Falcão), com cor,
+  luz de contorno e moldura de cada reino. **Sem coroa**, a pedido.
+  Ferramenta: `tools/reis.html`; geração: `test/retratosReis.py`.
+- Rostos dos heróis (`public/herois/*.webp`) renderizados do próprio modelo 3D
+  (`test/retratosHerois.py`), usados no painel do herói, na maestria e no fim da partida.
+- Aviso do rei no campo: retrato, título "Rei de …" e frase curta (≤ 34 caracteres),
+  entrada e saída animadas (respeita "reduzir movimento"); no histórico, miniatura do rei.
+  Tocar num aviso com ponto leva a câmera até lá.
+
+## 1.18 — Etapa 4: habilidades por grau e lançamento livre (`GRAUS`)
+
+- Alcance, raio e dano das seis técnicas vêm de uma tabela por grau (1–5) em
+  `src/config/melhorias.js` (`GRAUS`). O grau 1 tem exatamente os valores da 1.17.
+  A descrição da técnica mostra "Grau N".
+- Dragão d'água e Mão do deserto:
+  - tocar **sobre um inimigo** (até 22 px na tela, ou 0,6 m no chão) trava nele e o persegue;
+  - tocar **no chão** lança exatamente ali, sem pular para o inimigo mais próximo;
+  - no chão, o Dragão atinge todos na área (85% do dano); a Mão fere todos na área (80%)
+    e agarra o mais próximo do centro.
+- Mira: no chão, a área aparece com o elemento (ondas de água, grãos de areia,
+  faíscas de raio) e um rastro de pontos; sobre o inimigo, o marcador de alvo.
+  No mouse, a mira também "gruda" no corpo do inimigo.
+
+## Testes executados (1.18)
+
+| Teste | Resultado |
+|---|---|
+| `npm test` (suíte completa, inclui o novo `habilidades.js`) | aprovado |
+| `test/habilidades.js`: graus crescentes; Dragão no chão entre dois inimigos atinge os dois e não o de fora; trava e persegue alvo que se move; Mão no chão fere a área e puxa só o do centro; fora de alcance recusado | aprovado |
+| `test/selos.js` atualizado para a tabela de graus e o lançamento no chão | aprovado |
+| `test/selosUI.py` (aviso de reforços com retrato do rei) | aprovado (a falha antiga era do teste: 4 soldados, todos reservados pela escolta de 6) |
+| `test/coroaUI.py`, `test/cortesUI.py` (0 cortes), `test/sobreposicaoUI.py` (21/21) | aprovados |
+| `test/conselhos.js` (frases ≤ 34 caracteres) | aprovado |
+| Render real da mira no chão e no alvo, 3 heróis (`verificacao/mira/`) | conferido |
+| Render real do aviso do rei, 844×390 e 568×320 (`verificacao/rei/`) | conferido |
+| Bateria 108 partidas 1.17 × 1.18 (`verificacao/bateria/v118/`) | 16 × 13 vitórias; limite 3 × 2; 0 erros |
+| `test/heroUI.py` | não executado (aponta para a porta antiga 5173) |
+
+## Problemas que restam (1.18)
+
+- Os retratos da aldeia têm só 256 px; com originais maiores a pintura fica mais nítida.
+- A areia da Mão no chão ainda é discreta sobre a estrada de terra (ganhou contorno escuro).
+- Os rivais usam a mesma regra de lançamento; a bateria não mostrou desequilíbrio, mas
+  vale olhar de novo com a campanha (1.20).
 
 ## Modelos Meshy que faltam
 

@@ -87,11 +87,11 @@ for (let i = 0; i < 3; i++) {
     gainXP(s, h, 10, () => {});
     assert(!upgrade(f, 3));
     assert(upgrade(f, 2));
-    near(skillPlan(w, s, h, 2, t).damage, base * 1.12);
+    near(skillPlan(w, s, h, 2, t).damage, (base * [50, 34, 47][i]) / [44, 30, 42][i]); // grau 2 da tabela
     assert(cooldown(f, 2) < cd);
     gainXP(s, h, 175, () => {});
     assert(upgrade(f, 3));
-    near(techniquePower(f, 3), [15, 86, 94][i] * 1.12 * 1.3);
+    near(techniquePower(f, 3), [17, 96, 105][i] * 1.3); // grau 2 da tabela
     f.runes = [1, 2, 1, 1];
     delete f.sealVersion;
     const before = skillPoints(f);
@@ -112,9 +112,9 @@ for (let i = 0; i < 3; i++) {
       assert(!cast(s, h, 2, t, w));
       wait(s, 8.25);
       assert(cast(s, h, 2, t, w));
-      // Sem inimigo visível perto do ponto nem na direção, a técnica não sai.
+      // 1.18: sem inimigo perto do ponto, a técnica cai no chão escolhido.
       wait(s, 9.25);
-      assert(!cast(s, h, 2, { x: 0, z: 30 }, w));
+      assert(cast(s, h, 2, { x: 0, z: 30 }, w));
     }
     if (i === 1) {
       // Mão do deserto: agarra e arrasta o alvo até a frente de Nadir.
@@ -252,7 +252,7 @@ for (const i of [0, 1, 2]) {
     if (k === 3) {
       const fx = s.magic.at(-1);
       assert(fx.evolved);
-      if (i === 1) near(fx.r, 7.5);
+      if (i === 1) near(fx.r, 9); // grau 5 (7,5 m) + evolução do nível 10 (+1,5 m)
       wait(s, 1.5);
       if (i === 0) near(s.tide.until, fx.at + 11);
     }

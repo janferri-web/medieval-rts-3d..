@@ -33,10 +33,116 @@ function drawLock(ctx, project, s, fx, t) {
   ctx.fill();
   ctx.restore();
 }
+// 1.18 • Mira no chão (Modo Herói): nada de anel fixo. O próprio elemento
+// mostra onde a técnica vai cair — ondulações de água, grãos de areia girando
+// ou pequenas descargas — e some quando a mira é desfeita. Vermelho = fora de alcance.
+const aimTone = { dragao: "#7fe3ff", duplo: "#7fe3ff", mao: "#f0c27a", sepulcro: "#f0c27a", investida: "#bfe9ff", raio: "#d9f2ff" };
+const element = { dragao: "agua", duplo: "agua", mao: "areia", sepulcro: "areia", investida: "raio", raio: "raio" };
+// ruído determinista por índice (o desenho não pisca de quadro em quadro)
+const hash = (n) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+function drawAim(ctx, project, fx, t) {
+  const c = fx.error ? "#ff8a6e" : aimTone[fx.key] || "#fff0c0",
+    kind = element[fx.key],
+    r = Math.max(fx.r || 0, 1.2),
+    at = fx.end;
+  const P = (p, y = 0.15) => project(p, y);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = ctx.fillStyle = c;
+  // rastro curto do herói até o ponto: poucos pontos esparsos (sem linha cheia)
+  const n = Math.max(3, Math.round(fx.distance / 2.2));
+  for (let i = 1; i < n; i++) {
+    const k = i / n,
+      q = P({ x: fx.start.x + (at.x - fx.start.x) * k, z: fx.start.z + (at.z - fx.start.z) * k });
+    ctx.globalAlpha = 0.18 + 0.3 * k;
+    ctx.beginPath();
+    ctx.arc(q.x, q.z, 1.6, 0, TAU);
+    ctx.fill();
+  }
+  if (fx.line) {
+    // Investida: faíscas ao longo do corredor
+    for (let i = 0; i < 18; i++) {
+      const k = hash(i) * fx.distance,
+        side = (hash(i + 40) * 2 - 1) * r,
+        life = (t * 3 + hash(i + 7)) % 1;
+      const a = P({ x: fx.start.x + fx.dx * k - fx.dz * side, z: fx.start.z + fx.dz * k + fx.dx * side }, 0.4);
+      ctx.globalAlpha = 0.7 * (1 - life);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.z);
+      ctx.lineTo(a.x + (hash(i + 3) - 0.5) * 9, a.z - 4 - hash(i + 5) * 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+  if (kind === "agua") {
+    // três ondulações que nascem no centro, crescem até o raio e somem
+    for (let j = 0; j < 3; j++) {
+      const life = (t * 0.7 + j / 3) % 1,
+        rr = r * (0.2 + 0.85 * life);
+      ctx.globalAlpha = 0.55 * (1 - life) * (1 - life);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const q = P(polar(at, rr * (1 + 0.04 * Math.sin(i * 1.7 + t * 3)), (TAU * i) / 40));
+        i ? ctx.lineTo(q.x, q.z) : ctx.moveTo(q.x, q.z);
+      }
+      ctx.stroke();
+    }
+  } else if (kind === "areia") {
+    // grãos girando devagar dentro da área, mais densos na borda
+    for (let i = 0; i < 46; i++) {
+      const band = Math.sqrt(hash(i)) * r,
+        a = hash(i + 90) * TAU + t * (0.6 + hash(i + 3) * 0.6) * (i % 2 ? 1 : -1),
+        q = P(polar(at, band, a), 0.12 + 0.25 * hash(i + 11) * (0.5 + 0.5 * Math.sin(t * 2 + i)));
+      const size = 1 + hash(i + 17) * 1.3;
+      // sombra escura sob cada grão: lê sobre estrada de terra e areia
+      ctx.globalAlpha = 0.3 + 0.35 * (band / r);
+      ctx.fillStyle = "#2a1606";
+      ctx.beginPath();
+      ctx.arc(q.x + 0.6, q.z + 0.8, size + 0.9, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.45 + 0.5 * (band / r);
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(q.x, q.z, size, 0, TAU);
+      ctx.fill();
+    }
+  } else {
+    // pequenas descargas: arcos curtos que acendem e apagam em pontos da área
+    for (let i = 0; i < 9; i++) {
+      const slot = Math.floor(t * 6 + hash(i) * 5),
+        life = (t * 6 + hash(i) * 5) % 1;
+      if (life > 0.55) continue;
+      const a = hash(slot * 13 + i) * TAU,
+        d = (0.35 + 0.65 * hash(slot * 7 + i)) * r,
+        q = P(polar(at, d, a), 0.2);
+      ctx.globalAlpha = 0.85 * (1 - life / 0.55);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      let x = q.x,
+        y = q.z;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 4; k++) {
+        x += (hash(slot + k * 3 + i) - 0.5) * 12;
+        y -= 3 + hash(slot + k * 5 + i) * 5;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 export function drawMagic(ctx, project, vision, s, t, preview) {
   for (const fx of [...(s.magic || []), preview]) {
     if (fx && fx === preview && fx.sealMode && fx.lock != null && !fx.error)
       drawLock(ctx, project, s, fx, t);
+    else if (fx && fx === preview && fx.sealMode && fx.end && fx.key !== "duplo")
+      drawAim(ctx, project, fx, t);
     if (!fx || fx.sealMode) continue;
     const guide = fx === preview,
       enemy = fx.team !== s.player;

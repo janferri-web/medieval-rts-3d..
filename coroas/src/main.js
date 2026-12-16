@@ -2265,9 +2265,21 @@ async function start() {
     },
   };
   $("scene").addEventListener("pointermove", (e) => {
-    if (aiming() && !modal && e.pointerType === "mouse")
-      aimPoint = v.pick(e.clientX, e.clientY);
+    if (aiming() && !modal && e.pointerType === "mouse") {
+      const body = bodyAt({ x: e.clientX, z: e.clientY });
+      aimPoint = body ? { x: body.x, z: body.z } : v.pick(e.clientX, e.clientY);
+    }
   });
+  // 1.18: inimigo visível cujo corpo está sob o ponto da tela (técnicas de alvo).
+  function bodyAt(p) {
+    const k = +tool.slice(3);
+    if (!me().heroMode || !lockOn(technique(me(), k)?.[3])) return null;
+    return combatUnits(s)
+      .filter((u) => u.team !== s.player && u.hp > 0 && v.vision.visible(u))
+      .map((u) => ({ u, pt: v.project(u, mounted(u.kind) ? 3 : 1.75) }))
+      .filter((t) => t.pt.visible && dist(t.pt, p) < 22)
+      .sort((a, b) => dist(a.pt, p) - dist(b.pt, p))[0]?.u;
+  }
   function castAt(target) {
     const l = selected();
     aimPoint = target;
@@ -2417,7 +2429,11 @@ async function start() {
       update();
       return;
     }
-    if (aiming()) return castAt(target);
+    if (aiming()) {
+      // 1.18: toque sobre o corpo de um inimigo = lançamento nele; no chão = no ponto.
+      const onBody = bodyAt(p);
+      return castAt(onBody ? { x: onBody.x, z: onBody.z } : target);
+    }
     if (tool === "ambush") return chooseBrush(target, 11);
     const b =
       s.sites[v.hitSite(p.x, p.z)] ||

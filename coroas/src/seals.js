@@ -1,7 +1,7 @@
 import { gemBonus } from "./gemPower.js";
 import { level, gearStat, gearStamp, techniqueGear } from "./legacy.js";
 import { is as specIs } from "./specialization.js";
-import { ESPECIALIZACAO as ESP } from "./config/melhorias.js";
+import { ESPECIALIZACAO as ESP, GRAUS } from "./config/melhorias.js";
 // No Modo Herói, os índices 2 e 3 mantêm a compatibilidade das miras e das partidas.
 // Nome, descrição, recarga, efeito, duração, alcance, raio, preparo, valor e rótulo.
 export const techniques = [
@@ -94,11 +94,18 @@ export const selfCast = (f, i) => techniques[f.id]?.[i - 2]?.[5] === 0;
 // A simulação, a mira, a IA e o painel consultam a mesma geometria.
 export const meters = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 const cache = new WeakMap();
+// 1.18 • Grau da técnica (1–5) a partir dos pontos investidos.
+export const grade = (f, i) => Math.min(4, Math.max(0, f.runes?.[i] || 0));
+const table = (key) => GRAUS[key];
 export function technique(f, i) {
   const base = techniques[f.id]?.[i - 2];
   if (!base || !base[5]) return base;
   const lvl = level(f);
+  const g = grade(f, i),
+    grau = table(base[3]);
   const stamp = [
+    f.runes?.[2],
+    f.runes?.[3],
     f.id,
     lvl,
     f.perks?.[1],
@@ -117,20 +124,23 @@ export function technique(f, i) {
   const spell = base.slice(),
     key = base[3];
   const growth = Math.floor(lvl / 4);
+  const reach = grau ? grau.alcance[g] : base[5],
+    area = grau ? grau.raio[g] : base[6];
+  spell[8] = grau ? grau.dano[g] : base[8];
   spell[5] =
-    Math.round(base[5] * (100 + 3 * growth + gemBonus(f, 2) + gearStat(f, "alcance"))) / 100;
+    Math.round(reach * (100 + 3 * growth + gemBonus(f, 2) + gearStat(f, "alcance"))) / 100;
   const radius =
     key === "sepulcro"
-      ? base[6] + (lvl >= 10 ? 1.5 : 0)
-      : base[6] * (1 + 0.05 * growth);
+      ? area + (lvl >= 10 ? 1.5 : 0)
+      : area * (1 + 0.05 * growth);
   spell[6] = Math.round(radius * (100 + gemBonus(f, 2, true) + gearStat(f, "raio"))) / 100;
   if (key === "sepulcro" && specIs(f, 1, 0)) spell[6] += ESP.imperadorRaio;
   if (key === "dragao" && specIs(f, 0, 0)) spell[6] = 0;
   const detail = {
     dragao: spell[6]
-      ? "Persegue o alvo, empurra e causa metade do dano ao redor."
+      ? "No inimigo: persegue e respinga ao redor. No chão: atinge a área."
       : "Persegue um único alvo. Mais dano se estiver isolado.",
-    mao: "Puxa o alvo. A areia atinge os vizinhos com 45% do dano.",
+    mao: "No inimigo: agarra e puxa. No chão: a areia fere a área e agarra o mais próximo.",
     sepulcro: specIs(f, 1, 2)
       ? "Prende os inimigos após 1 s. Sem esmagamento final."
       : "Prende os inimigos após 1 s e esmaga quem continuar preso.",
@@ -138,6 +148,9 @@ export function technique(f, i) {
     raio: "Atinge todos os inimigos na área.",
   }[key];
   spell[1] =
+    "Grau " +
+    (g + 1) +
+    " · " +
     detail +
     " Alcance " +
     meters(spell[5]) +
@@ -152,10 +165,9 @@ export function technique(f, i) {
   return (memo[i] = spell);
 }
 export const techniquePower = (f, i) =>
-  techniques[f.id][i - 2][8] *
+  (table(techniques[f.id][i - 2][3])?.dano[grade(f, i)] ?? techniques[f.id][i - 2][8]) *
   (1 + gemBonus(f, 1) / 100) *
   techniqueGear(f) *
-  (1 + 0.12 * (f.runes?.[i] || 0)) *
   (i === 3 && f.heroXP >= 185 ? 1.3 : 1);
 export const braced = (h, t) =>
   !!h &&

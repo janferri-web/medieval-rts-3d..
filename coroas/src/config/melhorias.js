@@ -374,3 +374,21 @@ export const LOJA = {
     ["botas_imperiais", "medalhao_estandarte"],
   ],
 };
+
+// 1.18 • Graus das técnicas do Modo Herói (grau 1–5 = pontos investidos 0–4).
+// Cada técnica tem alcance de lançamento, raio (ou meia largura, na Investida) e
+// dano próprios por grau. O grau 1 é o valor de antes. Joias, equipamentos e o
+// nível do herói somam por cima (seals.js). Toque no chão: a técnica vai ao ponto
+// escolhido; toque sobre um inimigo (a mira recebe a própria unidade, ou um ponto
+// a até `trava` m dela): ela persegue esse alvo. Nunca muda o centro sozinha.
+export const GRAUS = {
+  trava: 0.6,
+  dragao: { alcance: [20, 21.5, 23, 24.5, 26], raio: [3, 3.3, 3.6, 4, 4.4], dano: [44, 50, 56, 63, 70] },
+  duplo: { alcance: [0, 0, 0, 0, 0], raio: [0, 0, 0, 0, 0], dano: [15, 17, 19, 21, 23] },
+  mao: { alcance: [18, 19.5, 21, 22.5, 24], raio: [2.5, 2.8, 3.2, 3.6, 4], dano: [30, 34, 38, 43, 48] },
+  sepulcro: { alcance: [23, 24.5, 26, 27.5, 29], raio: [6, 6.3, 6.7, 7.1, 7.5], dano: [86, 96, 107, 119, 132] },
+  investida: { alcance: [12, 13, 14, 15, 16], raio: [1.8, 1.9, 2, 2.1, 2.2], dano: [42, 47, 53, 59, 66] },
+  raio: { alcance: [18, 19.5, 21, 22.5, 24], raio: [6, 6.4, 6.8, 7.3, 7.8], dano: [94, 105, 117, 130, 144] },
+  // Lançado no chão (sem alvo): fração do dano em cada inimigo da área.
+  chao: { dragao: 0.85, mao: 0.8 },
+};

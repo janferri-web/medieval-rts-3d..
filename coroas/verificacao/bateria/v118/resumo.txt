@@ -1,0 +1,17 @@
+Bateria 1.18 — 108 partidas (9 estratégias × 3 reinos × 4 sementes), node test/bateria.js --seeds 4
+Comparação com a 1.17 (mesmas sementes):
+                         1.17    1.18
+Caça seguida de Varkor   0/12    1/12
+Priorizar Varkor         2/12    3/12
+Caça inicial             3/12    1/12
+Escolta de seis          1/12    0/12
+Zonas e torre            0/12    0/12
+Defender e avançar       2/12    1/12
+Sem escolta              0/12    0/12
+Invasão imediata         1/12    1/12
+Sem comandos             7/12    6/12
+Total                   16/108  13/108
+Erros                      0       0
+Tempo limite               3       2
+Leitura: diferença de 3 vitórias em 108 partidas, dentro da variação das sementes.
+O grau 1 das técnicas tem os mesmos valores da 1.17; a mudança vem do lançamento no chão.
