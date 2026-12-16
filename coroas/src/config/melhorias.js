@@ -300,3 +300,16 @@ export const GEMAS = {
   ],
 };
 export const REGENERACAO = { espera: 7, taxa: 0.0125 };
+
+// 1.17 • Recuperação espontânea das tropas (fora de combate).
+// espera: segundos sem perder vida; taxa: fração da vida máxima por segundo.
+export const RECUPERACAO = {
+  sw: { espera: 12, taxa: 0.008 }, // infantaria (espadachim)
+  sp: { espera: 12, taxa: 0.008 }, // lanceiro
+  ar: { espera: 12, taxa: 0.007 }, // arqueiro
+  lc: { espera: 15, taxa: 0.007 }, // cavalaria leve
+  ha: { espera: 15, taxa: 0.007 }, // cavalaria arqueira
+  hc: { espera: 15, taxa: 0.006 }, // cavalaria pesada
+  // Perto do próprio Salão Real (a partir do portão): recuperação dobrada.
+  salao: { raio: 30, fator: 2 },
+};

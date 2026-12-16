@@ -1318,6 +1318,23 @@ export async function view(w, progress) {
   const recessHall = new T.Color(0.78, 0.78, 0.8),
     recessBuilding = new T.Color(0.9, 0.9, 0.91);
   const unitColor = (u) => u.pirate ? (u.loot ? "#ffd069" : "#ff7662") : colors[u.team];
+  // 1.17: recuperação fora de combate. Só um brilho claro que corre pela
+  // parte cheia da barra (sem números, sem partículas sobre o soldado).
+  function mendGlint(ctx, u, x, y, filled, h) {
+    if (!u.mending || filled < 3) return;
+    const k = ((performance.now() / 1100 + (u.id % 7) / 7) % 1) * (filled + 6) - 3;
+    const g = ctx.createLinearGradient(x + k - 4, 0, x + k + 4, 0);
+    g.addColorStop(0, "#ffffff00");
+    g.addColorStop(0.5, "#eafff3b0");
+    g.addColorStop(1, "#ffffff00");
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, filled, h);
+    ctx.clip();
+    ctx.fillStyle = g;
+    ctx.fillRect(x + k - 4, y, 8, h);
+    ctx.restore();
+  }
   function lifeBar(ctx, u, top, life, ally, threat) {
     const color = unitColor(u);
     ctx.save();
@@ -1342,6 +1359,7 @@ export async function view(w, progress) {
       ctx.fillRect(x - 1, y - 1, w + 2, 5);
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w * life, 3);
+      mendGlint(ctx, u, x, y, w * life, 3);
       if (!ally) {
         // losango do rival: forma além da cor
         ctx.beginPath();
@@ -1925,6 +1943,7 @@ export async function view(w, progress) {
         ctx.fillRect(foot.x-10,foot.z-2,20,5);
         ctx.fillStyle = unitColor(u);
         ctx.fillRect(foot.x-9,foot.z-1,18*life,3);
+        mendGlint(ctx,u,foot.x-9,foot.z-1,18*life,3);
       } else {
         ctx.beginPath();
         ctx.arc(foot.x,foot.z,2,0,Math.PI*2);

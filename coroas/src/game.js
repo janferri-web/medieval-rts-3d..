@@ -1,4 +1,5 @@
 import { beastStep } from "./beasts.js";
+import { recoverTroops } from "./recovery.js";
 import { seedGems, gemStep, gemGoal } from "./gems.js";
 import { spaceEscort } from "./escort.js";
 import { pirateStep, pirates, pirateById, militaryActivity } from "./pirates.js";
@@ -2255,6 +2256,8 @@ function worldTick(w, s) {
   recallStep(w, s, note);
   gemStep(w, s, note);
   recoverHeroes(s);
+  // 1.17: tropas se recuperam fora de combate (recovery.js), dos dois lados.
+  recoverTroops(s, (u) => healthCap(s, u, stats[u.kind][0]), step);
   featsStep(s);
   for (const u of s.units)
     if (u.hp <= 0 && (u.kind !== "w" || u.damageAt === s.time))
