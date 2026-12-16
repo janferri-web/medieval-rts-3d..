@@ -46,6 +46,27 @@ export function ceremonySheet({ realm, hero, level, earned, points, feats, caree
 <footer>${c.pendente ? '<button data-act="rewards" class="gold">Escolher recompensa</button>' : '<button data-act="worldmap" class="gold">Mapa da campanha</button>'}${terr ? '<button data-act="tour">Ver a ilha</button>' : ""}<button data-act="summary">Resumo</button></footer></article>`;
 }
 
+// 2.0 • Cerimônia da queda de Valdória: o rei agradece, a técnica nova e a moldura.
+export function imperialSheet({ realm, hero, level, points, career, fresh }) {
+  const prize = [
+    `<span class="prize">${pic("medal")}<b>+${points}</b><small>pontos</small></span>`,
+    `<span class="prize">${pic("crown")}<b>Nível ${level}</b><small>${hero}</small></span>`,
+    `<span class="prize royal moon">${pic("lua")}<b>Corte da Lua Cheia</b><small>${fresh ? "nova técnica liberada" : "técnica de ataque"}</small></span>`,
+    `<span class="prize">${pic("eagle")}<b>Moldura da águia</b><small>carreira</small></span>`,
+  ].join("");
+  return `<article class="ceremony imperial team${realm}"><small>CAPÍTULO 2 · VALDÓRIA</small><h1>O império caiu</h1>
+<div class="ceremonyBody">
+ <figure class="king"><img src="${kingImage(realm)}" alt="Rei de ${names[realm]}" draggable="false"><figcaption>Rei de ${names[realm]}</figcaption></figure>
+ <div class="speech">
+  <p>As muralhas de Valdória caíram e o palácio é nosso.</p>
+  <p>Leve esta lâmina de água: corta como a lua cheia.</p>
+ </div>
+ <div class="heroStage"><canvas id="vitrine" aria-label="${hero} equipado"></canvas></div>
+</div>
+<div class="prizes">${prize}</div>
+<footer><button data-act="skills" class="gold">Ver a técnica</button><button data-act="worldmap">Mapa da campanha</button><button data-act="summary">Resumo</button></footer></article>`;
+}
+
 // Três presentes; escolher é definitivo.
 export function rewardSheet(career) {
   const c = career.campanha;
@@ -167,7 +188,7 @@ ${range([[428, 70, 1.1], [448, 110, 1.3], [430, 150, 1.0], [452, 196, 1.2], [436
 <!-- névoa: cobre Valdória até a primeira vitória; a leste continua sempre -->
 <g class="fogValdoria" filter="url(#nevoa)"><path d="M470 30H760V430H470Q440 300 470 30Z" fill="#cfc4ae"/><path d="M470 30H760V430H470Q440 300 470 30Z" fill="url(#hach)"/></g>
 <g class="fogFar"><path d="M736 14H786V436H730Q716 300 736 14Z" fill="#c9bca2" opacity=".9" filter="url(#nevoa)"/></g>
-${region(606, 270, won ? "Império de Valdória" : "Além das montanhas", won ? "Capítulo 2 · Revelado" : "Desconhecido", won ? "next" : "unknown")}
+${region(606, 270, won ? "Império de Valdória" : "Além das montanhas", c.imperio ? "Capítulo 2 · Conquistado" : won ? "Capítulo 2 · Revelado" : "Desconhecido", c.imperio ? "done" : won ? "next" : "unknown")}
 <text x="760" y="226" text-anchor="middle" class="mlbl unknown" transform="rotate(90 760 226)">Terras desconhecidas</text>
 <!-- rosa dos ventos e cartela -->
 <g transform="translate(70 380)"><circle r="26" fill="#efe0b8" stroke="#5a3a1a" stroke-width="1.4"/><path d="M0 -24L5 0L0 24L-5 0Z" fill="#6a2a1a"/><path d="M-24 0L0 -5L24 0L0 5Z" fill="#3a2a1a"/><text y="-30" text-anchor="middle" class="mlbl small">N</text></g>

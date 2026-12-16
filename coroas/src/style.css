@@ -1574,3 +1574,7 @@ body.chapter2 #modal article > footer {
     font-size: 12px;
   }
 }
+body[data-frame="valdoria"] #heroDock .face,
+body[data-frame="valdoria"] .face {
+  box-shadow: 0 0 0 2px #e8b84a, 0 0 0 4px #6e1020, 0 0 10px #e0503c;
+}

@@ -1,3 +1,5 @@
+import { luaOpen, luaGrade, luaCooldown, luaStats, luaNextLevel } from "./lua.js";
+import { LUA } from "./config/melhorias.js";
 import { bounty } from "./bounty.js";
 import { technique, techniquePower, braced } from "./seals.js";
 import { nextUnlock, level as heroLevel, life, stages } from "./legacy.js";
@@ -23,6 +25,7 @@ export function pilotControls(onOrder = () => {}) {
  <button class="orb strike" data-act="strike" aria-label="Atacar alvo próximo">${pic("battle")}<span>Atacar</span></button>
  <button class="orb protect" data-act="protect" aria-label="Defender">${pic("shield")}<span>Defesa</span></button>
  ${[2, 3].map((i) => '<button class="orb cast c' + i + '" data-act="cast-' + i + '"><b></b><span></span></button>').join("")}
+ <button class="orb cast lua" data-act="lua" aria-label="Corte da Lua Cheia" hidden><b>${pic("lua")}</b><span>Lua</span></button>
  </div>
  <div id="squad"><strong id="aid"></strong><button data-act="escort">${pic("flag")}<span>Escolta</span><b></b></button>
  <button data-act="halt" aria-label="Parar ou cancelar mira">■ <span>Parar</span></button>
@@ -37,7 +40,8 @@ export function pilotControls(onOrder = () => {}) {
     squad = root.querySelector("[data-act=escort]"),
     attack = root.querySelector(".strike"),
     guard = root.querySelector(".protect"),
-    spellsUI = [...root.querySelectorAll(".cast")];
+    spellsUI = [...root.querySelectorAll(".cast:not(.lua)")],
+    moon = root.querySelector(".lua");
   const keys = new Set();
   let pointer = null,
     x = 0,
@@ -293,6 +297,19 @@ export function pilotControls(onOrder = () => {}) {
       : h.focus != null
         ? "Cerco"
         : "Atacar";
+    // 2.0 • Corte da Lua Cheia: aparece só depois da vitória em Valdória.
+    moon.hidden = !luaOpen(f);
+    if (!moon.hidden) {
+      const wait = Math.ceil((h.luaCool || 0) - s.time);
+      moon.querySelector("span").textContent = wait > 0 ? wait + " s" : LUA.rotulo;
+      moon.disabled = wait > 0;
+      moon.style.setProperty("--remaining", Math.max(0, Math.min(1, ((h.luaCool || 0) - s.time) / luaCooldown(f))) * 360 + "deg");
+      const busy = wait <= 0 && (h.stun > s.time || h.casting > s.time);
+      moon.classList.toggle("cooling", wait > 0);
+      moon.classList.toggle("blocked", busy);
+      moon.classList.toggle("ready", wait <= 0 && !busy);
+      moon.title = LUA.nome + " · grau " + (luaGrade(f) + 1);
+    }
     spellsUI.forEach((b) => {
       const i = Number(b.dataset.act.slice(5));
       const spell = technique(f, i);
@@ -472,10 +489,41 @@ export function skillSheet(f) {
    <button data-act="learn-${i}" ${points > 0 && ready && !locked && !maxed && (f.coins || 0) >= techniquePrice(f, i) ? "" : "disabled"}>${action}</button>
   </section>`;
     })
-    .join("");
+    .join("") + moonCard(f, points, lvl);
   return `<article class="heroSheet arts-sheet"><div class="headHero">${portrait(f)}<h1>${heroes[f.id]}</h1><b class="free ${points ? "has" : ""}">${points} ${points === 1 ? "ponto livre" : "pontos livres"} · ${pic("gold")} ${Math.floor(f.coins || 0)}${gloryLevel(f) ? " · Glória " + gloryLevel(f) : ""}</b><button data-act="resume" aria-label="Voltar ao jogo">×</button></div>
  ${talentsUI(f)}
  <div class="arts-grid arts">${cards}</div>
  <p class="ahead">${ahead ? "Próximo desbloqueio · nível " + ahead[0] + " · " + ahead[1] : "Tudo desbloqueado"} · cada grau: +12% de dano base e −6% de recarga · nível dá o ponto, a caça e a guerra dão o ouro</p>
  <footer><button data-act="shop">Loja</button><button data-act="resume" class="back">Voltar</button></footer></article>`;
+}
+
+// 2.0 • Cartão do Corte da Lua Cheia (liberado pela vitória em Valdória).
+function moonCard(f, points, lvl) {
+  if (!luaOpen(f)) return "";
+  const st = luaStats(f),
+    g = luaGrade(f),
+    maxed = g >= 4,
+    need = luaNextLevel(f),
+    price = techniquePrice(f, 4),
+    next = !maxed && { ...LUA, g: g + 1 };
+  const pips = [0, 1, 2, 3, 4].map((n) => `<i class="${n <= g ? "on" : ""}"></i>`).join("");
+  const action = maxed
+    ? "Completa"
+    : lvl < need
+      ? "Nível " + need
+      : points <= 0
+        ? "Sem pontos"
+        : (f.coins || 0) < price
+          ? "Falta ouro · " + price
+          : "Evoluir · 1 ponto + " + price + " ouro";
+  const gain = maxed
+    ? "Grau máximo"
+    : "Próximo grau: +" + (LUA.dano[next.g] - st.dano) + " de dano · raio " + String(LUA.raio[next.g]).replace(".", ",") + " m";
+  return `<section class="art-card moon">
+   <div class="cardHead">${pic("lua")}<div><b>${LUA.nome}</b><span class="pips" aria-label="Grau ${g + 1} de 5">${pips}</span></div><em>Ataque · Valdória</em></div>
+   <small>Vira água, atravessa a linha e corta em meia-lua. Empurra, deixa Encharcado e cura a cada inimigo atingido.</small>
+   <p class="now">${st.dano} de dano · ${st.alcance} m · ${String(st.recarga).replace(".", ",")} s</p>
+   <p class="gain">${gain}</p>
+   <button data-act="learn-4" ${!maxed && lvl >= need && points > 0 && (f.coins || 0) >= price ? "" : "disabled"}>${action}</button>
+  </section>`;
 }

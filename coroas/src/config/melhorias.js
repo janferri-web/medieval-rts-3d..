@@ -260,6 +260,7 @@ export const CARREIRA = {
     { id: "muralha", nome: "Protetor do Reino", desc: "Derrube inimigos a até 30 m do seu Salão", meta: 40, conta: "defesas", cosmetico: "Moldura de pedra" },
     { id: "invicto", nome: "Invencível", desc: "Vença sem que seu herói caia", meta: 3, conta: "invicto", cosmetico: "Moldura de luz" },
     { id: "conquista", nome: "Conquistador", desc: "Derrube edifícios inimigos", meta: 50, conta: "edificios", cosmetico: "Moldura do estandarte" },
+    { id: "valdoria", nome: "Queda de Valdória", desc: "Vença a guerra imperial do Capítulo 2", meta: 1, conta: "imperio", cosmetico: "Moldura da águia" },
   ],
 };
 
@@ -448,6 +449,8 @@ export const CAMPANHA = {
     coroa_comandante: "Sua escolta luta melhor",
   },
   historico: 30,
+  // 2.0 • Vitória no Capítulo 2: pontos extras da carreira e a técnica nova.
+  vitoriaImperial: 200,
 };
 
 // 1.20 • Ocupação da ilha depois da vitória: o Salão e o quartel de cada reino
@@ -507,4 +510,33 @@ export const GUERRA = {
     vitoria: { ouro: 50, xp: 25 },
     coluna: { ouro: 50, xp: 40 },
   },
+};
+
+// 2.0 • Corte da Lua Cheia — técnica de ataque liberada ao vencer o Capítulo 2.
+// O herói vira um corpo de água e avança (não sofre dano no avanço),
+// atravessa os inimigos no caminho e termina com um cutelo de água gigante:
+// corte em meia-lua de 120° que empurra e deixa os alvos Encharcados (mais
+// lentos e mais frágeis ao corte). Cada inimigo atingido cura o herói.
+// Graus 1–5 (pontos do herói + ouro pessoal, como as outras técnicas).
+export const LUA = {
+  nome: "Corte da Lua Cheia",
+  rotulo: "Lua",
+  recarga: [14, 13.2, 12.4, 11.6, 10.8],
+  preparo: 0.25, // s de carga antes do avanço
+  velocidade: 30, // m/s do corpo de água
+  corte: 0.25, // s entre chegar e o golpe
+  alcance: [10, 11, 12, 13, 14],
+  raio: [4.5, 5, 5.5, 6, 6.5],
+  dano: [62, 70, 79, 89, 100],
+  travessia: [16, 18, 21, 24, 27], // dano em quem é atravessado
+  largura: 1.6, // m de cada lado do caminho
+  cura: [6, 7, 8, 9, 10], // PV por inimigo atingido
+  curaMax: 6, // inimigos que contam para a cura
+  arco: 120, // graus do corte
+  empurrao: 3, // m
+  atordoa: 0.35, // s depois do empurrão
+  encharcado: 3, // s
+  lentidao: 0.3, // −30% de velocidade
+  fragil: 1.15, // dano do corte em quem já está Encharcado
+  niveis: [1, 6, 8, 10, 12], // nível do herói para cada grau
 };

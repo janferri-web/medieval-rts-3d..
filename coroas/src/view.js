@@ -36,6 +36,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { valdoriaCity } from "./valdoriaView.js";
+import { luaFX } from "./luaFX.js";
 import { CharacterAssets } from "./units/CharacterAssets";
 import { Avatar } from "./units/Avatar";
 import { EquipmentMaterials } from "./units/Equipment";
@@ -367,6 +368,7 @@ export async function view(w, progress) {
     const [wood, woodNormal] = await Promise.all([tex("castle_wood_albedo"), tex("castle_wood_normal", false)]);
     city = await valdoriaCity(scene, w, gl, { wood, woodNormal, stone }, w.map.roles.empire);
   }
+  const moon = luaFX(scene, w);
   const { vision, overlay, refresh } = fog(scene);
   if (city) {
     const poly = w.map.muralha.pontos;
@@ -1590,6 +1592,7 @@ export async function view(w, progress) {
     zoom = rts.distance;
     capital.update(dt);
     city?.update(s, dt, camera, (p) => intro || vision.visible(p));
+    moon.update(s, t, dt, (p) => intro || p.team === s.player || vision.visible(p));
     wind(t, s);
     camera.updateMatrixWorld();
     sun.position.copy(focus).add(v(-64, 103, 52));

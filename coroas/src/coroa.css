@@ -321,3 +321,19 @@ body.piloting #toasts.royal:not(:empty) {
   width: 23px;
   height: 23px;
 }
+/* 2.0 • Corte da Lua Cheia: à esquerda do Dragão, acima da Esquiva. */
+#pilot .orb.lua {
+  bottom: 1.45em;
+  right: 3.62em;
+  width: 1.15em;
+  height: 1.15em;
+  background: radial-gradient(circle at 50% 25%, #2f8fb4, #0a2b44 75%);
+  border-color: #bff4ff;
+}
+#pilot .orb.lua.ready {
+  box-shadow: 0 0 0 2px #7fe3ff88, 0 0 14px #41c6ff;
+}
+#pilot .orb.lua b .art {
+  width: 70%;
+  height: 70%;
+}

@@ -36,6 +36,7 @@ import {
   chainLightning,
 } from "./specialization.js";
 import { ESPECIALIZACAO as ESP, PROGRESSAO, gloryLevel, GRAUS } from "./config/melhorias.js";
+import { luaStep } from "./lua.js";
 
 export const heroHealth = 320;
 export const passives = [
@@ -297,6 +298,8 @@ export function cooldown(f, i) {
   );
 }
 export function incoming(s, u, amount, creature = false) {
+  // 2.0 • Corpo de água do Corte da Lua Cheia: nada o fere durante o avanço.
+  if (u.luaBody > s.time) return 0;
   const f = s.teams[u.team];
   if (
     u.kind !== "hero" &&
@@ -894,6 +897,8 @@ export function magicStep(w, s, impact) {
       if (flies && s.time >= fx.release) fx.launched = true;
     }
     if (!h) h = { id: fx.id, team: fx.team, kind: "hero", ...fx.start };
+    // 2.0 • Corte da Lua Cheia: avanço de água e cutelo em meia-lua.
+    if (fx.key === "lua") return luaStep(w, s, h, fx, impact);
     if (fx.line) travelSkill(w, s, h, fx, s.time);
     if (flies) return s.time < fx.release || dragonFlight(w, s, h, fx, impact);
     if (s.time < fx.at) return true;

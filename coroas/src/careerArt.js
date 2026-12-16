@@ -4,6 +4,12 @@ const ring = (a, b) =>
   `<circle cx="32" cy="32" r="30" fill="${a}" stroke="#2a1b12" stroke-width="2"/>` +
   `<circle cx="32" cy="32" r="25.5" fill="none" stroke="${b}" stroke-width="1.6" stroke-dasharray="3 2.4"/>`;
 const scenes = {
+  // 2.0 • Águia imperial dourada sobre as muralhas de Valdória.
+  valdoria:
+    ring("#5a1020", "#e8b84a") +
+    '<path d="M10 52V40H16V36H20V40H28V36H36V40H44V36H48V40H54V52Z" fill="#a8503a" stroke="#2a1b12" stroke-width="1.2"/>' +
+    '<path d="M32 14L36 20L50 16L46 24L52 26L42 31L44 36L35 33L32 44L29 33L20 36L22 31L12 26L18 24L14 16L28 20Z" fill="#e8b84a" stroke="#5a3410" stroke-width="1.2"/>' +
+    '<circle cx="32" cy="16" r="3.4" fill="#e8b84a" stroke="#5a3410" stroke-width="1"/>',
   // Cabeça de dragão rugindo sobre brasas.
   dragao:
     ring("#5a1d12", "#ffb35a") +

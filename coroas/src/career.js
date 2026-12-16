@@ -6,7 +6,7 @@
 // padrão; o texto corrompido é guardado à parte antes de ser substituído.
 import { CARREIRA as C, CAMPANHA, EQUIPAMENTOS } from "./config/melhorias.js";
 
-const KEYS = ["varkor", "roubos", "emboscadas", "defesas", "invicto", "edificios"];
+const KEYS = ["varkor", "roubos", "emboscadas", "defesas", "invicto", "edificios", "imperio"];
 const HISTORICO = 200;
 
 export function blankCareer() {
@@ -28,7 +28,7 @@ export function blankCareer() {
 // 1.20 • Campanha: regiões abertas, reinos com que venceu o Capítulo 1, o
 // presente do rei (um só) e se a escolha ainda está pendente.
 export function blankCampaign() {
-  return { regioes: ["coroas"], vencidos: [], recompensa: null, pendente: false, revelada: false, historico: [], territorio: null };
+  return { regioes: ["coroas"], vencidos: [], recompensa: null, pendente: false, revelada: false, historico: [], territorio: null, lua: false, imperio: false };
 }
 const count = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
@@ -68,6 +68,9 @@ function normalizeCampaign(raw, p) {
   c.recompensa = CAMPANHA.recompensas.includes(raw.recompensa) ? raw.recompensa : null;
   c.pendente = !c.recompensa && c.regioes.includes("valdoria") && raw.pendente !== false;
   c.revelada = !!raw.revelada;
+  // 2.0 • Valdória vencida: a técnica Corte da Lua Cheia fica liberada.
+  c.imperio = !!raw.imperio;
+  c.lua = !!raw.lua || c.imperio;
   c.territorio = territory(raw.territorio);
   c.historico = Array.isArray(raw.historico)
     ? raw.historico.filter((h) => h && typeof h === "object").slice(-CAMPANHA.historico)
@@ -159,6 +162,7 @@ export function matchSummary(s, f) {
     emboscadas: f.ambushWins || 0,
     defesas: f.defenseKills || 0,
     invicto: win && f.heroMode && falls === 0 ? 1 : 0,
+    imperio: win && f.heroMode && s.chapter === 2 ? 1 : 0,
     edificios: f.razed || 0,
   };
   const P = C.pontos;
@@ -173,6 +177,7 @@ export function matchSummary(s, f) {
     coracao: (f.hearts || 0) * P.coracao,
     defesa: Math.floor(c.defesas / 5) * P.defesa,
     resultado: win ? P.vitoria : P.derrota,
+    imperio: win && f.heroMode && s.chapter === 2 ? CAMPANHA.vitoriaImperial : 0,
     tempo: minutes * P.minutoAtivo,
   };
   return {
@@ -217,6 +222,14 @@ function applyCampaign(p, sum) {
     out = { primeira: false, novoReino: false };
   c.historico.push({ id: sum.id, capitulo: sum.capitulo || 1, reino: sum.reino ?? null, resultado: sum.resultado, pontos: sum.pontos });
   c.historico = c.historico.slice(-CAMPANHA.historico);
+  if (sum.resultado === "vitoria" && sum.heroi && sum.capitulo === 2) {
+    // 2.0 • Queda de Valdória: libera a técnica uma vez; derrota não tira nada.
+    out.imperio = true;
+    if (!c.lua) out.lua = true;
+    c.lua = true;
+    c.imperio = true;
+    return out;
+  }
   if (sum.resultado !== "vitoria" || !sum.heroi || (sum.capitulo || 1) !== 1) return out;
   if (Number.isInteger(sum.reino) && !c.vencidos.includes(sum.reino)) {
     c.vencidos.push(sum.reino);

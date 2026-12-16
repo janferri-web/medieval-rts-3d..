@@ -7,7 +7,7 @@ import { meters, selfCast, technique, lower, lockOn } from "./seals.js";
 import { shopSheet, setShopSlot } from "./royalShop.js";
 import { portrait, heroFace, kingImage } from "./portraits.js";
 import { trade, selectTalent, level as heroLevel } from "./legacy.js";
-import { sidestep, switchWeapon } from "./pilot.js";
+import { sidestep, switchWeapon, techniquePrice, skillPoints } from "./pilot.js";
 import { startRecall, cancelRecall } from "./recall.js";
 import {
   loadCareer,
@@ -20,7 +20,7 @@ import {
   matchKey,
   chooseReward,
 } from "./career.js";
-import { ceremonySheet, rewardSheet, worldMapSheet } from "./campaign.js";
+import { ceremonySheet, rewardSheet, worldMapSheet, imperialSheet } from "./campaign.js";
 import { grantGift } from "./legacy.js";
 import "./campaign.css";
 import { feat, rank } from "./careerArt.js";
@@ -108,6 +108,7 @@ import { skillBar, arsenal, journal } from "./heroUI.js";
 import { terrain, view } from "./view";
 import { requestedChapter, requestedKingdom, setChapterRequest } from "./chapter.js";
 import { setTribute, isWar, missionInfo, phaseName, warProgress } from "./valdoria.js";
+import { castLua, luaAim, learnLua } from "./lua.js";
 import {
   create,
   HERO_DEFEAT,
@@ -1106,6 +1107,21 @@ async function start() {
       if (stage) v.showcase(stage, f.id, f.gear, { yaw: 0 }).catch(() => {});
       return;
     }
+    if (id === "imperial") {
+      const f = me(),
+        r = careerResult;
+      $("modal").innerHTML = imperialSheet({
+        realm: s.player,
+        hero: heroes[s.player],
+        level: heroLevel(f),
+        points: r?.novo ? r.sum.pontos : 0,
+        career,
+        fresh: !!r?.campanha?.lua,
+      });
+      const stage = $("vitrine");
+      if (stage) v.showcase(stage, f.id, f.gear, { yaw: 0 }).catch(() => {});
+      return;
+    }
     // Passeio pela ilha ocupada: a câmera visita as antigas capitais rivais.
     if (id === "tour") {
       // Paradas: a antiga capital (base militar) e a mina de ouro de cada reino.
@@ -1401,6 +1417,14 @@ async function start() {
         mapBack = "end";
         return dialog("ceremony");
       }
+      // 2.0 • Vitória em Valdória: o rei entrega a técnica nova.
+      if (s.winner === s.player && me().heroMode && s.chapter === 2 && !ceremonies.has(matchKey(s))) {
+        ceremonies.add(matchKey(s));
+        mapBack = "end";
+        // A técnica vale já nesta tela (o painel de técnicas mostra o cartão).
+        me().lua = true;
+        return dialog("imperial");
+      }
       h =
         s.winner === -1
           ? "Empate"
@@ -1545,6 +1569,19 @@ async function start() {
         }
         return;
       }
+      if (id === "lua") {
+        // 2.0 • Corte da Lua Cheia: um toque. Vai na direção do analógico,
+        // senão no alvo marcado ou no inimigo visível mais próximo.
+        const p = hero && luaAim(s, hero, pad.vector(v.rts.yaw), (u) => v.vision.visible(u));
+        if (p && castLua(w, s, hero, p)) {
+          follow = true;
+          tool = "";
+          tone(520);
+          tone(830, 0.12);
+          update();
+        } else show(hero?.luaCool > s.time ? "Aguarde a recarga" : "Corte indisponível", 1);
+        return;
+      }
       if (id === "roll") {
         if (sidestep(w, s, pad.vector(v.rts.yaw), acc)) {
           follow = true;
@@ -1583,7 +1620,7 @@ async function start() {
         }
       }
       if (type === "learn" && modal === "skills") {
-        if (upgrade(f, +k)) {
+        if (+k === 4 ? learnLua(f, techniquePrice(f, 4), skillPoints(f)) : upgrade(f, +k)) {
           tone(625);
           dialog("skills");
           update();
@@ -1739,7 +1776,7 @@ async function start() {
       return;
     }
     if (id === "worldmap" || id === "rewards") {
-      if (!["worldmap", "rewards", "ceremony"].includes(modal))
+      if (!["worldmap", "rewards", "ceremony", "imperial"].includes(modal))
         mapBack = ["first", "end", "menu"].includes(modal) ? modal : "resume";
       career = loadCareer(store);
       dialog(id);
@@ -1854,6 +1891,8 @@ async function start() {
         s.chapter = boot.chapter;
         career = loadCareer(store);
         if (career.campanha.recompensa) grantGift(s, me(), career.campanha.recompensa);
+        // 2.0 • Corte da Lua Cheia: liberado para sempre pela queda de Valdória.
+        if (career.campanha.lua) me().lua = true;
         // 2.0 • O tributo da ilha conquistada abastece a guerra.
         if (isWar(s)) setTribute(s, career.campanha.territorio?.tributo);
       }

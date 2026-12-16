@@ -440,6 +440,18 @@ art.gate =
   g("#17232a", "M16 44V28Q24 18 32 28V44Z") +
   pen("M18 30V44M22 25V44M26 25V44M30 30V44M16 34H32M16 39H32", "#9aa3ad", 1.3) +
   g("coin", "M20 6H28V2H20Z", "#6b4414", 1);
+// 2.0 • Corte da Lua Cheia: lua crescente de água e o cutelo gigante.
+art.lua =
+  g("water", "M40 8A20 20 0 1 0 40 40A15 15 0 1 1 40 8Z", "#0d3a52", 1.4) +
+  group(
+    "rotate(-35 24 24)",
+    g("silver", "M21 4H31V30Q31 34 26 34H21Z") +
+      g("#17232a", "M25 9A2.6 2.6 0 1 1 25 14.2A2.6 2.6 0 1 1 25 9Z") +
+      g("silver", "M28 30A3 3 0 0 0 31 27V30Z") +
+      g("timber", "M23 34H29V45H23Z") +
+      g("bronze", "M20 33H32V36H20Z"),
+  ) +
+  pen("M6 30Q12 40 24 42M9 21Q11 30 18 35", "#bff4ff", 1.6);
 export function installArt() {
   const sprite = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   sprite.setAttribute("class", "atlas");

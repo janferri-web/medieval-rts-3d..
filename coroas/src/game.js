@@ -100,10 +100,10 @@ import { dist, edge, cell } from "./world.js";
 import { recallStep } from "./recall.js";
 import { towerStep, kingTowers } from "./towers.js";
 import { occupy } from "./occupation.js";
-import { setupWar, warStep } from "./valdoria.js";
+import { setupWar, warStep, warBonus } from "./valdoria.js";
 import { applyIdentity } from "./identity.js";
 import { campStep, kingCamps, campRest } from "./camps.js";
-import { ACAMPAMENTO } from "./config/melhorias.js";
+import { ACAMPAMENTO, LUA } from "./config/melhorias.js";
 import { kingAdvice } from "./advice.js";
 import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
@@ -189,7 +189,7 @@ export function pace(s, u) {
     if (h) {
       // Até a cavalaria e quem ficou para trás respeitam a velocidade do líder.
       const fraction = dist(h, u) > 9 ? 0.985 : mounted(u.kind) ? 0.95 : 0.91;
-      return pace(s, h) * fraction * (u.sand > s.time ? 0.65 : 1);
+      return pace(s, h) * fraction * (u.sand > s.time ? 0.65 : 1) * (u.soaked > s.time ? 1 - LUA.lentidao : 1);
     }
   }
   const base = { lc: 7.8, hc: 6, ha: 7 }[u.kind] || 4.2;
@@ -210,6 +210,7 @@ export function pace(s, u) {
         : base) *
     (u.haste > s.time ? 1.45 : 1) *
     (u.sand > s.time ? 0.65 : 1) *
+    (u.soaked > s.time ? 1 - LUA.lentidao : 1) *
     (u.sprint > s.time ? 1.3 : 1) *
     (u.kind === "hero" && equipped(f, 3) ? 1.2 : 1) *
     // 1.17: botas e talentos também valem para os heróis rivais (IA).
@@ -1567,6 +1568,8 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
             d *= 1.25;
 
           d *= bonus(s, u, t, true);
+          // 2.0 • Fera derrotada: herói e escolta batem mais forte por um tempo.
+          if (u.kind === "hero" || u.escort) d *= 1 + warBonus(s, u);
           const travel = ranged
             ? Math.max(0.25, Math.ceil(near / 7) * 0.25)
             : 0;
