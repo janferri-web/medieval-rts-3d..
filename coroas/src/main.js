@@ -4,7 +4,7 @@ import { hallOf } from "./recall.js";
 import { GEMAS } from "./config/melhorias.js";
 import { combatUnits } from "./pirates.js";
 import { meters, selfCast, technique, lower, lockOn } from "./seals.js";
-import { shopSheet } from "./royalShop.js";
+import { shopSheet, setShopSlot } from "./royalShop.js";
 import { portrait } from "./portraits.js";
 import { trade, selectTalent, level as heroLevel } from "./legacy.js";
 import { sidestep, switchWeapon } from "./pilot.js";
@@ -1030,6 +1030,9 @@ async function start() {
     if (!id) return;
     if (id === "shop") {
       $("modal").innerHTML = shopSheet(me());
+      // Prévia 3D do herói com o que está equipado (gira devagar; arraste para girar).
+      const stage = $("vitrine");
+      if (stage) v.showcase(stage, me().id, me().gear).catch(() => {});
       return;
     }
     if (id === "escort" || id === "skills") {
@@ -1339,8 +1342,13 @@ async function start() {
         dialog("shop");
         return;
       }
+      if (modal === "shop" && type === "slot") {
+        setShopSlot(k);
+        dialog("shop");
+        return;
+      }
       if (modal === "shop" && ["buy", "vend"].includes(type)) {
-        if (trade(s, hero, +k, type === "vend")) {
+        if (trade(s, hero, k, type === "vend")) {
           const scroll = $("modal").firstElementChild.scrollTop;
           dialog("shop");
           $("modal").firstElementChild.scrollTop = scroll;

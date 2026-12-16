@@ -1,5 +1,5 @@
 import { gemBonus } from "./gemPower.js";
-import { level } from "./legacy.js";
+import { level, gearStat, gearStamp, techniqueGear } from "./legacy.js";
 import { is as specIs } from "./specialization.js";
 import { ESPECIALIZACAO as ESP } from "./config/melhorias.js";
 // No Modo Herói, os índices 2 e 3 mantêm a compatibilidade das miras e das partidas.
@@ -106,6 +106,7 @@ export function technique(f, i) {
     f.heroMode,
     gemBonus(f, 2),
     gemBonus(f, 2, true),
+    gearStamp(f),
   ].join("/");
   let memo = cache.get(f);
   if (memo?.stamp !== stamp) {
@@ -116,12 +117,13 @@ export function technique(f, i) {
   const spell = base.slice(),
     key = base[3];
   const growth = Math.floor(lvl / 4);
-  spell[5] = Math.round(base[5] * (100 + 3 * growth + gemBonus(f, 2))) / 100;
+  spell[5] =
+    Math.round(base[5] * (100 + 3 * growth + gemBonus(f, 2) + gearStat(f, "alcance"))) / 100;
   const radius =
     key === "sepulcro"
       ? base[6] + (lvl >= 10 ? 1.5 : 0)
       : base[6] * (1 + 0.05 * growth);
-  spell[6] = Math.round(radius * (100 + gemBonus(f, 2, true))) / 100;
+  spell[6] = Math.round(radius * (100 + gemBonus(f, 2, true) + gearStat(f, "raio"))) / 100;
   if (key === "sepulcro" && specIs(f, 1, 0)) spell[6] += ESP.imperadorRaio;
   if (key === "dragao" && specIs(f, 0, 0)) spell[6] = 0;
   const detail = {
@@ -152,6 +154,7 @@ export function technique(f, i) {
 export const techniquePower = (f, i) =>
   techniques[f.id][i - 2][8] *
   (1 + gemBonus(f, 1) / 100) *
+  techniqueGear(f) *
   (1 + 0.12 * (f.runes?.[i] || 0)) *
   (i === 3 && f.heroXP >= 185 ? 1.3 : 1);
 export const braced = (h, t) =>

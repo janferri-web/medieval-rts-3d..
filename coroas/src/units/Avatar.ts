@@ -29,7 +29,8 @@ type Grip =
   | 'cloak' // capa: presa ao peito, mas pende pela gravidade (só parte da inclinação do tronco)
   | 'hip' // na cintura
   | 'sheath' // espada embainhada na cintura (lâmina para baixo, dentro da bainha)
-  | 'backFlat'; // escudo às costas (face para trás)
+  | 'backFlat' // escudo às costas (face para trás)
+  | 'bound'; // peça calibrada na pose de repouso (elmo, armadura, botas): segue o osso com a matriz completa
 
 const rigCache = new Map<string, { rig: RigInfo; clips: Map<string, THREE.AnimationClip> }>();
 
@@ -51,7 +52,13 @@ const _eul = new THREE.Euler();
 interface Slot {
   obj: THREE.Object3D;
   grip: Grip;
+  /** grip 'bound': osso e matriz local (osso em repouso → peça) */
+  bone?: string;
+  local?: THREE.Matrix4;
 }
+/** matrizes de repouso dos ossos (relativas a `root`) por variante, capturadas antes de animar */
+const restCache = new Map<string, Map<string, THREE.Matrix4>>();
+const boxCache = new Map<string, THREE.Box3>();
 
 /**
  * Personagem visível: malha com LOD, mixer de animação com transições suaves,
@@ -124,6 +131,77 @@ export class Avatar {
     this.mixer = new THREE.AnimationMixer(this.inst.root);
     this.mixer.addEventListener('finished', (e) => this.onFinished?.((e.action as THREE.AnimationAction).getClip().name));
     this.bone = (n: string) => this.inst.bones.get(n)!;
+    if (!restCache.has(variant)) {
+      // pose de repouso (antes do mixer): base dos encaixes calibrados
+      this.root.updateMatrixWorld(true);
+      const inv = this.root.matrixWorld.clone().invert();
+      const m = new Map<string, THREE.Matrix4>();
+      for (const [n, b] of this.inst.bones) m.set(n, inv.clone().multiply(b.matrixWorld));
+      restCache.set(variant, m);
+    }
+  }
+
+  /** matriz de repouso de um osso, no espaço de `root` */
+  restMatrix(bone: string) {
+    return restCache.get(this.variant)?.get(bone) ?? null;
+  }
+
+  /**
+   * Caixa (espaço de `root`, pose de repouso) dos vértices cuja influência somada
+   * dos ossos dados passa de `minWeight` — medida real da cabeça, do tronco, dos pés.
+   */
+  restBox(bones: string[], minWeight = 0.5) {
+    const key = this.variant + '|' + bones.join(',') + '|' + minWeight;
+    const hit = boxCache.get(key);
+    if (hit) return hit;
+    const box = new THREE.Box3();
+    const mesh = this.inst.lods[0];
+    this.root.updateMatrixWorld(true);
+    const rootInv = this.root.matrixWorld.clone().invert();
+    // Pose de repouso pelo mesmo caminho do skinning: as posições podem vir
+    // quantizadas (−1…1) e a conversão para metros mora nas matrizes inversas
+    // de ligação. Em repouso, Σ w·(osso·inversa) é igual para todos os ossos.
+    const sk = mesh.skeleton;
+    const b0 = sk.bones.findIndex((b) => this.restMatrix(b.name));
+    const D = new THREE.Matrix4()
+      .multiplyMatrices(this.root.matrixWorld, this.restMatrix(sk.bones[b0].name)!)
+      .multiply(sk.boneInverses[b0]);
+    const toRoot = rootInv.multiply(mesh.matrixWorld).multiply(mesh.bindMatrixInverse).multiply(D).multiply(mesh.bindMatrix);
+    const g = mesh.geometry;
+    const pos = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+    const want = new Set(bones.map((n) => sk.bones.findIndex((b) => b.name === n)).filter((i) => i >= 0));
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (want.has(si.getComponent(i, k))) w += sw.getComponent(i, k);
+      if (w < minWeight) continue;
+      box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(toRoot));
+    }
+    boxCache.set(key, box);
+    return box;
+  }
+
+  /**
+   * Prende uma peça calibrada: `placement` é onde ela fica (espaço de `root`) com o
+   * personagem em repouso; daí em diante segue o osso, inclusive em rotação e escala.
+   */
+  attachBound(slot: string, obj: THREE.Object3D, bone: string, placement: THREE.Matrix4) {
+    const rest = this.restMatrix(bone);
+    if (!rest || !this.inst.bones.has(bone)) return false;
+    const old = this.slots.get(slot);
+    if (old && old.obj !== obj) old.obj.removeFromParent();
+    obj.matrixAutoUpdate = true;
+    this.slots.set(slot, { obj, grip: 'bound', bone, local: rest.clone().invert().multiply(placement) });
+    this.lod = -1;
+    this.root.add(obj);
+    return true;
+  }
+
+  /** remove o que estiver num encaixe */
+  unequip(slot: string) {
+    const old = this.slots.get(slot);
+    if (old) old.obj.removeFromParent();
+    this.slots.delete(slot);
   }
 
   clip(name: string) {
@@ -340,7 +418,7 @@ export class Avatar {
       // à distância: sem sombras de equipamentos e sem itens pequenos (menos draw calls)
       for (const [name, s] of this.slots) {
         // LOD1: some o que é pequeno (bainha, ferramenta nas costas); LOD2: só a carga e o escudo (silhueta)
-        s.obj.visible = lod === 0 || (lod === 1 ? !(name === 'scabbard' || name === 'back' || name === 'bag' || name === 'quiver') : name === 'carry' || name === 'shield' || name === 'carrySack' || name === 'sheaf' || name === 'cloak' || name === 'plate');
+        s.obj.visible = lod === 0 || (lod === 1 ? !(name === 'scabbard' || name === 'back' || name === 'bag' || name === 'quiver' || name === 'gearAmulet') : name === 'carry' || name === 'shield' || name === 'carrySack' || name === 'sheaf' || name === 'cloak' || name === 'plate' || name === 'gearHelm' || name === 'gearArmor');
         s.obj.traverse((o) => ((o as THREE.Mesh).castShadow = lod === 0));
       }
       for (const m of this.inst.lods) m.castShadow = lod <= C.shadowLod;
@@ -542,8 +620,11 @@ export class Avatar {
       const r = new THREE.Vector3().setFromMatrixPosition(gR.matrixWorld).applyMatrix4(_inv);
       this.bow.update(l, r, new THREE.Vector3(0, 0, 1), this.nocked, this.fireArrow);
     }
-    for (const { obj, grip } of this.slots.values()) {
-      if (grip === 'lance') {
+    for (const { obj, grip, bone: boneName, local } of this.slots.values()) {
+      if (grip === 'bound') {
+        _m.multiplyMatrices(_inv, this.wb(boneName!).matrixWorld).multiply(local!);
+        _m.decompose(obj.position, obj.quaternion, obj.scale);
+      } else if (grip === 'lance') {
         // transição suave entre "em pé" (punho direito) e "em riste" (eixo entre as mãos)
         const couched = /^(spRun|spCombat|spThrust)/.test(this.current?.getClip().name ?? '');
         this.lanceK += ((couched ? 1 : 0) - this.lanceK) * Math.min(1, this.lanceDt * 6);

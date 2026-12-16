@@ -191,7 +191,7 @@ function run(sc) {
           selectTalent(f, h, i, i === 1 ? sc.k % 3 : (sc.k + i) % 2);
         if (spec.chooseSpecialization && lvl >= 7)
           spec.chooseSpecialization(s, f, sc.choice);
-        for (const j of [1, 4, 6, 3, 2, 7, 0, 5, 8]) trade(s, h, j);
+        for (const j of ["espada_real", "elmo_real", "sol_imperial", "anel_energia", "couraca_ancestral", "egide_alvorada", "botas_imperiais", "insignia_conquista", "medalhao_estandarte"]) trade(s, h, j);
         for (const k of [3, 2]) upgrade(f, k);
         const r = s.units
           .filter(
@@ -246,7 +246,7 @@ function run(sc) {
       if (h && (s.time - (h.hurt ?? -99) < 5 || s.time - (h.hit ?? -99) < 5))
         lastActive = s.time;
       else if (h && s.time - lastActive > 5) out.foraDeCombate += 0.25;
-      if (out.primeiraCompra == null && f.pack?.length)
+      if (out.primeiraCompra == null && f.owned?.length)
         out.primeiraCompra = s.time;
       if (out.nivel5 == null && level(f) >= 5) out.nivel5 = s.time;
       if (out.nivel10 == null && level(f) >= 10) out.nivel10 = s.time;

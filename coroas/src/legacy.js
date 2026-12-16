@@ -3,7 +3,7 @@
 // ouro pessoal). Valem para o herói do jogador e, na mesma partida, para os
 // heróis rivais comandados pela IA: a origem do comando fica em `heroMode`.
 import { specs, migrateSpec } from "./specialization.js";
-import { PROGRESSAO, gloryLevel } from "./config/melhorias.js";
+import { PROGRESSAO, gloryLevel, EQUIPAMENTOS, ESPACOS, LOJA } from "./config/melhorias.js";
 export const heroRules = (f) => !!(f?.heroMode || f?.sealed);
 export const milestones = [
   0, 10, 20, 35, 50, 70, 95, 120, 150, 185, 225, 265, 310, 355, 405,
@@ -29,24 +29,16 @@ export const talents = (f) => [
     ["Fúria", "+15% nos ataques básicos"],
   ],
 ];
-export const catalog = [
-  ["Botas imperiais", 45, "boots", "+15% de velocidade"],
-  ["Espada real", 70, "battle", "+20% nos ataques básicos"],
-  ["Escudo ancestral", 65, "shield", "−15% de dano recebido"],
-  ["Anel de energia", 60, "storm", "−15% de recarga"],
-  ["Amuleto vital", 70, "heal", "+100 PV"],
-  ["Coroa da conquista", 80, "crown", "+15% de dano da escolta"],
-  ["Sol imperial", 50, "sun", "+28% nos ataques e +130 PV", [1, 4]],
-  ["Égide da alvorada", 45, "shield", "−21% de dano e −20% de recarga", [2, 3]],
-  [
-    "Estandarte real",
-    40,
-    "flag",
-    "+20% de velocidade e de dano da escolta",
-    [0, 5],
-  ],
-];
-export const hasItem = (f, i) => !!heroRules(f) && !!f.pack?.includes(i);
+// Equipamento em seis espaços (config/melhorias.js). f.gear: espaço → item
+// ativo; f.owned: itens comprados (os guardados não dão bônus).
+export const gearItem = (id) => (Object.hasOwn(EQUIPAMENTOS, id) ? EQUIPAMENTOS[id] : null);
+export const equippedIds = (f) =>
+  heroRules(f) && f.gear ? ESPACOS.map((e) => f.gear[e.id]).filter(gearItem) : [];
+export const gearStat = (f, key) =>
+  equippedIds(f).reduce((n, id) => n + (EQUIPAMENTOS[id][key] || 0), 0);
+// Assinatura curta para caches que dependem do equipamento.
+export const gearStamp = (f) => equippedIds(f).join(",");
+export const hasItem = (f, id) => equippedIds(f).includes(id);
 export const chosen = (f, i, choice) =>
   heroRules(f) && level(f) >= stages[i] && f.perks?.[i] === choice;
 export const life = (f) =>
@@ -55,18 +47,18 @@ export const life = (f) =>
     ? 9 * (level(f) - 1) +
       gloryLevel(f) * PROGRESSAO.gloria.vida +
       (chosen(f, 0, 1) ? 45 : 0) +
-      (hasItem(f, 6) ? 130 : hasItem(f, 4) ? 100 : 0)
+      gearStat(f, "vida")
     : 0);
 export const speedBoost = (f) =>
   (chosen(f, 0, 0) ? 1.06 : 1) *
-  (hasItem(f, 8) ? 1.2 : hasItem(f, 0) ? 1.15 : 1);
+  (1 + gearStat(f, "vel") / 100);
 export const healthCap = (s, u, base) =>
   u.kind === "hero" ? life(s.teams[u.team]) : base;
 export function armor(f) {
   return (
     (1 - 0.006 * (level(f) - 1)) *
     (chosen(f, 2, 0) ? 0.9 : 1) *
-    (hasItem(f, 7) ? 0.79 : hasItem(f, 2) ? 0.85 : 1)
+    (1 - gearStat(f, "defesa") / 100)
   );
 }
 export function strength(f, attack, t) {
@@ -75,13 +67,13 @@ export function strength(f, attack, t) {
   if (attack)
     k *=
       (chosen(f, 2, 1) ? 1.15 : 1) *
-      (hasItem(f, 6) ? 1.28 : hasItem(f, 1) ? 1.2 : 1);
+      (1 + gearStat(f, "dano") / 100);
   return k;
 }
-export const groupPower = (f) =>
-  hasItem(f, 8) ? 1.2 : hasItem(f, 5) ? 1.15 : 1;
+export const groupPower = (f) => 1 + gearStat(f, "escolta") / 100;
+export const techniqueGear = (f) => 1 + gearStat(f, "tecnica") / 100;
 export const recharge = (f) =>
-  (hasItem(f, 7) ? 0.8 : hasItem(f, 3) ? 0.85 : 1) *
+  (1 - gearStat(f, "recarga") / 100) *
   (heroRules(f) && level(f) === 15 ? 0.9 : 1);
 export function purse(f, n, s, h) {
   if (!heroRules(f) || n <= 0) return;
@@ -98,7 +90,7 @@ export function initHero(f, h) {
     f.runes = [0, 0, f.runes?.[2] || 0, f.runes?.[3] || 0];
     f.sealVersion = 1;
   }
-  f.pack ??= [];
+  migrateGear(f);
   f.perks ??= [];
   migrateSpec(f);
   f.coins ??= 0;
@@ -127,23 +119,53 @@ export function selectTalent(f, h, i, n) {
   h.hp += life(f) - max;
   return true;
 }
-export const resale = (i) =>
-  Math.floor(
-    0.7 *
-      (catalog[i][1] +
-        (catalog[i][4] || []).reduce((v, j) => v + catalog[j][1], 0)),
-  );
-export function shopError(f, i) {
-  const item = catalog[i],
-    bag = f.pack || [];
-  if (!item || !Number.isInteger(i) || !heroRules(f)) return "Indisponível";
-  if (bag.includes(i) || bag.some((j) => catalog[j][4]?.includes(i)))
-    return "Equipado";
-  if (item[4]?.some((j) => !bag.includes(j))) return "Faltam peças";
-  if (!item[4] && bag.length >= 6) return "Inventário cheio";
-  return (f.coins || 0) < item[1] ? "Falta ouro" : "";
+// Mochila antiga (índices 0–8) → espaços. Nada é perdido nem duplicado:
+// cada item antigo vira o equivalente; se o espaço já estiver ocupado, fica guardado.
+export function migrateGear(f) {
+  if (!f) return;
+  f.gear ??= {};
+  f.owned ??= [];
+  if (!Array.isArray(f.pack)) return;
+  for (const i of f.pack)
+    for (const id of LOJA.antigos[i] || []) {
+      if (!f.owned.includes(id)) f.owned.push(id);
+      const slot = EQUIPAMENTOS[id].espaco;
+      f.gear[slot] ??= id;
+    }
+  delete f.pack;
 }
-export function trade(s, h, i, sell = false) {
+export const resale = (id) => Math.floor(LOJA.revenda * (gearItem(id)?.preco || 0));
+// Diferença de um atributo entre o item e o que está no mesmo espaço.
+export function compare(f, id) {
+  const item = gearItem(id),
+    now = gearItem(f.gear?.[item?.espaco]);
+  const out = {};
+  if (!item) return out;
+  for (const k of ATRIBUTOS) {
+    const d = (item[k] || 0) - (now?.[k] || 0);
+    if (d) out[k] = d;
+  }
+  return out;
+}
+export const ATRIBUTOS = ["dano", "defesa", "vel", "vida", "tecnica", "escolta", "recarga", "alcance", "raio"];
+export function shopError(f, id) {
+  const item = gearItem(id);
+  if (!item || !heroRules(f)) return "Indisponível";
+  if (f.gear?.[item.espaco] === id) return "Equipado";
+  if (f.owned?.includes(id)) return "";
+  return (f.coins || 0) < item.preco ? "Falta ouro" : "";
+}
+// Itens que melhoram um espaço (vazio ou de preço menor) e cabem no ouro.
+export const upgradesFor = (f) =>
+  heroRules(f)
+    ? Object.keys(EQUIPAMENTOS).filter((id) => {
+        const it = EQUIPAMENTOS[id],
+          now = gearItem(f.gear?.[it.espaco]);
+        return !f.owned?.includes(id) && (!now || now.preco < it.preco) && (f.coins || 0) >= it.preco;
+      })
+    : [];
+// Compra e equipa (ou só equipa, se já é seu). sell=true vende o item.
+export function trade(s, h, id, sell = false) {
   const f = s.teams[h?.team];
   if (
     !heroRules(f) ||
@@ -154,22 +176,27 @@ export function trade(s, h, i, sell = false) {
     h.hp <= 0 ||
     s.winner != null ||
     f.dead ||
-    !Number.isInteger(i) ||
-    !catalog[i]
+    !gearItem(id)
   )
     return false;
-  const cap = life(f);
+  migrateGear(f);
+  const item = EQUIPAMENTOS[id],
+    cap = life(f);
   if (sell) {
-    if (!f.pack?.includes(i)) return false;
-    f.coins += resale(i);
-    f.pack.splice(f.pack.indexOf(i), 1);
+    const k = f.owned.indexOf(id);
+    if (k < 0) return false;
+    f.owned.splice(k, 1);
+    if (f.gear[item.espaco] === id) delete f.gear[item.espaco];
+    f.coins = (f.coins || 0) + resale(id);
   } else {
-    if (shopError(f, i)) return false;
-    f.coins -= catalog[i][1];
-    f.pack = (f.pack || []).filter((j) => !catalog[i][4]?.includes(j));
-    f.pack.push(i);
+    if (shopError(f, id)) return false;
+    if (!f.owned.includes(id)) {
+      f.coins -= item.preco;
+      f.owned.push(id);
+    }
+    f.gear[item.espaco] = id;
   }
-  // A venda não pode permitir cura por recompra.
+  // Trocar ou vender não cura: a vida acompanha a proporção.
   h.hp = Math.max(1, Math.min(life(f), (h.hp * life(f)) / cap));
   return true;
 }

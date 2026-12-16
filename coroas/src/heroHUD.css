@@ -708,3 +708,263 @@ body.piloting #squad button {
 @media (prefers-reduced-motion: reduce) {
   #map.alert { animation: none; box-shadow: 0 0 0 2px #ff3b2e; }
 }
+
+/* 1.17 • Loja em seis espaços: herói + espaços à esquerda, peças à direita. */
+#modal .heroSheet.bazaar.loja {
+  width: min(880px, 97vw);
+  max-height: 96vh;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#modal .loja .lojaCorpo {
+  display: grid;
+  grid-template-columns: minmax(140px, 30%) 1fr;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+  margin-top: 8px;
+}
+#modal .loja .lojaLado {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+#modal .loja .vitrine {
+  flex: 1;
+  min-height: 90px;
+  border-radius: 10px;
+  border: 1px solid var(--metal, #857a62);
+  background: radial-gradient(circle at 50% 38%, #34565e, #0b1a20 72%);
+  overflow: hidden;
+}
+#modal .loja .vitrine canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#modal .loja .slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+#modal .loja .slot {
+  min-height: 0;
+  padding: 3px 2px 2px;
+  border: 2px solid var(--rar);
+  border-radius: 8px;
+  background: #10242b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+#modal .loja .slot.on {
+  background: #27505c;
+  outline: 2px solid #f3d38a;
+  outline-offset: 1px;
+}
+#modal .loja .slot img,
+#modal .loja .slot .art {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+#modal .loja .slot .art.empty {
+  opacity: 0.35;
+}
+#modal .loja .slot small {
+  font: 10px system-ui;
+  color: var(--ivory-dim, #b9b3a2);
+}
+#modal .loja .lojaLista {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#modal .loja h4 {
+  margin: 0 0 5px;
+}
+#modal .loja .wares {
+  display: grid;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+#modal .loja .ware.gear {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  text-align: left;
+  border: 1px solid #3c5257;
+  border-left: 4px solid var(--rar);
+  border-radius: 8px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--rar) 16%, #0f2128), #0f2128 62%);
+}
+#modal .loja .ware.worn {
+  border-color: #8dd9b3;
+  border-left-color: var(--rar);
+}
+#modal .loja .gearArt {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #000a);
+}
+#modal .loja .gearInfo {
+  min-width: 0;
+  display: block;
+}
+#modal .loja .gearInfo b {
+  font: 600 14px Georgia;
+  color: var(--ivory, #efe6d0);
+}
+#modal .loja .rar {
+  display: block;
+  font: 700 10px system-ui;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--rar);
+}
+#modal .loja .stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+#modal .loja .st {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 1px 3px;
+  border-radius: 10px;
+  background: #0007;
+  font: 11px system-ui;
+  color: #ece5d0;
+  white-space: nowrap;
+}
+#modal .loja .st .art {
+  width: 15px;
+  height: 15px;
+}
+#modal .loja .st i {
+  font-style: normal;
+  font-size: 10px;
+  color: #b9b3a2;
+}
+#modal .loja .cmp .st.up {
+  color: #8ef0b8;
+  background: #0d3628;
+}
+#modal .loja .cmp .st.down {
+  color: #ffab98;
+  background: #3a1712;
+}
+#modal .loja .deal {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  align-items: center;
+}
+#modal .loja .deal button {
+  width: auto;
+  min-height: 40px;
+  padding: 4px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#modal .loja .deal em {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  font-style: normal;
+  color: #ffd77e;
+}
+#modal .loja .deal .art {
+  width: 14px;
+  height: 14px;
+}
+#modal .loja .deal .sell {
+  color: #ffcfb0;
+}
+#modal .loja .deal .sell.mini {
+  min-width: 46px;
+  padding: 2px 6px;
+  line-height: 1.1;
+}
+#modal .loja .deal .sell.mini small {
+  display: block;
+  font-size: 9px;
+  color: var(--ivory-dim, #b9b3a2);
+}
+@media (max-height: 340px) {
+  #modal .loja .st i {
+    display: none;
+  }
+}
+#modal .loja footer {
+  margin-top: 6px;
+}
+/* Celular deitado: tudo cabe sem rolar a janela; só a lista rola. */
+@media (max-height: 430px) {
+  #modal .heroSheet.bazaar.loja {
+    padding: 6px 10px;
+  }
+  #modal .loja .lojaCorpo {
+    grid-template-columns: minmax(118px, 27%) 1fr;
+    gap: 7px;
+    margin-top: 4px;
+  }
+  #modal .loja .slot img,
+  #modal .loja .slot .art {
+    width: 26px;
+    height: 26px;
+  }
+  #modal .loja .slot small {
+    font-size: 9px;
+  }
+  #modal .loja .ware.gear {
+    grid-template-columns: 46px 1fr auto;
+    gap: 6px;
+    padding: 3px 6px;
+  }
+  #modal .loja .gearArt {
+    width: 46px;
+    height: 46px;
+  }
+  #modal .loja .gearInfo b {
+    font-size: 13px;
+  }
+  #modal .loja .deal button {
+    min-height: 36px;
+    padding: 3px 8px;
+  }
+  #modal .loja footer {
+    margin-top: 4px;
+  }
+  #modal .loja .headHero h1 {
+    font-size: 18px;
+  }
+  #modal .loja .headHero .art {
+    width: 26px;
+    height: 26px;
+  }
+  #modal .loja .headHero button {
+    min-height: 30px;
+    padding: 0 10px;
+  }
+  #modal .loja h4 {
+    font-size: 13px;
+    margin-bottom: 3px;
+  }
+  #modal .loja footer button {
+    min-height: 32px;
+    padding: 2px 12px;
+  }
+}

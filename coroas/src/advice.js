@@ -15,7 +15,7 @@ import {
 import { guards, outstanding, skillPoints, techniquePrice } from "./pilot.js";
 import { announced } from "./dragon.js";
 import { hallHP } from "./conquest.js";
-import { level, life, catalog, shopError, nextUnlock } from "./legacy.js";
+import { level, life, upgradesFor, nextUnlock } from "./legacy.js";
 import { towersOf, towerError } from "./towers.js";
 import { sources, inSight } from "./sight.js";
 import { dist } from "./world.js";
@@ -151,6 +151,6 @@ export function kingAdvice(w, s, f, note) {
       return;
 
   // 9. Ouro sobrando sem técnica para evoluir: equipamento.
-  if (!close && catalog.some((_, i) => !shopError(f, i)))
+  if (!close && upgradesFor(f).length)
     say("loja", "Ouro de sobra: compre equipamento na loja (L).", null, 240);
 }

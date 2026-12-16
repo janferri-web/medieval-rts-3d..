@@ -1,3 +1,5 @@
+import { dressHero } from "./heroGear.js";
+import { gearStamp } from "./legacy.js";
 import {hitMotion,contactFx} from "./animals/Contact.js";
 import { gemView } from "./gemView.js";
 import { gemMarker } from "./gemUI.js";
@@ -415,6 +417,126 @@ export async function view(w, progress) {
     }
     return portraits.get(k);
   }
+  // 1.17 • Vitrine da loja: o próprio modelo do herói, com as peças equipadas,
+  // num palco à parte (o quadro do jogo pausado não é tocado). Gira devagar;
+  // arrastar gira à mão. Para quando o canvas sai da página.
+  const stages = new Map();
+  let stageTarget = null,
+    stagePixels = null;
+  function stageFor(team) {
+    let st = stages.get(team);
+    if (st) return st;
+    const u = { id: -100 - team, kind: "hero", team, x: 0, z: 0, level: 1, hp: 1 };
+    const a = make(u);
+    scene.remove(a.root);
+    actors.delete(u.id);
+    a.root.position.set(0, 0, 0);
+    a.honors?.forEach((p) => (p.visible = false));
+    const box = new T.Scene();
+    const key = new T.DirectionalLight(0xfff0d8, 3.1);
+    key.position.set(-2.5, 4, 4);
+    const rim = new T.DirectionalLight(0x9cc8ff, 2.4);
+    rim.position.set(3, 2.5, -3.5);
+    const floor = new T.Mesh(
+      new T.CircleGeometry(0.75, 40).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 }),
+    );
+    box.add(new T.HemisphereLight(0xfff4e6, 0x3a4652, 1.6), key, rim, floor, a.root);
+    const archer = team === 2;
+    a.play(archer ? "arIdle" : "swIdle", { fade: 0.001 });
+    const show = (slot, on) => {
+      const o = a.getSlot(slot);
+      if (o) o.visible = on;
+    };
+    a.root.updateMatrixWorld(true);
+    const body = new T.Box3().setFromObject(a.inst.lods[0], true);
+    st = { a, box, archer, show, yaw: -0.35, last: 0, height: body.max.y - body.min.y, base: body.min.y };
+    stages.set(team, st);
+    return st;
+  }
+  function stageFrame(st, canvas, dt) {
+    const W = Math.max(64, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio))),
+      H = Math.max(64, Math.round(canvas.clientHeight * Math.min(2, devicePixelRatio)));
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    if (!stageTarget || stageTarget.width !== W || stageTarget.height !== H) {
+      stageTarget?.dispose();
+      stageTarget = new T.WebGLRenderTarget(W, H, { colorSpace: T.SRGBColorSpace, samples: 4 });
+      stagePixels = new Uint8Array(W * H * 4);
+    }
+    const { a, box, archer, show } = st;
+    a.update(dt, 0, true, true);
+    show("main", !archer);
+    show("shield", !archer);
+    show("scabbard", archer);
+    show("sheathed", archer);
+    if (a.bow) a.bow.obj.visible = archer;
+    a.root.rotation.y = st.yaw;
+    // Enquadra o corpo inteiro (ou um detalhe: opts.zoom = [y relativo, altura visível]).
+    const [fy, span] = st.zoom || [0.5, 1.12];
+    const cam = new T.PerspectiveCamera(30, W / H, 0.02, 50);
+    const half = Math.max((st.height * span) / 2, (st.height * span * 0.5 * H) / W / 1.6);
+    const cy = st.base + st.height * fy;
+    cam.position.set(0, cy + st.height * 0.06, half / Math.tan(T.MathUtils.degToRad(15)));
+    cam.lookAt(0, cy, 0);
+    const previous = renderer.getRenderTarget(),
+      clear = renderer.getClearColor(new T.Color()),
+      alpha = renderer.getClearAlpha();
+    try {
+      renderer.setRenderTarget(stageTarget);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(box, cam);
+      renderer.readRenderTargetPixels(stageTarget, 0, 0, W, H, stagePixels);
+    } finally {
+      renderer.setRenderTarget(previous);
+      renderer.setClearColor(clear, alpha);
+    }
+    const c2 = canvas.getContext("2d"),
+      img = c2.createImageData(W, H),
+      stride = W * 4;
+    for (let row = 0; row < H; row++)
+      img.data.set(stagePixels.subarray(row * stride, (row + 1) * stride), (H - 1 - row) * stride);
+    c2.putImageData(img, 0, 0);
+  }
+  // opts: { clip, at (0–1, pose congelada), yaw, still } — usados também nos testes.
+  async function showcase(canvas, team, gear, opts = {}) {
+    const st = stageFor(team);
+    const key = Object.values(gear || {}).join(",");
+    if (st.a.gearKey !== key) {
+      st.a.gearKey = key;
+      await dressHero(st.a, gear, renderer);
+    }
+    if (opts.clip) {
+      st.a.play(opts.clip, { fade: 0.001, restart: true });
+      if (opts.at != null) st.a.sample(opts.at);
+    }
+    if (opts.yaw != null) st.yaw = opts.yaw;
+    st.zoom = opts.zoom || null;
+    stageFrame(st, canvas, 0.016);
+    if (opts.still || canvas.dataset.spin) return;
+    canvas.dataset.spin = "1";
+    let drag = null;
+    canvas.onpointerdown = (e) => (drag = e.clientX);
+    canvas.onpointermove = (e) => {
+      if (drag == null) return;
+      st.yaw += (e.clientX - drag) * 0.012;
+      drag = e.clientX;
+    };
+    canvas.onpointerup = canvas.onpointercancel = () => (drag = null);
+    let last = performance.now();
+    const loop = (now) => {
+      if (!canvas.isConnected) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (drag == null) st.yaw += dt * 0.45;
+      stageFrame(st, canvas, dt);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
   // Torre de defesa (redesenho): fuste octogonal de pedra, sem telhado, com
   // mísulas, plataforma de tábuas e ameias. Os abrigados ficam de pé no alto,
   // à vista da câmera. Cores de acabamento por reino.
@@ -831,6 +953,14 @@ export async function view(w, progress) {
       local =
         hero && !u.water && s.teams[u.team].heroMode && u.team === s.player;
     a.honors?.forEach((p, i) => (p.visible = local && u.level >= (i + 1) * 5));
+    // 1.17: peças equipadas no corpo (jogador e rivais); re-veste quando mudam.
+    if (hero && !u.water) {
+      const key = gearStamp(s.teams[u.team]);
+      if (a.gearKey !== key) {
+        a.gearKey = key;
+        dressHero(a, s.teams[u.team].gear, renderer);
+      }
+    }
     const age = t - u.hit,
       ranged = prefix === "ar",
       hurt = t - u.hurt;
@@ -1979,6 +2109,8 @@ export async function view(w, progress) {
     draw,
     adjustScale,
     portrait,
+    showcase,
+    showcaseActor: (team) => stages.get(team)?.a,
     hitSite,
     trees,
     hitTree: (p, target) => treeAt(trees, vision, project, p, target),

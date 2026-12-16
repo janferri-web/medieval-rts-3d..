@@ -42,7 +42,7 @@ for (let i = 0; i < (cross ? 36 : 12); i++) {
       const lvl = level(f);
       for (let k = 0; k < 3; k++)
         selectTalent(f, h, k, (cross ? series : i) % 2);
-      for (const j of [1, 4, 6, 3, 2, 7, 0, 5, 8]) trade(s, h, j);
+      for (const j of ["espada_real", "elmo_real", "sol_imperial", "anel_energia", "couraca_ancestral", "egide_alvorada", "botas_imperiais", "insignia_conquista", "medalhao_estandarte"]) trade(s, h, j);
       const r = s.units.find(
         (u) => u.team !== h.team && u.kind !== "w" && dist(u, h) <= 12,
       );
@@ -79,7 +79,7 @@ for (let i = 0; i < (cross ? 36 : 12); i++) {
         f.auto &&
         !f.civilOnly &&
         !f.items?.length &&
-        f.pack.length <= 6 &&
+        Object.keys(f.gear).length <= 6 &&
         f.coins >= 0 &&
         f.path == null,
     );
@@ -107,7 +107,7 @@ for (let i = 0; i < (cross ? 36 : 12); i++) {
     supports: f.supportCount || 0,
     waves: f.waveCount || 0,
     earned: f.earned || 0,
-    pack: f.pack,
+    gear: f.gear,
     won: s.winner === f.id,
     ended: f.dead || s.winner != null,
   };

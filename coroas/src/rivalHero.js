@@ -13,7 +13,7 @@ import { dist } from "./world.js";
 import { cast, command, owned, site } from "./game.js";
 import { skillPlan } from "./heroes.js";
 import { upgrade, skillPoints, homeThreat } from "./pilot.js";
-import { level, life, stages, selectTalent, trade, shopError, catalog } from "./legacy.js";
+import { level, life, stages, selectTalent, trade, gearItem } from "./legacy.js";
 import { technique } from "./seals.js";
 import { announced } from "./dragon.js";
 
@@ -32,11 +32,26 @@ const TALENTOS = [
   [1, 0, 0],
   [0, 1, 1],
 ];
+// Ordem de compras por herói (ids de config/melhorias.js EQUIPAMENTOS).
 const COMPRAS = [
-  [0, 3, 1, 2, 7, 5, 8, 4, 6],
-  [2, 4, 3, 7, 1, 6, 0, 5, 8],
-  [1, 0, 4, 6, 3, 2, 7, 5, 8],
+  ["botas_marcha", "anel_sinete", "espada_guarda", "armadura_ferro", "espada_real", "anel_energia", "couraca_ancestral", "botas_imperiais", "insignia_conquista", "bacinete", "egide_alvorada", "elmo_real", "sol_imperial", "medalhao_estandarte", "anel_horizonte"],
+  ["armadura_ferro", "bacinete", "anel_sinete", "couraca_ancestral", "elmo_real", "espada_guarda", "anel_energia", "egide_alvorada", "espada_real", "amuleto_elemento", "botas_marcha", "sol_imperial", "botas_imperiais", "medalhao_estandarte", "anel_horizonte"],
+  ["espada_guarda", "botas_marcha", "espada_real", "bacinete", "amuleto_vital", "elmo_real", "sol_imperial", "anel_sinete", "armadura_ferro", "amuleto_elemento", "couraca_ancestral", "botas_imperiais", "anel_horizonte", "medalhao_estandarte", "egide_alvorada"],
 ];
+// Próximo item do plano que ainda melhora o seu espaço.
+const nextBuy = (f) =>
+  COMPRAS[f.id]?.find((id) => {
+    const it = gearItem(id),
+      now = gearItem(f.gear?.[it.espaco]);
+    return !f.owned?.includes(id) && (!now || now.preco < it.preco);
+  });
+// A IA não guarda peças: ao trocar, vende a anterior (70%).
+function shop(s, f, h) {
+  const id = nextBuy(f);
+  if (!id || (f.coins || 0) < gearItem(id).preco) return;
+  const old = f.gear?.[gearItem(id).espaco];
+  if (trade(s, h, id) && old) trade(s, h, old, true);
+}
 export const PERSONALIDADE = ["flanco", "território", "caça"];
 
 const reaction = (s) => HEROI_IA.reacao[s.difficulty] ?? HEROI_IA.reacao[1];
@@ -70,15 +85,8 @@ function grow(s, f, h) {
     if (i === 1 && h.brain.fighting) return;
     selectTalent(f, h, i, c);
   });
-  // Compras com o ouro pessoal, perto do próprio Salão (como o jogador).
-  const hall = site(s, f, "salao");
-  if (hall && dist(h, hall) < 26)
-    for (const i of COMPRAS[f.id]) {
-      const why = shopError(f, i);
-      if (why === "Equipado" || why === "Faltam peças") continue;
-      if (!why) trade(s, h, i);
-      break;
-    }
+  // Compras com o ouro pessoal, em qualquer lugar fora de combate (como o jogador).
+  if (!h.brain.fighting) shop(s, f, h);
 }
 const near = (list, p, r) => list.filter((e) => dist(e, p) <= r);
 function cluster(list, r) {
@@ -332,19 +340,7 @@ export function rivalHero(w, s, f, h, visible) {
     go(w,h,gem,returning);
     return;
   }
-  // Fora de combate: compra perto do Salão e segue o objetivo.
-  const next = COMPRAS[f.id].find((i) => !["Equipado", "Faltam peças"].includes(shopError(f, i)));
-  if (
-    next != null &&
-    !shopError(f, next) &&
-    (dist(h, home) < 60 || f.coins >= catalog[next][1] + 60)
-  ) {
-    b.goal = "compras";
-    go(w, h, home);
-    return;
-  }
   go(w, h, objective(w, s, f, h, army));
 }
 export const brainGoal = (h) => h?.brain?.goal || "";
 // Para os testes: quanto o herói rival enxerga de verdade.
-export { catalog };

@@ -313,3 +313,64 @@ export const RECUPERACAO = {
   // Perto do próprio Salão Real (a partir do portão): recuperação dobrada.
   salao: { raio: 30, fator: 2 },
 };
+
+// 1.17 • Equipamento do herói em seis espaços (um item ativo por espaço).
+// Atributos em pontos percentuais, exceto vida (PV):
+//   dano (ataque básico) · defesa (dano recebido) · vel (velocidade)
+//   vida · tecnica (dano de técnica) · escolta (dano da escolta)
+//   recarga (tempo de recarga) · alcance / raio (das técnicas)
+// modelo: arquivo em public/equipamentos/; tom: variante de material.
+export const RARIDADES = {
+  comum: { nome: "Comum", cor: "#a9b2bc", ordem: 0 },
+  raro: { nome: "Raro", cor: "#4f9bff", ordem: 1 },
+  epico: { nome: "Épico", cor: "#b77dff", ordem: 2 },
+  lendario: { nome: "Lendário", cor: "#ffc24a", ordem: 3 },
+};
+export const ESPACOS = [
+  { id: "arma", nome: "Arma", icone: "battle", papel: "Dano" },
+  { id: "armadura", nome: "Armadura", icone: "shield", papel: "Defesa" },
+  { id: "botas", nome: "Botas", icone: "boots", papel: "Velocidade" },
+  { id: "elmo", nome: "Elmo", icone: "helmet", papel: "Vida" },
+  { id: "amuleto", nome: "Amuleto", icone: "heal", papel: "Técnicas" },
+  { id: "anel", nome: "Anel", icone: "storm", papel: "Recarga e área" },
+];
+export const EQUIPAMENTOS = {
+  espada_guarda: { espaco: "arma", nome: "Espada da guarda", preco: 40, raridade: "comum", dano: 10, modelo: "espada_guarda_medieval", tom: "ferro" },
+  espada_real: { espaco: "arma", nome: "Espada real", preco: 75, raridade: "raro", dano: 20, modelo: "espada_guarda_medieval", tom: "real" },
+  sol_imperial: { espaco: "arma", nome: "Sol imperial", preco: 160, raridade: "lendario", dano: 28, tecnica: 6, modelo: "espada_guarda_medieval", tom: "sol" },
+
+  armadura_ferro: { espaco: "armadura", nome: "Armadura de ferro", preco: 50, raridade: "comum", defesa: 8, modelo: "armadura_ferro", tom: "ferro" },
+  couraca_ancestral: { espaco: "armadura", nome: "Couraça ancestral", preco: 85, raridade: "raro", defesa: 14, modelo: "armadura_ferro", tom: "real" },
+  egide_alvorada: { espaco: "armadura", nome: "Égide da alvorada", preco: 155, raridade: "lendario", defesa: 18, vida: 40, modelo: "armadura_ferro", tom: "sol" },
+
+  botas_marcha: { espaco: "botas", nome: "Botas de marcha", preco: 35, raridade: "comum", vel: 8, modelo: "botas_marcha_couro", tom: "couro" },
+  botas_imperiais: { espaco: "botas", nome: "Botas imperiais", preco: 60, raridade: "raro", vel: 15, modelo: "botas_marcha_couro", tom: "couroReal" },
+  botas_vento: { espaco: "botas", nome: "Botas do vento", preco: 105, raridade: "epico", vel: 18, defesa: 3, modelo: "botas_marcha_couro", tom: "couroVento" },
+
+  bacinete: { espaco: "elmo", nome: "Bacinete aberto", preco: 40, raridade: "comum", vida: 60, modelo: "elmo_bacinete_aberto", tom: "ferro" },
+  elmo_real: { espaco: "elmo", nome: "Elmo real", preco: 75, raridade: "raro", vida: 100, defesa: 4, modelo: "elmo_bacinete_aberto", tom: "real" },
+
+  amuleto_vital: { espaco: "amuleto", nome: "Amuleto vital", preco: 45, raridade: "comum", tecnica: 6, vida: 30, modelo: "amuleto_conquistadores", tom: "ferro" },
+  amuleto_elemento: { espaco: "amuleto", nome: "Amuleto do elemento", preco: 70, raridade: "raro", tecnica: 14, modelo: "amuleto_conquistadores", tom: "vento" },
+  insignia_conquista: { espaco: "amuleto", nome: "Insígnia da conquista", preco: 80, raridade: "raro", escolta: 15, modelo: "amuleto_conquistadores", tom: "real" },
+  medalhao_estandarte: { espaco: "amuleto", nome: "Medalhão do estandarte", preco: 145, raridade: "lendario", tecnica: 14, escolta: 15, modelo: "amuleto_conquistadores", tom: "sol" },
+
+  anel_sinete: { espaco: "anel", nome: "Anel de sinete", preco: 40, raridade: "comum", recarga: 8, modelo: "anel_sinete", tom: "ferro" },
+  anel_energia: { espaco: "anel", nome: "Anel de energia", preco: 65, raridade: "raro", recarga: 15, modelo: "anel_sinete", tom: "real" },
+  anel_horizonte: { espaco: "anel", nome: "Anel do horizonte", preco: 110, raridade: "epico", recarga: 12, alcance: 12, raio: 10, modelo: "anel_sinete", tom: "vento" },
+};
+// Venda: fração do preço devolvida. Itens antigos (mochila de 6) → novos espaços.
+export const LOJA = {
+  revenda: 0.7,
+  antigos: [
+    ["botas_imperiais"],
+    ["espada_real"],
+    ["couraca_ancestral"],
+    ["anel_energia"],
+    ["elmo_real"],
+    ["insignia_conquista"],
+    ["sol_imperial", "elmo_real"],
+    ["egide_alvorada", "anel_energia"],
+    ["botas_imperiais", "medalhao_estandarte"],
+  ],
+};

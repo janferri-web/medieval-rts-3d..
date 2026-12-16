@@ -7,6 +7,7 @@ import { tideStep } from "./tide.js";
 import { braced, lower } from "./seals.js";
 import {
   initHero,
+  migrateGear,
   life,
   healthCap,
   purse,
@@ -203,7 +204,9 @@ export function pace(s, u) {
     (u.haste > s.time ? 1.45 : 1) *
     (u.sand > s.time ? 0.65 : 1) *
     (u.sprint > s.time ? 1.3 : 1) *
-    (u.kind === "hero" && equipped(f, 3) ? 1.2 : 1)
+    (u.kind === "hero" && equipped(f, 3) ? 1.2 : 1) *
+    // 1.17: botas e talentos também valem para os heróis rivais (IA).
+    (u.kind === "hero" && !isPilot(f, u) && heroRules(f) ? speedBoost(f) : 1)
   );
 }
 export const champion = (s, f) =>
@@ -1665,6 +1668,8 @@ export function migrate(w, s) {
       if (t !== player && t.sealed == null) t.sealed = true;
   for (const t of s.teams)
     if (heroRules(t) && !t.sealVersion) initHero(t, champion(s, t));
+  // 1.17: mochila antiga de seis itens → seis espaços de equipamento.
+  for (const t of s.teams) if (Array.isArray(t.pack)) migrateGear(t);
   // Talentos antigos do nível 7 viram uma escolha livre entre três especializações.
   for (const t of s.teams) migrateSpec(t);
   if (!s.mobilization) {

@@ -22,7 +22,7 @@ import {
   trade,
 } from "../src/legacy.js";
 import { dist } from "../src/world.js";
-import { PROGRESSAO } from "../src/config/melhorias.js";
+import { PROGRESSAO, EQUIPAMENTOS } from "../src/config/melhorias.js";
 const note = () => {};
 function begin(i = 0) {
   const s = create(w, i, 1, 550 + i);
@@ -72,25 +72,55 @@ for (let i = 0; i < 3; i++) {
     f.coins = 0;
   }
   assert.equal(skillPoints(f), 0);
-  assert(!trade(s, h, 1));
-  purse(f, 600, s, h);
-  assert(!trade(s, h, 6));
-  for (let k = 0; k < 6; k++) {
-    assert(trade(s, h, k));
-    assert(!trade(s, h, k));
+  // 1.17: seis espaços, um item ativo por espaço; guardados não dão bônus.
+  assert(!trade(s, h, "espada_real"));
+  purse(f, 2000, s, h);
+  assert(!trade(s, h, "inexistente") && !trade(s, h, "__proto__"));
+  const six = ["espada_real", "couraca_ancestral", "botas_imperiais", "elmo_real", "amuleto_elemento", "anel_energia"];
+  for (const id of six) {
+    assert(trade(s, h, id));
+    assert(!trade(s, h, id));
   }
-  assert.equal(f.pack.length, 6);
-  for (let k = 6; k < 9; k++) assert(trade(s, h, k));
-  assert.deepEqual(f.pack, [6, 7, 8]);
-  assert(!trade(s, h, 1));
+  assert.equal(Object.keys(f.gear).length, 6);
+  const paid = 2000 - f.coins;
+  assert.equal(paid, six.reduce((n, id) => n + EQUIPAMENTOS[id].preco, 0));
+  for (const id of ["sol_imperial", "egide_alvorada", "medalhao_estandarte"]) assert(trade(s, h, id));
+  assert.equal(f.gear.arma, "sol_imperial");
+  assert(f.owned.includes("espada_real") && Object.keys(f.gear).length === 6);
   assert(cooldown(f, 2) < base);
+  // Reequipar um item guardado é gratuito e não duplica nada.
+  const purse0 = f.coins,
+    owned0 = f.owned.length;
+  assert(trade(s, h, "espada_real") && trade(s, h, "sol_imperial"));
+  assert.equal(f.coins, purse0);
+  assert.equal(f.owned.length, owned0);
+  // Vender: 70% do preço, uma única vez; a vida acompanha a proporção.
   h.hp = life(f) / 2;
-  assert(trade(s, h, 6, true));
-  assert.equal(h.hp, life(f) / 2);
+  assert(trade(s, h, "egide_alvorada", true));
+  assert(!trade(s, h, "egide_alvorada", true));
+  assert(Math.abs(h.hp - life(f) / 2) < 1e-9);
+  assert.equal(f.coins, purse0 + Math.floor(0.7 * EQUIPAMENTOS.egide_alvorada.preco));
+  assert(f.gear.armadura == null);
   assert.deepEqual(stock, f.stock);
   const save = JSON.parse(JSON.stringify(s));
   migrate(w, save);
-  assert.deepEqual(save.teams[i].pack, [7, 8]);
+  assert.deepEqual(save.teams[i].gear, f.gear);
+  assert.deepEqual(save.teams[i].owned, f.owned);
+  // Salvamento antigo (mochila de seis) migra para os espaços sem perder itens.
+  const old = JSON.parse(JSON.stringify(s));
+  old.teams[i].pack = [6, 7, 8];
+  delete old.teams[i].gear;
+  delete old.teams[i].owned;
+  migrate(w, old);
+  assert.deepEqual(old.teams[i].gear, {
+    arma: "sol_imperial",
+    elmo: "elmo_real",
+    armadura: "egide_alvorada",
+    anel: "anel_energia",
+    botas: "botas_imperiais",
+    amuleto: "medalhao_estandarte",
+  });
+  assert(old.teams[i].pack === undefined);
   h.hp = life(f);
   setPilot(s, false);
   assert.equal(h.hp, 320);

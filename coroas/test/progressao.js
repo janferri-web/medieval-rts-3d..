@@ -4,7 +4,8 @@ import { create, champion, tick, owned } from "../src/game.js";
 import { setPilot, upgrade, skillPoints, techniquePrice } from "../src/pilot.js";
 import { openTown } from "../src/settlement.js";
 import { battleXP, gainXP } from "../src/heroes.js";
-import { life, strength, milestones, trade, catalog } from "../src/legacy.js";
+import { life, strength, milestones, trade } from "../src/legacy.js";
+import { EQUIPAMENTOS } from "../src/config/melhorias.js";
 import { PROGRESSAO, gloryLevel } from "../src/config/melhorias.js";
 
 // Progressão do herói: XP dá nível e pontos; ouro pessoal paga equipamento
@@ -97,8 +98,8 @@ const G = PROGRESSAO.gloria;
   assert.equal(f.runes[2], 4);
   assert.equal(skillPoints(f), points - 4);
   // Equipamento continua na loja com o mesmo ouro pessoal.
-  f.coins = catalog[0][1];
-  assert(trade(s, h, 0));
+  f.coins = EQUIPAMENTOS.botas_marcha.preco;
+  assert(trade(s, h, "botas_marcha"));
   assert.equal(f.coins, 0);
   lines.push(`técnica do grau 2 ao 5: ${PROGRESSAO.tecnicaOuro.join("/")} ouro + 1 ponto cada (total ${paid}); loja usa o mesmo ouro`);
 }

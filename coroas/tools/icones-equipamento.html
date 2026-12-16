@@ -1,0 +1,44 @@
+<!doctype html><html><body style="margin:0;background:#20262d">
+<!-- Ferramenta de desenvolvimento (não entra no build): renderiza as
+     ilustrações da loja a partir dos GLBs de public/equipamentos/.
+     Uso: test/iconesEquipamento.py grava public/equipamentos/icones/*.webp -->
+<canvas id="c" width="256" height="256"></canvas>
+<script type="module">
+import * as T from "three";
+import { gearModel, gearFolder, gearEnvironment } from "/src/gearLook.js";
+gearFolder("/equipamentos/");
+import { EQUIPAMENTOS } from "/src/config/melhorias.js";
+const r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
+r.toneMapping = T.ACESFilmicToneMapping; r.outputColorSpace = T.SRGBColorSpace; r.setClearColor(0, 0);
+gearEnvironment(r);
+const scene = new T.Scene();
+scene.add(new T.HemisphereLight(0xfff4e0, 0x3a4250, 1.5));
+const key = new T.DirectionalLight(0xfff1dc, 3.2); key.position.set(2, 3, 3);
+const rim = new T.DirectionalLight(0x9cc4ff, 2.2); rim.position.set(-3, 1.5, -2.5);
+scene.add(key, rim);
+// Pose de vitrine por modelo: rotação (graus) e direção da câmera.
+const POSE = {
+  espada_guarda_medieval: { rot: [0, 0, -42], cam: [0.15, 0.1, 1] },
+  armadura_ferro: { rot: [0, -24, 0], cam: [0.2, 0.18, 1] },
+  botas_marcha_couro: { rot: [0, -55, 0], cam: [0.3, 0.32, 1] },
+  elmo_bacinete_aberto: { rot: [0, -30, 0], cam: [0.15, 0.22, 1] },
+  amuleto_conquistadores: { rot: [0, -12, 0], cam: [0.1, 0.1, 1] },
+  anel_sinete: { rot: [-40, -25, 0], cam: [0.15, 0.45, 1] },
+};
+window.icon = async (id) => {
+  const o = await gearModel(id), p = POSE[EQUIPAMENTOS[id].modelo];
+  const g = new T.Group(); g.add(o);
+  o.rotation.set(...p.rot.map(T.MathUtils.degToRad), "XYZ");
+  scene.add(g);
+  const b = new T.Box3().setFromObject(g), s = b.getSize(new T.Vector3()), m = b.getCenter(new T.Vector3());
+  o.position.sub(m);
+  const R = Math.max(s.x, s.y, s.z) / 2;
+  const cam = new T.PerspectiveCamera(26, 1, R / 50, R * 50);
+  const d = new T.Vector3(...p.cam).normalize();
+  cam.position.copy(d.multiplyScalar(R / Math.sin(T.MathUtils.degToRad(13)) * 1.02)); cam.lookAt(0, 0, 0);
+  r.render(scene, cam);
+  scene.remove(g);
+  return c.toDataURL("image/webp", 0.9);
+};
+window.ready = true;
+</script></body></html>
