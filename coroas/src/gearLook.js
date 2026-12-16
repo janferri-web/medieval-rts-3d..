@@ -16,6 +16,8 @@ export const TONS = {
   // Couro tingido (botas): a peça é quase toda couro.
   couroReal: { metal: [0.7, 0.86, 1.5], base: [0.36, 0.4, 0.72], brilho: 0.8 },
   couroVento: { metal: [0.6, 1.4, 1.28], base: [0.52, 0.86, 0.74], brilho: 0.85 },
+  // 1.20 • Amuleto dos Conquistadores: ouro vivo e pedra rubi.
+  conquista: { metal: [1.75, 1.3, 0.5], base: [1.5, 0.62, 0.5], brilho: 0.55 },
 };
 const loader = new GLTFLoader();
 let folder = "./equipamentos/";

@@ -46,7 +46,7 @@ for (const [id, it] of Object.entries(EQUIPAMENTOS)) {
   assert(!id.includes("-"), id);
   assert(slots.includes(it.espaco), id);
   assert(RARIDADES[it.raridade], id);
-  assert(it.preco > 0 && Number.isInteger(it.preco), id);
+  assert(it.real ? it.preco === 0 : it.preco > 0 && Number.isInteger(it.preco), id);
   assert(existsSync(new URL("../public/equipamentos/" + it.modelo + ".glb", import.meta.url)), it.modelo);
 }
 for (const e of slots) assert(Object.values(EQUIPAMENTOS).some((it) => it.espaco === e), e);

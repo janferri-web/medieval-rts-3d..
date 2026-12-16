@@ -18,7 +18,11 @@ import {
   unlocked,
   equip,
   matchKey,
+  chooseReward,
 } from "./career.js";
+import { ceremonySheet, rewardSheet, worldMapSheet } from "./campaign.js";
+import { grantGift } from "./legacy.js";
+import "./campaign.css";
 import { feat, rank } from "./careerArt.js";
 import { skillPad, aimFromStick } from "./skillPad.js";
 import "./settlement.css";
@@ -40,7 +44,7 @@ import { fieldsFor } from "./groves.js";
 import { brush, setAmbush, leaveBrush, brushAt } from "./ambush.js";
 import { setOrder } from "./escort.js";
 import { brushMap } from "./brushView";
-import { RETORNO, CARREIRA } from "./config/melhorias.js";
+import { RETORNO, CARREIRA, EQUIPAMENTOS } from "./config/melhorias.js";
 import {
   installArt,
   illustrate,
@@ -327,7 +331,11 @@ async function start() {
   })();
   let career = loadCareer(store),
     careerResult = null,
-    careerBack = "resume";
+    careerBack = "resume",
+    // 1.20 • de onde o mapa foi aberto, e partidas cuja cerimônia já apareceu.
+    mapBack = "resume",
+    tourStop = 0;
+  const ceremonies = new Set();
   const showFrame = () =>
     (document.body.dataset.frame = career.cosmetico || "");
   showFrame();
@@ -1047,15 +1055,77 @@ async function start() {
     pad.reset();
     document.body.classList.toggle(
       "first",
-      id === "first" || (id === "career" && careerBack === "first"),
+      id === "first" ||
+        (id === "career" && careerBack === "first") ||
+        ((id === "worldmap" || id === "rewards") && mapBack === "first"),
     );
     $("modal").hidden = !id;
+    document.body.classList.toggle("touring", id === "tour");
     if (!id) return;
     if (id === "shop") {
       $("modal").innerHTML = shopSheet(me());
       // Prévia 3D do herói com o que está equipado (gira devagar; arraste para girar).
       const stage = $("vitrine");
       if (stage) v.showcase(stage, me().id, me().gear).catch(() => {});
+      return;
+    }
+    // 1.20 • Campanha: cerimônia, presente do rei e mapa-múndi.
+    if (id === "ceremony") {
+      const f = me(),
+        r = careerResult;
+      $("modal").innerHTML = ceremonySheet({
+        realm: s.player,
+        hero: heroes[s.player],
+        level: heroLevel(f),
+        earned: f.earned || 0,
+        points: r?.novo ? r.sum.pontos : 0,
+        feats: r?.ganhos?.length || 0,
+        career,
+        terr: s.occupation || null,
+      });
+      const stage = $("vitrine");
+      if (stage) v.showcase(stage, f.id, f.gear, { yaw: 0 }).catch(() => {});
+      return;
+    }
+    // Passeio pela ilha ocupada: a câmera visita as antigas capitais rivais.
+    if (id === "tour") {
+      // Paradas: a antiga capital (base militar) e a mina de ouro de cada reino.
+      const stops = [];
+      for (const k of s.occupation?.de || []) {
+        const base = s.sites.find((b) => b.base && b.ocupadoDe === k);
+        stops.push({ at: base || w.towns[k], icon: "tent", title: "Base militar em " + names[k], text: "No lugar do Salão de " + names[k] });
+        for (const b of s.sites.filter((b) => b.ocupadoDe === k && (b.type === "ouro" || b.type === "ferro"))) {
+          const n = s.units.filter((u) => u.job === b.id && u.team === s.player && u.mode === b.type).length;
+          stops.push({ at: b, icon: b.type === "ouro" ? "gold" : "iron", title: (b.type === "ouro" ? "Mina de ouro" : "Mina de ferro") + " de " + names[k], text: n + " trabalhadores nossos" });
+        }
+      }
+      const stop = stops[tourStop % Math.max(1, stops.length)];
+      $("modal").innerHTML =
+        `<div class="tourBar">${pic(stop?.icon || "tent")}<span><b>${stop ? stop.title : "Ilha ocupada"}</b><small>${stop ? stop.text + " · " + (tourStop % stops.length + 1) + "/" + stops.length : ""}</small></span>` +
+        (stops.length > 1 ? '<button data-act="tourNext">Próxima</button>' : "") +
+        '<button data-act="summary" class="gold">Voltar</button></div>';
+      if (stop) {
+        v.rts.zoom = v.rts.zoomGoal = 0.5;
+        v.panTo({ x: stop.at.x, z: stop.at.z + 2 });
+      }
+      // A névoa recalcula com a visão das bases e casas ocupadas.
+      v.vision.time = -1;
+      v.refresh(s);
+      return;
+    }
+    if (id === "rewards") {
+      $("modal").innerHTML = rewardSheet(career);
+      return;
+    }
+    if (id === "worldmap") {
+      $("modal").innerHTML = worldMapSheet(career, s.player, {
+        backLabel: mapBack === "resume" ? "Voltar ao jogo" : "Voltar",
+      });
+      // A névoa de Valdória sobe uma vez (a animação fica no CSS).
+      if (career.campanha.regioes.includes("valdoria") && !career.campanha.revelada) {
+        career.campanha.revelada = true;
+        saveCareer(store, career);
+      }
       return;
     }
     if (id === "escort" || id === "skills") {
@@ -1100,6 +1170,7 @@ async function start() {
         btn("goals", "Objetivos") +
         btn("bestiary", "Criaturas", "Caçar com o herói") +
         btn("career", "Carreira", careerTitle(career.pontos).nome) +
+        btn("worldmap", "Campanha", career.campanha.pendente ? "Recompensa pendente" : "Mapa-múndi") +
         btn("help", "Controles") +
         btn("alerts", "Avisos", s.log.length + " registros") +
         btn("new", "Nova partida") +
@@ -1122,7 +1193,8 @@ async function start() {
           )
           .join("") +
         "</div><p>Se seu herói ou Salão cair, você perde. Rivais sem herói seguem na guerra.</p>" +
-        `<button class="careerLink" data-act="career">${rank(careerTitle(career.pontos).i)}<span><b>Carreira · ${careerTitle(career.pontos).nome}</b><small>${unlocked(career).length}/${CARREIRA.conquistas.length} conquistas</small></span></button>`;
+        `<button class="careerLink" data-act="career">${rank(careerTitle(career.pontos).i)}<span><b>Carreira · ${careerTitle(career.pontos).nome}</b><small>${unlocked(career).length}/${CARREIRA.conquistas.length} conquistas</small></span></button>` +
+        `<button class="careerLink campaignLink" data-act="worldmap">${pic("compass")}<span><b>Campanha imperial</b><small>${career.campanha.pendente ? "Recompensa do rei pendente" : career.campanha.regioes.includes("valdoria") ? "Valdória revelada" : "Capítulo 1 · As Três Coroas"}</small></span></button>`;
       foot =
         btn(
           "startHero",
@@ -1257,6 +1329,17 @@ async function start() {
     if (id === "end") {
       // Uma vez por partida; reabrir o resumo não registra de novo.
       if (careerResult?.id !== matchKey(s)) recordCareer();
+      // 1.20 • Vitória do Capítulo 1 com o herói: primeiro a cerimônia do rei.
+      if (
+        s.winner === s.player &&
+        me().heroMode &&
+        (s.chapter || 1) === 1 &&
+        !ceremonies.has(matchKey(s))
+      ) {
+        ceremonies.add(matchKey(s));
+        mapBack = "end";
+        return dialog("ceremony");
+      }
       h =
         s.winner === -1
           ? "Empate"
@@ -1308,7 +1391,9 @@ async function start() {
           "Jogar novamente",
           "",
           "gold",
-        ) + btn("new", "Mudar reino") + btn("career", "Carreira");
+        ) +
+        (s.occupation && s.winner === s.player ? btn("tour", "Ver a ilha") : "") +
+        btn("new", "Mudar reino") + btn("career", "Carreira") + btn("worldmap", "Mapa");
     }
     $("modal").innerHTML =
       (id === "first" || id === "new"
@@ -1585,6 +1670,35 @@ async function start() {
       dialog("career");
       return;
     }
+    if (id === "worldmap" || id === "rewards") {
+      if (!["worldmap", "rewards", "ceremony"].includes(modal))
+        mapBack = ["first", "end", "menu"].includes(modal) ? modal : "resume";
+      career = loadCareer(store);
+      dialog(id);
+      return;
+    }
+    if (id === "mapBack") {
+      dialog(mapBack === "resume" ? "" : mapBack);
+      return;
+    }
+    if (id === "summary") {
+      dialog("end");
+      return;
+    }
+    if (id === "tour" || id === "tourNext") {
+      tourStop = id === "tour" ? 0 : tourStop + 1;
+      dialog("tour");
+      return;
+    }
+    if (type === "gift") {
+      // Relê do disco antes: a escolha vale uma vez, mesmo com duas abas abertas.
+      career = loadCareer(store);
+      if (chooseReward(career, k) && saveCareer(store, career))
+        show("Presente do rei: " + EQUIPAMENTOS[k].nome, 4, null, { icon: pic("crown") });
+      dialog("worldmap");
+      return;
+    }
+    if (id === "march") return;
     if (id === "careerBack") {
       dialog(careerBack === "resume" ? "" : careerBack);
       return;
@@ -1642,7 +1756,13 @@ async function start() {
       if (id !== "load")
         s.matchId =
           Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
-      if (id === "startHero") setPilot(s, true);
+      if (id === "startHero") {
+        setPilot(s, true);
+        // 1.20 • Presente do rei já equipado (uma vez por partida, só o jogador).
+        s.chapter = 1;
+        career = loadCareer(store);
+        if (career.campanha.recompensa) grantGift(s, me(), career.campanha.recompensa);
+      }
       lastHero = null;
       follow = true;
       pad.reset();

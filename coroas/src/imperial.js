@@ -112,7 +112,10 @@ export function imperial(scene, w, stone) {
   const deck = document.createElement("canvas");
   deck.width = deck.height = 1024;
   const ctx = deck.getContext("2d");
-  for (const [i, t] of w.towns.entries()) {
+  // Mosaico da praça do Salão. `o` é o dono (1.20: a praça ocupada ganha
+  // a cor e o brasão de quem venceu).
+  const floors = [];
+  function paint(i, o) {
     ctx.clearRect(0, 0, 1024, 1024);
     ctx.save();
     ctx.translate(512, 512);
@@ -128,7 +131,7 @@ export function imperial(scene, w, stone) {
         ctx.fillStyle = [11, 4].includes(j)
           ? "#b69756"
           : j === 10
-            ? cloth[i]
+            ? cloth[o]
             : ["#988978", "#b7a892", "#baaf9d", "#a79b85"][(j * 3 + l * 7) % 4];
         ctx.fill();
         ctx.strokeStyle = "#594d41";
@@ -137,13 +140,16 @@ export function imperial(scene, w, stone) {
       }
     }
     ctx.globalAlpha = 0.8;
-    ctx.drawImage(flags[i], -114, -139, 228, 298);
-    ctx.fillStyle = trim[i];
+    ctx.drawImage(flags[o], -114, -139, 228, 298);
+    ctx.fillStyle = trim[o];
     for (let l = 0; l < 16; l++) {
       ctx.rotate(Math.PI / 8);
       ctx.fillRect(-7, 402, 14, 14);
     }
     ctx.restore();
+  }
+  for (const [i, t] of w.towns.entries()) {
+    paint(i, i);
     const map = new T.CanvasTexture(
       Object.assign(document.createElement("canvas"), {
         width: 1024,
@@ -164,6 +170,18 @@ export function imperial(scene, w, stone) {
     floor.position.set(t.x, 0, t.z);
     floor.receiveShadow = true;
     scene.add(floor);
+    floors[i] = { map, owner: i };
+  }
+  // Repinta a praça da aldeia i com as cores do dono.
+  function claim(i, o) {
+    const f = floors[i];
+    if (!f || f.owner === o) return;
+    paint(i, o);
+    const g = f.map.image.getContext("2d");
+    g.clearRect(0, 0, 1024, 1024);
+    g.drawImage(deck, 0, 0);
+    f.map.needsUpdate = true;
+    f.owner = o;
   }
   function fortify(group, b, top = 0) {
     const i = b.team,
@@ -264,5 +282,5 @@ export function imperial(scene, w, stone) {
       });
     }
   }
-  return { fortify, update, release };
+  return { fortify, update, release, claim };
 }

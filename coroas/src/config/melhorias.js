@@ -325,6 +325,8 @@ export const RARIDADES = {
   raro: { nome: "Raro", cor: "#4f9bff", ordem: 1 },
   epico: { nome: "Épico", cor: "#b77dff", ordem: 2 },
   lendario: { nome: "Lendário", cor: "#ffc24a", ordem: 3 },
+  // 1.20 • Presentes do rei (recompensa da campanha): não se compram nem vendem.
+  real: { nome: "Presente do rei", cor: "#ff7a4e", ordem: 4 },
 };
 export const ESPACOS = [
   { id: "arma", nome: "Arma", icone: "battle", papel: "Dano" },
@@ -358,6 +360,13 @@ export const EQUIPAMENTOS = {
   anel_sinete: { espaco: "anel", nome: "Anel de sinete", preco: 40, raridade: "comum", recarga: 8, modelo: "anel_sinete", tom: "ferro" },
   anel_energia: { espaco: "anel", nome: "Anel de energia", preco: 65, raridade: "raro", recarga: 15, modelo: "anel_sinete", tom: "real" },
   anel_horizonte: { espaco: "anel", nome: "Anel do horizonte", preco: 110, raridade: "epico", recarga: 12, alcance: 12, raio: 10, modelo: "anel_sinete", tom: "vento" },
+
+  // 1.20 • Recompensas da primeira conquista (uma, escolhida na cerimônia).
+  // Valor parecido com um item raro/lendário, cada uma num papel diferente.
+  // ouro: % a mais no ouro pessoal ganho.
+  guarda_imperial: { espaco: "armadura", nome: "Armadura da Guarda Imperial", preco: 0, raridade: "real", real: true, defesa: 6, vida: 20, escolta: 5, modelo: "armadura_guarda_imperial", tom: "ferro" },
+  amuleto_conquistadores: { espaco: "amuleto", nome: "Amuleto dos Conquistadores", preco: 0, raridade: "real", real: true, tecnica: 8, ouro: 15, modelo: "amuleto_conquistadores", tom: "conquista" },
+  coroa_comandante: { espaco: "elmo", nome: "Coroa do Comandante", preco: 0, raridade: "real", real: true, vida: 40, escolta: 8, modelo: "coroa_comandante", tom: "ferro" },
 };
 // Venda: fração do preço devolvida. Itens antigos (mochila de 6) → novos espaços.
 export const LOJA = {
@@ -421,4 +430,33 @@ export const ACAMPAMENTO = {
   guarda: 16, // m: guardas defendem dentro deste raio e voltam ao posto
   reforco: 2, // guardas que ficam no acampamento quando o rei manda reforços
   ia: { inicio: 300, max: [1, 1, 2], distancia: 72, exercito: 6, folga: 60, ataque: 50 },
+};
+
+// 1.20 • Campanha imperial. Capítulo 1 = a ilha das Três Coroas (mapa atual);
+// vencer com o herói desbloqueia para sempre a região seguinte e a escolha de
+// uma recompensa (uma única vez). Derrotas não apagam nada.
+export const CAMPANHA = {
+  regioes: [
+    { id: "coroas", nome: "Ilha das Três Coroas", capitulo: 1 },
+    { id: "valdoria", nome: "Império de Valdória", capitulo: 2, jogavel: false },
+  ],
+  recompensas: ["guarda_imperial", "amuleto_conquistadores", "coroa_comandante"],
+  // Uma linha por recompensa, na cerimônia.
+  lema: {
+    guarda_imperial: "Aguenta a linha de frente",
+    amuleto_conquistadores: "Técnicas fortes e mais ouro",
+    coroa_comandante: "Sua escolta luta melhor",
+  },
+  historico: 30,
+};
+
+// 1.20 • Ocupação da ilha depois da vitória: o Salão e o quartel de cada reino
+// derrotado viram bases militares do vencedor; casas, oficinas e campos passam
+// a ser dele; nossos trabalhadores ocupam as minas (até `porMina` em cada uma).
+// O tributo da ilha (por minuto) vai para a guerra do Capítulo 2.
+export const OCUPACAO = {
+  bases: ["salao", "quartel"],
+  porMina: 2,
+  // [madeira, alimento, ouro, ferro] por minuto, por local ocupado com trabalhadores.
+  tributo: { ouro: [0, 0, 6, 0], ferro: [0, 0, 0, 6], madeira: [8, 0, 0, 0], lavoura: [0, 8, 0, 0] },
 };

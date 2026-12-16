@@ -11,7 +11,9 @@ with sync_playwright() as p:
   pg.on("console", lambda m: print("console:", m.text))
   pg.goto("http://127.0.0.1:5198/tools/icones-equipamento.html")
   pg.wait_for_function("window.ready", timeout=60000)
+  only = sys.argv[1:]
   for i in ids:
+    if only and i not in only: continue
     url = pg.evaluate("id=>icon(id)", i)
     (out / (i + ".webp")).write_bytes(base64.b64decode(url.split(",")[1]))
     print(i)

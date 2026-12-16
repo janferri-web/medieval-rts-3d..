@@ -77,6 +77,8 @@ export const recharge = (f) =>
   (heroRules(f) && level(f) === 15 ? 0.9 : 1);
 export function purse(f, n, s, h) {
   if (!heroRules(f) || n <= 0) return;
+  // 1.20 • Amuleto dos Conquistadores: ouro pessoal a mais (arredondado para baixo).
+  n = Math.floor(n * (1 + gearStat(f, "ouro") / 100));
   f.coins = (f.coins || 0) + n;
   f.earned = (f.earned || 0) + n;
   if (h) {
@@ -147,12 +149,13 @@ export function compare(f, id) {
   }
   return out;
 }
-export const ATRIBUTOS = ["dano", "defesa", "vel", "vida", "tecnica", "escolta", "recarga", "alcance", "raio"];
+export const ATRIBUTOS = ["dano", "defesa", "vel", "vida", "tecnica", "escolta", "recarga", "alcance", "raio", "ouro"];
 export function shopError(f, id) {
   const item = gearItem(id);
   if (!item || !heroRules(f)) return "Indisponível";
   if (f.gear?.[item.espaco] === id) return "Equipado";
   if (f.owned?.includes(id)) return "";
+  if (item.real) return "Presente do rei";
   return (f.coins || 0) < item.preco ? "Falta ouro" : "";
 }
 // Itens que melhoram um espaço (vazio ou de preço menor) e cabem no ouro.
@@ -161,7 +164,7 @@ export const upgradesFor = (f) =>
     ? Object.keys(EQUIPAMENTOS).filter((id) => {
         const it = EQUIPAMENTOS[id],
           now = gearItem(f.gear?.[it.espaco]);
-        return !f.owned?.includes(id) && (!now || now.preco < it.preco) && (f.coins || 0) >= it.preco;
+        return !it.real && !f.owned?.includes(id) && (!now || now.preco < it.preco) && (f.coins || 0) >= it.preco;
       })
     : [];
 // Compra e equipa (ou só equipa, se já é seu). sell=true vende o item.
@@ -184,7 +187,7 @@ export function trade(s, h, id, sell = false) {
     cap = life(f);
   if (sell) {
     const k = f.owned.indexOf(id);
-    if (k < 0) return false;
+    if (k < 0 || item.real) return false;
     f.owned.splice(k, 1);
     if (f.gear[item.espaco] === id) delete f.gear[item.espaco];
     f.coins = (f.coins || 0) + resale(id);
@@ -198,5 +201,19 @@ export function trade(s, h, id, sell = false) {
   }
   // Trocar ou vender não cura: a vida acompanha a proporção.
   h.hp = Math.max(1, Math.min(life(f), (h.hp * life(f)) / cap));
+  return true;
+}
+
+// 1.20 • Presente do rei (recompensa da campanha) no início de uma partida do
+// Modo Herói: entra uma vez na mochila e vai para o espaço, se estiver vazio.
+// Não se compra, não se vende e nunca é dado aos rivais.
+export function grantGift(s, f, id) {
+  const item = gearItem(id);
+  if (!f || f.id !== s?.player || !f.heroMode || !item?.real) return false;
+  migrateGear(f);
+  if (f.owned.includes(id)) return false;
+  f.owned.push(id);
+  f.gear[item.espaco] ??= id;
+  f.gift = id;
   return true;
 }

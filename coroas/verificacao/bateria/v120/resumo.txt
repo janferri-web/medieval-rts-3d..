@@ -1,0 +1,19 @@
+Bateria 1.20 — 108 partidas (9 estratégias × 3 reinos × 4 sementes), node test/bateria.js --seeds 4
+Sem presente do rei (carreira nova, como na 1.19):
+  13/108 vitórias (1.19: 13) · 3 no tempo limite · 0 erros. Mesmas sementes, mesmo resultado:
+  a ocupação da ilha só acontece depois de decidida a vitória.
+
+Com o presente do rei desde o início (--presente <id>), valores finais:
+                                vitórias   erros
+  nenhum                          13/108     0
+  Armadura da Guarda Imperial     23/108     0   (defesa 6%, +20 PV, escolta 5%)
+  Amuleto dos Conquistadores      14/108     0   (técnica 8%, ouro +15%)
+  Coroa do Comandante             22/108     0   (+40 PV, escolta 8%)
+Valores da primeira versão (armadura 14%/+30/8%, coroa +60/15%, amuleto 10%/20%):
+  27, 18 e 21 vitórias. Baixados para ficar abaixo do item mais barato da loja no
+  atributo principal.
+Controle: armadura com atributos zerados → 13/108 (igual a sem presente), ou seja,
+  a diferença vem dos atributos, não do acaso das sementes.
+Leitura: o robô da bateria perde quase sempre por morte do herói no começo; qualquer
+  defesa ou vida a mais desde o primeiro minuto pesa muito nele. É o prêmio por já ter
+  vencido o Capítulo 1; num jogador humano o efeito tende a ser menor.

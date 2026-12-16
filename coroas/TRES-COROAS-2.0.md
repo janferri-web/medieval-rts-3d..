@@ -8,7 +8,7 @@ estável e salva no GitHub antes da próxima.
 | 1.17 | Regeneração das tropas; loja e equipamentos em seis espaços | pronta |
 | 1.18 | Retratos do rei, avisos e habilidades em área | pronta |
 | 1.19 | Acampamentos militares | pronta |
-| 1.20 | Campanha, recompensas e mapa-múndi | a fazer |
+| 1.20 | Campanha, recompensas, ilha ocupada e mapa-múndi | pronta |
 | 2.0 | Império de Valdória e grande guerra | a fazer |
 
 ## 1.17 — Etapa 1: recuperação das tropas (`RECUPERACAO`)
@@ -190,6 +190,104 @@ Corrigido: botas (e o talento Passo leve) agora valem para os heróis rivais.
 - Nas partidas da bateria nenhum acampamento rival foi destruído (o cerco só foi testado no cenário dirigido).
 - Quando a escolta do herói reserva soldados, o destacamento pode sair com 3.
 
+## 1.20 — Etapa 6: campanha imperial (`CAMPANHA`, `OCUPACAO`)
+
+### Capítulo 1 — As Três Coroas
+- O mapa atual continua igual. Vencer os dois reinos rivais **com o herói** encerra o
+  Capítulo 1.
+- **A ilha passa a ser nossa** (pedido do jogador): no passo em que a vitória é decidida,
+  - o Salão e o quartel de cada reino derrotado viram **bases militares** nossas (o
+    conjunto do acampamento, pronto, nas nossas cores);
+  - casas, oficinas, torres, campos e minas de lá passam a ser nossos;
+  - as praças das antigas capitais ganham o nosso brasão;
+  - os exércitos derrotados se rendem e saem da ilha;
+  - **nossos trabalhadores** vão para as minas de ouro e ferro (2 por mina) e depois para
+    a madeira e a lavoura;
+  - nenhuma unidade é criada.
+- O botão **"Ver a ilha"** (na cerimônia e no resumo) passeia pela ilha: em cada reino, a
+  base militar e as minas com os nossos trabalhadores.
+- O **tributo da ilha** é guardado na carreira para a guerra do Capítulo 2. Ele vale por
+  minuto, por local com trabalhadores: mina de ouro +6 ouro, mina de ferro +6 ferro,
+  madeira +8, lavoura +8 alimento.
+
+### Cerimônia "O chamado do rei"
+- Retrato do rei, brasões dos três reinos unidos e o herói em 3D com o que está equipado.
+- Três frases curtas do rei.
+- Recompensas conquistadas: pontos, nível, ouro ganho, conquistas, ilha ocupada e o
+  presente do rei.
+
+### Recompensas da primeira conquista (uma, para sempre)
+| Presente | Espaço | Efeito | Modelo |
+|---|---|---|---|
+| Armadura da Guarda Imperial | armadura | −6% de dano recebido, +20 PV, +5% escolta | `armadura_guarda_imperial.glb` (louros, frisos dourados) |
+| Amuleto dos Conquistadores | amuleto | +8% técnicas, +15% de ouro pessoal | `amuleto_conquistadores.glb` em ouro vivo |
+| Coroa do Comandante | elmo | +40 PV, +8% escolta | `coroa_comandante.glb` (aro com rubis) |
+
+- Vem equipado no início de cada partida do Modo Herói.
+- Não se compra, não se vende e nunca vai para os rivais.
+- Na loja aparece como "Presente do rei".
+- Escolher é definitivo: uma segunda escolha é recusada.
+
+### Mapa da campanha
+- Mapa-múndi ilustrado (pergaminho):
+  - a ilha com os três reinos, fronteiras, florestas, estradas, rosa dos ventos e a rota
+    pelo mar;
+  - as Montanhas de Ferro e Valdória, com a cidade murada e a águia imperial;
+  - terras desconhecidas na névoa.
+- Antes da vitória, Valdória fica coberta pela névoa. Na primeira vez depois da vitória,
+  a névoa sobe numa animação.
+- **"Valdória · na 2.0"** fica desativado até a 2.0. "Capítulo 1" joga de novo; "Voltar"
+  volta para onde estava.
+- O mapa abre pelo primeiro menu ("Campanha imperial"), pelo menu do jogo e pelo resumo
+  da partida.
+
+### Carreira
+- Regiões abertas, reinos com que venceu, presente, ilha ocupada e histórico (30 partidas).
+- Cada partida conta uma vez só. Modo clássico, empate e derrota não abrem nada.
+- **Derrota não apaga** o que já foi aberto.
+- Perfis de antes da 1.20 com alguma vitória já abrem Valdória e a escolha do presente.
+
+## Testes executados (1.20)
+
+| Teste | Resultado |
+|---|---|
+| `npm test` (suíte completa, inclui o novo `campanha.js`) | aprovado |
+| `test/campanha.js`: vitória com Aurora, Areia e Falcão; desbloqueio uma vez; a mesma partida não conta 2 vezes; clássico, derrota e empate não abrem; derrota depois não apaga; escolha única; persistência; perfil antigo e dados inválidos; presente uma vez, equipado, não se compra nem se vende, rival e clássico sem presente; efeito de cada presente; 10 min de partida sem duplicar; **ocupação real com os 3 reinos** (4 bases, tudo nosso, trabalhadores nas minas, nenhum soldado criado, rivais rendidos, tributo salvo, uma vez só; derrota não ocupa) | aprovado |
+| `test/campanhaUI.py` (navegador, 844×390 e 568×320): mapa antes (névoa, marcha bloqueada); vitória real → cerimônia com retrato e herói 3D; passeio pela ilha (base e mina); escolha do presente; névoa subindo; nova partida com a coroa equipada (uma só, nenhum rival com ela); loja sem venda; recarregar a página (persistência, névoa sobe só uma vez); derrota sem cerimônia; perfil antigo | aprovado |
+| `test/equipamentos.js` (presentes com preço 0 no catálogo) | aprovado |
+| `sobreposicaoUI` (21/21), `cortesUI` (0 cortes), `coroaUI`, `selosUI`, `acampamentoUI` | aprovados |
+| Render real: presentes nos 3 heróis (`verificacao/campanha/presentes_nos_herois.png`); cerimônia, presentes, mapa antes/depois, loja, ilha ocupada | conferido |
+| Bateria 108 partidas sem presente (`verificacao/bateria/v120/`) | 13 vitórias (= 1.19), 3 no limite, 0 erros |
+| Bateria com cada presente (3 × 108) | armadura 23, amuleto 14, coroa 22 vitórias; 0 erros |
+| APK 1.20 (`teste.py`: abertura, Modo Herói, loja 3D, toque, salvamento, escolta, clássico) | aprovado (o roteiro do APK não passa pela campanha; ela foi testada no navegador) |
+
+## Problemas que restam (1.20)
+
+- A armadura e a coroa quase dobram as vitórias do robô da bateria (13 → 23 e 22). Ele
+  morre cedo, e vida/defesa desde o início pesam muito. Os valores já foram baixados uma vez.
+- "Valdória · na 2.0" fica desativado até o Capítulo 2 existir.
+- O tributo da ilha só é usado na 2.0.
+- O passeio pela ilha teleporta os trabalhadores (a partida já acabou). Eles aparecem
+  minerando, sem a caminhada.
+- A cerimônia aparece só no Modo Herói. No clássico continua o resumo de sempre.
+
+## Plano da 2.0 com os pedidos novos do jogador
+
+- **Capítulo 2 em mapa novo**:
+  - um império já estabelecido, com muralhas, portões monumentais, torres com bandeiras,
+    castelo central e edifícios imperiais, de escala realmente monumental;
+  - do lado de fora, **floresta com clareiras e estradas**;
+  - o tributo da ilha ocupada abastece o nosso exército.
+- **Vitória no Capítulo 2**: novos presentes do rei e uma **técnica de ataque nova**,
+  inspirada no Suigetsu e no Mangetsu. Proposta criativa:
+  - nome provisório: **"Corte da Lua Cheia"**;
+  - **Corpo d'água**: o herói se desfaz em água por um instante (não recebe dano e
+    atravessa inimigos) e desliza até o ponto escolhido;
+  - ressurge brandindo uma **lâmina-cutelo gigante feita de água** e corta em
+    **meia-lua** (arco de 120°): empurra os atingidos e os deixa *Encharcados* (lentos);
+  - cada inimigo atingido "alimenta" a lâmina: um pouco de vida volta ao herói;
+  - graus 1–5 como as outras técnicas, liberada para sempre ao vencer o Capítulo 2.
+
 ## Modelos Meshy que faltam
 
 - ~~Retratos e modelo 3D do rei~~ — vêm do jogo da aldeia (Aldren, Valerius, Tharok, almirante), adaptados; ver `REAPROVEITAMENTO-ALDEIA.md`.
@@ -198,4 +296,9 @@ Corrigido: botas (e o talento Passo leve) agora valem para os heróis rivais.
 - **Variantes próprias por raridade** (opcional): espada real, armadura lendária, elmo real com crista, botas do vento — hoje são o mesmo modelo com outro acabamento.
 - **Catapulta/aríete** e unidades de cerco (2.0).
 - Mais **edifícios de Valdória** além dos seis do pacote (casas, mercado, quartel).
-- Reservados para as recompensas da 1.20: armadura da guarda imperial e coroa do comandante (o amuleto dos conquistadores já é a base dos amuletos da loja).
+- ~~Armadura da guarda imperial e coroa do comandante~~ — já estavam no pacote e viraram os presentes da 1.20.
+- **Para a 2.0 (pedidos novos):**
+  - lâmina-cutelo gigante para o Corte da Lua Cheia (larga, com ponta em meia-lua);
+  - portão monumental e trecho de muralha imperial;
+  - catedral, mercado e palácio imperial (se o pacote da aldeia não bastar);
+  - um conjunto de clareira (tocos, troncos caídos, pedras com musgo).

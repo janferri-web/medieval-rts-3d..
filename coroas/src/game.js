@@ -99,6 +99,7 @@ import {
 import { dist, edge, cell } from "./world.js";
 import { recallStep } from "./recall.js";
 import { towerStep, kingTowers } from "./towers.js";
+import { occupy } from "./occupation.js";
 import { campStep, kingCamps, campRest } from "./camps.js";
 import { ACAMPAMENTO } from "./config/melhorias.js";
 import { kingAdvice } from "./advice.js";
@@ -2312,7 +2313,11 @@ function worldTick(w, s) {
     s.reason = "Empate";
     return;
   }
-  if (live.length === 1) return victory(s, live[0], "Conquista");
+  if (live.length === 1) {
+    victory(s, live[0], "Conquista");
+    // 1.20 • A ilha passa a ser nossa (bases militares, minas com nossos trabalhadores).
+    if (live[0].id === s.player) occupy(w, s);
+  }
 }
 
 // O arredondamento das coordenadas na grade de 1 m não deve fixar o primeiro confronto.

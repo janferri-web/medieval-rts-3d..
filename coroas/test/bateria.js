@@ -69,7 +69,9 @@ const seeds = Number(opt("seeds", 24)),
   first = Number(opt("first", 0)),
   limit = Number(opt("limit", 3600)),
   novel = args.includes("--novel"),
-  only = opt("plans", null)?.split(",").map(Number);
+  only = opt("plans", null)?.split(",").map(Number),
+  // 1.20 • --presente <id>: o herói do jogador começa com o presente do rei.
+  gift = opt("presente", null);
 
 function scenario(plan, realm, k) {
   const seed = (novel ? 61000 : 31000) + k * 37 + realm * 7 + plan;
@@ -90,6 +92,7 @@ function run(sc) {
   settlement.openTown(w, s);
   setPilot(s, true);
   const f = s.teams[s.player];
+  if (gift && !legacy.grantGift(s, f, gift)) throw new Error("presente inválido: " + gift);
   const out = {
     seed: sc.seed,
     reino: f.name,

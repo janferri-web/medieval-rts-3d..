@@ -24,6 +24,8 @@ const POSE = {
   elmo_bacinete_aberto: { rot: [0, -30, 0], cam: [0.15, 0.22, 1] },
   amuleto_conquistadores: { rot: [0, -12, 0], cam: [0.1, 0.1, 1] },
   anel_sinete: { rot: [-40, -25, 0], cam: [0.15, 0.45, 1] },
+  armadura_guarda_imperial: { rot: [0, 24, 0], cam: [0.2, 0.18, 1] },
+  coroa_comandante: { rot: [0, -20, 0], cam: [0.1, 0.55, 1] },
 };
 window.icon = async (id) => {
   const o = await gearModel(id), p = POSE[EQUIPAMENTOS[id].modelo];

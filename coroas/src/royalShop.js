@@ -63,6 +63,7 @@ const STAT = {
   recarga: ["storm", "Recarga", "%"],
   alcance: ["aim", "Alcance", "%"],
   raio: ["rain", "Área", "%"],
+  ouro: ["gold", "Ouro", "%"],
 };
 const statChip = (k, n, cls = "") => {
   const [icon, name, unit] = STAT[k];
@@ -72,6 +73,8 @@ const statChip = (k, n, cls = "") => {
 };
 const stats = (it) =>
   ATRIBUTOS.filter((k) => it[k]).map((k) => statChip(k, it[k])).join("");
+// 1.20 • Mesmos símbolos nos cartões do presente do rei.
+export const giftStats = stats;
 const art = (id, it) =>
   `<img class="gearArt" src="./equipamentos/icones/${id}.webp" alt="" draggable="false" style="--rar:${RARIDADES[it.raridade].cor}">`;
 let shopSlot = "arma";
@@ -100,7 +103,11 @@ export function shopSheet(f) {
         return `<span class="st ${n > 0 ? "up" : "down"}" title="${name} em relação ao equipado">${pic(icon)}<b>${n > 0 ? "▲" : "▼"}${Math.abs(n)}${unit}</b><i>${name}</i></span>`;
       })
       .join("");
-    const main = worn
+    const main = it.real
+      ? worn
+        ? `<span class="gift">${pic("crown")}Presente do rei</span>`
+        : `<button data-act="buy-${id}">Equipar</button>`
+      : worn
       ? `<button data-act="vend-${id}" class="sell">Vender · ${resale(id)}</button>`
       : mine
         ? `<button data-act="buy-${id}">Equipar</button><button data-act="vend-${id}" class="sell mini" aria-label="Vender por ${resale(id)}"><small>Vender</small>${resale(id)}</button>`
@@ -111,7 +118,7 @@ export function shopSheet(f) {
  <div class="deal">${main}</div></div>`;
   };
   const list = Object.entries(EQUIPAMENTOS)
-    .filter(([, it]) => it.espaco === shopSlot)
+    .filter(([id, it]) => it.espaco === shopSlot && (!it.real || owned.includes(id)))
     .sort((a, b) => a[1].preco - b[1].preco)
     .map(ware)
     .join("");

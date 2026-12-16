@@ -21,6 +21,12 @@ const AJUSTE = {
 // Medidas das peças (metros, espaço do GLB): ver Leia-me do pacote 2.0.
 const ELMO = { largura: 0.215, altura: 0.258 };
 const ARMADURA = { largura: 0.36, fundo: 0.3, altura: 0.55, frente: 0.169 };
+// 1.20 • Peças do rei: medidas próprias de cada GLB.
+const MEDIDAS = {
+  armadura_guarda_imperial: { largura: 0.38, fundo: 0.29, altura: 0.58, frente: 0.16, giro: 0, profundo: 1.15 },
+};
+// Coroa do Comandante: aro de 0,226 m de diâmetro e 0,062 m de altura.
+const COROA = { largura: 0.226, altura: 0.062 };
 const BOTA = { comprimento: 0.28, largura: 0.125, calcanhar: 0.108 };
 const ESPADA = { punho: 0.046, escala: 0.94 };
 
@@ -40,7 +46,21 @@ function fitHelmet(a, obj) {
     place(c.x, b.max.y + 0.018 - ELMO.altura * k + (adj.elmoY || 0), c.z - 0.006 + (adj.elmoZ || 0), k, k, k, 0, -0.14),
   );
 }
-function fitArmor(a, obj) {
+function fitCrown(a, obj) {
+  // O aro assenta na cabeça um pouco acima da testa, levemente inclinado para trás.
+  const b = a.restBox(["head"]);
+  const c = b.getCenter(v()),
+    s = b.getSize(v());
+  const adj = AJUSTE[a.variant] || {};
+  const k = Math.min(1.15, Math.max(0.9, (Math.min(s.x, s.z) * 0.92) / COROA.largura)) * (adj.coroa || 1);
+  return a.attachBound(
+    "gearHelm",
+    obj,
+    "head",
+    place(c.x, b.max.y - 0.055 - COROA.altura * k * 0.5 + (adj.coroaY || 0), c.z - 0.004 + (adj.elmoZ || 0) * 0.5, k, k, k, 0, -0.12),
+  );
+}
+function fitArmor(a, obj, ARMADURA) {
   // Largura pelo peito (sem manto, capuz ou saia), dentro de limites; a frente
   // da armadura passa 1 cm à frente do corpo. Nas costas o manto pode cobri-la.
   const all = a.restBox(["chest", "spineMid", "spineLow"]),
@@ -53,9 +73,9 @@ function fitArmor(a, obj) {
   const bottom = restY(a, "spineLow") - 0.02,
     top = restY(a, "neck") + 0.03;
   const ky = Math.min(1.2 * k, Math.max(0.85 * k, (top - bottom) / ARMADURA.altura));
-  // O GLB da armadura tem a frente em −Z: meia-volta.
-  a.attachBound("gearArmor", obj, "chest", place(x, bottom, z, k, ky, k, Math.PI));
-  return z + ARMADURA.frente * k;
+  // O GLB da armadura de ferro tem a frente em −Z: meia-volta (giro).
+  a.attachBound("gearArmor", obj, "chest", place(x, bottom, z, k, ky, k * (ARMADURA.profundo || 1), ARMADURA.giro ?? Math.PI));
+  return z + ARMADURA.frente * k * (ARMADURA.profundo || 1);
 }
 // Botas: o GLB tem as duas (BOTA_E e BOTA_D); cada uma vai ao pé do mesmo lado.
 function fitBoots(a, obj) {
@@ -130,8 +150,8 @@ export async function dressHero(a, gear, renderer) {
   if (pending.get(a) !== ticket) return false;
   for (const s of ["gearHelm", "gearArmor", "gearBootL", "gearBootR", "gearAmulet"]) a.unequip(s);
   let front = null;
-  if (models.elmo) fitHelmet(a, models.elmo);
-  if (models.armadura) front = fitArmor(a, models.armadura);
+  if (models.elmo) (EQUIPAMENTOS[want.elmo].modelo === "coroa_comandante" ? fitCrown : fitHelmet)(a, models.elmo);
+  if (models.armadura) front = fitArmor(a, models.armadura, MEDIDAS[EQUIPAMENTOS[want.armadura].modelo] || ARMADURA);
   if (models.botas) fitBoots(a, models.botas);
   if (models.amuleto) fitAmulet(a, models.amuleto, front);
   // A placa fica 1 cm à frente da armadura (posição medida do próprio osso do peito).

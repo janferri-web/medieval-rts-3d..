@@ -4,7 +4,7 @@
 // guardado em `processadas`), então recarregar um save terminado não conta
 // de novo. Perfis antigos, incompletos ou corrompidos são lidos com valores
 // padrão; o texto corrompido é guardado à parte antes de ser substituído.
-import { CARREIRA as C } from "./config/melhorias.js";
+import { CARREIRA as C, CAMPANHA, EQUIPAMENTOS } from "./config/melhorias.js";
 
 const KEYS = ["varkor", "roubos", "emboscadas", "defesas", "invicto", "edificios"];
 const HISTORICO = 200;
@@ -22,7 +22,13 @@ export function blankCareer() {
     cosmetico: null,
     processadas: [],
     ultima: null,
+    campanha: blankCampaign(),
   };
+}
+// 1.20 • Campanha: regiões abertas, reinos com que venceu o Capítulo 1, o
+// presente do rei (um só) e se a escolha ainda está pendente.
+export function blankCampaign() {
+  return { regioes: ["coroas"], vencidos: [], recompensa: null, pendente: false, revelada: false, historico: [], territorio: null };
 }
 const count = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
@@ -36,11 +42,59 @@ export function normalizeCareer(raw) {
     ? raw.processadas.filter((x) => typeof x === "string").slice(-HISTORICO)
     : [];
   p.ultima = raw.ultima && typeof raw.ultima === "object" ? raw.ultima : null;
+  p.campanha = normalizeCampaign(raw.campanha, p);
   p.cosmetico =
     typeof raw.cosmetico === "string" && unlocked(p).includes(raw.cosmetico)
       ? raw.cosmetico
       : null;
   return p;
+}
+
+const REGIOES = CAMPANHA.regioes.map((r) => r.id);
+function normalizeCampaign(raw, p) {
+  const c = blankCampaign();
+  if (!raw || typeof raw !== "object") {
+    // Perfis de antes da 1.20: quem já venceu não precisa vencer de novo.
+    if (p.vitorias > 0) {
+      c.regioes.push("valdoria");
+      c.pendente = true;
+    }
+    return c;
+  }
+  if (Array.isArray(raw.regioes))
+    for (const r of raw.regioes) if (REGIOES.includes(r) && !c.regioes.includes(r)) c.regioes.push(r);
+  if (Array.isArray(raw.vencidos))
+    c.vencidos = [...new Set(raw.vencidos.filter((i) => [0, 1, 2].includes(i)))];
+  c.recompensa = CAMPANHA.recompensas.includes(raw.recompensa) ? raw.recompensa : null;
+  c.pendente = !c.recompensa && c.regioes.includes("valdoria") && raw.pendente !== false;
+  c.revelada = !!raw.revelada;
+  c.territorio = territory(raw.territorio);
+  c.historico = Array.isArray(raw.historico)
+    ? raw.historico.filter((h) => h && typeof h === "object").slice(-CAMPANHA.historico)
+    : [];
+  return c;
+}
+// Ilha ocupada (1.20): bases, minas, trabalhadores e tributo por minuto para o Capítulo 2.
+function territory(t) {
+  if (!t || typeof t !== "object") return null;
+  const n = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  return {
+    bases: n(t.bases),
+    minas: n(t.minas),
+    campos: n(t.campos),
+    trabalhadores: n(t.trabalhadores),
+    tributo: [0, 1, 2, 3].map((i) => n(t.tributo?.[i])),
+  };
+}
+export const regionOpen = (p, id) => p.campanha.regioes.includes(id);
+// Escolha do presente do rei: só uma vez e só depois da primeira conquista.
+export function chooseReward(p, id) {
+  const c = p.campanha;
+  if (!c.pendente || c.recompensa || !CAMPANHA.recompensas.includes(id) || !EQUIPAMENTOS[id]?.real)
+    return false;
+  c.recompensa = id;
+  c.pendente = false;
+  return true;
 }
 
 export function loadCareer(store) {
@@ -123,6 +177,10 @@ export function matchSummary(s, f) {
   };
   return {
     id: matchKey(s),
+    capitulo: s.chapter || 1,
+    heroi: !!f.heroMode,
+    territorio: win ? s.occupation || null : null,
+    reino: f.id,
     resultado: win ? "vitoria" : draw ? "empate" : "derrota",
     pontos: Object.values(parts).reduce((a, b) => a + b, 0),
     partes: parts,
@@ -147,8 +205,31 @@ export function applyMatch(p, sum) {
   p.processadas = p.processadas.slice(-HISTORICO);
   const ganhos = unlocked(p).filter((id) => !before.includes(id));
   const subiu = careerTitle(p.pontos).i > was;
+  const campanha = applyCampaign(p, sum);
   p.ultima = { id: sum.id, pontos: sum.pontos, resultado: sum.resultado, ganhos, subiu };
-  return { perfil: p, novo: true, ganhos, subiu };
+  return { perfil: p, novo: true, ganhos, subiu, campanha };
+}
+
+// Vencer o Capítulo 1 com o herói abre Valdória (uma vez) e a escolha do
+// presente. Cada reino vencido fica marcado no mapa. Derrota não tira nada.
+function applyCampaign(p, sum) {
+  const c = p.campanha,
+    out = { primeira: false, novoReino: false };
+  c.historico.push({ id: sum.id, capitulo: sum.capitulo || 1, reino: sum.reino ?? null, resultado: sum.resultado, pontos: sum.pontos });
+  c.historico = c.historico.slice(-CAMPANHA.historico);
+  if (sum.resultado !== "vitoria" || !sum.heroi || (sum.capitulo || 1) !== 1) return out;
+  if (Number.isInteger(sum.reino) && !c.vencidos.includes(sum.reino)) {
+    c.vencidos.push(sum.reino);
+    out.novoReino = true;
+  }
+  // A ocupação mais recente vale (é a ilha que segue para a guerra).
+  if (sum.territorio) c.territorio = territory(sum.territorio);
+  if (!c.regioes.includes("valdoria")) {
+    c.regioes.push("valdoria");
+    if (!c.recompensa) c.pendente = true;
+    out.primeira = true;
+  }
+  return out;
 }
 
 export function equip(p, id) {

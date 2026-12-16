@@ -1572,6 +1572,9 @@ export async function view(w, progress) {
     ruins.begin();
     if (session !== s || s.layout !== currentLayout) {
       currentLayout = s.layout;
+      // 1.20 • Praças das aldeias ocupadas com a cor de quem venceu.
+      for (let i = 0; i < 3; i++)
+        capital.claim(i, s.occupation?.de?.includes(i) ? s.player : i);
       for (const [id, o] of objects) {
         const old = o.userData.site,
           b = s.sites[id];
