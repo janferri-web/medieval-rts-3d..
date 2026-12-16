@@ -1,4 +1,9 @@
-import { selfCast, technique, lower, lockOn } from "./seals.js";
+import { bagButton, bagSheet, gemMap } from "./gemUI.js";
+import { onGround, cargo } from "./gems.js";
+import { hallOf } from "./recall.js";
+import { GEMAS } from "./config/melhorias.js";
+import { combatUnits } from "./pirates.js";
+import { meters, selfCast, technique, lower, lockOn } from "./seals.js";
 import { shopSheet } from "./royalShop.js";
 import { portrait } from "./portraits.js";
 import { trade, selectTalent, level as heroLevel } from "./legacy.js";
@@ -71,6 +76,9 @@ import "./mastery.css";
 import "./pilot.css";
 import "./coroa.css";
 import "./heroHUD.css";
+import "./gems.css";
+import "./bestiary.css";
+import { bestiary, denPin } from "./bestiary.js";
 import {
   attackNearest,
   defend,
@@ -94,6 +102,7 @@ import { skillBar, arsenal, journal } from "./heroUI.js";
 import { terrain, view } from "./view";
 import {
   create,
+  HERO_DEFEAT,
   advanceFrame,
   tick,
   place,
@@ -150,8 +159,7 @@ async function start() {
   let watching = false;
   let follow = true,
     draft = [],
-    lastHero = null,
-    spectate = null; // aliado observado enquanto o herói espera o renascimento
+    lastHero = null;
   function syncHero() {
     if (!me().heroMode) return;
     const h = champion(s, me());
@@ -161,7 +169,6 @@ async function start() {
       tool = "";
       pad.reset();
       follow = true;
-      spectate = null;
       if (h) v.panTo(h);
     }
     if (h) {
@@ -211,8 +218,11 @@ async function start() {
     selected = () => units().filter((u) => selection.has(u.id));
   const workers = () => units().filter((u) => u.kind === "w" && !u.train),
     army = () => units().filter((u) => u.kind !== "w");
-  const saveKey = "imperio.coroas.2",
-    medalsKey = "imperio.coroas.honras";
+  // Atalho opcional no pacote offline. O treino usa dados separados da carreira.
+  const training = window.location.hash === "#treino-piratas";
+  const suffix = training ? ".treino-piratas" : "";
+  const saveKey = "imperio.coroas.2" + suffix,
+    medalsKey = "imperio.coroas.honras" + suffix;
   let location = null;
   let priority = 0,
     lastEvent = "",
@@ -298,7 +308,7 @@ async function start() {
     }
   }
   // Melhoria 10 — carreira local (chave própria, separada do save da partida).
-  const store = (() => {
+  const store = training ? null : (() => {
     try {
       return localStorage;
     } catch {
@@ -477,7 +487,7 @@ async function start() {
             ? "Em obras • " + Math.floor(b.progress * 100) + "%"
             : {
                 salao: "Governo, entregas e crescimento da população",
-                quartel: "Libera infantaria e o retorno do herói",
+                quartel: "Libera infantaria",
                 estabulo: "Libera cavalaria e acelera entregas em 30%",
                 casa:
                   "Abriga 4 moradores • " +
@@ -670,27 +680,16 @@ async function start() {
         })
         .join("");
     if (panel === "army") {
-      const trained = hero?.kind === "hero",
-        wait = Math.ceil((f.revive || 0) - s.time);
+      const trained = hero?.kind === "hero";
       return menuBox(
         pic("helmet") + " Exército • " + army().length,
         '<div class="tiles roster">' +
           btn(
-            trained ? "findHero" : "train-hero",
+            "findHero",
             heroes[f.id],
-            trained
-              ? "Selecionar herói • " + Math.ceil(hero.hp) + " PV"
-              : wait > 0
-                ? "Retorna em " + wait + " s"
-                : (has(s, f, "quartel") ? info("hero") : "Requer Quartel") +
-                  "<br>" +
-                  spells[f.id].map((x) => x[0]).join(" • "),
+            trained ? "Selecionar herói • " + Math.ceil(hero.hp) + " PV" : "Herói caído",
             "gold",
-            !trained &&
-              (!!hero ||
-                wait > 0 ||
-                !has(s, f, "quartel") ||
-                !!recruitmentError(s, f, "hero")),
+            !trained,
           ) +
           btn(
             "arsenal",
@@ -882,11 +881,12 @@ async function start() {
     };
     if (!modal) syncHero();
     pad.render(s, f, tool);
+    const activeHero = champion(s,f);
+    $("heroDock").classList.toggle("healing", !!activeHero?.regenerating);
     put(
       "heroDock",
-      f.heroMode
-        ? portraitHUD(s, f, champion(s, f))
-        : heroDock(s, f, champion(s, f)),
+      (f.heroMode ? portraitHUD(s, f, activeHero) : heroDock(s, f, activeHero)) +
+        bagButton(s,activeHero),
     );
     put("realm", crests[f.id] + names[f.id]);
     $("realm").style.color = colors[f.id];
@@ -983,7 +983,7 @@ async function start() {
         ? ""
         : aiming()
           ? f.heroMode
-            ? "Toque no terreno · até " + technique(f, +tool.slice(3))[5] + " m"
+            ? "Toque no terreno · até " + meters(technique(f, +tool.slice(3))[5]) + " m"
             : spells[f.id][+tool.slice(3)][0] + " · toque no terreno"
           : tool === "ambush"
             ? "Toque no capim"
@@ -1047,6 +1047,14 @@ async function start() {
     let h = "",
       body = "",
       foot = btn("resume", "Voltar ao jogo", "", "gold");
+    if (id === "gemBag") {
+      h = "Gemas do reino";
+      body = bagSheet(s, me(), champion(s,me()), g=>v.vision.visible(g));
+    }
+    if (id === "bestiary") {
+      h = "Criaturas";
+      body = bestiary(s, champion(s,me()), w.towns[me().id]);
+    }
     if (id === "menu") {
       h = "Império Medieval";
       body =
@@ -1064,6 +1072,7 @@ async function start() {
         btn("save", "Salvar") +
         btn("load", "Carregar", "", "", !readStore(saveKey)) +
         btn("goals", "Objetivos") +
+        btn("bestiary", "Criaturas", "Caçar com o herói") +
         btn("career", "Carreira", careerTitle(career.pontos).nome) +
         btn("help", "Controles") +
         btn("alerts", "Avisos", s.log.length + " registros") +
@@ -1086,13 +1095,13 @@ async function start() {
             btn("level-" + i, n, "", s.difficulty === i ? "gold" : ""),
           )
           .join("") +
-        "</div><p>No Modo Herói, você luta e o Conselho governa. No clássico, você comanda o reino.</p>" +
+        "</div><p>Se seu herói ou Salão cair, você perde. Rivais sem herói seguem na guerra.</p>" +
         `<button class="careerLink" data-act="career">${rank(careerTitle(career.pontos).i)}<span><b>Carreira · ${careerTitle(career.pontos).nome}</b><small>${unlocked(career).length}/${CARREIRA.conquistas.length} conquistas</small></span></button>`;
       foot =
         btn(
           "startHero",
           "Jogar com " + heroes[s.player],
-          "Modo Herói",
+          "Modo Herói · Conselho governa",
           "gold",
         ) +
         btn("start", "Clássico") +
@@ -1139,7 +1148,7 @@ async function start() {
         [
           "battle",
           "Tropas e herói",
-          "Em Exército, os reforços aparecem selecionados na praça. Use + para reunir mais e toque no mapa para marchar. Toque em um rival visível para concentrar o ataque. Tropas sem outra ameaça atacam trabalhadores inimigos próximos. Com tropas selecionadas, o minimapa envia uma ordem. Sem tropas selecionadas, ele move a câmera. O herói começa na praça. Após uma queda, aguarde de 15 a 45 s (cresce com o nível) e recrute-o de novo no Quartel. Toque no retrato ou pressione H para selecioná-lo. O nome abre o livro de habilidades. Com 50 XP, toque na coroa e escolha sua especialização até o fim da partida. Pressione I para abrir o Arsenal e combinar peças. Toque no relógio para acelerar.",
+          "Em Exército, os reforços aparecem selecionados na praça. Use + para reunir mais e toque no mapa para marchar. Toque em um rival visível para concentrar o ataque. Tropas sem outra ameaça atacam trabalhadores inimigos próximos. Com tropas selecionadas, o minimapa envia uma ordem. Sem tropas selecionadas, ele move a câmera. O herói começa na praça. Se ele cair, você perde. Os rivais seguem com tropas comuns até a queda dos Salões. Toque no retrato ou pressione H para selecioná-lo. O nome abre o livro de habilidades. Com 50 XP, toque na coroa e escolha sua especialização até o fim da partida. Pressione I para abrir o Arsenal e combinar peças. Toque no relógio para acelerar.",
         ],
         [
           "brush",
@@ -1168,7 +1177,7 @@ async function start() {
     if (id === "help" && me().heroMode) {
       h = "Modo Herói";
       body =
-        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. A mordida de Varkor marca o chão: role no fechamento. Retornar (tecla T) leva o herói à praça após 6 s parado; dano, movimento, golpe, técnica ou esquiva interrompem, e a escolta volta andando.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Após uma queda, o herói renasce na praça em 15 a 45 s, conforme o nível; na espera, ◀ ▶ mostram os aliados e Escolta repete o último pedido.</p>";
+        "<p>Use o analógico ou WASD para andar. Toque no terreno ou no minimapa para caminhar e no retrato para acompanhar o herói. A mordida de Varkor marca o chão: role no fechamento. Retornar (tecla T) leva o herói à praça após 6 s parado; dano, movimento, golpe, técnica ou esquiva interrompem, e a escolta volta andando.</p><p>Segure Atacar para continuar lutando ou arraste em direção a um alvo. Esquiva segue o analógico ou recua. Toque no ouro para abrir a loja. Segure Defesa para erguer o escudo e reduzir o dano em 55%. No instante do impacto, bloqueie 85% e ganhe um contra-ataque. Toque num edifício inimigo para iniciar o cerco. Use Parar para cancelar a ordem. Elara troca entre arco e espada no botão Trocar ou pela tecla E.</p><p>A técnica está disponível desde o início. A suprema abre no nível 5. Toque no golpe e depois no terreno ou arraste a partir do botão. Dragão d'água e Mão do deserto travam no inimigo visível mais próximo do toque; com um alvo em combate, um toque basta. A Investida relâmpago atravessa a linha escolhida. O Duplo é imediato. Toque novamente no botão para cancelar. Toque na coroa para melhorar habilidades.</p><p>Escolta permite escolher até seis soldados. O Conselho envia os livres e treina os demais conforme os recursos. Segure o botão Escolta e arraste para dar uma ordem: Proteger, Focar, Emboscar, Recuar ou Manter; solte no centro para cancelar. Teclas Z, X, C, V e B dão as mesmas ordens. Cada herói tem uma vida. Se o seu cair, a partida termina. Para vencer, derrube os Salões dos rivais, mesmo que eles já tenham perdido seus heróis.</p>";
     }
     if (id === "goals") {
       const badges = {
@@ -1229,6 +1238,8 @@ async function start() {
         " • " +
         (s.winner === -1
           ? "Todos os Salões caíram."
+          : s.winner === HERO_DEFEAT
+            ? heroes[s.player] + " caiu em batalha. A morte do seu herói encerra a partida."
           : me().dead
             ? "Seu Salão Real caiu."
             : names[s.winner] + " venceu por " + s.reason + ".") +
@@ -1271,7 +1282,7 @@ async function start() {
     $("modal").innerHTML =
       (id === "first" || id === "new"
         ? '<article class="realmIntro"><small>ESCOLHA SEU REINO</small><h1>'
-        : "<article><small>IMPÉRIO MEDIEVAL</small><h1>") +
+        : id === "bestiary" ? '<article class="huntSheet"><h1>' : "<article><small>IMPÉRIO MEDIEVAL</small><h1>") +
       h +
       "</h1>" +
       body +
@@ -1285,6 +1296,33 @@ async function start() {
     const f = me(),
       l = selected(),
       [type, k] = id.split("-");
+    if (id === "gemBag") {
+      dialog("gemBag");
+      return;
+    }
+    if (id === "bestiary") return dialog(id);
+    if (type === "hunt" && modal === "bestiary") {
+      const e=s.events[+k], h=champion(s,f);
+      if (h?.kind !== "hero" || !e || !dispatch(w,s,[h],e)) return;
+      dialog("");
+      if (f.auto && !f.heroMode) f.civilOnly = true;
+      select([h]); follow=true;
+      if (!f.heroMode) v.panTo(e);
+      show("A caminho · "+encounters[e.index][0],1.6,e);
+      return;
+    }
+    if (type === "gemPoint" && modal === "gemBag") {
+      const g = s.gems[+k], h = champion(s,f);
+      const held = h && g?.carrier===h.id;
+      const goal = held ? hallOf(s,f)?.gate : g && onGround(g) && (!g.dropped || v.vision.visible(g)) ? g : null;
+      if (!goal) return;
+      dialog("");
+      if (!h || h.kind!=="hero") { v.panTo(goal); return; }
+      command(w,[h],goal);
+      select([h]);follow=true;
+      show(held ? "Rumo ao Salão Real" : "Buscar "+GEMAS.tipos[g.i].nome,1.6,goal);
+      return;
+    }
     if (id === "togglePilot") {
       setPilot(s, !f.heroMode);
       lastHero = null;
@@ -1373,28 +1411,6 @@ async function start() {
       if (id === "findHero") {
         follow = true;
         if (hero) v.panTo(hero);
-        return;
-      }
-      // Espera do renascimento: percorre os aliados vivos (unidades do próprio
-      // reino; a névoa continua a do reino) e marca a escolta para o retorno.
-      if (id === "watch-next" || id === "watch-prev") {
-        const list = [
-          ...owned(s, f).filter((u) => u.hp > 0 && u.kind !== "w"),
-          ...s.sites.filter((b) => b.team === f.id && b.hp > 0 && b.type === "salao"),
-        ];
-        if (!list.length) return;
-        const i = list.indexOf(spectate),
-          next = list[(i + (id === "watch-next" ? 1 : list.length - 1) + (i < 0 && id === "watch-prev" ? 1 : 0)) % list.length];
-        spectate = next;
-        follow = false;
-        v.panTo(next);
-        show(next.type ? title[next.type] : title[next.kind] || "Aliado", 0.9);
-        return;
-      }
-      if (id === "reEscort") {
-        f.reEscort = !f.reEscort;
-        show(f.reEscort ? "Escolta pedida ao renascer" : "Escolta ao renascer cancelada", 1.1);
-        update();
         return;
       }
       if (id === "tower") {
@@ -1600,6 +1616,7 @@ async function start() {
       dialog("");
       home();
       clear();
+      if (s.winner != null || me().dead) return dialog("end");
       show(
         id === "load"
           ? "Partida recuperada"
@@ -1887,7 +1904,7 @@ async function start() {
         const marked =
           f.heroMode &&
           lockOn(technique(f, +k)[3]) &&
-          s.units.find((u) => u.id === h.mark && u.hp > 0);
+          combatUnits(s).find((u) => u.id === h.mark && u.hp > 0);
         if (marked && v.vision.visible(marked)) {
           if (castAt(marked)) return;
           tool = "aim" + k;
@@ -2031,19 +2048,10 @@ async function start() {
     mapIntel(mc, s, me(), v.vision);
     for (const e of s.events || []) {
       if (openSite(e) && announced(s, e)) {
-        mc.fillStyle = e.index === 6 ? "#ff5724" : isZone(e) ? "#8fe3b0" : "#e4bf6b";
-        mc.save();
-        mc.translate(160 + e.x / 2, 160 + e.z / 2);
-        mc.rotate(Math.PI / 4);
-        if (e.index === 6) {
-          mc.strokeStyle = "#ffe0a8";
-          mc.lineWidth = 2;
-          mc.fillRect(-7, -7, 14, 14);
-          mc.strokeRect(-7, -7, 14, 14);
-        } else mc.fillRect(-4, -4, 8, 8);
-        mc.restore();
+        denPin(mc,e);
       }
     }
+    gemMap(mc,s,me(),champion(s,me()),v.vision);
     const flag = me().heroMode && marchFlag(s, me());
     if (flag) {
       // Bandeira do rei: destino, soldados e contagem. Só posições próprias.
@@ -2166,6 +2174,14 @@ async function start() {
       }
       const hero = champion(s, me());
       if (!hero || aiming()) return;
+      const gate = hallOf(s,me())?.gate;
+      const targetGem=s.gems.find(g=>onGround(g) && (!g.dropped || v.vision.visible(g)) && dist(p,g)<15);
+      if (targetGem || (gate && cargo(s,hero).length && dist(p,gate)<19)) {
+        command(w,[hero],targetGem||gate);
+        follow = true;
+        show(targetGem ? "Buscar "+GEMAS.tipos[targetGem.i].nome : "Rumo ao Salão Real",1.6);
+        return;
+      }
       const event = s.events.find(
         (e) =>
           openSite(e) &&
@@ -2337,7 +2353,7 @@ async function start() {
       if (
         held &&
         h.mark != null &&
-        s.units.some((t) => t.id === h.mark && t.hp > 0)
+        combatUnits(s).some((t) => t.id === h.mark && t.hp > 0)
       ) {
         if (!h.cd) h.strikeUntil = s.time + 0.5;
         return;
@@ -2405,21 +2421,36 @@ async function start() {
         update();
         return;
       }
-      const rival = s.units
+      const rival = combatUnits(s)
         .filter((u) => u.team !== s.player && u.hp > 0 && v.vision.visible(u))
         .map((u) => ({ u, pt: v.project(u, mounted(u.kind) ? 3 : 1.75) }))
         .filter((t) => t.pt.visible && dist(t.pt, p) < (b ? 13 : 18))
         .sort((a, b) => dist(a.pt, p) - dist(b.pt, p))[0]?.u;
       if (rival) {
         if (!engage(w, s, me(), l, rival)) return show("Alvo fora de visão");
-        show("Alvo · " + title[rival.kind], 1.35, null, {
+        show("Alvo · " + (rival.pirate ? "Pirata" : title[rival.kind]), 1.35, null, {
           icon: pic("battle"),
         });
       } else if (b && b.team !== s.player && destructible(b)) order(l, b);
       else {
+        const gem = l.some(u => u.kind === "hero") && s.gems.find(g => {
+          if (!onGround(g) || !v.vision.visible(g)) return false;
+          const pt = v.project(g, 2.15);
+          return pt.visible && dist(pt, p) < 18;
+        });
+        if (gem) {
+          command(w, l.filter(u => u.kind === "hero"), gem);
+          show("Buscar " + GEMAS.tipos[gem.i].nome, 1.6, gem);
+          return;
+        }
+        const beast = s.events.find(e => {
+          if (e.index===6 || !(e.guard?.hp>0) || !v.vision.visible(e.guard)) return false;
+          const pt=v.project(e.guard, e.guard.kind==="golem"?2.4:1.5);
+          return pt.visible && dist(pt,p)<20;
+        });
         const e = onDragon
           ? s.events[6]
-          : s.events.find(
+          : beast || s.events.find(
               (e) =>
                 openSite(e) &&
                 announced(s, e) &&
@@ -2492,7 +2523,7 @@ async function start() {
     }
   };
   window.onkeydown = (e) => {
-    if (modal === "escort" || modal === "skills" || modal === "shop") {
+    if (modal === "escort" || modal === "skills" || modal === "shop" || modal === "gemBag") {
       if (e.key === "Escape") action("resume");
       return;
     }
@@ -2656,15 +2687,6 @@ async function start() {
         const d = 1 - Math.exp(-6 * dt);
         v.focus.x += (column.x - v.focus.x) * d;
         v.focus.z += (column.z - v.focus.z) * d;
-      } else if (!hero && spectate) {
-        // Observa o aliado escolhido; se ele cai, a câmera fica onde está.
-        if (!(spectate.hp > 0)) spectate = null;
-        else {
-          v.rts.velocity.set(0, 0);
-          const d = 1 - Math.exp(-6 * dt);
-          v.focus.x += (spectate.x - v.focus.x) * d;
-          v.focus.z += (spectate.z - v.focus.z) * d;
-        }
       } else if (hero && follow) {
         v.rts.velocity.set(0, 0);
         const goal = cameraLead(hero, dt);
@@ -2742,6 +2764,27 @@ async function start() {
   update();
   dialog("first");
   $("load").hidden = true;
+  if (training) {
+    action("startHero");
+    // A mesma simulação da partida. Os reis ficam quietos durante o treino.
+    for (const f of s.teams) f.auto = false;
+    const list = workers();
+    for (const [i, k] of ["madeira", "lavoura", "ouro", "ferro"].entries())
+      assign(s, list.slice(i * 3, i * 3 + 3), site(s, me(), k));
+    for (let i = 0; i < 400 * 4 && !s.raid?.crew; i++) tick(w, s);
+    if (s.raid?.crew) {
+      const h = champion(s, me());
+      const gate = s.sites[s.raid.site].gate;
+      Object.assign(h, w.near({ x: gate.x - 5, z: gate.z }));
+      for (let i = 0; i < 40; i++) tick(w, s);
+      v.panTo(h);
+      v.refresh(s);
+      seen = s.log[0];
+      show("Treino · Intercepte os piratas!", 4, gate, { icon: pic("battle") });
+    }
+    last = performance.now();
+    update();
+  }
   requestAnimationFrame(frame);
   if (import.meta.env.DEV)
     window.inspectGame = {

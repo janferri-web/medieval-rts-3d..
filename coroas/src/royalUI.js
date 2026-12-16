@@ -1,3 +1,4 @@
+import { VARKOR } from "./config/melhorias.js";
 import { pic } from "./art.js";
 import { activeLaw, agenda, councilEnd, edicts } from "./court.js";
 import { wardCost } from "./sight.js";
@@ -196,7 +197,7 @@ export function royalUI(s, f, vision, btn, time, seal) {
         "<p><b>Varkor · " +
         dragonHP +
         " PV</b><br>Mordida de 17. Saia do círculo de fogo em 2 s. Aos 40% de vida, o sopro passa de 38 para 52 de dano e se repete a cada 5 s. Após 14 s sem tropas num raio de 23 m, a luta reinicia.</p>" +
-        "<p>150 de ouro · 80% pelo dano e 20% pelo último golpe. Cada reino que causar dano concede 60 XP ao seu herói a menos de 28 m da queda. Cada 50 XP dão +8% de dano, até +24%.</p></details>" +
+        "<p>150 de ouro · 80% pelo dano e 20% pelo último golpe. Cada reino que causar dano concede " + VARKOR.xp + " XP e " + VARKOR.ouro + " ouro ao seu herói a menos de 28 m da queda. Cada 50 XP dão +8% de dano, até +24%.</p></details>" +
         btn("open-hunt", "Ver expedições")
       );
     },

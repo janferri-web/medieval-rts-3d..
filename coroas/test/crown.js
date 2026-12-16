@@ -87,8 +87,8 @@ function strike(s, team, d, target = -7) {
   assert.deepEqual(e.guard.contrib, [630, 210, 0]);
   assert.deepEqual(e.gold, [90, 60, 0]);
   assert.equal(hero.rank, 1);
-  assert.equal(rival.xp, 60);
-  assert.equal(s.teams[0].heroXP, 60);
+  assert.equal(rival.xp, 95);
+  assert.equal(s.teams[0].heroXP, 95);
   step(s, 7);
   assert.equal(e.claim, 0);
   rival.x += 50;
@@ -105,7 +105,7 @@ function strike(s, team, d, target = -7) {
   const save = JSON.parse(JSON.stringify(s));
   step(save, 90);
   assert.equal(yieldAmount(save, save.teams[0], 0, 20), 20);
-  assert.equal(save.teams[0].heroXP, 60);
+  assert.equal(save.teams[0].heroXP, 95);
 }
 {
   const s = awake(),

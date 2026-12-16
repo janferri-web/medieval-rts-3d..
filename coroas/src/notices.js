@@ -1,3 +1,5 @@
+import { gemIcon } from "./gemUI.js";
+import { GEMAS } from "./config/melhorias.js";
 import { pic } from "./art.js";
 
 // O histórico guarda o aviso completo. No campo aparece só um sinal por vez.
@@ -26,6 +28,9 @@ export function notice(msg, seal) {
   // Bloco C: aviso do rei = brasão + ícone do assunto + frase curta.
   // O texto completo continua no histórico.
   // Marcha do rei: "Norte • 8 soldados • 20 s", depois partida, cancelamento ou desvio.
+  const gem=GEMAS.tipos.findIndex(g=>msg.startsWith(g.nome+" "));
+  if (gem>=0) return {icon:gemIcon(gem),text:msg,priority:3};
+  if (msg.startsWith("Piratas · ")) return item(msg.includes("carga") || msg.includes("Carga") ? "gold" : "battle", msg, 3);
   if (msg.startsWith("Rei · Marcha · ")) {
     const body = msg.slice(15);
     const plain = body.includes(" soldados") || body.includes(" soldado ");
@@ -63,6 +68,7 @@ export function notice(msg, seal) {
   }
   if (msg.startsWith("Varkor despertou"))
     return { ...item("dragon", "Varkor despertou", 2), royal: true, full: msg };
+  if (msg.endsWith(" segue sem herói")) return item("helmet", msg, 3);
   if (msg === "Trabalhadores sob ataque") return item("people", msg, 3);
   if (msg === "Novo trabalhador") return item("people", msg);
   if (/sob ataque|perto da praça|em ruínas|perdeu o Salão/.test(msg))

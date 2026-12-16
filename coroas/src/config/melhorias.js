@@ -96,10 +96,10 @@ export const ESPECIALIZACAO = {
 // recursos ao reino que as liberta até as criaturas voltarem.
 export const CRIATURAS = {
   tipos: {
-    jovem: { nome: "Lobo jovem", vida: 90, dano: 10, escala: 0.95, xp: 15, ouro: 12 },
-    lobo: { nome: "Lobo cinzento", vida: 145, dano: 17, escala: 1.17, xp: 25, ouro: 24 },
-    alfa: { nome: "Lobo alfa", vida: 270, dano: 24, escala: 1.5, xp: 45, ouro: 40 },
-    guardiao: { nome: "Guardião", vida: 320, dano: 26, escala: 1.6, xp: 50, ouro: 45 },
+    jovem: { nome:"Lobo cinzento",modelo:"wolf",golpe:"bite",vida:105,dano:12,escala:1.13,xp:25,ouro:18,alerta:10,nucleo:6,aviso:1.25,limite:16,velocidade:6.3,alcance:3.2,preparo:.5,pausa:1 },
+    javali: { nome:"Javali de ferro",modelo:"boar",golpe:"bite",vida:165,dano:18,escala:1.65,xp:35,ouro:32,alerta:14,nucleo:9,aviso:.5,limite:21,velocidade:4.9,alcance:3.3,preparo:.5,pausa:1.25 },
+    alfa: { nome:"Urso ancestral",modelo:"bear",golpe:"swipe",vida:280,dano:34,escala:1.86,xp:65,ouro:60,alerta:18,nucleo:18,aviso:0,limite:25,velocidade:5.6,alcance:4.5,preparo:.75,pausa:1.25 },
+    guardiao: { nome:"Golem de âmbar",modelo:"golem",golpe:"slam",vida:320,dano:44,escala:1.62,xp:85,ouro:80,alerta:20,nucleo:20,aviso:0,limite:26,velocidade:3.65,alcance:5.4,preparo:1,pausa:1.5 },
   },
   retorno: 90, // s até uma toca voltar a ter criatura
   zona: {
@@ -180,7 +180,7 @@ export const RECOMPENSA = {
   faixas: [
     [7, 150],
     [5, 100],
-    [3, 50],
+    [1, 50], // Com uma vida por herói, só há dois rivais. Faixas altas ficam para saves antigos.
   ],
   janela: 12, // s de participação recente
   ultimoGolpe: 0.6, // parte do último golpe; o resto pelo dano recente
@@ -191,6 +191,7 @@ export const RECOMPENSA = {
 // 7. Varkor e o Coração
 export const VARKOR = {
   bolsa: 150,
+  xp: 95, ouro: 105, alerta: 23,
   parteDano: 0.8,
   coracaoRaio: 8,
   coracaoTempo: 6,
@@ -220,17 +221,6 @@ export const RETORNO = {
   curaRaio: 16,
   seguro: 4, // s sem dano antes da cura rápida
 };
-
-// 9. Renascimento por nível
-export const RENASCIMENTO = [
-  [3, 15],
-  [6, 20],
-  [9, 25],
-  [12, 35],
-  [15, 45],
-];
-export const respawnTime = (lvl) =>
-  (RENASCIMENTO.find(([max]) => lvl <= max) || RENASCIMENTO.at(-1))[1];
 
 // 10. Carreira
 export const CARREIRA = {
@@ -272,3 +262,41 @@ export const CARREIRA = {
     { id: "conquista", nome: "Conquistador", desc: "Derrube edifícios inimigos", meta: 50, conta: "edificios", cosmetico: "Moldura do estandarte" },
   ],
 };
+
+// Companhia Negra. Segundos de jogo e limites para o bando inteiro.
+export const PIRATAS = {
+  paz: 300, aviso: 25, intervalo: 480, prazo: 75,
+  producao: 600, estoque: 350, reserva: 120,
+  fracao: 0.09, limite: 90, saque: 4, pausa: 5,
+  vida: 82, dano: 6, ida: 4.8, fuga: 3.6,
+};
+
+// Somente heróis reais carregam estas pedras. A bolsa é da partida.
+export const GEMAS = {
+  coleta: 2.7,
+  entrega: 7,
+  retorno: 240,
+  queda: 1,
+  tipos: [
+    {
+      nome: "Esmeralda",
+      cor: "#43edac",
+      renda: [80, 140, 0, 0],
+      bonus: "+140 alimento · +80 madeira",
+    },
+    {
+      nome: "Rubi",
+      cor: "#ff5268",
+      renda: [0, 0, 80, 90],
+      bonus: "+90 ferro · +80 ouro",
+    },
+    {
+      nome: "Diamante",
+      cor: "#80dfff",
+      renda: [0, 0, 180, 0],
+      reparo: 250,
+      bonus: "+180 ouro · até +250 PV no Salão",
+    },
+  ],
+};
+export const REGENERACAO = { espera: 7, taxa: 0.0125 };

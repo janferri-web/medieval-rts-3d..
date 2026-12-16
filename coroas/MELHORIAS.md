@@ -15,7 +15,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 | 6 | Recompensa pela cabeça do herói | implementado · verificado | `test/recompensa.js`, `test/recompensaUI.py` (capturas em `verificacao/recompensa`) |
 | 7 | Varkor e a disputa pelo Coração | implementado · verificado | `test/varkor.js`, `test/crown.js`, `test/varkorUI.py` (capturas em `verificacao/varkor7`) |
 | 8 | Retorno voluntário à base | implementado · verificado | `test/retorno.js`, `test/retornoUI.py` (capturas em `verificacao/retorno`) |
-| 9 | Renascimento por nível | implementado · verificado | `test/renascimento.js`, `test/renascimentoUI.py` (capturas em `verificacao/renascimento`) |
+| 9 | Vida única desde a edição 1.16.0 | implementado · verificado | `test/renascimento.js`, `test/renascimentoUI.py` (capturas em `verificacao/renascimento`) |
 | 10 | Carreira permanente e conquistas | implementado · verificado | `test/carreira.js`, `test/carreiraUI.py` (capturas em `verificacao/carreira`) |
 | R | Redesenho do Modo Herói: sem Fortaleza, batedor e torres de observação; criaturas e zonas ricas; torres de defesa; progressão por ouro e Glória; conselhos do rei | implementado · verificado | `test/criaturas.js`, `test/torres.js`, `test/torresUI.py`, `test/progressao.js`, `test/conselhos.js`, `test/conquest.js`, `test/visao.js` (capturas em `verificacao/torres`) |
 
@@ -52,7 +52,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
   tique em curvas fechadas.
 - Herói escondido no capim: a escolta entra no mesmo capim e fica quieta (só
   reage se atingida), sem denunciar a posição.
-- Morte do líder: as reservas são liberadas e o último pedido fica guardado.
+- A queda do líder libera as reservas e encerra a partida do jogador.
 - Dispensa parcial pela ficha (−); recrutas entram nas vagas abertas.
 - A ordem ativa aparece no botão (ícone e nome).
 
@@ -145,7 +145,7 @@ Atualizada ao fim de cada etapa. Os valores de equilíbrio estão em
 - Só abates de **heróis** contam para a sequência (trabalhadores, soldados,
   Duplo e criaturas não). Abater o mesmo herói de novo em menos de 90 s não
   conta (sem fazenda de mortes). A morte zera a sequência.
-- Faixas: 3 → 50, 5 → 100, 7 → 150 de ouro pessoal; paga só a mais alta.
+- O primeiro abate de herói coloca 50 de ouro sobre a cabeça do vencedor. Os patamares de cinco e sete abates continuam válidos para partidas antigas.
 - Na queda, a cabeça é paga **uma vez** (marca no corpo): 60% ao reino do
   último golpe (a escolta conta) e 40% pela parte do dano dos últimos 12 s;
   a soma é exata. Morte fora de golpe (fogo de Varkor, torre): paga quem
@@ -219,24 +219,11 @@ Mantidos: modelo 3D, 840 PV, aviso de 35 s, as três caldeiras, a bolsa de
   (velocidade de reagrupamento). Nenhuma unidade é criada.
 - Indisponível fora do Modo Herói, atordoado, já na praça ou sem Salão.
 
-## 9. Renascimento por nível
+## 9. Vida única
 
-- Tempo de volta pelo nível do herói no momento da queda (`RENASCIMENTO`):
-  1–3 → 15 s, 4–6 → 20 s, 7–9 → 25 s, 10–12 → 35 s, 13–15 → 45 s.
-  Substitui os 45 s fixos (morte em combate e entrada no Modo Herói sem
-  herói). A IA segue a mesma regra; no modo clássico, o mesmo tempo vale
-  para recrutar de novo no Quartel.
-- Na queda, as reservas de escolta são liberadas e o último pedido fica
-  guardado. Na espera, um painel discreto mostra "Renasce em N s" com
-  barra, ◀ ▶ para observar os aliados (a névoa continua a do reino) e o
-  botão **Escolta ×N**: um toque marca o pedido para ser repetido ao
-  renascer, conforme as tropas livres (nada é reservado antes). O retrato
-  mostra os segundos restantes.
-- Na volta: XP, itens, especialização e ouro pessoal mantidos; PV cheios;
-  câmera e controles restaurados no herói.
-- Cancelado se o reino cai durante a espera; com a partida encerrada o
-  herói não volta. Save/reload na espera mantém o tempo; saves antigos
-  mantêm os 45 s já gravados.
+Nos modos Herói e Clássico, cada herói tem uma só vida. A queda do seu herói encerra a partida com derrota, mesmo com o Salão intacto. Um rival que perde o herói continua produzindo, recrutando e lutando com tropas comuns. Destrua os dois Salões rivais para vencer.
+
+O Quartel não substitui o herói. Um carregamento com renascimento pendente aplica a mesma regra. As gemas dos rivais caídos continuam disponíveis no chão. A derrota do jogador não concede uma vitória fictícia a um dos dois rivais.
 
 ## 10. Carreira permanente
 

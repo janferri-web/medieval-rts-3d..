@@ -9,7 +9,7 @@ Escolha seu reino e toque em **Modo Herói**. Em uma partida já iniciada, abra 
 - **Defesa** ou G interrompe a marcha e reduz em 35% o dano sujeito à proteção por três segundos. Reutilização após nove segundos.
 - **I e II** são habilidades imediatas. **III e IV** pedem um toque no cenário. No teclado use 1 a 4. A suprema requer 50 XP. Habilidades ofensivas respeitam a trégua.
 - **Coroa** ou I abre as habilidades. Cada 50 XP concede um ponto, até oito por partida. São dois avanços por habilidade, cada um reduzindo a recarga em 10% do tempo base, com arredondamento de 0,25 s. As melhorias próprias do modo só se aplicam nele.
-- O herói retorna à praça automaticamente 45 segundos depois de cair, preservando o XP e as melhorias da partida. O retorno no Modo Herói não custa um trabalhador nem recursos. O Salão precisa continuar de pé.
+- Nos modos Herói e Clássico, cada herói tem uma só vida. A queda do seu herói encerra a partida com derrota, mesmo com o Salão intacto. Um rival que perde o herói continua produzindo, recrutando e lutando com tropas comuns. Destrua os dois Salões rivais para vencer.
 
 ## Escolta
 

@@ -44,7 +44,7 @@ export function arsenal(s, f, h, choice, notice) {
     own = equipped(f, choice);
   const reason =
     h?.kind !== "hero"
-      ? "Recrute o herói"
+      ? "Herói indisponível"
       : own
         ? ""
         : bag.length >= 4
@@ -57,7 +57,7 @@ export function arsenal(s, f, h, choice, notice) {
  <section class="inspect"><small>${role}</small><h2>${name}</h2><p>${desc}</p>${pairPreview(f, choice, !reason)}
  <div class="receipt" role="status">${reason || notice || (own ? "Equipado nesta partida" : "Disponível nesta partida")}</div>
  <button class="gold" data-act="${own ? "sell" : "buy"}-${choice}" ${reason ? "disabled" : ""}>${own ? "Vender" : "Comprar"} ${pic("gold")}${own ? refund(choice) : cost}</button></section></div>
- <div class="equipped"><b>Equipados &nbsp; ${bag.length}/4</b>${Array.from({ length: 4 }, (_, i) => (bag[i] == null ? `<span>${i + 1}</span>` : `<button data-act="item-${bag[i]}" title="${gear[bag[i]][0]}">${pic(gear[bag[i]][4])}</button>`)).join("")}<small>Revenda por 70% do preço<br>Equipamento mantido ao renascer</small></div></article>`;
+ <div class="equipped"><b>Equipados &nbsp; ${bag.length}/4</b>${Array.from({ length: 4 }, (_, i) => (bag[i] == null ? `<span>${i + 1}</span>` : `<button data-act="item-${bag[i]}" title="${gear[bag[i]][0]}">${pic(gear[bag[i]][4])}</button>`)).join("")}<small>Revenda por 70% do preço<br>Equipamento válido nesta partida</small></div></article>`;
 }
 export function journal(s, f, h) {
   const [passive, desc] = passives[f.id];

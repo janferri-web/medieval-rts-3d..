@@ -1,3 +1,4 @@
+import { combatUnits } from "./pirates.js";
 import { cell, point, edge, dist } from "./world.js";
 import { fieldsFor } from "./groves.js";
 
@@ -49,9 +50,10 @@ export function obstruction(w, s, b, field = false) {
   )
     return "Perto do rival";
   if (edge(b, town) < 9.5) return "Praça reservada";
-  if (s.units.some((u) => u.hp > 0 && edge(b, u) < 2))
+  if (combatUnits(s).some((u) => u.hp > 0 && edge(b, u) < 2))
     return "Unidade no local";
   if (
+    s.gems?.some(g=>edge(b,g.origin)<4 || (g.dropped && edge(b,g)<3)) ||
     s.events.some((e) => edge(b, e) < 13) ||
     fieldsFor(s).some((q) => edge(b, q) < 9)
   )

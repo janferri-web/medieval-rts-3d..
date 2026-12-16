@@ -81,7 +81,7 @@ for (let k = 0; k < 6; k++) {
   assert.equal(f.chronicle.hunts, 1);
   assert(exchange(s, f, 5, true));
   f.stock[2] = 150;
-  assert(pairPreview(f, 0, true).includes("Faltará ouro"));
+  assert(pairPreview(f, 0, true).includes("Pouco ouro"));
   assert(heroDock(s, f, h).includes("25 XP"));
 }
 {
@@ -100,13 +100,14 @@ for (let k = 0; k < 6; k++) {
   for (let i = 0; i < 184; i++) tick(w, s);
   assert.equal(f.chronicle.losses, 1);
   site(s, f, "quartel").ready = true;
-  assert(recruit(s, f, "hero"));
+  assert(!recruit(s, f, "hero"));
   for (let i = 0; i < 136; i++) tick(w, s);
-  assert.equal(champion(s, f).xp, 55);
+  assert(!champion(s, f));
+  assert.equal(f.heroXP, 55);
   assert.equal(f.path, 1);
   assert(!specialize(s, f, 0));
   assert.equal(f.chronicle.kills, 1);
 }
 console.log(
-  "Maestria • seis escolhas, três pares, venda, abates, morte, retorno e salvamento OK",
+  "Maestria • seis escolhas, três pares, venda, abates, morte definitiva e salvamento OK",
 );

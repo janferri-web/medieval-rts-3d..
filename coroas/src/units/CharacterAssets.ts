@@ -9,6 +9,7 @@ const BASE = import.meta.env.BASE_URL;
 
 /** Variantes de personagens geradas por scripts/characters/build.ts. */
 export type CharacterVariant =
+  | 'pirata_capitao' | 'pirata_saqueador' | 'pirata_veterano'
   | 'worker_m_a' | 'worker_m_b' | 'worker_f_a' | 'worker_f_b' | 'swordsman' | 'spearman' | 'archer'
   // arco 1: tribo de Tharok e conselheiros (estes só nos retratos e no visualizador)
   | 'barb_warrior_a' | 'barb_warrior_b' | 'barb_worker_m' | 'barb_worker_f' | 'tharok' | 'aldren' | 'valerius'
@@ -23,11 +24,12 @@ export type CharacterVariant =
   // A Coroa Cativa: invasores do reino do falcão (infantaria, marinheira) e prisioneiros (almirante, piloto)
   | 'cc_infantaria' | 'cc_marinheira' | 'cc_almirante' | 'cc_piloto';
 /** variantes vindas de malhas externas (scripts/characters/importMesh.ts) */
-export const IMPORTED = new Set<CharacterVariant>(['kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro', 'branor', 'leal_a', 'leal_b', 'cc_infantaria', 'cc_marinheira', 'cc_almirante', 'cc_piloto']);
+export const IMPORTED = new Set<CharacterVariant>(['pirata_capitao', 'pirata_saqueador', 'pirata_veterano', 'kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro', 'branor', 'leal_a', 'leal_b', 'cc_infantaria', 'cc_marinheira', 'cc_almirante', 'cc_piloto']);
 export const ALL_VARIANTS: CharacterVariant[] = ['worker_m_a', 'worker_m_b', 'worker_f_a', 'worker_f_b', 'archer', 'kael', 'lanceiro', 'espadachim', 'arqueiro', 'barb_guerreiro', 'cav_leve', 'cav_pesada', 'cav_arqueiro'];
 
 /** Cores por classe de material: 0 pele, 1 cabelo, 2 roupa primária, 3 roupa secundária, 4 fixo. */
 export interface Tints {
+  pirate?: boolean;
   skin: THREE.Color;
   hair: THREE.Color;
   primary: THREE.Color;
@@ -98,7 +100,7 @@ export class CharacterAssets {
     const src = this.variants.get(v);
     if (!src) throw new Error('variante não carregada: ' + v);
     const root = SkeletonUtils.clone(src.scene);
-    const material = createCharacterMaterial(src.material, tints);
+    const material = v.startsWith("pirata_") ? src.material.clone() : createCharacterMaterial(src.material, tints);
     const bones = new Map<string, THREE.Bone>();
     const lods: THREE.SkinnedMesh[] = [];
     root.traverse((o) => {
@@ -140,6 +142,13 @@ export function createCharacterMaterial(base: THREE.MeshStandardMaterial, t: Tin
   mat.userData.rim = rim;
   mat.userData.flow = flow;
   patchMaterial(mat, {}, (shader) => {
+    // Faixas no tecido, em coordenadas de repouso. A estampa acompanha os
+    // ossos sem deslizar quando o espadachim corre, vira ou cai.
+    if (t.pirate) {
+      shader.vertexShader = 'varying float vClothY;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\n vClothY = position.y;');
+      shader.fragmentShader = 'varying float vClothY;\n' + shader.fragmentShader;
+    }
     shader.uniforms.uTints = tints;
     shader.uniforms.uRim = rim;
     shader.uniforms.uFlow = flow;
@@ -171,9 +180,24 @@ export function createCharacterMaterial(base: THREE.MeshStandardMaterial, t: Tin
   vec3 a=diffuseColor.rgb;
   float cloth=ci==4?smoothstep(.008,.055,a.r-2.45*a.g)*smoothstep(-.009,.015,a.b-.43*a.g):0.;
   diffuseColor.rgb=mix(a*tint,uTints[2]*(.24+3.5*a.r),cloth);
+  ${t.pirate ? `
+  // A malha importada tem tecido azul-marinho pintado no albedo fixo.
+  // Separe-o do couro castanho e deixe a pele e as ferragens intactas.
+  float navy = smoothstep(.0005,.003,a.b-a.r) * (1.-smoothstep(.04,.09,a.b));
+  float thread = clamp(.24 + dot(a, vec3(4.,7.,6.)),.25,1.1);
+  float stripe = smoothstep(.04,.22,sin(vClothY*44.));
+  vec3 jersey = mix(vec3(.028,.033,.058),vec3(.84,.75,.56),stripe);
+  if (vClothY < -.04) jersey=vec3(.047,.038,.052);
+  if (abs(vClothY-.04)<.065 || vClothY>.64) jersey=uTints[3];
+  float mask = ci==2 || ci==3 ? 1. : max(navy,cloth);
+  if (vClothY > .845 && a.r < .11) {
+    mask = 1.;
+    jersey = vClothY < .9 ? vec3(.095,.038,.025) : vec3(.94,.027,.035);
+  }
+  diffuseColor.rgb = mix(diffuseColor.rgb, thread*(ci==3 ? uTints[3] : jersey),mask);` : ''}
 }`,
     );
   });
-  mat.customProgramCacheKey = () => 'character-v2';
+  mat.customProgramCacheKey = () => t.pirate ? 'character-pirate' : 'character-v2';
   return mat;
 }

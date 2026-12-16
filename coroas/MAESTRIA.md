@@ -1,6 +1,6 @@
 # Três Coroas • Heróis e Arsenal
 
-Na edição Conquista cada reino começa com doze trabalhadores e o soberano. Use o Quartel para trazê-lo de volta 45 s depois de uma queda. Ao retornar de uma derrota, o herói conserva a experiência, a especialização e os equipamentos da partida. As escolhas começam do zero na próxima partida.
+Nos modos Herói e Clássico, cada herói tem uma só vida. A queda do seu herói encerra a partida com derrota, mesmo com o Salão intacto. Um rival que perde o herói continua produzindo, recrutando e lutando com tropas comuns. Destrua os dois Salões rivais para vencer.
 
 ## Durante a partida
 

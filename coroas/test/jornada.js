@@ -15,8 +15,6 @@ import {
 } from "../src/game.js";
 import { incoming, cooldown } from "../src/heroes.js";
 import { dist } from "../src/world.js";
-import { respawnTime } from "../src/config/melhorias.js";
-import { level } from "../src/legacy.js";
 import {
   attackNearest,
   defend,
@@ -141,14 +139,12 @@ for (let i = 0; i < 3; i++) {
   h.hp = 0;
   run(s, 0.25);
   assert(!champion(s, f));
-  // Melhoria 9: o tempo de volta depende do nível (antes, 45 s fixos).
-  const wait = respawnTime(level(f));
-  run(s, wait - 0.25);
+  const end = s.time;
+  run(s, 60);
   assert(!champion(s, f));
-  run(s, 0.25);
-  const next = champion(s, f);
-  assert(next && next.id !== h.id && next.xp === f.heroXP && f.runes[2] === 2);
+  assert(f.dead && f.runes[2] === 2);
+  assert.equal(s.time, end);
 }
 console.log(
-  "Três heróis • joystick, controle manual, defesa, XP, habilidades e retorno OK",
+  "Três heróis • joystick, controle manual, defesa, XP, habilidades e derrota OK",
 );

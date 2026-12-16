@@ -82,10 +82,10 @@ function scene(i, n, seed = 400) {
   assert(!selectTalent(f, h, 1, 0), "a escolha é exclusiva");
   assert.equal(spec(f), 2);
   assert.equal(specializationName(f), "Guardião das Águas");
-  // Morte e renascimento mantêm a escolha.
+  // A crônica mantém a escolha depois da queda.
   h.hp = 0;
   wait(s, 50);
-  assert(champion(s, f) && champion(s, f) !== h);
+  assert(!champion(s, f) && f.dead);
   assert.equal(spec(f), 2);
   // Save e load.
   const copy = JSON.parse(JSON.stringify(s));

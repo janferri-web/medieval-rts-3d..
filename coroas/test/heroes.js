@@ -139,12 +139,10 @@ for (let team = 0; team < 3; team++) {
   advance(s, 46);
   assert(!exchange(s, f, 3));
   site(s, f, "quartel").ready = true;
-  assert(recruit(s, f, "hero"));
-  advance(s, 34);
-  const returned = champion(s, f);
-  assert.equal(returned.kind, "hero");
+  assert(!recruit(s, f, "hero"));
+  assert(!champion(s, f));
   assert.deepEqual(f.items, [1, 4, 5]);
-  assert.equal(returned.xp, 50);
+  assert.equal(f.heroXP, 50);
 }
 {
   const { s, h, enemy, f } = createCase(2);
@@ -169,5 +167,5 @@ for (let team = 0; team < 3; team++) {
   assert(h.sprint > s.time);
 }
 console.log(
-  "Heróis • direção, bloqueios, esquiva, recargas, supremas, passivas, progressão, compra, revenda, retorno e salvamento OK",
+  "Heróis • direção, bloqueios, esquiva, recargas, supremas, passivas, progressão, compra, revenda, morte definitiva e salvamento OK",
 );

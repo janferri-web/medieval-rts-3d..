@@ -1,3 +1,4 @@
+import { combatUnits } from "./pirates.js";
 // Minimapa: camada de ameaças. Só usa o que o reino enxerga.
 // - Pontos maiores com contorno escuro (legíveis num minimapa de 80–150 px).
 // - Herói próprio: anel branco; heróis rivais: losango com contorno vermelho.
@@ -14,7 +15,7 @@ const px = (v) => 160 + v / 2;
 export function threatsFor(s, f, town, visible) {
   const hero = s.units.find((u) => u.team === f.id && u.kind === "hero" && u.hp > 0);
   const out = { home: [], hero: [], heroUnit: hero || null };
-  for (const u of s.units) {
+  for (const u of combatUnits(s)) {
     if (u.team === f.id || u.hp <= 0 || u.kind === "w" || u.tower != null) continue;
     if (!visible(u)) continue;
     if (town && near(u, town, AMEACA.praca)) out.home.push(u);
@@ -40,7 +41,7 @@ export function threatLayer(mc, s, f, town, colors, visible, now = performance.n
       mc.setLineDash([]);
     }
   // Unidades: aliadas pequenas, rivais maiores; ameaças com contorno vermelho.
-  for (const u of s.units) {
+  for (const u of combatUnits(s)) {
     if (u.hp <= 0 || u.kind === "hero" || !visible(u)) continue;
     const mine = u.team === f.id,
       size = mine ? 5 : 7,
@@ -48,11 +49,11 @@ export function threatLayer(mc, s, f, town, colors, visible, now = performance.n
       z = px(u.z) - size / 2;
     mc.fillStyle = mine || u.team == null ? "#10161a" : danger.has(u) ? "#ff3b2e" : "#10161a";
     mc.fillRect(x - 1.5, z - 1.5, size + 3, size + 3);
-    mc.fillStyle = colors[u.team] || "#d9d0b8";
+    mc.fillStyle = u.pirate ? (u.loot ? "#ffc94d" : "#f7ede1") : colors[u.team] || "#d9d0b8";
     mc.fillRect(x, z, size, size);
   }
   // Heróis: rivais em losango, o nosso com anel branco.
-  for (const u of s.units) {
+  for (const u of combatUnits(s)) {
     if (u.kind !== "hero" || u.hp <= 0 || !visible(u)) continue;
     const x = px(u.x),
       z = px(u.z);

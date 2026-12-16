@@ -1,3 +1,4 @@
+import { combatUnits } from "./pirates.js";
 import { dist } from "./world.js";
 import { inSight, sources } from "./sight.js";
 import { level, heroRules } from "./legacy.js";
@@ -60,7 +61,7 @@ export function tideStep(w, s, move, impact) {
   u.prevX = u.x;
   u.prevZ = u.z;
   const lights = sources(s, h.team);
-  const targets = s.units.filter(
+  const targets = combatUnits(s).filter(
     (t) =>
       t.team !== u.team &&
       t.hp > 0 &&

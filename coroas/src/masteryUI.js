@@ -7,15 +7,8 @@ import { heroHealth, gear, refund } from "./heroes.js";
 export function heroDock(s, f, h) {
   const up = h?.kind === "hero",
     xp = h?.xp ?? f.heroXP ?? 0;
-  const wait = Math.ceil(f.revive - s.time),
-    pick = up && xp >= 50 && f.path == null;
-  const text = up
-    ? Math.ceil(h.hp) + " PV"
-    : h
-      ? "Em treino"
-      : wait > 0
-        ? "Retorno · " + wait + "s"
-        : "Recrutar";
+  const pick = up && xp >= 50 && f.path == null;
+  const text = up ? Math.ceil(h.hp) + " PV" : "Herói caído";
   const tip = up ? "Selecionar " + heroes[f.id] + " (H)" : "Abrir Exército";
   return `<button class="face" data-act="${up ? "findHero" : "army"}" title="${tip}" aria-label="${tip}">${portrait(f)}<i>${Math.min(3, Math.floor(xp / 50))}</i></button>
  <button class="vitals" data-act="${up ? "journal" : "army"}" title="${f.path != null ? paths[f.id][f.path][0] : heroes[f.id]}" aria-label="Consultar herói"><b>${heroes[f.id]} <span>${text}</span></b>
@@ -54,7 +47,7 @@ export function pairPreview(f, id, can) {
   const after = Math.floor(f.stock[2]) + (owned ? refund(id) : -gear[id][1]);
   const warning = !owned && after < 65 && f.stock[2] >= 65;
   return `<div class="pair ${active || ready ? "lit" : ""}"><b>${name} · ${active ? "ativo" : ready ? "completa o par" : "par"}</b><button data-act="item-${other}">${pic(gear[other][4])} ${gear[other][0]} ›</button><span>${effect}</span></div>
- ${can ? `<div class="forecast ${warning ? "warn" : ""}">Saldo após ${owned ? "venda" : "compra"} · ${after} ouro${warning ? " · Faltará ouro para recrutar o herói de novo" : ""}</div>` : ""}`;
+ ${can ? `<div class="forecast ${warning ? "warn" : ""}">Saldo após ${owned ? "venda" : "compra"} · ${after} ouro${warning ? " · Pouco ouro na reserva" : ""}</div>` : ""}`;
 }
 export function branches(f, h) {
   const locked = !(h.xp >= 50);

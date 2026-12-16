@@ -15,9 +15,9 @@ import {
   assign,
 } from "../src/game.js";
 import { Vision } from "../src/vision.js";
-const init = () => {
+const init = (withHeroes = false) => {
   const s = create(w);
-  s.units = s.units.filter((u) => u.kind !== "hero"); // cenário de novo recrutamento
+  if (!withHeroes) s.units = s.units.filter((u) => u.kind !== "hero");
   s.teams.forEach((f) => (f.auto = false));
   return s;
 };
@@ -25,11 +25,10 @@ function advance(s, n) {
   for (let j = 0; j < n * 4; j++) tick(w, s);
 }
 for (let i = 0; i < 3; i++) {
-  const s = init(),
+  const s = init(true),
     f = s.teams[i];
   site(s, f, "quartel").ready = true;
   f.stock.fill(500);
-  assert(recruit(s, f, "hero"));
   assert(!recruit(s, f, "hero"));
   advance(s, 34);
   const h = champion(s, f);
@@ -59,7 +58,7 @@ for (let i = 0; i < 3; i++) {
   assert(!champion(s, f));
   assert(!recruit(s, f, "hero"));
   advance(s, 46);
-  assert(recruit(s, f, "hero"));
+  assert(!recruit(s, f, "hero"));
 }
 for (const k of ["lc", "hc", "ha"]) {
   const s = init(),

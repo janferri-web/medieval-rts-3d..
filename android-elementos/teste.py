@@ -4,7 +4,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 import mimetypes
 import sys
-apk=ZipFile(sys.argv[1] if len(sys.argv)>1 else '../entrega/Tres-Coroas-1.11.0-redesenho-teste.apk')
+apk=ZipFile(sys.argv[1] if len(sys.argv)>1 else '../entrega/Tres-Coroas-1.16.0-vida-unica-teste.apk')
 assert apk.testzip() is None
 for src in Path('build/web/dist').rglob('*'):
  if src.is_file():assert apk.read('assets/game/'+str(src.relative_to('build/web/dist')))==src.read_bytes()
@@ -32,6 +32,35 @@ with sync_playwright() as pw:
  p.on('console',lambda m:error(m.text) if m.type=='error' else None)
  p.set_default_timeout(150000)
  p.goto(host+'/index.html')
+ if '--treino' in sys.argv:
+  p.wait_for_selector('[data-act=piratePractice]')
+  p.evaluate("localStorage.setItem('imperio.coroas.2','{}')")
+  print('Treino disponível no início')
+  p.locator('[data-act=piratePractice]').tap()
+  p.wait_for_selector('#stick')
+  p.evaluate('window.pausarAndroid()')
+  print('Cenário iniciado',p.url)
+  assert p.url.endswith('#treino-piratas')
+  p.screenshot(path='build/treino.png')
+  p.locator('#menu').tap()
+  p.locator('[data-act=save]').tap()
+  data=p.evaluate('JSON.parse(localStorage["imperio.coroas.2.treino-piratas"])')
+  assert p.evaluate('localStorage["imperio.coroas.2"]')=='{}'
+  print('Treino separado',data['time'],len(data['raid']['crew']),'piratas',data['sites'][data['raid']['site']]['type'])
+  assert len(data['raid']['crew'])==3
+  assert sorted(u['crewSlot'] for u in data['raid']['crew']) == [0,1,2]
+  for role in ['capitao','saqueador','veterano']:
+   for ext in ['.gltf.json','_albedo.webp','_orm.webp','_normal.webp']:
+    assert '/characters/pirata_'+role+ext in paths
+  p.locator('#menu').tap()
+  p.locator('[data-act=leavePractice]').tap()
+  p.wait_for_selector('[data-act=piratePractice]')
+  assert p.url==host+'/index.html'
+  assert p.locator('[data-act=load]').is_visible()
+  print('Retorno à tela inicial OK',errors)
+  assert not errors
+  b.close()
+  sys.exit(0)
  p.wait_for_selector('[data-act=start]')
  print('Início',len(paths),'recursos',p.locator('article h1').inner_text())
  p.screenshot(path='build/inicio.png')
@@ -59,6 +88,15 @@ with sync_playwright() as pw:
  bhero=hero(saved())
  print('Deslocamento por toque',a['x'],bhero['x'])
  assert bhero['x']>a['x']
+ tap('gemBag')
+ assert p.locator('.gemTile').count()==3
+ for name in ('Esmeralda', 'Rubi', 'Diamante'):
+  assert name in p.locator('.gemSheet').inner_text()
+ p.screenshot(path='build/gemas.png')
+ assert p.evaluate("window.voltarAndroid()")
+ assert not p.locator('.gemSheet').is_visible()
+ assert len(saved()['gems'])==3
+ print("Inventário, salvamento e botão voltar OK")
  tap('escort')
  for kind in ['sw','ar','ar','sp','lc','hc']:tap('add-'+kind)
  p.screenshot(path='build/escolta.png')

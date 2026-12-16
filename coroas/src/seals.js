@@ -1,3 +1,7 @@
+import { gemBonus } from "./gemPower.js";
+import { level } from "./legacy.js";
+import { is as specIs } from "./specialization.js";
+import { ESPECIALIZACAO as ESP } from "./config/melhorias.js";
 // No Modo Herói, os índices 2 e 3 mantêm a compatibilidade das miras e das partidas.
 // Nome, descrição, recarga, efeito, duração, alcance, raio, preparo, valor e rótulo.
 export const techniques = [
@@ -86,10 +90,68 @@ export const lockOn = (key) => key === "dragao" || key === "mao";
 export const crush = 0.35;
 // Antecipação antes da corrida da Investida: o resto do preparo é o avanço.
 export const dashCharge = 0.25;
-export const selfCast = (f, i) => technique(f, i)?.[5] === 0;
-export const technique = (f, i) => techniques[f.id]?.[i - 2];
+export const selfCast = (f, i) => techniques[f.id]?.[i - 2]?.[5] === 0;
+// A simulação, a mira, a IA e o painel consultam a mesma geometria.
+export const meters = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
+const cache = new WeakMap();
+export function technique(f, i) {
+  const base = techniques[f.id]?.[i - 2];
+  if (!base || !base[5]) return base;
+  const lvl = level(f);
+  const stamp = [
+    f.id,
+    lvl,
+    f.perks?.[1],
+    f.sealed,
+    f.heroMode,
+    gemBonus(f, 2),
+    gemBonus(f, 2, true),
+  ].join("/");
+  let memo = cache.get(f);
+  if (memo?.stamp !== stamp) {
+    memo = { stamp };
+    cache.set(f, memo);
+  }
+  if (memo[i]) return memo[i];
+  const spell = base.slice(),
+    key = base[3];
+  const growth = Math.floor(lvl / 4);
+  spell[5] = Math.round(base[5] * (100 + 3 * growth + gemBonus(f, 2))) / 100;
+  const radius =
+    key === "sepulcro"
+      ? base[6] + (lvl >= 10 ? 1.5 : 0)
+      : base[6] * (1 + 0.05 * growth);
+  spell[6] = Math.round(radius * (100 + gemBonus(f, 2, true))) / 100;
+  if (key === "sepulcro" && specIs(f, 1, 0)) spell[6] += ESP.imperadorRaio;
+  if (key === "dragao" && specIs(f, 0, 0)) spell[6] = 0;
+  const detail = {
+    dragao: spell[6]
+      ? "Persegue o alvo, empurra e causa metade do dano ao redor."
+      : "Persegue um único alvo. Mais dano se estiver isolado.",
+    mao: "Puxa o alvo. A areia atinge os vizinhos com 45% do dano.",
+    sepulcro: specIs(f, 1, 2)
+      ? "Prende os inimigos após 1 s. Sem esmagamento final."
+      : "Prende os inimigos após 1 s e esmaga quem continuar preso.",
+    investida: "Atravessa inimigos em linha reta.",
+    raio: "Atinge todos os inimigos na área.",
+  }[key];
+  spell[1] =
+    detail +
+    " Alcance " +
+    meters(spell[5]) +
+    " m" +
+    (spell[6]
+      ? " · " +
+        (key === "investida" ? "largura " : "raio ") +
+        meters(spell[6] * (key === "investida" ? 2 : 1)) +
+        " m"
+      : "") +
+    ".";
+  return (memo[i] = spell);
+}
 export const techniquePower = (f, i) =>
-  technique(f, i)[8] *
+  techniques[f.id][i - 2][8] *
+  (1 + gemBonus(f, 1) / 100) *
   (1 + 0.12 * (f.runes?.[i] || 0)) *
   (i === 3 && f.heroXP >= 185 ? 1.3 : 1);
 export const braced = (h, t) =>

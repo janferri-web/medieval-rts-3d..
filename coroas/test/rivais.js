@@ -156,7 +156,7 @@ const report = [];
   assert(dist(n, before) > 1.5, "esquiva deslocou Nadir");
   report.push("recuo com pouca vida e esquiva de área anunciada");
 }
-// 5. Caça contestada e ausência do jogador aproveitada.
+// 5. Caça contestada e ausência de outro rival aproveitada.
 {
   let contested = 0,
     pressed = 0,
@@ -172,7 +172,7 @@ const report = [];
         for (const f of s.teams)
           if (f.id !== realm && champion(s, f)?.brain?.goal === "caça") hunted = true;
       if (t === 300 * 4) {
-        const ph = champion(s, s.teams[realm]);
+        const ph = champion(s, s.teams[(realm + 1) % 3]);
         if (ph) ph.hp = 0;
       }
       if (t > 300 * 4 && t % 4 === 0)

@@ -53,7 +53,7 @@ public final class GameActivity extends Activity {
         w.setWebChromeClient(new WebChromeClient());
         w.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                return !HOME.equals(r.getUrl().toString());
+                return !HOME.equals(r.getUrl().toString()) && !(HOME+"#treino-piratas").equals(r.getUrl().toString());
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 android.net.Uri uri = req.getUrl();

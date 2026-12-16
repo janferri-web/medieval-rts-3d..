@@ -1,3 +1,4 @@
+import { combatUnits } from "./pirates.js";
 // Escolta tática (melhoria 2): cinco ordens simples, formação por função e
 // adaptação a passagens estreitas. A escolha vem do menu radial do botão
 // "Escolta"; a simulação só guarda `f.escortOrder` e as marcas nas tropas.
@@ -33,10 +34,32 @@ export const orderIcon = {
 const role = (k) =>
   k === "ar" ? "rear" : k === "lc" || k === "hc" || k === "ha" ? "flank" : "front";
 // Infantaria à frente, arqueiros atrás, cavalaria nos flancos.
+// Deslocamento lateral e longitudinal em metros. Duas fileiras desencontradas.
 const slots = {
-  front: [[0.4, 3], [-0.4, 3], [0, 3.9], [0.85, 3.4], [-0.85, 3.4], [0, 4.8]],
-  rear: [[Math.PI - 0.4, 3.2], [Math.PI + 0.4, 3.2], [Math.PI, 4.4], [Math.PI - 0.8, 4.6], [Math.PI + 0.8, 4.6], [Math.PI, 5.6]],
-  flank: [[Math.PI / 2, 4.2], [-Math.PI / 2, 4.2], [Math.PI / 2 + 0.5, 5.2], [-Math.PI / 2 - 0.5, 5.2], [Math.PI / 2, 6.2], [-Math.PI / 2, 6.2]],
+  front: [
+    [-2.1, 4.6],
+    [2.1, 4.6],
+    [0, 7.5],
+    [-4.2, 7.5],
+    [4.2, 7.5],
+    [0, 10.5],
+  ],
+  rear: [
+    [-2.3, -5.6],
+    [2.3, -5.6],
+    [0, -8.6],
+    [-4.5, -8.6],
+    [4.5, -8.6],
+    [0, -11.5],
+  ],
+  flank: [
+    [-6.6, 0],
+    [6.6, 0],
+    [-7.2, -4.7],
+    [7.2, -4.7],
+    [-7.2, 4.7],
+    [7.2, 4.7],
+  ],
 };
 export const escortOrder = (f) => f.escortOrder?.kind || "proteger";
 export const escorts = (s, f) =>
@@ -69,20 +92,41 @@ export function formationSlots(w, c, angle, group) {
   let narrow = false;
   for (const u of ordered) {
     const r = role(u.kind),
-      [a, rad] = slots[r][used[r]++ % 6];
-    const q = { x: c.x + rad * Math.sin(angle + a), z: c.z + rad * Math.cos(angle + a) };
+      [side, ahead] = slots[r][used[r]++ % 6];
+    const q = {
+      x: c.x + side * Math.cos(angle) + ahead * Math.sin(angle),
+      z: c.z - side * Math.sin(angle) + ahead * Math.cos(angle),
+    };
     if (!w.free(q.x, q.z) || !w.clearLine(c, q)) narrow = true;
     out.set(u, q);
   }
   if (narrow)
     ordered.forEach((u, k) => {
-      const rad = 2.2 + 1.7 * k;
-      out.set(u, { x: c.x - rad * Math.sin(angle), z: c.z - rad * Math.cos(angle) });
+      const rad = 4 + 3.3 * k;
+      out.set(u, {
+        x: c.x - rad * Math.sin(angle),
+        z: c.z - rad * Math.cos(angle),
+      });
     });
-  for (const [u, q] of out) out.set(u, w.near(q));
+  const placed = [];
+  for (const [u, q] of out) {
+    let point = w.near(q);
+    const fits = (p) =>
+      p && dist(p, c) >= 3.5 && placed.every((a) => dist(p, a) >= 2.7);
+    if (!fits(point)) {
+      for (let i = 0; i < 18 && !fits(point); i++) {
+        const a = 2.4 * i,
+          r = 2 + Math.floor(i / 6) * 2;
+        point = w.near({ x: q.x + Math.sin(a) * r, z: q.z + Math.cos(a) * r });
+      }
+    }
+    if (point) placed.push(point);
+    out.set(u, point);
+  }
   out.narrow = narrow;
   return out;
 }
+
 const visibleTo = (s, f) => {
   const lights = sources(s, f.id);
   return (p) => inSight(lights, p);
@@ -99,12 +143,12 @@ export function focusTarget(s, f, h) {
     return d + off * 4;
   };
   if (h.mark != null) {
-    const u = s.units.find((u) => u.id === h.mark && u.hp > 0 && u.team !== f.id);
+    const u = combatUnits(s).find((u) => u.id === h.mark && u.hp > 0 && u.team !== f.id);
     if (u && seen(u)) return { unit: u.id, title: "inimigo", p: u };
   }
   let best = null,
     bestScore = Infinity;
-  for (const u of s.units) {
+  for (const u of combatUnits(s)) {
     if (u.team === f.id || u.hp <= 0) continue;
     const d = dist(u, h);
     if (d > range || !seen(u)) continue;
@@ -178,7 +222,7 @@ export function setOrder(w, s, kind, f = s.teams[s.player]) {
     const seen = visibleTo(s, f);
     let target = null,
       near = ESCOLTA.disparo;
-    for (const e of s.units) {
+    for (const e of combatUnits(s)) {
       if (e.team === f.id || e.hp <= 0 || e.kind === "w" || !seen(e)) continue;
       for (const u of group) {
         const d = dist(u, e);
@@ -246,8 +290,8 @@ const centroid = (g) => ({
 });
 function place(u, q) {
   if (!q) return;
-  if (dist(u, q) < 1.1) u.dest = u.wp = null;
-  else if (!u.dest || dist(u.dest, q) > 1.4) {
+  if (dist(u, q) < .65) u.dest = u.wp = null;
+  else if (!u.dest || dist(u.dest, q) > .9) {
     u.dest = q;
     u.wp = null;
   }
@@ -268,7 +312,7 @@ export function escortStep(w, s, f, list, note) {
   const seen = visibleTo(s, f);
   if (order.kind === "focar") {
     let t = null;
-    if (order.unit != null) t = s.units.find((u) => u.id === order.unit && u.hp > 0);
+    if (order.unit != null) t = combatUnits(s).find((u) => u.id === order.unit && u.hp > 0);
     else if (order.site != null) t = destructible(s.sites[order.site]) ? s.sites[order.site] : null;
     else if (order.event != null) {
       const e = s.events[order.event];
@@ -310,7 +354,7 @@ export function escortStep(w, s, f, list, note) {
     return;
   }
   if (order.kind === "recuar") {
-    if (group.every((u) => !u.dest || dist(u, order.point) < 3.5)) {
+    if (group.every((u) => !u.dest || dist(u, order.point) < ESCOLTA.manter)) {
       f.escortOrder = {
         kind: "manter",
         since: s.time,
@@ -338,7 +382,7 @@ export function escortStep(w, s, f, list, note) {
       u.withdraw = false;
       u.hold = order.point;
       // Fica na área: só sai do lugar para combater quem entrar nela.
-      const threat = s.units.some(
+      const threat = combatUnits(s).some(
         (e) =>
           e.team !== f.id && e.hp > 0 && dist(e, order.point) < ESCOLTA.manter && seen(e),
       );
@@ -356,7 +400,7 @@ export function escortStep(w, s, f, list, note) {
   let threat = null,
     near = ESCOLTA.interceptar;
   if (!cover)
-    for (const e of s.units) {
+    for (const e of combatUnits(s)) {
       if (e.team === f.id || e.hp <= 0 || e.kind === "w") continue;
       const d = dist(e, h);
       if (d < near && seen(e)) {
@@ -367,9 +411,10 @@ export function escortStep(w, s, f, list, note) {
   group.forEach((u, index) => {
     if (u.evading > s.time) return;
     const gap = dist(h, u);
-    if (gap > ESCOLTA.coleira || (u.rejoin && gap > 5)) {
-      if (!u.rejoin || !u.dest || dist(h, u.dest) > 4) {
-        command(w, [u], h);
+    const slot = cover ? w.near(ambushSlot(cover, index % 6)) : at.get(u);
+    if (slot && gap > ESCOLTA.coleira && dist(u,slot)>3) {
+      if (!u.rejoin || !u.dest || dist(slot, u.dest) > 2) {
+        command(w, [u], slot);
         u.rejoin = true;
       }
       u.withdraw = true;
@@ -409,4 +454,70 @@ export function escortStep(w, s, f, list, note) {
     if (u.intercept) return;
     place(u, at.get(u));
   });
+}
+
+// Desvia da posição atual do líder e dos companheiros no caminho até as vagas.
+// Só a escolta corrige a trajetória, sem empurrar o herói ou exceder o passo.
+export function spaceEscort(w, s, f, pace, step) {
+  const h = champion(s, f);
+  if (!h) return;
+  const group = escorts(s, f);
+  for (const u of group) {
+    if (u.withdraw && !u.rejoin) continue;
+    if (
+      u.ambush ||
+      u.quiet ||
+      u.tower != null ||
+      u.stun > s.time ||
+      u.prevX == null
+    )
+      continue;
+    const prev = { x: u.prevX, z: u.prevZ };
+    const horse = role(u.kind) === "flank";
+    const gap = (other) =>
+      other === h
+        ? horse
+          ? 3.8
+          : 3.1
+        : 2.2 + (horse ? 0.65 : 0) + (role(other.kind) === "flank" ? 0.65 : 0);
+    const near = [h, ...group].filter(
+      (a) => a !== u && dist(u, a) < gap(a) + 0.3,
+    );
+    if (!near.length) continue;
+    const max = pace(s, u) * step;
+    const score = (p) => {
+      let value = dist(p, u) * 0.5 + (u.dest ? dist(p, u.dest) * 0.28 : 0);
+      for (const a of near) {
+        const lost = Math.max(0, gap(a) - dist(p, a));
+        value += lost * lost * (a === h ? 12 : 3);
+      }
+      return value;
+    };
+    let best = dist(prev, u) <= max + 0.001 ? u : prev;
+    let cost = score(best);
+    if (near.every((a) => dist(u, a) >= gap(a)) && best === u) continue;
+    const angle = Math.atan2(u.z - prev.z, u.x - prev.x);
+    for (const k of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6]) {
+      const theta = angle + (k * Math.PI) / 6;
+      for (const r of [max, max * 0.5]) {
+        const p = {
+          x: prev.x + r * Math.cos(theta),
+          z: prev.z + r * Math.sin(theta),
+        };
+        const v = score(p);
+        if (v < cost && w.clearLine(prev, p)) {
+          best = p;
+          cost = v;
+        }
+      }
+    }
+    if (best !== u) {
+      if (u.mode !== "attack" && dist(prev, best) > 0.05) {
+        u.mode = "walk";
+        u.angle = Math.atan2(best.x - prev.x, best.z - prev.z);
+      }
+      Object.assign(u, best);
+      u.wp = null;
+    }
+  }
 }

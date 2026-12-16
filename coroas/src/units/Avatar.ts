@@ -613,6 +613,10 @@ export class Avatar {
 
   private shieldOffset() {
     // modelos importados volumosos (manga grossa, casaco largo): escudo mais afastado do antebraço
+    if (this.variant.startsWith('pirata_')) {
+      const depth = this.variant === 'pirata_capitao' ? 0.232 : this.variant === 'pirata_saqueador' ? 0.217 : 0.203;
+      return new THREE.Vector3(0.1, 0.02, depth);
+    }
     return new THREE.Vector3(0.1, 0.02, this.variant === 'barb_guerreiro' ? 0.15 : 0.07);
   }
 }

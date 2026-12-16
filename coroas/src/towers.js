@@ -1,3 +1,4 @@
+import { militaryActivity } from "./pirates.js";
 // Torres de defesa (redesenho): o rei e o herói erguem torres pelo mapa.
 // Uma torre pronta vê longe, atira sozinha e abriga até quatro soldados de
 // infantaria ou arqueiros. Os abrigados quase não sofrem dano, se recuperam
@@ -244,7 +245,12 @@ export function towerStep(w, s, f, enemies, step, note) {
       if (victim) {
         victim.hurt = s.time;
         victim.block = victim.guard > s.time;
-        victim.hp -= incoming(s, victim, TORRES.dano);
+        if (victim.pirate) victim.hp -= TORRES.dano;
+        else {
+          militaryActivity(s, f);
+          militaryActivity(s, s.teams[victim.team]);
+          victim.hp -= incoming(s, victim, TORRES.dano);
+        }
         b.shot = { at: s.time, x: victim.x, z: victim.z };
       }
     }

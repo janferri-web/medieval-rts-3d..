@@ -1,3 +1,6 @@
+import { warTime } from "./conquest.js";
+import { sources } from "./sight.js";
+import { gemGoal, cargo } from "./gems.js";
 // Melhoria 3 — heróis rivais. As regras de combate são as mesmas do herói do
 // jogador (técnicas, alcance, recarga, progressão, talentos e itens); aqui
 // só muda a origem dos comandos. A IA enxerga apenas o que o próprio reino
@@ -153,7 +156,7 @@ function techniques(w, s, f, h, foes) {
   const lvl = level(f);
   const heroes = foes.filter((e) => e.kind === "hero");
   const inRange = (r) => foes.filter((e) => dist(h, e) <= r);
-  const r2 = technique(f, 2)[5];
+  const basic = technique(f, 2), ultimate = technique(f, 3), r2 = basic[5];
   if (f.id === 0) {
     // Aurel: dragão no herói rival ou no alvo mais ferido ao alcance.
     const t = heroes.find((e) => dist(h, e) <= r2) ||
@@ -166,7 +169,7 @@ function techniques(w, s, f, h, foes) {
   if (f.id === 1) {
     // Nadir: sepulcro onde o grupo vai estar; mão puxa o herói ou o arqueiro.
     if (lvl >= 5) {
-      const g = cluster(inRange(technique(f, 3)[5]), 5);
+      const g = cluster(inRange(ultimate[5]), ultimate[6]);
       if (g.n >= 2 || (g.at?.kind === "hero" && g.n >= 1))
         if (tryCast(w, s, h, 3, lead(g.at, 1))) return true;
     }
@@ -178,7 +181,7 @@ function techniques(w, s, f, h, foes) {
   }
   // Elara: investida atravessa a fila; tormenta em grupos ou no herói.
   if (lvl >= 5) {
-    const g = cluster(inRange(technique(f, 3)[5]), 6);
+    const g = cluster(inRange(ultimate[5]), ultimate[6]);
     if (g.n >= 2 || heroes.some((e) => dist(h, e) <= 16))
       if (tryCast(w, s, h, 3, g.n >= 2 ? g.at : heroes[0])) return true;
   }
@@ -190,7 +193,7 @@ function techniques(w, s, f, h, foes) {
       const x = e.x - h.x,
         z = e.z - h.z,
         along = x * dx + z * dz;
-      return along > 0 && along < r2 && Math.abs(x * dz - z * dx) < 1.8;
+      return along > 0 && along < r2 && Math.abs(x * dz - z * dx) <= basic[6];
     }).length;
     const finish = t.kind === "hero" && t.hp < 0.35 * 400;
     if ((crossed >= 2 || finish) && tryCast(w, s, h, 2, t)) return true;
@@ -218,7 +221,7 @@ function objective(w, s, f, h, army) {
   const rivals = s.teams.filter((t) => t !== f && !t.dead);
   // Ausência do herói rival (caído e anunciado): pressiona aquele reino,
   // salvo se o terceiro reino estiver ameaçando a própria praça.
-  const absent = rivals.find((t) => t.revive > s.time && !owned(s, t).some((u) => u.kind === "hero"));
+  const absent = rivals.find((t) => t.heroFallen && s.time - t.fellAt < 30);
   if (absent && s.time > 200) {
     b.goal = "pressão";
     return f.known?.[absent.id] || w.towns[absent.id];
@@ -273,7 +276,8 @@ export function rivalHero(w, s, f, h, visible) {
     share = h.hp / cap;
   const army = owned(s, f).filter((u) => u.kind !== "w" && u.kind !== "hero");
   const allies = army.filter((u) => dist(u, h) < 15).length;
-  const close = foes.filter((e) => dist(h, e) < 20);
+  const reach = Math.max(20, technique(f, 2)[5], level(f) >= 5 ? technique(f, 3)[5] : 0);
+  const close = foes.filter((e) => dist(h, e) <= reach);
   const threat = homeThreat(w, s, f);
   const home = site(s, f, "salao")?.gate || w.towns[f.id];
   // Recuo por vida e reagrupamento quando está sozinho contra muitos.
@@ -319,6 +323,13 @@ export function rivalHero(w, s, f, h, visible) {
   if (threat) {
     b.goal = "defesa";
     go(w, h, w.near(threat));
+    return;
+  }
+  const gem = gemGoal(s,f,h,sources(s,f.id));
+  if (gem && (s.time < warTime || cargo(s,h).length)) {
+    const returning = !!cargo(s,h).length;
+    b.goal = returning ? "entrega" : "gema";
+    go(w,h,gem,returning);
     return;
   }
   // Fora de combate: compra perto do Salão e segue o objetivo.

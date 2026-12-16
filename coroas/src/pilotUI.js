@@ -28,7 +28,6 @@ export function pilotControls(onOrder = () => {}) {
  <button data-act="halt" aria-label="Parar ou cancelar mira">■ <span>Parar</span></button>
  <button class="tower" data-act="tower" aria-label="Torre de defesa">${pic("tower")}<span>Erguer</span></button>
  <button class="recall" data-act="recall" aria-label="Retornar à praça">${pic("home")}<span>Retornar</span></button></div>
- <div id="returning"></div>
  <div id="radial" hidden role="menu" aria-label="Ordens da escolta">${orders
    .map((k) => `<span role="menuitem" data-order="${k}">${pic(orderIcon[k])}<small>${orderLabel[k]}</small></span>`)
    .join("")}<i></i></div>`;
@@ -37,8 +36,7 @@ export function pilotControls(onOrder = () => {}) {
     squad = root.querySelector("[data-act=escort]"),
     attack = root.querySelector(".strike"),
     guard = root.querySelector(".protect"),
-    spellsUI = [...root.querySelectorAll(".cast")],
-    status = root.querySelector("#returning");
+    spellsUI = [...root.querySelectorAll(".cast")];
   const keys = new Set();
   let pointer = null,
     x = 0,
@@ -175,25 +173,6 @@ export function pilotControls(onOrder = () => {}) {
     },
     true,
   );
-  // Melhoria 9 — espera do renascimento: contagem e barra, observar aliados
-  // (a câmera respeita a visão do reino) e repetir a última escolta ao voltar.
-  function waiting(s, f) {
-    const total = f.reviveTotal || 45,
-      left = Math.max(0, Math.ceil((f.revive || 0) - s.time)),
-      k = f.revive ? Math.min(1, Math.max(0, 1 - (f.revive - s.time) / total)) : 0;
-    const over = f.dead || s.winner != null || f.revive == null;
-    const key = [left, Math.round(k * 50), !!f.reEscort, f.lastSquad?.length, over].join();
-    if (status.dataset.key === key) return;
-    status.dataset.key = key;
-    status.innerHTML = over
-      ? `<b>${f.dead ? "Reino eliminado" : "Batalha encerrada"}</b>`
-      : `<b>${pic("helmet")}<span>Renasce em ${left} s</span></b><i><u style="width:${(k * 100).toFixed(1)}%"></u></i>
- <span class="watch"><button data-act="watch-prev" aria-label="Aliado anterior">◀</button><small>Aliados</small><button data-act="watch-next" aria-label="Próximo aliado">▶</button></span>${
-   f.lastSquad?.length
-     ? `<button class="again" data-act="reEscort" aria-pressed="${!!f.reEscort}" title="Repetir o último pedido de escolta ao renascer">${pic("flag")}<span>${f.reEscort ? "Escolta ✓" : "Escolta ×" + f.lastSquad.length}</span></button>`
-     : ""
- }`;
-  }
   function render(s, f, tool) {
     const active = !!f.heroMode;
     document.body.classList.toggle("piloting", active);
@@ -202,11 +181,7 @@ export function pilotControls(onOrder = () => {}) {
       group = guards(s, f),
       count = h ? group.filter((u) => dist(u, h) <= 12).length : 0;
     root.classList.toggle("down", !h);
-    if (!h) {
-      waiting(s, f);
-      return;
-    }
-    status.dataset.key = "";
+    if (!h) return;
     const moving = s.units.filter(
       (u) =>
         u.team === f.id &&
@@ -313,14 +288,18 @@ export function pilotControls(onOrder = () => {}) {
         : "Atacar";
     spellsUI.forEach((b) => {
       const i = Number(b.dataset.act.slice(5));
-      const [name, desc, , key] = technique(f, i);
+      const spell = technique(f, i);
+      const [name, desc, , key] = spell;
       if (showRealm !== f.id) {
         b.querySelector("b").innerHTML = pic(key);
+      }
+      if (b.dataset.description !== desc) {
+        b.dataset.description = desc;
         b.title =
           name +
           " · " +
           desc +
-          (technique(f, i)[5] ? " · Toque no terreno" : "");
+          (spell[5] ? " · Toque no terreno" : "");
         b.setAttribute("aria-label", name);
       }
       const delay = Math.ceil((h.cool?.[i] || 0) - s.time),
@@ -329,7 +308,7 @@ export function pilotControls(onOrder = () => {}) {
         ? "Nv. 5"
         : delay > 0
           ? delay + " s"
-          : technique(f, i)[9];
+          : spell[9];
       b.disabled = delay > 0;
       b.setAttribute("aria-pressed", tool === "aim" + i);
       b.style.setProperty(
@@ -422,7 +401,7 @@ export function portraitHUD(s, f, h) {
     choose = stages.some((n, i) => lvl >= n && f.perks?.[i] == null);
   const head = bounty(f);
   return `<button class="face" data-act="findHero" aria-label="Seguir herói">${portrait(f)}<i>${lvl}</i>${head ? `<em class="bounty" title="Sua cabeça vale ${head} de ouro">${head}</em>` : ""}</button>
- <button class="vitals" data-act="skills"><b>${heroes[f.id]}<span>${h ? Math.ceil(h.hp) + " PV" : f.revive > s.time ? Math.ceil(f.revive - s.time) + " s" : "0 PV"}</span></b>
+ <button class="vitals" data-act="skills"><b>${heroes[f.id]}<span>${h ? Math.ceil(h.hp) + " PV" : "0 PV"}</span></b>
  <i><u style="width:${(100 * (h?.hp || 0)) / life(f)}%"></u></i><small>${xp} XP${gloryLevel(f) ? " · ⚔" + gloryLevel(f) : ""} · ${choose ? "Talento +" : points > 0 ? "Evoluir +" + points : "Poderes"}</small></button>
  <button class="learn ${points > 0 || choose ? "available" : ""}" data-act="skills" aria-label="Evoluir habilidades">${pic("crown")}</button>
  <button data-act="shop" aria-label="Loja do herói" class="wallet">${pic("gold")}<small>${f.coins || 0}</small></button>`;
@@ -451,8 +430,7 @@ export function skillSheet(f) {
       const scale = 1 + 0.025 * (lvl - 1);
       const damage = Math.round(techniquePower(f, i) * scale);
       const unit = key === "duplo" ? " por golpe" : " de dano";
-      const desc0 = lvl >= 10 && key === "sepulcro" ? description.replace("Raio 6 m", "Raio 7,5 m") : description;
-      const desc = lvl >= 10 && f.id === 0 ? desc0.replace("9 s", "11 s") : desc0;
+      const desc = lvl >= 10 && f.id === 0 ? description.replace("9 s", "11 s") : description;
       const required = nextUnlock(f, i),
         maxed = rank >= 4,
         ready = lvl >= required;

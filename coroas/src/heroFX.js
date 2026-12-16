@@ -1,3 +1,4 @@
+import { combatUnits } from "./pirates.js";
 // Marcas projetadas a partir das posições da simulação. As mesmas medidas
 // alimentam o teste de acerto, a mira e o aviso de esquiva para o oponente.
 const TAU = 2 * Math.PI;
@@ -11,7 +12,7 @@ const polar = (p, r, a) => ({
 const lockTone = { dragao: "#5fdcff", mao: "#f3b45a" };
 function drawLock(ctx, project, s, fx, t) {
   const target =
-    s.units.find((u) => u.id === fx.lock && u.hp > 0) ||
+    combatUnits(s).find((u) => u.id === fx.lock && u.hp > 0) ||
     s.events?.map((e) => e.guard).find((g) => g?.id === fx.lock && g.hp > 0);
   if (!target) return;
   const tall = target.kind === "dragon" ? 7 : ["lc", "hc", "ha"].includes(target.kind) ? 3.6 : 2.7;

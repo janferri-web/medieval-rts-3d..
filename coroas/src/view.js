@@ -1,3 +1,10 @@
+import {hitMotion,contactFx} from "./animals/Contact.js";
+import { gemView } from "./gemView.js";
+import { gemMarker } from "./gemUI.js";
+import { cargo } from "./gems.js";
+import { blackFlag } from "./pirateLivery.js";
+import { combatUnits, pirateById, pirateModels, pirateModel } from "./pirates.js";
+import { PIRATAS } from "./config/melhorias.js";
 import { criarCena } from "./elementFX.js";
 import { braced } from "./seals.js";
 import { healthCap } from "./legacy.js";
@@ -275,6 +282,7 @@ export async function view(w, progress) {
     loadHorseModels(["horse_lc", "horse_hc", "horse_ha"], 4),
     assets.load(
       [
+        ...pirateModels,
         "worker_m_a",
         "worker_f_a",
         "lanceiro",
@@ -344,6 +352,7 @@ export async function view(w, progress) {
   const { vision, overlay, refresh } = fog(scene);
   const drawPlot = plotView(scene, w, models, folder, ctx, project);
   const ruins = debris(scene, stone);
+  const jewels = gemView(w,scene,vision,project,ctx);
   const nature = await wildlife(w, scene, camera, project, ctx, vision, gl);
   const arena = await lair(w, scene, project, ctx, vision, gl);
   const crops = wheat();
@@ -537,11 +546,12 @@ export async function view(w, progress) {
     objects.set(b.id, group);
     return group;
   }
-  const shieldPaint = flags.map((flag, i) => {
+  const pirateFlag = blackFlag();
+  const shieldPaint = [...flags, pirateFlag].map((flag, i) => {
     const c = document.createElement("canvas");
     c.width = c.height = 256;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = cloth[i];
+    ctx.fillStyle = cloth[i] || "#131620";
     ctx.fillRect(0, 0, 256, 256);
     ctx.drawImage(flag, 0, 0, 256, 256);
     const paint = eq.shieldPaint.clone();
@@ -606,7 +616,7 @@ export async function view(w, progress) {
   });
   function make(u) {
     const kind = u.kind,
-      variant = {
+      variant = u.pirate ? pirateModel(u) : {
         w: u.id % 3 ? "worker_m_a" : "worker_f_a",
         hero: ["kael", "branor", "cc_marinheira"][u.team],
         lc: "cav_leve",
@@ -620,8 +630,9 @@ export async function view(w, progress) {
       assets,
       variant,
       {
-        primary: new T.Color(cloth[u.team]),
-        secondary: new T.Color(trim[u.team]),
+        pirate: u.pirate,
+        primary: new T.Color(u.pirate ? "#252335" : cloth[u.team]),
+        secondary: new T.Color(u.pirate ? "#d3222d" : trim[u.team]),
         skin: new T.Color("#e1b085"),
         hair: new T.Color("#573625"),
       },
@@ -632,7 +643,7 @@ export async function view(w, progress) {
     if (kind === "hero") a.root.scale.multiplyScalar(1.15);
     if (kind !== "w" && !mounted(kind)) {
       const badge = new T.Group(),
-        map = new T.CanvasTexture(flags[u.team]);
+        map = new T.CanvasTexture(u.pirate ? pirateFlag : flags[u.team]);
       map.colorSpace = T.SRGBColorSpace;
       const tab = new T.Mesh(
         new T.PlaneGeometry(0.25, 0.32),
@@ -662,7 +673,7 @@ export async function view(w, progress) {
       }
       a.attachObject("arms", badge, "chest");
       a.badge = tab;
-      if (kind !== "hero") {
+      if (kind !== "hero" && !u.pirate) {
         const crest = new T.Mesh(crestGeometry[u.team] || crestGeometry[0], crestMaterial);
         crest.position.y = 0.06;
         crest.scale.setScalar(1.25);
@@ -715,7 +726,7 @@ export async function view(w, progress) {
       a.equip("main", "sword", "rightFist");
       const shield = a.equip("shield", "shield", "leftArm");
       shield.traverse((o) => {
-        if (o.material === eq.shieldPaint) o.material = shieldPaint[u.team];
+        if (o.material === eq.shieldPaint) o.material = shieldPaint[u.pirate ? flags.length : u.team];
       });
     }
     if (kind === "hero" && u.team === 2) {
@@ -936,7 +947,9 @@ export async function view(w, progress) {
     }
     const restart =
       (m === "attack" && a.hit !== u.hit) || (m === "hit" && a.hurt !== u.hurt);
-    const speed = prefix ? pace(s, u) : m === "carry" ? 3.1 : 3.65;
+    const speed = u.pirate
+      ? u.leaving ? PIRATAS.fuga : PIRATAS.ida
+      : prefix ? pace(s, u) : m === "carry" ? 3.1 : 3.65;
     if (local && m === "walk" && !pose) gait(a, u.runSpeed ?? speed, dt, elara);
     else
       a.play(clip, {
@@ -996,12 +1009,16 @@ export async function view(w, progress) {
       dest.y = (top?.position.y ?? w.h(b.x, b.z)) + (deck?.y ?? 7.4);
     }
     root.position.copy(dest);
+    if (!a.horse && m !== "dead") hitMotion(root,u,t,w);
     const angle = Math.atan2(
       Math.sin(u.angle - root.rotation.y),
       Math.cos(u.angle - root.rotation.y),
     );
     if (local && !pose && (m === "walk" || m === "idle")) {
       bodyMotion(a, m === "walk" ? (u.runSpeed ?? speed) : 0, angle, dt);
+    } else if (u.pirate && u.loading != null && !u.leaving && m === "idle") {
+      const lift = 0.5 - 0.5 * Math.cos((t - u.loading) * 5.2);
+      a.torso = { pitch: 0.32 * lift, roll: 0, yaw: 0.12 * lift };
     } else if (a.torso) {
       a.torso = undefined;
       a.effort = 0;
@@ -1296,43 +1313,15 @@ export async function view(w, progress) {
       };
     },
   );
-  // Barras do Modo Herói (bloco A). Aliado: barra lisa e curta, sem bandeira.
-  // Rival: moldura escura com ponta em losango na cor do reino. Quem ameaça o
-  // herói ganha moldura acesa. O herói do jogador tem a barra mais larga, com
-  // marcas a cada 100 PV e o nível num selo dourado.
+  // O herói local tem vida no retrato. Os demais têm a barra junto aos pés.
   let toned = null;
   const recessHall = new T.Color(0.78, 0.78, 0.8),
     recessBuilding = new T.Color(0.9, 0.9, 0.91);
-  function lifeBar(ctx, u, top, life, isMine, ally, threat) {
-    const color = colors[u.team];
+  const unitColor = (u) => u.pirate ? (u.loot ? "#ffd069" : "#ff7662") : colors[u.team];
+  function lifeBar(ctx, u, top, life, ally, threat) {
+    const color = unitColor(u);
     ctx.save();
-    if (isMine) {
-      const w = 46,
-        x = top.x - w / 2 + 6,
-        y = top.z - 4;
-      ctx.fillStyle = "#0b0f12e6";
-      ctx.beginPath();
-      ctx.roundRect(x - 1.5, y - 1.5, w + 3, 9, 3);
-      ctx.fill();
-      ctx.fillStyle = life > 0.3 ? "#7ee06a" : "#ff6a4a";
-      ctx.fillRect(x, y, w * life, 6);
-      ctx.fillStyle = "#ffffff30";
-      ctx.fillRect(x, y, w * life, 2);
-      ctx.fillStyle = "#0b0f12";
-      const cap = u.hp / Math.max(0.01, life);
-      for (let k = 100; k < cap; k += 100) ctx.fillRect(x + (w * k) / cap, y, 1, 6);
-      ctx.beginPath();
-      ctx.arc(x - 6, y + 3, 7.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#1a140c";
-      ctx.fill();
-      ctx.strokeStyle = "#ffd77a";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.fillStyle = "#ffe7a6";
-      ctx.font = "bold 9px system-ui";
-      ctx.textAlign = "center";
-      ctx.fillText(String(u.level || 1), x - 6, y + 6.2);
-    } else if (u.kind === "hero") {
+    if (u.kind === "hero") {
       const w = 34,
         x = top.x - w / 2,
         y = top.z - 2;
@@ -1505,12 +1494,14 @@ export async function view(w, progress) {
     }
 
     nature(s, dt, t, intro);
+    jewels(s,t,intro);
     arena.draw(s, dt, t, intro);
+    const visibleActors = combatUnits(s);
     for (const [id, a] of actors)
       if (
         session !== s ||
         (s.tide?.id !== id &&
-          !s.units.some((u) => u.id === id && u.kind === a.kind) &&
+          !visibleActors.some((u) => u.id === id && u.kind === a.kind) &&
           !s.fallen.some((u) => u.id === id))
       ) {
         if (a.horse) {
@@ -1549,7 +1540,7 @@ export async function view(w, progress) {
       const target = arrow.hall
         ? s.sites[arrow.target]
         : arrow.target < 0
-          ? s.events[-1 - arrow.target]?.guard
+          ? pirateById(s, arrow.target) ?? s.events[-1 - arrow.target]?.guard
           : s.units.find((u) => u.id === arrow.target);
       const f = Math.min(1, 1 - (arrow.at - t) / arrow.travel);
       const path = (k) => {
@@ -1641,7 +1632,7 @@ export async function view(w, progress) {
           threats.add(u.id);
       }
     contact.visible = halo.visible = false;
-    for (const u of s.units) {
+    for (const u of visibleActors) {
       const p = project(u, 1),
         prev = actors.get(u.id);
       if (!p.visible || (!intro && !vision.visible(u))) {
@@ -1676,7 +1667,8 @@ export async function view(w, progress) {
           rim.lerp(elementRim.manto, 0.45);
       }
       const sel = selection.has(u.id),
-        hurt = u.hp < healthCap(s, u, stats[u.kind][0]),
+        maxLife = u.pirate ? PIRATAS.vida : healthCap(s, u, stats[u.kind][0]),
+        hurt = u.hp < maxLife,
         r = Math.max(5, (innerHeight / zoom) * 1.08);
       const visual = a.horse?.root.position || a.root.position;
       const pos = project(visual);
@@ -1685,7 +1677,7 @@ export async function view(w, progress) {
         ? "guard"
         : ["heal", "guard", "weaken", "power", "haste", "scout"].find(
             (k) => u[k] > t,
-          ) || (u.kind !== "w" && s.teams[u.team].heart > t ? "heart" : null);
+          ) || (u.kind !== "w" && s.teams[u.team]?.heart > t ? "heart" : null);
       const glow = {
         heart: "#ffab41",
         heal: "#7bffba",
@@ -1772,7 +1764,16 @@ export async function view(w, progress) {
         }
         ctx.restore();
       }
-      if (u.kind !== "w" && u.kind !== "hero" && !heroMode)
+      if (u.pirate) {
+        const x = Math.round(top.x) - 25, y = Math.round(top.z) - 11;
+        ctx.fillStyle = u.loot ? "#ffce57" : "#e46751";
+        ctx.fillRect(x - 1, y - 1, 15, 15);
+        ctx.drawImage(pirateFlag, x, y, 13, 13);
+        if (u.loading != null && !u.leaving) {
+          ctx.fillStyle = "#ffce57";
+          ctx.fillRect(x, y + 14, 13 * Math.min(1, Math.max(0, (t - u.loading) / PIRATAS.saque)), 2);
+        }
+      } else if (u.kind !== "w" && u.kind !== "hero" && !heroMode)
         ctx.drawImage(flags[u.team], top.x - 23, top.z - 10, 13, 17);
       if (isMine) {
         // Herói do jogador: sem nome (o retrato já o identifica). Nível e vida
@@ -1805,7 +1806,7 @@ export async function view(w, progress) {
           ctx.closePath();
           ctx.fillStyle = "#0b1418";
           ctx.fill();
-          ctx.strokeStyle = colors[u.team];
+          ctx.strokeStyle = unitColor(u);
           ctx.lineWidth = 1.5;
           ctx.stroke();
           ctx.fillStyle = "#efe6d0";
@@ -1870,7 +1871,8 @@ export async function view(w, progress) {
           ctx.restore();
         }
       }
-      if (t - u.hurt < 0.27) {
+      if(u.beastImpact && u.beastImpact.at===u.hurt) contactFx(ctx,project,u,t);
+      else if (t - u.hurt < 0.27) {
         ctx.save();
         ctx.globalAlpha = 1 - (t - u.hurt) / 0.27;
         ctx.strokeStyle = u.block ? "#98e5ff" : "#ffb659";
@@ -1888,7 +1890,7 @@ export async function view(w, progress) {
         }
         ctx.restore();
       }
-      ctx.fillStyle = colors[u.team];
+      ctx.fillStyle = unitColor(u);
       if (marked.has(u.id)) {
         ctx.save();
         ctx.strokeStyle = "#ff9378";
@@ -1905,28 +1907,27 @@ export async function view(w, progress) {
       }
       const life = Math.max(
         0,
-        Math.min(1, u.hp / healthCap(s, u, stats[u.kind][0])),
+        Math.min(1, u.hp / maxLife),
       );
-      // Soldado intacto e fora de combate não leva barra: o penacho do reino
-      // identifica o lado e a cabeça fica livre. Heróis sempre têm barra.
-      if (
-        heroMode &&
-        (u.kind === "hero" ||
-          hurt ||
-          marked.has(u.id) ||
-          threats.has(u.id) ||
-          sel ||
-          (u.damageAt != null && t - u.damageAt < 4))
-      )
-        lifeBar(ctx, u, top, life, isMine, u.team === s.player, threats.has(u.id));
-      else if (!heroMode && (hurt || marked.has(u.id) || u.kind !== "w")) {
+      const foot = { x:pos.x, z:pos.z+Math.max(8,r*.82) };
+      if (u.kind==="hero" && !u.water) {
+        if (u.team === s.player) continue;
+        const held=cargo(s,u);
+        held.forEach((g,i)=>gemMarker(ctx,g,foot.x+25+11*i,foot.z,5));
+      }
+      if (heroMode) {
+        if (u.kind==="hero" || u.pirate || hurt || marked.has(u.id) || threats.has(u.id)
+          || sel || (u.damageAt != null && t-u.damageAt<4)) {
+          lifeBar(ctx,u,foot,life,u.team===s.player,threats.has(u.id));
+        }
+      } else if (hurt || marked.has(u.id) || u.kind !== "w") {
         ctx.fillStyle = "#101922";
-        ctx.fillRect(top.x - 10, top.z - 2, 20, 5);
-        ctx.fillStyle = colors[u.team];
-        ctx.fillRect(top.x - 9, top.z - 1, 18 * life, 3);
+        ctx.fillRect(foot.x-10,foot.z-2,20,5);
+        ctx.fillStyle = unitColor(u);
+        ctx.fillRect(foot.x-9,foot.z-1,18*life,3);
       } else {
         ctx.beginPath();
-        ctx.arc(top.x, top.z, 2, 0, Math.PI * 2);
+        ctx.arc(foot.x,foot.z,2,0,Math.PI*2);
         ctx.fill();
       }
     }

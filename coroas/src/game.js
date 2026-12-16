@@ -1,7 +1,10 @@
+import { beastStep } from "./beasts.js";
+import { seedGems, gemStep, gemGoal } from "./gems.js";
+import { spaceEscort } from "./escort.js";
+import { pirateStep, pirates, pirateById, militaryActivity } from "./pirates.js";
 import { tideStep } from "./tide.js";
 import { braced, lower } from "./seals.js";
 import {
-  level,
   initHero,
   life,
   healthCap,
@@ -11,7 +14,7 @@ import {
 } from "./legacy.js";
 import { royalSupport, royalNotice } from "./relief.js";
 import { rivalHero } from "./rivalHero.js";
-import { RETORNO, VARKOR, CRIATURAS, TORRES, respawnTime } from "./config/melhorias.js";
+import { RETORNO, REGENERACAO, VARKOR, CRIATURAS, TORRES } from "./config/melhorias.js";
 import { royalMarch } from "./march.js";
 import { gainXP } from "./heroes.js";
 import {
@@ -24,8 +27,6 @@ import {
   homeThreat,
   candidates,
   guards,
-  requestEscort,
-  escortSize,
 } from "./pilot.js";
 import {
   available,
@@ -170,27 +171,40 @@ export const upgrades = {
 export const heroes = ["Aurel", "Nadir", "Elara"];
 export const mounted = (k) => ["lc", "hc", "ha"].includes(k);
 export const school = (k) => (mounted(k) ? "estabulo" : "quartel");
-export const pace = (s, u) =>
-  (activeLaw(s, s.teams[u.team]) === "march" ? 1.15 : 1) *
-  (isPilot(s.teams[u.team], u)
-    ? 7.8 * speedBoost(s.teams[u.team])
-    : (u.escort || (u.relief && !u.relief.patrol)) &&
-        s.teams[u.team].heroMode &&
-        u.dest &&
-        !u.mark &&
-        u.focus == null &&
-        u.expedition == null
-      ? Math.max(
-          { lc: 7.8, hc: 6, ha: 7 }[u.kind] || 4.2,
-          u.relief
-            ? 7.4
-            : (u.rejoin ? 9.6 : 8.15) * speedBoost(s.teams[u.team]),
-        )
-      : { lc: 7.8, hc: 6, ha: 7 }[u.kind] || 4.2) *
-  (u.haste > s.time ? 1.45 : 1) *
-  (u.sand > s.time ? 0.65 : 1) *
-  (u.sprint > s.time ? 1.3 : 1) *
-  (u.kind === "hero" && equipped(s.teams[u.team], 3) ? 1.2 : 1);
+export function pace(s, u) {
+  const f = s.teams[u.team];
+  if (u.escort && f.heroMode && u.kind !== "hero") {
+    const h = s.units.find(
+      (a) => a.team === u.team && a.kind === "hero" && a.hp > 0,
+    );
+    if (h) {
+      // Até a cavalaria e quem ficou para trás respeitam a velocidade do líder.
+      const fraction = dist(h, u) > 9 ? 0.985 : mounted(u.kind) ? 0.95 : 0.91;
+      return pace(s, h) * fraction * (u.sand > s.time ? 0.65 : 1);
+    }
+  }
+  const base = { lc: 7.8, hc: 6, ha: 7 }[u.kind] || 4.2;
+  const relief =
+    u.relief &&
+    !u.relief.patrol &&
+    f.heroMode &&
+    u.dest &&
+    !u.mark &&
+    u.focus == null &&
+    u.expedition == null;
+  return (
+    (activeLaw(s, f) === "march" ? 1.15 : 1) *
+    (isPilot(f, u)
+      ? 7.8 * speedBoost(f)
+      : relief
+        ? Math.max(base, 7.4)
+        : base) *
+    (u.haste > s.time ? 1.45 : 1) *
+    (u.sand > s.time ? 0.65 : 1) *
+    (u.sprint > s.time ? 1.3 : 1) *
+    (u.kind === "hero" && equipped(f, 3) ? 1.2 : 1)
+  );
+}
 export const champion = (s, f) =>
   owned(s, f).find((u) => u.kind === "hero" || u.train === "hero");
 export function cast(s, h, i, p, w, offset = 0) {
@@ -228,9 +242,12 @@ export function cast(s, h, i, p, w, offset = 0) {
             dist(h, u) <= radius &&
             (key !== "heal" || u.hp < healthCap(s, u, stats[u.kind][0])),
         );
-  if (hostile)
+  if (hostile) {
+    for (const u of pirates(s))
+      if (u.hp > 0 && inSight(lights, u) && dist(h, u) <= radius) targets.push(u);
     for (const e of s.events)
       if (e.guard?.hp > 0 && dist(h, e.guard) <= radius) targets.push(e.guard);
+  }
   if (!targets.length) return false;
   for (const u of targets) {
     if (key === "heal") {
@@ -305,15 +322,15 @@ function spawn(s, f, p) {
   return u;
 }
 // Locais do mapa. 0-2: zonas ricas (guardião; quem ocupa depois de derrubá-lo
-// recebe recursos até as criaturas voltarem). 3-5 e 7-10: tocas de lobos (o
+// recebe recursos até as criaturas voltarem). 3-5 e 7-10: tocas de animais (o
 // abate dá XP e ouro ao herói). 6: Varkor. [nome, tipo da criatura]
 export const encounters = [
   ["Vale Fértil", "guardiao"],
   ["Mina Velha", "guardiao"],
   ["Veio de Ferro", "guardiao"],
-  ["Toca de Basalto", "lobo"],
-  ["Toca do Poente", "lobo"],
-  ["Toca da Crista", "lobo"],
+  ["Toca de Basalto", "javali"],
+  ["Toca do Poente", "javali"],
+  ["Toca da Crista", "javali"],
   ["Varkor", "dragao"],
   ["Toca da Aurora", "jovem"],
   ["Toca das Areias", "jovem"],
@@ -335,7 +352,7 @@ function creature(e) {
     id: -1 - e.index,
     hp: k.vida,
     max: k.vida,
-    kind: "wolf",
+    kind: k.modelo,
     tier: encounters[e.index][1],
     angle: 0,
   };
@@ -397,6 +414,10 @@ function explore(w, s) {
       dragonStep(s, e, note);
       if (!e.guard || e.guard.hp > 0) continue;
     }
+    if(e.guard?.hp>0) {
+      beastStep(w,s,e,creatureType(e),incoming);
+      continue;
+    }
     const near = s.units.filter(
       (u) =>
         u.hp > 0 &&
@@ -404,32 +425,6 @@ function explore(w, s) {
         Math.abs(u.x - e.x) < 11 &&
         dist(u, e) < 11,
     );
-    if (e.guard?.hp > 0) {
-      const g = e.guard;
-      if (near.length) {
-        const target = near.sort((a, b) => dist(a, g) - dist(b, g))[0];
-        g.angle = Math.atan2(target.x - g.x, target.z - g.z);
-        if (dist(g, target) < 3.5 && !(g.next > s.time)) {
-          g.next = s.time + 1.5;
-          g.bite = s.time;
-          g.prey = target.id;
-        }
-        if (g.bite === s.time - 0.25) {
-          const prey = near.find((u) => u.id === g.prey);
-          if (prey && !(prey.roll?.until >= s.time) && dist(prey, g) < 4) {
-            prey.hurt = s.time;
-            prey.block = prey.guard > s.time;
-            prey.hp -= incoming(
-              s,
-              prey,
-              creatureType(e).dano * (g.weaken > s.time ? 0.5 : 1),
-              true,
-            );
-          }
-        }
-      }
-      continue;
-    }
     // Tocas não têm posse: só zonas e o Coração de Varkor são ocupados.
     if (isDen(e)) continue;
     const party = near.filter(
@@ -514,6 +509,7 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
   const s = {
     seq: 0,
     noFort: true,
+    singleLife: true,
     mobilization: 1,
     fieldIds: drawFields((i, n) => pick(seed, i, n)),
     events: expedition(w, seed, difficulty),
@@ -550,6 +546,8 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
       growth: 0,
 
       delivered: [0, 0, 0, 0],
+      peaceSince: 0,
+      peaceGoods: 0,
       kills: 0,
       dead: false,
       auto: player !== id,
@@ -576,6 +574,7 @@ export function create(w, player = 0, difficulty = 1, seed = 1) {
     Object.assign(h, { kind: "hero", hp: stats.hero[0], rank: 0, xp: 0 });
     moment(s, f, "Entrou em campo");
   }
+  seedGems(w,s);
   return s;
 }
 export const owned = (s, f) =>
@@ -724,8 +723,7 @@ export function price(s, f, k) {
 export function recruitmentError(s, f, k) {
   if (!Object.hasOwn(stats, k) || k === "w" || f.dead || s.winner != null)
     return "Indisponível";
-  if (k === "hero" && (champion(s, f) || f.revive > s.time))
-    return "Herói indisponível";
+  if (k === "hero") return "Cada herói tem uma só vida";
   if (!has(s, f, school(k))) return "Requer " + title[school(k)];
   if (price(s, f, k).some((n, i) => n > f.stock[i])) return "Faltam recursos";
   const ws = workers(s, f);
@@ -776,15 +774,6 @@ function mobilize(s, f, k, u, p) {
   unit.kind = k;
   unit.hp = stats[k][0];
   unit.angle = Math.atan2(-p.x, -p.z);
-  if (k === "hero") {
-    unit.xp = f.heroXP || 0;
-    unit.rank = Math.min(3, Math.floor(unit.xp / 50));
-    moment(
-      s,
-      f,
-      f.chronicle?.losses ? "Retornou à batalha" : "Entrou em campo",
-    );
-  }
   return unit;
 }
 export function recruit(s, f, k, list = []) {
@@ -853,8 +842,9 @@ export function engage(w, s, f, list, target) {
     !target ||
     target.hp <= 0 ||
     target.team === f.id ||
-    !s.teams[target.team] ||
-    !s.units.includes(target) ||
+    (target.pirate
+      ? !pirates(s).includes(target)
+      : !s.teams[target.team] || !s.units.includes(target)) ||
     !inSight(sources(s, f.id), target)
   )
     return false;
@@ -906,7 +896,9 @@ export function dispatch(w, s, list, e) {
   if (!e || !openSite(e) || !announced(s, e)) return false;
   const group = list.filter((u) => u.hp > 0 && u.kind !== "w");
   if (!group.length) return false;
-  command(w, group, e);
+  const visible = e.index !== 6 && e.guard?.hp > 0 &&
+    inSight(sources(s, group[0].team), e.guard);
+  command(w, group, visible ? e.guard : e);
   group.forEach((u, i) => {
     u.expedition = e.index;
     if (e.index === 6) {
@@ -991,6 +983,7 @@ function deposit(s, f, [i, n]) {
   if (f.delivered.every((v) => v > 0)) award(s, f.id, "As quatro colheitas");
 }
 function work(w, s, f, u, hall) {
+  if (u.shelterUntil > s.time) return;
   const b = s.sites[u.job],
     // Corrige o percurso adicional entre portões em lotes girados.
     factor =
@@ -1124,11 +1117,6 @@ export function planAI(w, s, f) {
   ) {
     const i = (army.length + f.order) % 6;
     const k = ["sp", "ar", "sw", "ar", "sp", "sw"][i];
-    const crowned =
-      !heroRules(f) &&
-      army.length >= 2 &&
-      !champion(s, f) &&
-      recruit(s, f, "hero");
     const arrival = pending.length
       ? recruit(
           s,
@@ -1136,8 +1124,7 @@ export function planAI(w, s, f) {
           pending.find((k) => !recruitmentError(s, f, k)) ||
             pending.find((k) => ready(school(k))),
         )
-      : crowned ||
-        (threat && (recruit(s, f, "sp") || recruit(s, f, "ar"))) ||
+      : (threat && (recruit(s, f, "sp") || recruit(s, f, "ar"))) ||
         (ready("estabulo") &&
           i % 2 === 1 &&
           recruit(s, f, ["lc", "ha", "hc"][(i - 1) / 2])) ||
@@ -1431,8 +1418,11 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
     let t = null,
       near = 21;
     for (const e of enemies) {
+      // Uma ordem de marcha não vira uma caçada só por passar perto da toca.
+      if(e.tier && u.dest && !trip && e.prey!==u.id) continue;
       if (e.hp <= 0 || Math.abs(e.x - u.x) > near || Math.abs(e.z - u.z) > near)
         continue;
+      if (e.pirate && e.leaving && dist(e, e.end) > 28) continue;
       const d = dist(e, u);
       if (d < near && (d > 4 || w.clearLine(u, e))) {
         t = e;
@@ -1442,14 +1432,14 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
     // Só priorize o rival que ativou a ordem enquanto ele continuar visível.
     if (u.intercept) {
       const target = enemies.find(
-        (e) => e.id === u.intercept.id && e.hp > 0 && e.team >= 0,
+        (e) => e.id === u.intercept.id && e.hp > 0 && (e.team >= 0 || e.pirate),
       );
       if (target && s.time < u.intercept.until && dist(u, target) < 21) {
         t = target;
         near = dist(u, t);
       } else delete u.intercept;
     }
-    if (trip?.guard?.hp > 0 && dist(u, trip.guard) < 21) {
+    if (trip?.guard?.hp > 0 && dist(u, trip.guard) < 30 && enemies.includes(trip.guard)) {
       t = trip.guard;
       near = dist(u, t);
     }
@@ -1508,7 +1498,7 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
           ? Math.max(3.25, stats[u.kind][2])
           : Math.max(t.kind === "dragon" ? 5.6 : 0, stats[u.kind][2]);
       const ranged = elara || u.kind === "ar" || u.kind === "ha";
-      const open = t.kind !== "w" || ranged || w.clearLine(u, t);
+      const open = (t.kind !== "w" && !t.tier) || ranged || w.clearLine(u, t);
       if (near <= reach && open) {
         u.angle = Math.atan2(t.x - u.x, t.z - u.z);
         u.mode = "attack";
@@ -1609,10 +1599,51 @@ function victory(s, f, why) {
   s.reason = why;
   award(s, f.id, why);
 }
+// Um resultado terminal sem atribuir a vitória a um dos dois rivais.
+// -1 continua reservado para empate entre Salões.
+export const HERO_DEFEAT = -2;
+function loseHero(s, f) {
+  f.heroFallen = true;
+  f.fellAt = s.time;
+  delete f.recall;
+  if (s.tide?.team === f.id) delete s.tide;
+  f.escortRequested = false;
+  f.squad = [];
+  delete f.escortOrder;
+  for (const soldier of owned(s, f)) {
+    if (!soldier.escort) continue;
+    delete soldier.escort;
+    delete soldier.quiet;
+    leaveBrush(soldier);
+    halt(soldier);
+  }
+  if (f.dead) return; // Uma queda do Salão já eliminou o reino.
+  if (f.id === s.player) {
+    f.dead = true;
+    s.winner = HERO_DEFEAT;
+    s.reason = "Queda do herói";
+  } else {
+    note(s, -1, heroes[f.id] + " caiu · " + names[f.id] + " segue sem herói");
+  }
+}
+
 export function migrate(w, s) {
   w.sync(s);
   if (!terrainByMatch.has(s)) terrainByMatch.set(s, w);
   const player = s.teams[s.player];
+  if (!s.singleLife) {
+    // Um treino de herói antigo não pode converter outro civil em soberano.
+    for (const u of s.units) if (u.train === "hero") delete u.train;
+    for (const f of s.teams) {
+      delete f.revive;
+      delete f.reviveTotal;
+      delete f.reEscort;
+      delete f.lastSquad;
+      if (s.winner == null && !f.dead && !s.units.some(u => u.team === f.id && u.kind === "hero"))
+        loseHero(s, f);
+    }
+    s.singleLife = true;
+  }
   if (!s.elementVersion) {
     s.elementVersion = 1;
     if (s.magic) s.magic = s.magic.filter((m) => !m.sealMode || m.elemental);
@@ -1686,6 +1717,18 @@ export function migrate(w, s) {
     for (const u of s.units) if (u.expedition != null && u.expedition !== 6) u.expedition = null;
     for (const f of s.teams) delete f.relics;
   }
+  if(!s.faunaVersion){
+    for(const e of s.events){
+      if(e.index===6||!e.guard) continue;
+      const g=e.guard,k=creatureType(e);
+      if(g.kind!==k.modelo||g.max!==k.vida){
+        if(g.hp>0)g.hp=k.vida*g.hp/(g.max||k.vida);
+        g.max=k.vida;g.kind=k.modelo;g.tier=encounters[e.index][1];
+        delete g.bite;delete g.prey;
+      }
+    }
+    s.faunaVersion=1;
+  }
   s.wards ??= [];
   // Saves anteriores à Fortaleza (sem s.fort e sem a marca noFort) ganham o
   // ajuste antigo; a Fortaleza Imperial foi retirada do jogo.
@@ -1709,6 +1752,7 @@ export function migrate(w, s) {
   delete s.lookouts;
   s.units = s.units.filter((u) => !u.batedor);
   for (const f of s.teams) delete f.dom;
+  seedGems(w,s);
   return s;
 }
 // A aldeia e os impactos mantêm o relógio de 250 ms. O controle local
@@ -1724,6 +1768,8 @@ function advancePilot(w, s, f, offset, elapsed, stick, origin) {
     for (const u of s.units)
       if (u.team !== f.id && u.hp > 0 && u.tower == null && inSight(lights, u))
         (u.kind === "w" ? civilians : enemies).push(u);
+    for (const u of pirates(s))
+      if (u.hp > 0 && inSight(lights, u)) enemies.push(u);
     for (const e of s.events)
       if (e.guard?.hp > 0 && inSight(lights, e.guard)) enemies.push(e.guard);
   }
@@ -1786,9 +1832,39 @@ export function tick(w, s, stick = null) {
   if (f.heroMode) advancePilot(w, s, f, 0, step, stick);
   worldTick(w, s);
 }
+// A cura vem depois de todos os impactos, inclusive torres, veneno e feras.
+function recoverHeroes(s) {
+  for (const h of s.units) {
+    if (h.kind !== "hero" || h.hp <= 0 || h.water) continue;
+    const f = s.teams[h.team],
+      cap = life(f);
+    h.regenerating = false;
+    if (f.dead || h.hp >= cap) {
+      delete h.recoverySince;
+      continue;
+    }
+    // Um salvamento antigo pode conter ferimentos sem data de combate.
+    h.recoverySince ??= h.hurt ?? s.time - step;
+    if (h.stun > s.time || h.casting > s.time) continue;
+    const hall = site(s, f, "salao");
+    const home = hall?.hp > 0 && dist(h, hall.gate || hall) < RETORNO.curaRaio;
+    const last = Math.max(
+      h.recoverySince,
+      h.hurt ?? 0,
+      h.hit ?? 0,
+      h.motionAt ?? 0,
+      h.combatAt ?? 0,
+    );
+    if (s.time - last <= (home ? RETORNO.seguro : REGENERACAO.espera)) continue;
+    const rate = home ? RETORNO.cura : cap * REGENERACAO.taxa;
+    h.hp = Math.min(cap, h.hp + rate * step);
+    h.regenerating = h.hp < cap;
+  }
+}
 function worldTick(w, s) {
   if (s.winner != null) return;
   migrate(w, s);
+  if (s.winner != null) return;
   s.time += step;
   for (const u of s.units) {
     u.prevX = u.x;
@@ -1829,7 +1905,7 @@ function worldTick(w, s) {
     const target = a.hall
       ? s.sites[a.target]
       : a.target < 0
-        ? s.events[-1 - a.target]?.guard
+        ? pirateById(s, a.target) ?? s.events[-1 - a.target]?.guard
         : s.units.find((x) => x.id === a.target);
     if (!target || target.hp <= 0 || target.team === a.team) continue;
     const actor = s.units.find((u) => u.id === a.from);
@@ -1853,6 +1929,8 @@ function worldTick(w, s) {
       return;
     }
 
+    const attacker = s.units.find(u => u.id === a.from);
+    if (attacker?.kind === "hero") attacker.combatAt = s.time;
     target.finisher = !!a.finisher;
     target.block = target.guard > s.time;
     if (a.hall && !(target.warn > s.time)) {
@@ -1871,7 +1949,19 @@ function worldTick(w, s) {
     // Abrigado na torre: a muralha segura a maior parte do golpe.
     if (target.tower != null && !a.hall)
       a = { ...a, d: a.d * (1 - TORRES.protecao) };
-    if (a.target < 0) hitGuardian(s, target, a, note);
+    if (target.pirate) {
+      target.hp -= a.d;
+      target.damageAt = s.time;
+      target.lastDamage = a.d;
+      target.magicHit = !!a.magic;
+      return;
+    }
+    militaryActivity(s, s.teams[a.team]);
+    if (target.team >= 0) militaryActivity(s, s.teams[target.team]);
+    if (a.target < 0) {
+      if (target.tier) target.attacker = a.from;
+      hitGuardian(s, target, a, note);
+    }
     const impact = a.hall || a.target < 0 ? a.d : incoming(s, target, a.d);
     recordHit(s, a, target, impact);
     if (!a.hall && a.target >= 0) logHit(s, target, a, Math.min(target.hp, impact));
@@ -1934,6 +2024,7 @@ function worldTick(w, s) {
     const lights = sources(s, id);
     return (u) => inSight(lights, u);
   });
+  pirateStep(w, s, note, move, incoming);
   const guardians = s.events.map((e) => e.guard).filter((g) => g?.hp > 0);
   for (let fi = 0; fi < 3; fi++) {
     const f = s.teams[(fi + s.seed + Math.floor(s.time * 4)) % 3];
@@ -1941,9 +2032,6 @@ function worldTick(w, s) {
     const hall = site(s, f, "salao");
     if (hall.hp <= 0) {
       f.dead = true;
-      // Reino eliminado: nenhum renascimento pendente.
-      delete f.revive;
-      delete f.reEscort;
       hall.ready = false;
       for (const u of owned(s, f)) u.hp = 0;
       note(s, -1, names[f.id] + " perdeu o Salão");
@@ -1958,30 +2046,6 @@ function worldTick(w, s) {
         deposit(s, f, load.bag);
         return false;
       });
-    }
-    if (
-      heroRules(f) &&
-      s.time >= f.revive &&
-      !s.units.some((u) => u.team === f.id && u.kind === "hero")
-    ) {
-      const point = musterPoint(s, f, "hero", null) || hall.gate;
-      const hero = spawn(s, f, point);
-      delete f.revive;
-      delete f.reviveTotal;
-      f.revived = s.time;
-      Object.assign(hero, {
-        kind: "hero",
-        hp: life(f),
-        xp: f.heroXP || 0,
-        rank: Math.min(3, Math.floor((f.heroXP || 0) / 50)),
-      });
-      initHero(f, hero);
-      moment(s, f, "Retornou à batalha");
-      // Um toque durante a espera repete o último pedido de escolta,
-      // conforme as tropas livres (sem reservar nada antes do retorno).
-      if (f.reEscort && f.heroMode && f.lastSquad?.length && f.id === s.player)
-        requestEscort(w, s, f.lastSquad.slice(0, escortSize));
-      delete f.reEscort;
     }
     let list = owned(s, f);
     const lights = sources(s, f.id);
@@ -2038,7 +2102,7 @@ function worldTick(w, s) {
       }
     } else f.relief = 0;
     if (
-      list.length + (heroRules(f) && !champion(s, f) ? 1 : 0) < q.cap &&
+      list.length < q.cap &&
       a[1] > 20 &&
       f.mood >= 40
     ) {
@@ -2086,6 +2150,8 @@ function worldTick(w, s) {
       f.alarm = s.time + 35;
     }
     // Torres: obra em campo, tiro, abrigados e entrada (towers.js).
+    for (const u of pirates(s))
+      if (u.hp > 0 && inSight(lights, u)) enemies.push(u);
     towerStep(w, s, f, enemies, step, note);
     const threats = guardians.length
       ? enemies.concat(guardians.filter((g) => inSight(lights, g)))
@@ -2108,15 +2174,6 @@ function worldTick(w, s) {
             specialize(s, f, f.plan === 2 ? 1 : f.plan === 1 ? 0 : f.order % 2);
         }
         if (u.kind === "hero" && heroRules(f)) {
-          // Cura rápida em segurança perto do próprio Salão (mesma regra
-          // para o jogador e para os rivais).
-          if (
-            hall &&
-            u.hp < life(f) &&
-            dist(u, hall.gate || hall) < RETORNO.curaRaio &&
-            s.time - (u.hurt ?? -99) > RETORNO.seguro
-          )
-            u.hp = Math.min(life(f), u.hp + RETORNO.cura * step);
           if (!u.ambush && f.auto && !f.civilOnly && !f.heroMode) {
             rivalHero(w, s, f, u, threats);
             if (u.roll) {
@@ -2134,6 +2191,11 @@ function worldTick(w, s) {
           s.time % 1 === 0
         )
           heroAI(w, s, u, threats);
+        if (u.kind === "hero" && !heroRules(f) && f.auto && !f.civilOnly &&
+            !u.ambush && !threats.some(t=>dist(t,u)<21) && s.time%1===0) {
+          const goal = gemGoal(s,f,u,lights);
+          if (goal && (!u.dest || dist(goal,u.dest)>1)) command(w,[u],goal);
+        }
         if (!isPilot(f, u)) fight(w, s, f, u, threats, civilians);
         if (u.team === 1 && u.kind === "hero") {
           const inside = !!brushAt(u, fieldsFor(s));
@@ -2187,8 +2249,12 @@ function worldTick(w, s) {
       }
     }
   }
+  for (const f of s.teams)
+    if (f.heroMode && f.escortRequested) spaceEscort(w,s,f,pace,step);
   clearNest(w, s);
   recallStep(w, s, note);
+  gemStep(w, s, note);
+  recoverHeroes(s);
   featsStep(s);
   for (const u of s.units)
     if (u.hp <= 0 && (u.kind !== "w" || u.damageAt === s.time))
@@ -2198,29 +2264,12 @@ function worldTick(w, s) {
       const f = s.teams[u.team];
       // Mortes fora de golpe (fogo de Varkor, torre, queda do Salão).
       if (!u.bountyPaid) heroDown(s, u, null, note);
-      // Melhoria 9: o tempo cresce com o nível (a IA segue a mesma regra).
-      f.reviveTotal = respawnTime(level(f));
-      f.revive = s.time + f.reviveTotal;
-      f.fellAt = s.time;
-      delete f.recall;
-      if (f.heroMode) {
-        // Libera as reservas; o último pedido fica guardado para o retorno.
-        if (f.squad?.length) f.lastSquad = f.squad.slice();
-        f.escortRequested = false;
-        f.squad = [];
-        delete f.escortOrder;
-        for (const soldier of owned(s, f))
-          if (soldier.escort) {
-            delete soldier.escort;
-            delete soldier.quiet;
-            leaveBrush(soldier);
-            halt(soldier);
-          }
-      }
+      loseHero(s, f);
       history(f).losses++;
       moment(s, f, "Caiu em batalha");
     }
   s.units = s.units.filter((u) => u.hp > 0);
+  if (s.winner === HERO_DEFEAT) return;
   const live = s.teams.filter((f) => !f.dead);
   if (!live.length) {
     s.winner = -1;

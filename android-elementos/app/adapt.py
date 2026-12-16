@@ -10,7 +10,7 @@ patch('src/main.js','  document.addEventListener("visibilitychange",', '''  wind
   };
   window.voltarAndroid = () => {
     if (modal==="first" || modal==="end") return false;
-    if (modal==="skills" || modal==="shop" || modal==="escort") action("resume");
+    if (modal==="skills" || modal==="shop" || modal==="escort" || modal==="gemBag") action("resume");
     else if (modal==="new") action("cancel");
     else if (modal==="arsenal" || modal==="journal") action("returnHero");
     else if (modal==="menu") dialog("");
@@ -47,3 +47,17 @@ body.first #modal p{font-size:12px;line-height:1.2;margin:6px 0}
 body.first #modal footer{margin:6px 0 0}
 }
 """)
+
+# A edição portátil usa um atalho HTML. No WebView, o mesmo treino é
+# aberto pela tela de reinos e tem seu próprio salvamento, sem pontuar na carreira.
+patch('src/main.js', '        btn("start", "Clássico") +', '''        btn("start", "Clássico") +
+        (id === "first" ? btn("piratePractice", "Treino pirata") : "") +''')
+patch('src/main.js','        btn("new", "Nova partida") +','''        (training ? btn("leavePractice", "Sair do treino") : btn("new", "Nova partida")) +''')
+patch('src/main.js','  function action(id) {','''  function action(id) {
+    if (id === "piratePractice" || id === "leavePractice" || (training && id === "new")) {
+      const url = new URL(window.location.href);
+      url.hash = id === "piratePractice" ? "treino-piratas" : "";
+      history.replaceState(null, "", url.href);
+      window.location.reload();
+      return;
+    }''')

@@ -199,8 +199,7 @@
     0 0 0 2px #378e88,
     0 0 10px #67ffe9;
 }
-#squad,
-#returning {
+#squad {
   display: flex;
   position: absolute;
   left: 46%;
@@ -209,8 +208,7 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
-#squad button,
-#returning {
+#squad button {
   background: linear-gradient(#284953ee, #0b222bee);
   border: 1px solid #d9b77c;
   border-radius: 9px;
@@ -226,53 +224,6 @@
 #squad b {
   color: #ace4da;
 }
-/* Espera do renascimento: contagem, barra, aliados e escolta. */
-#returning {
-  align-items: center;
-  gap: 10px;
-}
-#returning b {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-#returning .art {
-  width: 22px;
-  height: 22px;
-}
-#returning > i {
-  width: 90px;
-  height: 6px;
-  border-radius: 3px;
-  background: #ffffff22;
-  overflow: hidden;
-}
-#returning > i u {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #d9b77c, #ffe7a8);
-}
-#returning .watch {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-#returning button {
-  min-width: 34px;
-  min-height: 30px;
-  border-radius: 7px;
-  border: 1px solid #d9b77c88;
-  background: #0b222b;
-  color: #ffdda2;
-  font: inherit;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-#returning .again[aria-pressed="true"] {
-  border-color: #ffe7a8;
-  background: #24524a;
-}
 /* Retornar: o contorno enche como um relógio durante o canal. */
 #squad .recall {
   position: relative;
@@ -285,14 +236,8 @@
   border: 2px solid transparent;
   color: #fff3cf;
 }
-#pilot:not(.down) #returning,
 #pilot.down :is(#duel, #squad, #stick) {
   display: none;
-}
-#returning {
-  padding: 12px 20px;
-  left: 50%;
-  font-size: 14px;
 }
 body.piloting #map {
   top: calc(var(--pad) + 59px);

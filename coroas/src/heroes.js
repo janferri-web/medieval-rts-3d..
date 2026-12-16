@@ -1,3 +1,5 @@
+import { gemBonus } from "./gemPower.js";
+import { combatUnits } from "./pirates.js";
 import { tidePoint, summon } from "./tide.js";
 import {
   selfCast,
@@ -309,6 +311,7 @@ export function incoming(s, u, amount, creature = false) {
   let d = amount * guardFactor(u, s.time) * guardianShield(s, u);
   if (u.kind === "hero") {
     if (heroRules(f)) d *= armor(f);
+    if (!u.water) d *= 1 - gemBonus(f,0)/100;
     if (equipped(f, 1)) d *= 0.82;
     if (creature && equipped(f, 5)) d *= 0.7;
   }
@@ -359,10 +362,10 @@ export function bonus(s, u, t, attack) {
 export function lockTarget(s, h, p, range) {
   if (!p) return null;
   const lights = sources(s, h.team);
-  const pool = s.units.filter((u) => u.team !== h.team && u.hp > 0 && u !== h);
+  const pool = combatUnits(s).filter((u) => u.team !== h.team && u.hp > 0 && u !== h);
   for (const e of s.events || []) if (e.guard?.hp > 0) pool.push(e.guard);
   const ok = pool.filter(
-    (u) => dist(h, u) <= range + 0.5 && inSight(lights, u),
+    (u) => dist(h, u) <= range + 1e-6 && inSight(lights, u),
   );
   if (!ok.length) return null;
   const extra = (u) => (u.kind === "w" ? 3.5 : 0);
@@ -402,10 +405,10 @@ export function skillPlan(w, s, h, i, p) {
     return;
   let [name, , , key, duration, range, radius, delay, damage] = spell;
   const evolved = sealed && i === 3 && level(f) >= 10;
-  let r = radius + (evolved && f.id === 1 ? 1.5 : 0);
+  const r = sealed ? radius : radius * (1 + gemBonus(f,2,true)/100);
+  if (!sealed) range *= 1+gemBonus(f,2)/100;
   // Especializações do nível 7 que mudam área e prisão.
   if (sealed && key === "sepulcro" && specIs(f, 1, 0)) {
-    r += ESP.imperadorRaio;
     duration += ESP.imperadorPrisao;
   }
   if (sealed && key === "mao" && specIs(f, 1, 2))
@@ -489,7 +492,7 @@ export function skillPlan(w, s, h, i, p) {
     evolved,
     elemental: sealed,
     sealMode: sealed,
-    damage: sealed ? techniquePower(f, i) : damage,
+    damage: sealed ? techniquePower(f, i) : damage * (1+gemBonus(f,1)/100),
     line,
     lock,
     charge: dash ? dashCharge : 0,
@@ -593,7 +596,7 @@ export function travelSkill(w, s, h, fx, time) {
 // Uma dose por alvo e arqueira. A toxina preserva o crédito do lançamento.
 function poisonStep(s, impact) {
   if (!s.poison?.length) return;
-  const pool = [...s.units, ...s.events.map((e) => e.guard)];
+  const pool = [...combatUnits(s), ...s.events.map((e) => e.guard)];
   const find = (q) =>
     pool.find((u) => u && u.id === q.id && u.team === q.team && u.hp > 0);
   // Copia a lista: uma morte por veneno pode espalhar uma nova dose.
@@ -638,7 +641,7 @@ function pullStep(w, s) {
   }
 }
 const prey = (s, id) =>
-  s.units.find((u) => u.id === id && u.hp > 0) ||
+  combatUnits(s).find((u) => u.id === id && u.hp > 0) ||
   s.events.map((e) => e.guard).find((g) => g?.id === id && g.hp > 0);
 const might = (s, h, t) =>
   bonus(s, h, t, false) *
@@ -680,7 +683,7 @@ function dragonFlight(w, s, h, fx, impact) {
   const assassin = specIs(f, 0, 0);
   const lone = assassin && target && !late && isolated(s, target);
   fx.focus = assassin;
-  for (const t of [...s.units, ...s.events.map((e) => e.guard)]) {
+  for (const t of [...combatUnits(s), ...s.events.map((e) => e.guard)]) {
     if (!t || t.hp <= 0 || t.team === fx.team) continue;
     const main = t === target && !late;
     if (!main && (assassin || dist(t, hit) > fx.r)) continue;
@@ -714,7 +717,7 @@ function dragonFlight(w, s, h, fx, impact) {
 // Mão do deserto: agarra só se o alvo continuar no ponto marcado pela areia.
 function grab(w, s, h, fx, impact) {
   const target = prey(s, fx.lock);
-  if (!target || dist(target, fx.end) > fx.r + 0.5) {
+  if (!target || dist(target, fx.end) > 3) {
     fx.missed = true;
     return true;
   }
@@ -730,6 +733,12 @@ function grab(w, s, h, fx, impact) {
     target: target.id,
     magic: true,
   });
+  // O impacto espalha areia. Apenas o alvo original é puxado e atordoado.
+  for (const t of [...combatUnits(s), ...s.events.map(e=>e.guard)]) {
+    if (!t || t===target || t.hp<=0 || t.team===h.team || dist(t,target)>fx.r) continue;
+    if (t.roll?.until>=s.time) { t.avoided=s.time;continue; }
+    impact(t,{d:fx.damage*.45*might(s,h,t),from:h.id,team:h.team,target:t.id,magic:true});
+  }
   fx.grabbed = target.id;
   fx.end = { x: target.x, z: target.z };
   if (target.hp <= 0 || target.team < 0) return true;
@@ -843,7 +852,7 @@ export function magicStep(w, s, impact) {
     if (fx.key === "mao") return grab(w, s, h, fx, impact);
     const hits = [];
     const storm = specIs(s.teams[h.team], 2, 0);
-    for (const t of [...s.units, ...s.events.map((e) => e.guard)]) {
+    for (const t of [...combatUnits(s), ...s.events.map((e) => e.guard)]) {
       if (
         !t ||
         t.hp <= 0 ||

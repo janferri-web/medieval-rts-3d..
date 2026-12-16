@@ -1,3 +1,4 @@
+import { recordContact } from "./beasts.js";
 import { purse, life } from "./legacy.js";
 import { history, paired, moment } from "./mastery.js";
 import { heroHealth, incoming, gainXP } from "./heroes.js";
@@ -76,20 +77,20 @@ export function dragonStep(s, e, note) {
   if (g.wing && s.time >= g.wing.at) {
     for (const u of s.units)
       if (u.kind !== "w" && u.hp > 0 && dist(u, g) <= g.wing.r)
-        burn(s, u, W.asaDano * soft);
+        burn(s, u, W.asaDano * soft, g);
     g.gust = g.wing.at;
     g.exposed = s.time + W.exposto_s;
     delete g.wing;
   }
   const targets = s.units
-    .filter((u) => u.kind !== "w" && u.hp > 0 && dist(u, g) <= 23)
+    .filter((u) => u.kind !== "w" && u.hp > 0 && dist(u, g) <= VARKOR.alerta)
     .sort((a, b) => dist(g, a) - dist(g, b));
   if (g.cast && s.time >= g.cast.at) {
     g.blast = { ...g.cast };
     delete g.cast;
     for (const u of s.units)
       if (u.kind !== "w" && u.hp > 0 && dist(g.blast, u) <= g.blast.r)
-        burn(s, u, g.blast.damage * (g.weaken > s.time ? 0.5 : 1));
+        burn(s, u, g.blast.damage * (g.weaken > s.time ? 0.5 : 1), g.blast);
   }
   if (!targets.length) {
     if (g.last != null && s.time - g.last >= 14 && g.hp < dragonHP) {
@@ -145,17 +146,19 @@ export function dragonStep(s, e, note) {
     const prey = targets.find(
       (u) => u.id === g.prey && u.hp > 0 && dist(u, g) < 7.5,
     );
-    if (prey) burn(s, prey, 17 * soft);
+    if (prey) burn(s, prey, 17 * soft, g);
   }
 }
-function burn(s, u, d) {
+function burn(s, u, d, source) {
   if (u.roll?.until >= s.time) {
     u.avoided = s.time;
     return;
   }
   u.hurt = s.time;
   u.block = u.guard > s.time;
-  u.hp -= incoming(s, u, d, true);
+  const damage = incoming(s, u, d, true);
+  u.hp -= damage;
+  recordContact(s, source, u, damage, "dragon");
 }
 // O dano é creditado uma única vez e limitado aos PV antes do impacto.
 export function hitGuardian(s, g, a, note) {
@@ -163,7 +166,7 @@ export function hitGuardian(s, g, a, note) {
   if (!(g.hp > 0)) return;
   const e = s.events[-g.id - 1],
     boss = g.kind === "dragon",
-    beast = CRIATURAS.tipos[g.tier] || CRIATURAS.tipos.lobo;
+    beast = CRIATURAS.tipos[g.tier] || CRIATURAS.tipos.jovem;
   const ledger = (g.contrib ??= [0, 0, 0]);
   ledger[a.team] += Math.min(a.d, g.hp);
   if (boss && !g.struck) {
@@ -205,14 +208,16 @@ export function hitGuardian(s, g, a, note) {
       );
       if (hero) {
         history(f).hunts++;
-        purse(f, boss ? 75 : beast.ouro, s, hero);
+        purse(f, boss ? VARKOR.ouro : beast.ouro, s, hero);
         f.creatureKills = (f.creatureKills || 0) + (boss ? 0 : 1);
         if (boss) moment(s, f, "Participou da queda de Varkor");
         if (paired(f, 2)) {
           hero.hp = Math.min(life(f), hero.hp + 30);
           hero.heal = s.time + 1;
         }
-        gainXP(s, hero, boss ? 60 : beast.xp, note);
+        gainXP(s, hero, boss ? VARKOR.xp : beast.xp, note);
+        if(!boss && f.id===s.player && e.index>=3)
+          note(s,f.id,beast.nome+" · +"+beast.xp+" XP · +"+beast.ouro+" ouro",g);
       }
     }
   }

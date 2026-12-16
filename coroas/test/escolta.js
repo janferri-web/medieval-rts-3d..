@@ -106,11 +106,11 @@ for (let i = 0; i < 3; i++) {
     foe.hp = 0;
     tick(w, s);
     assert.equal(escortOrder(f), "proteger");
-    // Morte do líder: reservas liberadas e último pedido guardado.
+    // Morte do líder: reservas liberadas e partida encerrada.
     h.hp = 0;
     tick(w, s);
     assert(!f.escortRequested && !owned(s, f).some((u) => u.escort));
-    assert.deepEqual(f.lastSquad, kinds);
+    assert(f.dead && !f.lastSquad && !f.squad.length);
     assert(!setOrder(w, s, "proteger").ok);
     lines.push("formação, curva, simultâneas, recuo, manter, foco e morte");
   }

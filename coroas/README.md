@@ -2,9 +2,15 @@
 
 Versão jogável em 3D, em português, para navegador com WebGL 2 e orientação horizontal. A partida é local contra duas IAs. Este projeto é independente do Reino do Lago.
 
-## As 10 melhorias • sobre a 1.10.1
+## Vida única • 1.16.0
 
-Marchas do rei, escolta tática, heróis rivais, especializações no nível 7, visão e reconhecimento, recompensa pela cabeça, Varkor e o Coração, retorno à praça, renascimento por nível e carreira permanente. Estado de cada item, valores de equilíbrio (`src/config/melhorias.js`), bateria base × nova, desempenho e pendências em [MELHORIAS.md](MELHORIAS.md).
+Nos modos Herói e Clássico, cada herói tem uma só vida. A queda do seu herói encerra a partida com derrota, mesmo com o Salão intacto. Um rival que perde o herói continua produzindo, recrutando e lutando com tropas comuns. Destrua os dois Salões rivais para vencer.
+
+O Retorno leva um herói vivo à praça. Se um salvamento antigo estiver à espera de renascimento, o herói continua caído. Iniciar uma nova partida restaura os três heróis.
+
+## Sistemas do jogo
+
+Marchas do rei, escolta tática, heróis rivais, especializações no nível 7, visão e reconhecimento, recompensa pela cabeça, Varkor e o Coração, retorno à praça, vida única e carreira permanente. Estado de cada item, valores de equilíbrio (`src/config/melhorias.js`), bateria base × nova, desempenho e pendências em [MELHORIAS.md](MELHORIAS.md).
 
 Para rodar: `npm ci`, depois `npm run dev` (navegador) ou `npm run offline` (gera `Tres-Coroas.html`, que abre sem rede). Testes: `npm test`, `npm run build`, `python test/melhoriasOffline.py` e os testes renderizados listados em MELHORIAS.md.
 
@@ -95,7 +101,7 @@ Abra **Exército → Emboscar** ou selecione tropas e pressione **B**. Toque no 
 
 - Toque nas construções para ver seus modelos, vida e ações. O menu **Avisos** registra os últimos eventos. O símbolo de alvo leva a câmera até a ocorrência.
 - Use WASD ou as setas para deslocar, Q e E para girar, arraste o botão direito para girar e inclinar ou use dois dedos na tela. O zoom se ajusta a três distâncias.
-- O Quartel libera a infantaria e permite recuperar o herói. O Estábulo libera as cavalarias leve, pesada e arqueira. Selecione o herói pelo menu **Exército** ou por H. Os botões de habilidade e as teclas 1 a 4 usam o herói selecionado. Um herói derrotado pode ser recrutado novamente após 45 s.
+- O Quartel libera a infantaria. O Estábulo libera as cavalarias leve, pesada e arqueira. Selecione o herói pelo menu **Exército** ou por H. Os botões de habilidade e as teclas 1 a 4 usam o herói selecionado.
 - No **Conselho** ou no painel das tropas abra **Caça e zonas**. Há três **zonas ricas** (Vale Fértil, Mina Velha, Veio de Ferro) guardadas por um Guardião: derrube-o e ocupe a zona por 6 s para o reino receber recursos a cada minuto, por 5 minutos. Sete **tocas** de lobos (jovem, cinzento, alfa) dão ouro pessoal e XP ao herói e voltam 90 s depois. Os marcadores do minimapa indicam os locais abertos (verde: zona rica).
 - Aurel cura e reduz o dano recebido. Nadir acelera a marcha e enfraquece inimigos. Elara amplia a visão e aumenta o dano. Os nomes e os parâmetros são propostas desta versão.
 
@@ -107,7 +113,7 @@ Selecione soldados e toque em uma construção rival para concentrar o ataque. U
 
 - Conquista é a única vitória. Se todos os Salões restantes caírem no mesmo passo da simulação, a partida termina empatada.
 - O objetivo é derrubar os Salões Reais rivais. O Coração de Varkor dá +60% de dano contra edifícios por 90 s.
-- Aos 25 minutos começa a Guerra Total. Os reinos sobreviventes recebem suprimentos e bônus progressivo contra construções. A partida segue até a queda dos Salões.
+- Aos 25 minutos começa a Guerra Total. Os reinos sobreviventes recebem suprimentos e bônus progressivo contra construções. Proteja o herói durante o cerco.
 
 ## Modo Herói (redesenho)
 
@@ -118,7 +124,7 @@ Você faz parte de um reino, mas controla o herói, que anda livre pelo mapa.
 - **Torre (Y)**: ergue uma torre de pedra à frente, paga pelo reino; o herói e os soldados por perto constroem em 18 s. Perto de uma torre pronta, o mesmo botão **abriga** a escolta e soldados livres (até 4, sem cavalaria) ou **esvazia**. Abrigados sofrem só 25% do dano, recuperam vida e, se arqueiros, atiram a 34 m. A torre vê 72 m. O rei também ergue e guarnece torres.
 - **Conselhos do rei**: avisos curtos ao longo da partida — recuar quando a escolta não tem recursos ou o herói está ferido, derrotar Varkor, libertar uma zona rica, atacar um Salão fraco, fortalecer uma técnica, erguer torre e socorrer a praça quando a aldeia é atacada.
 
-O painel de objetivos registra oito conquistas locais. O jogador eliminado vê o resultado de imediato. O simulador continua até o vencedor global.
+O painel de objetivos registra oito conquistas locais. O jogador eliminado vê o resultado de imediato.
 
 ## Desenvolvimento
 

@@ -25,7 +25,7 @@ function hit(s, from, target, d) {
 const coins = (s) => s.teams.map((f) => f.bounties || 0);
 
 // 1. Faixas: só a mais alta é paga.
-assert.deepEqual([0, 2, 3, 4, 5, 6, 7, 12].map(price), [0, 0, 50, 50, 100, 100, 150, 150]);
+assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 12].map(price), [0, 50, 50, 50, 50, 100, 100, 150, 150]);
 
 // 2. Sequência: só heróis contam; abate real aumenta; o mesmo herói não conta
 // de novo dentro de `repeticao`; a morte zera.
@@ -43,6 +43,7 @@ assert.deepEqual([0, 2, 3, 4, 5, 6, 7, 12].map(price), [0, 0, 50, 50, 100, 100, 
   hit(s, a, b, 999);
   tick(w, s);
   assert.equal(f[0].streak, 1);
+  assert.equal(bounty(f[0]), 50);
   // O mesmo herói rival logo depois não conta (sem fazenda de mortes).
   const b2 = { ...b, id: 9001, hp: 300, bountyPaid: false, hits: [] };
   s.units.push(b2);

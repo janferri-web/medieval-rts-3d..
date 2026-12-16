@@ -1007,7 +1007,7 @@ export function criarCena(
     // Galhos que saltam do traço para o chão e para os lados.
     for (let i = 0; i < 8; i++) {
       const q = ponto(a0, frente, noise(i, f.n));
-      const ponta = lado(q, ang + (noise(i, f.n + 2) > 0.5 ? 1.6 : -1.6), 0.6 + 1.6 * noise(i, f.n + 3), 0.1);
+      const ponta = lado(q, ang + (noise(i, f.n + 2) > 0.5 ? 1.6 : -1.6), f.raio * (0.35 + 0.65 * noise(i, f.n + 3)), 0.1);
       descarga(acima(q, 0.9), ponta, 0.05 * brilho, i % 2 ? 0xadfaff : 0x8f8bff, seed + i, 0.6, brilho);
     }
     // Chão chamuscado ao longo do caminho.
@@ -1020,7 +1020,7 @@ export function criarCena(
     if (corrida) {
       aura(acima(frente, 1.0), 2.0, 0xbfd4ff, 0.7);
       aura(acima(frente, 1.0), 0.9, 0xffffff, 0.6);
-      faiscas(frente, 10, 1.8, (t * 4) % 1, f.n + 11, 0xd3fbff, 1.8);
+      faiscas(frente, 10, f.raio, (t * 4) % 1, f.n + 11, 0xd3fbff, 1.8);
       return;
     }
     // Clarão final no ponto de chegada.

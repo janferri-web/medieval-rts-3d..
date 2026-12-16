@@ -323,11 +323,15 @@ console.log(
 );
 {
   // Depois de solto, o dragão segue até o alvo mesmo se Aurel cair.
+  // Aurel é rival. A morte do jogador encerraria a simulação.
   const { s, h, t } = setup(0);
   t.z = 60;
   assert(cast(s, h, 2, t, w));
   wait(s, 0.75);
   assert(s.magic[0].launched && !s.magic[0].done);
+  s.player = 1;
+  s.teams[0].heroMode = false;
+  s.teams[0].sealed = true;
   h.hp = 0;
   wait(s, 1);
   assert(t.hp < 1000);

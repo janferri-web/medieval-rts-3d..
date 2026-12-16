@@ -91,16 +91,15 @@ for (let i = 0; i < 3; i++) {
   const save = JSON.parse(JSON.stringify(s));
   migrate(w, save);
   assert.deepEqual(save.teams[i].pack, [7, 8]);
+  h.hp = life(f);
+  setPilot(s, false);
+  assert.equal(h.hp, 320);
+  setPilot(s, true);
+  assert.equal(h.hp, life(f));
   h.hp = 0;
   for (let j = 0; j < 184; j++) tick(w, s);
-  const back = champion(s, f);
-  assert(back && back.id !== h.id);
-  assert.equal(back.level, 15);
-  assert.equal(back.hp, life(f));
-  setPilot(s, false);
-  assert.equal(back.hp, 320);
-  setPilot(s, true);
-  assert.equal(back.hp, life(f));
+  assert(!champion(s, f) && f.dead);
+  assert.equal(h.level, 15);
 }
 function fight(n = 3, army = 4) {
   const { s, f, h } = begin();
@@ -203,19 +202,19 @@ function fight(n = 3, army = 4) {
   g.hp -= 100;
   hitGuardian(s, g, { team: 1, d: 80 }, note);
   g.hp = 0;
-  // Toca: o lobo paga ouro pessoal e XP ao herói, nada ao tesouro, e volta depois.
+  // Toca: o javali paga ouro pessoal e XP ao herói, nada ao tesouro, e volta depois.
   assert((e.gold || []).every((n) => !n));
-  assert.equal(f.coins, 24);
-  assert.equal(f.heroXP, 25);
+  assert.equal(f.coins, 32);
+  assert.equal(f.heroXP, 35);
   for (let j = 0; j < 24; j++) tick(w, s);
   assert.equal(e.owner, -1);
-  assert.equal(f.coins, 24);
-  assert.equal(f.heroXP, 25);
+  assert.equal(f.coins, 32);
+  assert.equal(f.heroXP, 35);
   assert(e.returnAt > s.time);
   s.time = e.returnAt - 0.25;
   tick(w, s);
   assert.equal(e.owner, -1);
-  assert.equal(e.guard.hp, 145);
+  assert.equal(e.guard.hp, 165);
 }
 console.log(
   "Coroa OK • evolução, bolsa, retorno, socorro, reserva, marcha, mira, flecha, sequência, esquiva e lobos.",

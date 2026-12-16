@@ -2,13 +2,13 @@
 
 [Guia com imagens do jogo](Guia-Conquista.html) · [Como jogar e gerar o HTML](README.md)
 
-Para vencer, mantenha seu Salão Real de pé até a queda dos outros dois. Basta ser o último sobrevivente, mesmo que um rival tenha eliminado o outro. A partida termina empatada se todos os Salões restantes caírem no mesmo passo da simulação. Ouro, território e tempo deixaram de encerrar partidas. A queda do seu Salão já mostra a derrota na tela.
+Nos modos Herói e Clássico, cada herói tem uma só vida. A queda do seu herói encerra a partida com derrota, mesmo com o Salão intacto. Um rival que perde o herói continua produzindo, recrutando e lutando com tropas comuns. Destrua os dois Salões rivais para vencer. A queda do seu Salão também elimina o reino. Se todos os Salões restantes caírem no mesmo passo, ocorre um empate.
 
 ## Três decisões para a primeira partida
 
 1. **Equipar ou recrutar.** Cada reino tem um Salão de 1.750 PV, um herói, 12 trabalhadores e espaço para 15 moradores. A Coroa custa 105 dos 120 de ouro iniciais. Experimente priorizar a primeira leva de soldados e comprar a Coroa com o rendimento da aldeia.
-2. **Disputar o centro ou preparar a caçada.** Toque no indicador de trégua e em **Ver Fortaleza no mapa**. A captura só começa após a trégua. Deixe pelo menos três militares, incluindo o herói se quiser, a até 14 m do centro por 25 s. Um militar rival já basta para fazer a barra recuar. O herói presente ganha 20 XP.
-3. **Atacar ou defender a bandeira.** Você conserva a Fortaleza mesmo ao sair. O dono recebe visão em 68 m, +25% contra edifícios e uma entrega de 25 alimentos e 20 de ouro por minuto. Uma disputa ou tentativa de captura adia a entrega. A queda do reino libera o centro. Um rival que tomar a praça herda os benefícios.
+2. **Caçar ou defender.** A caça ajuda a evoluir. Observe os avisos da praça e recue antes que a escolta se disperse.
+3. **Pressionar ou reunir forças.** Um rival sem herói ainda pode derrubar seu Salão. Acompanhe a marcha do rei para aproveitar a abertura.
 
 ## Varkor e a Guerra Total
 

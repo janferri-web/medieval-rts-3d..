@@ -66,7 +66,7 @@ const reload = (s) => {
   // Cancelamento na preparação e desvio durante a marcha.
   const s = heroMatch(0, 1, 5200),
     f = s.teams[s.player];
-  while (!f.march && s.time < 1500) tick(w, s);
+  while (s.winner == null && !f.march && s.time < 1500) tick(w, s);
   assert(f.march, "o rei planeja ao menos uma marcha");
   const ids = marching(s, f).map((u) => u.id);
   // Um rival real aparece na praça (teletransportado só pelo teste).
@@ -89,14 +89,14 @@ const reload = (s) => {
   spy.hp = 0;
   tick(w, s);
   for (const k of Object.keys(f.intel)) delete f.intel[k];
-  while ((!f.march || f.march.phase !== "marcha") && s.time < 2400) tick(w, s);
+  while (s.winner == null && (!f.march || f.march.phase !== "marcha") && s.time < 2400) tick(w, s);
   assert.equal(f.march?.phase, "marcha");
   // Salvar e carregar no meio da marcha mantém a mesma coluna.
   const copy = reload(s);
   assert.equal(marching(copy, copy.teams[copy.player]).length, marching(s, f).length);
   // Um batedor isolado fica com a guarnição: a marcha segue.
   spy = intruder({ x: w.towns[f.id].x, z: w.towns[f.id].z + 6 });
-  while (s.time % 1 !== 0) tick(w, s);
+  while (s.winner == null && s.time % 1 !== 0) tick(w, s);
   for (let k = 0; k < 8; k++) tick(w, s);
   assert.equal(f.march?.phase, "marcha");
   // Três rivais vistos na praça desviam a marcha.

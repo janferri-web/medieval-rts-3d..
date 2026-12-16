@@ -1,3 +1,4 @@
+import { combatUnits } from "./pirates.js";
 import { braced, lower } from "./seals.js";
 import { leaveBrush as leaveCover } from "./ambush.js";
 import {
@@ -8,7 +9,7 @@ import {
   life,
   heroRules,
 } from "./legacy.js";
-import { respawnTime, PROGRESSAO } from "./config/melhorias.js";
+import { PROGRESSAO } from "./config/melhorias.js";
 // Os controles pertencem à partida local. O vetor do joystick nunca vai para o salvamento.
 import { dist, edge } from "./world.js";
 import {
@@ -93,10 +94,6 @@ export function setPilot(s, on) {
       delete h.roll;
     }
     for (const u of owned(s, f)) delete u.relief;
-  }
-  if (on && !h && !f.dead) {
-    f.reviveTotal ??= respawnTime(level(f));
-    f.revive ??= s.time + f.reviveTotal;
   }
   // Na partida do Modo Herói, os três reinos seguem as mesmas regras de
   // herói; só o comando muda (jogador ou IA).
@@ -243,11 +240,12 @@ export function attackNearest(w, s, aim = null) {
   lower(h);
   if (!aim && destructible(s.sites[h.focus])) return "";
   const vision = sources(s, f.id),
-    rivals = s.units.filter(
+    rivals = combatUnits(s).filter(
       (u) =>
         u.team !== f.id && u.hp > 0 && dist(u, h) <= 27 && inSight(vision, u),
     );
   const score = (u) => {
+    if (u.guard?.hp > 0 && u.index !== 6) u = u.guard;
     if (!aim) return dist(h, u);
     const cosine =
       ((u.x - h.x) * aim.x + (u.z - h.z) * aim.z) /

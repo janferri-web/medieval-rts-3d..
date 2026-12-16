@@ -6,6 +6,7 @@ bt="$root/sdk/android-15"
 jar="$root/sdk/android-35/android.jar"
 ver="$(sed -n 's/.*versionName="\([^"]*\)".*/\1/p' app/AndroidManifest.xml)"
 out="$root/../entrega/Tres-Coroas-$ver.apk"
+mkdir -p "$root/../entrega"
 [ -e "$out" ] && { echo "Já existe $out (não sobrescrevo)"; exit 1; }
 mkdir -p build/{classes,web}
 cp -r ../coroas/{src,index.html,package.json} build/web/

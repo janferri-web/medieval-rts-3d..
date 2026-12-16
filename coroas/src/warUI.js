@@ -35,8 +35,8 @@ export function warning(w, s, f, count) {
 export function warGuide(s, btn, crests, time) {
   const tier = escalation(s),
     wave = tier ? "Cerco +" + tier * 35 + "%" : "Início aos 25 min";
-  return `<div class="warGuide"><p>O último reino com o Salão Real de pé vence. Caçe criaturas, liberte zonas ricas e derrote guerreiros rivais para fortalecer o herói. A partida segue enquanto houver rivais.</p>
- <div class="crowns">${s.teams.map((f) => `<div class="${f.dead ? "fallen" : ""}">${crests[f.id]}<b>${names[f.id]}</b><small>${f.dead ? "Eliminado" : f.id === s.player ? "Seu reino" : "Em jogo"}</small></div>`).join("")}</div>
+  return `<div class="warGuide"><p>Proteja seu herói e seu Salão. Se um deles cair, você perde. Um rival só sai da guerra quando perde o Salão. Caçe criaturas, liberte zonas ricas e derrote guerreiros rivais para fortalecer o herói. A partida segue enquanto houver rivais.</p>
+ <div class="crowns">${s.teams.map((f) => `<div class="${f.dead ? "fallen" : ""}">${crests[f.id]}<b>${names[f.id]}</b><small>${f.dead ? "Eliminado" : f.heroFallen ? "Sem herói" : f.id === s.player ? "Seu reino" : "Em jogo"}</small></div>`).join("")}</div>
  <div class="warCard"><h4>${pic("battle")}Guerra Total</h4><strong>${wave}</strong>
  <p>Aos 25 min e a cada 2 min, todos ganham 60 alimentos, 50 de ouro e +35 pontos percentuais de dano contra edifícios, até +175%. Com menos de 5 militares e uma vaga livre, chega um espadachim.</p></div>
  <p>Varkor retorna 7 minutos após cada captura, em outra caldeira e com asas: saia do anel dourado e golpeie enquanto estiver exposto. O Coração dá +60% contra edifícios por 90 s e se soma à Guerra Total.</p></div>`;
