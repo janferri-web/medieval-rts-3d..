@@ -120,7 +120,7 @@ export function worldMapSheet(career, realm, opts = {}) {
   const occupied = terr
     ? isle
         .filter((t) => t.i !== realm)
-        .map((t) => camp(t.c[0] + 22, t.c[1] + 8) + pick(t.c[0] - 20, t.c[1] + 14) + pick(t.c[0] - 8, t.c[1] + 22))
+        .map((t) => camp(t.c[0] + 24, t.c[1] - 2) + pick(t.c[0] - 16, t.c[1] - 12) + pick(t.c[0] - 16, t.c[1] + 4))
         .join("")
     : "";
   const region = (x, y, title, state, cls) =>
