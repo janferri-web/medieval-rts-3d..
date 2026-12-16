@@ -103,7 +103,7 @@ import { occupy } from "./occupation.js";
 import { setupWar, warStep, warBonus } from "./valdoria.js";
 import { applyIdentity } from "./identity.js";
 import { campStep, kingCamps, campRest } from "./camps.js";
-import { ACAMPAMENTO, LUA } from "./config/melhorias.js";
+import { ACAMPAMENTO, LUA, GUERRA } from "./config/melhorias.js";
 import { kingAdvice } from "./advice.js";
 import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
@@ -619,7 +619,9 @@ export const capacity = (s, f) =>
   15 +
   s.sites.filter((b) => b.team === f.id && b.type === "casa" && b.ready)
     .length *
-    4;
+    4 +
+  // 2.0 • Acampamento de guerra em Valdória: tendas do exército do rei.
+  (s.war && !f.imperial ? GUERRA.tendas : 0);
 export const affordable = (f, k) => cost[k].every((c, i) => c <= f.stock[i]);
 const pay = (f, k) => cost[k].forEach((v, i) => (f.stock[i] -= v));
 export const workers = (s, f) =>
@@ -1137,7 +1139,8 @@ export function planAI(w, s, f) {
       if (k) planBuild(k);
     }
   }
-  const desired = p === 0 && s.time < 360 ? 5 : p === 2 ? 17 : 13;
+  // 2.0 • Na Guerra Imperial o rei mantém um exército de campanha maior.
+  const desired = s.war && !f.imperial ? GUERRA.exercitoRei : p === 0 && s.time < 360 ? 5 : p === 2 ? 17 : 13;
   if (
     (pending.length
       ? pending.some((k) => ready(school(k)))
@@ -2162,7 +2165,7 @@ function worldTick(w, s) {
       a[1] > 20 &&
       f.mood >= 40
     ) {
-      f.growth += (step * f.mood) / 80;
+      f.growth += ((step * f.mood) / 80) * (s.war ? GUERRA.voluntarios : 1);
       if (f.growth >= 32) {
         a[1] -= 7;
         f.growth = 0;

@@ -77,6 +77,19 @@ function run(plan, realm, k) {
         const palace = site(s, e, "salao");
         const gate = s.sites.find((b) => b.type === "portao" && b.portao === "sul");
         let goal = null;
+        // Jogador sensato: recua ao acampamento ferido e volta curado.
+        const hurt = h.hp / legacy.life(f);
+        if (hurt < 0.35) h.recuo = true;
+        else if (hurt > 0.85) h.recuo = false;
+        if (h.recuo) {
+          const camp = w.towns[f.id];
+          if (dist(h, camp) > 10 && (!h.dest || dist(h.dest, camp) > 8)) {
+            h.focus = null;
+            command(w, [h], w.near(camp) || camp);
+          }
+          tick(w, s);
+          continue;
+        }
         if (breach) goal = insideCity(w, h) ? palace.gate : breach.gate;
         else if (plan === 0 && war.mission && !war.mission.done && !war.mission.failed) goal = war.mission;
         else if (plan === 1 && lead) goal = lead;

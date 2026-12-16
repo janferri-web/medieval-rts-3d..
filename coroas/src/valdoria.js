@@ -14,8 +14,8 @@
 import { GUERRA as G } from "./config/melhorias.js";
 import { dist, edge, wallDistance } from "./world.js";
 import { command, siege, note, owned, site, spawnUnit, stats } from "./game.js";
-import { candidates } from "./pilot.js";
-import { level, purse } from "./legacy.js";
+import { candidates, homeThreat } from "./pilot.js";
+import { level, purse, life as lifeOf } from "./legacy.js";
 import { gainXP } from "./heroes.js";
 import { royalNotice } from "./relief.js";
 
@@ -142,12 +142,24 @@ export function warStep(w, s) {
   breaches(w, s);
   engines(w, s, e, me);
   if (t % 1 !== 0) return;
+  retreatWarning(w, s, e, me);
   points(s, e, me);
   phases(w, s, e, me);
   imperial(w, s, e, me);
   if (t % 2 === 0) allied(w, s, e, me);
   convoy(w, s, e, me);
   missions(w, s, e, me);
+}
+
+// O rei avisa quando o herói está apanhando das torres da muralha.
+function retreatWarning(w, s, e, me) {
+  const h = owned(s, me).find((u) => u.kind === "hero" && u.hp > 0);
+  if (!h || s.time - (h.hurt ?? -99) > 1 || s.war.recue > s.time) return;
+  if (h.hp > lifeOf(me) * G.recue) return;
+  const tower = s.sites.find((b) => b.team === e.id && b.hp > 0 && b.ready !== false && b.type === "torre" && b.shot?.at > s.time - 2 && dist(b, h) < 34);
+  if (!tower) return;
+  s.war.recue = s.time + 40;
+  announce(s, "Recue! As torres te alcançam.", h);
 }
 
 function announce(s, msg, where) {
@@ -280,7 +292,7 @@ function imperial(w, s, e, me) {
   }
   // Reforço da guarnição (dentro da cidade, até o máximo).
   if (s.time >= war.nextGarrison) {
-    war.nextGarrison = s.time + G.reforcoGuarnicao.intervalo;
+    war.nextGarrison = s.time + G.reforcoGuarnicao.intervalo * (war.breached.length ? G.reforcoGuarnicao.brecha : 1);
     const inner = list.filter((u) => u.garrison && u.kind !== "hero");
     const q = site(s, e, "quartel");
     if (inner.length < G.reforcoGuarnicao.maximo && q?.hp > 0) {
@@ -336,12 +348,34 @@ function legionTarget(s, e, me, u) {
 }
 
 // ── Nosso exército (o rei) ──────────────────────────────────────────────────
+// Soldados livres para as frentes (a lista comum sem o bloqueio de ameaça).
+function warFree(w, s, me) {
+  return owned(s, me).filter(
+    (u) =>
+      soldier(u) &&
+      u.kind !== "hero" &&
+      !u.escort &&
+      u.toTower == null &&
+      u.camp == null &&
+      !u.relief &&
+      !u.ambush &&
+      u.march == null &&
+      u.expedition == null &&
+      u.focus == null &&
+      u.mark == null &&
+      !u.withdraw,
+  );
+}
 function allied(w, s, e, me) {
   const war = s.war;
   if (war.phase < 2) return;
   const front = owned(s, me).filter((u) => soldier(u) && typeof u.march === "string" && u.march.startsWith("frente"));
-  const free = candidates(w, s, me).filter((u) => u.kind !== "hero");
-  const keep = 3; // guarnição do acampamento
+  // Com ameaça perto do acampamento a lista comum fica vazia; na guerra o rei
+  // deixa uma guarda maior e manda o resto à frente mesmo assim.
+  const threat = !!homeThreat(w, s, me);
+  const camp = w.towns[me.id];
+  const free = warFree(w, s, me).sort((a, b) => dist(a, camp) - dist(b, camp));
+  const keep = threat ? G.guarda : 3; // guarnição do acampamento
   const pool = free.slice(keep);
   const assign = (list, tag, goal) => {
     for (const u of list) {
@@ -385,10 +419,30 @@ function allied(w, s, e, me) {
     if (!u.dest || dist(u.dest, spot) > 6) command(w, [u], w.near(spot) || spot);
   }
   if (goal && pool.length >= (tag === "cerco" || tag === "cidade" ? 1 : 3)) assign(pool, tag, goal);
+  // Onda: junta diante da brecha; entra quando há gente bastante (ou depois de
+  // esperar); se a onda se desfaz, volta a juntar.
+  if (tag === "cidade") {
+    const O = G.onda,
+      out = { x: breach.gate.x - breach.x, z: breach.gate.z - breach.z },
+      n = Math.hypot(out.x, out.z) || 1;
+    war.rally = w.near({ x: breach.gate.x + (out.x / n) * 12, z: breach.gate.z + (out.z / n) * 12 }) || breach.gate;
+    const wave = owned(s, me).filter((u) => soldier(u) && u.march === "frente:cidade");
+    const ready = wave.filter((u) => dist(u, war.rally) < O.raio).length;
+    if (!war.assault) {
+      war.rallyAt ??= s.time;
+      if (ready >= O.minimo || (ready >= O.recuo + 1 && s.time - war.rallyAt >= O.espera)) {
+        war.assault = true;
+        war.rallyAt = null;
+        announce(s, "Todos juntos: ao palácio!", breach);
+      }
+    } else if (wave.length < O.recuo) war.assault = false;
+  }
   for (const u of front) {
     if (u.march === "frente:coluna") continue;
     if (u.march !== "frente:" + tag) u.march = "frente:" + tag;
-    if (tag === "cidade") {
+    if (tag === "cidade" && !war.assault) {
+      if (u.focus == null && (!u.dest || dist(u.dest, war.rally) > 6) && dist(u, war.rally) > 8) command(w, [u], war.rally);
+    } else if (tag === "cidade") {
       // Cerco: primeiro o portão aberto, depois o palácio.
       if (u.focus == null && dist(u, palace) < 60) siege(w, s, [u], palace);
       else if (u.focus == null && (!u.dest || dist(u.dest, breach.gate) > 4) && !insideCity(w, u))
@@ -439,8 +493,31 @@ function engines(w, s, e, me) {
       c.state = "espera";
       continue;
     }
+    // Diante do palácio só com a onda dentro; antes, esperam na brecha.
+    if (target.type === "salao" && !war.assault && war.rally && !insideCity(w, c)) {
+      if (dist(c, war.rally) > 10) {
+        const q = w.next(c, war.rally);
+        if (q) {
+          const d = dist(c, q),
+            r = Math.min(1, (C.velocidade * step) / Math.max(d, 1e-6));
+          c.angle = Math.atan2(q.x - c.x, q.z - c.z);
+          c.x += (q.x - c.x) * r;
+          c.z += (q.z - c.z) * r;
+        }
+        c.state = "marcha";
+      } else c.state = "espera";
+      continue;
+    }
     const spot = c.spot && c.spotFor === target.id ? c.spot : (c.spot = siegeSpot(w, s, target, c), (c.spotFor = target.id), c.spot);
     if (dist(c, spot) > 1) {
+      // A coluna só parte com escolta por perto (ou depois de esperar demais).
+      c.born ??= s.time;
+      const guard = s.units.filter((u) => u.team === me.id && soldier(u) && u.kind !== "hero" && dist(u, c) < 16).length;
+      if (!c.left && guard < G.escoltaMinima && s.time - c.born < G.esperaEscolta) {
+        c.state = "espera";
+        continue;
+      }
+      c.left = true;
       c.state = "marcha";
       const q = w.next(c, spot);
       if (q) {
@@ -505,12 +582,13 @@ function convoy(w, s, e, me) {
   const war = s.war,
     R = G.reforcos;
   if (war.phase < 2 || s.time < war.nextConvoy) return;
-  war.nextConvoy = s.time + R.intervalo;
+  const siege = war.phase >= 3;
+  war.nextConvoy = s.time + (siege ? R.cerco.intervalo : R.intervalo);
   const army = owned(s, me).filter(soldier).length;
   if (army >= 40) return; // o rei não manda mais do que o acampamento sustenta
   const from = w.near(w.map.clareiras?.find((c) => c.k === "x0") || { x: -96, z: 210 });
   const ids = [];
-  for (let i = 0; i < R.tamanho; i++) {
+  for (let i = 0; i < (siege ? R.cerco.tamanho : R.tamanho); i++) {
     const kind = R.tipos[(i + war.legions) % R.tipos.length];
     const u = spawnUnit(s, me, w.near({ x: from.x + (i % 2) * 2, z: from.z + Math.floor(i / 2) * 2 }));
     Object.assign(u, { kind, hp: stats[kind][0], convoy: true });

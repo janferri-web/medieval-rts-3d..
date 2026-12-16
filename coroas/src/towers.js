@@ -3,7 +3,7 @@ import { militaryActivity } from "./pirates.js";
 // Uma torre pronta vê longe, atira sozinha e abriga até quatro soldados de
 // infantaria ou arqueiros. Os abrigados quase não sofrem dano, se recuperam
 // e, se forem arqueiros, atiram de longe. Valores em TORRES.
-import { TORRES } from "./config/melhorias.js";
+import { TORRES, GUERRA } from "./config/melhorias.js";
 import { dist, edge } from "./world.js";
 import { obstruction } from "./settlement.js";
 import { cost, stats, command, has, owned } from "./game.js";
@@ -233,13 +233,17 @@ export function towerStep(w, s, f, enemies, step, note) {
     }
     // A própria torre atira no rival mais próximo.
     if (Math.round(s.time * 4) % Math.round(TORRES.cadencia * 4) === 0) {
+      // 2.0 • Torres da muralha imperial miram a tropa; o herói só sozinho.
+      const wall = s.teams[f.id]?.imperial;
       let victim = null,
-        best = TORRES.alcance;
+        best = Infinity;
       for (const e of enemies) {
         const d = dist(e, b);
-        if (e.hp > 0 && d < best) {
+        if (e.hp <= 0 || d >= TORRES.alcance) continue;
+        const score = d + (wall && e.kind === "hero" ? TORRES.alcance : 0);
+        if (score < best) {
           victim = e;
-          best = d;
+          best = score;
         }
       }
       if (victim) {
@@ -249,7 +253,7 @@ export function towerStep(w, s, f, enemies, step, note) {
         else {
           militaryActivity(s, f);
           militaryActivity(s, s.teams[victim.team]);
-          victim.hp -= incoming(s, victim, TORRES.dano);
+          victim.hp -= incoming(s, victim, TORRES.dano * (wall && victim.kind === "hero" ? GUERRA.torreHeroi : 1));
         }
         b.shot = { at: s.time, x: victim.x, z: victim.z };
       }
