@@ -107,7 +107,7 @@ import { TORRES, ACAMPAMENTO, GUERRA } from "./config/melhorias.js";
 import { skillBar, arsenal, journal } from "./heroUI.js";
 import { terrain, view } from "./view";
 import { requestedChapter, requestedKingdom, setChapterRequest } from "./chapter.js";
-import { setTribute, isWar, missionInfo, phaseName, warProgress } from "./valdoria.js";
+import { setTribute, isWar, missionInfo, phaseName, warProgress, setSupport, supportWanted } from "./valdoria.js";
 import { castLua, luaAim, learnLua } from "./lua.js";
 import {
   create,
@@ -184,6 +184,7 @@ async function start() {
   let watching = false;
   let follow = true,
     draft = [],
+    draftEngines = 0,
     lastHero = null;
   function syncHero() {
     if (!me().heroMode) return;
@@ -1165,7 +1166,7 @@ async function start() {
     }
     if (id === "escort" || id === "skills") {
       $("modal").innerHTML =
-        id === "escort" ? escortSheet(w, s, me(), draft) : skillSheet(me());
+        id === "escort" ? escortSheet(w, s, me(), draft, draftEngines) : skillSheet(me());
       return;
     }
     if (id === "arsenal" || id === "journal") {
@@ -1596,10 +1597,16 @@ async function start() {
       }
       if (id === "escort" && hero) {
         draft = f.squad?.slice() || [];
+        draftEngines = supportWanted(s);
         dialog("escort");
         return;
       }
       if (modal === "escort") {
+        if ((type === "add" || type === "drop") && k === "catapulta" && isWar(s)) {
+          draftEngines = Math.max(0, Math.min(GUERRA.apoio.max, draftEngines + (type === "add" ? 1 : -1)));
+          dialog("escort");
+          return;
+        }
         if (type === "add" || type === "drop") {
           if (!roster.includes(k)) return;
           if (type === "add" && draft.length < escortSize) draft.push(k);
@@ -1609,11 +1616,18 @@ async function start() {
           return;
         }
         if (id === "sendEscort" || id === "dismiss") {
-          requestEscort(w, s, id === "dismiss" ? [] : draft);
+          const asked = id === "dismiss" ? [] : draft;
+          // Só catapultas: o pedido de soldados fica como está.
+          if (asked.length || id === "dismiss" || f.escortRequested) requestEscort(w, s, asked);
+          if (isWar(s)) setSupport(s, id === "dismiss" ? 0 : draftEngines);
           dialog("");
           update();
           show(
-            f.escortRequested ? "Escolta solicitada" : "Escolta dispensada",
+            f.escortRequested || supportWanted(s)
+              ? supportWanted(s) && !asked.length
+                ? "Catapultas solicitadas"
+                : "Escolta solicitada"
+              : "Escolta dispensada",
             1.3,
           );
           return;

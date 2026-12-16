@@ -147,15 +147,36 @@ with sync_playwright() as pw:
  career={"versao":1,"vitorias":1,"partidas":1,"campanha":{"regioes":["coroas","valdoria"],"vencidos":[0],"pendente":False,"revelada":True}}
  c2.add_init_script("localStorage.setItem('tres-coroas-carreira',"+json.dumps(json.dumps(career))+");localStorage.setItem('tres-coroas-capitulo',"+json.dumps(json.dumps({"capitulo":2,"reino":0}))+");")
  c2.goto(host+'/index.html')
- c2.wait_for_function('!!window.inspectGame')
- assert c2.evaluate('inspectGame.state.chapter')==2
- c2.evaluate("inspectGame.action('startHero')")
- c2.wait_for_timeout(2500)
+ # A CSP do APK proíbe eval e a versão final não expõe inspectGame: tudo
+ # pela própria página (botão Marchar, cartão da guerra, modelos pedidos).
+ def poll(js, n=480):
+  for _ in range(n):
+   if c2.evaluate(js): return True
+   c2.wait_for_timeout(500)
+  return False
+ assert poll("!!document.querySelector('[data-act=startHero]')"),'botão Marchar do capítulo 2'
+ c2.evaluate("document.querySelector('[data-act=startHero]').click()")
+ assert poll("!!document.querySelector('#goal .warCard')"),'cartão da Guerra Imperial'
+ war=c2.evaluate("document.querySelector('#goal .warCard').innerText")
+ c2.wait_for_timeout(4000)
  for n in ['palacio','portao','muralha','casa_torre']:
   assert any(x.endswith('/08_Valdoria/'+n+'.glb') for x in paths),n
- city=c2.evaluate("(()=>{let n=0;inspectGame.v.scene.traverse(o=>{if(o.isMesh)n++});return n})()")
- assert city>200,city
+ px=c2.evaluate("(()=>{const c=document.querySelector('canvas');return c?c.width*c.height:0})()")
+ assert px>0
+ city=' '.join(war.split())
+ # Na guerra a escolta também pede catapultas de apoio.
+ c2.evaluate("document.querySelector('#pilot [data-act=escort]').click()")
+ assert poll("!!document.querySelector('#modal .support [data-act=add-catapulta]')",60),'faixa das catapultas na escolta'
+ c2.evaluate("document.querySelector('#modal .support [data-act=add-catapulta]').click()")
+ assert poll("document.querySelector('#modal .support section b')?.textContent==='1'",20)
+ c2.evaluate("document.querySelector('#modal [data-act=sendEscort]').click()")
+ assert poll("document.getElementById('modal').hidden",20),'escolta fechada'
+ c2.wait_for_timeout(3000)
+ c2.evaluate("document.querySelector('#pilot [data-act=escort]').click()")
+ assert poll("document.querySelector('#modal .support section b')?.textContent==='1'",20),'pedido de catapulta guardado'
+ support=' '.join(c2.evaluate("document.querySelector('#modal .support small').innerText").split())
+ c2.evaluate("document.querySelector('#modal [data-act=resume]').click()")
  c2.screenshot(path='build/valdoria.png')
- print('Capítulo 2 (Valdória) no APK: modelos carregados,',city,'malhas. Erros',errors)
+ print('Capítulo 2 (Valdória) no APK: modelos carregados, guerra:',city,'· catapulta de apoio:',support,'· Erros',errors)
  assert not errors
  b.close()

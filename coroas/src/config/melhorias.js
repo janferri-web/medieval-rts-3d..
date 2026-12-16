@@ -514,6 +514,30 @@ export const GUERRA = {
   guarda: 4, // soldados que ficam no acampamento quando há ameaça
   escoltaMinima: 4, // soldados junto da catapulta para ela marchar
   esperaEscolta: 50, // s no máximo esperando a escolta
+  // Catapultas de apoio pedidas na escolta do herói (só na guerra).
+  // Acampamentos de guerra: bases avançadas a caminho das muralhas. O rei
+  // paga menos, aceita longe da aldeia e manda os soldados mais perto.
+  acampamento: {
+    custo: [70, 40, 0, 0],
+    distancia: { min: 40, max: 300 }, // m da aldeia
+    muralha: 45, // m mínimos até a muralha (fora do alcance das torres)
+    ponto: 165, // m do portão: onde o rei sugere a base avançada (atrás da Planície)
+    lado: 16, // m para o lado da estrada (a coluna e o exército passam livres)
+    reenvio: 15, // s: obra sem ninguém vivo recebe novo destacamento
+  },
+  apoio: {
+    max: 2,
+    vida: 620,
+    velocidade: 3.4, // m/s (seguem o herói de perto)
+    distancia: 9, // m atrás do herói
+    alcance: 38,
+    cadencia: 6, // s entre pedras
+    voo: 1.6, // s da pedra no ar
+    danoEdificio: 110,
+    danoTropa: 60, // em área, na queda
+    raio: 3.6,
+    reposicao: 90, // s até o rei mandar outra
+  },
   // Ataque à cidade em onda: o exército junta diante da brecha e entra junto.
   onda: { minimo: 12, espera: 60, recuo: 3, raio: 18 },
   missoes: {

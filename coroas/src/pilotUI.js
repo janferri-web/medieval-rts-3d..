@@ -9,7 +9,8 @@ import { champion } from "./game.js";
 import { escortSize, guards, techniquePrice } from "./pilot.js";
 import { dist } from "./world.js";
 import { reserveInfo } from "./march.js";
-import { ESCOLTA, gloryLevel, ACAMPAMENTO } from "./config/melhorias.js";
+import { ESCOLTA, gloryLevel, ACAMPAMENTO, GUERRA } from "./config/melhorias.js";
+import { isWar, supportEngines } from "./valdoria.js";
 import { orders, orderLabel, orderIcon, escortOrder } from "./escort.js";
 import { towerAction } from "./towers.js";
 import { cost } from "./game.js";
@@ -373,7 +374,7 @@ import { illustrate } from "./art.js";
 import { heroFace as portrait } from "./portraits.js";
 import { heroes } from "./game.js";
 
-export function escortSheet(w, s, f, draft) {
+export function escortSheet(w, s, f, draft, engines = 0) {
   const current = guards(s, f),
     free = candidates(w, s, f),
     troops = [...current, ...free];
@@ -381,7 +382,7 @@ export function escortSheet(w, s, f, draft) {
   const held = homeThreat(w, s, f);
   const summary = held
     ? "Defesa do reino em curso. Novos pedidos aguardam."
-    : draft.length
+    : draft.length || engines
       ? draft.length -
         waiting +
         " disponíveis · " +
@@ -404,7 +405,7 @@ export function escortSheet(w, s, f, draft) {
     (taking > 0 ? " (−" + taking + ")" : taking < 0 ? " (+" + -taking + ")" : "");
   return `<article class="heroSheet"><div class="headHero">${pic("flag")}<h1>Escolta</h1><b>${draft.length} / ${escortSize}</b><button data-act="resume" aria-label="Fechar">×</button></div>
  <p>${summary}</p>
- <p class="reserve" data-reserve="${left}">${reserveLine}</p>
+ <p class="reserve" data-reserve="${left}">${reserveLine}</p>${isWar(s) ? supportRow(s, engines) : ""}
  <div class="roster">${roster
    .map((kind) => {
      const count = draft.filter((k) => k === kind).length;
@@ -414,9 +415,15 @@ export function escortSheet(w, s, f, draft) {
      return `<div><strong>${illustrate("train-" + kind, title[kind])}</strong><small>${assigned ? assigned + " na escolta · " : ""}${spare} livres${count > ready ? " · faltam " + (count - ready) : ""}</small>
   <section><button aria-label="Remover ${title[kind]}" data-act="drop-${kind}" ${count ? "" : "disabled"}>−</button><b>${count}</b><button aria-label="Adicionar ${title[kind]}" data-act="add-${kind}" ${draft.length === escortSize ? "disabled" : ""}>+</button></section></div>`;
    })
-   .join(
-     "",
-   )}</div><footer><button data-act="dismiss" ${f.escortRequested ? "" : "disabled"}>Dispensar</button><button data-act="sendEscort" class="gold" ${draft.length ? "" : "disabled"}>Confirmar escolta</button></footer></article>`;
+   .join("")}</div><footer><button data-act="dismiss" ${f.escortRequested || supportEngines(s).length ? "" : "disabled"}>Dispensar</button><button data-act="sendEscort" class="gold" ${draft.length || engines ? "" : "disabled"}>Confirmar escolta</button></footer></article>`;
+}
+// 2.0 • Na Guerra Imperial a escolta também pede catapultas de apoio ao rei.
+function supportRow(s, n) {
+  const live = supportEngines(s).length,
+    max = GUERRA.apoio.max;
+  const state = live ? live + " em campo" : "o rei envia do acampamento";
+  return `<div class="support"><strong><span class="artTitle">${pic("catapult")}<span>Catapultas de apoio</span></span></strong><small>${state}${n > live ? " · " + (n - live) + " a caminho" : ""}</small>
+  <section><button aria-label="Remover catapulta" data-act="drop-catapulta" ${n ? "" : "disabled"}>−</button><b>${n}</b><button aria-label="Adicionar catapulta" data-act="add-catapulta" ${n >= max ? "disabled" : ""}>+</button></section></div>`;
 }
 export function portraitHUD(s, f, h) {
   const points = skillPoints(f),

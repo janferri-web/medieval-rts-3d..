@@ -10,8 +10,8 @@
 // Pode ser destruído; as ruínas podem ser reerguidas pela metade do custo.
 // Os rivais seguem as mesmas regras de custo, soldados e visão.
 // Valores em ACAMPAMENTO (config/melhorias.js).
-import { ACAMPAMENTO as A, TORRES } from "./config/melhorias.js";
-import { dist, edge } from "./world.js";
+import { ACAMPAMENTO as A, TORRES, GUERRA } from "./config/melhorias.js";
+import { dist, edge, wallDistance } from "./world.js";
 import { command, owned, stats, has } from "./game.js";
 import { homeThreat } from "./pilot.js";
 import { militaryActivity } from "./pirates.js";
@@ -23,6 +23,9 @@ export const campsOf = (s, f) => s.sites.filter((b) => b.team === f.id && campSt
 export const campGuards = (s, b) => s.units.filter((u) => u.camp === b.id && u.hp > 0);
 const sentries = (s, b) => s.units.filter((u) => u.tower === b.id && u.hp > 0);
 const soldier = (u) => ["sp", "sw", "ar"].includes(u.kind);
+// 2.0 • Na Guerra Imperial valem as regras dos acampamentos de guerra.
+const atWar = (s) => s.chapter === 2 && !!s.war;
+const W = GUERRA.acampamento;
 
 // Peças do conjunto em coordenadas locais (x à direita, z para trás; a frente,
 // -z, olha para a aldeia). w/d: retângulo que bloqueia a passagem.
@@ -126,11 +129,29 @@ const ruinsNear = (s, f, p) =>
   );
 export const campPrice = (s, f, p) => {
   const k = p && ruinsNear(s, f, p) ? A.reconstrucao : 1;
-  return A.custo.map((n) => Math.round(n * k));
+  return (atWar(s) ? W.custo : A.custo).map((n) => Math.round(n * k));
 };
 // Soldados que o rei pode mandar: livres, a pé, sem escolta, torre ou marcha.
 export function detachment(w, s, f, p) {
   const home = w.towns[f.id];
+  // Na guerra o rei tira da frente os soldados mais perto da obra.
+  if (atWar(s))
+    return owned(s, f)
+      .filter(
+        (u) =>
+          soldier(u) &&
+          u.hp > 0 &&
+          !u.escort &&
+          u.tower == null &&
+          u.toTower == null &&
+          u.camp == null &&
+          !u.relief &&
+          !u.ambush &&
+          u.march !== "frente:coluna" &&
+          u.march !== "frente:cidade",
+      )
+      .sort((a, b) => dist(a, p) - dist(b, p) || a.id - b.id)
+      .slice(0, A.destacamento);
   return owned(s, f)
     .filter(
       (u) =>
@@ -166,8 +187,11 @@ export function campReview(w, s, f, p) {
   if (price.some((n, i) => n > f.stock[i])) return { error: "Faltam recursos." };
   const home = w.towns[f.id],
     far = dist(p, home);
-  if (far < A.distancia.min) return { error: "Perto demais da aldeia." };
-  if (far > A.distancia.max) return { error: "Longe demais da aldeia." };
+  const reach = atWar(s) ? W.distancia : A.distancia;
+  if (far < reach.min) return { error: "Perto demais da aldeia." };
+  if (far > reach.max) return { error: "Longe demais da aldeia." };
+  const wall = atWar(s) && w.map.muralha?.pontos;
+  if (wall && wallDistance(wall, p.x, p.z) < W.muralha) return { error: "Perto demais das muralhas." };
   if (s.sites.some((h) => h.type === "salao" && h.team !== f.id && dist(p, h) < A.rival))
     return { error: "Perto demais do rival." };
   if (campsOf(s, f).some((b) => dist(b, p) < A.entre)) return { error: "Já há um acampamento perto." };
@@ -209,13 +233,27 @@ export function requestCamp(w, s, f, p, note) {
   w.access(b);
   f.campsRaised = (f.campsRaised || 0) + 1;
   // O destacamento caminha até a obra (cada um para um ponto em volta do núcleo).
-  r.crew.forEach((u, i) => {
+  toWork(w, b, r.crew);
+  if (note) campNotice(s, f, note, "Destacamento a caminho · ×" + r.crew.length, b);
+  return { ok: true, site: b, crew: r.crew };
+}
+// O destacamento caminha até a obra (cada um para um ponto em volta do núcleo).
+function toWork(w, b, crew) {
+  crew.forEach((u, i) => {
+    // (na guerra saem da frente: largam as ordens de marcha)
+    if (u.march != null || u.focus != null || u.mark != null) Object.assign(u, { march: null, focus: null, mark: null });
     command(w, [u], b.slots[(i * 3) % b.slots.length] || b.gate);
     u.camp = b.id;
     u.campWork = true;
   });
-  if (note) campNotice(s, f, note, "Destacamento a caminho · ×" + r.crew.length, b);
-  return { ok: true, site: b, crew: r.crew };
+}
+// 2.0 • Obra de guerra sem ninguém vivo: o rei manda outro destacamento.
+export function recrew(w, s, f, b) {
+  if (!atWar(s) || b.ready || !b.started || b.hp <= 0) return 0;
+  const crew = detachment(w, s, f, b);
+  if (crew.length < A.minimo) return 0;
+  toWork(w, b, crew);
+  return crew.length;
 }
 // Respostas do rei ao pedido: sempre ditas (não esperam a vez das outras falas).
 export function campNotice(s, f, note, text, point) {

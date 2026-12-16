@@ -9,8 +9,9 @@ import * as game from "../src/game.js";
 import * as pilot from "../src/pilot.js";
 import * as legacy from "../src/legacy.js";
 import * as sight from "../src/sight.js";
-import { insideCity, warProgress, isWar } from "../src/valdoria.js";
+import { insideCity, warProgress, isWar, setSupport, supportWanted } from "../src/valdoria.js";
 import { GUERRA } from "../src/config/melhorias.js";
+import { requestCamp, campsOf } from "../src/camps.js";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => {
@@ -50,6 +51,9 @@ function run(plan, realm, k) {
     missoes: 0,
     missoesTipos: "",
     catapultasPerdidas: 0,
+    apoioTiros: 0,
+    apoioPerdidas: 0,
+    acampamentos: 0,
     portoes: "",
     pontos: "",
     nivelInicial: legacy.level(f),
@@ -71,7 +75,15 @@ function run(plan, realm, k) {
         if (foe) cast(s, h, lvl >= 5 && !(h.cool?.[3] > s.time) ? 3 : 2, foe, w);
         if (!f.escortRequested && plan !== 3) pilot.requestEscort(w, s, ["sw", "sp", "ar"]);
         const war = s.war;
-        const lead = war.engines.find((c) => c.hp > 0);
+        // Proteger a coluna e Cerco ao portão pedem duas catapultas de apoio.
+        if ((plan === 1 || plan === 3) && war.phase >= 2 && supportWanted(s) !== 2) setSupport(s, 2);
+        const lead = war.engines.find((c) => c.hp > 0 && !c.escort);
+        // Missão do acampamento: no local, pede ao rei (como o botão do jogador).
+        const m = war.mission;
+        if (m?.kind === "acampamento" && !m.done && !m.failed && dist(h, m) < 25 && s.time >= (h.campAsk ?? 0)) {
+          h.campAsk = s.time + 20;
+          if (requestCamp(w, s, f, m).ok) out.acampamentos++;
+        }
         const open = war.points.filter((p) => p.owner !== f.id).sort((a, b) => dist(a, h) - dist(b, h))[0];
         const breach = s.sites.find((b) => b.type === "portao" && war.breached.includes(b.portao));
         const palace = site(s, e, "salao");
@@ -104,6 +116,7 @@ function run(plan, realm, k) {
         if (h.hp < legacy.life(f) * 0.4) pilot.defend(s);
       }
       tick(w, s);
+      out.apoioTiros += s.war.shots.filter((p) => p.at === s.time && s.war.engines.some((c) => c.escort && c.id === p.engine)).length;
       // Invariantes.
       if (s.time % 5 === 0) {
         if (!s.war.breached.length) {
@@ -122,7 +135,9 @@ function run(plan, realm, k) {
         // A mesma vitória num ponto não pode pagar pela missão e pela captura.
         const spots = s.war.done.filter((m) => m.kind === "vitoria" || m.kind === "povoado").map((m) => Math.round(m.at));
         if (new Set(spots).size !== spots.length) problems.push("ponto pago duas vezes");
-        if (s.war.engines.filter((c) => c.hp > 0).length > GUERRA.cerco.catapultas) problems.push("catapultas demais");
+        if (s.war.engines.filter((c) => c.hp > 0 && !c.escort).length > GUERRA.cerco.catapultas) problems.push("catapultas demais");
+        const sup = s.war.engines.filter((c) => c.hp > 0 && c.escort).length;
+        if (sup > Math.min(GUERRA.apoio.max, supportWanted(s))) problems.push("apoio demais");
       }
       if (!out.fases.includes(s.war.phase)) out.fases.push(s.war.phase);
     }
@@ -134,7 +149,8 @@ function run(plan, realm, k) {
   out.progresso = Math.round(100 * warProgress(s));
   out.missoes = s.war?.done.length || 0;
   out.missoesTipos = [...new Set((s.war?.done || []).map((m) => m.kind))].join("+");
-  out.catapultasPerdidas = (s.war?.engines || []).filter((c) => c.hp <= 0).length;
+  out.catapultasPerdidas = (s.war?.engines || []).filter((c) => c.hp <= 0 && !c.escort).length;
+  out.apoioPerdidas = (s.war?.engines || []).filter((c) => c.hp <= 0 && c.escort).length;
   out.portoes = s.sites.filter((b) => b.type === "portao").map((b) => b.portao + ":" + Math.round(b.hp)).join(" ");
   out.pontos = (s.war?.points || []).map((p) => p.id + ":" + (p.owner === f.id ? "nós" : p.owner < 0 ? "livre" : "império")).join(" ");
   out.nivelFinal = legacy.level(f);
@@ -175,6 +191,9 @@ const summary = {
               Math.max(1, rs.filter((r) => r.resultado === "vitória").length),
           ),
           missoes: rs.reduce((a, r) => a + r.missoes, 0),
+          apoioTiros: rs.reduce((a, r) => a + r.apoioTiros, 0),
+          acampamentos: rs.reduce((a, r) => a + r.acampamentos, 0),
+          missaoAcampamento: rs.filter((r) => r.missoesTipos.includes("acampamento")).length,
           faseMedia: +(rs.reduce((a, r) => a + r.fase, 0) / rs.length).toFixed(2),
         },
       ];

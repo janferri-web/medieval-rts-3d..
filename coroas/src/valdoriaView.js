@@ -931,14 +931,14 @@ export async function valdoriaCity(scene, w, gl, tex, empire) {
         const m = shots[n++],
           x = p.from.x + (p.to.x - p.from.x) * a,
           z = p.from.z + (p.to.z - p.from.z) * a,
-          base = w.h(p.from.x, p.from.z) * (1 - a) + (w.h(p.to.x, p.to.z) + 6) * a;
+          base = w.h(p.from.x, p.from.z) * (1 - a) + (w.h(p.to.x, p.to.z) + (p.low ? 0 : 6)) * a;
         m.position.set(x, base + 3 + Math.sin(a * Math.PI) * 22, z);
         m.rotation.x += dt * 6;
         m.visible = visible(p.to) || visible(p.from);
       } else if (a >= 1 && a < 2 && dn < dusts.length) {
         const d = dusts[dn++],
           k = a - 1;
-        d.position.set(p.to.x, w.h(p.to.x, p.to.z) + 6, p.to.z);
+        d.position.set(p.to.x, w.h(p.to.x, p.to.z) + (p.low ? 0.5 : 6), p.to.z);
         d.scale.setScalar(2 + k * 7);
         d.material.opacity = 0.55 * (1 - k);
         d.visible = visible(p.to);

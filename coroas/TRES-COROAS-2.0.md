@@ -288,6 +288,111 @@ Corrigido: botas (e o talento Passo leve) agora valem para os heróis rivais.
   - cada inimigo atingido "alimenta" a lâmina: um pouco de vida volta ao herói;
   - graus 1–5 como as outras técnicas, liberada para sempre ao vencer o Capítulo 2.
 
+## 2.0 — Etapas 7–13: Capítulo 2, a Guerra Imperial de Valdória (`GUERRA`, `LUA`)
+
+### Mapa e cidade (Etapa 7)
+- Mapa novo de 641 × 641 m (`public/08_Valdoria/`): floresta com clareiras, estradas,
+  dois povoados, planície e fosso. Gerado por `tools/valdoria-mapa.mjs`.
+- Cidade murada (`src/valdoriaView.js`), inspirada no Castillo de la Mota, Javier,
+  Bodiam e Santa Sofia: muralha de tijolo com talude de pedra, torres redondas com
+  bandeiras da águia, três portões monumentais com grade, menagem, catedral com rosácea,
+  basílica com cúpula e minaretes, mercado, fonte, jardins e casario.
+- LOD: casas de enfeite detalhadas só a até 48 m do ponto olhado (máx. 14 por tipo).
+
+### Guerra automática em 5 fases (Etapa 8)
+Chegada → Campos exteriores → Avanço imperial → Entrada na cidade → Conquista imperial.
+- **Muitos soldados e atividade constante:** o rei chega com 30 soldados, mantém 45 em
+  campanha e recebe 8 a cada 70 s (10 no cerco). O império tem guarnição de 24 (até 28)
+  que faz rondas pelo palácio, portões e quartel, 6 guardas que rondam cada povoado e
+  legiões de 6–7 que saem pelos portões (até 16–22 fora).
+- O exército do rei marcha em formação (fileiras de 8) para os campos, escolta as
+  catapultas (só da IA), junta diante da brecha e entra em **onda**
+  ("Todos juntos: ao palácio!"). Com a cidade aberta, as legiões recuam para o palácio.
+- Torres da muralha miram a tropa; no herói, metade do dano. O herói recebe −20% de dano
+  na guerra; o rei avisa "Recue! As torres te alcançam." e "Recue e se cure!".
+- O jogador controla só o herói. A queda do palácio (6000 PV) vence; a morte do herói
+  perde a batalha, sem apagar nada da campanha.
+
+### Missões, progresso e vitória (Etapas 9–11)
+- Uma missão por vez (socorro, acampamento, reforços, povoado, fera, joia, frente,
+  catapultas), com ícone e texto curto; o cartão da guerra mostra fase, 5 marcas e barra.
+- O herói começa o Capítulo 2 em nível intermediário; o Capítulo 1 nunca precisa ser
+  refeito.
+- Vitória com o herói: cerimônia "O império caiu" (+200 pontos, nível, Corte da Lua
+  Cheia e a Moldura da águia), uma vez só por partida.
+
+### Corte da Lua Cheia
+Avanço como corpo de água (imune), dano em quem é atravessado, corte em meia-lua de 120°
+com o cutelo de água, empurrão, atordoamento, *Encharcado* (−30% de velocidade, +15% de
+dano do próximo corte) e cura por inimigo atingido (até 6). Recarga 14 s → 10,8 s em
+5 graus. Botão próprio no modo herói e cartão nas habilidades.
+
+### Correções importantes desta etapa
+- Soldados presos diante da brecha (laço de ordens): causava as guerras travadas na fase 5.
+- Joia de reparo que derrubava o palácio imperial para 1750 PV.
+- APK: a política de segurança bloqueava WebAssembly (decodificador dos modelos de
+  Valdória); liberado `'wasm-unsafe-eval'`.
+
+## Testes executados (2.0)
+
+| Teste | Resultado |
+|---|---|
+| `npm test` (inclui `test/lua.js`) | passou |
+| Bateria do Capítulo 2, `node test/guerra.js --seeds 7` (105 partidas) | 99 vitórias, 5 derrotas (3 no plano imprudente de cercar o portão sozinho), 1 no limite, 0 erros, 0 invasões antes da brecha |
+| Bateria do Capítulo 1, `node test/bateria.js --seeds 8` (216 partidas) | idêntica à versão anterior, partida a partida |
+| `test/valdoriaUI.py` (844×390 e 568×320) | passou; catapultas em posição e brecha renderizadas |
+| `test/luaUI.py` | passou; botão sem sobreposição, corte, Encharcado, cartão e cerimônia |
+| `test/desempenhoValdoria.py`, `test/batalhaValdoria.py` | ver `verificacao/desempenho/valdoria.json` e `verificacao/guerra/` |
+| `android-elementos/teste.py` no APK 2.0.0 | Capítulo 1 passou; o passo do Capítulo 2 falhou por erro do próprio teste (ver 2.0.1) |
+
+Medição de desempenho no SwiftShader (CPU): serve para comparar cenas, não é o FPS do
+celular. Diante do palácio: 4,2 mi → 1,4 mi triângulos. Batalha com ~60 soldados na tela:
+2 mi → 1,0–1,2 mi triângulos e 930 → ~400 chamadas de desenho.
+
+## Problemas que restam (2.0)
+- FPS real no celular não medido (sem aparelho aqui).
+- O exército sozinho vence a guerra em ~14 min; com o herói, em 8–10 min. Se quiser mais
+  desafio, dá para endurecer o império por dificuldade.
+- A catedral, o mercado e as casas da cidade são procedurais ou do pacote da aldeia.
+
+## 2.0.1 — Apoio na guerra: catapultas na escolta e acampamentos de guerra (`GUERRA.apoio`, `GUERRA.acampamento`)
+
+### Catapultas de apoio (pedidas na Escolta)
+- Só na Guerra Imperial a janela da Escolta mostra uma faixa "Catapultas de apoio" acima
+  dos soldados (− / + até 2). Dá para confirmar só catapultas, só soldados ou os dois.
+- O rei manda as catapultas do acampamento (ou da base avançada, se houver). Elas
+  seguem 9 m atrás do herói, lado a lado.
+- Alvo: o grupo imperial mais cheio perto do herói (até 26 m); sem soldados, o
+  edifício ao alcance (torre → portão → quartel → … → palácio).
+- A pedra voa 1,6 s e cai em área (raio 3,6 m): 60 de dano por soldado (menos se ele
+  estiver defendendo); 110 por edifício (metade no palácio).
+- Dispensar tira as catapultas do campo na hora. Perdida em combate, a nova só vem
+  depois de 90 s. Nunca há mais do que o pedido (máx. 2), e elas não contam como a
+  coluna de cerco do rei (missão "Proteger as catapultas" continua só com a coluna).
+
+### Acampamentos de guerra
+- O botão Acampar funciona na guerra com regras próprias: até 300 m da aldeia (em vez
+  de 175), nunca a menos de 45 m da muralha (fora do alcance das torres), custo de
+  guerra 70 madeira + 40 alimento, e o destacamento sai dos soldados mais perto da obra
+  (largando as ordens da frente; a escolta da coluna e a onda do assalto ficam).
+- Se o destacamento morre antes do fim da obra, o rei manda outro em 15 s.
+- Pronto, vira **base avançada**: os comboios de reforço e as catapultas de apoio se
+  reúnem lá, e o herói se cura mais rápido perto (regra do acampamento).
+- A missão "Erguer acampamento" agora aponta para um lugar possível: 165 m antes do
+  portão mais perto, 16 m ao lado da estrada. Antes ela apontava para clareiras fora do
+  alcance do acampamento e **nunca era concluída** (0 de 105 partidas).
+
+### Testes executados (2.0.1)
+
+| Teste | Resultado |
+|---|---|
+| `npm test` (inclui o novo `test/guerraApoio.js`) | passou |
+| `test/guerraApoio.js` | 2 catapultas seguem a 14 m; as duas atiram juntas e as 2 pedras acertam os 3 do grupo (2 × 60 = 120 de dano cada) e não o que está fora do raio; torre −110; nunca mais que o pedido; dispensa some na hora; perdida volta só após 90 s; acampamento de guerra pronto em 38 s; reforços e apoio saem da base avançada; missão do acampamento paga uma vez |
+| `test/guerraApoioUI.py` (844×390 e 568×320) | passou, 0 erros; faixa da catapulta dentro da tela, limite 2, confirmar só catapultas, catapultas seguindo, pedra e poeira, Acampar pelo toque, base pronta, apoio saindo dela. Imagens em `verificacao/apoio/` |
+| Bateria do Capítulo 2, 105 partidas (Proteger a coluna e Cerco ao portão pedem 2 catapultas) | 102 vitórias, 2 derrotas, 1 no limite, 0 erros, 0 invasões antes da brecha; 612 pedras de apoio; 7 acampamentos de guerra, missão concluída em 6 partidas |
+| Bateria do Capítulo 1, `node test/bateria.js --seeds 8 --out` (216 partidas) | idêntica à versão anterior, partida a partida (JSON comparado) |
+| `android-elementos/teste.py` no APK 2.0.1 (versionCode 28) | passou: Capítulo 1 inteiro e Capítulo 2 (Valdória abre, modelos carregados, faixa das catapultas na escolta, pedido guardado: "1 em campo"), 0 erros. O passo do Capítulo 2 usava `inspectGame`, que só existe no modo de desenvolvimento; agora usa só a página |
+
 ## Modelos Meshy que faltam
 
 - ~~Retratos e modelo 3D do rei~~ — vêm do jogo da aldeia (Aldren, Valerius, Tharok, almirante), adaptados; ver `REAPROVEITAMENTO-ALDEIA.md`.

@@ -426,6 +426,48 @@ body.piloting #toasts:not(:empty) {
 .talents {
   grid-template-columns: repeat(2, 1fr);
 }
+/* 2.0 • Guerra: catapultas de apoio numa faixa acima dos soldados. */
+.heroSheet .support {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #3b3a2a99;
+  border: 1px solid #c9a45a88;
+}
+.support strong {
+  font-size: 14px;
+  display: flex;
+}
+.support .artTitle {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.support .artTitle .art {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.support small {
+  flex: 1;
+  opacity: 0.85;
+}
+.support section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.support button {
+  font-size: 20px;
+  min-width: 42px;
+  min-height: 34px;
+  padding: 2px;
+  background: #071d27b0;
+  color: #ffdc87;
+}
 .talents button {
   display: flex;
   flex-direction: row;

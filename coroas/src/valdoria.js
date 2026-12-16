@@ -16,8 +16,9 @@ import { dist, edge, wallDistance } from "./world.js";
 import { command, siege, note, owned, site, spawnUnit, stats } from "./game.js";
 import { candidates, homeThreat } from "./pilot.js";
 import { level, purse, life as lifeOf } from "./legacy.js";
-import { gainXP } from "./heroes.js";
+import { gainXP, incoming } from "./heroes.js";
 import { royalNotice } from "./relief.js";
+import { recrew } from "./camps.js";
 
 export const isWar = (s) => s?.chapter === 2 && !!s.war;
 const empireOf = (s) => s.teams.find((f) => f.imperial);
@@ -148,6 +149,7 @@ export function warStep(w, s) {
   imperial(w, s, e, me);
   if (t % 2 === 0) allied(w, s, e, me);
   convoy(w, s, e, me);
+  warCamps(w, s, me);
   missions(w, s, e, me);
 }
 
@@ -393,7 +395,7 @@ function roam(w, s, u, c, r) {
 function legionTarget(s, e, me, u) {
   const war = s.war;
   const ours = war.points.filter((p) => p.owner !== e.id);
-  const engine = war.engines.find((c) => c.hp > 0);
+  const engine = column(war).find((c) => c.hp > 0);
   // Metade das legiões caça a coluna de cerco; a outra disputa os campos.
   if (engine && war.phase === 3 && (!u || u.legion % 2 === 1)) return engine;
   if (ours.length) {
@@ -451,7 +453,7 @@ function allied(w, s, e, me) {
   const palace = site(s, e, "salao");
   let goal = null,
     tag = "";
-  const lead = war.engines.find((c) => c.hp > 0);
+  const lead = column(war).find((c) => c.hp > 0);
   if (war.phase >= 4 && breach) {
     tag = "cidade";
     goal = palace;
@@ -526,15 +528,18 @@ function engines(w, s, e, me) {
     C = G.cerco,
     step = 0.25;
   if (war.phase >= 3 && s.time >= war.nextEngine) {
-    const live = war.engines.filter((c) => c.hp > 0).length;
+    const live = column(war).filter((c) => c.hp > 0).length;
     if (live < C.catapultas) {
       const camp = w.towns[me.id];
       const at = w.near({ x: camp.x + (live - 1) * 4, z: camp.z - 22 });
       war.engines.push({ id: ++war.seq, team: me.id, ...at, hp: C.vida, max: C.vida, angle: Math.PI, state: "marcha", load: 0 });
-      war.nextEngine = s.time + (war.engines.length <= C.catapultas ? 6 : C.reposicao);
-      if (war.engines.length === 1) offer(s, "coluna", war.engines[0]);
+      const col = column(war);
+      war.nextEngine = s.time + (col.length <= C.catapultas ? 6 : C.reposicao);
+      if (col.length === 1) offer(s, "coluna", col[0]);
     } else war.nextEngine = s.time + 4;
   }
+  support(w, s, me);
+  impacts(s, e);
   if (war.engines.length > 8) war.engines = war.engines.filter((c) => c.hp > 0 || s.time - c.lost < 20);
   for (const c of war.engines) {
     if (c.hp <= 0) continue;
@@ -550,10 +555,15 @@ function engines(w, s, e, me) {
       if (c.hp <= 0) {
         c.hp = 0;
         c.lost = s.time;
-        war.nextEngine = Math.max(war.nextEngine, s.time + C.reposicao);
+        if (c.escort) war.nextSupport = Math.max(war.nextSupport ?? 0, s.time + G.apoio.reposicao);
+        else war.nextEngine = Math.max(war.nextEngine, s.time + C.reposicao);
         note(s, me.id, "Perdemos uma catapulta!", c);
         continue;
       }
+    }
+    if (c.escort) {
+      supportStep(w, s, e, me, c, step);
+      continue;
     }
     const target = engineTarget(s, e, c);
     if (!target) {
@@ -614,8 +624,122 @@ function engines(w, s, e, me) {
       }
     }
   }
-  if (war.mission?.kind === "coluna" && war.engines.every((c) => c.hp <= 0)) war.mission.failed = true;
+  if (war.mission?.kind === "coluna" && column(war).every((c) => c.hp <= 0)) war.mission.failed = true;
 }
+// Coluna de cerco do rei (as catapultas de apoio do herói ficam de fora).
+const column = (war) => war.engines.filter((c) => !c.escort);
+
+// ── Catapultas de apoio (pedidas na escolta do herói) ───────────────────────
+export const supportWanted = (s) => (isWar(s) ? s.war.support || 0 : 0);
+export const supportEngines = (s) => (isWar(s) ? s.war.engines.filter((c) => c.escort && c.hp > 0) : []);
+export function setSupport(s, n) {
+  if (!isWar(s) || s.winner != null) return false;
+  s.war.support = Math.max(0, Math.min(G.apoio.max, Math.floor(n) || 0));
+  return true;
+}
+// O rei manda as que faltam (uma perdida volta depois da reposição); as que
+// sobram voltam ao acampamento e saem do campo.
+function support(w, s, me) {
+  const war = s.war,
+    A = G.apoio,
+    want = war.support || 0,
+    live = war.engines.filter((c) => c.escort && c.hp > 0);
+  if (live.length > want) {
+    const gone = new Set(live.slice(want));
+    war.engines = war.engines.filter((c) => !gone.has(c));
+    return;
+  }
+  if (live.length >= want || s.time < (war.nextSupport ?? 0)) return;
+  const fwd = forwardCamp(w, s, me),
+    camp = fwd || w.towns[me.id];
+  const at = fwd ? w.near(fwd.gate || fwd) : w.near({ x: camp.x + (live.length ? 3 : -3), z: camp.z - 14 });
+  if (!at) return;
+  war.engines.push({ id: ++war.seq, team: me.id, ...at, hp: A.vida, max: A.vida, angle: Math.PI, state: "segue", load: A.cadencia - 1, escort: true });
+  war.nextSupport = s.time + 4;
+  if (!live.length) note(s, me.id, "Catapultas de apoio a caminho", at);
+}
+function supportStep(w, s, e, me, c, step) {
+  const A = G.apoio,
+    war = s.war;
+  const h = owned(s, me).find((u) => u.kind === "hero" && u.hp > 0);
+  // Alvo: inimigos agrupados perto do herói; senão, o edifício imperial ao alcance.
+  let target = null;
+  const foes = s.units.filter((u) => u.team === e.id && u.hp > 0 && u.kind !== "w" && u.tower == null && dist(u, c) < A.alcance && dist(u, c) > 6);
+  if (foes.length && h) {
+    let best = -1;
+    for (const u of foes) {
+      if (dist(u, h) > 26) continue;
+      const n = foes.filter((q) => dist(q, u) < A.raio).length;
+      if (n > best) (best = n), (target = u);
+    }
+  }
+  if (!target) {
+    const order = ["torre", "portao", "quartel", "estabulo", "ferreiro", "salao", "casa"];
+    target =
+      s.sites
+        .filter((b) => b.team === e.id && b.hp > 0 && edge(b, c) < A.alcance)
+        .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || dist(a, c) - dist(b, c))[0] || null;
+  }
+  // Lugar: atrás do herói, lado a lado.
+  let spot = null;
+  if (h) {
+    const k = c.id % 2 ? 1 : -1;
+    const bx = -Math.sin(h.angle || 0),
+      bz = -Math.cos(h.angle || 0);
+    spot = w.near({ x: h.x + bx * A.distancia - bz * k * 3, z: h.z + bz * A.distancia + bx * k * 3 }) || h;
+  }
+  const far = spot && dist(c, spot) > (target ? 22 : 5);
+  if (far) {
+    c.state = "marcha";
+    const q = w.next(c, spot);
+    if (q) {
+      const d = dist(c, q),
+        r = Math.min(1, (A.velocidade * step) / Math.max(d, 1e-6));
+      c.angle = Math.atan2(q.x - c.x, q.z - c.z);
+      c.x += (q.x - c.x) * r;
+      c.z += (q.z - c.z) * r;
+    }
+  }
+  c.load = Math.min(A.cadencia, c.load + step);
+  if (!target || far) {
+    if (!far) c.state = "segue";
+    return;
+  }
+  c.state = "arma";
+  c.angle = Math.atan2(target.x - c.x, target.z - c.z);
+  if (c.load < A.cadencia) return;
+  c.load = 0;
+  const to = { x: target.x, z: target.z };
+  war.shots.push({ from: { x: c.x, z: c.z }, to, at: s.time, engine: c.id, low: !target.type });
+  (war.impacts ??= []).push({ at: s.time + A.voo, ...to, site: target.type ? target.id : null });
+}
+// A pedra cai depois do voo: dano em área nos soldados ou no edifício.
+function impacts(s, e) {
+  const war = s.war,
+    A = G.apoio;
+  if (!war.impacts?.length) return;
+  const due = war.impacts.filter((p) => p.at <= s.time);
+  if (!due.length) return;
+  war.impacts = war.impacts.filter((p) => p.at > s.time);
+  for (const p of due) {
+    if (p.site != null) {
+      const b = s.sites[p.site];
+      if (!b || b.hp <= 0 || b.team !== e.id) continue;
+      b.hp = Math.max(0, b.hp - A.danoEdificio * (b.type === "salao" ? G.cerco.palacio : 1));
+      if (b.hp <= 0 && b.type !== "portao") {
+        b.ready = false;
+        b.destroyed = s.time;
+      }
+      continue;
+    }
+    for (const u of s.units)
+      if (u.team === e.id && u.hp > 0 && u.kind !== "w" && dist(u, p) < A.raio) {
+        u.hp -= incoming(s, u, A.danoTropa);
+        u.hurt = s.time;
+      }
+  }
+}
+
 // Portão-alvo: o de pé mais perto da catapulta (o sul primeiro, pela estrada).
 function engineTarget(s, e, c) {
   const open = gates(s);
@@ -645,6 +769,45 @@ function siegeSpot(w, s, b, c) {
 }
 
 // ── Reforços do rei ─────────────────────────────────────────────────────────
+// Base avançada: o acampamento de guerra pronto mais à frente (ou nenhum).
+export function forwardCamp(w, s, me) {
+  const home = w.towns[me.id];
+  return (
+    s.sites
+      .filter((b) => b.type === "acampamento" && b.team === me.id && b.ready && b.hp > 0 && dist(b, home) > 90)
+      .sort((a, b) => dist(b, home) - dist(a, home))[0] || null
+  );
+}
+// Onde o rei sugere erguer a base: na estrada, a caminho do portão mais perto.
+export function campSpotFor(w, s, me) {
+  const home = w.towns[me.id];
+  const gate = gates(s).sort((a, b) => dist(a, home) - dist(b, home))[0];
+  if (!gate) return null;
+  const d = Math.max(dist(gate, home), 1),
+    k = Math.min(1, G.acampamento.ponto / d),
+    side = G.acampamento.lado;
+  // Ao lado da estrada (perpendicular ao caminho aldeia → portão).
+  const x = gate.x + (home.x - gate.x) * k - ((home.z - gate.z) / d) * side,
+    z = gate.z + (home.z - gate.z) * k + ((home.x - gate.x) / d) * side;
+  return w.near({ x: Math.round(x), z: Math.round(z) });
+}
+// Obra de guerra abandonada (destacamento morto): o rei manda outro.
+function warCamps(w, s, me) {
+  for (const b of s.sites) {
+    if (b.type !== "acampamento" || b.team !== me.id || b.ready || !b.started || b.hp <= 0) continue;
+    if (s.units.some((u) => u.camp === b.id && u.hp > 0)) {
+      b.empty = null;
+      continue;
+    }
+    b.empty ??= s.time;
+    if (s.time - b.empty < G.acampamento.reenvio) continue;
+    const n = recrew(w, s, me, b);
+    if (n) {
+      b.empty = null;
+      note(s, me.id, "Novo destacamento à obra · ×" + n, b);
+    }
+  }
+}
 function convoy(w, s, e, me) {
   const war = s.war,
     R = G.reforcos;
@@ -654,12 +817,15 @@ function convoy(w, s, e, me) {
   const army = owned(s, me).filter(soldier).length;
   if (army >= R.limite) return; // o rei não manda mais do que o acampamento sustenta
   const from = w.near(w.map.clareiras?.find((c) => c.k === "x0") || { x: -96, z: 210 });
+  // Com base avançada, os reforços se reúnem lá.
+  const fwd = forwardCamp(w, s, me);
+  const base = fwd ? w.near(fwd.gate || fwd) || w.towns[me.id] : w.towns[me.id];
   const ids = [];
   for (let i = 0; i < (siege ? R.cerco.tamanho : R.tamanho); i++) {
     const kind = R.tipos[(i + war.legions) % R.tipos.length];
     const u = spawnUnit(s, me, w.near({ x: from.x + (i % 2) * 2, z: from.z + Math.floor(i / 2) * 2 }));
     Object.assign(u, { kind, hp: stats[kind][0], convoy: true });
-    command(w, [u], w.towns[me.id]);
+    command(w, [u], base);
     ids.push(u.id);
   }
   war.convoy = { ids, at: s.time, x: from.x, z: from.z };
@@ -758,7 +924,7 @@ function missions(w, s, e, me) {
   // 6) Acampamento na frente (se ainda não houver um nosso fora da base).
   const camp = s.sites.some((b) => b.type === "acampamento" && b.team === me.id && (b.ready || b.started) && dist(b, w.towns[me.id]) > 90);
   if (!camp && war.phase >= 2 && s.time > 120) {
-    const spot = w.map.clareiras?.find((c) => c.k === "x2" || c.k === "x3");
+    const spot = campSpotFor(w, s, me);
     if (spot) return offer(s, "acampamento", spot);
   }
 }
@@ -790,7 +956,7 @@ function check(w, s, e, me, m, h) {
     case "acampamento":
       return s.sites.some((b) => b.type === "acampamento" && b.team === me.id && b.ready && dist(b, m) < 40);
     case "coluna":
-      return s.war.breached.length > 0 && s.war.engines.some((c) => c.hp > 0);
+      return s.war.breached.length > 0 && column(s.war).some((c) => c.hp > 0);
   }
   return false;
 }
