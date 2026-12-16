@@ -1,0 +1,146 @@
+<!doctype html><html><body style="margin:0;background:#20262d">
+<!-- Ferramenta de desenvolvimento (não entra no build): monta os retratos dos reis
+     (1.18) a partir das pinturas trazidas do jogo da aldeia (assets-src/aldeia/retratos):
+     cor levada à paleta do reino, luz de recorte e moldura com o brasão (sem coroa
+     desenhada por cima — a pintura fica como é).
+     Uso: test/retratosReis.py grava public/reis/*.webp -->
+<canvas id="c" width="320" height="320"></canvas>
+<script type="module">
+import { flags, cloth, trim } from "/src/heraldry.js";
+
+const S = 320;
+// Retrato do rei: pintura e onde ela entra no quadro.
+// grade: troca de matiz por faixa [de°, até°] → alvo° (saturação × s, luz × l).
+const KINGS = [
+  {
+    id: "aurora", team: 0, src: "aldren",
+    at: [16, 16, 288], // pintura colada neste ponto e tamanho (preenche a moldura)
+    grade: [[195, 250, 225, 1.15, 1]],
+    rim: "#8fc8ff",
+  },
+  {
+    id: "areia", team: 1, src: "tharok",
+    at: [16, 16, 288],
+    grade: [[180, 260, 32, 0.55, 1.02], [60, 170, 38, 0.5, 1]],
+    rim: "#ffb35c",
+  },
+  {
+    id: "falcao", team: 2, src: "valerius",
+    at: [16, 16, 288],
+    grade: [[55, 185, 350, 2.4, 1.22]],
+    rim: "#ff8a9a",
+  },
+];
+
+// ---------------------------------------------------------------- cor
+function rgb2hsl(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hsl2rgb(h, s, l) {
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0), f(8), f(4)];
+}
+function grade(ctx, rules, W = S, H = S) {
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    let [h, s, l] = rgb2hsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+    for (const [a, b, to, ks, kl] of rules) {
+      if (h < a || h > b || s < 0.08) continue;
+      // borda suave da faixa (sem recortes duros)
+      const w = Math.min(1, (h - a) / 12, (b - h) / 12);
+      const hh = to, ss = Math.min(1, s * ks), ll = Math.min(1, l * kl);
+      const [r2, g2, b2] = hsl2rgb(hh, ss, ll), [r1, g1, b1] = hsl2rgb(h, s, l);
+      [h, s, l] = rgb2hsl(r1 + (r2 - r1) * w, g1 + (g2 - g1) * w, b1 + (b2 - b1) * w);
+      break;
+    }
+    const [r, g, b] = hsl2rgb(h, s, l);
+    d[i] = r * 255; d[i + 1] = g * 255; d[i + 2] = b * 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// ---------------------------------------------------------------- moldura
+function frame(g, k) {
+  const gold = trim[k.team], deep = cloth[k.team];
+  const metal = g.createLinearGradient(0, 0, S, S);
+  metal.addColorStop(0, "#fff6d8");
+  metal.addColorStop(0.35, k.team === 2 ? "#c9ccd4" : "#d6ae56");
+  metal.addColorStop(0.7, k.team === 2 ? "#7d818c" : "#8a6224");
+  metal.addColorStop(1, "#fff1c2");
+  // faixa externa no pano do reino, filete de metal dos dois lados
+  g.lineJoin = "round";
+  g.strokeStyle = deep; g.lineWidth = 14; g.strokeRect(7, 7, S - 14, S - 14);
+  g.strokeStyle = metal; g.lineWidth = 4; g.strokeRect(2, 2, S - 4, S - 4); g.strokeRect(14, 14, S - 28, S - 28);
+  g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 1.5; g.strokeRect(16.5, 16.5, S - 33, S - 33);
+  // cantos: losango de metal com pedra do reino
+  for (const [x, y] of [[8, 8], [S - 8, 8], [8, S - 8], [S - 8, S - 8]]) {
+    g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
+    g.fillStyle = metal; g.fillRect(-11, -11, 22, 22);
+    g.fillStyle = k.rim; g.fillRect(-5, -5, 10, 10);
+    g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 1; g.strokeRect(-11, -11, 22, 22);
+    g.restore();
+  }
+  // brasão do reino no pé da moldura
+  const f = flags[k.team], h = 62, w = (f.width / f.height) * h;
+  g.save();
+  g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8; g.shadowOffsetY = 2;
+  g.drawImage(f, S / 2 - w / 2, S - h - 2, w, h);
+  g.restore();
+  void gold;
+}
+
+// ---------------------------------------------------------------- montagem
+const out = document.getElementById("c"), g = out.getContext("2d", { willReadFrequently: true });
+const pics = {};
+async function pic(name) {
+  if (!pics[name]) {
+    const im = new Image();
+    im.src = "/assets-src/aldeia/retratos/" + name + ".webp";
+    await im.decode();
+    pics[name] = im;
+  }
+  return pics[name];
+}
+window.make = async (id, over = {}) => {
+  const k = { ...KINGS.find((x) => x.id === id), ...over };
+  const im = await pic(k.src), [ox, oy, size] = k.at;
+  g.save();
+  g.clearRect(0, 0, S, S);
+  // 1. fundo: a própria pintura ampliada e desfocada
+  g.filter = "blur(9px) brightness(.8)";
+  g.drawImage(im, -40, -40, S + 80, S + 80);
+  g.filter = "none";
+  // 2. pintura com bordas esmaecidas (máscara suave) sobre o fundo
+  const t = document.createElement("canvas");
+  t.width = t.height = size;
+  const tg = t.getContext("2d");
+  tg.imageSmoothingQuality = "high";
+  tg.drawImage(im, 0, 0, size, size);
+  tg.globalCompositeOperation = "destination-in";
+  const mx = tg.createLinearGradient(0, 0, size, 0);
+  mx.addColorStop(0, "rgba(0,0,0,0)"); mx.addColorStop(0.04, "#000"); mx.addColorStop(0.96, "#000"); mx.addColorStop(1, "rgba(0,0,0,0)");
+  tg.fillStyle = mx; tg.fillRect(0, 0, size, size);
+  g.drawImage(t, ox, oy);
+  // 3. cor do reino
+  grade(g, k.grade);
+  // 4. luz de recorte do reino e vinheta
+  const rim = g.createLinearGradient(S, 0, S * 0.55, S * 0.4);
+  rim.addColorStop(0, k.rim + "55"); rim.addColorStop(1, k.rim + "00");
+  g.globalCompositeOperation = "soft-light";
+  g.fillStyle = rim; g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = "source-over";
+  const vig = g.createRadialGradient(S / 2, S * 0.45, S * 0.3, S / 2, S / 2, S * 0.72);
+  vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,.55)");
+  g.fillStyle = vig; g.fillRect(0, 0, S, S);
+  // 5. moldura
+  frame(g, k);
+  g.restore();
+  return out.toDataURL("image/webp", 0.92);
+};
+window.ready = true;
+</script></body></html>

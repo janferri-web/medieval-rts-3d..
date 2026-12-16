@@ -1,5 +1,5 @@
 import { pic, skillArt } from "./art.js";
-import { portrait } from "./portraits.js";
+import { heroFace as portrait } from "./portraits.js";
 import { heroes } from "./game.js";
 import { paths, pairs, paired } from "./mastery.js";
 import { heroHealth, gear, refund } from "./heroes.js";

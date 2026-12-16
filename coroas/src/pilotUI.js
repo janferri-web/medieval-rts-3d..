@@ -346,7 +346,7 @@ import {
 import { title } from "./game.js";
 import { cooldown } from "./heroes.js";
 import { illustrate } from "./art.js";
-import { portrait } from "./portraits.js";
+import { heroFace as portrait } from "./portraits.js";
 import { heroes } from "./game.js";
 
 export function escortSheet(w, s, f, draft) {

@@ -1,5 +1,5 @@
 import { branches, pairPreview } from "./masteryUI.js";
-import { portrait } from "./portraits.js";
+import { heroFace as portrait } from "./portraits.js";
 import { spellTime } from "./mastery.js";
 import { pic, skillArt } from "./art.js";
 import {

@@ -5,7 +5,7 @@ import { GEMAS } from "./config/melhorias.js";
 import { combatUnits } from "./pirates.js";
 import { meters, selfCast, technique, lower, lockOn } from "./seals.js";
 import { shopSheet, setShopSlot } from "./royalShop.js";
-import { portrait } from "./portraits.js";
+import { portrait, heroFace, kingImage } from "./portraits.js";
 import { trade, selectTalent, level as heroLevel } from "./legacy.js";
 import { sidestep, switchWeapon } from "./pilot.js";
 import { startRecall, cancelRecall } from "./recall.js";
@@ -238,10 +238,14 @@ async function start() {
     location = point;
     priority = event?.priority ?? 1;
     const host = $("toasts");
+    // 1.18: o rei fala com retrato e título (Modo Herói). Entrada e saída animadas.
+    const king = event?.royal && s.teams[s.player]?.heroMode;
     host.className =
       (point ? "linked " : "") +
       (priority === 3 ? "urgent " : "") +
-      (event?.royal ? "royal" : "");
+      (event?.royal ? "royal " : "") +
+      (king ? "king" : "");
+    host.style.setProperty("--life", seconds + "s");
     const symbol = /ataque|ruínas|rivais/i.test(msg)
       ? "battle"
       : /Obra|constru/i.test(msg)
@@ -249,13 +253,16 @@ async function start() {
         : /trabalhador|livres/i.test(msg)
           ? "people"
           : "aim";
-    host.innerHTML =
-      (event?.royal && s.teams[s.player]?.heroMode
-        ? '<i class="kingCrest">' + crests[s.player] + "</i>"
-        : "") +
-      (event?.icon || pic(symbol)) +
-      "<span></span>";
-    host.lastChild.textContent = msg;
+    host.innerHTML = king
+      ? '<img class="kingFace" alt="" draggable="false" src="' +
+        kingImage(s.player) +
+        '"><span class="kingSays"><b>Rei de ' +
+        names[s.player] +
+        "</b><span></span></span>"
+      : (event?.icon || pic(symbol)) + "<span></span>";
+    (king ? host.querySelector(".kingSays span") : host.lastChild).textContent = msg;
+    void host.offsetWidth;
+    host.classList.add("enter");
     if (event?.full) host.title = event.full;
     else host.removeAttribute("title");
     if (point) host.insertAdjacentHTML("beforeend", pic("aim", "jump"));
@@ -1121,7 +1128,12 @@ async function start() {
             .map((e, i) =>
               btn(
                 "locate-" + i,
-                notice(e.msg, wildlifeSeal).icon + "<span>" + e.msg + "</span>",
+                (notice(e.msg, wildlifeSeal).royal && me().heroMode
+                  ? '<img class="kingMini" alt="" src="' + kingImage(s.player) + '">'
+                  : notice(e.msg, wildlifeSeal).icon) +
+                  "<span>" +
+                  e.msg +
+                  "</span>",
                 time(e.time) + (e.point ? "　⌖" : ""),
                 "logEntry",
                 !e.point,
@@ -1259,7 +1271,7 @@ async function start() {
       if (me().heroMode) {
         const win = s.winner === s.player;
         body =
-          `<div class="endBanner ${win ? "win" : s.winner === -1 ? "" : "lose"}">${crests[s.player]}${portrait(me())}<span><b>${win ? "Vitória" : s.winner === -1 ? "Empate" : "Derrota"}</b><small>${heroes[s.player]} · nível ${heroLevel(me())} · ${me().heroXP || 0} XP</small></span></div>` +
+          `<div class="endBanner ${win ? "win" : s.winner === -1 ? "" : "lose"}">${crests[s.player]}${heroFace(me())}<span><b>${win ? "Vitória" : s.winner === -1 ? "Empate" : "Derrota"}</b><small>${heroes[s.player]} · nível ${heroLevel(me())} · ${me().heroXP || 0} XP</small></span></div>` +
           body;
       }
       if (careerResult) {

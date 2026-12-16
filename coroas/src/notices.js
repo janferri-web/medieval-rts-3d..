@@ -35,12 +35,17 @@ export function notice(msg, seal) {
     const body = msg.slice(15);
     const plain = body.includes(" soldados") || body.includes(" soldado ");
     const turned = body.startsWith("Redirecionada");
+    // 1.18: o rei fala da marcha em primeira pessoa (frase curta).
+    const [road, men, when] = body.split(" • ");
+    const said = plain
+      ? when === "partiu"
+        ? "Marcha em curso · " + road + " · ×" + parseInt(men)
+        : "Marcha pronta · " + road + " · ×" + parseInt(men)
+      : turned
+        ? "Marcha desviada: defendam a praça!"
+        : "Marcha " + body.charAt(0).toLowerCase() + body.slice(1);
     return {
-      ...item(
-        turned ? "shield" : "flag",
-        plain ? body : "Marcha " + body.charAt(0).toLowerCase() + body.slice(1),
-        turned ? 3 : 2,
-      ),
+      ...item(turned ? "shield" : "flag", said, turned ? 3 : 2),
       royal: true,
       march: true,
       full: msg,
@@ -50,15 +55,15 @@ export function notice(msg, seal) {
     const body = msg.slice(6);
     const soldiers = body.match(/Enviei (\d+|um) soldado/);
     const [key, text] = soldiers
-      ? ["helmet", "Reforços a caminho · ×" + (soldiers[1] === "um" ? 1 : soldiers[1])]
+      ? ["helmet", "Estou enviando reforços · ×" + (soldiers[1] === "um" ? 1 : soldiers[1])]
       : body.startsWith("Enviei reforços")
-        ? ["flag", "Reforços à frente"]
+        ? ["flag", "Reforços à sua frente!"]
         : body.startsWith("Sem reservas")
-          ? ["shield", "Sem reservas. Recue!"]
+          ? ["shield", "Não temos soldados disponíveis."]
           : body.startsWith("Poucos recursos")
             ? ["gold", "Poucos recursos. Recue!"]
             : body.startsWith("Proteja")
-              ? ["shield", "Proteja a praça!"]
+              ? ["shield", "A aldeia está sob ataque!"]
               : advice(body);
     return {
       ...item(key, text, body.startsWith("Proteja") ? 3 : 2),

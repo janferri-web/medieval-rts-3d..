@@ -15,9 +15,9 @@ regras de jogo daqui (tick determinista, simulação separada da vista).
 
 | Pasta | Recurso | Uso no Três Coroas | Versão | Adaptação |
 |---|---|---|---|---|
-| `retratos/` | Aldren, Valerius, Tharok (pintados) | Retratos dos reis nos avisos | 1.18 | Aldren → Aurora; Valerius → Falcão (verde do manto e da bandeira levado ao carmim, águia vira falcão de prata); Tharok → Areia (tons de areia e laranja); coroa e moldura do reino |
+| `retratos/` | Aldren, Valerius, Tharok (pintados) | Retratos dos reis nos avisos | 1.18 | Aldren → Aurora; Valerius → Falcão (verde do manto e da bandeira levado ao carmim); Tharok → Areia (tons de areia e laranja); moldura do reino com o brasão (sem coroa por cima, a pedido) |
 | `reis/` | `rp_rei_branor.glb` | Referência; o rosto é o de Branor/Nadir, então não serve de rei (o rei precisa ser outro rosto) | — | — |
-| `personagens/` | `cc_almirante` (carmim, brasão de falcão) | Rei de Falcão em 3D no Salão e na tela de recompensas | 1.18/1.20 | Coroa (`equipamentos/coroa_comandante.glb`) no osso da cabeça |
+| `personagens/` | `cc_almirante` (carmim, brasão de falcão) | Nobre de Falcão (tela de recompensas, Valdória) | 1.20/2.0 | Tintura do reino |
 | `personagens/` | `cc_infantaria`, `leal_a`, `leal_b`, `barb_guerreiro` | Guardas do acampamento, soldados de Valdória e variedade das tropas | 1.19/2.0 | Mesmo formato dos nossos (`.gltf.json` + albedo/normal/orm) e mesmo esqueleto; tintura de roupa pela cor do reino |
 | `acampamento/` | tenda de comando, paliçada, estandarte, provisões, abrigo, fogueira (`rp_acampamento_branor`), base militar, torre de vigia | Acampamentos militares | 1.19 | Lona e estandarte com o pano e o brasão do reino; montagem por etapas (os soldados constroem) |
 | `cerco/` | `Catapult.ts` (mangonela procedural com braço animado e tripulação) | Colunas de cerco da grande guerra (IA) | 2.0 | Portada para JS; madeira e ferro com os materiais das nossas torres, almofada e estandarte nas cores do reino |
