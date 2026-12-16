@@ -1,0 +1,55 @@
+<!doctype html><html><body style="margin:0;background:#cfdedf;overflow:hidden">
+<!-- Ferramenta de desenvolvimento (não entra no build): prévia da catapulta de cerco
+     nas três cores de reino, com a luz e o tom da partida. Uso: test/catapultaVisual.py -->
+<canvas id="c"></canvas>
+<script type="module">
+import * as T from "three";
+import { catapultFactory } from "/src/catapult.js";
+const W = innerWidth, H = innerHeight;
+const r = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.setPixelRatio(1);
+r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.23; r.outputColorSpace = T.SRGBColorSpace;
+const scene = new T.Scene();
+scene.background = new T.Color(0xcfdedf);
+scene.fog = new T.FogExp2(0xc6d6d0, 0.0044);
+const sun = new T.DirectionalLight(0xffe6bd, 2.6);
+sun.position.set(14, 22, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+sun.shadow.normalBias = 0.04;
+scene.add(new T.HemisphereLight(0xfff7ec, 0xcac6bb, 1.53), sun);
+const tl = new T.TextureLoader(), load = (n) => tl.loadAsync("/textures/" + n + ".webp");
+const [wood, woodNormal, stone, grass] = await Promise.all(["castle_wood_albedo", "castle_wood_normal", "castle_stone_albedo", "terrain_grass_albedo"].map(load));
+grass.wrapS = grass.wrapT = T.RepeatWrapping; grass.repeat.set(8, 8); grass.colorSpace = T.SRGBColorSpace;
+stone.colorSpace = T.SRGBColorSpace;
+const ground = new T.Mesh(new T.CircleGeometry(40, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: grass, roughness: 1 }));
+ground.receiveShadow = true; scene.add(ground);
+const make = catapultFactory({ wood, woodNormal, stone });
+const list = [0, 1, 2].map((team, i) => {
+  const k = make(team);
+  k.root.position.set((i - 1) * 5.2, 0, i === 1 ? -1.5 : 0);
+  k.root.rotation.y = 0.55 + (i - 1) * 0.15;
+  scene.add(k.root);
+  return k;
+});
+const cam = new T.PerspectiveCamera(34, W / H, 0.1, 200);
+let tris = 0;
+list[0].root.traverse((o) => { if (o.isMesh) tris += o.geometry.attributes.position.count / 3; });
+const solo = make(0), box = new T.Box3().setFromObject(solo.root);
+let draws = 0; solo.root.traverse((o) => { if (o.isMesh) draws++; });
+// vistas: grupo (três reinos), detalhe de um, disparo (braço no batente), câmera da partida
+window.view = (name, hide = false) => {
+  list.forEach((k) => { k.root.visible = !hide; k.pose(1); });
+  if (name === "grupo") { cam.position.set(9, 6.5, 13); cam.lookAt(0, 1.2, -0.5); }
+  if (name === "detalhe" || name === "disparo") {
+    list.forEach((k, i) => (k.root.visible = !hide && i === 1));
+    if (name === "disparo") list[1].pose(0, 0.6);
+    cam.position.set(-6.5, 3.6, 5.5); cam.lookAt(0, 1.6, -1.5);
+  }
+  if (name === "partida") { cam.fov = 38; cam.position.set(0, 26, 24); cam.lookAt(0, 0, 0); }
+  cam.updateProjectionMatrix();
+  r.render(scene, cam);
+  return { tris: Math.round(tris), size: box.getSize(new T.Vector3()).toArray().map((v) => +v.toFixed(2)), draws };
+};
+window.ready = true;
+</script></body></html>
