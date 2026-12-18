@@ -72,7 +72,7 @@ export class BladeTrail {
 
 /** Partículas pontuais (faíscas aditivas ou gotas de sangue). */
 class Particles {
-  constructor(scene, n, additive) {
+  constructor(scene, n, additive, opt = {}) {
     this.n = n;
     this.p = new Float32Array(n * 3);
     this.v = new Float32Array(n * 3);
@@ -82,6 +82,7 @@ class Particles {
     this.size = new Float32Array(n);
     this.drag = new Float32Array(n);
     this.grav = new Float32Array(n);
+    this.grow = new Float32Array(n);
     this.i = 0;
     this.geo = new T.BufferGeometry();
     this.geo.setAttribute("position", new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage));
@@ -93,18 +94,18 @@ class Particles {
       transparent: true,
       depthWrite: false,
       blending: additive ? T.AdditiveBlending : T.NormalBlending,
-      uniforms: { scale: { value: 400 } },
+      uniforms: { scale: { value: 400 }, alpha: { value: opt.alpha ?? 1 } },
       vertexShader: `attribute vec3 color; attribute float fade; attribute float psize; uniform float scale; varying vec3 vC; varying float vF;
         void main(){ vC = color; vF = fade; vec4 mv = modelViewMatrix*vec4(position,1.);
           gl_PointSize = fade > 0. ? psize*scale/-mv.z : 0.; gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `varying vec3 vC; varying float vF; void main(){ float d = length(gl_PointCoord-.5);
-        float a = smoothstep(.5, ${additive ? ".0" : ".32"}, d); gl_FragColor = vec4(vC, a*vF); }`,
+      fragmentShader: `uniform float alpha; varying vec3 vC; varying float vF; void main(){ float d = length(gl_PointCoord-.5);
+        float a = smoothstep(.5, ${additive || opt.soft ? ".0" : ".32"}, d); gl_FragColor = vec4(vC, a*vF*alpha); }`,
     });
     this.points = new T.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
     scene.add(this.points);
   }
-  emit(x, y, z, vx, vy, vz, life, size, r, g, b, drag = 1, grav = 1) {
+  emit(x, y, z, vx, vy, vz, life, size, r, g, b, drag = 1, grav = 1, grow = 0) {
     const i = this.i;
     this.i = (this.i + 1) % this.n;
     this.p.set([x, y, z], i * 3);
@@ -114,6 +115,7 @@ class Particles {
     this.size[i] = size;
     this.drag[i] = drag;
     this.grav[i] = grav;
+    this.grow[i] = grow;
   }
   update(dt, onLand) {
     for (let i = 0; i < this.n; i++) {
@@ -135,9 +137,11 @@ class Particles {
         this.life[i] = 0;
       }
       this.fade[i] = Math.max(0, Math.min(1, this.life[i] / this.max[i] * 2));
+      if (this.grow[i]) this.size[i] *= 1 + this.grow[i] * dt;
     }
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.color.needsUpdate = true;
+    this.geo.attributes.psize.needsUpdate = true;
     this.geo.attributes.fade.needsUpdate = true;
     this.geo.attributes.psize.needsUpdate = true;
   }
@@ -174,7 +178,7 @@ class Decals {
     this.i = 0;
     this.mesh = new T.InstancedMesh(
       new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new T.MeshStandardMaterial({ color: 0x2c0303, alphaMap: splatTexture(), transparent: true, depthWrite: false, roughness: 0.35, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }),
+      new T.MeshStandardMaterial({ color: 0x4a0505, alphaMap: splatTexture(), transparent: true, depthWrite: false, roughness: 0.35, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 }),
       n,
     );
     this.mesh.receiveShadow = true;
@@ -187,6 +191,7 @@ class Decals {
     this.q = new T.Quaternion();
     this.up = new T.Vector3(0, 1, 0);
     this.last = 0;
+    this.grows = [];
   }
   add(x, z, size, now) {
     if (now - this.last < 0.02) return;
@@ -197,6 +202,102 @@ class Decals {
     this.mesh.setMatrixAt(this.i, this.m);
     this.i = (this.i + 1) % this.n;
     this.mesh.instanceMatrix.needsUpdate = true;
+    return this.i === 0 ? this.n - 1 : this.i - 1;
+  }
+  /** poça que se espalha devagar debaixo do corpo caído */
+  pool(x, z, size, now, dur = 2.2, delay = 0) {
+    this.last = -1;
+    const i = this.add(x, z, 0.01, now);
+    this.grows.push({ i, x, z, size, t: -delay, dur, rot: Math.random() * 6.28, sq: 0.75 + Math.random() * 0.4, y: 0.016 + (i % 7) * 0.0015 });
+  }
+  update(dt) {
+    for (let j = this.grows.length - 1; j >= 0; j--) {
+      const g = this.grows[j];
+      g.t += dt;
+      const k = Math.max(0, Math.min(1, g.t / g.dur)), e = 1 - (1 - k) * (1 - k);
+      const s = 0.01 + g.size * e;
+      this.q.setFromAxisAngle(this.up, g.rot);
+      this.m.compose(new T.Vector3(g.x, g.y, g.z), this.q, new T.Vector3(s, 1, s * g.sq));
+      this.mesh.setMatrixAt(g.i, this.m);
+      this.mesh.instanceMatrix.needsUpdate = true;
+      if (k >= 1) this.grows.splice(j, 1);
+    }
+  }
+}
+
+/** Brilho branco em estrela de quatro pontas no ponto do corte (como nos jogos de samurai do PS2). */
+function starTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const ray = (ang, len, w) => {
+    g.save();
+    g.translate(64, 64);
+    g.rotate(ang);
+    const gr = g.createLinearGradient(-len, 0, len, 0);
+    gr.addColorStop(0, "rgba(255,255,255,0)");
+    gr.addColorStop(0.5, "rgba(255,255,255,1)");
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(-len, 0);
+    g.lineTo(0, -w);
+    g.lineTo(len, 0);
+    g.lineTo(0, w);
+    g.closePath();
+    g.fill();
+    g.restore();
+  };
+  ray(0, 62, 3.2);
+  ray(Math.PI / 2, 62, 3.2);
+  ray(Math.PI / 4, 30, 2);
+  ray(-Math.PI / 4, 30, 2);
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 18);
+  r.addColorStop(0, "rgba(255,255,255,1)");
+  r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+
+class Glints {
+  constructor(scene, n = 8) {
+    const tex = starTexture();
+    this.items = [];
+    for (let i = 0; i < n; i++) {
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, opacity: 0 }));
+      sp.visible = false;
+      sp.renderOrder = 5;
+      scene.add(sp);
+      this.items.push({ sp, t: 1, dur: 0.2, s: 1 });
+    }
+    this.i = 0;
+  }
+  add(p, s = 1) {
+    const it = this.items[this.i];
+    this.i = (this.i + 1) % this.items.length;
+    it.sp.position.set(p.x, p.y, p.z);
+    it.sp.material.rotation = (Math.random() - 0.5) * 0.5;
+    it.t = 0;
+    it.dur = 0.16 + 0.06 * s;
+    it.s = s;
+    it.sp.visible = true;
+  }
+  update(dt) {
+    for (const it of this.items) {
+      if (!it.sp.visible) continue;
+      it.t += dt;
+      const k = it.t / it.dur;
+      if (k >= 1) {
+        it.sp.visible = false;
+        continue;
+      }
+      const sc = it.s * (0.55 + 0.6 * Math.sin(Math.min(1, k * 1.6) * Math.PI * 0.5));
+      it.sp.scale.set(sc, sc, 1);
+      it.sp.material.opacity = k < 0.25 ? 1 : 1 - (k - 0.25) / 0.75;
+    }
   }
 }
 
@@ -279,6 +380,8 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.vol = 0.8;
+    // sons de combate desligados por enquanto (a pedido); o vento ao fundo continua
+    this.muted = true;
   }
   unlock() {
     if (this.ctx) {
@@ -339,7 +442,7 @@ export class Sound {
     o.stop(t0 + dur + 0.05);
   }
   play(kind, k = 1) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + 0.005;
     switch (kind) {
       case "swing":
@@ -630,7 +733,10 @@ export class Fx {
   constructor(scene) {
     this.scene = scene;
     this.sparks = new Particles(scene, 500, true);
-    this.blood = new Particles(scene, 700, false);
+    this.blood = new Particles(scene, 300, false);
+    // névoa de sangue: nuvem vermelho-escura e translúcida colada ao corpo no corte (estilo PS2)
+    this.gore = new Particles(scene, 420, false, { soft: true, alpha: 0.72 });
+    this.glints = new Glints(scene);
     this.decals = new Decals(scene);
     this.rings = new Rings(scene);
     this.souls = new Souls(scene);
@@ -660,16 +766,45 @@ export class Fx {
       this.sparks.emit(p.x, p.y, p.z, vx, Math.sin(b) * sp + 2, vz, 0.18 + Math.random() * 0.35, 0.05 + Math.random() * 0.05, 1, 0.75 + 0.25 * w, 0.35 + 0.5 * w, 2.5, 0.6);
     }
   }
-  bloodAt(p, dir, n = 26, force = 1) {
-    for (let i = 0; i < n; i++) {
-      const sp = (2 + Math.random() * 4.5) * force;
-      const sx = (Math.random() - 0.5) * 2.2, sz = (Math.random() - 0.5) * 2.2;
-      const dk = 0.3 + Math.random() * 0.35;
-      this.blood.emit(p.x, p.y, p.z, dir.x * sp + sx, 1.2 + Math.random() * 3 * force, dir.z * sp + sz, 1.2, 0.06 + Math.random() * 0.09, dk, 0.01, 0.015, 0.6, 1);
+  /**
+   * Sangue no corte, como nos jogos de samurai do PS2 dos vídeos: em vez de jorros de gotas,
+   * uma nuvem vermelho-escura e translúcida que aparece colada ao corpo, ao longo do corte,
+   * se espalha um pouco no sentido do golpe e some em meio segundo; um brilho branco em estrela
+   * no ponto de contato da lâmina; só os golpes fortes soltam umas poucas gotas.
+   * `n` e `force` mantêm a escala antiga (n≈20 golpe leve, 40 forte, 60 morte, 120 execução).
+   */
+  bloodAt(p, dir, n = 26, force = 1, glint = true) {
+    const k = Math.max(0.25, Math.min(2, n / 30));
+    const px = -dir.z, pz = dir.x; // linha do corte, de lado em relação ao golpe
+    // 1) nuvem: bolos grandes e macios, vermelho-sangue, que se abrem e derivam no sentido do golpe
+    const m = Math.round(6 + 6 * k);
+    const span = 0.28 + 0.2 * k;
+    for (let i = 0; i < m; i++) {
+      const s = (Math.random() - 0.5) * 2 * span;
+      const y = p.y + (Math.random() - 0.4) * 0.45 - Math.abs(s) * 0.2;
+      const sp = (0.45 + Math.random() * 0.9) * force;
+      const side = (Math.random() - 0.5) * 0.6;
+      const r = 0.38 + Math.random() * 0.2, gg = 0.02 + Math.random() * 0.03;
+      this.gore.emit(p.x + px * s + dir.x * 0.12, y, p.z + pz * s + dir.z * 0.12, dir.x * sp + px * side, 0.05 + Math.random() * 0.3, dir.z * sp + pz * side, 0.55 + Math.random() * 0.35 * k, 0.26 + Math.random() * 0.22, r, gg, gg * 1.1, 2.2, 0.04, 1.1);
     }
-    // névoa vermelha no ponto do corte
-    for (let i = 0; i < 6; i++)
-      this.blood.emit(p.x, p.y, p.z, dir.x * 1.5 + (Math.random() - 0.5), 0.4 + Math.random(), dir.z * 1.5 + (Math.random() - 0.5), 0.35, 0.3 + Math.random() * 0.2, 0.55, 0.02, 0.02, 4, 0.05);
+    // 2) borrifo fino ao longo do corte: grãos pequenos que saem na linha da lâmina e somem rápido
+    const f = Math.round(6 + 6 * k);
+    for (let i = 0; i < f; i++) {
+      const s = (Math.random() - 0.5) * 2 * span;
+      const sp = (1.4 + Math.random() * 2.2) * force;
+      this.gore.emit(p.x + px * s, p.y + (Math.random() - 0.5) * 0.3, p.z + pz * s, dir.x * sp + px * (Math.random() - 0.5) * 1.2, 0.3 + Math.random() * 0.8, dir.z * sp + pz * (Math.random() - 0.5) * 1.2, 0.3 + Math.random() * 0.2, 0.07 + Math.random() * 0.07, 0.5, 0.03, 0.035, 3.5, 0.35, 0.6);
+    }
+    // poucas gotas pequenas e escuras, só nos golpes fortes, mortes e execuções
+    const d = k > 1.1 ? Math.round(2 + 3 * (k - 1)) : 0;
+    for (let i = 0; i < d; i++) {
+      const sp = 1 + Math.random() * 1.8 * force, sx = (Math.random() - 0.5) * 1.2, sz = (Math.random() - 0.5) * 1.2;
+      this.blood.emit(p.x, p.y, p.z, dir.x * sp + sx, 0.6 + Math.random() * 1.4, dir.z * sp + sz, 0.9, 0.035 + Math.random() * 0.03, 0.26, 0.01, 0.012, 0.8, 1);
+    }
+    if (glint) this.glints.add(p, 0.55 + 0.3 * Math.min(k, 1.6));
+  }
+  /** poça de sangue que se espalha debaixo de quem caiu morto */
+  pool(x, z, size = 1.1, delay = 0.55) {
+    this.decals.pool(x, z, size * (0.85 + Math.random() * 0.3), this.now, 2.4, delay);
   }
   ring(x, z, r1, color = 0xffd9a0, dur = 0.45, y = 0.05) {
     this.rings.add(x, y, z, 0.3, r1, dur, color);
@@ -762,8 +897,11 @@ export class Fx {
     this.smoke.update(dt);
     this.arrows.sync(arrows ?? [], dt);
     this.bolts.update(dt);
+    this.gore.update(dt);
+    this.glints.update(dt);
+    this.decals.update(dt);
     this.blood.update(dt, (x, z, s) => {
-      if (Math.random() < 0.35) this.decals.add(x, z, 0.25 + s * 5 + Math.random() * 0.35, this.now);
+      if (Math.random() < 0.5) this.decals.add(x, z, 0.12 + s * 3 + Math.random() * 0.12, this.now);
     });
     this.rings.update(dt);
     this.souls.sync(souls ?? [], dt);

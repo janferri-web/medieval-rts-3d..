@@ -1153,7 +1153,9 @@ function handleEvents(w) {
         break;
       case "death":
         _hp.set(e.x, 1.1, e.z);
-        fx.bloodAt(_hp, dir, 60, 1.5);
+        fx.bloodAt(_hp, dir, 60, 1.2);
+        // poça escura que se forma debaixo do corpo depois que ele cai
+        fx.pool(e.x + dir.x * 0.9 * (actor?.F?.scale ?? 1), e.z + dir.z * 0.9 * (actor?.F?.scale ?? 1), 1.5 * (actor?.F?.scale ?? 1));
         if (v) v.dyingSince = w.t;
         break;
       case "finisherStart":
@@ -1165,8 +1167,8 @@ function handleEvents(w) {
         break;
       case "finisher":
         _hp.set(e.x, 1.25, e.z);
-        fx.bloodAt(_hp, dir, 120, 2);
-        fx.bloodAt(_hp, _d.set(-dir.x, 0, -dir.z), 40, 1.2);
+        fx.bloodAt(_hp, dir, 120, 1.6);
+        fx.bloodAt(_hp, _d.set(-dir.x, 0, -dir.z), 40, 0.8, false);
         fx.shake(0.7);
         sound.play("finisher");
         tint("rgba(140,0,0,1)", 0.35, 0.18);
@@ -1293,7 +1295,7 @@ function handleEvents(w) {
       case "arrowHit": {
         _hp.set(e.x, e.y, e.z);
         if (e.kind !== "blast" && !e.noStick) {
-          fx.bloodAt(_hp, dir, e.crit ? 18 : e.kind === "full" ? 22 : 7, e.kind === "full" ? 1.1 : 0.6);
+          fx.bloodAt(_hp, dir, e.crit ? 18 : e.kind === "full" ? 22 : 7, e.kind === "full" ? 1.1 : 0.6, false);
           sound.play("arrowHit", e.crit || e.kind === "full" ? 1.3 : 0.8);
           if (v) fx.arrows.stick(e.x, e.y, e.z, e.vx, e.vy, e.vz, e.kind, v.a.root, 0.18 + Math.random() * 0.1);
         }

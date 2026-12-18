@@ -163,7 +163,7 @@ Quando veem o corte saindo:
 | `src/lamina/sim.js` | simulação determinística (sem renderização; testável em Node) |
 | `src/lamina/main.js` | renderização, câmera, HUD, falas e placas dos adversários |
 | `src/lamina/arena.js` | o mapa |
-| `src/lamina/fx.js` | rastro da lâmina, sangue, faíscas, almas e sons |
+| `src/lamina/fx.js` | rastro da lâmina, sangue em névoa no corte (estilo PS2), brilho em estrela, poças debaixo dos corpos, faíscas, almas e sons (os de combate estão desligados por enquanto: `Sound.muted`) |
 | `src/lamina/input.js` | teclado, mouse, controle e toque |
 | `src/lamina/bot.js` | robô que joga as partidas dos testes |
 | `src/anim/BladeClips.ts` | animações novas (corte 3, forte, giro, chute, aparo, execução, corrida, escalada, golpe aéreo, as do arco e as dos inimigos) |
