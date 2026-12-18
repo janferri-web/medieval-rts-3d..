@@ -71,6 +71,8 @@ export class Avatar {
    * (1 = normal; o `UnitManager` ajusta pela contagem de visíveis do quadro anterior)
    */
   static crowdK = 1;
+  /** clipes extras por variante (jogos que usam o Avatar fora das Três Coroas, como Lâmina) */
+  static extraClips: Record<string, Record<string, import('../anim/ClipLibrary').ClipDef>> = {};
   static lodCfg = { lod: [42, 88] as [number, number], anim: [60, 110] as [number, number], shadowLod: 1, detail: 0.55 };
   readonly root = new THREE.Group();
   readonly inst: CharacterInstance;
@@ -119,7 +121,7 @@ export class Avatar {
     let rc = rigCache.get(key);
     if (!rc) {
       const rig = mounted ? rigCache.get(variant)?.rig ?? new RigInfo(this.inst.root) : new RigInfo(this.inst.root);
-      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS, ...STORM_CLIPS, ...(['kael','branor','cc_marinheira'].includes(variant) ? {...CROWN_CLIPS,...SEAL_CLIPS} : {}), ...((variant === 'kael'||variant === 'branor') ? HERO_CLIPS : { klClimb: HERO_CLIPS.klClimb, klDodgeB: HERO_CLIPS.klDodgeB }) }) };
+      rc = { rig, clips: clipsFor(mounted ? { rig, mounted: true } : rig, rig, mounted ? MOUNTED_CLIPS : { ...CLIPS, ...MILITARY_CLIPS, ...ARCHER_CLIPS, ...FARM_CLIPS, ...BUILD_CLIPS, ...STORM_CLIPS, ...(['kael','branor','cc_marinheira'].includes(variant) ? {...CROWN_CLIPS,...SEAL_CLIPS} : {}), ...((variant === 'kael'||variant === 'branor') ? HERO_CLIPS : { klClimb: HERO_CLIPS.klClimb, klDodgeB: HERO_CLIPS.klDodgeB }), ...(Avatar.extraClips[variant] ?? {}) }) };
       rigCache.set(key, rc);
     }
     this.rig = rc.rig;
