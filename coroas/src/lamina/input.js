@@ -16,7 +16,7 @@ export class Input {
     this.touchMode = matchMedia("(pointer: coarse)").matches;
     this.onAny = null;
     const ACT = {
-      KeyJ: "light", KeyK: "heavy", Space: "dodge", KeyQ: "block", ControlLeft: "block", KeyE: "kick", KeyR: "heal", Tab: "lock", ShiftLeft: "sprint", ShiftRight: "sprint", KeyL: "dodge",
+      KeyJ: "light", KeyK: "heavy", Space: "dodge", KeyQ: "block", ControlLeft: "block", KeyE: "kick", KeyF: "jump", KeyR: "heal", Tab: "lock", ShiftLeft: "sprint", ShiftRight: "sprint", KeyL: "dodge",
     };
     addEventListener("keydown", (e) => {
       if (e.code === "Tab" || e.code === "Space") e.preventDefault();
@@ -195,7 +195,7 @@ export class Input {
       this.look.x += dz(gp.axes[2] ?? 0) * 0.05;
       this.look.y += dz(gp.axes[3] ?? 0) * 0.035;
       const B = (i) => !!gp.buttons[i]?.pressed;
-      const map = [[0, "dodge"], [2, "light"], [3, "heavy"], [1, "kick"], [4, "block"], [6, "block"], [5, "heavy"], [7, "light"], [11, "lock"], [12, "heal"], [10, "sprint"]];
+      const map = [[0, "jump"], [1, "dodge"], [2, "light"], [3, "heavy"], [4, "block"], [6, "kick"], [5, "heavy"], [7, "light"], [11, "lock"], [12, "heal"], [10, "sprint"]];
       this.padPrev ??= {};
       for (const [i, a] of map) {
         const now = B(i), was = this.padPrev[i];
@@ -221,6 +221,7 @@ export class Input {
       block: this.held.has("block"),
       blockPressed: e.has("block"),
       kick: e.has("kick"),
+      jump: e.has("jump"),
       heal: e.has("heal"),
       lock: e.has("lock"),
       lookX: this.look.x,

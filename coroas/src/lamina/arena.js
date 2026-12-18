@@ -228,21 +228,51 @@ export async function buildArena(scene, layout, { anisotropy = 4, quality = 1 } 
       w.position.set(o.x, 0, o.z);
       group.add(w);
     } else if (o.kind === "crates") {
-      for (let k = 0; k < 3; k++) {
-        const s = 0.75 + rnd() * 0.25;
-        const c = new T.Mesh(new T.BoxGeometry(s, s, s), woodMat);
-        c.position.set(o.x + (k - 1) * 0.55, s / 2 + (k === 1 ? 0.75 : 0), o.z + (k === 2 ? 0.4 : 0));
-        if (k === 1) c.position.set(o.x, 0.75 + s / 2, o.z);
-        c.rotation.y = rnd();
+      // pilha com o topo plano na altura `h` (dá para subir)
+      const sz = o.h;
+      for (const [dx, dz, ry] of [[-0.42, -0.1, 0.12], [0.44, 0.12, -0.08]]) {
+        const c = new T.Mesh(new T.BoxGeometry(sz * 0.92, sz, sz * 0.92), woodMat);
+        c.position.set(o.x + dx, sz / 2, o.z + dz);
+        c.rotation.y = ry;
         c.castShadow = c.receiveShadow = true;
         group.add(c);
       }
+      const sm = new T.Mesh(new T.BoxGeometry(0.5, 0.5, 0.5), woodMat);
+      sm.position.set(o.x + 0.1, o.h + 0.25, o.z - 0.05);
+      sm.rotation.y = 0.5;
+      sm.castShadow = sm.receiveShadow = true;
+      group.add(sm);
     } else if (o.kind === "rock") {
       const r = new T.Mesh(new T.DodecahedronGeometry(o.r * 1.1, 1), new T.MeshStandardMaterial({ map: rock, roughness: 0.95, color: 0x9a8d85 }));
       r.scale.y = 0.7;
-      r.position.set(o.x, o.r * 0.45, o.z);
+      r.position.set(o.x, o.h - o.r * 1.1 * 0.7 + 0.04, o.z);
       r.castShadow = r.receiveShadow = true;
       group.add(r);
+    } else if (o.kind === "dais") {
+      // estrado de pedra octogonal (sobe-se com a mão na borda)
+      const d = new T.Group();
+      const body = new T.Mesh(new T.CylinderGeometry(o.r, o.r * 1.06, o.h - 0.12, 8), stoneMatDark);
+      body.position.y = (o.h - 0.12) / 2;
+      const cap = new T.Mesh(new T.CylinderGeometry(o.r + 0.08, o.r + 0.08, 0.12, 8), stoneMat);
+      cap.position.y = o.h - 0.06;
+      d.add(body, cap);
+      // blocos soltos e um pedestal com estandarte rasgado em cima
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + 0.4, rr = o.r + 0.25;
+        const st = new T.Mesh(new T.BoxGeometry(0.45 + rnd() * 0.3, 0.3, 0.35), stoneMatDark);
+        st.position.set(Math.sin(a) * rr, 0.15, Math.cos(a) * rr);
+        st.rotation.y = a + rnd();
+        d.add(st);
+      }
+      const pole = new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 3.2, 6), woodMat);
+      pole.position.set(-o.r * 0.55, o.h + 1.6, -o.r * 0.45);
+      pole.rotation.z = 0.08;
+      const flag = new T.Mesh(new T.PlaneGeometry(0.9, 1.5, 1, 4), new T.MeshStandardMaterial({ color: 0x6a1010, side: T.DoubleSide, roughness: 0.9 }));
+      flag.position.set(-o.r * 0.55 + 0.47, o.h + 2.35, -o.r * 0.45);
+      d.add(pole, flag);
+      d.traverse((m) => (m.castShadow = m.receiveShadow = true));
+      d.position.set(o.x, 0, o.z);
+      group.add(d);
     }
   }
   // tochas dentro do pátio (perto das colunas)

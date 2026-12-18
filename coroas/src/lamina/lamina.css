@@ -40,6 +40,12 @@ canvas#overlay { position: fixed; inset: 0; width: 100%; height: 100%; pointer-e
 #banner.on { opacity: 1; }
 #callout { position: absolute; left: 0; right: 0; top: 22vh; text-align: center; font-size: clamp(18px, 3.4vw, 30px); font-style: italic; letter-spacing: .12em; color: #fff; text-shadow: 0 0 12px var(--c, #fff), 0 2px 3px #000; opacity: 0; }
 #callout.on { animation: callout 1.1s ease-out forwards; }
+#newMove { position: absolute; right: 18px; bottom: 120px; min-width: 240px; padding: 10px 16px; background: linear-gradient(#d9d3c6, #b9b2a3); color: #1b1410; border: 2px solid #3a2a1a; box-shadow: 0 3px 12px rgba(0,0,0,.6); font-family: Georgia, serif; opacity: 0; transform: translateX(30px); transition: opacity .3s, transform .3s; pointer-events: none; }
+#newMove.on { opacity: 1; transform: none; }
+#newMove small { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+#newMove b { display: block; font-size: 19px; margin: 2px 0; }
+#newMove em { font-size: 12px; }
+@media (max-height: 460px) { #newMove { bottom: auto; top: 64px; right: 70px; min-width: 0; padding: 6px 10px; } #newMove b { font-size: 15px; } }
 @keyframes callout { 0% { opacity: 0; transform: scale(1.25); } 12% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 #pauseBtn { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 10px; pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,220,180,.4); background: rgba(0,0,0,.45); color: #f3e6d6; font-size: 15px; }
 

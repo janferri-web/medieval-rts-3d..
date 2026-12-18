@@ -8,7 +8,9 @@
 //  - golpe forte: impacto ~0,4 s, empurra 2,5 m e abre a guarda;
 //  - esquiva: ~4 m em 0,38 s, invulnerável nos primeiros 0,24 s;
 //  - aparo perfeito: defesa apertada até 0,16 s antes do impacto inimigo;
-//  - pausa de impacto 50–180 ms e câmera lenta no aparo, na esquiva perfeita e na execução.
+//  - pausa de impacto 50–180 ms e câmera lenta no aparo, na esquiva perfeita e na execução;
+//  - pulo: ~1,1 m de altura, 0,6 s no ar; escalada com a mão na borda em ~0,45 s;
+//  - almas: vermelhas curam, azuis enchem o foco; flutuam ~0,9 s e voam para o herói.
 
 export const TUNING = {
   player: {
@@ -36,8 +38,15 @@ export const TUNING = {
     H: { dur: 0.84, hit: 0.4, cancel: 0.6, dmg: 30, post: 34, range: 2.8, arc: 160, push: 2.6, lunge: 1.4, lungeT: [0.18, 0.4], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: null },
     HC: { dur: 0.9, hit: 0.3, cancel: 0.62, dmg: 56, post: 70, range: 3.3, arc: 360, push: 3.4, lunge: 0.6, lungeT: [0.1, 0.3], stop: 0.16, clip: 'blSpin', heavy: true, guardBreak: true, unblockable: true, next: null },
     K: { dur: 0.52, hit: 0.2, cancel: 0.36, dmg: 4, post: 30, range: 2.0, arc: 90, push: 2.4, lunge: 0.7, lungeT: [0.05, 0.2], stop: 0.04, clip: 'blKick', guardBreak: true, kick: true, next: null },
+    // investida: correndo + corte = estocada longa que atravessa a guarda
+    R: { dur: 0.66, hit: 0.22, cancel: 0.44, dmg: 22, post: 28, range: 2.6, arc: 80, push: 1.8, lunge: 2.6, lungeT: [0.0, 0.22], stop: 0.1, clip: 'klDashHit', heavy: true, guardBreak: true, next: 'L2' },
+    // ataque aéreo: desce cravando a lâmina; o impacto é no pouso (área em volta)
+    P: { dur: 0.42, hit: 0, cancel: 0.26, dmg: 34, post: 40, range: 2.6, arc: 360, push: 2.2, lunge: 0, lungeT: [0, 0.01], stop: 0.1, clip: 'blPlunge', heavy: true, guardBreak: true, unblockable: true, next: null },
     C: { dur: 0.5, hit: 0.13, cancel: 0.3, dmg: 26, post: 40, range: 2.7, arc: 150, push: 1.6, lunge: 1.8, lungeT: [0.0, 0.13], stop: 0.12, clip: 'klDashHit', heavy: true, guardBreak: true, next: 'L2' },
   },
+  jump: { v0: 7.2, g: 24, airAccel: 9, land: 0.14, landHard: 0.3, plungeG: 60, plungeHang: 0.12 },
+  vault: { dur: 0.46, durAir: 0.34, reach: 0.65, minH: 0.35, maxH: 1.75, catch: 1.15 },
+  souls: { delay: 0.9, red: 0.02, blue: 0.1 },
   chargeMin: 0.42, // segurar o forte além disso carrega o giro
   dodge: { dur: 0.38, dist: 4.0, iframes: 0.24, perfect: 0.16, cancel: 0.28, cooldown: 0.12, counterWindow: 0.9 },
   parryWindow: 0.16,
@@ -47,6 +56,10 @@ export const TUNING = {
   heal: { dur: 1.0, at: 0.55 },
   hitstop: { light: 0.05, heavy: 0.09, parry: 0.12, finisher: 0.18, block: 0.04 },
   comboReset: 2.6,
+  // inimigos: passo para trás (esquiva), defesa por reação e o ritmo dos passos curtos medindo distância
+  foeEvade: { dur: 0.36, dist: 2.2 },
+  foeGuard: 0.75,
+  foeStep: { every: [0.55, 1.4], speed: 2.6 },
   arena: 17.5,
 };
 
@@ -55,7 +68,7 @@ export const TUNING = {
 export const FOES = {
   soldado: {
     name: 'Soldado', model: 'espadachim', hp: 70, posture: 70, radius: 0.45, run: 4.3, walk: 1.7, regen: 14, scale: 1,
-    guard: 0.35, armor: 0, flinch: true,
+    guard: 0.35, evade: 0.18, riposte: 0.25, armor: 0, flinch: true, souls: 2,
     attacks: [
       { clip: 'swAttackH', dur: 1.05, hit: 0.6, dmg: 14, range: 2.3, arc: 100, lunge: 1.0, chain: 1 },
       { clip: 'swAttackV', dur: 0.95, hit: 0.5, dmg: 13, range: 2.2, arc: 70, lunge: 0.8 },
@@ -63,7 +76,7 @@ export const FOES = {
   },
   lanceiro: {
     name: 'Lanceiro', model: 'lanceiro', hp: 60, posture: 60, radius: 0.45, run: 4.5, walk: 1.8, regen: 14, scale: 1,
-    guard: 0.15, armor: 0, flinch: true,
+    guard: 0.15, evade: 0.4, riposte: 0.2, armor: 0, flinch: true, souls: 2,
     attacks: [
       { clip: 'spThrust', dur: 1.1, hit: 0.66, dmg: 15, range: 3.3, arc: 40, lunge: 1.4 },
       { clip: 'spThrust', dur: 1.35, hit: 0.9, dmg: 26, range: 3.8, arc: 36, lunge: 2.4, red: true, weight: 0.35 },
@@ -71,15 +84,15 @@ export const FOES = {
   },
   bruto: {
     name: 'Bruto', model: 'pirata_veterano', hp: 260, posture: 180, radius: 0.62, run: 3.6, walk: 1.4, regen: 9, scale: 1.22,
-    guard: 0, armor: 1, flinch: false,
+    guard: 0, evade: 0, riposte: 0, armor: 1, flinch: false, souls: 5,
     attacks: [
       { clip: 'swAttackV', dur: 1.6, hit: 0.98, dmg: 30, range: 2.9, arc: 110, lunge: 1.0, knock: true },
-      { clip: 'swAttackH', dur: 1.75, hit: 1.1, dmg: 34, range: 3.5, arc: 220, lunge: 0.6, red: true, knock: true, weight: 0.4 },
+      { clip: 'swAttackH', dur: 1.75, hit: 1.1, dmg: 34, range: 3.5, arc: 220, lunge: 0.6, red: true, knock: true, low: true, weight: 0.4 },
     ],
   },
   capitao: {
     name: 'Capitão Vermelho', model: 'pirata_capitao', hp: 560, posture: 240, radius: 0.5, run: 4.8, walk: 2.0, regen: 16, scale: 1.08,
-    guard: 0.5, armor: 0.5, flinch: false, boss: true,
+    guard: 0.5, evade: 0.25, riposte: 0.5, armor: 0.5, flinch: false, boss: true, souls: 8,
     attacks: [
       { clip: 'swAttackH', dur: 0.85, hit: 0.42, dmg: 16, range: 2.5, arc: 110, lunge: 1.2, chain: 1 },
       { clip: 'swAttackV', dur: 0.8, hit: 0.4, dmg: 16, range: 2.4, arc: 80, lunge: 1.0, chain: 1 },
@@ -130,8 +143,10 @@ export function arenaLayout() {
     obstacles.push({ x: Math.sin(a) * 10.5, z: Math.cos(a) * 10.5, r: 0.75, kind: i % 3 === 1 ? 'broken' : 'pillar' });
   }
   obstacles.push({ x: 0, z: -4.2, r: 1.35, kind: 'well' });
-  obstacles.push({ x: 6.2, z: 5.8, r: 0.9, kind: 'crates' });
-  obstacles.push({ x: -7.4, z: 3.6, r: 0.8, kind: 'rock' });
+  // `h` = dá para subir (altura do topo em metros); sem `h` é parede
+  obstacles.push({ x: 6.2, z: 5.8, r: 0.9, h: 1.0, kind: 'crates' });
+  obstacles.push({ x: -7.4, z: 3.6, r: 0.8, h: 0.85, kind: 'rock' });
+  obstacles.push({ x: -9.4, z: -7.4, r: 2.0, h: 1.15, kind: 'dais' });
   // portões de onde chegam os inimigos
   const gates = [0, 1, 2, 3].map((i) => {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -159,6 +174,7 @@ export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } =
     state: 'play', // play | win | lose
     stats: { hits: 0, parries: 0, perfectDodges: 0, finishers: 0, kills: 0, damageTaken: 0, bestCombo: 0, time: 0 },
     lock: null,
+    souls: [],
   };
   const P = TUNING.player;
   w.player = addActor(w, {
@@ -169,7 +185,7 @@ export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } =
 
 function addActor(w, o) {
   const a = {
-    id: w.nextId++, vx: 0, vz: 0, kx: 0, kz: 0, state: 'idle', st: 0, move: null, moveT: 0, hitDone: new Set(),
+    id: w.nextId++, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, state: 'idle', st: 0, move: null, moveT: 0, hitDone: new Set(),
     buffer: null, bufferT: 0, iframes: 0, blockT: -1, posture: 0, postureDelay: 0, alive: true, speed: 0,
     flinches: 0, flinchT: 0, cooldown: 1, token: false, circleDir: 1, circleT: 0, chain: 0, red: false, glint: false,
     ...o,
@@ -232,7 +248,7 @@ function pickTarget(w, a, dirYaw, maxD = 5.5) {
 
 /** Entrada do jogador (um quadro). Botões *Pressed são bordas; *Held são estados. */
 export function emptyInput() {
-  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false };
+  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false, jump: false };
 }
 
 export function step(w, rdt, input = emptyInput()) {
@@ -261,7 +277,7 @@ export function step(w, rdt, input = emptyInput()) {
   const foes = w.actors.filter((a) => a.team === 'enemy' && a.alive);
   if (!foes.length) {
     if (w.wave >= w.waves.length - 1) {
-      if (w.wave >= 0) {
+      if (w.wave >= 0 && !w.souls.length) {
         w.state = 'win';
         w.events.push({ type: 'win' });
         return;
@@ -284,6 +300,7 @@ export function step(w, rdt, input = emptyInput()) {
   assignTokens(w);
   for (const a of w.actors) if (a.team === 'enemy') updateEnemy(w, a, dt);
   physics(w, dt);
+  updateSouls(w, dt);
   if (w.player.hp <= 0 && w.state === 'play') {
     w.state = 'lose';
     w.events.push({ type: 'lose' });
@@ -292,7 +309,7 @@ export function step(w, rdt, input = emptyInput()) {
 
 function bufferInput(w, inp) {
   const p = w.player;
-  const press = inp.light ? 'light' : inp.heavy ? 'heavy' : inp.kick ? 'kick' : inp.dodge ? 'dodge' : inp.heal ? 'heal' : null;
+  const press = inp.light ? 'light' : inp.heavy ? 'heavy' : inp.kick ? 'kick' : inp.dodge ? 'dodge' : inp.jump ? 'jump' : inp.heal ? 'heal' : null;
   if (press) {
     p.buffer = press;
     p.bufferT = 0;
@@ -330,6 +347,32 @@ function updatePlayer(w, dt, inp) {
   const lockT = w.lock ? w.actors.find((a) => a.id === w.lock) : null;
   const free = p.state === 'idle' || p.state === 'move' || p.state === 'block';
 
+  // no ar: controle reduzido; corte ou forte vira o ataque aéreo
+  if (p.state === 'air') {
+    const J = TUNING.jump;
+    const b = p.buffer;
+    if ((b === 'light' || b === 'heavy') && p.y - groundAt(w, p.x, p.z) > 0.3) {
+      p.buffer = null;
+      startPlunge(w, p, lockT);
+      return;
+    }
+    if (mag > 0.1) {
+      const my = Math.atan2(inp.mx, inp.mz);
+      const s = Math.max(p.airSpeed ?? 0, P.run * mag);
+      accelerate(p, Math.sin(my) * s, Math.cos(my) * s, J.airAccel, dt);
+      p.yaw = turnTo(p.yaw, lockT ? yawTo(p, lockT) : my, 5 * dt);
+    }
+    return;
+  }
+  if (p.state === 'plunge') {
+    runPlunge(w, p, dt);
+    if (!(p.plungeLand >= 0 && p.st - p.plungeLand >= TUNING.moves.P.cancel && p.buffer)) return;
+  }
+  if (p.state === 'vault') {
+    runVault(w, p, dt);
+    return;
+  }
+
   // carga do golpe forte (segurar)
   if (p.state === 'charge') {
     p.yaw = turnTo(p.yaw, lockT ? yawTo(p, lockT) : moveYaw(inp, p.yaw), 6 * dt);
@@ -337,6 +380,7 @@ function updatePlayer(w, dt, inp) {
     if (p.state === 'attack') {
       aimMove(w, p, p.yaw);
       w.events.push({ type: 'swing', who: p.id, move: p.move.key });
+      foesReact(w, p);
     }
     damp(p, dt, P.decel);
     return;
@@ -347,10 +391,17 @@ function updatePlayer(w, dt, inp) {
     free ||
     (p.state === 'attack' && p.moveT >= p.move.cancel) ||
     (p.state === 'dodge' && p.st >= TUNING.dodge.cancel) ||
+    p.state === 'land' ||
+    p.state === 'plunge' ||
     (p.state === 'hit' && p.st > 0.32 && p.buffer === 'dodge');
   if (cancelable && p.buffer) {
     const b = p.buffer;
     const dirYaw = p.bufferDir ?? p.yaw;
+    if (b === 'jump') {
+      p.buffer = null;
+      startJump(w, p, inp, dirYaw);
+      return;
+    }
     if (b === 'dodge' && !(p.dodgeCd > 0)) {
       p.buffer = null;
       const yaw = Math.hypot(inp.mx, inp.mz) > 0.2 ? Math.atan2(inp.mx, inp.mz) : p.yaw + Math.PI;
@@ -372,6 +423,7 @@ function updatePlayer(w, dt, inp) {
       let key;
       if (b === 'light') {
         if (p.counterT > 0) key = 'C';
+        else if (p.state === 'move' && p.sprinting && p.speed > 5.5) key = 'R';
         else if (p.state === 'attack' && p.move.next) key = p.move.next;
         else key = 'L1';
         p.counterT = 0;
@@ -386,6 +438,7 @@ function updatePlayer(w, dt, inp) {
       startMove(w, p, key, TUNING.moves[key]);
       aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
       w.events.push({ type: 'swing', who: p.id, move: key });
+      foesReact(w, p);
     } else if (b === 'heal' && p.focus >= 1 && p.hp < p.maxHp) {
       p.buffer = null;
       setState(p, 'heal');
@@ -462,6 +515,13 @@ function updatePlayer(w, dt, inp) {
       damp(p, dt, 14);
       if (p.st >= p.hitDur) setState(p, 'idle');
       break;
+    case 'land':
+      damp(p, dt, P.decel * (p.hardLand ? 1 : 0.4));
+      if (p.st >= (p.hardLand ? TUNING.jump.landHard : TUNING.jump.land)) setState(p, mag > 0.1 ? 'move' : 'idle');
+      break;
+    case 'plunge':
+      setState(p, 'idle');
+      break;
     case 'guardBroken':
       damp(p, dt, 10);
       if (p.st >= 1.1) setState(p, 'idle');
@@ -479,6 +539,137 @@ function updatePlayer(w, dt, inp) {
     case 'finisher':
       runFinisher(w, p, dt);
       break;
+  }
+}
+
+// ------------------------------------------------------------------------------- pulo e escalada
+/** Altura do chão sob um ponto (topo de pedra, caixotes, estrado). */
+export function groundAt(w, x, z) {
+  let g = 0;
+  for (const o of w.map.obstacles) {
+    if (o.h === undefined || o.h <= g) continue;
+    if ((x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r) g = o.h;
+  }
+  return g;
+}
+
+/** Borda alcançável à frente (para subir com a mão). */
+function findLedge(w, p, yaw) {
+  const V = TUNING.vault;
+  let best = null, bd = Infinity;
+  for (const o of w.map.obstacles) {
+    if (o.h === undefined) continue;
+    const dh = o.h - p.y;
+    if (dh < V.minH || dh > V.maxH) continue;
+    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    const gap = d - o.r - p.radius;
+    if (gap > V.reach) continue;
+    if (Math.abs(wrap(Math.atan2(o.x - p.x, o.z - p.z) - yaw)) > 1.15 && gap > 0.05) continue;
+    if (gap < bd) {
+      bd = gap;
+      best = o;
+    }
+  }
+  return best;
+}
+
+function startJump(w, p, inp, dirYaw) {
+  const ledge = findLedge(w, p, dirYaw);
+  if (ledge) return startVault(w, p, ledge, false);
+  setState(p, 'air');
+  p.move = null;
+  p.vy = TUNING.jump.v0;
+  p.airSpeed = Math.hypot(p.vx, p.vz);
+  p.jumpFrom = p.y;
+  w.events.push({ type: 'jump', who: p.id, x: p.x, z: p.z });
+}
+
+function startVault(w, p, o, fromAir) {
+  const V = TUNING.vault;
+  const dx = p.x - o.x, dz = p.z - o.z, l = Math.hypot(dx, dz) || 1;
+  const inset = Math.max(0, o.r - 0.6);
+  setState(p, 'vault');
+  p.move = null;
+  p.vaultDur = fromAir ? V.durAir : V.dur;
+  p.vFrom = { x: p.x, y: p.y, z: p.z };
+  p.vTo = { x: o.x + (dx / l) * inset, y: o.h, z: o.z + (dz / l) * inset };
+  p.yaw = Math.atan2(-dx, -dz);
+  p.vx = p.vz = p.vy = p.kx = p.kz = 0;
+  w.events.push({ type: 'vault', who: p.id, x: p.x, z: p.z, h: o.h, air: fromAir });
+}
+
+function runVault(w, p, dt) {
+  const u = clamp(p.st / p.vaultDur, 0, 1);
+  const a = p.vFrom, b = p.vTo;
+  // primeiro sobe (mão na borda, puxa o corpo), depois passa a perna e avança
+  const uy = smooth(clamp(u / 0.62, 0, 1));
+  const ux = smooth(clamp((u - 0.22) / 0.78, 0, 1));
+  p.y = a.y + (b.y - a.y) * uy + Math.sin(Math.PI * clamp(u / 0.8, 0, 1)) * 0.18;
+  p.x = a.x + (b.x - a.x) * ux;
+  p.z = a.z + (b.z - a.z) * ux;
+  p.vx = p.vz = p.vy = 0;
+  if (u >= 1) {
+    p.y = b.y;
+    p.hardLand = false;
+    setState(p, 'land');
+  }
+}
+
+function startPlunge(w, p, lockT) {
+  setState(p, 'plunge');
+  const t = lockT ?? pickTarget(w, p, p.yaw, 4.5);
+  p.target = t ? t.id : null;
+  if (t) p.yaw = yawTo(p, t);
+  p.move = { key: 'P', ...TUNING.moves.P };
+  p.plungeLand = -1;
+  p.vy = 2.2;
+  w.events.push({ type: 'swing', who: p.id, move: 'P' });
+}
+
+/** Queda do ataque aéreo: procura o alvo embaixo; o golpe sai ao tocar o chão. */
+function runPlunge(w, p, dt) {
+  if (p.plungeLand >= 0) {
+    damp(p, dt, 30);
+    if (p.st - p.plungeLand >= TUNING.moves.P.dur) {
+      p.move = null;
+      setState(p, 'idle');
+    }
+    return;
+  }
+  const t = p.target && w.actors.find((e) => e.id === p.target && e.alive);
+  if (t) {
+    const d = Math.sqrt(dist2(p, t));
+    const want = Math.max(0, d - t.radius - 0.7);
+    const s = Math.min(want / 0.2, 7);
+    accelerate(p, Math.sin(yawTo(p, t)) * s, Math.cos(yawTo(p, t)) * s, 40, dt);
+    p.yaw = turnTo(p.yaw, yawTo(p, t), 10 * dt);
+  } else damp(p, dt, 6);
+}
+
+/** Chamado pela física quando o jogador toca o chão. */
+function landed(w, p, vy) {
+  if (p.state === 'plunge' && p.plungeLand < 0) {
+    p.plungeLand = p.st;
+    p.vx = p.vz = 0;
+    const m = p.move;
+    let n = 0;
+    for (const e of w.actors) {
+      if (e.team === p.team || !e.alive || e.state === 'enter' || e.state === 'executed') continue;
+      if (Math.abs(e.y - p.y) > 1.4) continue;
+      if (Math.sqrt(dist2(p, e)) - e.radius > m.range) continue;
+      n++;
+      hitEnemy(w, p, e, m);
+    }
+    w.hitstop = Math.max(w.hitstop, TUNING.hitstop.heavy);
+    w.events.push({ type: 'plunge', who: p.id, x: p.x, z: p.z, hits: n });
+    return;
+  }
+  if (p.state === 'air') {
+    p.hardLand = vy < -10;
+    setState(p, 'land');
+    p.vx *= 0.5;
+    p.vz *= 0.5;
+    w.events.push({ type: 'land', who: p.id, x: p.x, z: p.z, hard: p.hardLand });
   }
 }
 
@@ -514,6 +705,7 @@ function resolveSwing(w, p) {
   let any = false;
   for (const e of w.actors) {
     if (e.team === p.team || !e.alive || e.state === 'enter' || e.state === 'executed') continue;
+    if (Math.abs(e.y - p.y) > 1.4) continue;
     const d = Math.sqrt(dist2(p, e)) - e.radius;
     if (d > m.range) continue;
     const da = Math.abs(wrap(yawTo(p, e) - p.yaw));
@@ -529,7 +721,7 @@ function hitEnemy(w, p, e, m) {
   const dirYaw = yawTo(p, e);
   const front = Math.abs(wrap(e.yaw - (dirYaw + Math.PI))) < 1.2;
   // guarda do inimigo (escudo/espada): defende cortes leves de frente
-  const guarding = e.state === 'guard' || (front && !m.guardBreak && !m.unblockable && (e.state === 'circle' || e.state === 'idle' || e.state === 'recover') && w.rand() < F.guard);
+  const guarding = front && (e.state === 'guard' || ((e.state === 'circle' || e.state === 'idle' || e.state === 'recover') && w.rand() < F.guard * 0.5));
   if (guarding && !m.guardBreak && !m.unblockable) {
     e.posture += m.post * 0.5;
     e.postureDelay = 1.2;
@@ -542,10 +734,11 @@ function hitEnemy(w, p, e, m) {
     w.hitstop = Math.max(w.hitstop, TUNING.hitstop.block);
     w.events.push({ type: 'deflect', who: e.id, by: p.id, x: (p.x + e.x) / 2, z: (p.z + e.z) / 2 });
     if (e.posture >= e.maxPosture) breakPosture(w, e, dirYaw);
-    else if (e.guardHits >= 3) {
-      // contra-ataque depois de defender três vezes
+    else if (e.guardHits >= 3 || (m.key !== 'L1' && w.rand() < (F.riposte ?? 0) * w.diff.react)) {
+      // contra-ataque: depois de defender três vezes, ou na hora (quem tem riposta)
       e.guardHits = 0;
       enemyAttack(w, e, 0, true);
+      w.events.push({ type: 'riposte', who: e.id });
     }
     return;
   }
@@ -610,6 +803,53 @@ function kill(w, e, dirYaw, push) {
   w.stats.kills++;
   if (w.lock === e.id) w.lock = null;
   w.events.push({ type: 'death', who: e.id, x: e.x, z: e.z, dir: dirYaw });
+  // almas: vermelhas (vida) e azuis (foco); execuções soltam mais azuis
+  const finisher = w.player.state === 'finisher';
+  const red = e.F.souls ?? 2;
+  const blue = (finisher ? 2 : 0) + (w.rand() < 0.4 ? 1 : 0) + (e.F.boss ? 3 : 0);
+  for (let i = 0; i < red + blue; i++) {
+    const a = w.rand() * Math.PI * 2, s = 1 + w.rand() * 1.6;
+    w.souls.push({
+      kind: i < red ? 'red' : 'blue', x: e.x, y: 1.0 + w.rand() * 0.4, z: e.z,
+      vx: Math.sin(a) * s, vy: 1.6 + w.rand() * 1.4, vz: Math.cos(a) * s, t: -i * 0.04,
+    });
+  }
+}
+
+function updateSouls(w, dt) {
+  const p = w.player;
+  const S = TUNING.souls;
+  for (let i = w.souls.length - 1; i >= 0; i--) {
+    const s = w.souls[i];
+    s.t += dt;
+    if (s.t < S.delay) {
+      // flutua e se espalha, desacelerando
+      const k = Math.exp(-3 * dt);
+      s.vx *= k;
+      s.vz *= k;
+      s.vy = s.vy * k + Math.sin(s.t * 9 + i) * 0.4 * dt;
+    } else {
+      // voa para o peito do herói, cada vez mais rápido
+      const tx = p.x - s.x, ty = p.y + 1.15 - s.y, tz = p.z - s.z;
+      const l = Math.hypot(tx, ty, tz) || 1;
+      const sp = 4 + (s.t - S.delay) * 30;
+      const k = Math.min(1, 10 * dt);
+      s.vx += ((tx / l) * sp - s.vx) * k;
+      s.vy += ((ty / l) * sp - s.vy) * k;
+      s.vz += ((tz / l) * sp - s.vz) * k;
+      if (l < 0.4 || s.t > S.delay + 1.6) {
+        w.souls.splice(i, 1);
+        if (!p.alive) continue;
+        if (s.kind === 'red') p.hp = Math.min(p.maxHp, p.hp + Math.max(1, Math.round(p.maxHp * S.red)));
+        else p.focus = Math.min(TUNING.player.focusMax, p.focus + S.blue);
+        w.events.push({ type: 'soul', kind: s.kind });
+        continue;
+      }
+    }
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.z += s.vz * dt;
+  }
 }
 
 function startFinisher(w, p, e) {
@@ -762,6 +1002,42 @@ function assignTokens(w) {
   }
 }
 
+/**
+ * O adversário vê o golpe saindo: levanta a guarda (cortes leves) ou dá um passo para trás
+ * (golpes pesados e às vezes os leves). Só reage quem está de frente, livre e ao alcance.
+ */
+function foesReact(w, p) {
+  const m = p.move;
+  for (const e of w.actors) {
+    if (e.team !== 'enemy' || !e.alive) continue;
+    if (!(e.state === 'circle' || e.state === 'idle' || e.state === 'recover' || e.state === 'approach' || e.state === 'guard')) continue;
+    const d = Math.sqrt(dist2(p, e));
+    if (d > m.range + (p.lungeLen ?? 0) + e.radius + 0.6) continue;
+    if (Math.abs(wrap(yawTo(p, e) - p.yaw)) > (m.arc / 2) * D2R + 0.3) continue;
+    const facing = Math.abs(wrap(yawTo(e, p) - e.yaw)) < 1.1;
+    if (!facing) continue;
+    const F = e.F;
+    const k = w.diff.react * (e.id === p.target ? 1 : 0.5);
+    const r = w.rand();
+    const heavy = m.guardBreak || m.unblockable;
+    const pg = heavy ? 0 : F.guard * k;
+    const pe = (F.evade ?? 0) * k * (heavy ? 1.5 : 1);
+    if (r < pg) {
+      if (e.state !== 'guard') setState(e, 'guard');
+      e.guardT = TUNING.foeGuard;
+      e.yaw = yawTo(e, p);
+      e.vx = e.vz = 0;
+      w.events.push({ type: 'foeGuard', who: e.id });
+    } else if (r < pg + pe) {
+      setState(e, 'evade');
+      e.evadeYaw = yawTo(p, e) + (w.rand() - 0.5) * 0.8;
+      e.yaw = yawTo(e, p);
+      e.vx = e.vz = 0;
+      w.events.push({ type: 'foeEvade', who: e.id, x: e.x, z: e.z });
+    }
+  }
+}
+
 function enemyAttack(w, e, chainIdx, forced = false) {
   const F = e.F;
   let atk;
@@ -824,13 +1100,26 @@ function updateEnemy(w, e, dt) {
         e.circleT = 1.2 + w.rand() * 2;
         e.circleDir = w.rand() < 0.5 ? -1 : 1;
       }
-      // anda de lado mantendo a distância do anel
+      // mede a distância: deriva devagar no anel e, de tempos em tempos, um passo curto e rápido
+      // (para dentro, para trás ou de lado), sempre de frente, na postura
       const radial = clamp((d - ring) * 1.2, -1, 1);
-      const tx = Math.sin(toP) * radial + Math.cos(toP) * e.circleDir * 0.75;
-      const tz = Math.cos(toP) * radial - Math.sin(toP) * e.circleDir * 0.75;
+      const tx = Math.sin(toP) * radial + Math.cos(toP) * e.circleDir * 0.45;
+      const tz = Math.cos(toP) * radial - Math.sin(toP) * e.circleDir * 0.45;
       const l = Math.hypot(tx, tz) || 1;
-      const s = F.walk * Math.min(1, l);
-      accelerate(e, (tx / l) * s, (tz / l) * s, 12, dt);
+      const s = F.walk * Math.min(1, l) * 0.7;
+      accelerate(e, (tx / l) * s, (tz / l) * s, 9, dt);
+      if ((e.stepT = (e.stepT ?? w.rand()) - dt) <= 0 && d < 8 && p.alive) {
+        const S = TUNING.foeStep;
+        e.stepT = S.every[0] + w.rand() * (S.every[1] - S.every[0]);
+        const r = w.rand();
+        let dir;
+        if (d < ring - 0.9) dir = toP + Math.PI;
+        else if (d > ring + 0.9) dir = toP;
+        else dir = r < 0.3 ? toP : r < 0.5 ? toP + Math.PI : toP + (r < 0.75 ? 1 : -1) * Math.PI / 2;
+        e.vx += Math.sin(dir) * S.speed;
+        e.vz += Math.cos(dir) * S.speed;
+        w.events.push({ type: 'foeStep', who: e.id });
+      }
       if (!p.alive) damp(e, dt, 10);
       break;
     }
@@ -864,8 +1153,10 @@ function updateEnemy(w, e, dt) {
         e.red = false;
         const reach = m.range + p.radius;
         const da = Math.abs(wrap(toP - e.yaw));
-        if (d <= reach && (da <= (m.arc / 2) * D2R || d < 0.9)) enemyHitsPlayer(w, e, m);
-        else w.events.push({ type: 'enemyWhiff', who: e.id });
+        const dy = p.y - e.y;
+        const over = m.low ? dy > 0.5 : Math.abs(dy) > 1.3;
+        if (!over && d <= reach && (da <= (m.arc / 2) * D2R || d < 0.9)) enemyHitsPlayer(w, e, m);
+        else w.events.push({ type: 'enemyWhiff', who: e.id, jumped: over });
       }
       if (e.state === 'attack' && e.moveT >= m.dur) {
         if (m.chain && e.chain === 0 && d < m.range + 2 && p.alive) enemyAttack(w, e, 1);
@@ -886,8 +1177,29 @@ function updateEnemy(w, e, dt) {
     case 'guard':
       damp(e, dt, 12);
       e.yaw = turnTo(e.yaw, toP, 8 * dt);
-      if (e.st > 0.7) setState(e, 'circle');
+      if (e.st > (e.guardT ?? 0.7)) {
+        e.guardT = 0.7;
+        setState(e, 'circle');
+      }
       break;
+    case 'evade': {
+      // passo para trás rápido; quem tem alcance (lança) devolve logo em seguida
+      const E = TUNING.foeEvade;
+      const u0 = clamp((e.st - dt) / E.dur, 0, 1), u1 = clamp(e.st / E.dur, 0, 1);
+      const f = (u) => 1 - (1 - u) ** 2.2;
+      const dd = (f(u1) - f(u0)) * E.dist;
+      e.vx = e.vz = 0;
+      slide(w, e, Math.sin(e.evadeYaw) * dd, Math.cos(e.evadeYaw) * dd);
+      e.yaw = turnTo(e.yaw, toP, 10 * dt);
+      if (e.st >= E.dur) {
+        const reach = Math.max(...F.attacks.map((a) => a.range)) + p.radius + e.radius;
+        if (p.alive && d < reach && w.rand() < (F.riposte ?? 0) * 1.6 * w.diff.react) {
+          enemyAttack(w, e, 0, true);
+          w.events.push({ type: 'riposte', who: e.id });
+        } else setState(e, 'circle');
+      }
+      break;
+    }
     case 'hit':
       damp(e, dt, 9);
       if (e.st > (e.hitHeavy ? 0.6 : 0.42)) setState(e, 'circle');
@@ -963,6 +1275,8 @@ function slide(w, a, dx, dz) {
 
 function collideStatic(w, a) {
   for (const o of w.map.obstacles) {
+    // por cima de algo que dá para subir: não bloqueia (degrau de até 0,3 m)
+    if (o.h !== undefined && a.y >= o.h - 0.3) continue;
     const ox = a.x - o.x, oz = a.z - o.z;
     const r = o.r + a.radius;
     const l2 = ox * ox + oz * oz;
@@ -970,6 +1284,8 @@ function collideStatic(w, a) {
       const l = Math.sqrt(l2) || 1e-3;
       a.x = o.x + (ox / l) * r;
       a.z = o.z + (oz / l) * r;
+      // no ar contra uma borda baixa: agarra e sobe
+      if (a.team === 'player' && a.state === 'air' && o.h !== undefined && o.h - a.y < TUNING.vault.catch && o.h - a.y > 0) a.ledge = o;
     }
   }
   const R = w.map.radius - a.radius;
@@ -984,6 +1300,10 @@ function collideStatic(w, a) {
 function physics(w, dt) {
   const kd = Math.exp(-7 * dt);
   for (const a of w.actors) {
+    if (a.state === 'vault' || (a.state === 'finisher' && a.team === 'player')) {
+      a.kx = a.kz = 0;
+      continue;
+    }
     let dx = a.vx * dt, dz = a.vz * dt;
     // recuo (o integral de v·e^{-7t} é exato por quadro)
     dx += (a.kx * (1 - kd)) / 7;
@@ -999,7 +1319,8 @@ function physics(w, dt) {
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j];
-      if (a.state === 'finisher' || b.state === 'finisher') continue;
+      if (a.state === 'finisher' || b.state === 'finisher' || a.state === 'vault' || b.state === 'vault') continue;
+      if (Math.abs(a.y - b.y) > 0.9) continue;
       const dx = b.x - a.x, dz = b.z - a.z;
       const r = a.radius + b.radius;
       const l2 = dx * dx + dz * dz;
@@ -1016,7 +1337,43 @@ function physics(w, dt) {
         b.z += (dz / l) * push * sb;
       }
     }
-  for (const a of w.actors) collideStatic(w, a);
+  for (const a of w.actors) {
+    if (a.state === 'vault') continue;
+    collideStatic(w, a);
+    gravity(w, a, dt);
+  }
+}
+
+const AIRBORNE_OK = new Set(['air', 'plunge', 'vault', 'dead']);
+/** Altura: pulo, queda das bordas e pouso. */
+function gravity(w, a, dt) {
+  const g = groundAt(w, a.x, a.z);
+  if (a.y <= g + 1e-3 && a.vy <= 0) {
+    a.y = g;
+    a.vy = 0;
+    return;
+  }
+  if (a.team === 'player' && a.ledge && a.state === 'air' && a.vy < 3) {
+    const o = a.ledge;
+    a.ledge = null;
+    return startVault(w, a, o, true);
+  }
+  a.ledge = null;
+  const J = TUNING.jump;
+  const plunging = a.state === 'plunge' && a.st > J.plungeHang;
+  if (plunging) a.vy = Math.min(a.vy, -2) - J.plungeG * dt;
+  else a.vy -= J.g * dt;
+  a.y += a.vy * dt;
+  if (a.team === 'player' && !AIRBORNE_OK.has(a.state) && (a.state === 'idle' || a.state === 'move' || a.state === 'block' || a.state === 'land')) {
+    setState(a, 'air');
+    a.airSpeed = Math.hypot(a.vx, a.vz);
+  }
+  if (a.y <= g) {
+    const vy = a.vy;
+    a.y = g;
+    a.vy = 0;
+    if (a.team === 'player') landed(w, a, vy);
+  }
 }
 
 /** Progresso normalizado da ação para a animação (alinha o impacto do clipe ao da simulação). */

@@ -182,7 +182,7 @@ function finisher(u: number): Pose {
 
 /** corrida com a espada baixa para trás (arrancada) */
 function sprint(u: number): Pose {
-  const o: G = { stride: 3.1, stance: 0.34, lift: 0.24, bob: 0.07, lean: 16, armSwing: 34, armElbow: 85, armCurl: 0.8 };
+  const o: G = { stride: 3.1, stance: 0.34, lift: 0.26, bob: 0.07, lean: 21, armSwing: 34, armElbow: 85, armCurl: 0.8 };
   const ph = u * TAU;
   const sw = -cos(ph);
   return {
@@ -193,6 +193,51 @@ function sprint(u: number): Pose {
     armR: swordArm([-0.36, 0.95 - 0.03 * sw, -0.18 - 0.12 * sw], [0.15, 0.05, -1], [0, -1, 0], [-0.8, -0.3, -0.2]),
     legL: gaitLeg(u % 1, 1, o),
     legR: gaitLeg((u + 0.5) % 1, -1, o),
+  };
+}
+
+/**
+ * Escalada de mão na borda (o código sobe o corpo até o topo e depois o leva para frente): a mão
+ * livre bate na borda à frente, o corpo é puxado com os joelhos encolhidos, a perna de trás passa
+ * por cima e a espada fica baixa, afastada do corpo.
+ */
+function vault(u: number): Pose {
+  const reach = keys(u, [[0, 0], [0.14, 1], [0.7, 1], [0.86, 0]]);
+  const pull = keys(u, [[0.1, 0], [0.55, 1], [1, 1]]);
+  const tuck = keys(u, [[0.08, 0], [0.4, 1], [0.7, 0.6], [1, 0]]);
+  const fwd = keys(u, [[0.3, 0], [1, 1]]);
+  // a mão fica na borda: sobe com o alcance e desce (em relação ao corpo) conforme o corpo sobe
+  const handL: V3 = [0.16, 0.95 + 0.15 * reach - 0.95 * pull, 0.48 - 0.5 * fwd];
+  return {
+    hips: { y: -0.06 - 0.22 * tuck, pitch: 18 * tuck, roll: -6 * tuck, yaw: -10 * tuck },
+    spine: { pitch: 10 + 26 * tuck - 6 * fwd, yaw: 10 * tuck, roll: 6 * tuck },
+    neck: { pitch: -18 * tuck },
+    armL: reach > 0.05 ? { hand: handL, pole: [1, -0.6, -0.4], curl: 0.15, fingers: [0, 0, 1], palm: [0, -1, 0] } : freeL(),
+    armR: swordArm(lerpV([-0.3, 0.95, 0.1], [-0.52, 0.86 + 0.2 * tuck, -0.22], reach), nrm(lerpV([0.1, 0.42, 1], [-0.3, -0.1, -1], reach)), [0, -1, 0], [-0.8, -0.3, -0.2]),
+    legL: { ankle: [0.17, ANKLE + 0.55 * tuck, 0.06 + 0.3 * tuck * (1 - fwd)], yaw: 10, pole: [0.25, 0, 1], pitch: -20 * tuck },
+    legR: { ankle: [-0.17, ANKLE + 0.3 * tuck, -0.18 + 0.24 * fwd], yaw: 14, pole: [-0.25, 0, 1], pitch: -30 * tuck, toes: -10 * tuck },
+  };
+}
+
+/**
+ * Ataque aéreo: no alto ergue a espada a duas mãos com a ponta para baixo, cai e crava a lâmina no
+ * chão num agachamento profundo (impacto no pouso), depois arranca a lâmina e volta à guarda.
+ */
+function plunge(u: number): Pose {
+  const up = keys(u, [[0, 0], [0.22, 1], [0.36, 1], [0.4, 0]]);
+  const down = keys(u, [[0.34, 0], [0.4, 1], [0.7, 1], [1, 0]]);
+  const tuck = keys(u, [[0, 0.3], [0.2, 1], [0.38, 0.6], [0.4, 0]]);
+  const handR = lerpV(lerpV([-0.25, 0.95, 0.2], [-0.05, 1.82, 0.22], up), [-0.04, 0.5, 0.52], down);
+  const blade = nrm(lerpV(lerpV([0.1, 0.42, 1], [0, -0.82, 0.55], up), [0, -0.96, 0.28], down));
+  const two = Math.max(up, down);
+  return {
+    hips: { y: -0.04 - 0.1 * tuck - 0.36 * down, pitch: 8 * tuck + 16 * down, z: -0.06 * down },
+    spine: { pitch: -8 * up + 30 * down, yaw: 6 * up },
+    neck: { pitch: 6 * up - 22 * down },
+    armL: two > 0.4 ? twoHandL(handR, blade) : freeL(),
+    armR: swordArm(handR, blade, [0, 0, 1], [-0.8, -0.2, -0.2]),
+    legL: { ankle: [0.18, ANKLE + 0.34 * tuck, 0.12 + 0.12 * tuck + 0.16 * down], yaw: 10, pole: [0.25, 0, 1], pitch: -14 * tuck },
+    legR: { ankle: [-0.18, ANKLE + 0.22 * tuck, -0.12 - 0.12 * tuck - 0.2 * down], yaw: 18, pole: [-0.25, 0, 1], pitch: -26 * tuck - 10 * down, toes: 20 * down },
   };
 }
 
@@ -311,6 +356,8 @@ export const BLADE_KAEL_CLIPS: Record<string, ClipDef> = {
   blParry: { name: 'blParry', duration: 0.34, loop: false, pose: parry },
   blHeal: { name: 'blHeal', duration: 1.0, loop: false, pose: heal },
   blFinisher: { name: 'blFinisher', duration: 1.3, loop: false, events: [{ name: 'impact', u: 0.24 }, { name: 'rip', u: 0.68 }], pose: finisher },
+  blVault: { name: 'blVault', duration: 0.46, loop: false, pose: vault },
+  blPlunge: { name: 'blPlunge', duration: 0.9, loop: false, events: [{ name: 'impact', u: 0.4 }], pose: plunge },
   blSprint: { name: 'blSprint', duration: 0.62, loop: true, speed: 3.1 / 0.62, pose: sprint },
 };
 

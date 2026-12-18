@@ -8,7 +8,7 @@ import { CharacterAssets } from "../units/CharacterAssets";
 import { Avatar } from "../units/Avatar";
 import { EquipmentMaterials } from "../units/Equipment";
 import { BLADE_KAEL_CLIPS, BLADE_FOE_CLIPS } from "../anim/BladeClips";
-import { createWorld, step, emptyInput, TUNING, FOES, actionPhase } from "./sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt } from "./sim.js";
 import { buildArena } from "./arena.js";
 import { Fx, BladeTrail, Sound } from "./fx.js";
 import { Input } from "./input.js";
@@ -203,7 +203,7 @@ function animateView(v, actor, w, simDt) {
         break;
       case "move":
         if (w.lock && !actor.sprinting) loco(locoWeights(a, actor, { f: "klWalk", b: "klWalkB", l: "klWalkL", r: "klWalkR" }), actor.speed, "klWalk");
-        else if (actor.sprinting && actor.speed > 5.5) loco([["blSprint", 1]], actor.speed, "blSprint");
+        else if (actor.speed > 4.6) loco([["blSprint", 1]], actor.speed, "blSprint");
         else if (actor.speed > 2.4) loco([["klRun", 1]], actor.speed, "klRun");
         else loco([["klWalk", 1]], Math.max(0.8, actor.speed), "klWalk");
         break;
@@ -255,6 +255,22 @@ function animateView(v, actor, w, simDt) {
       case "finisher":
         sample("blFinisher", actor.st / TUNING.finisher.dur, 0.06);
         break;
+      case "air":
+        if (actor.vy > 1.5) sample("klJumpUp", 0.55 + 0.45 * clamp(actor.st / 0.12, 0, 1), 0.06, "jU" + v.jumpN);
+        else sample("klJumpAir", clamp((1.5 - actor.vy) / 9, 0, 1), 0.1, "jA" + v.jumpN);
+        break;
+      case "land":
+        sample("klJumpLand", actor.st / (actor.hardLand ? TUNING.jump.landHard : TUNING.jump.land) * 0.8, 0.05, "jL" + v.jumpN);
+        break;
+      case "vault":
+        sample("blVault", actor.st / actor.vaultDur, 0.05, "vt" + v.jumpN);
+        break;
+      case "plunge": {
+        const imp = clipImpact(a, "blPlunge");
+        const u = actor.plungeLand >= 0 ? imp + ((actor.st - actor.plungeLand) / TUNING.moves.P.dur) * (1 - imp) : Math.min(imp * 0.97, (actor.st / 0.3) * imp);
+        sample("blPlunge", u, 0.05, "pl" + v.jumpN);
+        break;
+      }
       case "dead":
         sample("klDown", Math.min(1, actor.st / 1.4), 0.08);
         break;
@@ -283,6 +299,10 @@ function animateView(v, actor, w, simDt) {
       case "guard":
         play(sw ? "swBlock" : "spBlock", 0.06);
         break;
+      case "evade":
+        // passo para trás em postura: o recuo rápido do ciclo de andar para trás
+        sample(P("Retreat"), (actor.st / TUNING.foeEvade.dur) * 0.9, 0.05, "ev" + v.hurtN + ":" + (v.evadeN ?? 0));
+        break;
       case "hit":
         sample(P("Hit"), Math.min(1, actor.st / 0.6), 0.04, "hit" + v.hurtN);
         break;
@@ -306,7 +326,7 @@ function animateView(v, actor, w, simDt) {
     }
   }
   // posição e giro (suavizados: o giro instantâneo do ímã de alvo vira um giro rápido)
-  a.root.position.set(actor.x, 0, actor.z);
+  a.root.position.set(actor.x, actor.y ?? 0, actor.z);
   const want = actor.yaw;
   v.yaw = lerpAngle(v.yaw, want, 1 - Math.exp(-28 * Math.max(simDt, 1 / 240)));
   a.root.rotation.y = v.yaw + rootYawOffset;
@@ -355,8 +375,10 @@ function updateTrail(v, actor) {
 // Estilo dos jogos de samurai de referência: câmera baixa e próxima, por cima do ombro direito
 // (o herói fica à esquerda da tela e o adversário à direita/centro), que se vira sozinha para o
 // inimigo com quem se luta, abre quando há vários em volta e faz planos laterais nas execuções.
-const CAM = { dist: 3.7, height: 1.42, shoulder: 0.62, pitch: 0.2, crowd: 0.32, crowdMax: 1.5, fov: 55, fovPortrait: 70 };
-const cam = { yaw: Math.PI, pitch: CAM.pitch, dist: CAM.dist, fov: 0, idleLook: 0, cine: 0, cineSide: 1, punch: 0, focus: null };
+// No duelo (um adversário perto) a câmera sai para três quartos de lado e enquadra os dois, como
+// nos jogos de samurai do PS2; explorando, fica mais perto e baixa; no ar acompanha a altura.
+const CAM = { dist: 3.7, height: 1.42, shoulder: 0.62, pitch: 0.2, crowd: 0.32, crowdMax: 1.5, fov: 55, fovPortrait: 70, explore: -0.6, duelAngle: 0.62, duelDist: 1.0 };
+const cam = { yaw: Math.PI, pitch: CAM.pitch, dist: CAM.dist, fov: 0, idleLook: 0, cine: 0, cineSide: 1, punch: 0, focus: null, duel: 0, duelSide: 1, y: 0, explore: 0 };
 const _p = new T.Vector3(), _f = new T.Vector3(), _s = new T.Vector3(), _look = new T.Vector3(), _fc = new T.Vector3();
 
 /** inimigo em foco: o travado; senão aquele com quem se luta (último alvo, quem ataca, o mais perto) */
@@ -401,9 +423,19 @@ function updateCamera(dt, w, inp) {
   const cine = p.state === "finisher" ? 1 : 0;
   cam.cine += (cine - cam.cine) * (1 - Math.exp(-(cine ? 8 : 3) * dt));
   cam.punch = Math.max(0, cam.punch - dt * 2.2);
+  cam.y += ((p.y ?? 0) - cam.y) * (1 - Math.exp(-(p.state === "vault" ? 10 : 5) * dt));
+  const fd = focus ? Math.hypot(focus.x - p.x, focus.z - p.z) : 99;
+  const duel = focus && fd < 6.5 && !cine && p.state !== "air" && p.state !== "plunge" ? 1 : 0;
+  cam.duel += (duel - cam.duel) * (1 - Math.exp(-1.6 * dt));
+  const anyNear = w.actors.some((a) => a.team === "enemy" && a.alive && Math.hypot(a.x - p.x, a.z - p.z) < 9);
+  cam.explore += ((anyNear ? 0 : 1) - cam.explore) * (1 - Math.exp(-1.2 * dt));
   if (focus && !cine && cam.idleLook > (lockT ? 0.2 : 0.6)) {
     // vira para o adversário: travado = firme; em foco = suave, com zona morta (não fica balançando)
-    const want = Math.atan2(focus.x - p.x, focus.z - p.z);
+    let want = Math.atan2(focus.x - p.x, focus.z - p.z);
+    // duelo: de três quartos, do lado em que a câmera já está (não cruza o eixo)
+    const side = wrap(cam.yaw - want);
+    if (Math.abs(side) > 0.25) cam.duelSide = Math.sign(side);
+    want += cam.duelSide * CAM.duelAngle * cam.duel;
     const diff = wrap(want - cam.yaw);
     const dead = lockT ? 0 : 0.32;
     if (Math.abs(diff) > dead) cam.yaw += (diff - Math.sign(diff) * dead) * (1 - Math.exp(-(lockT ? 6 : 2.2) * dt));
@@ -414,16 +446,16 @@ function updateCamera(dt, w, inp) {
   if (cam.idleLook > 1.5) cam.pitch += (CAM.pitch - cam.pitch) * (1 - Math.exp(-1.5 * dt));
   // distância: abre com inimigos em volta, com o alvo travado e na corrida
   const near = w.actors.filter((a) => a.team === "enemy" && a.alive && a.state !== "enter" && Math.hypot(a.x - p.x, a.z - p.z) < 7).length;
-  const want = CAM.dist + Math.min(CAM.crowdMax, Math.max(0, near - 1) * CAM.crowd) + (lockT ? 0.35 : 0) + (p.sprinting ? 0.5 : 0) - cam.punch * 0.5;
+  const want = CAM.dist + Math.min(CAM.crowdMax, Math.max(0, near - 1) * CAM.crowd) + (lockT ? 0.35 : 0) + (p.sprinting ? 0.5 : 0) - cam.punch * 0.5 + CAM.duelDist * cam.duel + CAM.explore * cam.explore;
   cam.dist += (want - cam.dist) * (1 - Math.exp(-2.5 * dt));
 
-  let yaw = cam.yaw, pitch = cam.pitch, dist = cam.dist, height = CAM.height, shoulder = CAM.shoulder;
+  let yaw = cam.yaw, pitch = cam.pitch + 0.04 * cam.duel - 0.05 * cam.explore, dist = cam.dist, height = CAM.height + 0.18 * cam.duel - 0.08 * cam.explore + cam.y, shoulder = CAM.shoulder * (1 - 0.7 * cam.duel);
   if (cam.cine > 0.01) {
     // execução: plano lateral baixo e perto (lado alternado a cada execução)
     yaw = lerpAngle(yaw, p.yaw + cam.cineSide * 1.95, cam.cine);
     pitch += (0.02 - pitch) * cam.cine;
     dist += (2.5 - dist) * cam.cine;
-    height += (1.15 - height) * cam.cine;
+    height += (1.15 + cam.y - height) * cam.cine;
     shoulder *= 1 - cam.cine;
   }
   _f.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -437,12 +469,12 @@ function updateCamera(dt, w, inp) {
     camera.position.x *= R / r;
     camera.position.z *= R / r;
   }
-  camera.position.y = Math.max(0.4, camera.position.y);
+  camera.position.y = Math.max(0.4 + groundAt(w, camera.position.x, camera.position.z), camera.position.y);
   _look.copy(pivot).addScaledVector(_f, 4);
   if (focus) {
     // o olhar puxa um pouco para o adversário (enquadra os dois)
     _fc.set(focus.x, 1.2 * (focus.F?.scale ?? 1), focus.z);
-    _look.lerp(_fc, cam.cine > 0.5 ? 0.45 : lockT ? 0.25 : 0.12);
+    _look.lerp(_fc, cam.cine > 0.5 ? 0.45 : Math.max(lockT ? 0.25 : 0.12, 0.42 * cam.duel));
   }
   camera.position.add(fx.shakeOffset(_s));
   camera.lookAt(_look);
@@ -521,6 +553,115 @@ function project(x, y, z) {
   return { x: (_v.x * 0.5 + 0.5) * overlay.width, y: (-_v.y * 0.5 + 0.5) * overlay.height };
 }
 const glints = new Map();
+// falas dos adversários (balão serrilhado sobre a cabeça) e nomes próprios
+const NAMES = ["Vasco", "Nuno", "Egas", "Mendo", "Lopo", "Sancho", "Garcia", "Pero", "Martim", "Fernão", "Gonçalo", "Rodrigo", "Tiago", "Afonso", "Bermudo", "Soeiro", "Telo", "Ramiro"];
+const LINES = {
+  guard: ["Lento demais!", "Só isso?", "Hah!", "Mais forte!"],
+  riposte: ["Minha vez!", "Abriu a guarda!", "Toma!"],
+  attack: ["Morra!", "Vou te matar!", "Não foge!", "Agora!"],
+  wave: ["Cerquem ele!", "É ele!", "Peguem!"],
+};
+const taunts = new Map();
+// golpes especiais: na primeira vez que sai, aparece o aviso de golpe aprendido (fica salvo)
+const MOVE_NAMES = {
+  L4: ["Quarto Corte", "corte, corte, corte, corte"],
+  HC: ["Roda de Aço", "segure o forte e solte"],
+  C: ["Contra-Relâmpago", "corte logo após esquiva perfeita ou aparo"],
+  R: ["Investida da Lâmina", "correndo + corte"],
+  P: ["Queda do Falcão", "no ar + corte"],
+  K: ["Pisão", "chute"],
+  X: ["Fim do Duelo", "corte em quem perdeu a postura"],
+};
+let learned;
+try {
+  learned = new Set(JSON.parse(localStorage.getItem("lamina.golpes") || "[]"));
+} catch {
+  learned = new Set();
+}
+let newMoveTimer = 0;
+function learnMove(key) {
+  if (!MOVE_NAMES[key] || learned.has(key)) return;
+  learned.add(key);
+  try {
+    localStorage.setItem("lamina.golpes", JSON.stringify([...learned]));
+  } catch {}
+  const el = $("#newMove");
+  el.querySelector("b").textContent = `«${MOVE_NAMES[key][0]}»`;
+  el.querySelector("em").textContent = MOVE_NAMES[key][1];
+  el.classList.add("on");
+  clearTimeout(newMoveTimer);
+  newMoveTimer = setTimeout(() => el.classList.remove("on"), 3200);
+}
+const nameOf = (a) => (a.F.boss ? a.F.name : `${NAMES[(a.id * 7) % NAMES.length]}`);
+function taunt(actor, kind) {
+  const prev = taunts.get(actor.id);
+  if (prev && performance.now() - prev.at < 2500) return;
+  const l = LINES[kind];
+  taunts.set(actor.id, { text: l[(Math.random() * l.length) | 0], at: performance.now() });
+}
+function bubble(c, x, y, text, S, k) {
+  c.save();
+  c.globalAlpha = k;
+  c.font = `bold ${14 * S}px Georgia`;
+  const tw = c.measureText(text).width;
+  const rx = tw / 2 + 16 * S, ry = 17 * S;
+  c.beginPath();
+  const n = 22;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = i % 2 ? 1 : 1.16;
+    const px = x + Math.cos(a) * rx * r, py = y + Math.sin(a) * ry * r;
+    i ? c.lineTo(px, py) : c.moveTo(px, py);
+  }
+  c.closePath();
+  c.fillStyle = "#f4efe4";
+  c.strokeStyle = "#1b1410";
+  c.lineWidth = 2 * S;
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#1b1410";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, x, y + S);
+  c.restore();
+}
+/** placas com nome e vida dos adversários próximos (o do duelo primeiro), em fila no alto */
+function targetPlates(c, w, S) {
+  const p = w.player;
+  const f = cam.focus;
+  const near = w.actors
+    .filter((a) => a.team === "enemy" && a.alive && a.state !== "enter" && !a.F.boss && a !== f && Math.hypot(a.x - p.x, a.z - p.z) < 10)
+    .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+  const list = (f && f.alive && !f.F.boss ? [f] : []).concat(near).slice(0, innerWidth < 700 ? 2 : 3);
+  const W = Math.min(190, (innerWidth - 40) / 3 - 10);
+  list.forEach((a, i) => targetPlate(c, a, S, 16 + i * (W + 10), W, i === 0 && a === f));
+}
+function targetPlate(c, f, S, x0, w0, main) {
+  const x = x0 * S, y = (input.touchMode ? 74 : 92) * S, W = w0 * S, H = 36 * S;
+  c.save();
+  c.globalAlpha = main ? 1 : 0.78;
+  c.fillStyle = "rgba(40,26,18,.82)";
+  c.strokeStyle = "#8a6a44";
+  c.lineWidth = 1.5 * S;
+  c.fillRect(x, y, W, H);
+  c.strokeRect(x, y, W, H);
+  c.fillStyle = "#f0e4cc";
+  c.font = `bold ${14 * S}px Georgia`;
+  c.textBaseline = "top";
+  c.fillText(nameOf(f), x + 9 * S, y + 4 * S);
+  c.fillStyle = "rgba(255,240,220,.55)";
+  c.font = `italic ${10 * S}px Georgia`;
+  c.textAlign = "right";
+  c.fillText(f.F.name, x + W - 8 * S, y + 6 * S);
+  c.fillStyle = "#1a1210";
+  c.fillRect(x + 8 * S, y + 23 * S, W - 16 * S, 7 * S);
+  c.fillStyle = "#8a5ad8";
+  c.fillRect(x + 8 * S, y + 23 * S, (W - 16 * S) * Math.max(0, f.hp / f.maxHp), 5 * S);
+  c.fillStyle = "#f1c35b";
+  c.fillRect(x + 8 * S, y + 28 * S, (W - 16 * S) * Math.min(1, f.posture / f.maxPosture), 2 * S);
+  c.restore();
+}
+
 function drawOverlay(w) {
   const c = ctx2d;
   const S = overlay.width / innerWidth;
@@ -583,6 +724,18 @@ function drawOverlay(w) {
     c.fillStyle = pf > 0.75 ? "#ff8a30" : "#f1c35b";
     c.fillRect(s.x - (W / 2) * pf, s.y + 5 * S, W * pf, 2.5 * S);
   }
+  // falas
+  for (const [id, tt] of taunts) {
+    const e = w.actors.find((a) => a.id === id);
+    const age = (performance.now() - tt.at) / 1000;
+    if (!e || !e.alive || age > 1.6) {
+      taunts.delete(id);
+      continue;
+    }
+    const s = project(e.x, 2.35 * (e.F.scale ?? 1), e.z);
+    if (s) bubble(c, s.x + 40 * S, s.y - 18 * S, tt.text, S, Math.min(1, age * 8, (1.6 - age) * 4));
+  }
+  targetPlates(c, w, S);
   // execução disponível
   const broken = w.actors.find((e) => e.team === "enemy" && e.alive && e.state === "broken");
   if (broken && p.state !== "finisher") {
@@ -632,6 +785,7 @@ function handleEvents(w) {
     switch (e.type) {
       case "swing": {
         const m = TUNING.moves[e.move];
+        if (actor?.team === "player") learnMove(e.move);
         sound.play(m.heavy ? "heavySwing" : "swing");
         if (v) v.a.attackSerial = (v.a.attackSerial ?? 0) + 1;
         if (actor) actor.attackSerial = (actor.attackSerial ?? 0) + 1;
@@ -686,10 +840,10 @@ function handleEvents(w) {
       case "death":
         _hp.set(e.x, 1.1, e.z);
         fx.bloodAt(_hp, dir, 60, 1.5);
-        fx.souls.spawn(e.x, e.z, 4);
         if (v) v.dyingSince = w.t;
         break;
       case "finisherStart":
+        learnMove("X");
         hud.bars.classList.add("on");
         cam.cineSide = -cam.cineSide;
         if (v) v.executedAt = w.t;
@@ -699,7 +853,6 @@ function handleEvents(w) {
         _hp.set(e.x, 1.25, e.z);
         fx.bloodAt(_hp, dir, 120, 2);
         fx.bloodAt(_hp, _d.set(-dir.x, 0, -dir.z), 40, 1.2);
-        fx.souls.spawn(e.x, e.z, 8);
         fx.shake(0.7);
         sound.play("finisher");
         tint("rgba(140,0,0,1)", 0.35, 0.18);
@@ -745,6 +898,20 @@ function handleEvents(w) {
         sound.play("dodge");
         if (v) v.dodgeN = (v.dodgeN ?? 0) + 1;
         break;
+      case "foeEvade":
+        sound.play("dodge", 0.6);
+        if (v) v.evadeN = (v.evadeN ?? 0) + 1;
+        fx.ring(e.x, e.z, 0.8, 0xc8b090, 0.25);
+        break;
+      case "foeGuard":
+        if (actor && Math.random() < 0.18) taunt(actor, "guard");
+        break;
+      case "riposte":
+        if (actor) taunt(actor, "riposte");
+        break;
+      case "enemySwing":
+        if (actor && Math.random() < 0.12) taunt(actor, "attack");
+        break;
       case "perfectDodge":
         sound.play("perfect");
         callout("Esquiva perfeita", "#9fd8ff");
@@ -764,6 +931,30 @@ function handleEvents(w) {
           v.flashColor.setRGB(1.6, 0.2, 0.1);
         }
         break;
+      case "soul":
+        sound.play("soul");
+        break;
+      case "jump":
+        sound.play("dodge");
+        if (v) v.jumpN = (v.jumpN ?? 0) + 1;
+        break;
+      case "vault":
+        sound.play("kick");
+        if (v) v.jumpN = (v.jumpN ?? 0) + 1;
+        break;
+      case "land":
+        if (v) v.jumpN = (v.jumpN ?? 0) + 1;
+        if (e.hard) fx.shake(0.15);
+        fx.ring(e.x, e.z, 0.9, 0xc8b090, 0.3, (w.player.y ?? 0) + 0.04);
+        break;
+      case "plunge":
+        fx.shake(0.6);
+        fx.ring(e.x, e.z, 3, 0xffd9a0, 0.4, (w.player.y ?? 0) + 0.05);
+        _hp.set(e.x, (w.player.y ?? 0) + 0.1, e.z);
+        fx.sparksAt(_hp, _d.set(0, 0, 0), 40, 1.2);
+        sound.play("heavyHit");
+        if (e.hits >= 2) callout("Golpe aéreo", "#ffd9a0");
+        break;
       case "heal":
         sound.play("heal");
         fx.ring(w.player.x, w.player.z, 2, 0xffb070, 0.6);
@@ -772,6 +963,10 @@ function handleEvents(w) {
       case "healStart":
         break;
       case "wave":
+        setTimeout(() => {
+          const f = w.actors.find((a) => a.team === "enemy" && a.alive);
+          if (f && world === w) taunt(f, "wave");
+        }, 1400);
         showBanner(e.name);
         hud.wave.textContent = e.name;
         sound.play("wave");
@@ -796,9 +991,9 @@ function showBanner(text) {
 // ------------------------------------------------------------------------------ partida
 let world = null, running = false, paused = false, difficulty = "normal";
 const HELP_DESK =
-  "<kbd>WASD</kbd> mover · <kbd>Shift</kbd> correr · mouse gira a câmera · <kbd>clique</kbd> corte (até 4 seguidos) · <kbd>botão direito</kbd> golpe forte (segure para o giro) · <kbd>Espaço</kbd> esquiva · <kbd>Q</kbd> defesa (aperte no instante do golpe para aparar) · <kbd>E</kbd> chute (quebra escudos) · <kbd>R</kbd> cura · <kbd>Tab</kbd> travar alvo · <kbd>Esc</kbd> pausa<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo.";
+  "<kbd>WASD</kbd> mover · <kbd>Shift</kbd> correr · mouse gira a câmera · <kbd>clique</kbd> corte (até 4 seguidos) · <kbd>botão direito</kbd> golpe forte (segure para o giro) · <kbd>Espaço</kbd> esquiva · <kbd>F</kbd> pulo (perto de uma borda: sobe; no ar + corte: golpe aéreo) · <kbd>Q</kbd> defesa (aperte no instante do golpe para aparar) · <kbd>E</kbd> chute (quebra escudos) · <kbd>R</kbd> cura · <kbd>Tab</kbd> travar alvo · <kbd>Esc</kbd> pausa<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
 const HELP_TOUCH =
-  "Direcional à esquerda (até a borda corre) · arraste à direita para girar a câmera · <b>Corte</b> (até 4 seguidos) · <b>Forte</b> (segure para o giro) · <b>Esquiva</b> · <b>Defesa</b> (toque no instante do golpe para aparar) · <b>Chute</b> quebra escudos · <b>Cura</b> gasta foco · <b>Mira</b> trava o alvo.<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo.";
+  "Direcional à esquerda (até a borda corre) · arraste à direita para girar a câmera · <b>Corte</b> (até 4 seguidos) · <b>Forte</b> (segure para o giro) · <b>Esquiva</b> · <b>Pulo</b> (sobe nas bordas; no ar + Corte = golpe aéreo) · <b>Defesa</b> (toque no instante do golpe para aparar) · <b>Chute</b> quebra escudos · <b>Cura</b> gasta foco · <b>Mira</b> trava o alvo.<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
 function helpHtml() {
   return input.touchMode ? HELP_TOUCH : HELP_DESK;
 }
@@ -897,7 +1092,7 @@ function frame(now) {
           mx: fwd.x * raw.y + right.x * raw.x,
           mz: fwd.z * raw.y + right.z * raw.x,
           sprint: raw.sprint, light: raw.light, heavy: raw.heavy, heavyHeld: raw.heavyHeld, dodge: raw.dodge,
-          block: raw.block, blockPressed: raw.blockPressed, kick: raw.kick, heal: raw.heal, lock: raw.lock,
+          block: raw.block, blockPressed: raw.blockPressed, kick: raw.kick, jump: raw.jump, heal: raw.heal, lock: raw.lock,
         }
       : emptyInput();
     acc += rdt;
@@ -905,7 +1100,7 @@ function frame(now) {
     const t0 = w.t;
     if (L.freezeAt !== null && w.t >= L.freezeAt) acc = 0;
     while (acc >= DT) {
-      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, heal: false, lock: false });
+      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false });
       handleEvents(w);
       first = false;
       acc -= DT;
@@ -925,7 +1120,7 @@ function frame(now) {
   const look = running && !paused ? raw : { lookX: 0, lookY: 0 };
   updateCamera(rdt, w, look);
   if (!running && !world) cam.yaw += rdt * 0.08;
-  fx.update(simDt > 0 ? simDt : rdt * 0.02, _hp.set(w.player.x, 1.2, w.player.z), () => sound.play("soul"));
+  fx.update(simDt > 0 ? simDt : rdt * 0.02, w.souls);
   arena.update(now / 1000, w.player);
   if (tintT > 0 && (tintT -= rdt) <= 0) hud.tint.style.opacity = 0;
   if (w.player.state !== "finisher") hud.bars.classList.remove("on");
@@ -949,4 +1144,4 @@ load()
     $("#play").textContent = "Erro ao carregar";
   });
 Object.defineProperty(L, "world", { get: () => world });
-Object.assign(L, { views, cam, start, input, scene, T });
+Object.assign(L, { views, cam, start, input, scene, T, emptyInput });

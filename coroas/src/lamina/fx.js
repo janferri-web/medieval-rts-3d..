@@ -239,50 +239,37 @@ class Rings {
   }
 }
 
-/** Almas: esferas vermelhas que saem do corpo e voam até o herói. */
+/** Almas: esferas vermelhas (vida) e azuis (foco) — as posições vêm da simulação (`w.souls`). */
 class Souls {
-  constructor(scene, n = 40) {
+  constructor(scene, n = 60) {
     this.items = [];
-    const geo = new T.SphereGeometry(0.07, 8, 6);
+    const geo = new T.SphereGeometry(0.06, 8, 6);
     for (let i = 0; i < n; i++) {
       const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xff3030, transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
       const halo = new T.Mesh(geo, m.material.clone());
-      halo.scale.setScalar(3.2);
-      halo.material.opacity = 0.25;
+      halo.scale.setScalar(2.3);
+      halo.material.opacity = 0.2;
       m.add(halo);
       m.visible = false;
       scene.add(m);
-      this.items.push({ m, t: 0, v: new T.Vector3() });
+      this.items.push(m);
     }
-    this.i = 0;
+    this.t = 0;
   }
-  spawn(x, z, count) {
-    for (let k = 0; k < count; k++) {
-      const it = this.items[this.i];
-      this.i = (this.i + 1) % this.items.length;
-      it.m.position.set(x, 1.1, z);
-      it.v.set((Math.random() - 0.5) * 4, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 4);
-      it.t = 0;
-      it.m.visible = true;
-    }
-  }
-  update(dt, target, onArrive) {
-    for (const it of this.items) {
-      if (!it.m.visible) continue;
-      it.t += dt;
-      if (it.t > 0.55) {
-        const d = target.clone().sub(it.m.position);
-        const l = d.length();
-        if (l < 0.35) {
-          it.m.visible = false;
-          onArrive?.();
-          continue;
-        }
-        it.v.lerp(d.multiplyScalar(14 / l), Math.min(1, dt * 6));
-      } else it.v.multiplyScalar(Math.exp(-3 * dt));
-      it.m.position.addScaledVector(it.v, dt);
-      const s = 0.8 + 0.3 * Math.sin(it.t * 20);
-      it.m.scale.setScalar(s);
+  /** desenha as almas do mundo; cada uma com um rastro curto na direção do voo */
+  sync(souls, dt) {
+    this.t += dt;
+    for (let i = 0; i < this.items.length; i++) {
+      const m = this.items[i];
+      const s = souls[i];
+      m.visible = !!s;
+      if (!s) continue;
+      m.position.set(s.x, s.y, s.z);
+      const c = s.kind === "red" ? 0xff2a20 : 0x3aa8ff;
+      m.material.color.setHex(c);
+      m.children[0].material.color.setHex(c);
+      const sp = Math.hypot(s.vx, s.vy, s.vz);
+      m.scale.setScalar(0.8 + 0.2 * Math.sin(this.t * 18 + i) + Math.min(0.3, sp * 0.015));
     }
   }
 }
@@ -469,7 +456,7 @@ export class Fx {
   ring(x, z, r1, color = 0xffd9a0, dur = 0.45, y = 0.05) {
     this.rings.add(x, y, z, 0.3, r1, dur, color);
   }
-  update(dt, soulTarget, onSoul) {
+  update(dt, souls) {
     this.now += dt;
     this.shakeT += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
@@ -478,6 +465,6 @@ export class Fx {
       if (Math.random() < 0.35) this.decals.add(x, z, 0.25 + s * 5 + Math.random() * 0.35, this.now);
     });
     this.rings.update(dt);
-    this.souls.update(dt, soulTarget, onSoul);
+    this.souls.sync(souls ?? [], dt);
   }
 }

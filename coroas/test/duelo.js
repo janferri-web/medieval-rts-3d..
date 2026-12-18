@@ -1,7 +1,7 @@
 // Testes da simulação de Lâmina (jogo de ação): tempos, aparo, esquiva, postura, execução,
 // colisões e partidas completas jogadas por um robô.
 import assert from "node:assert/strict";
-import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase } from "../src/lamina/sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase, groundAt } from "../src/lamina/sim.js";
 import { bot } from "../src/lamina/bot.js";
 
 const DT = 1 / 60;
@@ -249,4 +249,175 @@ assert.ok(results.some((r) => r.parries > 0) && results.some((r) => r.finishers 
   assert.ok(Math.abs(actionPhase(0.42, 0.42, 0.15, 0.43) - 1) < 1e-9);
   void WAVES;
 }
+// ---------------------------------------------------------------- 11. pulo, escalada e queda das bordas
+{
+  const w = sandbox(["soldado"], {});
+  const p = w.player;
+  // inimigo parado longe (só para a onda não acabar)
+  w.actors.filter((a) => a.team === "enemy").forEach((e) => ((e.x = 14), (e.z = 0), (e.state = "executed")));
+  // pulo parado: altura e tempo no ar
+  let top = 0, air = 0;
+  let i = 0;
+  const evs = run(w, 1.2, () => {
+    top = Math.max(top, p.y);
+    if (p.state === "air") air += DT;
+    return i++ === 0 ? press("jump") : emptyInput();
+  });
+  log(`pulo: altura ${top.toFixed(2)} m, ${air.toFixed(2)} s no ar, pouso: ${evs.some((e) => e.type === "land")}`);
+  assert.ok(top > 0.95 && top < 1.25, "altura do pulo");
+  assert.ok(air > 0.5 && air < 0.75, "tempo no ar");
+  assert.equal(p.y, 0);
+
+  // subir no estrado com a mão na borda (apertando pulo de frente para ele)
+  const dais = w.map.obstacles.find((o) => o.kind === "dais");
+  const ang = Math.atan2(-dais.x, -dais.z);
+  p.x = dais.x + Math.sin(ang) * (dais.r + p.radius + 0.2);
+  p.z = dais.z + Math.cos(ang) * (dais.r + p.radius + 0.2);
+  p.yaw = ang + Math.PI;
+  p.state = "idle";
+  i = 0;
+  const ev2 = run(w, 0.8, () => (i++ === 0 ? press("jump") : emptyInput()));
+  const v = ev2.find((e) => e.type === "vault");
+  log(`escalada: ${v ? "sim" : "não"}, em cima a ${p.y.toFixed(2)} m (estrado ${dais.h} m), estado ${p.state}`);
+  assert.ok(v && Math.abs(p.y - dais.h) < 1e-6, "subiu no estrado");
+  assert.ok(groundAt(w, p.x, p.z) === dais.h);
+
+  // andar para fora: cai e pousa no chão
+  const out = { mx: Math.sin(ang), mz: Math.cos(ang) };
+  const ev3 = run(w, 1.4, () => ({ ...emptyInput(), ...out }));
+  log(`queda da borda: pouso ${ev3.some((e) => e.type === "land")}, altura final ${p.y.toFixed(2)}`);
+  assert.equal(p.y, 0);
+  assert.ok(Math.hypot(p.x - dais.x, p.z - dais.z) > dais.r, "saiu do estrado");
+
+  // correndo e pulando contra os caixotes: agarra a borda no ar
+  const cr = w.map.obstacles.find((o) => o.kind === "crates");
+  p.x = cr.x - 3.2;
+  p.z = cr.z;
+  p.yaw = Math.PI / 2;
+  p.state = "idle";
+  p.vx = p.vz = 0;
+  i = 0;
+  let onTop = 0;
+  const ev4 = run(w, 1.3, () => {
+    if (Math.abs(p.y - cr.h) < 1e-6) onTop++;
+    return { ...emptyInput(), mx: i < 30 ? 1 : 0, mz: 0, jump: i++ === 4 };
+  });
+  const v4 = ev4.find((e) => e.type === "vault");
+  log(`pulo correndo nos caixotes: ${v4 ? (v4.air ? "agarrou a borda no ar" : "subiu do chão") : "não subiu"}, em cima ${p.y.toFixed(2)} m`);
+  assert.ok(v4?.air && onTop > 0 && Math.abs(p.y - cr.h) < 1e-6, "agarra a borda no ar e fica em cima");
+}
+
+// ---------------------------------------------------------------- 12. ataque aéreo e pulo sobre a varredura baixa
+{
+  const w = sandbox(["soldado", "soldado"], { dist: 2.6 });
+  const foes = w.actors.filter((a) => a.team === "enemy");
+  foes.forEach((e) => ((e.F = { ...e.F, guard: 0 }), (e.hp = 999)));
+  let i = 0;
+  const evs = run(w, 1.4, () => (i === 0 ? (i++, press("jump")) : i++ === 14 ? press("light") : emptyInput()));
+  const pl = evs.find((e) => e.type === "plunge");
+  const hits = evs.filter((e) => e.type === "hit" && e.move === "P");
+  log(`ataque aéreo: pousou com ${pl?.hits ?? 0} acerto(s), dano ${hits.map((h) => h.dmg).join("/")}`);
+  assert.ok(pl && hits.length >= 1 && hits[0].dmg === TUNING.moves.P.dmg, "ataque aéreo acerta no pouso");
+
+  // varredura vermelha baixa do bruto: pulando por cima, não acerta
+  const w2 = sandbox(["bruto"], { dist: 2.4 });
+  const b = w2.actors.find((a) => a.team === "enemy");
+  const atk = FOES.bruto.attacks.find((a) => a.low);
+  b.cooldown = 0;
+  b.F = { ...b.F, attacks: [atk] };
+  b.state = "approach";
+  let jumped = false;
+  const ev2 = run(w2, 2.5, () => {
+    const tti = b.state === "attack" ? b.move.hit - b.moveT : 9;
+    if (!jumped && tti < 0.3) {
+      jumped = true;
+      return press("jump");
+    }
+    return emptyInput();
+  });
+  const wh = ev2.find((e) => e.type === "enemyWhiff");
+  log(`pulo sobre a varredura vermelha: ${wh?.jumped ? "passou por cima" : "atingido"} (vida ${w2.player.hp})`);
+  assert.ok(wh?.jumped && w2.player.hp === w2.player.maxHp, "pular a varredura baixa");
+}
+
+// ---------------------------------------------------------------- 13. almas vermelhas e azuis
+{
+  const w = sandbox(["soldado"], { dist: 2.0 });
+  const p = w.player;
+  const e = w.actors.find((a) => a.team === "enemy");
+  p.hp = 100;
+  p.focus = 0;
+  e.hp = 1;
+  e.F = { ...e.F, guard: 0 };
+  w.waves = [{ name: "t", foes: ["soldado"] }, { name: "t2", foes: ["soldado"] }];
+  const evs = run(w, 0.4, (_, i) => (i === 0 ? press("light") : emptyInput()));
+  const n = w.souls.length;
+  assert.ok(evs.some((x) => x.type === "death") && n >= 2, "almas soltas");
+  const hp0 = p.hp;
+  const ev2 = run(w, 2.6);
+  const got = ev2.filter((x) => x.type === "soul");
+  const red = got.filter((x) => x.kind === "red").length, blue = got.length - red;
+  log(`almas: ${red} vermelhas (+${p.hp - hp0} vida), ${blue} azuis (foco ${p.focus.toFixed(2)})`);
+  assert.equal(got.length, n);
+  assert.equal(w.souls.length, 0);
+  assert.ok(p.hp > hp0);
+  assert.ok(Math.abs(p.focus - (TUNING.player.focusPerHit + blue * TUNING.souls.blue)) < 1e-6);
+}
+
+// ---------------------------------------------------------------- 14. adversários: guarda por reação, passo atrás e riposta
+{
+  // guarda: o soldado vê o corte e levanta a guarda antes do impacto
+  const w = sandbox(["soldado"], { dist: 2.0 });
+  const e = w.actors.find((a) => a.team === "enemy");
+  e.F = { ...e.F, guard: 1, evade: 0, riposte: 0 };
+  const evs = run(w, 0.4, (_, i) => (i === 0 ? press("light") : emptyInput()));
+  const g = evs.find((x) => x.type === "foeGuard"), d = evs.find((x) => x.type === "deflect");
+  log(`guarda por reação: levantou ${g ? (d.t - g.t).toFixed(2) + " s antes do impacto" : "não"}; dano ${e.maxHp - e.hp}`);
+  assert.ok(g && d && g.t < d.t && e.hp === e.maxHp, "defendeu de frente");
+  // pelas costas não defende
+  const w2 = sandbox(["soldado"], { dist: 2.0 });
+  const e2 = w2.actors.find((a) => a.team === "enemy");
+  e2.F = { ...e2.F, guard: 1, evade: 0, riposte: 0 };
+  e2.yaw = 0;
+  run(w2, 0.4, (_, i) => (i === 0 ? press("light") : emptyInput()));
+  assert.ok(e2.hp < e2.maxHp, "de costas toma o golpe");
+
+  // passo atrás: o lanceiro sai do alcance e o corte erra; depois devolve com a lança
+  const w3 = sandbox(["lanceiro"], { dist: 2.0 });
+  const e3 = w3.actors.find((a) => a.team === "enemy");
+  e3.F = { ...e3.F, guard: 0, evade: 1, riposte: 1 };
+  const ev3 = run(w3, 1.6, (_, i) => (i === 0 ? press("light") : emptyInput()));
+  const ev = ev3.find((x) => x.type === "foeEvade");
+  log(`passo atrás: ${ev ? "sim" : "não"}, corte ${ev3.some((x) => x.type === "whiff") ? "errou" : "acertou"}, riposta ${ev3.some((x) => x.type === "riposte") ? "sim" : "não"}`);
+  assert.ok(ev && ev3.some((x) => x.type === "whiff") && e3.hp === e3.maxHp, "esquivou para trás");
+  assert.ok(ev3.some((x) => x.type === "riposte" ) && ev3.some((x) => x.type === "enemySwing"), "devolveu o ataque");
+
+  // golpe pesado não se defende: quebra a guarda erguida
+  const w4 = sandbox(["soldado"], { dist: 2.0 });
+  const e4 = w4.actors.find((a) => a.team === "enemy");
+  e4.F = { ...e4.F, guard: 1, evade: 0, riposte: 0 };
+  run(w4, 1.2, (_, i) => (i === 0 ? press("heavy") : emptyInput()));
+  assert.ok(e4.hp < e4.maxHp, "forte passa pela guarda");
+}
+
+// ---------------------------------------------------------------- 15. investida (correndo + corte)
+{
+  const w = sandbox(["soldado"], { dist: 9 });
+  const e = w.actors.find((a) => a.team === "enemy");
+  e.F = { ...e.F, guard: 1, evade: 0, riposte: 0 };
+  e.hp = 999;
+  let done = false;
+  const evs = run(w, 1.6, () => {
+    const d = Math.hypot(e.x - w.player.x, e.z - w.player.z);
+    if (!done && d < 4.2) {
+      done = true;
+      return press("light", { mz: 1, sprint: true });
+    }
+    return { ...emptyInput(), mz: done ? 0 : 1, sprint: !done };
+  });
+  const h = evs.find((x) => x.type === "hit");
+  log(`investida: ${h ? h.move + " " + h.dmg + " de dano, atravessou a guarda" : "não acertou"}`);
+  assert.ok(h && h.move === "R" && h.dmg === TUNING.moves.R.dmg, "investida acerta de longe e passa pela guarda");
+}
+
 console.log("Duelo OK");
