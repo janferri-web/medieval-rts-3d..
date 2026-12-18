@@ -52,7 +52,7 @@ O jogo avisa «Novo golpe aprendido» na primeira vez que cada um sai.
 | Contra-Relâmpago | ○ na hora certa (ou esquiva perfeita) e □ | 26 / 40 |
 | Investida da Lâmina | correndo + □ | 22 / 28, passa pela guarda |
 | Queda do Falcão | ✕ e no ar □ | 34 / 40 em área no pouso |
-| Fim do Duelo | □ em quem perdeu a postura | mata, +10% vida, +1 foco |
+| Fim do Duelo | □ em quem perdeu a postura (o círculo pulsando avisa; sem a palavra «executar») | mata, +10% vida, +1 foco; dura 1,0 s com um leve retardo (80% da velocidade por 0,45 s) |
 | Golpe do Clarão | □ no instante em que a lâmina inimiga vai acertar (últimos 0,16 s) | soldado e lanceiro morrem na hora; bruto perde 70 e a postura; chefe perde 60 e a postura; encadeia em até mais 3 que estejam atacando a até 7 m; +0,5 de foco por corte |
 | Corte Ascendente | L1 parado (abaixar) e □ | 24 / 40, sobe de baixo para cima, passa pela guarda |
 | Estocada Perfurante | L1 parado (abaixar) e △ (ou △ depois da esquiva perfeita) | 34 / 50, atravessa todos na mesma linha, não se defende |
@@ -161,7 +161,7 @@ Quando veem o corte saindo:
 - **Direcional:** enquanto está apertado, o rumo não muda quando a câmera gira sozinha.
 - **Duelo** (um adversário perto): vira para três quartos de lado com uma zona morta larga, para não perseguir cada passo do adversário.
 - **R1 / Mira sem alvo:** volta para trás do herói.
-- **Execução:** plano lateral com tarjas de cinema.
+- **Execução:** plano lateral com tarjas de cinema, rápida (1,0 s).
 - No pulo e na escalada, acompanha a altura.
 
 ## Arquivos

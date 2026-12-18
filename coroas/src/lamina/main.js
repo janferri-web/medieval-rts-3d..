@@ -343,10 +343,10 @@ function animateView(v, actor, w, simDt) {
         else play("blBroken", 0.1);
         break;
       case "executed":
-        sample("blExecuted", ((w.t - v.executedAt) / 2.0), 0.05);
+        sample("blExecuted", (w.t - v.executedAt) / (2.0 * TUNING.finisher.dur / 1.3), 0.05);
         break;
       case "dead":
-        if (v.executedAt >= 0) sample("blExecuted", (w.t - v.executedAt) / 2.0, 0.05);
+        if (v.executedAt >= 0) sample("blExecuted", (w.t - v.executedAt) / (2.0 * TUNING.finisher.dur / 1.3), 0.05);
         else sample(P("Death"), Math.min(1, actor.st / 1.5), 0.06);
         break;
     }
@@ -1076,7 +1076,8 @@ function drawOverlay(w) {
       c.fillStyle = near ? "#ffd27a" : "rgba(255,220,160,.7)";
       c.shadowColor = "#000";
       c.shadowBlur = 4 * S;
-      c.fillText(near ? (input.touchMode ? "□  executar" : "Clique: executar") : "postura quebrada", s.x, s.y - 30 * S);
+      // sem a palavra "executar": só o círculo pulsando mostra que dá para finalizar
+      if (!near) c.fillText("postura quebrada", s.x, s.y - 30 * S);
       c.strokeStyle = c.fillStyle;
       c.lineWidth = 2 * S;
       c.beginPath();

@@ -68,9 +68,10 @@ export const TUNING = {
   parryWindow: 0.16,
   blockChip: 0.12, // fração do dano que passa pela guarda
   blockPost: 0.85, // dano de postura no jogador por ponto de dano defendido
-  finisher: { range: 2.8, dur: 1.3, kill: 0.62, heal: 0.1, fear: 4.5 },
+  // execução mais rápida (era 1,3 s com câmera lenta forte): 1,0 s e só um leve retardo
+  finisher: { range: 2.8, dur: 1.0, kill: 0.48, heal: 0.1, fear: 4.5 },
   heal: { dur: 1.0, at: 0.55 },
-  hitstop: { light: 0.05, heavy: 0.09, parry: 0.12, finisher: 0.18, block: 0.04 },
+  hitstop: { light: 0.05, heavy: 0.09, parry: 0.12, finisher: 0.1, block: 0.04 },
   comboReset: 2.6,
   // inimigos: passo para trás (esquiva), defesa por reação e o ritmo dos passos curtos medindo distância
   foeEvade: { dur: 0.36, dist: 2.2 },
@@ -1097,7 +1098,7 @@ function startFinisher(w, p, e) {
     p.toX = p.x;
     p.toZ = p.z;
   }
-  w.slow = { t: 0.9, scale: 0.45 };
+  w.slow = { t: 0.45, scale: 0.8 };
   w.events.push({ type: 'finisherStart', who: e.id, by: p.id, x: e.x, z: e.z });
 }
 
