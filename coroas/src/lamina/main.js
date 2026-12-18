@@ -1006,6 +1006,23 @@ function clearViews() {
   views.clear();
 }
 
+/** trava do mouse (pode ser recusada dentro de páginas incorporadas: o jogo segue sem ela) */
+function lockPointer(el) {
+  try {
+    el.requestPointerLock?.()?.catch?.(() => {});
+  } catch {}
+}
+/** celular: tela cheia e trava na horizontal quando o navegador deixa */
+function landscape() {
+  try {
+    const d = document.documentElement;
+    const fs = document.fullscreenElement ? Promise.resolve() : d.requestFullscreen?.({ navigationUI: "hide" });
+    Promise.resolve(fs)
+      .then(() => screen.orientation?.lock?.("landscape"))
+      .catch(() => {});
+  } catch {}
+}
+
 function start() {
   sound.unlock();
   clearViews();
@@ -1017,7 +1034,8 @@ function start() {
   hud.root.hidden = false;
   $("#touch").hidden = !input.touchMode;
   input.wantLock = !input.touchMode;
-  if (!input.touchMode) canvas.requestPointerLock?.();
+  if (!input.touchMode) lockPointer(canvas);
+  else landscape();
   hud.bars.classList.remove("on");
   running = true;
   paused = false;
@@ -1048,7 +1066,7 @@ function setPaused(on) {
   $("#pause").hidden = !on;
   $("#pause .helpCopy").innerHTML = helpHtml();
   if (on) document.exitPointerLock?.();
-  else if (!input.touchMode) canvas.requestPointerLock?.();
+  else if (!input.touchMode) lockPointer(canvas);
 }
 addEventListener("keydown", (e) => {
   if (e.code === "Escape" || e.code === "KeyP") setPaused(!paused);
@@ -1069,6 +1087,13 @@ for (const b of document.querySelectorAll("#diff button"))
   });
 input.onAny = () => ($("#help").innerHTML = helpHtml());
 $("#help").innerHTML = helpHtml();
+// quando publicado como página: uma versão nova recarrega o jogo; a dificuldade escolhida volta
+{
+  const hot = window.claude?.hot;
+  const pick = (d) => document.querySelector(`#diff button[data-d="${d}"]`)?.click();
+  hot?.snapshot?.(() => ({ difficulty }));
+  hot?.ready?.((d) => d?.difficulty && pick(d.difficulty));
+}
 
 // ------------------------------------------------------------------------------ laço
 let acc = 0, last = performance.now(), showcase = null;

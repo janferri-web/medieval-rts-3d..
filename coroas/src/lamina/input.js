@@ -38,7 +38,11 @@ export class Input {
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("mousedown", (e) => {
       if (this.touchMode) return;
-      if (document.pointerLockElement !== canvas && this.wantLock) canvas.requestPointerLock?.();
+      if (document.pointerLockElement !== canvas && this.wantLock) {
+        try {
+          canvas.requestPointerLock?.()?.catch?.(() => {});
+        } catch {}
+      }
       const a = ["light", "lock", "heavy"][e.button];
       if (a) this.press(a);
       this.onAny?.();

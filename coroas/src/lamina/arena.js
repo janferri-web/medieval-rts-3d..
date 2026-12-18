@@ -4,6 +4,7 @@
 // horizonte. Os obstáculos com colisão vêm de `arenaLayout()` (sim.js).
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { loadEmbeddedGltf } from "../units/EmbeddedGltf";
 
 const BASE = import.meta.env.BASE_URL;
 const asset = (p) => window.assetPath?.(p) ?? p;
@@ -325,7 +326,8 @@ export async function buildArena(scene, layout, { anisotropy = 4, quality = 1 } 
   }
   try {
     const gl = new GLTFLoader();
-    const pine = (await gl.loadAsync(asset(`${BASE}05_Mundo/pinheiro.glb`))).scene;
+    // glTF com o binário embutido (serve em qualquer hospedeiro, inclusive artefatos, sem URLs data:)
+    const pine = (await loadEmbeddedGltf(gl, `${BASE}05_Mundo/pinheiro.gltf.json`)).scene;
     // normaliza: base no chão, centro no eixo, 1 m de altura
     const box = new T.Box3().setFromObject(pine);
     const size = box.getSize(new T.Vector3());
