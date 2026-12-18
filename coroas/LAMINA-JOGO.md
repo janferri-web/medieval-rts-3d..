@@ -70,6 +70,9 @@ A mira segue a câmera (ou o alvo travado com R1), e a câmera vai para perto do
 | Flecha Explosiva | ○ | estouro de 2,7 m de raio: 28 de dano e derruba quem não tem armadura; 6 flechas, +3 a cada onda |
 | Tiro Aéreo | ✕ e no ar □ | cada disparo segura a queda (até 3 por pulo) |
 | Chuva de Flechas | ✕ e no ar △ (gasta 1 de foco) | uma flecha sobe e 18 caem em volta do alvo durante 1 s, acompanhando-o |
+| Flecha do Trovão | segurar ○ e soltar (gasta 1 de foco) | carrega até 0,9 s; o raio cai no primeiro atingido (20 a 40 de dano) e salta para até mais 3 inimigos a 5,5 m (65% do dano); todos ficam paralisados por 1,2 s; ignora escudo |
+| Flecha de Veneno | □ △ | 6 de dano e envenena: 3,5 de dano por segundo durante 7 s, até 3 doses; o envenenado fica 25% mais lento, não recupera a postura e pode morrer do veneno |
+| Flecha de Gelo | □ ○ (gasta 1 de foco) | atravessa a fila: congela todos a até 0,9 m do caminho e quem estiver a 2,2 m de onde ela cai; 14 de dano e 3 s congelado (bruto 2,2 s, chefe 1,4 s) |
 
 **Dano e reações**
 - Na cabeça: ×1,7 (crítico, número amarelo). Pelas costas: ×1,25.
@@ -77,11 +80,16 @@ A mira segue a câmera (ou o alvo travado com R1), e a câmera vai para perto do
 - O tiro tenso faz cambalear; o bruto só cede ao tiro com a carga cheia.
 - As flechas cravam no chão, nos caixotes e nos inimigos (ficam presas no corpo).
 
+**Estados elementais**
+- Paralisado (trovão): treme no lugar e não ataca nem defende.
+- Envenenado: bolhas verdes e números verdes a cada 0,5 s; o veneno renova o tempo a cada dose.
+- Congelado: fica preso num bloco de gelo sem se mexer e toma ×1,3 de dano; um golpe forte, chute, quebra-guarda ou flecha forte estilhaça o gelo (+14 de dano).
+
 **Defesa dos rivais contra o arco**
 - O soldado ergue o escudo ao ver o arco tenso apontado para ele e avança devagar atrás do escudo; de frente, o escudo para a flecha.
 - O capitão apara as flechas com a espada.
 - O lanceiro dá um passo de lado quando vê a flecha sair.
-- A chuva de flechas e a explosiva não se defendem.
+- A chuva de flechas, a explosiva, o trovão e o gelo não se defendem; o escudo de frente segura o veneno.
 
 ## Números principais (`src/lamina/sim.js`, `TUNING`)
 

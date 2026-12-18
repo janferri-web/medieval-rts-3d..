@@ -10,7 +10,7 @@ import { EquipmentMaterials } from "../units/Equipment";
 import { BLADE_KAEL_CLIPS, BLADE_FOE_CLIPS } from "../anim/BladeClips";
 import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt } from "./sim.js";
 import { buildArena } from "./arena.js";
-import { Fx, BladeTrail, Sound } from "./fx.js";
+import { Fx, BladeTrail, Sound, TIP_COLOR } from "./fx.js";
 import { Input } from "./input.js";
 
 const $ = (s) => document.querySelector(s);
@@ -320,6 +320,13 @@ function animateView(v, actor, w, simDt) {
       case "parried":
         sample("blRecoil", actor.st / 0.95, 0.04);
         break;
+      case "shocked":
+        // tremendo com o choque
+        sample("blStagger", 0.22 + 0.06 * Math.sin(w.t * 55), 0.04, "shk" + v.hurtN);
+        break;
+      case "frozen":
+        // a pose fica onde estava (o gelo pega no meio do movimento): o laço não avança a animação
+        break;
       case "broken":
         if (actor.st < 0.5) sample("blBreak", actor.st / 0.5, 0.06);
         else play("blBroken", 0.1);
@@ -349,6 +356,13 @@ function animateView(v, actor, w, simDt) {
     } else if (actor.state === "broken") {
       const p = 0.5 + 0.5 * Math.sin(w.t * 9);
       _c.setRGB(0.9 * p, 0.6 * p, 0.1 * p);
+    } else if (actor.state === "frozen") _c.setRGB(0.55, 0.9, 1.3);
+    else if (actor.state === "shocked") {
+      const p = Math.sin(w.t * 70) > 0 ? 1 : 0.25;
+      _c.setRGB(0.8 * p, 1.1 * p, 1.6 * p);
+    } else if (actor.poison) {
+      const p = 0.55 + 0.45 * Math.sin(w.t * 6);
+      _c.setRGB(0.15 * p, 0.85 * p, 0.1 * p);
     }
     if (v.flash > 0) _c.lerp(v.flashColor, v.flash);
     rim.copy(_c);
@@ -380,7 +394,7 @@ function updateTrail(v, actor) {
 }
 
 // ------------------------------------------------------------------------------ arco: animação e equipamento
-const BOW_ANIM = new Set(["shoot", "aim", "loose", "flurryCharge", "flurry", "triad", "blast", "swap"]);
+const BOW_ANIM = new Set(["shoot", "aim", "loose", "flurryCharge", "flurry", "triad", "blast", "swap", "thunderCharge", "poison", "ice"]);
 /** direção do passo em relação à frente do herói (F/B/L/R) */
 function stepDir(actor) {
   const f = Math.sin(actor.yaw) * actor.vx + Math.cos(actor.yaw) * actor.vz;
@@ -419,8 +433,15 @@ function animateBow(v, actor, sample, play, loco) {
       else play("bwHold", 0.08);
       break;
     case "flurryCharge":
+    case "thunderCharge":
       if (moving) walk("bwAimW");
       else play("bwHold", 0.08);
+      break;
+    case "poison":
+      sample("bwShot", actionPhase(st, B.poison.dur, B.poison.release, 0.68), 0.06, "bp" + n);
+      break;
+    case "ice":
+      sample("bwShot", actionPhase(st, B.ice.dur, B.ice.release, 0.68), 0.06, "bi" + n);
       break;
     case "loose":
       sample("bwLoose", st / B.loose.dur, 0.03, "bl" + n);
@@ -464,7 +485,14 @@ function kaelGear(v, actor) {
         break;
       case "flurryCharge":
       case "flurry":
+      case "thunderCharge":
         nock = true;
+        break;
+      case "poison":
+        nock = actor.st > 0.12 && actor.st < B.poison.release;
+        break;
+      case "ice":
+        nock = actor.st > 0.12 && actor.st < B.ice.release;
         break;
       case "triad":
         nock = actor.st > 0.12 && actor.st < B.triad.release;
@@ -477,7 +505,9 @@ function kaelGear(v, actor) {
         break;
     }
   a.nocked = nock;
-  a.fireArrow = bow && actor.state === "blast";
+  const el = actor.state === "blast" ? "blast" : actor.state === "thunderCharge" ? "thunder" : actor.state === "poison" ? "poison" : actor.state === "ice" ? "ice" : null;
+  a.fireArrow = bow && !!el;
+  if (el && a.bow) a.bow.flame.material.color.setHex(TIP_COLOR[el]);
 }
 const _bowP = new T.Vector3();
 /** brilho dourado da carga: rajada carregando e tiro tenso com a carga cheia */
@@ -485,6 +515,12 @@ function bowAura(v, actor, simDt) {
   if (simDt <= 0 || actor.weapon !== "bow") return;
   const B = TUNING.bow;
   let k = 0;
+  if (actor.state === "thunderCharge") {
+    v.a.arrowTip(_bowP);
+    fx.aura(_bowP, 0.5 + 0.5 * Math.min(1, actor.st / B.thunder.full), "storm");
+    if (Math.random() < 0.15) sound.play("crackle", 0.6);
+    return;
+  }
   if (actor.state === "flurryCharge") k = 0.4 + 0.6 * Math.min(1, actor.st / B.flurry.full);
   else if (actor.state === "aim" && actor.st >= B.aim.full) k = 1;
   else if (actor.state === "aim" && actor.st > B.aim.min + 0.3) k = 0.25;
@@ -497,6 +533,60 @@ function bowAura(v, actor, simDt) {
     fx.ring(actor.x, actor.z, 1.2, 0xffcf55, 0.35, (actor.y ?? 0) + 0.05);
   }
   if (actor.state !== "aim") v.fullCue = false;
+}
+
+// bloco de gelo em volta de quem está congelado (cristal facetado, translúcido)
+const ICE_GEO = (() => {
+  const g = new T.IcosahedronGeometry(1, 1);
+  const p = g.getAttribute("position");
+  let sd = 7;
+  const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < p.count; i++) {
+    const k = 0.85 + r() * 0.3;
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+const ICE_MAT = new T.MeshStandardMaterial({ color: 0xb8e8ff, emissive: 0x1c4a6a, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.5, flatShading: true, depthWrite: false });
+function iceShell(v, actor, simDt) {
+  const on = actor.state === "frozen" && actor.alive;
+  if (!on && !v.ice) return;
+  if (!v.ice) {
+    v.ice = new T.Mesh(ICE_GEO, ICE_MAT);
+    v.ice.renderOrder = 2;
+    scene.add(v.ice);
+    v.iceK = 0;
+  }
+  v.iceK = clamp(v.iceK + (on ? 1 : -1) * simDt * (on ? 9 : 6), 0, 1);
+  v.ice.visible = v.iceK > 0.01;
+  const sc = actor.F?.scale ?? 1;
+  const k = v.iceK;
+  v.ice.position.set(actor.x, (actor.y ?? 0) + 0.92 * sc * k, actor.z);
+  v.ice.scale.set(0.62 * sc * k, 1.02 * sc * k, 0.62 * sc * k);
+  v.ice.rotation.y = actor.id * 1.7;
+}
+
+// partículas contínuas: veneno borbulhando, choque estalando, rastro das flechas elementais
+const _sf = new T.Vector3();
+function statusFx(actor, simDt) {
+  if (simDt <= 0 || !actor.alive) return;
+  const sc = actor.F?.scale ?? 1;
+  if (actor.poison && Math.random() < 0.25 + 0.1 * actor.poison.stacks) {
+    _sf.set(actor.x + (Math.random() - 0.5) * 0.5, (actor.y ?? 0) + (0.4 + Math.random() * 1.3) * sc, actor.z + (Math.random() - 0.5) * 0.5);
+    fx.burst(_sf, [0.35, 0.95, 0.2], 1, 0.06, 0.3, -0.4);
+  }
+  if (actor.state === "shocked" && Math.random() < 0.6) {
+    _sf.set(actor.x + (Math.random() - 0.5) * 0.7, (actor.y ?? 0) + Math.random() * 1.8 * sc, actor.z + (Math.random() - 0.5) * 0.7);
+    fx.burst(_sf, [0.7, 0.88, 1], 3, 0.05, 3, 0);
+  }
+}
+function arrowFx(w) {
+  for (const a of w.arrows) {
+    if (a.kind === "ice") fx.burst(a, [0.85, 0.96, 1], 2, 0.06, 0.4, 0.2);
+    else if (a.kind === "thunder") fx.burst(a, [0.7, 0.88, 1], 3, 0.05, 2.5, 0);
+    else if (a.kind === "poison") fx.burst(a, [0.4, 1, 0.25], 1, 0.05, 0.3, 0.8);
+  }
 }
 
 // ------------------------------------------------------------------------------ câmera
@@ -589,7 +679,7 @@ function updateCamera(dt, w, inp) {
   cam.dist += (want - cam.dist) * (1 - Math.exp(-2.5 * dt));
 
   // mira do arco: por cima do ombro direito, perto e baixa (o herói à esquerda, o alvo no centro)
-  const aiming = p.weapon === "bow" && (p.state === "aim" || p.state === "flurryCharge" || p.state === "flurry") ? 1 : p.weapon === "bow" && (p.state === "shoot" || p.state === "triad" || p.state === "blast" || p.state === "loose") ? 0.35 : 0;
+  const aiming = p.weapon === "bow" && (p.state === "aim" || p.state === "flurryCharge" || p.state === "flurry" || p.state === "thunderCharge") ? 1 : p.weapon === "bow" && (p.state === "shoot" || p.state === "triad" || p.state === "blast" || p.state === "loose" || p.state === "poison" || p.state === "ice") ? 0.35 : 0;
   cam.aim += (aiming - cam.aim) * (1 - Math.exp(-(aiming > cam.aim ? 6 : 3) * dt));
   if (aiming >= 1 && !userLook && (p.target || lockT)) cam.yaw = lerpAngle(cam.yaw, p.yaw, 1 - Math.exp(-7 * dt));
   let yaw = cam.yaw, pitch = cam.pitch + 0.04 * cam.duel - 0.05 * cam.explore, dist = cam.dist, height = CAM.height + 0.18 * cam.duel - 0.08 * cam.explore + cam.y, shoulder = CAM.shoulder * (1 - 0.7 * cam.duel);
@@ -665,7 +755,7 @@ let lastCombo = 0;
 /** indicador da arma, munição explosiva e rótulos do controle de toque conforme a arma */
 const PAD_LABELS = {
   sword: { heavy: "Forte", block: "Defesa", light: "Ataque", swap: "Arco" },
-  bow: { heavy: "Tenso", block: "Explosiva", light: "Tiro", swap: "Espada" },
+  bow: { heavy: "Tenso", block: "Expl.·Trovão", light: "Tiro", swap: "Espada" },
 };
 let shownWeapon = "";
 function weaponUi(weapon, p) {
@@ -758,6 +848,9 @@ const MOVE_NAMES = {
   bwBlast: ["Flecha Explosiva", "arco: ○"],
   bwAir: ["Tiro Aéreo", "arco: ✕ e no ar □"],
   bwRain: ["Chuva de Flechas", "arco: ✕ e no ar △ (gasta foco)"],
+  bwThunder: ["Flecha do Trovão", "arco: segure ○ (gasta foco)"],
+  bwPoison: ["Flecha Venenosa", "arco: □ △"],
+  bwIce: ["Flecha de Gelo", "arco: □ ○ (gasta foco)"],
 };
 // números de dano das flechas (sobem e somem)
 const dmgNums = [];
@@ -848,8 +941,15 @@ function targetPlate(c, f, S, x0, w0, main) {
   c.fillText(f.F.name, x + W - 8 * S, y + 6 * S);
   c.fillStyle = "#1a1210";
   c.fillRect(x + 8 * S, y + 23 * S, W - 16 * S, 7 * S);
-  c.fillStyle = "#8a5ad8";
+  c.fillStyle = f.poison ? "#5cd83a" : f.state === "frozen" ? "#9fdcff" : "#8a5ad8";
   c.fillRect(x + 8 * S, y + 23 * S, (W - 16 * S) * Math.max(0, f.hp / f.maxHp), 5 * S);
+  const status = f.state === "frozen" ? ["congelado", "#bff0ff"] : f.state === "shocked" ? ["paralisado", "#cfe6ff"] : f.poison ? [`envenenado${f.poison.stacks > 1 ? " ×" + f.poison.stacks : ""}`, "#8dff5a"] : null;
+  if (status) {
+    c.font = `italic ${10 * S}px Georgia`;
+    c.textAlign = "right";
+    c.fillStyle = status[1];
+    c.fillText(status[0], x + W - 8 * S, y + 6 * S + 10 * S);
+  }
   c.fillStyle = "#f1c35b";
   c.fillRect(x + 8 * S, y + 28 * S, (W - 16 * S) * Math.min(1, f.posture / f.maxPosture), 2 * S);
   c.restore();
@@ -1192,12 +1292,12 @@ function handleEvents(w) {
         break;
       case "arrowHit": {
         _hp.set(e.x, e.y, e.z);
-        if (e.kind !== "blast") {
+        if (e.kind !== "blast" && !e.noStick) {
           fx.bloodAt(_hp, dir, e.crit ? 18 : e.kind === "full" ? 22 : 7, e.kind === "full" ? 1.1 : 0.6);
           sound.play("arrowHit", e.crit || e.kind === "full" ? 1.3 : 0.8);
           if (v) fx.arrows.stick(e.x, e.y, e.z, e.vx, e.vy, e.vz, e.kind, v.a.root, 0.18 + Math.random() * 0.1);
         }
-        dmgNum(w.t, e.x, e.y + 0.25, e.z, e.crit ? `${e.dmg}!` : `${e.dmg}`, e.crit ? "#ffd040" : e.kind === "full" || e.kind === "blast" ? "#ffb070" : "#fff", e.crit || e.kind === "full");
+        dmgNum(w.t, e.x, e.y + 0.25, e.z, e.crit ? `${e.dmg}!` : `${e.dmg}`, e.crit ? "#ffd040" : e.kind === "full" || e.kind === "blast" ? "#ffb070" : e.kind === "thunder" ? "#bfe6ff" : e.kind === "ice" ? "#c6f2ff" : e.kind === "poison" ? "#8dff5a" : "#fff", e.crit || e.kind === "full");
         if (e.crit && (e.kind === "full" || e.kind === "heavy")) callout("Crítico", "#ffd040");
         if (e.kind === "full") fx.shake(0.25);
         if (v) {
@@ -1229,6 +1329,58 @@ function handleEvents(w) {
         break;
       case "noAmmo":
         callout("Sem flechas explosivas", "#c8b090");
+        break;
+      case "thunderCharge":
+        sound.play("charge");
+        sound.play("crackle");
+        break;
+      case "thunder":
+        learnMove("bwThunder");
+        fx.thunder(e.x, e.y, e.z, e.chain);
+        sound.play("thunder");
+        tint("rgba(200,230,255,1)", 0.35, 0.12);
+        cam.fov -= 3;
+        if (e.chain.length >= 2) callout(`Trovão ×${e.chain.length}`, "#bfe6ff");
+        break;
+      case "poisoned":
+        learnMove("bwPoison");
+        _hp.set(e.x, 1.2 * (actor?.F?.scale ?? 1), e.z);
+        fx.mist(e.x, 0.9, e.z, [0.35, 0.75, 0.2], 10, 0.4, 0.8, 0.5);
+        sound.play("poison", 1);
+        if (e.stacks === 3) callout("Veneno ×3", "#8dff5a");
+        break;
+      case "poisonTick":
+        dmgNum(w.t, e.x, e.y, e.z, `${e.dmg}`, "#8dff5a");
+        _hp.set(e.x, e.y - 0.4, e.z);
+        fx.burst(_hp, [0.4, 1, 0.25], 3 + e.stacks * 2, 0.05, 0.8, -0.3);
+        break;
+      case "poisonKill":
+        callout("Envenenado", "#8dff5a");
+        break;
+      case "freeze":
+        learnMove("bwIce");
+        if (v) v.iceN = (v.iceN ?? 0) + 1;
+        _hp.set(e.x, 1.1, e.z);
+        fx.burst(_hp, [0.8, 0.95, 1], 18, 0.07, 3);
+        fx.mist(e.x, 0.2, e.z, [0.85, 0.93, 1], 10, 0.6, 0.5, 0.6);
+        sound.play("ice");
+        break;
+      case "frost":
+        fx.frost(e.x, e.y, e.z, e.r);
+        fx.shake(0.2);
+        break;
+      case "thaw":
+        _hp.set(e.x, 1, e.z);
+        fx.burst(_hp, [0.8, 0.95, 1], 12, 0.05, 2);
+        sound.play("shatter", 0.5);
+        break;
+      case "shatter":
+        _hp.set(e.x, e.y, e.z);
+        fx.burst(_hp, [0.85, 0.97, 1], 50, 0.1, 7, 1);
+        sound.play("shatter");
+        fx.shake(0.3);
+        dmgNum(w.t, e.x, e.y + 0.8, e.z, `${e.dmg}`, "#bff0ff", true);
+        callout("Estilhaço", "#bff0ff");
         break;
       case "jump":
         sound.play("dodge");
@@ -1289,7 +1441,7 @@ let world = null, running = false, paused = false, difficulty = "normal";
 const COMBOS =
   "<b>Combinações</b>: □ □ corte e chute · □ □ □ □ golpe final · □ △ corte duplo · □ □ △ redemoinho · △ □ forte e revés · segure △ giro · correndo □ investida · ✕ e no ar □ golpe aéreo · ○ na hora certa e □ contra-ataque.";
 const BOW_HELP =
-  "<b>Arco</b> (troca: <kbd>C</kbd> / botão Arco / direcional para baixo): □ tiro rápido · segure △ tiro tenso (atravessa; na cabeça é crítico) · segure □ rajada dourada (foco) · □ □ △ tiro triplo · ○ flecha explosiva · ✕ e no ar □ tiro aéreo, △ chuva de flechas (foco). Escudos defendem de frente: acerte pelas costas.";
+  "<b>Arco</b> (troca: <kbd>C</kbd> / botão Arco / direcional para baixo): □ tiro rápido · segure △ tiro tenso (atravessa; na cabeça é crítico) · segure □ rajada dourada (foco) · □ □ △ tiro triplo · ○ flecha explosiva · segure ○ <b style='color:#9fd8ff'>trovão</b> (salta entre inimigos e paralisa; foco) · □ △ <b style='color:#86ff4a'>veneno</b> (mata aos poucos; até 3 doses) · □ ○ <b style='color:#c6f2ff'>gelo</b> (congela todos no rumo; foco) · ✕ e no ar □ tiro aéreo, △ chuva de flechas (foco). Escudos defendem de frente: acerte pelas costas.";
 const HELP_DESK =
   "<kbd>WASD</kbd> mover · <kbd>Shift</kbd> correr · mouse gira a câmera · <kbd>clique</kbd>/<kbd>J</kbd> = □ ataque · <kbd>botão direito</kbd>/<kbd>K</kbd> = △ forte · <kbd>Q</kbd> = ○ defesa · <kbd>F</kbd> = ✕ pulo · <kbd>Espaço</kbd> esquiva · <kbd>E</kbd> chute · <kbd>R</kbd> cura · <kbd>Tab</kbd> mira (sem alvo: centraliza a câmera) · <kbd>Esc</kbd> pausa<br>" +
   COMBOS +
@@ -1310,6 +1462,7 @@ function clearViews() {
   for (const v of views.values()) {
     v.a.root.removeFromParent();
     v.trail?.mesh.removeFromParent();
+    v.ice?.removeFromParent();
   }
   views.clear();
 }
@@ -1464,7 +1617,11 @@ function frame(now) {
     }
     animateView(v, actor, w, simDt);
     const d = camera.position.distanceTo(v.a.root.position);
-    v.a.update(simDt, d, true, true);
+    v.a.update(actor.state === "frozen" ? 0 : simDt, d, true, true);
+    if (actor.team === "enemy") {
+      iceShell(v, actor, simDt);
+      statusFx(actor, simDt);
+    }
     if (actor.team === "player") {
       if (v.weapon) v.weapon.visible = actor.weapon !== "bow";
       bowAura(v, actor, simDt);
@@ -1474,6 +1631,7 @@ function frame(now) {
   const look = running && !paused ? raw : { lookX: 0, lookY: 0 };
   updateCamera(rdt, w, look);
   if (!running && !world) cam.yaw += rdt * 0.08;
+  if (simDt > 0) arrowFx(w);
   fx.update(simDt > 0 ? simDt : rdt * 0.02, w.souls, w.arrows);
   arena.update(now / 1000, w.player);
   if (tintT > 0 && (tintT -= rdt) <= 0) hud.tint.style.opacity = 0;

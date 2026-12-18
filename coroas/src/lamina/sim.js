@@ -78,6 +78,13 @@ export const TUNING = {
     rain: { cost: 1, delay: 0.6, n: 18, over: 1.0, r: 2.6, dmg: 9, post: 8, aimed: 0.55 },
     air: { max: 3, hang: 3.4, release: 0.16, dur: 0.36 },
     swap: { dur: 0.34, at: 0.17 },
+    // flechas elementais
+    // trovão (segurar ○, gasta foco): raio cai no alvo e salta para os vizinhos, paralisando todos
+    thunder: { decide: 0.28, full: 0.9, maxHold: 2.2, cost: 1, speed: 70, dmg: [20, 40], post: 40, chain: 3, chainR: 5.5, chainK: 0.65, stun: 1.2, stunBoss: 0.6 },
+    // veneno (□ △): dano contínuo que se acumula (até 3 doses), atrasa o passo e trava a recuperação da postura
+    poison: { dur: 0.55, release: 0.3, cancel: 0.4, speed: 48, dmg: 6, post: 4, time: 7, dps: 3.5, stacks: 3, tick: 0.5, slow: 0.75 },
+    // gelo (□ ○, gasta foco): atravessa a fila e congela quem está no caminho e em volta de onde cai
+    ice: { dur: 0.6, release: 0.32, cancel: 0.46, cost: 1, speed: 50, dmg: 14, post: 12, path: 0.9, burst: 2.2, freeze: 3.0, freezeBoss: 1.4, freezeArmor: 2.2, frozenK: 1.3, shatter: 14 },
     g: 6, headK: 1.7, backK: 1.25, range: 28, life: 2.2,
   },
   arena: 17.5,
@@ -408,7 +415,7 @@ function updatePlayer(w, dt, inp) {
   if (BOW_STATES.has(p.state)) {
     const cut =
       (p.buffer === 'dodge' && !(p.dodgeCd > 0)) || p.buffer === 'jump' || p.buffer === 'swap' ||
-      ((p.state === 'shoot' || p.state === 'triad' || p.state === 'blast' || p.state === 'loose') && p.buffer && p.st >= bowCancel(p.state));
+      ((p.state === 'shoot' || p.state === 'triad' || p.state === 'blast' || p.state === 'loose' || p.state === 'poison' || p.state === 'ice') && p.buffer && p.st >= bowCancel(p.state));
     if (!cut) {
       runBow(w, p, dt, inp, lockT, mag);
       return;
@@ -815,7 +822,8 @@ function hitEnemy(w, p, e, m) {
     return;
   }
   const counter = m.key === 'C';
-  const dmg = Math.round(m.dmg * (e.state === 'broken' ? 1.5 : 1) * (e.state === 'attack' && !m.heavy ? 1.15 : 1));
+  const frozen = e.state === 'frozen';
+  const dmg = Math.round(m.dmg * (e.state === 'broken' ? 1.5 : 1) * (e.state === 'attack' && !m.heavy ? 1.15 : 1) * (frozen ? TUNING.bow.ice.frozenK : 1));
   e.hp -= dmg;
   e.posture += m.post * (e.state === 'attack' ? 1.25 : 1) * (counter ? 1.4 : 1);
   e.postureDelay = 1.6;
@@ -830,6 +838,11 @@ function hitEnemy(w, p, e, m) {
   w.events.push({ type: 'hit', who: e.id, by: p.id, dmg, heavy, move: m.key, kick: !!m.kick, dir: dirYaw, x: e.x, z: e.z, combo: w.combo.n });
   if (e.hp <= 0) return kill(w, e, dirYaw, heavy ? 3.2 : 1.6);
   if (e.posture >= e.maxPosture) return breakPosture(w, e, dirYaw);
+  // congelado: cortes leves lascam o gelo; golpe pesado ou chute estilhaça
+  if (frozen) {
+    if (heavy || m.kick || m.guardBreak) shatter(w, e, dirYaw);
+    return;
+  }
   // reação: armadura (bruto/capitão) só cede a golpes pesados
   const armored = F.armor >= 1 ? !m.guardBreak : F.armor > 0 ? !heavy && e.state === 'attack' : false;
   if (armored) {
@@ -1151,7 +1164,11 @@ function updateEnemy(w, e, dt) {
     damp(e, dt, 5);
     return;
   }
-  if (e.postureDelay <= 0 && e.state !== 'broken') e.posture = Math.max(0, e.posture - F.regen * dt * (e.hp / e.maxHp < 0.3 ? 0.5 : 1));
+  if (e.poison) {
+    tickPoison(w, e, dt);
+    if (!e.alive) return;
+  }
+  if (e.postureDelay <= 0 && e.state !== 'broken' && !e.poison) e.posture = Math.max(0, e.posture - F.regen * dt * (e.hp / e.maxHp < 0.3 ? 0.5 : 1));
   if (e.cooldown > 0 && e.state !== 'attack') e.cooldown -= dt;
   const d = Math.sqrt(dist2(e, p));
   const toP = yawTo(e, p);
@@ -1305,14 +1322,26 @@ function updateEnemy(w, e, dt) {
     case 'executed':
       damp(e, dt, 20);
       break;
+    case 'frozen':
+      // preso no gelo: não anda, não ataca
+      e.vx = e.vz = 0;
+      if (e.st >= e.frozenT) {
+        setState(e, 'circle');
+        w.events.push({ type: 'thaw', who: e.id, x: e.x, z: e.z });
+      }
+      break;
+    case 'shocked':
+      damp(e, dt, 14);
+      if (e.st >= e.shockT) setState(e, 'circle');
+      break;
   }
 }
 
 // ------------------------------------------------------------------------------- arco
-const BOW_STATES = new Set(['shoot', 'aim', 'loose', 'flurryCharge', 'flurry', 'triad', 'blast']);
+const BOW_STATES = new Set(['shoot', 'aim', 'loose', 'flurryCharge', 'flurry', 'triad', 'blast', 'thunderCharge', 'poison', 'ice']);
 function bowCancel(state) {
   const B = TUNING.bow;
-  return state === 'shoot' ? B.quick.cancel : state === 'triad' ? B.triad.cancel : state === 'blast' ? B.blast.cancel : B.loose.cancel;
+  return state === 'shoot' ? B.quick.cancel : state === 'triad' ? B.triad.cancel : state === 'blast' ? B.blast.cancel : state === 'poison' ? B.poison.cancel : state === 'ice' ? B.ice.cancel : B.loose.cancel;
 }
 const BOW_REACT_STATES = new Set(['circle', 'idle', 'recover', 'approach', 'guard']);
 
@@ -1351,20 +1380,19 @@ function startBow(w, p, b, dirYaw, lockT, inp) {
     kind = 'shoot';
     p.shotChain = chained ? p.shotChain + 1 : 1;
   } else if (b === 'heavy') {
-    kind = chained && p.shotChain >= 2 ? 'triad' : 'aim';
+    // □ △ = veneno; □ □ △ = triplo; △ sozinho = tiro tenso
+    kind = chained && p.shotChain >= 2 ? 'triad' : chained && p.shotChain === 1 ? 'poison' : 'aim';
     p.shotChain = 0;
   } else {
-    if (p.blastAmmo <= 0) {
-      w.events.push({ type: 'noAmmo', who: p.id });
-      return;
-    }
-    kind = 'blast';
+    // □ ○ = gelo (com foco); ○ = explosiva (segurar vira trovão, decidido na puxada)
+    kind = chained && p.shotChain >= 1 && p.focus >= B.ice.cost ? 'ice' : 'blast';
     p.shotChain = 0;
   }
   setState(p, kind);
   p.move = null;
   p.fired = false;
   p.released = false;
+  p.decided = false;
   // o arco mira para onde a câmera olha (andar para trás não vira o tiro); sem câmera, para o direcional
   const aimDir = inp.aimYaw !== undefined ? inp.aimYaw : dirYaw;
   const t = bowTarget(w, p, aimDir, lockT);
@@ -1378,7 +1406,7 @@ function startBow(w, p, b, dirYaw, lockT, inp) {
 
 function bowMoveSpeed(p) {
   const B = TUNING.bow;
-  return p.state === 'shoot' ? B.quick.move : p.state === 'aim' ? B.aim.move : p.state === 'flurryCharge' ? B.flurry.move : p.state === 'loose' ? 1.6 : p.state === 'flurry' ? 0.5 : 1.0;
+  return p.state === 'shoot' ? B.quick.move : p.state === 'aim' || p.state === 'thunderCharge' ? B.aim.move : p.state === 'flurryCharge' ? B.flurry.move : p.state === 'loose' ? 1.6 : p.state === 'flurry' ? 0.5 : 1.0;
 }
 
 function runBow(w, p, dt, inp, lockT, mag) {
@@ -1393,6 +1421,7 @@ function runBow(w, p, dt, inp, lockT, mag) {
   } else damp(p, dt, 18);
   if (t) p.yaw = turnTo(p.yaw, yawTo(p, t), 10 * dt);
   else if (inp.aimYaw !== undefined) p.yaw = turnTo(p.yaw, inp.aimYaw, 6 * dt);
+  void lockT;
 
   switch (p.state) {
     case 'shoot': {
@@ -1471,12 +1500,56 @@ function runBow(w, p, dt, inp, lockT, mag) {
     }
     case 'blast': {
       const X = B.blast;
+      // ○ ainda apertado: vira a flecha do trovão (carrega); sem munição e sem segurar, avisa
+      if (!p.fired && !p.decided && p.st >= B.thunder.decide) {
+        p.decided = true;
+        if (inp.block && p.focus >= B.thunder.cost) {
+          setState(p, 'thunderCharge');
+          w.events.push({ type: 'thunderCharge', who: p.id });
+          return;
+        }
+        if (p.blastAmmo <= 0) {
+          w.events.push({ type: 'noAmmo', who: p.id });
+          setState(p, 'idle');
+          return;
+        }
+      }
       if (!p.fired && p.st >= X.release) {
         p.fired = true;
         p.blastAmmo--;
         fireArrow(w, p, { kind: 'blast', speed: X.speed, dmg: X.dmg, post: X.post, target: t, aimY: 1.0, blast: true });
       }
       if (p.st >= X.dur) setState(p, 'idle');
+      break;
+    }
+    case 'thunderCharge': {
+      const H = B.thunder;
+      if (!inp.block || p.st > H.maxHold) {
+        const k = clamp(0.35 + 0.65 * (p.st / H.full), 0, 1);
+        p.focus -= H.cost;
+        fireArrow(w, p, { kind: 'thunder', speed: H.speed, dmg: Math.round(H.dmg[0] + (H.dmg[1] - H.dmg[0]) * k), post: H.post, target: t, aimY: 1.2, power: k, thunder: true });
+        setState(p, 'loose');
+        p.fired = true;
+      }
+      break;
+    }
+    case 'poison': {
+      const V = B.poison;
+      if (!p.fired && p.st >= V.release) {
+        p.fired = true;
+        fireArrow(w, p, { kind: 'poison', speed: V.speed, dmg: V.dmg, post: V.post, target: t, aimY: 1.25 });
+      }
+      if (p.st >= V.dur) setState(p, 'idle');
+      break;
+    }
+    case 'ice': {
+      const I = B.ice;
+      if (!p.fired && p.st >= I.release) {
+        p.fired = true;
+        p.focus -= I.cost;
+        fireArrow(w, p, { kind: 'ice', speed: I.speed, dmg: I.dmg, post: I.post, target: t, aimY: 1.1, pierce: true, ice: true });
+      }
+      if (p.st >= I.dur) setState(p, 'idle');
       break;
     }
   }
@@ -1564,7 +1637,7 @@ function fireArrow(w, p, o) {
   }
   const a = {
     id: w.nextArrow++, kind: o.kind, x: sx, y: sy, z: sz, vx, vy, vz, t: 0, dmg: o.dmg, post: o.post,
-    pierce: !!o.pierce, blast: !!o.blast, power: o.power ?? 0, hits: new Set(), alive: true,
+    pierce: !!o.pierce, blast: !!o.blast, thunder: !!o.thunder, ice: !!o.ice, power: o.power ?? 0, hits: new Set(), alive: true,
   };
   w.arrows.push(a);
   p.lastFireT = w.t;
@@ -1651,10 +1724,20 @@ function updateArrows(w, dt) {
         let u = ((e.x - x0) * sx + (e.z - z0) * sz) / l2;
         u = clamp(u, 0, 1);
         const px = x0 + sx * u, pz = z0 + sz * u, py = y0 + (y1 - y0) * u;
-        if ((px - e.x) ** 2 + (pz - e.z) ** 2 > (e.radius + 0.06) ** 2) continue;
+        // a flecha de gelo pega quem está no rumo (faixa larga em volta da linha de voo)
+        const reach = e.radius + (a.ice ? B.ice.path : 0.06);
+        if ((px - e.x) ** 2 + (pz - e.z) ** 2 > reach ** 2) continue;
         const sc = e.F.scale;
-        if (py < e.y + 0.1 || py > e.y + 1.86 * sc) continue;
+        if (py < e.y + (a.ice ? -0.4 : 0.1) || py > e.y + (a.ice ? 2.4 : 1.86) * sc) continue;
         a.hits.add(e.id);
+        if (a.thunder) {
+          end = { x: px, y: py, z: pz, thunder: e.id };
+          break;
+        }
+        if (a.ice) {
+          freezeHit(w, a, e, px, py, pz);
+          continue;
+        }
         const head = a.kind !== 'rain' && py > e.y + 1.5 * sc;
         const res = arrowHit(w, a, e, head, px, py, pz);
         if (a.blast) {
@@ -1685,7 +1768,10 @@ function updateArrows(w, dt) {
       a.alive = false;
       w.arrows.splice(i, 1);
       if (a.blast) explode(w, a, end.x, Math.max(end.y, 0.2), end.z);
-      else if (end.ground && a.kind !== 'sky') w.events.push({ type: 'arrowStick', id: a.id, kind: a.kind, x: end.x, y: end.y, z: end.z, vx: a.vx, vy: a.vy, vz: a.vz, wall: !!end.wall });
+      else if (a.thunder) thunderStrike(w, a, end.x, end.y, end.z, end.thunder ?? null);
+      if (a.ice && end.ground) frostBurst(w, a, end.x, Math.max(end.y, 0.05), end.z);
+      if (a.blast || a.thunder) continue;
+      if (end.ground && a.kind !== 'sky') w.events.push({ type: 'arrowStick', id: a.id, kind: a.kind, x: end.x, y: end.y, z: end.z, vx: a.vx, vy: a.vy, vz: a.vz, wall: !!end.wall });
       continue;
     }
     a.x = x1;
@@ -1694,6 +1780,7 @@ function updateArrows(w, dt) {
     if (a.t > (a.kind === 'sky' ? 0.7 : B.life)) {
       a.alive = false;
       w.arrows.splice(i, 1);
+      if (a.ice) frostBurst(w, a, a.x, a.y, a.z);
     }
   }
 }
@@ -1724,7 +1811,8 @@ function arrowHit(w, a, e, head, x, y, z) {
       return 'blocked';
     }
   }
-  const k = (head ? B.headK : 1) * (!front && a.kind !== 'rain' ? B.backK : 1) * (e.state === 'broken' ? 1.5 : 1);
+  const frozen = e.state === 'frozen';
+  const k = (head ? B.headK : 1) * (!front && a.kind !== 'rain' ? B.backK : 1) * (e.state === 'broken' ? 1.5 : 1) * (frozen ? B.ice.frozenK : 1);
   const dmg = Math.max(1, Math.round(a.dmg * k));
   e.hp -= dmg;
   e.posture += a.post * (head ? 1.3 : 1);
@@ -1737,8 +1825,14 @@ function arrowHit(w, a, e, head, x, y, z) {
   p.focus = Math.min(TUNING.player.focusMax, p.focus + TUNING.player.focusPerHit * (strong ? 1.5 : 0.45));
   if (strong) w.hitstop = Math.max(w.hitstop, a.kind === 'full' ? 0.07 : 0.045);
   w.events.push({ type: 'arrowHit', who: e.id, id: a.id, kind: a.kind, dmg, crit: head, back: !front, x, y, z, vx: a.vx, vy: a.vy, vz: a.vz, dir: dirYaw, combo: w.combo.n, power: a.power });
+  if (a.kind === 'poison') poisonFoe(w, e);
   if (e.hp <= 0) return kill(w, e, dirYaw, strong ? 2.4 : 0.8);
   if (e.posture >= e.maxPosture) return breakPosture(w, e, dirYaw);
+  // congelado: fica preso no gelo; só o tiro tenso estilhaça
+  if (frozen) {
+    if (strong) shatter(w, e, dirYaw);
+    return;
+  }
   // reação: tiro tenso faz cambalear (o bruto só no tiro cheio); flechas leves só fazem tremer
   if (strong) {
     const resists = F.armor >= 1 ? a.kind !== 'full' : F.armor > 0 ? e.state === 'attack' && a.power < 0.9 : false;
@@ -1801,6 +1895,127 @@ function explode(w, a, x, y, z) {
   w.player.focus = Math.min(TUNING.player.focusMax, w.player.focus + TUNING.player.focusPerHit * n);
   w.hitstop = Math.max(w.hitstop, 0.06);
   w.events.push({ type: 'blast', x, y, z, r: X.r, hits: n });
+}
+
+// ------------------------------------------------------------------------------- flechas elementais
+function elementDamage(w, e, dmg, post, dirYaw, kind, x, y, z) {
+  e.hp -= dmg;
+  e.posture += post;
+  e.postureDelay = 1.4;
+  w.stats.hits++;
+  w.combo.n++;
+  w.combo.t = 0;
+  w.combo.best = Math.max(w.combo.best, w.combo.n);
+  w.stats.bestCombo = w.combo.best;
+  w.events.push({ type: 'arrowHit', who: e.id, kind, dmg, crit: false, back: false, x, y, z, vx: Math.sin(dirYaw), vy: 0, vz: Math.cos(dirYaw), dir: dirYaw, combo: w.combo.n, power: 1, noStick: true });
+  if (e.hp <= 0) {
+    kill(w, e, dirYaw, 1.2);
+    return false;
+  }
+  return true;
+}
+
+/** Veneno: cada dose soma dano por segundo (até 3); dura 7 s, renovado a cada flecha. */
+function poisonFoe(w, e) {
+  const V = TUNING.bow.poison;
+  const st = e.poison ? Math.min(V.stacks, e.poison.stacks + 1) : 1;
+  e.poison = { t: V.time, stacks: st, acc: e.poison?.acc ?? 0 };
+  w.events.push({ type: 'poisoned', who: e.id, stacks: st, x: e.x, z: e.z });
+}
+function tickPoison(w, e, dt) {
+  const V = TUNING.bow.poison;
+  const P = e.poison;
+  P.t -= dt;
+  P.acc += dt;
+  if (P.acc >= V.tick) {
+    P.acc -= V.tick;
+    const dmg = Math.max(1, Math.round(V.dps * P.stacks * V.tick));
+    e.hp -= dmg;
+    w.player.focus = Math.min(TUNING.player.focusMax, w.player.focus + 0.01);
+    w.events.push({ type: 'poisonTick', who: e.id, dmg, x: e.x, y: e.y + 1.7 * e.F.scale, z: e.z, stacks: P.stacks });
+    if (e.hp <= 0) {
+      e.poison = null;
+      kill(w, e, e.yaw + Math.PI, 0.3);
+      w.events.push({ type: 'poisonKill', who: e.id });
+      return;
+    }
+  }
+  if (P.t <= 0) e.poison = null;
+}
+
+/** Trovão: o raio cai no alvo (ou onde a flecha cravou) e salta para os vizinhos, paralisando. */
+function thunderStrike(w, a, x, y, z, firstId) {
+  const H = TUNING.bow.thunder;
+  const live = (e) => e.team === 'enemy' && e.alive && e.state !== 'enter' && e.state !== 'executed';
+  let cur = firstId !== null ? w.actors.find((e) => e.id === firstId) : null;
+  if (!cur) {
+    // cravou no chão: o raio procura quem está perto do ponto
+    cur = w.actors.filter((e) => live(e) && Math.hypot(e.x - x, e.z - z) < 2.4).sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0] ?? null;
+  }
+  const chain = [];
+  const hit = new Set();
+  let dmg = a.dmg, from = { x, z };
+  for (let i = 0; cur && i <= H.chain; i++) {
+    hit.add(cur.id);
+    const dirYaw = Math.atan2(cur.x - from.x, cur.z - from.z) || Math.atan2(a.vx, a.vz);
+    chain.push({ id: cur.id, x: cur.x, y: cur.y + 1.1 * cur.F.scale, z: cur.z });
+    if (elementDamage(w, cur, Math.round(dmg), H.post * (i ? H.chainK : 1), dirYaw, 'thunder', cur.x, cur.y + 1.3 * cur.F.scale, cur.z)) {
+      if (cur.posture >= cur.maxPosture) breakPosture(w, cur, dirYaw);
+      else if (cur.state !== 'frozen') {
+        setState(cur, 'shocked');
+        cur.shockT = cur.F.boss ? H.stunBoss : H.stun * (i ? 0.75 : 1);
+        cur.move = null;
+        cur.red = cur.glint = false;
+        cur.vx = cur.vz = 0;
+      }
+    }
+    from = cur;
+    dmg *= H.chainK;
+    const c = cur;
+    cur = w.actors.filter((e) => live(e) && !hit.has(e.id) && Math.hypot(e.x - c.x, e.z - c.z) < H.chainR).sort((p, q) => Math.hypot(p.x - c.x, p.z - c.z) - Math.hypot(q.x - c.x, q.z - c.z))[0] ?? null;
+  }
+  w.player.focus = Math.min(TUNING.player.focusMax, w.player.focus + TUNING.player.focusPerHit * chain.length * 0.5);
+  w.hitstop = Math.max(w.hitstop, 0.07);
+  w.events.push({ type: 'thunder', x, y, z, chain, power: a.power });
+}
+
+/** Gelo: congela por alguns segundos (menos no bruto e no capitão) e dá dano. */
+function freezeHit(w, a, e, x, y, z) {
+  const I = TUNING.bow.ice;
+  const dirYaw = Math.atan2(a.vx, a.vz);
+  if (!elementDamage(w, e, a.dmg, a.post, dirYaw, 'ice', x, Math.max(y, e.y + 1), z)) return;
+  if (e.posture >= e.maxPosture) return breakPosture(w, e, dirYaw);
+  const T = e.F.boss ? I.freezeBoss : e.F.armor >= 1 ? I.freezeArmor : I.freeze;
+  if (e.state === 'frozen') e.frozenT = Math.max(e.frozenT, e.st + T);
+  else {
+    setState(e, 'frozen');
+    e.frozenT = T;
+  }
+  e.move = null;
+  e.red = e.glint = false;
+  e.vx = e.vz = e.kx = e.kz = 0;
+  w.events.push({ type: 'freeze', who: e.id, x: e.x, z: e.z, t: T });
+}
+/** onde a flecha de gelo crava: explosão de geada que congela quem está em volta */
+function frostBurst(w, a, x, y, z) {
+  const I = TUNING.bow.ice;
+  for (const e of w.actors) {
+    if (e.team !== 'enemy' || !e.alive || e.state === 'enter' || e.state === 'executed' || a.hits.has(e.id)) continue;
+    if (Math.hypot(e.x - x, e.z - z) > I.burst + e.radius || Math.abs(e.y - y) > 2) continue;
+    a.hits.add(e.id);
+    freezeHit(w, a, e, e.x, e.y + 1, e.z);
+  }
+  w.events.push({ type: 'frost', x, y, z, r: I.burst });
+}
+/** golpe pesado num congelado: o gelo estilhaça (dano extra) e ele cambaleia */
+function shatter(w, e, dirYaw) {
+  const I = TUNING.bow.ice;
+  e.hp -= I.shatter;
+  w.events.push({ type: 'shatter', who: e.id, dmg: I.shatter, x: e.x, y: e.y + 1, z: e.z });
+  if (e.hp <= 0) return kill(w, e, dirYaw, 2);
+  setState(e, 'stagger');
+  e.hitHeavy = true;
+  knock(e, dirYaw, 1.2);
 }
 
 // ------------------------------------------------------------------------------- física
@@ -1877,7 +2092,8 @@ function physics(w, dt) {
       a.kx = a.kz = 0;
       continue;
     }
-    let dx = a.vx * dt, dz = a.vz * dt;
+    const slow = a.poison ? TUNING.bow.poison.slow : 1;
+    let dx = a.vx * dt * slow, dz = a.vz * dt * slow;
     // recuo (o integral de v·e^{-7t} é exato por quadro)
     dx += (a.kx * (1 - kd)) / 7;
     dz += (a.kz * (1 - kd)) / 7;

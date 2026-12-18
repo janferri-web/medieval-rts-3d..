@@ -613,4 +613,63 @@ const ofType = (evs, type) => evs.filter((e) => e.type === type);
   assert.ok(res.every((r) => r.taken > 150), "os inimigos pressionam o arqueiro");
 }
 
+// ---------------------------------------------------------------- 18. flechas elementais: veneno, trovão, gelo
+{
+  // □ △ = veneno: dano aos poucos, acumula até 3 doses, mata sozinho
+  const w = bowBox(["lanceiro"], 8);
+  const e = w.actors.find((a) => a.team === "enemy");
+  e.hp = e.maxHp = 60;
+  const evs = run(w, 9, (_, i) => (i === 0 || i === 60 || i === 120 ? press("light") : i === 26 || i === 86 || i === 146 ? press("heavy") : emptyInput()));
+  const ticks = ofType(evs, "poisonTick");
+  const doses = Math.max(...ofType(evs, "poisoned").map((p) => p.stacks));
+  log(`veneno: ${doses} doses, ${ticks.length} pulsos (${ticks.reduce((s, t) => s + t.dmg, 0)} de dano), morreu: ${!e.alive}`);
+  assert.equal(doses, 3, "□△ três vezes = três doses");
+  assert.ok(ticks.length >= 5 && !e.alive && ofType(evs, "poisonKill").length === 1, "o veneno mata aos poucos");
+}
+{
+  // segurar ○ = trovão: o raio salta para os vizinhos, paralisa e passa pelo escudo
+  const w = bowBox(["soldado", "soldado", "soldado"], 8, { guard: 1 });
+  const foes = w.actors.filter((a) => a.team === "enemy");
+  foes.forEach((e, i) => { e.x = (i - 1) * 2.2; e.z = 8; e.state = "guard"; e.guardT = 99; });
+  w.lock = foes[1].id;
+  w.player.focus = 1.5;
+  const evs = run(w, 1.4, (_, i) => ({ ...emptyInput(), blockPressed: i === 0, block: i < 50 }));
+  const th = ofType(evs, "thunder")[0];
+  log(`trovão: raio em ${th?.chain.length} soldados (escudo erguido), estados ${foes.map((e) => e.state).join("/")}`);
+  assert.ok(th && th.chain.length === 3, "o raio salta para os vizinhos");
+  assert.ok(foes.every((e) => e.state === "shocked"), "todos paralisados, mesmo de escudo");
+  assert.ok(w.player.focus < 1, "gasta foco");
+  // sem segurar: continua a explosiva
+  const w2 = bowBox(["soldado"], 8);
+  w2.player.focus = 2;
+  const e2 = run(w2, 1.4, (_, i) => ({ ...emptyInput(), blockPressed: i === 0, block: i < 4 }));
+  assert.ok(ofType(e2, "blast").length === 1 && !ofType(e2, "thunder").length, "toque em ○ = explosiva");
+}
+{
+  // □ ○ = gelo: congela todos no rumo da flecha e em volta de onde ela cai
+  const w = bowBox(["soldado", "lanceiro", "soldado", "soldado"], 6);
+  const foes = w.actors.filter((a) => a.team === "enemy");
+  // três em fila (um deles meio de lado) e um longe, fora do caminho
+  [[0, 5], [0.7, 8], [-0.5, 11], [6, 8]].forEach(([x, z], i) => { foes[i].x = x; foes[i].z = z; });
+  w.lock = foes[0].id;
+  w.player.focus = 1.2;
+  const evs = run(w, 1.2, (_, i) => (i === 0 ? press("light") : i === 26 ? press("blockPressed") : emptyInput()));
+  const frozen = foes.filter((e) => e.state === "frozen");
+  log(`gelo: ${frozen.length} congelados (${frozen.map((e) => e.type).join(", ")}), dano ${ofType(evs, "arrowHit").filter((h) => h.kind === "ice").map((h) => h.dmg).join("/")}`);
+  assert.ok(frozen.length === 3 && foes[3].state !== "frozen", "congela quem está no rumo, não o de fora");
+  // congelado não ataca; o tempo acaba e ele volta
+  frozen[0].cooldown = 0;
+  run(w, 2.5);
+  assert.ok(frozen.every((e) => e.state === "frozen"), "fica paralisado ~3 s");
+  run(w, 1.5);
+  assert.ok(frozen.every((e) => e.state !== "frozen"), "descongela");
+  // golpe pesado num congelado estilhaça o gelo
+  const w3 = sandbox(["soldado"], { dist: 2.0 });
+  const e3 = w3.actors.find((a) => a.team === "enemy");
+  e3.hp = 999;
+  e3.state = "frozen"; e3.st = 0; e3.frozenT = 5;
+  const sh = run(w3, 1.2, (_, i) => ({ ...emptyInput(), heavy: i === 0, heavyHeld: i < 3 }));
+  assert.ok(ofType(sh, "shatter").length === 1 && e3.state !== "frozen", "forte estilhaça o gelo");
+}
+
 console.log("Duelo OK");
