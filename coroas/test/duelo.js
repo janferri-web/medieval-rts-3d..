@@ -672,4 +672,81 @@ const ofType = (evs, type) => evs.filter((e) => e.type === type);
   assert.ok(ofType(sh, "shatter").length === 1 && e3.state !== "frozen", "forte estilhaça o gelo");
 }
 
+// ---------------------------------------------------------------- 19. Golpe do Clarão, abaixar, corte ascendente e estocada
+/** põe o inimigo no meio de um golpe, a `left` s do impacto */
+function forceSwing(e, left, idx = 0) {
+  const atk = e.F.attacks[idx];
+  e.state = "attack";
+  e.st = 0;
+  e.move = { ...atk, lungeT: [0, 0.001] };
+  e.moveT = atk.hit - left;
+  e.hitDone = new Set();
+  e.chain = 0;
+  e.red = !!atk.red;
+  e.glint = true;
+}
+{
+  // □ no instante do impacto: mata o primeiro e encadeia nos outros dois que estavam atacando
+  const w = sandbox(["soldado", "soldado", "soldado"], { dist: 1.9 });
+  const foes = w.actors.filter((a) => a.team === "enemy");
+  forceSwing(foes[1], 0.1);
+  forceSwing(foes[0], 0.4);
+  forceSwing(foes[2], 0.5);
+  const hp0 = w.player.hp;
+  const evs = run(w, 1.6, (_, i) => (i === 0 ? press("light") : emptyInput()));
+  const iss = ofType(evs, "issen");
+  const hits = ofType(evs, "issenHit");
+  log(`clarão: ${iss.length ? iss[0].n : 0} inimigos encadeados, mortos ${foes.filter((e) => !e.alive).length}, vida ${hp0}→${w.player.hp}`);
+  assert.equal(iss.length, 1, "Golpe do Clarão sai");
+  assert.equal(iss[0].by, foes[1].id, "o primeiro é quem estava para acertar");
+  assert.ok(hits.length === 3 && foes.every((e) => !e.alive), "encadeia e mata os três soldados");
+  assert.equal(w.player.hp, hp0, "nenhum golpe inimigo chega");
+  assert.ok(!ofType(evs, "swing").some((x) => x.who === w.player.id), "não é um corte comum");
+}
+{
+  // cedo demais: sai o corte comum
+  const w = sandbox(["soldado"], { dist: 1.9 });
+  const e = w.actors.find((a) => a.team === "enemy");
+  e.hp = 999;
+  forceSwing(e, 0.45);
+  const evs = run(w, 0.3, (_, i) => (i === 0 ? press("light") : emptyInput()));
+  assert.ok(!ofType(evs, "issen").length && ofType(evs, "swing").some((x) => x.move === "L1"), "cedo demais = corte comum");
+  // o bruto não morre: perde a postura (pronto para a execução)
+  const w2 = sandbox(["bruto"], { dist: 2.2 });
+  const b = w2.actors.find((a) => a.team === "enemy");
+  forceSwing(b, 0.08, b.F.attacks.findIndex((a) => !a.red));
+  run(w2, 0.6, (_, i) => (i === 0 ? press("light") : emptyInput()));
+  assert.ok(b.alive && b.state === "broken", "bruto: Clarão quebra a postura: " + b.state);
+}
+{
+  // L1 sem direção: abaixa debaixo do golpe; logo depois □ = corte ascendente
+  const w = sandbox(["soldado"], { dist: 1.9 });
+  const e = w.actors.find((a) => a.team === "enemy");
+  e.hp = 999;
+  forceSwing(e, 0.12);
+  const hp0 = w.player.hp;
+  const evs = run(w, 0.9, (_, i) => (i === 0 ? press("dodge") : i === 20 ? press("light") : emptyInput()));
+  assert.ok(ofType(evs, "duck").length === 1, "abaixa");
+  assert.equal(w.player.hp, hp0, "o golpe passa por cima");
+  assert.ok(ofType(evs, "perfectDodge").some((x) => x.duck), "abaixou na hora");
+  assert.ok(ofType(evs, "hit").some((x) => x.move === "U"), "□ depois de abaixar = corte ascendente");
+  // △ depois de abaixar = estocada que atravessa os dois em fila
+  const w2 = sandbox(["soldado", "soldado"], { dist: 2.0 });
+  const two = w2.actors.filter((a) => a.team === "enemy");
+  two[0].x = 0; two[0].z = 1.9; two[1].x = 0.2; two[1].z = 3.1;
+  for (const f of two) f.hp = 999;
+  const ev2 = run(w2, 1.0, (_, i) => (i === 0 ? press("dodge") : i === 14 ? press("heavy") : emptyInput()));
+  const th = ofType(ev2, "hit").filter((x) => x.move === "T");
+  log(`abaixar: o golpe passa por cima; □ = corte ascendente (${ofType(evs, "hit").find((x) => x.move === "U").dmg}), △ = estocada em ${th.length} em fila (${th.map((x) => x.dmg).join("/")})`);
+  assert.equal(th.length, 2, "a estocada atravessa os dois em fila");
+  // rasteira (golpe baixo) pega quem está abaixado
+  const w3 = sandbox(["bruto"], { dist: 2.2 });
+  const b = w3.actors.find((a) => a.team === "enemy");
+  const low = b.F.attacks.findIndex((a) => a.low);
+  forceSwing(b, 0.1, low);
+  const h0 = w3.player.hp;
+  run(w3, 0.4, (_, i) => (i === 0 ? press("dodge") : emptyInput()));
+  assert.ok(w3.player.hp < h0, "abaixado não escapa da rasteira");
+}
+
 console.log("Duelo OK");

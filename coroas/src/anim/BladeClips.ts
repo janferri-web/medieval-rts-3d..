@@ -241,6 +241,98 @@ function plunge(u: number): Pose {
   };
 }
 
+/**
+ * Abaixar (L1 sem direção): afunda o corpo num agachamento largo, tronco à frente, a espada baixa
+ * apontada para trás e a mão livre à frente para equilibrar; no fim começa a subir.
+ */
+const DUCK_HAND: V3 = [-0.4, 0.52, -0.04];
+const DUCK_BLADE: V3 = [-0.25, -0.02, -1];
+function duckBody(k: number): Pick<Pose, 'hips' | 'spine' | 'neck' | 'legL' | 'legR'> {
+  return {
+    hips: { y: -0.06 - 0.4 * k, pitch: 26 * k, z: -0.02 * k, yaw: -8 * k },
+    spine: { pitch: 4 + 22 * k, yaw: 10 * k },
+    neck: { pitch: -30 * k, yaw: -4 * k },
+    legL: { ankle: [0.2 + 0.08 * k, ANKLE, 0.2 + 0.22 * k], yaw: 12, pole: [0.3, 0, 1] },
+    legR: { ankle: [-0.21 - 0.07 * k, ANKLE, -0.18 - 0.26 * k], yaw: 24, pole: [-0.35, 0, 1], pitch: -18 * k, toes: 26 * k },
+  };
+}
+function duck(u: number): Pose {
+  const k = keys(u, [[0, 0], [0.18, 1], [0.72, 1], [1, 0.45]]);
+  return {
+    ...duckBody(k),
+    armL: { hand: lerpV([0.28, 0.98, 0.14], [0.3, 0.72, 0.42], k), pole: [1, -0.4, -0.3], curl: 0.45 },
+    armR: swordArm(lerpV([-0.25, 0.95, 0.2], DUCK_HAND, k), nrm(lerpV([0.1, 0.42, 1], DUCK_BLADE, k)), [0, -1, 0], [-0.8, -0.3, -0.2]),
+  };
+}
+
+/** corte ascendente: do agachamento, a lâmina sobe de baixo-direita até o alto à esquerda e o corpo se ergue */
+function rise(u: number): Pose {
+  const c = keys(u, [[0, 0.7], [0.3, 0.35], [0.45, 0], [1, 0]]);
+  const s1 = keys(u, [[0.1, 0], [0.34, 1], [1, 1]]);
+  const r = keys(u, [[0.62, 0], [1, 1]]);
+  const ready: V3 = [-0.25, 0.95, 0.2];
+  const hand = lerpV(lerpV(DUCK_HAND, [0.32, 1.66, 0.34], s1), ready, r);
+  const blade = nrm(lerpV(lerpV(DUCK_BLADE, [0.5, 0.82, 0.3], s1), [0.1, 0.42, 1], r));
+  const edge: V3 = lerpV(lerpV([0, -1, 0], [-0.2, 0.5, 0.85], s1), [0, -1, 0], r);
+  const b = duckBody(c);
+  const sw = s1 * (1 - r);
+  return {
+    ...b,
+    hips: { ...b.hips, y: (b.hips!.y ?? 0) + 0.06 * sw, yaw: -18 * (1 - s1) + 22 * sw, z: 0.08 * s1 },
+    spine: { pitch: 4 + 22 * c - 8 * sw, yaw: -22 * (1 - s1) + 40 * sw, roll: -10 * sw },
+    neck: { pitch: -30 * c - 6 * sw, yaw: 18 * (1 - s1) - 20 * sw },
+    armL: { hand: lerpV([0.3, 0.72, 0.42], [0.46, 1.12, -0.06], sw), pole: [1, -0.3, -0.5], curl: 0.6 },
+    armR: swordArm(hand, blade, edge, [-0.7, -0.6, -0.4]),
+    legL: { ankle: [0.22, ANKLE, 0.24 + 0.2 * c + 0.12 * s1], yaw: 12, pole: [0.3, 0, 1] },
+  };
+}
+
+/** estocada perfurante: recolhe a lâmina junto ao quadril, investe a duas mãos, crava, torce e arranca de lado */
+function pierce(u: number): Pose {
+  const back = keys(u, [[0, 0], [0.16, 1], [0.26, 0]]);
+  const k = keys(u, [[0.16, 0], [0.3, 1], [0.64, 1], [0.76, 0]]);
+  const rip = keys(u, [[0.62, 0], [0.76, 1], [0.88, 1], [1, 0]]);
+  const step = keys(u, [[0.1, 0], [0.3, 1], [0.8, 1], [1, 0.4]]);
+  let hand: V3 = lerpV([-0.25, 0.95, 0.2], [-0.24, 1.02, -0.14], back);
+  hand = lerpV(hand, [-0.04, 1.12, 0.74], k);
+  hand = lerpV(hand, [-0.55, 1.16, 0.3], rip);
+  let blade: V3 = lerpV([0.1, 0.42, 1], [0.04, 0.08, 1], Math.max(back, k));
+  blade = lerpV(blade, [-0.95, 0.2, 0.25], rip);
+  const edge: V3 = lerpV(lerpV([0, -1, 0], [-1, 0, 0], k), [0, 0.2, 1], rip);
+  const two = k > 0.4 && rip < 0.4;
+  const bl = nrm(blade);
+  return {
+    hips: { y: -0.08 - 0.2 * k - 0.06 * back, yaw: -16 * back + 8 * k - 24 * rip, z: 0.3 * step - 0.06 * rip, pitch: 10 * k },
+    spine: { pitch: 6 + 16 * k - 6 * rip, yaw: -24 * back + 8 * k - 28 * rip },
+    neck: { pitch: -12 * k, yaw: 18 * back + 16 * rip },
+    armL: two ? twoHandL(hand, bl) : { hand: lerpV([0.3, 1.0, 0.16], [0.42, 1.04, -0.08], rip), pole: [1, -0.4, -0.4], curl: 0.6 },
+    armR: swordArm(hand, bl, edge, [-0.8, -0.5, -0.3]),
+    legL: { ankle: [0.21, ANKLE, 0.2 + 0.55 * step], yaw: 10, pole: [0.25, 0, 1] },
+    legR: { ankle: [-0.22, ANKLE, -0.22 - 0.2 * step], yaw: 24, pole: [-0.35, 0, 1], pitch: -14 * k, toes: 26 * k },
+  };
+}
+
+/**
+ * Golpe do Clarão: guarda baixa com a lâmina junto ao quadril esquerdo, saque horizontal num
+ * relance até o braço estendido à direita, e o corpo fica parado no fim do corte.
+ */
+function issen(u: number): Pose {
+  const a = keys(u, [[0, 0], [0.2, 1], [0.28, 0.2], [0.3, 0]]);
+  const s = keys(u, [[0.2, 0], [0.32, 1], [1, 1]]);
+  const hand = lerpV(lerpV([-0.25, 0.95, 0.2], [0.14, 0.9, 0.16], a), [-0.66, 1.14, 0.4], s);
+  const blade = nrm(lerpV(lerpV([0.1, 0.42, 1], [0.55, -0.1, -0.82], a), [-0.92, 0.06, 0.38], s));
+  const edge: V3 = lerpV([0, -1, 0], [-0.3, 0, 1], Math.max(a, s));
+  return {
+    hips: { y: -0.12 - 0.08 * a - 0.12 * s, yaw: 22 * a - 34 * s, z: 0.16 * s, pitch: 6 * s },
+    spine: { pitch: 8 + 10 * s, yaw: 34 * a - 42 * s, roll: -4 * s },
+    neck: { yaw: -30 * a + 34 * s, pitch: -8 * s },
+    armL: { hand: lerpV(lerpV([0.28, 0.98, 0.14], [0.2, 0.92, 0.08], a), [0.44, 1.0, -0.18], s), pole: [1, -0.3, -0.5], curl: 0.7 },
+    armR: swordArm(hand, blade, edge, [-0.7, -0.6, -0.4]),
+    legL: { ankle: [0.22, ANKLE, 0.22 + 0.34 * s], yaw: 12, pole: [0.3, 0, 1] },
+    legR: { ankle: [-0.24, ANKLE, -0.22 - 0.14 * s], yaw: 26, pole: [-0.35, 0, 1], pitch: -12 * s, toes: 22 * s },
+  };
+}
+
 // --------------------------------------------------------------------------- inimigos (genérico)
 /** gira um tornozelo do ciclo de passos para a direção `th` (rad; +90° = esquerda) */
 function rotLeg(l: LegPose, th: number, side: 1 | -1): LegPose {
@@ -492,6 +584,10 @@ export const BLADE_KAEL_CLIPS: Record<string, ClipDef> = {
   blVault: { name: 'blVault', duration: 0.46, loop: false, pose: vault },
   blPlunge: { name: 'blPlunge', duration: 0.9, loop: false, events: [{ name: 'impact', u: 0.4 }], pose: plunge },
   blSprint: { name: 'blSprint', duration: 0.62, loop: true, speed: 3.1 / 0.62, pose: sprint },
+  blDuck: { name: 'blDuck', duration: 0.5, loop: false, pose: duck },
+  blRise: { name: 'blRise', duration: 0.6, loop: false, events: [{ name: 'impact', u: 0.34 }], pose: rise },
+  blPierce: { name: 'blPierce', duration: 0.8, loop: false, events: [{ name: 'impact', u: 0.3 }, { name: 'rip', u: 0.72 }], pose: pierce },
+  blIssen: { name: 'blIssen', duration: 0.5, loop: false, events: [{ name: 'impact', u: 0.3 }], pose: issen },
   ...BOW_KAEL_CLIPS,
 };
 

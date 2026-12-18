@@ -729,6 +729,84 @@ class Bolts {
   }
 }
 
+/**
+ * Meia-lua de luz dourada em volta de quem leva o Golpe do Clarão (o arco largo e brilhante que
+ * fecha o golpe nos vídeos): uma faixa curva que se abre, gira um pouco e some.
+ */
+class Arcs {
+  constructor(scene, n = 6) {
+    const tex = (() => {
+      // brilho mais forte no meio da faixa e nas pontas apagando
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 32;
+      const g = c.getContext("2d");
+      const gx = g.createLinearGradient(0, 0, 256, 0);
+      gx.addColorStop(0, "rgba(255,255,255,0)");
+      gx.addColorStop(0.25, "rgba(255,255,255,1)");
+      gx.addColorStop(0.75, "rgba(255,255,255,1)");
+      gx.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gx;
+      g.fillRect(0, 0, 256, 32);
+      g.globalCompositeOperation = "destination-in";
+      const gy = g.createLinearGradient(0, 0, 0, 32);
+      gy.addColorStop(0, "rgba(0,0,0,0)");
+      gy.addColorStop(0.55, "rgba(0,0,0,1)");
+      gy.addColorStop(1, "rgba(0,0,0,0.2)");
+      g.fillStyle = gy;
+      g.fillRect(0, 0, 256, 32);
+      return new T.CanvasTexture(c);
+    })();
+    this.items = [];
+    for (let i = 0; i < n; i++) {
+      // faixa curva: RingGeometry com UV refeito ao longo do ângulo
+      const geo = new T.RingGeometry(0.78, 1, 64, 1, 0, Math.PI * 1.25);
+      const uv = geo.attributes.uv, pos = geo.attributes.position;
+      for (let j = 0; j < pos.count; j++) {
+        const x = pos.getX(j), y = pos.getY(j);
+        const ang = Math.atan2(y, x);
+        const r = Math.hypot(x, y);
+        uv.setXY(j, ((ang + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 1.25), (r - 0.78) / 0.22);
+      }
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex, color: 0xffc860, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+      m.visible = false;
+      m.frustumCulled = false;
+      scene.add(m);
+      this.items.push({ m, t: 1, dur: 0.45, s: 1, spin: 0 });
+    }
+    this.i = 0;
+  }
+  add(p, yaw, s = 1.3, tilt = 0) {
+    const it = this.items[this.i];
+    this.i = (this.i + 1) % this.items.length;
+    it.m.position.set(p.x, p.y, p.z);
+    it.m.rotation.set(0, 0, 0);
+    // de pé, de frente para quem golpeia, inclinada como o corte
+    it.m.rotation.order = "YXZ";
+    it.m.rotation.y = yaw;
+    it.m.rotation.z = tilt - Math.PI * 0.15;
+    it.base = it.m.rotation.z;
+    it.t = 0;
+    it.s = s;
+    it.m.visible = true;
+  }
+  update(dt) {
+    for (const it of this.items) {
+      if (!it.m.visible) continue;
+      it.t += dt;
+      const k = it.t / it.dur;
+      if (k >= 1) {
+        it.m.visible = false;
+        continue;
+      }
+      const sc = it.s * (0.7 + 0.5 * (1 - (1 - k) ** 3));
+      it.m.scale.set(sc, sc, sc);
+      it.m.rotation.z = it.base - 0.9 * (1 - (1 - k) ** 2);
+      it.m.material.opacity = k < 0.15 ? k / 0.15 : (1 - k) / 0.85;
+    }
+  }
+}
+
 export class Fx {
   constructor(scene) {
     this.scene = scene;
@@ -737,6 +815,7 @@ export class Fx {
     // névoa de sangue: nuvem vermelho-escura e translúcida colada ao corpo no corte (estilo PS2)
     this.gore = new Particles(scene, 420, false, { soft: true, alpha: 0.72 });
     this.glints = new Glints(scene);
+    this.arcs = new Arcs(scene);
     this.decals = new Decals(scene);
     this.rings = new Rings(scene);
     this.souls = new Souls(scene);
@@ -801,6 +880,18 @@ export class Fx {
       this.blood.emit(p.x, p.y, p.z, dir.x * sp + sx, 0.6 + Math.random() * 1.4, dir.z * sp + sz, 0.9, 0.035 + Math.random() * 0.03, 0.26, 0.01, 0.012, 0.8, 1);
     }
     if (glint) this.glints.add(p, 0.55 + 0.3 * Math.min(k, 1.6));
+  }
+  /** Golpe do Clarão: estrela grande, meia-lua dourada e faíscas douradas no corpo atingido */
+  issen(p, yaw, n = 1) {
+    this.glints.add(p, 1.6);
+    this.arcs.add(p, yaw, 1.25 + 0.1 * n, (n % 2 ? 1 : -1) * 0.35);
+    this.burst(p, [1, 0.82, 0.4], 26, 0.06, 5, 0.4);
+    this.shake(0.5);
+  }
+  /** clarão branco-dourado do aparo perfeito */
+  parryFlash(p) {
+    this.glints.add(p, 1.4);
+    this.burst(p, [1, 0.9, 0.6], 18, 0.05, 6, 0.5);
   }
   /** poça de sangue que se espalha debaixo de quem caiu morto */
   pool(x, z, size = 1.1, delay = 0.55) {
@@ -899,6 +990,7 @@ export class Fx {
     this.bolts.update(dt);
     this.gore.update(dt);
     this.glints.update(dt);
+    this.arcs.update(dt);
     this.decals.update(dt);
     this.blood.update(dt, (x, z, s) => {
       if (Math.random() < 0.5) this.decals.add(x, z, 0.12 + s * 3 + Math.random() * 0.12, this.now);

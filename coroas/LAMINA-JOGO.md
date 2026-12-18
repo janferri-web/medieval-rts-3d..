@@ -32,7 +32,7 @@ No celular (modo horizontal) e no controle, os botões seguem o estilo do PS2.
 | △ Forte (segurar = giro) | botão direito ou K | △ / Y | △ |
 | ○ Defesa (no instante = aparo) | Q ou Ctrl | ○ / B | ○ |
 | ✕ Pulo / subir na borda | F | ✕ / A | ✕ |
-| Esquiva | Espaço ou L | L1 | L1 |
+| Esquiva (com direção) / abaixar (parado) | Espaço ou L | L1 | L1 |
 | Mira (sem alvo: centraliza a câmera) | Tab ou botão do meio | R1 / R3 | R1 |
 | Chute | E | L2 | (nas combinações) |
 | Cura (gasta 1 de foco) | R | R2 ou cima no direcional | Cura |
@@ -53,6 +53,9 @@ O jogo avisa «Novo golpe aprendido» na primeira vez que cada um sai.
 | Investida da Lâmina | correndo + □ | 22 / 28, passa pela guarda |
 | Queda do Falcão | ✕ e no ar □ | 34 / 40 em área no pouso |
 | Fim do Duelo | □ em quem perdeu a postura | mata, +10% vida, +1 foco |
+| Golpe do Clarão | □ no instante em que a lâmina inimiga vai acertar (últimos 0,16 s) | soldado e lanceiro morrem na hora; bruto perde 70 e a postura; chefe perde 60 e a postura; encadeia em até mais 3 que estejam atacando a até 7 m; +0,5 de foco por corte |
+| Corte Ascendente | L1 parado (abaixar) e □ | 24 / 40, sobe de baixo para cima, passa pela guarda |
+| Estocada Perfurante | L1 parado (abaixar) e △ (ou △ depois da esquiva perfeita) | 34 / 50, atravessa todos na mesma linha, não se defende |
 
 ## Arco
 
@@ -101,6 +104,11 @@ A mira segue a câmera (ou o alvo travado com R1), e a câmera vai para perto do
 **Golpe forte**
 - Impacto em 0,4 s.
 - Empurra 2,6 m.
+
+**Golpe do Clarão e abaixar** (inspirados nos vídeos de samurai)
+- Clarão: apertar □ bem quando o golpe inimigo vai chegar (o brilho na arma avisa 0,36 s antes; a janela é o fim desse aviso). O tempo quase para, traços brancos cruzam a tela, Kael saca num relance e uma meia-lua dourada fecha o corte. Quem mais estiver atacando por perto leva o corte em seguida, um a um.
+- Abaixar: L1 sem direção afunda o corpo e escorrega um pouco para a frente; fica 0,32 s invulnerável (não escapa das rasteiras). No começo do abaixar (0,2 s) conta como esquiva perfeita.
+- Logo depois de abaixar: □ = Corte Ascendente, △ = Estocada Perfurante.
 
 **Esquiva**
 - 4 m em 0,38 s.

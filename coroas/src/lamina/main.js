@@ -245,6 +245,17 @@ function animateView(v, actor, w, simDt) {
         } else sample(r > 0 ? "klDodgeL" : "klDodgeR", u, 0.05, "dS" + v.dodgeN);
         break;
       }
+      case "duck":
+        sample("blDuck", actor.st / TUNING.duck.dur, 0.04, "dk" + (v.duckN ?? 0));
+        break;
+      case "issen": {
+        // um saque por inimigo: até o 1º impacto arma o golpe; depois de cada impacto, o fim do corte
+        const I = TUNING.issen;
+        const k = actor.issen ? actor.issen.i : 0;
+        const u = k === 0 ? (actor.st / I.first) * 0.3 : 0.3 + ((actor.st - I.first - (k - 1) * I.step) / 0.5) * 0.7;
+        sample("blIssen", clamp(u, 0, 1), k <= 1 ? 0.04 : 0.02, "is" + (v.issenN ?? 0) + ":" + k);
+        break;
+      }
       case "heal":
         sample("blHeal", actor.st / TUNING.heal.dur, 0.12);
         break;
@@ -735,7 +746,7 @@ const hud = {
   root: $("#hud"), hp: $("#vitals .hp b"), hpLag: $("#vitals .hp s"), post: $("#vitals .posture b"), postBar: $("#vitals .posture"),
   focus: [...document.querySelectorAll("#focus i")], combo: $("#combo"), comboN: $("#combo b"), comboWord: $("#combo em"),
   wave: $("#waveInfo b"), waveSub: $("#waveInfo small"), boss: $("#boss"), bossTitle: $("#boss .title"), bossHp: $("#boss .hp b"), bossLag: $("#boss .hp s"), bossPost: $("#boss .posture b"),
-  banner: $("#banner"), callout: $("#callout"), tint: $("#tint"), bars: $("#bars"),
+  banner: $("#banner"), callout: $("#callout"), tint: $("#tint"), bars: $("#bars"), streaks: $("#streaks"),
 };
 function callout(text, color = "#fff") {
   hud.callout.textContent = text;
@@ -839,6 +850,9 @@ const MOVE_NAMES = {
   H2: ["Corte Duplo", "□ △"],
   HC: ["Redemoinho", "□ □ △ ou segure △"],
   C: ["Contra-Relâmpago", "○ na hora certa (ou esquiva perfeita) e □"],
+  I: ["Golpe do Clarão", "□ no instante em que a lâmina inimiga vai acertar"],
+  U: ["Corte Ascendente", "L1 parado (abaixar) e □"],
+  T: ["Estocada Perfurante", "L1 parado (abaixar) e △"],
   R: ["Investida da Lâmina", "correndo + □"],
   P: ["Queda do Falcão", "✕ e no ar □"],
   X: ["Fim do Duelo", "□ em quem perdeu a postura"],
@@ -1178,6 +1192,7 @@ function handleEvents(w) {
         _hp.set(e.x, 1.35, e.z);
         fx.sparksAt(_hp, dir, 60, 1.8);
         fx.ring(e.x, e.z, 2.6, 0xbfe6ff, 0.35, 1.3);
+        fx.parryFlash(_hp);
         sound.play("parry");
         fx.shake(0.35);
         tint("rgba(255,255,255,1)", 0.28, 0.08);
@@ -1228,9 +1243,38 @@ function handleEvents(w) {
       case "enemySwing":
         if (actor && Math.random() < 0.12) taunt(actor, "attack");
         break;
+      case "duck":
+        if (v) v.duckN = (v.duckN ?? 0) + 1;
+        fx.dust(e.x, 0, e.z, 8);
+        break;
+      case "issen": {
+        learnMove("I");
+        if (v) v.issenN = (v.issenN ?? 0) + 1;
+        callout(e.n > 1 ? `Clarão ×${e.n}` : "Golpe do Clarão", "#ffd27a");
+        tint("rgba(255,255,255,1)", 0.55, 0.1);
+        cam.punch = 1;
+        hud.streaks.classList.remove("on");
+        void hud.streaks.offsetWidth;
+        hud.streaks.classList.add("on");
+        break;
+      }
+      case "issenHit": {
+        const s = actor?.F?.scale ?? 1;
+        _hp.set(e.x, 1.15 * s, e.z);
+        fx.issen(_hp, e.dir + Math.PI / 2, e.n);
+        fx.bloodAt(_hp, dir, e.kill ? 90 : 60, 1.4, false);
+        fx.shake(0.45);
+        dmgNum(w.t, e.x, 2.0 * s, e.z, String(e.dmg), "#ffd27a", true);
+        if (v) {
+          v.flash = 1;
+          v.flashColor.setRGB(2, 1.7, 1.2);
+          v.hurtN = (v.hurtN ?? 0) + 1;
+        }
+        break;
+      }
       case "perfectDodge":
         sound.play("perfect");
-        callout("Esquiva perfeita", "#9fd8ff");
+        callout(e.duck ? "Abaixou na hora" : "Esquiva perfeita", "#9fd8ff");
         cam.punch = 1;
         tint("rgba(80,120,200,1)", 0.22, 0.5);
         fx.ring(e.x, e.z, 3, 0x9fd8ff, 0.5);
@@ -1441,7 +1485,7 @@ function showBanner(text) {
 // ------------------------------------------------------------------------------ partida
 let world = null, running = false, paused = false, difficulty = "normal";
 const COMBOS =
-  "<b>Combinações</b>: □ □ corte e chute · □ □ □ □ golpe final · □ △ corte duplo · □ □ △ redemoinho · △ □ forte e revés · segure △ giro · correndo □ investida · ✕ e no ar □ golpe aéreo · ○ na hora certa e □ contra-ataque.";
+  "<b>Combinações</b>: □ □ corte e chute · □ □ □ □ golpe final · □ △ corte duplo · □ □ △ redemoinho · △ □ forte e revés · segure △ giro · correndo □ investida · ✕ e no ar □ golpe aéreo · ○ na hora certa e □ contra-ataque · <b style='color:#ffd27a'>□ no instante em que a lâmina inimiga vai acertar: Golpe do Clarão</b> (mata o soldado na hora e encadeia em quem mais estiver atacando) · L1 parado abaixa debaixo do golpe, e logo depois □ corte ascendente, △ estocada que atravessa.";
 const BOW_HELP =
   "<b>Arco</b> (troca: <kbd>C</kbd> / botão Arco / direcional para baixo): □ tiro rápido · segure △ tiro tenso (atravessa; na cabeça é crítico) · segure □ rajada dourada (foco) · □ □ △ tiro triplo · ○ flecha explosiva · segure ○ <b style='color:#9fd8ff'>trovão</b> (salta entre inimigos e paralisa; foco) · □ △ <b style='color:#86ff4a'>veneno</b> (mata aos poucos; até 3 doses) · □ ○ <b style='color:#c6f2ff'>gelo</b> (congela todos no rumo; foco) · ✕ e no ar □ tiro aéreo, △ chuva de flechas (foco). Escudos defendem de frente: acerte pelas costas.";
 const HELP_DESK =

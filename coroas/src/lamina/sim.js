@@ -48,7 +48,18 @@ export const TUNING = {
     // ataque aéreo: desce cravando a lâmina; o impacto é no pouso (área em volta)
     P: { dur: 0.42, hit: 0, cancel: 0.26, dmg: 34, post: 40, range: 2.6, arc: 360, push: 2.2, lunge: 0, lungeT: [0, 0.01], stop: 0.1, clip: 'blPlunge', heavy: true, guardBreak: true, unblockable: true, next: null },
     C: { dur: 0.5, hit: 0.13, cancel: 0.3, dmg: 26, post: 40, range: 2.7, arc: 150, push: 1.6, lunge: 1.8, lungeT: [0.0, 0.13], stop: 0.12, clip: 'klDashHit', heavy: true, guardBreak: true, next: 'L2' },
+    // saindo do abaixar (L1 sem direção): □ = corte ascendente de baixo para cima; △ = estocada que
+    // atravessa o corpo (e quem estiver atrás, na mesma linha) e arranca a lâmina de lado
+    U: { dur: 0.6, hit: 0.2, cancel: 0.36, dmg: 24, post: 40, range: 2.6, arc: 150, push: 1.8, lunge: 0.9, lungeT: [0.02, 0.2], stop: 0.1, clip: 'blRise', heavy: true, guardBreak: true, next: 'L2', nextH: 'T' },
+    T: { dur: 0.8, hit: 0.24, cancel: 0.62, dmg: 34, post: 50, range: 3.4, arc: 40, push: 2.6, lunge: 1.6, lungeT: [0.1, 0.24], stop: 0.14, clip: 'blPierce', heavy: true, guardBreak: true, unblockable: true, next: null },
   },
+  // abaixar: L1 sem direção. Afunda o corpo debaixo do golpe (invulnerável, menos contra rasteiras),
+  // e em seguida □ / △ saem como corte ascendente / estocada
+  duck: { dur: 0.5, iframes: 0.32, perfect: 0.2, cancel: 0.18, slide: 0.35, follow: 0.4 },
+  // Golpe do Clarão: □ no instante em que a lâmina inimiga vai acertar (últimos `window` s antes do
+  // impacto). Mata na hora o soldado comum, quebra a postura do bruto e do chefe, e encadeia em quem
+  // mais estiver atacando por perto, um a um, com o tempo quase parado
+  issen: { window: 0.16, reach: 1.0, chainR: 7, chainMax: 3, first: 0.1, step: 0.17, end: 0.4, dmgArmor: 70, dmgBoss: 60, focus: 0.5 },
   jump: { v0: 7.2, g: 24, airAccel: 9, land: 0.14, landHard: 0.3, plungeG: 60, plungeHang: 0.12 },
   vault: { dur: 0.46, durAir: 0.34, reach: 0.65, minH: 0.35, maxH: 1.75, catch: 1.15 },
   souls: { delay: 0.9, red: 0.02, blue: 0.1 },
@@ -199,7 +210,7 @@ export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } =
     wave: -1,
     waveT: 1.2,
     state: 'play', // play | win | lose
-    stats: { hits: 0, parries: 0, perfectDodges: 0, finishers: 0, kills: 0, damageTaken: 0, bestCombo: 0, time: 0 },
+    stats: { hits: 0, parries: 0, perfectDodges: 0, finishers: 0, kills: 0, damageTaken: 0, bestCombo: 0, time: 0, issens: 0 },
     lock: null,
     souls: [],
     arrows: [],
@@ -442,6 +453,7 @@ function updatePlayer(w, dt, inp) {
     (p.state === 'swap' && p.st >= TUNING.bow.swap.dur * 0.8) ||
     (p.state === 'attack' && p.moveT >= p.move.cancel) ||
     (p.state === 'dodge' && p.st >= TUNING.dodge.cancel) ||
+    (p.state === 'duck' && p.st >= TUNING.duck.cancel) ||
     p.state === 'land' ||
     p.state === 'plunge' ||
     (p.state === 'hit' && p.st > 0.32 && p.buffer === 'dodge');
@@ -466,7 +478,17 @@ function updatePlayer(w, dt, inp) {
       startBow(w, p, b, dirYaw, lockT, inp);
       return;
     }
-    if (b === 'dodge' && !(p.dodgeCd > 0)) {
+    if (b === 'dodge' && !(p.dodgeCd > 0) && Math.hypot(inp.mx, inp.mz) <= 0.2 && p.weapon !== 'bow') {
+      // sem direção: abaixa no lugar, debaixo do golpe
+      p.buffer = null;
+      if (lockT) p.yaw = yawTo(p, lockT);
+      p.perfectChecked = false;
+      p.move = null;
+      setState(p, 'duck');
+      p.duckAt = w.t;
+      p.iframes = TUNING.duck.iframes;
+      w.events.push({ type: 'duck', who: p.id, x: p.x, z: p.z });
+    } else if (b === 'dodge' && !(p.dodgeCd > 0)) {
       p.buffer = null;
       const yaw = Math.hypot(inp.mx, inp.mz) > 0.2 ? Math.atan2(inp.mx, inp.mz) : p.yaw + Math.PI;
       p.dodgeYaw = yaw;
@@ -479,20 +501,31 @@ function updatePlayer(w, dt, inp) {
     } else if (b === 'light' || b === 'heavy' || b === 'kick') {
       p.buffer = null;
       // execução: alvo com a postura quebrada ao alcance
+      // Golpe do Clarão: □ no instante do golpe inimigo
+      const iss = b === 'light' ? issenTarget(w, p) : null;
+      if (iss) {
+        startIssen(w, p, iss);
+        return;
+      }
       const broken = w.actors.find((e) => e.team === 'enemy' && e.alive && e.state === 'broken' && dist2(p, e) < TUNING.finisher.range ** 2);
+      const fromDuck = p.state === 'duck' || w.t - (p.duckAt ?? -9) < TUNING.duck.dur + TUNING.duck.follow;
       if (b === 'light' && broken) {
         startFinisher(w, p, broken);
         return;
       }
       let key;
       if (b === 'light') {
-        if (p.counterT > 0) key = 'C';
+        if (fromDuck) key = 'U';
+        else if (p.counterT > 0) key = 'C';
         else if (p.state === 'move' && p.sprinting && p.speed > 5.5) key = 'R';
         else if (p.state === 'attack' && p.move.next) key = p.move.next;
         else key = 'L1';
         p.counterT = 0;
       } else if (b === 'kick') key = 'K';
-      else if (p.state === 'attack' && p.move.nextH) key = p.move.nextH;
+      else if (b === 'heavy' && (fromDuck || p.counterT > 0)) {
+        key = 'T';
+        p.counterT = 0;
+      } else if (p.state === 'attack' && p.move.nextH) key = p.move.nextH;
       else {
         // forte: segurar carrega
         setState(p, 'charge');
@@ -500,6 +533,7 @@ function updatePlayer(w, dt, inp) {
         w.events.push({ type: 'charge', who: p.id });
         return;
       }
+      p.duckAt = -9;
       startMove(w, p, key, TUNING.moves[key]);
       aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
       w.events.push({ type: 'swing', who: p.id, move: key });
@@ -565,6 +599,22 @@ function updatePlayer(w, dt, inp) {
       }
       break;
     }
+    case 'duck': {
+      // afunda e escorrega um pouco para a frente, por baixo da lâmina
+      const D = TUNING.duck;
+      const u0 = clamp((p.st - dt) / 0.2, 0, 1), u1 = clamp(p.st / 0.2, 0, 1);
+      const d = (smooth(u1) - smooth(u0)) * D.slide;
+      p.vx = p.vz = 0;
+      slide(w, p, Math.sin(p.yaw) * d, Math.cos(p.yaw) * d);
+      if (p.st >= D.dur) {
+        setState(p, 'idle');
+        p.dodgeCd = TUNING.dodge.cooldown;
+      }
+      break;
+    }
+    case 'issen':
+      runIssen(w, p, dt);
+      break;
     case 'heal':
       damp(p, dt, P.decel);
       if (!p.healed && p.st >= TUNING.heal.at) {
@@ -749,6 +799,95 @@ function landed(w, p, vy) {
     p.vx *= 0.5;
     p.vz *= 0.5;
     w.events.push({ type: 'land', who: p.id, x: p.x, z: p.z, hard: p.hardLand });
+  }
+}
+
+/** Inimigo cuja lâmina está a ponto de acertar o jogador (janela do Golpe do Clarão). */
+function issenTarget(w, p) {
+  const I = TUNING.issen;
+  if (p.weapon === 'bow' || p.y > 0.4) return null;
+  let best = null, bt = 9;
+  for (const e of w.actors) {
+    if (e.team !== 'enemy' || !e.alive || e.state !== 'attack' || !e.move) continue;
+    const left = e.move.hit - e.moveT;
+    if (left < 0 || left > I.window) continue;
+    const d = Math.sqrt(dist2(p, e));
+    if (d > e.move.range + p.radius + I.reach) continue;
+    const da = Math.abs(wrap(yawTo(e, p) - e.yaw));
+    if (da > (e.move.arc / 2) * D2R + 0.35 && d > 1.2) continue;
+    if (left < bt) {
+      bt = left;
+      best = e;
+    }
+  }
+  return best;
+}
+
+function startIssen(w, p, first) {
+  const I = TUNING.issen;
+  const list = [first];
+  // encadeia: quem mais estiver atacando (ou armando o golpe) por perto
+  const others = w.actors
+    .filter((e) => e !== first && e.team === 'enemy' && e.alive && e.state === 'attack' && dist2(p, e) < I.chainR ** 2)
+    .sort((a, b) => dist2(p, a) - dist2(p, b));
+  for (const e of others) if (list.length <= I.chainMax) list.push(e);
+  for (const e of list) {
+    setState(e, 'issenHeld');
+    e.move = null;
+    e.red = e.glint = false;
+  }
+  p.move = null;
+  p.counterT = 0;
+  p.duckAt = -9;
+  p.issen = { list: list.map((e) => e.id), i: 0 };
+  setState(p, 'issen');
+  p.yaw = yawTo(p, first);
+  p.iframes = I.first + I.step * list.length + I.end;
+  p.vx = p.vz = 0;
+  w.stats.issens++;
+  w.slow = { t: 0.35 + I.step * list.length, scale: 0.3 };
+  w.events.push({ type: 'issen', who: p.id, by: first.id, n: list.length, x: p.x, z: p.z, dir: p.yaw });
+}
+
+function runIssen(w, p, dt) {
+  const I = TUNING.issen;
+  const s = p.issen;
+  damp(p, dt, 20);
+  if (s && s.i < s.list.length && p.st >= I.first + s.i * I.step) {
+    const e = w.actors.find((a) => a.id === s.list[s.i]);
+    s.i++;
+    if (e && e.alive) {
+      const dir = yawTo(p, e);
+      p.yaw = dir;
+      // num relance, para ao lado do próximo
+      const d = Math.sqrt(dist2(p, e)) - p.radius - e.radius - 0.55;
+      if (d > 0) slide(w, p, Math.sin(dir) * d, Math.cos(dir) * d);
+      issenStrike(w, p, e, dir, s.i);
+    }
+  }
+  if (!s || p.st >= I.first + s.list.length * I.step + I.end) {
+    p.issen = null;
+    setState(p, 'idle');
+  }
+}
+
+function issenStrike(w, p, e, dir, n) {
+  const I = TUNING.issen;
+  const F = e.F;
+  const dmg = F.boss ? I.dmgBoss : F.armor >= 1 ? I.dmgArmor : e.hp;
+  e.hp -= dmg;
+  w.stats.hits++;
+  w.combo.n++;
+  w.combo.t = 0;
+  w.combo.best = Math.max(w.combo.best, w.combo.n);
+  w.stats.bestCombo = w.combo.best;
+  p.focus = Math.min(TUNING.player.focusMax, p.focus + I.focus);
+  w.hitstop = Math.max(w.hitstop, 0.12);
+  w.events.push({ type: 'issenHit', who: e.id, by: p.id, dmg, n, dir, x: e.x, z: e.z, kill: e.hp <= 0 });
+  if (e.hp <= 0) kill(w, e, dir, 2.4);
+  else {
+    e.posture = e.maxPosture;
+    breakPosture(w, e, dir);
   }
 }
 
@@ -999,13 +1138,13 @@ function enemyHitsPlayer(w, e, atk) {
   const dirYaw = yawTo(e, p);
   if (!p.alive) return;
   // esquiva: invulnerável; perfeita se o golpe chega no começo da esquiva
-  if (p.iframes > 0) {
-    if (p.state === 'dodge' && p.st <= TUNING.dodge.perfect && !p.perfectChecked) {
+  if (p.iframes > 0 && !(p.state === 'duck' && atk.low)) {
+    if (((p.state === 'dodge' && p.st <= TUNING.dodge.perfect) || (p.state === 'duck' && p.st <= TUNING.duck.perfect)) && !p.perfectChecked) {
       p.perfectChecked = true;
       p.counterT = TUNING.dodge.counterWindow;
       w.stats.perfectDodges++;
       w.slow = { t: 0.55, scale: 0.25 };
-      w.events.push({ type: 'perfectDodge', who: p.id, by: e.id, x: p.x, z: p.z });
+      w.events.push({ type: 'perfectDodge', who: p.id, by: e.id, x: p.x, z: p.z, duck: p.state === 'duck' });
     }
     return;
   }
@@ -1261,6 +1400,11 @@ function updateEnemy(w, e, dt) {
       }
       break;
     }
+    case 'issenHeld':
+      // pego pelo Clarão: paralisado no meio do golpe até o corte chegar
+      damp(e, dt, 14);
+      if (e.st > 3) setState(e, 'circle');
+      break;
     case 'recover':
       damp(e, dt, 12);
       e.yaw = turnTo(e.yaw, toP, 3 * dt);
@@ -2103,8 +2247,21 @@ function physics(w, dt) {
     a.z += dz;
     a.speed = Math.hypot(a.vx, a.vz);
   }
-  // separação entre corpos vivos (ninguém se empilha)
+  // separação entre corpos vivos (ninguém se empilha); de novo depois das paredes, que podem
+  // devolver um corpo empurrado para cima de outro
+  separateBodies(w, 2);
+  for (const a of w.actors) if (a.state !== 'vault') collideStatic(w, a);
+  separateBodies(w, 1);
+  for (const a of w.actors) {
+    if (a.state === 'vault') continue;
+    collideStatic(w, a);
+    gravity(w, a, dt);
+  }
+}
+
+function separateBodies(w, passes) {
   const live = w.actors.filter((a) => a.alive && a.state !== 'executed');
+  for (let it = 0; it < passes; it++)
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j];
@@ -2126,11 +2283,6 @@ function physics(w, dt) {
         b.z += (dz / l) * push * sb;
       }
     }
-  for (const a of w.actors) {
-    if (a.state === 'vault') continue;
-    collideStatic(w, a);
-    gravity(w, a, dt);
-  }
 }
 
 const AIRBORNE_OK = new Set(['air', 'plunge', 'vault', 'dead']);
