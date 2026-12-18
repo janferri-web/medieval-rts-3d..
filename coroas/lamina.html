@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#120c0c" />
+    <link rel="icon" href="data:," />
+    <title>Lâmina · Kael</title>
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <canvas id="overlay"></canvas>
+    <div id="tint"></div>
+    <div id="bars"><i></i><i></i></div>
+
+    <div id="hud" hidden>
+      <div id="vitals">
+        <div class="name">Kael</div>
+        <div class="bar hp"><b></b><s></s></div>
+        <div class="bar posture"><b></b></div>
+        <div id="focus"><i></i><i></i><i></i></div>
+      </div>
+      <div id="waveInfo"><b></b><small></small></div>
+      <div id="combo"><b>0</b><span>golpes</span><em></em></div>
+      <div id="boss" hidden><div class="title"></div><div class="bar hp"><b></b><s></s></div><div class="bar posture"><b></b></div></div>
+      <div id="banner"></div>
+      <div id="callout"></div>
+      <button id="pauseBtn" aria-label="Pausar">Ⅱ</button>
+    </div>
+
+    <div id="touch" hidden>
+      <div id="stick"><div id="knob"></div></div>
+      <div id="pad">
+        <button data-act="light" class="big">Corte</button>
+        <button data-act="heavy" class="mid">Forte</button>
+        <button data-act="dodge" class="mid">Esquiva</button>
+        <button data-act="block" class="mid">Defesa</button>
+        <button data-act="kick" class="sm">Chute</button>
+        <button data-act="heal" class="sm">Cura</button>
+        <button data-act="lock" class="sm">Mira</button>
+      </div>
+    </div>
+
+    <div id="start" class="screen">
+      <h1>Lâmina</h1>
+      <p class="sub">Kael contra a companhia do Capitão Vermelho, no pátio da fortaleza em ruínas.</p>
+      <div id="diff">
+        <button data-d="facil">Fácil</button><button data-d="normal" class="sel">Normal</button><button data-d="dificil">Difícil</button>
+      </div>
+      <button id="play" disabled>Carregando…</button>
+      <div id="help"></div>
+    </div>
+    <div id="pause" class="screen" hidden>
+      <h2>Pausa</h2>
+      <button id="resume">Continuar</button>
+      <button id="restart">Recomeçar</button>
+      <div class="helpCopy"></div>
+    </div>
+    <div id="result" class="screen" hidden>
+      <h2></h2>
+      <table></table>
+      <button id="again">Lutar de novo</button>
+    </div>
+    <script type="module" src="/src/lamina/main.js"></script>
+  </body>
+</html>

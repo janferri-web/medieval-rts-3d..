@@ -1,0 +1,952 @@
+// Lâmina — jogo de ação em terceira pessoa com o Kael.
+// A simulação (sim.js) decide tudo; aqui ficam a câmera, as animações dos personagens, os efeitos,
+// os sons e a interface. As animações de ataque são amostradas pela fase da simulação: o quadro
+// do impacto no clipe coincide com o instante do dano.
+import * as T from "three";
+import "./lamina.css";
+import { CharacterAssets } from "../units/CharacterAssets";
+import { Avatar } from "../units/Avatar";
+import { EquipmentMaterials } from "../units/Equipment";
+import { BLADE_KAEL_CLIPS, BLADE_FOE_CLIPS } from "../anim/BladeClips";
+import { createWorld, step, emptyInput, TUNING, FOES, actionPhase } from "./sim.js";
+import { buildArena } from "./arena.js";
+import { Fx, BladeTrail, Sound } from "./fx.js";
+import { Input } from "./input.js";
+
+const $ = (s) => document.querySelector(s);
+// ganchos de verificação (robô, congelar num evento): usados pelos testes no navegador
+const L = (window.__lamina = { autoplay: null, freezeOn: null, freezeAt: null, freezeAfter: 0.12, seen: [] });
+const DT = 1 / 60;
+const mobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const QUALITY = mobile ? 0 : 1;
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const lerpAngle = (a, b, k) => a + wrap(b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ------------------------------------------------------------------------------ renderizador
+const canvas = $("#scene");
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(58, 1, 0.1, 600);
+const overlay = $("#overlay");
+const ctx2d = overlay.getContext("2d");
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  // tela estreita (retrato): abre o campo de visão
+  camera.fov = camera.aspect < 1 ? 70 : 55;
+  camera.updateProjectionMatrix();
+  overlay.width = innerWidth * Math.min(devicePixelRatio, 2);
+  overlay.height = innerHeight * Math.min(devicePixelRatio, 2);
+}
+addEventListener("resize", resize);
+resize();
+
+const ui = {
+  stick: $("#stick"),
+  knob: $("#knob"),
+  touchArea: $("#touch"),
+  buttons: [...document.querySelectorAll("#pad button")],
+};
+const input = new Input(canvas, ui);
+const sound = new Sound();
+const fx = new Fx(scene);
+
+// ------------------------------------------------------------------------------ recursos
+Avatar.extraClips = {
+  kael: BLADE_KAEL_CLIPS,
+  espadachim: BLADE_FOE_CLIPS,
+  lanceiro: BLADE_FOE_CLIPS,
+  pirata_veterano: BLADE_FOE_CLIPS,
+  pirata_capitao: BLADE_FOE_CLIPS,
+};
+const assets = new CharacterAssets();
+let eq, arena;
+const VARIANTS = ["kael", ...new Set(Object.values(FOES).map((f) => f.model))];
+
+async function load() {
+  const tl = new T.TextureLoader();
+  const tex = async (n, srgb = true) => {
+    const t = await tl.loadAsync((window.assetPath?.(`./textures/${n}.webp`)) ?? `./textures/${n}.webp`);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    if (srgb) t.colorSpace = T.SRGBColorSpace;
+    return t;
+  };
+  const [bark, bn] = await Promise.all([tex("bark_albedo"), tex("bark_normal", false)]);
+  eq = new EquipmentMaterials(bark, bn, new T.Color("#7a1a1a"));
+  const [, ar] = await Promise.all([assets.load(VARIANTS, mobile ? 4 : 8), buildArena(scene, createWorld().map, { quality: QUALITY })]);
+  arena = ar;
+  // aquece: constrói os clipes de cada esqueleto agora (e não quando a onda chega)
+  for (const v of VARIANTS) makeAvatar(v);
+}
+
+const TINTS = {
+  kael: { primary: "#2d3a55", secondary: "#9c2b25" },
+  espadachim: { primary: "#5a1f1f", secondary: "#2b2524" },
+  lanceiro: { primary: "#6b2a1c", secondary: "#2b2524" },
+};
+function makeAvatar(variant, foe) {
+  const t = TINTS[variant] ?? TINTS.espadachim;
+  const a = new Avatar(assets, variant, {
+    primary: new T.Color(t.primary),
+    secondary: new T.Color(t.secondary),
+    skin: new T.Color("#d9a57c"),
+    hair: new T.Color(variant === "kael" ? "#2a1c14" : "#3a2a20"),
+  }, eq);
+  const H = 1.82 * (foe?.scale ?? 1) * (variant === "kael" ? 1.02 : 1);
+  a.root.scale.setScalar(H / a.rig.height);
+  return a;
+}
+
+// ------------------------------------------------------------------------------ visual dos atores
+const views = new Map();
+const clipImpact = (a, name) => {
+  const c = a.clip(name);
+  const ev = c?.userData.events?.find((e) => e.name === "impact");
+  return ev ? ev.u : 0.45;
+};
+
+function bladeInfo(obj) {
+  // eixo da lâmina = +Y local da arma; a ponta é o maior Y da malha
+  let maxY = 0;
+  obj.updateMatrixWorld(true);
+  const inv = new T.Matrix4().copy(obj.matrixWorld).invert();
+  const v = new T.Vector3();
+  obj.traverse((m) => {
+    if (!m.isMesh) return;
+    const p = m.geometry.attributes.position;
+    const M = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+    for (let i = 0; i < p.count; i += 7) {
+      v.fromBufferAttribute(p, i).applyMatrix4(M);
+      maxY = Math.max(maxY, v.y);
+    }
+  });
+  return { tip: maxY * 1.04, base: maxY * 0.5 };
+}
+
+function createView(actor) {
+  const foe = actor.F;
+  const variant = foe ? foe.model : "kael";
+  const a = makeAvatar(variant, foe);
+  const kind = variant === "kael" ? "kael" : actor.type === "lanceiro" ? "sp" : "sw";
+  let weapon;
+  if (kind === "kael") weapon = a.equip("main", "kaelSword", "rightFist");
+  else if (kind === "sp") weapon = a.equip("main", "spear", "twoHandLtoR");
+  else {
+    weapon = a.equip("main", actor.type === "bruto" ? "barbSword" : actor.type === "capitao" ? "longSword" : "sword", "rightFist");
+    if (actor.type === "soldado") a.equip("shield", "shield", "leftArm");
+  }
+  a.root.position.set(actor.x, 0, actor.z);
+  a.root.rotation.y = actor.yaw;
+  scene.add(a.root);
+  a.update(0, 5, true);
+  const v = {
+    a, kind, weapon, blade: weapon && kind !== "sp" ? bladeInfo(weapon) : null,
+    trail: kind !== "sp" ? new BladeTrail(scene, kind === "kael" ? new T.Color(1, 0.86, 0.7) : new T.Color(1, 0.4, 0.3)) : null,
+    yaw: actor.yaw, flash: 0, flashColor: new T.Color(), lastKey: "", executedAt: -1, dyingSince: -1, shown: true,
+  };
+  views.set(actor.id, v);
+  return v;
+}
+
+const _b = new T.Vector3(), _t = new T.Vector3(), _c = new T.Color();
+function locoWeights(a, actor, names, kind) {
+  // velocidade relativa à frente do personagem → mistura direcional
+  const s = actor.speed;
+  const f = Math.sin(actor.yaw) * actor.vx + Math.cos(actor.yaw) * actor.vz;
+  const l = Math.cos(actor.yaw) * actor.vx - Math.sin(actor.yaw) * actor.vz; // + = esquerda
+  const nf = f / (s || 1), nl = l / (s || 1);
+  const out = [];
+  if (nf > 0.3) out.push([names.f, nf]);
+  if (nf < -0.3) out.push([names.b, -nf]);
+  if (nl > 0.3) out.push([names.l, nl]);
+  if (nl < -0.3) out.push([names.r, -nl]);
+  if (!out.length) out.push([names.f, 1]);
+  void kind;
+  return out;
+}
+
+function natSpeed(a, name) {
+  return ((a.clip(name)?.userData.speed ?? 1) * a.root.scale.x) || 1;
+}
+
+function animateView(v, actor, w, simDt) {
+  const a = v.a;
+  const D = TUNING.dodge;
+  let rootYawOffset = 0;
+  const play = (name, fade = 0.12, restart = false) => {
+    if (v.lastKey !== name || restart) a.play(name, { fade, restart: true });
+    v.lastKey = name;
+  };
+  const sample = (name, u, fade = 0.08, key = name) => {
+    if (v.lastKey !== key) a.play(name, { fade, restart: true });
+    v.lastKey = key;
+    a.sample(clamp(u, 0, 0.999));
+  };
+  const loco = (nodes, speed, refName) => {
+    const nat = natSpeed(a, refName);
+    const dur = a.clipDuration(refName);
+    a.locomote(nodes, (speed / nat) / dur, 0.2);
+    v.lastKey = "~loco";
+  };
+  if (actor.team === "player") {
+    const m = actor.move;
+    switch (actor.state) {
+      case "idle":
+        play("klIdle", 0.18);
+        break;
+      case "move":
+        if (w.lock && !actor.sprinting) loco(locoWeights(a, actor, { f: "klWalk", b: "klWalkB", l: "klWalkL", r: "klWalkR" }), actor.speed, "klWalk");
+        else if (actor.sprinting && actor.speed > 5.5) loco([["blSprint", 1]], actor.speed, "blSprint");
+        else if (actor.speed > 2.4) loco([["klRun", 1]], actor.speed, "klRun");
+        else loco([["klWalk", 1]], Math.max(0.8, actor.speed), "klWalk");
+        break;
+      case "block":
+        if (v.blockAnim && v.blockAnim.t < v.blockAnim.dur) {
+          v.blockAnim.t += simDt;
+          sample(v.blockAnim.name, v.blockAnim.t / v.blockAnim.dur, 0.05, v.blockAnim.name + v.blockAnim.n);
+        } else if (actor.st < 0.12) sample("klBlockIn", actor.st / 0.12, 0.06);
+        else play("klBlock", 0.08);
+        break;
+      case "charge":
+        if (actor.st < 0.4) sample("blChargeIn", actor.st / 0.4, 0.06);
+        else play("blCharge", 0.05);
+        break;
+      case "attack": {
+        const key = m.key + ":" + actor.id + ":" + (actor.attackSerial ?? 0);
+        sample(m.clip, actionPhase(actor.moveT, m.dur, m.hit, clipImpact(a, m.clip)), m.key === "L1" || m.key === "K" || m.key === "H" ? 0.08 : 0.05, key);
+        if (m.key === "HC") {
+          const u = clamp((actor.moveT - 0.05) / 0.4, 0, 1);
+          rootYawOffset = -Math.PI * 2 * (1 - (1 - u) ** 2.2);
+        }
+        break;
+      }
+      case "dodge": {
+        const u = actor.st / D.dur;
+        const r = actor.dodgeRel;
+        if (Math.abs(r) > 2.3) sample("klDodgeB", u, 0.05, "dB" + v.dodgeN);
+        else if (Math.abs(r) < 0.8) {
+          // investida para a frente: corpo baixo, em disparada
+          sample("blSprint", (u * 1.6) % 1, 0.05, "dF" + v.dodgeN);
+        } else sample(r > 0 ? "klDodgeL" : "klDodgeR", u, 0.05, "dS" + v.dodgeN);
+        break;
+      }
+      case "heal":
+        sample("blHeal", actor.st / TUNING.heal.dur, 0.12);
+        break;
+      case "hit":
+        sample("klHit", actor.st / actor.hitDur, 0.04, "hit" + v.hurtN);
+        break;
+      case "guardBroken":
+        sample("klBlockBreak", actor.st / 1.1, 0.05);
+        break;
+      case "down":
+        sample("klDown", clamp(actor.st / 1.05, 0, 1) * 0.78, 0.05);
+        break;
+      case "getup":
+        sample("klRise", 0.45 + (actor.st / 0.7) * 0.55, 0.15);
+        break;
+      case "finisher":
+        sample("blFinisher", actor.st / TUNING.finisher.dur, 0.06);
+        break;
+      case "dead":
+        sample("klDown", Math.min(1, actor.st / 1.4), 0.08);
+        break;
+    }
+  } else {
+    const sw = v.kind === "sw";
+    const P = (s) => (sw ? "sw" : "sp") + s;
+    switch (actor.state) {
+      case "enter":
+      case "approach":
+        if (actor.speed > 2.4) loco([[P("Run"), 1]], actor.speed, P("Run"));
+        else loco([[P("Walk"), 1]], Math.max(0.6, actor.speed), P("Walk"));
+        break;
+      case "idle":
+      case "circle":
+      case "feared":
+      case "recover":
+        if (actor.speed < 0.35) play(sw ? "swGuard" : "spCombat", 0.2);
+        else loco(locoWeights(a, actor, { f: P("Walk"), b: P("Retreat"), l: P("StrafeL"), r: P("StrafeR") }), actor.speed, P("Walk"));
+        break;
+      case "attack": {
+        const m = actor.move;
+        sample(m.clip, actionPhase(actor.moveT, m.dur, m.hit, clipImpact(a, m.clip)), 0.1, "atk" + v.swingN);
+        break;
+      }
+      case "guard":
+        play(sw ? "swBlock" : "spBlock", 0.06);
+        break;
+      case "hit":
+        sample(P("Hit"), Math.min(1, actor.st / 0.6), 0.04, "hit" + v.hurtN);
+        break;
+      case "stagger":
+        sample("blStagger", actor.st / 0.95, 0.05, "stg" + v.hurtN);
+        break;
+      case "parried":
+        sample("blRecoil", actor.st / 0.95, 0.04);
+        break;
+      case "broken":
+        if (actor.st < 0.5) sample("blBreak", actor.st / 0.5, 0.06);
+        else play("blBroken", 0.1);
+        break;
+      case "executed":
+        sample("blExecuted", ((w.t - v.executedAt) / 2.0), 0.05);
+        break;
+      case "dead":
+        if (v.executedAt >= 0) sample("blExecuted", (w.t - v.executedAt) / 2.0, 0.05);
+        else sample(P("Death"), Math.min(1, actor.st / 1.5), 0.06);
+        break;
+    }
+  }
+  // posição e giro (suavizados: o giro instantâneo do ímã de alvo vira um giro rápido)
+  a.root.position.set(actor.x, 0, actor.z);
+  const want = actor.yaw;
+  v.yaw = lerpAngle(v.yaw, want, 1 - Math.exp(-28 * Math.max(simDt, 1 / 240)));
+  a.root.rotation.y = v.yaw + rootYawOffset;
+  // brilho de recorte: vermelho no ataque imbloqueável, branco ao ser atingido
+  const rim = a.inst.material.userData.rim?.value;
+  if (rim) {
+    v.flash = Math.max(0, v.flash - simDt * 6);
+    _c.setRGB(0, 0, 0);
+    if (actor.red && actor.state === "attack") {
+      const p = 0.6 + 0.4 * Math.sin(w.t * 30);
+      _c.setRGB(1.6 * p, 0.05, 0.02);
+    } else if (actor.state === "broken") {
+      const p = 0.5 + 0.5 * Math.sin(w.t * 9);
+      _c.setRGB(0.9 * p, 0.6 * p, 0.1 * p);
+    }
+    if (v.flash > 0) _c.lerp(v.flashColor, v.flash);
+    rim.copy(_c);
+  }
+}
+
+function updateTrail(v, actor) {
+  if (!v.trail || !v.blade) return;
+  const wpn = v.weapon;
+  wpn.updateMatrixWorld(true);
+  _b.set(0, v.blade.base, 0).applyMatrix4(wpn.matrixWorld);
+  _t.set(0, v.blade.tip, 0).applyMatrix4(wpn.matrixWorld);
+  let on = false, color = null, power = 1;
+  if (actor.state === "attack" && actor.move) {
+    const m = actor.move;
+    const t = actor.moveT;
+    const pre = m.key === "HC" ? 0.06 : actor.team === "player" ? 0.09 : 0.16;
+    on = t > m.hit - pre && t < m.hit + (m.key === "HC" ? 0.3 : 0.1);
+    if (actor.team === "player") {
+      power = m.heavy ? 1.4 : 1;
+      color = m.key === "C" ? _c.setRGB(0.6, 0.85, 1) : m.heavy ? _c.setRGB(1, 0.62, 0.35) : _c.setRGB(1, 0.86, 0.7);
+    } else color = m.red ? _c.setRGB(1, 0.12, 0.05) : _c.setRGB(0.9, 0.85, 0.8);
+  } else if (actor.state === "finisher") {
+    on = (actor.st > 0.16 && actor.st < 0.34) || (actor.st > 0.78 && actor.st < 0.95);
+    color = _c.setRGB(1, 0.2, 0.12);
+    power = 1.5;
+  }
+  v.trail.push(_b, _t, on, color, power);
+}
+
+// ------------------------------------------------------------------------------ câmera
+// Estilo dos jogos de samurai de referência: câmera baixa e próxima, por cima do ombro direito
+// (o herói fica à esquerda da tela e o adversário à direita/centro), que se vira sozinha para o
+// inimigo com quem se luta, abre quando há vários em volta e faz planos laterais nas execuções.
+const CAM = { dist: 3.7, height: 1.42, shoulder: 0.62, pitch: 0.2, crowd: 0.32, crowdMax: 1.5, fov: 55, fovPortrait: 70 };
+const cam = { yaw: Math.PI, pitch: CAM.pitch, dist: CAM.dist, fov: 0, idleLook: 0, cine: 0, cineSide: 1, punch: 0, focus: null };
+const _p = new T.Vector3(), _f = new T.Vector3(), _s = new T.Vector3(), _look = new T.Vector3(), _fc = new T.Vector3();
+
+/** inimigo em foco: o travado; senão aquele com quem se luta (último alvo, quem ataca, o mais perto) */
+function focusEnemy(w) {
+  const p = w.player;
+  if (w.lock) return w.actors.find((a) => a.id === w.lock) ?? null;
+  const live = w.actors.filter((a) => a.team === "enemy" && a.alive && a.state !== "enter");
+  const d = (a) => Math.hypot(a.x - p.x, a.z - p.z);
+  const last = p.target && live.find((a) => a.id === p.target && d(a) < 7);
+  if (last) return last;
+  const attacking = live.filter((a) => a.state === "attack" && d(a) < 6).sort((a, b) => d(a) - d(b))[0];
+  if (attacking) return attacking;
+  return live.filter((a) => d(a) < 6).sort((a, b) => d(a) - d(b))[0] ?? null;
+}
+
+/** encurta a câmera se uma coluna, o poço ou os caixotes ficariam entre ela e o herói */
+function avoidObstacles(w, px, pz, dist, yaw, pitch) {
+  const dx = -Math.sin(yaw) * Math.cos(pitch), dz = -Math.cos(yaw) * Math.cos(pitch);
+  let best = dist;
+  for (const o of w.map.obstacles) {
+    const r = o.r + 0.35;
+    const ox = o.x - px, oz = o.z - pz;
+    const t = ox * dx + oz * dz;
+    if (t < 0.3) continue;
+    const cx = ox - dx * t, cz = oz - dz * t;
+    const h2 = r * r - (cx * cx + cz * cz);
+    if (h2 <= 0) continue;
+    const enter = t - Math.sqrt(h2);
+    if (enter < best) best = Math.max(1.1, enter);
+  }
+  return best;
+}
+
+function updateCamera(dt, w, inp) {
+  const p = w.player;
+  const userLook = Math.abs(inp.lookX) + Math.abs(inp.lookY) > 1e-4;
+  cam.yaw -= inp.lookX;
+  cam.pitch = clamp(cam.pitch + inp.lookY, -0.08, 0.8);
+  cam.idleLook = userLook ? 0 : cam.idleLook + dt;
+  const lockT = w.lock ? w.actors.find((a) => a.id === w.lock) : null;
+  const focus = (cam.focus = focusEnemy(w));
+  const cine = p.state === "finisher" ? 1 : 0;
+  cam.cine += (cine - cam.cine) * (1 - Math.exp(-(cine ? 8 : 3) * dt));
+  cam.punch = Math.max(0, cam.punch - dt * 2.2);
+  if (focus && !cine && cam.idleLook > (lockT ? 0.2 : 0.6)) {
+    // vira para o adversário: travado = firme; em foco = suave, com zona morta (não fica balançando)
+    const want = Math.atan2(focus.x - p.x, focus.z - p.z);
+    const diff = wrap(want - cam.yaw);
+    const dead = lockT ? 0 : 0.32;
+    if (Math.abs(diff) > dead) cam.yaw += (diff - Math.sign(diff) * dead) * (1 - Math.exp(-(lockT ? 6 : 2.2) * dt));
+  } else if (!focus && cam.idleLook > 1 && p.speed > 2) {
+    // explorando: acompanha devagar o rumo da corrida
+    cam.yaw = lerpAngle(cam.yaw, Math.atan2(p.vx, p.vz), (1 - Math.exp(-1.2 * dt)) * 0.7);
+  }
+  if (cam.idleLook > 1.5) cam.pitch += (CAM.pitch - cam.pitch) * (1 - Math.exp(-1.5 * dt));
+  // distância: abre com inimigos em volta, com o alvo travado e na corrida
+  const near = w.actors.filter((a) => a.team === "enemy" && a.alive && a.state !== "enter" && Math.hypot(a.x - p.x, a.z - p.z) < 7).length;
+  const want = CAM.dist + Math.min(CAM.crowdMax, Math.max(0, near - 1) * CAM.crowd) + (lockT ? 0.35 : 0) + (p.sprinting ? 0.5 : 0) - cam.punch * 0.5;
+  cam.dist += (want - cam.dist) * (1 - Math.exp(-2.5 * dt));
+
+  let yaw = cam.yaw, pitch = cam.pitch, dist = cam.dist, height = CAM.height, shoulder = CAM.shoulder;
+  if (cam.cine > 0.01) {
+    // execução: plano lateral baixo e perto (lado alternado a cada execução)
+    yaw = lerpAngle(yaw, p.yaw + cam.cineSide * 1.95, cam.cine);
+    pitch += (0.02 - pitch) * cam.cine;
+    dist += (2.5 - dist) * cam.cine;
+    height += (1.15 - height) * cam.cine;
+    shoulder *= 1 - cam.cine;
+  }
+  _f.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  _s.set(-Math.cos(yaw), 0, Math.sin(yaw));
+  const pivot = _p.set(p.x, height, p.z).addScaledVector(_s, shoulder);
+  dist = avoidObstacles(w, pivot.x, pivot.z, dist, yaw, pitch);
+  camera.position.copy(pivot).addScaledVector(_f, -dist);
+  // não atravessa os muros
+  const r = Math.hypot(camera.position.x, camera.position.z), R = w.map.radius + 0.4;
+  if (r > R) {
+    camera.position.x *= R / r;
+    camera.position.z *= R / r;
+  }
+  camera.position.y = Math.max(0.4, camera.position.y);
+  _look.copy(pivot).addScaledVector(_f, 4);
+  if (focus) {
+    // o olhar puxa um pouco para o adversário (enquadra os dois)
+    _fc.set(focus.x, 1.2 * (focus.F?.scale ?? 1), focus.z);
+    _look.lerp(_fc, cam.cine > 0.5 ? 0.45 : lockT ? 0.25 : 0.12);
+  }
+  camera.position.add(fx.shakeOffset(_s));
+  camera.lookAt(_look);
+  const base = camera.aspect < 1 ? CAM.fovPortrait : CAM.fov;
+  const fovWant = base - cam.cine * 8 + (p.sprinting ? 5 : 0) - cam.punch * 7 + cam.fov;
+  camera.fov += (fovWant - camera.fov) * (1 - Math.exp(-9 * dt));
+  cam.fov *= Math.exp(-6 * dt);
+  camera.updateProjectionMatrix();
+}
+
+// ------------------------------------------------------------------------------ interface
+const hud = {
+  root: $("#hud"), hp: $("#vitals .hp b"), hpLag: $("#vitals .hp s"), post: $("#vitals .posture b"), postBar: $("#vitals .posture"),
+  focus: [...document.querySelectorAll("#focus i")], combo: $("#combo"), comboN: $("#combo b"), comboWord: $("#combo em"),
+  wave: $("#waveInfo b"), waveSub: $("#waveInfo small"), boss: $("#boss"), bossTitle: $("#boss .title"), bossHp: $("#boss .hp b"), bossLag: $("#boss .hp s"), bossPost: $("#boss .posture b"),
+  banner: $("#banner"), callout: $("#callout"), tint: $("#tint"), bars: $("#bars"),
+};
+function callout(text, color = "#fff") {
+  hud.callout.textContent = text;
+  hud.callout.style.setProperty("--c", color);
+  hud.callout.classList.remove("on");
+  void hud.callout.offsetWidth;
+  hud.callout.classList.add("on");
+}
+let tintT = 0;
+function tint(color, alpha, dur = 0.25) {
+  hud.tint.style.background = color;
+  hud.tint.style.opacity = alpha;
+  tintT = dur;
+}
+const GRADES = [[40, "Lendário"], [25, "Impiedoso"], [15, "Brutal"], [8, "Afiado"], [4, "Firme"]];
+let lastCombo = 0;
+function updateHud(w) {
+  const p = w.player;
+  hud.hp.style.transform = `scaleX(${p.hp / p.maxHp})`;
+  hud.hpLag.style.transform = `scaleX(${p.hp / p.maxHp})`;
+  hud.post.style.transform = `scaleX(${p.posture / p.maxPosture})`;
+  hud.postBar.classList.toggle("hot", p.posture > p.maxPosture * 0.7);
+  hud.focus.forEach((el, i) => {
+    const f = clamp(p.focus - i, 0, 1);
+    el.style.setProperty("--f", f * 100 + "%");
+    el.classList.toggle("full", f >= 1);
+  });
+  const n = w.combo.n;
+  hud.combo.classList.toggle("on", n >= 2);
+  if (n !== lastCombo && n >= 2) {
+    hud.comboN.textContent = n;
+    hud.comboN.classList.remove("pop");
+    void hud.comboN.offsetWidth;
+    hud.comboN.classList.add("pop");
+    hud.comboWord.textContent = GRADES.find(([k]) => n >= k)?.[1] ?? "";
+  }
+  lastCombo = n;
+  const alive = w.actors.filter((a) => a.team === "enemy" && a.alive).length;
+  hud.waveSub.textContent = alive ? `${alive} inimigo${alive > 1 ? "s" : ""}` : w.state === "play" ? "prepare-se" : "";
+  const boss = w.actors.find((a) => a.alive && a.F?.boss && a.state !== "enter");
+  hud.boss.hidden = !boss;
+  if (boss) {
+    hud.bossTitle.textContent = boss.F.name;
+    hud.bossHp.style.transform = hud.bossLag.style.transform = `scaleX(${boss.hp / boss.maxHp})`;
+    hud.bossPost.style.transform = `scaleX(${Math.min(1, boss.posture / boss.maxPosture)})`;
+  }
+  // vida baixa: bordas vermelhas pulsando
+  if (tintT <= 0) {
+    const low = p.alive && p.hp < p.maxHp * 0.3;
+    hud.tint.style.background = "radial-gradient(ellipse at center, transparent 55%, rgba(150,0,0,.55))";
+    hud.tint.style.opacity = low ? 0.55 + 0.35 * Math.sin(performance.now() / 220) : 0;
+  }
+}
+
+// barras dos inimigos, avisos e alvo travado (canvas 2D por cima da cena)
+const _v = new T.Vector3();
+function project(x, y, z) {
+  _v.set(x, y, z).project(camera);
+  if (_v.z > 1) return null;
+  return { x: (_v.x * 0.5 + 0.5) * overlay.width, y: (-_v.y * 0.5 + 0.5) * overlay.height };
+}
+const glints = new Map();
+function drawOverlay(w) {
+  const c = ctx2d;
+  const S = overlay.width / innerWidth;
+  c.clearRect(0, 0, overlay.width, overlay.height);
+  const p = w.player;
+  for (const e of w.actors) {
+    if (e.team !== "enemy" || !e.alive || e.state === "enter") continue;
+    const h = 1.95 * (e.F.scale ?? 1);
+    const s = project(e.x, h + 0.35, e.z);
+    if (!s) continue;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    // aviso de ataque vermelho: símbolo de perigo
+    if (e.red && e.state === "attack") {
+      const k = 0.75 + 0.25 * Math.sin(w.t * 26);
+      c.save();
+      c.translate(s.x, s.y - 26 * S);
+      c.rotate(Math.PI / 4);
+      c.fillStyle = `rgba(230,20,10,${0.85 * k})`;
+      c.shadowColor = "#ff2010";
+      c.shadowBlur = 18 * S;
+      c.fillRect(-11 * S, -11 * S, 22 * S, 22 * S);
+      c.restore();
+      c.fillStyle = "#fff";
+      c.font = `bold ${15 * S}px Georgia`;
+      c.textAlign = "center";
+      c.fillText("!", s.x, s.y - 20 * S);
+    }
+    // brilho no aço antes do golpe comum (hora de aparar)
+    const g = glints.get(e.id);
+    if (g !== undefined && w.t - g < 0.25) {
+      const v = views.get(e.id);
+      if (v?.weapon) {
+        v.weapon.updateMatrixWorld(true);
+        _t.set(0, (v.blade?.tip ?? 1) * 0.7, 0).applyMatrix4(v.weapon.matrixWorld);
+        const q = project(_t.x, _t.y, _t.z);
+        if (q) {
+          const k = 1 - (w.t - g) / 0.25;
+          const r = (10 + 26 * k) * S;
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          c.strokeStyle = `rgba(255,245,220,${k})`;
+          c.lineWidth = 2 * S;
+          c.beginPath();
+          c.moveTo(q.x - r, q.y);
+          c.lineTo(q.x + r, q.y);
+          c.moveTo(q.x, q.y - r);
+          c.lineTo(q.x, q.y + r);
+          c.stroke();
+          c.restore();
+        }
+      }
+    }
+    if (e.F.boss || d > 22) continue;
+    const W = 58 * S, x0 = s.x - W / 2;
+    c.fillStyle = "rgba(0,0,0,.55)";
+    c.fillRect(x0 - S, s.y - S, W + 2 * S, 9 * S);
+    c.fillStyle = "#c22a22";
+    c.fillRect(x0, s.y, W * (e.hp / e.maxHp), 4 * S);
+    const pf = Math.min(1, e.posture / e.maxPosture);
+    c.fillStyle = pf > 0.75 ? "#ff8a30" : "#f1c35b";
+    c.fillRect(s.x - (W / 2) * pf, s.y + 5 * S, W * pf, 2.5 * S);
+  }
+  // execução disponível
+  const broken = w.actors.find((e) => e.team === "enemy" && e.alive && e.state === "broken");
+  if (broken && p.state !== "finisher") {
+    const s = project(broken.x, 1.3, broken.z);
+    const near = Math.hypot(broken.x - p.x, broken.z - p.z) < TUNING.finisher.range;
+    if (s) {
+      c.save();
+      c.textAlign = "center";
+      c.font = `italic ${(near ? 17 : 13) * S}px Georgia`;
+      c.fillStyle = near ? "#ffd27a" : "rgba(255,220,160,.7)";
+      c.shadowColor = "#000";
+      c.shadowBlur = 4 * S;
+      c.fillText(near ? (input.touchMode ? "Corte: executar" : "Clique: executar") : "postura quebrada", s.x, s.y - 30 * S);
+      c.strokeStyle = c.fillStyle;
+      c.lineWidth = 2 * S;
+      c.beginPath();
+      c.arc(s.x, s.y, (14 + 3 * Math.sin(w.t * 8)) * S, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+  }
+  // alvo travado
+  const lt = w.lock && w.actors.find((a) => a.id === w.lock);
+  if (lt) {
+    const s = project(lt.x, 1.15 * (lt.F?.scale ?? 1), lt.z);
+    if (s) {
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(Math.PI / 4 + w.t);
+      c.strokeStyle = "rgba(255,230,200,.85)";
+      c.lineWidth = 2 * S;
+      c.strokeRect(-7 * S, -7 * S, 14 * S, 14 * S);
+      c.restore();
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------ eventos → efeitos
+const _d = new T.Vector3(), _hp = new T.Vector3();
+function handleEvents(w) {
+  for (const e of w.events) {
+    L.seen.push(e.type);
+    if (L.freezeOn?.includes(e.type) && L.freezeAt === null) L.freezeAt = w.t + (L.freezeAfter ?? 0.12);
+    const v = e.who !== undefined ? views.get(e.who) : null;
+    const actor = e.who !== undefined ? w.actors.find((a) => a.id === e.who) : null;
+    const dir = e.dir !== undefined ? _d.set(Math.sin(e.dir), 0, Math.cos(e.dir)) : _d.set(0, 0, 0);
+    switch (e.type) {
+      case "swing": {
+        const m = TUNING.moves[e.move];
+        sound.play(m.heavy ? "heavySwing" : "swing");
+        if (v) v.a.attackSerial = (v.a.attackSerial ?? 0) + 1;
+        if (actor) actor.attackSerial = (actor.attackSerial ?? 0) + 1;
+        break;
+      }
+      case "charge":
+        sound.play("swing", 0.5);
+        break;
+      case "enemySwing":
+        if (v) v.swingN = (v.swingN ?? 0) + 1;
+        if (e.red) {
+          sound.play("danger");
+          if (v) {
+            v.flash = 1;
+            v.flashColor.setRGB(2, 0.1, 0.05);
+          }
+        }
+        break;
+      case "glint":
+        glints.set(e.who, w.t);
+        sound.play("glint");
+        break;
+      case "hit": {
+        const s = actor?.F?.scale ?? 1;
+        _hp.set(e.x, 1.15 * s, e.z);
+        fx.bloodAt(_hp, dir, e.heavy ? 40 : 22, e.heavy ? 1.3 : 1);
+        fx.sparksAt(_hp, dir, e.heavy ? 10 : 5, 0.6);
+        sound.play(e.kick ? "kick" : e.heavy ? "heavyHit" : "hit");
+        fx.shake(e.heavy ? 0.42 : 0.22);
+        cam.fov -= e.heavy ? 3 : 1.2;
+        if (v) {
+          v.flash = 1;
+          v.flashColor.setRGB(1.4, 1.2, 1.1);
+          v.hurtN = (v.hurtN ?? 0) + 1;
+        }
+        if (e.kick || e.move === "HC" || e.move === "L4" || e.move === "H") fx.ring(e.x, e.z, e.move === "HC" ? 3.6 : 2.2, 0xffcf9a, 0.4);
+        break;
+      }
+      case "deflect":
+        _hp.set(e.x, 1.25, e.z);
+        fx.sparksAt(_hp, dir, 26, 1.2);
+        sound.play("clang");
+        fx.shake(0.2);
+        break;
+      case "postureBreak":
+        fx.ring(e.x, e.z, 2.8, 0xffc040, 0.5);
+        _hp.set(e.x, 1.4, e.z);
+        fx.sparksAt(_hp, dir, 30, 1);
+        sound.play("break");
+        callout("Postura quebrada", "#ffb020");
+        break;
+      case "death":
+        _hp.set(e.x, 1.1, e.z);
+        fx.bloodAt(_hp, dir, 60, 1.5);
+        fx.souls.spawn(e.x, e.z, 4);
+        if (v) v.dyingSince = w.t;
+        break;
+      case "finisherStart":
+        hud.bars.classList.add("on");
+        cam.cineSide = -cam.cineSide;
+        if (v) v.executedAt = w.t;
+        sound.play("heavySwing");
+        break;
+      case "finisher":
+        _hp.set(e.x, 1.25, e.z);
+        fx.bloodAt(_hp, dir, 120, 2);
+        fx.bloodAt(_hp, _d.set(-dir.x, 0, -dir.z), 40, 1.2);
+        fx.souls.spawn(e.x, e.z, 8);
+        fx.shake(0.7);
+        sound.play("finisher");
+        tint("rgba(140,0,0,1)", 0.35, 0.18);
+        callout("Execução", "#ff3020");
+        break;
+      case "parry":
+        _hp.set(e.x, 1.35, e.z);
+        fx.sparksAt(_hp, dir, 60, 1.8);
+        fx.ring(e.x, e.z, 2.6, 0xbfe6ff, 0.35, 1.3);
+        sound.play("parry");
+        fx.shake(0.35);
+        tint("rgba(255,255,255,1)", 0.28, 0.08);
+        callout("Aparo perfeito", "#9fd8ff");
+        cam.punch = 1;
+        {
+          const pv = views.get(w.player.id);
+          if (pv) {
+            pv.blockAnim = { name: "blParry", t: 0, dur: 0.32, n: (pv.blockAnim?.n ?? 0) + 1 };
+            pv.flash = 1;
+            pv.flashColor.setRGB(0.8, 1.4, 2);
+          }
+        }
+        if (v) {
+          v.flash = 1;
+          v.flashColor.setRGB(0.8, 1.2, 2);
+        }
+        break;
+      case "block": {
+        _hp.set(e.x, 1.3, e.z);
+        fx.sparksAt(_hp, dir, 18, 1);
+        sound.play("clang");
+        fx.shake(0.18);
+        const pv = views.get(w.player.id);
+        if (pv) pv.blockAnim = { name: "klBlockHit", t: 0, dur: 0.3, n: (pv.blockAnim?.n ?? 0) + 1 };
+        break;
+      }
+      case "guardBreak":
+        sound.play("break");
+        callout("Guarda quebrada", "#ff7030");
+        fx.shake(0.4);
+        break;
+      case "dodge":
+        sound.play("dodge");
+        if (v) v.dodgeN = (v.dodgeN ?? 0) + 1;
+        break;
+      case "perfectDodge":
+        sound.play("perfect");
+        callout("Esquiva perfeita", "#9fd8ff");
+        cam.punch = 1;
+        tint("rgba(80,120,200,1)", 0.22, 0.5);
+        fx.ring(e.x, e.z, 3, 0x9fd8ff, 0.5);
+        break;
+      case "hurt":
+        _hp.set(e.x, 1.2, e.z);
+        fx.bloodAt(_hp, dir, e.heavy ? 34 : 18, 1);
+        sound.play("hurt");
+        fx.shake(e.heavy ? 0.65 : 0.4);
+        tint("radial-gradient(ellipse at center, rgba(160,0,0,.15) 40%, rgba(160,0,0,.8))", 0.9, 0.22);
+        if (v) {
+          v.hurtN = (v.hurtN ?? 0) + 1;
+          v.flash = 1;
+          v.flashColor.setRGB(1.6, 0.2, 0.1);
+        }
+        break;
+      case "heal":
+        sound.play("heal");
+        fx.ring(w.player.x, w.player.z, 2, 0xffb070, 0.6);
+        callout(`+${e.amount}`, "#ffb070");
+        break;
+      case "healStart":
+        break;
+      case "wave":
+        showBanner(e.name);
+        hud.wave.textContent = e.name;
+        sound.play("wave");
+        break;
+      case "win":
+        setTimeout(() => showResult(w, true), 1800);
+        break;
+      case "lose":
+        setTimeout(() => showResult(w, false), 2200);
+        break;
+    }
+  }
+}
+let bannerTimer;
+function showBanner(text) {
+  hud.banner.textContent = text;
+  hud.banner.classList.add("on");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => hud.banner.classList.remove("on"), 2000);
+}
+
+// ------------------------------------------------------------------------------ partida
+let world = null, running = false, paused = false, difficulty = "normal";
+const HELP_DESK =
+  "<kbd>WASD</kbd> mover · <kbd>Shift</kbd> correr · mouse gira a câmera · <kbd>clique</kbd> corte (até 4 seguidos) · <kbd>botão direito</kbd> golpe forte (segure para o giro) · <kbd>Espaço</kbd> esquiva · <kbd>Q</kbd> defesa (aperte no instante do golpe para aparar) · <kbd>E</kbd> chute (quebra escudos) · <kbd>R</kbd> cura · <kbd>Tab</kbd> travar alvo · <kbd>Esc</kbd> pausa<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo.";
+const HELP_TOUCH =
+  "Direcional à esquerda (até a borda corre) · arraste à direita para girar a câmera · <b>Corte</b> (até 4 seguidos) · <b>Forte</b> (segure para o giro) · <b>Esquiva</b> · <b>Defesa</b> (toque no instante do golpe para aparar) · <b>Chute</b> quebra escudos · <b>Cura</b> gasta foco · <b>Mira</b> trava o alvo.<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo.";
+function helpHtml() {
+  return input.touchMode ? HELP_TOUCH : HELP_DESK;
+}
+
+function clearViews() {
+  for (const v of views.values()) {
+    v.a.root.removeFromParent();
+    v.trail?.mesh.removeFromParent();
+  }
+  views.clear();
+}
+
+function start() {
+  sound.unlock();
+  clearViews();
+  world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty });
+  cam.yaw = world.player.yaw;
+  cam.pitch = CAM.pitch;
+  cam.dist = CAM.dist;
+  $("#start").hidden = $("#result").hidden = $("#pause").hidden = true;
+  hud.root.hidden = false;
+  $("#touch").hidden = !input.touchMode;
+  input.wantLock = !input.touchMode;
+  if (!input.touchMode) canvas.requestPointerLock?.();
+  hud.bars.classList.remove("on");
+  running = true;
+  paused = false;
+}
+function showResult(w, win) {
+  running = false;
+  document.exitPointerLock?.();
+  const s = w.stats;
+  $("#result h2").textContent = win ? "Vitória" : "Derrota";
+  $("#result h2").style.color = win ? "#ffd8a8" : "#ff6a5a";
+  const rows = [
+    ["Ondas vencidas", `${win ? w.waves.length : w.wave} de ${w.waves.length}`],
+    ["Tempo", `${Math.floor(s.time / 60)}:${String(Math.floor(s.time % 60)).padStart(2, "0")}`],
+    ["Inimigos abatidos", s.kills],
+    ["Execuções", s.finishers],
+    ["Aparos perfeitos", s.parries],
+    ["Esquivas perfeitas", s.perfectDodges],
+    ["Maior série", s.bestCombo],
+    ["Dano recebido", s.damageTaken],
+  ];
+  $("#result table").innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+  $("#result").hidden = false;
+  $("#touch").hidden = true;
+}
+function setPaused(on) {
+  if (!running) return;
+  paused = on;
+  $("#pause").hidden = !on;
+  $("#pause .helpCopy").innerHTML = helpHtml();
+  if (on) document.exitPointerLock?.();
+  else if (!input.touchMode) canvas.requestPointerLock?.();
+}
+addEventListener("keydown", (e) => {
+  if (e.code === "Escape" || e.code === "KeyP") setPaused(!paused);
+});
+$("#pauseBtn").addEventListener("click", () => setPaused(true));
+$("#pauseBtn").addEventListener("touchstart", (e) => {
+  e.stopPropagation();
+  setPaused(true);
+});
+$("#resume").addEventListener("click", () => setPaused(false));
+$("#restart").addEventListener("click", start);
+$("#again").addEventListener("click", start);
+$("#play").addEventListener("click", start);
+for (const b of document.querySelectorAll("#diff button"))
+  b.addEventListener("click", () => {
+    difficulty = b.dataset.d;
+    for (const o of document.querySelectorAll("#diff button")) o.classList.toggle("sel", o === b);
+  });
+input.onAny = () => ($("#help").innerHTML = helpHtml());
+$("#help").innerHTML = helpHtml();
+
+// ------------------------------------------------------------------------------ laço
+let acc = 0, last = performance.now(), showcase = null;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const rdt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (!arena) return;
+  const raw = input.read();
+  let w = world ?? showcase;
+  let simDt = 0;
+  if (world && !paused) {
+    w = world;
+    // entrada relativa à câmera
+    const fwd = { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) }, right = { x: -Math.cos(cam.yaw), z: Math.sin(cam.yaw) };
+    const inp = running && L.autoplay
+      ? L.autoplay(w)
+      : running
+      ? {
+          ...emptyInput(),
+          mx: fwd.x * raw.y + right.x * raw.x,
+          mz: fwd.z * raw.y + right.z * raw.x,
+          sprint: raw.sprint, light: raw.light, heavy: raw.heavy, heavyHeld: raw.heavyHeld, dodge: raw.dodge,
+          block: raw.block, blockPressed: raw.blockPressed, kick: raw.kick, heal: raw.heal, lock: raw.lock,
+        }
+      : emptyInput();
+    acc += rdt;
+    let first = true;
+    const t0 = w.t;
+    if (L.freezeAt !== null && w.t >= L.freezeAt) acc = 0;
+    while (acc >= DT) {
+      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, heal: false, lock: false });
+      handleEvents(w);
+      first = false;
+      acc -= DT;
+    }
+    simDt = w.t - t0;
+  } else if (!world && showcase) simDt = rdt;
+  if (!w) return;
+  // atores
+  for (const actor of w.actors) {
+    let v = views.get(actor.id);
+    if (!v) v = createView(actor);
+    animateView(v, actor, w, simDt);
+    const d = camera.position.distanceTo(v.a.root.position);
+    v.a.update(simDt, d, true, true);
+    if (simDt > 0) updateTrail(v, actor);
+  }
+  const look = running && !paused ? raw : { lookX: 0, lookY: 0 };
+  updateCamera(rdt, w, look);
+  if (!running && !world) cam.yaw += rdt * 0.08;
+  fx.update(simDt > 0 ? simDt : rdt * 0.02, _hp.set(w.player.x, 1.2, w.player.z), () => sound.play("soul"));
+  arena.update(now / 1000, w.player);
+  if (tintT > 0 && (tintT -= rdt) <= 0) hud.tint.style.opacity = 0;
+  if (w.player.state !== "finisher") hud.bars.classList.remove("on");
+  if (running || world) {
+    updateHud(w);
+    drawOverlay(w);
+  }
+  renderer.render(scene, camera);
+}
+
+load()
+  .then(() => {
+    // vitrine: o Kael parado no pátio atrás do menu
+    showcase = createWorld({ seed: 1 });
+    $("#play").disabled = false;
+    $("#play").textContent = "Lutar";
+    requestAnimationFrame(frame);
+  })
+  .catch((e) => {
+    console.error(e);
+    $("#play").textContent = "Erro ao carregar";
+  });
+Object.defineProperty(L, "world", { get: () => world });
+Object.assign(L, { views, cam, start, input, scene, T });

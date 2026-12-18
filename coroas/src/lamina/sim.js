@@ -70,7 +70,7 @@ export const FOES = {
     ],
   },
   bruto: {
-    name: 'Bruto', model: 'barb_guerreiro', hp: 260, posture: 180, radius: 0.62, run: 3.6, walk: 1.4, regen: 9, scale: 1.22,
+    name: 'Bruto', model: 'pirata_veterano', hp: 260, posture: 180, radius: 0.62, run: 3.6, walk: 1.4, regen: 9, scale: 1.22,
     guard: 0, armor: 1, flinch: false,
     attacks: [
       { clip: 'swAttackV', dur: 1.6, hit: 0.98, dmg: 30, range: 2.9, arc: 110, lunge: 1.0, knock: true },
@@ -84,7 +84,7 @@ export const FOES = {
       { clip: 'swAttackH', dur: 0.85, hit: 0.42, dmg: 16, range: 2.5, arc: 110, lunge: 1.2, chain: 1 },
       { clip: 'swAttackV', dur: 0.8, hit: 0.4, dmg: 16, range: 2.4, arc: 80, lunge: 1.0, chain: 1 },
       { clip: 'swAttackH', dur: 1.05, hit: 0.55, dmg: 24, range: 2.7, arc: 140, lunge: 1.6 },
-      { clip: 'klDashHit', dur: 1.25, hit: 0.85, dmg: 34, range: 5.2, arc: 50, lunge: 4.2, red: true, knock: true, weight: 0.4 },
+      { clip: 'blThrust', dur: 1.25, hit: 0.85, dmg: 34, range: 5.2, arc: 50, lunge: 4.2, red: true, knock: true, weight: 0.4 },
     ],
   },
 };
