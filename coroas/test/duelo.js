@@ -52,9 +52,9 @@ const press = (k, extra = {}) => ({ ...emptyInput(), [k]: true, ...extra });
   const evs = run(w, 2.2, () => (i++ % 6 === 0 ? press("light") : emptyInput()));
   for (const ev of evs) if (ev.type === "hit") hits.push(ev);
   const moves = hits.map((h) => h.move).join(",");
-  assert.ok(moves.startsWith("L1,L2,L3,L4"), "combo de 4 cortes: " + moves);
+  assert.ok(moves.startsWith("L1,K1,L3,L4"), "□□□□ = corte, chute, revés, golpe final: " + moves);
   const t4 = hits[3].t - hits[0].t;
-  log(`combo L1→L4: ${moves.split(",").slice(0, 4).join(" ")} em ${t4.toFixed(2)} s (impacto do 1º em ${(hits[0].t - DT).toFixed(2)} s)`);
+  log(`combo □□□□: ${moves.split(",").slice(0, 4).join(" ")} em ${t4.toFixed(2)} s (impacto do 1º em ${(hits[0].t - DT).toFixed(2)} s)`);
   assert.ok(t4 > 0.9 && t4 < 1.6, "cadência do combo");
   assert.ok(hits[0].t < 0.3, "primeiro impacto rápido");
 }
@@ -418,6 +418,28 @@ assert.ok(results.some((r) => r.parries > 0) && results.some((r) => r.finishers 
   const h = evs.find((x) => x.type === "hit");
   log(`investida: ${h ? h.move + " " + h.dmg + " de dano, atravessou a guarda" : "não acertou"}`);
   assert.ok(h && h.move === "R" && h.dmg === TUNING.moves.R.dmg, "investida acerta de longe e passa pela guarda");
+}
+
+// ---------------------------------------------------------------- 16. combinações □/△
+{
+  const seq = (keys, gap = 16) => {
+    const w = sandbox(["bruto"]);
+    const e = w.actors.find((a) => a.team === "enemy");
+    e.hp = e.maxHp = 9999;
+    e.maxPosture = 9999;
+    let i = 0;
+    const evs = run(w, 3, () => {
+      const k = keys[Math.floor(i / gap)];
+      const edge = i++ % gap === 0 && k;
+      return edge ? press(k === "□" ? "light" : "heavy", { heavyHeld: k === "△" }) : emptyInput();
+    });
+    return evs.filter((x) => x.type === "swing").map((x) => x.move).join(",");
+  };
+  const got = { "□△": seq(["□", "△"]), "□□△": seq(["□", "□", "△"]), "△□": seq(["△", "□"], 34) };
+  log(`combinações: □△ = ${got["□△"]}; □□△ = ${got["□□△"]}; △□ = ${got["△□"]}`);
+  assert.equal(got["□△"], "L1,H2");
+  assert.equal(got["□□△"], "L1,K1,HC");
+  assert.ok(got["△□"].endsWith("H,L3"), "forte seguido de revés: " + got["△□"]);
 }
 
 console.log("Duelo OK");

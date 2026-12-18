@@ -4,7 +4,8 @@
 // direito = forte (segurar carrega o giro), Espaço = esquiva, Q ou Ctrl = defesa (segurar; apertar
 // na hora certa apara), E = chute, R = cura, Shift = correr, Tab ou botão do meio = travar alvo.
 // Toque: direcional à esquerda (empurrado até a borda corre), arrastar à direita gira a câmera,
-// botões à direita.
+// à direita um controle no estilo PS2: □ ataque, △ forte, ○ defesa, ✕ pulo, L1 esquiva, R1 mira.
+// Controle (gamepad): ✕/A pulo, ○/B defesa, □/X ataque, △/Y forte, L1 esquiva, R1 mira, L2 chute, R2 cura.
 export class Input {
   constructor(canvas, ui) {
     this.canvas = canvas;
@@ -199,7 +200,7 @@ export class Input {
       this.look.x += dz(gp.axes[2] ?? 0) * 0.05;
       this.look.y += dz(gp.axes[3] ?? 0) * 0.035;
       const B = (i) => !!gp.buttons[i]?.pressed;
-      const map = [[0, "jump"], [1, "dodge"], [2, "light"], [3, "heavy"], [4, "block"], [6, "kick"], [5, "heavy"], [7, "light"], [11, "lock"], [12, "heal"], [10, "sprint"]];
+      const map = [[0, "jump"], [1, "block"], [2, "light"], [3, "heavy"], [4, "dodge"], [6, "kick"], [5, "lock"], [7, "heal"], [11, "lock"], [12, "heal"], [10, "sprint"]];
       this.padPrev ??= {};
       for (const [i, a] of map) {
         const now = B(i), was = this.padPrev[i];

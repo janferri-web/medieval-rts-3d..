@@ -31,11 +31,16 @@ export const TUNING = {
   // ações do jogador: dur = duração total; hit = instante do impacto; cancel = a partir de quando
   // aceita o próximo comando; lunge = avanço (m) entre lungeT[0] e lungeT[1]
   moves: {
-    L1: { dur: 0.42, hit: 0.15, cancel: 0.25, dmg: 12, post: 9, range: 2.35, arc: 120, push: 0.45, lunge: 1.1, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk1', next: 'L2' },
+    // combinações (estilo controle de PS2): □ = corte, △ = forte. `next` = o que sai apertando □ de
+    // novo na janela; `nextH` = o que sai apertando △. □□ = corte + chute, □□□ = revés,
+    // □□□□ = golpe final, □△ = corte duplo, □□△ = redemoinho, △□ = forte + revés.
+    L1: { dur: 0.42, hit: 0.15, cancel: 0.25, dmg: 12, post: 9, range: 2.35, arc: 120, push: 0.45, lunge: 1.1, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk1', next: 'K1', nextH: 'H2' },
+    K1: { dur: 0.5, hit: 0.18, cancel: 0.3, dmg: 6, post: 30, range: 2.1, arc: 100, push: 2.0, lunge: 0.8, lungeT: [0.03, 0.18], stop: 0.04, clip: 'blKick', guardBreak: true, kick: true, next: 'L3', nextH: 'HC' },
+    H2: { dur: 0.76, hit: 0.3, cancel: 0.52, dmg: 28, post: 30, range: 2.8, arc: 160, push: 2.4, lunge: 1.2, lungeT: [0.1, 0.3], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: 'L3', nextH: null },
     L2: { dur: 0.42, hit: 0.15, cancel: 0.25, dmg: 13, post: 10, range: 2.35, arc: 120, push: 0.45, lunge: 1.0, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk2', next: 'L3' },
-    L3: { dur: 0.46, hit: 0.16, cancel: 0.28, dmg: 14, post: 11, range: 2.4, arc: 140, push: 0.55, lunge: 1.0, lungeT: [0.03, 0.16], stop: 0.06, clip: 'blCutL3', next: 'L4' },
+    L3: { dur: 0.46, hit: 0.16, cancel: 0.28, dmg: 14, post: 11, range: 2.4, arc: 140, push: 0.55, lunge: 1.0, lungeT: [0.03, 0.16], stop: 0.06, clip: 'blCutL3', next: 'L4', nextH: 'HC' },
     L4: { dur: 0.8, hit: 0.32, cancel: 0.56, dmg: 26, post: 24, range: 2.7, arc: 170, push: 2.2, lunge: 1.5, lungeT: [0.1, 0.32], stop: 0.1, clip: 'klAtk3', heavy: true, next: null },
-    H: { dur: 0.84, hit: 0.4, cancel: 0.6, dmg: 30, post: 34, range: 2.8, arc: 160, push: 2.6, lunge: 1.4, lungeT: [0.18, 0.4], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: null },
+    H: { dur: 0.84, hit: 0.4, cancel: 0.6, dmg: 30, post: 34, range: 2.8, arc: 160, push: 2.6, lunge: 1.4, lungeT: [0.18, 0.4], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: 'L3' },
     HC: { dur: 0.9, hit: 0.3, cancel: 0.62, dmg: 56, post: 70, range: 3.3, arc: 360, push: 3.4, lunge: 0.6, lungeT: [0.1, 0.3], stop: 0.16, clip: 'blSpin', heavy: true, guardBreak: true, unblockable: true, next: null },
     K: { dur: 0.52, hit: 0.2, cancel: 0.36, dmg: 4, post: 30, range: 2.0, arc: 90, push: 2.4, lunge: 0.7, lungeT: [0.05, 0.2], stop: 0.04, clip: 'blKick', guardBreak: true, kick: true, next: null },
     // investida: correndo + corte = estocada longa que atravessa a guarda
@@ -428,6 +433,7 @@ function updatePlayer(w, dt, inp) {
         else key = 'L1';
         p.counterT = 0;
       } else if (b === 'kick') key = 'K';
+      else if (p.state === 'attack' && p.move.nextH) key = p.move.nextH;
       else {
         // forte: segurar carrega
         setState(p, 'charge');

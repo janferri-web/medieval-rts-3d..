@@ -23,31 +23,35 @@ node test/duelo.js      # testes da simulação (também rodam no npm test)
 
 ## Controles
 
+No celular (modo horizontal) e no controle, os botões seguem o estilo do PS2.
+
 | Ação | Teclado e mouse | Controle | Toque |
 |---|---|---|---|
 | Mover / correr | WASD / Shift | analógico (empurrar até o fim + L3 corre) | direcional à esquerda (até a borda corre) |
-| Corte (até 4 seguidos) | clique ou J | X / RT | Corte |
-| Golpe forte (segurar = giro) | botão direito ou K | Y / RB | Forte |
-| Esquiva | Espaço ou L | B | Esquiva |
-| Pulo / subir na borda | F | A | Pulo |
-| Defesa (no instante = aparo) | Q ou Ctrl | LB | Defesa |
-| Chute (quebra a guarda) | E | LT | Chute |
-| Cura (gasta 1 de foco) | R | cima no direcional | Cura |
-| Travar alvo | Tab ou botão do meio | R3 | Mira |
+| □ Ataque | clique ou J | □ / X | □ |
+| △ Forte (segurar = giro) | botão direito ou K | △ / Y | △ |
+| ○ Defesa (no instante = aparo) | Q ou Ctrl | ○ / B | ○ |
+| ✕ Pulo / subir na borda | F | ✕ / A | ✕ |
+| Esquiva | Espaço ou L | L1 | L1 |
+| Mira (sem alvo: centraliza a câmera) | Tab ou botão do meio | R1 / R3 | R1 |
+| Chute | E | L2 | (nas combinações) |
+| Cura (gasta 1 de foco) | R | R2 ou cima no direcional | Cura |
 
-## Golpes especiais
+## Combinações e golpes especiais
 
 O jogo avisa «Novo golpe aprendido» na primeira vez que cada um sai.
 
-| Golpe | Como | Dano / postura |
+| Golpe | Botões | Dano / postura |
 |---|---|---|
-| Quarto Corte | 4 cortes seguidos | 26 / 24 |
-| Roda de Aço | segurar o forte e soltar | 56 / 70, 360°, não se defende |
-| Contra-Relâmpago | corte logo depois de esquiva perfeita ou aparo | 26 / 40 |
-| Investida da Lâmina | correndo + corte | 22 / 28, passa pela guarda |
-| Queda do Falcão | no ar + corte | 34 / 40 em área no pouso |
-| Pisão | chute | 4 / 30, abre a guarda |
-| Fim do Duelo | corte em quem perdeu a postura | mata, +10% vida, +1 foco |
+| Corte e Pisão | □ □ | 12 + 6 / 9 + 30, o chute abre a guarda |
+| Golpe Final | □ □ □ □ | 26 / 24 no quarto golpe |
+| Corte Duplo | □ △ | 28 / 30, passa pela guarda |
+| Redemoinho | □ □ △ ou segurar △ | 56 / 70, 360°, não se defende |
+| Forte e revés | △ □ | 30 + 14 |
+| Contra-Relâmpago | ○ na hora certa (ou esquiva perfeita) e □ | 26 / 40 |
+| Investida da Lâmina | correndo + □ | 22 / 28, passa pela guarda |
+| Queda do Falcão | ✕ e no ar □ | 34 / 40 em área no pouso |
+| Fim do Duelo | □ em quem perdeu a postura | mata, +10% vida, +1 foco |
 
 ## Números principais (`src/lamina/sim.js`, `TUNING`)
 
@@ -106,9 +110,11 @@ Quando veem o corte saindo:
 
 ## Câmera
 
-- **Exploração:** perto e baixa, por cima do ombro.
-- **Duelo** (um adversário a menos de 6,5 m): sai para três quartos de lado e enquadra os dois.
-- **Vários inimigos:** abre conforme o número deles.
+- **Padrão:** um pouco alta e afastada, quase centrada no herói (estilo PS2).
+- **Corrida:** vem devagar para trás do herói. Se ele corre de frente para a câmera, ela não gira.
+- **Direcional:** enquanto está apertado, o rumo não muda quando a câmera gira sozinha.
+- **Duelo** (um adversário perto): vira para três quartos de lado com uma zona morta larga, para não perseguir cada passo do adversário.
+- **R1 / Mira sem alvo:** volta para trás do herói.
 - **Execução:** plano lateral com tarjas de cinema.
 - No pulo e na escalada, acompanha a altura.
 

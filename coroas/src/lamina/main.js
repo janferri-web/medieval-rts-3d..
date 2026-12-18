@@ -377,8 +377,12 @@ function updateTrail(v, actor) {
 // inimigo com quem se luta, abre quando há vários em volta e faz planos laterais nas execuções.
 // No duelo (um adversário perto) a câmera sai para três quartos de lado e enquadra os dois, como
 // nos jogos de samurai do PS2; explorando, fica mais perto e baixa; no ar acompanha a altura.
-const CAM = { dist: 3.7, height: 1.42, shoulder: 0.62, pitch: 0.2, crowd: 0.32, crowdMax: 1.5, fov: 55, fovPortrait: 70, explore: -0.6, duelAngle: 0.62, duelDist: 1.0 };
-const cam = { yaw: Math.PI, pitch: CAM.pitch, dist: CAM.dist, fov: 0, idleLook: 0, cine: 0, cineSide: 1, punch: 0, focus: null, duel: 0, duelSide: 1, y: 0, explore: 0 };
+// Câmera mais estável (estilo PS2): um pouco mais alta e afastada, quase centrada no herói,
+// segue atrás dele na corrida, não persegue cada passo dos adversários (zona morta larga) e a
+// direção do direcional não gira enquanto ele está apertado (`inputYaw`). R1/Mira sem alvo:
+// volta para trás do herói.
+const CAM = { dist: 4.3, height: 1.55, shoulder: 0.32, pitch: 0.24, crowd: 0.3, crowdMax: 1.4, fov: 55, fovPortrait: 70, explore: -0.5, duelAngle: 0.42, duelDist: 0.7, dead: 0.5 };
+const cam = { yaw: Math.PI, pitch: CAM.pitch, dist: CAM.dist, fov: 0, idleLook: 0, cine: 0, cineSide: 1, punch: 0, focus: null, duel: 0, duelSide: 1, y: 0, explore: 0, inputYaw: Math.PI, recenter: 0, px: 0, pz: 0 };
 const _p = new T.Vector3(), _f = new T.Vector3(), _s = new T.Vector3(), _look = new T.Vector3(), _fc = new T.Vector3();
 
 /** inimigo em foco: o travado; senão aquele com quem se luta (último alvo, quem ataca, o mais perto) */
@@ -429,7 +433,12 @@ function updateCamera(dt, w, inp) {
   cam.duel += (duel - cam.duel) * (1 - Math.exp(-1.6 * dt));
   const anyNear = w.actors.some((a) => a.team === "enemy" && a.alive && Math.hypot(a.x - p.x, a.z - p.z) < 9);
   cam.explore += ((anyNear ? 0 : 1) - cam.explore) * (1 - Math.exp(-1.2 * dt));
-  if (focus && !cine && cam.idleLook > (lockT ? 0.2 : 0.6)) {
+  cam.recenter = Math.max(0, cam.recenter - dt);
+  const moveYaw = Math.atan2(p.vx, p.vz);
+  if (cam.recenter > 0) {
+    // R1 sem alvo: volta para trás do herói
+    cam.yaw = lerpAngle(cam.yaw, p.yaw, 1 - Math.exp(-9 * dt));
+  } else if (focus && !cine && cam.idleLook > (lockT ? 0.2 : 0.8) && (lockT || p.speed < 3.5)) {
     // vira para o adversário: travado = firme; em foco = suave, com zona morta (não fica balançando)
     let want = Math.atan2(focus.x - p.x, focus.z - p.z);
     // duelo: de três quartos, do lado em que a câmera já está (não cruza o eixo)
@@ -437,12 +446,14 @@ function updateCamera(dt, w, inp) {
     if (Math.abs(side) > 0.25) cam.duelSide = Math.sign(side);
     want += cam.duelSide * CAM.duelAngle * cam.duel;
     const diff = wrap(want - cam.yaw);
-    const dead = lockT ? 0 : 0.32;
-    if (Math.abs(diff) > dead) cam.yaw += (diff - Math.sign(diff) * dead) * (1 - Math.exp(-(lockT ? 6 : 2.2) * dt));
-  } else if (!focus && cam.idleLook > 1 && p.speed > 2) {
-    // explorando: acompanha devagar o rumo da corrida
-    cam.yaw = lerpAngle(cam.yaw, Math.atan2(p.vx, p.vz), (1 - Math.exp(-1.2 * dt)) * 0.7);
+    const dead = lockT ? 0 : CAM.dead;
+    if (Math.abs(diff) > dead) cam.yaw += (diff - Math.sign(diff) * dead) * (1 - Math.exp(-(lockT ? 6 : 1.5) * dt));
+  } else if (cam.idleLook > 0.5 && p.speed > 2.2 && Math.abs(wrap(moveYaw - cam.yaw)) < 2.1) {
+    // correndo: a câmera vem para trás do herói (devagar; correndo de frente para ela, não gira)
+    cam.yaw = lerpAngle(cam.yaw, moveYaw, (1 - Math.exp(-1.8 * dt)) * Math.min(1, p.speed / 5));
   }
+  // direção do direcional: segue a câmera devagar enquanto ele está apertado (não muda o rumo de repente)
+  cam.inputYaw = userLook || !cam.stickHeld ? cam.yaw : lerpAngle(cam.inputYaw, cam.yaw, 1 - Math.exp(-2.2 * dt));
   if (cam.idleLook > 1.5) cam.pitch += (CAM.pitch - cam.pitch) * (1 - Math.exp(-1.5 * dt));
   // distância: abre com inimigos em volta, com o alvo travado e na corrida
   const near = w.actors.filter((a) => a.team === "enemy" && a.alive && a.state !== "enter" && Math.hypot(a.x - p.x, a.z - p.z) < 7).length;
@@ -460,7 +471,12 @@ function updateCamera(dt, w, inp) {
   }
   _f.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   _s.set(-Math.cos(yaw), 0, Math.sin(yaw));
-  const pivot = _p.set(p.x, height, p.z).addScaledVector(_s, shoulder);
+  // o centro acompanha o herói com um pouco de atraso (avanços e recuos não sacodem a câmera)
+  const kp = 1 - Math.exp(-(cam.cine > 0.5 ? 20 : 11) * dt);
+  if (Math.hypot(cam.px - p.x, cam.pz - p.z) > 4) (cam.px = p.x), (cam.pz = p.z);
+  cam.px += (p.x - cam.px) * kp;
+  cam.pz += (p.z - cam.pz) * kp;
+  const pivot = _p.set(cam.px, height, cam.pz).addScaledVector(_s, shoulder);
   dist = avoidObstacles(w, pivot.x, pivot.z, dist, yaw, pitch);
   camera.position.copy(pivot).addScaledVector(_f, -dist);
   // não atravessa os muros
@@ -564,13 +580,14 @@ const LINES = {
 const taunts = new Map();
 // golpes especiais: na primeira vez que sai, aparece o aviso de golpe aprendido (fica salvo)
 const MOVE_NAMES = {
-  L4: ["Quarto Corte", "corte, corte, corte, corte"],
-  HC: ["Roda de Aço", "segure o forte e solte"],
-  C: ["Contra-Relâmpago", "corte logo após esquiva perfeita ou aparo"],
-  R: ["Investida da Lâmina", "correndo + corte"],
-  P: ["Queda do Falcão", "no ar + corte"],
-  K: ["Pisão", "chute"],
-  X: ["Fim do Duelo", "corte em quem perdeu a postura"],
+  K1: ["Corte e Pisão", "□ □"],
+  L4: ["Golpe Final", "□ □ □ □"],
+  H2: ["Corte Duplo", "□ △"],
+  HC: ["Redemoinho", "□ □ △ ou segure △"],
+  C: ["Contra-Relâmpago", "○ na hora certa (ou esquiva perfeita) e □"],
+  R: ["Investida da Lâmina", "correndo + □"],
+  P: ["Queda do Falcão", "✕ e no ar □"],
+  X: ["Fim do Duelo", "□ em quem perdeu a postura"],
 };
 let learned;
 try {
@@ -748,7 +765,7 @@ function drawOverlay(w) {
       c.fillStyle = near ? "#ffd27a" : "rgba(255,220,160,.7)";
       c.shadowColor = "#000";
       c.shadowBlur = 4 * S;
-      c.fillText(near ? (input.touchMode ? "Corte: executar" : "Clique: executar") : "postura quebrada", s.x, s.y - 30 * S);
+      c.fillText(near ? (input.touchMode ? "□  executar" : "Clique: executar") : "postura quebrada", s.x, s.y - 30 * S);
       c.strokeStyle = c.fillStyle;
       c.lineWidth = 2 * S;
       c.beginPath();
@@ -990,10 +1007,16 @@ function showBanner(text) {
 
 // ------------------------------------------------------------------------------ partida
 let world = null, running = false, paused = false, difficulty = "normal";
+const COMBOS =
+  "<b>Combinações</b>: □ □ corte e chute · □ □ □ □ golpe final · □ △ corte duplo · □ □ △ redemoinho · △ □ forte e revés · segure △ giro · correndo □ investida · ✕ e no ar □ golpe aéreo · ○ na hora certa e □ contra-ataque.";
 const HELP_DESK =
-  "<kbd>WASD</kbd> mover · <kbd>Shift</kbd> correr · mouse gira a câmera · <kbd>clique</kbd> corte (até 4 seguidos) · <kbd>botão direito</kbd> golpe forte (segure para o giro) · <kbd>Espaço</kbd> esquiva · <kbd>F</kbd> pulo (perto de uma borda: sobe; no ar + corte: golpe aéreo) · <kbd>Q</kbd> defesa (aperte no instante do golpe para aparar) · <kbd>E</kbd> chute (quebra escudos) · <kbd>R</kbd> cura · <kbd>Tab</kbd> travar alvo · <kbd>Esc</kbd> pausa<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
+  "<kbd>WASD</kbd> mover · <kbd>Shift</kbd> correr · mouse gira a câmera · <kbd>clique</kbd>/<kbd>J</kbd> = □ ataque · <kbd>botão direito</kbd>/<kbd>K</kbd> = △ forte · <kbd>Q</kbd> = ○ defesa · <kbd>F</kbd> = ✕ pulo · <kbd>Espaço</kbd> esquiva · <kbd>E</kbd> chute · <kbd>R</kbd> cura · <kbd>Tab</kbd> mira (sem alvo: centraliza a câmera) · <kbd>Esc</kbd> pausa<br>" +
+  COMBOS +
+  "<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
 const HELP_TOUCH =
-  "Direcional à esquerda (até a borda corre) · arraste à direita para girar a câmera · <b>Corte</b> (até 4 seguidos) · <b>Forte</b> (segure para o giro) · <b>Esquiva</b> · <b>Pulo</b> (sobe nas bordas; no ar + Corte = golpe aéreo) · <b>Defesa</b> (toque no instante do golpe para aparar) · <b>Chute</b> quebra escudos · <b>Cura</b> gasta foco · <b>Mira</b> trava o alvo.<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Encha a postura do inimigo e corte para executá-lo. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
+  "Direcional à esquerda (até a borda corre) · arraste à direita para girar a câmera · □ ataque · △ forte · ○ defesa (na hora certa apara) · ✕ pulo · L1 esquiva · R1 mira (sem alvo: centraliza a câmera) · Cura gasta foco.<br>" +
+  COMBOS +
+  "<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
 function helpHtml() {
   return input.touchMode ? HELP_TOUCH : HELP_DESK;
 }
@@ -1027,7 +1050,9 @@ function start() {
   sound.unlock();
   clearViews();
   world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty });
-  cam.yaw = world.player.yaw;
+  cam.yaw = cam.inputYaw = world.player.yaw;
+  cam.px = world.player.x;
+  cam.pz = world.player.z;
   cam.pitch = CAM.pitch;
   cam.dist = CAM.dist;
   $("#start").hidden = $("#result").hidden = $("#pause").hidden = true;
@@ -1097,18 +1122,25 @@ $("#help").innerHTML = helpHtml();
 
 // ------------------------------------------------------------------------------ laço
 let acc = 0, last = performance.now(), showcase = null;
+const EDGES = ["light", "heavy", "dodge", "blockPressed", "kick", "jump", "heal", "lock"];
+const pendingEdges = Object.fromEntries(EDGES.map((k) => [k, false]));
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (!arena) return;
   const raw = input.read();
+  // toques/apertos ficam guardados até um passo da simulação usá-los (telas de 90/120 Hz têm
+  // quadros sem passo; sem isso o segundo □ de uma combinação podia se perder)
+  for (const k of EDGES) pendingEdges[k] = !!(world && running && !paused) && (pendingEdges[k] || !!raw[k]);
   let w = world ?? showcase;
   let simDt = 0;
   if (world && !paused) {
     w = world;
     // entrada relativa à câmera
-    const fwd = { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) }, right = { x: -Math.cos(cam.yaw), z: Math.sin(cam.yaw) };
+    cam.stickHeld = Math.hypot(raw.x, raw.y) > 0.2;
+    const iy = cam.inputYaw;
+    const fwd = { x: Math.sin(iy), z: Math.cos(iy) }, right = { x: -Math.cos(iy), z: Math.sin(iy) };
     const inp = running && L.autoplay
       ? L.autoplay(w)
       : running
@@ -1116,16 +1148,20 @@ function frame(now) {
           ...emptyInput(),
           mx: fwd.x * raw.y + right.x * raw.x,
           mz: fwd.z * raw.y + right.z * raw.x,
-          sprint: raw.sprint, light: raw.light, heavy: raw.heavy, heavyHeld: raw.heavyHeld, dodge: raw.dodge,
-          block: raw.block, blockPressed: raw.blockPressed, kick: raw.kick, jump: raw.jump, heal: raw.heal, lock: raw.lock,
+          sprint: raw.sprint, heavyHeld: raw.heavyHeld, block: raw.block,
+          ...pendingEdges,
         }
       : emptyInput();
     acc += rdt;
     let first = true;
     const t0 = w.t;
     if (L.freezeAt !== null && w.t >= L.freezeAt) acc = 0;
+    const hadLock = w.lock;
     while (acc >= DT) {
       step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false });
+      if (first) for (const k of EDGES) pendingEdges[k] = false;
+      // Mira sem alvo à vista: câmera volta para trás do herói
+      if (first && inp.lock && !w.lock && !hadLock && running && !L.autoplay) cam.recenter = 0.6;
       handleEvents(w);
       first = false;
       acc -= DT;

@@ -34,14 +34,13 @@
     <div id="touch" hidden>
       <div id="stick"><div id="knob"></div></div>
       <div id="pad">
-        <button data-act="light" class="big">Corte</button>
-        <button data-act="heavy" class="mid">Forte</button>
-        <button data-act="dodge" class="mid">Esquiva</button>
-        <button data-act="block" class="mid">Defesa</button>
-        <button data-act="jump" class="mid">Pulo</button>
-        <button data-act="kick" class="sm">Chute</button>
-        <button data-act="heal" class="sm">Cura</button>
-        <button data-act="lock" class="sm">Mira</button>
+        <button data-act="dodge" class="sh l1" aria-label="L1 esquiva"><b>L1</b><small>Esquiva</small></button>
+        <button data-act="lock" class="sh r1" aria-label="R1 mira"><b>R1</b><small>Mira</small></button>
+        <button data-act="heavy" class="fb tri" aria-label="Triângulo: golpe forte"><svg viewBox="0 0 40 40"><path d="M20 7 L33 30 H7 Z"/></svg><small>Forte</small></button>
+        <button data-act="block" class="fb cir" aria-label="Bola: defesa"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12"/></svg><small>Defesa</small></button>
+        <button data-act="jump" class="fb crs" aria-label="X: pulo"><svg viewBox="0 0 40 40"><path d="M9 9 L31 31 M31 9 L9 31"/></svg><small>Pulo</small></button>
+        <button data-act="light" class="fb sq" aria-label="Quadrado: ataque"><svg viewBox="0 0 40 40"><rect x="9" y="9" width="22" height="22"/></svg><small>Ataque</small></button>
+        <button data-act="heal" class="sm heal">Cura</button>
       </div>
     </div>
 
