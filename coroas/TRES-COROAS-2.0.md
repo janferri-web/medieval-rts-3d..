@@ -393,6 +393,60 @@ celular. Diante do palácio: 4,2 mi → 1,4 mi triângulos. Batalha com ~60 sold
 | Bateria do Capítulo 1, `node test/bateria.js --seeds 8 --out` (216 partidas) | idêntica à versão anterior, partida a partida (JSON comparado) |
 | `android-elementos/teste.py` no APK 2.0.1 (versionCode 28) | passou: Capítulo 1 inteiro e Capítulo 2 (Valdória abre, modelos carregados, faixa das catapultas na escolta, pedido guardado: "1 em campo"), 0 erros. O passo do Capítulo 2 usava `inspectGame`, que só existe no modo de desenvolvimento; agora usa só a página |
 
+## 2.1 — Combate de Lâmina (`LAMINA`, `src/laminaFX.js`)
+
+Inspirado no ritmo dos jogos de ação em terceira pessoa que o jogador enviou em vídeo:
+só as **mecânicas** (velocidade, cadeia, recuo, esquiva, aparar). Nenhum nome,
+personagem ou arte desses jogos. Vale para o herói de espada controlado pelo jogador
+(Aurel e Kaelen, e Elara quando está com a espada). Heróis rivais e soldados seguem
+as regras antigas.
+
+### Regras (simulação)
+- **Cadeia de 3 cortes**: 0,55 s / 0,55 s / 0,85 s entre eles (antes 1–1,25 s).
+  O dano por corte cai (50% / 50% / 85%), e o dano por segundo fica ~27% maior.
+  O contato cai sempre num passo da simulação, então o dano coincide com a animação.
+- **Investida**: com o alvo a menos de 6 m, o herói avança 2,2× mais rápido até ele.
+- **Recuo**: cada corte empurra o alvo (0,45 m / 0,45 m / 2 m; metade em heróis),
+  em passos de 25 cm. Nunca atravessa obstáculo, árvore ou muralha.
+- **Desequilíbrio**: o 3º corte e o contra-golpe deixam o alvo parado 0,6 s (0,3 s em herói).
+- **Série**: acertos seguidos (até 2,6 s entre eles) somam "N golpes", com títulos
+  em 10 (Feroz!), 20 (Implacável!) e 35 (Lendário!).
+- **Esquiva**: 2 cargas (cada uma recarrega em 2,6 s), 5,5 m em 0,26 s.
+  - Esquiva perfeita: se um golpe ia acertar nos próximos 0,35 s, ele passa em
+    branco e o próximo corte vira contra-golpe (desequilibra e empurra mais).
+- **Aparar**: guarda erguida no instante do golpe desequilibra o atacante por 1 s
+  e o empurra 1,6 m. A guarda comum só o afasta 0,6 m.
+
+### Na tela (não mudam regras)
+- Arco crescente em cada corte: claro nos dois primeiros; vermelho e largo no 3º e
+  no contra-golpe.
+- Clarão, faíscas, gotas de sangue e o risco do corte sobre o alvo.
+- Estrelas sobre quem ficou desequilibrado.
+- **Pausa de impacto**: 0,05 s em cada acerto e 0,1 s no corte final e no aparar.
+- **Câmera lenta** de 0,45 s (35%) na esquiva perfeita e no aparar.
+- Tremor curto de câmera no corte final.
+- Rastro de imagens-fantasma e poeira na esquiva.
+- Contador "N golpes · título" à direita, abaixo do relógio.
+- Dois pontos no botão Esquiva mostram as cargas prontas.
+
+### Testes executados (2.1)
+
+| Teste | Resultado |
+|---|---|
+| `npm test` (inclui o novo `test/lamina.js`; `impulso`, `coroa` e `selos` ajustados às regras novas) | passou |
+| `test/lamina.js` | 16 cortes em 10 s (antes 8), dano 127% do antigo, recuo 12,8 m sem atravessar obstáculo em 15 s; rival com 8 golpes, sem lâmina nem recuo; 2 cargas de esquiva (a 3ª só após 2,03 s); esquiva perfeita anula 300 de dano e dá contra-golpe com desequilíbrio; aparar: atacante parado 1 s e empurrado 1,5 m, guarda comum 0,5 m |
+| `test/laminaUI.py` (844×390 e 568×320, navegador real) | passou, 0 erros. Arcos dos 3 cortes (o 3º vermelho), sangue, pausa de impacto nos acertos, "10 golpes · Feroz!" sem cobrir minimapa nem botões, rastro da esquiva, carga gasta no botão, esquiva perfeita em câmera lenta sem dano, aparar com choque. Imagens em `verificacao/lamina/` |
+| Bateria do Capítulo 2, 105 partidas | 99 vitórias, 5 derrotas, 1 no limite, 0 erros, 0 invasões (2.0.1: 102 / 2 / 1). As derrotas a mais são do plano "Cerco ao portão" (4) |
+| Bateria do Capítulo 1, 216 partidas | 0 erros nas duas versões; 29 vitórias contra 27 na 2.0.1. As partidas mudam onde o robô pilota o herói (era esperado); o plano "Sem comandos" ficou igual |
+| `android-elementos/teste.py` no APK 2.1.0 (versionCode 29) | passou, 0 erros; inclui esquiva no APK com 1 carga restante |
+
+### Problemas que restam (2.1)
+- Os arcos e o rastro são desenhados na camada 2D. Golpes com animação própria
+  (captura de movimento) ficariam melhores; ver Meshy abaixo.
+- Desempenho (FPS) no aparelho não foi medido; o teste roda em GPU simulada.
+- No "Cerco ao portão" a bateria teve 4 derrotas em 21 (antes 1–2). O recuo afasta os
+  defensores do herói-robô, que corre mais atrás deles.
+
 ## Modelos Meshy que faltam
 
 - ~~Retratos e modelo 3D do rei~~ — vêm do jogo da aldeia (Aldren, Valerius, Tharok, almirante), adaptados; ver `REAPROVEITAMENTO-ALDEIA.md`.
@@ -407,3 +461,6 @@ celular. Diante do palácio: 4,2 mi → 1,4 mi triângulos. Batalha com ~60 sold
   - portão monumental e trecho de muralha imperial;
   - catedral, mercado e palácio imperial (se o pacote da aldeia não bastar);
   - um conjunto de clareira (tocos, troncos caídos, pedras com musgo).
+- **Para a 2.1 (combate):** animações novas do herói de espada (cortes rápidos 1-2-3,
+  corte giratório final, esquiva lateral/rolamento curto, aparar com faísca, reação de
+  desequilíbrio dos soldados). Hoje o combate reaproveita os clipes `crownCut1–3`.
