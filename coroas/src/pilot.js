@@ -9,7 +9,7 @@ import {
   life,
   heroRules,
 } from "./legacy.js";
-import { PROGRESSAO } from "./config/melhorias.js";
+import { PROGRESSAO, LAMINA } from "./config/melhorias.js";
 // Os controles pertencem à partida local. O vetor do joystick nunca vai para o salvamento.
 import { dist, edge } from "./world.js";
 import {
@@ -393,15 +393,17 @@ export function sidestep(w, s, stick, offset = 0) {
     h.casting > now ||
     h.bracing ||
     h.rollReady > now ||
+    h.roll?.until > now ||
     h.contact > now
   )
     return false;
+  const E = LAMINA.esquiva;
   const d = stick || { x: -Math.sin(h.angle), z: -Math.cos(h.angle) },
     len = Math.hypot(d.x, d.z);
   if (!Number.isFinite(len) || len < 0.1) return false;
   const g = s.events[6]?.guard;
   let end;
-  for (let r = 0.25; r <= 5; r += 0.25) {
+  for (let r = 0.25; r <= E.distancia; r += 0.25) {
     const q = { x: h.x + (d.x * r) / len, z: h.z + (d.z * r) / len };
     if (
       !w.free(q.x, q.z) ||
@@ -415,9 +417,22 @@ export function sidestep(w, s, stick, offset = 0) {
   lower(h);
   halt(h);
   leaveCover(h);
-  h.roll = { x: h.x, z: h.z, end, at: now, until: now + 0.32 };
-  h.rollReady = now + 5;
+  h.roll = { x: h.x, z: h.z, end, at: now, until: now + E.duracao };
+  // 2.1 • Cargas: cada uma recarrega por vez; sem nenhuma, espera a primeira.
+  const charges = (h.rollCharges ??= Array(E.cargas).fill(0));
+  const i = charges.findIndex((c) => c <= now);
+  charges[i] = Math.max(now, ...charges.filter((_, j) => j !== i)) + E.recarga;
+  h.rollReady = Math.min(...charges);
   h.angle = Math.atan2(-d.x, -d.z);
+  // Esquiva perfeita: um golpe inimigo ia chegar agora. Ele passa em branco e
+  // o próximo corte vira contra-golpe.
+  const close = s.strikes.some((a) => a.target === h.id && a.team !== h.team && a.at >= now - 0.05 && a.at <= now + E.perfeita);
+  if (close) {
+    h.evadeUntil = now + E.perfeita;
+    h.counterUntil = now + E.duracao + E.contra;
+    h.perfectAt = now;
+    f.perfectDodges = (f.perfectDodges || 0) + 1;
+  }
   return true;
 }
 export function rollStep(w, h, time) {

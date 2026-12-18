@@ -582,3 +582,47 @@ export const LUA = {
   fragil: 1.15, // dano do corte em quem já está Encharcado
   niveis: [1, 6, 8, 10, 12], // nível do herói para cada grau
 };
+
+// 2.1 • Combate de Lâmina: só o herói controlado pelo jogador (rivais e
+// soldados seguem as regras antigas). Cadeia de 3 cortes rápida, arranque até
+// o alvo, recuo do golpe, série de acertos, esquiva com cargas e esquiva
+// perfeita, aparar que desequilibra e impacto (pausa curta e câmera lenta).
+export const LAMINA = {
+  cadencia: [0.55, 0.55, 0.85], // s até o próximo corte (antes 1,25 s cada)
+  contato: [0.12, 0.1, 0.2], // s mínimos de preparação; acerta no passo seguinte da simulação (antes 0,25–0,5)
+  dano: [0.5, 0.5, 0.85], // × dano do corte antigo (o 3º ainda leva o ×1,25 do golpe final)
+  janela: 1.1, // s depois do corte para emendar o próximo da cadeia
+  arranque: 2.2, // × velocidade ao fechar a distância até o alvo
+  arranqueAte: 6, // m: perto assim do alvo, o herói arranca
+  recuo: [0.45, 0.45, 2.0], // m que cada corte empurra o inimigo
+  recuoHeroi: 0.5, // fração do recuo num herói rival
+  atordoa: 0.6, // s desequilibrado pelo 3º corte ou contra-golpe (soldados)
+  atordoaHeroi: 0.3, // s num herói rival
+  serie: {
+    janela: 2.6, // s sem acertar e a série zera
+    titulos: [
+      [10, "Feroz!"],
+      [20, "Implacável!"],
+      [35, "Lendário!"],
+    ],
+  },
+  esquiva: {
+    cargas: 2,
+    recarga: 2.6, // s por carga, uma de cada vez
+    duracao: 0.26, // s do deslocamento (antes 0,32)
+    distancia: 5.5, // m (antes 5)
+    perfeita: 0.35, // s: golpe inimigo que chegaria até aqui = esquiva perfeita
+    contra: 1.2, // s para usar o contra-golpe depois da esquiva perfeita
+  },
+  aparar: {
+    atordoa: 1.0, // s: atacante aparado fica desequilibrado
+    empurra: 1.6, // m que o atacante aparado recua
+    escudo: 0.6, // m que o atacante recua ao bater na guarda erguida
+  },
+  impacto: {
+    pausa: 0.05, // s de pausa ao acertar (só a tela)
+    pausaFinal: 0.1, // no 3º corte e no contra-golpe
+    lento: 0.35, // ritmo da câmera lenta (esquiva perfeita, aparar)
+    lentoDur: 0.45, // s reais de câmera lenta
+  },
+};

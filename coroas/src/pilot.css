@@ -608,3 +608,87 @@ button.later {
   color: #ffc737;
   margin-right: 1px;
 }
+
+/* 2.1 • Série de cortes do Modo Herói. */
+#series {
+  position: fixed;
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  top: 74px;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: system-ui, sans-serif;
+  color: #fff6e6;
+  text-shadow:
+    0 2px 0 #1b0d0a,
+    0 0 10px #000a;
+  transform-origin: right center;
+}
+#series[hidden] {
+  display: none;
+}
+body:not(.piloting) #series {
+  display: none;
+}
+#series b {
+  font-size: 26px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.5px;
+}
+#series small {
+  font-size: 15px;
+  font-weight: 800;
+  font-style: italic;
+  color: #ffb347;
+}
+#series.titled b {
+  color: #ffd98a;
+}
+#series.pop {
+  animation: seriesPop 0.22s ease-out;
+}
+@keyframes seriesPop {
+  0% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (max-height: 340px) {
+  #series {
+    top: 66px;
+  }
+  #series b {
+    font-size: 20px;
+  }
+  #series small {
+    font-size: 12px;
+  }
+}
+
+/* 2.1 • Cargas da esquiva. */
+#pilot .orb.evade .pips {
+  position: absolute;
+  left: 50%;
+  bottom: -0.2em;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.07em;
+  pointer-events: none;
+}
+#pilot .orb.evade .pips u {
+  display: block;
+  width: 0.13em;
+  height: 0.13em;
+  border-radius: 50%;
+  background: #8ff6e0;
+  box-shadow: 0 0 0 1px #0b2635;
+}
+#pilot .orb.evade[data-charges="1"] .pips u:last-child,
+#pilot .orb.evade[data-charges="0"] .pips u {
+  background: #33504c;
+}

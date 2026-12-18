@@ -103,7 +103,7 @@ import { occupy } from "./occupation.js";
 import { setupWar, warStep, warBonus } from "./valdoria.js";
 import { applyIdentity } from "./identity.js";
 import { campStep, kingCamps, campRest } from "./camps.js";
-import { ACAMPAMENTO, LUA, GUERRA } from "./config/melhorias.js";
+import { ACAMPAMENTO, LUA, GUERRA, LAMINA } from "./config/melhorias.js";
 import { kingAdvice } from "./advice.js";
 import { featsStep } from "./feats.js";
 import { logHit, heroDown } from "./bounty.js";
@@ -1539,18 +1539,27 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
       if (near <= reach && open) {
         u.angle = Math.atan2(t.x - u.x, t.z - u.z);
         u.mode = "attack";
+        // 2.1 • Combate de Lâmina: o herói do jogador corta em cadeia rápida.
+        const blade = direct && ruled && !ranged;
         if (!u.cd) {
           u.cd = ruled ? 1.25 : 1.5;
-          if (ruled) u.combo = now - u.hit < 2.1 ? ((u.combo || 0) % 3) + 1 : 1;
+          if (blade) {
+            u.combo = now - u.hit < LAMINA.cadencia[(u.combo || 1) - 1] + LAMINA.janela ? ((u.combo || 0) % 3) + 1 : 1;
+            u.cd = LAMINA.cadencia[u.combo - 1];
+          } else if (ruled) u.combo = now - u.hit < 2.1 ? ((u.combo || 0) % 3) + 1 : 1;
           u.swing = (u.swing || 0) + 1;
           u.hit = now;
           // O contato coincide com o passo que resolve o dano, entre 250 e 500 ms.
-          if (direct) u.contact = s.time + 0.5;
+          // A lâmina acerta no primeiro passo da simulação depois da preparação
+          // mínima: animação e dano no mesmo instante.
+          if (blade) u.contact = s.time + step * Math.ceil((now + LAMINA.contato[u.combo - 1] - s.time) / step - 1e-9);
+          else if (direct) u.contact = s.time + 0.5;
           else delete u.contact;
           expose(s, u);
           let d =
             (elara ? 24 : stats[u.kind][1]) * (has(s, f, "ferreiro") ? 1.2 : 1);
           const counter = direct && u.counterUntil > now;
+          if (blade) d *= LAMINA.dano[u.combo - 1];
           if (counter) {
             d *= 1.4;
             delete u.counterUntil;
@@ -1577,7 +1586,8 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
             ? Math.max(0.25, Math.ceil(near / 7) * 0.25)
             : 0;
           s.strikes.push({
-            at: s.time + (ranged && !elara ? 0.75 : 0.5) + travel,
+            at: blade ? u.contact : s.time + (ranged && !elara ? 0.75 : 0.5) + travel,
+            blade: blade ? (u.slashCut = counter ? 4 : u.combo) : 0,
             finisher:
               counter ||
               (ruled && (u.team === 2 ? u.swing % 3 === 0 : u.combo === 3)),
@@ -1608,8 +1618,10 @@ function fight(w, s, f, u, enemies, civilians, dt = step, now = s.time) {
       u.mode = "walk";
       if (goal) {
         // Alvos móveis só geram um novo caminho quando há uma barreira.
+        // 2.1 • Arranque: perto do alvo, o herói do jogador fecha a distância num ímpeto.
+        const lunge = direct && ruled && !ranged && !u.cd && near < LAMINA.arranqueAte ? LAMINA.arranque : 1;
         let d = dist(u, goal),
-          stride = Math.min(speed * step, Math.max(0, d - 1.8)),
+          stride = Math.min(speed * step * lunge, Math.max(0, d - 1.8)),
           q = {
             x: u.x + ((goal.x - u.x) * stride) / (d || 1),
             y: 0,
@@ -1845,6 +1857,70 @@ function advancePilot(w, s, f, offset, elapsed, stick, origin) {
     left -= dt;
   }
 }
+// 2.1 • Combate de Lâmina: o que acontece quando um golpe corpo a corpo acerta.
+// Cortes do herói do jogador empurram, desequilibram e contam na série; quem
+// bate na guarda do herói recua, e quem é aparado fica desequilibrado.
+function shove(w, u, from, meters) {
+  if (!(meters > 0) || u.kind === "dragon" || u.tower != null) return 0;
+  const d = dist(u, from) || 1,
+    dx = (u.x - from.x) / d,
+    dz = (u.z - from.z) / d;
+  let moved = 0;
+  for (let r = 0.25; r <= meters + 1e-9; r += 0.25) {
+    const q = { x: u.x + dx * 0.25, z: u.z + dz * 0.25 };
+    if (!w.free(q.x, q.z)) break;
+    u.x = q.x;
+    u.z = q.z;
+    moved = r;
+  }
+  if (moved) {
+    u.wp = null;
+    u.shoved = { at: u.hurt ?? 0, m: moved };
+  }
+  return moved;
+}
+function bladeImpact(w, s, a, target) {
+  const actor = s.units.find((u) => u.id === a.from);
+  if (!actor || a.travel || a.magic) return;
+  const now = s.time;
+  // Só para a tela (faíscas, sangue, choque de lâminas); não altera regras.
+  const mark = (kind, cut = 0) => {
+    const list = (s.slashes ??= []);
+    while (list.length && (list.length > 24 || now - list[0].at > 1.5)) list.shift();
+    list.push({ at: now, kind, cut, team: kind === "hit" ? a.team : target.team, x: target.x, z: target.z, ax: actor.x, az: actor.z, hero: target.kind === "hero" });
+  };
+  if (a.blade) {
+    mark("hit", a.blade);
+    const f = s.teams[a.team],
+      hero = target.kind === "hero",
+      cut = Math.min(3, a.blade);
+    // Série de acertos (o contador zera depois de um tempo sem acertar).
+    const c = (f.chain ??= { n: 0, at: -99, best: 0 });
+    c.n = now - c.at <= LAMINA.serie.janela ? c.n + 1 : 1;
+    c.at = now;
+    c.best = Math.max(c.best, c.n);
+    if (target.hp > 0) {
+      shove(w, target, actor, LAMINA.recuo[cut - 1] * (hero ? LAMINA.recuoHeroi : 1) * (a.blade === 4 ? 1.3 : 1));
+      if (cut === 3 || a.blade === 4) {
+        target.stun = Math.max(target.stun || 0, now + (hero ? LAMINA.atordoaHeroi : LAMINA.atordoa));
+        target.staggered = now;
+      }
+    }
+    return;
+  }
+  // Atacante corpo a corpo contra o herói do jogador de guarda erguida.
+  if (target.kind !== "hero" || !isPilot(s.teams[target.team], target) || actor.kind === "dragon") return;
+  if (target.parried === now) {
+    actor.stun = Math.max(actor.stun || 0, now + LAMINA.aparar.atordoa);
+    actor.staggered = now;
+    shove(w, actor, target, LAMINA.aparar.empurra);
+    target.parryClash = now;
+    mark("parry");
+  } else if (target.block && braced(target, now)) {
+    shove(w, actor, target, LAMINA.aparar.escudo);
+    mark("block");
+  }
+}
 export function advanceFrame(w, s, acc, elapsed, stick = null) {
   if (!(elapsed > 0 && Number.isFinite(elapsed))) return acc;
   let origin;
@@ -1967,7 +2043,7 @@ function worldTick(w, s) {
   magicStep(w, s, deal);
   tideStep(w, s, move, deal);
   function deal(target, a) {
-    if (target.roll?.until >= s.time) {
+    if (target.roll?.until >= s.time || target.evadeUntil >= s.time) {
       target.avoided = s.time;
       return;
     }
@@ -2012,6 +2088,7 @@ function worldTick(w, s) {
     target.damageAt = s.time;
     target.lastDamage = impact;
     target.magicHit = !!a.magic;
+    if (!a.hall && a.target >= 0) bladeImpact(w, s, a, target);
     if (target.hp > 0 && !a.hall && a.target >= 0) {
       if (a.venom) poison(s, target, { id: a.from, team: a.team });
       if (a.sword) {

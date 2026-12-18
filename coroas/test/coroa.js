@@ -22,7 +22,7 @@ import {
   trade,
 } from "../src/legacy.js";
 import { dist } from "../src/world.js";
-import { PROGRESSAO, EQUIPAMENTOS } from "../src/config/melhorias.js";
+import { PROGRESSAO, EQUIPAMENTOS, LAMINA } from "../src/config/melhorias.js";
 const note = () => {};
 function begin(i = 0) {
   const s = create(w, i, 1, 550 + i);
@@ -221,7 +221,13 @@ function fight(n = 3, army = 4) {
   tick(w, s);
   assert.equal(h.hp, 320);
   tick(w, s);
-  assert(!h.roll && w.free(h.x, h.z) && h.z === 48);
+  assert(!h.roll && w.free(h.x, h.z) && h.z === 43 + LAMINA.esquiva.distancia);
+  // 2.1 • Segunda carga: logo depois da primeira esquiva; a terceira espera a recarga.
+  assert(sidestep(w, s, { x: 0, z: -1 }));
+  tick(w, s);
+  tick(w, s);
+  assert(!sidestep(w, s, { x: 0, z: 1 }));
+  assert(h.rollReady > s.time);
 }
 {
   const { s, h, f } = begin(),

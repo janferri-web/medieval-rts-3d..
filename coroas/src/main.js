@@ -109,6 +109,7 @@ import { terrain, view } from "./view";
 import { requestedChapter, requestedKingdom, setChapterRequest } from "./chapter.js";
 import { setTribute, isWar, missionInfo, phaseName, warProgress, setSupport, supportWanted } from "./valdoria.js";
 import { castLua, luaAim, learnLua } from "./lua.js";
+import { feel, chainLabel } from "./laminaFX.js";
 import {
   create,
   HERO_DEFEAT,
@@ -2993,6 +2994,23 @@ async function start() {
     hud = 0;
   let lastPaint = 0,
     lastIntro = 0;
+  // 2.1 • Contador da série de cortes ("12 golpes · Feroz!").
+  const series = document.getElementById("series");
+  let seriesKey = "";
+  function showSeries() {
+    const c = !modal && me().heroMode ? chainLabel(me(), s.time + acc) : null;
+    const key = c ? c.n + c.title : "";
+    if (key === seriesKey) return;
+    seriesKey = key;
+    series.hidden = !c;
+    if (!c) return;
+    series.querySelector("b").textContent = c.n + " golpes";
+    series.querySelector("small").textContent = c.title;
+    series.classList.toggle("titled", !!c.title);
+    series.classList.remove("pop");
+    void series.offsetWidth;
+    series.classList.add("pop");
+  }
   function frame(now) {
     if (modal === "first" && now - lastIntro < 66) {
       requestAnimationFrame(frame);
@@ -3003,11 +3021,13 @@ async function start() {
     last = now;
     if (!paused && !modal && !document.hidden) {
       v.adjustScale(dt, me().heroMode);
+      // 2.1 • Pausa de impacto e câmera lenta (só no Modo Herói).
+      const pace = me().heroMode ? feel(s, now, champion(s, me())) : 1;
       acc = advanceFrame(
         w,
         s,
         acc,
-        dt * speed,
+        dt * speed * pace,
         me().heroMode ? pad.vector(v.rts.yaw) : null,
       );
       if (s.winner != null || me().dead) {
@@ -3015,6 +3035,7 @@ async function start() {
         dialog("end");
       }
     }
+    showSeries();
     input.enabled = !modal;
     // Aviso discreto de pausa no Modo Herói (o CSS só o mostra em body.piloting).
     document.body.classList.toggle(

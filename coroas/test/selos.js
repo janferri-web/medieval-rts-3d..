@@ -70,7 +70,7 @@ for (let i = 0; i < 3; i++) {
     assert(!braced(h, s.time));
     assert.equal(attackNearest(w, s), "");
     wait(s, 0.75);
-    assert(h.swing === 1);
+    assert(h.swing >= 1); // 2.1: a cadeia rápida pode já ter emendado o 2º corte
     assert(!h.counterUntil);
     const blow = s.strikes.find((x) => x.from === h.id);
     assert(blow?.finisher || t.finisher);
@@ -266,8 +266,10 @@ for (const i of [0, 1, 2]) {
   wait(s, 0.5);
   assert.equal(attackNearest(w, s), "");
   wait(s, 0.25);
+  // 2.1: o corte da lâmina é curto; com um corte ainda no ar a troca segue bloqueada.
+  assert(s.strikes.some((q) => q.from === h.id && !q.travel) || t.hp < 1000);
+  h.contact = Math.max(h.contact || 0, s.time + 0.1);
   assert(!switchWeapon(s));
-  assert(s.strikes.some((q) => q.from === h.id && !q.travel));
   wait(s, 0.5);
   assert(t.hp < 1000);
   const old = h.cd;

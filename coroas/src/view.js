@@ -15,6 +15,7 @@ import { wheat } from "./wheat.js";
 import { plotView, treeAt } from "./plotView.js";
 import { bounty } from "./bounty.js";
 import { drawRank, heroPose, drawMagic, drawHit } from "./heroFX.js";
+import { drawBlade, shake, flash } from "./laminaFX.js";
 import { plantBrush } from "./meadow";
 import { drawBrush } from "./brushView";
 import { lair } from "./lair";
@@ -1601,7 +1602,12 @@ export async function view(w, progress) {
     if (intro) {
       camera.position.copy(focus).add(v(29, 40, 70));
       camera.lookAt(focus);
-    } else rts.apply();
+    } else {
+      rts.apply();
+      // 2.1 • Tremor curto no corte final e no aparar.
+      const q = shake(performance.now());
+      if (q) camera.position.add(v(q.x, q.y, q.z));
+    }
     zoom = rts.distance;
     capital.update(dt);
     city?.update(s, dt, camera, (p) => intro || vision.visible(p));
@@ -1803,6 +1809,18 @@ export async function view(w, progress) {
     const hits = [],
       occupied = [];
     if (!intro) drawMagic(ctx, project, vision, s, t, preview);
+    if (!intro && s.teams[s.player]?.heroMode)
+      drawBlade(
+        ctx,
+        project,
+        s,
+        t,
+        s.units.find(
+          (u) => u.kind === "hero" && u.team === s.player && u.hp > 0 && !u.water,
+        ),
+        (p) => vision.visible(p),
+        performance.now(),
+      );
     if (s.tide && !intro) {
       const u = s.tide,
         a = actors.get(u.id) || make(u);
@@ -2200,6 +2218,14 @@ export async function view(w, progress) {
         (innerHeight / zoom) * 4.6,
       );
     } else aimOcclusion(renderer, camera, null);
+    const glow = !intro && flash(performance.now());
+    if (glow) {
+      ctx.save();
+      ctx.globalAlpha = 0.28 * glow.k;
+      ctx.fillStyle = glow.tone;
+      ctx.fillRect(0, 0, innerWidth, innerHeight);
+      ctx.restore();
+    }
     elements.desenhar(intro ? {} : s, t);
     renderer.render(scene, camera);
   }

@@ -11,6 +11,7 @@ import {
 } from "../src/game.js";
 import { setPilot, attackNearest } from "../src/pilot.js";
 import { adaptiveScale, attackPhase } from "../src/motion.js";
+import { LAMINA } from "../src/config/melhorias.js";
 const close = (x, y) => assert(Math.abs(x - y) < 1e-6, x + " ≠ " + y);
 const up = { x: 0, z: 1 };
 function start(i) {
@@ -99,9 +100,21 @@ for (let i = 0; i < 3; i++) {
         );
       }
     }
-    assert.equal(hits.length, 3, JSON.stringify({ hits, times }));
-    close(times[1] - times[0], 1.25);
-    close(times[2] - times[1], 1.25);
+    if (i === 2) {
+      // Elara no arco segue a cadência antiga.
+      assert.equal(hits.length, 3, JSON.stringify({ hits, times }));
+      close(times[1] - times[0], 1.25);
+      close(times[2] - times[1], 1.25);
+    } else {
+      // 2.1 • Combate de Lâmina: cadeia 0,55 / 0,55 / 0,85 s (o recuo do corte
+      // obriga um passo de arranque antes do seguinte).
+      assert(hits.length >= 5, JSON.stringify({ hits, times }));
+      for (let k = 1; k < times.length; k++) {
+        const gap = times[k] - times[k - 1],
+          want = LAMINA.cadencia[(k - 1) % 3];
+        assert(gap >= want - 1e-6 && gap <= want + 0.2, k + ": " + gap + " para " + want);
+      }
+    }
   }
   {
     const { s, h } = start(i);

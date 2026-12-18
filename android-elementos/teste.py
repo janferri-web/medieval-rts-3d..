@@ -87,6 +87,15 @@ with sync_playwright() as pw:
  assert px>2000 and len(icons)>=3,(px,icons)
  print('Loja • vitrine 3D',px,'pixels e',len(icons),'ilustrações OK')
  tap('resume')
+ # 2.1: esquiva com duas cargas (pontos no botão) e contador de série presente.
+ assert p.locator('#pilot .evade .pips u').count()==2 and p.locator('#series').count()==1
+ p.locator('#pilot .evade').tap()
+ p.wait_for_timeout(700)
+ ch=p.evaluate("document.querySelector('#pilot .evade').dataset.charges")
+ print('Combate de Lâmina • esquiva no APK, cargas restantes:',ch)
+ assert ch=='1',ch
+ save()
+ a=hero(saved())
  pad=p.locator('#stick').bounding_box()
  cdp=p.context.new_cdp_session(p)
  touch={'x':pad['x']+pad['width']*.8,'y':pad['y']+pad['height']*.5,'id':1}

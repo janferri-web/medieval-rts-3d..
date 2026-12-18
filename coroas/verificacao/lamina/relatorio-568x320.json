@@ -1,0 +1,70 @@
+{
+ "corte1": {
+  "red": 10,
+  "white": 1778,
+  "blood": 8,
+  "cut": 1,
+  "chain": 1,
+  "slashes": 1
+ },
+ "corte2": {
+  "red": 0,
+  "white": 1813,
+  "blood": 0,
+  "cut": 2,
+  "chain": 2,
+  "slashes": 1
+ },
+ "corte3": {
+  "red": 3480,
+  "white": 0,
+  "blood": 60,
+  "cut": 3,
+  "chain": 3,
+  "slashes": 1
+ },
+ "quadrosPausa": 88,
+ "serie": {
+  "hidden": false,
+  "text": "10 golpesFeroz!",
+  "n": 10,
+  "box": {
+   "x": 451.5654296875,
+   "y": 65.86775970458984,
+   "width": 100.4345703125,
+   "height": 41.655113220214844,
+   "top": 65.86775970458984,
+   "right": 552,
+   "bottom": 107.52287292480469,
+   "left": 451.5654296875
+  }
+ },
+ "esquiva": {
+  "red": 0,
+  "white": 2200,
+  "blood": 0,
+  "ok": true,
+  "rolling": true,
+  "hx": 2.927267684333156
+ },
+ "cargasDepoisDeUma": "1",
+ "esquivaPerfeita": {
+  "red": 0,
+  "white": 0,
+  "blood": 0,
+  "ok": true,
+  "perfect": true,
+  "slow": 6,
+  "hpPerdido": 0
+ },
+ "aparar": {
+  "red": 0,
+  "white": 787,
+  "blood": 0,
+  "ok": true,
+  "clash": true,
+  "stun": 1,
+  "pause": 3,
+  "slow": 0
+ }
+}

@@ -22,7 +22,7 @@ export function pilotControls(onOrder = () => {}) {
   root.innerHTML = `<div id="stick" role="group" aria-label="Mover o herói"><span></span><b></b></div>
  <div id="duel">
  <button class="orb swap" data-act="swap" aria-label="Trocar entre espada e arco" hidden><b></b><span>Trocar</span></button>
- <button class="orb evade" data-act="roll" aria-label="Esquivar">${pic("boots")}<span>Esquiva</span></button>
+ <button class="orb evade" data-act="roll" aria-label="Esquivar">${pic("boots")}<span>Esquiva</span><i class="pips"><u></u><u></u></i></button>
  <button class="orb strike" data-act="strike" aria-label="Atacar alvo próximo">${pic("battle")}<span>Atacar</span></button>
  <button class="orb protect" data-act="protect" aria-label="Defender">${pic("shield")}<span>Defesa</span></button>
  ${[2, 3].map((i) => '<button class="orb cast c' + i + '" data-act="cast-' + i + '"><b></b><span></span></button>').join("")}
@@ -270,6 +270,10 @@ export function pilotControls(onOrder = () => {}) {
     const roll = root.querySelector(".evade"),
       left = Math.ceil((h.rollReady || 0) - s.time);
     roll.disabled = left > 0;
+    // 2.1 • Duas cargas: os pontos mostram quantas estão prontas.
+    roll.dataset.charges = h.rollCharges
+      ? h.rollCharges.filter((c) => c <= s.time).length
+      : 2;
     roll.querySelector("span").textContent = left > 0 ? left + " s" : "Esquiva";
     const defending = braced(h, s.time),
       counter = h.counterUntil > s.time;
