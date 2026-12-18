@@ -442,4 +442,175 @@ assert.ok(results.some((r) => r.parries > 0) && results.some((r) => r.finishers 
   assert.ok(got["△□"].endsWith("H,L3"), "forte seguido de revés: " + got["△□"]);
 }
 
+
+// ---------------------------------------------------------------- 17. arco: troca, tiro rápido, tenso, rajada, triplo, explosiva, chuva
+function bowBox(foes, dist, opts = {}) {
+  const w = sandbox(foes, { dist, ...opts });
+  for (const e of w.actors.filter((a) => a.team === "enemy")) {
+    e.hp = e.maxHp = 9999;
+    e.maxPosture = 9999;
+    e.F = { ...e.F, guard: opts.guard ?? 0, evade: opts.evade ?? 0, walk: opts.walk ?? 0, run: opts.run ?? 0 };
+    e.stepT = 99;
+  }
+  const p = w.player;
+  p.weapon = "bow";
+  return w;
+}
+const ofType = (evs, type) => evs.filter((e) => e.type === type);
+{
+  // troca de arma
+  const w = sandbox(["soldado"], { dist: 9 });
+  run(w, 0.5, (_, i) => (i === 0 ? press("swap") : emptyInput()));
+  assert.equal(w.player.weapon, "bow", "□ troca para o arco");
+  run(w, 0.5, (_, i) => (i === 0 ? press("swap") : emptyInput()));
+  assert.equal(w.player.weapon, "sword", "e volta para a espada");
+}
+{
+  // tiro rápido: cadência de ~0,5 s, flecha voa reta e acerta a 10 m
+  const w = bowBox(["lanceiro"], 10);
+  const evs = run(w, 2.6, (_, i) => (i % 30 === 0 ? press("light") : emptyInput()));
+  const fires = ofType(evs, "arrowFire"), hits = ofType(evs, "arrowHit");
+  log(`tiro rápido: ${fires.length} flechas em 2,6 s, ${hits.length} acertos, voo ${(hits[0].t - fires[0].t).toFixed(2)} s`);
+  assert.ok(fires.length >= 4 && hits.length >= 4, "□ repetido = tiros rápidos que acertam");
+  assert.ok(hits[0].t - fires[0].t < 0.35, "flecha rápida");
+  assert.ok(fires[1].t - fires[0].t > 0.45 && fires[1].t - fires[0].t < 0.6, "ciclo aljava → soltar ≈ 0,5 s");
+}
+{
+  // tiro tenso (segurar △): mira na cabeça, crítico e atravessa dois em fila
+  const w = bowBox(["lanceiro", "lanceiro"], 7);
+  const [a, b] = w.actors.filter((x) => x.team === "enemy");
+  a.x = 0; a.z = 6; b.x = 0; b.z = 10;
+  w.lock = a.id;
+  const evs = run(w, 1.8, (_, i) => (i < 70 ? { ...emptyInput(), heavy: i === 0, heavyHeld: true } : emptyInput()));
+  const hits = ofType(evs, "arrowHit");
+  log(`tiro tenso: ${hits.map((h) => `${h.kind} ${h.dmg}${h.crit ? " crítico" : ""}`).join(", ")}`);
+  assert.ok(hits.length === 2 && hits[0].kind === "full", "carga cheia atravessa os dois");
+  assert.ok(hits[0].crit && hits[0].dmg >= 60, "na cabeça vale mais");
+  assert.ok(["stagger", "hit"].includes(a.state) || a.st < 1.2, "cambaleia");
+  // soltar cedo: fraco, não atravessa
+  const w2 = bowBox(["lanceiro", "lanceiro"], 7);
+  const [c, d] = w2.actors.filter((x) => x.team === "enemy");
+  c.x = 0; c.z = 6; d.x = 0; d.z = 10;
+  w2.lock = c.id;
+  const h2 = ofType(run(w2, 1.2, (_, i) => ({ ...emptyInput(), heavy: i === 0, heavyHeld: i < 4 })), "arrowHit");
+  assert.ok(h2.length === 1 && h2[0].dmg < 30, "toque rápido em △ = tiro fraco");
+}
+{
+  // rajada (segurar □ com foco): até 10 flechas seguidas
+  const w = bowBox(["bruto"], 8);
+  w.player.focus = 2;
+  const evs = run(w, 3, (_, i) => ({ ...emptyInput(), light: i === 0, lightHeld: i < 100 }));
+  const fl = ofType(evs, "flurry")[0];
+  const hits = ofType(evs, "arrowHit").filter((h) => h.kind === "flurry");
+  log(`rajada: ${fl?.n} flechas, ${hits.length} acertos, foco ${w.player.focus.toFixed(2)}`);
+  assert.equal(fl?.n, 10, "carga cheia = 10 flechas");
+  assert.ok(hits.length >= 8, "a rajada acerta");
+  assert.ok(w.player.focus < 1.6, "gasta foco");
+  // sem foco: segurar □ só dá o tiro rápido
+  const w2 = bowBox(["bruto"], 8);
+  w2.player.focus = 0.2;
+  const e2 = run(w2, 1.5, (_, i) => ({ ...emptyInput(), light: i === 0, lightHeld: i < 80 }));
+  assert.ok(!ofType(e2, "flurry").length && ofType(e2, "arrowFire").length === 1, "sem foco não carrega");
+}
+{
+  // □□△ = tiro triplo em três alvos
+  const w = bowBox(["lanceiro", "lanceiro", "lanceiro"], 8);
+  const evs = run(w, 2, (_, i) => (i === 0 || i === 26 ? press("light") : i === 52 ? press("heavy") : emptyInput()));
+  const tri = ofType(evs, "arrowHit").filter((h) => h.kind === "triad");
+  log(`tiro triplo: ${tri.length} acertos em ${new Set(tri.map((h) => h.who)).size} alvos`);
+  assert.ok(tri.length >= 2 && new Set(tri.map((h) => h.who)).size >= 2, "□□△ espalha em vários alvos");
+}
+{
+  // ○ com o arco = flecha explosiva (área, munição contada)
+  const w = bowBox(["soldado", "soldado"], 9);
+  w.player.blastAmmo = 1;
+  const evs = run(w, 1.6, (_, i) => (i === 0 ? press("blockPressed") : i === 60 ? press("blockPressed") : emptyInput()));
+  const bl = ofType(evs, "blast")[0];
+  log(`explosiva: ${bl?.hits} atingidos, munição ${w.player.blastAmmo}`);
+  assert.ok(bl && bl.hits === 2, "estouro pega os dois");
+  assert.ok(ofType(evs, "noAmmo").length === 1, "sem munição avisa");
+  assert.ok(w.actors.filter((a) => a.team === "enemy").every((e) => e.state === "stagger" || e.state === "circle"), "derruba");
+}
+{
+  // escudo: o soldado ergue o escudo ao ver o arco tenso e defende de frente; pelas costas entra
+  const w = bowBox(["soldado"], 9, { guard: 1, walk: 1.7 });
+  const e = w.actors.find((a) => a.team === "enemy");
+  const evs = run(w, 1.6, (_, i) => ({ ...emptyInput(), heavy: i === 0, heavyHeld: i < 40 }));
+  assert.ok(ofType(evs, "foeGuard").length >= 1 && ofType(evs, "arrowBlock").length === 1, "escudo defende a flecha");
+  assert.ok(e.z < 9, "avança atrás do escudo");
+  e.yaw = 0; // de costas (cambaleando, sem virar)
+  e.state = "stagger";
+  e.st = -1;
+  e.F = { ...e.F, guard: 0 };
+  const h = ofType(run(w, 1, (_, i) => (i === 0 ? press("light") : emptyInput())), "arrowHit");
+  assert.ok(h.length === 1 && h[0].back, "pelas costas acerta (e vale mais)");
+}
+{
+  // lanceiro desvia de lado do tiro tenso
+  const w = bowBox(["lanceiro"], 9, { evade: 1 });
+  const evs = run(w, 1.6, (_, i) => ({ ...emptyInput(), heavy: i === 0, heavyHeld: i < 50 }));
+  assert.ok(ofType(evs, "foeEvade").length === 1, "passo de lado ao ver a flecha sair");
+}
+{
+  // no ar: □ = tiro aéreo que segura a queda; △ = chuva de flechas (gasta foco)
+  const w = bowBox(["soldado", "soldado"], 7);
+  w.player.focus = 1.5;
+  let peak = 0;
+  const evs = run(w, 3.2, (_, i) => {
+    peak = Math.max(peak, w.player.y);
+    return i === 0 ? press("jump") : i === 12 ? press("light") : i === 30 ? press("heavy") : emptyInput();
+  });
+  const air = ofType(evs, "arrowFire").filter((f) => f.kind === "quick");
+  const rain = ofType(evs, "arrowHit").filter((h) => h.kind === "rain");
+  const airT = ofType(evs, "land")[0]?.t ?? 9;
+  log(`aéreo: ${air.length} tiro, altura máx ${peak.toFixed(2)} m, ${airT.toFixed(2)} s no ar (pulo normal 0,6 s); chuva: ${rain.length} acertos`);
+  assert.ok(air.length === 1, "tiro aéreo");
+  assert.ok(airT > 0.85, "os disparos seguram no ar");
+  assert.ok(ofType(evs, "rain").length === 1 && rain.length >= 4, "chuva cai sobre os alvos");
+  assert.ok(w.player.focus < 1, "chuva gasta foco");
+}
+
+{
+  // campanha com o arco: arqueiro que esquiva só 60% dos golpes ganha, mas é pressionado (leva dano)
+  const bowBot = (seed) => {
+    let r = seed * 9301 + 49297;
+    const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    const will = new Map();
+    return (w, n) => {
+      const p = w.player, inp = emptyInput();
+      if (p.weapon !== "bow") return { ...inp, swap: p.state !== "swap" };
+      const foes = w.actors.filter((a) => a.team === "enemy" && a.alive && a.state !== "enter");
+      if (!foes.length) return inp;
+      for (const e of foes) {
+        if (e.state !== "attack" || e.hitDone.has(-1)) continue;
+        const k = e.id + ":" + Math.round((w.t - e.moveT) * 10);
+        if (!will.has(k)) will.set(k, rnd() < 0.6);
+        if (will.get(k) && e.move.hit - e.moveT < 0.2 && Math.hypot(e.x - p.x, e.z - p.z) < e.move.range + 1.6) {
+          const ax = p.x - e.x, az = p.z - e.z, l = Math.hypot(ax, az) || 1;
+          return { ...inp, dodge: true, mx: ax / l, mz: az / l };
+        }
+      }
+      const near = foes.reduce((a, e) => (Math.hypot(e.x - p.x, e.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? e : a));
+      const d = Math.hypot(near.x - p.x, near.z - p.z);
+      w.lock = near.id;
+      if (p.hp < p.maxHp * 0.45 && p.focus >= 1 && d > 4) return { ...inp, heal: true };
+      if (foes.filter((e) => Math.hypot(e.x - near.x, e.z - near.z) < 2.5).length >= 2 && p.blastAmmo > 0 && d > 4 && n % 20 === 0) return { ...inp, blockPressed: true };
+      if (p.state === "aim") return { ...inp, heavyHeld: p.st < 1.1 };
+      if (d < 3 && n % 90 < 50) return { ...inp, mx: (p.x - near.x) / d, mz: (p.z - near.z) / d, sprint: true };
+      if (n % 3 === 0) return d > 7 && n % 4 === 0 ? { ...inp, heavy: true, heavyHeld: true } : { ...inp, light: true };
+      return inp;
+    };
+  };
+  const res = [1, 2, 3].map((seed) => {
+    const w = createWorld({ seed, difficulty: "normal" });
+    const b = bowBot(seed);
+    let n = 0;
+    while (w.state === "play" && w.t < 400) step(w, DT, b(w, n++));
+    return { win: w.state === "win", taken: w.stats.damageTaken, t: w.t };
+  });
+  log(`campanha com o arco (normal): ${res.map((r) => `${r.win ? "vitória" : "derrota"} ${r.t.toFixed(0)} s, ${r.taken} de dano`).join("; ")}`);
+  assert.ok(res.filter((r) => r.win).length >= 2, "dá para vencer com o arco");
+  assert.ok(res.every((r) => r.taken > 150), "os inimigos pressionam o arqueiro");
+}
+
 console.log("Duelo OK");

@@ -36,6 +36,7 @@ No celular (modo horizontal) e no controle, os botões seguem o estilo do PS2.
 | Mira (sem alvo: centraliza a câmera) | Tab ou botão do meio | R1 / R3 | R1 |
 | Chute | E | L2 | (nas combinações) |
 | Cura (gasta 1 de foco) | R | R2 ou cima no direcional | Cura |
+| Trocar espada / arco | C ou X | baixo no direcional ou Select | Arco / Espada |
 
 ## Combinações e golpes especiais
 
@@ -52,6 +53,35 @@ O jogo avisa «Novo golpe aprendido» na primeira vez que cada um sai.
 | Investida da Lâmina | correndo + □ | 22 / 28, passa pela guarda |
 | Queda do Falcão | ✕ e no ar □ | 34 / 40 em área no pouso |
 | Fim do Duelo | □ em quem perdeu a postura | mata, +10% vida, +1 foco |
+
+## Arco
+
+Inspirado no arqueiro dos vídeos de referência: o ciclo de mão na aljava, encaixe, puxada até a âncora e soltura; as flechas rápidas e quase retas; as habilidades carregadas com brilho dourado; os números de dano e o crítico no ponto fraco.
+Com o arco, a espada fica guardada e o arco vem das costas para a mão esquerda (a troca leva 0,34 s).
+Não há defesa com o arco: ○ vira a flecha explosiva e a esquiva (L1) continua igual.
+A mira segue a câmera (ou o alvo travado com R1), e a câmera vai para perto do ombro direito enquanto o arco está tenso.
+
+| Habilidade | Botões | Efeito |
+|---|---|---|
+| Tiro rápido | □ | ciclo de 0,5 s (soltura em 0,34 s), 8 de dano, flecha a 44 m/s; dá para andar a 2,4 m/s |
+| Tiro Tenso | segurar △ e soltar | 15 a 42 de dano conforme a carga (cheia em 1,05 s, com brilho dourado); com mais de 60% atravessa todos em fila; mira na cabeça |
+| Rajada Dourada | segurar □ (gasta 1 de foco) | carrega até 1,25 s e solta de 3 a 10 flechas seguidas, uma a cada 0,075 s |
+| Tiro Triplo | □ □ △ | três flechas de uma vez, cada uma num inimigo diferente à frente (ou em leque) |
+| Flecha Explosiva | ○ | estouro de 2,7 m de raio: 28 de dano e derruba quem não tem armadura; 6 flechas, +3 a cada onda |
+| Tiro Aéreo | ✕ e no ar □ | cada disparo segura a queda (até 3 por pulo) |
+| Chuva de Flechas | ✕ e no ar △ (gasta 1 de foco) | uma flecha sobe e 18 caem em volta do alvo durante 1 s, acompanhando-o |
+
+**Dano e reações**
+- Na cabeça: ×1,7 (crítico, número amarelo). Pelas costas: ×1,25.
+- Flechas leves fazem tremer, mas não interrompem um ataque já começado.
+- O tiro tenso faz cambalear; o bruto só cede ao tiro com a carga cheia.
+- As flechas cravam no chão, nos caixotes e nos inimigos (ficam presas no corpo).
+
+**Defesa dos rivais contra o arco**
+- O soldado ergue o escudo ao ver o arco tenso apontado para ele e avança devagar atrás do escudo; de frente, o escudo para a flecha.
+- O capitão apara as flechas com a espada.
+- O lanceiro dá um passo de lado quando vê a flecha sair.
+- A chuva de flechas e a explosiva não se defendem.
 
 ## Números principais (`src/lamina/sim.js`, `TUNING`)
 
@@ -128,4 +158,4 @@ Quando veem o corte saindo:
 | `src/lamina/fx.js` | rastro da lâmina, sangue, faíscas, almas e sons |
 | `src/lamina/input.js` | teclado, mouse, controle e toque |
 | `src/lamina/bot.js` | robô que joga as partidas dos testes |
-| `src/anim/BladeClips.ts` | animações novas (corte 3, forte, giro, chute, aparo, execução, corrida, escalada, golpe aéreo e as dos inimigos) |
+| `src/anim/BladeClips.ts` | animações novas (corte 3, forte, giro, chute, aparo, execução, corrida, escalada, golpe aéreo, as do arco e as dos inimigos) |

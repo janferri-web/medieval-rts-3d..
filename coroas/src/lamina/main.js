@@ -136,7 +136,13 @@ function createView(actor) {
   const a = makeAvatar(variant, foe);
   const kind = variant === "kael" ? "kael" : actor.type === "lanceiro" ? "sp" : "sw";
   let weapon;
-  if (kind === "kael") weapon = a.equip("main", "kaelSword", "rightFist");
+  if (kind === "kael") {
+    weapon = a.equip("main", "kaelSword", "rightFist");
+    // arco e aljava às costas (troca de arma: o arco vem para a mão esquerda)
+    a.equip("quiver", "quiver", "back");
+    a.equipBow();
+    a.bowStowed = true;
+  }
   else if (kind === "sp") weapon = a.equip("main", "spear", "twoHandLtoR");
   else {
     weapon = a.equip("main", actor.type === "bruto" ? "barbSword" : actor.type === "capitao" ? "longSword" : "sword", "rightFist");
@@ -195,7 +201,9 @@ function animateView(v, actor, w, simDt) {
     a.locomote(nodes, (speed / nat) / dur, 0.2);
     v.lastKey = "~loco";
   };
-  if (actor.team === "player") {
+  if (actor.team === "player" && animateBow(v, actor, sample, play, loco)) {
+    // arco
+  } else if (actor.team === "player") {
     const m = actor.move;
     switch (actor.state) {
       case "idle":
@@ -371,6 +379,126 @@ function updateTrail(v, actor) {
   v.trail.push(_b, _t, on, color, power);
 }
 
+// ------------------------------------------------------------------------------ arco: animação e equipamento
+const BOW_ANIM = new Set(["shoot", "aim", "loose", "flurryCharge", "flurry", "triad", "blast", "swap"]);
+/** direção do passo em relação à frente do herói (F/B/L/R) */
+function stepDir(actor) {
+  const f = Math.sin(actor.yaw) * actor.vx + Math.cos(actor.yaw) * actor.vz;
+  const l = Math.cos(actor.yaw) * actor.vx - Math.sin(actor.yaw) * actor.vz;
+  return Math.abs(f) >= Math.abs(l) ? (f >= 0 ? "F" : "B") : l > 0 ? "L" : "R";
+}
+function animateBow(v, actor, sample, play, loco) {
+  const B = TUNING.bow;
+  const bow = actor.weapon === "bow";
+  const st = actor.st;
+  const moving = actor.speed > 0.45;
+  const n = v.shotN ?? 0;
+  if (!BOW_ANIM.has(actor.state) && !(bow && (actor.state === "idle" || actor.state === "move" || (actor.state === "air" && actor.airShotT >= 0)))) return false;
+  const walk = (set) => loco(locoWeights(v.a, actor, { f: set + "F", b: set + "B", l: set + "L", r: set + "R" }), actor.speed, set + "F");
+  switch (actor.state) {
+    case "idle":
+      play(lockOnNow ? "arReady" : "arIdle", 0.2);
+      break;
+    case "move":
+      if (lockOnNow && !actor.sprinting) walk("bwRdyW");
+      else if (actor.speed > 3.4) loco([["arRun", 1]], actor.speed, "arRun");
+      else if (actor.speed > 2.2) loco([["arJog", 1]], actor.speed, "arJog");
+      else loco([["arWalk", 1]], Math.max(0.8, actor.speed), "arWalk");
+      break;
+    case "shoot": {
+      const u = st / B.quick.dur;
+      if (moving) {
+        const d = stepDir(actor);
+        sample("bwShotW" + d, u, 0.08, "bs" + n + d);
+      } else sample("bwShot", u, 0.06, "bs" + n);
+      break;
+    }
+    case "aim":
+      if (st < B.aim.min) sample("bwDraw", st / B.aim.min, 0.06, "bd" + n);
+      else if (moving) walk("bwAimW");
+      else play("bwHold", 0.08);
+      break;
+    case "flurryCharge":
+      if (moving) walk("bwAimW");
+      else play("bwHold", 0.08);
+      break;
+    case "loose":
+      sample("bwLoose", st / B.loose.dur, 0.03, "bl" + n);
+      break;
+    case "flurry":
+      sample("bwFlurry", (st / B.flurry.every) % 1, 0.03, "bf" + n);
+      break;
+    case "triad":
+      sample("bwShot", actionPhase(st, B.triad.dur, B.triad.release, 0.68), 0.06, "bt" + n);
+      break;
+    case "blast":
+      sample("bwShot", actionPhase(st, B.blast.dur, B.blast.release, 0.68), 0.06, "bx" + n);
+      break;
+    case "swap":
+      sample("bwSwap", st / B.swap.dur, 0.06, "sw" + (v.swapN ?? 0));
+      break;
+    case "air":
+      if (actor.airFired && actor.airShotT >= 0 && v.lastSky) sample("bwSky", 0.3 + 0.7 * (actor.airShotT / B.air.dur), 0.05, "sky" + n);
+      else sample("bwAir", actor.airShotT / B.air.dur, 0.05, "ba" + n);
+      break;
+  }
+  return true;
+}
+let lockOnNow = false;
+/** arco na mão ou às costas, flecha encaixada nas fases certas, espada guardada com o arco */
+function kaelGear(v, actor) {
+  const a = v.a;
+  const B = TUNING.bow;
+  const bow = actor.weapon === "bow";
+  a.bowStowed = !bow;
+  let nock = false;
+  if (bow)
+    switch (actor.state) {
+      case "shoot": {
+        const u = actor.st / B.quick.dur;
+        nock = u > 0.4 && u < 0.69;
+        break;
+      }
+      case "aim":
+        nock = actor.st > 0.16;
+        break;
+      case "flurryCharge":
+      case "flurry":
+        nock = true;
+        break;
+      case "triad":
+        nock = actor.st > 0.12 && actor.st < B.triad.release;
+        break;
+      case "blast":
+        nock = actor.st > 0.18 && actor.st < B.blast.release;
+        break;
+      case "air":
+        nock = actor.airShotT >= 0.04 && actor.airShotT < B.air.release;
+        break;
+    }
+  a.nocked = nock;
+  a.fireArrow = bow && actor.state === "blast";
+}
+const _bowP = new T.Vector3();
+/** brilho dourado da carga: rajada carregando e tiro tenso com a carga cheia */
+function bowAura(v, actor, simDt) {
+  if (simDt <= 0 || actor.weapon !== "bow") return;
+  const B = TUNING.bow;
+  let k = 0;
+  if (actor.state === "flurryCharge") k = 0.4 + 0.6 * Math.min(1, actor.st / B.flurry.full);
+  else if (actor.state === "aim" && actor.st >= B.aim.full) k = 1;
+  else if (actor.state === "aim" && actor.st > B.aim.min + 0.3) k = 0.25;
+  if (!k) return;
+  v.a.arrowTip(_bowP);
+  fx.aura(_bowP, k, actor.state === "flurryCharge" || actor.st >= B.aim.full);
+  if (actor.state === "aim" && actor.st >= B.aim.full && !v.fullCue) {
+    v.fullCue = true;
+    sound.play("charge");
+    fx.ring(actor.x, actor.z, 1.2, 0xffcf55, 0.35, (actor.y ?? 0) + 0.05);
+  }
+  if (actor.state !== "aim") v.fullCue = false;
+}
+
 // ------------------------------------------------------------------------------ câmera
 // Estilo dos jogos de samurai de referência: câmera baixa e próxima, por cima do ombro direito
 // (o herói fica à esquerda da tela e o adversário à direita/centro), que se vira sozinha para o
@@ -382,7 +510,7 @@ function updateTrail(v, actor) {
 // direção do direcional não gira enquanto ele está apertado (`inputYaw`). R1/Mira sem alvo:
 // volta para trás do herói.
 const CAM = { dist: 4.3, height: 1.55, shoulder: 0.32, pitch: 0.24, crowd: 0.3, crowdMax: 1.4, fov: 55, fovPortrait: 70, explore: -0.5, duelAngle: 0.42, duelDist: 0.7, dead: 0.5 };
-const cam = { yaw: Math.PI, pitch: CAM.pitch, dist: CAM.dist, fov: 0, idleLook: 0, cine: 0, cineSide: 1, punch: 0, focus: null, duel: 0, duelSide: 1, y: 0, explore: 0, inputYaw: Math.PI, recenter: 0, px: 0, pz: 0 };
+const cam = { aim: 0, yaw: Math.PI, pitch: CAM.pitch, dist: CAM.dist, fov: 0, idleLook: 0, cine: 0, cineSide: 1, punch: 0, focus: null, duel: 0, duelSide: 1, y: 0, explore: 0, inputYaw: Math.PI, recenter: 0, px: 0, pz: 0 };
 const _p = new T.Vector3(), _f = new T.Vector3(), _s = new T.Vector3(), _look = new T.Vector3(), _fc = new T.Vector3();
 
 /** inimigo em foco: o travado; senão aquele com quem se luta (último alvo, quem ataca, o mais perto) */
@@ -460,7 +588,18 @@ function updateCamera(dt, w, inp) {
   const want = CAM.dist + Math.min(CAM.crowdMax, Math.max(0, near - 1) * CAM.crowd) + (lockT ? 0.35 : 0) + (p.sprinting ? 0.5 : 0) - cam.punch * 0.5 + CAM.duelDist * cam.duel + CAM.explore * cam.explore;
   cam.dist += (want - cam.dist) * (1 - Math.exp(-2.5 * dt));
 
+  // mira do arco: por cima do ombro direito, perto e baixa (o herói à esquerda, o alvo no centro)
+  const aiming = p.weapon === "bow" && (p.state === "aim" || p.state === "flurryCharge" || p.state === "flurry") ? 1 : p.weapon === "bow" && (p.state === "shoot" || p.state === "triad" || p.state === "blast" || p.state === "loose") ? 0.35 : 0;
+  cam.aim += (aiming - cam.aim) * (1 - Math.exp(-(aiming > cam.aim ? 6 : 3) * dt));
+  if (aiming >= 1 && !userLook && (p.target || lockT)) cam.yaw = lerpAngle(cam.yaw, p.yaw, 1 - Math.exp(-7 * dt));
   let yaw = cam.yaw, pitch = cam.pitch + 0.04 * cam.duel - 0.05 * cam.explore, dist = cam.dist, height = CAM.height + 0.18 * cam.duel - 0.08 * cam.explore + cam.y, shoulder = CAM.shoulder * (1 - 0.7 * cam.duel);
+  if (cam.aim > 0.01) {
+    const k = cam.aim;
+    dist += (2.15 - dist) * k;
+    shoulder += (0.7 - shoulder) * k;
+    height += (1.62 + cam.y - height) * k;
+    pitch += (Math.min(pitch, 0.14) - pitch) * k;
+  }
   if (cam.cine > 0.01) {
     // execução: plano lateral baixo e perto (lado alternado a cada execução)
     yaw = lerpAngle(yaw, p.yaw + cam.cineSide * 1.95, cam.cine);
@@ -490,12 +629,12 @@ function updateCamera(dt, w, inp) {
   if (focus) {
     // o olhar puxa um pouco para o adversário (enquadra os dois)
     _fc.set(focus.x, 1.2 * (focus.F?.scale ?? 1), focus.z);
-    _look.lerp(_fc, cam.cine > 0.5 ? 0.45 : Math.max(lockT ? 0.25 : 0.12, 0.42 * cam.duel));
+    _look.lerp(_fc, (cam.cine > 0.5 ? 0.45 : Math.max(lockT ? 0.25 : 0.12, 0.42 * cam.duel)) * (1 - 0.7 * cam.aim));
   }
   camera.position.add(fx.shakeOffset(_s));
   camera.lookAt(_look);
   const base = camera.aspect < 1 ? CAM.fovPortrait : CAM.fov;
-  const fovWant = base - cam.cine * 8 + (p.sprinting ? 5 : 0) - cam.punch * 7 + cam.fov;
+  const fovWant = base - cam.cine * 8 + (p.sprinting ? 5 : 0) - cam.punch * 7 + cam.fov - 9 * cam.aim * (p.state === "aim" ? Math.min(1, p.st / TUNING.bow.aim.full) : 0.5);
   camera.fov += (fovWant - camera.fov) * (1 - Math.exp(-9 * dt));
   cam.fov *= Math.exp(-6 * dt);
   camera.updateProjectionMatrix();
@@ -523,8 +662,33 @@ function tint(color, alpha, dur = 0.25) {
 }
 const GRADES = [[40, "Lendário"], [25, "Impiedoso"], [15, "Brutal"], [8, "Afiado"], [4, "Firme"]];
 let lastCombo = 0;
+/** indicador da arma, munição explosiva e rótulos do controle de toque conforme a arma */
+const PAD_LABELS = {
+  sword: { heavy: "Forte", block: "Defesa", light: "Ataque", swap: "Arco" },
+  bow: { heavy: "Tenso", block: "Explosiva", light: "Tiro", swap: "Espada" },
+};
+let shownWeapon = "";
+function weaponUi(weapon, p) {
+  shownWeapon = weapon;
+  const W = $("#weapon");
+  if (W) {
+    W.classList.toggle("bow", weapon === "bow");
+    W.querySelector("b").textContent = weapon === "bow" ? "Arco" : "Espada";
+  }
+  for (const b of ui.buttons) {
+    const t = PAD_LABELS[weapon][b.dataset.act];
+    if (!t) continue;
+    const sm = b.querySelector("small");
+    if (sm) sm.textContent = t;
+    else b.textContent = t;
+  }
+  void p;
+}
 function updateHud(w) {
   const p = w.player;
+  if (p.weapon !== shownWeapon) weaponUi(p.weapon, p);
+  const am = $("#weapon small");
+  if (am) am.textContent = p.weapon === "bow" ? `explosivas ${p.blastAmmo}` : "";
   hud.hp.style.transform = `scaleX(${p.hp / p.maxHp})`;
   hud.hpLag.style.transform = `scaleX(${p.hp / p.maxHp})`;
   hud.post.style.transform = `scaleX(${p.posture / p.maxPosture})`;
@@ -588,7 +752,19 @@ const MOVE_NAMES = {
   R: ["Investida da Lâmina", "correndo + □"],
   P: ["Queda do Falcão", "✕ e no ar □"],
   X: ["Fim do Duelo", "□ em quem perdeu a postura"],
+  bwFull: ["Tiro Tenso", "arco: segure △ até brilhar e solte"],
+  bwFlurry: ["Rajada Dourada", "arco: segure □ (gasta foco)"],
+  bwTriad: ["Tiro Triplo", "arco: □ □ △"],
+  bwBlast: ["Flecha Explosiva", "arco: ○"],
+  bwAir: ["Tiro Aéreo", "arco: ✕ e no ar □"],
+  bwRain: ["Chuva de Flechas", "arco: ✕ e no ar △ (gasta foco)"],
 };
+// números de dano das flechas (sobem e somem)
+const dmgNums = [];
+function dmgNum(t, x, y, z, text, color, big = false) {
+  dmgNums.push({ x, y, z, text, color, big, at: t });
+  if (dmgNums.length > 40) dmgNums.shift();
+}
 let learned;
 try {
   learned = new Set(JSON.parse(localStorage.getItem("lamina.golpes") || "[]"));
@@ -751,6 +927,27 @@ function drawOverlay(w) {
     }
     const s = project(e.x, 2.35 * (e.F.scale ?? 1), e.z);
     if (s) bubble(c, s.x + 40 * S, s.y - 18 * S, tt.text, S, Math.min(1, age * 8, (1.6 - age) * 4));
+  }
+  for (let i = dmgNums.length - 1; i >= 0; i--) {
+    const d = dmgNums[i];
+    const age = w.t - d.at;
+    if (age > 0.9 || age < 0) {
+      dmgNums.splice(i, 1);
+      continue;
+    }
+    const s = project(d.x, d.y, d.z);
+    if (!s) continue;
+    c.save();
+    c.globalAlpha = Math.min(1, (0.9 - age) * 4);
+    c.textAlign = "center";
+    c.font = `bold ${(d.big ? 22 : 15) * S * (1 + Math.max(0, 0.12 - age) * 3)}px Georgia`;
+    c.lineWidth = 3 * S;
+    c.strokeStyle = "rgba(0,0,0,.75)";
+    c.fillStyle = d.color;
+    const y = s.y - age * 46 * S;
+    c.strokeText(d.text, s.x, y);
+    c.fillText(d.text, s.x, y);
+    c.restore();
   }
   targetPlates(c, w, S);
   // execução disponível
@@ -951,6 +1148,88 @@ function handleEvents(w) {
       case "soul":
         sound.play("soul");
         break;
+      // ---------------------------------------------------------------- arco
+      case "swapStart":
+        sound.play("swap");
+        if (v) v.swapN = (v.swapN ?? 0) + 1;
+        break;
+      case "swap":
+        weaponUi(e.weapon, w.player);
+        callout(e.weapon === "bow" ? "Arco" : "Espada", "#f0e4cc");
+        break;
+      case "draw":
+        if (v) v.shotN = (v.shotN ?? 0) + 1;
+        if (v) v.lastSky = false;
+        sound.play("draw", e.kind === "aim" ? 1.3 : 0.5);
+        if (e.kind === "triad") learnMove("bwTriad");
+        else if (e.kind === "blast") learnMove("bwBlast");
+        else if (e.kind === "air") learnMove("bwAir");
+        break;
+      case "arrowFire":
+        if (!e.quiet) sound.play("bow", e.kind === "full" ? 1.3 : e.kind === "flurry" ? 0.7 : 1);
+        else sound.play("bow", 0.45);
+        if (e.kind === "full") {
+          learnMove("bwFull");
+          cam.fov -= 2.5;
+          fx.shake(0.14);
+        }
+        break;
+      case "flurryCharge":
+        sound.play("charge");
+        break;
+      case "flurry":
+        learnMove("bwFlurry");
+        callout(`Rajada ×${e.n}`, "#ffcf55");
+        break;
+      case "rain":
+        learnMove("bwRain");
+        if (v) {
+          v.shotN = (v.shotN ?? 0) + 1;
+          v.lastSky = true;
+        }
+        sound.play("bow", 1.3);
+        fx.ring(e.x, e.z, TUNING.bow.rain.r, 0xffcf55, 1.1, 0.06);
+        break;
+      case "arrowHit": {
+        _hp.set(e.x, e.y, e.z);
+        if (e.kind !== "blast") {
+          fx.bloodAt(_hp, dir, e.crit ? 18 : e.kind === "full" ? 22 : 7, e.kind === "full" ? 1.1 : 0.6);
+          sound.play("arrowHit", e.crit || e.kind === "full" ? 1.3 : 0.8);
+          if (v) fx.arrows.stick(e.x, e.y, e.z, e.vx, e.vy, e.vz, e.kind, v.a.root, 0.18 + Math.random() * 0.1);
+        }
+        dmgNum(w.t, e.x, e.y + 0.25, e.z, e.crit ? `${e.dmg}!` : `${e.dmg}`, e.crit ? "#ffd040" : e.kind === "full" || e.kind === "blast" ? "#ffb070" : "#fff", e.crit || e.kind === "full");
+        if (e.crit && (e.kind === "full" || e.kind === "heavy")) callout("Crítico", "#ffd040");
+        if (e.kind === "full") fx.shake(0.25);
+        if (v) {
+          v.flash = 1;
+          v.flashColor.setRGB(1.4, 1.2, 1.1);
+          v.hurtN = (v.hurtN ?? 0) + 1;
+        }
+        break;
+      }
+      case "arrowBlock":
+        _hp.set(e.x, e.y, e.z);
+        fx.sparksAt(_hp, _d.set(0, 0, 0), e.strong ? 22 : 10, e.strong ? 1.2 : 0.8);
+        sound.play(e.parry ? "clang" : "tink");
+        if (e.strong) fx.shake(0.15);
+        if (actor && Math.random() < 0.3) taunt(actor, "guard");
+        break;
+      case "arrowStick":
+        if (!e.wall) {
+          fx.arrows.stick(e.x, e.y, e.z, e.vx, e.vy, e.vz, e.kind);
+          fx.dust(e.x, e.y, e.z, e.kind === "rain" ? 2 : 5);
+        }
+        if (e.kind !== "rain" || Math.random() < 0.3) sound.play("arrowStick");
+        break;
+      case "blast":
+        fx.blast(e.x, e.y, e.z, e.r);
+        sound.play("blast");
+        tint("rgba(255,120,30,1)", 0.18, 0.15);
+        if (e.hits >= 2) callout(`Explosão ×${e.hits}`, "#ff9a40");
+        break;
+      case "noAmmo":
+        callout("Sem flechas explosivas", "#c8b090");
+        break;
       case "jump":
         sound.play("dodge");
         if (v) v.jumpN = (v.jumpN ?? 0) + 1;
@@ -1009,13 +1288,19 @@ function showBanner(text) {
 let world = null, running = false, paused = false, difficulty = "normal";
 const COMBOS =
   "<b>Combinações</b>: □ □ corte e chute · □ □ □ □ golpe final · □ △ corte duplo · □ □ △ redemoinho · △ □ forte e revés · segure △ giro · correndo □ investida · ✕ e no ar □ golpe aéreo · ○ na hora certa e □ contra-ataque.";
+const BOW_HELP =
+  "<b>Arco</b> (troca: <kbd>C</kbd> / botão Arco / direcional para baixo): □ tiro rápido · segure △ tiro tenso (atravessa; na cabeça é crítico) · segure □ rajada dourada (foco) · □ □ △ tiro triplo · ○ flecha explosiva · ✕ e no ar □ tiro aéreo, △ chuva de flechas (foco). Escudos defendem de frente: acerte pelas costas.";
 const HELP_DESK =
   "<kbd>WASD</kbd> mover · <kbd>Shift</kbd> correr · mouse gira a câmera · <kbd>clique</kbd>/<kbd>J</kbd> = □ ataque · <kbd>botão direito</kbd>/<kbd>K</kbd> = △ forte · <kbd>Q</kbd> = ○ defesa · <kbd>F</kbd> = ✕ pulo · <kbd>Espaço</kbd> esquiva · <kbd>E</kbd> chute · <kbd>R</kbd> cura · <kbd>Tab</kbd> mira (sem alvo: centraliza a câmera) · <kbd>Esc</kbd> pausa<br>" +
   COMBOS +
+  "<br>" +
+  BOW_HELP +
   "<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
 const HELP_TOUCH =
   "Direcional à esquerda (até a borda corre) · arraste à direita para girar a câmera · □ ataque · △ forte · ○ defesa (na hora certa apara) · ✕ pulo · L1 esquiva · R1 mira (sem alvo: centraliza a câmera) · Cura gasta foco.<br>" +
   COMBOS +
+  "<br>" +
+  BOW_HELP +
   "<br>Golpes com brilho <b style='color:#ff4030'>vermelho</b> não se defendem: esquive. Almas <b style='color:#ff4030'>vermelhas</b> curam, <b style='color:#3aa8ff'>azuis</b> enchem o foco.";
 function helpHtml() {
   return input.touchMode ? HELP_TOUCH : HELP_DESK;
@@ -1122,7 +1407,7 @@ $("#help").innerHTML = helpHtml();
 
 // ------------------------------------------------------------------------------ laço
 let acc = 0, last = performance.now(), showcase = null;
-const EDGES = ["light", "heavy", "dodge", "blockPressed", "kick", "jump", "heal", "lock"];
+const EDGES = ["light", "heavy", "dodge", "blockPressed", "kick", "jump", "heal", "lock", "swap"];
 const pendingEdges = Object.fromEntries(EDGES.map((k) => [k, false]));
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1148,7 +1433,7 @@ function frame(now) {
           ...emptyInput(),
           mx: fwd.x * raw.y + right.x * raw.x,
           mz: fwd.z * raw.y + right.z * raw.x,
-          sprint: raw.sprint, heavyHeld: raw.heavyHeld, block: raw.block,
+          sprint: raw.sprint, heavyHeld: raw.heavyHeld, lightHeld: raw.lightHeld, block: raw.block, aimYaw: cam.yaw,
           ...pendingEdges,
         }
       : emptyInput();
@@ -1157,8 +1442,8 @@ function frame(now) {
     const t0 = w.t;
     if (L.freezeAt !== null && w.t >= L.freezeAt) acc = 0;
     const hadLock = w.lock;
-    while (acc >= DT) {
-      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false });
+    while (acc >= DT && !(L.freezeAt !== null && w.t >= L.freezeAt)) {
+      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false, swap: false });
       if (first) for (const k of EDGES) pendingEdges[k] = false;
       // Mira sem alvo à vista: câmera volta para trás do herói
       if (first && inp.lock && !w.lock && !hadLock && running && !L.autoplay) cam.recenter = 0.6;
@@ -1173,15 +1458,23 @@ function frame(now) {
   for (const actor of w.actors) {
     let v = views.get(actor.id);
     if (!v) v = createView(actor);
+    if (actor.team === "player") {
+      lockOnNow = !!w.lock;
+      kaelGear(v, actor);
+    }
     animateView(v, actor, w, simDt);
     const d = camera.position.distanceTo(v.a.root.position);
     v.a.update(simDt, d, true, true);
+    if (actor.team === "player") {
+      if (v.weapon) v.weapon.visible = actor.weapon !== "bow";
+      bowAura(v, actor, simDt);
+    }
     if (simDt > 0) updateTrail(v, actor);
   }
   const look = running && !paused ? raw : { lookX: 0, lookY: 0 };
   updateCamera(rdt, w, look);
   if (!running && !world) cam.yaw += rdt * 0.08;
-  fx.update(simDt > 0 ? simDt : rdt * 0.02, w.souls);
+  fx.update(simDt > 0 ? simDt : rdt * 0.02, w.souls, w.arrows);
   arena.update(now / 1000, w.player);
   if (tintT > 0 && (tintT -= rdt) <= 0) hud.tint.style.opacity = 0;
   if (w.player.state !== "finisher") hud.bars.classList.remove("on");

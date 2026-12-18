@@ -407,7 +407,148 @@ export class Sound {
       case "soul":
         this._tone(t, 0.15, 900 + Math.random() * 300, 0.04, "sine", 1600);
         break;
+      // arco: estalo da corda, assobio da flecha, impacto seco, ranger da puxada, estouro
+      case "bow":
+        this._tone(t, 0.16, 150 * (0.95 + Math.random() * 0.1), 0.35 * k, "triangle", 85);
+        this._noise(t, 0.09, 2600, 900, 1.2, 0.3 * k);
+        this._noise(t + 0.02, 0.22, 5200, 2600, 2.5, 0.12 * k);
+        break;
+      case "draw":
+        this._noise(t, 0.32 * k, 260, 620, 3, 0.1);
+        break;
+      case "arrowHit":
+        this._noise(t, 0.08, 1400, 300, 1, 0.55 * k);
+        this._tone(t, 0.09, 190, 0.35 * k, "sine", 90);
+        break;
+      case "arrowStick":
+        this._noise(t, 0.05, 900, 400, 1.4, 0.18);
+        break;
+      case "tink":
+        for (const f of [2300, 3400]) this._tone(t, 0.18, f * (0.95 + Math.random() * 0.1), 0.07, "triangle");
+        this._noise(t, 0.04, 6000, 3000, 1, 0.25);
+        break;
+      case "charge":
+        this._tone(t, 0.9, 330, 0.07, "sine", 990);
+        this._tone(t, 0.9, 495, 0.04, "triangle", 1485);
+        break;
+      case "blast":
+        this._noise(t, 0.7, 1200, 60, 0.5, 1.0);
+        this._tone(t, 0.6, 80, 0.9, "sine", 30);
+        this._noise(t, 0.25, 4000, 800, 0.8, 0.4);
+        break;
+      case "swap":
+        this._noise(t, 0.16, 1800, 4200, 2, 0.12);
+        this._tone(t + 0.1, 0.1, 700, 0.05, "triangle", 500);
+        break;
     }
+  }
+}
+
+/**
+ * Flechas: haste, ponta de ferro e penas; em voo levam um rastro claro (dourado nos tiros
+ * carregados, alaranjado na explosiva, com chama na ponta). Ao cravar no chão ou num inimigo
+ * ficam presas (no inimigo acompanham o corpo) e somem depois de alguns segundos.
+ */
+const STREAK = { quick: [0xfff1d6, 0.32], heavy: [0xffd27a, 0.6], full: [0xffc23a, 0.95], flurry: [0xffcf55, 0.6], triad: [0xbfe2ff, 0.55], blast: [0xff7a24, 0.85], rain: [0xe2ecff, 0.32], sky: [0xffcf55, 0.8] };
+const _az = new T.Vector3(0, 0, 1), _av = new T.Vector3(), _ap = new T.Vector3();
+export class Arrows {
+  constructor(scene) {
+    this.scene = scene;
+    this.shaftG = new T.CylinderGeometry(0.0065, 0.0065, 0.76, 5).rotateX(Math.PI / 2);
+    this.headG = new T.ConeGeometry(0.017, 0.07, 5).rotateX(Math.PI / 2).translate(0, 0, 0.41);
+    const f1 = new T.PlaneGeometry(0.04, 0.13).rotateY(Math.PI / 2).translate(0, 0, -0.3);
+    const f2 = f1.clone().rotateZ(Math.PI / 2);
+    this.flG = [f1, f2];
+    this.streakG = new T.CylinderGeometry(0.016, 0.002, 1, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
+    this.wood = new T.MeshStandardMaterial({ color: 0x7d5c3a, roughness: 0.8 });
+    this.iron = new T.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 0.7, roughness: 0.35 });
+    this.feather = new T.MeshStandardMaterial({ color: 0xe6dfcf, roughness: 0.9, side: T.DoubleSide });
+    this.redFeather = new T.MeshStandardMaterial({ color: 0xb8402c, roughness: 0.9, side: T.DoubleSide });
+    this.streakM = {};
+    for (const [k, [c, o]] of Object.entries(STREAK)) this.streakM[k] = new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: T.AdditiveBlending, depthWrite: false });
+    this.flameM = new T.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false });
+    this.flameG = new T.SphereGeometry(0.05, 8, 6);
+    this.live = new Map();
+    this.stuck = [];
+    this.pool = [];
+  }
+  make(red = false) {
+    const g = new T.Group();
+    const sh = new T.Mesh(this.shaftG, this.wood);
+    sh.castShadow = true;
+    g.add(sh, new T.Mesh(this.headG, this.iron));
+    for (const f of this.flG) g.add(new T.Mesh(f, red ? this.redFeather : this.feather));
+    return g;
+  }
+  take(kind) {
+    const red = kind === "blast";
+    let g = this.pool.find((x) => x.userData.red === red);
+    if (g) this.pool.splice(this.pool.indexOf(g), 1);
+    else {
+      g = this.make(red);
+      g.userData.red = red;
+      g.userData.streak = new T.Mesh(this.streakG, this.streakM.quick);
+      g.userData.streak.frustumCulled = false;
+      g.add(g.userData.streak);
+      g.userData.flame = new T.Mesh(this.flameG, this.flameM);
+      g.userData.flame.position.z = 0.44;
+      g.add(g.userData.flame);
+    }
+    g.userData.streak.material = this.streakM[kind] ?? this.streakM.quick;
+    g.userData.streak.visible = true;
+    g.userData.flame.visible = red;
+    g.scale.setScalar(1);
+    g.visible = true;
+    this.scene.add(g);
+    return g;
+  }
+  sync(arrows, dt) {
+    const seen = new Set();
+    for (const a of arrows) {
+      seen.add(a.id);
+      let g = this.live.get(a.id);
+      if (!g) this.live.set(a.id, (g = this.take(a.kind)));
+      g.position.set(a.x, a.y, a.z);
+      _av.set(a.vx, a.vy, a.vz);
+      const sp = _av.length();
+      g.quaternion.setFromUnitVectors(_az, _av.multiplyScalar(1 / (sp || 1)));
+      const len = Math.min(a.kind === "full" ? 3.2 : 2.2, sp * 0.045) * Math.min(1, a.t / 0.04 + 0.2);
+      g.userData.streak.scale.set(a.kind === "full" ? 1.8 : 1, 1, len);
+      if (a.kind === "blast") g.userData.flame.scale.setScalar(0.8 + 0.4 * Math.random());
+    }
+    for (const [id, g] of this.live)
+      if (!seen.has(id)) {
+        this.live.delete(id);
+        g.removeFromParent();
+        this.pool.push(g);
+      }
+    for (let i = this.stuck.length - 1; i >= 0; i--) {
+      const s = this.stuck[i];
+      s.t += dt;
+      if (s.t > 7) {
+        const k = 1 - (s.t - 7) / 0.6;
+        if (k <= 0) {
+          s.g.removeFromParent();
+          this.stuck.splice(i, 1);
+        } else s.g.scale.setScalar(k);
+      }
+    }
+  }
+  /** flecha cravada: no chão (parent = cena) ou presa a um inimigo (parent = raiz dele) */
+  stick(x, y, z, vx, vy, vz, kind, parent = null, depth = 0.24) {
+    const g = this.make(kind === "blast");
+    _av.set(vx, vy, vz).normalize();
+    _ap.set(x, y, z).addScaledVector(_av, depth - 0.41);
+    g.position.copy(_ap);
+    g.quaternion.setFromUnitVectors(_az, _av);
+    this.scene.add(g);
+    if (parent) {
+      parent.updateWorldMatrix(true, false);
+      parent.attach(g);
+    }
+    this.stuck.push({ g, t: parent ? 2 : 0 });
+    if (this.stuck.length > 70) this.stuck.shift().g.removeFromParent();
+    return g;
   }
 }
 
@@ -419,6 +560,8 @@ export class Fx {
     this.decals = new Decals(scene);
     this.rings = new Rings(scene);
     this.souls = new Souls(scene);
+    this.smoke = new Particles(scene, 260, false);
+    this.arrows = new Arrows(scene);
     this.trauma = 0;
     this.shakeT = 0;
     this.now = 0;
@@ -456,11 +599,51 @@ export class Fx {
   ring(x, z, r1, color = 0xffd9a0, dur = 0.45, y = 0.05) {
     this.rings.add(x, y, z, 0.3, r1, dur, color);
   }
-  update(dt, souls) {
+  /** estouro da flecha explosiva: bola de fogo, brasas, fumaça e poeira, anel no chão */
+  blast(x, y, z, r) {
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2, b = Math.random() * 1.3, sp = 2 + Math.random() * 9;
+      const w = Math.random();
+      this.sparks.emit(x, y, z, Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp + 1.5, Math.sin(a) * Math.cos(b) * sp, 0.25 + Math.random() * 0.5, 0.12 + Math.random() * 0.22, 1, 0.45 + 0.4 * w, 0.1 + 0.2 * w, 3, 0.3);
+    }
+    // bola de fogo: miolo claro e grande que se abre e some rápido
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * Math.PI * 2, b = Math.random() * 1.2, sp = 1 + Math.random() * 4.5;
+      const w = Math.random();
+      this.sparks.emit(x, y, z, Math.cos(a) * Math.cos(b) * sp, Math.sin(b) * sp + 1.2, Math.sin(a) * Math.cos(b) * sp, 0.22 + Math.random() * 0.22, 0.9 + Math.random() * 1.1, 1, 0.55 + 0.35 * w, 0.15 + 0.25 * w, 4, -0.1);
+    }
+    // fumaça escura e poeira subindo
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 3.6, d = 0.18 + Math.random() * 0.28;
+      this.smoke.emit(x + Math.cos(a) * 0.3, Math.max(0.2, y - 0.2), z + Math.sin(a) * 0.3, Math.cos(a) * sp, 0.8 + Math.random() * 2.6, Math.sin(a) * sp, 1.4 + Math.random() * 1.4, 0.9 + Math.random() * 1.0, d, d * 0.9, d * 0.82, 1.6, -0.08);
+    }
+    this.rings.add(x, 0.06, z, 0.4, r, 0.45, 0xff9040);
+    this.rings.add(x, 0.08, z, 0.2, r * 0.6, 0.3, 0xffe0a0);
+    this.shake(0.55);
+  }
+  /** poeira de flecha cravando no chão */
+  dust(x, y, z, n = 6) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.4 + Math.random() * 1.2, d = 0.45 + Math.random() * 0.15;
+      this.smoke.emit(x, y + 0.03, z, Math.cos(a) * sp, 0.4 + Math.random() * 0.8, Math.sin(a) * sp, 0.5 + Math.random() * 0.4, 0.12 + Math.random() * 0.12, d, d * 0.88, d * 0.75, 3, 0.2);
+    }
+  }
+  /** aura dourada da carga (rajada / tiro tenso cheio): faíscas subindo em volta do arco */
+  aura(p, k = 1, gold = true) {
+    const n = Math.random() < k ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = 0.12 + Math.random() * 0.3;
+      const w = Math.random();
+      this.sparks.emit(p.x + Math.cos(a) * r, p.y - 0.15 + Math.random() * 0.3, p.z + Math.sin(a) * r, Math.cos(a) * 0.4, 0.8 + Math.random() * 1.4, Math.sin(a) * 0.4, 0.35 + Math.random() * 0.3, 0.04 + 0.05 * k * Math.random(), 1, gold ? 0.78 + 0.2 * w : 0.9, gold ? 0.25 + 0.3 * w : 0.9, 1.5, -0.2);
+    }
+  }
+  update(dt, souls, arrows) {
     this.now += dt;
     this.shakeT += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     this.sparks.update(dt);
+    this.smoke.update(dt);
+    this.arrows.sync(arrows ?? [], dt);
     this.blood.update(dt, (x, z, s) => {
       if (Math.random() < 0.35) this.decals.add(x, z, 0.25 + s * 5 + Math.random() * 0.35, this.now);
     });

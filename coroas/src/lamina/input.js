@@ -5,7 +5,8 @@
 // na hora certa apara), E = chute, R = cura, Shift = correr, Tab ou botão do meio = travar alvo.
 // Toque: direcional à esquerda (empurrado até a borda corre), arrastar à direita gira a câmera,
 // à direita um controle no estilo PS2: □ ataque, △ forte, ○ defesa, ✕ pulo, L1 esquiva, R1 mira.
-// Controle (gamepad): ✕/A pulo, ○/B defesa, □/X ataque, △/Y forte, L1 esquiva, R1 mira, L2 chute, R2 cura.
+// Controle (gamepad): ✕/A pulo, ○/B defesa, □/X ataque, △/Y forte, L1 esquiva, R1 mira, L2 chute, R2 cura,
+// direcional para baixo ou Select = trocar espada/arco (teclado: C ou X).
 export class Input {
   constructor(canvas, ui) {
     this.canvas = canvas;
@@ -17,7 +18,7 @@ export class Input {
     this.touchMode = matchMedia("(pointer: coarse)").matches;
     this.onAny = null;
     const ACT = {
-      KeyJ: "light", KeyK: "heavy", Space: "dodge", KeyQ: "block", ControlLeft: "block", KeyE: "kick", KeyF: "jump", KeyR: "heal", Tab: "lock", ShiftLeft: "sprint", ShiftRight: "sprint", KeyL: "dodge",
+      KeyJ: "light", KeyK: "heavy", Space: "dodge", KeyQ: "block", ControlLeft: "block", KeyE: "kick", KeyF: "jump", KeyR: "heal", KeyC: "swap", KeyX: "swap", Tab: "lock", ShiftLeft: "sprint", ShiftRight: "sprint", KeyL: "dodge",
     };
     addEventListener("keydown", (e) => {
       if (e.code === "Tab" || e.code === "Space") e.preventDefault();
@@ -200,7 +201,7 @@ export class Input {
       this.look.x += dz(gp.axes[2] ?? 0) * 0.05;
       this.look.y += dz(gp.axes[3] ?? 0) * 0.035;
       const B = (i) => !!gp.buttons[i]?.pressed;
-      const map = [[0, "jump"], [1, "block"], [2, "light"], [3, "heavy"], [4, "dodge"], [6, "kick"], [5, "lock"], [7, "heal"], [11, "lock"], [12, "heal"], [10, "sprint"]];
+      const map = [[0, "jump"], [1, "block"], [2, "light"], [3, "heavy"], [4, "dodge"], [6, "kick"], [5, "lock"], [7, "heal"], [11, "lock"], [12, "heal"], [10, "sprint"], [13, "swap"], [8, "swap"]];
       this.padPrev ??= {};
       for (const [i, a] of map) {
         const now = B(i), was = this.padPrev[i];
@@ -222,6 +223,8 @@ export class Input {
       light: e.has("light"),
       heavy: e.has("heavy"),
       heavyHeld: this.held.has("heavy"),
+      lightHeld: this.held.has("light"),
+      swap: e.has("swap"),
       dodge: e.has("dodge"),
       block: this.held.has("block"),
       blockPressed: e.has("block"),

@@ -65,6 +65,21 @@ export const TUNING = {
   foeEvade: { dur: 0.36, dist: 2.2 },
   foeGuard: 0.75,
   foeStep: { every: [0.55, 1.4], speed: 2.6 },
+  // arco: ciclo rápido (mão na aljava → encaixa → puxa → solta), tiro tenso segurando △, rajada
+  // segurando □ (gasta foco), tiro triplo (□□△), flecha explosiva (○, munição contada) e chuva de
+  // flechas (△ no ar, gasta foco). Flechas voam rápidas e quase retas, com leve queda.
+  bow: {
+    quick: { dur: 0.5, release: 0.34, cancel: 0.4, speed: 44, dmg: 8, post: 5, move: 2.4 },
+    aim: { min: 0.3, full: 1.05, speed: 62, dmg: [15, 42], post: [10, 38], pierceAt: 0.6, move: 1.6, maxHold: 4 },
+    loose: { dur: 0.32, cancel: 0.14 },
+    flurry: { full: 1.25, min: 3, max: 10, every: 0.075, speed: 48, dmg: 7, post: 5, cost: 1, spread: 0.05, move: 1.1 },
+    triad: { dur: 0.6, release: 0.28, cancel: 0.44, speed: 46, dmg: 11, post: 9, spread: 0.18 },
+    blast: { dur: 0.74, release: 0.5, cancel: 0.6, speed: 36, dmg: 28, post: 44, r: 2.7, ammo: 6, refill: 3 },
+    rain: { cost: 1, delay: 0.6, n: 18, over: 1.0, r: 2.6, dmg: 9, post: 8, aimed: 0.55 },
+    air: { max: 3, hang: 3.4, release: 0.16, dur: 0.36 },
+    swap: { dur: 0.34, at: 0.17 },
+    g: 6, headK: 1.7, backK: 1.25, range: 28, life: 2.2,
+  },
   arena: 17.5,
 };
 
@@ -180,10 +195,14 @@ export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } =
     stats: { hits: 0, parries: 0, perfectDodges: 0, finishers: 0, kills: 0, damageTaken: 0, bestCombo: 0, time: 0 },
     lock: null,
     souls: [],
+    arrows: [],
+    rains: [],
+    nextArrow: 1,
   };
   const P = TUNING.player;
   w.player = addActor(w, {
     team: 'player', type: 'kael', x: 0, z: 6, yaw: Math.PI, hp: P.hp, maxHp: P.hp, posture: 0, maxPosture: P.posture, radius: P.radius, focus: 1,
+    weapon: 'sword', blastAmmo: TUNING.bow.blast.ammo, shotChain: 0, lastFireT: -9, airShotT: -1, airShots: 0,
   });
   return w;
 }
@@ -214,6 +233,8 @@ function spawnWave(w) {
     });
     a.enterT = 0.9 + i * 0.25;
   });
+  const p = w.player;
+  if (p && w.wave > 0) p.blastAmmo = Math.min(TUNING.bow.blast.ammo, p.blastAmmo + TUNING.bow.blast.refill);
   w.events.push({ type: 'wave', index: w.wave, name: def.name, count: def.foes.length, boss: def.foes.includes('capitao') });
 }
 
@@ -253,7 +274,7 @@ function pickTarget(w, a, dirYaw, maxD = 5.5) {
 
 /** Entrada do jogador (um quadro). Botões *Pressed são bordas; *Held são estados. */
 export function emptyInput() {
-  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false, jump: false };
+  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false, jump: false, lightHeld: false, swap: false, aimYaw: undefined };
 }
 
 export function step(w, rdt, input = emptyInput()) {
@@ -305,6 +326,7 @@ export function step(w, rdt, input = emptyInput()) {
   assignTokens(w);
   for (const a of w.actors) if (a.team === 'enemy') updateEnemy(w, a, dt);
   physics(w, dt);
+  updateArrows(w, dt);
   updateSouls(w, dt);
   if (w.player.hp <= 0 && w.state === 'play') {
     w.state = 'lose';
@@ -314,7 +336,9 @@ export function step(w, rdt, input = emptyInput()) {
 
 function bufferInput(w, inp) {
   const p = w.player;
-  const press = inp.light ? 'light' : inp.heavy ? 'heavy' : inp.kick ? 'kick' : inp.dodge ? 'dodge' : inp.jump ? 'jump' : inp.heal ? 'heal' : null;
+  let press = inp.light ? 'light' : inp.heavy ? 'heavy' : inp.kick ? 'kick' : inp.dodge ? 'dodge' : inp.jump ? 'jump' : inp.heal ? 'heal' : inp.swap ? 'swap' : null;
+  // com o arco, ○ dispara a flecha explosiva (não há defesa)
+  if (!press && inp.blockPressed && p.weapon === 'bow') press = 'blast';
   if (press) {
     p.buffer = press;
     p.bufferT = 0;
@@ -356,7 +380,9 @@ function updatePlayer(w, dt, inp) {
   if (p.state === 'air') {
     const J = TUNING.jump;
     const b = p.buffer;
-    if ((b === 'light' || b === 'heavy') && p.y - groundAt(w, p.x, p.z) > 0.3) {
+    if (p.weapon === 'bow') {
+      airBow(w, p, dt, inp, lockT);
+    } else if ((b === 'light' || b === 'heavy') && p.y - groundAt(w, p.x, p.z) > 0.3) {
       p.buffer = null;
       startPlunge(w, p, lockT);
       return;
@@ -378,6 +404,17 @@ function updatePlayer(w, dt, inp) {
     return;
   }
 
+  // arco: estados de tiro (andam devagar, de frente para o alvo)
+  if (BOW_STATES.has(p.state)) {
+    const cut =
+      (p.buffer === 'dodge' && !(p.dodgeCd > 0)) || p.buffer === 'jump' || p.buffer === 'swap' ||
+      ((p.state === 'shoot' || p.state === 'triad' || p.state === 'blast' || p.state === 'loose') && p.buffer && p.st >= bowCancel(p.state));
+    if (!cut) {
+      runBow(w, p, dt, inp, lockT, mag);
+      return;
+    }
+  }
+
   // carga do golpe forte (segurar)
   if (p.state === 'charge') {
     p.yaw = turnTo(p.yaw, lockT ? yawTo(p, lockT) : moveYaw(inp, p.yaw), 6 * dt);
@@ -394,6 +431,8 @@ function updatePlayer(w, dt, inp) {
   // ação pronta para ser trocada? (livre ou na janela de cancelamento)
   const cancelable =
     free ||
+    BOW_STATES.has(p.state) ||
+    (p.state === 'swap' && p.st >= TUNING.bow.swap.dur * 0.8) ||
     (p.state === 'attack' && p.moveT >= p.move.cancel) ||
     (p.state === 'dodge' && p.st >= TUNING.dodge.cancel) ||
     p.state === 'land' ||
@@ -405,6 +444,19 @@ function updatePlayer(w, dt, inp) {
     if (b === 'jump') {
       p.buffer = null;
       startJump(w, p, inp, dirYaw);
+      return;
+    }
+    if (b === 'swap') {
+      p.buffer = null;
+      setState(p, 'swap');
+      p.move = null;
+      p.swapped = false;
+      w.events.push({ type: 'swapStart', who: p.id, to: p.weapon === 'bow' ? 'sword' : 'bow' });
+      return;
+    }
+    if (p.weapon === 'bow' && (b === 'light' || b === 'heavy' || b === 'blast')) {
+      p.buffer = null;
+      startBow(w, p, b, dirYaw, lockT, inp);
       return;
     }
     if (b === 'dodge' && !(p.dodgeCd > 0)) {
@@ -457,7 +509,7 @@ function updatePlayer(w, dt, inp) {
     case 'idle':
     case 'move':
     case 'block': {
-      const blocking = inp.block;
+      const blocking = inp.block && p.weapon !== 'bow';
       if (blocking && p.state !== 'block') {
         setState(p, 'block');
         if (p.blockPress === undefined || w.t - p.blockPress > 0.05) p.blockPress = w.t;
@@ -466,7 +518,7 @@ function updatePlayer(w, dt, inp) {
       let speed = 0, yawWant = p.yaw;
       if (mag > 0.1) {
         const my = Math.atan2(inp.mx, inp.mz);
-        speed = blk ? 1.8 * mag : lockT ? P.strafe * mag : inp.sprint ? P.sprint : P.run * Math.max(0.4, mag);
+        speed = blk ? 1.8 * mag : lockT ? P.strafe * mag : inp.sprint ? P.sprint * (p.weapon === 'bow' ? 0.85 : 1) : P.run * Math.max(0.4, mag);
         if (lockT && !inp.sprint) yawWant = yawTo(p, lockT);
         else yawWant = blk && lockT ? yawTo(p, lockT) : my;
         accelerate(p, Math.sin(my) * speed, Math.cos(my) * speed, P.accel, dt);
@@ -545,6 +597,16 @@ function updatePlayer(w, dt, inp) {
     case 'finisher':
       runFinisher(w, p, dt);
       break;
+    case 'swap':
+      damp(p, dt, P.decel);
+      if (!p.swapped && p.st >= TUNING.bow.swap.at) {
+        p.swapped = true;
+        p.weapon = p.weapon === 'bow' ? 'sword' : 'bow';
+        p.shotChain = 0;
+        w.events.push({ type: 'swap', who: p.id, weapon: p.weapon });
+      }
+      if (p.st >= TUNING.bow.swap.dur) setState(p, 'idle');
+      break;
   }
 }
 
@@ -584,6 +646,8 @@ function startJump(w, p, inp, dirYaw) {
   if (ledge) return startVault(w, p, ledge, false);
   setState(p, 'air');
   p.move = null;
+  p.airShots = 0;
+  p.airShotT = -1;
   p.vy = TUNING.jump.v0;
   p.airSpeed = Math.hypot(p.vx, p.vz);
   p.jumpFrom = p.y;
@@ -670,6 +734,8 @@ function landed(w, p, vy) {
     w.events.push({ type: 'plunge', who: p.id, x: p.x, z: p.z, hits: n });
     return;
   }
+  p.airShotT = -1;
+  p.airShots = 0;
   if (p.state === 'air') {
     p.hardLand = vy < -10;
     setState(p, 'land');
@@ -994,7 +1060,8 @@ function enemyHitsPlayer(w, e, atk) {
 
 // ------------------------------------------------------------------------------- inimigos
 function assignTokens(w) {
-  const max = w.diff.tokens;
+  // contra o arco, um atacante a mais ao mesmo tempo (o arqueiro é cercado)
+  const max = w.diff.tokens + (w.player.weapon === 'bow' ? 1 : 0);
   const busy = w.actors.filter((a) => a.team === 'enemy' && a.alive && (a.state === 'attack' || a.state === 'approach'));
   let free = max - busy.length;
   if (free <= 0) return;
@@ -1088,7 +1155,9 @@ function updateEnemy(w, e, dt) {
   if (e.cooldown > 0 && e.state !== 'attack') e.cooldown -= dt;
   const d = Math.sqrt(dist2(e, p));
   const toP = yawTo(e, p);
-  const ring = 4.4 + (e.id % 3) * 0.7;
+  const archer = p.weapon === 'bow';
+  // contra o arco o anel aperta e eles acompanham o arqueiro mais depressa
+  const ring = (4.4 + (e.id % 3) * 0.7) * (archer ? 0.75 : 1);
 
   switch (e.state) {
     case 'enter': {
@@ -1112,7 +1181,7 @@ function updateEnemy(w, e, dt) {
       const tx = Math.sin(toP) * radial + Math.cos(toP) * e.circleDir * 0.45;
       const tz = Math.cos(toP) * radial - Math.sin(toP) * e.circleDir * 0.45;
       const l = Math.hypot(tx, tz) || 1;
-      const s = F.walk * Math.min(1, l) * 0.7;
+      const s = archer && d > ring + 2 ? F.run * 0.62 : F.walk * Math.min(1, l) * 0.7;
       accelerate(e, (tx / l) * s, (tz / l) * s, 9, dt);
       if ((e.stepT = (e.stepT ?? w.rand()) - dt) <= 0 && d < 8 && p.alive) {
         const S = TUNING.foeStep;
@@ -1135,9 +1204,9 @@ function updateEnemy(w, e, dt) {
       if (d <= atkRange + (F.boss ? 1.5 : 0.6)) {
         enemyAttack(w, e, 0);
       } else {
-        const s = d > 6 ? F.run : F.run * 0.75;
+        const s = d > 6 ? F.run * (archer ? 1.15 : 1) : F.run * 0.75;
         accelerate(e, Math.sin(toP) * s, Math.cos(toP) * s, 24, dt);
-        if (e.st > 4) {
+        if (e.st > (archer ? 6 : 4)) {
           setState(e, 'circle');
           e.cooldown = 0.8;
         }
@@ -1181,10 +1250,13 @@ function updateEnemy(w, e, dt) {
       if (e.st > 0.35) setState(e, 'circle');
       break;
     case 'guard':
-      damp(e, dt, 12);
+      // contra o arco: avança devagar atrás do escudo até a distância de ataque
+      if (e.shieldWalk && d > 2.6) accelerate(e, Math.sin(toP) * F.walk * 0.85, Math.cos(toP) * F.walk * 0.85, 10, dt);
+      else damp(e, dt, 12);
       e.yaw = turnTo(e.yaw, toP, 8 * dt);
       if (e.st > (e.guardT ?? 0.7)) {
         e.guardT = 0.7;
+        e.shieldWalk = false;
         setState(e, 'circle');
       }
       break;
@@ -1234,6 +1306,501 @@ function updateEnemy(w, e, dt) {
       damp(e, dt, 20);
       break;
   }
+}
+
+// ------------------------------------------------------------------------------- arco
+const BOW_STATES = new Set(['shoot', 'aim', 'loose', 'flurryCharge', 'flurry', 'triad', 'blast']);
+function bowCancel(state) {
+  const B = TUNING.bow;
+  return state === 'shoot' ? B.quick.cancel : state === 'triad' ? B.triad.cancel : state === 'blast' ? B.blast.cancel : B.loose.cancel;
+}
+const BOW_REACT_STATES = new Set(['circle', 'idle', 'recover', 'approach', 'guard']);
+
+/** Alvo do arco: o travado, senão o mais perto num cone estreito à frente (até 28 m). */
+function bowTarget(w, p, dirYaw, lockT) {
+  if (lockT && lockT.alive) return lockT;
+  let best = null, bs = Infinity;
+  for (const e of w.actors) {
+    if (e.team === p.team || !e.alive || e.state === 'enter' || e.state === 'executed') continue;
+    const d = Math.sqrt(dist2(p, e));
+    if (d > TUNING.bow.range) continue;
+    const da = Math.abs(wrap(yawTo(p, e) - dirYaw));
+    if (da > (d < 4 ? 1.3 : 0.75)) continue;
+    const sc = d * 0.12 + da * 3 + (e.state === 'broken' ? -1 : 0);
+    if (sc < bs) {
+      bs = sc;
+      best = e;
+    }
+  }
+  return best;
+}
+
+/** Alvos para o tiro triplo: até três inimigos diferentes à frente. */
+function bowTargets(w, p, n) {
+  return w.actors
+    .filter((e) => e.team !== p.team && e.alive && e.state !== 'enter' && e.state !== 'executed' && dist2(p, e) < TUNING.bow.range ** 2 && Math.abs(wrap(yawTo(p, e) - p.yaw)) < 0.8)
+    .sort((a, b) => dist2(p, a) - dist2(p, b))
+    .slice(0, n);
+}
+
+function startBow(w, p, b, dirYaw, lockT, inp) {
+  const B = TUNING.bow;
+  const chained = p.state === 'shoot' || p.state === 'triad' || w.t - p.lastFireT < 0.45;
+  let kind;
+  if (b === 'light') {
+    kind = 'shoot';
+    p.shotChain = chained ? p.shotChain + 1 : 1;
+  } else if (b === 'heavy') {
+    kind = chained && p.shotChain >= 2 ? 'triad' : 'aim';
+    p.shotChain = 0;
+  } else {
+    if (p.blastAmmo <= 0) {
+      w.events.push({ type: 'noAmmo', who: p.id });
+      return;
+    }
+    kind = 'blast';
+    p.shotChain = 0;
+  }
+  setState(p, kind);
+  p.move = null;
+  p.fired = false;
+  p.released = false;
+  // o arco mira para onde a câmera olha (andar para trás não vira o tiro); sem câmera, para o direcional
+  const aimDir = inp.aimYaw !== undefined ? inp.aimYaw : dirYaw;
+  const t = bowTarget(w, p, aimDir, lockT);
+  p.target = t ? t.id : null;
+  if (t) p.yaw = turnTo(p.yaw, yawTo(p, t), kind === 'shoot' ? 1.2 : 0.6);
+  else p.yaw = aimDir;
+  w.events.push({ type: 'draw', who: p.id, kind, chain: p.shotChain });
+  // quem tem escudo se protege ao ver o arco tenso apontado para si
+  if (t && kind !== 'shoot') foesReactArrow(w, p, t, kind, 'draw');
+}
+
+function bowMoveSpeed(p) {
+  const B = TUNING.bow;
+  return p.state === 'shoot' ? B.quick.move : p.state === 'aim' ? B.aim.move : p.state === 'flurryCharge' ? B.flurry.move : p.state === 'loose' ? 1.6 : p.state === 'flurry' ? 0.5 : 1.0;
+}
+
+function runBow(w, p, dt, inp, lockT, mag) {
+  const B = TUNING.bow;
+  // anda devagar (de lado / para trás), sempre de frente para o alvo
+  let t = p.target && w.actors.find((e) => e.id === p.target && e.alive);
+  if (!t && lockT) t = lockT;
+  if (mag > 0.1) {
+    const my = Math.atan2(inp.mx, inp.mz);
+    const s = bowMoveSpeed(p) * mag;
+    accelerate(p, Math.sin(my) * s, Math.cos(my) * s, 20, dt);
+  } else damp(p, dt, 18);
+  if (t) p.yaw = turnTo(p.yaw, yawTo(p, t), 10 * dt);
+  else if (inp.aimYaw !== undefined) p.yaw = turnTo(p.yaw, inp.aimYaw, 6 * dt);
+
+  switch (p.state) {
+    case 'shoot': {
+      const Q = B.quick;
+      if (!p.fired && p.st >= Q.release) {
+        // □ ainda apertado e foco disponível: a flecha não sai, começa a carregar a rajada
+        if (inp.lightHeld && p.focus >= B.flurry.cost) {
+          setState(p, 'flurryCharge');
+          w.events.push({ type: 'flurryCharge', who: p.id });
+          return;
+        }
+        p.fired = true;
+        fireArrow(w, p, { kind: 'quick', speed: Q.speed, dmg: Q.dmg, post: Q.post, target: t, aimY: 1.2 });
+      }
+      if (p.st >= Q.dur) setState(p, 'idle');
+      break;
+    }
+    case 'aim': {
+      const A = B.aim;
+      if (!inp.heavyHeld) p.released = true;
+      if ((p.released || p.st > A.maxHold) && p.st >= A.min) {
+        const kk = clamp((p.st - A.min) / (A.full - A.min), 0, 1);
+        const full = kk >= 0.98;
+        fireArrow(w, p, {
+          kind: full ? 'full' : 'heavy', speed: A.speed, dmg: Math.round(A.dmg[0] + (A.dmg[1] - A.dmg[0]) * kk), post: A.post[0] + (A.post[1] - A.post[0]) * kk,
+          target: t, aimY: kk > 0.5 ? 1.62 : 1.25, pierce: kk >= A.pierceAt, power: kk,
+        });
+        setState(p, 'loose');
+        p.fired = true;
+        p.loosePower = kk;
+      }
+      break;
+    }
+    case 'loose':
+      if (p.st >= B.loose.dur) setState(p, 'idle');
+      break;
+    case 'flurryCharge': {
+      const F = B.flurry;
+      if (!inp.lightHeld || p.st > F.full + 0.9) {
+        const k = clamp(p.st / F.full, 0, 1);
+        p.flurryN = Math.round(F.min + (F.max - F.min) * k);
+        p.flurryFired = 0;
+        p.focus -= F.cost;
+        setState(p, 'flurry');
+        w.events.push({ type: 'flurry', who: p.id, n: p.flurryN });
+        if (t) foesReactArrow(w, p, t, 'flurry', 'release');
+      }
+      break;
+    }
+    case 'flurry': {
+      const F = B.flurry;
+      while (p.flurryFired < p.flurryN && p.st >= p.flurryFired * F.every) {
+        const i = p.flurryFired++;
+        const sp = (w.rand() - 0.5) * 2 * F.spread;
+        fireArrow(w, p, { kind: 'flurry', speed: F.speed, dmg: F.dmg, post: F.post, target: t, aimY: 0.9 + w.rand() * 0.75, spread: sp, quiet: i > 0 });
+      }
+      if (p.st >= p.flurryN * F.every + 0.3) {
+        p.lastFireT = w.t;
+        setState(p, 'idle');
+      }
+      break;
+    }
+    case 'triad': {
+      const T = B.triad;
+      if (!p.fired && p.st >= T.release) {
+        p.fired = true;
+        const ts = bowTargets(w, p, 3);
+        for (let i = 0; i < 3; i++) {
+          const tt = ts.length > 1 ? ts[i % ts.length] : t;
+          const spread = ts.length > 1 && ts[i] ? 0 : (i - 1) * T.spread;
+          fireArrow(w, p, { kind: 'triad', speed: T.speed, dmg: T.dmg, post: T.post, target: tt, aimY: 1.25, spread, quiet: i > 0 });
+        }
+      }
+      if (p.st >= T.dur) setState(p, 'idle');
+      break;
+    }
+    case 'blast': {
+      const X = B.blast;
+      if (!p.fired && p.st >= X.release) {
+        p.fired = true;
+        p.blastAmmo--;
+        fireArrow(w, p, { kind: 'blast', speed: X.speed, dmg: X.dmg, post: X.post, target: t, aimY: 1.0, blast: true });
+      }
+      if (p.st >= X.dur) setState(p, 'idle');
+      break;
+    }
+  }
+}
+
+/** No ar com o arco: □ = tiro aéreo (o impulso segura a queda, até 3 por pulo); △ = chuva de flechas. */
+function airBow(w, p, dt, inp, lockT) {
+  const B = TUNING.bow;
+  const b = p.buffer;
+  const high = p.y - groundAt(w, p.x, p.z) > 0.25;
+  if (b === 'light' && high && p.airShotT < 0 && p.airShots < B.air.max) {
+    p.buffer = null;
+    p.airShots++;
+    p.airShotT = 0;
+    p.airFired = false;
+    const t = bowTarget(w, p, inp.aimYaw ?? p.yaw, lockT);
+    p.target = t ? t.id : null;
+    w.events.push({ type: 'draw', who: p.id, kind: 'air' });
+  } else if (b === 'heavy' && high && p.airShotT < 0 && p.focus >= B.rain.cost) {
+    p.buffer = null;
+    p.focus -= B.rain.cost;
+    p.airShotT = 0;
+    p.airFired = true;
+    p.vy = Math.max(p.vy, B.air.hang);
+    const t = bowTarget(w, p, inp.aimYaw ?? p.yaw, lockT);
+    const R = B.rain;
+    const yaw = t ? yawTo(p, t) : p.yaw;
+    p.yaw = yaw;
+    const cx = t ? t.x : p.x + Math.sin(yaw) * 7, cz = t ? t.z : p.z + Math.cos(yaw) * 7;
+    w.rains.push({ x: cx, z: cz, target: t ? t.id : null, t: -R.delay, fired: 0 });
+    // a flecha-guia sobe em arco
+    fireArrow(w, p, { kind: 'sky', speed: 30, dmg: 0, post: 0, target: null, aimY: 0, up: 1.3 });
+    w.events.push({ type: 'rain', who: p.id, x: cx, z: cz });
+  }
+  if (p.airShotT >= 0) {
+    p.airShotT += dt;
+    const t = p.target && w.actors.find((e) => e.id === p.target && e.alive);
+    if (t) p.yaw = turnTo(p.yaw, yawTo(p, t), 14 * dt);
+    if (!p.airFired && p.airShotT >= B.air.release) {
+      p.airFired = true;
+      p.vy = Math.max(p.vy, B.air.hang);
+      const Q = B.quick;
+      fireArrow(w, p, { kind: 'quick', speed: Q.speed, dmg: Q.dmg + 2, post: Q.post, target: t, aimY: 1.1 });
+    }
+    if (p.airShotT >= B.air.dur) p.airShotT = -1;
+  }
+}
+
+/**
+ * Dispara uma flecha. Com alvo: mira no peito (ou cabeça no tiro tenso), adianta o movimento dele e
+ * compensa a queda; sem alvo: reto para a frente.
+ */
+function fireArrow(w, p, o) {
+  const B = TUNING.bow;
+  const yaw0 = p.yaw;
+  const sx = p.x + Math.sin(yaw0) * 0.62 + Math.cos(yaw0) * 0.04;
+  const sz = p.z + Math.cos(yaw0) * 0.62 - Math.sin(yaw0) * 0.04;
+  const sy = p.y + 1.46;
+  let vx, vy, vz;
+  const t = o.target;
+  if (t) {
+    const sc = t.F?.scale ?? 1;
+    let tx = t.x, tz = t.z;
+    let flight = Math.hypot(tx - sx, tz - sz) / o.speed;
+    // adianta o alvo pelo tempo de voo (duas iterações bastam)
+    for (let i = 0; i < 2; i++) {
+      tx = t.x + t.vx * flight * 0.8;
+      tz = t.z + t.vz * flight * 0.8;
+      flight = Math.hypot(tx - sx, tz - sz) / o.speed;
+    }
+    const ty = t.y + o.aimY * sc;
+    const yaw = Math.atan2(tx - sx, tz - sz) + (o.spread ?? 0);
+    const hs = o.speed;
+    flight = Math.max(0.02, flight);
+    vx = Math.sin(yaw) * hs;
+    vz = Math.cos(yaw) * hs;
+    vy = (ty - sy) / flight + 0.5 * B.g * flight;
+    if (!o.quiet) p.yaw = Math.atan2(tx - p.x, tz - p.z);
+  } else {
+    const yaw = yaw0 + (o.spread ?? 0);
+    const up = o.up ?? 0.02;
+    vx = Math.sin(yaw) * o.speed * Math.cos(up);
+    vz = Math.cos(yaw) * o.speed * Math.cos(up);
+    vy = Math.sin(up) * o.speed;
+  }
+  const a = {
+    id: w.nextArrow++, kind: o.kind, x: sx, y: sy, z: sz, vx, vy, vz, t: 0, dmg: o.dmg, post: o.post,
+    pierce: !!o.pierce, blast: !!o.blast, power: o.power ?? 0, hits: new Set(), alive: true,
+  };
+  w.arrows.push(a);
+  p.lastFireT = w.t;
+  w.events.push({ type: 'arrowFire', who: p.id, id: a.id, kind: a.kind, quiet: !!o.quiet, x: sx, y: sy, z: sz });
+  // o lanceiro (ágil) desvia de lado ao ver a flecha sair
+  if (t && !o.quiet && o.kind !== 'quick') foesReactArrow(w, p, t, o.kind, 'release');
+  return a;
+}
+
+/** Defesa dos rivais contra o arco: escudo erguido (avançando atrás dele), aparo do capitão, passo de lado do lanceiro. */
+function foesReactArrow(w, p, t, kind, when) {
+  if (!t.alive || !BOW_REACT_STATES.has(t.state)) return;
+  const F = t.F, k = w.diff.react, r = w.rand();
+  const shield = t.type === 'soldado' || t.type === 'capitao';
+  if (when === 'draw' && shield && kind !== 'blast') {
+    if (r < F.guard * 1.8 * k) {
+      if (t.state !== 'guard') setState(t, 'guard');
+      t.guardT = t.st + (kind === 'aim' ? 2.4 : 1.0);
+      t.shieldWalk = t.type === 'soldado';
+      t.yaw = yawTo(t, p);
+      w.events.push({ type: 'foeGuard', who: t.id, arrow: true });
+    }
+  } else if (when === 'release' && !shield && t.state !== 'guard') {
+    if (r < (F.evade ?? 0) * 1.4 * k) {
+      setState(t, 'evade');
+      t.evadeYaw = yawTo(p, t) + (w.rand() < 0.5 ? 1 : -1) * Math.PI * 0.5;
+      t.yaw = yawTo(t, p);
+      t.vx = t.vz = 0;
+      w.events.push({ type: 'foeEvade', who: t.id, x: t.x, z: t.z, arrow: true });
+    }
+  }
+}
+
+/** Voo das flechas: leve queda, acerto por segmento (nada atravessa por ser rápido), cravam no chão. */
+function updateArrows(w, dt) {
+  const B = TUNING.bow;
+  const R = B.rain;
+  // chuva de flechas: caem do alto em volta do alvo (acompanhando-o)
+  for (let i = w.rains.length - 1; i >= 0; i--) {
+    const r = w.rains[i];
+    r.t += dt;
+    const t = r.target && w.actors.find((e) => e.id === r.target && e.alive);
+    if (t) {
+      r.x += (t.x - r.x) * Math.min(1, 4 * dt);
+      r.z += (t.z - r.z) * Math.min(1, 4 * dt);
+    }
+    if (r.t < 0) continue;
+    const due = Math.min(R.n, Math.floor((r.t / R.over) * R.n) + 1);
+    while (r.fired < due) {
+      r.fired++;
+      // parte das flechas cai sobre quem está na área; o resto se espalha
+      const inside = w.actors.filter((e) => e.team === 'enemy' && e.alive && e.state !== 'enter' && Math.hypot(e.x - r.x, e.z - r.z) < R.r + 1);
+      const a = w.rand() * Math.PI * 2;
+      let x, z;
+      if (inside.length && w.rand() < R.aimed) {
+        const e = inside[Math.floor(w.rand() * inside.length)];
+        const rr = w.rand() * e.radius * 0.8;
+        x = e.x + Math.sin(a) * rr + e.vx * 0.3;
+        z = e.z + Math.cos(a) * rr + e.vz * 0.3;
+      } else {
+        const rr = Math.sqrt(w.rand()) * R.r;
+        x = r.x + Math.sin(a) * rr;
+        z = r.z + Math.cos(a) * rr;
+      }
+      w.arrows.push({
+        id: w.nextArrow++, kind: 'rain', x: x - 1.2, y: 10, z: z - 0.4, vx: 3.2, vy: -28, vz: 1.1, t: 0, dmg: R.dmg, post: R.post,
+        pierce: false, blast: false, power: 0, hits: new Set(), alive: true,
+      });
+    }
+    if (r.fired >= R.n) w.rains.splice(i, 1);
+  }
+  for (let i = w.arrows.length - 1; i >= 0; i--) {
+    const a = w.arrows[i];
+    a.t += dt;
+    if (a.kind !== 'rain') a.vy -= B.g * dt;
+    const x0 = a.x, y0 = a.y, z0 = a.z;
+    const x1 = x0 + a.vx * dt, y1 = y0 + a.vy * dt, z1 = z0 + a.vz * dt;
+    let end = null;
+    // inimigos
+    if (a.kind !== 'sky') {
+      const sx = x1 - x0, sz = z1 - z0, l2 = sx * sx + sz * sz || 1e-9;
+      for (const e of w.actors) {
+        if (e.team !== 'enemy' || !e.alive || e.state === 'enter' || e.state === 'executed' || a.hits.has(e.id)) continue;
+        let u = ((e.x - x0) * sx + (e.z - z0) * sz) / l2;
+        u = clamp(u, 0, 1);
+        const px = x0 + sx * u, pz = z0 + sz * u, py = y0 + (y1 - y0) * u;
+        if ((px - e.x) ** 2 + (pz - e.z) ** 2 > (e.radius + 0.06) ** 2) continue;
+        const sc = e.F.scale;
+        if (py < e.y + 0.1 || py > e.y + 1.86 * sc) continue;
+        a.hits.add(e.id);
+        const head = a.kind !== 'rain' && py > e.y + 1.5 * sc;
+        const res = arrowHit(w, a, e, head, px, py, pz);
+        if (a.blast) {
+          end = { x: px, y: py, z: pz, blast: true };
+          break;
+        }
+        if (res === 'blocked' || !a.pierce) {
+          end = { x: px, y: py, z: pz, inFoe: e.id };
+          break;
+        }
+      }
+    }
+    if (!end) {
+      // chão, caixotes, colunas, muro
+      const g = groundAt(w, x1, z1);
+      if (y1 <= g) end = { x: x1, y: g, z: z1, ground: true };
+      else
+        for (const o of w.map.obstacles) {
+          if (o.h !== undefined && y1 > o.h) continue;
+          if ((x1 - o.x) ** 2 + (z1 - o.z) ** 2 < o.r * o.r) {
+            end = { x: x1, y: y1, z: z1, ground: true };
+            break;
+          }
+        }
+      if (!end && Math.hypot(x1, z1) > w.map.radius + 0.6) end = { x: x1, y: y1, z: z1, ground: true, wall: true };
+    }
+    if (end) {
+      a.alive = false;
+      w.arrows.splice(i, 1);
+      if (a.blast) explode(w, a, end.x, Math.max(end.y, 0.2), end.z);
+      else if (end.ground && a.kind !== 'sky') w.events.push({ type: 'arrowStick', id: a.id, kind: a.kind, x: end.x, y: end.y, z: end.z, vx: a.vx, vy: a.vy, vz: a.vz, wall: !!end.wall });
+      continue;
+    }
+    a.x = x1;
+    a.y = y1;
+    a.z = z1;
+    if (a.t > (a.kind === 'sky' ? 0.7 : B.life)) {
+      a.alive = false;
+      w.arrows.splice(i, 1);
+    }
+  }
+}
+
+/** Flecha no inimigo: escudo de frente defende; cabeça e costas valem mais; só tiros fortes derrubam. */
+function arrowHit(w, a, e, head, x, y, z) {
+  const B = TUNING.bow;
+  const p = w.player;
+  const F = e.F;
+  const dirYaw = Math.atan2(a.vx, a.vz);
+  const front = Math.abs(wrap(e.yaw - (dirYaw + Math.PI))) < 1.15;
+  const strong = a.kind === 'heavy' || a.kind === 'full';
+  if (a.kind !== 'rain' && !a.blast && front) {
+    const shield = e.type === 'soldado';
+    const parry = e.type === 'capitao';
+    const ready = e.state === 'guard' || ((e.state === 'circle' || e.state === 'idle' || e.state === 'approach' || e.state === 'recover') && w.rand() < F.guard * (shield ? 0.7 : 0.4) * w.diff.react);
+    if ((shield || parry) && ready) {
+      e.posture += a.post * (strong ? 1.1 : 0.5);
+      e.postureDelay = 1.2;
+      if (e.state !== 'guard') {
+        setState(e, 'guard');
+        e.guardT = 0.6;
+      }
+      e.yaw = dirYaw + Math.PI;
+      if (strong) knock(e, dirYaw, 0.4 + a.power * 0.8);
+      w.events.push({ type: 'arrowBlock', who: e.id, id: a.id, x, y, z, strong, parry });
+      if (e.posture >= e.maxPosture) breakPosture(w, e, dirYaw);
+      return 'blocked';
+    }
+  }
+  const k = (head ? B.headK : 1) * (!front && a.kind !== 'rain' ? B.backK : 1) * (e.state === 'broken' ? 1.5 : 1);
+  const dmg = Math.max(1, Math.round(a.dmg * k));
+  e.hp -= dmg;
+  e.posture += a.post * (head ? 1.3 : 1);
+  e.postureDelay = 1.4;
+  w.stats.hits++;
+  w.combo.n++;
+  w.combo.t = 0;
+  w.combo.best = Math.max(w.combo.best, w.combo.n);
+  w.stats.bestCombo = w.combo.best;
+  p.focus = Math.min(TUNING.player.focusMax, p.focus + TUNING.player.focusPerHit * (strong ? 1.5 : 0.45));
+  if (strong) w.hitstop = Math.max(w.hitstop, a.kind === 'full' ? 0.07 : 0.045);
+  w.events.push({ type: 'arrowHit', who: e.id, id: a.id, kind: a.kind, dmg, crit: head, back: !front, x, y, z, vx: a.vx, vy: a.vy, vz: a.vz, dir: dirYaw, combo: w.combo.n, power: a.power });
+  if (e.hp <= 0) return kill(w, e, dirYaw, strong ? 2.4 : 0.8);
+  if (e.posture >= e.maxPosture) return breakPosture(w, e, dirYaw);
+  // reação: tiro tenso faz cambalear (o bruto só no tiro cheio); flechas leves só fazem tremer
+  if (strong) {
+    const resists = F.armor >= 1 ? a.kind !== 'full' : F.armor > 0 ? e.state === 'attack' && a.power < 0.9 : false;
+    knock(e, dirYaw, resists ? 0.25 : 1.0 + a.power);
+    if (!resists) {
+      setState(e, a.power > 0.6 ? 'stagger' : 'hit');
+      e.hitHeavy = true;
+      e.move = null;
+      e.red = e.glint = false;
+    }
+  } else if (F.flinch && e.state !== 'attack' && e.state !== 'evade' && e.state !== 'broken' && e.state !== 'stagger') {
+    knock(e, dirYaw, 0.12);
+    if (head || e.state !== 'hit') {
+      setState(e, 'hit');
+      e.hitHeavy = false;
+    }
+  }
+}
+
+/** Flecha explosiva: estouro em área, derruba quem não tem armadura. */
+function explode(w, a, x, y, z) {
+  const X = TUNING.bow.blast;
+  let n = 0;
+  for (const e of w.actors) {
+    if (e.team !== 'enemy' || !e.alive || e.state === 'enter' || e.state === 'executed') continue;
+    if (Math.abs(e.y - y) > 2.2) continue;
+    const d = Math.hypot(e.x - x, e.z - z);
+    if (d > X.r + e.radius) continue;
+    const f = 1 - 0.5 * clamp(d / X.r, 0, 1);
+    const dirYaw = d > 0.05 ? Math.atan2(e.x - x, e.z - z) : Math.atan2(a.vx, a.vz);
+    const dmg = Math.round(X.dmg * f * (e.state === 'broken' ? 1.5 : 1));
+    e.hp -= dmg;
+    e.posture += X.post * f;
+    e.postureDelay = 1.6;
+    n++;
+    w.stats.hits++;
+    w.combo.n++;
+    w.combo.t = 0;
+    w.combo.best = Math.max(w.combo.best, w.combo.n);
+    w.stats.bestCombo = w.combo.best;
+    w.events.push({ type: 'arrowHit', who: e.id, id: a.id, kind: 'blast', dmg, crit: false, back: false, x: e.x, y: e.y + 1.1, z: e.z, dir: dirYaw, combo: w.combo.n, power: 1 });
+    if (e.hp <= 0) {
+      kill(w, e, dirYaw, 3.2);
+      continue;
+    }
+    if (e.posture >= e.maxPosture) {
+      breakPosture(w, e, dirYaw);
+      continue;
+    }
+    if (e.F.armor >= 1) knock(e, dirYaw, 0.8);
+    else {
+      knock(e, dirYaw, 2.4 * f);
+      setState(e, 'stagger');
+      e.hitHeavy = true;
+      e.move = null;
+      e.red = e.glint = false;
+      e.yaw = dirYaw + Math.PI;
+    }
+  }
+  w.player.focus = Math.min(TUNING.player.focusMax, w.player.focus + TUNING.player.focusPerHit * n);
+  w.hitstop = Math.max(w.hitstop, 0.06);
+  w.events.push({ type: 'blast', x, y, z, r: X.r, hits: n });
 }
 
 // ------------------------------------------------------------------------------- física

@@ -346,6 +346,139 @@ function executed(u: number): Pose {
   return d;
 }
 
+// ------------------------------------------------------------------------------------- arco (Kael)
+// Ciclo de arqueiro de caça: a mão da corda busca a flecha na aljava por cima do ombro direito,
+// encaixa na frente do arco, puxa até o canto da boca (âncora), solta com o estalo da mão para trás
+// e já volta à aljava. Corpo de lado (ombro esquerdo para o alvo), arco na mão esquerda.
+const B_QUIVER: V3 = [-0.15, 1.68, -0.17];
+const B_NOCK: V3 = [0.0, 1.4, 0.36];
+const B_ANCHOR: V3 = [-0.1, 1.56, 0.04];
+const B_FLICK: V3 = [-0.22, 1.6, -0.08];
+const B_FOLLOW: V3 = [-0.19, 1.47, 0.02];
+const B_BOW: V3 = [0.03, 1.48, 0.68];
+const B_BOW_LOW: V3 = [0.06, 1.42, 0.6];
+type Upper = Pick<Pose, 'hips' | 'spine' | 'neck' | 'head' | 'armL' | 'armR'>;
+const bowL = (h: V3): ArmPose => ({ hand: h, pole: [0.6, -0.8, -0.3], curl: 0.92, fingers: [-0.5, 0.2, 1], palm: [-1, 0, -0.2] });
+const strR = (h: V3, curl: number): ArmPose => ({ hand: h, pole: [-1, -0.3, -0.4], curl });
+/** tronco de lado; `side` 0..1 (de frente → de lado), `up` inclina para mirar alto */
+function bowTorso(side: number, up = 0, b = 0): Pick<Pose, 'hips' | 'spine' | 'neck' | 'head'> {
+  return {
+    hips: { yaw: -48 * side, y: -0.03 + 0.004 * b },
+    spine: { yaw: -22 * side, pitch: 2 - 16 * up + 0.5 * b, roll: 3 * side },
+    neck: { yaw: 38 * side, pitch: -10 * up },
+    head: { yaw: 22 * side, pitch: -2 - 12 * up },
+  };
+}
+const BOW_STANCE = (): Pick<Pose, 'legL' | 'legR'> => ({
+  legL: { ankle: [0.2, ANKLE, 0.12], yaw: 20, pole: [0.3, 0, 1] },
+  legR: { ankle: [-0.18, ANKLE, -0.14], yaw: 40, pole: [-0.2, 0, 1] },
+});
+
+/** tiro rápido (0,5 s): soltura em u = 0,68 */
+function bowShotUpper(u: number): Upper {
+  const rH = keys(u, [[0, B_FOLLOW], [0.2, B_QUIVER], [0.42, B_NOCK], [0.63, B_ANCHOR], [0.68, B_ANCHOR], [0.73, B_FLICK], [1, B_FOLLOW]] as [number, V3][]);
+  const lH = keys(u, [[0, B_BOW_LOW], [0.3, [0.04, 1.46, 0.64] as V3], [0.55, B_BOW], [0.8, B_BOW], [1, B_BOW_LOW]] as [number, V3][]);
+  const curl = keys(u, [[0, 0.4], [0.15, 0.85], [0.66, 0.78], [0.69, 0.1], [1, 0.4]]);
+  return { ...bowTorso(1, 0, sin(u * TAU)), armL: bowL(lH), armR: strR(rH, curl) };
+}
+/** puxada do tiro tenso: de pé, com o arco baixo, até a âncora (para segurar depois) */
+function bowDrawUpper(u: number): Upper {
+  const rH = keys(u, [[0, [-0.2, 1.1, 0.15] as V3], [0.3, B_QUIVER], [0.6, B_NOCK], [1, B_ANCHOR]]);
+  const lH = keys(u, [[0, [0.2, 1.05, 0.3] as V3], [0.5, [0.05, 1.42, 0.6] as V3], [1, B_BOW]]);
+  return { ...bowTorso(keys(u, [[0, 0.4], [0.5, 1]])), armL: bowL(lH), armR: strR(rH, keys(u, [[0, 0.4], [0.25, 0.85], [1, 0.8]])) };
+}
+/** tensão máxima: a corda vai mais para trás (até a orelha) e o braço treme de leve */
+function bowHoldUpper(u: number, k = 1): Upper {
+  const tr = sin(u * TAU * 7) * 0.004 * k;
+  return {
+    ...bowTorso(1, 0, sin(u * TAU)),
+    armL: bowL([B_BOW[0], B_BOW[1] + tr, B_BOW[2] + 0.02 * k]),
+    armR: strR([B_ANCHOR[0] - 0.03 * k, B_ANCHOR[1] + tr, B_ANCHOR[2] - 0.05 * k], 0.8),
+  };
+}
+function bowLooseUpper(u: number): Upper {
+  const rH = keys(u, [[0, [-0.13, 1.56, -0.01] as V3], [0.1, B_FLICK], [1, B_FOLLOW]]);
+  const lH = keys(u, [[0, B_BOW], [0.12, [0.04, 1.5, 0.7] as V3], [1, B_BOW_LOW]]);
+  return { ...bowTorso(1), armL: bowL(lH), armR: strR(rH, keys(u, [[0, 0.8], [0.04, 0.1], [1, 0.4]])) };
+}
+/** rajada: sem voltar à aljava — puxa e solta em sequência (a mão pega as flechas junto ao arco) */
+function bowFlurryUpper(u: number): Upper {
+  const rH = keys(u, [[0, B_ANCHOR], [0.12, B_FLICK], [0.5, [0.0, 1.44, 0.4] as V3], [1, B_ANCHOR]]);
+  return { ...bowTorso(1, 0, 0), armL: bowL([B_BOW[0], B_BOW[1] + 0.01 * sin(u * TAU), B_BOW[2]]), armR: strR(rH, keys(u, [[0, 0.8], [0.1, 0.1], [0.45, 0.85], [1, 0.8]])) };
+}
+/** chuva de flechas: mira para o alto, solta em u = 0,55 */
+function bowSkyUpper(u: number): Upper {
+  const up = keys(u, [[0, 0.2], [0.35, 1], [0.8, 1], [1, 0.6]]);
+  const rH = keys(u, [[0, B_QUIVER], [0.25, [0.0, 1.62, 0.3] as V3], [0.52, [-0.1, 1.68, 0.0] as V3], [0.58, [-0.24, 1.66, -0.14] as V3], [1, B_FOLLOW]]);
+  const lH = keys(u, [[0, B_BOW], [0.35, [0.03, 2.02, 0.44] as V3], [0.8, [0.03, 2.02, 0.44] as V3], [1, B_BOW]]);
+  return { ...bowTorso(1, up), armL: bowL(lH), armR: strR(rH, keys(u, [[0, 0.85], [0.53, 0.8], [0.56, 0.1], [1, 0.4]])) };
+}
+/** arco pronto (andando de lado, travado no alvo): arco erguido, flecha na mão */
+function bowReadyUpper(u: number): Upper {
+  const b = sin(u * TAU);
+  return { ...bowTorso(0.62, 0, b), armL: bowL([0.09, 1.34 + 0.008 * b, 0.54]), armR: strR([-0.05, 1.33 + 0.008 * b, 0.3], 0.8) };
+}
+/** troca de arma: a mão direita vai às costas (guarda a espada / tira o arco) */
+function bowSwap(u: number): Pose {
+  const r = keys(u, [[0, 0], [0.45, 1], [1, 0]]);
+  return {
+    hips: { y: -0.02 },
+    spine: { yaw: -14 * r, pitch: 4 },
+    neck: { yaw: 10 * r },
+    armL: { hand: lerpV([0.24, 1.0, 0.16], [0.18, 1.2, 0.36], keys(u, [[0.4, 0], [1, 1]])), pole: [1, -0.5, -0.3], curl: 0.8 },
+    armR: { hand: lerpV([-0.24, 1.0, 0.16], [-0.12, 1.62, -0.2], r), pole: [-1, -0.2, -0.4], curl: 0.85 },
+    ...BOW_STANCE(),
+  };
+}
+
+/** pernas andando numa direção qualquer (0 = frente, π/2 = esquerda, π = trás) com o tronco de arqueiro */
+function dirLeg(ph: number, side: 1 | -1, o: G, th: number): LegPose {
+  const g = gaitLeg(ph, side, o);
+  const [x, y, z] = g.ankle as V3;
+  return { ...g, ankle: [x + z * sin(th) * 0.8, y, z * cos(th)], yaw: 14 + 10 * side * sin(th) };
+}
+function walkWith(upper: (u: number) => Upper, th: number, o: G) {
+  return (u: number): Pose => {
+    const up = upper(u);
+    const ph = u * TAU;
+    return {
+      ...up,
+      hips: { ...up.hips, y: (up.hips?.y ?? 0) - o.bob * 0.5 - o.bob * 0.5 * cos(2 * ph) },
+      legL: dirLeg(u % 1, 1, o, th),
+      legR: dirLeg((u + 0.5) % 1, -1, o, th),
+    };
+  };
+}
+const BOW_GAIT: G = { stride: 1.2, stance: 0.58, lift: 0.1, bob: 0.025, lean: 2, armSwing: 0, armElbow: 0, armCurl: 0 };
+const DIRS: [string, number][] = [['F', 0], ['L', Math.PI / 2], ['B', Math.PI], ['R', -Math.PI / 2]];
+
+function bowClips(): Record<string, ClipDef> {
+  const c: Record<string, ClipDef> = {
+    bwShot: { name: 'bwShot', duration: 0.5, loop: false, events: [{ name: 'impact', u: 0.68 }], pose: (u) => ({ ...bowShotUpper(u), ...BOW_STANCE() }) },
+    bwAir: {
+      name: 'bwAir', duration: 0.36, loop: false, events: [{ name: 'impact', u: 0.44 }],
+      pose: (u) => ({ ...bowShotUpper(0.25 + 0.75 * u), legL: { ankle: [0.16, 0.36, 0.16], yaw: 14, pole: [0.3, 0, 1] }, legR: { ankle: [-0.15, 0.24, -0.2], yaw: 24, pole: [-0.2, 0, 1] } }),
+    },
+    bwDraw: { name: 'bwDraw', duration: 0.3, loop: false, pose: (u) => ({ ...bowDrawUpper(u), ...BOW_STANCE() }) },
+    bwHold: { name: 'bwHold', duration: 1.4, loop: true, pose: (u) => ({ ...bowHoldUpper(u), ...BOW_STANCE() }) },
+    bwLoose: { name: 'bwLoose', duration: 0.32, loop: false, pose: (u) => ({ ...bowLooseUpper(u), ...BOW_STANCE() }) },
+    bwFlurry: { name: 'bwFlurry', duration: 0.075, loop: true, pose: (u) => ({ ...bowFlurryUpper(u), ...BOW_STANCE() }) },
+    bwSky: {
+      name: 'bwSky', duration: 0.6, loop: false, events: [{ name: 'impact', u: 0.55 }],
+      pose: (u) => ({ ...bowSkyUpper(u), legL: { ankle: [0.16, 0.3, 0.14], yaw: 14, pole: [0.3, 0, 1] }, legR: { ankle: [-0.15, 0.2, -0.2], yaw: 24, pole: [-0.2, 0, 1] } }),
+    },
+    bwSwap: { name: 'bwSwap', duration: 0.34, loop: false, pose: bowSwap },
+  };
+  // andando enquanto atira (ciclo do tiro = um passo de cada pé), mirando tenso e com o arco pronto
+  for (const [n, th] of DIRS) {
+    c['bwShotW' + n] = { name: 'bwShotW' + n, duration: 0.5, loop: false, pose: walkWith(bowShotUpper, th, BOW_GAIT) };
+    c['bwAimW' + n] = { name: 'bwAimW' + n, duration: 0.75, loop: true, speed: 1.2 / 0.75, pose: walkWith((u) => bowHoldUpper(u, 0.6), th, BOW_GAIT) };
+    c['bwRdyW' + n] = { name: 'bwRdyW' + n, duration: 0.62, loop: true, speed: 1.3 / 0.62, pose: walkWith(bowReadyUpper, th, { ...BOW_GAIT, stride: 1.3 }) };
+  }
+  return c;
+}
+export const BOW_KAEL_CLIPS = bowClips();
+
 export const BLADE_KAEL_CLIPS: Record<string, ClipDef> = {
   blCutL3: { name: 'blCutL3', duration: 0.74, loop: false, events: [{ name: 'impact', u: 0.36 }], pose: cutL3 },
   blHeavy: { name: 'blHeavy', duration: 1.1, loop: false, events: [{ name: 'impact', u: 0.5 }], pose: heavy },
@@ -359,6 +492,7 @@ export const BLADE_KAEL_CLIPS: Record<string, ClipDef> = {
   blVault: { name: 'blVault', duration: 0.46, loop: false, pose: vault },
   blPlunge: { name: 'blPlunge', duration: 0.9, loop: false, events: [{ name: 'impact', u: 0.4 }], pose: plunge },
   blSprint: { name: 'blSprint', duration: 0.62, loop: true, speed: 3.1 / 0.62, pose: sprint },
+  ...BOW_KAEL_CLIPS,
 };
 
 export const BLADE_FOE_CLIPS: Record<string, ClipDef> = {
