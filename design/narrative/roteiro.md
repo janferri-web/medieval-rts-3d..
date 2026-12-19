@@ -163,8 +163,17 @@ Pacto**: Sōta no lugar Shirahane e a honesta **Ume Kuroha** no lugar Kuroha.
 - **Arco (a tentação):**
   - Na F4, aparece um decreto de imposto com o selo de Sōta, e os recrutas acham que ele se vendeu.
   - Na verdade, ele assinou para salvar a vida de 30 trabalhadores, mas está perto de ceder.
-  - O resgate (§8.1, etapa 5) acontece **antes do duelo final**. Quem chega é Haruki, não os grandes
-    guerreiros. Sōta recusa Haizumi por isso.
+  - **A virada (F5, etapa 6 de §8.1).** Pelos corvos, Haizumi mostra a Sōta duas coisas verdadeiras:
+    - os recrutas chamando Sōta de traidor por causa do decreto;
+    - os guerreiros Shirahane seguindo Haruki, «o filho da ama», e não o herdeiro.
+    Haizumi completa com a mentira: «O clã escolheu outro. Você já não tem lugar.» Abandonado e com
+    ciúme, Sōta aceita a oferta. Haizumi solta a cela e empresta a ele um fio de Essência bebida. A
+    prova pedida é matar Haruki.
+  - **A única luta contra Haruki** (chefe novo, §8.3), logo antes do resgate. O resgate vira
+    **trazer Sōta de volta**.
+  - **A volta:** na quebra de postura, Haruki não dá o golpe final. Baixa a espada e mostra a
+    **pena branca** que Sōta deu a ele depois do rito, aos 12 anos («Fica com a minha. A sua ainda vai
+    subir.»). Sōta lembra quem ele é e recusa Haizumi.
 
 ### 3.3 Mestre Rokan
 
@@ -185,7 +194,7 @@ Pacto**: Sōta no lugar Shirahane e a honesta **Ume Kuroha** no lugar Kuroha.
 | Quem | Lado | Por quê |
 |---|---|---|
 | **Haizumi Kuroha**, o Senhor do Corvo de Cinzas | chefe dos traidores | Há dez anos, a aldeia da família dele ficou cercada na fronteira. O conselho das Duas Asas levou três dias para mandar socorro. Ninguém chegou a tempo. Ele despertou com raiva, queimou e, para sobreviver, bebeu a Essência do próprio mestre. Acredita que dois selos são lentos demais e que só um senhor protege. Cobra os impostos para pagar um exército que nunca mais espere. E precisa do Santuário-Raiz para não virar cinza. |
-| **Ancião Tadamasa Shirahane** | traidor dentro do nosso clã | Vendeu a senha em troca do lugar Shirahane no Assento, como fantoche. Fugiu junto com os sobreviventes e é quem mais culpa Haruki. É descoberto na F4. |
+| **Ancião Tadamasa Shirahane** | traidor dentro do nosso clã | Velho mestre da guarda Shirahane, o estilo mais puro do clã. Vendeu a senha em troca do lugar Shirahane no Assento, como fantoche. Haizumi o pagou com um gole de Essência bebida, que agora o queima por dentro. Fugiu junto com os sobreviventes e é quem mais culpa Haruki. É desmascarado no conselho, foge e vira **chefe** na invasão (§8.3). |
 | **Comandante Kurogane** | mercenário dos Corvos | Comanda as tropas e cobra os impostos. Luta por ouro. Foge ferido na F1 e defende o portão na F5. |
 | **Comandante Akagane** | Kuroha traidor, primo de Haizumi | Guarda o porto da costa, onde chegam os navios de mercenários (F3). |
 | **As Três Lâminas** | espadas a serviço dos Corvos | cada uma por um motivo, abaixo |
@@ -220,7 +229,7 @@ Os recrutas (Suzu, Iwao, Genta, Masato) estão em §4.3.
 | 2 | **O Pântano das Mil Lanternas** | cortar o rio do imposto e libertar os trabalhadores que puxam as barcaças | **machado** (Iwao); Flecha de Gelo (ofício de Suzu); Rajada Dourada; Olho do Tufão; **Água**: Lança de Maré | Livro das Barcaças; Mapa dos Canais | **Iwao** | Espadachim da Névoa |
 | 3 | **A Costa das Dunas Cantantes** | descobrir de onde vêm os mercenários e por que Sōta está vivo | **bombas** (Genta); Explosiva, Chuva; **Fogo**: Leque de Brasas; Jardim de Geada; **Terra**: Punho da Montanha | Gravura do Pacto; Rota dos Navios | **Genta** | Guardião das Dunas |
 | 4 | **Os Picos da Geada Eterna** | libertar os presos do mosteiro-prisão | Flecha do Trovão; Serpente Rubra; Muralha de Xisto; Inverno da Grande Onda; **Raio**: Garra Relampejante | Rodízio da Guarda; Sinal do Sino; Carta de Tadamasa | **Masato** e os presos libertos | Mestre Ancestral Desperto |
-| 5 | **Hinokura, a Vila Ocupada** (substitui a Fortaleza do Corvo) | a invasão (§8) | sem o mestre, pelo Último Pergaminho: Dança dos Mil Ventos, Sol Caído, Coração da Montanha, Teia Relampejante, Céu Partido | todas, usadas no plano | todos lutam | Senhor do Corvo de Cinzas (Haizumi); mini: Kurogane, Guarda Gêmea |
+| 5 | **Hinokura, a Vila Ocupada** (substitui a Fortaleza do Corvo) | a invasão (§8) | sem o mestre, pelo Último Pergaminho: Dança dos Mil Ventos, Sol Caído, Coração da Montanha, Teia Relampejante, Céu Partido | todas, usadas no plano | todos lutam | Senhor do Corvo de Cinzas (Haizumi); chefes novos: **Tadamasa** e **Sōta**; mini: Kurogane, Guarda Gêmea |
 
 ### 4.2 Cenas de fim de fase (30–60 s cada)
 
@@ -247,7 +256,7 @@ Como os outros chamam Haruki:
 - na F1: «Haruki» (Suzu);
 - na F4: «o aluno de Rokan»;
 - na F5: no conselho, Iwao diz «Eu sigo o Haruki», e os outros o seguem;
-- no fim: Sōta o chama de **irmão** diante do clã inteiro.
+- no fim: os guerreiros o escolhem **general dos Shirahane**, e Sōta o chama de **irmão** diante do clã inteiro.
 
 ### 4.4 A morte de Rokan (F4, ≤ 90 s)
 
@@ -277,7 +286,7 @@ a ser os do Último Pergaminho (§7.3).
 
 | Arma ou ferramenta | Quem dá | Fase | Por que na história | No jogo |
 |---|---|---|---|---|
-| **Katana do Andarilho** | já é dele | Prólogo | a espada simples de quem guarda o portão dos fundos | arma inicial |
+| **Katana do Andarilho** | já é dele | Prólogo | a espada simples do rapaz a quem só davam o portão dos fundos | arma inicial |
 | **Arco do Grou** | Suzu, a pedido de Rokan | 1 | Os arqueiros de Kurogane ficam na outra margem: «Sua espada não atravessa rio.» | `arco.base` (`habilidades.md` §2.3) |
 | **Machado «Racha-Cedro»** | Iwao | 2 | As barcaças e as palafitas dos Corvos estão cercadas de paliçadas. Iwao: «Espada corta gente. Isto corta o que prende gente.» | **arma nova** (§9) |
 | **Bombas** (fumaça, fogo) | Genta (receitas) | 3 | pólvora dos naufrágios; Genta vai explodir o portão | criação (`inventario-criacao.md`) |
@@ -439,22 +448,23 @@ Os pergaminhos da F5 continuam onde `fases.md` §2.3 os põe (o mapa, a Guarda G
 
 ## 8. O ato final: a invasão de Hinokura (Fase 5)
 
-### 8.1 As seis etapas
+### 8.1 As sete etapas
 
 A F5 é uma região semiaberta como as outras, com santuários entre as etapas. A lua nova (a Rota
 dos Navios) é o prazo da história, mas não há cronômetro no jogo.
 
 | # | Etapa | Usa a informação | O que acontece | Duração da cena |
 |---|---|---|---|---|
-| 1 | **Conselho de guerra** (no esconderijo do dojo) | todas | Haruki abre os Planos no mapa. Mostra a Carta de Tadamasa, e o ancião é preso pelos próprios Shirahane. Rokan queria o trono para os Shirahane; Haruki propõe **restaurar o Pacto** com Ume. Iwao: «Eu sigo o Haruki.» Os outros se levantam. | 90 s |
-| 2 | **Infiltração** | Mapa dos Canais, Rodízio da Guarda | De noite, pelos canais até os armazéns de arroz. Trecho furtivo: assassinatos pelas costas, sem alarme. | jogo |
+| 1 | **Conselho de guerra** (no esconderijo do dojo) | todas | Haruki abre os Planos no mapa e mostra a Carta de Tadamasa. Antes que o prendam, o ancião foge num voo de corvos de cinza, para avisar Haizumi. **A invasão tem de ser nesta noite.** Rokan queria o trono só para os Shirahane; Haruki propõe **restaurar o Pacto** com Ume. Iwao: «Eu sigo o Haruki.» Os outros se levantam. | 90 s |
+| 2 | **Infiltração** | Mapa dos Canais, Rodízio da Guarda | De noite, pelos canais até os armazéns de arroz. Trecho furtivo: assassinatos pelas costas, sem alarme. Por causa do aviso de Tadamasa, há guardas a mais. | jogo |
 | 3 | **Levante dos trabalhadores** | Sinal do Sino, Lista do Imposto | Haruki toca o sino velho dos Shirahane. Os trabalhadores saem com foices e martelos, e os livros do imposto queimam. A vila vira zona de combate, com casas em chamas e grupos dos dois lados. | 45 s + jogo |
-| 4 | **Batalha do portão** | Livro das Barcaças | Genta explode a barricada, Suzu limpa a muralha e Masato abre o portão interno. **Kurogane** defende o portão com reforços. | jogo |
-| 5 | **Resgate do irmão** | Gravura do Pacto | Na cela sob o salão, a **Guarda Gêmea**. Depois, Sōta, magro, diz: «Logo você.» Haruki: «Ninguém me mandou. Eu vim.» Sōta recusa a oferta de Haizumi, que grita do alto. | 60 s + luta |
-| 6 | **Duelo com Haizumi** | — | No Salão das Duas Asas, sobre o Santuário-Raiz (§8.2). | luta |
+| 4 | **Tadamasa, no pátio do clã** | — | O ancião espera no mesmo pátio do tutorial, onde ele ria de Haruki (§8.3). | 30 s + luta |
+| 5 | **Batalha do portão** | Livro das Barcaças | Genta explode a barricada, Suzu limpa a muralha e Masato abre o portão interno. **Kurogane** defende o portão com reforços. | jogo |
+| 6 | **O irmão** | Gravura do Pacto | Na cela sob o salão, a **Guarda Gêmea**. Depois dela, a cela está aberta, e Sōta está de pé, com uma espada e cinza na pele. Haruki: «Ninguém me mandou. Eu vim.» Sōta: «Tarde demais.» **Luta com Sōta** (§8.3). Depois, o resgate: Sōta volta a si e recusa Haizumi, que grita do alto. | 60 s + luta + 40 s |
+| 7 | **Duelo com Haizumi** | — | No Salão das Duas Asas, sobre o Santuário-Raiz (§8.2). Sōta luta ao lado na cena, não no jogo. | luta |
 
 **Se a F5 usar a Vigília das Três Lâminas** (`fases.md` §4): Haizumi ergue ecos de cinza das Três
-Lâminas nos pátios entre as etapas 4 e 6. O final é o mesmo.
+Lâminas nos pátios entre as etapas 5 e 7. O final é o mesmo.
 
 ### 8.2 Final único
 
@@ -472,12 +482,44 @@ Lâminas nos pátios entre as etapas 4 e 6. O final é o mesmo.
      dez anos.
 5. **Epílogo (60 s).** Primavera.
    - No Assento, Sōta e Ume põem os dois selos no decreto que acaba com o imposto dos Corvos.
-   - Sōta oferece a Haruki um lugar de general. Haruki pede **a guarda do portão dos fundos**. Sōta,
-     diante do clã: «Então o portão tem o melhor guarda de Hinokura, meu irmão.»
-   - Suzu treina crianças dos dois clãs no arco. Iwao reconstrói casas. O Mascate vende chá.
-   - Haruki lê a última página do Último Pergaminho: «Escola da Primavera.» É o nome que Rokan dá ao
-     dojo dele, agora reaberto.
+   - No pátio do clã, os guerreiros escolhem o novo **general dos Shirahane**. Iwao põe o machado aos pés
+     de Haruki, e Suzu, Genta e os presos libertos fazem o mesmo. Sōta, do lado Shirahane do Assento:
+     «O clã escolheu. Meu general. E meu irmão.»
+   - Haruki lê a última página do Último Pergaminho: «Escola da Primavera.» Como general, ele funda a
+     escola no Dojo das Folhas Vermelhas, aberta a filhos de guerreiros e de trabalhadores, dos dois
+     clãs. **Ninguém fica de fora por causa do rito.**
+   - Na escola, Suzu ensina arco. Iwao reconstrói casas. O Mascate vende chá na porta.
    - Créditos. Depois deles, a revanche com Haizumi fica liberada (`fases.md` §4).
+
+### 8.3 Os dois chefes novos da invasão
+
+**Tadamasa, o Ancião de Cinza** (etapa 4, no pátio do tutorial)
+- **Estilo, e por quê:** é o mestre da guarda que ensinou o estilo Shirahane a meio clã. Luta com a
+  postura perfeita e antiga: muitos aparos, riposta na hora e nenhum golpe vermelho («um Shirahane não
+  precisa»). É a lição do tutorial do lado errado. Rokan venceria o Tadamasa com paciência, e Haruki
+  também vence.
+- **O preço do que fez:** o gole de Essência bebida que Haizumi pagou o queima.
+  - **Fase 1** (vida > 50%): ele só apara e devolve. O chute e o golpe forte abrem a guarda dele.
+  - **Fase 2:** a pele racha em cinza. Ele solta rajadas de força emprestada, rápidas e vermelhas, e
+    depois de cada uma **para, tossindo cinza** (uma janela aberta). Quanto mais usa, mais rápido se
+    quebra.
+- **Fim:** ele ajoelha no lugar onde riu de Haruki. Última fala: «Eu queria um lugar no Assento.
+  Fiquei sem lugar nenhum.» Iwao o amarra para o julgamento do Pacto restaurado. Não morre pela mão de
+  Haruki.
+
+**Sōta, o Herdeiro Tentado** (etapa 6, na cela aberta; luta curta, de 2 a 3 minutos)
+- **Estilo, e por quê:** é o espelho de Haruki, a mesma escola de Rokan e os mesmos golpes do
+  tutorial, mais rápidos. Sōta usa a Foice do Vendaval e a Garra Relampejante, as técnicas que Haruki
+  aprendeu ao longo do jogo, porque ele também despertou.
+- **Pressão de Essência:** o fio de Essência emprestado por Haizumi dá a Sōta força sem recarga. Em
+  volta dele, a cinza pesa no ar e **gasta a Essência de Haruki aos poucos**. Vencer pede aparo e
+  esquiva perfeita (que devolvem Essência), não técnica em cima de técnica.
+- **Falas durante a luta** (balões, uma por fase):
+  - «Você ficou com tudo que era meu.»
+  - «Por que eles seguem você?»
+- **A volta:** na quebra de postura, a tecla do Fim do Duelo mostra **«Baixar a espada»**. Haruki
+  mostra a pena branca, que sobe sozinha na mão dele, pela primeira vez. Sōta solta a espada, e a
+  cinza cai da pele dele. Não há golpe final.
 
 **Gancho (depois dos créditos, 30 s).**
 1. Um corvo de cinza que sobrou voa para o leste, sobre o mar, até uma ilha de pedra negra.
@@ -530,8 +572,11 @@ aberto para fases futuras.
 |---|---|---|
 | 1 | **Machado (arma nova).** Iwao o dá na F2, e o treino é com ele. Proposta de jogo: arma pesada, lenta e de muito fôlego, que tira o escudo e a postura e quebra **paliçadas e barricadas** (caminhos novos no mapa). Precisa de golpes, animações (clipes novos) e números. Fica na bolsa como as outras armas; a 2ª arma continua «só reserva». | `equipamento-folego.md`, `combate.md`, `inventario-criacao.md`, `fases.md` (barricadas) |
 | 2 | **Missões, informações e recrutas (sistema novo).** Aba **Planos** na bolsa com as informações (§4.6). As principais são obrigatórias; as opcionais (boatos do Mascate) tiram grupos ou abrem atalhos na F5. Os recrutas aparecem no esconderijo (dojo da F1) e servem de parceiros de treino na F5. | `fases.md`, `inventario-criacao.md`, `habilidades.md` §2.9, `systems-index.md` |
-| 3 | **Fase 5 renomeada:** «A Fortaleza do Corvo de Cinzas» → **«Hinokura, a Vila Ocupada»**, com as 6 etapas de §8.1. O tema passa a ser vila de arrozais e forjas, armazéns, canais, muralha de madeira e Salão das Duas Asas. Os perigos podem ficar (casas em chamas, arqueiros na muralha). Pede um trecho furtivo (etapa 2) e combate com aliados (etapa 3). | `fases.md` §2.1, §2.3, `game-concept.md` |
+| 3 | **Fase 5 renomeada:** «A Fortaleza do Corvo de Cinzas» → **«Hinokura, a Vila Ocupada»**, com as 7 etapas de §8.1. O tema passa a ser vila de arrozais e forjas, armazéns, canais, muralha de madeira e Salão das Duas Asas. Os perigos podem ficar (casas em chamas, arqueiros na muralha). Pede um trecho furtivo (etapa 2) e combate com aliados (etapa 3). | `fases.md` §2.1, §2.3, `game-concept.md` |
 | 4 | **O vilão:** Haizumi Kuroha, chefe dos Corvos de Cinza (motivo em §3.4). O chefe novo da F5 em `chefes.md` deve refletir isso: usa técnicas roubadas dos cinco Caminhos na fase 2. | `chefes.md`, `fases.md` |
 | 5 | **Esconderijo no Dojo das Folhas Vermelhas** depois da F1: santuário especial onde ficam os recrutas e o conselho. | `fases.md` §2.4 |
 | 6 | **Rokan e o Último Pergaminho:** `habilidades.md` §2.9 ainda diz que Rokan ensina tudo. Na F5, o treino é a página do pergaminho, com os recrutas de parceiros. As descrições visuais de lá ainda dizem «Kael». | `habilidades.md` §2.4, §2.9 |
 | 7 | **Mini-chefes como mercenários e carcereiros:** os nomes não mudam, só a razão na história (§3.4). | `chefes.md` (texto) |
+| 8 | **Chefe novo: Tadamasa, o Ancião de Cinza** (F5, etapa 4). Fase 1: aparo e riposta, sem golpe vermelho; o chute e o golpe forte abrem a guarda. Fase 2: rajadas vermelhas de Essência emprestada, cada uma seguida de uma pausa aberta. Pede um arquétipo, números e animações (§8.3). | `chefes.md`, `fases.md` §2.1 |
+| 9 | **Chefe novo: Sōta, o Herdeiro Tentado** (F5, etapa 6). Espelho do kit do herói (golpes de espada, Foice, Garra), com **pressão de Essência** em volta. O Fim do Duelo vira «Baixar a espada», sem dano final e com uma cena. Luta curta. | `chefes.md`, `combate.md` (Fim do Duelo especial), `habilidades.md` (técnicas usadas por inimigo) |
+| 10 | **Final:** Haruki vira **general dos Shirahane**, ao lado de Sōta no Pacto restaurado, e funda a Escola da Primavera, aberta a todos. Sai o final do «guarda do portão». | `game-concept.md` (resumo da história) |
