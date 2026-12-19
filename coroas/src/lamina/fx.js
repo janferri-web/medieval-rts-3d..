@@ -377,6 +377,7 @@ class Souls {
 
 /** Sons sintetizados. */
 export class Sound {
+  static CUES = new Set(["nvStep", "nvWindup"]);
   constructor() {
     this.ctx = null;
     this.vol = 0.8;
@@ -442,7 +443,9 @@ export class Sound {
     o.stop(t0 + dur + 0.05);
   }
   play(kind, k = 1) {
-    if (!this.ctx || this.muted) return;
+    // com o som de combate desligado, só os avisos do chefe da névoa (passos e preparação)
+    // continuam tocando: é por eles que dá para reagir quando a névoa tira a visão
+    if (!this.ctx || (this.muted && !Sound.CUES.has(kind))) return;
     const t = this.ctx.currentTime + 0.005;
     switch (kind) {
       case "swing":
@@ -495,6 +498,25 @@ export class Sound {
       case "danger":
         this._tone(t, 0.32, 520, 0.18, "square", 500);
         this._tone(t + 0.1, 0.3, 520, 0.14, "square", 500);
+        break;
+      // chefe da névoa
+      case "nvStep":
+        this._tone(t, 0.16, 85 * k, 0.5, "sine", 50);
+        this._noise(t, 0.12, 700, 180, 0.8, 0.35 * k);
+        break;
+      case "nvWindup":
+        this._noise(t, 0.75, 1200, 5200, 4, 0.22 * k);
+        this._tone(t + 0.05, 0.7, 1500, 0.06 * k, "triangle", 3400);
+        break;
+      case "nvMist":
+        this._noise(t, 1.6, 300, 1400, 0.6, 0.35, "lowpass");
+        break;
+      case "nvSlam":
+        this._tone(t, 0.5, 70, 0.9, "sine", 30);
+        this._noise(t, 0.4, 900, 150, 0.6, 0.8);
+        break;
+      case "water":
+        this._noise(t, 0.6, 2400, 500, 0.7, 0.4);
         break;
       case "glint":
         this._tone(t, 0.25, 2800, 0.05, "sine", 3600);

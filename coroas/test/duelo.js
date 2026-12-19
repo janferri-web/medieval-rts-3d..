@@ -1,7 +1,8 @@
 // Testes da simulação de Lâmina (jogo de ação): tempos, aparo, esquiva, postura, execução,
 // colisões e partidas completas jogadas por um robô.
 import assert from "node:assert/strict";
-import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase, groundAt } from "../src/lamina/sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa } from "../src/lamina/sim.js";
+import { NEVOA } from "../src/lamina/nevoa/config.js";
 import { bot } from "../src/lamina/bot.js";
 
 const DT = 1 / 60;
@@ -747,6 +748,237 @@ function forceSwing(e, left, idx = 0) {
   const h0 = w3.player.hp;
   run(w3, 0.4, (_, i) => (i === 0 ? press("dodge") : emptyInput()));
   assert.ok(w3.player.hp < h0, "abaixado não escapa da rasteira");
+}
+
+// ---------------------------------------------------------------- 20. chefe: Espadachim da Névoa
+{
+  const DT2 = DT;
+  /** confronto pronto: chefe já em posição, a `dist` m na frente do jogador */
+  function arena(dist = 3.2, opts = {}) {
+    const w = createWorld({ seed: opts.seed ?? 11, difficulty: "normal", waves: NEVOA_WAVES });
+    w.waveT = 0;
+    step(w, DT2);
+    const b = w.actors.find((a) => a.type === "nevoa");
+    const p = w.player;
+    p.x = 0; p.z = 0; p.yaw = 0;
+    b.x = 0; b.z = dist; b.yaw = Math.PI;
+    b.state = "circle"; b.st = 0;
+    step(w, DT2);
+    b.nv.thinkT = 99;
+    for (const k in b.nv.cd) b.nv.cd[k] = 99;
+    return { w, b, p };
+  }
+  const hurtBy = (evs) => evs.filter((x) => x.type === "hurt");
+
+  // início do confronto: entra, fica parado com o cutelo cravado, a barra de chefe aparece
+  {
+    const w = createWorld({ seed: 2, waves: NEVOA_WAVES });
+    const evs = run(w, 6);
+    const b = w.actors.find((a) => a.type === "nevoa");
+    assert.ok(ofType(evs, "wave").some((x) => x.boss), "onda do chefe anunciada");
+    assert.equal(ofType(evs, "nvIntro").length, 1, "entrada com pose parada");
+    assert.ok(b.F.boss && b.maxHp === NEVOA.hp, "vida da configuração central");
+  }
+
+  // 1. combo: 4 golpes, cada um acerta uma vez só; o golpe pesado derruba
+  {
+    const { w, b, p } = arena(3.0);
+    p.hp = p.maxHp = 9999;
+    forceNevoa(w, b, "combo");
+    const first = b.move.clip;
+    const evs = run(w, 4.2);
+    const swings = [first, ...ofType(evs, "enemySwing").map((x) => x.clip)];
+    const hurts = hurtBy(evs);
+    log(`névoa: combo ${swings.join(" → ")}; ${hurts.length} acertos (${hurts.map((x) => x.dmg).join("/")})`);
+    assert.deepEqual(swings, ["nvRise", "nvSweepR", "nvSweepL", "nvCrash"], "sequência do combo");
+    assert.equal(hurts.length, 4, "cada golpe acerta uma vez");
+    assert.ok(hurts[3].heavy, "o golpe pesado final derruba");
+  }
+
+  // acompanhamento limitado: depois da preparação ele não gira atrás de quem sai de lado
+  {
+    const { w, b, p } = arena(3.0);
+    forceNevoa(w, b, "combo");
+    run(w, NEVOA.combo[0].track + 0.02);
+    const yaw0 = b.yaw;
+    p.x = 3; // pula de lado
+    run(w, 0.15);
+    const turned = Math.abs(yaw0 - b.yaw);
+    assert.ok(turned < 0.05, "não persegue o alvo depois de comprometido: " + turned.toFixed(3));
+    log(`névoa: giro depois de comprometido ${(turned * 57.3).toFixed(1)}°`);
+  }
+
+  // esquiva na hora: sem dano e esquiva perfeita; abaixar não serve contra a rasteira giratória
+  {
+    const { w, b, p } = arena(3.0);
+    forceNevoa(w, b, "combo");
+    const hp0 = p.hp;
+    const hit = NEVOA.combo[0].wind;
+    const evs = run(w, 0.7, (w2, i) => (Math.abs(i * DT2 - (hit - 0.06)) < DT2 / 2 ? press("dodge", { mx: 1 }) : emptyInput()));
+    assert.equal(p.hp, hp0, "esquivou do corte ascendente");
+    assert.ok(ofType(evs, "perfectDodge").length === 1, "esquiva perfeita");
+  }
+
+  // 2. avanço + corte amplo contra o arqueiro distante; para em colunas (colisão)
+  {
+    const { w, b, p } = arena(11);
+    p.weapon = "bow";
+    forceNevoa(w, b, "dash");
+    const evs = run(w, 2.0);
+    const cut = ofType(evs, "enemySwing").find((x) => x.clip === "nvDashCut");
+    assert.ok(cut && ofType(evs, "nvDash").length === 1, "avança e corta");
+    assert.ok(hurtBy(evs).length === 1, "o corte amplo acerta uma vez");
+    log(`névoa: avanço de 11 m e corte (${hurtBy(evs)[0].dmg})`);
+    // coluna no caminho: ele para nela, nunca dentro
+    const o = w.map.obstacles.find((x) => x.kind === "pillar");
+    const q = arena(2);
+    const ang = Math.atan2(o.x, o.z);
+    q.p.x = o.x + Math.sin(ang) * 4; q.p.z = o.z + Math.cos(ang) * 4;
+    q.b.x = o.x - Math.sin(ang) * 4; q.b.z = o.z - Math.cos(ang) * 4;
+    q.b.yaw = ang;
+    forceNevoa(q.w, q.b, "dash");
+    let inside = 0;
+    run(q.w, 1.6, (w2) => {
+      for (const ob of w2.map.obstacles) if (ob.h === undefined && Math.hypot(q.b.x - ob.x, q.b.z - ob.z) < ob.r + q.b.radius - 0.02) inside++;
+      return emptyInput();
+    });
+    assert.equal(inside, 0, "o avanço respeita as colunas");
+  }
+
+  // 3. névoa: baixa a visão, ele some (sem mira travada), contorna com passos e avisa antes do ataque
+  {
+    const { w, b, p } = arena(4);
+    w.lock = b.id;
+    forceNevoa(w, b, "mist");
+    const evs = run(w, 6);
+    const wind = ofType(evs, "nvWindup")[0];
+    const swing = ofType(evs, "enemySwing").find((x) => x.t >= (wind?.t ?? 0));
+    assert.ok(ofType(evs, "nvMist").length === 1 && w.mist.k > 0.9, "névoa densa");
+    assert.ok(ofType(evs, "nvStep").length >= 2, "passos audíveis enquanto contorna");
+    assert.ok(wind && wind.t >= 0.6, "preparação anunciada: " + (wind && wind.t));
+    const hitEv = hurtBy(evs)[0] ?? ofType(evs, "enemyWhiff")[0];
+    assert.ok(hitEv && hitEv.t - wind.t >= 0.6, "tempo para reagir entre o aviso e o golpe");
+    // ataque pelo lado: ângulo entre a frente do jogador e o chefe no momento do aviso
+    log(`névoa: ${ofType(evs, "nvStep").length} passos, aviso ${(hitEv.t - wind.t).toFixed(2)} s antes do golpe; visão ${w.mist.k.toFixed(2)}`);
+    void swing;
+    // longe na névoa: escondido e sem mira
+    b.x = p.x + 8; b.z = p.z; b.state = "circle";
+    run(w, 0.05);
+    assert.ok(b.hidden && w.lock !== b.id, "escondido longe na névoa (sem mira travada)");
+    const evEnd = run(w, NEVOA.mist.dur);
+    assert.ok(ofType(evEnd, "nvMistEnd").length === 1 && w.mist.k === 0, "a névoa acaba");
+  }
+
+  // 4. clone de água: ataca de forma simples e estoura com um golpe (sem almas, sem contar abate)
+  {
+    const { w, b, p } = arena(4);
+    p.hp = p.maxHp = 9999;
+    forceNevoa(w, b, "clone");
+    let evs = run(w, 1.0);
+    const c = w.actors.find((a) => a.type === "nevoaClone");
+    assert.ok(c && c.alive && ofType(evs, "nvClone").length === 1, "clone criado");
+    b.x = 12; b.z = 12; // tira o chefe do caminho
+    evs = run(w, 4);
+    assert.ok(hurtBy(evs).some((x) => x.by === c.id), "o clone ataca");
+    const kills = w.stats.kills, souls = w.souls.length;
+    c.x = p.x; c.z = p.z + 1.6; c.state = "circle"; c.cooldown = 9;
+    p.yaw = 0; p.state = "idle";
+    evs = run(w, 0.5, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    assert.ok(!c.alive && ofType(evs, "cloneBurst").length === 1, "estoura ao ser atingido");
+    assert.equal(w.stats.kills, kills, "não conta como abate");
+    assert.equal(w.souls.length, souls, "não solta almas");
+  }
+
+  // 5. água à distância: trajetória marcada antes de sair, acerta uma vez, pula-se a onda, para na coluna
+  {
+    const { w, b, p } = arena(9);
+    forceNevoa(w, b, "water");
+    const evs = run(w, 2.6);
+    const aim = ofType(evs, "nvWaterAim")[0], fire = ofType(evs, "nvWater")[0];
+    assert.ok(aim && fire && fire.t - aim.t >= 0.5, "caminho mostrado antes de a água sair");
+    assert.equal(hurtBy(evs).length, 1, "o dragão acerta uma vez");
+    // onda baixa: pulando no instante certo passa por cima
+    const q = arena(9);
+    q.b.nv.phase = 2;
+    q.w.rand = () => 0.1; // força a onda
+    forceNevoa(q.w, q.b, "water");
+    const hp0 = q.p.hp;
+    let jumped = false;
+    const ev2 = run(q.w, 3, (w2) => {
+      const s = w2.waters[0];
+      if (s && !jumped) {
+        const along = (q.p.x - s.x) * Math.sin(s.yaw) + (q.p.z - s.z) * Math.cos(s.yaw);
+        if (along < 2.0) { jumped = true; return press("jump"); }
+      }
+      return emptyInput();
+    });
+    assert.ok(ofType(ev2, "nvWater")[0]?.kind === "wave", "onda");
+    assert.equal(q.p.hp, hp0, "pulou por cima da onda");
+    // dragão contra uma coluna: para nela
+    const o = w.map.obstacles.find((x) => x.kind === "pillar");
+    const r = arena(2);
+    const ang = Math.atan2(o.x, o.z);
+    r.p.x = o.x + Math.sin(ang) * 3; r.p.z = o.z + Math.cos(ang) * 3;
+    r.b.x = o.x - Math.sin(ang) * 5; r.b.z = o.z - Math.cos(ang) * 5;
+    r.b.yaw = ang;
+    const h1 = r.p.hp;
+    forceNevoa(r.w, r.b, "water");
+    const ev3 = run(r.w, 3);
+    assert.equal(r.p.hp, h1, "a coluna bloqueia o dragão");
+    assert.ok(ofType(ev3, "nvWaterEnd").length === 1, "a água se desfaz na coluna");
+    log(`névoa: água — aviso ${(fire.t - aim.t).toFixed(2)} s, dragão acerta 1×, onda pulada, coluna bloqueia`);
+  }
+
+  // segunda fase: abaixo de 50% ruge, traz a névoa e o clone; golpes mais rápidos
+  {
+    const { w, b } = arena(4);
+    b.hp = Math.floor(b.maxHp * 0.49);
+    b.nv.thinkT = 0;
+    const evs = run(w, 4);
+    assert.equal(ofType(evs, "nvPhase2").length, 1, "entra na fase 2 uma vez");
+    assert.ok(ofType(evs, "nvMist").length === 1 && ofType(evs, "nvClone").length >= 1, "névoa e clone juntos");
+    assert.equal(b.nv.phase, 2);
+    log(`névoa: fase 2 aos 49% — névoa + ${ofType(evs, "nvClone").length} clone(s)`);
+  }
+
+  // derrota: Fim do Duelo tira 15% (não mata de uma vez); morte = recompensa única, clones estouram
+  {
+    const { w, b, p } = arena(2.4);
+    b.state = "broken"; b.st = 0;
+    p.yaw = 0;
+    const hp0 = b.hp;
+    run(w, 1.4, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    assert.ok(b.alive && hp0 - b.hp === Math.round(b.maxHp * NEVOA.finisherDmg), "o Fim do Duelo tira 15%: " + (hp0 - b.hp));
+    forceNevoa(w, b, "clone");
+    run(w, 1);
+    p.hp = 50;
+    b.hp = 5;
+    b.state = "circle";
+    b.x = 0; b.z = 2.2; p.x = 0; p.z = 0; p.yaw = 0;
+    const evs = run(w, 6, (_, i) => (i % 12 === 0 ? press("light") : emptyInput()));
+    assert.ok(!b.alive, "derrotado com a espada comum");
+    assert.equal(ofType(evs, "bossReward").length, 1, "recompensa entregue uma vez");
+    assert.ok(p.hp >= p.maxHp - 1, "vida restaurada");
+    assert.ok(w.actors.filter((a) => a.F?.clone).every((c) => !c.alive), "clones estouram com ele");
+    assert.equal(w.state, "win", "confronto vencido");
+    // reinício do confronto: mundo novo, tudo zerado
+    const w2 = createWorld({ seed: 4, waves: NEVOA_WAVES });
+    assert.ok(w2.mist.dur === 0 && !w2.waters.length && !Object.keys(w2.rewarded).length, "reinício limpo");
+    const ev2 = run(w2, 5);
+    assert.ok(ofType(ev2, "nvIntro").length === 1 && w2.actors.find((a) => a.type === "nevoa").hp === NEVOA.hp, "o confronto recomeça do zero");
+  }
+
+  // vencível com espada (robô) e com arco
+  {
+    const res = [];
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld({ seed, difficulty: "normal", waves: NEVOA_WAVES });
+      run(w, 300, (w2) => bot(w2));
+      res.push(`${w.state} ${w.t.toFixed(0)} s (${w.stats.damageTaken} de dano)`);
+    }
+    log(`névoa × robô da espada: ${res.join("; ")}`);
+    assert.ok(res.filter((r) => r.startsWith("win")).length >= 2, "o robô da espada vence o chefe");
+  }
 }
 
 console.log("Duelo OK");

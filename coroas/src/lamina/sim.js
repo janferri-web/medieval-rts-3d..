@@ -12,6 +12,9 @@
 //  - pulo: ~1,1 m de altura, 0,6 s no ar; escalada com a mão na borda em ~0,45 s;
 //  - almas: vermelhas curam, azuis enchem o foco; flutuam ~0,9 s e voam para o herói.
 
+import { nevoaFoes } from './nevoa/config.js';
+import { nevoaBrain, cloneBrain, nevoaWorld, nevoaDeath, burstClone, nevoaAction } from './nevoa/brain.js';
+
 export const TUNING = {
   player: {
     hp: 220,
@@ -139,6 +142,8 @@ export const FOES = {
       { clip: 'blThrust', dur: 1.25, hit: 0.85, dmg: 34, range: 5.2, arc: 50, lunge: 4.2, red: true, knock: true, weight: 0.4 },
     ],
   },
+  // chefe da névoa e o clone de água: configuração central em ./nevoa/config.js
+  ...nevoaFoes(),
 };
 
 export const WAVES = [
@@ -146,7 +151,11 @@ export const WAVES = [
   { name: 'Segunda onda', foes: ['soldado', 'soldado', 'lanceiro', 'lanceiro', 'soldado'] },
   { name: 'Terceira onda', foes: ['bruto', 'soldado', 'lanceiro', 'soldado', 'lanceiro'] },
   { name: 'O Capitão', foes: ['capitao', 'soldado', 'soldado'] },
+  { name: 'Espadachim da Névoa', foes: ['nevoa'] },
 ];
+
+/** Desafio direto: só o confronto com o Espadachim da Névoa. */
+export const NEVOA_WAVES = [{ name: 'Espadachim da Névoa', foes: ['nevoa'] }];
 
 export const DIFFICULTY = {
   facil: { tokens: 1, dmg: 0.6, cooldown: [2.0, 3.6], react: 0.6 },
@@ -217,6 +226,10 @@ export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } =
     arrows: [],
     rains: [],
     nextArrow: 1,
+    // névoa do chefe (k = densidade 0..1) e ataques de água em voo; recompensas já entregues
+    mist: { t: 0, dur: 0, k: 0 },
+    waters: [],
+    rewarded: {},
   };
   const P = TUNING.player;
   w.player = addActor(w, {
@@ -254,7 +267,7 @@ function spawnWave(w) {
   });
   const p = w.player;
   if (p && w.wave > 0) p.blastAmmo = Math.min(TUNING.bow.blast.ammo, p.blastAmmo + TUNING.bow.blast.refill);
-  w.events.push({ type: 'wave', index: w.wave, name: def.name, count: def.foes.length, boss: def.foes.includes('capitao') });
+  w.events.push({ type: 'wave', index: w.wave, name: def.name, count: def.foes.length, boss: def.foes.some((t) => FOES[t].boss) });
 }
 
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
@@ -277,7 +290,7 @@ function startMove(w, a, key, def) {
 function pickTarget(w, a, dirYaw, maxD = 5.5) {
   let best = null, bs = Infinity;
   for (const e of w.actors) {
-    if (e.team === a.team || !e.alive || e.state === 'enter') continue;
+    if (e.team === a.team || !e.alive || e.state === 'enter' || e.hidden) continue;
     const d = Math.sqrt(dist2(a, e));
     if (d > maxD) continue;
     const da = Math.abs(wrap(yawTo(a, e) - dirYaw));
@@ -338,13 +351,14 @@ export function step(w, rdt, input = emptyInput()) {
   if (w.combo.n && (w.combo.t += rdt) > TUNING.comboReset) w.combo.n = 0;
   if (w.lock) {
     const l = w.actors.find((a) => a.id === w.lock);
-    if (!l || !l.alive || dist2(l, w.player) > 26 * 26) w.lock = null;
+    if (!l || !l.alive || l.hidden || dist2(l, w.player) > 26 * 26) w.lock = null;
   }
 
   updatePlayer(w, dt, input);
   assignTokens(w);
   for (const a of w.actors) if (a.team === 'enemy') updateEnemy(w, a, dt);
   physics(w, dt);
+  nevoaWorld(w, dt, API);
   updateArrows(w, dt);
   updateSouls(w, dt);
   if (w.player.hp <= 0 && w.state === 'play') {
@@ -809,7 +823,7 @@ function issenTarget(w, p) {
   if (p.weapon === 'bow' || p.y > 0.4) return null;
   let best = null, bt = 9;
   for (const e of w.actors) {
-    if (e.team !== 'enemy' || !e.alive || e.state !== 'attack' || !e.move) continue;
+    if (e.team !== 'enemy' || !e.alive || e.state !== 'attack' || !e.move || (e.issenImmune ?? -9) > w.t) continue;
     const left = e.move.hit - e.moveT;
     if (left < 0 || left > I.window) continue;
     const d = Math.sqrt(dist2(p, e));
@@ -886,7 +900,15 @@ function issenStrike(w, p, e, dir, n) {
   w.hitstop = Math.max(w.hitstop, 0.12);
   w.events.push({ type: 'issenHit', who: e.id, by: p.id, dmg, n, dir, x: e.x, z: e.z, kill: e.hp <= 0 });
   if (e.hp <= 0) kill(w, e, dir, 2.4);
-  else {
+  else if (F.issenStagger) {
+    e.issenImmune = w.t + (F.issenCd ?? 0);
+    // chefe da névoa: o Clarão corta fundo e faz cambalear, mas não quebra a postura de uma vez
+    e.posture = Math.min(e.maxPosture - 1, e.posture + e.maxPosture * F.issenStagger);
+    e.postureDelay = 1.6;
+    setState(e, 'stagger');
+    e.hitHeavy = true;
+    knock(e, dir, 1.4);
+  } else {
     e.posture = e.maxPosture;
     breakPosture(w, e, dir);
   }
@@ -984,7 +1006,7 @@ function hitEnemy(w, p, e, m) {
     return;
   }
   // reação: armadura (bruto/capitão) só cede a golpes pesados
-  const armored = F.armor >= 1 ? !m.guardBreak : F.armor > 0 ? !heavy && e.state === 'attack' : false;
+  const armored = F.poise ? !heavy : F.armor >= 1 ? !m.guardBreak : F.armor > 0 ? !heavy && e.state === 'attack' : false;
   if (armored) {
     knock(e, dirYaw, m.push * 0.2);
     return;
@@ -1018,6 +1040,8 @@ function breakPosture(w, e, dirYaw) {
 }
 
 function kill(w, e, dirYaw, push) {
+  // o clone de água não morre: estoura em água (sem almas, não conta como abate)
+  if (e.F.clone) return burstClone(w, e, dirYaw);
   e.alive = false;
   e.hp = 0;
   setState(e, 'dead');
@@ -1038,6 +1062,21 @@ function kill(w, e, dirYaw, push) {
       kind: i < red ? 'red' : 'blue', x: e.x, y: 1.0 + w.rand() * 0.4, z: e.z,
       vx: Math.sin(a) * s, vy: 1.6 + w.rand() * 1.4, vz: Math.cos(a) * s, t: -i * 0.04,
     });
+  }
+  if (e.F.brain === 'nevoa') nevoaDeath(w, e);
+  // recompensa única do chefe: vida e foco cheios e uma chuva de almas, uma vez por confronto
+  const R = e.F.reward;
+  if (R && !w.rewarded[e.type]) {
+    w.rewarded[e.type] = true;
+    const p = w.player;
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * R.heal);
+    p.focus = Math.max(p.focus, R.focus);
+    for (let i = 0; i < R.souls; i++) {
+      const a = (i / R.souls) * Math.PI * 2;
+      w.souls.push({ kind: i % 2 ? 'blue' : 'red', x: e.x, y: 1.2, z: e.z, vx: Math.sin(a) * 2.2, vy: 2.6 + (i % 3) * 0.5, vz: Math.cos(a) * 2.2, t: -0.3 - i * 0.03 });
+    }
+    w.stats.bossRewards = (w.stats.bossRewards ?? 0) + 1;
+    w.events.push({ type: 'bossReward', who: e.id, name: e.F.name, x: e.x, z: e.z });
   }
 }
 
@@ -1108,11 +1147,20 @@ function runFinisher(w, p, dt) {
   const u = clamp(p.st / 0.22, 0, 1);
   p.x = p.fromX + (p.toX - p.fromX) * smooth(u);
   p.z = p.fromZ + (p.toZ - p.fromZ) * smooth(u);
-  if (e && e.alive && p.st >= F.kill) {
+  if (e && e.alive && p.st >= F.kill && e.state === 'executed') {
     const dirYaw = p.yaw;
     w.stats.finishers++;
-    kill(w, e, dirYaw, 1.2);
-    w.events.push({ type: 'finisher', who: e.id, by: p.id, x: e.x, z: e.z, dir: dirYaw });
+    // chefe com várias fases (névoa): o Fim do Duelo tira um pedaço grande da vida em vez de matar
+    const fd = e.F.finisherDmg;
+    const survived = !!fd && e.hp > e.maxHp * fd;
+    if (survived) {
+      e.hp -= Math.round(e.maxHp * fd);
+      e.posture = e.maxPosture * 0.3;
+      setState(e, 'stagger');
+      e.hitHeavy = true;
+      knock(e, dirYaw, 1.6);
+    } else kill(w, e, dirYaw, 1.2);
+    w.events.push({ type: 'finisher', who: e.id, by: p.id, x: e.x, z: e.z, dir: dirYaw, survived });
     w.hitstop = TUNING.hitstop.finisher;
     p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * F.heal));
     p.focus = Math.min(TUNING.player.focusMax, p.focus + 1);
@@ -1215,12 +1263,12 @@ function enemyHitsPlayer(w, e, atk) {
 function assignTokens(w) {
   // contra o arco, um atacante a mais ao mesmo tempo (o arqueiro é cercado)
   const max = w.diff.tokens + (w.player.weapon === 'bow' ? 1 : 0);
-  const busy = w.actors.filter((a) => a.team === 'enemy' && a.alive && (a.state === 'attack' || a.state === 'approach'));
+  const busy = w.actors.filter((a) => a.team === 'enemy' && a.alive && !a.F.brain && (a.state === 'attack' || a.state === 'approach'));
   let free = max - busy.length;
   if (free <= 0) return;
   const p = w.player;
   const ready = w.actors
-    .filter((a) => a.team === 'enemy' && a.alive && a.state === 'circle' && a.cooldown <= 0)
+    .filter((a) => a.team === 'enemy' && a.alive && a.state === 'circle' && a.cooldown <= 0 && !a.F.brain)
     .sort((a, b) => dist2(a, p) - dist2(b, p));
   for (const a of ready) {
     if (free-- <= 0) break;
@@ -1315,6 +1363,8 @@ function updateEnemy(w, e, dt) {
   const archer = p.weapon === 'bow';
   // contra o arco o anel aperta e eles acompanham o arqueiro mais depressa
   const ring = (4.4 + (e.id % 3) * 0.7) * (archer ? 0.75 : 1);
+  // chefes com cérebro próprio; as reações comuns (golpe, cambaleio, postura...) ficam abaixo
+  if (F.brain && BRAINS[F.brain](w, e, dt, API, d, toP)) return;
 
   switch (e.state) {
     case 'enter': {
@@ -1939,7 +1989,7 @@ function arrowHit(w, a, e, head, x, y, z) {
   const front = Math.abs(wrap(e.yaw - (dirYaw + Math.PI))) < 1.15;
   const strong = a.kind === 'heavy' || a.kind === 'full';
   if (a.kind !== 'rain' && !a.blast && front) {
-    const shield = e.type === 'soldado';
+    const shield = e.type === 'soldado' || !!F.arrowShield;
     const parry = e.type === 'capitao';
     const ready = e.state === 'guard' || ((e.state === 'circle' || e.state === 'idle' || e.state === 'approach' || e.state === 'recover') && w.rand() < F.guard * (shield ? 0.7 : 0.4) * w.diff.react);
     if ((shield || parry) && ready) {
@@ -1960,7 +2010,7 @@ function arrowHit(w, a, e, head, x, y, z) {
   const k = (head ? B.headK : 1) * (!front && a.kind !== 'rain' ? B.backK : 1) * (e.state === 'broken' ? 1.5 : 1) * (frozen ? B.ice.frozenK : 1);
   const dmg = Math.max(1, Math.round(a.dmg * k));
   e.hp -= dmg;
-  e.posture += a.post * (head ? 1.3 : 1);
+  e.posture += a.post * (head ? 1.3 : 1) * (F.arrowPost ?? 1);
   e.postureDelay = 1.4;
   w.stats.hits++;
   w.combo.n++;
@@ -2322,4 +2372,15 @@ function gravity(w, a, dt) {
 export function actionPhase(t, dur, hit, clipImpact) {
   if (t <= hit) return (t / hit) * clipImpact;
   return clipImpact + ((t - hit) / Math.max(1e-3, dur - hit)) * (1 - clipImpact);
+}
+
+// sistemas comuns oferecidos aos cérebros dos chefes (./nevoa/brain.js)
+const BRAINS = { nevoa: nevoaBrain, clone: cloneBrain };
+const API = {
+  FOES, enemyHitsPlayer, accelerate, damp, turnTo, slide, knock, setState, runLunge, yawTo, dist2, wrap, clamp, addActor, collideStatic,
+};
+
+/** Testes/depuração: faz o Espadachim da Névoa executar uma ação agora. */
+export function forceNevoa(w, e, kind) {
+  return nevoaAction(w, e, kind, API);
 }

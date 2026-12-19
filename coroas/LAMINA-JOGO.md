@@ -1,7 +1,7 @@
 # Lâmina — jogo de ação com espada
 
 Jogo separado do RTS, com o herói Kael (mesmo modelo 3D) num pátio de ruínas ao entardecer.
-O jogador enfrenta ondas de soldados, lanceiros, um bruto e o Capitão Vermelho.
+O jogador enfrenta ondas de soldados, lanceiros, um bruto, o Capitão Vermelho e, por último, o Espadachim da Névoa (também jogável direto pelo botão «Desafio: Espadachim da Névoa»).
 As mecânicas foram calibradas a partir dos vídeos de referência dos jogos de samurai e de ação:
 - cortes rápidos com pausa no impacto;
 - aparo no instante certo;
@@ -153,6 +153,32 @@ Quando veem o corte saindo:
 | Lanceiro | 60 | 60 | 15% | 40% | 20% | estocada vermelha de 3,8 m |
 | Bruto | 260 | 180 | — | — | — | armadura, golpes que derrubam |
 | Capitão Vermelho | 560 | 240 | 50% | 25% | 50% | investida vermelha de 5 m; abaixo de 50% fica 18% mais rápido |
+
+## Chefe: Espadachim da Névoa
+
+Guerreiro de roupas escuras com um cutelo gigante. Inspirado nas mecânicas de um espadachim da névoa de um jogo de luta de PS3 (vídeo de referência).
+Tudo o que se ajusta (vida, dano, alcance, velocidade, duração da névoa, recargas) fica em `src/lamina/nevoa/config.js`.
+
+| Habilidade | Como funciona | Como reagir |
+|---|---|---|
+| Combo de espada | corte ascendente → horizontal → revés → golpe pesado de cima (derruba, onda de choque) | esquivar ou aparar os três primeiros; o pesado deixa ~1 s de abertura |
+| Avanço + corte amplo | prepara 0,5 s, avança até 13 m (rumo quase travado, para em colunas), corte vermelho de 220° | esquivar no corte; usado contra quem fica longe com o arco |
+| Névoa | 8,5 s de neblina; ele some, contorna até o lado (ou as costas) e ataca | passos e preparação audíveis, marcas de passo e brilho do cutelo na tela; ~0,9 s entre o aviso e o golpe |
+| Clone de água | 1 (2 na fase 2); ataque simples com preparação longa; some em 11 s | qualquer golpe ou flecha estoura o clone (sem almas) |
+| Água à distância | dragão (rápido, estreito) ou, na fase 2, onda (larga, baixa); caminho marcado no chão antes de sair | esquivar de lado; pular a onda; colunas bloqueiam o dragão |
+
+- **Fase 2 (abaixo de 50%):** ruge, traz névoa e clone juntos, golpes 10% mais rápidos e rasteira giratória no combo (pular ou esquivar; abaixar não serve).
+- **Defesa dele:** cortes leves não o fazem recuar; pesados, chute e tiro tenso sim. O cutelo bloqueia flechas de frente às vezes. Quem só martela leva um revés rápido depois de 4 golpes seguidos.
+- **Fim do Duelo nele:** tira 15% da vida em vez de matar. O Golpe do Clarão faz cambalear, com 10 s de intervalo.
+- **Derrota:** recompensa única por confronto (vida e foco cheios e uma chuva de almas). Clones estouram e a névoa se desfaz.
+- **Sons:** com o som de combate desligado, só os passos e a preparação dele na névoa continuam tocando.
+
+Arquivos separados para trocar depois por um modelo definitivo:
+- `src/lamina/nevoa/config.js`: números;
+- `src/lamina/nevoa/brain.js`: lógica e estados;
+- `src/anim/NevoaClips.ts`: animações;
+- `src/lamina/nevoa/cleaver.js`: a arma;
+- `src/lamina/nevoa/view.js`: névoa, água e avisos.
 
 ## Câmera
 

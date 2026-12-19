@@ -8,7 +8,10 @@ import { CharacterAssets } from "../units/CharacterAssets";
 import { Avatar } from "../units/Avatar";
 import { EquipmentMaterials } from "../units/Equipment";
 import { BLADE_KAEL_CLIPS, BLADE_FOE_CLIPS } from "../anim/BladeClips";
-import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt } from "./sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa } from "./sim.js";
+import { NEVOA_CLIPS } from "../anim/NevoaClips";
+import { createCleaver } from "./nevoa/cleaver.js";
+import { NevoaView, animateNevoa, nevoaRim } from "./nevoa/view.js";
 import { buildArena } from "./arena.js";
 import { Fx, BladeTrail, Sound, TIP_COLOR } from "./fx.js";
 import { Input } from "./input.js";
@@ -61,7 +64,7 @@ const fx = new Fx(scene);
 // ------------------------------------------------------------------------------ recursos
 Avatar.extraClips = {
   kael: BLADE_KAEL_CLIPS,
-  espadachim: BLADE_FOE_CLIPS,
+  espadachim: { ...BLADE_FOE_CLIPS, ...NEVOA_CLIPS },
   lanceiro: BLADE_FOE_CLIPS,
   pirata_veterano: BLADE_FOE_CLIPS,
   pirata_capitao: BLADE_FOE_CLIPS,
@@ -92,12 +95,12 @@ const TINTS = {
   lanceiro: { primary: "#6b2a1c", secondary: "#2b2524" },
 };
 function makeAvatar(variant, foe) {
-  const t = TINTS[variant] ?? TINTS.espadachim;
+  const t = foe?.tint ?? TINTS[variant] ?? TINTS.espadachim;
   const a = new Avatar(assets, variant, {
     primary: new T.Color(t.primary),
     secondary: new T.Color(t.secondary),
-    skin: new T.Color("#d9a57c"),
-    hair: new T.Color(variant === "kael" ? "#2a1c14" : "#3a2a20"),
+    skin: new T.Color(t.skin ?? "#d9a57c"),
+    hair: new T.Color(t.hair ?? (variant === "kael" ? "#2a1c14" : "#3a2a20")),
   }, eq);
   const H = 1.82 * (foe?.scale ?? 1) * (variant === "kael" ? 1.02 : 1);
   a.root.scale.setScalar(H / a.rig.height);
@@ -134,7 +137,7 @@ function createView(actor) {
   const foe = actor.F;
   const variant = foe ? foe.model : "kael";
   const a = makeAvatar(variant, foe);
-  const kind = variant === "kael" ? "kael" : actor.type === "lanceiro" ? "sp" : "sw";
+  const kind = variant === "kael" ? "kael" : foe?.brain ? "nv" : actor.type === "lanceiro" ? "sp" : "sw";
   let weapon;
   if (kind === "kael") {
     weapon = a.equip("main", "kaelSword", "rightFist");
@@ -144,6 +147,11 @@ function createView(actor) {
     a.bowStowed = true;
   }
   else if (kind === "sp") weapon = a.equip("main", "spear", "twoHandLtoR");
+  else if (kind === "nv") {
+    // chefe da névoa e clone: cutelo gigante (arma separada, trocável)
+    weapon = createCleaver();
+    a.attachObject("main", weapon, "rightFist");
+  }
   else {
     weapon = a.equip("main", actor.type === "bruto" ? "barbSword" : actor.type === "capitao" ? "longSword" : "sword", "rightFist");
     if (actor.type === "soldado") a.equip("shield", "shield", "leftArm");
@@ -154,7 +162,7 @@ function createView(actor) {
   a.update(0, 5, true);
   const v = {
     a, kind, weapon, blade: weapon && kind !== "sp" ? bladeInfo(weapon) : null,
-    trail: kind !== "sp" ? new BladeTrail(scene, kind === "kael" ? new T.Color(1, 0.86, 0.7) : new T.Color(1, 0.4, 0.3)) : null,
+    trail: kind !== "sp" ? new BladeTrail(scene, kind === "kael" ? new T.Color(1, 0.86, 0.7) : kind === "nv" ? new T.Color(0.75, 0.9, 1) : new T.Color(1, 0.4, 0.3)) : null,
     yaw: actor.yaw, flash: 0, flashColor: new T.Color(), lastKey: "", executedAt: -1, dyingSince: -1, shown: true,
   };
   views.set(actor.id, v);
@@ -295,9 +303,11 @@ function animateView(v, actor, w, simDt) {
         break;
     }
   } else {
-    const sw = v.kind === "sw";
+    const nv = v.kind === "nv" ? animateNevoa(v, actor, w, { sample, play, loco, locoWeights }) : null;
+    if (nv) rootYawOffset = nv.yaw;
+    const sw = v.kind !== "sp";
     const P = (s) => (sw ? "sw" : "sp") + s;
-    switch (actor.state) {
+    if (!nv) switch (actor.state) {
       case "enter":
       case "approach":
         if (actor.speed > 2.4) loco([[P("Run"), 1]], actor.speed, P("Run"));
@@ -391,7 +401,7 @@ function updateTrail(v, actor) {
     const m = actor.move;
     const t = actor.moveT;
     const pre = m.key === "HC" ? 0.06 : actor.team === "player" ? 0.09 : 0.16;
-    on = t > m.hit - pre && t < m.hit + (m.key === "HC" ? 0.3 : 0.1);
+    on = t > m.hit - pre && t < (m.hitEnd ?? m.hit) + (m.key === "HC" ? 0.3 : 0.1);
     if (actor.team === "player") {
       power = m.heavy ? 1.4 : 1;
       color = m.key === "C" ? _c.setRGB(0.6, 0.85, 1) : m.heavy ? _c.setRGB(1, 0.62, 0.35) : _c.setRGB(1, 0.86, 0.7);
@@ -834,6 +844,7 @@ function project(x, y, z) {
   return { x: (_v.x * 0.5 + 0.5) * overlay.width, y: (-_v.y * 0.5 + 0.5) * overlay.height };
 }
 const glints = new Map();
+const nevoaView = new NevoaView({ scene, fx, sound, callout: (t, c) => callout(t, c), tint: (c, a, d) => tint(c, a, d), project });
 // falas dos adversários (balão serrilhado sobre a cabeça) e nomes próprios
 const NAMES = ["Vasco", "Nuno", "Egas", "Mendo", "Lopo", "Sancho", "Garcia", "Pero", "Martim", "Fernão", "Gonçalo", "Rodrigo", "Tiago", "Afonso", "Bermudo", "Soeiro", "Telo", "Ramiro"];
 const LINES = {
@@ -892,7 +903,7 @@ function learnMove(key) {
   clearTimeout(newMoveTimer);
   newMoveTimer = setTimeout(() => el.classList.remove("on"), 3200);
 }
-const nameOf = (a) => (a.F.boss ? a.F.name : `${NAMES[(a.id * 7) % NAMES.length]}`);
+const nameOf = (a) => (a.F.boss || a.F.clone ? a.F.name : `${NAMES[(a.id * 7) % NAMES.length]}`);
 function taunt(actor, kind) {
   const prev = taunts.get(actor.id);
   if (prev && performance.now() - prev.at < 2500) return;
@@ -975,7 +986,7 @@ function drawOverlay(w) {
   c.clearRect(0, 0, overlay.width, overlay.height);
   const p = w.player;
   for (const e of w.actors) {
-    if (e.team !== "enemy" || !e.alive || e.state === "enter") continue;
+    if (e.team !== "enemy" || !e.alive || e.state === "enter" || e.hidden) continue;
     const h = 1.95 * (e.F.scale ?? 1);
     const s = project(e.x, h + 0.35, e.z);
     if (!s) continue;
@@ -1021,7 +1032,7 @@ function drawOverlay(w) {
         }
       }
     }
-    if (e.F.boss || d > 22) continue;
+    if (e.F.boss || e.F.clone || d > 22) continue;
     const W = 58 * S, x0 = s.x - W / 2;
     c.fillStyle = "rgba(0,0,0,.55)";
     c.fillRect(x0 - S, s.y - S, W + 2 * S, 9 * S);
@@ -1099,7 +1110,8 @@ function drawOverlay(w) {
       c.strokeRect(-7 * S, -7 * S, 14 * S, 14 * S);
       c.restore();
     }
-  }
+  }  // avisos do chefe da névoa (preparação e passos), por cima da névoa
+  nevoaView.overlay(c, w, views, S);
 }
 
 // ------------------------------------------------------------------------------ eventos → efeitos
@@ -1111,6 +1123,12 @@ function handleEvents(w) {
     const v = e.who !== undefined ? views.get(e.who) : null;
     const actor = e.who !== undefined ? w.actors.find((a) => a.id === e.who) : null;
     const dir = e.dir !== undefined ? _d.set(Math.sin(e.dir), 0, Math.cos(e.dir)) : _d.set(0, 0, 0);
+    if (nevoaView.event(e, w, views)) continue;
+    // o clone é de água: espirra água em vez de sangue
+    if (actor?.F?.clone && (e.type === "hit" || e.type === "arrowHit")) {
+      nevoaView.splash(e.x, e.z, 1, (e.y ?? 1.1));
+      continue;
+    }
     switch (e.type) {
       case "swing": {
         const m = TUNING.moves[e.move];
@@ -1187,7 +1205,8 @@ function handleEvents(w) {
         fx.shake(0.7);
         sound.play("finisher");
         tint("rgba(140,0,0,1)", 0.35, 0.18);
-        callout("Execução", "#ff3020");
+        // sem texto na tela: o golpe fala por si
+        if (e.survived && v) v.executedAt = -1;
         break;
       case "parry":
         _hp.set(e.x, 1.35, e.z);
@@ -1506,6 +1525,7 @@ function helpHtml() {
 }
 
 function clearViews() {
+  nevoaView.reset();
   for (const v of views.values()) {
     v.a.root.removeFromParent();
     v.trail?.mesh.removeFromParent();
@@ -1531,10 +1551,13 @@ function landscape() {
   } catch {}
 }
 
-function start() {
+// modo: "ondas" (campanha, o Espadachim da Névoa é a última) ou "nevoa" (só o confronto com ele)
+let mode = "ondas";
+function start(m) {
+  if (typeof m === "string") mode = m;
   sound.unlock();
   clearViews();
-  world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty });
+  world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty, ...(mode === "nevoa" ? { waves: NEVOA_WAVES } : {}) });
   cam.yaw = cam.inputYaw = world.player.yaw;
   cam.px = world.player.x;
   cam.pz = world.player.z;
@@ -1560,7 +1583,7 @@ function showResult(w, win) {
     ["Ondas vencidas", `${win ? w.waves.length : w.wave} de ${w.waves.length}`],
     ["Tempo", `${Math.floor(s.time / 60)}:${String(Math.floor(s.time % 60)).padStart(2, "0")}`],
     ["Inimigos abatidos", s.kills],
-    ["Execuções", s.finishers],
+    ["Finalizações", s.finishers],
     ["Aparos perfeitos", s.parries],
     ["Esquivas perfeitas", s.perfectDodges],
     ["Maior série", s.bestCombo],
@@ -1587,9 +1610,10 @@ $("#pauseBtn").addEventListener("touchstart", (e) => {
   setPaused(true);
 });
 $("#resume").addEventListener("click", () => setPaused(false));
-$("#restart").addEventListener("click", start);
-$("#again").addEventListener("click", start);
-$("#play").addEventListener("click", start);
+$("#restart").addEventListener("click", () => start());
+$("#again").addEventListener("click", () => start());
+$("#play").addEventListener("click", () => start("ondas"));
+$("#playBoss").addEventListener("click", () => start("nevoa"));
 for (const b of document.querySelectorAll("#diff button"))
   b.addEventListener("click", () => {
     difficulty = b.dataset.d;
@@ -1663,6 +1687,12 @@ function frame(now) {
       kaelGear(v, actor);
     }
     animateView(v, actor, w, simDt);
+    if (v.kind === "nv") {
+      nevoaRim(v, actor, w);
+      // o clone estourado some
+      v.a.root.visible = !actor.gone;
+      if (v.trail && actor.gone) v.trail.mesh.visible = false;
+    }
     const d = camera.position.distanceTo(v.a.root.position);
     v.a.update(actor.state === "frozen" ? 0 : simDt, d, true, true);
     if (actor.team === "enemy") {
@@ -1679,6 +1709,7 @@ function frame(now) {
   updateCamera(rdt, w, look);
   if (!running && !world) cam.yaw += rdt * 0.08;
   if (simDt > 0) arrowFx(w);
+  nevoaView.frame(w, simDt > 0 ? simDt : 0, views, camera);
   fx.update(simDt > 0 ? simDt : rdt * 0.02, w.souls, w.arrows);
   arena.update(now / 1000, w.player);
   if (tintT > 0 && (tintT -= rdt) <= 0) hud.tint.style.opacity = 0;
@@ -1696,6 +1727,7 @@ load()
     showcase = createWorld({ seed: 1 });
     $("#play").disabled = false;
     $("#play").textContent = "Lutar";
+    $("#playBoss").disabled = false;
     requestAnimationFrame(frame);
   })
   .catch((e) => {
@@ -1703,4 +1735,4 @@ load()
     $("#play").textContent = "Erro ao carregar";
   });
 Object.defineProperty(L, "world", { get: () => world });
-Object.assign(L, { views, cam, start, input, scene, T, emptyInput });
+Object.assign(L, { views, cam, start, input, scene, T, emptyInput, forceNevoa });
