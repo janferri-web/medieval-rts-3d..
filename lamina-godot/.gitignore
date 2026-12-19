@@ -1,0 +1,6 @@
+.godot/
+build/
+*.tmp
+# binários dos addons: baixados por tools/preparar.sh
+addons/terrain_3d/bin/
+addons/zylann.voxel/bin/

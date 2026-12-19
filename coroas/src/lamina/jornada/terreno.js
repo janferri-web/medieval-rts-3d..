@@ -196,7 +196,7 @@ export function superficieEscada({ ax, az, bx, bz, y0, y1, hw = 1.6, patamar = 0
   const n = Math.max(1, Math.round((y1 - y0) / 0.18));
   const run = corrida / n, rise = (y1 - y0) / n;
   return {
-    tipo: 'escada', ax, az, bx, bz, y0, y1, hw, patamar, n, run, rise, len, ux, uz,
+    tipo: 'escada', ax, az, bx, bz, y0, y1, hw, patamar, patamarFim, n, run, rise, len, ux, uz,
     caixa: [Math.min(ax, bx) - hw - 1, Math.min(az, bz) - hw - 1, Math.max(ax, bx) + hw + 1, Math.max(az, bz) + hw + 1],
     alturaEm(x, z) {
       const rx = x - ax, rz = z - az;
@@ -215,7 +215,7 @@ export function superficieRet({ x, z, w, d, rot = 0, h, arco = 0, eixo = 'z' }) 
   const c = Math.cos(rot), s = Math.sin(rot);
   const R = Math.hypot(w, d) / 2 + 1;
   return {
-    tipo: 'piso', x, z, w, d, rot, h, arco,
+    tipo: 'piso', x, z, w, d, rot, h, arco, eixo,
     caixa: [x - R, z - R, x + R, z + R],
     alturaEm(px, pz) {
       const dx = px - x, dz = pz - z;
