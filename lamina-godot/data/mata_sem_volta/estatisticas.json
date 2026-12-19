@@ -1,0 +1,711 @@
+{
+ "rotas": {
+  "oeste": {
+   "comp": 520.7,
+   "n": 10,
+   "gapMin": 31.0,
+   "gapMax": 84.3,
+   "gapMedia": 52.1,
+   "sossego": [],
+   "eventos": [
+    [
+     62,
+     "candidato+tora",
+     "pg.tora2,g.kuroha2,g.yamabe"
+    ],
+    [
+     146,
+     "lobo",
+     "cr.lobos1"
+    ],
+    [
+     183,
+     "cobra+javali+lamacal",
+     "pg.lamacal2,cr.javali2,cr.viboras3"
+    ],
+    [
+     232,
+     "candidato+morto",
+     "g.himuro,cr.mortos4"
+    ],
+    [
+     276,
+     "urso",
+     "cr.urso2"
+    ],
+    [
+     359,
+     "fioSino+morto",
+     "cr.mortos3,pg.fio2"
+    ],
+    [
+     406,
+     "aranha+rival",
+     "cr.aranhas1,rv.akane"
+    ],
+    [
+     437,
+     "lobo+pedras",
+     "cr.lobos5,pg.pedras1"
+    ],
+    [
+     470,
+     "morto+vespeiro",
+     "cr.mortos7,pg.vespeiro2"
+    ],
+    [
+     502,
+     "centopeia",
+     "cr.centopeia"
+    ]
+   ],
+   "tAndar": 417,
+   "tLuta": 712,
+   "tLaterais": 74,
+   "laterais": [
+    "d1",
+    "ef1",
+    "d4",
+    "ef2",
+    "d7",
+    "ef4"
+   ],
+   "tMortes": 165,
+   "tRepoe": 32,
+   "tDuelos": 49,
+   "corredoresVistos": [
+    [
+     "rv.gorou",
+     "w7",
+     767,
+     809
+    ]
+   ],
+   "tTotal": 1448,
+   "nos": {
+    "S": 0,
+    "w1": 42,
+    "w2": 82,
+    "w3": 129,
+    "w4": 163,
+    "w5": 196,
+    "w6": 232,
+    "w7": 276,
+    "w8": 315,
+    "w9": 353,
+    "w10": 406,
+    "w11": 437,
+    "w12": 470,
+    "F": 502,
+    "G": 521
+   }
+  },
+  "centro": {
+   "comp": 404.9,
+   "n": 9,
+   "gapMin": 31.5,
+   "gapMax": 63.7,
+   "gapMedia": 45.0,
+   "sossego": [],
+   "eventos": [
+    [
+     41,
+     "candidato+fosso",
+     "pg.fosso1,g.kuroha1"
+    ],
+    [
+     86,
+     "candidato",
+     "g.iwafune"
+    ],
+    [
+     150,
+     "candidato+cobra+morto+rede",
+     "cr.mortos1,cr.viboras5,pg.rede1,g.hasunuma"
+    ],
+    [
+     186,
+     "rival",
+     "rv.reiko"
+    ],
+    [
+     239,
+     "candidato+capimSeco+cobra",
+     "cr.viboras2,pg.capim1,g.hibana"
+    ],
+    [
+     289,
+     "lobo+morto",
+     "cr.mortos5,cr.lobos4"
+    ],
+    [
+     321,
+     "javali",
+     "cr.javali"
+    ],
+    [
+     354,
+     "morto+nevoaVenenosa",
+     "cr.mortos6,pg.nevoa1"
+    ],
+    [
+     386,
+     "centopeia",
+     "cr.centopeia"
+    ]
+   ],
+   "tAndar": 324,
+   "tLuta": 712,
+   "tLaterais": 49,
+   "laterais": [
+    "d3",
+    "ef2",
+    "d6"
+   ],
+   "tMortes": 165,
+   "tRepoe": 18,
+   "tDuelos": 49,
+   "corredoresVistos": [
+    [
+     "rv.ren",
+     "c2",
+     280,
+     318
+    ]
+   ],
+   "tTotal": 1317,
+   "nos": {
+    "S": 0,
+    "a1": 24,
+    "c1": 54,
+    "c2": 86,
+    "c3": 110,
+    "c4": 154,
+    "c5": 186,
+    "c6": 220,
+    "c7": 254,
+    "c8": 289,
+    "c9": 321,
+    "c10": 354,
+    "F": 386,
+    "G": 405
+   }
+  },
+  "leste": {
+   "comp": 658.0,
+   "n": 13,
+   "gapMin": 20.0,
+   "gapMax": 106.7,
+   "gapMedia": 50.6,
+   "sossego": [
+    [
+     364,
+     470
+    ]
+   ],
+   "eventos": [
+    [
+     69,
+     "cobra",
+     "cr.viboras1"
+    ],
+    [
+     112,
+     "fosso",
+     "pg.fosso2"
+    ],
+    [
+     155,
+     "vespeiro",
+     "pg.vespeiro1"
+    ],
+    [
+     200,
+     "cobra+rival",
+     "cr.viboras6,rv.sango"
+    ],
+    [
+     220,
+     "aguaTroncos+morto",
+     "pg.troncos,cr.mortos2"
+    ],
+    [
+     287,
+     "lobo",
+     "cr.lobos3"
+    ],
+    [
+     316,
+     "candidato+rede",
+     "pg.rede2,g.somaya"
+    ],
+    [
+     364,
+     "capimSeco+rival",
+     "pg.capim2,rv.hotaru"
+    ],
+    [
+     470,
+     "aranha",
+     "cr.aranhas4"
+    ],
+    [
+     519,
+     "urso",
+     "cr.urso"
+    ],
+    [
+     573,
+     "morto",
+     "cr.mortos8"
+    ],
+    [
+     616,
+     "pedras",
+     "pg.pedras2"
+    ],
+    [
+     639,
+     "centopeia",
+     "cr.centopeia"
+    ]
+   ],
+   "tAndar": 526,
+   "tLuta": 651,
+   "tLaterais": 90,
+   "laterais": [
+    "d2",
+    "tp",
+    "d5",
+    "rC",
+    "d8",
+    "ef3"
+   ],
+   "tMortes": 165,
+   "tRepoe": 27,
+   "tDuelos": 98,
+   "corredoresVistos": [
+    [
+     "rv.mizuchi",
+     "e2",
+     212,
+     160
+    ],
+    [
+     "rv.tetsu",
+     "e2",
+     212,
+     193
+    ]
+   ],
+   "tTotal": 1558,
+   "nos": {
+    "S": 0,
+    "e1": 44,
+    "e2": 90,
+    "e3": 135,
+    "e4": 174,
+    "e5": 200,
+    "e6": 240,
+    "e7": 287,
+    "e8": 328,
+    "TO": 364,
+    "e9": 395,
+    "rW": 433,
+    "e10": 470,
+    "rN": 519,
+    "e11": 555,
+    "e12": 601,
+    "F": 639,
+    "G": 658
+   }
+  }
+ },
+ "larguraMin": {
+  "S-a1": 5.67,
+  "a1-c1": 5.71,
+  "c1-c2": 5.87,
+  "c2-c3": 198.0,
+  "S-w1": 5.14,
+  "w1-w2": 4.75,
+  "w2-w3": 4.51,
+  "w3-w4": 5.42,
+  "w2-wl1": 4.13,
+  "wl1-wl2": 4.17,
+  "wl2-w3": 4.8,
+  "wl1-d1": 4.2,
+  "S-e1": 4.98,
+  "e1-e2": 5.11,
+  "e2-e3": 4.8,
+  "e3-e4": 4.77,
+  "e4-e5": 5.6,
+  "e3-d2": 4.46,
+  "c1-x1": 4.53,
+  "x1-w2": 4.15,
+  "c2-x2": 4.17,
+  "x2-e4": 4.2,
+  "c2-d3": 5.01,
+  "w4-ef1": 4.56,
+  "w4-w5": 5.21,
+  "w5-w6": 5.01,
+  "c4-c5": 5.87,
+  "c5-c6": 5.87,
+  "c6-c7": 5.71,
+  "w6-w7": 5.17,
+  "w7-w8": 4.88,
+  "w8-w9": 4.56,
+  "w6-c5": 4.13,
+  "c5-T": 5.17,
+  "T-w8": 4.13,
+  "w9-c7": 4.15,
+  "w7-d4": 4.15,
+  "c7-ef2": 4.28,
+  "e6-e7": 4.97,
+  "e7-e8": 5.01,
+  "e8-TO": 4.77,
+  "TO-e9": 5.14,
+  "e6-tp0": 4.15,
+  "c6-TO": 4.15,
+  "rSE-d5": 4.64,
+  "c7-c8": 6.11,
+  "c8-c9": 5.51,
+  "c9-c10": 5.21,
+  "c10-F": 5.87,
+  "w10-w11": 4.8,
+  "w11-w12": 5.03,
+  "w12-F": 5.43,
+  "e9-rW": 5.01,
+  "rW-e10": 4.68,
+  "e10-rN": 4.68,
+  "rW-rC": 4.76,
+  "c9-e10": 4.65,
+  "e8-rSE": 4.35,
+  "rSE-e9": 4.65,
+  "rN-e11": 4.56,
+  "e11-e12": 4.2,
+  "e12-F": 4.99,
+  "F-G": 198.0,
+  "c9-pd5": 5.01,
+  "pd5-w11": 4.15,
+  "c8-d6": 4.46,
+  "w10-d7": 4.13,
+  "rN-d8": 4.15,
+  "rN-ef3": 4.35,
+  "w11-ef4": 4.46
+ },
+ "becos": [
+  "d1",
+  "d2",
+  "d3",
+  "tp",
+  "d4",
+  "d5",
+  "rC",
+  "d6",
+  "d7",
+  "d8"
+ ],
+ "enfeiticadas": 4,
+ "lacos": 12,
+ "vegetacao": {
+  "floresta_tiradas": 7794,
+  "novas": {
+   "cedar_0": 268,
+   "cedar_1": 301,
+   "cedar_2": 242,
+   "cedarYoung_0": 36,
+   "cedarYoung_1": 42,
+   "cedarYoung_2": 36,
+   "bamboo_0": 288,
+   "bamboo_1": 279,
+   "bamboo_2": 284,
+   "pine_0": 239,
+   "pine_1": 243,
+   "pine_2": 221,
+   "fern_0": 476,
+   "fern_1": 506,
+   "fern_2": 479,
+   "grassTall_0": 372,
+   "grassTall_1": 377,
+   "shrub_0": 929,
+   "shrub_1": 972,
+   "shrub_2": 868,
+   "mossRock_0": 271,
+   "mossRock_1": 241,
+   "mossRock_2": 272,
+   "mossRock_3": 270,
+   "log_0": 55,
+   "log_1": 48,
+   "log_2": 60,
+   "stump_2": 513,
+   "flowers_0": 32,
+   "flowers_1": 22,
+   "flowers_2": 27,
+   "flowers_3": 26
+  },
+  "variantesUnidas": {
+   "cedar_1": "cedar_0",
+   "cedarYoung_1": "cedarYoung_0",
+   "cedarYoung_2": "cedarYoung_0",
+   "bamboo_1": "bamboo_0",
+   "bamboo_2": "bamboo_0",
+   "maple_0": "fora",
+   "maple_1": "fora",
+   "maple_2": "fora",
+   "pine_1": "pine_0",
+   "pine_2": "pine_0",
+   "fern_1": "fern_0",
+   "fern_2": "fern_0",
+   "grassTall_1": "grassTall_0",
+   "shrub_1": "shrub_0",
+   "shrub_2": "shrub_0",
+   "mossRock_1": "mossRock_0",
+   "mossRock_2": "mossRock_0",
+   "mossRock_3": "mossRock_0",
+   "log_1": "log_0",
+   "log_2": "log_0",
+   "stump_1": "stump_0",
+   "stump_2": "stump_0",
+   "reeds_1": "reeds_0",
+   "flowers_1": "flowers_0",
+   "flowers_2": "flowers_0",
+   "flowers_3": "flowers_0"
+  },
+  "instancias": 17109,
+  "porGrupo": {
+   "cedar_0": 648,
+   "cedar_2": 274,
+   "cedarYoung_0": 241,
+   "bamboo_0": 2969,
+   "pine_0": 737,
+   "fern_0": 3283,
+   "grassTall_0": 2242,
+   "shrub_0": 2947,
+   "mossRock_0": 1150,
+   "log_0": 179,
+   "stump_0": 565,
+   "reeds_0": 783,
+   "flowers_0": 1091
+  },
+  "unicas": 47,
+  "fitas": 33
+ },
+ "orcamento": {
+  "mata_celular": {
+   "cameras": 73,
+   "drawMedia": 236,
+   "drawMax": 364,
+   "sombraMedia": 131,
+   "sombraMax": 177,
+   "triMedia": 600128,
+   "triMax": 1340362,
+   "multimeshes": 1127
+  },
+  "mata_pc": {
+   "cameras": 73,
+   "drawMedia": 295,
+   "drawMax": 484,
+   "sombraMedia": 170,
+   "sombraMax": 224,
+   "triMedia": 784285,
+   "triMax": 1637602,
+   "multimeshes": 1130
+  },
+  "floresta_celular": {
+   "cameras": 13,
+   "drawMedia": 712,
+   "drawMax": 814,
+   "sombraMedia": 225,
+   "sombraMax": 257,
+   "triMedia": 538141,
+   "triMax": 713790,
+   "multimeshes": 3185
+  },
+  "floresta_pc": {
+   "cameras": 13,
+   "drawMedia": 1041,
+   "drawMax": 1147,
+   "sombraMedia": 297,
+   "sombraMax": 334,
+   "triMedia": 770447,
+   "triMax": 896094,
+   "multimeshes": 3256
+  },
+  "resumo": "celular: 236 draw calls em média (máx. 364) + 131 de sombra (máx. 177), 600 mil tri (máx. 1340 mil); Floresta pelo mesmo método: 712 (máx. 814) + 225 de sombra. PC: mata 295 / Floresta 1041 (Floresta medida no PC ≈ 160)"
+ },
+ "chegadas": [
+  [
+   "rv.jun",
+   780,
+   "rival, rota oeste"
+  ],
+  [
+   "rv.reiko",
+   900,
+   "rival, rota centro"
+  ],
+  [
+   "rv.mizuchi",
+   1020,
+   "rival, rota leste"
+  ],
+  [
+   "rv.tetsu",
+   1140,
+   "rival, rota leste"
+  ],
+  [
+   "rv.akane",
+   1260,
+   "rival, rota oeste"
+  ],
+  [
+   "rv.gorou",
+   1380,
+   "rival, rota oeste"
+  ],
+  [
+   "cd.05",
+   1414,
+   "candidato hasunuma"
+  ],
+  [
+   "cd.06",
+   1420,
+   "candidato hasunuma"
+  ],
+  [
+   "cd.07",
+   1426,
+   "candidato hasunuma"
+  ],
+  [
+   "cd.10",
+   1429,
+   "candidato tomori"
+  ],
+  [
+   "cd.11",
+   1435,
+   "candidato tomori"
+  ],
+  [
+   "cd.01",
+   1518,
+   "candidato kuroha"
+  ],
+  [
+   "cd.02",
+   1524,
+   "candidato kuroha"
+  ],
+  [
+   "cd.12",
+   1524,
+   "candidato yamabe"
+  ],
+  [
+   "cd.14",
+   1524,
+   "candidato kuroha"
+  ],
+  [
+   "rv.daigo",
+   1530,
+   "rival, rota centro"
+  ],
+  [
+   "cd.13",
+   1530,
+   "candidato yamabe"
+  ],
+  [
+   "cd.15",
+   1530,
+   "candidato kuroha"
+  ],
+  [
+   "cd.24",
+   1590,
+   "candidato himuro"
+  ],
+  [
+   "cd.25",
+   1610,
+   "candidato himuro"
+  ],
+  [
+   "cd.18",
+   1643,
+   "candidato somaya"
+  ],
+  [
+   "cd.19",
+   1649,
+   "candidato somaya"
+  ],
+  [
+   "rv.ren",
+   1650,
+   "rival, rota centro"
+  ],
+  [
+   "rv.sango",
+   1770,
+   "rival, rota leste"
+  ]
+ ],
+ "densidade": null,
+ "embatesPassagem": [
+  [
+   "E1",
+   "rv.daigo",
+   388
+  ],
+  [
+   "E1",
+   "g.iwafune",
+   1200
+  ],
+  [
+   "E2",
+   "rv.tetsu",
+   423
+  ],
+  [
+   "E2",
+   "g.kanaya",
+   406
+  ],
+  [
+   "E3",
+   "rv.gorou",
+   706
+  ],
+  [
+   "E3",
+   "g.himuro",
+   1300
+  ],
+  [
+   "E4",
+   "g.shiose",
+   706
+  ],
+  [
+   "E6",
+   "g.somaya",
+   1320
+  ],
+  [
+   "E7",
+   "g.hibana",
+   1200
+  ],
+  [
+   "E5",
+   "rv.hotaru",
+   1199
+  ]
+ ]
+}

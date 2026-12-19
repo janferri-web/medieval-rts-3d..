@@ -1,0 +1,842 @@
+{
+ "formato": 1,
+ "nota": "Ciclo do dia e zonas visuais da Missão 1 (design/missao1/BRIEF.md § 3b). Destinado a game/mundo/ciclo_dia.gd (ainda não escrito). Este arquivo é do ambiente: tools/mata_sem_volta/gerar.py NÃO o reescreve. Regra de fusão: as seções `ciclo` e `zonas` daqui valem sobre as de mesmo nome em ambiente.json (chave a chave no primeiro nível); ambiente.json continua sendo a base (sol, neblina, céu da tarde, luzes pontuais).",
+ "ciclo": {
+  "segundos_por_dia": 1200,
+  "hora_inicial": 5.6,
+  "nota": "hora 0–24, só visual e sonora (nunca entra na sim). Cores sRGB. sol/lua = [azimute°, elevação°]; azimute a partir do norte (+z) girando para leste (+x). A luz direcional é o sol acima do horizonte e a lua abaixo (mesma luz, reapontada; energia × smoothstep(0, cruzamento_graus, |elev. sol|) para esconder a troca). nevoa_fim multiplica o fim de ambiente.json (120 m PC / 100 m celular); nevoa_altura = densidade da névoa baixa; lanternas 0–1; heroi multiplica a luz de preenchimento; olhos = brilho dos olhos das criaturas 0–1.",
+  "cruzamento_graus": 3.0,
+  "elevacao_minima_luz": 7.0,
+  "intervalo_ceu": 0.5,
+  "etapas": [
+   {
+    "id": "amanhecer",
+    "de": 4.9
+   },
+   {
+    "id": "dia",
+    "de": 7.6
+   },
+   {
+    "id": "tarde",
+    "de": 15.0
+   },
+   {
+    "id": "anoitecer",
+    "de": 17.9
+   },
+   {
+    "id": "noite",
+    "de": 19.6
+   }
+  ],
+  "quadros": [
+   {
+    "nome": "meia_noite",
+    "hora": 0.0,
+    "sol": [
+     0,
+     -50
+    ],
+    "lua": [
+     170,
+     46
+    ],
+    "luz_cor": "#a9bde6",
+    "luz_energia": 0.34,
+    "amb_cor": "#44527a",
+    "amb_energia": 0.36,
+    "nevoa_cor": "#2c3852",
+    "nevoa_fim": 0.85,
+    "nevoa_curva": 0.7,
+    "nevoa_altura": 0.02,
+    "ceu_baixo": "#2a3650",
+    "ceu_meio": "#1a2540",
+    "ceu_topo": "#0a1126",
+    "nuvem": "#424c64",
+    "cobertura": 0.42,
+    "halo": "#000000",
+    "lua_cor": "#dfe8ff",
+    "estrelas": 1.0,
+    "exposicao": 1.1,
+    "lanternas": 1.0,
+    "heroi": 1.6,
+    "olhos": 1.0
+   },
+   {
+    "nome": "antes_da_aurora",
+    "hora": 4.6,
+    "sol": [
+     60,
+     -10
+    ],
+    "lua": [
+     250,
+     22
+    ],
+    "luz_cor": "#9fb0d8",
+    "luz_energia": 0.24,
+    "amb_cor": "#4c5674",
+    "amb_energia": 0.36,
+    "nevoa_cor": "#4a5068",
+    "nevoa_fim": 0.7,
+    "nevoa_curva": 0.7,
+    "nevoa_altura": 0.05,
+    "ceu_baixo": "#62607e",
+    "ceu_meio": "#303c5e",
+    "ceu_topo": "#141e3a",
+    "nuvem": "#5c6078",
+    "cobertura": 0.45,
+    "halo": "#b07a8a",
+    "lua_cor": "#dfe8ff",
+    "estrelas": 0.6,
+    "exposicao": 1.08,
+    "lanternas": 1.0,
+    "heroi": 1.5,
+    "olhos": 0.8
+   },
+   {
+    "nome": "amanhecer",
+    "hora": 6.1,
+    "sol": [
+     75,
+     8
+    ],
+    "lua": [
+     262,
+     6
+    ],
+    "luz_cor": "#ffbe96",
+    "luz_energia": 0.48,
+    "amb_cor": "#8c8aa2",
+    "amb_energia": 0.36,
+    "nevoa_cor": "#c4a8a4",
+    "nevoa_fim": 0.55,
+    "nevoa_curva": 0.7,
+    "nevoa_altura": 0.09,
+    "ceu_baixo": "#f0b690",
+    "ceu_meio": "#c6a2ac",
+    "ceu_topo": "#6f86b0",
+    "nuvem": "#f4c4aa",
+    "cobertura": 0.5,
+    "halo": "#ff9e70",
+    "lua_cor": "#e8ecf4",
+    "estrelas": 0.0,
+    "exposicao": 1.0,
+    "lanternas": 0.35,
+    "heroi": 1.15,
+    "olhos": 0.2
+   },
+   {
+    "nome": "manha",
+    "hora": 8.6,
+    "sol": [
+     105,
+     32
+    ],
+    "lua": [
+     280,
+     -20
+    ],
+    "luz_cor": "#fbe6c8",
+    "luz_energia": 0.64,
+    "amb_cor": "#92a4b6",
+    "amb_energia": 0.36,
+    "nevoa_cor": "#a6b4ae",
+    "nevoa_fim": 0.9,
+    "nevoa_curva": 0.66,
+    "nevoa_altura": 0.02,
+    "ceu_baixo": "#c4d0d0",
+    "ceu_meio": "#a6bed2",
+    "ceu_topo": "#6a8ebe",
+    "nuvem": "#f2f2ee",
+    "cobertura": 0.5,
+    "halo": "#ffe6c0",
+    "lua_cor": "#e8ecf4",
+    "estrelas": 0.0,
+    "exposicao": 0.95,
+    "lanternas": 0.0,
+    "heroi": 1.0,
+    "olhos": 0.0
+   },
+   {
+    "nome": "dia",
+    "hora": 12.5,
+    "sol": [
+     185,
+     56
+    ],
+    "lua": [
+     330,
+     -50
+    ],
+    "luz_cor": "#fff4e4",
+    "luz_energia": 0.72,
+    "amb_cor": "#9caebe",
+    "amb_energia": 0.38,
+    "nevoa_cor": "#aebab4",
+    "nevoa_fim": 1.05,
+    "nevoa_curva": 0.64,
+    "nevoa_altura": 0.0,
+    "ceu_baixo": "#c8d4d4",
+    "ceu_meio": "#a4c0d8",
+    "ceu_topo": "#5c86c0",
+    "nuvem": "#f6f6f4",
+    "cobertura": 0.48,
+    "halo": "#fff0d8",
+    "lua_cor": "#e8ecf4",
+    "estrelas": 0.0,
+    "exposicao": 0.95,
+    "lanternas": 0.0,
+    "heroi": 1.0,
+    "olhos": 0.0
+   },
+   {
+    "nome": "tarde",
+    "hora": 16.0,
+    "sol": [
+     238,
+     19
+    ],
+    "lua": [
+     40,
+     -30
+    ],
+    "luz_cor": "#e9c49a",
+    "luz_energia": 0.66,
+    "amb_cor": "#788387",
+    "amb_energia": 0.33,
+    "nevoa_cor": "#8e998f",
+    "nevoa_fim": 1.0,
+    "nevoa_curva": 0.62,
+    "nevoa_altura": 0.0,
+    "ceu_baixo": "#c6c4b2",
+    "ceu_meio": "#a4b2ba",
+    "ceu_topo": "#7f93a6",
+    "nuvem": "#ece6da",
+    "cobertura": 0.5,
+    "halo": "#ffd8a0",
+    "lua_cor": "#e8ecf4",
+    "estrelas": 0.0,
+    "exposicao": 0.95,
+    "lanternas": 0.0,
+    "heroi": 1.0,
+    "olhos": 0.0
+   },
+   {
+    "nome": "anoitecer",
+    "hora": 18.3,
+    "sol": [
+     262,
+     3
+    ],
+    "lua": [
+     100,
+     8
+    ],
+    "luz_cor": "#ffb080",
+    "luz_energia": 0.44,
+    "amb_cor": "#6e6680",
+    "amb_energia": 0.34,
+    "nevoa_cor": "#86707a",
+    "nevoa_fim": 0.85,
+    "nevoa_curva": 0.66,
+    "nevoa_altura": 0.03,
+    "ceu_baixo": "#ee9058",
+    "ceu_meio": "#a46c86",
+    "ceu_topo": "#383a70",
+    "nuvem": "#d8907e",
+    "cobertura": 0.5,
+    "halo": "#ff8040",
+    "lua_cor": "#f0f0f6",
+    "estrelas": 0.25,
+    "exposicao": 1.0,
+    "lanternas": 0.7,
+    "heroi": 1.25,
+    "olhos": 0.5
+   },
+   {
+    "nome": "crepusculo",
+    "hora": 19.3,
+    "sol": [
+     275,
+     -8
+    ],
+    "lua": [
+     110,
+     18
+    ],
+    "luz_cor": "#9aa2d4",
+    "luz_energia": 0.22,
+    "amb_cor": "#4e4e74",
+    "amb_energia": 0.36,
+    "nevoa_cor": "#4a4866",
+    "nevoa_fim": 0.8,
+    "nevoa_curva": 0.68,
+    "nevoa_altura": 0.03,
+    "ceu_baixo": "#6c4c70",
+    "ceu_meio": "#3a3662",
+    "ceu_topo": "#161a3c",
+    "nuvem": "#584a66",
+    "cobertura": 0.45,
+    "halo": "#a04a5a",
+    "lua_cor": "#e8eeff",
+    "estrelas": 0.75,
+    "exposicao": 1.08,
+    "lanternas": 1.0,
+    "heroi": 1.5,
+    "olhos": 0.9
+   },
+   {
+    "nome": "noite",
+    "hora": 21.0,
+    "sol": [
+     320,
+     -35
+    ],
+    "lua": [
+     140,
+     34
+    ],
+    "luz_cor": "#a9bde6",
+    "luz_energia": 0.32,
+    "amb_cor": "#44527a",
+    "amb_energia": 0.36,
+    "nevoa_cor": "#2e3a54",
+    "nevoa_fim": 0.85,
+    "nevoa_curva": 0.7,
+    "nevoa_altura": 0.02,
+    "ceu_baixo": "#2a3650",
+    "ceu_meio": "#1a2540",
+    "ceu_topo": "#0a1126",
+    "nuvem": "#444e66",
+    "cobertura": 0.42,
+    "halo": "#000000",
+    "lua_cor": "#dfe8ff",
+    "estrelas": 1.0,
+    "exposicao": 1.1,
+    "lanternas": 1.0,
+    "heroi": 1.6,
+    "olhos": 1.0
+   }
+  ],
+  "lanternas": {
+   "nota": "luzes da noite tiradas de regiao.json → terreno.obstaculos (o cenario.json da Mata tem `luzes` vazio). Só as mais perto acendem (ambiente.json → luzesPontuais.maximo/maximoCelular).",
+   "tipos": {
+    "stoneLantern": {
+     "cor": "#ffb45a",
+     "intensidade": 1.4,
+     "altura": 1.05,
+     "tremula": true,
+     "brilho": 0.9
+    },
+    "campfire": {
+     "cor": "#ff8a3a",
+     "intensidade": 2.6,
+     "altura": 0.6,
+     "tremula": true,
+     "brilho": 1.6
+    }
+   }
+  }
+ },
+ "zonas": {
+  "nota": "8 zonas por posição (x leste, z norte). Peso de uma área [x, z, r] = 1 − smoothstep(r, r + borda, d); linhas usam a distância à polilinha com meia_largura. A zona padrão completa até 1. Tintas multiplicam a cor da hora; nevoa_fim multiplica; nevoa_altura soma. relevo/vegetacao/chao/props = pedido ao gerador do mapa, a cena não lê.",
+  "padrao": "mata_velha",
+  "borda": 22,
+  "suavizar_s": 1.5,
+  "lista": [
+   {
+    "id": "orla_bambu",
+    "nome": "Orla de bambu",
+    "areas": [
+     [
+      -141,
+      -176,
+      32
+     ],
+     [
+      -69,
+      -176,
+      32
+     ],
+     [
+      3,
+      -176,
+      32
+     ],
+     [
+      75,
+      -176,
+      32
+     ],
+     [
+      143,
+      -172,
+      29
+     ]
+    ],
+    "luz_tint": "#fff6dc",
+    "luz_mult": 1.0,
+    "amb_tint": "#eef4d4",
+    "amb_mult": 1.08,
+    "nevoa_tint": "#e6ecc2",
+    "nevoa_fim": 1.1,
+    "nevoa_altura": 0.0,
+    "paleta": {
+     "chao": "#8a7448",
+     "massa": "#9aa860",
+     "destaque": "#d8cc8a"
+    },
+    "relevo": "plano, suave; trilha larga e clara",
+    "vegetacao": {
+     "bamboo": 0.7,
+     "cedarYoung": 0.15,
+     "fern": 0.1,
+     "grassTall": 0.05
+    },
+    "chao": "folhas secas de bambu (terra clara, amarelada)",
+    "props": [
+     "stoneLantern",
+     "jizo",
+     "fita nos troncos"
+    ],
+    "idMapa": "orlaBambu"
+   },
+   {
+    "id": "mata_velha",
+    "nome": "Mata velha",
+    "areas": [
+     [
+      7,
+      8,
+      50
+     ],
+     [
+      -67,
+      88,
+      44
+     ],
+     [
+      -19,
+      -110,
+      34
+     ],
+     [
+      103,
+      170,
+      32
+     ],
+     [
+      -145,
+      126,
+      28
+     ]
+    ],
+    "luz_tint": "#f4f0e0",
+    "luz_mult": 0.82,
+    "amb_tint": "#c6dcbc",
+    "amb_mult": 0.86,
+    "nevoa_tint": "#8c9c84",
+    "nevoa_fim": 0.82,
+    "nevoa_altura": 0.02,
+    "paleta": {
+     "chao": "#4a3c28",
+     "massa": "#2f4a2a",
+     "destaque": "#6a8a3a"
+    },
+    "relevo": "ondulado, raízes altas como paredes; clareiras pequenas",
+    "vegetacao": {
+     "cedar": 0.5,
+     "maple": 0.1,
+     "fern": 0.15,
+     "mossRock": 0.1,
+     "log": 0.08,
+     "stump": 0.07
+    },
+    "chao": "terra escura com musgo",
+    "props": [
+     "log",
+     "mossRock",
+     "raízes gigantes",
+     "smallShrine"
+    ],
+    "idMapa": "mataVelha"
+   },
+   {
+    "id": "campina",
+    "nome": "Campina aberta",
+    "areas": [
+     [
+      -113,
+      -84,
+      60
+     ],
+     [
+      -157,
+      -4,
+      16
+     ],
+     [
+      -127,
+      2,
+      12
+     ]
+    ],
+    "luz_tint": "#fff0d0",
+    "luz_mult": 1.12,
+    "amb_tint": "#fff2dc",
+    "amb_mult": 1.1,
+    "nevoa_tint": "#ece0b8",
+    "nevoa_fim": 1.35,
+    "nevoa_altura": 0.0,
+    "paleta": {
+     "chao": "#8c7a48",
+     "massa": "#b09650",
+     "destaque": "#e0c070"
+    },
+    "relevo": "aberto, colinas baixas; poucas paredes (moitas e pedras), visão longa",
+    "vegetacao": {
+     "grassTall": 0.6,
+     "flowers": 0.1,
+     "shrub": 0.15,
+     "pine": 0.1,
+     "maple": 0.05
+    },
+    "chao": "capim seco dourado",
+    "props": [
+     "watchTower",
+     "pedras isoladas",
+     "capim em chamas (perigo ca)"
+    ],
+    "idMapa": "campina"
+   },
+   {
+    "id": "rio",
+    "nome": "Rio e riachos",
+    "luz_tint": "#eef6ff",
+    "luz_mult": 1.0,
+    "amb_tint": "#dcecf2",
+    "amb_mult": 1.02,
+    "nevoa_tint": "#c8dce0",
+    "nevoa_fim": 0.9,
+    "nevoa_altura": 0.05,
+    "paleta": {
+     "chao": "#5a5444",
+     "massa": "#3e5a40",
+     "destaque": "#86b9b0"
+    },
+    "relevo": "margens baixas, rio com 2–3 pontes (pedra, corda, tronco), riachos rasos, cachoeira a oeste",
+    "vegetacao": {
+     "reeds": 0.35,
+     "fern": 0.2,
+     "mossRock": 0.2,
+     "maple": 0.1,
+     "cedarYoung": 0.15
+    },
+    "chao": "cascalho de rio e lama nas margens",
+    "props": [
+     "ponte de pedra",
+     "ponte de corda",
+     "tronco caído",
+     "pedras do rio"
+    ],
+    "idMapa": "rio",
+    "areas": [
+     [
+      -119,
+      38,
+      25
+     ],
+     [
+      145,
+      -80,
+      22
+     ],
+     [
+      95,
+      -70,
+      21
+     ],
+     [
+      27,
+      -66,
+      21
+     ],
+     [
+      -19,
+      -56,
+      19
+     ],
+     [
+      -53,
+      -34,
+      16
+     ],
+     [
+      -77,
+      -6,
+      16
+     ],
+     [
+      -153,
+      70,
+      13
+     ],
+     [
+      61,
+      -52,
+      12
+     ],
+     [
+      -165,
+      92,
+      8
+     ],
+     [
+      -87,
+      18,
+      7
+     ],
+     [
+      57,
+      -74,
+      6
+     ]
+    ]
+   },
+   {
+    "id": "pedreiras",
+    "nome": "Pedreiras",
+    "areas": [
+     [
+      113,
+      4,
+      58
+     ],
+     [
+      137,
+      106,
+      34
+     ],
+     [
+      83,
+      -116,
+      28
+     ],
+     [
+      139,
+      -122,
+      22
+     ],
+     [
+      79,
+      88,
+      19
+     ]
+    ],
+    "luz_tint": "#f6f2ec",
+    "luz_mult": 1.05,
+    "amb_tint": "#e6e2de",
+    "amb_mult": 1.06,
+    "nevoa_tint": "#d0ccc4",
+    "nevoa_fim": 1.15,
+    "nevoa_altura": 0.0,
+    "paleta": {
+     "chao": "#7a746a",
+     "massa": "#4a4e48",
+     "destaque": "#a8a090"
+    },
+    "relevo": "rocha nua em degraus, paredes de pedra, pedras soltas (pedras rolando)",
+    "vegetacao": {
+     "pine": 0.5,
+     "mossRock": 0.35,
+     "shrub": 0.15
+    },
+    "chao": "rocha cinza e cascalho",
+    "props": [
+     "mossRock grande",
+     "stoneWall",
+     "pedras rolando (pe)"
+    ],
+    "idMapa": "pedreiras"
+   },
+   {
+    "id": "penhasco",
+    "nome": "Penhasco",
+    "areas": [
+     [
+      39,
+      170,
+      16
+     ],
+     [
+      9,
+      174,
+      11
+     ],
+     [
+      65,
+      166,
+      7
+     ],
+     [
+      61,
+      180,
+      5
+     ]
+    ],
+    "luz_tint": "#fbf6ee",
+    "luz_mult": 1.1,
+    "amb_tint": "#e2eaf6",
+    "amb_mult": 1.06,
+    "nevoa_tint": "#dce4f0",
+    "nevoa_fim": 1.6,
+    "nevoa_altura": 0.0,
+    "paleta": {
+     "chao": "#6a6458",
+     "massa": "#3a4a40",
+     "destaque": "#c8d4e0"
+    },
+    "relevo": "trilha de 3–4 m na beira de um paredão de 15–25 m; do lado de fora, queda com a mata lá embaixo e a Torre Final ao longe",
+    "vegetacao": {
+     "pine": 0.6,
+     "mossRock": 0.3,
+     "shrub": 0.1
+    },
+    "chao": "rocha e terra batida",
+    "props": [
+     "cerca quebrada",
+     "pinheiro torto na borda"
+    ],
+    "idMapa": "penhasco"
+   },
+   {
+    "id": "campo_batalha",
+    "nome": "Campo de batalha antigo",
+    "areas": [
+     [
+      7,
+      80,
+      24
+     ],
+     [
+      39,
+      96,
+      7
+     ],
+     [
+      39,
+      62,
+      6
+     ]
+    ],
+    "luz_tint": "#ece8e0",
+    "luz_mult": 0.95,
+    "amb_tint": "#cfccc8",
+    "amb_mult": 0.95,
+    "nevoa_tint": "#a4a09a",
+    "nevoa_fim": 0.85,
+    "nevoa_altura": 0.03,
+    "paleta": {
+     "chao": "#5e5a52",
+     "massa": "#4a4a3e",
+     "destaque": "#7a3a2a"
+    },
+    "relevo": "plano com valas e montes baixos (covas); sem paredes altas no meio",
+    "vegetacao": {
+     "stump": 0.35,
+     "shrub": 0.25,
+     "grassTall": 0.2,
+     "log": 0.2
+    },
+    "chao": "terra cinza, pouca grama",
+    "props": [
+     "bannerPole rasgado",
+     "weaponRack",
+     "lâminas enferrujadas",
+     "woodenCart",
+     "tent"
+    ],
+    "idMapa": "campoBatalha"
+   },
+   {
+    "id": "bosque_nevoa",
+    "nome": "Bosque da névoa",
+    "areas": [
+     [
+      -87,
+      164,
+      34
+     ],
+     [
+      -21,
+      154,
+      24
+     ],
+     [
+      -41,
+      188,
+      10
+     ],
+     [
+      -5,
+      190,
+      10
+     ],
+     [
+      15,
+      140,
+      9
+     ]
+    ],
+    "luz_tint": "#eaeef6",
+    "luz_mult": 0.8,
+    "amb_tint": "#d8e0ec",
+    "amb_mult": 1.0,
+    "nevoa_tint": "#dce4ec",
+    "nevoa_fim": 0.55,
+    "nevoa_altura": 0.12,
+    "paleta": {
+     "chao": "#5a5a5a",
+     "massa": "#8a9090",
+     "destaque": "#b8302a"
+    },
+    "relevo": "suave, chão baixo onde a névoa assenta",
+    "vegetacao": {
+     "cedarYoung": 0.35,
+     "maple": 0.2,
+     "flowers": 0.2,
+     "fern": 0.25
+    },
+    "chao": "terra pálida e folhas cinzas",
+    "props": [
+     "árvores pálidas retorcidas (variante desbotada)",
+     "flores vermelhas (acima de 3 m ou longe da arena)",
+     "stoneLantern"
+    ],
+    "idMapa": "bosqueNevoa"
+   }
+  ],
+  "mapa": {
+   "arquivo": "zonas.u8",
+   "x0": -200,
+   "z0": -215,
+   "celula": 2.0,
+   "nx": 201,
+   "nz": 226,
+   "ids": [
+    "fora",
+    "orlaBambu",
+    "mataVelha",
+    "campina",
+    "rio",
+    "pedreiras",
+    "penhasco",
+    "campoBatalha",
+    "bosqueNevoa"
+   ],
+   "busca": "ids[Z[floor((z - z0)/celula)][floor((x - x0)/celula)]]"
+  }
+ }
+}

@@ -1,0 +1,30 @@
+{
+  "atores": 135,
+  "draw_calls_max": 861.0,
+  "draw_calls_p50": 743.0,
+  "draw_calls_p95": 754.0,
+  "fps_medio": 7.46057894957643,
+  "heroi": {
+    "estado": "hit",
+    "hp": 153.0,
+    "x": -0.494779183019976,
+    "z": -190.719058027271
+  },
+  "memoria_estatica_mb": 263.643625259399,
+  "memoria_video_mb": 168.651126861572,
+  "ms_max": 150.0,
+  "ms_medio": 134.037855072464,
+  "ms_p50": 133.333333333334,
+  "ms_p95": 149.999999999999,
+  "ms_p99": 150.0,
+  "nos": 1909.0,
+  "objetos": 8433.0,
+  "primitivas_max": 1117981.0,
+  "primitivas_p50": 1067374.0,
+  "primitivas_p95": 1115803.0,
+  "prova_estado": "jogo",
+  "quadros": 23,
+  "quadros_acima_100ms": 23,
+  "rotulo": "celular",
+  "segundos": 5.08287066666667
+}

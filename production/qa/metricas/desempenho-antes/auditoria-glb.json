@@ -1,0 +1,2653 @@
+[
+ {
+  "arq": "personagens/arqueiro.glb",
+  "clipes": 66,
+  "kb": 2754,
+  "malhas": 24,
+  "malhas_sombra": 0,
+  "materiais": 12,
+  "ossos": 58,
+  "superficies": 25,
+  "texturas": {
+   "res://assets/personagens/texturas/arqueiro_albedo.png": "512x512",
+   "res://assets/personagens/texturas/arqueiro_normal.png": "512x512",
+   "res://assets/personagens/texturas/arqueiro_orm.png": "512x512",
+   "res://assets/personagens/texturas/traje_corda_cor.png": "32x64",
+   "res://assets/personagens/texturas/traje_monDourado_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32",
+   "res://assets/personagens/texturas/traje_pena_cor.png": "32x32"
+  },
+  "tri": 39599
+ },
+ {
+  "arq": "personagens/ashigaru.glb",
+  "clipes": 66,
+  "kb": 2835,
+  "malhas": 31,
+  "malhas_sombra": 0,
+  "materiais": 13,
+  "ossos": 58,
+  "superficies": 31,
+  "texturas": {
+   "res://assets/personagens/texturas/ashigaru_albedo.png": "512x512",
+   "res://assets/personagens/texturas/lanceiro_normal.png": "512x512",
+   "res://assets/personagens/texturas/lanceiro_orm.png": "512x512",
+   "res://assets/personagens/texturas/traje_corda_cor.png": "32x64",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_monDourado_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32"
+  },
+  "tri": 42310
+ },
+ {
+  "arq": "personagens/bandido.glb",
+  "clipes": 83,
+  "kb": 2951,
+  "malhas": 17,
+  "malhas_sombra": 0,
+  "materiais": 14,
+  "ossos": 58,
+  "superficies": 17,
+  "texturas": {
+   "res://assets/personagens/texturas/bandido_albedo.png": "512x512",
+   "res://assets/personagens/texturas/espadachim_normal.png": "512x512",
+   "res://assets/personagens/texturas/espadachim_orm.png": "512x512",
+   "res://assets/personagens/texturas/traje_corda_cor.png": "32x64",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32"
+  },
+  "tri": 38436
+ },
+ {
+  "arq": "personagens/brutamontes.glb",
+  "clipes": 67,
+  "kb": 2330,
+  "malhas": 10,
+  "malhas_sombra": 0,
+  "materiais": 7,
+  "ossos": 58,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/personagens/texturas/pirata_veterano_albedo.png": "512x512",
+   "res://assets/personagens/texturas/pirata_veterano_normal.png": "512x512",
+   "res://assets/personagens/texturas/pirata_veterano_orm.png": "512x512",
+   "res://assets/personagens/texturas/traje_corda_cor.png": "32x64",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64"
+  },
+  "tri": 22482
+ },
+ {
+  "arq": "personagens/bruto.glb",
+  "clipes": 66,
+  "kb": 1954,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 58,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/personagens/texturas/mat_cor_45140d.png": "1024x1024",
+   "res://assets/personagens/texturas/mat_mr.png": "1024x1024",
+   "res://assets/personagens/texturas/pirata_veterano_albedo.png": "512x512",
+   "res://assets/personagens/texturas/pirata_veterano_normal.png": "512x512",
+   "res://assets/personagens/texturas/pirata_veterano_orm.png": "512x512"
+  },
+  "tri": 18198
+ },
+ {
+  "arq": "personagens/capitao.glb",
+  "clipes": 43,
+  "kb": 1761,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 58,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/personagens/texturas/mat_cor_45140d.png": "1024x1024",
+   "res://assets/personagens/texturas/mat_mr.png": "1024x1024",
+   "res://assets/personagens/texturas/pirata_capitao_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/pirata_capitao_normal.png": "512x512",
+   "res://assets/personagens/texturas/pirata_capitao_orm.png": "512x512"
+  },
+  "tri": 20898
+ },
+ {
+  "arq": "personagens/comandante.glb",
+  "clipes": 78,
+  "kb": 2431,
+  "malhas": 37,
+  "malhas_sombra": 0,
+  "materiais": 17,
+  "ossos": 58,
+  "superficies": 37,
+  "texturas": {
+   "res://assets/personagens/texturas/cav_pesada_normal.png": "512x512",
+   "res://assets/personagens/texturas/cav_pesada_orm.png": "512x512",
+   "res://assets/personagens/texturas/comandante_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/traje_bandeira_cor.png": "64x160",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_monDourado_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32"
+  },
+  "tri": 29763
+ },
+ {
+  "arq": "personagens/dunas.glb",
+  "clipes": 53,
+  "kb": 1687,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 58,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/texturas/pirata_saqueador_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/pirata_saqueador_normal.png": "512x512",
+   "res://assets/personagens/texturas/pirata_saqueador_orm.png": "512x512"
+  },
+  "tri": 18319
+ },
+ {
+  "arq": "personagens/dunasClone.glb",
+  "clipes": 53,
+  "kb": 1687,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 58,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/texturas/pirata_saqueador_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/pirata_saqueador_normal.png": "512x512",
+   "res://assets/personagens/texturas/pirata_saqueador_orm.png": "512x512"
+  },
+  "tri": 18319
+ },
+ {
+  "arq": "personagens/general.glb",
+  "clipes": 78,
+  "kb": 2014,
+  "malhas": 33,
+  "malhas_sombra": 0,
+  "materiais": 9,
+  "ossos": 58,
+  "superficies": 33,
+  "texturas": {
+   "res://assets/personagens/texturas/cav_pesada_normal.png": "512x512",
+   "res://assets/personagens/texturas/cav_pesada_orm.png": "512x512",
+   "res://assets/personagens/texturas/general_albedo.png": "1024x1024"
+  },
+  "tri": 17421
+ },
+ {
+  "arq": "personagens/heroi.glb",
+  "clipes": 166,
+  "kb": 4946,
+  "malhas": 27,
+  "malhas_sombra": 0,
+  "materiais": 19,
+  "ossos": 58,
+  "superficies": 27,
+  "texturas": {
+   "res://assets/personagens/texturas/heroi_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/kael_normal.png": "512x512",
+   "res://assets/personagens/texturas/kael_orm.png": "512x512",
+   "res://assets/personagens/texturas/mat_cor.png": "256x256",
+   "res://assets/personagens/texturas/mat_cor_45140d.png": "1024x1024",
+   "res://assets/personagens/texturas/mat_mr.png": "1024x1024",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32",
+   "res://assets/personagens/texturas/traje_palha_cor.png": "128x64"
+  },
+  "tri": 48682
+ },
+ {
+  "arq": "personagens/kael.glb",
+  "clipes": 93,
+  "kb": 3783,
+  "malhas": 13,
+  "malhas_sombra": 0,
+  "materiais": 8,
+  "ossos": 58,
+  "superficies": 13,
+  "texturas": {
+   "res://assets/personagens/texturas/heroi_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/kael_normal.png": "512x512",
+   "res://assets/personagens/texturas/kael_orm.png": "512x512",
+   "res://assets/personagens/texturas/mat_cor.png": "256x256",
+   "res://assets/personagens/texturas/mat_cor_101b5d.png": "128x1024",
+   "res://assets/personagens/texturas/mat_cor_45140d.png": "1024x1024",
+   "res://assets/personagens/texturas/mat_cor_47f778.png": "64x64",
+   "res://assets/personagens/texturas/mat_cor_5d49c9.png": "256x256",
+   "res://assets/personagens/texturas/mat_mr.png": "1024x1024",
+   "res://assets/personagens/texturas/mat_mr_e3af7c.png": "128x1024"
+  },
+  "tri": 48946
+ },
+ {
+  "arq": "personagens/lanceiro.glb",
+  "clipes": 67,
+  "kb": 2469,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 58,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/personagens/texturas/lanceiro_albedo.png": "512x512",
+   "res://assets/personagens/texturas/lanceiro_normal.png": "512x512",
+   "res://assets/personagens/texturas/lanceiro_orm.png": "512x512",
+   "res://assets/personagens/texturas/mat_cor_45140d.png": "1024x1024",
+   "res://assets/personagens/texturas/mat_mr.png": "1024x1024"
+  },
+  "tri": 33551
+ },
+ {
+  "arq": "personagens/lanceiroBandido.glb",
+  "clipes": 66,
+  "kb": 2592,
+  "malhas": 15,
+  "malhas_sombra": 0,
+  "materiais": 14,
+  "ossos": 58,
+  "superficies": 15,
+  "texturas": {
+   "res://assets/personagens/texturas/lanceiroBandido_albedo.png": "512x512",
+   "res://assets/personagens/texturas/lanceiro_normal.png": "512x512",
+   "res://assets/personagens/texturas/lanceiro_orm.png": "512x512",
+   "res://assets/personagens/texturas/traje_corda_cor.png": "32x64",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_palha_cor.png": "128x64"
+  },
+  "tri": 39430
+ },
+ {
+  "arq": "personagens/mestre.glb",
+  "clipes": 65,
+  "kb": 2522,
+  "malhas": 14,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 58,
+  "superficies": 14,
+  "texturas": {},
+  "tri": 33933
+ },
+ {
+  "arq": "personagens/nevoa.glb",
+  "clipes": 65,
+  "kb": 2307,
+  "malhas": 11,
+  "malhas_sombra": 0,
+  "materiais": 4,
+  "ossos": 58,
+  "superficies": 11,
+  "texturas": {
+   "res://assets/personagens/texturas/espadachim_normal.png": "512x512",
+   "res://assets/personagens/texturas/espadachim_orm.png": "512x512",
+   "res://assets/personagens/texturas/nevoa_albedo.png": "1024x1024"
+  },
+  "tri": 34210
+ },
+ {
+  "arq": "personagens/nevoaClone.glb",
+  "clipes": 65,
+  "kb": 2307,
+  "malhas": 11,
+  "malhas_sombra": 0,
+  "materiais": 4,
+  "ossos": 58,
+  "superficies": 11,
+  "texturas": {
+   "res://assets/personagens/texturas/espadachim_normal.png": "512x512",
+   "res://assets/personagens/texturas/espadachim_orm.png": "512x512",
+   "res://assets/personagens/texturas/nevoaClone_albedo.png": "512x512"
+  },
+  "tri": 34210
+ },
+ {
+  "arq": "personagens/ronin.glb",
+  "clipes": 83,
+  "kb": 3481,
+  "malhas": 25,
+  "malhas_sombra": 0,
+  "materiais": 16,
+  "ossos": 58,
+  "superficies": 25,
+  "texturas": {
+   "res://assets/personagens/texturas/espadachim_normal.png": "512x512",
+   "res://assets/personagens/texturas/espadachim_orm.png": "512x512",
+   "res://assets/personagens/texturas/ronin_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/traje_corda_cor.png": "32x64",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32",
+   "res://assets/personagens/texturas/traje_palha_cor.png": "128x64"
+  },
+  "tri": 38958
+ },
+ {
+  "arq": "personagens/samurai.glb",
+  "clipes": 89,
+  "kb": 2772,
+  "malhas": 34,
+  "malhas_sombra": 0,
+  "materiais": 13,
+  "ossos": 58,
+  "superficies": 34,
+  "texturas": {
+   "res://assets/personagens/texturas/branor_normal.png": "512x512",
+   "res://assets/personagens/texturas/branor_orm.png": "512x512",
+   "res://assets/personagens/texturas/samurai_albedo.png": "512x512",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32"
+  },
+  "tri": 36986
+ },
+ {
+  "arq": "personagens/shinobi.glb",
+  "clipes": 85,
+  "kb": 2897,
+  "malhas": 17,
+  "malhas_sombra": 0,
+  "materiais": 12,
+  "ossos": 58,
+  "superficies": 17,
+  "texturas": {
+   "res://assets/personagens/texturas/espadachim_normal.png": "512x512",
+   "res://assets/personagens/texturas/espadachim_orm.png": "512x512",
+   "res://assets/personagens/texturas/shinobi_albedo.png": "512x512",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32"
+  },
+  "tri": 36164
+ },
+ {
+  "arq": "personagens/sohei.glb",
+  "clipes": 88,
+  "kb": 2422,
+  "malhas": 16,
+  "malhas_sombra": 0,
+  "materiais": 12,
+  "ossos": 58,
+  "superficies": 16,
+  "texturas": {
+   "res://assets/personagens/texturas/branor_normal.png": "512x512",
+   "res://assets/personagens/texturas/branor_orm.png": "512x512",
+   "res://assets/personagens/texturas/sohei_albedo.png": "1024x1024",
+   "res://assets/personagens/texturas/traje_indigo__1d2638_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_kesa_cor.png": "64x64",
+   "res://assets/personagens/texturas/traje_odoshi__2a2420_cor.png": "64x32"
+  },
+  "tri": 27850
+ },
+ {
+  "arq": "personagens/soldado.glb",
+  "clipes": 83,
+  "kb": 2807,
+  "malhas": 3,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 58,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/personagens/texturas/espadachim_normal.png": "512x512",
+   "res://assets/personagens/texturas/espadachim_orm.png": "512x512",
+   "res://assets/personagens/texturas/mat_cor_45140d.png": "1024x1024",
+   "res://assets/personagens/texturas/mat_mr.png": "1024x1024",
+   "res://assets/personagens/texturas/soldado_albedo.png": "512x512"
+  },
+  "tri": 35562
+ },
+ {
+  "arq": "personagens/monstros/aranha.glb",
+  "clipes": 8,
+  "kb": 264,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 29,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/monstros/texturas/aranha_paleta.png": "256x256"
+  },
+  "tri": 996
+ },
+ {
+  "arq": "personagens/monstros/centopeia.glb",
+  "clipes": 8,
+  "kb": 512,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 46,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/monstros/texturas/centopeia_paleta.png": "256x256"
+  },
+  "tri": 1918
+ },
+ {
+  "arq": "personagens/monstros/cobra.glb",
+  "clipes": 5,
+  "kb": 91,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 13,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/monstros/texturas/cobra_paleta.png": "256x256"
+  },
+  "tri": 378
+ },
+ {
+  "arq": "personagens/monstros/javali.glb",
+  "clipes": 9,
+  "kb": 295,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 21,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/monstros/texturas/javali_paleta.png": "256x256"
+  },
+  "tri": 1358
+ },
+ {
+  "arq": "personagens/monstros/lobo.glb",
+  "clipes": 11,
+  "kb": 237,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 22,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/monstros/texturas/lobo_paleta.png": "256x256"
+  },
+  "tri": 888
+ },
+ {
+  "arq": "personagens/monstros/urso.glb",
+  "clipes": 8,
+  "kb": 242,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 20,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/personagens/monstros/texturas/urso_paleta.png": "256x256"
+  },
+  "tri": 1030
+ },
+ {
+  "arq": "cenario/vegetacao/bamboo_0.glb",
+  "clipes": 0,
+  "kb": 11,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_bamboo_cor.png": "64x256"
+  },
+  "tri": 162
+ },
+ {
+  "arq": "cenario/vegetacao/bamboo_0_lod.glb",
+  "clipes": 0,
+  "kb": 4,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_bamboo_cor.png": "64x256"
+  },
+  "tri": 42
+ },
+ {
+  "arq": "cenario/vegetacao/bamboo_1.glb",
+  "clipes": 0,
+  "kb": 11,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_bamboo_cor.png": "64x256"
+  },
+  "tri": 162
+ },
+ {
+  "arq": "cenario/vegetacao/bamboo_1_lod.glb",
+  "clipes": 0,
+  "kb": 4,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_bamboo_cor.png": "64x256"
+  },
+  "tri": 42
+ },
+ {
+  "arq": "cenario/vegetacao/bamboo_2.glb",
+  "clipes": 0,
+  "kb": 11,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_bamboo_cor.png": "64x256"
+  },
+  "tri": 162
+ },
+ {
+  "arq": "cenario/vegetacao/bamboo_2_lod.glb",
+  "clipes": 0,
+  "kb": 4,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_bamboo_cor.png": "64x256"
+  },
+  "tri": 42
+ },
+ {
+  "arq": "cenario/vegetacao/cedarYoung_0.glb",
+  "clipes": 0,
+  "kb": 57,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 772
+ },
+ {
+  "arq": "cenario/vegetacao/cedarYoung_0_lod.glb",
+  "clipes": 0,
+  "kb": 20,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 220
+ },
+ {
+  "arq": "cenario/vegetacao/cedarYoung_1.glb",
+  "clipes": 0,
+  "kb": 73,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 1070
+ },
+ {
+  "arq": "cenario/vegetacao/cedarYoung_1_lod.glb",
+  "clipes": 0,
+  "kb": 27,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 388
+ },
+ {
+  "arq": "cenario/vegetacao/cedarYoung_2.glb",
+  "clipes": 0,
+  "kb": 35,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 500
+ },
+ {
+  "arq": "cenario/vegetacao/cedarYoung_2_lod.glb",
+  "clipes": 0,
+  "kb": 26,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 422
+ },
+ {
+  "arq": "cenario/vegetacao/cedar_0.glb",
+  "clipes": 0,
+  "kb": 212,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 3194
+ },
+ {
+  "arq": "cenario/vegetacao/cedar_0_lod.glb",
+  "clipes": 0,
+  "kb": 45,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 560
+ },
+ {
+  "arq": "cenario/vegetacao/cedar_1.glb",
+  "clipes": 0,
+  "kb": 221,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 3468
+ },
+ {
+  "arq": "cenario/vegetacao/cedar_1_lod.glb",
+  "clipes": 0,
+  "kb": 44,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 560
+ },
+ {
+  "arq": "cenario/vegetacao/cedar_2.glb",
+  "clipes": 0,
+  "kb": 197,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 2926
+ },
+ {
+  "arq": "cenario/vegetacao/cedar_2_lod.glb",
+  "clipes": 0,
+  "kb": 42,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 532
+ },
+ {
+  "arq": "cenario/vegetacao/fern_0.glb",
+  "clipes": 0,
+  "kb": 8,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 104
+ },
+ {
+  "arq": "cenario/vegetacao/fern_1.glb",
+  "clipes": 0,
+  "kb": 10,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 128
+ },
+ {
+  "arq": "cenario/vegetacao/fern_2.glb",
+  "clipes": 0,
+  "kb": 7,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 80
+ },
+ {
+  "arq": "cenario/vegetacao/flowers_0.glb",
+  "clipes": 0,
+  "kb": 1,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 4
+ },
+ {
+  "arq": "cenario/vegetacao/flowers_1.glb",
+  "clipes": 0,
+  "kb": 1,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 4
+ },
+ {
+  "arq": "cenario/vegetacao/flowers_2.glb",
+  "clipes": 0,
+  "kb": 1,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 4
+ },
+ {
+  "arq": "cenario/vegetacao/flowers_3.glb",
+  "clipes": 0,
+  "kb": 1,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_atlas_cor.png": "2048x2048"
+  },
+  "tri": 4
+ },
+ {
+  "arq": "cenario/vegetacao/grassTall_0.glb",
+  "clipes": 0,
+  "kb": 3,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 24
+ },
+ {
+  "arq": "cenario/vegetacao/grassTall_1.glb",
+  "clipes": 0,
+  "kb": 3,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 24
+ },
+ {
+  "arq": "cenario/vegetacao/grass_0.glb",
+  "clipes": 0,
+  "kb": 2,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 6
+ },
+ {
+  "arq": "cenario/vegetacao/grass_1.glb",
+  "clipes": 0,
+  "kb": 2,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 6
+ },
+ {
+  "arq": "cenario/vegetacao/log_0.glb",
+  "clipes": 0,
+  "kb": 10,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 216
+ },
+ {
+  "arq": "cenario/vegetacao/log_1.glb",
+  "clipes": 0,
+  "kb": 10,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 216
+ },
+ {
+  "arq": "cenario/vegetacao/log_2.glb",
+  "clipes": 0,
+  "kb": 10,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 216
+ },
+ {
+  "arq": "cenario/vegetacao/maple_0.glb",
+  "clipes": 0,
+  "kb": 91,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 1300
+ },
+ {
+  "arq": "cenario/vegetacao/maple_0_lod.glb",
+  "clipes": 0,
+  "kb": 54,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 868
+ },
+ {
+  "arq": "cenario/vegetacao/maple_1.glb",
+  "clipes": 0,
+  "kb": 90,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 1290
+ },
+ {
+  "arq": "cenario/vegetacao/maple_1_lod.glb",
+  "clipes": 0,
+  "kb": 54,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 862
+ },
+ {
+  "arq": "cenario/vegetacao/maple_2.glb",
+  "clipes": 0,
+  "kb": 76,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 1076
+ },
+ {
+  "arq": "cenario/vegetacao/maple_2_lod.glb",
+  "clipes": 0,
+  "kb": 45,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 714
+ },
+ {
+  "arq": "cenario/vegetacao/mossRock_0.glb",
+  "clipes": 0,
+  "kb": 11,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/terreno/rocha.png": "1024x1024"
+  },
+  "tri": 320
+ },
+ {
+  "arq": "cenario/vegetacao/mossRock_1.glb",
+  "clipes": 0,
+  "kb": 11,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/terreno/rocha.png": "1024x1024"
+  },
+  "tri": 320
+ },
+ {
+  "arq": "cenario/vegetacao/mossRock_2.glb",
+  "clipes": 0,
+  "kb": 11,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/terreno/rocha.png": "1024x1024"
+  },
+  "tri": 320
+ },
+ {
+  "arq": "cenario/vegetacao/mossRock_3.glb",
+  "clipes": 0,
+  "kb": 11,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/terreno/rocha.png": "1024x1024"
+  },
+  "tri": 320
+ },
+ {
+  "arq": "cenario/vegetacao/moss_0.glb",
+  "clipes": 0,
+  "kb": 4,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_mossMound_cor.png": "256x256"
+  },
+  "tri": 80
+ },
+ {
+  "arq": "cenario/vegetacao/moss_1.glb",
+  "clipes": 0,
+  "kb": 4,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_mossMound_cor.png": "256x256"
+  },
+  "tri": 80
+ },
+ {
+  "arq": "cenario/vegetacao/moss_2.glb",
+  "clipes": 0,
+  "kb": 1,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_foliage_cor.png": "2048x2048"
+  },
+  "tri": 4
+ },
+ {
+  "arq": "cenario/vegetacao/pine_0.glb",
+  "clipes": 0,
+  "kb": 49,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkPine_cor.png": "256x256",
+   "res://assets/cenario/texturas/veg_barkPine_normal.png": "256x256"
+  },
+  "tri": 684
+ },
+ {
+  "arq": "cenario/vegetacao/pine_0_lod.glb",
+  "clipes": 0,
+  "kb": 28,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkPine_cor.png": "256x256",
+   "res://assets/cenario/texturas/veg_barkPine_normal.png": "256x256"
+  },
+  "tri": 486
+ },
+ {
+  "arq": "cenario/vegetacao/pine_1.glb",
+  "clipes": 0,
+  "kb": 45,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkPine_cor.png": "256x256",
+   "res://assets/cenario/texturas/veg_barkPine_normal.png": "256x256"
+  },
+  "tri": 636
+ },
+ {
+  "arq": "cenario/vegetacao/pine_1_lod.glb",
+  "clipes": 0,
+  "kb": 26,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkPine_cor.png": "256x256",
+   "res://assets/cenario/texturas/veg_barkPine_normal.png": "256x256"
+  },
+  "tri": 460
+ },
+ {
+  "arq": "cenario/vegetacao/pine_2.glb",
+  "clipes": 0,
+  "kb": 69,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 912
+ },
+ {
+  "arq": "cenario/vegetacao/pine_2_lod.glb",
+  "clipes": 0,
+  "kb": 22,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 244
+ },
+ {
+  "arq": "cenario/vegetacao/reeds_0.glb",
+  "clipes": 0,
+  "kb": 3,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 24
+ },
+ {
+  "arq": "cenario/vegetacao/reeds_1.glb",
+  "clipes": 0,
+  "kb": 3,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 24
+ },
+ {
+  "arq": "cenario/vegetacao/riceTuft_0.glb",
+  "clipes": 0,
+  "kb": 2,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 6
+ },
+ {
+  "arq": "cenario/vegetacao/riceTuft_1.glb",
+  "clipes": 0,
+  "kb": 2,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {},
+  "tri": 6
+ },
+ {
+  "arq": "cenario/vegetacao/shrub_0.glb",
+  "clipes": 0,
+  "kb": 7,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 60
+ },
+ {
+  "arq": "cenario/vegetacao/shrub_1.glb",
+  "clipes": 0,
+  "kb": 7,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 60
+ },
+ {
+  "arq": "cenario/vegetacao/shrub_2.glb",
+  "clipes": 0,
+  "kb": 8,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkMaple_cor.png": "128x256",
+   "res://assets/cenario/texturas/veg_barkMaple_normal.png": "128x256"
+  },
+  "tri": 64
+ },
+ {
+  "arq": "cenario/vegetacao/stump_0.glb",
+  "clipes": 0,
+  "kb": 13,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 254
+ },
+ {
+  "arq": "cenario/vegetacao/stump_1.glb",
+  "clipes": 0,
+  "kb": 13,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 254
+ },
+ {
+  "arq": "cenario/vegetacao/stump_2.glb",
+  "clipes": 0,
+  "kb": 17,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 1,
+  "ossos": 0,
+  "superficies": 1,
+  "texturas": {
+   "res://assets/cenario/texturas/veg_barkSugi_cor.png": "256x512",
+   "res://assets/cenario/texturas/veg_barkSugi_normal.png": "256x512"
+  },
+  "tri": 350
+ },
+ {
+  "arq": "cenario/construcoes/altarGruta.glb",
+  "clipes": 0,
+  "kb": 118,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 11,
+  "ossos": 0,
+  "superficies": 11,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ceramic_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_clay_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_fire_cor.png": "64x128",
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_tablet_cor.png": "128x256"
+  },
+  "tri": 1818
+ },
+ {
+  "arq": "cenario/construcoes/bannerPole_01.glb",
+  "clipes": 0,
+  "kb": 13,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_nobori_cor.png": "128x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 200
+ },
+ {
+  "arq": "cenario/construcoes/bannerPole_02.glb",
+  "clipes": 0,
+  "kb": 13,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_nobori_cor.png": "128x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 200
+ },
+ {
+  "arq": "cenario/construcoes/bellTower_01.glb",
+  "clipes": 0,
+  "kb": 213,
+  "malhas": 3,
+  "malhas_sombra": 0,
+  "materiais": 10,
+  "ossos": 0,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_cutStone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_ridge_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_tileEdge_cor.png": "128x64",
+   "res://assets/cenario/texturas/kit_tileEdge_normal.png": "128x64",
+   "res://assets/cenario/texturas/kit_tile_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_tile_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 3476
+ },
+ {
+  "arq": "cenario/construcoes/buddhaStatue_01.glb",
+  "clipes": 0,
+  "kb": 179,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 3870
+ },
+ {
+  "arq": "cenario/construcoes/buddhaStatue_02.glb",
+  "clipes": 0,
+  "kb": 179,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 3870
+ },
+ {
+  "arq": "cenario/construcoes/buddhaStatue_03.glb",
+  "clipes": 0,
+  "kb": 179,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 3870
+ },
+ {
+  "arq": "cenario/construcoes/campfire_01.glb",
+  "clipes": 0,
+  "kb": 56,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 6,
+  "ossos": 0,
+  "superficies": 6,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ash_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_fire_cor.png": "64x128",
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 592
+ },
+ {
+  "arq": "cenario/construcoes/campfire_02.glb",
+  "clipes": 0,
+  "kb": 56,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 6,
+  "ossos": 0,
+  "superficies": 6,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ash_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_fire_cor.png": "64x128",
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 592
+ },
+ {
+  "arq": "cenario/construcoes/casa1.glb",
+  "clipes": 0,
+  "kb": 364,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 15,
+  "ossos": 0,
+  "superficies": 15,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ash_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_clay_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_earth_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_shoji_cor.png": "128x256",
+   "res://assets/cenario/texturas/kit_shoji_normal.png": "128x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_thatch_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_weave_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_weave_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodPolish_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 5638
+ },
+ {
+  "arq": "cenario/construcoes/casa2.glb",
+  "clipes": 0,
+  "kb": 365,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 15,
+  "ossos": 0,
+  "superficies": 15,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ash_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_clay_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_earth_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_grass_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_shoji_cor.png": "128x256",
+   "res://assets/cenario/texturas/kit_shoji_normal.png": "128x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_thatch_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_vine_cor.png": "64x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodPolish_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 5434
+ },
+ {
+  "arq": "cenario/construcoes/casa3.glb",
+  "clipes": 0,
+  "kb": 370,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 16,
+  "ossos": 0,
+  "superficies": 16,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ash_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_clay_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_earth_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_grass_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_shoji_cor.png": "128x256",
+   "res://assets/cenario/texturas/kit_shoji_normal.png": "128x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_thatch_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_vine_cor.png": "64x256",
+   "res://assets/cenario/texturas/kit_weave_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_weave_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodPolish_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 5554
+ },
+ {
+  "arq": "cenario/construcoes/crateStack_01.glb",
+  "clipes": 0,
+  "kb": 84,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 6,
+  "ossos": 0,
+  "superficies": 6,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_straw_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 1304
+ },
+ {
+  "arq": "cenario/construcoes/crateStack_02.glb",
+  "clipes": 0,
+  "kb": 84,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 6,
+  "ossos": 0,
+  "superficies": 6,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_straw_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 1304
+ },
+ {
+  "arq": "cenario/construcoes/dojo.glb",
+  "clipes": 0,
+  "kb": 805,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 15,
+  "ossos": 0,
+  "superficies": 15,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_cutStone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_plaster_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_ridge_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_scroll_cor.png": "128x320",
+   "res://assets/cenario/texturas/kit_shoji_cor.png": "128x256",
+   "res://assets/cenario/texturas/kit_shoji_normal.png": "128x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_tileEdge_cor.png": "128x64",
+   "res://assets/cenario/texturas/kit_tileEdge_normal.png": "128x64",
+   "res://assets/cenario/texturas/kit_tile_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_tile_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodPolish_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 11278
+ },
+ {
+  "arq": "cenario/construcoes/escadaTemplo.glb",
+  "clipes": 0,
+  "kb": 181,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_drystone_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_drystone_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 2752
+ },
+ {
+  "arq": "cenario/construcoes/escadaria.glb",
+  "clipes": 0,
+  "kb": 1327,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 4,
+  "ossos": 0,
+  "superficies": 4,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_drystone_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_drystone_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 19992
+ },
+ {
+  "arq": "cenario/construcoes/jizo_01.glb",
+  "clipes": 0,
+  "kb": 35,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 914
+ },
+ {
+  "arq": "cenario/construcoes/jizo_02.glb",
+  "clipes": 0,
+  "kb": 35,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 914
+ },
+ {
+  "arq": "cenario/construcoes/palicada.glb",
+  "clipes": 0,
+  "kb": 1928,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 22800
+ },
+ {
+  "arq": "cenario/construcoes/ponte.glb",
+  "clipes": 0,
+  "kb": 290,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 5,
+  "ossos": 0,
+  "superficies": 5,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 3488
+ },
+ {
+  "arq": "cenario/construcoes/portaoAtalho.glb",
+  "clipes": 0,
+  "kb": 251,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 8,
+  "ossos": 0,
+  "superficies": 8,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_ridge_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_tileEdge_cor.png": "128x64",
+   "res://assets/cenario/texturas/kit_tileEdge_normal.png": "128x64",
+   "res://assets/cenario/texturas/kit_tile_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_tile_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 3168
+ },
+ {
+  "arq": "cenario/construcoes/portaoDojo.glb",
+  "clipes": 0,
+  "kb": 251,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 8,
+  "ossos": 0,
+  "superficies": 8,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_ridge_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_tileEdge_cor.png": "128x64",
+   "res://assets/cenario/texturas/kit_tileEdge_normal.png": "128x64",
+   "res://assets/cenario/texturas/kit_tile_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_tile_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 3168
+ },
+ {
+  "arq": "cenario/construcoes/ricePaddyAbandoned_01.glb",
+  "clipes": 0,
+  "kb": 107,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 4,
+  "ossos": 0,
+  "superficies": 4,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_forest_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_grass_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_mud_cor.png": "512x512"
+  },
+  "tri": 1846
+ },
+ {
+  "arq": "cenario/construcoes/ricePaddyAbandoned_02.glb",
+  "clipes": 0,
+  "kb": 96,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 4,
+  "ossos": 0,
+  "superficies": 4,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_forest_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_grass_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_mud_cor.png": "512x512"
+  },
+  "tri": 1640
+ },
+ {
+  "arq": "cenario/construcoes/santuarioAldeia.glb",
+  "clipes": 0,
+  "kb": 169,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 10,
+  "ossos": 0,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_halo_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 2750
+ },
+ {
+  "arq": "cenario/construcoes/santuarioClareira.glb",
+  "clipes": 0,
+  "kb": 169,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 10,
+  "ossos": 0,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_halo_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 2750
+ },
+ {
+  "arq": "cenario/construcoes/santuarioDojo.glb",
+  "clipes": 0,
+  "kb": 169,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 10,
+  "ossos": 0,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_halo_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 2750
+ },
+ {
+  "arq": "cenario/construcoes/santuarioEntrada.glb",
+  "clipes": 0,
+  "kb": 169,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 10,
+  "ossos": 0,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_halo_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 2750
+ },
+ {
+  "arq": "cenario/construcoes/santuarioEscadaria.glb",
+  "clipes": 0,
+  "kb": 169,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 10,
+  "ossos": 0,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_halo_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 2750
+ },
+ {
+  "arq": "cenario/construcoes/santuarioPonte.glb",
+  "clipes": 0,
+  "kb": 169,
+  "malhas": 2,
+  "malhas_sombra": 0,
+  "materiais": 10,
+  "ossos": 0,
+  "superficies": 10,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ember_emissao.png": "256x256",
+   "res://assets/cenario/texturas/kit_halo_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 2750
+ },
+ {
+  "arq": "cenario/construcoes/smallShrine_01.glb",
+  "clipes": 0,
+  "kb": 92,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 7,
+  "ossos": 0,
+  "superficies": 7,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ceramic_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 1424
+ },
+ {
+  "arq": "cenario/construcoes/smallShrine_02.glb",
+  "clipes": 0,
+  "kb": 92,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 7,
+  "ossos": 0,
+  "superficies": 7,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ceramic_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 1424
+ },
+ {
+  "arq": "cenario/construcoes/smallShrine_03.glb",
+  "clipes": 0,
+  "kb": 92,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 7,
+  "ossos": 0,
+  "superficies": 7,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_ceramic_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 1424
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_01.glb",
+  "clipes": 0,
+  "kb": 35,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 632
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_02.glb",
+  "clipes": 0,
+  "kb": 63,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_03.glb",
+  "clipes": 0,
+  "kb": 63,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_04.glb",
+  "clipes": 0,
+  "kb": 63,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_05.glb",
+  "clipes": 0,
+  "kb": 50,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 896
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_06.glb",
+  "clipes": 0,
+  "kb": 50,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 896
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_07.glb",
+  "clipes": 0,
+  "kb": 64,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_08.glb",
+  "clipes": 0,
+  "kb": 50,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 896
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_09.glb",
+  "clipes": 0,
+  "kb": 64,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_10.glb",
+  "clipes": 0,
+  "kb": 50,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 896
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_11.glb",
+  "clipes": 0,
+  "kb": 63,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_12.glb",
+  "clipes": 0,
+  "kb": 64,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneLantern_13.glb",
+  "clipes": 0,
+  "kb": 64,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1268
+ },
+ {
+  "arq": "cenario/construcoes/stoneWall_01.glb",
+  "clipes": 0,
+  "kb": 99,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 4,
+  "ossos": 0,
+  "superficies": 4,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_drystone_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_drystone_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_forest_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_grass_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512"
+  },
+  "tri": 1340
+ },
+ {
+  "arq": "cenario/construcoes/templo.glb",
+  "clipes": 0,
+  "kb": 1105,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 17,
+  "ossos": 0,
+  "superficies": 17,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bronze_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_ceramic_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_grass_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_lattice_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_lattice_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_plaster_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_plaster_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_ridge_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stoneDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_tileEdge_cor.png": "128x64",
+   "res://assets/cenario/texturas/kit_tileEdge_normal.png": "128x64",
+   "res://assets/cenario/texturas/kit_tile_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_tile_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_vine_cor.png": "64x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodPolish_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 16494
+ },
+ {
+  "arq": "cenario/construcoes/tent_01.glb",
+  "clipes": 0,
+  "kb": 116,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 9,
+  "ossos": 0,
+  "superficies": 9,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_jinmaku_cor.png": "512x256",
+   "res://assets/cenario/texturas/kit_nobori_cor.png": "128x512",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 1646
+ },
+ {
+  "arq": "cenario/construcoes/tent_02.glb",
+  "clipes": 0,
+  "kb": 47,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 6,
+  "ossos": 0,
+  "superficies": 6,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_straw_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_weave_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_weave_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 716
+ },
+ {
+  "arq": "cenario/construcoes/tent_03.glb",
+  "clipes": 0,
+  "kb": 47,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 6,
+  "ossos": 0,
+  "superficies": 6,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_straw_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_weave_cor.png": "128x128",
+   "res://assets/cenario/texturas/kit_weave_normal.png": "128x128",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 716
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_01.glb",
+  "clipes": 0,
+  "kb": 68,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_vermilion_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_vermilion_normal.png": "256x256"
+  },
+  "tri": 1116
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_02.glb",
+  "clipes": 0,
+  "kb": 68,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_vermilion_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_vermilion_normal.png": "256x256"
+  },
+  "tri": 1116
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_03.glb",
+  "clipes": 0,
+  "kb": 68,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_vermilion_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_vermilion_normal.png": "256x256"
+  },
+  "tri": 1116
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_04.glb",
+  "clipes": 0,
+  "kb": 60,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512"
+  },
+  "tri": 1004
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_05.glb",
+  "clipes": 0,
+  "kb": 68,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_vermilion_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_vermilion_normal.png": "256x256"
+  },
+  "tri": 1116
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_06.glb",
+  "clipes": 0,
+  "kb": 68,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_vermilion_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_vermilion_normal.png": "256x256"
+  },
+  "tri": 1116
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_07.glb",
+  "clipes": 0,
+  "kb": 60,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512"
+  },
+  "tri": 1004
+ },
+ {
+  "arq": "cenario/construcoes/toriiGate_08.glb",
+  "clipes": 0,
+  "kb": 68,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_lacquer_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_vermilion_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_vermilion_normal.png": "256x256"
+  },
+  "tri": 1116
+ },
+ {
+  "arq": "cenario/construcoes/watchTower_01.glb",
+  "clipes": 0,
+  "kb": 77,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 5,
+  "ossos": 0,
+  "superficies": 5,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 824
+ },
+ {
+  "arq": "cenario/construcoes/weaponRack_01.glb",
+  "clipes": 0,
+  "kb": 25,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 2,
+  "ossos": 0,
+  "superficies": 2,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512"
+  },
+  "tri": 284
+ },
+ {
+  "arq": "cenario/construcoes/well_01.glb",
+  "clipes": 0,
+  "kb": 40,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 6,
+  "ossos": 0,
+  "superficies": 6,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_stone_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 660
+ },
+ {
+  "arq": "cenario/construcoes/woodenCart_01.glb",
+  "clipes": 0,
+  "kb": 105,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 5,
+  "ossos": 0,
+  "superficies": 5,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_iron_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_straw_cor.png": "256x256",
+   "res://assets/cenario/texturas/kit_thatch_normal.png": "256x256",
+   "res://assets/cenario/texturas/kit_woodDark_cor.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_wood_cor.png": "512x512"
+  },
+  "tri": 1976
+ },
+ {
+  "arq": "cenario/construcoes/woodenFence_01.glb",
+  "clipes": 0,
+  "kb": 35,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 408
+ },
+ {
+  "arq": "cenario/construcoes/woodenFence_02.glb",
+  "clipes": 0,
+  "kb": 37,
+  "malhas": 1,
+  "malhas_sombra": 0,
+  "materiais": 3,
+  "ossos": 0,
+  "superficies": 3,
+  "texturas": {
+   "res://assets/cenario/texturas/kit_bark_cor.png": "256x512",
+   "res://assets/cenario/texturas/kit_bark_normal.png": "256x512",
+   "res://assets/cenario/texturas/kit_rope_cor.png": "64x64",
+   "res://assets/cenario/texturas/kit_rope_normal.png": "64x64",
+   "res://assets/cenario/texturas/kit_woodDark_normal.png": "512x512",
+   "res://assets/cenario/texturas/kit_woodNew_cor.png": "512x512"
+  },
+  "tri": 428
+ }
+]

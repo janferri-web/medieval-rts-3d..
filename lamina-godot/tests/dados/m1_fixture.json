@@ -1,7 +1,7 @@
 {
  "id": "m1.prova",
  "versao": 2,
- "regiao": "mata_sem_volta",
+ "regiao": "floresta",
  "vagas": 6,
  "velBase": 3.0,
  "nota": "FIXTURE v2 de teste (sim/IA) sobre o terreno da floresta; o real é data/missoes/m1_prova.json",

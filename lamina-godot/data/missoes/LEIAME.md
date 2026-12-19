@@ -97,116 +97,135 @@ python3 -m json.tool lamina-godot/data/dialogos/f1.json > /dev/null
 
 ## m1_prova
 
-`m1_prova.json` é a Missão 1, «A Prova da Floresta» (corrida pelo Sino do Topo). Contrato: `design/missao1/BRIEF.md`
-§6; regras e números: `design/missao1/missao.md`; mapa: `design/missao1/mapa-rota.png`. Canon **Provisório**.
-Coordenadas em metros no espaço de `data/floresta/regiao.json` (x leste, z norte). Tempos em segundos desde a
-largada. Os pontos de rota foram conferidos no `bloqueio.u8` (célula 0) e nos troncos de `terreno.obstaculos`; as
-exceções estão em «Pontos fora da grade» abaixo. O arquivo é gerado por script: mudanças manuais grandes devem
-manter as regras desta seção.
+`m1_prova.json` é a Missão 1, «A Mata Sem Volta» (formato **v2**, BRIEF §7): chegar **vivo** à Torre Final
+atravessando o labirinto. Contrato: `design/missao1/BRIEF.md`; regras e números: `design/missao1/missao.md`; mapa:
+`design/missao1/mapa-labirinto.png`. Canon **Provisório**. Coordenadas em metros no espaço de
+`data/mata_sem_volta/regiao.json` (x leste, z norte); tempos em segundos desde a largada.
+
+**O arquivo é gerado** por `tools/mata_sem_volta/gerar.py` (semente fixa), junto com a região
+`data/mata_sem_volta/` e o mapa. Não edite à mão: mude `tools/mata_sem_volta/planta.py` (nós, trilhas, rotas,
+névoa) ou `missao.py` (rivais, criaturas, perigos, embates, recompensas, ritmo) e rode o gerador de novo. O
+`--so-validar` confere o labirinto sem escrever nada.
 
 ### Raiz
 
 | Campo | Tipo | O que é |
 |---|---|---|
-| `id`, `regiao`, `vagas`, `inicio`, `marcos`, `sino`, `rivais`, `candidatos`, `monstros`, `obstaculos`, `infiltrados`, `cenas` | — | os do BRIEF §6 (detalhes abaixo) |
-| `versao` | int | formato deste arquivo (1) |
-| `canon` | string | `Provisório` |
-| `velBase` | float | m/s do «passo de prova» abstrato dos corredores (1,0). Fórmula F1 do GDD |
-| `paradaMarco` | float | segundos que todo corredor para em cada marco (10) |
-| `portoes` | objeto | `sul`, `oeste`, `leste`: `[x, z]` de onde os candidatos largam |
-| `respiros` | lista | santuários que servem de pausa (`santuario` = id do `regiao.json`, `x`, `z`) |
-| `rotasHaruki` | objeto | polilinhas `[[x, z], …]` de referência para o bot e os testes: `principal`, `a1Troncos`, `seguroVau`, `a2Capinzal`, `a3Vale`. Não aparecem na tela |
-| `grupos` | lista | duplas e trios de candidatos genéricos (abaixo) |
-| `zonas` | lista | áreas com regra própria (névoa, névoa venenosa, capim seco, lamaçal) |
-| `embates` | lista | lutas roteirizadas entre rivais, monstros e infiltrados (abaixo) |
-| `regras` | objeto | parâmetros da prova (abaixo) |
+| `id`, `versao`, `canon`, `nome` | — | `m1.prova`, `2`, `Provisório`, «A Mata Sem Volta» |
+| `regiao` | string | `mata_sem_volta` (a pasta em `data/`) |
+| `vagas` | int | 6: quantos guerreiros a torre recebe (registro; não decide vitória) |
+| `semPressa` | bool | `true`: o tempo não conta; vence quem chega vivo à torre |
+| `cartoes` | objeto | `titulo`, `linha` («Chegue vivo à torre.»), `resultado` (`chegouVivo`), `registro` (`ordemDeChegada`: a ordem só aparece como registro) |
+| `velBase` | float | m/s do passo abstrato dos corredores (1,0). Fórmula F1 do GDD |
+| `inicio` | objeto | `x`, `z`, `yaw` da largada de Haruki |
+| `fim` | objeto | `id: "fim"`, `nome` «Torre Final», `x`, `z`, `r` (tocar = chegar), `no` (`G`). Fica diante da torre |
+| `pedras[]` | lista | Pedras de Descanso: `id`, `no`, `x`, `z`, `r`. Curam e são o ponto de volta ao morrer |
+| `grafo` | objeto | o labirinto (abaixo) |
+| `enfeiticadas[]` | lista | trilhas que devolvem a um ponto já visto (abaixo) |
+| `marcosAltos[]` | lista | o que se vê acima das copas: `tipo` (`arvoreMorta`, `toriiTorto`, `cachoeira`, `torreFinal`), `x`, `z`, `altura`; o torii tem `inclina` (rad); a torre tem `id: "fim"` |
+| `rivais[]`, `candidatos[]`, `grupos[]` | listas | os guerreiros de outros clãs (abaixo) |
+| `criaturas[]`, `perigos[]`, `zonas[]`, `embates[]`, `recompensas[]` | listas | abaixo |
+| `regras` | objeto | abaixo |
+| `ritmoMissao` | objeto | as constantes e o resultado do modelo de tempo até a torre (informativo, recalculado pelo gerador) |
 
-### `marcos[]`
-`id`, `x`, `z`, `r` (raio para tocar com Usar) e **novo** `santuario` (id do santuário vizinho, ou `null`).
+### `grafo`
+`nos[]`: `{id, x, z, r, papel}`; `papel` ∈ `inicio`, `cruz` (cruzamento), `arena`, `pedra`, `marco`, `beco` (sem
+saída), `nevoa` (ponta de trilha enfeitiçada), `fim`. `arestas[]`: pares `[a, b]` (trilha aberta entre dois nós).
+`comprimento` e `largura`: por aresta `"a-b"`, em metros (largura de projeto, 4,8–7,5; a mínima medida é ≥ 4 m).
+`rotas`: `oeste`, `centro`, `leste` como listas de nós de `S` a `G`. Nomes dos nós: `S` largada; `w*`/`c*`/`e*`
+rotas; `d1`–`d8`, `tp`, `rC` becos; `ef1`–`ef4` névoa; `T` Árvore Morta; `TO` Torii Torto; `F` arena da
+Centopeia; `G` diante da torre.
 
-### `rivais[]` (nomeados)
+### `enfeiticadas[]`
+`id`, `entrada {x, z, r}` (entrar no círculo dispara), `saida {x, z, yaw}`, `saidaNo` (nó onde sai), `pai` (nó de
+onde a trilha sai), `nevoa {r, cor, semPassaros}`. Haruki some na névoa e reaparece na saída (fade de
+`regras.enfeiticada.fade` s, **sem texto**). Cada uma tem a zona `nevoa` correspondente em `zonas[]`.
+
+### `rivais[]` (nomeados, 10)
 
 | Campo | O que é |
 |---|---|
-| `id`, `modelo`, `clan`, `rota`, `ritmo`, `largada`, `luta`, `encontraHaruki` | os do BRIEF. `rota` passa pelos 3 marcos em ordem e termina no sino (Jun termina no posto do marco 2) |
-| `nome` | nome de exibição (a narrativa pode trocar; o id não muda) |
-| `cor` | cor do clã (`#rrggbb`), para a variante de cor e o mapa |
-| `portao` | `sul`, `oeste` ou `leste` |
-| `postos[]` | `{x, z, ate}`: ponto da `rota` onde o rival espera até o segundo `ate` (`null` = espera Haruki sem limite) |
-| `luta` | `vida`, `postura`, `corrida`, `guarda`, `recuo`, `riposta`, `armadura` (mesmas chaves de `INIMIGOS`), `cerebro` e `ataques[]` = `[nome, dano, alcance (m), arco (°), flags…]`. Flags: `encadeia`, `vermelho`, `derruba`, `baixo`, `quebraGuarda`, `projetil`, `x2` (dois projéteis), `postura30` (só postura), `raio2.2`, `fogo` |
-| `aoPerder` | `rende` (ajoelha e sai da prova, vivo), `morre` ou `foge` (fumaça; continua correndo) |
-| `embate` | id do embate de que participa (opcional) |
-| `chegadaSemHaruki` | segundos em que tocaria o sino se Haruki não interferir (informativo, recalculado pelo script; `null` para Jun) |
-| `solta` | item que cai ao vencê-lo (`erva`, `raiz`, `antidoto`; `null` = nada) |
-| `nota` | comentário para a equipe |
+| `id`, `nome`, `modelo`, `clan`, `cor` | identidade (ids `rv.*` estáveis; nomes podem mudar) |
+| `rota` | lista de nós; a sim acha o caminho entre vizinhos. Alguns entram num beco e voltam (erro de caminho) |
+| `ritmo`, `largada` | multiplicador de `velBase` (achado pelo gerador para a chegada-alvo) e segundo da largada |
+| `postos[]` | `{no, x, z, ate}`: espera no nó até o segundo `ate` |
+| `luta` | `vida`, `postura`, `corrida`, `guarda`, `recuo`, `riposta`, `armadura`, `cerebro`, `ataques[]` (= v1) |
+| `rendeSe`, `aoPerder` | `rende` (ajoelha, sai vivo), `morre` ou `foge` |
+| `solta`, `bombas` | item ao vencer; bombas de fumaça (Mizuchi) |
+| `comprimento`, `chegadaSemHaruki` | metros da rota e segundo em que chegaria à torre sem Haruki (registro) |
 
-### `candidatos[]` (genéricos)
-`id` (`cd.01`…`cd.26`), `modelo`, `clan`, `cor`, `grupo`, `x`, `z`, `yaw` (posto inicial), `rota`, `ritmo`
-(0 = não corre: fica no posto), `postos[]` (opcional, como nos rivais), `chegadaSemHaruki` (`null` = não corre).
-Os números de luta vêm do modelo (`GEN` no GDD §2.6). Nenhum é do clã Shirahane.
+### `candidatos[]` e `grupos[]`
+Candidato: `id` (`cd.01`…), `modelo`, `clan`, `cor`, `grupo`, `x`, `z`, `yaw`, `rota` (`[no]` e `ritmo: 0` =
+fica no posto; os corredores têm rota e `chegadaSemHaruki`). Grupo: `id`, `clan`, `papel` (`emboscada`, `briga`,
+`acampamento`, `corredor`), `membros[]`, `x`, `z`, `onde`. O grupo acorda junto; um `fioSino`/`rede` com
+`acorda` igual ao id também o acorda. Ninguém é do clã de Haruki.
 
-### `grupos[]`
-`id`, `clan`, `papel` (`emboscada`, `briga`, `acampamento`, `embate`, `corredor`), `membros[]`, `x`, `z`, `nota`.
-O grupo acorda junto (regra de `adversarios.md` §2.6). Um `fioSino`/`rede` com `acorda` igual ao id acorda o grupo.
+### `criaturas[]` (40 grupos, 99 inimigos; 9 postos de Mortos da Mata)
+`id` (`cr.*`), `tipo` (`lobo`, `cobra`, `javali`, `urso`, `aranha`, `centopeia`, `morto`), `n`, `x`, `z`, `r` (raio do
+encontro) **ou** `pontos[]` (víboras: uma por ponto). Opcionais:
 
-### `monstros[]`
-`id`, `tipo` (`lobo`, `javali`, `urso`, `cobra`), `n`, e `x`, `z`, `r` (casa e raio do encontro) **ou** `pontos[]`
-(um bicho por ponto, víboras). Novos: `chefe: "mini"`, `arena {x, z, r}` (onde a luta acontece) e `desperta`
-(`duelo.jun` = entra no duelo de Jun; `marco3` = sai quando Haruki toca o marco 3).
+| Campo | O que é |
+|---|---|
+| `chefe` | `mini` (regras de chefe da jornada) ou `missao` (a Centopeia); com `arena {x, z, r}` |
+| `nome` | nome do mini-chefe no mapa (ex. «Urso da Cachoeira»); nunca aparece como texto no jogo |
+| `guarda` | `fim`: a Centopeia guarda a torre |
+| `descem` | aranhas que caem das copas; `nevoa` = id da trilha enfeitiçada em que moram |
+| `agua` | víboras de margem (rio, riacho) |
+| `emboscada`, `guardam` | dormem escondidas no beco; `guardam: "recompensa"` = ficam sobre o item |
+| `laco` | moram na clareira de um laço (quem volta ao cruzamento as encontra de novo) |
+| `posto {x, z, yaw}`, `raioCaca` | **Mortos da Mata** (`tipo: "morto"`): guardam um posto num gargalo da trilha (a trilha passa a ≤ 9 m). Atacam quem entra em `r` (9 m), caçam até `raioCaca` (20 m) do posto e voltam a ele olhando para `yaw` (o nó de onde se chega) |
+| `lugar`, `desvio` | posto: texto do lugar (só documentação) e se a rota tem desvio que evita o posto |
+| `patrulha`, `patrulhaNos`, `patrulhaVeloc` | matilha que **ronda**: vai e volta pelos pontos `[[x, z], …]` (nós vizinhos do grafo, em `patrulhaNos`) a `patrulhaVeloc` m/s; acorda como as outras. **A sim ainda não lê** (fica parada em `x, z`) |
 
-### `infiltrados[]`
-`id`, `modelo`, `n`, `x`, `z`. Corvos de Cinza: morrem normalmente.
+`onde` = `no:<id>` ou `ar:<a>:<b>:<fração>` (só documentação). Os limites de quantas ficam ativas e de como
+voltam estão em `regras.desempenho` e `regras.morteHaruki.criaturasVoltam`.
 
-### `obstaculos[]`
+### `perigos[]`
 
-| `tipo` | Campos | Regra (GDD §2.8) |
+| `tipo` | Campos | Regra |
 |---|---|---|
-| `troncos` | `pontos[]`, `amp` (m), `periodo` (s), `arrasta` (m), `dano`, `saida [x,z]` | troncos à deriva que oscilam no eixo x; cair na água arrasta e solta na `saida` |
-| `ponteCorda` | `x`, `z`, `rot`, `comp`, `quebrada` | ponte de corda partida: não passa; desvio pelo `vau` |
-| `vau` | `x`, `z`, `r`, `veloc` | água rasa: velocidade × `veloc` |
-| `palicada` | `x`, `z`, `rot`, `comp`, `h` | paliçada caída: parede a contornar |
-| `barranco` | `x`, `z`, `rot`, `comp`, `h` | muro baixo de `h` m: só passa escalando (borda) |
-| `fioSino` | `x`, `z`, `rot`, `comp`, `acorda` | tocar (sem pular) acorda o grupo `acorda` |
-| `estacas` | `x`, `z`, `r`, `dano` | fosso coberto: dano e derruba |
-| `rede` | `x`, `z`, `r`, `prende` (s), `acorda` | prende Haruki e acorda o grupo |
-| `tora` | `x`, `z`, `rot`, `gatilho [x,z]`, `dano`, `periodo`, `ciclos` | tora em pêndulo; golpe vermelho |
-| `pedras` | `de`, `ate`, `largura`, `intervalo [min,max]`, `aviso`, `veloc`, `dano` | pedras rolando numa faixa; vermelho |
-| `vespeiro` | `x`, `z`, `r`, `enxame {dps, dur, raio}` | tocar/acertar solta o enxame |
+| `fosso` | `x`, `z`, `rot`, `r`, `dano` | fosso de estacas coberto (a sim lê como `estacas`) |
+| `rede` | `x`, `z`, `rot`, `r`, `prende`, `acorda` | prende e acorda o grupo |
+| `tora` | `x`, `z`, `rot`, `gatilho [x,z]`, `dano`, `periodo`, `ciclos` | tora em pêndulo |
+| `pedras` | `de`, `ate`, `largura`, `intervalo`, `aviso`, `veloc`, `dano` | pedras rolando numa faixa |
+| `fioSino` | `x`, `z`, `rot`, `comp`, `acorda` | tocar sem pular acorda `acorda` |
+| `vespeiro` | `x`, `z`, `rot`, `r` (`enxame` opcional; sem ele, o padrão da sim) | solta o enxame |
+| `lamacal` | `x`, `z`, `r`, `veloc` | velocidade × `veloc` |
+| `nevoaVenenosa`, `capimSeco` | `x`, `z`, `r` e os campos de `zonas` (v1) | |
+| `aguaTroncos` | `x`, `z`, `rot`, `r`, `arrasta` (m), `dano`, `saida [x,z]` | troncos descendo o rio sob a ponte de tronco do leste (e5–e6): cair na água arrasta e solta na `saida`. **A sim ainda não lê** (volta `null`) |
 
-`rot` em radianos (0 = a peça corre no eixo x). `comp` em metros.
+### Zonas da região (não é campo da missão)
+As 8 zonas do BRIEF §3b ficam em `data/mata_sem_volta/zonas.u8` (u8, células de 2 m, origem x −200 / z −215, 201 × 226, linhas em z): `ids[Z[floor((z+215)/2)][floor((x+200)/2)]]`, com `ids`, nomes, cores e áreas em `regiao.json → zonas`. `ambiente_ciclo.json → zonas.mapa` aponta para o mesmo arquivo (`tools/mata_sem_volta/alinhar_ciclo.py` refaz as áreas de lá).
 
 ### `zonas[]`
-`id`, `tipo`, `x`, `z`, `r` e: `nevoa` → `visao` (m); `nevoaVenenosa` → `dosePor` (s), `dosesMax`, `visao`;
-`capimSeco` → `fogo {espalha (m/s), raioMax (m), queima (s), dps}`; `lamacal` → `veloc` (multiplicador).
+`id`, `tipo`, `x`, `z`, `r` e campos do tipo (v1). As zonas `nevoa` com `enfeiticada: true` cobrem as entradas.
 
 ### `embates[]`
-`id`, `t` (segundo da prova), `x`, `z`, `lados` (dois grupos de ids: rivais, grupos `g.*`, monstros `mo.*` ou
-infiltrados `in.*`), `morrem[]` (resultado se Haruki não estiver perto), `custo` opcional (`{id: {vida: −0,3}}`),
-`nota`. Se Haruki está a ≤ `regras.vivoSeAproxima` m na hora, a luta é simulada de verdade; se um dos lados já
-saiu da prova, o embate não acontece.
+`{id, t, no, a, b, vence, custo?, ouHarukiA?, nota}`: em `t` s, no nó `no`, o lado `a` luta com o lado `b`
+(ids ou listas de rivais, grupos `g.*`, criaturas `cr.*`); `vence` (`a`|`b`) decide quem morre se Haruki não
+estiver a ≤ `regras.vivoSeAproxima` m. Se um lado já saiu, não acontece. `ouHarukiA` (m, embates criatura ×
+guerreiro E6 e E7): o embate começa **antes** de `t` se Haruki chegar a essa distância do nó, para ele pegar a
+briga no meio. **A sim ainda não lê** `ouHarukiA` (usa só `t`).
+
+### `recompensas[]`
+`{id, item, qtd, x, z, no}`; `item` ∈ `erva`, `remedio`, `antidoto`, `moedas`. Ficam nos becos e fins de ramo: o
+beco sem saída paga a volta.
 
 ### `regras`
 
 | Campo | O que é |
 |---|---|
-| `vivoSeAproxima` | distância (m) que torna um embate «vivo» |
-| `jun.reservaVaga` | evento que reserva a vaga de Jun (`mo.javali.morto`) |
-| `jun.segue`, `jun.tocaDepois` | distância (m) em que Jun acompanha Haruki; segundos depois de Haruki em que ele toca o sino |
-| `falha.volta`, `falha.folgaPorFalha`, `falha.folgaMax` | ao falhar, volta ao último marco; cada falha atrasa os corredores vivos em `folgaPorFalha` s, até `folgaMax` |
-| `morteHaruki.volta`, `morteHaruki.relogioContinua` | ao morrer, Haruki volta ao último marco e o relógio da prova não para |
+| `vivoSeAproxima` | m que tornam um embate «vivo» |
+| `semPressa` | repete a raiz |
+| `morteHaruki` | `volta: "ultimaPedra"`, `vidaCheia`, `mortosFicam` (quem ele venceu não volta), `criaturasVoltam {intervalo, longeDeHaruki, porVez}`: depois de cada morte, a cada `intervalo` s (150) volta `porVez` (1) grupo de criaturas comuns morto, a mais de `longeDeHaruki` m (40) dele; chefes e guerreiros não voltam |
+| `desempenho` | `criaturasAtivasMax` (12): no máximo 12 criaturas acordadas (IA e animação) perto de Haruki ao mesmo tempo; `acordaA` (40 m) e `dormeA` (70 m): distância em que um grupo acorda e volta a dormir; `prioridade: "maisPerto"`: passou do limite, as mais longe dormem primeiro. Para a cena e o QA |
 | `rende[]`, `foge[]` | ids que se rendem ou fogem em vez de morrer |
-
-### `cenas`
-`abertura`, `marco1`, `fim`, `falha` (BRIEF) e as propostas `marco2`, `marco3`, `reiko`, `jun`, `javali`, `urso`,
-`mizuchi`. Ids em `data/dialogos/m1.json` (narrativa); uma cena que não existir lá é ignorada.
-
-### Pontos fora da grade (conhecidos)
-- Ponte do Ronin `(0, −72) → (0, −52)`: é superfície (ponte); o chão por baixo é água.
-- Troncos e Sango: `(18, −75,5) → (18, −56)` e `(20, −80) → (20, −66)` cruzam água funda de propósito.
-- Fim da escadaria `(16, 152) → (22, 164)`: a grade marca a faixa z ≈ 159 como declive embaixo dos degraus
-  (superfície `escada`). O caminho existe no jogo web; a cena deve conferir o colisor.
+| `pedra` | `cura`, `naoRepoeInimigosPerto` (m) |
+| `enfeiticada` | `fade` (s), `semTexto` |
 
 ### Validação
 ```sh
 python3 -m json.tool lamina-godot/data/missoes/m1_prova.json > /dev/null
+python3 lamina-godot/tools/mata_sem_volta/gerar.py --so-validar
+godot --headless --path lamina-godot -s res://tools/mata_sem_volta/teste_regiao.gd
 ```

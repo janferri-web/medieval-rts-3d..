@@ -1,0 +1,466 @@
+{
+ "_nota": "Fichas de luta dos rivais e cores dos clãs (vindas da M1 v1, design/missao1/missao.md §2.6). Lidas por missao.py.",
+ "rivais": {
+  "rv.reiko": {
+   "nome": "Reiko Himuro",
+   "modelo": "samurai",
+   "clan": "himuro",
+   "cor": "#9fc7e8",
+   "luta": {
+    "vida": 320,
+    "postura": 220,
+    "corrida": 4.8,
+    "guarda": 0.6,
+    "recuo": 0.2,
+    "riposta": 0.6,
+    "armadura": 0.3,
+    "cerebro": "aparo",
+    "ataques": [
+     [
+      "corte",
+      17,
+      2.5,
+      110,
+      "encadeia"
+     ],
+     [
+      "corte2",
+      18,
+      2.5,
+      90,
+      "encadeia"
+     ],
+     [
+      "pesado",
+      26,
+      2.8,
+      140
+     ],
+     [
+      "estocadaVermelha",
+      32,
+      4.6,
+      40,
+      "vermelho"
+     ]
+    ]
+   },
+   "aoPerder": "rende",
+   "solta": "erva"
+  },
+  "rv.mizuchi": {
+   "nome": "«Mizuchi»",
+   "modelo": "shinobi",
+   "clan": "corvos",
+   "cor": "#6d6d6d",
+   "luta": {
+    "vida": 200,
+    "postura": 130,
+    "corrida": 6.2,
+    "guarda": 0.15,
+    "recuo": 0.55,
+    "riposta": 0.4,
+    "armadura": 0,
+    "cerebro": "shinobi",
+    "ataques": [
+     [
+      "lamina",
+      11,
+      2.2,
+      100,
+      "encadeia"
+     ],
+     [
+      "lamina2",
+      11,
+      2.2,
+      100,
+      "encadeia"
+     ],
+     [
+      "golpeBaixo",
+      14,
+      2.3,
+      140,
+      "baixo"
+     ],
+     [
+      "kunai",
+      7,
+      14,
+      6,
+      "projetil",
+      "x2"
+     ]
+    ]
+   },
+   "aoPerder": "foge",
+   "solta": null
+  },
+  "rv.sango": {
+   "nome": "Sango Hasunuma",
+   "modelo": "shinobi",
+   "clan": "hasunuma",
+   "cor": "#4f8a7a",
+   "luta": {
+    "vida": 150,
+    "postura": 100,
+    "corrida": 6.0,
+    "guarda": 0.15,
+    "recuo": 0.5,
+    "riposta": 0.4,
+    "armadura": 0,
+    "cerebro": "agua",
+    "ataques": [
+     [
+      "foice",
+      10,
+      2.2,
+      110,
+      "encadeia"
+     ],
+     [
+      "foice2",
+      10,
+      2.2,
+      110,
+      "encadeia"
+     ],
+     [
+      "ganchoBaixo",
+      13,
+      2.4,
+      150,
+      "baixo"
+     ],
+     [
+      "puxao",
+      8,
+      3.2,
+      40,
+      "vermelho",
+      "derruba"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "solta": "raiz"
+  },
+  "rv.daigo": {
+   "nome": "Daigo Somaya",
+   "modelo": "brutamontes",
+   "clan": "somaya",
+   "cor": "#a0522d",
+   "luta": {
+    "vida": 300,
+    "postura": 200,
+    "corrida": 3.6,
+    "guarda": 0,
+    "recuo": 0,
+    "riposta": 0,
+    "armadura": 1,
+    "cerebro": "comum",
+    "ataques": [
+     [
+      "machadoVertical",
+      28,
+      2.9,
+      110,
+      "derruba"
+     ],
+     [
+      "varreduraVermelhaBaixa",
+      32,
+      3.5,
+      210,
+      "vermelho",
+      "baixo",
+      "derruba"
+     ],
+     [
+      "ombrada",
+      20,
+      2.2,
+      80,
+      "quebraGuarda"
+     ]
+    ]
+   },
+   "aoPerder": "rende",
+   "solta": "erva"
+  },
+  "rv.akane": {
+   "nome": "Akane Yamabe",
+   "modelo": "arqueiro",
+   "clan": "yamabe",
+   "cor": "#7a9a3a",
+   "luta": {
+    "vida": 140,
+    "postura": 90,
+    "corrida": 4.4,
+    "guarda": 0,
+    "recuo": 0.45,
+    "riposta": 0,
+    "armadura": 0,
+    "cerebro": "arqueiroJ",
+    "ataques": [
+     [
+      "flecha",
+      15,
+      32,
+      4,
+      "projetil"
+     ],
+     [
+      "flechaCarregada",
+      24,
+      32,
+      4,
+      "projetil",
+      "vermelho"
+     ],
+     [
+      "faca",
+      10,
+      2.0,
+      100,
+      "encadeia"
+     ],
+     [
+      "chute",
+      7,
+      2.0,
+      90
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "solta": "antidoto"
+  },
+  "rv.ren": {
+   "nome": "Ren Tōmori",
+   "modelo": "sohei",
+   "clan": "tomori",
+   "cor": "#5a4a7a",
+   "luta": {
+    "vida": 220,
+    "postura": 150,
+    "corrida": 4.3,
+    "guarda": 0.4,
+    "recuo": 0.2,
+    "riposta": 0.45,
+    "armadura": 0.3,
+    "cerebro": "lanterna",
+    "ataques": [
+     [
+      "giroCajado",
+      16,
+      2.8,
+      250,
+      "encadeia"
+     ],
+     [
+      "estocadaCajado",
+      14,
+      3.6,
+      40
+     ],
+     [
+      "lanternaVermelha",
+      22,
+      3.0,
+      120,
+      "vermelho",
+      "derruba"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "solta": "antidoto"
+  },
+  "rv.gorou": {
+   "nome": "Gorou Iwafune",
+   "modelo": "samurai",
+   "clan": "iwafune",
+   "cor": "#8a8a6a",
+   "luta": {
+    "vida": 260,
+    "postura": 240,
+    "corrida": 4.0,
+    "guarda": 0.85,
+    "recuo": 0,
+    "riposta": 0.3,
+    "armadura": 0.5,
+    "cerebro": "escudo",
+    "ataques": [
+     [
+      "maca",
+      22,
+      2.6,
+      110,
+      "encadeia"
+     ],
+     [
+      "empurraoEscudo",
+      10,
+      2.0,
+      90,
+      "postura30"
+     ],
+     [
+      "macaDeCimaVermelha",
+      30,
+      2.8,
+      60,
+      "vermelho",
+      "derruba"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "solta": "erva"
+  },
+  "rv.tetsu": {
+   "nome": "Tetsu Kanaya",
+   "modelo": "lanceiro",
+   "clan": "kanaya",
+   "cor": "#b03030",
+   "luta": {
+    "vida": 180,
+    "postura": 110,
+    "corrida": 4.6,
+    "guarda": 0.15,
+    "recuo": 0.45,
+    "riposta": 0.3,
+    "armadura": 0,
+    "cerebro": "comum",
+    "ataques": [
+     [
+      "estocada",
+      15,
+      3.4,
+      40,
+      "encadeia"
+     ],
+     [
+      "varredura",
+      14,
+      3.0,
+      140
+     ],
+     [
+      "estocadaVermelha",
+      26,
+      4.2,
+      36,
+      "vermelho"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "solta": "antidoto"
+  },
+  "rv.hotaru": {
+   "nome": "Hotaru Hibana",
+   "modelo": "arqueiro",
+   "clan": "hibana",
+   "cor": "#e07a20",
+   "luta": {
+    "vida": 140,
+    "postura": 90,
+    "corrida": 4.6,
+    "guarda": 0.1,
+    "recuo": 0.45,
+    "riposta": 0.2,
+    "armadura": 0,
+    "cerebro": "bomba",
+    "ataques": [
+     [
+      "espadaCurta",
+      11,
+      2.1,
+      100,
+      "encadeia"
+     ],
+     [
+      "espadaCurta2",
+      11,
+      2.1,
+      100
+     ],
+     [
+      "bombaFogo",
+      14,
+      14,
+      0,
+      "projetil",
+      "raio2.2",
+      "fogo"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "solta": "erva"
+  },
+  "rv.jun": {
+   "nome": "Jun Shiose",
+   "modelo": "shinobi",
+   "clan": "shiose",
+   "cor": "#3a6ab0",
+   "luta": {
+    "vida": 180,
+    "postura": 120,
+    "corrida": 6.2,
+    "guarda": 0.15,
+    "recuo": 0.55,
+    "riposta": 0.4,
+    "armadura": 0,
+    "cerebro": "shinobi",
+    "ataques": [
+     [
+      "laminaDupla",
+      9,
+      2.0,
+      110,
+      "encadeia"
+     ],
+     [
+      "laminaDupla2",
+      9,
+      2.0,
+      110,
+      "encadeia"
+     ],
+     [
+      "cruzado",
+      11,
+      2.2,
+      140
+     ],
+     [
+      "kunai",
+      6,
+      14,
+      6,
+      "projetil",
+      "x2"
+     ]
+    ]
+   },
+   "aoPerder": "rende",
+   "solta": null
+  }
+ },
+ "cores": {
+  "kuroha": "#2a2a3a",
+  "somaya": "#a0522d",
+  "hibana": "#e07a20",
+  "hasunuma": "#4f8a7a",
+  "iwafune": "#8a8a6a",
+  "tomori": "#5a4a7a",
+  "shiose": "#3a6ab0",
+  "yamabe": "#7a9a3a",
+  "kanaya": "#b03030",
+  "himuro": "#9fc7e8"
+ }
+}
