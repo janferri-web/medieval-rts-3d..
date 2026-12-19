@@ -62,3 +62,16 @@ Segue o princípio Fundação → Núcleo → Recurso → Apresentação.
 
 - Entidades que cruzam sistemas (Katana do Andarilho, Roupas de Viagem, foco, fôlego, os chefes) ainda não estão em `design/registry/entities.yaml`. É preciso aprovação para registrá-las.
 - Cada GDD reverse-documented registra a fonte de cada número (arquivo:chave ou função).
+
+## Decisões confirmadas pelo usuário (2026-12-19)
+
+| Tema | Decisão | Afeta |
+|---|---|---|
+| Fases | Mapa de fases; cada fase é uma região semiaberta com grupos, santuários e chefe no fim; vencer libera a próxima | `fases.md` |
+| Habilidades | Pergaminhos liberam o ramo/skill; experiência dá pontos que melhoram cada skill; golpes avançados ficam travados até aprender | `habilidades.md`, `combate.md`, `arco.md` |
+| Elementos | Fogo, Água/Gelo, Vento, Terra, Raio (nomes próprios) | `habilidades.md` |
+| Criação | Flechas especiais (munição das skills), bombas e arremessos, remédios; sem forja nem armadilhas | `inventario-criacao.md` |
+| Loja | Inimigos deixam moedas; mercador perto dos santuários vende e compra | `inventario-criacao.md`, `fases.md` |
+| Arco e fôlego | Todo tiro gasta fôlego; tiro carregado e especiais gastam mais | `arco.md`, `habilidades.md` |
+| Mini-chefes | Fim do Duelo tira um pedaço grande da vida, não mata na hora (como os chefes) | `chefes.md` |
+| 2ª espada | Só reserva: troca pela bolsa, fora da luta | `equipamento-folego.md` |

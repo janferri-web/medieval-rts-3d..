@@ -183,3 +183,7 @@ A cadeia (`chained`) está ativa se o herói está em `shoot`/`triad` ou disparo
 - [ ] A explosiva sem munição cancela com `noAmmo`. A sétima onda da arena repõe +3.
 - [ ] A chuva solta 18 flechas em 1 s e gasta 1 de foco.
 - [ ] *(futuro)* As flechas de gelo, veneno, explosiva e trovão só ficam disponíveis depois do desbloqueio na árvore de habilidades.
+
+## Intenção confirmada (2026-12-19)
+- **Fôlego**: todo tiro gasta fôlego (o custo previsto e não usado no código passa a valer); tiro tenso, rajada e flechas especiais gastam mais. Valores em `habilidades.md`.
+- **Desbloqueio**: as flechas especiais (gelo, explosiva, veneno, trovão, chuva) são liberadas por pergaminho e melhoradas com pontos; a munição vem da criação e do mercador (`inventario-criacao.md`). O código atual libera tudo desde o início: **mudar a simulação**.

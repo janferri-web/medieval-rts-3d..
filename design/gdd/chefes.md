@@ -222,3 +222,6 @@ O sorteio aceita se `rand < chance × react`.
 - [ ] Iai: o herói marcado só perde vida (30) no clique da bainha. Rolar na saída anula.
 - [ ] Comandante a 310 de vida: grito e 2 Ashigaru (uma vez só).
 - [ ] Mestre abaixo de 210: 3 lâminas fantasmas por disparo.
+
+## Intenção confirmada (2026-12-19)
+- **Mini-chefes** (Ronin da Ponte, Monge Guardião, Mestre Ancestral, Comandante Kurogane): o Fim do Duelo tira um pedaço grande da vida, sem matar na hora, como nos chefes. O código atual mata na hora: **mudar a simulação**.

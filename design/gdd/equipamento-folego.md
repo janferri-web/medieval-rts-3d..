@@ -229,3 +229,7 @@ verified-by: pendente
 - [ ] Vestir Placas reduz o dano recebido em 30% e a distância da esquiva para 3,78 m (com a odachi equipada).
 - [ ] Sem o pergaminho `falcao`, △ em disparada não sai `JF`. Depois de lê-lo, sai.
 - [ ] Defesa + △ com o Quebra-Elmos sai o Golpe Esmagador (indefensável, 34 × 16/12 ≈ 45 de dano) e gasta cerca de 40,7 de fôlego.
+
+## Intenção confirmada (2026-12-19)
+- **Espada secundária**: fica só de reserva; troca pela bolsa, fora da luta. Sem troca em combate.
+- **Preço das armas**: passa a valer com o mercador dos santuários (moedas deixadas pelos inimigos) — ver `inventario-criacao.md`.
