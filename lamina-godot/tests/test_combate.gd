@@ -40,7 +40,7 @@ func test_avanco_nao_atravessa(A) -> bool:
 	return true
 
 
-func _bloqueio(A, lead: float, red: bool) -> Dictionary:
+func _bloqueio(A, lead: float, red: bool, toque: bool = false) -> Dictionary:
 	var w = A.sandbox(["soldado"], {"dist": 2.0})
 	var e = A.inimigo(w)
 	var atk: Dictionary = A.sim.FOES.soldado.attacks[0].duplicate()
@@ -59,6 +59,7 @@ func _bloqueio(A, lead: float, red: bool) -> Dictionary:
 		var inp := Sim.emptyInput()
 		inp.block = want
 		inp.blockPressed = want and not st.pressed
+		inp.toque = toque
 		if want:
 			st.pressed = true
 		return inp)
@@ -79,6 +80,43 @@ func test_aparo_defesa_vermelho(A) -> bool:
 	A.ok(hurtRed, "vermelho atravessa a guarda")
 	A.log("defesa comum passa %.0f de dano; vermelho %.0f" % [late.w.player.maxHp - late.w.player.hp, red.w.player.maxHp - red.w.player.hp])
 	return true
+
+
+## Toque: janela de aparo 0,18 s (TUNING.parryWindowToque) em vez de 0,16 s.
+func test_aparo_assistido_no_toque(A) -> bool:
+	var achou := false
+	var lead := 0.155
+	while lead <= 0.2:
+		var semToque: bool = not A.de_tipo(_bloqueio(A, lead, false).evs, "parry").is_empty()
+		var comToque: bool = not A.de_tipo(_bloqueio(A, lead, false, true).evs, "parry").is_empty()
+		A.ok(comToque or not semToque, "o toque nunca perde um aparo (%.3f s)" % lead)
+		if comToque and not semToque:
+			achou = true
+		lead += 0.005
+	A.ok(achou, "há um atraso em que só o toque apara")
+	return true
+
+
+## A esquiva pedida durante um golpe só fica guardada 0,2 s (TUNING.dodge.buffer).
+func test_buffer_da_esquiva(A) -> bool:
+	var T: Dictionary = A.sim.TUNING
+	var cedo := _esquiva_no_golpe(A, 1)
+	# um quadro só de direção vira "duck" (abaixar); os dois contam como esquiva
+	A.ok(A.de_tipo(cedo, "dodge").is_empty() and A.de_tipo(cedo, "duck").is_empty(), "esquiva pedida %.2f s antes do cancelamento expira" % (T.moves.L1.cancel - A.DT))
+	var tarde := _esquiva_no_golpe(A, int(round(T.moves.L1.cancel / A.DT)) - 6)
+	A.ok(not (A.de_tipo(tarde, "dodge").is_empty() and A.de_tipo(tarde, "duck").is_empty()), "esquiva pedida perto do cancelamento sai")
+	return true
+
+
+func _esquiva_no_golpe(A, quadro: int) -> Array:
+	var w = A.sandbox(["soldado"], {"dist": 6.0})
+	A.inimigo(w).hp = 999.0
+	return A.run(w, 0.8, func(_w2, i):
+		if i == 0:
+			return A.press("light")
+		if i == quadro:
+			return A.press("dodge", {"mx": 1.0, "mz": 0.0})
+		return Sim.emptyInput())
 
 
 func test_esquiva_perfeita_e_contragolpe(A) -> bool:

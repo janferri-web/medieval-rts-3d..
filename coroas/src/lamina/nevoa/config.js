@@ -61,7 +61,7 @@ export const NEVOA = {
     stepEvery: 0.42, hideDist: 5.0, ambushP2: 2,
     strike: { clip: 'nvSweepR', wind: 0.85, act: 0.12, dur: 1.55, dmg: 24, range: 3.3, sweep: [-95, 85], lunge: 1.2, track: 0.4 } },
 
-  // 4. clone de água: distrai e ataca de forma simples; estoura em água ao ser atingido
+  // 4. reflexo do lago: distrai e ataca de forma simples; estoura em água ao ser atingido
   clone: { tint: { primary: '#3f8fc4', secondary: '#2a6e9e', skin: '#8fcbe8', hair: '#2a6a96' }, cd: 15, seal: 0.7, life: 11, hp: 1, run: 4.6, walk: 1.8, max: 1, maxP2: 2, side: 2.4,
     attack: { clip: 'nvSweepR', wind: 0.65, act: 0.1, dur: 1.35, dmg: 11, range: 3.0, sweep: [-90, 80], lunge: 0.8, track: 0.35 },
     every: [1.6, 2.6] },

@@ -37,12 +37,33 @@ export function rodarCombate(cena, seed) {
   return resumo(w, n, ev, { cena, seed, chefeVivo: chefe ? chefe.alive : null, chefeHp: chefe ? +chefe.hp.toFixed(0) : null });
 }
 
+/**
+ * Arredonda a região como o exportador (exportar.js: 4 casas) para o JS usar os mesmos números que o
+ * Godot lê de data/floresta-node. Sem isso, um roçar num tronco diverge por 1e-5 m e a partida se afasta.
+ */
+function arredondar(R) {
+  const r4 = (o) => {
+    if (!o || typeof o !== 'object') return;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === 'number' && Number.isFinite(v)) o[k] = +v.toFixed(4);
+      else if (Array.isArray(v) || (v && typeof v === 'object' && !(v instanceof Set) && !(v instanceof Map) && !ArrayBuffer.isView(v))) r4(v);
+    }
+  };
+  const T = R.terreno;
+  for (const o of T.obstaculos) r4(o);
+  for (const p of T.paredes) r4(p);
+  for (const k of ['locais', 'encontros', 'itens', 'santuarios', 'inicio']) r4(R[k]);
+  T.indexar();
+}
+
 async function rodarJornada(seed) {
   const { criarFloresta } = await import("../../coroas/src/lamina/jornada/regioes/floresta.js");
   const { criarBotJornada, rotaFloresta } = await import("../../coroas/src/lamina/jornada/botJornada.js");
   bot.n = 0;
   bot.blocking = false;
   const R = criarFloresta();
+  arredondar(R);
   const w = createWorld({ seed, jornada: R });
   const b = criarBotJornada(w, rotaFloresta());
   const ev = {};

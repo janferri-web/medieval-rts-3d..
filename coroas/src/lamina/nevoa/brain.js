@@ -151,6 +151,27 @@ function spawnClone(w, e, api, side) {
     state: 'rise', cooldown: 0.6 + w.rand() * 0.6, circleDir: side, owner: e.id, lifeT: N.clone.life,
   });
   api.collideStatic(w, c);
+  // a borda ou um obstáculo empurrou o clone para cima de alguém: tenta o outro lado e depois as costas
+  const ocupado = () => w.actors.some((o) => o !== c && o.alive && Math.hypot(c.x - o.x, c.z - o.z) < c.radius + o.radius);
+  if (ocupado()) {
+    const x0 = c.x, z0 = c.z, d = N.clone.side;
+    const opcoes = [[-Math.cos(toP) * s, Math.sin(toP) * s, -side], [-Math.sin(toP) * d, -Math.cos(toP) * d, side]];
+    let achou = false;
+    for (const [ox, oz, dir] of opcoes) {
+      c.x = e.x + ox;
+      c.z = e.z + oz;
+      api.collideStatic(w, c);
+      if (!ocupado()) {
+        c.circleDir = dir;
+        achou = true;
+        break;
+      }
+    }
+    if (!achou) {
+      c.x = x0;
+      c.z = z0;
+    }
+  }
   w.events.push({ type: 'nvClone', who: c.id, owner: e.id, x: c.x, z: c.z });
   return c;
 }

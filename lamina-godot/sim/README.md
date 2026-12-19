@@ -24,7 +24,8 @@ for ev in w.events: ...                # eventos SÓ deste passo ({type, ...}); 
 
 - **Entrada** (`emptyInput`): `mx, mz` (−1..1, no referencial da câmera, que já vem aplicado pela cena),
   `sprint, light, lightHeld, heavy, heavyHeld, dodge, block, blockPressed, kick, heal, lock, jump,
-  swap, interact` (bool), `aimYaw` (float ou null; mira do arco).
+  swap, interact` (bool), `aimYaw` (float ou null; mira do arco), `toque` (bool: assistência de
+  aparo, janela `TUNING.parryWindowToque` = 0,18 s; ligue quando o jogador usa a tela de toque).
 - **Mundo**: `w.t, w.state ("play"|"win"|"lose"), w.player, w.actors, w.arrows, w.souls, w.lock,
   w.combo, w.stats, w.wave, w.map {radius, obstacles, gates, terreno}`, `w.jornada`.
 - **Atores** (Dictionary): `id, team ("player"|"foe"), type, x, y, z, yaw, vx, vz, vy, state, st,

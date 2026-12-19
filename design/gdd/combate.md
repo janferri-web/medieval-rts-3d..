@@ -332,3 +332,21 @@ e o especial `XS`.
 - **Caído:** aliado com a vida a zero ajoelha e sai da luta. Não há execução de aliados.
 - O Fim do Duelo continua só do herói; um aliado que quebra a postura de um inimigo deixa o Fim do Duelo
   para Haruki.
+
+## Mudanças 2026-12-19 (sensação)
+
+Itens P2 e de toque de `sensacao-combate.md` (§2.3 #12–#17 e §2.4), feitos em `coroas/src/lamina/sim.js`
+e regerados no Godot (`sim_dados.gd`, `tests/esperado_js.json`); paridade JS × GDScript mantida.
+
+| Chave | Antes → depois |
+|---|---|
+| `hitstop.light` / `heavy` / `finisher` / `block` | 0,05 → 0,07 / 0,09 → 0,12 / 0,10 → 0,14 / 0,04 → 0,05 (`parry` 0,12 fica) |
+| `player.strafe` (espada, travado) | 3,4 → 2,2 m/s; novo `bow.strafe` = 3,4 (o arqueiro mantém a distância) |
+| `player.accel` / `decel` | 34 → 26 / 26 → 22 |
+| `dodge.dist` / `dur` / `cancel` | 4,0 → 3,2 m / 0,38 → 0,34 s / 0,28 → 0,24 s (`iframes` 0,24 fica) |
+| `dodge.buffer` (novo) | esquiva guardada 0,35 → 0,2 s; os outros comandos seguem em `bufferT` = 0,35 s |
+| `parryWindowToque` (novo) | 0,18 s quando a entrada traz `toque: true` (web: `input.touchMode`); senão `parryWindow` 0,16 |
+| `DIFFICULTY.normal.tokens` | 2 → 1, mais `tokensLonge` = 1: vaga extra só para inimigos com `longe` (o lanceiro) |
+| `moves.L1.cancel` / `L2.cancel` / `L3.cancel` | 0,25 → 0,27 / 0,25 → 0,27 / 0,28 → 0,30 |
+
+- O clone da Névoa que nasceria sobre outro corpo (empurrado pela borda) tenta o outro lado e depois as costas.

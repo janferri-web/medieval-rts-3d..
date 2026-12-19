@@ -294,7 +294,7 @@ func pickTarget(w, a, dirYaw: float, maxD: float = 5.5):
 
 ## Entrada do jogador (um quadro). Botões *Pressed são bordas; *Held são estados.
 static func emptyInput() -> Dictionary:
-	return {"mx": 0.0, "mz": 0.0, "sprint": false, "light": false, "heavy": false, "heavyHeld": false, "dodge": false, "block": false, "blockPressed": false, "kick": false, "heal": false, "lock": false, "jump": false, "lightHeld": false, "swap": false, "interact": false, "aimYaw": null}
+	return {"mx": 0.0, "mz": 0.0, "sprint": false, "light": false, "heavy": false, "heavyHeld": false, "dodge": false, "block": false, "blockPressed": false, "kick": false, "heal": false, "lock": false, "jump": false, "lightHeld": false, "swap": false, "interact": false, "aimYaw": null, "toque": false}
 
 
 ## Entrada com alguns campos trocados: Sim.entrada({light = true})
@@ -407,6 +407,8 @@ func bufferInput(w, inp) -> void:
 		p.bufferDir = moveYaw(inp, p.yaw)
 	if inp.blockPressed:
 		p.blockPress = w.t
+	# assistência de aparo no toque (janela TUNING.parryWindowToque)
+	p.toque = U.truthy(inp.get("toque"))
 	if inp.lock:
 		if w.lock != null:
 			w.lock = null
@@ -430,7 +432,8 @@ func updatePlayer(w, dt: float, inp) -> void:
 	var P = TUNING.player
 	p.st += dt
 	p.bufferT += dt
-	if p.bufferT > 0.35:
+	# a esquiva fica guardada só TUNING.dodge.buffer; o resto, TUNING.bufferT
+	if p.bufferT > (TUNING.dodge.buffer if p.buffer == "dodge" else TUNING.bufferT):
 		p.buffer = null
 	if p.iframes > 0.0:
 		p.iframes -= dt
@@ -657,7 +660,7 @@ func updatePlayer(w, dt: float, inp) -> void:
 				if blk:
 					speed = 1.8 * mag * _mob(p, "passoCombate")
 				elif lockT != null:
-					speed = P.strafe * mag * (M.passoCombate * M.corrida if M != null else 1.0)
+					speed = (TUNING.bow.strafe if p.weapon == "bow" else P.strafe) * mag * (M.passoCombate * M.corrida if M != null else 1.0)
 				elif canSprint:
 					speed = P.sprint * (0.85 if p.weapon == "bow" else 1.0) * _mob(p, "corrida")
 				else:
@@ -1427,7 +1430,7 @@ func enemyHitsPlayer(w, e, atk) -> void:
 	var facing := absf(U.wrap(p.yaw - (dirYaw + PI))) < 1.35
 	if p.state == "block" and facing and not atk.get("red"):
 		var sincePress: float = w.t - p.get("blockPress", -9.0)
-		if sincePress <= TUNING.parryWindow:
+		if sincePress <= (TUNING.parryWindowToque if p.get("toque", false) else TUNING.parryWindow):
 			# aparo perfeito
 			w.stats.parries += 1
 			if atk.get("proj"):
@@ -1499,12 +1502,17 @@ func enemyHitsPlayer(w, e, atk) -> void:
 # ------------------------------------------------------------------------------- inimigos
 func assignTokens(w) -> void:
 	var mx: int = int(w.diff.tokens) + (1 if w.player.weapon == "bow" else 0)
+	# vaga extra (diff.tokensLonge) ocupada primeiro por quem tem `longe` (lanceiro); o resto usa as comuns
+	var tl: int = int(w.diff.get("tokensLonge", 0))
+	var freeL := tl
 	var busy := 0
 	for a in w.actors:
 		if a.team == "enemy" and a.alive and not a.F.get("brain") and (a.state == "attack" or a.state == "approach"):
 			busy += 1
-	var free := mx - busy
-	if free <= 0:
+			if a.F.get("longe") and freeL > 0:
+				freeL -= 1
+	var free := mx - (busy - (tl - freeL))
+	if free <= 0 and freeL <= 0:
 		return
 	var p = w.player
 	var ready := []
@@ -1513,9 +1521,14 @@ func assignTokens(w) -> void:
 			ready.append(a)
 	U.sort_by(ready, func(a): return dist2(a, p))
 	for a in ready:
-		if free <= 0:
+		if a.F.get("longe") and freeL > 0:
+			freeL -= 1
+		elif free > 0:
+			free -= 1
+		elif freeL > 0:
+			continue
+		else:
 			break
-		free -= 1
 		setState(a, "approach")
 
 

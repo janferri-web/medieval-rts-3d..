@@ -172,6 +172,14 @@ static func clonesOf(w, e) -> Array:
 	return out
 
 
+## Algum ator vivo (fora o próprio c) sobreposto a c.
+static func _ocupado(w, c) -> bool:
+	for o in w.actors:
+		if not is_same(o, c) and o.alive and U.hypot(c.x - o.x, c.z - o.z) < c.radius + o.radius:
+			return true
+	return false
+
+
 static func spawnClone(w, e, api, side: float):
 	var N: Dictionary = ND.NEVOA
 	var F = api.FOES.nevoaClone
@@ -186,6 +194,24 @@ static func spawnClone(w, e, api, side: float):
 		"state": "rise", "cooldown": cd, "circleDir": side, "owner": e.id, "lifeT": N.clone.life,
 	})
 	api.collideStatic(w, c)
+	# a borda ou um obstáculo empurrou o clone para cima de alguém: tenta o outro lado e depois as costas
+	if _ocupado(w, c):
+		var x0: float = c.x
+		var z0: float = c.z
+		var d: float = N.clone.side
+		var opcoes := [[-cos(toP) * s, sin(toP) * s, -side], [-sin(toP) * d, -cos(toP) * d, side]]
+		var achou := false
+		for op in opcoes:
+			c.x = e.x + op[0]
+			c.z = e.z + op[1]
+			api.collideStatic(w, c)
+			if not _ocupado(w, c):
+				c.circleDir = op[2]
+				achou = true
+				break
+		if not achou:
+			c.x = x0
+			c.z = z0
 	w.events.append({"type": "nvClone", "who": c.id, "owner": e.id, "x": c.x, "z": c.z})
 	return c
 

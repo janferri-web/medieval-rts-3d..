@@ -30,9 +30,9 @@ export const TUNING = {
     radius: 0.42,
     run: 5.2, // m/s com o direcional todo
     sprint: 7.2,
-    strafe: 3.4, // com alvo travado
-    accel: 34,
-    decel: 26,
+    strafe: 2.2, // com alvo travado
+    accel: 26,
+    decel: 22,
     turn: 16, // rad/s
     postureRegen: 22,
     focusMax: 3,
@@ -45,11 +45,11 @@ export const TUNING = {
     // combinações (estilo controle de PS2): □ = corte, △ = forte. `next` = o que sai apertando □ de
     // novo na janela; `nextH` = o que sai apertando △. □□ = corte + chute, □□□ = revés,
     // □□□□ = golpe final, □△ = corte duplo, □□△ = redemoinho, △□ = forte + revés.
-    L1: { dur: 0.42, hit: 0.15, cancel: 0.25, dmg: 12, post: 9, range: 2.35, arc: 120, push: 0.45, lunge: 1.1, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk1', next: 'K1', nextH: 'H2' },
+    L1: { dur: 0.42, hit: 0.15, cancel: 0.27, dmg: 12, post: 9, range: 2.35, arc: 120, push: 0.45, lunge: 1.1, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk1', next: 'K1', nextH: 'H2' },
     K1: { dur: 0.5, hit: 0.18, cancel: 0.3, dmg: 6, post: 30, range: 2.1, arc: 100, push: 2.0, lunge: 0.8, lungeT: [0.03, 0.18], stop: 0.04, clip: 'blKick', guardBreak: true, kick: true, next: 'L3', nextH: 'HC' },
     H2: { dur: 0.76, hit: 0.3, cancel: 0.52, dmg: 28, post: 30, range: 2.8, arc: 160, push: 2.4, lunge: 1.2, lungeT: [0.1, 0.3], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: 'L3', nextH: null },
-    L2: { dur: 0.42, hit: 0.15, cancel: 0.25, dmg: 13, post: 10, range: 2.35, arc: 120, push: 0.45, lunge: 1.0, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk2', next: 'L3' },
-    L3: { dur: 0.46, hit: 0.16, cancel: 0.28, dmg: 14, post: 11, range: 2.4, arc: 140, push: 0.55, lunge: 1.0, lungeT: [0.03, 0.16], stop: 0.06, clip: 'blCutL3', next: 'L4', nextH: 'HC' },
+    L2: { dur: 0.42, hit: 0.15, cancel: 0.27, dmg: 13, post: 10, range: 2.35, arc: 120, push: 0.45, lunge: 1.0, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk2', next: 'L3' },
+    L3: { dur: 0.46, hit: 0.16, cancel: 0.3, dmg: 14, post: 11, range: 2.4, arc: 140, push: 0.55, lunge: 1.0, lungeT: [0.03, 0.16], stop: 0.06, clip: 'blCutL3', next: 'L4', nextH: 'HC' },
     L4: { dur: 0.8, hit: 0.32, cancel: 0.56, dmg: 26, post: 24, range: 2.7, arc: 170, push: 2.2, lunge: 1.5, lungeT: [0.1, 0.32], stop: 0.1, clip: 'klAtk3', heavy: true, next: null },
     H: { dur: 0.84, hit: 0.4, cancel: 0.6, dmg: 30, post: 34, range: 2.8, arc: 160, push: 2.6, lunge: 1.4, lungeT: [0.18, 0.4], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: 'L3' },
     HC: { dur: 0.9, hit: 0.3, cancel: 0.62, dmg: 56, post: 70, range: 3.3, arc: 360, push: 3.4, lunge: 0.6, lungeT: [0.1, 0.3], stop: 0.16, clip: 'blSpin', heavy: true, guardBreak: true, unblockable: true, next: null },
@@ -86,14 +86,18 @@ export const TUNING = {
   vault: { dur: 0.46, durAir: 0.34, reach: 0.65, minH: 0.35, maxH: 1.75, catch: 1.15 },
   souls: { delay: 0.9, red: 0.02, blue: 0.1 },
   chargeMin: 0.42, // segurar o forte além disso carrega o giro
-  dodge: { dur: 0.38, dist: 4.0, iframes: 0.24, perfect: 0.16, cancel: 0.28, cooldown: 0.12, counterWindow: 0.9 },
+  // buffer: a esquiva pedida fica guardada só 0,2 s (os outros comandos, bufferT = 0,35 s)
+  dodge: { dur: 0.34, dist: 3.2, iframes: 0.24, perfect: 0.16, cancel: 0.24, cooldown: 0.12, counterWindow: 0.9, buffer: 0.2 },
+  bufferT: 0.35,
   parryWindow: 0.16,
+  // assistência de aparo no toque (input.toque): compensa a latência da tela
+  parryWindowToque: 0.18,
   blockChip: 0.12, // fração do dano que passa pela guarda
   blockPost: 0.85, // dano de postura no jogador por ponto de dano defendido
   // execução mais rápida (era 1,3 s com câmera lenta forte): 1,0 s e só um leve retardo
   finisher: { range: 2.8, dur: 1.0, kill: 0.48, heal: 0.1, fear: 4.5 },
   heal: { dur: 1.0, at: 0.55 },
-  hitstop: { light: 0.05, heavy: 0.09, parry: 0.12, finisher: 0.1, block: 0.04 },
+  hitstop: { light: 0.07, heavy: 0.12, parry: 0.12, finisher: 0.14, block: 0.05 },
   comboReset: 2.6,
   // inimigos: passo para trás (esquiva), defesa por reação e o ritmo dos passos curtos medindo distância
   foeEvade: { dur: 0.36, dist: 2.2 },
@@ -103,6 +107,8 @@ export const TUNING = {
   // segurando □ (gasta foco), tiro triplo (□□△), flecha explosiva (○, munição contada) e chuva de
   // flechas (△ no ar, gasta foco). Flechas voam rápidas e quase retas, com leve queda.
   bow: {
+    // passo travado com o arco: o arqueiro mantém a distância (o da espada caiu para 2,2)
+    strafe: 3.4,
     quick: { dur: 0.5, release: 0.34, cancel: 0.4, speed: 44, dmg: 8, post: 5, move: 2.4 },
     aim: { min: 0.3, full: 1.05, speed: 62, dmg: [15, 42], post: [10, 38], pierceAt: 0.6, move: 1.6, maxHold: 4 },
     loose: { dur: 0.32, cancel: 0.14 },
@@ -136,7 +142,7 @@ export const FOES = {
     ],
   },
   lanceiro: {
-    name: 'Lanceiro', model: 'lanceiro', hp: 60, posture: 60, radius: 0.45, run: 4.5, walk: 1.8, regen: 14, scale: 1,
+    name: 'Lanceiro', model: 'lanceiro', hp: 60, posture: 60, radius: 0.45, run: 4.5, walk: 1.8, regen: 14, scale: 1, longe: true,
     guard: 0.15, evade: 0.4, riposte: 0.2, armor: 0, flinch: true, souls: 2,
     attacks: [
       { clip: 'spThrust', dur: 1.1, hit: 0.66, dmg: 15, range: 3.3, arc: 40, lunge: 1.4 },
@@ -188,7 +194,8 @@ export const GENERAL_WAVES = [{ name: 'General Silencioso', foes: ['general'] }]
 
 export const DIFFICULTY = {
   facil: { tokens: 1, dmg: 0.6, cooldown: [2.0, 3.6], react: 0.6 },
-  normal: { tokens: 2, dmg: 1, cooldown: [1.3, 2.6], react: 0.85 },
+  // tokensLonge: vaga a mais só para inimigos com `longe` (lanceiro, quem ataca de longe)
+  normal: { tokens: 1, tokensLonge: 1, dmg: 1, cooldown: [1.3, 2.6], react: 0.85 },
   dificil: { tokens: 3, dmg: 1.35, cooldown: [0.8, 1.8], react: 1 },
 };
 
@@ -395,7 +402,7 @@ function pickTarget(w, a, dirYaw, maxD = 5.5) {
 
 /** Entrada do jogador (um quadro). Botões *Pressed são bordas; *Held são estados. */
 export function emptyInput() {
-  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false, jump: false, lightHeld: false, swap: false, interact: false, aimYaw: undefined };
+  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false, jump: false, lightHeld: false, swap: false, interact: false, aimYaw: undefined, toque: false };
 }
 
 export function step(w, rdt, input = emptyInput()) {
@@ -470,6 +477,7 @@ function bufferInput(w, inp) {
     p.bufferDir = moveYaw(inp, p.yaw);
   }
   if (inp.blockPressed) p.blockPress = w.t;
+  p.toque = !!inp.toque;
   if (inp.lock) {
     if (w.lock) w.lock = null;
     else {
@@ -489,7 +497,7 @@ function updatePlayer(w, dt, inp) {
   const P = TUNING.player;
   p.st += dt;
   p.bufferT += dt;
-  if (p.bufferT > 0.35) p.buffer = null;
+  if (p.bufferT > (p.buffer === 'dodge' ? TUNING.dodge.buffer : TUNING.bufferT)) p.buffer = null;
   if (p.iframes > 0) p.iframes -= dt;
   if (p.dodgeCd > 0) p.dodgeCd -= dt;
   if (p.counterT > 0) p.counterT -= dt;
@@ -717,7 +725,7 @@ function updatePlayer(w, dt, inp) {
         const my = Math.atan2(inp.mx, inp.mz);
         const M = p.mob;
         const canSprint = inp.sprint && (!w.rules?.folego || p.stamina > 0);
-        speed = blk ? 1.8 * mag * (M?.passoCombate ?? 1) : lockT ? P.strafe * mag * (M ? M.passoCombate * M.corrida : 1) : canSprint ? P.sprint * (p.weapon === 'bow' ? 0.85 : 1) * (M?.corrida ?? 1) : P.run * Math.max(0.4, mag) * (M?.corrida ?? 1);
+        speed = blk ? 1.8 * mag * (M?.passoCombate ?? 1) : lockT ? (p.weapon === 'bow' ? TUNING.bow.strafe : P.strafe) * mag * (M ? M.passoCombate * M.corrida : 1) : canSprint ? P.sprint * (p.weapon === 'bow' ? 0.85 : 1) * (M?.corrida ?? 1) : P.run * Math.max(0.4, mag) * (M?.corrida ?? 1);
         if (canSprint && !lockT && !blk && w.rules?.folego) gastarFolego(w, p, FOLEGO.corrida * dt);
         if (lockT && !inp.sprint) yawWant = yawTo(p, lockT);
         else yawWant = blk && lockT ? yawTo(p, lockT) : my;
@@ -1436,7 +1444,7 @@ function enemyHitsPlayer(w, e, atk) {
   const facing = Math.abs(wrap(p.yaw - (dirYaw + Math.PI))) < 1.35;
   if (p.state === 'block' && facing && !atk.red) {
     const sincePress = w.t - (p.blockPress ?? -9);
-    if (sincePress <= TUNING.parryWindow) {
+    if (sincePress <= (p.toque ? TUNING.parryWindowToque : TUNING.parryWindow)) {
       // aparo perfeito
       w.stats.parries++;
       if (atk.proj) {
@@ -1513,14 +1521,20 @@ function assignTokens(w) {
   // contra o arco, um atacante a mais ao mesmo tempo (o arqueiro é cercado)
   const max = w.diff.tokens + (w.player.weapon === 'bow' ? 1 : 0);
   const busy = w.actors.filter((a) => a.team === 'enemy' && a.alive && !a.F.brain && (a.state === 'attack' || a.state === 'approach'));
-  let free = max - busy.length;
-  if (free <= 0) return;
+  // a vaga extra (tokensLonge) é ocupada primeiro por quem tem `longe`; o resto usa as vagas comuns
+  let freeL = w.diff.tokensLonge ?? 0;
+  for (const a of busy) if (a.F.longe && freeL > 0) freeL--;
+  let free = max - (busy.length - ((w.diff.tokensLonge ?? 0) - freeL));
+  if (free <= 0 && freeL <= 0) return;
   const p = w.player;
   const ready = w.actors
     .filter((a) => a.team === 'enemy' && a.alive && a.state === 'circle' && a.cooldown <= 0 && !a.F.brain)
     .sort((a, b) => dist2(a, p) - dist2(b, p));
   for (const a of ready) {
-    if (free-- <= 0) break;
+    if (a.F.longe && freeL > 0) freeL--;
+    else if (free > 0) free--;
+    else if (freeL > 0) continue;
+    else break;
     setState(a, 'approach');
   }
 }

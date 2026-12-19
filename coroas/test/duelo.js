@@ -1084,7 +1084,7 @@ function forceSwing(e, left, idx = 0) {
     const ev2 = run(d2.w, 2.5, (w2) => {
       d2.b.du.thinkT = 99;
       const s = w2.sand.waves[0];
-      if (s && Math.hypot(s.x - w2.player.x, s.z - w2.player.z) < 4.4) side = true;
+      if (s && Math.hypot(s.x - w2.player.x, s.z - w2.player.z) < 5.0) side = true; // 4,4 → 5,0 m: arranque mais pesado (accel 34 → 26, sensacao-combate.md #16)
       return { ...emptyInput(), mx: side ? 1 : 0, mz: 0 };
     });
     assert.equal(ofType(ev2, "hurt").length, 0, "saindo de lado quando ela chega perto, escapa");
@@ -1152,7 +1152,8 @@ function forceSwing(e, left, idx = 0) {
     const d2 = dunes(8, { seed: 5 });
     d2.p.hp = d2.p.maxHp = 9999;
     forceDunas(d2.w, d2.b, "blast");
-    const evs2 = run(d2.w, 3, (w2, i) => ({ ...emptyInput(), mx: Math.floor(i / 20) % 2 ? 1 : -1, mz: 0 }));
+    // troca de lado a cada 0,5 s (era 0,33 s: com accel 26/decel 22 a virada leva mais; sensacao-combate.md #16)
+    const evs2 = run(d2.w, 3, (w2, i) => ({ ...emptyInput(), mx: Math.floor(i / 30) % 2 ? 1 : -1, mz: 0 }));
     const h2 = ofType(evs2, "hurt").length;
     assert.ok(h2 < hurts.length, `esquivável: ${h2} acertos correndo × ${hurts.length} parado`);
     log(`dunas: rajada em pares a ${times.map((t) => t.toFixed(2)).join("/")} s; ${hurts.length} acertos parado, ${h2} correndo`);

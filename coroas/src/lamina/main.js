@@ -1975,6 +1975,7 @@ function frame(now) {
           mx: fwd.x * raw.y + right.x * raw.x,
           mz: fwd.z * raw.y + right.z * raw.x,
           sprint: raw.sprint, heavyHeld: raw.heavyHeld, lightHeld: raw.lightHeld, block: raw.block, aimYaw: cam.yaw,
+          toque: input.touchMode, // assistência de aparo no toque
           ...pendingEdges,
         }
       : emptyInput();
