@@ -1094,7 +1094,6 @@ function equiparJornada(id, slot) {
   sound.play("glint");
   return true;
 }
-const NAMES = ["Vasco", "Nuno", "Egas", "Mendo", "Lopo", "Sancho", "Garcia", "Pero", "Martim", "Fernão", "Gonçalo", "Rodrigo", "Tiago", "Afonso", "Bermudo", "Soeiro", "Telo", "Ramiro"];
 const LINES = {
   guard: ["Lento demais!", "Só isso?", "Hah!", "Mais forte!"],
   riposte: ["Minha vez!", "Abriu a guarda!", "Toma!"],
@@ -1155,8 +1154,6 @@ function learnMove(key) {
   newMoveTimer = setTimeout(() => el.classList.remove("on"), 3200);
 }
 // nomes inventados de sonoridade japonesa para os guerreiros da jornada
-const NOMES_J = ["Goro", "Jubei", "Tetsu", "Hanzo", "Kenta", "Rokuro", "Sukezo", "Denji", "Ichizo", "Matabei", "Kozo", "Genta", "Shichiro", "Tatsuzo", "Heikichi", "Yasuke", "Bunta", "Kanbei"];
-const nameOf = (a) => (a.F.boss || a.F.clone ? a.F.name : a.F.traje ? NOMES_J[(a.id * 7) % NOMES_J.length] : `${NAMES[(a.id * 7) % NAMES.length]}`);
 function taunt(actor, kind) {
   const prev = taunts.get(actor.id);
   if (prev && performance.now() - prev.at < 2500) return;
@@ -1187,49 +1184,6 @@ function bubble(c, x, y, text, S, k) {
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillText(text, x, y + S);
-  c.restore();
-}
-/** placas com nome e vida dos adversários próximos (o do duelo primeiro), em fila no alto */
-function targetPlates(c, w, S) {
-  const p = w.player;
-  const f = cam.focus;
-  const near = w.actors
-    .filter((a) => a.team === "enemy" && a.alive && a.state !== "enter" && !a.hidden && !a.dormente && !a.F.boss && a !== f && Math.hypot(a.x - p.x, a.z - p.z) < 10)
-    .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-  const list = (f && f.alive && !f.F.boss ? [f] : []).concat(near).slice(0, innerWidth < 700 ? 2 : 3);
-  const W = Math.min(190, (innerWidth - 40) / 3 - 10);
-  list.forEach((a, i) => targetPlate(c, a, S, 16 + i * (W + 10), W, i === 0 && a === f));
-}
-function targetPlate(c, f, S, x0, w0, main) {
-  const x = x0 * S, y = ((input.touchMode ? 74 : 92) + (world?.jornada ? 40 : 0)) * S, W = w0 * S, H = 36 * S;
-  c.save();
-  c.globalAlpha = main ? 1 : 0.78;
-  c.fillStyle = "rgba(40,26,18,.82)";
-  c.strokeStyle = "#8a6a44";
-  c.lineWidth = 1.5 * S;
-  c.fillRect(x, y, W, H);
-  c.strokeRect(x, y, W, H);
-  c.fillStyle = "#f0e4cc";
-  c.font = `bold ${14 * S}px Georgia`;
-  c.textBaseline = "top";
-  c.fillText(nameOf(f), x + 9 * S, y + 4 * S);
-  c.fillStyle = "rgba(255,240,220,.55)";
-  c.font = `italic ${10 * S}px Georgia`;
-  c.textAlign = "right";
-  c.fillText(f.F.name, x + W - 8 * S, y + 6 * S);
-  c.fillStyle = "#1a1210";
-  c.fillRect(x + 8 * S, y + 23 * S, W - 16 * S, 7 * S);
-  c.fillStyle = f.poison ? "#5cd83a" : f.state === "frozen" ? "#9fdcff" : "#8a5ad8";
-  c.fillRect(x + 8 * S, y + 23 * S, (W - 16 * S) * Math.max(0, f.hp / f.maxHp), 5 * S);
-  const status = f.state === "frozen" ? ["congelado", "#bff0ff"] : f.state === "shocked" ? ["paralisado", "#cfe6ff"] : f.poison ? [`envenenado${f.poison.stacks > 1 ? " ×" + f.poison.stacks : ""}`, "#8dff5a"] : null;
-  if (status) {
-    c.font = `italic ${10 * S}px Georgia`;
-    c.textAlign = "right";
-    c.fillStyle = status[1];
-    c.fillText(status[0], x + W - 8 * S, y + 6 * S + 10 * S);
-  }
-  c.fillStyle = "#f1c35b";
-  c.fillRect(x + 8 * S, y + 28 * S, (W - 16 * S) * Math.min(1, f.posture / f.maxPosture), 2 * S);
   c.restore();
 }
 
@@ -1287,12 +1241,12 @@ function drawOverlay(w) {
       }
     }
     if (e.F.boss || e.F.clone || d > 22) continue;
-    const W = 58 * S, x0 = s.x - W / 2;
-    c.fillStyle = "rgba(0,0,0,.55)";
-    c.fillRect(x0 - S, s.y - S, W + 2 * S, 9 * S);
-    c.fillStyle = "#c22a22";
-    c.fillRect(x0, s.y, W * (e.hp / e.maxHp), 4 * S);
+    // sem vida dos inimigos na tela: só a postura, e só quando está carregada
     const pf = Math.min(1, e.posture / e.maxPosture);
+    if (pf < 0.02) continue;
+    const W = 58 * S;
+    c.fillStyle = "rgba(0,0,0,.45)";
+    c.fillRect(s.x - W / 2 - S, s.y + 4 * S, W + 2 * S, 4.5 * S);
     c.fillStyle = pf > 0.75 ? "#ff8a30" : "#f1c35b";
     c.fillRect(s.x - (W / 2) * pf, s.y + 5 * S, W * pf, 2.5 * S);
   }
@@ -1328,7 +1282,6 @@ function drawOverlay(w) {
     c.fillText(d.text, s.x, y);
     c.restore();
   }
-  targetPlates(c, w, S);
   // execução disponível
   const broken = w.actors.find((e) => e.team === "enemy" && e.alive && e.state === "broken");
   if (broken && p.state !== "finisher") {
