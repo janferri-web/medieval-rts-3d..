@@ -18,6 +18,7 @@ import { dunasFoes } from './dunas/config.js';
 import { dunasBrain, sandCloneBrain, dunasWorld, dunasDeath, dunasAction, shieldCovers, shieldPoint, autoGuard } from './dunas/brain.js';
 import { generalFoes } from './general/config.js';
 import { generalBrain, generalWorld, generalDeath, generalAction, swordGuard, cutArrow } from './general/brain.js';
+import { armaDerivada, golpeComArma, especialDaArma, mobilidade, FOLEGO } from './jornada/equipamento.js';
 
 export const TUNING = {
   player: {
@@ -305,6 +306,10 @@ function setState(a, s) {
 }
 
 function startMove(w, a, key, def) {
+  // jornada: o golpe passa pela arma equipada (tempos, dano, postura, alcance, impacto, fôlego)
+  if (a.team === 'player' && a.arma && !def.especial) def = golpeComArma(a.arma, key, def);
+  if (a.team === 'player' && w.rules?.folego) gastarFolego(w, a, def.folego ?? FOLEGO.golpes[key] ?? 10);
+  a.ghost = !!def.pierce;
   a.move = { key, ...def };
   a.moveT = 0;
   a.hitDone = new Set();
@@ -312,6 +317,44 @@ function startMove(w, a, key, def) {
   a.leapY0 = a.y ?? 0;
   a.leapLanded = false;
   setState(a, 'attack');
+}
+
+// ------------------------------------------------------------------------------- jornada: arma, fôlego, técnicas
+/** Aplica o equipamento do inventário ao jogador (arma ativa, carga, armadura). */
+export function aplicarEquipamento(w) {
+  const p = w.player;
+  if (!p.inv) return;
+  p.arma = armaDerivada(p.inv.equip.arma);
+  p.mob = mobilidade(p.inv);
+  p.maxStamina = FOLEGO.max;
+  if (p.stamina === undefined) p.stamina = p.maxStamina;
+  p.stamina = Math.min(p.stamina, p.maxStamina);
+  w.events.push({ type: 'equip', who: p.id, arma: p.inv.equip.arma, armadura: p.inv.equip.armadura });
+}
+
+/** Gasta fôlego; zerar deixa o herói exausto por um instante (sem recuperar). */
+function gastarFolego(w, p, n) {
+  if (!w.rules?.folego || !(n > 0)) return;
+  p.stamina = Math.max(0, p.stamina - n);
+  p.folegoT = FOLEGO.espera;
+  if (p.stamina <= 0) {
+    p.folegoT = FOLEGO.exausto;
+    w.events.push({ type: 'exausto', who: p.id, x: p.x, z: p.z });
+  }
+}
+
+/** Tem fôlego para agir? (como nos jogos do gênero: basta não estar zerado) */
+function temFolego(w, p) {
+  if (!w.rules?.folego || p.stamina > 0) return true;
+  w.events.push({ type: 'semFolego', who: p.id, x: p.x, z: p.z });
+  return false;
+}
+
+/** Técnica conhecida? (fora da jornada, tudo liberado) */
+function sabe(w, key) {
+  const inv = w.player.inv;
+  if (!inv || !w.rules?.tecnicas) return true;
+  return w.rules.golpesDe(inv).has(key);
 }
 
 /** Escolhe o alvo do golpe: o mais perto na direção pedida (ímã de alvo). */
@@ -433,6 +476,11 @@ function updatePlayer(w, dt, inp) {
   if (p.counterT > 0) p.counterT -= dt;
   p.postureDelay -= dt;
   if (p.postureDelay <= 0 && p.state !== 'block') p.posture = Math.max(0, p.posture - P.postureRegen * dt);
+  if (w.rules?.folego) {
+    if (p.folegoT > 0) p.folegoT -= dt;
+    else if (p.state !== 'attack' && p.state !== 'dodge' && p.state !== 'charge' && !p.sprinting)
+      p.stamina = Math.min(p.maxStamina, p.stamina + FOLEGO.regen * (p.mob?.folego ?? 1) * (p.state === 'block' ? FOLEGO.regenGuarda : 1) * dt);
+  }
   if (!p.alive) return;
   // preso no casulo de areia: sem controle até ser solto
   if (p.state === 'captured') {
@@ -451,7 +499,7 @@ function updatePlayer(w, dt, inp) {
     const b = p.buffer;
     if (p.weapon === 'bow') {
       airBow(w, p, dt, inp, lockT);
-    } else if (b === 'heavy' && !p.airSpun && p.y - groundAt(w, p.x, p.z) > 0.45) {
+    } else if (b === 'heavy' && !p.airSpun && sabe(w, 'JG') && p.y - groundAt(w, p.x, p.z) > 0.45) {
       p.buffer = null;
       p.airSpun = true;
       startMove(w, p, 'JG', TUNING.moves.JG);
@@ -459,7 +507,7 @@ function updatePlayer(w, dt, inp) {
       w.events.push({ type: 'swing', who: p.id, move: 'JG' });
       w.events.push({ type: 'leap', who: p.id, move: 'JG', x: p.x, z: p.z, y: p.y });
       return;
-    } else if ((b === 'light' || b === 'heavy') && p.y - groundAt(w, p.x, p.z) > 0.3) {
+    } else if ((b === 'light' || b === 'heavy') && sabe(w, 'P') && p.y - groundAt(w, p.x, p.z) > 0.3) {
       p.buffer = null;
       startPlunge(w, p, lockT);
       return;
@@ -495,7 +543,8 @@ function updatePlayer(w, dt, inp) {
   // carga do golpe forte (segurar)
   if (p.state === 'charge') {
     p.yaw = turnTo(p.yaw, lockT ? yawTo(p, lockT) : moveYaw(inp, p.yaw), 6 * dt);
-    if (!inp.heavyHeld || p.st > 0.95) startMove(w, p, p.st >= TUNING.chargeMin ? 'HC' : 'H', TUNING.moves[p.st >= TUNING.chargeMin ? 'HC' : 'H']);
+    const spin = p.st >= TUNING.chargeMin && sabe(w, 'HC');
+    if (!inp.heavyHeld || p.st > 0.95 || (!sabe(w, 'HC') && p.st >= TUNING.chargeMin)) startMove(w, p, spin ? 'HC' : 'H', TUNING.moves[spin ? 'HC' : 'H']);
     if (p.state === 'attack') {
       aimMove(w, p, p.yaw);
       w.events.push({ type: 'swing', who: p.id, move: p.move.key });
@@ -521,7 +570,8 @@ function updatePlayer(w, dt, inp) {
     const dirYaw = p.bufferDir ?? p.yaw;
     if (b === 'jump') {
       p.buffer = null;
-      if (p.weapon === 'sword' && p.state === 'attack' && p.move && !p.move.leap && p.moveT >= p.move.hit && p.y - groundAt(w, p.x, p.z) < 0.2) {
+      if (!temFolego(w, p)) return;
+      if (p.weapon === 'sword' && sabe(w, 'JA') && p.state === 'attack' && p.move && !p.move.leap && p.moveT >= p.move.hit && p.y - groundAt(w, p.x, p.z) < 0.2) {
         p.airSpun = false;
         startMove(w, p, 'JA', TUNING.moves.JA);
         aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
@@ -530,6 +580,7 @@ function updatePlayer(w, dt, inp) {
         foesReact(w, p);
         return;
       }
+      gastarFolego(w, p, FOLEGO.pulo);
       startJump(w, p, inp, dirYaw);
       return;
     }
@@ -546,7 +597,9 @@ function updatePlayer(w, dt, inp) {
       startBow(w, p, b, dirYaw, lockT, inp);
       return;
     }
-    if (b === 'dodge' && !(p.dodgeCd > 0) && Math.hypot(inp.mx, inp.mz) <= 0.2 && p.weapon !== 'bow') {
+    if (b === 'dodge' && !(p.dodgeCd > 0) && !temFolego(w, p)) {
+      p.buffer = null;
+    } else if (b === 'dodge' && !(p.dodgeCd > 0) && Math.hypot(inp.mx, inp.mz) <= 0.2 && p.weapon !== 'bow') {
       // sem direção: abaixa no lugar, debaixo do golpe
       p.buffer = null;
       if (lockT) p.yaw = yawTo(p, lockT);
@@ -555,6 +608,7 @@ function updatePlayer(w, dt, inp) {
       setState(p, 'duck');
       p.duckAt = w.t;
       p.iframes = TUNING.duck.iframes;
+      gastarFolego(w, p, FOLEGO.abaixar);
       w.events.push({ type: 'duck', who: p.id, x: p.x, z: p.z });
     } else if (b === 'dodge' && !(p.dodgeCd > 0)) {
       p.buffer = null;
@@ -565,18 +619,31 @@ function updatePlayer(w, dt, inp) {
       p.perfectChecked = false;
       setState(p, 'dodge');
       p.iframes = TUNING.dodge.iframes;
+      p.dodgeDist = TUNING.dodge.dist * (p.mob?.esquiva ?? 1);
+      p.dodgeDur = TUNING.dodge.dur * (p.mob?.esquivaTempo ?? 1);
+      gastarFolego(w, p, FOLEGO.esquiva);
       w.events.push({ type: 'dodge', who: p.id, rel: p.dodgeRel });
+    } else if ((b === 'light' || b === 'heavy' || b === 'kick') && !temFolego(w, p)) {
+      p.buffer = null;
+    } else if (b === 'heavy' && inp.block && p.arma && p.weapon === 'sword' && especialDaArma(p.arma)) {
+      // técnica da arma: segurar a defesa e apertar △
+      p.buffer = null;
+      const m = especialDaArma(p.arma);
+      startMove(w, p, 'S', m);
+      aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
+      w.events.push({ type: 'swing', who: p.id, move: 'S', heavy: !!m.heavy, especial: m.especial });
+      foesReact(w, p);
     } else if (b === 'light' || b === 'heavy' || b === 'kick') {
       p.buffer = null;
       // execução: alvo com a postura quebrada ao alcance
       // Golpe do Clarão: □ no instante do golpe inimigo
-      const iss = b === 'light' ? issenTarget(w, p) : null;
+      const iss = b === 'light' && sabe(w, 'issen') ? issenTarget(w, p) : null;
       if (iss) {
         startIssen(w, p, iss);
         return;
       }
       const broken = w.actors.find((e) => e.team === 'enemy' && e.alive && e.state === 'broken' && dist2(p, e) < TUNING.finisher.range ** 2);
-      const fromDuck = p.state === 'duck' || w.t - (p.duckAt ?? -9) < TUNING.duck.dur + TUNING.duck.follow;
+      const fromDuck = sabe(w, 'U') && (p.state === 'duck' || w.t - (p.duckAt ?? -9) < TUNING.duck.dur + TUNING.duck.follow);
       if (b === 'light' && broken) {
         startFinisher(w, p, broken);
         return;
@@ -593,7 +660,7 @@ function updatePlayer(w, dt, inp) {
       else if (b === 'heavy' && (fromDuck || p.counterT > 0)) {
         key = 'T';
         p.counterT = 0;
-      } else if (b === 'heavy' && leapReady(w, p, inp, lockT)) key = 'JF';
+      } else if (b === 'heavy' && sabe(w, 'JF') && leapReady(w, p, inp, lockT)) key = 'JF';
       else if (p.state === 'attack' && p.move.nextH) key = p.move.nextH;
       else {
         // forte: segurar carrega
@@ -605,7 +672,7 @@ function updatePlayer(w, dt, inp) {
       p.duckAt = -9;
       startMove(w, p, key, TUNING.moves[key]);
       aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
-      w.events.push({ type: 'swing', who: p.id, move: key });
+      w.events.push({ type: 'swing', who: p.id, move: key, heavy: !!p.move.heavy });
       if (key === 'JF') w.events.push({ type: 'leap', who: p.id, move: key, x: p.x, z: p.z, y: p.y });
       foesReact(w, p);
     } else if (b === 'heal' && p.focus >= 1 && p.hp < p.maxHp) {
@@ -629,18 +696,21 @@ function updatePlayer(w, dt, inp) {
       let speed = 0, yawWant = p.yaw;
       if (mag > 0.1) {
         const my = Math.atan2(inp.mx, inp.mz);
-        speed = blk ? 1.8 * mag : lockT ? P.strafe * mag : inp.sprint ? P.sprint * (p.weapon === 'bow' ? 0.85 : 1) : P.run * Math.max(0.4, mag);
+        const M = p.mob;
+        const canSprint = inp.sprint && (!w.rules?.folego || p.stamina > 0);
+        speed = blk ? 1.8 * mag * (M?.passoCombate ?? 1) : lockT ? P.strafe * mag * (M ? M.passoCombate * M.corrida : 1) : canSprint ? P.sprint * (p.weapon === 'bow' ? 0.85 : 1) * (M?.corrida ?? 1) : P.run * Math.max(0.4, mag) * (M?.corrida ?? 1);
+        if (canSprint && !lockT && !blk && w.rules?.folego) gastarFolego(w, p, FOLEGO.corrida * dt);
         if (lockT && !inp.sprint) yawWant = yawTo(p, lockT);
         else yawWant = blk && lockT ? yawTo(p, lockT) : my;
-        accelerate(p, Math.sin(my) * speed, Math.cos(my) * speed, P.accel, dt);
+        accelerate(p, Math.sin(my) * speed, Math.cos(my) * speed, P.accel * (p.mob?.aceleracao ?? 1), dt);
         if (!blk) p.state = 'move';
       } else {
         if (lockT) yawWant = yawTo(p, lockT);
         damp(p, dt, P.decel);
         if (!blk && p.state === 'move' && Math.hypot(p.vx, p.vz) < 0.3) p.state = 'idle';
       }
-      p.sprinting = inp.sprint && !lockT && mag > 0.1;
-      p.yaw = turnTo(p.yaw, yawWant, P.turn * dt);
+      p.sprinting = inp.sprint && !lockT && mag > 0.1 && (!w.rules?.folego || p.stamina > 0);
+      p.yaw = turnTo(p.yaw, yawWant, P.turn * (p.mob?.giro ?? 1) * dt);
       break;
     }
     case 'attack': {
@@ -661,6 +731,7 @@ function updatePlayer(w, dt, inp) {
       }
       if (p.moveT >= m.dur) {
         p.move = null;
+        p.ghost = false;
         // o Salto Ascendente termina no alto: continua o pulo (□ / △ no ar)
         if (m.leap?.rise) {
           setState(p, 'air');
@@ -674,13 +745,14 @@ function updatePlayer(w, dt, inp) {
     }
     case 'dodge': {
       const D = TUNING.dodge;
-      const u0 = clamp((p.st - dt) / D.dur, 0, 1), u1 = clamp(p.st / D.dur, 0, 1);
+      const dur = p.dodgeDur ?? D.dur, dist = p.dodgeDist ?? D.dist;
+      const u0 = clamp((p.st - dt) / dur, 0, 1), u1 = clamp(p.st / dur, 0, 1);
       // curva de deslocamento: arranque forte, frenagem no fim
       const f = (u) => 1 - (1 - u) ** 2.4;
-      const d = (f(u1) - f(u0)) * D.dist;
+      const d = (f(u1) - f(u0)) * dist;
       p.vx = p.vz = 0;
       slide(w, p, Math.sin(p.dodgeYaw) * d, Math.cos(p.dodgeYaw) * d);
-      if (p.st >= D.dur) {
+      if (p.st >= dur) {
         setState(p, 'idle');
         p.dodgeCd = D.cooldown;
       }
@@ -1319,7 +1391,7 @@ function enemyHitsPlayer(w, e, atk) {
     }
     return;
   }
-  const dmg = Math.round(atk.dmg * D.dmg);
+  const dmg = Math.round(atk.dmg * D.dmg * (1 - (p.mob?.protecao ?? 0)));
   const facing = Math.abs(wrap(p.yaw - (dirYaw + Math.PI))) < 1.35;
   if (p.state === 'block' && facing && !atk.red) {
     const sincePress = w.t - (p.blockPress ?? -9);
@@ -1347,13 +1419,20 @@ function enemyHitsPlayer(w, e, atk) {
         e.red = e.glint = false;
       }
       p.counterT = 0.6;
+      if (w.rules?.folego) p.stamina = Math.min(p.maxStamina, p.stamina - FOLEGO.aparoPerfeito);
       return;
     }
-    // defesa comum: passa um pouco de dano, enche a postura do jogador
+    // defesa comum: passa um pouco de dano, enche a postura do jogador (a arma e a armadura pesam aqui)
     const chip = Math.max(1, Math.round(dmg * TUNING.blockChip));
     p.hp -= chip;
     w.stats.damageTaken += chip;
-    p.posture += dmg * TUNING.blockPost;
+    const guardK = p.mob ? ((1.25 - 0.6 * p.mob.defesa) / (1.25 - 0.6 * 0.62)) * p.mob.firmeza : 1;
+    p.posture += dmg * TUNING.blockPost * guardK;
+    if (w.rules?.folego) {
+      gastarFolego(w, p, dmg * FOLEGO.guardaPorDano * guardK);
+      // sem fôlego a guarda cede
+      if (p.stamina <= 0) p.posture = p.maxPosture;
+    }
     p.postureDelay = 1.2;
     knock(p, dirYaw, atk.knock ? 1.2 : 0.55);
     w.hitstop = Math.max(w.hitstop, TUNING.hitstop.block);
