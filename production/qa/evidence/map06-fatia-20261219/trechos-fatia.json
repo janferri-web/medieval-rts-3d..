@@ -1,0 +1,1434 @@
+{
+  "carga_ms": 869,
+  "celular": true,
+  "mem_buffers_mb": 32.4522533416748,
+  "mem_estatica_mb": 238.468629837036,
+  "mem_texturas_mb": 64.171534538269,
+  "mem_video_mb": 96.6237878799438,
+  "modo": "prova",
+  "nos_cena": 699,
+  "rotulo": "fatia",
+  "trechos": [
+    {
+      "atores_sim": 27,
+      "camera": [
+        -0.3,
+        -181.4
+      ],
+      "categorias": {
+        "atores": 10.0,
+        "capim": 3.0,
+        "cenario": 77.0,
+        "efeitos": 0.0,
+        "folhas": 1.0,
+        "hud": 33.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 13.0,
+        "resto_ceu_sol_etc": 0.0,
+        "sombra_sol": 14.0,
+        "terreno": 31.0
+      },
+      "categorias_prim": {
+        "atores": 182416.0,
+        "capim": 6354.0,
+        "cenario": 167634.0,
+        "efeitos": 10.0,
+        "folhas": 120.0,
+        "hud": 1106.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 748.0,
+        "sombra_sol": 121012.0,
+        "terreno": 50232.0
+      },
+      "congelado": {
+        "draw_calls": 168.0,
+        "primitivas": 408620.0
+      },
+      "draw_calls": {
+        "max": 168.0,
+        "p50": 168.0,
+        "p95": 168.0
+      },
+      "fisica_ms": 0.067,
+      "heroi_real": [
+        0.0,
+        -178.0,
+        "idle"
+      ],
+      "luzes_omni_visiveis": 1,
+      "nome": "largada",
+      "objetos": {
+        "max": 212.0,
+        "p50": 212.0,
+        "p95": 212.0
+      },
+      "orcamento": {
+        "cheias": 1,
+        "com_sombra": 1,
+        "escondidas": 0,
+        "meia": 0,
+        "omni_ligadas": 2,
+        "omni_total": 7,
+        "pausadas": 0,
+        "quarto": 0,
+        "vistas": 1
+      },
+      "particulas": {
+        "max": 94.0,
+        "p50": 94.0,
+        "p95": 94.0
+      },
+      "primitivas": {
+        "max": 408620.0,
+        "p50": 408620.0,
+        "p95": 408620.0
+      },
+      "ranking": [
+        {
+          "draw_calls": 27,
+          "nome": "Cenario/veg_foliage",
+          "nos": 25,
+          "sombra_dc": 4,
+          "tri_est": 42010
+        },
+        {
+          "draw_calls": 10,
+          "nome": "Cenario/veg_barkSugi",
+          "nos": 10,
+          "sombra_dc": 0,
+          "tri_est": 22680
+        },
+        {
+          "draw_calls": 8,
+          "nome": "ObjetosMata/",
+          "nos": 8,
+          "sombra_dc": 2,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Atores/ator:heroi.glb",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 46550
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Cenario/veg_bamboo",
+          "nos": 6,
+          "sombra_dc": 4,
+          "tri_est": 21600
+        },
+        {
+          "draw_calls": 6,
+          "nome": "Cenario/kit_stone+kit_clothRed",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 2742
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Efeitos/",
+          "nos": 5,
+          "sombra_dc": 0,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Cenario/veg_barkPine",
+          "nos": 5,
+          "sombra_dc": 0,
+          "tri_est": 5460
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_wood",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 14162
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_drystone+kit_stone+kit_forest+kit_grass",
+          "nos": 1,
+          "sombra_dc": 0,
+          "tri_est": 1340
+        },
+        {
+          "draw_calls": 3,
+          "nome": "CapimPerto/veg_ground",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 6354
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_rock",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 10880
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_barkMaple",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 2832
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_ground",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 14248
+        },
+        {
+          "draw_calls": 1,
+          "nome": "ObjetosMata/veg_rock",
+          "nos": 1,
+          "sombra_dc": 1,
+          "tri_est": 0
+        }
+      ],
+      "script_ms": {
+        "max": 14.989,
+        "p50": 5.144,
+        "p95": 14.989
+      },
+      "sim_ms": {
+        "max": 13.095,
+        "p50": 4.493,
+        "p95": 13.095
+      },
+      "vistas": 1,
+      "vistas_ms": {
+        "max": 4.452,
+        "p50": 0.222,
+        "p95": 4.452
+      },
+      "vistas_visiveis": 1,
+      "x": 0.0,
+      "z": -178.0
+    },
+    {
+      "atores_sim": 27,
+      "camera": [
+        1.7,
+        -161.4
+      ],
+      "categorias": {
+        "atores": 54.0,
+        "capim": 3.0,
+        "cenario": 83.0,
+        "efeitos": 0.0,
+        "folhas": 1.0,
+        "hud": 33.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 18.0,
+        "resto_ceu_sol_etc": 0.0,
+        "sombra_sol": 16.0,
+        "terreno": 33.0
+      },
+      "categorias_prim": {
+        "atores": 210886.0,
+        "capim": 2064.0,
+        "cenario": 150728.0,
+        "efeitos": 10.0,
+        "folhas": 120.0,
+        "hud": 1106.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 1016.0,
+        "sombra_sol": 102472.0,
+        "terreno": 52808.0
+      },
+      "congelado": {
+        "draw_calls": 225.0,
+        "primitivas": 418738.0
+      },
+      "draw_calls": {
+        "max": 225.0,
+        "p50": 225.0,
+        "p95": 225.0
+      },
+      "fisica_ms": 0.06,
+      "heroi_real": [
+        2.0,
+        -158.0,
+        "idle"
+      ],
+      "luzes_omni_visiveis": 1,
+      "nome": "orla",
+      "objetos": {
+        "max": 269.0,
+        "p50": 269.0,
+        "p95": 269.0
+      },
+      "orcamento": {
+        "cheias": 1,
+        "com_sombra": 1,
+        "escondidas": 1,
+        "meia": 2,
+        "omni_ligadas": 2,
+        "omni_total": 7,
+        "pausadas": 1,
+        "quarto": 0,
+        "vistas": 4
+      },
+      "particulas": {
+        "max": 94.0,
+        "p50": 94.0,
+        "p95": 94.0
+      },
+      "primitivas": {
+        "max": 418738.0,
+        "p50": 418738.0,
+        "p95": 418738.0
+      },
+      "ranking": [
+        {
+          "draw_calls": 27,
+          "nome": "Atores/ator:ronin.glb",
+          "nos": 27,
+          "sombra_dc": 0,
+          "tri_est": 38958
+        },
+        {
+          "draw_calls": 26,
+          "nome": "Cenario/veg_foliage",
+          "nos": 23,
+          "sombra_dc": 4,
+          "tri_est": 43426
+        },
+        {
+          "draw_calls": 17,
+          "nome": "Atores/ator:lanceiroBandido.glb",
+          "nos": 17,
+          "sombra_dc": 0,
+          "tri_est": 39430
+        },
+        {
+          "draw_calls": 16,
+          "nome": "ObjetosMata/",
+          "nos": 14,
+          "sombra_dc": 4,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 14,
+          "nome": "Cenario/veg_barkSugi",
+          "nos": 13,
+          "sombra_dc": 2,
+          "tri_est": 29208
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Atores/ator:heroi.glb",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 46550
+        },
+        {
+          "draw_calls": 6,
+          "nome": "Cenario/kit_stone+kit_clothRed",
+          "nos": 2,
+          "sombra_dc": 2,
+          "tri_est": 1828
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Efeitos/",
+          "nos": 5,
+          "sombra_dc": 0,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Cenario/veg_barkPine",
+          "nos": 5,
+          "sombra_dc": 0,
+          "tri_est": 5040
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_wood",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 14162
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_rock",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 17280
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_bamboo",
+          "nos": 2,
+          "sombra_dc": 2,
+          "tri_est": 6720
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_drystone+kit_stone+kit_forest+kit_grass",
+          "nos": 1,
+          "sombra_dc": 0,
+          "tri_est": 1340
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_stone+kit_stoneDark",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 2536
+        },
+        {
+          "draw_calls": 3,
+          "nome": "CapimPerto/veg_ground",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 2064
+        }
+      ],
+      "script_ms": {
+        "max": 15.962,
+        "p50": 6.389,
+        "p95": 15.962
+      },
+      "sim_ms": {
+        "max": 15.192,
+        "p50": 5.494,
+        "p95": 15.192
+      },
+      "vistas": 4,
+      "vistas_ms": {
+        "max": 1.675,
+        "p50": 0.375,
+        "p95": 1.675
+      },
+      "vistas_visiveis": 3,
+      "x": 2.0,
+      "z": -158.0
+    },
+    {
+      "atores_sim": 27,
+      "camera": [
+        -13.9,
+        -126.9
+      ],
+      "categorias": {
+        "atores": 54.0,
+        "capim": 3.0,
+        "cenario": 76.0,
+        "efeitos": 3.0,
+        "folhas": 0.0,
+        "hud": 45.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 4.0,
+        "resto_ceu_sol_etc": 0.0,
+        "sombra_sol": 17.0,
+        "terreno": 42.0
+      },
+      "categorias_prim": {
+        "atores": 239336.0,
+        "capim": 3294.0,
+        "cenario": 265946.0,
+        "efeitos": 118.0,
+        "folhas": 0.0,
+        "hud": 1175.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 384.0,
+        "sombra_sol": 162488.0,
+        "terreno": 59440.0
+      },
+      "congelado": {
+        "draw_calls": 227.0,
+        "primitivas": 569693.0
+      },
+      "draw_calls": {
+        "max": 231.0,
+        "p50": 225.0,
+        "p95": 231.0
+      },
+      "fisica_ms": 0.06,
+      "heroi_real": [
+        -9.8,
+        -129.2,
+        "hit"
+      ],
+      "luzes_omni_visiveis": 1,
+      "nome": "matavelha",
+      "objetos": {
+        "max": 279.0,
+        "p50": 272.0,
+        "p95": 279.0
+      },
+      "orcamento": {
+        "cheias": 3,
+        "com_sombra": 1,
+        "escondidas": 2,
+        "meia": 2,
+        "omni_ligadas": 2,
+        "omni_total": 7,
+        "pausadas": 5,
+        "quarto": 0,
+        "vistas": 10
+      },
+      "particulas": {
+        "max": 151.0,
+        "p50": 119.0,
+        "p95": 151.0
+      },
+      "primitivas": {
+        "max": 576919.0,
+        "p50": 448653.0,
+        "p95": 576919.0
+      },
+      "ranking": [
+        {
+          "draw_calls": 30,
+          "nome": "Cenario/veg_foliage",
+          "nos": 27,
+          "sombra_dc": 5,
+          "tri_est": 39318
+        },
+        {
+          "draw_calls": 27,
+          "nome": "Atores/ator:ronin.glb",
+          "nos": 27,
+          "sombra_dc": 0,
+          "tri_est": 38958
+        },
+        {
+          "draw_calls": 17,
+          "nome": "Atores/ator:lanceiroBandido.glb",
+          "nos": 17,
+          "sombra_dc": 0,
+          "tri_est": 39430
+        },
+        {
+          "draw_calls": 13,
+          "nome": "Cenario/veg_barkSugi",
+          "nos": 11,
+          "sombra_dc": 3,
+          "tri_est": 81716
+        },
+        {
+          "draw_calls": 10,
+          "nome": "ObjetosMata/",
+          "nos": 8,
+          "sombra_dc": 8,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Cenario/kit_stone+kit_clothRed",
+          "nos": 2,
+          "sombra_dc": 4,
+          "tri_est": 1828
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Atores/ator:heroi.glb",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 46550
+        },
+        {
+          "draw_calls": 7,
+          "nome": "Cenario/veg_bamboo",
+          "nos": 7,
+          "sombra_dc": 0,
+          "tri_est": 9540
+        },
+        {
+          "draw_calls": 6,
+          "nome": "Cenario/veg_barkPine",
+          "nos": 4,
+          "sombra_dc": 3,
+          "tri_est": 3780
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_wood",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 20740
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_rock",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 17280
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_barkMaple",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 4632
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_drystone+kit_stone+kit_forest+kit_grass",
+          "nos": 1,
+          "sombra_dc": 4,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 3,
+          "nome": "CapimPerto/veg_ground",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 3294
+        },
+        {
+          "draw_calls": 3,
+          "nome": "Efeitos/",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 0
+        }
+      ],
+      "script_ms": {
+        "max": 22.138,
+        "p50": 8.546,
+        "p95": 22.138
+      },
+      "sim_ms": {
+        "max": 16.479,
+        "p50": 6.064,
+        "p95": 16.479
+      },
+      "vistas": 10,
+      "vistas_ms": {
+        "max": 4.929,
+        "p50": 0.782,
+        "p95": 4.929
+      },
+      "vistas_visiveis": 8,
+      "x": -8.0,
+      "z": -131.0
+    },
+    {
+      "atores_sim": 27,
+      "camera": [
+        42.0,
+        -112.8
+      ],
+      "categorias": {
+        "atores": 11.0,
+        "capim": 3.0,
+        "cenario": 48.0,
+        "efeitos": 2.0,
+        "folhas": 0.0,
+        "hud": 45.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 0.0,
+        "resto_ceu_sol_etc": 0.0,
+        "sombra_sol": 11.0,
+        "terreno": 35.0
+      },
+      "categorias_prim": {
+        "atores": 183304.0,
+        "capim": 1858.0,
+        "cenario": 116998.0,
+        "efeitos": 100.0,
+        "folhas": 0.0,
+        "hud": 1175.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 0.0,
+        "sombra_sol": 124618.0,
+        "terreno": 45104.0
+      },
+      "congelado": {
+        "draw_calls": 144.0,
+        "primitivas": 348539.0
+      },
+      "draw_calls": {
+        "max": 149.0,
+        "p50": 145.0,
+        "p95": 149.0
+      },
+      "fisica_ms": 0.136,
+      "heroi_real": [
+        44.1,
+        -116.3,
+        "idle"
+      ],
+      "luzes_omni_visiveis": 1,
+      "nome": "passo",
+      "objetos": {
+        "max": 196.0,
+        "p50": 192.0,
+        "p95": 196.0
+      },
+      "orcamento": {
+        "cheias": 3,
+        "com_sombra": 1,
+        "escondidas": 7,
+        "meia": 0,
+        "omni_ligadas": 2,
+        "omni_total": 7,
+        "pausadas": 9,
+        "quarto": 0,
+        "vistas": 12
+      },
+      "particulas": {
+        "max": 152.0,
+        "p50": 141.0,
+        "p95": 152.0
+      },
+      "primitivas": {
+        "max": 360201.0,
+        "p50": 358313.0,
+        "p95": 360201.0
+      },
+      "ranking": [
+        {
+          "draw_calls": 14,
+          "nome": "Cenario/veg_foliage",
+          "nos": 13,
+          "sombra_dc": 1,
+          "tri_est": 8870
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Atores/ator:heroi.glb",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 46550
+        },
+        {
+          "draw_calls": 6,
+          "nome": "Cenario/veg_barkSugi",
+          "nos": 5,
+          "sombra_dc": 1,
+          "tri_est": 31276
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Cenario/veg_wood",
+          "nos": 5,
+          "sombra_dc": 0,
+          "tri_est": 12676
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_drystone+kit_stone+kit_forest+kit_grass",
+          "nos": 1,
+          "sombra_dc": 4,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_stone+kit_clothRed",
+          "nos": 1,
+          "sombra_dc": 2,
+          "tri_est": 914
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_bamboo",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 4440
+        },
+        {
+          "draw_calls": 3,
+          "nome": "Cenario/veg_barkPine",
+          "nos": 2,
+          "sombra_dc": 1,
+          "tri_est": 4200
+        },
+        {
+          "draw_calls": 3,
+          "nome": "Cenario/veg_barkMaple",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 2160
+        },
+        {
+          "draw_calls": 3,
+          "nome": "Cenario/veg_rock",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 12480
+        },
+        {
+          "draw_calls": 3,
+          "nome": "CapimPerto/veg_ground",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 1858
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/kit_stone+kit_stoneDark",
+          "nos": 1,
+          "sombra_dc": 0,
+          "tri_est": 1268
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_ground",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 5304
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Efeitos/",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 1,
+          "nome": "Atores/ator:lobo.glb",
+          "nos": 1,
+          "sombra_dc": 0,
+          "tri_est": 888
+        }
+      ],
+      "script_ms": {
+        "max": 20.123,
+        "p50": 9.823,
+        "p95": 20.123
+      },
+      "sim_ms": {
+        "max": 16.612,
+        "p50": 7.482,
+        "p95": 16.612
+      },
+      "vistas": 12,
+      "vistas_ms": {
+        "max": 10.35,
+        "p50": 0.721,
+        "p95": 10.35
+      },
+      "vistas_visiveis": 5,
+      "x": 44.0,
+      "z": -116.0
+    },
+    {
+      "atores_sim": 27,
+      "camera": [
+        -1.0,
+        -79.1
+      ],
+      "categorias": {
+        "atores": 32.0,
+        "capim": 3.0,
+        "cenario": 81.0,
+        "efeitos": 4.0,
+        "folhas": 0.0,
+        "hud": 45.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 2.0,
+        "resto_ceu_sol_etc": 0.0,
+        "sombra_sol": 22.0,
+        "terreno": 41.0
+      },
+      "categorias_prim": {
+        "atores": 252378.0,
+        "capim": 1866.0,
+        "cenario": 194886.0,
+        "efeitos": 74.0,
+        "folhas": 0.0,
+        "hud": 1175.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 240.0,
+        "sombra_sol": 138216.0,
+        "terreno": 57408.0
+      },
+      "congelado": {
+        "draw_calls": 208.0,
+        "primitivas": 508027.0
+      },
+      "draw_calls": {
+        "max": 218.0,
+        "p50": 213.0,
+        "p95": 218.0
+      },
+      "fisica_ms": 0.14,
+      "heroi_real": [
+        -0.8,
+        -83.8,
+        "idle"
+      ],
+      "luzes_omni_visiveis": 1,
+      "nome": "ponte",
+      "objetos": {
+        "max": 264.0,
+        "p50": 259.0,
+        "p95": 264.0
+      },
+      "orcamento": {
+        "cheias": 3,
+        "com_sombra": 1,
+        "escondidas": 4,
+        "meia": 1,
+        "omni_ligadas": 2,
+        "omni_total": 7,
+        "pausadas": 9,
+        "quarto": 0,
+        "vistas": 13
+      },
+      "particulas": {
+        "max": 154.0,
+        "p50": 133.0,
+        "p95": 154.0
+      },
+      "primitivas": {
+        "max": 535137.0,
+        "p50": 524451.0,
+        "p95": 535137.0
+      },
+      "ranking": [
+        {
+          "draw_calls": 26,
+          "nome": "Cenario/veg_foliage",
+          "nos": 22,
+          "sombra_dc": 4,
+          "tri_est": 40976
+        },
+        {
+          "draw_calls": 21,
+          "nome": "Atores/ator:soldado.glb",
+          "nos": 21,
+          "sombra_dc": 0,
+          "tri_est": 71124
+        },
+        {
+          "draw_calls": 17,
+          "nome": "Cenario/veg_barkSugi",
+          "nos": 14,
+          "sombra_dc": 4,
+          "tri_est": 60236
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Cenario/veg_barkPine",
+          "nos": 6,
+          "sombra_dc": 2,
+          "tri_est": 9240
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Atores/ator:heroi.glb",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 46550
+        },
+        {
+          "draw_calls": 6,
+          "nome": "Cenario/kit_stone+kit_clothRed",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 2742
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Cenario/kit_wood+kit_woodDark+kit_bark+kit_stone+kit_bronze",
+          "nos": 1,
+          "sombra_dc": 5,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 5,
+          "nome": "ObjetosMata/",
+          "nos": 4,
+          "sombra_dc": 2,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_stone+kit_stoneDark",
+          "nos": 2,
+          "sombra_dc": 4,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_drystone+kit_stone+kit_forest+kit_grass",
+          "nos": 1,
+          "sombra_dc": 0,
+          "tri_est": 1340
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Efeitos/",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_wood",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 13628
+        },
+        {
+          "draw_calls": 3,
+          "nome": "CapimPerto/veg_ground",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 1866
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_rock",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 6400
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_barkMaple",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 1800
+        }
+      ],
+      "script_ms": {
+        "max": 15.167,
+        "p50": 10.742,
+        "p95": 15.167
+      },
+      "sim_ms": {
+        "max": 11.832,
+        "p50": 8.011,
+        "p95": 11.832
+      },
+      "vistas": 13,
+      "vistas_ms": {
+        "max": 3.124,
+        "p50": 0.771,
+        "p95": 3.124
+      },
+      "vistas_visiveis": 9,
+      "x": 0.0,
+      "z": -84.0
+    },
+    {
+      "atores_sim": 27,
+      "camera": [
+        -6.0,
+        -6.6
+      ],
+      "categorias": {
+        "atores": 23.0,
+        "capim": 3.0,
+        "cenario": 69.0,
+        "efeitos": 1.0,
+        "folhas": 0.0,
+        "hud": 45.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 3.0,
+        "resto_ceu_sol_etc": 0.0,
+        "sombra_sol": 14.0,
+        "terreno": 34.0
+      },
+      "categorias_prim": {
+        "atores": 210678.0,
+        "capim": 7642.0,
+        "cenario": 125002.0,
+        "efeitos": 56.0,
+        "folhas": 0.0,
+        "hud": 1175.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 832.0,
+        "sombra_sol": 122232.0,
+        "terreno": 54872.0
+      },
+      "congelado": {
+        "draw_calls": 178.0,
+        "primitivas": 400257.0
+      },
+      "draw_calls": {
+        "max": 178.0,
+        "p50": 178.0,
+        "p95": 178.0
+      },
+      "fisica_ms": 0.072,
+      "heroi_real": [
+        -6.0,
+        -10.0,
+        "idle"
+      ],
+      "luzes_omni_visiveis": 3,
+      "nome": "pedra2",
+      "objetos": {
+        "max": 226.0,
+        "p50": 226.0,
+        "p95": 226.0
+      },
+      "orcamento": {
+        "cheias": 3,
+        "com_sombra": 1,
+        "escondidas": 0,
+        "meia": 3,
+        "omni_ligadas": 2,
+        "omni_total": 7,
+        "pausadas": 2,
+        "quarto": 0,
+        "vistas": 8
+      },
+      "particulas": {
+        "max": 118.0,
+        "p50": 118.0,
+        "p95": 118.0
+      },
+      "primitivas": {
+        "max": 400257.0,
+        "p50": 400257.0,
+        "p95": 400257.0
+      },
+      "ranking": [
+        {
+          "draw_calls": 19,
+          "nome": "Cenario/veg_foliage",
+          "nos": 18,
+          "sombra_dc": 2,
+          "tri_est": 20928
+        },
+        {
+          "draw_calls": 11,
+          "nome": "Cenario/veg_barkSugi",
+          "nos": 10,
+          "sombra_dc": 1,
+          "tri_est": 37776
+        },
+        {
+          "draw_calls": 10,
+          "nome": "Atores/ator:morto.glb",
+          "nos": 10,
+          "sombra_dc": 0,
+          "tri_est": 73948
+        },
+        {
+          "draw_calls": 9,
+          "nome": "Cenario/veg_barkPine",
+          "nos": 7,
+          "sombra_dc": 3,
+          "tri_est": 9240
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Cenario/kit_stone+kit_stoneDark",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 2536
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Atores/ator:heroi.glb",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 46550
+        },
+        {
+          "draw_calls": 7,
+          "nome": "Cenario/veg_ground",
+          "nos": 7,
+          "sombra_dc": 0,
+          "tri_est": 10352
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Cenario/kit_wood+kit_woodDark+kit_bark+kit_stone+kit_bronze",
+          "nos": 1,
+          "sombra_dc": 0,
+          "tri_est": 3488
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_wood",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 6008
+        },
+        {
+          "draw_calls": 3,
+          "nome": "Atores/ator:lobo.glb",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 2664
+        },
+        {
+          "draw_calls": 3,
+          "nome": "CapimPerto/veg_ground",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 7642
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_rock",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 2240
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_barkMaple",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 840
+        },
+        {
+          "draw_calls": 2,
+          "nome": "ObjetosMata/veg_rock",
+          "nos": 1,
+          "sombra_dc": 1,
+          "tri_est": 320
+        },
+        {
+          "draw_calls": 2,
+          "nome": "ObjetosMata/",
+          "nos": 2,
+          "sombra_dc": 2,
+          "tri_est": 0
+        }
+      ],
+      "script_ms": {
+        "max": 19.969,
+        "p50": 9.619,
+        "p95": 19.969
+      },
+      "sim_ms": {
+        "max": 14.292,
+        "p50": 8.424,
+        "p95": 14.292
+      },
+      "vistas": 8,
+      "vistas_ms": {
+        "max": 1.604,
+        "p50": 0.665,
+        "p95": 1.604
+      },
+      "vistas_visiveis": 8,
+      "x": -6.0,
+      "z": -10.0
+    },
+    {
+      "atores_sim": 27,
+      "camera": [
+        10.0,
+        35.4
+      ],
+      "categorias": {
+        "atores": 20.0,
+        "capim": 3.0,
+        "cenario": 62.0,
+        "efeitos": 0.0,
+        "folhas": 0.0,
+        "hud": 32.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 5.0,
+        "resto_ceu_sol_etc": 0.0,
+        "sombra_sol": 17.0,
+        "terreno": 34.0
+      },
+      "categorias_prim": {
+        "atores": 208014.0,
+        "capim": 4596.0,
+        "cenario": 84144.0,
+        "efeitos": 10.0,
+        "folhas": 0.0,
+        "hud": 1103.0,
+        "luzes_cenario": 0.0,
+        "marcas": 0.0,
+        "objetos_mata": 616.0,
+        "sombra_sol": 104760.0,
+        "terreno": 53336.0
+      },
+      "congelado": {
+        "draw_calls": 156.0,
+        "primitivas": 351819.0
+      },
+      "draw_calls": {
+        "max": 157.0,
+        "p50": 157.0,
+        "p95": 157.0
+      },
+      "fisica_ms": 0.068,
+      "heroi_real": [
+        10.0,
+        32.0,
+        "idle"
+      ],
+      "luzes_omni_visiveis": 3,
+      "nome": "torre",
+      "objetos": {
+        "max": 200.0,
+        "p50": 200.0,
+        "p95": 200.0
+      },
+      "orcamento": {
+        "cheias": 1,
+        "com_sombra": 1,
+        "escondidas": 1,
+        "meia": 2,
+        "omni_ligadas": 2,
+        "omni_total": 7,
+        "pausadas": 1,
+        "quarto": 0,
+        "vistas": 4
+      },
+      "particulas": {
+        "max": 102.0,
+        "p50": 94.0,
+        "p95": 102.0
+      },
+      "primitivas": {
+        "max": 351833.0,
+        "p50": 351823.0,
+        "p95": 351833.0
+      },
+      "ranking": [
+        {
+          "draw_calls": 16,
+          "nome": "Cenario/kit_stone+kit_stoneDark",
+          "nos": 5,
+          "sombra_dc": 8,
+          "tri_est": 5072
+        },
+        {
+          "draw_calls": 14,
+          "nome": "Cenario/veg_foliage",
+          "nos": 12,
+          "sombra_dc": 3,
+          "tri_est": 18412
+        },
+        {
+          "draw_calls": 10,
+          "nome": "Atores/ator:morto.glb",
+          "nos": 10,
+          "sombra_dc": 0,
+          "tri_est": 73948
+        },
+        {
+          "draw_calls": 9,
+          "nome": "Cenario/veg_barkSugi",
+          "nos": 7,
+          "sombra_dc": 3,
+          "tri_est": 20316
+        },
+        {
+          "draw_calls": 8,
+          "nome": "Atores/ator:heroi.glb",
+          "nos": 4,
+          "sombra_dc": 4,
+          "tri_est": 46550
+        },
+        {
+          "draw_calls": 6,
+          "nome": "Cenario/veg_ground",
+          "nos": 6,
+          "sombra_dc": 0,
+          "tri_est": 11484
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Efeitos/",
+          "nos": 5,
+          "sombra_dc": 0,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 5,
+          "nome": "Cenario/veg_barkPine",
+          "nos": 4,
+          "sombra_dc": 1,
+          "tri_est": 2940
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/kit_stoneDark+kit_stone",
+          "nos": 2,
+          "sombra_dc": 4,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_rock",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 4800
+        },
+        {
+          "draw_calls": 4,
+          "nome": "Cenario/veg_wood",
+          "nos": 4,
+          "sombra_dc": 0,
+          "tri_est": 5614
+        },
+        {
+          "draw_calls": 3,
+          "nome": "CapimPerto/veg_ground",
+          "nos": 3,
+          "sombra_dc": 0,
+          "tri_est": 4596
+        },
+        {
+          "draw_calls": 2,
+          "nome": "Cenario/veg_barkMaple",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 768
+        },
+        {
+          "draw_calls": 2,
+          "nome": "ObjetosMata/",
+          "nos": 2,
+          "sombra_dc": 0,
+          "tri_est": 0
+        },
+        {
+          "draw_calls": 1,
+          "nome": "ObjetosMata/veg_rock",
+          "nos": 1,
+          "sombra_dc": 0,
+          "tri_est": 320
+        }
+      ],
+      "script_ms": {
+        "max": 13.782,
+        "p50": 5.898,
+        "p95": 13.782
+      },
+      "sim_ms": {
+        "max": 12.865,
+        "p50": 4.977,
+        "p95": 12.865
+      },
+      "vistas": 4,
+      "vistas_ms": {
+        "max": 1.605,
+        "p50": 0.352,
+        "p95": 1.605
+      },
+      "vistas_visiveis": 3,
+      "x": 10.0,
+      "z": 32.0
+    }
+  ]
+}

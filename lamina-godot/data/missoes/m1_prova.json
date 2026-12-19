@@ -1130,7 +1130,8 @@
    "id": "fim",
    "x": -22.0,
    "z": 181.0,
-   "altura": 32
+   "altura": 32,
+   "provisoria": false
   }
  ],
  "rivais": [
@@ -1141,7 +1142,6 @@
    "clan": "shiose",
    "cor": "#3a6ab0",
    "rota": [
-    "S",
     "w1",
     "w2",
     "w3",
@@ -1156,7 +1156,7 @@
     "w12",
     "F"
    ],
-   "ritmo": 0.7084,
+   "ritmo": 0.6517,
    "largada": 45,
    "luta": {
     "vida": 180,
@@ -1201,9 +1201,11 @@
    "rendeSe": true,
    "aoPerder": "rende",
    "solta": null,
-   "comprimento": 520.7,
+   "comprimento": 479.0,
    "chegadaSemHaruki": 780,
-   "nota": "o mais rápido: rota oeste direta, sem erro"
+   "nota": "o mais rápido: rota oeste direta, sem erro",
+   "x": -35.0,
+   "z": -170.0
   },
   {
    "id": "rv.reiko",
@@ -1212,7 +1214,6 @@
    "clan": "himuro",
    "cor": "#9fc7e8",
    "rota": [
-    "S",
     "a1",
     "c1",
     "c2",
@@ -1226,7 +1227,7 @@
     "c10",
     "F"
    ],
-   "ritmo": 0.4764,
+   "ritmo": 0.457,
    "largada": 50,
    "luta": {
     "vida": 320,
@@ -1270,9 +1271,11 @@
    "rendeSe": true,
    "aoPerder": "rende",
    "solta": "erva",
-   "comprimento": 404.9,
+   "comprimento": 380.7,
    "chegadaSemHaruki": 900,
    "nota": "medita na Clareira das Cinzas até 7:00 (duelo provável com Haruki no centro)",
+   "x": -0.21,
+   "z": -157.97,
    "postos": [
     {
      "no": "c5",
@@ -1289,7 +1292,6 @@
    "clan": "corvos",
    "cor": "#6d6d6d",
    "rota": [
-    "S",
     "e1",
     "e2",
     "e3",
@@ -1356,9 +1358,11 @@
    "rendeSe": false,
    "aoPerder": "foge",
    "solta": null,
-   "comprimento": 709.6,
+   "comprimento": 666.0,
    "chegadaSemHaruki": 1020,
    "nota": "erra para o Templo Abandonado (beco) e espera lá até 9:00; foge, nunca morre",
+   "x": 40.26,
+   "z": -174.99,
    "postos": [
     {
      "no": "tp",
@@ -1375,7 +1379,6 @@
    "clan": "kanaya",
    "cor": "#b03030",
    "rota": [
-    "S",
     "e1",
     "e2",
     "e3",
@@ -1395,7 +1398,7 @@
     "e12",
     "F"
    ],
-   "ritmo": 0.6752,
+   "ritmo": 0.6348,
    "largada": 60,
    "luta": {
     "vida": 180,
@@ -1432,9 +1435,11 @@
    "rendeSe": false,
    "aoPerder": "morre",
    "solta": "antidoto",
-   "comprimento": 729.2,
+   "comprimento": 685.6,
    "chegadaSemHaruki": 1140,
-   "nota": "erra o caminho no beco do vespeiro (d2) e volta"
+   "nota": "erra o caminho no beco do vespeiro (d2) e volta",
+   "x": 41.83,
+   "z": -169.62
   },
   {
    "id": "rv.akane",
@@ -1443,7 +1448,6 @@
    "clan": "yamabe",
    "cor": "#7a9a3a",
    "rota": [
-    "S",
     "w1",
     "w2",
     "w3",
@@ -1460,7 +1464,7 @@
     "w12",
     "F"
    ],
-   "ritmo": 0.516,
+   "ritmo": 0.5002,
    "largada": 65,
    "luta": {
     "vida": 140,
@@ -1505,9 +1509,11 @@
    "rendeSe": false,
    "aoPerder": "morre",
    "solta": "antidoto",
-   "comprimento": 616.6,
+   "comprimento": 574.9,
    "chegadaSemHaruki": 1260,
    "nota": "tocaia na Gruta da Garganta até 14:00; depois erra no beco d7 e volta",
+   "x": -40.95,
+   "z": -170.52,
    "postos": [
     {
      "no": "w10",
@@ -1524,7 +1530,6 @@
    "clan": "iwafune",
    "cor": "#8a8a6a",
    "rota": [
-    "S",
     "a1",
     "c1",
     "x1",
@@ -1541,7 +1546,7 @@
     "w12",
     "F"
    ],
-   "ritmo": 0.4286,
+   "ritmo": 0.4101,
    "largada": 70,
    "luta": {
     "vida": 260,
@@ -1580,9 +1585,11 @@
    "rendeSe": false,
    "aoPerder": "morre",
    "solta": "erva",
-   "comprimento": 561.5,
+   "comprimento": 537.3,
    "chegadaSemHaruki": 1380,
    "nota": "começa pelo centro e corta para o oeste pela travessa x1",
+   "x": 4.53,
+   "z": -161.61,
    "escudo": true
   },
   {
@@ -1592,7 +1599,6 @@
    "clan": "hibana",
    "cor": "#e07a20",
    "rota": [
-    "S",
     "e1",
     "e2",
     "e3",
@@ -1610,7 +1616,7 @@
     "e12",
     "F"
    ],
-   "ritmo": 0.4617,
+   "ritmo": 0.4311,
    "largada": 75,
    "luta": {
     "vida": 140,
@@ -1649,9 +1655,11 @@
    "rendeSe": false,
    "aoPerder": "morre",
    "solta": "erva",
-   "comprimento": 658.0,
+   "comprimento": 614.3,
    "chegadaSemHaruki": null,
    "nota": "ateia o capim do Torii até 12:00; morre no Covil do Urso (E5) se Haruki não chegar antes",
+   "x": 39.22,
+   "z": -169.1,
    "bombas": true,
    "postos": [
     {
@@ -1669,7 +1677,6 @@
    "clan": "somaya",
    "cor": "#a0522d",
    "rota": [
-    "S",
     "a1",
     "c1",
     "c2",
@@ -1683,7 +1690,7 @@
     "c10",
     "F"
    ],
-   "ritmo": 0.2793,
+   "ritmo": 0.2626,
    "largada": 80,
    "luta": {
     "vida": 300,
@@ -1723,9 +1730,11 @@
    "rendeSe": true,
    "aoPerder": "rende",
    "solta": "erva",
-   "comprimento": 404.9,
+   "comprimento": 380.7,
    "chegadaSemHaruki": 1530,
-   "nota": "lento; vence os Iwafune no Muro Partido (E1) e chega ferido"
+   "nota": "lento; vence os Iwafune no Muro Partido (E1) e chega ferido",
+   "x": 0.62,
+   "z": -162.66
   },
   {
    "id": "rv.ren",
@@ -1734,7 +1743,6 @@
    "clan": "tomori",
    "cor": "#5a4a7a",
    "rota": [
-    "S",
     "a1",
     "c1",
     "c2",
@@ -1752,7 +1760,7 @@
     "w12",
     "F"
    ],
-   "ritmo": 0.3697,
+   "ritmo": 0.3542,
    "largada": 85,
    "luta": {
     "vida": 220,
@@ -1790,9 +1798,11 @@
    "rendeSe": false,
    "aoPerder": "morre",
    "solta": "antidoto",
-   "comprimento": 578.5,
+   "comprimento": 554.4,
    "chegadaSemHaruki": 1650,
-   "nota": "perde-se na névoa (entra na trilha enfeitiçada ef2 e volta) e sobe pela Pedra da Crista"
+   "nota": "perde-se na névoa (entra na trilha enfeitiçada ef2 e volta) e sobe pela Pedra da Crista",
+   "x": 4.82,
+   "z": -158.97
   },
   {
    "id": "rv.sango",
@@ -1801,7 +1811,6 @@
    "clan": "hasunuma",
    "cor": "#4f8a7a",
    "rota": [
-    "S",
     "e1",
     "e2",
     "e3",
@@ -1819,7 +1828,7 @@
     "e12",
     "F"
    ],
-   "ritmo": 0.3917,
+   "ritmo": 0.3915,
    "largada": 90,
    "luta": {
     "vida": 150,
@@ -1865,9 +1874,11 @@
    "rendeSe": false,
    "aoPerder": "morre",
    "solta": "raiz",
-   "comprimento": 658.0,
+   "comprimento": 614.3,
    "chegadaSemHaruki": 1770,
    "nota": "espera na água do tronco caído (rio) até 10:00",
+   "x": 37.23,
+   "z": -170.86,
    "postos": [
     {
      "no": "e5",
@@ -1885,6 +1896,7 @@
    "clan": "kuroha",
    "cor": "#2a2a3a",
    "grupo": "g.kuroha1",
+   "veterano": true,
    "x": -5.8,
    "z": -133.0,
    "yaw": -1.571,
@@ -1953,11 +1965,11 @@
    "clan": "iwafune",
    "cor": "#8a8a6a",
    "grupo": "g.iwafune",
-   "x": 10.2,
-   "z": -106.0,
+   "veterano": true,
+   "x": 1.2,
+   "z": -160,
    "yaw": -1.571,
    "rota": [
-    "S",
     "a1",
     "c1",
     "c2",
@@ -1989,11 +2001,10 @@
    "clan": "iwafune",
    "cor": "#8a8a6a",
    "grupo": "g.iwafune",
-   "x": 5.8,
-   "z": -106.0,
+   "x": 2.8,
+   "z": -160,
    "yaw": 1.571,
    "rota": [
-    "S",
     "a1",
     "c1",
     "c2",
@@ -2025,6 +2036,7 @@
    "clan": "hasunuma",
    "cor": "#4f8a7a",
    "grupo": "g.hasunuma",
+   "veterano": true,
    "x": -5.74,
    "z": -25.06,
    "yaw": 2.544,
@@ -2146,6 +2158,7 @@
    "clan": "hibana",
    "cor": "#e07a20",
    "grupo": "g.hibana",
+   "veterano": true,
    "x": -0.2,
    "z": 48.0,
    "yaw": 1.571,
@@ -2174,6 +2187,7 @@
    "clan": "tomori",
    "cor": "#5a4a7a",
    "grupo": "g.tomori",
+   "veterano": true,
    "x": -10.82,
    "z": 116.0,
    "yaw": 1.571,
@@ -2230,11 +2244,10 @@
    "clan": "yamabe",
    "cor": "#7a9a3a",
    "grupo": "g.yamabe",
-   "x": -69.8,
-   "z": -150.0,
+   "x": -38.8,
+   "z": -170,
    "yaw": -1.571,
    "rota": [
-    "S",
     "w1",
     "w2",
     "x1",
@@ -2268,11 +2281,10 @@
    "clan": "yamabe",
    "cor": "#7a9a3a",
    "grupo": "g.yamabe",
-   "x": -74.2,
-   "z": -150.0,
+   "x": -37.2,
+   "z": -170,
    "yaw": 1.571,
    "rota": [
-    "S",
     "w1",
     "w2",
     "x1",
@@ -2306,6 +2318,7 @@
    "clan": "kuroha",
    "cor": "#2a2a3a",
    "grupo": "g.kuroha2",
+   "veterano": true,
    "x": -69.8,
    "z": -150.0,
    "yaw": -1.571,
@@ -2378,6 +2391,7 @@
    "clan": "himuro",
    "cor": "#9fc7e8",
    "grupo": "g.himuro",
+   "veterano": true,
    "x": -61.8,
    "z": -28.0,
    "yaw": -1.571,
@@ -2440,6 +2454,7 @@
    "clan": "somaya",
    "cor": "#a0522d",
    "grupo": "g.somaya",
+   "veterano": true,
    "x": 106.2,
    "z": 14.0,
    "yaw": -1.571,
@@ -2503,7 +2518,6 @@
    "cor": "#3a6ab0",
    "grupo": "g.shiose",
    "rota": [
-    "S",
     "w1",
     "w2",
     "w3",
@@ -2520,6 +2534,8 @@
    ],
    "ritmo": 0.62,
    "largada": 50,
+   "x": -38.8,
+   "z": -170,
    "chegadaSemHaruki": null
   },
   {
@@ -2529,7 +2545,6 @@
    "cor": "#3a6ab0",
    "grupo": "g.shiose",
    "rota": [
-    "S",
     "w1",
     "w2",
     "w3",
@@ -2546,6 +2561,8 @@
    ],
    "ritmo": 0.6014,
    "largada": 54,
+   "x": -37.2,
+   "z": -170,
    "chegadaSemHaruki": null
   },
   {
@@ -2555,7 +2572,6 @@
    "cor": "#b03030",
    "grupo": "g.kanaya",
    "rota": [
-    "S",
     "e1",
     "e2",
     "e3",
@@ -2575,6 +2591,8 @@
    ],
    "ritmo": 0.5,
    "largada": 58,
+   "x": 39.2,
+   "z": -172,
    "chegadaSemHaruki": null
   },
   {
@@ -2584,7 +2602,6 @@
    "cor": "#b03030",
    "grupo": "g.kanaya",
    "rota": [
-    "S",
     "e1",
     "e2",
     "e3",
@@ -2604,6 +2621,8 @@
    ],
    "ritmo": 0.485,
    "largada": 62,
+   "x": 40.8,
+   "z": -172,
    "chegadaSemHaruki": null
   },
   {
@@ -2613,7 +2632,6 @@
    "cor": "#9fc7e8",
    "grupo": "g.himuro2",
    "rota": [
-    "S",
     "a1",
     "c1",
     "c2",
@@ -2631,7 +2649,9 @@
    ],
    "ritmo": 0.356,
    "largada": 66,
-   "chegadaSemHaruki": 1590
+   "x": 1.2,
+   "z": -160,
+   "chegadaSemHaruki": 1522
   },
   {
    "id": "cd.25",
@@ -2640,7 +2660,6 @@
    "cor": "#9fc7e8",
    "grupo": "g.himuro2",
    "rota": [
-    "S",
     "a1",
     "c1",
     "c2",
@@ -2658,7 +2677,9 @@
    ],
    "ritmo": 0.3523,
    "largada": 70,
-   "chegadaSemHaruki": 1610
+   "x": 2.8,
+   "z": -160,
+   "chegadaSemHaruki": 1542
   }
  ],
  "grupos": [
@@ -3743,7 +3764,7 @@
  "embates": [
   {
    "id": "E1",
-   "t": 393,
+   "t": 320,
    "no": "c2",
    "a": "rv.daigo",
    "b": [
@@ -3759,7 +3780,7 @@
   },
   {
    "id": "E2",
-   "t": 428,
+   "t": 383,
    "no": "e4",
    "a": "rv.tetsu",
    "b": [
@@ -3770,7 +3791,7 @@
   },
   {
    "id": "E3",
-   "t": 711,
+   "t": 681,
    "no": "w6",
    "a": "rv.gorou",
    "b": [
@@ -3781,7 +3802,7 @@
   },
   {
    "id": "E4",
-   "t": 711,
+   "t": 643,
    "no": "w10",
    "a": "cr.aranhas1",
    "b": [
@@ -3821,7 +3842,7 @@
   },
   {
    "id": "E5",
-   "t": 1204,
+   "t": 1182,
    "no": "rN",
    "a": "cr.urso",
    "b": [
@@ -4043,9 +4064,9 @@
     "tLuta": 712,
     "tLaterais": 49,
     "tRepoe": 18,
-    "tDuelos": 49,
+    "tDuelos": 98,
     "tMortes": 165,
-    "tTotal": 1317
+    "tTotal": 1366
    },
    "leste": {
     "comp": 658.0,
@@ -4116,6 +4137,10 @@
     "t": 1518
    },
    {
+    "id": "cd.24",
+    "t": 1522
+   },
+   {
     "id": "cd.02",
     "t": 1524
    },
@@ -4140,12 +4165,8 @@
     "t": 1530
    },
    {
-    "id": "cd.24",
-    "t": 1590
-   },
-   {
     "id": "cd.25",
-    "t": 1610
+    "t": 1542
    },
    {
     "id": "cd.18",

@@ -4,6 +4,8 @@
 #
 #   python3 lamina-godot/tools/mata_sem_volta/gerar.py            # tudo (semente fixa: sempre igual)
 #   python3 lamina-godot/tools/mata_sem_volta/gerar.py --so-validar
+#   python3 lamina-godot/tools/mata_sem_volta/gerar.py --fatia      # a Fatia Jogável do celular, à parte:
+#       data/mata_fatia/, data/missoes/m1_fatia.json e design/missao1/mapa-fatia.png (a missão inteira fica)
 #
 # Entrada: data/floresta/ (relevo, água, bloqueio, cenário, ambiente) e assets/cenario/terreno/t3d_*.
 # Planta (nós, trilhas, pontes, ravina, zonas): planta.py. Encontros e corredores: missao.py.
@@ -109,12 +111,20 @@ def ambiente(amb):
     V["lodCelular"] = 30
     V["celulaCelular"] = 64
     V["construcoesLongeCelular"] = 90
-    T, TO, G = P.NOS["T"], P.NOS["TO"], P.NOS["G"]
-    a["folhasCaindo"] = [
-        {"centro": [T[0], 20, T[1]], "raio": 22, "altura": 16, "quantidade": 220, "quantidadeCelular": 100, "cor": "red", "tamanho": 0.11},
-        {"centro": [TO[0], 14, TO[1]], "raio": 20, "altura": 12, "quantidade": 150, "quantidadeCelular": 70, "cor": "red", "tamanho": 0.11},
-        {"centro": [G[0], 55, G[1] - 12], "raio": 26, "altura": 14, "quantidade": 200, "quantidadeCelular": 90, "cor": "red", "tamanho": 0.11},
-    ]
+    # árvores com LOD (cedros, pinheiros, bambu): célula menor no celular, para a troca de malha valer perto
+    # do herói (MAP-06); na fatia, a malha cheia só a < 22 m
+    V["celulaLodCelular"] = 40
+    if P.FATIA:
+        V["lodCelular"] = 14
+    a["folhasCaindo"] = []
+    for nid, alt, raio, alto, q, qc in (("T", 20, 22, 16, 220, 100), ("TO", 14, 20, 12, 150, 70)):
+        if nid in P.NOS:
+            v = P.NOS[nid]
+            a["folhasCaindo"].append({"centro": [v[0], alt, v[1]], "raio": raio, "altura": alto, "quantidade": q,
+                                      "quantidadeCelular": qc, "cor": "red", "tamanho": 0.11})
+    G = P.NOS["G"]
+    a["folhasCaindo"].append({"centro": [G[0], 55, G[1] - 12], "raio": 26, "altura": 14, "quantidade": 200,
+                              "quantidadeCelular": 90, "cor": "red", "tamanho": 0.11})
     a["nota_m1"] = ("Mata Sem Volta (Missão 1 v2): cópia do ambiente da Floresta, sol e céu mais fracos e frios, "
                     "névoa mais densa e mais perto (fim 120 m, 100 m no celular), vegetação cortada a 150 m. "
                     "Gerado por tools/mata_sem_volta/gerar.py.")
@@ -144,6 +154,10 @@ def regiao_json(R, Mlab, obst_novos, paredes_novas, sups_novas, sants):
         "rC": "Cratera das Aranhas", "pd5": "Pedra da Crista", "c8": "Campo da Batalha Velha", "w7": "Covil da Cachoeira", "rW": "Morro do Anel", "F": "Clareira da Centopeia", "G": "Torre Final",
         "e11": "Pedra do Norte",
     }
+    if P.FATIA:
+        nomes["F"] = "Portão da Torre"
+        nomes["G"] = "Torre (provisória)"
+    nomes = {k: v for k, v in nomes.items() if k in P.NOS}
     locais = []
     for n, (k, nome) in enumerate(nomes.items()):
         x, z, r, _ = P.NOS[k]
@@ -190,6 +204,13 @@ def trilhas(Mlab):
 
 def principal(argv):
     so_validar = "--so-validar" in argv
+    global SAIDA
+    # `--fatia`: a Fatia Jogável (plano-fatia-jogavel.md) em pasta e missão próprias; sem ela, a Missão 1 inteira
+    fatia = "--fatia" in argv
+    if fatia:
+        P.recortar_fatia()
+        SAIDA = os.path.join(N.RAIZ, "data", "mata_fatia")
+        print("FATIA JOGÁVEL: orla de bambu + mata velha, largada → Pedra 2 → Torre provisória → data/mata_fatia, m1_fatia.json")
     rng = random.Random(SEMENTE)
     H0, A, Bflo, R = N.ler_floresta()
     H1 = N.alisar_relevo(H0, P.ALISAR)
@@ -237,12 +258,14 @@ def principal(argv):
     import missao as MI       # noqa: E402
     import mapa as MP         # noqa: E402
     import orcamento as OR    # noqa: E402
+    if P.FATIA:
+        MI.usar_fatia()
     print("missão…")
     M, est_m = MI.gerar(P, Mlab, sants, H, rng)
-    with open(os.path.join(N.RAIZ, "data", "missoes", "m1_prova.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(N.RAIZ, "data", "missoes", "m1_fatia.json" if fatia else "m1_prova.json"), "w", encoding="utf-8") as f:
         json.dump(M, f, ensure_ascii=False, indent=1)
     print("mapa…")
-    MP.desenhar(P, Mlab, M, cen, os.path.join(REPO, "design", "missao1", "mapa-labirinto.png"))
+    MP.desenhar(P, Mlab, M, cen, os.path.join(REPO, "design", "missao1", "mapa-fatia.png" if fatia else "mapa-labirinto.png"))
     orc = OR.estimar(cen, reg, M)
     # ------------------------------------------------------------ estatísticas
     print("\n== Estatísticas ==")

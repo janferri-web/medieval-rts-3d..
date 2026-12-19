@@ -11,6 +11,9 @@ import zonas as ZN
 # espécies que têm tronco/volume (não ficam dentro da trilha)
 SOLIDAS = {"cedar", "cedarYoung", "pine", "maple", "bamboo", "mossRock", "log", "stump", "shrub"}
 
+# fatia: cenário só até esta distância (m) do chão andável
+FATIA_MARGEM = 12.0
+
 # pedaços de construção reaproveitados (peças GLB do kit já exportadas)
 CONS = "res://assets/cenario/construcoes/"
 
@@ -91,7 +94,19 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
         return 1, 12
 
     # pontos dos marcos: copa aberta ao redor (para se verem de longe)
-    marcos = [(NOS["T"][0], NOS["T"][1], 16), (NOS["TO"][0], NOS["TO"][1], 18), (planta.TORRE[0], planta.TORRE[1], 15)]
+    marcos = [(NOS[k][0], NOS[k][1], r) for k, r in (("T", 16), ("TO", 18)) if k in NOS] + [(planta.TORRE[0], planta.TORRE[1], 15)]
+
+    # fatia: nada de cenário além de FATIA_MARGEM m do chão andável (a névoa fecha antes; orçamento do celular)
+    if planta.FATIA:
+        perto_fatia = N.dilatar(B == 0, int(FATIA_MARGEM / N.BC))
+    else:
+        perto_fatia = None
+
+    def longe_da_fatia(x, z):
+        if perto_fatia is None:
+            return False
+        i, j = N.ij(x, z)
+        return not (0 <= i < N.BX and 0 <= j < N.BZ and perto_fatia[j, i])
 
     def perto_marco(x, z):
         return any((x - a) ** 2 + (z - b) ** 2 < r * r for a, b, r in marcos)
@@ -104,6 +119,9 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
         for row in g["dados"]:
             x, y, z = row[0], row[1], row[2]
             b, kk = cel(x, z)
+            if longe_da_fatia(x, z):
+                tirados += 1
+                continue
             if esp in SOLIDAS:
                 if b != 1 or kk < 2:
                     tirados += 1
@@ -250,7 +268,7 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
                 elif E.livre("tronco", x, z, 4.0) and not perto_marco(x, z):
                     poe("pine_%d" % rng.randrange(3), x, z, yaw, rng.uniform(0.7, 1.1), escurece=0.8, folha=[0.6, 0.62, 0.4])
                     E.por("tronco", x, z, 4.0)
-            elif E.livre("tronco", x, z, 3.2 if velha else 2.6) and not perto_marco(x, z):
+            elif E.livre("tronco", x, z, (4.2 if planta.FATIA else 3.2) if velha else 2.6) and not perto_marco(x, z):
                 r = rng.random()
                 if velha or r < 0.42:
                     # mata velha: cedros gigantes e escuros
@@ -262,7 +280,7 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
                 if palido and rng.random() < 0.5:
                     gk, s_ = "cedarYoung_%d" % rng.randrange(3), rng.uniform(0.7, 1.1)
                 poe(gk, x, z, yaw, s_, escurece=0.7 if velha else 0.88, folha=folha_z)
-                E.por("tronco", x, z, 3.2 if velha else 2.6)
+                E.por("tronco", x, z, (4.2 if planta.FATIA else 3.2) if velha else 2.6)
             if k == 3 and not vista and E.livre("tora", x, z, 8.0 if espinho else 14.0) and rng.random() < (0.2 if espinho else 0.08):
                 poe("log_%d" % rng.randrange(3), x, z, yaw, rng.uniform(0.9, 1.3))
                 E.por("tora", x, z, 8.0 if espinho else 14.0)
@@ -271,7 +289,7 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
                 if campina and not vista and E.livre("fundo", x, z, 14.0) and rng.random() < 0.3:
                     poe("pine_%d" % rng.randrange(3), x, z, yaw, rng.uniform(0.9, 1.3), escurece=0.85)
                     E.por("fundo", x, z, 14.0)
-            elif E.livre("fundo", x, z, 4.8) and not perto_marco(x, z):
+            elif E.livre("fundo", x, z, 7.0 if planta.FATIA else 4.8) and not perto_marco(x, z):
                 if bambu:
                     gk = "bamboo_%d" % rng.randrange(3)
                 elif rocha:
@@ -279,7 +297,7 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
                 else:
                     gk = ("cedar_%d" if rng.random() < 0.6 else "pine_%d") % rng.randrange(3)
                 poe(gk, x, z, yaw, rng.uniform(1.2, 1.6) if velha else rng.uniform(0.85, 1.2), escurece=0.85, folha=folha_z)
-                E.por("fundo", x, z, 4.8)
+                E.por("fundo", x, z, 7.0 if planta.FATIA else 4.8)
     # samambaia rente à parede, do lado da trilha
     ys, xs = np.nonzero(K == -1)
     for idx in rng.sample(range(len(ys)), len(ys) // 3):
@@ -329,7 +347,7 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
     # construções da Floresta mantidas (ponte, templo) e a água
     for u in cen_flo["unicas"]:
         dentro = any(xa <= u["x"] <= xb and za <= u["z"] <= zb for xa, za, xb, zb in planta.MANTER.values())
-        if u["peca"] == "agua" or dentro:
+        if (u["peca"] == "agua" or dentro) and not (u["peca"] != "agua" and longe_da_fatia(u["x"], u["z"])):
             pecas[u["peca"]] = cen_flo["pecas"][u["peca"]]
             unicas.append(dict(u))
     for L in cen_flo.get("luzes", []):
@@ -377,15 +395,16 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
 
     # marcos altos: desenhados pela cena (objetos_mata.gd, a partir de `marcosAltos` e `fim` da missão);
     # aqui só os colisores, nas mesmas medidas
-    T = NOS["T"]
-    xt, zt = T[0] + 3, T[1] + 4
-    obst.append({"x": xt, "z": zt, "r": 2.2, "kind": "tronco", "dono": "arvoreMorta"})
-    for a in range(5):   # raízes abertas (a cena põe 5, a 2 m, inclinadas para fora)
-        ang = math.tau * a / 5.0 + 0.3
-        obst.append({"x": round(xt + math.sin(ang) * 3.0, 3), "z": round(zt + math.cos(ang) * 3.0, 3), "r": 0.7, "kind": "raiz", "dono": "arvoreMorta"})
-    TOn = NOS["TO"]
+    if "T" in NOS:
+        T = NOS["T"]
+        xt, zt = T[0] + 3, T[1] + 4
+        obst.append({"x": xt, "z": zt, "r": 2.2, "kind": "tronco", "dono": "arvoreMorta"})
+        for a in range(5):   # raízes abertas (a cena põe 5, a 2 m, inclinadas para fora)
+            ang = math.tau * a / 5.0 + 0.3
+            obst.append({"x": round(xt + math.sin(ang) * 3.0, 3), "z": round(zt + math.cos(ang) * 3.0, 3), "r": 0.7, "kind": "raiz", "dono": "arvoreMorta"})
+    TOn = NOS.get("TO")
     yaw_t = planta.TORII_YAW
-    for sx in (-2.3, 2.3):
+    for sx in ((-2.3, 2.3) if TOn else ()):
         px = TOn[0] + math.cos(yaw_t) * sx * planta.TORII_ESCALA
         pz = TOn[1] - math.sin(yaw_t) * sx * planta.TORII_ESCALA
         obst.append({"x": round(px, 3), "z": round(pz, 3), "r": round(0.55 * planta.TORII_ESCALA, 3), "kind": "toriiGate", "dono": "toriiTorto"})
@@ -423,6 +442,8 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
     ]
     contagem = {}
     for nid, arq, fr, esc, r_ob in decor:
+        if nid not in NOS:
+            continue
         x0, z0, r, _ = NOS[nid]
         ang = rng.uniform(-math.pi, math.pi)
         if r_ob is None:
@@ -530,9 +551,13 @@ def montar(planta, Mlab, H_novo, H_velho, cen_flo, rng):
     # espécie viram uma só (a variação fica no giro, na escala e na cor); o cedro, que é a parede principal,
     # mantém 2 variantes. O bordo (5 árvores) sai.
     destino = {}
+    unir = dict(UNIR)
+    if planta.FATIA:
+        # fatia: um cedro só (menos MultiMesh no celular)
+        unir["cedar"] = {"cedar_0": "cedar_0", "cedar_1": "cedar_0", "cedar_2": "cedar_0"}
     for k, g in grupos.items():
         esp = g["especie"]
-        alvo = UNIR.get(esp, "%s_0" % esp)
+        alvo = unir.get(esp, "%s_0" % esp)
         if alvo is None:
             destino[k] = None
             continue

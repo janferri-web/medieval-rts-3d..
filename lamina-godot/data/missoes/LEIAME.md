@@ -197,6 +197,16 @@ voltam estão em `regras.desempenho` e `regras.morteHaruki.criaturasVoltam`.
 ### Zonas da região (não é campo da missão)
 As 8 zonas do BRIEF §3b ficam em `data/mata_sem_volta/zonas.u8` (u8, células de 2 m, origem x −200 / z −215, 201 × 226, linhas em z): `ids[Z[floor((z+215)/2)][floor((x+200)/2)]]`, com `ids`, nomes, cores e áreas em `regiao.json → zonas`. `ambiente_ciclo.json → zonas.mapa` aponta para o mesmo arquivo (`tools/mata_sem_volta/alinhar_ciclo.py` refaz as áreas de lá).
 
+### Fatia Jogável: `m1_fatia.json`
+É o mesmo formato, gerado por `tools/mata_sem_volta/gerar.py --fatia` sobre a região `data/mata_fatia`. A chave
+`fatia {ate: "pd2", zonas, de}` marca o recorte. A cena lê esse arquivo com `-- fatia=1` ou com a configuração
+`lamina/fatia` (`game/prova/dados_prova.gd`). Os testes ficam em `tests/test_mata.gd`.
+
+### Campos novos dos guerreiros
+- `veterano: true`: só ele usa a fúria (golpe E1). É o líder de cada grupo de posto.
+- `x, z` num rival ou num candidato com `largada` > 0: o lugar onde nasce, longe do portão (B7). É o primeiro nó
+  da rota a mais de 24 m do início, e a `rota` começa nesse nó.
+
 ### `zonas[]`
 `id`, `tipo`, `x`, `z`, `r` e campos do tipo (v1). As zonas `nevoa` com `enfeiticada: true` cobrem as entradas.
 

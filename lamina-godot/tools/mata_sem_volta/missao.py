@@ -230,6 +230,71 @@ JANELA_ENCONTRO = 60.0  # s: corredor e Haruki no mesmo nó com essa diferença 
 P_DUELO = 0.7           # chance de o encontro virar luta
 
 
+# ---------------------------------------------------------------- Fatia Jogável (plano-fatia-jogavel.md)
+# Inimigos da fatia: matilhas de lobos, 1 javali, guerreiros de 2 clãs (Kuroha e Iwafune) e 2 postos de
+# Mortos da Mata. Sem rivais nomeados, sem embates roteirizados, sem névoa enfeitiçada (fica para depois).
+FATIA_CRIATURAS = {
+    "cr.lobosE2": ("lobo", 4, "no:e2", 12, {"guardam": "recompensa"}),       # beco da orla leste
+    "cr.lobos6":  ("lobo", 3, "no:d1", 12, {"guardam": "recompensa"}),       # beco da orla oeste
+    "cr.lobos2":  ("lobo", 3, "no:d3", 12, {"emboscada": True}),             # beco da mata velha
+    "cr.lobosC4": ("lobo", 3, "ar:c4:c5:0.55", 14, {}),                      # depois da ponte, na subida à Pedra
+    "cr.lobosX2": ("lobo", 2, "no:x2", 10, {"guardam": "recompensa"}),       # beco da travessa leste
+    "cr.javali":  ("javali", 1, "no:c2", 11, {"lamaçal": "pg.lamacal1"}),    # Muro Partido (arena)
+}
+FATIA_MORTOS = {
+    "cr.mortos1": ("ar:c3:c4:0.9", 2, "c3", "ponte de pedra (cabeceira norte)", "não há: a ponte é o único caminho"),
+    "cr.mortos2": ("ar:c5:F:0.55", 2, "c5", "portão da Torre (subida da Clareira das Cinzas)", "não há: guardam a Torre"),
+}
+FATIA_PERIGOS = {
+    "pg.fosso1":   ("fosso", "ar:a1:c1:0.55", {"r": 1.6, "dano": 30}),
+    "pg.lamacal1": ("lamacal", "ar:c2:d3:0.6", {"r": 5.0, "veloc": 0.5}),
+    "pg.tora2":    ("tora", "ar:w1:w2:0.5", {"dano": 34, "periodo": 3.2, "ciclos": 3}),
+}
+FATIA_GRUPOS = {
+    "g.kuroha1":  ("kuroha", "emboscada", "no:c1", ["ronin", "lanceiroBandido"], None, 0, 0),
+    "g.kuroha2":  ("kuroha", "briga", "no:w2", ["ronin", "sohei"], None, 0, 0),
+    "g.iwafune":  ("iwafune", "embate", "no:c3", ["soldado", "soldado"], None, 0, 0),
+}
+FATIA_ENTRADA = {
+    "g.kuroha1":  ("posto", 0, 900, 0.8),
+    "g.kuroha2":  ("posto", 0, 900, 0.8),
+    "g.iwafune":  ("posto", 0, 900, 0.8),
+}
+FATIA_RECOMPENSAS = [("d1", "erva", 2), ("d1", "moedas", 30), ("d3", "antidoto", 1), ("e2", "erva", 1),
+                     ("e2", "moedas", 30), ("x2", "erva", 1)]
+
+
+def usar_fatia():
+    """Troca as tabelas pelas da fatia (chamado por gerar.py junto com planta.recortar_fatia)."""
+    global CRIATURAS, MORTOS, PERIGOS, GRUPOS, ENTRADA, RIVAIS, EMBATES, RECOMPENSAS, ALVO_GRUPO
+    CRIATURAS = dict(FATIA_CRIATURAS)
+    MORTOS = dict(FATIA_MORTOS)
+    PERIGOS = dict(FATIA_PERIGOS)
+    GRUPOS = dict(FATIA_GRUPOS)
+    ENTRADA = dict(FATIA_ENTRADA)
+    RIVAIS = {}
+    EMBATES = []
+    RECOMPENSAS = list(FATIA_RECOMPENSAS)
+    ALVO_GRUPO = {}
+
+
+# Veteranos (Mestre de Combate, golpe E1 «fúria»): só quem tem `veterano: true` enfurece. Um por grupo
+# de posto (o primeiro membro, o líder); os corredores e os grupos de briga entram sem fúria.
+VETERANOS = {"g.kuroha1": [0], "g.kuroha2": [0], "g.iwafune": [0], "g.hasunuma": [0], "g.hibana": [1],
+             "g.tomori": [0], "g.himuro": [0], "g.somaya": [0]}
+
+
+def nascer_longe(P, Ls, rota):
+    """B7 (plano-celular §3.2): quem larga depois (largada > 0) não nasce no portão S, a 4 m de Haruki.
+    Nasce no primeiro nó da rota a mais de 20 m do início (fora da percepção) e larga dali; devolve
+    (rota sem o trecho anterior, x, z). Sem esse nó, fica como está."""
+    ix, iz = P.NOS["S"][0], P.NOS["S"][1] - 4
+    for k, nn in enumerate(rota):
+        x, z = P.NOS[nn][0], P.NOS[nn][1]
+        if math.hypot(x - ix, z - iz) > 24.0:
+            return rota[k:], x, z
+    return rota, None, None
+
 class Linhas:
     def __init__(self, Mlab, NOS):
         self.L = Mlab["linhas"]
@@ -366,6 +431,8 @@ def gerar(P, Mlab, sants, H, rng):
             ang = th + 2 * math.pi * k / len(modelos)
             px, pz = x + math.cos(ang) * 2.2, z + math.sin(ang) * 2.2
             c = {"id": cid, "modelo": mod, "clan": cla, "cor": cores[cla], "grupo": gid}
+            if k in VETERANOS.get(gid, []):
+                c["veterano"] = True
             if rota:
                 c["rota"] = rota
                 L = sum(Ls.comp(a, b) for a, b in zip(rota[:-1], rota[1:])) + Ls.comp("F", "G")
@@ -375,6 +442,10 @@ def gerar(P, Mlab, sants, H, rng):
                 else:
                     c["ritmo"] = round(ritmo * (1 - 0.03 * k), 4)
                 c["largada"] = largada + k * 4
+                if c["largada"] > 0:
+                    c["rota"], sx, sz = nascer_longe(P, Ls, rota)
+                    if sx is not None:
+                        c["x"], c["z"] = round(sx + (k - 0.5) * 1.6, 2), round(sz, 2)
             else:
                 c["x"], c["z"] = round(px, 2), round(pz, 2)
                 c["yaw"] = round(math.atan2(x - px, z - pz), 3)
@@ -387,6 +458,11 @@ def gerar(P, Mlab, sants, H, rng):
                 c["ritmo"] = rit
                 c["largada"] = larg + k * 3 if entra != "posto" else 0
                 c["postos"] = [{"no": ida[-1], "x": c["x"], "z": c["z"], "ate": ate + k * 6}]
+                if entra != "posto":
+                    # B7: entra pela trilha, longe do portão (nasce fora da percepção de Haruki)
+                    c["rota"], sx, sz = nascer_longe(P, Ls, c["rota"])
+                    if sx is not None:
+                        c["x"], c["z"] = round(sx + (k - 0.5) * 1.6, 2), round(sz, 2)
             candidatos.append(c)
         grupos.append({"id": gid, "clan": cla, "papel": papel, "membros": membros, "x": round(x, 2), "z": round(z, 2), "onde": onde})
     est["candidatos"] = n
@@ -397,6 +473,8 @@ def gerar(P, Mlab, sants, H, rng):
     passagens = {}
     for ir, (rid, (rota, alvo, largada, postos, nota)) in enumerate(RIVAIS.items()):
         largada = max(largada, LARGADA_MIN + 5 * ir)
+        # B7: nasce no primeiro nó da rota a > 20 m de Haruki, não no portão
+        rota, nx_, nz_ = nascer_longe(P, Ls, rota)
         f = fichas["rivais"][rid]
         L = sum(Ls.comp(a, b) for a, b in zip(rota[:-1], rota[1:])) + Ls.comp("F", "G")
         # ritmo por bisseção (os postos esperam até `ate`)
@@ -415,6 +493,11 @@ def gerar(P, Mlab, sants, H, rng):
              "ritmo": ritmo, "largada": largada, "luta": f["luta"], "rendeSe": f["aoPerder"] == "rende",
              "aoPerder": f["aoPerder"], "solta": f.get("solta"), "comprimento": round(L, 1),
              "chegadaSemHaruki": round(ag[-1][1]), "nota": nota}
+        if nx_ is not None:
+            # espalhados na clareira do nó (não em fila no meio da trilha)
+            ang = ir * 2.39996
+            rr = min(P.NOS[rota[0]][2] * 0.6, 3.5)
+            r["x"], r["z"] = round(nx_ + math.cos(ang) * rr, 2), round(nz_ + math.sin(ang) * rr, 2)
         if rid == "rv.gorou":
             r["escudo"] = True
         if rid == "rv.hotaru":
@@ -483,15 +566,16 @@ def gerar(P, Mlab, sants, H, rng):
         enf.append({"id": E["id"], "entrada": {"x": x, "z": z, "r": 4}, "saida": {"x": sx, "z": sz, "yaw": 0.0},
                     "saidaNo": E["saida"], "pai": pai[0], "nevoa": {"r": 10, "cor": "#e8ecea", "semPassaros": True}})
         zonas.append({"id": "z.nevoa_" + E["id"], "tipo": "nevoa", "x": x, "z": z, "r": 12, "visao": 6, "enfeiticada": True})
-    G = NOS["G"]
-    T = NOS["T"]
-    TO = NOS["TO"]
-    marcos = [
-        {"tipo": "arvoreMorta", "x": T[0] + 3, "z": T[1] + 4, "altura": P.ARVORE_MORTA_ALTURA},
-        {"tipo": "toriiTorto", "x": TO[0], "z": TO[1], "yaw": P.TORII_YAW, "escala": P.TORII_ESCALA, "altura": 20, "inclina": 0.14},
-        {"tipo": "cachoeira", "x": -118.8, "z": 38.5, "altura": 27},
-        {"tipo": "torreFinal", "id": "fim", "x": P.TORRE[0], "z": P.TORRE[1], "altura": 32},
-    ]
+    marcos = []
+    if "T" in NOS:
+        T = NOS["T"]
+        marcos.append({"tipo": "arvoreMorta", "x": T[0] + 3, "z": T[1] + 4, "altura": P.ARVORE_MORTA_ALTURA})
+    if "TO" in NOS:
+        TO = NOS["TO"]
+        marcos.append({"tipo": "toriiTorto", "x": TO[0], "z": TO[1], "yaw": P.TORII_YAW, "escala": P.TORII_ESCALA, "altura": 20, "inclina": 0.14})
+    if not P.FATIA:
+        marcos.append({"tipo": "cachoeira", "x": -118.8, "z": 38.5, "altura": 27})
+    marcos.append({"tipo": "torreFinal", "id": "fim", "x": P.TORRE[0], "z": P.TORRE[1], "altura": 32, "provisoria": bool(P.FATIA)})
     recomp = []
     for k, (nid, item, q) in enumerate(RECOMPENSAS):
         x, z, r, _ = NOS[nid]
@@ -603,8 +687,12 @@ def gerar(P, Mlab, sants, H, rng):
     est["rotas"] = rotas_est
 
     M = {
-        "id": "m1.prova", "versao": 2, "canon": "Provisório", "regiao": "mata_sem_volta", "vagas": 6, "semPressa": True,
+        "id": "m1.fatia" if P.FATIA else "m1.prova", "versao": 2,
+        "canon": "Provisório", "regiao": "mata_fatia" if P.FATIA else "mata_sem_volta", "vagas": 6, "semPressa": True,
         "nome": "A Mata Sem Volta",
+        # fatia do celular (plano-fatia-jogavel.md): só até a Pedra 2, só estas zonas; a cena e a sim leem
+        # o arquivo inteiro como uma missão comum (data/missoes/m1_fatia.json, região data/mata_fatia)
+        **({"fatia": {"ate": "pd2", "zonas": ["orlaBambu", "mataVelha"], "de": "m1.prova"}} if P.FATIA else {}),
         "cartoes": {"titulo": "A Mata Sem Volta", "linha": "Chegue vivo à torre.", "resultado": "chegouVivo", "registro": "ordemDeChegada"},
         "velBase": VEL_BASE,
         "inicio": {"x": NOS["S"][0], "z": NOS["S"][1] - 4, "yaw": 0},

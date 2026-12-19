@@ -76,9 +76,9 @@
    "corredoresVistos": [
     [
      "rv.gorou",
-     "w7",
-     767,
-     809
+     "w4",
+     452,
+     507
     ]
    ],
    "tTotal": 1448,
@@ -164,16 +164,22 @@
    ],
    "tMortes": 165,
    "tRepoe": 18,
-   "tDuelos": 49,
+   "tDuelos": 98,
    "corredoresVistos": [
+    [
+     "rv.daigo",
+     "c2",
+     290,
+     315
+    ],
     [
      "rv.ren",
      "c2",
-     280,
-     318
+     290,
+     259
     ]
    ],
-   "tTotal": 1317,
+   "tTotal": 1366,
    "nos": {
     "S": 0,
     "a1": 24,
@@ -287,15 +293,15 @@
    "corredoresVistos": [
     [
      "rv.mizuchi",
-     "e2",
-     212,
-     160
+     "e6",
+     568,
+     613
     ],
     [
      "rv.tetsu",
-     "e2",
-     212,
-     193
+     "e3",
+     320,
+     316
     ]
    ],
    "tTotal": 1558,
@@ -595,6 +601,11 @@
    "candidato kuroha"
   ],
   [
+   "cd.24",
+   1522,
+   "candidato himuro"
+  ],
+  [
    "cd.02",
    1524,
    "candidato kuroha"
@@ -625,13 +636,8 @@
    "candidato kuroha"
   ],
   [
-   "cd.24",
-   1590,
-   "candidato himuro"
-  ],
-  [
    "cd.25",
-   1610,
+   1542,
    "candidato himuro"
   ],
   [
@@ -660,7 +666,7 @@
   [
    "E1",
    "rv.daigo",
-   388
+   315
   ],
   [
    "E1",
@@ -670,17 +676,17 @@
   [
    "E2",
    "rv.tetsu",
-   423
+   378
   ],
   [
    "E2",
    "g.kanaya",
-   406
+   319
   ],
   [
    "E3",
    "rv.gorou",
-   706
+   676
   ],
   [
    "E3",
@@ -690,7 +696,7 @@
   [
    "E4",
    "g.shiose",
-   706
+   638
   ],
   [
    "E6",
@@ -705,7 +711,7 @@
   [
    "E5",
    "rv.hotaru",
-   1199
+   1177
   ]
  ]
 }

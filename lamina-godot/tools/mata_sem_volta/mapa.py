@@ -27,6 +27,9 @@ def px(x, z):
 
 
 def desenhar(P, Mlab, M, cen, saida):
+    global X0, X1, Z0, Z1
+    if P.FATIA:
+        X0, X1, Z0, Z1 = -130, 110, -200, 64      # só o trecho da fatia
     B = Mlab["B"]
     W = int((X1 - X0) * ESC)
     Hh = int((Z1 - Z0) * ESC)
@@ -81,6 +84,9 @@ def desenhar(P, Mlab, M, cen, saida):
     # laços: rótulo no meio de cada ciclo marcado
     lacos = [("laço SO", ("w2", "wl1", "wl2", "w3")), ("laço do meio", ("c5", "w6", "w7", "w8", "T")),
              ("laço leste", ("e8", "rSE", "e9", "TO")), ("laço T–c7", ("T", "c5", "c6", "c7", "w9", "w8"))]
+    lacos = [L for L in lacos if all(n in NOS for n in L[1])]
+    if P.FATIA:
+        lacos = [("laço da largada", ("S", "a1", "c1", "x1", "w2", "w1"))]
     for rot, ns in lacos:
         cx = sum(NOS[n][0] for n in ns) / len(ns)
         cz = sum(NOS[n][1] for n in ns) / len(ns)
@@ -181,11 +187,13 @@ def desenhar(P, Mlab, M, cen, saida):
     # legenda
     lx = W + 16
     y = 14
-    d.text((lx, y), "A Mata Sem Volta — Missão 1 v2", fill=(20, 20, 20), font=f16)
+    d.text((lx, y), "A Mata Sem Volta — " + ("Fatia Jogável" if P.FATIA else "Missão 1 v2"), fill=(20, 20, 20), font=f16)
     y += 28
     d.text((lx, y), "labirinto gerado por tools/mata_sem_volta/gerar.py", fill=(80, 80, 80), font=f9)
     y += 22
     for nome, cor in COR_ROTA.items():
+        if nome not in M["ritmoMissao"]["rotas"]:
+            continue
         v = M["ritmoMissao"]["rotas"][nome]
         d.line([lx, y + 8, lx + 30, y + 8], fill=cor, width=5)
         d.text((lx + 38, y), "rota %s · %d m · %d encontros · ~%d min" % (nome, v["comp"], v["n"], round(v["tTotal"] / 60)),
@@ -240,7 +248,9 @@ def desenhar(P, Mlab, M, cen, saida):
         d.text((lx, y), linha, fill=(60, 60, 60), font=f9)
         y += 13
     y += 4
-    for linha in quebrar("Sossego (Haruki sozinho): leste, do Torii Torto ao Morro do Anel (e9–rW, ~35 s); oeste, só um "
+    sossego = ("Fatia: orla de bambu e mata velha, da largada à Pedra 2 (c5) e à Torre provisória. Sossego: "
+               "a orla da largada (Haruki sozinho nos primeiros ~45 s)." if P.FATIA else None)
+    for linha in quebrar(sossego or "Sossego (Haruki sozinho): leste, do Torii Torto ao Morro do Anel (e9–rW, ~35 s); oeste, só um "
                          "respiro na Lagoa da Cachoeira (w8→w9, depois do Urso). Centro: sem trégua.", 58):
         d.text((lx, y), linha, fill=(30, 90, 50), font=f11)
         y += 16
