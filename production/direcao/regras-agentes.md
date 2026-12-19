@@ -13,7 +13,7 @@
 | Um agente quebrou o teste de outro (mapa × combate) | Todos na mesma pasta e nos mesmos arquivos | No máximo **2 fichas em paralelo**, com **arquivos donos disjuntos**. Se tocarem a mesma área: `isolation: worktree`, ou uma depois da outra |
 | Jogo trava, inimigos amontoados, som ruim: só o usuário descobriu, no fim | Muitas tarefas antes de qualquer teste no celular | **Rodada curta**: 2–3 fichas → APK → usuário testa → próxima rodada |
 | Testes e medições lentos (robô de 90 s, medição de 15 min) | Tudo era testado na missão inteira (135 atores) | **Bosque de Treino** (90 × 90 m, ≤ 10 atores) é o mapa padrão de trabalho |
-| Agente para no limite de turnos logo depois de receber uma mensagem do Diretor | Uma mensagem no meio do trabalho retoma o agente com um limite curto de ~20 turnos | O Diretor **não manda mensagem a agente em andamento**; tudo vai na ficha. Mensagem só para retomar, e sempre com "entregue até o turno N" |
+| Agentes param em ~20 turnos sem relatório (mesmo sem mensagem do Diretor) | Cada execução de agente tem limite de ~20 turnos; retomar dá mais ~20 | Ficha dimensionada para **≤ 15 turnos**, com "no turno 14 pare e entregue", comandos agrupados num só Bash; tarefa maior = 2 fichas em série. O Diretor não manda mensagem a agente em andamento |
 | Muitos documentos longos | Cada agente escrevia o seu | Só 3 documentos vivos: **plano**, **quadro** e **regras** (este) |
 
 ## 1. A equipe
