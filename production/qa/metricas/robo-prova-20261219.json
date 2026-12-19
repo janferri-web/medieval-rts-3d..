@@ -1,0 +1,513 @@
+{
+  "data": "2026-12-19T17:35:03",
+  "missao": "m1.prova",
+  "partidas": [
+    {
+      "chegou": true,
+      "distancia_m": 1149.0,
+      "eliminados": 22,
+      "enfeiticadas": 0,
+      "estado_prova": "sucesso",
+      "hp_final": 210.0,
+      "morte_sem_retorno": 0,
+      "mortes": 5,
+      "ms_cpu": 164331,
+      "parados": [
+        {
+          "estado": "descanso",
+          "t": 196.5,
+          "x": -3.7,
+          "z": -178.3
+        },
+        {
+          "estado": "descanso",
+          "t": 241.5,
+          "x": -3.7,
+          "z": -178.3
+        },
+        {
+          "estado": "descanso",
+          "t": 286.5,
+          "x": -3.7,
+          "z": -178.3
+        },
+        {
+          "estado": "descanso",
+          "t": 388.9,
+          "x": 74.1,
+          "z": -101.9
+        },
+        {
+          "estado": "descanso",
+          "t": 433.9,
+          "x": 74.1,
+          "z": -101.9
+        },
+        {
+          "estado": "descanso",
+          "t": 497.3,
+          "x": 76.8,
+          "z": -101.9
+        },
+        {
+          "estado": "descanso",
+          "t": 542.3,
+          "x": 76.8,
+          "z": -101.9
+        },
+        {
+          "estado": "descanso",
+          "t": 587.4,
+          "x": 76.8,
+          "z": -101.9
+        },
+        {
+          "estado": "descanso",
+          "t": 674.6,
+          "x": -5.1,
+          "z": -18.3
+        },
+        {
+          "estado": "descanso",
+          "t": 719.6,
+          "x": -5.1,
+          "z": -18.3
+        },
+        {
+          "estado": "descanso",
+          "t": 764.6,
+          "x": -5.1,
+          "z": -18.3
+        },
+        {
+          "estado": "descanso",
+          "t": 839.3,
+          "x": -85.8,
+          "z": 38.4
+        },
+        {
+          "estado": "descanso",
+          "t": 884.3,
+          "x": -85.8,
+          "z": 38.4
+        },
+        {
+          "estado": "descanso",
+          "t": 1013.2,
+          "x": -30.5,
+          "z": 121.6
+        },
+        {
+          "estado": "descanso",
+          "t": 1058.2,
+          "x": -30.5,
+          "z": 121.6
+        },
+        {
+          "estado": "descanso",
+          "t": 1103.2,
+          "x": -30.5,
+          "z": 121.6
+        }
+      ],
+      "presos_rede_teia": 0,
+      "retornos_pedra": 5,
+      "semente": 1,
+      "t_jogo_s": 1154.0,
+      "t_torre_s": 1154.0
+    },
+    {
+      "chegou": true,
+      "distancia_m": 1177.0,
+      "eliminados": 20,
+      "enfeiticadas": 0,
+      "estado_prova": "sucesso",
+      "hp_final": 220.0,
+      "morte_sem_retorno": 0,
+      "mortes": 5,
+      "ms_cpu": 228497,
+      "parados": [
+        {
+          "estado": "descanso",
+          "t": 188.6,
+          "x": -4.6,
+          "z": -181.6
+        },
+        {
+          "estado": "descanso",
+          "t": 233.6,
+          "x": -4.6,
+          "z": -181.6
+        },
+        {
+          "estado": "descanso",
+          "t": 278.6,
+          "x": -4.6,
+          "z": -181.6
+        },
+        {
+          "estado": "descanso",
+          "t": 378.7,
+          "x": 73.8,
+          "z": -101.9
+        },
+        {
+          "estado": "descanso",
+          "t": 473.6,
+          "x": 76.1,
+          "z": -101.5
+        },
+        {
+          "estado": "descanso",
+          "t": 518.6,
+          "x": 76.1,
+          "z": -101.5
+        },
+        {
+          "estado": "descanso",
+          "t": 563.6,
+          "x": 76.1,
+          "z": -101.5
+        },
+        {
+          "estado": "descanso",
+          "t": 653.0,
+          "x": -5.1,
+          "z": -18.4
+        },
+        {
+          "estado": "descanso",
+          "t": 698.0,
+          "x": -5.1,
+          "z": -18.4
+        },
+        {
+          "estado": "descanso",
+          "t": 743.1,
+          "x": -5.1,
+          "z": -18.4
+        },
+        {
+          "estado": "descanso",
+          "t": 817.7,
+          "x": -85.8,
+          "z": 38.3
+        },
+        {
+          "estado": "descanso",
+          "t": 862.7,
+          "x": -85.8,
+          "z": 38.3
+        },
+        {
+          "estado": "descanso",
+          "t": 991.5,
+          "x": -30.7,
+          "z": 121.6
+        },
+        {
+          "estado": "descanso",
+          "t": 1036.5,
+          "x": -30.7,
+          "z": 121.6
+        },
+        {
+          "estado": "descanso",
+          "t": 1081.5,
+          "x": -30.7,
+          "z": 121.6
+        }
+      ],
+      "presos_rede_teia": 0,
+      "retornos_pedra": 5,
+      "semente": 2,
+      "t_jogo_s": 1132.0,
+      "t_torre_s": 1132.0
+    },
+    {
+      "chegou": false,
+      "distancia_m": 832.0,
+      "eliminados": 22,
+      "enfeiticadas": 0,
+      "estado_prova": "correndo",
+      "hp_final": 220.0,
+      "morte_sem_retorno": 0,
+      "mortes": 5,
+      "ms_cpu": 455517,
+      "parados": [
+        {
+          "estado": "descanso",
+          "t": 175.4,
+          "x": -2.9,
+          "z": -179.9
+        },
+        {
+          "estado": "descanso",
+          "t": 220.4,
+          "x": -2.9,
+          "z": -179.9
+        },
+        {
+          "estado": "descanso",
+          "t": 265.4,
+          "x": -2.9,
+          "z": -179.9
+        },
+        {
+          "estado": "descanso",
+          "t": 463.3,
+          "x": 76.9,
+          "z": -102.3
+        },
+        {
+          "estado": "descanso",
+          "t": 508.3,
+          "x": 76.9,
+          "z": -102.3
+        },
+        {
+          "estado": "descanso",
+          "t": 553.3,
+          "x": 76.9,
+          "z": -102.3
+        },
+        {
+          "estado": "descanso",
+          "t": 643.6,
+          "x": -5.1,
+          "z": -18.3
+        },
+        {
+          "estado": "descanso",
+          "t": 688.6,
+          "x": -5.1,
+          "z": -18.3
+        },
+        {
+          "estado": "descanso",
+          "t": 733.6,
+          "x": -5.1,
+          "z": -18.3
+        },
+        {
+          "estado": "descanso",
+          "t": 808.4,
+          "x": -85.7,
+          "z": 38.4
+        },
+        {
+          "estado": "descanso",
+          "t": 853.4,
+          "x": -85.7,
+          "z": 38.4
+        },
+        {
+          "estado": "air",
+          "t": 948.1,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "land",
+          "t": 993.1,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "land",
+          "t": 1038.2,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "land",
+          "t": 1083.2,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "land",
+          "t": 1128.2,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "land",
+          "t": 1173.2,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1218.2,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1263.2,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1308.3,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1353.3,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1398.3,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1443.3,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1488.3,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1533.3,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1578.4,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1623.4,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1668.4,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1713.4,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1758.4,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1803.4,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1848.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1893.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1938.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 1983.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2028.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2073.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2118.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2163.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2208.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2253.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2298.5,
+          "x": -64.0,
+          "z": 67.0
+        },
+        {
+          "estado": "idle",
+          "t": 2343.5,
+          "x": -64.0,
+          "z": 67.0
+        }
+      ],
+      "presos_rede_teia": 0,
+      "retornos_pedra": 5,
+      "semente": 3,
+      "t_jogo_s": 2369.1,
+      "t_torre_s": -1.0
+    }
+  ],
+  "regiao": "mata_sem_volta",
+  "resumo": {
+    "chegaram": 2,
+    "de": 3,
+    "mortes_media": 5.0,
+    "suspeitas_softlock": 74
+  },
+  "semPressa": true,
+  "versao": 2.0
+}

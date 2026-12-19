@@ -1,0 +1,219 @@
+{
+  "aquecimento": 2,
+  "carga_ms": 1082,
+  "celular_simulado": true,
+  "cena": {
+    "atores_sim": 118,
+    "instancias_multimesh": 27510,
+    "luzes_omni": 12,
+    "luzes_spot": 0,
+    "mesh_nos": 248,
+    "multimesh_nos": 787,
+    "nos_total": 1264,
+    "por_ramo": {
+      "@CPUParticles3D@870": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "@Camera3D@876": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "@CanvasLayer@877": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 5,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "@WorldEnvironment@39": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "Atores": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "CapimPerto": {
+        "mesh": 0,
+        "multimesh": 3,
+        "nos": 4,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 3
+      },
+      "Cenario": {
+        "mesh": 62,
+        "multimesh": 779,
+        "nos": 940,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 949
+      },
+      "Efeitos": {
+        "mesh": 0,
+        "multimesh": 5,
+        "nos": 6,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 5
+      },
+      "Folhas": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "LuzHeroi": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 1,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "Luzes": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 3,
+        "omni": 2,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "Marcas": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "ObjetosMata": {
+        "mesh": 185,
+        "multimesh": 0,
+        "nos": 288,
+        "omni": 9,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 199
+      },
+      "PonteSom": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "Prova": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "Sol": {
+        "mesh": 0,
+        "multimesh": 0,
+        "nos": 1,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 0
+      },
+      "Terreno": {
+        "mesh": 1,
+        "multimesh": 0,
+        "nos": 7,
+        "omni": 0,
+        "omni_sombra": 0,
+        "spot": 0,
+        "superficies": 1
+      }
+    }
+  },
+  "data": "2026-12-19T17:44:44",
+  "draw_calls": {
+    "max": 997.0,
+    "media": 986.666666666667,
+    "p50": 982.0,
+    "p95": 997.0
+  },
+  "fps_motor": 1.0,
+  "frame_ms": {
+    "max": 9189.796,
+    "media": 9024.62033333333,
+    "p50": 9115.985,
+    "p95": 9189.796
+  },
+  "hitches_100ms": 3,
+  "mem_estatica_mb": 260.849369049072,
+  "mem_video_mb": 170.203281402588,
+  "modo": "prova",
+  "objetos": {
+    "max": 1066.0,
+    "media": 1055.66666666667,
+    "p50": 1051.0,
+    "p95": 1066.0
+  },
+  "parcial_por_tempo": false,
+  "primitivas": {
+    "max": 1188358.0,
+    "media": 1170368.0,
+    "p50": 1185264.0,
+    "p95": 1188358.0
+  },
+  "process_ms": {
+    "max": 9181.384,
+    "media": 9110.57833333333,
+    "p50": 9115.1,
+    "p95": 9181.384
+  },
+  "quadros_medidos": 3,
+  "regiao": "mata_sem_volta",
+  "sim": {
+    "atores": 118,
+    "estado_heroi": "idle",
+    "hp": 220.0,
+    "prova": "abertura",
+    "t": 0.0,
+    "vistas": 17,
+    "x": 0.0,
+    "z": -188.0
+  },
+  "versao_kit": 1
+}

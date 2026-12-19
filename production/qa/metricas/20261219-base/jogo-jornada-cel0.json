@@ -1,0 +1,64 @@
+{
+  "aquecimento": 8,
+  "carga_ms": 1397,
+  "celular_simulado": false,
+  "cena": {
+    "atores_sim": 32,
+    "instancias_multimesh": 40777,
+    "luzes_omni": 5,
+    "luzes_spot": 0,
+    "mesh_nos": 90,
+    "multimesh_nos": 5577,
+    "nos_total": 5843
+  },
+  "data": "2026-12-19T17:42:51",
+  "draw_calls": {
+    "max": 839.0,
+    "media": 815.833333333333,
+    "p50": 818.0,
+    "p95": 839.0
+  },
+  "fps_motor": 1.0,
+  "frame_ms": {
+    "max": 7112.478,
+    "media": 6625.14116666667,
+    "p50": 6649.129,
+    "p95": 7112.478
+  },
+  "hitches_100ms": 12,
+  "mem_estatica_mb": 293.219148635864,
+  "mem_video_mb": 277.334322929382,
+  "modo": "jornada",
+  "objetos": {
+    "max": 905.0,
+    "media": 862.583333333333,
+    "p50": 857.0,
+    "p95": 905.0
+  },
+  "parcial_por_tempo": false,
+  "primitivas": {
+    "max": 1070219.0,
+    "media": 1048866.75,
+    "p50": 1049472.0,
+    "p95": 1070219.0
+  },
+  "process_ms": {
+    "max": 7109.599,
+    "media": 6621.62466666667,
+    "p50": 6586.762,
+    "p95": 7109.599
+  },
+  "quadros_medidos": 12,
+  "regiao": "floresta",
+  "sim": {
+    "atores": 32,
+    "estado_heroi": "move",
+    "hp": 220.0,
+    "prova": "",
+    "t": 2.0,
+    "vistas": 3,
+    "x": -4.00630485988615,
+    "z": -177.14396104797
+  },
+  "versao_kit": 1
+}
