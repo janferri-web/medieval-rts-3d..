@@ -1,7 +1,7 @@
 # Lâmina — jogo de ação com espada
 
 Jogo separado do RTS, com o herói Kael (mesmo modelo 3D) num pátio de ruínas ao entardecer.
-O jogador enfrenta ondas de soldados, lanceiros, um bruto, o Capitão Vermelho e, por último, o Espadachim da Névoa (também jogável direto pelo botão «Desafio: Espadachim da Névoa»).
+O jogador enfrenta ondas de soldados, lanceiros, um bruto, o Capitão Vermelho e, por último, o Espadachim da Névoa (também jogável direto pelo botão «Desafio: Espadachim da Névoa»). O Guardião das Dunas é um confronto à parte, pelo botão «Desafio: Guardião das Dunas».
 As mecânicas foram calibradas a partir dos vídeos de referência dos jogos de samurai e de ação:
 - cortes rápidos com pausa no impacto;
 - aparo no instante certo;
@@ -179,6 +179,31 @@ Arquivos separados para trocar depois por um modelo definitivo:
 - `src/anim/NevoaClips.ts`: animações;
 - `src/lamina/nevoa/cleaver.js`: a arma;
 - `src/lamina/nevoa/view.js`: névoa, água e avisos.
+
+## Chefe: Guardião das Dunas
+
+Confronto independente (botão «Desafio: Guardião das Dunas» na tela inicial). Inspirado em mecânicas de controle de areia. O corpo faz gestos calmos e contidos (braços cruzados, mão erguida, punho fechando); quem faz a ação é a areia.
+Números em `src/lamina/dunas/config.js`.
+
+| Habilidade | Como funciona | Como reagir |
+|---|---|---|
+| Escudo de Areia | a areia corre para a frente e sobe numa parede curva (0,4 s), segura 0,8 s e cai de cima para baixo; barra golpes e flechas só no setor da frente (130°), com amassado e grãos onde bate | dar a volta (as costas ficam abertas) ou esperar cair: depois dele, 1 s exposto |
+| Rajada de Areia | mão erguida; 6 esferas sobem pelos ombros e ficam em arco atrás dele; saem em 3 pares (0,9 s de preparação, 0,25 s entre pares), cada par mirando onde o jogador está naquele instante, em linha reta | correr de lado entre os pares; cada esfera acerta uma vez e desmancha ao bater |
+| Caixão + Funeral | braço estendido; dois braços de areia correm pelo chão até mãos com dedos, que vêm dos lados e fecham (perseguem devagar); se pegar, casulo sobe, pausa, ele fecha o punho: dano definido (40), sem matar | sair de lado antes de fechar; preso, os controles voltam quando o casulo racha |
+| Tsunami de Areia | pés plantados, mãos juntas, o chão treme e marca a faixa (1,8 s); a direção trava na metade; a onda larga com crista enrolada avança desabando e espalha | correr para fora da faixa (9 m de largura): a saída lateral dá tempo |
+| Clone de Areia | um monte vira corpo em ~1 s, um por vez; avança enquanto o verdadeiro desliza para o lado; golpe de braço com preparação visível; tom de areia mais claro | uma flecha ou um corte desfaz (sem almas): o ponto atingido rompe, o resto desmorona e a areia fica no chão |
+
+- **Ritmo:** cada habilidade termina a recuperação antes da próxima (escudo também). Longe: rajada. Chegando perto: escudo. Ameaça: caixão. Espaço: tsunami. Reposição: clone e deslizar.
+- **Defesa:** conjurando, golpes não o interrompem (só a quebra de postura). Fim do Duelo tira 15%. Abaixo de 50% de vida as recargas ficam 25% mais curtas.
+- **Na captura:** nada mais ataca; o jogador sai sem poder ser atingido por um instante. Se o chefe for interrompido ou morrer, o casulo solta na hora.
+- **Derrota:** recompensa única; esferas, ondas, mãos, casulo e clones somem.
+
+Arquivos (trocáveis por um modelo definitivo):
+- `src/lamina/dunas/config.js`: números;
+- `src/lamina/dunas/brain.js`: estados e colisões (a parede, as esferas, as mãos e a onda acertam onde aparecem);
+- `src/anim/DunasClips.ts`: animações provisórias (prefixo `du`);
+- `src/lamina/dunas/view.js`: volumes de areia animados (parede, esferas, braços e mãos, casulo, onda, monte do clone) e partículas de grãos e poeira.
+- Teste direto: botão na tela inicial ou, no console, `__lamina.start("dunas")` e `__lamina.forceDunas(world, chefe, "shield" | "blast" | "coffin" | "tsunami" | "clone")`.
 
 ## Câmera
 

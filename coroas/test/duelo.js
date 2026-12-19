@@ -1,8 +1,9 @@
 // Testes da simulação de Lâmina (jogo de ação): tempos, aparo, esquiva, postura, execução,
 // colisões e partidas completas jogadas por um robô.
 import assert from "node:assert/strict";
-import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa } from "../src/lamina/sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa, DUNAS_WAVES, forceDunas } from "../src/lamina/sim.js";
 import { NEVOA } from "../src/lamina/nevoa/config.js";
+import { DUNAS } from "../src/lamina/dunas/config.js";
 import { bot } from "../src/lamina/bot.js";
 
 const DT = 1 / 60;
@@ -978,6 +979,230 @@ function forceSwing(e, left, idx = 0) {
     }
     log(`névoa × robô da espada: ${res.join("; ")}`);
     assert.ok(res.filter((r) => r.startsWith("win")).length >= 2, "o robô da espada vence o chefe");
+  }
+}
+
+// ---------------------------------------------------------------- 21. chefe: Guardião das Dunas
+{
+  function dunes(dist = 4, opts = {}) {
+    const w = createWorld({ seed: opts.seed ?? 12, difficulty: "normal", waves: DUNAS_WAVES });
+    w.waveT = 0;
+    step(w, DT);
+    const b = w.actors.find((a) => a.type === "dunas");
+    const p = w.player;
+    p.x = 0; p.z = 0; p.yaw = 0;
+    b.x = 0; b.z = dist; b.yaw = Math.PI;
+    b.state = "circle"; b.st = 0;
+    step(w, DT);
+    b.du.thinkT = 99;
+    for (const k in b.du.cd) b.du.cd[k] = 99;
+    return { w, b, p };
+  }
+  const arrowAt = (w, x, z, vx, vz, y = 1.3) => w.arrows.push({ id: w.nextArrow++, kind: "quick", x, y, z, vx, vy: 0, vz, t: 0, dmg: 20, post: 10, pierce: false, blast: false, power: 0, hits: new Set(), alive: true });
+  const bossHits = (evs, b) => evs.filter((x) => (x.type === "hit" || x.type === "arrowHit") && x.who === b.id && x.dmg > 0);
+
+  // início: entra calmo, uma pose de entrada, vida da configuração central
+  {
+    const w = createWorld({ seed: 2, waves: DUNAS_WAVES });
+    const evs = run(w, 7);
+    const b = w.actors.find((a) => a.type === "dunas");
+    assert.equal(ofType(evs, "duIntro").length, 1, "entrada do guardião");
+    assert.ok(b.F.boss && b.maxHp === DUNAS.hp, "vida da configuração central");
+  }
+
+  // 1. escudo: barra golpe e flecha pela frente; não cobre as costas; cai de cima para baixo e o deixa exposto
+  {
+    const { w, b, p } = dunes(1.9);
+    const hp0 = b.hp;
+    forceDunas(w, b, "shield");
+    let evs = run(w, 0.3);
+    arrowAt(w, 0, 0.6, 0, 40);
+    evs = evs.concat(run(w, 0.5, (_, i) => (i === 0 ? press("light") : emptyInput())));
+    const blocks = ofType(evs, "duShieldHit");
+    assert.ok(blocks.some((x) => x.arrow) && blocks.some((x) => !x.arrow), "a parede intercepta a espada e a flecha: " + blocks.length);
+    assert.equal(b.hp, hp0, "nada passa pela parede");
+    // pelas costas a parede não cobre
+    p.x = 0; p.z = b.z + 1.6; p.yaw = Math.PI; p.state = "idle"; p.st = 0;
+    const back = run(w, 0.35, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    assert.ok(bossHits(back, b).length >= 1, "o setor é só o da frente");
+    const rest = run(w, 1.2);
+    const fall = ofType(rest, "duShieldFall")[0], end = ofType(rest, "duShieldEnd")[0];
+    assert.ok(fall && end && end.t > fall.t, "desmorona e some");
+    assert.equal(b.state, "recover", "depois do escudo, a recuperação");
+    p.x = 0; p.z = b.z - 1.6; p.yaw = 0; p.state = "idle"; p.st = 0;
+    const open = run(w, 0.35, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    assert.ok(bossHits(open, b).length >= 1, "exposto depois que a parede cai");
+    log(`dunas: escudo barrou ${blocks.length} (espada e flecha); costas e abertura acertam`);
+  }
+
+  // 2. rajada: 6 esferas, 3 pares (0,25 s), cada par mira onde o jogador está; reta fixa; um acerto por esfera
+  {
+    const { w, b, p } = dunes(8);
+    p.hp = p.maxHp = 9999;
+    forceDunas(w, b, "blast");
+    let vel = null, velLater = null;
+    const evs = run(w, 3, (w2) => {
+      const s = w2.sand.shots[0];
+      if (s && !vel) vel = [s.vx, s.vz, s.id];
+      if (s && vel && s.id === vel[2] && w2.t > 1.1) velLater = [s.vx, s.vz];
+      return emptyInput();
+    });
+    const fires = ofType(evs, "duBlastFire");
+    const times = [...new Set(fires.map((x) => x.t.toFixed(3)))].map(Number);
+    assert.equal(fires.length, 6, "seis projéteis");
+    assert.equal(times.length, 3, "disparados em três pares");
+    assert.ok(Math.abs(times[0] - (DUNAS.blast.wind + 2 * DT)) < 0.06, "preparação de 0,9 s: " + times[0]);
+    assert.ok(Math.abs(times[1] - times[0] - DUNAS.blast.gap) < 0.04, "intervalo entre pares");
+    assert.ok(velLater && vel[0] === velLater[0] && vel[1] === velLater[1], "a trajetória não muda depois do disparo");
+    const hurts = ofType(evs, "hurt");
+    assert.ok(hurts.length >= 1 && hurts.length <= 6, "acerta parado, no máximo uma vez por esfera: " + hurts.length);
+    // correndo de lado depois de cada par, escapa de quase tudo
+    const d2 = dunes(8, { seed: 5 });
+    d2.p.hp = d2.p.maxHp = 9999;
+    forceDunas(d2.w, d2.b, "blast");
+    const evs2 = run(d2.w, 3, (w2, i) => ({ ...emptyInput(), mx: Math.floor(i / 20) % 2 ? 1 : -1, mz: 0 }));
+    const h2 = ofType(evs2, "hurt").length;
+    assert.ok(h2 < hurts.length, `esquivável: ${h2} acertos correndo × ${hurts.length} parado`);
+    log(`dunas: rajada em pares a ${times.map((t) => t.toFixed(2)).join("/")} s; ${hurts.length} acertos parado, ${h2} correndo`);
+  }
+
+  // 3. caixão: sair de lado antes de fechar escapa; capturado → funeral com dano definido, sem matar; controles voltam
+  {
+    const { w, b, p } = dunes(6);
+    forceDunas(w, b, "coffin");
+    const evs = run(w, 3, (w2) => ({ ...emptyInput(), mx: w2.t > 1.05 ? 1 : 0, mz: 0 }));
+    assert.ok(ofType(evs, "duHandsMiss").length === 1 && !ofType(evs, "duCapture").length, "escapou antes das mãos fecharem");
+    assert.notEqual(p.state, "captured");
+    assert.equal(b.state, "recover", "fechou no vazio: recuperação");
+  }
+  {
+    const { w, b, p } = dunes(6);
+    p.hp = 10;
+    forceDunas(w, b, "coffin");
+    const evs = run(w, 2.4);
+    assert.equal(ofType(evs, "duCapture").length, 1, "parado, é capturado");
+    assert.equal(p.state, "captured");
+    const x0 = p.x, z0 = p.z;
+    const evs2 = run(w, 2.0, (_, i) => ({ ...emptyInput(), mx: 1, mz: 0, light: i % 10 === 0, dodge: i % 15 === 0 }));
+    const fun = ofType(evs2, "duFuneral")[0];
+    assert.ok(fun, "funeral depois da captura");
+    assert.ok(Math.abs(p.x - x0) < 0.05 && Math.abs(p.z - z0) < 0.05, "preso não anda");
+    assert.ok(p.alive && p.hp >= 1, "dano definido, sem morte automática: " + p.hp);
+    const capT = evs.find((x) => x.type === "duCapture").t;
+    assert.ok(!evs2.some((x) => x.type === "hurt" && x.t < fun.t) && !ofType(evs2, "duBlastFire").length, "nada mais ataca durante a captura");
+    assert.ok(ofType(evs2, "duRelease").length === 1 && p.state !== "captured", "racha e solta");
+    const after = run(w, 2.5, () => ({ ...emptyInput(), mx: 1, mz: 0 }));
+    void after;
+    assert.ok(p.x > x0 + 1, "controles de volta");
+    log(`dunas: casulo aos ${capT.toFixed(2)} s, funeral ${fun.dmg} de dano (vida ${p.hp}), solto e andando`);
+  }
+  {
+    // interrompido no meio: o casulo solta na hora
+    const { w, b, p } = dunes(6);
+    forceDunas(w, b, "coffin");
+    run(w, 2.4);
+    assert.equal(p.state, "captured");
+    b.state = "stagger"; b.st = 0;
+    run(w, 0.1);
+    assert.ok(!w.capture && p.state !== "captured", "chefe interrompido: jogador solto");
+  }
+
+  // 4. tsunami: 1,8 s de preparação; a direção trava antes; parado leva; correndo de lado escapa
+  {
+    const { w, b, p } = dunes(9);
+    p.hp = p.maxHp = 9999;
+    forceDunas(w, b, "tsunami");
+    let yawHalf = null;
+    const evs = run(w, 4.5, (w2) => {
+      if (yawHalf === null && w2.t > DUNAS.tsunami.wind * 0.5 + 0.05) yawHalf = b.yaw;
+      // depois da metade o jogador se mexe um pouco, mas a onda não o segue
+      return { ...emptyInput(), mx: w2.t > 1.0 && w2.t < 1.4 ? 1 : 0, mz: 0 };
+    });
+    const go = ofType(evs, "duTsunami")[0];
+    assert.ok(go && Math.abs(go.t - DUNAS.tsunami.wind) < 0.1, "preparação de 1,8 s");
+    assert.ok(Math.abs(go.yaw - yawHalf) < 1e-9, "direção definida antes de avançar");
+    assert.equal(ofType(evs, "hurt").length, 1, "parado na faixa: um acerto");
+  }
+  {
+    const { w, p } = dunes(9, { seed: 7 });
+    p.hp = p.maxHp = 9999;
+    forceDunas(w, w.actors.find((a) => a.type === "dunas"), "tsunami");
+    const evs = run(w, 4.5, (w2) => ({ ...emptyInput(), mx: w2.t > 1.0 ? 1 : 0, mz: 0 }));
+    assert.equal(ofType(evs, "hurt").length, 0, "saída lateral alcançável");
+    log(`dunas: tsunami sai aos ${DUNAS.tsunami.wind} s; parado leva, de lado escapa`);
+  }
+
+  // 5. clone: um por vez; ataca com preparação; flecha ou espada desfaz; sem alma
+  {
+    const { w, b, p } = dunes(6);
+    p.hp = p.maxHp = 9999;
+    b.du.thinkT = 0;
+    let most = 0;
+    const evs = run(w, 16, (w2) => {
+      b.du.cd.clone = 0; b.du.cd.any = 0;
+      most = Math.max(most, w2.actors.filter((a) => a.alive && a.type === "dunasClone").length);
+      return emptyInput();
+    });
+    assert.equal(most, 1, "um clone por vez");
+    const sw = ofType(evs, "enemySwing").filter((x) => x.clip === "duCloneStrike");
+    assert.ok(sw.length >= 1, "o clone ataca");
+    const cl = w.actors.filter((a) => a.type === "dunasClone");
+    assert.ok(evs.some((x) => x.type === "hurt" && cl.some((c) => c.id === x.by)), "o golpe do clone acerta");
+  }
+  {
+    const { w, b, p } = dunes(6);
+    forceDunas(w, b, "clone");
+    run(w, DUNAS.clone.form + 0.1);
+    const c = w.actors.find((a) => a.type === "dunasClone" && a.alive);
+    assert.ok(c && c.state !== "form", "formado em ~1 s");
+    const kills = w.stats.kills;
+    arrowAt(w, c.x, c.z - 3, 0, 40);
+    const evs = run(w, 0.3);
+    const burst = ofType(evs, "cloneBurst")[0];
+    assert.ok(burst && burst.kind === "sand" && !c.alive, "a flecha desfaz o clone de areia");
+    assert.equal(w.stats.kills, kills, "clone não conta como morte");
+    forceDunas(w, b, "clone");
+    run(w, DUNAS.clone.form + 0.1);
+    const c2 = w.actors.find((a) => a.type === "dunasClone" && a.alive);
+    p.x = c2.x; p.z = c2.z - 1.6; p.yaw = 0; p.state = "idle"; p.st = 0;
+    const evs2 = run(w, 0.5, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    assert.ok(ofType(evs2, "cloneBurst").length === 1 && !c2.alive, "a espada também desfaz");
+  }
+
+  // morte: desliga projéteis, clones, mãos e casulo; recompensa uma vez; reinício limpo
+  {
+    const { w, b, p } = dunes(7);
+    p.hp = p.maxHp = 9999;
+    forceDunas(w, b, "clone");
+    run(w, 1.2);
+    forceDunas(w, b, "blast");
+    run(w, 1.2);
+    assert.ok(w.sand.shots.length > 0, "projéteis no ar");
+    b.state = "recover"; b.st = 0; b.recoverT = 9;
+    b.hp = 1;
+    p.x = b.x; p.z = b.z - 1.5; p.yaw = 0; p.state = "idle"; p.st = 0; p.iframes = 9;
+    const evs = run(w, 3, (_, i) => (i % 12 === 0 ? press("light") : emptyInput()));
+    assert.ok(!b.alive, "derrotado");
+    assert.ok(!w.sand.shots.length && !w.sand.waves.length && !w.sand.hands && !w.capture, "nada de areia ativa depois da morte");
+    assert.ok(w.actors.filter((a) => a.type === "dunasClone").every((c) => !c.alive), "clones desfeitos");
+    assert.equal(ofType(evs, "bossReward").length, 1, "recompensa uma vez");
+    assert.equal(w.state, "win");
+    const w2 = createWorld({ seed: 4, waves: DUNAS_WAVES });
+    assert.ok(!w2.sand.shots.length && !w2.capture && !w2.sand.hands, "reinício limpo");
+    const ev2 = run(w2, 7);
+    assert.equal(ofType(ev2, "duIntro").length, 1, "o confronto recomeça do zero");
+  }
+
+  // vencível com espada (robô)
+  {
+    const res = [];
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld({ seed, difficulty: "normal", waves: DUNAS_WAVES });
+      run(w, 300, (w2) => bot(w2));
+      res.push(`${w.state} ${w.t.toFixed(0)} s (${w.stats.damageTaken} de dano)`);
+    }
+    log(`dunas × robô da espada: ${res.join("; ")}`);
+    assert.ok(res.filter((r) => r.startsWith("win")).length >= 2, "o robô da espada vence o guardião");
   }
 }
 

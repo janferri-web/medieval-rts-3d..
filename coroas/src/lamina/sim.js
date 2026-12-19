@@ -14,6 +14,8 @@
 
 import { nevoaFoes } from './nevoa/config.js';
 import { nevoaBrain, cloneBrain, nevoaWorld, nevoaDeath, burstClone, nevoaAction } from './nevoa/brain.js';
+import { dunasFoes } from './dunas/config.js';
+import { dunasBrain, sandCloneBrain, dunasWorld, dunasDeath, dunasAction, shieldCovers, shieldPoint } from './dunas/brain.js';
 
 export const TUNING = {
   player: {
@@ -144,6 +146,8 @@ export const FOES = {
   },
   // chefe da névoa e o clone de água: configuração central em ./nevoa/config.js
   ...nevoaFoes(),
+  // chefe da areia e o clone de areia: configuração central em ./dunas/config.js
+  ...dunasFoes(),
 };
 
 export const WAVES = [
@@ -156,6 +160,8 @@ export const WAVES = [
 
 /** Desafio direto: só o confronto com o Espadachim da Névoa. */
 export const NEVOA_WAVES = [{ name: 'Espadachim da Névoa', foes: ['nevoa'] }];
+/** Desafio direto: o confronto com o Guardião das Dunas (chefe independente). */
+export const DUNAS_WAVES = [{ name: 'Guardião das Dunas', foes: ['dunas'] }];
 
 export const DIFFICULTY = {
   facil: { tokens: 1, dmg: 0.6, cooldown: [2.0, 3.6], react: 0.6 },
@@ -230,6 +236,9 @@ export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } =
     mist: { t: 0, dur: 0, k: 0 },
     waters: [],
     rewarded: {},
+    // areia do Guardião: projéteis, ondas, mãos do caixão; captura do jogador
+    sand: { shots: [], waves: [], hands: null },
+    capture: null,
   };
   const P = TUNING.player;
   w.player = addActor(w, {
@@ -359,6 +368,7 @@ export function step(w, rdt, input = emptyInput()) {
   for (const a of w.actors) if (a.team === 'enemy') updateEnemy(w, a, dt);
   physics(w, dt);
   nevoaWorld(w, dt, API);
+  dunasWorld(w, dt, API);
   updateArrows(w, dt);
   updateSouls(w, dt);
   if (w.player.hp <= 0 && w.state === 'play') {
@@ -404,6 +414,12 @@ function updatePlayer(w, dt, inp) {
   p.postureDelay -= dt;
   if (p.postureDelay <= 0 && p.state !== 'block') p.posture = Math.max(0, p.posture - P.postureRegen * dt);
   if (!p.alive) return;
+  // preso no casulo de areia: sem controle até ser solto
+  if (p.state === 'captured') {
+    p.vx = p.vz = 0;
+    p.buffer = null;
+    return;
+  }
 
   const mag = Math.min(1, Math.hypot(inp.mx, inp.mz));
   const lockT = w.lock ? w.actors.find((a) => a.id === w.lock) : null;
@@ -960,6 +976,15 @@ function resolveSwing(w, p) {
 function hitEnemy(w, p, e, m) {
   const F = e.F;
   const dirYaw = yawTo(p, e);
+  // Escudo de Areia erguido: o golpe bate na parede (pequena deformação, grãos) e o jogador recua
+  if (e.shieldUp && shieldCovers(e, dirYaw + Math.PI)) {
+    const q = shieldPoint(e, dirYaw + Math.PI);
+    e.shield.hits++;
+    knock(p, dirYaw + Math.PI, 0.5);
+    w.hitstop = Math.max(w.hitstop, TUNING.hitstop.block);
+    w.events.push({ type: 'duShieldHit', who: e.id, by: p.id, x: q.x, y: 1.2, z: q.z, dir: dirYaw });
+    return;
+  }
   const front = Math.abs(wrap(e.yaw - (dirYaw + Math.PI))) < 1.2;
   // guarda do inimigo (escudo/espada): defende cortes leves de frente
   const guarding = front && (e.state === 'guard' || ((e.state === 'circle' || e.state === 'idle' || e.state === 'recover') && w.rand() < F.guard * 0.5));
@@ -1006,7 +1031,7 @@ function hitEnemy(w, p, e, m) {
     return;
   }
   // reação: armadura (bruto/capitão) só cede a golpes pesados
-  const armored = F.poise ? !heavy : F.armor >= 1 ? !m.guardBreak : F.armor > 0 ? !heavy && e.state === 'attack' : false;
+  const armored = F.superArmor?.includes(e.state) ? true : F.poise ? !heavy : F.armor >= 1 ? !m.guardBreak : F.armor > 0 ? !heavy && e.state === 'attack' : false;
   if (armored) {
     knock(e, dirYaw, m.push * 0.2);
     return;
@@ -1064,6 +1089,7 @@ function kill(w, e, dirYaw, push) {
     });
   }
   if (e.F.brain === 'nevoa') nevoaDeath(w, e);
+  if (e.F.brain === 'dunas') dunasDeath(w, e, API);
   // recompensa única do chefe: vida e foco cheios e uma chuva de almas, uma vez por confronto
   const R = e.F.reward;
   if (R && !w.rewarded[e.type]) {
@@ -1185,7 +1211,7 @@ function enemyHitsPlayer(w, e, atk) {
   const p = w.player;
   const D = w.diff;
   const dirYaw = yawTo(e, p);
-  if (!p.alive) return;
+  if (!p.alive || p.state === 'captured') return;
   // esquiva: invulnerável; perfeita se o golpe chega no começo da esquiva
   if (p.iframes > 0 && !(p.state === 'duck' && atk.low)) {
     if (((p.state === 'dodge' && p.st <= TUNING.dodge.perfect) || (p.state === 'duck' && p.st <= TUNING.duck.perfect)) && !p.perfectChecked) {
@@ -1988,6 +2014,12 @@ function arrowHit(w, a, e, head, x, y, z) {
   const dirYaw = Math.atan2(a.vx, a.vz);
   const front = Math.abs(wrap(e.yaw - (dirYaw + Math.PI))) < 1.15;
   const strong = a.kind === 'heavy' || a.kind === 'full';
+  if (e.shieldUp && a.kind !== 'rain' && shieldCovers(e, dirYaw + Math.PI)) {
+    const q = shieldPoint(e, dirYaw + Math.PI);
+    e.shield.hits++;
+    w.events.push({ type: 'duShieldHit', who: e.id, id: a.id, x: q.x, y, z: q.z, dir: dirYaw, arrow: true });
+    return 'blocked';
+  }
   if (a.kind !== 'rain' && !a.blast && front) {
     const shield = e.type === 'soldado' || !!F.arrowShield;
     const parry = e.type === 'capitao';
@@ -2375,7 +2407,7 @@ export function actionPhase(t, dur, hit, clipImpact) {
 }
 
 // sistemas comuns oferecidos aos cérebros dos chefes (./nevoa/brain.js)
-const BRAINS = { nevoa: nevoaBrain, clone: cloneBrain };
+const BRAINS = { nevoa: nevoaBrain, clone: cloneBrain, dunas: dunasBrain, sandClone: sandCloneBrain };
 const API = {
   FOES, enemyHitsPlayer, accelerate, damp, turnTo, slide, knock, setState, runLunge, yawTo, dist2, wrap, clamp, addActor, collideStatic,
 };
@@ -2383,4 +2415,9 @@ const API = {
 /** Testes/depuração: faz o Espadachim da Névoa executar uma ação agora. */
 export function forceNevoa(w, e, kind) {
   return nevoaAction(w, e, kind, API);
+}
+
+/** Testes/depuração: faz o Guardião das Dunas executar uma ação agora. */
+export function forceDunas(w, e, kind) {
+  return dunasAction(w, e, kind, API);
 }

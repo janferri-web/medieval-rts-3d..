@@ -166,7 +166,7 @@ export function burstClone(w, c, dirYaw = 0) {
   c.red = c.glint = false;
   c.vx = c.vz = c.kx = c.kz = 0;
   if (w.lock === c.id) w.lock = null;
-  w.events.push({ type: 'cloneBurst', who: c.id, x: c.x, z: c.z, dir: dirYaw });
+  w.events.push({ type: 'cloneBurst', who: c.id, x: c.x, z: c.z, dir: dirYaw, kind: c.F.cloneKind ?? 'water' });
 }
 
 function startMist(w) {

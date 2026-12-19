@@ -197,6 +197,7 @@ export class NevoaView {
         this.splash(e.x, e.z, 1);
         return true;
       case "cloneBurst":
+        if (e.kind === "sand") return false;
         this.splash(e.x, e.z, 1.6);
         fx.mist(e.x, 0.4, e.z, [0.75, 0.88, 1], 18, 0.8, 0.8, 0.7);
         this.windups.delete(e.who);

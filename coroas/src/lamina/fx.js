@@ -71,7 +71,7 @@ export class BladeTrail {
 }
 
 /** Partículas pontuais (faíscas aditivas ou gotas de sangue). */
-class Particles {
+export class Particles {
   constructor(scene, n, additive, opt = {}) {
     this.n = n;
     this.p = new Float32Array(n * 3);
@@ -377,7 +377,7 @@ class Souls {
 
 /** Sons sintetizados. */
 export class Sound {
-  static CUES = new Set(["nvStep", "nvWindup"]);
+  static CUES = new Set(["nvStep", "nvWindup", "duRumble", "duHiss"]);
   constructor() {
     this.ctx = null;
     this.vol = 0.8;
@@ -517,6 +517,17 @@ export class Sound {
         break;
       case "water":
         this._noise(t, 0.6, 2400, 500, 0.7, 0.4);
+        break;
+      // areia: chiado de grãos correndo (aviso de preparação) e o ronco do chão antes do tsunami
+      case "duHiss":
+        this._noise(t, 0.7 * k, 3000, 1400, 0.9, 0.16);
+        break;
+      case "duRumble":
+        this._tone(t, 1.6, 42, 0.45, "sine", 36);
+        this._noise(t, 1.7, 160, 90, 0.5, 0.3, "lowpass");
+        break;
+      case "sand":
+        this._noise(t, 0.45 * k, 900, 300, 0.8, 0.35);
         break;
       case "glint":
         this._tone(t, 0.25, 2800, 0.05, "sine", 3600);

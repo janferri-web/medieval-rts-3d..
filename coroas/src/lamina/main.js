@@ -8,10 +8,12 @@ import { CharacterAssets } from "../units/CharacterAssets";
 import { Avatar } from "../units/Avatar";
 import { EquipmentMaterials } from "../units/Equipment";
 import { BLADE_KAEL_CLIPS, BLADE_FOE_CLIPS } from "../anim/BladeClips";
-import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa } from "./sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa, DUNAS_WAVES, forceDunas } from "./sim.js";
 import { NEVOA_CLIPS } from "../anim/NevoaClips";
 import { createCleaver } from "./nevoa/cleaver.js";
 import { NevoaView, animateNevoa, nevoaRim } from "./nevoa/view.js";
+import { DUNAS_CLIPS } from "../anim/DunasClips";
+import { DunasView, animateDunas, dunasRim } from "./dunas/view.js";
 import { buildArena } from "./arena.js";
 import { Fx, BladeTrail, Sound, TIP_COLOR } from "./fx.js";
 import { Input } from "./input.js";
@@ -66,6 +68,7 @@ Avatar.extraClips = {
   kael: BLADE_KAEL_CLIPS,
   espadachim: { ...BLADE_FOE_CLIPS, ...NEVOA_CLIPS },
   lanceiro: BLADE_FOE_CLIPS,
+  pirata_saqueador: { ...BLADE_FOE_CLIPS, ...DUNAS_CLIPS },
   pirata_veterano: BLADE_FOE_CLIPS,
   pirata_capitao: BLADE_FOE_CLIPS,
 };
@@ -137,7 +140,7 @@ function createView(actor) {
   const foe = actor.F;
   const variant = foe ? foe.model : "kael";
   const a = makeAvatar(variant, foe);
-  const kind = variant === "kael" ? "kael" : foe?.brain ? "nv" : actor.type === "lanceiro" ? "sp" : "sw";
+  const kind = variant === "kael" ? "kael" : foe?.view === "du" ? "du" : foe?.brain ? "nv" : actor.type === "lanceiro" ? "sp" : "sw";
   let weapon;
   if (kind === "kael") {
     weapon = a.equip("main", "kaelSword", "rightFist");
@@ -147,6 +150,9 @@ function createView(actor) {
     a.bowStowed = true;
   }
   else if (kind === "sp") weapon = a.equip("main", "spear", "twoHandLtoR");
+  else if (kind === "du") {
+    // guardião das dunas e clone: mãos livres, a areia é a arma
+  }
   else if (kind === "nv") {
     // chefe da névoa e clone: cutelo gigante (arma separada, trocável)
     weapon = createCleaver();
@@ -162,7 +168,7 @@ function createView(actor) {
   a.update(0, 5, true);
   const v = {
     a, kind, weapon, blade: weapon && kind !== "sp" ? bladeInfo(weapon) : null,
-    trail: kind !== "sp" ? new BladeTrail(scene, kind === "kael" ? new T.Color(1, 0.86, 0.7) : kind === "nv" ? new T.Color(0.75, 0.9, 1) : new T.Color(1, 0.4, 0.3)) : null,
+    trail: kind !== "sp" && kind !== "du" ? new BladeTrail(scene, kind === "kael" ? new T.Color(1, 0.86, 0.7) : kind === "nv" ? new T.Color(0.75, 0.9, 1) : new T.Color(1, 0.4, 0.3)) : null,
     yaw: actor.yaw, flash: 0, flashColor: new T.Color(), lastKey: "", executedAt: -1, dyingSince: -1, shown: true,
   };
   views.set(actor.id, v);
@@ -273,6 +279,10 @@ function animateView(v, actor, w, simDt) {
       case "guardBroken":
         sample("klBlockBreak", actor.st / 1.1, 0.05);
         break;
+      case "captured":
+        // preso no casulo: tenta se soltar (tremendo), quase todo escondido pela areia
+        sample("klHit", 0.35 + 0.08 * Math.sin(w.t * 40), 0.06, "cap");
+        break;
       case "down":
         sample("klDown", clamp(actor.st / 1.05, 0, 1) * 0.78, 0.05);
         break;
@@ -303,7 +313,8 @@ function animateView(v, actor, w, simDt) {
         break;
     }
   } else {
-    const nv = v.kind === "nv" ? animateNevoa(v, actor, w, { sample, play, loco, locoWeights }) : null;
+    const h = { sample, play, loco, locoWeights };
+    const nv = v.kind === "nv" ? animateNevoa(v, actor, w, h) : v.kind === "du" ? animateDunas(v, actor, w, h) : null;
     if (nv) rootYawOffset = nv.yaw;
     const sw = v.kind !== "sp";
     const P = (s) => (sw ? "sw" : "sp") + s;
@@ -845,6 +856,8 @@ function project(x, y, z) {
 }
 const glints = new Map();
 const nevoaView = new NevoaView({ scene, fx, sound, callout: (t, c) => callout(t, c), tint: (c, a, d) => tint(c, a, d), project });
+const dunasView = new DunasView({ scene, fx, sound, callout: (t, c) => callout(t, c), project });
+dunasView.tintFn = (c, a, d) => tint(c, a, d);
 // falas dos adversários (balão serrilhado sobre a cabeça) e nomes próprios
 const NAMES = ["Vasco", "Nuno", "Egas", "Mendo", "Lopo", "Sancho", "Garcia", "Pero", "Martim", "Fernão", "Gonçalo", "Rodrigo", "Tiago", "Afonso", "Bermudo", "Soeiro", "Telo", "Ramiro"];
 const LINES = {
@@ -1112,6 +1125,7 @@ function drawOverlay(w) {
     }
   }  // avisos do chefe da névoa (preparação e passos), por cima da névoa
   nevoaView.overlay(c, w, views, S);
+  dunasView.overlay(c, w, views, S);
 }
 
 // ------------------------------------------------------------------------------ eventos → efeitos
@@ -1124,9 +1138,11 @@ function handleEvents(w) {
     const actor = e.who !== undefined ? w.actors.find((a) => a.id === e.who) : null;
     const dir = e.dir !== undefined ? _d.set(Math.sin(e.dir), 0, Math.cos(e.dir)) : _d.set(0, 0, 0);
     if (nevoaView.event(e, w, views)) continue;
-    // o clone é de água: espirra água em vez de sangue
+    if (dunasView.event(e, w, views)) continue;
+    // o clone é de água (ou de areia): espirra água / grãos em vez de sangue
     if (actor?.F?.clone && (e.type === "hit" || e.type === "arrowHit")) {
-      nevoaView.splash(e.x, e.z, 1, (e.y ?? 1.1));
+      if (actor.F.cloneKind === "sand") dunasView.chip(e.x, e.y ?? 1.1, e.z);
+      else nevoaView.splash(e.x, e.z, 1, (e.y ?? 1.1));
       continue;
     }
     switch (e.type) {
@@ -1526,6 +1542,7 @@ function helpHtml() {
 
 function clearViews() {
   nevoaView.reset();
+  dunasView.reset();
   for (const v of views.values()) {
     v.a.root.removeFromParent();
     v.trail?.mesh.removeFromParent();
@@ -1557,7 +1574,7 @@ function start(m) {
   if (typeof m === "string") mode = m;
   sound.unlock();
   clearViews();
-  world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty, ...(mode === "nevoa" ? { waves: NEVOA_WAVES } : {}) });
+  world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty, ...(mode === "nevoa" ? { waves: NEVOA_WAVES } : mode === "dunas" ? { waves: DUNAS_WAVES } : {}) });
   cam.yaw = cam.inputYaw = world.player.yaw;
   cam.px = world.player.x;
   cam.pz = world.player.z;
@@ -1614,6 +1631,7 @@ $("#restart").addEventListener("click", () => start());
 $("#again").addEventListener("click", () => start());
 $("#play").addEventListener("click", () => start("ondas"));
 $("#playBoss").addEventListener("click", () => start("nevoa"));
+$("#playDunas").addEventListener("click", () => start("dunas"));
 for (const b of document.querySelectorAll("#diff button"))
   b.addEventListener("click", () => {
     difficulty = b.dataset.d;
@@ -1687,6 +1705,10 @@ function frame(now) {
       kaelGear(v, actor);
     }
     animateView(v, actor, w, simDt);
+    if (v.kind === "du") {
+      dunasRim(v, actor, w);
+      v.a.root.visible = !actor.gone;
+    }
     if (v.kind === "nv") {
       nevoaRim(v, actor, w);
       // o clone estourado some
@@ -1710,6 +1732,7 @@ function frame(now) {
   if (!running && !world) cam.yaw += rdt * 0.08;
   if (simDt > 0) arrowFx(w);
   nevoaView.frame(w, simDt > 0 ? simDt : 0, views, camera);
+  dunasView.frame(w, simDt > 0 ? simDt : 0, views, camera);
   fx.update(simDt > 0 ? simDt : rdt * 0.02, w.souls, w.arrows);
   arena.update(now / 1000, w.player);
   if (tintT > 0 && (tintT -= rdt) <= 0) hud.tint.style.opacity = 0;
@@ -1728,6 +1751,7 @@ load()
     $("#play").disabled = false;
     $("#play").textContent = "Lutar";
     $("#playBoss").disabled = false;
+    $("#playDunas").disabled = false;
     requestAnimationFrame(frame);
   })
   .catch((e) => {
@@ -1735,4 +1759,4 @@ load()
     $("#play").textContent = "Erro ao carregar";
   });
 Object.defineProperty(L, "world", { get: () => world });
-Object.assign(L, { views, cam, start, input, scene, T, emptyInput, forceNevoa });
+Object.assign(L, { views, cam, start, input, scene, T, emptyInput, forceNevoa, forceDunas, makeAvatar, assets });
