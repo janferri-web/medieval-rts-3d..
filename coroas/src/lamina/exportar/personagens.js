@@ -32,6 +32,7 @@ import { ARMAS as ARMAS_J } from "../jornada/dados/armas.js";
 import { INIMIGOS } from "../jornada/dados/inimigos.js";
 import { registrarAnimacoes, levaClipe } from "./animacoes.js";
 import { LOOKS_MORTOS } from "./mortos.js";
+import { fundirEquipamento } from "./fundir.js";
 
 const log = (...s) => {
   const el = document.getElementById("log");
@@ -543,6 +544,14 @@ export async function exportLook(id, opts = {}) {
     });
   });
   root.updateMatrixWorld(true);
+  // orçamento do celular (fundir.js): equipamento parado numa malha com pele e arma numa malha, atlas de paleta
+  let lodMeta = null;
+  if (!fantasma && opts.fundir !== false) {
+    const f = await fundirEquipamento({ body, atts, varies, variesInner, root, manterSaya: !!L.gear, id: safe(look.id) });
+    atts.forEach((at, i) => at.fundido && (metaAtt[i].fundido = true));
+    lodMeta = f.lod;
+    notes.push(`fundido (fundir.js): ${f.antes.malhas} malhas/${f.antes.materiais} materiais → ${f.depois.malhas}/${f.depois.materiais} (com corpo_lod1/2); corpo + peças numa malha com pele e um material (atlas_${safe(look.id)}: corpo em cima, ${f.celulas} cores na paleta embaixo); as peças com "fundido": true não têm mais nó próprio${f.uvFora ? `; ${f.uvFora} vértices do corpo com UV fora de 0..1 (presos na borda)` : ""}`);
+  }
   // ------------------------------------------------------------ animações
   const outClips = [];
   for (const clip of clips) {
@@ -560,11 +569,14 @@ export async function exportLook(id, opts = {}) {
         prev = q;
         S.set(v.slice(7, 10), k * 3);
       });
-      tracks.push(new T.VectorKeyframeTrack(name + ".position", times, P), new T.QuaternionKeyframeTrack(name + ".quaternion", times, Q), new T.VectorKeyframeTrack(name + ".scale", times, S));
+      tracks.push(new T.VectorKeyframeTrack(name + ".position", times, P), new T.QuaternionKeyframeTrack(name + ".quaternion", times, Q));
+      // escala autoral do clipe (ex.: slot_main some no desmembramento) vence a amostrada
+      if (!tracks.some((t) => t.name === name + ".scale")) tracks.push(new T.VectorKeyframeTrack(name + ".scale", times, S));
     };
     atts.forEach((at, i) => {
+      if (at.fundido) return; // peça fundida na malha do corpo: sem nó
       if (varies[i]) push(at.name, rec.att[i]);
-      at.inner.forEach((o, j) => variesInner[i][j] && push(o.name, rec.inner[i][j]));
+      at.inner.forEach((o, j) => variesInner[i][j] && !o.userData.fundido && push(o.name, rec.inner[i][j]));
     });
     outClips.push(new T.AnimationClip(clip.name, clip.duration, tracks));
   }
@@ -584,6 +596,7 @@ export async function exportLook(id, opts = {}) {
     clipes: Object.fromEntries(clips.map((c) => [c.name, clipMeta(c, scale)])),
     clipesDescartados: droppedClips,
   };
+  if (lodMeta) meta.lod = lodMeta;
   if (L.traje) {
     meta.trajePecas = Object.keys(L.traje.pecas);
     const chap = metaAtt.find((m) => m.slot === "trajeChapeu");

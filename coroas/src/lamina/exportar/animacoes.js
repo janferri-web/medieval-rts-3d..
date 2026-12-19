@@ -53,10 +53,18 @@ const flatEdge = (b, dir) => [dir * b[2], 0.05, -dir * b[0]];
 const chopEdge = (b) => [0, -b[2], b[1]];
 const vslerp = (a, b, t) => nrm(lerpV(a, b, t));
 
-function twoHandL(handR, blade, gap = 0.1) {
+function twoHandL(handR, blade, gap = 0.1, edge = null) {
   const b = nrm(blade);
-  return { hand: [handR[0] - b[0] * gap + 0.01, handR[1] - b[1] * gap, handR[2] - b[2] * gap], pole: [1, -0.5, -0.4], curl: 0.92, thumb: 0.9 };
+  const r = { hand: [handR[0] - b[0] * gap + 0.01, handR[1] - b[1] * gap, handR[2] - b[2] * gap], pole: [1, -0.5, -0.4], curl: 0.92, thumb: 0.9 };
+  if (!edge) return r;
+  // empunhadura fechada: a mão esquerda orientada como a direita (dedos no fio, palma no mesmo lado),
+  // o punho fecha em volta do mesmo eixo (cabo da katana / haste da lança dos Mortos)
+  const d = edge[0] * b[0] + edge[1] * b[1] + edge[2] * b[2];
+  const E = nrm([edge[0] - b[0] * d, edge[1] - b[1] * d, edge[2] - b[2] * d]);
+  const P = [b[1] * E[2] - b[2] * E[1], b[2] * E[0] - b[0] * E[2], b[0] * E[1] - b[1] * E[0]];
+  return { ...r, fingers: E, palm: P.map((v) => SINAL_PALMA_E * v), curl: 0.95 };
 }
+const SINAL_PALMA_E = 1;
 const freeL = (h = FREE_L, curl = 0.55) => ({ hand: h, pole: [1, -0.4, -0.4], curl, thumb: 0.4 });
 function base(width = 0.21, front = 0.2, back = -0.17, turn = 20) {
   return {
@@ -1013,7 +1021,7 @@ function corte(imp, o) {
     }
     const look = o.olha ? seg(u, 0, a) * (1 - rec) : 0;
     const armL = o.duas && (k > 0.35 || u >= a) && rec < 0.6
-      ? twoHandL(hand, blade, o.duas === true ? 0.1 : o.duas)
+      ? twoHandL(hand, blade, o.duas === true ? (o.empunha ? 0.13 : 0.1) : o.duas, o.empunha ? edge : null)
       : freeL(lerpV(lerpV(FREE_L, o.L0 ?? [0.18, 1.22, 0.42], k * (1 - s)), o.L2 ?? [0.46, 1.02, -0.14], s * (1 - rec)));
     return {
       hips: { y: -0.08 - 0.16 * low, yaw: 0.55 * yawH, pitch: 4 * on + 8 * low, z: hz, roll: 0.5 * lerp(r0 * k, r1, s) * (1 - rec) },
@@ -1081,7 +1089,7 @@ function chute(tipo) {
       pitch = -12 * ex; sp = -10 * ex; footP = 40 * ex;
     } else if (tipo === "lado") {
       ankle = lerpV(lerpV([-0.2, ANKLE, -0.17], [-0.06, 0.66, 0.16], ch), [-0.04, 1.02, 0.84], ex);
-      yaw = 66 * Math.max(ch, ex); roll = 18 * ex; sp = -6 * ex; footP = 10 * ex;
+      yaw = 38 * Math.max(ch, ex); roll = 12 * ex; sp = -6 * ex; footP = 10 * ex;
     } else {
       const sw = whip(u, 0.18, 0.42);
       ankle = lerpV(lerpV([-0.2, ANKLE, -0.17], [-0.5, 0.36, -0.06], ch * (1 - sw)), [0.18, 0.44, 0.62], sw * (1 - seg(u, 0.5, 0.75)));
@@ -1336,7 +1344,7 @@ function mtGuard(u) {
     hips: { y: -0.1 + 0.008 * b, yaw: 14 },
     spine: { pitch: 6 + b, yaw: -10 },
     neck: { yaw: -6 },
-    armL: twoHandL(h, MT_GUARD_B),
+    armL: twoHandL(h, MT_GUARD_B, 0.13, [0, -1, 0.2]),
     armR: armaR(h, MT_GUARD_B, [0, -1, 0.2]),
     ...base(0.24, 0.24, -0.24, 26),
   }, 0.8);
@@ -1372,35 +1380,42 @@ function comPausa(pose, aIn, impIn, p0, p1, impOut) {
     return r;
   };
 }
-const mtCut1 = corte(0.5 / 0.95, { H: [[-0.44, 1.66, 0.0], [-0.02, 1.16, 0.56], [0.38, 0.7, 0.3]], yaw: [30, -30], pitch: [-6, 18], duas: true, baixo: 0.6, passo: "frente" });
-const mtCut2 = corte(0.48 / 0.9, { H: [[0.4, 0.74, 0.2], [0.0, 1.18, 0.56], [-0.42, 1.6, 0.06]], yaw: [-28, 30], pitch: [14, -6], duas: true, baixo: 0.8, passo: "cruza" });
-const mtCut3Base = corte(0.5, { H: [[-0.06, 1.84, -0.08], [-0.02, 1.2, 0.6], [-0.04, 0.58, 0.46]], piv: [-0.06, 1.35, -0.1], yaw: [8, -8], pitch: [-16, 30], duas: true, baixo: 1, passo: "larga", d: 0.11 });
+const mtCut1 = corte(0.5 / 0.95, { H: [[-0.44, 1.66, 0.0], [-0.02, 1.16, 0.56], [0.38, 0.7, 0.3]], yaw: [30, -30], pitch: [-6, 18], duas: true, empunha: true, baixo: 0.6, passo: "frente" });
+const mtCut2 = corte(0.48 / 0.9, { H: [[0.4, 0.74, 0.2], [0.0, 1.18, 0.56], [-0.42, 1.6, 0.06]], yaw: [-28, 30], pitch: [14, -6], duas: true, empunha: true, baixo: 0.8, passo: "cruza" });
+const mtCut3Base = corte(0.5, { H: [[-0.06, 1.84, -0.08], [-0.02, 1.2, 0.6], [-0.04, 0.58, 0.46]], piv: [-0.06, 1.35, -0.1], yaw: [8, -8], pitch: [-16, 30], duas: true, empunha: true, baixo: 1, passo: "larga", d: 0.11 });
 const mtCut3 = comPausa(mtCut3Base, 0.39, 0.5, 0.3, 0.62, 0.92 / 1.35);
 /** golpe vermelho (não dá para aparar): recua o corpo com a lâmina para trás na altura do quadril e estoca longe */
 const mtRed = corte(0.85 / 1.3, {
   H: [[-0.34, 1.0, -0.3], [-0.06, 1.2, 0.66], [-0.04, 1.2, 0.72]],
   B: [[0.08, 0.1, 1], [0.0, 0.0, 1], [0.0, -0.02, 1]],
-  estoca: true, edge: [0, -1, 0], yaw: [34, -14], pitch: [-4, 18], duas: 0.12, baixo: 1, passo: "larga", d: 0.07,
+  estoca: true, edge: [0, -1, 0], yaw: [34, -14], pitch: [-4, 18], duas: 0.13, empunha: true, baixo: 1, passo: "larga", d: 0.07,
 });
 /** agarrão: braços abertos desde t = 0 (o aviso é a forma), bote em u = 0,5 e segura até o fim */
 function mtGrab(u) {
-  const open = seg(u, 0, 0.12);
+  // leitura: NÃO é corte. A katana desce e vai para trás do quadril (fica fora do caminho), a mão livre
+  // sobe aberta e estendida à frente desde t = 0 (a forma do aviso), o corpo se abaixa e dá o bote, e a
+  // mão fecha no pescoço/gola do herói; segura e sacode.
+  const open = seg(u, 0, 0.1);
   const lunge = whip(u, 0.38, 0.5);
   const hold = u > 0.5 ? 1 : 0;
-  const sh = hold * 0.012 * sin(u * 90);
-  const wideR = [-0.72, 1.32, 0.12], wideL = [0.72, 1.32, 0.12];
-  const R = lerpV(lerpV(MT_LOW_H, wideR, open), [-0.16, 1.28 + sh, 0.56], lunge);
-  const Lh = lerpV(lerpV([0.26, 0.86, 0.12], wideL, open), [0.16, 1.28 - sh, 0.56], lunge);
+  const sh = hold * 0.014 * sin(u * 90);
+  const L0 = [0.24, 0.86, 0.12];
+  const Lreach = [0.3, 1.4, 0.46]; // aberta, alta e à frente (garra)
+  const Lgrab = [0.06, 1.36 + sh, 0.78];
+  const Lh = lerpV(lerpV(L0, Lreach, open), Lgrab, lunge);
+  const R = lerpV(lerpV(MT_LOW_H, [-0.38, 0.84, -0.22], open), [-0.34, 0.9, -0.3], lunge);
+  const Rb = vslerp(MT_LOW_B, [-0.1, -0.55, -0.83], open);
   const st = seg(u, 0.36, 0.5);
+  const crouch = seg(u, 0.04, 0.3) * (1 - lunge);
   return curvar({
-    hips: { y: -0.1 - 0.06 * open - 0.06 * lunge, pitch: 6 * open + 14 * lunge, z: 0.12 * lunge },
-    spine: { pitch: -10 * open * (1 - lunge) + 16 * lunge + 2 * sh * 50, yaw: 2 * sin(u * 40) * hold },
-    neck: { pitch: -16 * open * (1 - lunge) - 8 * lunge },
+    hips: { y: -0.1 - 0.1 * crouch - 0.06 * lunge, pitch: 8 * crouch + 18 * lunge, z: 0.16 * lunge, yaw: -14 * open },
+    spine: { pitch: 6 * crouch + 18 * lunge + 2 * sh * 50, yaw: -18 * open * (1 - 0.5 * lunge) + 2 * sin(u * 40) * hold, roll: -4 * open },
+    neck: { pitch: -18 * open - 6 * lunge, yaw: 14 * open },
     head: { pitch: -6 * open },
-    armL: { hand: Lh, pole: [1, -0.6, -0.4], curl: lerp(0.15, 0.95, lunge) },
-    armR: armaR(R, vslerp(MT_LOW_B, [-0.5, -0.6, -0.6], open), [0, 0, 1]),
-    legL: { ankle: [0.22, ANKLE + 0.06 * sin(Math.PI * st), 0.2 + 0.36 * st], yaw: 12, pole: [0.3, 0, 1] },
-    legR: { ankle: [-0.22, ANKLE, -0.2 - 0.14 * st], yaw: 24, pole: [-0.35, 0, 1], pitch: -16 * st, toes: 24 * st },
+    armL: { hand: Lh, pole: [1, -0.2, -0.6], curl: lerp(0.05, 0.98, lunge), thumb: lerp(0.1, 0.9, lunge), fingers: lunge < 0.5 ? [0.1, 0.3, 1] : undefined, palm: lunge < 0.5 ? [-0.3, -0.2, 0.2] : undefined },
+    armR: armaR(R, Rb, [0, 0, 1]),
+    legL: { ankle: [0.22, ANKLE + 0.07 * sin(Math.PI * st), 0.2 + 0.42 * st], yaw: 12, pole: [0.3, 0, 1] },
+    legR: { ankle: [-0.22, ANKLE, -0.2 - 0.16 * st], yaw: 24, pole: [-0.35, 0, 1], pitch: -18 * st, toes: 26 * st },
   }, 1 - 0.5 * lunge);
 }
 const mtGrabHold = (u) => mtGrab(0.62 + 0.38 * (0.5 + 0.5 * sin(u * TAU)));
@@ -1445,7 +1460,7 @@ export const CLIPES_MORTO = {
   mtDeathArm: { name: "mtDeathArm", duration: 2.0, loop: false, events: [{ name: "braco", u: 0.18 }, { name: "chao", u: 0.86 }, { name: "mortoFim", u: 0.98 }], pose: (u) => mtDeathPose(u, true) },
 };
 /** osso que some em cada morte (a escala vai a ~0 no evento; a cena solta a peça) */
-export const MORTO_DESMEMBRA = { mtDeath: ["head", 0.18], mtDeathArm: ["upperarm_R", 0.18] };
+export const MORTO_DESMEMBRA = { mtDeath: [["head", 0.18]], mtDeathArm: [["upperarm_R", 0.18], ["slot_main", 0.18]] };
 export const VISUAIS_MORTO = ["morto", "mortoSemElmo", "mortoLanca"];
 
 /** clipes novos do herói (esqueleto de 58 ossos; variante `kael`, só o visual `heroi`) */

@@ -119,10 +119,14 @@ function preparar(L, extra) {
     });
     o.material = Array.isArray(o.material) ? novos : novos[0];
   });
-  for (const [nome, [osso, u]] of Object.entries(MORTO_DESMEMBRA)) {
+  // osso (ou nó de anexo, como a arma `slot_main`) que some no evento: escala ~0 a partir de u
+  for (const [nome, lista] of Object.entries(MORTO_DESMEMBRA)) {
     const clip = a.clips.get(nome);
-    if (!clip || clip.tracks.some((t) => t.name === osso + ".scale")) continue;
-    const t = u * clip.duration, e = 1 / 60, z = 0.001;
-    clip.tracks.push(new T.VectorKeyframeTrack(`${osso}.scale`, [0, t - e, t, clip.duration], [1, 1, 1, 1, 1, 1, z, z, z, z, z, z]));
+    if (!clip) continue;
+    for (const [no, u] of lista) {
+      if (clip.tracks.some((t) => t.name === no + ".scale")) continue;
+      const t = u * clip.duration, e = 1 / 60, z = 0.001;
+      clip.tracks.push(new T.VectorKeyframeTrack(`${no}.scale`, [0, t - e, t, clip.duration], [1, 1, 1, 1, 1, 1, z, z, z, z, z, z]));
+    }
   }
 }
