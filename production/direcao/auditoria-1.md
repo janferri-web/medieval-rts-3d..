@@ -6,7 +6,7 @@
 > com dados provisórios.
 > - Não há labirinto.
 > - A largada joga o jogador numa turba.
-> - O desempenho no modo celular está **3× acima** do orçamento de chamadas de desenho.
+> - O desempenho no modo celular está **6,8× acima** do orçamento de chamadas de desenho (1.363 contra 200).
 > - O escopo de golpes e animações cresceu além do que dá para entregar com qualidade.
 >
 > Nada aqui é desmerecer: a sim e os testes estão sólidos. Mas a M1 ainda não existe como jogo.
@@ -18,7 +18,7 @@
 | Suíte | `godot --headless --path lamina-godot -s tests/rodar.gd` | 1ª rodada (antes do `1a7db8a`): **54 testes, 11 falhas** (`test_prova.gd` todo vermelho; fixture v2 contra teste v1). 2ª rodada (depois): **59 testes, 0 falhas**, 91,7 s. `test_json_real_se_existir` agora diz «`m1_prova.json` ainda é v1: pulado» |
 | Parse | `godot --headless --path lamina-godot --quit` | Sem `SCRIPT ERROR`. Durante a rodada, **24 `ERROR: Failed loading resource`** (`heroi.glb`, `shinobi.glb`, `samurai.glb`, texturas `mat_cor_*`, `*_orm`...). A causa: os GLB estavam sendo reexportados por outra frente ao mesmo tempo (arquivos de 17:07, `.import` de 17:08). Os atores viraram **cápsulas brancas** (`direcao-execucao-capsulas.png`). Na rodada seguinte, já com o cache refeito, os erros sumiram |
 | Robô da prova (sim) | `test_robo_da_prova_chega_ao_fim` | Chega à torre em **213 s de jogo**, com 1 morte, no fixture de 16 nós. O alvo é **20–30 min**: hoje há **~7× menos conteúdo** que o necessário |
-| Tela + métricas | `production/direcao/ferramentas/rodar_medicao.gd` (xvfb, llvmpipe, 1280×720, robô da jornada dirigindo) | Modo `celular = true`, 12 s, 45 atores: **draw calls p50 594 / p95 631 / máx 644**, **primitivas p95 511 mil**, memória de vídeo 262 MB. Detalhe: nessa medida os atores eram cápsulas, então o número **real é pior** (ver §3, P3). Tempo de quadro no llvmpipe (133 ms) **não vale** para o celular |
+| Tela + métricas | `production/direcao/ferramentas/rodar_medicao.gd` (xvfb, llvmpipe, 1280×720, robô da jornada dirigindo) | Modo `celular = true`, com os GLB reais e 119 atores no mundo: **draw calls p50 1.345 / p95 1.363**, **primitivas p95 1,68 milhão**, memória de vídeo 269 MB (`metricas-celular-real.json`). Uma rodada anterior, com cápsulas no lugar dos GLB, já dava 631 draw calls só de cenário. Tempo de quadro no llvmpipe (133 ms) **não vale** para o celular |
 | Vídeo | `video-heroi-lutando-v2.mp4` (16 s, 30 q/s; mosaico em `direcao-video-v2-mosaico.png`) | Modo jornada, não a M1. A floresta aparece **aberta** (campos e trilhas largas), o oposto de labirinto. Ainda aparecem marcas 2D sobre o inimigo (círculo/estrela amarela) e respingos vermelhos chapados |
 | Capturas da direção | `production/qa/evidence/direcao-*.png` | Largada com 12–14 guerreiros juntos (`direcao-largada-turba*.png`). Câmera atrás de uma raiz gigante que cobre 60% da tela (`direcao-camera-raiz-placeholder.png`). Parede de rocha com textura esticada (`direcao-parede-rocha-esticada.png`) |
 
@@ -34,7 +34,7 @@
 | HUD / UX no toque | **APTO COM RESSALVAS** | A caixa de diálogo saiu da M1 (`prova_cena.gd`: «Sem falas e sem texto»), e a bússola apareceu. Pendências: `hud.gd` ainda tem «Morte» / «O caminho recomeça no último santuário», banner e toasts (precisa `sem_texto = true` garantido na M1); `ui.vaga`/`ui.falha` sobram no som; letterbox da execução fica por baixo dos botões |
 | Visual | **NÃO APTO** | A cena da largada é **escura demais**: o herói de armadura escura some contra o sub-bosque escuro (falha no teste de cinza do art bible §6). Câmera sem colisão com raízes. Rocha com UV esticado. Não existe nenhum elemento de labirinto para avaliar |
 | Som | **NÃO APTO (integração)** | Os arquivos são bons como base: 57 eventos e 2,75 MB, o mp3 de amostra fica em −14,9 LUFS integrado com pico −0,8 dBTP, e o `teste_som` passa. Mas o `project.godot` **não tem o autoload `Som`**, e `jogo._som()` continua um stub vazio, ou seja, **o jogo não faz nenhum som**. Por decisão do usuário, a direção só julga gravado **dentro do jogo**. Também faltam os sons dos **avisos**: preparo do golpe vermelho, corda do arco (E2), rugido de fúria (E1), facão no alto (E9) e redemoinho (E11) |
-| Desempenho Android | **NÃO APTO** | Draw calls p95 **631** contra 200 no modo celular, primitivas p95 511 mil contra 400 mil, vídeo 262 MB contra 150 MB. O cenário é a floresta inteira (5.636 nós, 15.598 plantas). Ainda não houve nenhuma medição em aparelho real |
+| Desempenho Android | **NÃO APTO** | Draw calls p95 **1.363** contra 200 no modo celular (≈630 só de cenário e ≈730 dos atores), primitivas p95 **1,68 mi** contra 400 mil, vídeo 269 MB contra 150 MB. O cenário é a floresta inteira (5.636 nós, 15.598 plantas). Ainda não houve nenhuma medição em aparelho real |
 | Estabilidade | **APTO COM RESSALVAS** | A suíte está verde e o parse limpo. Os riscos são de **processo**: (a) reexportar GLB sem rodar `--import` quebra todo mundo por alguns minutos; (b) a cena e a sim mudaram de contrato no meio da auditoria (a 1ª suíte deu 11 falhas) |
 | Jogada completa | **NÃO APTO** | Não dá para jogar a M1 do cartão à torre no mapa certo. O robô da cena não sai da largada em 30 s de jogo (preso na turba) |
 
@@ -65,15 +65,16 @@ está errado · O que se espera · Como verificar.**
 - **Esperado:** densidade de encontros pela fórmula da rota principal, com 1 encontro a cada 20–40 s de caminhada (≈ 100–150 m de trilha a 5 m/s). Isso dá **≥ 25 encontros** na rota principal, mais becos e laços.
 - **Verificar:** novo teste `test_robo_medio_duracao` (semente 1–3, com erros injetados: 2 becos e 1 enfeitiçada) deve dar 20–30 min de jogo e registrar ≥ 25 eventos de encontro, com nenhum vazio > 60 s (C2, J2, J4).
 
-### 3. Desempenho: 631 chamadas de desenho no modo celular
+### 3. Desempenho: 1.363 chamadas de desenho no modo celular (6,8× o orçamento)
 - **Frentes:** Cena e HUD (com a Labirinto e o technical-artist).
 - **Arquivos:** `game/cenario_floresta.gd`, `game/mundo/capim_perto.gd`, `data/mata_sem_volta/ambiente.json`, `game/vista_ator.gd`.
-- **Errado:** p95 de 631 draw calls e 511 mil primitivas (orçamento: 200 e 400 mil), medidos **com cápsulas** no lugar dos personagens. Com os GLB reais, o número sobe.
+- **Errado:** com os GLB reais, p95 de 1.363 draw calls e 1,68 milhão de primitivas (orçamento: 200 e 400 mil), com 119 atores no mundo. Com cápsulas no lugar dos personagens, o p95 era 631, então o cenário sozinho já passa 3× do orçamento e os atores somam mais ≈730. Os personagens humanos têm vários materiais/superfícies cada (`heroi.glb` tem 4,2 MB).
 - **Esperado:**
   - p95 ≤ 200 com `celular = true` no pior trecho (luta com 12 atores);
   - mais detalhes: a vegetação em MultiMesh por célula de 40–64 m, com `visibility_range` para LOD;
   - no celular, cortar sombra de sub-bosque e capim;
   - vistas de ator só a ≤ 40 m e no máximo 12 animando a toda taxa (P7);
+  - personagens humanos com ≤ 3 superfícies (atlas único por modelo) e LOD a > 15 m;
   - o labirinto ajuda: com paredes de mata densas, dá para usar um `visibility_range` agressivo (≤ 90 m) atrás da névoa de 150 m... ou trazer a névoa para 90–110 m no celular.
 - **Verificar:** `xvfb-run ... rodar_medicao.gd -- <saida> 12 1` → `direcao-metricas-celular.json` com `draw_calls_p95 ≤ 200` e `primitivas_p95 ≤ 400000`, nos 3 pontos: largada, enfeitiçada e arena da centopeia. Depois, **medição no aparelho** (P1/P2).
 
@@ -225,7 +226,7 @@ está errado · O que se espera · Como verificar.**
 ### 16. O labirinto e a Android: risco de escopo do mapa
 - **Frente:** Labirinto (com a Cena).
 - **Errado (risco):**
-  - paredes de mata «que não se atravessam» precisam ser **densas** (troncos colados, espinheiros), e isso multiplica a vegetação em cima de um orçamento que **já** estourou 3×;
+  - paredes de mata «que não se atravessam» precisam ser **densas** (troncos colados, espinheiros), e isso multiplica a vegetação em cima de um orçamento que **já** estourou 6,8×;
   - a névoa enfeitiçada com fade e 4 marcos altos visíveis por cima das copas exige distância de visão longa, que briga com cortar a distância.
 - **Esperado:**
   - paredes feitas de **poucas malhas grandes** (cortinas de tronco em faixa de 8–12 m, em MultiMesh), não de milhares de árvores soltas;
@@ -235,13 +236,13 @@ está errado · O que se espera · Como verificar.**
 
 ## 3. Medições (números brutos)
 
-Ver `production/direcao/metricas-*.json`. Modo celular (`celular = true`, 1280×720, llvmpipe):
+Arquivos: `production/direcao/metricas-celular-placeholders.json` e `metricas-celular-real.json`. Atores no mundo: 45 na 1ª rodada e 119 na 2ª (os dados provisórios da cena mudaram entre as rodadas). Modo celular (`celular = true`, 1280×720, llvmpipe):
 
 | Medida | Cápsulas (GLB ausentes) | GLB reais | Orçamento |
 |---|---|---|---|
-| draw calls p95 | 631 | (ver `metricas-celular-real.json`) | ≤ 200 |
-| primitivas p95 | 511 mil | (idem) | ≤ 400 mil |
-| memória de vídeo | 262 MB | (idem) | ≤ 150 MB de textura |
+| draw calls p95 | 631 | **1.363** | ≤ 200 |
+| primitivas p95 | 511 mil | **1,68 mi** | ≤ 400 mil |
+| memória de vídeo | 262 MB | 269 MB | ≤ 150 MB de textura |
 | carga da cena | 1,3 s (cenário 0,56–0,78 s) | 2,7 s | ≤ 2,5 s aqui |
 
 O tempo de quadro aqui é de CPU com renderização por software (llvmpipe): 133 ms por quadro **não diz
