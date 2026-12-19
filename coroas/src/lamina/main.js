@@ -246,6 +246,10 @@ function animateView(v, actor, w, simDt) {
         if (m.key === "HC") {
           const u = clamp((actor.moveT - 0.05) / 0.4, 0, 1);
           rootYawOffset = -Math.PI * 2 * (1 - (1 - u) ** 2.2);
+        } else if (m.key === "JG") {
+          // Giro Aéreo: uma volta inteira no ar, terminando de frente antes do pouso
+          const u = clamp((actor.moveT - 0.02) / 0.4, 0, 1);
+          rootYawOffset = -Math.PI * 2 * (u * u * (3 - 2 * u));
         }
         break;
       }
@@ -412,10 +416,11 @@ function updateTrail(v, actor) {
     const m = actor.move;
     const t = actor.moveT;
     const pre = m.key === "HC" ? 0.06 : actor.team === "player" ? 0.09 : 0.16;
-    on = t > m.hit - pre && t < (m.hitEnd ?? m.hit) + (m.key === "HC" ? 0.3 : 0.1);
+    on = m.trail ? t > m.trail[0] && t < m.trail[1] : t > m.hit - pre && t < (m.hitEnd ?? m.hit) + (m.key === "HC" ? 0.3 : 0.1);
     if (actor.team === "player") {
-      power = m.heavy ? 1.4 : 1;
-      color = m.key === "C" ? _c.setRGB(0.6, 0.85, 1) : m.heavy ? _c.setRGB(1, 0.62, 0.35) : _c.setRGB(1, 0.86, 0.7);
+      power = m.leap ? 1.7 : m.heavy ? 1.4 : 1;
+      // golpes com pulo: meia-lua branca e larga (como nas referências)
+      color = m.leap ? _c.setRGB(1, 0.96, 0.9) : m.key === "C" ? _c.setRGB(0.6, 0.85, 1) : m.heavy ? _c.setRGB(1, 0.62, 0.35) : _c.setRGB(1, 0.86, 0.7);
     } else color = m.red ? _c.setRGB(1, 0.12, 0.05) : _c.setRGB(0.9, 0.85, 0.8);
   } else if (actor.state === "finisher") {
     on = (actor.st > 0.16 && actor.st < 0.34) || (actor.st > 0.78 && actor.st < 0.95);
@@ -714,6 +719,7 @@ function updateCamera(dt, w, inp) {
   const aiming = p.weapon === "bow" && (p.state === "aim" || p.state === "flurryCharge" || p.state === "flurry" || p.state === "thunderCharge") ? 1 : p.weapon === "bow" && (p.state === "shoot" || p.state === "triad" || p.state === "blast" || p.state === "loose" || p.state === "poison" || p.state === "ice") ? 0.35 : 0;
   cam.aim += (aiming - cam.aim) * (1 - Math.exp(-(aiming > cam.aim ? 6 : 3) * dt));
   if (aiming >= 1 && !userLook && (p.target || lockT)) cam.yaw = lerpAngle(cam.yaw, p.yaw, 1 - Math.exp(-7 * dt));
+  if (L.camYaw != null) cam.yaw = L.camYaw; // depuração/capturas: câmera fixa num ângulo
   let yaw = cam.yaw, pitch = cam.pitch + 0.04 * cam.duel - 0.05 * cam.explore, dist = cam.dist, height = CAM.height + 0.18 * cam.duel - 0.08 * cam.explore + cam.y, shoulder = CAM.shoulder * (1 - 0.7 * cam.duel);
   if (cam.aim > 0.01) {
     const k = cam.aim;
@@ -879,6 +885,9 @@ const MOVE_NAMES = {
   T: ["Estocada Perfurante", "L1 parado (abaixar) e △"],
   R: ["Investida da Lâmina", "correndo + □"],
   P: ["Queda do Falcão", "✕ e no ar □"],
+  JF: ["Salto Fendente", "correndo + △ (ou △ com o alvo travado, a meia distância)"],
+  JA: ["Salto Ascendente", "✕ logo depois de acertar um corte"],
+  JG: ["Giro Aéreo", "✕ e no ar △"],
   X: ["Fim do Duelo", "□ em quem perdeu a postura"],
   bwFull: ["Tiro Tenso", "arco: segure △ até brilhar e solte"],
   bwFlurry: ["Rajada Dourada", "arco: segure □ (gasta foco)"],
@@ -1476,6 +1485,18 @@ function handleEvents(w) {
         if (v) v.jumpN = (v.jumpN ?? 0) + 1;
         if (e.hard) fx.shake(0.15);
         fx.ring(e.x, e.z, 0.9, 0xc8b090, 0.3, (w.player.y ?? 0) + 0.04);
+        break;
+      case "leap":
+        // impulso: poeira nos pés
+        fx.ring(e.x, e.z, 0.8, 0xc8b090, 0.3, (e.y ?? 0) + 0.04);
+        if (v) v.jumpN = (v.jumpN ?? 0) + 1;
+        sound.play("dodge");
+        break;
+      case "leapLand":
+        fx.shake(e.move === "JF" ? 0.45 : 0.25);
+        fx.ring(e.x, e.z, e.move === "JF" ? 2.2 : 1.6, 0xd8c0a0, 0.35, (e.y ?? 0) + 0.05);
+        _hp.set(e.x, (e.y ?? 0) + 0.1, e.z);
+        fx.sparksAt(_hp, _d.set(0, 0, 0), e.move === "JF" ? 26 : 14, 1);
         break;
       case "plunge":
         fx.shake(0.6);

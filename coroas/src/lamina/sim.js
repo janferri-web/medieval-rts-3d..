@@ -57,6 +57,17 @@ export const TUNING = {
     // atravessa o corpo (e quem estiver atrás, na mesma linha) e arranca a lâmina de lado
     U: { dur: 0.6, hit: 0.2, cancel: 0.36, dmg: 24, post: 40, range: 2.6, arc: 150, push: 1.8, lunge: 0.9, lungeT: [0.02, 0.2], stop: 0.1, clip: 'blRise', heavy: true, guardBreak: true, next: 'L2', nextH: 'T' },
     T: { dur: 0.8, hit: 0.24, cancel: 0.62, dmg: 34, post: 50, range: 3.4, arc: 40, push: 2.6, lunge: 1.6, lungeT: [0.1, 0.24], stop: 0.14, clip: 'blPierce', heavy: true, guardBreak: true, unblockable: true, next: null },
+    // golpes com pulo (o salto e o corte são um movimento só; a altura segue `leap`, roteirizada):
+    // Salto Fendente: correndo + △ (ou △ com alvo travado a 3–8 m). Agacha, salta para a frente com a
+    // espada erguida a duas mãos sobre a cabeça e desce cortando em diagonal: o impacto é no pouso
+    JF: { dur: 0.86, hit: 0.44, cancel: 0.64, dmg: 36, post: 48, range: 2.8, arc: 130, push: 2.4, lunge: 3.0, lungeT: [0.08, 0.44], stop: 0.12, clip: 'blLeapCleave', heavy: true, guardBreak: true, trail: [0.33, 0.56], leap: { t0: 0.08, t1: 0.44, h: 0.95 }, next: 'L3', nextH: null },
+    // Salto Ascendente: ✕ logo depois de acertar um corte. Corte de baixo para cima que leva o corpo
+    // para o alto; no topo ele continua no ar (□ = Queda do Falcão, △ = Giro Aéreo)
+    JA: { dur: 0.42, hit: 0.14, cancel: 0.42, dmg: 22, post: 34, range: 2.5, arc: 150, push: 1.4, lunge: 0.8, lungeT: [0.0, 0.3], stop: 0.06, clip: 'blRiseJump', heavy: true, guardBreak: true, trail: [0.04, 0.28], leap: { t0: 0.03, t1: 0.42, h: 1.3, rise: true }, next: null },
+    // Giro Aéreo: ✕ e no ar △ (uma vez por pulo). Dá uma volta inteira no ar com a lâmina aberta
+    // (acerta em volta), pousa numa base larga e baixa e emenda um corte horizontal à frente
+    JG: { dur: 0.9, hit: 0.2, cancel: 0.68, dmg: 18, post: 20, range: 2.6, arc: 360, push: 1.6, lunge: 1.4, lungeT: [0.0, 0.44], stop: 0.1, clip: 'blAirSpin', heavy: true, guardBreak: true, trail: [0.04, 0.6],
+      hits: [{ t: 0.2, arc: 360, range: 2.6, dmg: 18, post: 20 }, { t: 0.5, arc: 160, range: 2.9, dmg: 24, post: 32 }], leap: { t0: 0, t1: 0.44, h: 0.4 }, next: 'L3' },
   },
   // abaixar: L1 sem direção. Afunda o corpo debaixo do golpe (invulnerável, menos contra rasteiras),
   // e em seguida □ / △ saem como corte ascendente / estocada
@@ -292,6 +303,8 @@ function startMove(w, a, key, def) {
   a.moveT = 0;
   a.hitDone = new Set();
   a.lungeDone = 0;
+  a.leapY0 = a.y ?? 0;
+  a.leapLanded = false;
   setState(a, 'attack');
 }
 
@@ -431,6 +444,14 @@ function updatePlayer(w, dt, inp) {
     const b = p.buffer;
     if (p.weapon === 'bow') {
       airBow(w, p, dt, inp, lockT);
+    } else if (b === 'heavy' && !p.airSpun && p.y - groundAt(w, p.x, p.z) > 0.45) {
+      p.buffer = null;
+      p.airSpun = true;
+      startMove(w, p, 'JG', TUNING.moves.JG);
+      aimMove(w, p, lockT ? yawTo(p, lockT) : p.yaw);
+      w.events.push({ type: 'swing', who: p.id, move: 'JG' });
+      w.events.push({ type: 'leap', who: p.id, move: 'JG', x: p.x, z: p.z, y: p.y });
+      return;
     } else if ((b === 'light' || b === 'heavy') && p.y - groundAt(w, p.x, p.z) > 0.3) {
       p.buffer = null;
       startPlunge(w, p, lockT);
@@ -493,6 +514,15 @@ function updatePlayer(w, dt, inp) {
     const dirYaw = p.bufferDir ?? p.yaw;
     if (b === 'jump') {
       p.buffer = null;
+      if (p.weapon === 'sword' && p.state === 'attack' && p.move && !p.move.leap && p.moveT >= p.move.hit && p.y - groundAt(w, p.x, p.z) < 0.2) {
+        p.airSpun = false;
+        startMove(w, p, 'JA', TUNING.moves.JA);
+        aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
+        w.events.push({ type: 'swing', who: p.id, move: 'JA' });
+        w.events.push({ type: 'leap', who: p.id, move: 'JA', x: p.x, z: p.z, y: p.y });
+        foesReact(w, p);
+        return;
+      }
       startJump(w, p, inp, dirYaw);
       return;
     }
@@ -556,7 +586,8 @@ function updatePlayer(w, dt, inp) {
       else if (b === 'heavy' && (fromDuck || p.counterT > 0)) {
         key = 'T';
         p.counterT = 0;
-      } else if (p.state === 'attack' && p.move.nextH) key = p.move.nextH;
+      } else if (b === 'heavy' && leapReady(w, p, inp, lockT)) key = 'JF';
+      else if (p.state === 'attack' && p.move.nextH) key = p.move.nextH;
       else {
         // forte: segurar carrega
         setState(p, 'charge');
@@ -568,6 +599,7 @@ function updatePlayer(w, dt, inp) {
       startMove(w, p, key, TUNING.moves[key]);
       aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
       w.events.push({ type: 'swing', who: p.id, move: key });
+      if (key === 'JF') w.events.push({ type: 'leap', who: p.id, move: key, x: p.x, z: p.z, y: p.y });
       foesReact(w, p);
     } else if (b === 'heal' && p.focus >= 1 && p.hp < p.maxHp) {
       p.buffer = null;
@@ -604,18 +636,35 @@ function updatePlayer(w, dt, inp) {
       p.yaw = turnTo(p.yaw, yawWant, P.turn * dt);
       break;
     }
-    case 'attack':
+    case 'attack': {
       p.moveT += dt;
       runLunge(w, p, dt);
-      if (p.moveT >= p.move.hit && !p.hitDone.has(-1)) {
+      const m = p.move;
+      if (m.leap) runLeap(w, p);
+      if (m.hits) {
+        m.hits.forEach((h, i) => {
+          if (p.moveT >= h.t && !p.hitDone.has(-1 - i)) {
+            p.hitDone.add(-1 - i);
+            resolveSwing(w, p, { ...m, ...h });
+          }
+        });
+      } else if (p.moveT >= m.hit && !p.hitDone.has(-1)) {
         p.hitDone.add(-1);
         resolveSwing(w, p);
       }
-      if (p.moveT >= p.move.dur) {
+      if (p.moveT >= m.dur) {
         p.move = null;
-        setState(p, 'idle');
+        // o Salto Ascendente termina no alto: continua o pulo (□ / △ no ar)
+        if (m.leap?.rise) {
+          setState(p, 'air');
+          p.vy = 0.6;
+          p.airSpeed = 0;
+          p.airShots = 0;
+          p.airShotT = -1;
+        } else setState(p, 'idle');
       }
       break;
+    }
     case 'dodge': {
       const D = TUNING.dodge;
       const u0 = clamp((p.st - dt) / D.dur, 0, 1), u1 = clamp(p.st / D.dur, 0, 1);
@@ -733,6 +782,7 @@ function startJump(w, p, inp, dirYaw) {
   const ledge = findLedge(w, p, dirYaw);
   if (ledge) return startVault(w, p, ledge, false);
   setState(p, 'air');
+  p.airSpun = false;
   p.move = null;
   p.airShots = 0;
   p.airShotT = -1;
@@ -824,6 +874,7 @@ function landed(w, p, vy) {
   }
   p.airShotT = -1;
   p.airShots = 0;
+  p.airSpun = false;
   if (p.state === 'air') {
     p.hardLand = vy < -10;
     setState(p, 'land');
@@ -931,15 +982,44 @@ function issenStrike(w, p, e, dir, n) {
 }
 
 function aimMove(w, p, dirYaw) {
-  const t = pickTarget(w, p, dirYaw, p.move.key === 'C' ? 7 : 5.5);
+  const k = p.move.key;
+  const t = pickTarget(w, p, dirYaw, k === 'C' ? 7 : k === 'JF' ? 8.5 : 5.5);
   p.target = t ? t.id : null;
   // giro imediato para o alvo (ímã); sem alvo, para onde o jogador aponta
   p.yaw = t ? yawTo(p, t) : dirYaw;
+  if (k === 'JF') {
+    // o salto cobre a distância até o alvo (pousa a ~1 m dele)
+    p.lungeLen = t ? clamp(Math.sqrt(dist2(p, t)) - p.radius - t.radius - 0.6, 1.2, 5.2) : p.move.lunge;
+    return;
+  }
   // avanço limitado: para a ~1,3 m do alvo, nunca o atravessa
   if (t) {
     const d = Math.sqrt(dist2(p, t)) - p.radius - t.radius;
     p.lungeLen = clamp(d - 0.55, 0, Math.max(p.move.lunge, d > 3 ? p.move.lunge * 2.2 : p.move.lunge));
   } else p.lungeLen = p.move.lunge * 0.6;
+}
+
+/** △ vira Salto Fendente: correndo, ou com alvo travado a meia distância empurrando para ele. */
+function leapReady(w, p, inp, lockT) {
+  if (p.weapon !== 'sword' || (p.state !== 'move' && p.state !== 'idle')) return false;
+  if (p.sprinting && p.speed > 5.5) return true;
+  if (!lockT || Math.hypot(inp.mx, inp.mz) < 0.5) return false;
+  const d = Math.sqrt(dist2(p, lockT));
+  return d > 3.2 && d < 8.5 && Math.abs(wrap(Math.atan2(inp.mx, inp.mz) - yawTo(p, lockT))) < 0.8;
+}
+
+/** Altura dos golpes com pulo: arco roteirizado (sobe, topo, desce até o chão onde pousa). */
+function runLeap(w, p) {
+  const L = p.move.leap;
+  const u = clamp((p.moveT - L.t0) / (L.t1 - L.t0), 0, 1);
+  const g = groundAt(w, p.x, p.z);
+  const y = L.rise ? p.leapY0 + L.h * Math.sin((u * Math.PI) / 2) : p.leapY0 + (g - p.leapY0) * u + L.h * Math.sin(Math.PI * u);
+  p.y = !L.rise && u >= 1 ? g : Math.max(g, y);
+  p.vy = 0;
+  if (!L.rise && u >= 1 && !p.leapLanded) {
+    p.leapLanded = true;
+    w.events.push({ type: 'leapLand', who: p.id, move: p.move.key, x: p.x, z: p.z, y: g });
+  }
 }
 
 function runLunge(w, a, dt) {
@@ -957,8 +1037,7 @@ function runLunge(w, a, dt) {
 }
 
 /** Aplica o golpe do jogador em todos os inimigos dentro do arco. */
-function resolveSwing(w, p) {
-  const m = p.move;
+function resolveSwing(w, p, m = p.move) {
   let any = false;
   for (const e of w.actors) {
     if (e.team === p.team || !e.alive || e.state === 'enter' || e.state === 'executed') continue;
@@ -2378,6 +2457,7 @@ function separateBodies(w, passes) {
 const AIRBORNE_OK = new Set(['air', 'plunge', 'vault', 'dead']);
 /** Altura: pulo, queda das bordas e pouso. */
 function gravity(w, a, dt) {
+  if (a.team === 'player' && a.state === 'attack' && a.move?.leap) return;
   const g = groundAt(w, a.x, a.z);
   if (a.y <= g + 1e-3 && a.vy <= 0) {
     a.y = g;

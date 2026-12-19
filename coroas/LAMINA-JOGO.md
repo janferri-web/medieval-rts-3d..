@@ -52,6 +52,9 @@ O jogo avisa «Novo golpe aprendido» na primeira vez que cada um sai.
 | Contra-Relâmpago | ○ na hora certa (ou esquiva perfeita) e □ | 26 / 40 |
 | Investida da Lâmina | correndo + □ | 22 / 28, passa pela guarda |
 | Queda do Falcão | ✕ e no ar □ | 34 / 40 em área no pouso |
+| Salto Fendente | correndo + △ (ou △ com o alvo travado a 3–8 m, empurrando para ele) | 36 / 48, passa pela guarda: agacha, salta para a frente com a espada erguida a duas mãos sobre a cabeça (0,95 m de altura, pousa a ~1 m do alvo, até 5 m) e o corte desce em diagonal no pouso (0,44 s) |
+| Salto Ascendente | ✕ logo depois de acertar um corte | 22 / 34: corte de baixo para cima que leva o corpo a 1,3 m; no alto ele continua no ar (□ = Queda do Falcão, △ = Giro Aéreo) |
+| Giro Aéreo | ✕ e no ar △ (uma vez por pulo) | 18 / 20 em volta durante a volta no ar + 24 / 32 no corte horizontal ao pousar |
 | Fim do Duelo | □ em quem perdeu a postura (o círculo pulsando avisa; sem a palavra «executar») | mata, +10% vida, +1 foco; dura 1,0 s com um leve retardo (80% da velocidade por 0,45 s) |
 | Golpe do Clarão | □ no instante em que a lâmina inimiga vai acertar (últimos 0,16 s) | soldado e lanceiro morrem na hora; bruto perde 70 e a postura; chefe perde 60 e a postura; encadeia em até mais 3 que estejam atacando a até 7 m; +0,5 de foco por corte |
 | Corte Ascendente | L1 parado (abaixar) e □ | 24 / 40, sobe de baixo para cima, passa pela guarda |
@@ -119,6 +122,11 @@ A mira segue a câmera (ou o alvo travado com R1), e a câmera vai para perto do
 - Aparo: apertar a defesa até 0,16 s antes do impacto.
 - Defesa comum: passa 12% do dano e enche a postura do jogador.
 - Golpes com brilho vermelho não se defendem.
+
+**Golpes com pulo**
+- O salto e o corte são um movimento só: a altura segue um arco roteirizado (agacha, sobe, topo, desce) e o impacto bate no instante do pouso, com rastro branco largo em meia-lua, poeira e tremor.
+- Referência: os vídeos enviados (samurai correndo na água que pula e desce o corte; o giro no ar com pouso em base baixa do jogo de PS2; o passo saltado com corte baixo e depois de cima).
+- Cadeia: □ → ✕ (Salto Ascendente) → △ (Giro Aéreo) ou □ (Queda do Falcão).
 
 **Pulo e escalada**
 - Pulo: v0 7,2 m/s e gravidade 24 m/s², o que dá ~1,05 m de altura e 0,6 s no ar.

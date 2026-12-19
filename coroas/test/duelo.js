@@ -1297,4 +1297,60 @@ function forceSwing(e, left, idx = 0) {
   }
 }
 
+// ---------------------------------------------------------------- 22. golpes com pulo do herói
+{
+  const M = TUNING.moves;
+  const onlyFoe = (dist) => {
+    const w = sandbox(["soldado"], { dist });
+    const e = w.actors.find((a) => a.team === "enemy");
+    e.F = { ...e.F, guard: 0, evade: 0 };
+    e.hp = e.maxHp = 999;
+    return { w, e, p: w.player };
+  };
+  // Salto Fendente: correndo + △ salta até o alvo e o corte cai no pouso
+  {
+    const { w, e, p } = onlyFoe(7.5);
+    let top = 0, i = 0;
+    const evs = run(w, 1.4, () => {
+      top = Math.max(top, p.y);
+      i++;
+      return i < 22 ? { ...emptyInput(), mz: 1, sprint: true, heavy: i === 21 } : emptyInput();
+    });
+    const land = evs.find((x) => x.type === "leapLand" && x.move === "JF");
+    const hit = evs.find((x) => x.type === "hit" && x.move === "JF");
+    assert.ok(land && hit && Math.abs(hit.t - land.t) < 0.02, "Salto Fendente: o impacto é no pouso");
+    assert.ok(top > 0.8 && top < 1.1, "Salto Fendente: altura do salto " + top.toFixed(2));
+    assert.equal(hit.dmg, M.JF.dmg);
+    log(`Salto Fendente: sobe ${top.toFixed(2)} m, pousa e corta ${(land.t - evs.find((x) => x.type === "leap").t).toFixed(2)} s depois do impulso, ${hit.dmg} de dano`);
+  }
+  // com o alvo travado a meia distância também sai (△ empurrando para ele); parado e perto é o forte normal
+  {
+    const { w, e, p } = onlyFoe(5);
+    w.lock = e.id;
+    const evs = run(w, 0.4, (_, i) => ({ ...emptyInput(), mz: 1, heavy: i === 2 }));
+    assert.ok(evs.some((x) => x.type === "swing" && x.move === "JF"), "travado a 5 m: △ = Salto Fendente");
+    const { w: w2 } = onlyFoe(2);
+    const ev2 = run(w2, 0.3, (_, i) => (i === 1 ? press("heavy", { heavyHeld: true }) : { ...emptyInput(), heavyHeld: true }));
+    assert.ok(!ev2.some((x) => x.move === "JF"), "parado e perto: △ continua sendo o forte");
+  }
+  // corte, ✕ = Salto Ascendente (sobe cortando e fica no ar), △ no ar = Giro Aéreo (2 acertos)
+  {
+    const { w, e, p } = onlyFoe(1.8);
+    let top = 0;
+    const evs = run(w, 2.2, (_, i) => {
+      top = Math.max(top, p.y);
+      return i === 0 ? press("light") : i === 17 ? press("jump") : i === 44 ? press("heavy") : emptyInput();
+    });
+    const seq = evs.filter((x) => x.type === "hit").map((x) => x.move).join(",");
+    assert.equal(seq, "L1,JA,JG,JG", "corte → Salto Ascendente → Giro Aéreo (2 acertos): " + seq);
+    assert.ok(top > 1.2, "o Salto Ascendente leva ao alto");
+    assert.ok(p.state === "idle" && p.y === 0, `termina no chão (${p.state} ${p.y})`);
+    log(`Salto Ascendente + Giro Aéreo: ${seq.replace(/,/g, " ")}, até ${top.toFixed(2)} m`);
+    // giro só uma vez por pulo; depois, □ no ar ainda é a Queda do Falcão
+    const { w: w3, p: p3 } = onlyFoe(2.4);
+    const ev3 = run(w3, 1.2, (_, i) => (i === 0 ? press("jump") : i === 8 ? press("heavy") : emptyInput()));
+    assert.ok(ev3.some((x) => x.type === "swing" && x.move === "JG") && p3.y === 0, "✕ e no ar △ = Giro Aéreo");
+  }
+}
+
 console.log("Duelo OK");

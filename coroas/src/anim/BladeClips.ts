@@ -241,6 +241,94 @@ function plunge(u: number): Pose {
   };
 }
 
+// ------------------------------------------------------------------------- golpes com pulo
+// (a altura do corpo vem do código; aqui ficam a postura, as pernas encolhidas e a espada)
+const GUARD_H: V3 = [-0.25, 0.95, 0.2];
+const GUARD_B: V3 = [0.1, 0.42, 1];
+/**
+ * Salto Fendente (0,86 s; pouso e impacto em u = 0,5): agacha levando a espada para trás do ombro,
+ * salta para a frente com as pernas encolhidas e a espada erguida a duas mãos acima da cabeça
+ * (corpo arqueado para trás), e no pouso desce o corte em diagonal até embaixo, numa base larga e
+ * funda. Depois arranca a lâmina e volta à guarda.
+ */
+function leapCleave(u: number): Pose {
+  const crouch = keys(u, [[0, 0], [0.08, 1], [0.13, 0.25], [0.2, 0]]);
+  const back = keys(u, [[0, 0], [0.09, 1], [0.2, 0]]);
+  const raise = keys(u, [[0.05, 0], [0.24, 1], [0.42, 1], [0.5, 0]]);
+  const strike = keys(u, [[0.42, 0], [0.5, 1], [0.7, 1], [1, 0]]);
+  const tuck = keys(u, [[0.1, 0], [0.22, 1], [0.38, 0.75], [0.47, 0]]);
+  const land = keys(u, [[0.45, 0], [0.52, 1], [0.72, 0.85], [1, 0]]);
+  let hand = lerpV(GUARD_H, [-0.45, 1.12, -0.28], back);
+  hand = lerpV(hand, [-0.12, 1.9, -0.1], raise);
+  hand = lerpV(hand, [0.24, 0.52, 0.58], strike);
+  let blade = nrm(lerpV(GUARD_B, [-0.2, 0.3, -1], back));
+  blade = nrm(lerpV(blade, [0.12, 0.3, -0.95], raise));
+  blade = nrm(lerpV(blade, [0.42, -0.66, 0.62], strike));
+  const two = keys(u, [[0.03, 0], [0.12, 1], [0.8, 1], [0.95, 0]]);
+  return {
+    hips: { y: -0.04 - 0.24 * crouch - 0.1 * tuck - 0.4 * land, pitch: 14 * crouch + 8 * tuck + 16 * land - 6 * raise, yaw: -16 * back + 18 * strike, z: -0.04 * crouch + 0.06 * land },
+    spine: { pitch: 10 * crouch - 16 * raise + 36 * strike, yaw: -22 * back - 6 * raise + 20 * strike, roll: -6 * strike },
+    neck: { pitch: -10 * crouch + 12 * raise - 22 * strike, yaw: 14 * back - 14 * strike },
+    armL: two > 0.5 ? twoHandL(hand, blade) : freeL(),
+    armR: swordArm(hand, blade, lerpV([0, -1, 0], [-0.3, -0.3, 0.9], Math.max(raise, strike)), [-0.7, -0.3, -0.6]),
+    legL: { ankle: [0.2 + 0.05 * land, ANKLE + 0.46 * tuck, 0.2 + 0.18 * tuck + 0.28 * land - 0.06 * crouch], yaw: 10, pole: [0.25, 0, 1], pitch: -22 * tuck },
+    legR: { ankle: [-0.21 - 0.05 * land, ANKLE + 0.34 * tuck, -0.18 - 0.16 * tuck - 0.28 * land], yaw: 22, pole: [-0.3, 0, 1], pitch: -30 * tuck - 14 * land, toes: 26 * land },
+  };
+}
+
+/**
+ * Salto Ascendente (0,42 s; impacto em u = 0,33): sai baixo, a lâmina sobe de baixo-direita até o alto
+ * à esquerda enquanto o corpo se estica e deixa o chão; no topo as pernas encolhem e a espada fica
+ * erguida, pronta para a queda ou o giro.
+ */
+function riseJump(u: number): Pose {
+  const low = keys(u, [[0, 0.7], [0.1, 1], [0.26, 0.2], [0.36, 0]]);
+  const sw = keys(u, [[0.06, 0], [0.33, 1], [1, 1]]);
+  const tuck = keys(u, [[0.3, 0], [0.7, 1], [1, 0.8]]);
+  const hold = keys(u, [[0.55, 0], [1, 1]]);
+  let hand = lerpV([-0.42, 0.62, 0.16], [0.3, 1.78, 0.32], sw);
+  hand = lerpV(hand, [-0.05, 1.5, 0.12], hold);
+  let blade = nrm(lerpV([-0.35, -0.3, 0.88], [0.46, 0.84, 0.28], sw));
+  blade = nrm(lerpV(blade, [0.1, 0.75, -0.65], hold));
+  const stretch = sw * (1 - tuck);
+  return {
+    hips: { y: -0.06 - 0.3 * low - 0.1 * tuck, pitch: 18 * low + 10 * tuck - 8 * stretch, yaw: -20 * low + 18 * sw, z: 0.04 * sw },
+    spine: { pitch: 16 * low - 14 * stretch + 6 * tuck, yaw: -24 * low + 30 * sw * (1 - hold), roll: -10 * stretch },
+    neck: { pitch: -18 * low + 14 * stretch, yaw: 16 * low - 16 * sw },
+    armL: hold > 0.4 ? twoHandL(hand, blade) : { hand: lerpV([0.3, 0.75, 0.42], [0.5, 1.25, -0.04], sw), pole: [1, -0.3, -0.5], curl: 0.6 },
+    armR: swordArm(hand, blade, lerpV([0, -1, 0], [-0.2, 0.5, 0.85], sw * (1 - hold)), [-0.7, -0.6, -0.4]),
+    legL: { ankle: [0.21, ANKLE + 0.4 * tuck - 0.02 * stretch, 0.26 * low + 0.18 * tuck], yaw: 12, pole: [0.3, 0, 1], pitch: -20 * tuck + 30 * stretch, toes: 10 * stretch },
+    legR: { ankle: [-0.2, ANKLE + 0.3 * tuck - 0.04 * stretch, -0.24 * low - 0.12 * tuck], yaw: 22, pole: [-0.3, 0, 1], pitch: -26 * tuck + 34 * stretch, toes: 24 * stretch },
+  };
+}
+
+/**
+ * Giro Aéreo (0,9 s; 1º impacto u = 0,22, pouso u ≈ 0,49, 2º impacto u ≈ 0,55): no ar, pernas
+ * encolhidas, o braço da espada abre para o lado e o corpo dá uma volta inteira (o giro é do código);
+ * pousa numa base larga e baixa e emenda um corte horizontal da direita para a esquerda.
+ */
+function airSpin(u: number): Pose {
+  const open = keys(u, [[0, 0], [0.08, 1], [0.44, 1], [0.5, 0.6]]);
+  const tuck = keys(u, [[0, 0.4], [0.1, 1], [0.38, 0.8], [0.48, 0]]);
+  const land = keys(u, [[0.46, 0], [0.52, 1], [0.74, 0.8], [1, 0]]);
+  const cut = keys(u, [[0.48, 0], [0.56, 1], [0.74, 1], [1, 0]]);
+  const OUT_H: V3 = [-0.66, 1.18, 0.12];
+  const OUT_B: V3 = [-0.96, 0.08, 0.26];
+  let hand = lerpV(GUARD_H, OUT_H, open);
+  hand = lerpV(hand, [0.5, 0.98, 0.42], cut);
+  let blade = nrm(lerpV(GUARD_B, OUT_B, open));
+  blade = nrm(lerpV(blade, [0.92, 0.1, 0.4], cut));
+  return {
+    hips: { y: -0.06 - 0.16 * tuck - 0.38 * land, pitch: 10 * tuck + 12 * land, yaw: 10 * open - 28 * cut, roll: -8 * open * (1 - land) },
+    spine: { pitch: 6 * tuck + 20 * land, yaw: -18 * open + 44 * cut, roll: 10 * open * (1 - land) },
+    neck: { pitch: -10 * land, yaw: 16 * open - 30 * cut },
+    armL: { hand: lerpV(lerpV([0.28, 0.98, 0.14], [0.6, 1.24, -0.04], open), [0.36, 1.02, -0.2], cut), pole: [1, -0.3, -0.4], curl: 0.3 },
+    armR: swordArm(hand, blade, lerpV([0, -1, 0], [0, 0.1, 1], Math.max(open, cut)), [-0.7, -0.5, 0.1]),
+    legL: { ankle: [0.2 + 0.08 * land, ANKLE + 0.42 * tuck, 0.14 + 0.16 * tuck + 0.26 * land], yaw: 12, pole: [0.3, 0, 1], pitch: -24 * tuck },
+    legR: { ankle: [-0.2 - 0.1 * land, ANKLE + 0.36 * tuck, -0.12 - 0.12 * tuck - 0.28 * land], yaw: 24, pole: [-0.3, 0, 1], pitch: -30 * tuck - 12 * land, toes: 24 * land },
+  };
+}
+
 /**
  * Abaixar (L1 sem direção): afunda o corpo num agachamento largo, tronco à frente, a espada baixa
  * apontada para trás e a mão livre à frente para equilibrar; no fim começa a subir.
@@ -588,6 +676,9 @@ export const BLADE_KAEL_CLIPS: Record<string, ClipDef> = {
   blRise: { name: 'blRise', duration: 0.6, loop: false, events: [{ name: 'impact', u: 0.34 }], pose: rise },
   blPierce: { name: 'blPierce', duration: 0.8, loop: false, events: [{ name: 'impact', u: 0.3 }, { name: 'rip', u: 0.72 }], pose: pierce },
   blIssen: { name: 'blIssen', duration: 0.5, loop: false, events: [{ name: 'impact', u: 0.3 }], pose: issen },
+  blLeapCleave: { name: 'blLeapCleave', duration: 0.86, loop: false, events: [{ name: 'impact', u: 0.5 }], pose: leapCleave },
+  blRiseJump: { name: 'blRiseJump', duration: 0.42, loop: false, events: [{ name: 'impact', u: 0.33 }], pose: riseJump },
+  blAirSpin: { name: 'blAirSpin', duration: 0.9, loop: false, events: [{ name: 'impact', u: 0.22 }], pose: airSpin },
   ...BOW_KAEL_CLIPS,
 };
 
