@@ -37,14 +37,35 @@ function sandMat(o = {}) {
     uFlow: { value: new T.Vector2(...(o.flow ?? [0, -0.6])) },
     uStreak: { value: new T.Vector2(...(o.streak ?? [10, 2])) },
     uFray: { value: o.fray ?? 1 },
+    // relevo: a superfície ondula em calombos que escorrem (nada de casca lisa)
+    uLump: { value: o.lump ?? 0.07 },
+    uLumpF: { value: o.lumpF ?? 3.2 },
   };
   m.userData.u = u;
   m.customProgramCacheKey = () => "duSand";
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float fray;\nattribute vec2 suv;\nvarying float vFray;\nvarying vec2 vSUv;\nvarying vec3 vSWp;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFray = fray;\nvSUv = suv;\nvSWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      .replace(
+        "#include <common>",
+        `#include <common>
+attribute float fray; attribute vec2 suv; varying float vFray; varying vec2 vSUv; varying vec3 vSWp;
+uniform float uTime; uniform float uLump; uniform float uLumpF;
+float dlH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float dlN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(dlH(i), dlH(i + vec3(1,0,0)), f.x), mix(dlH(i + vec3(0,1,0)), dlH(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(dlH(i + vec3(0,0,1)), dlH(i + vec3(1,0,1)), f.x), mix(dlH(i + vec3(0,1,1)), dlH(i + vec3(1,1,1)), f.x), f.y), f.z); }`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+vec3 lw = (modelMatrix * vec4(transformed, 1.0)).xyz * uLumpF + vec3(0.0, -uTime * 1.1, uTime * 0.4);
+float ln = 0.6 * dlN(lw) + 0.3 * dlN(lw * 2.3 + 4.1) + 0.1 * dlN(lw * 5.1 + 9.7);
+transformed += normalize(objectNormal + 1e-5) * (ln - 0.45) * uLump * (1.0 + fray * 1.5);
+vFray = fray;
+vSUv = suv;
+vSWp = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
@@ -121,7 +142,7 @@ class SandStream {
   constructor(scene, opts = {}) {
     this.S = opts.S ?? 22;
     this.R = opts.R ?? 8;
-    this.mat = sandMat({ flow: opts.flow ?? [0, -1.4], streak: opts.streak ?? [3, 1.2], fray: 1 });
+    this.mat = sandMat({ flow: opts.flow ?? [0, -1.4], streak: opts.streak ?? [3, 1.2], fray: 1, lump: opts.lump ?? 0.035, lumpF: opts.lumpF ?? 5 });
     const n = (this.S + 1) * (this.R + 1);
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage));
@@ -391,7 +412,7 @@ export class DunasView {
     this.forms = new Map(); // clone se formando: monte de areia
     this.piles = []; // areia que fica no chão
     this.later = [];
-    this.sphere = new T.SphereGeometry(1, 20, 14);
+    this.sphere = new T.SphereGeometry(1, 32, 24);
     prep(this.sphere);
   }
 
@@ -424,7 +445,7 @@ export class DunasView {
     m.material.dispose?.();
   }
   blob(mat) {
-    const m = new T.Mesh(this.sphere, mat ?? sandMat({ flow: [0.4, -0.8], streak: [6, 3] }));
+    const m = new T.Mesh(this.sphere, mat ?? sandMat({ flow: [0.4, -0.8], streak: [6, 3], lump: 0.32, lumpF: 5 }));
     m.castShadow = true;
     this.scene.add(m);
     return m;
@@ -453,7 +474,7 @@ export class DunasView {
     }
   }
   pile(x, z, r = 0.7, life = 7) {
-    const m = this.blob(sandMat({ flow: [0, 0], streak: [6, 3] }));
+    const m = this.blob(sandMat({ flow: [0, 0], streak: [6, 3], lump: 0.3, lumpF: 3 }));
     m.scale.set(r, r * 0.25, r);
     m.position.set(x, -r * 0.04, z);
     m.rotation.y = Math.random() * 6;
@@ -631,7 +652,7 @@ export class DunasView {
         return true;
       case "duCloneForm": {
         if (v) v.abN = (v.abN ?? 0) + 1;
-        const m = this.blob(sandMat({ flow: [0.3, -1.2], streak: [6, 3] }));
+        const m = this.blob(sandMat({ flow: [0.3, -1.2], streak: [6, 3], lump: 0.3, lumpF: 3.5 }));
         m.position.set(e.x, 0, e.z);
         m.scale.set(0.2, 0.1, 0.2);
         this.forms.set(e.who, m);
@@ -707,7 +728,7 @@ export class DunasView {
   addGuard(e) {
     if (this.guards.length >= 4) this.dropGuard(this.guards.shift());
     const geo = gridGeo(10, 9, (u, v) => Math.max(sstep(0.62, 1, v), sstep(0.55, 1, Math.abs(2 * u - 1))), 1, 2);
-    const mat = sandMat({ flow: [0, -2.2], streak: [8, 2] });
+    const mat = sandMat({ flow: [0, -2.2], streak: [8, 2], lump: 0.12, lumpF: 3 });
     const mesh = new T.Mesh(geo, mat);
     mesh.castShadow = true;
     mesh.frustumCulled = false;
@@ -739,13 +760,14 @@ export class DunasView {
       for (let j = 0; j <= nv; j++) {
         const v = j / nv;
         // de uma coluna estreita no chão para um leque largo na altura do golpe
-        const h = v * top * grow;
+        const h = v * top * grow * (1 + 0.15 * v * nz(v * 4, g.ang * 3, this.t * 2));
         const wide = 0.12 + 0.6 * sstep(0.1, 0.75, v);
         const r = 0.75 + 0.18 * v - 0.2 * v * v + 0.05 * nz(v * 3, 0, this.t);
         for (let i = 0; i <= nu; i++) {
           const u = i / nu - 0.5;
           const a = g.ang + u * wide * 2 * (0.4 + 0.6 * grow);
-          pos.setXYZ(j * (nu + 1) + i, g.bx + Math.sin(a) * r, h + 0.04 * nz(u * 7, v * 5, this.t * 2), g.bz + Math.cos(a) * r);
+          const rr = r + 0.08 * v * nz(u * 9, v * 4, this.t * 2.5);
+          pos.setXYZ(j * (nu + 1) + i, g.bx + Math.sin(a) * rr, h * (1 + 0.18 * v * Math.sin(u * 23 + this.t * 5)) + 0.04 * nz(u * 7, v * 5, this.t * 2), g.bz + Math.cos(a) * rr);
         }
       }
       pos.needsUpdate = true;
@@ -756,7 +778,7 @@ export class DunasView {
   // ----------------------------------------------------------------------------- escudo
   makeWall(e) {
     const geo = gridGeo(28, 14, (u, v) => Math.max(sstep(0.7, 1, v), sstep(0.8, 1, Math.abs(2 * u - 1))), 3, 2);
-    const mesh = new T.Mesh(geo, sandMat({ flow: [0, -1.4], streak: [6, 2.2] }));
+    const mesh = new T.Mesh(geo, sandMat({ flow: [0, -1.4], streak: [6, 2.2], lump: 0.17, lumpF: 2.2 }));
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     this.scene.add(mesh);
@@ -785,8 +807,9 @@ export class DunasView {
         const uu = i / nu - 0.5;
         const ang = W.yaw + uu * arc * reach;
         const edge = 1 - Math.pow(Math.abs(uu) * 2, 3);
-        const h = vv * H * (0.55 + 0.45 * edge);
-        let r = S.dist + 0.35 * (1 - vv) - 0.45 * vv * vv * top + 0.07 * nz(uu * 5, vv * 3, this.t * 0.7);
+        const crest = 1 + vv * (0.16 * nz(uu * 6, 0.5, this.t * 0.8) + 0.08 * Math.sin(uu * 31 + this.t * 3));
+        const h = vv * H * (0.55 + 0.45 * edge) * crest;
+        let r = S.dist + 0.35 * (1 - vv) - 0.45 * vv * vv * top + 0.13 * nz(uu * 5, vv * 3, this.t * 0.7) + 0.06 * nz(uu * 13, vv * 7, this.t * 1.6);
         for (const d of W.dents) {
           const age = this.t - d.t;
           if (age > 0.5) continue;
@@ -821,7 +844,8 @@ export class DunasView {
     if (old) this.dropOrbSet(old, false);
     const meshes = [];
     for (let i = 0; i < 6; i++) {
-      const m = this.blob(sandMat({ flow: [0.6, -1.4], streak: [5, 3] }));
+      const m = this.blob(sandMat({ flow: [0.6, -1.4], streak: [7, 5], lump: 0.55, lumpF: 9 }));
+      m.material.color.setRGB(0.8, 0.64, 0.48);
       m.visible = false;
       meshes.push(m);
     }
@@ -883,7 +907,8 @@ export class DunasView {
       live.add(s.id);
       let o = this.shots.get(s.id);
       if (!o) {
-        const mesh = this.blob(sandMat({ flow: [0.8, -2], streak: [5, 3] }));
+        const mesh = this.blob(sandMat({ flow: [0.8, -2], streak: [7, 5], lump: 0.6, lumpF: 9 }));
+        mesh.material.color.setRGB(0.8, 0.64, 0.48);
         mesh.scale.setScalar(N.blast.radius);
         o = { mesh, trail: new SandStream(this.scene, { S: 12, R: 6, flow: [0, -3] }), hist: [] };
         this.shots.set(s.id, o);
@@ -914,8 +939,8 @@ export class DunasView {
   makeHands() {
     this.dropHands();
     const mk = () => ({
-      arm: new SandStream(this.scene, { S: 30, R: 8, flow: [0, -3], streak: [3, 1.2] }),
-      palm: this.blob(sandMat({ flow: [0.2, -1], streak: [6, 3] })),
+      arm: new SandStream(this.scene, { S: 30, R: 8, flow: [0, -3], streak: [3, 1.2], lump: 0.08, lumpF: 3.5 }),
+      palm: this.blob(sandMat({ flow: [0.2, -1], streak: [6, 3], lump: 0.35, lumpF: 6 })),
       fingers: [0, 1, 2, 3, 4].map(() => new SandStream(this.scene, { S: 8, R: 6, flow: [0, -2] })),
     });
     this.hands = { list: [mk(), mk()], last: null };
@@ -1005,7 +1030,7 @@ export class DunasView {
   // ----------------------------------------------------------------------------- casulo
   makeCocoon(x, z) {
     this.dropCocoon();
-    const mesh = new T.Mesh(this.cocoonGeo(0.05, 0), sandMat({ flow: [0.35, -1.0], streak: [9, 3] }));
+    const mesh = new T.Mesh(this.cocoonGeo(0.05, 0), sandMat({ flow: [0.35, -1.0], streak: [9, 3], lump: 0.15, lumpF: 2.6 }));
     mesh.castShadow = true;
     mesh.position.set(x, 0, z);
     this.scene.add(mesh);
@@ -1029,7 +1054,7 @@ export class DunasView {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       const a = Math.atan2(x, z);
-      const d = 1 + 0.06 * Math.sin(a * 3 + y * 7) + 0.03 * Math.sin(a * 7 - y * 13);
+      const d = 1 + 0.07 * Math.sin(a * 3 + y * 7) + 0.05 * Math.sin(a * 2 - y * 9 + 1) + 0.04 * Math.sin(a * 7 - y * 13) + 0.05 * Math.max(0, Math.sin(a - y * 4.5)) ** 4;
       p.setXYZ(i, x * d, y, z * d);
     }
     g.computeVertexNormals();
@@ -1086,7 +1111,7 @@ export class DunasView {
   makeWave(e, small) {
     const nu = small ? 14 : 30, nv = 14;
     const geo = gridGeo(nu, nv, (u, v) => Math.max(sstep(0.78, 1, v), sstep(0.82, 1, Math.abs(2 * u - 1))), small ? 2 : 5, 2);
-    const mesh = new T.Mesh(geo, sandMat({ flow: [0, -2.4], streak: [7, 2.2] }));
+    const mesh = new T.Mesh(geo, sandMat({ flow: [0, -2.4], streak: [7, 2.2], lump: small ? 0.13 : 0.24, lumpF: small ? 2.6 : 1.5 }));
     mesh.castShadow = true;
     mesh.frustumCulled = false;
     this.scene.add(mesh);
@@ -1122,8 +1147,9 @@ export class DunasView {
         const lat = uu * width;
         const edge = 1 - Math.pow(Math.abs(uu) * 2, W.small ? 2 : 4);
         const n1 = nz(uu * 6, v * 3, this.t * 1.5);
-        const y = Math.max(0, up * (0.35 + 0.65 * edge) + 0.08 * n1 * v);
-        const a2 = along + 0.12 * n1 - (W.small ? 0.4 * (1 - edge) : 0);
+        const crest = 0.82 + 0.22 * nz(uu * (W.small ? 3 : 5.5), 1.3, this.t * 0.9) + 0.06 * Math.sin(uu * 37 + this.t * 4);
+        const y = Math.max(0, up * (0.35 + 0.65 * edge) * (1 + (crest - 1) * v) + 0.1 * n1 * v);
+        const a2 = along + (0.12 + 0.22 * v) * n1 - (W.small ? 0.4 * (1 - edge) : 0);
         pos.setXYZ(j * (nu + 1) + i, s.x + lat * c + a2 * sn, y, s.z - lat * sn + a2 * c);
       }
     }

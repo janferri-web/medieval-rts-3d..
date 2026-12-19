@@ -1072,7 +1072,7 @@ function forceSwing(e, left, idx = 0) {
     const { w, b, p } = dunes(8);
     p.hp = p.maxHp = 9999;
     forceDunas(w, b, "surge");
-    const evs = run(w, 2.5);
+    const evs = run(w, 2.5, () => ((b.du.thinkT = 99), emptyInput()));
     const go = ofType(evs, "duSurge")[0];
     assert.ok(go && Math.abs(go.t - DUNAS.surge.wind) < 0.1, "preparação curta");
     assert.equal(ofType(evs, "hurt").length, 1, "parado: a onda passa por cima e acerta uma vez");
@@ -1081,6 +1081,7 @@ function forceSwing(e, left, idx = 0) {
     forceDunas(d2.w, d2.b, "surge");
     let side = false;
     const ev2 = run(d2.w, 2.5, (w2) => {
+      d2.b.du.thinkT = 99;
       const s = w2.sand.waves[0];
       if (s && Math.hypot(s.x - w2.player.x, s.z - w2.player.z) < 4.4) side = true;
       return { ...emptyInput(), mx: side ? 1 : 0, mz: 0 };
@@ -1092,6 +1093,7 @@ function forceSwing(e, left, idx = 0) {
     forceDunas(d3.w, d3.b, "surge");
     let rolled = false;
     const ev3 = run(d3.w, 2.5, (w2) => {
+      d3.b.du.thinkT = 99;
       const s = w2.sand.waves[0];
       if (!rolled && s && Math.hypot(s.x - w2.player.x, s.z - w2.player.z) < 1.4) {
         rolled = true;
@@ -1102,6 +1104,27 @@ function forceSwing(e, left, idx = 0) {
     assert.equal(ofType(ev3, "hurt").length, 0, "a esquiva atravessa a onda");
     log(`dunas: onda normal sai aos ${go.t.toFixed(2)} s; parado leva, de lado escapa`);
   }
+  // de perto ele luta no básico (onda + areia protetora); as técnicas ficam para a distância
+  {
+    const mix = (D) => {
+      const { w, b, p } = dunes(D, { seed: 21 });
+      p.hp = p.maxHp = 99999;
+      b.du.thinkT = 0.5;
+      for (const k in b.du.cd) b.du.cd[k] = 0;
+      const evs = run(w, 30, (w2) => {
+        p.x = b.x; p.z = b.z - D; p.vx = p.vz = 0;
+        if (w2.capture) w2.capture.t = 99;
+        return emptyInput();
+      });
+      const tech = ["duBlastWind", "duCoffinWind", "duTsunamiWind", "duCloneForm", "duShieldForm"].reduce((n, t) => n + ofType(evs, t).length, 0);
+      return { surge: ofType(evs, "duSurge").length, tech };
+    };
+    const near = mix(2.5), far = mix(10);
+    assert.ok(near.surge >= 8 && near.tech <= 2, `perto: básico (${near.surge} ondas, ${near.tech} técnicas)`);
+    assert.ok(far.tech >= 4 && far.tech > near.tech * 2, `longe: técnicas (${far.surge} ondas, ${far.tech} técnicas)`);
+    log(`dunas: 30 s perto = ${near.surge} ondas e ${near.tech} técnicas; longe = ${far.surge} ondas e ${far.tech} técnicas`);
+  }
+
 
   // 2. rajada: 6 esferas, 3 pares (0,25 s), cada par mira onde o jogador está; reta fixa; um acerto por esfera
   {

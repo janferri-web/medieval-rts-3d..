@@ -28,6 +28,12 @@ export function bot(w) {
       return { ...inp, block: true, blockPressed: first };
     }
   }
+  // onda de areia rente ao chão vindo na direção dele: rola de lado (erra uma em cada três, como gente)
+  for (const s of w.sand?.waves ?? []) {
+    if (s.kind !== "surge" || s.id % 3 === 0 || p.state === "dodge") continue;
+    const dx = p.x - s.x, dz = p.z - s.z, l = Math.hypot(dx, dz) || 1;
+    if (l < 2.2 && (dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw)) / l > 0.5) return { ...inp, dodge: true, mx: -Math.cos(s.yaw), mz: Math.sin(s.yaw) };
+  }
   bot.blocking = false;
   const broken = foes.find((e) => e.state === "broken");
   if (broken && Math.hypot(broken.x - p.x, broken.z - p.z) < 2.6) return { ...inp, light: true };

@@ -338,15 +338,16 @@ function think(w, e, d, api) {
   const cd = e.du.cd;
   const ready = (k) => cd[k] <= 0 && cd.any <= 0;
   const opts = [];
-  if (d < N.think.near) opts.push(['glide', 3]);
-  else opts.push(['wait', 0.8]);
-  // ataque normal: a onda pequena, a resposta mais comum (perto ou longe)
-  if (ready('surge')) opts.push(['surge', d < 6 ? 2.2 : 1.6]);
+  const far = d >= N.think.far;
+  if (d < N.think.near) opts.push(['glide', 0.8]);
+  else opts.push(['wait', far ? 0.8 : 0.2]);
+  // ataque normal (onda rápida): de perto é praticamente só ele; de longe entra no meio das técnicas
+  if (ready('surge')) opts.push(['surge', far ? 1.4 : 6]);
+  // técnicas: principalmente com distância
   if (ready('blast') && d >= N.blast.minDist) opts.push(['blast', p.weapon === 'bow' ? 3.2 : 2.6]);
-  // de perto o caixão é a ameaça: a areia sobe dos lados e fecha rápido
-  if (ready('coffin') && d >= N.coffin.minDist && d <= N.coffin.maxDist) opts.push(['coffin', d < 6 ? 3.5 : 2]);
+  if (ready('coffin') && d >= N.coffin.minDist && d <= N.coffin.maxDist) opts.push(['coffin', 2.6]);
   if (ready('tsunami') && d >= N.tsunami.minDist) opts.push(['tsunami', 1.5]);
-  if (ready('clone') && !clonesOf(w, e).length) opts.push(['clone', 1.5]);
+  if (ready('clone') && !clonesOf(w, e).length) opts.push(['clone', far ? 1.5 : 0.25]);
   if (d > 14) opts.push(['approach', 2]);
   let r = w.rand() * opts.reduce((s, o) => s + o[1], 0);
   const pick = (opts.find((o) => (r -= o[1]) <= 0) ?? opts[0])[0];
@@ -429,7 +430,7 @@ export function dunasBrain(w, e, dt, api, d, toP) {
         e.circleT = 2 + w.rand() * 2;
         e.circleDir = w.rand() < 0.5 ? -1 : 1;
       }
-      const radial = api.clamp((d - N.think.ring) * 0.8, -1, 1);
+      const radial = api.clamp((d - N.think.ring) * 0.8, -0.3, 1); // de perto quase não recua: troca golpes
       const tx = Math.sin(toP) * radial + Math.cos(toP) * e.circleDir * 0.4;
       const tz = Math.cos(toP) * radial - Math.sin(toP) * e.circleDir * 0.4;
       const l = Math.hypot(tx, tz) || 1;
@@ -440,7 +441,7 @@ export function dunasBrain(w, e, dt, api, d, toP) {
       }
       if (wantsShield(w, e, d)) startShield(w, e, api);
       else if (du.thinkT <= 0) {
-        du.thinkT = pickRange(w, N.think.every);
+        du.thinkT = pickRange(w, d < N.think.far ? N.think.everyNear : N.think.every);
         think(w, e, d, api);
       }
       break;
@@ -733,7 +734,7 @@ export function dunasWorld(w, dt, api) {
         s.hit = true;
         if (p.y < s.height) {
           const owner = w.actors.find((a) => a.id === s.owner) ?? { id: s.owner, F: {} };
-          api.enemyHitsPlayer(w, { id: owner.id, F: owner.F, x: p.x - dx, z: p.z - dz }, { dmg: s.dmg, red: true, knock: true });
+          api.enemyHitsPlayer(w, { id: owner.id, F: owner.F, x: p.x - dx, z: p.z - dz }, { dmg: s.dmg, red: true, knock: s.kind !== 'surge' }); // a onda básica só empurra; o tsunami derruba
         }
       }
     }
