@@ -7,10 +7,14 @@
    "prefixo": "lo",
    "nota": "matilha de 3–5; cerca (loStrafeL/R), morde (loBite) e recua (loRetreat)",
    "fonte": "coroas/src/lamina/exportar/monstros.js",
-   "escala": 1,
-   "altura": 1.120016,
-   "comprimento": 1.636444,
-   "largura": 0.318933,
+   "escala": 0.927133,
+   "ombro": {
+    "antes": 0.862875,
+    "alvo": 0.8
+   },
+   "altura": 1.038404,
+   "comprimento": 1.517201,
+   "largura": 0.295694,
    "triangulos": 888,
    "tetoTriangulos": 3000,
    "textura": {
@@ -140,7 +144,7 @@
     }
    },
    "arquivo": "res://assets/personagens/monstros/lobo.glb",
-   "bytes": 242792
+   "bytes": 242860
   },
   "javali": {
    "id": "javali",
@@ -150,6 +154,7 @@
    "nota": "mini-chefe: prepara (jvChargePrep), investe em linha (jvCharge), bate (jvCrash) e fica atordoado (jvStun)",
    "fonte": "coroas/src/lamina/exportar/monstros.js",
    "escala": 1,
+   "ombro": null,
    "altura": 1.419933,
    "comprimento": 2.035608,
    "largura": 0.659496,
@@ -271,6 +276,7 @@
    "nota": "2º mini-chefe: golpe de pata que derruba (urSwipe), em pé ruge e atordoa (urRoar); cicatriz de garra no ombro e no olho esquerdos",
    "fonte": "coroas/src/lamina/exportar/monstros.js",
    "escala": 1,
+   "ombro": null,
    "altura": 1.532342,
    "comprimento": 2.047124,
    "largura": 0.802966,
@@ -384,6 +390,7 @@
    "nota": "desce do fio (ahDescend), bote (ahLunge), cospe teia (ahSpit, evento teia)",
    "fonte": "coroas/src/lamina/exportar/monstros.js",
    "escala": 1,
+   "ombro": null,
    "altura": 1.279804,
    "comprimento": 2.36008,
    "largura": 2.691044,
@@ -509,6 +516,7 @@
    "nota": "corrente de 14 segmentos; ergue-se (cpRear), investe em curva (cpCharge), morde (cpBite)",
    "fonte": "coroas/src/lamina/exportar/monstros.js",
    "escala": 1,
+   "ombro": null,
    "altura": 0.721621,
    "comprimento": 4.781092,
    "largura": 1.35938,
@@ -645,6 +653,7 @@
    "nota": "escondida no capim alto (cbHidden), bote (cbStrike) envenena, rasteja (cbSlither)",
    "fonte": "coroas/src/lamina/exportar/monstros.js",
    "escala": 1,
+   "ombro": null,
    "altura": 0.066998,
    "comprimento": 1.360217,
    "largura": 0.087312,

@@ -34,30 +34,40 @@
    "arRun",
    "arShoot",
    "arWalk",
+   "blAirSlash",
    "blAirSpin",
    "blBreak",
    "blBroken",
    "blCharge",
    "blChargeIn",
    "blCutL3",
+   "blDiveThrust",
+   "blDodgeFwd",
    "blDuck",
    "blExecuted",
+   "blExecutedBack",
    "blFinisher",
+   "blGroundStab",
+   "blHammer",
    "blHeal",
    "blHeavy",
    "blIssen",
    "blKick",
    "blLeapCleave",
+   "blMountain",
    "blParry",
    "blPierce",
    "blPlunge",
+   "blPlungeStab",
    "blRecoil",
    "blRise",
    "blRiseJump",
+   "blShieldKick",
    "blSpin",
    "blSprint",
    "blStagger",
    "blThrust",
+   "blTigerTurn",
    "blVault",
    "bwAimWB",
    "bwAimWF",
@@ -79,6 +89,7 @@
    "bwShotWR",
    "bwSky",
    "bwSwap",
+   "dgLowSweep",
    "duBlast",
    "duCloneStrike",
    "duCoffin",
@@ -120,7 +131,54 @@
    "gnThrust",
    "gnWalk",
    "gnZanshin",
+   "grShieldBash",
+   "hrFinBear",
+   "hrFinBoar",
+   "hrFinCentipede",
+   "hrFinSpider",
+   "hrFinWolf",
+   "hrGroundStab",
+   "hrIaiDraw",
+   "hrIaiHold",
+   "hrIaiRelease",
+   "hrReverseStab",
+   "hrShoulderCharge",
+   "hsDuasL1",
+   "hsDuasL2",
+   "hsDuasL3",
+   "hsDuasL4",
+   "hsEstoL1",
+   "hsEstoL2",
+   "hsEstoL3",
+   "hsEstoL4",
+   "hsInvL1",
+   "hsInvL2",
+   "hsInvL3",
+   "hsInvL4",
+   "hsPuxaL1",
+   "hsPuxaL2",
+   "hsPuxaL3",
+   "hsPuxaL4",
+   "hvHa",
+   "hvHb",
+   "hvHc",
+   "hvK1a",
+   "hvK1b",
+   "hvK1c",
+   "hvL1a",
+   "hvL1b",
+   "hvL1c",
+   "hvL2a",
+   "hvL2b",
+   "hvL2c",
+   "hvL3a",
+   "hvL3b",
+   "hvL3c",
+   "hvL4a",
+   "hvL4b",
+   "hvL4c",
    "idle",
+   "junGullDive",
    "klAtk1",
    "klAtk2",
    "klAtk3",
@@ -144,6 +202,19 @@
    "klWalkB",
    "klWalkL",
    "klWalkR",
+   "mtCut1",
+   "mtCut2",
+   "mtCut3",
+   "mtDeath",
+   "mtDeathArm",
+   "mtGrab",
+   "mtGrabHold",
+   "mtGuard",
+   "mtIdle",
+   "mtRed",
+   "mtReturn",
+   "mtWalk",
+   "mzLeafVanish",
    "nvCrash",
    "nvDash",
    "nvDashCut",
@@ -185,7 +256,25 @@
    "swStrafeL",
    "swStrafeR",
    "swWalk",
-   "walk"
+   "ttLowSweep",
+   "walk",
+   "xxBroken",
+   "xxDeathBack",
+   "xxDeathFront",
+   "xxDeathKneel",
+   "xxDown",
+   "xxDownIdle",
+   "xxDownRise",
+   "xxEnrage",
+   "xxGetUp",
+   "xxHitBack",
+   "xxHitFront",
+   "xxHitHeavy",
+   "xxKneelParried",
+   "xxKneelYield",
+   "xxKneelYieldIdle",
+   "xxLaunchLand",
+   "xxStuckBlade"
   ],
   "clipesDescartados": [
    "buck",
@@ -1330,6 +1419,929 @@
      "velocidadeModelo": 2.09482,
      "velocidade": 2.048659,
      "impacto": null
+    },
+    "nvDashCut": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.48,
+       "t": 0.384
+      },
+      {
+       "nome": "impactEnd",
+       "u": 0.62,
+       "t": 0.496
+      }
+     ],
+     "impacto": 0.48
+    },
+    "nvSpinLow": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.4,
+       "t": 0.36
+      },
+      {
+       "nome": "impactEnd",
+       "u": 0.8,
+       "t": 0.72
+      }
+     ],
+     "impacto": 0.4
+    },
+    "nvSweepR": {
+     "duracao": 0.7,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.48,
+       "t": 0.336
+      },
+      {
+       "nome": "impactEnd",
+       "u": 0.62,
+       "t": 0.434
+      }
+     ],
+     "impacto": 0.48
+    },
+    "nvDash": {
+     "duracao": 0.5,
+     "loop": true,
+     "velocidadeModelo": 7.992543,
+     "velocidade": 7.816421,
+     "impacto": null
+    },
+    "gnIaiDash": {
+     "duracao": 0.4,
+     "loop": true,
+     "velocidadeModelo": 8.991611,
+     "velocidade": 8.793474,
+     "impacto": null
+    },
+    "gnFlash": {
+     "duracao": 1.05,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.47,
+       "t": 0.4935
+      },
+      {
+       "nome": "impactEnd",
+       "u": 0.6,
+       "t": 0.63
+      }
+     ],
+     "impacto": 0.47
+    },
+    "swStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.999068,
+     "velocidade": 0.977053,
+     "impacto": null
+    },
+    "swStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.999068,
+     "velocidade": 0.977053,
+     "impacto": null
+    },
+    "swGuard": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null
+    },
+    "blDodgeFwd": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "blTigerTurn": {
+     "duracao": 0.783333,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.340426,
+       "t": 0.266667
+      }
+     ],
+     "impacto": 0.340426
+    },
+    "blMountain": {
+     "duracao": 0.95,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.438596,
+       "t": 0.416667
+      }
+     ],
+     "impacto": 0.438596
+    },
+    "blHammer": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.375,
+       "t": 0.3
+      }
+     ],
+     "impacto": 0.375
+    },
+    "blPlungeStab": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.4,
+       "t": 0.36
+      },
+      {
+       "nome": "rip",
+       "u": 0.72,
+       "t": 0.648
+      }
+     ],
+     "impacto": 0.4
+    },
+    "blGroundStab": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.375,
+       "t": 0.3
+      },
+      {
+       "nome": "rip",
+       "u": 0.68,
+       "t": 0.544
+      }
+     ],
+     "impacto": 0.375
+    },
+    "blShieldKick": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.55
+      },
+      {
+       "nome": "kick",
+       "u": 0.23,
+       "t": 0.253
+      }
+     ],
+     "impacto": 0.5
+    },
+    "blAirSlash": {
+     "duracao": 0.4,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.2,
+       "t": 0.08
+      },
+      {
+       "nome": "impact2",
+       "u": 0.55,
+       "t": 0.22
+      }
+     ],
+     "impacto": 0.2
+    },
+    "blDiveThrust": {
+     "duracao": 0.7,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.35
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hrIaiDraw": {
+     "duracao": 0.47,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.26,
+       "t": 0.1222
+      }
+     ],
+     "impacto": 0.26
+    },
+    "hrIaiHold": {
+     "duracao": 1.2,
+     "loop": true,
+     "impacto": null
+    },
+    "hrIaiRelease": {
+     "duracao": 0.58,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.14,
+       "t": 0.0812
+      }
+     ],
+     "impacto": 0.14
+    },
+    "hrReverseStab": {
+     "duracao": 0.49,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.29,
+       "t": 0.1421
+      }
+     ],
+     "impacto": 0.29
+    },
+    "hrFinWolf": {
+     "duracao": 0.7,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.6,
+       "t": 0.42
+      }
+     ],
+     "impacto": 0.6
+    },
+    "hrFinSpider": {
+     "duracao": 0.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.6,
+       "t": 0.36
+      }
+     ],
+     "impacto": 0.6
+    },
+    "hrFinBoar": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.6,
+       "t": 0.54
+      },
+      {
+       "nome": "rip",
+       "u": 0.8,
+       "t": 0.72
+      }
+     ],
+     "impacto": 0.6
+    },
+    "hrFinBear": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.6,
+       "t": 0.66
+      }
+     ],
+     "impacto": 0.6
+    },
+    "hrFinCentipede": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.6,
+       "t": 0.72
+      },
+      {
+       "nome": "impact1",
+       "u": 0.35,
+       "t": 0.42
+      }
+     ],
+     "impacto": 0.6
+    },
+    "hrGroundStab": {
+     "duracao": 0.75,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.266667,
+       "t": 0.2
+      },
+      {
+       "nome": "rip",
+       "u": 0.6,
+       "t": 0.45
+      }
+     ],
+     "impacto": 0.266667
+    },
+    "hrShoulderCharge": {
+     "duracao": 0.54,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.3,
+       "t": 0.162
+      }
+     ],
+     "impacto": 0.3
+    },
+    "hvL1a": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "hvL1b": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "hvL1c": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "hvL2a": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "hvL2b": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "hvL2c": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "hvL3a": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "hvL3b": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "hvL3c": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "hvL4a": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hvL4b": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hvL4c": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hvHa": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.55
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hvHb": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.55
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hvHc": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.55
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hsInvL1": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "hsInvL2": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "hsInvL3": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "hsInvL4": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hsDuasL1": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "hsDuasL2": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "hsDuasL3": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "hsDuasL4": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hsPuxaL1": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "hsPuxaL2": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "hsPuxaL3": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "hsPuxaL4": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hsEstoL1": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "hsEstoL2": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "hsEstoL3": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "hsEstoL4": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "hvK1a": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.38,
+       "t": 0.2356
+      }
+     ],
+     "impacto": 0.38
+    },
+    "hvK1b": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.38,
+       "t": 0.2356
+      }
+     ],
+     "impacto": 0.38
+    },
+    "hvK1c": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.38,
+       "t": 0.2356
+      }
+     ],
+     "impacto": 0.38
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -1415,7 +2427,7 @@
     "nota": "kaelGear: arco na mão (actor.weapon === 'bow') → mostra arco_mao, esconde arco_costas e a espada (slot_main); com a espada, o contrário. A flecha encaixada (nocked) é estado do jogo: armas/flecha.glb na origem do arco, z = −puxada."
    },
    "arquivo": "res://assets/personagens/heroi.glb",
-   "bytes": 3817132
+   "bytes": 5063608
   },
   "kael": {
    "id": "kael",
@@ -3201,6 +4213,169 @@
       }
      ],
      "impacto": 0.48
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -3243,7 +4418,9 @@
     "swKneel",
     "swKneelIdle",
     "swKneelRise",
-    "klClimb"
+    "klClimb",
+    "mzLeafVanish",
+    "junGullDive"
    ],
    "trajePecas": [
     "gearHelm",
@@ -3252,7 +4429,7 @@
     "saya"
    ],
    "arquivo": "res://assets/personagens/bandido.glb",
-   "bytes": 2695760
+   "bytes": 3022128
   },
   "lanceiroBandido": {
    "id": "lanceiroBandido",
@@ -3873,6 +5050,169 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -3915,7 +5255,8 @@
     "swKneel",
     "swKneelIdle",
     "swKneelRise",
-    "klClimb"
+    "klClimb",
+    "ttLowSweep"
    ],
    "trajePecas": [
     "gearHelm",
@@ -3929,7 +5270,7 @@
     "nota": "sem chapéu: esconda este nó (traje.chapeu(false) no navegador)"
    },
    "arquivo": "res://assets/personagens/lanceiroBandido.glb",
-   "bytes": 2307856
+   "bytes": 2654876
   },
   "ashigaru": {
    "id": "ashigaru",
@@ -4579,6 +5920,169 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -4621,7 +6125,8 @@
     "swKneel",
     "swKneelIdle",
     "swKneelRise",
-    "klClimb"
+    "klClimb",
+    "ttLowSweep"
    ],
    "trajePecas": [
     "gearHelm",
@@ -4636,7 +6141,7 @@
     "nota": "sem chapéu: esconda este nó (traje.chapeu(false) no navegador)"
    },
    "arquivo": "res://assets/personagens/ashigaru.glb",
-   "bytes": 2526700
+   "bytes": 2903776
   },
   "arqueiro": {
    "id": "arqueiro",
@@ -5256,6 +6761,169 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -5316,7 +6984,7 @@
     "nota": "arco (yumi) entre as mãos, corda e lâminas assadas por clipe; a flecha (armas/ya.glb) é estado do jogo"
    },
    "arquivo": "res://assets/personagens/arqueiro.glb",
-   "bytes": 2440524
+   "bytes": 2820256
   },
   "shinobi": {
    "id": "shinobi",
@@ -6056,6 +7724,203 @@
       }
      ],
      "impacto": 0.48
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
+    },
+    "mzLeafVanish": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "folhas",
+       "u": 0,
+       "t": 0
+      },
+      {
+       "nome": "some",
+       "u": 0.55,
+       "t": 0.44
+      }
+     ],
+     "impacto": null
+    },
+    "junGullDive": {
+     "duracao": 1.45,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "salto",
+       "u": 0.36,
+       "t": 0.522
+      },
+      {
+       "nome": "impact",
+       "u": 0.52,
+       "t": 0.754
+      }
+     ],
+     "impacto": 0.52
     }
    },
    "clipesDescartados": [
@@ -6106,7 +7971,7 @@
     "saya"
    ],
    "arquivo": "res://assets/personagens/shinobi.glb",
-   "bytes": 2604692
+   "bytes": 2966964
   },
   "brutamontes": {
    "id": "brutamontes",
@@ -6649,6 +8514,181 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
+    },
+    "dgLowSweep": {
+     "duracao": 2.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.52,
+       "t": 1.092
+      }
+     ],
+     "impacto": 0.52
     }
    },
    "clipesDescartados": [
@@ -6698,7 +8738,7 @@
     "gearArmor"
    ],
    "arquivo": "res://assets/personagens/brutamontes.glb",
-   "bytes": 2036428
+   "bytes": 2386084
   },
   "samurai": {
    "id": "samurai",
@@ -7507,6 +9547,181 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
+    },
+    "grShieldBash": {
+     "duracao": 0.65,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.69,
+       "t": 0.4485
+      }
+     ],
+     "impacto": 0.69
     }
    },
    "clipesDescartados": [
@@ -7584,7 +9799,7 @@
     "saya"
    ],
    "arquivo": "res://assets/personagens/samurai.glb",
-   "bytes": 2466480
+   "bytes": 2838696
   },
   "ronin": {
    "id": "ronin",
@@ -8374,6 +10589,169 @@
       }
      ],
      "impacto": 0.48
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -8416,7 +10794,9 @@
     "swKneel",
     "swKneelIdle",
     "swKneelRise",
-    "klClimb"
+    "klClimb",
+    "mzLeafVanish",
+    "junGullDive"
    ],
    "trajePecas": [
     "gearArmor",
@@ -8430,7 +10810,7 @@
     "nota": "sem chapéu: esconda este nó (traje.chapeu(false) no navegador)"
    },
    "arquivo": "res://assets/personagens/ronin.glb",
-   "bytes": 3239136
+   "bytes": 3565516
   },
   "sohei": {
    "id": "sohei",
@@ -9159,6 +11539,169 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -9225,7 +11768,8 @@
     "klDashPrep",
     "klDashRun",
     "klUltCharge",
-    "klUltStrike"
+    "klUltStrike",
+    "grShieldBash"
    ],
    "trajePecas": [
     "gearHelm",
@@ -9233,7 +11777,7 @@
     "trajeCintura"
    ],
    "arquivo": "res://assets/personagens/sohei.glb",
-   "bytes": 2134892
+   "bytes": 2480240
   },
   "mestre": {
    "id": "mestre",
@@ -11695,6 +14239,169 @@
       }
      ],
      "impacto": 0.48
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -11737,10 +14444,12 @@
     "swKneel",
     "swKneelIdle",
     "swKneelRise",
-    "klClimb"
+    "klClimb",
+    "mzLeafVanish",
+    "junGullDive"
    ],
    "arquivo": "res://assets/personagens/soldado.glb",
-   "bytes": 2549568
+   "bytes": 2877112
   },
   "lanceiro": {
    "id": "lanceiro",
@@ -12226,6 +14935,181 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
+    },
+    "ttLowSweep": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.5
+      }
+     ],
+     "impacto": 0.5
     }
    },
    "clipesDescartados": [
@@ -12271,7 +15155,7 @@
     "klClimb"
    ],
    "arquivo": "res://assets/personagens/lanceiro.glb",
-   "bytes": 2166560
+   "bytes": 2528488
   },
   "bruto": {
    "id": "bruto",
@@ -12757,6 +15641,169 @@
      "duracao": 2,
      "loop": false,
      "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
     }
    },
    "clipesDescartados": [
@@ -12799,10 +15846,11 @@
     "swKneel",
     "swKneelIdle",
     "swKneelRise",
-    "klClimb"
+    "klClimb",
+    "dgLowSweep"
    ],
    "arquivo": "res://assets/personagens/bruto.glb",
-   "bytes": 1675020
+   "bytes": 2001184
   },
   "capitao": {
    "id": "capitao",
@@ -16477,6 +19525,3583 @@
    },
    "arquivo": "res://assets/personagens/general.glb",
    "bytes": 2062572
+  },
+  "morto": {
+   "id": "morto",
+   "nota": "Morto da Mata: Morto da Mata (coroas/src/lamina/exportar/mortos.js)",
+   "variante": "branor",
+   "tipoVista": "sw",
+   "traje": {
+    "cabeca": "kabuto",
+    "rosto": "menpo",
+    "peito": "do",
+    "ombros": "sode",
+    "cintura": "kusazuri",
+    "arma": {
+     "lamina": 0.72,
+     "curva": 0.02,
+     "largura": 0.032,
+     "cabo": 0.25,
+     "tsuba": "quadrada",
+     "fio": "#6e675c",
+     "tsukaCor": "#24201b",
+     "gasta": 2.6,
+     "tsubaMat": "ferroGasto"
+    },
+    "arma2": "saya"
+   },
+   "fantasma": false,
+   "escala": 1.033035,
+   "altura": 1.82,
+   "alturaEsqueleto": 1.761799,
+   "escalaNota": "a escala do jogo (1,82 m × foe.scale / altura do esqueleto) está no nó raiz do GLB; velocidades em m/s já multiplicadas",
+   "tinta": {
+    "primary": "#24221d",
+    "secondary": "#3b2a22",
+    "skin": "#7c8872",
+    "hair": "#141612"
+   },
+   "ossos": [
+    "hips",
+    "spineLow",
+    "spineMid",
+    "chest",
+    "neck",
+    "head",
+    "headTop",
+    "clavicle_L",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thumb1_L",
+    "thumb2_L",
+    "thumb3_L",
+    "index1_L",
+    "index2_L",
+    "index3_L",
+    "middle1_L",
+    "middle2_L",
+    "middle3_L",
+    "ring1_L",
+    "ring2_L",
+    "ring3_L",
+    "pinky1_L",
+    "pinky2_L",
+    "pinky3_L",
+    "grip_L",
+    "clavicle_R",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thumb1_R",
+    "thumb2_R",
+    "thumb3_R",
+    "index1_R",
+    "index2_R",
+    "index3_R",
+    "middle1_R",
+    "middle2_R",
+    "middle3_R",
+    "ring1_R",
+    "ring2_R",
+    "ring3_R",
+    "pinky1_R",
+    "pinky2_R",
+    "pinky3_R",
+    "grip_R",
+    "carryShoulder",
+    "back",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "toes_L",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "toes_R",
+    "hipLeft"
+   ],
+   "anexos": [
+    {
+     "slot": "gearHelm",
+     "no": "slot_gearHelm",
+     "osso": "head",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0,
+       -1.641799,
+       -0.047195
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "gearArmor",
+     "no": "slot_gearArmor",
+     "osso": "chest",
+     "encaixe": "bound",
+     "animado": true,
+     "local": {
+      "t": [
+       0,
+       -1.331901,
+       0.046804
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": [
+      "slot_gearArmor_sodePivoL",
+      "slot_gearArmor_sodePivoR"
+     ]
+    },
+    {
+     "slot": "trajeQuadril",
+     "no": "slot_trajeQuadril",
+     "osso": "hips",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0,
+       -0.963157,
+       0.058458
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "trajeCoxaR",
+     "no": "slot_trajeCoxaR",
+     "osso": "thigh_R",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0.111644,
+       -0.967404,
+       0.003777
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "trajeCoxaL",
+     "no": "slot_trajeCoxaL",
+     "osso": "thigh_L",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       -0.111644,
+       -0.967404,
+       0.003777
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "main",
+     "no": "slot_main",
+     "osso": "grip_R",
+     "encaixe": "rightFist",
+     "animado": true,
+     "local": {
+      "t": [
+       0,
+       0,
+       0
+      ],
+      "q": [
+       -0.365539,
+       0.66466,
+       0.480331,
+       -0.44033
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "saya",
+     "no": "slot_saya",
+     "osso": "hips",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0.217596,
+       0.005242,
+       0.238127
+      ],
+      "q": [
+       0.63886,
+       0.356051,
+       -0.595703,
+       -0.331999
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    }
+   ],
+   "main": {
+    "no": "slot_main",
+    "osso": "grip_R",
+    "local": {
+     "t": [
+      0,
+      0,
+      0
+     ],
+     "q": [
+      -0.365539,
+      0.66466,
+      0.480331,
+      -0.44033
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ]
+    },
+    "animado": true
+   },
+   "maoEsquerda": {
+    "no": null,
+    "osso": "grip_L"
+   },
+   "notas": [
+    "recorte do elmo europeu assado na malha (116 triângulos removidos)",
+    "brilho de recorte por instância (createCharacterMaterial uRim: vermelho no golpe imbloqueável, branco ao ser atingido, gelo, choque, veneno): rim = (1−N·V)² × (1,2 − ,2·edge) × 1,6 × cor — no Godot, parâmetro de shader/next_pass por instância"
+   ],
+   "clipes": {
+    "idle": {
+     "duracao": 5,
+     "loop": true,
+     "impacto": null
+    },
+    "walk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.222301,
+     "velocidade": 1.262679,
+     "impacto": null
+    },
+    "run": {
+     "duracao": 0.74,
+     "loop": true,
+     "velocidadeModelo": 3.445908,
+     "velocidade": 3.559744,
+     "impacto": null
+    },
+    "equip": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "take",
+       "u": 0.45,
+       "t": 0.405
+      }
+     ],
+     "impacto": null
+    },
+    "swIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "swWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.138004,
+     "velocidade": 1.175598,
+     "impacto": null
+    },
+    "swRun": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.050206,
+     "velocidade": 3.15097,
+     "impacto": null
+    },
+    "swAttackH": {
+     "duracao": 1.35,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.675
+      }
+     ],
+     "impacto": 0.5
+    },
+    "swAttackV": {
+     "duracao": 1.45,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.52,
+       "t": 0.754
+      }
+     ],
+     "impacto": 0.52
+    },
+    "swBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "swHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "swRetreat": {
+     "duracao": 1.2,
+     "loop": true,
+     "velocidadeModelo": -0.772719,
+     "velocidade": -0.798246,
+     "impacto": null
+    },
+    "swDeath": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "spIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "spWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.180152,
+     "velocidade": 1.219139,
+     "impacto": null
+    },
+    "spRun": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.11121,
+     "velocidade": 3.213989,
+     "impacto": null
+    },
+    "spCombat": {
+     "duracao": 2.2,
+     "loop": true,
+     "impacto": null
+    },
+    "spThrust": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.42,
+       "t": 0.504
+      }
+     ],
+     "impacto": 0.42
+    },
+    "spBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "spHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "spRetreat": {
+     "duracao": 1.2,
+     "loop": true,
+     "velocidadeModelo": -0.772719,
+     "velocidade": -0.798246,
+     "impacto": null
+    },
+    "spDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "drop",
+       "u": 0.3,
+       "t": 0.6
+      }
+     ],
+     "impacto": null
+    },
+    "arIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "arWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.180152,
+     "velocidade": 1.219139,
+     "impacto": null
+    },
+    "arJog": {
+     "duracao": 0.9,
+     "loop": true,
+     "velocidadeModelo": 1.854525,
+     "velocidade": 1.915789,
+     "impacto": null
+    },
+    "arRun": {
+     "duracao": 0.74,
+     "loop": true,
+     "velocidadeModelo": 3.25795,
+     "velocidade": 3.365576,
+     "impacto": null
+    },
+    "arShoot": {
+     "duracao": 2.3,
+     "loop": true,
+     "eventos": [
+      {
+       "nome": "nock",
+       "u": 0.16,
+       "t": 0.368
+      },
+      {
+       "nome": "release",
+       "u": 0.7,
+       "t": 1.61
+      }
+     ],
+     "impacto": null
+    },
+    "arReady": {
+     "duracao": 3.6,
+     "loop": true,
+     "impacto": null
+    },
+    "arHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "arDeath": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "klIdle": {
+     "duracao": 4.2,
+     "loop": true,
+     "impacto": null
+    },
+    "klWalk": {
+     "duracao": 1.125,
+     "loop": true,
+     "velocidadeModelo": 1.288339,
+     "velocidade": 1.330899,
+     "impacto": null
+    },
+    "klWalkB": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": -0.858577,
+     "velocidade": -0.88694,
+     "impacto": null
+    },
+    "klWalkL": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": 0.901505,
+     "velocidade": 0.931287,
+     "impacto": null
+    },
+    "klWalkR": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": 0.901505,
+     "velocidade": 0.931287,
+     "impacto": null
+    },
+    "klRun": {
+     "duracao": 0.675,
+     "loop": true,
+     "velocidadeModelo": 3.664078,
+     "velocidade": 3.785121,
+     "impacto": null
+    },
+    "klAtk1": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "klAtk2": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "klAtk3": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "klBlockIn": {
+     "duracao": 0.18,
+     "loop": false,
+     "impacto": null
+    },
+    "klBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "klBlockHit": {
+     "duracao": 0.38,
+     "loop": false,
+     "impacto": null
+    },
+    "klBlockBreak": {
+     "duracao": 0.9,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeL": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeR": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeB": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpUp": {
+     "duracao": 0.2,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpAir": {
+     "duracao": 0.59,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpLand": {
+     "duracao": 0.3,
+     "loop": false,
+     "impacto": null
+    },
+    "klHit": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "klDown": {
+     "duracao": 1.9,
+     "loop": false,
+     "impacto": null
+    },
+    "klRise": {
+     "duracao": 2.2,
+     "loop": false,
+     "impacto": null
+    },
+    "klDashHit": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.24,
+       "t": 0.1488
+      }
+     ],
+     "impacto": 0.24
+    },
+    "blKick": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.38,
+       "t": 0.2356
+      }
+     ],
+     "impacto": 0.38
+    },
+    "blSpin": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.33,
+       "t": 0.297
+      }
+     ],
+     "impacto": 0.33
+    },
+    "blHeavy": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.55
+      }
+     ],
+     "impacto": 0.5
+    },
+    "blCutL3": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "blLeapCleave": {
+     "duracao": 0.86,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.43
+      }
+     ],
+     "impacto": 0.5
+    },
+    "swStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "swStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "spStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "spStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "swGuard": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null
+    },
+    "blThrust": {
+     "duracao": 1.25,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.68,
+       "t": 0.85
+      }
+     ],
+     "impacto": 0.68
+    },
+    "blRecoil": {
+     "duracao": 0.95,
+     "loop": false,
+     "impacto": null
+    },
+    "blStagger": {
+     "duracao": 0.95,
+     "loop": false,
+     "impacto": null
+    },
+    "blBroken": {
+     "duracao": 1.4,
+     "loop": true,
+     "impacto": null
+    },
+    "blBreak": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "blExecuted": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
+    },
+    "mtIdle": {
+     "duracao": 4,
+     "loop": true,
+     "impacto": null
+    },
+    "mtGuard": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null
+    },
+    "mtWalk": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.050206,
+     "velocidade": 3.15097,
+     "impacto": null
+    },
+    "mtReturn": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.138004,
+     "velocidade": 1.175598,
+     "impacto": null
+    },
+    "mtCut1": {
+     "duracao": 0.95,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.526316,
+       "t": 0.5
+      }
+     ],
+     "impacto": 0.526316
+    },
+    "mtCut2": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.533333,
+       "t": 0.48
+      }
+     ],
+     "impacto": 0.533333
+    },
+    "mtCut3": {
+     "duracao": 1.35,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.681481,
+       "t": 0.92
+      },
+      {
+       "nome": "pausa",
+       "u": 0.3,
+       "t": 0.405
+      }
+     ],
+     "impacto": 0.681481
+    },
+    "mtRed": {
+     "duracao": 1.3,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.653846,
+       "t": 0.85
+      },
+      {
+       "nome": "vermelho",
+       "u": 0,
+       "t": 0
+      }
+     ],
+     "impacto": 0.653846
+    },
+    "mtGrab": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.6
+      },
+      {
+       "nome": "agarraoAviso",
+       "u": 0,
+       "t": 0
+      }
+     ],
+     "impacto": 0.5
+    },
+    "mtGrabHold": {
+     "duracao": 1,
+     "loop": true,
+     "impacto": null
+    },
+    "mtDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "cabeca",
+       "u": 0.18,
+       "t": 0.36
+      },
+      {
+       "nome": "chao",
+       "u": 0.86,
+       "t": 1.72
+      },
+      {
+       "nome": "mortoFim",
+       "u": 0.98,
+       "t": 1.96
+      }
+     ],
+     "impacto": null
+    },
+    "mtDeathArm": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "braco",
+       "u": 0.18,
+       "t": 0.36
+      },
+      {
+       "nome": "chao",
+       "u": 0.86,
+       "t": 1.72
+      },
+      {
+       "nome": "mortoFim",
+       "u": 0.98,
+       "t": 1.96
+      }
+     ],
+     "impacto": null
+    }
+   },
+   "clipesDescartados": [
+    "carryLog",
+    "carryBasket",
+    "idleBasket",
+    "idleLog",
+    "pickup",
+    "deposit",
+    "depositLog",
+    "chop",
+    "mine",
+    "buck",
+    "dig",
+    "gather",
+    "crouch",
+    "swJog",
+    "swDraw",
+    "spJog",
+    "hoe",
+    "plantSeed",
+    "sow",
+    "tend",
+    "cutPanicle",
+    "reap",
+    "pickPods",
+    "shepherdIdle",
+    "shear",
+    "scoopManure",
+    "spreadManure",
+    "milk",
+    "herdDrive",
+    "hammer",
+    "hammerLow",
+    "smith",
+    "liftCrate",
+    "swStorm",
+    "swStormH",
+    "swStunned",
+    "swKneel",
+    "swKneelIdle",
+    "swKneelRise",
+    "crownWalk",
+    "crownRun",
+    "crownCut1",
+    "crownCut2",
+    "crownCut3",
+    "crownReady",
+    "crownParry",
+    "drawWeapon",
+    "tideCut",
+    "tideCall",
+    "tideDragon",
+    "sandGrip",
+    "voltRush",
+    "sandLift",
+    "sandBind",
+    "voltDrive",
+    "falconCall",
+    "klClimb",
+    "klStun",
+    "klDownIdle",
+    "klChannel",
+    "klDashPrep",
+    "klDashRun",
+    "klUltCharge",
+    "klUltStrike",
+    "grShieldBash"
+   ],
+   "trajePecas": [
+    "gearHelm",
+    "gearArmor",
+    "trajeQuadril",
+    "trajeCoxaR",
+    "trajeCoxaL",
+    "saya"
+   ],
+   "arquivo": "res://assets/personagens/morto.glb",
+   "bytes": 3086560
+  },
+  "mortoSemElmo": {
+   "id": "mortoSemElmo",
+   "nota": "Morto da Mata: Morto da Mata (sem elmo) (coroas/src/lamina/exportar/mortos.js)",
+   "variante": "branor",
+   "tipoVista": "sw",
+   "traje": {
+    "cabeca": "capuzRasgado",
+    "peito": "do",
+    "cintura": "kusazuri",
+    "arma": {
+     "lamina": 0.72,
+     "curva": 0.02,
+     "largura": 0.032,
+     "cabo": 0.25,
+     "tsuba": "quadrada",
+     "fio": "#6e675c",
+     "tsukaCor": "#24201b",
+     "gasta": 2.6,
+     "tsubaMat": "ferroGasto"
+    }
+   },
+   "fantasma": false,
+   "escala": 1.033035,
+   "altura": 1.82,
+   "alturaEsqueleto": 1.761799,
+   "escalaNota": "a escala do jogo (1,82 m × foe.scale / altura do esqueleto) está no nó raiz do GLB; velocidades em m/s já multiplicadas",
+   "tinta": {
+    "primary": "#24221d",
+    "secondary": "#3b2a22",
+    "skin": "#7c8872",
+    "hair": "#141612"
+   },
+   "ossos": [
+    "hips",
+    "spineLow",
+    "spineMid",
+    "chest",
+    "neck",
+    "head",
+    "headTop",
+    "clavicle_L",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thumb1_L",
+    "thumb2_L",
+    "thumb3_L",
+    "index1_L",
+    "index2_L",
+    "index3_L",
+    "middle1_L",
+    "middle2_L",
+    "middle3_L",
+    "ring1_L",
+    "ring2_L",
+    "ring3_L",
+    "pinky1_L",
+    "pinky2_L",
+    "pinky3_L",
+    "grip_L",
+    "clavicle_R",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thumb1_R",
+    "thumb2_R",
+    "thumb3_R",
+    "index1_R",
+    "index2_R",
+    "index3_R",
+    "middle1_R",
+    "middle2_R",
+    "middle3_R",
+    "ring1_R",
+    "ring2_R",
+    "ring3_R",
+    "pinky1_R",
+    "pinky2_R",
+    "pinky3_R",
+    "grip_R",
+    "carryShoulder",
+    "back",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "toes_L",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "toes_R",
+    "hipLeft"
+   ],
+   "anexos": [
+    {
+     "slot": "gearHelm",
+     "no": "slot_gearHelm",
+     "osso": "head",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0,
+       -1.641799,
+       -0.047195
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "gearArmor",
+     "no": "slot_gearArmor",
+     "osso": "chest",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0,
+       -1.331901,
+       0.046804
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "trajeQuadril",
+     "no": "slot_trajeQuadril",
+     "osso": "hips",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0,
+       -0.963157,
+       0.058458
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "trajeCoxaR",
+     "no": "slot_trajeCoxaR",
+     "osso": "thigh_R",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0.111644,
+       -0.967404,
+       0.003777
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "trajeCoxaL",
+     "no": "slot_trajeCoxaL",
+     "osso": "thigh_L",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       -0.111644,
+       -0.967404,
+       0.003777
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "main",
+     "no": "slot_main",
+     "osso": "grip_R",
+     "encaixe": "rightFist",
+     "animado": true,
+     "local": {
+      "t": [
+       0,
+       0,
+       0
+      ],
+      "q": [
+       -0.365539,
+       0.66466,
+       0.480331,
+       -0.44033
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    }
+   ],
+   "main": {
+    "no": "slot_main",
+    "osso": "grip_R",
+    "local": {
+     "t": [
+      0,
+      0,
+      0
+     ],
+     "q": [
+      -0.365539,
+      0.66466,
+      0.480331,
+      -0.44033
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ]
+    },
+    "animado": true
+   },
+   "maoEsquerda": {
+    "no": null,
+    "osso": "grip_L"
+   },
+   "notas": [
+    "recorte do elmo europeu assado na malha (148 triângulos removidos)",
+    "brilho de recorte por instância (createCharacterMaterial uRim: vermelho no golpe imbloqueável, branco ao ser atingido, gelo, choque, veneno): rim = (1−N·V)² × (1,2 − ,2·edge) × 1,6 × cor — no Godot, parâmetro de shader/next_pass por instância"
+   ],
+   "clipes": {
+    "idle": {
+     "duracao": 5,
+     "loop": true,
+     "impacto": null
+    },
+    "walk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.222301,
+     "velocidade": 1.262679,
+     "impacto": null
+    },
+    "run": {
+     "duracao": 0.74,
+     "loop": true,
+     "velocidadeModelo": 3.445908,
+     "velocidade": 3.559744,
+     "impacto": null
+    },
+    "equip": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "take",
+       "u": 0.45,
+       "t": 0.405
+      }
+     ],
+     "impacto": null
+    },
+    "swIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "swWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.138004,
+     "velocidade": 1.175598,
+     "impacto": null
+    },
+    "swRun": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.050206,
+     "velocidade": 3.15097,
+     "impacto": null
+    },
+    "swAttackH": {
+     "duracao": 1.35,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.675
+      }
+     ],
+     "impacto": 0.5
+    },
+    "swAttackV": {
+     "duracao": 1.45,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.52,
+       "t": 0.754
+      }
+     ],
+     "impacto": 0.52
+    },
+    "swBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "swHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "swRetreat": {
+     "duracao": 1.2,
+     "loop": true,
+     "velocidadeModelo": -0.772719,
+     "velocidade": -0.798246,
+     "impacto": null
+    },
+    "swDeath": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "spIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "spWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.180152,
+     "velocidade": 1.219139,
+     "impacto": null
+    },
+    "spRun": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.11121,
+     "velocidade": 3.213989,
+     "impacto": null
+    },
+    "spCombat": {
+     "duracao": 2.2,
+     "loop": true,
+     "impacto": null
+    },
+    "spThrust": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.42,
+       "t": 0.504
+      }
+     ],
+     "impacto": 0.42
+    },
+    "spBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "spHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "spRetreat": {
+     "duracao": 1.2,
+     "loop": true,
+     "velocidadeModelo": -0.772719,
+     "velocidade": -0.798246,
+     "impacto": null
+    },
+    "spDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "drop",
+       "u": 0.3,
+       "t": 0.6
+      }
+     ],
+     "impacto": null
+    },
+    "arIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "arWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.180152,
+     "velocidade": 1.219139,
+     "impacto": null
+    },
+    "arJog": {
+     "duracao": 0.9,
+     "loop": true,
+     "velocidadeModelo": 1.854525,
+     "velocidade": 1.915789,
+     "impacto": null
+    },
+    "arRun": {
+     "duracao": 0.74,
+     "loop": true,
+     "velocidadeModelo": 3.25795,
+     "velocidade": 3.365576,
+     "impacto": null
+    },
+    "arShoot": {
+     "duracao": 2.3,
+     "loop": true,
+     "eventos": [
+      {
+       "nome": "nock",
+       "u": 0.16,
+       "t": 0.368
+      },
+      {
+       "nome": "release",
+       "u": 0.7,
+       "t": 1.61
+      }
+     ],
+     "impacto": null
+    },
+    "arReady": {
+     "duracao": 3.6,
+     "loop": true,
+     "impacto": null
+    },
+    "arHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "arDeath": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "klIdle": {
+     "duracao": 4.2,
+     "loop": true,
+     "impacto": null
+    },
+    "klWalk": {
+     "duracao": 1.125,
+     "loop": true,
+     "velocidadeModelo": 1.288339,
+     "velocidade": 1.330899,
+     "impacto": null
+    },
+    "klWalkB": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": -0.858577,
+     "velocidade": -0.88694,
+     "impacto": null
+    },
+    "klWalkL": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": 0.901505,
+     "velocidade": 0.931287,
+     "impacto": null
+    },
+    "klWalkR": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": 0.901505,
+     "velocidade": 0.931287,
+     "impacto": null
+    },
+    "klRun": {
+     "duracao": 0.675,
+     "loop": true,
+     "velocidadeModelo": 3.664078,
+     "velocidade": 3.785121,
+     "impacto": null
+    },
+    "klAtk1": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "klAtk2": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "klAtk3": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "klBlockIn": {
+     "duracao": 0.18,
+     "loop": false,
+     "impacto": null
+    },
+    "klBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "klBlockHit": {
+     "duracao": 0.38,
+     "loop": false,
+     "impacto": null
+    },
+    "klBlockBreak": {
+     "duracao": 0.9,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeL": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeR": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeB": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpUp": {
+     "duracao": 0.2,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpAir": {
+     "duracao": 0.59,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpLand": {
+     "duracao": 0.3,
+     "loop": false,
+     "impacto": null
+    },
+    "klHit": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "klDown": {
+     "duracao": 1.9,
+     "loop": false,
+     "impacto": null
+    },
+    "klRise": {
+     "duracao": 2.2,
+     "loop": false,
+     "impacto": null
+    },
+    "klDashHit": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.24,
+       "t": 0.1488
+      }
+     ],
+     "impacto": 0.24
+    },
+    "blKick": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.38,
+       "t": 0.2356
+      }
+     ],
+     "impacto": 0.38
+    },
+    "blSpin": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.33,
+       "t": 0.297
+      }
+     ],
+     "impacto": 0.33
+    },
+    "blHeavy": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.55
+      }
+     ],
+     "impacto": 0.5
+    },
+    "blCutL3": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "blLeapCleave": {
+     "duracao": 0.86,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.43
+      }
+     ],
+     "impacto": 0.5
+    },
+    "swStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "swStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "spStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "spStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "swGuard": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null
+    },
+    "blThrust": {
+     "duracao": 1.25,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.68,
+       "t": 0.85
+      }
+     ],
+     "impacto": 0.68
+    },
+    "blRecoil": {
+     "duracao": 0.95,
+     "loop": false,
+     "impacto": null
+    },
+    "blStagger": {
+     "duracao": 0.95,
+     "loop": false,
+     "impacto": null
+    },
+    "blBroken": {
+     "duracao": 1.4,
+     "loop": true,
+     "impacto": null
+    },
+    "blBreak": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "blExecuted": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
+    },
+    "mtIdle": {
+     "duracao": 4,
+     "loop": true,
+     "impacto": null
+    },
+    "mtGuard": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null
+    },
+    "mtWalk": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.050206,
+     "velocidade": 3.15097,
+     "impacto": null
+    },
+    "mtReturn": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.138004,
+     "velocidade": 1.175598,
+     "impacto": null
+    },
+    "mtCut1": {
+     "duracao": 0.95,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.526316,
+       "t": 0.5
+      }
+     ],
+     "impacto": 0.526316
+    },
+    "mtCut2": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.533333,
+       "t": 0.48
+      }
+     ],
+     "impacto": 0.533333
+    },
+    "mtCut3": {
+     "duracao": 1.35,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.681481,
+       "t": 0.92
+      },
+      {
+       "nome": "pausa",
+       "u": 0.3,
+       "t": 0.405
+      }
+     ],
+     "impacto": 0.681481
+    },
+    "mtRed": {
+     "duracao": 1.3,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.653846,
+       "t": 0.85
+      },
+      {
+       "nome": "vermelho",
+       "u": 0,
+       "t": 0
+      }
+     ],
+     "impacto": 0.653846
+    },
+    "mtGrab": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.6
+      },
+      {
+       "nome": "agarraoAviso",
+       "u": 0,
+       "t": 0
+      }
+     ],
+     "impacto": 0.5
+    },
+    "mtGrabHold": {
+     "duracao": 1,
+     "loop": true,
+     "impacto": null
+    },
+    "mtDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "cabeca",
+       "u": 0.18,
+       "t": 0.36
+      },
+      {
+       "nome": "chao",
+       "u": 0.86,
+       "t": 1.72
+      },
+      {
+       "nome": "mortoFim",
+       "u": 0.98,
+       "t": 1.96
+      }
+     ],
+     "impacto": null
+    },
+    "mtDeathArm": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "braco",
+       "u": 0.18,
+       "t": 0.36
+      },
+      {
+       "nome": "chao",
+       "u": 0.86,
+       "t": 1.72
+      },
+      {
+       "nome": "mortoFim",
+       "u": 0.98,
+       "t": 1.96
+      }
+     ],
+     "impacto": null
+    }
+   },
+   "clipesDescartados": [
+    "carryLog",
+    "carryBasket",
+    "idleBasket",
+    "idleLog",
+    "pickup",
+    "deposit",
+    "depositLog",
+    "chop",
+    "mine",
+    "buck",
+    "dig",
+    "gather",
+    "crouch",
+    "swJog",
+    "swDraw",
+    "spJog",
+    "hoe",
+    "plantSeed",
+    "sow",
+    "tend",
+    "cutPanicle",
+    "reap",
+    "pickPods",
+    "shepherdIdle",
+    "shear",
+    "scoopManure",
+    "spreadManure",
+    "milk",
+    "herdDrive",
+    "hammer",
+    "hammerLow",
+    "smith",
+    "liftCrate",
+    "swStorm",
+    "swStormH",
+    "swStunned",
+    "swKneel",
+    "swKneelIdle",
+    "swKneelRise",
+    "crownWalk",
+    "crownRun",
+    "crownCut1",
+    "crownCut2",
+    "crownCut3",
+    "crownReady",
+    "crownParry",
+    "drawWeapon",
+    "tideCut",
+    "tideCall",
+    "tideDragon",
+    "sandGrip",
+    "voltRush",
+    "sandLift",
+    "sandBind",
+    "voltDrive",
+    "falconCall",
+    "klClimb",
+    "klStun",
+    "klDownIdle",
+    "klChannel",
+    "klDashPrep",
+    "klDashRun",
+    "klUltCharge",
+    "klUltStrike",
+    "grShieldBash"
+   ],
+   "trajePecas": [
+    "gearHelm",
+    "gearArmor",
+    "trajeQuadril",
+    "trajeCoxaR",
+    "trajeCoxaL"
+   ],
+   "arquivo": "res://assets/personagens/mortoSemElmo.glb",
+   "bytes": 2803028
+  },
+  "mortoLanca": {
+   "id": "mortoLanca",
+   "nota": "Morto da Mata: Morto da Mata (lança quebrada) (coroas/src/lamina/exportar/mortos.js)",
+   "variante": "branor",
+   "tipoVista": "sw",
+   "traje": {
+    "cabeca": "kabuto",
+    "peito": "okegawa",
+    "ombros": "sodeLeve",
+    "cintura": "kusazuriLeve",
+    "avental": "panoCinza:#34352c",
+    "arma": null
+   },
+   "fantasma": false,
+   "escala": 1.033035,
+   "altura": 1.82,
+   "alturaEsqueleto": 1.761799,
+   "escalaNota": "a escala do jogo (1,82 m × foe.scale / altura do esqueleto) está no nó raiz do GLB; velocidades em m/s já multiplicadas",
+   "tinta": {
+    "primary": "#24221d",
+    "secondary": "#3b2a22",
+    "skin": "#7c8872",
+    "hair": "#141612"
+   },
+   "ossos": [
+    "hips",
+    "spineLow",
+    "spineMid",
+    "chest",
+    "neck",
+    "head",
+    "headTop",
+    "clavicle_L",
+    "upperarm_L",
+    "forearm_L",
+    "hand_L",
+    "thumb1_L",
+    "thumb2_L",
+    "thumb3_L",
+    "index1_L",
+    "index2_L",
+    "index3_L",
+    "middle1_L",
+    "middle2_L",
+    "middle3_L",
+    "ring1_L",
+    "ring2_L",
+    "ring3_L",
+    "pinky1_L",
+    "pinky2_L",
+    "pinky3_L",
+    "grip_L",
+    "clavicle_R",
+    "upperarm_R",
+    "forearm_R",
+    "hand_R",
+    "thumb1_R",
+    "thumb2_R",
+    "thumb3_R",
+    "index1_R",
+    "index2_R",
+    "index3_R",
+    "middle1_R",
+    "middle2_R",
+    "middle3_R",
+    "ring1_R",
+    "ring2_R",
+    "ring3_R",
+    "pinky1_R",
+    "pinky2_R",
+    "pinky3_R",
+    "grip_R",
+    "carryShoulder",
+    "back",
+    "thigh_L",
+    "shin_L",
+    "foot_L",
+    "toes_L",
+    "thigh_R",
+    "shin_R",
+    "foot_R",
+    "toes_R",
+    "hipLeft"
+   ],
+   "anexos": [
+    {
+     "slot": "gearHelm",
+     "no": "slot_gearHelm",
+     "osso": "head",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0,
+       -1.641799,
+       -0.047195
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "gearArmor",
+     "no": "slot_gearArmor",
+     "osso": "chest",
+     "encaixe": "bound",
+     "animado": true,
+     "local": {
+      "t": [
+       0,
+       -1.331901,
+       0.046804
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": [
+      "slot_gearArmor_sodePivoL",
+      "slot_gearArmor_sodePivoR"
+     ]
+    },
+    {
+     "slot": "trajeQuadril",
+     "no": "slot_trajeQuadril",
+     "osso": "hips",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0,
+       -0.963157,
+       0.058458
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "trajeCoxaR",
+     "no": "slot_trajeCoxaR",
+     "osso": "thigh_R",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       0.111644,
+       -0.967404,
+       0.003777
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "trajeCoxaL",
+     "no": "slot_trajeCoxaL",
+     "osso": "thigh_L",
+     "encaixe": "bound",
+     "animado": false,
+     "local": {
+      "t": [
+       -0.111644,
+       -0.967404,
+       0.003777
+      ],
+      "q": [
+       0,
+       0,
+       0,
+       1
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    },
+    {
+     "slot": "main",
+     "no": "slot_main",
+     "osso": "grip_R",
+     "encaixe": "rightFist",
+     "animado": true,
+     "local": {
+      "t": [
+       0,
+       0,
+       0
+      ],
+      "q": [
+       -0.365539,
+       0.66466,
+       0.480331,
+       -0.44033
+      ],
+      "s": [
+       1,
+       1,
+       1
+      ]
+     },
+     "nosAnimados": []
+    }
+   ],
+   "main": {
+    "no": "slot_main",
+    "osso": "grip_R",
+    "local": {
+     "t": [
+      0,
+      0,
+      0
+     ],
+     "q": [
+      -0.365539,
+      0.66466,
+      0.480331,
+      -0.44033
+     ],
+     "s": [
+      1,
+      1,
+      1
+     ]
+    },
+    "animado": true
+   },
+   "maoEsquerda": {
+    "no": null,
+    "osso": "grip_L"
+   },
+   "notas": [
+    "recorte do elmo europeu assado na malha (116 triângulos removidos)",
+    "brilho de recorte por instância (createCharacterMaterial uRim: vermelho no golpe imbloqueável, branco ao ser atingido, gelo, choque, veneno): rim = (1−N·V)² × (1,2 − ,2·edge) × 1,6 × cor — no Godot, parâmetro de shader/next_pass por instância"
+   ],
+   "clipes": {
+    "idle": {
+     "duracao": 5,
+     "loop": true,
+     "impacto": null
+    },
+    "walk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.222301,
+     "velocidade": 1.262679,
+     "impacto": null
+    },
+    "run": {
+     "duracao": 0.74,
+     "loop": true,
+     "velocidadeModelo": 3.445908,
+     "velocidade": 3.559744,
+     "impacto": null
+    },
+    "equip": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "take",
+       "u": 0.45,
+       "t": 0.405
+      }
+     ],
+     "impacto": null
+    },
+    "swIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "swWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.138004,
+     "velocidade": 1.175598,
+     "impacto": null
+    },
+    "swRun": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.050206,
+     "velocidade": 3.15097,
+     "impacto": null
+    },
+    "swAttackH": {
+     "duracao": 1.35,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.675
+      }
+     ],
+     "impacto": 0.5
+    },
+    "swAttackV": {
+     "duracao": 1.45,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.52,
+       "t": 0.754
+      }
+     ],
+     "impacto": 0.52
+    },
+    "swBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "swHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "swRetreat": {
+     "duracao": 1.2,
+     "loop": true,
+     "velocidadeModelo": -0.772719,
+     "velocidade": -0.798246,
+     "impacto": null
+    },
+    "swDeath": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "spIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "spWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.180152,
+     "velocidade": 1.219139,
+     "impacto": null
+    },
+    "spRun": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.11121,
+     "velocidade": 3.213989,
+     "impacto": null
+    },
+    "spCombat": {
+     "duracao": 2.2,
+     "loop": true,
+     "impacto": null
+    },
+    "spThrust": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.42,
+       "t": 0.504
+      }
+     ],
+     "impacto": 0.42
+    },
+    "spBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "spHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "spRetreat": {
+     "duracao": 1.2,
+     "loop": true,
+     "velocidadeModelo": -0.772719,
+     "velocidade": -0.798246,
+     "impacto": null
+    },
+    "spDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "drop",
+       "u": 0.3,
+       "t": 0.6
+      }
+     ],
+     "impacto": null
+    },
+    "arIdle": {
+     "duracao": 4.5,
+     "loop": true,
+     "impacto": null
+    },
+    "arWalk": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.180152,
+     "velocidade": 1.219139,
+     "impacto": null
+    },
+    "arJog": {
+     "duracao": 0.9,
+     "loop": true,
+     "velocidadeModelo": 1.854525,
+     "velocidade": 1.915789,
+     "impacto": null
+    },
+    "arRun": {
+     "duracao": 0.74,
+     "loop": true,
+     "velocidadeModelo": 3.25795,
+     "velocidade": 3.365576,
+     "impacto": null
+    },
+    "arShoot": {
+     "duracao": 2.3,
+     "loop": true,
+     "eventos": [
+      {
+       "nome": "nock",
+       "u": 0.16,
+       "t": 0.368
+      },
+      {
+       "nome": "release",
+       "u": 0.7,
+       "t": 1.61
+      }
+     ],
+     "impacto": null
+    },
+    "arReady": {
+     "duracao": 3.6,
+     "loop": true,
+     "impacto": null
+    },
+    "arHit": {
+     "duracao": 0.85,
+     "loop": false,
+     "impacto": null
+    },
+    "arDeath": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "klIdle": {
+     "duracao": 4.2,
+     "loop": true,
+     "impacto": null
+    },
+    "klWalk": {
+     "duracao": 1.125,
+     "loop": true,
+     "velocidadeModelo": 1.288339,
+     "velocidade": 1.330899,
+     "impacto": null
+    },
+    "klWalkB": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": -0.858577,
+     "velocidade": -0.88694,
+     "impacto": null
+    },
+    "klWalkL": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": 0.901505,
+     "velocidade": 0.931287,
+     "impacto": null
+    },
+    "klWalkR": {
+     "duracao": 1.08,
+     "loop": true,
+     "velocidadeModelo": 0.901505,
+     "velocidade": 0.931287,
+     "impacto": null
+    },
+    "klRun": {
+     "duracao": 0.675,
+     "loop": true,
+     "velocidadeModelo": 3.664078,
+     "velocidade": 3.785121,
+     "impacto": null
+    },
+    "klAtk1": {
+     "duracao": 0.78,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.43,
+       "t": 0.3354
+      },
+      {
+       "nome": "chain",
+       "u": 0.62,
+       "t": 0.4836
+      }
+     ],
+     "impacto": 0.43
+    },
+    "klAtk2": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.41,
+       "t": 0.3034
+      },
+      {
+       "nome": "chain",
+       "u": 0.6,
+       "t": 0.444
+      }
+     ],
+     "impacto": 0.41
+    },
+    "klAtk3": {
+     "duracao": 1.02,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.51
+      }
+     ],
+     "impacto": 0.5
+    },
+    "klBlockIn": {
+     "duracao": 0.18,
+     "loop": false,
+     "impacto": null
+    },
+    "klBlock": {
+     "duracao": 1.6,
+     "loop": true,
+     "impacto": null
+    },
+    "klBlockHit": {
+     "duracao": 0.38,
+     "loop": false,
+     "impacto": null
+    },
+    "klBlockBreak": {
+     "duracao": 0.9,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeL": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeR": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klDodgeB": {
+     "duracao": 0.55,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpUp": {
+     "duracao": 0.2,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpAir": {
+     "duracao": 0.59,
+     "loop": false,
+     "impacto": null
+    },
+    "klJumpLand": {
+     "duracao": 0.3,
+     "loop": false,
+     "impacto": null
+    },
+    "klHit": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "klDown": {
+     "duracao": 1.9,
+     "loop": false,
+     "impacto": null
+    },
+    "klRise": {
+     "duracao": 2.2,
+     "loop": false,
+     "impacto": null
+    },
+    "klDashHit": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.24,
+       "t": 0.1488
+      }
+     ],
+     "impacto": 0.24
+    },
+    "blKick": {
+     "duracao": 0.62,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.38,
+       "t": 0.2356
+      }
+     ],
+     "impacto": 0.38
+    },
+    "blSpin": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.33,
+       "t": 0.297
+      }
+     ],
+     "impacto": 0.33
+    },
+    "blHeavy": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.55
+      }
+     ],
+     "impacto": 0.5
+    },
+    "blCutL3": {
+     "duracao": 0.74,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.36,
+       "t": 0.2664
+      }
+     ],
+     "impacto": 0.36
+    },
+    "blLeapCleave": {
+     "duracao": 0.86,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.43
+      }
+     ],
+     "impacto": 0.5
+    },
+    "swStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "swStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "spStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "spStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidadeModelo": 0.927263,
+     "velocidade": 0.957895,
+     "impacto": null
+    },
+    "swGuard": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null
+    },
+    "blThrust": {
+     "duracao": 1.25,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.68,
+       "t": 0.85
+      }
+     ],
+     "impacto": 0.68
+    },
+    "blRecoil": {
+     "duracao": 0.95,
+     "loop": false,
+     "impacto": null
+    },
+    "blStagger": {
+     "duracao": 0.95,
+     "loop": false,
+     "impacto": null
+    },
+    "blBroken": {
+     "duracao": 1.4,
+     "loop": true,
+     "impacto": null
+    },
+    "blBreak": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "blExecuted": {
+     "duracao": 2,
+     "loop": false,
+     "impacto": null
+    },
+    "blExecutedBack": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.188889,
+       "t": 0.34
+      },
+      {
+       "nome": "rip",
+       "u": 0.32,
+       "t": 0.576
+      }
+     ],
+     "impacto": 0.188889
+    },
+    "xxEnrage": {
+     "duracao": 0.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.36,
+       "t": 0.288
+      }
+     ],
+     "impacto": null
+    },
+    "xxLaunchLand": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "land",
+       "u": 0.45,
+       "t": 0.45
+      }
+     ],
+     "impacto": null
+    },
+    "xxGetUp": {
+     "duracao": 0.6,
+     "loop": false,
+     "impacto": null
+    },
+    "xxKneelYield": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.34,
+       "t": 0.544
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelYieldIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxStuckBlade": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.86,
+       "t": 1.032
+      }
+     ],
+     "impacto": null
+    },
+    "xxKneelParried": {
+     "duracao": 1.4,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitFront": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitBack": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "xxHitHeavy": {
+     "duracao": 0.8,
+     "loop": false,
+     "impacto": null
+    },
+    "xxBroken": {
+     "duracao": 1.2,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDown": {
+     "duracao": 1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 0.72
+      }
+     ],
+     "impacto": null
+    },
+    "xxDownIdle": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null
+    },
+    "xxDownRise": {
+     "duracao": 1.1,
+     "loop": false,
+     "impacto": null
+    },
+    "xxDeathFront": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathBack": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.72,
+       "t": 1.152
+      }
+     ],
+     "impacto": null
+    },
+    "xxDeathKneel": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "solta",
+       "u": 0.3,
+       "t": 0.6
+      },
+      {
+       "nome": "chao",
+       "u": 0.84,
+       "t": 1.68
+      }
+     ],
+     "impacto": null
+    },
+    "mtIdle": {
+     "duracao": 4,
+     "loop": true,
+     "impacto": null
+    },
+    "mtGuard": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null
+    },
+    "mtWalk": {
+     "duracao": 0.76,
+     "loop": true,
+     "velocidadeModelo": 3.050206,
+     "velocidade": 3.15097,
+     "impacto": null
+    },
+    "mtReturn": {
+     "duracao": 1.1,
+     "loop": true,
+     "velocidadeModelo": 1.138004,
+     "velocidade": 1.175598,
+     "impacto": null
+    },
+    "mtCut1": {
+     "duracao": 0.95,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.526316,
+       "t": 0.5
+      }
+     ],
+     "impacto": 0.526316
+    },
+    "mtCut2": {
+     "duracao": 0.9,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.533333,
+       "t": 0.48
+      }
+     ],
+     "impacto": 0.533333
+    },
+    "mtCut3": {
+     "duracao": 1.35,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.681481,
+       "t": 0.92
+      },
+      {
+       "nome": "pausa",
+       "u": 0.3,
+       "t": 0.405
+      }
+     ],
+     "impacto": 0.681481
+    },
+    "mtRed": {
+     "duracao": 1.3,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.653846,
+       "t": 0.85
+      },
+      {
+       "nome": "vermelho",
+       "u": 0,
+       "t": 0
+      }
+     ],
+     "impacto": 0.653846
+    },
+    "mtGrab": {
+     "duracao": 1.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.6
+      },
+      {
+       "nome": "agarraoAviso",
+       "u": 0,
+       "t": 0
+      }
+     ],
+     "impacto": 0.5
+    },
+    "mtGrabHold": {
+     "duracao": 1,
+     "loop": true,
+     "impacto": null
+    },
+    "mtDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "cabeca",
+       "u": 0.18,
+       "t": 0.36
+      },
+      {
+       "nome": "chao",
+       "u": 0.86,
+       "t": 1.72
+      },
+      {
+       "nome": "mortoFim",
+       "u": 0.98,
+       "t": 1.96
+      }
+     ],
+     "impacto": null
+    },
+    "mtDeathArm": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "braco",
+       "u": 0.18,
+       "t": 0.36
+      },
+      {
+       "nome": "chao",
+       "u": 0.86,
+       "t": 1.72
+      },
+      {
+       "nome": "mortoFim",
+       "u": 0.98,
+       "t": 1.96
+      }
+     ],
+     "impacto": null
+    }
+   },
+   "clipesDescartados": [
+    "carryLog",
+    "carryBasket",
+    "idleBasket",
+    "idleLog",
+    "pickup",
+    "deposit",
+    "depositLog",
+    "chop",
+    "mine",
+    "buck",
+    "dig",
+    "gather",
+    "crouch",
+    "swJog",
+    "swDraw",
+    "spJog",
+    "hoe",
+    "plantSeed",
+    "sow",
+    "tend",
+    "cutPanicle",
+    "reap",
+    "pickPods",
+    "shepherdIdle",
+    "shear",
+    "scoopManure",
+    "spreadManure",
+    "milk",
+    "herdDrive",
+    "hammer",
+    "hammerLow",
+    "smith",
+    "liftCrate",
+    "swStorm",
+    "swStormH",
+    "swStunned",
+    "swKneel",
+    "swKneelIdle",
+    "swKneelRise",
+    "crownWalk",
+    "crownRun",
+    "crownCut1",
+    "crownCut2",
+    "crownCut3",
+    "crownReady",
+    "crownParry",
+    "drawWeapon",
+    "tideCut",
+    "tideCall",
+    "tideDragon",
+    "sandGrip",
+    "voltRush",
+    "sandLift",
+    "sandBind",
+    "voltDrive",
+    "falconCall",
+    "klClimb",
+    "klStun",
+    "klDownIdle",
+    "klChannel",
+    "klDashPrep",
+    "klDashRun",
+    "klUltCharge",
+    "klUltStrike",
+    "grShieldBash"
+   ],
+   "trajePecas": [
+    "gearHelm",
+    "gearArmor",
+    "trajeQuadril",
+    "trajeCoxaR",
+    "trajeCoxaL"
+   ],
+   "arquivo": "res://assets/personagens/mortoLanca.glb",
+   "bytes": 2869212
   }
  },
  "armas": {

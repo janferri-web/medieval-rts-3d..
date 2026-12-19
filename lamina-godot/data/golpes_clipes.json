@@ -1,19 +1,188 @@
 {
- "descricao": "Id do golpe do herói (w.player.golpe) -> clipe. 'clipe' já está no GLB do herói; 'ideal' é o melhor clipe e pode precisar de exportação para o herói (tools/exportar-personagens.cjs). 'alvo' = clipe do inimigo na finalização. Fonte: design/gdd/golpes-combos.md.",
+ "descricao": "Id do golpe do herói (w.player.golpe) -> clipe. 'clipe' já está no GLB do herói; 'ideal' é o melhor clipe e pode precisar de exportação para o herói (tools/exportar-personagens.cjs). 'alvo' = clipe do inimigo na finalização. Fonte: design/gdd/golpes-combos.md. 'variantes' (estilos-luta §2.9.7): clipes com os mesmos tempos do passo; a cena sorteia um sem repetir o último tocado naquele passo. 'situacao': troca a variante quando a condição vale (prioridade na ordem atras > longe > pesado > recuando): atras = alvo atrás do herói (> 110° da frente), longe = alvo a mais de 2 m, pesado = alvo pesado (brutamontes/urso/javali/elite), recuando = analógico para trás. Todos os clipes estão no GLB do herói.",
  "golpes": {
-  "L1": {"clipe": "klAtk1"}, "K1": {"clipe": "blKick"}, "L2": {"clipe": "klAtk2"}, "L3": {"clipe": "blCutL3"},
-  "L4": {"clipe": "klAtk3"}, "H": {"clipe": "blHeavy"}, "H2": {"clipe": "blHeavy"}, "HC": {"clipe": "blSpin"},
-  "K": {"clipe": "blKick"}, "R": {"clipe": "klDashHit"}, "C": {"clipe": "klDashHit"}, "U": {"clipe": "blRise"},
-  "T": {"clipe": "blPierce"}, "JF": {"clipe": "blLeapCleave"}, "JA": {"clipe": "blRiseJump"}, "JG": {"clipe": "blAirSpin"},
-  "P": {"clipe": "blPlunge"}, "issen": {"clipe": "blIssen"},
-  "HH": {"clipe": "swAttackV", "nome": "Lua Partida"},
-  "RH": {"clipe": "swAttackH", "ideal": "blTigerTurn", "idealNovo": true, "nome": "Presa do Tigre"},
-  "DL": {"clipe": "klDashHit", "ideal": "nvDashCut", "origem": "nevoa", "nome": "Vento Cruzado"}
+  "L1": {
+   "clipe": "klAtk1",
+   "variantes": [
+    "klAtk1",
+    "hvL1a",
+    "hvL1b",
+    "hvL1c"
+   ],
+   "situacao": {
+    "atras": "hsInvL1",
+    "longe": "hsEstoL1",
+    "pesado": "hsDuasL1",
+    "recuando": "hsPuxaL1"
+   }
+  },
+  "K1": {
+   "clipe": "blKick",
+   "variantes": [
+    "blKick",
+    "hvK1a",
+    "hvK1b",
+    "hvK1c"
+   ]
+  },
+  "L2": {
+   "clipe": "klAtk2",
+   "variantes": [
+    "klAtk2",
+    "hvL2a",
+    "hvL2b",
+    "hvL2c"
+   ],
+   "situacao": {
+    "atras": "hsInvL2",
+    "longe": "hsEstoL2",
+    "pesado": "hsDuasL2",
+    "recuando": "hsPuxaL2"
+   }
+  },
+  "L3": {
+   "clipe": "blCutL3",
+   "variantes": [
+    "blCutL3",
+    "hvL3a",
+    "hvL3b",
+    "hvL3c"
+   ],
+   "situacao": {
+    "atras": "hsInvL3",
+    "longe": "hsEstoL3",
+    "pesado": "hsDuasL3",
+    "recuando": "hsPuxaL3"
+   }
+  },
+  "L4": {
+   "clipe": "klAtk3",
+   "variantes": [
+    "klAtk3",
+    "hvL4a",
+    "hvL4b",
+    "hvL4c"
+   ],
+   "situacao": {
+    "atras": "hsInvL4",
+    "longe": "hsEstoL4",
+    "pesado": "hsDuasL4",
+    "recuando": "hsPuxaL4"
+   }
+  },
+  "H": {
+   "clipe": "blHeavy",
+   "variantes": [
+    "blHeavy",
+    "hvHa",
+    "hvHb",
+    "hvHc"
+   ]
+  },
+  "H2": {
+   "clipe": "blHeavy",
+   "variantes": [
+    "blHeavy",
+    "hvHa",
+    "hvHb",
+    "hvHc"
+   ]
+  },
+  "HC": {
+   "clipe": "blSpin"
+  },
+  "K": {
+   "clipe": "blKick",
+   "variantes": [
+    "blKick",
+    "hvK1a",
+    "hvK1b",
+    "hvK1c"
+   ]
+  },
+  "R": {
+   "clipe": "klDashHit"
+  },
+  "C": {
+   "clipe": "klDashHit"
+  },
+  "U": {
+   "clipe": "blRise"
+  },
+  "T": {
+   "clipe": "blPierce"
+  },
+  "JF": {
+   "clipe": "blLeapCleave"
+  },
+  "JA": {
+   "clipe": "blRiseJump"
+  },
+  "JG": {
+   "clipe": "blAirSpin"
+  },
+  "P": {
+   "clipe": "blPlunge"
+  },
+  "issen": {
+   "clipe": "blIssen"
+  },
+  "HH": {
+   "clipe": "swAttackV",
+   "nome": "Lua Partida"
+  },
+  "RH": {
+   "clipe": "swAttackH",
+   "ideal": "blTigerTurn",
+   "idealNovo": true,
+   "nome": "Presa do Tigre"
+  },
+  "DL": {
+   "clipe": "klDashHit",
+   "ideal": "nvDashCut",
+   "origem": "nevoa",
+   "nome": "Vento Cruzado"
+  }
  },
  "finalizacoes": {
-  "FF": {"clipe": "blFinisher", "alvo": "blExecuted", "nome": "Fim do Duelo"},
-  "FC": {"clipe": "blPierce", "alvo": "blExecuted", "idealAlvo": "blExecutedBack", "idealNovo": true, "nome": "Sombra Atrás"},
-  "FL": {"clipe": "swAttackH", "ideal": "gnIaiDash", "origem": "general", "alvo": "blExecuted", "nome": "Corte do Vau"},
-  "FN": {"clipe": "blRise", "alvo": "blExecuted", "nome": "Quebra-Haste"}
+  "FF": {
+   "clipe": "blFinisher",
+   "alvo": "blExecuted",
+   "nome": "Fim do Duelo"
+  },
+  "FC": {
+   "clipe": "blPierce",
+   "alvo": "blExecuted",
+   "idealAlvo": "blExecutedBack",
+   "idealNovo": true,
+   "nome": "Sombra Atrás"
+  },
+  "FL": {
+   "clipe": "swAttackH",
+   "ideal": "gnIaiDash",
+   "origem": "general",
+   "alvo": "blExecuted",
+   "nome": "Corte do Vau"
+  },
+  "FN": {
+   "clipe": "blRise",
+   "alvo": "blExecuted",
+   "nome": "Quebra-Haste"
+  }
+ },
+ "reacoes": {
+  "descricao": "Reações genéricas (esqueleto de 58 ossos): estão no herói e em todos os humanos da Missão 1. A sim decide o estado; a cena escolhe o clipe.",
+  "leveFrente": "xxHitFront",
+  "leveCostas": "xxHitBack",
+  "pesado": "xxHitHeavy",
+  "quebrado": "xxBroken",
+  "arremesso": "xxLaunchLand",
+  "levantaAgachado": "xxGetUp",
+  "cai": "xxDown",
+  "caido": "xxDownIdle",
+  "levantaDoChao": "xxDownRise",
+  "morteFrente": "xxDeathFront",
+  "morteCostas": "xxDeathBack",
+  "morteJoelhos": "xxDeathKneel"
  }
 }

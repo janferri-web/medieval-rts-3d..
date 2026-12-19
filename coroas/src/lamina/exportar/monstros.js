@@ -194,15 +194,13 @@ function montar(id, esqueleto, pecas, tex) {
       const c = centroidOf(t.map((v) => v.clone()));
       const cel = typeof P.cel === "function" ? P.cel(nn, c) : P.cel;
       const cu = (cel % GRID) + 0.5, cvv = Math.floor(cel / GRID) + 0.5;
-      // deslocamento por face dentro da célula (o ruído da paleta aparece sem cruzar a borda)
-      const ou = (hash(c.x * 50, c.z * 50, c.y * 50) - 0.5) * 0.4, ov = (hash(c.z * 40, c.y * 40, 1) - 0.5) * 0.4;
-      const ax = Math.abs(nn.x) > Math.abs(nn.y) && Math.abs(nn.x) > Math.abs(nn.z) ? "x" : Math.abs(nn.y) > Math.abs(nn.z) ? "y" : "z";
       for (const v of t) {
         pos.push(v.x, v.y, v.z);
         nor.push(nn.x, nn.y, nn.z);
-        const d = v.clone().sub(c);
-        const [a, b] = ax === "x" ? [d.z, d.y] : ax === "y" ? [d.x, d.z] : [d.x, d.y];
-        uv.push((cu + ou + Math.max(-0.08, Math.min(0.08, a * 1.2))) / GRID, (cvv + ov + Math.max(-0.08, Math.min(0.08, b * 1.2))) / GRID);
+        // UV contínua dentro da célula (função suave da posição): vértices iguais têm a mesma UV, e o
+        // pelo/escama da paleta corre pelo corpo sem a colcha de retalhos de uma UV por face
+        const ou = 0.36 * Math.sin(v.x * 9.1 + v.z * 3.3 + v.y * 1.7), ov = 0.36 * Math.sin(v.y * 7.3 + v.z * 11.9 - v.x * 2.3);
+        uv.push((cu + ou) / GRID, (cvv + ov) / GRID);
         let w = typeof P.pele === "function" ? P.pele(v) : [[P.osso, 1]];
         w = w.filter((x) => x[1] > 1e-4).slice(0, 4);
         const s = w.reduce((q, x) => q + x[1], 0);
@@ -215,6 +213,7 @@ function montar(id, esqueleto, pecas, tex) {
       nt++;
     }
   }
+  suavizarNormais(pos, nor);
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
@@ -231,6 +230,41 @@ function montar(id, esqueleto, pecas, tex) {
   grupo.updateMatrixWorld(true);
   mesh.bind(new T.Skeleton(order));
   return { grupo, ossos: bones, malha: mesh, tris: nt, abs };
+}
+
+/**
+ * Normais suaves (como as dos humanos): cada vértice soma as normais das faces que tocam a mesma
+ * posição, menos as que dobram mais que `vinco` graus (olho, dente e quinas fortes continuam nítidos).
+ */
+function suavizarNormais(pos, nor, vinco = 68) {
+  const lim = Math.cos((vinco * Math.PI) / 180);
+  const grupos = new Map();
+  const n = pos.length / 3;
+  const chave = (i) => `${Math.round(pos[i * 3] * 2000)},${Math.round(pos[i * 3 + 1] * 2000)},${Math.round(pos[i * 3 + 2] * 2000)}`;
+  for (let i = 0; i < n; i++) {
+    const k = chave(i);
+    let g = grupos.get(k);
+    if (!g) grupos.set(k, (g = []));
+    g.push(i);
+  }
+  const face = nor.slice();
+  for (const g of grupos.values()) {
+    for (const i of g) {
+      let x = 0, y = 0, z = 0;
+      for (const j of g) {
+        const d = face[i * 3] * face[j * 3] + face[i * 3 + 1] * face[j * 3 + 1] + face[i * 3 + 2] * face[j * 3 + 2];
+        if (d >= lim) {
+          x += face[j * 3];
+          y += face[j * 3 + 1];
+          z += face[j * 3 + 2];
+        }
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      nor[i * 3] = x / l;
+      nor[i * 3 + 1] = y / l;
+      nor[i * 3 + 2] = z / l;
+    }
+  }
 }
 
 /** pele misturada ao longo de uma coordenada: pts = [[valor, osso]…] crescente */
@@ -1413,7 +1447,7 @@ function centopeiaClipes(o) {
 
 // ------------------------------------------------------------------------------ exportação
 export const MONSTROS = [
-  { id: "lobo", mo: "mo.lobo", nome: "Lobo Cinzento", prefixo: "lo", ossos: LOBO_OSSOS, pecas: loboPecas, clipes: loboClipes, paleta: LOBO_PALETA, teto: 3000, nota: "matilha de 3–5; cerca (loStrafeL/R), morde (loBite) e recua (loRetreat)" },
+  { id: "lobo", mo: "mo.lobo", nome: "Lobo Cinzento", prefixo: "lo", ossos: LOBO_OSSOS, pecas: loboPecas, clipes: loboClipes, paleta: LOBO_PALETA, teto: 3000, ombro: { alvo: 0.8, z: [0.1, 0.3] }, nota: "matilha de 3–5; cerca (loStrafeL/R), morde (loBite) e recua (loRetreat)" },
   { id: "javali", mo: "mo.javali", nome: "Javali de Musgo", prefixo: "jv", ossos: JAVALI_OSSOS, pecas: javaliPecas, clipes: javaliClipes, paleta: JAVALI_PALETA, teto: 3000, nota: "mini-chefe: prepara (jvChargePrep), investe em linha (jvCharge), bate (jvCrash) e fica atordoado (jvStun)" },
   { id: "urso", mo: "mo.urso", nome: "Urso de Cicatriz", prefixo: "ur", ossos: URSO_OSSOS, pecas: ursoPecas, clipes: ursoClipes, paleta: URSO_PALETA, teto: 4000, nota: "2º mini-chefe: golpe de pata que derruba (urSwipe), em pé ruge e atordoa (urRoar); cicatriz de garra no ombro e no olho esquerdos" },
   { id: "aranha", mo: "mo.aranha", nome: "Aranha da Névoa", prefixo: "ah", ossos: ARANHA_OSSOS, pecas: aranhaPecas, clipes: aranhaClipes, paleta: ARANHA_PALETA, teto: 2500, nota: "desce do fio (ahDescend), bote (ahLunge), cospe teia (ahSpit, evento teia)" },
@@ -1441,7 +1475,19 @@ export function montarMonstro(id) {
   const tex = paleta(id + "_paleta", M.paleta);
   const m = montar(id, M.ossos, M.pecas(), tex);
   if (m.tris > M.teto) throw new Error(`${id}: ${m.tris} triângulos (teto ${M.teto})`);
-  return { M, ...m, clipes: M.clipes(m.ossos), tex };
+  // escala pela altura da cernelha (topo do corpo entre as patas da frente), no nó do grupo: malha,
+  // ossos e trilhas de posição escalam juntos
+  let escala = 1, ombro = null;
+  if (M.ombro) {
+    const p = m.malha.geometry.attributes.position;
+    let top = 0;
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) >= M.ombro.z[0] && p.getZ(i) <= M.ombro.z[1] && Math.abs(p.getX(i)) < 0.12) top = Math.max(top, p.getY(i));
+    escala = M.ombro.alvo / top;
+    ombro = { antes: r6(top), alvo: M.ombro.alvo };
+    m.grupo.scale.setScalar(escala);
+    m.grupo.updateMatrixWorld(true);
+  }
+  return { M, ...m, clipes: M.clipes(m.ossos), tex, escala, ombro };
 }
 
 export async function exportarMonstro(id) {
@@ -1454,7 +1500,7 @@ export async function exportarMonstro(id) {
   const meta = {
     id, mo: m.M.mo, nome: m.M.nome, prefixo: m.M.prefixo, nota: m.M.nota,
     fonte: "coroas/src/lamina/exportar/monstros.js",
-    escala: 1, altura: r6(box.max.y), comprimento: r6(box.max.z - box.min.z), largura: r6(box.max.x - box.min.x),
+    escala: r6(m.escala), ombro: m.ombro, altura: r6(box.max.y), comprimento: r6(box.max.z - box.min.z), largura: r6(box.max.x - box.min.x),
     triangulos: m.tris, tetoTriangulos: m.M.teto,
     textura: { arquivo: `res://assets/personagens/monstros/texturas/${id}_paleta.png`, tamanho: TEX, celulas: GRID * GRID },
     material: id + "_pelo",

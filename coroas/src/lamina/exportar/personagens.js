@@ -30,6 +30,8 @@ import {
 } from "../jornada/kit/trajes.js";
 import { ARMAS as ARMAS_J } from "../jornada/dados/armas.js";
 import { INIMIGOS } from "../jornada/dados/inimigos.js";
+import { registrarAnimacoes, levaClipe } from "./animacoes.js";
+import { LOOKS_MORTOS } from "./mortos.js";
 
 const log = (...s) => {
   const el = document.getElementById("log");
@@ -54,6 +56,8 @@ for (const v of ["espadachim", "lanceiro", "arqueiro", "branor", "pirata_veteran
   const { blKick, blSpin, blThrust, blHeavy, blCutL3, blLeapCleave } = BLADE_KAEL_CLIPS;
   Avatar.extraClips[v] = { ...Object.fromEntries(Object.entries({ blKick, blSpin, blThrust, blHeavy, blCutL3, blLeapCleave }).filter(([, c]) => c)), ...Avatar.extraClips[v] };
 }
+// clipes novos e exportados do herói (animacoes.js): levaClipe() diz qual visual leva cada um
+registrarAnimacoes(Avatar.extraClips);
 
 const TINTS = {
   kael: { primary: "#2d3a55", secondary: "#9c2b25" },
@@ -73,6 +77,8 @@ export const LOOKS = [
   { id: "kael", variant: "kael", hero: true, jornada: false, nota: "herói da arena (Lâmina clássico): espada do Kael, aljava e arco" },
   ...Object.entries(INIMIGOS).map(([k, F]) => ({ id: k, variant: F.model, foe: F, type: k, nota: `jornada: ${F.name} (traje '${F.traje}')` })),
   ...ARENA.filter((k) => FOES[k]).map((k) => ({ id: k, variant: FOES[k].model, foe: FOES[k], type: k, nota: `arena/desafio: ${FOES[k].name}` })),
+  // Mortos da Mata (mortos.js): humanos de 58 ossos com traje podre e ganchos de montagem/albedo
+  ...LOOKS_MORTOS,
 ];
 
 const assets = new CharacterAssets();
@@ -317,6 +323,7 @@ async function bakedAlbedo(look, L) {
     D[i + 2] = L2S(ab * tn[2] * (1 - cloth) + prim[2] * k * cloth);
     D[i + 3] = 255;
   }
+  look.albedo?.(D, c.width, c.height, O); // mortos.js: podridão assada
   g.putImageData(out, 0, 0);
   return V.mk(shrink(c, albedoSize(look.id)), true, `${look.id}_albedo`);
 }
@@ -408,6 +415,7 @@ export async function exportLook(id, opts = {}) {
   const look = LOOKS.find((l) => l.id === id);
   if (!look) throw new Error("visual inexistente: " + id);
   const L = buildLook(look);
+  look.antes?.(L); // mortos.js: materiais podres, lança quebrada, trilhas de desmembramento
   const a = L.a;
   // amostragem com a raiz em escala 1: o Avatar tira a rotação da raiz com setFromRotationMatrix de uma
   // matriz com escala (quaternion não unitário → arma levemente distorcida); em escala 1 o encaixe é exato
@@ -448,7 +456,7 @@ export async function exportLook(id, opts = {}) {
   // opts.clips: lista exata; opts.manter: nomes que o jogo usa (lista do driver) — fica o que está nela ou
   // nos extraClips do Lâmina para a variante (os golpes próprios do jogo); o resto (clipes do RTS) sai
   const extra = Avatar.extraClips[look.variant] ?? {};
-  const keepClip = (n) => (opts.clips ? opts.clips.includes(n) : !opts.manter || opts.manter.includes(n) || n in extra);
+  const keepClip = (n) => (!levaClipe(n, look) ? false : opts.clips ? opts.clips.includes(n) : !opts.manter || opts.manter.includes(n) || n in extra);
   const allClips = [...a.clips.values()];
   const clips = allClips.filter((c) => keepClip(c.name));
   const droppedClips = allClips.filter((c) => !keepClip(c.name)).map((c) => c.name);
