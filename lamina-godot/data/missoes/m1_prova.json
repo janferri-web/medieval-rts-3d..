@@ -1,0 +1,2203 @@
+{
+ "id": "m1.prova",
+ "versao": 1,
+ "canon": "Provisório",
+ "regiao": "floresta",
+ "vagas": 6,
+ "velBase": 1.0,
+ "paradaMarco": 10,
+ "inicio": {
+  "x": 0,
+  "z": -190,
+  "yaw": 0
+ },
+ "portoes": {
+  "sul": [0, -190],
+  "oeste": [-120, -160],
+  "leste": [110, -162]
+ },
+ "marcos": [
+  {
+   "id": "marco1",
+   "x": 2,
+   "z": -46,
+   "r": 3,
+   "santuario": "santuarioPonte"
+  },
+  {
+   "id": "marco2",
+   "x": 12,
+   "z": 66,
+   "r": 3,
+   "santuario": "santuarioEscadaria"
+  },
+  {
+   "id": "marco3",
+   "x": 22,
+   "z": 112,
+   "r": 3,
+   "santuario": null
+  }
+ ],
+ "sino": {
+  "x": 22,
+  "z": 188,
+  "r": 4
+ },
+ "respiros": [
+  {
+   "santuario": "santuarioEntrada",
+   "x": 5,
+   "z": -186
+  },
+  {
+   "santuario": "santuarioPonte",
+   "x": 11,
+   "z": -38
+  },
+  {
+   "santuario": "santuarioClareira",
+   "x": -14,
+   "z": -6
+  },
+  {
+   "santuario": "santuarioEscadaria",
+   "x": 16,
+   "z": 68
+  },
+  {
+   "santuario": "santuarioDojo",
+   "x": 26.5,
+   "z": 164
+  }
+ ],
+ "rotasHaruki": {
+  "principal": [
+   [0, -190],
+   [4, -170],
+   [-4, -146],
+   [-8, -124],
+   [-3, -100],
+   [0, -84],
+   [0, -72],
+   [0, -52],
+   [2, -46],
+   [7, -30],
+   [-2, -22],
+   [3, -14],
+   [2, 4],
+   [8, 28],
+   [10, 50],
+   [12, 66],
+   [6, 80],
+   [22, 96],
+   [22, 112],
+   [10, 124],
+   [26, 138],
+   [16, 152],
+   [22, 164],
+   [22, 168],
+   [22, 188]
+  ],
+  "a1Troncos": [
+   [-3, -100],
+   [14, -86],
+   [18, -75.5],
+   [18, -56],
+   [15.2, -55.2],
+   [2, -46]
+  ],
+  "seguroVau": [
+   [-3, -100],
+   [-22, -84],
+   [-38, -66],
+   [-48, -42],
+   [-30, -40],
+   [-37.2, -33.8],
+   [-39.2, -31.8],
+   [-41.2, -24.8],
+   [-40.8, -24.2],
+   [-26.2, -29.2],
+   [-13.2, -40.2],
+   [-10, -44],
+   [2, -46]
+  ],
+  "a2Capinzal": [
+   [2, 4],
+   [24, 20],
+   [28, 34],
+   [30, 44],
+   [22, 60],
+   [12, 66]
+  ],
+  "a3Vale": [
+   [12, 66],
+   [4, 64],
+   [-6, 76],
+   [-6, 90],
+   [-2, 98],
+   [4, 106],
+   [18.2, 111.2],
+   [21.2, 111.8],
+   [22, 112]
+  ]
+ },
+ "rivais": [
+  {
+   "id": "rv.reiko",
+   "nome": "Reiko Himuro",
+   "modelo": "samurai",
+   "clan": "himuro",
+   "cor": "#9fc7e8",
+   "portao": "leste",
+   "ritmo": 1.037,
+   "largada": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [9, -40],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 9,
+     "z": -40,
+     "ate": 360
+    }
+   ],
+   "luta": {
+    "vida": 320,
+    "postura": 220,
+    "corrida": 4.8,
+    "guarda": 0.6,
+    "recuo": 0.2,
+    "riposta": 0.6,
+    "armadura": 0.3,
+    "cerebro": "aparo",
+    "ataques": [
+     [
+      "corte",
+      17,
+      2.5,
+      110,
+      "encadeia"
+     ],
+     [
+      "corte2",
+      18,
+      2.5,
+      90,
+      "encadeia"
+     ],
+     [
+      "pesado",
+      26,
+      2.8,
+      140
+     ],
+     [
+      "estocadaVermelha",
+      32,
+      4.6,
+      40,
+      "vermelho"
+     ]
+    ]
+   },
+   "aoPerder": "rende",
+   "encontraHaruki": "marco1",
+   "chegadaSemHaruki": 630,
+   "solta": "erva"
+  },
+  {
+   "id": "rv.mizuchi",
+   "nome": "«Mizuchi»",
+   "modelo": "shinobi",
+   "clan": "corvos",
+   "cor": "#6d6d6d",
+   "portao": "oeste",
+   "ritmo": 0.886,
+   "largada": 0,
+   "rota": [
+    [-120, -160],
+    [-90, -120],
+    [-60, -80],
+    [-64, -58],
+    [-64, -44],
+    [-30, -42],
+    [-39.2, -31.8],
+    [-41.2, -24.8],
+    [-40.8, -24.2],
+    [-25.2, -29.8],
+    [-12.8, -40.8],
+    [-10, -44],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [24.2, 97.2],
+    [34, 106],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 34,
+     "z": 106,
+     "ate": 570
+    }
+   ],
+   "luta": {
+    "vida": 200,
+    "postura": 130,
+    "corrida": 6.2,
+    "guarda": 0.15,
+    "recuo": 0.55,
+    "riposta": 0.4,
+    "armadura": 0,
+    "cerebro": "shinobi",
+    "ataques": [
+     [
+      "lamina",
+      11,
+      2.2,
+      100,
+      "encadeia"
+     ],
+     [
+      "lamina2",
+      11,
+      2.2,
+      100,
+      "encadeia"
+     ],
+     [
+      "golpeBaixo",
+      14,
+      2.3,
+      140,
+      "baixo"
+     ],
+     [
+      "kunai",
+      7,
+      14,
+      6,
+      "projetil",
+      "x2"
+     ]
+    ]
+   },
+   "aoPerder": "foge",
+   "encontraHaruki": "marco3",
+   "chegadaSemHaruki": 700,
+   "nota": "foge com fumaca ao quebrar a postura ou com vida <= 30%: nunca morre nem se rende na M1",
+   "solta": null
+  },
+  {
+   "id": "rv.sango",
+   "nome": "Sango Hasunuma",
+   "modelo": "shinobi",
+   "clan": "hasunuma",
+   "cor": "#4f8a7a",
+   "portao": "sul",
+   "ritmo": 0.894,
+   "largada": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [14, -120],
+    [20, -80],
+    [20, -66],
+    [18, -56],
+    [15.2, -55.2],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 20,
+     "z": -66,
+     "ate": 420
+    }
+   ],
+   "luta": {
+    "vida": 150,
+    "postura": 100,
+    "corrida": 6.0,
+    "guarda": 0.15,
+    "recuo": 0.5,
+    "riposta": 0.4,
+    "armadura": 0,
+    "cerebro": "agua",
+    "ataques": [
+     [
+      "foice",
+      10,
+      2.2,
+      110,
+      "encadeia"
+     ],
+     [
+      "foice2",
+      10,
+      2.2,
+      110,
+      "encadeia"
+     ],
+     [
+      "ganchoBaixo",
+      13,
+      2.4,
+      150,
+      "baixo"
+     ],
+     [
+      "puxao",
+      8,
+      3.2,
+      40,
+      "vermelho",
+      "derruba"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "encontraHaruki": "troncos",
+   "chegadaSemHaruki": 780,
+   "solta": "raiz"
+  },
+  {
+   "id": "rv.daigo",
+   "nome": "Daigo Somaya",
+   "modelo": "brutamontes",
+   "clan": "somaya",
+   "cor": "#a0522d",
+   "portao": "sul",
+   "ritmo": 0.605,
+   "largada": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [-4, -146],
+    [-8, -124],
+    [-3, -100],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [2, 8],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 2,
+     "z": 8,
+     "ate": 510
+    }
+   ],
+   "luta": {
+    "vida": 300,
+    "postura": 200,
+    "corrida": 3.6,
+    "guarda": 0,
+    "recuo": 0,
+    "riposta": 0,
+    "armadura": 1,
+    "cerebro": "comum",
+    "ataques": [
+     [
+      "machadoVertical",
+      28,
+      2.9,
+      110,
+      "derruba"
+     ],
+     [
+      "varreduraVermelhaBaixa",
+      32,
+      3.5,
+      210,
+      "vermelho",
+      "baixo",
+      "derruba"
+     ],
+     [
+      "ombrada",
+      20,
+      2.2,
+      80,
+      "quebraGuarda"
+     ]
+    ]
+   },
+   "aoPerder": "rende",
+   "encontraHaruki": "clareira",
+   "embate": "E1",
+   "chegadaSemHaruki": 870,
+   "solta": "erva"
+  },
+  {
+   "id": "rv.akane",
+   "nome": "Akane Yamabe",
+   "modelo": "arqueiro",
+   "clan": "yamabe",
+   "cor": "#7a9a3a",
+   "portao": "leste",
+   "ritmo": 1.058,
+   "largada": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [4, 64],
+    [-6, 76],
+    [-6, 90],
+    [-2, 98],
+    [0, 104],
+    [4, 106],
+    [18.2, 111.2],
+    [21.2, 111.8],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 0,
+     "z": 104,
+     "ate": 810
+    }
+   ],
+   "luta": {
+    "vida": 140,
+    "postura": 90,
+    "corrida": 4.4,
+    "guarda": 0,
+    "recuo": 0.45,
+    "riposta": 0,
+    "armadura": 0,
+    "cerebro": "arqueiroJ",
+    "ataques": [
+     [
+      "flecha",
+      15,
+      32,
+      4,
+      "projetil"
+     ],
+     [
+      "flechaCarregada",
+      24,
+      32,
+      4,
+      "projetil",
+      "vermelho"
+     ],
+     [
+      "faca",
+      10,
+      2.0,
+      100,
+      "encadeia"
+     ],
+     [
+      "chute",
+      7,
+      2.0,
+      90
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "encontraHaruki": "encosta",
+   "chegadaSemHaruki": 930,
+   "solta": "antidoto"
+  },
+  {
+   "id": "rv.ren",
+   "nome": "Ren Tōmori",
+   "modelo": "sohei",
+   "clan": "tomori",
+   "cor": "#5a4a7a",
+   "portao": "oeste",
+   "ritmo": 0.902,
+   "largada": 0,
+   "rota": [
+    [-120, -160],
+    [-90, -120],
+    [-60, -80],
+    [-64, -58],
+    [-64, -44],
+    [-30, -42],
+    [-39.2, -31.8],
+    [-41.2, -24.8],
+    [-40.8, -24.2],
+    [-25.2, -29.8],
+    [-12.8, -40.8],
+    [-10, -44],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [4, 44],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 4,
+     "z": 44,
+     "ate": 780
+    }
+   ],
+   "luta": {
+    "vida": 220,
+    "postura": 150,
+    "corrida": 4.3,
+    "guarda": 0.4,
+    "recuo": 0.2,
+    "riposta": 0.45,
+    "armadura": 0.3,
+    "cerebro": "lanterna",
+    "ataques": [
+     [
+      "giroCajado",
+      16,
+      2.8,
+      250,
+      "encadeia"
+     ],
+     [
+      "estocadaCajado",
+      14,
+      3.6,
+      40
+     ],
+     [
+      "lanternaVermelha",
+      22,
+      3.0,
+      120,
+      "vermelho",
+      "derruba"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "encontraHaruki": "nevoa",
+   "embate": "E2",
+   "chegadaSemHaruki": 990,
+   "solta": "antidoto"
+  },
+  {
+   "id": "rv.gorou",
+   "nome": "Gorou Iwafune",
+   "modelo": "samurai",
+   "clan": "iwafune",
+   "cor": "#8a8a6a",
+   "portao": "sul",
+   "ritmo": 0.837,
+   "largada": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [-4, -146],
+    [-8, -124],
+    [-3, -100],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 22,
+     "z": 96,
+     "ate": 900
+    }
+   ],
+   "luta": {
+    "vida": 260,
+    "postura": 240,
+    "corrida": 4.0,
+    "guarda": 0.85,
+    "recuo": 0,
+    "riposta": 0.3,
+    "armadura": 0.5,
+    "cerebro": "escudo",
+    "ataques": [
+     [
+      "maca",
+      22,
+      2.6,
+      110,
+      "encadeia"
+     ],
+     [
+      "empurraoEscudo",
+      10,
+      2.0,
+      90,
+      "postura30"
+     ],
+     [
+      "macaDeCimaVermelha",
+      30,
+      2.8,
+      60,
+      "vermelho",
+      "derruba"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "encontraHaruki": "torii",
+   "embate": "E3",
+   "chegadaSemHaruki": 1040,
+   "solta": "erva"
+  },
+  {
+   "id": "rv.tetsu",
+   "nome": "Tetsu Kanaya",
+   "modelo": "lanceiro",
+   "clan": "kanaya",
+   "cor": "#b03030",
+   "portao": "sul",
+   "ritmo": 1.396,
+   "largada": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [-4, -146],
+    [-8, -124],
+    [-3, -100],
+    [0, -84],
+    [0, -82],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 0,
+     "z": -82,
+     "ate": 450
+    }
+   ],
+   "luta": {
+    "vida": 180,
+    "postura": 110,
+    "corrida": 4.6,
+    "guarda": 0.15,
+    "recuo": 0.45,
+    "riposta": 0.3,
+    "armadura": 0,
+    "cerebro": "comum",
+    "ataques": [
+     [
+      "estocada",
+      15,
+      3.4,
+      40,
+      "encadeia"
+     ],
+     [
+      "varredura",
+      14,
+      3.0,
+      140
+     ],
+     [
+      "estocadaVermelha",
+      26,
+      4.2,
+      36,
+      "vermelho"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "encontraHaruki": "ponte",
+   "embate": "E4",
+   "chegadaSemHaruki": 697,
+   "solta": "antidoto"
+  },
+  {
+   "id": "rv.hotaru",
+   "nome": "Hotaru Hibana",
+   "modelo": "arqueiro",
+   "clan": "hibana",
+   "cor": "#e07a20",
+   "portao": "leste",
+   "ritmo": 1.552,
+   "largada": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [24, 20],
+    [28, 34],
+    [30, 44],
+    [22, 60],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "postos": [
+    {
+     "x": 28,
+     "z": 34,
+     "ate": 480
+    }
+   ],
+   "luta": {
+    "vida": 140,
+    "postura": 90,
+    "corrida": 4.6,
+    "guarda": 0.1,
+    "recuo": 0.45,
+    "riposta": 0.2,
+    "armadura": 0,
+    "cerebro": "bomba",
+    "ataques": [
+     [
+      "espadaCurta",
+      11,
+      2.1,
+      100,
+      "encadeia"
+     ],
+     [
+      "espadaCurta2",
+      11,
+      2.1,
+      100
+     ],
+     [
+      "bombaFogo",
+      14,
+      14,
+      0,
+      "projetil",
+      "raio2.2",
+      "fogo"
+     ]
+    ]
+   },
+   "aoPerder": "morre",
+   "encontraHaruki": "capinzal",
+   "embate": "E3",
+   "chegadaSemHaruki": 620,
+   "solta": "erva"
+  },
+  {
+   "id": "rv.jun",
+   "nome": "Jun Shiose",
+   "modelo": "shinobi",
+   "clan": "shiose",
+   "cor": "#3a6ab0",
+   "portao": "oeste",
+   "ritmo": 0.807,
+   "largada": 0,
+   "rota": [
+    [-120, -160],
+    [-90, -120],
+    [-60, -80],
+    [-64, -58],
+    [-64, -44],
+    [-30, -42],
+    [-39.2, -31.8],
+    [-41.2, -24.8],
+    [-40.8, -24.2],
+    [-25.2, -29.8],
+    [-12.8, -40.8],
+    [-10, -44],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 60],
+    [12, 66]
+   ],
+   "postos": [
+    {
+     "x": 12,
+     "z": 60,
+     "ate": null
+    }
+   ],
+   "luta": {
+    "vida": 180,
+    "postura": 120,
+    "corrida": 6.2,
+    "guarda": 0.15,
+    "recuo": 0.55,
+    "riposta": 0.4,
+    "armadura": 0,
+    "cerebro": "shinobi",
+    "ataques": [
+     [
+      "laminaDupla",
+      9,
+      2.0,
+      110,
+      "encadeia"
+     ],
+     [
+      "laminaDupla2",
+      9,
+      2.0,
+      110,
+      "encadeia"
+     ],
+     [
+      "cruzado",
+      11,
+      2.2,
+      140
+     ],
+     [
+      "kunai",
+      6,
+      14,
+      6,
+      "projetil",
+      "x2"
+     ]
+    ]
+   },
+   "aoPerder": "rende",
+   "encontraHaruki": "marco2",
+   "chegadaSemHaruki": null,
+   "nota": "espera Haruki no marco 2 sem limite; depois do Javali segue Haruki e toca o sino junto (vaga reservada)",
+   "solta": null
+  }
+ ],
+ "candidatos": [
+  {
+   "id": "cd.01",
+   "modelo": "ronin",
+   "clan": "kuroha",
+   "cor": "#2a2a3a",
+   "grupo": "g.kuroha1",
+   "x": -10,
+   "z": -132,
+   "yaw": 1.2,
+   "rota": [
+    [-10, -132]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.02",
+   "modelo": "lanceiroBandido",
+   "clan": "kuroha",
+   "cor": "#2a2a3a",
+   "grupo": "g.kuroha1",
+   "x": -7.5,
+   "z": -130.5,
+   "yaw": 1.2,
+   "rota": [
+    [-7.5, -130.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.03",
+   "modelo": "arqueiro",
+   "clan": "kuroha",
+   "cor": "#2a2a3a",
+   "grupo": "g.kuroha1",
+   "x": -12.5,
+   "z": -130.5,
+   "yaw": 1.2,
+   "rota": [
+    [-12.5, -130.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.04",
+   "modelo": "bruto",
+   "clan": "somaya",
+   "cor": "#a0522d",
+   "grupo": "g.somaya",
+   "x": -10,
+   "z": -116,
+   "yaw": 0.9,
+   "rota": [
+    [-10, -116]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.05",
+   "modelo": "soldado",
+   "clan": "somaya",
+   "cor": "#a0522d",
+   "grupo": "g.somaya",
+   "x": -7.5,
+   "z": -114.5,
+   "yaw": 0.9,
+   "rota": [
+    [-7.5, -114.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.06",
+   "modelo": "ronin",
+   "clan": "hibana",
+   "cor": "#e07a20",
+   "grupo": "g.hibana1",
+   "x": -4,
+   "z": -112,
+   "yaw": -2.2,
+   "rota": [
+    [-4, -112]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.07",
+   "modelo": "lanceiro",
+   "clan": "hibana",
+   "cor": "#e07a20",
+   "grupo": "g.hibana1",
+   "x": -1.5,
+   "z": -110.5,
+   "yaw": -2.2,
+   "rota": [
+    [-1.5, -110.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.08",
+   "modelo": "shinobi",
+   "clan": "hasunuma",
+   "cor": "#4f8a7a",
+   "grupo": "g.hasunuma",
+   "x": 14,
+   "z": -18,
+   "yaw": -1.6,
+   "rota": [
+    [14, -18]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.09",
+   "modelo": "lanceiroBandido",
+   "clan": "hasunuma",
+   "cor": "#4f8a7a",
+   "grupo": "g.hasunuma",
+   "x": 16.5,
+   "z": -16.5,
+   "yaw": -1.6,
+   "rota": [
+    [16.5, -16.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.10",
+   "modelo": "arqueiro",
+   "clan": "hasunuma",
+   "cor": "#4f8a7a",
+   "grupo": "g.hasunuma",
+   "x": 11.5,
+   "z": -16.5,
+   "yaw": -1.6,
+   "rota": [
+    [11.5, -16.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.11",
+   "modelo": "soldado",
+   "clan": "iwafune",
+   "cor": "#8a8a6a",
+   "grupo": "g.iwafune",
+   "x": -2,
+   "z": 12,
+   "yaw": 2.6,
+   "rota": [
+    [-2, 12]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.12",
+   "modelo": "soldado",
+   "clan": "iwafune",
+   "cor": "#8a8a6a",
+   "grupo": "g.iwafune",
+   "x": 0.5,
+   "z": 13.5,
+   "yaw": 2.6,
+   "rota": [
+    [0.5, 13.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.13",
+   "modelo": "lanceiro",
+   "clan": "iwafune",
+   "cor": "#8a8a6a",
+   "grupo": "g.iwafune",
+   "x": -4.5,
+   "z": 13.5,
+   "yaw": 2.6,
+   "rota": [
+    [-4.5, 13.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.14",
+   "modelo": "sohei",
+   "clan": "tomori",
+   "cor": "#5a4a7a",
+   "grupo": "g.tomori",
+   "x": -6,
+   "z": 38,
+   "yaw": 0,
+   "rota": [
+    [-6, 38]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.15",
+   "modelo": "lanceiro",
+   "clan": "tomori",
+   "cor": "#5a4a7a",
+   "grupo": "g.tomori",
+   "x": -3.5,
+   "z": 39.5,
+   "yaw": 0,
+   "rota": [
+    [-3.5, 39.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.16",
+   "modelo": "shinobi",
+   "clan": "shiose",
+   "cor": "#3a6ab0",
+   "grupo": "g.shiose",
+   "x": 0,
+   "z": -190,
+   "yaw": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [-4, -146],
+    [-8, -124],
+    [-3, -100],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [4, 44],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.652,
+   "postos": [
+    {
+     "x": 4,
+     "z": 44,
+     "ate": 400
+    }
+   ],
+   "chegadaSemHaruki": 683
+  },
+  {
+   "id": "cd.17",
+   "modelo": "ronin",
+   "clan": "shiose",
+   "cor": "#3a6ab0",
+   "grupo": "g.shiose",
+   "x": 2.5,
+   "z": -188.5,
+   "yaw": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [-4, -146],
+    [-8, -124],
+    [-3, -100],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [4, 44],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.63,
+   "postos": [
+    {
+     "x": 4,
+     "z": 44,
+     "ate": 400
+    }
+   ],
+   "chegadaSemHaruki": 692
+  },
+  {
+   "id": "cd.18",
+   "modelo": "arqueiro",
+   "clan": "yamabe",
+   "cor": "#7a9a3a",
+   "grupo": "g.yamabe",
+   "x": 110,
+   "z": -162,
+   "yaw": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.526,
+   "chegadaSemHaruki": 866
+  },
+  {
+   "id": "cd.19",
+   "modelo": "ronin",
+   "clan": "yamabe",
+   "cor": "#7a9a3a",
+   "grupo": "g.yamabe",
+   "x": 112.5,
+   "z": -160.5,
+   "yaw": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.517,
+   "chegadaSemHaruki": 881
+  },
+  {
+   "id": "cd.20",
+   "modelo": "lanceiro",
+   "clan": "yamabe",
+   "cor": "#7a9a3a",
+   "grupo": "g.yamabe",
+   "x": 107.5,
+   "z": -160.5,
+   "yaw": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.507,
+   "chegadaSemHaruki": 898
+  },
+  {
+   "id": "cd.21",
+   "modelo": "lanceiro",
+   "clan": "kanaya",
+   "cor": "#b03030",
+   "grupo": "g.kanaya",
+   "x": 28,
+   "z": 142,
+   "yaw": -2.4,
+   "rota": [
+    [28, 142]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.22",
+   "modelo": "lanceiroBandido",
+   "clan": "kanaya",
+   "cor": "#b03030",
+   "grupo": "g.kanaya",
+   "x": 30.5,
+   "z": 143.5,
+   "yaw": -2.4,
+   "rota": [
+    [30.5, 143.5]
+   ],
+   "ritmo": 0,
+   "chegadaSemHaruki": null
+  },
+  {
+   "id": "cd.23",
+   "modelo": "ronin",
+   "clan": "kuroha",
+   "cor": "#2a2a3a",
+   "grupo": "g.kuroha2",
+   "x": 0,
+   "z": -190,
+   "yaw": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [-4, -146],
+    [-8, -124],
+    [-3, -100],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.366,
+   "chegadaSemHaruki": 1159
+  },
+  {
+   "id": "cd.24",
+   "modelo": "sohei",
+   "clan": "kuroha",
+   "cor": "#2a2a3a",
+   "grupo": "g.kuroha2",
+   "x": 2.5,
+   "z": -188.5,
+   "yaw": 0,
+   "rota": [
+    [0, -190],
+    [4, -170],
+    [-4, -146],
+    [-8, -124],
+    [-3, -100],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.362,
+   "chegadaSemHaruki": 1171
+  },
+  {
+   "id": "cd.25",
+   "modelo": "soldado",
+   "clan": "himuro",
+   "cor": "#9fc7e8",
+   "grupo": "g.himuro",
+   "x": 110,
+   "z": -162,
+   "yaw": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.37,
+   "chegadaSemHaruki": 1219
+  },
+  {
+   "id": "cd.26",
+   "modelo": "lanceiro",
+   "clan": "himuro",
+   "cor": "#9fc7e8",
+   "grupo": "g.himuro",
+   "x": 112.5,
+   "z": -160.5,
+   "yaw": 0,
+   "rota": [
+    [110, -162],
+    [70, -130],
+    [30, -105],
+    [6, -92],
+    [0, -84],
+    [0, -72],
+    [0, -52],
+    [2, -46],
+    [7, -30],
+    [-2, -22],
+    [3, -14],
+    [2, 4],
+    [8, 28],
+    [10, 50],
+    [12, 66],
+    [6, 80],
+    [22, 96],
+    [22, 112],
+    [10, 124],
+    [26, 138],
+    [16, 152],
+    [22, 164],
+    [22, 168],
+    [22, 188]
+   ],
+   "ritmo": 0.366,
+   "chegadaSemHaruki": 1232
+  }
+ ],
+ "grupos": [
+  {
+   "id": "g.kuroha1",
+   "clan": "kuroha",
+   "papel": "emboscada",
+   "membros": [
+    "cd.01",
+    "cd.02",
+    "cd.03"
+   ],
+   "x": -10,
+   "z": -132,
+   "nota": "esperam atras do fosso de estacas (-2,-138); atacam quem cai"
+  },
+  {
+   "id": "g.somaya",
+   "clan": "somaya",
+   "papel": "briga",
+   "membros": [
+    "cd.04",
+    "cd.05"
+   ],
+   "x": -10,
+   "z": -116,
+   "nota": "brigam com g.hibana1 ate Haruki chegar a 14 m; ai os sobreviventes atacam o mais proximo"
+  },
+  {
+   "id": "g.hibana1",
+   "clan": "hibana",
+   "papel": "briga",
+   "membros": [
+    "cd.06",
+    "cd.07"
+   ],
+   "x": -4,
+   "z": -112
+  },
+  {
+   "id": "g.hasunuma",
+   "clan": "hasunuma",
+   "papel": "emboscada",
+   "membros": [
+    "cd.08",
+    "cd.09",
+    "cd.10"
+   ],
+   "x": 14,
+   "z": -18,
+   "nota": "rede (12,-22) no contorno leste da palicada"
+  },
+  {
+   "id": "g.iwafune",
+   "clan": "iwafune",
+   "papel": "embate",
+   "membros": [
+    "cd.11",
+    "cd.12",
+    "cd.13"
+   ],
+   "x": -2,
+   "z": 12,
+   "nota": "E1 com Daigo as 6:00"
+  },
+  {
+   "id": "g.tomori",
+   "clan": "tomori",
+   "papel": "acampamento",
+   "membros": [
+    "cd.14",
+    "cd.15"
+   ],
+   "x": -6,
+   "z": 38,
+   "nota": "dormem junto da fogueira apagada; fio f.fio1 acorda"
+  },
+  {
+   "id": "g.shiose",
+   "clan": "shiose",
+   "papel": "corredor",
+   "membros": [
+    "cd.16",
+    "cd.17"
+   ],
+   "x": 0,
+   "z": -190,
+   "nota": "E2: morrem para Ren as 6:40"
+  },
+  {
+   "id": "g.yamabe",
+   "clan": "yamabe",
+   "papel": "corredor",
+   "membros": [
+    "cd.18",
+    "cd.19",
+    "cd.20"
+   ],
+   "x": 110,
+   "z": -162,
+   "nota": "E5: o Urso mata os tres no marco 3 as 11:30"
+  },
+  {
+   "id": "g.kanaya",
+   "clan": "kanaya",
+   "papel": "emboscada",
+   "membros": [
+    "cd.21",
+    "cd.22"
+   ],
+   "x": 28,
+   "z": 142,
+   "nota": "rede f.rede2 (21,145) na escadaria final; vingam Tetsu"
+  },
+  {
+   "id": "g.kuroha2",
+   "clan": "kuroha",
+   "papel": "corredor",
+   "membros": [
+    "cd.23",
+    "cd.24"
+   ],
+   "x": 0,
+   "z": -190
+  },
+  {
+   "id": "g.himuro",
+   "clan": "himuro",
+   "papel": "corredor",
+   "membros": [
+    "cd.25",
+    "cd.26"
+   ],
+   "x": 110,
+   "z": -162
+  }
+ ],
+ "monstros": [
+  {
+   "id": "mo.lobos1",
+   "tipo": "lobo",
+   "n": 3,
+   "x": 26,
+   "z": -96,
+   "r": 14
+  },
+  {
+   "id": "mo.lobos2",
+   "tipo": "lobo",
+   "n": 4,
+   "x": -24,
+   "z": 96,
+   "r": 16
+  },
+  {
+   "id": "mo.javali",
+   "tipo": "javali",
+   "n": 1,
+   "x": 30,
+   "z": 58,
+   "r": 14,
+   "chefe": "mini",
+   "arena": {
+    "x": 16,
+    "z": 58,
+    "r": 14
+   },
+   "desperta": "duelo.jun"
+  },
+  {
+   "id": "mo.urso",
+   "tipo": "urso",
+   "n": 1,
+   "x": 44,
+   "z": 112,
+   "r": 14,
+   "chefe": "mini",
+   "arena": {
+    "x": 28,
+    "z": 110,
+    "r": 14
+   },
+   "desperta": "marco3"
+  },
+  {
+   "id": "mo.viboras1",
+   "tipo": "cobra",
+   "n": 5,
+   "pontos": [
+    [20, 22],
+    [26, 28],
+    [30, 38],
+    [24, 44],
+    [32, 30]
+   ]
+  },
+  {
+   "id": "mo.viboras2",
+   "tipo": "cobra",
+   "n": 2,
+   "pontos": [
+    [-3, 83],
+    [-8, 94]
+   ]
+  }
+ ],
+ "infiltrados": [
+  {
+   "id": "in.cinza1",
+   "modelo": "ashigaru",
+   "n": 3,
+   "x": 32,
+   "z": 104
+  },
+  {
+   "id": "in.cinza2",
+   "modelo": "ashigaru",
+   "n": 1,
+   "x": 6,
+   "z": 110
+  },
+  {
+   "id": "in.cinza3",
+   "modelo": "arqueiro",
+   "n": 1,
+   "x": 10,
+   "z": 116
+  }
+ ],
+ "obstaculos": [
+  {
+   "id": "f.troncos",
+   "tipo": "troncos",
+   "pontos": [
+    [18, -70],
+    [18, -66.5],
+    [18, -63]
+   ],
+   "amp": 1.5,
+   "periodo": 5,
+   "arrasta": 12,
+   "dano": 8,
+   "saida": [32, -78]
+  },
+  {
+   "id": "f.ponteCorda",
+   "tipo": "ponteCorda",
+   "x": -34,
+   "z": -58,
+   "rot": 0,
+   "comp": 14,
+   "quebrada": true
+  },
+  {
+   "id": "f.vau",
+   "tipo": "vau",
+   "x": -48,
+   "z": -42,
+   "r": 6,
+   "veloc": 0.75
+  },
+  {
+   "id": "f.palicada",
+   "tipo": "palicada",
+   "x": 6,
+   "z": -22,
+   "rot": 0,
+   "comp": 10,
+   "h": 2.2
+  },
+  {
+   "id": "f.barranco",
+   "tipo": "barranco",
+   "x": -2,
+   "z": 98,
+   "rot": 0.46,
+   "comp": 8,
+   "h": 1.2
+  },
+  {
+   "id": "f.fio1",
+   "tipo": "fioSino",
+   "x": 9,
+   "z": 32,
+   "rot": 0,
+   "comp": 4,
+   "acorda": "g.tomori"
+  },
+  {
+   "id": "f.fio2",
+   "tipo": "fioSino",
+   "x": 10,
+   "z": 108.3,
+   "rot": 1.2,
+   "comp": 4,
+   "acorda": "in.cinza2"
+  },
+  {
+   "id": "f.estacas1",
+   "tipo": "estacas",
+   "x": -2,
+   "z": -138,
+   "r": 1.6,
+   "dano": 30
+  },
+  {
+   "id": "f.estacas2",
+   "tipo": "estacas",
+   "x": 24,
+   "z": 20,
+   "r": 1.6,
+   "dano": 30
+  },
+  {
+   "id": "f.rede1",
+   "tipo": "rede",
+   "x": 12,
+   "z": -22,
+   "r": 1.2,
+   "prende": 2.0,
+   "acorda": "g.hasunuma"
+  },
+  {
+   "id": "f.rede2",
+   "tipo": "rede",
+   "x": 21,
+   "z": 145,
+   "r": 1.2,
+   "prende": 2.0,
+   "acorda": "g.kanaya"
+  },
+  {
+   "id": "f.tora1",
+   "tipo": "tora",
+   "x": 10,
+   "z": 52,
+   "rot": 0.1,
+   "gatilho": [9.5, 47],
+   "dano": 34,
+   "periodo": 3.2,
+   "ciclos": 3
+  },
+  {
+   "id": "f.tora2",
+   "tipo": "tora",
+   "x": 9,
+   "z": 84,
+   "rot": 0.79,
+   "gatilho": [7, 81],
+   "dano": 34,
+   "periodo": 3.2,
+   "ciclos": 3
+  },
+  {
+   "id": "f.pedras",
+   "tipo": "pedras",
+   "de": [6, 108],
+   "ate": [-6, 88],
+   "largura": 1.2,
+   "intervalo": [4, 6],
+   "aviso": 1.2,
+   "veloc": 9,
+   "dano": 26
+  },
+  {
+   "id": "f.vespeiro1",
+   "tipo": "vespeiro",
+   "x": 32,
+   "z": 48,
+   "r": 1.5,
+   "enxame": {
+    "dps": 3,
+    "dur": 10,
+    "raio": 8
+   }
+  },
+  {
+   "id": "f.vespeiro2",
+   "tipo": "vespeiro",
+   "x": -8,
+   "z": 16,
+   "r": 1.5,
+   "enxame": {
+    "dps": 3,
+    "dur": 10,
+    "raio": 8
+   }
+  }
+ ],
+ "zonas": [
+  {
+   "id": "z.nevoaVale",
+   "tipo": "nevoa",
+   "x": 6,
+   "z": 40,
+   "r": 22,
+   "visao": 12
+  },
+  {
+   "id": "z.venenosa",
+   "tipo": "nevoaVenenosa",
+   "x": -6,
+   "z": 86,
+   "r": 12,
+   "dosePor": 3,
+   "dosesMax": 2,
+   "visao": 12
+  },
+  {
+   "id": "z.capinzal",
+   "tipo": "capimSeco",
+   "x": 26,
+   "z": 32,
+   "r": 16,
+   "fogo": {
+    "espalha": 0.8,
+    "raioMax": 10,
+    "queima": 12,
+    "dps": 8
+   }
+  },
+  {
+   "id": "z.lamacal1",
+   "tipo": "lamacal",
+   "x": -6,
+   "z": -102,
+   "r": 7,
+   "veloc": 0.5
+  },
+  {
+   "id": "z.lamacal2",
+   "tipo": "lamacal",
+   "x": 22,
+   "z": 61,
+   "r": 4,
+   "veloc": 0.5
+  }
+ ],
+ "embates": [
+  {
+   "id": "E1",
+   "t": 360,
+   "x": 2,
+   "z": 8,
+   "lados": [
+    [
+     "rv.daigo"
+    ],
+    [
+     "g.iwafune"
+    ]
+   ],
+   "morrem": [
+    "g.iwafune"
+   ],
+   "custo": {
+    "rv.daigo": {
+     "vida": -0.3
+    }
+   },
+   "nota": "um Iwafune foge e sai da prova"
+  },
+  {
+   "id": "E2",
+   "t": 400,
+   "x": 4,
+   "z": 44,
+   "lados": [
+    [
+     "rv.ren"
+    ],
+    [
+     "g.shiose"
+    ]
+   ],
+   "morrem": [
+    "g.shiose"
+   ]
+  },
+  {
+   "id": "E3",
+   "t": 540,
+   "x": 22,
+   "z": 96,
+   "lados": [
+    [
+     "rv.gorou"
+    ],
+    [
+     "rv.hotaru"
+    ]
+   ],
+   "morrem": [
+    "rv.hotaru"
+   ]
+  },
+  {
+   "id": "E4",
+   "t": 630,
+   "x": 22,
+   "z": 112,
+   "lados": [
+    [
+     "in.cinza1"
+    ],
+    [
+     "rv.tetsu"
+    ]
+   ],
+   "morrem": [
+    "rv.tetsu"
+   ]
+  },
+  {
+   "id": "E5",
+   "t": 690,
+   "x": 22,
+   "z": 112,
+   "lados": [
+    [
+     "mo.urso"
+    ],
+    [
+     "g.yamabe"
+    ]
+   ],
+   "morrem": [
+    "g.yamabe"
+   ]
+  }
+ ],
+ "regras": {
+  "vivoSeAproxima": 30,
+  "jun": {
+   "reservaVaga": "mo.javali.morto",
+   "segue": 4.0,
+   "tocaDepois": 1.0
+  },
+  "falha": {
+   "volta": "ultimoMarco",
+   "folgaPorFalha": 30,
+   "folgaMax": 90
+  },
+  "morteHaruki": {
+   "volta": "ultimoMarco",
+   "relogioContinua": true
+  },
+  "rende": [
+   "rv.jun",
+   "rv.reiko",
+   "rv.daigo"
+  ],
+  "foge": [
+   "rv.mizuchi"
+  ]
+ },
+ "cenas": {
+  "abertura": "m1.abertura",
+  "marco1": "m1.marco1",
+  "marco2": "m1.marco2",
+  "marco3": "m1.marco3",
+  "fim": "m1.fim",
+  "falha": "m1.falha",
+  "reiko": "m1.reiko",
+  "jun": "m1.jun",
+  "javali": "m1.javali",
+  "urso": "m1.urso",
+  "mizuchi": "m1.mizuchi"
+ }
+}

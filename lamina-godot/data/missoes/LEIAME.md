@@ -94,3 +94,119 @@ parado); variáveis vão como `{nome}` com nome, nunca por concatenação.
 python3 -m json.tool lamina-godot/data/missoes/f1.json > /dev/null
 python3 -m json.tool lamina-godot/data/dialogos/f1.json > /dev/null
 ```
+
+## m1_prova
+
+`m1_prova.json` é a Missão 1, «A Prova da Floresta» (corrida pelo Sino do Topo). Contrato: `design/missao1/BRIEF.md`
+§6; regras e números: `design/missao1/missao.md`; mapa: `design/missao1/mapa-rota.png`. Canon **Provisório**.
+Coordenadas em metros no espaço de `data/floresta/regiao.json` (x leste, z norte). Tempos em segundos desde a
+largada. Os pontos de rota foram conferidos no `bloqueio.u8` (célula 0) e nos troncos de `terreno.obstaculos`; as
+exceções estão em «Pontos fora da grade» abaixo. O arquivo é gerado por script: mudanças manuais grandes devem
+manter as regras desta seção.
+
+### Raiz
+
+| Campo | Tipo | O que é |
+|---|---|---|
+| `id`, `regiao`, `vagas`, `inicio`, `marcos`, `sino`, `rivais`, `candidatos`, `monstros`, `obstaculos`, `infiltrados`, `cenas` | — | os do BRIEF §6 (detalhes abaixo) |
+| `versao` | int | formato deste arquivo (1) |
+| `canon` | string | `Provisório` |
+| `velBase` | float | m/s do «passo de prova» abstrato dos corredores (1,0). Fórmula F1 do GDD |
+| `paradaMarco` | float | segundos que todo corredor para em cada marco (10) |
+| `portoes` | objeto | `sul`, `oeste`, `leste`: `[x, z]` de onde os candidatos largam |
+| `respiros` | lista | santuários que servem de pausa (`santuario` = id do `regiao.json`, `x`, `z`) |
+| `rotasHaruki` | objeto | polilinhas `[[x, z], …]` de referência para o bot e os testes: `principal`, `a1Troncos`, `seguroVau`, `a2Capinzal`, `a3Vale`. Não aparecem na tela |
+| `grupos` | lista | duplas e trios de candidatos genéricos (abaixo) |
+| `zonas` | lista | áreas com regra própria (névoa, névoa venenosa, capim seco, lamaçal) |
+| `embates` | lista | lutas roteirizadas entre rivais, monstros e infiltrados (abaixo) |
+| `regras` | objeto | parâmetros da prova (abaixo) |
+
+### `marcos[]`
+`id`, `x`, `z`, `r` (raio para tocar com Usar) e **novo** `santuario` (id do santuário vizinho, ou `null`).
+
+### `rivais[]` (nomeados)
+
+| Campo | O que é |
+|---|---|
+| `id`, `modelo`, `clan`, `rota`, `ritmo`, `largada`, `luta`, `encontraHaruki` | os do BRIEF. `rota` passa pelos 3 marcos em ordem e termina no sino (Jun termina no posto do marco 2) |
+| `nome` | nome de exibição (a narrativa pode trocar; o id não muda) |
+| `cor` | cor do clã (`#rrggbb`), para a variante de cor e o mapa |
+| `portao` | `sul`, `oeste` ou `leste` |
+| `postos[]` | `{x, z, ate}`: ponto da `rota` onde o rival espera até o segundo `ate` (`null` = espera Haruki sem limite) |
+| `luta` | `vida`, `postura`, `corrida`, `guarda`, `recuo`, `riposta`, `armadura` (mesmas chaves de `INIMIGOS`), `cerebro` e `ataques[]` = `[nome, dano, alcance (m), arco (°), flags…]`. Flags: `encadeia`, `vermelho`, `derruba`, `baixo`, `quebraGuarda`, `projetil`, `x2` (dois projéteis), `postura30` (só postura), `raio2.2`, `fogo` |
+| `aoPerder` | `rende` (ajoelha e sai da prova, vivo), `morre` ou `foge` (fumaça; continua correndo) |
+| `embate` | id do embate de que participa (opcional) |
+| `chegadaSemHaruki` | segundos em que tocaria o sino se Haruki não interferir (informativo, recalculado pelo script; `null` para Jun) |
+| `solta` | item que cai ao vencê-lo (`erva`, `raiz`, `antidoto`; `null` = nada) |
+| `nota` | comentário para a equipe |
+
+### `candidatos[]` (genéricos)
+`id` (`cd.01`…`cd.26`), `modelo`, `clan`, `cor`, `grupo`, `x`, `z`, `yaw` (posto inicial), `rota`, `ritmo`
+(0 = não corre: fica no posto), `postos[]` (opcional, como nos rivais), `chegadaSemHaruki` (`null` = não corre).
+Os números de luta vêm do modelo (`GEN` no GDD §2.6). Nenhum é do clã Shirahane.
+
+### `grupos[]`
+`id`, `clan`, `papel` (`emboscada`, `briga`, `acampamento`, `embate`, `corredor`), `membros[]`, `x`, `z`, `nota`.
+O grupo acorda junto (regra de `adversarios.md` §2.6). Um `fioSino`/`rede` com `acorda` igual ao id acorda o grupo.
+
+### `monstros[]`
+`id`, `tipo` (`lobo`, `javali`, `urso`, `cobra`), `n`, e `x`, `z`, `r` (casa e raio do encontro) **ou** `pontos[]`
+(um bicho por ponto, víboras). Novos: `chefe: "mini"`, `arena {x, z, r}` (onde a luta acontece) e `desperta`
+(`duelo.jun` = entra no duelo de Jun; `marco3` = sai quando Haruki toca o marco 3).
+
+### `infiltrados[]`
+`id`, `modelo`, `n`, `x`, `z`. Corvos de Cinza: morrem normalmente.
+
+### `obstaculos[]`
+
+| `tipo` | Campos | Regra (GDD §2.8) |
+|---|---|---|
+| `troncos` | `pontos[]`, `amp` (m), `periodo` (s), `arrasta` (m), `dano`, `saida [x,z]` | troncos à deriva que oscilam no eixo x; cair na água arrasta e solta na `saida` |
+| `ponteCorda` | `x`, `z`, `rot`, `comp`, `quebrada` | ponte de corda partida: não passa; desvio pelo `vau` |
+| `vau` | `x`, `z`, `r`, `veloc` | água rasa: velocidade × `veloc` |
+| `palicada` | `x`, `z`, `rot`, `comp`, `h` | paliçada caída: parede a contornar |
+| `barranco` | `x`, `z`, `rot`, `comp`, `h` | muro baixo de `h` m: só passa escalando (borda) |
+| `fioSino` | `x`, `z`, `rot`, `comp`, `acorda` | tocar (sem pular) acorda o grupo `acorda` |
+| `estacas` | `x`, `z`, `r`, `dano` | fosso coberto: dano e derruba |
+| `rede` | `x`, `z`, `r`, `prende` (s), `acorda` | prende Haruki e acorda o grupo |
+| `tora` | `x`, `z`, `rot`, `gatilho [x,z]`, `dano`, `periodo`, `ciclos` | tora em pêndulo; golpe vermelho |
+| `pedras` | `de`, `ate`, `largura`, `intervalo [min,max]`, `aviso`, `veloc`, `dano` | pedras rolando numa faixa; vermelho |
+| `vespeiro` | `x`, `z`, `r`, `enxame {dps, dur, raio}` | tocar/acertar solta o enxame |
+
+`rot` em radianos (0 = a peça corre no eixo x). `comp` em metros.
+
+### `zonas[]`
+`id`, `tipo`, `x`, `z`, `r` e: `nevoa` → `visao` (m); `nevoaVenenosa` → `dosePor` (s), `dosesMax`, `visao`;
+`capimSeco` → `fogo {espalha (m/s), raioMax (m), queima (s), dps}`; `lamacal` → `veloc` (multiplicador).
+
+### `embates[]`
+`id`, `t` (segundo da prova), `x`, `z`, `lados` (dois grupos de ids: rivais, grupos `g.*`, monstros `mo.*` ou
+infiltrados `in.*`), `morrem[]` (resultado se Haruki não estiver perto), `custo` opcional (`{id: {vida: −0,3}}`),
+`nota`. Se Haruki está a ≤ `regras.vivoSeAproxima` m na hora, a luta é simulada de verdade; se um dos lados já
+saiu da prova, o embate não acontece.
+
+### `regras`
+
+| Campo | O que é |
+|---|---|
+| `vivoSeAproxima` | distância (m) que torna um embate «vivo» |
+| `jun.reservaVaga` | evento que reserva a vaga de Jun (`mo.javali.morto`) |
+| `jun.segue`, `jun.tocaDepois` | distância (m) em que Jun acompanha Haruki; segundos depois de Haruki em que ele toca o sino |
+| `falha.volta`, `falha.folgaPorFalha`, `falha.folgaMax` | ao falhar, volta ao último marco; cada falha atrasa os corredores vivos em `folgaPorFalha` s, até `folgaMax` |
+| `morteHaruki.volta`, `morteHaruki.relogioContinua` | ao morrer, Haruki volta ao último marco e o relógio da prova não para |
+| `rende[]`, `foge[]` | ids que se rendem ou fogem em vez de morrer |
+
+### `cenas`
+`abertura`, `marco1`, `fim`, `falha` (BRIEF) e as propostas `marco2`, `marco3`, `reiko`, `jun`, `javali`, `urso`,
+`mizuchi`. Ids em `data/dialogos/m1.json` (narrativa); uma cena que não existir lá é ignorada.
+
+### Pontos fora da grade (conhecidos)
+- Ponte do Ronin `(0, −72) → (0, −52)`: é superfície (ponte); o chão por baixo é água.
+- Troncos e Sango: `(18, −75,5) → (18, −56)` e `(20, −80) → (20, −66)` cruzam água funda de propósito.
+- Fim da escadaria `(16, 152) → (22, 164)`: a grade marca a faixa z ≈ 159 como declive embaixo dos degraus
+  (superfície `escada`). O caminho existe no jogo web; a cena deve conferir o colisor.
+
+### Validação
+```sh
+python3 -m json.tool lamina-godot/data/missoes/m1_prova.json > /dev/null
+```
