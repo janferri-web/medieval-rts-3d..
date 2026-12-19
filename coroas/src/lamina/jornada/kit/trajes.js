@@ -15,7 +15,6 @@
 // Tudo em MeshStandardMaterial compartilhado; uma malha por material em cada osso (geometria fundida).
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { createKatana, createScabbard } from "../../general/katana.js";
 import { ARMAS } from "../dados/armas.js";
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -48,10 +47,10 @@ const PALETA = {
   latao: { color: 0x7a6331, metalness: 0.75, roughness: 0.45 },
   palha: { color: 0x9a8760, roughness: 0.95, map: "palha" },
   palhaVelha: { color: 0x75684b, roughness: 1, map: "palha" },
-  indigo: { color: 0x1f2a3e, roughness: 1 },
-  panoEscuro: { color: 0x17181b, roughness: 0.95 },
-  panoCinza: { color: 0x3b3934, roughness: 1 },
-  panoBranco: { color: 0xc4bdae, roughness: 0.95 },
+  indigo: { color: 0x1f2a3e, roughness: 1, map: "pano" },
+  panoEscuro: { color: 0x17181b, roughness: 0.95, map: "pano" },
+  panoCinza: { color: 0x3b3934, roughness: 1, map: "pano" },
+  panoBranco: { color: 0xc4bdae, roughness: 0.95, map: "pano" },
   kesa: { color: 0x6a5530, roughness: 0.85, map: "kesa" },
   corda: { color: 0x8c7752, roughness: 1, map: "corda" },
   cordaEscura: { color: 0x5a4a33, roughness: 1, map: "corda" },
@@ -108,6 +107,20 @@ function canvasTex(key, w, h, draw, repeat = [1, 1]) {
 }
 
 function textura(nome) {
+  if (nome === "pano")
+    // trama de algodão: ruído fino + fios, quase neutro (multiplica a cor)
+    return canvasTex("pano", 64, 64, (g, w, h) => {
+      const img = g.createImageData(w, h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const n = hash(x * 7.1 + y * 13.7) * 0.5 + hash(x * 3.3) * 0.25 + hash(y * 5.9 + 1) * 0.25;
+          const v = 205 + n * 50 - (x % 2 === 0 ? 8 : 0) - (y % 3 === 0 ? 6 : 0);
+          const i = (y * w + x) * 4;
+          img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.min(255, v);
+          img.data[i + 3] = 255;
+        }
+      g.putImageData(img, 0, 0);
+    }, [3, 3]);
   if (nome === "odoshi")
     // kebiki odoshi: cordões de seda verticais, cerrados, com o trançado e a sombra entre eles
     return canvasTex("odoshi", 64, 32, (g, w, h) => {
@@ -342,7 +355,8 @@ function tubo(pts, r, radial = 6, seg = null) {
 
 /** corda torcida: tubo com sulcos helicoidais na espessura */
 function cordaTorcida(pts, r, voltas = 30) {
-  const g = tubo(pts, r, 6, Math.max(12, pts.length * 8));
+  // o torcido é amostrado ~2× por volta (a textura da corda faz o resto): leve para o celular
+  const g = tubo(pts, r, 5, Math.round(clamp(voltas * 2.2, 12, Math.max(12, pts.length * 8))));
   const p = g.getAttribute("position"), n = g.getAttribute("normal"), uv = g.getAttribute("uv");
   for (let i = 0; i < p.count; i++) {
     const k = 0.28 * Math.sin(uv.getX(i) * voltas * Math.PI * 2 + uv.getY(i) * Math.PI * 4);
@@ -539,6 +553,13 @@ export function medidas(a) {
   // tronco: fatias (sem braços: os braços pesam nos ossos do braço)
   const tp = pontosRepouso(a, ["chest", "spineMid", "spineLow", "hips", "clavicle_L", "clavicle_R"]);
   M.ptsTronco = tp;
+  // perfil da frente (todas as malhas: tabardo, cinto, coxas) por altura, numa faixa central
+  const todos = pontosRepouso(a, a.inst.lods[0].skeleton.bones.map((b) => b.name), 0);
+  M.frente = (y0, y1, xmax) => {
+    let z = -1;
+    for (let i = 0; i < todos.length; i += 3) if (todos[i + 1] >= y0 && todos[i + 1] < y1 && Math.abs(todos[i]) < xmax && todos[i + 2] > z) z = todos[i + 2];
+    return z;
+  };
   M.fatia = (y0, y1) => {
     const hw = [], z = [];
     for (let i = 0; i < tp.length; i += 3)
@@ -806,16 +827,30 @@ function capuz(kit, M, o) {
     const back = Math.max(0, -Math.cos(th));
     // pico caído atrás (pano solto) e dobras irregulares
     const bump = pico * Math.exp(-Math.pow((ph - 0.32) / 0.16, 2)) * back * back;
-    const dob = 1 + dobras * (0.03 * Math.sin(th * 7 + ph * 4) + 0.018 * Math.sin(th * 13 - ph * 7 + 1.3)) * sstep(0.08, 0.7, ph);
+    // dobras: sulcos que descem do alto, mais fundos embaixo; vincos finos cruzados
+    const dob = 1 + dobras * (0.055 * Math.pow(Math.abs(Math.sin(th * 4.5 + ph * 2.2)), 3) - 0.02 + 0.022 * Math.sin(th * 11 - ph * 9 + 1.3) + 0.012 * Math.sin(th * 17 + ph * 13)) * sstep(0.1, 0.75, ph);
     const hx = rx * r * dob + bump * 0.012 * s, hz = rz * r * dob + bump * 0.035 * s;
     const nx = 0.072 * s * dob, nz = 0.078 * s * dob;
-    const x = Math.sin(th) * lerp(hx, nx, pesc);
-    const z = lerp(cz, nzc, pesc) + Math.cos(th) * lerp(hz, nz, pesc);
-    p.set(x, y - pesc * 0.06 * s + bump * 0.012 * s, z);
+    let x = Math.sin(th) * lerp(hx, nx, pesc);
+    let z = lerp(cz, nzc, pesc) + Math.cos(th) * lerp(hz, nz, pesc);
+    const yy = y - pesc * 0.06 * s + bump * 0.012 * s;
+    // rosto (nariz, queixo, barba) não atravessa o pano: abaixo da testa, na frente, fica por fora do contorno real
+    if (Math.cos(th) > -0.2 && yy < M.cab.y + 0.06 * s && yy > M.cab.y - 0.16 * s) {
+      const k = Math.round(ph * 200);
+      let R = rosto.get(k);
+      if (!R) rosto.set(k, (R = contornoCab(M, yy, 32, cz, 0.01)));
+      const rr = Math.hypot(x, z - cz), rmin = R(th) + folga * 0.8 + 0.004 * s;
+      if (rr < rmin) {
+        x *= rmin / rr;
+        z = cz + (z - cz) * (rmin / rr);
+      }
+    }
+    p.set(x, yy, z);
   };
+  const rosto = new Map();
   const p = V();
   const aberto = !!o.rostoAberto;
-  const nu = 36, nv = 22;
+  const nu = 48, nv = 24;
   const pos = [], idx = [], uvs = [];
   const yTopOpen = aberto ? eyeY + (o.testa ?? 0.042) * s : eyeY + fenda * 0.55;
   const yBotOpen = aberto ? M.cab.y - 0.08 * s : eyeY - fenda * 0.45;
@@ -883,7 +918,7 @@ function manto(kit, M, o = {}) {
     if (!c) cache.set(u, (c = caminhoManto(M, th, folga, y0, r0)));
     const cs = Math.cos(th);
     const front = Math.max(0, cs);
-    let len = comp * (1 - 0.35 * front) * (cs > 0 ? o.frente ?? 1 : o.costas ?? 1);
+    let len = comp * (1 - 0.35 * front) * (cs > 0 ? o.frente ?? 1 : o.costas ?? 1) * lerp(o.lados ?? 1, 1, Math.abs(cs));
     if (rasg) len *= 1 - rasg * 0.28 * hash((Math.round(u * nu) % nu) * 2.3 + (o.seed ?? 0)) * sstep(0.6, 1, v);
     const q = c.em(ini + v * len);
     const dob = (o.dobras ?? 0.6) * 0.012 * s * Math.sin(th * 9 + (o.seed ?? 0)) * sstep(0, 0.5, (ini + v * len) / (comp + ini));
@@ -1223,8 +1258,8 @@ function couraca(kit, M, o = {}) {
       for (let j = 0; j < n; j++) {
         const yj = D.yB + ((j + 0.5) / n) * (D.yLames - D.yB);
         const hj = (D.yLames - D.yB) / n;
-        for (let i = 0; i < 26; i++) {
-          const th = ((i + 0.5) / 26 - 0.5) * Math.PI * 2;
+        for (let i = 0; i < 18; i++) {
+          const th = ((i + 0.5) / 18 - 0.5) * Math.PI * 2;
           const p = V();
           D.Sy(th, yj - hj * 0.3, 0.004 * s, p);
           kit.add(o.rebite ?? "ferroGasto", new T.OctahedronGeometry(0.0045 * s, 0).translate(p.x, p.y, p.z));
@@ -1352,12 +1387,26 @@ function cintura(M, folga) {
   return { zF, zB, zc, d, w, at };
 }
 
+/** cintura real (contorno polar dos pontos do tronco, o maior entre as alturas da faixa) */
+function cinturaReal(M, y, h, folga) {
+  const s = M.s;
+  const zc = (M.tronco.zF + M.tronco.zB) / 2;
+  const Rs = [-0.5, 0, 0.5].map((k) => contornoCab(M, y + k * h, 32, zc, Math.max(0.012, h * 0.3 / s), M.ptsTronco));
+  const R = (th) => Math.max(...Rs.map((f) => f(th))) + folga * s;
+  return {
+    zc,
+    R,
+    zF: zc + R(0),
+    at: (th, yy, p) => p.set(Math.sin(th) * R(th), yy, zc + Math.cos(th) * R(th)),
+  };
+}
+
 /** faixa (obi) na cintura: pano largo com nó na frente */
 function obi(kit, M, mat, o = {}) {
   const s = M.s;
   const y = o.y ?? M.spineLow.y + 0.02 * s;
   const h = (o.alt ?? 0.07) * s;
-  const C = cintura(M, o.folga ?? 0.014);
+  const C = cinturaReal(M, y, h, o.folga ?? 0.012);
   kit.add(mat, grade(32, 2, (u, v, p) => {
     const th = u * Math.PI * 2;
     C.at(th, y + (v - 0.5) * h + 0.004 * s * Math.sin(th * 3), p);
@@ -1377,14 +1426,14 @@ function obi(kit, M, mat, o = {}) {
 function cintoCorda(kit, M, mat = "corda", o = {}) {
   const s = M.s;
   const y = M.spineLow.y + (o.dy ?? 0.0) * s;
-  const C = cintura(M, 0.014);
+  const C = cinturaReal(M, y, 0.04 * s, 0.014);
   for (const dy of [0.012, -0.014]) {
     const pts = [];
     for (let i = 0; i <= 24; i++) {
       const th = (i / 24) * Math.PI * 2;
       pts.push(C.at(th, y + dy * s + 0.006 * s * Math.sin(th * 2), V()));
     }
-    kit.add(mat, cordaTorcida(pts, 0.009 * s, 60));
+    kit.add(mat, cordaTorcida(pts, 0.009 * s, 40));
   }
   const nx = -0.05 * s;
   kit.add(mat, new T.SphereGeometry(0.018 * s, 6, 5).translate(nx, y, C.zF + 0.006 * s));
@@ -1441,6 +1490,62 @@ function golaQuimono(kit, M, mat, o = {}) {
       D.Sy(th, y, 0.006 * s + Math.max(0, D.yB - y) * 0.25, p);
     }));
   }
+}
+
+/**
+ * uwagi: o corpo do quimono cobrindo o peito (fechado em V sob a gola), justo no contorno real do
+ * tronco — esconde brasões e fivelas europeias do modelo.
+ */
+function uwagi(kit, M, mat, o = {}) {
+  const s = M.s;
+  const zc = (M.tronco.zF + M.tronco.zB) / 2;
+  const yB = M.spineLow.y + 0.0 * s;
+  const yN = M.neck.y - 0.03 * s;
+  const yX = M.chest.y - 0.01 * s;
+  const A = o.abertura ?? 1.35; // até onde vai para os lados (rad)
+  const folga = (o.folga ?? 0.012) * s;
+  const cont = new Map();
+  const R = (th, y) => {
+    const k = Math.round((y - yB) / (0.02 * s));
+    let f = cont.get(k);
+    if (!f) {
+      const yk = yB + k * 0.02 * s;
+      const fs = [-0.025, 0, 0.025].map((d) => contornoCab(M, yk + d * s, 32, zc, 0.014, M.ptsTronco));
+      cont.set(k, (f = (t) => Math.max(...fs.map((g) => g(t)))));
+    }
+    return f(th);
+  };
+  kit.add(mat, grade(28, 16, (u, v, p) => {
+    const th = (u - 0.5) * 2 * A;
+    const a = Math.abs(th) / A;
+    // borda de cima em V: no meio desce até o cruzamento da gola
+    const yTop = lerp(yX, yN, Math.pow(a, 0.7));
+    const y = lerp(yB, yTop, v);
+    const r = R(th, y) + folga + 0.004 * s * Math.sin(th * 7 + v * 5) * v;
+    p.set(Math.sin(th) * r, y, zc + Math.cos(th) * r);
+  }));
+}
+
+/**
+ * maedare: avental de pano pendurado do obi na frente (cobre o tabardo do modelo); preso ao quadril.
+ */
+function maedare(kit, M, mat, o = {}) {
+  const s = M.s;
+  const y0 = M.spineLow.y - 0.01 * s;
+  const L = (o.comp ?? 0.34) * s;
+  const W = (o.larg ?? 0.3) * s;
+  const prof = [];
+  for (let i = 0; i <= 8; i++) {
+    const y = y0 - (i / 8) * L;
+    prof.push(M.frente(y - 0.03 * s, y + 0.03 * s, W * 0.5));
+  }
+  // o pano cai reto: não pode recuar ao descer
+  for (let i = 1; i <= 8; i++) prof[i] = Math.max(prof[i], prof[i - 1] - 0.004 * s);
+  kit.add(mat, grade(10, 8, (u, v, p) => {
+    const x = (u - 0.5) * W;
+    const z = prof[Math.round(v * 8)] + 0.014 * s + 0.01 * s * v - Math.pow(Math.abs(u - 0.5) * 2, 2) * 0.03 * s + 0.003 * s * Math.sin(u * 19);
+    p.set(x * (1 + 0.08 * v), y0 - v * L, z);
+  }));
 }
 
 /** kesa (faixa de monge) em diagonal do ombro esquerdo ao quadril direito, e o juzu (contas) */
@@ -2042,17 +2147,17 @@ const OCULTA = { capuzRasgado: 0.98, shinobi: 0.92, zukin: 1.0, kabuto: 1, kabut
 
 /** composição de cada traje (ids das peças) e o clipe de espera sugerido */
 export const PRESETS = {
-  heroi: { cabeca: "sugegasa", peito: "quimono", cintura: "obi", arma: "katana", arma2: "saya", clipe: "swIdle" },
-  bandido: { cabeca: "capuzRasgado", cintura: "cintoCorda", arma: "katanaGasta", arma2: "sayaGasta", clipe: "swIdle" },
-  lanceiroBandido: { cabeca: "kasaPalha", cintura: "cintoCorda", arma: "yari", clipe: "spIdle" },
-  ashigaru: { cabeca: "jingasa", peito: "okegawa", ombros: "sodeLeve", cintura: "kusazuriLeve", arma: "yari", clipe: "spIdle" },
+  heroi: { cabeca: "sugegasa", peito: "quimono", cintura: "obi", avental: "indigo:#1a2233", arma: "katana", arma2: "saya", clipe: "swIdle" },
+  bandido: { cabeca: "capuzRasgado", peito: "quimonoGasto", cintura: "cintoCorda", arma: "katanaGasta", arma2: "sayaGasta", clipe: "swIdle" },
+  lanceiroBandido: { cabeca: "kasaPalha", peito: "quimonoGasto", cintura: "cintoCorda", avental: "panoCinza:#3e3a33", arma: "yari", clipe: "spIdle" },
+  ashigaru: { cabeca: "jingasa", peito: "okegawa", ombros: "sodeLeve", cintura: "kusazuriLeve", avental: "indigo:#222a3a", arma: "yari", clipe: "spIdle" },
   arqueiro: { cabeca: "jingasa", peito: "okegawaLeve", cintura: "kusazuriLeve", costas: "yebira", arma: "yumi", clipe: "arIdle" },
   shinobi: { cabeca: "shinobi", peito: "faixaShinobi", arma: "ninjato", arma2: "sayaNinjato", clipe: "swIdle" },
   samurai: { cabeca: "kabuto", rosto: "menpo", peito: "do", ombros: "sode", cintura: "kusazuri", arma: "katana", arma2: "saya", clipe: "swIdle" },
   ronin: { cabeca: "sugegasaVelha", peito: "mino", cintura: "obiGasto", arma: "katana", arma2: "wakizashiSaya", clipe: "swIdle" },
   sohei: { cabeca: "zukin", peito: "kesa", cintura: "obiBranco", arma: "naginata", clipe: "spIdle" },
   mestre: { cabeca: "cabeloPreso", peito: "quimonoFantasma", cintura: "obiFantasma", arma: "katanaLonga", arma2: "sayaFantasma", clipe: "swIdle", fantasma: true },
-  brutamontes: { cabeca: "hachimaki", peito: "coleteCorda", arma: "kanabo", clipe: "swGuard" },
+  brutamontes: { cabeca: "hachimaki", peito: "coleteCorda", arma: "kanabo", clipe: "swIdle" },
   comandante: { cabeca: "kabutoKuwagata", rosto: "menpoInteiro", peito: "doOrnado", ombros: "sodeOrnado", cintura: "kusazuriOrnado", costas: "sashimono", arma: "odachi", arma2: "saya", clipe: "swIdle" },
 };
 
@@ -2108,7 +2213,7 @@ export function equiparTraje(avatar, traje, opts = {}) {
       break;
     case "capuzRasgado":
       capuz(cab, Mh, { mat: "panoCinza", folga: 0.016, rostoAberto: true, dobras: 1.4, pico: 1.2 });
-      manto(peito, M, { mat: "panoCinza", comp: 0.3, topo: 0.05, rasgado: 1, dobras: 1.4, seed: 5, frente: 0.85, inflar: 0.01 });
+      manto(peito, M, { mat: "panoCinza", comp: 0.3, topo: 0.05, rasgado: 1, dobras: 1.6, seed: 5, frente: 0.85, lados: 0.75, inflar: 0.01 });
       break;
     case "shinobi": {
       const c = capuz(cab, Mh, { mat: "panoEscuro", folga: 0.006, faixa: "panoEscuro:#0e0f11", pico: 0.2, dobras: 0.6 });
@@ -2118,7 +2223,7 @@ export function equiparTraje(avatar, traje, opts = {}) {
     }
     case "zukin": {
       const c = capuz(cab, Mh, { mat: "panoBranco", folga: 0.012, dobras: 1.6, olhos: 0.05, fenda: 0.032, pico: 1 });
-      manto(peito, M, { mat: "panoBranco", comp: 0.27, topo: 0.05, dobras: 1.2, frente: 0.9, inflar: 0.01 });
+      manto(peito, M, { mat: "panoBranco", comp: 0.27, topo: 0.05, dobras: 1.6, frente: 0.9, lados: 0.5, inflar: 0.01, seed: 2 });
       extras.push(["head", caudaPano(c, Mh, "panoBranco", animar, { largura: 0.09, comp: 0.3, rigido: 0.6 })]);
       break;
     }
@@ -2150,7 +2255,12 @@ export function equiparTraje(avatar, traje, opts = {}) {
       D = couraca(peito, M, { mat: "lacaMarrom", lames: 4, borda: "couroEscuro" });
       break;
     case "quimono":
+      uwagi(peito, M, "indigo:#1d2638");
       golaQuimono(peito, M, "indigo:#1a2233");
+      break;
+    case "quimonoGasto":
+      uwagi(peito, M, "panoCinza:#46413a", { abertura: 1.2 });
+      golaQuimono(peito, M, "panoCinza:#3a362f");
       break;
     case "quimonoFantasma":
       golaQuimono(peito, M, "cabelo", { haori: "cabelo" });
@@ -2165,6 +2275,7 @@ export function equiparTraje(avatar, traje, opts = {}) {
       coleteCorda(peito, M, {});
       break;
     case "faixaShinobi":
+      uwagi(peito, M, "panoEscuro:#141518", { abertura: 1.5 });
       obi(peito, M, "panoEscuro:#101114", { no: false, alt: 0.06 });
       golaQuimono(peito, M, "panoEscuro:#0f1012", { juban: false });
       break;
@@ -2200,7 +2311,7 @@ export function equiparTraje(avatar, traje, opts = {}) {
       kusazuri(kitDe, M, D ?? superficieDo(M), { mat: "laca", odoshi: "odoshiVermelho", rows: 5, n: 6, comp: 0.3, kebiki: true, lameBorda: "laca", hishinui: "panoBranco" });
       break;
     case "obi":
-      obi(kitDe("spineLow"), M, "indigo:#20283a");
+      obi(kitDe("spineLow"), M, "panoCinza:#5b4a35");
       break;
     case "obiGasto":
       obi(kitDe("spineLow"), M, "panoCinza:#4a4238");
@@ -2215,6 +2326,7 @@ export function equiparTraje(avatar, traje, opts = {}) {
       cintoCorda(kitDe("spineLow"), M, "corda");
       break;
   }
+  if (P.avental) maedare(kitDe("hips"), M, P.avental, {});
   switch (P.costas) {
     case "yebira":
       yebira(peito, M, D, {});
@@ -2264,7 +2376,8 @@ export function equiparTraje(avatar, traje, opts = {}) {
   };
   switch (armaId) {
     case "katana":
-      arma = naMao(createKatana());
+      // a espada de jornada (mesmo modelo dos dados), fundida por material: poucas chamadas de desenho
+      arma = naMao(criarEspadaJornada(ARMAS.andarilho?.modelo ?? {}));
       break;
     case "katanaGasta":
       arma = naMao(criarEspadaJornada({ lamina: 0.7, curva: 0.02, largura: 0.032, cabo: 0.24, tsuba: "quadrada", fio: "#9a9c9a", tsukaCor: "#3a2c22", gasta: 1, tsubaMat: "ferroGasto" }));
@@ -2303,8 +2416,10 @@ export function equiparTraje(avatar, traje, opts = {}) {
   }
   // bainha na cintura esquerda: boca à frente, ponteira para trás e para baixo, fio para cima
   const presaBainha = (scab, slot, dx = 0, dy = 0, dz = 0, ang = 0) => {
-    const C = cintura(M, 0.02);
-    const boca = V(C.w * 0.9 + dx * s, M.spineLow.y - 0.005 * s + dy * s, C.zc + C.d * 0.6 + dz * s);
+    // a boca da bainha no obi, à frente do quadril esquerdo
+    const yb = M.spineLow.y - 0.005 * s;
+    const C = cinturaReal(M, yb, 0.06 * s, 0.022);
+    const boca = C.at(1.05, yb, V()).add(V(dx * s, dy * s, dz * s));
     const dir = V(0.07, -0.62 - ang, -1).normalize(); // ~32° para baixo, atrás do quadril esquerdo
     const x = V(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
     const m4 = new T.Matrix4().makeBasis(x, dir, V().crossVectors(x, dir)).setPosition(boca);
@@ -2329,8 +2444,7 @@ export function equiparTraje(avatar, traje, opts = {}) {
         const sc = criarSayaJornada(ARMAS.tempestade.modelo, { cabo: false });
         armaSec = nasCostas(sc, "saya", -1, 0.62);
       } else {
-        const sc = createScabbard();
-        sc.userData.hilt.visible = false;
+        const sc = criarSayaJornada(ARMAS.andarilho?.modelo ?? {}, { cabo: false });
         armaSec = presaBainha(sc, "saya");
       }
       break;
@@ -2341,9 +2455,7 @@ export function equiparTraje(avatar, traje, opts = {}) {
       armaSec = nasCostas(criarSayaJornada({ lamina: 0.5, curva: 0, largura: 0.033, sayaCor: "#121212", tsukaCor: "#121214" }, { cabo: false }), "saya", -1, 0.8);
       break;
     case "wakizashiSaya": {
-      const k = createScabbard();
-      k.userData.hilt.visible = false;
-      presaBainha(k, "saya");
+      presaBainha(criarSayaJornada(ARMAS.andarilho?.modelo ?? {}, { cabo: false }), "saya");
       armaSec = presaBainha(criarSayaJornada(ARMAS.wakizashi.modelo, { cabo: true }), "wakizashi", -0.015, 0.022, 0.035, -0.1);
       break;
     }

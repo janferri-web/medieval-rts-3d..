@@ -11,6 +11,33 @@ As mecânicas foram calibradas a partir dos vídeos de referência dos jogos de 
 - pulo e escalada com a mão na borda;
 - câmera de três quartos no duelo.
 
+## Jornada: A Floresta dos Antigos
+
+Botão «Jornada: A Floresta dos Antigos» no menu. Mundo semiaberto de 400 × 450 m com relevo, rio,
+cachoeira e doze locais ligados por trilhas: Caminho dos Cedros, Riacho das Pedras, Ponte do Ronin,
+Templo Budista Abandonado, Clareira dos Guerreiros, Bosque de Bambu, Cachoeira Sagrada, Gruta dos
+Ancestrais, Aldeia Abandonada, Acampamento dos Mercenários, Escadaria dos Espíritos e Dojo das Folhas
+Vermelhas.
+
+- **Encontros**: os inimigos esperam em casa. Veem de longe à frente e mal percebem quem chega por
+  trás andando devagar; o golpe pelas costas em quem não viu é um **assassinato**. Acordados, lutam
+  em grupo; se você fugir para longe, desistem e voltam curados.
+- **Tipos**: bandido (chuta), lanceiro bandido e ashigaru (lança), arqueiro (mira com brilho e
+  atira; a guarda defende a flecha), shinobi (kunai, fumaça e reaparece pelas costas), brutamontes
+  (kanabō), samurai (guarda e contra-ataque). Cada um com traje e arma japoneses próprios.
+- **Mini-chefes**: Ronin da Ponte, Monge Guardião (naginata), Mestre Ancestral (fantasma com lâmina
+  de energia vermelha: esquive), Comandante Kurogane (golpe no chão em área e reforços).
+  **Chefe da região**: General Silencioso, no dojo.
+- **Recompensas**: caem no chão onde o chefe caiu e são pegas à mão (`G`). Armas e vestes vão para a
+  bolsa; pergaminhos ensinam técnicas (Clarão, Redemoinho, Saltos do Falcão, Corte da Raiz).
+- **Bolsa** (`I`/`B`/`M`): examinar, comparar com a arma equipada (▲ melhor, ▼ pior), empunhar ou
+  levar na cintura, vestir; carga total com o efeito na esquiva e no fôlego; aba Mapa.
+- **Fôlego** (barra verde): golpes, corrida, esquiva, pulo e guarda gastam; zerado, o herói fica
+  exausto por um instante. Armas pesadas golpeiam mais devagar e cansam mais; carga alta encurta a
+  esquiva.
+- **Santuários** (`G`): curam, guardam o ponto de retorno e devolvem ao posto, inteiros, os grupos
+  ainda não vencidos (grupo vencido fica vencido). Na morte, o herói volta ao último santuário.
+
 ## Como rodar
 
 ```bash

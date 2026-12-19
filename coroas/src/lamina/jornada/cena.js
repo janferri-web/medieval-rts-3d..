@@ -411,7 +411,7 @@ export async function criarCena(scene, R, { quality = 1, anisotropy = 4, onProgr
   const floras = criarVegetacao(R, group, quality);
 
   // luz: manhã nublada de floresta (sol baixo e morno, céu frio)
-  const hemi = new T.HemisphereLight(0xb8c8d8, 0x3a3a2a, 1.0);
+  const hemi = new T.HemisphereLight(0xb8c8d8, 0x7a7658, 1.2);
   group.add(hemi);
   const sun = new T.DirectionalLight(0xffe2b8, 2.4);
   sun.castShadow = true;
@@ -481,6 +481,9 @@ export async function criarCena(scene, R, { quality = 1, anisotropy = 4, onProgr
       group.visible = on;
       if (on) {
         antes = { fog: scene.fog, bg: scene.background };
+        // (as vistas da arena mexem na cor da neblina da cena: volta às cores da floresta)
+        fog.color.setHex(0xaab8b4);
+        bg.setHex(0xaab8b4);
         scene.fog = fog;
         scene.background = bg;
       } else if (antes) {

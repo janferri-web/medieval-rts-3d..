@@ -86,6 +86,11 @@ Avatar.extraClips = {
   branor: BLADE_FOE_CLIPS,
   cav_leve: BLADE_FOE_CLIPS,
 };
+// jornada: os inimigos chutam e giram com os mesmos cortes do herói (chute, giro, estocada)
+for (const v of ["espadachim", "lanceiro", "arqueiro", "branor", "pirata_veterano", "cav_pesada"]) {
+  const { blKick, blSpin, blThrust, blHeavy, blCutL3, blLeapCleave } = BLADE_KAEL_CLIPS;
+  Avatar.extraClips[v] = { ...Object.fromEntries(Object.entries({ blKick, blSpin, blThrust, blHeavy, blCutL3, blLeapCleave }).filter(([, c]) => c)), ...Avatar.extraClips[v] };
+}
 const assets = new CharacterAssets();
 let eq, arena;
 // os modelos só da jornada carregam quando ela começa
@@ -177,7 +182,7 @@ function createView(actor) {
     if (world?.jornada) {
       // jornada: o herói veste o traje de andarilho e empunha a arma equipada
       try {
-        const tr = equiparTraje(a, "heroi", { arma: ARMAS_J[world.player.inv?.equip.arma]?.modelo });
+        const tr = equiparTraje(a, "heroi", { arma: { ...(ARMAS_J[world.player.inv?.equip.arma]?.modelo ?? {}), par: false } });
         gear = { traje: tr };
         if (tr.arma) weapon = tr.arma;
       } catch (e) {
@@ -283,7 +288,9 @@ function animateView(v, actor, w, simDt) {
         break;
       case "attack": {
         const key = m.key + ":" + actor.id + ":" + (actor.attackSerial ?? 0);
-        sample(m.clip, actionPhase(actor.moveT, m.dur, m.hit, clipImpact(a, m.clip)), m.key === "L1" || m.key === "K" || m.key === "H" ? 0.08 : 0.05, key);
+        // duas espadas: ritmo próprio, aproveitando os cortes da katana
+        const clip = a.clip(m.clip) ? m.clip : DUAS_CLIP[m.clip] ?? "blHeavy";
+        sample(clip, actionPhase(actor.moveT, m.dur, m.hit, clipImpact(a, clip)), m.key === "L1" || m.key === "K" || m.key === "H" ? 0.08 : 0.05, key);
         if (m.key === "HC") {
           const u = clamp((actor.moveT - 0.05) / 0.4, 0, 1);
           rootYawOffset = -Math.PI * 2 * (1 - (1 - u) ** 2.2);
@@ -295,7 +302,7 @@ function animateView(v, actor, w, simDt) {
         break;
       }
       case "dodge": {
-        const u = actor.st / D.dur;
+        const u = actor.st / (actor.dodgeDur ?? D.dur);
         const r = actor.dodgeRel;
         if (Math.abs(r) > 2.3) sample("klDodgeB", u, 0.05, "dB" + v.dodgeN);
         else if (Math.abs(r) < 0.8) {
@@ -317,6 +324,14 @@ function animateView(v, actor, w, simDt) {
       }
       case "heal":
         sample("blHeal", actor.st / TUNING.heal.dur, 0.12);
+        break;
+      case "pegar":
+        // abaixa, pega do chão e levanta
+        sample("blDuck", Math.sin(clamp(actor.st / 0.7, 0, 1) * Math.PI) * 0.55, 0.12, "pegar");
+        break;
+      case "descanso":
+        // ajoelha diante do santuário
+        sample("blHeal", clamp(actor.st / 1.8, 0, 1) * 0.6, 0.2, "descanso");
         break;
       case "hit":
         sample("klHit", actor.st / actor.hitDur, 0.04, "hit" + v.hurtN);
@@ -381,7 +396,8 @@ function animateView(v, actor, w, simDt) {
         break;
       case "attack": {
         const m = actor.move;
-        sample(m.clip, actionPhase(actor.moveT, m.dur, m.hit, clipImpact(a, m.clip)), 0.1, "atk" + v.swingN);
+        const clip = a.clip(m.clip) ? m.clip : sw ? "swAttackH" : "spThrust";
+        sample(clip, actionPhase(actor.moveT, m.dur, m.hit, clipImpact(a, clip)), 0.1, "atk" + v.swingN);
         break;
       }
       case "guard":
@@ -449,6 +465,7 @@ function animateView(v, actor, w, simDt) {
   }
 }
 
+const DUAS_CLIP = { dlSlashR: "klAtk1", dlSlashL: "klAtk2", dlCross: "blCutL3", dlSpin: "blSpin", dlTwin: "blHeavy" };
 // arqueiro: clipes do arco onde existem; o resto vem do espadachim
 const AR_CLIP = { Walk: "arWalk", Run: "arRun", Retreat: "swRetreat", StrafeL: "swStrafeL", StrafeR: "swStrafeR", Hit: "arHit", Death: "arDeath" };
 /** animação dos estados da jornada; devolve true se tratou o estado */
@@ -977,6 +994,11 @@ function weaponUi(weapon, p) {
 function updateHud(w) {
   const p = w.player;
   if (p.weapon !== shownWeapon) weaponUi(p.weapon, p);
+  // jornada: o nome da arma empunhada
+  const nomeArma = p.weapon === "sword" && p.inv ? ARMAS_J[p.inv.equip.arma]?.nome : null;
+  const wb = $("#weapon b");
+  if (wb && nomeArma && wb.textContent !== nomeArma) wb.textContent = nomeArma;
+  else if (wb && !nomeArma && p.weapon === "sword" && wb.textContent !== "Espada") wb.textContent = "Espada";
   const am = $("#weapon small");
   if (am) am.textContent = p.weapon === "bow" ? `explosivas ${p.blastAmmo}` : "";
   hud.hp.style.transform = `scaleX(${p.hp / p.maxHp})`;
@@ -1132,7 +1154,9 @@ function learnMove(key) {
   clearTimeout(newMoveTimer);
   newMoveTimer = setTimeout(() => el.classList.remove("on"), 3200);
 }
-const nameOf = (a) => (a.F.boss || a.F.clone ? a.F.name : `${NAMES[(a.id * 7) % NAMES.length]}`);
+// nomes inventados de sonoridade japonesa para os guerreiros da jornada
+const NOMES_J = ["Goro", "Jubei", "Tetsu", "Hanzo", "Kenta", "Rokuro", "Sukezo", "Denji", "Ichizo", "Matabei", "Kozo", "Genta", "Shichiro", "Tatsuzo", "Heikichi", "Yasuke", "Bunta", "Kanbei"];
+const nameOf = (a) => (a.F.boss || a.F.clone ? a.F.name : a.F.traje ? NOMES_J[(a.id * 7) % NOMES_J.length] : `${NAMES[(a.id * 7) % NAMES.length]}`);
 function taunt(actor, kind) {
   const prev = taunts.get(actor.id);
   if (prev && performance.now() - prev.at < 2500) return;
@@ -2001,13 +2025,14 @@ function frame(now) {
           ...pendingEdges,
         }
       : emptyInput();
-    acc += rdt;
+    acc += rdt * (L.speed ?? 1); // L.speed: depuração (o robô atravessa a região mais rápido)
     let first = true;
     const t0 = w.t;
     if (L.freezeAt !== null && w.t >= L.freezeAt) acc = 0;
     const hadLock = w.lock;
     while (acc >= DT && !(L.freezeAt !== null && w.t >= L.freezeAt)) {
-      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false, swap: false, interact: false });
+      // robô de testes: decide a cada passo (com L.speed alto, vários passos por quadro)
+      step(w, DT, L.autoplay && running && !first ? L.autoplay(w) : first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false, swap: false, interact: false });
       if (first) for (const k of EDGES) pendingEdges[k] = false;
       // Mira sem alvo à vista: câmera volta para trás do herói
       if (first && inp.lock && !w.lock && !hadLock && running && !L.autoplay) cam.recenter = 0.6;

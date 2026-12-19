@@ -102,3 +102,8 @@ body.jornada #pad .sm.bag { display: block; }
 #pad .use { width: 50px; height: 40px; border-radius: 12px; right: 166px; bottom: 214px; border: 2px solid rgba(190,240,170,.5); background: rgba(16,30,12,.6); font-size: 10px; }
 #pad .bag { width: 50px; height: 34px; border-radius: 10px; right: 8px; bottom: 270px; border: 2px solid rgba(255,225,190,.4); background: rgba(20,10,10,.5); font-size: 10px; }
 #pad .use.down, #pad .bag.down { background: rgba(120,150,60,.65); }
+/* telas baixas (celular na horizontal): a tela inicial rola em vez de cortar os botões */
+.screen { overflow-y: auto; }
+@media (max-height: 560px) { #start { justify-content: flex-start; } #start h1 { margin: 4px 0 0; } }
+#jInv .mapaBox canvas { max-height: calc(100vh - 150px); width: auto; }
+body.jornada #jBolsa { margin-top: 26px; }

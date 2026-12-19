@@ -76,7 +76,7 @@ export const INIMIGOS = {
     ],
   },
   samurai: {
-    name: 'Samurai', model: 'cav_leve', traje: 'samurai', hp: 120, posture: 110, radius: 0.47, run: 4.5, walk: 1.8, regen: 16, scale: 1.02,
+    name: 'Samurai', model: 'branor', traje: 'samurai', hp: 120, posture: 110, radius: 0.47, run: 4.5, walk: 1.8, regen: 16, scale: 1.02,
     guard: 0.55, evade: 0.2, riposte: 0.55, armor: 0.3, flinch: true, souls: 4,
     tint: { primary: '#1d1f26', secondary: '#8a2420', skin: '#c99772', hair: '#111' },
     attacks: [

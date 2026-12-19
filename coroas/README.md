@@ -141,3 +141,16 @@ Use Node.js 24 e npm. Execute `npm ci`, depois `npm run dev`. Para distribuir a 
 O cenário usa mapa.json, alturas.f32.bin e estradas.u8.bin da pasta 06_Mapa_e_dados. Os derivados de edifícios, lavouras e depósitos são do Drive Império Medieval. As animações, os personagens articulados, o rebanho, os lobos, os cavalos, a câmera, as texturas de solo e as árvores procedurais vêm do projeto do autor Reino do Lago, revisão 77ac8c1. O histórico original de créditos encontra-se em ORIGENS-REINO-DO-LAGO.md. Os materiais, a navegação, a simulação e a interface foram adaptados ou desenvolvidos para esta partida.
 
 O pinheiro do Drive foi processado, mas a copa não ficou satisfatória. No cenário as árvores usam o gerador anterior, inclusive como vegetação provisória nas posições de tamareiras e carvalhos. Os novos personagens estáticos aguardam esqueleto. As figuras articuladas dos soberanos são adaptações temporárias do projeto anterior. A caravana continua pendente. Os seis encontros de relíquias têm símbolos, recompensas e regras. As doze malhas próprias do catálogo aguardam o Dot. As fichas estão em DOT-MESHY.md. Para carregar os originais aprovados, coloque os GLBs com os nomes do catálogo em src/encounters e refaça o build. O carregador prepara uma exibição estática para inspeção. A animação definitiva depende da verificação das malhas e dos esqueletos recebidos.
+
+## Lâmina: Jornada Samurai (lamina.html)
+
+RPG de ação em terceira pessoa num Japão feudal fictício, com a primeira região, **A Floresta dos
+Antigos** (12 locais). Guia em `LAMINA-JOGO.md`; andamento e decisões em `PROGRESSO.md`.
+
+Ferramenta de código aberto usada:
+
+- [FastNoise Lite](https://github.com/Auburn/FastNoiseLite) (Jordan Peck, licença MIT), pacote npm
+  `fastnoise-lite`: relevo, biomas e variação da vegetação da região.
+
+Avaliadas e não usadas (motivos em `PROGRESSO.md`): Recast Navigation, meshoptimizer, Jolt Physics,
+Effekseer, Wicked Engine, ozz-animation, Terrain3D, Voxel Tools, Material Maker.

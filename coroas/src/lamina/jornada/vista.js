@@ -195,7 +195,8 @@ export class JornadaVista {
     const def = itemDef(id);
     if (def?.kind === "arma") {
       try {
-        url = criarIconeArma(ARMAS[id], 96).toDataURL();
+        const ic = criarIconeArma(ARMAS[id], 96);
+        url = typeof ic === "string" ? ic : ic?.toDataURL?.() ?? null;
       } catch (e) {
         console.warn("ícone", e);
       }
@@ -208,7 +209,8 @@ export class JornadaVista {
     if (url) return `<img src="${url}" alt="">`;
     const def = itemDef(id);
     const cor = def?.cor ?? (def?.kind === "tecnica" ? "#e7c37a" : "#a8d88a");
-    return `<span class="${cls}" style="color:${cor}">${ICONE_KIND[def?.kind] ?? "?"}</span>`;
+    const ch = def?.moeda ? "銭" : ICONE_KIND[def?.kind] ?? "?";
+    return `<span class="${cls}" style="color:${def?.moeda ? "#f0cd7a" : cor}">${ch}</span>`;
   }
 
   local(nome) {
@@ -267,7 +269,7 @@ export class JornadaVista {
         this.sound.play("heal");
         fx.ring(e.x, e.z, 3.2, 0xffb070, 1.2, H(e.x, e.z) + 0.05);
         this.banner(e.novo ? "Santuário aceso" : "Descanso");
-        setTimeout(() => this.callout("Os inimigos vencidos voltaram", "#d8c0a0"), 1700);
+        setTimeout(() => this.callout("Os grupos não vencidos voltaram ao posto", "#d8c0a0"), 1700);
         return true;
       case "morte":
         this.hud.morte.classList.add("on");
@@ -453,10 +455,10 @@ export class JornadaVista {
     const R = this.R, Tr = R.terreno;
     const { x0, z0, x1, z1 } = LIMITES;
     const S = 2; // px por metro
-    const W = Math.ceil((x1 - x0) * S / 2), Hh = Math.ceil((z1 - z0) * S / 2);
+    const W = Math.ceil((x1 - x0) / 2), Hh = Math.ceil((z1 - z0) / 2); // uma amostra a cada 2 m
     const c = document.createElement("canvas");
-    c.width = W * 2;
-    c.height = Hh * 2;
+    c.width = W * 2 * S;
+    c.height = Hh * 2 * S;
     const g = c.getContext("2d");
     const img = g.createImageData(W, Hh);
     // relevo sombreado (amostra a cada 2 m)
@@ -466,7 +468,7 @@ export class JornadaVista {
         const x = x0 + (i + 0.5) * 2, z = z1 - (j + 0.5) * 2;
         const y = Tr.chao(x, z);
         const sx = Tr.chao(x + 2, z) - y, sz = Tr.chao(x, z + 2) - y;
-        const luz = Math.max(0.45, Math.min(1.25, 1 - (sx * 0.35 - sz * 0.35)));
+        const luz = Math.max(0.72, Math.min(1.18, 1 - (sx * 0.12 - sz * 0.12)));
         const b = R.bioma(x, z, y);
         let r = 62, gg = 78, bb = 52;
         if (b.bam > 0.4) (r = 74), (gg = 92), (bb = 50);
@@ -486,7 +488,7 @@ export class JornadaVista {
     tmp.height = Hh;
     tmp.getContext("2d").putImageData(img, 0, 0);
     g.imageSmoothingEnabled = true;
-    g.drawImage(tmp, 0, 0, W * 2, Hh * 2);
+    g.drawImage(tmp, 0, 0, c.width, c.height);
     const P = (x, z) => [(x - x0) * S, (z1 - z) * S];
     const linha = (nos, cor, larg) => {
       g.strokeStyle = cor;
@@ -643,7 +645,7 @@ export class JornadaVista {
     for (const b of box.querySelectorAll("header button[data-aba]")) b.classList.toggle("sel", b.dataset.aba === this.aba);
     const lista = box.querySelector(".lista"), det = box.querySelector(".det"), corpo = box.querySelector(".corpo");
     corpo.querySelector(".mapaBox")?.remove();
-    lista.hidden = det.hidden = this.aba === "mapa";
+    lista.style.display = det.style.display = this.aba === "mapa" ? "none" : "";
     // carga
     const c = carga(inv), mob = mobilidade(inv);
     box.querySelector(".cargaTxt").textContent = `Carga ${c.total.toFixed(1)} / ${BALANCO.capacidade} kg`;
