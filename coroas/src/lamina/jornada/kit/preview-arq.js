@@ -66,9 +66,9 @@ const scene = new THREE.Scene();
 const skyC = night ? 0x1a2230 : 0xbfcbd0;
 scene.background = new THREE.Color(skyC);
 scene.fog = new THREE.Fog(skyC, 70, 300);
-const hemi = new THREE.HemisphereLight(night ? 0x3a4a66 : 0xcfdceb, night ? 0x1a1610 : 0x5e5444, night ? 0.35 : 1.25);
+const hemi = new THREE.HemisphereLight(night ? 0x3a4a66 : 0xcfdceb, night ? 0x1a1610 : 0x5e5444, night ? 0.35 : 1.7);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(night ? 0x8ea4d0 : 0xfff0da, night ? 0.25 : 2.6);
+const sun = new THREE.DirectionalLight(night ? 0x8ea4d0 : 0xfff0da, night ? 0.25 : 2.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0004;
@@ -80,7 +80,7 @@ const grass = tl.load(`${import.meta.env.BASE_URL}textures/terrain_grass_albedo.
 grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
 grass.repeat.set(120, 120);
 grass.colorSpace = THREE.SRGBColorSpace;
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: grass, color: 0x9c9a80, roughness: 1 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: grass, color: 0xc8c6a8, roughness: 1 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -107,7 +107,7 @@ for (const b of built) {
   const bb = new THREE.Box3().setFromObject(b.g);
   const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z;
   if (col >= cols) { col = 0; x = 0; z += rowD + 4; rowD = 0; }
-  b.g.position.set(x - bb.min.x, 0, z - bb.min.z);
+  if (built.length > 1) b.g.position.set(x - bb.min.x, 0, z - bb.min.z);
   scene.add(b.g);
   // cápsula de referência de 1,8 m
   const cap = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 1.3, 4, 10), capMat);
@@ -120,7 +120,7 @@ for (const b of built) {
   rowD = Math.max(rowD, d);
   col++;
   for (const L of (b.g.userData.lights || []).slice(0, 4)) {
-    const pl = new THREE.PointLight(L.color, L.intensity * (night ? 6 : 2), 9, 2);
+    const pl = new THREE.PointLight(L.color, L.intensity * (night ? 3 : 1.5), 9, 2);
     pl.position.set(L.x, L.y, L.z).add(b.g.position);
     pl.userData.L = L;
     scene.add(pl);
@@ -198,6 +198,45 @@ sun.target.position.copy(ctr);
 Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 0.5, far: sr * 6 });
 sun.shadow.camera.updateProjectionMatrix();
 
+// verificação: pisos e heightAt devem coincidir com a geometria visível (raio de cima para baixo)
+if (Q.get("check") === "1") {
+  const rc = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  window.__check = built.map((b) => {
+    b.g.updateMatrixWorld(true);
+    const solid = [];
+    b.g.traverse((o) => o.isMesh && o.material?.name?.startsWith("kit:") && !/fire|smoke|halo|vine|grass|glow|paper|water|cloth|scroll|smokeAdd/.test(o.material.name) && solid.push(o));
+    const hit = (x, z, maxY) => {
+      rc.set(new THREE.Vector3(x + b.g.position.x, maxY, z + b.g.position.z), down);
+      rc.far = 50;
+      const hs = rc.intersectObjects(solid, false);
+      return hs.length ? hs[0].point.y : null;
+    };
+    const out = { name: b.name, floors: [], heightAt: { n: 0, bad: 0, worst: 0, floating: [] } };
+    for (const f of b.g.userData.floors || []) {
+      const y = hit(f.x, f.z, f.h + 0.5);
+      out.floors.push({ h: f.h, hit: y == null ? null : +y.toFixed(3), ok: y != null && Math.abs(y - f.h) < 0.12 });
+    }
+    const ha = b.g.userData.heightAt;
+    if (ha) {
+      const bb = new THREE.Box3().setFromObject(b.g);
+      for (let x = bb.min.x; x <= bb.max.x; x += 0.37)
+        for (let z = bb.min.z; z <= bb.max.z; z += 0.37) {
+          const lx = x - b.g.position.x, lz = z - b.g.position.z;
+          const h = ha(lx, lz);
+          if (h == null) continue;
+          const y = hit(lx, lz, h + 0.45);
+          out.heightAt.n++;
+          // só conta como erro quando a superfície caminhável fica ACIMA da geometria (flutuando);
+          // acertos mais altos são adereços sobre o piso
+          const err = y == null ? 9 : h - y;
+          if (err > 0.2) { out.heightAt.bad++; if (out.heightAt.floating.length < 6) out.heightAt.floating.push([+lx.toFixed(2), +lz.toFixed(2), +h.toFixed(2), y == null ? null : +y.toFixed(2)]); }
+          out.heightAt.worst = Math.max(out.heightAt.worst, +err.toFixed(3));
+        }
+    }
+    return out;
+  });
+}
 window.__stats = built.map((b) => ({ name: b.name, ...b.g.userData.stats, colliders: b.g.userData.colliders?.length ?? 0, floors: b.g.userData.floors?.length ?? 0, lights: b.g.userData.lights?.length ?? 0 }));
 document.getElementById("info").textContent = Q.get("label") === "0" ? "" : built.map((b) => `${b.name}: ${b.g.userData.stats.tris} tris, ${b.g.userData.stats.drawCalls} dc`).join("\n");
 
@@ -209,7 +248,7 @@ function loop() {
   const t = (performance.now() - t0) / 1000;
   for (const b of built) {
     b.g.userData.update?.(t);
-    for (const pl of b.pls || []) if (pl.userData.L.flicker) pl.intensity = pl.userData.L.intensity * (night ? 6 : 2) * (0.85 + 0.15 * Math.sin(t * 17) * Math.sin(t * 7.3));
+    for (const pl of b.pls || []) if (pl.userData.L.flicker) pl.intensity = pl.userData.L.intensity * (night ? 3 : 1.5) * (0.85 + 0.15 * Math.sin(t * 17) * Math.sin(t * 7.3));
   }
   controls.update();
   renderer.render(scene, camera);

@@ -3,10 +3,10 @@
 // quebrada, cura quando está mal e usa chute/forte contra quem tem armadura.
 import { emptyInput } from "./sim.js";
 
-export function bot(w) {
+export function bot(w, lista = null) {
   const p = w.player;
   const inp = emptyInput();
-  const foes = w.actors.filter((a) => a.team === "enemy" && a.alive && a.state !== "enter");
+  const foes = (Array.isArray(lista) ? lista : w.actors).filter((a) => a.team === "enemy" && a.alive && a.state !== "enter");
   if (!foes.length || !p.alive) return inp;
   const near = foes.reduce((b, e) => (Math.hypot(e.x - p.x, e.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? e : b));
   const dN = Math.hypot(near.x - p.x, near.z - p.z);

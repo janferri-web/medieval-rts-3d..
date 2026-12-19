@@ -18,7 +18,10 @@ import { dunasFoes } from './dunas/config.js';
 import { dunasBrain, sandCloneBrain, dunasWorld, dunasDeath, dunasAction, shieldCovers, shieldPoint, autoGuard } from './dunas/brain.js';
 import { generalFoes } from './general/config.js';
 import { generalBrain, generalWorld, generalDeath, generalAction, swordGuard, cutArrow } from './general/brain.js';
-import { armaDerivada, golpeComArma, especialDaArma, mobilidade, FOLEGO } from './jornada/equipamento.js';
+import { iniciarJornada, jornadaInimigo, jornadaMundo, antesDoGolpe, reforco, separados } from './jornada/mundo.js';
+import { BRAINS_J } from './jornada/cerebros.js';
+import { INIMIGOS } from './jornada/dados/inimigos.js';
+import { armaDerivada, golpeComArma, especialDaArma, mobilidade, FOLEGO, equipar } from './jornada/equipamento.js';
 
 export const TUNING = {
   player: {
@@ -164,6 +167,8 @@ export const FOES = {
   ...dunasFoes(),
   // general do saque (iai): configuração central em ./general/config.js
   ...generalFoes(),
+  // jornada (Floresta dos Antigos): ./jornada/dados/inimigos.js
+  ...INIMIGOS,
 };
 
 export const WAVES = [
@@ -227,7 +232,7 @@ export function arenaLayout() {
   return { radius: TUNING.arena, obstacles, gates };
 }
 
-export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } = {}) {
+export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES, jornada = null } = {}) {
   const w = {
     t: 0,
     rand: rng(seed),
@@ -263,6 +268,11 @@ export function createWorld({ seed = 1, difficulty = 'normal', waves = WAVES } =
     team: 'player', type: 'kael', x: 0, z: 6, yaw: Math.PI, hp: P.hp, maxHp: P.hp, posture: 0, maxPosture: P.posture, radius: P.radius, focus: 1,
     weapon: 'sword', blastAmmo: TUNING.bow.blast.ammo, shotChain: 0, lastFireT: -9, airShotT: -1, airShots: 0,
   });
+  // jornada: mundo semiaberto (terreno, encontros, itens, santuários) — ./jornada/mundo.js
+  if (jornada) {
+    iniciarJornada(w, jornada, API);
+    aplicarEquipamento(w);
+  }
   return w;
 }
 
@@ -332,6 +342,14 @@ export function aplicarEquipamento(w) {
   w.events.push({ type: 'equip', who: p.id, arma: p.inv.equip.arma, armadura: p.inv.equip.armadura });
 }
 
+/** Equipa um item do inventário (arma principal, secundária ou armadura) e reaplica a carga. */
+export function equiparItem(w, id, slot) {
+  const p = w.player;
+  if (!p.inv || !equipar(p.inv, id, slot)) return false;
+  aplicarEquipamento(w);
+  return true;
+}
+
 /** Gasta fôlego; zerar deixa o herói exausto por um instante (sem recuperar). */
 function gastarFolego(w, p, n) {
   if (!w.rules?.folego || !(n > 0)) return;
@@ -377,7 +395,7 @@ function pickTarget(w, a, dirYaw, maxD = 5.5) {
 
 /** Entrada do jogador (um quadro). Botões *Pressed são bordas; *Held são estados. */
 export function emptyInput() {
-  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false, jump: false, lightHeld: false, swap: false, aimYaw: undefined };
+  return { mx: 0, mz: 0, sprint: false, light: false, heavy: false, heavyHeld: false, dodge: false, block: false, blockPressed: false, kick: false, heal: false, lock: false, jump: false, lightHeld: false, swap: false, interact: false, aimYaw: undefined };
 }
 
 export function step(w, rdt, input = emptyInput()) {
@@ -402,9 +420,9 @@ export function step(w, rdt, input = emptyInput()) {
   w.t += dt;
   w.stats.time += rdt;
 
-  // ondas
-  const foes = w.actors.filter((a) => a.team === 'enemy' && a.alive);
-  if (!foes.length) {
+  // ondas (na jornada os inimigos vêm dos encontros do mapa)
+  const foes = w.jornada ? null : w.actors.filter((a) => a.team === 'enemy' && a.alive);
+  if (foes && !foes.length) {
     if (w.wave >= w.waves.length - 1) {
       if (w.wave >= 0 && !w.souls.length) {
         w.state = 'win';
@@ -434,7 +452,8 @@ export function step(w, rdt, input = emptyInput()) {
   generalWorld(w, dt, API);
   updateArrows(w, dt);
   updateSouls(w, dt);
-  if (w.player.hp <= 0 && w.state === 'play') {
+  if (w.jornada) jornadaMundo(w, dt, API, input);
+  else if (w.player.hp <= 0 && w.state === 'play') {
     w.state = 'lose';
     w.events.push({ type: 'lose' });
   }
@@ -675,7 +694,7 @@ function updatePlayer(w, dt, inp) {
       w.events.push({ type: 'swing', who: p.id, move: key, heavy: !!p.move.heavy });
       if (key === 'JF') w.events.push({ type: 'leap', who: p.id, move: key, x: p.x, z: p.z, y: p.y });
       foesReact(w, p);
-    } else if (b === 'heal' && p.focus >= 1 && p.hp < p.maxHp) {
+    } else if (b === 'heal' && (p.focus >= 1 || p.inv?.ervas > 0) && p.hp < p.maxHp) {
       p.buffer = null;
       setState(p, 'heal');
       p.healed = false;
@@ -778,7 +797,9 @@ function updatePlayer(w, dt, inp) {
       damp(p, dt, P.decel);
       if (!p.healed && p.st >= TUNING.heal.at) {
         p.healed = true;
-        p.focus -= 1;
+        // o foco (das almas) primeiro; na jornada, sem foco, masca as ervas guardadas
+        if (p.focus >= 1) p.focus -= 1;
+        else if (p.inv?.ervas > 0) p.inv.ervas--;
         const amt = Math.round(p.maxHp * P.healFrac);
         p.hp = Math.min(p.maxHp, p.hp + amt);
         w.events.push({ type: 'heal', who: p.id, amount: amt });
@@ -799,6 +820,15 @@ function updatePlayer(w, dt, inp) {
     case 'guardBroken':
       damp(p, dt, 10);
       if (p.st >= 1.1) setState(p, 'idle');
+      break;
+    // jornada: abaixar para pegar um item; ajoelhar no santuário
+    case 'pegar':
+      damp(p, dt, P.decel);
+      if (p.st >= 0.7) setState(p, 'idle');
+      break;
+    case 'descanso':
+      damp(p, dt, P.decel);
+      if (p.st >= 1.8) setState(p, 'idle');
       break;
     case 'down':
       damp(p, dt, 8);
@@ -828,9 +858,16 @@ function updatePlayer(w, dt, inp) {
 
 // ------------------------------------------------------------------------------- pulo e escalada
 /** Altura do chão sob um ponto (topo de pedra, caixotes, estrado). */
+const _near = { o: [], s: [] };
+/** Obstáculos a considerar perto de (x, z): todos na arena; na jornada, os do índice espacial. */
+function obstaculos(w, x, z) {
+  const T = w.map.terreno;
+  return T ? T.perto(x, z, _near).o : w.map.obstacles;
+}
+
 export function groundAt(w, x, z) {
   let g = 0;
-  for (const o of w.map.obstacles) {
+  for (const o of obstaculos(w, x, z)) {
     if (o.h === undefined || o.h <= g) continue;
     if ((x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r) g = o.h;
   }
@@ -841,7 +878,7 @@ export function groundAt(w, x, z) {
 function findLedge(w, p, yaw) {
   const V = TUNING.vault;
   let best = null, bd = Infinity;
-  for (const o of w.map.obstacles) {
+  for (const o of obstaculos(w, p.x, p.z)) {
     if (o.h === undefined) continue;
     const dh = o.h - p.y;
     if (dh < V.minH || dh > V.maxH) continue;
@@ -1119,10 +1156,13 @@ function runLunge(w, a, dt) {
 function resolveSwing(w, p, m = p.move) {
   let any = false;
   for (const e of w.actors) {
-    if (e.team === p.team || !e.alive || e.state === 'enter' || e.state === 'executed') continue;
+    if (e.team === p.team || !e.alive || e.state === 'executed' || e.hidden) continue;
+    // quem ainda entra pelo portão (arena) não é alvo; na jornada quem acorda já pode levar o golpe
+    if (e.state === 'enter' && !w.jornada) continue;
     if (Math.abs(e.y - p.y) > 1.4) continue;
     const d = Math.sqrt(dist2(p, e)) - e.radius;
     if (d > m.range) continue;
+    if (w.jornada && separados(w.map.terreno, p, e)) continue;
     const da = Math.abs(wrap(yawTo(p, e) - p.yaw));
     if (da > (m.arc / 2) * D2R && d > 0.6) continue;
     any = true;
@@ -1133,6 +1173,7 @@ function resolveSwing(w, p, m = p.move) {
 
 function hitEnemy(w, p, e, m) {
   const F = e.F;
+  if (w.jornada) m = antesDoGolpe(w, p, e, m, API);
   const dirYaw = yawTo(p, e);
   // Escudo de Areia erguido: o golpe bate na parede (pequena deformação, grãos) e o jogador recua
   if (e.shieldUp && shieldCovers(e, dirYaw + Math.PI)) {
@@ -1571,6 +1612,8 @@ function updateEnemy(w, e, dt) {
   const archer = p.weapon === 'bow';
   // contra o arco o anel aperta e eles acompanham o arqueiro mais depressa
   const ring = (4.4 + (e.id % 3) * 0.7) * (archer ? 0.75 : 1);
+  // jornada: dormindo em casa, voltando para casa, penhasco entre os dois
+  if (w.jornada && jornadaInimigo(w, e, dt, API)) return;
   // chefes com cérebro próprio; as reações comuns (golpe, cambaleio, postura...) ficam abaixo
   if (F.brain && BRAINS[F.brain](w, e, dt, API, d, toP)) return;
 
@@ -1645,7 +1688,7 @@ function updateEnemy(w, e, dt) {
         const da = Math.abs(wrap(toP - e.yaw));
         const dy = p.y - e.y;
         const over = m.low ? dy > 0.5 : Math.abs(dy) > 1.3;
-        if (!over && d <= reach && (da <= (m.arc / 2) * D2R || d < 0.9)) enemyHitsPlayer(w, e, m);
+        if (!over && !e.separado && d <= reach && (da <= (m.arc / 2) * D2R || d < 0.9)) enemyHitsPlayer(w, e, m);
         else w.events.push({ type: 'enemyWhiff', who: e.id, jumped: over });
       }
       if (e.state === 'attack' && e.moveT >= m.dur) {
@@ -2473,7 +2516,9 @@ function slide(w, a, dx, dz) {
 }
 
 function collideStatic(w, a) {
-  for (const o of w.map.obstacles) {
+  const T = w.map.terreno;
+  if (T) T.perto(a.x, a.z, _near);
+  for (const o of T ? _near.o : w.map.obstacles) {
     // por cima de algo que dá para subir: não bloqueia (degrau de até 0,3 m)
     if (o.h !== undefined && a.y >= o.h - 0.3) continue;
     const ox = a.x - o.x, oz = a.z - o.z;
@@ -2486,6 +2531,34 @@ function collideStatic(w, a) {
       // no ar contra uma borda baixa: agarra e sobe
       if (a.team === 'player' && a.state === 'air' && o.h !== undefined && o.h - a.y < TUNING.vault.catch && o.h - a.y > 0) a.ledge = o;
     }
+  }
+  if (T) {
+    // paredes (segmentos com espessura): empurra para fora pela normal
+    for (const s of _near.s) {
+      if (s.h !== undefined && a.y >= s.h - 0.3) continue;
+      const dx = s.x2 - s.x1, dz = s.z2 - s.z1, l2 = dx * dx + dz * dz || 1e-6;
+      const u = clamp(((a.x - s.x1) * dx + (a.z - s.z1) * dz) / l2, 0, 1);
+      const cx = s.x1 + dx * u, cz = s.z1 + dz * u;
+      const ox = a.x - cx, oz = a.z - cz, r = s.r + a.radius, q = ox * ox + oz * oz;
+      if (q < r * r) {
+        const l = Math.sqrt(q) || 1e-3;
+        a.x = cx + (ox / l) * r;
+        a.z = cz + (oz / l) * r;
+      }
+    }
+    // declive forte, água funda, borda do mapa: volta pelo eixo que dá (desliza ao longo)
+    if (T.bloqueado(a.x, a.z)) {
+      const ox = a.okx ?? a.x, oz = a.okz ?? a.z;
+      if (!T.bloqueado(a.x, oz)) a.z = oz;
+      else if (!T.bloqueado(ox, a.z)) a.x = ox;
+      else {
+        a.x = ox;
+        a.z = oz;
+      }
+    }
+    a.okx = a.x;
+    a.okz = a.z;
+    return;
   }
   const R = w.map.radius - a.radius;
   const l = Math.hypot(a.x, a.z);
@@ -2534,7 +2607,7 @@ function separateBodies(w, passes) {
       const a = live[i], b = live[j];
       if (a.state === 'finisher' || b.state === 'finisher' || a.state === 'vault' || b.state === 'vault') continue;
       // o saque que atravessa: o general passa pelo corpo do adversário
-      if (a.ghost || b.ghost) continue;
+      if (a.ghost || b.ghost || a.hidden || b.hidden) continue;
       if (Math.abs(a.y - b.y) > 0.9) continue;
       const dx = b.x - a.x, dz = b.z - a.z;
       const r = a.radius + b.radius;
@@ -2596,9 +2669,10 @@ export function actionPhase(t, dur, hit, clipImpact) {
 }
 
 // sistemas comuns oferecidos aos cérebros dos chefes (./nevoa/brain.js)
-const BRAINS = { nevoa: nevoaBrain, clone: cloneBrain, dunas: dunasBrain, sandClone: sandCloneBrain, general: generalBrain };
+const BRAINS = { nevoa: nevoaBrain, clone: cloneBrain, dunas: dunasBrain, sandClone: sandCloneBrain, general: generalBrain, ...BRAINS_J };
 const API = {
   FOES, enemyHitsPlayer, accelerate, damp, turnTo, slide, knock, setState, runLunge, yawTo, dist2, wrap, clamp, addActor, collideStatic,
+  enemyAttack, reforco: (w, e, tipo, x, z) => reforco(w, e, tipo, x, z, API),
 };
 
 /** Testes/depuração: faz o Espadachim da Névoa executar uma ação agora. */

@@ -23,29 +23,30 @@ const asset = (p) => (typeof window !== "undefined" && window.assetPath?.(p)) ||
 // ------------------------------------------------------------------------------------- estilo
 /** Cores e parâmetros padrão. Altere e chame `applyWaterStyle()` para propagar. */
 export const WATER_STYLE = {
-  shallow: "#7fbfae", // cor da água rasa (iluminada)
-  deep: "#0b3236", // cor da água funda
+  shallow: "#4a9282", // tinta da água rasa (escura: tinge o leito em vez de leitosar)
+  deep: "#06221f", // cor da água funda
   foam: "#f4f8f6",
   skyZenith: "#5f93c9",
   skyHorizon: "#c8dbe3",
-  treeLine: "#24331f", // reflexo da mata na linha do horizonte
-  treeLineAmount: 0.7, // 0 = só céu; 1 = margens bem escuras no reflexo
+  treeLine: "#1f2c1c", // reflexo da mata na linha do horizonte
+  treeLineAmount: 0.85, // 0 = só céu; 1 = margens bem escuras no reflexo
+  treeLineHeight: 0.6, // até que altura (seno do ângulo) a mata cobre o céu refletido
   ambient: "#7f97a0", // luz difusa que ilumina o corpo da água
   sunDirection: [0.45, 0.75, 0.35],
   sunColor: "#fff1dc",
   sunIntensity: 2.6,
-  absorption: 1.05, // opacidade por metro de caminho dentro da água
-  colorAbsorption: 0.75, // quão rápido a cor vai de rasa a funda (por metro)
-  alphaShallow: 0.1, // água rasa quase invisível: leito aparece
-  alphaDeep: 0.95,
+  absorption: 0.85, // opacidade por metro de caminho dentro da água
+  colorAbsorption: 0.85, // quão rápido a cor vai de rasa a funda (por metro)
+  alphaShallow: 0.05, // água rasa quase invisível: leito aparece
+  alphaDeep: 0.96,
   normalTile: 3.4, // metros por repetição da textura de normais
-  normalStrength: 0.5,
+  normalStrength: 0.95,
   flowCycle: 1.6, // segundos por ciclo do flow map
   chop: 0.07, // altura (m) das ondas estacionárias nas corredeiras
-  specPower: 260,
-  specStrength: 2.4,
-  fresnelMax: 0.9,
-  caustics: 0.55,
+  specPower: 420,
+  specStrength: 2.2,
+  fresnelMax: 0.8,
+  caustics: 0.6,
   shoreFoam: 0.55,
   rapidsFoam: 1.0,
   rockFoam: 1.0,
@@ -157,7 +158,7 @@ function shared() {
     uTimeV: u(0), uT4: u(0), uPhase: u(new T.Vector3(0, 0.5, 1)), uCycle: u(1.6), uCaus: u(new T.Vector4()),
     uSunDir: u(new T.Vector3(0.45, 0.75, 0.35).normalize()), uSunColor: u(new T.Color(1, 1, 1)),
     uAmbient: u(new T.Color()), uSkyZenith: u(new T.Color()), uSkyHorizon: u(new T.Color()), uTreeLine: u(new T.Color()),
-    uTreeLineAmt: u(0.7), uShallow: u(new T.Color()), uDeep: u(new T.Color()), uFoamColor: u(new T.Color()),
+    uTreeLineAmt: u(0.7), uTreeLineH: u(0.4), uShallow: u(new T.Color()), uDeep: u(new T.Color()), uFoamColor: u(new T.Color()),
     uAbsorb: u(1), uAbsorbColor: u(0.7), uAlphaShallow: u(0.1), uAlphaDeep: u(0.95), uTile: u(3.4), uNStrength: u(0.5),
     uSpecPower: u(200), uSpecAmt: u(2), uFresMax: u(0.9), uCaustics: u(0.5), uChop: u(0.07),
     uFallColor: u(new T.Color()), uFallTint: u(new T.Color()),
@@ -172,7 +173,7 @@ export function applyWaterStyle(style = WATER_STYLE) {
   const { U } = shared();
   U.uShallow.value.set(style.shallow); U.uDeep.value.set(style.deep); U.uFoamColor.value.set(style.foam);
   U.uSkyZenith.value.set(style.skyZenith); U.uSkyHorizon.value.set(style.skyHorizon); U.uTreeLine.value.set(style.treeLine);
-  U.uTreeLineAmt.value = style.treeLineAmount; U.uAmbient.value.set(style.ambient);
+  U.uTreeLineAmt.value = style.treeLineAmount; U.uTreeLineH.value = style.treeLineHeight; U.uAmbient.value.set(style.ambient);
   U.uAbsorb.value = style.absorption; U.uAbsorbColor.value = style.colorAbsorption;
   U.uAlphaShallow.value = style.alphaShallow; U.uAlphaDeep.value = style.alphaDeep;
   U.uTile.value = style.normalTile; U.uNStrength.value = style.normalStrength; U.uCycle.value = style.flowCycle;
@@ -295,6 +296,7 @@ uniform vec3 uShallow;
 uniform vec3 uDeep;
 uniform vec3 uFoamColor;
 uniform float uTreeLineAmt;
+uniform float uTreeLineH;
 uniform float uAbsorb;
 uniform float uAbsorbColor;
 uniform float uAlphaShallow;
@@ -342,7 +344,7 @@ void main() {
   vec2 uvA = c / uTile + uDrift.xy;
   vec2 nA = mix(nrm(uvA - vec2(0.0, o0 / uTile)), nrm(uvA - vec2(0.0, o1 / uTile)), bl);
 #ifndef LOWQ
-  float tB = uTile * 0.31;
+  float tB = uTile * 0.23;
   vec2 uvB = c / tB + uDrift.zw + vec2(0.13, 0.29);
   vec2 nB = mix(nrm(uvB - vec2(0.0, o0 / tB)), nrm(uvB - vec2(0.0, o1 / tB)), bl);
   vec2 nxy = nA * 0.7 + nB * 0.5;
@@ -362,7 +364,14 @@ void main() {
   vec3 R = reflect(-V, n);
   float ry = max(R.y, 0.0);
   vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(ry, 0.55));
-  sky = mix(sky, uTreeLine, uTreeLineAmt * (1.0 - smoothstep(0.02, 0.32, ry)));
+#ifndef LOWQ
+  // silhueta recortada da mata refletida: as ondulações a quebram de forma visível
+  float az = atan(R.z, R.x) * 0.6366;
+  float tlh = uTreeLineH * (0.45 + 0.75 * texture2D(uNoise, vec2(az * 2.0, 0.37)).b);
+#else
+  float tlh = uTreeLineH;
+#endif
+  sky = mix(sky, uTreeLine, uTreeLineAmt * (1.0 - smoothstep(tlh * 0.55, tlh, ry)));
 
   vec3 L = normalize(uSunDir);
   float sunUp = clamp(L.y * 4.0, 0.0, 1.0);
@@ -386,47 +395,49 @@ void main() {
 #ifndef LOWQ
   // ---- cáusticas no leito, com paralaxe (parecem estar no fundo, não na superfície)
   vec2 bed = vWorld.xz - V.xz / max(V.y, 0.25) * depth * 0.75;
-  float c1 = texture2D(uNoise, bed * 0.21 + uCaus.xy).g;
-  float c2 = texture2D(uNoise, bed * 0.17 + uCaus.zw).g;
-  float caus = pow(1.0 - smoothstep(0.0, 0.2, min(c1, c2)), 2.0);
-  float causK = caus * uCaustics * (1.0 - absorb) * sunUp * smoothstep(0.02, 0.18, depth) * (1.0 - F);
-  col += uSunColor * causK * 0.18;
-  alpha = min(1.0, alpha + causK * 0.08);
+  vec2 wob = (texture2D(uNoise, bed * 0.08 + uCaus.yx).rb - 0.5) * 0.5;
+  float c1 = 1.0 - smoothstep(0.0, 0.1, texture2D(uNoise, bed * 0.43 + wob + uCaus.xy).g);
+  float c2 = 1.0 - smoothstep(0.0, 0.1, texture2D(uNoise, bed * 0.37 - wob + uCaus.zw).g);
+  float caus = c1 * c2 * 1.6 + (c1 + c2) * 0.22;
+  float causK = caus * uCaustics * (1.0 - absorb) * sunUp * smoothstep(0.03, 0.25, depth) * (1.0 - F);
+  col += uSunColor * causK * 0.07;
+  alpha = min(1.0, alpha + causK * 0.03);
 #endif
 
   // ---- espuma
-  vec2 fc = vec2(c.x * 0.5, c.y * 0.26);
-  float fs = 0.26;
+  vec2 fc = vec2(c.x * 0.55, c.y * 0.17); // esticada ao longo da corrente: estrias
+  float fs = 0.17;
   vec4 f0 = texture2D(uNoise, fc - vec2(0.0, o0 * fs));
   vec4 f1 = texture2D(uNoise, fc - vec2(0.0, o1 * fs) + vec2(0.5, 0.25));
   vec4 fn = mix(f0, f1, bl);
   float fnoise = fn.r * 0.55 + fn.b * 0.45;
   float shore = (1.0 - smoothstep(0.0, 0.07 + rapids * 0.1, wet)) * uShoreFoam;
-  float rap = rapids * uRapidsFoam * (0.6 + 0.4 * smoothstep(0.5, 3.0, speed));
+  float rap = rapids * uRapidsFoam * (0.42 + 0.22 * smoothstep(0.5, 3.0, speed));
   float rock = 0.0;
 #ifdef ROCKS
   for (int i = 0; i < ROCKS; i++) {
     vec4 rk = uRocks[i];
     vec2 d = c - rk.xy;
     float rr = rk.z;
-    float dist = length(d);
-    float up = 1.0 + 0.5 * smoothstep(0.0, -rr, d.y); // almofada a montante
-    float ring = 1.0 - smoothstep(rr * 0.92, rr + (0.22 + 0.3 * rk.w) * up, dist);
+    // contorno irregular: a distância é deformada pelo ruído da espuma
+    float dist = length(d) + (fn.r - 0.5) * rr * 0.9 + (fn.b - 0.5) * 0.25;
+    float up = 1.0 + 0.6 * smoothstep(0.0, -rr, d.y); // almofada a montante
+    float ring = mix(0.5, 1.0, smoothstep(rr * 0.3, rr * 0.9, dist)) * (1.0 - smoothstep(rr * 0.9, rr + (0.14 + 0.22 * rk.w) * up, dist)) * 0.85;
   #ifdef WAKE
     float down = max(d.y, 0.0);
     float fall = step(0.0, d.y) * exp(-down / (rr * 5.0 + 2.5));
     float hw = rr * (0.8 + 0.1 * down);
     float core = 1.0 - smoothstep(hw * 0.35, hw, abs(d.x));
     float vline = 1.0 - smoothstep(0.0, 0.16 + 0.03 * down, abs(abs(d.x) - (rr * 0.85 + 0.3 * down)));
-    ring = max(ring, fall * max(core * 0.8, vline * 0.6));
+    ring = max(ring, fall * max(core * 0.55, vline * 0.5));
   #endif
-    rock = max(rock, ring * rk.w);
+    rock = max(rock, ring * min(rk.w, 1.0));
   }
 #endif
   float mask = clamp(max(max(shore, rap), rock), 0.0, 1.25);
   float foam = smoothstep(1.0 - mask, 1.0 - mask + 0.3, fnoise + fn.a * 0.18 * mask);
   foam *= 0.62 + 0.38 * smoothstep(0.15, 0.55, fn.a);
-  vec3 fcol = uFoamColor * (uAmbient * 1.1 + uSunColor * max(L.y, 0.0) * 0.55);
+  vec3 fcol = uFoamColor * (uAmbient * 1.1 + uSunColor * max(L.y, 0.0) * 0.55) * (0.82 + 0.18 * fn.b);
   col = col * (1.0 - foam) + fcol * foam;
   alpha = alpha * (1.0 - foam) + foam * 0.96;
   spec *= 1.0 - foam;
@@ -680,11 +691,14 @@ export function createRiver({ points, heightAt = null, opts = {} } = {}) {
     for (const r of list) {
       const a = rows[r], b = rows[r + 1];
       const ex = b.x - a.x, ez = b.z - a.z, el = ex * ex + ez * ez || 1;
-      const f = Math.min(1, Math.max(0, ((x - a.x) * ex + (z - a.z) * ez) / el));
+      const fr = ((x - a.x) * ex + (z - a.z) * ez) / el;
+      const f = Math.min(1, Math.max(0, fr));
       const px = a.x + ex * f, pz = a.z + ez * f;
       const d2 = (x - px) ** 2 + (z - pz) ** 2;
-      if (!best || d2 < best.d2) best = { d2, r, f, px, pz };
+      if (!best || d2 < best.d2) best = { d2, r, f, fr, px, pz };
     }
+    // além das pontas do rio não há rio
+    if ((best.r === 0 && best.fr < 0) || (best.r === rowsN - 2 && best.fr > 1)) return null;
     const a = rows[best.r], b = rows[best.r + 1], f = best.f;
     const L = (key2) => a[key2] + (b[key2] - a[key2]) * f;
     let tx = L("tx"), tz = L("tz");
@@ -1011,11 +1025,13 @@ void main() {
   float n2 = texture2D(uNoise, vL * 0.27 + vec2(uT4 * 0.25, -uT4 * 0.5)).a;
   float n3 = texture2D(uNoise, vL * 0.61 + vec2(-uT4 * 0.5, uT4 * 0.25)).b;
   float n = n1 * 0.5 + n2 * 0.3 + n3 * 0.2;
-  float m = inten * 1.25;
-  float foam = smoothstep(1.0 - m, 1.0 - m + 0.28, n) * edge;
+  float m = inten * 1.05;
+  float foam = smoothstep(1.0 - m, 1.0 - m + 0.3, n) * edge;
+  foam *= 0.5 + 0.5 * smoothstep(0.25, 0.7, n2 + n3 * 0.3); // bolhas estourando: buracos na espuma
   vec3 L = normalize(uSunDir);
   vec3 col = uFoamColor * (uAmbient * 1.1 + uSunColor * max(L.y, 0.0) * 0.5);
-  gl_FragColor = vec4(col, foam * 0.95 * uOpacity);
+  col *= 0.85 + 0.15 * n3;
+  gl_FragColor = vec4(col, foam * 0.92 * uOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -1128,7 +1144,8 @@ export function createWaterfall({ top, bottom, width = 5, opts = {} } = {}) {
     cols: 26,
     lipLength: 1.4, // faixa de água que chega ao lábio (m)
     foamRadius: 0,
-    splash: 150,
+    splash: 220,
+    spray: 36,
     mist: 22,
     mistScale: 1,
     poolY: bottom.y,
@@ -1254,10 +1271,16 @@ export function createWaterfall({ top, bottom, width = 5, opts = {} } = {}) {
       depthWrite: false,
       fog: true,
     });
-  const splashMat = partMat({ life: [0.55, 1.3], vel: [1.5, 5.5, 0.6, 3.2], size: [0.16, 0.5], grav: 9.81, drag: 0, rise: 0, fwdBias: 0.55, spreadZ: 0.6, opacity: 0.75, soft: 0.75 }, false);
+  const splashMat = partMat({ life: [0.5, 1.2], vel: [1.2, 5.0, 0.5, 2.8], size: [0.07, 0.22], grav: 9.81, drag: 0, rise: 0, fwdBias: 0.5, spreadZ: 0.7, opacity: 0.55, soft: 0.9 }, false);
   const splash = new T.Mesh(quadInstances(o.splash, o.seed), splashMat);
   splash.name = "cachoeira-respingos";
   splash.renderOrder = o.renderOrder + 2;
+  // borrifo: nuvem branca baixa e revolta logo no impacto
+  const sprayMat = partMat({ life: [0.9, 1.8], vel: [0.8, 2.6, 0.3, 1.6], size: [0.6, 2.2], grav: 1.5, drag: 0.8, rise: 0.3, fwdBias: 0.4, spreadZ: 0.8, opacity: 0.32, soft: 1.0 }, true);
+  sprayMat.uniforms.uFloorY.value = o.poolY - 0.6;
+  const spray = new T.Mesh(quadInstances(o.spray, o.seed + 2), sprayMat);
+  spray.name = "cachoeira-borrifo";
+  spray.renderOrder = o.renderOrder + 2;
   const ms = o.mistScale;
   const mistMat = partMat({ life: [5, 9], vel: [0.0, 0.3, 1.4 * ms, 3.2 * ms], size: [2.2 * ms, 8 * ms], grav: 0, drag: 0.45, rise: 0.38 * ms, fwdBias: 0.8, spreadZ: 1.0, opacity: 0.26, soft: 0.95 }, true);
   mistMat.uniforms.uOrigin.value.y += 0.4;
@@ -1268,15 +1291,16 @@ export function createWaterfall({ top, bottom, width = 5, opts = {} } = {}) {
   // as posições saem do shader: caixa de culling manual
   const bs = new T.Sphere(impact.clone().add(new T.Vector3(0, H * 0.3, 0)), Math.max(halfW, H) + 10 * ms);
   splash.geometry.boundingSphere = bs.clone();
+  spray.geometry.boundingSphere = bs.clone();
   mist.geometry.boundingSphere = bs.clone();
 
   const group = new T.Group();
   group.name = "cachoeira";
-  group.add(foam, curtain, splash, mist);
+  group.add(foam, curtain, spray, splash, mist);
   const mistCenter = impact.clone().add(new T.Vector3(fx * rad * 0.35, 1.5, fz * rad * 0.35));
-  const tris = idx.length / 3 + fidx.length / 3 + (o.splash + o.mist) * 2;
+  const tris = idx.length / 3 + fidx.length / 3 + (o.splash + o.spray + o.mist) * 2;
   group.userData.water = { kind: "waterfall", triangles: tris };
-  const mats = [curtainMat, foamMat, splashMat, mistMat];
+  const mats = [curtainMat, foamMat, splashMat, sprayMat, mistMat];
   return {
     object: group,
     mistCenter,
@@ -1363,7 +1387,7 @@ export function createSplashes({ max = 96 } = {}) {
   const rand = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647);
   return {
     object: mesh,
-    emit(x, y, z, n = 6, { speed = 1.2, up = 2.2, size = 0.09 } = {}) {
+    emit(x, y, z, n = 8, { speed = 1.1, up = 2.0, size = 0.15 } = {}) {
       for (let i = 0; i < n; i++) {
         const p = P[cursor];
         cursor = (cursor + 1) % max;
