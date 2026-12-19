@@ -30,7 +30,7 @@ project:
   name: "Lâmina — Jornada Samurai"
   genre: "RPG de ação em terceira pessoa"
   version: "0.1.0"
-  stage: Production
+  stage: Concept
   kind: game
   goal: mobile
 
@@ -54,7 +54,7 @@ engine:
   name: "Godot"
   version: "4.8"
   language: "GDScript"
-  rendering: "Mobile"
+  rendering: "Compatibility"
   physics: "Jolt"
   code_root: "lamina-godot"
   test_root: "lamina-godot/tests"

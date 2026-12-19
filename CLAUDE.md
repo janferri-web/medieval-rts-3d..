@@ -5,7 +5,7 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: Godot 4.8 (renderizador Mobile, física Jolt) — projeto em `lamina-godot/`
+- **Engine**: Godot 4.8 (renderizador Compatibility/GLES3, física Jolt) — projeto em `lamina-godot/`
 - **Language**: GDScript
 - **Platform**: Android (APK arm64), toque na horizontal; controle opcional
 - **Version Control**: Git (branch de trabalho definido pela sessão)
