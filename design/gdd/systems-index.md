@@ -90,3 +90,4 @@ Segue o princípio Fundação → Núcleo → Recurso → Apresentação.
 | Canalização | 4ª técnica por elemento, ocupa um espaço, brilho na borda da arma; uma por vez; sem combinações | `habilidades.md` |
 | Graduação | Sem Grau → Pena → Asa → Voo → Céu → General; história + nível + mérito; time 1 → 2 → 3 | `graduacao-companheiros.md` |
 | Texto em combate | Nenhum texto flutuante em combate (ex.: quebra de postura): só ícones e efeitos | todos os GDDs de combate |
+| Cansaço da Essência | Técnica demais gera Desgaste (encolhe a barra, deixa o herói mais fraco) e, ao zerar, Esgotamento (6 s sem técnicas). Espada, corpo e arco nunca gastam Essência. Grau maior = técnicas mais perigosas, mais Essência, menos Desgaste; inimigos também têm grau e cansam | `habilidades.md` §2.6b/§2.11, `graduacao-companheiros.md` |

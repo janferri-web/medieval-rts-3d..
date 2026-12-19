@@ -393,9 +393,70 @@ recurso das técnicas elementais.
 
 - A barra começa cada fase em 50.
 - As técnicas elementais não gastam fôlego, mas não saem com o herói exausto.
+- Usar técnica demais gera **Desgaste** e, no limite, **Esgotamento** (§2.6b).
 - Entre duas técnicas, a espera global é de 0,5 s.
 - **Interrompido** antes do instante de soltura: a técnica não sai, a Essência volta inteira e a recarga
   fica em 2 s.
+
+### 2.6b Desgaste e Esgotamento: o corpo paga a Essência (novo, a implementar)
+
+Decisão do usuário (2026-12-19): como no anime de referência, **usar técnica demais cansa**. O herói fica
+mais fraco e, no limite, não consegue mais soltar técnicas. A espada e o corpo **nunca** gastam Essência.
+
+**O que gasta e o que não gasta**
+
+| Tipo | Exemplos | Essência | Desgaste |
+|---|---|---|---|
+| Técnicas de espada (o «kenjutsu») | combos, Golpe do Clarão, Fim do Duelo, técnicas do ramo Espada | não | não |
+| Corpo (o «taijutsu») | chute, esquiva, pulo, aparo, corrida, golpes do machado | não | não |
+| Arco | tiros e flechas especiais (gastam fôlego e munição, `arco.md`) | não | não |
+| Técnicas elementais | as 15 técnicas dos Caminhos | sim | sim |
+| Canalização | o elemento na arma (§2.4b) | sim | sim |
+
+Espada, corpo e arco gastam só **fôlego**, que volta em segundos. Por isso eles são sempre a resposta
+quando a Essência acaba.
+
+**Desgaste (D)**
+- Cada técnica elemental soma ao Desgaste **¼ do seu custo** de Essência no grau Pena (fórmula H10).
+- O Desgaste **encolhe o teto** da barra: a Essência não passa de `teto = máx − D`. No HUD, a parte
+  desgastada aparece no fim da barra como um trecho escuro, rachado. Nenhum texto.
+- O teto nunca cai abaixo de 40% do máximo (`D` para em 60% do máximo).
+- O Desgaste só baixa em **calma** (4 s sem inimigo acordado a 25 m): −1 por segundo. **Meditar** no
+  santuário zera o Desgaste. Ao começar cada fase, D = 0.
+
+**Fraqueza** (o corpo mostra o cansaço)
+
+| Desgaste | Efeito no herói |
+|---|---|
+| D < 25% do máx | nenhum |
+| 25% ≤ D < 45% | **Cansado:** o fôlego volta 20% mais devagar; respiração audível nas pausas |
+| D ≥ 45% | **Exaurido:** o fôlego volta 35% mais devagar, dano de todas as armas −10%, corrida −10%; ombros caídos no parado |
+
+**Esgotamento** (quando a Essência acaba de vez)
+- Se uma técnica ou a canalização deixa a Essência em **0**, o herói entra em **Esgotamento** por 6 s:
+  - ajoelha por 0,8 s (pode ser punido; é o preço);
+  - não solta técnica nem canalização; os espaços T1–T3 ficam apagados;
+  - a Essência não sobe com nada, nem com aparo;
+  - anda 15% mais devagar, e o fôlego volta 50% mais devagar.
+- Depois dos 6 s, a Essência volta a subir normalmente, mas o Desgaste continua.
+- Visual: a cor do herói perde um pouco de saturação e o rim-glow apaga. Som de respiração forte. Nada
+  escrito na tela.
+
+**Graduação: grau maior, técnica mais perigosa**
+- O grau libera o **nível** da técnica, não só o espaço: básicas (a) a partir de Pena, de controle (b) a
+  partir de Asa, supremas (c) só em Céu (`graduacao-companheiros.md`).
+- O grau também aumenta o **máximo** da Essência e o quanto o corpo aguenta:
+
+| Grau | Essência máx | Desgaste por técnica (× custo) |
+|---|---|---|
+| Pena | 100 | 0,25 |
+| Asa | 110 | 0,23 |
+| Voo | 120 | 0,21 |
+| Céu | 140 | 0,18 |
+| General (final) | 150 | 0,15 |
+
+- **Inimigos também seguem a regra do grau:** quanto maior o grau do inimigo, mais perigosa a técnica
+  que ele usa (§2.11).
 
 ### 2.7 Equipar e usar (toque, controle, teclado)
 
@@ -582,6 +643,21 @@ Relampejante) e **Haizumi** (técnicas dos cinco Caminhos, na fase 2). A regra �
 
 - **Pressão de Essência** (Sōta, `chefes.md`): perto do chefe, a Essência de Haruki **cai** em vez de
   subir com a calma. Os ganhos por aparo e esquiva perfeita continuam.
+- **Grau do inimigo e cansaço** (decisão 2026-12-19): todo inimigo que usa técnica tem um grau, que
+  limita o nível da técnica e quantas ele solta antes de cansar:
+
+| Grau do inimigo | Quem | Técnicas | Antes de cansar |
+|---|---|---|---|
+| sem grau | ashigaru, bandidos | nenhuma (só espada, lança, arco) | — |
+| Pena / Asa | elites dos Corvos de Cinza, ninjas de aldeia | básicas (a) | 2 |
+| Voo | mini-chefes | básicas e de controle (b) | 3 |
+| Céu | chefes (Sōta, Tadamasa) | todas, inclusive supremas (c), 1 suprema por luta | 4 |
+| acima de Céu | Haizumi | todas | 5 por fase da luta |
+
+  - Depois de soltar esse número de técnicas, o inimigo fica **ofegante** por 3 s: para, apoia a arma
+    no chão, e a postura dele não se recupera. É a brecha que o jogador aprende a esperar. Depois o
+    contador volta a zero.
+  - O aviso é só visual (a arma apaga o rim-glow, ombros sobem e descem). Nenhum texto.
 - **Fora da jornada:** não existe.
 
 ## 3. Fórmulas (Formulas)
@@ -659,6 +735,18 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
 - Queda: −10/s depois de 2 s sem acerto. Quem para de bater por 12 s perde o acúmulo todo.
 - Fio do Vendaval: a onda dá 40% do corte. Corte leve da katana (12) → onda de **5** (round(4,8)).
 
+**H10. Desgaste e Esgotamento** (§2.6b).
+- `D += custo × kDesgaste(grau)`; `teto = máx(grau) − D`; `D ≤ 0,6 × máx`; em calma `D −= 1/s`.
+- Variáveis: `custo` 20–100 (tabelas §2.4), `kDesgaste` 0,25 (Pena) a 0,15 (General), `máx` 100–150.
+- Exemplo, grau Asa (máx 110, k 0,23), começando a luta cheio:
+  - Foice do Vendaval (25) três vezes: D = 3 × 5,75 = 17,25 → teto 92,75 (ainda sem fraqueza: 25% de 110 = 27,5).
+  - Mais um Jardim de Geada (60): D = 17,25 + 13,8 = 31,05 → **Cansado**; teto 78,95.
+  - Para chegar a **Exaurido** (D ≥ 49,5), são mais ~80 de custo. Ou seja, cerca de 8 técnicas básicas numa
+    luta sem pausa já cobram o corpo.
+- Recuperação: de Exaurido (D 50) para sem fraqueza (D < 27,5) são 23 s de calma. Meditar zera.
+- Esgotamento: 6 s sem técnica. Com a renda normal (H5, ~5/s lutando de espada), quando ele acaba a barra
+  já tem só o que a espada ganhou depois, nada antes. A volta é pela espada e pelo corpo.
+
 **Ajustes (Tuning)**
 
 | Chave em `habilidades.json` | Padrão | Faixa segura | Afeta |
@@ -678,6 +766,13 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
 | `acumulo.trava` / `.travaChefe` | 6 / 10 s | 4–10 / 6–16 s | quantas vezes um estado volta |
 | `acumulo.queda` / `.esperaQueda` | 10/s / 2 s | 5–20 / 1–4 s | pressão para continuar batendo |
 | `acumuloChefe` | 0,5 | 0,3–0,8 | estados da canalização em chefes |
+| `desgaste.k` (por grau) | 0,25 → 0,15 | 0,10–0,35 | quantas técnicas antes de cansar (H10) |
+| `desgaste.tetoMin` | 0,4 do máx | 0,3–0,6 | o quanto a barra pode encolher |
+| `desgaste.cansado` / `.exaurido` | 25% / 45% do máx | 15–35% / 35–55% | quando a fraqueza começa |
+| `desgaste.recuperaCalma` | 1/s | 0,5–3/s | pausa necessária entre lutas |
+| `esgotamento.duracao` | 6 s | 3–10 s | punição por zerar a Essência |
+| `inimigo.tecnicasAntesDeCansar` | 2 / 3 / 4 / 5 | 1–6 | brecha nos inimigos com técnica |
+| `inimigo.ofegante` | 3 s | 2–5 s | tempo da brecha |
 
 ### 3.1 Esquema de `lamina-godot/data/balanco/habilidades.json`
 
@@ -805,6 +900,14 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
 - **Fio do Trovão com o salto e só um inimigo:** a faísca não salta; nada se perde.
 - **Canalização e aliados:** o elemento não toca aliados nem companheiros (sem fogo amigo).
 - **Técnica de inimigo (§2.11) cortada pela Foice do herói:** as duas somem; nenhuma dá dano.
+- **Técnica que custa mais que o teto** (Desgaste alto): não sai, como Essência insuficiente. O teto
+  aparece rachado para o jogador ver antes.
+- **Esgotamento no meio da canalização:** a canalização acaba na hora; o golpe que zerou a Essência
+  ainda leva o elemento.
+- **Interrompido antes da soltura:** a Essência volta e o Desgaste também (nada é cobrado).
+- **Esgotamento perto de um chefe:** o ajoelhar de 0,8 s pode ser punido. Não há proteção: é a regra.
+- **Meditar com inimigo acordado a 25 m:** não é possível (regra do santuário), então o Desgaste fica.
+- **Subir de grau no meio da fase:** o máximo novo vale na hora; o Desgaste já acumulado continua igual.
 
 ## 5. Dependências (Dependencies)
 
@@ -857,3 +960,9 @@ Este documento pede que `arco.md` e `equipamento-folego.md` citem `habilidades.m
 - [ ] Com Fio do Trovão, uma Flecha de Veneno não leva o trovão; um tiro rápido leva.
 - [ ] A espada canalizada mostra o rim-glow na cor do Caminho; nenhum texto aparece na luta (captura em `production/qa/evidence/`).
 - [ ] Sōta lança a Foice do Vendaval com a arma acesa 0,5 s antes; o aparo de Haruki a segura sem perder postura.
+- [ ] Desgaste (grau Pena): três Foices do Vendaval (25) deixam o teto em 81,25 e a barra não passa disso; 4 s de calma depois, o teto sobe 1 por segundo.
+- [ ] Uma técnica que zera a Essência põe o herói em Esgotamento: ajoelha 0,8 s e, por 6 s, T1–T3 ficam apagados e um aparo não dá Essência.
+- [ ] Espada, chute, esquiva e arco nunca mudam a Essência nem o Desgaste, nem com a barra em Esgotamento.
+- [ ] Com Desgaste ≥ 45% do máximo, o combo leve da espada dá 10% a menos de dano (9 → 8 no 1º corte).
+- [ ] Uma elite de grau Pena solta 2 técnicas e fica ofegante 3 s, e a postura dela não se recupera nesse tempo.
+- [ ] Nenhum texto de cansaço aparece na luta: só a barra rachada, a respiração e a postura do corpo (captura em `production/qa/evidence/`).

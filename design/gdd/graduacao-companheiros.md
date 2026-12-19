@@ -245,7 +245,7 @@ Recarga de 45 s ≈ uma vez por luta de chefe por fase de postura.
 
 | Sistema | Relação |
 |---|---|
-| `habilidades.md` | graus liberam espaços (Pena 1, Asa 2, Voo 3), canalização (Asa) e supremas (Céu); XP/nível (H1) |
+| `habilidades.md` | graus liberam espaços (Pena 1, Asa 2, Voo 3), canalização (Asa) e supremas (Céu); XP/nível (H1); grau aumenta a Essência máxima (100→150) e reduz o Desgaste por técnica (§2.6b); grau dos inimigos limita as técnicas deles (§2.11) |
 | `planos-missoes.md` | recrutas (`rc.*`), selos das missões, mérito das informações; P1 do limite de aliados |
 | `inventario-criacao.md` | encaixes do cinto (3º no Asa, 4º no Voo), aba Planos, Estojo do Grou |
 | `combate.md` | Fim do Duelo e modos (C.1), atores aliados (C.3), aparo perfeito para o golpe de apoio |
