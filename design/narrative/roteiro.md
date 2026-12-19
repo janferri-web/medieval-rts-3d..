@@ -127,6 +127,97 @@ Pacto**: Sōta no lugar Shirahane e a honesta **Ume Kuroha** no lugar Kuroha.
 - **Não há fantasmas que ensinam.** Ficam as palavras e os pergaminhos. O Mestre Ancestral é a
   exceção: foi bebido, não deu a Essência, e por isso ficou preso como eco.
 
+### 2.4 Afinidade, criação de técnicas e canalização
+
+**Afinidade.**
+- Todo Desperto tem um **elemento de nascença**, que aparece no primeiro despertar.
+  - O de Haruki é o **Vento**: no despertar dele, as folhas subiram.
+  - O de Sōta é o Raio. O de Suzu também é o Vento.
+- **Os outros elementos se aprendem, mas custam mais.** É preciso ir ao lugar onde o elemento é forte
+  e treinar com quem o conhece. Por isso cada Caminho se aprende numa região (§2.2).
+- Quase todos dominam um ou dois elementos. Haruki aprende os cinco pelo método lento de Rokan:
+  ouvir antes de agir. Uma Essência que acordou tarde e sem raiva não vem «presa» a nada.
+- Haizumi também usa os cinco, mas bebidos de outros.
+
+**Como uma técnica é criada.** Uma técnica tem sempre três partes:
+
+| Parte | O que é | Exemplo (Foice do Vendaval) |
+|---|---|---|
+| **Kata** | a forma do corpo e do golpe | corte horizontal largo, com o pé de trás girando |
+| **Princípio** | o que o elemento faz, dito num provérbio | «O vento não empurra. Ele passa.» |
+| **Canal** | a arma ou a ferramenta por onde a Essência sai | a lâmina da katana |
+
+- Um mestre cria a técnica e a escreve num pergaminho. O aluno precisa **recriá-la no próprio corpo**:
+  é por isso que ler não basta e existe o treino (§7).
+- As supremas do Último Pergaminho foram **criadas por Rokan** e nunca ensinadas a ninguém.
+- No fim do jogo, a Escola da Primavera passa a criar técnicas novas: é o gancho para fases futuras.
+
+**Canalização.** A Essência sai do corpo pela mão e entra no que a mão segura. Esse objeto vira o
+**canal**, e cada material conduz de um jeito:
+
+| Material | Como conduz |
+|---|---|
+| Aço (espada, machado) | conduz bem e segura a Essência por alguns instantes |
+| Madeira e corda (arco) | passa a Essência para a ponta da flecha no instante da soltura |
+| Ferro pequeno (kunai, shuriken) | leva uma carga pequena e curta |
+
+Uma arma forjada pelos Hibana (§2.5) conduz melhor que uma comum.
+
+| Elemento | Na espada | No arco e nas flechas | No machado | Nos arremessos |
+|---|---|---|---|---|
+| **Vento** | o corte vai mais longe que a lâmina (Foice do Vendaval) | a flecha voa reta, sem cair | o golpe largo empurra o ar e afasta | o shuriken faz curva |
+| **Água / Gelo** | a lâmina leva um jato em espiral (Lança de Maré) | a ponta gela o primeiro que toca | o golpe deixa o chão escorregadio | a kunai deixa gelo no alvo |
+| **Fogo** | fagulhas correm pelo fio (Leque de Brasas) | a ponta acende e queima | a cabeça do machado fica em brasa | a kunai em brasa acende o óleo |
+| **Terra** | o pomo crava pilares no chão (Punho da Montanha) | a flecha pesa e derruba | o machado ganha o **peso da montanha** e racha a guarda | — |
+| **Raio** | o saque vira um risco de luz (Garra Relampejante) | o raio salta da ponta (Flecha do Trovão) | — | a kunai paralisa quem toca |
+
+**Regras da canalização:**
+- é um elemento por vez, sem mistura;
+- quanto mais longe do corpo, menos dura a carga;
+- canalizar com raiva racha a arma e queima a mão.
+
+**Proposta de jogo** (§9.3): manter o botão da técnica apertado põe o elemento do Caminho equipado
+na arma da mão por alguns segundos, e os golpes comuns passam a levar um efeito leve do elemento.
+
+### 2.5 Dons de sangue
+
+Alguns clãs carregam um **dom**: um jeito da Essência que passa de pais para filhos. O dom muda
+**um sentido ou o corpo**, nunca dá um ataque pronto.
+
+**Limites:**
+- só funciona depois do despertar;
+- cansa: cada uso gasta fôlego, e o uso longo deixa o corpo pesado por um dia;
+- não se aprende: quem não tem o sangue não tem o dom;
+- forçar o dom faz mal: dor de cabeça, mãos frias, sangue no nariz.
+
+Haruki não tem dom nenhum. É filho de trabalhadora, e tudo o que ele faz foi aprendido. Este é o
+tema do jogo.
+
+| Clã | Vila | Brasão | Dom | Valor |
+|---|---|---|---|---|
+| **Shirahane** | Hinokura | grou branco num círculo | **Asa Branca:** a Essência acorda fácil diante do perigo (quase todos despertam no rito). Mas acorda com medo, e por isso já saíram Cinzentos deste clã. | «A lâmina serve.» |
+| **Kuroha** | Hinokura | corvo com pincel | **Memória do Pincel:** sente a Essência que ficou numa coisa tocada. Lê selos, cartas e rastros. Ume prova assim que o selo da carta é mesmo de Tadamasa. | «O pincel lembra.» |
+| **Yamabe** | Sugiwara | flecha cruzando uma folha de cedro | **Passo Calado:** anda sem som e sem cheiro | «Quem caça não se mostra.» |
+| **Somaya** | Sugiwara | dois machados sobre um anel de tronco | **Veia da Madeira:** sente o ponto fraco da madeira, de escudos e de paliçadas | «Toda árvore tem um lado que cede.» |
+| **Hasunuma** | Akarigawa | lótus sobre uma onda | **Fôlego de Lótus:** fica muito tempo sob a água e anda no brejo sem ser visto | «A água esconde quem a respeita.» |
+| **Tōmori** | Akarigawa | lanterna com lua crescente | **Luz dos Mortos:** guarda numa lanterna uma última lembrança de quem morreu. Ela some em um ano. Quem guarda muitas fica pálido e frio. | «Quem lembra, cuida.» |
+| **Hibana** | Narugaura | martelo e três fagulhas | **Mão de Brasa:** segura ferro quente e forja armas que conduzem bem a Essência | «O ferro aprende com o fogo.» |
+| **Iwafune** | Narugaura | âncora numa montanha | **Pé de Âncora:** não perde o equilíbrio na areia nem no convés | «Quem finca, fica.» |
+| **Shiose** | Narugaura | três dunas e uma maré | **Voz da Areia:** ouve passos pela areia a centenas de metros | «A areia canta para quem escuta.» |
+| **Kanaya** | Shimotsuki | sino com um raio dentro | **Ouvido de Sino:** ouve o trovão antes de ele cair e funde sinos que tocam quando a Essência passa | «Todo som avisa.» |
+| **Himuro** | Shimotsuki | floco de gelo num pico | **Sangue Frio:** o frio não os retarda, e a cabeça fica calma | «O gelo não tem pressa.» |
+
+### 2.6 O mapa das vilas
+
+| Vila | Fase | Elemento | Ofício e economia | Governo | Clãs | Diante dos Corvos de Cinza | O que Haruki ganha lá |
+|---|---|---|---|---|---|---|---|
+| **Hinokura** (lar) | Prólogo, F5 | Vento do vale | arroz e forjas | Pacto das Duas Asas (hoje, Haizumi sozinho) | Shirahane, Kuroha e os trabalhadores sem clã | **ocupada** | o começo e o fim; Sōta; a liderança |
+| **Sugiwara**, vila de cedro | F1 | Vento | madeira, caça, arcos | conselho dos velhos da caça | Yamabe, Somaya | **ocupada nas bordas e resiste calada**. O Acampamento de Kurogane cobra imposto, e a Aldeia Abandonada é o bairro que ele queimou. | o Arco do Grou e a Suzu (Yamabe); o Vento; a Lista do Imposto |
+| **Akarigawa**, rio das lanternas | F2 | Água | arroz em palafitas, pesca, lanternas, barcaças | o senhor do pântano (o Espadachim da Névoa, Tōmori) | Hasunuma, Tōmori | **vassala chantageada**: as lanternas dos mortos estão reféns | o machado (Iwao, um Somaya preso aqui puxando barcaças); a Água; o Mapa dos Canais |
+| **Narugaura**, baía que canta | F3 | Fogo e Terra | sal, vidro, pólvora dos naufrágios, forja de ferro vulcânico | assembleia dos capitães, com um **Guardião** escolhido no Canto da Areia (§4.7) | Hibana, Iwafune, Shiose | **aliada** por convicção do Guardião (Shiose) e com o porto de Akagane; os Hibana resistem às escondidas | bombas (Genta, um Hibana exilado); o Fogo e a Terra; a Rota dos Navios; o amigo Jun |
+| **Shimotsuki**, vila do mosteiro | F4 | Raio (e Gelo) | minas de Cristal de Geada, casas de gelo, fundição de sinos | os abades, hoje presos no próprio mosteiro | Kanaya, Himuro | **ocupada**. Haizumi guarda nos cristais a Essência que bebe, e os mineiros cavam à força. | o Raio; Masato e os presos; o Sinal do Sino (o sino velho dos Shirahane foi fundido pelos Kanaya) |
+| **Tsujimachi**, a cidade da encruzilhada | entre F4 e F5 | nenhum | mercado das estradas | grêmio dos mercadores | casas mercantes Hakari e Tsumugi (sem dom: «o nosso dom é o preço») | **neutra**: vende para os dois lados | a Aliança das Vilas (§4.7); a verdade sobre o Mascate Gonbei, que é o chefe do grêmio |
+
 ---
 
 ## 3. Personagens
@@ -225,10 +316,11 @@ Os recrutas (Suzu, Iwao, Genta, Masato) estão em §4.3.
 | Fase | Onde | Missão e beat | O que Haruki aprende | Informação | Recruta | Chefe |
 |---|---|---|---|---|---|---|
 | Prólogo | Hinokura, pátio do clã (cena separada) | último dia de treino; à noite, a traição | ações básicas | — | — | derrota encenada para o General |
-| 1 | **A Floresta dos Antigos** | tomar o Dojo das Folhas Vermelhas para servir de esconderijo aos sobreviventes | **arco** (Suzu, Ponte do Ronin); toda a espada; Veneno, Triplo; **Despertar** (Gruta); **Vento**: Foice do Vendaval | Lista do Imposto; Carta de Ume nº 1 | **Suzu** | General Silencioso |
-| 2 | **O Pântano das Mil Lanternas** | cortar o rio do imposto e libertar os trabalhadores que puxam as barcaças | **machado** (Iwao); Flecha de Gelo (ofício de Suzu); Rajada Dourada; Olho do Tufão; **Água**: Lança de Maré | Livro das Barcaças; Mapa dos Canais | **Iwao** | Espadachim da Névoa |
-| 3 | **A Costa das Dunas Cantantes** | descobrir de onde vêm os mercenários e por que Sōta está vivo | **bombas** (Genta); Explosiva, Chuva; **Fogo**: Leque de Brasas; Jardim de Geada; **Terra**: Punho da Montanha | Gravura do Pacto; Rota dos Navios | **Genta** | Guardião das Dunas |
-| 4 | **Os Picos da Geada Eterna** | libertar os presos do mosteiro-prisão | Flecha do Trovão; Serpente Rubra; Muralha de Xisto; Inverno da Grande Onda; **Raio**: Garra Relampejante | Rodízio da Guarda; Sinal do Sino; Carta de Tadamasa | **Masato** e os presos libertos | Mestre Ancestral Desperto |
+| 1 | **A Floresta dos Antigos** (vila de Sugiwara) | tomar o Dojo das Folhas Vermelhas para servir de esconderijo aos sobreviventes | **arco** (Suzu, Ponte do Ronin); toda a espada; Veneno, Triplo; **Despertar** (Gruta); **Vento**: Foice do Vendaval | Lista do Imposto; Carta de Ume nº 1 | **Suzu** | General Silencioso |
+| 2 | **O Pântano das Mil Lanternas** (vila de Akarigawa) | cortar o rio do imposto e libertar os trabalhadores que puxam as barcaças; a escolta que dá errado (§4.7) | **machado** (Iwao); Flecha de Gelo (ofício de Suzu); Rajada Dourada; Olho do Tufão; **Água**: Lança de Maré | Livro das Barcaças; Mapa dos Canais | **Iwao** | Espadachim da Névoa |
+| 3 | **A Costa das Dunas Cantantes** (vila de Narugaura) | descobrir de onde vêm os mercenários e por que Sōta está vivo; o Canto da Areia (§4.7) | **bombas** (Genta); Explosiva, Chuva; **Fogo**: Leque de Brasas; Jardim de Geada; **Terra**: Punho da Montanha | Gravura do Pacto; Rota dos Navios | **Genta** | Guardião das Dunas |
+| 4 | **Os Picos da Geada Eterna** (vila de Shimotsuki) | libertar os presos do mosteiro-prisão e os mineiros | Flecha do Trovão; Serpente Rubra; Muralha de Xisto; Inverno da Grande Onda; **Raio**: Garra Relampejante | Rodízio da Guarda; Sinal do Sino; Carta de Tadamasa | **Masato** e os presos libertos | Mestre Ancestral Desperto |
+| entre 4 e 5 | **Tsujimachi** (cena-hub, sem combate grande) | a Aliança das Vilas (§4.7) | — | os compromissos de cada vila | as quatro vilas mandam guerreiros | — (um duelo amistoso opcional) |
 | 5 | **Hinokura, a Vila Ocupada** (substitui a Fortaleza do Corvo) | a invasão (§8) | sem o mestre, pelo Último Pergaminho: Dança dos Mil Ventos, Sol Caído, Coração da Montanha, Teia Relampejante, Céu Partido | todas, usadas no plano | todos lutam | Senhor do Corvo de Cinzas (Haizumi); chefes novos: **Tadamasa** e **Sōta**; mini: Kurogane, Guarda Gêmea |
 
 ### 4.2 Cenas de fim de fase (30–60 s cada)
@@ -245,10 +337,11 @@ Os recrutas (Suzu, Iwao, Genta, Masato) estão em §4.3.
 
 | Recruta | Papel | Fase | Por que duvidava | O que o convence | No ato final |
 |---|---|---|---|---|---|
-| **Suzu** | batedora e arqueira | 1 | «O filho da ama que abriu o portão.» Ela dá o arco porque Rokan pediu, não por ele. | Vê Haruki vencer o General e libertá-lo em vez de matá-lo | arqueiros na muralha |
-| **Iwao** | lenhador-guerreiro, mestre do machado | 2 | O irmão dele morreu no portão que Haruki abriu | Haruki salva os trabalhadores do pântano, entre eles o sobrinho de Iwao | abre caminho nas barricadas |
-| **Genta** | velho artilheiro do clã | 3 | «Despertou tarde. Essência não faz líder.» | Haruki devolve as notas roubadas de Genta (a Nota do Artilheiro, da F1) e vence o Guardião | bombas no portão |
+| **Suzu** (Yamabe, de Sugiwara) | batedora e arqueira | 1 | «O filho da ama que abriu o portão.» Ela dá o arco porque Rokan pediu, não por ele. | Vê Haruki vencer o General e libertá-lo em vez de matá-lo | arqueiros na muralha |
+| **Iwao** (Somaya, de Sugiwara) | lenhador-guerreiro, mestre do machado | 2 | O irmão dele morreu no portão que Haruki abriu | Haruki salva os trabalhadores do pântano, entre eles o sobrinho de Iwao | abre caminho nas barricadas |
+| **Genta** (Hibana exilado, de Narugaura) | velho artilheiro a serviço dos Shirahane | 3 | «Despertou tarde. Essência não faz líder.» | Haruki devolve as notas roubadas de Genta (a Nota do Artilheiro, da F1) e vence o Guardião | bombas no portão |
 | **Masato Kuroha** | guarda Kuroha honesto | 4 | Achava que Haruki era só o tolo que os traidores usaram | Haruki o poupa e conta a verdade; Masato confessa o bilhete da senha | abre o portão interno |
+| **Jun Shiose** | campeão de Narugaura, o rival | 3 | «Um Shirahane sem dom não devia nem pisar na areia.» | perde para Haruki no Canto da Areia e vê o tio, o Guardião, cair | traz os navios de Narugaura pelos canais |
 | **Presos libertos** | guerreiros e trabalhadores Shirahane | 4 | Ouviram de Tadamasa que Haruki abriu o portão | Masato limpa o nome de Haruki | o levante (Sinal do Sino) |
 
 Como os outros chamam Haruki:
@@ -311,6 +404,19 @@ principal e não se perdem. As opcionais vêm dos boatos do Mascate e dão vanta
 | 4 | **Sinal do Sino** | os presos libertos | o grêmio dos trabalhadores se levanta quando o sino velho dos Shirahane tocar |
 | 4 | **Carta de Tadamasa** | o corvo caído (§4.4) | prova o traidor dentro do clã |
 | opcional | **Decreto com o selo de Sōta** (F4), **Cartas de Ume nº 2–4** (F2–F4) | boatos do Mascate | cada carta abre um atalho ou tira um grupo de inimigos da F5 |
+
+### 4.7 Arcos da jornada
+
+Arquétipos do gênero, com execução própria. Não há ponte com dupla trágica nem exame de promoção:
+isso ficaria perto demais da obra de referência.
+
+| Arco | Onde | O que acontece | Para que serve |
+|---|---|---|---|
+| **A escolta que dá errado** | F2, Akarigawa | Iwao pede uma tarefa simples: levar uma barcaça de trabalhadores libertos pelo brejo até a saída. No meio do caminho, a névoa fecha. O Capitão Vermelho ataca de um lado, e o Espadachim da Névoa aparece do outro. A escolta vira a descoberta das lanternas reféns. Em jogo, é um trecho curto (2–3 min) de **proteger a barcaça**. | Iwao vê Haruki se pôr na frente dos dele, e mostra que nem todo inimigo é mau |
+| **O Canto da Areia** | F3, Narugaura | Em Narugaura, só fala na assembleia quem vence **três duelos na praia antes de a maré cobrir a areia**. Os capitães riem do «Shirahane sem dom». Os duelos são contra um Iwafune, um Hibana e, por último, **Jun Shiose**, o campeão e sobrinho do Guardião. Haruki vence sem dom nenhum. Com a palavra, ele mostra a Lista do Imposto e o Livro das Barcaças. Os Hibana passam para o lado dele, e o Guardião o desafia. | o excluído se prova diante de outras vilas; abre o caminho até o chefe |
+| **O rival que vira amigo** | F3 → F5 | Jun começa arrogante. Perde, não entende como e passa a seguir Haruki «para descobrir o truque». Depois da queda do Guardião, fica dividido entre o tio e a verdade. Na Aliança, é ele quem fala por Narugaura. | mostra que dá para vencer sem dom e traz uma vila inteira |
+| **A Aliança das Vilas** | entre F4 e F5, Tsujimachi | O Mascate revela que é o chefe do grêmio e reúne os enviados das quatro vilas em terreno neutro. Cada enviado põe uma objeção, e Haruki responde com o que fez lá: <br>• **Sugiwara:** «Vocês, de Hinokura, nunca nos ajudaram.» Haruki: o Acampamento caiu.<br>• **Akarigawa:** «E as lanternas?» Haruki: as lanternas subiram.<br>• **Narugaura:** Jun fala por ele.<br>• **Shimotsuki:** o enviado Kanaya pede um **duelo amistoso** (opcional). São 3 cenas de 30 s. | cada vila assume um papel na invasão (§8.1); é o reconhecimento fora do clã |
+| Mantidos | — | o excluído reconhecido (§4.3); o sacrifício do mestre (§4.4); o irmão tentado (§3.2); traidores e verdades escondidas (Tadamasa, Rokan) | o eixo da história |
 
 ---
 
@@ -455,7 +561,7 @@ dos Navios) é o prazo da história, mas não há cronômetro no jogo.
 
 | # | Etapa | Usa a informação | O que acontece | Duração da cena |
 |---|---|---|---|---|
-| 1 | **Conselho de guerra** (no esconderijo do dojo) | todas | Haruki abre os Planos no mapa e mostra a Carta de Tadamasa. Antes que o prendam, o ancião foge num voo de corvos de cinza, para avisar Haizumi. **A invasão tem de ser nesta noite.** Rokan queria o trono só para os Shirahane; Haruki propõe **restaurar o Pacto** com Ume. Iwao: «Eu sigo o Haruki.» Os outros se levantam. | 90 s |
+| 1 | **Conselho de guerra** (no esconderijo do dojo, depois da Aliança) | todas | Haruki abre os Planos no mapa. Cada vila aliada tem um papel: os caçadores de Sugiwara na muralha, os barcos de Akarigawa nos canais, a pólvora de Narugaura no portão e os sinos de Shimotsuki para o levante e mostra a Carta de Tadamasa. Antes que o prendam, o ancião foge num voo de corvos de cinza, para avisar Haizumi. **A invasão tem de ser nesta noite.** Rokan queria o trono só para os Shirahane; Haruki propõe **restaurar o Pacto** com Ume. Iwao: «Eu sigo o Haruki.» Os outros se levantam. | 90 s |
 | 2 | **Infiltração** | Mapa dos Canais, Rodízio da Guarda | De noite, pelos canais até os armazéns de arroz. Trecho furtivo: assassinatos pelas costas, sem alarme. Por causa do aviso de Tadamasa, há guardas a mais. | jogo |
 | 3 | **Levante dos trabalhadores** | Sinal do Sino, Lista do Imposto | Haruki toca o sino velho dos Shirahane. Os trabalhadores saem com foices e martelos, e os livros do imposto queimam. A vila vira zona de combate, com casas em chamas e grupos dos dois lados. | 45 s + jogo |
 | 4 | **Tadamasa, no pátio do clã** | — | O ancião espera no mesmo pátio do tutorial, onde ele ria de Haruki (§8.3). | 30 s + luta |
@@ -551,6 +657,10 @@ aberto para fases futuras.
 | **Rito da Pena Branca** / «Pena Parada» | proposta | o rito do clã e o apelido de Haruki |
 | Mestre Rokan, Suzu, Arco do Grou, Último Pergaminho, Sopro do Despertar, Marca de Cinza, Cinzentos, Tsukihara | da versão anterior | mantidos |
 | **Machado «Racha-Cedro»** | proposta | arma nova (§9.3) |
+| **Sugiwara**, **Akarigawa**, **Narugaura**, **Shimotsuki**, **Tsujimachi** | proposta | as vilas (§2.6) |
+| **Yamabe**, **Somaya**, **Hasunuma**, **Tōmori**, **Hibana**, **Iwafune**, **Shiose**, **Kanaya**, **Himuro**; casas **Hakari** e **Tsumugi** | proposta | clãs e casas (§2.5) |
+| **Jun Shiose** | proposta | o rival que vira amigo (F3) |
+| **Canto da Areia**, **Aliança das Vilas**, **canalização**, **dom de sangue**, **elemento de nascença** | proposta | prova, arco, mecânica e regras (§2.4, §2.5, §4.7) |
 
 ### 9.2 Decisões já tomadas (mantidas)
 
@@ -580,3 +690,9 @@ aberto para fases futuras.
 | 8 | **Chefe novo: Tadamasa, o Ancião de Cinza** (F5, etapa 4). Fase 1: aparo e riposta, sem golpe vermelho; o chute e o golpe forte abrem a guarda. Fase 2: rajadas vermelhas de Essência emprestada, cada uma seguida de uma pausa aberta. Pede um arquétipo, números e animações (§8.3). | `chefes.md`, `fases.md` §2.1 |
 | 9 | **Chefe novo: Sōta, o Herdeiro Tentado** (F5, etapa 6). Espelho do kit do herói (golpes de espada, Foice, Garra), com **pressão de Essência** em volta. O Fim do Duelo vira «Baixar a espada», sem dano final e com uma cena. Luta curta. | `chefes.md`, `combate.md` (Fim do Duelo especial), `habilidades.md` (técnicas usadas por inimigo) |
 | 10 | **Final:** Haruki vira **general dos Shirahane**, ao lado de Sōta no Pacto restaurado, e funda a Escola da Primavera, aberta a todos. Sai o final do «guarda do portão». | `game-concept.md` (resumo da história) |
+| 11 | **Vilas e clãs:** 6 vilas e 11 clãs, com dons (§2.5, §2.6). Cada região ganha uma vila com NPCs, santuário e Mascate. Os dons de sangue são **só história e NPC**: o herói não tem dom. | `fases.md` §2.1–2.2, `game-concept.md` |
+| 12 | **Canalização (mecânica nova):** segurar o botão de uma técnica põe o elemento do Caminho na arma da mão (espada, machado, flecha, arremesso) por alguns segundos, e os golpes comuns levam um efeito leve do elemento. É um elemento por vez, com custo de Essência. Os números ficam para o GDD. | `habilidades.md` (sistema novo), `combate.md`, `arco.md` |
+| 13 | **Afinidade:** o elemento de nascença de Haruki é o Vento. Botão opcional: o Caminho de nascença custa 10% menos Essência. Se não for usado, a afinidade fica só como história. | `habilidades.md` §3 |
+| 14 | **Canto da Areia (F3):** arena de praia com 3 duelos seguidos e a maré subindo (água rasa: −15% de velocidade). Pede os duelistas de Iwafune e Hibana (variantes de Samurai) e **Jun Shiose** (duelista da Terra; o dom dele não entra no jogo). | `fases.md` F3, `adversarios.md`, `chefes.md` |
+| 15 | **Escolta (F2):** trecho de proteger a barcaça (2–3 min, a barcaça tem vida própria). Também o **hub de Tsujimachi** entre F4 e F5, com a cena da Aliança e um duelo amistoso opcional (enviado Kanaya). | `fases.md` §2.4 (Mapa do Mundo: nó novo) |
+| 16 | **Aviso de originalidade:** alguns nomes de habilidade dos chefes que já existem lembram demais a obra de referência: o clone d'água, o dragão d'água e a névoa do Espadachim; o Caixão e o Funeral de areia do Guardião. A **mecânica pode ficar**, mas os **nomes na tela** devem ganhar nomes próprios. Exemplos: «Reflexo do Brejo», «Serpente de Corrente», «Abraço das Dunas» e «Duna Fechada». | `chefes.md`, `coroas/LAMINA-JOGO.md` (só os textos) |
