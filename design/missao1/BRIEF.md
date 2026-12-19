@@ -1,0 +1,83 @@
+# Missão 1 — «A Prova da Floresta» (brief canônico)
+
+> Decisão do usuário (2026-12-19): em vez de detalhar o roteiro inteiro, fazer **só a primeira missão**
+> e colocá-la em prática. Inspiração estrutural: o exame na floresta de um anime de ninjas
+> (candidatos de vários clãs, floresta perigosa, chegar a um ponto final, vagas limitadas).
+> **Adaptado, não copiado:** nada de pergaminhos-par, nomes, personagens ou cenas da obra.
+> Este arquivo é o contrato entre as frentes. Mudanças nele passam pela sessão principal.
+
+## 1. Lugar na história (canon Provisório)
+- Premissa mantida: Hinokura caiu nas mãos dos Corvos de Cinza; Haruki, o excluído «Pena Parada», quer
+  recuperar a vila e libertar o irmão Sōta, guiado pelo Mestre Rokan.
+- Para ter **grau** (e com ele comandar guerreiros e ser ouvido pelos outros clãs), Rokan inscreve Haruki no
+  **Exame das Asas**, organizado pela vila neutra **Tsujimachi** e aberto a candidatos de vários clãs.
+- A 1ª prova é a **Prova da Floresta**, na Floresta dos Antigos: dezenas de candidatos entram por portões
+  diferentes; **só os 6 primeiros a tocar o Sino do Topo passam** para a próxima prova.
+- Haruki entra **só com a espada**, sem técnicas e sem Essência desperta (sem arco).
+- Gancho: um dos candidatos é espião dos Corvos de Cinza (revelado no fim da missão).
+
+## 2. Regras da prova (o que o jogador entende)
+- Objetivo: chegar ao **Sino do Topo** (o santuário/dojo no extremo norte da Floresta).
+- Três **Marcos** (torii com lanterna) no caminho precisam ser tocados em ordem — botão Usar. Cada marco
+  aceso é também **ponto de retorno** se Haruki cair.
+- **Vagas:** 6. O HUD mostra 6 penas no topo; cada candidato que toca o sino apaga uma pena. Nenhum texto.
+- **Rivais correm de verdade:** cada rival tem um ritmo e um caminho. Vencer um rival (postura quebrada +
+  finalização, ou vida a zero) o **elimina da prova** (ele fica sentado, vivo): uma vaga a menos disputada.
+- Se as 6 vagas acabam antes de Haruki chegar: a prova falha → volta ao último marco, rivais reposicionados
+  (sem perder itens). Ajustado para que o jogador médio chegue entre o 3º e o 6º lugar.
+- Proibido matar candidatos (regra do exame): finalização em candidato **desarma**, não mata. Monstros e
+  infiltrados podem morrer.
+
+## 3. Elenco (ids fixos — a narrativa dá falas e detalhes)
+| id | Nome | Clã | Estilo de luta (modelo base) | Papel |
+|---|---|---|---|---|
+| `rv.jun` | Jun Shiose | Shiose | duas lâminas curtas, rápido (`shinobi`) | rival → amigo; chega junto com Haruki |
+| `rv.akane` | Akane Yamabe | Yamabe | arco + faca, emboscada silenciosa (`arqueiro`) | testa a furtividade |
+| `rv.daigo` | Daigo Somaya | Somaya | machado pesado, quebra guarda (`brutamontes`) | primo de Iwao; força bruta honesta |
+| `rv.reiko` | Reiko Himuro | Himuro | katana fria, aparo perfeito (`samurai`) | a favorita do exame |
+| `rv.tetsu` | Tetsu Kanaya | Kanaya | lança, alcance (`lanceiro`) | arrogante, zomba do Pena Parada |
+| `rv.mizuchi` | «Mizuchi» (diz ser Hasunuma) | espião dos Corvos | ninja, fumaça, golpe baixo (`shinobi`, cor cinza) | o infiltrado |
+| `cd.*` | candidatos genéricos | vários | `ronin`, `soldado`, `lanceiroBandido`, `sohei` com cores do clã | enchem a floresta, 8–12 |
+
+Monstros (modelos novos): `mo.lobo` Lobo Cinzento (matilha de 3, cerca e morde), `mo.javali` Javali de Musgo
+(investida em linha, mini-chefe da Prova). Infiltrados: `ashigaru` dos Corvos escondidos perto do 3º marco.
+
+## 4. Obstáculos
+rio com troncos à deriva (pular), paliçada caída (contornar), fio com sininhos (se tocar, acorda o grupo
+próximo), ponte de corda quebrada (desvio pelo riacho), barranco (subir pelo muro baixo), névoa do vale
+(visão curta: inimigos só aparecem a 12 m).
+
+## 5. Arquivos e donos
+| Frente | Dono | Arquivos |
+|---|---|---|
+| Narrativa | writer | `design/missao1/roteiro.md`, `lamina-godot/data/dialogos/m1.json` |
+| Desenho da missão | level/systems | `design/missao1/missao.md` (GDD), `lamina-godot/data/missoes/m1_prova.json` |
+| Simulação e IA | ai-programmer | `lamina-godot/sim/jornada/prova.gd`, `lamina-godot/sim/jornada/cerebros_prova.gd`, `tests/test_prova.gd` |
+| Monstros e rivais (arte) | technical-artist | `coroas/src/lamina/exportar/monstros.js`, `lamina-godot/assets/personagens/monstros/`, variantes de cor em `lamina-godot/data/visual_rivais.json` |
+| Cena e HUD | gameplay | `lamina-godot/game/**` |
+| Visual do mapa | technical-artist (já rodando) | `assets/cenario/**`, `data/floresta/ambiente.json` |
+
+## 6. Contrato de dados `data/missoes/m1_prova.json` (o desenho preenche; a sim e a cena leem)
+```json
+{
+  "id": "m1.prova",
+  "regiao": "floresta",
+  "vagas": 6,
+  "inicio": {"x": 0, "z": -190, "yaw": 0},
+  "marcos": [{"id": "marco1", "x": 0, "z": 0, "r": 3}],
+  "sino": {"x": 22, "z": 188, "r": 4},
+  "rivais": [{"id": "rv.jun", "modelo": "shinobi", "clan": "shiose", "rota": [[0,0]], "ritmo": 1.0,
+              "largada": 0, "luta": {"vida": 300, "postura": 150}, "encontraHaruki": "marco2"}],
+  "candidatos": [{"id": "cd.1", "modelo": "ronin", "clan": "yamabe", "x": 0, "z": 0, "rota": [[0,0]], "ritmo": 0.9}],
+  "monstros": [{"id": "mo.lobos1", "tipo": "lobo", "n": 3, "x": 0, "z": 0, "r": 18}],
+  "obstaculos": [{"tipo": "fioSino", "x": 0, "z": 0, "rot": 0, "acorda": "grupoX"}],
+  "infiltrados": [{"id": "in.cinza1", "modelo": "ashigaru", "n": 3, "x": 0, "z": 0}],
+  "cenas": {"abertura": "m1.abertura", "marco1": "m1.marco1", "fim": "m1.fim", "falha": "m1.falha"}
+}
+```
+- Tempo de chegada de um rival sem interferência: `t = comprimento(rota) / (velBase × ritmo)` + paradas.
+- Coordenadas no espaço de `data/floresta/regiao.json` (x leste, z norte; início no sul, z ≈ −190; sino ≈ dojo).
+
+## 7. Regras do projeto que valem para todos
+Português do Brasil · nenhum texto durante o combate · falas ≤ 120 caracteres · Android horizontal com toque ·
+valores em dados · nenhum agente faz commit (a sessão principal faz) · não editar arquivos de outra frente.
