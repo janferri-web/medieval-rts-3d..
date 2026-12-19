@@ -25,8 +25,10 @@
   finalização, ou vida a zero) o **elimina da prova** (ele fica sentado, vivo): uma vaga a menos disputada.
 - Se as 6 vagas acabam antes de Haruki chegar: a prova falha → volta ao último marco, rivais reposicionados
   (sem perder itens). Ajustado para que o jogador médio chegue entre o 3º e o 6º lugar.
-- Proibido matar candidatos (regra do exame): finalização em candidato **desarma**, não mata. Monstros e
-  infiltrados podem morrer.
+- **Vale morte** (decisão do usuário, 2026-12-19): o exame não protege ninguém. Candidatos genéricos,
+  monstros e infiltrados morrem normalmente. Os **rivais nomeados** que a história precisa depois (Jun, Reiko,
+  Daigo) **se rendem** ao perder (ajoelham e saem da prova); os outros nomeados podem morrer.
+- **Ninguém do clã Shirahane** entre os oponentes: todos os candidatos que Haruki enfrenta são de outros clãs.
 
 ## 3. Elenco (ids fixos — a narrativa dá falas e detalhes)
 | id | Nome | Clã | Estilo de luta (modelo base) | Papel |
@@ -37,15 +39,27 @@
 | `rv.reiko` | Reiko Himuro | Himuro | katana fria, aparo perfeito (`samurai`) | a favorita do exame |
 | `rv.tetsu` | Tetsu Kanaya | Kanaya | lança, alcance (`lanceiro`) | arrogante, zomba do Pena Parada |
 | `rv.mizuchi` | «Mizuchi» (diz ser Hasunuma) | espião dos Corvos | ninja, fumaça, golpe baixo (`shinobi`, cor cinza) | o infiltrado |
-| `cd.*` | candidatos genéricos | vários | `ronin`, `soldado`, `lanceiroBandido`, `sohei` com cores do clã | enchem a floresta, 8–12 |
+| `rv.sango` | Sango Hasunuma | Hasunuma | emboscada saindo da água, foice curta (`shinobi`) | ataca no rio |
+| `rv.ren` | Ren Tōmori | Tōmori | lanterna e cajado, luta na névoa (`sohei`) | sombrio, guarda lembranças |
+| `rv.gorou` | Gorou Iwafune | Iwafune | escudo grande e maça, não cai (`samurai` + escudo) | muralha; quebrar com chute/pesado |
+| `rv.hotaru` | Hotaru Hibana | Hibana | bombas de fogo e espada curta (`arqueiro`) | incendeia capim |
+| `cd.*` | candidatos genéricos | Yamabe, Somaya, Hasunuma, Tōmori, Hibana, Iwafune, Shiose, Kanaya, Himuro, Kuroha (nunca Shirahane) | `ronin`, `soldado`, `lanceiro`, `lanceiroBandido`, `sohei`, `arqueiro`, `shinobi`, `bruto` com cores do clã | **20–28**, em duplas e trios por clã, alguns emboscam, alguns brigam entre si |
 
-Monstros (modelos novos): `mo.lobo` Lobo Cinzento (matilha de 3, cerca e morde), `mo.javali` Javali de Musgo
-(investida em linha, mini-chefe da Prova). Infiltrados: `ashigaru` dos Corvos escondidos perto do 3º marco.
+Monstros (modelos novos): `mo.lobo` Lobo Cinzento (matilha de 3–5, cerca e morde), `mo.javali` Javali de Musgo
+(investida em linha, mini-chefe), `mo.urso` Urso de Cicatriz (grande, golpe de pata que derruba, em pé
+ruge e atordoa; 2º mini-chefe, perto do 3º marco), `mo.cobra` Víbora do Capim (pequena, escondida no capim
+alto, mordida envenena). Infiltrados: `ashigaru` dos Corvos escondidos perto do 3º marco.
 
-## 4. Obstáculos
-rio com troncos à deriva (pular), paliçada caída (contornar), fio com sininhos (se tocar, acorda o grupo
-próximo), ponte de corda quebrada (desvio pelo riacho), barranco (subir pelo muro baixo), névoa do vale
-(visão curta: inimigos só aparecem a 12 m).
+## 4. Perigos e obstáculos
+- Travessia: rio com troncos à deriva (pular), ponte de corda quebrada (desvio pelo riacho), barranco (muro baixo).
+- Armadilhas deixadas por candidatos: fio com sininhos (acorda o grupo próximo), **estacas no fosso** coberto
+  de folhas (dano e derruba), **rede** que prende 2 s (inimigos próximos atacam), **tora presa por corda** que
+  balança na trilha (vermelho: esquivar).
+- Natureza: **pedras rolando** no barranco (aviso de poeira e som, vermelho), **lamaçal** (anda a 50%, sem
+  esquiva), **vespeiro** (tocar ou acertar solta um enxame: dano por segundo até sair da área ou entrar na água),
+  **névoa venenosa** num vale baixo (envenena devagar; respirar fora ou remédio), **capim em chamas** quando
+  Hotaru ou uma bomba acerta capim seco (fogo se espalha devagar).
+- Névoa do vale (visão curta: inimigos só aparecem a 12 m).
 
 ## 5. Arquivos e donos
 | Frente | Dono | Arquivos |
