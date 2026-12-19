@@ -1360,7 +1360,7 @@ efeito igual. Os nomes abaixo são nossos.
 | # | Nome (id) | Entrada no toque | Tempos (preparo / ativo / recuperação) | Efeito | Clipe | Prioridade | Vídeo |
 |---|---|---|---|---|---|---|---|
 | N19 | **Cravar no Caído** (`CC`) | □ perto (≤ 1,6 m) de um inimigo `down` | 0,20 / 0,10 / 0,45; o herói ajoelha sobre ele | mata humanos `down` com vida ≤ 40%; senão 30 de dano. Câmera aproxima 0,4 s (R5) | `hrGroundStab` (novo) | **P1** | V5, V1 |
-| N20 | **Investida de Ombro** (`IO`) | ○ segurado + avanço do analógico (sem □) | 0,16 / 0,08 / 0,30; avança 2,5 m | 6 de dano, 35 de postura; **arremessa 3,5 m** (R3) e quem for atingido no caminho cai junto | `hrShoulderCharge` (novo) | **P1** | V1 |
+| N20 | **Investida de Ombro** (`IO`) | □ dentro de uma esquiva para a frente (ver §2.9.6) | 0,16 / 0,08 / 0,30; avança 2,5 m | 6 de dano, 35 de postura; **arremessa 3,5 m** (R3) e quem for atingido no caminho cai junto | `hrShoulderCharge` (novo) | **P1** | V1 |
 | N21 | **Tensão Plena** (arco) | segurar o tiro; soltar na janela de **0,25 s** depois da tensão total (o arco brilha dourado) | — | tiro perfeito: ×1,8 de dano, derruba alvos leves, atravessa o escudo de palha | reaproveita `bowDraw` + brilho | P2 | V3 |
 | N22 | **Choque de Lâminas** (`CL`) | automático: □ do herói e golpe vermelho/normal inimigo com o impacto a < 0,08 s um do outro | trava de 0,6 s; tocar □ 3× vence | quem vence empurra 2 m e quebra 40 de postura; quem perde fica `stagger` 0,5 s | `hrBladeLock` + `xxBladeLock` (genérico) | P2 | V3 |
 | N23 | **Corte Giratório** (`CG`) | △ com 2+ inimigos a ≤ 2,4 m | 0,22 / 0,14 / 0,40; arco 300° | 14 de dano em cada; empurra 1 m | `hrSpinCut` (novo) | P2 | V4 |
@@ -1428,6 +1428,47 @@ Os 4 vídeos mostram, em resumo:
 Clipes a mais:
 - P1: `xxStuckBlade` (gigante preso, 1,2 s), `xxKneelParried`, `mzLeafVanish` (Mizuchi);
 - P2: `rkCrescent`, `kaDiscThrow`, `kaDiscCatch`.
+
+#### 2.9.6 Corte da Missão 1 (ordem da Direção, auditoria 1, itens 6–8)
+
+**Entra na M1** (no máximo 15 clipes novos no total):
+- `hrShoulderCharge` (N20);
+- `hrGroundStab` (N19);
+- `xxLaunchLand` + `xxGetUp` (E5);
+- `xxKneelYield` (rendição);
+- `xxStuckBlade` (E9);
+- `mzLeafVanish` (E11);
+- `swStrafeL/R` + `swGuard`, reexportados;
+- 1 a 3 golpes-assinatura só dos 4 rivais certos na rota principal;
+- sem clipe novo (só efeito): N22 choque, N25 rastro, N26 aparo relâmpago, E1 fúria, E2 mira, E4 carga e E6 dupla.
+
+**M2+ (fora da M1):**
+- N21, porque o arco contradiz o BRIEF: Haruki entra só com a espada;
+- N23, N24 e N27;
+- E3 e E12 (clã Kasaori: guarda-chuva e disco);
+- E7 e E8;
+- E10 (meia-lua), que só entra como P2 se sobrar tempo.
+
+**N20, entrada nova** (a antiga, «○ segurado + analógico», era igual a andar defendendo):
+- tocar □ durante uma esquiva **para a frente** (L1), entre 0,05 s e 0,20 s depois do início dela, cancela a esquiva em Investida de Ombro;
+- «○ segurado + analógico para a frente» **nunca** solta `IO`;
+- teste: 2 s de guarda andando não produzem `IO`; L1 para a frente + □ a 0,1 s produz `IO` no mesmo quadro.
+
+**Tabela única de avisos** (forma + cor + som + resposta; substitui as cores soltas de §2.9.2 e §2.9.5):
+
+| Cor / forma | Significa | Resposta | Som | Quem usa |
+|---|---|---|---|---|
+| **branco** (brilho na lâmina) | dá para aparar | aparar (perfeito = N26) | `espada.brilho` | golpes normais |
+| **vermelho saturado** (corpo acende no peito e corre até a arma) | não dá para aparar | esquivar de lado ou N8 | preparo grave | E4, E10 |
+| **âmbar/dourado** (lâmina baixa brilha) | golpe baixo | pular | assobio curto | varreduras, B/V-B |
+| **laranja-brasa + vapor** saindo do corpo | fúria (E1) | aparar ou chutar; golpe leve não faz recuar | rugido curto | E1 |
+| **linha branca → vermelha nos últimos 0,2 s** | mira (E2) | sair da linha ou se cobrir atrás de árvore | estalo da corda | arqueiros, aranha |
+| **facão parado no alto** (forma, sem cor) | golpe pesado de cima | esquivar e punir o facão preso | metal arrastando | E9 |
+| **folhas girando** (forma) | vai sumir e reaparecer | virar a câmera; ouvir o estalo | farfalhar + estalo | E11 |
+
+- O **cordão do elite** passa a **dourado** (não vermelho).
+- O vermelho fica só para «não dá para aparar», dano (R6/R1) e sangue.
+- Duração mínima de todo aviso: 0,35 s; o do arqueiro, 0,5 s.
 
 ## 3. Fórmulas (Formulas)
 
