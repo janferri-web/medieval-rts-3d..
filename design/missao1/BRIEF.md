@@ -13,21 +13,28 @@
 
 ## 1. Contexto (sem falas no jogo)
 - Haruki, o excluído «Pena Parada», entra num exame entre clãs para ganhar grau. A missão abre com **um cartão
-  de título** («A Mata Sem Volta» + 1 linha: «Seis chegam. O resto fica.») e fecha com um **cartão de
-  resultado** (posição de chegada). Nada mais de texto.
+  de título** («A Mata Sem Volta» + 1 linha: «Chegue vivo à torre.») e fecha com um **cartão de
+  resultado** (chegou vivo; a ordem de chegada aparece só como registro). Nada mais de texto.
 - Haruki entra **só com a espada** (sem arco, sem técnicas).
 - Dezenas de guerreiros de **outros clãs** (nunca Shirahane) entram por portões diferentes. **Vale morte.**
 
 ## 2. Regras
-- **Objetivo:** chegar ao **Portão do Fim** (clareira central-norte do labirinto) e tocá-lo (Usar).
-- **Vagas:** 6. O HUD mostra 6 penas; cada guerreiro que chega apaga uma. Nenhum texto.
-- **Rivais correm de verdade** pelo labirinto, cada um com um caminho e um ritmo (alguns erram o caminho,
-  entram em becos e voltam). Quem morre (ou se rende) libera a vaga.
-- **Falha:** as 6 vagas acabam antes de Haruki chegar → volta à última **Pedra de Descanso** tocada, com os
-  rivais um pouco atrasados (ajuste). Morte → volta à última Pedra, o tempo continua.
+> **Decisão do usuário (19/12/2026), substitui a corrida contra o relógio:** na M1 **não importa quanto
+> tempo** Haruki leva. O que importa é **chegar vivo** e sobreviver aos perigos da mata. Chegou à
+> **Torre Final** → venceu a missão. Depois vem a Missão 2. Na sim: `"semPressa": true` no JSON.
+
+- **Objetivo:** chegar à **Torre Final** (torre de vigia de madeira na clareira central-norte do labirinto,
+  antes chamada Portão do Fim; o id `fim` não muda) e tocá-la (Usar). A torre é alta e aparece por cima das
+  árvores: é o marco que guia o jogador.
+- **Sem pressa:** não há relógio nem derrota por tempo. Os **rivais continuam correndo** pelo labirinto (com
+  caminho e ritmo próprios, erram, entram em becos) e chegam à torre antes ou depois de Haruki; isso só
+  dá vida à mata e aparece como registro no cartão final. As 6 penas do HUD saem (não há vaga a perder).
+- **Única derrota: morrer.** Morte → volta à última **Pedra de Descanso** tocada, com a vida cheia.
+  O que já foi morto continua morto; criaturas da área voltam aos poucos (para a mata seguir perigosa).
 - **Pedras de Descanso:** 4–6 pedras com musgo e uma fita em clareiras; tocar acende e vira ponto de retorno
   (e enche a vida, os inimigos próximos não voltam). Não precisam de ordem.
-- Ajuste: o jogador médio chega entre o 3º e o 6º lugar em **15–20 min**.
+- Ajuste: o jogador médio chega à torre em **20–30 min**, morrendo 2–4 vezes; a dificuldade vem da mata
+  (criaturas, rivais no caminho, perigos), não do relógio.
 
 ## 3. O labirinto
 - Rede de **trilhas** separadas por paredes que não se atravessam: troncos muito juntos, espinheiros, raízes
@@ -39,8 +46,8 @@
   (b) **trilhas enfeitiçadas** — passagens de névoa densa: quem entra sai em outra clareira já visitada
   (fade de névoa, sem texto). O jogador aprende a reconhecer a névoa «errada» (mais branca, sem som de pássaro).
 - **Orientação sem minimapa:** marcos altos visíveis por cima das copas (uma árvore morta gigante, um torii
-  vermelho torto, uma cachoeira, a fumaça do Portão do Fim) + troncos marcados com fita por candidatos.
-  A bússola do HUD aponta só a **direção geral** do Portão do Fim, não o caminho.
+  vermelho torto, uma cachoeira, a Torre Final, alta sobre as copas) + troncos marcados com fita por candidatos.
+  A bússola do HUD aponta só a **direção geral** da Torre Final, não o caminho.
 - Tamanho: cabe na área da Floresta dos Antigos (mesmo terreno), com paredes novas e cenário próprio.
 
 ## 4. Inimigos (muito combate, ritmo do início ao fim)
@@ -61,7 +68,7 @@
 
 **Criaturas:** Lobo Cinzento (matilhas de 3–5), Víbora do Capim (escondida, envenena), Javali de Musgo
 (investida; mini-chefe), Urso de Cicatriz (mini-chefe), **Aranha da Névoa** (desce das copas, teia prende 1,5 s;
-nova), **Centopeia Gigante** (guardiã perto do Portão do Fim, segmentos, investida em curva; chefe da missão; nova).
+nova), **Centopeia Gigante** (guardiã perto do Torre Final, segmentos, investida em curva; chefe da missão; nova).
 
 ## 5. Perigos
 Fosso de estacas · rede · tora balançando (vermelho) · pedras rolando (vermelho) · lamaçal · vespeiro ·
@@ -80,7 +87,7 @@ névoa venenosa · capim em chamas · água funda com troncos · fio com sininho
 ## 7. Contrato de dados v2 — `data/missoes/m1_prova.json`
 ```json
 {
-  "id": "m1.prova", "versao": 2, "regiao": "mata_sem_volta", "vagas": 6,
+  "id": "m1.prova", "versao": 2, "regiao": "mata_sem_volta", "vagas": 6, "semPressa": true,
   "inicio": {"x": 0, "z": -190, "yaw": 0},
   "fim": {"x": 0, "z": 160, "r": 4},
   "pedras": [{"id": "pd1", "x": 0, "z": 0, "r": 3}],

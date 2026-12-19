@@ -1333,6 +1333,102 @@ Mais as exportações das seções A e C, sem animar. Para o primeiro corte jog�
 (Arsenal P1 e finalizações), os golpes-assinatura dos rivais, os golpes de criatura que hoje não têm
 clipe, e a Aranha e a Centopeia completas.
 
+### 2.9 Lote de referência do usuário (5 vídeos, 19/12/2026): herói E adversários
+
+O usuário mandou 5 gravações curtas de jogos de samurai atuais (PS4/PS5) e pediu para copiar o
+movimento **do nosso guerreiro e também o dos adversários**. Os quadros ficaram fora do repositório
+(material de terceiros). Daqui só sai **mecânica, ritmo e leitura**: nenhum nome, modelo, interface ou
+efeito igual. Os nomes abaixo são nossos.
+
+**O que se vê nos vídeos (resumo por vídeo)**
+- V1, pátio à noite: o herói luta com duas lâminas e uma investida de ombro que joga o inimigo longe
+  (ele rola no chão). Um inimigo **se ajoelha e se rende** antes de morrer. Uma linha vermelha entra pela
+  borda da tela: um arqueiro fora da visão vai atirar.
+- V2, vila ao pôr do sol: o adversário **lança um guarda-chuva com lâminas** que fica girando no ar,
+  preso a um fio brilhante, e continua cortando enquanto ele luta de perto. O herói esquiva deixando um
+  rastro e corta o fio.
+- V3, floresta vermelha: **choque de lâminas** com faíscas quando os dois golpeiam juntos; ataque
+  inimigo que acende em vermelho e pede uma resposta própria; corte que abre o inimigo e o termina com
+  uma estocada; **arco com tensão total** brilhando dourado (o tiro perfeito derruba).
+- V4, aldeia: dois inimigos juntos. Um deles fica **rachado de vermelho** (fúria), mais rápido e sem
+  recuar; o herói alterna chute e corte giratório entre os dois.
+- V5, pátio cheio de corpos: o herói **ajoelha sobre o inimigo caído e crava a lâmina**; golpes
+  carregados com brilho; inimigos que disparam projéteis vermelhos; esquiva curta com rastro.
+
+#### 2.9.1 Herói (Haruki): o que entra
+
+| # | Nome (id) | Entrada no toque | Tempos (preparo / ativo / recuperação) | Efeito | Clipe | Prioridade | Vídeo |
+|---|---|---|---|---|---|---|---|
+| N19 | **Cravar no Caído** (`CC`) | □ perto (≤ 1,6 m) de um inimigo `down` | 0,20 / 0,10 / 0,45; o herói ajoelha sobre ele | mata humanos `down` com vida ≤ 40%; senão 30 de dano. Câmera aproxima 0,4 s (R5) | `hrGroundStab` (novo) | **P1** | V5, V1 |
+| N20 | **Investida de Ombro** (`IO`) | ○ segurado + avanço do analógico (sem □) | 0,16 / 0,08 / 0,30; avança 2,5 m | 6 de dano, 35 de postura; **arremessa 3,5 m** (R3) e quem for atingido no caminho cai junto | `hrShoulderCharge` (novo) | **P1** | V1 |
+| N21 | **Tensão Plena** (arco) | segurar o tiro; soltar na janela de **0,25 s** depois da tensão total (o arco brilha dourado) | — | tiro perfeito: ×1,8 de dano, derruba alvos leves, atravessa o escudo de palha | reaproveita `bowDraw` + brilho | P2 | V3 |
+| N22 | **Choque de Lâminas** (`CL`) | automático: □ do herói e golpe vermelho/normal inimigo com o impacto a < 0,08 s um do outro | trava de 0,6 s; tocar □ 3× vence | quem vence empurra 2 m e quebra 40 de postura; quem perde fica `stagger` 0,5 s | `hrBladeLock` + `xxBladeLock` (genérico) | P2 | V3 |
+| N23 | **Corte Giratório** (`CG`) | △ com 2+ inimigos a ≤ 2,4 m | 0,22 / 0,14 / 0,40; arco 300° | 14 de dano em cada; empurra 1 m | `hrSpinCut` (novo) | P2 | V4 |
+| N24 | **Lâmina Curta Lançada** (`LL`) | ○ rápido com o alvo a 6–15 m | 0,10 / — / 0,25 | 8 de dano, interrompe arqueiro e quem foge | `hrThrowKnife` | P3 (precisa da kunai, que está fora da M1) | V1 |
+| N25 | **Rastro da Esquiva** (só visual) | L1 | — | 3 imagens do herói esmaecendo atrás em 0,18 s | sem clipe novo | **P1** | V2, V5 |
+
+A **rendição** (V1) já existe na sim (`rendeSe` de Jun, Reiko e Daigo). Agora vale também para os
+candidatos (1 em 3, com vida ≤ 15%): o inimigo larga a arma e ajoelha (`xxKneelYield`). O jogador escolhe
+**sem texto**: □ perto executa; afastar 6 m poupa (o rendido some na mata e não disputa vaga). Não
+muda a contagem de abates de N14.
+
+#### 2.9.2 Adversários: o que entra
+
+| # | Comportamento | Quem usa | Regra | Leitura (sem texto) | Clipe | Prioridade | Vídeo |
+|---|---|---|---|---|---|---|---|
+| E1 | **Fúria Rachada** | rivais e veteranos (cordão vermelho) com vida ≤ 30%, uma vez por luta | 6 s: +25% velocidade, não recuam com golpe leve (só pesado, chute ou aparo), postura não sobe | rachaduras vermelhas acendem no corpo + rugido curto; o fim é um ofego visível | `xxEnrage` (0,8 s) | **P1** | V4, V5 |
+| E2 | **Linha de Mira** | arqueiros, besteiros, criaturas que cospem (aranha) | 0,6 s antes do tiro, uma linha vermelha fina vai da arma ao herói; fora da tela, entra pela borda (soma com R1) | linha + estalo da corda | sem clipe | **P1** | V1, V5 |
+| E3 | **Guarda-chuva de Lâminas** | novo estilo de candidato do **clã Kasaori** (os 30 visuais ganham 3 variantes) | lança o guarda-chuva (6–10 m), que fica girando 8 s preso a um fio e corta quem passa (8/0,5 s); o dono luta de perto com uma faca | o fio brilha; acertar o guarda-chuva 2× ou cortar o dono derruba o guarda-chuva | `kaThrow`, `kaRecall`, `kaKnife1-2` | P2 | V2 |
+| E4 | **Golpe Vermelho com carga visível** | todos os V-E já previstos | o corpo acende 0,35 s **antes** do brilho da lâmina; a resposta (N8 ou esquiva) não muda | brilho começa no peito e corre até a arma | sem clipe novo | **P1** | V3 |
+| E5 | **Arremessado de verdade** | todos os humanos | golpe pesado, chute e N20 tiram o inimigo do chão: voa 2–4 m, rola e levanta em 1,2 s; bate em outro e o derruba | poeira no pouso | `xxLaunchLand`, `xxGetUp` | **P1** (é o R3 de §9 de sensação-combate) | V1 |
+| E6 | **Dupla que se reveza** | candidatos em grupos de 2–3 | um ataca de frente enquanto o outro anda em arco para as costas (o sistema de vez já existe); quem está atrás espera 0,8 s depois do golpe do primeiro | a cunha R1 mostra quem rodeia | sem clipe | **P1** | V4 |
+| E7 | **Disparo de recuo** | Mizuchi e candidatos arqueiros que fogem | foge 2 s, vira e atira, volta a fugir | E2 antes de cada tiro | `arRetreatShot` | P2 | V5 |
+| E8 | **Choque de Lâminas** do lado deles | espadachins (C1) e rivais de espada | igual a N22; a chance de o inimigo vencer sobe com a graduação (20/35/50%) | faíscas + som de aço preso | `xxBladeLock` | P2 | V3 |
+
+#### 2.9.3 Para o animador (soma à fila de §2.8)
+
+- **P1 novos (9):** `hrGroundStab`, `hrShoulderCharge`, `xxEnrage`, `xxLaunchLand`, `xxGetUp`,
+  `xxKneelYield`, mais as variantes de `xxLaunchLand` para lobo, javali e urso (criaturas caem de lado).
+- **P2 novos (8):** `hrBladeLock`, `xxBladeLock`, `hrSpinCut`, `kaThrow`, `kaRecall`, `kaKnife1`,
+  `kaKnife2`, `arRetreatShot`.
+- O prefixo `xx` é o clipe genérico do esqueleto de 58 ossos, usado por todos os humanos.
+
+#### 2.9.4 Critérios de aceitação deste lote
+- N19: com um inimigo `down` a 1,5 m, □ produz `hrGroundStab` e mata quem tem vida ≤ 40% (teste da sim).
+- N20: o alvo voa ≥ 3 m e derruba outro inimigo atingido no caminho (teste da sim).
+- E1: um rival a 30% de vida entra em fúria uma vez; um golpe leve não o faz recuar por 6 s (teste da sim).
+- E2: todo tiro de arqueiro é precedido por um evento `mira` ≥ 0,55 s antes (teste da sim); a linha
+  aparece numa captura de tela.
+- Rendição: um candidato rendido e poupado sai da corrida sem contar abate (teste da sim).
+
+#### 2.9.5 Segundo lote (mais 4 vídeos, 19/12/2026)
+
+Os 4 vídeos mostram, em resumo:
+- um gigante de armadura com um facão enorme;
+- um chefe de duas espadas que lança meias-luas vermelhas;
+- um demônio que corre envolto numa nuvem de folhas e névoa vermelha;
+- um duelo noturno com aparo que estoura em luz branca.
+
+| # | Quem | O que entra | Regra | Leitura | Prioridade |
+|---|---|---|---|---|---|
+| N26 | Haruki | **Aparo Relâmpago** (o aparo perfeito que já existe ganha peso) | aparo na janela perfeita: flash branco na lâmina, **0,12 s de câmera lenta** (30%) e postura ×1,5 no atacante; contra pesado, o inimigo recua 1,5 m | luz branca + estalo de aço, sem texto | **P1** (só efeito e tempo; a regra já existe) |
+| N27 | Haruki | **Duas Lâminas** (katana + wakizashi), estilo desbloqueável **depois** da M1 | □ vira cadeia de 5 golpes rápidos (dano 7 cada), sem golpe pesado de quebra de escudo | silhueta com as duas mãos armadas | P3 (fora da M1) |
+| E9 | candidato brutamontes e Gorou | **Gigante de Armadura** | golpe de cima com preparo de 0,9 s (o facão sobe acima da cabeça); se o golpe erra, a lâmina crava no chão e ele fica preso 1,2 s (janela de punição); o aparo perfeito (N26) o faz ajoelhar | o facão parado no alto é o aviso | **P1** (já existe o arquétipo; entram o preso no chão e o ajoelhar) |
+| E10 | rival mestre de espada (Reiko) | **Meia-lua Vermelha** | 1 vez a cada 12 s, a 5–9 m: corte no ar que lança uma meia-lua (12 m/s, 10 de dano); dá para pular por cima ou esquivar de lado, não para defender | a lâmina acende vermelha 0,5 s antes (E4) | P2 |
+| E11 | Mizuchi (a que sempre foge) e a Aranha da Névoa | **Redemoinho de Folhas** | some num redemoinho de folhas e reaparece a 6–10 m, de lado ou atrás, em 0,8 s; usado para fugir ou para atacar pelas costas | folhas giram 0,4 s antes de sumir; reaparece com um estalo | **P1** para a Mizuchi (é a fuga dela), P2 para a aranha |
+| E12 | candidatos de 2 armas (clã Kasaori, junto do E3) | **Disco Lançado** | lança uma das lâminas girando, que vai e volta em arco (como bumerangue), 6 de dano na ida e na volta | o disco brilha vermelho; a volta passa pelas costas do herói | P2 |
+
+**O que vale para todos os adversários dos dois lotes:**
+- cada golpe perigoso tem **um aviso visual próprio** (lâmina no alto, corpo acendendo, folhas girando,
+  linha de mira) **antes** do golpe;
+- a **resposta certa é diferente para cada aviso**: aparar, pular, esquivar de lado ou punir quando ele
+  erra;
+- é o que transforma "muito combate do início ao fim" em lutas que não se repetem.
+
+Clipes a mais:
+- P1: `xxStuckBlade` (gigante preso, 1,2 s), `xxKneelParried`, `mzLeafVanish` (Mizuchi);
+- P2: `rkCrescent`, `kaDiscThrow`, `kaDiscCatch`.
+
 ## 3. Fórmulas (Formulas)
 
 **E1. Leitura mínima do golpe** (vale para todas as cadeias deste documento)

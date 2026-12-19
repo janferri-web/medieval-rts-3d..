@@ -9,6 +9,7 @@
 #
 # w.prova (só leitura para a cena):
 #   estado "correndo" | "sucesso" | "falha" (a falha volta a "correndo" depois de tun.falha.espera s)
+#   semPressa (bool do JSON da missão: sem falha por vagas; só a morte faz voltar à pedra)
 #   vagas, vagasRestantes, classificacao [pid] (ordem de chegada; "haruki" = o herói), posicao (de Haruki;
 #   0 = ainda não), fim {x, z, r} (Portão do Fim), pedras [{id, x, z, r, acesa}], ultimaPedra (id | null),
 #   eliminados [pid], corredores {pid: actor id}, perto {tipo: "pedra"|"fim", id} | null (botão Usar),
@@ -207,7 +208,7 @@ static func iniciar(w, M: Dictionary, api, tun = null) -> Dictionary:
 			adj[ar[0]].append(ar[1])
 			adj[ar[1]].append(ar[0])
 	var P := {
-		"def": M, "tun": tun, "estado": "correndo", "vagas": int(M.get("vagas", 6)), "vagasRestantes": int(M.get("vagas", 6)),
+		"def": M, "tun": tun, "estado": "correndo", "vagas": int(M.get("vagas", 6)), "vagasRestantes": int(M.get("vagas", 6)), "semPressa": bool(M.get("semPressa", false)),
 		"classificacao": [], "posicao": 0, "marcos": marcos, "proximoMarco": 0, "ultimoMarco": null,
 		"sino": {"x": float(sino.x), "z": float(sino.z), "r": float(sino.get("r", 4.0))},
 		"eliminados": [], "corredores": {}, "tocouSino": [], "perto": null, "falhas": 0, "falhaT": -1.0,
@@ -593,12 +594,16 @@ static func _enfeiticadas(w, dt: float) -> void:
 ## Alguém tocou o sino: ocupa uma vaga (se ainda houver).
 static func _classificar(w, pid: String, api) -> void:
 	var P = w.prova
-	if P.vagasRestantes <= 0 or P.classificacao.has(pid):
+	if P.classificacao.has(pid):
+		return
+	# semPressa (Missão 1, decisão do usuário 19/12): o tempo não importa; Haruki vence ao chegar vivo,
+	# mesmo que os rivais já tenham ocupado todas as vagas. Os rivais continuam chegando (só ambientação).
+	if P.vagasRestantes <= 0 and not (P.semPressa and pid == "haruki"):
 		return
 	if pid != "haruki" and P.eliminados.has(pid):
 		return
 	P.classificacao.append(pid)
-	P.vagasRestantes = P.vagas - P.classificacao.size()
+	P.vagasRestantes = maxi(0, P.vagas - P.classificacao.size())
 	var pos: int = P.classificacao.size()
 	var x: float = P.sino.x
 	var z: float = P.sino.z
@@ -616,7 +621,7 @@ static func _classificar(w, pid: String, api) -> void:
 		P.estado = "sucesso"
 		P.acompanhaT = P.tun.jun.tocaDepois
 		w.events.append({"type": "provaFim", "sucesso": true, "posicao": pos})
-	elif P.vagasRestantes <= 0 and P.estado == "correndo":
+	elif P.vagasRestantes <= 0 and P.estado == "correndo" and not P.semPressa:
 		P.estado = "falha"
 		P.falhas += 1
 		P.falhaT = P.tun.falha.espera

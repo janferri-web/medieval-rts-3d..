@@ -201,6 +201,28 @@ func test_falha_volta_a_ultima_pedra(A) -> bool:
 	return true
 
 
+func test_sem_pressa_so_a_morte_faz_voltar(A) -> bool:
+	# Decisão do usuário (19/12): na Missão 1 o tempo não importa; chegar vivo à torre final vence.
+	var r := _rival(3, {"ritmo": 1.5, "largada": 0.0, "encontraHaruki": "nunca"})
+	var w = _mundo(A, _missao({"vagas": 1, "semPressa": true, "rivais": [r]}))
+	_imortal(w)
+	var P = w.prova
+	Mundo.teleportar(w, LONGE.x, LONGE.y)
+	var evs := []
+	for i in 60 * 200:
+		A.sim.step(w, 1.0 / 60.0, Sim.emptyInput())
+		evs.append_array(w.events.duplicate())
+		if P.classificacao.has(r.id):
+			break
+	A.ok(P.classificacao.has(r.id) and P.vagasRestantes == 0, "o rival chegou e ocupou a única vaga")
+	A.ok(not _tem(evs, "provaFalha") and P.estado == "correndo", "sem falha por vaga: a prova continua")
+	Mundo.teleportar(w, P.fim.x, P.fim.z)
+	evs = _usar(A, w)
+	A.ok(_tem(evs, "provaFim", "sucesso", true) and P.estado == "sucesso", "Haruki chega depois e vence mesmo assim")
+	A.ok(P.posicao == 2, "a posição é só registro (2º)")
+	return true
+
+
 func test_trilha_enfeiticada_leva_a_outra_clareira(A) -> bool:
 	var ef := {"id": "ef.teste", "entrada": {"x": TRILHA.x, "z": TRILHA.y + 3.0, "r": 2.0}, "saida": {"x": 2.0, "z": 4.0, "yaw": 1.0}}
 	var w = _mundo(A, _missao({"enfeiticadas": [ef]}))
