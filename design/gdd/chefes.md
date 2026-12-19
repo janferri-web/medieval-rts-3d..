@@ -225,3 +225,122 @@ O sorteio aceita se `rand < chance × react`.
 
 ## Intenção confirmada (2026-12-19)
 - **Mini-chefes** (Ronin da Ponte, Monge Guardião, Mestre Ancestral, Comandante Kurogane): o Fim do Duelo tira um pedaço grande da vida, sem matar na hora, como nos chefes. O código atual mata na hora: **mudar a simulação**.
+
+## Novo (a implementar, do roteiro) (New — to implement, from the script)
+
+> Seção de **design**, não de engenharia reversa: nada disto existe no código. Fonte:
+> `design/narrative/roteiro.md` §3.4, §8.2, §8.3 e §9.3 (linhas 4, 7, 8 e 9). Os números são uma
+> **proposta** para a primeira passada de equilíbrio. Status: draft, autor game-designer (Claude),
+> aprovação pendente.
+
+### N.1 Razão na história dos mini-chefes
+
+Os nomes, os números e as IAs não mudam; só o motivo, que aparece em falas e cenas (tabela completa em
+`fases.md` §2.1):
+- **Mercenários pagos com o imposto:** Ronin da Ponte, Ronin das Lanternas, Ronin do Desfiladeiro,
+  Capitão Vermelho.
+- **Guardiões do próprio lugar:** Monge Guardião, Monge do Sal, Monge da Avalanche.
+- **Carcereiros:** Guarda Gêmea, dois **Cinzentos** de elite (Samurais que forçaram a Essência com raiva
+  e queimaram por dentro), guardas da cela de Sōta.
+- **Comandante Kurogane:** mercenário que cobra os impostos. **Foge ferido na F1:** o Fim do Duelo que o
+  mataria vira uma cena de fuga de 3 s (fumaça), que conta como vitória. Na F5 volta com `hpK 1,6` e
+  chama 1 grupo de 2 Ashigaru a 50% (o Livro das Barcaças corta os reforços pela metade,
+  `planos-missoes.md` P4).
+
+### N.2 Tadamasa, o Ancião de Cinza (F5, etapa 4, pátio do clã)
+
+**Quem é:** o velho mestre da guarda Shirahane, o estilo mais puro do clã. Vendeu a senha e foi pago com
+um gole de Essência bebida, que o queima. É a lição do tutorial do lado errado: Rokan o venceria com
+paciência, e Haruki também vence.
+
+| Atributo | Valor (proposta) | Por quê |
+|---|---|---|
+| Base | `samurai` (modelo `branor`, traje de ancião Shirahane com cinza na pele) | reusa modelo e clipes de espada |
+| Vida / postura | 900 / 420 | luta de ~2–3 min, entre o Ronin (380) e o General (1350) |
+| Guarda / recuo / riposta | 0,75 / 0,1 / 0,8 | o estilo da guarda: apara muito e devolve na hora |
+| Armadura / `poise` | 0,4 / sim | golpes leves não o interrompem |
+| `finisherDmg` | 0,15 | como Névoa e Dunas |
+| `brain` | `tadamasa` (novo) | duas fases abaixo |
+
+- **Fase 1 (vida > 50%):** **nenhum golpe vermelho** («um Shirahane não precisa»). Golpes de espada do
+  Samurai (16, 17, 24) e aparo com riposta. Ele apara cortes leves de frente com chance
+  `0,55 + leitura × 0,1` (a leitura sobe a cada corte aparado, como no General, B1). **O chute, o golpe
+  forte e os golpes pesados do machado** (quebra-guarda) o fazem cambalear 0,8 s.
+- **Fase 2 (vida ≤ 50%):** a pele racha em cinza (rim-glow cinza). Libera a **Rajada Emprestada**:
+  preparação 0,35 s, 3 cortes vermelhos em avanço de 5 m, 18 de dano cada, recarga 7 s. Depois de cada
+  rajada, ele **para, tossindo cinza**, por 1,6 s: guarda 0 e toma ×1,3 de dano. Cada rajada tira 10% da
+  postura máxima dele (mínimo 50%): quanto mais usa, mais rápido se quebra.
+- **Fim:** com a vida a zero ou no Fim do Duelo letal, **não morre**: ajoelha no lugar onde riu de
+  Haruki (cena de 30 s, `roteiro.md` §8.3). Iwao o amarra.
+- **Animação:** clipes de inimigo `swAttackH`, `swAttackV`, `blHeavy`; novos: `tdCough` (tosse, 1,6 s) e a
+  rajada (protótipo: `blCutL3` acelerado).
+
+### N.3 Sōta, o Herdeiro Tentado (F5, etapa 6, cela aberta)
+
+**Quem é:** o irmão de leite, desperto desde os 12 anos, que aceitou a oferta de Haizumi. Luta curta,
+de 2 a 3 minutos.
+
+| Atributo | Valor (proposta) | Por quê |
+|---|---|---|
+| Base | o herói: modelo `heroi`, clipes `kl*` e `bl*`, traje do herdeiro Shirahane com cinza | é o espelho de Haruki; reusa tudo do herói |
+| Vida / postura | 700 / 350 | luta curta |
+| Velocidade dos golpes | ×0,9 dos tempos do herói (mais rápido) | «os mesmos golpes do tutorial, mais rápidos» |
+| Guarda / esquiva / riposta | 0,5 / 0,4 / 0,5 | aparo e esquiva como um jogador bom |
+| Armadura / `poise` | 0,3 / não | ele cambaleia com golpes fortes |
+| `vidaMin` | 1 até a cena | não morre |
+| `brain` | `sota` (novo) | abaixo |
+
+- **Golpes:** a Corrente de Cortes (`L1 K1 L3 L4`), o forte `H`, a Investida `R` e o chute. Esquiva para
+  trás quando Haruki carrega um golpe.
+- **Técnicas** (`habilidades.md` §2.11): **Foice do Vendaval** (recarga 6 s, a 4–14 m) e, na fase 2,
+  **Garra Relampejante** (vermelha, recarga 10 s, a 3–7 m). A arma acende 0,5 s antes, na cor do Caminho.
+- **Pressão de Essência:** a até 10 m dele, a Essência de Haruki cai 2 por segundo e a calma não a
+  enche. Aparo (+12) e esquiva perfeita (+10) continuam: vence quem defende bem, não quem gasta técnica.
+- **Falas** (um balão de 1 linha no começo de cada fase, longe do centro da tela): «Você ficou com tudo
+  que era meu.» / «Por que eles seguem você?»
+- **Fase 1 (vida > 50%):** o Fim do Duelo normal tira 12% (`finisherDmg 0,12`).
+- **Fase 2 (vida ≤ 50%):** na quebra de postura, o botão do Fim do Duelo mostra o ícone **«Baixar a
+  espada»** (`combate.md`, seção nova). Não há dano: começa a cena da pena branca (40 s) e a luta é
+  vencida.
+- **Recompensa:** nenhum item; o XP de chefe de fase (400 × `xpK`).
+
+### N.4 Haizumi, o Senhor do Corvo de Cinzas (F5, etapa 7, Salão das Duas Asas)
+
+**Quem é:** o chefe dos Corvos de Cinza. Bebeu a Essência do próprio mestre e precisa do Santuário-Raiz
+para não virar cinza. A luta é o espelho de tudo o que Haruki aprendeu. **A desenhar por inteiro**; este
+é o conceito para guiar o desenho.
+
+| Atributo | Valor (proposta) |
+|---|---|
+| Vida / postura | 1600 / 800 |
+| `finisherDmg` | 0,12 (só na fase 1) |
+| Armadura / `poise` | 0,5 / sim |
+| `superArmor` | nos golpes de técnica |
+
+- **Fase 1:** estilo Kuroha (cortes precisos, pouca guarda, muita esquiva) e os **corvos de cinza**:
+  projéteis lentos que seguem Haruki por 3 s e explodem em cinza (14 de dano; a Foice do Vendaval e as
+  flechas os derrubam). Penas presas no ar marcam por onde os corvos vão passar.
+- **Fase 2 (≤ 50%):** **técnicas roubadas dos cinco Caminhos**, uma por ciclo, na ordem em que Haruki as
+  aprendeu: Foice do Vendaval → Lança de Maré → Leque de Brasas → Punho da Montanha → Garra
+  Relampejante (`habilidades.md` §2.11). Cada uma com o aviso de 0,5 s na cor do Caminho.
+- **Fim do Duelo final:** na última quebra de postura da fase 2, o botão mostra **«Cortar a Marca»**.
+  Não há escolha: a cena final (`roteiro.md` §8.2) começa.
+- **Se Haizumi não estiver pronto:** a Vigília das Três Lâminas (`fases.md` §4).
+
+### N.5 Chefes novos: casos-limite e critérios
+
+- **Morrer contra Tadamasa, Sōta ou Haizumi:** volta ao santuário antes da arena; o chefe volta inteiro.
+- **Revanche:** só depois dos créditos. Sōta na revanche não tem a cena: o Fim do Duelo tira 12%.
+- **Clarão nesses chefes:** `issenStagger 0,3`, como o General: o Clarão não quebra a postura deles.
+- **Técnica de Haruki em Sōta:** `kChefe 0,7`, como em todo chefe.
+- **O time de Haruki** (`graduacao-companheiros.md`) fica de fora dos duelos das etapas 4, 6 e 7.
+- [ ] Tadamasa na fase 1 nunca usa golpe vermelho; um chute o faz cambalear 0,8 s.
+- [ ] Tadamasa, depois de cada Rajada Emprestada, fica 1,6 s parado e toma ×1,3 de dano; a postura máxima cai 10% por rajada.
+- [ ] Sōta: a 8 m dele, a Essência de Haruki cai 2/s; um aparo dá +12.
+- [ ] Sōta abaixo de 50%: a quebra de postura mostra «Baixar a espada»; usá-lo vence a luta sem dano final.
+- [ ] Kurogane da F1 com o Fim do Duelo letal foge (cena) e conta como vencido.
+
+### N.6 Dependências da seção nova
+
+`habilidades.md` §2.11 (técnicas de inimigo), `combate.md` (Fim do Duelo especial), `fases.md` §2.1 e
+§2.7, `planos-missoes.md` (reforços de Kurogane), `graduacao-companheiros.md` (o time fora dos duelos).

@@ -27,12 +27,18 @@ Não há forja nem armadilhas. No toque, um **cinto de uso rápido** de 4 espaç
 
 | Aba | Conteúdo | O que muda |
 |---|---|---|
-| Armas | como hoje | — |
+| Armas | como hoje, mais o **Machado «Racha-Cedro»** no encaixe novo `machado` (`equipamento-folego.md`, seção Machado) | novo: encaixe do machado |
 | Vestes | como hoje | — |
 | Técnicas | pergaminhos lidos, ranks, pontos e os 3 espaços (`habilidades.md` §2.7) | novo: ranks e espaços |
 | **Itens** | consumíveis criados e flechas especiais; montar o cinto | antes: só ervas e moedas |
 | **Materiais** | materiais, quantidade e «onde achar» | aba nova |
+| **Planos** | informações (intel), recrutas e missões, com o mapa de Hinokura (`planos-missoes.md` §2.6) | aba nova |
 | Mapa | mapa da fase atual | — |
+
+- **Planos:** as informações são itens `unica: true`, pesam 0, não se vendem e não aparecem na aba Itens.
+  Ler uma carta não gasta nada. A aba abre em combate só para olhar, como as outras.
+- **Machado:** `unica: true` (não se vende, não se larga). No encaixe `machado`, o peso conta inteiro
+  na carga. Ao contrário da 2ª espada, troca em combate pelo anel de armas.
 
 - **Peso:** materiais, consumíveis e flechas pesam 0. A carga (`BALANCO.capacidade 24`) continua
   sendo só de armas e vestes. No celular, controlar o peso de uns 30 tipos de coisa dá trabalho e não
@@ -114,7 +120,7 @@ Não há forja nem armadilhas. No toque, um **cinto de uso rápido** de 4 espaç
 
 | Regra | Valor |
 |---|---|
-| Espaços | 4 |
+| Espaços | 4 no máximo: **2** no começo, o 3º e o 4º liberados pelos postos de graduação (`graduacao-companheiros.md`). Os que faltam aparecem como pontinhos apagados |
 | O que vai no cinto | remédios, bombas e arremessos. As flechas não: elas ficam no seletor de flecha |
 | Montar | bolsa → Itens: tocar o item e depois o espaço, ou arrastar |
 | Usar (toque) | botão **Cinto** (64 dp), à esquerda, acima do botão Cura; mostra o ícone e a quantidade |
@@ -174,7 +180,10 @@ só fora de combate.
 
 - O Mascate só vende flechas cujas técnicas já foram aprendidas, e itens cujas receitas o herói já
   conhece. Pergaminhos, armas, vestes e o arco não se compram.
-- Nome do Mascate na história: **Bunta** (`design/narrative/roteiro.md` §5).
+- Nome do Mascate na história: **Gonbei** (`design/narrative/roteiro.md` §3.5), o «nome de quem não
+  tem nome». Ele leva as cartas de Ume (`planos-missoes.md`).
+- **Boatos** (depois da Carta de Ume nº 1): opção nova no menu do Mascate. Cada boato marca uma missão
+  secundária da fase no mapa (`planos-missoes.md` §2.3). Não custa moedas.
 - O estoque volta a cada descanso no santuário.
 
 **Vender**
@@ -361,6 +370,8 @@ O sorteio usa o gerador da simulação (`w.rng`). Com a mesma semente, dá sempr
 | `equipamento-folego.md` | bolsa e carga (materiais pesam 0); o Tônico mexe em `FOLEGO.regen` e `exausto` |
 | `adversarios.md` | quedas por tipo; reação à fumaça (perder o alvo); Shinobi do Pântano com veneno |
 | `fases.md` | nós de coleta, material raro de cada fase, volta no descanso, menu do santuário |
+| `planos-missoes.md` | aba Planos; Boatos do Mascate; missões que pedem Antídoto ou Bomba de Fogo |
+| `graduacao-companheiros.md` | espaços do cinto e níveis de receita liberados pelos postos |
 | Código | `inv` ganha `materiais{}`, `consumiveis{}`, `flechas{}` e `cinto[4]`; eventos `coletou`, `criou`, `usou` |
 
 Pede-se que `arco.md` e `equipamento-folego.md` citem este documento nas suas dependências.
@@ -381,3 +392,5 @@ Pede-se que `arco.md` e `equipamento-folego.md` citem este documento nas suas de
 - [ ] Vender 5 Remédios de Cura (preço 30) rende 5 × 12 = 60 moedas. A Lâmina do Silêncio não aparece na lista de venda.
 - [ ] Com um inimigo acordado a 20 m, empunhar a espada da cintura pela bolsa é recusado.
 - [ ] Toque: o botão Cinto, o seletor de flecha e a Cura aparecem sem cobrir o direcional (captura em `production/qa/evidence/`).
+- [ ] A bolsa tem a aba Planos; o Racha-Cedro aparece na aba Armas no encaixe `machado` e não aparece na lista de venda.
+- [ ] Depois da Carta de Ume nº 1, o menu do Mascate Gonbei tem «Boatos».

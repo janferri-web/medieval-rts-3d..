@@ -17,14 +17,16 @@ verified-by: pendente
 | 1 | Combate corpo a corpo e movimento | [combate.md](combate.md) | Core · Gameplay | reverse-documented (porte parcial) | 5 | 2, 3, 4, 7, 9, 10 |
 | 2 | Arco e flechas elementais | [arco.md](arco.md) | Gameplay | reverse-documented (portado) | 1, 3 | 4, 7, 8 |
 | 3 | Adversários: tipos, IA e encontros | [adversarios.md](adversarios.md) | Gameplay | reverse-documented (IA portada; encontros da jornada em JS) | 1 | 4, 9, 11 |
-| 4 | Chefes e mini-chefes | [chefes.md](chefes.md) | Gameplay | reverse-documented (dados portados; cérebros em JS) | 1, 2, 3 | 9 |
-| 5 | Equipamento, fôlego, carga e técnicas | [equipamento-folego.md](equipamento-folego.md) | Progression · Gameplay | reverse-documented (dados portados; lógica em JS) | — | 1, 2, 7, 8 |
+| 4 | Chefes e mini-chefes | [chefes.md](chefes.md) | Gameplay | reverse-documented (dados portados; cérebros em JS); **novos chefes Tadamasa, Sōta e Haizumi** em «Novo (a implementar, do roteiro)» (draft) | 1, 2, 3, 7 | 9, 12 |
+| 5 | Equipamento, fôlego, carga e técnicas | [equipamento-folego.md](equipamento-folego.md) | Progression · Gameplay | reverse-documented (dados portados; lógica em JS); **Machado Racha-Cedro** como nova classe (draft, a implementar) | — | 1, 2, 7, 8, 12 |
 | 6 | Câmera | — | Presentation | **a desenhar** | 1, 2 | 10 |
-| 7 | Habilidades e árvore de técnicas | — | Progression | **a desenhar** | 1, 2, 5 | 8, 9, 10 |
-| 8 | Inventário e criação de ferramentas | — | Economy · Progression | **a desenhar** | 2, 5, 7 | 9, 10 |
-| 9 | Fases e progressão do mapa | — | Progression · Meta | **a desenhar** | 3, 4, 7, 8, 11 | 10 |
-| 10 | Controles de toque/HUD | — | UI | **a desenhar** | 1, 2, 6, 7, 8 | — |
-| 11 | Santuários/retorno | — | Persistence · Gameplay | **a desenhar** (comportamento atual em `mundo.js`, ver `adversarios.md` §2.6) | 3, 5 | 9 |
+| 7 | Habilidades e árvore de técnicas (inclui **Canalização** e técnicas de inimigos) | [habilidades.md](habilidades.md) | Progression | draft | 1, 2, 5, 13 | 4, 8, 9, 10, 13 |
+| 8 | Inventário e criação de ferramentas (inclui aba Planos) | [inventario-criacao.md](inventario-criacao.md) | Economy · Progression | draft | 2, 5, 7, 12, 13 | 9, 10 |
+| 9 | Fases e progressão do mapa (Hinokura, esconderijo, invasão em 7 etapas) | [fases.md](fases.md) | Progression · Meta | draft | 3, 4, 7, 8, 11, 12 | 10, 12, 13 |
+| 10 | Controles de toque/HUD | — | UI | **a desenhar** (novos: botão Arma com anel, botão Time, sem textos em combate) | 1, 2, 6, 7, 8, 13 | — |
+| 11 | Santuários/retorno | — | Persistence · Gameplay | **a desenhar** (comportamento atual em `mundo.js`, ver `adversarios.md` §2.6) | 3, 5 | 9, 13 |
+| 12 | Planos: informações, recrutas e missões | [planos-missoes.md](planos-missoes.md) | Progression · Meta | draft | 4, 5, 8, 9 | 9, 13 |
+| 13 | Graduação e companheiros | [graduacao-companheiros.md](graduacao-companheiros.md) | Progression · Gameplay | draft; precisa de atores aliados na sim (time, mira por lado, fichas por ator, cérebro `companheiro`) | 1, 3, 4, 7, 8, 9, 11, 12 | 7, 8, 10, 12 |
 
 ## Decisões do usuário para os sistemas a desenhar
 
@@ -79,3 +81,12 @@ Segue o princípio Fundação → Núcleo → Recurso → Apresentação.
 | Skills iniciais | Nenhuma: só ações básicas (mover, correr, pular, ataque leve/forte, guarda/aparo, esquiva); tudo o mais é aprendido | `habilidades.md`, `combate.md` |
 | Treinamento | Um mestre (NPC) ensina: tutorial antes da fase 1 e treinos curtos para aprender/melhorar cada skill | `habilidades.md`, `fases.md` |
 | Técnicas elementais | 3 técnicas próprias por elemento (básica, controle/defesa, suprema); **sem combinações entre elementos por enquanto** | `habilidades.md` |
+| Herói | Haruki (o excluído dos Shirahane) no lugar de Kael nos textos; ids `kael`, `heroi`, `kl*` ficam | todos os GDDs |
+| Final | Final único; Haruki vira General do clã; Rokan morre na F4 e o Último Pergaminho assume o ensino | `habilidades.md`, `fases.md`, `game-concept.md` |
+| F5 | «Hinokura, a Vila Ocupada»: invasão em 7 etapas; prólogo no pátio do clã; esconderijo como hub | `fases.md`, `planos-missoes.md` |
+| Chefes novos | Tadamasa vira chefe; Sōta luta uma vez («Baixar a espada»); Haizumi com «Cortar a Marca» | `chefes.md`, `combate.md` |
+| Planos | Informações principais abrem a F5; opcionais e voluntários mudam a invasão | `planos-missoes.md` |
+| Machado | Racha-Cedro (Iwao, F2); troca pelo botão Arma (toque alterna, segurar abre anel) — **proposta, a confirmar** | `equipamento-folego.md`, `habilidades.md` |
+| Canalização | 4ª técnica por elemento, ocupa um espaço, brilho na borda da arma; uma por vez; sem combinações | `habilidades.md` |
+| Graduação | Sem Grau → Pena → Asa → Voo → Céu → General; história + nível + mérito; time 1 → 2 → 3 | `graduacao-companheiros.md` |
+| Texto em combate | Nenhum texto flutuante em combate (ex.: quebra de postura): só ícones e efeitos | todos os GDDs de combate |

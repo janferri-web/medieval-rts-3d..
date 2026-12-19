@@ -20,8 +20,11 @@ A jornada é uma sequência de **5 fases**, escolhidas numa tela de **Mapa do Mu
 - mini-chefes;
 - um **chefe no fim**.
 
-Antes da Fase 1 há um **Prólogo**: uma cena pequena e separada, só o pátio do Dojo das Folhas
-Vermelhas antes da invasão, onde o Mestre Rokan ensina as ações de base (§2.6).
+Antes da Fase 1 há um **Prólogo**: uma cena pequena e separada, o **pátio do clã Shirahane em
+Hinokura** no dia do Festival da Primavera, onde o Mestre Rokan ensina as ações de base, seguido da
+noite da traição (§2.6). Depois da F1, o Dojo das Folhas Vermelhas vira o **esconderijo**, o hub onde
+ficam Rokan e os recrutas (§2.4). A Fase 5 é a **invasão de Hinokura**, em 7 etapas (§2.7), montada com
+as informações e os recrutas juntados nas fases 1–4 (`planos-missoes.md`).
 
 Vencer o chefe libera a fase seguinte. A região que já existe, **A Floresta dos Antigos**
 (400 × 450 m, 12 locais, 4 mini-chefes e o General Silencioso no dojo; `coroas/LAMINA-JOGO.md`
@@ -39,7 +42,7 @@ com santuários a no máximo ~6 minutos de jogo um do outro.
 | 2 | **O Pântano das Mil Lanternas** | brejo de juncos, palafitas, névoa, lanternas que flutuam na água | Espadachim da Névoa | Ronin das Lanternas (arquétipo `ronin`), Capitão Vermelho (`capitao`) | 5–8 | Cristal de Geada (grutas frias sob o brejo) |
 | 3 | **A Costa das Dunas Cantantes** | dunas à beira-mar, navios encalhados, farol em ruínas, santuário enterrado | Guardião das Dunas | Monge do Sal (`sohei`), Comandante Akagane (`comandante`) | 8–11 | Pólvora Negra (naufrágios) |
 | 4 | **Os Picos da Geada Eterna** | montanha nevada, pontes de corda, mosteiro no penhasco | Mestre Ancestral Desperto (o mini-chefe da F1 promovido) | Ronin do Desfiladeiro (`ronin`), Monge da Avalanche (`sohei`) | 11–14 | Cristal de Geada |
-| 5 | **A Fortaleza do Corvo de Cinzas** | castelo em chamas, muralhas, pátios, torre central | **novo**: Senhor do Corvo de Cinzas (ou a Vigília das Três Lâminas, §4) | Comandante Kurogane (volta, `comandante`), Guarda Gêmea (2 Samurais de elite) | 14–17 | Pólvora Negra e Ferro Velho |
+| 5 | **Hinokura, a Vila Ocupada** (antes «A Fortaleza do Corvo de Cinzas») | vila de arrozais e forjas num vale; canais velhos, armazéns de arroz, muralha de madeira, pátio do clã, Salão das Duas Asas no alto; casas em chamas depois do levante | **novos** (a desenhar em `chefes.md`): **Haizumi**, o Senhor do Corvo de Cinzas (ou a Vigília das Três Lâminas, §4); **Tadamasa** e **Sōta** no meio da invasão | Comandante Kurogane (volta, `comandante`), Guarda Gêmea (2 Cinzentos de elite) | 14–17 | Pólvora Negra e Ferro Velho |
 
 **Mistura de inimigos por fase** (tipos de `lamina-godot/sim/jornada/dados/inimigos.gd`; as variantes
 mudam só o traje e alguns números, em `fases.json → variantes`)
@@ -50,7 +53,39 @@ mudam só o traje e alguns números, em `fases.json → variantes`)
 | 2 | Bandido, Arqueiro (nas palafitas), Lanceiro Bandido, **muitos** Shinobi | Shinobi do Pântano (kunai com veneno) | **gás do brejo** (envenena; vento dispersa por 10 s); água rasa (−15% de velocidade) |
 | 3 | Ashigaru, Arqueiro, Brutamontes, Bandido | Saqueador das Dunas (Bandido com cimitarra curta) | areia funda (−20% de velocidade, esquiva −15%); rajada de vento que desvia as flechas (±0,04 rad) |
 | 4 | Samurai, Shinobi, Arqueiro, Ashigaru | Ashigaru de Inverno (mais postura), Arqueiro da Neve (camuflado até 12 m) | neve funda (a corrida gasta +20% de fôlego); gelo fino na ponte (o golpe pesado racha e derruba) |
-| 5 | todos | Guarda do Corvo (Samurai de elite: guarda 50%, riposta 40%) | construções em chamas (zonas que **queimam**); arqueiros nas muralhas |
+| 5 | todos | **Cinzento** (Samurai de elite dos Corvos de Cinza, pele seca: guarda 50%, riposta 40%); Soldado do Corvo com escudo (o machado o tira) | casas em chamas depois do levante (zonas que **queimam**); arqueiros na muralha (até Suzu limpá-la); canais rasos (água rasa da F2) |
+
+**Por que cada chefe está ali** (`roteiro.md` §3.4; os nomes e os números não mudam)
+
+| Fase | Chefe ou mini-chefe | Razão na história |
+|---|---|---|
+| 1 | Ronin da Ponte | mercenário pago por Kurogane com o imposto, para segurar a ponte («não para morrer nela»): rende-se |
+| 1 | Monge Guardião | guarda o próprio templo; não serve aos Corvos. Ensina o Golpe do Clarão |
+| 1 | Mestre Ancestral (eco) | mestre de Rokan e de Haizumi, bebido por Haizumi; o eco ataca qualquer um. Na luta vem o Despertar |
+| 1 | Comandante Kurogane | mercenário que comanda as tropas e cobra os impostos; luta por ouro. **Foge ferido** (§4) |
+| 1 | General Silencioso | general Kuroha honrado, preso pela Marca de Cinza; guarda o dojo da floresta. Liberto, entrega a Lâmina do Silêncio |
+| 2 | Ronin das Lanternas | mercenário pago com o imposto |
+| 2 | Capitão Vermelho | mercenário das barcaças; guarda o Livro das Barcaças |
+| 2 | Espadachim da Névoa | senhor do pântano, chantageado: as lanternas dos mortos do povo dele estão reféns |
+| 3 | Monge do Sal | guardião do próprio lugar |
+| 3 | Comandante Akagane | Kuroha traidor, primo de Haizumi; guarda o porto dos navios de mercenários |
+| 3 | Guardião das Dunas | aliado por convicção («um só senhor acaba com as guerras»); o único que conversa |
+| 4 | Ronin do Desfiladeiro | mercenário pago com o imposto |
+| 4 | Monge da Avalanche | guardião do próprio lugar |
+| 4 | Mestre Ancestral Desperto | o espírito no mosteiro-prisão ataca guardas e presos; perdoa Rokan antes de se desfazer |
+| 5 | Tadamasa, o Ancião de Cinza | o ancião Shirahane que vendeu a senha; desmascarado no conselho, foge e espera no pátio do clã |
+| 5 | Comandante Kurogane | defende o portão com reforços |
+| 5 | Guarda Gêmea | dois Cinzentos de elite, guardas da cela de Sōta |
+| 5 | Sōta, o Herdeiro Tentado | o irmão, que aceitou a oferta de Haizumi; a prova pedida é matar Haruki |
+| 5 | Haizumi, o Senhor do Corvo de Cinzas | chefe dos Corvos de Cinza, sobre o Santuário-Raiz |
+
+**Chefes novos da Fase 5** (conceito; o desenho completo fica em `chefes.md`, seção «Novo»)
+
+| Chefe | Etapa | Conceito de habilidade |
+|---|---|---|
+| **Tadamasa, o Ancião de Cinza** | 4, pátio do clã (o mesmo do Prólogo) | Fase 1: o estilo puro da guarda Shirahane, muito aparo e riposta, **sem golpe vermelho**; o chute e o golpe forte (e o machado) abrem a guarda. Fase 2: **rajadas vermelhas** de Essência emprestada, cada uma seguida de uma pausa em que ele tosse cinza (janela aberta); cada rajada o desgasta mais. Não morre: ajoelha |
+| **Sōta, o Herdeiro Tentado** | 6, cela aberta sob o salão | espelho de Haruki: os golpes do tutorial, mais rápidos, a **Foice do Vendaval** e a **Garra Relampejante**; **pressão de Essência** em volta dele (a Essência de Haruki cai). Na fase 2, o Fim do Duelo vira **«Baixar a espada»**: sem golpe final, só a cena da pena branca. Luta curta, 2–3 min |
+| **Haizumi, o Senhor do Corvo de Cinzas** | 7, Salão das Duas Asas | fase 1: o estilo Kuroha e os corvos de cinza (olhos e projéteis); fase 2: **técnicas roubadas dos cinco Caminhos**, o espelho de tudo o que Haruki aprendeu. O Fim do Duelo final é **«Cortar a Marca»** (final único) |
 
 ### 2.2 Estrutura de uma fase
 
@@ -63,7 +98,9 @@ mudam só o traje e alguns números, em `fases.json → variantes`)
 | Chefe | no fim da trilha principal, atrás de um santuário | General | 1 |
 | Santuários | descanso (meditar enche a Essência), retorno, Criar, Mapa do Mundo, Viajar | 6 | 5–6 |
 | Mestre Rokan (treinos) | em santuários marcados com o ícone de pincel (§2.6) | 3 + Cachoeira | 2–3 |
-| Mascate Bunta (loja) | ao lado de santuários (`inventario-criacao.md` §2.6) | 3 | 3 |
+| Mascate Gonbei (loja e boatos) | ao lado de santuários (`inventario-criacao.md` §2.6) | 3 | 3 |
+| Obstáculos (machado) | paliçadas, barricadas, correntes e rocha solta que fecham atalhos e desvios (abaixo) | 0 | 2–4 |
+| Missões secundárias | mensageiros e prisioneiros nos desvios (`planos-missoes.md` §2.3) | 1 | 2 |
 | Pergaminhos | no mapa e com os chefes (`habilidades.md` §2.2–2.4) | 7 + 2 receitas | 4–5 |
 | Nós de coleta | voltam a cada descanso | ~30 | 25–35 |
 
@@ -86,7 +123,7 @@ mudam só o traje e alguns números, em `fases.json → variantes`)
 
 | Ordem | Local | O que acontece | Obrigatório? |
 |---|---|---|---|
-| 1 | Caminho dos Cedros (santuário da Entrada, Mascate) | Kael acorda na margem; primeiro grupo e dica do assassinato | sim |
+| 1 | Caminho dos Cedros (santuário da Entrada, Mascate) | Haruki acorda na margem; primeiro grupo e dica do assassinato | sim |
 | 2 | **Ponte do Ronin** (santuário da Ponte, Mestre Rokan) | mini-chefe **Ronin da Ponte**; depois, a Suzu entrega o **Arco do Grou** e faz a Lição do Arco | **sim** |
 | 3 | Riacho das Pedras | grupo | sim |
 | 4 | **Gruta dos Ancestrais** | mini-chefe **Mestre Ancestral**; dentro da luta, o **Despertar** (`habilidades.md` §2.10) | **sim** |
@@ -102,6 +139,22 @@ mudam só o traje e alguns números, em `fases.json → variantes`)
   precisa de um caminho da Ponte/Riacho até a Gruta e da Gruta até a Cachoeira e a Clareira. Isso
   exige um ajuste de traçado na região exportada (`level-designer`).
 
+**Obstáculos de madeira e pedra (machado, F2 em diante)** (`equipamento-folego.md`, seção Machado)
+
+| Obstáculo | Resistência (pontos) | Quebra com | Onde |
+|---|---|---|---|
+| Paliçada | 2 | golpes pesados do machado (`XL3`, `XH` = 1; `XS` = 2); a Lâmina Rubra no machado a incendeia | F2–F5: fecha desvios (baú, pergaminho opcional, missão) e atalhos entre santuários |
+| Barricada | 4 | o mesmo; Iwao quebra 2 no levante (F5) | F5: ruas da vila |
+| Corrente | 1 | golpe pesado do machado ou Bomba de Fogo | F3: missão dos remadores |
+| Rocha solta | 4 | só o machado com o Peso da Montanha (`habilidades.md` §2.4b) | F3–F5: 1–2 por fase, segredos de volta |
+| Portão reforçado | — | só por roteiro (a carga de Genta na F5) | F5: portão da vila |
+
+- **Nunca na trilha principal antes da F2:** a F1 não tem obstáculos (o machado chega na F2). Rejogar a
+  F1 com o machado não muda nada (pergunta aberta: pôr 1–2 segredos de volta na F1?).
+- **Obstáculo quebrado fica quebrado** (vai no save, como os grupos vencidos). Rejogar a fase o devolve.
+- **Leitura:** a paliçada tem cordas brancas nos nós e lascas claras; a rocha solta tem rachaduras ocre.
+  Perto dela, o botão de interagir mostra o ícone do machado (o «Rachar»).
+
 ### 2.3 Pergaminhos por fase
 
 Os pergaminhos seguem `habilidades.md`. Esta tabela é a fonte da posição de cada um.
@@ -109,7 +162,7 @@ Os pergaminhos seguem `habilidades.md`. Esta tabela é a fonte da posição de c
 | Fase | Espada | Arco (com a Suzu) | Elementos | Receitas |
 |---|---|---|---|---|
 | 1 | lições do mestre nos níveis 2–4 (Corrente, Corte Duplo, Investida, Contra-Relâmpago); pergaminhos: Clarão (Monge Guardião), Redemoinho (bambu), Saltos do Falcão (crista), Corte da Raiz (templo) | **Arco do Grou** + `arco.base` (Ponte do Ronin); Veneno (Aldeia), Triplo (Acampamento) | **Despertar** (Gruta); **Caminho da Ventania** + Foice do Vendaval (Cachoeira Sagrada) | Nota do Artilheiro, Rolo do Shinobi |
-| 2 | — | Gelo (palafita: ofício da Suzu, sem Essência), Rajada Dourada (Capitão Vermelho) | Olho do Tufão (mapa); **Caminho da Maré** + Lança de Maré (Espadachim da Névoa) | — |
+| 2 | **Racha-Cedro** + `machado.base` (palafitas, com Iwao) | Gelo (palafita: ofício da Suzu, sem Essência), Rajada Dourada (Capitão Vermelho) | Olho do Tufão (mapa); **Caminho da Maré** + Lança de Maré (Espadachim da Névoa) | — |
 | 3 | — | Explosiva (farol), Chuva (Monge do Sal) | **Caminho da Brasa** + Leque de Brasas (santuário enterrado); Jardim de Geada (Akagane); **Caminho da Rocha** + Punho da Montanha (Guardião das Dunas) | — |
 | 4 | — | Trovão (mosteiro) | Serpente Rubra (mapa), Muralha de Xisto (Monge da Avalanche), Inverno da Grande Onda (Ronin do Desfiladeiro); **Caminho do Trovão** + Garra Relampejante (Mestre Desperto) | — |
 | 5 | — | — | Dança dos Mil Ventos, Sol Caído, Coração da Montanha (mapa); Teia Relampejante (Guarda Gêmea); Céu Partido (Kurogane) | — |
@@ -138,6 +191,24 @@ Os pergaminhos seguem `habilidades.md`. Esta tabela é a fonte da posição de c
   - O herói **continua na fase** e pode explorar o que faltou. Volta ao mapa por qualquer santuário.
 - **Viajar:** no menu do santuário, ir para outro santuário já ativado da **mesma** fase.
   Leva 1,5 s de tela de tinta.
+- **Nó de Hinokura (F5):** abre com o Mestre Desperto vencido **e** as 9 informações principais
+  (`planos-missoes.md` §2.1). Sem elas, o painel mostra «Faltam planos» e onde achar cada uma.
+- **Compromisso da invasão:** do conselho de guerra até a vitória sobre Haizumi, o mapa só mostra
+  Hinokura (`planos-missoes.md` §2.7).
+
+**O esconderijo: o Dojo das Folhas Vermelhas** (`roteiro.md` §4.2, §9.3 linha 5)
+- **Quando:** depois do General Silencioso (fim da F1), o santuário do Dojo ganha a opção «Entrar no
+  esconderijo», e o Mapa do Mundo ganha um nó pequeno, **Esconderijo**, entre a F1 e a F2 no rolo.
+- **O que é:** uma **cena pequena e separada** (`res://data/esconderijo/`), como o Prólogo: o pátio do
+  dojo, a varanda, a pilha de lenha, a Mesa dos Planos e um círculo de treino. Carrega rápido; não tem
+  encontros nem coleta.
+- **Quem está lá:** Rokan (até a F4, com o ícone de pincel), o Mascate Gonbei (sempre), e os recrutas
+  conforme entram (Suzu depois da F1, Iwao depois da F2, Genta depois da F3, Masato e os presos
+  libertos depois da F4), mais os voluntários das missões.
+- **Menu:** é um santuário completo (Descansar, Criar, Técnicas, Mapa do Mundo), mais a Mesa dos Planos
+  e, com a F5 liberada, «Reunir o conselho» (etapa 1 da invasão).
+- **Depois da F4:** o lugar de Rokan fica com o Último Pergaminho sobre a esteira; tocar abre o treino
+  (`habilidades.md` §2.9).
 
 ### 2.5 Rejogar, revanche e salvar
 
@@ -150,10 +221,12 @@ Os pergaminhos seguem `habilidades.md`. Esta tabela é a fonte da posição de c
 
 ### 2.6 Prólogo, Mestre Rokan e Suzu
 
-**Prólogo: o pátio do Dojo das Folhas Vermelhas** (decisão do orquestrador)
-- **O que é:** uma **cena pequena e separada** (`res://data/prologo/`), e não um estado da região da
-  Floresta. Tem só o pátio, o santuário do dojo, o lago com pedras, o muro baixo e o topo da Escadaria,
-  montados com as mesmas peças do dojo da Fase 1.
+**Prólogo: o pátio do clã Shirahane, em Hinokura** (`roteiro.md` §5 e §9.2)
+- **O que é:** uma **cena pequena e separada** (`res://data/prologo/`), e não um estado de uma região.
+  Tem o pátio do clã no dia do Festival da Primavera, o santuário do pátio, o lago com pedras, o muro
+  baixo, o telhado dos guerreiros e o portão dos fundos, montados com as **peças da vila de Hinokura**.
+  - As mesmas peças servem à F5: o pátio do Prólogo é a arena de Tadamasa (etapa 4). Fazer o pátio uma
+    vez paga as duas cenas.
   - Carrega rápido e não tem encontros, coleta nem Mapa do Mundo.
   - Usa os mesmos atores da sim: bonecos e o mestre como parceiro, com `dmgK 0`.
 - **Duração:** ~6 min, em 12 lições curtas (os beats de `design/narrative/roteiro.md` §5): mover,
@@ -161,8 +234,8 @@ Os pergaminhos seguem `habilidades.md`. Esta tabela é a fonte da posição de c
   guarda e postura, aparo, esquiva do vermelho, quebrar a postura e o Fim do Duelo, santuário.
   - Cada lição usa a regra de treino de `habilidades.md` §2.9: o botão pulsa, a repetição é na hora e
     não há morte.
-- **Fim:** a cena da queda (o General invade; 10 s de controle; o iai) grava `historia.prologo` e
-  carrega a Fase 1 no Caminho dos Cedros.
+- **Fim:** a noite da traição (Haruki abre o portão dos fundos; o General entra; 10 s de controle; o
+  iai; a queda da ponte no rio) grava `historia.prologo` e carrega a Fase 1 no Caminho dos Cedros.
 - **Salvar:** se o app fechar no meio, volta para a última lição vencida.
 - **Rever:** «Treinar o básico» no menu do Mestre Rokan repete qualquer lição, sem recompensa.
 
@@ -173,11 +246,41 @@ Os pergaminhos seguem `habilidades.md`. Esta tabela é a fonte da posição de c
 | 1 | Ponte, Clareira, Escadaria; círculo de treino da Cachoeira Sagrada | lições da espada, Clarão, Redemoinho, Falcão, Raiz, Ventania |
 | 2 | entrada, palafitas | Olho do Tufão, Lança de Maré, ranks |
 | 3 | santuário enterrado, duna do farol | Leque de Brasas, Punho da Montanha, Jardim de Geada |
-| 4 | entrada, mosteiro | Garra Relampejante, Serpente, Muralha, Inverno da Grande Onda |
-| 5 | pátio externo, pé da torre | supremas e ranks finais |
+| 4 | entrada, mosteiro (até a cena da morte dele, `roteiro.md` §4.4) | Garra Relampejante, Serpente, Muralha, Inverno da Grande Onda |
+| 5 | — (Rokan morreu na F4): «Último Pergaminho» em todos os santuários e no esconderijo, com os recrutas de parceiros | supremas e ranks finais |
 
 - **Suzu** faz os treinos do arco onde está: Ponte do Ronin (F1), palafitas (F2), F4 e F5. Na F3, o
   Mestre Rokan faz o treino do arco com a mão boa.
+- **Iwao** dá o machado e faz a Lição do Machado nas palafitas (F2); depois, no esconderijo.
+- **Depois de `historia.rokan`**, rejogar as fases 1–4 não traz Rokan de volta: os santuários marcados
+  usam o Último Pergaminho (`habilidades.md` §2.9).
+
+### 2.7 Fase 5: a invasão de Hinokura (7 etapas)
+
+Fonte: `roteiro.md` §8.1 e §8.3. A F5 é uma região semiaberta como as outras, com santuários entre as
+etapas e sem cronômetro. A região se monta com a foto dos Planos (`planos-missoes.md` §2.7).
+
+| # | Etapa | Local | Como se joga | Santuário antes | Planos que usa | Chefe |
+|---|---|---|---|---|---|---|
+| 1 | Conselho de guerra | esconderijo (cena separada) | cena de 90 s; Tadamasa foge num voo de corvos | — | Carta de Tadamasa, Rota dos Navios | — |
+| 2 | Infiltração | canais velhos → armazéns de arroz | **trecho furtivo**, de noite: assassinato pelas costas, sem alarme. 3 grupos + 1 (aviso de Tadamasa) | Boca dos Canais | Mapa dos Canais, Rodízio da Guarda (rondas no mapa); Carta nº 2 (−1 grupo) | — |
+| 3 | Levante dos trabalhadores | praça do sino, ruas da vila | Haruki toca o sino (G); cena de 45 s; depois **combate com aliados**, 3 grupos, casas em chamas | Armazém | Sinal do Sino, Lista do Imposto; Carta nº 3 (atalho da forja) | — |
+| 4 | Tadamasa | pátio do clã (o do Prólogo) | duelo | Praça do Sino | — | **Tadamasa** |
+| 5 | Batalha do portão | portão interno e muralha | defender Genta 15 s enquanto ele arma a carga; Suzu limpa a muralha; 2 grupos; Masato abre o portão quando Kurogane chega a 50% | Pátio do Clã | Livro das Barcaças (reforços), Rodízio (2 guardas); Carta nº 4, Decreto | **Kurogane** (mini, `hpK 1,6`) |
+| 6 | O irmão | cela sob o Salão das Duas Asas | mini-chefe Guarda Gêmea; depois o duelo com Sōta; cena de 40 s | Portão Interno | Gravura do Pacto | Guarda Gêmea (mini), **Sōta** |
+| 7 | Haizumi | Salão das Duas Asas, sobre o Santuário-Raiz | duelo final; Sōta fica ao lado na cena, não na luta | Escadaria do Salão | — | **Haizumi** |
+
+**Regras da invasão**
+- **Alarme na infiltração** (etapa 2): um guarda que vê Haruki grita depois de 1,5 s. Se não for
+  calado antes, o grupo mais perto acorda e vem; o trecho **não** recomeça. No celular, falhar o furtivo
+  não pode custar a sessão.
+- **Levante** (etapa 3): aliados de `planos-missoes.md` §2.5. A etapa acaba quando os 3 grupos caem.
+- **Pergaminhos da F5:** os de §2.3 (Dança, Sol Caído e Coração no mapa; Teia com a Guarda Gêmea; Céu
+  Partido com Kurogane). Os treinos são pelo Último Pergaminho.
+- **Santuários:** 6 (Boca dos Canais, Armazém, Praça do Sino, Pátio do Clã, Portão Interno, Escadaria do
+  Salão), a no máximo ~6 min um do outro (P2).
+- **Tempo:** ~40 min sem as opcionais e ~35 min com elas (`planos-missoes.md` P5). Passa da meta,
+  como a F1.
 - O mestre e a Suzu nunca ficam num santuário sem saída para o Mapa do Mundo. Quem tem um treino
   pendente sempre chega a eles com «Viajar» (§2.4).
 
@@ -264,7 +367,9 @@ batendo com o «nível sugerido» da tabela §2.1.
 ```json
 {
   "versao": 1,
-  "ordem": ["floresta", "pantano", "dunas", "picos", "fortaleza"],
+  "ordem": ["floresta", "pantano", "dunas", "picos", "hinokura"],
+  "esconderijo": { "cena": "res://data/esconderijo/", "abreCom": "historia.fim_floresta", "noMapa": true },
+  "obstaculos": { "palicada": 2, "barricada": 4, "corrente": 1, "rochaSolta": { "pontos": 4, "requer": "el.rocha.canal" } },
   "santuarioMaxSeg": 360,
   "rejogar": { "xpK": 0.25, "voltam": ["grupos", "nos"] },
   "prologo": { "cena": "res://data/prologo/", "licoes": 12, "grava": "historia.prologo", "depois": "floresta" },
@@ -288,6 +393,13 @@ batendo com o «nível sugerido» da tabela §2.1.
       "xpK": 1.4, "inimigoK": { "hp": 1.15, "dano": 1.1 }, "raro": "cristal",
       "perigos": [ { "tipo": "gas", "dps": 3, "t": 6, "dispersaVento": 10 },
                    { "tipo": "aguaRasa", "lento": 0.85 } ]
+    },
+    "hinokura": {
+      "nome": "Hinokura, a Vila Ocupada", "regiao": "res://data/hinokura/", "requer": "picos",
+      "requerPlanos": "principais", "compromisso": true, "planos": "res://data/balanco/planos.json",
+      "xpK": 3.2, "inimigoK": { "hp": 1.7, "dano": 1.4 }, "raro": ["polvora", "ferro"],
+      "etapas": ["conselho", "infiltracao", "levante", "tadamasa", "portao", "irmao", "haizumi"],
+      "chefe": "haizumi", "chefesNovos": ["tadamasa", "sota", "haizumi"]
     }
   },
   "variantes": {
@@ -325,10 +437,20 @@ batendo com o «nível sugerido» da tabela §2.1.
   deixa o arco **disponível** no santuário mais perto.
 - **Gelo fino e golpe pesado do inimigo:** o inimigo também racha o gelo e cai na água.
 - **Viajar com inimigos acordados:** o menu do santuário só abre fora de combate (25 m).
-- **Fase 5 sem o chefe novo pronto:** entra a **Vigília das Três Lâminas**.
-  - São três arenas seguidas, com um santuário entre elas: Espadachim da Névoa → Guardião das Dunas
-    → General Silencioso, com `hpK 1,2`.
-  - Assim a Fase 5 fecha com chefes já prontos, enquanto o chefe novo é desenhado em `chefes.md`.
+- **Fase 5 sem Haizumi pronto:** entra a **Vigília das Três Lâminas** no lugar da etapa 7.
+  - Haizumi ergue ecos de cinza das Três Lâminas (`roteiro.md` §8.1): três arenas seguidas, com um
+    santuário entre elas: Espadachim da Névoa → Guardião das Dunas → General Silencioso, com `hpK 1,2`.
+  - O final é o mesmo. Tadamasa e Sōta não têm substituto: sem eles, as etapas 4 e 6 viram só cena.
+- **Kurogane na F1 foge** (`roteiro.md` §3.4): quando o Fim do Duelo o levaria a 0, ele joga uma bomba
+  de fumaça e foge (cena de 3 s). Conta como vencido: dá o XP, a recompensa e a Lista do Imposto. Não
+  há revanche dele na F1; ele volta na F5.
+- **Tadamasa e Sōta não morrem:** ao zerar (ou no Fim do Duelo especial), ajoelham e a cena começa.
+- **Revanche com Tadamasa, Sōta ou Haizumi:** só depois dos créditos. A revanche com Sōta é um «treino
+  com o irmão»: sem a cena da pena, o Fim do Duelo dele tira 12% como num chefe comum.
+- **Rejogar a F5:** só depois dos créditos; usa uma foto nova dos Planos.
+- **Morrer no trecho furtivo:** volta à Boca dos Canais; os guardas calados continuam calados.
+- **Obstáculo sem a ferramenta certa** (paliçada antes de `historia.machado`, rocha solta sem o Peso
+  da Montanha): o ícone do machado aparece em cinza e nada quebra.
 - **Desafios do menu inicial** (Névoa, Dunas, General): continuam fora da jornada, sem XP nem itens, e
   não liberam fases.
 
@@ -337,7 +459,10 @@ batendo com o «nível sugerido» da tabela §2.1.
 | Sistema | Relação |
 |---|---|
 | `habilidades.md` | `xpK` por fase; +1 ponto por chefe de fase; onde cai cada pergaminho (§2.3 aqui é a fonte); treinos e flags `historia.*` |
-| `design/narrative/roteiro.md` | Prólogo (beats), cena do arco na Ponte, Despertar na Gruta, nomes (Rokan, Suzu, Bunta, Haizumi) |
+| `design/narrative/roteiro.md` | Prólogo (beats), cena do arco na Ponte, Despertar na Gruta, a invasão (§8), nomes (Rokan, Suzu, Gonbei, Haizumi, Haruki) |
+| `planos-missoes.md` | informações que abrem a F5 e mudam as etapas; recrutas; missões nos desvios; esconderijo |
+| `equipamento-folego.md` (Machado) | obstáculos e o «Rachar» |
+| `graduacao-companheiros.md` | o time de Haruki nas fases; cerimônias de posto no esconderijo |
 | `inventario-criacao.md` | material raro, nós de coleta, menu do santuário (Criar), quedas de mini-chefe e chefe |
 | `adversarios.md` | tipos e variantes de cada fase; reação aos perigos (gás, água, areia) |
 | `chefes.md` | Névoa, Dunas e General no contexto da fase; Mestre Desperto e o chefe novo da F5 (a desenhar) |
@@ -352,7 +477,11 @@ caminho (região → exportar → Godot), antes de prometer as outras.
 
 ## 6. Critérios de aceitação (Acceptance Criteria)
 
-- [ ] Jogo novo: abre o Prólogo (cena separada, só o pátio). Vencidas as 12 lições e a cena da queda, a Fase 1 carrega no Caminho dos Cedros.
+- [ ] Jogo novo: abre o Prólogo (cena separada, o pátio do clã em Hinokura). Vencidas as 12 lições e a noite da traição, a Fase 1 carrega no Caminho dos Cedros.
+- [ ] Vencido o General, o santuário do Dojo tem «Entrar no esconderijo» e o Mapa do Mundo mostra o nó Esconderijo.
+- [ ] Na F2, uma paliçada cai com 2 golpes `XH`; antes de `historia.machado`, o ícone do machado aparece em cinza.
+- [ ] Kurogane da F1 com o Fim do Duelo letal foge na fumaça e a Lista do Imposto cai.
+- [ ] A F5 se chama «Hinokura, a Vila Ocupada» e tem as 7 etapas na ordem; no alarme da infiltração, o trecho não recomeça.
 - [ ] Depois do Prólogo, o Mapa do Mundo mostra a Fase 1 liberada e as fases 2–5 como «???».
 - [ ] Na Fase 1, o torii da Escadaria não abre antes de `historia.despertar` e abre depois.
 - [ ] Vencido o Ronin da Ponte, a cena da Suzu começa e a Lição do Arco fica disponível no santuário da Ponte.

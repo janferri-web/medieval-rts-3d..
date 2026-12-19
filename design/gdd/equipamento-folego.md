@@ -220,6 +220,9 @@ verified-by: pendente
   - *Habilidades e árvore de técnicas*: vai substituir ou estender `TECNICAS` e o gate `sabe()`.
   - *Inventário e criação de ferramentas*: vai estender `novoInventario`, `guardar` e `OUTROS`.
   - *Controles de toque/HUD*: barra de fôlego e a bolsa.
+- **Do design novo:** `habilidades.md` (ramo Machado §2.3b, Canalização §2.4b), `inventario-criacao.md`
+  (bolsa, encaixe do machado), `fases.md` §2.2 (obstáculos), `planos-missoes.md` (missões que pedem o
+  machado), `adversarios.md` (flag `escudo`).
 
 ## 6. Critérios de aceitação (Acceptance Criteria)
 
@@ -233,3 +236,165 @@ verified-by: pendente
 ## Intenção confirmada (2026-12-19)
 - **Espada secundária**: fica só de reserva; troca pela bolsa, fora da luta. Sem troca em combate.
 - **Preço das armas**: passa a valer com o mercador dos santuários (moedas deixadas pelos inimigos) — ver `inventario-criacao.md`.
+
+## Machado (novo, a implementar) (Axe — new, to implement)
+
+> Seção de **design**, não de engenharia reversa: nada disto existe no código. Fonte:
+> `design/narrative/roteiro.md` §4.5 e §9.3 (linha 1). Status: draft, autor game-designer (Claude),
+> aprovação pendente.
+
+### Classe e peça
+
+O **Machado «Racha-Cedro»** é uma **classe de arma nova** (`tipo: "machado"`, `golpes: "machado"`). Iwao
+o entrega na Fase 2 (`habilidades.md` §2.3b). Não é uma segunda espada: tem golpes, papel e encaixe
+próprios. Por isso a regra «2ª espada só de reserva» não se aplica a ele (ver «Troca», abaixo).
+
+| id | Nome | Tipo | Raridade | Valor | Peso | Compr. | Equil. | Dano | Postura | Alcance | Arco° | Defesa | Impacto | Especial |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| rachaCedro | Machado «Racha-Cedro» | machado | incomum (`unica: true`, não se vende) | — | 2.40 | 0.95 | 0.72 | 15 | 17 | 2.20 | 100 | 0.45 | 1.6 | Fenda do Cedro |
+
+**Valores derivados** (Q1 e as curvas de `BALANCO`; ver M1):
+
+| Inércia | Preparo × | Recuperação × | Fôlego × | Avanço × | Interrompe × (× impacto) | guardK (com Roupas de Viagem) |
+|---|---|---|---|---|---|---|
+| 3.62 | 1.41 | 1.52 | 1.64 | 0.82 | 1.38 × 1.6 = 2.21 | 1.12 |
+
+- **Papel:** arma pesada, lenta e cara de fôlego. Abre guardas e escudos, enche a postura e quebra
+  obstáculos de madeira. Defende mal (defesa 0,45). Não faz o Golpe do Clarão (é da lâmina).
+- **Comparação:** a Odachi (inércia 7,28) dá mais dano e alcance em área; o Quebra-Elmos (2,03) é mais
+  rápido. O machado fica entre os dois no tempo, mas é a única arma que **arranca escudos** e **quebra
+  obstáculos**.
+
+### Golpes (`GOLPES_MACHADO`)
+
+Substituem L1–L4, H e H2 quando o machado está na mão, como `GOLPES_DUAS` faz nas Garras. Os números da
+tabela já são os do Racha-Cedro: tempos com preparo 1,41 e recuperação 1,52; fôlego com ×1,64. Para
+outros machados no futuro, escalam por `dano / 15`, `postura / 17` e `alcance / 2.2`.
+
+| Chave | Nome | Entrada | dur / hit (s) | Dano / postura | Alcance / arco | Fôlego | Flags | Clipe (proposta) |
+|---|---|---|---|---|---|---|---|---|
+| `XL1` | Corte Diagonal | □ | 0.78 / 0.21 | 15 / 17 | 2.2 / 100 | 14.8 | — | `axCut1` |
+| `XL2` | Revés do Lenhador | □□ | 0.82 / 0.24 | 15 / 19 | 2.3 / 140 | 14.8 | — | `axCut2` |
+| `XL3` | Golpe de Tronco | □□□ | 1.25 / 0.56 | 30 / 45 | 2.4 / 70 | 24.6 | pesado, quebra-guarda, `quebraEscudo`, `obstaculo: 1` | `axOverhead` |
+| `XH` | Racha | △ | 1.30 / 0.56 | 38 / 50 | 2.4 / 60 | 29.5 | pesado, quebra-guarda, `quebraEscudo`, `obstaculo: 1` | `axHeavy` |
+| `XS` | Fenda do Cedro (especial) | defesa + △ | 1.50 / 0.70 | 45 / 85 | 2.6 / 50 | 46.1 (M3) | pesado, indefensável, `quebraEscudo`, `obstaculo: 2` | `axCleave` |
+
+- Depois de `XL3`, □ recomeça em `XL1`. O machado não tem `L4`, `H2` nem carga (`HC`).
+- **Chute (`K`), investida (`R`), esquiva, abaixar, pulo, aparo e Fim do Duelo** usam as regras da
+  katana. O Fim do Duelo com o machado na mão usa o clipe `axFinisher` (até ele existir, o da katana
+  com o modelo do machado).
+- **Golpe do Clarão:** não sai com o machado (`sabe("issen")` exige uma arma de lâmina).
+- **Assassinato:** sai com o machado, com o mesmo efeito.
+- **Técnicas elementais:** o kata é com a lâmina (`roteiro.md` §2.2). Tocar um espaço de técnica com o
+  machado na mão **troca para a espada** (0,34 s) e a técnica entra no buffer, saindo no fim da troca.
+  Nenhum botão fica morto. As técnicas de **Canalização** (`habilidades.md` §2.4b) são a exceção: elas
+  imbuem a arma que está na mão, machado incluído.
+
+### O que o machado quebra
+
+| Alvo | Regra |
+|---|---|
+| **Guarda** | `XL3`, `XH` e `XS` são quebra-guarda: na defesa comum do inimigo, a guarda cede (como o Golpe Esmagador). |
+| **Escudo** | Inimigo com `escudo: true` (Soldado, bonecos com tábua e os tipos com escudo de `adversarios.md`) que defende de frente um golpe `quebraEscudo` **perde o escudo**: `escudo = false`, guarda 0 pelo resto da luta e 0,8 s de cambaleio. |
+| **Postura** | os golpes pesados dão 45–85 de postura, contra 9 do corte leve da katana. |
+| **Obstáculos de madeira** | cada golpe tem `obstaculo` (pontos). **Paliçada** = 2 pontos; **barricada** = 4; **corrente** = 1. Golpes sem `obstaculo` (leves, espada, flechas) não fazem nada. Lista e lugares em `fases.md` §2.2. |
+
+### Encaixe, carga e troca
+
+- **Encaixe novo `machado`** (nas costas), só para a classe machado. Os encaixes passam a ser `arma`,
+  `secundaria`, `machado` e `armadura`.
+- **Carga:** o machado no encaixe conta inteiro (não × 0,35). Começo da F2: andarilho + viagem +
+  machado = 1,15 + 2,5 + 2,4 = 6,05 kg, f = 0,252. Fator de fôlego 1,037 (39,4/s, contra 40,4/s sem o
+  machado). A corrida e a esquiva não mudam (f < 0,4).
+- **Troca em combate: sim.** A 2ª espada é só reserva porque repete a mesma função; o machado tem
+  outra, como o arco. Troca para o machado: 0,45 s (a arma muda aos 0,22 s), parado ou andando.
+  Zera a cadeia de golpes.
+
+**Decisão: anel de armas no botão Arma + «Rachar» de contexto** (proposta, a confirmar pelo usuário).
+- O botão **Arco/Espada** vira o botão **Arma**, no mesmo lugar e do mesmo tamanho.
+  - **Tocar:** alterna entre a espada e a **última outra arma** usada (arco ou machado). Quem só usa o
+    arco continua com o mesmo gesto de hoje.
+  - **Segurar 0,35 s:** abre um anel com 3 setores (espada, arco, machado). Arrastar até um e soltar
+    escolhe. O jogo **não** pausa. Armas que o herói não tem não aparecem.
+- **«Rachar» de contexto:** a até 2,5 m e de frente para uma paliçada, barricada ou corrente, o botão de
+  interagir (`G`) mostra o ícone do machado. Tocar troca para o machado e dá o `XH` sozinho. O herói
+  fica com o machado na mão. Explorar não exige abrir o anel.
+- **Por que assim no toque:**
+  1. Nenhum botão novo. O lado direito já tem □△○✕, L1/R1, os 3 espaços de técnica e o botão Arma; um
+     botão fixo a mais cobre o polegar (risco 2 de `game-concept.md`).
+  2. O anel repete o gesto do **cinto** (`inventario-criacao.md` §2.5): nada novo para aprender.
+  3. O toque simples continua sendo uma troca de um gesto para o par mais usado.
+  4. A alternativa «machado só como ferramenta» (botão de contexto, sem luta) perde o pedido do usuário
+     (aprender a lutar com o machado) e a cena de Iwao contra escudos.
+- **Controle:** o botão de troca de hoje: tocar alterna; segurar abre o anel e o direcional escolhe.
+  **Teclado:** a tecla de troca de hoje alterna; segurar abre o anel.
+
+### Animação (fonte)
+
+- **O herói não tem nenhum clipe de machado.** Os clipes `kl*` e `bl*` são de lâmina.
+- **Inimigos com arma pesada** no jogo web: o Brutamontes (kanabo, `criarKanabo`) e o Comandante
+  Kurogane (odachi, `criarOdachi`) usam `swAttackV`, `swAttackH` e `blThrust` com tempos longos
+  (`coroas/src/lamina/jornada/dados/inimigos.js`). A odachi do herói usa `blHeavy` e `blSpin` nos
+  especiais.
+- **Plano:**
+  1. **Protótipo:** reaproveitar `swAttackV` (Racha, Golpe de Tronco), `swAttackH` (Revés) e `blHeavy`
+     (Fenda do Cedro) por retarget para o esqueleto do herói, se os esqueletos forem compatíveis (a
+     verificar pelo `technical-artist`).
+  2. **Final:** clipes novos do herói, `axIdle`, `axGuard`, `axSwap` (tirar das costas), `axCut1`,
+     `axCut2`, `axOverhead`, `axHeavy`, `axCleave`, `axChop` (o «Rachar» de contexto) e `axFinisher`,
+     feitos no kit do jogo web e exportados para glTF pelo caminho de sempre.
+  3. **Modelo:** não existe `criarMachado` em `coroas/src/lamina/jornada/kit/trajes.js`. Precisa de um
+     modelo procedural novo, no molde de `criarKanabo`.
+
+### Fórmulas do machado
+
+**M1. Inércia e curvas:** `inércia = 2.4 × (0.95 × (0.5 + 0.72))² / 0.8906 = 2.4 × 1.3433 / 0.8906 = 3.62`.
+- Preparo, entre [2,4; 1,28] e [4,5; 1,5]: t = (3,62 − 2,4) / 2,1 = 0,581 → 1,28 + 0,22 × 0,581 = **1,41**.
+- Recuperação: 1,38 + 0,24 × 0,581 = **1,52**. Fôlego: 1,55 + 0,15 × 0,581 = **1,64**.
+- Avanço, entre [2,4; 0,86] e [7; 0,7]: t = 0,265 → 0,86 − 0,16 × 0,265 = **0,82**.
+  Interrompe: 1,3 + 0,3 × 0,265 = **1,38**.
+
+**M2. Fôlego por golpe:** `FOLEGO.golpes[chave base] × 1,637`. `XL1`/`XL2` usam a base de L1 (9) → 14,7;
+`XL3` usa a de L4 (15) → 24,6; `XH` usa a de H (18) → 29,5.
+- A cadeia □□□ gasta 14,7 + 14,7 + 24,6 = **54** (a katana gasta 9 + 9 + 10 + 15 = 43 em 4 golpes).
+  Com 100 de fôlego, cabem ~1,8 cadeias: o machado pede pausas.
+
+**M3. Especial:** `fol × √fôlegoArma` = 36 × √1,637 = 36 × 1,279 = **46,1** (Q4).
+
+**M4. Obstáculo:** `quebra se Σ pontos dos golpes ≥ resistência`. Paliçada (2) = 2 golpes `XH` ou 1 `XS`;
+barricada (4) = 4 `XH` ou 2 `XS`. Os pontos não somam entre descansos: o obstáculo quebrado fica
+quebrado (vai no save, como os grupos vencidos).
+
+**Ajustes (Tuning)**
+
+| Chave (`armas.gd` / `fases.json`) | Padrão | Faixa segura | Afeta |
+|---|---|---|---|
+| `ARMAS.rachaCedro.peso` / `.equilibrio` | 2,4 / 0,72 | 2,0–3,0 / 0,6–0,8 | inércia (tempo e fôlego) |
+| `ARMAS.rachaCedro.defesa` | 0,45 | 0,35–0,6 | quanto custa defender com o machado |
+| `troca.machado` | 0,45 s | 0,3–0,6 s | custo de trocar no meio da luta |
+| `escudo.cambaleio` | 0,8 s | 0,5–1,2 s | prêmio por arrancar o escudo |
+| `obstaculos.palicada` / `.barricada` / `.corrente` | 2 / 4 / 1 | 1–3 / 2–6 / 1–2 | ritmo da exploração |
+
+### Casos-limite do machado
+
+- **Machado contra a defesa de um chefe:** quebra-guarda vale como no Golpe Esmagador; chefes sem
+  escudo não perdem nada além da guarda.
+- **Escudo arrancado e o inimigo foge e volta curado** (desiste da perseguição): volta **sem** escudo.
+  O escudo só volta se o grupo nascer de novo (rejogar a fase).
+- **«Rachar» com inimigo acordado a 25 m:** o ícone de contexto não aparece; quebrar o obstáculo pede o
+  machado na mão e golpes normais.
+- **Sem fôlego:** os golpes do machado seguem a regra geral (`semFolego`); o «Rachar» também.
+- **Machado na mão e técnica elemental:** troca para a espada e lança (ver «Golpes»).
+- **Antes da F2:** não há machado; tocar `G` numa paliçada mostra só o ícone do machado em cinza.
+- **Desafios do menu inicial:** o machado não existe; a paridade com o JS não muda.
+
+### Critérios de aceitação do machado
+
+- [ ] Com o Racha-Cedro, o impacto de `XL1` sai em 0,21 s e gasta 14,7 de fôlego; `XH` sai em 0,56 s, dá 38 de dano e gasta 29,5.
+- [ ] Um Soldado que defende `XH` de frente perde o escudo, cambaleia 0,8 s e não defende mais naquela luta.
+- [ ] Uma paliçada quebra com 2 `XH` ou 1 `XS`; cortes da espada e flechas não a quebram.
+- [ ] Tocar o botão Arma com o machado na mão volta para a espada; segurar 0,35 s abre o anel sem pausar a simulação.
+- [ ] Com o machado na mão, tocar T1 troca para a espada e a técnica sai ao fim dos 0,34 s.
+- [ ] O Golpe do Clarão não sai com o machado na mão.
+- [ ] A carga mostrada no começo da F2 com o machado é 6,05 kg.
+- [ ] Toque: o anel de armas e o ícone «Rachar» têm captura em 19,5:9 e 16:9 em `production/qa/evidence/`.

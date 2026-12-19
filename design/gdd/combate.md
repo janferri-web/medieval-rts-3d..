@@ -288,3 +288,47 @@ O corpo avança durante `lungeT` com uma curva suave (`smooth`). Com alvo, o ava
 - [ ] Cura: 70 de vida aos 0,55 s, gastando 1 de foco ou 1 erva.
 - [ ] Pulo: cerca de 1,08 m de pico; escalada de borda de 1,0 m em 0,46 s.
 - [ ] Paridade: a mesma semente e as mesmas entradas geram os mesmos eventos que `coroas/src/lamina/sim.js`.
+
+## Novo (a implementar, do roteiro) (New — to implement, from the script)
+
+> Seção de **design**, não de engenharia reversa: nada disto existe no código. Fonte:
+> `design/narrative/roteiro.md` §8.2, §8.3 e §9.3 (linhas 1 e 9). Só vale na jornada; os Desafios e a
+> paridade com o JS não mudam. Status: draft, autor game-designer (Claude), aprovação pendente.
+
+### C.1 Fim do Duelo especial (`fimDoDuelo.modo`)
+
+Alguns chefes trocam o golpe final por uma cena. O alvo diz o modo nos dados; o botão do Fim do Duelo
+mostra o **ícone** do modo (sem texto flutuante na luta). Entrada, alcance (2,8 m) e invulnerabilidade
+(1,3 s) são os de §2.7.
+
+| Modo | Quem | Quando vale | O que acontece |
+|---|---|---|---|
+| `dano` (padrão) | todos | sempre | §2.7: mata, ou tira `finisherDmg` |
+| `baixar` («Baixar a espada») | Sōta | vida ≤ 50% (fase 2) | sem dano; Haruki baixa a espada; cena de 40 s; a luta é vencida |
+| `cortarMarca` («Cortar a Marca») | Haizumi; o General Silencioso no fim da F1 | a quebra que o levaria a 0 | cena final; a luta é vencida |
+| `render` | Tadamasa | a quebra que o levaria a 0 | ele ajoelha (cena de 30 s); não morre |
+| `foge` | Kurogane na F1 | a quebra que o levaria a 0 | fumaça e fuga (cena de 3 s); conta como vencido |
+
+- Até a condição valer, o Fim do Duelo usa o modo `dano`.
+- O ícone fica no botão □ enquanto o alvo está quebrado e a ≤ 2,8 m. Nada aparece por cima da luta.
+- Dados: `fimDoDuelo: { modo, quando: { vidaAte } , cena }`, por chefe (`chefes.md` seção Novo).
+- Evento novo: `finisherScene { alvo, modo }`. Ele substitui `finisher` nesses casos, para os testes.
+
+### C.2 Golpes do machado
+
+O machado (`equipamento-folego.md`, seção Machado) troca `L1–L4`, `H` e `H2` por `XL1`, `XL2`, `XL3`, `XH`
+e o especial `XS`.
+- Flags novas: `quebraEscudo` (tira o escudo de quem defende de frente) e `obstaculo` (pontos contra
+  paliçadas, barricadas, correntes e rocha solta).
+- O Golpe do Clarão (`issen`) não sai com o machado na mão.
+- A troca para o machado (estado `swap`) dura 0,45 s; a arma muda aos 0,22 s.
+
+### C.3 Atores do lado do herói (aliados e companheiros)
+
+`planos-missoes.md` §2.5 e `graduacao-companheiros.md` pedem atores aliados, que a sim não tem hoje.
+- **Sem fogo amigo:** golpes, flechas, técnicas, bombas e canalizações do herói não acertam aliados.
+- Os inimigos podem mirar aliados (regra de alvo em `planos-missoes.md` P3 e nas fichas de token de
+  `graduacao-companheiros.md`).
+- **Caído:** aliado com a vida a zero ajoelha e sai da luta. Não há execução de aliados.
+- O Fim do Duelo continua só do herói; um aliado que quebra a postura de um inimigo deixa o Fim do Duelo
+  para Haruki.

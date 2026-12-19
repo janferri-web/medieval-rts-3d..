@@ -18,16 +18,19 @@ aprende.** As fontes são duas:
 - a **experiência** (XP), que dá **níveis**. Cada nível dá **pontos** para **melhorar** as técnicas
   (ranks 1 → 2 → 3).
 
-Quem ensina de fato é o **Mestre Rokan**, um velho espadachim que aparece em alguns santuários. Cada
-técnica nova e cada rank passa por um **treino curto** com ele: um desafio de 20 a 60 s com bonecos ou
-um parceiro de treino, dentro da própria simulação.
+Quem ensina de fato é o **Mestre Rokan**, um velho espadachim que aparece em alguns santuários, até
+morrer na Fase 4. Cada técnica nova e cada rank passa por um **treino curto**: um desafio de 20 a 60 s
+com bonecos ou um parceiro de treino, dentro da própria simulação. Depois da morte de Rokan, o treino
+vem das páginas do **Último Pergaminho**, com os recrutas como parceiros (§2.9).
 
-As técnicas ficam em três ramos:
+As técnicas ficam em quatro ramos:
 - **Espada:** os golpes que já existem.
-- **Arco:** as flechas que já existem. O **arco só chega na Fase 1**, pelas mãos do mestre.
+- **Arco:** as flechas que já existem. O **arco só chega na Fase 1**, pelas mãos da Suzu.
+- **Machado** (novo): os golpes do Racha-Cedro, que Iwao entrega e ensina na Fase 2 (§2.3b).
 - **Elementos:** cinco Caminhos novos. Gastam a **Essência**, uma energia interior que todos têm mas
   poucos sabem usar. A barra da Essência fica **selada** até o herói despertá-la num momento da história
-  (`historia.despertar`).
+  (`historia.despertar`). Cada Caminho tem também uma técnica de **Canalização**, que põe o elemento
+  na arma da mão (§2.4b).
 
 No toque, o HUD cresce com o herói: o seletor de flecha surge com o arco, e os 3 espaços de técnica,
 com o despertar. O portão técnico é a função `sabe(w, key)` de `lamina-godot/sim/sim.gd`.
@@ -45,14 +48,14 @@ liberada) → **aprendida no rank 1, 2 ou 3** (treino vencido, ou «Aprender só
 
 | Regra | Valor |
 |---|---|
-| Ficar disponível | ler o pergaminho, ou chegar ao nível pedido de uma **lição do mestre** (§2.2). Aviso: «Técnica disponível: leve ao Mestre Rokan» |
+| Ficar disponível | ler o pergaminho, ou chegar ao nível pedido de uma **lição do mestre** (§2.2). Aviso: o ícone de pincel pisca no canto da tela por 2 s (sem texto na luta); a bolsa mostra «Técnica disponível» |
 | Aprender (rank 1) | passar no treino do mestre (§2.9). Não custa ponto. Depois de 2 falhas, pode **Aprender só lendo** (§2.9) |
 | Rank 2 | 1 ponto + treino de rank |
 | Rank 3 | 2 pontos + treino de rank, com o herói no nível ≥ 8 |
 | Quando o ponto é gasto | só quando o treino é vencido |
 | Pontos | +1 por nível; +1 extra por chefe de fase vencido pela primeira vez |
-| Onde | com o Mestre Rokan (santuários marcados, `fases.md` §2.6), fora de combate |
-| Redistribuir pontos | com o mestre: a 1ª vez é grátis, depois `100 × n` moedas (n = vezes já feitas). Os ranks voltam a 1 sem treino novo |
+| Onde | até a morte de Rokan (F4): com ele, nos santuários marcados (`fases.md` §2.6). Depois: opção «Último Pergaminho» em qualquer santuário e no esconderijo (§2.9). Sempre fora de combate |
+| Redistribuir pontos | com o mestre (depois, no Último Pergaminho): a 1ª vez é grátis, depois `100 × n` moedas (n = vezes já feitas). Os ranks voltam a 1 sem treino novo |
 | Nível máximo | 20 |
 | Morte | não perde XP, pontos, pergaminhos nem técnicas (volta ao último santuário, como hoje) |
 
@@ -168,15 +171,37 @@ cada uma passa a ter chave própria, pergaminho e treino.
   (veneno) e □○ (gelo) ficam desligados, para não gastar munição sem querer; □△ sai Tiro Tenso. Nos
   Desafios (fora da jornada) tudo fica como no JS, por causa da paridade.
 
+### 2.3b Ramo Arma: Machado (novo, a implementar)
+
+Só o que a história pede (`roteiro.md` §4.5, §7.2): Iwao entrega o machado e ensina o básico. A arma,
+os golpes e os números estão em `equipamento-folego.md`, seção «Machado».
+
+**Como o machado chega**
+1. Na **Fase 2**, depois do primeiro grupo de trabalhadores libertos nas palafitas, Iwao entrega o
+   **Racha-Cedro**: «Espada corta gente. Isto corta o que prende gente.» Grava `historia.machado`.
+2. No santuário das palafitas, Iwao faz a **Lição do Machado** (o mesmo modelo de treino de §2.9).
+3. Antes de `historia.machado`: o machado não aparece no anel de armas e `sabe(w, "machado.*")` é false.
+
+| Técnica | Chave | Golpes | Como fica disponível | Treino (Iwao) | Rank 2 | Rank 3 |
+|---|---|---|---|---|---|---|
+| Fundamentos do Machado | `machado.base` | `XL1 XL2 XL3 XH` (a Fenda do Cedro `XS` é o especial da arma e sai sempre, como os outros especiais) | `historia.machado` (F2) | «Não brigue com a madeira. Ache a veia dela.» Quebrar 3 paliçadas com golpes fortes e tirar o escudo de 2 bonecos (45 s) | fôlego dos golpes do machado −10% | a Fenda do Cedro vale 4 pontos de obstáculo (quebra uma barricada sozinha) e derruba quem não tem armadura |
+
+- **Sem `machado.base`** (treino pulado e ainda não lido): com o machado na mão, só sai `XL1` e `XS`
+  (□ repete `XL1`, △ sai `XL1`). O «Rachar» de contexto funciona, para a exploração não travar.
+- **Depois da F2**, os ranks do machado se treinam com Iwao no esconderijo, ou com o Último Pergaminho
+  com Iwao de parceiro (§2.9).
+- **Não há mais técnicas de machado** por enquanto. Um ramo maior fica para quando o usuário pedir.
+
 ### 2.4 Ramo Elementos: os cinco Caminhos (15 técnicas)
 
 Cada elemento tem **o seu próprio conjunto de 3 técnicas**, sempre com os mesmos três papéis:
 - **(a) básica:** um ataque, a primeira a ser aprendida (vem com o pergaminho do Caminho);
 - **(b) controle, defesa ou utilidade;**
-- **(c) suprema:** custo alto, recarga longa e um instante de cinema.
+- **(c) suprema:** custo alto, recarga longa e um instante de cinema;
+- **(d) canalização** (nova): o elemento entra na arma da mão por alguns segundos (§2.4b).
 
 As técnicas (b) e (c) têm pergaminhos próprios, achados em fases seguintes (`fases.md` §2.3). Toda
-técnica se aprende com um treino do Mestre Rokan (§2.9).
+técnica se aprende com um treino: com o Mestre Rokan até a F4, depois com o Último Pergaminho (§2.9).
 
 | Caminho | Elemento | Cores | Pictograma (pincel, original) | (a) básica | (b) controle / defesa | (c) suprema |
 |---|---|---|---|---|---|---|
@@ -199,7 +224,7 @@ técnica se aprende com um treino do Mestre Rokan (§2.9).
 |---|---|---|---|---|---|
 | **(a) Foice do Vendaval** | corte horizontal largo; a lâmina solta uma meia-lua de ar verde-pálido com folhas presas | projétil de 14 m a 24 m/s, 2 m de largura, atravessa · 18 / 14 · — · corta flechas e kunais inimigas no caminho; sai no ar | 20 · 5 s · 0,3 s | Cachoeira Sagrada: destruir 3 kunais rombudas lançadas pelo mestre a 12 m e derrubar os 3 bonecos atrás delas (45 s) | alcance 18 m / duas foices em V |
 | **(b) Olho do Tufão** | lâmina girada acima da cabeça e cravada no chão; um redemoinho cinza-esverdeado de 3 m suga folhas e poeira | ponto a até 8 m, raio 3 m, 2 s · 6 a cada 0,5 s / 4 · puxa para o centro; quem está lá dentro não ataca. Armadura e chefe não são puxados: só freiam 40% | 45 · 20 s · 0,5 s | puxar 3 parceiros espalhados e acertar os 3 com um só golpe (40 s) | raio 3,5 m / dura 3 s |
-| **(c) Dança dos Mil Ventos** | Kael embainha, some num rastro de vento branco e reaparece de inimigo em inimigo; 6 cortes verdes cruzam o ar; termina embainhando com um estalo | até 6 inimigos a até 12 m, um a cada 0,12 s, herói invulnerável · 40 / 40 em cada · — · cinema 1,0 s | 90 · 50 s · 0,4 s | com 6 parceiros atacando ao mesmo tempo, sair pela Dança sem ser tocado e acertar os 6 (45 s) | 8 alvos / se matar 3 ou mais, devolve 20 de Essência |
+| **(c) Dança dos Mil Ventos** | Haruki embainha, some num rastro de vento branco e reaparece de inimigo em inimigo; 6 cortes verdes cruzam o ar; termina embainhando com um estalo | até 6 inimigos a até 12 m, um a cada 0,12 s, herói invulnerável · 40 / 40 em cada · — · cinema 1,0 s | 90 · 50 s · 0,4 s | com 6 parceiros atacando ao mesmo tempo, sair pela Dança sem ser tocado e acertar os 6 (45 s) | 8 alvos / se matar 3 ou mais, devolve 20 de Essência |
 
 #### Caminho da Maré (Água / Gelo)
 
@@ -207,7 +232,7 @@ técnica se aprende com um treino do Mestre Rokan (§2.9).
 |---|---|---|---|---|---|
 | **(a) Lança de Maré** | estocada a fundo; um jato d'água turquesa em espiral sai da ponta da espada | linha de 9 m × 0,6 m · 16 / 30 · empurra 3 m; interrompe o ataque; **estilhaça** o congelado | 25 · 6 s · 0,35 s | palafitas (F2): empurrar 3 bonecos da beira para a água (45 s) | atravessa a fila toda / o primeiro atingido fica **Congelado** 0,8 s |
 | **(b) Jardim de Geada** | espada cravada de ponta no chão; flores de gelo branco-azuladas brotam num círculo e se fecham num bloco | círculo de 3,5 m num ponto a até 10 m; aviso de 0,6 s no chão · 12 / 12 · **Congelado** 3 s (armadura 2,2; chefe 1,4), como a flecha de gelo | 50 · 18 s · 0,5 s | congelar 3 parceiros de uma só vez (40 s) | raio 4,2 m / congelado +0,8 s |
-| **(c) Inverno da Grande Onda** | Kael ergue a espada com as duas mãos; atrás dele sobe uma onda de 6 m, verde-escura de crista branca, que desaba à frente e vira gelo no instante em que toca os inimigos | faixa frontal de 10 × 8 m · 45 / 60 · empurra 4 m, derruba (menos chefe) e **Congelado** 2,5 s (chefe 1,2) · cinema 0,8 s | 90 · 55 s · 0,9 s | 5 parceiros avançam numa fila larga: congelar todos antes que cheguem (45 s) | faixa de 12 m / estilhaçar quem ela congelou dá +50% de estilhaço |
+| **(c) Inverno da Grande Onda** | Haruki ergue a espada com as duas mãos; atrás dele sobe uma onda de 6 m, verde-escura de crista branca, que desaba à frente e vira gelo no instante em que toca os inimigos | faixa frontal de 10 × 8 m · 45 / 60 · empurra 4 m, derruba (menos chefe) e **Congelado** 2,5 s (chefe 1,2) · cinema 0,8 s | 90 · 55 s · 0,9 s | 5 parceiros avançam numa fila larga: congelar todos antes que cheguem (45 s) | faixa de 12 m / estilhaçar quem ela congelou dá +50% de estilhaço |
 
 #### Caminho da Brasa (Fogo)
 
@@ -215,7 +240,7 @@ técnica se aprende com um treino do Mestre Rokan (§2.9).
 |---|---|---|---|---|---|
 | **(a) Leque de Brasas** | corte em leque da esquerda para a direita; a lâmina deixa um véu de fagulhas laranja que se abre em cone | cone de 6 m e 70° · 24 / 20 · **Queimado** 4 s | 30 · 8 s · 0,45 s | santuário enterrado (F3): acender 5 lanternas de pedra espalhadas com só 2 Leques (40 s) | Queimado 5 s / cone de 7,5 m |
 | **(b) Serpente Rubra** | a ponta da espada risca o chão; uma linha de fogo vermelho corre em zigue-zague como uma cobra e deixa um muro baixo de chamas | linha de 12 m × 1,2 m a 16 m/s · 30 / 25 · ignora escudo; **Queimado**; o rastro fica 3 s (6 de dano/s) e os inimigos **não o atravessam** (contornam) | 40 · 14 s · 0,4 s | impedir por 10 s que 4 parceiros cheguem até o mestre (45 s) | rastro de 5 s / largura 1,8 m |
-| **(c) Sol Caído** | espada erguida ao céu; um globo de fogo branco-alaranjado se forma acima e desce sobre Kael, explodindo num anel | círculo de 4,5 m em volta do herói, depois de 0,9 s de carga (vulnerável) · 60 / 60 · derruba; **Queimado** 6 s · cinema 0,6 s na explosão | 80 · 45 s · 0,9 s | aguentar a carga com 3 parceiros atacando (aparar ou esquivar antes de carregar) e pegar os 3 (45 s) | raio de 5,5 m / carga de 0,6 s |
+| **(c) Sol Caído** | espada erguida ao céu; um globo de fogo branco-alaranjado se forma acima e desce sobre Haruki, explodindo num anel | círculo de 4,5 m em volta do herói, depois de 0,9 s de carga (vulnerável) · 60 / 60 · derruba; **Queimado** 6 s · cinema 0,6 s na explosão | 80 · 45 s · 0,9 s | aguentar a carga com 3 parceiros atacando (aparar ou esquivar antes de carregar) e pegar os 3 (45 s) | raio de 5,5 m / carga de 0,6 s |
 
 #### Caminho da Rocha (Terra)
 
@@ -223,13 +248,13 @@ técnica se aprende com um treino do Mestre Rokan (§2.9).
 |---|---|---|---|---|---|
 | **(a) Punho da Montanha** | golpe de cima para baixo, com o pomo da espada contra o chão; 4 pilares de pedra ocre irrompem em linha | 4 pilares em linha até 8 m (um a cada 2 m, 0,08 s entre eles) · 26 / 45 · derruba quem não tem armadura; passa pela guarda; **estilhaça** o congelado | 35 · 10 s · 0,4 s | duna do farol (F3): derrubar 4 bonecos com escudo, numa fila torta, com 1 Punho, depois de se alinhar (40 s) | 5 pilares até 10 m / derruba também com armadura (menos chefe) |
 | **(b) Muralha de Xisto** | mão livre espalmada no chão e lâmina de lado; uma parede de lajes cinza sobe, rachando a terra | parede de 5 × 2 m a 2 m à frente, 6 s, 120 de vida · — · bloqueia a passagem e os projéteis (flechas, dragão d'água, onda e rajada de areia, corte à distância do General) | 40 · 22 s · 0,45 s | atrás da muralha, não levar nenhuma das 10 flechas de 3 arqueiros de treino (30 s) | 180 de vida / dura 9 s e, ao cair, empurra 2 m quem está à frente |
-| **(c) Coração da Montanha** | Kael crava a espada até o cabo; o chão racha numa teia âmbar e três anéis de espinhos de pedra brotam para fora, um depois do outro | 3 anéis (3, 5,5 e 8 m), um a cada 0,25 s; cada inimigo leva só o primeiro anel que o toca · 50 / 70 · derruba todos, inclusive com armadura (o chefe só cambaleia); **estilhaça** o congelado · cinema 0,8 s | 100 · 60 s · 0,7 s | derrubar de uma vez 8 bonecos espalhados (30 s) | 4º anel, a 10 m / os espinhos ficam 4 s e servem de cobertura contra flechas |
+| **(c) Coração da Montanha** | Haruki crava a espada até o cabo; o chão racha numa teia âmbar e três anéis de espinhos de pedra brotam para fora, um depois do outro | 3 anéis (3, 5,5 e 8 m), um a cada 0,25 s; cada inimigo leva só o primeiro anel que o toca · 50 / 70 · derruba todos, inclusive com armadura (o chefe só cambaleia); **estilhaça** o congelado · cinema 0,8 s | 100 · 60 s · 0,7 s | derrubar de uma vez 8 bonecos espalhados (30 s) | 4º anel, a 10 m / os espinhos ficam 4 s e servem de cobertura contra flechas |
 
 #### Caminho do Trovão (Raio)
 
 | Técnica | Visual | Forma · dano/postura · estado | Essência · recarga · conjura | Treino | Rank 2 / Rank 3 |
 |---|---|---|---|---|---|
-| **(a) Garra Relampejante** | postura baixa de saque; Kael vira um risco roxo-branco e reaparece do outro lado, com faíscas correndo na lâmina | avanço de 7 m em 0,18 s, invulnerável no trajeto; acerta todos na linha · 28 / 30 · **Paralisado** 0,8 s (chefe 0,4) | 35 · 9 s · 0,15 s | mosteiro (F4): atravessar com a Garra o golpe vermelho da vara do mestre e tocar os 3 sinos na linha (40 s) | alcance 9 m / paralisa 1,2 s |
+| **(a) Garra Relampejante** | postura baixa de saque; Haruki vira um risco roxo-branco e reaparece do outro lado, com faíscas correndo na lâmina | avanço de 7 m em 0,18 s, invulnerável no trajeto; acerta todos na linha · 28 / 30 · **Paralisado** 0,8 s (chefe 0,4) | 35 · 9 s · 0,15 s | mosteiro (F4): atravessar com a Garra o golpe vermelho da vara do mestre e tocar os 3 sinos na linha (40 s) | alcance 9 m / paralisa 1,2 s |
 | **(b) Teia Relampejante** | quatro cortes no ar desenham um quadrado; nos cantos caem estacas de luz roxa, unidas por fios elétricos | campo de 4 × 4 m num ponto a até 8 m, 5 s · quem cruza um fio: 10 / 10 e **Paralisado** 1,0 s (chefe 0,5), no máximo 1 vez a cada 2 s por inimigo | 45 · 20 s · 0,5 s | paralisar 4 parceiros que correm até o herói (40 s) | campo de 5 × 5 m por 6 s / quem está paralisado leva +20% de dano de tudo |
 | **(c) Céu Partido** | espada apontada para o alto; o céu escurece por um instante e 7 raios brancos caem em sequência, cada um com um estrondo | os 7 inimigos mais perto a até 12 m, com 0,5 s de aviso · 40 / 40 em cada · **Paralisado** 1,5 s (chefe 0,6); ignora escudo · cinema 1,0 s | 90 · 50 s · 0,5 s | acertar 7 bonecos espalhados, alguns atrás de escudos (30 s) | 9 raios / alcance 14 m e paralisa 2 s |
 
@@ -242,6 +267,78 @@ técnica se aprende com um treino do Mestre Rokan (§2.9).
 - **No chefe:** o dano leva `kChefe`. O chefe não é derrubado nem preso; só cambaleia, uma vez a cada
   20 s, como a regra do Clarão nos chefes (`chefes.md`).
 
+### 2.4b Canalização: o elemento na arma (novo, a implementar)
+
+**A ideia.** Quem domina um elemento pode pôr esse elemento na ferramenta de luta. A técnica de
+canalização imbui o que estiver na mão: a espada, o arco, o machado, a kunai e a shuriken. Não é uma
+mistura de elementos: cada canalização é de um Caminho só.
+
+**Regras comuns**
+
+| Regra | Valor |
+|---|---|
+| Quantas | 1 por Caminho, a 4ª técnica de cada um (papel `canalizacao`) |
+| Fica disponível | ao aprender a (a) básica do mesmo Caminho **e** com o grau **Asa** (fim da F1, `graduacao-companheiros.md`). Sem pergaminho. A primeira, na prática, é a do Vento, no começo da F2 |
+| Equipar | num dos 3 espaços de técnica (T1–T3), como as outras |
+| Ativar | tocar o espaço. Kata de 0,4 s: o herói gira a arma uma vez diante do corpo (nunca gesto de mão). Interrompido antes de 0,3 s: não ativa e a Essência volta (regra de §2.6) |
+| Custo | 20 de Essência ao ativar + 2 por acerto que aplica o elemento |
+| Duração | 15 s (rank 1). Acaba antes se a Essência zera ou se o jogador toca o espaço de novo (sem devolução) |
+| Recarga | 20 s, contada do fim |
+| Uma por vez | ativar outra canalização encerra a atual (sem devolução). As técnicas (a), (b) e (c) continuam saindo durante a canalização |
+| Troca de arma | a canalização passa para a arma nova; o tempo continua |
+| Flechas | as flechas **comuns** (rápido, tenso, aéreo, Tiro Triplo) ganham o elemento. As **especiais criadas** (veneno, gelo, explosiva) e as de foco (Rajada, Chuva, Trovão) mantêm só o efeito próprio |
+| Arremessos | kunai e shuriken lançadas durante a canalização levam o elemento até tocarem algo |
+| Bombas | não recebem o elemento |
+| Fora da jornada | não existe (como o resto dos elementos) |
+
+**Acúmulo de estado** (novo; vale só para as canalizações)
+- Cada inimigo tem um medidor de acúmulo por estado (`acumulo.<estado>`, 0–100), escondido.
+- Cada acerto canalizado soma o valor da tabela. Em 100, o estado do Caminho é aplicado com as regras de
+  sempre (§2.5) e o medidor volta a 0.
+- Depois de aplicado, o mesmo estado fica **travado** naquele inimigo por 6 s (chefe: 10 s): o acúmulo não
+  sobe. Assim o estado não vira uma prisão sem fim.
+- O medidor cai 10 por segundo depois de 2 s sem acerto.
+- Chefes e mini-chefes acumulam a metade (`acumuloChefe 0,5`).
+- O acúmulo **não** troca de elemento: Brasa não soma no gelo, Maré não soma no Queimado.
+
+**As cinco canalizações**
+
+| Caminho | Técnica (d) | Espada | Arco (flechas comuns) | Machado (mais pesado) | Kunai / shuriken |
+|---|---|---|---|---|---|
+| Vento | **Fio do Vendaval** | cada corte solta uma onda fina que estende o alcance em +1,5 m e dá 40% do dano do corte em quem estiver na faixa | a flecha voa 30% mais rápido e atravessa 1 inimigo | `XH`, `XL3` e `XS` soltam uma rajada de 4 m que empurra 3 m e derruba quem não tem armadura | atravessam 1 inimigo |
+| Maré | **Gume de Maré** | acúmulo de **Congelado**: leve +20, pesado +35 | +25 por flecha (tenso cheio +40) | pesado +50; em quem está congelado, o golpe estilhaça como as técnicas `estilhaca` | +25 |
+| Brasa | **Lâmina Rubra** | acúmulo de **Queimado**: leve +25, pesado +40 | +35 por flecha | pesado +60; um golpe com `obstaculo` numa **paliçada ou barricada** a incendeia: ela queima em 3 s e cai sem mais golpes | +35 |
+| Rocha | **Peso da Montanha** | dano de postura +40%; o golpe forte (`H`) vira quebra-guarda | tiro tenso: postura +50%; carga cheia derruba quem não tem armadura | postura +60%; o machado quebra **rocha solta** (obstáculo de pedra, `fases.md` §2.2), que nada mais quebra | postura ×2 |
+| Trovão | **Fio do Trovão** | acúmulo de **Paralisado**: leve +20, pesado +35. Ao paralisar, a faísca salta para 1 inimigo a até 4 m e soma +50 nele | +25 por flecha, com o mesmo salto | pesado +50; o salto vai a 2 inimigos | +25, sem salto |
+
+**Números, ranks e treinos**
+
+| Técnica | Essência · duração · recarga · conjura | Rank 2 / Rank 3 | Treino (45 s, no máximo) |
+|---|---|---|---|
+| **Fio do Vendaval** | 20 (+2 por acerto) · 15 s · 20 s · 0,4 s | dura 20 s / a onda atravessa todos na faixa e vai a +2,5 m | derrubar 5 bonecos postos a 3–4 m sem sair de um círculo de 2 m: só as ondas alcançam |
+| **Gume de Maré** | 20 (+2) · 15 s · 20 s · 0,4 s | acúmulo +25% / Congelado +0,5 s | congelar 2 parceiros só com cortes e flechas comuns |
+| **Lâmina Rubra** | 20 (+2) · 15 s · 20 s · 0,4 s | dura 20 s / o Queimado da canalização dura 6 s | deixar 3 parceiros Queimados ao mesmo tempo |
+| **Peso da Montanha** | 20 (+2) · 15 s · 20 s · 0,4 s | postura +60% (espada) / o golpe forte derruba quem não tem armadura | quebrar a guarda de 3 parceiros com escudo usando só □ e △ |
+| **Fio do Trovão** | 20 (+2) · 15 s · 20 s · 0,4 s | o salto vai a 2 inimigos / Paralisado 1,2 s | paralisar 3 parceiros, 1 deles só pelo salto da faísca |
+
+- Treinos de canalização: Rokan até a F4; depois, o Último Pergaminho, com parceiros recrutas (§2.9).
+  O de machado (Brasa e Rocha) pode ser feito com o machado ou a espada; a meta é a mesma.
+- Os ranks usam os pontos de sempre (§2.1). O rankK não vale aqui: a canalização não tem dano próprio,
+  só soma efeitos ao golpe.
+
+**HUD, toque e visual**
+- **Ativar:** tocar o espaço T1–T3 onde a canalização está. O ícone tem o pictograma do Caminho dentro de
+  um contorno de lâmina, para distinguir das outras técnicas.
+- **Enquanto dura:** o espaço mostra um anel que esvazia com o tempo. Tocar de novo encerra. Nos últimos
+  3 s, o anel e o brilho piscam mais rápido.
+- **Na arma:** brilho de contorno (*rim-glow*) na cor do Caminho, pelo parâmetro de rim-glow que os
+  modelos exportados já aceitam no shader. Cores: Vento verde-pálido `#cfe8c8`, Maré turquesa `#5fd0d0`,
+  Brasa laranja `#ff8a3a`, Rocha ocre-âmbar `#d9a040`, Trovão roxo-azulado `#9a7cff`. Kunai e
+  shuriken deixam um rastro curto da mesma cor.
+- **No inimigo:** o acúmulo não tem barra. Perto de 100, o inimigo solta faíscas, gelo, fumaça ou poeira
+  na cor do Caminho. Nenhum texto aparece na luta.
+- **Controle e teclado:** iguais às outras técnicas (R2+□/△/○; 1/2/3).
+
 ### 2.5 Estados das técnicas
 
 Cada técnica tem o seu próprio efeito. A **única** interação é com os estados que já existem no
@@ -249,10 +346,10 @@ inimigo (`arco.md` §2.4). **Não há combinação entre elementos** (§4).
 
 | Estado | Quem aplica | Regra |
 |---|---|---|
-| **Queimado** (novo; efeito próprio da Brasa) | Leque, Serpente, Sol Caído; a Flecha Explosiva no rank 3; a Bomba de Fogo | 4 de dano/s; +15% de dano de postura recebido; renova o tempo, não acumula |
-| **Congelado** (existe) | Jardim de Geada, Inverno da Grande Onda, Lança de Maré no rank 3 | igual à flecha de gelo: preso, toma ×1,3 de dano (`frozenK`) |
+| **Queimado** (novo; efeito próprio da Brasa) | Leque, Serpente, Sol Caído; a Flecha Explosiva no rank 3; a Bomba de Fogo; a Lâmina Rubra por acúmulo (§2.4b) | 4 de dano/s; +15% de dano de postura recebido; renova o tempo, não acumula |
+| **Congelado** (existe) | Jardim de Geada, Inverno da Grande Onda, Lança de Maré no rank 3; o Gume de Maré por acúmulo (§2.4b) | igual à flecha de gelo: preso, toma ×1,3 de dano (`frozenK`) |
 | **Estilhaçar** (existe) | técnicas marcadas `estilhaca`: Lança de Maré, Punho da Montanha, Coração da Montanha | em quem está congelado, contam como golpe forte: +14 (`ice.shatter`) e o gelo se quebra |
-| **Paralisado** (existe) | Garra, Teia, Céu Partido | igual ao trovão: treme no lugar, não ataca nem defende |
+| **Paralisado** (existe) | Garra, Teia, Céu Partido; o Fio do Trovão por acúmulo (§2.4b) | igual ao trovão: treme no lugar, não ataca nem defende |
 | **Envenenado** (existe) | nenhuma técnica | as técnicas não mexem no veneno; ele segue as regras do arco |
 | **Postura quebrada** (existe) | qualquer | o dano de técnica leva ×1,5, como as flechas |
 
@@ -277,7 +374,9 @@ recurso das técnicas elementais.
   - o ramo Elementos aparece como «???»;
   - os 3 espaços de técnica não aparecem;
   - os pergaminhos de Caminho achados ficam guardados, com a folha em branco («A tinta não aparece. Ainda.», `roteiro.md` §2.2).
-- **No despertar** (§2.10): o nó se desfaz, a barra acende cheia (100) e os 3 espaços surgem.
+- **No despertar** (§2.10): o nó se desfaz, a barra acende cheia (100) e surge o **1º espaço** de
+  técnica (grau Pena). O 2º vem com o grau Asa (fim da F1) e o 3º com o grau Voo (fim da F2)
+  (`graduacao-companheiros.md`). As supremas só se equipam com o grau Céu.
 - **Depois:** cada Caminho ainda pede o seu pergaminho **e** o treino com o mestre (`historia.elemento_*`).
 
 | Ganho de Essência | Valor |
@@ -311,7 +410,8 @@ recurso das técnicas elementais.
 
 - **3 espaços de técnica (T1–T3)**, botões de 60 dp em arco acima e à esquerda do losango □△○✕
   (os de ação têm 88 dp). Cada um mostra o pictograma do Caminho, a recarga como um setor que esvazia,
-  e fica cinza sem Essência. Os espaços só aparecem depois de `historia.despertar`.
+  e fica cinza sem Essência. Os espaços só aparecem depois de `historia.despertar`, um por grau (Pena,
+  Asa, Voo); os ainda fechados não aparecem.
 - **Tocar** um espaço: técnicas de alvo automático (Foice, Garra, Leque, Lança, buffs) saem na direção
   do alvo travado (R1) ou da câmera. **Segurar e arrastar**: as de ponto (Olho do Tufão e Jardim de
   Geada) mostram o círculo no chão, e soltar conjura. Céu Partido escolhe os alvos sozinho. Arrastar de volta ao
@@ -334,14 +434,38 @@ recurso das técnicas elementais.
 | Shinobi | 16 | Chefe de fase | 400 |
 
 - XP vezes `xpK` da fase (`fases.md`). Grupo vencido fica vencido (`mundo.js`, `E.vencido`); só ao **rejogar** uma fase já vencida, pelo Mapa do Mundo, os grupos voltam e dão 25% do XP.
-- Subir de nível enche a vida e a Essência e avisa «Nível N: +1 ponto: procure o Mestre Rokan».
+- Subir de nível enche a vida e a Essência. Na luta, só um brilho curto em volta do herói e o número
+  do nível no canto da barra de vida; o «+1 ponto» aparece no menu do santuário, fora da luta.
 
-### 2.9 Treinamento com o Mestre Rokan
+### 2.9 Treinamento: o Mestre Rokan e o Último Pergaminho
 
-**Quem é.** O Mestre Rokan, velho espadachim do Dojo das Folhas Vermelhas. Ferido na queda do dojo,
-treina com a mão boa e uma vara (`roteiro.md` §3.2). Ele abre o Prólogo e depois aparece nos
-santuários marcados com o ícone de pincel (`fases.md` §2.6). As técnicas do arco quem ensina é a
-**Suzu**. Falar com ele abre o menu **Treinar**, que mostra:
+**Quem é.** O Mestre Rokan, mestre de armas dos Shirahane. Na noite da traição, em Hinokura, o General
+Silencioso cortou o braço da espada dele: ele treina com a mão boa e uma vara (`roteiro.md` §3.3). Ele
+abre o Prólogo no pátio do clã e depois aparece nos santuários marcados com o ícone de pincel
+(`fases.md` §2.6), da F1 até a F4.
+
+**Quem ensina o quê**
+
+| Ramo | F1–F4 | Depois da morte de Rokan (F4, `historia.rokan`) |
+|---|---|---|
+| Espada, elementos e canalização | Rokan | páginas do **Último Pergaminho**; parceiros: Suzu, Iwao, Masato ou voluntários (presos libertos) |
+| Arco | Suzu (F1, F2, F4); Rokan na F3 | Suzu, pelo Último Pergaminho ou no esconderijo |
+| Machado | Iwao (F2 em diante, e no esconderijo) | Iwao |
+| Golpe do Clarão | o Monge Guardião (F1), `roteiro.md` §7.1 | Último Pergaminho |
+
+**A morte de Rokan** (cena de `roteiro.md` §4.4) grava `historia.rokan`. Daí em diante:
+- nenhum santuário tem o ícone de pincel;
+- **todo santuário** e o esconderijo ganham a opção **«Último Pergaminho»**, que abre o mesmo menu
+  Treinar. Vale também ao rejogar as fases 1–4;
+- o treino segue o modelo de `roteiro.md` §7.3: o **ditado** é a página com o provérbio na letra de
+  Rokan; a **demonstração** são 3 quadros em tinta que se animam por até 6 s; o **desafio** usa os
+  recrutas como parceiros (`brain: "parceiro"`, armas rombudas, `dmgK 0`); no fim, Haruki dobra a
+  página;
+- um treino que pede mais parceiros do que os recrutas que Haruki tem usa voluntários (presos libertos),
+  que estão sempre lá depois da F4;
+- técnicas disponíveis e ranks pendentes de antes continuam: nada se perde com a morte do mestre.
+
+O menu **Treinar** (com Rokan ou com o Último Pergaminho) mostra:
 - as técnicas disponíveis que ainda faltam aprender;
 - os ranks que dá para comprar com os pontos;
 - a redistribuição de pontos.
@@ -399,6 +523,9 @@ fica no JSON, um por técnica e por rank)
 | Lição do Arco (Suzu) | `arco.base` | 3 alvos: um parado, um para tiro tenso na cabeça, um que se move | quebrar os 3; mostra que todo tiro cansa | 45 s |
 | Tiro Triplo | `arco.triplo` | 5 alvos em leque | acertar os 5 com Tiros Triplos | 40 s |
 | Flecha de Gelo | `arco.gelo` | 3 bonecos em fila | congelar os 3 com uma flecha | 30 s |
+| Lição do Machado (Iwao) | `machado.base` | 3 paliçadas de treino e 2 bonecos com tábua de escudo | quebrar as 3 com golpes fortes e tirar os 2 escudos | 45 s |
+| Canalizações | `el.*.canal` | ver §2.4b | ver §2.4b | 45 s |
+| Supremas da F5 | `el.*` (c) | recrutas como parceiros | `roteiro.md` §7.3 | 45 s |
 | Despertar | `historia.despertar` | não é treino: cena dentro da luta com o Mestre Ancestral (§2.10) | esquivar para dentro do vão entre as 3 lâminas | — |
 | Rank 2 / Rank 3 | qualquer | o mesmo do rank 1 | a mesma meta, mais apertada (+1 na contagem ou −25% no tempo) | — |
 
@@ -409,7 +536,9 @@ A história (`design/narrative/roteiro.md`) conta **como** o herói aprende. Est
 
 | Flag | Quando é gravada (padrão) | Libera |
 |---|---|---|
-| `historia.prologo` | fim do Prólogo no Pátio das Ruínas | Mapa do Mundo, Fase 1 |
+| `historia.prologo` | fim do Prólogo no pátio do clã, em Hinokura (a noite da traição) | Mapa do Mundo, Fase 1 |
+| `historia.machado` | Iwao entrega o Racha-Cedro (F2, palafitas) | o machado no anel de armas, o encaixe `machado`, `machado.*` (§2.3b) |
+| `historia.rokan` | cena da morte de Rokan (F4, `roteiro.md` §4.4) | troca o treino com Rokan pelo «Último Pergaminho» (§2.9) |
 | `historia.arco` | Lição do Arco com a Suzu, depois do Ronin da Ponte (F1) | `arco.base`, o botão Arco/Espada, o seletor de flecha |
 | `historia.despertar` | na luta com o Mestre Ancestral (Gruta dos Ancestrais, F1): esquiva perfeita no vão das 3 lâminas (`roteiro.md` §6) | a barra da Essência (cheia, 100), os 3 espaços, o ramo Elementos; uso único do **Sopro do Despertar** |
 | `historia.elemento_vento` | pergaminho do Caminho da Ventania (F1, Cachoeira) + treino | Caminho da Ventania |
@@ -434,6 +563,27 @@ A história (`design/narrative/roteiro.md`) conta **como** o herói aprende. Est
   mexer neste GDD. Mudar a **ordem** ou os nomes pede revisão aqui e em `fases.md` §2.3.
 - **No código:** `sabe(w, "el.<caminho>.*")` exige a flag do elemento **e** a técnica aprendida.
 
+### 2.11 Técnicas usadas por inimigos (novo, a implementar)
+
+`roteiro.md` §8.2 e §8.3 pedem chefes que usam as técnicas do herói: **Sōta** (Foice do Vendaval e Garra
+Relampejante) e **Haizumi** (técnicas dos cinco Caminhos, na fase 2). A regra é a mesma para os dois.
+
+| Regra | Valor |
+|---|---|
+| Dados | a mesma entrada de `tecnicas.*` do herói (forma, dano, postura, estado); o chefe a cita por id em `chefes.md` |
+| Custo | o inimigo não tem Essência: usa só a **recarga** da técnica × `recargaK` do chefe |
+| Aviso | 0,5 s antes da soltura, a arma do chefe acende com o rim-glow da cor do Caminho (§2.4b) e soa o kata. Nenhum texto |
+| Defesa do herói | projéteis (Foice) se aparam ou se esquivam; o aparo segura, sem postura (regra dos projéteis aparados, `combate.md`). Avanços (Garra) são **vermelhos**: só esquiva ou pulo |
+| Dano no herói | o `dano` da técnica × `fase.inimigoK.dano`, menos a proteção da veste |
+| Estados no herói | **nenhum** por enquanto: Paralisado, Congelado e Queimado não existem no herói (só o Envenenado, `inventario-criacao.md`). A técnica do inimigo causa só dano e empurrão. Estados no herói ficam para o desenho de Haizumi |
+| Postura | a técnica do inimigo enche a postura do herói como um golpe pesado da mesma `postura` |
+| Contra-técnicas | a Foice de Haruki corta a Foice de Sōta no ar (as duas somem). A Muralha de Xisto bloqueia projéteis do inimigo (regra que já existe) |
+| `kChefe` | não se aplica (é o multiplicador do dano do herói em chefes) |
+
+- **Pressão de Essência** (Sōta, `chefes.md`): perto do chefe, a Essência de Haruki **cai** em vez de
+  subir com a calma. Os ganhos por aparo e esquiva perfeita continuam.
+- **Fora da jornada:** não existe.
+
 ## 3. Fórmulas (Formulas)
 
 **H1. XP para passar do nível n ao n+1:** `xpProx(n) = round(xpBase × n^xpExp)`, com xpBase 100 e xpExp 1,0.
@@ -448,8 +598,9 @@ A história (`design/narrative/roteiro.md`) conta **como** o herói aprende. Est
 
 **H3. Pontos:** `pontos(L) = (L − 1) × pontosPorNivel + chefesVencidos × pontoPorChefe`.
 - Máximo: 19 + 5 = **24 pontos**. Maximizar uma técnica custa 1 + 2 = 3.
-- Técnicas que aceitam rank: 5 (espada: Corrente e as 4 de pergaminho) + 8 (arco) + 15 (elementos)
-  = 28, ou seja, 84 pontos para maximizar tudo. Com 24, o jogador maximiza ~8. **A escolha importa** (pilar «Caminho próprio»).
+- Técnicas que aceitam rank: 5 (espada: Corrente e as 4 de pergaminho) + 8 (arco) + 1 (machado) +
+  15 (elementos) + 5 (canalizações) = 34, ou seja, 102 pontos para maximizar tudo. Com 24, o jogador
+  maximiza ~8. **A escolha importa** (pilar «Caminho próprio»).
 
 **H4. Dano de técnica:** `dano = round(base × rankK × kChefe × kQuebrado × kCongelado) (+ shatter 14 se estilhaça)`
 
@@ -495,6 +646,19 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
   espada, mas não é de graça. Quem só atira de longe tem que parar para respirar, e os inimigos se aproximam.
 - Uma Rajada cheia (10 flechas) custa 26, ou seja, 1/4 da barra, mais 1 de foco.
 
+**H9. Canalização: custo e acúmulo.**
+- Custo: `custo = 20 + 2 × acertos`. Com ~1 corte por segundo por 15 s: 20 + 30 = **50** de Essência.
+  A renda dos cortes no mesmo tempo (+4 por corte leve, H5) é 60: a canalização quase se paga com os
+  cortes, mas não sobra Essência para as outras técnicas. É a escolha: elemento na arma **ou** técnicas.
+- Acúmulo até o estado: `golpes = ceil(100 / (ganho × kRank × kChefe))`.
+  - Gume de Maré, cortes leves num Bandido: ceil(100 / 20) = **5 cortes** → Congelado. Com o rank 2
+    (×1,25): ceil(100 / 25) = 4.
+  - No General (`acumuloChefe 0,5`), golpes fortes: ceil(100 / (35 × 0,5)) = **6**, e depois 10 s
+    travado. No máximo ~3 congelamentos por minuto num chefe.
+  - Lâmina Rubra com o machado (`XH`, +60): ceil(100 / 60) = **2** golpes fortes.
+- Queda: −10/s depois de 2 s sem acerto. Quem para de bater por 12 s perde o acúmulo todo.
+- Fio do Vendaval: a onda dá 40% do corte. Corte leve da katana (12) → onda de **5** (round(4,8)).
+
 **Ajustes (Tuning)**
 
 | Chave em `habilidades.json` | Padrão | Faixa segura | Afeta |
@@ -509,6 +673,11 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
 | `tecnicas.*.custo` / `recarga` | tabelas §2.4 | ±30% | uso de cada técnica |
 | `supremas.maxEquipadas` / `cinema` | 1 / 0,6–1,0 s | 1–2 / 0,4–1,2 s | peso e ritmo das supremas |
 | `arcoFolego.rapido` / `.porFlechaRajada` | 6 / 2 | 3–10 / 1–3 | quanto o arco cansa (H8) |
+| `canal.custo` / `.porAcerto` | 20 / 2 | 10–35 / 0–4 | canalização × técnicas (H9) |
+| `canal.duracao` / `.recarga` | 15 / 20 s | 10–25 / 10–40 s | tempo com o elemento na arma |
+| `acumulo.trava` / `.travaChefe` | 6 / 10 s | 4–10 / 6–16 s | quantas vezes um estado volta |
+| `acumulo.queda` / `.esperaQueda` | 10/s / 2 s | 5–20 / 1–4 s | pressão para continuar batendo |
+| `acumuloChefe` | 0,5 | 0,3–0,8 | estados da canalização em chefes |
 
 ### 3.1 Esquema de `lamina-godot/data/balanco/habilidades.json`
 
@@ -543,8 +712,21 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
     },
     "redemoinho": { "ramo": "espada", "golpes": ["HC"], "pergaminho": "redemoinho", "treino": "tr.redemoinho",
       "ranks": [ {}, { "mov.HC.dmg": 66 }, { "chargeMin": 0.32 } ] },
-    "corrente": { "ramo": "espada", "golpes": ["K1", "L2", "L3", "L4"], "licao": { "nivel": 2 }, "treino": "tr.corrente" }
+    "corrente": { "ramo": "espada", "golpes": ["K1", "L2", "L3", "L4"], "licao": { "nivel": 2 }, "treino": "tr.corrente" },
+    "machado.base": { "ramo": "machado", "golpes": ["XL1", "XL2", "XL3", "XH"], "requer": ["historia.machado"],
+      "treino": "tr.machado", "ranks": [ {}, { "folegoK": 0.9 }, { "mov.XS.obstaculo": 4, "mov.XS.derruba": true } ] },
+    "el.mare.canal": {
+      "ramo": "elementos", "caminho": "mare", "papel": "canalizacao", "nome": "Gume de Maré",
+      "requer": ["historia.despertar", "historia.elemento_agua", "el.mare.lanca", "graduacao.2"],
+      "treino": "tr.mare.canal", "custo": 20, "porAcerto": 2, "duracao": 15.0, "recarga": 20.0, "conjura": 0.4,
+      "rim": "#5fd0d0", "estado": "congelado",
+      "acumulo": { "espada": { "leve": 20, "pesado": 35 }, "arco": { "comum": 25, "tensoCheio": 40 },
+                   "machado": { "pesado": 50, "estilhaca": true }, "arremesso": 25 },
+      "ranks": [ {}, { "acumuloK": 1.25 }, { "estado.t": 0.5 } ]
+    }
   },
+  "canal": { "maxAtivas": 1, "flechasQueRecebem": ["rapido", "tenso", "aereo", "triplo"], "arremessos": true, "bombas": false },
+  "acumulo": { "trava": 6.0, "travaChefe": 10.0, "queda": 10.0, "esperaQueda": 2.0, "chefeK": 0.5 },
   "base": { "golpes": ["L1", "H"], "acoes": ["mover", "correr", "pular", "escalar", "defesa", "aparo", "esquiva", "abaixar", "execucao"] },
   "supremas": { "maxEquipadas": 1, "chefeCambaleiaACada": 20 },
   "soLendo": { "aposFalhas": 2, "semPratica": { "danoK": 0.85, "custoK": 1.25 }, "praticaAcertos": 15 },
@@ -559,14 +741,14 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
       "meta": { "evento": "counterHit", "qtd": 3, "seguidos": true },
       "limite": 60, "falha": { "tempo": true, "golpeRecebido": "zeraSequencia" } }
   },
-  "historia": { "flags": ["historia.prologo", "historia.arco", "historia.despertar", "historia.elemento_vento",
+  "historia": { "flags": ["historia.prologo", "historia.arco", "historia.machado", "historia.rokan", "historia.despertar", "historia.elemento_vento",
                 "historia.elemento_agua", "historia.elemento_fogo", "historia.elemento_terra", "historia.elemento_raio"] },
   "estados": { "queimado": { "dps": 4, "postK": 1.15, "tick": 0.5 } }
 }
 ```
 
 - `forma.tipo`: `cone | linha | circulo | aneis | ponto | projetil | avanco | campo | parede | multialvo`. `mira`: `auto | ponto`.
-- `papel`: `basica | controle | suprema`. `requer`: flags de `historia.*` (§2.10) que precisam estar gravadas.
+- `papel`: `basica | controle | suprema | canalizacao`. `graduacao.N`: posto mínimo de `graduacao-companheiros.md`. `requer`: flags de `historia.*` (§2.10) que precisam estar gravadas.
 - `treinos.*.meta.evento`: o nome de um evento de `w.events`; `filtro`: os campos que o evento precisa ter.
   `falha.golpeRecebido`: `false` (ignora), `"zeraSequencia"` ou `"falha"`.
 - `rankK` fica em `progressao.rankK: [1.0, 1.2, 1.4]`. `ranks[i]`: o extra do rank i+1 (acumula com os anteriores). Chaves com ponto (`mov.HC.dmg`) mexem numa cópia de `TUNING`.
@@ -609,6 +791,20 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
 - **Pergaminho de elemento antes do despertar:** fica guardado; a técnica aparece como «???» até
   `historia.despertar`.
 - **Pergaminho de arco antes do arco:** fica guardado; o treino só abre depois de `historia.arco`.
+- **Treino pendente quando Rokan morre:** continua disponível no «Último Pergaminho» de qualquer
+  santuário. Nenhuma técnica nem rank se perde.
+- **Rejogar as fases 1–4 depois da F4:** o ícone de pincel não volta; o treino é pelo Último Pergaminho.
+- **Canalização e troca para o arco:** o elemento passa para o arco; as flechas especiais selecionadas
+  continuam só com o próprio efeito.
+- **Canalização ativa e a Essência zera** (custo por acerto): a canalização acaba na hora; o golpe que
+  zerou ainda leva o elemento.
+- **Segunda canalização ativada:** a primeira acaba sem devolução; a recarga da primeira começa.
+- **Acúmulo em quem já está no estado:** não soma enquanto o estado dura e depois fica travado (6 s ou
+  10 s em chefe). Assim, Congelado + Gume de Maré não prende o inimigo para sempre.
+- **Lâmina Rubra num congelado:** soma acúmulo de Queimado; o gelo **não** derrete (sem combinações).
+- **Fio do Trovão com o salto e só um inimigo:** a faísca não salta; nada se perde.
+- **Canalização e aliados:** o elemento não toca aliados nem companheiros (sem fogo amigo).
+- **Técnica de inimigo (§2.11) cortada pela Foice do herói:** as duas somem; nenhuma dá dano.
 
 ## 5. Dependências (Dependencies)
 
@@ -622,6 +818,10 @@ O ciclo do tiro rápido é 0,5 s, menor que a espera, então atirando sem parar 
 | `inventario-criacao.md` | munição das flechas especiais; aba Técnicas da bolsa; cinto; o arco do mestre é `unica` |
 | `design/narrative/roteiro.md` | conta as cenas que gravam as flags `historia.*` (§2.10): Prólogo, arco da Suzu, Despertar, treinos; os nomes Essência, Rokan, Suzu e Arco do Grou batem com ele |
 | `fases.md` | onde ficam os pergaminhos; `xpK` por fase; ponto por chefe; Prólogo; onde o mestre aparece |
+| `equipamento-folego.md` (seção Machado) | golpes `XL1`–`XS`, troca pelo anel de armas, obstáculos |
+| `planos-missoes.md` | recrutas como parceiros de treino depois de `historia.rokan` |
+| `graduacao-companheiros.md` | os graus liberam os espaços de técnica (Pena, Asa, Voo), as canalizações (Asa) e as supremas (Céu); companheiros com técnicas próprias |
+| `chefes.md` (seção Novo) | Sōta e Haizumi usam técnicas do herói (§2.11) |
 | Código | `sim.gd sabe(w, key)` vira `nivel(w, key) -> int` (0 = não sabe) e `sabe = nivel > 0`; `startBow/runBow/airBow` passam a chamar `sabe("arco.*")` |
 
 Este documento pede que `arco.md` e `equipamento-folego.md` citem `habilidades.md` nas suas dependências.
@@ -649,3 +849,11 @@ Este documento pede que `arco.md` e `equipamento-folego.md` citem `habilidades.m
 - [ ] Interrompido antes da soltura: a Essência volta e a recarga fica em 2 s.
 - [ ] Desafio do General: nenhum botão de técnica aparece e o registro de eventos bate com o JS.
 - [ ] Toque: os 3 espaços e o seletor de flecha aparecem sem cobrir o losango □△○✕ em 19,5:9 e 16:9 (captura em `production/qa/evidence/`).
+- [ ] Antes de `historia.machado`, o anel de armas não tem o machado; depois da Lição do Machado, □□□ sai `XL1 XL2 XL3`.
+- [ ] Depois de `historia.rokan`, nenhum santuário tem o ícone de pincel, e «Último Pergaminho» abre o menu Treinar com Suzu, Iwao ou Masato de parceiros.
+- [ ] Gume de Maré ativo: 5 cortes leves num Bandido o congelam; o 6º corte nos 6 s seguintes não soma acúmulo.
+- [ ] Canalização: ativar gasta 20 de Essência e cada acerto canalizado mais 2; com outra canalização ativada, a primeira acaba.
+- [ ] Lâmina Rubra com o machado: um `XH` numa paliçada a incendeia e ela cai em 3 s sem outro golpe.
+- [ ] Com Fio do Trovão, uma Flecha de Veneno não leva o trovão; um tiro rápido leva.
+- [ ] A espada canalizada mostra o rim-glow na cor do Caminho; nenhum texto aparece na luta (captura em `production/qa/evidence/`).
+- [ ] Sōta lança a Foice do Vendaval com a arma acesa 0,5 s antes; o aparo de Haruki a segura sem perder postura.
