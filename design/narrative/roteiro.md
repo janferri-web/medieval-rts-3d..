@@ -143,10 +143,13 @@ Pacto**: Sōta no lugar Shirahane e a honesta **Ume Kuroha** no lugar Kuroha.
 
 | Parte | O que é | Exemplo (Foice do Vendaval) |
 |---|---|---|
-| **Kata** | a forma do corpo e do golpe | corte horizontal largo, com o pé de trás girando |
+| **Kata** (a **forma**) | a forma do corpo e da Essência que sai: meia-lua, linha, círculo, parede, avanço | corte horizontal largo que solta uma **meia-lua** |
 | **Princípio** | o que o elemento faz, dito num provérbio | «O vento não empurra. Ele passa.» |
 | **Canal** | a arma ou a ferramenta por onde a Essência sai | a lâmina da katana |
 
+- **Forma e elemento são coisas separadas.** A mesma forma (a meia-lua) com outro elemento daria
+  outra técnica, e os mestres criam técnicas assim. Como não há mistura de elementos, cada técnica
+  tem um elemento só.
 - Um mestre cria a técnica e a escreve num pergaminho. O aluno precisa **recriá-la no próprio corpo**:
   é por isso que ler não basta e existe o treino (§7).
 - As supremas do Último Pergaminho foram **criadas por Rokan** e nunca ensinadas a ninguém.
@@ -217,6 +220,55 @@ tema do jogo.
 | **Narugaura**, baía que canta | F3 | Fogo e Terra | sal, vidro, pólvora dos naufrágios, forja de ferro vulcânico | assembleia dos capitães, com um **Guardião** escolhido no Canto da Areia (§4.7) | Hibana, Iwafune, Shiose | **aliada** por convicção do Guardião (Shiose) e com o porto de Akagane; os Hibana resistem às escondidas | bombas (Genta, um Hibana exilado); o Fogo e a Terra; a Rota dos Navios; o amigo Jun |
 | **Shimotsuki**, vila do mosteiro | F4 | Raio (e Gelo) | minas de Cristal de Geada, casas de gelo, fundição de sinos | os abades, hoje presos no próprio mosteiro | Kanaya, Himuro | **ocupada**. Haizumi guarda nos cristais a Essência que bebe, e os mineiros cavam à força. | o Raio; Masato e os presos; o Sinal do Sino (o sino velho dos Shirahane foi fundido pelos Kanaya) |
 | **Tsujimachi**, a cidade da encruzilhada | entre F4 e F5 | nenhum | mercado das estradas | grêmio dos mercadores | casas mercantes Hakari e Tsumugi (sem dom: «o nosso dom é o preço») | **neutra**: vende para os dois lados | a Aliança das Vilas (§4.7); a verdade sobre o Mascate Gonbei, que é o chefe do grêmio |
+
+### 2.7 Hierarquia, missões e líderes
+
+Estes são sistemas comuns do gênero, adaptados abertamente e com os nossos nomes.
+
+**Graus de guerreiro.** Nas vilas de Tsukihara, quem luta tem um **grau**. O grau diz:
+- que missões a pessoa pode aceitar;
+- se ela pode **comandar uma equipe**.
+
+Sobe-se por **prova e mérito**, nunca só por tempo. O grau é uma pena atada ao cordão da bainha. A
+escada oficial (números e o que cada grau libera) é de `design/gdd/graduacao-companheiros.md`, ainda
+não escrito. Os nomes abaixo são a proposta da história.
+
+| Grau | Pena no cordão | Quem concede (depois da traição) | Prova na história | Sugestão do que libera |
+|---|---|---|---|---|
+| **Sem Grau** | nenhuma | — | Haruki no prólogo: só guarda o portão dos fundos | ações básicas |
+| **Pena** (aprendiz) | branca | Rokan | o **Despertar** (F1): «A vida fez a prova. Eu só amarro a pena.» | 1º espaço de técnica |
+| **Asa** (guerreiro) | cinza | Rokan | vencer o General Silencioso (fim da F1) | 2º espaço; missões de Selo de Cedro |
+| **Voo** (líder de equipe) | azul | Rokan | a **Prova da Equipe** (fim da F2, §4.7) | **comandar a equipe** (§4.8); 3º espaço |
+| **Céu** (capitão) | preta | o **Conselho da Aliança** (§4.7), com o selo de Ume | a **Prova do Céu**: duelo com o Abade do Sino, em Tsujimachi | abre as supremas do Último Pergaminho («só para quem tem o grau do Céu», diz a página) |
+| **General** | pena de grou inteira | os guerreiros escolhem e Sōta sela | a invasão (fim) | o final |
+
+**Quem concede os graus.** Com Hinokura ocupada, não há salão para dar graus. Pela lei do clã, em
+tempo de guerra quem concede é **o mestre de armas**, e Rokan é o último mestre de armas Shirahane
+vivo. Quando ele morre, ninguém do clã pode conceder. A Aliança das cinco vilas, com o selo Kuroha
+de Ume, é a primeira vez que **gente de fora** reconhece Haruki.
+
+**Missões e selos.** As missões são dadas pelo **líder de cada vila** ou pelo **grêmio do Mascate**,
+pagas em moedas e marcadas com um **selo de dificuldade**. Só se aceita missão até um selo acima do
+grau.
+
+| Selo | Dificuldade | Exemplos (`planos-missoes.md` §2.3) |
+|---|---|---|
+| **Palha** | recado, coleta | boatos do Mascate na F1 |
+| **Bambu** | um grupo pequeno | Os Lenhadores do Acampamento (F1); A Carroça Afundada (F2) |
+| **Cedro** | grupo forte ou lugar perigoso | A Barcaça Esquecida (F2); O Mensageiro dos Naufrágios (F3) |
+| **Ferro** | elite ou mini-chefe | Os Remadores Acorrentados (F3); O Mensageiro da Neve (F4) |
+| **Jade** | missão que muda a guerra | O Decreto do Herdeiro (F4); as missões principais de cada fase |
+
+**Líderes das vilas.**
+
+| Vila | Título | Líder | Política |
+|---|---|---|---|
+| Hinokura | **Senhores do Assento** (dois) | hoje Haizumi, sozinho; no fim, Sōta e Ume | o Pacto das Duas Asas |
+| Sugiwara | **Velha da Caça** | **Tsuta Yamabe** | desconfia de Hinokura, que nunca ajudou; manda Suzu observar Haruki |
+| Akarigawa | **Guardião das Lanternas** | **Ōmine Tōmori**, o Espadachim da Névoa | serve aos Corvos para salvar as lanternas; depois de liberto, manda os barcos |
+| Narugaura | **Guardião** (escolhido no Canto da Areia) | **Ryūsa Shiose**, o Guardião das Dunas; depois, **Jun Shiose** | acredita num só senhor; com Jun, entra na Aliança |
+| Shimotsuki | **Abade do Sino** | **Jōkai Kanaya**, preso no próprio mosteiro até a F4 | neutra por fé; depois de liberto, conduz a Prova do Céu |
+| Tsujimachi | **Mestre do Grêmio** | **Gonbei**, o Mascate | vende para os dois lados até a Aliança |
 
 ---
 
@@ -327,7 +379,7 @@ Os recrutas (Suzu, Iwao, Genta, Masato) estão em §4.3.
 
 | Fase | Cena |
 |---|---|
-| 1 | O General ajoelha. Haruki corta a Marca. Primeira e única fala do General: «O herdeiro vive. Sob o salão.» Ele entrega a **Lâmina do Silêncio**. Suzu, pela primeira vez, chama Haruki pelo nome. O dojo vira o **esconderijo**. |
+| 1 | **O inimigo trágico.** O General ajoelha, e Haruki corta a Marca. A Marca segurava a vida que Haizumi já tinha bebido dele, e ele morre em paz. Antes, a primeira e única fala: «Naquela noite, eu te joguei no rio para você viver. O herdeiro vive. Sob o salão.» O iai do prólogo foi para salvar Haruki. Ele entrega a **Lâmina do Silêncio**. Rokan amarra a pena cinza (grau Asa). Suzu, pela primeira vez, chama Haruki pelo nome. O dojo vira o **esconderijo**. |
 | 2 | A névoa abre e as lanternas sobem. O Espadachim entrega o **Mapa dos Canais**: «Os canais velhos chegam aos armazéns de Hinokura.» Iwao finca o machado no chão, ao lado de Haruki. |
 | 3 | O Guardião afunda na própria areia: «Pergunte ao seu mestre quem ensinou o Corvo.» Rokan não nega. Corte para preto. |
 | 4 | A morte de Rokan (§4.4). |
@@ -412,11 +464,30 @@ isso ficaria perto demais da obra de referência.
 
 | Arco | Onde | O que acontece | Para que serve |
 |---|---|---|---|
-| **A escolta que dá errado** | F2, Akarigawa | Iwao pede uma tarefa simples: levar uma barcaça de trabalhadores libertos pelo brejo até a saída. No meio do caminho, a névoa fecha. O Capitão Vermelho ataca de um lado, e o Espadachim da Névoa aparece do outro. A escolta vira a descoberta das lanternas reféns. Em jogo, é um trecho curto (2–3 min) de **proteger a barcaça**. | Iwao vê Haruki se pôr na frente dos dele, e mostra que nem todo inimigo é mau |
-| **O Canto da Areia** | F3, Narugaura | Em Narugaura, só fala na assembleia quem vence **três duelos na praia antes de a maré cobrir a areia**. Os capitães riem do «Shirahane sem dom». Os duelos são contra um Iwafune, um Hibana e, por último, **Jun Shiose**, o campeão e sobrinho do Guardião. Haruki vence sem dom nenhum. Com a palavra, ele mostra a Lista do Imposto e o Livro das Barcaças. Os Hibana passam para o lado dele, e o Guardião o desafia. | o excluído se prova diante de outras vilas; abre o caminho até o chefe |
+| **A defesa que dá errado** (Prova da Equipe) | F2, Akarigawa | Rokan dá a Haruki a primeira missão em equipe: com Suzu e Iwao, defender no cais a barcaça de trabalhadores libertos enquanto ela é solta. A névoa fecha. O Capitão Vermelho ataca de um lado, e o Espadachim da Névoa aparece do outro. A defesa vira a descoberta das lanternas reféns. Em jogo, é **defender um ponto fixo** por 2–3 min, sem escolta (`planos-missoes.md` §2.3). | Iwao vê Haruki se pôr na frente dos dele; Haruki ganha o grau **Voo** e a equipe |
+| **O Canto da Areia, interrompido** | F3, Narugaura | Em Narugaura, só fala na assembleia quem vence **três duelos na praia antes de a maré cobrir a areia**. Os capitães riem do «Shirahane sem dom». Haruki vence um Iwafune e um Hibana diante da vila inteira: é a **primeira vitória pública** dele. No 3º duelo, contra **Jun Shiose**, o campeão e sobrinho do Guardião, **Akagane trai a prova**: os mercenários dele atacam a praia para calar Haruki. Haruki e Jun lutam lado a lado. Depois, Haruki mostra a Lista do Imposto e o Livro das Barcaças. Os Hibana passam para o lado dele, e o Guardião o desafia. | o excluído se prova diante de outra vila; a traição na prova une Haruki e Jun |
 | **O rival que vira amigo** | F3 → F5 | Jun começa arrogante. Perde, não entende como e passa a seguir Haruki «para descobrir o truque». Depois da queda do Guardião, fica dividido entre o tio e a verdade. Na Aliança, é ele quem fala por Narugaura. | mostra que dá para vencer sem dom e traz uma vila inteira |
 | **A Aliança das Vilas** | entre F4 e F5, Tsujimachi | O Mascate revela que é o chefe do grêmio e reúne os enviados das quatro vilas em terreno neutro. Cada enviado põe uma objeção, e Haruki responde com o que fez lá: <br>• **Sugiwara:** «Vocês, de Hinokura, nunca nos ajudaram.» Haruki: o Acampamento caiu.<br>• **Akarigawa:** «E as lanternas?» Haruki: as lanternas subiram.<br>• **Narugaura:** Jun fala por ele.<br>• **Shimotsuki:** o enviado Kanaya pede um **duelo amistoso** (opcional). São 3 cenas de 30 s. | cada vila assume um papel na invasão (§8.1); é o reconhecimento fora do clã |
 | Mantidos | — | o excluído reconhecido (§4.3); o sacrifício do mestre (§4.4); o irmão tentado (§3.2); traidores e verdades escondidas (Tadamasa, Rokan) | o eixo da história |
+
+### 4.8 A equipe
+
+- **F1, sozinho.** Haruki é o aluno solitário de Rokan. Ninguém aceita lutar ao lado dele. Suzu dá o
+  arco e vai embora.
+- **Fim da F2, grau Voo.** Rokan forma a primeira equipe: Haruki, Suzu e Iwao, com ele como mestre.
+  Meio de brincadeira, Rokan a batiza de **Equipe do Portão**: «Vocês vão guardar o portão um do
+  outro.» Daqui em diante, os companheiros entram nas lutas com as próprias técnicas.
+- **F3–F4:** Genta, Jun e Masato entram. Haruki escolhe quem leva em campo; o número e as regras são
+  de `graduacao-companheiros.md`.
+- **F5:** cada recruta comanda uma parte da invasão, e Haruki comanda todos.
+
+| Companheiro | Elemento | Estilo em luta (proposta) |
+|---|---|---|
+| **Suzu** | Vento | arco; tiros que empurram e flechas de gelo (ofício, sem Essência) |
+| **Iwao** | Terra | machado; quebra guarda e escudo; segura a linha |
+| **Genta** | não despertou | bombas de fumaça e de fogo; abre barricadas |
+| **Jun** | Fogo | lança curta em brasa; luta em dupla com Haruki |
+| **Masato** | Água | espada e Lança de Maré; empurra e interrompe |
 
 ---
 
@@ -693,6 +764,29 @@ aberto para fases futuras.
 | 11 | **Vilas e clãs:** 6 vilas e 11 clãs, com dons (§2.5, §2.6). Cada região ganha uma vila com NPCs, santuário e Mascate. Os dons de sangue são **só história e NPC**: o herói não tem dom. | `fases.md` §2.1–2.2, `game-concept.md` |
 | 12 | **Canalização (mecânica nova):** segurar o botão de uma técnica põe o elemento do Caminho na arma da mão (espada, machado, flecha, arremesso) por alguns segundos, e os golpes comuns levam um efeito leve do elemento. É um elemento por vez, com custo de Essência. Os números ficam para o GDD. | `habilidades.md` (sistema novo), `combate.md`, `arco.md` |
 | 13 | **Afinidade:** o elemento de nascença de Haruki é o Vento. Botão opcional: o Caminho de nascença custa 10% menos Essência. Se não for usado, a afinidade fica só como história. | `habilidades.md` §3 |
-| 14 | **Canto da Areia (F3):** arena de praia com 3 duelos seguidos e a maré subindo (água rasa: −15% de velocidade). Pede os duelistas de Iwafune e Hibana (variantes de Samurai) e **Jun Shiose** (duelista da Terra; o dom dele não entra no jogo). | `fases.md` F3, `adversarios.md`, `chefes.md` |
+| 14 | **Canto da Areia (F3):** arena de praia com 3 duelos seguidos e a maré subindo (água rasa: −15% de velocidade). Pede os duelistas de Iwafune e Hibana (variantes de Samurai) e **Jun Shiose** (duelista do Fogo; o dom dele não entra no jogo). | `fases.md` F3, `adversarios.md`, `chefes.md` |
 | 15 | **Escolta (F2):** trecho de proteger a barcaça (2–3 min, a barcaça tem vida própria). Também o **hub de Tsujimachi** entre F4 e F5, com a cena da Aliança e um duelo amistoso opcional (enviado Kanaya). | `fases.md` §2.4 (Mapa do Mundo: nó novo) |
 | 16 | **Feito (2026-12-19):** nomes na tela trocados — Reflexo do Lago (clone d’água), Corrente Veloz (dragão d’água), Abraço das Dunas + Aperto Final (caixão e funeral), Maré de Areia (tsunami), Duplo de Areia (clone de areia). Mecânicas mantidas; ids internos do código não mudam. | `chefes.md`, `coroas/LAMINA-JOGO.md` |
+| 17 | **Graus** (Sem Grau → Pena → Asa → Voo → Céu → General): quem concede, a prova e a sugestão do que cada grau libera (§2.7). A equipe começa no **Voo** (fim da F2). As supremas pedem o grau **Céu**. | `graduacao-companheiros.md` (novo), `habilidades.md` |
+| 18 | **Selos de missão** (Palha, Bambu, Cedro, Ferro, Jade), dados por um líder ou pelo grêmio, pagos em moedas; só até um selo acima do grau. | `planos-missoes.md` §2.3 |
+| 19 | **Companheiros em luta**, com elemento e estilo próprios (§4.8). | `graduacao-companheiros.md`, `adversarios.md` (IA aliada) |
+| 20 | **Prova do Céu** (duelo com o Abade do Sino em Tsujimachi) e **traição no Canto da Areia** (onda de mercenários de Akagane no 3º duelo). | `fases.md` F3 e o hub de Tsujimachi |
+| 21 | A **Prova da Equipe** da F2 é **defender um ponto** (o cais), não uma escolta, como pede `planos-missoes.md` §2.3. | `fases.md` F2 |
+| 22 | **Nomes dos golpes dos chefes:** o usuário autorizou a troca (ver a linha 16). | `chefes.md`, textos do jogo |
+
+### 9.4 Inspiração → Adaptação
+
+Para publicar na Play Store, cada acontecimento é uma **homenagem**: o tipo de evento é o mesmo, mas
+o lugar, a causa, os personagens e o desfecho são nossos.
+
+| Tipo de evento | Inspirado em (genérico) | Como o nosso é diferente |
+|---|---|---|
+| Prova entre vilas interrompida por um ataque | um exame de seleção de jovens guerreiros atacado no meio | É uma tradição de praia para ganhar o direito de falar na assembleia, com a maré como relógio. Quem ataca é um traidor local para calar o herói, não uma invasão da vila. Termina numa amizade e numa denúncia pública (§4.7). |
+| A primeira grande vitória pública do excluído | o desprezado que vence um favorito diante de todos | Acontece numa vila estranha, contra campeões de outros clãs, e o herói vence **sem dom de sangue** (§4.7). |
+| O amigo que parte atrás de poder e a busca para trazê-lo | o amigo que abandona a vila e é perseguido por anos | Sōta não foge: está preso e é tentado no cativeiro. Cede uma vez, por ciúme, luta **uma vez** e volta na mesma noite pela pena branca. Não há perseguição longa (§3.2, §8.3). |
+| O mestre morto por um antigo aluno | o mestre morto por um ex-discípulo | Haizumi não mata Rokan com as mãos. Rokan **escolhe dar** a Essência para queimar os olhos de cinza do aluno e proteger os presos. É o contrário do que o aluno fez (§4.4). |
+| A invasão da vila natal e a queda dos líderes | a vila atacada e o líder morto em combate | A queda vem de dentro, por senha vendida, no prólogo. No fim é o **herói quem invade** a própria vila para retomá-la, com um levante dos trabalhadores (§8.1). |
+| A verdade escondida por trás de um «traidor» | o acusado de traição que tinha outro motivo | Há duas: o excluído culpado pelo portão era inocente (o traidor é um ancião do próprio clã), e o General que fez o massacre estava preso pela Marca e salvou o herói jogando-o no rio (§4.2). |
+| A grande aliança das vilas | o conselho de líderes que se une contra uma ameaça | É num mercado neutro, convocado por um mercador, e cada vila entra por uma dívida concreta com o herói (§4.7). |
+| O herói reconhecido como líder | o desprezado que vira o líder da vila | Haruki não sobe ao trono. Os guerreiros o escolhem **general**, o trono volta a ser dividido entre dois clãs, e ele funda uma escola sem rito de exclusão (§8.2). |
+| Sistemas: graus, selos de missão, equipes com mestre, afinidades, técnicas de forma e elemento | sistemas comuns do gênero | nomes próprios (Pena, Asa, Voo, Céu; Palha a Jade; Equipe do Portão; Caminhos); técnica = kata + princípio + canal (§2.4, §2.7) |
