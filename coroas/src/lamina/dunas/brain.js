@@ -5,24 +5,98 @@
  *   enter → intro → circle (posicionamento calmo) · glide (desliza na areia para outro ponto)
  *   shield (forma → sustenta → desaba) · blast (prepara → 3 pares) · coffin (prepara → mãos → fecha
  *   → [captura → casulo → pausa → funeral → solta]) · tsunami (prepara → onda) · conjure (clone)
+ *   · surge (ataque normal: pequena onda de areia até o oponente)
  *   · recover (abertura depois de cada habilidade)
+ * Defesa automática (autoGuard): a areia intercepta golpes e flechas enquanto houver areia no
+ * medidor e ele não estiver numa recuperação.
  * Reações (hit, stagger, broken, frozen, ...) ficam com a simulação comum (devolve false).
  */
 import { DUNAS as N } from './config.js';
 import { startStrike, runStrike, burstClone } from '../nevoa/brain.js';
 
 const D2R = Math.PI / 180;
-const ABILITY_STATES = new Set(['shield', 'blast', 'coffin', 'tsunami', 'conjure']);
+const ABILITY_STATES = new Set(['shield', 'blast', 'coffin', 'tsunami', 'conjure', 'surge']);
+/** estados em que a areia não o protege (a abertura depois dos ataques e as reações) */
+const OPEN_STATES = new Set(['recover', 'stagger', 'hit', 'broken', 'executed', 'issenHeld', 'frozen', 'shocked', 'parried', 'dead']);
 const MY_STATES = new Set(['enter', 'intro', 'circle', 'idle', 'approach', 'glide', 'recover', ...ABILITY_STATES]);
 const pickRange = (w, [a, b]) => a + w.rand() * (b - a);
 
 function init(w, e) {
-  e.du = { cd: { shield: 1, blast: 2.5, coffin: 6, tsunami: 9, clone: 7, any: N.think.firstDelay }, thinkT: N.think.firstDelay, seenArrows: new Set() };
+  e.du = {
+    cd: { shield: 1, blast: 2.5, coffin: 6, tsunami: 9, clone: 7, surge: 0.5, any: N.think.firstDelay },
+    thinkT: N.think.firstDelay, seenArrows: new Set(),
+    guard: { v: N.guard.max, t: 0, broken: 0 },
+  };
 }
 const cdK = (e) => (e.hp < e.maxHp * N.lowHp.at ? N.lowHp.cdK : 1);
 function useCd(e, k) {
   e.du.cd[k] = N[k].cd * cdK(e);
-  e.du.cd.any = N.globalCd;
+  e.du.cd.any = N[k].any ?? N.globalCd;
+}
+
+// ------------------------------------------------------------------------------- defesa automática
+/** A areia está de prontidão (pode interceptar agora)? */
+export function guardReady(e) {
+  const g = e.du?.guard;
+  return !!g && e.alive && g.broken <= 0 && g.v > 0 && !OPEN_STATES.has(e.state);
+}
+/**
+ * Golpe ou flecha chegando no chefe: a areia intercepta? Gasta areia; esgotada, ela cai, ele
+ * cambaleia e fica aberto. Devolve true se bloqueou (o golpe não causa dano).
+ */
+export function autoGuard(w, e, kind, dirYaw, y, api) {
+  if (!e.du) init(w, e);
+  if (!guardReady(e)) return false;
+  const G = N.guard, g = e.du.guard;
+  g.v -= G.cost[kind] ?? G.cost.light;
+  g.t = G.delay;
+  const ang = dirYaw + Math.PI; // de onde veio o golpe (visto do chefe)
+  const x = e.x + Math.sin(ang) * 0.85, z = e.z + Math.cos(ang) * 0.85;
+  w.events.push({ type: 'duAutoGuard', who: e.id, x, y, z, dir: dirYaw, ang, kind, k: Math.max(0, g.v) / G.max });
+  if (g.v <= 0) {
+    g.v = 0;
+    g.broken = G.breakT;
+    cancelAbility(w, e, api);
+    api.setState(e, 'stagger');
+    e.hitHeavy = true;
+    api.knock(e, dirYaw, 0.8);
+    w.events.push({ type: 'duGuardBreak', who: e.id, x: e.x, z: e.z, t: G.breakT });
+  }
+  return true;
+}
+function guardTick(w, e, dt) {
+  const G = N.guard, g = e.du.guard;
+  if (g.broken > 0) {
+    g.broken -= dt;
+    if (g.broken <= 0) {
+      g.v = G.max * G.refill;
+      w.events.push({ type: 'duGuardReform', who: e.id, x: e.x, z: e.z });
+    }
+    return;
+  }
+  if (g.t > 0) g.t -= dt;
+  else g.v = Math.min(G.max, g.v + G.regen * dt);
+}
+
+// ------------------------------------------------------------------------------- ataque normal
+function startSurge(w, e, api) {
+  useCd(e, 'surge');
+  api.setState(e, 'surge');
+  e.vx = e.vz = 0;
+  e.surge = { launched: false };
+  w.events.push({ type: 'duSurgeWind', who: e.id, x: e.x, z: e.z, t: N.surge.wind });
+}
+function launchSurge(w, e) {
+  const S = N.surge, p = w.player;
+  const d = Math.hypot(p.x - e.x, p.z - e.z);
+  const s = {
+    id: w.nextArrow++, owner: e.id, kind: 'surge', x: e.x + Math.sin(e.yaw) * 0.7, z: e.z + Math.cos(e.yaw) * 0.7, yaw: e.yaw,
+    width: S.width, speed: S.speed, len: Math.min(S.len, d + 4), height: S.height, travel: 0, t: 0, hit: false, dmg: S.dmg,
+    turn: S.turn * D2R, trackUntil: S.trackUntil, depth: 0.9,
+  };
+  w.sand.waves.push(s);
+  e.surge.launched = true;
+  w.events.push({ type: 'duSurge', who: e.id, id: s.id, x: s.x, z: s.z, yaw: s.yaw, width: s.width });
 }
 function recover(w, e, api, t) {
   api.setState(e, 'recover');
@@ -266,6 +340,8 @@ function think(w, e, d, api) {
   const opts = [];
   if (d < N.think.near) opts.push(['glide', 3]);
   else opts.push(['wait', 0.8]);
+  // ataque normal: a onda pequena, a resposta mais comum (perto ou longe)
+  if (ready('surge')) opts.push(['surge', d < 6 ? 2.2 : 1.6]);
   if (ready('blast') && d >= N.blast.minDist) opts.push(['blast', p.weapon === 'bow' ? 3.2 : 2.6]);
   // de perto o caixão é a ameaça: a areia sobe dos lados e fecha rápido
   if (ready('coffin') && d >= N.coffin.minDist && d <= N.coffin.maxDist) opts.push(['coffin', d < 6 ? 3.5 : 2]);
@@ -275,6 +351,7 @@ function think(w, e, d, api) {
   let r = w.rand() * opts.reduce((s, o) => s + o[1], 0);
   const pick = (opts.find((o) => (r -= o[1]) <= 0) ?? opts[0])[0];
   if (pick === 'glide') startGlide(w, e, api);
+  else if (pick === 'surge') startSurge(w, e, api);
   else if (pick === 'blast') startBlast(w, e, api);
   else if (pick === 'coffin') startCoffin(w, e, api);
   else if (pick === 'tsunami') startTsunami(w, e, api);
@@ -315,6 +392,7 @@ function cancelAbility(w, e, api) {
     if (!e.tsunami.launched) w.events.push({ type: 'duTsunamiCancel', who: e.id });
     e.tsunami = null;
   }
+  e.surge = null;
 }
 
 export function dunasBrain(w, e, dt, api, d, toP) {
@@ -323,6 +401,7 @@ export function dunasBrain(w, e, dt, api, d, toP) {
   const du = e.du;
   const p = w.player;
   for (const k in du.cd) if (du.cd[k] > 0) du.cd[k] -= dt;
+  guardTick(w, e, dt);
   if (du.thinkT > 0) du.thinkT -= dt;
   if (!ABILITY_STATES.has(e.state)) cancelAbility(w, e, api);
   if (!MY_STATES.has(e.state)) return false;
@@ -518,6 +597,18 @@ export function dunasBrain(w, e, dt, api, d, toP) {
       break;
     }
 
+    case 'surge': {
+      const S = N.surge;
+      api.damp(e, dt, 20);
+      if (e.st < S.wind * 0.8) e.yaw = api.turnTo(e.yaw, toP, 5 * dt);
+      if (!e.surge.launched && e.st >= S.wind) {
+        launchSurge(w, e);
+        e.surge = null;
+        recover(w, e, api, S.recover);
+      }
+      break;
+    }
+
     case 'conjure':
       // o clone se forma; o verdadeiro desliza para o lado
       runGlide(w, e, dt, api, N.glide * 0.8);
@@ -619,6 +710,15 @@ export function dunasWorld(w, dt, api) {
   for (let i = S.waves.length - 1; i >= 0; i--) {
     const s = S.waves[i];
     s.t += dt;
+    // onda pequena: de longe vira um pouco na direção do jogador (giro limitado); perto segue reta
+    if (s.turn && p.alive) {
+      const rx = p.x - s.x, rz = p.z - s.z;
+      if (Math.hypot(rx, rz) > s.trackUntil) {
+        let da = Math.atan2(rx, rz) - s.yaw;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        s.yaw += Math.max(-s.turn * dt, Math.min(s.turn * dt, da));
+      } else s.turn = 0;
+    }
     const dx = Math.sin(s.yaw), dz = Math.cos(s.yaw);
     const px = s.x, pz = s.z;
     const step = s.speed * dt;
@@ -639,7 +739,7 @@ export function dunasWorld(w, dt, api) {
     }
     if (s.travel >= s.len || Math.hypot(s.x, s.z) > w.map.radius + 1) {
       S.waves.splice(i, 1);
-      w.events.push({ type: 'duTsunamiEnd', id: s.id, x: s.x, z: s.z, yaw: s.yaw, width: s.width });
+      w.events.push({ type: s.kind === 'surge' ? 'duSurgeEnd' : 'duTsunamiEnd', id: s.id, x: s.x, z: s.z, yaw: s.yaw, width: s.width });
     }
   }
   // casulo sem dono em ação (chefe interrompido ou morto): solta na hora
@@ -677,4 +777,5 @@ export function dunasAction(w, e, kind, api) {
   if (kind === 'tsunami') return startTsunami(w, e, api);
   if (kind === 'clone') return startConjure(w, e, api);
   if (kind === 'glide') return startGlide(w, e, api);
+  if (kind === 'surge') return startSurge(w, e, api);
 }

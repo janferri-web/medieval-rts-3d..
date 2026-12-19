@@ -1021,7 +1021,8 @@ function forceSwing(e, left, idx = 0) {
     const blocks = ofType(evs, "duShieldHit");
     assert.ok(blocks.some((x) => x.arrow) && blocks.some((x) => !x.arrow), "a parede intercepta a espada e a flecha: " + blocks.length);
     assert.equal(b.hp, hp0, "nada passa pela parede");
-    // pelas costas a parede não cobre
+    // pelas costas a parede não cobre (com a defesa automática esgotada, para ver só a parede)
+    b.du.guard.v = 0; b.du.guard.t = 9;
     p.x = 0; p.z = b.z + 1.6; p.yaw = Math.PI; p.state = "idle"; p.st = 0;
     const back = run(w, 0.35, (_, i) => (i === 0 ? press("light") : emptyInput()));
     assert.ok(bossHits(back, b).length >= 1, "o setor é só o da frente");
@@ -1033,6 +1034,73 @@ function forceSwing(e, left, idx = 0) {
     const open = run(w, 0.35, (_, i) => (i === 0 ? press("light") : emptyInput()));
     assert.ok(bossHits(open, b).length >= 1, "exposto depois que a parede cai");
     log(`dunas: escudo barrou ${blocks.length} (espada e flecha); costas e abertura acertam`);
+  }
+
+  // defesa automática: a areia barra espada e flecha de qualquer lado, gasta areia, esgota e abre
+  {
+    const { w, b, p } = dunes(1.9);
+    p.hp = p.maxHp = 9999;
+    const hp0 = b.hp;
+    let evs = run(w, 0.5, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    arrowAt(w, b.x, b.z + 4, 0, -40); // pelas costas
+    evs = evs.concat(run(w, 0.3));
+    const g = ofType(evs, "duAutoGuard");
+    assert.ok(g.length >= 2 && g.some((x) => x.kind === "arrow"), "a areia sobe sozinha contra golpe e flecha: " + g.length);
+    assert.equal(b.hp, hp0, "nada passa enquanto há areia");
+    // martelando: a areia esgota, ele cambaleia e fica aberto
+    const evs2 = run(w, 6, (w2, i) => {
+      if (w2.player.state === "idle" || w2.player.state === "move") { w2.player.x = b.x; w2.player.z = b.z - 1.6; w2.player.yaw = 0; }
+      return i % 14 === 0 ? press("light") : emptyInput();
+    });
+    const br = ofType(evs2, "duGuardBreak")[0];
+    assert.ok(br, "a defesa esgota com golpes seguidos");
+    assert.ok(bossHits(evs2, b).some((x) => x.t > br.t), "aberto depois que a areia cai");
+    const evs3 = run(w, DUNAS.guard.breakT + 0.5);
+    assert.ok(ofType(evs2.concat(evs3), "duGuardReform").length >= 1, "a areia volta depois");
+    log(`dunas: defesa automática barrou ${g.length + ofType(evs2, "duAutoGuard").length}, esgotou aos ${br.t.toFixed(1)} s e abriu`);
+  }
+  {
+    // na recuperação depois de um ataque a areia não protege
+    const { w, b, p } = dunes(1.9);
+    b.state = "recover"; b.st = 0; b.recoverT = 2;
+    const evs = run(w, 0.4, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    assert.ok(!ofType(evs, "duAutoGuard").length && bossHits(evs, b).length >= 1, "recuperação = abertura");
+  }
+
+  // ataque normal: pequena onda de areia até o oponente; parado leva, saindo de lado no fim escapa
+  {
+    const { w, b, p } = dunes(8);
+    p.hp = p.maxHp = 9999;
+    forceDunas(w, b, "surge");
+    const evs = run(w, 2.5);
+    const go = ofType(evs, "duSurge")[0];
+    assert.ok(go && Math.abs(go.t - DUNAS.surge.wind) < 0.1, "preparação curta");
+    assert.equal(ofType(evs, "hurt").length, 1, "parado: a onda passa por cima e acerta uma vez");
+    const d2 = dunes(8, { seed: 9 });
+    d2.p.hp = d2.p.maxHp = 9999;
+    forceDunas(d2.w, d2.b, "surge");
+    let side = false;
+    const ev2 = run(d2.w, 2.5, (w2) => {
+      const s = w2.sand.waves[0];
+      if (s && Math.hypot(s.x - w2.player.x, s.z - w2.player.z) < 4.4) side = true;
+      return { ...emptyInput(), mx: side ? 1 : 0, mz: 0 };
+    });
+    assert.equal(ofType(ev2, "hurt").length, 0, "saindo de lado quando ela chega perto, escapa");
+    // ou rolando através dela na hora certa
+    const d3 = dunes(8, { seed: 10 });
+    d3.p.hp = d3.p.maxHp = 9999;
+    forceDunas(d3.w, d3.b, "surge");
+    let rolled = false;
+    const ev3 = run(d3.w, 2.5, (w2) => {
+      const s = w2.sand.waves[0];
+      if (!rolled && s && Math.hypot(s.x - w2.player.x, s.z - w2.player.z) < 1.4) {
+        rolled = true;
+        return { ...press("dodge"), mx: 0, mz: 1 };
+      }
+      return emptyInput();
+    });
+    assert.equal(ofType(ev3, "hurt").length, 0, "a esquiva atravessa a onda");
+    log(`dunas: onda normal sai aos ${go.t.toFixed(2)} s; parado leva, de lado escapa`);
   }
 
   // 2. rajada: 6 esferas, 3 pares (0,25 s), cada par mira onde o jogador está; reta fixa; um acerto por esfera

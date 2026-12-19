@@ -30,8 +30,18 @@ export const DUNAS = {
   globalCd: 1.2, // entre duas habilidades (além da recuperação de cada uma)
   lowHp: { at: 0.5, cdK: 0.75 }, // abaixo de 50%: recargas 25% menores
 
+  // defesa automática (sempre ativa): a areia sobe sozinha e intercepta golpes e flechas de qualquer
+  // lado. Cada bloqueio gasta "areia"; ela volta depois de `delay` sem bloquear. Esgotada, a areia
+  // cai, ele cambaleia e fica aberto por `breakT`. Nas recuperações (depois dos ataques) não defende.
+  guard: { max: 100, regen: 14, delay: 1.6, breakT: 4, refill: 0.7,
+    cost: { light: 22, heavy: 42, kick: 34, arrow: 11, strongArrow: 28 } },
+
+  // ataque normal: uma pequena onda de areia corre rente ao chão até o oponente e sobe sobre ele
+  // (acompanha só de longe, com giro limitado; perto, segue reta: dá para sair de lado ou esquivar)
+  surge: { cd: 3.0, any: 0.9, wind: 0.45, recover: 0.6, speed: 9, width: 1.7, height: 1.35, len: 18, dmg: 9, turn: 45, trackUntil: 4.5 },
+
   // 1. Escudo de Areia: parede curva no setor da frente (fixa quando se forma)
-  shield: { cd: 6.5, form: 0.4, hold: 0.8, fall: 0.35, recover: 1.0, arc: 130, dist: 1.45, height: 2.3, trigger: 3.8, arrowChance: 0.45 },
+  shield: { cd: 8, form: 0.4, hold: 0.8, fall: 0.35, recover: 1.0, arc: 130, dist: 1.45, height: 2.3, trigger: 3.8, arrowChance: 0.45 },
 
   // 2. Rajada de Areia: 6 projéteis, disparados em 3 pares; cada par mira onde o jogador está agora
   blast: { cd: 5.5, minDist: 4, wind: 0.9, gap: 0.25, recover: 1.0, speed: 14, radius: 0.3, spread: 0.55, dmg: 12, range: 26 },
@@ -58,7 +68,8 @@ export function dunasFoes() {
       regen: N.regen, scale: N.scale, guard: 0, evade: 0, riposte: 0, armor: N.armor, poise: N.poise, flinch: false, boss: true, souls: N.souls,
       finisherDmg: N.finisherDmg, issenStagger: N.issenStagger, issenCd: N.issenCd, arrowPost: N.arrowPost, reward: N.reward, tint: N.tint,
       // conjurando, a areia o sustenta: golpes não interrompem (só a quebra de postura)
-      superArmor: ['shield', 'blast', 'coffin', 'tsunami', 'conjure'],
+      superArmor: ['shield', 'blast', 'coffin', 'tsunami', 'conjure', 'surge'],
+      autoGuard: true,
       attacks: [],
     },
     dunasClone: {

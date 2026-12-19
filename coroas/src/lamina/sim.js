@@ -15,7 +15,7 @@
 import { nevoaFoes } from './nevoa/config.js';
 import { nevoaBrain, cloneBrain, nevoaWorld, nevoaDeath, burstClone, nevoaAction } from './nevoa/brain.js';
 import { dunasFoes } from './dunas/config.js';
-import { dunasBrain, sandCloneBrain, dunasWorld, dunasDeath, dunasAction, shieldCovers, shieldPoint } from './dunas/brain.js';
+import { dunasBrain, sandCloneBrain, dunasWorld, dunasDeath, dunasAction, shieldCovers, shieldPoint, autoGuard } from './dunas/brain.js';
 
 export const TUNING = {
   player: {
@@ -983,6 +983,12 @@ function hitEnemy(w, p, e, m) {
     knock(p, dirYaw + Math.PI, 0.5);
     w.hitstop = Math.max(w.hitstop, TUNING.hitstop.block);
     w.events.push({ type: 'duShieldHit', who: e.id, by: p.id, x: q.x, y: 1.2, z: q.z, dir: dirYaw });
+    return;
+  }
+  // defesa automática de areia: sobe sozinha onde o golpe ia acertar
+  if (F.autoGuard && autoGuard(w, e, m.kick ? 'kick' : m.heavy ? 'heavy' : 'light', dirYaw, 1.15, API)) {
+    knock(p, dirYaw + Math.PI, 0.35);
+    w.hitstop = Math.max(w.hitstop, TUNING.hitstop.block);
     return;
   }
   const front = Math.abs(wrap(e.yaw - (dirYaw + Math.PI))) < 1.2;
@@ -2020,6 +2026,7 @@ function arrowHit(w, a, e, head, x, y, z) {
     w.events.push({ type: 'duShieldHit', who: e.id, id: a.id, x: q.x, y, z: q.z, dir: dirYaw, arrow: true });
     return 'blocked';
   }
+  if (F.autoGuard && a.kind !== 'rain' && autoGuard(w, e, strong || a.blast || a.thunder ? 'strongArrow' : 'arrow', dirYaw, y, API)) return 'blocked';
   if (a.kind !== 'rain' && !a.blast && front) {
     const shield = e.type === 'soldado' || !!F.arrowShield;
     const parry = e.type === 'capitao';

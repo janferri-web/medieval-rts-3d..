@@ -14,6 +14,7 @@ import { G, armedGait, lerpV, stance } from './MilitaryClips';
  *  - duCoffin: braço estendido, mão aberta; no casulo a palma vira para cima e fecha o punho;
  *  - duTsunami: pés plantados, mãos juntas em selo diante do rosto, depois os braços abrem para a frente;
  *  - duConjure: dois dedos erguidos diante do rosto;
+ *  - duSurge (ataque normal): a mão desce ao lado e varre para a frente, a onda pequena sai;
  *  - duCloneStrike (clone): braço recolhido atrás e varrido para a frente.
  * As habilidades longas usam u ∈ [0,1] amostrado pela vista conforme o tempo da simulação.
  * Convenções: +Z frente, +X esquerda do personagem, metros, corpo de 1,80 m.
@@ -128,6 +129,21 @@ function tsunami(u: number): Pose {
   };
 }
 
+/** ataque normal: a mão desce ao lado, palma para baixo, e varre para a frente (a onda sai) */
+function surge(u: number): Pose {
+  const k = keys(u, [[0, 0], [0.35, 1], [1, 1]]);
+  const go = keys(u, [[0.5, 0], [0.62, 1], [0.9, 1], [1, 0.4]]);
+  const hand = lerpV(lerpV(CROSS_R, [-0.42, 0.95, 0.05], k), [-0.18, 1.12, 0.62], go);
+  return {
+    hips: { y: -0.03 * k - 0.03 * go, yaw: -6 * k + 10 * go },
+    spine: { pitch: 2 * k + 5 * go, yaw: -8 * k + 14 * go },
+    neck: { yaw: 6 * k - 10 * go },
+    armL: crossL(0),
+    armR: k > 0.05 ? { hand, pole: [-1, -0.5, -0.3], curl: 0.15, thumb: 0.3, fingers: lerpV([0, -0.3, 1], [0, 0.1, 1], go), palm: [0, -1, 0] } : crossR(0),
+    ...stance(0.18, 0.1, -0.1, 12),
+  };
+}
+
 /** conjurar o clone: dois dedos erguidos diante do rosto */
 function conjure(u: number): Pose {
   const k = keys(u, [[0, 0], [0.25, 1], [0.85, 1], [1, 0]]);
@@ -168,5 +184,6 @@ export const DUNAS_CLIPS: Record<string, ClipDef> = {
   duCoffin: once('duCoffin', 5.0, coffin),
   duTsunami: once('duTsunami', 3.0, tsunami),
   duConjure: once('duConjure', 1.2, conjure),
+  duSurge: once('duSurge', 1.0, surge),
   duCloneStrike: { name: 'duCloneStrike', duration: 1.4, loop: false, events: [{ name: 'impact', u: 0.5 }, { name: 'impactEnd', u: 0.6 }], pose: cloneStrike },
 };
