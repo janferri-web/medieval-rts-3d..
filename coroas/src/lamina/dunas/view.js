@@ -622,7 +622,7 @@ export class DunasView {
         this.puff(e.x, 0.6, e.z, 12, 0.7, 1.3, 0.7);
         fx.shake(0.6);
         this.sound.play("sand", 1.4);
-        this.callout("Funeral de Areia", "#e9c98c");
+        this.callout("Aperto Final", "#e9c98c");
         return true;
       case "duRelease":
         if (this.cocoon) {

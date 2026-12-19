@@ -69,8 +69,8 @@ Na tabela, `speed` é 1 na fase 1. Na fase 2: Névoa 0,9, General 0,86.
 | Avanço + corte `nvDashCut` | 0.5 de preparação, mais 0.12 | 0.12 | 0.71 | 22 | 3.6 / 220° | **vermelho**; 17 m/s, até 13 m ou 0.95 s; para a 2.6 m; recarga 6.5; mínimo 5 m | esquivar no corte |
 | Névoa | selo 0.9 | 8.5 s | — | — | — | some, contorna a 3 m e 105° do herói, espreita 1.2–3.6 s; recarga 17 | passos e brilho avisam |
 | Golpe da névoa | 0.85 | 0.12 | 0.58 | 24 | 3.3 / 180° | 2 emboscadas na fase 2 | cerca de 0.9 s entre o aviso e o golpe |
-| Clone de água | selo 0.7 | vida 11 s | — | 11 | 3.0 / 170° | vida 1, postura 999; ataca a cada 1.6–2.6 s, com preparação de 0.65 | qualquer golpe ou flecha estoura o clone (sem almas) |
-| Água — dragão | selo 1.05, mira trava em 0.5 | — | — | 24 | faixa de 1.3 m × 24 m, a 13 m/s, altura 2.1 | recarga 9, mínimo 4.5 m | esquivar de lado; colunas bloqueiam |
+| Reflexo do Lago | selo 0.7 | vida 11 s | — | 11 | 3.0 / 170° | vida 1, postura 999; ataca a cada 1.6–2.6 s, com preparação de 0.65 | qualquer golpe ou flecha estoura o clone (sem almas) |
+| Água — Corrente Veloz | preparação 1.05, mira trava em 0.5 | — | — | 24 | faixa de 1.3 m × 24 m, a 13 m/s, altura 2.1 | recarga 9, mínimo 4.5 m | esquivar de lado; colunas bloqueiam |
 | Água — onda (fase 2) | idem | — | — | 20 | faixa de 6.5 m × 18 m, a 8.5 m/s, altura 0.55 | `low` | pular |
 | Punição `nvSweepL` | 0.30 | 0.10 | 0.45 | 16 | 3.2 / 180° | quando o herói acerta 4 golpes em 2.2 s; recarga 3.5 | variar, parar de martelar |
 
@@ -94,7 +94,7 @@ Recuperação depois do combo: `recover.combo 0.25` entre golpes e `recover.end 
 - Onda: 6 (1,4 de longe).
 - Rajada, a ≥ 6 m: 2,6 (3,2 contra o arco).
 - Caixão, a 5,5–13 m: 2,6.
-- Tsunami, a ≥ 6,5 m: 1,5.
+- Maré de Areia, a ≥ 6,5 m: 1,5.
 - Clone, se não há outro: 0,25 (1,5 de longe).
 - Aproximar, além de 14 m: 2.
 - Decide a cada 0,5–1,0 s (0,2–0,45 s de perto).
@@ -104,9 +104,9 @@ Recuperação depois do combo: `recover.combo 0.25` entre golpes e `recover.end 
 | Onda de areia (`surge`) | 0.28 | 0.55 | 7 (só empurra) | 1.7 m de largura × 1.35 m de altura, 18 m, a 12.5 m/s; corrige a rota até 5 m | 1.0 (`any 0.3`) | esquivar através dela ou de lado |
 | Escudo de Areia | forma em 0.4, segura 0.8, cai em 0.35 | 1.0 | — | setor de 130° à frente, a 1.45 m, altura 2.3 | 12; dispara se o herói ataca, investe ou esquiva a < 3.8 m, ou com 45% de chance para cada flecha vindo | dar a volta ou esperar |
 | Rajada de Areia | 0.9; 0.25 entre pares | 1.0 | 12 por esfera | 6 esferas em 3 pares, a 14 m/s, raio 0.3, abertura 0.55, alcance 26 | 5.5; mínimo 6 m | correr de lado entre os pares |
-| Caixão + Funeral | 1.0 | 1.5 (errou: 1.1) | **40** | mãos a 10 m/s que perseguem 2.2; fecham em 0.4; captura a 1.15 m; casulo 0.55, pausa 0.75, esmaga 0.5 | 10; 5.5–13 m | sair de lado antes de fechar |
-| Tsunami | 1.8 (a direção trava na metade) | 2.0 | 30 | 9 m de largura × 22 m, a 6.5 m/s, altura 2.4 | 15; mínimo 6.5 m | sair da faixa pela lateral |
-| Clone de Areia | forma em 1.0 | — | 12 (prep 0.7, ativa 0.12, recuperação 0.58) | vida 1, dura 14 s; o verdadeiro desliza 5 m de lado | 14 | um golpe ou flecha desfaz |
+| Abraço das Dunas + Aperto Final | 1.0 | 1.5 (errou: 1.1) | **40** | mãos a 10 m/s que perseguem 2.2; fecham em 0.4; captura a 1.15 m; casulo 0.55, pausa 0.75, esmaga 0.5 | 10; 5.5–13 m | sair de lado antes de fechar |
+| Maré de Areia | 1.8 (a direção trava na metade) | 2.0 | 30 | 9 m de largura × 22 m, a 6.5 m/s, altura 2.4 | 15; mínimo 6.5 m | sair da faixa pela lateral |
+| Duplo de Areia | forma em 1.0 | — | 12 (prep 0.7, ativa 0.12, recuperação 0.58) | vida 1, dura 14 s; o verdadeiro desliza 5 m de lado | 14 | um golpe ou flecha desfaz |
 
 ### 2.3 General Silencioso (`GENERAL`; brain `general`) — também o chefe da região na jornada (`TITULOS.general`)
 

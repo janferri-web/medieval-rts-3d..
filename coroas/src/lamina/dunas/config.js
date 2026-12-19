@@ -48,14 +48,14 @@ export const DUNAS = {
   // 2. Rajada de Areia: 6 projéteis, disparados em 3 pares; cada par mira onde o jogador está agora
   blast: { cd: 5.5, minDist: 6, wind: 0.9, gap: 0.25, recover: 1.0, speed: 14, radius: 0.3, spread: 0.55, dmg: 12, range: 26 },
 
-  // 3. Caixão de Areia + Funeral: mãos de areia rente ao chão; a captura só vale se fecharem nele
+  // 3. Abraço das Dunas + Aperto Final: mãos de areia rente ao chão; a captura só vale se fecharem nele
   coffin: { cd: 10, minDist: 5.5, maxDist: 13, wind: 1.0, speed: 10, track: 2.2, close: 0.4, catchR: 1.15,
     wrap: 0.55, pause: 0.75, crush: 0.5, dmg: 40, recover: 1.5, missRecover: 1.1 },
 
-  // 4. Tsunami de Areia: parede larga que avança (direção fixa antes de sair), saída pelos lados
+  // 4. Maré de Areia: parede larga que avança (direção fixa antes de sair), saída pelos lados
   tsunami: { cd: 15, minDist: 6.5, wind: 1.8, recover: 2.0, width: 9, speed: 6.5, len: 22, height: 2.4, depth: 1.6, dmg: 30 },
 
-  // 5. Clone de Areia: um por vez; ele se reposiciona de lado enquanto o clone avança
+  // 5. Duplo de Areia: um por vez; ele se reposiciona de lado enquanto o clone avança
   clone: { cd: 14, form: 1.0, life: 14, hp: 1, run: 3.8, walk: 1.6, side: 1.8, slide: 5,
     tint: { primary: '#a8834e', secondary: '#c9a46c', skin: '#cfae7c', hair: '#9c7444' },
     attack: { clip: 'duCloneStrike', wind: 0.7, act: 0.12, dur: 1.4, dmg: 12, range: 2.4, sweep: [-60, 50], lunge: 0.6, track: 0.4 },
@@ -75,7 +75,7 @@ export function dunasFoes() {
       attacks: [],
     },
     dunasClone: {
-      name: 'Clone de Areia', model: N.model, view: 'du', brain: 'sandClone', clone: true, cloneKind: 'sand', hp: N.clone.hp, posture: 999,
+      name: 'Duplo de Areia', model: N.model, view: 'du', brain: 'sandClone', clone: true, cloneKind: 'sand', hp: N.clone.hp, posture: 999,
       radius: N.radius, run: N.clone.run, walk: N.clone.walk, regen: 0, scale: N.scale, guard: 0, evade: 0, riposte: 0, armor: 0, flinch: true,
       souls: 0, tint: N.clone.tint, attacks: [],
     },
