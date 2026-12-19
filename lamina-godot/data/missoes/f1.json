@@ -1,0 +1,157 @@
+{
+  "versao": 1,
+  "fase": "floresta",
+  "regiao": "res://data/floresta/regiao.json",
+  "canon": "Provisório",
+  "fonte": "design/narrative/dialogos-prologo-f1.md §4; design/gdd/planos-missoes.md §2.3",
+  "dialogos": "res://data/dialogos/f1.json",
+  "selos": {
+    "palha": { "ordem": 0, "merito": 1 },
+    "bambu": { "ordem": 1, "merito": 2 }
+  },
+  "informacoesNovas": {
+    "in.senhaPonte": {
+      "nome": "Senha da Ponte", "fase": "floresta", "tipo": "principal",
+      "fonte": { "missao": "ms.ponteComprada", "apos": "ronin" },
+      "texto": "planos.txt.senhaPonte",
+      "efeitos": [ { "tipo": "historia", "flag": "historia.senhaPonte" } ],
+      "efeitosPropostos": [ { "tipo": "removeGrupo", "etapa": 2, "grupo": "comporta",
+                              "nota": "a sentinela da comporta dos canais aceita a senha; anula o +1 do aviso de Tadamasa (planos-missoes.md P2). A aprovar pelo game-designer." } ]
+    }
+  },
+  "missoes": {
+    "ms.ponteComprada": {
+      "titulo": "A Ponte Comprada", "selo": "bambu", "trilha": true, "obrigatoria": true,
+      "resumo": "O Ronin da Ponte segura a passagem para Kurogane. Vença-o.",
+      "da": { "npc": "rokan", "local": "santuarioEntrada", "x": 5, "z": -186, "cena": "f1.entrada" },
+      "requer": { "flags": ["historia.f1.rokan"] },
+      "objetivo": [
+        { "tipo": "vencerGrupo", "grupo": "ronin", "x": 0, "z": -80, "r": 16 }
+      ],
+      "recompensa": { "moedas": 0, "merito": 0, "informacao": "in.senhaPonte" },
+      "grava": ["historia.f1.ronin"],
+      "cenaConcluida": "f1.ponte.rendicao",
+      "nota": "Mérito da missão 0: na trilha, o mérito vem do mini-chefe e da informação (graduacao-companheiros.md F1). O mini já paga 60–100 moedas."
+    },
+    "ms.cartaCarroca": {
+      "titulo": "A Carta na Carroça", "selo": "palha", "trilha": true, "obrigatoria": true,
+      "resumo": "Depois do General, fale com o Mascate no santuário do Dojo.",
+      "da": { "npc": "gonbei", "local": "santuarioDojo", "x": 26.5, "z": 164, "cena": "f1.carta" },
+      "requer": { "flags": ["historia.f1.chefe"] },
+      "objetivo": [
+        { "tipo": "chegar", "alvo": "santuarioDojo", "x": 26.5, "z": 164, "r": 6 },
+        { "tipo": "interagir", "alvo": "carrocaMascate", "n": 1, "t": 0 }
+      ],
+      "recompensa": { "moedas": 0, "merito": 0, "informacao": "in.cartaUme1" },
+      "grava": ["historia.f1.cartaUme"],
+      "cenaConcluida": "f1.carta",
+      "nota": "Vem antes da cerimônia da Asa: com ela, a trilha soma 9 de mérito (≥ 8)."
+    },
+    "ms.lenhadores": {
+      "titulo": "Os Lenhadores do Acampamento", "selo": "bambu", "trilha": false, "obrigatoria": false,
+      "resumo": "Os mercenários prendem lenhadores Somaya em gaiolas no acampamento. Solte os três.",
+      "da": { "npc": "nao", "local": "santuarioAldeia", "x": 90, "z": 20, "cena": "f1.nao" },
+      "boato": { "mascate": "santuarioAldeia", "requer": null },
+      "requer": { "flags": ["historia.f1.rokan"] },
+      "objetivo": [
+        { "tipo": "vencerGrupo", "grupo": "acampamento", "x": 98, "z": 100, "r": 24 },
+        { "tipo": "interagir", "alvo": "gaiola", "n": 3, "t": 1.0,
+          "pontos": [ { "x": 88, "z": 98 }, { "x": 108, "z": 100 }, { "x": 98, "z": 110 } ] }
+      ],
+      "recompensa": { "moedas": 30, "merito": 2, "voluntarios": 2 },
+      "grava": ["historia.f1.daigo"],
+      "cenaConcluida": "f1.nao",
+      "nota": "Já existe em planos-missoes.md §2.3; aqui só ganha quem dá, moedas e pontos das gaiolas. O grupo «acampamento» inclui Kurogane."
+    },
+    "ms.seteSacas": {
+      "titulo": "As Sete Sacas", "selo": "bambu", "trilha": false, "obrigatoria": false,
+      "resumo": "Tsuta quer ver a Lista do Imposto com os próprios olhos. Leve-a até ela.",
+      "da": { "npc": "tsuta", "local": "santuarioAldeia", "x": 90, "z": 20, "cena": "f1.tsuta" },
+      "requer": { "flags": ["historia.f1.rokan"] },
+      "objetivo": [
+        { "tipo": "interagir", "alvo": "caixaImposto", "n": 1, "t": 1.0, "x": 100, "z": 104 },
+        { "tipo": "chegar", "alvo": "santuarioAldeia", "x": 90, "z": 20, "r": 6, "comInformacao": "in.listaImposto" }
+      ],
+      "recompensa": { "moedas": 40, "merito": 2 },
+      "grava": ["historia.f1.tsuta"],
+      "cenaConcluida": "f1.tsuta",
+      "nota": "A Lista não é entregue: Tsuta só lê. historia.f1.tsuta muda a fala do enviado de Sugiwara na Aliança (roteiro.md §4.7)."
+    },
+    "ms.ervasFerido": {
+      "titulo": "O Corte que Não Fecha", "selo": "palha", "trilha": false, "obrigatoria": false,
+      "resumo": "Hayato, ferido, precisa de 1 Remédio de Cura.",
+      "da": { "npc": "hayato", "local": "santuarioPonte", "x": 11, "z": -38, "cena": "f1.hayato" },
+      "requer": { "flags": ["historia.f1.rokan"] },
+      "objetivo": [
+        { "tipo": "entregar", "item": "remedioCura", "n": 1, "npc": "hayato" }
+      ],
+      "recompensa": { "moedas": 20, "merito": 1 },
+      "grava": ["historia.f1.hayato"],
+      "cenaConcluida": "f1.hayato",
+      "nota": "Receita inicial (3 erva). Sem remédio, nada é gasto."
+    },
+    "ms.olhosCinza": {
+      "titulo": "Olhos de Cinza", "selo": "bambu", "trilha": false, "obrigatoria": false,
+      "resumo": "Corvos de cinza vigiam a trilha. Derrube 3 ninhos com flechas.",
+      "da": { "npc": "suzu", "local": "santuarioPonte", "x": 11, "z": -38, "cena": "f1.suzu.extra" },
+      "requer": { "flags": ["historia.arco"] },
+      "objetivo": [
+        { "tipo": "acertar", "alvo": "ninhoCinza", "arma": "arco", "n": 3,
+          "pontos": [ { "x": -52, "z": -48, "y": 7 }, { "x": 10, "z": 16, "y": 8 }, { "x": -40, "z": 60, "y": 9 } ] }
+      ],
+      "recompensa": { "moedas": 30, "merito": 2 },
+      "grava": ["historia.f1.olhos"],
+      "cenaConcluida": "f1.suzu.extra",
+      "nota": "Tipo de objetivo novo (acertar um alvo parado com flecha). Os ninhos são peças de cenário com 1 de vida, não inimigos."
+    },
+    "ms.notasArtilheiro": {
+      "titulo": "As Notas do Freguês", "selo": "bambu", "trilha": false, "obrigatoria": false,
+      "resumo": "Um freguês do Mascate teve as notas roubadas. Estão na torre de vigia do acampamento.",
+      "da": { "npc": "gonbei", "local": "santuarioAldeia", "x": 90, "z": 20, "cena": "f1.gonbei.notas" },
+      "requer": { "flags": ["historia.f1.rokan"] },
+      "objetivo": [
+        { "tipo": "vencerGrupo", "grupo": "acampamentoFora", "x": 96, "z": 80, "r": 18 },
+        { "tipo": "interagir", "alvo": "torreVigia", "n": 1, "t": 1.0, "x": 84, "z": 88 }
+      ],
+      "recompensa": { "moedas": 30, "merito": 2, "item": "notaArtilheiro" },
+      "grava": ["historia.f1.notaGenta"],
+      "cenaConcluida": "f1.gonbei.notas",
+      "nota": "A Nota do Artilheiro é a receita da Bomba de Fogo (inventario-criacao.md §2.3) e é o que convence Genta na F3."
+    },
+    "ms.roloShinobi": {
+      "titulo": "O Rolo no Bambu", "selo": "bambu", "trilha": false, "obrigatoria": false,
+      "resumo": "Os shinobi dos Corvos se escondem no Bosque de Bambu. Vença-os e pegue o rolo.",
+      "da": { "npc": "suzu", "local": "santuarioPonte", "x": 11, "z": -38, "cena": "f1.suzu.extra" },
+      "requer": { "flags": ["historia.arco"] },
+      "objetivo": [
+        { "tipo": "vencerGrupo", "grupo": "bambu", "x": -46, "z": 50, "r": 22 },
+        { "tipo": "interagir", "alvo": "roloShinobi", "n": 1, "t": 1.0, "x": -50, "z": 47 }
+      ],
+      "recompensa": { "moedas": 30, "merito": 2, "item": "roloShinobi" },
+      "grava": ["historia.f1.rolo"],
+      "cenaConcluida": "f1.suzu.extra",
+      "nota": "O Rolo do Shinobi é a receita do Shuriken (inventario-criacao.md §2.3)."
+    },
+    "ms.pocoAldeia": {
+      "titulo": "As Tabuletas do Poço", "selo": "palha", "trilha": false, "obrigatoria": false,
+      "resumo": "No bairro queimado, o poço guarda as tabuletas dos mortos. Traga-as para Tsuta.",
+      "da": { "npc": "tsuta", "local": "santuarioAldeia", "x": 90, "z": 20, "cena": "f1.tsuta" },
+      "requer": { "flags": ["historia.f1.rokan"] },
+      "objetivo": [
+        { "tipo": "vencerGrupo", "grupo": "aldeia", "x": 102, "z": 30, "r": 22 },
+        { "tipo": "interagir", "alvo": "poco", "n": 1, "t": 1.5, "x": 101, "z": 29 },
+        { "tipo": "entregar", "item": "tabuletas", "n": 1, "npc": "tsuta" }
+      ],
+      "recompensa": { "moedas": 20, "merito": 1 },
+      "grava": ["historia.f1.tabuletas"],
+      "cenaConcluida": "f1.tsuta",
+      "nota": "«tabuletas» é item de missão: pesa 0, não se vende, some ao entregar."
+    }
+  },
+  "resumo": {
+    "missoes": 9, "trilha": 2, "opcionais": 7,
+    "moedasOpcionais": 200, "meritoOpcionais": 12, "voluntarios": 2,
+    "informacoesTrilha": ["in.senhaPonte", "in.cartaUme1"],
+    "informacoesDesvio": ["in.listaImposto"]
+  }
+}

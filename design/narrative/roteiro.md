@@ -446,6 +446,7 @@ principal e não se perdem. As opcionais vêm dos boatos do Mascate e dão vanta
 
 | Fase | Informação | Como se consegue | Para que serve na F5 |
 |---|---|---|---|
+| 1 | **Senha da Ponte** *(novo, Provisório)* | o Ronin da Ponte, ao se render (trilha) | a senha das carroças do imposto, «cedro sem nó», que Kurogane nunca troca: Haruki a usa na comporta dos canais (etapa 2) |
 | 1 | **Lista do Imposto** | caixa do Acampamento, depois de Kurogane | prova aos trabalhadores que os Corvos ficam com 7 de 10 sacas (o levante) |
 | 1 | **Carta de Ume nº 1** | Mascate, depois do General | «Sōta vive.» Ume passa a ser a informante |
 | 2 | **Livro das Barcaças** | Capitão Vermelho | o imposto paga os mercenários: sem barcaças, Kurogane tem metade dos homens |
@@ -563,7 +564,7 @@ compra nada.» Ele conta que viu sobreviventes Shirahane subindo o rio e um velh
 | 9 s | Esquiva perfeita. Uma explosão de vento sai de Haruki, e as folhas no chão sobem como a pena do rito. A barra de **Essência** aparece e enche. A vida volta a 50%. Aviso: «Essência desperta». | — |
 | 10 s | O espaço T1 acende uma vez com o **Sopro do Despertar** (uma Foice do Vendaval sem custo). | **toca T1** |
 | 11 s | A meia-lua de vento quebra a postura do Mestre, e o tempo volta ao normal. | **Fim do Duelo** (tira um pedaço) |
-| depois | A luta segue até o fim. O T1 apaga: «O vento se calou. Por enquanto.» | vence |
+| depois | A luta segue até o fim, sem texto. O T1 apaga; o aviso «O vento se calou. Por enquanto.» só aparece depois da vitória (`dialogos-prologo-f1.md` F11). | vence |
 
 **Depois (30 s).** O Mestre faz uma reverência e some: «Agora você ouve. Vá até a água que cai.» No
 santuário, Rokan diz: «Você despertou sem raiva. Nenhum dos meus alunos fez isso.» Os guerreiros em
@@ -732,6 +733,7 @@ aberto para fases futuras.
 | **Yamabe**, **Somaya**, **Hasunuma**, **Tōmori**, **Hibana**, **Iwafune**, **Shiose**, **Kanaya**, **Himuro**; casas **Hakari** e **Tsumugi** | proposta | clãs e casas (§2.5) |
 | **Jun Shiose** | proposta | o rival que vira amigo (F3) |
 | **Canto da Areia**, **Aliança das Vilas**, **canalização**, **dom de sangue**, **elemento de nascença** | proposta | prova, arco, mecânica e regras (§2.4, §2.5, §4.7) |
+| **Hayato**, **Nao Somaya**, **Daigo Somaya**; **Senha da Ponte** («cedro sem nó») | proposta (Frente 2) | guerreiro ferido, menino da aldeia, lenhador preso (primo de Iwao); informação da F1 (`personagens.md` §13, `dialogos-prologo-f1.md` §4) |
 
 ### 9.2 Decisões já tomadas (mantidas)
 
@@ -773,6 +775,11 @@ aberto para fases futuras.
 | 20 | **Prova do Céu** (duelo com o Abade do Sino em Tsujimachi) e **traição no Canto da Areia** (onda de mercenários de Akagane no 3º duelo). | `fases.md` F3 e o hub de Tsujimachi |
 | 21 | A **Prova da Equipe** da F2 é **defender um ponto** (o cais), não uma escolta, como pede `planos-missoes.md` §2.3. | `fases.md` F2 |
 | 22 | **Nomes dos golpes dos chefes:** o usuário autorizou a troca (ver a linha 16). | `chefes.md`, textos do jogo |
+| 23 | **Fichas e roteiro jogável (Frente 2, Provisório):** 12 fichas em `personagens.md`; Prólogo e F1 cena a cena em `dialogos-prologo-f1.md`; dados em `lamina-godot/data/dialogos/f1.json` e `lamina-godot/data/missoes/f1.json`. | — |
+| 24 | **Senha da Ponte** (`in.senhaPonte`): informação **principal** nova da F1, dada pelo Ronin da Ponte (trilha). Efeito proposto: −1 grupo na etapa 2 da F5 (comporta). | `planos-missoes.md` §2.1, P2 |
+| 25 | **9 missões na F1** (2 na trilha, 7 opcionais; selos Palha e Bambu), no lugar de 1. | `planos-missoes.md` §2.3, `fases.md` §2.2 |
+| 26 | **O aviso «O vento se calou»** sai do meio da luta (§6) e a **pena cinza** vira cerimônia própria, separada da cena de fim da F1 (§4.2), para obedecer `graduacao-companheiros.md` §2.1–2.3. | `graduacao-companheiros.md` |
+| 27 | **Segredos novos para a equipe** (`personagens.md`): a irmã de Suzu morreu na aldeia da fronteira; Ume atrasou o selo do socorro; Tsuta fez o Arco do Grou para Rokan; Gonbei nasceu Hakari; Genta foi exilado por vender pólvora aos Shirahane. | — (só história) |
 
 ### 9.4 Inspiração → Adaptação
 

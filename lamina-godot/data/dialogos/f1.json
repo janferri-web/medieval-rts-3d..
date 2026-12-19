@@ -1,0 +1,421 @@
+{
+  "versao": 1,
+  "fase": "floresta",
+  "inclui": ["prologo", "floresta"],
+  "idioma": "pt-BR",
+  "canon": "Provisório",
+  "fonte": "design/narrative/dialogos-prologo-f1.md",
+  "limiteCaracteres": 120,
+  "falantes": {
+    "haruki":    { "nome": "Haruki", "perfil": "roteiro.md §3.1" },
+    "rokan":     { "nome": "Mestre Rokan", "perfil": "personagens.md §1" },
+    "suzu":      { "nome": "Suzu", "perfil": "personagens.md §2" },
+    "gonbei":    { "nome": "Gonbei", "perfil": "personagens.md §3" },
+    "sota":      { "nome": "Sōta", "perfil": "personagens.md §4" },
+    "general":   { "nome": "General Silencioso", "perfil": "personagens.md §8" },
+    "tsuta":     { "nome": "Tsuta Yamabe", "perfil": "personagens.md §12" },
+    "sae":       { "nome": "Sae", "perfil": "roteiro.md §3.1" },
+    "guerreiro": { "nome": "Guerreiro Shirahane", "perfil": "personagens.md §13" },
+    "mensageiro":{ "nome": "Mensageiro", "perfil": "personagens.md §13" },
+    "hayato":    { "nome": "Hayato", "perfil": "personagens.md §13" },
+    "nao":       { "nome": "Nao", "perfil": "personagens.md §13" },
+    "daigo":     { "nome": "Daigo Somaya", "perfil": "personagens.md §13" },
+    "ronin":     { "nome": "Ronin da Ponte", "perfil": "personagens.md §13" },
+    "kurogane":  { "nome": "Comandante Kurogane", "perfil": "personagens.md §13" },
+    "monge":     { "nome": "Monge Guardião", "perfil": "personagens.md §13" },
+    "mestre":    { "nome": "Mestre Ancestral", "perfil": "personagens.md §13" },
+    "memoria":   { "nome": "", "perfil": "voz da lembrança, sem nome na tela" },
+    "aviso":     { "nome": "", "perfil": "texto de tela fora do combate, sem balão" }
+  },
+  "cenas": [
+    {
+      "id": "pr.abertura", "n": "P01", "titulo": "O pátio do clã", "tipo": "cena",
+      "local": { "regiao": "prologo", "ref": "patio" },
+      "gatilho": { "evento": "novoJogo" }, "grava": [], "duracaoS": 40, "pulavel": true,
+      "falas": [
+        { "id": "pr.abertura.01", "falante": "guerreiro", "texto": "Lá vai o Pena Parada.", "direcao": "Festival da Primavera. Haruki cruza o pátio; os guerreiros riem no telhado." },
+        { "id": "pr.abertura.02", "falante": "sota", "texto": "Ignora. Hoje o mestre vai treinar você.", "direcao": "Sōta joga uma espada de madeira para ele." },
+        { "id": "pr.abertura.03", "falante": "rokan", "texto": "Seu nome é primavera. Primavera não tem pressa." },
+        { "id": "pr.abertura.04", "falante": "haruki", "texto": "Eu só quero que parem de rir." },
+        { "id": "pr.abertura.05", "falante": "rokan", "texto": "Então aprenda a não ouvir." },
+        { "id": "pr.abertura.06", "falante": "rokan", "texto": "Hoje, só a espada. O resto vem quando a vida pedir." }
+      ]
+    },
+    {
+      "id": "pr.licao", "n": "P02", "titulo": "O treino só com a espada (12 lições)", "tipo": "treino",
+      "local": { "regiao": "prologo", "ref": "patio" },
+      "gatilho": { "evento": "prologo.licao", "requer": [] },
+      "grava": ["prologo.licao"], "duracaoS": 360, "pulavel": false,
+      "nota": "Cada lição mostra 1 fala ao começar e 1 dica a cada falha (habilidades.md §2.9). Sem texto durante o golpe: a fala some quando o jogador age.",
+      "falas": [
+        { "id": "pr.licao.01", "falante": "rokan", "texto": "Venha. Devagar se aprende o chão.", "licao": 1, "ensina": "mover" },
+        { "id": "pr.licao.01d", "falante": "rokan", "texto": "Sem pressa. Um passo depois do outro.", "licao": 1, "dica": true },
+        { "id": "pr.licao.02", "falante": "rokan", "texto": "Olhe em volta antes de olhar para frente.", "licao": 2, "ensina": "camera" },
+        { "id": "pr.licao.02d", "falante": "rokan", "texto": "Lá em cima. No telhado.", "licao": 2, "dica": true },
+        { "id": "pr.licao.03", "falante": "rokan", "texto": "Correr gasta. Veja o verde.", "licao": 3, "ensina": "correr" },
+        { "id": "pr.licao.03d", "falante": "rokan", "texto": "Corra quando precisa. Ande quando pode.", "licao": 3, "dica": true },
+        { "id": "pr.licao.04", "falante": "rokan", "texto": "O muro não é parede. É degrau.", "licao": 4, "ensina": "pular" },
+        { "id": "pr.licao.04d", "falante": "rokan", "texto": "Pule perto da borda e segure.", "licao": 4, "dica": true },
+        { "id": "pr.licao.05", "falante": "rokan", "texto": "Leve. Rápido. Volte à guarda.", "licao": 5, "ensina": "golpeLeve" },
+        { "id": "pr.licao.05d", "falante": "rokan", "texto": "Corte e volte. Não fique parado no fim do golpe.", "licao": 5, "dica": true },
+        { "id": "pr.licao.06", "falante": "rokan", "texto": "O que o leve não abre, o pesado abre.", "licao": 6, "ensina": "golpeForte" },
+        { "id": "pr.licao.06d", "falante": "rokan", "texto": "A tábua aguenta o leve. Use o peso.", "licao": 6, "dica": true },
+        { "id": "pr.licao.07", "falante": "rokan", "texto": "Às vezes o pé fala mais que a lâmina.", "licao": 7, "ensina": "chute" },
+        { "id": "pr.licao.07d", "falante": "rokan", "texto": "Ele gira o escudo. Chute antes de cortar.", "licao": 7, "dica": true },
+        { "id": "pr.licao.08", "falante": "rokan", "texto": "Guarda gasta postura. Postura acaba.", "licao": 8, "ensina": "guarda" },
+        { "id": "pr.licao.08d", "falante": "rokan", "texto": "Segure só o que precisa. Depois respire.", "licao": 8, "dica": true },
+        { "id": "pr.licao.09", "falante": "rokan", "texto": "Encontre o golpe. Não espere por ele.", "licao": 9, "ensina": "aparo" },
+        { "id": "pr.licao.09d", "falante": "rokan", "texto": "Quando brilhar branco, vá ao encontro.", "licao": 9, "dica": true },
+        { "id": "pr.licao.10", "falante": "rokan", "texto": "Vermelho não se segura. Entre duas lâminas sempre há vento.", "licao": 10, "ensina": "esquiva" },
+        { "id": "pr.licao.10d", "falante": "rokan", "texto": "Vermelho é para o corpo, não para a espada.", "licao": 10, "dica": true },
+        { "id": "pr.licao.11", "falante": "rokan", "texto": "Quebrou? Termine. Sem pena e sem pressa.", "licao": 11, "ensina": "fimDoDuelo" },
+        { "id": "pr.licao.11d", "falante": "rokan", "texto": "Postura quebrada dura pouco. Termine logo.", "licao": 11, "dica": true },
+        { "id": "pr.licao.12", "falante": "rokan", "texto": "Aqui a terra respira. Volte sempre que cair.", "licao": 12, "ensina": "santuario" }
+      ]
+    },
+    {
+      "id": "pr.fimTreino", "n": "P03", "titulo": "A pena que não subiu", "tipo": "cena",
+      "local": { "regiao": "prologo", "ref": "santuarioPatio" },
+      "gatilho": { "evento": "prologo.licao", "licao": 12 }, "grava": [], "duracaoS": 25, "pulavel": true,
+      "falas": [
+        { "id": "pr.fimTreino.01", "falante": "rokan", "texto": "A espada cansa o braço, não o que mora dentro. Lembre disso um dia." },
+        { "id": "pr.fimTreino.02", "falante": "sota", "texto": "Ainda guarda aquela pena?" },
+        { "id": "pr.fimTreino.03", "falante": "haruki", "texto": "Guardo. Ela nunca subiu.", "direcao": "Haruki mostra a pena branca, presa por dentro da gola." },
+        { "id": "pr.fimTreino.04", "falante": "sota", "texto": "Vai subir. Hoje tem festival. Fique no portão dos fundos e eu levo doce de arroz." },
+        { "id": "pr.fimTreino.05", "falante": "guerreiro", "texto": "O portão dos fundos é dele. É o único que não pede Essência." }
+      ]
+    },
+    {
+      "id": "pr.traicao", "n": "P04", "titulo": "A noite da traição", "tipo": "cena",
+      "local": { "regiao": "prologo", "ref": "portaoFundos" },
+      "gatilho": { "evento": "fimCena", "cena": "pr.fimTreino" },
+      "grava": ["historia.prologo"], "duracaoS": 75, "controleS": 10, "pulavel": true,
+      "nota": "Os 10 s de controle (atacar o General, todo golpe aparado) não têm fala. O iai fecha a cena em tinta preto e branco.",
+      "falas": [
+        { "id": "pr.traicao.01", "falante": "mensageiro", "texto": "Mensagem para o salão. A senha das Duas Asas.", "direcao": "Noite, lanternas e música ao longe. O mensageiro sussurra a senha; ela não aparece na tela." },
+        { "id": "pr.traicao.02", "falante": "haruki", "texto": "Pode passar.", "direcao": "Haruki abre. Soldados de cinza entram; o General passa sem olhar para ele." },
+        { "id": "pr.traicao.03", "falante": "sae", "texto": "Haruki! Pelo rio!", "direcao": "Gritos e fogo. Sae cai na rua." },
+        { "id": "pr.traicao.04", "falante": "rokan", "texto": "Corra!", "direcao": "Rokan, com o braço sangrando. Depois: 10 s de controle, o iai, a queda da ponte no rio." }
+      ]
+    },
+    {
+      "id": "f1.margem", "n": "F01", "titulo": "A margem", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "cedros", "x": 0, "z": -190 },
+      "gatilho": { "evento": "entrarRegiao", "requer": ["historia.prologo"], "naoTem": ["historia.f1.margem"] },
+      "grava": ["historia.f1.margem"], "duracaoS": 30, "pulavel": true,
+      "falas": [
+        { "id": "f1.margem.01", "falante": "gonbei", "texto": "Vivo! Ótimo. Defunto não compra nada.", "direcao": "Manhã no Caminho dos Cedros. Haruki tosse água na margem." },
+        { "id": "f1.margem.02", "falante": "haruki", "texto": "Hinokura… Onde fica Hinokura?" },
+        { "id": "f1.margem.03", "falante": "gonbei", "texto": "Rio acima, queimando. Rio abaixo, você. Gonbei acha que você teve sorte." },
+        { "id": "f1.margem.04", "falante": "gonbei", "texto": "Vi gente do grou subindo a margem. E um velho de braço enfaixado." },
+        { "id": "f1.margem.05", "falante": "gonbei", "texto": "Tem um santuário logo ali. Gonbei vende remédio barato para quem ainda respira." }
+      ]
+    },
+    {
+      "id": "f1.entrada", "n": "F02", "titulo": "Os que viram as costas", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "santuarioEntrada", "x": 5, "z": -186 },
+      "gatilho": { "evento": "chegar", "alvo": "santuarioEntrada", "r": 6, "requer": ["historia.f1.margem"], "naoTem": ["historia.f1.rokan"] },
+      "grava": ["historia.f1.rokan"], "oferece": "ms.ponteComprada", "duracaoS": 45, "pulavel": true,
+      "falas": [
+        { "id": "f1.entrada.01", "falante": "guerreiro", "texto": "O filho da ama. Foi ele quem abriu.", "direcao": "Rokan e quatro guerreiros feridos. Eles viram as costas para Haruki." },
+        { "id": "f1.entrada.02", "falante": "rokan", "texto": "Você está vivo. Então ainda serve." },
+        { "id": "f1.entrada.03", "falante": "haruki", "texto": "Mestre, eu abri o portão. A senha estava certa." },
+        { "id": "f1.entrada.04", "falante": "rokan", "texto": "Eu sei. Agora feche a boca e escute." },
+        { "id": "f1.entrada.05", "falante": "rokan", "texto": "Kurogane comprou a ponte ao norte. Sem ela, não chegamos ao meu antigo dojo." },
+        { "id": "f1.entrada.06", "falante": "rokan", "texto": "Quem guarda a ponte luta por moeda. Quem luta por moeda sabe quando parar." },
+        { "id": "f1.entrada.07", "falante": "rokan", "texto": "Quem dorme não vê quem chega por trás, devagar.", "direcao": "Dica do assassinato: o primeiro grupo dorme na trilha." }
+      ]
+    },
+    {
+      "id": "f1.ponte.rendicao", "n": "F03", "titulo": "O Ronin se rende", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "ponte", "x": 0, "z": -62 },
+      "gatilho": { "evento": "chefeVencido", "encontro": "ronin" },
+      "grava": ["historia.f1.ronin"], "da": { "informacao": "in.senhaPonte" }, "duracaoS": 20, "pulavel": true,
+      "falas": [
+        { "id": "f1.ponte.rendicao.01", "falante": "ronin", "texto": "Chega. Kurogane me pagou para segurar a ponte, não para morrer nela.", "direcao": "O Ronin finca a espada no chão e senta." },
+        { "id": "f1.ponte.rendicao.02", "falante": "ronin", "texto": "Leve o recibo. Tem a senha das carroças do imposto. Kurogane nunca troca." },
+        { "id": "f1.ponte.rendicao.03", "falante": "haruki", "texto": "Por que me dar isso?" },
+        { "id": "f1.ponte.rendicao.04", "falante": "ronin", "texto": "Porque ele me deve três meses. Boa sorte, garoto do grou." }
+      ]
+    },
+    {
+      "id": "f1.ponte.suzu", "n": "F04", "titulo": "A flecha da outra margem", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "ponte", "x": 0, "z": -62 },
+      "gatilho": { "evento": "fimCena", "cena": "f1.ponte.rendicao" },
+      "grava": ["historia.f1.suzu"], "da": { "item": "arcoDoGrou" }, "duracaoS": 30, "pulavel": true,
+      "falas": [
+        { "id": "f1.ponte.suzu.01", "falante": "suzu", "texto": "Então você é o do portão.", "direcao": "Uma flecha crava aos pés de Haruki. Suzu, na outra margem." },
+        { "id": "f1.ponte.suzu.02", "falante": "haruki", "texto": "E você, quem é?" },
+        { "id": "f1.ponte.suzu.03", "falante": "suzu", "texto": "Quem caça deste lado. Kurogane põe arqueiros na margem. Sua espada não atravessa rio." },
+        { "id": "f1.ponte.suzu.04", "falante": "suzu", "texto": "Era do mestre. Ele mandou um grou de papel. Não me agradeça.", "direcao": "Ela joga o Arco do Grou por cima da água." },
+        { "id": "f1.ponte.suzu.05", "falante": "suzu", "texto": "Santuário da ponte. Agora, antes que eu mude de ideia." }
+      ]
+    },
+    {
+      "id": "f1.licaoArco", "n": "F05", "titulo": "A Lição do Arco", "tipo": "treino",
+      "local": { "regiao": "floresta", "ref": "santuarioPonte", "x": 11, "z": -38 },
+      "gatilho": { "evento": "treino", "treino": "arco.base", "requer": ["historia.f1.suzu"] },
+      "grava": ["historia.arco"], "duracaoS": 60, "pulavel": false,
+      "falas": [
+        { "id": "f1.licaoArco.01", "falante": "suzu", "texto": "Quem caça não se mostra. Respire, solte, e só depois olhe.", "momento": "ditado" },
+        { "id": "f1.licaoArco.02", "falante": "suzu", "texto": "Cada tiro cansa. Escolha o alvo antes de puxar a corda.", "momento": "dica" },
+        { "id": "f1.licaoArco.03", "falante": "suzu", "texto": "Acertou. Não fique contente: alvo de palha não corre.", "momento": "fim" }
+      ]
+    },
+    {
+      "id": "f1.suzu.extra", "n": "F06", "titulo": "Suzu, no santuário da Ponte", "tipo": "opcional",
+      "local": { "regiao": "floresta", "ref": "santuarioPonte", "x": 11, "z": -38 },
+      "gatilho": { "evento": "tocarNpc", "npc": "suzu", "requer": ["historia.arco"], "naoTem": ["historia.despertar"] },
+      "grava": [], "oferece": ["ms.olhosCinza", "ms.roloShinobi"], "pulavel": true,
+      "nota": "Uma fala por toque, em ordem. As de oferta só aparecem com a missão no estado «nova»; as de conclusão, ao entregar.",
+      "falas": [
+        { "id": "f1.suzu.extra.01", "falante": "suzu", "texto": "A Velha da Caça mandou eu ver se você presta. Ainda não sei." },
+        { "id": "f1.suzu.extra.02", "falante": "suzu", "texto": "Tem ninhos de cinza nos galhos. Os corvos não piscam. Derrube os ninhos.", "missao": "ms.olhosCinza", "momento": "oferta" },
+        { "id": "f1.suzu.extra.03", "falante": "suzu", "texto": "Os shinobi deles andam no bambu como se fosse deles. Não é.", "missao": "ms.roloShinobi", "momento": "oferta" },
+        { "id": "f1.suzu.extra.04", "falante": "suzu", "texto": "Os ninhos olhavam para a trilha. Alguém quer saber por onde você anda.", "missao": "ms.olhosCinza", "momento": "concluida" },
+        { "id": "f1.suzu.extra.05", "falante": "suzu", "texto": "Fique com o rolo. Eu já sei fazer o que tem nele.", "missao": "ms.roloShinobi", "momento": "concluida" }
+      ]
+    },
+    {
+      "id": "f1.hayato", "n": "F07", "titulo": "O guerreiro ferido", "tipo": "opcional",
+      "local": { "regiao": "floresta", "ref": "santuarioPonte", "x": 11, "z": -38 },
+      "gatilho": { "evento": "tocarNpc", "npc": "hayato", "requer": ["historia.f1.rokan"] },
+      "grava": [], "oferece": "ms.ervasFerido", "pulavel": true,
+      "falas": [
+        { "id": "f1.hayato.01", "falante": "hayato", "texto": "Não chegue perto… Não. Espere. Você tem remédio?", "missao": "ms.ervasFerido", "momento": "oferta" },
+        { "id": "f1.hayato.02", "falante": "hayato", "texto": "O corte não fecha. Os outros guardam o remédio para quem segura espada.", "missao": "ms.ervasFerido", "momento": "oferta" },
+        { "id": "f1.hayato.03", "falante": "hayato", "texto": "Obrigado. Eu estava na muralha naquela noite. Também não fiz nada.", "missao": "ms.ervasFerido", "momento": "concluida" },
+        { "id": "f1.hayato.04", "falante": "hayato", "texto": "Fique com o soldo. Não tenho mais onde gastar.", "missao": "ms.ervasFerido", "momento": "concluida" }
+      ]
+    },
+    {
+      "id": "f1.rumoGruta", "n": "F08", "titulo": "O eco na gruta", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "santuarioPonte", "x": 11, "z": -38 },
+      "gatilho": { "evento": "fimTreino", "treino": "arco.base" },
+      "grava": ["historia.f1.rumoGruta"], "duracaoS": 20, "pulavel": true,
+      "falas": [
+        { "id": "f1.rumoGruta.01", "falante": "rokan", "texto": "A oeste, depois do riacho, há uma gruta. Lá dentro mora um eco antigo." },
+        { "id": "f1.rumoGruta.02", "falante": "rokan", "texto": "Ele ataca quem entra. Não lute com raiva. Raiva é o que ele come." },
+        { "id": "f1.rumoGruta.03", "falante": "haruki", "texto": "E se eu não conseguir?" },
+        { "id": "f1.rumoGruta.04", "falante": "rokan", "texto": "Então escute. Você passou a vida inteira do lado de fora, ouvindo. Use isso." }
+      ]
+    },
+    {
+      "id": "f1.gruta.entrada", "n": "F09", "titulo": "O Mestre Ancestral", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "gruta", "x": -148, "z": 30 },
+      "gatilho": { "evento": "chegar", "alvo": "gruta", "r": 10, "naoTem": ["historia.despertar"] },
+      "grava": [], "duracaoS": 10, "pulavel": true,
+      "falas": [
+        { "id": "f1.gruta.entrada.01", "falante": "mestre", "texto": "Mais um que entra com a espada na frente. Todos entram assim.", "direcao": "O eco se ergue do altar, sem rosto. Corte para a luta." }
+      ]
+    },
+    {
+      "id": "f1.despertar", "n": "F10", "titulo": "O Despertar", "tipo": "cenaEmLuta",
+      "local": { "regiao": "floresta", "ref": "gruta", "x": -148, "z": 30 },
+      "gatilho": { "evento": "despertar", "quando": "vida do herói ≤ 30% ou vida do Mestre ≤ 50% (roteiro.md §6)" },
+      "grava": ["historia.despertar"], "duracaoS": 11, "pulavel": false,
+      "nota": "Única exceção à regra de nada de texto em combate, já no canon (roteiro.md §6): o tempo está parado a 20% e o HUD some. São só 3 falas curtas.",
+      "falas": [
+        { "id": "f1.despertar.01", "falante": "memoria", "texto": "Pena Parada.", "direcao": "Tempo a 20%, tinta cinza, coração e vento. Risadas do pátio ao fundo." },
+        { "id": "f1.despertar.02", "falante": "rokan", "texto": "Entre duas lâminas sempre há vento.", "direcao": "Voz da lembrança. O vão entre as lâminas brilha." },
+        { "id": "f1.despertar.03", "falante": "rokan", "texto": "Não. Espere.", "momento": "seAtacar", "direcao": "Só se o jogador tentar atacar em vez de esquivar." }
+      ]
+    },
+    {
+      "id": "f1.gruta.fim", "n": "F11", "titulo": "Agora você ouve", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "gruta", "x": -148, "z": 30 },
+      "gatilho": { "evento": "chefeVencido", "encontro": "gruta" },
+      "grava": ["historia.f1.gruta"], "duracaoS": 15, "pulavel": true,
+      "falas": [
+        { "id": "f1.gruta.fim.01", "falante": "mestre", "texto": "Agora você ouve. Vá até a água que cai.", "direcao": "O Mestre faz uma reverência e se desfaz em folhas." },
+        { "id": "f1.gruta.fim.02", "falante": "aviso", "texto": "O vento se calou. Por enquanto.", "direcao": "Texto de tela depois da luta: o T1 do Sopro do Despertar apaga." }
+      ]
+    },
+    {
+      "id": "f1.pena", "n": "F12", "titulo": "A pena branca e o poço", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "cachoeira", "x": -110, "z": 38 },
+      "gatilho": { "evento": "chegar", "alvo": "cachoeira", "r": 20, "requer": ["historia.despertar"], "naoTem": ["grau.pena"] },
+      "grava": ["grau.pena"], "duracaoS": 40, "pulavel": true,
+      "nota": "Cerimônia do grau Pena (graduacao-companheiros.md §2.3), que serve também de aula sobre a Essência e o Desgaste (habilidades.md §2.6b).",
+      "falas": [
+        { "id": "f1.pena.01", "falante": "rokan", "texto": "Você despertou sem raiva. Nenhum dos meus alunos fez isso.", "direcao": "Os guerreiros em volta ficam em silêncio pela primeira vez." },
+        { "id": "f1.pena.02", "falante": "rokan", "texto": "A vida fez a prova. Eu só amarro a pena.", "direcao": "Rokan amarra a pena branca no cordão da bainha." },
+        { "id": "f1.pena.03", "falante": "rokan", "texto": "A Essência é um poço, não um rio. Tire demais e o corpo paga." },
+        { "id": "f1.pena.04", "falante": "rokan", "texto": "A espada e as pernas não bebem desse poço. Quando ele secar, lute com elas." },
+        { "id": "f1.pena.05", "falante": "haruki", "texto": "E como o poço enche de novo?" },
+        { "id": "f1.pena.06", "falante": "rokan", "texto": "Com calma. Com aparo limpo. Com descanso no santuário. Nunca com raiva." }
+      ]
+    },
+    {
+      "id": "f1.treinoVentania", "n": "F13", "titulo": "Treino: Caminho da Ventania", "tipo": "treino",
+      "local": { "regiao": "floresta", "ref": "cachoeira", "x": -110, "z": 38 },
+      "gatilho": { "evento": "treino", "treino": "el.vento.foice", "requer": ["grau.pena"] },
+      "grava": ["historia.elemento_vento"], "duracaoS": 75, "pulavel": false,
+      "falas": [
+        { "id": "f1.treinoVentania.01", "falante": "rokan", "texto": "O vento não empurra. Ele passa.", "momento": "ditado" },
+        { "id": "f1.treinoVentania.02", "falante": "rokan", "texto": "Corte largo. Deixe a meia-lua ir sozinha.", "momento": "ditado" },
+        { "id": "f1.treinoVentania.03", "falante": "rokan", "texto": "Você empurrou. Solte antes do fim do corte.", "momento": "dica" },
+        { "id": "f1.treinoVentania.04", "falante": "rokan", "texto": "Isso. Agora o vento sabe o seu nome.", "momento": "fim" }
+      ]
+    },
+    {
+      "id": "f1.clareira", "n": "F14", "titulo": "Conversa na Clareira", "tipo": "opcional",
+      "local": { "regiao": "floresta", "ref": "santuarioClareira", "x": -14, "z": -6 },
+      "gatilho": { "evento": "descansar", "santuario": "santuarioClareira", "requer": ["historia.despertar"] },
+      "grava": [], "pulavel": true,
+      "falas": [
+        { "id": "f1.clareira.01", "falante": "guerreiro", "texto": "Dizem que a pena dele subiu na gruta." },
+        { "id": "f1.clareira.02", "falante": "guerreiro", "texto": "Subiram folhas. A pena, ninguém viu. Vamos ver no dojo." }
+      ]
+    },
+    {
+      "id": "f1.escadaria", "n": "F15", "titulo": "O torii do vento", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "santuarioEscadaria", "x": 16, "z": 68 },
+      "gatilho": { "evento": "chegar", "alvo": "santuarioEscadaria", "r": 8, "requer": ["historia.despertar"], "naoTem": ["historia.f1.escadaria"] },
+      "grava": ["historia.f1.escadaria"], "duracaoS": 30, "pulavel": true,
+      "falas": [
+        { "id": "f1.escadaria.01", "falante": "rokan", "texto": "O torii só abre para quem ouve o vento. Agora você passa." },
+        { "id": "f1.escadaria.02", "falante": "rokan", "texto": "No dojo está o general dos Kuroha. Desde aquela noite, ele não diz uma palavra." },
+        { "id": "f1.escadaria.03", "falante": "haruki", "texto": "Foi ele quem me derrubou da ponte." },
+        { "id": "f1.escadaria.04", "falante": "rokan", "texto": "Então você já perdeu para ele uma vez. Ótimo. Já viu como ele corta." }
+      ]
+    },
+    {
+      "id": "f1.general.intro", "n": "F16", "titulo": "O General no dojo", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "dojo", "x": 22, "z": 188 },
+      "gatilho": { "evento": "chegar", "alvo": "dojo", "r": 20, "naoTem": ["historia.f1.chefe"] },
+      "grava": [], "duracaoS": 10, "pulavel": true,
+      "falas": [
+        { "id": "f1.general.intro.01", "falante": "haruki", "texto": "Desta vez eu não caio no rio.", "direcao": "Folhas vermelhas. O General, de pé, mão na bainha. Ele não responde. Corte para a luta." }
+      ]
+    },
+    {
+      "id": "f1.general.fim", "n": "F17", "titulo": "O inimigo trágico", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "dojo", "x": 22, "z": 188 },
+      "gatilho": { "evento": "chefeVencido", "encontro": "dojo" },
+      "grava": ["historia.f1.chefe", "historia.fim_floresta"], "da": { "item": "laminaDoSilencio" }, "duracaoS": 60, "pulavel": true,
+      "falas": [
+        { "id": "f1.general.fim.01", "falante": "general", "texto": "Naquela noite, eu te joguei no rio para você viver.", "direcao": "O General ajoelha. Haruki corta a Marca de Cinza na nuca dele." },
+        { "id": "f1.general.fim.02", "falante": "general", "texto": "O herdeiro vive. Sob o salão.", "direcao": "Ele entrega a Lâmina do Silêncio e morre em paz." },
+        { "id": "f1.general.fim.03", "falante": "rokan", "texto": "Ele não era o nosso inimigo. Era o nosso aviso." },
+        { "id": "f1.general.fim.04", "falante": "suzu", "texto": "Haruki.", "direcao": "Pela primeira vez, ela diz o nome dele." },
+        { "id": "f1.general.fim.05", "falante": "suzu", "texto": "Você podia ter matado ele de pé. Não matou." },
+        { "id": "f1.general.fim.06", "falante": "rokan", "texto": "Este dojo foi meu. Agora é de quem não tem para onde ir.", "direcao": "Rokan mostra a pena cinza e a guarda de novo: a cerimônia vem depois (F19)." }
+      ]
+    },
+    {
+      "id": "f1.carta", "n": "F18", "titulo": "A carta na carroça", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "santuarioDojo", "x": 26.5, "z": 164 },
+      "gatilho": { "evento": "tocarNpc", "npc": "gonbei", "santuario": "santuarioDojo", "requer": ["historia.f1.chefe"], "naoTem": ["historia.f1.cartaUme"] },
+      "grava": ["historia.f1.cartaUme"], "da": { "informacao": "in.cartaUme1" }, "duracaoS": 35, "pulavel": true,
+      "falas": [
+        { "id": "f1.carta.01", "falante": "gonbei", "texto": "Chegou carta. Não pergunte de quem. Gonbei não lê o que carrega." },
+        { "id": "f1.carta.02", "falante": "gonbei", "texto": "…Está bem, li o selo. É Kuroha. Mas é dos honestos." },
+        { "id": "f1.carta.03", "falante": "rokan", "texto": "Ume, a tia do Corvo. Ela escreve que Sōta vive.", "direcao": "Rokan lê com a mão boa." },
+        { "id": "f1.carta.04", "falante": "haruki", "texto": "Então eu vou buscar ele." },
+        { "id": "f1.carta.05", "falante": "rokan", "texto": "Vai. Mas não hoje. Hoje você aprende a voltar vivo." },
+        { "id": "f1.carta.06", "falante": "gonbei", "texto": "E Gonbei agora tem boatos. De graça, para o lado certo." }
+      ]
+    },
+    {
+      "id": "f1.asa", "n": "F19", "titulo": "Cerimônia: a pena cinza", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "santuarioDojo", "x": 26.5, "z": 164 },
+      "gatilho": { "evento": "tocarPena", "requer": ["historia.f1.chefe"], "grau": "asa", "nota": "nível 4 + mérito 8 (graduacao-companheiros.md §2.1)" },
+      "grava": ["grau.asa"], "duracaoS": 25, "pulavel": true,
+      "falas": [
+        { "id": "f1.asa.01", "falante": "rokan", "texto": "Asa. Pena cinza. Quer dizer que você luta sem que eu esteja olhando." },
+        { "id": "f1.asa.02", "falante": "rokan", "texto": "Não quer dizer que eu parei de olhar." }
+      ]
+    },
+    {
+      "id": "f1.tsuta", "n": "F20", "titulo": "A Velha da Caça", "tipo": "opcional",
+      "local": { "regiao": "floresta", "ref": "santuarioAldeia", "x": 90, "z": 20 },
+      "gatilho": { "evento": "tocarNpc", "npc": "tsuta", "requer": ["historia.f1.rokan"] },
+      "grava": [], "oferece": ["ms.pocoAldeia", "ms.seteSacas"], "pulavel": true,
+      "falas": [
+        { "id": "f1.tsuta.01", "falante": "tsuta", "texto": "Rapaz de Hinokura. Faz anos que Hinokura não sobe este rio para ajudar ninguém." },
+        { "id": "f1.tsuta.02", "falante": "tsuta", "texto": "O bairro queimado era dos Somaya. O poço guarda as tabuletas dos mortos. Traga.", "missao": "ms.pocoAldeia", "momento": "oferta" },
+        { "id": "f1.tsuta.03", "falante": "tsuta", "texto": "Kurogane diz que leva sete sacas de cada dez. Quero ver isso escrito.", "missao": "ms.seteSacas", "momento": "oferta" },
+        { "id": "f1.tsuta.04", "falante": "tsuta", "texto": "Não abriu nenhuma. Já é mais respeito do que os mercenários tiveram.", "missao": "ms.pocoAldeia", "momento": "concluida" },
+        { "id": "f1.tsuta.05", "falante": "tsuta", "texto": "Sete de dez, na letra deles. Sugiwara não esquece uma conta.", "missao": "ms.seteSacas", "momento": "concluida" },
+        { "id": "f1.tsuta.06", "falante": "tsuta", "texto": "A Suzu fica de olho em você. Fui eu que mandei. Não reclame." }
+      ]
+    },
+    {
+      "id": "f1.nao", "n": "F21", "titulo": "O menino da aldeia", "tipo": "opcional",
+      "local": { "regiao": "floresta", "ref": "santuarioAldeia", "x": 90, "z": 20 },
+      "gatilho": { "evento": "tocarNpc", "npc": "nao", "requer": ["historia.f1.rokan"] },
+      "grava": [], "oferece": "ms.lenhadores", "pulavel": true,
+      "falas": [
+        { "id": "f1.nao.01", "falante": "nao", "texto": "Você é guerreiro? Meu pai está numa gaiola no acampamento. Daigo. Ele é grande.", "missao": "ms.lenhadores", "momento": "oferta" },
+        { "id": "f1.nao.02", "falante": "nao", "texto": "Os mercenários fazem ele cortar cedro de graça. São três gaiolas.", "missao": "ms.lenhadores", "momento": "oferta" },
+        { "id": "f1.nao.03", "falante": "daigo", "texto": "O Nao mandou você? Aquele menino… Sugiwara fica te devendo uma.", "missao": "ms.lenhadores", "momento": "concluida", "direcao": "No acampamento, ao abrir a 3ª gaiola." },
+        { "id": "f1.nao.04", "falante": "daigo", "texto": "Vamos para o dojo. Quem corta cedro sabe segurar porta.", "missao": "ms.lenhadores", "momento": "concluida" }
+      ]
+    },
+    {
+      "id": "f1.kurogane", "n": "F22", "titulo": "Comandante Kurogane", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "acampamento", "x": 98, "z": 100 },
+      "gatilho": { "evento": "chegar", "alvo": "acampamento", "r": 24, "naoTem": ["historia.f1.kurogane"] },
+      "grava": [], "duracaoS": 10, "pulavel": true,
+      "nota": "A fala de fuga só toca depois da luta, na cena da fuga (fases.md §4).",
+      "falas": [
+        { "id": "f1.kurogane.01", "falante": "kurogane", "texto": "Ouro não tem clã, garoto. Mas tem dono. E o dono sou eu.", "momento": "antes" },
+        { "id": "f1.kurogane.02", "falante": "kurogane", "texto": "Isso vai custar caro. Para você.", "momento": "fuga", "direcao": "Ferido, ele foge pela brecha da paliçada. A caixa do imposto fica." }
+      ]
+    },
+    {
+      "id": "f1.gonbei.notas", "n": "F23", "titulo": "As notas do freguês", "tipo": "opcional",
+      "local": { "regiao": "floresta", "ref": "santuarioAldeia", "x": 90, "z": 20 },
+      "gatilho": { "evento": "tocarNpc", "npc": "gonbei", "santuario": "santuarioAldeia", "requer": ["historia.f1.rokan"] },
+      "grava": [], "oferece": "ms.notasArtilheiro", "pulavel": true,
+      "falas": [
+        { "id": "f1.gonbei.notas.01", "falante": "gonbei", "texto": "Um velho freguês perdeu umas notas. Mercenário roubou. Estão na torre de vigia.", "missao": "ms.notasArtilheiro", "momento": "oferta" },
+        { "id": "f1.gonbei.notas.02", "falante": "gonbei", "texto": "Ele pagou adiantado. Gonbei não devolve adiantado. Então você vai buscar.", "missao": "ms.notasArtilheiro", "momento": "oferta" },
+        { "id": "f1.gonbei.notas.03", "falante": "gonbei", "texto": "Guarde com você. O dono está longe, na costa. Um dia você entrega em mãos.", "missao": "ms.notasArtilheiro", "momento": "concluida" }
+      ]
+    },
+    {
+      "id": "f1.gonbei.loja", "n": "F24", "titulo": "Gonbei, ao abrir a loja", "tipo": "opcional",
+      "local": { "regiao": "floresta", "ref": "mascate" },
+      "gatilho": { "evento": "abrirLoja", "sorteio": "uma fala por descanso, sem repetir seguidas" },
+      "grava": [], "pulavel": true,
+      "falas": [
+        { "id": "f1.gonbei.loja.01", "falante": "gonbei", "texto": "Freguês vivo é freguês que volta. Gonbei gosta de você vivo." },
+        { "id": "f1.gonbei.loja.02", "falante": "gonbei", "texto": "Remédio, flecha, corda. Coragem não vendo: essa é por sua conta." },
+        { "id": "f1.gonbei.loja.03", "falante": "gonbei", "texto": "Antes do dojo, Gonbei recomenda dois remédios. Ou três. Gonbei não julga." }
+      ]
+    },
+    {
+      "id": "f1.monge", "n": "F25", "titulo": "O Monge Guardião", "tipo": "cena",
+      "local": { "regiao": "floresta", "ref": "templo", "x": 64, "z": -22 },
+      "gatilho": { "evento": "chegar", "alvo": "templo", "r": 18, "naoTem": ["historia.f1.monge"] },
+      "grava": ["historia.f1.monge"], "duracaoS": 15, "pulavel": true,
+      "nota": "Desvio opcional. A 2ª fala toca depois da vitória e abre o treino do Golpe do Clarão.",
+      "falas": [
+        { "id": "f1.monge.01", "falante": "monge", "texto": "Este templo não é de clã nenhum. Se veio roubar, saia.", "momento": "antes" },
+        { "id": "f1.monge.02", "falante": "monge", "texto": "Você cortou sem ódio. Então posso ensinar o Clarão.", "momento": "depois" }
+      ]
+    }
+  ],
+  "documentos": {
+    "planos.txt.senhaPonte": [
+      "Recibo de soldo. Ponte do rio, três meses.",
+      "Pago pelo Comandante Kurogane, com o imposto de Hinokura.",
+      "Senha das carroças do imposto: «cedro sem nó».",
+      "No verso, a lápis: «Ele nunca troca a senha. Diz que senha nova custa caro.»"
+    ],
+    "planos.txt.listaImposto": [
+      "Imposto do vale de Hinokura, por casa: dez sacas colhidas, sete levadas.",
+      "Três ficam para comer. Nenhuma fica para semear.",
+      "Das sete: duas para o Salão, cinco para o soldo da tropa de Kurogane.",
+      "Selo: um corvo sem pincel, em tinta cinza."
+    ],
+    "planos.txt.cartaUme1": [
+      "Ao mestre de armas que fugiu, pelas mãos de quem não tem nome.",
+      "O herdeiro vive. Está na cela sob o Salão das Duas Asas.",
+      "Meu sobrinho não o mata. Precisa dele vivo. Ainda não sei para quê.",
+      "Escrevo de novo quando as carroças voltarem. — U."
+    ]
+  }
+}
