@@ -310,6 +310,8 @@ static func jornadaInimigo(w, e, dt: float, api) -> bool:
 			e.dormente = true
 			if not guardiao:
 				e.hp = e.maxHp
+			else:
+				e.yaw = e.casa.yaw  # guardião retoma a vigia na direção do posto
 			e.posture = 0.0
 			e.vx = 0.0
 			e.vz = 0.0
