@@ -28,3 +28,19 @@ os testes (`godot --headless --path lamina-godot -s tests/rodar.gd` com 0 falhas
 | Effekseer (efeitos; há plugin para Godot) | próxima onda: efeitos dos combos, finalizações e técnicas | efeitos |
 | Recast Navigation | já usado por dentro do NavigationServer do Godot; útil para NPCs andando sozinhos | NPCs |
 | ozz-animation, Wicked Engine | caminho C++; não servem no Godot (o AnimationTree faz o papel do ozz) | — |
+
+## Equipe da Missão 1 «A Mata Sem Volta» (2026-12-19, atualizado)
+| Agente | Função | Arquivos |
+|---|---|---|
+| Diretor | critica, testa, define «pronto», manda refazer | `production/direcao/**` |
+| Mapa | o mapa inteiro: labirinto, rios, pontes, templos, morros, onde fica cada criatura/guerreiro/perigo | `tools/mata_sem_volta/**`, `data/mata_sem_volta/**`, `data/missoes/m1_prova.json`, `design/missao1/missao.md` |
+| Combate | mecânicas a partir de jogos de PS2/PS3/PS4; arsenal do Haruki; estilos por personagem | `design/gdd/estilos-luta.md` |
+| Simulação e IA | regras, IA, perigos, testes | `sim/**`, `tests/**` |
+| Arte das criaturas | modelos e clipes das criaturas, cores dos clãs | `assets/personagens/monstros/**`, `data/visual_rivais.json` |
+| Animador | clipes novos do Haruki e dos rivais | `coroas/src/lamina/exportar/animacoes.js`, `assets/personagens/*.glb`, `tools/animacao/**` |
+| Som | efeitos, ambiente e música procedurais; autoload `Som` | `audio/**`, `design/audio/**` |
+| Cena e HUD | tela, câmera, HUD, integração de tudo | `game/**`, `project.godot` |
+| Testador / desempenho | smoke, métricas, APK, bugs | `tools/qa/**`, `production/qa/relatorio-qa-*`, `build/` |
+
+Fluxo: cada agente entrega → a sessão principal confere e salva → o Diretor avalia (APTO / NÃO APTO) →
+as ordens de retrabalho voltam ao dono.
