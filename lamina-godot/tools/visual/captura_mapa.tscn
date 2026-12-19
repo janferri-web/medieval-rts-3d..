@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/visual/captura_mapa.gd" id="1_c"]
+
+[node name="CapturaMapa" type="Node3D"]
+script = ExtResource("1_c")
