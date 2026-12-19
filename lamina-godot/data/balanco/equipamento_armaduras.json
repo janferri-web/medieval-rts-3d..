@@ -1,0 +1,216 @@
+{
+  "versao": 1,
+  "doc": "design/gdd/armaduras-ferramentas.md",
+  "partes": ["cabeca", "peito", "bracos", "pernas"],
+  "base": { "nome": "Roupa de baixo (hakama e quimono simples)", "peso": 2.1, "protecao": 0.0 },
+  "inicial": ["palha.cabeca"],
+  "limites": {
+    "protecao": 0.40,
+    "firmeza": [0.60, 1.05],
+    "folego": [0.80, 1.20],
+    "bonus": {
+      "aparoJanela": 0.03,
+      "desgaste": 0.25,
+      "resVeneno": 0.60,
+      "resFrio": 0.60,
+      "resFogo": 0.60,
+      "areia": 0.60,
+      "agua": 0.60,
+      "furtivo": 0.30,
+      "esquiva": 0.08,
+      "postura": 0.25,
+      "essenciaGanho": 0.15
+    }
+  },
+  "legado": { "viagem": [], "acolchoado": ["palha.peito"], "manto": ["palha.pernas"], "couro": ["folhaVermelha.pernas"], "placas": ["folhaVermelha.peito"] },
+  "troca": { "raioCombate": 25, "guardadasPesam": 0.0 },
+  "reforco": {
+    "proposta": true,
+    "niveis": 2,
+    "protecaoPorNivel": 0.10,
+    "pesoPorNivel": 0.05,
+    "onde": ["esconderijo", "santuarioRokan"],
+    "custo": [
+      { "trapos": 3, "ferro": 2, "moedas": 20 },
+      { "trapos": 4, "ferro": 3, "raro": 2, "moedas": 60 }
+    ],
+    "raroPorFase": { "1": "cogumelo", "2": "cristal", "3": "polvora", "4": "cristal", "5": "ferro" }
+  },
+  "conjuntos": {
+    "palha": {
+      "nome": "Traje do Andarilho", "fase": 1, "tema": "leveza e furtividade",
+      "bonus": { "furtivo": 0.10, "esquiva": 0.03 }
+    },
+    "folhaVermelha": {
+      "nome": "Vestes do Dojo das Folhas Vermelhas", "fase": 1, "tema": "guarda e aparo",
+      "bonus": { "aparoJanela": 0.01, "postura": 0.05 }
+    },
+    "lanterna": {
+      "nome": "Couraça das Mil Lanternas", "fase": 2, "tema": "brejo, veneno e água rasa",
+      "bonus": { "resVeneno": 0.25, "agua": 0.25 }
+    },
+    "sal": {
+      "nome": "Armadura do Sal", "fase": 3, "tema": "areia funda e fogo dos naufrágios",
+      "bonus": { "areia": 0.40, "resFogo": 0.20 }
+    },
+    "geada": {
+      "nome": "Manto do Mosteiro da Geada", "fase": 4, "tema": "frio e calma interior",
+      "bonus": { "desgaste": 0.10, "resFrio": 0.30 }
+    },
+    "shirahane": {
+      "nome": "Ō-yoroi das Asas Brancas", "fase": 5, "tema": "proteção máxima do clã",
+      "bonus": { "postura": 0.10, "resFogo": 0.20 }
+    }
+  },
+  "pecas": {
+    "palha.cabeca": {
+      "nome": "Chapéu de Palha do Andarilho", "conjunto": "palha", "parte": "cabeca",
+      "protecao": 0.01, "peso": 0.4, "firmeza": 1.0, "folego": 1.0, "bonus": { "furtivo": 0.05 },
+      "origem": { "tipo": "inicial" },
+      "visual": { "slot": "slot_trajeChapeu", "variante": "chapeu_palha" }
+    },
+    "palha.peito": {
+      "nome": "Quimono de Viagem Remendado", "conjunto": "palha", "parte": "peito",
+      "protecao": 0.02, "peso": 1.0, "firmeza": 1.0, "folego": 1.02, "bonus": { "esquiva": 0.02 },
+      "origem": { "tipo": "mapa", "fase": 1, "local": "Aldeia (casa3)", "legado": "acolchoado" },
+      "visual": { "slot": "slot_gearArmor", "variante": "gearArmor_panoBranco" }
+    },
+    "palha.bracos": {
+      "nome": "Faixas de Pano do Andarilho", "conjunto": "palha", "parte": "bracos",
+      "protecao": 0.01, "peso": 0.2, "firmeza": 1.0, "folego": 1.0, "bonus": { "furtivo": 0.03 },
+      "origem": { "tipo": "loja", "fase": 1, "local": "Aldeia", "preco": 20 },
+      "visual": { "slot": "slot_trajeBracoL+R", "variante": "faixaPano", "novo": true }
+    },
+    "palha.pernas": {
+      "nome": "Perneiras de Palha", "conjunto": "palha", "parte": "pernas",
+      "protecao": 0.02, "peso": 0.5, "firmeza": 1.0, "folego": 1.0, "bonus": { "esquiva": 0.02 },
+      "origem": { "tipo": "mapa", "fase": 1, "local": "perto da Gruta dos Ancestrais", "legado": "manto" },
+      "visual": { "slot": "slot_trajeCanelaL+R", "variante": "palha", "novo": true }
+    },
+
+    "folhaVermelha.cabeca": {
+      "nome": "Hachimaki do Dojo", "conjunto": "folhaVermelha", "parte": "cabeca",
+      "protecao": 0.01, "peso": 0.1, "firmeza": 1.0, "folego": 1.0, "bonus": { "essenciaGanho": 0.03 },
+      "origem": { "tipo": "mestre", "fase": 1, "quem": "Mestre Rokan", "nota": "lição do nível 3" },
+      "visual": { "slot": "slot_trajeChapeu", "variante": "hachimaki", "novo": true }
+    },
+    "folhaVermelha.peito": {
+      "nome": "Dō de Couro das Folhas Vermelhas", "conjunto": "folhaVermelha", "parte": "peito",
+      "protecao": 0.07, "peso": 3.2, "firmeza": 0.92, "folego": 0.98, "bonus": { "aparoJanela": 0.005 },
+      "origem": { "tipo": "mapa", "fase": 1, "local": "Dojo das Folhas Vermelhas (fundo do dojo)", "legado": "placas" },
+      "visual": { "slot": "slot_gearArmor", "variante": "gearArmor_couroEscuro", "ombreiras": true }
+    },
+    "folhaVermelha.bracos": {
+      "nome": "Kote de Couro Laqueado", "conjunto": "folhaVermelha", "parte": "bracos",
+      "protecao": 0.03, "peso": 0.8, "firmeza": 0.96, "folego": 1.0, "bonus": { "aparoJanela": 0.01 },
+      "origem": { "tipo": "loja", "fase": 1, "local": "Escadaria dos Espíritos", "preco": 60 },
+      "visual": { "slot": "slot_trajeBracoL+R", "variante": "koteCouro", "novo": true }
+    },
+    "folhaVermelha.pernas": {
+      "nome": "Suneate de Couro", "conjunto": "folhaVermelha", "parte": "pernas",
+      "protecao": 0.03, "peso": 1.0, "firmeza": 0.98, "folego": 1.0, "bonus": { "postura": 0.03 },
+      "origem": { "tipo": "mapa", "fase": 1, "local": "perto do Acampamento", "legado": "couro" },
+      "visual": { "slot": "slot_trajeCanelaL+R", "variante": "couro", "novo": true }
+    },
+
+    "lanterna.cabeca": {
+      "nome": "Jingasa Laqueado das Palafitas", "conjunto": "lanterna", "parte": "cabeca",
+      "protecao": 0.02, "peso": 0.6, "firmeza": 1.0, "folego": 1.0, "bonus": { "resVeneno": 0.10 },
+      "origem": { "tipo": "loja", "fase": 2, "preco": 60 },
+      "visual": { "slot": "slot_trajeChapeu", "variante": "chapeu_couroEscuro" }
+    },
+    "lanterna.peito": {
+      "nome": "Couraça de Juncos Trançados", "conjunto": "lanterna", "parte": "peito",
+      "protecao": 0.07, "peso": 2.6, "firmeza": 0.94, "folego": 1.03, "bonus": { "resVeneno": 0.15, "agua": 0.10 },
+      "origem": { "tipo": "missao", "fase": 2, "nota": "missão das palafitas" },
+      "visual": { "slot": "slot_gearArmor", "variante": "gearArmor_palhaVelha" }
+    },
+    "lanterna.bracos": {
+      "nome": "Braçadeiras de Escama de Carpa", "conjunto": "lanterna", "parte": "bracos",
+      "protecao": 0.03, "peso": 0.7, "firmeza": 0.97, "folego": 1.0, "bonus": { "resVeneno": 0.10 },
+      "origem": { "tipo": "chefe", "fase": 2, "quem": "Ronin das Lanternas" },
+      "visual": { "slot": "slot_trajeBracoL+R", "variante": "escamaCarpa", "novo": true }
+    },
+    "lanterna.pernas": {
+      "nome": "Grevas de Junco", "conjunto": "lanterna", "parte": "pernas",
+      "protecao": 0.03, "peso": 1.0, "firmeza": 1.0, "folego": 1.0, "bonus": { "agua": 0.25 },
+      "origem": { "tipo": "loja", "fase": 2, "preco": 70 },
+      "visual": { "slot": "slot_trajeCanelaL+R", "variante": "junco", "novo": true }
+    },
+
+    "sal.cabeca": {
+      "nome": "Kabuto de Ferro Salgado", "conjunto": "sal", "parte": "cabeca",
+      "protecao": 0.04, "peso": 1.4, "firmeza": 0.98, "folego": 1.0, "bonus": { "resFogo": 0.10 },
+      "origem": { "tipo": "chefe", "fase": 3, "quem": "Comandante Akagane" },
+      "visual": { "slot": "slot_gearHelm", "variante": "gearHelm_ferro", "novoNoHeroi": true }
+    },
+    "sal.peito": {
+      "nome": "Dō de Placas Laqueadas do Porto", "conjunto": "sal", "parte": "peito",
+      "protecao": 0.10, "peso": 4.0, "firmeza": 0.88, "folego": 0.97, "bonus": { "postura": 0.05 },
+      "origem": { "tipo": "loja", "fase": 3, "preco": 220 },
+      "visual": { "slot": "slot_gearArmor", "variante": "gearArmor_laca", "ombreiras": true }
+    },
+    "sal.bracos": {
+      "nome": "Kote de Cota Fina", "conjunto": "sal", "parte": "bracos",
+      "protecao": 0.03, "peso": 0.9, "firmeza": 0.97, "folego": 1.0, "bonus": { "resFogo": 0.10 },
+      "origem": { "tipo": "missao", "fase": 3, "nota": "missão dos remadores" },
+      "visual": { "slot": "slot_trajeBracoL+R", "variante": "cotaFina", "novo": true }
+    },
+    "sal.pernas": {
+      "nome": "Haidate de Couro de Tubarão", "conjunto": "sal", "parte": "pernas",
+      "protecao": 0.04, "peso": 1.5, "firmeza": 0.98, "folego": 1.0, "bonus": { "areia": 0.30 },
+      "origem": { "tipo": "chefe", "fase": 3, "quem": "Monge do Sal" },
+      "visual": { "slot": "slot_trajeCoxaL+R", "variante": "couroTubarao", "novoNoHeroi": true }
+    },
+
+    "geada.cabeca": {
+      "nome": "Capuz de Lã do Mosteiro", "conjunto": "geada", "parte": "cabeca",
+      "protecao": 0.02, "peso": 0.5, "firmeza": 1.0, "folego": 1.0, "bonus": { "resFrio": 0.15, "desgaste": 0.05 },
+      "origem": { "tipo": "mestre", "fase": 4, "quem": "Abade do Sino", "local": "Tsujimachi" },
+      "visual": { "slot": "slot_trajeChapeu", "variante": "capuzLa", "novo": true }
+    },
+    "geada.peito": {
+      "nome": "Manto Acolchoado da Geada", "conjunto": "geada", "parte": "peito",
+      "protecao": 0.08, "peso": 3.0, "firmeza": 0.92, "folego": 1.0, "bonus": { "resFrio": 0.20, "desgaste": 0.05 },
+      "origem": { "tipo": "loja", "fase": 4, "preco": 260 },
+      "visual": { "slot": "slot_gearArmor", "variante": "gearArmor_mantoGeada", "novo": true }
+    },
+    "geada.bracos": {
+      "nome": "Luvas de Pele de Serau", "conjunto": "geada", "parte": "bracos",
+      "protecao": 0.03, "peso": 0.6, "firmeza": 0.98, "folego": 1.0, "bonus": { "resFrio": 0.10 },
+      "origem": { "tipo": "missao", "fase": 4, "nota": "missão das pontes de corda" },
+      "visual": { "slot": "slot_trajeBracoL+R", "variante": "pele", "novo": true }
+    },
+    "geada.pernas": {
+      "nome": "Grevas Forradas de Lã", "conjunto": "geada", "parte": "pernas",
+      "protecao": 0.04, "peso": 1.3, "firmeza": 0.98, "folego": 1.0, "bonus": { "resFrio": 0.15 },
+      "origem": { "tipo": "chefe", "fase": 4, "quem": "Monge da Avalanche" },
+      "visual": { "slot": "slot_trajeCanelaL+R", "variante": "la", "novo": true }
+    },
+
+    "shirahane.cabeca": {
+      "nome": "Kabuto da Pena Branca", "conjunto": "shirahane", "parte": "cabeca",
+      "protecao": 0.06, "peso": 2.0, "firmeza": 0.97, "folego": 1.0, "bonus": { "postura": 0.05 },
+      "origem": { "tipo": "missao", "fase": 5, "nota": "arsenal do clã (etapa do levante)" },
+      "visual": { "slot": "slot_gearHelm", "variante": "gearHelm_odoshi", "novoNoHeroi": true }
+    },
+    "shirahane.peito": {
+      "nome": "Dō das Asas Brancas", "conjunto": "shirahane", "parte": "peito",
+      "protecao": 0.14, "peso": 6.0, "firmeza": 0.80, "folego": 0.88, "bonus": { "postura": 0.05, "resFogo": 0.10 },
+      "origem": { "tipo": "chefe", "fase": 5, "quem": "Tadamasa, o Ancião de Cinza" },
+      "visual": { "slot": "slot_gearArmor", "variante": "gearArmor_odoshi", "ombreiras": true }
+    },
+    "shirahane.bracos": {
+      "nome": "Kote do Clã", "conjunto": "shirahane", "parte": "bracos",
+      "protecao": 0.05, "peso": 1.5, "firmeza": 0.95, "folego": 1.0, "bonus": { "aparoJanela": 0.005 },
+      "origem": { "tipo": "loja", "fase": 5, "preco": 300 },
+      "visual": { "slot": "slot_trajeBracoL+R", "variante": "koteFerro", "novo": true }
+    },
+    "shirahane.pernas": {
+      "nome": "Haidate e Suneate do Clã", "conjunto": "shirahane", "parte": "pernas",
+      "protecao": 0.07, "peso": 3.0, "firmeza": 0.95, "folego": 0.97, "bonus": {},
+      "origem": { "tipo": "chefe", "fase": 5, "quem": "Comandante Kurogane" },
+      "visual": { "slot": "slot_trajeCoxaL+R", "variante": "odoshi", "novoNoHeroi": true }
+    }
+  }
+}

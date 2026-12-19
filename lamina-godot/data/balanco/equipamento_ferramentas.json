@@ -1,0 +1,68 @@
+{
+  "versao": 1,
+  "doc": "design/gdd/armaduras-ferramentas.md",
+  "notas": "Efeitos de kunai, shuriken, bombas de fumaça e fogo e remédios: fonte em inventario.json (inventario-criacao.md §2.4). Aqui ficam a graduação, o cinto, a receita e os itens novos.",
+  "graus": ["semGrau", "pena", "asa", "voo", "ceu", "general"],
+  "cinto": { "porGrau": { "semGrau": 2, "pena": 2, "asa": 3, "voo": 4, "ceu": 4, "general": 4 }, "maximo": 4 },
+  "ferramentas": {
+    "kunai": {
+      "nome": "Kunai", "tipo": "arremesso", "cinto": 1, "pilha": 12, "preco": 6,
+      "grau": "semGrau", "receita": "kunai", "aprende": { "inicial": true }
+    },
+    "shuriken": {
+      "nome": "Shuriken", "tipo": "arremesso", "cinto": 1, "pilha": 20, "preco": 3,
+      "grau": "semGrau", "receita": "shuriken", "aprende": { "item": "roloShinobi" }
+    },
+    "bombaFumaca": {
+      "nome": "Bomba de Fumaça", "tipo": "bomba", "cinto": 1, "pilha": 5, "preco": 15,
+      "grau": "semGrau", "receita": "bombaFumaca", "aprende": { "inicial": true }
+    },
+    "bombaFogo": {
+      "nome": "Bomba de Fogo", "tipo": "bomba", "cinto": 1, "pilha": 5, "preco": 30,
+      "grau": "pena", "receita": "bombaFogo", "aprende": { "item": "notaArtilheiro" }
+    },
+    "bombaGelo": {
+      "nome": "Bomba de Gelo", "tipo": "bomba", "cinto": 1, "pilha": 5, "preco": 28, "novo": true,
+      "grau": "voo", "receita": "bombaGelo", "aprende": { "item": "cartaDaSuzu" },
+      "receitaNova": { "produto": "bombaGelo", "rende": 1, "ingredientes": { "cristal": 1, "polvora": 1, "trapos": 1 },
+                       "onde": ["santuario"] },
+      "efeito": { "uso": 0.45, "alcance": 10, "r": 3.0, "dano": 10, "postura": 20,
+                  "status": [ { "id": "lento", "t": 3.0, "vel": 0.6 } ],
+                  "apagaFogo": true, "elemento": null }
+    },
+    "sino": {
+      "nome": "Sino de Distração", "tipo": "isca", "cinto": 1, "pilha": 5, "preco": 8, "novo": true,
+      "grau": "pena", "receita": "sino", "aprende": { "inicial": true },
+      "receitaNova": { "produto": "sino", "rende": 2, "ingredientes": { "ferro": 1, "trapos": 1 },
+                       "onde": ["santuario", "campo"] },
+      "efeito": { "uso": 0.4, "alcance": 10, "toca": 6.0, "raioOuvir": 12.0, "recolhe": 20,
+                  "afeta": ["dormindo", "procurando"], "ignora": ["chefe", "mini"] }
+    },
+    "corda": {
+      "nome": "Corda com Gancho", "tipo": "ferramenta", "cinto": 0, "pilha": 1, "preco": null, "novo": true,
+      "unica": true, "grau": "asa", "receita": "corda", "aprende": { "item": "roloDoGancho" },
+      "receitaNova": { "produto": "corda", "rende": 1, "ingredientes": { "trapos": 4, "ferro": 2, "bambu": 2 },
+                       "onde": ["santuario"], "umaVez": true },
+      "efeito": { "uso": "interagir", "alcance": 9.0, "tempo": 1.2, "folego": 15, "iframes": false }
+    },
+    "remedioCura": {
+      "nome": "Remédio de Cura", "tipo": "remedio", "cinto": 1, "pilha": 5, "preco": 30,
+      "grau": "semGrau", "receita": "remedioCura", "aprende": { "inicial": true }
+    },
+    "antidoto": {
+      "nome": "Antídoto", "tipo": "remedio", "cinto": 1, "pilha": 5, "preco": 24,
+      "grau": "semGrau", "receita": "antidoto", "aprende": { "inicial": true }
+    },
+    "tonicoFolego": {
+      "nome": "Tônico de Fôlego", "tipo": "remedio", "cinto": 1, "pilha": 5, "preco": 24,
+      "grau": "semGrau", "receita": "tonicoFolego", "aprende": { "inicial": true }
+    },
+    "chaCalma": {
+      "nome": "Chá da Calma", "tipo": "remedio", "cinto": 0, "pilha": 3, "preco": 20, "novo": true, "proposta": true,
+      "grau": "pena", "receita": "chaCalma", "aprende": { "inicial": true },
+      "receitaNova": { "produto": "chaCalma", "rende": 1, "ingredientes": { "erva": 2, "mel": 1 },
+                       "onde": ["santuario", "campo"] },
+      "efeito": { "uso": 1.2, "foraDeCombate": true, "desgaste": -20 }
+    }
+  }
+}
