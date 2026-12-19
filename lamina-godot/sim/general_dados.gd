@@ -1,0 +1,70 @@
+# GERADO por lamina-godot/tools/trace-gerar-dados.mjs a partir de coroas/src/lamina/general/config.js. Não edite à mão:
+# mude o JS e rode o gerador de novo.
+extends RefCounted
+
+static var GENERAL = {
+	"name": "General Silencioso",
+	"model": "cav_pesada",
+	"weapon": "katana",
+	"tint": {"primary": "#2f363d", "secondary": "#6b1a1a", "skin": "#c79f80", "hair": "#dedad2"},
+	"hp": 1350.0,
+	"posture": 700.0,
+	"radius": 0.48,
+	"scale": 0.98,
+	"walk": 1.6,
+	"run": 5.2,
+	"regen": 22.0,
+	"armor": 0.5,
+	"poise": true,
+	"souls": 10.0,
+	"finisherDmg": 0.12,
+	"issenStagger": 0.3,
+	"issenCd": 16.0,
+	"arrowPost": 0.5,
+	"reward": {"souls": 14.0, "heal": 1.0, "focus": 3.0},
+	"parriedT": 0.7,
+	"think": {"ring": 4.0, "near": 3.2, "far": 7.5, "every": [0.4, 0.8], "everyNear": [0.25, 0.5], "firstDelay": 1.0},
+	"intro": 1.8,
+	"globalCd": 1.0,
+	"phase2": {"at": 0.5, "speed": 0.86, "stanceK": 0.7, "pose": 1.4},
+	"stance": {"cd": 3.0, "hold": [1.6, 3.0], "zone": 2.6, "turn": 2.2, "arc": 80.0, "minDist": 2.6},
+	"counter": {"clip": "gnDraw", "wind": 0.18, "act": 0.07, "dur": 0.62, "dmg": 20.0, "post": 0.0, "range": 3.3, "sweep": [80.0, -75.0], "lunge": 1.8, "track": 0.1},
+	"guard": {"arc": 75.0, "light": 0.45, "perRead": 0.12, "heavy": 0.25, "post": 0.35, "heavyPost": 0.8, "riposte": 0.35, "riposteRead": 0.12, "dur": 0.3},
+	"read": {"max": 3.0, "decay": 9.0},
+	"arrowCut": {"chance": 0.55, "gap": 0.45, "arc": 70.0},
+	"combos": [
+		["draw", "back"],
+		["rise", "down"],
+		["draw", "back", "down"],
+		["draw", "back", "thrust"]
+	],
+	"strikes": {
+		"draw": {"clip": "gnDraw", "wind": 0.22, "act": 0.08, "dur": 0.5, "dmg": 13.0, "range": 3.0, "sweep": [80.0, -70.0], "lunge": 1.4, "track": 0.15},
+		"back": {"clip": "gnBack", "wind": 0.2, "act": 0.08, "dur": 0.5, "dmg": 12.0, "range": 3.0, "sweep": [-80.0, 70.0], "lunge": 0.8, "track": 0.13},
+		"rise": {"clip": "gnRise", "wind": 0.24, "act": 0.08, "dur": 0.56, "dmg": 14.0, "range": 2.9, "sweep": [45.0, -35.0], "lunge": 1.2, "track": 0.16},
+		"down": {"clip": "gnDown", "wind": 0.36, "act": 0.07, "dur": 0.74, "dmg": 20.0, "range": 3.1, "sweep": [-10.0, 10.0], "lunge": 1.0, "track": 0.26, "heavy": true},
+		"thrust": {"clip": "gnThrust", "wind": 0.46, "act": 0.1, "dur": 0.86, "dmg": 24.0, "range": 3.9, "sweep": [-12.0, 12.0], "lunge": 2.4, "track": 0.32, "red": true, "knock": true},
+		"riposte": {"clip": "gnBack", "wind": 0.16, "act": 0.08, "dur": 0.6, "dmg": 16.0, "range": 3.0, "sweep": [-80.0, 70.0], "lunge": 0.9, "track": 0.1}
+	},
+	"feint": 0.3,
+	"sheath": {"dur": 0.62, "click": 0.5},
+	"iai": {"cd": 5.5, "minDist": 3.6, "maxDist": 11.0, "wind": 0.6, "speed": 32.0, "past": 2.6, "width": 0.75, "after": 0.3, "sheath": 0.55, "dmg": 30.0, "post": 0.0},
+	"flash": {"cd": 4.2, "minDist": 5.5, "wind": 0.5, "recover": 0.55, "speed": 19.0, "width": 3.0, "height": 1.7, "low": 0.55, "len": 24.0, "dmg": 15.0, "fan": 16.0},
+	"leap": {
+		"cd": 6.5,
+		"minDist": 4.2,
+		"maxDist": 9.0,
+		"wind": 0.26,
+		"air": 0.62,
+		"h": 2.5,
+		"dmg": 22.0,
+		"r": 2.2,
+		"arc": 150.0,
+		"recover": 0.7,
+		"back": {"dist": 4.5, "air": 0.5, "h": 1.6}
+	},
+	"final": {"cd": 16.0, "minDist": 3.5, "maxDist": 10.0, "wind": 0.8, "passes": 3.0, "gap": 0.22, "dmg": 14.0, "sheath": 0.7},
+	"hurt": {"backhop": 0.5},
+	"afterBackleap": {"stance": 2.0, "iai": 1.6, "flash": 0.8, "leap": 0.9},
+	"sheathHop": 0.3
+}
