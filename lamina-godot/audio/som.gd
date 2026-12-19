@@ -16,6 +16,10 @@ extends Node
 const TABELA := "res://audio/eventos.json"
 const BASE := "res://audio/"
 const SILENCIO_DB := -60.0
+## Som do jogo ligado? Configuração de projeto "lamina/som" (padrão: desligado,
+## decisão do usuário em 2026-12-19: os sons atuais saem todos). Desligado, nada carrega,
+## nenhum tocador é criado e toda a API vira no-op.
+var ligado := false
 
 ## Eventos carregados: nome → Dictionary (parâmetros + "streams": Array[AudioStream]).
 var eventos: Dictionary = {}
@@ -55,6 +59,11 @@ var _abafa_dur := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	ligado = bool(ProjectSettings.get_setting("lamina/som", false))
+	if not ligado:
+		AudioServer.set_bus_mute(0, true)
+		set_process(false)
+		return
 	_rng.seed = 1
 	carregar(TABELA)
 	_criar_barramentos()
@@ -233,6 +242,8 @@ func parar_laco(chave: String, fade := 0.4) -> void:
 ## Passos por distância: chame a cada quadro com a posição do pé/ator e a superfície
 ## ("terra", "folhas", "agua", "pedra"). Passada maior correndo. Use parar_andar ao sumir.
 func andar(chave: String, pos: Vector3, superficie := "terra", volume := 0.0) -> void:
+	if not ligado:
+		return
 	var P: Dictionary = _cfg.get("passo", {})
 	var a = _andar.get(chave)
 	if a == null:
@@ -259,6 +270,8 @@ func parar_andar(chave: String) -> void:
 
 ## Troca o leito de ambiente ("floresta", "nevoa"; "" = silêncio) com fade cruzado.
 func ambiente(nome: String) -> void:
+	if not ligado:
+		return
 	if nome == _amb_nome:
 		return
 	_amb_nome = nome
