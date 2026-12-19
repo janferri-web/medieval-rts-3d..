@@ -34,6 +34,33 @@ export function bot(w) {
     const dx = p.x - s.x, dz = p.z - s.z, l = Math.hypot(dx, dz) || 1;
     if (l < 2.2 && (dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw)) / l > 0.5) return { ...inp, dodge: true, mx: -Math.cos(s.yaw), mz: Math.sin(s.yaw) };
   }
+  // general: o saque que atravessa → esquiva de lado na hora da passagem (erra um em cada quatro);
+  // o salto com corte → defende no pouso
+  for (const e of foes) {
+    const k = e.iai;
+    if (k && p.state !== "dodge") {
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      const soon = (k.phase === "wind" && k.windT - e.st < 0.12 && k.i === 0) || (k.phase === "turn" && k.turnT - e.st < 0.1) || (k.phase === "dash" && !k.checked && d < 4);
+      if (soon && (e.id + k.i + Math.floor(w.t)) % 4 !== 0) {
+        const ax = p.x - e.x, az = p.z - e.z, l = Math.hypot(ax, az) || 1;
+        return { ...inp, dodge: true, mx: -az / l, mz: ax / l };
+      }
+    }
+    if (e.leap && !e.leap.back && e.leap.phase === "air" && e.leap.air - e.st < 0.14 && Math.hypot(e.x - p.x, e.z - p.z) < 4) {
+      const first = !bot.blocking;
+      bot.blocking = true;
+      return { ...inp, block: true, blockPressed: first };
+    }
+  }
+  // arco de ar vindo: defende (não é vermelho)
+  for (const s of w.gnWaves ?? []) {
+    const dx = p.x - s.x, dz = p.z - s.z, l = Math.hypot(dx, dz) || 1;
+    if (l < 3.2 && (dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw)) / l > 0.4) {
+      const first = !bot.blocking;
+      bot.blocking = true;
+      return { ...inp, block: true, blockPressed: first };
+    }
+  }
   bot.blocking = false;
   const broken = foes.find((e) => e.state === "broken");
   if (broken && Math.hypot(broken.x - p.x, broken.z - p.z) < 2.6) return { ...inp, light: true };

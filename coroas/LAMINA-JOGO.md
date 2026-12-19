@@ -215,6 +215,34 @@ Arquivos (trocáveis por um modelo definitivo):
 - `src/lamina/dunas/view.js`: a areia no estilo do anime. Um material de cel shading com faixas claras e escuras que correm no sentido do fluxo, grão fino e bordas que esfarelam (nada de superfícies lisas), aplicado a fitas e massas que se deformam a cada quadro: fitas girando em volta dele, a areia subindo onde o golpe bate, parede, esferas, braços com dedos, casulo, ondas e monte do clone. Mais grãos soltos e nuvens de poeira macias nos impactos. A própria superfície ondula em calombos que escorrem (relevo no material), e os contornos (topo da parede, crista das ondas, a areia que sobe na defesa) se abrem em línguas irregulares. Referência: cenas do anime (areia que escorre, fitas em volta do corpo, defesa que sobe sozinha no ponto do golpe, poeira em “couve-flor”).
 - Teste direto: botão na tela inicial ou, no console, `__lamina.start("dunas")` e `__lamina.forceDunas(world, chefe, "surge" | "shield" | "blast" | "coffin" | "tsunami" | "clone")`.
 
+## Chefe: General Silencioso
+
+Confronto independente (botão «Desafio: General Silencioso» na tela inicial). Inspirado no estilo de um samurai veterano de anime e jogos de luta: velho general de poucas palavras, que luta com a katana na bainha e saca só no instante do corte (iaijutsu). Não fala nem provoca. Quando o corte acerta, a tela fica em tinta preto e branco até o clique da lâmina voltando à bainha.
+Números em `src/lamina/general/config.js`. Vida 1350, postura 700.
+
+| Técnica | Como funciona | Como reagir |
+|---|---|---|
+| Postura de saque | agacha, pé direito à frente, mão no cabo; a zona (2,6 m) aparece no chão. Quem entra de frente leva o contra-saque (20 de dano) antes de terminar o golpe. Na postura ele apara qualquer golpe de frente e devolve na hora | não entrar de frente: esperar ou dar a volta (ele gira devagar). Pelas costas o golpe entra e ele salta para longe. Flecha também serve, mas ele corta as que vêm de frente |
+| Combos rápidos | saque horizontal, revés, corte subindo, corte descendo (pesado) e estocada (vermelha, impossível de aparar, derruba). Entre os golpes devolve a lâmina à bainha com um clique | aparar os brancos no tempo; na estocada vermelha, esquivar de lado |
+| Aparo com a lâmina | parado ou circulando, apara parte dos cortes leves (45%) e menos os pesados (25%); cada choque o faz «ler» o seu ritmo (aparar sobe até +36%; volta a cair com o tempo ou quando um golpe forte o surpreende). Às vezes devolve logo (riposta) | variar: o **chute abre a guarda** (ele cambaleia); golpes fortes e o Golpe do Clarão quebram a leitura |
+| Corte de flechas | de frente corta parte das flechas no ar (intervalo de 0,45 s; na postura, todas) | atirar pelas costas ou logo depois de um corte |
+| Iai — travessia | pose baixa com brilho no cabo (0,6 s, preparação vermelha); atravessa o campo a 32 m/s e para do outro lado de costas. Quem estava no caminho fica **marcado** e o dano (30, derruba) só vem no clique da bainha | esquivar rolando de lado bem na saída (o rolamento passa por dentro dele sem dano); pular também passa por cima |
+| Corte à distância | saca de longe e lança um arco de ar baixo e largo (15 de dano); na fase 2 são três em leque | bloquear ou sair da linha |
+| Salto | salta até 2,5 m e corta no pouso (área, 22 de dano). Depois de ser atingido salta para trás e retoma a postura de longe | sair da área ou bloquear; o recuo dele abre espaço para iai e corte à distância |
+| Fase 2 e Corte Final | com metade da vida faz uma pausa, mais rápido (14%) e com recargas menores. Corte Final: três travessias seguidas, as marcas somam e explodem juntas no clique (3 × 14) | as mesmas esquivas, três vezes |
+
+- **Ritmo:** de perto luta no básico (combos curtos, aparo e riposta, clique da bainha). A postura de saque, o iai, o corte à distância e o salto ficam para quando há distância, quase sempre depois de saltar para trás.
+- **Ao receber dano:** golpes leves não o derrubam (armadura pesada e postura firme); durante iai, Corte Final e salto não é interrompido. Pesados, chute e postura quebrada o fazem cambalear; o Fim do Duelo tira 12% e ele se levanta. O Golpe do Clarão o abala uma vez a cada 16 s.
+- **Derrota:** ajoelha apoiado na espada; recompensa única; arcos em voo somem.
+
+Arquivos (trocáveis por um modelo definitivo):
+- `src/lamina/general/config.js`: números;
+- `src/lamina/general/brain.js`: estados, aparo, corte de flechas, travessia com marca, arcos, salto e fase 2;
+- `src/lamina/general/katana.js`: katana curva (hamon, tsuba, cabo trançado) e bainha;
+- `src/anim/GeneralClips.ts`: animações (prefixo `gn`): postura de saque, saques, volta à bainha, travessia, salto, aparo, dano, quebra e morte;
+- `src/lamina/general/view.js`: espada que alterna entre a mão e a bainha (desliza pelo eixo da bainha no saque e na volta), a mão presa ao cabo, zona da postura, rastro da travessia, marca do corte, tinta preto e branco, arcos e faíscas.
+- Teste direto: botão na tela inicial ou, no console, `__lamina.start("general")` e `__lamina.forceGeneral(world, chefe, "combo" | "stance" | "iai" | "final" | "flash" | "leap" | "backleap" | "phase2")`.
+
 ## Câmera
 
 - **Padrão:** um pouco alta e afastada, quase centrada no herói (estilo PS2).

@@ -16,6 +16,8 @@ import { nevoaFoes } from './nevoa/config.js';
 import { nevoaBrain, cloneBrain, nevoaWorld, nevoaDeath, burstClone, nevoaAction } from './nevoa/brain.js';
 import { dunasFoes } from './dunas/config.js';
 import { dunasBrain, sandCloneBrain, dunasWorld, dunasDeath, dunasAction, shieldCovers, shieldPoint, autoGuard } from './dunas/brain.js';
+import { generalFoes } from './general/config.js';
+import { generalBrain, generalWorld, generalDeath, generalAction, swordGuard, cutArrow } from './general/brain.js';
 
 export const TUNING = {
   player: {
@@ -159,6 +161,8 @@ export const FOES = {
   ...nevoaFoes(),
   // chefe da areia e o clone de areia: configuração central em ./dunas/config.js
   ...dunasFoes(),
+  // general do saque (iai): configuração central em ./general/config.js
+  ...generalFoes(),
 };
 
 export const WAVES = [
@@ -173,6 +177,8 @@ export const WAVES = [
 export const NEVOA_WAVES = [{ name: 'Espadachim da Névoa', foes: ['nevoa'] }];
 /** Desafio direto: o confronto com o Guardião das Dunas (chefe independente). */
 export const DUNAS_WAVES = [{ name: 'Guardião das Dunas', foes: ['dunas'] }];
+/** Desafio direto: o duelo com o General Silencioso (mestre do saque). */
+export const GENERAL_WAVES = [{ name: 'General Silencioso', foes: ['general'] }];
 
 export const DIFFICULTY = {
   facil: { tokens: 1, dmg: 0.6, cooldown: [2.0, 3.6], react: 0.6 },
@@ -382,6 +388,7 @@ export function step(w, rdt, input = emptyInput()) {
   physics(w, dt);
   nevoaWorld(w, dt, API);
   dunasWorld(w, dt, API);
+  generalWorld(w, dt, API);
   updateArrows(w, dt);
   updateSouls(w, dt);
   if (w.player.hp <= 0 && w.state === 'play') {
@@ -1070,6 +1077,8 @@ function hitEnemy(w, p, e, m) {
     w.hitstop = Math.max(w.hitstop, TUNING.hitstop.block);
     return;
   }
+  // lâmina do general: apara de frente (e na postura de saque devolve na hora)
+  if (F.swordGuard && swordGuard(w, e, m, dirYaw, API)) return;
   const front = Math.abs(wrap(e.yaw - (dirYaw + Math.PI))) < 1.2;
   // guarda do inimigo (escudo/espada): defende cortes leves de frente
   const guarding = front && (e.state === 'guard' || ((e.state === 'circle' || e.state === 'idle' || e.state === 'recover') && w.rand() < F.guard * 0.5));
@@ -1175,6 +1184,7 @@ function kill(w, e, dirYaw, push) {
   }
   if (e.F.brain === 'nevoa') nevoaDeath(w, e);
   if (e.F.brain === 'dunas') dunasDeath(w, e, API);
+  if (e.F.brain === 'general') generalDeath(w, e);
   // recompensa única do chefe: vida e foco cheios e uma chuva de almas, uma vez por confronto
   const R = e.F.reward;
   if (R && !w.rewarded[e.type]) {
@@ -1298,7 +1308,8 @@ function enemyHitsPlayer(w, e, atk) {
   const dirYaw = yawTo(e, p);
   if (!p.alive || p.state === 'captured') return;
   // esquiva: invulnerável; perfeita se o golpe chega no começo da esquiva
-  if (p.iframes > 0 && !(p.state === 'duck' && atk.low)) {
+  // `sure`: corte que já passou (o saque do general chega no clique da bainha): esquivar agora não adianta
+  if (p.iframes > 0 && !atk.sure && !(p.state === 'duck' && atk.low)) {
     if (((p.state === 'dodge' && p.st <= TUNING.dodge.perfect) || (p.state === 'duck' && p.st <= TUNING.duck.perfect)) && !p.perfectChecked) {
       p.perfectChecked = true;
       p.counterT = TUNING.dodge.counterWindow;
@@ -1315,6 +1326,13 @@ function enemyHitsPlayer(w, e, atk) {
     if (sincePress <= TUNING.parryWindow) {
       // aparo perfeito
       w.stats.parries++;
+      if (atk.proj) {
+        // projétil (arco de ar): desviado, sem efeito em quem lançou
+        p.focus = Math.min(TUNING.player.focusMax, p.focus + 0.25);
+        w.hitstop = TUNING.hitstop.parry;
+        w.events.push({ type: 'parry', who: e.id, by: p.id, x: p.x + Math.sin(dirYaw + Math.PI) * 0.6, z: p.z + Math.cos(dirYaw + Math.PI) * 0.6, dir: dirYaw, proj: true });
+        return;
+      }
       e.posture += 38 * (e.F.boss ? 0.8 : 1);
       e.postureDelay = 2;
       p.focus = Math.min(TUNING.player.focusMax, p.focus + 0.25);
@@ -1611,7 +1629,7 @@ function updateEnemy(w, e, dt) {
       break;
     case 'parried':
       damp(e, dt, 9);
-      if (e.st > 0.95) setState(e, 'circle');
+      if (e.st > (F.parriedT ?? 0.95)) setState(e, 'circle');
       break;
     case 'broken':
       damp(e, dt, 8);
@@ -2106,6 +2124,7 @@ function arrowHit(w, a, e, head, x, y, z) {
     return 'blocked';
   }
   if (F.autoGuard && a.kind !== 'rain' && autoGuard(w, e, strong || a.blast || a.thunder ? 'strongArrow' : 'arrow', dirYaw, y, API)) return 'blocked';
+  if (F.arrowCut && a.kind !== 'rain' && !a.blast && cutArrow(w, e, a, dirYaw, strong, API)) return 'blocked';
   if (a.kind !== 'rain' && !a.blast && front) {
     const shield = e.type === 'soldado' || !!F.arrowShield;
     const parry = e.type === 'capitao';
@@ -2435,6 +2454,8 @@ function separateBodies(w, passes) {
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j];
       if (a.state === 'finisher' || b.state === 'finisher' || a.state === 'vault' || b.state === 'vault') continue;
+      // o saque que atravessa: o general passa pelo corpo do adversário
+      if (a.ghost || b.ghost) continue;
       if (Math.abs(a.y - b.y) > 0.9) continue;
       const dx = b.x - a.x, dz = b.z - a.z;
       const r = a.radius + b.radius;
@@ -2458,6 +2479,8 @@ const AIRBORNE_OK = new Set(['air', 'plunge', 'vault', 'dead']);
 /** Altura: pulo, queda das bordas e pouso. */
 function gravity(w, a, dt) {
   if (a.team === 'player' && a.state === 'attack' && a.move?.leap) return;
+  // salto roteirizado de um chefe: a altura vem do cérebro
+  if (a.airborne) return;
   const g = groundAt(w, a.x, a.z);
   if (a.y <= g + 1e-3 && a.vy <= 0) {
     a.y = g;
@@ -2494,7 +2517,7 @@ export function actionPhase(t, dur, hit, clipImpact) {
 }
 
 // sistemas comuns oferecidos aos cérebros dos chefes (./nevoa/brain.js)
-const BRAINS = { nevoa: nevoaBrain, clone: cloneBrain, dunas: dunasBrain, sandClone: sandCloneBrain };
+const BRAINS = { nevoa: nevoaBrain, clone: cloneBrain, dunas: dunasBrain, sandClone: sandCloneBrain, general: generalBrain };
 const API = {
   FOES, enemyHitsPlayer, accelerate, damp, turnTo, slide, knock, setState, runLunge, yawTo, dist2, wrap, clamp, addActor, collideStatic,
 };
@@ -2502,6 +2525,11 @@ const API = {
 /** Testes/depuração: faz o Espadachim da Névoa executar uma ação agora. */
 export function forceNevoa(w, e, kind) {
   return nevoaAction(w, e, kind, API);
+}
+
+/** Testes/depuração: faz o General Silencioso executar uma ação agora. */
+export function forceGeneral(w, e, kind) {
+  return generalAction(w, e, kind, API);
 }
 
 /** Testes/depuração: faz o Guardião das Dunas executar uma ação agora. */

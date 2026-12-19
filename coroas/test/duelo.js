@@ -1,7 +1,8 @@
 // Testes da simulação de Lâmina (jogo de ação): tempos, aparo, esquiva, postura, execução,
 // colisões e partidas completas jogadas por um robô.
 import assert from "node:assert/strict";
-import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa, DUNAS_WAVES, forceDunas } from "../src/lamina/sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, WAVES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa, DUNAS_WAVES, forceDunas, GENERAL_WAVES, forceGeneral } from "../src/lamina/sim.js";
+import { GENERAL } from "../src/lamina/general/config.js";
 import { NEVOA } from "../src/lamina/nevoa/config.js";
 import { DUNAS } from "../src/lamina/dunas/config.js";
 import { bot } from "../src/lamina/bot.js";
@@ -1350,6 +1351,225 @@ function forceSwing(e, left, idx = 0) {
     const { w: w3, p: p3 } = onlyFoe(2.4);
     const ev3 = run(w3, 1.2, (_, i) => (i === 0 ? press("jump") : i === 8 ? press("heavy") : emptyInput()));
     assert.ok(ev3.some((x) => x.type === "swing" && x.move === "JG") && p3.y === 0, "✕ e no ar △ = Giro Aéreo");
+  }
+}
+
+// ---------------------------------------------------------------- 23. chefe: General Silencioso
+{
+  const N = GENERAL;
+  function gen(dist = 4, opts = {}) {
+    const w = createWorld({ seed: opts.seed ?? 5, difficulty: "normal", waves: GENERAL_WAVES });
+    w.waveT = 0;
+    step(w, DT);
+    const b = w.actors.find((a) => a.type === "general");
+    const p = w.player;
+    p.x = 0; p.z = 0; p.yaw = 0;
+    b.x = 0; b.z = dist; b.yaw = Math.PI;
+    b.state = "circle"; b.st = 0;
+    step(w, DT);
+    b.gn.thinkT = 99;
+    for (const k in b.gn.cd) b.gn.cd[k] = 99;
+    return { w, b, p };
+  }
+  const arrowAt = (w, x, z, vx, vz, y = 1.3) => w.arrows.push({ id: w.nextArrow++, kind: "quick", x, y, z, vx, vy: 0, vz, t: 0, dmg: 20, post: 10, pierce: false, blast: false, power: 0, hits: new Set(), alive: true });
+  // mantém o general só na ação forçada (sem pensar em outra coisa depois)
+  const calm = (b, f = () => emptyInput()) => (w2, i) => {
+    b.gn.thinkT = 99;
+    for (const k in b.gn.cd) b.gn.cd[k] = 99;
+    return f(w2, i);
+  };
+  const hurtsBy = (evs, b) => evs.filter((x) => x.type === "hurt" && x.by === b.id);
+
+  // entrada: uma pose calma de entrada, sem provocações; vida da configuração
+  {
+    const w = createWorld({ seed: 3, difficulty: "normal", waves: GENERAL_WAVES });
+    const evs = run(w, 9);
+    const b = w.actors.find((a) => a.type === "general");
+    assert.ok(b && b.maxHp === FOES.general.hp, "vida do general");
+    assert.equal(ofType(evs, "gnIntro").length, 1, "uma entrada");
+    assert.ok(!evs.some((x) => x.type === "taunt" && x.who === b.id), "o general não fala");
+    log(`general: ${b.maxHp} de vida, ${b.maxPosture} de postura, entrada em ${ofType(evs, "gnIntro")[0].t.toFixed(1)} s`);
+  }
+
+  // postura de saque: quem entra na zona leva o saque antes de bater; pelas costas, o golpe entra e ele salta
+  {
+    const { w, b, p } = gen(5);
+    p.hp = p.maxHp = 9999;
+    forceGeneral(w, b, "stance");
+    run(w, 0.3);
+    assert.equal(b.state, "stance");
+    const evs = run(w, 1.6, () => ({ ...emptyInput(), mz: 1 }));
+    const c = ofType(evs, "gnCounter")[0];
+    assert.ok(c && c.zone, "entrou na zona: contra-saque");
+    assert.ok(hurtsBy(evs, b).length === 1, "o saque acerta quem avança de frente");
+    log(`general: contra-saque ao entrar na zona (${N.stance.zone} m da borda), acerta quem avança de frente`);
+  }
+  {
+    const { w, b, p } = gen(5);
+    forceGeneral(w, b, "stance");
+    run(w, 0.3);
+    p.x = 0; p.z = b.z + 1.7; p.yaw = Math.PI; b.yaw = Math.PI;
+    const hp = b.hp;
+    const evs = run(w, 1.0, (_, i) => (i === 0 ? press("light") : emptyInput()));
+    assert.ok(!ofType(evs, "gnCounter").length, "pelas costas não há contra-saque");
+    assert.ok(b.hp < hp, "o golpe pelas costas entra");
+    assert.ok(evs.some((x) => x.type === "gnBackleap" || x.type === "gnLeap") || b.state === "backleap", "e ele salta para longe: " + b.state);
+  }
+
+  // aparo com a lâmina: parte dos cortes leves é aparada e às vezes ele devolve; o chute abre a guarda
+  {
+    let deflects = 0, hits = 0, counters = 0;
+    const { w, b, p } = gen(1.9);
+    p.hp = p.maxHp = 9999;
+    b.hp = b.maxHp = 99999;
+    for (let k = 0; k < 12; k++) {
+      b.state = "circle"; b.st = 0; b.x = 0; b.z = 1.9; b.yaw = Math.PI; b.vx = b.vz = 0; b.posture = 0; b.gn.thinkT = 99; b.gn.read = 0;
+      p.x = 0; p.z = 0; p.yaw = 0; p.state = "idle"; p.st = 0;
+      const evs = run(w, 0.6, (_, i) => (i === 0 ? press("light") : emptyInput()));
+      deflects += ofType(evs, "gnDeflect").length;
+      hits += evs.filter((x) => x.type === "hit" && x.who === b.id).length;
+      counters += ofType(evs, "gnCounter").length;
+    }
+    assert.ok(deflects >= 1 && hits >= 1, `apara alguns, não todos (${deflects} aparos, ${hits} acertos)`);
+    log(`general: 12 cortes leves de frente → ${deflects} aparados (${counters} devolvidos), ${hits} entram`);
+  }
+  {
+    const { w, b, p } = gen(1.9);
+    const evs = run(w, 0.5, (_, i) => (i === 0 ? press("kick") : emptyInput()));
+    assert.equal(ofType(evs, "gnGuardKicked").length, 1, "o chute abre a guarda");
+    assert.ok(!ofType(evs, "gnDeflect").length);
+    assert.ok(b.state === "stagger" || b.state === "circle", "cambaleia: " + b.state);
+  }
+
+  // flechas: de frente ele corta algumas no ar; pelas costas, entram
+  {
+    const { w, b, p } = gen(6);
+    let cuts = 0, hitsF = 0;
+    for (let k = 0; k < 6; k++) {
+      b.state = "circle"; b.st = 0; b.yaw = Math.PI; b.x = 0; b.z = 6;
+      arrowAt(w, 0, 1.0, 0, 40);
+      const evs = run(w, 0.7);
+      cuts += ofType(evs, "gnArrowCut").length;
+      hitsF += ofType(evs, "arrowHit").filter((x) => x.who === b.id).length;
+    }
+    assert.ok(cuts >= 1, "corta flechas de frente: " + cuts);
+    const { w: w2, b: b2 } = gen(6);
+    arrowAt(w2, 0, 11, 0, -40);
+    const ev2 = run(w2, 0.5);
+    assert.ok(!ofType(ev2, "gnArrowCut").length && ofType(ev2, "arrowHit").some((x) => x.who === b2.id), "pelas costas a flecha entra");
+    log(`general: 6 flechas de frente → ${cuts} cortadas no ar, ${hitsF} acertam`);
+  }
+
+  // iai (travessia): parado, fica marcado e o dano só vem no clique da bainha; esquivando na hora certa, escapa
+  {
+    const { w, b, p } = gen(7);
+    p.hp = p.maxHp = 9999;
+    forceGeneral(w, b, "iai");
+    const evs = run(w, 4, calm(b));
+    const mark = ofType(evs, "gnMarked")[0];
+    const lands = ofType(evs, "gnCutLands")[0];
+    const hurt = hurtsBy(evs, b)[0];
+    assert.ok(mark && lands && hurt, "marcado e depois o corte aparece");
+    assert.ok(hurt.t - mark.t > 0.4, "o dano vem no clique, não na passagem");
+    assert.ok(Math.abs(hurt.t - lands.t) < 0.02);
+    assert.equal(hurtsBy(evs, b).length, 1);
+    assert.ok(b.z < p.z - 1, `termina do outro lado (${b.z.toFixed(1)})`);
+    log(`general: iai — passa a ${N.iai.speed} m/s, marca em ${mark.t.toFixed(2)} s, o corte aparece ${(hurt.t - mark.t).toFixed(2)} s depois (${hurt.dmg} de dano)`);
+  }
+  {
+    const { w, b, p } = gen(7);
+    forceGeneral(w, b, "iai");
+    let did = false;
+    const evs = run(w, 4, calm(b, () => {
+      if (!did && b.iai?.phase === "wind" && b.st >= N.iai.wind - 0.1) {
+        did = true;
+        return { ...emptyInput(), dodge: true, mx: 1 };
+      }
+      return emptyInput();
+    }));
+    assert.ok(did);
+    assert.ok(!ofType(evs, "gnMarked").length && !hurtsBy(evs, b).length, "esquiva na hora certa: escapa da travessia");
+  }
+
+  // corte à distância: parado leva; bloqueando segura
+  {
+    const { w, b, p } = gen(8);
+    p.hp = p.maxHp = 9999;
+    forceGeneral(w, b, "flash");
+    const evs = run(w, 2.5, calm(b));
+    assert.equal(ofType(evs, "gnFlash").length, 1);
+    assert.equal(hurtsBy(evs, b).length, 1, "o arco acerta quem fica parado");
+    const { w: w2, b: b2, p: p2 } = gen(8);
+    p2.hp = p2.maxHp = 9999;
+    forceGeneral(w2, b2, "flash");
+    const ev2 = run(w2, 2.5, calm(b2, () => ({ ...emptyInput(), block: true })));
+    assert.ok(!hurtsBy(ev2, b2).length && ev2.some((x) => x.type === "block" || x.type === "parry"), "bloqueado");
+  }
+
+  // salto: sobe e corta no pouso
+  {
+    const { w, b, p } = gen(6);
+    p.hp = p.maxHp = 9999;
+    forceGeneral(w, b, "leap");
+    let top = 0;
+    const evs = run(w, 2.5, calm(b, () => {
+      top = Math.max(top, b.y);
+      return emptyInput();
+    }));
+    const land = ofType(evs, "gnLand")[0];
+    assert.ok(land && top > 1.5, "salta alto: " + top.toFixed(2));
+    assert.ok(hurtsBy(evs, b).length === 1, "o corte do pouso acerta");
+    assert.equal(b.y, 0);
+    log(`general: salto até ${top.toFixed(2)} m, corte no pouso`);
+  }
+
+  // fase 2 e corte final: três travessias, as marcas somam e explodem juntas no clique
+  {
+    const { w, b, p } = gen(6);
+    p.hp = p.maxHp = 9999;
+    b.hp = b.maxHp * 0.45;
+    const ev0 = run(w, 0.2);
+    assert.ok(ofType(ev0, "gnPhase2").length === 1 && b.state === "phase", "metade da vida: fase 2");
+    run(w, N.phase2.pose + 0.1);
+    b.gn.thinkT = 99;
+    forceGeneral(w, b, "final");
+    const evs = run(w, 6, calm(b));
+    const dashes = ofType(evs, "gnDash").length;
+    const marks = ofType(evs, "gnMarked").length;
+    const hurts = hurtsBy(evs, b);
+    assert.ok(dashes >= N.final.passes, "três travessias: " + dashes);
+    assert.ok(marks >= 2 && hurts.length >= 1, `marcas ${marks}, golpes ${hurts.length}`);
+    const last = ofType(evs, "gnMarked").at(-1);
+    assert.ok(hurts[0].t > last.t + 0.3, "tudo cai no clique");
+    log(`general: corte final — ${dashes} travessias, ${marks} marcas, ${hurts.reduce((s, x) => s + x.dmg, 0)} de dano no clique`);
+  }
+
+  // morte: arcos se desfazem; recompensa uma vez
+  {
+    const { w, b, p } = gen(8);
+    p.hp = p.maxHp = 9999;
+    forceGeneral(w, b, "flash");
+    run(w, N.flash.wind + 0.05);
+    assert.ok(w.gnWaves.length > 0, "arco no ar");
+    b.state = "recover"; b.st = 0; b.recoverT = 9; b.hp = 1;
+    p.x = b.x; p.z = b.z - 1.5; p.yaw = 0; p.state = "idle"; p.st = 0; p.iframes = 9;
+    const evs = run(w, 3, (_, i) => (i % 12 === 0 ? press("kick") : emptyInput()));
+    assert.ok(!b.alive, "derrotado");
+    assert.ok(!w.gnWaves.length, "sem arcos depois da morte");
+    assert.equal(ofType(evs, "bossReward").length, 1);
+    assert.equal(w.state, "win");
+  }
+
+  // vencível com espada (robô)
+  {
+    const res = [];
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld({ seed, difficulty: "normal", waves: GENERAL_WAVES });
+      run(w, 300, (w2) => bot(w2));
+      res.push(`${w.state} ${w.t.toFixed(0)} s (${w.stats.damageTaken} de dano)`);
+    }
+    log(`general × robô da espada: ${res.join("; ")}`);
+    assert.ok(res.filter((r) => r.startsWith("win")).length >= 2, "o robô da espada vence o general");
   }
 }
 
