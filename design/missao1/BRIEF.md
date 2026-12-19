@@ -95,3 +95,14 @@ alto, mordida envenena). Infiltrados: `ashigaru` dos Corvos escondidos perto do 
 ## 7. Regras do projeto que valem para todos
 Português do Brasil · nenhum texto durante o combate · falas ≤ 120 caracteres · Android horizontal com toque ·
 valores em dados · nenhum agente faz commit (a sessão principal faz) · não editar arquivos de outra frente.
+
+## 8. Conflitos com o cânone antigo (decididos pela sessão principal, 2026-12-19)
+A Missão 1 é o começo jogável e **prevalece** sobre `roteiro.md`/`personagens.md` onde conflitam:
+- Existe exame de promoção (Exame das Asas, do grêmio de Tsujimachi). Rokan **indica** o aluno; o grêmio aplica
+  a prova e concede o grau Pena. O «Canto da Areia» da F3 deixa de ser a cena que une Haruki e Jun.
+- Tsujimachi aparece já no começo (portão do exame); continua sendo o hub neutro.
+- Jun luta com **duas lâminas curtas** (vale o BRIEF).
+- **Daigo Somaya** é o rival do exame. O lenhador preso da F1 antiga (pai de Nao) passa a se chamar **Tobei Somaya**.
+- Gatilhos de cena da M1: `inicioMissao`, `tocarMarco`, `encontroRival`, `tocarSino`, `falhaProva`; ids de trecho
+  (`trechoMarcoN`) = campo `encontraHaruki` de `m1_prova.json`.
+- Examinadora: Kaya Tsumugi. Próxima prova: «Prova do Círculo». Mizuchi ataca Jun no sino. (Provisório.)

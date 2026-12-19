@@ -1,0 +1,1088 @@
+{
+  "versao": 1,
+  "fase": "missao1",
+  "inclui": [
+    "m1.prova"
+  ],
+  "idioma": "pt-BR",
+  "canon": "Provisório",
+  "fonte": "design/missao1/roteiro.md",
+  "limiteCaracteres": 120,
+  "placeholders": {
+    "posicao": "número da vaga, 1 a 6",
+    "nome": "nome do candidato",
+    "cla": "nome do clã"
+  },
+  "falantes": {
+    "haruki": {
+      "nome": "Haruki",
+      "perfil": "roteiro.md §3.1"
+    },
+    "rokan": {
+      "nome": "Mestre Rokan",
+      "perfil": "personagens.md §1"
+    },
+    "examinadora": {
+      "nome": "Examinadora Kaya Tsumugi",
+      "perfil": "missao1/roteiro.md §7.11"
+    },
+    "jun": {
+      "nome": "Jun Shiose",
+      "perfil": "missao1/roteiro.md §7.1"
+    },
+    "akane": {
+      "nome": "Akane Yamabe",
+      "perfil": "missao1/roteiro.md §7.2"
+    },
+    "daigo": {
+      "nome": "Daigo Somaya",
+      "perfil": "missao1/roteiro.md §7.3"
+    },
+    "reiko": {
+      "nome": "Reiko Himuro",
+      "perfil": "missao1/roteiro.md §7.4"
+    },
+    "tetsu": {
+      "nome": "Tetsu Kanaya",
+      "perfil": "missao1/roteiro.md §7.5"
+    },
+    "mizuchi": {
+      "nome": "Mizuchi",
+      "perfil": "missao1/roteiro.md §7.6"
+    },
+    "candidato": {
+      "nome": "Candidato",
+      "perfil": "candidatos genéricos (cd.*), só fora do combate"
+    },
+    "sango": {
+      "nome": "Sango Hasunuma",
+      "perfil": "missao1/roteiro.md §7.7"
+    },
+    "ren": {
+      "nome": "Ren Tōmori",
+      "perfil": "missao1/roteiro.md §7.8"
+    },
+    "gorou": {
+      "nome": "Gorou Iwafune",
+      "perfil": "missao1/roteiro.md §7.9"
+    },
+    "hotaru": {
+      "nome": "Hotaru Hibana",
+      "perfil": "missao1/roteiro.md §7.10"
+    },
+    "memoria": {
+      "nome": "",
+      "perfil": "voz da lembrança de Rokan, sem nome na tela"
+    }
+  },
+  "cenas": [
+    {
+      "id": "m1.abertura",
+      "n": "M01",
+      "titulo": "O portão do exame",
+      "tipo": "cena",
+      "local": {
+        "regiao": "floresta",
+        "ref": "portaoExame"
+      },
+      "gatilho": {
+        "evento": "inicioMissao",
+        "missao": "m1.prova"
+      },
+      "grava": [
+        "historia.m1.abertura"
+      ],
+      "duracaoS": 60,
+      "pulavel": true,
+      "falas": [
+        {
+          "id": "m1.abertura.01",
+          "falante": "examinadora",
+          "texto": "Nome e clã.",
+          "direcao": "Portão Norte de Tsujimachi, manhã de névoa. Dezenas de candidatos em fila. Rokan põe a mão no ombro de Haruki."
+        },
+        {
+          "id": "m1.abertura.02",
+          "falante": "rokan",
+          "texto": "Haruki. Clã Shirahane."
+        },
+        {
+          "id": "m1.abertura.03",
+          "falante": "tetsu",
+          "texto": "Shirahane? Esse é o Pena Parada. O garoto do portão aberto.",
+          "direcao": "Risos na fila. Tetsu apoia a lança no ombro."
+        },
+        {
+          "id": "m1.abertura.04",
+          "falante": "tetsu",
+          "texto": "Cuidado, examinadora. Ele abre o portão para qualquer um."
+        },
+        {
+          "id": "m1.abertura.05",
+          "falante": "rokan",
+          "texto": "Deixe que falem. A floresta não ouve ninguém.",
+          "direcao": "Só para Haruki, baixo."
+        },
+        {
+          "id": "m1.abertura.06",
+          "falante": "examinadora",
+          "texto": "Mizuchi, clã Hasunuma. O lótus do seu peito ainda está com a tinta molhada.",
+          "direcao": "Pista 1: a tinta do brasão escorre um pouco na gola."
+        },
+        {
+          "id": "m1.abertura.07",
+          "falante": "mizuchi",
+          "texto": "Choveu no caminho, senhora."
+        },
+        {
+          "id": "m1.abertura.08",
+          "falante": "examinadora",
+          "texto": "Três marcos, em ordem. Toquem a lanterna de cada um. Depois, o morro e o Sino do Topo.",
+          "direcao": "Ela sobe num caixote ao lado do portão."
+        },
+        {
+          "id": "m1.abertura.09",
+          "falante": "examinadora",
+          "texto": "Seis vagas. Os seis primeiros a tocar o sino passam. Os outros voltam para casa, se voltarem."
+        },
+        {
+          "id": "m1.abertura.10",
+          "falante": "examinadora",
+          "texto": "Ninguém aqui protege ninguém. A floresta não pergunta de quem você é filho."
+        },
+        {
+          "id": "m1.abertura.11",
+          "falante": "candidato",
+          "texto": "Dizem que tem urso perto do terceiro marco. E vespeiro nos cedros baixos.",
+          "direcao": "Um lenhador Somaya, baixo, para o vizinho da fila."
+        },
+        {
+          "id": "m1.abertura.12",
+          "falante": "candidato",
+          "texto": "Olhe onde pisa. Candidato também cava fosso e arma corda.",
+          "direcao": "Uma Iwafune responde, sem olhar para ele."
+        },
+        {
+          "id": "m1.abertura.13",
+          "falante": "rokan",
+          "texto": "Na névoa do vale baixo, não respire fundo. E fuja do capim seco: os Hibana gostam de fogo."
+        },
+        {
+          "id": "m1.abertura.14",
+          "falante": "rokan",
+          "texto": "Você não tem dom. Tem o que aprendeu. Use tudo."
+        },
+        {
+          "id": "m1.abertura.15",
+          "falante": "examinadora",
+          "texto": "Abram os portões.",
+          "direcao": "Os portões se abrem. Corte para o controle; o HUD mostra as 6 penas."
+        }
+      ]
+    },
+    {
+      "id": "m1.marco1",
+      "n": "M02",
+      "titulo": "O primeiro marco",
+      "tipo": "cena",
+      "local": {
+        "regiao": "floresta",
+        "ref": "marco1"
+      },
+      "gatilho": {
+        "evento": "tocarMarco",
+        "marco": "marco1"
+      },
+      "grava": [
+        "m1.marco1"
+      ],
+      "duracaoS": 6,
+      "pulavel": true,
+      "nota": "Sem fala se o jogador tocar o marco em combate: a cena espera o fim da luta.",
+      "falas": [
+        {
+          "id": "m1.marco1.01",
+          "falante": "haruki",
+          "texto": "Um. A lanterna acendeu.",
+          "direcao": "Torii com lanterna; a chama sobe. Ponto de retorno salvo."
+        },
+        {
+          "id": "m1.marco1.02",
+          "falante": "haruki",
+          "texto": "Um corvo cinza, aqui? Ele está olhando para a trilha.",
+          "direcao": "Pista 2: um corvo de penas cinza num galho, imóvel. Voa para o norte quando Haruki olha."
+        }
+      ]
+    },
+    {
+      "id": "m1.marco2",
+      "n": "M03",
+      "titulo": "O segundo marco",
+      "tipo": "cena",
+      "local": {
+        "regiao": "floresta",
+        "ref": "marco2"
+      },
+      "gatilho": {
+        "evento": "tocarMarco",
+        "marco": "marco2"
+      },
+      "grava": [
+        "m1.marco2"
+      ],
+      "duracaoS": 6,
+      "pulavel": true,
+      "falas": [
+        {
+          "id": "m1.marco2.01",
+          "falante": "haruki",
+          "texto": "Dois. Já ouço gente na frente."
+        },
+        {
+          "id": "m1.marco2.02",
+          "falante": "haruki",
+          "texto": "Fumaça cinza no vale. Ninguém acende fogueira numa prova.",
+          "direcao": "Pista 3: um fio de fumaça cinza sobe da névoa, perto do 3º marco."
+        }
+      ]
+    },
+    {
+      "id": "m1.marco3",
+      "n": "M04",
+      "titulo": "O terceiro marco",
+      "tipo": "cena",
+      "local": {
+        "regiao": "floresta",
+        "ref": "marco3"
+      },
+      "gatilho": {
+        "evento": "tocarMarco",
+        "marco": "marco3"
+      },
+      "grava": [
+        "m1.marco3"
+      ],
+      "duracaoS": 6,
+      "pulavel": true,
+      "falas": [
+        {
+          "id": "m1.marco3.01",
+          "falante": "haruki",
+          "texto": "Três. Agora é só o morro."
+        },
+        {
+          "id": "m1.marco3.02",
+          "falante": "memoria",
+          "texto": "O fim do caminho é onde o corpo quer parar. Não pare.",
+          "direcao": "Voz de Rokan, lembrança. Sem balão; legenda em itálico."
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.tetsu",
+      "n": "M05",
+      "titulo": "O pedágio do Kanaya",
+      "tipo": "duelo",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco1"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.tetsu",
+        "trecho": "marco1"
+      },
+      "grava": [
+        "m1.rival.tetsu"
+      ],
+      "duracaoS": 12,
+      "pulavel": true,
+      "nota": "Duelo. Tetsu pode morrer: a fala 04 é a última (depois da derrota). Se Tetsu vencer, é m1.falha.",
+      "falas": [
+        {
+          "id": "m1.rival.tetsu.01",
+          "falante": "tetsu",
+          "texto": "Pena Parada! Este marco é meu até eu dizer. Volte para o seu portão.",
+          "momento": "antes",
+          "direcao": "Tetsu atravessa a lança na frente do torii."
+        },
+        {
+          "id": "m1.rival.tetsu.02",
+          "falante": "haruki",
+          "texto": "Saia da frente.",
+          "momento": "antes"
+        },
+        {
+          "id": "m1.rival.tetsu.03",
+          "falante": "tetsu",
+          "texto": "Um Kanaya ouve o trovão antes de ele cair. E eu já ouço você perder.",
+          "momento": "antes"
+        },
+        {
+          "id": "m1.rival.tetsu.04",
+          "falante": "tetsu",
+          "texto": "Isso não vale. Você nem tem dom.",
+          "momento": "depois",
+          "ultima": true,
+          "direcao": "Caído. Se a finalização matou, é a última fala dele; se não, fica sentado, sem a lança."
+        },
+        {
+          "id": "m1.rival.tetsu.05",
+          "falante": "haruki",
+          "texto": "Não tenho. Eu treinei.",
+          "momento": "depois"
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.mizuchi",
+      "n": "M06",
+      "titulo": "O atalho do lótus",
+      "tipo": "encontro",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco2"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.mizuchi",
+        "trecho": "marco2"
+      },
+      "grava": [
+        "m1.rival.mizuchi"
+      ],
+      "duracaoS": 12,
+      "pulavel": true,
+      "nota": "Sem duelo. A margem leste leva à matilha mo.lobos (armadilha). Pela água é mais rápido, como Haruki desconfia.",
+      "falas": [
+        {
+          "id": "m1.rival.mizuchi.01",
+          "falante": "mizuchi",
+          "texto": "Shirahane! Pela margem leste é mais curto. Eu vi o caminho.",
+          "momento": "antes",
+          "direcao": "Na margem do rio com troncos. Mizuchi aponta para o leste."
+        },
+        {
+          "id": "m1.rival.mizuchi.02",
+          "falante": "haruki",
+          "texto": "Você é Hasunuma. Não vai pela água?",
+          "momento": "antes"
+        },
+        {
+          "id": "m1.rival.mizuchi.03",
+          "falante": "mizuchi",
+          "texto": "Hoje não. A água está fria demais.",
+          "momento": "antes",
+          "direcao": "Pista 4: um Hasunuma que foge da água. Ele pula os troncos sem molhar o pé."
+        },
+        {
+          "id": "m1.rival.mizuchi.04",
+          "falante": "mizuchi",
+          "texto": "Calma. Ninguém aqui quer briga.",
+          "momento": "seAtacar",
+          "direcao": "Se Haruki atacar: bomba de fumaça cinza, ele some. Não há duelo."
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.daigo",
+      "n": "M07",
+      "titulo": "A paliçada do Somaya",
+      "tipo": "duelo",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco2"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.daigo",
+        "trecho": "marco2"
+      },
+      "grava": [
+        "m1.rival.daigo"
+      ],
+      "duracaoS": 12,
+      "pulavel": true,
+      "nota": "Duelo. Daigo se rende ao perder (não morre). A fala 04 só toca se Haruki já encontrou Mizuchi.",
+      "falas": [
+        {
+          "id": "m1.rival.daigo.01",
+          "falante": "daigo",
+          "texto": "Garoto do portão? Não me importa de onde você vem. Aqui passa um de cada vez.",
+          "momento": "antes",
+          "direcao": "Paliçada caída. Daigo bate o machado na madeira e ela racha no lugar certo."
+        },
+        {
+          "id": "m1.rival.daigo.02",
+          "falante": "daigo",
+          "texto": "Machado contra espada. Sem truque, sem fumaça.",
+          "momento": "antes"
+        },
+        {
+          "id": "m1.rival.daigo.03",
+          "falante": "daigo",
+          "texto": "Chega! Eu me rendo. Diga à examinadora que o Daigo caiu de pé.",
+          "momento": "rende",
+          "direcao": "Ajoelha e larga o machado. Rende-se em vez de morrer: sai da prova."
+        },
+        {
+          "id": "m1.rival.daigo.04",
+          "falante": "daigo",
+          "texto": "E cuidado com o do lótus. Quem foge de briga honesta guarda briga feia.",
+          "momento": "depois",
+          "condicao": {
+            "tem": [
+              "m1.rival.mizuchi"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.akane",
+      "n": "M08",
+      "titulo": "A flecha na névoa",
+      "tipo": "emboscada",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco3"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.akane",
+        "trecho": "marco3"
+      },
+      "grava": [
+        "m1.rival.akane"
+      ],
+      "duracaoS": 12,
+      "pulavel": true,
+      "nota": "Emboscada. Se Haruki a encontrar antes do tiro, duelo (ela pode morrer; a pista 5 então fica num bilhete no corpo, m1.bilheteAkane); se não, passa sem luta.",
+      "falas": [
+        {
+          "id": "m1.rival.akane.01",
+          "falante": "akane",
+          "texto": "Você me achou? Ninguém acha um Yamabe na névoa.",
+          "momento": "antes",
+          "condicao": {
+            "achou": true
+          },
+          "direcao": "Haruki a vê antes do tiro. Vira duelo."
+        },
+        {
+          "id": "m1.rival.akane.01u",
+          "falante": "akane",
+          "texto": "Se eu cair aqui, diga à Velha da Caça que eu achei o rastro.",
+          "momento": "antes",
+          "ultima": true,
+          "condicao": {
+            "achou": true
+          },
+          "direcao": "Última fala dela se morrer no duelo. Toca antes do primeiro golpe."
+        },
+        {
+          "id": "m1.rival.akane.02",
+          "falante": "akane",
+          "texto": "Se fosse guerra, você estava morto. Mas é prova. Corra.",
+          "momento": "semDuelo",
+          "condicao": {
+            "achou": false
+          },
+          "direcao": "Uma flecha crava no chão aos pés de Haruki. Ela some entre os cedros."
+        },
+        {
+          "id": "m1.rival.akane.03",
+          "falante": "akane",
+          "texto": "Escute, Shirahane. Tem pegada de sandália de soldado perto do terceiro marco.",
+          "momento": "depois",
+          "condicao": {
+            "viva": true
+          },
+          "direcao": "Pista 5. Toca se ela está viva: depois da flecha, ou caída e ferida após o duelo."
+        },
+        {
+          "id": "m1.rival.akane.04",
+          "falante": "akane",
+          "texto": "Candidato não usa sandália de soldado. E nenhum soldado devia estar aqui.",
+          "momento": "depois",
+          "condicao": {
+            "viva": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.jun",
+      "n": "M09",
+      "titulo": "Dois contra os corvos",
+      "tipo": "encontro",
+      "local": {
+        "regiao": "floresta",
+        "ref": "marco3"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.jun",
+        "trecho": "marco3"
+      },
+      "grava": [
+        "m1.rival.jun"
+      ],
+      "duracaoS": 20,
+      "pulavel": true,
+      "nota": "Não é duelo: os infiltrados in.cinza* interrompem. Jun é companheiro até o sino.",
+      "falas": [
+        {
+          "id": "m1.rival.jun.01",
+          "falante": "jun",
+          "texto": "O Shirahane sem dom. Ouço seus passos desde o rio. Você pisa pesado.",
+          "momento": "antes",
+          "direcao": "Jun desce de um galho junto ao 3º marco, as duas lâminas na mão."
+        },
+        {
+          "id": "m1.rival.jun.02",
+          "falante": "jun",
+          "texto": "Do marco até o sino, só um de nós chega na frente.",
+          "momento": "antes",
+          "direcao": "Antes do 1º golpe, soldados com corvo cinza no peito saem da névoa. Fumaça cinza. Os dois lutam juntos, sem fala."
+        },
+        {
+          "id": "m1.rival.jun.03",
+          "falante": "jun",
+          "texto": "Soldados com corvo cinza no peito. Numa prova de candidatos?",
+          "momento": "depois"
+        },
+        {
+          "id": "m1.rival.jun.04",
+          "falante": "jun",
+          "texto": "Essa fumaça eu já vi hoje. No candidato do lótus.",
+          "momento": "depois",
+          "direcao": "Pista 6."
+        },
+        {
+          "id": "m1.rival.jun.05",
+          "falante": "haruki",
+          "texto": "Mizuchi.",
+          "momento": "depois"
+        },
+        {
+          "id": "m1.rival.jun.rende",
+          "falante": "jun",
+          "texto": "Chega! Eu me rendo. Guarde essa lâmina para os corvos.",
+          "momento": "rende",
+          "condicao": {
+            "atacouJun": true
+          },
+          "direcao": "Só se o jogador atacar Jun e quebrar a postura dele. Jun ajoelha; depois volta a seguir Haruki."
+        },
+        {
+          "id": "m1.rival.jun.06",
+          "falante": "jun",
+          "texto": "Corremos juntos até o sino. Depois a gente briga.",
+          "momento": "depois",
+          "direcao": "A partir daqui Jun acompanha Haruki e chega junto (vaga seguinte à dele)."
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.reiko",
+      "n": "M10",
+      "titulo": "A favorita",
+      "tipo": "encontro",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoSino"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.reiko",
+        "trecho": "sino"
+      },
+      "grava": [
+        "m1.rival.reiko"
+      ],
+      "duracaoS": 10,
+      "pulavel": true,
+      "nota": "Duelo condicional: só se Haruki passar à frente dela. 01 ou 01b conforme Tetsu foi vencido.",
+      "falas": [
+        {
+          "id": "m1.rival.reiko.01",
+          "falante": "reiko",
+          "texto": "Você derrubou o Kanaya? Então sabe correr.",
+          "momento": "antes",
+          "direcao": "Escadaria do morro. Reiko desce dois degraus, a mão no cabo da katana.",
+          "condicao": {
+            "tem": [
+              "m1.rival.tetsu"
+            ]
+          }
+        },
+        {
+          "id": "m1.rival.reiko.01b",
+          "falante": "reiko",
+          "texto": "O Shirahane do portão. Chegou mais longe do que diziam.",
+          "momento": "antes",
+          "condicao": {
+            "naoTem": [
+              "m1.rival.tetsu"
+            ]
+          }
+        },
+        {
+          "id": "m1.rival.reiko.02",
+          "falante": "reiko",
+          "texto": "Eu não luto com quem vem atrás de mim. Se me passar, aí eu luto.",
+          "momento": "antes",
+          "direcao": "Ela volta a subir. Vira duelo só se Haruki ficar à frente dela na escadaria."
+        },
+        {
+          "id": "m1.rival.reiko.03",
+          "falante": "reiko",
+          "texto": "Eu me rendo. Meu primeiro chão em três anos. Lembre do nome: Reiko Himuro.",
+          "momento": "rende",
+          "condicao": {
+            "duelo": true
+          },
+          "direcao": "Ajoelha e põe a katana no degrau. Rende-se: sai da prova, viva."
+        },
+        {
+          "id": "m1.rival.reiko.04",
+          "falante": "reiko",
+          "texto": "Pena Parada... Esse apelido não serve mais em você.",
+          "momento": "depois",
+          "condicao": {
+            "duelo": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.gorou",
+      "n": "M14",
+      "titulo": "A muralha do barranco",
+      "tipo": "duelo",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco1"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.gorou",
+        "trecho": "marco1"
+      },
+      "grava": [
+        "m1.rival.gorou"
+      ],
+      "duracaoS": 10,
+      "pulavel": true,
+      "nota": "Duelo. Gorou pode morrer: a fala 02 é a última e toca antes da luta.",
+      "falas": [
+        {
+          "id": "m1.rival.gorou.01",
+          "falante": "gorou",
+          "texto": "Quem finca, fica. Eu fico aqui. Você volta pelo barranco.",
+          "momento": "antes",
+          "direcao": "No alto do muro baixo do barranco, escudo fincado no chão. Pedras rolam atrás dele."
+        },
+        {
+          "id": "m1.rival.gorou.02",
+          "falante": "gorou",
+          "texto": "Meu pai caiu de pé no convés. Eu também caio de pé.",
+          "momento": "antes",
+          "ultima": true,
+          "direcao": "Última fala dele se morrer. Escudo: quebrar com chute ou golpe pesado."
+        },
+        {
+          "id": "m1.rival.gorou.03",
+          "falante": "gorou",
+          "texto": "Escudo rachado... Você bate onde dói, Shirahane.",
+          "momento": "depois",
+          "condicao": {
+            "vivo": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.sango",
+      "n": "M15",
+      "titulo": "Quem sai da água",
+      "tipo": "emboscada",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco2"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.sango",
+        "trecho": "marco2"
+      },
+      "grava": [
+        "m1.rival.sango"
+      ],
+      "duracaoS": 12,
+      "pulavel": true,
+      "nota": "Emboscada no rio com troncos. Sango pode morrer. A fala 02 só toca se Haruki já encontrou Mizuchi.",
+      "falas": [
+        {
+          "id": "m1.rival.sango.01",
+          "falante": "sango",
+          "texto": "A água esconde quem a respeita. Você entrou nela como quem chuta uma porta.",
+          "momento": "antes",
+          "direcao": "Haruki pisa nos troncos; Sango sobe da água atrás dele, com a foice curta."
+        },
+        {
+          "id": "m1.rival.sango.02",
+          "falante": "sango",
+          "texto": "E aquele do lótus pintado? Não tem outro Hasunuma nesta prova. Só eu.",
+          "momento": "antes",
+          "condicao": {
+            "tem": [
+              "m1.rival.mizuchi"
+            ]
+          },
+          "direcao": "Pista 4b: o único Hasunuma de verdade não conhece Mizuchi."
+        },
+        {
+          "id": "m1.rival.sango.03",
+          "falante": "sango",
+          "texto": "O rio me trouxe. O rio me leva.",
+          "momento": "depois",
+          "ultima": true,
+          "direcao": "Caída na margem. Última fala se morrer; se viver, desliza para a água e some."
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.hotaru",
+      "n": "M16",
+      "titulo": "O capim que queima",
+      "tipo": "duelo",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco3"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.hotaru",
+        "trecho": "marco3"
+      },
+      "grava": [
+        "m1.rival.hotaru"
+      ],
+      "duracaoS": 10,
+      "pulavel": true,
+      "nota": "Duelo. As bombas incendeiam o capim (fogo se espalha devagar). Hotaru pode morrer.",
+      "falas": [
+        {
+          "id": "m1.rival.hotaru.01",
+          "falante": "hotaru",
+          "texto": "Capim seco e vento a favor. O ferro aprende com o fogo, e você também vai aprender.",
+          "momento": "antes",
+          "direcao": "Campo de capim alto. Hotaru acende o pavio de uma bomba com os dedos (Mão de Brasa)."
+        },
+        {
+          "id": "m1.rival.hotaru.02",
+          "falante": "hotaru",
+          "texto": "Diga ao meu mestre que a forja dele ainda estava quente.",
+          "momento": "depois",
+          "ultima": true,
+          "direcao": "Caída, com o capim queimando em volta. Última fala se morrer."
+        },
+        {
+          "id": "m1.rival.hotaru.03",
+          "falante": "hotaru",
+          "texto": "Tudo bem, tudo bem! Apague isso antes que pegue em nós dois.",
+          "momento": "depois",
+          "condicao": {
+            "viva": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "m1.rival.ren",
+      "n": "M17",
+      "titulo": "A lanterna no vale",
+      "tipo": "duelo",
+      "local": {
+        "regiao": "floresta",
+        "ref": "trechoMarco3"
+      },
+      "gatilho": {
+        "evento": "encontroRival",
+        "rival": "rv.ren",
+        "trecho": "marco3"
+      },
+      "grava": [
+        "m1.rival.ren"
+      ],
+      "duracaoS": 10,
+      "pulavel": true,
+      "nota": "Duelo na névoa venenosa (visão curta e veneno lento). Ren pode morrer.",
+      "falas": [
+        {
+          "id": "m1.rival.ren.01",
+          "falante": "ren",
+          "texto": "Já guardei onze lembranças nesta floresta. Todos os que caíram hoje.",
+          "momento": "antes",
+          "direcao": "Vale da névoa venenosa. Ren de capuz, com a lanterna acesa na ponta do cajado. Respira devagar."
+        },
+        {
+          "id": "m1.rival.ren.02",
+          "falante": "ren",
+          "texto": "Se eu cair, ninguém guarda a minha. Tudo bem. Eu já guardei a dos outros.",
+          "momento": "antes",
+          "ultima": true,
+          "direcao": "Última fala dele se morrer. Toca antes da luta."
+        },
+        {
+          "id": "m1.rival.ren.03",
+          "falante": "ren",
+          "texto": "Vá. A sua lembrança eu não quero guardar hoje.",
+          "momento": "depois",
+          "condicao": {
+            "vivo": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "m1.mizuchi.revela",
+      "n": "M11",
+      "titulo": "A pena cinza",
+      "tipo": "cena",
+      "local": {
+        "regiao": "floresta",
+        "ref": "sino"
+      },
+      "gatilho": {
+        "evento": "tocarSino",
+        "quem": "haruki"
+      },
+      "grava": [
+        "historia.m1.mizuchi"
+      ],
+      "duracaoS": 40,
+      "pulavel": true,
+      "nota": "Toca quando Haruki toca o sino, antes de m1.fim, em qualquer posição. Mizuchi não ocupa vaga.",
+      "falas": [
+        {
+          "id": "m1.mizuchi.revela.01",
+          "falante": "jun",
+          "texto": "Examinadora! Os soldados do terceiro marco usavam a fumaça dele!",
+          "direcao": "No pátio do sino. Mizuchi está entre os que esperam. Jun aponta."
+        },
+        {
+          "id": "m1.mizuchi.revela.02",
+          "falante": "examinadora",
+          "texto": "Mizuchi. Molhe o brasão. Um lótus de verdade não sai com água.",
+          "direcao": "Ela joga a água da concha do sino no peito dele. A tinta escorre; por baixo, um corvo cinza."
+        },
+        {
+          "id": "m1.mizuchi.revela.03",
+          "falante": "mizuchi",
+          "texto": "Pena. Eu queria a vaga.",
+          "direcao": "Bomba de fumaça. Ele salta em Jun pelas costas; Haruki apara o golpe (cena, sem controle). Jun cai ferido no braço."
+        },
+        {
+          "id": "m1.mizuchi.revela.04",
+          "falante": "mizuchi",
+          "texto": "Lembranças do Senhor do Corvo de Cinzas. Ele vê todos vocês.",
+          "direcao": "Do telhado do santuário. O corvo cinza pousa no ombro dele. Foge para a mata."
+        },
+        {
+          "id": "m1.mizuchi.revela.05",
+          "falante": "haruki",
+          "texto": "Uma pena cinza. Corvo sem pincel.",
+          "direcao": "A pena cai aos pés de Haruki. Ele a guarda. Item: m1.penaCinza."
+        },
+        {
+          "id": "m1.mizuchi.revela.06",
+          "falante": "jun",
+          "texto": "Você parou a lâmina dele. Por mim.",
+          "direcao": "Jun, segurando o braço."
+        },
+        {
+          "id": "m1.mizuchi.revela.07",
+          "falante": "examinadora",
+          "texto": "Ninguém viu esse homem entrar. Agora é assunto do grêmio.",
+          "direcao": "Ela manda dois guardas atrás dele; ninguém o alcança."
+        }
+      ]
+    },
+    {
+      "id": "m1.fim",
+      "n": "M12",
+      "titulo": "Seis toques",
+      "tipo": "cena",
+      "local": {
+        "regiao": "floresta",
+        "ref": "sino"
+      },
+      "gatilho": {
+        "evento": "fimCena",
+        "cena": "m1.mizuchi.revela"
+      },
+      "grava": [
+        "historia.m1"
+      ],
+      "duracaoS": 50,
+      "pulavel": true,
+      "nota": "Jun sempre passa, na vaga seguinte à de Haruki. Se Haruki é o 6º, Jun é o 5º (chegou um passo antes).",
+      "falas": [
+        {
+          "id": "m1.fim.01",
+          "falante": "examinadora",
+          "texto": "O sino tocou seis vezes. A Prova da Floresta terminou.",
+          "direcao": "Se ainda faltam vagas quando Haruki toca, a cena espera em corte rápido até a 6ª."
+        },
+        {
+          "id": "m1.fim.vaga",
+          "falante": "examinadora",
+          "texto": "Vaga {posicao}: {nome}, clã {cla}.",
+          "modelo": true,
+          "direcao": "Uma vez por candidato que passou, na ordem de chegada. Haruki usa as falas 02a/02b/02c."
+        },
+        {
+          "id": "m1.fim.02a",
+          "falante": "examinadora",
+          "texto": "Primeiro ao sino: Haruki, clã Shirahane.",
+          "condicao": {
+            "posicao": 1
+          }
+        },
+        {
+          "id": "m1.fim.02a2",
+          "falante": "reiko",
+          "texto": "Atrás do Pena Parada. Isso eu não vou esquecer.",
+          "condicao": {
+            "posicao": 1,
+            "passou": "rv.reiko"
+          }
+        },
+        {
+          "id": "m1.fim.02b",
+          "falante": "examinadora",
+          "texto": "Vaga {posicao}: Haruki, clã Shirahane.",
+          "condicao": {
+            "posicaoEntre": [
+              2,
+              5
+            ]
+          }
+        },
+        {
+          "id": "m1.fim.02b2",
+          "falante": "jun",
+          "texto": "Vaga {posicao}. Nada mal para quem pisa pesado.",
+          "condicao": {
+            "posicaoEntre": [
+              2,
+              5
+            ]
+          }
+        },
+        {
+          "id": "m1.fim.02c",
+          "falante": "examinadora",
+          "texto": "Sexta vaga, a última: Haruki, clã Shirahane.",
+          "condicao": {
+            "posicao": 6
+          }
+        },
+        {
+          "id": "m1.fim.02c2",
+          "falante": "jun",
+          "texto": "Por um passo. Mas um passo conta.",
+          "condicao": {
+            "posicao": 6
+          }
+        },
+        {
+          "id": "m1.fim.03",
+          "falante": "examinadora",
+          "texto": "Em sete dias, a Prova do Círculo, em Tsujimachi. Duelos, um contra um, diante dos clãs."
+        },
+        {
+          "id": "m1.fim.04",
+          "falante": "examinadora",
+          "texto": "Quem viu o falso Hasunuma fala comigo antes de descer. Os outros, descansem."
+        },
+        {
+          "id": "m1.fim.05",
+          "falante": "jun",
+          "texto": "Na próxima prova, quero você do outro lado do círculo. Até lá, conte comigo.",
+          "direcao": "Com o braço enfaixado. Estende a mão; Haruki aperta."
+        },
+        {
+          "id": "m1.fim.06",
+          "falante": "rokan",
+          "texto": "A pena não subiu. Mas você subiu o morro.",
+          "direcao": "Ao pé da escadaria, ao entardecer. Rokan espera sentado numa pedra."
+        },
+        {
+          "id": "m1.fim.07",
+          "falante": "haruki",
+          "texto": "Mestre. Um espião dos Corvos estava na prova. Ele deixou isto.",
+          "direcao": "Mostra a pena cinza."
+        },
+        {
+          "id": "m1.fim.08",
+          "falante": "rokan",
+          "texto": "Guarde. Uma pena dessas diz quem está perto demais."
+        }
+      ]
+    },
+    {
+      "id": "m1.falha",
+      "n": "M13",
+      "titulo": "Ainda há vaga",
+      "tipo": "falha",
+      "local": {
+        "regiao": "floresta",
+        "ref": "ultimoMarco"
+      },
+      "gatilho": {
+        "evento": "falhaProva"
+      },
+      "grava": [],
+      "duracaoS": 4,
+      "pulavel": true,
+      "nota": "Voz de Rokan como lembrança, sem balão. Uma fala de 01/02 e depois a 03.",
+      "falas": [
+        {
+          "id": "m1.falha.01",
+          "falante": "memoria",
+          "texto": "Levante. Ainda há vaga.",
+          "momento": "queda",
+          "direcao": "Haruki caiu (vida zero). Tela em tinta, volta ao último marco aceso."
+        },
+        {
+          "id": "m1.falha.02",
+          "falante": "memoria",
+          "texto": "O sino ainda não tocou para você. Levante e corra de novo.",
+          "momento": "vagas",
+          "direcao": "As 6 vagas acabaram antes dele. Volta ao último marco; rivais reposicionados."
+        },
+        {
+          "id": "m1.falha.03",
+          "falante": "memoria",
+          "texto": "O caminho é o mesmo. Você não.",
+          "momento": "retorno",
+          "direcao": "Toca ao voltar ao marco, nos dois casos. Sem perder itens."
+        }
+      ]
+    }
+  ],
+  "documentos": {
+    "m1.penaCinza": [
+      "Uma pena de corvo, cinza da raiz à ponta, como se tivesse passado pelo fogo.",
+      "Cheira a fumaça fria. Deixada pelo falso Hasunuma no Sino do Topo."
+    ],
+    "m1.bilheteAkane": [
+      "Bilhete a carvão, na aljava de Akane Yamabe.",
+      "Pegada de sandália de soldado perto do 3º marco. Candidato não usa. Avisar a Velha da Caça."
+    ]
+  }
+}
