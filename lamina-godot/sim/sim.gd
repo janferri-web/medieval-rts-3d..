@@ -24,6 +24,9 @@ const Inim = preload("res://sim/jornada/dados/inimigos.gd")
 const Mundo = preload("res://sim/jornada/mundo.gd")
 const Cerebros = preload("res://sim/jornada/cerebros.gd")
 const Equip = preload("res://sim/jornada/equipamento.gd")
+# Prova da Floresta (Missão 1): ganchos mínimos marcados com «prova» abaixo
+const Prova = preload("res://sim/jornada/prova.gd")
+const CerebrosProva = preload("res://sim/jornada/cerebros_prova.gd")
 
 const D2R := PI / 180.0
 
@@ -322,6 +325,9 @@ func step(w, rdt: float, input = null) -> void:
 	if input == null:
 		input = emptyInput()
 	w.events.clear()
+	# gancho «prova»: rede prende e lamaçal freia (sem tocar no input de quem chamou)
+	if w.get("prova") != null:
+		input = Prova.filtrarEntrada(w, input)
 	if w.state != "play":
 		w.t += rdt
 		for a in w.actors:
@@ -383,6 +389,9 @@ func step(w, rdt: float, input = null) -> void:
 	updateSouls(w, dt)
 	if w.jornada != null:
 		Mundo.jornadaMundo(w, dt, self, input)
+		# gancho «prova»: marcos, sino, vagas, rixas, perigos
+		if w.get("prova") != null:
+			Prova.passo(w, dt, self, input)
 	elif w.player.hp <= 0 and w.state == "play":
 		w.state = "lose"
 		w.events.append({"type": "lose"})
@@ -1198,6 +1207,9 @@ func hitEnemy(w, p, e, m) -> void:
 		return
 	var front := absf(U.wrap(e.yaw - (dirYaw + PI))) < 1.2
 	var guarding: bool = front and (e.state == "guard" or ((e.state == "circle" or e.state == "idle" or e.state == "recover") and _r(w) < F.guard * 0.5))
+	# gancho «prova» (R4): no impasse o duelista apara `aparaChance` dos golpes (o sorteio só existe nele)
+	if not guarding and front and e.get("aparaChance", 0.0) > 0.0 and _r(w) < e.aparaChance:
+		guarding = true
 	if guarding and not m.get("guardBreak") and not m.get("unblockable"):
 		e.posture += m.post * 0.5
 		e.postureDelay = 1.2
@@ -1283,6 +1295,9 @@ func kill(w, e, dirYaw: float, push: float) -> void:
 	# o clone não morre: estoura (sem almas, não conta como abate)
 	if e.F.get("clone"):
 		NevoaB.burstClone(w, e, dirYaw)
+		return
+	# gancho «prova»: participante do exame que se rende (rendeSe) ajoelha e sai vivo; os outros morrem
+	if e.get("participante") and CerebrosProva.aoPerder(w, e, "finalizacao" if w.player.state == "finisher" else "vida"):
 		return
 	e.alive = false
 	e.hp = 0.0
@@ -1672,6 +1687,14 @@ func _brain(w, e, dt: float, d: float, toP: float) -> bool:
 		"shinobi": return Cerebros.shinobi(w, e, dt, self, d, toP)
 		"mestre": return Cerebros.mestre(w, e, dt, self, d, toP)
 		"comandante": return Cerebros.comandante(w, e, dt, self, d, toP)
+		# «prova»: sim/jornada/cerebros_prova.gd
+		"corredor": return CerebrosProva.corredor(w, e, dt, self, d, toP)
+		"lobo": return CerebrosProva.lobo(w, e, dt, self, d, toP)
+		"javali": return CerebrosProva.javali(w, e, dt, self, d, toP)
+		"urso": return CerebrosProva.urso(w, e, dt, self, d, toP)
+		"cobra": return CerebrosProva.cobra(w, e, dt, self, d, toP)
+		"aranha": return CerebrosProva.aranha(w, e, dt, self, d, toP)
+		"centopeia": return CerebrosProva.centopeia(w, e, dt, self, d, toP)
 	return false
 
 

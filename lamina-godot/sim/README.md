@@ -73,8 +73,36 @@ nó: buscas longas levam 1-2 s). No jogo, prefira o motor do Godot:
 ### Robôs
 
 - `preload("res://sim/bot.gd").new().jogar(w)` → entrada do robô de combate (arena e chefes).
-- `BotJornada.new(mundo, sim, R).passo()` (`sim/jornada/bot_jornada.gd`) com
-  `BotJornada.rotaFloresta()`: percorre a floresta e vence os 12 encontros.
+- `BotJornada.new(mundo, sim, rota = null).passo()` (`sim/jornada/bot_jornada.gd`): o 3º parâmetro é a
+  **rota de objetivos** (não a região). Sem rota, usa `BotJornada.rotaFloresta()`: percorre a floresta e
+  vence os 12 encontros. Na prova: `BotJornada.rotaProva(w.prova)` (marcos em ordem e o sino, lutando).
+
+### Missão 1, «A Mata Sem Volta» (`sim/jornada/prova.gd`, `cerebros_prova.gd`)
+
+```gdscript
+const Prova = preload("res://sim/jornada/prova.gd")
+var M = Prova.lerMissao("res://data/missoes/m1_prova.json")            # formato v2 (BRIEF §7)
+var w = Prova.criarMundo(sim, null, M, {"seed": 1, "regiaoReserva": "floresta"})
+sim.step(w, 1.0 / 60.0, input)                                          # botão Usar = input.usar (ou interact)
+```
+
+- `R = null` carrega `data/<M.regiao>` por `Regiao.porNome(nome, reserva)`; sem a pasta, usa a reserva
+  (com um aviso). Os encontros da própria região ficam desligados (`opts.manterEncontros` os mantém);
+  criaturas, monstros e infiltrados do JSON viram encontros.
+- Estado em `w.prova` (só leitura): `estado` ("correndo" | "sucesso" | "falha"), `vagas`, `vagasRestantes`,
+  `classificacao` [pid, "haruki"], `posicao`, `fim {x, z, r}`, `pedras [{id, x, z, r, acesa}]`,
+  `ultimaPedra`, `eliminados`, `corredores {pid: actor id}`, `perto {tipo: "pedra"|"fim", id}`, `presoT`,
+  `perigos`, `falhas`, `t`. Eventos: cabeçalho de `prova.gd`.
+- Rotas dos guerreiros: listas de nós do `grafo`; cada trecho entre nós vizinhos é um caminho da navegação
+  (`astar`). Longe de Haruki (`abstrato`, 40 m) o guerreiro é só um ponto na rota, movido pelo tempo.
+- Participantes são atores `enemy` com `participante, pid, clan, nomeado, rendeSe, foge, duelista, corrida`.
+  Estados novos: `corre`, `rixa`, `impasse`, `rendido`, `fugiu` (estes dois com `team = "neutro"`);
+  criaturas (`lobo`, `javali`, `urso`, `cobra`, `aranha`, `centopeia`): `recua`, `aviso`, `investida`,
+  `atordoado`, `rugido`, `desce`, `teia`.
+- Valores: `Prova.TUNING`, sobreposto por `tuning` e por `velBase` do JSON.
+- Ganchos em `sim.gd` (marcados «prova»): `filtrarEntrada` e `passo` em `step`, os cérebros em `_brain`,
+  rendição/fuga em `kill`, aparo do impasse (`aparaChance`) em `hitEnemy`.
+- Robô: `BotJornada.new(w, sim, BotJornada.rotaProva(w.prova))` acende as pedras e toca o Portão do Fim.
 
 ## Arquivos
 
@@ -101,7 +129,7 @@ node lamina-godot/tools/trace-js.mjs arena 1                           # um cen�
 `test_fumaca` (600 quadros com entrada roteirizada e o robô na arena), `test_combate` (combo,
 aparo, esquiva perfeita, postura e execução, arco, inventário), `test_jornada` (região, caminhos
 até os 12 encontros, acordar, desistir, assassinato, arqueiros, chefes da jornada, santuário, morte)
-e `test_partidas` (partidas do robô comparadas com o JS).
+`test_partidas` (partidas do robô comparadas com o JS) e `test_prova` (Missão 1; sem paridade com o JS).
 
 Paridade com o JS (mesmo robô, mesma semente): o resultado é **idêntico** em arena#1, arena#2,
 Névoa, Dunas, General, jornada#2 e jornada#5. Com o motor `"astar"`, a jornada#2 também vence
@@ -124,5 +152,6 @@ Velocidade (desktop, headless): arena ~4500 passos/s; jornada ~1800 passos/s (JS
 - [x] Chefes Névoa, Dunas e General
 - [x] Jornada: terreno, região, navegação, encontros, inventário, santuários, robô da jornada
 - [x] Paridade de resultado com o JS em todos os cenários
+- [x] Missão 1 «A Mata Sem Volta»: corrida pelo grafo, vagas, pedras, portão, trilhas enfeitiçadas, criaturas, perigos, robô (`test_prova`)
 - [ ] Busca de caminho incremental (espalhar o A* "gd" por vários quadros) se o motor "astar" pesar
       na memória do Android

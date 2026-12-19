@@ -37,6 +37,19 @@ static func rotaFloresta() -> Array:
 	return R
 
 
+## Rota da Prova (sim/jornada/prova.gd, Missão 1 «A Mata Sem Volta»): acender as Pedras de Descanso na
+## ordem do arquivo (qualquer ordem vale; a do arquivo segue a trilha) e tocar o Portão do Fim, lutando
+## com quem barrar o caminho. Uso: BotJornada.new(w, sim, BotJornada.rotaProva(w.prova)).
+static func rotaProva(P) -> Array:
+	var R := []
+	for m in P.get("marcos", []):
+		R.append({"tipo": "marco", "id": m.id})
+	for pd in P.get("pedras", []):
+		R.append({"tipo": "pedra", "id": pd.id})
+	R.append({"tipo": "fim", "id": "fim"})
+	return R
+
+
 func _init(mundo, simulacao, r = null) -> void:
 	w = mundo
 	sim = simulacao
@@ -61,6 +74,19 @@ func alvoDo(g):
 	match g.tipo:
 		"ir":
 			return [g.x, g.z]
+		"marco":
+			for m in w.prova.marcos:
+				if m.id == g.id:
+					return "feito" if m.aceso else [m.x, m.z]
+			return null
+		"pedra":
+			for pd in w.prova.pedras:
+				if pd.id == g.id:
+					return "feito" if pd.acesa else [pd.x, pd.z]
+			return null
+		"sino", "fim":
+			var P = w.prova
+			return "feito" if P.classificacao.has("haruki") else [P.fim.x, P.fim.z]
 		"pegar":
 			for it in J.itens:
 				if it.id == g.id:
@@ -144,7 +170,9 @@ func passo() -> Dictionary:
 	var perto := []
 	for a in w.actors:
 		if a.team == "enemy" and a.alive and not a.get("dormente") and not a.get("voltando") and not a.get("hidden") and not a.get("separado") \
-				and U.hypot(a.x - p.x, a.z - p.z) < (26.0 if a.F.get("tiro") else 15.0):
+				and U.hypot(a.x - p.x, a.z - p.z) < (26.0 if a.F.get("tiro") else 15.0) \
+				and (a.get("corrida") == null or a.corrida.duelo):
+			# na prova, corredor que só passa correndo (ou briga com outro) não é alvo
 			perto.append(a)
 	var prj = defesaProjeteis(p, inp)
 	if prj != null:
@@ -209,6 +237,10 @@ func passo() -> Dictionary:
 	var tx: float = alvo[0]
 	var tz: float = alvo[1]
 	var dGoal := U.hypot(tx - p.x, tz - p.z)
+	if (g.tipo == "marco" or g.tipo == "sino" or g.tipo == "pedra" or g.tipo == "fim") and w.prova.perto != null and w.prova.perto.id == g.id and dGoal < 2.0:
+		if st.toggle % 10 == 0:
+			return _with(inp, {"interact": true})
+		return inp
 	if (g.tipo == "pegar" and dGoal < 1.2) or (g.tipo == "descansar" and dGoal < 1.0):
 		if J.prompt != null and not J.prompt.bloqueado and st.toggle % 10 == 0:
 			if g.tipo == "descansar":

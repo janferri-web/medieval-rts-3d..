@@ -14,6 +14,19 @@ extends RefCounted
 const Terreno = preload("res://sim/jornada/terreno.gd")
 
 static var _cache: Dictionary = {}
+static var _avisou: Dictionary = {}
+
+
+## A região pelo nome (a pasta em res://data/<nome>, ex. "floresta", "mata_sem_volta"). Se ela não existir
+## e `reserva` não for vazio, carrega a reserva (com aviso): útil enquanto a região nova é gerada.
+static func porNome(nome: String, reserva: String = "", cache: bool = true) -> Dictionary:
+	var dir := "res://data/" + nome
+	if not FileAccess.file_exists(dir.path_join("regiao.json")) and reserva != "":
+		if not _avisou.has(nome):
+			_avisou[nome] = true
+			push_warning("região %s ainda não existe: usando %s" % [nome, reserva])
+		dir = "res://data/" + reserva
+	return carregar(dir, cache)
 
 
 ## Lê `dir` (ex.: "res://data/floresta-node"). Com `cache` (padrão), a mesma R volta nas próximas
@@ -41,10 +54,13 @@ static func carregar(dir: String, cache: bool = true) -> Dictionary:
 	assert(B.size() == int(BJ.bx) * int(BJ.bz), "bloqueio.u8 com tamanho errado")
 	T.definirBloqueio(B, int(BJ.bx), int(BJ.bz), BJ.cell)
 	for s in TJ.get("superficies", []):
-		if s.tipo == "escada":
-			T.addSuperficie(Terreno.Escada.new(s))
-		else:
-			T.addSuperficie(Terreno.Piso.new(s))
+		match s.get("tipo", "piso"):
+			"escada":
+				T.addSuperficie(Terreno.Escada.new(s))
+			"grade":
+				T.addSuperficie(Terreno.Grade.new(s))
+			_:
+				T.addSuperficie(Terreno.Piso.new(s))
 	T.obstaculos = TJ.get("obstaculos", [])
 	T.paredes = TJ.get("paredes", [])
 	T.indexar()

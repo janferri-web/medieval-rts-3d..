@@ -367,3 +367,67 @@ class Piso:
 			return h
 		var u := lz / (d / 2.0) if eixo == "z" else lx / (w / 2.0)
 		return h + arco * (1.0 - u * u)
+
+
+## Superfície amostrada em grade (degraus, rampas e tablados das peças do kit; docs/FORMATO-DADOS.md
+## § Extensões): `h[j * nx + i]` = altura relativa a `y0` a cada `cell` metros, num quadro girado por
+## `rot` (a mesma rotação do Piso); null = sem superfície. Antes, os dados com "grade" caíam no Piso e
+## o carregamento falhava (faltam w, d, h); a cena tinha uma cópia desta classe como contorno.
+class Grade:
+	extends RefCounted
+	var tipo := "grade"
+	var x: float
+	var z: float
+	var y0: float
+	var lx0: float
+	var lz0: float
+	var cell: float
+	var nx: int
+	var nz: int
+	## alturas relativas a y0; NAN = sem superfície
+	var h: PackedFloat32Array
+	var caixa: Array
+	var _c: float
+	var _s: float
+
+	func _init(o: Dictionary) -> void:
+		x = o.x; z = o.z; y0 = o.get("y0", 0.0)
+		lx0 = o.lx0; lz0 = o.lz0; cell = o.cell
+		nx = int(o.nx); nz = int(o.nz)
+		var rot: float = o.get("rot", 0.0)
+		_c = cos(rot)
+		_s = sin(rot)
+		var src: Array = o.h
+		h = PackedFloat32Array()
+		h.resize(nx * nz)
+		for k in nx * nz:
+			var v = src[k] if k < src.size() else null
+			h[k] = NAN if v == null else float(v)
+		caixa = o.get("caixa", _caixa())
+
+	## Caixa no mundo (se os dados não trouxerem): os 4 cantos do quadro local girados de volta.
+	func _caixa() -> Array:
+		var xa := INF
+		var za := INF
+		var xb := -INF
+		var zb := -INF
+		for c in [[lx0, lz0], [lx0 + nx * cell, lz0], [lx0, lz0 + nz * cell], [lx0 + nx * cell, lz0 + nz * cell]]:
+			var wx: float = x + c[0] * _c + c[1] * _s
+			var wz: float = z - c[0] * _s + c[1] * _c
+			xa = minf(xa, wx); za = minf(za, wz); xb = maxf(xb, wx); zb = maxf(zb, wz)
+		return [xa, za, xb, zb]
+
+	## Altura da superfície em (px, pz), ou null fora dela.
+	func alturaEm(px: float, pz: float):
+		var dx := px - x
+		var dz := pz - z
+		var lx := dx * _c - dz * _s
+		var lz := dx * _s + dz * _c
+		var i := int(floor((lx - lx0) / cell))
+		var j := int(floor((lz - lz0) / cell))
+		if i < 0 or j < 0 or i >= nx or j >= nz:
+			return null
+		var v := h[j * nx + i]
+		if is_nan(v):
+			return null
+		return y0 + v

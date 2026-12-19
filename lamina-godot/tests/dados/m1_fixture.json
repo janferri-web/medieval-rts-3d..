@@ -1,0 +1,693 @@
+{
+ "id": "m1.prova",
+ "versao": 2,
+ "regiao": "mata_sem_volta",
+ "vagas": 6,
+ "velBase": 3.0,
+ "nota": "FIXTURE v2 de teste (sim/IA) sobre o terreno da floresta; o real é data/missoes/m1_prova.json",
+ "inicio": {
+  "x": 0,
+  "z": -190,
+  "yaw": 0
+ },
+ "fim": {
+  "x": 22,
+  "z": 184,
+  "r": 4
+ },
+ "pedras": [
+  {
+   "id": "pd1",
+   "x": 0.5,
+   "z": -110,
+   "r": 3
+  },
+  {
+   "id": "pd2",
+   "x": 2,
+   "z": 4,
+   "r": 3
+  },
+  {
+   "id": "pd3",
+   "x": 14,
+   "z": 100,
+   "r": 3
+  },
+  {
+   "id": "pd4",
+   "x": 1.8,
+   "z": 156,
+   "r": 3
+  }
+ ],
+ "grafo": {
+  "nos": [
+   {
+    "id": "n0",
+    "x": 0,
+    "z": -190
+   },
+   {
+    "id": "n0w",
+    "x": -30,
+    "z": -170
+   },
+   {
+    "id": "n0e",
+    "x": 30,
+    "z": -175
+   },
+   {
+    "id": "n1",
+    "x": 0,
+    "z": -150
+   },
+   {
+    "id": "n2",
+    "x": 0.3,
+    "z": -123.7
+   },
+   {
+    "id": "n3",
+    "x": 0.8,
+    "z": -51.2
+   },
+   {
+    "id": "n4",
+    "x": 2,
+    "z": 4
+   },
+   {
+    "id": "nb",
+    "x": -14,
+    "z": -6
+   },
+   {
+    "id": "n5",
+    "x": -3.7,
+    "z": 51.3
+   },
+   {
+    "id": "n6",
+    "x": -3.7,
+    "z": 69.8
+   },
+   {
+    "id": "n7",
+    "x": -5.2,
+    "z": 82.3
+   },
+   {
+    "id": "n8",
+    "x": 14,
+    "z": 100
+   },
+   {
+    "id": "n9",
+    "x": 5.8,
+    "z": 123.8
+   },
+   {
+    "id": "n10",
+    "x": 1.8,
+    "z": 156.3
+   },
+   {
+    "id": "n11",
+    "x": 14.8,
+    "z": 176.8
+   },
+   {
+    "id": "nf",
+    "x": 22,
+    "z": 184
+   }
+  ],
+  "arestas": [
+   [
+    "n0",
+    "n1"
+   ],
+   [
+    "n0w",
+    "n1"
+   ],
+   [
+    "n0e",
+    "n1"
+   ],
+   [
+    "n1",
+    "n2"
+   ],
+   [
+    "n2",
+    "n3"
+   ],
+   [
+    "n3",
+    "n4"
+   ],
+   [
+    "n4",
+    "nb"
+   ],
+   [
+    "n4",
+    "n5"
+   ],
+   [
+    "n5",
+    "n6"
+   ],
+   [
+    "n6",
+    "n7"
+   ],
+   [
+    "n7",
+    "n8"
+   ],
+   [
+    "n8",
+    "n9"
+   ],
+   [
+    "n9",
+    "n10"
+   ],
+   [
+    "n10",
+    "n11"
+   ],
+   [
+    "n11",
+    "nf"
+   ]
+  ]
+ },
+ "enfeiticadas": [
+  {
+   "id": "ef1",
+   "entrada": {
+    "x": -14,
+    "z": -6,
+    "r": 2.5
+   },
+   "saida": {
+    "x": 0.8,
+    "z": -51,
+    "yaw": 0
+   }
+  }
+ ],
+ "marcosAltos": [
+  {
+   "tipo": "arvoreMorta",
+   "x": -40,
+   "z": 20
+  }
+ ],
+ "rivais": [
+  {
+   "id": "rv.jun",
+   "modelo": "shinobi",
+   "clan": "shiose",
+   "rota": [
+    "n0",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 1.02,
+   "largada": 0,
+   "luta": {
+    "vida": 180,
+    "postura": 120
+   },
+   "encontraHaruki": "sempre",
+   "rendeSe": true
+  },
+  {
+   "id": "rv.akane",
+   "modelo": "arqueiro",
+   "clan": "yamabe",
+   "rota": [
+    "n0e",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.95,
+   "largada": 2,
+   "luta": {
+    "vida": 180,
+    "postura": 120
+   },
+   "encontraHaruki": "sempre"
+  },
+  {
+   "id": "rv.daigo",
+   "modelo": "brutamontes",
+   "clan": "somaya",
+   "rota": [
+    "n0",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.9,
+   "largada": 1,
+   "luta": {
+    "vida": 180,
+    "postura": 120
+   },
+   "encontraHaruki": "sempre",
+   "rendeSe": true
+  },
+  {
+   "id": "rv.reiko",
+   "modelo": "samurai",
+   "clan": "himuro",
+   "rota": [
+    "n0w",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 1.08,
+   "largada": 0,
+   "luta": {
+    "vida": 180,
+    "postura": 120
+   },
+   "encontraHaruki": "sempre",
+   "rendeSe": true
+  },
+  {
+   "id": "rv.tetsu",
+   "modelo": "lanceiroBandido",
+   "clan": "kanaya",
+   "rota": [
+    "n0",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 1.0,
+   "largada": 3,
+   "luta": {
+    "vida": 180,
+    "postura": 120
+   },
+   "encontraHaruki": "sempre"
+  },
+  {
+   "id": "rv.mizuchi",
+   "modelo": "shinobi",
+   "clan": "corvos",
+   "rota": [
+    "n0w",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 1.04,
+   "largada": 1,
+   "luta": {
+    "vida": 180,
+    "postura": 120
+   },
+   "encontraHaruki": "nunca",
+   "aoPerder": "foge"
+  },
+  {
+   "id": "rv.hotaru",
+   "modelo": "arqueiro",
+   "clan": "hibana",
+   "rota": [
+    "n0e",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.97,
+   "largada": 2,
+   "luta": {
+    "vida": 180,
+    "postura": 120
+   },
+   "encontraHaruki": "sempre",
+   "bombas": true
+  }
+ ],
+ "candidatos": [
+  {
+   "id": "cd.1",
+   "modelo": "ronin",
+   "clan": "yamabe",
+   "rota": [
+    "n0",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.82,
+   "largada": 0.0
+  },
+  {
+   "id": "cd.2",
+   "modelo": "soldado",
+   "clan": "yamabe",
+   "rota": [
+    "n0w",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.84,
+   "largada": 0.5
+  },
+  {
+   "id": "cd.3",
+   "modelo": "lanceiro",
+   "clan": "hasunuma",
+   "rota": [
+    "n0e",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.86,
+   "largada": 1.0
+  },
+  {
+   "id": "cd.4",
+   "modelo": "sohei",
+   "clan": "hasunuma",
+   "rota": [
+    "n0",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.8799999999999999,
+   "largada": 1.5
+  },
+  {
+   "id": "cd.5",
+   "modelo": "bandido",
+   "clan": "hibana",
+   "rota": [
+    "n0w",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.8999999999999999,
+   "largada": 2.0
+  },
+  {
+   "id": "cd.6",
+   "modelo": "shinobi",
+   "clan": "hibana",
+   "rota": [
+    "n0e",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.9199999999999999,
+   "largada": 2.5
+  },
+  {
+   "id": "cd.7",
+   "modelo": "bruto",
+   "clan": "kuroha",
+   "rota": [
+    "n0",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.94,
+   "largada": 3.0
+  },
+  {
+   "id": "cd.8",
+   "modelo": "arqueiro",
+   "clan": "kuroha",
+   "rota": [
+    "n0w",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8",
+    "n9",
+    "n10",
+    "n11",
+    "nf"
+   ],
+   "ritmo": 0.96,
+   "largada": 3.5
+  }
+ ],
+ "criaturas": [
+  {
+   "id": "cr.lobos1",
+   "tipo": "lobo",
+   "n": 3,
+   "x": 10,
+   "z": -105,
+   "r": 16
+  },
+  {
+   "id": "cr.aranha1",
+   "tipo": "aranha",
+   "n": 1,
+   "x": 1,
+   "z": -80
+  },
+  {
+   "id": "cr.javali",
+   "tipo": "javali",
+   "n": 1,
+   "x": 6,
+   "z": -20,
+   "r": 14
+  },
+  {
+   "id": "cr.cobra1",
+   "tipo": "cobra",
+   "n": 1,
+   "x": -1,
+   "z": 30
+  },
+  {
+   "id": "cr.urso",
+   "tipo": "urso",
+   "n": 1,
+   "x": 2,
+   "z": 88,
+   "r": 14
+  },
+  {
+   "id": "cr.centopeia",
+   "tipo": "centopeia",
+   "n": 1,
+   "x": 16,
+   "z": 168,
+   "r": 12
+  }
+ ],
+ "perigos": [
+  {
+   "tipo": "fosso",
+   "x": 0.6,
+   "z": -70
+  },
+  {
+   "tipo": "lamacal",
+   "x": 1.5,
+   "z": -10,
+   "r": 4
+  },
+  {
+   "tipo": "rede",
+   "x": -4,
+   "z": -40
+  },
+  {
+   "tipo": "fioSino",
+   "x": 0.5,
+   "z": -100,
+   "rot": 1.57,
+   "acorda": "cr.lobos1"
+  },
+  {
+   "tipo": "vespeiro",
+   "x": -9,
+   "z": 60
+  },
+  {
+   "tipo": "nevoaVeneno",
+   "x": -9,
+   "z": 75,
+   "r": 5
+  },
+  {
+   "tipo": "capim",
+   "x": 4,
+   "z": 140,
+   "r": 8
+  },
+  {
+   "tipo": "tora",
+   "x": 3,
+   "z": 125,
+   "rot": 1.57
+  }
+ ],
+ "embates": [
+  {
+   "t": 40,
+   "no": "n1",
+   "a": "rv.daigo",
+   "b": [
+    "cd.4"
+   ],
+   "vence": "a"
+  }
+ ]
+}
