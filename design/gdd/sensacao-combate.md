@@ -271,3 +271,109 @@ Cada critério visual exige captura retida em `production/qa/evidence/sensacao/`
 - [ ] **Pressão (J):** no normal, nunca há 2 inimigos corpo a corpo em `attack` ao mesmo tempo (teste de 120 s, semente 1–3).
 - [ ] **Paridade:** `trace-js.mjs esperado` foi regerado, e os testes do Godot (`tests/`) passam com o `esperado_js.json` novo nos cenários arena#1, arena#2, névoa, dunas, general e jornada.
 - [ ] **Toque:** no celular, um aparo feito 0,17 s antes do impacto conta com a assistência ligada e não conta com ela desligada.
+
+## 9. Referências novas (2 vídeos, 2026-12-19) (New References)
+
+> **Estudo interno.** Os mosaicos `production/qa/evidence/ref2-*.png` são capturas de jogos de
+> terceiros, usadas só para estudo da equipe. Não entram no jogo, em material de divulgação nem em
+> repositório público. Copiamos o conceito (tempo, enquadramento, leitura), nunca arte, nomes ou
+> interface.
+> Quadros em `/tmp/claude-0/s/871126873025/scratchpad/ref2/` (4 q/s nos mosaicos gerais e 8 q/s
+> nos trechos de ação). Os dois vídeos estão a 24 q/s (41,7 ms por quadro), gravados de uma tela com
+> barras laterais. A precisão é de ±1 quadro, e os números com ≈ foram estimados a olho.
+> Esta seção lista **só o que é novo ou diferente** de §1–§6, de `golpes-combos.md` e de
+> `combate.md` (incluindo as mudanças P2 de 2026-12-19).
+
+### 9.1 O que cada vídeo mostra
+
+**`72dc0b03` (12,8 s): luta em grupo num acampamento de areia, de dia.**
+- **Câmera:** alta e longe, inclinada ≈35° para baixo. O herói ocupa ≈25–30% da altura da tela, e
+  dá para ver 3–4 inimigos e os corpos no chão ao mesmo tempo.
+- **0,0–0,6 s:** golpe de ombro ou chute que **arremessa** o inimigo ≈2,5–3 m. O corpo rola no chão, com
+  nuvem de areia por 3–4 q. O inimigo fica caído, e um ícone de botão aparece sobre o corpo:
+  é a finalização no chão.
+- **1,1–2,3 s:** um inimigo fora da tela prepara um ataque à distância. Um **traço vermelho na borda
+  da tela** aponta para ele por ≈1,1 s, até ele entrar no quadro. O aviso volta em 10,75–11,75 s.
+- **2,25–2,9 s:** o herói corre ≈3–4 m até o próximo alvo, e a câmera gira junto com borrão de
+  movimento por ≈0,6 s (15 q).
+- **3,0–5,0 s:** o herói fica parado numa pose de ≈2 s ao lado de um inimigo ajoelhado, e a barra
+  de recurso esvazia. Pode ser uma técnica carregada; a leitura não é clara e não serve de base.
+- **5,0–10,5 s:** sem inimigo perto, o **HUD some por completo** e volta junto com a ameaça.
+- **7,0 s:** ao ser atingido pelo inimigo de escudo, aparece um **estouro de faíscas douradas**
+  (≈2–3 q) no ombro do herói: é a defesa.
+- **Interface:** uma fileira de ≈10 contas pequenas no canto inferior esquerdo, ícones sobre a
+  cabeça só nos inimigos especiais (um de escudo e um de elite) e sangue que fica na areia.
+
+**`9398bdbd` (14,6 s): duelo 1 contra 1 num campo de folhas vermelhas ao pôr do sol.**
+- **Câmera:** fixa, baixa e de lado. A linha entre os dois lutadores fica a ≈80–90° do eixo da
+  câmera, e os dois aparecem de corpo inteiro, com ≈40–45% da altura. Quando eles trocam de lado
+  (3,25–3,5 s), a câmera **não** vira. Não há interface nenhuma.
+- **1,25–1,75 s:** investida de abertura que fecha ≈5 m em ≈0,5 s (12 q). É mais lenta e legível do
+  que a investida de grupo (§2.1: 3 q).
+- **Choques:** 1,75–3,25 s e 8,75–11,75 s, em rajadas de **2–4 trocas** separadas por
+  ≈0,4–0,5 s (10–12 q). Cada choque tem faísca branca de 1–2 q na lâmina.
+- **Impasse:** 5,0–8,5 s (**3,5 s**) e 12,25–14,5 s. Os dois rodeiam devagar, a ≈4–5 m, com a guarda
+  alta, e o vento carrega folhas o tempo todo.
+- **9,75 s (8,5 + 1,25):** o herói **abaixa** sob um corte horizontal. O corte do inimigo deixa um
+  **arco branco largo** de ≈2–3 q (10,5 s), que mostra a altura do golpe.
+- **10,0 s:** golpe recebido. A tela fica **toda vermelha e forte** por ≈3 q (0,125 s) e desbota
+  em mais ≈3 q.
+- **Folhas:** a cada passo forte e a cada choque, folhas do chão sobem por ≈6–10 q.
+
+Mosaicos (estudo interno):
+- `production/qa/evidence/ref2-grupo-investida.png`: vídeo `72dc0b03`, 0–3 s a 8 q/s
+  (arremesso, inimigo no chão, aviso fora da tela, corrida até o próximo alvo).
+- `production/qa/evidence/ref2-duelo-troca.png`: vídeo `9398bdbd`, 8,5–11,5 s a 8 q/s (investida,
+  choque, abaixar, tela vermelha no golpe recebido, arco branco do corte inimigo).
+- `production/qa/evidence/ref2-hud-ameaca.png`: vídeo `72dc0b03`, quadros de 0,25 / 2,0 / 7,0 / 10,9 s
+  (ícones sobre inimigos, traço de ameaça na borda, faísca dourada, volta do HUD).
+
+**Nosso vídeo atual** (`video-heroi-lutando-v2.mp4`, 16 s a 30 q/s), visto para comparar:
+- O herói ocupa ≈35–40% da altura, e o plano de execução com faixas pretas funciona.
+- A barra de vida fica sempre no canto superior esquerdo, mesmo andando sem inimigos (0–2 s, 14–16 s).
+- Os inimigos mortos caem no lugar, sem arremesso.
+- Não existe aviso de ameaça fora da tela.
+
+### 9.2 Itens novos ou diferentes
+
+Legenda de área: **sim** = `sim.js` → `sim_dados.gd` (paridade J); **cena/câmera** =
+`camera_jogo.gd`/`jogo.gd`; **HUD** = `hud.gd`; **anim** = clipes e `vista_ator.gd`; **VFX** =
+`efeitos.gd`.
+
+| # | Técnica / sensação | O que o vídeo faz (tempo) | O que temos hoje | Recomendação com números | Prior. | Área / arquivo |
+|---|---|---|---|---|---|---|
+| R1 | **Aviso de ameaça fora da tela** | Um traço vermelho na borda aponta para o atacante fora do quadro por ≈1,1 s, até ele aparecer (`72dc0b03` 1,1–2,3 s e 10,75–11,75 s) | §4 diz "o aviso é o brilho na lâmina e o som", mas a lâmina está fora da tela; não há nada na borda | Quando um inimigo entra em preparo (`windup`) fora do quadro (projeção fora de 0,9× a tela, ou atrás da câmera) e a < 12 m, desenhar **arco/cunha vermelha sem texto** na borda, na direção dele: 60 px de comprimento e 6 px de espessura, α 0,8. Pulsar a 6 Hz nos últimos 0,4 s antes do impacto e sumir 0,1 s depois do impacto ou quando ele entra no quadro. No máximo 3 ao mesmo tempo. Golpe vermelho (`red`): cunha 1,5× maior. Arqueiros de outros clãs na floresta (missão 1) são o caso principal | **P1** | HUD (`hud.gd`, nova `_ameacas_fora()`); lê `e.state`/`e.t` do mundo (V) |
+| R2 | **HUD contextual: some fora da luta** | O HUD inteiro some em ≈0,5 s sem inimigo perto e volta junto com o aviso (`72dc0b03` 5,0–10,75 s) | Vida, fôlego e foco ficam sempre na tela (nosso vídeo, 0–2 s e 14–16 s) | Sem inimigo vivo a < 15 m e sem dano por 3 s: o α das barras vai a 0 em **0,5 s**. Volta a 1 em **0,15 s** quando há dano, um inimigo a < 15 m entra em `approach`/`attack`, a vida fica < 30% ou o jogador cura. A vinheta de vida baixa continua sempre | **P2** | HUD (`hud.gd` `_draw`, α global das vitais) (V) |
+| R3 | **Arremesso e inimigo no chão** | Chute ou ombro arremessa ≈2,5–3 m, o corpo rola, a areia sobe por 3–4 q e o caído fica disponível para finalizar (`72dc0b03` 0,0–0,6 s) | O chute `K` só abre a guarda (empurrão curto); o estado `down` de inimigo e o `FD` estão só no design (`golpes-combos.md` §2.4) | Implementar o `down` de inimigo: `K` em inimigo `stagger`/`parried`, `KH` e `HH` arremessam **2,6 m em 0,35 s** (curva `1−(1−u)^2`), e o inimigo fica caído **1,4 s** (levantar 0,6 s), vulnerável ao `FD`. Na cena: poeira (folhas na floresta) de 0,6 m por 0,15 s no ponto de queda e tremor leve | **P2** | sim (`K`/`KH`/`HH` → `knockdown`, novo estado `down`, J); anim (`gnDown`/`gnGetUp`); VFX (`poeira()`) |
+| R4 | **Rajada e impasse nos duelos com rivais** | Rajadas de 2–4 trocas a cada ≈0,4–0,5 s, separadas por impasses de **2,2–3,5 s** em que os dois rodeiam a 4–5 m (`9398bdbd` 1,75–3,25, 5,0–8,5 e 8,75–11,75 s) | O inimigo comum ataca quando tem vaga (`tokens`); não existe o ritmo de impasse do duelo | Para guerreiros rivais (perfil `duelista`, usado nos participantes de outros clãs na missão 1): depois de **2–4 golpes** (o herói ou ele), o duelista recua 1,5 m e rodeia (`circle`) por **1,8–3,0 s** (semente fixa por ator), a 0,9 m/s, de guarda. Durante o impasse, um golpe do herói é aparado com 60% de chance (não é janela livre). Encerra o impasse quando o herói avança a < 2,5 m | **P2** | sim (IA `adversarios.md`, `circle` + `duelPause`, J) |
+| R5 | **Câmera de impasse (duelo largo de lado)** | Plano fixo e baixo; a linha da luta fica a ≈80–90° do eixo, e os dois aparecem de corpo inteiro com ≈40–45% da altura. A câmera não vira quando eles trocam de lado (`9398bdbd` 0–14 s) | §2.3 #2 propõe `duelAngle` 0,70 rad (≈40°), atrás do ombro do herói | Modo novo só no **1 contra 1 com duelista ou chefe humano**, enquanto ambos estão em `circle` por mais de 0,8 s: `duelAngle` → **1,25 rad** (≈72°), câmera a 5,5 m do ponto médio dos dois, altura 1,2 m e `pitch` 0,08. Se o herói cruzar a linha, ficar do lado atual (sem girar 180°). Ao começar a troca de golpes, voltar ao #2 em **0,35 s** | **P2** | cena/câmera (`camera_jogo.gd`, estado `impasse`) (V) |
+| R6 | **Golpe recebido: tela vermelha forte e curta** | Vermelho na tela inteira, quase opaco por ≈3 q (0,125 s), desbotando em mais ≈3 q (`9398bdbd` 10,0 s) | `hud.tint(Color(0.55,0,0), 0.35, 0.18)` → α efetivo ≈0,21 por 0,18 s; fraco demais no celular ao sol | Dano comum: α efetivo **0,40** (`tint` 0,65) por **0,22 s**, com curva que segura 0,1 s e desbota. Dano com `knock`: 0,50. Somar a vibração de 40 ms (§2.4). Não usar no dano por bloqueio | **P2** | HUD (`jogo.gd` evento de dano → `hud.tint`) (V) |
+| R7 | **Arco do golpe inimigo que mostra a altura** | O corte horizontal do inimigo deixa arco branco largo de 2–3 q, e o herói abaixa por baixo (`9398bdbd` 9,75–10,5 s) | O rastro é só do herói (#7); o inimigo avisa por brilho vermelho na lâmina (#4). O `low` existe na sim, mas a altura do golpe não aparece | Rastro para golpes inimigos pesados com a mesma malha do #7, vida de **0,12 s**, mais largo (0,25 m na base). Cor: **branca** para golpe alto (dá para abaixar), **amarelo-âmbar** para golpe `low` (pular ou aparar) e vermelha para `red`. Fica só nos inimigos a < 8 m (teto de 4 rastros) | **P2** | VFX (`efeitos.gd` `rastro()` reaproveitado) e cena (`jogo.gd` lê `golpe.low`) (V) |
+| R8 | **Corrida de troca de alvo com câmera** | Depois de derrubar um, o herói corre ≈3–4 m até o próximo, e a câmera gira junto com borrão por ≈0,6 s (`72dc0b03` 2,25–2,9 s) | #23 (borrão na investida) e a troca suave de alvo (§4) já cobrem o golpe; a corrida entre alvos não tem tratamento | Quando a trava suave muda de alvo a > 3 m e o herói corre até ele, a câmera gira com `k` **8/s** (em vez de 6) e o FOV abre **+2°** por 0,4 s. Sem borrão de tela inteira (custo no celular); usar só o rastro do corpo do #23 | **P3** | cena/câmera (`camera_jogo.gd`) (V) |
+| R9 | **Câmera mais alta em grupo** | Com 3–4 inimigos, a câmera fica alta, inclinada ≈35°, e mostra todos e os corpos (`72dc0b03` 0–3 s) | #3 abre só por distância e FOV (`crowd`, +1,5° por inimigo); o `pitch` fica 0,20 | Com **3 ou mais** inimigos a < 7 m: `pitch` +**0,06 rad** por inimigo além do 2.º, até +0,18 (0,20 → 0,38 rad, ≈22°), e `height` +0,25 m. Volta em 0,8 s quando o grupo cai para ≤ 2. Não passar de 0,38 rad, para não esconder o céu e a floresta | **P2** | cena/câmera (`camera_jogo.gd` `CAM.crowdPitch`) (V) |
+| R10 | **Investida de abertura do duelo** | Fecha ≈5 m em ≈0,5 s (12 q), legível e com o corpo baixo (`9398bdbd` 1,25–1,75 s) | `R` e o ímã fecham 3,5 m em 0,125 s (para grupo); não há abertura de duelo | Contra duelista a 4–6 m, no impasse (R4), **△ segurado 0,25 s** solta uma investida de **5 m em 0,45 s** que termina em `H`; sai com postura +10 se acertar. Reaproveita o `nvDashCut` (#18) | **P3** | sim (golpe novo `RD`, J); anim (`nvDashCut`) |
+| R11 | **Folhas e poeira que reagem à luta** | Folhas do chão sobem a cada passo forte e a cada choque, por 6–10 q; o vento leva folhas o tempo todo (`9398bdbd`). Areia sobe na queda dos corpos (`72dc0b03`) | Os efeitos são sangue, faísca, anel e rastro; o chão não reage | Partícula de **folha** (8–14 por evento, 0,05–0,08 m, gravidade 2 m/s² e arrasto alto, vida 0,6–1,0 s) na esquiva, na investida, no choque de aparo e na queda de corpo (R3). Cor pela textura do chão: folha na floresta, areia nas dunas. Teto: 120 folhas vivas (60 em `celular`) | **P3** | VFX (`efeitos.gd`, `folhas()`) (V) |
+| R12 | **Leitura do tipo de inimigo** | Ícone pequeno sobre a cabeça só dos inimigos especiais (escudo e elite); os comuns não têm nada (`72dc0b03` 0,0–0,25 s) | Sem marcas sobre inimigos (decisão do usuário: sem nome e sem vida) | **Sem ícone e sem texto.** Na missão 1, os participantes de outros clãs se leem pela **cor do clã** (faixa ou capa com cor forte), e o elite ganha um **cordão vermelho** no ombro, com brilho leve (emissão 0,3) quando está a < 10 m. O escudo se lê pela silhueta | **P3** | anim/arte (materiais por clã em `vista_ator.gd`) (V) |
+
+**Já coberto** (os vídeos confirmam; nada muda):
+- A faísca dourada da defesa (`72dc0b03` 7,0 s) bate com o #5.
+- O sangue que fica no chão bate com o #6.
+- O abaixar sob o golpe horizontal já existe (`combate.md` §2.6, `duck`).
+- O plano de execução com faixas pretas já existe.
+
+### 9.3 Ordem sugerida
+
+1. **R1** (aviso fora da tela): é barato, é só HUD e é o que mais protege o jogador na floresta da
+   missão 1, onde há arqueiros e emboscadas.
+2. **R6** (tela vermelha) e **R2** (HUD contextual): só HUD, sem paridade.
+3. **R9** e **R5** (câmera de grupo e de impasse): na mesma passada do #1–#3.
+4. **R4** e **R3** (impasse dos duelistas e arremesso com `down`): mudam a sim (J), e precisam
+   regerar `sim_dados.gd` e `tests/esperado_js.json` no mesmo commit. O R3 destrava o `FD`.
+5. **R7**, depois R8, R10, R11 e R12.
+
+**Critérios de aceitação desta seção** (captura retida em `production/qa/evidence/sensacao/`):
+- [ ] **R1:** com um arqueiro atrás da câmera em preparo, a cunha aparece na borda certa em ≤ 1 quadro do início do `windup`, e some ≤ 0,1 s depois do disparo. Nenhum texto é desenhado.
+- [ ] **R2:** 3 s depois do último inimigo morrer, as barras ficam com α = 0. Ao tomar dano, voltam a α = 1 em ≤ 0,15 s.
+- [ ] **R3:** o `K` num inimigo `stagger` leva o corpo a 2,6 ±0,1 m em 0,35 s, e ele fica em `down` por 1,4 s (teste de sim com paridade).
+- [ ] **R4:** num duelo de 60 s com duelista (semente 1), há ao menos 3 impasses de 1,8–3,0 s, e nenhuma rajada passa de 4 golpes seguidos.
+- [ ] **R5:** no impasse, os dois lutadores aparecem inteiros no quadro em ≥ 95% do tempo, com 38–48% da altura cada, e a câmera não gira mais de 0,3 rad quando eles trocam de lado.
