@@ -1,0 +1,877 @@
+{
+ "formato": {
+  "descricao": "Variações visuais dos rivais e candidatos da Missão 1 sem modelo novo: cores do clã na roupa (material), brasão no peito ou nas costas e acessórios (encaixe em osso). Dono: technical-artist. Aplicador de referência: tools/visual_rivais/visual_rival.gd (VisualRival.aplicar).",
+  "clas": "<cla>: primaria (panos do traje, jinbaori, chapéu), secundaria (cordões odoshi, faixas, barra do jinbaori), fundo/figura (brasão), svg (R = figura, G = disco), interpretacao (cor escolhida pelo artista a partir do brasão de roteiro.md §2.5)",
+  "modelos": "<modelo base>: glb, capacete (hachimaki vira faixaOmbro), chapeu (nó do chapéu do traje, escondido quando o acessório põe um chapéu), nota",
+  "materiais": "o aplicador troca cor só nos materiais traje:<nome> (cópia com albedo_color pela regra de regrasMateriais: panos → primária, cordões odoshi → secundária). O corpo (corpo_*) não muda: o albedo exportado não tem máscara de roupa (o canal R do ORM das variantes é todo branco), por isso os modelos de arena sem traje (lanceiro, soldado, bruto) levam jinbaori",
+  "rivais": "rv.*: cla, modelo, cores? (sobrepõe o clã), brasao {onde: peito|costas, escala}, acessorios [{tipo, cor: primaria|secundaria|fundo|figura|#hex, ...}]",
+  "candidatos": "cd.<cla>: lista de variantes {modelo, inverter (troca primária e secundária), tom (multiplica a cor), brasao, acessorios}. Escolha: as variantes cujo modelo é o do candidato em m1_prova.json; senão todas; índice = hash(id) % n (ver VisualRival.variante_candidato)",
+  "acessorios": "jinbaori (colete sem mangas na cor primária com barra na secundária; o brasão das costas fica sobre ele), hachimaki (faixa na testa; sobre capacete vira faixaOmbro), mascara (pano sobre a boca e o nariz), chapeu (jingasa; esconde o chapéu do traje), faixaOmbro (tasuki cruzando o tronco), sashimono (bandeirola nas costas com o brasão), lanterna (lanterna de papel acesa na cintura), bolsaBombas (três bombas na cintura), escudo (glb na mão esquerda, encaixe leftArm do soldado)"
+ },
+ "regrasMateriais": {
+  "primaria": [
+   "panoEscuro",
+   "panoCinza",
+   "panoBranco",
+   "indigo",
+   "kesa"
+  ],
+  "secundaria": [
+   "odoshi",
+   "odoshiVermelho",
+   "odoshiBranco",
+   "odoshiAzul"
+  ]
+ },
+ "clas": {
+  "yamabe": {
+   "vila": "Sugiwara",
+   "brasao": "flecha cruzando uma folha de cedro",
+   "primaria": "#2f4a2c",
+   "secundaria": "#6b4a2b",
+   "fundo": "#2f4a2c",
+   "figura": "#e8dcb5",
+   "interpretacao": "verde-cedro escuro e castanho de casca: caçadores do cedro que não se mostram (Passo Calado)",
+   "svg": "res://tools/visual_rivais/brasoes/yamabe.svg"
+  },
+  "somaya": {
+   "vila": "Sugiwara",
+   "brasao": "dois machados sobre um anel de tronco",
+   "primaria": "#6a3f22",
+   "secundaria": "#b8873a",
+   "fundo": "#6a3f22",
+   "figura": "#f0dcb4",
+   "interpretacao": "castanho de tronco e ocre de madeira cortada (Veia da Madeira)",
+   "svg": "res://tools/visual_rivais/brasoes/somaya.svg"
+  },
+  "hasunuma": {
+   "vila": "Akarigawa",
+   "brasao": "lótus sobre uma onda",
+   "primaria": "#2f6a64",
+   "secundaria": "#c77a8a",
+   "fundo": "#2f6a64",
+   "figura": "#f3d7de",
+   "interpretacao": "verde-água de brejo e rosa de lótus (Fôlego de Lótus)",
+   "svg": "res://tools/visual_rivais/brasoes/hasunuma.svg"
+  },
+  "tomori": {
+   "vila": "Akarigawa",
+   "brasao": "lanterna com lua crescente",
+   "primaria": "#3b2d4f",
+   "secundaria": "#d79a3a",
+   "fundo": "#3b2d4f",
+   "figura": "#f2d98a",
+   "interpretacao": "roxo da noite e âmbar de lanterna (Luz dos Mortos)",
+   "svg": "res://tools/visual_rivais/brasoes/tomori.svg"
+  },
+  "hibana": {
+   "vila": "Narugaura",
+   "brasao": "martelo e três fagulhas",
+   "primaria": "#8e2a1a",
+   "secundaria": "#2a2422",
+   "fundo": "#2a2422",
+   "figura": "#f29a38",
+   "interpretacao": "vermelho de brasa e carvão de forja; figura laranja de fagulha (Mão de Brasa)",
+   "svg": "res://tools/visual_rivais/brasoes/hibana.svg"
+  },
+  "iwafune": {
+   "vila": "Narugaura",
+   "brasao": "âncora numa montanha",
+   "primaria": "#34465c",
+   "secundaria": "#8a8a80",
+   "fundo": "#34465c",
+   "figura": "#e6e6dc",
+   "interpretacao": "azul-ardósia do porto e cinza de rocha (Pé de Âncora)",
+   "svg": "res://tools/visual_rivais/brasoes/iwafune.svg"
+  },
+  "shiose": {
+   "vila": "Narugaura",
+   "brasao": "três dunas e uma maré",
+   "primaria": "#b89a62",
+   "secundaria": "#2c5d7c",
+   "fundo": "#2c5d7c",
+   "figura": "#f4ecd6",
+   "interpretacao": "cor de areia com azul de maré (Voz da Areia)",
+   "svg": "res://tools/visual_rivais/brasoes/shiose.svg"
+  },
+  "kanaya": {
+   "vila": "Shimotsuki",
+   "brasao": "sino com um raio dentro",
+   "primaria": "#7a5a2a",
+   "secundaria": "#d9b53a",
+   "fundo": "#4a3418",
+   "figura": "#e8c445",
+   "interpretacao": "bronze de sino e amarelo de raio (Ouvido de Sino)",
+   "svg": "res://tools/visual_rivais/brasoes/kanaya.svg"
+  },
+  "himuro": {
+   "vila": "Shimotsuki",
+   "brasao": "floco de gelo num pico",
+   "primaria": "#c9d8e4",
+   "secundaria": "#2b4a6e",
+   "fundo": "#2b4a6e",
+   "figura": "#f4f8fc",
+   "interpretacao": "branco-gelo com azul profundo (Sangue Frio)",
+   "svg": "res://tools/visual_rivais/brasoes/himuro.svg"
+  },
+  "kuroha": {
+   "vila": "Hinokura",
+   "brasao": "corvo com pincel",
+   "primaria": "#1b1b22",
+   "secundaria": "#8a2a2a",
+   "fundo": "#1b1b22",
+   "figura": "#e8e2d0",
+   "interpretacao": "preto de tinta e vermelho de selo (Memória do Pincel); não confundir com os Corvos de Cinza: o corvo deles é de pincel, com selo vermelho",
+   "svg": "res://tools/visual_rivais/brasoes/kuroha.svg"
+  }
+ },
+ "modelos": {
+  "shinobi": {
+   "glb": "res://assets/personagens/shinobi.glb",
+   "capacete": true,
+   "chapeu": null
+  },
+  "arqueiro": {
+   "glb": "res://assets/personagens/arqueiro.glb",
+   "capacete": false,
+   "chapeu": "slot_trajeChapeu"
+  },
+  "brutamontes": {
+   "glb": "res://assets/personagens/brutamontes.glb",
+   "capacete": false,
+   "chapeu": null
+  },
+  "samurai": {
+   "glb": "res://assets/personagens/samurai.glb",
+   "capacete": true,
+   "chapeu": null
+  },
+  "lanceiro": {
+   "glb": "res://assets/personagens/lanceiro.glb",
+   "capacete": false,
+   "chapeu": null,
+   "nota": "arena: sem traje; a roupa é toda do corpo"
+  },
+  "ronin": {
+   "glb": "res://assets/personagens/ronin.glb",
+   "capacete": false,
+   "chapeu": "slot_trajeChapeu"
+  },
+  "soldado": {
+   "glb": "res://assets/personagens/soldado.glb",
+   "capacete": false,
+   "chapeu": null,
+   "nota": "arena: escudo e espada; roupa no corpo"
+  },
+  "lanceiroBandido": {
+   "glb": "res://assets/personagens/lanceiroBandido.glb",
+   "capacete": true,
+   "chapeu": "slot_trajeChapeu"
+  },
+  "sohei": {
+   "glb": "res://assets/personagens/sohei.glb",
+   "capacete": true,
+   "chapeu": null
+  },
+  "bruto": {
+   "glb": "res://assets/personagens/bruto.glb",
+   "capacete": false,
+   "chapeu": null
+  }
+ },
+ "rivais": {
+  "rv.jun": {
+   "nome": "Jun Shiose",
+   "cla": "shiose",
+   "modelo": "shinobi",
+   "brasao": {
+    "onde": "costas",
+    "escala": 1.0
+   },
+   "acessorios": [
+    {
+     "tipo": "faixaOmbro",
+     "cor": "secundaria"
+    }
+   ]
+  },
+  "rv.akane": {
+   "nome": "Akane Yamabe",
+   "cla": "yamabe",
+   "modelo": "arqueiro",
+   "brasao": {
+    "onde": "peito",
+    "escala": 0.8
+   },
+   "acessorios": [
+    {
+     "tipo": "mascara",
+     "cor": "secundaria"
+    }
+   ]
+  },
+  "rv.daigo": {
+   "nome": "Daigo Somaya",
+   "cla": "somaya",
+   "modelo": "brutamontes",
+   "brasao": {
+    "onde": "costas",
+    "escala": 1.2
+   },
+   "acessorios": [
+    {
+     "tipo": "faixaOmbro",
+     "cor": "secundaria"
+    }
+   ]
+  },
+  "rv.reiko": {
+   "nome": "Reiko Himuro",
+   "cla": "himuro",
+   "modelo": "samurai",
+   "brasao": {
+    "onde": "peito",
+    "escala": 0.8
+   },
+   "acessorios": [
+    {
+     "tipo": "sashimono",
+     "cor": "secundaria"
+    }
+   ],
+   "nota": "a favorita: a única com bandeira nas costas"
+  },
+  "rv.tetsu": {
+   "nome": "Tetsu Kanaya",
+   "cla": "kanaya",
+   "modelo": "lanceiro",
+   "brasao": {
+    "onde": "costas",
+    "escala": 1.0
+   },
+   "acessorios": [
+    {
+     "tipo": "jinbaori",
+     "cor": "primaria",
+     "borda": "secundaria"
+    },
+    {
+     "tipo": "chapeu",
+     "cor": "secundaria"
+    }
+   ]
+  },
+  "rv.mizuchi": {
+   "nome": "«Mizuchi»",
+   "cla": "hasunuma",
+   "modelo": "shinobi",
+   "cores": {
+    "primaria": "#5a5c60",
+    "secundaria": "#3a3c40",
+    "fundo": "#4a4c50",
+    "figura": "#9a9ca0"
+   },
+   "brasao": {
+    "onde": "peito",
+    "escala": 0.7
+   },
+   "acessorios": [
+    {
+     "tipo": "mascara",
+     "cor": "#2e3034"
+    }
+   ],
+   "nota": "diz ser Hasunuma: brasão de lótus desbotado e roupa cinza (o cinza dos Corvos); máscara escura"
+  },
+  "rv.sango": {
+   "nome": "Sango Hasunuma",
+   "cla": "hasunuma",
+   "modelo": "shinobi",
+   "brasao": {
+    "onde": "costas",
+    "escala": 1.0
+   },
+   "acessorios": [
+    {
+     "tipo": "hachimaki",
+     "cor": "secundaria"
+    }
+   ],
+   "nota": "o verdadeiro verde-água ao lado do cinza de Mizuchi"
+  },
+  "rv.ren": {
+   "nome": "Ren Tōmori",
+   "cla": "tomori",
+   "modelo": "sohei",
+   "brasao": {
+    "onde": "costas",
+    "escala": 1.0
+   },
+   "acessorios": [
+    {
+     "tipo": "lanterna",
+     "cor": "secundaria"
+    }
+   ]
+  },
+  "rv.gorou": {
+   "nome": "Gorou Iwafune",
+   "cla": "iwafune",
+   "modelo": "samurai",
+   "brasao": {
+    "onde": "peito",
+    "escala": 0.8
+   },
+   "acessorios": [
+    {
+     "tipo": "escudo",
+     "glb": "res://assets/armas/escudo.glb",
+     "escala": 1.45,
+     "cor": "primaria"
+    }
+   ],
+   "nota": "escudo grande na mão esquerda (escudo.glb do soldado, 1,45×) com o brasão"
+  },
+  "rv.hotaru": {
+   "nome": "Hotaru Hibana",
+   "cla": "hibana",
+   "modelo": "arqueiro",
+   "brasao": {
+    "onde": "costas",
+    "escala": 1.0
+   },
+   "acessorios": [
+    {
+     "tipo": "bolsaBombas",
+     "cor": "#1c1a18"
+    },
+    {
+     "tipo": "hachimaki",
+     "cor": "figura"
+    }
+   ]
+  }
+ },
+ "candidatos": {
+  "cd.yamabe": [
+   {
+    "modelo": "arqueiro",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "hachimaki",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "ronin",
+    "inverter": false,
+    "tom": 0.85,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "mascara",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "lanceiroBandido",
+    "inverter": true,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "faixaOmbro",
+      "cor": "figura"
+     }
+    ]
+   }
+  ],
+  "cd.somaya": [
+   {
+    "modelo": "bruto",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "hachimaki",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "brutamontes",
+    "inverter": false,
+    "tom": 1.15,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "faixaOmbro",
+      "cor": "figura"
+     }
+    ]
+   },
+   {
+    "modelo": "soldado",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "chapeu",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ],
+  "cd.hasunuma": [
+   {
+    "modelo": "shinobi",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "mascara",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "lanceiro",
+    "inverter": true,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "chapeu",
+      "cor": "primaria"
+     }
+    ]
+   },
+   {
+    "modelo": "ronin",
+    "inverter": false,
+    "tom": 1.1,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "faixaOmbro",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ],
+  "cd.tomori": [
+   {
+    "modelo": "sohei",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "lanterna",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "ronin",
+    "inverter": false,
+    "tom": 0.9,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "lanterna",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "lanceiroBandido",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "faixaOmbro",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ],
+  "cd.hibana": [
+   {
+    "modelo": "soldado",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "hachimaki",
+      "cor": "figura"
+     }
+    ]
+   },
+   {
+    "modelo": "arqueiro",
+    "inverter": true,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "bolsaBombas",
+      "cor": "#1c1a18"
+     }
+    ]
+   },
+   {
+    "modelo": "bruto",
+    "inverter": false,
+    "tom": 1.1,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "faixaOmbro",
+      "cor": "figura"
+     }
+    ]
+   }
+  ],
+  "cd.iwafune": [
+   {
+    "modelo": "soldado",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "faixaOmbro",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "samurai",
+    "inverter": false,
+    "tom": 1.1,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "sashimono",
+      "cor": "primaria"
+     }
+    ]
+   },
+   {
+    "modelo": "lanceiro",
+    "inverter": true,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "hachimaki",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ],
+  "cd.shiose": [
+   {
+    "modelo": "shinobi",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "hachimaki",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "lanceiro",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "faixaOmbro",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "arqueiro",
+    "inverter": true,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "mascara",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ],
+  "cd.kanaya": [
+   {
+    "modelo": "lanceiroBandido",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "sashimono",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "lanceiro",
+    "inverter": false,
+    "tom": 1.1,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "chapeu",
+      "cor": "primaria"
+     }
+    ]
+   },
+   {
+    "modelo": "soldado",
+    "inverter": true,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "jinbaori",
+      "cor": "primaria",
+      "borda": "secundaria"
+     },
+     {
+      "tipo": "faixaOmbro",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ],
+  "cd.himuro": [
+   {
+    "modelo": "samurai",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "hachimaki",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "ronin",
+    "inverter": false,
+    "tom": 0.9,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "faixaOmbro",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "sohei",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "mascara",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ],
+  "cd.kuroha": [
+   {
+    "modelo": "ronin",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "mascara",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "shinobi",
+    "inverter": false,
+    "tom": 1.0,
+    "brasao": {
+     "onde": "costas",
+     "escala": 1.0
+    },
+    "acessorios": [
+     {
+      "tipo": "faixaOmbro",
+      "cor": "secundaria"
+     }
+    ]
+   },
+   {
+    "modelo": "arqueiro",
+    "inverter": false,
+    "tom": 1.2,
+    "brasao": {
+     "onde": "peito",
+     "escala": 0.8
+    },
+    "acessorios": [
+     {
+      "tipo": "hachimaki",
+      "cor": "secundaria"
+     }
+    ]
+   }
+  ]
+ }
+}

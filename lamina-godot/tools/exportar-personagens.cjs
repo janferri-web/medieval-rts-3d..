@@ -5,6 +5,8 @@
 //   cd coroas && npx vite --host 127.0.0.1 --port 5181 --strictPort
 //   node lamina-godot/tools/exportar-personagens.cjs [--url http://127.0.0.1:5181] [--so heroi,bandido] [--sem-armas] [--ref pasta] [--todos]
 //   --todos: exporta todos os clipes do Avatar (sem a lista do jogo; ver manterClipes)
+//   --monstros [--so lobo,javali]: só os monstros procedurais (src/lamina/exportar/monstros.js) →
+//     assets/personagens/monstros/<id>.glb, monstros/texturas/ e monstros/clipes.json
 //
 // A página coroas/exportar-godot.html (src/lamina/exportar/personagens.js) monta cada visual como o jogo
 // monta (createView em main.js) e devolve o GLB cru + os metadados. Aqui:
@@ -34,6 +36,7 @@ const ONLY = opt('--so', null)?.split(',');
 const REF = opt('--ref', null);
 const SEM_ARMAS = args.includes('--sem-armas');
 const TODOS = args.includes('--todos');
+const MONSTROS = args.includes('--monstros');
 
 /**
  * Lista dos clipes que o jogo toca (reproduzível): todo literal entre aspas nas fontes do Lâmina
@@ -202,9 +205,8 @@ function writeTexImport(png) {
   fs.writeFileSync(f, `[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n${keepUid(f)}\n[params]\n\ncompress/mode=2\ncompress/high_quality=false\ncompress/lossy_quality=0.7\ncompress/normal_map=${normal ? 1 : 2}\nmipmaps/generate=true\nroughness/mode=0\nprocess/fix_alpha_border=true\nprocess/normal_map_invert_y=false\ndetect_3d/compress_to=0\n`);
 }
 /** cena: o script de pós-importação põe os laços (clipes.json) e comprime as animações */
-function writeSceneImport(glb, clips) {
+function writeSceneImport(glb, clips, script = clips ? 'res://assets/personagens/importar_personagem.gd' : '') {
   const f = glb + '.import';
-  const script = clips ? 'res://assets/personagens/importar_personagem.gd' : '';
   fs.writeFileSync(f, `[remap]\n\nimporter="scene"\nimporter_version=1\ntype="PackedScene"\n${keepUid(f)}\n[params]\n\nnodes/apply_root_scale=true\nnodes/root_scale=1.0\nmeshes/ensure_tangents=true\nmeshes/generate_lods=true\nmeshes/create_shadow_meshes=true\nmeshes/light_baking=1\nskins/use_named_skins=true\nanimation/import=true\nanimation/fps=30\nanimation/trimming=false\nanimation/remove_immutable_tracks=true\nanimation/import_rest_as_RESET=${clips ? 'true' : 'false'}\nimport_script/path="${script}"\ngltf/naming_version=2\ngltf/embedded_image_handling=1\n_subresources={}\n`);
 }
 
@@ -237,6 +239,7 @@ const kb = (n) => (n / 1024).toFixed(0) + ' KB';
   page.on('console', (m) => m.type() === 'error' && console.error('[console]', m.text().slice(0, 400)));
   await page.goto(URL + '/exportar-godot.html');
   await page.waitForFunction(() => window.__exportarPronto, null, { timeout: 180000 });
+  if (MONSTROS) return exportarMonstros(page, browser);
   await page.evaluate(() => window.__exportar.init());
   // ArrayBuffer → base64 dentro da página (rápido o bastante para GLBs de alguns MB)
   await page.evaluate(() => {
@@ -327,6 +330,47 @@ const kb = (n) => (n / 1024).toFixed(0) + ' KB';
   console.error(e);
   process.exit(1);
 });
+
+/** --monstros: carrega src/lamina/exportar/monstros.js na mesma página e grava assets/personagens/monstros/ */
+async function exportarMonstros(page, browser) {
+  await page.evaluate(() => import('/src/lamina/exportar/monstros.js'));
+  await page.waitForFunction(() => window.__monstrosPronto, null, { timeout: 60000 });
+  await page.evaluate(() => {
+    window.__b64 = (buf) => {
+      const u = new Uint8Array(buf);
+      let s = '';
+      for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      return btoa(s);
+    };
+  });
+  const dir = path.join(OUT, 'personagens', 'monstros');
+  fs.mkdirSync(dir, { recursive: true });
+  const metaPath = path.join(dir, 'clipes.json');
+  const meta = fs.existsSync(metaPath) && ONLY ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : { visuais: {} };
+  for (const m of await page.evaluate(() => window.__monstros.MONSTROS)) {
+    if (ONLY && !ONLY.includes(m.id)) continue;
+    const r = await page.evaluate(async (id) => {
+      const { glb, meta } = await window.__monstros.exportarMonstro(id);
+      return { glb: window.__b64(glb), meta };
+    }, m.id);
+    const fin = externalizeImages(await optimize(nameImages(b64(r.glb))), path.join(dir, 'texturas'), 'texturas');
+    const f = path.join(dir, `${m.id}.glb`);
+    fs.writeFileSync(f, fin);
+    writeSceneImport(f, r.meta.clipes, 'res://assets/personagens/monstros/importar_monstro.gd');
+    r.meta.arquivo = `res://assets/personagens/monstros/${m.id}.glb`;
+    r.meta.bytes = fin.length;
+    meta.visuais[m.id] = r.meta;
+    console.log(`${m.id}: ${r.meta.triangulos} triângulos, ${Object.keys(r.meta.clipes).length} clipes, ${kb(fin.length)}`);
+  }
+  meta.formato = {
+    descricao: 'Monstros procedurais da Missão 1 (coroas/src/lamina/exportar/monstros.js), exportados com tools/exportar-personagens.cjs --monstros',
+    convencoes: 'metros; olha para +Z; origem no chão; escala 1; clipes no lugar (a sim desloca o ator); velocidadeModelo = velocidade da passada (m/s; negativa = para trás); lateral: +1 = anda para +X',
+    clipes: '{ <nome>: { duracao (s), loop, velocidadeModelo?, eventos [{nome, u, t}], impacto (u do evento "impact" ou null), alcance? (m), nota? } }',
+    posImportacao: 'monstros/importar_monstro.gd: loop_mode pelo campo loop; Animation.compress; animation/import_rest_as_RESET=true',
+  };
+  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 1));
+  await browser.close();
+}
 
 /** poses das imagens de referência: [clipe, fase 0..1, câmera] */
 function DEFAULT_POSES(id) {

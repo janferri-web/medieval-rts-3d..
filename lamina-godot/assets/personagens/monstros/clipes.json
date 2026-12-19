@@ -1,0 +1,726 @@
+{
+ "visuais": {
+  "lobo": {
+   "id": "lobo",
+   "mo": "mo.lobo",
+   "nome": "Lobo Cinzento",
+   "prefixo": "lo",
+   "nota": "matilha de 3–5; cerca (loStrafeL/R), morde (loBite) e recua (loRetreat)",
+   "fonte": "coroas/src/lamina/exportar/monstros.js",
+   "escala": 1,
+   "altura": 1.120016,
+   "comprimento": 1.636444,
+   "largura": 0.318933,
+   "triangulos": 888,
+   "tetoTriangulos": 3000,
+   "textura": {
+    "arquivo": "res://assets/personagens/monstros/texturas/lobo_paleta.png",
+    "tamanho": 256,
+    "celulas": 64
+   },
+   "material": "lobo_pelo",
+   "ossos": [
+    "root",
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "jaw",
+    "tail1",
+    "tail2",
+    "tail3",
+    "flU",
+    "flM",
+    "flL",
+    "frU",
+    "frM",
+    "frL",
+    "hlU",
+    "hlM",
+    "hlL",
+    "hrU",
+    "hrM",
+    "hrL"
+   ],
+   "clipes": {
+    "loIdle": {
+     "duracao": 2.4,
+     "loop": true,
+     "impacto": null
+    },
+    "loWalk": {
+     "duracao": 0.8,
+     "loop": true,
+     "velocidade": 0.632029,
+     "velocidadeModelo": 0.632029,
+     "impacto": null
+    },
+    "loRun": {
+     "duracao": 0.5,
+     "loop": true,
+     "velocidade": 3.211882,
+     "velocidadeModelo": 3.211882,
+     "impacto": null
+    },
+    "loStrafeL": {
+     "duracao": 1,
+     "loop": true,
+     "velocidade": 1.1,
+     "velocidadeModelo": 1.1,
+     "lateral": 1,
+     "impacto": null,
+     "nota": "anda de lado para +X (esquerda do lobo) olhando para +Z"
+    },
+    "loStrafeR": {
+     "duracao": 1,
+     "loop": true,
+     "velocidade": 1.1,
+     "velocidadeModelo": 1.1,
+     "lateral": -1,
+     "impacto": null,
+     "nota": "anda de lado para −X (direita do lobo) olhando para +Z"
+    },
+    "loBite": {
+     "duracao": 0.75,
+     "loop": false,
+     "alcance": 0.42,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.375
+      }
+     ],
+     "impacto": 0.5,
+     "nota": "avanço curto: o corpo vai 0,42 m à frente e volta (sem deslocamento líquido)"
+    },
+    "loRetreat": {
+     "duracao": 0.7,
+     "loop": true,
+     "velocidade": -0.523493,
+     "velocidadeModelo": -0.523493,
+     "impacto": null,
+     "nota": "recuo: anda para trás (−Z) de frente para o alvo"
+    },
+    "loHit": {
+     "duracao": 0.42,
+     "loop": false,
+     "impacto": null
+    },
+    "loFall": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.22,
+       "t": 0.352
+      },
+      {
+       "nome": "levanta",
+       "u": 0.6,
+       "t": 0.96
+      }
+     ],
+     "impacto": null,
+     "nota": "derrubado e levanta"
+    },
+    "loDeath": {
+     "duracao": 1.5,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.5,
+       "t": 0.75
+      }
+     ],
+     "impacto": null
+    }
+   },
+   "arquivo": "res://assets/personagens/monstros/lobo.glb",
+   "bytes": 242792
+  },
+  "javali": {
+   "id": "javali",
+   "mo": "mo.javali",
+   "nome": "Javali de Musgo",
+   "prefixo": "jv",
+   "nota": "mini-chefe: prepara (jvChargePrep), investe em linha (jvCharge), bate (jvCrash) e fica atordoado (jvStun)",
+   "fonte": "coroas/src/lamina/exportar/monstros.js",
+   "escala": 1,
+   "altura": 1.419933,
+   "comprimento": 2.035608,
+   "largura": 0.659496,
+   "triangulos": 1358,
+   "tetoTriangulos": 3000,
+   "textura": {
+    "arquivo": "res://assets/personagens/monstros/texturas/javali_paleta.png",
+    "tamanho": 256,
+    "celulas": 64
+   },
+   "material": "javali_pelo",
+   "ossos": [
+    "root",
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "jaw",
+    "tail1",
+    "tail2",
+    "flU",
+    "flM",
+    "flL",
+    "frU",
+    "frM",
+    "frL",
+    "hlU",
+    "hlM",
+    "hlL",
+    "hrU",
+    "hrM",
+    "hrL"
+   ],
+   "clipes": {
+    "jvIdle": {
+     "duracao": 3,
+     "loop": true,
+     "impacto": null
+    },
+    "jvWalk": {
+     "duracao": 1,
+     "loop": true,
+     "velocidade": 0.549548,
+     "velocidadeModelo": 0.549548,
+     "impacto": null
+    },
+    "jvChargePrep": {
+     "duracao": 1.2,
+     "loop": true,
+     "eventos": [
+      {
+       "nome": "raspa",
+       "u": 0.2,
+       "t": 0.24
+      },
+      {
+       "nome": "raspa",
+       "u": 0.7,
+       "t": 0.84
+      }
+     ],
+     "impacto": null,
+     "nota": "aviso da investida (telegrafia): patas raspando e bufadas"
+    },
+    "jvCharge": {
+     "duracao": 0.46,
+     "loop": true,
+     "velocidade": 5.243372,
+     "velocidadeModelo": 5.243372,
+     "impacto": null,
+     "nota": "investida em linha, cabeça baixa e presas à frente"
+    },
+    "jvCrash": {
+     "duracao": 0.7,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.12,
+       "t": 0.084
+      }
+     ],
+     "impacto": 0.12,
+     "nota": "termina na pose de jvStun (u=0); recua 0,25 m no tranco"
+    },
+    "jvStun": {
+     "duracao": 1.8,
+     "loop": true,
+     "impacto": null,
+     "nota": "atordoado (janela de golpes livres); estrelas/aves são efeito da cena"
+    },
+    "jvHit": {
+     "duracao": 0.45,
+     "loop": false,
+     "impacto": null
+    },
+    "jvDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.7,
+       "t": 1.4
+      }
+     ],
+     "impacto": null
+    }
+   },
+   "arquivo": "res://assets/personagens/monstros/javali.glb",
+   "bytes": 302164
+  },
+  "urso": {
+   "id": "urso",
+   "mo": "mo.urso",
+   "nome": "Urso de Cicatriz",
+   "prefixo": "ur",
+   "nota": "2º mini-chefe: golpe de pata que derruba (urSwipe), em pé ruge e atordoa (urRoar); cicatriz de garra no ombro e no olho esquerdos",
+   "fonte": "coroas/src/lamina/exportar/monstros.js",
+   "escala": 1,
+   "altura": 1.532342,
+   "comprimento": 2.047124,
+   "largura": 0.802966,
+   "triangulos": 1030,
+   "tetoTriangulos": 4000,
+   "textura": {
+    "arquivo": "res://assets/personagens/monstros/texturas/urso_paleta.png",
+    "tamanho": 256,
+    "celulas": 64
+   },
+   "material": "urso_pelo",
+   "ossos": [
+    "root",
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "jaw",
+    "tail1",
+    "flU",
+    "flM",
+    "flL",
+    "frU",
+    "frM",
+    "frL",
+    "hlU",
+    "hlM",
+    "hlL",
+    "hrU",
+    "hrM",
+    "hrL"
+   ],
+   "clipes": {
+    "urIdle": {
+     "duracao": 3.2,
+     "loop": true,
+     "impacto": null
+    },
+    "urWalk": {
+     "duracao": 1.2,
+     "loop": true,
+     "velocidade": 0.47185,
+     "velocidadeModelo": 0.47185,
+     "impacto": null
+    },
+    "urRun": {
+     "duracao": 0.6,
+     "loop": true,
+     "velocidade": 3.387855,
+     "velocidadeModelo": 3.387855,
+     "impacto": null
+    },
+    "urSwipe": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.48,
+       "t": 0.528
+      }
+     ],
+     "impacto": 0.48,
+     "nota": "pata direita varre da direita para a frente; derruba (efeito da sim)"
+    },
+    "urRoar": {
+     "duracao": 2.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "rugido",
+       "u": 0.42,
+       "t": 0.924
+      },
+      {
+       "nome": "chao",
+       "u": 0.98,
+       "t": 2.156
+      }
+     ],
+     "impacto": null,
+     "nota": "em pé (≈ 2,3 m) e ruge; o evento rugido atordoa quem estiver perto (sim)"
+    },
+    "urHit": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "urDeath": {
+     "duracao": 2.4,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.66,
+       "t": 1.584
+      }
+     ],
+     "impacto": null
+    }
+   },
+   "arquivo": "res://assets/personagens/monstros/urso.glb",
+   "bytes": 248664
+  },
+  "aranha": {
+   "id": "aranha",
+   "mo": "mo.aranha",
+   "nome": "Aranha da Névoa",
+   "prefixo": "ah",
+   "nota": "desce do fio (ahDescend), bote (ahLunge), cospe teia (ahSpit, evento teia)",
+   "fonte": "coroas/src/lamina/exportar/monstros.js",
+   "escala": 1,
+   "altura": 1.279804,
+   "comprimento": 2.36008,
+   "largura": 2.691044,
+   "triangulos": 996,
+   "tetoTriangulos": 2500,
+   "textura": {
+    "arquivo": "res://assets/personagens/monstros/texturas/aranha_paleta.png",
+    "tamanho": 256,
+    "celulas": 64
+   },
+   "material": "aranha_pelo",
+   "ossos": [
+    "root",
+    "hips",
+    "abdomen",
+    "presas",
+    "fio",
+    "p0la",
+    "p0lb",
+    "p0lc",
+    "p0ra",
+    "p0rb",
+    "p0rc",
+    "p1la",
+    "p1lb",
+    "p1lc",
+    "p1ra",
+    "p1rb",
+    "p1rc",
+    "p2la",
+    "p2lb",
+    "p2lc",
+    "p2ra",
+    "p2rb",
+    "p2rc",
+    "p3la",
+    "p3lb",
+    "p3lc",
+    "p3ra",
+    "p3rb",
+    "p3rc"
+   ],
+   "clipes": {
+    "ahHang": {
+     "duracao": 3,
+     "loop": true,
+     "impacto": null,
+     "nota": "parada no fio a 3 m (o fio sobe até 6,4 m); a cena pode baixar o ator inteiro"
+    },
+    "ahDescend": {
+     "duracao": 2.2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.78,
+       "t": 1.716
+      }
+     ],
+     "impacto": null,
+     "nota": "desce do fio (3 m) e pousa; o fio continua preso no alto"
+    },
+    "ahWalk": {
+     "duracao": 0.9,
+     "loop": true,
+     "velocidade": 0.675536,
+     "velocidadeModelo": 0.675536,
+     "impacto": null
+    },
+    "ahLunge": {
+     "duracao": 0.9,
+     "loop": false,
+     "alcance": 0.8,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.5,
+       "t": 0.45
+      }
+     ],
+     "impacto": 0.5
+    },
+    "ahSpit": {
+     "duracao": 1.1,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "teia",
+       "u": 0.45,
+       "t": 0.495
+      }
+     ],
+     "impacto": null,
+     "nota": "a teia sai das presas no evento teia (prende 2 s, efeito da sim)"
+    },
+    "ahHit": {
+     "duracao": 0.45,
+     "loop": false,
+     "impacto": null
+    },
+    "ahDeath": {
+     "duracao": 1.6,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.55,
+       "t": 0.88
+      }
+     ],
+     "impacto": null,
+     "nota": "vira de costas e encolhe as patas"
+    }
+   },
+   "arquivo": "res://assets/personagens/monstros/aranha.glb",
+   "bytes": 271316
+  },
+  "centopeia": {
+   "id": "centopeia",
+   "mo": "mo.centopeia",
+   "nome": "Centopeia Gigante",
+   "prefixo": "cp",
+   "nota": "corrente de 14 segmentos; ergue-se (cpRear), investe em curva (cpCharge), morde (cpBite)",
+   "fonte": "coroas/src/lamina/exportar/monstros.js",
+   "escala": 1,
+   "altura": 0.721621,
+   "comprimento": 4.781092,
+   "largura": 1.35938,
+   "triangulos": 1918,
+   "tetoTriangulos": 5000,
+   "textura": {
+    "arquivo": "res://assets/personagens/monstros/texturas/centopeia_paleta.png",
+    "tamanho": 256,
+    "celulas": 64
+   },
+   "material": "centopeia_pelo",
+   "ossos": [
+    "root",
+    "c0",
+    "k0l",
+    "k0r",
+    "c1",
+    "k1l",
+    "k1r",
+    "c2",
+    "k2l",
+    "k2r",
+    "c3",
+    "k3l",
+    "k3r",
+    "c4",
+    "k4l",
+    "k4r",
+    "c5",
+    "k5l",
+    "k5r",
+    "c6",
+    "k6l",
+    "k6r",
+    "c7",
+    "k7l",
+    "k7r",
+    "c8",
+    "k8l",
+    "k8r",
+    "c9",
+    "k9l",
+    "k9r",
+    "c10",
+    "k10l",
+    "k10r",
+    "c11",
+    "k11l",
+    "k11r",
+    "c12",
+    "k12l",
+    "k12r",
+    "c13",
+    "k13l",
+    "k13r",
+    "head",
+    "mandL",
+    "mandR"
+   ],
+   "clipes": {
+    "cpIdle": {
+     "duracao": 2.6,
+     "loop": true,
+     "impacto": null
+    },
+    "cpSlither": {
+     "duracao": 1,
+     "loop": true,
+     "velocidade": 2.4,
+     "velocidadeModelo": 2.4,
+     "impacto": null
+    },
+    "cpRear": {
+     "duracao": 1.8,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "ameaca",
+       "u": 0.35,
+       "t": 0.63
+      }
+     ],
+     "impacto": null,
+     "nota": "ergue a frente (≈ 1,6 m), patas da frente agitando; aviso antes da investida"
+    },
+    "cpCharge": {
+     "duracao": 0.6,
+     "loop": true,
+     "velocidade": 7,
+     "velocidadeModelo": 7,
+     "impacto": null,
+     "nota": "investida em curva: corpo arqueado para a esquerda (+X); a cena faz a trajetória em arco"
+    },
+    "cpBite": {
+     "duracao": 0.8,
+     "loop": false,
+     "alcance": 0.5,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.45,
+       "t": 0.36
+      }
+     ],
+     "impacto": 0.45
+    },
+    "cpHit": {
+     "duracao": 0.5,
+     "loop": false,
+     "impacto": null
+    },
+    "cpDeath": {
+     "duracao": 2,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.7,
+       "t": 1.4
+      }
+     ],
+     "impacto": null,
+     "nota": "se contorce e vira de barriga para cima, patas encolhidas"
+    }
+   },
+   "arquivo": "res://assets/personagens/monstros/centopeia.glb",
+   "bytes": 524672
+  },
+  "cobra": {
+   "id": "cobra",
+   "mo": "mo.cobra",
+   "nome": "Víbora do Capim",
+   "prefixo": "cb",
+   "nota": "escondida no capim alto (cbHidden), bote (cbStrike) envenena, rasteja (cbSlither)",
+   "fonte": "coroas/src/lamina/exportar/monstros.js",
+   "escala": 1,
+   "altura": 0.066998,
+   "comprimento": 1.360217,
+   "largura": 0.087312,
+   "triangulos": 378,
+   "tetoTriangulos": 1000,
+   "textura": {
+    "arquivo": "res://assets/personagens/monstros/texturas/cobra_paleta.png",
+    "tamanho": 256,
+    "celulas": 64
+   },
+   "material": "cobra_pelo",
+   "ossos": [
+    "root",
+    "c0",
+    "c1",
+    "c2",
+    "c3",
+    "c4",
+    "c5",
+    "c6",
+    "c7",
+    "c8",
+    "c9",
+    "head",
+    "jaw"
+   ],
+   "clipes": {
+    "cbHidden": {
+     "duracao": 2,
+     "loop": true,
+     "impacto": null,
+     "nota": "enrolada e quase imóvel no capim alto (escondida)"
+    },
+    "cbStrike": {
+     "duracao": 0.8,
+     "loop": false,
+     "alcance": 0.6,
+     "eventos": [
+      {
+       "nome": "impact",
+       "u": 0.4,
+       "t": 0.32
+      }
+     ],
+     "impacto": 0.4,
+     "nota": "bote a partir de cbHidden: a cabeça avança ≈ 0,6 m; mordida envenena (sim)"
+    },
+    "cbSlither": {
+     "duracao": 1,
+     "loop": true,
+     "velocidade": 1.4,
+     "velocidadeModelo": 1.4,
+     "impacto": null,
+     "nota": "ondulação lateral; a onda corre da cabeça para a cauda"
+    },
+    "cbDeath": {
+     "duracao": 1.4,
+     "loop": false,
+     "eventos": [
+      {
+       "nome": "chao",
+       "u": 0.6,
+       "t": 0.84
+      }
+     ],
+     "impacto": null
+    }
+   },
+   "arquivo": "res://assets/personagens/monstros/cobra.glb",
+   "bytes": 93368
+  }
+ },
+ "formato": {
+  "descricao": "Monstros procedurais da Missão 1 (coroas/src/lamina/exportar/monstros.js), exportados com tools/exportar-personagens.cjs --monstros",
+  "convencoes": "metros; olha para +Z; origem no chão; escala 1; clipes no lugar (a sim desloca o ator); velocidadeModelo = velocidade da passada (m/s; negativa = para trás); lateral: +1 = anda para +X",
+  "clipes": "{ <nome>: { duracao (s), loop, velocidadeModelo?, eventos [{nome, u, t}], impacto (u do evento \"impact\" ou null), alcance? (m), nota? } }",
+  "posImportacao": "monstros/importar_monstro.gd: loop_mode pelo campo loop; Animation.compress; animation/import_rest_as_RESET=true"
+ }
+}
