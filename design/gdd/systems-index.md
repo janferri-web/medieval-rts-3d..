@@ -78,3 +78,4 @@ Segue o princípio Fundação → Núcleo → Recurso → Apresentação.
 | Início | O herói começa só com a espada; o arco é obtido mais tarde na jornada | `habilidades.md`, `fases.md`, `arco.md` |
 | Skills iniciais | Nenhuma: só ações básicas (mover, correr, pular, ataque leve/forte, guarda/aparo, esquiva); tudo o mais é aprendido | `habilidades.md`, `combate.md` |
 | Treinamento | Um mestre (NPC) ensina: tutorial antes da fase 1 e treinos curtos para aprender/melhorar cada skill | `habilidades.md`, `fases.md` |
+| Técnicas elementais | 3 técnicas próprias por elemento (básica, controle/defesa, suprema); **sem combinações entre elementos por enquanto** | `habilidades.md` |
