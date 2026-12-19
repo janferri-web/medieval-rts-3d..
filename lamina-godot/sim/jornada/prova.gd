@@ -68,6 +68,7 @@ const TUNING := {
 	"pedra": {"r": 3.0},
 	"enfeiticada": {"pausa": 1.5},
 	"monstros": {"raioEnc": 16.0, "espaco": 1.6},
+	"morto": {"raio": 9.0, "raioCaca": 20.0, "agarraPrende": 1.0},
 	"infiltrados": {"raioEnc": 12.0},
 	"perigos": {
 		"fioSino": {"len": 6.0, "largura": 0.35},
@@ -170,7 +171,19 @@ static func _encontros(M: Dictionary, tun: Dictionary) -> Array:
 				out.append({"id": "%s#%d" % [g.id, k], "grupo": g.id, "x": q[0], "z": q[1], "r": r, "inimigos": [[g.tipo, 0.0, 0.0]], "prova": "monstro"})
 				k += 1
 			continue
-		out.append({"id": g.id, "x": g.x, "z": g.z, "r": r, "nome": g.get("nome"), "inimigos": _roda(g.tipo, n, tun.monstros.espaco), "prova": "monstro"})
+		var enc := {"id": g.id, "x": g.x, "z": g.z, "r": r, "nome": g.get("nome"), "inimigos": _roda(g.tipo, n, tun.monstros.espaco), "prova": "monstro"}
+		if g.tipo == "morto":
+			# guardiões: o posto é o centro; acordam a r (9 m) e desistem a raioCaca (20 m) do posto
+			var po = g.get("posto", {})
+			enc.x = float(po.get("x", g.x))
+			enc.z = float(po.get("z", g.z))
+			enc.r = float(g.get("r", tun.morto.raio))
+			enc.raioCaca = float(g.get("raioCaca", tun.morto.raioCaca))
+			enc.tipo = "morto"
+			var pyaw := float(po.get("yaw", 0.0))
+			for ini in enc.inimigos:
+				ini.append(pyaw)
+		out.append(enc)
 	for g in M.get("infiltrados", []):
 		var n := int(g.get("n", 1))
 		out.append({"id": g.id, "x": g.x, "z": g.z, "r": g.get("r", tun.infiltrados.raioEnc), "inimigos": _roda(g.get("modelo", "ashigaru"), n, tun.monstros.espaco), "prova": "infiltrado"})
@@ -512,6 +525,20 @@ static func _lerEventos(w, api) -> void:
 				var a = _ator(w, ev.get("by"))
 				if a != null and a.type == "cobra":
 					envenenar(w, P.tun.cobra.veneno.dur, P.tun.cobra.veneno.dps)
+				elif a != null and a.type == "morto" and a.get("lastAtk") != null and a.lastAtk.get("agarra"):
+					prender(w, P.tun.morto.agarraPrende, "morto")
+			"encontro":
+				var E = Mundo._encontro(w, ev.get("id"))
+				if E != null and E.def.get("tipo") == "morto":
+					w.events.append({"type": "mortoAlerta", "id": ev.id, "x": E.def.x, "z": E.def.z})
+			"desistem":
+				var E = Mundo._encontro(w, ev.get("id"))
+				if E != null and E.def.get("tipo") == "morto":
+					w.events.append({"type": "mortoVolta", "id": ev.id, "x": E.def.x, "z": E.def.z})
+			"death":
+				var a = _ator(w, ev.get("who"))
+				if a != null and a.type == "morto":
+					w.events.append({"type": "mortoFim", "who": a.id, "x": a.x, "z": a.z})
 			"projetil":
 				var a = _ator(w, ev.get("who"))
 				if a != null and a.F.get("bombas"):

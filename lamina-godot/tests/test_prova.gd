@@ -223,6 +223,99 @@ func test_sem_pressa_so_a_morte_faz_voltar(A) -> bool:
 	return true
 
 
+# ------------------------------------------------------------------------------- Mortos da Mata
+## Guardiões de posto (estilos-luta §2.9.7): acordam a ≤ 9 m, desistem a 20 m do posto e voltam sem curar
+## a vida; o agarrão avisa ≥ 0,5 s antes e prende o herói.
+func _postoMorto(extra: Dictionary = {}) -> Dictionary:
+	var g := {"id": "cr.mortos", "tipo": "morto", "n": 2, "x": TRILHA.x, "z": TRILHA.y + 30.0, "r": 9, "raioCaca": 20,
+		"posto": {"x": TRILHA.x, "z": TRILHA.y + 30.0, "yaw": PI}}
+	for k in extra:
+		g[k] = extra[k]
+	return _missao({"criaturas": [g]})
+
+
+func _mortos(w) -> Array:
+	var out := []
+	for a in w.actors:
+		if a.type == "morto":
+			out.append(a)
+	return out
+
+
+func test_morto_guarda_o_posto(A) -> bool:
+	var w = _mundo(A, _postoMorto())
+	_imortal(w)
+	var ms := _mortos(w)
+	A.ok(ms.size() == 2, "2 guardiões no posto")
+	# longe (15 m): não acordam
+	Mundo.teleportar(w, TRILHA.x, TRILHA.y + 15.0)
+	var evs: Array = A.run(w, 3.0)
+	A.ok(not _tem(evs, "mortoAlerta") and ms[0].get("dormente"), "a 15 m do posto ficam parados")
+	# perto (7 m): acordam
+	Mundo.teleportar(w, TRILHA.x, TRILHA.y + 23.0)
+	evs = A.run(w, 1.5)
+	A.ok(_tem(evs, "mortoAlerta", "id", "cr.mortos"), "a 7 m acordam (mortoAlerta)")
+	evs = A.run(w, 4.0)
+	A.ok(_tem(evs, "enemySwing") or _tem(evs, "hurt") or _tem(evs, "block"), "atacam quem está perto")
+	# fere um deles e foge para longe do posto (30 m): desistem e voltam, sem curar a vida
+	ms[0].hp = ms[0].maxHp * 0.5
+	Mundo.teleportar(w, TRILHA.x, TRILHA.y - 2.0)
+	evs = []
+	for i in 60 * 12:
+		A.sim.step(w, 1.0 / 60.0, Sim.emptyInput())
+		evs.append_array(w.events.duplicate())
+	A.ok(_tem(evs, "mortoVolta", "id", "cr.mortos"), "longe do posto desistem (mortoVolta)")
+	var dPosto := _hyp(ms[0].x - TRILHA.x, ms[0].z - (TRILHA.y + 30.0))
+	A.ok(dPosto < 3.0, "voltaram ao posto (%.1f m)" % dPosto)
+	A.ok(ms[0].hp < ms[0].maxHp * 0.6, "a vida não volta (%.0f/%.0f)" % [ms[0].hp, ms[0].maxHp])
+	var maxD := 0.0
+	for a in ms:
+		maxD = maxf(maxD, _hyp(a.x - TRILHA.x, a.z - (TRILHA.y + 30.0)))
+	A.ok(maxD <= 21.0, "nenhum passou de ~20 m do posto")
+	A.ok(absf(ms[1].yaw - PI) < 1.5 or absf(ms[1].yaw + PI) < 1.5, "de volta, olham para onde o posto aponta")
+	return true
+
+
+func test_morto_agarrao_avisa_e_prende(A) -> bool:
+	var w = _mundo(A, _postoMorto({"n": 1}))
+	var m = _mortos(w)[0]
+	# só o agarrão, para o teste
+	var F: Dictionary = m.F.duplicate(true)
+	var grab = null
+	for at in F.attacks:
+		if at.get("agarra"):
+			grab = at
+	F.attacks = [grab]
+	m.F = F
+	_imortal(w)
+	Mundo.teleportar(w, TRILHA.x, TRILHA.y + 27.5)
+	var tAviso := -1.0
+	var tHurt := -1.0
+	var preso := false
+	for i in 60 * 10:
+		A.sim.step(w, 1.0 / 60.0, Sim.emptyInput())
+		for e in w.events:
+			if e.type == "agarraoAviso" and tAviso < 0.0:
+				tAviso = w.t
+			if e.type == "hurt" and e.get("by") == m.id and tHurt < 0.0:
+				tHurt = w.t
+			if e.type == "preso" and e.get("por") == "morto":
+				preso = true
+		if preso:
+			break
+	A.log("aviso %.2f s, contato %.2f s" % [tAviso, tHurt])
+	A.ok(tAviso > 0.0 and tHurt > 0.0, "avisou e agarrou")
+	A.ok(tHurt - tAviso >= 0.5, "aviso ≥ 0,5 s antes do contato (%.2f)" % (tHurt - tAviso))
+	A.ok(preso and w.prova.presoT > 0.0, "o agarrão prende o herói")
+	return true
+
+
+func test_morto_nao_cambaleia_com_golpe_leve(A) -> bool:
+	A.ok(not CP.MONSTROS.morto.flinch, "flinch desligado: golpe leve não faz recuar")
+	A.ok(CP.MONSTROS.morto.guardiao, "marcado como guardião")
+	return true
+
+
 func test_trilha_enfeiticada_leva_a_outra_clareira(A) -> bool:
 	var ef := {"id": "ef.teste", "entrada": {"x": TRILHA.x, "z": TRILHA.y + 3.0, "r": 2.0}, "saida": {"x": 2.0, "z": 4.0, "yaw": 1.0}}
 	var w = _mundo(A, _missao({"enfeiticadas": [ef]}))

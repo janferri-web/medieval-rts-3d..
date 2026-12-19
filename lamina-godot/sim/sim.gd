@@ -1695,6 +1695,7 @@ func _brain(w, e, dt: float, d: float, toP: float) -> bool:
 		"cobra": return CerebrosProva.cobra(w, e, dt, self, d, toP)
 		"aranha": return CerebrosProva.aranha(w, e, dt, self, d, toP)
 		"centopeia": return CerebrosProva.centopeia(w, e, dt, self, d, toP)
+		"morto": return CerebrosProva.morto(w, e, dt, self, d, toP)
 	return false
 
 

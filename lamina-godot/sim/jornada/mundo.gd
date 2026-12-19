@@ -21,7 +21,7 @@ const Terreno = preload("res://sim/jornada/terreno.gd")
 const Nav = preload("res://sim/jornada/navegacao.gd")
 
 const PERSEGUE := {"enter": true, "approach": true, "circle": true, "idle": true}
-const RAIO_ACORDA := {"arqueiro": 1.3, "shinobi": 1.1}
+const RAIO_ACORDA := {"arqueiro": 1.3, "shinobi": 1.1, "morto": 1.39}
 const LIVRE := {"idle": true, "move": true, "block": true}
 
 static var _golpes: Dictionary = {}
@@ -274,6 +274,8 @@ static func contornar(w, e, tx: float, tz: float, vel: float, dt: float, api) ->
 ## chega muito perto (andando devagar dá para chegar e assassinar).
 static func raioPercepcao(a, p, rEnc: float) -> float:
 	var r: float = rEnc * 0.72 * RAIO_ACORDA.get(a.type, 1.0)
+	if a.F.get("guardiao"):
+		return r  # guardião de posto vigia em volta: quem chega perto é atacado, de frente ou de costas
 	var ang := absf(_wrap(atan2(p.x - a.x, p.z - a.z) - a.yaw))
 	var spr: bool = U.truthy(p.get("sprinting"))
 	if ang < 1.2:
@@ -299,12 +301,15 @@ static func jornadaInimigo(w, e, dt: float, api) -> bool:
 		var dx: float = e.casa.x - e.x
 		var dz: float = e.casa.z - e.z
 		var d := U.hypot(dx, dz)
-		e.hp = minf(e.maxHp, e.hp + e.maxHp * 0.3 * dt)
+		var guardiao := U.truthy(e.F.get("guardiao"))
+		if not guardiao:
+			e.hp = minf(e.maxHp, e.hp + e.maxHp * 0.3 * dt)
 		e.posture = maxf(0.0, e.posture - e.maxPosture * 0.5 * dt)
 		if d < 0.8:
 			e.voltando = false
 			e.dormente = true
-			e.hp = e.maxHp
+			if not guardiao:
+				e.hp = e.maxHp
 			e.posture = 0.0
 			e.vx = 0.0
 			e.vz = 0.0
@@ -469,6 +474,14 @@ static func jornadaMundo(w, dt: float, api, input) -> void:
 				if a.hp < a.maxHp or (da < raioPercepcao(a, p, d.r) and not separados(J.T, a, p)):
 					acordar(w, E, api)
 					break
+		elif d.has("raioCaca"):
+			# guardião de posto: desiste quando o herói ou algum deles passa de raioCaca do posto
+			var longe := dc > float(d.raioCaca)
+			for a in vivos:
+				if U.hypot(a.x - d.x, a.z - d.z) > float(d.raioCaca):
+					longe = true
+			if longe:
+				voltar(w, E)
 		elif dc > d.r + (30.0 if d.get("chefe") else 38.0):
 			voltar(w, E)
 

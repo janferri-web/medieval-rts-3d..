@@ -1,6 +1,7 @@
 # Executor dos testes da simulação (sem tela):
 #   godot --headless --path lamina-godot -s tests/rodar.gd            # todos
 #   godot --headless --path lamina-godot -s tests/rodar.gd -- combate # só tests/test_combate.gd
+#   godot --headless --path lamina-godot -s tests/rodar.gd -- prova morto  # só os testes com "morto" no nome
 # Sai com código 1 se algum teste falhar (ou abortar com erro de execução).
 extends SceneTree
 
@@ -9,9 +10,12 @@ const Apoio = preload("res://tests/apoio.gd")
 
 func _init() -> void:
 	var filtro := ""
+	var filtroTeste := ""
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		filtro = args[0]
+	if args.size() > 1:
+		filtroTeste = args[1]
 	var arquivos := []
 	var dir := DirAccess.open("res://tests")
 	for f in dir.get_files():
@@ -31,7 +35,7 @@ func _init() -> void:
 		print("== ", f)
 		for m in suite.get_method_list():
 			var nome: String = m.name
-			if not nome.begins_with("test_"):
+			if not nome.begins_with("test_") or (filtroTeste != "" and not nome.contains(filtroTeste)):
 				continue
 			total += 1
 			var A = Apoio.new()

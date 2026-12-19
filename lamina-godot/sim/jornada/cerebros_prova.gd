@@ -63,6 +63,20 @@ const MONSTROS := {
 			{"clip": "cauda", "dur": 1.3, "hit": 0.8, "dmg": 28.0, "range": 3.4, "arc": 200.0, "lunge": 0.4, "knock": true, "red": true, "low": true, "weight": 0.4},
 		],
 	},
+	# Mortos da Mata (estilos-luta §2.9.7, revisão do usuário 19/12): zumbi só na aparência; samurai que
+	# guarda um posto (acorda a 9 m, desiste a 20 m do posto e volta sem recuperar a vida).
+	"morto": {
+		"name": "Morto da Mata", "model": "morto", "brain": "morto", "hp": 120.0, "posture": 110.0, "radius": 0.45,
+		"run": 3.2, "walk": 1.3, "regen": 12.0, "scale": 1.0, "guard": 0.3, "evade": 0.08, "riposte": 0.25,
+		"armor": 0.0, "flinch": false, "souls": 3.0, "guardiao": true,
+		"attacks": [
+			{"clip": "mtCut1", "dur": 0.95, "hit": 0.5, "dmg": 13.0, "range": 2.3, "arc": 100.0, "lunge": 1.0, "chain": 1.0},
+			{"clip": "mtCut2", "dur": 0.9, "hit": 0.48, "dmg": 13.0, "range": 2.3, "arc": 90.0, "lunge": 0.9, "chain": 1.0},
+			{"clip": "mtCut3", "dur": 1.35, "hit": 0.92, "dmg": 18.0, "range": 2.5, "arc": 80.0, "lunge": 1.3},
+			{"clip": "mtRed", "dur": 1.3, "hit": 0.85, "dmg": 24.0, "range": 2.8, "arc": 60.0, "lunge": 2.0, "red": true, "weight": 0.25},
+			{"clip": "mtGrab", "dur": 1.2, "hit": 0.6, "dmg": 12.0, "range": 1.8, "arc": 70.0, "lunge": 1.6, "red": true, "forma": "agarrao", "agarra": true, "weight": 0.3},
+		],
+	},
 	"cobra": {
 		"name": "Víbora do Capim", "model": "cobra", "brain": "cobra", "hp": 22.0, "posture": 20.0, "radius": 0.3,
 		"run": 3.2, "walk": 1.2, "regen": 10.0, "scale": 1.0, "guard": 0.0, "evade": 0.5, "riposte": 0.0,
@@ -724,4 +738,23 @@ static func aranha(w, e, dt: float, api, d: float, toP: float) -> bool:
 			if e.state == "circle":
 				Cerebros.investir(w, e, api, d, 3)
 			return false
+	return false
+
+
+# ------------------------------------------------------------------------------- morto
+## Morto da Mata: luta pela IA genérica de espadachim (guarda, aparo, cadeia mtCut1→2→3, golpe vermelho).
+## Aqui só o aviso do agarrão (forma: braços abertos, `agarraoAviso` ≥ 0,5 s antes do contato); o território
+## (acorda a 9 m, desiste a raioCaca do posto, volta sem curar a vida) fica em mundo.gd, e o agarrão que
+## acerta prende o herói em prova.gd (_lerEventos, "hurt").
+static func morto(w, e, dt: float, api, d: float, toP: float) -> bool:
+	if e.state == "attack":
+		var la = e.get("lastAtk")
+		if la != null and la.get("agarra") and not e.get("agarraAvisado"):
+			e.agarraAvisado = true
+			w.events.append({"type": "agarraoAviso", "who": e.id, "x": e.x, "z": e.z, "dur": la.hit})
+	else:
+		e.agarraAvisado = false
+	# guardiões em dupla revezam: um ataca, o outro rodeia (fora do sistema de vez geral, que ignora cérebros)
+	if (e.state == "circle" or e.state == "idle") and not e.get("dormente"):
+		Cerebros.investir(w, e, api, d, 1)
 	return false
