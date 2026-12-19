@@ -1201,7 +1201,7 @@ function targetPlates(c, w, S) {
   list.forEach((a, i) => targetPlate(c, a, S, 16 + i * (W + 10), W, i === 0 && a === f));
 }
 function targetPlate(c, f, S, x0, w0, main) {
-  const x = x0 * S, y = (input.touchMode ? 74 : 92) * S, W = w0 * S, H = 36 * S;
+  const x = x0 * S, y = ((input.touchMode ? 74 : 92) + (world?.jornada ? 40 : 0)) * S, W = w0 * S, H = 36 * S;
   c.save();
   c.globalAlpha = main ? 1 : 0.78;
   c.fillStyle = "rgba(40,26,18,.82)";

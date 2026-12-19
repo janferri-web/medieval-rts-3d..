@@ -106,4 +106,5 @@ body.jornada #pad .sm.bag { display: block; }
 .screen { overflow-y: auto; }
 @media (max-height: 560px) { #start { justify-content: flex-start; } #start h1 { margin: 4px 0 0; } }
 #jInv .mapaBox canvas { max-height: calc(100vh - 150px); width: auto; }
-body.jornada #jBolsa { margin-top: 26px; }
+body.jornada #jBolsa { margin-top: 6px; }
+body.jornada #weapon { position: static; margin-top: 8px; }
