@@ -16,7 +16,7 @@ verified-by: pendente
 - **Lógica não portada:** `equipamento.gd` (`derivar`, `golpeComArma`, `especialDaArma`, `mobilidade`, `carga`, `equipar`) e `mundo.gd → golpesDe`. A referência é `coroas/src/lamina/jornada/equipamento.js` e `mundo.js`.
 - **Ativação:** as regras `folego` e `tecnicas` só valem na jornada (`w.rules`, posto por `iniciarJornada`). Na arena, o fôlego é ilimitado e todas as técnicas estão liberadas.
 
-## 1. Visão geral
+## 1. Visão geral (Overview)
 
 **Armas:**
 - A arma equipada muda o ritmo, o dano e o custo de cada golpe.
@@ -33,7 +33,7 @@ verified-by: pendente
 
 **Intenção confirmada:** no futuro haverá um inventário, a criação de ferramentas e uma árvore de habilidades.
 
-## 2. Design detalhado
+## 2. Design detalhado (Detailed Design)
 
 ### 2.1 Armas (`ARMAS`)
 
@@ -148,7 +148,7 @@ verified-by: pendente
 - **Encaixes:** `arma`, `secundaria` e `armadura`. Equipar como secundária a arma ativa troca as duas.
 - **Outros itens** (`OUTROS`): `ervas` (consumível, valor 10) e `moedas` (valor 1).
 
-## 3. Fórmulas
+## 3. Fórmulas (Formulas)
 
 **Q1. Inércia da arma**
 
@@ -192,7 +192,7 @@ verified-by: pendente
 - `distância = 4.0 × esquiva(f)`; `duração = 0.38 × esquivaTempo(f)`.
 - Com f = 0,675: 3,78 m em 0,397 s.
 
-## 4. Casos-limite
+## 4. Casos-limite (Edge Cases)
 
 **Tratados no código:**
 - Fôlego zerado na defesa leva à guarda quebrada.
@@ -211,7 +211,7 @@ verified-by: pendente
 - ❓ O campo `valor` de armas e armaduras existe, mas **não há loja nem economia: nenhum encontrado no código**.
 - ❓ A armadura `requisitos.tecnica` (odachi) é `null` e só tem nota. Não há requisito para empunhar.
 
-## 5. Dependências
+## 5. Dependências (Dependencies)
 
 - `combate.md`: golpes, defesa, esquiva, cura.
 - `arco.md`: foco, sem custo de fôlego.
@@ -221,7 +221,7 @@ verified-by: pendente
   - *Inventário e criação de ferramentas*: vai estender `novoInventario`, `guardar` e `OUTROS`.
   - *Controles de toque/HUD*: barra de fôlego e a bolsa.
 
-## 6. Critérios de aceitação
+## 6. Critérios de aceitação (Acceptance Criteria)
 
 - [ ] Com a odachi, o impacto de L1 sai em 0,249 s e L1 gasta 16,7 de fôlego. Com a wakizashi, 0,120 s e 5,2.
 - [ ] Com fôlego 0, apertar a esquiva não esquiva (evento `semFolego`). Defender um golpe de 14 quebra a guarda.

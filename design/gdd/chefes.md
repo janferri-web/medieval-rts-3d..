@@ -14,7 +14,7 @@ verified-by: pendente
 - **Portado:** números (`nevoa_dados.gd`, `dunas_dados.gd`, `general_dados.gd`, `jornada/dados/inimigos.gd`) e a definição dos chefes (`*_config.gd`).
 - **Não portado:** os cérebros (`nevoa_brain.gd`, `dunas_brain.gd`, `general_brain.gd`) são pré-carregados por `sim.gd` mas não existem. O comportamento abaixo vem de `coroas/src/lamina/{nevoa,dunas,general}/brain.js` e `jornada/cerebros.js`.
 
-## 1. Visão geral
+## 1. Visão geral (Overview)
 
 Há três chefes de arena com cérebro próprio e quatro mini-chefes da jornada.
 
@@ -35,7 +35,7 @@ Há três chefes de arena com cérebro próprio e quatro mini-chefes da jornada.
 
 Na tabela, `speed` é 1 na fase 1. Na fase 2: Névoa 0,9, General 0,86.
 
-## 2. Design detalhado
+## 2. Design detalhado (Detailed Design)
 
 ### 2.1 Espadachim da Névoa (`NEVOA`; brain `nevoa`)
 
@@ -164,7 +164,7 @@ Recuperação depois do combo: `recover.combo 0.25` entre golpes e `recover.end 
   - ficam quebrados por 2,0 s.
 - **Não têm** `finisherDmg`, `issenStagger` nem `reward`. A recompensa da jornada vem do encontro (`d.recompensa`, dados da região).
 
-## 3. Fórmulas
+## 3. Fórmulas (Formulas)
 
 **B1. Chance de aparo do General** (`swordGuard`)
 
@@ -192,7 +192,7 @@ O sorteio aceita se `rand < chance × react`.
 
 **B5. Clarão em chefe de arena:** 60 de dano e postura `+ maxPosture × issenStagger`, até `max − 1` (Névoa +176, Dunas +208, General +210).
 
-## 4. Casos-limite
+## 4. Casos-limite (Edge Cases)
 
 **Tratados no código (JS):**
 - O clone não morre: estoura sem almas e sem contar abate.
@@ -205,14 +205,14 @@ O sorteio aceita se `rand < chance × react`.
 - ⚠️ O Comandante tem armadura 1 e evasão 0: só cambaleia com quebra-guarda. A flecha tensa só o faz ceder com carga cheia.
 - ❓ `comboBreak 1.6` e `feint 0.3` aparecem nos dados, mas o uso não foi verificado neste documento (ver brain.js).
 
-## 5. Dependências
+## 5. Dependências (Dependencies)
 
 - `combate.md`: execução, Clarão, aparo, postura.
 - `arco.md`: `arrowPost`, flechas contra a areia e o corte.
 - `adversarios.md`: IA comum, vagas, encontros, `TITULOS`.
 - **A portar:** os cérebros (`*_brain.gd`, `cerebros.gd`) e os eventos de apresentação (névoa, água, areia, tinta preto e branco).
 
-## 6. Critérios de aceitação
+## 6. Critérios de aceitação (Acceptance Criteria)
 
 - [ ] Névoa a 549 de vida (< 50%): rugido, golpes ×0,9, até 2 clones e rasteira no combo.
 - [ ] Fim do Duelo na Névoa com 800 de vida: sobra 635, postura em 30% e cambaleio.

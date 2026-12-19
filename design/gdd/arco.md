@@ -12,7 +12,7 @@ verified-by: pendente
 
 **Estado da implementação:** portado em `sim.gd` (`startBow`, `runBow`, `airBow`, `fireArrow`, `updateArrows`, `arrowHit`, `explode`, `thunderStrike`, `freezeHit`, `frostBurst`, `shatter`, `poisonFoe`, `tickPoison`). Os números estão em `sim_dados.gd → TUNING.bow`.
 
-## 1. Visão geral
+## 1. Visão geral (Overview)
 
 O herói troca a espada pelo arco a qualquer momento. Com o arco não há defesa: o botão de defesa vira a flecha explosiva. Os tiros são balísticos (gravidade baixa) e miram adiantando o movimento do alvo. Tiros na cabeça e pelas costas valem mais. As flechas especiais (veneno, gelo, trovão, explosiva) criam **estados elementais** nos inimigos. Várias delas gastam **foco**.
 
@@ -20,7 +20,7 @@ O herói troca a espada pelo arco a qualquer momento. Com o arco não há defesa
 
 > **Lacuna: desbloqueio progressivo (sistema de habilidades, GDD a criar).** Hoje, no código, **todas as flechas existem desde o início**. `startBow`, `runBow` e `airBow` não chamam `sabe()` e não consultam o inventário. Só o foco e a munição explosiva limitam o uso. O gate de técnicas (`sabe`) cobre apenas golpes de espada (ver `equipamento-folego.md`).
 
-## 2. Design detalhado
+## 2. Design detalhado (Detailed Design)
 
 ### 2.1 Troca e regras gerais
 
@@ -113,7 +113,7 @@ A cadeia (`chained`) está ativa se o herói está em `shoot`/`triad` ou disparo
 - **Inimigo:** `poison{t, stacks, acc}`, `frozenT`, `shockT`.
 - **Estados do herói:** `shoot, aim, loose, flurryCharge, flurry, triad, blast, thunderCharge, poison, ice, swap`.
 
-## 3. Fórmulas
+## 3. Fórmulas (Formulas)
 
 **A1. Dano de flecha** (`arrowHit`)
 
@@ -151,7 +151,7 @@ A cadeia (`chained`) está ativa se o herói está em `shoot`/`triad` ou disparo
 - Por dose (1/2/3): 2 / 4 / 5 por tique, ou seja, **4 / 8 / 10 por segundo**.
 - 7 s com 3 doses ≈ 70 de dano, mais que a vida de um Bandido (62).
 
-## 4. Casos-limite
+## 4. Casos-limite (Edge Cases)
 
 **Tratados no código:**
 - Uma flecha não acerta o mesmo inimigo duas vezes (`hits[id]`).
@@ -166,14 +166,14 @@ A cadeia (`chained`) está ativa se o herói está em `shoot`/`triad` ou disparo
 - ⚠️ `FOLEGO.arco 6` não é usado. Os tiros não gastam fôlego.
 - ❓ O sorteio de bloqueio por escudo usa `t.type == "soldado"/"capitao"`. Nenhum inimigo da jornada tem escudo. Lá, só os chefes defendem flechas. `INTENT UNKNOWN — inferido da implementação, não confirmado`.
 
-## 5. Dependências
+## 5. Dependências (Dependencies)
 
 - `combate.md`: foco, quebra de postura, Fim do Duelo, estados de dano.
 - `adversarios.md`: guarda, esquiva, vagas de ataque.
 - `chefes.md`: areia automática, corte de flechas, `arrowPost`.
 - **A criar:** *Habilidades e árvore de técnicas* (desbloqueio das flechas) e *Inventário e criação* (flechas especiais como item criado).
 
-## 6. Critérios de aceitação
+## 6. Critérios de aceitação (Acceptance Criteria)
 
 - [ ] Um tiro rápido sai aos 0,34 s com 8 de dano. Na cabeça de um soldado parado, de frente e sem guarda, faz 14.
 - [ ] O tiro tenso solto aos 1,05 s é `full` (42), atravessa e cambaleia um Bruto. Aos 0,8 s não cambaleia o Bruto.

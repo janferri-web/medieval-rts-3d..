@@ -17,7 +17,7 @@ verified-by: pendente
   - cérebros do arqueiro, shinobi, mestre e comandante → `jornada/cerebros.js`.
   - Os dois são pré-carregados por `sim.gd` como `res://sim/jornada/mundo.gd` e `cerebros.gd`, que ainda não existem.
 
-## 1. Visão geral
+## 1. Visão geral (Overview)
 
 Os adversários cercam o herói num anel, sempre de frente, com passos curtos para dentro, para trás e de lado. Só alguns atacam ao mesmo tempo (**vagas**, ou *tokens*, conforme a dificuldade). Quando veem o corte do herói saindo, erguem a guarda ou recuam, e alguns devolvem o golpe (riposta). Golpes **vermelhos** não se defendem. O **brilho** (`glint`) avisa os golpes comuns 0,36 s antes do impacto.
 
@@ -28,7 +28,7 @@ Os adversários cercam o herói num anel, sempre de frente, com passos curtos pa
 
 **Intenção confirmada:** o jogo é uma sequência de áreas, como fases ao longo de um mapa, onde se derrotam muitos inimigos.
 
-## 2. Design detalhado
+## 2. Design detalhado (Detailed Design)
 
 ### 2.1 Elenco da arena (`sim_dados.gd → FOES_BASE`, `WAVES`)
 
@@ -162,7 +162,7 @@ reações: guard (0.75 s) · evade (0.36 s, 2.2 m → riposta?) · hit (0.42/0.6
   - jornada: `dormente, voltando, casa, enc, separado, hidden`.
 - **Persistência:** a simulação não salva. `J.vencidos` e `J.checkpoint` só existem na sessão.
 
-## 3. Fórmulas
+## 3. Fórmulas (Formulas)
 
 **E1. Chance de guarda e de recuo** (`foesReact`)
 
@@ -186,7 +186,7 @@ reações: guard (0.75 s) · evade (0.36 s, 2.2 m → riposta?) · hit (0.42/0.6
 
 **E4. Dano do inimigo no herói:** ver `combate.md` F3.
 
-## 4. Casos-limite
+## 4. Casos-limite (Edge Cases)
 
 **Tratados no código:**
 - Quem tem cérebro próprio não ocupa vaga e limita a si mesmo pela `investir(max)`.
@@ -200,14 +200,14 @@ reações: guard (0.75 s) · evade (0.36 s, 2.2 m → riposta?) · hit (0.42/0.6
 - ❓ A cura de 30% por segundo na desistência permite "puxar e soltar" sem ganho. `INTENT UNKNOWN`.
 - ❓ O raio do encontro (`rEnc`) e a lista de encontros vêm da região exportada (`exportar.js`), não de `sim/`: **nenhum encontrado no código** de `lamina-godot/sim/`.
 
-## 5. Dependências
+## 5. Dependências (Dependencies)
 
 - `combate.md`: dano, postura, aparo, Clarão, execução.
 - `arco.md`: reações a flechas, vaga extra com arco.
 - `chefes.md`: cérebros de chefe, `superArmor`, `poise`.
 - **A criar:** *Fases e progressão do mapa* (encontros por região, desbloqueio da próxima fase) e *Santuários/retorno*.
 
-## 6. Critérios de aceitação
+## 6. Critérios de aceitação (Acceptance Criteria)
 
 - [ ] No normal, nunca há mais de 2 inimigos comuns em `approach`/`attack` com espada (3 com arco).
 - [ ] Um golpe vermelho não emite `glint`. Os comuns emitem 0,36 s antes do impacto.

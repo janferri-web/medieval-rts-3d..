@@ -12,13 +12,13 @@ verified-by: pendente
 
 **Estado da implementação:** parcialmente portado. `sim.gd` contém o jogador, os golpes, aparo, esquiva, Clarão, execução e física. Os cérebros dos chefes, `mundo.gd`, `cerebros.gd` e `equipamento.gd` são pré-carregados por `sim.gd`, mas ainda não existem em `lamina-godot/sim/`. A referência é `coroas/src/lamina/`.
 
-## 1. Visão geral
+## 1. Visão geral (Overview)
 
 O herói (tipo `kael`) luta com a espada em tempo real. Tem cortes leves encadeados, golpe forte com carga, chute, investida correndo e golpes com salto. A defesa vem do aparo no tempo certo, da defesa comum, da esquiva com invulnerabilidade e do abaixar. Cada golpe enche a **postura** do adversário. Com a postura cheia, ele fica quebrado e abre o **Fim do Duelo** (execução). O **Golpe do Clarão** (`issen`) é um contra-corte no instante em que a lâmina inimiga vai acertar. O **foco** é o recurso de cura e das habilidades do arco. Cada impacto tem pausa (hit-stop), e as ações perfeitas ganham câmera lenta.
 
 **Intenção confirmada pelo usuário:** o combate segue os vídeos de referência de jogos de ação samurai. São cortes rápidos com hit-stop, aparo no tempo certo, esquiva com i-frames e quebra de postura que leva à execução. O herói começa com espada e arco.
 
-## 2. Design detalhado
+## 2. Design detalhado (Detailed Design)
 
 ### 2.1 Movimento (`updatePlayer`, estados `idle/move/block`)
 
@@ -210,7 +210,7 @@ O corpo avança durante `lungeT` com uma curva suave (`smooth`). Com alvo, o ava
 - **Usado por:** a apresentação, através de `w.events` (`swing`, `hit`, `parry`, `perfectDodge`, `postureBreak`, `finisher`, `issen`...), e pelos testes de paridade.
 - **API:** `createWorld`, `step(w, dt, input)`, `entrada({...})`, `equiparItem`, `actionPhase` (sincroniza a animação).
 
-## 3. Fórmulas
+## 3. Fórmulas (Formulas)
 
 **F1. Dano do golpe no inimigo** (`hitEnemy`)
 
@@ -253,7 +253,7 @@ O corpo avança durante `lungeT` com uma curva suave (`smooth`). Com alvo, o ava
 
 **F6. Clarão:** invulnerabilidade = `0.1 + 0.17·n + 0.4`. Para n = 4, 1,18 s.
 
-## 4. Casos-limite
+## 4. Casos-limite (Edge Cases)
 
 **Tratados no código:**
 - Um golpe nunca atravessa o alvo: o avanço para a 0,55 m.
@@ -270,13 +270,13 @@ O corpo avança durante `lungeT` com uma curva suave (`smooth`). Com alvo, o ava
 - ⚠️ O campo `stop` dos golpes não é lido em `sim.gd`.
 - ❓ A invulnerabilidade da esquiva (0,24 s) não cresce com `esquivaTempo` (até 0,46 s com carga alta). A janela relativa encolhe com a carga. `INTENT UNKNOWN — inferido da implementação, não confirmado`.
 
-## 5. Dependências
+## 5. Dependências (Dependencies)
 
 - `sim_dados.gd` (`TUNING`, `DIFFICULTY`), `util.gd` (gerador xorshift32 determinístico, `smooth`, `jsround`).
 - `equipamento-folego.md` (arma, carga, fôlego, `sabe()`), `adversarios.md` (reações e guarda), `chefes.md` (guardas especiais), `arco.md` (troca de arma, foco).
 - **Conteúdo:** os clipes de animação nomeados em `clip` (`klAtk1`, `blKick`, `blHeavy`, `blSpin`, `blLeapCleave`…).
 
-## 6. Critérios de aceitação
+## 6. Critérios de aceitação (Acceptance Criteria)
 
 - [ ] L1 → K1 → L3 → L4 sai com 4 apertos de □. Os impactos ficam em 0,15/0,18/0,16/0,32 s de cada golpe (Katana do Andarilho, inércia 1).
 - [ ] Defesa apertada ≤ 0,16 s antes do impacto conta como aparo: +38 de postura no inimigo, `parried`, foco +0,25. A 0,17 s é defesa comum (chip de 12%).
