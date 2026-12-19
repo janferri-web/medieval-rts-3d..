@@ -31,6 +31,11 @@ var _atual := {}
 var _hp0 := 0.0
 var _t0 := 0
 var _carga := 0
+var _scr: Array = []       # µs de script por quadro (jogo._process: sim + vistas + HUD)
+var _cat_prim := 0.0
+var _sim_ms: Array = []
+var _vis_ms: Array = []
+var _parts: Array = []
 
 func _init() -> void:
 	_t0 = Time.get_ticks_msec()
@@ -85,6 +90,10 @@ func _proximo() -> void:
 	_dc.clear()
 	_prim.clear()
 	_obj.clear()
+	_scr.clear()
+	_sim_ms.clear()
+	_vis_ms.clear()
+	_parts.clear()
 
 ## Categorias: [nome, [nós a esconder]]. A diferença no draw call é o custo da categoria.
 func _categorias() -> Array:
@@ -100,9 +109,22 @@ func _categorias() -> Array:
 			ter.append(f)
 		elif str(f.name).begins_with("Folhas") or f is CPUParticles3D:
 			folhas.append(f)
-	for par in [["cenario", "Cenario"], ["capim", "CapimPerto"], ["atores", "Atores"], ["efeitos", "Efeitos"], ["marcas", "Marcas"], ["prova", "Prova"]]:
+	for par in [["cenario", "Cenario"], ["capim", "CapimPerto"], ["atores", "Atores"], ["efeitos", "Efeitos"], ["marcas", "Marcas"], ["luzes_cenario", "Luzes"], ["objetos_mata", "ObjetosMata"]]:
 		if por_nome.has(par[1]):
 			cats.append([par[0], [por_nome[par[1]]]])
+	if por_nome.has("Prova"):
+		# a Prova é um Node: escondem-se os filhos com `visible` (ObjetosMata em 3D, HUD da prova em 2D)
+		var p3: Array = []
+		var p2: Array = []
+		for f in por_nome["Prova"].get_children():
+			if f is Node3D:
+				p3.append(f)
+			elif f is CanvasLayer or f is CanvasItem:
+				p2.append(f)
+		if not p3.is_empty():
+			cats.append(["prova_objetos_mata", p3])
+		if not p2.is_empty():
+			cats.append(["prova_hud", p2])
 	if not ter.is_empty():
 		cats.append(["terreno", ter])
 	if not folhas.is_empty():
@@ -118,7 +140,12 @@ func _process(delta: float) -> void:
 		var cx = prova.get("caixa")
 		if cx != null and cx.ativo:
 			cx.pular()
-	super(delta)
+	var us0 := Time.get_ticks_usec()
+	# na conta por categoria a cena fica congelada (sem sim, sem câmera, sem efeitos): a diferença de
+	# draw calls entre dois quadros é só o ramo escondido
+	if _fase != "cat" and _fase != "cat_base":
+		super(delta)
+	var us := Time.get_ticks_usec() - us0
 	if not pronto or _fase == "" or _fase == "fim":
 		return
 	# o herói não morre durante a medição (a medição é do quadro, não da luta)
@@ -127,6 +154,9 @@ func _process(delta: float) -> void:
 	var dc := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	match _fase:
 		"aquecer":
+			if _q < _aquecer - 3 and Vector2(float(w.player.x) - _atual.x, float(w.player.z) - _atual.z).length() > 6.0:
+				w.player.x = _atual.x
+				w.player.z = _atual.z
 			if _q >= _aquecer:
 				_fase = "medir"
 				_q = 0
@@ -134,19 +164,42 @@ func _process(delta: float) -> void:
 			_dc.append(dc)
 			_prim.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 			_obj.append(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+			_scr.append(us / 1000.0)
+			_sim_ms.append(float(stats.get("us_sim", 0)) / 1000.0)
+			_vis_ms.append(float(stats.get("us_vistas", 0)) / 1000.0)
+			_parts.append(_particulas())
 			if _q == _quadros / 2:
 				_foto("desempenho-%s-%s.png" % [_rotulo, _atual.nome])
 			if _q >= _quadros:
 				_atual["draw_calls"] = _resumo(_dc)
 				_atual["primitivas"] = _resumo(_prim)
 				_atual["objetos"] = _resumo(_obj)
+				_atual["script_ms"] = _resumo(_scr)
+				_atual["sim_ms"] = _resumo(_sim_ms)
+				_atual["vistas_ms"] = _resumo(_vis_ms)
+				_atual["particulas"] = _resumo(_parts)
+				var orc = get_node_or_null("Orcamento")
+				if orc != null:
+					_atual["orcamento"] = orc.stats.duplicate()
+				_atual["fisica_ms"] = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+				_atual["ranking"] = _ranking()
+				_atual["categorias_prim"] = {}
 				_atual["vistas"] = vistas.size()
+				_atual["heroi_real"] = [snappedf(float(w.player.x), 0.1), snappedf(float(w.player.z), 0.1), str(w.player.state)]
+				_atual["camera"] = [snappedf(camera.global_position.x, 0.1), snappedf(camera.global_position.z, 0.1)]
 				_atual["vistas_visiveis"] = _vistas_visiveis()
 				_atual["atores_sim"] = w.actors.size()
 				_atual["luzes_omni_visiveis"] = _omni_visiveis(self)
 				_atual["categorias"] = {}
 				_cat_lista = _categorias()
 				_cat_lista.append(["sombra_sol", []])
+				_fase = "cat_base"
+				_q = 0
+		"cat_base":
+			if _q == 3:
+				_cat_base = dc
+				_cat_prim = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+				_atual["congelado"] = {"draw_calls": _cat_base, "primitivas": _cat_prim}
 				_fase = "cat"
 				_q = 0
 				_cat_inicio()
@@ -155,6 +208,7 @@ func _process(delta: float) -> void:
 			if _q == 3:
 				var custo := _cat_base - dc
 				_atual.categorias[_cat_nome] = custo
+				_atual.categorias_prim[_cat_nome] = _cat_prim - Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 				for n in _cat_acc:
 					n.visible = true
 				if _cat_nome == "sombra_sol" and sol != null:
@@ -168,7 +222,7 @@ func _cat_inicio() -> void:
 		for k in _atual.categorias:
 			if k != "sombra_sol":
 				soma += float(_atual.categorias[k])
-		_atual.categorias["resto_ceu_sol_etc"] = float(_atual.draw_calls.p50) - soma
+		_atual.categorias["resto_ceu_sol_etc"] = _cat_base - soma
 		_res.append(_atual)
 		print("TRECHOS: ", JSON.stringify(_atual))
 		_proximo()
@@ -176,11 +230,116 @@ func _cat_inicio() -> void:
 	var c: Array = _cat_lista.pop_front()
 	_cat_nome = c[0]
 	_cat_acc = c[1]
-	_cat_base = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	for n in _cat_acc:
 		n.visible = false
 	if _cat_nome == "sombra_sol" and sol != null:
 		sol.shadow_enabled = false
+
+## Estimativa dos maiores culpados: cada GeometryInstance3D visível, dentro do frustum e da faixa de
+## visibilidade, conta 1 draw call por superfície (+1 se faz sombra e está a < distância da sombra).
+## Agrupa pelo nome da malha/cena. Devolve os 15 maiores por draw calls.
+func _ranking() -> Array:
+	var grupos := {}
+	var planos := camera.get_frustum()
+	var cp := camera.global_position
+	var dsombra := sol.directional_shadow_max_distance if sol != null and sol.shadow_enabled else 0.0
+	var lista := []
+	_geos(self, lista)
+	for g in lista:
+		var gi := g as GeometryInstance3D
+		var aabb: AABB = gi.global_transform * gi.get_aabb()
+		var dentro := true
+		for pl in planos:
+			var pv := aabb.get_support(-pl.normal)
+			if pl.is_point_over(pv):
+				dentro = false
+				break
+		var d := aabb.get_center().distance_to(cp)
+		if gi.visibility_range_end > 0.0 and d > gi.visibility_range_end + gi.visibility_range_end_margin:
+			continue
+		if gi.visibility_range_begin > 0.0 and d < gi.visibility_range_begin:
+			continue
+		var mesh: Mesh = null
+		var n_inst := 1
+		if gi is MeshInstance3D:
+			mesh = gi.mesh
+		elif gi is MultiMeshInstance3D and gi.multimesh != null:
+			mesh = gi.multimesh.mesh
+			n_inst = gi.multimesh.instance_count
+		if mesh == null:
+			continue
+		var surf := mesh.get_surface_count()
+		var tri := 0
+		for s in surf:
+			var ix = mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] if mesh is ArrayMesh else null
+			tri += (ix.size() / 3) if ix != null and ix.size() > 0 else 0
+		var sombra := gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < dsombra + aabb.get_longest_axis_size()
+		var dcs := (surf if dentro else 0) + (surf if sombra else 0)
+		if dcs == 0:
+			continue
+		var chave := _nome_grupo(gi, mesh)
+		if not grupos.has(chave):
+			grupos[chave] = {"nome": chave, "draw_calls": 0, "nos": 0, "tri_est": 0, "sombra_dc": 0}
+		var e: Dictionary = grupos[chave]
+		e.draw_calls += dcs
+		e.nos += 1
+		e.sombra_dc += surf if sombra else 0
+		e.tri_est += tri * n_inst if dentro else 0
+	var arr := grupos.values()
+	arr.sort_custom(func(a, b): return a.draw_calls > b.draw_calls)
+	return arr.slice(0, 15)
+
+func _nome_grupo(gi: Node, mesh: Mesh) -> String:
+	# o primeiro ancestral que é filho direto da cena diz o ramo; o nome da malha diz a peça
+	var ramo := gi
+	while ramo.get_parent() != null and ramo.get_parent() != self:
+		ramo = ramo.get_parent()
+	var peca := str(mesh.resource_name)
+	if peca == "":
+		var o := gi.owner
+		peca = o.scene_file_path.get_file() if o != null and o.scene_file_path != "" else str(gi.name)
+	if str(ramo.name) == "Atores":
+		var a := gi.get_parent()
+		while a != null and a.get_parent() != null and str(a.get_parent().name) != "Atores":
+			a = a.get_parent()
+		var arq := ""
+		if a != null:
+			for f in a.get_children():
+				if f.scene_file_path != "":
+					arq = f.scene_file_path.get_file()
+		peca = "ator:" + (arq if arq != "" else peca)
+	elif gi is MultiMeshInstance3D or peca == "AuxScene_mesh" or peca.begins_with("@"):
+		var mats := []
+		for k in mesh.get_surface_count():
+			var m := mesh.surface_get_material(k)
+			if m != null:
+				mats.append(str(m.resource_name))
+		peca = "+".join(mats) if not mats.is_empty() else str(gi.name)
+	return "%s/%s" % [ramo.name, peca]
+
+func _geos(n: Node, out: Array) -> void:
+	if n is CanvasItem:
+		return
+	if n is Node3D and not (n as Node3D).visible:
+		return
+	if n is MeshInstance3D or n is MultiMeshInstance3D:
+		out.append(n)
+	for f in n.get_children():
+		_geos(f, out)
+
+## Partículas na tela: instâncias visíveis das MultiMesh de efeitos + CPUParticles emitindo.
+func _particulas() -> int:
+	var n := 0
+	var ef = get_node_or_null("Efeitos")
+	if ef != null:
+		for m in ef.find_children("*", "MultiMeshInstance3D", true, false):
+			var mm: MultiMesh = m.multimesh
+			if mm != null:
+				n += mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+	for p in find_children("*", "CPUParticles3D", true, false):
+		if p.emitting and p.is_visible_in_tree():
+			n += p.amount
+	return n
 
 func _vistas_visiveis() -> int:
 	var n := 0
@@ -191,7 +350,12 @@ func _vistas_visiveis() -> int:
 	return n
 
 func _omni_visiveis(n: Node) -> int:
-	var c := 1 if (n is OmniLight3D and n.is_visible_in_tree()) else 0
+	# acesa = visível e não cortada pelo distance_fade (OrcamentoCena corta assim as fora do orçamento)
+	var c := 0
+	if n is OmniLight3D and n.is_visible_in_tree():
+		var o := n as OmniLight3D
+		var d := o.global_position.distance_to(camera.global_position)
+		c = 0 if (o.distance_fade_enabled and d > o.distance_fade_begin + o.distance_fade_length) else 1
 	for f in n.get_children():
 		c += _omni_visiveis(f)
 	return c

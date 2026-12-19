@@ -1,0 +1,58 @@
+{
+ "LEIAME": "Só os modelos provisórios das criaturas e as cores de reserva. A missão vem de data/missoes/m1_prova.json (v2) ou, sem ela, de tests/dados/m1_fixture.json (o mesmo da sim).",
+ "provisorioModelos": {
+  "lobo": "bandido",
+  "javali": "brutamontes",
+  "urso": "brutamontes",
+  "cobra": "bandido",
+  "aranha": "bandido",
+  "centopeia": "brutamontes"
+ },
+ "visual_rivais": {
+  "clas": {
+   "shiose": {
+    "panoEscuro": "#2d5f82",
+    "odoshi": "#d7e3ec",
+    "panoCinza": "#2d5f82",
+    "palhaVelha": "#9fb7c6"
+   },
+   "yamabe": {
+    "laca": "#3f6a2c",
+    "lacaMarrom": "#4c6b2a",
+    "odoshi": "#c9b25a",
+    "panoCinza": "#3f6a2c",
+    "palhaVelha": "#a9b46a"
+   },
+   "somaya": {
+    "couroEscuro": "#6b2e1a",
+    "ferroGasto": "#5a4a3a",
+    "panoBranco": "#b5533a",
+    "odoshi": "#8a3a20",
+    "panoCinza": "#7a3620"
+   },
+   "himuro": {
+    "laca": "#e6eef4",
+    "odoshi": "#6fa8d8",
+    "couroEscuro": "#2b3a4a",
+    "panoBranco": "#dfe8ef",
+    "kesa": "#6fa8d8"
+   },
+   "kanaya": {
+    "laca": "#8a6a1e",
+    "odoshi": "#e0b341",
+    "couroEscuro": "#4a3410",
+    "panoCinza": "#8a6a1e",
+    "palhaVelha": "#c9a24a"
+   },
+   "corvos": {
+    "panoEscuro": "#4a4a4e",
+    "odoshi": "#8c8c90"
+   }
+  },
+  "rivais": {
+   "rv.reiko": {
+    "odoshiVermelho": "#6fa8d8"
+   }
+  }
+ }
+}

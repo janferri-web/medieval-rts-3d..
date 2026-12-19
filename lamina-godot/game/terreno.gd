@@ -62,6 +62,9 @@ static func criar(info: Dictionary, pasta: String, texturas: Array = [], control
 		if d.get("normal") != null:
 			ta.set("normal_texture", d.normal)
 		ta.set("uv_scale", d.get("escala", 0.1))
+		# quebra a repetição da textura (Terrain3D 1.1: rotação e deslocamento por célula)
+		ta.set("detiling_rotation", float(d.get("detiling_rotacao", 0.25)))
+		ta.set("detiling_shift", float(d.get("detiling_desloc", 0.15)))
 		if d.has("cor"):
 			ta.set("albedo_color", d.cor)
 		lista.append(ta)

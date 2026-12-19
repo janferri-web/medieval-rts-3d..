@@ -44,6 +44,24 @@ func _malha(tipo: String, largura: float) -> Mesh:
 	var chave := tipo + str(snappedf(largura, 0.01))
 	if _malhas.has(chave):
 		return _malhas[chave]
+	if tipo == "pedra" or tipo == "bomba" or tipo == "teia":
+		# prova: pedra rolando do barranco; bomba de fogo de Hotaru; bola de teia da aranha
+		var sp := SphereMesh.new()
+		sp.radius = maxf(0.35, largura * 0.5) if tipo == "pedra" else (0.2 if tipo == "teia" else 0.12)
+		sp.height = sp.radius * 1.8
+		sp.radial_segments = 8
+		sp.rings = 4
+		var ms := StandardMaterial3D.new()
+		ms.albedo_color = Color(0.42, 0.4, 0.36) if tipo == "pedra" else (Color(0.9, 0.92, 0.9, 0.75) if tipo == "teia" else Color(0.15, 0.1, 0.08))
+		if tipo == "teia":
+			ms.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ms.roughness = 0.95
+		if tipo == "bomba":
+			ms.emission_enabled = true
+			ms.emission = Color(1.0, 0.4, 0.1)
+		sp.material = ms
+		_malhas[chave] = sp
+		return sp
 	var b := BoxMesh.new()
 	var m := StandardMaterial3D.new()
 	match tipo:
@@ -80,6 +98,8 @@ func atualizar(J, dt: float, cam_pos: Vector3, item_def: Callable) -> void:
 			_proj[pr.id] = m
 		m.position = Vector3(pr.x, float(pr.y0) + float(pr.y), pr.z)
 		m.rotation = Vector3(0, float(pr.yaw), 0)
+		if pr.tipo == "pedra":
+			m.rotation = Vector3(float(pr.t) * 8.0, float(pr.yaw), 0)
 		if pr.tipo == "onda":
 			m.scale = Vector3.ONE * (1.0 + minf(0.4, float(pr.t) * 0.6))
 	for id in _proj.keys():

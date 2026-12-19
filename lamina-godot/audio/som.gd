@@ -124,6 +124,7 @@ func _criar_vozes() -> void:
 		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 		p.max_polyphony = 1
+		p.max_db = 6.0   # volume_db calibrado vai até +6 (medir_mix.py)
 		add_child(p)
 		_vozes3d.append({"p": p, "ev": "", "pri": 0, "t": 0.0})
 	for i in int(v.get("2d", 8)):

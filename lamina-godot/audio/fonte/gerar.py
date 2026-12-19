@@ -191,6 +191,74 @@ def voz(rng, n, f0, formantes, ruido_amt=0.2, aspereza=0.0, asp_freq=30.0, forma
     return y
 
 
+
+def ressoador(x, f, bw):
+    """Ressoador de 2 polos com frequência e banda variáveis no tempo (f, bw: escalar ou array)."""
+    n = len(x)
+    f = np.broadcast_to(np.asarray(f, dtype=float), (n,))
+    bw = np.broadcast_to(np.asarray(bw, dtype=float), (n,))
+    r = np.exp(-np.pi * bw / SR)
+    c1 = 2 * r * np.cos(2 * np.pi * np.clip(f, 20, SR * 0.45) / SR)
+    c2 = -r * r
+    g = 1 - r
+    y = np.empty(n)
+    y1 = y2 = 0.0
+    for i in range(n):
+        v = g[i] * x[i] + c1[i] * y1 + c2[i] * y2
+        y[i] = v
+        y2 = y1
+        y1 = v
+    return y
+
+
+def passeio(rng, n, taxa, sigma=1.0):
+    """Ruído suave (passeio aleatório filtrado), média 0, desvio ~sigma."""
+    v = passa_baixa(rng.standard_normal(n), max(taxa, 0.2), 1)
+    return v / (np.std(v) + 1e-12) * sigma
+
+
+def glote(rng, f0, jitter=0.01, shimmer=0.08, rosnado=0.0, rosnado_hz=40.0, sub=0.0, aberta=0.45):
+    """Trem de pulsos glotais (Rosenberg) com jitter (período), shimmer (amplitude por ciclo),
+    rosnado (AM irregular em rosnado_hz) e sub-harmônico (ciclos alternados mais fracos).
+    Devolve a derivada do fluxo (inclui a radiação dos lábios)."""
+    n = len(f0)
+    fj = f0 * (1 + jitter * passeio(rng, n, 150.0))
+    fase = np.cumsum(fj) / SR
+    ciclo = np.floor(fase).astype(int)
+    p = fase - ciclo
+    tp, tn = aberta * 0.72, aberta * 0.28
+    fluxo = np.where(p < tp, 0.5 * (1 - np.cos(np.pi * p / tp)), np.where(p < tp + tn, np.cos(0.5 * np.pi * (p - tp) / tn), 0.0))
+    amp_ciclo = 1 + shimmer * rng.standard_normal(ciclo.max() + 2)
+    if sub > 0:
+        amp_ciclo[1::2] *= 1 - sub
+    a = amp_ciclo[ciclo]
+    if rosnado > 0:
+        am = 0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(rosnado_hz * (1 + 0.25 * passeio(rng, n, 3.0))) / SR)
+        a = a * (1 - rosnado + rosnado * (am + 0.3 * np.abs(passeio(rng, n, rosnado_hz))))
+    d = np.diff(fluxo * a, prepend=0.0)
+    return d / (np.std(d) + 1e-12)
+
+
+def trato(rng, f0, formantes, jitter=0.01, shimmer=0.08, sopro=0.15, rosnado=0.0, rosnado_hz=40.0, sub=0.0, aberta=0.45):
+    """Voz por fonte-filtro: glote + sopro (aspiração pulsada) por 3–5 formantes em paralelo.
+    formantes: [(freq, banda, ganho)] — freq/banda podem ser arrays (formante que desliza)."""
+    n = len(f0)
+    src = glote(rng, f0, jitter, shimmer, rosnado, rosnado_hz, sub, aberta)
+    asp = passa_alta(ruido(rng, n), 400)
+    pulso = np.abs(src) / (np.max(np.abs(src)) + 1e-9)
+    asp *= 0.4 + 0.6 * passa_baixa(pulso, 400, 1) * 4
+    exc = src * (1 - sopro) + asp * sopro * 1.5
+    y = np.zeros(n)
+    for f, bw, g in formantes:
+        y += g * ressoador(exc, f, bw)
+    return y / (np.std(y) + 1e-12)
+
+
+def contorno(rng, n, pontos, deriva=0.04, taxa=2.5):
+    """Contorno de altura irregular: pontos [(t, f)] + deriva lenta aleatória."""
+    return curva(n, pontos) * (1 + deriva * passeio(rng, n, taxa))
+
+
 def reverb(x, cauda=1.2, umido=0.25, escuro=4000, rng=None, estereo=False, pre=0.012):
     """Reverberação por convolução com resposta impulsiva sintética (ruído com queda exp)."""
     rng = rng or np.random.default_rng(7)
@@ -314,20 +382,29 @@ def metal(rng, dur, base, brilho=1.0, decai=0.45, parciais=None):
     return y + ataque * 0.8
 
 
-def sino(rng, dur, base, decai=2.5, batida=0.7, brilho=1.0):
-    """Sino de templo (grave, com 'uaaa' de batimento)."""
+def sino(rng, dur, base, decai=2.5, batida=0.7, brilho=1.0, teto=10000.0):
+    """Sino de templo (grave, com 'uaaa' de batimento). Parciais acima de `teto` são cortados e,
+    em sinos graves, um grupo de parciais altos põe energia em 1–5 kHz (alto-falante de celular)."""
     n = amostras(dur)
     razoes = [0.5, 1.0, 1.183, 1.506, 2.0, 2.514, 2.662, 3.011, 4.166, 5.43]
     ganhos = [0.6, 1.0, 0.55, 0.45, 0.4, 0.25, 0.22, 0.18, 0.12, 0.08]
+    # parciais altos (anel do bronze) até cobrir ~1,2 kHz mesmo num sino de 100 Hz
+    k = 6.79
+    while base * k < 2800:
+        razoes.append(k)
+        ganhos.append(0.22 * (1.0 if base * k > 900 else 0.5))
+        k *= 1.31
     fr, am, de = [], [], []
     for r, g, i in zip(razoes, ganhos, range(99)):
-        for k in (-1, 1):
-            fr.append(base * r + k * batida * 0.5 * (1 + i * 0.3))
+        if base * r > teto:
+            continue
+        for kk in (-1, 1):
+            fr.append(base * r + kk * batida * 0.5 * (1 + i * 0.3))
             am.append(g * 0.5 * (brilho ** (i / 4)))
             de.append(decai / (1 + i * 0.35) * (1.4 if r < 1.1 else 1.0))
     y = modal(n, fr, am, de, rng)
-    golpe = passa_baixa(ruido(rng, n), 1800) * env_perc(n, 0.001, 0.02)
-    return y + golpe * 0.25
+    golpe = passa_banda(ruido(rng, n), 600, 4000) * env_perc(n, 0.001, 0.015)
+    return y + golpe * 0.3
 
 
 def tecido(rng, dur, lo=350, hi=1600, pico=0.35):
@@ -391,8 +468,9 @@ def esp_acerto_carne(rng, i):
     w *= am / (np.max(am) + 1e-9) * env_perc(n, 0.002, 0.07) * 2.0
     # fio entrando: chiado agudo curto
     s = passa_alta(ruido(rng, n), 3500) * env_perc(n, 0.0008, 0.018) * 0.5
-    y = y + w * 0.9 + s
-    return suavizar_bordas(saturar(normalizar(y, -1), 1.3), 0.0005)
+    tapa = passa_banda(ruido(rng, n), 450, 2600) * env_perc(n, 0.0008, 0.035) * 0.9
+    y = y + w * 1.1 + s + tapa
+    return suavizar_bordas(saturar(normalizar(y, -1), 2.6), 0.0005)
 
 
 def esp_acerto_armadura(rng, i):
@@ -401,7 +479,7 @@ def esp_acerto_armadura(rng, i):
     y += metal(rng, 0.5, rng.uniform(620, 820), 0.8, 0.12) * 0.7
     # placas chacoalhando (lamelas de armadura)
     y += estalos(rng, 0.5, 70, 1500, 4500, 0.003, mod=lambda t: np.exp(-t / 0.1)) * 0.6
-    return suavizar_bordas(saturar(normalizar(y, -1), 1.2), 0.0005)
+    return suavizar_bordas(saturar(normalizar(y, -1), 2.4), 0.0005)
 
 
 def esp_acerto_madeira(rng, i):
@@ -410,7 +488,7 @@ def esp_acerto_madeira(rng, i):
     y = modal(n, [190 * k, 430 * k, 720 * k, 1150 * k, 1690 * k], [1, 0.8, 0.55, 0.35, 0.2], [0.11, 0.07, 0.05, 0.035, 0.02], rng)
     y += passa_baixa(ruido(rng, n), 2500) * env_perc(n, 0.0005, 0.01) * 1.2
     y += estalos(rng, 0.4, 40, 800, 3000, 0.003, mod=lambda t: np.exp(-t / 0.06)) * 0.4  # lascas
-    return suavizar_bordas(normalizar(y, -1), 0.0005)
+    return suavizar_bordas(saturar(normalizar(y, -1), 2.4), 0.0005)
 
 
 def esp_bloqueio(rng, i):
@@ -471,7 +549,9 @@ def esp_execucao(rng, i):
     y = sub * 1.2
     y += baque(rng, 1.6, 140, 50, 0.1, 1.0) * 0.8
     c = zunido(rng, 0.16, 2000, 6000, 3000, 2.0, 0.3)
-    y = colocar(y, c, 0, 0.6)
+    y = colocar(y, c, 0, 1.0)
+    crunch = saturar(passa_banda(ruido(rng, n), 300, 3000) * env_perc(n, 0.001, 0.09) * 3, 3)
+    y += crunch * 0.6
     y = colocar(y, esp_acerto_carne(rng, 0), amostras(0.01), 0.6)
     y = reverb(y, 1.8, 0.25, 3500, rng)
     return suavizar_bordas(saturar(normalizar(y, -1), 1.4), 0.0005, 0.15)
@@ -526,18 +606,25 @@ def aterrissar(rng, i):
 
 
 def grunhido_humano(rng, dur, f0a, f0b, vogal="u"):
+    """Grunhido masculino: glote com jitter/shimmer, contorno irregular, vogal por 4 formantes."""
     n = amostras(dur)
-    f0 = curva(n, [(0, f0a), (dur * 0.3, f0a * 1.08), (dur, f0b)])
-    fm = {"u": [(380, 1.0), (850, 0.5), (2300, 0.15)], "a": [(700, 1.0), (1150, 0.6), (2500, 0.2)], "e": [(500, 1.0), (1700, 0.4), (2500, 0.2)]}[vogal]
-    y = voz(rng, n, f0, fm, 0.35, 0.25, 40, q=5)
-    return y * env_pontos(n, [(0, 0), (0.02, 1), (dur * 0.55, 0.7), (dur, 0)])
+    f0 = contorno(rng, n, [(0, f0a), (dur * 0.18, f0a * 1.12), (dur * 0.6, (f0a + f0b) / 2), (dur, f0b * 0.92)], 0.05, 6.0)
+    V = {"u": [(420, 90, 1.0), (900, 110, 0.55), (2350, 160, 0.22), (3300, 220, 0.1)],
+         "a": [(680, 110, 1.0), (1180, 120, 0.7), (2450, 170, 0.28), (3400, 230, 0.12)],
+         "e": [(520, 90, 1.0), (1650, 130, 0.5), (2500, 170, 0.3), (3500, 230, 0.12)]}[vogal]
+    y = trato(rng, f0, V, jitter=0.025, shimmer=0.15, sopro=0.3, rosnado=0.25, rosnado_hz=35, aberta=0.5)
+    # glote fechando com força no início ("h" glotal) e sopro no fim
+    env = env_pontos(n, [(0, 0), (0.012, 1), (dur * 0.35, 0.85), (dur * 0.8, 0.4), (dur, 0)])
+    return y * env
 
 
 def dano_heroi(rng, i):
-    n = amostras(0.55)
-    y = baque(rng, 0.55, 120, 48, 0.07, 1.0) * 1.0
-    g = grunhido_humano(rng, rng.uniform(0.22, 0.3), rng.uniform(150, 175), rng.uniform(105, 120), "ua"[i % 2])
-    y = colocar(y, g, amostras(0.025), 0.45)
+    n = amostras(0.6)
+    y = baque(rng, 0.6, 120, 48, 0.07, 1.0) * 1.0
+    # tecido e armadura leve do herói levando o golpe
+    colocar(y, tecido(rng, 0.15, 300, 1400, 0.15), 0, 0.35)
+    g = grunhido_humano(rng, rng.uniform(0.26, 0.34), rng.uniform(135, 160), rng.uniform(95, 112), "uae"[i % 3])
+    y = colocar(y, g, amostras(rng.uniform(0.02, 0.04)), 0.55)
     return suavizar_bordas(saturar(normalizar(y, -1), 1.2), 0.0005)
 
 
@@ -629,22 +716,59 @@ def passo_pedra(rng, i):
     return suavizar_bordas(normalizar(y, -1), 0.0005)
 
 
+
+def passo_lobo(rng, i):
+    """Patas de lobo: quatro toques macios e rápidos + unhas na terra."""
+    n = amostras(0.35)
+    y = np.zeros(n)
+    t = 0.0
+    for k in range(4):
+        colocar(y, baque(rng, 0.08, 160, 90, 0.012, 1.5, 700), amostras(t), rng.uniform(0.4, 0.8))
+        colocar(y, estalos(rng, 0.04, 200, 2500, 7000, 0.001), amostras(t), 0.25)
+        t += rng.uniform(0.05, 0.09)
+    return suavizar_bordas(normalizar(y, -1), 0.0005)
+
+
+def passo_urso(rng, i):
+    """Passo de urso: peso grave que faz o chão tremer + folhas amassadas."""
+    n = amostras(0.6)
+    y = saturar(baque(rng, 0.6, rng.uniform(70, 80), 32, 0.13, 1.2, 300) * 1.3, 3.0) * 0.45
+    colocar(y, passo_folhas(rng, 0), amostras(0.01), 1.0)
+    y += passa_banda(ruido(rng, n), 300, 1400) * env_perc(n, 0.002, 0.07) * 1.2  # terra amassada
+    y += passa_baixa(marrom(rng, n), 90) * env_perc(n, 0.01, 0.15) * 0.4
+    return suavizar_bordas(saturar(normalizar(y, -1), 1.3), 0.0005)
+
+
 # ---------------------------------------------------------------- criaturas
 
 
 def lobo_uivo(rng, i):
-    dur = rng.uniform(2.4, 2.9)
-    n = amostras(dur)
-    t = np.arange(n) / SR
-    base = rng.uniform(360, 420)
-    topo = base * rng.uniform(1.5, 1.7)
-    f0 = curva(n, [(0, base), (0.45, topo), (dur * 0.72, topo * 0.97), (dur, base * 0.85)])
-    f0 = f0 * (1 + 0.012 * np.sin(2 * np.pi * 5.2 * t) * np.clip(t - 0.5, 0, 1))
-    fonte = oscilador(f0) + 0.25 * oscilador(f0 * 2) + 0.08 * oscilador(f0 * 3)
-    fonte += 0.15 * passa_banda(ruido(rng, n), 600, 3000)
-    y = ressonante(fonte, 800, 1.5) + 0.5 * ressonante(fonte, 1600, 2.5) + 0.4 * fonte
-    y *= env_pontos(n, [(0, 0), (0.25, 0.8), (0.6, 1.0), (dur * 0.8, 0.85), (dur, 0)])
-    y = reverb(y, 2.4, 0.4, 3500, rng)  # vem de longe, ecoa na mata
+    partes = []
+    def folego(d, forte):
+        m = amostras(d)
+        x = ruido(rng, m)
+        b = ressoador(x, 1100, 400) * 0.7 + passa_banda(x, 400, 2500) * 0.3
+        return b / (np.std(b) + 1e-9) * env_pontos(m, [(0, 0), (d * 0.4, forte), (d, 0)]) * 0.12
+    partes.append(folego(rng.uniform(0.3, 0.45), 1.0))
+    for frase in range(2):
+        dur = rng.uniform(2.0, 2.5) if frase == 0 else rng.uniform(1.0, 1.4)
+        n = amostras(dur)
+        t = np.arange(n) / SR
+        base = rng.uniform(360, 420) * (1.0 if frase == 0 else 1.08)
+        topo = base * rng.uniform(1.45, 1.65)
+        f0 = contorno(rng, n, [(0, base), (0.4, topo), (dur * 0.7, topo * 0.97), (dur, base * 0.8)], 0.012, 1.5)
+        # vibrato com taxa que passeia (4–7 Hz) e entra devagar
+        taxa = 5.5 + 1.2 * passeio(rng, n, 0.8)
+        vib = np.sin(2 * np.pi * np.cumsum(taxa) / SR) * 0.014 * np.clip((t - 0.35) / 0.4, 0, 1)
+        f0 = f0 * (1 + vib)
+        F1 = curva(n, [(0, 620), (0.45, 900), (dur * 0.8, 820), (dur, 560)])  # "uu-AA-uu"
+        F2 = curva(n, [(0, 1250), (0.45, 1550), (dur, 1150)])
+        v = trato(rng, f0, [(F1, 160, 1.0), (F2, 220, 0.45), (2800, 300, 0.1)], jitter=0.006, shimmer=0.05, sopro=0.12, aberta=0.7)
+        v *= env_pontos(n, [(0, 0), (0.2, 0.75), (0.55, 1.0), (dur * 0.8, 0.85), (dur, 0)])
+        partes.append(v)
+        partes.append(folego(rng.uniform(0.35, 0.5), 1.3))
+    y = np.concatenate(partes)
+    y = reverb(y, 2.0, 0.22, 4000, rng)  # perto: menos eco que antes
     return suavizar_bordas(normalizar(y, -1), 0.01, 0.2)
 
 
@@ -673,48 +797,64 @@ def lobo_ganido(rng, i):
 
 
 def javali_grunhido(rng, i):
-    dur = rng.uniform(0.5, 0.7)
+    """Grunhidos nasais curtos em rajada (formantes baixos, banda estreita), bufo pelo focinho."""
+    dur = rng.uniform(0.75, 0.95)
     n = amostras(dur)
     y = np.zeros(n)
     t = 0.0
-    for k in range(rng.integers(2, 4)):
-        d = rng.uniform(0.12, 0.2)
+    for k in range(rng.integers(3, 6)):
+        d = rng.uniform(0.07, 0.15)
         m = amostras(d)
-        f0 = curva(m, [(0, rng.uniform(75, 95)), (d, rng.uniform(60, 75))])
-        g = voz(rng, m, f0, [(320, 1.0), (900, 0.5), (2200, 0.15)], 0.5, 0.8, 25, q=4)
-        g *= env_pontos(m, [(0, 0), (0.02, 1), (d * 0.6, 0.7), (d, 0)])
-        colocar(y, g, amostras(t))
-        t += d + rng.uniform(0.02, 0.07)
-    return suavizar_bordas(saturar(normalizar(y, -1), 1.8), 0.002)
+        f0 = contorno(rng, m, [(0, rng.uniform(95, 130)), (d, rng.uniform(70, 90))], 0.08, 20)
+        nasal = [(260, 70, 1.0), (1050, 140, 0.35), (2300, 200, 0.12)]
+        g = trato(rng, f0, nasal, jitter=0.05, shimmer=0.3, sopro=0.35, rosnado=0.5, rosnado_hz=45, sub=0.3, aberta=0.55)
+        g *= env_pontos(m, [(0, 0), (0.008, 1), (d * 0.5, 0.75), (d, 0)])
+        colocar(y, g, amostras(t), rng.uniform(0.7, 1.0))
+        t += d + rng.uniform(0.02, 0.08)
+        if t > dur - 0.2:
+            break
+    # bufo: ar forte pelo focinho
+    b = amostras(0.18)
+    bufo = passa_banda(ruido(rng, b), 700, 3200) * env_pontos(b, [(0, 0), (0.01, 1), (0.18, 0)])
+    colocar(y, bufo, amostras(min(t, dur - 0.2)), 0.35)
+    y += baque(rng, dur, 80, 45, 0.05, 0.6)[:n] * 0.25  # peito
+    return suavizar_bordas(saturar(normalizar(y, -1), 1.6), 0.002)
 
 
 def javali_investida(rng, i):
-    dur = 1.3
+    dur = 1.4
     n = amostras(dur)
     y = np.zeros(n)
-    # guincho rouco
-    m = amostras(0.55)
-    f0 = curva(m, [(0, 520), (0.15, 880), (0.55, 640)])
-    gu = voz(rng, m, f0 * rng.uniform(0.9, 1.1), [(1300, 1), (2800, 0.5)], 0.4, 0.7, 50, "serra", 3)
-    colocar(y, gu * env_pontos(m, [(0, 0), (0.03, 1), (0.4, 0.8), (0.55, 0)]), 0, 0.8)
-    # cascos batendo
+    # guincho rouco (trato vocal agudo e áspero)
+    m = amostras(0.6)
+    f0 = contorno(rng, m, [(0, 420), (0.12, 760), (0.45, 690), (0.6, 520)], 0.05, 8) * rng.uniform(0.9, 1.1)
+    gu = trato(rng, f0, [(900, 160, 1.0), (1700, 200, 0.7), (3000, 300, 0.3)], jitter=0.04, shimmer=0.25, sopro=0.3, rosnado=0.45, rosnado_hz=55, aberta=0.4)
+    colocar(y, gu * env_pontos(m, [(0, 0), (0.03, 1), (0.45, 0.8), (0.6, 0)]), 0, 0.75)
+    colocar(y, javali_grunhido(rng, 0), amostras(0.55), 0.5)
     tc = 0.15
-    while tc < dur - 0.15:
-        colocar(y, baque(rng, 0.12, 120, 60, 0.02, 1.4, 700), amostras(tc), rng.uniform(0.5, 0.9))
-        tc += rng.uniform(0.08, 0.13)
-    y += marrom(rng, n) * env_pontos(n, [(0, 0), (0.3, 0.12), (1.1, 0.12), (dur, 0)]) * 0.5
+    while tc < dur - 0.15:  # cascos em galope (pares)
+        colocar(y, baque(rng, 0.12, 130, 60, 0.02, 1.4, 900), amostras(tc), rng.uniform(0.5, 0.9))
+        colocar(y, baque(rng, 0.12, 120, 60, 0.02, 1.4, 900), amostras(tc + 0.045), rng.uniform(0.3, 0.6))
+        tc += rng.uniform(0.15, 0.2)
+    y += marrom(rng, n) * env_pontos(n, [(0, 0), (0.3, 0.1), (1.2, 0.1), (dur, 0)]) * 0.4
     return suavizar_bordas(saturar(normalizar(y, -1), 1.5), 0.002, 0.08)
 
 
 def urso_rugido(rng, i):
-    dur = rng.uniform(1.5, 1.9)
+    dur = rng.uniform(1.6, 2.0)
     n = amostras(dur)
-    f0 = curva(n, [(0, rng.uniform(80, 95)), (0.35, rng.uniform(120, 140)), (dur * 0.7, rng.uniform(100, 115)), (dur, 70)])
-    y = voz(rng, n, f0, [(380, 1.0), (850, 0.8), (1700, 0.4), (2600, 0.25)], 0.55, 1.2, 28, q=3.5)
-    y *= env_pontos(n, [(0, 0), (0.15, 0.9), (0.4, 1.0), (dur * 0.75, 0.8), (dur, 0)])
-    y = saturar(y / (np.max(np.abs(y)) + 1e-9), 2.5)
-    y += passa_baixa(marrom(rng, n), 180) * env_pontos(n, [(0, 0), (0.3, 0.3), (dur, 0)])  # peito
-    y = reverb(y, 1.2, 0.18, 3000, rng)
+    f0 = contorno(rng, n, [(0, rng.uniform(70, 85)), (0.3, rng.uniform(105, 125)), (dur * 0.65, rng.uniform(90, 105)), (dur, 60)], 0.06, 4)
+    # boca abrindo: F1/F2 sobem e voltam
+    F1 = curva(n, [(0, 280), (0.35, 420), (dur * 0.75, 380), (dur, 300)])
+    F2 = curva(n, [(0, 650), (0.35, 900), (dur, 700)])
+    form = [(F1, 110, 1.0), (F2, 140, 0.85), (1500, 200, 0.6), (2400, 260, 0.45), (3300, 320, 0.2)]
+    y = trato(rng, f0, form, jitter=0.05, shimmer=0.3, sopro=0.4, rosnado=0.7, rosnado_hz=rng.uniform(32, 50), sub=0.45, aberta=0.6)
+    y *= env_pontos(n, [(0, 0), (0.12, 0.85), (0.4, 1.0), (dur * 0.75, 0.8), (dur, 0)])
+    y = saturar(y / (np.max(np.abs(y)) + 1e-9), 3.0)
+    peito = passa_baixa(marrom(rng, n), 160) * env_pontos(n, [(0, 0), (0.25, 0.35), (dur, 0)])
+    y += peito
+    colocar(y, baque(rng, 0.5, 90, 38, 0.12, 1.0), 0, 0.5)  # o corpo se joga para a frente
+    y = reverb(y, 1.0, 0.15, 3000, rng)
     return suavizar_bordas(normalizar(y, -1), 0.005, 0.15)
 
 
@@ -745,7 +885,7 @@ def aranha_passos(rng, i):
     y += estalos(rng, dur, 30, 700, 2000, 0.003, 0.6) * 0.5
     n = len(y)
     y *= env_pontos(n, [(0, 0), (0.05, 1), (dur * 0.8, 1), (dur, 0)])
-    return suavizar_bordas(normalizar(y, -2))
+    return suavizar_bordas(saturar(normalizar(y, -1), 4.0))  # cliques: comprime para ganhar corpo
 
 
 def aranha_cuspe(rng, i):
@@ -765,7 +905,7 @@ def centopeia_chocalho(rng, i):
     y += estalos(rng, dur, 60, 300, 900, 0.006, 0.5, onda) * 0.8  # placas grandes
     y += passa_banda(ruido(rng, n), 200, 700) * 0.08
     y *= env_pontos(n, [(0, 0), (0.1, 1), (dur * 0.8, 0.9), (dur, 0)])
-    return suavizar_bordas(saturar(normalizar(y, -1), 1.3), 0.002, 0.05)
+    return suavizar_bordas(saturar(normalizar(y, -1), 3.0), 0.002, 0.05)
 
 
 # ---------------------------------------------------------------- perigos
@@ -785,30 +925,55 @@ def pedras_rolando(rng, i):
 
 
 def enxame_laco(rng, i):
-    dur, cross = 4.0, 0.8
+    """Laço 6 s: 12 vespas, cada uma num passeio 3D em volta do vespeiro (ouvinte a 2 m):
+    nível ~ 1/d, Doppler pela velocidade radial, AM própria das asas; leito de zumbido baixo."""
+    dur, cross = 6.0, 1.0
     n = amostras(dur + cross)
     t = np.arange(n) / SR
     y = np.zeros(n)
-    for _ in range(28):
-        f = rng.uniform(170, 260) * (1 + 0.04 * passa_baixa(ruido(rng, n), 2, 1) / 0.02)
-        f = np.clip(f, 120, 400)
-        v = oscilador(f, "serra") * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(0.3, 1.2) * t + rng.uniform(0, 6)))
-        y += v * rng.uniform(0.3, 1.0)
-    y = passa_banda(y, 250, 3500)
-    y += passa_banda(ruido(rng, n), 1500, 5000) * 0.3
+    C = 343.0
+    for v in range(12):
+        # posição: órbita irregular (raio 0,3–2,5 m) + passeio; às vezes passa rente ao ouvinte
+        r = 0.8 + 0.9 * np.abs(passeio(rng, n, 0.4))
+        ang = np.cumsum(rng.uniform(1.5, 4.0) * (1 + 0.5 * passeio(rng, n, 0.5))) / SR + rng.uniform(0, 6.3)
+        alt = 0.6 * passeio(rng, n, 0.5)
+        px, pz = r * np.cos(ang), r * np.sin(ang)
+        d = np.sqrt((px - 2.0) ** 2 + pz ** 2 + alt ** 2) + 0.15
+        vr = np.gradient(d) * SR
+        f = rng.uniform(180, 260) * (1 + 0.02 * passeio(rng, n, 3.0)) * C / (C + vr)
+        asa = 0.65 + 0.35 * np.sin(2 * np.pi * np.cumsum(rng.uniform(8, 16) * (1 + 0.2 * passeio(rng, n, 1.0))) / SR)
+        voz = oscilador(f, "serra") * asa / d
+        y += passa_banda(voz, 300, 4000) * rng.uniform(0.5, 1.0)
+    leito = passa_banda(ruido(rng, n), 200, 900) * 0.03 + passa_banda(oscilador(np.full(n, 205.0), "serra"), 300, 2500) * 0.03
+    y += leito
     y = laco_cruzado(y, amostras(cross))
     return normalizar(y, -2)
 
 
 def fogo_laco(rng, i):
-    dur, cross = 4.0, 0.8
+    dur, cross = 5.0, 1.0
     n = amostras(dur + cross)
     t = np.arange(n) / SR
-    ronco = passa_baixa(marrom(rng, n), 700) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.7 * t)) * 0.5
-    chiado = passa_alta(ruido(rng, n), 3000) * 0.05
-    y = ronco + chiado
-    y += estalos(rng, dur + cross, 18, 1200, 7000, 0.003, 0.9) * 1.2
-    y += estalos(rng, dur + cross, 5, 400, 2500, 0.008, 0.8) * 0.8  # estouros de tronco
+    ronco = passa_baixa(marrom(rng, n), 150) * (0.75 + 0.25 * np.sin(2 * np.pi * 0.6 * t + 0.4 * passeio(rng, n, 0.5))) * 0.55
+    chama = passa_banda(rosa(rng, n), 300, 1200) * (0.5 + 0.5 * np.abs(passeio(rng, n, 2.0))) * 0.25
+    chiado = passa_baixa(passa_alta(ruido(rng, n), 1500), 6000, 4) * 0.04
+    y = ronco + chama + chiado
+    # estalos: impulsos esparsos por ressoadores agudos (seiva estourando), alguns em rajada
+    tt = 0.0
+    while tt < dur + cross - 0.05:
+        tt += rng.exponential(0.11)
+        rajada = rng.random() < 0.15
+        for k in range(rng.integers(2, 5) if rajada else 1):
+            m = amostras(0.03)
+            imp = np.zeros(m)
+            imp[0] = 1.0
+            imp[1:4] = rng.uniform(-0.5, 0.5, 3)
+            c = ressonante(imp, rng.uniform(1500, 5000), rng.uniform(4, 10))
+            c += passa_banda(ruido(rng, m), 800, 5000) * np.exp(-np.arange(m) / 40) * 0.3
+            colocar(y, c, amostras(tt + k * rng.uniform(0.008, 0.03)), rng.uniform(0.2, 1.0) * 1.6)
+    for k in range(int(dur)):  # estouros de tronco: graves
+        colocar(y, baque(rng, 0.15, 220, 90, 0.02, 1.5, 2500), amostras(rng.uniform(0, dur + cross - 0.2)), 0.35)
+    y = passa_baixa(y, 7000, 2)
     y = laco_cruzado(y, amostras(cross))
     return normalizar(y, -2)
 
@@ -860,11 +1025,14 @@ def sininhos(rng, i):
     n = amostras(1.6)
     y = np.zeros(n)
     for k in range(rng.integers(5, 9)):
-        f = rng.choice([2350, 2640, 2960, 3520]) * rng.uniform(0.99, 1.01)
-        s = modal(amostras(0.9), [f, f * 2.76, f * 5.4], [1, 0.4, 0.15], [0.3, 0.12, 0.05], rng)
+        f = rng.choice([1980, 2350, 2640, 2960]) * rng.uniform(0.99, 1.01)
+        parc = [(f, 1.0, 0.3), (f * 1.52, 0.25, 0.2), (f * 2.76, 0.35, 0.12)]
+        parc = [q for q in parc if q[0] < 9500]  # nada acima de ~10 kHz
+        s = modal(amostras(0.9), [q[0] for q in parc], [q[1] for q in parc], [q[2] for q in parc], rng)
+        s += passa_banda(ruido(rng, amostras(0.9)), 2000, 6000) * env_perc(amostras(0.9), 0.0005, 0.004) * 0.3
         colocar(y, s, amostras(rng.uniform(0, 0.7)), rng.uniform(0.3, 1.0))
-    y = reverb(y, 1.0, 0.2, 9000, rng)
-    return suavizar_bordas(normalizar(y, -2), 0.001, 0.1)
+    y = reverb(y, 1.0, 0.2, 7000, rng)
+    return suavizar_bordas(normalizar(passa_baixa(y, 9500, 4), -2), 0.001, 0.1)
 
 
 def veneno(rng, i):
@@ -907,6 +1075,7 @@ def taiko(rng, f0=95, decai=0.45, forte=1.0):
     y += 0.35 * oscilador(f * 1.59) * np.exp(-t / (decai * 0.35))
     y += 0.2 * oscilador(f * 2.13) * np.exp(-t / (decai * 0.2))
     y += passa_baixa(ruido(rng, n), 1500) * np.exp(-t / 0.012) * 0.5
+    y += passa_banda(ruido(rng, n), 500, 2500) * np.exp(-t / 0.02) * 0.35  # couro
     y *= np.clip(t / 0.0015, 0, 1)
     return saturar(y * forte, 1.4)
 
@@ -922,9 +1091,10 @@ def ka(rng):
 def ui_titulo(rng, i):
     n = amostras(6.0)
     y = np.zeros(n)
-    colocar(y, taiko(rng, 70, 0.7, 1.4), 0, 1.0)
-    colocar(y, sino(rng, 5.5, 110, 3.0, 0.6, 0.9), amostras(0.02), 0.9)
-    colocar(y, taiko(rng, 80, 0.5, 1.0), amostras(1.8), 0.5)
+    colocar(y, taiko(rng, 70, 0.7, 1.4), 0, 0.55)
+    colocar(y, sino(rng, 5.5, 110, 3.0, 0.6, 1.3), amostras(0.02), 0.9)
+    colocar(y, sino(rng, 4.5, 220, 2.2, 0.8, 1.2), amostras(0.02), 0.45)  # oitava: o celular ouve o sino
+    colocar(y, taiko(rng, 80, 0.5, 1.0), amostras(1.8), 0.3)
     y = reverb(y, 3.0, 0.3, 3500, rng)
     return suavizar_bordas(normalizar(y, -1), 0.001, 0.5)
 
@@ -980,23 +1150,47 @@ def enfeiticada(rng, i):
 # ---------------------------------------------------------------- ambientes (estéreo, laço)
 
 
-def passaro(rng):
-    """Um canto curto: 2–6 notas com glissando, um 'tipo' de pássaro por chamada."""
-    tipo = rng.integers(0, 3)
-    notas = rng.integers(2, 7)
+def passaro(rng, tipo=None):
+    """Um canto: 7 tipos (sobe, desce, trinado, duas notas, gorjeio FM, tique-tique, assobio longo)."""
+    tipo = rng.integers(0, 7) if tipo is None else tipo
     partes = []
-    for k in range(notas):
-        d = rng.uniform(0.05, 0.14)
+    def nota(f, d, harm=0.15):
+        m = len(f)
+        return (oscilador(f) + harm * oscilador(f * 2)) * env_sino(m, 0.3, 1.0)
+    if tipo in (0, 1):
+        for k in range(rng.integers(2, 6)):
+            d = rng.uniform(0.05, 0.13)
+            m = amostras(d)
+            a, b = (rng.uniform(2400, 3000), rng.uniform(3600, 4400)) if tipo == 0 else (rng.uniform(4200, 5000), rng.uniform(2700, 3300))
+            partes += [nota(np.linspace(a, b, m), d), np.zeros(amostras(rng.uniform(0.03, 0.12)))]
+    elif tipo == 2:  # trinado: AM rápida numa nota que cai
+        d = rng.uniform(0.5, 1.0)
         m = amostras(d)
-        if tipo == 0:
-            f = np.linspace(rng.uniform(2400, 3000), rng.uniform(3600, 4400), m)
-        elif tipo == 1:
-            f = np.linspace(rng.uniform(4200, 5000), rng.uniform(2800, 3400), m)
-        else:
-            f = rng.uniform(2000, 2600) * (1 + 0.15 * np.sin(2 * np.pi * 35 * np.arange(m) / SR))
-        s = (oscilador(f) + 0.15 * oscilador(f * 2)) * env_sino(m, 0.3, 1.0)
-        partes.append(s)
-        partes.append(np.zeros(amostras(rng.uniform(0.03, 0.12))))
+        f = np.linspace(rng.uniform(3800, 4600), rng.uniform(3000, 3500), m)
+        tr = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * rng.uniform(18, 28) * np.arange(m) / SR))
+        partes.append(nota(f, d, 0.1) * passa_baixa(tr, 300, 1))
+    elif tipo == 3:  # duas notas descendo (chamado)
+        f1 = rng.uniform(1100, 1500)
+        for k in range(rng.integers(1, 3)):
+            for f in (f1, f1 * 0.84):
+                m = amostras(0.22)
+                partes += [nota(np.full(m, f), 0.22, 0.3), np.zeros(amostras(0.08))]
+            partes.append(np.zeros(amostras(0.35)))
+    elif tipo == 4:  # gorjeio FM
+        d = rng.uniform(0.4, 0.8)
+        m = amostras(d)
+        f = rng.uniform(2200, 2900) * (1 + 0.18 * np.sin(2 * np.pi * rng.uniform(9, 16) * np.arange(m) / SR)) * np.linspace(1, rng.uniform(0.85, 1.2), m)
+        partes.append(nota(f, d, 0.2))
+    elif tipo == 5:  # tique-tique seco
+        for k in range(rng.integers(4, 9)):
+            m = amostras(0.018)
+            f = np.full(m, rng.uniform(5000, 6200))
+            partes += [nota(f, 0.018, 0.0), np.zeros(amostras(rng.uniform(0.05, 0.09)))]
+    else:  # assobio longo que sobe e desce
+        d = rng.uniform(0.7, 1.1)
+        m = amostras(d)
+        f = curva(m, [(0, rng.uniform(1800, 2200)), (d * 0.4, rng.uniform(2700, 3100)), (d, rng.uniform(2000, 2300))])
+        partes.append(nota(f, d, 0.25))
     return np.concatenate(partes)
 
 
@@ -1041,16 +1235,16 @@ def amb_floresta(rng, i):
     t = 0.5
     while t < dur + cross - 1.5:
         c = passaro(rng)
-        dist = rng.uniform(0.15, 0.6)
-        pb = colocar(np.zeros(n), c, amostras(t), dist)
-        pb = passa_baixa(pb, 9000 - dist * 4000)
-        y += panorama(pb, rng.uniform(-0.9, 0.9))
-        t += rng.exponential(1.6)
+        dist = rng.uniform(0.0, 1.0)  # 0 = perto, 1 = longe: nível, agudos e eco
+        pb = colocar(np.zeros(n), c, amostras(t), 0.7 * (1 - 0.8 * dist))
+        pb = passa_baixa(pb, 9000 - dist * 5500)
+        ec = reverb(pb[amostras(t): amostras(t) + len(c) + amostras(1.5)], 1.2, 1.0, 4000 - dist * 2000, rng)
+        pan = rng.uniform(-0.9, 0.9)
+        y += panorama(pb, pan)
+        y += panorama(colocar(np.zeros(n), ec, amostras(t), 0.12 + 0.25 * dist), -pan * 0.5)
+        t += rng.exponential(1.3) + 0.2
     for c in range(2):  # sem chiado no topo: a mata abafa
         y[:, c] = passa_baixa(y[:, c], 8000, 2)
-    seco = y.copy()
-    rv = reverb(seco[:, 0] + seco[:, 1], 2.0, 1.0, 5000, rng, estereo=True)[:n] * 0.12
-    y = y + rv
     y = laco_cruzado(y, amostras(cross))
     return normalizar(y, -4)
 
@@ -1157,6 +1351,286 @@ def mus_taiko(rng, i):
     return normalizar(y, -3)
 
 
+
+# ---------------------------------------------------------------- ciclo do dia e zonas (estéreo, laço)
+
+
+def _cama(rng, n, nivel_vento=0.3):
+    """Leito comum: vento fraco estéreo (todas as camadas de hora o têm, para o fade cruzado não 'furar')."""
+    return vento(rng, n, nivel_vento) * 0.5
+
+
+def _espalhar(rng, n, gerador, taxa, nivel, dist=(0.0, 1.0), eco=0.2):
+    """Espalha chamadas (gerador(rng) -> mono) com distância (nível/agudos/eco) e pan aleatórios."""
+    y = np.zeros((n, 2))
+    t = rng.uniform(0.2, 1.0)
+    dur = n / SR
+    while t < dur - 2.5:
+        c = gerador(rng)
+        d = rng.uniform(*dist)
+        pb = colocar(np.zeros(n), c, amostras(t), nivel * (1 - 0.75 * d))
+        pb = passa_baixa(pb, 9000 - d * 5500)
+        pan = rng.uniform(-0.95, 0.95)
+        y += panorama(pb, pan)
+        if eco > 0:
+            seg = pb[amostras(t): amostras(t) + len(c) + amostras(1.2)]
+            ec = reverb(seg, 1.2, 1.0, 3500, rng)
+            y += panorama(colocar(np.zeros(n), ec, amostras(t), eco * (0.4 + d)), -pan * 0.5)
+        t += rng.exponential(1.0 / taxa) + 0.15
+    return y
+
+
+def amb_amanhecer(rng, i):
+    """Amanhecer: poucos pássaros acordando, cada vez mais; ar parado e úmido."""
+    dur, cross = 30.0, 3.0
+    n = amostras(dur + cross)
+    y = _cama(rng, n, 0.25)
+    # chamadas longas e espaçadas (assobios, duas notas, trinado)
+    y += _espalhar(rng, n, lambda r: passaro(r, int(r.choice([3, 6, 2, 6]))), 0.35, 0.6, (0.3, 1.0), 0.3)
+    y += _espalhar(rng, n, lambda r: passaro(r, int(r.choice([0, 1]))), 0.25, 0.35, (0.5, 1.0), 0.2)
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -4)
+
+
+def cigarra(rng):
+    """Cigarra: zumbido de ~4,5 kHz em pulsos rápidos que cresce e corta."""
+    d = rng.uniform(2.0, 5.0)
+    m = amostras(d)
+    t = np.arange(m) / SR
+    f = rng.uniform(4000, 5200)
+    pulso = (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * rng.uniform(90, 140) * t))) ** 1
+    pulso = passa_baixa(pulso, 600, 1)
+    s = passa_banda(ruido(rng, m), f * 0.85, f * 1.15) * 0.6 + oscilador(np.full(m, f)) * 0.4
+    env = env_pontos(m, [(0, 0), (d * 0.3, 1.0), (d * 0.85, 0.9), (d, 0)])
+    return s * pulso * env
+
+
+def amb_entardecer(rng, i):
+    """Entardecer: cigarras em ondas, pássaros raros, vento morno."""
+    dur, cross = 30.0, 3.0
+    n = amostras(dur + cross)
+    y = _cama(rng, n, 0.35)
+    y += _espalhar(rng, n, cigarra, 0.5, 0.35, (0.2, 1.0), 0.0)
+    y += _espalhar(rng, n, lambda r: passaro(r, int(r.choice([3, 6]))), 0.08, 0.35, (0.6, 1.0), 0.3)
+    for c in range(2):
+        y[:, c] = passa_baixa(y[:, c], 8000, 2)
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -4)
+
+
+def grilo(rng):
+    """Grilo: 3–5 'cri' de 4 kHz com pulsos de 30 Hz."""
+    partes = []
+    f = rng.uniform(3800, 4600)
+    for k in range(rng.integers(3, 6)):
+        m = amostras(rng.uniform(0.06, 0.1))
+        t = np.arange(m) / SR
+        s = oscilador(np.full(m, f)) * (0.5 + 0.5 * np.sin(2 * np.pi * 30 * t)) ** 2 * env_sino(m, 0.3, 1.0)
+        partes += [s, np.zeros(amostras(rng.uniform(0.05, 0.12)))]
+    return np.concatenate(partes)
+
+
+def coruja(rng):
+    """Coruja: 'hu ... huhu-huuu' grave, seno com leve glissando e sopro."""
+    partes = []
+    f0 = rng.uniform(330, 420)
+    for k, (d, g) in enumerate([(0.35, 1.0), (0.12, 0.6), (0.12, 0.6), (0.55, 1.0)]):
+        m = amostras(d)
+        f = np.linspace(f0 * 1.03, f0 * 0.95, m)
+        s = (oscilador(f) + 0.12 * oscilador(f * 2)) * env_sino(m, 0.35, 1.0) * g
+        s += passa_banda(ruido(rng, m), 300, 1200) * env_sino(m, 0.3, 1.0) * 0.05
+        partes += [s, np.zeros(amostras(0.25 if k == 0 else 0.07))]
+    return np.concatenate(partes)
+
+
+def amb_noite(rng, i):
+    """Noite: tapete de grilos, corujas ao longe, vento baixo e escuro."""
+    dur, cross = 30.0, 3.0
+    n = amostras(dur + cross)
+    y = _cama(rng, n, 0.2)
+    for c in range(2):
+        y[:, c] = passa_baixa(y[:, c], 2500, 2)  # noite: o vento perde o brilho
+    y += _espalhar(rng, n, grilo, 4.0, 0.22, (0.2, 1.0), 0.0)
+    y += _espalhar(rng, n, coruja, 0.09, 0.45, (0.5, 1.0), 0.5)
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -5)
+
+
+def sapo(rng):
+    """Sapo/rã: coaxar grave em pulsos (trato vocal curto e áspero)."""
+    partes = []
+    for k in range(rng.integers(2, 5)):
+        d = rng.uniform(0.08, 0.16)
+        m = amostras(d)
+        f0 = np.full(m, rng.uniform(140, 260))
+        v = trato(rng, f0, [(500, 120, 1.0), (1400, 200, 0.5)], jitter=0.04, shimmer=0.3, sopro=0.2, rosnado=0.6, rosnado_hz=rng.uniform(25, 45), aberta=0.5)
+        partes += [v * env_pontos(m, [(0, 0), (0.01, 1), (d, 0)]), np.zeros(amostras(rng.uniform(0.05, 0.15)))]
+    return np.concatenate(partes)
+
+
+def amb_sapos(rng, i):
+    dur, cross = 16.0, 2.0
+    n = amostras(dur + cross)
+    y = _espalhar(rng, n, sapo, 1.4, 0.5, (0.1, 1.0), 0.15)
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -4)
+
+
+def amb_rio(rng, i):
+    """Rio e cachoeira: água corrente larga e chiado de queda d'água."""
+    dur, cross = 20.0, 2.0
+    n = amostras(dur + cross)
+    t = np.arange(n) / SR
+    out = []
+    for lado in range(2):
+        corr = riacho(rng, n) * 1.6
+        corr = passa_baixa(corr, 5000)
+        queda = passa_banda(rosa(rng, n), 250, 6000) * (0.8 + 0.2 * np.sin(2 * np.pi * 0.13 * t + lado)) * 0.35
+        out.append(corr + queda + passa_baixa(marrom(rng, n), 120) * 0.15)
+    y = np.stack(out, 1)
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -3)
+
+
+def amb_penhasco(rng, i):
+    """Penhasco: vento forte com assobio em rajadas (bordas de pedra)."""
+    dur, cross = 20.0, 2.5
+    n = amostras(dur + cross)
+    t = np.arange(n) / SR
+    y = vento(rng, n, 1.0) * 0.8
+    raj = passa_baixa(ruido(rng, n), 0.2, 1)
+    raj = (raj - raj.min()) / (raj.max() - raj.min() + 1e-9)
+    for lado in range(2):
+        fc = 500 + 700 * raj + 60 * np.sin(2 * np.pi * 0.3 * t + lado)
+        ass = svf_varredura(ruido(rng, n), fc, 12.0) * raj ** 2 * 0.25
+        y[:, lado] += ass
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -3)
+
+
+def amb_pedreira(rng, i):
+    """Pedreiras: vento seco + pedrinhas caindo com eco longo nas paredes."""
+    dur, cross = 24.0, 2.5
+    n = amostras(dur + cross)
+    y = vento(rng, n, 0.6) * 0.6
+    def queda(r):
+        m = amostras(0.6)
+        z = np.zeros(m)
+        tt = 0.0
+        for k in range(r.integers(2, 6)):
+            colocar(z, passo_pedra(r, 0), amostras(tt), r.uniform(0.3, 1.0) * (0.75 ** k))
+            tt += r.uniform(0.05, 0.12)
+        return z
+    y += _espalhar(rng, n, queda, 0.25, 0.5, (0.3, 1.0), 0.8)
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -4)
+
+
+def amb_batalha(rng, i):
+    """Velho campo de batalha: vento, estandartes rasgados batendo, madeira e armaduras rangendo."""
+    dur, cross = 24.0, 2.5
+    n = amostras(dur + cross)
+    y = vento(rng, n, 0.8) * 0.6
+    def estandarte(r):
+        d = r.uniform(0.8, 1.6)
+        m = amostras(d)
+        bate = (r.random(m) < 0.0009).astype(float)
+        bate = passa_baixa(bate, 40, 1)
+        b = passa_banda(ruido(r, m), 250, 2500) * (0.2 + 3 * bate / (bate.max() + 1e-9)) * env_sino(m, 0.5, 0.8)
+        return b * 0.5
+    def rangido(r):
+        d = r.uniform(0.5, 1.1)
+        m = amostras(d)
+        f0 = contorno(r, m, [(0, r.uniform(90, 160)), (d, r.uniform(70, 120))], 0.1, 6)
+        v = trato(r, f0, [(700, 150, 1.0), (1700, 250, 0.5)], jitter=0.08, shimmer=0.5, sopro=0.1, rosnado=0.8, rosnado_hz=r.uniform(15, 30), aberta=0.3)
+        return v * env_pontos(m, [(0, 0), (0.1, 1), (d * 0.7, 0.8), (d, 0)]) * 0.4
+    def lamelas(r):
+        return estalos(r, 0.5, 60, 1500, 4500, 0.003, mod=lambda t: np.exp(-t / 0.15)) * 0.6
+    y += _espalhar(rng, n, estandarte, 0.35, 0.6, (0.1, 0.8), 0.1)
+    y += _espalhar(rng, n, rangido, 0.18, 0.5, (0.3, 1.0), 0.3)
+    y += _espalhar(rng, n, lamelas, 0.12, 0.4, (0.3, 1.0), 0.3)
+    y = laco_cruzado(y, amostras(cross))
+    return normalizar(y, -4)
+
+
+# ---------------------------------------------------------------- samurai morto (zumbi)
+
+
+def gemido_morto(rng, dur, f0a=70, f0b=55):
+    """Gemido gutural: glote lenta e muito irregular, rosnado, vogal 'ôô' que escurece."""
+    n = amostras(dur)
+    f0 = contorno(rng, n, [(0, f0a), (dur * 0.3, f0a * 1.15), (dur, f0b)], 0.08, 3)
+    F1 = curva(n, [(0, 450), (dur * 0.4, 520), (dur, 380)])
+    v = trato(rng, f0, [(F1, 120, 1.0), (850, 140, 0.7), (2300, 220, 0.3), (3200, 300, 0.15)], jitter=0.08, shimmer=0.4, sopro=0.45, rosnado=0.75, rosnado_hz=rng.uniform(28, 40), sub=0.5, aberta=0.6)
+    v = saturar(v / (np.max(np.abs(v)) + 1e-9), 2.5)
+    return v * env_pontos(n, [(0, 0), (0.15, 0.8), (dur * 0.5, 1.0), (dur * 0.85, 0.6), (dur, 0)])
+
+
+def morto_gemido(rng, i):
+    y = gemido_morto(rng, rng.uniform(1.2, 1.8), rng.uniform(60, 80), rng.uniform(45, 58))
+    y = reverb(y, 0.9, 0.15, 3000, rng)
+    return suavizar_bordas(normalizar(y, -1), 0.01, 0.1)
+
+
+def morto_levanta(rng, i):
+    """Saindo da terra: terra rachando, torrões caindo, ossos estalando, armadura sacudindo."""
+    n = amostras(2.4)
+    y = np.zeros(n)
+    y += passa_baixa(marrom(rng, n), 200) * env_pontos(n, [(0, 0), (0.3, 0.8), (1.4, 0.5), (2.4, 0)]) * 0.5
+    t = 0.05
+    while t < 1.8:  # torrões
+        colocar(y, baque(rng, 0.15, rng.uniform(110, 200), 60, 0.02, 1.5, 900), amostras(t), rng.uniform(0.2, 0.6))
+        colocar(y, estalos(rng, 0.2, 150, 1200, 6000, 0.002, mod=lambda u: np.exp(-u / 0.06)), amostras(t), 0.3)
+        t += rng.exponential(0.12)
+    for k in range(5):  # ossos
+        m = amostras(0.03)
+        c = passa_banda(ruido(rng, m), 1500, 5000) * np.exp(-np.arange(m) / 60)
+        colocar(y, c, amostras(rng.uniform(0.3, 1.6)), 1.2)
+    colocar(y, morto_armadura(rng, 0), amostras(1.3), 0.8)
+    colocar(y, gemido_morto(rng, 1.0, 75, 55), amostras(1.2), 0.5)
+    return suavizar_bordas(saturar(normalizar(y, -1), 1.5), 0.005, 0.1)
+
+
+def morto_armadura(rng, i):
+    """Armadura velha chacoalhando (lamelas soltas, ferrugem): passos e movimento do morto."""
+    n = amostras(0.5)
+    y = estalos(rng, 0.5, 90, 1300, 5000, 0.004, mod=lambda t: np.exp(-t / 0.15))
+    y += metal(rng, 0.5, rng.uniform(900, 1200), 0.5, 0.06) * 0.25
+    y += baque(rng, 0.5, 110, 55, 0.03, 1.0, 600) * 0.5  # pé arrastando
+    y += passa_banda(ruido(rng, n), 300, 1500) * env_pontos(n, [(0, 0), (0.05, 0.3), (0.4, 0)]) * 0.4
+    return suavizar_bordas(saturar(normalizar(y, -1), 2.0), 0.001)
+
+
+def morto_aviso(rng, i):
+    """Aviso de agarrão: inspiração rouca que sobe + gemido curto e agudo (tem que furar a música)."""
+    n = amostras(0.9)
+    y = np.zeros(n)
+    m = amostras(0.45)
+    ins = passa_banda(ruido(rng, m), 600, 3500) * np.linspace(0, 1, m) ** 2
+    ins = ins * (1 + 0.6 * np.sin(2 * np.pi * 35 * np.arange(m) / SR))
+    colocar(y, ins, 0, 0.6)
+    g = gemido_morto(rng, 0.45, rng.uniform(120, 140), rng.uniform(160, 190))
+    colocar(y, g, amostras(0.4), 1.0)
+    colocar(y, morto_armadura(rng, 0), amostras(0.38), 0.5)
+    return suavizar_bordas(saturar(normalizar(y, -1), 1.6), 0.002, 0.05)
+
+
+def morto_fim(rng, i):
+    """Golpe final: estalo seco de osso + armadura desmontando + poeira."""
+    n = amostras(1.4)
+    y = np.zeros(n)
+    m = amostras(0.06)
+    crack = passa_banda(ruido(rng, m), 900, 6000) * np.exp(-np.arange(m) / 250)
+    colocar(y, saturar(crack * 3, 3), 0, 1.0)
+    colocar(y, esp_acerto_madeira(rng, 0), 0, 0.5)
+    colocar(y, baque(rng, 0.5, 100, 40, 0.08, 1.0), amostras(0.02), 0.8)
+    colocar(y, morto_armadura(rng, 0), amostras(0.1), 0.6)
+    colocar(y, morte_corpo(rng, 0), amostras(0.25), 0.7)
+    po = passa_banda(ruido(rng, n), 800, 6000) * env_pontos(n, [(0, 0), (0.2, 0.0), (0.35, 0.25), (1.4, 0)])
+    y += po  # poeira assentando
+    return suavizar_bordas(normalizar(y, -1), 0.0005, 0.1)
+
+
 # ---------------------------------------------------------------- catálogo
 
 # nome: (função, variações, pasta, estéreo, categoria do espectrograma)
@@ -1185,6 +1659,8 @@ SONS = {
     "passo_folhas": (passo_folhas, 4, "sfx", False, "passos"),
     "passo_agua": (passo_agua, 4, "sfx", False, "passos"),
     "passo_pedra": (passo_pedra, 4, "sfx", False, "passos"),
+    "passo_lobo": (passo_lobo, 4, "sfx", False, "passos"),
+    "passo_urso": (passo_urso, 3, "sfx", False, "passos"),
     "lobo_uivo": (lobo_uivo, 2, "sfx", False, "criaturas"),
     "lobo_mordida": (lobo_mordida, 3, "sfx", False, "criaturas"),
     "lobo_ganido": (lobo_ganido, 2, "sfx", False, "criaturas"),
@@ -1215,12 +1691,26 @@ SONS = {
     "enfeiticada": (enfeiticada, 1, "sfx", False, "interface"),
     "amb_floresta": (amb_floresta, 1, "amb", True, "ambiente"),
     "amb_nevoa": (amb_nevoa, 1, "amb", True, "ambiente"),
+    "amb_amanhecer": (amb_amanhecer, 1, "amb", True, "ambiente"),
+    "amb_entardecer": (amb_entardecer, 1, "amb", True, "ambiente"),
+    "amb_noite": (amb_noite, 1, "amb", True, "ambiente"),
+    "amb_sapos": (amb_sapos, 1, "amb", True, "ambiente"),
+    "amb_rio": (amb_rio, 1, "amb", True, "ambiente"),
+    "amb_penhasco": (amb_penhasco, 1, "amb", True, "ambiente"),
+    "amb_pedreira": (amb_pedreira, 1, "amb", True, "ambiente"),
+    "amb_batalha": (amb_batalha, 1, "amb", True, "ambiente"),
+    "morto_gemido": (morto_gemido, 3, "sfx", False, "criaturas"),
+    "morto_levanta": (morto_levanta, 2, "sfx", False, "criaturas"),
+    "morto_armadura": (morto_armadura, 4, "sfx", False, "criaturas"),
+    "morto_aviso": (morto_aviso, 2, "sfx", False, "criaturas"),
+    "morto_fim": (morto_fim, 2, "sfx", False, "criaturas"),
     "amb_tensao": (amb_tensao, 1, "amb", True, "musica"),
     "mus_drone": (mus_drone, 1, "amb", True, "musica"),
     "mus_taiko": (mus_taiko, 1, "amb", True, "musica"),
 }
 
-LACOS = {"enxame_laco", "fogo_laco", "amb_floresta", "amb_nevoa", "amb_tensao", "mus_drone", "mus_taiko"}
+LACOS = {"enxame_laco", "fogo_laco", "amb_floresta", "amb_nevoa", "amb_amanhecer", "amb_entardecer", "amb_noite",
+         "amb_sapos", "amb_rio", "amb_penhasco", "amb_pedreira", "amb_batalha", "amb_tensao", "mus_drone", "mus_taiko"}
 
 
 def aparar_cauda(y, limiar_db=-60.0):
@@ -1236,6 +1726,9 @@ def aparar_cauda(y, limiar_db=-60.0):
     rampa = np.linspace(1, 0, f)
     y[-f:] *= rampa if y.ndim == 1 else rampa[:, None]
     return y
+
+
+CAMADAS_Q2 = {"amb_amanhecer", "amb_entardecer", "amb_noite", "amb_sapos", "amb_rio", "amb_penhasco", "amb_pedreira", "amb_batalha"}
 
 
 def semente(nome, i):
@@ -1262,7 +1755,7 @@ def gerar_um(nome, i, tmp):
     base = arquivo(nome, i, n)
     wav = os.path.join(tmp, base + ".wav")
     destino = os.path.join(AUDIO, pasta, base + ".ogg")
-    q = "3" if estereo else "2"
+    q = ("2" if nome in CAMADAS_Q2 else "3") if estereo else "2"
     for _ in range(4):
         wavfile.write(wav, SR, (np.clip(y, -1, 1) * 32767).astype(np.int16))
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", q, "-ar", str(SR), "-ac", "2" if estereo else "1", destino], check=True)

@@ -11,10 +11,13 @@ const PASTA := "res://assets/personagens/"
 const BOW_ANIM := {"shoot": true, "aim": true, "loose": true, "flurryCharge": true, "flurry": true, "triad": true, "blast": true, "swap": true, "thunderCharge": true, "poison": true, "ice": true}
 const DUAS_CLIP := {"dlSlashR": "klAtk1", "dlSlashL": "klAtk2", "dlCross": "blCutL3", "dlSpin": "blSpin", "dlTwin": "blHeavy"}
 const AR_CLIP := {"Walk": "arWalk", "Run": "arRun", "Retreat": "swRetreat", "StrafeL": "swStrafeL", "StrafeR": "swStrafeR", "Hit": "arHit", "Death": "arDeath"}
+## golpe do herói (w.player.golpe) → clipe; finalizações FF/FC/FL/FN (design/gdd/golpes-combos.md §2.6)
+const GOLPES_JSON := "res://data/golpes_clipes.json"
 
 static var _cenas := {}
 static var _meta = null
 static var _rim_shader: Shader = null
+static var _tabela = null
 
 var ator_id: int
 var raiz: Node3D          # nó na cena (posição/giro do ator)
@@ -22,6 +25,8 @@ var modelo: Node3D        # instância do GLB
 var mix: Misturador
 var kind := "sw"          # kael | sw | sp | ar | ... (tipoVista)
 var visual := ""
+## monstros (assets/personagens/monstros/clipes.json): prefixo dos clipes (lo, jv, ur, cb); "" = humano
+var prefixo := ""
 var clipes := {}          # clipes.json → visuais[visual].clipes
 var arma: Node3D = null   # slot_main (espada)
 var arco_mao: Node3D = null
@@ -35,7 +40,20 @@ var _arma_rel := Transform3D.IDENTITY
 var tem_arco := true
 var esqueleto: Skeleton3D = null
 var corpo: Array[MeshInstance3D] = []
+## E4: s de brilho do corpo antes do brilho da lâmina (estilos-luta §2.9)
+const E4_ANTES := 0.35
+## contorno fixo (herói: legível na mata escura, art bible §6); preto = nenhum
+var rim_base := Color.BLACK
+## N25: rastro da esquiva — imagens (instantes em s desde o início da esquiva) e quanto cada uma dura
+const N25 := {"em": [0.0, 0.06, 0.12], "vida": 0.18, "alfa": 0.45, "cor": Color(0.7, 0.85, 1.0)}
+var _fantasmas: Array = []     # [{nos: [MeshInstance3D], t}]
+var _esquiva_n := 0
+var _fantasma_mat: StandardMaterial3D = null
 var comp_lamina := 0.8
+## 1 = pose a todo quadro; 2 = a cada 2; 4 = a cada 4; 0 = pausada (definido por OrcamentoCena)
+var anim_div := 1
+var _anim_acc := 0.0
+var _anim_k := 0
 var _rim: ShaderMaterial = null
 var _rim_on := false
 
@@ -56,6 +74,8 @@ var evade_n := 0
 var attack_serial := 0
 var block_anim = null     # { name, t, dur, n }
 var executed_at := -1.0
+## id da finalização sofrida (FF, FC, FL, FN), do evento finisherStart
+var fin_kind := "FF"
 var dying_since := -1.0
 var last_sky := false
 
@@ -63,7 +83,64 @@ static func meta() -> Dictionary:
 	if _meta == null:
 		var j = JSON.parse_string(FileAccess.get_file_as_string(CLIPES_JSON))
 		_meta = j if j is Dictionary else {"visuais": {}}
+		# monstros (assets/personagens/monstros/clipes.json, mesmo formato): juntam-se aos visuais
+		var mon := PASTA + "monstros/clipes.json"
+		if FileAccess.file_exists(mon):
+			var jm = JSON.parse_string(FileAccess.get_file_as_string(mon))
+			if jm is Dictionary and jm.get("visuais") is Dictionary:
+				for k in jm.visuais:
+					var v: Dictionary = jm.visuais[k]
+					if not v.has("arquivo"):
+						v["arquivo"] = PASTA + "monstros/" + k + ".glb"
+					_meta.visuais[k] = v
 	return _meta
+
+## data/golpes_clipes.json: {golpes: {id: {clipe, ideal?}}, finalizacoes: {id: {clipe, alvo, ideal?, idealAlvo?}}}
+static func tabela_golpes() -> Dictionary:
+	if _tabela == null:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(GOLPES_JSON)) if FileAccess.file_exists(GOLPES_JSON) else null
+		_tabela = j if j is Dictionary else {}
+		if not _tabela.has("golpes"):
+			_tabela["golpes"] = {}
+		if not _tabela.has("finalizacoes"):
+			_tabela["finalizacoes"] = {}
+	return _tabela
+
+## Clipe de uma entrada da tabela: o `ideal` se já estiver no GLB, senão o `clipe`; "" se nenhum.
+func _clipe_da_tabela(ent, campo := "clipe", campo_ideal := "ideal") -> String:
+	if not ent is Dictionary:
+		return ""
+	var ideal := str(ent.get(campo_ideal, ""))
+	if ideal != "" and mix.tem(ideal):
+		return ideal
+	var c := str(ent.get(campo, ""))
+	return c if c != "" and mix.tem(c) else ""
+
+## Clipe do golpe do herói: pela tabela (w.player.golpe); senão o `clip` do golpe da sim.
+func clipe_golpe(actor: Dictionary, m) -> String:
+	var g = actor.get("golpe")
+	if g != null:
+		var c := _clipe_da_tabela(tabela_golpes().golpes.get(str(g)))
+		if c != "":
+			return c
+	var clip: String = str(m.get("clip", "")) if m is Dictionary else ""
+	if not mix.tem(clip):
+		clip = DUAS_CLIP.get(clip, "blHeavy")
+	return clip
+
+## Duração da finalização `kind` (TUNING.finishers[kind].dur; sem a tabela nova, TUNING.finisher.dur).
+static func dur_finalizacao(T: Dictionary, kind: String) -> float:
+	var FS = T.get("finishers")
+	if FS is Dictionary and FS.get(kind) is Dictionary:
+		return float(FS[kind].dur)
+	return float(T.finisher.dur)
+
+## Instante do golpe mortal da finalização `kind`.
+static func kill_finalizacao(T: Dictionary, kind: String) -> float:
+	var FS = T.get("finishers")
+	if FS is Dictionary and FS.get(kind) is Dictionary:
+		return float(FS[kind].kill)
+	return float(T.finisher.kill)
 
 static func _cena(visual_id: String) -> PackedScene:
 	if _cenas.has(visual_id):
@@ -80,7 +157,9 @@ static func visual_de(actor: Dictionary) -> String:
 	var vis: Dictionary = meta().visuais
 	if actor.team == "player":
 		return "heroi" if vis.has("heroi") else "kael"
-	var t: String = str(actor.type)
+	var t: String = str(actor.get("visual", actor.get("monstro", actor.type)))
+	if not vis.has(t):
+		t = str(actor.type)
 	if vis.has(t) and ResourceLoader.exists(str(vis[t].get("arquivo", PASTA + t + ".glb"))):
 		return t
 	return "heroi"
@@ -90,6 +169,7 @@ func _init(actor: Dictionary, pai: Node3D) -> void:
 	visual = visual_de(actor)
 	var vm: Dictionary = meta().visuais.get(visual, {})
 	clipes = vm.get("clipes", {})
+	prefixo = str(vm.get("prefixo", ""))
 	kind = str(vm.get("tipoVista", "kael" if actor.team == "player" else "sw"))
 	if actor.team != "player" and kind == "kael":
 		kind = "sw"  # inimigo com o modelo do herói (provisório)
@@ -157,6 +237,13 @@ func _tingir(cor: Color) -> void:
 		mat.albedo_color = cor
 		mat.roughness = 0.8
 		mi.material_override = mat
+
+## Põe as malhas também na camada `n` (1..20) do render (a luz de preenchimento do herói usa a 2).
+func camada(n: int) -> void:
+	if modelo == null:
+		return
+	for g in modelo.find_children("*", "VisualInstance3D", true, false):
+		(g as VisualInstance3D).set_layer_mask_value(n, true)
 
 func liberar() -> void:
 	if is_instance_valid(raiz):
@@ -279,9 +366,7 @@ func animar(actor: Dictionary, w: Dictionary, T: Dictionary, sim_dt: float, chao
 			"attack":
 				if m != null:
 					var key := "%s:%d:%d" % [m.key, ator_id, attack_serial]
-					var clip: String = str(m.get("clip", ""))
-					if not mix.tem(clip):
-						clip = DUAS_CLIP.get(clip, "blHeavy")
+					var clip := clipe_golpe(actor, m)
 					var fade := 0.08 if (m.key == "L1" or m.key == "K" or m.key == "H") else 0.05
 					_sample(clip, fase_acao(actor.moveT, m.dur, m.hit, _impacto(clip)), fade, key)
 					if m.key == "HC":
@@ -323,7 +408,17 @@ func animar(actor: Dictionary, w: Dictionary, T: Dictionary, sim_dt: float, chao
 			"getup":
 				_sample("klRise", 0.45 + (st / 0.7) * 0.55, 0.15)
 			"finisher":
-				_sample("blFinisher", st / float(T.finisher.dur), 0.06)
+				# a finalização pela direção (FF de frente, FC costas, FL lado, FN haste longa)
+				var fk := str(actor.get("finKind", actor.get("golpe", "FF")))
+				var fdur := dur_finalizacao(T, fk)
+				var fclip := _clipe_da_tabela(tabela_golpes().finalizacoes.get(fk))
+				if fclip == "":
+					fclip = "blFinisher"
+				if fk == "FF" and fclip == "blFinisher":
+					_sample(fclip, st / fdur, 0.06, "fin" + fk)
+				else:
+					# o impacto do clipe cai no instante do golpe mortal da finalização
+					_sample(fclip, fase_acao(st, fdur, kill_finalizacao(T, fk), _impacto(fclip)), 0.06, "fin" + fk)
 			"air":
 				if float(actor.vy) > 1.5:
 					_sample("klJumpUp", 0.55 + 0.45 * clampf(st / 0.12, 0.0, 1.0), 0.06, "jU%d" % jump_n)
@@ -341,6 +436,8 @@ func animar(actor: Dictionary, w: Dictionary, T: Dictionary, sim_dt: float, chao
 				_sample("blPlunge", u, 0.05, "pl%d" % jump_n)
 			"dead":
 				_sample("klDown", minf(1.0, st / 1.4), 0.08)
+	elif prefixo != "":
+		_animar_monstro(actor, w)
 	else:
 		_animar_inimigo(actor, w, T)
 	# posição e giro (suavizados: o giro instantâneo do ímã de alvo vira um giro rápido)
@@ -348,7 +445,18 @@ func animar(actor: Dictionary, w: Dictionary, T: Dictionary, sim_dt: float, chao
 	var want: float = actor.yaw
 	yaw = yaw + wrapf(want - yaw, -PI, PI) * (1.0 - exp(-28.0 * maxf(sim_dt, 1.0 / 240.0)))
 	raiz.rotation.y = yaw + root_yaw_offset
-	mix.atualizar(0.0 if state == "frozen" else sim_dt)
+	# orçamento (game/desempenho/orcamento_cena.gd): longe, a pose só é recalculada a cada `anim_div`
+	# quadros, com o tempo acumulado (o clipe não atrasa; só fica menos fluido)
+	_anim_acc += 0.0 if state == "frozen" else sim_dt
+	_anim_k += 1
+	if anim_div <= 0:
+		# pausada (longe): a pose fica; o tempo não acumula (sem salto ao voltar)
+		_anim_acc = 0.0
+		_anim_k = 0
+	elif _anim_k >= anim_div:
+		mix.atualizar(_anim_acc)
+		_anim_acc = 0.0
+		_anim_k = 0
 	_brilho(actor, w, sim_dt)
 
 func _animar_inimigo(actor: Dictionary, w: Dictionary, T: Dictionary) -> void:
@@ -360,12 +468,14 @@ func _animar_inimigo(actor: Dictionary, w: Dictionary, T: Dictionary) -> void:
 		return ("sw" if sw else "sp") + s
 	var st: float = actor.st
 	match str(actor.state):
-		"enter", "approach":
-			if float(actor.speed) > 2.4:
+		"enter", "approach", "corre", "fugiu":
+			if float(actor.speed) < 0.35 and (str(actor.state) == "corre" or str(actor.state) == "fugiu"):
+				_play("arReady" if ar else ("swGuard" if sw else "spCombat"), 0.2)
+			elif float(actor.speed) > 2.4:
 				_loco([[P.call("Run"), 1.0]], actor.speed, P.call("Run"))
 			else:
 				_loco([[P.call("Walk"), 1.0]], maxf(0.6, actor.speed), P.call("Walk"))
-		"idle", "circle", "feared", "recover":
+		"idle", "circle", "feared", "recover", "impasse", "recua", "rixa":
 			if float(actor.speed) < 0.35:
 				_play("arReady" if ar else ("swGuard" if sw else "spCombat"), 0.2)
 			else:
@@ -391,18 +501,80 @@ func _animar_inimigo(actor: Dictionary, w: Dictionary, T: Dictionary) -> void:
 			_sample("blStagger", 0.22 + 0.06 * sin(float(w.t) * 55.0), 0.04, "shk%d" % hurt_n)
 		"frozen":
 			pass  # a pose fica onde estava (o gelo pega no meio do movimento)
+		"rendido", "rende", "ajoelhado", "sentado", "desistiu":
+			# prova: o rival que se rende ajoelha (a pose da postura quebrada, parada)
+			if st < 0.5:
+				_sample("blBreak", st / 0.5, 0.1)
+			else:
+				_play("blBroken", 0.2)
 		"broken":
 			if st < 0.5:
 				_sample("blBreak", st / 0.5, 0.06)
 			else:
 				_play("blBroken", 0.1)
 		"executed":
-			_sample("blExecuted", (float(w.t) - executed_at) / (2.0 * float(T.finisher.dur) / 1.3), 0.05)
+			_sample(_clipe_executado(), (float(w.t) - executed_at) / (2.0 * dur_finalizacao(T, fin_kind) / 1.3), 0.05)
 		"dead":
 			if executed_at >= 0.0:
-				_sample("blExecuted", (float(w.t) - executed_at) / (2.0 * float(T.finisher.dur) / 1.3), 0.05)
+				_sample(_clipe_executado(), (float(w.t) - executed_at) / (2.0 * dur_finalizacao(T, fin_kind) / 1.3), 0.05)
 			else:
 				_sample(P.call("Death"), minf(1.0, st / 1.5), 0.06)
+
+## Monstros da Missão 1: clipes com o prefixo do bicho (loRun, jvCharge, urSwipe, cbStrike...).
+func _animar_monstro(actor: Dictionary, w: Dictionary) -> void:
+	var p := prefixo
+	var st: float = actor.st
+	var sp: float = float(actor.get("speed", 0.0))
+	var C := func(n: String) -> String:
+		return p + n
+	var tem := func(n: String) -> bool:
+		return mix.tem(p + n)
+	match str(actor.state):
+		"attack":
+			var m = actor.get("move")
+			var nome := "Bite" if tem.call("Bite") else ("Swipe" if tem.call("Swipe") else ("Strike" if tem.call("Strike") else "Charge"))
+			if m != null:
+				_sample(C.call(nome), fase_acao(actor.moveT, m.dur, m.hit, _impacto(C.call(nome))), 0.08, "atk%d" % swing_n)
+		"aviso":
+			_play(C.call("ChargePrep") if tem.call("ChargePrep") else C.call("Idle"), 0.08)
+		"investida":
+			_play(C.call("Charge") if tem.call("Charge") else C.call("Run"), 0.06)
+		"recua":
+			_play(C.call("Retreat") if tem.call("Retreat") else (C.call("Walk") if tem.call("Walk") else C.call("Idle")), 0.12)
+		"teia", "desce":
+			_play(C.call("Idle") if tem.call("Idle") else C.call("Walk"), 0.1)
+		"rugido":
+			_sample(C.call("Roar") if tem.call("Roar") else C.call("Idle"), minf(1.0, st / 1.4), 0.08)
+		"atordoado", "stagger", "broken", "parried", "shocked":
+			if tem.call("Stun"):
+				_play(C.call("Stun"), 0.1)
+			elif tem.call("Crash") and str(actor.state) == "atordoado":
+				_sample(C.call("Crash"), minf(1.0, st / 0.8), 0.06)
+			else:
+				_sample(C.call("Hit"), minf(1.0, st / 0.6), 0.05, "stg%d" % hurt_n)
+		"hit":
+			_sample(C.call("Hit") if tem.call("Hit") else C.call("Idle"), minf(1.0, st / 0.5), 0.04, "hit%d" % hurt_n)
+		"dead", "executed":
+			_sample(C.call("Death"), minf(1.0, st / 1.2), 0.06)
+		_:
+			if actor.get("hidden", false) and tem.call("Hidden"):
+				_play(C.call("Hidden"), 0.2)
+			elif sp > 3.0 and tem.call("Run"):
+				_loco([[C.call("Run"), 1.0]], sp, C.call("Run"))
+			elif sp > 0.35:
+				var andar := "Walk" if tem.call("Walk") else ("Slither" if tem.call("Slither") else "Run")
+				if tem.call("StrafeL") and str(actor.state) == "circle":
+					var l: float = cos(float(actor.yaw)) * float(actor.vx) - sin(float(actor.yaw)) * float(actor.vz)
+					if absf(l) > sp * 0.6:
+						andar = "StrafeL" if l > 0.0 else "StrafeR"
+				_loco([[C.call(andar), 1.0]], maxf(0.6, sp), C.call(andar))
+			else:
+				_play(C.call("Idle") if tem.call("Idle") else (C.call("Hidden") if tem.call("Hidden") else C.call("Slither")), 0.2)
+
+## Clipe do alvo da finalização (`alvo`, ou `idealAlvo` quando já estiver no GLB dele).
+func _clipe_executado() -> String:
+	var c := _clipe_da_tabela(tabela_golpes().finalizacoes.get(fin_kind), "alvo", "idealAlvo")
+	return c if c != "" else "blExecuted"
 
 ## animateBow: true se o arco cuidou da animação neste quadro.
 func _animar_arco(actor: Dictionary, T: Dictionary, lock_on: bool) -> bool:
@@ -470,6 +642,53 @@ func _animar_arco(actor: Dictionary, T: Dictionary, lock_on: bool) -> bool:
 				_sample("bwAir", ast / float(B.air.dur), 0.05, "ba%d" % n)
 	return true
 
+## N25: na esquiva do herói, 3 imagens do corpo na pose do momento, que esmaecem em 0,18 s.
+## `pai` é o nó do mundo (as imagens ficam paradas onde nasceram). Só visual.
+func rastro_esquiva(actor: Dictionary, pai: Node3D, dt: float) -> void:
+	if str(actor.state) == "dodge":
+		var st := float(actor.get("st", 0.0))
+		var em: Array = N25.em
+		while _esquiva_n < em.size() and st >= float(em[_esquiva_n]):
+			_fantasma(pai)
+			_esquiva_n += 1
+	else:
+		_esquiva_n = 0
+	for f in _fantasmas.duplicate():
+		f.t += dt
+		var a: float = N25.alfa * (1.0 - f.t / N25.vida)
+		if a <= 0.0:
+			for n in f.nos:
+				n.queue_free()
+			_fantasmas.erase(f)
+		else:
+			for n in f.nos:
+				(n as GeometryInstance3D).transparency = 1.0 - a
+
+func _fantasma(pai: Node3D) -> void:
+	if _fantasma_mat == null:
+		_fantasma_mat = StandardMaterial3D.new()
+		_fantasma_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_fantasma_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_fantasma_mat.albedo_color = N25.cor
+		_fantasma_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var nos := []
+	for mi in corpo:
+		if not mi.is_visible_in_tree() or mi.skin == null or mi.name.begins_with("corpo_lod"):
+			continue   # os níveis de detalhe (corpo_lod1/2) ficam fora: a esquiva é sempre de perto
+		var m := mi.bake_mesh_from_current_skeleton_pose()
+		if m == null:
+			continue
+		var g := MeshInstance3D.new()
+		g.mesh = m
+		g.material_override = _fantasma_mat
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(g)
+		g.global_transform = mi.global_transform
+		g.transparency = 1.0 - N25.alfa
+		nos.append(g)
+	if not nos.is_empty():
+		_fantasmas.append({"nos": nos, "t": 0.0})
+
 ## kaelGear: arco na mão ou às costas; espada guardada com o arco.
 ## Chapéu e cabeça com a câmera encostada: some só abaixo de 0,8 m (sensacao-combate.md #11).
 func desbotar_perto(cam_pos: Vector3) -> void:
@@ -522,7 +741,19 @@ func _brilho(actor: Dictionary, w: Dictionary, sim_dt: float) -> void:
 	var c := Color(0, 0, 0)
 	var t: float = w.t
 	var st: String = actor.state
-	if actor.get("red", false) and (st == "attack" or st == "onda" or st == "golpeChao"):
+	if rim_base != Color.BLACK:
+		c = rim_base
+	var raio := 100.0          # E4: alcance do brilho a partir do peito (100 = o corpo todo)
+	var racha := 0.0           # E1: rachaduras da fúria (laranja-brasa, §2.9.6)
+	if actor.get("red", false) and st == "attack" and actor.get("move") is Dictionary and not actor.get("glint", false):
+		# E4 (estilos-luta §2.9): o corpo acende 0,35 s antes do brilho da lâmina (hit − 0,36),
+		# começando no peito e correndo até a arma
+		var m: Dictionary = actor.move
+		var k := clampf((float(actor.moveT) - (float(m.hit) - 0.36 - E4_ANTES)) / E4_ANTES, 0.0, 1.0)
+		if k > 0.0:
+			c = Color(1.5 * (0.5 + 0.5 * k), 0.05, 0.02)
+			raio = 0.15 + 1.6 * k
+	elif actor.get("red", false) and (st == "attack" or st == "onda" or st == "golpeChao"):
 		var p := 0.6 + 0.4 * sin(t * 30.0)
 		c = Color(1.6 * p, 0.05, 0.02)
 	elif st == "broken":
@@ -538,7 +769,9 @@ func _brilho(actor: Dictionary, w: Dictionary, sim_dt: float) -> void:
 		c = Color(0.15 * p, 0.85 * p, 0.1 * p)
 	if flash > 0.0:
 		c = c.lerp(flash_color, flash)
-	var on := c.r + c.g + c.b > 0.02
+	if float(actor.get("furiaT", 0.0)) > 0.0 or actor.get("furia", false) == true:
+		racha = 0.75 + 0.25 * sin(t * 7.0)
+	var on := c.r + c.g + c.b > 0.02 or racha > 0.0
 	if on:
 		if _rim == null:
 			if _rim_shader == null:
@@ -546,14 +779,36 @@ func _brilho(actor: Dictionary, w: Dictionary, sim_dt: float) -> void:
 				_rim_shader.code = """shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_back;
 uniform vec3 rim = vec3(0.0);
+uniform vec3 origem = vec3(0.0);
+uniform float raio = 100.0;
+uniform float racha = 0.0;
+vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+float rachas(vec2 uv) {
+	vec2 i = floor(uv); vec2 f = fract(uv);
+	float d1 = 8.0; float d2 = 8.0;
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		vec2 g = vec2(float(x), float(y));
+		float d = length(g + h2(i + g) - f);
+		if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+	}
+	return 1.0 - smoothstep(0.0, 0.06, d2 - d1);
+}
 void fragment() {
 	float f = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	ALBEDO = rim * f * f * 1.6;
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float alc = 1.0 - smoothstep(raio * 0.7, raio, distance(wp, origem));
+	vec3 c = rim * f * f * 1.6 * alc;
+	c += vec3(1.5, 0.55, 0.12) * racha * rachas(UV * 14.0);
+	ALBEDO = c;
 }
 """
 			_rim = ShaderMaterial.new()
 			_rim.shader = _rim_shader
 		_rim.set_shader_parameter("rim", Vector3(c.r, c.g, c.b))
+		_rim.set_shader_parameter("raio", raio)
+		_rim.set_shader_parameter("racha", racha)
+		if raio < 50.0:
+			_rim.set_shader_parameter("origem", raiz.global_position + Vector3(0, 1.3 * raiz.scale.y, 0))
 	if on != _rim_on:
 		_rim_on = on
 		for mi in corpo:

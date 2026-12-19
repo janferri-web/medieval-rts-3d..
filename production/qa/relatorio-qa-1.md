@@ -161,3 +161,31 @@ Medição no celular real: `lamina-godot/tools/qa/perfil_android.md`.
 - Não fiz o teste de 10 mortes sem vazamento (S4).
 - Falta confirmar B5 em execução.
 - Não medi num celular real.
+
+## 8. Adendo — robô da prova, sementes 1–5, regra S3 nova (`metricas/20261219-base/robo-prova.json`)
+
+Esta rodada usou o código e os dados do fim da tarde. Outras frentes mudaram coisas no meio: surgiu uma
+Pedra nova em (59, 102), e por isso não dá para comparar direto com a rodada 1.
+
+| Semente | Chegou à Torre | Tempo até a Torre | Mortes | Morte sem volta à Pedra | Tempo parado fora de luta |
+|---|---|---|---|---|---|
+| 1 | **não** | — | 8 | 0 | 335 s |
+| 2 | sim | 1365 s | 7 | 0 | 857 s |
+| 3 | sim | 1550 s | 7 | 0 | 968 s |
+| 4 | sim | 1449 s | **9** | 0 | 909 s |
+| 5 | sim | 1269 s | 8 | 0 | 810 s |
+
+Resumo:
+- Chegaram **4 de 5**. O DoD J1 pede 5 de 5.
+- Média de **7,8 mortes** por partida. A semente 4 passou do limite de 8 mortes do DoD.
+- Em todas as sementes, cada morte terminou com volta à Pedra.
+
+### B9 (S2, mapa/navegação ou IA do robô) — semente 1 presa perto do início
+- **Onde:** em (−11.4, −181.0), a uns 11 m do início.
+- **O que acontece:** primeiro o robô fica em `guardBroken`, de t = 299 s a 438 s. Depois fica em `move` sem
+  sair do lugar até t = 2400 s.
+- **Repro:** `godot --headless --path lamina-godot -s tools/qa/robo_prova.gd -- sementes=1 max=2400`.
+
+### B1 continua aberto
+O robô ainda passa ~800–970 s em `descanso` nas Pedras. Descontado esse tempo, a ida até a Torre leva
+~8–10 min.

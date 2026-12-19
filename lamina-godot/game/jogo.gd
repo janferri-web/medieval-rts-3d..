@@ -9,8 +9,10 @@ extends Node3D
 ##
 ## Chão: a simulação continua plana (y relativo ao chão local, como no navegador); o relevo entra
 ## pelos ganchos do sim — `w.alturaEm` (Callable) e o terreno da região (sim/jornada/terreno.gd).
-## Dois modos: "jornada" (a região inteira: encontros, itens, santuários; porte de jornada/vista.js)
-## e "arena" (ondas na Clareira, para testes de combate).
+## Três modos: "jornada" (a região inteira: encontros, itens, santuários; porte de jornada/vista.js),
+## "arena" (ondas na Clareira, para testes de combate) e "prova" (Missão 1, a Prova da Floresta:
+## game/prova/prova_cena.gd). Sem modo pedido, a prova é o padrão quando a sim dela
+## (sim/jornada/prova.gd) existe; senão, a jornada.
 
 const Sim = preload("res://sim/sim.gd")
 const Bot = preload("res://sim/bot.gd")
@@ -21,8 +23,9 @@ const Equip = preload("res://sim/jornada/equipamento.gd")
 const DT := 1.0 / 60.0
 const EDGES := ["light", "heavy", "dodge", "blockPressed", "kick", "jump", "heal", "lock", "swap", "interact"]
 
-## "jornada" (a região, como no navegador) ou "arena" (ondas na clareira)
-@export var modo := "jornada"
+## "jornada" (a região, como no navegador), "arena" (ondas na clareira) ou "prova" (Missão 1);
+## vazio = "prova" se sim/jornada/prova.gd existir, senão "jornada"
+@export var modo := ""
 ## região (data/<regiao>); cai para floresta-node se a do navegador não existir
 @export var regiao := "floresta"
 ## arena: centro da luta (x, z) — a Clareira dos Guerreiros
@@ -63,38 +66,79 @@ var _vitima = null
 var _lento_t := 0.0
 var _lento_k := 1.0
 var _pend := {}
+var _ui: CanvasLayer
 var pronto := false
 ## entrada roteirizada (testes): Callable(w) -> Dictionary no formato de Entrada.ler(), ou null
 var roteiro = null
-var stats := {"quadros": 0, "passos": 0}
+## us_sim / us_vistas = µs do último quadro na simulação e nas vistas dos atores (painel e medição)
+var stats := {"quadros": 0, "passos": 0, "us_sim": 0, "us_vistas": 0}
+## Missão 1 (modo "prova")
+var prova: ProvaCena = null
+var capim: CapimPerto = null
+## luz de preenchimento do herói (lê bem na luz quente e escura do fim de tarde)
+var luz_heroi: OmniLight3D = null
+var regiao_json: Dictionary = {}
+## contorno do herói (ambiente.json heroi.contorno [r, g, b]; padrão azul-acinzentado fraco)
+var rim_heroi := Color.BLACK
+## som: eventos da sim → Som (game/audio/ponte_som.gd; design/audio/som-missao1.md)
+var ponte_som: Node = null
+## desempenho (game/desempenho/): perfil de qualidade, orçamento por quadro e painel de medição
+var qualidade: PerfilQualidade
+var orcamento: OrcamentoCena = null
+var painel: PainelDesempenho = null
 
 func _ready() -> void:
 	for k in EDGES:
 		_pend[k] = false
-	var pasta := "res://data/" + regiao
+	ponte_som = preload("res://game/audio/ponte_som.gd").new(self)
+	add_child(ponte_som)
+	if modo == "":
+		modo = "prova" if ResourceLoader.exists(ProvaCena.SIM_REAL) else "jornada"
+	if modo == "prova":
+		prova = ProvaCena.new()
+		prova.name = "Prova"
+		add_child(prova)
+		prova.carregar()
+	# a região: a da missão na prova (data/mata_sem_volta; a floresta enquanto ela não existir)
+	# perfil de qualidade (data/desempenho/qualidade.json; production/qa/plano-celular.md §3): no celular
+	# ele manda nas distâncias, sombras, luzes e atores; no PC fica o visual dos dados
+	qualidade = PerfilQualidade.carregar(celular)
+	var Q: Dictionary = qualidade.v if celular else {}
+	if celular:
+		qualidade.aplicar_motor(get_viewport())
+		raio_vistas = float(Q.get("atorSomeM", 40.0))   # vistas de ator só perto (auditoria-1 item 3)
+	var pasta := DadosProva.pasta_regiao(prova.M, regiao) if prova != null else "res://data/" + regiao
 	if not FileAccess.file_exists(pasta + "/regiao.json"):
 		pasta = "res://data/floresta-node"
+	print("região: ", pasta)
 	R = RegiaoJogo.carregar(pasta)
 	T = R.terreno
-	if modo == "jornada" and R.get("nav") == null:
+	if (modo == "jornada" or modo == "prova") and R.get("nav") == null:
 		# motor do Godot (AStarGrid2D): o "gd" do porte trava quadros nas buscas longas
 		R.nav = Navegacao.new(T, {"motor": "astar"})
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(pasta + "/regiao.json")).terreno
+	regiao_json = JSON.parse_string(FileAccess.get_file_as_string(pasta + "/regiao.json"))
+	var info: Dictionary = regiao_json.terreno
 	var amb := {}
 	if FileAccess.file_exists(pasta + "/ambiente.json"):
 		amb = JSON.parse_string(FileAccess.get_file_as_string(pasta + "/ambiente.json"))
 	# o Terrain3D cria os dados no _ready: espera um quadro dentro da árvore
 	await get_tree().process_frame
-	CenarioFloresta.terreno(self, info, pasta)
-	sol = CenarioFloresta.luz(self, amb, celular)
+	CenarioFloresta.terreno(self, info, pasta, Q)
+	sol = CenarioFloresta.luz(self, amb, celular, Q)
 	if FileAccess.file_exists(pasta + "/cenario.json"):
 		var t0 := Time.get_ticks_msec()
-		var c := CenarioFloresta.cenario(self, pasta, celular, [centro.x, centro.y, 16.0] if modo == "arena" else [])
+		var c := CenarioFloresta.cenario(self, pasta, celular, [centro.x, centro.y, 16.0] if modo == "arena" else [], Q)
 		print("cenário: %d nós, %d plantas, %d ms" % [c.nos, c.instancias, Time.get_ticks_msec() - t0])
 		luzes = LuzesCenario.new()
 		luzes.name = "Luzes"
 		add_child(luzes)
 		luzes.configurar(c.luzes, amb.get("luzesPontuais", {}), celular)
+		if amb.get("capim") is Dictionary:
+			capim = CapimPerto.new()
+			capim.name = "CapimPerto"
+			add_child(capim)
+			capim.configurar(T, amb.capim, regiao_json, celular, Q)
+		CapimPerto.folhas(self, amb, celular, int(Q.get("folhas", 120)))
 	else:
 		CenarioFloresta.troncos(self, T, centro, 70.0)
 	atores = Node3D.new()
@@ -116,6 +160,16 @@ func _ready() -> void:
 	camera.fov = float(amb.get("render", {}).get("fov", camera.fov))
 	if luzes != null:
 		luzes.camera = camera
+	if celular:
+		orcamento = OrcamentoCena.new()
+		orcamento.name = "Orcamento"
+		orcamento.jogo = self
+		orcamento.perfil = qualidade
+		add_child(orcamento)
+	painel = PainelDesempenho.new()
+	painel.name = "PainelDesempenho"
+	painel.perfil = qualidade.nome + (" (celular)" if celular else "")
+	add_child(painel)
 	cam = CameraJogo.new(camera, T)
 	var ui := CanvasLayer.new()
 	add_child(ui)
@@ -129,9 +183,37 @@ func _ready() -> void:
 		for b in toque.botoes.duplicate():
 			if b.act == "swap":
 				toque.botoes.erase(b)
+	if not tem_arco:
+		# sem arco, R1 é só a trava no alvo: «Foco» (auditoria-1 item 13)
+		for b in toque.botoes:
+			if b.act == "lock":
+				b.rot = "Foco"
 	ui.add_child(toque)
 	hud.mostrar_prompt = not toque.visible
+	luz_heroi = OmniLight3D.new()
+	luz_heroi.name = "LuzHeroi"
+	luz_heroi.light_color = Color(0.85, 0.9, 1.0)
+	# 0,85 por padrão: o herói escuro precisa de ≥ 2 degraus de valor sobre o sub-bosque (auditoria-1 item 9)
+	luz_heroi.light_energy = float(amb.get("heroi", {}).get("preenchimento", 0.85))
+	var rc = amb.get("heroi", {}).get("contorno", [0.16, 0.2, 0.26])
+	rim_heroi = Color(float(rc[0]), float(rc[1]), float(rc[2])) if rc is Array and rc.size() >= 3 else Color.BLACK
+	luz_heroi.omni_range = 3.2
+	luz_heroi.omni_attenuation = 1.4
+	luz_heroi.shadow_enabled = false
+	luz_heroi.light_cull_mask = 2   # só o herói (camada 2)
+	luz_heroi.light_specular = 0.6
+	add_child(luz_heroi)
+	_ui = ui
 	novo_mundo()
+	# um modelo de cada visual do mundo é desenhado por 4 quadros sob o cartão: compila os shaders
+	# antes da luta (no Android, a 1ª vez de cada material dava tranco)
+	var vis := {}
+	for a in w.actors:
+		vis[VistaAtor.visual_de(a)] = true
+	var aq := AquecerShaders.new()
+	aq.name = "AquecerShaders"
+	add_child(aq)
+	aq.montar(vis.keys(), camera)
 	pronto = true
 
 ## Começa (ou recomeça) a luta.
@@ -141,15 +223,19 @@ func novo_mundo() -> void:
 		fx.esquecer_rastro(id)
 	vistas.clear()
 	bot = null
-	if modo == "jornada":
-		w = sim.createWorld({"seed": semente, "difficulty": "normal", "jornada": R})
+	if modo == "jornada" or modo == "prova":
+		if prova != null:
+			w = prova.criar_mundo(sim, R, semente)
+		else:
+			w = sim.createWorld({"seed": semente, "difficulty": "normal", "jornada": R})
 		w.alturaEm = T.alturaEm
 		var p0: Dictionary = w.player
 		if not p0.has("maxStamina") or float(p0.get("maxStamina", 0.0)) <= 0.0:
 			p0.maxStamina = sim.FOLEGO.max
 			p0.stamina = p0.maxStamina
 		if robo:
-			bot = BotJornada.new(w, sim)
+			# na prova, o robô segue a rota do grafo até a Torre Final (BotJornada.rotaProva)
+			bot = BotJornada.new(w, sim, BotJornada.rotaProva(w.prova)) if modo == "prova" and w.get("prova") != null else BotJornada.new(w, sim)
 	else:
 		w = sim.createWorld({"seed": semente, "difficulty": "normal", "waves": ondas})
 		# a arena vira a clareira: sem muro (raio enorme), obstáculos/paredes/bloqueio da região
@@ -186,10 +272,19 @@ func novo_mundo() -> void:
 	hud.w = w
 	hud.finisher_range = float(sim.TUNING.finisher.range)
 	hud.vistas = vistas
+	if prova != null:
+		prova.iniciar(w, sim, _ui, self, T.alturaEm, camera, fx, celular)
+		prova.hud_jogo_tint = hud.tint
+		prova.ao_saltar = func(): cam.yaw = float(w.player.yaw)
+		hud.sem_texto = true
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F5:
 		novo_mundo()
+	# prova: tocar a tela fecha o cartão de abertura
+	if prova != null and prova.estado == "abertura":
+		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventKey and ev.pressed and not ev.echo):
+			prova.tocar_tela()
 
 func _process(delta: float) -> void:
 	if not pronto:
@@ -229,10 +324,20 @@ func _process(delta: float) -> void:
 	var first := true
 	var t0: float = w.t
 	var had_lock = w.lock
+	# prova: cartão e diálogo param a simulação (a câmera e os efeitos seguem)
+	var parado: bool = prova != null and prova.pausado()
+	toque.visible = (mostrar_toque or celular) and not parado
+	# a faixa de cinema da execução não fica por baixo dos botões: eles somem junto
+	toque.modulate.a = 1.0 - clampf(hud.faixas * 1.4, 0.0, 1.0)
+	if parado:
+		_acc = 0.0
+		for k in EDGES:
+			_pend[k] = false
+	var us0 := Time.get_ticks_usec()
 	while _acc >= DT:
 		var i: Dictionary
 		if bot != null:
-			i = bot.passo() if modo == "jornada" else bot.jogar(w)
+			i = bot.passo() if (modo == "jornada" or modo == "prova") else bot.jogar(w)
 			if not tem_arco:
 				i.swap = false
 		elif first:
@@ -241,6 +346,8 @@ func _process(delta: float) -> void:
 			i = inp.duplicate()
 			for k in EDGES:
 				i[k] = false
+		if prova != null:
+			i["usar"] = i.get("interact", false)   # a prova lê `usar`
 		sim.step(w, DT, i)
 		stats.passos += 1
 		if first:
@@ -252,7 +359,10 @@ func _process(delta: float) -> void:
 		first = false
 		_acc -= DT
 	sim_dt = w.t - t0
+	var us1 := Time.get_ticks_usec()
 	_desenhar_atores(sim_dt)
+	stats.us_sim = us1 - us0
+	stats.us_vistas = Time.get_ticks_usec() - us1
 	cam.atualizar(rdt, w, raw, sim.TUNING)
 	fx.sincronizar_flechas(w.arrows, sim_dt)
 	# no hit-stop as partículas andam a 25 % do tempo real; a vítima treme ±3 cm
@@ -271,10 +381,28 @@ func _process(delta: float) -> void:
 	if J != null:
 		marcas.atualizar(J, rdt, camera.global_position, func(id): return Equip.itemDef(str(id)))
 	var pr = J.prompt if J != null else null
+	if prova != null:
+		# sem texto na M1: o botão diz só "Usar" (ervas e itens das trilhas também)
+		if pr != null:
+			pr = {"texto": "Usar", "bloqueado": bool(pr.get("bloqueado", false))}
+		var pp = prova.prompt()
+		if pp != null:
+			pr = pp
 	hud.prompt_txt = str(pr.texto) if pr != null else ""
 	hud.prompt_bloqueado = pr != null and bool(pr.get("bloqueado", false))
 	toque.definir_usar(hud.prompt_txt, hud.prompt_bloqueado)
 	hud.atualizar(rdt)
+	if prova != null:
+		prova.atualizar(rdt)
+	if capim != null:
+		capim.atualizar(camera.global_position)
+	var pv: VistaAtor = vistas.get(w.player.id)
+	if luz_heroi != null and pv != null:
+		# do lado da câmera, acima do ombro: preenche a frente do herói contra o sol baixo
+		var hp := pv.raiz.global_position
+		var dc := (camera.global_position - hp)
+		dc.y = 0.0
+		luz_heroi.global_position = hp + Vector3(0, 1.7, 0) + dc.normalized() * 1.1
 
 func _chao(x: float, z: float) -> float:
 	return sim.alturaChao(w, x, z)
@@ -296,9 +424,16 @@ func _desenhar_atores(sim_dt: float) -> void:
 			v = VistaAtor.new(actor, atores)
 			v.tem_arco = tem_arco
 			vistas[id] = v
+			if actor.team == "player":
+				v.camada(2)
+				v.rim_base = rim_heroi
+			elif prova != null:
+				prova.vestir(v, actor)
 		if actor.team == "player":
 			v.equipamento(actor)
 		v.animar(actor, w, sim.TUNING, sim_dt, _chao(actor.x, actor.z), lock_on)
+		if actor.team == "player":
+			v.rastro_esquiva(actor, atores, sim_dt)
 		if sim_dt > 0.0:
 			_rastro(v, actor, sim_dt)
 	for id in vistas.keys():
@@ -331,7 +466,13 @@ func _rastro(v: VistaAtor, actor: Dictionary, dt: float) -> void:
 			cor = Color(1, 0.12, 0.05) if m.get("red") else Color(0.9, 0.85, 0.8)
 	elif actor.state == "finisher":
 		var st: float = actor.st
-		on = (st > 0.16 and st < 0.34) or (st > 0.78 and st < 0.95)
+		var fk := str(actor.get("finKind", "FF"))
+		if fk == "FF":
+			on = (st > 0.16 and st < 0.34) or (st > 0.78 and st < 0.95)
+		else:
+			# um corte só, em volta do golpe mortal da finalização (TUNING.finishers[kind].kill)
+			var kk := VistaAtor.kill_finalizacao(sim.TUNING, fk)
+			on = st > kk - 0.16 and st < kk + 0.08
 		cor = Color(1, 0.2, 0.12)
 		forca = 1.5
 	if not v.arma.visible:
@@ -355,9 +496,10 @@ func _brilho_vermelho() -> void:
 		var k := 0.75 + 0.25 * sin(w.t * 26.0)
 		fx.burst(v.ponto_lamina(0.8), Color(1.0, 0.1, 0.04) * k, 2, 0.09, 0.15, 0.0)
 
-## Ganchos de som (vazios até o áudio chegar): nome do evento, volume relativo.
-func _som(_nome: String, _vol := 1.0) -> void:
-	pass
+## Ganchos de som: a ponte (ponte_som) já toca os eventos da sim com posição; o resto vai ao Som.
+func _som(nome: String, vol := 1.0) -> void:
+	if ponte_som == null or not ponte_som.cobre(nome):
+		Som.tocar(nome, Vector3.INF, linear_to_db(maxf(vol, 0.01)))
 
 ## Câmera lenta da cena (não mexe no tempo da simulação: só no quanto ela anda por quadro).
 func _lento(dur: float, escala: float) -> void:
@@ -381,6 +523,10 @@ func _tipo_item(e: Dictionary) -> String:
 ## handleEvents: eventos da simulação → efeitos, som (a fazer), câmera e interface
 func _eventos() -> void:
 	for e in w.events:
+		if prova != null:
+			prova.evento(e)
+		if ponte_som != null:
+			ponte_som.evento(e)
 		var who = e.get("who")
 		var v: VistaAtor = vistas.get(who) if who != null else null
 		var actor = _ator(who) if who != null else null
@@ -407,9 +553,11 @@ func _eventos() -> void:
 						v.flash_color = Color(2, 0.1, 0.05)
 			"glint":
 				# brilho no aço (hora de aparar): clarão branco e risquinhos na lâmina, em 3D
+				# tabela única de avisos (estilos-luta §2.9.6): branco = dá para aparar; âmbar = golpe baixo
 				if v != null:
 					var gp := v.ponto_lamina(0.7)
-					fx.clarao(gp, 0.8, Color(1, 0.96, 0.86))
+					var baixo: bool = actor != null and actor.get("move") is Dictionary and bool(actor.move.get("low", false))
+					fx.clarao(gp, 0.9 if baixo else 0.8, Color(1.0, 0.72, 0.2) if baixo else Color(1, 0.96, 0.86))
 					fx.faiscas(gp, Vector3.ZERO, 4, 0.3, 2.0)
 				_som("glint")
 			"hit":
@@ -445,6 +593,7 @@ func _eventos() -> void:
 				cam.cine_side = -cam.cine_side
 				if v != null:
 					v.executed_at = w.t
+					v.fin_kind = str(e.get("kind", "FF"))
 			"finisher":
 				var hp := Vector3(e.x, 1.25 + hy, e.z)
 				fx.sangue(hp, dir, 120, 1.6)
@@ -468,6 +617,9 @@ func _eventos() -> void:
 					pv.block_anim = {"name": "blParry", "t": 0.0, "dur": 0.32, "n": n}
 					pv.flash = 1.0
 					pv.flash_color = Color(0.8, 1.4, 2.0)
+					# N26 (estilos-luta §2.9): aparo relâmpago — luz branca na lâmina e tela branca curta
+					fx.clarao(pv.ponto_lamina(0.8), 1.1, Color(1, 1, 1))
+					hud.tint(Color.WHITE, 0.42, 0.12)
 				if v != null:
 					v.flash = 1.0
 					v.flash_color = Color(0.8, 1.2, 2.0)
@@ -516,7 +668,8 @@ func _eventos() -> void:
 			"hurt":
 				fx.sangue(Vector3(e.x, 1.2 + hy, e.z), dir, 34 if e.get("heavy", false) else 18, 1.0)
 				cam.shake(0.65 if e.get("heavy", false) else 0.4)
-				hud.tint(Color(0.63, 0, 0), 0.9, 0.22)
+				# R6 (sensacao-combate.md §9): vermelho forte e curto; mais forte com empurrão
+				hud.tint(Color(0.7, 0, 0), 0.83 if e.get("heavy", false) or e.get("knock", false) else 0.67, 0.22)
 				if v != null:
 					v.hurt_n += 1
 					v.flash = 1.0

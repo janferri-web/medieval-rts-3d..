@@ -1,5 +1,5 @@
 {
- "_doc": "Tabela de eventos de som da Missão 1 (design/audio/som-missao1.md). Caminhos relativos a res://audio/. volume_db relativo ao bus; max = instâncias simultâneas do evento; prioridade 0..100 (rouba voz de prioridade menor); pitch = variação ± (padrão 0,05); tom = escala de altura fixa; intervalo = s mínimos entre dois disparos; dist_max/unidade = atenuação 3D (m); abafa = abaixa Ambiente e Música por dur s.",
+ "_doc": "Tabela de eventos de som da Missão 1 (design/audio/som-missao1.md). Caminhos relativos a res://audio/. volume_db relativo ao bus; max = instâncias simultâneas do evento; prioridade 0..100 (rouba voz de prioridade menor); pitch = variação ± (padrão 0,05); tom = escala de altura fixa; intervalo = s mínimos entre dois disparos; dist_max/unidade = atenuação 3D (m); abafa = abaixa Ambiente e Música por dur s. Calibrado por fonte/medir_mix.py --aplicar (alvos LUFS por categoria).",
  "versao": 1,
  "barramentos": {
   "SFX": 0.0,
@@ -19,7 +19,7 @@
     "sfx/esp_corte_leve_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": -0.1,
    "max": 4,
    "prioridade": 50,
    "dist_max": 30,
@@ -33,7 +33,7 @@
     "sfx/esp_corte_pesado_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": -1.3,
    "max": 3,
    "prioridade": 55,
    "dist_max": 35,
@@ -47,7 +47,7 @@
     "sfx/esp_acerto_carne_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -3.0,
+   "volume_db": 3.8,
    "max": 4,
    "prioridade": 80,
    "dist_max": 45,
@@ -61,7 +61,7 @@
     "sfx/esp_acerto_armadura_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": 4.1,
    "max": 3,
    "prioridade": 80,
    "dist_max": 45,
@@ -75,7 +75,7 @@
     "sfx/esp_acerto_madeira_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": 1.9,
    "max": 3,
    "prioridade": 70,
    "dist_max": 40,
@@ -90,7 +90,7 @@
     "sfx/esp_bloqueio_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": 1.7,
    "max": 3,
    "prioridade": 85,
    "dist_max": 50,
@@ -105,7 +105,7 @@
     "sfx/esp_bloqueio_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -7.0,
+   "volume_db": 1.7,
    "max": 2,
    "prioridade": 70,
    "tom": 0.88,
@@ -121,15 +121,15 @@
     "sfx/esp_aparo_perfeito_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -2.0,
+   "volume_db": -1.0,
    "max": 2,
    "prioridade": 95,
    "pitch": 0.03,
    "dist_max": 60,
    "unidade": 6,
    "abafa": {
-    "db": -6,
-    "dur": 0.5
+    "db": -6.0,
+    "dur": 0.3
    }
   },
   "espada.brilho": {
@@ -138,9 +138,9 @@
     "sfx/esp_brilho_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": -1.7,
    "max": 2,
-   "prioridade": 90,
+   "prioridade": 96,
    "pitch": 0.02,
    "dist_max": 50,
    "unidade": 6,
@@ -153,7 +153,7 @@
     "sfx/esp_quebra_guarda_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -2.0,
+   "volume_db": 4.9,
    "max": 2,
    "prioridade": 90,
    "dist_max": 50,
@@ -165,7 +165,7 @@
     "sfx/esp_postura_quebra_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -2.0,
+   "volume_db": 4.4,
    "max": 2,
    "prioridade": 90,
    "dist_max": 55,
@@ -181,15 +181,15 @@
     "sfx/esp_execucao_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -2.0,
+   "volume_db": 2.6,
    "max": 1,
    "prioridade": 100,
    "pitch": 0.03,
    "dist_max": 60,
    "unidade": 6,
    "abafa": {
-    "db": -10,
-    "dur": 1.2
+    "db": -12.0,
+    "dur": 1.0
    }
   },
   "corpo.chute": {
@@ -199,7 +199,7 @@
     "sfx/chute_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": 6.0,
    "max": 2,
    "prioridade": 65,
    "dist_max": 35,
@@ -212,7 +212,7 @@
     "sfx/esquiva_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -7.0,
+   "volume_db": -0.3,
    "max": 2,
    "prioridade": 45,
    "dist_max": 25,
@@ -223,7 +223,7 @@
     "sfx/esquiva_perfeita.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": -9.5,
    "max": 1,
    "prioridade": 90,
    "pitch": 0.0,
@@ -239,7 +239,7 @@
     "sfx/pulo_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -12.0,
+   "volume_db": -0.7,
    "max": 2,
    "prioridade": 40,
    "dist_max": 25,
@@ -252,7 +252,7 @@
     "sfx/aterrissar_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -9.0,
+   "volume_db": 3.2,
    "max": 3,
    "prioridade": 45,
    "dist_max": 30,
@@ -265,7 +265,7 @@
     "sfx/aterrissar_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": 3.2,
    "max": 2,
    "prioridade": 55,
    "tom": 0.85,
@@ -278,7 +278,7 @@
     "sfx/morte_corpo_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": 1.6,
    "max": 3,
    "prioridade": 60,
    "dist_max": 40,
@@ -291,7 +291,7 @@
     "sfx/dano_heroi_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": 0.1,
    "max": 2,
    "prioridade": 85,
    "posicional": false,
@@ -304,7 +304,7 @@
     "sfx/dano_heroi_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": 0.1,
    "max": 2,
    "prioridade": 88,
    "tom": 0.9,
@@ -317,7 +317,7 @@
     "sfx/respiracao_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -9.0,
+   "volume_db": 0.5,
    "max": 1,
    "prioridade": 60,
    "pitch": 0.03,
@@ -330,7 +330,7 @@
     "sfx/morte_heroi.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -2.0,
+   "volume_db": 0.8,
    "max": 1,
    "prioridade": 100,
    "pitch": 0.0,
@@ -348,7 +348,7 @@
     "sfx/passo_terra_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -15.0,
+   "volume_db": -0.4,
    "max": 6,
    "prioridade": 20,
    "pitch": 0.07,
@@ -364,7 +364,7 @@
     "sfx/passo_folhas_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -15.0,
+   "volume_db": 0.5,
    "max": 6,
    "prioridade": 20,
    "pitch": 0.07,
@@ -380,7 +380,7 @@
     "sfx/passo_agua_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -13.0,
+   "volume_db": -4.8,
    "max": 6,
    "prioridade": 20,
    "pitch": 0.07,
@@ -396,11 +396,75 @@
     "sfx/passo_pedra_4.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -15.0,
+   "volume_db": 1.6,
    "max": 6,
    "prioridade": 20,
    "pitch": 0.07,
    "dist_max": 20,
+   "unidade": 2,
+   "intervalo": 0.06
+  },
+  "passo.lobo": {
+   "arquivos": [
+    "sfx/passo_lobo_1.ogg",
+    "sfx/passo_lobo_2.ogg",
+    "sfx/passo_lobo_3.ogg",
+    "sfx/passo_lobo_4.ogg"
+   ],
+   "bus": "SFX",
+   "volume_db": 0.9,
+   "max": 6,
+   "prioridade": 25,
+   "pitch": 0.08,
+   "dist_max": 25,
+   "unidade": 2,
+   "intervalo": 0.04
+  },
+  "passo.urso": {
+   "arquivos": [
+    "sfx/passo_urso_1.ogg",
+    "sfx/passo_urso_2.ogg",
+    "sfx/passo_urso_3.ogg"
+   ],
+   "bus": "SFX",
+   "volume_db": -3.7,
+   "max": 2,
+   "prioridade": 45,
+   "pitch": 0.05,
+   "dist_max": 45,
+   "unidade": 4,
+   "intervalo": 0.15
+  },
+  "passo.javali": {
+   "arquivos": [
+    "sfx/passo_urso_1.ogg",
+    "sfx/passo_urso_2.ogg",
+    "sfx/passo_urso_3.ogg"
+   ],
+   "bus": "SFX",
+   "volume_db": -3.7,
+   "max": 2,
+   "prioridade": 35,
+   "pitch": 0.05,
+   "tom": 1.35,
+   "dist_max": 35,
+   "unidade": 3,
+   "intervalo": 0.1
+  },
+  "passo.guerreiro": {
+   "arquivos": [
+    "sfx/passo_terra_1.ogg",
+    "sfx/passo_terra_2.ogg",
+    "sfx/passo_terra_3.ogg",
+    "sfx/passo_terra_4.ogg"
+   ],
+   "bus": "SFX",
+   "volume_db": 2.6,
+   "max": 4,
+   "prioridade": 22,
+   "pitch": 0.07,
+   "tom": 0.92,
+   "dist_max": 25,
    "unidade": 2,
    "intervalo": 0.06
   },
@@ -410,7 +474,7 @@
     "sfx/lobo_uivo_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": -3.1,
    "max": 2,
    "prioridade": 60,
    "pitch": 0.06,
@@ -425,7 +489,7 @@
     "sfx/lobo_mordida_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": 1.0,
    "max": 3,
    "prioridade": 70,
    "dist_max": 35,
@@ -437,7 +501,7 @@
     "sfx/lobo_ganido_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": -7.0,
    "max": 2,
    "prioridade": 55,
    "dist_max": 35,
@@ -450,7 +514,7 @@
     "sfx/javali_grunhido_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": -1.6,
    "max": 2,
    "prioridade": 55,
    "dist_max": 40,
@@ -463,11 +527,16 @@
     "sfx/javali_investida_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -3.0,
+   "volume_db": -2.1,
    "max": 1,
-   "prioridade": 80,
+   "prioridade": 92,
    "dist_max": 60,
-   "unidade": 5
+   "unidade": 5,
+   "abafa": {
+    "db": -8.0,
+    "dur": 1.0
+   },
+   "nota": "aviso: fura a música (prioridade alta + abafa Ambiente/Música)"
   },
   "urso.rugido": {
    "arquivos": [
@@ -475,12 +544,17 @@
     "sfx/urso_rugido_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -2.0,
+   "volume_db": 1.0,
    "max": 1,
-   "prioridade": 85,
+   "prioridade": 93,
    "dist_max": 90,
    "unidade": 8,
-   "intervalo": 1.0
+   "intervalo": 1.0,
+   "abafa": {
+    "db": -8.0,
+    "dur": 1.5
+   },
+   "nota": "aviso: fura a música (prioridade alta + abafa Ambiente/Música)"
   },
   "urso.patada": {
    "arquivos": [
@@ -488,7 +562,7 @@
     "sfx/urso_patada_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": -0.1,
    "max": 2,
    "prioridade": 75,
    "dist_max": 45,
@@ -500,7 +574,7 @@
     "sfx/vibora_sibilo_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": -3.4,
    "max": 2,
    "prioridade": 65,
    "dist_max": 20,
@@ -514,7 +588,7 @@
     "sfx/aranha_passos_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -1.0,
+   "volume_db": 2.4,
    "max": 2,
    "prioridade": 50,
    "dist_max": 30,
@@ -528,12 +602,17 @@
     "sfx/aranha_passos_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": 1.0,
+   "volume_db": 4.9,
    "max": 1,
-   "prioridade": 75,
+   "prioridade": 90,
    "tom": 0.8,
    "dist_max": 40,
-   "unidade": 4
+   "unidade": 4,
+   "abafa": {
+    "db": -6.0,
+    "dur": 0.8
+   },
+   "nota": "aviso: fura a música (prioridade alta + abafa Ambiente/Música)"
   },
   "aranha.cuspe": {
    "arquivos": [
@@ -541,7 +620,7 @@
     "sfx/aranha_cuspe_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -5.0,
+   "volume_db": 0.5,
    "max": 2,
    "prioridade": 70,
    "dist_max": 40,
@@ -554,7 +633,7 @@
     "sfx/centopeia_chocalho_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": 0.0,
+   "volume_db": -0.2,
    "max": 2,
    "prioridade": 75,
    "dist_max": 60,
@@ -568,12 +647,17 @@
     "sfx/centopeia_chocalho_3.ogg"
    ],
    "bus": "SFX",
-   "volume_db": 2.0,
+   "volume_db": 2.3,
    "max": 1,
-   "prioridade": 85,
+   "prioridade": 94,
    "tom": 0.85,
    "dist_max": 70,
-   "unidade": 6
+   "unidade": 6,
+   "abafa": {
+    "db": -8.0,
+    "dur": 1.0
+   },
+   "nota": "aviso: fura a música (prioridade alta + abafa Ambiente/Música)"
   },
   "perigo.pedras": {
    "arquivos": [
@@ -581,18 +665,23 @@
     "sfx/pedras_rolando_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -3.0,
+   "volume_db": 3.3,
    "max": 2,
-   "prioridade": 80,
+   "prioridade": 90,
    "dist_max": 70,
-   "unidade": 6
+   "unidade": 6,
+   "abafa": {
+    "db": -6.0,
+    "dur": 1.2
+   },
+   "nota": "aviso: fura a música (prioridade alta + abafa Ambiente/Música)"
   },
   "perigo.enxame": {
    "arquivos": [
     "sfx/enxame_laco.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": 0.4,
    "max": 2,
    "prioridade": 50,
    "pitch": 0.0,
@@ -605,7 +694,7 @@
     "sfx/fogo_laco.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -11.0,
+   "volume_db": -1.9,
    "max": 4,
    "prioridade": 45,
    "pitch": 0.0,
@@ -618,7 +707,7 @@
     "sfx/fogo_acende.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": -1.9,
    "max": 2,
    "prioridade": 70,
    "dist_max": 45,
@@ -630,7 +719,7 @@
     "sfx/rede_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": 0.7,
    "max": 1,
    "prioridade": 85,
    "dist_max": 35,
@@ -642,7 +731,7 @@
     "sfx/estacas_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -2.0,
+   "volume_db": 3.0,
    "max": 1,
    "prioridade": 90,
    "dist_max": 35,
@@ -654,11 +743,16 @@
     "sfx/tora_balanco_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -3.0,
+   "volume_db": 3.1,
    "max": 2,
-   "prioridade": 80,
+   "prioridade": 88,
    "dist_max": 45,
-   "unidade": 4
+   "unidade": 4,
+   "abafa": {
+    "db": -5.0,
+    "dur": 0.8
+   },
+   "nota": "aviso: fura a música (prioridade alta + abafa Ambiente/Música)"
   },
   "perigo.sininhos": {
    "arquivos": [
@@ -666,7 +760,7 @@
     "sfx/sininhos_2.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -7.0,
+   "volume_db": -5.6,
    "max": 1,
    "prioridade": 60,
    "pitch": 0.02,
@@ -679,7 +773,7 @@
     "sfx/veneno.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -8.0,
+   "volume_db": -1.6,
    "max": 1,
    "prioridade": 60,
    "dist_max": 25,
@@ -691,7 +785,7 @@
     "sfx/ui_vaga.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -6.0,
+   "volume_db": -1.9,
    "max": 1,
    "prioridade": 95,
    "pitch": 0.0,
@@ -702,18 +796,31 @@
     "sfx/ui_pedra_acesa.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": -3.9,
    "max": 1,
    "prioridade": 95,
    "pitch": 0.0,
    "posicional": false
+  },
+  "ui.renascer": {
+   "arquivos": [
+    "sfx/ui_pedra_acesa.ogg"
+   ],
+   "bus": "SFX",
+   "volume_db": -7.9,
+   "max": 1,
+   "prioridade": 95,
+   "pitch": 0.0,
+   "posicional": false,
+   "nota": "volta à Pedra depois da morte: a Pedra acesa, mais baixo e mais grave",
+   "tom": 0.9
   },
   "ui.titulo": {
    "arquivos": [
     "sfx/ui_titulo.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -3.0,
+   "volume_db": -2.7,
    "max": 1,
    "prioridade": 100,
    "pitch": 0.0,
@@ -724,7 +831,7 @@
     "sfx/ui_chegada.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -3.0,
+   "volume_db": -3.1,
    "max": 1,
    "prioridade": 100,
    "pitch": 0.0,
@@ -739,7 +846,7 @@
     "sfx/ui_falha.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -3.0,
+   "volume_db": -0.9,
    "max": 1,
    "prioridade": 100,
    "pitch": 0.0,
@@ -754,7 +861,7 @@
     "sfx/ui_coleta.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -8.0,
+   "volume_db": -7.9,
    "max": 2,
    "prioridade": 60,
    "pitch": 0.02,
@@ -766,7 +873,7 @@
     "sfx/cura.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -7.0,
+   "volume_db": -8.4,
    "max": 1,
    "prioridade": 60,
    "pitch": 0.0,
@@ -777,7 +884,7 @@
     "sfx/enfeiticada.ogg"
    ],
    "bus": "SFX",
-   "volume_db": -4.0,
+   "volume_db": -0.4,
    "max": 1,
    "prioridade": 90,
    "pitch": 0.0,
@@ -814,11 +921,11 @@
  "ambientes": {
   "floresta": {
    "arquivo": "amb/amb_floresta.ogg",
-   "volume_db": -3.0
+   "volume_db": -1.8
   },
   "nevoa": {
    "arquivo": "amb/amb_nevoa.ogg",
-   "volume_db": -2.0
+   "volume_db": -4.7
   }
  },
  "troca_ambiente_s": 2.5,
@@ -827,27 +934,27 @@
    "tensao": {
     "arquivo": "amb/amb_tensao.ogg",
     "bus": "Ambiente",
-    "volume_db": -6.0,
+    "volume_db": -5.6,
     "de": 0.0,
     "ate": 0.3
    },
    "drone": {
     "arquivo": "amb/mus_drone.ogg",
     "bus": "Música",
-    "volume_db": -6.0,
-    "de": 0.15,
+    "volume_db": -12.3,
+    "de": 0.2,
     "ate": 0.6
    },
    "taiko": {
     "arquivo": "amb/mus_taiko.ogg",
     "bus": "Música",
-    "volume_db": -3.0,
-    "de": 0.4,
-    "ate": 0.9
+    "volume_db": -9.3,
+    "de": 0.6,
+    "ate": 0.95
    }
   },
-  "sobe_s": 1.5,
-  "desce_s": 5.0,
+  "sobe_s": 1.2,
+  "desce_s": 3.0,
   "para_apos_s": 6.0
  },
  "acerto_por_modelo": {

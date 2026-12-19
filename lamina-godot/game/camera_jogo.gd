@@ -7,7 +7,7 @@ extends RefCounted
 ## baixa na mira do arco e faz o plano lateral da execução.
 
 ## valores de design/gdd/sensacao-combate.md (câmera mais perto: herói a 40–50 % da altura da tela no duelo)
-const CAM := {"dist": 3.9, "height": 1.55, "shoulder": 0.32, "pitch": 0.20, "crowd": 0.45, "crowdMax": 2.0, "fov": 47.0, "fovPortrait": 70.0, "explore": -0.5, "duelAngle": 0.70, "duelDist": 0.5, "dead": 0.5, "lockDist": 0.15, "crowdFov": 1.5, "crowdFovMax": 6.0, "occlusion": 0.30, "occlusionRate": 6.0, "colMin": 1.2}
+const CAM := {"dist": 3.9, "height": 1.55, "shoulder": 0.32, "pitch": 0.20, "crowd": 0.45, "crowdMax": 2.0, "fov": 47.0, "fovPortrait": 70.0, "explore": -0.5, "duelAngle": 0.70, "duelDist": 0.5, "dead": 0.5, "lockDist": 0.15, "crowdFov": 1.5, "crowdFovMax": 6.0, "occlusion": 0.30, "occlusionRate": 6.0, "colMin": 1.2, "colObstMin": 0.22}
 
 var camera: Camera3D
 var terreno = null   # sim/jornada/terreno.gd
@@ -106,12 +106,17 @@ func avoid_jornada(pv: Vector3, d0: float, yw: float, pt: float) -> float:
 		if altura.call(x, z) + 0.3 > yy:
 			best = maxf(CAM.colMin, t - 0.3)
 			break
+		# paredes de mata do labirinto (bloqueio.u8): troncos colados, raízes, espinheiros
+		if terreno != null and t > 0.8 and yy < altura.call(x, z) + 3.5 and terreno.bloqueado(x, z):
+			best = maxf(CAM.colMin, t - 0.45)
+			break
 		t += 0.25
 	if terreno == null:
 		return best
 	terreno.perto(pv.x + dx * d0 * 0.5, pv.z + dz * d0 * 0.5, _near)
 	for o in _near.o:
-		if o.r < 0.75 or (o.get("h") != null and float(o.h) < 1.6):
+		# troncos finos também (antes só r ≥ 0,75): a câmera não entra em tronco (auditoria-1 item 10)
+		if o.r < CAM.colObstMin or (o.get("h") != null and float(o.h) < 1.6):
 			continue
 		var r: float = o.r + 0.25
 		var ox: float = o.x - pv.x

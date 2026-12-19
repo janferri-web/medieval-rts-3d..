@@ -32,8 +32,15 @@ static func _textura(caminho: String, lado := 512) -> Texture2D:
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
 
-static func _controle(tam: Vector2i) -> Image:
-	var f := FileAccess.open(TER + "t3d_controle.u32", FileAccess.READ)
+## Arquivo de mapa do Terrain3D: o da pasta da região (data/<regiao>/) se houver, senão o comum
+## (assets/cenario/terreno/). A Mata Sem Volta usa o mesmo terreno da Floresta: cai no comum.
+static func _mapa(pasta: String, arq: String) -> String:
+	if pasta != "" and (FileAccess.file_exists(pasta.path_join(arq)) or ResourceLoader.exists(pasta.path_join(arq))):
+		return pasta.path_join(arq)
+	return TER + arq
+
+static func _controle(tam: Vector2i, pasta := "") -> Image:
+	var f := FileAccess.open(_mapa(pasta, "t3d_controle.u32"), FileAccess.READ)
 	if f == null:
 		return null
 	var b := f.get_buffer(f.get_length())
@@ -42,10 +49,11 @@ static func _controle(tam: Vector2i) -> Image:
 		return null
 	return Image.create_from_data(tam.x, tam.y, false, Image.FORMAT_RF, b)
 
-static func _cor() -> Image:
-	if not ResourceLoader.exists(TER + "t3d_cor.png"):
+static func _cor(pasta := "") -> Image:
+	var arq := _mapa(pasta, "t3d_cor.png")
+	if not ResourceLoader.exists(arq):
 		return null
-	var t: Texture2D = load(TER + "t3d_cor.png")
+	var t: Texture2D = load(arq)
 	var im := t.get_image() if t != null else null
 	if im == null:
 		return null
@@ -55,7 +63,9 @@ static func _cor() -> Image:
 	return im
 
 ## Cria o Terrain3D (precisa estar na árvore para `importar`). Devolve o nó.
-static func terreno(pai: Node, info: Dictionary, pasta: String) -> Node3D:
+## `Q` = perfil de qualidade do celular (data/desempenho/qualidade.json; vazio no PC): sombra do chão e
+## níveis de detalhe da malha.
+static func terreno(pai: Node, info: Dictionary, pasta: String, Q: Dictionary = {}) -> Node3D:
 	var tex := []
 	for c in CAMADAS:
 		var a := _textura(TER + str(c.arq))
@@ -70,14 +80,19 @@ static func terreno(pai: Node, info: Dictionary, pasta: String) -> Node3D:
 		var R := TerrenoRegiao.TAMANHO_REGIAO
 		var w := ceili((x0 + int(info.nx) - 1) / R) * R - floori(x0 / R) * R
 		var h := ceili((z0 + int(info.nz) - 1) / R) * R - floori(z0 / R) * R
-		ctl = _controle(Vector2i(w, h))
-		cor = _cor()
+		ctl = _controle(Vector2i(w, h), pasta)
+		cor = _cor(pasta)
 		if cor != null and (cor.get_width() != w or cor.get_height() != h):
 			cor = null
 	else:
 		tex = tex.slice(0, 1)
 	var t := TerrenoRegiao.criar(info, pasta, tex, ctl, cor)
 	t.set("free_editor_textures", false)
+	if not Q.is_empty():
+		# sob as copas a sombra do próprio morro quase não aparece; ela custa ~1 passada do chão inteiro
+		t.set("cast_shadows", 1 if bool(Q.get("sombraTerreno", false)) else 0)
+		t.set("mesh_lods", int(Q.get("terrenoLods", 7)))
+		t.set("mesh_size", int(Q.get("terrenoMalha", 48)))
 	pai.add_child(t)
 	TerrenoRegiao.importar(t)
 	var mat = t.get("material")
@@ -86,7 +101,8 @@ static func terreno(pai: Node, info: Dictionary, pasta: String) -> Node3D:
 	return t
 
 ## Sol, céu, neblina e ambiente. Devolve o sol (para seguir o herói com a sombra).
-static func luz(pai: Node, amb: Dictionary, celular := false) -> DirectionalLight3D:
+## `Q` = perfil de qualidade do celular (vazio no PC): distância da sombra e fim da neblina.
+static func luz(pai: Node, amb: Dictionary, celular := false, Q: Dictionary = {}) -> DirectionalLight3D:
 	var sol := DirectionalLight3D.new()
 	sol.name = "Sol"
 	var S: Dictionary = amb.get("sol", {})
@@ -99,6 +115,8 @@ static func luz(pai: Node, amb: Dictionary, celular := false) -> DirectionalLigh
 	# 2 cascatas perto do herói (a sombra longe some na neblina); no celular, 1 cascata curta
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if celular else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = 32.0 if celular else 45.0
+	if Q.has("sombraDist"):
+		sol.directional_shadow_max_distance = float(Q.sombraDist)
 	sol.shadow_bias = float(SG.get("shadow_bias", 0.03))
 	sol.shadow_normal_bias = float(SG.get("shadow_normal_bias", 0.3)) * 2.0
 	sol.shadow_blur = 1.5
@@ -111,6 +129,10 @@ static func luz(pai: Node, amb: Dictionary, celular := false) -> DirectionalLigh
 	var C: Dictionary = amb.get("ceu", {})
 	var cs: Array = C.get("sol", [0.45, 0.5, -0.74])
 	mat.set_shader_parameter("sol", Vector3(cs[0], cs[1], cs[2]).normalized())
+	for par in [["baixo", "baixo_lin"], ["meio", "meio_lin"], ["topo", "topo_lin"], ["nuvem", "nuvem_lin"]]:
+		var v = C.get(par[1])
+		if v is Array and v.size() >= 3:
+			mat.set_shader_parameter(par[0], Vector3(float(v[0]), float(v[1]), float(v[2])))
 	ceu.sky_material = mat
 	ceu.process_mode = Sky.PROCESS_MODE_QUALITY
 	ceu.radiance_size = Sky.RADIANCE_SIZE_32
@@ -134,6 +156,9 @@ static func luz(pai: Node, amb: Dictionary, celular := false) -> DirectionalLigh
 	env.fog_density = float(NG.get("densidade", 1.0))
 	env.fog_depth_begin = float(NG.get("inicio", 0.0))
 	env.fog_depth_end = float(NG.get("fimCelular", 175.0)) if celular else float(NG.get("fim", 225.0))
+	if Q.has("neblinaFim"):
+		# nada é desenhado além da neblina (vegLonge ≤ neblinaFim): a névoa esconde o corte
+		env.fog_depth_end = float(Q.neblinaFim) if str(Q.get("_nome", "")) == "alto" else minf(env.fog_depth_end, float(Q.neblinaFim))
 	env.fog_depth_curve = float(NG.get("curva", 0.8))
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
@@ -146,7 +171,8 @@ static func luz(pai: Node, amb: Dictionary, celular := false) -> DirectionalLigh
 ## (lodDist / longe). No celular: distâncias menores, só o sub-bosque marcado `baixa`, sem sombra no
 ## sub-bosque. Devolve {nos, instancias, luzes}.
 ## `limpar` = [x, z, raio]: sem sub-bosque nesse círculo (a arena de testes na Clareira).
-static func cenario(pai: Node, pasta: String, celular := false, limpar: Array = []) -> Dictionary:
+## `Q` = perfil de qualidade do celular (vazio no PC): manda em longeCelular/lodCelular/celulaCelular.
+static func cenario(pai: Node, pasta: String, celular := false, limpar: Array = [], Q: Dictionary = {}) -> Dictionary:
 	var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(pasta.path_join("cenario.json")))
 	var amb: Dictionary = {}
 	if FileAccess.file_exists(pasta.path_join("ambiente.json")):
@@ -157,6 +183,16 @@ static func cenario(pai: Node, pasta: String, celular := false, limpar: Array = 
 	pai.add_child(raiz)
 	var k_longe := 0.75 if celular else 1.0
 	var longe_cons := float(V.get("construcoesLonge", 230.0)) * k_longe
+	# celular (auditoria-1 item 3: ≤ 200 draw calls): teto de distância da vegetação e das construções,
+	# células maiores (menos nós) e LOD mais perto
+	# o perfil só aperta: nunca desenha mais longe que o dado da região (ambiente.json do Mapa)
+	var teto := minf(float(Q.get("vegLonge", 1.0e9)), float(V.get("longeCelular", 90.0))) if celular else 1.0e9
+	var teto_lod := minf(float(Q.get("vegLod", 1.0e9)), float(V.get("lodCelular", 35.0))) if celular else 1.0e9
+	if celular and str(Q.get("_nome", "")) == "alto":
+		teto = float(Q.get("vegLonge", teto))
+		teto_lod = float(Q.get("vegLod", teto_lod))
+	longe_cons = minf(longe_cons, float(Q.get("construcoesLonge", V.get("construcoesLongeCelular", 120.0))) if celular else longe_cons)
+	var sombra_arvores := bool(Q.get("sombraArvores", true))
 	var sub_celular: Array = V.get("subBosqueCelular", [])
 	var nos := 0
 	# --- construções e água
@@ -193,10 +229,17 @@ static func cenario(pai: Node, pasta: String, celular := false, limpar: Array = 
 		var lodm: Mesh = null
 		if g.get("lod") != null:
 			lodm = _malha_de(c.pecas[g.lod])
-		var longe := float(g.longe) * k_longe
-		var lod_d := float(g.lodDist) * k_longe if g.get("lodDist") != null else 0.0
+		var longe := minf(float(g.longe) * k_longe, teto)
+		var lod_d := minf(float(g.lodDist) * k_longe, teto_lod) if g.get("lodDist") != null else 0.0
 		# células pequenas onde há troca de malha (a troca é por célula, não por árvore)
 		var cel := 32.0 if lodm != null else float(g.get("celula", 40.0))
+		if celular:
+			if lodm != null:
+				# MAP-06: a troca de LOD é por célula; com célula de 64 m toda árvore da célula do herói
+				# fica cheia (cedro: 3,2 mil tri). Grupos com LOD usam célula menor (vegCelulaLod / celulaLodCelular).
+				cel = maxf(cel, float(Q.get("vegCelulaLod", V.get("celulaLodCelular", 48.0))))
+			else:
+				cel = maxf(cel, float(Q.get("vegCelula", V.get("celulaCelular", 48.0))))
 		var porCel := {}
 		for row in g.dados:
 			if celular and sub and (not sub_celular.has(especie) or float(row[iB]) < 0.5):
@@ -247,8 +290,10 @@ static func cenario(pai: Node, pasta: String, celular := false, limpar: Array = 
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					else:
 						mmi.visibility_range_end = longe
-					if sub or especie == "flowers":
+					if sub or especie == "flowers" or (celular and nivel == 0 and lodm == null) or not sombra_arvores:
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					# nome legível para o raio-x (tools/qa/medir_trechos.gd)
+					mmi.name = "%s_n%d_s%d_%d_%d" % [pk, nivel, s, key.x, key.y]
 					raiz.add_child(mmi)
 					nos += 1
 			ninst += rows.size()

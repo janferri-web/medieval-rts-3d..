@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/audio/video_som.gd" id="1_s"]
+
+[node name="VideoSom" type="Node3D"]
+script = ExtResource("1_s")

@@ -19,6 +19,9 @@ uniform float frequencia = 1.1;
 uniform float variacao_cor = 0.14;
 /// luz que atravessa a folha vista contra o sol (multiplica o albedo)
 uniform vec3 translucencia = vec3(0.45, 0.5, 0.2);
+/// folha a menos disto (m) da câmera some: a câmera colada no bambu ou na copa não cobre a tela
+/// (legibilidade e overdraw no celular; production/qa/plano-celular.md §3)
+uniform float corte_perto = 1.5;
 
 varying float v_var;
 
@@ -37,6 +40,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (length(VERTEX) < corte_perto) {
+		discard;
+	}
 	vec4 tx = texture(albedo_tex, UV);
 	vec3 c = tx.rgb * COLOR.rgb;
 	// variação: mais clara/amarelada num sentido, mais escura/azulada no outro
