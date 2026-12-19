@@ -1,5 +1,9 @@
 # Missão 1 — «A Mata Sem Volta» (brief canônico, v2)
 
+> **CONGELADO (2026-12-19, decisão do usuário):** nada de conteúdo novo neste brief até a Fatia Jogável
+> rodar no celular do usuário. O que entra agora está em `production/direcao/plano-fatia-jogavel.md` §2;
+> o resto deste brief continua valendo como alvo da missão completa, para depois da fatia.
+
 > **v2 — decisão do usuário (2026-12-19, substitui a v1):** a Missão 1 é só **sobreviver e chegar ao fim**
 > de uma floresta mortal. **Sem conversas, sem NPCs para interagir, sem cenas de diálogo.** O que acontece
 > depois fica para a Missão 2. Muito combate do início ao fim (criaturas e guerreiros de outros clãs).
