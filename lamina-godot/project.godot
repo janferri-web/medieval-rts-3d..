@@ -8,6 +8,7 @@ config/name="Lâmina — Jornada Samurai"
 config/description="RPG de ação samurai em terceira pessoa."
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://assets/icones/andarilho.png"
 
 [display]
 
@@ -32,3 +33,7 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
+
+[autoload]
+
+Entrada="*res://game/entrada.gd"

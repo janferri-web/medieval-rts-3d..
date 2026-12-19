@@ -17,8 +17,10 @@ static func ler_f32(caminho: String) -> PackedFloat32Array:
 	return f.get_buffer(f.get_length()).to_float32_array()
 
 ## Cria o nó Terrain3D com o relevo. `info` = regiao.json["terreno"]; `pasta` = res://data/<regiao>.
-## `texturas` = Array de Dictionary { albedo: Texture2D, normal: Texture2D (ou null), escala: float }.
-static func criar(info: Dictionary, pasta: String, texturas: Array = [], controle: Image = null) -> Node3D:
+## `texturas` = Array de Dictionary { albedo: Texture2D, normal: Texture2D (ou null), escala: float,
+## cor: Color (tinta da camada, opcional) }. `controle`/`cor` = mapas do Terrain3D já alinhados à grade
+## das regiões (assets/cenario/terreno/t3d_controle.u32 e t3d_cor.png), ou null.
+static func criar(info: Dictionary, pasta: String, texturas: Array = [], controle: Image = null, cor: Image = null) -> Node3D:
 	var nx: int = int(info.nx)
 	var nz: int = int(info.nz)
 	var x0: float = float(info.x0)
@@ -43,7 +45,7 @@ static func criar(info: Dictionary, pasta: String, texturas: Array = [], control
 		for i in w:
 			var ii := clampi(i - ox, 0, nx - 1)
 			img.set_pixel(i, j, Color(H[jj * nx + ii], 0, 0))
-	var imgs: Array[Image] = [img, controle, null]
+	var imgs: Array[Image] = [img, controle, cor]
 	if controle != null and (controle.get_width() != w or controle.get_height() != h):
 		push_warning("terreno: mapa de controle com tamanho diferente (%dx%d, esperado %dx%d)" % [controle.get_width(), controle.get_height(), w, h])
 	# material e texturas
@@ -60,6 +62,8 @@ static func criar(info: Dictionary, pasta: String, texturas: Array = [], control
 		if d.get("normal") != null:
 			ta.set("normal_texture", d.normal)
 		ta.set("uv_scale", d.get("escala", 0.1))
+		if d.has("cor"):
+			ta.set("albedo_color", d.cor)
 		lista.append(ta)
 	assets.set("texture_list", lista)
 	t.set("assets", assets)
