@@ -1431,6 +1431,24 @@ Clipes a mais:
 
 #### 2.9.6 Corte da Missão 1 (ordem da Direção, auditoria 1, itens 6–8)
 
+> **Decisão do usuário (19/12/2026), substitui o teto de 15 clipes da Direção:**
+> - Cada personagem tem o seu próprio conjunto de animações de combate: o herói não precisa ter todas.
+> - O herói pode e deve ter **mais**: combos, formas de manusear a espada e tipos de ataque. Apertar □
+>   **não pode repetir sempre o mesmo golpe**.
+> - As **criaturas** precisam atacar e ser atacadas (reações). Os **guerreiros** do percurso também
+>   reagem aos golpes.
+> - Entram os **Mortos da Mata**, samurais mortos-vivos, como criatura e obstáculo, com combate próprio.
+>
+> **Ordem de trabalho do animador:**
+> 1. Variedade do □ do herói: cada passo da cadeia ganha 3 variantes com os mesmos tempos da sim; a cena
+>    sorteia sem repetir a anterior.
+> 2. Reações de todos (§2.9.7).
+> 3. Ataques das criaturas que faltam.
+> 4. Mortos da Mata.
+> 5. Combos novos.
+>
+> A lista «M2+» abaixo continua valendo para o que muda regra (arco, guarda-chuva, disco, meia-lua).
+
 **Entra na M1** (no máximo 15 clipes novos no total):
 - `hrShoulderCharge` (N20);
 - `hrGroundStab` (N19);
@@ -1469,6 +1487,52 @@ Clipes a mais:
 - O **cordão do elite** passa a **dourado** (não vermelho).
 - O vermelho fica só para «não dá para aparar», dano (R6/R1) e sangue.
 - Duração mínima de todo aviso: 0,35 s; o do arqueiro, 0,5 s.
+
+#### 2.9.7 Variedade e reações (pedido do usuário, 19/12)
+
+**Herói: o □ nunca repete.**
+- A sim continua decidindo o golpe da cadeia e os tempos. A cena escolhe uma de **3 variantes visuais** por
+  passo, com preparo, ativo e recuperação iguais: muda o ângulo do corte, a mão, a pegada e o passo.
+- Regra de sorteio: nunca a mesma variante duas vezes seguidas no mesmo passo. A variante depende também
+  da distância (perto = corte curto com o cabo; longe = corte com passo largo) e da direção do analógico.
+- Formas de manuseio por situação, sem mudar a regra:
+  - **pegada invertida** quando o inimigo está atrás (N7);
+  - **duas mãos, de cima**, contra pesados;
+  - **corte puxado** (retirando a lâmina) ao recuar;
+  - **estocada** quando o alvo está a mais de 2 m.
+- Combos novos (P2, pedem regra na sim): □□△ com giro, △△ com corte ascendente e descendente, □ + esquiva +
+  □ (corte de passagem).
+
+**Reações (todos os humanos `xx` e cada criatura):**
+- acerto leve de frente, acerto leve de costas, acerto pesado (recua 1 m);
+- postura quebrada (cambaleia, guarda aberta 1,2 s);
+- arremesso (E5), caído (`down`) e levantar;
+- morte: de frente, de costas e ajoelhando.
+- Criaturas: as mesmas classes, adaptadas ao corpo.
+  - Lobo: gane, encolhe e rola.
+  - Javali: tropeça de lado.
+  - Urso: se ergue nas patas de trás quando quebrado.
+  - Aranha: recolhe as patas.
+  - Centopeia: o segmento atingido se contorce.
+  - Víbora: se enrola.
+
+**Mortos da Mata (`cr.morto`)**, samurais mortos-vivos, presença P1 na M1:
+- **Corpo:** samurai de armadura podre, pele cinza-esverdeada, lâmina lascada. É o esqueleto de 58 ossos
+  dos humanos, com andar torto.
+- **Comportamento:**
+  - lentos (2,2 m/s), sem medo e sem rendição;
+  - **golpe leve não faz recuar**: só o pesado, o chute ou o aparo;
+  - **levantam de novo** 4 s depois de «morrer», a não ser que sejam terminados no chão (N19, Cravar no
+    Caído). Isso dá uso a N19 e é o «obstáculo» do caminho;
+  - em grupos de 2–4, perto de ruínas, do campo de batalha antigo e da névoa;
+  - acordam quando o herói passa a 10 m (saem do chão).
+- **Golpes:**
+  - corte de cima lento (preparo 0,8 s, aviso branco, dá para aparar);
+  - **agarrão**: o aviso é de **forma**, os braços abertos (sem cor). Esquivar; se pegar, 1,0 s preso e
+    12 de dano;
+  - investida em fileira, quando são 3 ou mais.
+- **Reações:** perdem um braço ou a cabeça com o golpe final (sem sangue vermelho: pó escuro e fumaça
+  verde-acinzentada, para não brigar com o vermelho dos avisos).
 
 ## 3. Fórmulas (Formulas)
 
