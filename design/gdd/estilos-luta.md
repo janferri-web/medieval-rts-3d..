@@ -1516,23 +1516,40 @@ Clipes a mais:
   - Centopeia: o segmento atingido se contorce.
   - Víbora: se enrola.
 
-**Mortos da Mata (`cr.morto`)**, samurais mortos-vivos, presença P1 na M1:
-- **Corpo:** samurai de armadura podre, pele cinza-esverdeada, lâmina lascada. É o esqueleto de 58 ossos
-  dos humanos, com andar torto.
-- **Comportamento:**
-  - lentos (2,2 m/s), sem medo e sem rendição;
-  - **golpe leve não faz recuar**: só o pesado, o chute ou o aparo;
-  - **levantam de novo** 4 s depois de «morrer», a não ser que sejam terminados no chão (N19, Cravar no
-    Caído). Isso dá uso a N19 e é o «obstáculo» do caminho;
-  - em grupos de 2–4, perto de ruínas, do campo de batalha antigo e da névoa;
-  - acordam quando o herói passa a 10 m (saem do chão).
-- **Golpes:**
-  - corte de cima lento (preparo 0,8 s, aviso branco, dá para aparar);
-  - **agarrão**: o aviso é de **forma**, os braços abertos (sem cor). Esquivar; se pegar, 1,0 s preso e
-    12 de dano;
-  - investida em fileira, quando são 3 ou mais.
-- **Reações:** perdem um braço ou a cabeça com o golpe final (sem sangue vermelho: pó escuro e fumaça
-  verde-acinzentada, para não brigar com o vermelho dos avisos).
+**Mortos da Mata (`cr.morto`)**, samurais tenebrosos da floresta. Revisão do usuário (19/12), que substitui
+a versão anterior: **zumbi só na aparência**. Não saem do chão nem levantam de novo; lutam como samurais.
+
+- **Corpo:** samurai de armadura podre, pele cinza-esverdeada, lâmina lascada, olhos apagados, postura torta.
+  Usa o esqueleto de 58 ossos dos humanos. 2–3 variações: com elmo, sem elmo, com lança quebrada.
+- **Papel:** guardiões da mata. O objetivo deles é **impedir que Haruki chegue ao fim**. Ficam **de pé em
+  postos** no caminho: pontes, passagens estreitas, ruínas, o campo de batalha antigo e a entrada do bosque
+  da névoa. Andam devagar em volta do posto ou ficam parados, imóveis como estátuas, até Haruki chegar perto.
+- **Território (não perseguem sem parar):**
+  - **atacam quando Haruki passa a ≤ 9 m** do posto;
+  - perseguem no máximo até **20 m do posto**. Passou disso, voltam andando para o posto e recuperam a
+    postura (a vida não);
+  - se Haruki sai da área, desistem em 3 s;
+  - não seguem Haruki por outras zonas.
+
+  Dá para **contornar** um posto por outro caminho do labirinto, ou atravessar correndo e aceitar a luta.
+- **Combate de samurai** (não de zumbi lento):
+  - velocidade normal de espadachim (3,2 m/s em luta);
+  - guarda de verdade: defendem, aparam às vezes (graduação: 15/25/35%);
+  - cadeias de 2–3 cortes com ritmo «quebrado» (uma pausa estranha antes do último, para enganar o aparo);
+  - **golpe vermelho** (não dá para aparar, E4) 1 vez a cada ~10 s;
+  - **agarrão:** o aviso é de forma, os braços abertos 0,6 s. Esquivar; se pegar, 1,0 s preso e 12 de dano;
+  - em grupos de 2–3, usam a dupla que se reveza (E6).
+- **Golpe final:** ao morrer, a cabeça ou um braço cai, com pó escuro e fumaça cinza-esverdeada (sem sangue
+  vermelho, para não brigar com o vermelho dos avisos). Ficam mortos.
+- **Reações:** as genéricas `xx` (acerto leve e pesado, postura quebrada, arremesso, morte), com um tremor
+  próprio.
+- **Clipes próprios:**
+  - `mtIdle` (parado, balançando de leve) e `mtWalk` (passo arrastado, só fora de luta);
+  - `mtGuard`;
+  - `mtCut1`, `mtCut2`, `mtCut3` (a cadeia quebrada);
+  - `mtRed` (golpe vermelho) e `mtGrab` (braços abertos → bote → segura);
+  - `mtReturn` (volta ao posto);
+  - `mtDeath` (cabeça ou braço caindo).
 
 ## 3. Fórmulas (Formulas)
 
