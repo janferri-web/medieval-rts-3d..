@@ -50,6 +50,45 @@
   A bússola do HUD aponta só a **direção geral** da Torre Final, não o caminho.
 - Tamanho: cabe na área da Floresta dos Antigos (mesmo terreno), com paredes novas e cenário próprio.
 
+## 3b. Ambientação: uma aventura pela mata (pedido do usuário, 19/12/2026)
+
+A travessia tem que parecer uma **aventura de verdade** até a parte final da floresta: a mata muda de cara
+pelo caminho. Cada zona tem **relevo, vegetação, cor, luz, névoa e som próprios**. A posição no mapa diz a
+zona, e o jogador reconhece onde está sem texto.
+
+| Zona | Onde | Cara | Jogo |
+|---|---|---|---|
+| **Orla de bambu** | largada (sul) | bambu alto e claro, chão de folhas secas, luz filtrada | entrada calma, primeiros lobos |
+| **Mata velha** | centro-sul | troncos enormes, raízes, musgo, copa fechada, escura | labirinto apertado, aranhas e víboras |
+| **Campina aberta** | oeste | capim alto dourado, poucas árvores, céu à vista | arqueiros e lobos te veem de longe; fogo no capim |
+| **Rio e riachos** | atravessa o mapa | rio largo com 2–3 pontes (pedra, corda, tronco), riachos rasos, cachoeira | víboras, travessias, javali na lama |
+| **Pedreiras** | leste | rocha nua, pedras soltas, pinheiros tortos, pouco verde | pedras rolando, urso, ecos |
+| **Penhasco** | norte-leste | trilha na beira de um paredão, vista longa da mata e da Torre Final | estreito, sem fuga; quedas matam |
+| **Campo de batalha antigo** | centro-norte | estandartes rasgados, lâminas enferrujadas, terra cinza | Mortos da Mata |
+| **Bosque da névoa** | perto da torre | árvores pálidas e retorcidas, névoa baixa, flores vermelhas | trilhas enfeitiçadas, centopeia |
+
+**Ciclo do dia** (como em outros jogos de mundo aberto):
+- O céu, o sol, a lua, a luz, a névoa e o som mudam com a hora.
+- **Um dia inteiro dura ~20 min reais.** A missão (20–30 min) começa no **amanhecer**, passa pelo dia e
+  pela **tarde** e pode entrar na **noite**.
+- Etapas, com transições suaves (sem cortes):
+  - **amanhecer:** rosa-alaranjado, névoa baixa e densa, pássaros acordando;
+  - **dia:** luz branca e alta, sombras curtas;
+  - **tarde:** sol baixo e dourado, sombras longas;
+  - **anoitecer:** céu laranja → roxo, primeiras estrelas, insetos;
+  - **noite:** lua azulada, estrelas, névoa clara sob a lua.
+- **Noite jogável:**
+  - o herói e os avisos continuam legíveis (teste de cinza do art bible §6);
+  - a lua ilumina;
+  - fogueiras de candidatos e lanternas de pedra (marcos) brilham;
+  - os olhos das criaturas refletem.
+- **Regra:** a hora **não muda a sim** (combate e IA iguais), só o visual e o som. Exceção futura: M2+.
+- A tabela de dados por hora (cores, intensidades) vai em `data/mata_sem_volta/ambiente.json` (`ciclo`).
+
+**Celular:**
+- o ciclo não pode custar desempenho: uma luz direcional + ambiente, céu por shader, sem sombras extras;
+- orçamento do modo celular: ≤ 200 chamadas de desenho e ≤ 400 mil primitivas.
+
 ## 4. Inimigos (muito combate, ritmo do início ao fim)
 **Guerreiros de outros clãs** (sem falas; estilo de luta próprio por clã/arquétipo — `design/gdd/estilos-luta.md`):
 | id | Quem | Estilo (modelo base) |
