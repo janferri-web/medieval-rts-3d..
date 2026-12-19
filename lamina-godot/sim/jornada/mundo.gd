@@ -570,7 +570,8 @@ static func descansar(w, s, api) -> void:
 static func renascer(w, api) -> void:
 	var J = w.jornada
 	var p = w.player
-	var s = J.santuarios[0]
+	# sem santuário (ex.: a Mata Sem Volta, que só tem Pedras de Descanso): renasce no início da região
+	var s = J.santuarios[0] if J.santuarios.size() > 0 else {"id": "inicio", "x": J.regiao.inicio.x, "z": J.regiao.inicio.z, "rot": J.regiao.inicio.get("yaw", 0.0)}
 	for k in J.santuarios:
 		if k.id == J.checkpoint:
 			s = k
