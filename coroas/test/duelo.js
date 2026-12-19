@@ -1574,4 +1574,89 @@ function forceSwing(e, left, idx = 0) {
   }
 }
 
+// ---------------------------------------------------------------- cadeias novas e finalizações por direção
+// (design/gdd/golpes-combos.md: HH △△, RH correndo □△, DL esquiva + □; FC costas, FL lado, FN lança)
+{
+  const semTecnicas = (w) => {
+    w.rules = { tecnicas: true, golpesDe: () => new Set(["L1", "H", "K"]) };
+    w.player.inv = { tecnicas: new Set(), ervas: 0 };
+  };
+  const swings = (evs) => evs.filter((e) => e.type === "swing").map((e) => e.move);
+  const tank = (w) => {
+    for (const e of w.actors) if (e.team === "enemy") { e.hp = e.maxHp = 9999; e.maxPosture = 9999; e.F = { ...e.F, guard: 0, evade: 0 }; }
+  };
+  // △△ = Lua Partida (e o id do golpe fica no ator durante o golpe)
+  const lua = (gate) => {
+    const w = sandbox(["bruto"]);
+    tank(w);
+    if (gate) semTecnicas(w);
+    let i = 0, durante = null;
+    const evs = run(w, 2.0, (w2) => {
+      if (w2.player.state === "attack" && w2.player.move?.key === "HH") durante = w2.player.golpe;
+      const k = i++;
+      return k === 0 || k === 40 ? press("heavy") : emptyInput();
+    });
+    return { w, evs, durante };
+  };
+  const a = lua(false);
+  const hh = a.evs.filter((e) => e.type === "hit" && e.move === "HH");
+  assert.deepEqual(swings(a.evs).slice(0, 2), ["H", "HH"], "△△ = forte + Lua Partida: " + swings(a.evs));
+  assert.ok(hh.length === 1 && hh[0].dmg === 34, "Lua Partida acerta com 34");
+  assert.equal(a.durante, "HH", "p.golpe = HH durante o golpe");
+  assert.equal(a.w.player.golpe, null, "p.golpe volta a null");
+  const a2 = lua(true);
+  assert.ok(!swings(a2.evs).includes("HH"), "sem a técnica, △△ não sai Lua Partida");
+  // correndo □ e △ = Investida e Presa do Tigre
+  {
+    const w = sandbox(["soldado"], { dist: 12 });
+    tank(w);
+    let i = 0;
+    const evs = run(w, 2.0, () => {
+      const k = i++;
+      if (k < 40) return { ...emptyInput(), mz: 1, sprint: true, light: k === 39 };
+      return k === 40 + 28 ? press("heavy") : emptyInput();
+    });
+    assert.deepEqual(swings(evs).slice(0, 2), ["R", "RH"], "correndo □△ = Investida + Presa do Tigre: " + swings(evs));
+  }
+  // esquiva com direção e □ = Vento Cruzado; abaixar e □ continua sendo o Corte Ascendente
+  const vento = (mx, gate) => {
+    const w = sandbox(["soldado"], { dist: 3 });
+    tank(w);
+    if (gate) semTecnicas(w);
+    let i = 0;
+    const evs = run(w, 1.2, () => {
+      const k = i++;
+      if (k === 0) return { ...press("dodge"), mx };
+      return k === 22 ? press("light") : emptyInput();
+    });
+    return swings(evs)[0];
+  };
+  assert.equal(vento(1, false), "DL", "esquiva + □ = Vento Cruzado");
+  assert.equal(vento(0, false), "U", "abaixar + □ = Corte Ascendente");
+  assert.equal(vento(1, true), "L1", "sem a técnica, esquiva + □ = corte");
+  // finalizações: o herói em volta de um quebrado escolhe pela direção
+  const fim = (foe, px, pz, gate) => {
+    const w = sandbox([foe]);
+    const e = w.actors.find((x) => x.team === "enemy");
+    if (gate) semTecnicas(w);
+    e.state = "broken";
+    e.st = 0;
+    w.player.x = px;
+    w.player.z = pz;
+    let i = 0;
+    const evs = run(w, 1.4, () => (i++ === 0 ? press("light") : emptyInput()));
+    const st = evs.find((x) => x.type === "finisherStart"), f = evs.find((x) => x.type === "finisher");
+    return { kind: st?.kind, fk: f?.kind, dt: f && st ? f.t - st.t : null, alive: e.alive };
+  };
+  const frente = fim("soldado", 0, 0.6), costas = fim("soldado", 0, 3.9), lado = fim("soldado", 1.9, 2.4), lanca = fim("lanceiro", 0, 0.6), semT = fim("soldado", 1.9, 2.4, true);
+  log(`finalizações: frente ${frente.kind} ${frente.dt?.toFixed(2)} s, costas ${costas.kind} ${costas.dt?.toFixed(2)} s, lado ${lado.kind} ${lado.dt?.toFixed(2)} s, lança ${lanca.kind} ${lanca.dt?.toFixed(2)} s`);
+  assert.equal(frente.kind, "FF", "de frente: Fim do Duelo");
+  assert.equal(costas.kind, "FC", "pelas costas: Sombra Atrás");
+  assert.equal(lado.kind, "FL", "pelo lado: Corte do Vau");
+  assert.equal(lanca.kind, "FN", "lanceiro de frente: Quebra-Haste");
+  assert.equal(semT.kind, "FF", "sem a técnica: Fim do Duelo");
+  for (const r of [frente, costas, lado, lanca]) assert.ok(r.fk === r.kind && !r.alive, "a finalização mata: " + r.kind);
+  assert.ok(costas.dt < 0.4 && costas.dt < frente.dt, "pelas costas é mais rápida");
+}
+
 console.log("Duelo OK");

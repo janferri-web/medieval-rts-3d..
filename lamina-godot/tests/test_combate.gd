@@ -226,3 +226,92 @@ func test_inventario_e_equipar(A) -> bool:
 	var d: Dictionary = Equip.armaDerivada("andarilho")
 	A.ok(absf(d.inercia - 1.0) < 1e-6, "a katana do andarilho é a referência (inércia 1)")
 	return true
+
+
+# ---- cadeias novas e finalizações por direção (design/gdd/golpes-combos.md; espelha coroas/test/duelo.js)
+func _sem_tecnicas(w) -> void:
+	w.rules = {"tecnicas": true, "golpesDe": null}
+	w.player.inv = {"tecnicas": {}, "ervas": 0}
+
+
+func _swings(evs: Array) -> Array:
+	var out := []
+	for e in evs:
+		if e.type == "swing":
+			out.append(e.move)
+	return out
+
+
+func _tank(w) -> void:
+	for e in w.actors:
+		if e.team == "enemy":
+			e.hp = 9999.0
+			e.maxHp = 9999.0
+			e.maxPosture = 9999.0
+			e.F = e.F.duplicate()
+			e.F.guard = 0.0
+			e.F.evade = 0.0
+
+
+func test_cadeias_novas(A) -> bool:
+	var w = A.sandbox(["bruto"])
+	_tank(w)
+	var st := {"durante": null}
+	var evs: Array = A.run(w, 2.0, func(w2, i):
+		if w2.player.state == "attack" and w2.player.move != null and w2.player.move.key == "HH":
+			st.durante = w2.player.golpe
+		return A.press("heavy") if i == 0 or i == 40 else Sim.emptyInput())
+	var sw := _swings(evs)
+	A.ok(sw.size() >= 2 and sw[0] == "H" and sw[1] == "HH", "△△ = forte + Lua Partida: %s" % [sw])
+	A.ok(st.durante == "HH", "p.golpe = HH durante o golpe")
+	A.ok(w.player.golpe == null, "p.golpe volta a null")
+	var w2 = A.sandbox(["soldado"], {"dist": 12.0})
+	_tank(w2)
+	var evs2: Array = A.run(w2, 2.0, func(_w, i):
+		if i < 40:
+			return Sim.entrada({"mz": 1.0, "sprint": true, "light": i == 39})
+		return A.press("heavy") if i == 68 else Sim.emptyInput())
+	var sw2 := _swings(evs2)
+	A.ok(sw2.size() >= 2 and sw2[0] == "R" and sw2[1] == "RH", "correndo □△ = Investida + Presa do Tigre: %s" % [sw2])
+	for c in [[1.0, "DL"], [0.0, "U"]]:
+		var w3 = A.sandbox(["soldado"], {"dist": 3.0})
+		_tank(w3)
+		var evs3: Array = A.run(w3, 1.2, func(_w, i):
+			if i == 0:
+				return A.press("dodge", {"mx": c[0]})
+			return A.press("light") if i == 22 else Sim.emptyInput())
+		var sw3 := _swings(evs3)
+		A.ok(not sw3.is_empty() and sw3[0] == c[1], "esquiva (mx=%s) + □ = %s: %s" % [c[0], c[1], sw3])
+	return true
+
+
+func _fim(A, foe: String, px: float, pz: float) -> Dictionary:
+	var w = A.sandbox([foe])
+	var e = A.inimigo(w)
+	e.state = "broken"
+	e.st = 0.0
+	w.player.x = px
+	w.player.z = pz
+	var evs: Array = A.run(w, 1.4, func(_w, i): return A.press("light") if i == 0 else Sim.emptyInput())
+	var s = A.de_tipo(evs, "finisherStart")
+	var f = A.de_tipo(evs, "finisher")
+	if s.is_empty() or f.is_empty():
+		return {"kind": null}
+	return {"kind": s[0].kind, "fk": f[0].kind, "dt": f[0].t - s[0].t, "alive": e.alive}
+
+
+func test_finalizacoes_por_direcao(A) -> bool:
+	var frente := _fim(A, "soldado", 0.0, 0.6)
+	var costas := _fim(A, "soldado", 0.0, 3.9)
+	var lado := _fim(A, "soldado", 1.9, 2.4)
+	var lanca := _fim(A, "lanceiro", 0.0, 0.6)
+	A.ok(frente.kind == "FF", "de frente: Fim do Duelo (%s)" % frente.kind)
+	A.ok(costas.kind == "FC", "pelas costas: Sombra Atrás (%s)" % costas.kind)
+	A.ok(lado.kind == "FL", "pelo lado: Corte do Vau (%s)" % lado.kind)
+	A.ok(lanca.kind == "FN", "lanceiro de frente: Quebra-Haste (%s)" % lanca.kind)
+	for r in [frente, costas, lado, lanca]:
+		A.ok(r.kind != null and r.fk == r.kind and not r.alive, "a finalização mata: %s" % r.kind)
+	if costas.kind != null and frente.kind != null:
+		A.ok(costas.dt < 0.4 and costas.dt < frente.dt, "pelas costas é mais rápida (%.2f s)" % costas.dt)
+		A.log("finalizações: FF %.2f s, FC %.2f s, FL %.2f s, FN %.2f s" % [frente.dt, costas.dt, lado.dt, lanca.dt])
+	return true

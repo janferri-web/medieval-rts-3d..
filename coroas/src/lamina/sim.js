@@ -51,11 +51,11 @@ export const TUNING = {
     L2: { dur: 0.42, hit: 0.15, cancel: 0.27, dmg: 13, post: 10, range: 2.35, arc: 120, push: 0.45, lunge: 1.0, lungeT: [0.03, 0.15], stop: 0.05, clip: 'klAtk2', next: 'L3' },
     L3: { dur: 0.46, hit: 0.16, cancel: 0.3, dmg: 14, post: 11, range: 2.4, arc: 140, push: 0.55, lunge: 1.0, lungeT: [0.03, 0.16], stop: 0.06, clip: 'blCutL3', next: 'L4', nextH: 'HC' },
     L4: { dur: 0.8, hit: 0.32, cancel: 0.56, dmg: 26, post: 24, range: 2.7, arc: 170, push: 2.2, lunge: 1.5, lungeT: [0.1, 0.32], stop: 0.1, clip: 'klAtk3', heavy: true, next: null },
-    H: { dur: 0.84, hit: 0.4, cancel: 0.6, dmg: 30, post: 34, range: 2.8, arc: 160, push: 2.6, lunge: 1.4, lungeT: [0.18, 0.4], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: 'L3' },
+    H: { dur: 0.84, hit: 0.4, cancel: 0.6, dmg: 30, post: 34, range: 2.8, arc: 160, push: 2.6, lunge: 1.4, lungeT: [0.18, 0.4], stop: 0.1, clip: 'blHeavy', heavy: true, guardBreak: true, next: 'L3', nextH: 'HH' },
     HC: { dur: 0.9, hit: 0.3, cancel: 0.62, dmg: 56, post: 70, range: 3.3, arc: 360, push: 3.4, lunge: 0.6, lungeT: [0.1, 0.3], stop: 0.16, clip: 'blSpin', heavy: true, guardBreak: true, unblockable: true, next: null },
     K: { dur: 0.52, hit: 0.2, cancel: 0.36, dmg: 4, post: 30, range: 2.0, arc: 90, push: 2.4, lunge: 0.7, lungeT: [0.05, 0.2], stop: 0.04, clip: 'blKick', guardBreak: true, kick: true, next: null },
     // investida: correndo + corte = estocada longa que atravessa a guarda
-    R: { dur: 0.66, hit: 0.22, cancel: 0.44, dmg: 22, post: 28, range: 2.6, arc: 80, push: 1.8, lunge: 2.6, lungeT: [0.0, 0.22], stop: 0.1, clip: 'klDashHit', heavy: true, guardBreak: true, next: 'L2' },
+    R: { dur: 0.66, hit: 0.22, cancel: 0.44, dmg: 22, post: 28, range: 2.6, arc: 80, push: 1.8, lunge: 2.6, lungeT: [0.0, 0.22], stop: 0.1, clip: 'klDashHit', heavy: true, guardBreak: true, next: 'L2', nextH: 'RH' },
     // ataque aéreo: desce cravando a lâmina; o impacto é no pouso (área em volta)
     P: { dur: 0.42, hit: 0, cancel: 0.26, dmg: 34, post: 40, range: 2.6, arc: 360, push: 2.2, lunge: 0, lungeT: [0, 0.01], stop: 0.1, clip: 'blPlunge', heavy: true, guardBreak: true, unblockable: true, next: null },
     C: { dur: 0.5, hit: 0.13, cancel: 0.3, dmg: 26, post: 40, range: 2.7, arc: 150, push: 1.6, lunge: 1.8, lungeT: [0.0, 0.13], stop: 0.12, clip: 'klDashHit', heavy: true, guardBreak: true, next: 'L2' },
@@ -74,7 +74,18 @@ export const TUNING = {
     // (acerta em volta), pousa numa base larga e baixa e emenda um corte horizontal à frente
     JG: { dur: 0.9, hit: 0.2, cancel: 0.68, dmg: 18, post: 20, range: 2.6, arc: 360, push: 1.6, lunge: 1.4, lungeT: [0.0, 0.44], stop: 0.1, clip: 'blAirSpin', heavy: true, guardBreak: true, trail: [0.04, 0.6],
       hits: [{ t: 0.2, arc: 360, range: 2.6, dmg: 18, post: 20 }, { t: 0.5, arc: 160, range: 2.9, dmg: 24, post: 32 }], leap: { t0: 0, t1: 0.44, h: 0.4 }, next: 'L3' },
+    // cadeias novas (design/gdd/golpes-combos.md §2.2). Na jornada, cada uma passa por sabe(chave).
+    // Lua Partida (△△): o segundo forte cai de cima, a duas mãos, e pune quem cambaleou no primeiro
+    HH: { dur: 0.9, hit: 0.36, cancel: 0.62, dmg: 34, post: 42, range: 2.9, arc: 120, push: 2.8, lunge: 1.2, lungeT: [0.12, 0.36], stop: 0.12, clip: 'swAttackV', heavy: true, guardBreak: true, next: 'L3', nextH: null },
+    // Presa do Tigre (correndo □, △): a investida para e abre num corte largo, para grupos
+    RH: { dur: 0.78, hit: 0.26, cancel: 0.54, dmg: 30, post: 46, range: 2.8, arc: 200, push: 3.0, lunge: 1.0, lungeT: [0.04, 0.26], stop: 0.12, clip: 'swAttackH', heavy: true, guardBreak: true, next: null, nextH: null },
+    // Vento Cruzado (esquiva com direção + □): passo e corte curto saindo da esquiva
+    DL: { dur: 0.5, hit: 0.14, cancel: 0.32, dmg: 18, post: 22, range: 2.5, arc: 140, push: 1.2, lunge: 1.6, lungeT: [0.0, 0.14], stop: 0.06, clip: 'klDashHit', next: 'L2', nextH: 'HH' },
   },
+  // golpes novos que só saem com a técnica (na jornada); os antigos seguem como antes
+  golpesNovos: ['HH', 'RH', 'DL', 'FC', 'FL', 'FN'],
+  // □ até dodgeFollow s depois de uma esquiva com direção = Vento Cruzado (DL)
+  dodgeFollow: 0.25,
   // abaixar: L1 sem direção. Afunda o corpo debaixo do golpe (invulnerável, menos contra rasteiras),
   // e em seguida □ / △ saem como corte ascendente / estocada
   duck: { dur: 0.5, iframes: 0.32, perfect: 0.2, cancel: 0.18, slide: 0.35, follow: 0.4 },
@@ -96,6 +107,16 @@ export const TUNING = {
   blockPost: 0.85, // dano de postura no jogador por ponto de dano defendido
   // execução mais rápida (era 1,3 s com câmera lenta forte): 1,0 s e só um leve retardo
   finisher: { range: 2.8, dur: 1.0, kill: 0.48, heal: 0.1, fear: 4.5 },
+  // finalizações por direção/situação (golpes-combos.md §2.4): rel = ângulo entre o rosto do alvo e o
+  // herói (0 = de frente, π = pelas costas). want = distância do golpe (+ raio do alvo × 0,5)
+  finishers: {
+    costas: 2.0,
+    lado: 0.9,
+    FF: { kill: 0.48, dur: 1.0, want: 1.15, fear: 4.5, clip: 'blFinisher' },
+    FC: { kill: 0.34, dur: 0.8, want: 0.9, fear: 4.5, clip: 'blPierce' },
+    FL: { kill: 0.4, dur: 0.9, want: 1.0, fear: 6.0, clip: 'swAttackH' },
+    FN: { kill: 0.52, dur: 1.05, want: 1.6, fear: 4.5, clip: 'blRise' },
+  },
   heal: { dur: 1.0, at: 0.55 },
   hitstop: { light: 0.07, heavy: 0.12, parry: 0.12, finisher: 0.14, block: 0.05 },
   comboReset: 2.6,
@@ -317,9 +338,12 @@ function spawnWave(w) {
 const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const yawTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 
+const GOLPE_STATES = new Set(['attack', 'plunge', 'issen', 'finisher']);
 function setState(a, s) {
   a.state = s;
   a.st = 0;
+  // id do golpe em curso (a cena escolhe o clipe por data/golpes_clipes.json)
+  if (a.team === 'player' && !GOLPE_STATES.has(s)) a.golpe = null;
 }
 
 function startMove(w, a, key, def) {
@@ -334,6 +358,7 @@ function startMove(w, a, key, def) {
   a.leapY0 = a.y ?? 0;
   a.leapLanded = false;
   setState(a, 'attack');
+  if (a.team === 'player') a.golpe = key;
 }
 
 // ------------------------------------------------------------------------------- jornada: arma, fôlego, técnicas
@@ -380,6 +405,11 @@ function sabe(w, key) {
   const inv = w.player.inv;
   if (!inv || !w.rules?.tecnicas) return true;
   return w.rules.golpesDe(inv).has(key);
+}
+
+/** Golpe da cadeia liberado? Só as chaves novas (TUNING.golpesNovos) passam pelo gate da técnica. */
+function liberado(w, key) {
+  return !key || !TUNING.golpesNovos.includes(key) || sabe(w, key);
 }
 
 /** Escolhe o alvo do golpe: o mais perto na direção pedida (ímã de alvo). */
@@ -679,8 +709,9 @@ function updatePlayer(w, dt, inp) {
       if (b === 'light') {
         if (fromDuck) key = 'U';
         else if (p.counterT > 0) key = 'C';
+        else if (sabe(w, 'DL') && (p.state === 'dodge' || w.t - (p.dodgeEnd ?? -9) < TUNING.dodgeFollow)) key = 'DL';
         else if (p.state === 'move' && p.sprinting && p.speed > 5.5) key = 'R';
-        else if (p.state === 'attack' && p.move.next) key = p.move.next;
+        else if (p.state === 'attack' && p.move.next && liberado(w, p.move.next)) key = p.move.next;
         else key = 'L1';
         p.counterT = 0;
       } else if (b === 'kick') key = 'K';
@@ -688,7 +719,7 @@ function updatePlayer(w, dt, inp) {
         key = 'T';
         p.counterT = 0;
       } else if (b === 'heavy' && sabe(w, 'JF') && leapReady(w, p, inp, lockT)) key = 'JF';
-      else if (p.state === 'attack' && p.move.nextH) key = p.move.nextH;
+      else if (p.state === 'attack' && p.move.nextH && liberado(w, p.move.nextH)) key = p.move.nextH;
       else {
         // forte: segurar carrega
         setState(p, 'charge');
@@ -697,6 +728,7 @@ function updatePlayer(w, dt, inp) {
         return;
       }
       p.duckAt = -9;
+      p.dodgeEnd = -9;
       startMove(w, p, key, TUNING.moves[key]);
       aimMove(w, p, lockT ? yawTo(p, lockT) : dirYaw);
       w.events.push({ type: 'swing', who: p.id, move: key, heavy: !!p.move.heavy });
@@ -782,6 +814,7 @@ function updatePlayer(w, dt, inp) {
       if (p.st >= dur) {
         setState(p, 'idle');
         p.dodgeCd = D.cooldown;
+        p.dodgeEnd = w.t;
       }
       break;
     }
@@ -953,6 +986,7 @@ function startPlunge(w, p, lockT) {
   p.target = t ? t.id : null;
   if (t) p.yaw = yawTo(p, t);
   p.move = { key: 'P', ...TUNING.moves.P };
+  p.golpe = 'P';
   p.plungeLand = -1;
   p.vy = 2.2;
   w.events.push({ type: 'swing', who: p.id, move: 'P' });
@@ -1047,6 +1081,7 @@ function startIssen(w, p, first) {
   p.duckAt = -9;
   p.issen = { list: list.map((e) => e.id), i: 0 };
   setState(p, 'issen');
+  p.golpe = 'issen';
   p.yaw = yawTo(p, first);
   p.iframes = I.first + I.step * list.length + I.end;
   p.vx = p.vz = 0;
@@ -1358,19 +1393,35 @@ function updateSouls(w, dt) {
   }
 }
 
+/** Qual finalização: pela direção de onde o herói chega (costas, lado) e pela arma do alvo (lança). */
+function finisherKind(w, p, e) {
+  const FS = TUNING.finishers;
+  const rel = Math.abs(wrap(yawTo(e, p) - e.yaw));
+  if (rel >= FS.costas && sabe(w, 'FC')) return 'FC';
+  if (rel >= FS.lado && sabe(w, 'FL')) return 'FL';
+  if (e.F.longe && sabe(w, 'FN')) return 'FN';
+  return 'FF';
+}
+
 function startFinisher(w, p, e) {
+  const kind = finisherKind(w, p, e);
+  const K = TUNING.finishers[kind];
+  const relYaw = wrap(e.yaw - yawTo(p, e));
   setState(p, 'finisher');
+  p.golpe = kind;
+  p.finKind = kind;
   p.move = null;
   p.target = e.id;
-  p.iframes = TUNING.finisher.dur + 0.3;
+  p.iframes = K.dur + 0.3;
   p.yaw = yawTo(p, e);
   p.vx = p.vz = 0;
   setState(e, 'executed');
-  e.yaw = p.yaw + Math.PI;
+  // de frente o alvo encara o herói; pelas costas fica de costas; pelo lado fica de lado
+  e.yaw = kind === 'FC' ? p.yaw : kind === 'FL' ? p.yaw + (relYaw < 0 ? -Math.PI / 2 : Math.PI / 2) : p.yaw + Math.PI;
   e.vx = e.vz = 0;
   // o alvo fica à distância certa da estocada
   const d = Math.sqrt(dist2(p, e));
-  const want = 1.15 + e.radius * 0.5;
+  const want = K.want + e.radius * 0.5;
   p.fromX = p.x;
   p.fromZ = p.z;
   p.toX = e.x - Math.sin(p.yaw) * want;
@@ -1380,16 +1431,17 @@ function startFinisher(w, p, e) {
     p.toZ = p.z;
   }
   w.slow = { t: 0.45, scale: 0.8 };
-  w.events.push({ type: 'finisherStart', who: e.id, by: p.id, x: e.x, z: e.z });
+  w.events.push({ type: 'finisherStart', who: e.id, by: p.id, x: e.x, z: e.z, kind });
 }
 
 function runFinisher(w, p, dt) {
   const F = TUNING.finisher;
+  const K = TUNING.finishers[p.finKind ?? 'FF'];
   const e = w.actors.find((a) => a.id === p.target);
   const u = clamp(p.st / 0.22, 0, 1);
   p.x = p.fromX + (p.toX - p.fromX) * smooth(u);
   p.z = p.fromZ + (p.toZ - p.fromZ) * smooth(u);
-  if (e && e.alive && p.st >= F.kill && e.state === 'executed') {
+  if (e && e.alive && p.st >= K.kill && e.state === 'executed') {
     const dirYaw = p.yaw;
     w.stats.finishers++;
     // chefe com várias fases (névoa): o Fim do Duelo tira um pedaço grande da vida em vez de matar
@@ -1402,7 +1454,7 @@ function runFinisher(w, p, dt) {
       e.hitHeavy = true;
       knock(e, dirYaw, 1.6);
     } else kill(w, e, dirYaw, 1.2);
-    w.events.push({ type: 'finisher', who: e.id, by: p.id, x: e.x, z: e.z, dir: dirYaw, survived });
+    w.events.push({ type: 'finisher', who: e.id, by: p.id, x: e.x, z: e.z, dir: dirYaw, survived, kind: p.finKind ?? 'FF' });
     w.hitstop = TUNING.hitstop.finisher;
     p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * F.heal));
     p.focus = Math.min(TUNING.player.focusMax, p.focus + 1);
@@ -1413,13 +1465,13 @@ function runFinisher(w, p, dt) {
     // os outros recuam com medo
     for (const o of w.actors) {
       if (o.team !== 'enemy' || !o.alive || o.F.boss) continue;
-      if (dist2(o, p) < F.fear ** 2 && (o.state === 'circle' || o.state === 'approach' || o.state === 'idle')) {
+      if (dist2(o, p) < K.fear ** 2 && (o.state === 'circle' || o.state === 'approach' || o.state === 'idle')) {
         setState(o, 'feared');
         o.fearT = 1.4 + w.rand() * 0.6;
       }
     }
   }
-  if (p.st >= F.dur) setState(p, 'idle');
+  if (p.st >= K.dur) setState(p, 'idle');
 }
 
 /** Golpe inimigo chega ao jogador. */

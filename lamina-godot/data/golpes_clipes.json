@@ -1,0 +1,19 @@
+{
+ "descricao": "Id do golpe do herói (w.player.golpe) -> clipe. 'clipe' já está no GLB do herói; 'ideal' é o melhor clipe e pode precisar de exportação para o herói (tools/exportar-personagens.cjs). 'alvo' = clipe do inimigo na finalização. Fonte: design/gdd/golpes-combos.md.",
+ "golpes": {
+  "L1": {"clipe": "klAtk1"}, "K1": {"clipe": "blKick"}, "L2": {"clipe": "klAtk2"}, "L3": {"clipe": "blCutL3"},
+  "L4": {"clipe": "klAtk3"}, "H": {"clipe": "blHeavy"}, "H2": {"clipe": "blHeavy"}, "HC": {"clipe": "blSpin"},
+  "K": {"clipe": "blKick"}, "R": {"clipe": "klDashHit"}, "C": {"clipe": "klDashHit"}, "U": {"clipe": "blRise"},
+  "T": {"clipe": "blPierce"}, "JF": {"clipe": "blLeapCleave"}, "JA": {"clipe": "blRiseJump"}, "JG": {"clipe": "blAirSpin"},
+  "P": {"clipe": "blPlunge"}, "issen": {"clipe": "blIssen"},
+  "HH": {"clipe": "swAttackV", "nome": "Lua Partida"},
+  "RH": {"clipe": "swAttackH", "ideal": "blTigerTurn", "idealNovo": true, "nome": "Presa do Tigre"},
+  "DL": {"clipe": "klDashHit", "ideal": "nvDashCut", "origem": "nevoa", "nome": "Vento Cruzado"}
+ },
+ "finalizacoes": {
+  "FF": {"clipe": "blFinisher", "alvo": "blExecuted", "nome": "Fim do Duelo"},
+  "FC": {"clipe": "blPierce", "alvo": "blExecuted", "idealAlvo": "blExecutedBack", "idealNovo": true, "nome": "Sombra Atrás"},
+  "FL": {"clipe": "swAttackH", "ideal": "gnIaiDash", "origem": "general", "alvo": "blExecuted", "nome": "Corte do Vau"},
+  "FN": {"clipe": "blRise", "alvo": "blExecuted", "nome": "Quebra-Haste"}
+ }
+}

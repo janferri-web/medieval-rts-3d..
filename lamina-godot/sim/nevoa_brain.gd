@@ -433,12 +433,12 @@ static func nevoaBrain(w, e, dt: float, api, d: float, toP: float) -> bool:
 						startLurk(w, e, api)
 					else:
 						afterAction(w, e, api, N.recover.end)
-				elif c != null and m.key == "nv" and e.comboIdx < c.size() - 1 and p.alive and d < m.range + N.comboBreak + p.radius:
+				elif c != null and m.get("key") == "nv" and e.comboIdx < c.size() - 1 and p.alive and d < m.range + N.comboBreak + p.radius:
 					e.comboIdx += 1
 					startStrike(w, e, c[e.comboIdx], api, {"speed": speedK(e), "combo": true})
 				else:
 					e.combo = null
-					afterAction(w, e, api, N.recover.end if c != null and m.key == "nv" and e.comboIdx == c.size() - 1 else N.recover.combo)
+					afterAction(w, e, api, N.recover.end if c != null and m.get("key") == "nv" and e.comboIdx == c.size() - 1 else N.recover.combo)
 		"recover":
 			api.damp(e, dt, 12.0)
 			e.yaw = api.turnTo(e.yaw, toP, 3.0 * dt)

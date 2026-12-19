@@ -78,9 +78,15 @@ func yawTo(a, b) -> float:
 	return atan2(b.x - a.x, b.z - a.z)
 
 
+const GOLPE_STATES := {"attack": true, "plunge": true, "issen": true, "finisher": true}
+
+
 func setState(a, s: String) -> void:
 	a.state = s
 	a.st = 0.0
+	# id do golpe em curso (a cena escolhe o clipe por data/golpes_clipes.json)
+	if a.get("team") == "player" and not GOLPE_STATES.has(s):
+		a.golpe = null
 
 
 func _r(w) -> float:
@@ -221,6 +227,8 @@ func startMove(w, a, key: String, def: Dictionary) -> void:
 	a.leapY0 = a.get("y", 0.0)
 	a.leapLanded = false
 	setState(a, "attack")
+	if a.team == "player":
+		a.golpe = key
 
 
 # ------------------------------------------------------------------------------- jornada: arma, fôlego, técnicas
@@ -270,6 +278,11 @@ func sabe(w, key: String) -> bool:
 	if inv == null or not _rules(w, "tecnicas"):
 		return true
 	return Mundo.golpesDe(inv).has(key)
+
+
+## Golpe da cadeia liberado? Só as chaves novas (TUNING.golpesNovos) passam pelo gate da técnica.
+func liberado(w, key) -> bool:
+	return key == null or not TUNING.golpesNovos.has(key) or sabe(w, key)
 
 
 ## Escolhe o alvo do golpe: o mais perto na direção pedida (ímã de alvo).
@@ -609,8 +622,9 @@ func updatePlayer(w, dt: float, inp) -> void:
 			if b == "light":
 				if fromDuck: key = "U"
 				elif p.get("counterT", 0.0) > 0.0: key = "C"
+				elif sabe(w, "DL") and (p.state == "dodge" or w.t - p.get("dodgeEnd", -9.0) < TUNING.dodgeFollow): key = "DL"
 				elif p.state == "move" and p.get("sprinting") and p.speed > 5.5: key = "R"
-				elif p.state == "attack" and p.move.get("next"): key = p.move.next
+				elif p.state == "attack" and p.move.get("next") and liberado(w, p.move.next): key = p.move.next
 				else: key = "L1"
 				p.counterT = 0.0
 			elif b == "kick":
@@ -620,7 +634,7 @@ func updatePlayer(w, dt: float, inp) -> void:
 				p.counterT = 0.0
 			elif b == "heavy" and sabe(w, "JF") and leapReady(w, p, inp, lockT):
 				key = "JF"
-			elif p.state == "attack" and p.move.get("nextH"):
+			elif p.state == "attack" and p.move.get("nextH") and liberado(w, p.move.nextH):
 				key = p.move.nextH
 			else:
 				# forte: segurar carrega
@@ -629,6 +643,7 @@ func updatePlayer(w, dt: float, inp) -> void:
 				w.events.append({"type": "charge", "who": p.id})
 				return
 			p.duckAt = -9.0
+			p.dodgeEnd = -9.0
 			startMove(w, p, key, TUNING.moves[key])
 			aimMove(w, p, yawTo(p, lockT) if lockT != null else dirYaw)
 			w.events.append({"type": "swing", "who": p.id, "move": key, "heavy": U.truthy(p.move.get("heavy"))})
@@ -723,6 +738,7 @@ func updatePlayer(w, dt: float, inp) -> void:
 			if p.st >= dur:
 				setState(p, "idle")
 				p.dodgeCd = D.cooldown
+				p.dodgeEnd = w.t
 		"duck":
 			var D = TUNING.duck
 			var u0 := U.clamp((p.st - dt) / 0.2, 0.0, 1.0)
@@ -911,6 +927,7 @@ func startPlunge(w, p, lockT) -> void:
 	if t != null:
 		p.yaw = yawTo(p, t)
 	p.move = U.spread({"key": "P"}, TUNING.moves.P)
+	p.golpe = "P"
 	p.plungeLand = -1.0
 	p.vy = 2.2
 	w.events.append({"type": "swing", "who": p.id, "move": "P"})
@@ -1015,6 +1032,7 @@ func startIssen(w, p, first) -> void:
 		ids.append(e.id)
 	p.issen = {"list": ids, "i": 0}
 	setState(p, "issen")
+	p.golpe = "issen"
 	p.yaw = yawTo(p, first)
 	p.iframes = I.first + I.step * list.size() + I.end
 	p.vx = 0.0
@@ -1349,20 +1367,45 @@ func updateSouls(w, dt: float) -> void:
 		i -= 1
 
 
+## Qual finalização: pela direção de onde o herói chega (costas, lado) e pela arma do alvo (lança).
+## design/gdd/golpes-combos.md §2.4 e F1.
+func finisherKind(w, p, e) -> String:
+	var FS = TUNING.finishers
+	var rel := absf(U.wrap(yawTo(e, p) - e.yaw))
+	if rel >= FS.costas and sabe(w, "FC"):
+		return "FC"
+	if rel >= FS.lado and sabe(w, "FL"):
+		return "FL"
+	if U.truthy(e.F.get("longe")) and sabe(w, "FN"):
+		return "FN"
+	return "FF"
+
+
 func startFinisher(w, p, e) -> void:
+	var kind := finisherKind(w, p, e)
+	var K = TUNING.finishers[kind]
+	var relYaw := U.wrap(e.yaw - yawTo(p, e))
 	setState(p, "finisher")
+	p.golpe = kind
+	p.finKind = kind
 	p.move = null
 	p.target = e.id
-	p.iframes = TUNING.finisher.dur + 0.3
+	p.iframes = K.dur + 0.3
 	p.yaw = yawTo(p, e)
 	p.vx = 0.0
 	p.vz = 0.0
 	setState(e, "executed")
-	e.yaw = p.yaw + PI
+	# de frente o alvo encara o herói; pelas costas fica de costas; pelo lado fica de lado
+	if kind == "FC":
+		e.yaw = p.yaw
+	elif kind == "FL":
+		e.yaw = p.yaw + (-PI / 2.0 if relYaw < 0.0 else PI / 2.0)
+	else:
+		e.yaw = p.yaw + PI
 	e.vx = 0.0
 	e.vz = 0.0
 	var d := sqrt(dist2(p, e))
-	var want: float = 1.15 + e.radius * 0.5
+	var want: float = K.want + e.radius * 0.5
 	p.fromX = p.x
 	p.fromZ = p.z
 	p.toX = e.x - sin(p.yaw) * want
@@ -1371,16 +1414,17 @@ func startFinisher(w, p, e) -> void:
 		p.toX = p.x
 		p.toZ = p.z
 	w.slow = {"t": 0.45, "scale": 0.8}
-	w.events.append({"type": "finisherStart", "who": e.id, "by": p.id, "x": e.x, "z": e.z})
+	w.events.append({"type": "finisherStart", "who": e.id, "by": p.id, "x": e.x, "z": e.z, "kind": kind})
 
 
 func runFinisher(w, p, dt: float) -> void:
 	var F = TUNING.finisher
+	var K = TUNING.finishers[p.get("finKind", "FF")]
 	var e = _find(w, p.target)
 	var u := U.clamp(p.st / 0.22, 0.0, 1.0)
 	p.x = p.fromX + (p.toX - p.fromX) * U.smooth(u)
 	p.z = p.fromZ + (p.toZ - p.fromZ) * U.smooth(u)
-	if e != null and e.alive and p.st >= F.kill and e.state == "executed":
+	if e != null and e.alive and p.st >= K.kill and e.state == "executed":
 		var dirYaw: float = p.yaw
 		w.stats.finishers += 1
 		var fd = e.F.get("finisherDmg")
@@ -1393,7 +1437,7 @@ func runFinisher(w, p, dt: float) -> void:
 			knock(e, dirYaw, 1.6)
 		else:
 			kill(w, e, dirYaw, 1.2)
-		w.events.append({"type": "finisher", "who": e.id, "by": p.id, "x": e.x, "z": e.z, "dir": dirYaw, "survived": survived})
+		w.events.append({"type": "finisher", "who": e.id, "by": p.id, "x": e.x, "z": e.z, "dir": dirYaw, "survived": survived, "kind": p.get("finKind", "FF")})
 		w.hitstop = TUNING.hitstop.finisher
 		p.hp = minf(p.maxHp, p.hp + U.jsround(p.maxHp * F.heal))
 		p.focus = minf(TUNING.player.focusMax, p.focus + 1.0)
@@ -1404,10 +1448,10 @@ func runFinisher(w, p, dt: float) -> void:
 		for o in w.actors:
 			if o.team != "enemy" or not o.alive or o.F.get("boss"):
 				continue
-			if dist2(o, p) < F.fear * F.fear and (o.state == "circle" or o.state == "approach" or o.state == "idle"):
+			if dist2(o, p) < K.fear * K.fear and (o.state == "circle" or o.state == "approach" or o.state == "idle"):
 				setState(o, "feared")
 				o.fearT = 1.4 + _r(w) * 0.6
-	if p.st >= F.dur:
+	if p.st >= K.dur:
 		setState(p, "idle")
 
 

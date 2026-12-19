@@ -11,10 +11,10 @@ static var TUNING = {
 		"L2": {"dur": 0.42, "hit": 0.15, "cancel": 0.27, "dmg": 13.0, "post": 10.0, "range": 2.35, "arc": 120.0, "push": 0.45, "lunge": 1.0, "lungeT": [0.03, 0.15], "stop": 0.05, "clip": "klAtk2", "next": "L3"},
 		"L3": {"dur": 0.46, "hit": 0.16, "cancel": 0.3, "dmg": 14.0, "post": 11.0, "range": 2.4, "arc": 140.0, "push": 0.55, "lunge": 1.0, "lungeT": [0.03, 0.16], "stop": 0.06, "clip": "blCutL3", "next": "L4", "nextH": "HC"},
 		"L4": {"dur": 0.8, "hit": 0.32, "cancel": 0.56, "dmg": 26.0, "post": 24.0, "range": 2.7, "arc": 170.0, "push": 2.2, "lunge": 1.5, "lungeT": [0.1, 0.32], "stop": 0.1, "clip": "klAtk3", "heavy": true, "next": null},
-		"H": {"dur": 0.84, "hit": 0.4, "cancel": 0.6, "dmg": 30.0, "post": 34.0, "range": 2.8, "arc": 160.0, "push": 2.6, "lunge": 1.4, "lungeT": [0.18, 0.4], "stop": 0.1, "clip": "blHeavy", "heavy": true, "guardBreak": true, "next": "L3"},
+		"H": {"dur": 0.84, "hit": 0.4, "cancel": 0.6, "dmg": 30.0, "post": 34.0, "range": 2.8, "arc": 160.0, "push": 2.6, "lunge": 1.4, "lungeT": [0.18, 0.4], "stop": 0.1, "clip": "blHeavy", "heavy": true, "guardBreak": true, "next": "L3", "nextH": "HH"},
 		"HC": {"dur": 0.9, "hit": 0.3, "cancel": 0.62, "dmg": 56.0, "post": 70.0, "range": 3.3, "arc": 360.0, "push": 3.4, "lunge": 0.6, "lungeT": [0.1, 0.3], "stop": 0.16, "clip": "blSpin", "heavy": true, "guardBreak": true, "unblockable": true, "next": null},
 		"K": {"dur": 0.52, "hit": 0.2, "cancel": 0.36, "dmg": 4.0, "post": 30.0, "range": 2.0, "arc": 90.0, "push": 2.4, "lunge": 0.7, "lungeT": [0.05, 0.2], "stop": 0.04, "clip": "blKick", "guardBreak": true, "kick": true, "next": null},
-		"R": {"dur": 0.66, "hit": 0.22, "cancel": 0.44, "dmg": 22.0, "post": 28.0, "range": 2.6, "arc": 80.0, "push": 1.8, "lunge": 2.6, "lungeT": [0.0, 0.22], "stop": 0.1, "clip": "klDashHit", "heavy": true, "guardBreak": true, "next": "L2"},
+		"R": {"dur": 0.66, "hit": 0.22, "cancel": 0.44, "dmg": 22.0, "post": 28.0, "range": 2.6, "arc": 80.0, "push": 1.8, "lunge": 2.6, "lungeT": [0.0, 0.22], "stop": 0.1, "clip": "klDashHit", "heavy": true, "guardBreak": true, "next": "L2", "nextH": "RH"},
 		"P": {"dur": 0.42, "hit": 0.0, "cancel": 0.26, "dmg": 34.0, "post": 40.0, "range": 2.6, "arc": 360.0, "push": 2.2, "lunge": 0.0, "lungeT": [0.0, 0.01], "stop": 0.1, "clip": "blPlunge", "heavy": true, "guardBreak": true, "unblockable": true, "next": null},
 		"C": {"dur": 0.5, "hit": 0.13, "cancel": 0.3, "dmg": 26.0, "post": 40.0, "range": 2.7, "arc": 150.0, "push": 1.6, "lunge": 1.8, "lungeT": [0.0, 0.13], "stop": 0.12, "clip": "klDashHit", "heavy": true, "guardBreak": true, "next": "L2"},
 		"U": {"dur": 0.6, "hit": 0.2, "cancel": 0.36, "dmg": 24.0, "post": 40.0, "range": 2.6, "arc": 150.0, "push": 1.8, "lunge": 0.9, "lungeT": [0.02, 0.2], "stop": 0.1, "clip": "blRise", "heavy": true, "guardBreak": true, "next": "L2", "nextH": "T"},
@@ -80,8 +80,13 @@ static var TUNING = {
 			],
 			"leap": {"t0": 0.0, "t1": 0.44, "h": 0.4},
 			"next": "L3"
-		}
+		},
+		"HH": {"dur": 0.9, "hit": 0.36, "cancel": 0.62, "dmg": 34.0, "post": 42.0, "range": 2.9, "arc": 120.0, "push": 2.8, "lunge": 1.2, "lungeT": [0.12, 0.36], "stop": 0.12, "clip": "swAttackV", "heavy": true, "guardBreak": true, "next": "L3", "nextH": null},
+		"RH": {"dur": 0.78, "hit": 0.26, "cancel": 0.54, "dmg": 30.0, "post": 46.0, "range": 2.8, "arc": 200.0, "push": 3.0, "lunge": 1.0, "lungeT": [0.04, 0.26], "stop": 0.12, "clip": "swAttackH", "heavy": true, "guardBreak": true, "next": null, "nextH": null},
+		"DL": {"dur": 0.5, "hit": 0.14, "cancel": 0.32, "dmg": 18.0, "post": 22.0, "range": 2.5, "arc": 140.0, "push": 1.2, "lunge": 1.6, "lungeT": [0.0, 0.14], "stop": 0.06, "clip": "klDashHit", "next": "L2", "nextH": "HH"}
 	},
+	"golpesNovos": ["HH", "RH", "DL", "FC", "FL", "FN"],
+	"dodgeFollow": 0.25,
 	"duck": {"dur": 0.5, "iframes": 0.32, "perfect": 0.2, "cancel": 0.18, "slide": 0.35, "follow": 0.4},
 	"issen": {"window": 0.16, "reach": 1.0, "chainR": 7.0, "chainMax": 3.0, "first": 0.1, "step": 0.17, "end": 0.4, "dmgArmor": 70.0, "dmgBoss": 60.0, "focus": 0.5},
 	"jump": {"v0": 7.2, "g": 24.0, "airAccel": 9.0, "land": 0.14, "landHard": 0.3, "plungeG": 60.0, "plungeHang": 0.12},
@@ -95,6 +100,14 @@ static var TUNING = {
 	"blockChip": 0.12,
 	"blockPost": 0.85,
 	"finisher": {"range": 2.8, "dur": 1.0, "kill": 0.48, "heal": 0.1, "fear": 4.5},
+	"finishers": {
+		"costas": 2.0,
+		"lado": 0.9,
+		"FF": {"kill": 0.48, "dur": 1.0, "want": 1.15, "fear": 4.5, "clip": "blFinisher"},
+		"FC": {"kill": 0.34, "dur": 0.8, "want": 0.9, "fear": 4.5, "clip": "blPierce"},
+		"FL": {"kill": 0.4, "dur": 0.9, "want": 1.0, "fear": 6.0, "clip": "swAttackH"},
+		"FN": {"kill": 0.52, "dur": 1.05, "want": 1.6, "fear": 4.5, "clip": "blRise"}
+	},
 	"heal": {"dur": 1.0, "at": 0.55},
 	"hitstop": {"light": 0.07, "heavy": 0.12, "parry": 0.12, "finisher": 0.14, "block": 0.05},
 	"comboReset": 2.6,
