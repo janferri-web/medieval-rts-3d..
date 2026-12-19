@@ -25,6 +25,7 @@ O navegador continua sendo a fonte das partes que já existem: o combate, a jorn
   eventos. Nada de física da cena decidir golpe ou dano.
 - **Paridade com o JS.** Os testes rodam a mesma luta (mesma semente, mesmas entradas) no Node e no
   Godot e comparam o registro de eventos e o estado final.
+- Referência das APIs novas do Godot (4.4–4.7): `docs/engine-reference/godot/` na raiz (do Claude Code Game Studios).
 - **Ferramentas do caminho Godot**, uma por vez:
   - FastNoise Lite (embutido no Godot) — relevo e variação da vegetação (o relevo vem assado do JS, que usa a mesma biblioteca);
   - Terrain3D — o chão da região, a partir de `altura.f32` e das texturas;
