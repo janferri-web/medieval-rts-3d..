@@ -75,3 +75,6 @@ Segue o princípio Fundação → Núcleo → Recurso → Apresentação.
 | Arco e fôlego | Todo tiro gasta fôlego; tiro carregado e especiais gastam mais | `arco.md`, `habilidades.md` |
 | Mini-chefes | Fim do Duelo tira um pedaço grande da vida, não mata na hora (como os chefes) | `chefes.md` |
 | 2ª espada | Só reserva: troca pela bolsa, fora da luta | `equipamento-folego.md` |
+| Início | O herói começa só com a espada; o arco é obtido mais tarde na jornada | `habilidades.md`, `fases.md`, `arco.md` |
+| Skills iniciais | Nenhuma: só ações básicas (mover, correr, pular, ataque leve/forte, guarda/aparo, esquiva); tudo o mais é aprendido | `habilidades.md`, `combate.md` |
+| Treinamento | Um mestre (NPC) ensina: tutorial antes da fase 1 e treinos curtos para aprender/melhorar cada skill | `habilidades.md`, `fases.md` |
