@@ -108,7 +108,7 @@ export class Particles {
   emit(x, y, z, vx, vy, vz, life, size, r, g, b, drag = 1, grav = 1, grow = 0) {
     const i = this.i;
     this.i = (this.i + 1) % this.n;
-    this.p.set([x, y, z], i * 3);
+    this.p.set([x, y + FXOFF.y, z], i * 3);
     this.v.set([vx, vy, vz], i * 3);
     this.c.set([r, g, b], i * 3);
     this.life[i] = this.max[i] = life;
@@ -132,7 +132,7 @@ export class Particles {
       this.p[j] += this.v[j] * dt;
       this.p[j + 1] += this.v[j + 1] * dt;
       this.p[j + 2] += this.v[j + 2] * dt;
-      if (this.p[j + 1] < 0.02) {
+      if (this.p[j + 1] < 0.02 + (FXOFF.relevo ? FXOFF.h(this.p[j], this.p[j + 2]) : 0)) {
         if (onLand && this.grav[i] > 0.5) onLand(this.p[j], this.p[j + 2], this.size[i]);
         this.life[i] = 0;
       }
@@ -172,6 +172,13 @@ function splatTexture() {
 }
 
 /** Manchas de sangue no chão (pool fixo, as mais velhas são reaproveitadas). */
+/**
+ * Altura do chão para os efeitos. Na arena é zero. Na jornada (terreno com relevo) a simulação
+ * trabalha com a altura relativa ao chão local: `y` = deslocamento do evento em tratamento (o
+ * jogo ajusta antes de cada evento) e `h(x, z)` = altura do chão (almas, flechas, gotas no chão).
+ */
+export const FXOFF = { y: 0, h: (x, z) => 0 };
+
 class Decals {
   constructor(scene, n = 90) {
     this.n = n;
@@ -198,7 +205,7 @@ class Decals {
     this.last = now;
     const s = size;
     this.q.setFromAxisAngle(this.up, Math.random() * 6.28);
-    this.m.compose(new T.Vector3(x, 0.015 + (this.i % 7) * 0.0015, z), this.q, new T.Vector3(s, 1, s * (0.7 + Math.random() * 0.6)));
+    this.m.compose(new T.Vector3(x, 0.015 + (this.i % 7) * 0.0015 + FXOFF.h(x, z), z), this.q, new T.Vector3(s, 1, s * (0.7 + Math.random() * 0.6)));
     this.mesh.setMatrixAt(this.i, this.m);
     this.i = (this.i + 1) % this.n;
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -208,7 +215,7 @@ class Decals {
   pool(x, z, size, now, dur = 2.2, delay = 0) {
     this.last = -1;
     const i = this.add(x, z, 0.01, now);
-    this.grows.push({ i, x, z, size, t: -delay, dur, rot: Math.random() * 6.28, sq: 0.75 + Math.random() * 0.4, y: 0.016 + (i % 7) * 0.0015 });
+    this.grows.push({ i, x, z, size, t: -delay, dur, rot: Math.random() * 6.28, sq: 0.75 + Math.random() * 0.4, y: 0.016 + (i % 7) * 0.0015 + FXOFF.h(x, z) });
   }
   update(dt) {
     for (let j = this.grows.length - 1; j >= 0; j--) {
@@ -278,7 +285,7 @@ class Glints {
   add(p, s = 1) {
     const it = this.items[this.i];
     this.i = (this.i + 1) % this.items.length;
-    it.sp.position.set(p.x, p.y, p.z);
+    it.sp.position.set(p.x, p.y + FXOFF.y, p.z);
     it.sp.material.rotation = (Math.random() - 0.5) * 0.5;
     it.t = 0;
     it.dur = 0.16 + 0.06 * s;
@@ -319,7 +326,7 @@ class Rings {
   add(x, y, z, r0, r1, dur, color) {
     const it = this.items[this.i];
     this.i = (this.i + 1) % this.items.length;
-    it.m.position.set(x, y, z);
+    it.m.position.set(x, y + FXOFF.y, z);
     it.m.material.color.set(color);
     Object.assign(it, { t: 0, dur, r0, r1 });
     it.m.visible = true;
@@ -365,7 +372,7 @@ class Souls {
       const s = souls[i];
       m.visible = !!s;
       if (!s) continue;
-      m.position.set(s.x, s.y, s.z);
+      m.position.set(s.x, s.y + FXOFF.h(s.x, s.z), s.z);
       const c = s.kind === "red" ? 0xff2a20 : 0x3aa8ff;
       m.material.color.setHex(c);
       m.children[0].material.color.setHex(c);
@@ -667,7 +674,7 @@ export class Arrows {
       seen.add(a.id);
       let g = this.live.get(a.id);
       if (!g) this.live.set(a.id, (g = this.take(a.kind)));
-      g.position.set(a.x, a.y, a.z);
+      g.position.set(a.x, a.y + (a.oy ?? (a.oy = FXOFF.h(a.x, a.z))), a.z);
       _av.set(a.vx, a.vy, a.vz);
       const sp = _av.length();
       g.quaternion.setFromUnitVectors(_az, _av.multiplyScalar(1 / (sp || 1)));
@@ -698,7 +705,7 @@ export class Arrows {
   stick(x, y, z, vx, vy, vz, kind, parent = null, depth = 0.24) {
     const g = this.make(kind === "blast");
     _av.set(vx, vy, vz).normalize();
-    _ap.set(x, y, z).addScaledVector(_av, depth - 0.41);
+    _ap.set(x, y + FXOFF.y, z).addScaledVector(_av, depth - 0.41);
     g.position.copy(_ap);
     g.quaternion.setFromUnitVectors(_az, _av);
     this.scene.add(g);
@@ -727,6 +734,7 @@ class Bolts {
     for (let i = 0; i <= seg; i++) {
       const u = i / seg;
       const p = new T.Vector3().lerpVectors(a, b, u);
+      p.y += FXOFF.y;
       if (i && i < seg) p.add(new T.Vector3((Math.random() - 0.5) * jag, (Math.random() - 0.5) * jag * 0.6, (Math.random() - 0.5) * jag));
       pts.push(p);
     }
@@ -739,7 +747,7 @@ class Bolts {
     this.list.push({ m: [m1, m2], t: 0 });
   }
   flash(x, y, z, k = 1) {
-    this.light.position.set(x, y + 1.5, z);
+    this.light.position.set(x, y + 1.5 + FXOFF.y, z);
     this.light.intensity = 60 * k;
   }
   update(dt) {
@@ -812,7 +820,7 @@ class Arcs {
   add(p, yaw, s = 1.3, tilt = 0) {
     const it = this.items[this.i];
     this.i = (this.i + 1) % this.items.length;
-    it.m.position.set(p.x, p.y, p.z);
+    it.m.position.set(p.x, p.y + FXOFF.y, p.z);
     it.m.rotation.set(0, 0, 0);
     // de pé, de frente para quem golpeia, inclinada como o corte
     it.m.rotation.order = "YXZ";

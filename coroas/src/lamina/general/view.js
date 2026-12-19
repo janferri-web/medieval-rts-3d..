@@ -232,6 +232,8 @@ export function generalRim(v, actor, w) {
 export class GeneralView {
   constructor({ scene, fx, sound, callout, tint, project, ink }) {
     Object.assign(this, { scene, fx, sound, callout, tint, project, ink });
+    // altura do chão (jornada: relevo; arenas: 0)
+    this.h = () => 0;
     this.waves = new Map();
     this.zones = new Map(); // anel da postura de saque por ator
     this.streaks = []; // riscos das travessias
@@ -291,7 +293,7 @@ export class GeneralView {
     const geo = new T.PlaneGeometry(1, 0.16);
     geo.translate(0.5, 0, 0);
     const mesh = new T.Mesh(geo, this.streakMat.clone());
-    mesh.position.set(x, 1.0, z);
+    mesh.position.set(x, 1.0 + this.h(x, z), z);
     mesh.rotation.set(0, yaw - Math.PI / 2, 0);
     this.scene.add(mesh);
     return { mesh, x, z, yaw, t: 0, live: true };
@@ -301,7 +303,7 @@ export class GeneralView {
     // risco do corte atravessado no corpo do adversário (diagonal), esperando o clique
     const geo = new T.PlaneGeometry(1.3, 0.045);
     const mesh = new T.Mesh(geo, this.markMat.clone());
-    mesh.position.set(x, 1.1, z);
+    mesh.position.set(x, 1.1 + this.h(x, z), z);
     mesh.rotation.set(0, yaw + Math.PI / 2, 0.45);
     mesh.renderOrder = 10;
     mesh.material.depthTest = false;
@@ -467,7 +469,7 @@ export class GeneralView {
       if (!z) this.zones.set(a.id, (z = this.makeZone(N.stance.zone + a.radius + 0.42)));
       const on = a.alive && a.state === "stance" ? 1 : 0;
       z.k += (on - z.k) * Math.min(1, dt * (on ? 6 : 10));
-      z.mesh.position.set(a.x, 0.04, a.z);
+      z.mesh.position.set(a.x, 0.04 + this.h(a.x, a.z), a.z);
       z.mesh.material.opacity = z.k * (0.16 + 0.05 * Math.sin(this.t * 4));
       z.mesh.visible = z.k > 0.01;
     }
@@ -497,7 +499,7 @@ export class GeneralView {
     const p = w?.player;
     for (const m of this.marks.values()) {
       m.t += dt;
-      if (p) m.mesh.position.set(p.x, 1.1 + (p.y ?? 0), p.z);
+      if (p) m.mesh.position.set(p.x, 1.1 + (p.y ?? 0) + this.h(p.x, p.z), p.z);
       m.mesh.material.opacity = 0.75 + 0.25 * Math.sin(m.t * 30);
       m.mesh.scale.x = Math.min(1, m.t / 0.08);
     }
@@ -507,11 +509,11 @@ export class GeneralView {
       live.add(s.id);
       let g = this.waves.get(s.id);
       if (!g) this.waves.set(s.id, (g = this.makeWave(s)));
-      g.position.set(s.x, 0, s.z);
+      g.position.set(s.x, this.h(s.x, s.z), s.z);
       g.rotation.y = s.yaw;
       const k = Math.min(1, s.t / 0.08);
       g.scale.set(0.6 + 0.4 * k, 1, 1);
-      if (Math.random() < 0.6) this.fx.burst({ x: s.x, y: 1.1, z: s.z }, [0.9, 0.95, 1], 1, 0.04, 1.2, 0.2);
+      if (Math.random() < 0.6) this.fx.burst({ x: s.x, y: 1.1 + this.h(s.x, s.z), z: s.z }, [0.9, 0.95, 1], 1, 0.04, 1.2, 0.2);
     }
     for (const [id, g] of this.waves)
       if (!live.has(id)) {

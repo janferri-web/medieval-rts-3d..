@@ -7,6 +7,7 @@
 // à direita um controle no estilo PS2: □ ataque, △ forte, ○ defesa, ✕ pulo, L1 esquiva, R1 mira.
 // Controle (gamepad): ✕/A pulo, ○/B defesa, □/X ataque, △/Y forte, L1 esquiva, R1 mira, L2 chute, R2 cura,
 // direcional para baixo ou Select = trocar espada/arco (teclado: C ou X).
+// Jornada: G (ou direcional para a esquerda) = pegar / descansar; I, B ou M (direcional para a direita) = bolsa e mapa.
 export class Input {
   constructor(canvas, ui) {
     this.canvas = canvas;
@@ -18,7 +19,7 @@ export class Input {
     this.touchMode = matchMedia("(pointer: coarse)").matches;
     this.onAny = null;
     const ACT = {
-      KeyJ: "light", KeyK: "heavy", Space: "dodge", KeyQ: "block", ControlLeft: "block", KeyE: "kick", KeyF: "jump", KeyR: "heal", KeyC: "swap", KeyX: "swap", Tab: "lock", ShiftLeft: "sprint", ShiftRight: "sprint", KeyL: "dodge",
+      KeyJ: "light", KeyK: "heavy", Space: "dodge", KeyQ: "block", ControlLeft: "block", KeyE: "kick", KeyF: "jump", KeyR: "heal", KeyC: "swap", KeyX: "swap", Tab: "lock", ShiftLeft: "sprint", ShiftRight: "sprint", KeyL: "dodge", KeyG: "interact", KeyI: "bag", KeyB: "bag", KeyM: "bag",
     };
     addEventListener("keydown", (e) => {
       if (e.code === "Tab" || e.code === "Space") e.preventDefault();
@@ -201,7 +202,7 @@ export class Input {
       this.look.x += dz(gp.axes[2] ?? 0) * 0.05;
       this.look.y += dz(gp.axes[3] ?? 0) * 0.035;
       const B = (i) => !!gp.buttons[i]?.pressed;
-      const map = [[0, "jump"], [1, "block"], [2, "light"], [3, "heavy"], [4, "dodge"], [6, "kick"], [5, "lock"], [7, "heal"], [11, "lock"], [12, "heal"], [10, "sprint"], [13, "swap"], [8, "swap"]];
+      const map = [[0, "jump"], [1, "block"], [2, "light"], [3, "heavy"], [4, "dodge"], [6, "kick"], [5, "lock"], [7, "heal"], [11, "lock"], [12, "heal"], [10, "sprint"], [13, "swap"], [8, "swap"], [14, "interact"], [15, "bag"]];
       this.padPrev ??= {};
       for (const [i, a] of map) {
         const now = B(i), was = this.padPrev[i];
@@ -231,6 +232,8 @@ export class Input {
       kick: e.has("kick"),
       jump: e.has("jump"),
       heal: e.has("heal"),
+      interact: e.has("interact"),
+      bag: e.has("bag"),
       lock: e.has("lock"),
       lookX: this.look.x,
       lookY: this.look.y,

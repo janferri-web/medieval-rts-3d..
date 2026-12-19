@@ -8,7 +8,7 @@ import { CharacterAssets } from "../units/CharacterAssets";
 import { Avatar } from "../units/Avatar";
 import { EquipmentMaterials } from "../units/Equipment";
 import { BLADE_KAEL_CLIPS, BLADE_FOE_CLIPS } from "../anim/BladeClips";
-import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa, DUNAS_WAVES, forceDunas, GENERAL_WAVES, forceGeneral } from "./sim.js";
+import { createWorld, step, emptyInput, TUNING, FOES, actionPhase, groundAt, NEVOA_WAVES, forceNevoa, DUNAS_WAVES, forceDunas, GENERAL_WAVES, forceGeneral, equiparItem } from "./sim.js";
 import { NEVOA_CLIPS } from "../anim/NevoaClips";
 import { createCleaver } from "./nevoa/cleaver.js";
 import { NevoaView, animateNevoa, nevoaRim } from "./nevoa/view.js";
@@ -17,7 +17,12 @@ import { DunasView, animateDunas, dunasRim } from "./dunas/view.js";
 import { GENERAL_CLIPS } from "../anim/GeneralClips";
 import { GeneralView, animateGeneral, generalRim, generalGear, equipGeneral } from "./general/view.js";
 import { buildArena } from "./arena.js";
-import { Fx, BladeTrail, Sound, TIP_COLOR } from "./fx.js";
+import { Fx, BladeTrail, Sound, TIP_COLOR, FXOFF } from "./fx.js";
+import { JornadaVista } from "./jornada/vista.js";
+import { equiparTraje, criarEspadaJornada } from "./jornada/kit/trajes.js";
+import { ARMAS as ARMAS_J } from "./jornada/dados/armas.js";
+import { INIMIGOS } from "./jornada/dados/inimigos.js";
+import { criarBotJornada, rotaFloresta } from "./jornada/botJornada.js";
 import { Input } from "./input.js";
 
 const $ = (s) => document.querySelector(s);
@@ -29,6 +34,9 @@ const QUALITY = mobile ? 0 : 1;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const lerpAngle = (a, b, k) => a + wrap(b - a) * k;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// jornada: altura do chão (relevo) — a simulação guarda a altura relativa ao chão local
+let HT = null;
+const Hy = (x, z) => (HT ? HT(x, z) : 0);
 
 // ------------------------------------------------------------------------------ renderizador
 const canvas = $("#scene");
@@ -74,10 +82,15 @@ Avatar.extraClips = {
   pirata_veterano: BLADE_FOE_CLIPS,
   pirata_capitao: BLADE_FOE_CLIPS,
   cav_pesada: { ...BLADE_FOE_CLIPS, ...GENERAL_CLIPS },
+  arqueiro: BLADE_FOE_CLIPS,
+  branor: BLADE_FOE_CLIPS,
+  cav_leve: BLADE_FOE_CLIPS,
 };
 const assets = new CharacterAssets();
 let eq, arena;
-const VARIANTS = ["kael", ...new Set(Object.values(FOES).map((f) => f.model))];
+// os modelos só da jornada carregam quando ela começa
+const VARIANTS = ["kael", ...new Set(Object.entries(FOES).filter(([k]) => !INIMIGOS[k]).map(([, f]) => f.model))];
+const VARIANTS_J = [...new Set(Object.values(INIMIGOS).map((f) => f.model))];
 
 async function load() {
   const tl = new T.TextureLoader();
@@ -143,14 +156,34 @@ function createView(actor) {
   const foe = actor.F;
   const variant = foe ? foe.model : "kael";
   const a = makeAvatar(variant, foe);
-  const kind = variant === "kael" ? "kael" : foe?.view === "du" ? "du" : foe?.view === "gn" ? "gn" : foe?.brain ? "nv" : actor.type === "lanceiro" ? "sp" : "sw";
+  const kind = variant === "kael" ? "kael" : foe?.view === "du" ? "du" : foe?.view === "gn" ? "gn" : foe?.traje ? (foe.view === "sp" ? "sp" : variant === "arqueiro" ? "ar" : "sw") : foe?.brain ? "nv" : actor.type === "lanceiro" ? "sp" : "sw";
   let weapon, gear = null;
-  if (kind === "kael") {
+  if (foe?.traje) {
+    // jornada: cada tipo com o seu traje japonês (chapéu, armadura, arma) sobre o modelo base
+    try {
+      const tr = equiparTraje(a, foe.traje);
+      gear = { traje: tr };
+      weapon = tr.arma ?? null;
+    } catch (e) {
+      console.warn("traje", foe.traje, e);
+      weapon = kind === "sp" ? a.equip("main", "spear", "twoHandLtoR") : kind === "ar" ? null : a.equip("main", "sword", "rightFist");
+    }
+  } else if (kind === "kael") {
     weapon = a.equip("main", "kaelSword", "rightFist");
     // arco e aljava às costas (troca de arma: o arco vem para a mão esquerda)
     a.equip("quiver", "quiver", "back");
     a.equipBow();
     a.bowStowed = true;
+    if (world?.jornada) {
+      // jornada: o herói veste o traje de andarilho e empunha a arma equipada
+      try {
+        const tr = equiparTraje(a, "heroi", { arma: ARMAS_J[world.player.inv?.equip.arma]?.modelo });
+        gear = { traje: tr };
+        if (tr.arma) weapon = tr.arma;
+      } catch (e) {
+        console.warn("traje do herói", e);
+      }
+    }
   }
   else if (kind === "sp") weapon = a.equip("main", "spear", "twoHandLtoR");
   else if (kind === "du") {
@@ -170,13 +203,13 @@ function createView(actor) {
     weapon = a.equip("main", actor.type === "bruto" ? "barbSword" : actor.type === "capitao" ? "longSword" : "sword", "rightFist");
     if (actor.type === "soldado") a.equip("shield", "shield", "leftArm");
   }
-  a.root.position.set(actor.x, 0, actor.z);
+  a.root.position.set(actor.x, Hy(actor.x, actor.z), actor.z);
   a.root.rotation.y = actor.yaw;
   scene.add(a.root);
   a.update(0, 5, true);
   const v = {
-    a, kind, weapon, gear, blade: weapon && kind !== "sp" ? bladeInfo(weapon) : null,
-    trail: kind !== "sp" && kind !== "du" ? new BladeTrail(scene, kind === "kael" ? new T.Color(1, 0.86, 0.7) : kind === "nv" ? new T.Color(0.75, 0.9, 1) : kind === "gn" ? new T.Color(0.95, 0.97, 1) : new T.Color(1, 0.4, 0.3)) : null,
+    a, kind, weapon, gear, blade: weapon && kind !== "sp" && kind !== "ar" ? bladeInfo(Array.isArray(weapon) ? weapon[0] : weapon) : null,
+    trail: kind !== "sp" && kind !== "du" && kind !== "ar" && weapon ? new BladeTrail(scene, kind === "kael" ? new T.Color(1, 0.86, 0.7) : kind === "nv" ? new T.Color(0.75, 0.9, 1) : kind === "gn" ? new T.Color(0.95, 0.97, 1) : new T.Color(1, 0.4, 0.3)) : null,
     yaw: actor.yaw, flash: 0, flashColor: new T.Color(), lastKey: "", executedAt: -1, dyingSince: -1, shown: true,
   };
   views.set(actor.id, v);
@@ -329,8 +362,11 @@ function animateView(v, actor, w, simDt) {
     const nv = v.kind === "nv" ? animateNevoa(v, actor, w, h) : v.kind === "du" ? animateDunas(v, actor, w, h) : v.kind === "gn" ? animateGeneral(v, actor, w, h) : null;
     if (nv) rootYawOffset = nv.yaw;
     const sw = v.kind !== "sp";
-    const P = (s) => (sw ? "sw" : "sp") + s;
-    if (!nv) switch (actor.state) {
+    const ar = v.kind === "ar";
+    const P = (s) => (ar ? AR_CLIP[s] : (sw ? "sw" : "sp") + s);
+    if (!nv && w.jornada && animJornada(v, actor, w, h, P)) {
+      // estados próprios da jornada (dormente, mira, kunai, lâmina fantasma, golpe no chão…)
+    } else if (!nv) switch (actor.state) {
       case "enter":
       case "approach":
         if (actor.speed > 2.4) loco([[P("Run"), 1]], actor.speed, P("Run"));
@@ -340,7 +376,7 @@ function animateView(v, actor, w, simDt) {
       case "circle":
       case "feared":
       case "recover":
-        if (actor.speed < 0.35) play(sw ? "swGuard" : "spCombat", 0.2);
+        if (actor.speed < 0.35) play(ar ? "arReady" : sw ? "swGuard" : "spCombat", 0.2);
         else loco(locoWeights(a, actor, { f: P("Walk"), b: P("Retreat"), l: P("StrafeL"), r: P("StrafeR") }), actor.speed, P("Walk"));
         break;
       case "attack": {
@@ -385,7 +421,7 @@ function animateView(v, actor, w, simDt) {
     }
   }
   // posição e giro (suavizados: o giro instantâneo do ímã de alvo vira um giro rápido)
-  a.root.position.set(actor.x, actor.y ?? 0, actor.z);
+  a.root.position.set(actor.x, (actor.y ?? 0) + Hy(actor.x, actor.z), actor.z);
   const want = actor.yaw;
   v.yaw = lerpAngle(v.yaw, want, 1 - Math.exp(-28 * Math.max(simDt, 1 / 240)));
   a.root.rotation.y = v.yaw + rootYawOffset;
@@ -394,7 +430,7 @@ function animateView(v, actor, w, simDt) {
   if (rim) {
     v.flash = Math.max(0, v.flash - simDt * 6);
     _c.setRGB(0, 0, 0);
-    if (actor.red && actor.state === "attack") {
+    if (actor.red && (actor.state === "attack" || actor.state === "onda" || actor.state === "golpeChao")) {
       const p = 0.6 + 0.4 * Math.sin(w.t * 30);
       _c.setRGB(1.6 * p, 0.05, 0.02);
     } else if (actor.state === "broken") {
@@ -411,6 +447,51 @@ function animateView(v, actor, w, simDt) {
     if (v.flash > 0) _c.lerp(v.flashColor, v.flash);
     rim.copy(_c);
   }
+}
+
+// arqueiro: clipes do arco onde existem; o resto vem do espadachim
+const AR_CLIP = { Walk: "arWalk", Run: "arRun", Retreat: "swRetreat", StrafeL: "swStrafeL", StrafeR: "swStrafeR", Hit: "arHit", Death: "arDeath" };
+/** animação dos estados da jornada; devolve true se tratou o estado */
+function animJornada(v, actor, w, { sample, play, loco }, P) {
+  const a = v.a, F = actor.F, st = actor.st, ar = v.kind === "ar", sp = v.kind === "sp";
+  const fase = (clip, mira, depois, t) => {
+    // preparação até o impacto do clipe, depois o fim do golpe
+    const imp = clipImpact(a, clip);
+    return t < mira ? (t / mira) * imp : imp + Math.min(1, (t - mira) / depois) * (1 - imp);
+  };
+  if (actor.dormente && (actor.state === "idle" || actor.state === "approach" || actor.state === "recover")) {
+    // em casa, sem ter visto ninguém: postura relaxada, olhando em volta
+    if (actor.speed > 0.4) loco([[P("Walk"), 1]], Math.max(0.6, actor.speed), P("Walk"));
+    else play(ar ? "arIdle" : sp ? "spIdle" : "swIdle", 0.35);
+    return true;
+  }
+  switch (actor.state) {
+    case "mira":
+      // puxa a corda (a flecha sai no fim)
+      sample("arShoot", 0.1 + 0.6 * clamp(st / (F.tiro?.mira ?? 0.95), 0, 1), 0.12, "mira" + v.hurtN);
+      return true;
+    case "disparo":
+      if (ar) sample("arShoot", 0.7 + 0.3 * clamp(st / 0.4, 0, 1), 0.05, "disp");
+      else if (F.onda) sample("blHeavy", fase("blHeavy", 0, 0.5, st + 0.0001), 0.05, "dispO");
+      else sample("swAttackH", fase("swAttackH", 0, 0.3, st + 0.0001), 0.05, "dispK");
+      return true;
+    case "kunai":
+      sample("swAttackH", fase("swAttackH", F.kunai?.mira ?? 0.4, 0.3, st), 0.08, "kunai" + v.hurtN);
+      return true;
+    case "onda":
+      sample("blHeavy", fase("blHeavy", F.onda?.mira ?? 0.8, 0.5, st), 0.1, "onda" + v.hurtN);
+      return true;
+    case "golpeChao":
+      sample("blHeavy", fase("blHeavy", F.golpeChao?.mira ?? 1.1, 0.9, st), 0.1, "chao" + v.hurtN);
+      return true;
+    case "grito":
+      if (a.clip("gnPhase")) sample("gnPhase", clamp(st / 1.2, 0, 1), 0.1, "grito");
+      else play("swGuard", 0.15);
+      return true;
+    case "fumaca":
+      return true;
+  }
+  return false;
 }
 
 function updateTrail(v, actor) {
@@ -584,7 +665,7 @@ function bowAura(v, actor, simDt) {
   if (actor.state === "aim" && actor.st >= B.aim.full && !v.fullCue) {
     v.fullCue = true;
     sound.play("charge");
-    fx.ring(actor.x, actor.z, 1.2, 0xffcf55, 0.35, (actor.y ?? 0) + 0.05);
+    fx.ring(actor.x, actor.z, 1.2, 0xffcf55, 0.35, (actor.y ?? 0) + Hy(actor.x, actor.z) + 0.05);
   }
   if (actor.state !== "aim") v.fullCue = false;
 }
@@ -616,7 +697,7 @@ function iceShell(v, actor, simDt) {
   v.ice.visible = v.iceK > 0.01;
   const sc = actor.F?.scale ?? 1;
   const k = v.iceK;
-  v.ice.position.set(actor.x, (actor.y ?? 0) + 0.92 * sc * k, actor.z);
+  v.ice.position.set(actor.x, (actor.y ?? 0) + Hy(actor.x, actor.z) + 0.92 * sc * k, actor.z);
   v.ice.scale.set(0.62 * sc * k, 1.02 * sc * k, 0.62 * sc * k);
   v.ice.rotation.y = actor.id * 1.7;
 }
@@ -626,6 +707,7 @@ const _sf = new T.Vector3();
 function statusFx(actor, simDt) {
   if (simDt <= 0 || !actor.alive) return;
   const sc = actor.F?.scale ?? 1;
+  FXOFF.y = Hy(actor.x, actor.z);
   if (actor.poison && Math.random() < 0.25 + 0.1 * actor.poison.stacks) {
     _sf.set(actor.x + (Math.random() - 0.5) * 0.5, (actor.y ?? 0) + (0.4 + Math.random() * 1.3) * sc, actor.z + (Math.random() - 0.5) * 0.5);
     fx.burst(_sf, [0.35, 0.95, 0.2], 1, 0.06, 0.3, -0.4);
@@ -634,13 +716,16 @@ function statusFx(actor, simDt) {
     _sf.set(actor.x + (Math.random() - 0.5) * 0.7, (actor.y ?? 0) + Math.random() * 1.8 * sc, actor.z + (Math.random() - 0.5) * 0.7);
     fx.burst(_sf, [0.7, 0.88, 1], 3, 0.05, 3, 0);
   }
+  FXOFF.y = 0;
 }
 function arrowFx(w) {
   for (const a of w.arrows) {
+    FXOFF.y = a.oy ?? Hy(a.x, a.z);
     if (a.kind === "ice") fx.burst(a, [0.85, 0.96, 1], 2, 0.06, 0.4, 0.2);
     else if (a.kind === "thunder") fx.burst(a, [0.7, 0.88, 1], 3, 0.05, 2.5, 0);
     else if (a.kind === "poison") fx.burst(a, [0.4, 1, 0.25], 1, 0.05, 0.3, 0.8);
   }
+  FXOFF.y = 0;
 }
 
 // ------------------------------------------------------------------------------ câmera
@@ -688,6 +773,50 @@ function avoidObstacles(w, px, pz, dist, yaw, pitch) {
   return best;
 }
 
+/**
+ * Jornada: a câmera não entra no morro nem atravessa paredes, rochas grandes e construções
+ * (troncos finos não contam: encurtar a cada árvore faria a câmera pular na floresta).
+ */
+const _cp = { o: [], s: [] };
+function avoidJornada(w, pv, dist, yaw, pitch) {
+  const T_ = w.map.terreno;
+  const dx = -Math.sin(yaw) * Math.cos(pitch), dz = -Math.cos(yaw) * Math.cos(pitch), dy = Math.sin(pitch);
+  let best = dist;
+  // relevo: anda pelo raio e para antes do chão
+  for (let t = 0.5; t <= dist; t += 0.25) {
+    const x = pv.x + dx * t, z = pv.z + dz * t, y = pv.y + dy * t;
+    if (T_.alturaEm(x, z) + 0.3 > y) {
+      best = Math.max(0.9, t - 0.3);
+      break;
+    }
+  }
+  T_.perto(pv.x + dx * dist * 0.5, pv.z + dz * dist * 0.5, _cp);
+  for (const o of _cp.o) {
+    if (o.r < 0.75 || (o.h !== undefined && o.h < 1.6)) continue;
+    const r = o.r + 0.25;
+    const ox = o.x - pv.x, oz = o.z - pv.z;
+    const t = ox * dx + oz * dz;
+    if (t < 0.3) continue;
+    const cx = ox - dx * t, cz = oz - dz * t;
+    const h2 = r * r - (cx * cx + cz * cz);
+    if (h2 <= 0) continue;
+    const enter = t - Math.sqrt(h2);
+    if (enter < best) best = Math.max(0.9, enter);
+  }
+  // paredes (segmentos): interseção do raio no plano
+  const ex = pv.x + dx * best, ez = pv.z + dz * best;
+  for (const sg of _cp.s) {
+    const ax = sg.x1, az = sg.z1, bx = sg.x2, bz = sg.z2;
+    const d1x = ex - pv.x, d1z = ez - pv.z, d2x = bx - ax, d2z = bz - az;
+    const den = d1x * d2z - d1z * d2x;
+    if (Math.abs(den) < 1e-6) continue;
+    const u = ((ax - pv.x) * d2z - (az - pv.z) * d2x) / den;
+    const v = ((ax - pv.x) * d1z - (az - pv.z) * d1x) / den;
+    if (u > 0 && u < 1 && v >= 0 && v <= 1) best = Math.max(0.9, Math.min(best, u * best - (sg.r ?? 0.2) - 0.2));
+  }
+  return best;
+}
+
 function updateCamera(dt, w, inp) {
   const p = w.player;
   const userLook = Math.abs(inp.lookX) + Math.abs(inp.lookY) > 1e-4;
@@ -699,7 +828,10 @@ function updateCamera(dt, w, inp) {
   const cine = p.state === "finisher" ? 1 : 0;
   cam.cine += (cine - cam.cine) * (1 - Math.exp(-(cine ? 8 : 3) * dt));
   cam.punch = Math.max(0, cam.punch - dt * 2.2);
-  cam.y += ((p.y ?? 0) - cam.y) * (1 - Math.exp(-(p.state === "vault" ? 10 : 5) * dt));
+  const chaoP = Hy(p.x, p.z);
+  const alvoY = (p.y ?? 0) + chaoP;
+  if (Math.abs(alvoY - cam.y) > 6) cam.y = alvoY; // renasceu / teleporte
+  cam.y += (alvoY - cam.y) * (1 - Math.exp(-(p.state === "vault" ? 10 : w.jornada ? 8 : 5) * dt));
   const fd = focus ? Math.hypot(focus.x - p.x, focus.z - p.z) : 99;
   const duel = focus && fd < 6.5 && !cine && p.state !== "air" && p.state !== "plunge" ? 1 : 0;
   cam.duel += (duel - cam.duel) * (1 - Math.exp(-1.6 * dt));
@@ -761,7 +893,12 @@ function updateCamera(dt, w, inp) {
   cam.px += (p.x - cam.px) * kp;
   cam.pz += (p.z - cam.pz) * kp;
   const pivot = _p.set(cam.px, height, cam.pz).addScaledVector(_s, shoulder);
-  dist = avoidObstacles(w, pivot.x, pivot.z, dist, yaw, pitch);
+  if (w.jornada) {
+    // colisão: encurta na hora, volta devagar (sem sacudir quando passa por uma rocha)
+    const lim = avoidJornada(w, pivot, dist, yaw, pitch);
+    cam.col = lim < (cam.col ?? dist) ? lim : (cam.col ?? dist) + (lim - (cam.col ?? dist)) * (1 - Math.exp(-2.5 * dt));
+    dist = Math.min(dist, cam.col);
+  } else dist = avoidObstacles(w, pivot.x, pivot.z, dist, yaw, pitch);
   camera.position.copy(pivot).addScaledVector(_f, -dist);
   // não atravessa os muros
   const r = Math.hypot(camera.position.x, camera.position.z), R = w.map.radius + 0.4;
@@ -769,11 +906,11 @@ function updateCamera(dt, w, inp) {
     camera.position.x *= R / r;
     camera.position.z *= R / r;
   }
-  camera.position.y = Math.max(0.4 + groundAt(w, camera.position.x, camera.position.z), camera.position.y);
+  camera.position.y = Math.max(0.4 + (w.jornada ? Hy(camera.position.x, camera.position.z) : groundAt(w, camera.position.x, camera.position.z)), camera.position.y);
   _look.copy(pivot).addScaledVector(_f, 4);
   if (focus) {
     // o olhar puxa um pouco para o adversário (enquadra os dois)
-    _fc.set(focus.x, 1.2 * (focus.F?.scale ?? 1), focus.z);
+    _fc.set(focus.x, 1.2 * (focus.F?.scale ?? 1) + Hy(focus.x, focus.z), focus.z);
     _look.lerp(_fc, (cam.cine > 0.5 ? 0.45 : Math.max(lockT ? 0.25 : 0.12, 0.42 * cam.duel)) * (1 - 0.7 * cam.aim));
   }
   camera.position.add(fx.shakeOffset(_s));
@@ -863,7 +1000,7 @@ function updateHud(w) {
   lastCombo = n;
   const alive = w.actors.filter((a) => a.team === "enemy" && a.alive).length;
   hud.waveSub.textContent = alive ? `${alive} inimigo${alive > 1 ? "s" : ""}` : w.state === "play" ? "prepare-se" : "";
-  const boss = w.actors.find((a) => a.alive && a.F?.boss && a.state !== "enter");
+  const boss = w.jornada ? w.actors.find((a) => a.id === w.jornada.chefe && a.alive && !a.dormente) : w.actors.find((a) => a.alive && a.F?.boss && a.state !== "enter");
   hud.boss.hidden = !boss;
   if (boss) {
     hud.bossTitle.textContent = boss.F.name;
@@ -904,6 +1041,37 @@ const generalView = new GeneralView({
 });
 dunasView.tintFn = (c, a, d) => tint(c, a, d);
 // falas dos adversários (balão serrilhado sobre a cabeça) e nomes próprios
+// jornada: cena da região, projéteis, itens, avisos, minimapa e bolsa
+const jv = new JornadaVista({
+  scene, fx, sound, input,
+  callout: (t, c) => callout(t, c),
+  banner: (t) => showBanner(t),
+  pausar: (on) => {
+    if (!running) return;
+    paused = on;
+    if (on) document.exitPointerLock?.();
+    else if (!input.touchMode) lockPointer(canvas);
+  },
+  equipar: (id, slot) => equiparJornada(id, slot),
+});
+/** equipa um item da bolsa e troca a arma na mão do herói */
+function equiparJornada(id, slot) {
+  const w = world;
+  if (!w?.jornada) return false;
+  const antes = w.player.inv.equip.arma;
+  if (!equiparItem(w, id, slot)) return false;
+  const v = views.get(w.player.id);
+  const arma = w.player.inv.equip.arma;
+  if (v && arma !== antes) {
+    const m = criarEspadaJornada(ARMAS_J[arma]?.modelo ?? {});
+    const lam = Array.isArray(m) ? m[0] : m;
+    v.a.attachObject("main", lam, "rightFist");
+    v.weapon = lam;
+    v.blade = bladeInfo(lam);
+  }
+  sound.play("glint");
+  return true;
+}
 const NAMES = ["Vasco", "Nuno", "Egas", "Mendo", "Lopo", "Sancho", "Garcia", "Pero", "Martim", "Fernão", "Gonçalo", "Rodrigo", "Tiago", "Afonso", "Bermudo", "Soeiro", "Telo", "Ramiro"];
 const LINES = {
   guard: ["Lento demais!", "Só isso?", "Hah!", "Mais forte!"],
@@ -941,7 +1109,7 @@ const MOVE_NAMES = {
 // números de dano das flechas (sobem e somem)
 const dmgNums = [];
 function dmgNum(t, x, y, z, text, color, big = false) {
-  dmgNums.push({ x, y, z, text, color, big, at: t });
+  dmgNums.push({ x, y: y + Hy(x, z), z, text, color, big, at: t });
   if (dmgNums.length > 40) dmgNums.shift();
 }
 let learned;
@@ -1002,7 +1170,7 @@ function targetPlates(c, w, S) {
   const p = w.player;
   const f = cam.focus;
   const near = w.actors
-    .filter((a) => a.team === "enemy" && a.alive && a.state !== "enter" && !a.F.boss && a !== f && Math.hypot(a.x - p.x, a.z - p.z) < 10)
+    .filter((a) => a.team === "enemy" && a.alive && a.state !== "enter" && !a.hidden && !a.dormente && !a.F.boss && a !== f && Math.hypot(a.x - p.x, a.z - p.z) < 10)
     .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   const list = (f && f.alive && !f.F.boss ? [f] : []).concat(near).slice(0, innerWidth < 700 ? 2 : 3);
   const W = Math.min(190, (innerWidth - 40) / 3 - 10);
@@ -1048,8 +1216,9 @@ function drawOverlay(w) {
   const p = w.player;
   for (const e of w.actors) {
     if (e.team !== "enemy" || !e.alive || e.state === "enter" || e.hidden) continue;
+    if (e.dormente && Math.hypot(e.x - p.x, e.z - p.z) > 9) continue;
     const h = 1.95 * (e.F.scale ?? 1);
-    const s = project(e.x, h + 0.35, e.z);
+    const s = project(e.x, h + 0.35 + (e.y ?? 0) + Hy(e.x, e.z), e.z);
     if (!s) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     // aviso de ataque vermelho: símbolo de perigo
@@ -1111,7 +1280,7 @@ function drawOverlay(w) {
       taunts.delete(id);
       continue;
     }
-    const s = project(e.x, 2.35 * (e.F.scale ?? 1), e.z);
+    const s = project(e.x, 2.35 * (e.F.scale ?? 1) + Hy(e.x, e.z), e.z);
     if (s) bubble(c, s.x + 40 * S, s.y - 18 * S, tt.text, S, Math.min(1, age * 8, (1.6 - age) * 4));
   }
   for (let i = dmgNums.length - 1; i >= 0; i--) {
@@ -1139,7 +1308,7 @@ function drawOverlay(w) {
   // execução disponível
   const broken = w.actors.find((e) => e.team === "enemy" && e.alive && e.state === "broken");
   if (broken && p.state !== "finisher") {
-    const s = project(broken.x, 1.3, broken.z);
+    const s = project(broken.x, 1.3 + Hy(broken.x, broken.z), broken.z);
     const near = Math.hypot(broken.x - p.x, broken.z - p.z) < TUNING.finisher.range;
     if (s) {
       c.save();
@@ -1161,7 +1330,7 @@ function drawOverlay(w) {
   // alvo travado
   const lt = w.lock && w.actors.find((a) => a.id === w.lock);
   if (lt) {
-    const s = project(lt.x, 1.15 * (lt.F?.scale ?? 1), lt.z);
+    const s = project(lt.x, 1.15 * (lt.F?.scale ?? 1) + (lt.y ?? 0) + Hy(lt.x, lt.z), lt.z);
     if (s) {
       c.save();
       c.translate(s.x, s.y);
@@ -1186,6 +1355,9 @@ function handleEvents(w) {
     const v = e.who !== undefined ? views.get(e.who) : null;
     const actor = e.who !== undefined ? w.actors.find((a) => a.id === e.who) : null;
     const dir = e.dir !== undefined ? _d.set(Math.sin(e.dir), 0, Math.cos(e.dir)) : _d.set(0, 0, 0);
+    // jornada: os efeitos do evento nascem na altura do chão onde ele aconteceu
+    if (HT) FXOFF.y = e.x !== undefined ? Hy(e.x, e.z) : actor ? Hy(actor.x, actor.z) : Hy(w.player.x, w.player.z);
+    if (jv.ativo && jv.event(e, w, views)) continue;
     if (nevoaView.event(e, w, views)) continue;
     if (dunasView.event(e, w, views)) continue;
     if (generalView.event(e, w, views)) continue;
@@ -1198,8 +1370,8 @@ function handleEvents(w) {
     switch (e.type) {
       case "swing": {
         const m = TUNING.moves[e.move];
-        if (actor?.team === "player") learnMove(e.move);
-        sound.play(m.heavy ? "heavySwing" : "swing");
+        if (actor?.team === "player" && m) learnMove(e.move);
+        sound.play(m?.heavy || e.heavy ? "heavySwing" : "swing");
         if (v) v.a.attackSerial = (v.a.attackSerial ?? 0) + 1;
         if (actor) actor.attackSerial = (actor.attackSerial ?? 0) + 1;
         break;
@@ -1571,6 +1743,7 @@ function handleEvents(w) {
         break;
     }
   }
+  FXOFF.y = 0;
 }
 let bannerTimer;
 function showBanner(text) {
@@ -1633,11 +1806,90 @@ function landscape() {
 
 // modo: "ondas" (campanha, o Espadachim da Névoa é a última) ou "nevoa" (só o confronto com ele)
 let mode = "ondas";
+/** jornada: carrega os guerreiros e ergue a floresta (uma vez), depois começa */
+async function startJornada() {
+  const btn = $("#playJornada"), msg = $("#jCarregando");
+  btn.disabled = true;
+  sound.unlock();
+  try {
+    const falta = VARIANTS_J.filter((v) => !assets.variants.has(v));
+    if (falta.length) {
+      msg.textContent = "Chamando os guerreiros…";
+      await assets.load(falta, mobile ? 4 : 8);
+      for (const v of falta) makeAvatar(v);
+    }
+    await jv.preparar(QUALITY, renderer.capabilities.getMaxAnisotropy(), (t) => (msg.textContent = t));
+    msg.textContent = "Afiando as lâminas…";
+    await aquecerJornada();
+    msg.textContent = "";
+    btn.disabled = false;
+    start("jornada");
+  } catch (e) {
+    console.error(e);
+    msg.textContent = "Erro ao carregar a floresta";
+    btn.disabled = false;
+  }
+}
+/**
+ * Compila de uma vez os sombreadores de tudo que a jornada usa (trajes de cada inimigo, armas,
+ * luzes e neblina da floresta): sem isso, cada guerreiro novo que aparece trava o quadro.
+ */
+async function aquecerJornada() {
+  const R = jv.R, ini = R.inicio;
+  const tmp = [];
+  const hx = ini.x, hz = ini.z + 6;
+  HT = (x, z) => R.terreno.alturaEm(x, z);
+  const lista = [["kael", null, "heroi"], ...Object.values(INIMIGOS).map((F) => [F.model, F, F.traje])];
+  lista.forEach(([variant, F, traje], i) => {
+    const a = makeAvatar(variant, F);
+    try {
+      if (traje) equiparTraje(a, traje);
+    } catch (e) {
+      console.warn("aquecer", traje, e);
+    }
+    const x = hx + (i % 6) * 1.2 - 3, z = hz + Math.floor(i / 6) * 1.2;
+    a.root.position.set(x, Hy(x, z), z);
+    scene.add(a.root);
+    a.update(0, 5, true);
+    tmp.push(a);
+  });
+  const vis = arena.group.visible;
+  arena.group.visible = false;
+  jv.ativar(true);
+  camera.position.set(hx, Hy(hx, hz) + 2, hz - 6);
+  camera.lookAt(hx, Hy(hx, hz) + 1, hz);
+  try {
+    await renderer.compileAsync(scene, camera);
+    renderer.render(scene, camera);
+  } catch (e) {
+    console.warn("compilar", e);
+  }
+  for (const a of tmp) a.root.removeFromParent();
+  arena.group.visible = vis;
+  jv.ativar(false);
+  HT = null;
+}
 function start(m) {
   if (typeof m === "string") mode = m;
+  const jornada = mode === "jornada";
+  if (jornada && !jv.R) {
+    startJornada();
+    return;
+  }
   sound.unlock();
   clearViews();
-  world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty, ...(mode === "nevoa" ? { waves: NEVOA_WAVES } : mode === "dunas" ? { waves: DUNAS_WAVES } : mode === "general" ? { waves: GENERAL_WAVES } : {}) });
+  // jornada: a floresta no lugar do pátio; o relevo entra na altura de tudo que se desenha
+  jv.ativar(jornada);
+  arena.group.visible = !jornada;
+  HT = jornada ? (x, z) => jv.R.terreno.alturaEm(x, z) : null;
+  FXOFF.relevo = jornada;
+  FXOFF.h = jornada ? Hy : () => 0;
+  FXOFF.y = 0;
+  generalView.h = jornada ? Hy : () => 0;
+  world = createWorld({ seed: (Math.random() * 1e9) | 0, difficulty, ...(jornada ? { jornada: jv.R } : mode === "nevoa" ? { waves: NEVOA_WAVES } : mode === "dunas" ? { waves: DUNAS_WAVES } : mode === "general" ? { waves: GENERAL_WAVES } : {}) });
+  cam.y = (world.player.y ?? 0) + Hy(world.player.x, world.player.z);
+  cam.col = undefined;
+  if (jornada) setTimeout(() => world?.jornada && jv.local(world.jornada.regiao.nome), 600);
   cam.yaw = cam.inputYaw = world.player.yaw;
   cam.px = world.player.x;
   cam.pz = world.player.z;
@@ -1696,6 +1948,7 @@ $("#play").addEventListener("click", () => start("ondas"));
 $("#playBoss").addEventListener("click", () => start("nevoa"));
 $("#playDunas").addEventListener("click", () => start("dunas"));
 $("#playGeneral").addEventListener("click", () => start("general"));
+$("#playJornada").addEventListener("click", () => start("jornada"));
 for (const b of document.querySelectorAll("#diff button"))
   b.addEventListener("click", () => {
     difficulty = b.dataset.d;
@@ -1713,7 +1966,7 @@ $("#help").innerHTML = helpHtml();
 
 // ------------------------------------------------------------------------------ laço
 let acc = 0, last = performance.now(), showcase = null;
-const EDGES = ["light", "heavy", "dodge", "blockPressed", "kick", "jump", "heal", "lock", "swap"];
+const EDGES = ["light", "heavy", "dodge", "blockPressed", "kick", "jump", "heal", "lock", "swap", "interact"];
 const pendingEdges = Object.fromEntries(EDGES.map((k) => [k, false]));
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1724,6 +1977,11 @@ function frame(now) {
   // toques/apertos ficam guardados até um passo da simulação usá-los (telas de 90/120 Hz têm
   // quadros sem passo; sem isso o segundo □ de uma combinação podia se perder)
   for (const k of EDGES) pendingEdges[k] = !!(world && running && !paused) && (pendingEdges[k] || !!raw[k]);
+  // jornada: bolsa e mapa (pausa o jogo enquanto aberta)
+  if (raw.bag && world?.jornada && running) {
+    if (jv.invAberto) jv.fecharInv();
+    else if (!paused && world.player.alive) jv.abrirInv(world);
+  }
   let w = world ?? showcase;
   let simDt = 0;
   if (world && !paused) {
@@ -1749,7 +2007,7 @@ function frame(now) {
     if (L.freezeAt !== null && w.t >= L.freezeAt) acc = 0;
     const hadLock = w.lock;
     while (acc >= DT && !(L.freezeAt !== null && w.t >= L.freezeAt)) {
-      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false, swap: false });
+      step(w, DT, first ? inp : { ...inp, light: false, heavy: false, dodge: false, blockPressed: false, kick: false, jump: false, heal: false, lock: false, swap: false, interact: false });
       if (first) for (const k of EDGES) pendingEdges[k] = false;
       // Mira sem alvo à vista: câmera volta para trás do herói
       if (first && inp.lock && !w.lock && !hadLock && running && !L.autoplay) cam.recenter = 0.6;
@@ -1760,10 +2018,25 @@ function frame(now) {
     simDt = w.t - t0;
   } else if (!world && showcase) simDt = rdt;
   if (!w) return;
-  // atores
+  // atores (jornada: só os perto do herói existem na cena; quem some na fumaça fica invisível)
+  const J = w.jornada, pl = w.player;
   for (const actor of w.actors) {
     let v = views.get(actor.id);
+    if (J && actor !== pl) {
+      const d2 = (actor.x - pl.x) ** 2 + (actor.z - pl.z) ** 2;
+      if (d2 > 95 * 95) {
+        if (v) {
+          v.a.root.visible = false;
+          if (v.trail) v.trail.mesh.visible = false;
+        }
+        continue;
+      }
+    }
     if (!v) v = createView(actor);
+    if (J) {
+      v.a.root.visible = !actor.hidden;
+      if (v.trail) v.trail.mesh.visible = !actor.hidden;
+    }
     if (actor.team === "player") {
       lockOnNow = !!w.lock;
       kaelGear(v, actor);
@@ -1783,6 +2056,7 @@ function frame(now) {
     const d = camera.position.distanceTo(v.a.root.position);
     v.a.update(actor.state === "frozen" ? 0 : simDt, d, true, true);
     if (v.kind === "gn") generalGear(v, actor);
+    v.gear?.traje?.update?.(simDt, actor);
     if (actor.team === "enemy") {
       iceShell(v, actor, simDt);
       statusFx(actor, simDt);
@@ -1797,11 +2071,15 @@ function frame(now) {
   updateCamera(rdt, w, look);
   if (!running && !world) cam.yaw += rdt * 0.08;
   if (simDt > 0) arrowFx(w);
-  nevoaView.frame(w, simDt > 0 ? simDt : 0, views, camera);
-  dunasView.frame(w, simDt > 0 ? simDt : 0, views, camera);
+  // (a névoa e as dunas mexem na neblina da arena: fora da jornada)
+  if (!w.jornada) {
+    nevoaView.frame(w, simDt > 0 ? simDt : 0, views, camera);
+    dunasView.frame(w, simDt > 0 ? simDt : 0, views, camera);
+  }
   generalView.frame(w, simDt > 0 ? simDt : 0, views, camera);
   fx.update(simDt > 0 ? simDt : rdt * 0.02, w.souls, w.arrows);
-  arena.update(now / 1000, w.player);
+  if (w.jornada) jv.frame(w, simDt, rdt, now, camera);
+  else arena.update(now / 1000, w.player);
   if (tintT > 0 && (tintT -= rdt) <= 0) hud.tint.style.opacity = 0;
   if (w.player.state !== "finisher") hud.bars.classList.remove("on");
   if (running || world) {
@@ -1820,6 +2098,7 @@ load()
     $("#playBoss").disabled = false;
     $("#playDunas").disabled = false;
     $("#playGeneral").disabled = false;
+    $("#playJornada").disabled = false;
     requestAnimationFrame(frame);
   })
   .catch((e) => {
@@ -1827,4 +2106,4 @@ load()
     $("#play").textContent = "Erro ao carregar";
   });
 Object.defineProperty(L, "world", { get: () => world });
-Object.assign(L, { views, cam, start, input, scene, T, emptyInput, forceNevoa, forceDunas, forceGeneral, makeAvatar, assets });
+Object.assign(L, { views, cam, start, input, scene, T, emptyInput, forceNevoa, forceDunas, forceGeneral, makeAvatar, assets, jv, renderer, camera, botJornada: (log) => criarBotJornada(world, rotaFloresta(), { log }) });
