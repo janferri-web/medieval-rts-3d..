@@ -1,0 +1,128 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android-v1
+
+      - name: Install Godot and Android export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot-bin
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip -d ~/godot-bin
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -O templates.tpz
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dest"
+          unzip -q -j templates.tpz 'templates/android_*' 'templates/version.txt' -d "$dest"
+          rm -f godot.zip templates.tpz
+          ls -la "$dest"
+
+      - name: Signing key (cached so every APK has the same signature)
+        id: ks-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/android-keystore
+          key: dragonsouls-keystore-v1
+
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+          mkdir -p ~/android-keystore
+          if [ -n "$KS_B64" ]; then
+            echo "Usando a chave dos secrets do repositorio"
+            echo "$KS_B64" | base64 -d > ~/android-keystore/release.keystore
+            echo "$KS_PASS" > ~/android-keystore/pass
+            echo "$KS_ALIAS" > ~/android-keystore/alias
+          elif [ ! -f ~/android-keystore/release.keystore ]; then
+            echo "Gerando nova chave de assinatura (fica no cache do Actions)"
+            pass=$(openssl rand -hex 16)
+            keytool -genkeypair -v -keystore ~/android-keystore/release.keystore -storetype PKCS12 \
+              -alias dragonsouls -keyalg RSA -keysize 2048 -validity 12000 \
+              -storepass "$pass" -keypass "$pass" -dname "CN=Dragon Souls, O=Dragon Souls"
+            echo "$pass" > ~/android-keystore/pass
+            echo "dragonsouls" > ~/android-keystore/alias
+          else
+            echo "Usando a chave do cache"
+          fi
+
+      - name: Configure Godot editor settings (Android SDK / Java)
+        run: |
+          set -e
+          godot=$(ls ~/godot-bin/Godot_v*_linux.x86_64)
+          sudo ln -sf "$godot" /usr/local/bin/godot
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.7.tres
+          cat ~/.config/godot/editor_settings-4.7.tres
+          ls "$ANDROID_HOME/build-tools" | tail -3
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"1.0.${{ github.run_number }}\"/" export_presets.cfg
+
+      - name: Import project
+        run: godot --headless --import || godot --headless --import
+
+      - name: Run gameplay smoke test
+        run: godot --headless -s res://tests/smoke_test.gd
+
+      - name: Export APK
+        run: |
+          set -e
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=~/android-keystore/release.keystore
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=$(cat ~/android-keystore/alias)
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(cat ~/android-keystore/pass)
+          mkdir -p build
+          godot --headless --export-release "Android" build/DragonSouls.apk 2>&1 | tee export.log
+          test -f build/DragonSouls.apk
+          ls -la build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DragonSouls-apk
+          path: build/DragonSouls.apk
+
+      - name: Publish download page (GitHub Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest-apk -y --cleanup-tag || true
+          gh release create latest-apk build/DragonSouls.apk \
+            --target "${{ github.sha }}" \
+            --title "Dragon Souls - APK mais recente (build ${{ github.run_number }})" \
+            --notes "Baixe o DragonSouls.apk abaixo pelo navegador do celular e instale. Branch: ${{ github.ref_name }}" \
+            --prerelease
