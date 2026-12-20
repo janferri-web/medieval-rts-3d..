@@ -6,6 +6,8 @@ extends CharacterBody3D
 
 signal died(enemy: Enemy)
 signal damaged(enemy: Enemy, amount: float)
+signal slammed(pos: Vector3)
+signal enraged(enemy: Enemy)
 
 enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD }
 
@@ -31,6 +33,12 @@ const STYLES := {
 	"general": {"name": "General Oni", "hp": 320.0, "speed": 1.5, "block": 0.45, "dodge": 0.0,
 		"attacks": ["heavy", "combo", "slash"], "cooldown": 1.6, "scale": 1.18, "weapon": 1.35,
 		"gait": "Walk", "gait_speed": 0.8, "armor": 2.2, "boss": true},
+	# Chefe pesado: poucos golpes, lentos e violentos. Nao defende nem desvia;
+	# golpe normal nao interrompe o ataque dele (so os muito fortes derrubam).
+	"monge": {"name": "Monge Guerreiro", "hp": 650.0, "speed": 1.15, "block": 0.0, "dodge": 0.0,
+		"attacks": ["smash", "sweep", "crush"], "cooldown": 2.3, "scale": 1.25, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 0.7, "armor": 2.6, "down_power": 3.5, "boss": true, "heavy": true,
+		"radius": 0.45, "weapon_path": "res://assets/weapons/kanabo.glb", "grip": 0.03, "tip": -1.0, "base": -0.33},
 }
 
 ## Ataques: animacao (trecho), velocidade, alcance, dano, derruba?
@@ -41,6 +49,10 @@ const ATTACKS := {
 	"heavy": {"anim": "Sword_Attack", "speed": 0.85, "reach": 2.3, "damage": 24.0, "knock": true, "lunge": 0.9, "next": ""},
 	"dash": {"anim": "Sword_Dash", "speed": 1.0, "reach": 2.0, "damage": 16.0, "knock": false, "lunge": 3.0, "lunge_t": 0.3, "end": 1.2, "range": 4.5, "next": ""},
 	"combo": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.95, "reach": 2.4, "damage": 20.0, "knock": true, "lunge": 1.0, "next": ""},
+	# do chefe (shock = raio da onda de choque quando a arma bate no chao: so pulando ou rolando)
+	"smash": {"anim": "Sword_Heavy_Combo", "start": 2.0, "end": 3.0, "speed": 0.5, "reach": 2.2, "damage": 35.0, "knock": true, "lunge": 0.5, "shock": 3.2, "shock_damage": 18.0, "next": ""},
+	"sweep": {"anim": "Sword_Attack", "speed": 0.55, "reach": 2.4, "damage": 30.0, "knock": true, "lunge": 0.5, "next": ""},
+	"crush": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.6, "reach": 2.2, "damage": 28.0, "knock": true, "lunge": 0.7, "shock": 2.6, "shock_damage": 15.0, "next": ""},
 }
 
 ## Quantos inimigos podem atacar ao mesmo tempo (os outros esperam a vez).
@@ -71,6 +83,10 @@ var bar: MeshInstance3D
 var bar_mat: ShaderMaterial
 var counted_attacker := false
 var push := Vector3.ZERO
+var shock_done := false
+var last_hit_result := ""
+var enrage := false  # chefe com metade da vida: mais rapido
+var speed_k := 1.0
 
 
 func _ready() -> void:
@@ -82,7 +98,7 @@ func _ready() -> void:
 	var k: float = data["scale"]
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.32 * k
+	cap.radius = data.get("radius", 0.32 * k)
 	cap.height = 1.75 * k
 	cs.shape = cap
 	cs.position.y = 0.875 * k
@@ -95,6 +111,11 @@ func _ready() -> void:
 	samurai.anims_path = "res://assets/animations/enemy_%s.res" % style
 	samurai.with_sheath = false  # inimigos andam com a espada na mao
 	samurai.weapon_scale = data["weapon"]
+	if data.has("weapon_path"):
+		samurai.weapon_path = data["weapon_path"]
+		samurai.weapon_grip = data["grip"]
+		samurai.tip_x = data["tip"]
+		samurai.base_x = data["base"]
 	add_child(samurai)
 	_build_bar()
 	samurai.play("Sword_Idle", 0.0)
@@ -205,7 +226,7 @@ func _physics_process(delta: float) -> void:
 				samurai.play("Sword_Idle", 0.2)
 		State.HIT:
 			_brake(delta)
-			if state_time > 0.42:
+			if state_time > (0.6 if data.get("heavy", false) else 0.42):
 				_set_state(State.IDLE)
 				samurai.play("Sword_Idle", 0.2)
 				cooldown = maxf(cooldown, 0.5)
@@ -275,7 +296,7 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 	if choice != "" and cooldown <= 0.0 and attackers < MAX_ATTACKERS:
 		_start_attack(choice)
 		return
-	var want_dist := 1.6 if attackers < MAX_ATTACKERS else 2.6  # sem vez: espera um pouco mais longe
+	var want_dist := (1.6 if attackers < MAX_ATTACKERS else 2.6) * float(data["scale"])  # sem vez: espera um pouco mais longe
 	var dir := to.normalized() if dist > 0.01 else forward()
 	# afasta dos outros inimigos para nao amontoar
 	var sep := Vector3.ZERO
@@ -306,7 +327,7 @@ func _pick_attack(dist: float) -> String:
 	var options: Array = []
 	for id in data["attacks"]:
 		var a: Dictionary = ATTACKS[id]
-		var rng: float = a.get("range", a["reach"])
+		var rng: float = float(a.get("range", a["reach"])) * float(data["scale"])
 		if dist <= rng and (id != "dash" or dist > 2.2):
 			options.append(id)
 	if options.is_empty():
@@ -325,16 +346,18 @@ func _start_attack(id: String) -> void:
 	state_time = 0.0
 	attack_id = id
 	attack_hit_done = false
+	shock_done = false
+	last_hit_result = ""
 	var a0: float = a.get("start", 0.0)
 	var a1: float = minf(a.get("end", 99.0), samurai.anim.get_animation(a["anim"]).length)
-	samurai.play(a["anim"], 0.12, a["speed"])
-	if a0 > 0.0:
-		samurai.anim.seek(a0, true)
-	attack_len = (a1 - a0) / float(a["speed"])
 	windows = []
-	for w in samurai.blade_windows(a["anim"]):
+	for w in samurai.blade_windows(a["anim"]):  # antes de tocar: a medicao troca a animacao
 		if w[1] > a0 and w[0] < a1:
 			windows.append(w)
+	samurai.play(a["anim"], 0.12, a["speed"] * speed_k)
+	if a0 > 0.0:
+		samurai.anim.seek(a0, true)
+	attack_len = (a1 - a0) / (float(a["speed"]) * speed_k)
 	# aviso: brilho vermelho na lamina/cabeca
 	var head := samurai.skeleton.get_bone_global_pose(samurai.skeleton.find_bone("Head")).origin
 	FxBurst.spawn(get_parent(), "glint", samurai.to_global(head) + forward() * 0.15, Color(1.0, 0.15, 0.05), 1.0 if not data.get("boss", false) else 1.6)
@@ -352,13 +375,15 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 	var lt: float = a.get("lunge_t", 0.25)
 	var ls := w0 - lt - 0.05
 	if t >= ls and t < w0:
-		v = float(a["lunge"]) / lt
-		if dist < 1.15:
+		v = float(a["lunge"]) / lt * float(a["speed"]) * speed_k  # anima mais devagar = avanco mais devagar
+		if dist < 1.15 * float(data["scale"]):
 			v = 0.0
 	velocity.x = forward().x * v
 	velocity.z = forward().z * v
 	if not attack_hit_done and t >= w0 - 0.02 and t <= w1 + 0.06:
 		_try_hit_player(a)
+	if a.has("shock") and not shock_done and t >= w1 - 0.04:
+		_shockwave(a)
 	var end_t: float = a.get("end", 99.0)
 	if state_time >= attack_len - 0.02 or t >= end_t - 0.01:
 		var nxt: String = a["next"]
@@ -367,7 +392,7 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 			return
 		_set_state(State.RECOVER)
 		samurai.play("Sword_Idle", 0.3)
-		cooldown = float(data["cooldown"]) * randf_range(0.8, 1.3)
+		cooldown = float(data["cooldown"]) * randf_range(0.8, 1.3) * (0.6 if enrage else 1.0)
 
 
 func _try_hit_player(a: Dictionary) -> void:
@@ -381,8 +406,27 @@ func _try_hit_player(a: Dictionary) -> void:
 		return
 	attack_hit_done = true
 	var result: String = player.take_hit(self, float(a["damage"]), bool(a["knock"]))
+	last_hit_result = result
 	if result == "parried":
 		stagger(1.6)
+
+
+## A arma bate no chao: onda de choque em volta do ponto de impacto.
+## Nao da para defender: so pulando ou rolando.
+func _shockwave(a: Dictionary) -> void:
+	shock_done = true
+	var k: float = data["scale"]
+	var at := global_position + forward() * 1.5 * k
+	at.y = global_position.y
+	FxBurst.spawn(get_parent(), "ring", at, Color(1.0, 0.55, 0.2, 0.9), float(a["shock"]) / 2.6)
+	slammed.emit(at)
+	if not _player_alive() or last_hit_result in ["hit", "down"]:
+		return
+	var d := player.global_position - at
+	d.y = 0.0
+	if d.length() < float(a["shock"]) and player.is_on_floor():
+		attack_hit_done = true
+		last_hit_result = player.take_hit(self, float(a["shock_damage"]), true, true)
 
 
 # ------------------------------------------------------------------ reacoes
@@ -457,13 +501,15 @@ func hit(from_dir: Vector3, power: float) -> bool:
 		push = dir * 4.0
 		return true
 	var armor: float = data["armor"]
-	if power >= 2.2 and power >= armor:
+	var heavy: bool = data.get("heavy", false)
+	if power >= float(data.get("down_power", 2.2)) and power >= armor:
 		_knockdown(dir)
 	elif power >= armor or state != State.ATTACK:
 		_set_state(State.HIT)
 		hit_flip = not hit_flip
-		samurai.play("Hit_Head" if hit_flip else "Hit_Chest", 0.05, 1.0)
-		push = dir * 3.0
+		# corpo pesado: reacao mais lenta e quase nao e empurrado
+		samurai.play("Hit_Head" if hit_flip else "Hit_Chest", 0.05, 0.7 if heavy else 1.0)
+		push = dir * (0.8 if heavy else 3.0)
 	# com armadura: aguenta o golpe sem interromper o ataque
 	return true
 
@@ -471,6 +517,12 @@ func hit(from_dir: Vector3, power: float) -> bool:
 func _damage(amount: float) -> void:
 	hp = maxf(hp - amount, 0.0)
 	damaged.emit(self, amount)
+	if data.get("heavy", false) and not enrage and hp > 0.0 and hp < max_hp * 0.5:
+		# furia: golpes mais rapidos e menos espera
+		enrage = true
+		speed_k = 1.3
+		FxBurst.spawn(get_parent(), "ring", global_position, Color(1.0, 0.1, 0.05, 0.9), 1.3)
+		enraged.emit(self)
 	if hp <= 0.0:
 		_die()
 

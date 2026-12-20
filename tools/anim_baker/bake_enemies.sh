@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SRC="$HERE/src"
 STYLES=("$@")
-[ ${#STYLES[@]} -gt 0 ] || STYLES=(ashigaru ronin carnical shinobi general)
+[ ${#STYLES[@]} -gt 0 ] || STYLES=(ashigaru ronin carnical shinobi general monge)
 export BAKE_ONLY="Sword_Idle,Idle,Zombie_Idle,Zombie_Walk_Fwd,Zombie_Scratch,Walk,Jog_Fwd,Sword_Regular_A,Sword_Regular_B,Sword_Attack,Sword_Dash,Sword_Heavy_Combo,Sword_Block,Roll,Hit_Head,Hit_Chest,Hit_Knockback,LayToIdle,Idle_Shield_Break,Death01"
 [ -f "$SRC/ual1.fbx" ] || { echo "rode bake.sh antes (baixa as fontes UAL)"; exit 1; }
 cp "$REPO/assets/characters/samurai/bone_map_mixamo.tres" "$HERE/bone_map_mixamo.tres"

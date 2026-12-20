@@ -41,10 +41,12 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 
 - **Combate** (padrão): ondas de guerreiros inimigos. Barra de vida
   no canto, barra do chefe na onda 5. Vencer uma onda recupera um pouco de vida;
-  se cair, a onda recomeça. Depois da onda 5 as ondas repetem mais fortes.
-- **Treino**: os bonecos de palha. O botão no topo troca entre os dois.
+  se cair, a onda recomeça. A onda 6 é o Monge Guerreiro; depois as ondas
+  repetem mais fortes.
+- **Chefe**: só o Monge Guerreiro, para treinar contra ele.
+- **Treino**: os bonecos de palha. O botão no topo troca entre os modos.
 
-Os 5 inimigos, cada um com o próprio modelo (Meshy, auto-rig) e as animações
+Os inimigos, cada um com o próprio modelo (Meshy, auto-rig) e as animações
 convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
 
 | Estilo | Como luta |
@@ -54,6 +56,7 @@ convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
 | Samurai Blindado | Lento e resistente: golpes leves não interrompem o ataque dele |
 | Shinobi | Rápido, rola para desviar e faz investida |
 | General Oni | Chefe: maior, espada longa, combo pesado que derruba |
+| Monge Guerreiro | Chefe gigante com kanabō: poucos golpes, lentos e violentos (esmagar com onda de choque, varrida, combo). A onda de choque não dá para defender: pule ou role. Golpe leve não interrompe o ataque dele; só o contra-ataque derruba. Com metade da vida fica furioso e mais rápido |
 
 Os inimigos levantam a espada para defender (golpe forte quebra a defesa),
 fazem animação de dano, caem com golpes fortes e levantam, e avisam com um

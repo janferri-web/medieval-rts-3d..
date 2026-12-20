@@ -47,6 +47,12 @@ var weapon_scale := 1.0
 var model_path := MODEL
 var anims_path := ANIMS
 var with_sheath := true
+## Arma (o padrao e a katana). Outra arma: modelo com a ponta em +X;
+## weapon_grip = x da mao no cabo; tip_x/base_x = ponta/base no espaco da katana.
+var weapon_path := KATANA
+var weapon_grip := 0.0
+var tip_x := -0.48
+var base_x := 0.14
 
 ## Janelas de corte por animacao (compartilhadas por todos os personagens).
 static var _windows_cache := {}
@@ -79,7 +85,14 @@ func _ready() -> void:
 	hip_slot.add_child(sheath)
 	var sb := sheath_basis()
 	sheath.transform = Transform3D(sb, SHEATH_MOUTH - sb * Vector3(SHEATH_MOUTH_X, 0, 0))
-	katana = load(KATANA).instantiate()
+	if weapon_path == KATANA:
+		katana = load(KATANA).instantiate()
+	else:
+		# vira a arma para a mesma convencao da katana (ponta em -X, mao em GRIP_POINT)
+		katana = Node3D.new()
+		var w: Node3D = load(weapon_path).instantiate()
+		w.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(GRIP_POINT.x + weapon_grip, 0, 0))
+		katana.add_child(w)
 	set_sword_in_hand(true)
 	sheath.visible = with_sheath
 	if tint != Color.WHITE or rim.a > 0.0:
@@ -112,6 +125,7 @@ func blade_windows(an: String) -> Array:
 	var a := anim.get_animation(an)
 	var keep := anim.assigned_animation
 	var keep_t := anim.current_animation_position if anim.is_playing() else 0.0
+	var keep_speed := anim.get_playing_speed() if anim.is_playing() else 1.0
 	anim.play(an, 0.0)
 	var list: Array = []
 	var prev := Vector3.ZERO
@@ -122,7 +136,7 @@ func blade_windows(an: String) -> Array:
 	while t <= a.length + 0.001:
 		anim.seek(t, true)
 		var kt: Transform3D = skeleton.get_bone_global_pose(hand) * katana.transform
-		var tip := kt * Vector3(-0.48, 0.03, 0)
+		var tip := kt * Vector3(tip_x, 0.03, 0)
 		var fast := t > 0.0 and tip.distance_to(prev) / dt > 20.0
 		if fast and start < 0.0:
 			start = t - dt
@@ -135,7 +149,7 @@ func blade_windows(an: String) -> Array:
 		list.append([start, a.length])
 	_windows_cache[key] = list
 	if keep != "":
-		anim.play(keep, 0.0)
+		anim.play(keep, 0.0, keep_speed)
 		anim.seek(keep_t, true)
 	return list
 
@@ -173,8 +187,8 @@ func animation_list() -> PackedStringArray:
 
 ## Posicao global da ponta da lamina (para rastro e golpes).
 func blade_tip() -> Vector3:
-	return katana.global_transform * Vector3(-0.48, 0.03, 0)
+	return katana.global_transform * Vector3(tip_x, 0.03, 0)
 
 
 func blade_base() -> Vector3:
-	return katana.global_transform * Vector3(0.14, 0.0, 0)
+	return katana.global_transform * Vector3(base_x, 0.0, 0)

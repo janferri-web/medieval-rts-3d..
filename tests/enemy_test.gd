@@ -67,12 +67,12 @@ func run() -> void:
 
 	# --- 5 estilos existem e surgem do chao
 	var styles := Enemy.STYLES.keys()
-	check(styles.size() >= 5, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
+	check(styles.size() >= 6, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
 	await place(Vector3(0, 0, -4), 0.0)
-	var xs := [-3.0, -1.5, 0.0, 1.5, 3.0]
+	var xs := [-4.0, -2.4, -0.8, 0.8, 2.4, 4.0]
 	var list: Array = []
 	for i in styles.size():
-		list.append(calm(styles[i], Vector3(xs[i % 5], 0, 2.0)))
+		list.append(calm(styles[i], Vector3(xs[i], 0, 2.0)))
 	await wait(0.6)
 	var up := true
 	for e in list:
@@ -82,7 +82,7 @@ func run() -> void:
 	for e in list:
 		models[e.samurai.model_path] = true
 		check(e.samurai.anim.has_animation("Sword_Block") and e.samurai.skeleton.find_bone("RightHand") >= 0, "%s: modelo proprio com animacoes" % e.style)
-	check(models.size() == 5, "5 modelos diferentes")
+	check(models.size() == styles.size(), "%d modelos diferentes" % models.size())
 	var boss: Enemy = list[styles.find("general")]
 	check(boss.data["scale"] > 1.1, "general e maior")
 	check(game.targets.size() == list.size(), "inimigos entram na lista de alvos do jogador")
@@ -244,6 +244,119 @@ func run() -> void:
 	await wait(1.0)
 	await clear_enemies()
 
+	# ================= chefe: Monge Guerreiro (golpes lentos e pesados)
+	p.revive()
+	await place(Vector3(0, 0, -0.9), 0.0)
+	var m := calm("monge", Vector3(0, 0, 1.6))
+	m.facing = PI
+	await wait(0.5)
+	check(m.samurai.katana.get_child_count() == 1 and m.samurai.tip_x < -0.9, "monge segura o kanabo")
+	# esmagar: onda de choque derruba mesmo defendendo
+	results.clear()
+	p.controls.held["circle"] = true
+	p.press("circle")
+	await wait(0.3)
+	var shocks := []
+	m.slammed.connect(func(x): shocks.append(x))
+	m.data["attacks"] = ["smash"]
+	m.cooldown = 0.0
+	t = 0.0
+	while shocks.is_empty() and t < 5.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	m.data["attacks"] = []
+	p.controls.held.erase("circle")
+	check(shocks.size() == 1, "esmagar bate no chao com onda de choque")
+	check(t > 1.0, "golpe lento: %.1f s ate bater no chao" % t)
+	await wait(0.1)
+	check(p.state == Player.State.DOWN or p.is_dead(), "onda de choque derruba o jogador mesmo defendendo (%s, %s)" % [Player.State.keys()[p.state], str(results)])
+	await wait(2.8)
+	# pulando, a onda de choque passa por baixo
+	p.revive()
+	m.global_position = Vector3(0, 0, 1.6)
+	m.facing = PI
+	m.state = Enemy.State.IDLE
+	await place(Vector3(0, 0, -1.6), 0.0)
+	shocks.clear()
+	m.data["attacks"] = ["smash"]
+	m.cooldown = 0.0
+	var hp1 := p.hp
+	t = 0.0
+	while m.state != Enemy.State.ATTACK and t < 3.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	m.data["attacks"] = []
+	# fora do alcance do porrete, mas dentro da onda de choque
+	p.global_position = m.global_position + m.forward() * 3.4
+	p.velocity = Vector3.ZERO
+	var jumped := false
+	t = 0.0
+	while shocks.is_empty() and t < 5.0:
+		await physics_frame
+		t += 1.0 / 60.0
+		var w1: float = m.windows.back()[1]
+		if not jumped and m.samurai.anim.current_animation_position > w1 - 0.25:
+			p.press("cross")
+			jumped = true
+	check(shocks.size() == 1 and p.hp == hp1, "pulando na hora, a onda de choque nao acerta (vida %.0f)" % p.hp)
+	await wait(1.6)
+	# sem pular, a mesma distancia leva a onda de choque
+	p.revive()
+	m.state = Enemy.State.IDLE
+	await place(Vector3(0, 0, -1.6), 0.0)
+	shocks.clear()
+	m.data["attacks"] = ["smash"]
+	m.cooldown = 0.0
+	t = 0.0
+	while m.state != Enemy.State.ATTACK and t < 3.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	m.data["attacks"] = []
+	p.global_position = m.global_position + m.forward() * 3.4
+	p.velocity = Vector3.ZERO
+	hp1 = p.hp
+	t = 0.0
+	while shocks.is_empty() and t < 5.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	await physics_frame
+	check(p.hp < hp1 and p.state == Player.State.DOWN, "parado no chao, a onda de choque derruba (vida %.0f)" % p.hp)
+	await wait(1.5)
+	# super armadura: golpe leve nao interrompe o ataque dele, mas machuca
+	p.revive()
+	await place(Vector3(0, 0, -0.9), 0.0)
+	m.global_position = Vector3(0, 0, 1.6)
+	m.state = Enemy.State.IDLE
+	m.facing = PI
+	m.data["attacks"] = ["sweep"]
+	m.cooldown = 0.0
+	t = 0.0
+	while m.state != Enemy.State.ATTACK and t < 3.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	m.data["attacks"] = []
+	var hpm := m.hp
+	m.hit(Vector3(0, 0, 1), 1.0)
+	check(m.state == Enemy.State.ATTACK and m.hp < hpm, "golpe leve nao interrompe o golpe do monge, mas tira vida")
+	await wait(3.0)
+	# parado: animacao de dano, lenta
+	m.state = Enemy.State.IDLE
+	m.hit(Vector3(0, 0, 1), 1.0)
+	check(m.state == Enemy.State.HIT and m.samurai.anim.speed_scale < 1.01 and m.samurai.anim.current_animation in ["Hit_Head", "Hit_Chest"], "monge parado faz animacao de dano")
+	check(absf(m.push.length()) < 1.0, "monge pesado quase nao e empurrado")
+	m.hit(Vector3(0, 0, 1), 2.4)
+	check(m.state != Enemy.State.DOWN, "golpe forte normal nao derruba o monge")
+	await wait(0.8)
+	m.hit(Vector3(0, 0, 1), 3.6)
+	check(m.state == Enemy.State.DOWN, "golpe fortissimo (contra-ataque) derruba o monge")
+	# furia com metade da vida
+	var rage := []
+	m.enraged.connect(func(x): rage.append(x))
+	m._damage(m.hp - m.max_hp * 0.45)
+	check(rage.size() == 1 and m.speed_k > 1.0, "com metade da vida o monge fica furioso")
+	await clear_enemies()
+	await wait(2.0)
+
 	# --- jogador morre e volta (modo combate com ondas)
 	await _open("combate")
 	await wait(0.4)
@@ -264,6 +377,15 @@ func run() -> void:
 	await wait(1.6)
 	check(game.wave == 2, "recomeca a mesma onda (onda %d)" % game.wave)
 	check(game.hp_fill.size.x > 290.0, "barra de vida cheia")
+
+	# --- modo Chefe: so o monge, com barra do chefe
+	await _open("chefe")
+	await wait(0.4)
+	p = game.player
+	await wait(2.0)
+	check(game.enemies.size() == 1 and game.enemies[0].style == "monge", "modo Chefe traz o Monge Guerreiro")
+	await wait(0.2)
+	check(game.boss_box.visible and game.boss_name.text == "Monge Guerreiro", "barra do chefe aparece")
 
 	print("enemy_test: %d falhas" % fails.size())
 	for f in fails:

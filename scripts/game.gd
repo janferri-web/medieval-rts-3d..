@@ -15,7 +15,13 @@ const WAVES := [
 	["ronin", "shinobi", "carnical"],
 	["carnical", "shinobi", "ronin", "ashigaru"],
 	["general", "ashigaru", "ashigaru"],
+	["monge"],
 ]
+## Modo Chefe: so o Monge Guerreiro, de novo a cada vitoria.
+const BOSS_WAVES := [["monge"]]
+## Ordem do botao de modo.
+const MODES := ["combate", "chefe", "treino"]
+const MODE_NAMES := {"combate": "Combate", "chefe": "Chefe", "treino": "Treino"}
 const MAX_ALIVE := 4
 const SPAWN_SPOTS := [Vector3(-4.5, 0, 4.5), Vector3(4.5, 0, 4.5), Vector3(-4.5, 0, -4.5), Vector3(4.5, 0, -4.5),
 	Vector3(0, 0, 5.2), Vector3(0, 0, -5.2), Vector3(5.2, 0, 0), Vector3(-5.2, 0, 0)]
@@ -107,7 +113,7 @@ func _ready() -> void:
 	rig.controls = controls
 	add_child(rig)
 	_build_hud(layer)
-	if mode == "combate":
+	if mode in ["combate", "chefe"]:
 		wave_pause = 1.5
 
 
@@ -121,6 +127,8 @@ func spawn_enemy(style: String, pos: Vector3) -> Enemy:
 	e.add_to_group("enemies")
 	add_child(e)
 	e.died.connect(_on_enemy_died)
+	e.slammed.connect(func(_p): rig.add_shake(1.6))
+	e.enraged.connect(func(x): _center("%s está furioso!" % x.display_name(), 2.0))
 	enemies.append(e)
 	targets.append(e)
 	return e
@@ -128,8 +136,9 @@ func spawn_enemy(style: String, pos: Vector3) -> Enemy:
 
 func _start_wave() -> void:
 	wave += 1
-	var idx := (wave - 1) % WAVES.size()
-	wave_queue = WAVES[idx].duplicate()
+	var list: Array = BOSS_WAVES if mode == "chefe" else WAVES
+	var idx := (wave - 1) % list.size()
+	wave_queue = list[idx].duplicate()
 	wave_label.text = "Onda %d" % wave
 	_center("Onda %d" % wave, 1.8)
 
@@ -151,7 +160,7 @@ func _spawn_from_queue() -> void:
 				break
 		var e := spawn_enemy(style, pos)
 		# a cada volta completa das ondas, os inimigos ficam mais fortes
-		var loop := (wave - 1) / WAVES.size()
+		var loop := (wave - 1) / (BOSS_WAVES if mode == "chefe" else WAVES).size()
 		e.max_hp *= 1.0 + 0.35 * loop
 		e.hp = e.max_hp
 		alive += 1
@@ -203,7 +212,7 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(e):
 			enemies.erase(e)
 			targets.erase(e)
-	if mode == "combate":
+	if mode in ["combate", "chefe"]:
 		_combat_step(delta)
 	if center_fade > 0.0:
 		center_fade -= delta
@@ -258,8 +267,13 @@ func _combat_step(delta: float) -> void:
 		wave_pause = 3.0
 
 
+func _next_mode() -> String:
+	var i := MODES.find(mode)
+	return MODES[(i + 1) % MODES.size()]
+
+
 func _toggle_mode() -> void:
-	next_mode = "treino" if mode == "combate" else "combate"
+	next_mode = _next_mode()
 	Engine.time_scale = 1.0
 	get_tree().reload_current_scene()
 
@@ -312,7 +326,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	top.add_child(moves_btn)
 	top.move_child(moves_btn, 0)
 	mode_btn = Button.new()
-	mode_btn.text = "Treino" if mode == "combate" else "Combate"
+	mode_btn.text = MODE_NAMES[_next_mode()]
 	mode_btn.custom_minimum_size = Vector2(130, 60)
 	mode_btn.focus_mode = Control.FOCUS_NONE
 	mode_btn.pressed.connect(_toggle_mode)
@@ -376,7 +390,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	hp_fill.position = Vector2(2, 2)
 	hp_fill.size = Vector2(300, 18)
 	hp_holder.add_child(hp_fill)
-	hp_holder.visible = mode == "combate"
+	hp_holder.visible = mode in ["combate", "chefe"]
 	wave_label = Label.new()
 	wave_label.text = ""
 	_shadow(wave_label)

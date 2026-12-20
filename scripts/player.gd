@@ -815,7 +815,7 @@ func is_invulnerable() -> bool:
 
 
 ## Golpe de um inimigo. Devolve o que aconteceu.
-func take_hit(attacker: Node3D, damage: float, knock: bool) -> String:
+func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false) -> String:
 	if is_dead():
 		return "dodged"
 	if is_invulnerable():
@@ -824,7 +824,7 @@ func take_hit(attacker: Node3D, damage: float, knock: bool) -> String:
 	var from := attacker.global_position - global_position
 	from.y = 0.0
 	var front := forward().dot(from.normalized()) > 0.2
-	if state == State.BLOCK and front:
+	if state == State.BLOCK and front and not unblockable:
 		if state_time < PARRY_WINDOW:
 			counter_time = COUNTER_TIME
 			FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.3, 0) + from.normalized() * 0.45, Color(1.0, 0.9, 0.6), 2.2)
