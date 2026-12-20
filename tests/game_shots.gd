@@ -6,6 +6,7 @@ func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
 	game = load("res://scenes/main.tscn").instantiate()
+	game.mode = "treino"
 	root.add_child(game)
 	run()
 func snap(name: String) -> void:

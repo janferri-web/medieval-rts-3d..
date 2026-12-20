@@ -110,5 +110,5 @@ func _check(a: Vector3, b: Vector3) -> void:
 		var q := Geometry3D.get_closest_point_to_segment(Vector3(p.x, 0, p.z), Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z))
 		if q.distance_to(Vector3(p.x, 0, p.z)) < reach:
 			hit_done[t] = true
-			t.hit(dir, power)
-			hit_target.emit(t, power)
+			if t.hit(dir, power):
+				hit_target.emit(t, power)

@@ -15,6 +15,7 @@ func check(c: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
+	game.mode = "treino"
 	root.add_child(game)
 	run()
 
@@ -131,8 +132,10 @@ func run() -> void:
 	await place(Vector3(0, 0, -1.0), 0.0)
 	p.press("square")
 	await wait(0.45)
+	c.move = Vector2(0, 1.0)
 	p.press("circle")
 	await wait(0.2)
+	c.move = Vector2.ZERO
 	check(p.state == Player.State.DODGE, "esquiva cancela o fim do ataque")
 	await wait(1.0)
 

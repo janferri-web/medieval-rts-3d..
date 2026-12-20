@@ -72,13 +72,14 @@ func contains(p: Vector3, margin := 0.05) -> bool:
 	return Vector2(local.x, local.z).length() < RADIUS + margin
 
 
-func hit(from_dir: Vector3, strength: float) -> void:
+func hit(from_dir: Vector3, strength: float) -> bool:
 	hits += 1
 	var d := Vector3(from_dir.x, 0, from_dir.z).normalized()
 	# empurra na direcao do golpe (eixo x = inclina para frente/tras em z)
 	tilt_vel += Vector2(d.z, -d.x) * 3.5 * strength
 	flash = 1.0
 	was_hit.emit(strength)
+	return true
 
 
 func _physics_process(delta: float) -> void:

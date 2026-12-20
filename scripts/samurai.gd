@@ -39,6 +39,13 @@ var sheath: Node3D
 var hand_slot: BoneAttachment3D
 var hip_slot: BoneAttachment3D
 var sword_in_hand := true
+## Variacoes (inimigos provisorios): cor multiplicada, cor da borda e tamanho da arma.
+var tint := Color.WHITE
+var rim := Color(0, 0, 0, 0)
+var weapon_scale := 1.0
+
+## Janelas de corte por animacao (compartilhadas por todos os personagens).
+static var _windows_cache := {}
 
 
 func _ready() -> void:
@@ -70,7 +77,61 @@ func _ready() -> void:
 	sheath.transform = Transform3D(sb, SHEATH_MOUTH - sb * Vector3(SHEATH_MOUTH_X, 0, 0))
 	katana = load(KATANA).instantiate()
 	set_sword_in_hand(true)
+	if tint != Color.WHITE or rim.a > 0.0:
+		_apply_tint(model)
+		_apply_tint(katana)
+		_apply_tint(sheath)
 	play("Sword_Idle")
+
+
+func _apply_tint(root: Node) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m: MeshInstance3D = mi
+		for i in m.mesh.get_surface_count():
+			var base := m.get_active_material(i)
+			if base is StandardMaterial3D:
+				var mat: StandardMaterial3D = base.duplicate()
+				mat.albedo_color = mat.albedo_color * tint
+				if rim.a > 0.0:
+					mat.rim_enabled = true
+					mat.rim = rim.a
+					mat.rim_tint = 0.9
+				m.set_surface_override_material(i, mat)
+
+
+## Trechos em que a ponta da lamina passa de 20 m/s numa animacao: [[inicio, fim], ...].
+func blade_windows(an: String) -> Array:
+	if _windows_cache.has(an):
+		return _windows_cache[an]
+	var a := anim.get_animation(an)
+	var keep := anim.assigned_animation
+	var keep_t := anim.current_animation_position if anim.is_playing() else 0.0
+	anim.play(an, 0.0)
+	var list: Array = []
+	var prev := Vector3.ZERO
+	var start := -1.0
+	var t := 0.0
+	var dt := 1.0 / 60.0
+	var hand := skeleton.find_bone("RightHand")
+	while t <= a.length + 0.001:
+		anim.seek(t, true)
+		var kt: Transform3D = skeleton.get_bone_global_pose(hand) * katana.transform
+		var tip := kt * Vector3(-0.48, 0.03, 0)
+		var fast := t > 0.0 and tip.distance_to(prev) / dt > 20.0
+		if fast and start < 0.0:
+			start = t - dt
+		elif not fast and start >= 0.0:
+			list.append([start, t])
+			start = -1.0
+		prev = tip
+		t += dt
+	if start >= 0.0:
+		list.append([start, a.length])
+	_windows_cache[an] = list
+	if keep != "":
+		anim.play(keep, 0.0)
+		anim.seek(keep_t, true)
+	return list
 
 
 static func sheath_basis() -> Basis:
@@ -85,12 +146,13 @@ func set_sword_in_hand(v: bool) -> void:
 		katana.get_parent().remove_child(katana)
 	if v:
 		hand_slot.add_child(katana)
-		katana.transform = Transform3D(GRIP_BASIS, GRIP_IN_HAND - GRIP_BASIS * GRIP_POINT)
+		var gb := GRIP_BASIS.scaled(Vector3.ONE * weapon_scale)
+		katana.transform = Transform3D(gb, GRIP_IN_HAND - gb * GRIP_POINT)
 	else:
 		# Guardada: mesma direcao da bainha, fio para cima, tsuba na boca.
 		hip_slot.add_child(katana)
 		var sb := sheath_basis()
-		var kb := Basis(sb.x, -sb.y, -sb.z)
+		var kb := Basis(sb.x, -sb.y, -sb.z).scaled(Vector3.ONE * weapon_scale)
 		katana.transform = Transform3D(kb, SHEATH_MOUTH - kb * Vector3(TSUBA_X, 0, 0))
 
 

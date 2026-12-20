@@ -21,7 +21,7 @@ O **visualizador de animações** (85 animações) continua no botão `Animaçõ
 | □ Quadrado | Ataque leve. Aperte de novo no ritmo para o combo de 3 golpes |
 | △ Triângulo | Ataque forte |
 | ✕ Xis | Pular |
-| ○ Bola | Esquiva (rolamento). Também cancela o fim de um ataque |
+| ○ Bola | Parado: defesa com a espada (segure). Andando: esquiva (rolamento), também cancela o fim de um ataque |
 | Arrastar no resto da tela | Gira a câmera |
 
 Golpes especiais (sem R1/L1: o botão muda conforme a situação):
@@ -34,11 +34,35 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | Correndo + □ | Investida com corte |
 | Disparando + ○ | Deslize |
 | Disparando + ✕ | Pulo acrobático |
+| ✕ e no ar □ | Queda do Oni: desce com a espada e solta uma onda de choque que derruba quem está perto |
+| ○ bem na hora do golpe inimigo | Parry: o inimigo fica tonto; o próximo □ é um contra-ataque com dano em dobro |
+
+## Modos
+
+- **Combate** (padrão): ondas de guerreiros zumbis saem do chão. Barra de vida
+  no canto, barra do chefe na onda 5. Vencer uma onda recupera um pouco de vida;
+  se cair, a onda recomeça. Depois da onda 5 as ondas repetem mais fortes.
+- **Treino**: os bonecos de palha. O botão no topo troca entre os dois.
+
+Os 5 estilos de zumbi (por enquanto usam o corpo do samurai com cores e tamanho
+diferentes, até chegarem os modelos próprios):
+
+| Estilo | Como luta |
+|---|---|
+| Ashigaru Morto | Fraco e lento, anda arrastando os pés |
+| Ronin Amaldiçoado | Combo de 2 cortes, defende bastante |
+| Samurai Carniçal | Lento e resistente: golpes leves não interrompem o ataque dele |
+| Shinobi Podre | Rápido, rola para desviar e faz investida |
+| General Oni Morto | Chefe: maior, espada longa, combo pesado que derruba |
+
+Os inimigos levantam a espada para defender (golpe forte quebra a defesa),
+fazem animação de dano, caem com golpes fortes e levantam, e avisam com um
+brilho vermelho antes de atacar. No máximo 2 atacam ao mesmo tempo.
 
 O botão `Golpes` mostra essa lista no jogo.
 
 O joystick aparece onde o polegar encosta no lado esquerdo. Os golpes viram
-sozinhos para o boneco mais próximo à frente. No PC: WASD, J/I/K/L e botão
+sozinhos para o inimigo (ou boneco) mais próximo à frente. No PC: WASD, J/I/K/L e botão
 direito do mouse para a câmera.
 
 ## Visualizador de animações
@@ -81,8 +105,12 @@ tools/anim_baker/bake.sh /caminho/do/godot
   de 3 golpes acertando o boneco, ataque forte, mira automática, esquiva, pulo,
   todos os golpes especiais (combo pesado, finalizador, corte de energia,
   investida, deslize, pulo acrobático) e toques reais no joystick e nos 4 botões ao mesmo tempo.
+- `tests/enemy_test.gd` roda no CI e luta com os zumbis: surgir do chão, dano e
+  morte, ataque do inimigo, defesa, parry e contra-ataque, esquiva, zumbi
+  defendendo e guarda quebrada, derrubar e levantar, Queda do Oni em 3 zumbis,
+  ondas, morte e volta do jogador.
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
-- `tests/game_shots.gd` tira fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
+- `tests/game_shots.gd` e `tests/combat_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
 
 ## Créditos e licenças

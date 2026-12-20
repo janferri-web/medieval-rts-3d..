@@ -106,6 +106,9 @@ jobs:
       - name: Play the game automatically (joystick, buttons, combo, dodge, jump)
         run: godot --headless -s res://tests/game_test.gd
 
+      - name: Fight the zombie enemies automatically (block, parry, plunge, waves)
+        run: godot --headless -s res://tests/enemy_test.gd
+
       - name: Export APK
         run: |
           set -e

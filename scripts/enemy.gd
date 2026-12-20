@@ -1,0 +1,530 @@
+class_name Enemy
+extends CharacterBody3D
+## Guerreiro zumbi com espada. Surge do chao, persegue, ataca com aviso
+## (brilho vermelho), defende, perde a guarda, sofre dano, cai e morre.
+## Enquanto os modelos do Meshy nao chegam, usa o corpo do samurai com outra cor.
+
+signal died(enemy: Enemy)
+signal damaged(enemy: Enemy, amount: float)
+
+enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD }
+
+const GRAVITY := 16.0
+const DAMAGE_PER_POWER := 20.0  # dano que cada ponto de forca do golpe do jogador tira
+
+## Os 5 estilos (mesmos nomes dos prompts do Meshy).
+const STYLES := {
+	"ashigaru": {"name": "Ashigaru Morto", "hp": 60.0, "speed": 1.5, "block": 0.15, "dodge": 0.0,
+		"attacks": ["slash"], "cooldown": 1.7, "tint": Color(0.62, 0.66, 0.55), "rim": Color(0.4, 0.5, 0.3, 0.3),
+		"scale": 0.97, "weapon": 1.0, "gait": "Zombie_Walk_Fwd", "gait_speed": 1.1, "armor": 0.0},
+	"ronin": {"name": "Ronin Amaldiçoado", "hp": 90.0, "speed": 1.9, "block": 0.35, "dodge": 0.0,
+		"attacks": ["slash", "slash2"], "cooldown": 1.4, "tint": Color(0.75, 0.55, 0.5), "rim": Color(0.6, 0.2, 0.1, 0.35),
+		"scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.2, "armor": 0.0},
+	"carnical": {"name": "Samurai Carniçal", "hp": 150.0, "speed": 1.25, "block": 0.55, "dodge": 0.0,
+		"attacks": ["heavy"], "cooldown": 2.0, "tint": Color(0.45, 0.47, 0.58), "rim": Color(0.3, 0.35, 0.6, 0.35),
+		"scale": 1.08, "weapon": 1.15, "gait": "Walk", "gait_speed": 0.85, "armor": 1.6},
+	"shinobi": {"name": "Shinobi Podre", "hp": 55.0, "speed": 2.8, "block": 0.0, "dodge": 0.4,
+		"attacks": ["dash", "slash"], "cooldown": 1.5, "tint": Color(0.35, 0.4, 0.36), "rim": Color(0.2, 0.6, 0.3, 0.3),
+		"scale": 0.94, "weapon": 0.85, "gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0},
+	"general": {"name": "General Oni Morto", "hp": 320.0, "speed": 1.5, "block": 0.45, "dodge": 0.0,
+		"attacks": ["heavy", "combo", "slash"], "cooldown": 1.6, "tint": Color(0.7, 0.3, 0.27), "rim": Color(1.0, 0.15, 0.05, 0.5),
+		"scale": 1.22, "weapon": 1.35, "gait": "Walk", "gait_speed": 0.8, "armor": 2.2, "boss": true},
+}
+
+## Ataques: animacao (trecho), velocidade, alcance, dano, derruba?
+const ATTACKS := {
+	"slash": {"anim": "Sword_Regular_A", "speed": 0.8, "reach": 2.0, "damage": 12.0, "knock": false, "lunge": 0.6, "next": ""},
+	"slash2": {"anim": "Sword_Regular_A", "speed": 0.8, "reach": 2.0, "damage": 12.0, "knock": false, "lunge": 0.6, "next": "slash_b"},
+	"slash_b": {"anim": "Sword_Regular_B", "speed": 0.9, "reach": 2.0, "damage": 12.0, "knock": false, "lunge": 0.5, "next": ""},
+	"heavy": {"anim": "Sword_Attack", "speed": 0.85, "reach": 2.3, "damage": 24.0, "knock": true, "lunge": 0.9, "next": ""},
+	"dash": {"anim": "Sword_Dash", "speed": 1.0, "reach": 2.0, "damage": 16.0, "knock": false, "lunge": 3.0, "lunge_t": 0.3, "end": 1.2, "range": 4.5, "next": ""},
+	"combo": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.95, "reach": 2.4, "damage": 20.0, "knock": true, "lunge": 1.0, "next": ""},
+}
+
+## Quantos inimigos podem atacar ao mesmo tempo (os outros esperam a vez).
+const MAX_ATTACKERS := 2
+static var attackers := 0
+
+var style := "ashigaru"
+var data: Dictionary
+var samurai: Samurai
+var player: Node3D  # Player
+var hp := 60.0
+var max_hp := 60.0
+var block_chance := 0.0
+var dodge_chance := 0.0
+var state := State.SPAWN
+var state_time := 0.0
+var facing := 0.0
+var cooldown := 1.0
+var attack_id := ""
+var attack_len := 0.0
+var attack_hit_done := false
+var windows: Array = []
+var guard := 0.0
+var last_player_attack := -1
+var down_time := 0.0
+var hit_flip := false
+var spawn_depth := 1.9
+var bar: MeshInstance3D
+var bar_mat: ShaderMaterial
+var eye_light: OmniLight3D
+var counted_attacker := false
+var push := Vector3.ZERO
+
+
+func _ready() -> void:
+	data = STYLES[style]
+	max_hp = data["hp"]
+	hp = max_hp
+	block_chance = data["block"]
+	dodge_chance = data["dodge"]
+	var k: float = data["scale"]
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32 * k
+	cap.height = 1.75 * k
+	cs.shape = cap
+	cs.position.y = 0.875 * k
+	add_child(cs)
+	collision_layer = 4  # camada dos inimigos
+	collision_mask = 1 | 4
+	floor_snap_length = 0.3
+	samurai = Samurai.new()
+	samurai.tint = data["tint"]
+	samurai.rim = data["rim"]
+	samurai.weapon_scale = data["weapon"]
+	samurai.scale = Vector3.ONE * k
+	add_child(samurai)
+	# olhos vermelhos (luz fraca na cabeca)
+	var head := BoneAttachment3D.new()
+	head.bone_name = "Head"
+	samurai.skeleton.add_child(head)
+	eye_light = OmniLight3D.new()
+	eye_light.light_color = Color(1.0, 0.1, 0.05)
+	eye_light.light_energy = 0.6
+	eye_light.omni_range = 0.6
+	eye_light.position = Vector3(0, 0.08, 0.12)
+	head.add_child(eye_light)
+	_build_bar()
+	# surge do chao
+	position.y -= spawn_depth
+	samurai.play("Zombie_Idle", 0.0)
+	cooldown = randf_range(0.8, 1.6)
+
+
+func _build_bar() -> void:
+	bar = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	var boss: bool = data.get("boss", false)
+	q.size = Vector2(1.1, 0.09) if boss else Vector2(0.7, 0.07)
+	bar.mesh = q
+	bar_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;
+uniform float fill = 1.0;
+uniform vec4 col : source_color = vec4(0.85, 0.1, 0.05, 1.0);
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	float edge = step(0.04, UV.y) * step(UV.y, 0.96) * step(0.01, UV.x) * step(UV.x, 0.99);
+	vec3 c = UV.x < fill ? col.rgb : vec3(0.08, 0.05, 0.05);
+	ALBEDO = mix(vec3(0.0), c, edge);
+	ALPHA = 0.85;
+}
+"""
+	bar_mat.shader = sh
+	bar_mat.render_priority = 10
+	bar.material_override = bar_mat
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bar.position.y = 2.15 * float(data["scale"])
+	bar.visible = false
+	add_child(bar)
+
+
+func display_name() -> String:
+	return data["name"]
+
+
+func is_dead() -> bool:
+	return state == State.DEAD
+
+
+func forward() -> Vector3:
+	return Vector3(sin(facing), 0, cos(facing))
+
+
+func _set_state(s: State) -> void:
+	if counted_attacker and s != State.ATTACK:
+		counted_attacker = false
+		attackers = maxi(attackers - 1, 0)
+	state = s
+	state_time = 0.0
+
+
+func _exit_tree() -> void:
+	if counted_attacker:
+		counted_attacker = false
+		attackers = maxi(attackers - 1, 0)
+
+
+func _to_player() -> Vector3:
+	if not is_instance_valid(player):
+		return Vector3.ZERO
+	var d := player.global_position - global_position
+	d.y = 0.0
+	return d
+
+
+func _face(dir: Vector3, delta: float, spd := 7.0) -> void:
+	if dir.length() > 0.01:
+		facing = lerp_angle(facing, atan2(dir.x, dir.z), clampf(spd * delta, 0.0, 1.0))
+
+
+func _player_alive() -> bool:
+	return is_instance_valid(player) and not player.is_dead()
+
+
+# ------------------------------------------------------------------ cerebro
+
+func _physics_process(delta: float) -> void:
+	state_time += delta
+	cooldown -= delta
+	var to := _to_player()
+	var dist := to.length()
+	match state:
+		State.SPAWN:
+			var k := clampf(state_time / 1.1, 0.0, 1.0)
+			position.y = -spawn_depth * (1.0 - k) * (1.0 - k)
+			if k >= 1.0:
+				position.y = 0.0
+				_set_state(State.IDLE)
+				samurai.play("Sword_Idle", 0.3)
+			_face(to, delta)
+			samurai.rotation.y = facing
+			return
+		State.IDLE, State.CHASE:
+			_think(to, dist, delta)
+		State.ATTACK:
+			_attack_step(to, dist, delta)
+		State.RECOVER:
+			_brake(delta)
+			_face(to, delta, 4.0)
+			if state_time > 0.45:
+				_set_state(State.IDLE)
+				samurai.play("Sword_Idle", 0.25)
+		State.BLOCK:
+			_brake(delta)
+			_face(to, delta, 10.0)
+			# segura a pose de defesa no meio da animacao
+			if samurai.anim.current_animation_position > 0.45:
+				samurai.anim.seek(0.42, true)
+			if state_time > 0.9:
+				_set_state(State.IDLE)
+				samurai.play("Sword_Idle", 0.2)
+		State.HIT:
+			_brake(delta)
+			if state_time > 0.42:
+				_set_state(State.IDLE)
+				samurai.play("Sword_Idle", 0.2)
+				cooldown = maxf(cooldown, 0.5)
+		State.STAGGER:
+			_brake(delta)
+			if state_time > down_time:
+				_set_state(State.IDLE)
+				samurai.play("Sword_Idle", 0.25)
+				cooldown = maxf(cooldown, 0.4)
+		State.DOWN:
+			_brake(delta, 6.0)
+			if state_time > 1.1:
+				_set_state(State.GETUP)
+				samurai.play("LayToIdle", 0.1, 1.3)
+		State.GETUP:
+			_brake(delta)
+			if state_time > 1.53 / 1.3 - 0.05:
+				_set_state(State.IDLE)
+				samurai.play("Sword_Idle", 0.2)
+				cooldown = maxf(cooldown, 0.6)
+		State.DODGE:
+			var k := clampf(state_time / 0.55, 0.0, 1.0)
+			var v := 7.0 * (1.0 - k)
+			velocity.x = forward().x * v
+			velocity.z = forward().z * v
+			if state_time > 0.75:
+				_set_state(State.IDLE)
+				samurai.play("Sword_Idle", 0.2)
+		State.DEAD:
+			_brake(delta)
+			if state_time > 2.6:
+				position.y -= delta * 0.9  # afunda no chao
+				if state_time > 4.2:
+					queue_free()
+			samurai.rotation.y = facing
+			return
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	else:
+		velocity.y = 0.0
+	# empurrao dos golpes recebidos: soma so durante o movimento
+	var own := velocity
+	velocity += Vector3(push.x, 0, push.z)
+	move_and_slide()
+	velocity.x = own.x
+	velocity.z = own.z
+	push = push.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
+	samurai.rotation.y = facing
+	_react_to_player()
+	_update_bar()
+
+
+func _brake(delta: float, k := 18.0) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, k * delta)
+	velocity.z = move_toward(velocity.z, 0.0, k * delta)
+
+
+func _think(to: Vector3, dist: float, delta: float) -> void:
+	if not _player_alive():
+		_brake(delta)
+		if state != State.IDLE:
+			_set_state(State.IDLE)
+			samurai.play("Zombie_Idle", 0.4)
+		return
+	_face(to, delta)
+	var choice := _pick_attack(dist)
+	if choice != "" and cooldown <= 0.0 and attackers < MAX_ATTACKERS:
+		_start_attack(choice)
+		return
+	var want_dist := 1.6 if attackers < MAX_ATTACKERS else 2.6  # sem vez: espera um pouco mais longe
+	var dir := to.normalized() if dist > 0.01 else forward()
+	# afasta dos outros inimigos para nao amontoar
+	var sep := Vector3.ZERO
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e == self or not is_instance_valid(e):
+			continue
+		var d: Vector3 = global_position - (e as Node3D).global_position
+		d.y = 0.0
+		if d.length() < 1.3 and d.length() > 0.01:
+			sep += d.normalized() * (1.3 - d.length())
+	if dist > want_dist:
+		var spd: float = data["speed"]
+		var mv := (dir + sep).normalized() * spd
+		velocity.x = move_toward(velocity.x, mv.x, 12.0 * delta)
+		velocity.z = move_toward(velocity.z, mv.z, 12.0 * delta)
+		if state != State.CHASE:
+			_set_state(State.CHASE)
+			samurai.play(data["gait"], 0.25, data["gait_speed"])
+	else:
+		velocity.x = move_toward(velocity.x, sep.x * 1.5, 12.0 * delta)
+		velocity.z = move_toward(velocity.z, sep.z * 1.5, 12.0 * delta)
+		if state != State.IDLE:
+			_set_state(State.IDLE)
+			samurai.play("Sword_Idle", 0.25)
+
+
+func _pick_attack(dist: float) -> String:
+	var options: Array = []
+	for id in data["attacks"]:
+		var a: Dictionary = ATTACKS[id]
+		var rng: float = a.get("range", a["reach"])
+		if dist <= rng and (id != "dash" or dist > 2.2):
+			options.append(id)
+	if options.is_empty():
+		return ""
+	return options[randi() % options.size()]
+
+
+# ------------------------------------------------------------------ ataque
+
+func _start_attack(id: String) -> void:
+	var a: Dictionary = ATTACKS[id]
+	if not counted_attacker:
+		counted_attacker = true
+		attackers += 1
+	state = State.ATTACK
+	state_time = 0.0
+	attack_id = id
+	attack_hit_done = false
+	var a0: float = a.get("start", 0.0)
+	var a1: float = minf(a.get("end", 99.0), samurai.anim.get_animation(a["anim"]).length)
+	samurai.play(a["anim"], 0.12, a["speed"])
+	if a0 > 0.0:
+		samurai.anim.seek(a0, true)
+	attack_len = (a1 - a0) / float(a["speed"])
+	windows = []
+	for w in samurai.blade_windows(a["anim"]):
+		if w[1] > a0 and w[0] < a1:
+			windows.append(w)
+	# aviso: brilho vermelho na lamina/cabeca
+	var head := samurai.skeleton.get_bone_global_pose(samurai.skeleton.find_bone("Head")).origin
+	FxBurst.spawn(get_parent(), "glint", samurai.to_global(head) + forward() * 0.15, Color(1.0, 0.15, 0.05), 1.0 if not data.get("boss", false) else 1.6)
+	eye_light.light_energy = 3.0
+
+
+func _attack_step(to: Vector3, dist: float, delta: float) -> void:
+	var a: Dictionary = ATTACKS[attack_id]
+	var t := samurai.anim.current_animation_position
+	var w0: float = windows[0][0] if not windows.is_empty() else 0.0
+	var w1: float = windows.back()[1] if not windows.is_empty() else 0.0
+	eye_light.light_energy = move_toward(eye_light.light_energy, 0.6, delta * 4.0)
+	# antes do corte: ainda mira no jogador; avanca perto do corte
+	if t < w0 - 0.1:
+		_face(to, delta, 6.0)
+	var v := 0.0
+	var lt: float = a.get("lunge_t", 0.25)
+	var ls := w0 - lt - 0.05
+	if t >= ls and t < w0:
+		v = float(a["lunge"]) / lt
+		if dist < 1.15:
+			v = 0.0
+	velocity.x = forward().x * v
+	velocity.z = forward().z * v
+	if not attack_hit_done and t >= w0 - 0.02 and t <= w1 + 0.06:
+		_try_hit_player(a)
+	var end_t: float = a.get("end", 99.0)
+	if state_time >= attack_len - 0.02 or t >= end_t - 0.01:
+		var nxt: String = a["next"]
+		if nxt != "" and dist < 2.6 and _player_alive():
+			_start_attack(nxt)
+			return
+		_set_state(State.RECOVER)
+		samurai.play("Sword_Idle", 0.3)
+		cooldown = float(data["cooldown"]) * randf_range(0.8, 1.3)
+
+
+func _try_hit_player(a: Dictionary) -> void:
+	if not _player_alive():
+		return
+	var to := _to_player()
+	var reach: float = float(a["reach"]) * float(data["scale"])
+	if to.length() > reach or forward().dot(to.normalized()) < 0.2:
+		return
+	if absf(player.global_position.y - global_position.y) > 1.4:
+		return
+	attack_hit_done = true
+	var result: String = player.take_hit(self, float(a["damage"]), bool(a["knock"]))
+	if result == "parried":
+		stagger(1.6)
+
+
+# ------------------------------------------------------------------ reacoes
+
+## O jogador comecou um golpe perto: defende ou desvia (uma vez por golpe).
+func _react_to_player() -> void:
+	if not _player_alive() or not "attack_serial" in player:
+		return
+	if player.attack_serial == last_player_attack:
+		return
+	if player.state != Player.State.ATTACK or player.state_time > 0.12:
+		return
+	last_player_attack = player.attack_serial
+	if state not in [State.IDLE, State.CHASE, State.RECOVER]:
+		return
+	var to := _to_player()
+	if to.length() > 2.8 or forward().dot(to.normalized()) < 0.5:
+		return
+	var r := randf()
+	if r < block_chance:
+		_set_state(State.BLOCK)
+		samurai.play("Sword_Block", 0.08, 1.6)
+		samurai.anim.seek(0.1, true)
+	elif r < block_chance + dodge_chance:
+		_set_state(State.DODGE)
+		# rola para o lado, para longe do golpe
+		var side := Vector3(-to.z, 0, to.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
+		var away := (side - to.normalized() * 0.6).normalized()
+		facing = atan2(away.x, away.z)
+		samurai.play("Roll", 0.06, 1.4)
+		samurai.anim.seek(0.08, true)
+
+
+func blocking_from(dir: Vector3) -> bool:
+	return state == State.BLOCK and forward().dot(-dir.normalized()) > 0.3
+
+
+## Ponto de golpe: true se o ponto (global) esta dentro do corpo.
+func contains(p: Vector3, margin := 0.06) -> bool:
+	if state in [State.SPAWN, State.DOWN, State.GETUP, State.DEAD]:
+		return false
+	if state == State.DODGE and state_time < 0.5:
+		return false
+	var k: float = data["scale"]
+	var local := p - global_position
+	if local.y < 0.25 or local.y > 1.85 * k:
+		return false
+	return Vector2(local.x, local.z).length() < 0.33 * k + margin
+
+
+## Golpe do jogador. Devolve false se foi defendido.
+func hit(from_dir: Vector3, power: float) -> bool:
+	if state in [State.SPAWN, State.DEAD]:
+		return false
+	var dir := Vector3(from_dir.x, 0, from_dir.z).normalized()
+	if blocking_from(dir):
+		guard += power
+		if power >= 2.2 or guard >= 3.0:
+			# guarda quebrada: fica tonto e ainda leva o golpe
+			guard = 0.0
+			FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.2, 0) - dir * 0.3, Color(1.0, 0.85, 0.4), 1.6)
+			_damage(power * DAMAGE_PER_POWER * 0.5)
+			if state != State.DEAD:
+				stagger(1.3)
+			return true
+		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.25, 0) - dir * 0.35, Color(1.0, 0.8, 0.45), 1.0)
+		push = dir * 2.5
+		state_time = minf(state_time, 0.5)  # continua defendendo
+		return false
+	_damage(power * DAMAGE_PER_POWER)
+	if state == State.DEAD:
+		push = dir * 4.0
+		return true
+	var armor: float = data["armor"]
+	if power >= 2.2 and power >= armor:
+		_knockdown(dir)
+	elif power >= armor or state != State.ATTACK:
+		_set_state(State.HIT)
+		hit_flip = not hit_flip
+		samurai.play("Hit_Head" if hit_flip else "Hit_Chest", 0.05, 1.0)
+		push = dir * 3.0
+	# com armadura: aguenta o golpe sem interromper o ataque
+	return true
+
+
+func _damage(amount: float) -> void:
+	hp = maxf(hp - amount, 0.0)
+	damaged.emit(self, amount)
+	if hp <= 0.0:
+		_die()
+
+
+func _knockdown(dir: Vector3) -> void:
+	_set_state(State.DOWN)
+	facing = atan2(-dir.x, -dir.z)  # cai de costas, olhando para quem bateu
+	samurai.play("Hit_Knockback", 0.05, 1.0)
+	push = dir * 6.0
+
+
+func stagger(seconds: float) -> void:
+	if state in [State.DEAD, State.DOWN, State.GETUP, State.SPAWN]:
+		return
+	_set_state(State.STAGGER)
+	down_time = seconds
+	samurai.play("Idle_Shield_Break", 0.06, 1.07 / seconds)
+
+
+func _die() -> void:
+	_set_state(State.DEAD)
+	samurai.play("Death01", 0.08, 1.2)
+	bar.visible = false
+	eye_light.light_energy = 0.0
+	collision_layer = 0
+	collision_mask = 1
+	died.emit(self)
+
+
+func _update_bar() -> void:
+	var boss: bool = data.get("boss", false)
+	bar.visible = state != State.DEAD and (hp < max_hp or boss)
+	bar_mat.set_shader_parameter("fill", hp / max_hp)
