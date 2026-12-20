@@ -8,8 +8,9 @@ signal died(enemy: Enemy)
 signal damaged(enemy: Enemy, amount: float)
 signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
+signal healed(enemy: Enemy, amount: float)
 
-enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK }
+enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK }
 
 const GRAVITY := 16.0
 const DAMAGE_PER_POWER := 20.0  # dano que cada ponto de forca do golpe do jogador tira
@@ -44,6 +45,12 @@ const STYLES := {
 		"attacks": ["flurry", "quick", "ghost_dash"], "cooldown": 0.9, "scale": 1.03, "weapon": 1.0,
 		"gait": "Jog_Fwd", "gait_speed": 1.1, "armor": 0.0, "boss": true, "ghost": true, "enrage": true,
 		"weapon_path": "res://assets/weapons/katana_espectral.glb", "weapon_rot": "edge_z", "grip": -0.02, "tip": -0.72, "base": 0.05},
+	# Chefe imprevisivel: cambaleia, finge o golpe (pausa antes do corte), desvia
+	# muito e bebe saque para recuperar vida (o golpe do jogador interrompe).
+	"bebado": {"name": "Espadachim Bêbado", "hp": 420.0, "speed": 1.7, "block": 0.0, "dodge": 0.5,
+		"attacks": ["feint", "stumble", "drunk_combo", "bash"], "cooldown": 1.1, "scale": 0.99, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 0.85, "armor": 0.0, "boss": true, "drunk": true, "enrage": true,
+		"weapon_path": "res://assets/weapons/katana_gasta.glb", "weapon_rot": "none", "grip": -0.02, "tip": -0.6, "base": 0.1},
 }
 
 ## Ataques: animacao (trecho), velocidade, alcance, dano, derruba?
@@ -60,6 +67,13 @@ const ATTACKS := {
 	"quick": {"anim": "Sword_Regular_C", "speed": 1.2, "reach": 2.0, "damage": 12.0, "knock": false, "lunge": 0.7, "next": "quick_b"},
 	"quick_b": {"anim": "Sword_Regular_A", "speed": 1.25, "reach": 2.0, "damage": 12.0, "knock": false, "lunge": 0.6, "next": ""},
 	"ghost_dash": {"anim": "Sword_Dash", "speed": 1.3, "reach": 2.0, "damage": 18.0, "knock": true, "lunge": 3.6, "lunge_t": 0.3, "end": 1.2, "range": 6.0, "next": ""},
+	# pausa: congela antes do corte (finta) e depois corta mais rapido (resume)
+	"feint": {"anim": "Sword_Attack", "speed": 0.9, "reach": 2.2, "damage": 22.0, "knock": false, "lunge": 0.8, "pause": 0.45, "resume": 1.7, "next": ""},
+	"stumble": {"anim": "Sword_Dash", "speed": 0.9, "reach": 2.0, "damage": 16.0, "knock": false, "lunge": 2.8, "lunge_t": 0.3, "end": 1.2, "range": 4.5, "next": ""},
+	"drunk_combo": {"anim": "Sword_Regular_B", "speed": 0.7, "reach": 2.0, "damage": 13.0, "knock": false, "lunge": 0.5, "next": "drunk_c"},
+	"drunk_c": {"anim": "Sword_Regular_C", "speed": 1.4, "reach": 2.0, "damage": 15.0, "knock": false, "lunge": 0.8, "next": ""},
+	# empurrao de ombro (golpe de corpo: janela fixa)
+	"bash": {"anim": "Shield_OneShot", "speed": 1.0, "reach": 1.5, "damage": 10.0, "knock": true, "lunge": 0.9, "lunge_t": 0.2, "hit": [0.12, 0.4], "next": ""},
 	"sweep": {"anim": "Sword_Attack", "speed": 0.55, "reach": 2.4, "damage": 30.0, "knock": true, "lunge": 0.5, "next": ""},
 	"crush": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.6, "reach": 2.2, "damage": 28.0, "knock": true, "lunge": 0.7, "shock": 2.6, "shock_damage": 15.0, "next": ""},
 }
@@ -102,6 +116,15 @@ var blink_cd := 3.0
 var blink_phase := 0
 var combo_hits := 0
 var combo_timer := 0.0
+# bebado
+var pause_left := 0.0
+var pause_done := false
+var attack_end_t := 0.0
+var drink_cd := 6.0
+var drinks := 0
+var sway_t := 0.0
+const DRINK_HEAL := 0.15  # parte da vida maxima que um gole recupera
+const DRINK_SPEED := 0.7  # bebe devagar: da tempo de interromper
 
 
 func _ready() -> void:
@@ -133,6 +156,8 @@ func _ready() -> void:
 		samurai.base_x = data["base"]
 		if data.get("weapon_rot", "") == "edge_z":
 			samurai.weapon_rot = Basis(Vector3.RIGHT, PI / 2.0)  # lamina larga em Z: deita o fio para baixo
+		elif data.get("weapon_rot", "") == "none":
+			samurai.weapon_rot = Basis.IDENTITY  # ja na convencao da katana
 		else:
 			samurai.weapon_rot = Basis(Vector3.UP, PI)
 	add_child(samurai)
@@ -193,6 +218,8 @@ func _set_state(s: State) -> void:
 		attackers = maxi(attackers - 1, 0)
 	state = s
 	state_time = 0.0
+	if samurai and samurai.anim:
+		samurai.anim.speed_scale = 1.0  # desfaz a pausa da finta
 
 
 func _exit_tree() -> void:
@@ -224,6 +251,7 @@ func _physics_process(delta: float) -> void:
 	state_time += delta
 	cooldown -= delta
 	blink_cd -= delta
+	drink_cd -= delta
 	combo_timer -= delta
 	if combo_timer <= 0.0:
 		combo_hits = 0
@@ -274,6 +302,8 @@ func _physics_process(delta: float) -> void:
 				cooldown = maxf(cooldown, 0.6)
 		State.BLINK:
 			_blink_step(delta)
+		State.DRINK:
+			_drink_step(delta)
 		State.DODGE:
 			var k := clampf(state_time / 0.55, 0.0, 1.0)
 			var v := 7.0 * (1.0 - k)
@@ -302,6 +332,8 @@ func _physics_process(delta: float) -> void:
 	velocity.z = own.z
 	push = push.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 	samurai.rotation.y = facing
+	if data.get("drunk", false):
+		_sway(delta)
 	_react_to_player()
 	_update_bar()
 
@@ -322,6 +354,9 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 	if data.get("ghost", false) and blink_cd <= 0.0 and cooldown <= 0.0 and dist > 4.0 and attackers < MAX_ATTACKERS:
 		_start_blink()
 		return
+	if data.get("drunk", false) and drink_cd <= 0.0 and hp < max_hp * 0.75 and dist > 2.6:
+		_start_drink()
+		return
 	var choice := _pick_attack(dist)
 	if choice != "" and cooldown <= 0.0 and attackers < MAX_ATTACKERS:
 		_start_attack(choice)
@@ -340,6 +375,9 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 	if dist > want_dist:
 		var spd: float = data["speed"]
 		var mv := (dir + sep).normalized() * spd
+		if data.get("drunk", false):
+			# anda torto: um passo para cada lado
+			mv += Vector3(dir.z, 0, -dir.x) * sin(sway_t * 2.2) * 0.9
 		velocity.x = move_toward(velocity.x, mv.x, 12.0 * delta)
 		velocity.z = move_toward(velocity.z, mv.z, 12.0 * delta)
 		if state != State.CHASE:
@@ -382,14 +420,21 @@ func _start_attack(id: String) -> void:
 	var a1: float = minf(a.get("end", 99.0), samurai.anim.get_animation(a["anim"]).length)
 	windows = []
 	multi_idx = -1
-	for w in samurai.blade_windows(a["anim"]):  # antes de tocar: a medicao troca a animacao
+	pause_done = false
+	pause_left = 0.0
+	attack_end_t = a1
+	var fixed: Array = a.get("hit", [])
+	for w in ([] if not fixed.is_empty() else samurai.blade_windows(a["anim"])):  # antes de tocar: a medicao troca a animacao
 		if w[1] > a0 and w[0] < a1:
 			# trechos quase colados contam como um corte so
 			if not windows.is_empty() and w[0] - windows.back()[1] < 0.12:
 				windows.back()[1] = w[1]
 			else:
 				windows.append([w[0], w[1]])
+	if not fixed.is_empty():
+		windows = [fixed]
 	samurai.play(a["anim"], 0.12, a["speed"] * speed_k)
+	samurai.anim.speed_scale = 1.0
 	if a0 > 0.0:
 		samurai.anim.seek(a0, true)
 	attack_len = (a1 - a0) / (float(a["speed"]) * speed_k)
@@ -403,6 +448,21 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 	var t := samurai.anim.current_animation_position
 	var w0: float = windows[0][0] if not windows.is_empty() else 0.0
 	var w1: float = windows.back()[1] if not windows.is_empty() else 0.0
+	# finta: congela pouco antes do corte e depois corta mais rapido
+	if a.has("pause") and not pause_done and t >= w0 - 0.2:
+		pause_done = true
+		pause_left = float(a["pause"])
+		samurai.anim.speed_scale = 0.0
+	if pause_left > 0.0:
+		pause_left -= delta
+		_face(to, delta, 8.0)
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if pause_left <= 0.0:
+			var k: float = a.get("resume", 1.0)
+			samurai.anim.speed_scale = k
+			attack_len = state_time + (attack_end_t - t) / (float(a["speed"]) * speed_k * k)
+		return
 	# antes do corte: ainda mira no jogador; avanca perto do corte
 	if t < w0 - 0.1:
 		_face(to, delta, 6.0)
@@ -581,6 +641,49 @@ func _damage(amount: float) -> void:
 		enraged.emit(self)
 	if hp <= 0.0:
 		_die()
+
+
+# ------------------------------------------------------------------ bebado
+
+## Bebe saque para recuperar vida. Um golpe do jogador interrompe (sem cura).
+func _start_drink() -> void:
+	_set_state(State.DRINK)
+	velocity = Vector3.ZERO
+	samurai.play("Consume", 0.15, DRINK_SPEED)
+
+
+func _drink_step(delta: float) -> void:
+	_brake(delta)
+	var length := samurai.anim.get_animation("Consume").length / DRINK_SPEED
+	if state_time >= length * 0.85:
+		drinks += 1
+		drink_cd = 7.0 if drinks < 2 else 9.0
+		var before := hp
+		hp = minf(hp + max_hp * DRINK_HEAL, max_hp)
+		healed.emit(self, hp - before)
+		if drinks >= 2 and not enrage:
+			# bebeu demais: fica mais rapido e imprevisivel
+			enrage = true
+			speed_k = 1.2
+			dodge_chance = minf(dodge_chance + 0.15, 0.8)
+			enraged.emit(self)
+		_set_state(State.IDLE)
+		samurai.play("Sword_Idle", 0.25)
+		cooldown = minf(cooldown, 0.3)
+
+
+## Cambaleio: o corpo balanca para os lados (mais forte andando, menos atacando).
+func _sway(delta: float) -> void:
+	sway_t += delta
+	var amp := 0.1
+	if state in [State.DOWN, State.GETUP, State.STAGGER]:
+		amp = 0.0
+	elif state == State.ATTACK:
+		amp = 0.03
+	elif state == State.CHASE:
+		amp = 0.14
+	samurai.rotation.z = lerpf(samurai.rotation.z, sin(sway_t * 2.2) * amp + sin(sway_t * 3.9) * amp * 0.35, clampf(delta * 6.0, 0.0, 1.0))
+	samurai.rotation.x = lerpf(samurai.rotation.x, sin(sway_t * 1.7) * amp * 0.4, clampf(delta * 6.0, 0.0, 1.0))
 
 
 # ------------------------------------------------------------------ fantasma

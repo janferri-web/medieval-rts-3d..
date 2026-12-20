@@ -69,7 +69,7 @@ func run() -> void:
 	var styles := Enemy.STYLES.keys()
 	check(styles.size() >= 6, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
 	await place(Vector3(0, 0, -4), 0.0)
-	var xs := [-4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5]
+	var xs := [-4.9, -3.5, -2.1, -0.7, 0.7, 2.1, 3.5, 4.9]
 	var list: Array = []
 	for i in styles.size():
 		list.append(calm(styles[i], Vector3(xs[i], 0, 2.0)))
@@ -413,6 +413,74 @@ func run() -> void:
 	check(dm.state == Enemy.State.BLINK, "longe do jogador, a dama se teleporta")
 	await wait(1.0)
 	dm.cooldown = 999.0
+	await clear_enemies()
+	await wait(1.0)
+
+	# ================= chefe: Espadachim Bebado (cambaleia, finge, bebe)
+	p.revive()
+	await place(Vector3(0, 0, -0.6), 0.0)
+	var bb := calm("bebado", Vector3(0, 0, 1.0))
+	bb.facing = PI
+	bb.drink_cd = 999.0
+	await wait(0.6)
+	check(bb.samurai.weapon_path.ends_with("katana_gasta.glb"), "bebado segura a katana gasta")
+	var tilt := 0.0
+	for i in 60:
+		await physics_frame
+		tilt = maxf(tilt, absf(bb.samurai.rotation.z))
+	check(tilt > 0.04, "bebado cambaleia (%.2f rad)" % tilt)
+	# finta: congela antes do corte e ainda acerta
+	hits_taken.clear()
+	bb.data["attacks"] = ["feint"]
+	bb.cooldown = 0.0
+	t = 0.0
+	while bb.state != Enemy.State.ATTACK and t < 3.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	bb.data["attacks"] = []
+	var froze := false
+	while bb.state == Enemy.State.ATTACK:
+		await physics_frame
+		if bb.samurai.anim.speed_scale == 0.0:
+			froze = true
+	check(froze, "finta: o golpe congela antes do corte")
+	check(hits_taken.has("hit"), "depois da pausa o corte acerta (%s)" % str(hits_taken))
+	await wait(1.2)
+	# bebe e recupera vida
+	p.revive()
+	await place(Vector3(0, 0, -2.5), 0.0)
+	bb.global_position = Vector3(0, 0, 1.5)
+	bb.state = Enemy.State.IDLE
+	bb.hp = bb.max_hp * 0.5
+	var hpd := bb.hp
+	var heals := []
+	bb.healed.connect(func(x, amount): heals.append(amount))
+	bb.drink_cd = 0.0
+	t = 0.0
+	while bb.state != Enemy.State.DRINK and t < 2.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	check(bb.state == Enemy.State.DRINK and bb.samurai.anim.current_animation == "Consume", "longe e machucado, o bebado bebe saque")
+	while bb.state == Enemy.State.DRINK:
+		await physics_frame
+	check(heals.size() == 1 and bb.hp > hpd, "o gole recupera vida (%.0f -> %.0f)" % [hpd, bb.hp])
+	# golpe interrompe o gole
+	bb.state = Enemy.State.IDLE
+	bb.drink_cd = 0.0
+	bb.cooldown = 999.0
+	hpd = bb.hp
+	bb._start_drink()
+	await wait(0.3)
+	bb.hit(Vector3(0, 0, 1), 1.0)
+	await wait(1.5)
+	check(heals.size() == 1 and bb.hp < hpd, "golpe interrompe o gole: sem cura")
+	# segundo gole: fica furioso
+	bb.state = Enemy.State.IDLE
+	bb._start_drink()
+	while bb.state == Enemy.State.DRINK:
+		await physics_frame
+	check(bb.drinks == 2 and bb.enrage and bb.speed_k > 1.0, "depois de 2 goles fica furioso")
+	bb.drink_cd = 999.0
 	await clear_enemies()
 	await wait(1.0)
 

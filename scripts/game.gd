@@ -18,9 +18,11 @@ const WAVES := [
 	["monge"],
 	["ronin", "shinobi", "ashigaru"],
 	["dama"],
+	["carnical", "ronin", "shinobi"],
+	["bebado"],
 ]
-## Modo Chefe: os chefes em sequencia (Monge, Dama), repetindo.
-const BOSS_WAVES := [["monge"], ["dama"]]
+## Modo Chefe: os chefes em sequencia (Monge, Dama, Bebado), repetindo.
+const BOSS_WAVES := [["monge"], ["dama"], ["bebado"]]
 ## Ordem do botao de modo.
 const MODES := ["combate", "chefe", "treino"]
 const MODE_NAMES := {"combate": "Combate", "chefe": "Chefe", "treino": "Treino"}
@@ -131,6 +133,7 @@ func spawn_enemy(style: String, pos: Vector3) -> Enemy:
 	e.died.connect(_on_enemy_died)
 	e.slammed.connect(func(_p): rig.add_shake(1.6))
 	e.enraged.connect(func(x): _center("%s está furioso!" % x.display_name(), 2.0))
+	e.healed.connect(func(x, amount): _center("%s bebeu saquê! +%d" % [x.display_name(), int(amount)], 1.6))
 	enemies.append(e)
 	targets.append(e)
 	return e
