@@ -8,6 +8,7 @@ var _joy_base := Vector2.ZERO
 var _joy_knob := Vector2.ZERO
 var _look_index := -1
 var _btn_touch := {}              # touch index -> button
+var _safe_left := 0.0
 const JOY_R := 80.0
 
 
@@ -23,8 +24,19 @@ func _ready() -> void:
 
 func _layout() -> void:
 	var vs := get_viewport_rect().size
-	var W := vs.x
+	# Desconta a area do furo da camera / bordas curvas (safe area).
+	var ws := Vector2(DisplayServer.window_get_size())
+	var sa := DisplayServer.get_display_safe_area()
+	var k := vs.x / maxf(ws.x, 1.0)
+	var left := 0.0
+	var right := 0.0
+	if sa.size.x > 0 and ws.x > 0:
+		left = clampf(sa.position.x * k, 0.0, 120.0)
+		right = clampf((ws.x - sa.end.x) * k, 0.0, 120.0)
+	var W := vs.x - right
 	var H := vs.y
+	var L := left
+	_safe_left = left
 	var held := {}
 	for b in buttons:
 		held[b.action] = b.held
@@ -39,7 +51,7 @@ func _layout() -> void:
 		_b("skill2", "IMPACTO", Vector2(W - 285, 66), 40),
 		_b("tool1", "FACA", Vector2(W - 190, 66), 40),
 		_b("tool2", "BOMBA", Vector2(W - 95, 66), 40),
-		_b("heal", "ESTUS", Vector2(105, H - 330), 44),
+		_b("heal", "ESTUS", Vector2(L + 105, H - 330), 44),
 		_b("interact", "", Vector2(W * 0.5, H - 115), 56),
 	]
 	for b in buttons:
@@ -133,7 +145,7 @@ func _draw() -> void:
 		return
 	var p = Game.player
 	# Joystick.
-	var base := _joy_base if _joy_index >= 0 else Vector2(170, get_viewport_rect().size.y - 165)
+	var base := _joy_base if _joy_index >= 0 else Vector2(_safe_left + 170, get_viewport_rect().size.y - 165)
 	var knob := _joy_knob if _joy_index >= 0 else base
 	draw_circle(base, JOY_R, Color(0, 0, 0, 0.25))
 	draw_arc(base, JOY_R, 0, TAU, 48, Color(1, 1, 1, 0.25), 3.0, true)

@@ -57,7 +57,7 @@ const KINDS := {
 		],
 	},
 	"barbarian": {
-		"name": "Barbaro Saqueador", "model": C + "Barbarian.glb", "keep": ["2H_Axe", "Barbarian_Hat", "Barbarian_Cape"], "attach": {},
+		"name": "Bárbaro Saqueador", "model": C + "Barbarian.glb", "keep": ["2H_Axe", "Barbarian_Hat", "Barbarian_Cape"], "attach": {},
 		"hp": 280.0, "souls": 240, "walk": 2.0, "run": 4.6, "poise": 95.0, "radius": 0.6, "height": 2.3,
 		"aggro": 13.0, "circle": true,
 		"anims": {"idle": "2H_Melee_Idle", "combat": "2H_Melee_Idle", "walk": "Walking_A", "run": "Running_A", "death": "Death_A"},
@@ -68,7 +68,7 @@ const KINDS := {
 		],
 	},
 	"boss": {
-		"name": "Valdrak, o Rei Dragao de Ossos", "model": C + "Skeleton_Warrior.glb", "keep": [],
+		"name": "Valdrak, o Rei Dragão de Ossos", "model": C + "Skeleton_Warrior.glb", "keep": [],
 		"attach": {"handslot.r": W + "Skeleton_Axe.gltf", "handslot.l": W + "Skeleton_Shield_Large_A.gltf"},
 		"hp": 1700.0, "souls": 4000, "walk": 2.4, "run": 5.6, "poise": 99999.0, "radius": 1.1, "height": 4.6,
 		"aggro": 0.0, "scale": 2.1, "boss": true, "skeleton": true,
@@ -717,7 +717,7 @@ func _enter_phase2() -> void:
 	model.flash(Color(1, 0.2, 0.1, 0.8), 1.2)
 	Game.sfx("roar", null, 6.0)
 	Game.camera_rig.shake(0.9)
-	Game.hud.notify("Valdrak desperta sua furia!", Color(1, 0.4, 0.3))
+	Game.hud.notify("Valdrak desperta sua fúria!", Color(1, 0.4, 0.3))
 	FX.ring(global_position, 9.0, Color(1, 0.2, 0.1, 0.9), 0.8)
 	_cds.clear()
 	_cds["Spellcast_Summonsummon"] = 3.0

@@ -159,10 +159,10 @@ func _draw_title(vs: Vector2) -> void:
 	overlay.draw_rect(Rect2(Vector2.ZERO, vs), Color(0, 0, 0, 0.55))
 	var cy := vs.y * 0.38
 	_text(Vector2(0, cy), "DRAGON SOULS", 92, Color(0.95, 0.78, 0.45), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 8)
-	_text(Vector2(0, cy + 50), "As cinzas do Rei Dragao de Ossos", 24, Color(0.85, 0.82, 0.75), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	_text(Vector2(0, cy + 50), "As cinzas do Rei Dragão de Ossos", 24, Color(0.85, 0.82, 0.75), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	var pulse := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 400.0)
-	_text(Vector2(0, vs.y * 0.72), "Toque na tela para comecar", 28, Color(1, 1, 1, pulse), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
-	_text(Vector2(0, vs.y - 40), "Esquive no tempo certo. Bloqueie no ultimo instante para aparar (parry). Pule a onda de choque do chefe.", 16, Color(0.75, 0.72, 0.68), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 2)
+	_text(Vector2(0, vs.y * 0.72), "Toque na tela para começar", 28, Color(1, 1, 1, pulse), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+	_text(Vector2(0, vs.y - 40), "Esquive no tempo certo. Bloqueie no último instante para aparar (parry). Pule a onda de choque do chefe.", 16, Color(0.75, 0.72, 0.68), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 2)
 
 
 # ------------------------------------------------------------------ menu da fogueira
@@ -176,7 +176,7 @@ func _build_menu() -> void:
 	sb.set_content_margin_all(16)
 	menu.add_theme_stylebox_override("panel", sb)
 	menu.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	menu.position = Vector2(50, 40)
+	menu.position = Vector2(50, 96)
 	menu.custom_minimum_size = Vector2(420, 0)
 	menu.visible = false
 	add_child(menu)
@@ -217,13 +217,13 @@ func _refresh_menu() -> void:
 	for c in _menu_box.get_children():
 		c.queue_free()
 	_label("FOGUEIRA", 26)
-	_label("Nivel %d   -   Almas: %d" % [Game.level, Game.souls], 18, Color(0.8, 0.85, 0.95))
+	_label("Nível %d   -   Almas: %d" % [Game.level, Game.souls], 18, Color(0.8, 0.85, 0.95))
 	var cost := Game.level_cost()
-	_label("Custo para subir de nivel: %d almas" % cost, 16, Color(0.75, 0.72, 0.65))
+	_label("Custo para subir de nível: %d almas" % cost, 16, Color(0.75, 0.72, 0.65))
 	var can := Game.souls >= cost
 	_btn("Vigor  %d   (+Vida)" % Game.vigor, func(): _lvl("vigor"), can)
-	_btn("Resistencia  %d   (+Estamina)" % Game.endurance, func(): _lvl("endurance"), can)
-	_btn("Forca  %d   (+Dano)" % Game.strength, func(): _lvl("strength"), can)
+	_btn("Resistência  %d   (+Estamina)" % Game.endurance, func(): _lvl("endurance"), can)
+	_btn("Força  %d   (+Dano)" % Game.strength, func(): _lvl("strength"), can)
 	var bfs: Array = Game.main.level.bonfires
 	for i in bfs.size():
 		if i != _menu_bonfire and bfs[i].lit:

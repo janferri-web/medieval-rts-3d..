@@ -172,7 +172,7 @@ func on_enemy_died(e: Node) -> void:
 		boss_active = false
 		Game.set_boss_music(false)
 		level.remove_gate()
-		hud.big_message("INIMIGO ABATIDO", Color(0.95, 0.8, 0.4), 6.0, "Valdrak caiu. Voce conquistou as Almas do Dragao!")
+		hud.big_message("INIMIGO ABATIDO", Color(0.95, 0.8, 0.4), 6.0, "Valdrak caiu. Você conquistou as Almas do Dragão!")
 		Game.add_souls(0)
 		for m in get_tree().get_nodes_in_group("enemies"):
 			if m.summoned:
@@ -180,7 +180,7 @@ func on_enemy_died(e: Node) -> void:
 		get_tree().create_timer(2.5).timeout.connect(func():
 			if not player.dead:
 				player.cheer()
-				hud.notify("VITORIA! Explore livremente ou descanse na fogueira.", Color(1, 0.9, 0.5)))
+				hud.notify("VITÓRIA! Explore livremente ou descanse na fogueira.", Color(1, 0.9, 0.5)))
 
 
 # ------------------------------------------------------------------ fluxo
@@ -218,7 +218,7 @@ func start_game() -> void:
 	player.input_enabled = true
 	Game.start_music()
 	Game.sfx("bonfire", null, -2.0)
-	hud.big_message("DRAGON SOULS", Color(0.95, 0.78, 0.45), 3.0, "Derrote Valdrak, o Rei Dragao de Ossos, no topo da fortaleza")
+	hud.big_message("DRAGON SOULS", Color(0.95, 0.78, 0.45), 3.0, "Derrote Valdrak, o Rei Dragão de Ossos, no topo da fortaleza")
 	if not Game.using_touch and not DisplayServer.is_touchscreen_available():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -254,7 +254,7 @@ func _process(delta: float) -> void:
 			level.set_gate_closed(true)
 			boss.activate_boss()
 			Game.set_boss_music(true)
-			hud.big_message("VALDRAK", Color(0.9, 0.3, 0.2), 3.0, "o Rei Dragao de Ossos")
+			hud.big_message("VALDRAK", Color(0.9, 0.3, 0.2), 3.0, "o Rei Dragão de Ossos")
 
 
 # ------------------------------------------------------------------ interacao
@@ -273,7 +273,7 @@ func _nearest_interactable() -> Dictionary:
 		var d: float = c.pos.distance_to(player.global_position)
 		if d < best_d:
 			best_d = d
-			best = {"type": "chest", "data": c, "text": "Abrir bau"}
+			best = {"type": "chest", "data": c, "text": "Abrir baú"}
 	return best
 
 
@@ -368,7 +368,7 @@ func on_player_died() -> void:
 	if _respawn_pending:
 		return
 	_respawn_pending = true
-	hud.big_message("VOCE MORREU", Color(0.75, 0.08, 0.06), 4.0)
+	hud.big_message("VOCÊ MORREU", Color(0.75, 0.08, 0.06), 4.0)
 	# Almas ficam no local da morte.
 	if bloodstain:
 		bloodstain.queue_free()
