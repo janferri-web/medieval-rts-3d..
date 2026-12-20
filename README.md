@@ -36,6 +36,8 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | Disparando + ✕ | Pulo acrobático |
 | ✕ e no ar □ | Queda do Oni: desce com a espada e solta uma onda de choque que derruba quem está perto |
 | ○ bem na hora do golpe inimigo | Parry: o inimigo fica tonto; o próximo □ é um contra-ataque com dano em dobro |
+| ○ bem na hora de um golpe pelas costas | Contragolpe Giratório: o samurai gira, apara o golpe e o inimigo fica tonto; o próximo □ é contra-ataque |
+| Segurar □ | Corte Circular: depois do 1º corte, gira 360° e acerta todos em volta (não dá para fazer sem parar) |
 
 ## Modos
 

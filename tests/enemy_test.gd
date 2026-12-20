@@ -166,6 +166,79 @@ func run() -> void:
 	check(hpe - e.hp >= 1.5 * 0.9 * Enemy.DAMAGE_PER_POWER, "contra-ataque tira dano dobrado (%.0f)" % (hpe - e.hp))
 	await wait(0.8)
 
+	# --- Contragolpe Giratorio: golpe pelas costas na hora certa
+	await place(Vector3(0, 0, 0), 0.0)
+	e.global_position = Vector3(0, 0, -1.4)  # atras do jogador
+	e.facing = 0.0
+	e.state = Enemy.State.IDLE
+	p.controls.held["circle"] = true
+	p.press("circle")
+	await wait(0.08)
+	results.clear()
+	e.state = Enemy.State.ATTACK
+	e._try_hit_player(Enemy.ATTACKS["slash"])
+	check(results == ["parried"], "parry por tras = Contragolpe Giratorio (%s)" % str(results))
+	check(p.forward().dot(Vector3(0, 0, -1)) > 0.9, "samurai gira para quem atacou pelas costas")
+	check(e.state == Enemy.State.STAGGER, "inimigo de tras fica tonto")
+	check(p.counter_time > 0.0, "contragolpe deixa o contra-ataque pronto")
+	p.controls.held.erase("circle")
+	await wait(0.5)
+	# fora da hora certa, pelas costas ainda machuca
+	await place(Vector3(0, 0, 0), 0.0)
+	e.global_position = Vector3(0, 0, -1.4)
+	e.state = Enemy.State.IDLE
+	p.controls.held["circle"] = true
+	p.press("circle")
+	await wait(0.5)
+	results.clear()
+	e.state = Enemy.State.ATTACK
+	e._try_hit_player(Enemy.ATTACKS["slash"])
+	check(results == ["hit"], "defesa atrasada nao segura golpe pelas costas (%s)" % str(results))
+	p.controls.held.erase("circle")
+	await wait(1.2)
+	p.revive()
+
+	# --- Corte Circular: segurar □ acerta todo mundo em volta
+	e.global_position = Vector3(4, 0, 4)
+	var around: Array[Enemy] = [calm("ashigaru", Vector3(0, 0, 1.3)), calm("ashigaru", Vector3(-1.4, 0, 0)), calm("ashigaru", Vector3(0.2, 0, -1.4)), calm("ashigaru", Vector3(1.3, 0, 0.3))]
+	for x in around:
+		x.state = Enemy.State.IDLE
+		x.block_chance = 0.0
+	await place(Vector3(0, 0, 0), 0.0)
+	var hps := around.map(func(x): return x.hp)
+	p.controls.held["square"] = true
+	p.press("square")
+	var saw_spin := false
+	for i in 30:
+		await wait(0.05)
+		if p.attack_id == "spin":
+			saw_spin = true
+	p.controls.held.erase("square")
+	check(saw_spin, "segurar □ = Corte Circular")
+	var n_hit := 0
+	for i in around.size():
+		if around[i].hp < hps[i]:
+			n_hit += 1
+	check(n_hit == around.size(), "Corte Circular acerta todos em volta (%d de %d)" % [n_hit, around.size()])
+	await wait(0.8)
+	# toque rapido em □ continua sendo o combo normal
+	await place(Vector3(0, 0, 0), 0.0)
+	p.press("square")
+	var spun := false
+	for i in 16:
+		await wait(0.05)
+		spun = spun or p.attack_id == "spin"
+	check(not spun, "toque rapido em □ nao gira")
+	for x in around:
+		if is_instance_valid(x):
+			x.queue_free()
+	e.global_position = Vector3(0, 0, 1.4)
+	await wait(0.6)
+	print("  (inimigo: hp %.0f estado %d)" % [e.hp, e.state])
+	e.hp = e.max_hp
+	e.guard = 0.0
+	e.state = Enemy.State.IDLE
+
 	# --- esquiva tem invencibilidade
 	e.cooldown = 999.0
 	await place(Vector3(0, 0, 0), 0.0)

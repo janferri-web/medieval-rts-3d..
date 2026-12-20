@@ -75,6 +75,8 @@ const MOVES := [
 	["Disparando + ✕", "Pulo acrobático"],
 	["Parado + ○", "Defesa com a espada (segure). Na hora certa: Parry!"],
 	["Depois do Parry + □", "Contra-ataque (dano em dobro)"],
+	["Parado + ○ (golpe por trás)", "Contragolpe Giratório: na hora certa gira e apara"],
+	["Segurar □", "Corte Circular: gira 360° e acerta todos em volta"],
 	["✕ e no ar □", "Queda do Oni: golpe do alto com onda de choque"],
 	["Andando + ○", "Esquiva (rolamento); corta o fim de um ataque"],
 	["✕", "Pular"],

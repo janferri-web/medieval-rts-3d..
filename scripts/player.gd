@@ -37,6 +37,9 @@ const MAX_HP := 100.0
 const PARRY_WINDOW := 0.25  # defesa comecada ate 0,25 s antes do golpe = parry
 const COUNTER_TIME := 1.3  # depois do parry, o proximo golpe e contra-ataque (dano x2)
 const SLAM_RADIUS := 2.4
+const SPIN_HOLD := 0.32  # segurar □ ate aqui (no 1o corte) = Corte Circular
+const SPIN_RADIUS := 2.5
+const SPIN_TIME := 0.5  # duracao da volta completa (s)
 
 ## Golpes: animacao, velocidade, recuperacao, proximo com □ (next) e com △ (tri),
 ## avanco (m), forca. start/end recortam um trecho da animacao. body = golpe de
@@ -49,6 +52,7 @@ const ATTACKS := {
 	"heavy2": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 2.3, "speed": 1.1, "rec": "", "next": "", "tri": "heavy3", "lunge": 0.8, "power": 1.8, "label": "Combo pesado"},
 	"heavy3": {"anim": "Sword_Heavy_Combo", "start": 2.3, "end": 3.9, "speed": 1.15, "rec": "", "next": "", "lunge": 0.6, "power": 2.8, "cancel": 0.6, "label": "Golpe esmagador"},
 	"dash": {"anim": "Sword_Dash", "end": 1.4, "speed": 1.15, "rec": "", "next": "", "lunge": 3.2, "lunge_t": 0.32, "reach": 4.6, "power": 2.0, "cancel": 0.55, "label": "Investida"},
+	"spin": {"anim": "Sword_Regular_C", "speed": 1.0, "rec": "", "next": "", "lunge": 0.25, "power": 1.6, "spin": true, "cancel": 0.8, "label": "Corte Circular"},
 	"shoulder": {"anim": "Shield_OneShot", "speed": 1.1, "rec": "", "next": "", "lunge": 1.0, "power": 1.8, "body": true, "hit": [0.1, 0.4], "label": "Finalizador"},
 }
 
@@ -92,6 +96,9 @@ var crit_attack := false
 var plunge_phase := 0
 var plunge_t := 0.0
 var knock_dir := Vector3.ZERO
+var spin_from := 0.0
+var spin_t0 := -1.0  # inicio da volta (state_time)
+var square_hold := 0.0  # ha quanto tempo o □ esta apertado
 
 
 func _ready() -> void:
@@ -277,6 +284,7 @@ func _read_input(delta: float) -> void:
 	for b in ["square", "triangle", "cross", "circle"]:
 		if Input.is_action_just_pressed(b):
 			press(b)
+	square_hold = square_hold + delta if _square_held() else 0.0
 
 
 ## Direcao no mundo a partir do joystick, relativa a camera.
@@ -378,6 +386,10 @@ func _try_actions() -> bool:
 	return false
 
 
+func _square_held() -> bool:
+	return (controls != null and controls.held.has("square")) or Input.is_action_pressed("square")
+
+
 func _tri_held() -> bool:
 	return (controls != null and controls.held.has("triangle")) or Input.is_action_pressed("triangle")
 
@@ -411,6 +423,10 @@ func _start_attack(id: String, chained := false) -> void:
 	if aim.length() > 0.1:
 		facing = atan2(aim.x, aim.z)
 	lunge_dir = forward()
+	if data.get("spin", false):
+		spin_from = facing
+		spin_t0 = -1.0
+		FxBurst.spawn(get_parent(), "ring", global_position + Vector3(0, 0.05, 0), Color(1.0, 0.85, 0.5, 0.5), 0.45)
 
 
 func _auto_target(reach := 3.2) -> Vector3:
@@ -464,7 +480,9 @@ func _state_attack(delta: float) -> void:
 		if t_anim >= w[0] - WINDOW_MARGIN and t_anim <= w[1] + WINDOW_MARGIN:
 			active = true
 	var w_end := _window_end(attack_id)
-	if body:
+	if data.get("spin", false):
+		_spin_step()
+	elif body:
 		trail.emitting = false
 		if active:
 			_check_body_hits(float(data["power"]))
@@ -474,6 +492,9 @@ func _state_attack(delta: float) -> void:
 			_check_hits(float(data["power"]))
 		else:
 			_prev_blade = []
+	# segurou □ no primeiro corte: emenda no Corte Circular
+	if t_anim > w_end and _try_spin():
+		return
 	# combo: proximo golpe guardado, entra assim que o corte atual termina
 	if t_anim > w_end and _try_chain(data):
 		return
@@ -497,6 +518,47 @@ func _state_attack(delta: float) -> void:
 			samurai.play(data["rec"], 0.06, 1.1)
 		else:
 			_enter(State.MOVE)
+
+
+## □ ainda segurado depois do 1o corte: emenda no Corte Circular.
+func _try_spin() -> bool:
+	if attack_id != "light1" or square_hold < SPIN_HOLD:
+		return false
+	trail.emitting = false
+	_start_attack("spin", true)
+	return true
+
+
+## Corte Circular: o corpo gira 360 graus durante o corte e a lamina acerta
+## quem estiver em volta quando passa por ele.
+func _spin_step() -> void:
+	var ws: Array = windows.get(attack_id, [])
+	var w0: float = ws[0][0] if not ws.is_empty() else 0.3
+	var t_anim := samurai.anim.current_animation_position
+	if spin_t0 < 0.0 and t_anim >= w0 - 0.12:
+		spin_t0 = state_time
+	if spin_t0 < 0.0:
+		trail.emitting = false
+		return
+	var p := clampf((state_time - spin_t0) / SPIN_TIME, 0.0, 1.0)
+	var eased := p * p * (3.0 - 2.0 * p)
+	facing = spin_from - TAU * eased
+	samurai.rotation.y = facing
+	trail.emitting = p < 1.0
+	if p >= 1.0:
+		return
+	# a volta toda acerta todo mundo em volta (cada um uma vez)
+	for t in targets:
+		if not is_instance_valid(t) or hit_this_swing.has(t):
+			continue
+		var d: Vector3 = (t as Node3D).global_position - global_position
+		d.y = 0.0
+		if d.length() > SPIN_RADIUS:
+			continue
+		var ang := absf(angle_difference(facing, atan2(d.x, d.z)))
+		if ang < 0.9 or p > 0.97:
+			hit_this_swing[t] = true
+			_deliver(t, d, float(ATTACKS[attack_id]["power"]))
 
 
 ## □ ou △ guardado continua o combo (next / tri do golpe atual).
@@ -526,6 +588,8 @@ func _window_end(id: String) -> float:
 func _state_recover(_delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, 20.0 * _delta)
 	velocity.z = move_toward(velocity.z, 0.0, 20.0 * _delta)
+	if _try_spin():
+		return
 	# combo atrasado: □/△ durante a recuperacao ainda continua o combo
 	if state_time < 0.55 and _try_chain(ATTACKS[attack_id]):
 		return
@@ -824,6 +888,22 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 	var from := attacker.global_position - global_position
 	from.y = 0.0
 	var front := forward().dot(from.normalized()) > 0.2
+	var parry_time := state == State.BLOCK and state_time < PARRY_WINDOW and not unblockable
+	if parry_time and not front:
+		# Contragolpe Giratorio: golpe pelas costas na hora certa -> gira e apara
+		facing = atan2(from.x, from.z)
+		samurai.rotation.y = facing
+		samurai.play("Sword_Block", 0.03, 1.8)
+		samurai.anim.seek(0.3, true)
+		state_time = 0.0
+		counter_time = COUNTER_TIME
+		FxBurst.spawn(get_parent(), "ring", global_position + Vector3(0, 0.05, 0), Color(1.0, 0.9, 0.6, 0.55), 0.5)
+		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.3, 0) + from.normalized() * 0.45, Color(1.0, 0.9, 0.6), 2.4)
+		move_started.emit("Contragolpe Giratório!")
+		hurt.emit("parried")
+		if OS.has_feature("mobile"):
+			Input.vibrate_handheld(70)
+		return "parried"
 	if state == State.BLOCK and front and not unblockable:
 		if state_time < PARRY_WINDOW:
 			counter_time = COUNTER_TIME
