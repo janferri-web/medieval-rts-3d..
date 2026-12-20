@@ -15,6 +15,22 @@ var combo_label: Label
 var combo_fade := 0.0
 var help: Label
 var help_time := 9.0
+var move_label: Label
+var move_fade := 0.0
+var moves_panel: PanelContainer
+
+const MOVES := [
+	["□", "Ataque leve. No ritmo: combo de 3 golpes"],
+	["△", "Ataque forte. No ritmo (△ △ △): combo pesado"],
+	["□ □ △", "Finalizador com o ombro"],
+	["□ △", "Entra no combo pesado"],
+	["Segurar △", "Concentra energia; solte para o corte de energia"],
+	["Correndo + □", "Investida com corte"],
+	["Disparando + ○", "Deslize"],
+	["Disparando + ✕", "Pulo acrobático"],
+	["○", "Esquiva (rolamento); corta o fim de um ataque"],
+	["✕", "Pular"],
+]
 
 
 func _ready() -> void:
@@ -29,6 +45,7 @@ func _ready() -> void:
 	add_child(player)
 	player.targets = dummies
 	player.attack_landed.connect(_on_attack_landed)
+	player.move_started.connect(_on_move_started)
 
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -49,6 +66,9 @@ func _process(delta: float) -> void:
 	if combo_fade > 0.0:
 		combo_fade -= delta
 		combo_label.modulate.a = clampf(combo_fade / 0.4, 0.0, 1.0)
+	if move_fade > 0.0:
+		move_fade -= delta
+		move_label.modulate.a = clampf(move_fade / 0.35, 0.0, 1.0)
 	if help_time > 0.0:
 		help_time -= delta
 		help.modulate.a = clampf(help_time / 1.5, 0.0, 1.0)
@@ -63,6 +83,17 @@ func _on_attack_landed(_t: Node, power: float) -> void:
 		combo_fade = 1.2
 
 
+func _on_move_started(label: String) -> void:
+	move_label.text = label
+	move_fade = 1.1
+
+
+func _toggle_moves() -> void:
+	moves_panel.visible = not moves_panel.visible
+	help_time = 0.0
+	help.modulate.a = 0.0
+
+
 func _build_hud(layer: CanvasLayer) -> void:
 	var theme := Theme.new()
 	theme.default_font_size = 24
@@ -70,7 +101,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	top.theme = theme
 	top.anchor_left = 1.0
 	top.anchor_right = 1.0
-	top.offset_left = -330
+	top.offset_left = -480
 	top.offset_right = -24
 	top.offset_top = 18
 	top.offset_bottom = 82
@@ -82,6 +113,46 @@ func _build_hud(layer: CanvasLayer) -> void:
 	anim_btn.focus_mode = Control.FOCUS_NONE
 	anim_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
 	top.add_child(anim_btn)
+	var moves_btn := Button.new()
+	moves_btn.text = "Golpes"
+	moves_btn.custom_minimum_size = Vector2(130, 60)
+	moves_btn.focus_mode = Control.FOCUS_NONE
+	moves_btn.pressed.connect(_toggle_moves)
+	top.add_child(moves_btn)
+	top.move_child(moves_btn, 0)
+
+	moves_panel = PanelContainer.new()
+	moves_panel.theme = theme
+	moves_panel.visible = false
+	moves_panel.anchor_left = 0.5
+	moves_panel.anchor_right = 0.5
+	moves_panel.offset_left = -330
+	moves_panel.offset_right = 330
+	moves_panel.offset_top = 100
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.02, 0.02, 0.86)
+	sb.border_color = Color(0.6, 0.15, 0.1)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(18)
+	moves_panel.add_theme_stylebox_override("panel", sb)
+	moves_panel.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			moves_panel.visible = false)
+	layer.add_child(moves_panel)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 8)
+	moves_panel.add_child(grid)
+	for m in MOVES:
+		var k := Label.new()
+		k.text = m[0]
+		k.add_theme_color_override("font_color", Color(1.0, 0.55, 0.4))
+		grid.add_child(k)
+		var d := Label.new()
+		d.text = m[1]
+		grid.add_child(d)
 
 	var info := VBoxContainer.new()
 	info.theme = theme
@@ -104,8 +175,23 @@ func _build_hud(layer: CanvasLayer) -> void:
 	_shadow(combo_label)
 	info.add_child(combo_label)
 
+	move_label = Label.new()
+	move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	move_label.anchor_left = 0.0
+	move_label.anchor_right = 1.0
+	move_label.anchor_top = 1.0
+	move_label.anchor_bottom = 1.0
+	move_label.offset_top = -120
+	move_label.offset_bottom = -70
+	move_label.add_theme_font_size_override("font_size", 34)
+	move_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.28))
+	move_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	move_label.modulate.a = 0.0
+	_shadow(move_label)
+	layer.add_child(move_label)
+
 	help = Label.new()
-	help.text = "Quadrado: ataque leve (combo)   Triângulo: ataque forte   X: pular   Bola: esquivar\nJoystick: mover (no máximo por 1 s = disparar)   Arraste a tela: câmera"
+	help.text = "Quadrado: ataque leve (combo)   Triângulo: ataque forte   X: pular   Bola: esquivar\nJoystick: mover   Arraste a tela: câmera   Botão Golpes: lista de golpes especiais"
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.anchor_left = 0.0
 	help.anchor_right = 1.0

@@ -25,6 +25,7 @@ func _ready() -> void:
 	var sph := SphereShape3D.new()
 	sph.radius = 0.2
 	arm.shape = sph
+	arm.collision_mask = 1  # so paredes e chao (atravessa os bonecos)
 	add_child(arm)
 	cam = Camera3D.new()
 	cam.fov = 58.0

@@ -16,6 +16,7 @@ var hits := 0
 
 
 func _ready() -> void:
+	collision_layer = 2  # camada dos bonecos: a camera nao bate neles
 	var cs := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()
 	sh.radius = RADIUS

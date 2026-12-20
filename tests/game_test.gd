@@ -53,7 +53,7 @@ func run() -> void:
 	p = game.player
 	var c: TouchControls = game.controls
 	check(p != null and p.is_on_floor(), "samurai nasce no chao")
-	check(p.windows["Sword_Regular_A"].size() >= 1 and p.windows["Sword_Attack"].size() >= 1, "janelas de corte calculadas: %s" % str(p.windows["Sword_Regular_A"]))
+	check(p.windows["light1"].size() >= 1 and p.windows["heavy"].size() >= 1, "janelas de corte calculadas: %s" % str(p.windows))
 
 	# --- andar e correr (para tras da camera = -Z, area livre)
 	await place(Vector3(0.8, 0, 3.0), 0.0)
@@ -135,6 +135,126 @@ func run() -> void:
 	await wait(0.2)
 	check(p.state == Player.State.DODGE, "esquiva cancela o fim do ataque")
 	await wait(1.0)
+
+	# ================= golpes por situacao (etapa 1)
+	var labels := []
+	p.move_started.connect(func(l): labels.append(l))
+
+	# --- correndo + □ = investida com corte
+	game.rig.yaw = PI
+	await place(target.global_position - Vector3(0, 0, 5.0), 0.0)
+	hits0 = target.hits
+	c.move = Vector2(0, -1.0)
+	await wait(0.55)
+	check(p.loco_anim == "Jog_Fwd", "correndo antes da investida (%s)" % p.loco_anim)
+	p.press("square")
+	await wait(0.05)
+	c.move = Vector2.ZERO
+	check(p.attack_id == "dash", "correndo + quadrado = investida (%s)" % p.attack_id)
+	await wait(1.4)
+	check(target.hits - hits0 == 1, "investida acertou o boneco (%d)" % (target.hits - hits0))
+
+	# --- △ △ △ = combo pesado
+	await place(target.global_position - Vector3(0, 0, 1.3), 0.0)
+	hits0 = target.hits
+	var seq := []
+	p.press("triangle")
+	await wait(0.3)
+	seq.append(p.attack_id)
+	p.press("triangle")
+	await wait(0.45)
+	seq.append(p.attack_id)
+	p.press("triangle")
+	await wait(0.45)
+	seq.append(p.attack_id)
+	check(seq == ["heavy", "heavy2", "heavy3"], "triangulo no ritmo = combo pesado %s" % str(seq))
+	await wait(1.6)
+	check(target.hits - hits0 == 3, "os 3 golpes pesados acertaram (%d)" % (target.hits - hits0))
+	check(p.state == Player.State.MOVE, "volta ao normal depois do combo pesado (%s)" % Player.State.keys()[p.state])
+
+	# --- □ □ △ = finalizador de ombro
+	await place(target.global_position - Vector3(0, 0, 1.3), 0.0)
+	hits0 = target.hits
+	p.press("square")
+	await wait(0.3)
+	p.press("square")
+	await wait(0.32)
+	p.press("triangle")
+	await wait(0.25)
+	check(p.attack_id == "shoulder", "quadrado quadrado triangulo = finalizador (%s)" % p.attack_id)
+	await wait(1.0)
+	check(target.hits - hits0 == 3, "combo com finalizador acertou 3 vezes (%d)" % (target.hits - hits0))
+
+	# --- □ △ = entra no combo pesado
+	await place(target.global_position - Vector3(0, 0, 1.3), 0.0)
+	p.press("square")
+	await wait(0.3)
+	p.press("triangle")
+	await wait(0.25)
+	check(p.attack_id == "heavy2", "quadrado triangulo = combo pesado (%s)" % p.attack_id)
+	await wait(1.2)
+
+	# --- segurar △ = corte de energia (acerta de longe)
+	await place(target.global_position - Vector3(0, 0, 5.0), 0.0)
+	hits0 = target.hits
+	c.held["triangle"] = true
+	p.press("triangle")
+	await wait(0.9)
+	check(p.state == Player.State.CHARGE and p.orb.visible, "segurar triangulo = concentrar energia")
+	check(p.charge > 0.5, "energia acumulando (%.2f)" % p.charge)
+	c.held.erase("triangle")
+	await wait(0.15)
+	check(p.waves.size() == 1, "soltar = corte de energia lancado")
+	await wait(0.6)
+	check(target.hits - hits0 == 1, "corte de energia acertou o boneco a 5 m (%d)" % (target.hits - hits0))
+	await wait(0.5)
+	check(p.state == Player.State.MOVE and not p.orb.visible, "volta ao normal depois do corte de energia")
+	# soltar cedo demais nao lanca nada, vira ataque forte
+	await place(Vector3(0, 0, -1.0), 0.0)
+	c.held["triangle"] = true
+	p.press("triangle")
+	await wait(0.1)
+	c.held.erase("triangle")
+	await wait(0.1)
+	check(p.attack_id == "heavy" and p.waves.size() == 1, "toque rapido no triangulo continua sendo ataque forte")
+	await wait(1.4)
+
+	# --- disparando + ○ = deslize
+	await place(Vector3(5.0, 0, 0.5), -PI / 2)
+	c.move = Vector2(1.0, 0)
+	p.full_tilt_time = 1.0
+	await wait(0.35)
+	check(p.loco_anim == "Sprint", "disparando antes do deslize (%s)" % p.loco_anim)
+	start = p.global_position
+	p.press("circle")
+	await wait(0.05)
+	c.move = Vector2.ZERO
+	check(p.state == Player.State.SLIDE, "disparando + bola = deslize")
+	await wait(1.2)
+	dist = p.global_position.distance_to(start)
+	check(dist > 3.5 and dist < 6.5, "deslize anda %.2f m" % dist)
+	check(p.state == Player.State.MOVE, "levanta do deslize")
+
+	# --- disparando + ✕ = pulo acrobatico
+	await place(Vector3(5.0, 0, 0.5), -PI / 2)
+	c.move = Vector2(1.0, 0)
+	p.full_tilt_time = 1.0
+	await wait(0.35)
+	start = p.global_position
+	p.press("cross")
+	top = 0.0
+	for i in 70:
+		await physics_frame
+		top = maxf(top, p.global_position.y)
+	c.move = Vector2.ZERO
+	check(p.ninja, "disparando + xis = pulo acrobatico")
+	check(top > 1.3, "pulo acrobatico mais alto (%.2f m)" % top)
+	var horiz := Vector2(p.global_position.x - start.x, p.global_position.z - start.z).length()
+	check(horiz > 5.0, "pulo acrobatico vai longe (%.2f m)" % horiz)
+	await wait(1.0)
+	check(p.is_on_floor() and p.state == Player.State.MOVE, "aterrissa do pulo acrobatico")
+	check("Investida" in labels and "Combo pesado" in labels and "Finalizador" in labels and "Deslize" in labels and "Pulo acrobático" in labels, "nomes dos golpes aparecem na tela")
+	game.rig.yaw = PI
 
 	# --- toque de verdade na tela (multitoque)
 	await place(Vector3(0, 0, -1.0), 0.0)

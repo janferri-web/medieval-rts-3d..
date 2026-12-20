@@ -2,10 +2,14 @@ class_name Player
 extends CharacterBody3D
 ## Samurai controlado pelo jogador.
 ## □ ataque leve (combo de 3)  △ ataque forte  ✕ pular  ○ esquivar.
+## Golpes por situacao (sem R1/L1): correndo + □ investida, disparando + ○
+## deslize, disparando + ✕ pulo acrobatico, △ no ritmo = combo pesado,
+## □ □ △ = finalizador de ombro, segurar △ = corte de energia.
 
 signal attack_landed(target: Node, strength: float)
+signal move_started(label: String)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -18,13 +22,25 @@ const DODGE_TIME := 0.62
 const DODGE_DIST := 3.6
 const BUFFER_TIME := 0.35  # quanto tempo um botao apertado "fica guardado"
 const BLADE_ACTIVE_SPEED := 20.0  # m/s da ponta da lamina = golpe valendo
+const HOLD_TIME := 0.22  # segurar △ mais que isso = carregar o corte de energia
+const CHARGE_MIN := 0.3  # carga minima para soltar o corte
+const CHARGE_FULL := 1.1
+const SLIDE_TIME := 1.05
+const SLIDE_SPEED := 8.5
+const NINJA_JUMP_SPEED := 7.0
 
-## Golpes: animacao, velocidade, recuperacao, proximo do combo, avanco (m), forca
+## Golpes: animacao, velocidade, recuperacao, proximo com □ (next) e com △ (tri),
+## avanco (m), forca. start/end recortam um trecho da animacao. body = golpe de
+## corpo (acerta pela distancia na janela "hit", nao pela lamina).
 const ATTACKS := {
-	"light1": {"anim": "Sword_Regular_A", "speed": 1.05, "rec": "Sword_Regular_A_Rec", "next": "light2", "lunge": 0.7, "power": 1.0},
-	"light2": {"anim": "Sword_Regular_B", "speed": 1.05, "rec": "Sword_Regular_B_Rec", "next": "light3", "lunge": 0.7, "power": 1.0},
+	"light1": {"anim": "Sword_Regular_A", "speed": 1.05, "rec": "Sword_Regular_A_Rec", "next": "light2", "tri": "heavy2", "lunge": 0.7, "power": 1.0},
+	"light2": {"anim": "Sword_Regular_B", "speed": 1.05, "rec": "Sword_Regular_B_Rec", "next": "light3", "tri": "shoulder", "lunge": 0.7, "power": 1.0},
 	"light3": {"anim": "Sword_Regular_C", "speed": 1.2, "rec": "", "next": "", "lunge": 1.1, "power": 1.6, "cancel": 0.62},
-	"heavy": {"anim": "Sword_Attack", "speed": 1.15, "rec": "", "next": "", "lunge": 1.2, "power": 2.2, "cancel": 0.6},
+	"heavy": {"anim": "Sword_Attack", "speed": 1.15, "rec": "", "next": "", "tri": "heavy2", "lunge": 1.2, "power": 2.2, "cancel": 0.6},
+	"heavy2": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 2.3, "speed": 1.1, "rec": "", "next": "", "tri": "heavy3", "lunge": 0.8, "power": 1.8, "label": "Combo pesado"},
+	"heavy3": {"anim": "Sword_Heavy_Combo", "start": 2.3, "end": 3.9, "speed": 1.15, "rec": "", "next": "", "lunge": 0.6, "power": 2.8, "cancel": 0.6, "label": "Golpe esmagador"},
+	"dash": {"anim": "Sword_Dash", "end": 1.4, "speed": 1.15, "rec": "", "next": "", "lunge": 3.2, "lunge_t": 0.32, "reach": 4.6, "power": 2.0, "cancel": 0.55, "label": "Investida"},
+	"shoulder": {"anim": "Shield_OneShot", "speed": 1.1, "rec": "", "next": "", "lunge": 1.0, "power": 1.8, "body": true, "hit": [0.1, 0.4], "label": "Finalizador"},
 }
 
 var samurai: Samurai
@@ -53,6 +69,13 @@ var windows := {}  # animacao -> [[inicio, fim], ...] em segundos da animacao
 var hitstop := 0.0
 var loco_anim := ""
 var combo_count := 0
+var charge := 0.0
+var ninja := false  # pulo acrobatico
+var slide_dir := Vector3.ZERO
+var orb: MeshInstance3D  # energia acumulando na mao esquerda
+var orb_mat: StandardMaterial3D
+var orb_light: OmniLight3D
+var waves: Array = []  # cortes de energia lancados (para testes)
 
 
 func _ready() -> void:
@@ -65,13 +88,41 @@ func _ready() -> void:
 	cs.position.y = 0.875
 	add_child(cs)
 	floor_snap_length = 0.3
+	collision_mask = 1 | 2  # paredes/chao + bonecos
 	samurai = Samurai.new()
 	add_child(samurai)
 	trail = SwordTrail.new()
 	add_child(trail)
+	_build_orb()
 	_compute_hit_windows()
 	samurai.play("Sword_Idle", 0.0)
 	loco_anim = "Sword_Idle"
+
+
+func _build_orb() -> void:
+	var slot := BoneAttachment3D.new()
+	slot.bone_name = "LeftHand"
+	samurai.skeleton.add_child(slot)
+	orb = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	orb.mesh = sm
+	orb_mat = StandardMaterial3D.new()
+	orb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	orb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	orb_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	orb_mat.albedo_color = Color(1.0, 0.08, 0.04, 0.7)
+	orb.material_override = orb_mat
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.position = Vector3(0, 0.12, 0.04)
+	orb.visible = false
+	slot.add_child(orb)
+	orb_light = OmniLight3D.new()
+	orb_light.light_color = Color(1.0, 0.2, 0.1)
+	orb_light.omni_range = 3.5
+	orb_light.light_energy = 0.0
+	orb.add_child(orb_light)
 
 
 ## Teclado (para testar no computador): WASD mover, J □, I △, K ✕, L ○.
@@ -87,34 +138,56 @@ func _setup_input_map() -> void:
 
 
 ## Janelas em que a lamina corta de verdade: onde a ponta passa de 20 m/s.
+## windows[id] = [[inicio, fim], ...] em segundos da animacao, so no trecho do golpe.
 func _compute_hit_windows() -> void:
-	var sk := samurai.skeleton
-	var hand := sk.find_bone("RightHand")
+	var per_anim := {}
 	for id in ATTACKS:
 		var an: String = ATTACKS[id]["anim"]
-		var a := samurai.anim.get_animation(an)
-		samurai.play(an, 0.0)
+		if not per_anim.has(an) and not ATTACKS[id].get("body", false):
+			per_anim[an] = _blade_windows(an)
+	for id in ATTACKS:
+		var data: Dictionary = ATTACKS[id]
+		if data.get("body", false):
+			windows[id] = [data["hit"]]
+			continue
+		var a0: float = data.get("start", 0.0)
+		var a1: float = data.get("end", 99.0)
 		var list: Array = []
-		var prev := Vector3.ZERO
-		var start := -1.0
-		var t := 0.0
-		var dt := 1.0 / 60.0
-		while t <= a.length + 0.001:
-			samurai.anim.seek(t, true)
-			var kt: Transform3D = sk.get_bone_global_pose(hand) * samurai.katana.transform
-			var tip := kt * Vector3(-0.48, 0.03, 0)
-			var fast := t > 0.0 and tip.distance_to(prev) / dt > BLADE_ACTIVE_SPEED
-			if fast and start < 0.0:
-				start = t - dt
-			elif not fast and start >= 0.0:
-				list.append([start, t])
-				start = -1.0
-			prev = tip
-			t += dt
-		if start >= 0.0:
-			list.append([start, a.length])
-		windows[an] = list
+		for w in per_anim[data["anim"]]:
+			if w[1] > a0 and w[0] < a1:
+				if not list.is_empty() and w[0] - list.back()[1] < 0.05:
+					list.back()[1] = minf(w[1], a1)  # junta janelas quase coladas
+				else:
+					list.append([maxf(w[0], a0), minf(w[1], a1)])
+		windows[id] = list
 	samurai.anim.stop()
+
+
+func _blade_windows(an: String) -> Array:
+	var sk := samurai.skeleton
+	var hand := sk.find_bone("RightHand")
+	var a := samurai.anim.get_animation(an)
+	samurai.play(an, 0.0)
+	var list: Array = []
+	var prev := Vector3.ZERO
+	var start := -1.0
+	var t := 0.0
+	var dt := 1.0 / 60.0
+	while t <= a.length + 0.001:
+		samurai.anim.seek(t, true)
+		var kt: Transform3D = sk.get_bone_global_pose(hand) * samurai.katana.transform
+		var tip := kt * Vector3(-0.48, 0.03, 0)
+		var fast := t > 0.0 and tip.distance_to(prev) / dt > BLADE_ACTIVE_SPEED
+		if fast and start < 0.0:
+			start = t - dt
+		elif not fast and start >= 0.0:
+			list.append([start, t])
+			start = -1.0
+		prev = tip
+		t += dt
+	if start >= 0.0:
+		list.append([start, a.length])
+	return list
 
 
 func press(button: String) -> void:
@@ -147,6 +220,14 @@ func _physics_process(delta: float) -> void:
 			_state_air(delta)
 		State.LAND:
 			_state_land(delta)
+		State.TRI_HOLD:
+			_state_tri_hold(delta)
+		State.CHARGE:
+			_state_charge(delta)
+		State.SHOOT:
+			_state_shoot(delta)
+		State.SLIDE:
+			_state_slide(delta)
 	if not is_on_floor() and state != State.AIR:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
@@ -247,34 +328,50 @@ func _state_move(delta: float) -> void:
 func _try_actions() -> bool:
 	if not is_on_floor():
 		return false
+	var running := loco_anim in ["Jog_Fwd", "Sprint"] and move_input.length() > 0.6
+	var sprinting := loco_anim == "Sprint" and move_input.length() > 0.6
 	if _take("square"):
-		_start_attack("light1")
+		_start_attack("dash" if running else "light1")
 		return true
 	if _take("triangle"):
-		_start_attack("heavy")
+		# toque = ataque forte; segurando = carrega o corte de energia
+		_enter(State.TRI_HOLD)
 		return true
 	if _take("circle"):
-		_start_dodge()
+		if sprinting:
+			_start_slide()
+		else:
+			_start_dodge()
 		return true
 	if _take("cross"):
-		_start_jump()
+		_start_jump(sprinting)
 		return true
 	return false
 
 
-func _start_attack(id: String) -> void:
+func _tri_held() -> bool:
+	return (controls != null and controls.held.has("triangle")) or Input.is_action_pressed("triangle")
+
+
+func _start_attack(id: String, chained := false) -> void:
 	var data: Dictionary = ATTACKS[id]
 	attack_id = id
 	_enter(State.ATTACK)
 	samurai.anim.speed_scale = 1.0
-	samurai.play(data["anim"], 0.08, data["speed"])
-	attack_len = samurai.anim.get_animation(data["anim"]).length / float(data["speed"])
+	var a0: float = data.get("start", 0.0)
+	var a1: float = minf(data.get("end", 99.0), samurai.anim.get_animation(data["anim"]).length)
+	samurai.play(data["anim"], 0.1 if a0 > 0.0 else 0.08, data["speed"])
+	if a0 > 0.0:
+		samurai.anim.seek(a0, true)
+	attack_len = (a1 - a0) / float(data["speed"])
 	loco_anim = ""
 	hit_this_swing.clear()
 	_prev_blade = []
-	combo_count = combo_count + 1 if id in ["light2", "light3"] else 1
+	combo_count = combo_count + 1 if chained else 1
+	if data.has("label"):
+		move_started.emit(data["label"])
 	# mira: alvo proximo na frente, senao a direcao do joystick
-	var aim := _auto_target()
+	var aim := _auto_target(data.get("reach", 3.2))
 	if aim == Vector3.ZERO:
 		aim = world_dir(move_input)
 	if aim.length() > 0.1:
@@ -282,18 +379,25 @@ func _start_attack(id: String) -> void:
 	lunge_dir = forward()
 
 
-func _auto_target() -> Vector3:
+func _auto_target(reach := 3.2) -> Vector3:
+	# alvo mais perto e mais alinhado com a direcao desejada (joystick ou frente)
 	lock_target = null
 	var best := Vector3.ZERO
-	var best_d := 3.2
+	var best_score := INF
 	var want := world_dir(move_input)
 	var ref := want.normalized() if want.length() > 0.2 else forward()
 	for t in targets:
 		var d: Vector3 = (t as Node3D).global_position - global_position
 		d.y = 0.0
 		var dist := d.length()
-		if dist < best_d and dist > 0.01 and ref.dot(d / dist) > 0.3:
-			best_d = dist
+		if dist > reach or dist < 0.01:
+			continue
+		var align := ref.dot(d / dist)
+		if align < 0.3:
+			continue
+		var score := dist * (1.0 + 2.0 * (1.0 - align))
+		if score < best_score:
+			best_score = score
 			best = d / dist
 			lock_target = t
 	return best
@@ -304,7 +408,7 @@ func _state_attack(delta: float) -> void:
 	var an: String = data["anim"]
 	var t_anim := samurai.anim.current_animation_position
 	# avanco: passo curto para frente no inicio do golpe
-	var lunge_t := 0.22
+	var lunge_t: float = data.get("lunge_t", 0.22)
 	var v := 0.0
 	if state_time < lunge_t:
 		v = float(data["lunge"]) / lunge_t * (1.0 - state_time / lunge_t) * 2.0
@@ -319,22 +423,26 @@ func _state_attack(delta: float) -> void:
 	velocity.z = lunge_dir.z * v
 	# corte valendo?
 	var active := false
-	for w in windows.get(an, []):
+	var body: bool = data.get("body", false)
+	for w in windows.get(attack_id, []):
 		if t_anim >= w[0] - WINDOW_MARGIN and t_anim <= w[1] + WINDOW_MARGIN:
 			active = true
-	trail.emitting = active or (trail.emitting and t_anim < _window_end(an) + 0.05)
-	if active:
-		_check_hits(float(data["power"]))
+	var w_end := _window_end(attack_id)
+	if body:
+		trail.emitting = false
+		if active:
+			_check_body_hits(float(data["power"]))
 	else:
-		_prev_blade = []
+		trail.emitting = active or (trail.emitting and t_anim < w_end + 0.05)
+		if active:
+			_check_hits(float(data["power"]))
+		else:
+			_prev_blade = []
 	# combo: proximo golpe guardado, entra assim que o corte atual termina
-	var next: String = data["next"]
-	if next != "" and buffered == "square" and t_anim > _window_end(an):
-		_take("square")
-		_start_attack(next)
+	if t_anim > w_end and _try_chain(data):
 		return
 	# cancelar na esquiva depois do corte
-	if t_anim > _window_end(an) and _take("circle"):
+	if t_anim > w_end and _take("circle"):
 		trail.emitting = false
 		_start_dodge()
 		return
@@ -343,7 +451,7 @@ func _state_attack(delta: float) -> void:
 		trail.emitting = false
 		_enter(State.MOVE)
 		return
-	if state_time >= attack_len - 0.02:
+	if state_time >= attack_len - 0.02 or t_anim >= float(data.get("end", 99.0)) - 0.01:
 		trail.emitting = false
 		if data["rec"] != "":
 			_enter(State.RECOVER)
@@ -352,8 +460,25 @@ func _state_attack(delta: float) -> void:
 			_enter(State.MOVE)
 
 
-func _window_end(an: String) -> float:
-	var ws: Array = windows.get(an, [])
+## □ ou △ guardado continua o combo (next / tri do golpe atual).
+func _try_chain(data: Dictionary) -> bool:
+	var next: String = data.get("next", "")
+	if next != "" and buffered == "square":
+		_take("square")
+		trail.emitting = false
+		_start_attack(next, true)
+		return true
+	var tri: String = data.get("tri", "")
+	if tri != "" and buffered == "triangle":
+		_take("triangle")
+		trail.emitting = false
+		_start_attack(tri, true)
+		return true
+	return false
+
+
+func _window_end(id: String) -> float:
+	var ws: Array = windows.get(id, [])
 	if ws.is_empty():
 		return 0.0
 	return ws.back()[1]
@@ -362,10 +487,8 @@ func _window_end(an: String) -> float:
 func _state_recover(_delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, 20.0 * _delta)
 	velocity.z = move_toward(velocity.z, 0.0, 20.0 * _delta)
-	# combo atrasado: □ durante a recuperacao ainda continua o combo
-	var next: String = ATTACKS[attack_id]["next"]
-	if next != "" and state_time < 0.55 and _take("square"):
-		_start_attack(next)
+	# combo atrasado: □/△ durante a recuperacao ainda continua o combo
+	if state_time < 0.55 and _try_chain(ATTACKS[attack_id]):
 		return
 	if state_time > 0.12 and (buffered != "" or move_input.length() > 0.3):
 		_enter(State.MOVE)
@@ -405,13 +528,24 @@ func _state_dodge(delta: float) -> void:
 			_state_move(delta)
 
 
-func _start_jump() -> void:
+func _start_jump(acrobatic := false) -> void:
 	_enter(State.AIR)
-	velocity.y = JUMP_SPEED
+	ninja = acrobatic
 	var d := world_dir(move_input)
 	if d.length() > 0.2:
 		facing = atan2(d.x, d.z)
 	samurai.anim.speed_scale = 1.0
+	if ninja:
+		velocity.y = NINJA_JUMP_SPEED
+		var f := forward() * SPRINT_SPEED * 1.05
+		velocity.x = f.x
+		velocity.z = f.z
+		samurai.play("NinjaJump_Start", 0.05, 1.5)
+		samurai.anim.seek(0.3, true)
+		loco_anim = "NinjaJump_Start"
+		move_started.emit("Pulo acrobático")
+		return
+	velocity.y = JUMP_SPEED
 	samurai.play("Jump_Start", 0.05, 1.6)
 	samurai.anim.seek(0.12, true)
 	loco_anim = "Jump_Start"
@@ -419,6 +553,7 @@ func _start_jump() -> void:
 
 func _start_fall() -> void:
 	_enter(State.AIR)
+	ninja = false
 	samurai.play("Jump", 0.2)
 	loco_anim = "Jump"
 
@@ -427,17 +562,33 @@ func _state_air(delta: float) -> void:
 	velocity.y -= GRAVITY * delta
 	# controle no ar (menor que no chao)
 	var dir := world_dir(move_input)
-	var want := dir * (RUN_SPEED if move_input.length() > 0.6 else WALK_SPEED * 1.5)
-	velocity.x = move_toward(velocity.x, want.x, 6.0 * delta)
-	velocity.z = move_toward(velocity.z, want.z, 6.0 * delta)
-	_face_towards(dir, delta, 5.0)
+	if ninja:
+		# pulo acrobatico mantem o impulso da corrida (so ajusta um pouco)
+		var keep := Vector3(velocity.x, 0, velocity.z)
+		if dir.length() > 0.2:
+			keep = keep.slerp(dir.normalized() * keep.length(), clampf(2.0 * delta, 0.0, 1.0))
+		velocity.x = keep.x
+		velocity.z = keep.z
+		_face_towards(keep, delta, 6.0)
+	else:
+		var want := dir * (RUN_SPEED if move_input.length() > 0.6 else WALK_SPEED * 1.5)
+		velocity.x = move_toward(velocity.x, want.x, 6.0 * delta)
+		velocity.z = move_toward(velocity.z, want.z, 6.0 * delta)
+		_face_towards(dir, delta, 5.0)
 	if loco_anim == "Jump_Start" and state_time > 0.35:
 		samurai.play("Jump", 0.25)
 		loco_anim = "Jump"
+	if loco_anim == "NinjaJump_Start" and state_time > 0.42:
+		samurai.play("NinjaJump_Idle", 0.15)
+		loco_anim = "NinjaJump_Idle"
 	if state_time > 0.1 and is_on_floor():
 		_enter(State.LAND)
-		samurai.play("Jump_Land", 0.05, 1.5)
-		samurai.anim.seek(0.08, true)
+		if ninja:
+			samurai.play("NinjaJump_Land", 0.05, 1.7)
+			samurai.anim.seek(0.12, true)
+		else:
+			samurai.play("Jump_Land", 0.05, 1.5)
+			samurai.anim.seek(0.08, true)
 		loco_anim = ""
 
 
@@ -446,11 +597,143 @@ func _state_land(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
 	if state_time > 0.18 and _try_actions():
 		return
-	if state_time > 0.45 or (state_time > 0.2 and move_input.length() > 0.3):
+	if state_time > (0.55 if ninja else 0.45) or (state_time > 0.2 and move_input.length() > 0.3):
 		_enter(State.MOVE)
 
 
+# ---------------------------------------------------- △ segurado: corte de energia
+
+func _state_tri_hold(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 25.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
+	if not _tri_held():
+		_start_attack("heavy")
+	elif state_time >= HOLD_TIME:
+		_start_charge()
+
+
+func _start_charge() -> void:
+	_enter(State.CHARGE)
+	charge = 0.0
+	samurai.anim.speed_scale = 1.0
+	samurai.play("Spell_Simple_Enter", 0.12, 1.3)
+	loco_anim = "Spell_Simple_Enter"
+	orb.visible = true
+	_update_orb()
+	move_started.emit("Concentrando...")
+
+
+func _update_orb() -> void:
+	var k := charge / CHARGE_FULL
+	var pulse := 1.0 + 0.12 * sin(state_time * 22.0)
+	orb.scale = Vector3.ONE * (0.06 + 0.16 * k) * pulse
+	orb_light.light_energy = 0.4 + 2.6 * k
+	orb_mat.albedo_color = Color(1.0, 0.08 + 0.25 * k * k, 0.04 + 0.1 * k * k, 0.7)
+
+
+func _state_charge(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 25.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
+	charge = minf(charge + delta, CHARGE_FULL)
+	if loco_anim == "Spell_Simple_Enter" and state_time > 0.38:
+		samurai.play("Spell_Simple_Idle", 0.15)
+		loco_anim = "Spell_Simple_Idle"
+	# mira: alvo na frente (ate 9 m), senao para onde o joystick aponta
+	var aim := _auto_target(9.0)
+	if aim == Vector3.ZERO:
+		aim = world_dir(move_input)
+	_face_towards(aim, delta, 8.0)
+	_update_orb()
+	if _take("circle"):
+		orb.visible = false
+		_start_dodge()
+		return
+	if not _tri_held():
+		if charge >= CHARGE_MIN:
+			_enter(State.SHOOT)
+			samurai.play("Spell_Simple_Shoot", 0.06, 1.3)
+			loco_anim = "Spell_Simple_Shoot"
+		else:
+			orb.visible = false
+			_enter(State.MOVE)
+
+
+func _state_shoot(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 25.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
+	if orb.visible and state_time > 0.09:
+		orb.visible = false
+		_fire_wave()
+	if loco_anim == "Spell_Simple_Shoot" and state_time > 0.36:
+		samurai.play("Spell_Simple_Exit", 0.1, 1.3)
+		loco_anim = "Spell_Simple_Exit"
+	if state_time > 0.5 and (buffered != "" or move_input.length() > 0.3):
+		_enter(State.MOVE)
+	elif state_time > 0.68:
+		_enter(State.MOVE)
+
+
+func _fire_wave() -> void:
+	var k := charge / CHARGE_FULL
+	var w := EnergyWave.new()
+	var power := 1.5 + 2.0 * k
+	w.setup(global_position + Vector3(0, 1.05, 0) + forward() * 0.6, forward(), power, 0.7 + 0.6 * k, targets)
+	w.hit_target.connect(func(t, pw): attack_landed.emit(t, pw))
+	get_parent().add_child(w)
+	waves.append(w)
+	move_started.emit("Corte de energia" if k < 0.99 else "Corte de energia máximo")
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(40)
+
+
+# ------------------------------------------------------------------ deslize
+
+func _start_slide() -> void:
+	_enter(State.SLIDE)
+	var d := world_dir(move_input)
+	slide_dir = d.normalized() if d.length() > 0.2 else forward()
+	facing = atan2(slide_dir.x, slide_dir.z)
+	samurai.anim.speed_scale = 1.0
+	samurai.play("Slide_Start", 0.06, 1.7)
+	samurai.anim.seek(0.15, true)
+	loco_anim = "Slide_Start"
+	combo_count = 0
+	move_started.emit("Deslize")
+
+
+func _state_slide(delta: float) -> void:
+	var k := clampf(state_time / SLIDE_TIME, 0.0, 1.0)
+	var v := SLIDE_SPEED * (1.0 - k * k)
+	velocity.x = slide_dir.x * v
+	velocity.z = slide_dir.z * v
+	if loco_anim == "Slide_Start" and state_time > 0.36:
+		samurai.play("Slide", 0.1)
+		loco_anim = "Slide"
+	if loco_anim == "Slide" and state_time > 0.68:
+		samurai.play("Slide_Exit", 0.08, 1.4)
+		loco_anim = "Slide_Exit"
+	if state_time > 0.8 and _take("square"):
+		_start_attack("light1")
+		return
+	if state_time > SLIDE_TIME:
+		_enter(State.MOVE)
+		_state_move(delta)
+
+
 # ------------------------------------------------------------------ golpes
+
+## Golpe de corpo (ombro/empurrao): acerta quem estiver colado na frente.
+func _check_body_hits(power: float) -> void:
+	for t in targets:
+		if hit_this_swing.has(t):
+			continue
+		var d: Vector3 = (t as Node3D).global_position - global_position
+		d.y = 0.0
+		if d.length() < 1.35 and forward().dot(d.normalized()) > 0.4:
+			hit_this_swing[t] = true
+			t.hit(d, power)
+			_on_hit(t, power)
+
 
 func _check_hits(power: float) -> void:
 	var base := samurai.blade_base()
