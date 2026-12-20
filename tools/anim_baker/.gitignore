@@ -1,0 +1,4 @@
+src/
+.godot/
+*.res
+bone_map_mixamo.tres

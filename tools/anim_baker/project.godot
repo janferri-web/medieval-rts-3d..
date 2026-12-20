@@ -1,0 +1,8 @@
+; Projeto auxiliar (separado do jogo) que converte as animacoes da
+; Universal Animation Library (Quaternius, CC0) para o esqueleto do samurai.
+; Rode tools/anim_baker/bake.sh
+config_version=5
+
+[application]
+
+config/name="Anim Baker"

@@ -97,8 +97,11 @@ jobs:
       - name: Import project
         run: godot --headless --import || godot --headless --import
 
-      - name: Run gameplay smoke test
-        run: godot --headless -s res://tests/smoke_test.gd
+      - name: Check all animations (85) for errors
+        run: godot --headless -s res://tests/anim_check.gd
+
+      - name: Test the animation viewer (buttons, list, timeline)
+        run: godot --headless -s res://tests/viewer_test.gd
 
       - name: Export APK
         run: |
@@ -107,22 +110,22 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER=$(cat ~/android-keystore/alias)
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(cat ~/android-keystore/pass)
           mkdir -p build
-          godot --headless --export-release "Android" build/DragonSouls.apk 2>&1 | tee export.log
-          test -f build/DragonSouls.apk
+          godot --headless --export-release "Android" build/SamuraiSombrio.apk 2>&1 | tee export.log
+          test -f build/SamuraiSombrio.apk
           ls -la build
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DragonSouls-apk
-          path: build/DragonSouls.apk
+          name: SamuraiSombrio-apk
+          path: build/SamuraiSombrio.apk
 
       - name: Publish download page (GitHub Release)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete latest-apk -y --cleanup-tag || true
-          gh release create latest-apk build/DragonSouls.apk \
+          gh release create latest-apk build/SamuraiSombrio.apk \
             --target "${{ github.sha }}" \
-            --title "Dragon Souls - APK mais recente (build ${{ github.run_number }})" \
-            --notes "Baixe o DragonSouls.apk abaixo pelo navegador do celular e instale. Branch: ${{ github.ref_name }}" \
+            --title "Samurai Sombrio - APK mais recente (build ${{ github.run_number }})" \
+            --notes "Baixe o SamuraiSombrio.apk abaixo pelo navegador do celular e instale. Branch: ${{ github.ref_name }}" \
             --prerelease
