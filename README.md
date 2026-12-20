@@ -39,21 +39,21 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 
 ## Modos
 
-- **Combate** (padrão): ondas de guerreiros zumbis saem do chão. Barra de vida
+- **Combate** (padrão): ondas de guerreiros inimigos. Barra de vida
   no canto, barra do chefe na onda 5. Vencer uma onda recupera um pouco de vida;
   se cair, a onda recomeça. Depois da onda 5 as ondas repetem mais fortes.
 - **Treino**: os bonecos de palha. O botão no topo troca entre os dois.
 
-Os 5 estilos de zumbi (por enquanto usam o corpo do samurai com cores e tamanho
-diferentes, até chegarem os modelos próprios):
+Os 5 inimigos, cada um com o próprio modelo (Meshy, auto-rig) e as animações
+convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
 
 | Estilo | Como luta |
 |---|---|
-| Ashigaru Morto | Fraco e lento, anda arrastando os pés |
+| Ashigaru | Fraco e lento |
 | Ronin Amaldiçoado | Combo de 2 cortes, defende bastante |
-| Samurai Carniçal | Lento e resistente: golpes leves não interrompem o ataque dele |
-| Shinobi Podre | Rápido, rola para desviar e faz investida |
-| General Oni Morto | Chefe: maior, espada longa, combo pesado que derruba |
+| Samurai Blindado | Lento e resistente: golpes leves não interrompem o ataque dele |
+| Shinobi | Rápido, rola para desviar e faz investida |
+| General Oni | Chefe: maior, espada longa, combo pesado que derruba |
 
 Os inimigos levantam a espada para defender (golpe forte quebra a defesa),
 fazem animação de dano, caem com golpes fortes e levantam, e avisam com um
@@ -105,9 +105,9 @@ tools/anim_baker/bake.sh /caminho/do/godot
   de 3 golpes acertando o boneco, ataque forte, mira automática, esquiva, pulo,
   todos os golpes especiais (combo pesado, finalizador, corte de energia,
   investida, deslize, pulo acrobático) e toques reais no joystick e nos 4 botões ao mesmo tempo.
-- `tests/enemy_test.gd` roda no CI e luta com os zumbis: surgir do chão, dano e
-  morte, ataque do inimigo, defesa, parry e contra-ataque, esquiva, zumbi
-  defendendo e guarda quebrada, derrubar e levantar, Queda do Oni em 3 zumbis,
+- `tests/enemy_test.gd` roda no CI e luta com os inimigos: os 5 modelos, dano e
+  morte, ataque do inimigo, defesa, parry e contra-ataque, esquiva, inimigo
+  defendendo e guarda quebrada, derrubar e levantar, Queda do Oni em 3 inimigos,
   ondas, morte e volta do jogador.
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
 - `tests/game_shots.gd` e `tests/combat_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).

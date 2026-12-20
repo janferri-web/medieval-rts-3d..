@@ -46,16 +46,14 @@ func run():
 	var styles := Enemy.STYLES.keys()
 	for i in 5:
 		calm(styles[i], Vector3(xs[i], 0, 1.2))
-	await wait(0.5)
-	await snap("0_surgindo")
-	await wait(1.4)
+	await wait(1.0)
 	game.rig.yaw = PI
 	await snap("1_estilos")
 	await clear()
 	# zumbi ataca, jogador defende
 	await place(Vector3(0, 0, 0), 0.0, PI + 1.2)
 	var e := calm("ronin", Vector3(0, 0, 1.45))
-	await wait(1.3)
+	await wait(0.4)
 	game.player.controls.held["circle"] = true
 	p.press("circle")
 	await wait(0.4)
@@ -96,7 +94,7 @@ func run():
 	await clear()
 	await place(Vector3(0, 0, 0), 0.0, PI + 1.4)
 	var c := calm("carnical", Vector3(0, 0, 1.6))
-	await wait(1.3)
+	await wait(0.4)
 	c.data["attacks"] = ["heavy"]
 	c.cooldown = 0.0
 	await wait(0.62)
@@ -110,7 +108,7 @@ func run():
 	calm("ashigaru", Vector3(-0.9, 0, 1.6))
 	calm("shinobi", Vector3(0.9, 0, 1.6))
 	calm("ashigaru", Vector3(0, 0, 2.4))
-	await wait(1.4)
+	await wait(0.4)
 	p.press("cross")
 	await wait(0.2)
 	p.press("square")
@@ -132,7 +130,7 @@ func run():
 	game.wave = 5
 	game.wave_label.text = "Onda 5"
 	game.hp_fill.get_parent().visible = true
-	await wait(1.6)
+	await wait(0.5)
 	b.hit(Vector3(0, 0, 1), 1.0)
 	await wait(0.5)
 	await snap("9_chefe")

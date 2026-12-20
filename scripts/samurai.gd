@@ -43,20 +43,24 @@ var sword_in_hand := true
 var tint := Color.WHITE
 var rim := Color(0, 0, 0, 0)
 var weapon_scale := 1.0
+## Modelo e animacoes (os inimigos trocam pelos proprios).
+var model_path := MODEL
+var anims_path := ANIMS
+var with_sheath := true
 
 ## Janelas de corte por animacao (compartilhadas por todos os personagens).
 static var _windows_cache := {}
 
 
 func _ready() -> void:
-	model = load(MODEL).instantiate()
+	model = load(model_path).instantiate()
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
 	anim = AnimationPlayer.new()
 	anim.name = "AnimationPlayer"
 	model.add_child(anim)
 	anim.root_node = NodePath("..")
-	var lib: AnimationLibrary = load(ANIMS)
+	var lib: AnimationLibrary = load(anims_path)
 	for n in lib.get_animation_list():
 		lib.get_animation(n).loop_mode = Animation.LOOP_LINEAR if n in LOOPED else Animation.LOOP_NONE
 	anim.add_animation_library("", lib)
@@ -77,6 +81,7 @@ func _ready() -> void:
 	sheath.transform = Transform3D(sb, SHEATH_MOUTH - sb * Vector3(SHEATH_MOUTH_X, 0, 0))
 	katana = load(KATANA).instantiate()
 	set_sword_in_hand(true)
+	sheath.visible = with_sheath
 	if tint != Color.WHITE or rim.a > 0.0:
 		_apply_tint(model)
 		_apply_tint(katana)
@@ -101,8 +106,9 @@ func _apply_tint(root: Node) -> void:
 
 ## Trechos em que a ponta da lamina passa de 20 m/s numa animacao: [[inicio, fim], ...].
 func blade_windows(an: String) -> Array:
-	if _windows_cache.has(an):
-		return _windows_cache[an]
+	var key := model_path + ":" + an
+	if _windows_cache.has(key):
+		return _windows_cache[key]
 	var a := anim.get_animation(an)
 	var keep := anim.assigned_animation
 	var keep_t := anim.current_animation_position if anim.is_playing() else 0.0
@@ -127,7 +133,7 @@ func blade_windows(an: String) -> Array:
 		t += dt
 	if start >= 0.0:
 		list.append([start, a.length])
-	_windows_cache[an] = list
+	_windows_cache[key] = list
 	if keep != "":
 		anim.play(keep, 0.0)
 		anim.seek(keep_t, true)

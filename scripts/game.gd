@@ -123,7 +123,6 @@ func spawn_enemy(style: String, pos: Vector3) -> Enemy:
 	e.died.connect(_on_enemy_died)
 	enemies.append(e)
 	targets.append(e)
-	FxBurst.spawn(self, "ring", pos, Color(0.6, 0.05, 0.02, 0.8), 0.6)
 	return e
 
 

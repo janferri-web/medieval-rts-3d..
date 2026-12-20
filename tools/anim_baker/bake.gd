@@ -85,7 +85,11 @@ func bake_source(src_path: String, tsk: Skeleton3D, lib: AnimationLibrary) -> vo
 	var names := []
 	for i in tsk.get_bone_count():
 		names.append(tsk.get_bone_name(i))
+	# BAKE_ONLY=Nome1,Nome2 converte so essas (inimigos usam poucas animacoes)
+	var only := OS.get_environment("BAKE_ONLY").split(",", false)
 	for an in ap.get_animation_list():
+		if not only.is_empty() and not only.has(an.replace("Armature|", "")):
+			continue
 		var a: Animation = ap.get_animation(an)
 		var length := a.length
 		var frames := int(ceil(length * FPS)) + 1

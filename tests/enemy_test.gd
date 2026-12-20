@@ -73,22 +73,24 @@ func run() -> void:
 	var list: Array = []
 	for i in styles.size():
 		list.append(calm(styles[i], Vector3(xs[i % 5], 0, 2.0)))
-	await physics_frame
-	check(list[0].global_position.y < -1.0 and list[0].state == Enemy.State.SPAWN, "inimigo comeca embaixo da terra")
-	check(not list[0].contains(list[0].global_position + Vector3(0, 1, 0)), "nao leva golpe enquanto surge")
-	await wait(1.4)
+	await wait(0.6)
 	var up := true
 	for e in list:
-		up = up and absf(e.global_position.y) < 0.1 and e.state != Enemy.State.SPAWN
-	check(up, "todos sairam do chao")
+		up = up and absf(e.global_position.y) < 0.1 and e.state in [Enemy.State.IDLE, Enemy.State.CHASE]
+	check(up, "todos aparecem de pe, prontos para lutar")
+	var models := {}
+	for e in list:
+		models[e.samurai.model_path] = true
+		check(e.samurai.anim.has_animation("Sword_Block") and e.samurai.skeleton.find_bone("RightHand") >= 0, "%s: modelo proprio com animacoes" % e.style)
+	check(models.size() == 5, "5 modelos diferentes")
 	var boss: Enemy = list[styles.find("general")]
-	check(boss.samurai.scale.x > 1.1, "general e maior (%.2f)" % boss.samurai.scale.x)
+	check(boss.data["scale"] > 1.1, "general e maior")
 	check(game.targets.size() == list.size(), "inimigos entram na lista de alvos do jogador")
 	await clear_enemies()
 
 	# --- combo leve machuca e mata
 	var e: Enemy = calm("ashigaru", Vector3(0, 0, 1.3))
-	await wait(1.3)
+	await wait(0.3)
 	await place(Vector3(0, 0, 0), 0.0)
 	var died := []
 	e.died.connect(func(x): died.append(x))
@@ -112,7 +114,7 @@ func run() -> void:
 	await place(Vector3(0, 0, 0), 0.0)
 	e = calm("ronin", Vector3(0, 0, 1.5))
 	e.facing = PI
-	await wait(1.3)
+	await wait(0.4)
 	results.clear()
 	e.data["attacks"] = ["slash"]
 	e.cooldown = 0.0

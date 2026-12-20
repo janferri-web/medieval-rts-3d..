@@ -12,23 +12,25 @@ enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GET
 const GRAVITY := 16.0
 const DAMAGE_PER_POWER := 20.0  # dano que cada ponto de forca do golpe do jogador tira
 
-## Os 5 estilos (mesmos nomes dos prompts do Meshy).
+## Os 5 estilos. Cada um tem o proprio modelo (Meshy) e animacoes convertidas
+## para o esqueleto dele (tools/anim_baker/bake_enemies.sh).
+## scale = altura do modelo / 1,8 m (usado no corpo para colisao e golpes).
 const STYLES := {
-	"ashigaru": {"name": "Ashigaru Morto", "hp": 60.0, "speed": 1.5, "block": 0.15, "dodge": 0.0,
-		"attacks": ["slash"], "cooldown": 1.7, "tint": Color(0.62, 0.66, 0.55), "rim": Color(0.4, 0.5, 0.3, 0.3),
-		"scale": 0.97, "weapon": 1.0, "gait": "Zombie_Walk_Fwd", "gait_speed": 1.1, "armor": 0.0},
+	"ashigaru": {"name": "Ashigaru", "hp": 60.0, "speed": 1.5, "block": 0.15, "dodge": 0.0,
+		"attacks": ["slash"], "cooldown": 1.7, "scale": 0.96, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 1.1, "armor": 0.0},
 	"ronin": {"name": "Ronin Amaldiçoado", "hp": 90.0, "speed": 1.9, "block": 0.35, "dodge": 0.0,
-		"attacks": ["slash", "slash2"], "cooldown": 1.4, "tint": Color(0.75, 0.55, 0.5), "rim": Color(0.6, 0.2, 0.1, 0.35),
-		"scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.2, "armor": 0.0},
-	"carnical": {"name": "Samurai Carniçal", "hp": 150.0, "speed": 1.25, "block": 0.55, "dodge": 0.0,
-		"attacks": ["heavy"], "cooldown": 2.0, "tint": Color(0.45, 0.47, 0.58), "rim": Color(0.3, 0.35, 0.6, 0.35),
-		"scale": 1.08, "weapon": 1.15, "gait": "Walk", "gait_speed": 0.85, "armor": 1.6},
-	"shinobi": {"name": "Shinobi Podre", "hp": 55.0, "speed": 2.8, "block": 0.0, "dodge": 0.4,
-		"attacks": ["dash", "slash"], "cooldown": 1.5, "tint": Color(0.35, 0.4, 0.36), "rim": Color(0.2, 0.6, 0.3, 0.3),
-		"scale": 0.94, "weapon": 0.85, "gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0},
-	"general": {"name": "General Oni Morto", "hp": 320.0, "speed": 1.5, "block": 0.45, "dodge": 0.0,
-		"attacks": ["heavy", "combo", "slash"], "cooldown": 1.6, "tint": Color(0.7, 0.3, 0.27), "rim": Color(1.0, 0.15, 0.05, 0.5),
-		"scale": 1.22, "weapon": 1.35, "gait": "Walk", "gait_speed": 0.8, "armor": 2.2, "boss": true},
+		"attacks": ["slash", "slash2"], "cooldown": 1.4, "scale": 1.0, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 1.2, "armor": 0.0},
+	"carnical": {"name": "Samurai Blindado", "hp": 150.0, "speed": 1.25, "block": 0.55, "dodge": 0.0,
+		"attacks": ["heavy"], "cooldown": 2.0, "scale": 1.08, "weapon": 1.15,
+		"gait": "Walk", "gait_speed": 0.85, "armor": 1.6},
+	"shinobi": {"name": "Shinobi", "hp": 55.0, "speed": 2.8, "block": 0.0, "dodge": 0.4,
+		"attacks": ["dash", "slash"], "cooldown": 1.5, "scale": 0.98, "weapon": 0.85,
+		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0},
+	"general": {"name": "General Oni", "hp": 320.0, "speed": 1.5, "block": 0.45, "dodge": 0.0,
+		"attacks": ["heavy", "combo", "slash"], "cooldown": 1.6, "scale": 1.18, "weapon": 1.35,
+		"gait": "Walk", "gait_speed": 0.8, "armor": 2.2, "boss": true},
 }
 
 ## Ataques: animacao (trecho), velocidade, alcance, dano, derruba?
@@ -53,7 +55,7 @@ var hp := 60.0
 var max_hp := 60.0
 var block_chance := 0.0
 var dodge_chance := 0.0
-var state := State.SPAWN
+var state := State.IDLE
 var state_time := 0.0
 var facing := 0.0
 var cooldown := 1.0
@@ -65,10 +67,8 @@ var guard := 0.0
 var last_player_attack := -1
 var down_time := 0.0
 var hit_flip := false
-var spawn_depth := 1.9
 var bar: MeshInstance3D
 var bar_mat: ShaderMaterial
-var eye_light: OmniLight3D
 var counted_attacker := false
 var push := Vector3.ZERO
 
@@ -91,25 +91,13 @@ func _ready() -> void:
 	collision_mask = 1 | 4
 	floor_snap_length = 0.3
 	samurai = Samurai.new()
-	samurai.tint = data["tint"]
-	samurai.rim = data["rim"]
+	samurai.model_path = "res://assets/characters/enemies/%s/%s.glb" % [style, style]
+	samurai.anims_path = "res://assets/animations/enemy_%s.res" % style
+	samurai.with_sheath = false  # inimigos andam com a espada na mao
 	samurai.weapon_scale = data["weapon"]
-	samurai.scale = Vector3.ONE * k
 	add_child(samurai)
-	# olhos vermelhos (luz fraca na cabeca)
-	var head := BoneAttachment3D.new()
-	head.bone_name = "Head"
-	samurai.skeleton.add_child(head)
-	eye_light = OmniLight3D.new()
-	eye_light.light_color = Color(1.0, 0.1, 0.05)
-	eye_light.light_energy = 0.6
-	eye_light.omni_range = 0.6
-	eye_light.position = Vector3(0, 0.08, 0.12)
-	head.add_child(eye_light)
 	_build_bar()
-	# surge do chao
-	position.y -= spawn_depth
-	samurai.play("Zombie_Idle", 0.0)
+	samurai.play("Sword_Idle", 0.0)
 	cooldown = randf_range(0.8, 1.6)
 
 
@@ -196,16 +184,6 @@ func _physics_process(delta: float) -> void:
 	var to := _to_player()
 	var dist := to.length()
 	match state:
-		State.SPAWN:
-			var k := clampf(state_time / 1.1, 0.0, 1.0)
-			position.y = -spawn_depth * (1.0 - k) * (1.0 - k)
-			if k >= 1.0:
-				position.y = 0.0
-				_set_state(State.IDLE)
-				samurai.play("Sword_Idle", 0.3)
-			_face(to, delta)
-			samurai.rotation.y = facing
-			return
 		State.IDLE, State.CHASE:
 			_think(to, dist, delta)
 		State.ATTACK:
@@ -290,7 +268,7 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		_brake(delta)
 		if state != State.IDLE:
 			_set_state(State.IDLE)
-			samurai.play("Zombie_Idle", 0.4)
+			samurai.play("Sword_Idle", 0.4)
 		return
 	_face(to, delta)
 	var choice := _pick_attack(dist)
@@ -360,7 +338,6 @@ func _start_attack(id: String) -> void:
 	# aviso: brilho vermelho na lamina/cabeca
 	var head := samurai.skeleton.get_bone_global_pose(samurai.skeleton.find_bone("Head")).origin
 	FxBurst.spawn(get_parent(), "glint", samurai.to_global(head) + forward() * 0.15, Color(1.0, 0.15, 0.05), 1.0 if not data.get("boss", false) else 1.6)
-	eye_light.light_energy = 3.0
 
 
 func _attack_step(to: Vector3, dist: float, delta: float) -> void:
@@ -368,7 +345,6 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 	var t := samurai.anim.current_animation_position
 	var w0: float = windows[0][0] if not windows.is_empty() else 0.0
 	var w1: float = windows.back()[1] if not windows.is_empty() else 0.0
-	eye_light.light_energy = move_toward(eye_light.light_energy, 0.6, delta * 4.0)
 	# antes do corte: ainda mira no jogador; avanca perto do corte
 	if t < w0 - 0.1:
 		_face(to, delta, 6.0)
@@ -518,7 +494,6 @@ func _die() -> void:
 	_set_state(State.DEAD)
 	samurai.play("Death01", 0.08, 1.2)
 	bar.visible = false
-	eye_light.light_energy = 0.0
 	collision_layer = 0
 	collision_mask = 1
 	died.emit(self)
