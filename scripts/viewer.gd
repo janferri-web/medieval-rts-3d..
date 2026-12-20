@@ -201,6 +201,7 @@ func _build_ui() -> void:
 	sword_btn = _button(row, "Espada: Auto", _cycle_sword)
 	orbit_btn = _button(row, "Girar", _toggle_orbit)
 	_button(row, "Lista", _toggle_list)
+	_button(row, "Voltar", func(): get_tree().change_scene_to_file("res://scenes/main.tscn"))
 
 	# Lista de todas as animacoes
 	list_panel = PanelContainer.new()

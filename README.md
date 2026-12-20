@@ -1,8 +1,9 @@
 # Samurai Sombrio
 
 Jogo de ação samurai para Android, feito no **Godot 4.7** (renderizador Mobile).
-A prioridade atual é **movimento e combate**: o primeiro passo é o
-**visualizador de animações**, com o samurai e as 85 animações dele num dojo.
+A prioridade atual é **movimento e combate**: o samurai treina num dojo com
+bonecos de palha, com controles de toque no estilo do controle do PS2.
+O **visualizador de animações** (85 animações) continua no botão `Animações`.
 
 ## Baixar e instalar (celular)
 
@@ -11,6 +12,21 @@ A prioridade atual é **movimento e combate**: o primeiro passo é o
 2. Baixe o `SamuraiSombrio.apk` e instale. Se pedir, permita "instalar apps desta fonte".
 3. A cada envio de código, o GitHub gera um APK novo nessa mesma página.
    Ele instala por cima do anterior.
+
+## Controles do jogo
+
+| Controle | O que faz |
+|---|---|
+| Joystick (lado esquerdo) | Mover. Pouco = andar, até o fim = correr, segurar no máximo = disparar |
+| □ Quadrado | Ataque leve. Aperte de novo no ritmo para o combo de 3 golpes |
+| △ Triângulo | Ataque forte |
+| ✕ Xis | Pular |
+| ○ Bola | Esquiva (rolamento). Também cancela o fim de um ataque |
+| Arrastar no resto da tela | Gira a câmera |
+
+O joystick aparece onde o polegar encosta no lado esquerdo. Os golpes viram
+sozinhos para o boneco mais próximo à frente. No PC: WASD, J/I/K/L e botão
+direito do mouse para a câmera.
 
 ## Visualizador de animações
 
@@ -48,7 +64,11 @@ tools/anim_baker/bake.sh /caminho/do/godot
 
 - `tests/anim_check.gd` roda no CI e confere as 85 animações: valores inválidos,
   pé afundando no chão, salto brusco de osso e katana atravessando o corpo.
-- `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
+- `tests/game_test.gd` roda no CI e joga sozinho: andar/correr/disparar, combo
+  de 3 golpes acertando o boneco, ataque forte, mira automática, esquiva, pulo
+  e toques reais no joystick e nos 4 botões ao mesmo tempo.
+- `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
+- `tests/game_shots.gd` tira fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
 
 ## Créditos e licenças

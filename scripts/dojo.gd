@@ -205,28 +205,6 @@ func _lantern(p: Vector3) -> void:
 
 
 func _props() -> void:
-	# Boneco de treino (makiwara) para os testes de combate
-	var straw := _mat(Color(0.45, 0.36, 0.2), 0.95)
-	var wood := _mat(Color(0.2, 0.12, 0.07), 0.8)
-	for p in [Vector3(-2.8, 0, -3.2), Vector3(2.8, 0, -3.2)]:
-		var post := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.09
-		cm.bottom_radius = 0.11
-		cm.height = 1.9
-		post.mesh = cm
-		post.material_override = wood
-		post.position = p + Vector3(0, 0.95, 0)
-		add_child(post)
-		var bundle := MeshInstance3D.new()
-		var bm := CylinderMesh.new()
-		bm.top_radius = 0.17
-		bm.bottom_radius = 0.19
-		bm.height = 0.9
-		bundle.mesh = bm
-		bundle.material_override = straw
-		bundle.position = p + Vector3(0, 1.25, 0)
-		add_child(bundle)
 	# Suporte de espadas (katanakake) na parede do fundo
 	var rack := _mat(Color(0.1, 0.06, 0.04), 0.5)
 	_box(Vector3(1.6, 0.9, 0.3), Vector3(0, 0.45, -SIZE / 2.0 + 0.4), rack, true)

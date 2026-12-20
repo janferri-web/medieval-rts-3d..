@@ -1,0 +1,200 @@
+class_name TouchControls
+extends Control
+## Controles de toque estilo PS2: joystick esquerdo (mover) e os quatro botoes
+## de acao a direita (triangulo, bola, xis, quadrado). Multitoque de verdade:
+## cada dedo e acompanhado pelo seu indice.
+## O resto da tela (fora dos controles) gira a camera.
+
+signal button_pressed(button: String)
+
+const BUTTONS := {
+	"triangle": {"offset": Vector2(0, -1), "color": Color(0.33, 0.85, 0.66)},
+	"circle": {"offset": Vector2(1, 0), "color": Color(0.95, 0.38, 0.38)},
+	"cross": {"offset": Vector2(0, 1), "color": Color(0.45, 0.66, 1.0)},
+	"square": {"offset": Vector2(-1, 0), "color": Color(0.93, 0.55, 0.86)},
+}
+const STICK_RADIUS := 105.0
+const KNOB_RADIUS := 48.0
+const BTN_RADIUS := 50.0
+const BTN_SPACING := 98.0
+
+var move := Vector2.ZERO  # -1..1 (x: direita, y: baixo)
+var camera_drag := Vector2.ZERO  # acumulado no quadro, lido e zerado pela camera
+var held := {}  # botao -> true enquanto o dedo esta em cima
+
+var _stick_touch := -1
+var _stick_center := Vector2.ZERO
+var _stick_home := Vector2.ZERO
+var _cam_touch := -1
+var _btn_touch := {}  # indice do dedo -> botao
+var _flash := {}  # botao -> tempo do brilho
+var _safe_left := 0.0
+var _safe_right := 0.0
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_update_safe_area()
+	get_viewport().size_changed.connect(_update_safe_area)
+
+
+func _update_safe_area() -> void:
+	var win := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	var vp := get_viewport_rect().size
+	_safe_left = 0.0
+	_safe_right = 0.0
+	if win.x > 0 and safe.size.x > 0 and safe.size.x < win.x:
+		_safe_left = maxf(0.0, safe.position.x * vp.x / win.x)
+		_safe_right = maxf(0.0, (win.x - safe.end.x) * vp.x / win.x)
+	_stick_home = Vector2(_safe_left + 60.0 + STICK_RADIUS, vp.y - 40.0 - STICK_RADIUS)
+	if _stick_touch < 0:
+		_stick_center = _stick_home
+	queue_redraw()
+
+
+func buttons_center() -> Vector2:
+	var vp := get_viewport_rect().size
+	return Vector2(vp.x - _safe_right - 40.0 - BTN_SPACING - BTN_RADIUS, vp.y - 30.0 - BTN_SPACING - BTN_RADIUS)
+
+
+func button_pos(b: String) -> Vector2:
+	return buttons_center() + (BUTTONS[b]["offset"] as Vector2) * BTN_SPACING
+
+
+func button_at(p: Vector2) -> String:
+	var best := ""
+	var best_d := BTN_RADIUS * 1.35  # area de toque um pouco maior que o desenho
+	for b in BUTTONS:
+		var d := p.distance_to(button_pos(b))
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
+
+
+func in_stick_zone(p: Vector2) -> bool:
+	var vp := get_viewport_rect().size
+	return p.x < vp.x * 0.42 and p.y > vp.y * 0.35
+
+
+## Topo da tela fica livre para os botoes normais (menu etc.)
+func in_top_bar(p: Vector2) -> bool:
+	return p.y < 110.0
+
+
+func press(b: String) -> void:
+	held[b] = true
+	_flash[b] = 0.18
+	button_pressed.emit(b)
+	queue_redraw()
+
+
+func release(b: String) -> void:
+	held.erase(b)
+	queue_redraw()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var p: Vector2 = event.position
+		if event.pressed:
+			if in_top_bar(p):
+				return
+			var b := button_at(p)
+			if b != "":
+				_btn_touch[event.index] = b
+				press(b)
+				get_viewport().set_input_as_handled()
+			elif _stick_touch < 0 and in_stick_zone(p):
+				_stick_touch = event.index
+				_stick_center = p  # joystick flutuante: nasce onde o dedo toca
+				_update_stick(p)
+				get_viewport().set_input_as_handled()
+			elif _cam_touch < 0:
+				_cam_touch = event.index
+				get_viewport().set_input_as_handled()
+		else:
+			if event.index == _stick_touch:
+				_stick_touch = -1
+				move = Vector2.ZERO
+				_stick_center = _stick_home
+				queue_redraw()
+			elif _btn_touch.has(event.index):
+				release(_btn_touch[event.index])
+				_btn_touch.erase(event.index)
+			elif event.index == _cam_touch:
+				_cam_touch = -1
+	elif event is InputEventScreenDrag:
+		if event.index == _stick_touch:
+			_update_stick(event.position)
+			get_viewport().set_input_as_handled()
+		elif event.index == _cam_touch:
+			camera_drag += event.relative
+			get_viewport().set_input_as_handled()
+		elif _btn_touch.has(event.index):
+			# deslizar o dedo para outro botao tambem aperta (como no controle)
+			var b := button_at(event.position)
+			if b != "" and b != _btn_touch[event.index]:
+				release(_btn_touch[event.index])
+				_btn_touch[event.index] = b
+				press(b)
+			get_viewport().set_input_as_handled()
+
+
+func _update_stick(p: Vector2) -> void:
+	var d := p - _stick_center
+	if d.length() > STICK_RADIUS:
+		# o joystick acompanha o dedo se ele passar da borda
+		_stick_center = p - d.normalized() * STICK_RADIUS
+		d = p - _stick_center
+	move = d / STICK_RADIUS
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _flash.is_empty():
+		return
+	for b in _flash.keys():
+		_flash[b] -= delta
+		if _flash[b] <= 0.0:
+			_flash.erase(b)
+	queue_redraw()
+
+
+func _draw() -> void:
+	# Joystick
+	var base_alpha := 0.55 if _stick_touch >= 0 else 0.3
+	draw_circle(_stick_center, STICK_RADIUS, Color(0, 0, 0, base_alpha * 0.6))
+	draw_arc(_stick_center, STICK_RADIUS, 0, TAU, 64, Color(1, 1, 1, base_alpha), 3.0, true)
+	var knob := _stick_center + move * STICK_RADIUS
+	draw_circle(knob, KNOB_RADIUS, Color(0.85, 0.82, 0.78, base_alpha + 0.15))
+	draw_arc(knob, KNOB_RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.5), 2.0, true)
+	# Botoes de acao
+	for b in BUTTONS:
+		var c := button_pos(b)
+		var col: Color = BUTTONS[b]["color"]
+		var on: bool = held.has(b) or _flash.has(b)
+		draw_circle(c, BTN_RADIUS, Color(0.05, 0.05, 0.07, 0.8 if on else 0.55))
+		draw_arc(c, BTN_RADIUS, 0, TAU, 48, Color(col, 0.9 if on else 0.45), 3.0, true)
+		if on:
+			draw_circle(c, BTN_RADIUS - 4, Color(col, 0.25))
+		_draw_symbol(b, c, Color(col, 1.0 if on else 0.85))
+
+
+func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
+	var s := 22.0
+	var w := 5.0
+	match b:
+		"triangle":
+			var pts := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.95, s * 0.7), c + Vector2(-s * 0.95, s * 0.7), c + Vector2(0, -s)])
+			draw_polyline(pts, col, w, true)
+		"circle":
+			draw_arc(c, s * 0.9, 0, TAU, 40, col, w, true)
+		"cross":
+			draw_line(c + Vector2(-s, -s) * 0.8, c + Vector2(s, s) * 0.8, col, w, true)
+			draw_line(c + Vector2(s, -s) * 0.8, c + Vector2(-s, s) * 0.8, col, w, true)
+		"square":
+			var r := Rect2(c - Vector2(s, s) * 0.78, Vector2(s, s) * 1.56)
+			draw_rect(r, col, false, w)

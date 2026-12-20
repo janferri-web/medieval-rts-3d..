@@ -15,7 +15,7 @@ var shots := [
 func _init():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
-	main = load("res://scenes/main.tscn").instantiate()
+	main = load("res://scenes/viewer.tscn").instantiate()
 	root.add_child(main)
 func _process(_d):
 	n += 1

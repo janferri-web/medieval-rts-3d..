@@ -7,7 +7,7 @@ var fails: Array[String] = []
 func check(c: bool, msg: String) -> void:
 	if not c: fails.append(msg)
 func _initialize():
-	main = load("res://scenes/main.tscn").instantiate()
+	main = load("res://scenes/viewer.tscn").instantiate()
 	root.add_child(main)
 func _process(_d):
 	n += 1
