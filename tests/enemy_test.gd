@@ -69,7 +69,7 @@ func run() -> void:
 	var styles := Enemy.STYLES.keys()
 	check(styles.size() >= 6, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
 	await place(Vector3(0, 0, -4), 0.0)
-	var xs := [-4.0, -2.4, -0.8, 0.8, 2.4, 4.0]
+	var xs := [-4.5, -3.0, -1.5, 0.0, 1.5, 3.0, 4.5]
 	var list: Array = []
 	for i in styles.size():
 		list.append(calm(styles[i], Vector3(xs[i], 0, 2.0)))
@@ -356,6 +356,65 @@ func run() -> void:
 	check(rage.size() == 1 and m.speed_k > 1.0, "com metade da vida o monge fica furioso")
 	await clear_enemies()
 	await wait(2.0)
+
+	# ================= chefe: Dama da Lamina Fantasma (rapida, some e reaparece)
+	p.revive()
+	await place(Vector3(0, 0, -0.6), 0.0)
+	var dm := calm("dama", Vector3(0, 0, 1.2))
+	dm.facing = PI
+	await wait(0.5)
+	check(dm.samurai.weapon_path.ends_with("katana_espectral.glb") and dm.samurai.katana.visible, "dama segura a katana espectral")
+	# combo de varios cortes: cada corte acerta
+	var hits_taken := []
+	p.hurt.connect(func(r): hits_taken.append(r))
+	dm.data["attacks"] = ["flurry"]
+	dm.cooldown = 0.0
+	t = 0.0
+	while dm.state != Enemy.State.ATTACK and t < 3.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	dm.data["attacks"] = []
+	while dm.state == Enemy.State.ATTACK:
+		await physics_frame
+	check(hits_taken.count("hit") >= 2, "combo da dama acerta varios cortes (%s)" % str(hits_taken))
+	await wait(1.0)
+	# dois golpes seguidos: ela some e reaparece atras
+	p.revive()
+	await place(Vector3(0, 0, -0.6), 0.0)
+	dm.global_position = Vector3(0, 0, 1.0)
+	dm.state = Enemy.State.IDLE
+	dm.blink_cd = 0.0
+	dm.hit(Vector3(0, 0, 1), 1.0)
+	check(dm.state == Enemy.State.HIT, "primeiro golpe: animacao de dano")
+	dm.hit(Vector3(0, 0, 1), 1.0)
+	check(dm.state == Enemy.State.BLINK, "segundo golpe seguido: a dama some")
+	await wait(0.12)
+	check(not dm.contains(dm.global_position + Vector3(0, 1, 0)) and not dm.hit(Vector3(0, 0, 1), 1.0), "sumida, nao leva golpe")
+	t = 0.0
+	while dm.state == Enemy.State.BLINK and t < 2.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	var rel := dm.global_position - p.global_position
+	rel.y = 0.0
+	check(p.forward().dot(rel.normalized()) < -0.7 and rel.length() < 2.2, "reaparece atras do jogador (%.2f m)" % rel.length())
+	check(dm.state == Enemy.State.ATTACK and dm.samurai.ghost_mats[0].albedo_color.a > 0.99, "e ataca logo em seguida")
+	await wait(1.5)
+	# longe: se teleporta para perto
+	p.revive()
+	await place(Vector3(0, 0, -4.5), 0.0)
+	dm.global_position = Vector3(0, 0, 4.0)
+	dm.state = Enemy.State.IDLE
+	dm.blink_cd = 0.0
+	dm.cooldown = 0.0
+	t = 0.0
+	while dm.state != Enemy.State.BLINK and t < 2.0:
+		await physics_frame
+		t += 1.0 / 60.0
+	check(dm.state == Enemy.State.BLINK, "longe do jogador, a dama se teleporta")
+	await wait(1.0)
+	dm.cooldown = 999.0
+	await clear_enemies()
+	await wait(1.0)
 
 	# --- jogador morre e volta (modo combate com ondas)
 	await _open("combate")

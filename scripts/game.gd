@@ -16,9 +16,11 @@ const WAVES := [
 	["carnical", "shinobi", "ronin", "ashigaru"],
 	["general", "ashigaru", "ashigaru"],
 	["monge"],
+	["ronin", "shinobi", "ashigaru"],
+	["dama"],
 ]
-## Modo Chefe: so o Monge Guerreiro, de novo a cada vitoria.
-const BOSS_WAVES := [["monge"]]
+## Modo Chefe: os chefes em sequencia (Monge, Dama), repetindo.
+const BOSS_WAVES := [["monge"], ["dama"]]
 ## Ordem do botao de modo.
 const MODES := ["combate", "chefe", "treino"]
 const MODE_NAMES := {"combate": "Combate", "chefe": "Chefe", "treino": "Treino"}

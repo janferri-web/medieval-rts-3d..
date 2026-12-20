@@ -51,6 +51,10 @@ var with_sheath := true
 ## weapon_grip = x da mao no cabo; tip_x/base_x = ponta/base no espaco da katana.
 var weapon_path := KATANA
 var weapon_grip := 0.0
+var weapon_rot := Basis(Vector3.UP, PI)  # gira o modelo da arma para a convencao da katana
+## Fantasma: materiais transparentes criados na primeira vez (set_ghost).
+var ghost_mats: Array[StandardMaterial3D] = []
+var ghost_color := Color(0.55, 0.8, 1.0)
 var tip_x := -0.48
 var base_x := 0.14
 
@@ -91,7 +95,7 @@ func _ready() -> void:
 		# vira a arma para a mesma convencao da katana (ponta em -X, mao em GRIP_POINT)
 		katana = Node3D.new()
 		var w: Node3D = load(weapon_path).instantiate()
-		w.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(GRIP_POINT.x + weapon_grip, 0, 0))
+		w.transform = Transform3D(weapon_rot, GRIP_POINT - weapon_rot * Vector3(weapon_grip, 0, 0))
 		katana.add_child(w)
 	set_sword_in_hand(true)
 	sheath.visible = with_sheath
@@ -100,6 +104,31 @@ func _ready() -> void:
 		_apply_tint(katana)
 		_apply_tint(sheath)
 	play("Sword_Idle")
+
+
+## Visual de fantasma: borda azulada e transparencia (alpha 1 = solido).
+func set_ghost(alpha: float) -> void:
+	if ghost_mats.is_empty():
+		for root in [model, katana]:
+			for mi in root.find_children("*", "MeshInstance3D", true, false):
+				var m: MeshInstance3D = mi
+				for i in m.mesh.get_surface_count():
+					var base := m.get_active_material(i)
+					if base is StandardMaterial3D:
+						var mat: StandardMaterial3D = base.duplicate()
+						mat.rim_enabled = true
+						mat.rim = 0.8
+						mat.rim_tint = 0.2
+						mat.emission_enabled = true
+						if mat.emission_texture == null:
+							mat.emission = ghost_color * 0.08
+						m.set_surface_override_material(i, mat)
+						ghost_mats.append(mat)
+	for mat in ghost_mats:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if alpha >= 0.999 else BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color.a = alpha
+	model.visible = alpha > 0.02
+	katana.visible = alpha > 0.02
 
 
 func _apply_tint(root: Node) -> void:

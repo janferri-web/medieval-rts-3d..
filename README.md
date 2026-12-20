@@ -41,9 +41,9 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 
 - **Combate** (padrão): ondas de guerreiros inimigos. Barra de vida
   no canto, barra do chefe na onda 5. Vencer uma onda recupera um pouco de vida;
-  se cair, a onda recomeça. A onda 6 é o Monge Guerreiro; depois as ondas
-  repetem mais fortes.
-- **Chefe**: só o Monge Guerreiro, para treinar contra ele.
+  se cair, a onda recomeça. A onda 6 é o Monge Guerreiro e a onda 8 é a
+  Dama da Lâmina Fantasma; depois as ondas repetem mais fortes.
+- **Chefe**: só os chefes, um de cada vez (Monge, depois Dama, e repete).
 - **Treino**: os bonecos de palha. O botão no topo troca entre os modos.
 
 Os inimigos, cada um com o próprio modelo (Meshy, auto-rig) e as animações
@@ -57,6 +57,7 @@ convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
 | Shinobi | Rápido, rola para desviar e faz investida |
 | General Oni | Chefe: maior, espada longa, combo pesado que derruba |
 | Monge Guerreiro | Chefe gigante com kanabō: poucos golpes, lentos e violentos (esmagar com onda de choque, varrida, combo). A onda de choque não dá para defender: pule ou role. Golpe leve não interrompe o ataque dele; só o contra-ataque derruba. Com metade da vida fica furioso e mais rápido |
+| Dama da Lâmina Fantasma | Chefe rápido com katana espectral: combo de vários cortes (cada um acerta), cortes rápidos e investida longa. Defende e desvia. Se levar 2 golpes seguidos, some e reaparece atrás do jogador atacando; longe, se teleporta para perto. Com metade da vida fica mais rápida |
 
 Os inimigos levantam a espada para defender (golpe forte quebra a defesa),
 fazem animação de dano, caem com golpes fortes e levantam, e avisam com um

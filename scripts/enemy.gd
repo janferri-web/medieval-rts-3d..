@@ -9,7 +9,7 @@ signal damaged(enemy: Enemy, amount: float)
 signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
 
-enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD }
+enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK }
 
 const GRAVITY := 16.0
 const DAMAGE_PER_POWER := 20.0  # dano que cada ponto de forca do golpe do jogador tira
@@ -39,6 +39,11 @@ const STYLES := {
 		"attacks": ["smash", "sweep", "crush"], "cooldown": 2.3, "scale": 1.25, "weapon": 1.0,
 		"gait": "Walk", "gait_speed": 0.7, "armor": 2.6, "down_power": 3.5, "boss": true, "heavy": true,
 		"radius": 0.45, "weapon_path": "res://assets/weapons/kanabo.glb", "grip": 0.03, "tip": -1.0, "base": -0.33},
+	# Chefe rapido: combos velozes, desvia, e some para reaparecer atras do jogador.
+	"dama": {"name": "Dama da Lâmina Fantasma", "hp": 380.0, "speed": 3.0, "block": 0.3, "dodge": 0.3,
+		"attacks": ["flurry", "quick", "ghost_dash"], "cooldown": 0.9, "scale": 1.03, "weapon": 1.0,
+		"gait": "Jog_Fwd", "gait_speed": 1.1, "armor": 0.0, "boss": true, "ghost": true, "enrage": true,
+		"weapon_path": "res://assets/weapons/katana_espectral.glb", "weapon_rot": "edge_z", "grip": -0.02, "tip": -0.72, "base": 0.05},
 }
 
 ## Ataques: animacao (trecho), velocidade, alcance, dano, derruba?
@@ -51,6 +56,10 @@ const ATTACKS := {
 	"combo": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.95, "reach": 2.4, "damage": 20.0, "knock": true, "lunge": 1.0, "next": ""},
 	# do chefe (shock = raio da onda de choque quando a arma bate no chao: so pulando ou rolando)
 	"smash": {"anim": "Sword_Heavy_Combo", "start": 2.0, "end": 3.0, "speed": 0.5, "reach": 2.2, "damage": 35.0, "knock": true, "lunge": 0.5, "shock": 3.2, "shock_damage": 18.0, "next": ""},
+	"flurry": {"anim": "Sword_Regular_Combo", "speed": 1.15, "reach": 2.0, "damage": 9.0, "knock": false, "lunge": 0.6, "multi": true, "next": ""},
+	"quick": {"anim": "Sword_Regular_C", "speed": 1.2, "reach": 2.0, "damage": 12.0, "knock": false, "lunge": 0.7, "next": "quick_b"},
+	"quick_b": {"anim": "Sword_Regular_A", "speed": 1.25, "reach": 2.0, "damage": 12.0, "knock": false, "lunge": 0.6, "next": ""},
+	"ghost_dash": {"anim": "Sword_Dash", "speed": 1.3, "reach": 2.0, "damage": 18.0, "knock": true, "lunge": 3.6, "lunge_t": 0.3, "end": 1.2, "range": 6.0, "next": ""},
 	"sweep": {"anim": "Sword_Attack", "speed": 0.55, "reach": 2.4, "damage": 30.0, "knock": true, "lunge": 0.5, "next": ""},
 	"crush": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.6, "reach": 2.2, "damage": 28.0, "knock": true, "lunge": 0.7, "shock": 2.6, "shock_damage": 15.0, "next": ""},
 }
@@ -87,6 +96,12 @@ var shock_done := false
 var last_hit_result := ""
 var enrage := false  # chefe com metade da vida: mais rapido
 var speed_k := 1.0
+var multi_idx := -1  # golpe de varios cortes: ultimo corte que ja pode acertar
+# fantasma: some e reaparece atras do jogador
+var blink_cd := 3.0
+var blink_phase := 0
+var combo_hits := 0
+var combo_timer := 0.0
 
 
 func _ready() -> void:
@@ -116,9 +131,15 @@ func _ready() -> void:
 		samurai.weapon_grip = data["grip"]
 		samurai.tip_x = data["tip"]
 		samurai.base_x = data["base"]
+		if data.get("weapon_rot", "") == "edge_z":
+			samurai.weapon_rot = Basis(Vector3.RIGHT, PI / 2.0)  # lamina larga em Z: deita o fio para baixo
+		else:
+			samurai.weapon_rot = Basis(Vector3.UP, PI)
 	add_child(samurai)
 	_build_bar()
 	samurai.play("Sword_Idle", 0.0)
+	if data.get("ghost", false):
+		samurai.set_ghost(1.0)
 	cooldown = randf_range(0.8, 1.6)
 
 
@@ -202,6 +223,10 @@ func _player_alive() -> bool:
 func _physics_process(delta: float) -> void:
 	state_time += delta
 	cooldown -= delta
+	blink_cd -= delta
+	combo_timer -= delta
+	if combo_timer <= 0.0:
+		combo_hits = 0
 	var to := _to_player()
 	var dist := to.length()
 	match state:
@@ -247,6 +272,8 @@ func _physics_process(delta: float) -> void:
 				_set_state(State.IDLE)
 				samurai.play("Sword_Idle", 0.2)
 				cooldown = maxf(cooldown, 0.6)
+		State.BLINK:
+			_blink_step(delta)
 		State.DODGE:
 			var k := clampf(state_time / 0.55, 0.0, 1.0)
 			var v := 7.0 * (1.0 - k)
@@ -292,6 +319,9 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 			samurai.play("Sword_Idle", 0.4)
 		return
 	_face(to, delta)
+	if data.get("ghost", false) and blink_cd <= 0.0 and cooldown <= 0.0 and dist > 4.0 and attackers < MAX_ATTACKERS:
+		_start_blink()
+		return
 	var choice := _pick_attack(dist)
 	if choice != "" and cooldown <= 0.0 and attackers < MAX_ATTACKERS:
 		_start_attack(choice)
@@ -351,9 +381,14 @@ func _start_attack(id: String) -> void:
 	var a0: float = a.get("start", 0.0)
 	var a1: float = minf(a.get("end", 99.0), samurai.anim.get_animation(a["anim"]).length)
 	windows = []
+	multi_idx = -1
 	for w in samurai.blade_windows(a["anim"]):  # antes de tocar: a medicao troca a animacao
 		if w[1] > a0 and w[0] < a1:
-			windows.append(w)
+			# trechos quase colados contam como um corte so
+			if not windows.is_empty() and w[0] - windows.back()[1] < 0.12:
+				windows.back()[1] = w[1]
+			else:
+				windows.append([w[0], w[1]])
 	samurai.play(a["anim"], 0.12, a["speed"] * speed_k)
 	if a0 > 0.0:
 		samurai.anim.seek(a0, true)
@@ -380,7 +415,18 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 			v = 0.0
 	velocity.x = forward().x * v
 	velocity.z = forward().z * v
-	if not attack_hit_done and t >= w0 - 0.02 and t <= w1 + 0.06:
+	if a.get("multi", false):
+		# cada corte do combo pode acertar
+		var wi := -1
+		for i in windows.size():
+			if t >= windows[i][0] - 0.02 and t <= windows[i][1] + 0.06:
+				wi = i
+		if wi > multi_idx:
+			multi_idx = wi
+			attack_hit_done = false
+		if wi >= 0 and not attack_hit_done:
+			_try_hit_player(a)
+	elif not attack_hit_done and t >= w0 - 0.02 and t <= w1 + 0.06:
 		_try_hit_player(a)
 	if a.has("shock") and not shock_done and t >= w1 - 0.04:
 		_shockwave(a)
@@ -470,6 +516,8 @@ func contains(p: Vector3, margin := 0.06) -> bool:
 		return false
 	if state == State.DODGE and state_time < 0.5:
 		return false
+	if state == State.BLINK:
+		return false
 	var k: float = data["scale"]
 	var local := p - global_position
 	if local.y < 0.25 or local.y > 1.85 * k:
@@ -479,7 +527,7 @@ func contains(p: Vector3, margin := 0.06) -> bool:
 
 ## Golpe do jogador. Devolve false se foi defendido.
 func hit(from_dir: Vector3, power: float) -> bool:
-	if state in [State.SPAWN, State.DEAD]:
+	if state in [State.SPAWN, State.DEAD, State.BLINK]:
 		return false
 	var dir := Vector3(from_dir.x, 0, from_dir.z).normalized()
 	if blocking_from(dir):
@@ -497,6 +545,14 @@ func hit(from_dir: Vector3, power: float) -> bool:
 		state_time = minf(state_time, 0.5)  # continua defendendo
 		return false
 	_damage(power * DAMAGE_PER_POWER)
+	# fantasma: depois de 2 golpes seguidos some e reaparece atras do jogador
+	if data.get("ghost", false) and state != State.DEAD:
+		combo_hits += 1
+		combo_timer = 1.5
+		if combo_hits >= 2 and blink_cd <= 0.0 and state not in [State.DOWN, State.GETUP]:
+			combo_hits = 0
+			_start_blink()
+			return true
 	if state == State.DEAD:
 		push = dir * 4.0
 		return true
@@ -517,14 +573,57 @@ func hit(from_dir: Vector3, power: float) -> bool:
 func _damage(amount: float) -> void:
 	hp = maxf(hp - amount, 0.0)
 	damaged.emit(self, amount)
-	if data.get("heavy", false) and not enrage and hp > 0.0 and hp < max_hp * 0.5:
+	if data.get("enrage", data.get("heavy", false)) and not enrage and hp > 0.0 and hp < max_hp * 0.5:
 		# furia: golpes mais rapidos e menos espera
 		enrage = true
-		speed_k = 1.3
+		speed_k = 1.3 if data.get("heavy", false) else 1.2
 		FxBurst.spawn(get_parent(), "ring", global_position, Color(1.0, 0.1, 0.05, 0.9), 1.3)
 		enraged.emit(self)
 	if hp <= 0.0:
 		_die()
+
+
+# ------------------------------------------------------------------ fantasma
+
+func _start_blink() -> void:
+	_set_state(State.BLINK)
+	blink_phase = 0
+	velocity = Vector3.ZERO
+	push = Vector3.ZERO
+	FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.1, 0), Color(0.5, 0.8, 1.0), 2.2)
+	samurai.play("Sword_Idle", 0.1)
+
+
+## Some (0,25 s), reaparece atras do jogador (0,3 s) e ataca logo em seguida.
+func _blink_step(_delta: float) -> void:
+	velocity = Vector3.ZERO
+	match blink_phase:
+		0:
+			samurai.set_ghost(clampf(1.0 - state_time / 0.25, 0.0, 1.0))
+			if state_time >= 0.25:
+				blink_phase = 1
+				state_time = 0.0
+				if _player_alive():
+					var behind: Vector3 = player.global_position - player.forward() * 1.7
+					behind.x = clampf(behind.x, -5.5, 5.5)
+					behind.z = clampf(behind.z, -5.5, 5.5)
+					behind.y = global_position.y
+					global_position = behind
+					var to := _to_player()
+					if to.length() > 0.01:
+						facing = atan2(to.x, to.z)
+				samurai.rotation.y = facing
+				FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.1, 0), Color(0.5, 0.8, 1.0), 2.2)
+		1:
+			samurai.set_ghost(clampf(state_time / 0.3, 0.0, 1.0))
+			if state_time >= 0.3:
+				samurai.set_ghost(1.0)
+				blink_cd = (3.0 if enrage else 5.0)
+				cooldown = 0.0
+				if _player_alive():
+					_start_attack("quick")
+				else:
+					_set_state(State.IDLE)
 
 
 func _knockdown(dir: Vector3) -> void:
