@@ -103,6 +103,7 @@ var square_hold := 0.0  # ha quanto tempo o □ esta apertado
 ## Armas de arremesso (inventario): municao por item e o que esta na mao esquerda.
 var ammo := {}
 var equipped := ""
+var throw_mode := false  # arma de arremesso na mao direita, katana na bainha
 var auto_refill := false  # modo treino: recarrega sozinho quando acaba
 var refill_wait := 0.0
 var throw_released := false
@@ -400,6 +401,8 @@ func _try_actions() -> bool:
 		_start_jump(sprinting)
 		return true
 	if _take("throw"):
+		if equipped != "" and not throw_mode:
+			_set_throw_mode(true)  # guarda a katana e pega a arma de arremesso
 		if can_throw():
 			_start_throw()
 			return true
@@ -415,6 +418,7 @@ func _tri_held() -> bool:
 
 
 func _start_attack(id: String, chained := false) -> void:
+	_sword_mode()
 	var data: Dictionary = ATTACKS[id]
 	attack_id = id
 	_enter(State.ATTACK)
@@ -739,6 +743,7 @@ func _state_tri_hold(delta: float) -> void:
 
 
 func _start_charge() -> void:
+	_sword_mode()
 	_enter(State.CHARGE)
 	charge = 0.0
 	samurai.anim.speed_scale = 1.0
@@ -853,6 +858,7 @@ func _circle_held() -> bool:
 
 
 func _start_block() -> void:
+	_sword_mode()
 	_enter(State.BLOCK)
 	samurai.anim.speed_scale = 1.0
 	samurai.play("Sword_Block", 0.06, 1.8)
@@ -1009,6 +1015,7 @@ func _state_dead(delta: float) -> void:
 # ------------------------------------------------------- pulo + □: Queda do Oni
 
 func _start_plunge() -> void:
+	_sword_mode()
 	_enter(State.PLUNGE)
 	plunge_phase = 0
 	plunge_t = 0.0
@@ -1154,11 +1161,26 @@ func refill() -> void:
 		ammo_changed.emit(id, ammo[id])
 
 
-## Equipa uma arma de arremesso (fica na mao esquerda). Vazio = desequipar.
+## Equipa uma arma de arremesso: a katana vai para a bainha e a arma fica na
+## mao direita. Vazio = desequipar (a katana volta para a mao).
 func equip(id: String) -> void:
 	equipped = id
 	samurai.hold_item(id)
+	_set_throw_mode(id != "")
 	ammo_changed.emit(id, int(ammo.get(id, 0)))
+
+
+## Troca rapida: arma de arremesso na mao (katana guardada) ou katana na mao.
+func _set_throw_mode(on: bool) -> void:
+	throw_mode = on and equipped != ""
+	samurai.set_sword_in_hand(not throw_mode)
+	samurai.show_item(throw_mode)
+
+
+## □, △, defesa e Queda do Oni precisam da espada: guarda a arma de arremesso.
+func _sword_mode() -> void:
+	if throw_mode:
+		_set_throw_mode(false)
 
 
 func unequip() -> void:
@@ -1173,7 +1195,7 @@ func _update_item(delta: float) -> void:
 	if equipped == "":
 		return
 	var n := int(ammo.get(equipped, 0))
-	samurai.show_item(n > 0 and not (state == State.THROW and throw_released) and state != State.DEAD)
+	samurai.show_item(throw_mode and n > 0 and not (state == State.THROW and throw_released) and state != State.DEAD)
 	if auto_refill and n == 0:
 		refill_wait += delta
 		if refill_wait > 2.5:
@@ -1189,17 +1211,11 @@ func _start_throw() -> void:
 	loco_anim = ""
 	throw_released = false
 	samurai.anim.speed_scale = 1.0
-	if data["anim"] == "forte":
-		# arremesso por cima do ombro com a mao esquerda (animacao espelhada)
-		var sp := 1.15 if data.get("pierce", false) else 1.45
-		samurai.play(samurai.mirrored("OverhandThrow"), 0.08, sp)
-		throw_release_t = 0.37
-		throw_end_t = 0.85
-	else:
-		# arremesso rapido: jab da mao esquerda
-		samurai.play("Punch_Jab", 0.06, 1.35)
-		throw_release_t = 0.15
-		throw_end_t = 0.6
+	# arremesso por cima do ombro com a mao direita; solta quando a mao passa
+	# da cabeca indo para a frente
+	samurai.play("OverhandThrow", 0.08, float(data["throw_speed"]))
+	throw_release_t = 0.31
+	throw_end_t = 0.8
 	# mira: alvo mais proximo na frente (ou na direcao do joystick)
 	var aim := _auto_target(14.0)
 	throw_target = lock_target

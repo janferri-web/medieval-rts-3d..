@@ -43,8 +43,9 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 ### Inventário e armas de arremesso
 
 O botão **Inventário** (no alto) pausa o jogo e mostra as armas de arremesso. Tocar
-equipa: a arma vai para a **mão esquerda** (a katana continua na direita). Tocar de
-novo guarda. A munição é limitada e volta cheia a cada onda (no Treino, 2,5 s depois de acabar).
+equipa: a **katana vai para a bainha** e a arma fica na **mão direita**. Tocar de novo
+guarda (a katana volta). Com uma arma equipada, □, △, a defesa e a Queda do Oni
+sacam a katana na hora; o ✦ guarda a katana e pega a arma de novo. A munição é limitada e volta cheia a cada onda (no Treino, 2,5 s depois de acabar).
 
 | Arma | Quantidade | Arremesso | Efeito |
 |---|---|---|---|
@@ -56,8 +57,8 @@ novo guarda. A munição é limitada e volta cheia a cada onda (no Treino, 2,5 s
 
 A arma acerta o inimigo com sangue e número de dano e fica **cravada no corpo**
 (acompanha a animação). Inimigo defendendo **rebate** com faísca. Na parede ou no chão
-ela fica presa só com uma faísca cinza, sem dano. O arremesso por cima do ombro usa a
-animação `OverhandThrow` **espelhada** para a mão esquerda (`Samurai.mirrored()`).
+ela fica presa só com uma faísca cinza, sem dano. O arremesso usa a animação
+`OverhandThrow` (mais rápida para as shurikens).
 
 ## Modos
 

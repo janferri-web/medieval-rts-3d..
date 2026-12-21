@@ -53,20 +53,30 @@ func throw_and_wait(t := 1.0) -> void:
 func run() -> void:
 	await wait(0.5)
 	p = game.player
-	check(p.equipped == "" and p.samurai.held_item == null, "comeca sem nada na mao esquerda")
+	check(p.equipped == "" and p.samurai.held_item == null, "comeca sem arma de arremesso")
 	check(p.ammo["kunai_pequena"] == 12 and p.ammo["shuriken_gigante"] == 3, "municao cheia no inicio")
 
 	# --- equipar / desequipar
 	p.equip("kunai_classica")
 	await wait(0.1)
 	var item := p.samurai.held_item
-	check(item != null and item.visible and item.get_parent() == p.samurai.left_slot, "kunai equipada aparece na mao esquerda")
-	var hand := p.samurai.skeleton.get_bone_global_pose(p.samurai.skeleton.find_bone("LeftHand"))
+	check(item != null and item.visible and item.get_parent() == p.samurai.hand_slot, "kunai equipada aparece na mao direita")
+	check(p.samurai.katana.get_parent() == p.samurai.hip_slot, "com a kunai na mao a katana vai para a bainha")
+	var hand := p.samurai.skeleton.get_bone_global_pose(p.samurai.skeleton.find_bone("RightHand"))
 	var hand_g := p.samurai.skeleton.global_transform * hand.origin
 	check(item.global_position.distance_to(hand_g) < 0.2, "kunai fica junto da mao (%.2f m)" % item.global_position.distance_to(hand_g))
+	# □ guarda a kunai e ataca com a katana; ✦ pega a kunai de novo
+	p.press("square")
+	await wait(0.15)
+	check(p.state == Player.State.ATTACK and p.samurai.katana.get_parent() == p.samurai.hand_slot and not item.visible, "□ com kunai na mao: volta a katana e ataca")
+	await wait(1.0)
+	p.press("throw")
+	await wait(0.1)
+	check(p.throw_mode and item.visible and p.samurai.katana.get_parent() == p.samurai.hip_slot, "✦ guarda a katana e pega a kunai")
+	await wait(1.0)
 	p.unequip()
 	await wait(0.1)
-	check(p.samurai.held_item == null, "desequipar tira da mao")
+	check(p.samurai.held_item == null and p.samurai.katana.get_parent() == p.samurai.hand_slot, "desequipar tira da mao e a katana volta")
 	p.press("throw")
 	await wait(0.2)
 	check(p.state != Player.State.THROW, "sem nada equipado o botao nao arremessa")
@@ -79,9 +89,9 @@ func run() -> void:
 	var hp0 := e.hp
 	p.press("throw")
 	await wait(0.15)
-	check(p.state == Player.State.THROW and p.samurai.anim.current_animation == "OverhandThrow_Espelho", "kunai: arremesso por cima com a mao esquerda (%s)" % p.samurai.anim.current_animation)
+	check(p.state == Player.State.THROW and p.samurai.anim.current_animation == "OverhandThrow", "kunai: arremesso por cima do ombro (%s)" % p.samurai.anim.current_animation)
 	await wait(0.8)
-	check(p.ammo["kunai_classica"] == 7, "gasta 1 kunai (%d)" % p.ammo["kunai_classica"])
+	check(p.ammo["kunai_classica"] == 6, "gasta 1 kunai por arremesso (%d)" % p.ammo["kunai_classica"])
 	check(e.hp < hp0, "kunai acerta o inimigo (%.0f -> %.0f)" % [hp0, e.hp])
 	var th: Thrown = p.thrown.back()
 	check(is_instance_valid(th) and th.state == "preso" and th.where == "inimigo" and e.is_ancestor_of(th), "kunai fica cravada no inimigo")
@@ -95,7 +105,7 @@ func run() -> void:
 	hp0 = e.hp
 	p.press("throw")
 	await wait(0.1)
-	check(p.samurai.anim.current_animation == "Punch_Jab", "shuriken: arremesso rapido (jab)")
+	check(p.samurai.anim.current_animation == "OverhandThrow" and p.samurai.anim.get_playing_speed() > 1.7, "shuriken: arremesso mais rapido")
 	await wait(0.6)
 	check(e.hp < hp0 and p.ammo["shuriken_4"] == 14, "shuriken acerta (%.0f -> %.0f)" % [hp0, e.hp])
 

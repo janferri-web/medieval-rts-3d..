@@ -49,7 +49,7 @@ func free_cam() -> void:
 		game.rig.cam.current = true
 func hand_pos() -> Vector3:
 	var sk: Skeleton3D = game.player.samurai.skeleton
-	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("RightHand")).origin
 func wait_release() -> void:
 	var p: Player = game.player
 	await wait(0.05)
@@ -69,10 +69,36 @@ func run():
 		await wait(0.5)
 		var h := hand_pos()
 		var dist := 1.3 if id == "shuriken_gigante" else 0.75
-		close_cam(h + Vector3(0, -0.05, 0.05), h + Vector3(0.35, 0.25, 1.0).normalized() * dist)
+		close_cam(h + Vector3(0, 0.0, 0.1), h + Vector3(-0.5, 0.3, 1.0).normalized() * dist)
 		await snap("%d_mao_%s" % [i, id])
 		free_cam()
 		i += 1
+	# sequencia do arremesso (de lado)
+	p.equip("kunai_classica")
+	await place(Vector3(0, 0, 0), 0.0, PI + 1.57)
+	close_cam(Vector3(0, 1.1, 0.3), Vector3(-3.2, 1.4, 0.9))
+	Engine.time_scale = 0.12
+	p.press("throw")
+	await wait(0.003)
+	var t0 := Time.get_ticks_msec()
+	var shots := 0
+	for k in 200:
+		await physics_frame
+		var at := p.samurai.anim.current_animation_position
+		if shots < 6 and at >= [0.05, 0.2, 0.27, 0.31, 0.36, 0.5][shots]:
+			await snap("seq_%d" % shots)
+			shots += 1
+	Engine.time_scale = 1.0
+	free_cam()
+	# como o jogador ve: camera normal atras do samurai
+	p.equip("kunai_classica")
+	await place(Vector3(0, 0, 0), 0.4, PI + 0.4)
+	await wait(0.6)
+	await snap("jogo_kunai")
+	p.equip("shuriken_4")
+	await wait(0.4)
+	await snap("jogo_shuriken")
+	await wait(0.5)
 	# arremesso da kunai no ronin
 	p.equip("kunai_classica")
 	var e := calm("ronin", Vector3(0, 0, 4.0))
