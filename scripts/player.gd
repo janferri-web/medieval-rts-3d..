@@ -54,6 +54,8 @@ const ATTACKS := {
 	"heavy3": {"anim": "Sword_Heavy_Combo", "start": 2.3, "end": 3.9, "speed": 1.15, "rec": "", "next": "", "lunge": 0.6, "power": 2.8, "cancel": 0.6, "label": "Golpe esmagador"},
 	"dash": {"anim": "Sword_Dash", "end": 1.4, "speed": 1.15, "rec": "", "next": "", "lunge": 3.2, "lunge_t": 0.32, "reach": 4.6, "power": 2.0, "cancel": 0.55, "label": "Investida"},
 	"spin": {"anim": "Sword_Regular_C", "speed": 1.0, "rec": "", "next": "", "lunge": 0.25, "power": 1.6, "spin": true, "cancel": 0.8, "label": "Corte Circular"},
+	# Kamaitachi: corte horizontal que solta uma lamina de vento (release = s da animacao)
+	"kamaitachi": {"anim": "Sword_Regular_B", "speed": 0.95, "rec": "Sword_Regular_B_Rec", "next": "", "lunge": 0.25, "power": 1.2, "wind": true, "release": 0.25, "reach": 10.0, "label": "Kamaitachi"},
 	"shoulder": {"anim": "Shield_OneShot", "speed": 1.1, "rec": "", "next": "", "lunge": 1.0, "power": 1.8, "body": true, "hit": [0.1, 0.4], "label": "Finalizador"},
 }
 
@@ -112,6 +114,8 @@ var throw_end_t := 0.0
 var throw_dir := Vector3.ZERO
 var throw_target: Node3D = null
 var thrown: Array = []  # projeteis lancados (para testes)
+var wind_fired := false
+var winds: Array = []  # laminas de vento lancadas (para testes)
 
 
 func _ready() -> void:
@@ -165,7 +169,7 @@ func _build_orb() -> void:
 ## Teclado (para testar no computador): WASD mover, J □, I △, K ✕, L ○.
 func _setup_input_map() -> void:
 	var keys := {"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,
-		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U}
+		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U, "wind": KEY_O}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -298,7 +302,7 @@ func _read_input(delta: float) -> void:
 		full_tilt_time += delta
 	else:
 		full_tilt_time = 0.0
-	for b in ["square", "triangle", "cross", "circle", "throw"]:
+	for b in ["square", "triangle", "cross", "circle", "throw", "wind"]:
 		if Input.is_action_just_pressed(b):
 			press(b)
 	square_hold = square_hold + delta if _square_held() else 0.0
@@ -400,6 +404,9 @@ func _try_actions() -> bool:
 	if _take("cross"):
 		_start_jump(sprinting)
 		return true
+	if _take("wind"):
+		_start_attack("kamaitachi")
+		return true
 	if _take("throw"):
 		if equipped != "" and not throw_mode:
 			_set_throw_mode(true)  # guarda a katana e pega a arma de arremesso
@@ -447,6 +454,10 @@ func _start_attack(id: String, chained := false) -> void:
 	if aim.length() > 0.1:
 		facing = atan2(aim.x, aim.z)
 	lunge_dir = forward()
+	wind_fired = false
+	var wind: bool = data.get("wind", false)
+	trail.color_base = Color(0.3, 0.5, 0.75) if wind else Color(1.0, 0.15, 0.08)
+	trail.color_tip = Color(0.5, 0.68, 0.88) if wind else Color(1.0, 0.35, 0.2)
 	if data.get("spin", false):
 		spin_from = facing
 		spin_t0 = -1.0
@@ -506,6 +517,10 @@ func _state_attack(delta: float) -> void:
 	var w_end := _window_end(attack_id)
 	if data.get("spin", false):
 		_spin_step()
+	elif data.get("wind", false):
+		trail.emitting = active or (trail.emitting and t_anim < w_end + 0.05)
+		if not wind_fired and t_anim >= float(data["release"]):
+			_fire_wind()
 	elif body:
 		trail.emitting = false
 		if active:
@@ -815,6 +830,45 @@ func _fire_wave() -> void:
 	move_started.emit("Corte de energia" if k < 0.99 else "Corte de energia máximo")
 	if OS.has_feature("mobile"):
 		Input.vibrate_handheld(40)
+
+
+## Kamaitachi: a lamina de vento sai no meio do corte, para o alvo travado.
+func _fire_wind() -> void:
+	wind_fired = true
+	var dir := forward()
+	if lock_target and is_instance_valid(lock_target):
+		var d := lock_target.global_position - global_position
+		d.y = 0.0
+		if d.length() > 0.1:
+			dir = d.normalized()
+	var w := WindBlade.fire(get_parent(), global_position + Vector3(0, WindBlade.HEIGHT, 0) + dir * 0.6, dir, float(ATTACKS["kamaitachi"]["power"]), targets)
+	w.hit_target.connect(_on_wind_hit)
+	w.blocked.connect(func(t): attack_blocked.emit(t))
+	winds.append(w)
+	# rajada saindo dos pes
+	FxBurst.spawn(get_parent(), "ring", global_position + Vector3(0, 0.05, 0), Color(0.75, 0.9, 1.0, 0.16), 0.35)
+	WindBlade.dust_puff(get_parent(), global_position + dir * 0.5, 3)
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(30)
+
+
+func _on_wind_hit(t: Node, power: float) -> void:
+	attack_landed.emit(t, power)
+	_world_freeze(0.06)
+
+
+## Congela o mundo por um instante (impacto com peso). Nao mexe se outra
+## coisa ja mudou a velocidade do jogo (camera lenta etc.).
+func _world_freeze(sec: float) -> void:
+	if Engine.time_scale != 1.0:
+		return
+	Engine.time_scale = 0.05
+	get_tree().create_timer(sec, true, false, true).timeout.connect(_world_unfreeze)
+
+
+func _world_unfreeze() -> void:
+	if is_equal_approx(Engine.time_scale, 0.05):
+		Engine.time_scale = 1.0
 
 
 # ------------------------------------------------------------------ deslize

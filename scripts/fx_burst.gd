@@ -4,6 +4,7 @@ extends Node3D
 ##  spark  - clarao com raios no ponto de impacto (defesa, corte)
 ##  ring   - anel de choque no chao (queda do oni, inimigo surgindo)
 ##  glint  - brilho de aviso antes do ataque do inimigo
+##  cut    - corte em X no inimigo (Kamaitachi): dois riscos que se abrem
 
 var kind := "spark"
 var color := Color(1.0, 0.8, 0.5)
@@ -13,6 +14,7 @@ var t := 0.0
 var mats: Array[StandardMaterial3D] = []
 var base_alpha: Array[float] = []
 var light: OmniLight3D
+var bars: Array[MeshInstance3D] = []
 
 
 static func spawn(parent: Node, kind_name: String, pos: Vector3, col: Color, scale_k := 1.0) -> FxBurst:
@@ -84,6 +86,32 @@ func _ready() -> void:
 			position.y += 0.05
 			_light(1.2, 3.5 * size)
 			light.position.y = 0.9  # acima do chao, para nao pintar o piso todo de vermelho
+		"cut":
+			life = 0.32
+			# de frente para a camera; riscos finos e claros com brilho azulado
+			var cam := get_viewport().get_camera_3d()
+			if cam:
+				var to := cam.global_position - position
+				if to.length() > 0.01:
+					basis = Basis.looking_at(-to.normalized(), Vector3.UP)
+			for k in 4:
+				var bar := MeshInstance3D.new()
+				var q := QuadMesh.new()
+				var glow := k >= 2
+				q.size = Vector2(1.05, 0.16 if glow else 0.035) * size
+				bar.mesh = q
+				var m := _mat()
+				m.no_depth_test = true
+				m.render_priority = 1
+				if glow:
+					m.albedo_color = Color(0.55, 0.8, 1.0, 0.3)
+					m.albedo_texture = _soft_line()
+				bar.material_override = m
+				bar.rotation.z = 0.62 if k % 2 == 0 else -0.62
+				bar.position.z = 0.01 * k
+				add_child(bar)
+				bars.append(bar)
+			_light(1.6, 2.5)
 		"glint":
 			life = 0.3
 			for k in 2:
@@ -97,6 +125,21 @@ func _ready() -> void:
 				bar.material_override = m
 				add_child(bar)
 			_light(1.5, 2.0)
+
+
+## Faixa que some nas bordas (brilho dos riscos do corte).
+static func _soft_line() -> Texture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.add_point(0.5, Color(1, 1, 1, 1))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 32
+	return gt
 
 
 func _light(energy: float, rng: float) -> void:
@@ -119,6 +162,13 @@ func _process(delta: float) -> void:
 			scale = Vector3(r, 1, r)
 		"glint":
 			scale = Vector3.ONE * (0.4 + 1.2 * sin(k * PI))
+		"cut":
+			# os riscos "rasgam" rapido e afinam enquanto somem
+			var open := minf(k * 6.0, 1.0)
+			for i in bars.size():
+				var delay := 0.0 if i % 2 == 0 else 0.25  # o segundo risco vem logo depois
+				var o := clampf((open - delay) / (1.0 - delay), 0.0, 1.0)
+				bars[i].scale = Vector3(maxf(o, 0.01), 1.0 - 0.6 * k, 1.0)
 	if base_alpha.is_empty():
 		for m in mats:
 			base_alpha.append(m.albedo_color.a)

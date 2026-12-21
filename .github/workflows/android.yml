@@ -112,6 +112,9 @@ jobs:
       - name: Throw kunais and shurikens automatically (hand, impact, wall, ammo, inventory)
         run: godot --headless -s res://tests/throw_test.gd
 
+      - name: Kamaitachi wind blade automatically (button, release, pierce, wall)
+        run: godot --headless -s res://tests/wind_test.gd
+
       - name: Export APK
         run: |
           set -e

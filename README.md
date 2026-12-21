@@ -39,6 +39,17 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | ○ bem na hora de um golpe pelas costas | Contragolpe Giratório: o samurai gira, apara o golpe e o inimigo fica tonto; o próximo □ é contra-ataque |
 | Segurar □ | Corte Circular: depois do 1º corte, gira 360° e acerta todos em volta (não dá para fazer sem parar) |
 | ✦ (botão de arremesso) | Arremessa a kunai/shuriken equipada. Só aparece com uma arma equipada no **Inventário** |
+| Botão de vento (azul, acima do ○) | **Kamaitachi**: corte horizontal que solta uma lâmina de vento à distância |
+
+### Kamaitachi (estilo do vento) — fase visual
+
+Corte horizontal (`Sword_Regular_B`) que, no meio do golpe, solta uma **lâmina de vento**
+em meia-lua: branca e translúcida, com linhas de ar tremulando, poeira levantando do chão
+pelo caminho e folhas girando. O rastro da espada fica azulado. Voa uns 9 m na altura do
+peito e atravessa até 3 inimigos; em cada um aparece um **corte em X**, sangue, folhas,
+número de dano e um congelamento curto do mundo (peso no impacto). Contra a parede ou no
+fim do alcance ela se abre e some em poeira. Inimigo defendendo quebra a lâmina.
+Ainda **sem custo nem recarga**: a barra de Vento e as regras vêm na próxima etapa.
 
 ### Inventário e armas de arremesso
 
@@ -141,8 +152,10 @@ tools/anim_baker/bake.sh /caminho/do/godot
 - `tests/throw_test.gd` roda no CI e testa as armas de arremesso: equipar na mão,
   kunai cravando no inimigo, shuriken, leque de 3, ricochete na defesa, parede,
   shuriken gigante atravessando 2 inimigos, munição acabando e o inventário.
+- `tests/wind_test.gd` roda no CI e testa a Kamaitachi: botão, lâmina saindo no meio do
+  corte, acerto a 5 m, atravessando 3 inimigos em fila, parede e a lâmina sumindo.
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
-- `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd` e `tests/throw_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
+- `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd`, `tests/throw_shots.gd` e `tests/wind_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
 
 ## Créditos e licenças

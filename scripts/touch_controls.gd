@@ -14,6 +14,8 @@ const BUTTONS := {
 	"square": {"offset": Vector2(-1, 0), "color": Color(0.93, 0.55, 0.86)},
 	# arremesso (kunai/shuriken): so aparece com arma equipada no inventario
 	"throw": {"offset": Vector2(-1.2, -1.2), "color": Color(0.96, 0.78, 0.36), "r": 40.0},
+	# tecnicas de vento (Kamaitachi)
+	"wind": {"offset": Vector2(1.2, -1.2), "color": Color(0.62, 0.88, 1.0), "r": 40.0},
 }
 const STICK_RADIUS := 105.0
 const KNOB_RADIUS := 48.0
@@ -227,3 +229,19 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 			draw_colored_polygon(pts, Color(col, col.a * 0.35))
 			draw_polyline(pts, col, 3.0, true)
 			draw_circle(c, 3.5, col)
+		"wind":
+			# tres rajadas com a ponta enrolada (simbolo de vento)
+			var rows := [[-0.45, 1.0, 1.0], [0.0, 0.7, -1.0], [0.45, 0.85, 1.0]]
+			for r in rows:
+				var y: float = c.y + float(r[0]) * s
+				var x0: float = c.x - s * 0.95
+				var x1: float = c.x - s * 0.95 + s * 1.5 * float(r[1])
+				var curl: float = s * 0.24
+				var up: float = float(r[2])
+				draw_line(Vector2(x0, y), Vector2(x1, y), col, 3.5, true)
+				# volta da ponta: meio circulo para cima (ou baixo) e um gancho
+				var cc := Vector2(x1, y - curl * up)
+				if up > 0.0:
+					draw_arc(cc, curl, PI * 0.5, -PI * 0.75, 14, col, 3.5, true)
+				else:
+					draw_arc(cc, curl, -PI * 0.5, PI * 0.75, 14, col, 3.5, true)

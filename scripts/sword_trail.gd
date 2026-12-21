@@ -7,6 +7,8 @@ const LIFE := 0.16
 
 var points: Array = []  # [base, ponta, idade]
 var emitting := false
+var color_base := Color(1.0, 0.15, 0.08)  # vermelho da katana; muda na Kamaitachi
+var color_tip := Color(1.0, 0.35, 0.2)
 var imesh := ImmediateMesh.new()
 
 
@@ -44,8 +46,8 @@ func _process(delta: float) -> void:
 	for i in points.size():
 		var p: Array = points[i]
 		var a := clampf(1.0 - p[2] / LIFE, 0.0, 1.0) * (1.0 - float(i) / points.size())
-		imesh.surface_set_color(Color(1.0, 0.15, 0.08, 0.0))
+		imesh.surface_set_color(Color(color_base, 0.0))
 		imesh.surface_add_vertex(p[0])
-		imesh.surface_set_color(Color(1.0, 0.35, 0.2, a * 0.9))
+		imesh.surface_set_color(Color(color_tip, a * 0.9))
 		imesh.surface_add_vertex(p[1])
 	imesh.surface_end()

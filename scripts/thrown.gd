@@ -173,8 +173,8 @@ func _impact(tg: Node, p: Vector3) -> void:
 		state = "cai"
 		blocked.emit(tg)
 		return
-	_blood(p, dir)
-	_damage_number(tg, power)
+	Thrown.blood(get_parent(), p, dir)
+	Thrown.damage_number(get_parent(), tg, power)
 	landed.emit(tg, power)
 	if data.get("pierce", false):
 		return
@@ -249,13 +249,12 @@ func _embed() -> float:
 
 
 ## Sangue estilizado: clarao vermelho e gotas que espirram para tras do golpe.
-func _blood(p: Vector3, dir: Vector3) -> void:
-	var parent := get_parent()
-	FxBurst.spawn(parent, "spark", p, Color(0.9, 0.05, 0.03), 0.5)
+static func blood(parent: Node, p: Vector3, dir: Vector3, drops := 8, flash := 0.5) -> void:
+	FxBurst.spawn(parent, "spark", p, Color(0.9, 0.05, 0.03), flash)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.55, 0.02, 0.02)
 	mat.roughness = 0.35
-	for i in 8:
+	for i in drops:
 		var drop := Blood.new()
 		drop.position = p
 		drop.vel = (dir * randf_range(1.0, 2.5) + Vector3(randf_range(-1.2, 1.2), randf_range(0.5, 2.2), randf_range(-1.2, 1.2)))
@@ -263,7 +262,7 @@ func _blood(p: Vector3, dir: Vector3) -> void:
 		parent.add_child(drop)
 
 
-func _damage_number(tg: Node, power: float) -> void:
+static func damage_number(parent: Node, tg: Node, power: float) -> void:
 	var l := FloatText.new()
 	l.text = "-%d" % int(round(power * Enemy.DAMAGE_PER_POWER))
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -274,7 +273,7 @@ func _damage_number(tg: Node, power: float) -> void:
 	l.outline_size = 14
 	l.modulate = Color(1.0, 0.3, 0.2)
 	l.outline_modulate = Color(0, 0, 0, 0.9)
-	get_parent().add_child(l)
+	parent.add_child(l)
 	l.global_position = (tg as Node3D).global_position + Vector3(randf_range(-0.45, 0.45), randf_range(1.45, 1.75), 0)
 
 

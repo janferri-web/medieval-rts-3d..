@@ -83,6 +83,7 @@ const MOVES := [
 	["Andando + ○", "Esquiva (rolamento); corta o fim de um ataque"],
 	["✕", "Pular"],
 	["Botão ✦ (arma equipada)", "Arremessa kunai/shuriken. Equipe no Inventário"],
+	["Botão de vento", "Kamaitachi: corte que solta uma lâmina de vento à distância"],
 ]
 
 
