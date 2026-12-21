@@ -43,6 +43,7 @@ var kills := 0
 var respawn_time := -1.0
 var hp_fill: ColorRect
 var hp_back: ColorRect
+var ess_fill: ColorRect  # Essencia (tecnicas elementais)
 var wave_label: Label
 var boss_box: VBoxContainer
 var boss_name: Label
@@ -84,6 +85,7 @@ const MOVES := [
 	["✕", "Pular"],
 	["Botão ✦ (arma equipada)", "Arremessa kunai/shuriken. Equipe no Inventário"],
 	["Botão de vento", "Kamaitachi: corte que solta uma lâmina de vento à distância"],
+	["Botão do tornado", "Estilo Vento — Ciclone da Garça: ciclone que puxa, levanta e arremessa (40% de Essência, recarga 12 s)"],
 ]
 
 
@@ -124,6 +126,8 @@ func _ready() -> void:
 	add_child(rig)
 	_build_hud(layer)
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
+	player.essence_changed.connect(func(v, m): ess_fill.size.x = 300.0 * v / m)
+	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
 	player.auto_refill = mode == "treino"
 	_update_throw_ui()
 	if mode in ["combate", "chefe"]:
@@ -222,6 +226,7 @@ func _center(text: String, seconds: float) -> void:
 
 func _process(delta: float) -> void:
 	player.cam_basis = rig.global_transform.basis
+	_update_cyclone_ui()
 	# limpa inimigos que ja sumiram
 	for e in enemies.duplicate():
 		if not is_instance_valid(e):
@@ -418,6 +423,25 @@ func _build_hud(layer: CanvasLayer) -> void:
 	hp_fill.size = Vector2(300, 18)
 	hp_holder.add_child(hp_fill)
 	hp_holder.visible = mode in ["combate", "chefe"]
+	# Essencia: barra branco-esverdeada embaixo da vida (tecnicas de vento)
+	var ess_holder := Control.new()
+	ess_holder.custom_minimum_size = Vector2(304, 12)
+	info.add_child(ess_holder)
+	var ess_back := ColorRect.new()
+	ess_back.color = Color(0.02, 0.05, 0.04, 0.8)
+	ess_back.size = Vector2(304, 12)
+	ess_holder.add_child(ess_back)
+	ess_fill = ColorRect.new()
+	ess_fill.color = Color(0.55, 0.95, 0.72)
+	ess_fill.position = Vector2(2, 2)
+	ess_fill.size = Vector2(300, 8)
+	ess_holder.add_child(ess_fill)
+	# marca dos 40% (custo do Ciclone da Garca)
+	var mark := ColorRect.new()
+	mark.color = Color(1, 1, 1, 0.5)
+	mark.position = Vector2(2 + 300.0 * Player.CYCLONE_COST / Player.ESSENCE_MAX, 0)
+	mark.size = Vector2(2, 12)
+	ess_holder.add_child(mark)
 	wave_label = Label.new()
 	wave_label.text = ""
 	_shadow(wave_label)
@@ -565,6 +589,17 @@ func _on_inventory_pick(id: String) -> void:
 	else:
 		player.equip(id)
 	_update_throw_ui()
+
+
+## Botao do Ciclone da Garca: cinza sem Essencia, fatia de recarga.
+func _update_cyclone_ui() -> void:
+	var has_ess := player.essence >= Player.CYCLONE_COST
+	var cd := player.cyclone_cd
+	if has_ess != controls.cyclone_ready or cd > 0.0 or controls.cyclone_cd > 0.0:
+		controls.cyclone_ready = has_ess
+		controls.cyclone_cd = cd
+		controls.cyclone_cd_max = Player.CYCLONE_COOLDOWN
+		controls.queue_redraw()
 
 
 func _update_throw_ui() -> void:

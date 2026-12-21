@@ -14,8 +14,10 @@ signal hurt(result: String)  # "hit", "down", "blocked", "parried", "dodged"
 signal died
 signal slam(pos: Vector3)
 signal ammo_changed(id: String, count: int)
+signal essence_changed(value: float, max_value: float)
+signal cyclone_cast(cyclone: Node3D)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -117,6 +119,23 @@ var thrown: Array = []  # projeteis lancados (para testes)
 var wind_fired := false
 var winds: Array = []  # laminas de vento lancadas (para testes)
 
+# Estilo Vento - Ciclone da Garca
+const ESSENCE_MAX := 100.0
+const ESSENCE_REGEN := 3.5  # por segundo (40% volta em ~11 s)
+const CYCLONE_COST := 40.0
+const CYCLONE_COOLDOWN := 12.0
+const CYCLONE_ANIM := "Sword_Heavy_Combo"
+const CYCLONE_START := 1.45  # tronco torcido para tras, katana atras
+const CYCLONE_CHARGE_END := 1.68  # ate aqui: concentrando, devagar
+const CYCLONE_RELEASE := 1.79  # lamina passando na frente: nasce o ciclone
+const CYCLONE_END := 2.25
+const CYCLONE_CHARGE_SPEED := 0.4
+const CYCLONE_CUT_SPEED := 1.2
+var essence := ESSENCE_MAX
+var cyclone_cd := 0.0
+var cyclone_fired := false
+var cyclones: Array = []  # ciclones lancados (para testes)
+
 
 func _ready() -> void:
 	_setup_input_map()
@@ -169,7 +188,7 @@ func _build_orb() -> void:
 ## Teclado (para testar no computador): WASD mover, J □, I △, K ✕, L ○.
 func _setup_input_map() -> void:
 	var keys := {"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,
-		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U, "wind": KEY_O}
+		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U, "wind": KEY_O, "cyclone": KEY_P}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -237,6 +256,7 @@ func press(button: String) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tick_essence(delta)
 	if hitstop > 0.0:
 		hitstop -= delta
 		if hitstop <= 0.0:
@@ -282,6 +302,8 @@ func _physics_process(delta: float) -> void:
 			_state_plunge(delta)
 		State.THROW:
 			_state_throw(delta)
+		State.CYCLONE:
+			_state_cyclone(delta)
 	if not is_on_floor() and state != State.AIR and state != State.PLUNGE:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
@@ -302,7 +324,7 @@ func _read_input(delta: float) -> void:
 		full_tilt_time += delta
 	else:
 		full_tilt_time = 0.0
-	for b in ["square", "triangle", "cross", "circle", "throw", "wind"]:
+	for b in ["square", "triangle", "cross", "circle", "throw", "wind", "cyclone"]:
 		if Input.is_action_just_pressed(b):
 			press(b)
 	square_hold = square_hold + delta if _square_held() else 0.0
@@ -331,6 +353,8 @@ func forward() -> Vector3:
 
 
 func _enter(s: State) -> void:
+	if state == State.CYCLONE and s != State.CYCLONE:
+		samurai.anim.speed_scale = 1.0  # a concentracao mexe na velocidade
 	state = s
 	state_time = 0.0
 
@@ -407,6 +431,11 @@ func _try_actions() -> bool:
 	if _take("wind"):
 		_start_attack("kamaitachi")
 		return true
+	if _take("cyclone"):
+		if can_cyclone():
+			_start_cyclone()
+			return true
+		move_started.emit("Essência insuficiente" if essence < CYCLONE_COST else "Ciclone recarregando: %d s" % ceili(cyclone_cd))
 	if _take("throw"):
 		if equipped != "" and not throw_mode:
 			_set_throw_mode(true)  # guarda a katana e pega a arma de arremesso
@@ -868,6 +897,92 @@ func _world_freeze(sec: float) -> void:
 func _world_unfreeze() -> void:
 	if is_equal_approx(Engine.time_scale, 0.05):
 		Engine.time_scale = 1.0
+
+
+# ------------------------------------------------------------------ ciclone da garca
+
+func _tick_essence(delta: float) -> void:
+	var before := essence
+	essence = minf(essence + ESSENCE_REGEN * delta, ESSENCE_MAX)
+	cyclone_cd = maxf(cyclone_cd - delta, 0.0)
+	if int(essence) != int(before):
+		essence_changed.emit(essence, ESSENCE_MAX)
+
+
+func can_cyclone() -> bool:
+	return essence >= CYCLONE_COST and cyclone_cd <= 0.0 and not is_dead()
+
+
+## Concentra o vento na katana com o tronco torcido para tras, depois o corte
+## horizontal gira o corpo e, quando a lamina passa na frente, nasce o ciclone.
+func _start_cyclone() -> void:
+	_sword_mode()
+	_enter(State.CYCLONE)
+	cyclone_fired = false
+	velocity = Vector3.ZERO
+	var aim := _auto_target(9.0)
+	if aim == Vector3.ZERO:
+		aim = world_dir(move_input)
+	if aim.length() > 0.1:
+		facing = atan2(aim.x, aim.z)
+	samurai.play(CYCLONE_ANIM, 0.15, CYCLONE_CHARGE_SPEED)
+	samurai.anim.seek(CYCLONE_START, true)
+	samurai.anim.speed_scale = 1.0
+	loco_anim = ""
+	trail.emitting = false
+	trail.color_base = Color(0.35, 0.7, 0.5)
+	trail.color_tip = Color(0.75, 1.0, 0.85)
+	attack_serial += 1
+	var ch := WindCyclone.Charge.new()
+	ch.player = self
+	get_parent().add_child(ch)
+	move_started.emit("Estilo Vento — Ciclone da Garça")
+
+
+func _state_cyclone(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 25.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
+	var t_anim := samurai.anim.current_animation_position
+	if samurai.anim.current_animation != CYCLONE_ANIM:
+		_enter(State.MOVE)
+		return
+	if not cyclone_fired:
+		# concentrando: ainda acompanha o alvo/joystick devagar
+		var aim := _auto_target(9.0)
+		if aim == Vector3.ZERO:
+			aim = world_dir(move_input)
+		if t_anim < CYCLONE_CHARGE_END:
+			_face_towards(aim, delta, 6.0)
+		else:
+			samurai.anim.speed_scale = CYCLONE_CUT_SPEED / CYCLONE_CHARGE_SPEED
+	var cut := t_anim >= CYCLONE_CHARGE_END and t_anim < CYCLONE_RELEASE + 0.12
+	trail.emitting = cut
+	if not cyclone_fired and t_anim >= CYCLONE_RELEASE:
+		_fire_cyclone()
+	if cyclone_fired and _take("circle"):
+		trail.emitting = false
+		samurai.anim.speed_scale = 1.0
+		_start_dodge()
+		return
+	if t_anim >= CYCLONE_END:
+		trail.emitting = false
+		samurai.anim.speed_scale = 1.0
+		_enter(State.MOVE)
+
+
+func _fire_cyclone() -> void:
+	cyclone_fired = true
+	essence -= CYCLONE_COST
+	essence_changed.emit(essence, ESSENCE_MAX)
+	cyclone_cd = CYCLONE_COOLDOWN
+	var dir := forward()
+	var c := WindCyclone.spawn(get_parent(), global_position + dir * 1.4, dir, self, targets)
+	c.flung.connect(func(t, pw): attack_landed.emit(t, pw))
+	cyclones.append(c)
+	cyclone_cast.emit(c)
+	WindBlade.dust_puff(get_parent(), global_position + dir * 0.4, 4)
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(60)
 
 
 # ------------------------------------------------------------------ deslize

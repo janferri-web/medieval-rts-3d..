@@ -193,6 +193,18 @@ func _impact(tg: Node, p: Vector3) -> void:
 	stuck.emit(where)
 
 
+## Desviado pelo vento (Ciclone da Garca): perde a forca e cai longe.
+## So vale para projeteis inimigos (grupo "projetil_inimigo").
+func deflect(new_vel: Vector3) -> void:
+	if state != "voo":
+		return
+	vel = new_vel
+	state = "cai"
+	t = 0.0
+	if streak:
+		streak.visible = false
+
+
 ## Onde a arma fica presa: no osso do tronco mais perto (acompanha o corpo
 ## na animacao de dano). Bonecos de treino: no proprio boneco.
 func _holder_for(tg: Node, p: Vector3) -> Node3D:

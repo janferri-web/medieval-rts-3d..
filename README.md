@@ -40,6 +40,29 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | Segurar □ | Corte Circular: depois do 1º corte, gira 360° e acerta todos em volta (não dá para fazer sem parar) |
 | ✦ (botão de arremesso) | Arremessa a kunai/shuriken equipada. Só aparece com uma arma equipada no **Inventário** |
 | Botão de vento (azul, acima do ○) | **Kamaitachi**: corte horizontal que solta uma lâmina de vento à distância |
+| Botão do tornado (verde, entre □ e ✕) | **Estilo Vento — Ciclone da Garça**: ciclone que puxa, levanta e arremessa (40% de Essência, recarga 12 s) |
+
+### Estilo Vento — Ciclone da Garça
+
+O samurai **concentra o vento na katana** (tronco torcido para trás, pontos de ar
+espiralando para a lâmina e um brilho verde nela), depois **gira o corpo num corte
+horizontal** (`Sword_Heavy_Combo`, 1,45–2,25 s). Quando a lâmina passa na frente
+(1,79 s) nasce um **ciclone vertical**: 4 m de altura, 2,5 m de diâmetro no topo e base
+estreita, que se forma de baixo para cima e **anda 8 m em 2 s**.
+
+- **Visual:** correntes de vento em espiral branco-esverdeadas e translúcidas, com falhas
+  e filetes (shader próprio, sem cone sólido), girando mais rápido embaixo e com o eixo
+  balançando; folhas, lascas e poeira girando (MultiMesh, leve no celular); poeira na base;
+  no fim se abre e some.
+- **Som:** ventania gerada por código (rugido grave, uivo que muda de tom e rajadas),
+  sem arquivo de áudio; acompanha o ciclone em 3D.
+- **Inimigos comuns:** puxados, levantados (~1,7 m) girando, arrastados com dano contínuo
+  e **arremessados** no fim, caindo derrubados.
+- **Chefes:** recebem dano e **perdem postura** (podem ficar tontos), sem sair do chão.
+- **Projéteis inimigos** (grupo `projetil_inimigo`) são desviados.
+- **Essência:** barra branco-esverdeada embaixo da vida (marca nos 40%); recupera 3,5%/s.
+  O ciclone custa 40% e tem **recarga de 12 s** (o botão mostra a fatia e os segundos).
+  Levar golpe durante a concentração cancela sem gastar nada.
 
 ### Kamaitachi (estilo do vento) — fase visual
 
@@ -154,8 +177,11 @@ tools/anim_baker/bake.sh /caminho/do/godot
   shuriken gigante atravessando 2 inimigos, munição acabando e o inventário.
 - `tests/wind_test.gd` roda no CI e testa a Kamaitachi: botão, lâmina saindo no meio do
   corte, acerto a 5 m, atravessando 3 inimigos em fila, parede e a lâmina sumindo.
+- `tests/cyclone_test.gd` roda no CI e testa o Ciclone da Garça: concentração, ciclone
+  sincronizado com a lâmina, 8 m em 2 s, inimigos puxados/levantados/arremessados, chefe
+  só perdendo postura, shuriken inimiga desviada, Essência, recarga e cancelamento.
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
-- `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd`, `tests/throw_shots.gd` e `tests/wind_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
+- `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd`, `tests/throw_shots.gd`, `tests/wind_shots.gd` e `tests/cyclone_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
 
 ## Créditos e licenças

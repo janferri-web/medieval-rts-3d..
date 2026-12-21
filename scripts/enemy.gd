@@ -10,7 +10,7 @@ signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
 signal healed(enemy: Enemy, amount: float)
 
-enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK }
+enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE }
 
 const GRAVITY := 16.0
 const DAMAGE_PER_POWER := 20.0  # dano que cada ponto de forca do golpe do jogador tira
@@ -125,6 +125,12 @@ var drinks := 0
 var sway_t := 0.0
 const DRINK_HEAL := 0.15  # parte da vida maxima que um gole recupera
 const DRINK_SPEED := 0.7  # bebe devagar: da tempo de interromper
+# Ciclone da Garca (tecnica do jogador): preso no vento, girando no ar
+var cyc: Node3D = null
+var cyc_angle := 0.0
+var cyc_radius := 0.0
+var cyc_flying := false  # ja foi arremessado, caindo
+var cyc_spin := 0.0
 
 
 func _ready() -> void:
@@ -304,6 +310,10 @@ func _physics_process(delta: float) -> void:
 			_blink_step(delta)
 		State.DRINK:
 			_drink_step(delta)
+		State.CYCLONE:
+			_cyclone_step(delta)
+			_update_bar()
+			return
 		State.DODGE:
 			var k := clampf(state_time / 0.55, 0.0, 1.0)
 			var v := 7.0 * (1.0 - k)
@@ -314,6 +324,10 @@ func _physics_process(delta: float) -> void:
 				samurai.play("Sword_Idle", 0.2)
 		State.DEAD:
 			_brake(delta)
+			if not is_on_floor() and state_time < 2.6:
+				# morreu no ar (dentro do ciclone): cai ate o chao
+				velocity.y -= GRAVITY * delta
+				move_and_slide()
 			if state_time > 2.6:
 				position.y -= delta * 0.9  # afunda no chao
 				if state_time > 4.2:
@@ -590,6 +604,9 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	if state in [State.SPAWN, State.DEAD, State.BLINK]:
 		return false
 	var dir := Vector3(from_dir.x, 0, from_dir.z).normalized()
+	if state == State.CYCLONE:
+		_damage(power * DAMAGE_PER_POWER)  # preso no vento: so leva o dano
+		return true
 	if blocking_from(dir):
 		guard += power
 		if power >= 2.2 or guard >= 3.0:
@@ -737,7 +754,7 @@ func _knockdown(dir: Vector3) -> void:
 
 
 func stagger(seconds: float) -> void:
-	if state in [State.DEAD, State.DOWN, State.GETUP, State.SPAWN]:
+	if state in [State.DEAD, State.DOWN, State.GETUP, State.SPAWN, State.CYCLONE]:
 		return
 	_set_state(State.STAGGER)
 	down_time = seconds
@@ -757,3 +774,93 @@ func _update_bar() -> void:
 	var boss: bool = data.get("boss", false)
 	bar.visible = state != State.DEAD and (hp < max_hp or boss)
 	bar_mat.set_shader_parameter("fill", hp / max_hp)
+
+
+# ------------------------------------------------------------------ ciclone
+
+## O Ciclone da Garca pegou este inimigo: sai do chao e gira com o vento.
+## Chefes nao sao levantados (so perdem postura em cyclone_pressure).
+func cyclone_capture(c: Node3D, angle: float, radius: float) -> bool:
+	if data.get("boss", false) or state in [State.SPAWN, State.DEAD, State.BLINK, State.CYCLONE]:
+		return false
+	_set_state(State.CYCLONE)
+	cyc = c
+	cyc_angle = angle
+	cyc_radius = radius
+	cyc_flying = false
+	cyc_spin = 9.0
+	push = Vector3.ZERO
+	velocity = Vector3.ZERO
+	# pose de quem foi arrancado do chao (corpo arqueado para tras)
+	samurai.play("Hit_Knockback", 0.12, 1.0)
+	samurai.anim.seek(0.22, true)
+	samurai.anim.speed_scale = 0.0
+	return true
+
+
+## Fim do ciclone: sai voando com essa velocidade e cai derrubado.
+func cyclone_release(vel: Vector3) -> void:
+	if state != State.CYCLONE:
+		return
+	cyc = null
+	cyc_flying = true
+	velocity = vel
+	state_time = 0.0
+
+
+## Dano do vento (continuo e do arremesso), sem reacao de golpe.
+func cyclone_damage(amount: float) -> void:
+	if state == State.DEAD:
+		return
+	_damage(amount)
+	if state == State.DEAD:
+		samurai.rotation.z = 0.0
+		samurai.rotation.x = 0.0
+		samurai.anim.speed_scale = 1.0
+
+
+## Chefe dentro do ciclone: dano e perda de postura (quebra = fica tonto).
+func cyclone_pressure(amount: float, posture: float, from_dir: Vector3) -> void:
+	if state in [State.DEAD, State.SPAWN, State.BLINK]:
+		return
+	_damage(amount)
+	if state == State.DEAD:
+		return
+	guard += posture
+	if guard >= 3.0:
+		guard = 0.0
+		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.3, 0) + from_dir * 0.3, Color(0.85, 1.0, 0.9), 1.4)
+		stagger(1.3)
+
+
+func _cyclone_step(delta: float) -> void:
+	if cyc_flying:
+		# arremessado: voa girando ate bater no chao, e fica caido
+		velocity.y -= GRAVITY * delta
+		move_and_slide()
+		cyc_spin = move_toward(cyc_spin, 0.0, 8.0 * delta)
+		facing += cyc_spin * delta
+		samurai.rotation.y = facing
+		samurai.rotation.z = move_toward(samurai.rotation.z, 0.0, 2.5 * delta)
+		if is_on_floor() and state_time > 0.12:
+			samurai.rotation.z = 0.0
+			samurai.rotation.x = 0.0
+			var flat := Vector3(velocity.x, 0, velocity.z)
+			_set_state(State.DOWN)  # continua a animacao: cai deitado
+			push = flat * 0.35
+			velocity = Vector3.ZERO
+			FxBurst.spawn(get_parent(), "ring", global_position, Color(0.75, 0.68, 0.55, 0.35), 0.35)
+		return
+	if not is_instance_valid(cyc):
+		cyclone_release(Vector3.ZERO)
+		return
+	# preso: orbita o eixo, subindo ate ~1,7 m e balancando
+	cyc_angle += 5.5 * delta
+	cyc_radius = move_toward(cyc_radius, 0.5, 2.0 * delta)
+	var lift := smoothstep(0.0, 0.7, state_time)
+	var h := lift * 1.7 + sin(state_time * 6.0) * 0.12 * lift
+	var c := cyc.global_position
+	global_position = Vector3(c.x + cos(cyc_angle) * cyc_radius, c.y + h, c.z + sin(cyc_angle) * cyc_radius)
+	facing += cyc_spin * delta
+	samurai.rotation.y = facing
+	samurai.rotation.z = sin(state_time * 7.0) * 0.45 * lift

@@ -16,6 +16,8 @@ const BUTTONS := {
 	"throw": {"offset": Vector2(-1.2, -1.2), "color": Color(0.96, 0.78, 0.36), "r": 40.0},
 	# tecnicas de vento (Kamaitachi)
 	"wind": {"offset": Vector2(1.2, -1.2), "color": Color(0.62, 0.88, 1.0), "r": 40.0},
+	# Estilo Vento - Ciclone da Garca (custa Essencia, tem recarga)
+	"cyclone": {"offset": Vector2(-1.2, 1.2), "color": Color(0.62, 1.0, 0.78), "r": 40.0},
 }
 const STICK_RADIUS := 105.0
 const KNOB_RADIUS := 48.0
@@ -27,6 +29,9 @@ var camera_drag := Vector2.ZERO  # acumulado no quadro, lido e zerado pela camer
 var held := {}  # botao -> true enquanto o dedo esta em cima
 var throw_visible := false
 var throw_count := 0
+var cyclone_ready := true  # Essencia suficiente
+var cyclone_cd := 0.0  # segundos que faltam
+var cyclone_cd_max := 12.0
 
 var _stick_touch := -1
 var _stick_center := Vector2.ZERO
@@ -187,7 +192,7 @@ func _draw() -> void:
 		var col: Color = BUTTONS[b]["color"]
 		var r: float = BUTTONS[b].get("r", BTN_RADIUS)
 		var on: bool = held.has(b) or _flash.has(b)
-		var empty: bool = b == "throw" and throw_count <= 0
+		var empty: bool = (b == "throw" and throw_count <= 0) or (b == "cyclone" and (not cyclone_ready or cyclone_cd > 0.0))
 		if empty:
 			col = Color(0.5, 0.5, 0.5)
 		draw_circle(c, r, Color(0.05, 0.05, 0.07, 0.8 if on else 0.55))
@@ -195,6 +200,19 @@ func _draw() -> void:
 		if on:
 			draw_circle(c, r - 4, Color(col, 0.25))
 		_draw_symbol(b, c, Color(col, 1.0 if on else 0.85))
+		if b == "cyclone" and cyclone_cd > 0.0:
+			# recarga: fatia escura que vai sumindo + segundos
+			var k := clampf(cyclone_cd / cyclone_cd_max, 0.0, 1.0)
+			var pts := PackedVector2Array([c])
+			for i in 33:
+				var a := -PI / 2.0 + TAU * k * i / 32.0
+				pts.append(c + Vector2(cos(a), sin(a)) * (r - 3.0))
+			if k > 0.01:
+				draw_colored_polygon(pts, Color(0, 0, 0, 0.55))
+			var f := ThemeDB.fallback_font
+			var txt := str(ceili(cyclone_cd))
+			var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
+			draw_string(f, c + Vector2(-sz.x * 0.5, 9), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.95))
 		if b == "throw":
 			# quantidade que sobrou
 			var f := ThemeDB.fallback_font
@@ -229,6 +247,18 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 			draw_colored_polygon(pts, Color(col, col.a * 0.35))
 			draw_polyline(pts, col, 3.0, true)
 			draw_circle(c, 3.5, col)
+		"cyclone":
+			# pequeno tornado: arcos achatados, largos em cima e estreitos embaixo
+			for i in 5:
+				var k := i / 4.0
+				var ww := lerpf(s * 0.95, s * 0.18, k)
+				var y := c.y - s * 0.8 + k * s * 1.6
+				var x := c.x + sin(k * 3.0) * s * 0.12
+				var pts := PackedVector2Array()
+				for j in 17:
+					var ang := PI * 0.15 + TAU * 0.8 * j / 16.0
+					pts.append(Vector2(x + cos(ang) * ww, y + sin(ang) * ww * 0.3))
+				draw_polyline(pts, col, 3.0, true)
 		"wind":
 			# tres rajadas com a ponta enrolada (simbolo de vento)
 			var rows := [[-0.45, 1.0, 1.0], [0.0, 0.7, -1.0], [0.45, 0.85, 1.0]]

@@ -115,6 +115,9 @@ jobs:
       - name: Kamaitachi wind blade automatically (button, release, pierce, wall)
         run: godot --headless -s res://tests/wind_test.gd
 
+      - name: Ciclone da Garca automatically (pull, lift, fling, boss posture, deflect, essence, cooldown)
+        run: godot --headless -s res://tests/cyclone_test.gd
+
       - name: Export APK
         run: |
           set -e
