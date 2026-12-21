@@ -845,8 +845,7 @@ func _fire_wind() -> void:
 	w.hit_target.connect(_on_wind_hit)
 	w.blocked.connect(func(t): attack_blocked.emit(t))
 	winds.append(w)
-	# rajada saindo dos pes
-	FxBurst.spawn(get_parent(), "ring", global_position + Vector3(0, 0.05, 0), Color(0.75, 0.9, 1.0, 0.16), 0.35)
+	# rajada saindo dos pes (so poeira e folhas, sem anel no chao)
 	WindBlade.dust_puff(get_parent(), global_position + dir * 0.5, 3)
 	if OS.has_feature("mobile"):
 		Input.vibrate_handheld(30)
