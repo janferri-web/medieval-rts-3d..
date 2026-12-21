@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bkv5ruteho5xf"
-path="res://.godot/imported/kunai_grande.glb-02cb90ea2a8ad375a89fa223e7b81cac.scn"
+uid="uid://co5yr05uq8xia"
+path="res://.godot/imported/kunai_pequena.glb-72f3f6a809d12de3f334e489d3d0f06e.scn"
 
 [deps]
 
-source_file="res://assets/weapons/kunai/kunai_grande.glb"
-dest_files=["res://.godot/imported/kunai_grande.glb-02cb90ea2a8ad375a89fa223e7b81cac.scn"]
+source_file="res://assets/weapons/throw/kunai_pequena.glb"
+dest_files=["res://.godot/imported/kunai_pequena.glb-72f3f6a809d12de3f334e489d3d0f06e.scn"]
 
 [params]
 

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://n385dqtc8eup"
-path="res://.godot/imported/kunai_corda.glb-804636fc598e51f3e509776ab3ca2965.scn"
+uid="uid://v8y0pbwdgonn"
+path="res://.godot/imported/kunai_classica.glb-e48ec09b47aa9f3c2c09ad287fd2ffd9.scn"
 
 [deps]
 
-source_file="res://assets/weapons/kunai/kunai_corda.glb"
-dest_files=["res://.godot/imported/kunai_corda.glb-804636fc598e51f3e509776ab3ca2965.scn"]
+source_file="res://assets/weapons/throw/kunai_classica.glb"
+dest_files=["res://.godot/imported/kunai_classica.glb-e48ec09b47aa9f3c2c09ad287fd2ffd9.scn"]
 
 [params]
 

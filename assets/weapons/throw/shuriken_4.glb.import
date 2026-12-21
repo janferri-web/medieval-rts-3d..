@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://doj3yfs7obvue"
-path="res://.godot/imported/kunai_pequena.glb-403ec69fe390b9861a12ddae74ae6e2e.scn"
+uid="uid://bj86qecyk8an4"
+path="res://.godot/imported/shuriken_4.glb-b39abbd302bc92b8a2e3a87c2bff291c.scn"
 
 [deps]
 
-source_file="res://assets/weapons/kunai/kunai_pequena.glb"
-dest_files=["res://.godot/imported/kunai_pequena.glb-403ec69fe390b9861a12ddae74ae6e2e.scn"]
+source_file="res://assets/weapons/throw/shuriken_4.glb"
+dest_files=["res://.godot/imported/shuriken_4.glb-b39abbd302bc92b8a2e3a87c2bff291c.scn"]
 
 [params]
 

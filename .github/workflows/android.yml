@@ -109,6 +109,9 @@ jobs:
       - name: Fight the zombie enemies automatically (block, parry, plunge, waves)
         run: godot --headless -s res://tests/enemy_test.gd
 
+      - name: Throw kunais and shurikens automatically (hand, impact, wall, ammo, inventory)
+        run: godot --headless -s res://tests/throw_test.gd
+
       - name: Export APK
         run: |
           set -e

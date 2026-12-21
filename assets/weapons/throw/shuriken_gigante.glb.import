@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://br78akvnpqoag"
-path="res://.godot/imported/kunai_classica.glb-8747c71326cf19727067985e93977e1a.scn"
+uid="uid://ca3dtsu6uy0pg"
+path="res://.godot/imported/shuriken_gigante.glb-372b1055f2d4dd948a0b1b1f73aa0c90.scn"
 
 [deps]
 
-source_file="res://assets/weapons/kunai/kunai_classica.glb"
-dest_files=["res://.godot/imported/kunai_classica.glb-8747c71326cf19727067985e93977e1a.scn"]
+source_file="res://assets/weapons/throw/shuriken_gigante.glb"
+dest_files=["res://.godot/imported/shuriken_gigante.glb-372b1055f2d4dd948a0b1b1f73aa0c90.scn"]
 
 [params]
 

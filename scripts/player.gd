@@ -13,8 +13,9 @@ signal health_changed(hp: float, max_hp: float)
 signal hurt(result: String)  # "hit", "down", "blocked", "parried", "dodged"
 signal died
 signal slam(pos: Vector3)
+signal ammo_changed(id: String, count: int)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -99,6 +100,17 @@ var knock_dir := Vector3.ZERO
 var spin_from := 0.0
 var spin_t0 := -1.0  # inicio da volta (state_time)
 var square_hold := 0.0  # ha quanto tempo o □ esta apertado
+## Armas de arremesso (inventario): municao por item e o que esta na mao esquerda.
+var ammo := {}
+var equipped := ""
+var auto_refill := false  # modo treino: recarrega sozinho quando acaba
+var refill_wait := 0.0
+var throw_released := false
+var throw_release_t := 0.0
+var throw_end_t := 0.0
+var throw_dir := Vector3.ZERO
+var throw_target: Node3D = null
+var thrown: Array = []  # projeteis lancados (para testes)
 
 
 func _ready() -> void:
@@ -120,6 +132,7 @@ func _ready() -> void:
 	_compute_hit_windows()
 	samurai.play("Sword_Idle", 0.0)
 	loco_anim = "Sword_Idle"
+	refill()
 
 
 func _build_orb() -> void:
@@ -151,7 +164,7 @@ func _build_orb() -> void:
 ## Teclado (para testar no computador): WASD mover, J □, I △, K ✕, L ○.
 func _setup_input_map() -> void:
 	var keys := {"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,
-		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L}
+		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -262,10 +275,13 @@ func _physics_process(delta: float) -> void:
 			_state_dead(delta)
 		State.PLUNGE:
 			_state_plunge(delta)
+		State.THROW:
+			_state_throw(delta)
 	if not is_on_floor() and state != State.AIR and state != State.PLUNGE:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
 	samurai.rotation.y = facing
+	_update_item(delta)
 	trail.add_sample(samurai.blade_base(), samurai.blade_tip())
 
 
@@ -281,7 +297,7 @@ func _read_input(delta: float) -> void:
 		full_tilt_time += delta
 	else:
 		full_tilt_time = 0.0
-	for b in ["square", "triangle", "cross", "circle"]:
+	for b in ["square", "triangle", "cross", "circle", "throw"]:
 		if Input.is_action_just_pressed(b):
 			press(b)
 	square_hold = square_hold + delta if _square_held() else 0.0
@@ -383,6 +399,10 @@ func _try_actions() -> bool:
 	if _take("cross"):
 		_start_jump(sprinting)
 		return true
+	if _take("throw"):
+		if can_throw():
+			_start_throw()
+			return true
 	return false
 
 
@@ -955,6 +975,7 @@ func _set_hp(v: float) -> void:
 
 
 func revive() -> void:
+	refill()
 	_set_hp(MAX_HP)
 	_enter(State.MOVE)
 	samurai.play("Sword_Idle", 0.3)
@@ -1122,3 +1143,125 @@ func _on_hit(t: Node, power: float) -> void:
 	attack_landed.emit(t, power)
 	if OS.has_feature("mobile"):
 		Input.vibrate_handheld(int(25 + 15 * power))
+
+
+# ------------------------------------------------------------------ arremesso
+
+## Enche a municao de todas as armas de arremesso.
+func refill() -> void:
+	for id in Throwables.ITEMS:
+		ammo[id] = int(Throwables.ITEMS[id]["max"])
+		ammo_changed.emit(id, ammo[id])
+
+
+## Equipa uma arma de arremesso (fica na mao esquerda). Vazio = desequipar.
+func equip(id: String) -> void:
+	equipped = id
+	samurai.hold_item(id)
+	ammo_changed.emit(id, int(ammo.get(id, 0)))
+
+
+func unequip() -> void:
+	equip("")
+
+
+func can_throw() -> bool:
+	return equipped != "" and int(ammo.get(equipped, 0)) > 0 and is_on_floor()
+
+
+func _update_item(delta: float) -> void:
+	if equipped == "":
+		return
+	var n := int(ammo.get(equipped, 0))
+	samurai.show_item(n > 0 and not (state == State.THROW and throw_released) and state != State.DEAD)
+	if auto_refill and n == 0:
+		refill_wait += delta
+		if refill_wait > 2.5:
+			refill_wait = 0.0
+			refill()
+			move_started.emit("Reabastecido")
+
+
+func _start_throw() -> void:
+	var data: Dictionary = Throwables.ITEMS[equipped]
+	_enter(State.THROW)
+	trail.emitting = false
+	loco_anim = ""
+	throw_released = false
+	samurai.anim.speed_scale = 1.0
+	if data["anim"] == "forte":
+		# arremesso por cima do ombro com a mao esquerda (animacao espelhada)
+		var sp := 1.15 if data.get("pierce", false) else 1.45
+		samurai.play(samurai.mirrored("OverhandThrow"), 0.08, sp)
+		throw_release_t = 0.37
+		throw_end_t = 0.85
+	else:
+		# arremesso rapido: jab da mao esquerda
+		samurai.play("Punch_Jab", 0.06, 1.35)
+		throw_release_t = 0.15
+		throw_end_t = 0.6
+	# mira: alvo mais proximo na frente (ou na direcao do joystick)
+	var aim := _auto_target(14.0)
+	throw_target = lock_target
+	lock_target = null
+	if aim == Vector3.ZERO:
+		aim = world_dir(move_input)
+		if aim.length() < 0.1:
+			aim = forward()
+	facing = atan2(aim.x, aim.z)
+	throw_dir = aim.normalized()
+
+
+func _state_throw(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
+	var t_anim := samurai.anim.current_animation_position
+	if not throw_released:
+		if is_instance_valid(throw_target):
+			var to := throw_target.global_position - global_position
+			to.y = 0.0
+			_face_towards(to, delta, 14.0)
+		if t_anim >= throw_release_t:
+			_release_throw()
+		return
+	# depois de soltar: pode esquivar, atacar ou andar
+	if _take("circle"):
+		if move_input.length() < 0.3:
+			_start_block()
+		else:
+			_start_dodge()
+		return
+	if t_anim >= throw_end_t or (state_time > 0.25 and (move_input.length() > 0.3 or buffered != "")):
+		_enter(State.MOVE)
+		_state_move(delta)
+
+
+func _release_throw() -> void:
+	throw_released = true
+	var id := equipped
+	var data: Dictionary = Throwables.ITEMS[id]
+	var from: Vector3 = samurai.held_item.global_position if samurai.held_item else global_position + Vector3(0, 1.4, 0)
+	# direcao: no peito do alvo, ou reto para a frente na altura do peito
+	var aim_at: Vector3
+	if is_instance_valid(throw_target):
+		var k: float = throw_target.data["scale"] if "data" in throw_target and throw_target.data is Dictionary and throw_target.data.has("scale") else 1.0
+		aim_at = throw_target.global_position + Vector3(0, 1.15 * k, 0)
+	else:
+		aim_at = global_position + forward() * 12.0 + Vector3(0, 1.15, 0)
+	var dir := (aim_at - from).normalized()
+	var speed: float = data["speed"]
+	var n := mini(int(data.get("fan", 1)), int(ammo[id]))
+	for i in n:
+		var ang := 0.0 if n == 1 else lerpf(-0.21, 0.21, float(i) / (n - 1))
+		var d := dir.rotated(Vector3.UP, ang)
+		# compensa a queda (gravidade baixa) mirando um pouquinho acima
+		d = (d + Vector3.UP * 0.02).normalized()
+		var th := Thrown.launch(get_parent(), id, Transform3D(Basis.IDENTITY, from), d * speed, targets)
+		th.landed.connect(func(t, p): attack_landed.emit(t, p))
+		th.blocked.connect(func(t): attack_blocked.emit(t))
+		thrown.append(th)
+	ammo[id] = int(ammo[id]) - n
+	ammo_changed.emit(id, ammo[id])
+	attack_serial += 1
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(20)

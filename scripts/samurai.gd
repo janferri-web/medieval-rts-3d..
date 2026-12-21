@@ -38,6 +38,9 @@ var katana: Node3D
 var sheath: Node3D
 var hand_slot: BoneAttachment3D
 var hip_slot: BoneAttachment3D
+var left_slot: BoneAttachment3D
+var held_item: Node3D  # kunai/shuriken na mao esquerda
+var held_id := ""
 var sword_in_hand := true
 ## Variacoes (inimigos provisorios): cor multiplicada, cor da borda e tamanho da arma.
 var tint := Color.WHITE
@@ -80,6 +83,10 @@ func _ready() -> void:
 	hand_slot.name = "HandSlot"
 	skeleton.add_child(hand_slot)
 	hand_slot.bone_name = "RightHand"
+	left_slot = BoneAttachment3D.new()
+	left_slot.name = "LeftHandSlot"
+	skeleton.add_child(left_slot)
+	left_slot.bone_name = "LeftHand"
 	hip_slot = BoneAttachment3D.new()
 	hip_slot.name = "HipSlot"
 	skeleton.add_child(hip_slot)
@@ -203,6 +210,75 @@ func set_sword_in_hand(v: bool) -> void:
 		var sb := sheath_basis()
 		var kb := Basis(sb.x, -sb.y, -sb.z).scaled(Vector3.ONE * weapon_scale)
 		katana.transform = Transform3D(kb, SHEATH_MOUTH - kb * Vector3(TSUBA_X, 0, 0))
+
+
+## Mao esquerda (espelho da direita): eixo Y = dedos, -X = lado do polegar,
+## +X = lado do dedo minimo (para fora do corpo na guarda), +Z = palma.
+const LEFT_IN_HAND := Vector3(0.0, 0.085, 0.03)
+
+
+## Poe (ou tira, com id vazio) a arma de arremesso na mao esquerda.
+func hold_item(id: String) -> void:
+	if held_item:
+		held_item.queue_free()
+		held_item = null
+	held_id = id
+	if id == "":
+		return
+	var data: Dictionary = Throwables.ITEMS[id]
+	held_item = Throwables.model(id)
+	left_slot.add_child(held_item)
+	var b: Basis
+	var at := LEFT_IN_HAND
+	if data["kind"] == "kunai":
+		# pegada invertida: cabo no punho, lamina (+X) saindo pelo lado do dedo minimo
+		b = Basis.IDENTITY
+		at = Vector3(0.0, 0.07, 0.0)
+	elif data.get("pierce", false):
+		# gigante: segurada pelo centro, de pe ao lado da perna
+		b = Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
+	else:
+		# presa na ponta dos dedos, para fora da mao (lado do dedo minimo)
+		b = Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+		at = Vector3(0.02, 0.11, -0.005)
+	held_item.transform = Transform3D(b, at - b * (data["grip"] as Vector3))
+
+
+func show_item(v: bool) -> void:
+	if held_item:
+		held_item.visible = v
+
+
+## Cria (uma vez) a versao espelhada de uma animacao: o que era da mao direita
+## passa para a esquerda. Os ossos do esqueleto sao simetricos no eixo X.
+func mirrored(an: String) -> String:
+	var mn := an + "_Espelho"
+	if anim.has_animation(mn) or not anim.has_animation(an):
+		return mn
+	var src := anim.get_animation(an)
+	var a: Animation = src.duplicate(true)
+	for i in a.get_track_count():
+		var path := str(a.track_get_path(i))
+		var c := path.rfind(":")
+		if c < 0:
+			continue
+		var bone := path.substr(c + 1)
+		if bone.begins_with("Left"):
+			bone = "Right" + bone.substr(4)
+		elif bone.begins_with("Right"):
+			bone = "Left" + bone.substr(5)
+		a.track_set_path(i, NodePath(path.substr(0, c + 1) + bone))
+		match a.track_get_type(i):
+			Animation.TYPE_ROTATION_3D:
+				for k in a.track_get_key_count(i):
+					var q: Quaternion = a.track_get_key_value(i, k)
+					a.track_set_key_value(i, k, Quaternion(q.x, -q.y, -q.z, q.w))
+			Animation.TYPE_POSITION_3D:
+				for k in a.track_get_key_count(i):
+					var v: Vector3 = a.track_get_key_value(i, k)
+					a.track_set_key_value(i, k, Vector3(-v.x, v.y, v.z))
+	anim.get_animation_library("").add_animation(mn, a)
+	return mn
 
 
 func play(name: String, blend := -1.0, speed := 1.0) -> void:

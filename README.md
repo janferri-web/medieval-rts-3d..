@@ -38,6 +38,26 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | ○ bem na hora do golpe inimigo | Parry: o inimigo fica tonto; o próximo □ é um contra-ataque com dano em dobro |
 | ○ bem na hora de um golpe pelas costas | Contragolpe Giratório: o samurai gira, apara o golpe e o inimigo fica tonto; o próximo □ é contra-ataque |
 | Segurar □ | Corte Circular: depois do 1º corte, gira 360° e acerta todos em volta (não dá para fazer sem parar) |
+| ✦ (botão de arremesso) | Arremessa a kunai/shuriken equipada. Só aparece com uma arma equipada no **Inventário** |
+
+### Inventário e armas de arremesso
+
+O botão **Inventário** (no alto) pausa o jogo e mostra as armas de arremesso. Tocar
+equipa: a arma vai para a **mão esquerda** (a katana continua na direita). Tocar de
+novo guarda. A munição é limitada e volta cheia a cada onda (no Treino, 2,5 s depois de acabar).
+
+| Arma | Quantidade | Arremesso | Efeito |
+|---|---|---|---|
+| Kunai Pequena (16 cm) | 12 | rápido | dano baixo |
+| Kunai Clássica (27 cm) | 8 | por cima do ombro | dano médio |
+| Shuriken 4 Pontas (10 cm) | 15 | rápido | dano baixo, gira no ar |
+| Shuriken 8 Pontas (9 cm) | 18 | rápido, leque de 3 | 3 estrelas de uma vez |
+| Shuriken Gigante (60 cm) | 3 | por cima do ombro | atravessa vários inimigos e derruba |
+
+A arma acerta o inimigo com sangue e número de dano e fica **cravada no corpo**
+(acompanha a animação). Inimigo defendendo **rebate** com faísca. Na parede ou no chão
+ela fica presa só com uma faísca cinza, sem dano. O arremesso por cima do ombro usa a
+animação `OverhandThrow` **espelhada** para a mão esquerda (`Samurai.mirrored()`).
 
 ## Modos
 
@@ -117,8 +137,11 @@ tools/anim_baker/bake.sh /caminho/do/godot
   morte, ataque do inimigo, defesa, parry e contra-ataque, esquiva, inimigo
   defendendo e guarda quebrada, derrubar e levantar, Queda do Oni em 3 inimigos,
   ondas, morte e volta do jogador.
+- `tests/throw_test.gd` roda no CI e testa as armas de arremesso: equipar na mão,
+  kunai cravando no inimigo, shuriken, leque de 3, ricochete na defesa, parede,
+  shuriken gigante atravessando 2 inimigos, munição acabando e o inventário.
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
-- `tests/game_shots.gd` e `tests/combat_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
+- `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd` e `tests/throw_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
 
 ## Créditos e licenças

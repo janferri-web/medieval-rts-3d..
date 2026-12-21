@@ -12,6 +12,8 @@ const BUTTONS := {
 	"circle": {"offset": Vector2(1, 0), "color": Color(0.95, 0.38, 0.38)},
 	"cross": {"offset": Vector2(0, 1), "color": Color(0.45, 0.66, 1.0)},
 	"square": {"offset": Vector2(-1, 0), "color": Color(0.93, 0.55, 0.86)},
+	# arremesso (kunai/shuriken): so aparece com arma equipada no inventario
+	"throw": {"offset": Vector2(-1.2, -1.2), "color": Color(0.96, 0.78, 0.36), "r": 40.0},
 }
 const STICK_RADIUS := 105.0
 const KNOB_RADIUS := 48.0
@@ -21,6 +23,8 @@ const BTN_SPACING := 98.0
 var move := Vector2.ZERO  # -1..1 (x: direita, y: baixo)
 var camera_drag := Vector2.ZERO  # acumulado no quadro, lido e zerado pela camera
 var held := {}  # botao -> true enquanto o dedo esta em cima
+var throw_visible := false
+var throw_count := 0
 
 var _stick_touch := -1
 var _stick_center := Vector2.ZERO
@@ -67,6 +71,8 @@ func button_at(p: Vector2) -> String:
 	var best := ""
 	var best_d := BTN_RADIUS * 1.35  # area de toque um pouco maior que o desenho
 	for b in BUTTONS:
+		if b == "throw" and not throw_visible:
+			continue
 		var d := p.distance_to(button_pos(b))
 		if d < best_d:
 			best_d = d
@@ -173,14 +179,27 @@ func _draw() -> void:
 	draw_arc(knob, KNOB_RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.5), 2.0, true)
 	# Botoes de acao
 	for b in BUTTONS:
+		if b == "throw" and not throw_visible:
+			continue
 		var c := button_pos(b)
 		var col: Color = BUTTONS[b]["color"]
+		var r: float = BUTTONS[b].get("r", BTN_RADIUS)
 		var on: bool = held.has(b) or _flash.has(b)
-		draw_circle(c, BTN_RADIUS, Color(0.05, 0.05, 0.07, 0.8 if on else 0.55))
-		draw_arc(c, BTN_RADIUS, 0, TAU, 48, Color(col, 0.9 if on else 0.45), 3.0, true)
+		var empty: bool = b == "throw" and throw_count <= 0
+		if empty:
+			col = Color(0.5, 0.5, 0.5)
+		draw_circle(c, r, Color(0.05, 0.05, 0.07, 0.8 if on else 0.55))
+		draw_arc(c, r, 0, TAU, 48, Color(col, 0.9 if on else 0.45), 3.0, true)
 		if on:
-			draw_circle(c, BTN_RADIUS - 4, Color(col, 0.25))
+			draw_circle(c, r - 4, Color(col, 0.25))
 		_draw_symbol(b, c, Color(col, 1.0 if on else 0.85))
+		if b == "throw":
+			# quantidade que sobrou
+			var f := ThemeDB.fallback_font
+			var txt := str(throw_count)
+			var at := c + Vector2(r * 0.55, r * 0.95)
+			draw_circle(at + Vector2(0, -8), 17.0, Color(0.05, 0.05, 0.07, 0.85))
+			draw_string(f, at + Vector2(-f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, 1.0))
 
 
 func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
@@ -198,3 +217,13 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 		"square":
 			var r := Rect2(c - Vector2(s, s) * 0.78, Vector2(s, s) * 1.56)
 			draw_rect(r, col, false, w)
+		"throw":
+			# estrela de 4 pontas (shuriken)
+			var pts := PackedVector2Array()
+			for i in 9:
+				var a := TAU * i / 8.0 + PI / 4.0
+				var rr := s * (0.85 if i % 2 == 0 else 0.3)
+				pts.append(c + Vector2(cos(a), sin(a)) * rr)
+			draw_colored_polygon(pts, Color(col, col.a * 0.35))
+			draw_polyline(pts, col, 3.0, true)
+			draw_circle(c, 3.5, col)

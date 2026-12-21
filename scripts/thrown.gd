@@ -1,0 +1,296 @@
+class_name Thrown
+extends Node3D
+## Kunai ou shuriken em voo. Crava no inimigo (com sangue e numero de dano),
+## ricocheteia na defesa e fica presa na parede ou no chao (so faisca cinza).
+
+signal landed(target: Node, power: float)
+signal blocked(target: Node)
+signal stuck(where: String)  # "inimigo", "parede", "chao"
+
+const LIFE_FLY := 1.6  # segundos voando antes de cair
+const STUCK_TIME := {"inimigo": 1.4, "parede": 4.0, "chao": 4.0}
+
+var id := ""
+var data: Dictionary = {}
+var vel := Vector3.ZERO
+var targets: Array = []
+var hit_set := {}
+var state := "voo"  # voo, cai, preso
+var where := ""
+var t := 0.0
+var spin := 0.0
+var gravity := 2.0
+var model: Node3D
+var roll := 0.0
+var streak: MeshInstance3D  # rastro de luz atras da arma em voo
+
+
+static func launch(parent: Node, item_id: String, from: Transform3D, velocity: Vector3, target_list: Array) -> Thrown:
+	var th := Thrown.new()
+	th.id = item_id
+	th.data = Throwables.ITEMS[item_id]
+	th.vel = velocity
+	th.targets = target_list
+	parent.add_child(th)
+	th.global_position = from.origin
+	th._orient()
+	return th
+
+
+func _ready() -> void:
+	model = Throwables.model(id)
+	add_child(model)
+	gravity = 3.0 if data["kind"] == "kunai" else 1.2
+	# rastro: faixa clara e curta para dar para ver a arma voando no celular
+	streak = MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	var big := float(data["tip"]) > 0.2
+	qm.size = Vector2(0.7, 0.05 if not big else 0.3)
+	streak.mesh = qm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.85, 0.85, 1.0, 0.35)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	streak.material_override = m
+	streak.top_level = true
+	add_child(streak)
+
+
+func _orient() -> void:
+	var d := vel.normalized()
+	if data["kind"] == "kunai":
+		# ponta (+X do modelo) na direcao do voo, girando um pouco no proprio eixo
+		var up := Vector3.UP if absf(d.y) < 0.95 else Vector3.FORWARD
+		var z := d.cross(up).normalized()
+		var y := z.cross(d).normalized()
+		basis = Basis(d, y, z) * Basis(Vector3.RIGHT, roll)
+	else:
+		# deitada, levemente inclinada para a frente, girando no proprio eixo
+		var flat := Vector3(d.x, 0, d.z).normalized()
+		if flat.length() < 0.1:
+			flat = Vector3.FORWARD
+		var tilt := Basis(flat.cross(Vector3.UP).normalized(), -0.25)
+		basis = tilt * Basis(Vector3.UP, spin)
+
+
+func _physics_process(delta: float) -> void:
+	t += delta
+	match state:
+		"voo", "cai":
+			_fly(delta)
+		"preso":
+			var life: float = STUCK_TIME[where]
+			if t > life:
+				var k := clampf(1.0 - (t - life) / 0.3, 0.0, 1.0)
+				scale = Vector3.ONE * maxf(k, 0.01)
+				if k <= 0.0:
+					var par := get_parent()
+					if par is BoneAttachment3D and par.has_meta("arremesso"):
+						par.queue_free()  # leva a arma junto
+					else:
+						queue_free()
+
+
+func _fly(delta: float) -> void:
+	if state == "voo" and t > LIFE_FLY:
+		state = "cai"
+	vel.y -= (gravity if state == "voo" else 14.0) * delta
+	spin += float(data.get("spin", 26.0)) * delta
+	roll += 3.0 * delta
+	var from := global_position
+	var to := from + vel * delta
+	# parede / chao
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(from, to + vel.normalized() * 0.05, 1)
+	var hit := space.intersect_ray(q)
+	if not hit.is_empty() or to.y < 0.02:
+		var p: Vector3 = hit["position"] if not hit.is_empty() else Vector3(to.x, 0.0, to.z)
+		var on_floor := hit.is_empty() or (hit["normal"] as Vector3).y > 0.7
+		_stick_world(p, "chao" if on_floor else "parede")
+		return
+	if state == "voo":
+		# inimigos e bonecos: varios pontos no caminho deste quadro
+		var r: float = data["hit_r"]
+		var n := int(ceil(from.distance_to(to) / maxf(r, 0.05))) + 1
+		var side := vel.cross(Vector3.UP).normalized()
+		for i in n:
+			var p := from.lerp(to, float(i + 1) / n)
+			var pts: Array[Vector3] = [p]
+			if r > 0.15:
+				pts.append_array([p + side * r * 0.7, p - side * r * 0.7])
+			for tg in targets:
+				if not is_instance_valid(tg) or hit_set.has(tg):
+					continue
+				for pp in pts:
+					if tg.contains(pp, minf(r, 0.12)):
+						_impact(tg, pp)
+						break
+				if state != "voo":
+					return
+	global_position = to
+	_orient()
+	_update_streak()
+
+
+func _update_streak() -> void:
+	if streak == null:
+		return
+	streak.visible = state == "voo"
+	if not streak.visible:
+		return
+	var d := vel.normalized()
+	var cam := get_viewport().get_camera_3d()
+	var to_cam := (cam.global_position - global_position).normalized() if cam else Vector3.UP
+	var side := d.cross(to_cam).normalized()
+	if side.length() < 0.1:
+		side = d.cross(Vector3.UP).normalized()
+	var n := d.cross(side).normalized()
+	# faixa de frente para a camera, comecando na arma e indo para tras
+	streak.global_transform = Transform3D(Basis(-d, side, n), global_position - d * 0.35)
+
+
+func _impact(tg: Node, p: Vector3) -> void:
+	hit_set[tg] = true
+	var dir := vel.normalized()
+	var power: float = data["power"]
+	if not tg.hit(dir, power):
+		# defendeu: ricocheteia com faisca
+		FxBurst.spawn(get_parent(), "spark", p, Color(1.0, 0.75, 0.4), 0.8)
+		vel = -dir * 3.5 + Vector3.UP * 3.0
+		state = "cai"
+		blocked.emit(tg)
+		return
+	_blood(p, dir)
+	_damage_number(tg, power)
+	landed.emit(tg, power)
+	if data.get("pierce", false):
+		return
+	# crava no corpo e vai junto com ele
+	state = "preso"
+	streak.visible = false
+	where = "inimigo"
+	t = 0.0
+	var keep := global_transform
+	keep.origin = p - dir * _embed()
+	get_parent().remove_child(self)
+	_holder_for(tg, keep.origin).add_child(self)
+	global_transform = keep
+	stuck.emit(where)
+
+
+## Onde a arma fica presa: no osso do tronco mais perto (acompanha o corpo
+## na animacao de dano). Bonecos de treino: no proprio boneco.
+func _holder_for(tg: Node, p: Vector3) -> Node3D:
+	var sam: Samurai = tg.get("samurai") as Samurai
+	if sam == null or sam.skeleton == null:
+		return tg as Node3D
+	var sk := sam.skeleton
+	var best := ""
+	var best_d := INF
+	for b in ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg"]:
+		var i := sk.find_bone(b)
+		if i < 0:
+			continue
+		var d := (sk.global_transform * sk.get_bone_global_pose(i).origin).distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = b
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = best
+	sk.add_child(ba)
+	ba.set_meta("arremesso", true)
+	return ba
+
+
+func _stick_world(p: Vector3, w: String) -> void:
+	state = "preso"
+	if streak:
+		streak.visible = false
+	where = w
+	t = 0.0
+	var dir := vel.normalized()
+	global_position = p - dir * _embed()
+	if w == "chao" and data["kind"] == "shuriken":
+		basis = Basis(Vector3.RIGHT, 1.1) * Basis(Vector3.UP, spin)  # fica de pe, meio enterrada
+	FxBurst.spawn(get_parent(), "spark", p, Color(0.75, 0.75, 0.8), 0.45)
+	stuck.emit(w)
+
+
+## Quanto do centro ate o ponto de impacto: so a ponta entra.
+func _embed() -> float:
+	var tip: float = data["tip"]
+	return tip - 0.04 if data["kind"] == "kunai" else tip * 0.45
+
+
+## Sangue estilizado: clarao vermelho e gotas que espirram para tras do golpe.
+func _blood(p: Vector3, dir: Vector3) -> void:
+	var parent := get_parent()
+	FxBurst.spawn(parent, "spark", p, Color(0.9, 0.05, 0.03), 0.9)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.02, 0.02)
+	mat.roughness = 0.35
+	for i in 8:
+		var drop := Blood.new()
+		drop.position = p
+		drop.vel = (dir * randf_range(1.0, 2.5) + Vector3(randf_range(-1.2, 1.2), randf_range(0.5, 2.2), randf_range(-1.2, 1.2)))
+		drop.mat = mat
+		parent.add_child(drop)
+
+
+func _damage_number(tg: Node, power: float) -> void:
+	var l := FloatText.new()
+	l.text = "-%d" % int(round(power * Enemy.DAMAGE_PER_POWER))
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.fixed_size = true
+	l.pixel_size = 0.0011
+	l.font_size = 56
+	l.outline_size = 14
+	l.modulate = Color(1.0, 0.3, 0.2)
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	get_parent().add_child(l)
+	l.global_position = (tg as Node3D).global_position + Vector3(randf_range(-0.45, 0.45), randf_range(1.45, 1.75), 0)
+
+
+## Gota de sangue: cai e some.
+class Blood extends MeshInstance3D:
+	var vel := Vector3.ZERO
+	var mat: Material
+	var life := 0.0
+
+	func _ready() -> void:
+		var sm := SphereMesh.new()
+		sm.radius = randf_range(0.012, 0.025)
+		sm.height = sm.radius * 2.0
+		sm.radial_segments = 6
+		sm.rings = 3
+		mesh = sm
+		material_override = mat
+		top_level = true
+
+	func _physics_process(delta: float) -> void:
+		life += delta
+		vel.y -= 9.0 * delta
+		position += vel * delta
+		if position.y < 0.01:
+			position.y = 0.01
+			vel = Vector3.ZERO
+			scale = Vector3(1.3, 0.08, 1.3)
+		if life > 1.2:
+			queue_free()
+
+
+## Numero de dano subindo e sumindo.
+class FloatText extends Label3D:
+	var life := 0.0
+
+	func _process(delta: float) -> void:
+		life += delta
+		position.y += 0.7 * delta
+		modulate.a = clampf(1.4 - life * 1.6, 0.0, 1.0)
+		outline_modulate.a = modulate.a
+		if life > 0.9:
+			queue_free()

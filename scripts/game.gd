@@ -63,6 +63,8 @@ var help_time := 9.0
 var move_label: Label
 var move_fade := 0.0
 var moves_panel: PanelContainer
+var inv_panel: PanelContainer
+var inv_buttons := {}  # id do item -> Button
 
 const MOVES := [
 	["□", "Ataque leve. No ritmo: combo de 3 golpes"],
@@ -80,6 +82,7 @@ const MOVES := [
 	["✕ e no ar □", "Queda do Oni: golpe do alto com onda de choque"],
 	["Andando + ○", "Esquiva (rolamento); corta o fim de um ataque"],
 	["✕", "Pular"],
+	["Botão ✦ (arma equipada)", "Arremessa kunai/shuriken. Equipe no Inventário"],
 ]
 
 
@@ -119,6 +122,9 @@ func _ready() -> void:
 	rig.controls = controls
 	add_child(rig)
 	_build_hud(layer)
+	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
+	player.auto_refill = mode == "treino"
+	_update_throw_ui()
 	if mode in ["combate", "chefe"]:
 		wave_pause = 1.5
 
@@ -148,6 +154,7 @@ func _start_wave() -> void:
 	wave_queue = list[idx].duplicate()
 	wave_label.text = "Onda %d" % wave
 	_center("Onda %d" % wave, 1.8)
+	player.refill()  # kunais e shurikens voltam a cada onda
 
 
 func _spawn_from_queue() -> void:
@@ -282,6 +289,7 @@ func _next_mode() -> String:
 func _toggle_mode() -> void:
 	next_mode = _next_mode()
 	Engine.time_scale = 1.0
+	get_tree().paused = false
 	get_tree().reload_current_scene()
 
 
@@ -323,7 +331,9 @@ func _build_hud(layer: CanvasLayer) -> void:
 	anim_btn.text = "Animações"
 	anim_btn.custom_minimum_size = Vector2(170, 60)
 	anim_btn.focus_mode = Control.FOCUS_NONE
-	anim_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
+	anim_btn.pressed.connect(func():
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
 	top.add_child(anim_btn)
 	var moves_btn := Button.new()
 	moves_btn.text = "Golpes"
@@ -339,7 +349,16 @@ func _build_hud(layer: CanvasLayer) -> void:
 	mode_btn.pressed.connect(_toggle_mode)
 	top.add_child(mode_btn)
 	top.move_child(mode_btn, 0)
-	top.offset_left = -640
+	var inv_btn := Button.new()
+	inv_btn.text = "Inventário"
+	inv_btn.custom_minimum_size = Vector2(170, 60)
+	inv_btn.focus_mode = Control.FOCUS_NONE
+	inv_btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	inv_btn.pressed.connect(_toggle_inventory)
+	top.add_child(inv_btn)
+	top.move_child(inv_btn, 0)
+	top.offset_left = -830
+	_build_inventory(layer, theme)
 
 	moves_panel = PanelContainer.new()
 	moves_panel.theme = theme
@@ -481,6 +500,83 @@ func _build_hud(layer: CanvasLayer) -> void:
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shadow(help)
 	layer.add_child(help)
+
+
+## Inventario: armas de arremesso. Tocar equipa (vai para a mao esquerda);
+## tocar de novo desequipa. O jogo fica pausado enquanto esta aberto.
+func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
+	inv_panel = PanelContainer.new()
+	inv_panel.theme = theme
+	inv_panel.visible = false
+	inv_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	inv_panel.anchor_left = 0.5
+	inv_panel.anchor_right = 0.5
+	inv_panel.offset_left = -360
+	inv_panel.offset_right = 360
+	inv_panel.offset_top = 100
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.02, 0.02, 0.92)
+	sb.border_color = Color(0.75, 0.55, 0.2)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(20)
+	inv_panel.add_theme_stylebox_override("panel", sb)
+	layer.add_child(inv_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	inv_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Inventário  ·  armas de arremesso"
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(0.96, 0.78, 0.36))
+	box.add_child(title)
+	var tip := Label.new()
+	tip.text = "Toque para equipar na mão esquerda. Toque de novo para guardar."
+	tip.add_theme_font_size_override("font_size", 20)
+	tip.add_theme_color_override("font_color", Color(0.8, 0.75, 0.7))
+	box.add_child(tip)
+	for id in Throwables.ORDER:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(680, 64)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_on_inventory_pick.bind(id))
+		box.add_child(b)
+		inv_buttons[id] = b
+	var close := Button.new()
+	close.text = "Fechar"
+	close.custom_minimum_size = Vector2(200, 60)
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(_toggle_inventory)
+	box.add_child(close)
+
+
+func _toggle_inventory() -> void:
+	inv_panel.visible = not inv_panel.visible
+	moves_panel.visible = false
+	get_tree().paused = inv_panel.visible
+	_update_throw_ui()
+
+
+func _on_inventory_pick(id: String) -> void:
+	if player.equipped == id:
+		player.unequip()
+	else:
+		player.equip(id)
+	_update_throw_ui()
+
+
+func _update_throw_ui() -> void:
+	var eq := player.equipped
+	controls.throw_visible = eq != ""
+	controls.throw_count = int(player.ammo.get(eq, 0))
+	controls.queue_redraw()
+	for id in inv_buttons:
+		var b: Button = inv_buttons[id]
+		var d: Dictionary = Throwables.ITEMS[id]
+		var mark := "✔  " if id == eq else "     "
+		b.text = "%s%s      %d / %d%s" % [mark, d["name"], int(player.ammo.get(id, 0)), int(d["max"]), "      (equipado)" if id == eq else ""]
+		b.modulate = Color(1.0, 0.85, 0.45) if id == eq else Color.WHITE
 
 
 func _shadow(l: Label) -> void:
