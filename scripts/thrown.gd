@@ -41,19 +41,27 @@ func _ready() -> void:
 	model = Throwables.model(id)
 	add_child(model)
 	gravity = 3.0 if data["kind"] == "kunai" else 1.2
-	# rastro: faixa clara e curta para dar para ver a arma voando no celular
+	# rastro: risco fino que some para tras (degrade), so para dar para ver
+	# a arma voando no celular sem esconder a forma dela
 	streak = MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	var big := float(data["tip"]) > 0.2
-	qm.size = Vector2(0.7, 0.05 if not big else 0.3)
+	qm.size = Vector2(0.4 if not big else 0.6, 0.015 if not big else 0.1)
 	streak.mesh = qm
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 64
+	gt.height = 4
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = Color(0.85, 0.85, 1.0, 0.35)
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	m.albedo_texture = gt
+	m.albedo_color = Color(0.8, 0.85, 1.0, 0.18)
 	streak.material_override = m
 	streak.top_level = true
 	add_child(streak)
@@ -72,7 +80,7 @@ func _orient() -> void:
 		var flat := Vector3(d.x, 0, d.z).normalized()
 		if flat.length() < 0.1:
 			flat = Vector3.FORWARD
-		var tilt := Basis(flat.cross(Vector3.UP).normalized(), -0.25)
+		var tilt := Basis(flat.cross(Vector3.UP).normalized(), -0.6)
 		basis = tilt * Basis(Vector3.UP, spin)
 
 
@@ -149,7 +157,9 @@ func _update_streak() -> void:
 		side = d.cross(Vector3.UP).normalized()
 	var n := d.cross(side).normalized()
 	# faixa de frente para a camera, comecando na arma e indo para tras
-	streak.global_transform = Transform3D(Basis(-d, side, n), global_position - d * 0.35)
+	var len_half: float = (streak.mesh as QuadMesh).size.x * 0.5
+	# comeca um pouco atras da arma para nao cobrir a forma dela
+	streak.global_transform = Transform3D(Basis(-d, side, n), global_position - d * (len_half + 0.08))
 
 
 func _impact(tg: Node, p: Vector3) -> void:
@@ -174,6 +184,8 @@ func _impact(tg: Node, p: Vector3) -> void:
 	where = "inimigo"
 	t = 0.0
 	var keep := global_transform
+	if data["kind"] == "shuriken":
+		keep.basis = _stuck_basis(dir)
 	keep.origin = p - dir * _embed()
 	get_parent().remove_child(self)
 	_holder_for(tg, keep.origin).add_child(self)
@@ -219,6 +231,17 @@ func _stick_world(p: Vector3, w: String) -> void:
 	stuck.emit(w)
 
 
+## Shuriken cravada: de pe (plano vertical na direcao do voo), com uma
+## ponta para dentro, assim a estrela continua aparecendo de lado.
+func _stuck_basis(dir: Vector3) -> Basis:
+	var flat := Vector3(dir.x, 0, dir.z).normalized()
+	if flat.length() < 0.1:
+		flat = Vector3.FORWARD
+	var side := flat.cross(Vector3.UP).normalized()
+	# modelo deitado no plano XZ: X -> direcao do voo, normal (Y) -> lado
+	return Basis(flat, side, flat.cross(side)) * Basis(Vector3.UP, 0.4)
+
+
 ## Quanto do centro ate o ponto de impacto: so a ponta entra.
 func _embed() -> float:
 	var tip: float = data["tip"]
@@ -228,7 +251,7 @@ func _embed() -> float:
 ## Sangue estilizado: clarao vermelho e gotas que espirram para tras do golpe.
 func _blood(p: Vector3, dir: Vector3) -> void:
 	var parent := get_parent()
-	FxBurst.spawn(parent, "spark", p, Color(0.9, 0.05, 0.03), 0.9)
+	FxBurst.spawn(parent, "spark", p, Color(0.9, 0.05, 0.03), 0.5)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.55, 0.02, 0.02)
 	mat.roughness = 0.35
