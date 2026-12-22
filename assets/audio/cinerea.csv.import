@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dmvmr84s7jjbk"
+
+[deps]
+
+files=["res://assets/audio/cinerea.autor.translation", "res://assets/audio/cinerea.original.translation", "res://assets/audio/cinerea.fonte.translation", "res://assets/audio/cinerea.licenca.translation", "res://assets/audio/cinerea.edicao.translation", "res://assets/audio/cinerea.sha256.translation"]
+
+source_file="res://assets/audio/cinerea.csv"
+dest_files=["res://assets/audio/cinerea.autor.translation", "res://assets/audio/cinerea.original.translation", "res://assets/audio/cinerea.fonte.translation", "res://assets/audio/cinerea.licenca.translation", "res://assets/audio/cinerea.edicao.translation", "res://assets/audio/cinerea.sha256.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

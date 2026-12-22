@@ -5,6 +5,7 @@ extends Node3D
 ## Quando o jogador morre todos voltam, menos o chefe ja derrotado.
 
 signal gate_moved(closed: bool)
+signal gate_landed  # a grade bateu no chao
 signal checkpoint_reached
 signal group_cleared(id: String)
 signal boss_fell
@@ -191,6 +192,8 @@ func _set_gate(closed: bool) -> void:
 	var tw := create_tween()
 	tw.tween_property(mi, "position:y", 0.0 if closed else 4.5, 0.45 if closed else 1.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	if closed:
-		tw.tween_callback(func(): game.rig.add_shake(1.0))
+		tw.tween_callback(func():
+			game.rig.add_shake(1.0)
+			gate_landed.emit())
 	else:
 		tw.tween_callback(func(): mi.visible = false)

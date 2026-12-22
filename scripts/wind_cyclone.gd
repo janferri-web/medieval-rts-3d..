@@ -538,7 +538,7 @@ class Charge extends Node3D:
 class WindSound extends AudioStreamPlayer3D:
 	const RATE := 22050
 	const SECONDS := 3.0
-	const VOLUME := 3.0
+	const VOLUME := -5.0
 	static var _wav: AudioStreamWAV
 	static var _task := -1
 
@@ -598,8 +598,8 @@ class WindSound extends AudioStreamPlayer3D:
 	func _ready() -> void:
 		finish()
 		stream = _wav
-		unit_size = 7.0
-		max_db = 6.0
+		unit_size = 6.0
+		max_db = 0.0
 		volume_db = -60.0
 		play(randf() * SECONDS)
 

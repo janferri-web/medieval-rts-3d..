@@ -1,110 +1,208 @@
 class_name SoundDirector
 extends Node3D
-## Escolhe o que se ouve em cada momento: fundo de cada lugar, tensao com
-## inimigo perto, luta, chefe, entrada em lugares, golpes e passos.
+## Escolhe o que se ouve em cada momento: fundo de cada lugar, suspeita com
+## inimigo perto, luta, a Dama, golpes, vozes, passos e os momentos de terror.
 ## So escuta o jogo (sinais e estados); nao muda nada nele.
-## Gravacoes livres (CC0): assets/audio/CREDITOS.md
+## Prioridade: morte > duelo com a Dama > luta > suspeita > passeio.
+## Quando um detalhe inquietante pode tocar: sound_fear.gd.
+## Autores e licencas: assets/audio/CREDITOS.md e assets/audio/cinerea.csv
 
 const LOOPS := "res://assets/audio/loops/"
 const CFG := "user://som.cfg"
+## canal -> [para onde manda, volume do jogador que manda nele ("" = nenhum)]
+## Cena leva o eco do lugar; Musica e Ambiente recuam quando ha um aviso.
+const BUSES := {
+	"Musica": ["Master", "Musica"], "MusicaFX": ["Master", "Musica"], "Ambiente": ["Master", "Ambiente"],
+	"Voz": ["Master", "Vozes"], "Efeitos": ["Master", "Efeitos"], "Cena": ["Efeitos", ""],
+	"Combate": ["Cena", ""], "Passos": ["Cena", ""], "Mundo": ["Cena", ""], "Sinal": ["Efeitos", ""], "UI": ["Efeitos", ""],
+}
 ## camada -> [canal, volume cheio em dB, segundos para entrar, segundos para sair]
 const LAYERS := {
-	"vento": ["Ambiente", 0.0, 3.0, 4.0],
-	"noite": ["Ambiente", -2.0, 4.0, 4.0],
-	"musica_ruinas": ["Musica", -2.0, 5.0, 4.0],
-	"musica_nevoa": ["Musica", -2.0, 5.0, 4.0],
-	"musica_abismo": ["Musica", -2.0, 5.0, 4.0],
-	"tensao": ["Musica", 1.0, 1.5, 3.0],
-	"batalha": ["Musica", -4.0, 0.7, 3.5],
-	"general": ["Musica", -2.0, 0.5, 4.0],
-	"chefe": ["Musica", -2.0, 0.6, 5.0],
-	"coracao": ["Efeitos", 2.0, 0.6, 1.0],
+	"vento": ["Ambiente", -9.0, 3.0, 3.0],
+	"pinheiros": ["Ambiente", -9.0, 3.0, 3.0],
+	"noite": ["Ambiente", -12.0, 3.0, 3.0],
+	"musica_ruinas": ["Musica", -6.0, 3.0, 3.0],
+	"musica_nevoa": ["Musica", -8.0, 3.0, 3.0],
+	"musica_abismo": ["Musica", -3.0, 3.0, 3.0],
+	"tension": ["Musica", -5.0, 1.2, 1.5],
+	"batalha": ["Musica", -6.0, 0.5, 2.5],
+	"chefe": ["Musica", -8.0, 0.8, 3.0],
+	"coracao": ["Sinal", -8.0, 0.4, 0.5],
 }
-## lugar -> musica, forca do vento, forca dos bichos, sons soltos em volta
+const FROM_START := ["batalha", "chefe", "coracao", "tension"]  # o resto entra num ponto qualquer
+## lugar -> musica, vento, pinheiros, bichos, sons ao longe, eco do lugar
 const PLACES := {
-	"estrada": {"music": "musica_ruinas", "wind": 0.6, "night": 0.15, "far": ["corvo", "corvo", "flauta"]},
-	"pasto": {"music": "musica_ruinas", "wind": 0.9, "night": 0.2, "far": ["corvo", "rangido"]},
-	"aldeia": {"music": "musica_ruinas", "wind": 0.5, "night": 0.1, "far": ["rangido", "corvo", "sopro"], "enter": "corvo"},
-	"lago": {"music": "musica_nevoa", "wind": 0.35, "night": 0.8, "far": ["coruja", "flauta"], "enter": "flauta"},
-	"bosque": {"music": "musica_nevoa", "wind": 0.45, "night": 0.7, "far": ["coruja", "rangido", "sopro"], "enter": "coruja"},
-	"capela": {"music": "musica_nevoa", "wind": 0.4, "night": 0.3, "far": ["rangido", "sopro"], "enter": "gongo"},
-	"ponte": {"music": "musica_abismo", "wind": 1.0, "night": 0.0, "far": ["rangido"], "enter": "rangido"},
-	"subida": {"music": "musica_abismo", "wind": 0.9, "night": 0.0, "far": ["corvo", "sopro"]},
-	"castelo": {"music": "musica_abismo", "wind": 0.7, "night": 0.0, "far": ["corvo", "rangido"], "enter": "gongo"},
-	"dojo": {"music": "", "wind": 0.35, "night": 0.0, "far": []},
+	"estrada": {"music": "musica_ruinas", "wind": 0.7, "far": ["crow"], "echo": 0.03},
+	"pasto": {"music": "musica_ruinas", "wind": 1.0, "night": 0.2, "far": ["crow"], "echo": 0.0},
+	"aldeia": {"music": "musica_ruinas", "wind": 0.6, "far": ["crow", "rangido"], "echo": 0.08},
+	"lago": {"music": "musica_nevoa", "wind": 0.3, "night": 0.8, "far": ["owl"], "echo": 0.04},
+	"bosque": {"music": "musica_nevoa", "pines": 1.0, "night": 0.7, "far": ["owl"], "echo": 0.05},
+	"capela": {"music": "musica_nevoa", "pines": 0.7, "far": ["owl"], "echo": 0.1},
+	"ponte": {"music": "musica_abismo", "wind": 1.0, "far": ["rangido"], "echo": 0.14},
+	"subida": {"music": "musica_abismo", "wind": 1.0, "far": ["crow", "rubble"], "echo": 0.05},
+	"castelo": {"music": "musica_abismo", "wind": 0.7, "far": [], "echo": 0.18},
+	"arena": {"music": "", "wind": 0.35, "far": [], "echo": 0.05},
 }
-const HEARTBEAT := 0.3  # parte da vida em que o coracao aparece
+const HEARTBEAT := 0.3  # o coracao entra abaixo disso e so sai em 35%
+const HEARTBEAT_OFF := 0.35
+const WARY := 18.0  # inimigo de guarda a esta distancia = suspeita
 const STEP_FAR := 15.0
 const FEET := ["LeftFoot", "RightFoot"]
+## segundos do comeco do arquivo ate a passagem da lamina
+const PEAK := {"corte_ar": 0.04, "swing": 0.124, "heavy": 0.2}
+## inimigo -> banco de vozes
+const VOICE := {"ashigaru": "ashi", "ronin": "ronin", "carnical": "tank", "shinobi": "shin", "dama": "lady",
+	"general": "tank", "monge": "tank", "bebado": "ronin"}
+const TOWER := Vector3(3.1, 11.2, 121.4)  # sino da igreja (altura a partir do chao)
+const PEDESTAL := Vector2(70, 170)
+const PIER_TIP := Vector3(-84.5, 4.2, 108.0)
+const FOUNTAIN := Vector2(0, 101)
+const BARN := Vector2(44, 48)
+const DOOR := Vector2(-22, 114)
+const FENCES := [Vector2(-2, 18), Vector2(1, 30), Vector2(-3, 42), Vector2(9, 18)]
 
-static var master := {"Musica": 0.8, "Efeitos": 1.0}  # volumes escolhidos (0 a 1)
+static var master := {"Musica": 0.8, "Ambiente": 0.8, "Efeitos": 0.8, "Vozes": 0.8}  # 0.8 = como foi mixado
+static var reduced := false  # opcao "Sustos reduzidos"
+static var duck_db := 0.0
 static var _loaded := false
 
 var game: Game
 var sfx: Sfx
 var player: Player
+var fear := SoundFear.new()
+var ear: AudioListener3D  # ouvidos na cabeca do samurai, virados para onde a camera olha
 var layers := {}  # nome -> AudioStreamPlayer
 var level := {}  # nome -> volume atual 0..1
 var want := {}  # nome -> volume desejado 0..1
-var place := ""
+var haste := {}  # nome -> segundos de transicao, quando precisa ser diferente
+var spots: Array = []  # sons continuos num lugar: {node, reach}
+var fire: AudioStreamPlayer3D  # so a tocha mais perto
+var fire_spot := -1
+var snap_t := 8.0
 var lament: AudioStreamPlayer3D  # canto da Dama, no lugar onde ela esta
 var lament_k := 0.0
-var fires: Array[AudioStreamPlayer3D] = []  # crepitar nas duas tochas mais perto
-var fire_spot := [-1, -1]
+var place := ""
+var next_place := ""
+var place_t := 0.0
+var visit := 0
 var walkers := {}  # personagem (id) -> estado dos pes
-var foes := {}  # inimigo (id) -> {state, cut, groan}
+var foes := {}  # inimigo (id) -> estado dos sons dele
 var last_state := -1
 var was_cutting := false
 var had_sword := true
-var far_t := 12.0
+var swing_serial := -1
+var swings := {}  # cortes deste golpe que ja soaram
+var charge_voice: AudioStreamPlayer3D
+var far_t := 15.0
 var fight_hold := 0.0
-var hush := 0.0  # segundos de silencio na musica (antes e depois de sustos)
+var fought := false
+var calm := 0.0  # segundos sem luta nem suspeita
+var suspicion := 0.0  # sobe com ameaca perto, desce sem ela
+var suspicious := false
+var hush := 0.0  # segundos sem musica
+var duel_wait := 0.0
+var duck_left := 0.0
+var duck_goal := 0.0
+var beating := false
+var epoch := 0  # muda na morte e na volta: cancela o que estava marcado
+var was_dead := false
+var last_alert := -9.0
+var bell_done := false
+var ritual_done := false
+var twig_done := false
+var wet := false
+var still := 0.0
 var tick := 0.0
 var steps := {}  # superficie -> passos dados (para testes)
+var echo: AudioEffectReverb
 
+
+# ------------------------------------------------------------------ canais
 
 static func setup_buses() -> void:
-	for b: String in ["Musica", "Ambiente", "Efeitos"]:
+	for b: String in BUSES:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
-			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, BUSES[b][0])
 	if AudioServer.get_bus_effect_count(0) == 0:
-		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())  # muitos golpes juntos nao estouram
+		var l := AudioEffectHardLimiter.new()  # so protecao: muitos golpes juntos nao estouram
+		l.ceiling_db = -1.5
+		AudioServer.add_bus_effect(0, l)
+	var c := AudioServer.get_bus_index("Cena")
+	if AudioServer.get_bus_effect_count(c) == 0:
+		var r := AudioEffectReverb.new()
+		r.room_size = 0.62
+		r.damping = 0.55
+		r.hipass = 0.25
+		r.predelay_msec = 28.0
+		r.wet = 0.0
+		AudioServer.add_bus_effect(c, r)
 	if not _loaded:
 		_loaded = true
-		var c := ConfigFile.new()
-		if c.load(CFG) == OK:
+		var f := ConfigFile.new()
+		if f.load(CFG) == OK:
 			for k: String in master:
-				master[k] = clampf(float(c.get_value("som", k, master[k])), 0.0, 1.0)
+				master[k] = clampf(float(f.get_value("som", k, master[k])), 0.0, 1.0)
+			reduced = bool(f.get_value("som", "sustos_reduzidos", false))
 	apply_volume()
 
 
+## Volume escolhido pelo jogador + recuo do momento. Zero e zero: nada reabre um canal mudo.
 static func apply_volume() -> void:
-	for b: String in ["Musica", "Ambiente", "Efeitos"]:
-		var v: float = master["Musica" if b == "Ambiente" else b]
+	for b: String in BUSES:
+		var who: String = BUSES[b][1]
+		if who == "":
+			continue
+		var v: float = master[who]
 		var i := AudioServer.get_bus_index(b)
 		AudioServer.set_bus_mute(i, v < 0.01)
-		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.01)))
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.01) / 0.8) + (duck_db if b in ["Musica", "Ambiente"] else 0.0))
 
 
 static func save_volume() -> void:
 	var c := ConfigFile.new()
 	for k: String in master:
 		c.set_value("som", k, master[k])
+	c.set_value("som", "sustos_reduzidos", reduced)
 	c.save(CFG)
 
 
+## Abaixa musica e ambiente por um instante. Pedidos juntos nao se somam: vale o mais forte.
+func duck(db: float, hold := 0.2) -> void:
+	duck_goal = minf(duck_goal, -db)
+	duck_left = maxf(duck_left, hold)
+
+
+func _duck_step(delta: float) -> void:
+	duck_left -= delta
+	if duck_left <= 0.0:
+		duck_goal = 0.0
+	var old := duck_db
+	duck_db = move_toward(duck_db, duck_goal, delta * (180.0 if duck_goal < duck_db else 12.0))
+	if duck_db != old:
+		apply_volume()
+
+
+# ------------------------------------------------------------------ montagem
+
 func _ready() -> void:
+	duck_db = 0.0
 	setup_buses()
+	echo = AudioServer.get_bus_effect(AudioServer.get_bus_index("Cena"), 0)
 	player = game.player
 	sfx = Sfx.new()
 	add_child(sfx)
+	ear = AudioListener3D.new()
+	add_child(ear)
+	ear.make_current()
 	for id: String in LAYERS:
 		var a := AudioStreamPlayer.new()
 		a.stream = _loop(id)
 		a.bus = LAYERS[id][0]
 		a.volume_db = -80.0
-		a.process_mode = Node.PROCESS_MODE_ALWAYS
+		a.process_mode = Node.PROCESS_MODE_PAUSABLE if id == "coracao" else Node.PROCESS_MODE_ALWAYS
 		add_child(a)
 		layers[id] = a
 		level[id] = 0.0
@@ -113,32 +211,30 @@ func _ready() -> void:
 	player.attack_blocked.connect(func(t): sfx.at("espada_choque", _chest(t)))
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
-	player.slam.connect(func(p): _boom(p))
-	player.cyclone_cast.connect(func(_c): sfx.at("magia", player.global_position, 2.0, 0.7))
+	player.slam.connect(func(p): sfx.at("slam", p))
+	player.move_started.connect(func(label: String):
+		if label.begins_with("Essência insuf") or label.begins_with("Ciclone recarr"):
+			sfx.ui("ui_deny"))
+	player.cyclone_cast.connect(func(c):
+		if c.get("sound"):
+			c.sound.bus = "Combate"
+		sfx.at("magia", player.global_position + Vector3.UP, 0.0, 0.7))
 	game.child_entered_tree.connect(_on_child)
 	if game.valley:
-		_water_at(Vector3(0, Valley.GORGE_WATER + 2.0, Valley.GORGE_Z), 9.0)
-		_water_at(Valley.LAKE, 5.0)
-		for i in 2:
-			var f := AudioStreamPlayer3D.new()
-			f.stream = _loop("fogo")
-			f.bus = "Ambiente"
-			f.unit_size = 3.0
-			f.max_distance = 18.0
-			add_child(f)
-			fires.append(f)
+		_spot("rio", Vector3(0, Valley.GORGE_WATER + 2.0, Valley.GORGE_Z), 9.0, 70.0, -5.0)
+		_spot("lago", Valley.LAKE, 14.0, 62.0, -5.0)
+		_spot("fonte", Vector3(FOUNTAIN.x, _ground(FOUNTAIN) + 0.8, FOUNTAIN.y), 4.0, 24.0, -10.0)
+		fire = _source("fogo", 3.0, 18.0, -7.0)
+		lament = _source("dama_canto", 22.0, 110.0, -80.0)
+		lament.bus = "Voz"
 		var en := game.encounters
 		en.gate_moved.connect(_on_gate)
+		en.gate_landed.connect(_on_gate_landed)
 		en.boss_fell.connect(_on_boss_fell)
-		en.checkpoint_reached.connect(func(): sfx.ui("gongo", -4.0, 0.8))
-		en.group_cleared.connect(func(_id): sfx.ui("flauta"))
-		lament = AudioStreamPlayer3D.new()
-		lament.stream = _loop("dama_canto")
-		lament.bus = "Efeitos"
-		lament.unit_size = 22.0
-		lament.max_distance = 110.0
-		lament.volume_db = -80.0
-		add_child(lament)
+		en.checkpoint_reached.connect(func(): sfx.ui("respawn"))
+		en.group_cleared.connect(func(_id): _later(3.0, func():
+			if not _fighting():
+				sfx.ui("flauta")))
 	for e in game.enemies:
 		_watch(e)
 
@@ -146,56 +242,87 @@ func _ready() -> void:
 static func _loop(id: String) -> AudioStream:
 	var s: AudioStreamOggVorbis = load(LOOPS + id + ".ogg")
 	s.loop = true
+	s.loop_offset = 0.0
 	return s
 
 
-func _water_at(p: Vector3, size: float) -> void:
+func _source(id: String, size: float, reach: float, db: float) -> AudioStreamPlayer3D:
 	var a := AudioStreamPlayer3D.new()
-	a.stream = _loop("rio")
+	a.stream = _loop(id)
 	a.bus = "Ambiente"
 	a.unit_size = size
-	a.max_distance = 70.0
-	a.position = p
-	a.autoplay = true
+	a.max_db = 0.0
+	a.max_distance = reach
+	a.volume_db = db
 	add_child(a)
+	return a
+
+
+func _spot(id: String, p: Vector3, size: float, reach: float, db: float) -> void:
+	var a := _source(id, size, reach, db)
+	a.position = p
+	spots.append({"node": a, "reach": reach})
+
+
+func _ground(p: Vector2) -> float:
+	return game.valley.ground(p.x, p.y)
 
 
 # ------------------------------------------------------------------ mistura
 
 func _process(delta: float) -> void:
+	var real := delta / maxf(Engine.time_scale, 0.01)  # camera lenta nao arrasta as transicoes
 	tick -= delta
 	fight_hold -= delta
 	hush -= delta
+	duel_wait -= delta
+	place_t += delta
+	if is_instance_valid(player):
+		ear.global_position = player.global_position + Vector3.UP * 1.55
+		ear.global_basis = Basis(Vector3.UP, game.rig.yaw)
 	if tick <= 0.0:
 		tick = 0.15
 		_mood()
-		_fires()
-	_mix(delta)
-	_lament(delta)
+		_near_loops()
+	_duck_step(real)
+	_mix(real)
+	_lament(real)
 	_player_step()
 	_enemy_step(delta)
-	_far_sounds(delta)
+	if game.valley and not player.is_dead():
+		_moments(delta)
+		_far_sounds(delta)
 
 
-## Que camadas devem soar agora.
+## Que camadas devem soar agora (a cada 0,15 s).
 func _mood() -> void:
+	haste.clear()
 	for id in want:
 		want[id] = 0.0
+	if was_dead and not player.is_dead():
+		was_dead = false
+		epoch += 1
+		fear.respawn(sfx.clock)
+		place = ""  # consulta de novo onde esta
 	var p := player.global_position
 	var now := place_at(p)
-	if now != place:
-		var first := place == ""
+	if now != next_place:
+		next_place = now
+		place_t = 0.0
+	if place == "" or (now != place and place_t > 0.5):  # nao fica trocando na borda
 		place = now
-		var hello: String = PLACES[place].get("enter", "")
-		if hello != "" and not first and not _fighting():
-			sfx.ui(hello, -3.0)
+		visit = fear.enter(place)
 	var info: Dictionary = PLACES[place]
-	want["vento"] = info["wind"]
-	want["noite"] = info["night"]
-	want["coracao"] = 1.0 if not player.is_dead() and player.hp < Player.MAX_HP * HEARTBEAT else 0.0
+	echo.wet = move_toward(echo.wet, info["echo"], 0.03)
+	want["vento"] = info.get("wind", 0.0)
+	want["pinheiros"] = info.get("pines", 0.0)
+	want["noite"] = info.get("night", 0.0)
+	var life := player.hp / Player.MAX_HP
+	beating = life < (HEARTBEAT_OFF if beating else HEARTBEAT)
 	if player.is_dead():
 		return
-	var boss := ""
+	want["coracao"] = (0.6 if duck_left > 0.0 else 1.0) if beating else 0.0
+	var boss := false
 	var near := INF
 	var lurking := INF
 	var fight := false
@@ -203,51 +330,87 @@ func _mood() -> void:
 		var d := e.global_position.distance_to(p)
 		if e.is_fighting() and d < 40.0:
 			fight = true
-			if e.data.get("boss", false):
-				boss = "general" if e.style == "general" else "chefe"
+			boss = boss or e.data.get("boss", false)
 		elif e.ambush:
 			lurking = minf(lurking, d)
+			if d < 12.5 and not twig_done and not _fighting():
+				# o galho estala onde o shinobi esta de verdade, pouco antes do bote
+				twig_done = true
+				sfx.at("twig", e.global_position + Vector3.UP * 0.2)
 		else:
 			near = minf(near, d)
 	if fight:
 		fight_hold = 2.5  # nao corta a musica entre um inimigo e outro
-	if boss != "":
-		want[boss] = 1.0
+		fought = true
+	elif fought and fight_hold <= 0.0:
+		fought = false
+		fear.after_battle(sfx.clock)
+	# suspeita: 0,6 s com ameaca para entrar, 2 s sem ela para sair
+	suspicion = clampf(suspicion + (0.15 if near < WARY else -0.045), 0.0, 0.6)
+	if suspicion >= 0.6:
+		suspicious = true
+	elif suspicion <= 0.0:
+		suspicious = false
+	var tune: String = info["music"]
+	if boss:
+		if duel_wait <= 0.0:
+			want["chefe"] = 1.0
 	elif fight_hold > 0.0:
 		want["batalha"] = 1.0
 	elif hush <= 0.0:
-		if info["music"] != "":
-			want[info["music"]] = 1.0
-		# inimigo por perto: a musica recua e a tensao cresce
-		var t := clampf((26.0 - near) / 14.0, 0.0, 1.0)
-		want["tensao"] = t
-		if info["music"] != "":
-			want[info["music"]] = 1.0 - 0.5 * t
-		# emboscada: tudo se cala, ate os bichos
-		if lurking < 24.0:
-			for id: String in ["musica_ruinas", "musica_nevoa", "musica_abismo", "tensao", "noite"]:
-				want[id] = 0.0
-			want["vento"] = 0.2
+		if tune != "":
+			want[tune] = 1.0
+		if suspicious:
+			want["tension"] = 1.0
+			if tune != "":
+				want[tune] = 0.45  # recua 7 dB
+				haste[tune] = 1.4
+	if _fighting():
+		haste["tension"] = 0.25
+		if tune != "":
+			haste[tune] = 0.8
+	calm = 0.0 if _fighting() or suspicious or lurking < 24.0 else calm + 0.15
+	# emboscada: a musica some, os bichos se calam; sobra so o vento nas arvores
+	if lurking < 24.0 and not _fighting():
+		for id: String in ["musica_ruinas", "musica_nevoa", "musica_abismo", "tension"]:
+			want[id] = 0.0
+			haste[id] = 0.8
+		want["noite"] = 0.12
+		haste["noite"] = 1.0
+		want["pinheiros"] = 0.45
+	elif place == "bosque" and not _fighting() and tune != "":
+		haste[tune] = 1.5
+	# a agua da fonte aparece mais: o vento recua 3 dB
+	if place == "aldeia" and Vector2(p.x, p.z).distance_to(FOUNTAIN) < 9.0:
+		want["vento"] = 0.42
 
 
-func _fires() -> void:
-	if fires.is_empty():
+func _near_loops() -> void:
+	for s: Dictionary in spots:
+		var a: AudioStreamPlayer3D = s["node"]
+		var on: bool = a.position.distance_to(ear.global_position) < s["reach"]
+		if on and not a.playing:
+			a.play(randf() * a.stream.get_length() * 0.9)
+		elif not on and a.playing:
+			a.stop()
+	if fire == null:
 		return
 	var t := game.valley.torches
-	var near := t.nearest(player.global_position, 2, 18.0)
-	for i in 2:
-		if fire_spot[i] in near:
-			near.erase(fire_spot[i])
+	var near := t.nearest(player.global_position, 1, 18.0)
+	var i: int = near[0] if not near.is_empty() else -1
+	# so troca de tocha quando a outra esta bem mais perto
+	if i != fire_spot and i >= 0 and fire_spot >= 0 and fire.playing:
+		var p := player.global_position
+		if t.spots[i].distance_to(p) > t.spots[fire_spot].distance_to(p) - 1.5:
+			i = fire_spot
+	if i != fire_spot:
+		fire_spot = i
+		if i < 0:
+			fire.stop()
 		else:
-			fire_spot[i] = -1
-	for i in 2:
-		if fire_spot[i] < 0:
-			if near.is_empty():
-				fires[i].stop()
-			else:
-				fire_spot[i] = near.pop_front()
-				fires[i].position = t.spots[fire_spot[i]]
-				fires[i].play(randf() * 20.0)
+			fire.position = t.spots[i]
+			if not fire.playing:
+				fire.play(randf() * 50.0)
 
 
 func _mix(delta: float) -> void:
@@ -256,13 +419,12 @@ func _mix(delta: float) -> void:
 		var d: Array = LAYERS[id]
 		var v: float = level[id]
 		var goal: float = want[id]
-		v = move_toward(v, goal, delta / float(d[2] if goal > v else d[3]))
+		v = move_toward(v, goal, delta / float(haste.get(id, d[2] if goal > v else d[3])))
 		level[id] = v
 		if v > 0.001:
 			a.volume_db = float(d[1]) + linear_to_db(v)
 			if not a.playing:
-				# musica de luta comeca do inicio; o fundo, de um ponto qualquer
-				a.play(0.0 if id in ["batalha", "general", "chefe", "coracao"] else randf() * a.stream.get_length() * 0.8)
+				a.play(0.0 if id in FROM_START else randf() * a.stream.get_length() * 0.8)
 		elif a.playing:
 			a.stop()
 
@@ -271,13 +433,18 @@ func _fighting() -> bool:
 	return fight_hold > 0.0
 
 
+## Passeio livre: sem luta, suspeita, dano recente, vida critica nem menu.
+func _safe() -> bool:
+	return calm > 1.0 and not beating and player.state == Player.State.MOVE and not game.sinking
+
+
 func _alive() -> Array:
 	return game.enemies.filter(func(e): return is_instance_valid(e) and not e.is_dead() and not e.asleep)
 
 
 func place_at(p: Vector3) -> String:
 	if game.valley == null:
-		return "dojo"
+		return "arena"
 	if p.z > 296.0:
 		return "castelo"
 	if p.z > 241.0:
@@ -297,39 +464,106 @@ func place_at(p: Vector3) -> String:
 	return "estrada"
 
 
-## O canto da Dama se ouve da subida em diante e para quando o portao fecha.
+# ------------------------------------------------------------------ momentos
+
+## O canto da Dama se ouve da subida em diante e cresce ate o portao.
 func _lament(delta: float) -> void:
 	if lament == null:
 		return
 	var b := game.encounters.boss
-	var sing := is_instance_valid(b) and not b.is_fighting() and player.global_position.z > 238.0 and not _fighting() and not player.is_dead()
-	lament_k = move_toward(lament_k, 1.0 if sing else 0.0, delta / (4.0 if sing else 0.4))
+	var sing := is_instance_valid(b) and not b.is_fighting() and player.global_position.z > 238.0 and not player.is_dead()
+	var goal := 0.0 if not sing else (0.45 if _fighting() else 1.0)
+	lament_k = move_toward(lament_k, goal, delta / (4.0 if goal > lament_k else (0.6 if sing else 0.25)))
 	if lament_k > 0.001:
 		if is_instance_valid(b):
 			lament.global_position = b.global_position + Vector3.UP * 1.6
-		lament.volume_db = 2.0 + linear_to_db(lament_k)
+		lament.volume_db = 1.0 + linear_to_db(lament_k)
 		if not lament.playing:
 			lament.play()
 	elif lament.playing:
 		lament.stop()
 
 
+## Oportunidades ligadas a lugares de verdade. Cada uma e sorteada uma vez so.
+func _moments(delta: float) -> void:
+	var p := player.global_position
+	var q := Vector2(p.x, p.z)
+	var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.3
+	still = 0.0 if moving or player.state != Player.State.MOVE else still + delta
+	var now := sfx.clock
+	var safe := _safe()
+	match place:
+		"estrada":
+			if safe:
+				for f: Vector2 in FENCES:
+					if q.distance_to(f) < 4.0 and moving and fear.next_quiet > 0.0:  # so depois da primeira luta
+						_detail("fence", Vector3(f.x, _ground(f) + 0.8, f.y))
+		"pasto":
+			if safe and q.distance_to(BARN) < 13.0:
+				_detail("barn", Vector3(BARN.x, _ground(BARN) + 3.5, BARN.y))
+		"aldeia":
+			var bell := Vector3(TOWER.x, _ground(Vector2(TOWER.x, TOWER.z)) + TOWER.y, TOWER.z)
+			if safe and not bell_done and bell.distance_to(p) < 58.0:
+				bell_done = true
+				sfx.at("church", bell)
+				far_t = maxf(far_t, 22.0)  # corvo, revoada e flauta esperam o sino morrer
+				fear.next_quiet = maxf(fear.next_quiet, now + 18.0)
+			elif safe and bell_done and q.distance_to(Vector2(TOWER.x, TOWER.z)) < 20.0:
+				_detail("wing", bell)
+			elif safe and q.distance_to(DOOR) < 14.0:
+				_detail("door", Vector3(DOOR.x, _ground(DOOR) + 1.5, DOOR.y))
+		"lago":
+			# parado na ponta do pier: algo bate por baixo da tabua
+			if safe and p.x < -81.5 and absf(p.z - 108.0) < 1.6 and still > 0.95:
+				_detail("pier_reply", PIER_TIP)
+		"capela":
+			if safe and not ritual_done and q.distance_to(PEDESTAL) < 3.2:
+				ritual_done = true
+				var at := Vector3(PEDESTAL.x, _ground(PEDESTAL) + 1.0, PEDESTAL.y)
+				sfx.at("gong", at)
+				hush = 11.0
+				var v := visit
+				_later(8.6, func():
+					if place == "capela" and v == visit:
+						_detail("chapel_reply", Vector3(75.0, _ground(Vector2(75, 175)) + 1.8, 175.0), 0.75))
+			elif safe and ritual_done and hush < 0.0 and still > 2.0:
+				_detail("ghost", Vector3(75.0, _ground(Vector2(75, 175)) + 1.5, 175.0))
+		"ponte":
+			if absf(p.z - Valley.GORGE_Z) < 1.5 and not _fighting():
+				sfx.at("bridge_far", p + Vector3(1.8, 2.6, 2.0))
+	# entrou na agua (do seco para o fundo, uma vez)
+	var level_y := Valley.LAKE.y if p.x < -38.0 else Valley.GORGE_WATER
+	var under := p.y < level_y - 0.35
+	if under and not wet:
+		sfx.at("splash", p + Vector3.UP * 0.5)
+	wet = under
+	# estalo na tocha mais perto
+	snap_t -= delta
+	if snap_t <= 0.0:
+		snap_t = randf_range(6.0, 15.0)
+		if fire and fire.playing:
+			sfx.at("torch_snap", fire.position)
+
+
+func _detail(id: String, at: Vector3, chance := SoundFear.CHANCE) -> void:
+	fear.reduced = reduced
+	if fear.try_detail(id, sfx.clock, visit, _safe(), chance):
+		sfx.at(id, at)
+
+
 ## De vez em quando, algo ao longe.
 func _far_sounds(delta: float) -> void:
 	var list: Array = PLACES[place]["far"] if place != "" else []
-	if list.is_empty() or _fighting() or player.is_dead():
+	if list.is_empty() or calm < 3.0:
 		return
 	far_t -= delta
 	if far_t > 0.0:
 		return
-	far_t = randf_range(16.0, 38.0)
+	far_t = randf_range(22.0, 45.0)
 	var id: String = list.pick_random()
-	if id == "flauta":
-		sfx.ui(id, -5.0)
-		return
-	# de preferencia atras do jogador
-	var ang := player.facing + PI + randf_range(-1.6, 1.6)
-	sfx.at(id, player.global_position + Vector3(sin(ang), 0.3, cos(ang)) * randf_range(9.0, 17.0))
+	var ang := player.facing + PI + randf_range(-1.8, 1.8)
+	var up := {"owl": 7.0, "crow": 9.0}.get(id, 0.6) as float
+	sfx.at(id, player.global_position + Vector3(sin(ang) * 16.0, up, cos(ang) * 16.0))
 
 
 # ------------------------------------------------------------------ jogador
@@ -338,25 +572,26 @@ func _player_step() -> void:
 	var p := player.global_position
 	var s: int = player.state
 	if s != last_state:
+		if last_state == Player.State.CHARGE and is_instance_valid(charge_voice) and charge_voice.playing and charge_voice.stream in Sfx.library()["sopro"]:
+			var c := charge_voice
+			var tw := create_tween()
+			tw.tween_property(c, "volume_db", -50.0, 0.06)
+			tw.tween_callback(c.stop)
 		match s:
 			Player.State.DODGE, Player.State.SLIDE:
-				sfx.at("roupa", p)
-				sfx.at("cota", p, -4.0)
+				sfx.at("cloth", p)
+				sfx.at("cota", p, -3.0)
 			Player.State.AIR:
-				sfx.at("roupa", p, -3.0)
+				sfx.at("cloth", p, -3.0)
 			Player.State.LAND:
 				sfx.at("pouso", p)
+				sfx.at("cota", p, -3.0)
 			Player.State.BLOCK:
-				sfx.at("metal", p + Vector3.UP, -6.0)
+				sfx.at("metal", p + Vector3.UP)
 			Player.State.CHARGE:
-				sfx.at("sopro", p, -6.0, 0.8)
-			Player.State.PLUNGE:
-				sfx.at("corte_ar", p, 2.0, 0.7)
+				charge_voice = sfx.at("sopro", p + Vector3.UP, 0.0, 0.8)
 		last_state = s
-	var cutting := player.trail.emitting
-	if cutting and not was_cutting:
-		sfx.at("corte_ar", p + Vector3.UP * 1.2)
-	was_cutting = cutting
+	_player_blade(s)
 	var sword := player.samurai.sword_in_hand
 	if sword != had_sword:
 		had_sword = sword
@@ -365,13 +600,47 @@ func _player_step() -> void:
 		_feet(player, player.samurai, 0.0)
 
 
+## O assobio da lamina: comeca antes, para o ponto mais forte cair no meio do corte.
+func _player_blade(s: int) -> void:
+	var at := player.global_position + Vector3.UP * 1.2
+	var cutting := player.trail.emitting
+	var data: Dictionary = Player.ATTACKS.get(player.attack_id, {})
+	if s == Player.State.ATTACK and not data.get("body", false) and not data.get("spin", false):
+		if player.attack_serial != swing_serial:
+			swing_serial = player.attack_serial
+			swings.clear()
+		var power: float = data["power"]
+		var kind := "heavy" if power >= 1.8 else ("swing" if power >= 1.2 else "corte_ar")
+		_blade(kind, player.windows.get(player.attack_id, []), swings, player.samurai.anim.current_animation_position, float(data["speed"]), at)
+	elif s == Player.State.ATTACK and data.get("body", false):
+		if player.attack_serial != swing_serial:
+			swing_serial = player.attack_serial
+			sfx.at("cloth", at)
+	elif cutting and not was_cutting:
+		var kind := "swing" if s == Player.State.ATTACK else "heavy"
+		sfx.at(kind, at, 0.0, 1.0, PEAK[kind] * 0.6)
+	was_cutting = cutting
+
+
+func _blade(kind: String, windows: Array, done: Dictionary, t: float, speed: float, at: Vector3, db := 0.0, pitch := 1.0) -> void:
+	for i in windows.size():
+		if done.has(i):
+			continue
+		var left: float = ((windows[i][0] + windows[i][1]) * 0.5 - t) / maxf(speed, 0.1)
+		if left <= PEAK[kind] / pitch:
+			done[i] = true
+			sfx.at(kind, at, db, pitch, clampf(PEAK[kind] - left * pitch, 0.0, PEAK[kind]))
+
+
 func _on_landed(t: Node, power: float) -> void:
 	var at := _chest(t)
 	if not t is Enemy:
 		sfx.at("madeira", at)
 		return
-	sfx.at("carne", at, clampf(power - 1.0, -1.0, 3.0))
-	if power >= 1.5:
+	# um material por golpe: placa no Blindado, tecido e carne nos outros
+	var strong := power >= 1.6
+	sfx.at("armor_hit" if t.data["armor"] > 0.0 else "carne", at, -4.0 if strong else 0.0)
+	if strong:
 		sfx.at("impacto", at)
 
 
@@ -379,25 +648,30 @@ func _on_player_hurt(result: String) -> void:
 	var at := player.global_position + Vector3.UP * 1.2
 	match result:
 		"hit", "down":
-			sfx.at("carne", at)
-			sfx.at("impacto", at, -2.0)
+			sfx.at("impacto", at, 1.0)
+			sfx.at("carne", at, -5.0)
 			if not player.is_dead():
-				sfx.at("samurai_dor", at)
+				sfx.ui("samurai_dor")
 			if result == "down":
-				_later(0.45, func(): sfx.at("tombo", player.global_position))
+				_later(0.45, func(): sfx.at("body", player.global_position))
 		"blocked":
-			sfx.at("espada_choque", at)
+			sfx.at("espada_choque", at, 0.0, 0.92)
 		"parried":
-			sfx.at("aparo", at)
-			sfx.at("espada_choque", at, -2.0, 1.15)
+			sfx.ui("parry")
+			sfx.at("aparo", at)  # o aco gravado de verdade, por baixo do sino do parry
+			duck(4.0)
 
 
 func _on_player_died() -> void:
-	sfx.at("samurai_morte", player.global_position + Vector3.UP)
-	_later(0.7, func(): sfx.at("tombo", player.global_position))
-	_later(1.1, func(): sfx.ui("gongo", 2.0, 0.6))
+	epoch += 1
+	was_dead = true
 	fight_hold = 0.0
 	hush = 5.0
+	beating = false
+	sfx.hush_all(["Combate", "Mundo"])
+	sfx.ui("samurai_morte")
+	_later(0.7, func(): sfx.at("body", player.global_position))
+	_later(0.9, func(): sfx.ui("death"))
 
 
 ## Projeteis e golpes a distancia entram na cena como filhos do jogo.
@@ -405,13 +679,19 @@ func _on_child(n: Node) -> void:
 	if n is Enemy:
 		_watch.call_deferred(n)
 	elif n is Thrown:
-		sfx.at("corte_ar", player.global_position + Vector3.UP * 1.3, -2.0, 1.4)
-		n.blocked.connect(func(t): sfx.at("espada_choque", _chest(t), -2.0, 1.3))
+		sfx.at("kunai" if n.data["kind"] == "kunai" else "shuriken", player.global_position + Vector3.UP * 1.4)
+		n.blocked.connect(func(t): sfx.at("espada_choque", _chest(t), -2.0, 1.2))
 		n.stuck.connect(func(where: String):
-			if where != "inimigo" and is_instance_valid(n):
-				sfx.at("madeira" if where == "parede" else "passo_terra", n.global_position, 0.0, 1.3))
-	elif n is WindBlade or n is EnergyWave:
-		sfx.at("magia", player.global_position + Vector3.UP, 0.0, 1.2)
+			if where == "inimigo" or not is_instance_valid(n):
+				return
+			if where == "parede":
+				sfx.at("arrow_stone" if place in ["castelo", "capela", "subida"] else "madeira", n.global_position)
+			else:
+				sfx.at(_step_id(surface(n.global_position)), n.global_position, 2.0, 1.25))
+	elif n is WindBlade:
+		sfx.at("kamai", player.global_position + Vector3.UP)
+	elif n is EnergyWave:
+		sfx.at("magia", player.global_position + Vector3.UP, 0.0, 1.15)
 
 
 # ------------------------------------------------------------------ inimigos
@@ -420,50 +700,56 @@ func _watch(e: Enemy) -> void:
 	if not is_instance_valid(e) or foes.has(e.get_instance_id()):
 		return
 	var id := e.get_instance_id()
-	foes[id] = {"state": e.state, "cut": -1, "groan": randf_range(2.0, 9.0)}
+	foes[id] = {"state": e.state, "attack": -1.0, "done": {}, "groan": randf_range(3.0, 12.0), "said": -9.0, "blink": 0}
 	e.tree_exited.connect(func():
 		foes.erase(id)
 		walkers.erase(id))
 	e.damaged.connect(_on_foe_damaged)
 	e.died.connect(_on_foe_died)
 	e.woke.connect(_on_foe_woke)
-	e.slammed.connect(_boom)
-	e.enraged.connect(func(x):
-		_voice(x, "morto_ataque", 4.0, 0.7)
-		sfx.ui("gongo", 0.0, 0.7))
-	e.healed.connect(func(x, _a): sfx.at("agua", _chest(x), -4.0))
+	e.slammed.connect(func(p): sfx.at("slam", p))
+	e.enraged.connect(_on_enraged)
+	e.healed.connect(func(x, _a): sfx.at("splash", _chest(x), -8.0, 1.3))
 
 
-## Voz de cada um: a Dama chora, o shinobi e quase humano, os grandes rosnam grave.
-func _voice(e: Enemy, id: String, db := 0.0, pitch := 1.0) -> void:
-	var at := _chest(e) + Vector3.UP * 0.4
-	match e.style:
-		"dama":
-			sfx.at("dama_dor" if id != "morto_geme" else "sopro", at, db, 0.85 * pitch)
-		"shinobi":
-			sfx.at("samurai_dor" if id != "morto_geme" else "sopro", at, db - 4.0, 0.8 * pitch)
-		_:
-			sfx.at(id, at, db, pitch / clampf(float(e.data["scale"]), 0.9, 1.35))
+## Cada inimigo tem o seu banco de vozes. kind: attack, alert, pain, death, idle.
+func _voice(e: Enemy, kind: String, db := 0.0) -> AudioStreamPlayer3D:
+	var id: String = VOICE.get(e.style, "ronin") + "_" + kind
+	if not Sfx.SOUNDS.has(id):
+		return null
+	return sfx.at(id, e.global_position + Vector3.UP * 1.6 * float(e.data["scale"]), db)
 
 
 func _on_foe_damaged(e: Enemy, _amount: float) -> void:
-	if not e.hp <= 0.0 and randf() < 0.7:
-		_voice(e, "morto_dor")
+	if e.hp > 0.0 and randf() < 0.75:
+		_voice(e, "pain")
 
 
 func _on_foe_died(e: Enemy) -> void:
-	_voice(e, "morto_morte")
+	_voice(e, "death")
 	var at := e.global_position
-	_later(0.8, func(): sfx.at("tombo", at))
+	_later(0.8, func(): sfx.at("body", at))
 
 
 func _on_foe_woke(e: Enemy) -> void:
 	if e.ambush:
-		if sfx.clock - float(sfx.when.get("susto", -99.0)) > 20.0:
-			sfx.ui("susto")
-	elif not _fighting():
-		sfx.at("espada_choque", _chest(e), -8.0, 0.7)
-	_voice(e, "morto_ataque", 2.0)
+		fear.reduced = reduced
+		if fear.reveal_ambush(sfx.clock):
+			sfx.ui("scare")
+		return  # o shinobi ataca calado: o aviso dele e o aco saindo da bainha
+	# so a primeira voz do grupo; os outros vem em silencio
+	if sfx.clock - last_alert > 1.5:
+		last_alert = sfx.clock
+		_voice(e, "alert")
+
+
+func _on_enraged(e: Enemy) -> void:
+	if e.style != "dama":
+		_voice(e, "alert", 2.0)
+		return
+	if fear.try_fury(e.hp / e.max_hp):
+		sfx.at("fury", _chest(e))
+		duck(4.0, 0.25)
 
 
 func _enemy_step(delta: float) -> void:
@@ -478,61 +764,81 @@ func _enemy_step(delta: float) -> void:
 		if e.state != f["state"]:
 			match e.state:
 				Enemy.State.BLINK:
-					sfx.at("sopro", _chest(e), 3.0, 1.2)
+					f["blink"] = 0
+					sfx.at("lady_out", _chest(e))  # fica onde ela sumiu
 				Enemy.State.DODGE:
-					sfx.at("roupa", _chest(e))
+					sfx.at("cloth", _chest(e))
 				Enemy.State.DOWN:
 					var at: Vector3 = e.global_position
-					_later(0.45, func(): sfx.at("tombo", at))
+					_later(0.45, func(): sfx.at("body", at))
 			f["state"] = e.state
+		if e.state == Enemy.State.BLINK and e.blink_phase == 1 and f["blink"] == 0:
+			# ja esta no lugar novo: avisa uns 0,3 s antes de o ataque comecar
+			f["blink"] = 1
+			if not player.is_dead():
+				sfx.at("lady_in", _chest(e))
+				duck(4.0, 0.25)
 		if e.state == Enemy.State.ATTACK:
-			_cuts(e, f)
+			_attack_sounds(e, f)
 		else:
-			f["cut"] = -1
-			f["id"] = ""
+			f["attack"] = -1.0
 		if e.is_dead():
 			continue
 		if d < STEP_FAR and e.state in [Enemy.State.IDLE, Enemy.State.CHASE] and e.is_on_floor():
-			_feet(e, e.samurai, 1.0 if e.data["armor"] > 0.0 else 0.4)
+			_feet(e, e.samurai, 1.0 if e.data["armor"] > 0.0 else (0.4 if e.style == "ronin" else 0.0))
 		# gemidos de quem esta de guarda; na emboscada, silencio
-		if not e.is_fighting() and not e.ambush and e.style != "dama" and d < 24.0:
+		if not e.is_fighting() and not e.ambush and not e.data.get("boss", false) and d < 22.0:
 			f["groan"] -= delta
 			if f["groan"] <= 0.0:
-				f["groan"] = randf_range(5.0, 13.0)
-				_voice(e, "morto_geme")
+				f["groan"] = randf_range(9.0, 18.0)
+				_voice(e, "idle")
 
 
-## Um assobio de lamina em cada corte do golpe.
-func _cuts(e: Enemy, f: Dictionary) -> void:
-	var t := e.samurai.anim.current_animation_position
-	if f.get("id", "") != e.attack_id:
-		f["id"] = e.attack_id
-		f["cut"] = -1
-		if randf() < 0.6:
-			_voice(e, "morto_ataque")
-	for i in range(int(f["cut"]) + 1, e.windows.size()):
-		if t >= e.windows[i][0] - 0.04:
-			f["cut"] = i
-			sfx.at("corte_ar", _chest(e), 0.0, 1.0 / float(e.data["scale"]) - (0.25 if e.data.get("heavy", false) else 0.0))
-
-
-func _boom(p: Vector3) -> void:
-	sfx.at("estrondo", p)
-	sfx.at("impacto", p, 2.0, 0.7)
+func _attack_sounds(e: Enemy, f: Dictionary) -> void:
+	var a: Dictionary = Enemy.ATTACKS[e.attack_id]
+	if f["attack"] < 0.0 or e.state_time < f["attack"]:
+		# golpe novo. A voz sai uma vez por combo.
+		var fresh: bool = f["attack"] < 0.0
+		f["done"] = {}
+		if e.style == "shinobi":
+			sfx.at("shinobi_warn", _chest(e))
+			duck(3.0, 0.15)
+		if fresh and sfx.clock - float(f["said"]) > 1.8 and (e.style == "dama" or randf() < 0.65):
+			f["said"] = sfx.clock
+			_voice(e, "attack")
+	f["attack"] = e.state_time
+	var heavy: bool = e.data.get("heavy", false) or a["knock"] or e.style == "carnical"
+	var kind := "heavy" if heavy else ("corte_ar" if a.get("multi", false) else "swing")
+	_blade(kind, e.windows, f["done"], e.samurai.anim.current_animation_position, float(a["speed"]) * e.speed_k, _chest(e), 0.0, 0.85 if e.data["scale"] > 1.2 else 1.0)
 
 
 # ------------------------------------------------------------------ castelo
 
+## Trava, descida e choque: tres partes do mesmo ferro, casadas com a grade.
 func _on_gate(closed: bool) -> void:
-	sfx.at("portao", Vector3(0, 24, Encounters.GATE_Z))
+	var at := Vector3(0, 24, Encounters.GATE_Z)
 	if closed:
-		sfx.ui("susto")
+		fear.begin_duel()
+		for id: String in ["musica_abismo", "tension", "batalha"]:
+			level[id] = minf(level[id], 0.12)  # tudo se cala antes do ferro bater
+		duel_wait = 1.25
+		sfx.at("gate_lock", at)
+		sfx.at("gate_drop", at, 0.0, 1.0, 0.26)  # o ultimo elo cai junto com a grade (0,45 s)
+	elif game.encounters.boss_dead:
+		sfx.at("gate_lock", at)
+		sfx.at("gate_open", at)
+
+
+func _on_gate_landed() -> void:
+	sfx.at("gate_hit", Vector3(0, 22.6, Encounters.GATE_Z), -5.0 if reduced else 0.0)
+	duck(4.0, 0.25)
 
 
 func _on_boss_fell() -> void:
+	epoch += 1
 	fight_hold = 0.0
-	hush = 7.0
-	_later(2.5, func(): sfx.ui("flauta", 3.0))
+	hush = 11.0
+	_later(3.4, func(): sfx.ui("victory"))
 
 
 # ------------------------------------------------------------------ passos
@@ -565,9 +871,15 @@ func _step(who: CharacterBody3D, spd: float, armor: float) -> void:
 	var big := 1.0
 	if who is Enemy:
 		big = 1.0 / float(who.data["scale"])
-	sfx.at("passo_" + on, p, db, big)
+	sfx.at(_step_id(on), p, db, big)
 	if armor > 0.0:
 		sfx.at("armadura", p + Vector3.UP * 0.8, db + armor * 3.0, big)
+	elif who == player and on == "madeira" and game.valley:
+		sfx.at("bridge_creak", p, db)  # a tabua cede sob o peso, no maximo a cada 3 s
+
+
+static func _step_id(on: String) -> String:
+	return "step_wet" if on == "molhado" else "passo_" + on
 
 
 func surface(p: Vector3) -> String:
@@ -577,6 +889,8 @@ func surface(p: Vector3) -> String:
 		return "madeira"
 	if p.x < -66.6 and absf(p.z - 108.0) < 1.4:
 		return "madeira"
+	if p.x < -38.0 and p.y < Valley.LAKE.y + 0.35:
+		return "molhado"
 	if p.z > 299.0:
 		return "pedra"
 	if game.valley._path_dist(p.x, p.z) < 2.6 or Vector2(p.x, p.z - 102.0).length() < 14.0:
@@ -588,7 +902,9 @@ func _chest(n: Node) -> Vector3:
 	return (n as Node3D).global_position + Vector3.UP * 1.2 if is_instance_valid(n) else player.global_position
 
 
+## Marca um som para daqui a pouco. Morte, volta e fim do duelo cancelam.
 func _later(sec: float, f: Callable) -> void:
+	var e := epoch
 	get_tree().create_timer(sec, false).timeout.connect(func():
-		if is_inside_tree():
+		if is_inside_tree() and e == epoch:
 			f.call())

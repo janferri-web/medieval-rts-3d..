@@ -256,6 +256,7 @@ func _on_attack_landed(_t: Node, power: float) -> void:
 
 func _toggle_moves() -> void:
 	moves_panel.visible = not moves_panel.visible
+	sound.sfx.ui("ui_accept" if moves_panel.visible else "ui_back")
 	help_time = 0.0
 	help.modulate.a = 0.0
 
@@ -481,17 +482,34 @@ func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
 		b.pressed.connect(_on_inventory_pick.bind(id))
 		box.add_child(b)
 		inv_buttons[id] = b
-	var vols := HBoxContainer.new()
-	vols.add_theme_constant_override("separation", 24)
+	var vols := GridContainer.new()
+	vols.add_theme_constant_override("h_separation", 24)
+	vols.columns = 2
 	vols.add_child(_volume_row("Música", "Musica"))
+	vols.add_child(_volume_row("Ambiente", "Ambiente"))
 	vols.add_child(_volume_row("Efeitos", "Efeitos"))
+	vols.add_child(_volume_row("Vozes", "Vozes"))
 	box.add_child(vols)
 	var close := Button.new()
 	close.text = "Fechar"
 	close.custom_minimum_size = Vector2(200, 60)
 	close.focus_mode = Control.FOCUS_NONE
 	close.pressed.connect(_toggle_inventory)
-	box.add_child(close)
+	var last := HBoxContainer.new()
+	last.add_theme_constant_override("separation", 40)
+	last.add_child(close)
+	var soft := CheckButton.new()
+	soft.name = "SustosReduzidos"
+	soft.text = "Sustos reduzidos"
+	soft.custom_minimum_size = Vector2(300, 60)
+	soft.focus_mode = Control.FOCUS_NONE
+	soft.button_pressed = SoundDirector.reduced
+	soft.toggled.connect(func(on: bool):
+		SoundDirector.reduced = on
+		SoundDirector.save_volume()
+		sound.sfx.ui("ui_accept"))
+	last.add_child(soft)
+	box.add_child(last)
 
 
 ## Linha de volume (fica guardada no celular).
@@ -521,6 +539,7 @@ func _volume_row(text: String, bus: String) -> HBoxContainer:
 
 func _toggle_inventory() -> void:
 	inv_panel.visible = not inv_panel.visible
+	sound.sfx.ui("ui_accept" if inv_panel.visible else "ui_back")
 	help_time = 0.0
 	help.modulate.a = 0.0
 	moves_panel.visible = false
@@ -531,8 +550,10 @@ func _toggle_inventory() -> void:
 func _on_inventory_pick(id: String) -> void:
 	if player.equipped == id:
 		player.unequip()
+		sound.sfx.ui("ui_back")
 	else:
 		player.equip(id)
+		sound.sfx.ui("ui_equip")
 	_update_throw_ui()
 
 
