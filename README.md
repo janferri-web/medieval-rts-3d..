@@ -131,15 +131,26 @@ direito do mouse para a câmera.
 ## Mapa: Val Cinerea (fase 1)
 
 Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,
-com construções medievais dos Alpes. Por enquanto é só para explorar (sem inimigos).
+com construções medievais dos Alpes, inimigos em grupos e um chefe no castelo.
 
 - **Caminho principal (~350 m):** estrada, Aldeia de Cinerea (abandonada, com casas em
   ruínas), bosque, ponte coberta sobre a garganta, subida e o pátio da Rocca Cinerea
-  (castelo em ruínas, futura arena do chefe).
+  (castelo em ruínas, arena do chefe).
 - **Desvios opcionais:** Pasto Alto (celeiro aberto), Lago Smeraldo (píer) e Capela do Bosque.
 - Barrancos naturais seguram o jogador; cair na água devolve para a margem.
 - `scripts/valley.gd` gera tudo por código; `scripts/mesh_kit.gd` monta as formas (cor por
   vértice, um material só). Até ~150 desenhos e ~230 mil triângulos por quadro.
+
+Inimigos (`scripts/encounters.gd`: basta editar a tabela `GROUPS` para mudar os postos):
+
+- 14 comuns em grupos (estrada, pasto, aldeia, lago, bosque, capela, subida), o General Oni
+  na subida e a Dama da Lâmina Fantasma no pátio, com o portão fechado durante a luta.
+- Ficam de guarda ou em ronda; veem de frente e só percebem pelas costas de perto. Um que vê
+  chama o grupo. Desviam de casas e árvores (`scripts/valley_nav.gd`), desistem se o jogador
+  foge e voltam ao posto. Longe do jogador, dormem (não gastam processamento).
+- Pontos de retorno: começo, entrada da aldeia, ponte e portão do castelo. Ao alcançar um pela
+  primeira vez, vida e arremessáveis voltam. Vencer um grupo devolve 30 de vida.
+- Quando o jogador morre, todos voltam, menos a Dama já derrotada.
 
 Texturas (`scripts/map_materials.gd`): todas em duas coleções de 8 camadas, com só 3
 materiais no mapa inteiro. O chão mistura grama, terra, cascalho e rocha e só lê o que

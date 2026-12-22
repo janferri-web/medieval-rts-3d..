@@ -66,6 +66,7 @@ func run() -> void:
 	p = game.player
 	v = game.valley
 	print("montagem: %d ms" % v.build_ms)
+	game.encounters.clear()  # aqui so o terreno; os inimigos tem o map_enemy_test
 	await frames(30)
 	check(p.is_on_floor() and absf(p.global_position.y - v.ground(0, 0)) < 0.2, "comeca de pe na estrada")
 	var seen := {}

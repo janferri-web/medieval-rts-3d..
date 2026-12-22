@@ -15,6 +15,15 @@ func snap(n: String) -> void:
 	var vp := root.get_viewport_rid()
 	print("%s: %d desenhos, %d triangulos" % [n, RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
 	root.get_texture().get_image().save_png("%s/mapa_%s.png" % [out, n])
+## Encontro: o samurai perto do grupo, com os inimigos ja em luta.
+func fight(n: String, x: float, z: float, face_deg: float, secs := 1.2) -> void:
+	if OS.get_cmdline_user_args().size() > 1 and not n.left(2) in OS.get_cmdline_user_args()[1].split(","):
+		return
+	game.encounters.reset()
+	game.player._set_hp(Player.MAX_HP)
+	await at(n, x, z, face_deg)
+	await create_timer(secs).timeout
+	await snap(n)
 func at(n: String, x: float, z: float, face_deg: float, pitch := -0.12) -> void:
 	if OS.get_cmdline_user_args().size() > 1 and not n.left(2) in OS.get_cmdline_user_args()[1].split(","):
 		return
@@ -35,6 +44,7 @@ func run():
 	await create_timer(0.5).timeout
 	print("montagem: %d ms" % game.valley.build_ms)
 	game.help_time = 0.01
+	game.encounters.clear()
 	await at("01_estrada", 0, 0, 5)
 	await at("02_pasto", 26, 36, 60)
 	await at("03_entrada_aldeia", -1, 70, 5)
@@ -49,6 +59,15 @@ func run():
 	await at("12_subida", -13, 262, 40)
 	await at("13_portao", 0, 292, 0, -0.02)
 	await at("14_patio", 0, 308, 0, -0.02)
+	await fight("20_luta_estrada", -5, 47, 5)
+	await fight("21_luta_aldeia", -2, 86, 10)
+	await fight("22_luta_bosque", 34, 146, 10)
+	await fight("23_luta_general", -14, 263, 20)
+	await fight("24_luta_dama", 0, 318, 0)
+	if OS.get_cmdline_user_args().size() > 1 and not "15" in OS.get_cmdline_user_args()[1]:
+		quit()
+		return
+	game.encounters.clear()
 	game.controls.visible = false
 	var cam := Camera3D.new()
 	cam.far = 1500

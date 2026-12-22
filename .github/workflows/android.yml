@@ -121,6 +121,9 @@ jobs:
       - name: Walk the whole map automatically (main path, side areas, banks, water, slopes)
         run: godot --headless --fixed-fps 60 -s res://tests/map_test.gd
 
+      - name: Map enemies automatically (guard, sight, pathing, respawn, castle boss)
+        run: godot --headless --fixed-fps 60 -s res://tests/map_enemy_test.gd
+
       - name: Export APK
         run: |
           set -e

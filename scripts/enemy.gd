@@ -9,6 +9,7 @@ signal damaged(enemy: Enemy, amount: float)
 signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
 signal healed(enemy: Enemy, amount: float)
+signal woke(enemy: Enemy)  # percebeu o jogador (so no mapa)
 
 enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE }
 
@@ -131,6 +132,26 @@ var cyc_angle := 0.0
 var cyc_radius := 0.0
 var cyc_flying := false  # ja foi arremessado, caindo
 var cyc_spin := 0.0
+# Mapa: guarda o posto, percebe o jogador, desvia dos obstaculos e volta para casa
+enum Mind { FIGHT, GUARD, HOME }
+const LEASH := 34.0  # ate onde persegue, a partir do posto
+const LOSE := 24.0  # desiste se o jogador ficar mais longe que isso
+var nav: ValleyNav = null  # null = dojo (briga direto, em linha reta)
+var mind := Mind.FIGHT
+var group_id := ""
+var sight := 13.0
+var leash := LEASH
+var ambush := false
+var keep_fighting := false  # chefe com o portao fechado: nunca desiste
+var asleep := false
+var home := Vector3.ZERO
+var home_facing := 0.0
+var patrol := []  # pontos da ronda
+var patrol_i := 0
+var look_t := 0.0
+var steer_t := 0.0
+var steer_to := Vector3.ZERO
+var running := false
 
 
 func _ready() -> void:
@@ -334,6 +355,9 @@ func _physics_process(delta: float) -> void:
 					queue_free()
 			samurai.rotation.y = facing
 			return
+	if nav and global_position.y < Valley.DEEP_Y:
+		_damage(hp)  # caiu na agua
+		return
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -357,21 +381,159 @@ func _brake(delta: float, k := 18.0) -> void:
 	velocity.z = move_toward(velocity.z, 0.0, k * delta)
 
 
+## Poe o inimigo de guarda no mapa (posicao atual = posto).
+func guard_post(n: ValleyNav, id: String, face: float, opt: Dictionary) -> void:
+	nav = n
+	group_id = id
+	mind = Mind.GUARD
+	home = position
+	home_facing = face
+	facing = face
+	samurai.rotation.y = face
+	ambush = opt.get("ambush", false)
+	if ambush:
+		sight = 9.0
+	if opt.has("patrol"):
+		var q := nav.nearest(Vector3(opt["patrol"].x, 0, opt["patrol"].y))
+		patrol = [Vector3(q.x, home.y, q.y), home]
+	look_t = randf() * 0.2
+
+
+func is_fighting() -> bool:
+	return mind == Mind.FIGHT
+
+
+func wake() -> void:
+	if mind == Mind.FIGHT or state == State.DEAD:
+		return
+	mind = Mind.FIGHT
+	cooldown = maxf(cooldown, 0.5)
+	woke.emit(self)
+
+
+## Longe do jogador: some e para de gastar processamento.
+func set_asleep(on: bool) -> void:
+	asleep = on
+	visible = not on
+	process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	if on:
+		if mind != Mind.GUARD:
+			global_position = home + Vector3.UP * 0.05
+			_at_home()
+		_set_state(State.IDLE)
+		velocity = Vector3.ZERO
+		push = Vector3.ZERO
+		samurai.rotation = Vector3(0, facing, 0)
+		samurai.play("Sword_Idle", 0.0)
+
+
+func _at_home() -> void:
+	mind = Mind.GUARD
+	facing = home_facing
+	hp = max_hp
+	patrol_i = 0
+
+
+func _sees_player(to: Vector3, dist: float) -> bool:
+	if not _player_alive() or dist > sight:
+		return false
+	# pelas costas so percebe bem de perto
+	if not ambush and dist > 3.5 and forward().dot(to / dist) < 0.15:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.6, player.global_position + Vector3.UP * 1.3, 1, [player.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## De guarda ou voltando ao posto. Devolve true se cuidou do quadro.
+func _guard_think(to: Vector3, dist: float, delta: float) -> bool:
+	if mind == Mind.FIGHT:
+		if keep_fighting or not _player_alive():
+			return false
+		if dist < LOSE and global_position.distance_to(home) < leash:
+			return false
+		mind = Mind.HOME
+	look_t -= delta
+	if look_t <= 0.0:
+		look_t = 0.2
+		var near_home := mind == Mind.GUARD or global_position.distance_to(home) < leash * 0.6
+		if near_home and _sees_player(to, dist):
+			wake()
+			return false
+	var goal := home
+	if mind == Mind.GUARD:
+		if patrol.is_empty():
+			_stand(delta)
+			facing = lerp_angle(facing, home_facing, clampf(delta * 3.0, 0.0, 1.0))
+			return true
+		goal = patrol[patrol_i]
+	var left := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
+	if left < 0.6:
+		if mind == Mind.HOME:
+			_at_home()
+		elif state != State.IDLE:
+			_stand(delta)
+		elif state_time > 2.5:
+			patrol_i = (patrol_i + 1) % patrol.size()
+		else:
+			_stand(delta)
+		return true
+	if mind == Mind.GUARD and state == State.IDLE and state_time < 2.5:
+		_stand(delta)
+		return true
+	var dir := _steer(goal, delta)
+	_face(dir, delta, 5.0)
+	_walk(dir, 1.1, delta)
+	if state != State.CHASE:
+		_set_state(State.CHASE)
+		samurai.play("Walk", 0.25, 0.85)
+		running = false
+	return true
+
+
+func _stand(delta: float) -> void:
+	_brake(delta)
+	if state != State.IDLE:
+		_set_state(State.IDLE)
+		samurai.play("Sword_Idle", 0.3)
+
+
+func _walk(dir: Vector3, spd: float, delta: float) -> void:
+	velocity.x = move_toward(velocity.x, dir.x * spd, 12.0 * delta)
+	velocity.z = move_toward(velocity.z, dir.z * spd, 12.0 * delta)
+
+
+## Direcao para chegar ao alvo desviando de casas, arvores e cercas.
+func _steer(goal: Vector3, delta: float) -> Vector3:
+	steer_t -= delta
+	var d := steer_to - global_position
+	d.y = 0.0
+	if steer_t <= 0.0 or d.length() < 0.35:
+		steer_t = randf_range(0.25, 0.4)
+		steer_to = nav.next_point(global_position, goal)
+		d = steer_to - global_position
+		d.y = 0.0
+	return d.normalized() if d.length() > 0.15 else Vector3.ZERO
+
+
 func _think(to: Vector3, dist: float, delta: float) -> void:
+	if nav and _guard_think(to, dist, delta):
+		return
 	if not _player_alive():
 		_brake(delta)
 		if state != State.IDLE:
 			_set_state(State.IDLE)
 			samurai.play("Sword_Idle", 0.4)
 		return
-	_face(to, delta)
+	var free := nav == null or nav.clear(global_position, player.global_position)
+	if free:
+		_face(to, delta)
 	if data.get("ghost", false) and blink_cd <= 0.0 and cooldown <= 0.0 and dist > 4.0 and attackers < MAX_ATTACKERS:
 		_start_blink()
 		return
 	if data.get("drunk", false) and drink_cd <= 0.0 and hp < max_hp * 0.75 and dist > 2.6:
 		_start_drink()
 		return
-	var choice := _pick_attack(dist)
+	var choice := _pick_attack(dist) if free else ""
 	if choice != "" and cooldown <= 0.0 and attackers < MAX_ATTACKERS:
 		_start_attack(choice)
 		return
@@ -386,17 +548,28 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		d.y = 0.0
 		if d.length() < 1.3 and d.length() > 0.01:
 			sep += d.normalized() * (1.3 - d.length())
-	if dist > want_dist:
+	if not free:
+		dir = _steer(player.global_position, delta)
+		_face(dir, delta)
+	if dist > want_dist or (not free and dir != Vector3.ZERO):
 		var spd: float = data["speed"]
+		# no mapa ha espaco para fugir: de longe, corre atras
+		var run := nav != null and dist > (4.0 if running else 6.0)
+		if run:
+			spd = clampf(spd * 2.0, 2.6, 4.2)
 		var mv := (dir + sep).normalized() * spd
 		if data.get("drunk", false):
 			# anda torto: um passo para cada lado
 			mv += Vector3(dir.z, 0, -dir.x) * sin(sway_t * 2.2) * 0.9
 		velocity.x = move_toward(velocity.x, mv.x, 12.0 * delta)
 		velocity.z = move_toward(velocity.z, mv.z, 12.0 * delta)
-		if state != State.CHASE:
+		if state != State.CHASE or run != running:
 			_set_state(State.CHASE)
-			samurai.play(data["gait"], 0.25, data["gait_speed"])
+			running = run
+			if run:
+				samurai.play("Jog_Fwd", 0.25, spd / 2.8)
+			else:
+				samurai.play(data["gait"], 0.25, data["gait_speed"])
 	else:
 		velocity.x = move_toward(velocity.x, sep.x * 1.5, 12.0 * delta)
 		velocity.z = move_toward(velocity.z, sep.z * 1.5, 12.0 * delta)
@@ -648,6 +821,7 @@ func hit(from_dir: Vector3, power: float) -> bool:
 
 
 func _damage(amount: float) -> void:
+	wake()
 	hp = maxf(hp - amount, 0.0)
 	damaged.emit(self, amount)
 	if data.get("enrage", data.get("heavy", false)) and not enrage and hp > 0.0 and hp < max_hp * 0.5:
@@ -724,11 +898,7 @@ func _blink_step(_delta: float) -> void:
 				blink_phase = 1
 				state_time = 0.0
 				if _player_alive():
-					var behind: Vector3 = player.global_position - player.forward() * 1.7
-					behind.x = clampf(behind.x, -5.5, 5.5)
-					behind.z = clampf(behind.z, -5.5, 5.5)
-					behind.y = global_position.y
-					global_position = behind
+					global_position = _blink_spot()
 					var to := _to_player()
 					if to.length() > 0.01:
 						facing = atan2(to.x, to.z)
@@ -744,6 +914,21 @@ func _blink_step(_delta: float) -> void:
 					_start_attack("quick")
 				else:
 					_set_state(State.IDLE)
+
+
+## Atras do jogador; no mapa, so onde da para pisar (senao tenta dos lados).
+func _blink_spot() -> Vector3:
+	var at: Vector3 = player.global_position
+	var back: Vector3 = player.forward() * -1.7
+	if nav == null:
+		var p := at + back
+		return Vector3(clampf(p.x, -5.5, 5.5), global_position.y, clampf(p.z, -5.5, 5.5))
+	for a in [0.0, 0.8, -0.8, 1.6, -1.6, PI]:
+		var p: Vector3 = at + back.rotated(Vector3.UP, a)
+		if nav.is_open(p) and nav.clear(at, p):
+			p.y = Ground.y(self, p, at.y) + 0.05
+			return p
+	return global_position
 
 
 func _knockdown(dir: Vector3) -> void:
@@ -772,7 +957,7 @@ func _die() -> void:
 
 func _update_bar() -> void:
 	var boss: bool = data.get("boss", false)
-	bar.visible = state != State.DEAD and (hp < max_hp or boss)
+	bar.visible = state != State.DEAD and (hp < max_hp or boss) and mind == Mind.FIGHT
 	bar_mat.set_shader_parameter("fill", hp / max_hp)
 
 

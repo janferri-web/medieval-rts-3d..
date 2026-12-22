@@ -3,7 +3,7 @@ extends Node3D
 ## Modo de jogo: o samurai no dojo.
 ##  combate - ondas de guerreiros zumbis
 ##  treino  - bonecos de palha
-##  mapa    - Val Cinerea (fase 1), por enquanto so para explorar
+##  mapa    - Val Cinerea (fase 1): inimigos em grupos e a Dama no castelo
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
 ## Modo da proxima vez que a cena abrir (o botao Treino/Combate troca).
@@ -36,6 +36,7 @@ const DUMMY_SPOTS := [Vector3(-2.2, 0, 2.5), Vector3(2.2, 0, 2.5), Vector3(0, 0,
 var mode := ""
 var dojo: Dojo
 var valley: Valley  # so no modo mapa
+var encounters: Encounters  # inimigos do mapa
 var zone := ""
 var safe_pos := Vector3.ZERO  # ultimo lugar firme (para voltar se cair na agua)
 var safe_time := 0.0
@@ -144,9 +145,12 @@ func _ready() -> void:
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
 	player.essence_changed.connect(func(v, m): ess_fill.size.x = 300.0 * v / m)
 	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
-	player.auto_refill = mode in ["treino", "mapa"]
+	player.auto_refill = mode == "treino"
 	if valley:
 		rig.cam.far = 1100.0  # as montanhas ficam longe
+		encounters = Encounters.new()
+		encounters.game = self
+		add_child(encounters)
 	_update_throw_ui()
 	if mode in ["combate", "chefe"]:
 		wave_pause = 1.5
@@ -318,6 +322,16 @@ func _map_step(delta: float) -> void:
 	if fps_time > 0.5:
 		fps_time = 0.0
 		fps_label.text = "%d fps" % Engine.get_frames_per_second()
+	var boss := encounters.active_boss()
+	boss_box.visible = boss != null
+	if boss:
+		boss_name.text = boss.display_name()
+		boss_fill.size.x = 520.0 * boss.hp / boss.max_hp
+	if respawn_time > 0.0:
+		respawn_time -= delta
+		if respawn_time <= 0.0:
+			_map_respawn()
+		return
 	if sinking:
 		return
 	if p.y < Valley.DEEP_Y:
@@ -327,6 +341,24 @@ func _map_step(delta: float) -> void:
 	if safe_time <= 0.0 and player.is_on_floor() and p.y > Valley.LAKE.y + 0.3 and valley.walk_dist(p.x, p.z) < 0.5:
 		safe_time = 0.4
 		safe_pos = p
+
+
+## Morreu no mapa: volta ao ultimo ponto de retorno e os inimigos tambem voltam.
+func _map_respawn() -> void:
+	sinking = true
+	var tw := create_tween()
+	tw.tween_property(black, "color:a", 1.0, 0.35)
+	await tw.finished
+	safe_pos = encounters.checkpoint_pos()
+	player.global_position = safe_pos
+	player.velocity = Vector3.ZERO
+	player.facing = 0.0
+	player.revive()
+	rig.follow = safe_pos
+	rig.yaw = PI
+	encounters.reset()
+	sinking = false
+	create_tween().tween_property(black, "color:a", 0.0, 0.6)
 
 
 func _sink() -> void:
@@ -477,7 +509,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	hp_fill.position = Vector2(2, 2)
 	hp_fill.size = Vector2(300, 18)
 	hp_holder.add_child(hp_fill)
-	hp_holder.visible = mode in ["combate", "chefe"]
+	hp_holder.visible = mode in ["combate", "chefe", "mapa"]
 	# Essencia: barra branco-esverdeada embaixo da vida (tecnicas de vento)
 	var ess_holder := Control.new()
 	ess_holder.custom_minimum_size = Vector2(304, 12)
@@ -504,7 +536,6 @@ func _build_hud(layer: CanvasLayer) -> void:
 	hits_label = Label.new()
 	hits_label.text = "Golpes: 0" if mode == "treino" else "Abates: 0"
 	_shadow(hits_label)
-	hits_label.visible = valley == null
 	info.add_child(hits_label)
 	if valley:
 		fps_label = Label.new()
