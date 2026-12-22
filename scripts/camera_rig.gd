@@ -34,8 +34,9 @@ func _ready() -> void:
 	cam.current = true
 	# luz suave que acompanha a camera (o samurai e muito escuro)
 	var fill := OmniLight3D.new()
-	fill.light_color = Color(1.0, 0.92, 0.85)
-	fill.light_energy = 0.8
+	fill.light_color = Color(0.72, 0.82, 1.0)
+	fill.light_energy = 0.9
+	fill.light_cull_mask = 2  # so personagens
 	fill.omni_range = 9.0
 	fill.position = Vector3(0.6, 0.6, 0)
 	cam.add_child(fill)

@@ -15,7 +15,7 @@ func check(c: bool, msg: String) -> void:
 
 
 func _initialize() -> void:
-	game = load("res://scenes/main.tscn").instantiate()
+	game = load("res://tests/arena/arena.gd").new()
 	game.mode = "arena"
 	root.add_child(game)
 	run()

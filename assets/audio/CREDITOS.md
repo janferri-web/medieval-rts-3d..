@@ -13,7 +13,7 @@ Preparadas por `tools/audio/pack.py` (corte, volume e loops).
 | música da ponte, subida e castelo | Lost | congusbongus |
 | tensão com inimigo por perto | Atmoseerie | Independent.nu |
 | música da Dama | Epic Boss Battle | Juhani Junkala (SubspaceAudio) |
-| rio, noite, passos na mata | CC0 Nature & Ambience Pack | AustralWaves / yorgen |
+| rio, noite, fogo, passos na mata | CC0 Nature & Ambience Pack | AustralWaves / yorgen |
 | espada no ar | swishes | artisticdude |
 | choque de espadas, impactos | sword clash, impact | StarNinjas |
 | parry, bainha, botas | sword and leather sounds | Vehicle |

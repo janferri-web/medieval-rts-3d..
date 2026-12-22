@@ -33,7 +33,7 @@ func _spawn_all() -> void:
 	var p := game.player.global_position
 	var f := game.player.forward()
 	var at := p + f * 1.5 + Vector3.UP
-	for k in ["spark", "ring", "cut", "glint"]:
+	for k in ["spark", "dust", "cut", "glint"]:
 		FxBurst.spawn(self, k, at, Color(1, 0.8, 0.5, 0.5))
 	var cyc := WindCyclone.spawn(self, p + f * 2.0, f, game.player, [])
 	cyc.sound.stop()
@@ -45,7 +45,6 @@ func _spawn_all() -> void:
 	w.setup(at, f, 1.0, 1.0, [])
 	add_child(w)
 	Thrown.blood(self, at, f, 2)
-	Thrown.damage_number(self, game.player, 1.0)
 	for id: String in Throwables.ORDER:
 		var path := Throwables.DIR + id + ".glb"
 		_keep[path] = load(path)

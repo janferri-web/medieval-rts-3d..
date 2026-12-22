@@ -360,8 +360,7 @@ func _impact(tg: Node) -> void:
 		return
 	hits += 1
 	FxBurst.spawn(parent, "cut", p, CORE_COLOR, 1.0)
-	Thrown.blood(parent, p, dir, 7, 0.35)
-	Thrown.damage_number(parent, tg, power)
+	Thrown.blood(parent, p, dir, 7)
 	var burst := _leaf_emitter(true, 6)
 	parent.add_child(burst)
 	burst.global_position = p

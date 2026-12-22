@@ -174,7 +174,6 @@ func _impact(tg: Node, p: Vector3) -> void:
 		blocked.emit(tg)
 		return
 	Thrown.blood(get_parent(), p, dir)
-	Thrown.damage_number(get_parent(), tg, power)
 	landed.emit(tg, power)
 	if data.get("pierce", false):
 		return
@@ -260,9 +259,8 @@ func _embed() -> float:
 	return tip - 0.04 if data["kind"] == "kunai" else tip * 0.45
 
 
-## Sangue estilizado: clarao vermelho e gotas que espirram para tras do golpe.
-static func blood(parent: Node, p: Vector3, dir: Vector3, drops := 8, flash := 0.5) -> void:
-	FxBurst.spawn(parent, "spark", p, Color(0.9, 0.05, 0.03), flash)
+## Sangue estilizado: gotas que espirram para tras do golpe.
+static func blood(parent: Node, p: Vector3, dir: Vector3, drops := 8) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.55, 0.02, 0.02)
 	mat.roughness = 0.35
@@ -272,21 +270,6 @@ static func blood(parent: Node, p: Vector3, dir: Vector3, drops := 8, flash := 0
 		drop.vel = (dir * randf_range(1.0, 2.5) + Vector3(randf_range(-1.2, 1.2), randf_range(0.5, 2.2), randf_range(-1.2, 1.2)))
 		drop.mat = mat
 		parent.add_child(drop)
-
-
-static func damage_number(parent: Node, tg: Node, power: float) -> void:
-	var l := FloatText.new()
-	l.text = "-%d" % int(round(power * Enemy.DAMAGE_PER_POWER))
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.fixed_size = true
-	l.pixel_size = 0.0011
-	l.font_size = 56
-	l.outline_size = 14
-	l.modulate = Color(1.0, 0.3, 0.2)
-	l.outline_modulate = Color(0, 0, 0, 0.9)
-	parent.add_child(l)
-	l.global_position = (tg as Node3D).global_position + Vector3(randf_range(-0.45, 0.45), randf_range(1.45, 1.75), 0)
 
 
 ## Gota de sangue: cai e some.
@@ -314,17 +297,4 @@ class Blood extends MeshInstance3D:
 			vel = Vector3.ZERO
 			scale = Vector3(1.3, 0.08, 1.3)
 		if life > 1.2:
-			queue_free()
-
-
-## Numero de dano subindo e sumindo.
-class FloatText extends Label3D:
-	var life := 0.0
-
-	func _process(delta: float) -> void:
-		life += delta
-		position.y += 0.7 * delta
-		modulate.a = clampf(1.4 - life * 1.6, 0.0, 1.0)
-		outline_modulate.a = modulate.a
-		if life > 0.9:
 			queue_free()

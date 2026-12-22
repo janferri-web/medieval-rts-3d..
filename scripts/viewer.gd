@@ -6,7 +6,6 @@ const SPEEDS := [1.0, 0.5, 0.25]
 const SPEED_LABELS := ["Vel 1x", "Vel 0.5x", "Vel 0.25x"]
 const SWORD_MODES := ["Auto", "Mão", "Bainha"]
 
-var dojo: Dojo
 var samurai: Samurai
 var cam: Camera3D
 var entries: Array = []
@@ -41,8 +40,7 @@ var scrubbing := false
 
 
 func _ready() -> void:
-	dojo = Dojo.new()
-	add_child(dojo)
+	_stage()
 	samurai = Samurai.new()
 	add_child(samurai)
 	cam = Camera3D.new()
@@ -65,6 +63,37 @@ func _ready() -> void:
 	_build_ui()
 	index = 0
 	_play_current()
+
+
+## Fundo escuro e chao liso: so o samurai aparece.
+func _stage() -> void:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.03, 0.04, 0.06)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.45, 0.55, 0.75)
+	e.ambient_light_energy = 0.5
+	e.fog_enabled = true
+	e.fog_light_color = e.background_color
+	e.fog_density = 0.09
+	var we := WorldEnvironment.new()
+	we.environment = e
+	add_child(we)
+	var floor_mesh := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(60, 60)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.13, 0.13, 0.15)
+	pm.material = m
+	floor_mesh.mesh = pm
+	add_child(floor_mesh)
+	var key := DirectionalLight3D.new()
+	key.basis = Basis.looking_at(Vector3(-0.5, -1.0, -0.7), Vector3.UP)
+	key.light_color = Color(1.0, 0.9, 0.78)
+	key.light_energy = 1.2
+	key.shadow_enabled = true
+	key.directional_shadow_max_distance = 20.0
+	add_child(key)
 
 
 func _process(delta: float) -> void:

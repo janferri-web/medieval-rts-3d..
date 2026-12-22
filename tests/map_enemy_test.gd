@@ -18,7 +18,6 @@ func check(c: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
-	game.mode = "mapa"
 	root.add_child(game)
 	run()
 

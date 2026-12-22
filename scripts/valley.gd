@@ -40,6 +40,18 @@ const ZONES := {
 	"Rocca Cinerea": Vector4(0, 324, 27, 22),
 }
 
+## Tochas de pe: (x, z).
+const TORCHES := [
+	Vector2(-3.4, 7), Vector2(7.6, 21), Vector2(1.2, 36), Vector2(-8.6, 48), Vector2(-3.6, 68), Vector2(3.6, 77),  # estrada
+	Vector2(30, 34), Vector2(43, 43),  # pasto
+	Vector2(-6.5, 92), Vector2(5.5, 107), Vector2(-9, 107), Vector2(10, 95.5), Vector2(-4.6, 118.5), Vector2(15.5, 116),  # aldeia
+	Vector2(-38, 107), Vector2(-64.5, 104.8),  # lago
+	Vector2(30.5, 134), Vector2(24, 185),  # bosque
+	Vector2(66, 175.5), Vector2(73, 167),  # capela
+	Vector2(-3.5, 206), Vector2(3.5, 206), Vector2(3.4, 248), Vector2(-15.8, 262), Vector2(-1, 283.5),  # ponte e subida
+	Vector2(-12, 314), Vector2(12, 314), Vector2(-14, 329), Vector2(14, 329),  # patio do castelo
+]
+
 ## O alfa e a camada de textura / 10 (MapMaterials); 1.0 = sem textura.
 const ROCK := Color(0.56, 0.52, 0.47, 0.2)
 const SCREE := Color(0.66, 0.61, 0.55, 0.2)
@@ -57,6 +69,8 @@ var zone_list: Array = []
 var rows: Array = []  # alturas por linha da grade
 var drows: Array = []  # distancia ate a area de andar
 var solids: StaticBody3D  # colisao das construcoes, arvores e pedras
+var torches: Torches
+var lit_n := 0
 var build_ms := 0
 
 
@@ -82,6 +96,7 @@ func _ready() -> void:
 	_water()
 	_village()
 	_landmarks()
+	_torches()
 	_nature()
 	build_ms = Time.get_ticks_msec() - t0
 
@@ -383,7 +398,7 @@ func _tower(k: MeshKit, x: float, z: float, r: float, h: float) -> void:
 func _water() -> void:
 	var lake := PlaneMesh.new()
 	lake.size = Vector2(LAKE_R * 2.4, LAKE_R * 2.9)
-	_water_plane(lake, LAKE, Color(0.05, 0.3, 0.31, 0.93))
+	_water_plane(lake, LAKE, Color(0.03, 0.09, 0.13, 0.95))
 	# rio: faixa que acompanha a curva da garganta
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -399,7 +414,7 @@ func _water() -> void:
 			var a := i * 2
 			ix.append_array([a, a + 2, a + 1, a + 2, a + 3, a + 1])
 	var m := _surface(v, n, c, ix).mesh
-	_water_plane(m, Vector3.ZERO, Color(0.22, 0.48, 0.5, 0.9))
+	_water_plane(m, Vector3.ZERO, Color(0.08, 0.17, 0.22, 0.92))
 
 
 func _water_plane(m: Mesh, p: Vector3, col: Color) -> void:
@@ -408,8 +423,8 @@ func _water_plane(m: Mesh, p: Vector3, col: Color) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.roughness = 0.2
 	mat.metallic_specular = 0.12
-	mat.emission_enabled = true  # turquesa das aguas de degelo
-	mat.emission = Color(0.02, 0.1, 0.1)
+	mat.emission_enabled = true  # reflexo do ceu
+	mat.emission = Color(0.004, 0.014, 0.022)
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.material_override = mat
@@ -418,43 +433,96 @@ func _water_plane(m: Mesh, p: Vector3, col: Color) -> void:
 	add_child(mi)
 
 
-## Fim de tarde: sol baixo atras de quem anda, rochas rosadas a frente.
+const SKY := """
+shader_type sky;
+uniform vec3 moon_dir;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void sky() {
+	vec3 d = EYEDIR;
+	float up = max(d.y, 0.0);
+	vec3 col = mix(vec3(0.026, 0.04, 0.07), vec3(0.003, 0.006, 0.016), pow(up, 0.45));
+	float m = dot(d, moon_dir);
+	// nuvens rasgadas, claras perto da lua
+	vec2 q = d.xz / (up + 0.18);
+	float c = noise(q * 1.6) * 0.55 + noise(q * 3.7 + 4.0) * 0.3 + noise(q * 8.0) * 0.15;
+	c = smoothstep(0.42, 0.78, c) * smoothstep(0.0, 0.12, up);
+	float halo = pow(max(m, 0.0), 24.0);
+	// estrelas
+	vec2 sp = d.xz / (up + 0.35) * 70.0;
+	float h = hash(floor(sp));
+	float star = step(0.988, h) * smoothstep(0.35, 0.0, length(fract(sp) - 0.5)) * smoothstep(0.04, 0.3, up);
+	col += vec3(0.7, 0.8, 1.0) * star * (h - 0.985) * 40.0 * (1.0 - c);
+	// lua cheia com manchas
+	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), moon_dir));
+	vec2 mp = vec2(dot(d, right), dot(d, cross(moon_dir, right))) / 0.042;
+	float disc = smoothstep(1.0, 0.94, length(mp)) * step(0.0, m);
+	vec3 face = vec3(0.6, 0.64, 0.7) * (0.55 + 0.6 * noise(mp * 2.3 + 7.0));
+	col = mix(col, face, disc);
+	col += vec3(0.12, 0.17, 0.27) * halo * 0.5;
+	col = mix(col, vec3(0.014, 0.02, 0.036) + vec3(0.14, 0.18, 0.26) * halo, c * 0.75);
+	COLOR = col;
+}
+"""
+const MOON := Vector3(-0.36, 0.3, 0.88)  # onde a lua aparece: por cima do caminho
+
+
+## Noite de lua cheia: luz fria e fraca, nevoa azulada; o calor vem das tochas.
 func _environment() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.2, 0.33, 0.55)
-	sky_mat.sky_horizon_color = Color(0.86, 0.66, 0.55)
-	sky_mat.sky_curve = 0.18
-	sky_mat.ground_horizon_color = Color(0.7, 0.56, 0.5)
-	sky_mat.ground_bottom_color = Color(0.25, 0.24, 0.24)
-	sky_mat.sun_angle_max = 18.0
+	var sh := Shader.new()
+	sh.code = SKY
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = sh
+	sky_mat.set_shader_parameter("moon_dir", MOON.normalized())
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.75
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.3, 0.4, 0.62)
+	e.ambient_light_energy = 0.2
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.68, 0.57, 0.56)
-	e.fog_density = 0.0011
+	e.fog_light_color = Color(0.036, 0.052, 0.086)
+	e.fog_density = 0.011
 	e.fog_sky_affect = 0.0
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.1
-	e.adjustment_saturation = 0.82
-	e.tonemap_exposure = 0.88
+	e.adjustment_contrast = 1.06
+	e.adjustment_saturation = 0.85
 	var we := WorldEnvironment.new()
 	we.environment = e
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.basis = Basis.looking_at(Vector3(0.62, -0.42, 0.66), Vector3.UP)
-	sun.light_color = Color(1.0, 0.82, 0.62)
-	sun.light_energy = 1.7
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 60.0
-	add_child(sun)
+	# a luz vem do lado da lua, porem mais de cima, para alcancar o vale
+	var moon := DirectionalLight3D.new()
+	moon.basis = Basis.looking_at(Vector3(0.66, -0.72, -0.4), Vector3.UP)
+	moon.light_color = Color(0.56, 0.7, 1.0)
+	moon.light_energy = 0.36
+	moon.shadow_enabled = true
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_max_distance = 60.0
+	add_child(moon)
+
+
+## Tochas ao longo do caminho e nos lugares importantes. No bosque sao
+## raras: ali o escuro faz parte.
+func _torches() -> void:
+	torches = Torches.new()
+	var k := MeshKit.new()
+	for t: Vector2 in TORCHES:
+		var at := Vector3(t.x, ground(t.x, t.y), t.y)
+		torches.spots.append(Torches.post(k, at))
+		_solid_round(at, 0.12, 2.0)
+	for s in [-1.0, 1.0]:
+		var gate := Vector3(s * 2.9, 25.0, 324.0 - 24.0 * cos(deg_to_rad(15.0)) - 1.22)
+		torches.spots.append(Torches.wall(k, gate, Vector3(0, 0, -1)))
+		torches.spots.append(Torches.wall(k, Vector3(s * 2.2, 24.6, 334.25), Vector3(0, 0, -1)))
+	_place(k, 0, 0, 0.0, 0.0)
+	add_child(torches)
 
 
 # ------------------------------------------------------------------ construcoes
@@ -492,7 +560,9 @@ func _window(k: MeshKit, p: Vector3, yaw: float, shutter: Color) -> void:
 	var keep := k.xf
 	k.xf = keep * Transform3D(Basis(Vector3.UP, yaw), p)
 	k.box(Vector3(0.95, 1.15, 0.1), Vector3.ZERO, WOOD.lightened(0.1))
-	k.box(Vector3(0.75, 0.95, 0.14), Vector3.ZERO, Color(0.1, 0.1, 0.12))
+	lit_n += 1
+	var lit := lit_n % 11 == 4  # alguem ficou acordado...
+	k.box(Vector3(0.75, 0.95, 0.14), Vector3.ZERO, Color(0.9, 0.4, 0.12, 0.9) if lit else Color(0.05, 0.05, 0.07))
 	k.box(Vector3(0.06, 0.95, 0.17), Vector3.ZERO, WOOD)
 	for s in [-1.0, 1.0]:
 		k.box(Vector3(0.42, 1.1, 0.07), Vector3(s * 0.7, 0, 0.03), shutter)

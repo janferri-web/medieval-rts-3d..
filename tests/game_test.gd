@@ -14,7 +14,7 @@ func check(c: bool, msg: String) -> void:
 
 
 func _initialize() -> void:
-	game = load("res://scenes/main.tscn").instantiate()
+	game = load("res://tests/arena/arena.gd").new()
 	game.mode = "treino"
 	root.add_child(game)
 	run()
@@ -73,9 +73,9 @@ func run() -> void:
 	check(p.loco_anim == "Sword_Idle" and Vector2(p.velocity.x, p.velocity.z).length() < 0.2, "solta o joystick = para em guarda")
 
 	# --- combo leve no boneco da frente
-	var target: Dummy = game.dummies[2]
+	var target: Node3D = game.dummies[2]
 	await place(target.global_position - Vector3(0, 0, 1.3), 0.0)
-	var hits0 := target.hits
+	var hits0: int = target.hits
 	p.press("square")
 	await wait(0.3)
 	p.press("square")

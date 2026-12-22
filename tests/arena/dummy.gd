@@ -1,4 +1,3 @@
-class_name Dummy
 extends StaticBody3D
 ## Boneco de treino (makiwara): balanca e pisca quando leva um golpe.
 

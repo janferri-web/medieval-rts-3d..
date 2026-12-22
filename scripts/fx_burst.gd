@@ -2,9 +2,11 @@ class_name FxBurst
 extends Node3D
 ## Efeitos curtos feitos por codigo (sem texturas):
 ##  spark  - clarao com raios no ponto de impacto (defesa, corte)
-##  ring   - anel de choque no chao (queda do oni, inimigo surgindo)
+##  dust   - poeira que levanta do chao (queda do oni, pancada de chefe)
 ##  glint  - brilho de aviso antes do ataque do inimigo
 ##  cut    - corte em X no inimigo (Kamaitachi): dois riscos que se abrem
+
+static var _dot: GradientTexture2D
 
 var kind := "spark"
 var color := Color(1.0, 0.8, 0.5)
@@ -43,13 +45,7 @@ func _ready() -> void:
 	match kind:
 		"spark":
 			life = 0.16
-			var core := MeshInstance3D.new()
-			var sm := SphereMesh.new()
-			sm.radius = 0.09 * size
-			sm.height = 0.18 * size
-			core.mesh = sm
-			core.material_override = _mat()
-			add_child(core)
+			_mat()
 			# raios em direcoes aleatorias
 			for i in 7:
 				var ray := MeshInstance3D.new()
@@ -62,30 +58,26 @@ func _ready() -> void:
 				ray.position = d * bm.size.z * 0.5
 				add_child(ray)
 			_light(2.5, 3.0)
-		"ring":
-			life = 0.45
-			var mi := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = 0.85
-			tm.outer_radius = 1.0
-			tm.rings = 48
-			mi.mesh = tm
-			mi.scale = Vector3(1, 0.06, 1)
-			mi.material_override = _mat()
-			add_child(mi)
-			var disc := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 1.0
-			cm.bottom_radius = 1.0
-			cm.height = 0.01
-			disc.mesh = cm
-			var dm := _mat()
-			dm.albedo_color.a = color.a * 0.12
-			disc.material_override = dm
-			add_child(disc)
-			position.y += 0.05
-			_light(1.2, 3.5 * size)
-			light.position.y = 0.9  # acima do chao, para nao pintar o piso todo de vermelho
+		"dust":
+			# poeira que sobe do chao onde a pancada caiu (sem anel)
+			life = 0.7
+			var mesh := QuadMesh.new()
+			mesh.size = Vector2.ONE * 0.8
+			var m := _mat()
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m.billboard_keep_scale = true
+			m.albedo_texture = _soft_dot()
+			for i in 12:
+				var puff := MeshInstance3D.new()
+				puff.mesh = mesh
+				puff.material_override = m
+				puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var a := TAU * (i + randf()) / 12.0
+				puff.set_meta("v", Vector3(cos(a) * randf_range(0.8, 2.4), randf_range(0.3, 1.3), sin(a) * randf_range(0.8, 2.4)) * size)
+				puff.scale = Vector3.ONE * randf_range(0.5, 1.1)
+				add_child(puff)
+				bars.append(puff)
 		"cut":
 			life = 0.32
 			# de frente para a camera; riscos finos e claros com brilho azulado
@@ -117,14 +109,30 @@ func _ready() -> void:
 			for k in 2:
 				var bar := MeshInstance3D.new()
 				var q := QuadMesh.new()
-				q.size = (Vector2(0.6, 0.05) if k == 0 else Vector2(0.05, 0.6)) * size
+				q.size = (Vector2(0.42, 0.018) if k == 0 else Vector2(0.018, 0.42)) * size
 				bar.mesh = q
 				var m := _mat()
 				m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 				m.no_depth_test = true
 				bar.material_override = m
 				add_child(bar)
-			_light(1.5, 2.0)
+
+
+## Mancha redonda e macia (poeira).
+static func _soft_dot() -> Texture2D:
+	if _dot == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0.55))
+		g.set_color(1, Color(1, 1, 1, 0))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(0.5, 0.0)
+		gt.width = 64
+		gt.height = 64
+		_dot = gt
+	return _dot
 
 
 ## Faixa que some nas bordas (brilho dos riscos do corte).
@@ -157,9 +165,9 @@ func _process(delta: float) -> void:
 	match kind:
 		"spark":
 			scale = Vector3.ONE * (0.6 + 0.8 * k)
-		"ring":
-			var r := lerpf(0.3, 2.6, 1.0 - pow(1.0 - k, 3.0)) * size
-			scale = Vector3(r, 1, r)
+		"dust":
+			for b in bars:
+				b.position = (b.get_meta("v") as Vector3) * (1.0 - pow(1.0 - k, 3.0))
 		"glint":
 			scale = Vector3.ONE * (0.4 + 1.2 * sin(k * PI))
 		"cut":

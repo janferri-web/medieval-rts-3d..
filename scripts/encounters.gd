@@ -94,8 +94,6 @@ func _on_woke(e: Enemy) -> void:
 	for o in game.enemies:
 		if is_instance_valid(o) and o != e and o.group_id == e.group_id and o.global_position.distance_to(e.global_position) < 22.0:
 			o.wake()
-	if e == boss:
-		game._center(e.display_name(), 2.4)
 
 
 func _on_died(e: Enemy) -> void:

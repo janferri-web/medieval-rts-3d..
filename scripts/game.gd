@@ -1,41 +1,9 @@
 class_name Game
 extends Node3D
-## Modo de jogo: o samurai no dojo.
-##  combate - ondas de guerreiros zumbis
-##  treino  - bonecos de palha
-##  mapa    - Val Cinerea (fase 1): inimigos em grupos e a Dama no castelo
+## O jogo: Val Cinerea a noite, com inimigos em grupos e a Dama no castelo.
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
-## Modo da proxima vez que a cena abrir (o botao Treino/Combate troca).
-static var next_mode := "combate"
-
-## Ondas: estilos de inimigo. Depois da ultima, repete mais forte.
-const WAVES := [
-	["ashigaru", "ashigaru"],
-	["ashigaru", "ronin", "ashigaru"],
-	["ronin", "shinobi", "carnical"],
-	["carnical", "shinobi", "ronin", "ashigaru"],
-	["general", "ashigaru", "ashigaru"],
-	["monge"],
-	["ronin", "shinobi", "ashigaru"],
-	["dama"],
-	["carnical", "ronin", "shinobi"],
-	["bebado"],
-]
-## Modo Chefe: os chefes em sequencia (Monge, Dama, Bebado), repetindo.
-const BOSS_WAVES := [["monge"], ["dama"], ["bebado"]]
-## Ordem do botao de modo.
-const MODES := ["combate", "mapa", "chefe", "treino"]
-const MODE_NAMES := {"combate": "Combate", "chefe": "Chefe", "treino": "Treino", "mapa": "Mapa"}
-const MAX_ALIVE := 4
-const SPAWN_SPOTS := [Vector3(-4.5, 0, 4.5), Vector3(4.5, 0, 4.5), Vector3(-4.5, 0, -4.5), Vector3(4.5, 0, -4.5),
-	Vector3(0, 0, 5.2), Vector3(0, 0, -5.2), Vector3(5.2, 0, 0), Vector3(-5.2, 0, 0)]
-
-const DUMMY_SPOTS := [Vector3(-2.2, 0, 2.5), Vector3(2.2, 0, 2.5), Vector3(0, 0, 4.2), Vector3(-4.0, 0, -2.0), Vector3(4.0, 0, -2.0)]
-
-var mode := ""
-var dojo: Dojo
-var valley: Valley  # so no modo mapa
+var valley: Valley
 var encounters: Encounters  # inimigos do mapa
 var sound: SoundDirector
 var zone := ""
@@ -47,33 +15,22 @@ var fps_time := 0.0
 var black: ColorRect
 var enemies: Array = []
 var targets: Array = []  # tudo que o jogador pode acertar (mesma lista e passada adiante)
-var wave := 0
-var wave_queue: Array = []
-var wave_pause := 0.0
 var kills := 0
 var respawn_time := -1.0
 var hp_fill: ColorRect
 var hp_back: ColorRect
 var ess_fill: ColorRect  # Essencia (tecnicas elementais)
-var wave_label: Label
 var boss_box: VBoxContainer
 var boss_name: Label
 var boss_fill: ColorRect
 var center_label: Label
 var center_fade := 0.0
-var mode_btn: Button
 var player: Player
 var rig: CameraRig
 var controls: TouchControls
-var dummies: Array = []
 var hits := 0
-var hits_label: Label
-var combo_label: Label
-var combo_fade := 0.0
 var help: Label
 var help_time := 9.0
-var move_label: Label
-var move_fade := 0.0
 var moves_panel: PanelContainer
 var inv_panel: PanelContainer
 var inv_buttons := {}  # id do item -> Button
@@ -101,22 +58,8 @@ const MOVES := [
 
 
 func _ready() -> void:
-	if mode == "":
-		mode = next_mode
 	Enemy.attackers = 0
-	if mode == "mapa":
-		valley = Valley.new()
-		add_child(valley)
-	else:
-		dojo = Dojo.new()
-		add_child(dojo)
-	if mode == "treino":
-		for p in DUMMY_SPOTS:
-			var d := Dummy.new()
-			d.position = p
-			add_child(d)
-			dummies.append(d)
-			targets.append(d)
+	_build_world()
 	player = Player.new()
 	if valley:
 		player.position = Vector3(0, valley.ground(0, 0) + 0.05, 0)
@@ -124,7 +67,6 @@ func _ready() -> void:
 	add_child(player)
 	player.targets = targets
 	player.attack_landed.connect(_on_attack_landed)
-	player.move_started.connect(_on_move_started)
 	player.health_changed.connect(_on_health_changed)
 	player.died.connect(_on_player_died)
 	player.hurt.connect(_on_player_hurt)
@@ -146,8 +88,8 @@ func _ready() -> void:
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
 	player.essence_changed.connect(func(v, m): ess_fill.size.x = 300.0 * v / m)
 	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
-	player.auto_refill = mode == "treino"
 	if valley:
+		valley.torches.follow = player
 		rig.cam.far = 1100.0  # as montanhas ficam longe
 		encounters = Encounters.new()
 		encounters.game = self
@@ -156,8 +98,6 @@ func _ready() -> void:
 	sound.game = self
 	add_child(sound)
 	_update_throw_ui()
-	if mode in ["combate", "chefe"]:
-		wave_pause = 1.5
 	var warm := FxWarmup.new()
 	warm.game = self
 	warm.cover = ColorRect.new()
@@ -166,6 +106,12 @@ func _ready() -> void:
 	warm.cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(warm.cover)
 	add_child(warm)
+
+
+## Cenario. (A arena dos testes troca so esta parte.)
+func _build_world() -> void:
+	valley = Valley.new()
+	add_child(valley)
 
 
 func spawn_enemy(style: String, pos: Vector3) -> Enemy:
@@ -179,50 +125,14 @@ func spawn_enemy(style: String, pos: Vector3) -> Enemy:
 	add_child(e)
 	e.died.connect(_on_enemy_died)
 	e.slammed.connect(func(_p): rig.add_shake(1.6))
-	e.enraged.connect(func(x): _center("%s está furioso!" % x.display_name(), 2.0))
-	e.healed.connect(func(x, amount): _center("%s bebeu saquê! +%d" % [x.display_name(), int(amount)], 1.6))
 	enemies.append(e)
 	targets.append(e)
 	return e
 
 
-func _start_wave() -> void:
-	wave += 1
-	var list: Array = BOSS_WAVES if mode == "chefe" else WAVES
-	var idx := (wave - 1) % list.size()
-	wave_queue = list[idx].duplicate()
-	wave_label.text = "Onda %d" % wave
-	_center("Onda %d" % wave, 1.8)
-	player.refill()  # kunais e shurikens voltam a cada onda
-
-
-func _spawn_from_queue() -> void:
-	var alive := 0
-	for e in enemies:
-		if is_instance_valid(e) and not e.is_dead():
-			alive += 1
-	while not wave_queue.is_empty() and alive < MAX_ALIVE:
-		var style: String = wave_queue.pop_front()
-		# ponto longe do jogador
-		var spots := SPAWN_SPOTS.duplicate()
-		spots.shuffle()
-		var pos: Vector3 = spots[0]
-		for sp in spots:
-			if (sp as Vector3).distance_to(player.global_position) > 4.0:
-				pos = sp
-				break
-		var e := spawn_enemy(style, pos)
-		# a cada volta completa das ondas, os inimigos ficam mais fortes
-		var loop := (wave - 1) / (BOSS_WAVES if mode == "chefe" else WAVES).size()
-		e.max_hp *= 1.0 + 0.35 * loop
-		e.hp = e.max_hp
-		alive += 1
-
-
 func _on_enemy_died(e: Enemy) -> void:
 	kills += 1
 	targets.erase(e)
-	hits_label.text = "Abates: %d" % kills
 
 
 func _on_health_changed(hp: float, max_hp: float) -> void:
@@ -266,61 +176,14 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(e):
 			enemies.erase(e)
 			targets.erase(e)
-	if mode in ["combate", "chefe"]:
-		_combat_step(delta)
 	if valley:
 		_map_step(delta)
 	if center_fade > 0.0:
 		center_fade -= delta
 		center_label.modulate.a = clampf(center_fade / 0.5, 0.0, 1.0)
-	if combo_fade > 0.0:
-		combo_fade -= delta
-		combo_label.modulate.a = clampf(combo_fade / 0.4, 0.0, 1.0)
-	if move_fade > 0.0:
-		move_fade -= delta
-		move_label.modulate.a = clampf(move_fade / 0.35, 0.0, 1.0)
 	if help_time > 0.0:
 		help_time -= delta
 		help.modulate.a = clampf(help_time / 1.5, 0.0, 1.0)
-
-
-func _combat_step(delta: float) -> void:
-	if respawn_time > 0.0:
-		respawn_time -= delta
-		if respawn_time <= 0.0:
-			# volta a onda do comeco
-			for e in enemies:
-				if is_instance_valid(e):
-					e.queue_free()
-			enemies.clear()
-			targets.clear()
-			wave_queue.clear()
-			wave = maxi(wave - 1, 0)
-			player.global_position = Vector3.ZERO
-			player.revive()
-			wave_pause = 1.0
-		return
-	if wave_pause > 0.0:
-		wave_pause -= delta
-		if wave_pause <= 0.0:
-			_start_wave()
-		return
-	_spawn_from_queue()
-	var alive := 0
-	var boss: Enemy = null
-	for e in enemies:
-		if is_instance_valid(e) and not e.is_dead():
-			alive += 1
-			if e.data.get("boss", false):
-				boss = e
-	boss_box.visible = boss != null
-	if boss:
-		boss_name.text = boss.display_name()
-		boss_fill.size.x = 520.0 * boss.hp / boss.max_hp
-	if alive == 0 and wave_queue.is_empty() and wave > 0:
-		_center("Onda %d vencida!" % wave, 2.0)
-		player._set_hp(player.hp + 30.0)  # recupera um pouco entre as ondas
-		wave_pause = 3.0
 
 
 ## Mapa: nome da zona ao entrar, volta a margem se cair na agua.
@@ -329,7 +192,8 @@ func _map_step(delta: float) -> void:
 	var id := valley.zone_at(p)
 	if id != "" and id != zone:
 		zone = id
-		_center(id, 2.4)
+		if not enemies.any(func(e): return is_instance_valid(e) and e.is_fighting() and not e.is_dead() and not e.asleep):
+			_center(id, 2.4)  # nada de texto no meio da luta
 	fps_time += delta
 	if fps_time > 0.5:
 		fps_time = 0.0
@@ -385,31 +249,9 @@ func _sink() -> void:
 	create_tween().tween_property(black, "color:a", 0.0, 0.5)
 
 
-func _next_mode() -> String:
-	var i := MODES.find(mode)
-	return MODES[(i + 1) % MODES.size()]
-
-
-func _toggle_mode() -> void:
-	next_mode = _next_mode()
-	Engine.time_scale = 1.0
-	get_tree().paused = false
-	get_tree().reload_current_scene()
-
-
 func _on_attack_landed(_t: Node, power: float) -> void:
 	hits += 1
-	if mode == "treino":
-		hits_label.text = "Golpes: %d" % hits
 	rig.add_shake(0.5 + 0.35 * power)
-	if player.combo_count >= 2:
-		combo_label.text = "Combo x%d" % player.combo_count
-		combo_fade = 1.2
-
-
-func _on_move_started(label: String) -> void:
-	move_label.text = label
-	move_fade = 1.1
 
 
 func _toggle_moves() -> void:
@@ -446,13 +288,6 @@ func _build_hud(layer: CanvasLayer) -> void:
 	moves_btn.pressed.connect(_toggle_moves)
 	top.add_child(moves_btn)
 	top.move_child(moves_btn, 0)
-	mode_btn = Button.new()
-	mode_btn.text = MODE_NAMES[_next_mode()]
-	mode_btn.custom_minimum_size = Vector2(130, 60)
-	mode_btn.focus_mode = Control.FOCUS_NONE
-	mode_btn.pressed.connect(_toggle_mode)
-	top.add_child(mode_btn)
-	top.move_child(mode_btn, 0)
 	var inv_btn := Button.new()
 	inv_btn.text = "Inventário"
 	inv_btn.custom_minimum_size = Vector2(170, 60)
@@ -461,7 +296,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	inv_btn.pressed.connect(_toggle_inventory)
 	top.add_child(inv_btn)
 	top.move_child(inv_btn, 0)
-	top.offset_left = -830
+	top.offset_left = -700
 	_build_inventory(layer, theme)
 
 	moves_panel = PanelContainer.new()
@@ -503,7 +338,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(info)
 	var title := Label.new()
-	title.text = "SAMURAI SOMBRIO  ·  %s" % ("Val Cinerea" if valley else "dojo")
+	title.text = "SAMURAI SOMBRIO  ·  Val Cinerea"
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color(0.85, 0.3, 0.25))
 	_shadow(title)
@@ -521,7 +356,6 @@ func _build_hud(layer: CanvasLayer) -> void:
 	hp_fill.position = Vector2(2, 2)
 	hp_fill.size = Vector2(300, 18)
 	hp_holder.add_child(hp_fill)
-	hp_holder.visible = mode in ["combate", "chefe", "mapa"]
 	# Essencia: barra branco-esverdeada embaixo da vida (tecnicas de vento)
 	var ess_holder := Control.new()
 	ess_holder.custom_minimum_size = Vector2(304, 12)
@@ -541,14 +375,6 @@ func _build_hud(layer: CanvasLayer) -> void:
 	mark.position = Vector2(2 + 300.0 * Player.CYCLONE_COST / Player.ESSENCE_MAX, 0)
 	mark.size = Vector2(2, 12)
 	ess_holder.add_child(mark)
-	wave_label = Label.new()
-	wave_label.text = ""
-	_shadow(wave_label)
-	info.add_child(wave_label)
-	hits_label = Label.new()
-	hits_label.text = "Golpes: 0" if mode == "treino" else "Abates: 0"
-	_shadow(hits_label)
-	info.add_child(hits_label)
 	if valley:
 		fps_label = Label.new()
 		fps_label.add_theme_font_size_override("font_size", 18)
@@ -559,28 +385,6 @@ func _build_hud(layer: CanvasLayer) -> void:
 		black.set_anchors_preset(Control.PRESET_FULL_RECT)
 		black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(black)
-	combo_label = Label.new()
-	combo_label.add_theme_font_size_override("font_size", 34)
-	combo_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.3))
-	combo_label.modulate.a = 0.0
-	_shadow(combo_label)
-	info.add_child(combo_label)
-
-	move_label = Label.new()
-	move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	move_label.anchor_left = 0.0
-	move_label.anchor_right = 1.0
-	move_label.anchor_top = 1.0
-	move_label.anchor_bottom = 1.0
-	move_label.offset_top = -120
-	move_label.offset_bottom = -70
-	move_label.add_theme_font_size_override("font_size", 34)
-	move_label.add_theme_color_override("font_color", Color(1.0, 0.4, 0.28))
-	move_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	move_label.modulate.a = 0.0
-	_shadow(move_label)
-	layer.add_child(move_label)
-
 	center_label = Label.new()
 	center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center_label.anchor_right = 1.0

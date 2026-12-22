@@ -17,7 +17,6 @@ func check(c: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
-	game.mode = "mapa"
 	root.add_child(game)
 	run()
 
@@ -67,6 +66,9 @@ func run() -> void:
 			["castelo", 0, 305, "musica_abismo", INF], ["aldeia", 0, 100, "musica_ruinas", INF], ["capela", 70, 172, "musica_nevoa", INF]]:
 		await put(t[1], t[2], t[4])
 		check(snd.place == t[0] and t[3] in on(), "%s: %s" % [t[0], on()])
+	await put(-3.4, 9)
+	await frames(10)
+	check(snd.fires[0].playing and game.valley.torches.slots.any(func(s): return s[0].visible), "tocha perto: luz acesa e fogo crepitando")
 	check(n("coruja") >= 1 and n("gongo") >= 1, "som ao entrar em lugares")
 
 	# passos com o joystick, em cada chao

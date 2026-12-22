@@ -631,9 +631,9 @@ func _start_attack(id: String) -> void:
 	if a0 > 0.0:
 		samurai.anim.seek(a0, true)
 	attack_len = (a1 - a0) / (float(a["speed"]) * speed_k)
-	# aviso: brilho vermelho na lamina/cabeca
+	# aviso: um brilho fino de aco, na hora de preparar o parry
 	var head := samurai.skeleton.get_bone_global_pose(samurai.skeleton.find_bone("Head")).origin
-	FxBurst.spawn(get_parent(), "glint", samurai.to_global(head) + forward() * 0.15, Color(1.0, 0.15, 0.05), 1.0 if not data.get("boss", false) else 1.6)
+	FxBurst.spawn(get_parent(), "glint", samurai.to_global(head) + forward() * 0.15, Color(0.85, 0.9, 1.0, 0.8), 1.0 if not data.get("boss", false) else 1.6)
 
 
 func _attack_step(to: Vector3, dist: float, delta: float) -> void:
@@ -717,7 +717,7 @@ func _shockwave(a: Dictionary) -> void:
 	var k: float = data["scale"]
 	var at := global_position + forward() * 1.5 * k
 	at.y = global_position.y
-	FxBurst.spawn(get_parent(), "ring", at, Color(1.0, 0.55, 0.2, 0.9), float(a["shock"]) / 2.6)
+	FxBurst.spawn(get_parent(), "dust", at, Color(0.3, 0.28, 0.26, 0.5), float(a["shock"]) / 2.6)
 	slammed.emit(at)
 	if not _player_alive() or last_hit_result in ["hit", "down"]:
 		return
@@ -834,7 +834,7 @@ func _damage(amount: float) -> void:
 		# furia: golpes mais rapidos e menos espera
 		enrage = true
 		speed_k = 1.3 if data.get("heavy", false) else 1.2
-		FxBurst.spawn(get_parent(), "ring", global_position, Color(1.0, 0.1, 0.05, 0.9), 1.3)
+		FxBurst.spawn(get_parent(), "dust", global_position, Color(0.3, 0.28, 0.26, 0.5), 0.8)
 		enraged.emit(self)
 	if hp <= 0.0:
 		_die()
@@ -1040,7 +1040,7 @@ func _cyclone_step(delta: float) -> void:
 			_set_state(State.DOWN)  # continua a animacao: cai deitado
 			push = flat * 0.35
 			velocity = Vector3.ZERO
-			FxBurst.spawn(get_parent(), "ring", global_position, Color(0.75, 0.68, 0.55, 0.35), 0.35)
+			FxBurst.spawn(get_parent(), "dust", global_position, Color(0.3, 0.28, 0.26, 0.5), 0.5)
 		return
 	if not is_instance_valid(cyc):
 		cyclone_release(Vector3.ZERO)

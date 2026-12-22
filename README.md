@@ -1,8 +1,9 @@
 # Samurai Sombrio
 
 Jogo de ação samurai para Android, feito no **Godot 4.7** (renderizador Mobile).
-A prioridade atual é **movimento e combate**: o samurai treina num dojo com
-bonecos de palha, com controles de toque no estilo do controle do PS2.
+O jogo abre direto em **Val Cinerea**, um vale alpino tomado por mortos, numa noite de
+lua cheia iluminada por tochas. Controles de toque no estilo do controle do PS2.
+Durante a luta não há textos nem anéis na tela: só golpes, sangue, poeira e som.
 O **visualizador de animações** (85 animações) continua no botão `Animações`.
 
 ## Baixar e instalar (celular)
@@ -34,7 +35,7 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | Correndo + □ | Investida com corte |
 | Disparando + ○ | Deslize |
 | Disparando + ✕ | Pulo acrobático |
-| ✕ e no ar □ | Queda do Oni: desce com a espada e solta uma onda de choque que derruba quem está perto |
+| ✕ e no ar □ | Queda do Oni: desce com a espada e levanta poeira e derruba quem está perto |
 | ○ bem na hora do golpe inimigo | Parry: o inimigo fica tonto; o próximo □ é um contra-ataque com dano em dobro |
 | ○ bem na hora de um golpe pelas costas | Contragolpe Giratório: o samurai gira, apara o golpe e o inimigo fica tonto; o próximo □ é contra-ataque |
 | Segurar □ | Corte Circular: depois do 1º corte, gira 360° e acerta todos em volta (não dá para fazer sem parar) |
@@ -89,20 +90,15 @@ sacam a katana na hora; o ✦ guarda a katana e pega a arma de novo. A munição
 | Shuriken 8 Pontas (9 cm) | 18 | rápido, leque de 3 | 3 estrelas de uma vez |
 | Shuriken Gigante (60 cm) | 3 | por cima do ombro | atravessa vários inimigos e derruba |
 
-A arma acerta o inimigo com sangue e número de dano e fica **cravada no corpo**
+A arma acerta o inimigo com sangue e fica **cravada no corpo**
 (acompanha a animação). Inimigo defendendo **rebate** com faísca. Na parede ou no chão
 ela fica presa só com uma faísca cinza, sem dano. O arremesso usa a animação
 `OverhandThrow` (mais rápida para as shurikens).
 
-## Modos
+## Inimigos
 
-- **Combate** (padrão): ondas de guerreiros inimigos. Barra de vida
-  no canto, barra do chefe na onda 5. Vencer uma onda recupera um pouco de vida;
-  se cair, a onda recomeça. A onda 6 é o Monge Guerreiro, a onda 8 a
-  Dama da Lâmina Fantasma e a onda 10 o Espadachim Bêbado; depois as ondas
-  repetem mais fortes.
-- **Chefe**: só os chefes, um de cada vez (Monge, Dama, Bêbado, e repete).
-- **Treino**: os bonecos de palha. O botão no topo troca entre os modos.
+Ficam em grupos pelo mapa, com o General Oni na subida e a Dama no castelo. O Monge
+Guerreiro e o Espadachim Bêbado estão prontos, mas ainda sem lugar no mapa.
 
 Os inimigos, cada um com o próprio modelo (Meshy, auto-rig) e as animações
 convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
@@ -217,6 +213,13 @@ tools/anim_baker/bake.sh /caminho/do/godot
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
 - `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd`, `tests/throw_shots.gd`, `tests/wind_shots.gd` e `tests/cyclone_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
+
+## Noite e tochas
+
+`scripts/valley.gd` (`_environment`, `_torches`) monta o céu com lua, a névoa e as tochas.
+`scripts/torches.gd` desenha todas as chamas de uma vez e acende luz de verdade só nas 6 mais perto.
+A luz da câmera ilumina apenas os personagens. O dojo antigo ficou só como arena dos testes
+(`tests/arena/`), fora do APK.
 
 ## Sons
 

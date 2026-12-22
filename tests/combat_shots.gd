@@ -5,7 +5,7 @@ var out := "user://"
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
-	game = load("res://scenes/main.tscn").instantiate()
+	game = load("res://tests/arena/arena.gd").new()
 	game.mode = "arena"
 	root.add_child(game)
 	run()
@@ -128,7 +128,6 @@ func run():
 	var b := calm("general", Vector3(0, 0, 1.8))
 	game.mode = "combate"
 	game.wave = 5
-	game.wave_label.text = "Onda 5"
 	game.hp_fill.get_parent().visible = true
 	await wait(0.5)
 	b.hit(Vector3(0, 0, 1), 1.0)

@@ -22,7 +22,7 @@ func _open(mode: String) -> void:
 	if game:
 		game.queue_free()
 		await process_frame
-	game = load("res://scenes/main.tscn").instantiate()
+	game = load("res://tests/arena/arena.gd").new()
 	game.mode = mode
 	root.add_child(game)
 	p = game.player

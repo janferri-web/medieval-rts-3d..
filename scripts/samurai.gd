@@ -105,6 +105,9 @@ func _ready() -> void:
 		_apply_tint(model)
 		_apply_tint(katana)
 		_apply_tint(sheath)
+	# camada 2: a luz da camera ilumina so os personagens, nao o cenario
+	for m in find_children("*", "VisualInstance3D", true, false):
+		m.layers |= 2
 	play("Sword_Idle")
 
 

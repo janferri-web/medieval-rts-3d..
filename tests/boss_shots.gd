@@ -5,7 +5,7 @@ var out := "user://"
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
-	game = load("res://scenes/main.tscn").instantiate()
+	game = load("res://tests/arena/arena.gd").new()
 	game.mode = "arena"
 	root.add_child(game)
 	run()

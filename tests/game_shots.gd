@@ -5,7 +5,7 @@ var out := "user://"
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
-	game = load("res://scenes/main.tscn").instantiate()
+	game = load("res://tests/arena/arena.gd").new()
 	game.mode = "treino"
 	root.add_child(game)
 	run()
@@ -29,7 +29,7 @@ func run():
 	await snap("1_inicio")
 	var c: TouchControls = game.controls
 	var p: Player = game.player
-	var d: Dummy = game.dummies[2]
+	var d: Node3D = game.dummies[2]
 	# combo pesado: golpe esmagador
 	await place(d.global_position - Vector3(0.4, 0, 1.3), 0.0, PI + 0.9)
 	p.press("triangle")

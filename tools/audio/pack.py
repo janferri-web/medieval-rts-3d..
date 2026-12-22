@@ -173,6 +173,7 @@ N = "naturewind/x/AustralWaves_CC0_Ambience_Pack/"
 loop("vento", "fs/852822.ogg", -25, 10, 62)
 loop("noite", N + "09_Night_River_Crickets_Frogs.mp3", -30, 20, 47)
 loop("rio", N + "02_River_High_Flow.mp3", -26, 60, 32)
+loop("fogo", N + "07_Fire_After_Rain_Forest.mp3", -24, 40, 27, ch=1)
 loop("coracao", "heart/heartbeat_slow_reverb.wav", -20, ready=True, ch=1)
 loop("dama_canto", "fs/816686.ogg", -24, ch=1, fade=3.0)
 loop("musica_ruinas", glob.glob(f"{SRC}/horroratm/*.ogg")[0], -23, ready=True, q=1)

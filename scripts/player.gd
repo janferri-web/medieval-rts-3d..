@@ -490,7 +490,6 @@ func _start_attack(id: String, chained := false) -> void:
 	if data.get("spin", false):
 		spin_from = facing
 		spin_t0 = -1.0
-		FxBurst.spawn(get_parent(), "ring", global_position + Vector3(0, 0.05, 0), Color(1.0, 0.85, 0.5, 0.5), 0.45)
 
 
 func _auto_target(reach := 3.2) -> Vector3:
@@ -1091,7 +1090,6 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 		samurai.anim.seek(0.3, true)
 		state_time = 0.0
 		counter_time = COUNTER_TIME
-		FxBurst.spawn(get_parent(), "ring", global_position + Vector3(0, 0.05, 0), Color(1.0, 0.9, 0.6, 0.55), 0.5)
 		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.3, 0) + from.normalized() * 0.45, Color(1.0, 0.9, 0.6), 2.4)
 		move_started.emit("Contragolpe Giratório!")
 		hurt.emit("parried")
@@ -1244,7 +1242,7 @@ func _plunge_impact() -> void:
 	plunge_t = 0.0
 	velocity = Vector3.ZERO
 	samurai.anim.seek(2.5, true)
-	FxBurst.spawn(get_parent(), "ring", global_position + forward() * 0.6, Color(1.0, 0.2, 0.08, 0.9), 1.0)
+	FxBurst.spawn(get_parent(), "dust", global_position + forward() * 0.6, Color(0.3, 0.28, 0.26, 0.5), 1.0)
 	slam.emit(global_position)
 	for t in targets:
 		if not is_instance_valid(t) or hit_this_swing.has(t):

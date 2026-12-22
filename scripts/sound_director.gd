@@ -49,6 +49,8 @@ var want := {}  # nome -> volume desejado 0..1
 var place := ""
 var lament: AudioStreamPlayer3D  # canto da Dama, no lugar onde ela esta
 var lament_k := 0.0
+var fires: Array[AudioStreamPlayer3D] = []  # crepitar nas duas tochas mais perto
+var fire_spot := [-1, -1]
 var walkers := {}  # personagem (id) -> estado dos pes
 var foes := {}  # inimigo (id) -> {state, cut, groan}
 var last_state := -1
@@ -117,6 +119,14 @@ func _ready() -> void:
 	if game.valley:
 		_water_at(Vector3(0, Valley.GORGE_WATER + 2.0, Valley.GORGE_Z), 9.0)
 		_water_at(Valley.LAKE, 5.0)
+		for i in 2:
+			var f := AudioStreamPlayer3D.new()
+			f.stream = _loop("fogo")
+			f.bus = "Ambiente"
+			f.unit_size = 3.0
+			f.max_distance = 18.0
+			add_child(f)
+			fires.append(f)
 		var en := game.encounters
 		en.gate_moved.connect(_on_gate)
 		en.boss_fell.connect(_on_boss_fell)
@@ -159,6 +169,7 @@ func _process(delta: float) -> void:
 	if tick <= 0.0:
 		tick = 0.15
 		_mood()
+		_fires()
 	_mix(delta)
 	_lament(delta)
 	_player_step()
@@ -217,6 +228,26 @@ func _mood() -> void:
 			for id: String in ["musica_ruinas", "musica_nevoa", "musica_abismo", "tensao", "noite"]:
 				want[id] = 0.0
 			want["vento"] = 0.2
+
+
+func _fires() -> void:
+	if fires.is_empty():
+		return
+	var t := game.valley.torches
+	var near := t.nearest(player.global_position, 2, 18.0)
+	for i in 2:
+		if fire_spot[i] in near:
+			near.erase(fire_spot[i])
+		else:
+			fire_spot[i] = -1
+	for i in 2:
+		if fire_spot[i] < 0:
+			if near.is_empty():
+				fires[i].stop()
+			else:
+				fire_spot[i] = near.pop_front()
+				fires[i].position = t.spots[fire_spot[i]]
+				fires[i].play(randf() * 20.0)
 
 
 func _mix(delta: float) -> void:
@@ -336,7 +367,7 @@ func _player_step() -> void:
 
 func _on_landed(t: Node, power: float) -> void:
 	var at := _chest(t)
-	if t is Dummy:
+	if not t is Enemy:
 		sfx.at("madeira", at)
 		return
 	sfx.at("carne", at, clampf(power - 1.0, -1.0, 3.0))

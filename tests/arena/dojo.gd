@@ -1,4 +1,3 @@
-class_name Dojo
 extends Node3D
 ## Dojo de treino: piso de madeira, paredes de shoji, pilares, lanternas e
 ## luz dramatica (lua entrando pela janela + lanternas quentes).

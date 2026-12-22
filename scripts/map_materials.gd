@@ -7,6 +7,7 @@ extends RefCounted
 const DIR := "res://assets/textures/map/"
 ## Camadas da colecao (mesma ordem de tools/textures/pack.py).
 enum { GRASS, DIRT, ROCK, GRAVEL, PLASTER, STONE, WOOD, SHINGLE }
+const GLOW := 0.9  # alfa da cor = brilha no escuro
 const NONE := 1.0  # alfa da cor = sem textura
 
 const COMMON := """
@@ -29,7 +30,10 @@ void fragment() {
 	ALBEDO = tint;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.3;
-	if (layer >= 0.0) {
+	if (layer > 8.5) {
+		ALBEDO = vec3(0.0);
+		EMISSION = tint * 1.6;  // brasa e janela acesa
+	} else if (layer >= 0.0) {
 		vec4 c = texture(tex_color, vec3(UV, layer));
 		vec3 n = texture(tex_normal, vec3(UV, layer)).rgb;
 		// mancha larga: quebra a repeticao e suja a parede
