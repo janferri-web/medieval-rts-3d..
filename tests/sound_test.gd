@@ -60,8 +60,8 @@ func run() -> void:
 	# sem inimigos: so o fundo de cada lugar
 	game.encounters.clear()
 	await frames(20)
-	check(snd.place == "estrada" and on() == ["vento"], "estrada, sem musica: %s" % [on()])
-	check(SoundDirector.LAYERS.keys().all(func(k): return SoundDirector.LAYERS[k][0] != "Musica") and snd.layers["vento"].playing, "nenhuma musica de fundo; vento tocando")
+	check(snd.place == "estrada" and on() == ["mus_sopro", "vento"], "estrada: %s" % [on()])
+	check(snd.layers["mus_sopro"].playing and snd.layers["mus_sopro"].volume_db <= -10.0 and snd.layers["vento"].playing, "musica de fundo baixa; vento tocando")
 	for t: Array in [["lago", -58, 106, "noite", INF], ["bosque", 38, 160, "pinheiros", INF], ["ponte", 0, 227, "vento", 14.2],
 			["castelo", 0, 305, "vento", INF], ["aldeia", 0, 100, "vento", INF], ["capela", 70, 172, "pinheiros", INF]]:
 		await put(t[1], t[2], t[4])

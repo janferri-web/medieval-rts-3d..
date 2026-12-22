@@ -173,9 +173,19 @@ func furnish(w: float, l: float) -> void:
 		"familia":
 			bed(Vector3(-hx + 0.6, 0, -hz + 1.1))
 			bed(Vector3(-hx + 1.95, 0, -hz + 1.1))
+			# a casa sem luz: aqui chora a Pranteadora (Encounters), ao lado do berco
 			shelf(Vector3(hx - 0.22, 0, -0.8), true)
 			table(Vector3(hx - 1.2, 0, hz - 1.0), Vector2(1.4, 0.8))
-			candle(Vector3(hx - 1.2, 0.86, hz - 1.0))
+			k.cone(0.05, 0.045, 0.1, Vector3(hx - 1.2, 0.86, hz - 1.0), Color(0.6, 0.56, 0.46), 6)  # vela apagada
+			stool(Vector3(hx - 2.4, 0, hz - 1.6), true)
+			var cr := Vector3(-0.36, 0, -hz + 0.5)
+			k.box(Vector3(0.5, 0.06, 0.8), cr + Vector3.UP * 0.3, Valley.WOOD)
+			for s in [-1.0, 1.0]:
+				k.box(Vector3(0.05, 0.34, 0.85), cr + Vector3(s * 0.26, 0.42, 0), Valley.WOOD.lightened(0.06))
+				k.box(Vector3(0.56, 0.42, 0.05), cr + Vector3(0, 0.46, s * 0.42), Valley.WOOD.lightened(0.06))
+				k.box(Vector3(0.62, 0.08, 0.07), cr + Vector3(0, 0.05, s * 0.3), Valley.WOOD)
+				k.box(Vector3(0.06, 0.26, 0.06), cr + Vector3(0, 0.16, s * 0.3), Valley.WOOD)
+			k.box(Vector3(0.42, 0.07, 0.6), cr + Vector3(0, 0.36, 0.06), Color(0.3, 0.27, 0.23))
 			loot(Vector3(hx - 0.7, 0.05, -hz + 0.45), "bau", {"shuriken_4": 5, "remedio": 1})
 		"curandeira":
 			shelf(Vector3(-0.9, 0, -hz + 0.22))

@@ -9,9 +9,10 @@ signal damaged(enemy: Enemy, amount: float)
 signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
 signal healed(enemy: Enemy, amount: float)
+signal scared(enemy: Enemy)  # a Pranteadora virou de repente
 signal woke(enemy: Enemy)  # percebeu o jogador (so no mapa)
 
-enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE }
+enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE, SCARE }
 
 const GRAVITY := 16.0
 const DAMAGE_PER_POWER := 20.0  # dano que cada ponto de forca do golpe do jogador tira
@@ -52,7 +53,17 @@ const STYLES := {
 		"attacks": ["feint", "stumble", "drunk_combo", "bash"], "cooldown": 1.1, "scale": 0.99, "weapon": 1.0,
 		"gait": "Walk", "gait_speed": 0.85, "armor": 0.0, "boss": true, "drunk": true, "enrage": true,
 		"weapon_path": "res://assets/weapons/katana_gasta.glb", "weapon_rot": "none", "grip": -0.02, "tip": -0.6, "base": 0.1},
+	# Chora ajoelhada, de cara para a parede. Quem chega muito perto leva o susto,
+	# e ela persegue ate morrer: mais rapida que todos (so disparando se escapa).
+	"pranteadora": {"name": "Pranteadora", "hp": 170.0, "speed": 2.6, "block": 0.0, "dodge": 0.0,
+		"attacks": ["claws", "rake"], "cooldown": 0.8, "scale": 1.04, "weapon": 1.0,
+		"gait": "Zombie_Walk_Fwd", "gait_speed": 1.5, "armor": 1.2, "flesh": true, "weeper": true,
+		"run": 5.6, "run_anim": "Corrida", "run_anim_speed": 0.95, "weapon_path": ""},
 }
+## Pranteadora: distancia que a desperta e tempos do susto (s).
+const SCARE_AT := 1.8
+const SCARE_TURN := [0.13, 0.36]  # giro de 180 graus
+const SCARE_TIME := 1.25
 
 ## Ataques: animacao (trecho), velocidade, alcance, dano, derruba?
 const ATTACKS := {
@@ -75,6 +86,9 @@ const ATTACKS := {
 	"drunk_c": {"anim": "Sword_Regular_C", "speed": 1.4, "reach": 2.0, "damage": 15.0, "knock": false, "lunge": 0.8, "next": ""},
 	# empurrao de ombro (golpe de corpo: janela fixa)
 	"bash": {"anim": "Shield_OneShot", "speed": 1.0, "reach": 1.5, "damage": 10.0, "knock": true, "lunge": 0.9, "lunge_t": 0.2, "hit": [0.12, 0.4], "next": ""},
+	# com as unhas (hits = uma janela por mao)
+	"claws": {"anim": "Garra", "speed": 1.0, "reach": 1.75, "damage": 12.0, "knock": false, "lunge": 0.7, "lunge_t": 0.16, "multi": true, "hits": [[0.23, 0.36], [0.53, 0.66]], "next": ""},
+	"rake": {"anim": "Garra", "start": 0.36, "speed": 0.9, "reach": 1.8, "damage": 17.0, "knock": false, "lunge": 1.7, "lunge_t": 0.2, "hit": [0.53, 0.66], "range": 3.0, "next": ""},
 	"sweep": {"anim": "Sword_Attack", "speed": 0.55, "reach": 2.4, "damage": 30.0, "knock": true, "lunge": 0.5, "next": ""},
 	"crush": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.6, "reach": 2.2, "damage": 28.0, "knock": true, "lunge": 0.7, "shock": 2.6, "shock_damage": 15.0, "next": ""},
 }
@@ -144,6 +158,8 @@ var leash := LEASH
 var ambush := false
 var corpse := false  # posto deitado, como mais um morto; levanta quando alguem chega
 var lying := false
+var weeping := false  # Pranteadora ajoelhada, antes do susto
+var scare_from := 0.0
 var keep_fighting := false  # chefe com o portao fechado: nunca desiste
 var asleep := false
 var home := Vector3.ZERO
@@ -183,6 +199,7 @@ func _ready() -> void:
 	samurai.weapon_scale = data["weapon"]
 	if data.has("weapon_path"):
 		samurai.weapon_path = data["weapon_path"]
+	if data.has("grip"):
 		samurai.weapon_grip = data["grip"]
 		samurai.tip_x = data["tip"]
 		samurai.base_x = data["base"]
@@ -197,7 +214,7 @@ func _ready() -> void:
 	# mede os cortes ja aqui (fica guardado por estilo), nao no meio da luta
 	for id: String in data["attacks"]:
 		while id != "":
-			if not ATTACKS[id].has("hit"):
+			if not ATTACKS[id].has("hit") and not ATTACKS[id].has("hits"):
 				samurai.blade_windows(ATTACKS[id]["anim"])
 			id = ATTACKS[id]["next"]
 	samurai.play("Sword_Idle", 0.0)
@@ -342,6 +359,8 @@ func _physics_process(delta: float) -> void:
 			_blink_step(delta)
 		State.DRINK:
 			_drink_step(delta)
+		State.SCARE:
+			_scare_step(to, delta)
 		State.CYCLONE:
 			_cyclone_step(delta)
 			_update_bar()
@@ -405,6 +424,7 @@ func guard_post(n: ValleyNav, id: String, face: float, opt: Dictionary) -> void:
 	corpse = opt.get("corpse", false)
 	if ambush:
 		sight = 6.0 if corpse else 9.0
+	keep_fighting = data.get("weeper", false)
 	_rest_pose()
 	if opt.has("patrol"):
 		var q := nav.nearest(Vector3(opt["patrol"].x, 0, opt["patrol"].y))
@@ -422,6 +442,12 @@ func wake() -> void:
 	mind = Mind.FIGHT
 	set_calm(false)
 	cooldown = maxf(cooldown, 0.5)
+	if weeping:
+		weeping = false
+		_set_state(State.SCARE)
+		scare_from = facing
+		samurai.play("Susto", 0.0)
+		scared.emit(self)
 	if lying:
 		lying = false
 		_set_state(State.GETUP)
@@ -473,6 +499,9 @@ func set_asleep(on: bool) -> void:
 
 ## Quem se finge de morto fica parado no primeiro quadro de levantar.
 func _rest_pose() -> void:
+	weeping = data.get("weeper", false)
+	if weeping:
+		samurai.play("Choro", 0.0)
 	lying = corpse
 	if lying:
 		samurai.play("LayToIdle", 0.0)
@@ -502,8 +531,31 @@ func _sees_player(to: Vector3, dist: float) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+## O susto: a cabeca ergue, gira 180 graus de uma vez e grita na cara.
+func _scare_step(to: Vector3, delta: float) -> void:
+	_brake(delta)
+	var k := clampf((state_time - SCARE_TURN[0]) / (SCARE_TURN[1] - SCARE_TURN[0]), 0.0, 1.0)
+	if to.length() > 0.01:
+		facing = scare_from + angle_difference(scare_from, atan2(to.x, to.z)) * k * k * (3.0 - 2.0 * k)
+	if state_time > SCARE_TIME:
+		_set_state(State.IDLE)
+		samurai.play("Sword_Idle", 0.15)
+		cooldown = 0.3
+
+
+## Ponto dos olhos (global), para a camera do susto.
+func eyes() -> Vector3:
+	var sk := samurai.skeleton
+	return sk.to_global(sk.get_bone_global_pose(sk.find_bone("Head")) * Vector3(0, 0.05, 0.08))
+
+
 ## De guarda ou voltando ao posto. Devolve true se cuidou do quadro.
 func _guard_think(to: Vector3, dist: float, delta: float) -> bool:
+	if weeping:
+		_brake(delta)
+		if dist < SCARE_AT and _player_alive() and absf(player.global_position.y - global_position.y) < 1.2:
+			wake()
+		return true
 	if mind == Mind.FIGHT:
 		if keep_fighting or not _player_alive():
 			return false
@@ -614,20 +666,22 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 	if dist > want_dist or (not free and dir != Vector3.ZERO):
 		var spd: float = data["speed"]
 		# no mapa ha espaco para fugir: de longe, corre atras
-		var run := nav != null and dist > (4.0 if running else 6.0)
+		var fast: float = data.get("run", 0.0)
+		var run := nav != null and dist > ((2.2 if running else 2.7) if fast > 0.0 else (4.0 if running else 6.0))
 		if run:
-			spd = clampf(spd * 2.0, 2.6, 4.2)
+			spd = fast if fast > 0.0 else clampf(spd * 2.0, 2.6, 4.2)
 		var mv := (dir + sep).normalized() * spd
 		if data.get("drunk", false):
 			# anda torto: um passo para cada lado
 			mv += Vector3(dir.z, 0, -dir.x) * sin(sway_t * 2.2) * 0.9
-		velocity.x = move_toward(velocity.x, mv.x, 12.0 * delta)
-		velocity.z = move_toward(velocity.z, mv.z, 12.0 * delta)
+		var acc := 26.0 if fast > 0.0 else 12.0
+		velocity.x = move_toward(velocity.x, mv.x, acc * delta)
+		velocity.z = move_toward(velocity.z, mv.z, acc * delta)
 		if state != State.CHASE or run != running:
 			_set_state(State.CHASE)
 			running = run
 			if run:
-				samurai.play("Jog_Fwd", 0.25, spd / 2.8)
+				samurai.play(data.get("run_anim", "Jog_Fwd"), 0.2, data.get("run_anim_speed", spd / 2.8))
 			else:
 				samurai.play(data["gait"], 0.25, data["gait_speed"])
 	else:
@@ -671,7 +725,8 @@ func _start_attack(id: String) -> void:
 	pause_left = 0.0
 	attack_end_t = a1
 	var fixed: Array = a.get("hit", [])
-	for w in ([] if not fixed.is_empty() else samurai.blade_windows(a["anim"])):  # antes de tocar: a medicao troca a animacao
+	var many: Array = a.get("hits", [])
+	for w in ([] if not fixed.is_empty() or not many.is_empty() else samurai.blade_windows(a["anim"])):  # antes de tocar: a medicao troca a animacao
 		if w[1] > a0 and w[0] < a1:
 			# trechos quase colados contam como um corte so
 			if not windows.is_empty() and w[0] - windows.back()[1] < 0.12:
@@ -680,6 +735,8 @@ func _start_attack(id: String) -> void:
 				windows.append([w[0], w[1]])
 	if not fixed.is_empty():
 		windows = [fixed]
+	elif not many.is_empty():
+		windows = many
 	samurai.play(a["anim"], 0.12, a["speed"] * speed_k)
 	samurai.anim.speed_scale = 1.0
 	if a0 > 0.0:
@@ -837,6 +894,9 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	if state in [State.SPAWN, State.DEAD, State.BLINK]:
 		return false
 	var dir := Vector3(from_dir.x, 0, from_dir.z).normalized()
+	if state == State.SCARE:
+		_damage(power * DAMAGE_PER_POWER)
+		return true
 	if state == State.CYCLONE:
 		_damage(power * DAMAGE_PER_POWER)  # preso no vento: so leva o dano
 		return true
@@ -855,6 +915,8 @@ func hit(from_dir: Vector3, power: float) -> bool:
 		state_time = minf(state_time, 0.5)  # continua defendendo
 		return false
 	_damage(power * DAMAGE_PER_POWER)
+	if state == State.SCARE:
+		return true  # o golpe a despertou: vira e grita, sem reacao
 	# fantasma: depois de 2 golpes seguidos some e reaparece atras do jogador
 	if data.get("ghost", false) and state != State.DEAD:
 		combo_hits += 1
@@ -999,7 +1061,7 @@ func _knockdown(dir: Vector3) -> void:
 
 
 func stagger(seconds: float) -> void:
-	if state in [State.DEAD, State.DOWN, State.GETUP, State.SPAWN, State.CYCLONE]:
+	if state in [State.DEAD, State.DOWN, State.GETUP, State.SPAWN, State.CYCLONE, State.SCARE]:
 		return
 	_set_state(State.STAGGER)
 	down_time = seconds
@@ -1026,7 +1088,7 @@ func _update_bar() -> void:
 ## O Ciclone da Garca pegou este inimigo: sai do chao e gira com o vento.
 ## Chefes nao sao levantados (so perdem postura em cyclone_pressure).
 func cyclone_capture(c: Node3D, angle: float, radius: float) -> bool:
-	if data.get("boss", false) or state in [State.SPAWN, State.DEAD, State.BLINK, State.CYCLONE]:
+	if data.get("boss", false) or weeping or state in [State.SPAWN, State.DEAD, State.BLINK, State.CYCLONE, State.SCARE]:
 		return false
 	_set_state(State.CYCLONE)
 	cyc = c

@@ -1,6 +1,6 @@
 class_name Loot
 extends Node3D
-## Achado dentro das construcoes: bau (abre a tampa) ou pote (quebra).
+## Achado: bau (abre a tampa), pote (quebra), erva medicinal ou arma caida no chao.
 ## Quem abre e o jogo, pelo botao da mao que aparece quando se chega perto.
 
 const REACH := 1.9
@@ -8,6 +8,8 @@ const REACH := 1.9
 var gifts := {}  # item -> quantidade
 var look := "bau"
 var opened := false
+var taken := false
+var id := ""  # o que aparece na mao
 var lid: Node3D
 
 
@@ -21,6 +23,25 @@ static func place(parent: Node3D, spot: Dictionary) -> Loot:
 
 
 func _ready() -> void:
+	id = gifts.keys()[0]
+	if look == "erva":
+		lid = _herb()
+		return
+	if look == "arma":
+		lid = Throwables.model(id)
+		if Throwables.ITEMS[id]["kind"] == "kunai":
+			# fincada: a ponta (+X) entra na terra
+			lid.transform = Transform3D(Basis(Vector3.BACK, -1.15), Vector3(0, float(Throwables.ITEMS[id]["tip"]) * 0.75, 0))
+		else:
+			lid.transform = Transform3D(Basis(Vector3.RIGHT, 1.2), Vector3(0, float(Throwables.ITEMS[id]["tip"]) * 0.6, 0))
+		lid.scale *= 1.4  # pequena demais para a tela do celular
+		for mi in lid.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i) as StandardMaterial3D
+				if m:
+					m.emission = Color(0.3, 0.33, 0.4)
+		add_child(lid)
+		return
 	if look == "pote":
 		var k := MeshKit.new()
 		var clay := Color(0.46, 0.25, 0.15)
@@ -53,8 +74,78 @@ func _mesh(k: MeshKit, p: Vector3) -> MeshInstance3D:
 	return mi
 
 
+## Moita de folhas compridas com flores palidas, que aparecem no escuro.
+func _herb() -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	n.add_child(herb_mesh(9, 0.34))
+	return n
+
+
+static func herb_mesh(leaves: int, tall: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for i in leaves:
+		var b := Basis(Vector3.UP, TAU * i / leaves + r.randf_range(-0.2, 0.2)) * Basis(Vector3.RIGHT, r.randf_range(0.25, 0.75))
+		var h := tall * r.randf_range(0.75, 1.1)
+		var w := h * 0.13
+		var mid := b * Vector3(0, h * 0.55, 0)
+		var tip := b * Vector3(0, h * 0.95, h * 0.16)
+		st.set_color(Color(0.16, 0.3, 0.13))
+		st.add_vertex(Vector3.ZERO)
+		st.set_color(Color(0.26, 0.46, 0.2))
+		st.add_vertex(mid - b.x * w)
+		st.add_vertex(mid + b.x * w)
+		st.add_vertex(mid + b.x * w)
+		st.add_vertex(mid - b.x * w)
+		st.set_color(Color(0.45, 0.62, 0.34))
+		st.add_vertex(tip)
+		if i % 2 == 0:  # flor
+			var c := tip + Vector3.UP * tall * 0.1
+			var s := tall * 0.1
+			st.set_color(Color(0.86, 0.95, 0.9))
+			for q in 4:
+				var a := Vector3(cos(q * PI / 2), 0.35, sin(q * PI / 2)) * s
+				var d := Vector3(cos((q + 1) * PI / 2), 0.35, sin((q + 1) * PI / 2)) * s
+				for p: Vector3 in [c, c + a, c + d]:
+					st.add_vertex(p)
+	st.generate_normals()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.8
+	m.emission_enabled = true
+	m.emission = Color(0.05, 0.075, 0.06)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.visibility_range_end = 34.0
+	return mi
+
+
+## O que fica na mao do samurai logo depois de pegar.
+func in_hand() -> Node3D:
+	if id == "remedio":
+		return herb_mesh(5, 0.2)
+	return Throwables.model(id)
+
+
+## Cresce de novo (ervas, quando o samurai volta a um ponto de retorno).
+func regrow() -> void:
+	opened = false
+	taken = false
+	visible = true
+
+
 func open() -> void:
+	if opened:
+		return
 	opened = true
+	if look in ["erva", "arma"]:
+		visible = false
+		return
 	if look == "pote":
 		lid.visible = false
 		FxBurst.spawn(get_parent(), "dust", global_position + Vector3.UP * 0.2, Color(0.4, 0.25, 0.17, 0.6), 0.6)

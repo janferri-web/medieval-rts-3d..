@@ -15,6 +15,12 @@ var arm: SpringArm3D
 var cam: Camera3D
 var shake := 0.0
 var follow := Vector3.ZERO
+signal stare_ended
+var face_cam: Camera3D  # camera do susto: avanca ate o rosto dela
+var face_of: Enemy
+var face_t := 0.0
+const FACE_IN := 0.27  # espera o corpo girar; ai a camera chega em 0,1 s
+const FACE_OUT := 1.12
 var indoor := false  # dentro de casa a camera chega mais perto
 
 
@@ -46,6 +52,54 @@ func _ready() -> void:
 		arm.add_excluded_object((target as CollisionObject3D).get_rid())
 
 
+## Susto: por um instante a tela e o rosto dela.
+func stare(e: Enemy) -> void:
+	if face_cam == null:
+		face_cam = Camera3D.new()
+		face_cam.near = 0.03
+		face_cam.far = 60.0
+		add_child(face_cam)
+		face_cam.top_level = true
+		var l := OmniLight3D.new()  # luz fria de baixo: afunda os olhos
+		l.light_color = Color(0.75, 0.85, 1.0)
+		l.light_energy = 0.75
+		l.light_cull_mask = 2
+		l.omni_range = 1.8
+		l.position = Vector3(0.1, -0.32, -0.12)
+		face_cam.add_child(l)
+	face_cam.visible = true
+	face_of = e
+	face_t = 0.0
+
+
+func _stare_step(delta: float) -> void:
+	face_t += delta
+	if not is_instance_valid(face_of) or face_of.is_dead() or face_t > FACE_OUT:
+		face_of = null
+		face_cam.visible = false
+		cam.current = true
+		target.samurai.visible = true
+		shake = 0.6
+		stare_ended.emit()
+		return
+	if face_t < FACE_IN:
+		return
+	target.samurai.visible = false  # a camera passa por dentro dele
+	var eye := face_of.eyes()
+	var d := target.global_position - face_of.global_position
+	d.y = 0.0
+	d = d.normalized() if d.length() > 0.01 else face_of.forward()
+	var k := clampf((face_t - FACE_IN) / 0.1, 0.0, 1.0)
+	var near := lerpf(0.46, 0.31, clampf((face_t - FACE_IN) / (FACE_OUT - FACE_IN), 0.0, 1.0))
+	var goal := Transform3D(Basis.IDENTITY, eye + d * near + Vector3.DOWN * 0.07).looking_at(eye + Vector3.UP * 0.01)
+	var hit := maxf(0.25, 1.0 - (face_t - FACE_IN - 0.1) / 0.45)  # o tranco da chegada
+	goal.origin += goal.basis * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.014 * hit
+	goal.basis = goal.basis * Basis(Vector3.BACK, randf_range(-1, 1) * 0.035 * hit)
+	face_cam.global_transform = cam.global_transform.interpolate_with(goal, k * k)
+	face_cam.fov = lerpf(cam.fov, 47.0, k)
+	face_cam.current = true
+
+
 func add_shake(amount: float) -> void:
 	shake = maxf(shake, amount)
 
@@ -67,6 +121,8 @@ func _process(delta: float) -> void:
 		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.06
 	cam.h_offset = off.x
 	cam.v_offset = off.y
+	if face_of:
+		_stare_step(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -47,6 +47,35 @@ func walk(q: Vector3, near := 0.6) -> bool:
 	return Vector2(q.x - p.global_position.x, q.z - p.global_position.z).length() < near + 0.3
 
 
+## Erva e arma no chao; interromper antes de encostar nao perde o achado.
+func grounds() -> void:
+	for look: String in ["erva", "arma"]:
+		var l: Loot = game.loots.filter(func(x): return x.look == look)[0]
+		check(v.room_at(l.global_position) == "" and absf(l.global_position.y - v.ground(l.global_position.x, l.global_position.z)) < 0.1, look + " no chao, ao ar livre")
+		game.remedies = 1
+		p.ammo[l.id] = 0
+		await put(l.global_position + Vector3(0.9, 0, 0.9))
+		game.controls.press("use")
+		await frames(20)
+		p.take_hit(l, 1.0, false)
+		await frames(40)
+		check(not l.taken and p.samurai.sword_in_hand and l.visible, look + ": levou golpe antes de pegar, continua la")
+		game.controls.press("use")
+		var seen := false
+		for i in 130:
+			await physics_frame
+			seen = seen or p.samurai.prop != null
+		check(seen, look + " aparece na mao")
+		check(l.taken and not l.visible and (game.remedies == 2 if look == "erva" else int(p.ammo[l.id]) == l.gifts[l.id]), look + " guardada")
+	var e: Loot = game.loots.filter(func(x): return x.look == "erva")[1]
+	game.remedies = Game.REMEDY_MAX
+	await put(e.global_position + Vector3(0.6, 0, 0.6))
+	game.controls.press("use")
+	await frames(10)
+	check(not e.taken and p.state == Player.State.MOVE, "cheio de ervas: deixa para depois")
+	game.remedies = 2
+
+
 func run() -> void:
 	await frames(5)
 	p = game.player
@@ -85,8 +114,11 @@ func run() -> void:
 	await put(Vector3(c.x, 0, c.y))
 	check(game.controls.use_visible, "botao da mao aparece")
 	game.controls.press("use")
-	await frames(40)
-	check(l.opened and game.remedies > n0 and not game.controls.use_visible, "abre e guarda o remedio")
+	check(p.state == Player.State.PICKUP and not l.taken, "samurai se abaixa para pegar")
+	await frames(110)
+	check(p.state == Player.State.MOVE and p.samurai.sword_in_hand and p.samurai.prop == null, "levanta com a katana na mao")
+	check(l.taken and game.remedies > n0 and not game.controls.use_visible, "abre e guarda o remedio")
+	await grounds()
 	p._set_hp(40.0)
 	game.controls.press("heal")
 	check(p.hp == 85.0, "remedio cura 45")

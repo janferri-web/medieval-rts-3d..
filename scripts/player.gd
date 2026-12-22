@@ -17,7 +17,7 @@ signal ammo_changed(id: String, count: int)
 signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -132,6 +132,17 @@ const CYCLONE_END := 2.25
 const CYCLONE_CHARGE_SPEED := 0.4
 const CYCLONE_CUT_SPEED := 1.2
 var essence := ESSENCE_MAX
+# recolher um achado
+const PICK_TOUCH := {"Recolher": 0.5, "Recolher_Bau": 0.55}  # s da animacao em que a mao encosta
+const PICK_SPEED := 1.15
+const PICK_NEAR := 0.62
+var pick_at := Vector3.ZERO
+var pick_anim := ""
+var pick_phase := 0  # 0 chegando, 1 abaixando, 2 ja pegou
+var pick_begin: Callable
+var pick_touch: Callable
+var scare_from: Node3D
+const SCARED_TIME := 1.15
 var cyclone_cd := 0.0
 var cyclone_fired := false
 var cyclones: Array = []  # ciclones lancados (para testes)
@@ -304,6 +315,10 @@ func _physics_process(delta: float) -> void:
 			_state_throw(delta)
 		State.CYCLONE:
 			_state_cyclone(delta)
+		State.PICKUP:
+			_state_pickup(delta)
+		State.SCARED:
+			_state_scared(delta)
 	if not is_on_floor() and state != State.AIR and state != State.PLUNGE:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
@@ -355,6 +370,9 @@ func forward() -> Vector3:
 func _enter(s: State) -> void:
 	if state == State.CYCLONE and s != State.CYCLONE:
 		samurai.anim.speed_scale = 1.0  # a concentracao mexe na velocidade
+	if state == State.PICKUP and s != State.PICKUP:
+		samurai.hold_prop(null)
+		_set_throw_mode(throw_mode)  # a arma volta para a mao
 	state = s
 	state_time = 0.0
 
@@ -1064,7 +1082,7 @@ func is_invulnerable() -> bool:
 			return state_time < 0.45
 		State.SLIDE:
 			return state_time < 0.7
-		State.DOWN, State.DEAD:
+		State.DOWN, State.DEAD, State.SCARED:
 			return true
 		State.PLUNGE:
 			return plunge_phase < 2
@@ -1139,6 +1157,88 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 	if OS.has_feature("mobile"):
 		Input.vibrate_handheld(50)
 	return "hit"
+
+
+# ------------------------------------------------------------------ recolher
+
+## Vai ate o achado, abaixa e pega. on_begin: a mao vai descer (abre o bau);
+## on_touch: encostou (o achado muda de dono e devolve o que fica na mao).
+func pick_up(at: Vector3, low: bool, on_begin: Callable, on_touch: Callable) -> bool:
+	if state != State.MOVE or not is_on_floor():
+		return false
+	_enter(State.PICKUP)
+	pick_at = at
+	pick_anim = "Recolher" if low else "Recolher_Bau"
+	pick_phase = 0
+	pick_begin = on_begin
+	pick_touch = on_touch
+	buffered = ""
+	samurai.anim.speed_scale = 1.0
+	samurai.set_sword_in_hand(false)
+	return true
+
+
+func _state_pickup(delta: float) -> void:
+	var to := pick_at - global_position
+	to.y = 0.0
+	_face_towards(to, delta, 14.0)
+	# golpe, esquiva ou pulo interrompem; depois de pegar, andar tambem
+	if buffered in ["square", "triangle", "circle", "cross"] or (pick_phase == 2 and state_time > 0.3 and move_input.length() > 0.5):
+		_enter(State.MOVE)
+		loco_anim = ""
+		return
+	var v := Vector3.ZERO
+	if pick_phase == 0:
+		if to.length() > PICK_NEAR and state_time < 0.7:
+			v = to.normalized() * 2.6
+			if loco_anim != "Walk":
+				samurai.play("Walk", 0.12, 1.5)
+				loco_anim = "Walk"
+		else:
+			pick_phase = 1
+			state_time = 0.0
+			loco_anim = ""
+			samurai.play(pick_anim, 0.12, PICK_SPEED)
+			pick_begin.call()
+	elif pick_phase == 1 and state_time >= float(PICK_TOUCH[pick_anim]) / PICK_SPEED:
+		pick_phase = 2
+		state_time = 0.0
+		samurai.hold_prop(pick_touch.call())
+	elif pick_phase == 2:
+		var left := (samurai.anim.get_animation(pick_anim).length - float(PICK_TOUCH[pick_anim])) / PICK_SPEED
+		if state_time > left - 0.3:
+			samurai.hold_prop(null)  # ja foi para o cinto
+		if state_time >= left:
+			_enter(State.MOVE)
+			return
+	velocity.x = move_toward(velocity.x, v.x, 30.0 * delta)
+	velocity.z = move_toward(velocity.z, v.z, 30.0 * delta)
+
+
+## A Pranteadora virou na cara dele: trava por um instante (e nao leva golpe).
+func startle(from: Node3D) -> void:
+	if state in [State.DEAD, State.DOWN]:
+		return
+	_enter(State.SCARED)
+	scare_from = from
+	trail.emitting = false
+	orb.visible = false
+	samurai.anim.speed_scale = 1.0
+	samurai.play("Sword_Idle", 0.1)
+	loco_anim = ""
+	velocity = Vector3.ZERO
+	if OS.has_feature("mobile"):
+		get_tree().create_timer(0.3).timeout.connect(func(): Input.vibrate_handheld(350))
+
+
+func _state_scared(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
+	if is_instance_valid(scare_from):
+		_face_towards(scare_from.global_position - global_position, delta, 14.0)
+	buffered = ""
+	if state_time > SCARED_TIME:
+		_enter(State.MOVE)
 
 
 func _set_hp(v: float) -> void:
@@ -1361,7 +1461,7 @@ func _update_item(delta: float) -> void:
 	if equipped == "":
 		return
 	var n := int(ammo.get(equipped, 0))
-	samurai.show_item(throw_mode and n > 0 and not (state == State.THROW and throw_released) and state != State.DEAD)
+	samurai.show_item(throw_mode and n > 0 and state != State.PICKUP and not (state == State.THROW and throw_released) and state != State.DEAD)
 	if auto_refill and n == 0:
 		refill_wait += delta
 		if refill_wait > 2.5:

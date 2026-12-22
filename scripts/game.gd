@@ -14,6 +14,10 @@ var loots: Array[Loot] = []
 var near_loot: Loot
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
+## Ervas medicinais e armas caidas ao ar livre: (x, z), sempre perto do caminho.
+const HERBS := [Vector2(-7, 22), Vector2(15, 50), Vector2(-9, 80), Vector2(17, 113), Vector2(-56, 99), Vector2(-70, 113),
+	Vector2(27, 141), Vector2(19, 170), Vector2(66, 173), Vector2(4, 206), Vector2(-6, 251), Vector2(-13, 283)]
+const DROPPED := [[Vector2(4, 44), "kunai_classica", 2], [Vector2(-29, 121), "shuriken_4", 3], [Vector2(40, 146), "kunai_pequena", 3], [Vector2(5, 262), "shuriken_8", 6]]
 const REMEDY_MAX := 5
 const REMEDY_HEAL := 45.0
 var fps_label: Label
@@ -27,11 +31,11 @@ var hp_fill: ColorRect
 var hp_back: ColorRect
 var ess_fill: ColorRect  # Essencia (tecnicas elementais)
 var boss_box: VBoxContainer
-var boss_name: Label
 var boss_fill: ColorRect
 var center_label: Label
 var center_fade := 0.0
 var player: Player
+var hud: CanvasLayer
 var rig: CameraRig
 var controls: TouchControls
 var hits := 0
@@ -80,6 +84,7 @@ func _ready() -> void:
 	player.attack_blocked.connect(func(_t): rig.add_shake(0.35))
 
 	var layer := CanvasLayer.new()
+	hud = layer
 	add_child(layer)
 	controls = TouchControls.new()
 	layer.add_child(controls)
@@ -90,6 +95,7 @@ func _ready() -> void:
 	rig.target = player
 	rig.controls = controls
 	add_child(rig)
+	rig.stare_ended.connect(func(): hud.visible = true)
 	_build_hud(layer)
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
 	player.essence_changed.connect(func(v, m): ess_fill.size.x = 300.0 * v / m)
@@ -102,6 +108,10 @@ func _ready() -> void:
 		add_child(encounters)
 		for s: Dictionary in valley.loot_spots:
 			loots.append(Loot.place(self, s))
+		for h: Vector2 in HERBS:
+			_place_out(h, "erva", {"remedio": 1})
+		for d: Array in DROPPED:
+			_place_out(d[0], "arma", {d[1]: d[2]})
 		# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
 		for id: String in player.ammo:
 			player.ammo[id] = ceili(player.ammo[id] / 2.0)
@@ -118,6 +128,12 @@ func _ready() -> void:
 	warm.cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(warm.cover)
 	add_child(warm)
+
+
+func _place_out(q: Vector2, look: String, gifts: Dictionary) -> void:
+	var c := encounters.nav.nearest(Vector3(q.x, 0, q.y))
+	var xf := Transform3D(Basis(Vector3.UP, q.x), Vector3(c.x, valley.ground(c.x, c.y), c.y))
+	loots.append(Loot.place(self, {"xf": xf, "look": look, "gifts": gifts}))
 
 
 ## Cenario. (A arena dos testes troca so esta parte.)
@@ -137,9 +153,24 @@ func spawn_enemy(style: String, pos: Vector3) -> Enemy:
 	add_child(e)
 	e.died.connect(_on_enemy_died)
 	e.slammed.connect(func(_p): rig.add_shake(1.6))
+	e.scared.connect(_on_scare)
 	enemies.append(e)
 	targets.append(e)
 	return e
+
+
+## A Pranteadora virou. So toma a tela se ele estava perto e sem outra briga.
+func _on_scare(e: Enemy) -> void:
+	if SoundDirector.reduced or player.is_dead() or e.global_position.distance_to(player.global_position) > 3.2:
+		return
+	for o in enemies:
+		if is_instance_valid(o) and o != e and not o.is_dead() and o.is_fighting() and o.global_position.distance_to(player.global_position) < 12.0:
+			return
+	player.startle(e)
+	rig.stare(e)
+	get_tree().create_timer(CameraRig.FACE_IN, false).timeout.connect(func():
+		if rig.face_of:
+			hud.visible = false)  # nada entre o jogador e o rosto
 
 
 func _on_enemy_died(e: Enemy) -> void:
@@ -199,14 +230,12 @@ func _process(delta: float) -> void:
 		help.modulate.a = clampf(help_time / 1.5, 0.0, 1.0)
 
 
-## Mapa: nome da zona ao entrar, volta a margem se cair na agua.
+## Mapa: zona e comodo atuais, volta a margem se cair na agua.
 func _map_step(delta: float) -> void:
 	var p := player.global_position
 	var id := valley.zone_at(p)
 	if id != "" and id != zone:
 		zone = id
-		if not enemies.any(func(e): return is_instance_valid(e) and e.is_fighting() and not e.is_dead() and not e.asleep):
-			_center(id, 2.4)  # nada de texto no meio da luta
 	fps_time += delta
 	if fps_time > 0.5:
 		fps_time = 0.0
@@ -217,9 +246,9 @@ func _map_step(delta: float) -> void:
 		rig.indoor = room != ""
 		sound.on_room(room)
 	near_loot = null
-	if not player.is_dead():
+	if not player.is_dead() and player.state != Player.State.PICKUP:
 		for l in loots:
-			if not l.opened and l.global_position.distance_to(p) < Loot.REACH:
+			if not l.taken and l.global_position.distance_to(p) < Loot.REACH:
 				near_loot = l
 	if controls.use_visible != (near_loot != null):
 		controls.use_visible = near_loot != null
@@ -227,7 +256,6 @@ func _map_step(delta: float) -> void:
 	var boss := encounters.active_boss()
 	boss_box.visible = boss != null
 	if boss:
-		boss_name.text = boss.display_name()
 		boss_fill.size.x = 520.0 * boss.hp / boss.max_hp
 	if respawn_time > 0.0:
 		respawn_time -= delta
@@ -254,25 +282,48 @@ func _on_button(b: String) -> void:
 		player.press(b)
 
 
-## Abre o bau ou pote mais perto. O que nao cabe (ja cheio) se perde.
+## Recolhe o achado mais perto: o samurai se abaixa e pega.
 func open_loot() -> void:
-	if near_loot == null or near_loot.opened:
+	if near_loot == null or near_loot.taken:
 		return
 	var l := near_loot
-	l.open()
+	if not l.gifts.keys().any(func(id): return _room_for(id)):
+		sound.sfx.ui("ui_deny")  # ja esta cheio disso: fica para depois
+		return
+	player.pick_up(l.global_position, l.look != "bau",
+		func():
+			if l.look == "bau" and not l.opened:
+				l.open()
+				sound.on_loot(l),
+		func(): return _take(l))
+
+
+func _room_for(id: String) -> bool:
+	if id == "remedio":
+		return remedies < REMEDY_MAX
+	return int(player.ammo.get(id, 0)) < int(Throwables.ITEMS[id]["max"])
+
+
+## A mao encostou: guarda tudo o que cabe.
+func _take(l: Loot) -> Node3D:
+	l.taken = true
+	if not l.opened:
+		l.open()
+		sound.on_loot(l)
 	var got: Array[String] = []
 	for id: String in l.gifts:
 		var n: int = l.gifts[id]
 		if id == "remedio":
 			remedies = mini(remedies + n, REMEDY_MAX)
-			got.append("Remédio de ervas x%d" % n)
+			got.append("Erva medicinal x%d" % n)
 		else:
 			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
 			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])
 	controls.heal_count = remedies
 	_update_throw_ui()
-	sound.on_loot(l)
-	_center("\n".join(got), 2.6)
+	sound.sfx.ui("ui_equip")
+	_center("\n".join(got), 1.8)
+	return l.in_hand()
 
 
 func use_remedy() -> void:
@@ -300,6 +351,9 @@ func _map_respawn() -> void:
 	rig.follow = safe_pos
 	rig.yaw = PI
 	encounters.reset()
+	for l in loots:
+		if l.look == "erva":
+			l.regrow()
 	sinking = false
 	create_tween().tween_property(black, "color:a", 0.0, 0.6)
 
@@ -406,7 +460,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(info)
 	var title := Label.new()
-	title.text = "SAMURAI SOMBRIO  ·  Val Cinerea"
+	title.text = "SAMURAI SOMBRIO"
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color(0.85, 0.3, 0.25))
 	_shadow(title)
@@ -476,12 +530,6 @@ func _build_hud(layer: CanvasLayer) -> void:
 	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_box.visible = false
 	layer.add_child(boss_box)
-	boss_name = Label.new()
-	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_name.add_theme_font_size_override("font_size", 24)
-	boss_name.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4))
-	_shadow(boss_name)
-	boss_box.add_child(boss_name)
 	var bb := Control.new()
 	bb.custom_minimum_size = Vector2(524, 16)
 	boss_box.add_child(bb)
@@ -552,6 +600,7 @@ func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
 	var vols := GridContainer.new()
 	vols.add_theme_constant_override("h_separation", 24)
 	vols.columns = 2
+	vols.add_child(_volume_row("Música", "Musica"))
 	vols.add_child(_volume_row("Ambiente", "Ambiente"))
 	vols.add_child(_volume_row("Efeitos", "Efeitos"))
 	vols.add_child(_volume_row("Vozes", "Vozes"))

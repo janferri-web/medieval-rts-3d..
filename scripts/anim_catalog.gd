@@ -1,6 +1,6 @@
 class_name AnimCatalog
 ## Catalogo das 85 animacoes da Universal Animation Library (Quaternius, CC0)
-## ja convertidas para o samurai: [nome, categoria, descricao, espada na mao?]
+## ja convertidas para o samurai, mais 2 proprias (tools/anim_baker/poses.gd): [nome, categoria, descricao, espada na mao?]
 
 const ENTRIES := [
 	# Combate com espada
@@ -55,6 +55,8 @@ const ENTRIES := [
 	["Consume", "Ações", "Usar item de cura", false],
 	["Interact", "Ações", "Interagir", false],
 	["PickUp_Table", "Ações", "Pegar item", false],
+	["Recolher", "Ações", "Recolher do chão (erva, kunai)", false],
+	["Recolher_Bau", "Ações", "Pegar de dentro do baú", false],
 	["Chest_Open", "Ações", "Abrir baú", false],
 	["Sitting_Enter", "Ações", "Sentar (meditar)", false],
 	["Sitting_Idle", "Ações", "Sentado", false],

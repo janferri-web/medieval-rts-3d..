@@ -128,6 +128,8 @@ jobs:
         run: godot --headless --fixed-fps 60 -s res://tests/sound_test.gd
       - name: Testa as casas (entrar, achados, emboscadas)
         run: godot --headless --fixed-fps 60 -s res://tests/house_test.gd
+      - name: Testa a Pranteadora (choro, susto, perseguicao)
+        run: godot --headless --fixed-fps 60 -s res://tests/weeper_test.gd
 
       - name: Export APK
         run: |

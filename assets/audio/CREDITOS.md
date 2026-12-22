@@ -49,12 +49,27 @@ Origem, edição e SHA-256 de cada arquivo do pacote: `cinerea.csv`.
 | coruja | 735744 | Vrymaa |
 | rangido | 683416 | SholeColtis |
 | parry | 760636 | chungkury |
+| choro da Pranteadora | 449439 | purplereptar |
+| grito do susto e morte da Pranteadora | 320740, 573096, 671198 | AderuMoro, pseudonymian, xl57 |
+| alerta da Pranteadora | 320740, 406088 | AderuMoro, Yin_Yang_Jake007 |
+| ataque e dor da Pranteadora | 439518 | Volonda |
+| soluços da Pranteadora | 790620 | akoecreative |
 
 Os itens do Freesound vieram da prévia OGG da página, não do arquivo original.
 
+## Músicas de fundo
+
+Enviadas pelo dono do projeto; não são CC0. Niveladas e emendadas em loop por `tools/audio/pranteadora.py`.
+
+| Onde toca | Faixa | Arquivo |
+|---|---|---|
+| estrada, pasto e aldeia | Breath in the Dark | `loops/mus_sopro.ogg` |
+| lago, bosque, capela e ponte | Camata da Selva | `loops/mus_selva.ogg` |
+| dentro das construções, subida e castelo | The House That Breathes | `loops/mus_casa.ogg` |
+
 ## Fora do jogo
 
-As músicas de fundo foram retiradas; os arquivos ficam em `tools/audio/reserva/`.
+As músicas antigas foram retiradas; os arquivos ficam em `tools/audio/reserva/`.
 
 | Uso anterior | Obra ou número | Autor |
 |---|---|---|

@@ -48,6 +48,10 @@ const SOUNDS := {
 	"tank_idle": [-14.0, 0.02, 4.0, 28.0, "Voz", DECOR],
 	"shin_attack": [-10.0, 0.0, 0.3, 22.0, "Voz", HIT], "shin_pain": [-9.0, 0.0, 0.2, 22.0, "Voz", HIT],
 	"shin_death": [-8.0, 0.0, 0.1, 24.0, "Voz", HIT], "shinobi_warn": [-3.0, 0.0, 0.15, 30.0, "Sinal", SIGNAL],
+	# --- Pranteadora
+	"pranto_susto": [0.0, 0.0, 3.0, 0.0, "Sinal", SIGNAL], "pranto_alert": [-4.0, 0.0, 1.0, 40.0, "Voz", SIGNAL],
+	"pranto_attack": [-5.0, 0.03, 0.4, 28.0, "Voz", HIT], "pranto_pain": [-6.0, 0.03, 0.2, 26.0, "Voz", HIT],
+	"pranto_idle": [-7.0, 0.04, 1.2, 30.0, "Voz", HIT], "pranto_death": [-4.0, 0.0, 1.0, 50.0, "Voz", SIGNAL],
 	# --- passos e corpo
 	"passo_terra": [-12.0, 0.06, 0.03, 17.0, "Passos", STEP], "passo_pedra": [-12.0, 0.05, 0.03, 19.0, "Passos", STEP],
 	"passo_madeira": [-10.0, 0.05, 0.03, 19.0, "Passos", STEP], "passo_grama": [-13.0, 0.06, 0.03, 16.0, "Passos", STEP],

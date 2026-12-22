@@ -25,6 +25,7 @@ const GROUPS := {
 	"taverna": [["ashigaru", 1.0, 2.6, -90, {"ambush": true, "room": "taverna"}]],
 	"curandeira": [["ronin", 1.9, 2.6, -90, {"ambush": true, "room": "curandeira"}]],
 	"armazem": [["ronin", 0.6, -2.6, 0, {"ambush": true, "room": "armazem"}], ["ashigaru", 2.6, 2.8, -90, {"ambush": true, "room": "armazem"}]],
+	"pranteadora": [["pranteadora", 0.55, -3.15, 180, {"ambush": true, "room": "familia"}]],
 	"igreja": [["ronin", -2.4, -4.0, 30, {"ambush": true, "room": "igreja"}]],
 	"lago": [["ronin", 2.3, 2.6, -90, {"ambush": true, "room": "celeiro_lago"}]],
 	"margem": [["ashigaru", -60, 104, 70, DEAD]],
@@ -59,6 +60,7 @@ func _ready() -> void:
 	nav = ValleyNav.new(game.valley)
 	_build_gate()
 	_build_keep_door()
+	_moonbeam()
 	spawn_all()
 
 
@@ -80,7 +82,9 @@ func _spawn(id: String, d: Array) -> Enemy:
 		var r: Transform3D = game.valley.rooms[opt["room"]]["at"]
 		at = r * at
 		face += r.basis.get_euler().y
-	var c := nav.nearest(at)
+	var c := Vector2(nav.nearest(at))
+	if Enemy.STYLES[d[0]].has("weeper"):
+		c = Vector2(at.x, at.z)  # rente a parede, no lugar exato
 	var e := game.spawn_enemy(d[0], Vector3(c.x, game.valley.ground(c.x, c.y) + 0.05, c.y))
 	e.guard_post(nav, id, face, opt)
 	e.woke.connect(_on_woke)
@@ -124,7 +128,6 @@ func _on_died(e: Enemy) -> void:
 		boss_fell.emit()
 		_set_gate(false)
 		_open_keep()
-		game._center("Dama derrotada. Val Cinerea descansa", 4.0)
 		return
 	for o in game.enemies:
 		if is_instance_valid(o) and not o.is_dead() and o.group_id == e.group_id:
@@ -144,7 +147,7 @@ func _process(delta: float) -> void:
 			var d := e.global_position.distance_to(p)
 			if e.asleep and d < SLEEP_NEAR:
 				e.set_asleep(false)
-			elif not e.asleep and d > SLEEP_FAR:
+			elif not e.asleep and d > SLEEP_FAR and not (e.is_fighting() and e.data.has("weeper")):  # ela nunca desiste
 				e.set_asleep(true)
 			e.set_calm(d > CALM)
 	if game.player.is_dead():
@@ -155,7 +158,6 @@ func _process(delta: float) -> void:
 			checkpoint_reached.emit()
 			game.player._set_hp(Player.MAX_HP)
 			game.player.refill()
-			game._center("Ponto de retorno", 1.8)
 	if boss and not gate_closed and boss.global_position.z > GATE_Z + 2.0 \
 			and p.z > GATE_Z + 4.0 and Vector2(p.x, p.z).distance_to(ARENA) < 23.0:
 		_set_gate(true)
@@ -168,6 +170,24 @@ func active_boss() -> Enemy:
 		if is_instance_valid(e) and not e.is_dead() and e.data.get("boss", false) and e.is_fighting() and not e.asleep:
 			return e
 	return null
+
+
+## Um fio de luar sobre a Pranteadora: da porta se ve so o vulto dela.
+func _moonbeam() -> void:
+	var d: Array = GROUPS["pranteadora"][0]
+	var r: Transform3D = game.valley.rooms[d[4]["room"]]["at"]
+	var l := SpotLight3D.new()
+	l.light_color = Color(0.6, 0.75, 1.0)
+	l.light_energy = 1.1
+	l.spot_range = 4.5
+	l.spot_angle = 48.0
+	l.spot_angle_attenuation = 3.5
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 14.0
+	l.distance_fade_length = 4.0
+	add_child(l)
+	var at := r * Vector3(d[1] + 0.7, 2.6, d[2] + 1.3)
+	l.look_at_from_position(at, r * Vector3(d[1], 0.5, d[2]))
 
 
 # ------------------------------------------------------------------ portao

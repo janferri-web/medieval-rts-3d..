@@ -55,7 +55,7 @@ func run() -> void:
 	var total := 1
 	for id: String in Encounters.GROUPS:
 		total += Encounters.GROUPS[id].size()
-	check(game.enemies.size() == total and total == 25, "%d guerreiros e a Dama" % (total - 1))
+	check(game.enemies.size() == total and total == 26, "%d guerreiros e a Dama" % (total - 1))
 	check(game.enemies.filter(func(e): return e.data.get("boss", false)).size() == 1, "um chefe so no mapa")
 	var awake := 0
 	for z in range(0, 300, 6):  # quantos ficam acordados ao mesmo tempo, no pior ponto do caminho

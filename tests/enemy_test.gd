@@ -66,7 +66,7 @@ func run() -> void:
 	p.hurt.connect(func(r): results.append(r))
 
 	# --- 5 estilos existem e surgem do chao
-	var styles := Enemy.STYLES.keys()
+	var styles := Enemy.STYLES.keys().filter(func(k): return k != "pranteadora")  # dela cuida o weeper_test
 	check(styles.size() >= 6, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
 	await place(Vector3(0, 0, -4), 0.0)
 	var xs := [-4.9, -3.5, -2.1, -0.7, 0.7, 2.1, 3.5, 4.9]
@@ -585,7 +585,7 @@ func run() -> void:
 	await wait(2.0)
 	check(game.enemies.size() == 1 and game.enemies[0].style == "monge", "modo Chefe traz o Monge Guerreiro")
 	await wait(0.2)
-	check(game.boss_box.visible and game.boss_name.text == "Monge Guerreiro", "barra do chefe aparece")
+	check(game.boss_box.visible and game.boss_box.find_children("*", "Label", true, false).is_empty(), "barra do chefe aparece, sem nome")
 
 	print("enemy_test: %d falhas" % fails.size())
 	for f in fails:

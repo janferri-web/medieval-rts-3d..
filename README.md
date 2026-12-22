@@ -4,7 +4,7 @@ Jogo de ação samurai para Android, feito no **Godot 4.7** (renderizador Mobile
 O jogo abre direto em **Val Cinerea**, um vale alpino tomado por mortos, numa noite de
 lua cheia iluminada por tochas. Controles de toque no estilo do controle do PS2.
 Durante a luta não há textos nem anéis na tela: só golpes, sangue, poeira e som.
-O **visualizador de animações** (85 animações) continua no botão `Animações`.
+O **visualizador de animações** (87 animações) continua no botão `Animações`.
 
 ## Baixar e instalar (celular)
 
@@ -114,6 +114,12 @@ convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
 | Dama da Lâmina Fantasma | Chefe rápido com katana espectral: combo de vários cortes (cada um acerta), cortes rápidos e investida longa. Defende e desvia. Se levar 2 golpes seguidos, some e reaparece atrás do jogador atacando; longe, se teleporta para perto. Com metade da vida fica mais rápida |
 | Espadachim Bêbado | Chefe imprevisível com katana gasta: cambaleia, finge o golpe (congela antes do corte para enganar o Parry), tropeço que vira investida, combo de ritmo quebrado e empurrão de ombro. Desvia muito. Longe e machucado, bebe saquê para recuperar vida (bata nele para interromper). Depois de 2 goles fica mais rápido |
 
+**Pranteadora:** chora ajoelhada, de cara para a parede, numa casa escura da aldeia. Só reage a menos
+de 1,8 m (ou se for ferida): o choro corta, ela gira 180° em 0,23 s e o rosto toma a tela por 0,9 s
+(o jogador não leva golpe nesse instante). Depois ataca com as unhas e persegue a 5,6 m/s, sem desistir,
+até morrer; só disparando (6,6 m/s) dá para abrir distância. Com `Sustos reduzidos` a câmera não vai ao rosto.
+Animações próprias em `tools/anim_baker/poses.gd`. Teste: `tests/weeper_test.gd`.
+
 Os inimigos levantam a espada para defender (golpe forte quebra a defesa),
 fazem animação de dano, caem com golpes fortes e levantam, e avisam com um
 brilho vermelho antes de atacar. No máximo 2 atacam ao mesmo tempo.
@@ -139,7 +145,7 @@ com construções medievais dos Alpes, inimigos em grupos e um chefe no castelo.
 
 Inimigos (`scripts/encounters.gd`: basta editar a tabela `GROUPS` para mudar os postos):
 
-- 24 guerreiros em 16 grupos e a Dama no pátio, com o portão fechado durante a luta.
+- 24 guerreiros em 16 grupos, a Pranteadora numa casa da aldeia e a Dama no pátio, com o portão fechado durante a luta.
 - Ninguém fica exposto: esperam atrás de pilhas de lenha, dentro das casas ou deitados como mais um
   morto (opções `ambush`, `corpse` e `room` da tabela). Quem percebe o jogador
   chama o grupo. Desviam de casas e árvores (`scripts/valley_nav.gd`), desistem se o jogador
@@ -152,7 +158,9 @@ Inimigos (`scripts/encounters.gd`: basta editar a tabela `GROUPS` para mudar os 
 Construções por dentro (`scripts/interiors.gd`): 6 casas, 2 celeiros, igreja, capela e a torre do
 castelo (só abre depois da Dama). Baús e potes (`scripts/loot.gd`) dão kunais, shurikens e remédio
 de ervas (+45 de vida, até 5); o botão da mão aparece quando há um por perto. O jogador começa com
-meia carga de arremessáveis. Teste: `tests/house_test.gd`.
+meia carga de arremessáveis. Ao ar livre há 12 ervas medicinais (crescem de novo quando o samurai cai)
+e 4 armas no chão (`HERBS` e `DROPPED` em `scripts/game.gd`). O botão da mão faz o samurai se abaixar e pegar;
+levar um golpe antes de encostar interrompe sem perder o achado. Teste: `tests/house_test.gd`.
 
 Texturas (`scripts/map_materials.gd`): todas em duas coleções de 8 camadas, com só 3
 materiais no mapa inteiro. O chão mistura grama, terra, cascalho e rocha e só lê o que
@@ -173,7 +181,7 @@ Etapas da arte: **1 formas, 2 cor base e 3 texturas (feitas)**, 4 brilho dos mat
 | `Vel` | Velocidade 1x, 0.5x, 0.25x |
 | `Espada` | Auto (katana na mão só nos golpes), sempre na mão, ou sempre na bainha |
 | `Girar` | Câmera gira sozinha |
-| `Lista` | Todas as 85 animações por categoria |
+| `Lista` | Todas as 87 animações por categoria |
 
 ## Como foi feito
 
@@ -196,7 +204,7 @@ tools/anim_baker/bake.sh /caminho/do/godot
 
 ## Testes
 
-- `tests/anim_check.gd` roda no CI e confere as 85 animações: valores inválidos,
+- `tests/anim_check.gd` roda no CI e confere as 87 animações: valores inválidos,
   pé afundando no chão, salto brusco de osso e katana atravessando o corpo.
 - `tests/game_test.gd` roda no CI e joga sozinho: andar/correr/disparar, combo
   de 3 golpes acertando o boneco, ataque forte, mira automática, esquiva, pulo,
@@ -232,7 +240,7 @@ A luz da câmera ilumina apenas os personagens. O dojo antigo ficou só como are
 `scripts/sound_director.gd` escolhe o que se ouve; `scripts/sfx.gd` toca os efeitos (várias gravações
 por som, sem repetir a mesma em seguida). Eles só escutam o jogo, não mudam nada no combate.
 
-- **Fundo:** vento, pinheiros, água e bichos conforme o lugar, sem música de fundo. Cada lugar tem o seu eco.
+- **Fundo:** vento, pinheiros, água e bichos conforme o lugar, com música de fundo baixa (três faixas: estrada e aldeia; lago e bosque; casas e castelo). Cada lugar tem o seu eco.
 - **Emboscada:** no bosque os bichos se calam antes; os escondidos gemem de vez em quando.
 - **Luta:** o assobio da lâmina é marcado pela animação; cada inimigo tem o seu banco de vozes.
 - **Avisos:** parry, chegada da Dama e bote do Shinobi têm tocadores reservados e abaixam o ambiente por um instante.

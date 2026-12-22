@@ -15,7 +15,7 @@ const LOOPED := [
 	"Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle", "Swim_Fwd", "Swim_Idle",
 	"Sitting_Idle", "Sitting_Talking", "Spell_Simple_Idle", "Pistol_Idle", "Driving", "Dance",
 	"Zombie_Idle", "Zombie_Walk_Fwd", "NinjaJump_Idle", "Jump", "Slide", "Farm_Watering",
-	"TreeChopping", "Fixing_Kneeling",
+	"TreeChopping", "Fixing_Kneeling", "Choro", "Corrida",
 ]
 
 ## Pegada da katana na mao direita (espaco local do osso RightHand):
@@ -40,6 +40,7 @@ var hand_slot: BoneAttachment3D
 var hip_slot: BoneAttachment3D
 var held_item: Node3D  # kunai/shuriken na mao direita (katana na bainha)
 var held_id := ""
+var prop: Node3D  # achado na mao, enquanto recolhe
 var sword_in_hand := true
 ## Variacoes (inimigos provisorios): cor multiplicada, cor da borda e tamanho da arma.
 var tint := Color.WHITE
@@ -91,7 +92,9 @@ func _ready() -> void:
 	hip_slot.add_child(sheath)
 	var sb := sheath_basis()
 	sheath.transform = Transform3D(sb, SHEATH_MOUTH - sb * Vector3(SHEATH_MOUTH_X, 0, 0))
-	if weapon_path == KATANA:
+	if weapon_path == "":
+		katana = Node3D.new()  # ataca com as maos
+	elif weapon_path == KATANA:
 		katana = load(KATANA).instantiate()
 	else:
 		# vira a arma para a mesma convencao da katana (ponta em -X, mao em GRIP_POINT)
@@ -231,6 +234,16 @@ func hold_item(id: String) -> void:
 		# shuriken presa no punho, paralela a palma, saindo do lado do polegar
 		b = GRIP_BASIS * Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI / 2)
 	held_item.transform = Transform3D(b, GRIP_IN_HAND - b * (data["grip"] as Vector3))
+
+
+## Achado na mao direita enquanto recolhe (null = tira).
+func hold_prop(n: Node3D) -> void:
+	if prop:
+		prop.queue_free()
+	prop = n
+	if n:
+		hand_slot.add_child(n)
+		n.position = Vector3(0, 0.1, 0.045)
 
 
 func show_item(v: bool) -> void:

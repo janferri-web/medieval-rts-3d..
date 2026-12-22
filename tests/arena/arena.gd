@@ -120,7 +120,6 @@ func _combat_step(delta: float) -> void:
 				boss = e
 	boss_box.visible = boss != null
 	if boss:
-		boss_name.text = boss.display_name()
 		boss_fill.size.x = 520.0 * boss.hp / boss.max_hp
 	if alive == 0 and wave_queue.is_empty() and wave > 0:
 		_center("Onda %d vencida!" % wave, 2.0)
