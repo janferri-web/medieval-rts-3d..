@@ -218,12 +218,27 @@ tools/anim_baker/bake.sh /caminho/do/godot
 - `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd`, `tests/throw_shots.gd`, `tests/wind_shots.gd` e `tests/cyclone_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
 
+## Sons
+
+`scripts/sound_director.gd` escolhe o que se ouve; `scripts/sfx.gd` toca os efeitos (várias gravações
+por som, sem repetir a mesma em seguida). Eles só escutam o jogo, não mudam nada no combate.
+
+- **Fundo:** vento e bichos conforme o lugar, mais três músicas (vale; lago/bosque/capela; ponte/subida/castelo).
+- **Tensão:** inimigo de guarda por perto faz a música recuar. Antes da emboscada tudo se cala.
+- **Luta:** tambores quando alguém percebe o samurai; músicas próprias para o General e para a Dama.
+- **Passos:** tocam quando o pé do modelo encosta no chão, em terra, grama, madeira ou pedra.
+- **Dama:** o canto se ouve da subida em diante e para quando o portão fecha.
+- Volume de música e de efeitos no painel Inventário.
+
+Os arquivos saem de `tools/audio/pack.py`. Teste: `tests/sound_test.gd`.
+
 ## Créditos e licenças
 
 - Animações: Quaternius, *Universal Animation Library* — CC0.
 - Samurai, katana e bainha: gerados pelo autor do projeto no Meshy.
 - Texturas do mapa: Poly Haven (CC0): leafy_grass, rocky_trail_02, marble_cliff_01,
   dry_river_pebbles, white_rough_plaster, castle_wall_varriation, weathered_brown_planks, roof_slates_02.
+- Sons e músicas: OpenGameArt e Freesound, todos CC0. Lista completa em `assets/audio/CREDITOS.md`.
 - Motor: Godot Engine (MIT).
 
 O jogo anterior (*Dragon Souls*) continua no histórico do git.

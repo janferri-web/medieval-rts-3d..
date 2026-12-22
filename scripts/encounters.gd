@@ -4,6 +4,11 @@ extends Node3D
 ## pontos de volta, e a luta da Dama no patio do castelo.
 ## Quando o jogador morre todos voltam, menos o chefe ja derrotado.
 
+signal gate_moved(closed: bool)
+signal checkpoint_reached
+signal group_cleared(id: String)
+signal boss_fell
+
 ## Grupo -> [estilo, x, z, para onde olha (graus; 0 = norte do mapa), opcoes].
 ## patrol = segundo ponto da ronda; sight = alcance da visao; ambush = ve para todo lado.
 const GROUPS := {
@@ -97,12 +102,14 @@ func _on_died(e: Enemy) -> void:
 	if e == boss:
 		boss = null
 		boss_dead = true
+		boss_fell.emit()
 		_set_gate(false)
 		game._center("Dama derrotada. Val Cinerea descansa", 4.0)
 		return
 	for o in game.enemies:
 		if is_instance_valid(o) and not o.is_dead() and o.group_id == e.group_id:
 			return
+	group_cleared.emit(e.group_id)
 	game.player._set_hp(game.player.hp + GROUP_HEAL)  # grupo vencido: respira um pouco
 
 
@@ -124,6 +131,7 @@ func _process(delta: float) -> void:
 	for i in range(checkpoint + 1, CHECKPOINTS.size()):
 		if Vector2(p.x, p.z).distance_to(CHECKPOINTS[i]) < 6.0:
 			checkpoint = i
+			checkpoint_reached.emit()
 			game.player._set_hp(Player.MAX_HP)
 			game.player.refill()
 			game._center("Ponto de retorno", 1.8)
@@ -172,6 +180,7 @@ func _set_gate(closed: bool) -> void:
 	if closed == gate_closed:
 		return
 	gate_closed = closed
+	gate_moved.emit(closed)
 	gate.collision_layer = 1 if closed else 0
 	nav.set_block(Rect2i(-1, int(GATE_Z), 3, 2), closed)
 	if boss:

@@ -124,6 +124,9 @@ jobs:
       - name: Map enemies automatically (guard, sight, pathing, respawn, castle boss)
         run: godot --headless --fixed-fps 60 -s res://tests/map_enemy_test.gd
 
+      - name: Sounds automatically (places, tension, fight, footsteps, gate, volume)
+        run: godot --headless --fixed-fps 60 -s res://tests/sound_test.gd
+
       - name: Export APK
         run: |
           set -e

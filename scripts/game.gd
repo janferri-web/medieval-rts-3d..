@@ -37,6 +37,7 @@ var mode := ""
 var dojo: Dojo
 var valley: Valley  # so no modo mapa
 var encounters: Encounters  # inimigos do mapa
+var sound: SoundDirector
 var zone := ""
 var safe_pos := Vector3.ZERO  # ultimo lugar firme (para voltar se cair na agua)
 var safe_time := 0.0
@@ -151,6 +152,9 @@ func _ready() -> void:
 		encounters = Encounters.new()
 		encounters.game = self
 		add_child(encounters)
+	sound = SoundDirector.new()
+	sound.game = self
+	add_child(sound)
 	_update_throw_ui()
 	if mode in ["combate", "chefe"]:
 		wave_pause = 1.5
@@ -643,7 +647,7 @@ func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
 	inv_panel.anchor_right = 0.5
 	inv_panel.offset_left = -360
 	inv_panel.offset_right = 360
-	inv_panel.offset_top = 100
+	inv_panel.offset_top = 88
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.03, 0.02, 0.02, 0.92)
 	sb.border_color = Color(0.75, 0.55, 0.2)
@@ -673,6 +677,11 @@ func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
 		b.pressed.connect(_on_inventory_pick.bind(id))
 		box.add_child(b)
 		inv_buttons[id] = b
+	var vols := HBoxContainer.new()
+	vols.add_theme_constant_override("separation", 24)
+	vols.add_child(_volume_row("Música", "Musica"))
+	vols.add_child(_volume_row("Efeitos", "Efeitos"))
+	box.add_child(vols)
 	var close := Button.new()
 	close.text = "Fechar"
 	close.custom_minimum_size = Vector2(200, 60)
@@ -681,8 +690,35 @@ func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
 	box.add_child(close)
 
 
+## Linha de volume (fica guardada no celular).
+func _volume_row(text: String, bus: String) -> HBoxContainer:
+	SoundDirector.setup_buses()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(84, 52)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	var s := HSlider.new()
+	s.name = "Volume" + bus
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = SoundDirector.master[bus]
+	s.custom_minimum_size = Vector2(226, 52)
+	s.focus_mode = Control.FOCUS_NONE
+	s.value_changed.connect(func(v: float):
+		SoundDirector.master[bus] = v
+		SoundDirector.apply_volume())
+	s.drag_ended.connect(func(_c): SoundDirector.save_volume())
+	row.add_child(s)
+	return row
+
+
 func _toggle_inventory() -> void:
 	inv_panel.visible = not inv_panel.visible
+	help_time = 0.0
+	help.modulate.a = 0.0
 	moves_panel.visible = false
 	get_tree().paused = inv_panel.visible
 	_update_throw_ui()
