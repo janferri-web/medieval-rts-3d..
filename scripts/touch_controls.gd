@@ -18,6 +18,10 @@ const BUTTONS := {
 	"wind": {"offset": Vector2(1.2, -1.2), "color": Color(0.62, 0.88, 1.0), "r": 40.0},
 	# Estilo Vento - Ciclone da Garca (custa Essencia, tem recarga)
 	"cyclone": {"offset": Vector2(-1.2, 1.2), "color": Color(0.62, 1.0, 0.78), "r": 40.0},
+	# mao: abre bau/pote; so aparece quando ha um por perto
+	"use": {"offset": Vector2(-2.35, -0.55), "color": Color(1.0, 0.86, 0.5), "r": 46.0},
+	# remedio de ervas: so aparece quando se tem um
+	"heal": {"offset": Vector2(-2.35, 0.65), "color": Color(0.6, 0.95, 0.5), "r": 38.0},
 }
 const STICK_RADIUS := 105.0
 const KNOB_RADIUS := 48.0
@@ -29,6 +33,8 @@ var camera_drag := Vector2.ZERO  # acumulado no quadro, lido e zerado pela camer
 var held := {}  # botao -> true enquanto o dedo esta em cima
 var throw_visible := false
 var throw_count := 0
+var use_visible := false
+var heal_count := 0
 var cyclone_ready := true  # Essencia suficiente
 var cyclone_cd := 0.0  # segundos que faltam
 var cyclone_cd_max := 12.0
@@ -74,11 +80,22 @@ func button_pos(b: String) -> Vector2:
 	return buttons_center() + (BUTTONS[b]["offset"] as Vector2) * BTN_SPACING
 
 
+func shown(b: String) -> bool:
+	match b:
+		"throw":
+			return throw_visible
+		"use":
+			return use_visible
+		"heal":
+			return heal_count > 0
+	return true
+
+
 func button_at(p: Vector2) -> String:
 	var best := ""
 	var best_d := BTN_RADIUS * 1.35  # area de toque um pouco maior que o desenho
 	for b in BUTTONS:
-		if b == "throw" and not throw_visible:
+		if not shown(b):
 			continue
 		var d := p.distance_to(button_pos(b))
 		if d < best_d:
@@ -186,7 +203,7 @@ func _draw() -> void:
 	draw_arc(knob, KNOB_RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.5), 2.0, true)
 	# Botoes de acao
 	for b in BUTTONS:
-		if b == "throw" and not throw_visible:
+		if not shown(b):
 			continue
 		var c := button_pos(b)
 		var col: Color = BUTTONS[b]["color"]
@@ -213,10 +230,10 @@ func _draw() -> void:
 			var txt := str(ceili(cyclone_cd))
 			var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
 			draw_string(f, c + Vector2(-sz.x * 0.5, 9), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.95))
-		if b == "throw":
+		if b in ["throw", "heal"]:
 			# quantidade que sobrou
 			var f := ThemeDB.fallback_font
-			var txt := str(throw_count)
+			var txt := str(throw_count if b == "throw" else heal_count)
 			var at := c + Vector2(r * 0.55, r * 0.95)
 			draw_circle(at + Vector2(0, -8), 17.0, Color(0.05, 0.05, 0.07, 0.85))
 			draw_string(f, at + Vector2(-f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, 1.0))
@@ -237,6 +254,17 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 		"square":
 			var r := Rect2(c - Vector2(s, s) * 0.78, Vector2(s, s) * 1.56)
 			draw_rect(r, col, false, w)
+		"use":
+			# mao aberta
+			draw_circle(c + Vector2(0, s * 0.35), s * 0.5, col)
+			for i in 4:
+				var a := -PI / 2 + (i - 1.5) * 0.3
+				draw_line(c + Vector2((i - 1.5) * s * 0.26, s * 0.1), c + Vector2(cos(a) * s * 0.9, s * 0.1 + sin(a) * s * 1.05), col, 5.0, true)
+			draw_line(c + Vector2(-s * 0.35, s * 0.4), c + Vector2(-s * 0.95, -s * 0.05), col, 5.0, true)
+		"heal":
+			# frasco com uma cruz
+			draw_line(c + Vector2(0, -s * 0.75), c + Vector2(0, s * 0.75), col, 9.0, true)
+			draw_line(c + Vector2(-s * 0.75, 0), c + Vector2(s * 0.75, 0), col, 9.0, true)
 		"throw":
 			# estrela de 4 pontas (shuriken)
 			var pts := PackedVector2Array()

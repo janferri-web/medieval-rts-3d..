@@ -139,15 +139,20 @@ com construções medievais dos Alpes, inimigos em grupos e um chefe no castelo.
 
 Inimigos (`scripts/encounters.gd`: basta editar a tabela `GROUPS` para mudar os postos):
 
-- 24 guerreiros em 11 grupos (estrada, pasto, aldeia, lago, bosque, capela, subida)
-  e a Dama da Lâmina Fantasma no pátio, com o portão fechado durante a luta.
-- Ficam de guarda ou em ronda; veem de frente e só percebem pelas costas de perto. Um que vê
+- 24 guerreiros em 16 grupos e a Dama no pátio, com o portão fechado durante a luta.
+- Ninguém fica exposto: esperam atrás de pilhas de lenha, dentro das casas ou deitados como mais um
+  morto (opções `ambush`, `corpse` e `room` da tabela). Quem percebe o jogador
   chama o grupo. Desviam de casas e árvores (`scripts/valley_nav.gd`), desistem se o jogador
   foge e voltam ao posto. Além de 27 m animam em ritmo reduzido e sem
   sombra; além de 60 m dormem (não gastam processamento).
 - Pontos de retorno: começo, entrada da aldeia, ponte e portão do castelo. Ao alcançar um pela
-  primeira vez, vida e arremessáveis voltam. Vencer um grupo devolve 30 de vida.
+  primeira vez, vida e arremessáveis voltam. Vencer um grupo devolve 20 de vida.
 - Quando o jogador morre, todos voltam, menos a Dama já derrotada.
+
+Construções por dentro (`scripts/interiors.gd`): 6 casas, 2 celeiros, igreja, capela e a torre do
+castelo (só abre depois da Dama). Baús e potes (`scripts/loot.gd`) dão kunais, shurikens e remédio
+de ervas (+45 de vida, até 5); o botão da mão aparece quando há um por perto. O jogador começa com
+meia carga de arremessáveis. Teste: `tests/house_test.gd`.
 
 Texturas (`scripts/map_materials.gd`): todas em duas coleções de 8 camadas, com só 3
 materiais no mapa inteiro. O chão mistura grama, terra, cascalho e rocha e só lê o que
@@ -227,15 +232,15 @@ A luz da câmera ilumina apenas os personagens. O dojo antigo ficou só como are
 `scripts/sound_director.gd` escolhe o que se ouve; `scripts/sfx.gd` toca os efeitos (várias gravações
 por som, sem repetir a mesma em seguida). Eles só escutam o jogo, não mudam nada no combate.
 
-- **Fundo:** vento, pinheiros, água e bichos conforme o lugar, mais três músicas. Cada lugar tem o seu eco.
-- **Suspeita:** inimigo de guarda por perto faz a música recuar. Antes da emboscada tudo se cala.
+- **Fundo:** vento, pinheiros, água e bichos conforme o lugar, sem música de fundo. Cada lugar tem o seu eco.
+- **Emboscada:** no bosque os bichos se calam antes; os escondidos gemem de vez em quando.
 - **Luta:** o assobio da lâmina é marcado pela animação; cada inimigo tem o seu banco de vozes.
-- **Avisos:** parry, chegada da Dama e bote do Shinobi têm tocadores reservados e abaixam a música por um instante.
+- **Avisos:** parry, chegada da Dama e bote do Shinobi têm tocadores reservados e abaixam o ambiente por um instante.
 - **Dama:** canto da subida ao portão, portão em três partes, sons próprios para sumir, chegar, fúria e morte.
 - **Terror:** `scripts/sound_fear.gd` limita sustos e detalhes (um susto e até três detalhes por sessão,
   nunca em luta). O gongo perto do pedestal da capela é só som, não há mecânica nele.
 - **Passos:** tocam quando o pé encosta no chão: terra, grama, madeira, pedra ou água.
-- **Inventário:** volumes de música, ambiente, efeitos e vozes, e a opção "Sustos reduzidos".
+- **Inventário:** volumes de ambiente, efeitos e vozes, e a opção "Sustos reduzidos".
 
 Arquivos: `tools/audio/pack.py` e depois `tools/audio/cinerea.py`. Teste: `tests/sound_test.gd`.
 Gravar e medir o som do jogo: `tests/sound_record.gd`.

@@ -39,6 +39,15 @@ func at(n: String, x: float, z: float, face_deg: float, pitch := -0.12) -> void:
 	await create_timer(0.5).timeout
 	game.center_fade = 0.01
 	await snap(n)
+## Dentro de uma construcao, logo depois da porta.
+func inside(n: String, id: String) -> void:
+	var r: Dictionary = game.valley.rooms[id]
+	var q: Vector3 = r["inv"] * r["door"]
+	var w: Vector3 = r["at"] * Vector3(q.x, 0, q.z - 2.6)
+	var back: Vector3 = r["at"].basis * Vector3(0.25, 0, -1)
+	await at(n, w.x, w.z, rad_to_deg(atan2(back.x, back.z)), -0.2)
+	var out: Vector3 = r["at"] * Vector3(q.x + 1.0, 0, q.z + 6.0)
+	await at(n + "_fora", out.x, out.z, rad_to_deg(atan2(back.x, back.z)), -0.08)
 func run():
 	await create_timer(0.5).timeout
 	print("montagem: %d ms" % game.valley.build_ms)
@@ -58,6 +67,8 @@ func run():
 	await at("12_subida", -13, 262, 40)
 	await at("13_portao", 0, 292, 0, -0.02)
 	await at("14_patio", 0, 308, 0, -0.02)
+	for t in [["30_ferreiro", "ferreiro"], ["31_taverna", "taverna"], ["32_familia", "familia"], ["33_curandeira", "curandeira"], ["34_armazem", "armazem"], ["35_tecela", "tecela"], ["36_igreja", "igreja"], ["37_capela", "capela"], ["38_torre", "torre"], ["39_celeiro", "celeiro"]]:
+		await inside(t[0], t[1])
 	await fight("20_luta_estrada", -5, 47, 5)
 	await fight("21_luta_aldeia", -2, 86, 10)
 	await fight("22_luta_bosque", 34, 146, 10)

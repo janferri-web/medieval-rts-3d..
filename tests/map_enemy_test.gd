@@ -96,11 +96,11 @@ func run() -> void:
 	var post: Enemy = group("estrada")[1]
 	await put(-4, 72)
 	await frames(60)
-	check(not post.is_fighting(), "pelas costas, a 9 m, nao percebe")
-	await put(-6, 46)
+	check(not post.is_fighting(), "de longe, ninguem percebe")
+	await put(-7, 52.6)
 	await frames(60)
-	check(group("estrada").all(func(e): return e.is_fighting()), "de frente percebe e chama o grupo")
-	check(not group("aldeia").any(func(e): return e.is_fighting()), "a aldeia continua quieta")
+	check(group("estrada").all(func(e): return e.is_fighting()), "chegou perto: o grupo inteiro sai do esconderijo")
+	check(not group("praca").any(func(e): return e.is_fighting()), "a aldeia continua quieta")
 	var hit := false
 	for i in 900:
 		await physics_frame
@@ -115,13 +115,13 @@ func run() -> void:
 	await frames(60 * 22)
 	check(post.mind == Enemy.Mind.GUARD and post.global_position.distance_to(post.home) < 1.5, "voltam ao posto")
 	# --- desvia de casa: jogador atras da fonte e das casas da aldeia
-	var r: Enemy = group("aldeia")[0]
+	var r: Enemy = en._spawn("solto", ["ashigaru", 12, 90, 0])
 	await put(-14, 116)
 	r.wake()
 	r.data = r.data.duplicate()
 	r.data["attacks"] = []
-	for e: Enemy in group("aldeia"):
-		if e != r:
+	for id in ["praca", "taverna", "curandeira", "armazem", "igreja"]:
+		for e: Enemy in group(id):
 			e.queue_free()
 	r.global_position = Vector3(12, v.ground(12, 90) + 0.1, 90)
 	r.home = r.global_position
@@ -153,7 +153,7 @@ func run() -> void:
 	check(p.is_dead(), "jogador morre")
 	await frames(60 * 5)
 	check(not p.is_dead() and p.hp == Player.MAX_HP and Vector2(p.global_position.x, p.global_position.z).distance_to(Vector2(0, 205)) < 1.5, "volta na ponte com vida cheia")
-	check(game.enemies.size() == total and group("aldeia").size() == 3, "todos os inimigos voltam (%d)" % game.enemies.size())
+	check(game.enemies.size() == total and group("armazem").size() == 2, "todos os inimigos voltam (%d)" % game.enemies.size())
 	await put(0, 293)
 	# --- Dama
 	check(not en.gate_closed, "portao aberto antes da luta")

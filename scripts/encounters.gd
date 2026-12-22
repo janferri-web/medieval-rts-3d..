@@ -11,19 +11,28 @@ signal group_cleared(id: String)
 signal boss_fell
 
 ## Grupo -> [estilo, x, z, para onde olha (graus; 0 = norte do mapa), opcoes].
-## patrol = segundo ponto da ronda; sight = alcance da visao; ambush = ve para todo lado.
+## Ninguem fica exposto: ambush = escondido, vem quando alguem se aproxima;
+## corpse = deitado como mais um morto; room = x, z e angulo sao dentro do comodo
+## (a porta fica em +z); patrol = segundo ponto da ronda.
+const HID := {"ambush": true}
+const DEAD := {"ambush": true, "corpse": true}
 const GROUPS := {
-	"curva": [["ashigaru", 3, 28, 180], ["ashigaru", 7, 33, 200]],
-	"estrada": [["ashigaru", -8, 55, 160], ["ashigaru", -4, 63, 200], ["ronin", -9, 61, 170]],
-	"pasto": [["ashigaru", 36, 42, -110], ["ashigaru", 41, 38, -90, {"patrol": Vector2(33, 34)}], ["ronin", 45, 36, -80]],
-	"aldeia": [["ashigaru", -7, 93, 170], ["ashigaru", 9, 98, 200], ["ronin", -2, 95, 180]],
-	"praca": [["ronin", 7, 107, 180, {"patrol": Vector2(-7, 108)}], ["ronin", 4, 114, 180], ["ashigaru", -5, 113, 170]],
-	"lago": [["ronin", -58, 106, 90], ["ashigaru", -63, 99, 70]],
-	"bosque": [["shinobi", 36, 151, 210, {"ambush": true}], ["shinobi", 31, 157, 180, {"ambush": true}]],
-	"bosque_fundo": [["shinobi", 23, 182, 120, {"ambush": true}]],
-	"capela": [["carnical", 67, 172, -100]],
-	"subida": [["carnical", 0, 253, 180], ["ashigaru", 3, 250, 180]],
-	"ladeira": [["carnical", -11, 269, 215], ["ronin", -15, 264, 200]],
+	"curva": [["ashigaru", 9.6, 31.2, 200, HID], ["ashigaru", 3.4, 33, 120, DEAD]],
+	"estrada": [["ashigaru", -11.2, 58.2, 170, HID], ["ashigaru", -6.4, 57.5, 60, DEAD], ["ronin", -2.4, 63.4, 200, HID]],
+	"pasto": [["ashigaru", 31.6, 48.4, 230, DEAD]],
+	"celeiro": [["ronin", 2.3, 2.6, -90, {"ambush": true, "room": "celeiro"}], ["ashigaru", 1.6, -1.2, 0, {"ambush": true, "corpse": true, "room": "celeiro"}]],
+	"praca": [["ashigaru", 4.2, 105, 200, DEAD]],
+	"taverna": [["ashigaru", 1.0, 2.6, -90, {"ambush": true, "room": "taverna"}]],
+	"curandeira": [["ronin", 1.9, 2.6, -90, {"ambush": true, "room": "curandeira"}]],
+	"armazem": [["ronin", 0.6, -2.6, 0, {"ambush": true, "room": "armazem"}], ["ashigaru", 2.6, 2.8, -90, {"ambush": true, "room": "armazem"}]],
+	"igreja": [["ronin", -2.4, -4.0, 30, {"ambush": true, "room": "igreja"}]],
+	"lago": [["ronin", 2.3, 2.6, -90, {"ambush": true, "room": "celeiro_lago"}]],
+	"margem": [["ashigaru", -60, 104, 70, DEAD]],
+	"bosque": [["shinobi", 36, 151, 210, HID], ["shinobi", 31, 157, 180, HID]],
+	"bosque_fundo": [["shinobi", 23, 182, 120, HID]],
+	"capela": [["carnical", 0.9, -0.6, 0, {"ambush": true, "room": "capela"}]],
+	"subida": [["carnical", -1.6, 257.2, 190, HID], ["ashigaru", 2.4, 253, 180, DEAD]],
+	"ladeira": [["carnical", -7.0, 277.2, 215, HID], ["ronin", -14, 268, 200, DEAD]],
 }
 const BOSS := ["dama", 0, 329, 180]
 const ARENA := Vector2(0, 324)
@@ -33,7 +42,7 @@ const CHECKPOINTS := [Vector2(0, 0), Vector2(0, 74), Vector2(0, 205), Vector2(0,
 const SLEEP_FAR := 60.0
 const SLEEP_NEAR := 54.0
 const CALM := 27.0  # de guarda, alem disso, anima em ritmo reduzido e sem sombra
-const GROUP_HEAL := 30.0
+const GROUP_HEAL := 20.0
 
 var game: Game
 var nav: ValleyNav
@@ -42,12 +51,14 @@ var boss: Enemy
 var boss_dead := false
 var gate: StaticBody3D
 var gate_closed := false
+var keep_door: StaticBody3D  # torre do castelo: so abre depois da Dama
 var tick := 0.0
 
 
 func _ready() -> void:
 	nav = ValleyNav.new(game.valley)
 	_build_gate()
+	_build_keep_door()
 	spawn_all()
 
 
@@ -62,9 +73,16 @@ func spawn_all() -> void:
 
 
 func _spawn(id: String, d: Array) -> Enemy:
-	var c := nav.nearest(Vector3(d[1], 0, d[2]))
+	var opt: Dictionary = d[4] if d.size() > 4 else {}
+	var at := Vector3(d[1], 0, d[2])
+	var face := deg_to_rad(d[3])
+	if opt.has("room"):
+		var r: Transform3D = game.valley.rooms[opt["room"]]["at"]
+		at = r * at
+		face += r.basis.get_euler().y
+	var c := nav.nearest(at)
 	var e := game.spawn_enemy(d[0], Vector3(c.x, game.valley.ground(c.x, c.y) + 0.05, c.y))
-	e.guard_post(nav, id, deg_to_rad(d[3]), d[4] if d.size() > 4 else {})
+	e.guard_post(nav, id, face, opt)
 	e.woke.connect(_on_woke)
 	e.died.connect(_on_died)
 	return e
@@ -105,6 +123,7 @@ func _on_died(e: Enemy) -> void:
 		boss_dead = true
 		boss_fell.emit()
 		_set_gate(false)
+		_open_keep()
 		game._center("Dama derrotada. Val Cinerea descansa", 4.0)
 		return
 	for o in game.enemies:
@@ -176,6 +195,38 @@ func _build_gate() -> void:
 	cs.position.y = 3.0
 	gate.add_child(cs)
 	gate.collision_layer = 0
+
+
+func _build_keep_door() -> void:
+	keep_door = StaticBody3D.new()
+	keep_door.position = game.valley.rooms["torre"]["door"] + Vector3(0, 0, 0.15)
+	add_child(keep_door)
+	var k := MeshKit.new()
+	k.box(Vector3(2.0, 2.35, 0.16), Vector3(0, 1.17, 0), Valley.WOOD.darkened(0.2))
+	for y in [0.4, 1.2, 2.0]:
+		k.box(Vector3(2.0, 0.12, 0.2), Vector3(0, y, 0), Color(0.16, 0.15, 0.15))
+	var mi := MeshInstance3D.new()
+	mi.mesh = k.mesh()
+	keep_door.add_child(mi)
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(2.2, 2.6, 0.3)
+	cs.shape = b
+	cs.position.y = 1.3
+	keep_door.add_child(cs)
+	_keep_nav(true)
+
+
+func _keep_nav(shut: bool) -> void:
+	nav.set_block(Rect2i(-1, roundi(keep_door.position.z), 3, 1), shut)
+	if not shut:
+		nav._carve(game.valley.doors.back()[0], game.valley.doors.back()[1])
+
+
+func _open_keep() -> void:
+	keep_door.collision_layer = 0
+	_keep_nav(false)
+	create_tween().tween_property(keep_door, "position:y", keep_door.position.y - 2.6, 2.5)
 
 
 func _set_gate(closed: bool) -> void:

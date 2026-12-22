@@ -29,7 +29,8 @@ void vertex() {
 	vec3 to = CAMERA_POSITION_WORLD - c;
 	dim = exp(-length(to) * 0.009);
 	vec3 side = normalize(vec3(to.z, 0.0, -to.x));
-	vec3 w = c + side * VERTEX.x + vec3(0.0, VERTEX.y, 0.0) + normalize(to) * 0.12;
+	float size = length(MODEL_MATRIX[0].xyz);
+	vec3 w = c + (side * VERTEX.x + vec3(0.0, VERTEX.y, 0.0)) * size + normalize(to) * 0.12 * size;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
 }
 void fragment() {
@@ -52,6 +53,7 @@ void fragment() {
 """
 
 var spots: PackedVector3Array = []  # centro de cada chama
+var sizes: PackedFloat32Array = []  # 1 = tocha, 0.7 = lareira, 0.42 = vela
 var follow: Node3D
 var slots: Array = []  # [luz, tocha, forca 0..1]
 var tick := 0.0
@@ -97,7 +99,7 @@ func _ready() -> void:
 	mm.mesh = st.commit()
 	mm.instance_count = spots.size()
 	for i in spots.size():
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, spots[i]))
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * sizes[i]), spots[i]))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = mat
@@ -111,15 +113,16 @@ func _ready() -> void:
 		l.light_specular = 0.4
 		l.visible = false
 		add_child(l)
-		slots.append([l, -1, 0.0])
+		slots.append([l, -1, 0.0, 1.0])
 
 
 ## Tochas mais perto de um ponto, em ordem.
-func nearest(p: Vector3, n: int, reach := FAR) -> Array:
+func nearest(p: Vector3, n: int, reach := FAR, min_size := 0.0) -> Array:
 	var list: Array = []
 	for i in spots.size():
 		var d := spots[i].distance_squared_to(p)
-		if d < reach * reach:
+		# vela e lareira so contam para quem esta perto da casa
+		if sizes[i] >= min_size and d < pow(reach if sizes[i] > 0.9 else minf(reach, 11.0), 2.0):
 			list.append([d, i])
 	list.sort()
 	return list.slice(0, n).map(func(a): return a[1])
@@ -143,7 +146,9 @@ func _process(delta: float) -> void:
 		for s in slots:
 			if s[1] == -1 and not want.is_empty():
 				s[1] = want.pop_front()
-				(s[0] as OmniLight3D).position = spots[s[1]] + Vector3.UP * 0.35
+				(s[0] as OmniLight3D).position = spots[s[1]] + Vector3.UP * 0.35 * sizes[s[1]]
+				s[0].omni_range = RANGE * lerpf(0.25, 1.0, sizes[s[1]])
+				s[3] = lerpf(0.25, 1.0, sizes[s[1]])
 	for s in slots:
 		var l: OmniLight3D = s[0]
 		s[2] = move_toward(s[2], 1.0 if s[1] >= 0 else 0.0, delta * 2.0)
@@ -152,4 +157,4 @@ func _process(delta: float) -> void:
 		l.visible = s[2] > 0.0
 		if l.visible:
 			var k: float = l.position.x * 3.1 + l.position.z
-			l.light_energy = ENERGY * s[2] * (0.88 + 0.08 * sin(clock * 11.0 + k) + 0.06 * sin(clock * 23.0 + k * 2.0))
+			l.light_energy = ENERGY * s[3] * s[2] * (0.88 + 0.08 * sin(clock * 11.0 + k) + 0.06 * sin(clock * 23.0 + k * 2.0))

@@ -8,10 +8,6 @@ Preparadas por `tools/audio/pack.py` e depois `tools/audio/cinerea.py` (corte, v
 
 | Uso no jogo | Obra | Autor |
 |---|---|---|
-| música da estrada, pasto e aldeia | Horror Atmosphere / Post Apocalyptic Wastelands | Juhani Junkala (SubspaceAudio) |
-| música do lago, bosque e capela | ambiente de terror | Tarush Singhal |
-| música da ponte, subida e castelo | Lost | congusbongus |
-| música da Dama | Epic Boss Battle | Juhani Junkala (SubspaceAudio) |
 | rio, noite, fogo, passos na mata | CC0 Nature & Ambience Pack | AustralWaves / yorgen |
 | espada no ar | swishes | artisticdude |
 | choque de espadas, impactos | sword clash, impact | StarNinjas |
@@ -47,9 +43,7 @@ Origem, edição e SHA-256 de cada arquivo do pacote: `cinerea.csv`.
 |---|---|---|
 | vento | 852822 | KolbyRFX |
 | canto da Dama | 816686 | Pennywind |
-| tambores de batalha | 527829 | BaDoink |
 | taiko (morte e ponto de retorno) | 459561 | Infinita08 |
-| flauta shakuhachi | 500765, 588270 | PhonosUPF, synthtodd |
 | armadura andando | 511503 | fabian13cz |
 | gemidos | 847400 | Mr_Maple2678 |
 | coruja | 735744 | Vrymaa |
@@ -57,3 +51,16 @@ Origem, edição e SHA-256 de cada arquivo do pacote: `cinerea.csv`.
 | parry | 760636 | chungkury |
 
 Os itens do Freesound vieram da prévia OGG da página, não do arquivo original.
+
+## Fora do jogo
+
+As músicas de fundo foram retiradas; os arquivos ficam em `tools/audio/reserva/`.
+
+| Uso anterior | Obra ou número | Autor |
+|---|---|---|
+| música da estrada, pasto e aldeia | Horror Atmosphere / Post Apocalyptic Wastelands | Juhani Junkala (SubspaceAudio) |
+| música do lago, bosque e capela | ambiente de terror | Tarush Singhal |
+| música da ponte, subida e castelo | Lost | congusbongus |
+| música da Dama | Epic Boss Battle | Juhani Junkala (SubspaceAudio) |
+| tambores de batalha | 527829 | BaDoink |
+| flauta shakuhachi | 500765, 588270 | PhonosUPF, synthtodd |

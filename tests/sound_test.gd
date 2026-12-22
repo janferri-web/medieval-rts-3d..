@@ -60,10 +60,10 @@ func run() -> void:
 	# sem inimigos: so o fundo de cada lugar
 	game.encounters.clear()
 	await frames(20)
-	check(snd.place == "estrada" and "musica_ruinas" in on() and not "batalha" in on(), "estrada: %s" % [on()])
-	check(snd.layers["musica_ruinas"].playing, "musica de fundo tocando")
-	for t: Array in [["lago", -58, 106, "musica_nevoa", INF], ["bosque", 38, 160, "musica_nevoa", INF], ["ponte", 0, 227, "musica_abismo", 14.2],
-			["castelo", 0, 305, "musica_abismo", INF], ["aldeia", 0, 100, "musica_ruinas", INF], ["capela", 70, 172, "musica_nevoa", INF]]:
+	check(snd.place == "estrada" and on() == ["vento"], "estrada, sem musica: %s" % [on()])
+	check(SoundDirector.LAYERS.keys().all(func(k): return SoundDirector.LAYERS[k][0] != "Musica") and snd.layers["vento"].playing, "nenhuma musica de fundo; vento tocando")
+	for t: Array in [["lago", -58, 106, "noite", INF], ["bosque", 38, 160, "pinheiros", INF], ["ponte", 0, 227, "vento", 14.2],
+			["castelo", 0, 305, "vento", INF], ["aldeia", 0, 100, "vento", INF], ["capela", 70, 172, "pinheiros", INF]]:
 		await put(t[1], t[2], t[4])
 		check(snd.place == t[0] and t[3] in on(), "%s: %s" % [t[0], on()])
 	await put(-3.4, 9)
@@ -91,17 +91,17 @@ func run() -> void:
 	await frames(120)
 	check(snd.steps == s1, "parado nao faz passo")
 
-	# luta: inimigo de guarda -> tensao; percebeu -> batalha
-	var e: Enemy = game.encounters._spawn("teste", ["ashigaru", 0, 14, 0])
+	# luta
+	var e: Enemy = game.encounters._spawn("teste", ["ashigaru", 0, 11, 0])
 	e.sight = 0.0
 	await frames(60)
-	check("tension" in on() and not "batalha" in on(), "inimigo por perto: %s" % [on()])
+	check(snd.suspicious, "inimigo por perto: detalhes de terror esperam")
 	var v0 := n("ashi_alert")
 	e.wake()
 	await frames(25)
-	check("batalha" in on() and not "musica_ruinas" in on() and not "tension" in on(), "luta: %s" % [on()])
+	check(snd._fighting(), "luta comecou")
 	check(n("ashi_alert") > v0, "inimigo grita ao perceber")
-	await put(0, 12)
+	await put(0, 9)
 	var c0 := n("corte_ar")
 	p.facing = 0.0
 	p.press("square")
@@ -129,7 +129,7 @@ func run() -> void:
 	e._damage(999.0)
 	check(n("ashi_death") > c0, "voz da morte")
 	await frames(200)
-	check(not "batalha" in on() and "musica_ruinas" in on(), "depois da luta: %s" % [on()])
+	check(not snd._fighting() and "vento" in on(), "depois da luta: %s" % [on()])
 
 	# vida baixa
 	for t: Array in [[31.0, false], [29.0, true], [33.0, true], [36.0, false]]:
@@ -160,20 +160,29 @@ func run() -> void:
 	s2.wake()
 	check(n("scare") == 1, "o susto nao se repete")
 
+	# dentro de casa: o vento fica la fora, o chao e de tabua, a porta range
+	game.encounters.clear()
+	var room: Dictionary = game.valley.rooms["familia"]
+	var q: Vector3 = room["at"] * Vector3(-1.4, 0, 1.0)
+	var yard: Vector3 = room["at"] * Vector3(-1.4, 0, 8.0)
+	await put(yard.x, yard.z)
+	c0 = n("rangido")
+	await put(q.x, q.z)
+	check(snd.want["vento"] < 0.35 and n("rangido") > c0 and snd.surface(p.global_position) == "madeira", "dentro de casa: vento longe, porta range, tabuas")
 	await extras()
 	await castle()
 
 	# volume
-	var sl: HSlider = game.inv_panel.find_child("VolumeMusica", true, false)
-	var old: float = SoundDirector.master["Musica"]
+	var sl: HSlider = game.inv_panel.find_child("VolumeAmbiente", true, false)
+	var old: float = SoundDirector.master["Ambiente"]
 	sl.value = 0.0
-	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "volume zero cala a musica")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiente")), "volume zero cala o ambiente")
 	sl.value = old
-	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "volume volta")
+	check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiente")), "volume volta")
 	sl.value = 0.0
 	snd.duck(4.0)
 	await frames(60)
-	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Musica")), "recuo da musica nao reabre canal zerado")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambiente")), "recuo do ambiente nao reabre canal zerado")
 	sl.value = old
 	check(snd.sfx.pool.size() + snd.sfx.flat.size() == 24, "24 tocadores")
 
@@ -201,7 +210,7 @@ func extras() -> void:
 	check(n("church") == 1, "sino toca uma vez so")
 	await put(70, 167.5)
 	await frames(200)
-	check(n("gong") == 1 and snd.want["musica_nevoa"] == 0.0, "gongo no pedestal, com a musica calada")
+	check(n("gong") == 1 and snd.want["pinheiros"] < 0.3, "gongo no pedestal, com a mata calada")
 	snd.fear.next_quiet = 0.0
 	snd.fear.rng.seed = 3
 	await frames(60 * 9)
@@ -253,7 +262,7 @@ func castle() -> void:
 	var t_hit: float = h.filter(func(x): return x[1] == "gate_hit")[0][0]
 	check(absf(t_hit - t_drop - 0.45) < 0.05, "choque quando a grade chega ao chao (%.2f s)" % (t_hit - t_drop))
 	await frames(60)
-	check("chefe" in on() and not snd.lament.playing, "musica da Dama e o canto para: %s" % [on()])
+	check(snd._fighting() and not snd.lament.playing, "duelo comeca e o canto para: %s" % [on()])
 	# teleporte: some aqui, aparece la, antes do ataque
 	for i in 600:
 		await physics_frame
@@ -285,7 +294,7 @@ func castle() -> void:
 	await frames(30)
 	check(p.is_dead() and n("lady_in") == c0, "morreu no teleporte: sem chegada")
 	await frames(60)
-	check(n("death") == 1 and n("gong") == 1 and not "chefe" in on() and not "coracao" in on(), "morte: musica propria, sem gongo, tudo para")
+	check(n("death") == 1 and n("gong") == 1 and not "coracao" in on(), "morte: musica propria, sem gongo, tudo para")
 	var opened := n("gate_open")
 	await frames(60 * 3)
 	check(not p.is_dead() and snd.epoch >= 2 and n("gate_open") == opened, "volta sem som de portao")
@@ -293,9 +302,9 @@ func castle() -> void:
 	await put(0, 312)
 	await frames(90)
 	boss = game.encounters.boss
-	check("chefe" in on() and n("gate_hit") == 2, "duelo recomeca: %s" % [on()])
+	check(snd._fighting() and n("gate_hit") == 2, "duelo recomeca: %s" % [on()])
 	boss._damage(9999.0)
 	await frames(30)
-	check(n("gate_open") == opened + 1 and n("lady_death") == 1 and not "chefe" in on(), "fim da luta: portao abre, musica para")
+	check(n("gate_open") == opened + 1 and n("lady_death") == 1, "fim da luta: portao abre")
 	await frames(220)
 	check(n("victory") == 1, "vitoria uma vez")

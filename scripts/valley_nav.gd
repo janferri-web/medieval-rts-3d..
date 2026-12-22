@@ -32,6 +32,20 @@ func _init(v: Valley) -> void:
 		grid.set_point_solid(Vector2i(x, 108), false)  # pier
 	for cs in valley.solids.get_children():
 		_block(cs)
+	for d: Array in valley.doors:
+		_carve(d[0], d[1])
+
+
+## Vao de porta: garante uma passagem ligada na grade, mesmo com a casa torta.
+func _carve(p: Vector3, dir: Vector3) -> void:
+	var last := cell(p - dir * 1.5)
+	for i in 31:
+		var c := cell(p + dir * (-1.5 + i * 0.1))
+		grid.set_point_solid(c, false)
+		if c.x != last.x and c.y != last.y:
+			grid.set_point_solid(Vector2i(c.x, last.y), false)
+			grid.set_point_solid(Vector2i(last.x, c.y), false)
+		last = c
 
 
 func _dry(c: Vector2i) -> bool:

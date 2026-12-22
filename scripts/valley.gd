@@ -71,6 +71,10 @@ var drows: Array = []  # distancia ate a area de andar
 var solids: StaticBody3D  # colisao das construcoes, arvores e pedras
 var torches: Torches
 var lit_n := 0
+var rooms := {}  # nome -> comodo por dentro (ver Interiors.shell)
+var doors: Array = []  # [centro do vao, direcao para fora]
+var candles: Array = []  # [chama, tamanho] de velas e lareiras
+var loot_spots: Array = []
 var build_ms := 0
 
 
@@ -522,6 +526,11 @@ func _torches() -> void:
 		torches.spots.append(Torches.wall(k, gate, Vector3(0, 0, -1)))
 		torches.spots.append(Torches.wall(k, Vector3(s * 2.2, 24.6, 334.25), Vector3(0, 0, -1)))
 	_place(k, 0, 0, 0.0, 0.0)
+	for t in torches.spots:
+		torches.sizes.append(1.0)
+	for c: Array in candles:
+		torches.spots.append(c[0])
+		torches.sizes.append(c[1])
 	add_child(torches)
 
 
@@ -571,16 +580,30 @@ func _window(k: MeshKit, p: Vector3, yaw: float, shutter: Color) -> void:
 
 ## Casa dos Alpes: terreo de pedra e reboco, andar de madeira mais largo,
 ## sacada e telhado de tabuinhas. A frente olha para +Z.
-func _house(x: float, z: float, yaw: float, w: float, l: float, style: int) -> void:
+func _house(x: float, z: float, yaw: float, w: float, l: float, style: int, id: String) -> void:
 	if style == 3:
-		_ruin(x, z, yaw, w, l)
+		_ruin(x, z, yaw, w, l, id)
 		return
 	var k := MeshKit.new()
+	var at := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ground(x, z), z))
+	var dx := -w * 0.2
 	var h0 := 2.9
 	var h1 := 2.6
 	var shutter: Color = [Color(0.36, 0.13, 0.09, 0.6), Color(0.17, 0.26, 0.17, 0.6), Color(0.2, 0.24, 0.3, 0.6)][style % 3]
-	k.box(Vector3(w + 0.25, 2.4, l + 0.25), Vector3(0, -0.6, 0), STONE)  # alicerce
-	k.box(Vector3(w, h0, l), Vector3(0, h0 / 2, 0), PLASTER.darkened(0.06 * (style % 3)))
+	# alicerce aparente por fora, com o vao da porta
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(0.24, 2.4, l + 0.25), Vector3(s * (w / 2 + 0.005), -0.6, 0), STONE)
+	k.box(Vector3(w, 2.4, 0.24), Vector3(0, -0.6, -l / 2 - 0.005), STONE)
+	k.box(Vector3(dx - 1.0 + w / 2, 2.4, 0.24), Vector3((dx - 1.0 - w / 2) / 2, -0.6, l / 2 + 0.005), STONE)
+	k.box(Vector3(w / 2 - dx - 1.0, 2.4, 0.24), Vector3((dx + 1.0 + w / 2) / 2, -0.6, l / 2 + 0.005), STONE)
+	var inn := Interiors.begin(self, k, at, id)
+	inn.shell(w, l, h0, dx, PLASTER.darkened(0.06 * (style % 3)), WOOD_OLD.darkened(0.2), false)
+	inn.beams(w, l, h0)
+	inn.pane(Vector3(w * 0.22, 1.6, l / 2 - 0.32), Vector2(0.7, 0.9), false)
+	for s in [-1.0, 1.0]:
+		for q in [-0.24, 0.24]:
+			inn.pane(Vector3(s * (w / 2 - 0.32), 1.75, l * q), Vector2(0.7, 0.8), true)
+	inn.furnish(w, l)
 	if style == 2:
 		# enxaimel: reboco com vigas aparentes
 		k.box(Vector3(w + 0.3, h1, l + 0.3), Vector3(0, h0 + h1 / 2, 0), PLASTER)
@@ -598,8 +621,7 @@ func _house(x: float, z: float, yaw: float, w: float, l: float, style: int) -> v
 	k.gable(w + 0.5, l + 0.5, w * 0.42, Vector3(0, h0 + h1, 0), SHINGLE.lerp(Color(0.44, 0.24, 0.18, 0.7), 0.5 if style == 1 else 0.0), WOOD.darkened(0.1), 0.95)
 	# porta, janelas e sacada
 	var f := l / 2
-	k.box(Vector3(1.4, 2.3, 0.16), Vector3(-w * 0.2, 1.15, f), STONE.darkened(0.15))
-	k.box(Vector3(1.05, 2.05, 0.24), Vector3(-w * 0.2, 1.02, f), WOOD.darkened(0.15))
+	inn.door(dx, f, WOOD.darkened(0.1), WOOD.darkened(0.15))
 	_window(k, Vector3(w * 0.22, 1.6, f + 0.02), 0.0, shutter)
 	for s in [-0.24, 0.24]:
 		_window(k, Vector3(w * s, h0 + 1.35, f + 0.28), 0.0, shutter)
@@ -614,15 +636,17 @@ func _house(x: float, z: float, yaw: float, w: float, l: float, style: int) -> v
 	k.box(Vector3(0.8, 2.6, 0.8), Vector3(w * 0.24, h0 + h1 + w * 0.3, -l * 0.2), STONE.darkened(0.1))
 	# lenha empilhada na lateral
 	k.box(Vector3(0.7, 1.2, l * 0.4), Vector3(w / 2 + 0.4, 0.6, -l * 0.2), WOOD_OLD)
-	var mi := _place(k, x, z, yaw)
-	_solid(mi.transform, Vector3(w + 0.2, 6.0, l + 0.2), Vector3(0, 2.4, 0))
+	_place(k, x, z, yaw)
+	_solid(at, Vector3(w + 0.4, h1, l + 0.4), Vector3(0, h0 + h1 / 2, 0))  # andar de cima = teto
 
 
 ## Casa destruida: paredes de pedra quebradas e vigas queimadas. Da para
 ## entrar pela frente (lugar de item escondido).
-func _ruin(x: float, z: float, yaw: float, w: float, l: float) -> void:
+func _ruin(x: float, z: float, yaw: float, w: float, l: float, id: String) -> void:
 	var k := MeshKit.new()
 	var at := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ground(x, z), z))
+	var inn := Interiors.begin(self, k, at, id)
+	inn.loot(Vector3(-w / 2 + 0.95, 0.09, -l / 2 + 0.9), "pote", {"remedio": 1} if id == "ruina_leste" else {"kunai_pequena": 4})
 	var burnt := Color(0.1, 0.08, 0.07, 0.6)
 	k.box(Vector3(w, 1.6, l), Vector3(0, -0.72, 0), STONE.darkened(0.25))
 	# [inicio, fim, altura no inicio, altura no fim]
@@ -647,7 +671,7 @@ func _ruin(x: float, z: float, yaw: float, w: float, l: float) -> void:
 
 
 ## Celeiro de madeira escurecida (tabia), aberto na frente: da para entrar.
-func _barn(x: float, z: float, yaw: float) -> void:
+func _barn(x: float, z: float, yaw: float, id: String, gifts: Dictionary) -> void:
 	var k := MeshKit.new()
 	var w := 7.0
 	var l := 8.0
@@ -671,17 +695,28 @@ func _barn(x: float, z: float, yaw: float) -> void:
 	_solid(at, Vector3(1.6, h, 0.4), Vector3(-w / 2 + 0.8, h / 2, l / 2))
 	_solid(at, Vector3(1.6, h, 0.4), Vector3(w / 2 - 0.8, h / 2, l / 2))
 	_solid(at, Vector3(2.6, 1.3, 1.8), Vector3(-1.8, 0.65, -2.8))
+	_solid(at, Vector3(w + 0.6, 0.5, l + 0.6), Vector3(0, h + 0.7, 0))  # teto: segura a camera
+	rooms[id] = {"at": at, "inv": at.affine_inverse(), "half": Vector2(w / 2, l / 2), "h": h, "stone": true, "door": at * Vector3(0, 0, l / 2)}
+	doors.append([at * Vector3(0, 0, l / 2), at.basis * Vector3.BACK])
+	Interiors.begin(self, k, at, id).loot(Vector3(0.4, 0.09, -3.2), "pote", gifts)
 
 
-func _church(x: float, z: float, yaw: float, s := 1.0) -> void:
+func _church(x: float, z: float, yaw: float, id: String, s := 1.0) -> void:
 	var k := MeshKit.new()
+	var at := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ground(x, z), z))
 	k.xf = Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)
 	var white := Color(0.85, 0.81, 0.73, 0.4)
-	k.box(Vector3(7.4, 2.0, 12.4), Vector3(0, -0.6, 0), STONE)
-	k.box(Vector3(7, 5.5, 12), Vector3(0, 2.75, 0), white)
+	for sd in [-1.0, 1.0]:
+		k.box(Vector3(0.24, 2.0, 12.4), Vector3(sd * 3.58, -0.6, 0), STONE)
 	k.gable(7, 12, 4.4, Vector3(0, 5.5, 0), SHINGLE.darkened(0.1), white, 0.5)
-	k.cone(2.6, 2.6, 5.0, Vector3(0, 0, -6), white, 8, PI / 8)
-	k.cone(3.0, 0.0, 2.6, Vector3(0, 5.0, -6), SHINGLE.darkened(0.1), 8, PI / 8)
+	for i in 4:  # abside: so a metade de fora
+		var a0 := PI / 2 + PI * i / 4
+		var a1 := a0 + PI / 4
+		var d0 := Vector3(sin(a0), 0, cos(a0)) * 2.6
+		var d1 := Vector3(sin(a1), 0, cos(a1)) * 2.6
+		var o := Vector3(0, 0, -5.95)
+		k.quad(o + d0, o + d1, o + d1 + Vector3.UP * 5, o + d0 + Vector3.UP * 5, d0 + d1, white)
+	k.cone(2.9, 0.0, 2.6, Vector3(0, 5.0, -6), SHINGLE.darkened(0.1), 8, PI / 8)
 	# torre com a flecha fina, tipica do Tirol
 	k.box(Vector3(3.4, 13, 3.4), Vector3(-4.6, 6.5, 3.6), white.darkened(0.05))
 	k.box(Vector3(3.8, 0.4, 3.8), Vector3(-4.6, 9.4, 3.6), STONE)
@@ -693,26 +728,44 @@ func _church(x: float, z: float, yaw: float, s := 1.0) -> void:
 	k.box(Vector3(0.12, 1.5, 0.12), Vector3(-4.6, 23.2, 3.6), Color(0.2, 0.17, 0.12))
 	k.box(Vector3(0.8, 0.12, 0.12), Vector3(-4.6, 23.4, 3.6), Color(0.2, 0.17, 0.12))
 	# portal e janelas altas
-	k.box(Vector3(2.2, 3.2, 0.2), Vector3(0, 1.6, 6), STONE)
-	k.box(Vector3(1.6, 2.8, 0.3), Vector3(0, 1.4, 6), WOOD.darkened(0.2))
 	k.cone(0.8, 0.8, 0.2, Vector3(0, 6.6, 5.9), Color(0.15, 0.17, 0.25), 8)
 	for i in 3:
 		for sd in [-1.0, 1.0]:
 			k.box(Vector3(0.14, 2.4, 0.8), Vector3(sd * 3.5, 3.2, -3.5 + i * 3.0), Color(0.15, 0.17, 0.25))
-	var mi := _place(k, x, z, yaw)
-	_solid(mi.transform, Vector3(7.2, 9, 12.2) * s, Vector3(0, 4, 0) * s)
-	_solid(mi.transform, Vector3(3.6, 14, 3.6) * s, Vector3(-4.6, 6.5, 3.6) * s)
-	_solid(mi.transform, Vector3(4.6, 6, 2.8) * s, Vector3(0, 2.5, -7) * s)
+	# por dentro (em metros de verdade, sem a escala)
+	k.xf = Transform3D.IDENTITY
+	var w := 7.0 * s
+	var l := 12.0 * s
+	var h := 5.5 * s
+	var inn := Interiors.begin(self, k, at, id)
+	inn.shell(w, l, h, 0.0, white, STONE.darkened(0.2), true)
+	inn.door(0.0, l / 2, STONE, WOOD.darkened(0.2))
+	k.box(Vector3(w - 0.4, 0.12, l - 0.4), Vector3(0, h - 0.02, 0), WOOD.darkened(0.2))  # forro
+	inn.beams(w, l, h - 0.05)
+	for i in 3:
+		for sd in [-1.0, 1.0]:
+			inn.pane(Vector3(sd * (w / 2 - 0.32), 3.2 * s, (-3.5 + i * 3.0) * s), Vector2(0.75 * s, 2.2 * s), true)
+	if id == "igreja":
+		inn.pews(4, 2.6, 1.5, w)
+		inn.altar(-l / 2 + 1.7)
+		inn.loot(Vector3(2.2, 0.05, -l / 2 + 0.9), "bau", {"remedio": 2, "kunai_classica": 3})
+	else:
+		inn.altar(-l / 2 + 1.15, 1.2)
+		inn.loot(Vector3(-w / 2 + 0.95, 0.05, 0.2), "bau", {"shuriken_gigante": 2, "remedio": 1}, PI / 2)
+	_place(k, x, z, yaw)
+	_solid(at, Vector3(w + 0.3, 0.5, l + 0.3), Vector3(0, h + 0.3, 0))
+	_solid(at, Vector3(3.6, 14, 3.6) * s, Vector3(-4.6 - 0.3, 6.5, 3.6) * s)
+	_solid(at, Vector3(4.6, 6, 2.6) * s, Vector3(0, 2.5, -7.3) * s)
 
 
 func _village() -> void:
 	var c := Vector2(0, 102)
 	# [angulo em graus, raio, largura, comprimento, estilo]; frente para a praca
-	for h in [[62, 24.5, 7.5, 8.5, 0], [92, 24, 8.5, 8, 2], [122, 24.5, 7.0, 8.5, 1], [150, 24.5, 6.5, 7.5, 3],
-			[212, 25, 7.0, 8.0, 2], [242, 24.5, 8.0, 8.5, 1], [298, 25, 8.0, 8.0, 3], [326, 25, 7.0, 8.0, 2]]:
+	for h in [[62, 24.5, 7.5, 8.5, 0, "ferreiro"], [92, 24, 8.5, 8, 2, "taverna"], [122, 24.5, 7.0, 8.5, 1, "familia"], [150, 24.5, 6.5, 7.5, 3, "ruina_leste"],
+			[212, 25, 7.0, 8.0, 2, "curandeira"], [242, 24.5, 8.0, 8.5, 1, "armazem"], [298, 25, 8.0, 8.0, 3, "ruina_oeste"], [326, 25, 7.0, 8.0, 2, "tecela"]]:
 		var a := deg_to_rad(h[0])
-		_house(c.x + sin(a) * h[1], c.y + cos(a) * h[1], a + PI + deg_to_rad(rng.randf_range(-7, 7)), h[2], h[3], h[4])
-	_church(-1.5, 125, PI)
+		_house(c.x + sin(a) * h[1], c.y + cos(a) * h[1], a + PI + deg_to_rad(rng.randf_range(-7, 7)), h[2], h[3], h[4], h[5])
+	_church(-1.5, 125, PI, "igreja")
 	# fonte da praca
 	var k := MeshKit.new()
 	k.cone(2.0, 2.0, 0.75, Vector3.ZERO, STONE, 8)
@@ -778,8 +831,9 @@ func _shrine(x: float, z: float, yaw: float) -> void:
 
 
 func _landmarks() -> void:
-	_barn(44, 48, -2.5)
-	_barn(-68, 92, 0.9)
+	_barn(44, 48, -2.5, "celeiro", {"shuriken_4": 5})
+	_barn(-68, 92, 0.9, "celeiro_lago", {"remedio": 1})
+	_covers()
 	for p in [Vector2(30, 46), Vector2(41, 31), Vector2(27, 33)]:  # montes de feno
 		var k := MeshKit.new()
 		k.cone(1.3, 1.1, 1.0, Vector3.ZERO, HAY.darkened(0.05), 9)
@@ -792,13 +846,28 @@ func _landmarks() -> void:
 	_fence([Vector2(46, 28), Vector2(51, 36), Vector2(51, 43)])
 	_pier()
 	# capela do bosque e o pedestal da arma escondida
-	_church(78, 178, -2.35, 0.55)
+	_church(78, 178, -2.35, "capela", 0.7)
 	var ped := MeshKit.new()
 	ped.cone(1.5, 1.4, 0.3, Vector3.ZERO, STONE, 8)
 	ped.cone(0.55, 0.45, 0.8, Vector3(0, 0.3, 0), STONE.lightened(0.1), 8)
 	_solid_round(_place(ped, 70, 170).position, 0.6, 1.1)
 	_bridge()
 	_castle()
+
+
+## Pilhas de lenha e feno na beira do caminho: escondem quem espera atras.
+func _covers() -> void:
+	for c in [[9.0, 28.6, 0.2], [-10.6, 55.6, -0.3], [-3.0, 61.0, 0.3], [-1.0, 254.6, 0.6], [-8.6, 274.6, -0.7]]:
+		var k := MeshKit.new()
+		for y in 6:
+			for i in 3:
+				var tone := WOOD_OLD.darkened(rng.randf_range(0.0, 0.3))
+				k.box(Vector3(2.7 + rng.randf_range(-0.2, 0.2), 0.3, 0.3), Vector3(rng.randf_range(-0.08, 0.08), 0.1 + y * 0.31, (i - 1) * 0.31), tone)
+		for e in [-1.0, 1.0]:
+			k.box(Vector3(0.12, 2.5, 0.12), Vector3(e * 1.1, 0.8, 0.52), WOOD)
+			k.box(Vector3(0.12, 2.5, 0.12), Vector3(e * 1.1, 0.8, -0.52), WOOD)
+		var mi := _place(k, c[0], c[1], c[2])
+		_solid(mi.transform, Vector3(2.8, 2.1, 1.0), Vector3(0, 0.95, 0))
 
 
 func _fence(pts: Array) -> void:
@@ -945,19 +1014,28 @@ func _castle() -> void:
 	_solid(at, Vector3(8, 4, 2.4), Vector3(0, 6.6, gz))
 	# torre de menagem no fundo
 	var kz := 15.0
-	k.box(Vector3(9.4, 5, 9.4), Vector3(0, 0.5, kz), STONE.darkened(0.08))
-	k.box(Vector3(8.6, 19, 8.6), Vector3(0, 9.0, kz), STONE.lightened(0.05))
+	var keep := Interiors.begin(self, k, at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, kz)), "torre")
+	k.xf = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, kz))
+	keep.shell(9.4, 9.4, 3.6, 0.0, STONE.darkened(0.08), STONE.darkened(0.3), true)
+	keep.beams(9.4, 9.4, 3.6)
+	keep.table(Vector3(-3.6, 0, -0.6), Vector2(1.0, 2.2))
+	keep.candle(Vector3(-3.6, 0.86, -1.0))
+	keep.shelf(Vector3(2.6, 0, -4.1), false, 2.4)
+	keep.barrel(Vector3(3.8, 0, 1.0))
+	keep.altar(-3.2, 1.4)
+	keep.loot(Vector3(-2.2, 0.05, -3.6), "bau", {"remedio": 3, "kunai_classica": 8, "shuriken_gigante": 3, "shuriken_8": 18})
+	k.xf = Transform3D.IDENTITY
+	k.box(Vector3(8.6, 15.4, 8.6), Vector3(0, 11.3, kz), STONE.lightened(0.05))
 	k.box(Vector3(9.6, 0.9, 9.6), Vector3(0, 18.6, kz), STONE.darkened(0.1))
 	for i in 5:
 		for s in [-1.0, 1.0]:
 			k.box(Vector3(1.0, 1.1, 0.7), Vector3(-4.2 + i * 2.1, 19.5, kz + s * 4.4), STONE)
 			k.box(Vector3(0.7, 1.1, 1.0), Vector3(s * 4.4, 19.5, kz - 4.2 + i * 2.1), STONE)
-	k.box(Vector3(2.4, 3.6, 0.3), Vector3(0, 1.8, kz - 4.75), WOOD.darkened(0.25))
 	for y in [7.5, 12.5]:
 		for x in [-2.0, 2.0]:
 			k.box(Vector3(0.7, 1.9, 0.2), Vector3(x, y, kz - 4.3), Color(0.1, 0.1, 0.12))
 	k.box(Vector3(2.2, 5.0, 0.12), Vector3(0, 13.0, kz - 4.45), Color(0.42, 0.08, 0.07))  # estandarte
-	_solid(at, Vector3(9.4, 21, 9.4), Vector3(0, 8.5, kz))
+	_solid(at, Vector3(9.4, 15, 9.4), Vector3(0, 11.1, kz))
 	_place(k, at.origin.x, at.origin.z, 0.0, at.origin.y)
 
 
@@ -1114,7 +1192,7 @@ func _nature() -> void:
 		var x := rng.randf_range(-90, 95)
 		var z := rng.randf_range(-12, 300)
 		var d := walk_dist(x, z)
-		if d > 1.5 or Vector2(x, z - 102).length() < 15.0:
+		if d > 1.5 or Vector2(x, z - 102).length() < 15.0 or room_at(Vector3(x, ground(x, z), z), 0.4) != "":
 			continue
 		var y := ground(x, z)
 		if y < LAKE.y + 0.7 or absf(z - GORGE_Z) < 13.0 or _path_dist(x, z) < 2.4:
@@ -1191,5 +1269,15 @@ func zone_at(p: Vector3) -> String:
 	for id: String in ZONES:
 		var q: Vector4 = ZONES[id]
 		if Vector2(p.x - q.x, p.z - q.y).length() < q.z:
+			return id
+	return ""
+
+
+## Comodo onde o ponto esta ("" = ao ar livre).
+func room_at(p: Vector3, grow := 0.0) -> String:
+	for id: String in rooms:
+		var r: Dictionary = rooms[id]
+		var q: Vector3 = r["inv"] * p
+		if absf(q.x) < r["half"].x + grow and absf(q.z) < r["half"].y + grow and q.y > -1.0 and q.y < r["h"]:
 			return id
 	return ""

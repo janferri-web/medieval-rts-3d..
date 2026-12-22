@@ -142,6 +142,8 @@ var group_id := ""
 var sight := 13.0
 var leash := LEASH
 var ambush := false
+var corpse := false  # posto deitado, como mais um morto; levanta quando alguem chega
+var lying := false
 var keep_fighting := false  # chefe com o portao fechado: nunca desiste
 var asleep := false
 var home := Vector3.ZERO
@@ -400,8 +402,10 @@ func guard_post(n: ValleyNav, id: String, face: float, opt: Dictionary) -> void:
 	facing = face
 	samurai.rotation.y = face
 	ambush = opt.get("ambush", false)
+	corpse = opt.get("corpse", false)
 	if ambush:
-		sight = 9.0
+		sight = 6.0 if corpse else 9.0
+	_rest_pose()
 	if opt.has("patrol"):
 		var q := nav.nearest(Vector3(opt["patrol"].x, 0, opt["patrol"].y))
 		patrol = [Vector3(q.x, home.y, q.y), home]
@@ -418,6 +422,10 @@ func wake() -> void:
 	mind = Mind.FIGHT
 	set_calm(false)
 	cooldown = maxf(cooldown, 0.5)
+	if lying:
+		lying = false
+		_set_state(State.GETUP)
+		samurai.play("LayToIdle", 0.0, 1.3)
 	woke.emit(self)
 
 
@@ -460,10 +468,22 @@ func set_asleep(on: bool) -> void:
 		push = Vector3.ZERO
 		samurai.rotation = Vector3(0, facing, 0)
 		samurai.play("Sword_Idle", 0.0)
+		_rest_pose()
+
+
+## Quem se finge de morto fica parado no primeiro quadro de levantar.
+func _rest_pose() -> void:
+	lying = corpse
+	if lying:
+		samurai.play("LayToIdle", 0.0)
+		samurai.anim.seek(0.0, true)
+		samurai.anim.pause()
 
 
 func _at_home() -> void:
 	mind = Mind.GUARD
+	if corpse and not lying:
+		_rest_pose()
 	facing = home_facing
 	hp = max_hp
 	patrol_i = 0
@@ -472,6 +492,9 @@ func _at_home() -> void:
 func _sees_player(to: Vector3, dist: float) -> bool:
 	if not _player_alive() or dist > sight:
 		return false
+	# escondido: ouve os passos mesmo atras da parede e sai para atacar
+	if ambush and dist < 3.6:
+		return true
 	# pelas costas so percebe bem de perto
 	if not ambush and dist > 3.5 and forward().dot(to / dist) < 0.15:
 		return false
@@ -553,6 +576,8 @@ func _steer(goal: Vector3, delta: float) -> Vector3:
 func _think(to: Vector3, dist: float, delta: float) -> void:
 	if nav and _guard_think(to, dist, delta):
 		return
+	if state == State.GETUP:
+		return  # acabou de acordar deitado: primeiro levanta
 	if not _player_alive():
 		_brake(delta)
 		if state != State.IDLE:
@@ -794,7 +819,7 @@ func blocking_from(dir: Vector3) -> bool:
 
 ## Ponto de golpe: true se o ponto (global) esta dentro do corpo.
 func contains(p: Vector3, margin := 0.06) -> bool:
-	if state in [State.SPAWN, State.DOWN, State.GETUP, State.DEAD]:
+	if lying or state in [State.SPAWN, State.DOWN, State.GETUP, State.DEAD]:
 		return false
 	if state == State.DODGE and state_time < 0.5:
 		return false

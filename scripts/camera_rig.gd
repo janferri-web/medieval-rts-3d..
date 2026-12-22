@@ -15,6 +15,7 @@ var arm: SpringArm3D
 var cam: Camera3D
 var shake := 0.0
 var follow := Vector3.ZERO
+var indoor := false  # dentro de casa a camera chega mais perto
 
 
 func _ready() -> void:
@@ -56,6 +57,7 @@ func _process(delta: float) -> void:
 		controls.camera_drag = Vector2.ZERO
 	if target:
 		follow = follow.lerp(target.global_position, clampf(delta * 10.0, 0.0, 1.0))
+	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE, delta * 2.0)
 	global_position = follow + Vector3(0, HEIGHT, 0)
 	rotation = Vector3(pitch, yaw, 0)
 	# tremor pelo deslocamento da lente (a posicao da camera e do SpringArm)

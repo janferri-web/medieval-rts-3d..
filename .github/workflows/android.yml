@@ -126,6 +126,8 @@ jobs:
 
       - name: Sounds automatically (places, tension, fight, footsteps, gate, volume)
         run: godot --headless --fixed-fps 60 -s res://tests/sound_test.gd
+      - name: Testa as casas (entrar, achados, emboscadas)
+        run: godot --headless --fixed-fps 60 -s res://tests/house_test.gd
 
       - name: Export APK
         run: |

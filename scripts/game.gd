@@ -10,6 +10,12 @@ var zone := ""
 var safe_pos := Vector3.ZERO  # ultimo lugar firme (para voltar se cair na agua)
 var safe_time := 0.0
 var sinking := false
+var loots: Array[Loot] = []
+var near_loot: Loot
+var room := ""  # comodo onde o samurai esta
+var remedies := 1
+const REMEDY_MAX := 5
+const REMEDY_HEAL := 45.0
 var fps_label: Label
 var fps_time := 0.0
 var black: ColorRect
@@ -78,7 +84,7 @@ func _ready() -> void:
 	controls = TouchControls.new()
 	layer.add_child(controls)
 	player.controls = controls
-	controls.button_pressed.connect(player.press)
+	controls.button_pressed.connect(_on_button)
 
 	rig = CameraRig.new()
 	rig.target = player
@@ -94,6 +100,12 @@ func _ready() -> void:
 		encounters = Encounters.new()
 		encounters.game = self
 		add_child(encounters)
+		for s: Dictionary in valley.loot_spots:
+			loots.append(Loot.place(self, s))
+		# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
+		for id: String in player.ammo:
+			player.ammo[id] = ceili(player.ammo[id] / 2.0)
+		controls.heal_count = remedies
 	sound = SoundDirector.new()
 	sound.game = self
 	add_child(sound)
@@ -165,6 +177,7 @@ func _on_player_died() -> void:
 
 func _center(text: String, seconds: float) -> void:
 	center_label.text = text
+	center_label.add_theme_font_size_override("font_size", 46 if not text.contains(" x") else 30)
 	center_fade = seconds
 
 
@@ -198,6 +211,19 @@ func _map_step(delta: float) -> void:
 	if fps_time > 0.5:
 		fps_time = 0.0
 		fps_label.text = "%d fps" % Engine.get_frames_per_second()
+	var inside := valley.room_at(p)
+	if inside != room:
+		room = inside
+		rig.indoor = room != ""
+		sound.on_room(room)
+	near_loot = null
+	if not player.is_dead():
+		for l in loots:
+			if not l.opened and l.global_position.distance_to(p) < Loot.REACH:
+				near_loot = l
+	if controls.use_visible != (near_loot != null):
+		controls.use_visible = near_loot != null
+		controls.queue_redraw()
 	var boss := encounters.active_boss()
 	boss_box.visible = boss != null
 	if boss:
@@ -217,6 +243,47 @@ func _map_step(delta: float) -> void:
 	if safe_time <= 0.0 and player.is_on_floor() and p.y > Valley.LAKE.y + 0.3 and valley.walk_dist(p.x, p.z) < 0.5:
 		safe_time = 0.4
 		safe_pos = p
+
+
+func _on_button(b: String) -> void:
+	if b == "use":
+		open_loot()
+	elif b == "heal":
+		use_remedy()
+	else:
+		player.press(b)
+
+
+## Abre o bau ou pote mais perto. O que nao cabe (ja cheio) se perde.
+func open_loot() -> void:
+	if near_loot == null or near_loot.opened:
+		return
+	var l := near_loot
+	l.open()
+	var got: Array[String] = []
+	for id: String in l.gifts:
+		var n: int = l.gifts[id]
+		if id == "remedio":
+			remedies = mini(remedies + n, REMEDY_MAX)
+			got.append("Remédio de ervas x%d" % n)
+		else:
+			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
+			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])
+	controls.heal_count = remedies
+	_update_throw_ui()
+	sound.on_loot(l)
+	_center("\n".join(got), 2.6)
+
+
+func use_remedy() -> void:
+	if remedies <= 0 or player.is_dead() or player.hp >= Player.MAX_HP:
+		sound.sfx.ui("ui_deny")
+		return
+	remedies -= 1
+	player._set_hp(minf(player.hp + REMEDY_HEAL, Player.MAX_HP))
+	controls.heal_count = remedies
+	controls.queue_redraw()
+	sound.sfx.ui("ui_equip")
 
 
 ## Morreu no mapa: volta ao ultimo ponto de retorno e os inimigos tambem voltam.
@@ -485,7 +552,6 @@ func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
 	var vols := GridContainer.new()
 	vols.add_theme_constant_override("h_separation", 24)
 	vols.columns = 2
-	vols.add_child(_volume_row("Música", "Musica"))
 	vols.add_child(_volume_row("Ambiente", "Ambiente"))
 	vols.add_child(_volume_row("Efeitos", "Efeitos"))
 	vols.add_child(_volume_row("Vozes", "Vozes"))
