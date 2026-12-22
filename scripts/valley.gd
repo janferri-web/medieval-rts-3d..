@@ -2,7 +2,7 @@ class_name Valley
 extends Node3D
 ## Fase 1: Val Cinerea, um vale inspirado nas Dolomitas com construcoes
 ## medievais dos Alpes. Semi-aberto: um caminho principal com zonas livres.
-## Etapa atual: FORMAS + COR BASE (sem texturas). Tudo e gerado por codigo.
+## Etapa atual: formas, cor base e TEXTURAS. Tudo e gerado por codigo.
 ##
 ##   Estrada -> Pasto (opcional) -> Aldeia -> Lago (opcional) -> Bosque
 ##   -> Capela (opcional) -> Ponte -> Subida -> Castelo (chefe)
@@ -40,16 +40,15 @@ const ZONES := {
 	"Rocca Cinerea": Vector4(0, 324, 27, 22),
 }
 
-const GRASS := Color(0.27, 0.33, 0.16)
-const GRASS_DRY := Color(0.42, 0.38, 0.22)
-const DIRT := Color(0.38, 0.31, 0.24)
-const ROCK := Color(0.56, 0.52, 0.47)
-const SCREE := Color(0.66, 0.61, 0.55)
-const PLASTER := Color(0.8, 0.75, 0.65)
-const STONE := Color(0.54, 0.51, 0.47)
-const WOOD := Color(0.34, 0.22, 0.13)
-const WOOD_OLD := Color(0.42, 0.35, 0.28)
-const SHINGLE := Color(0.36, 0.3, 0.26)
+## O alfa e a camada de textura / 10 (MapMaterials); 1.0 = sem textura.
+const ROCK := Color(0.56, 0.52, 0.47, 0.2)
+const SCREE := Color(0.66, 0.61, 0.55, 0.2)
+const PLASTER := Color(0.8, 0.75, 0.65, 0.4)
+const STONE := Color(0.54, 0.51, 0.47, 0.5)
+const WOOD := Color(0.34, 0.22, 0.13, 0.6)
+const WOOD_OLD := Color(0.42, 0.35, 0.28, 0.6)
+const SHINGLE := Color(0.36, 0.3, 0.26, 0.7)
+const HAY := Color(0.56, 0.48, 0.3, 0.0)
 
 var noise := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
@@ -179,9 +178,9 @@ func _normal_at(i: int, j: int) -> Vector3:
 	return Vector3(l - r, 2.0 * CELL, u - b).normalized()
 
 
-func _ground_color(x: float, z: float, h: float, d: float, ny: float) -> Color:
-	var k := noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 0.9 + 0.35
-	var col := GRASS.lerp(GRASS_DRY, clampf(k, 0.0, 1.0))
+func _ground_color(x: float, z: float, h: float, d: float) -> Color:
+	# r = terra, g = cascalho, b = grama seca (a rocha vem da inclinacao)
+	var dry := clampf(noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 0.9 + 0.35, 0.0, 1.0)
 	# trilha de terra no meio dos caminhos
 	var p := Vector2(x, z)
 	var pd := INF
@@ -194,13 +193,12 @@ func _ground_color(x: float, z: float, h: float, d: float, ny: float) -> Color:
 	# praca da aldeia e patio do castelo
 	dirt = maxf(dirt, 1.0 - smoothstep(10.0, 15.0, Vector2(x, z - 102.0).length()))
 	dirt = maxf(dirt, 0.85 - smoothstep(18.0, 26.0, Vector2(x, z - 324.0).length()))
-	col = col.lerp(DIRT, clampf(dirt, 0.0, 1.0))
+	var grav := 0.0
 	# margem do lago: cascalho claro
 	if h < LAKE.y + 0.8 and Vector2(x - LAKE.x, z - LAKE.z).length() < LAKE_R * 1.7:
-		col = col.lerp(SCREE, smoothstep(LAKE.y + 0.8, LAKE.y + 0.1, h))
-	# pedra onde e ingreme
-	col = col.lerp(ROCK, smoothstep(0.78, 0.55, ny))
-	return col.lerp(SCREE, smoothstep(70.0, 150.0, d) * 0.7)
+		grav = smoothstep(LAKE.y + 0.8, LAKE.y + 0.1, h)
+	grav = maxf(grav, smoothstep(70.0, 150.0, d) * 0.7)
+	return Color(clampf(dirt, 0.0, 1.0), grav, dry)
 
 
 func _terrain() -> void:
@@ -228,7 +226,7 @@ func _terrain() -> void:
 					var nn := _normal_at(gi, gj)
 					v.append(Vector3(x, h, z))
 					n.append(nn)
-					c.append(_ground_color(x, z, h, drows[gj][gi], nn.y))
+					c.append(_ground_color(x, z, h, drows[gj][gi]))
 			for j in l:
 				for i in w:
 					var a := j * (w + 1) + i
@@ -252,7 +250,7 @@ func _surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray,
 	arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, MeshKit.material())
+	m.surface_set_material(0, MapMaterials.terrain())
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	return mi
@@ -281,7 +279,7 @@ func _backdrop() -> void:
 			var inside := x > X0 and x < x1 and z > Z0 and z < z1
 			hs.append(s.x - (6.0 if inside else 0.0))
 			v.append(Vector3(x, hs[-1], z))
-			c.append(_ground_color(x, z, s.x, s.y, 1.0).lerp(Color(0.2, 0.28, 0.14), 0.35 * (1.0 - smoothstep(90.0, 200.0, s.y))))
+			c.append(_ground_color(x, z, s.x, s.y))
 	for j in nz + 1:
 		for i in nx + 1:
 			var l := hs[j * (nx + 1) + maxi(i - 1, 0)]
@@ -332,6 +330,7 @@ func _add_far(k: MeshKit) -> void:
 
 
 func _tower(k: MeshKit, x: float, z: float, r: float, h: float) -> void:
+	k.tile = 46.0
 	var sides := 18
 	var levels := 15
 	var base := sample(x, z).x - 25.0
@@ -361,11 +360,11 @@ func _tower(k: MeshKit, x: float, z: float, r: float, h: float) -> void:
 		pts.append(ring)
 	for l in levels:
 		var f := float(l) / levels
-		var band := Color(0.72, 0.66, 0.6).lerp(Color(0.8, 0.62, 0.53), 0.5 + 0.5 * sin(l * 2.4 + x))
+		var band := Color(0.72, 0.66, 0.6, 0.2).lerp(Color(0.8, 0.62, 0.53, 0.2), 0.5 + 0.5 * sin(l * 2.4 + x))
 		if l % 3 == 2:
 			band = band.darkened(0.16)
 		if f < 0.2:
-			band = SCREE.lerp(GRASS, 0.25 if l == 0 else 0.0)
+			band = SCREE
 		for i in sides:
 			var i1 := (i + 1) % sides
 			var p0: Vector3 = pts[l][i]
@@ -376,7 +375,7 @@ func _tower(k: MeshKit, x: float, z: float, r: float, h: float) -> void:
 			k.quad(p0, p1, p2, p3, out, band.lightened(rng.randf_range(0.0, 0.08)))
 	var top := Vector3(x, base + total * 0.97, z)
 	for i in sides:
-		k.tri(top, pts[levels][i], pts[levels][(i + 1) % sides], Vector3.UP, Color(0.84, 0.8, 0.76))
+		k.tri(top, pts[levels][i], pts[levels][(i + 1) % sides], Vector3.UP, Color(0.84, 0.8, 0.76, 0.2))
 
 
 # ------------------------------------------------------------------ agua e luz
@@ -509,7 +508,7 @@ func _house(x: float, z: float, yaw: float, w: float, l: float, style: int) -> v
 	var k := MeshKit.new()
 	var h0 := 2.9
 	var h1 := 2.6
-	var shutter: Color = [Color(0.36, 0.13, 0.09), Color(0.17, 0.26, 0.17), Color(0.2, 0.24, 0.3)][style % 3]
+	var shutter: Color = [Color(0.36, 0.13, 0.09, 0.6), Color(0.17, 0.26, 0.17, 0.6), Color(0.2, 0.24, 0.3, 0.6)][style % 3]
 	k.box(Vector3(w + 0.25, 2.4, l + 0.25), Vector3(0, -0.6, 0), STONE)  # alicerce
 	k.box(Vector3(w, h0, l), Vector3(0, h0 / 2, 0), PLASTER.darkened(0.06 * (style % 3)))
 	if style == 2:
@@ -526,7 +525,7 @@ func _house(x: float, z: float, yaw: float, w: float, l: float, style: int) -> v
 		k.box(Vector3(w + 0.5, h1, l + 0.5), Vector3(0, h0 + h1 / 2, 0), WOOD.lightened(0.05 * style))
 		for i in 4:  # juntas das tabuas
 			k.box(Vector3(w + 0.56, 0.06, l + 0.56), Vector3(0, h0 + 0.3 + i * 0.65, 0), WOOD.darkened(0.35))
-	k.gable(w + 0.5, l + 0.5, w * 0.42, Vector3(0, h0 + h1, 0), SHINGLE.lerp(Color(0.44, 0.24, 0.18), 0.5 if style == 1 else 0.0), WOOD.darkened(0.1), 0.95)
+	k.gable(w + 0.5, l + 0.5, w * 0.42, Vector3(0, h0 + h1, 0), SHINGLE.lerp(Color(0.44, 0.24, 0.18, 0.7), 0.5 if style == 1 else 0.0), WOOD.darkened(0.1), 0.95)
 	# porta, janelas e sacada
 	var f := l / 2
 	k.box(Vector3(1.4, 2.3, 0.16), Vector3(-w * 0.2, 1.15, f), STONE.darkened(0.15))
@@ -554,7 +553,7 @@ func _house(x: float, z: float, yaw: float, w: float, l: float, style: int) -> v
 func _ruin(x: float, z: float, yaw: float, w: float, l: float) -> void:
 	var k := MeshKit.new()
 	var at := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ground(x, z), z))
-	var burnt := Color(0.1, 0.08, 0.07)
+	var burnt := Color(0.1, 0.08, 0.07, 0.6)
 	k.box(Vector3(w, 1.6, l), Vector3(0, -0.72, 0), STONE.darkened(0.25))
 	# [inicio, fim, altura no inicio, altura no fim]
 	for s in [[Vector3(-w / 2, 0, l / 2), Vector3(-w / 2, 0, -l / 2), 1.2, 4.4], [Vector3(-w / 2, 0, -l / 2), Vector3(w / 2, 0, -l / 2), 4.6, 2.6],
@@ -592,8 +591,8 @@ func _barn(x: float, z: float, yaw: float) -> void:
 			k.box(Vector3(0.12, h, 0.18), Vector3(s * (w / 2 + 0.17), h / 2, lerpf(-l / 2, l / 2, i / 4.0)), WOOD)
 	k.box(Vector3(w, 0.3, 0.35), Vector3(0, h, l / 2), WOOD)
 	k.gable(w + 0.3, l + 0.3, 2.6, Vector3(0, h, 0), SHINGLE, WOOD_OLD.darkened(0.2), 1.0)
-	k.box(Vector3(2.6, 1.3, 1.8), Vector3(-1.8, 0.65, -2.8), Color(0.62, 0.52, 0.26))  # feno
-	k.box(Vector3(1.6, 0.9, 1.4), Vector3(1.9, 0.45, -3.0), Color(0.58, 0.48, 0.24), 0.3)
+	k.box(Vector3(2.6, 1.3, 1.8), Vector3(-1.8, 0.65, -2.8), HAY)  # feno
+	k.box(Vector3(1.6, 0.9, 1.4), Vector3(1.9, 0.45, -3.0), HAY.darkened(0.08), 0.3)
 	var mi := _place(k, x, z, yaw)
 	var at := mi.transform
 	_solid(at, Vector3(0.4, h, l), Vector3(-w / 2, h / 2, 0))
@@ -607,7 +606,7 @@ func _barn(x: float, z: float, yaw: float) -> void:
 func _church(x: float, z: float, yaw: float, s := 1.0) -> void:
 	var k := MeshKit.new()
 	k.xf = Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)
-	var white := Color(0.85, 0.81, 0.73)
+	var white := Color(0.85, 0.81, 0.73, 0.4)
 	k.box(Vector3(7.4, 2.0, 12.4), Vector3(0, -0.6, 0), STONE)
 	k.box(Vector3(7, 5.5, 12), Vector3(0, 2.75, 0), white)
 	k.gable(7, 12, 4.4, Vector3(0, 5.5, 0), SHINGLE.darkened(0.1), white, 0.5)
@@ -620,7 +619,7 @@ func _church(x: float, z: float, yaw: float, s := 1.0) -> void:
 	for i in 4:
 		var d := Vector3(sin(i * PI / 2), 0, cos(i * PI / 2))
 		k.box(Vector3(1.1, 1.9, 0.12), Vector3(-4.6, 11.2, 3.6) + d * 1.71, Color(0.12, 0.1, 0.1), i * PI / 2)
-	k.cone(2.75, 0.0, 9.5, Vector3(-4.6, 13.2, 3.6), Color(0.42, 0.2, 0.15), 4, PI / 4)
+	k.cone(2.75, 0.0, 9.5, Vector3(-4.6, 13.2, 3.6), Color(0.42, 0.2, 0.15, 0.7), 4, PI / 4)
 	k.box(Vector3(0.12, 1.5, 0.12), Vector3(-4.6, 23.2, 3.6), Color(0.2, 0.17, 0.12))
 	k.box(Vector3(0.8, 0.12, 0.12), Vector3(-4.6, 23.4, 3.6), Color(0.2, 0.17, 0.12))
 	# portal e janelas altas
@@ -662,7 +661,7 @@ func _village() -> void:
 			k.box(Vector3(0.1, 1.2, 0.16), Vector3(s * 0.95, 0.6, -0.4), WOOD.darkened(0.2), 0.0, 0.0)
 			k.xf = Transform3D(Basis(Vector3.RIGHT, PI / 4 * (i + 1)), Vector3(0, 0.6, -0.4)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.6, 0.4))
 		k.xf = Transform3D.IDENTITY
-	k.box(Vector3(1.3, 0.6, 1.8), Vector3(0, 1.1, -0.3), Color(0.62, 0.52, 0.26))
+	k.box(Vector3(1.3, 0.6, 1.8), Vector3(0, 1.1, -0.3), HAY)
 	var cart := _place(k, 9, 92, 0.7)
 	_solid(cart.transform, Vector3(2, 1.5, 3), Vector3(0, 0.75, 0))
 	# sinais do ataque: carroca tombada na entrada, caixotes e lancas no chao
@@ -713,8 +712,8 @@ func _landmarks() -> void:
 	_barn(-68, 92, 0.9)
 	for p in [Vector2(30, 46), Vector2(41, 31), Vector2(27, 33)]:  # montes de feno
 		var k := MeshKit.new()
-		k.cone(1.3, 1.1, 1.0, Vector3.ZERO, Color(0.6, 0.5, 0.25), 9)
-		k.cone(1.1, 0.1, 1.2, Vector3(0, 1.0, 0), Color(0.64, 0.54, 0.28), 9)
+		k.cone(1.3, 1.1, 1.0, Vector3.ZERO, HAY.darkened(0.05), 9)
+		k.cone(1.1, 0.1, 1.2, Vector3(0, 1.0, 0), HAY, 9)
 		_solid_round(_place(k, p.x, p.y).position, 1.2, 1.8)
 	# cercas de madeira na estrada e no pasto
 	_fence([Vector2(-5, 6), Vector2(-2, 18), Vector2(1, 30), Vector2(-3, 42), Vector2(-11, 52)])
@@ -837,7 +836,7 @@ func _round_tower(k: MeshKit, at: Transform3D, p: Vector3, r: float, h: float, r
 	k.cone(r * 1.12, r, h + 2, p - Vector3(0, 2, 0), STONE.lightened(0.04), 12)
 	k.cone(r * 1.18, r * 1.18, 0.9, p + Vector3(0, h, 0), STONE.darkened(0.1), 12)
 	if roof:
-		k.cone(r * 1.35, 0.0, r * 2.1, p + Vector3(0, h + 0.9, 0), Color(0.36, 0.2, 0.17), 12)
+		k.cone(r * 1.35, 0.0, r * 2.1, p + Vector3(0, h + 0.9, 0), Color(0.36, 0.2, 0.17, 0.7), 12)
 	else:
 		for i in 8:
 			var a := TAU * i / 8
@@ -894,30 +893,68 @@ func _castle() -> void:
 
 # ------------------------------------------------------------------ natureza
 
-func _fir() -> ArrayMesh:
+## Conifera de verdade: tronco + saias de galhos recortados (textura).
+func _conifer(quad: int, levels: int, per: int, w0: float, w1: float, y0: float, step: float, drop: float) -> ArrayMesh:
 	var k := MeshKit.new()
-	k.cone(0.2, 0.14, 1.6, Vector3(0, -0.4, 0), WOOD.darkened(0.15), 5)
-	for i in 5:
-		var f := i / 4.0
-		k.cone(lerpf(1.75, 0.5, f), 0.0, lerpf(2.5, 1.7, f), Vector3(0, 0.9 + i * 1.25, 0), Color(0.12, 0.2, 0.11).lerp(Color(0.2, 0.29, 0.14), f), 7, i * 0.7)
-	return k.mesh()
+	k.cone(0.2, 0.06, y0 + step * levels, Vector3(0, -0.4, 0), WOOD.darkened(0.25), 6 if per > 5 else 3)
+	var m := k.mesh()
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var u := PackedVector2Array()
+	var r := RandomNumberGenerator.new()
+	r.seed = 11 + quad
+	for l in levels:
+		var f := float(l) / (levels - 1)
+		var w := lerpf(w0, w1, pow(f, 0.85))
+		var top := y0 + l * step + drop * lerpf(1.0, 0.75, f)
+		var cards := per if l < levels - 2 else per - 2
+		for i in cards:
+			var a := TAU * (i + r.randf_range(-0.12, 0.12)) / cards + l * 0.63
+			var len := w * r.randf_range(0.85, 1.15)
+			var dy := drop * r.randf_range(0.8, 1.1) * lerpf(1.0, 0.8, f)
+			var half := PI / cards * 1.35
+			var d0 := Vector3(sin(a - half), 0, cos(a - half))
+			var d1 := Vector3(sin(a + half), 0, cos(a + half))
+			var mid := Vector3(sin(a), 0, cos(a))
+			var pts := [mid * 0.03 + d0 * 0.1 + Vector3.UP * top, mid * 0.03 + d1 * 0.1 + Vector3.UP * top,
+				d1 * len + Vector3.UP * (top - dy), d0 * len + Vector3.UP * (top - dy)]
+			var tex := [Vector2(0.18, 0.0), Vector2(0.82, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)]
+			for q: int in [0, 1, 2, 0, 2, 3]:
+				var p: Vector3 = pts[q]
+				v.append(p)
+				# normal "de volume": a copa inteira pega luz como um corpo so
+				n.append((Vector3(p.x, 0, p.z).normalized() + Vector3.UP * 0.55).normalized())
+				# mais escuro perto do tronco e embaixo (sombra de graca)
+				var sh := (0.45 if q < 2 else 1.0) * lerpf(0.75, 1.1, f)
+				c.append(Color(sh, sh, sh, (0.2 if q < 2 else 1.0) * (0.4 + f)))
+				u.append(_foliage_uv(tex[q], quad))
+	_add_foliage(m, v, n, c, u)
+	return m
+
+
+func _foliage_uv(p: Vector2, quad: int) -> Vector2:
+	return (p * 0.985 + Vector2(0.0075, 0.0075) + Vector2(quad % 2, quad / 2)) * 0.5
+
+
+func _add_foliage(m: ArrayMesh, v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, u: PackedVector2Array) -> void:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = u
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(m.get_surface_count() - 1, MapMaterials.foliage())
+
+
+func _fir() -> ArrayMesh:
+	return _conifer(0, 8, 7, 1.95, 0.4, 0.5, 0.85, 1.75)
 
 
 ## Larico: a conifera que fica dourada no outono dos Alpes.
 func _larch() -> ArrayMesh:
-	var k := MeshKit.new()
-	k.cone(0.18, 0.1, 2.6, Vector3(0, -0.4, 0), WOOD.lightened(0.05), 5)
-	for i in 5:
-		var f := i / 4.0
-		k.cone(lerpf(1.3, 0.42, f), 0.05, lerpf(2.0, 1.6, f), Vector3(0, 1.6 + i * 1.2, 0), Color(0.45, 0.28, 0.11).lerp(Color(0.58, 0.4, 0.16), f), 6, i * 0.9)
-	return k.mesh()
-
-
-func _fir_far() -> ArrayMesh:
-	var k := MeshKit.new()
-	k.cone(1.7, 0.0, 4.4, Vector3(0, 0.2, 0), Color(0.12, 0.19, 0.11), 5)
-	k.cone(1.15, 0.0, 4.0, Vector3(0, 3.0, 0), Color(0.16, 0.24, 0.12), 5, 0.6)
-	return k.mesh()
+	return _conifer(1, 8, 7, 1.6, 0.35, 1.0, 0.85, 1.6)
 
 
 func _boulder() -> ArrayMesh:
@@ -940,16 +977,26 @@ func _boulder() -> ArrayMesh:
 	return k.mesh()
 
 
-func _tuft() -> ArrayMesh:
-	var k := MeshKit.new()
-	for i in 6:
-		var a := i * 1.05
-		var d := Vector3(sin(a), 0, cos(a))
-		var s := Vector3(d.z, 0, -d.x) * 0.035
-		var base := d * 0.07
-		var col := GRASS.lerp(GRASS_DRY, 0.2 + 0.12 * i)
-		k.tri(base - s, base + s, base + d * 0.16 + Vector3.UP * (0.24 + 0.05 * (i % 3)), Vector3.UP + d * 0.01, col)
-	return k.mesh()
+## Moita de capim: tres planos cruzados com a textura.
+func _tuft(quad: int) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var u := PackedVector2Array()
+	for i in 3:
+		var a := PI * i / 3.0
+		var d := Vector3(sin(a), 0, cos(a)) * 0.3
+		var pts := [-d + Vector3.UP * 0.34, d + Vector3.UP * 0.34, d, -d]
+		var tex := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		for q: int in [0, 1, 2, 0, 2, 3]:
+			v.append(pts[q])
+			n.append(Vector3.UP)  # luz igual a do chao
+			var sh := 1.0 if q < 2 else 0.6
+			c.append(Color(sh, sh, sh, 0.9 if q < 2 else 0.0))
+			u.append(_foliage_uv(tex[q], quad))
+	var m := ArrayMesh.new()
+	_add_foliage(m, v, n, c, u)
+	return m
 
 
 func _nature() -> void:
@@ -975,7 +1022,7 @@ func _nature() -> void:
 			continue
 		var s := rng.randf_range(0.8, 1.55)
 		var kind := "larico" if noise.get_noise_2d(x * 2.0, z * 2.0 + 500) > 0.12 else "abeto"
-		_add_group(groups, kind, Vector3(x, y - 0.2, z), s, Vector3(1, rng.randf_range(0.9, 1.25), 1), 70.0)
+		_add_group(groups, kind, Vector3(x, y - 0.2, z), s, Vector3(1, rng.randf_range(0.9, 1.25), 1), 48.0)
 		if d < 7.0:
 			_solid_round(Vector3(x, y - 0.3, z), 0.24 * s, 4.0)
 	# algumas arvores dentro das zonas livres
@@ -993,7 +1040,7 @@ func _nature() -> void:
 		var s := rng.randf_range(0.25, 1.5) if d > 1.5 else rng.randf_range(0.15, 0.4)
 		_add_group(groups, "pedra", Vector3(x, ground(x, z) - s * 0.15, z), s, Vector3(rng.randf_range(0.8, 1.3), rng.randf_range(0.7, 1.2), 1), 90.0)
 	# capim baixo, so perto de onde se anda (some de longe)
-	for t in 16000:
+	for t in 24000:
 		var x := rng.randf_range(-90, 95)
 		var z := rng.randf_range(-12, 300)
 		var d := walk_dist(x, z)
@@ -1002,7 +1049,7 @@ func _nature() -> void:
 		var y := ground(x, z)
 		if y < LAKE.y + 0.7 or absf(z - GORGE_Z) < 13.0 or _path_dist(x, z) < 2.4:
 			continue
-		_add_group(groups, "capim", Vector3(x, y - 0.02, z), rng.randf_range(0.8, 1.7), Vector3.ONE, 24.0)
+		_add_group(groups, "capim" if noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) < 0.05 else "palha", Vector3(x, y - 0.02, z), rng.randf_range(0.8, 1.7), Vector3.ONE, 24.0)
 	# floresta distante, nas encostas
 	for t in 3800:
 		var x := rng.randf_range(-420, 420)
@@ -1013,7 +1060,9 @@ func _nature() -> void:
 		if s.y > 230.0 or noise.get_noise_2d(x, z + 900) < -0.15:
 			continue
 		_add_group(groups, "longe", Vector3(x, s.x - 1.5, z), rng.randf_range(1.2, 2.0), Vector3.ONE, 280.0)
-	var meshes := {"abeto": _fir(), "larico": _larch(), "pedra": _boulder(), "capim": _tuft(), "longe": _fir_far()}
+	var meshes := {"abeto": _fir(), "larico": _larch(), "pedra": _boulder(), "capim": _tuft(2), "palha": _tuft(3), "longe": _conifer(0, 4, 5, 2.1, 0.7, 0.3, 1.6, 2.9),
+		"larico_longe": _conifer(1, 4, 5, 1.75, 0.6, 0.8, 1.6, 2.7)}
+	const LOD := 75.0  # daqui para longe, arvore simples (menos folhas sobrepostas)
 	for key: String in groups:
 		var kind := key.get_slice("/", 0)
 		var list: Array = groups[key]
@@ -1032,11 +1081,21 @@ func _nature() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.position = center
-		if kind in ["capim", "longe"]:
+		if kind in ["capim", "palha", "longe"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind == "capim":
+		if kind in ["capim", "palha"]:
 			mi.visibility_range_end = 42.0
 		add_child(mi)
+		if kind in ["abeto", "larico"]:
+			mi.visibility_range_end = LOD
+			var far_mm := mm.duplicate() as MultiMesh
+			far_mm.mesh = meshes["longe" if kind == "abeto" else "larico_longe"]
+			var far := MultiMeshInstance3D.new()
+			far.multimesh = far_mm
+			far.position = center
+			far.visibility_range_begin = LOD
+			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(far)
 
 
 func _path_dist(x: float, z: float) -> float:

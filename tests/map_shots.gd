@@ -16,11 +16,13 @@ func snap(n: String) -> void:
 	print("%s: %d desenhos, %d triangulos" % [n, RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
 	root.get_texture().get_image().save_png("%s/mapa_%s.png" % [out, n])
 func at(n: String, x: float, z: float, face_deg: float, pitch := -0.12) -> void:
+	if OS.get_cmdline_user_args().size() > 1 and not n.left(2) in OS.get_cmdline_user_args()[1].split(","):
+		return
 	var p: Player = game.player
 	var f := deg_to_rad(face_deg)
 	p.global_position = Vector3(x, game.valley.ground(x, z) + (0.3 if absf(z - 227) > 14 else 14.0), z)
 	if absf(z - 227) <= 14: p.global_position.y = 14.4
-	if n == "pier": p.global_position.y = 4.9
+	if n == "07_pier": p.global_position.y = 4.9
 	p.velocity = Vector3.ZERO
 	p.facing = f
 	game.rig.yaw = f + PI

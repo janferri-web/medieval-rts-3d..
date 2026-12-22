@@ -1,26 +1,20 @@
 class_name MeshKit
 extends RefCounted
-## Monta malhas simples com cor por vertice (sem textura). Cada construcao
+## Monta malhas simples. A cor do vertice tinge e o alfa dela escolhe a
+## camada de textura (ver MapMaterials). Cada construcao
 ## vira UMA malha com UM material: poucas chamadas de desenho no celular.
 
 var v := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()
+var uv := PackedVector2Array()
+var tan := PackedFloat32Array()
 var xf := Transform3D.IDENTITY  # aplicado a tudo que for desenhado
+var grain := Vector3.ZERO  # direcao do veio da madeira (zero = horizontal)
+var tile := 0.0  # metros por repeticao (0 = o da camada)
 
-static var _mat: StandardMaterial3D
-
-
-## Material unico das construcoes, arvores e pedras.
-static func material() -> StandardMaterial3D:
-	if _mat == null:
-		_mat = StandardMaterial3D.new()
-		_mat.vertex_color_use_as_albedo = true
-		_mat.vertex_color_is_srgb = true
-		_mat.roughness = 0.92
-		_mat.metallic_specular = 0.25
-	return _mat
-
+## Metros cobertos por uma repeticao de cada camada.
+const TILE := [3.0, 2.5, 5.0, 3.0, 3.0, 2.6, 1.6, 2.2]
 
 ## Triangulo virado para o lado de `out`.
 func tri(a: Vector3, b: Vector3, d: Vector3, out: Vector3, col: Color) -> void:
@@ -36,6 +30,21 @@ func tri(a: Vector3, b: Vector3, d: Vector3, out: Vector3, col: Color) -> void:
 	v.append_array([xf * a, xf * b, xf * d])
 	n.append_array([nn, nn, nn])
 	c.append_array([col, col, col])
+	# UV pela face: a textura fica em escala real e segue a inclinacao
+	var ln := (xf.basis.inverse() * nn).normalized()
+	var t := Vector3.UP.cross(ln)
+	if grain != Vector3.ZERO and absf(grain.dot(ln)) < 0.9:
+		t = grain - ln * grain.dot(ln)
+	elif t.length() < 0.05:
+		t = Vector3.RIGHT
+	t = t.normalized()
+	var bt := ln.cross(t)
+	var k := 1.0 / (tile if tile > 0.0 else float(TILE[clampi(roundi(col.a * 10.0), 0, 7)]))
+	for p: Vector3 in [a, b, d]:
+		uv.append(Vector2(p.dot(t), -p.dot(bt)) * k)
+	var wt := (xf.basis * t).normalized()
+	for i in 3:
+		tan.append_array([wt.x, wt.y, wt.z, 1.0])
 
 
 func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, out: Vector3, col: Color) -> void:
@@ -47,6 +56,9 @@ func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, out: Vector3, col: Col
 func box(size: Vector3, p: Vector3, col: Color, yaw := 0.0, roll := 0.0) -> void:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll)
 	var h := size * 0.5
+	var keep := grain
+	if roundi(col.a * 10.0) == MapMaterials.WOOD:
+		grain = b * (Vector3.UP if size.y >= size.x and size.y >= size.z else (Vector3.RIGHT if size.x >= size.z else Vector3.BACK))
 	for ax in 3:
 		for s in [-1.0, 1.0]:
 			var o := Vector3.ZERO
@@ -57,6 +69,7 @@ func box(size: Vector3, p: Vector3, col: Color, yaw := 0.0, roll := 0.0) -> void
 			w[(ax + 2) % 3] = h[(ax + 2) % 3]
 			var m: Vector3 = o * h
 			quad(p + b * (m - u - w), p + b * (m + u - w), p + b * (m + u + w), p + b * (m - u + w), b * o, col)
+	grain = keep
 
 
 ## Tronco de cone / cilindro / cone (r1 = 0), com tampa em cima.
@@ -101,7 +114,9 @@ func mesh() -> ArrayMesh:
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TANGENT] = tan
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, material())
+	m.surface_set_material(0, MapMaterials.build())
 	return m

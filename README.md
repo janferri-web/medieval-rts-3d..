@@ -141,7 +141,12 @@ com construções medievais dos Alpes. Por enquanto é só para explorar (sem in
 - `scripts/valley.gd` gera tudo por código; `scripts/mesh_kit.gd` monta as formas (cor por
   vértice, um material só). Até ~150 desenhos e ~230 mil triângulos por quadro.
 
-Etapas da arte: **1 formas e 2 cor base (feitas)**, 3 texturas, 4 brilho dos materiais,
+Texturas (`scripts/map_materials.gd`): todas em duas coleções de 8 camadas, com só 3
+materiais no mapa inteiro. O chão mistura grama, terra, cascalho e rocha e só lê o que
+aparece no pixel; longe, as árvores viram versões simples. `tools/textures/pack.py` monta
+as coleções e `tools/textures/foliage.py` desenha a folhagem.
+
+Etapas da arte: **1 formas, 2 cor base e 3 texturas (feitas)**, 4 brilho dos materiais,
 5 luz, 6 névoa, 7 clima, 8 pós-processamento.
 
 ## Visualizador de animações
@@ -206,6 +211,8 @@ tools/anim_baker/bake.sh /caminho/do/godot
 
 - Animações: Quaternius, *Universal Animation Library* — CC0.
 - Samurai, katana e bainha: gerados pelo autor do projeto no Meshy.
+- Texturas do mapa: Poly Haven (CC0): leafy_grass, rocky_trail_02, marble_cliff_01,
+  dry_river_pebbles, white_rough_plaster, castle_wall_varriation, weathered_brown_planks, roof_slates_02.
 - Motor: Godot Engine (MIT).
 
 O jogo anterior (*Dragon Souls*) continua no histórico do git.
