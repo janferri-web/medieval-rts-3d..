@@ -3,6 +3,7 @@ extends Node3D
 ## Modo de jogo: o samurai no dojo.
 ##  combate - ondas de guerreiros zumbis
 ##  treino  - bonecos de palha
+##  mapa    - Val Cinerea (fase 1), por enquanto so para explorar
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
 ## Modo da proxima vez que a cena abrir (o botao Treino/Combate troca).
@@ -24,8 +25,8 @@ const WAVES := [
 ## Modo Chefe: os chefes em sequencia (Monge, Dama, Bebado), repetindo.
 const BOSS_WAVES := [["monge"], ["dama"], ["bebado"]]
 ## Ordem do botao de modo.
-const MODES := ["combate", "chefe", "treino"]
-const MODE_NAMES := {"combate": "Combate", "chefe": "Chefe", "treino": "Treino"}
+const MODES := ["combate", "mapa", "chefe", "treino"]
+const MODE_NAMES := {"combate": "Combate", "chefe": "Chefe", "treino": "Treino", "mapa": "Mapa"}
 const MAX_ALIVE := 4
 const SPAWN_SPOTS := [Vector3(-4.5, 0, 4.5), Vector3(4.5, 0, 4.5), Vector3(-4.5, 0, -4.5), Vector3(4.5, 0, -4.5),
 	Vector3(0, 0, 5.2), Vector3(0, 0, -5.2), Vector3(5.2, 0, 0), Vector3(-5.2, 0, 0)]
@@ -34,6 +35,14 @@ const DUMMY_SPOTS := [Vector3(-2.2, 0, 2.5), Vector3(2.2, 0, 2.5), Vector3(0, 0,
 
 var mode := ""
 var dojo: Dojo
+var valley: Valley  # so no modo mapa
+var zone := ""
+var safe_pos := Vector3.ZERO  # ultimo lugar firme (para voltar se cair na agua)
+var safe_time := 0.0
+var sinking := false
+var fps_label: Label
+var fps_time := 0.0
+var black: ColorRect
 var enemies: Array = []
 var targets: Array = []  # tudo que o jogador pode acertar (mesma lista e passada adiante)
 var wave := 0
@@ -93,8 +102,12 @@ func _ready() -> void:
 	if mode == "":
 		mode = next_mode
 	Enemy.attackers = 0
-	dojo = Dojo.new()
-	add_child(dojo)
+	if mode == "mapa":
+		valley = Valley.new()
+		add_child(valley)
+	else:
+		dojo = Dojo.new()
+		add_child(dojo)
 	if mode == "treino":
 		for p in DUMMY_SPOTS:
 			var d := Dummy.new()
@@ -103,6 +116,9 @@ func _ready() -> void:
 			dummies.append(d)
 			targets.append(d)
 	player = Player.new()
+	if valley:
+		player.position = Vector3(0, valley.ground(0, 0) + 0.05, 0)
+		safe_pos = player.position
 	add_child(player)
 	player.targets = targets
 	player.attack_landed.connect(_on_attack_landed)
@@ -128,7 +144,9 @@ func _ready() -> void:
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
 	player.essence_changed.connect(func(v, m): ess_fill.size.x = 300.0 * v / m)
 	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
-	player.auto_refill = mode == "treino"
+	player.auto_refill = mode in ["treino", "mapa"]
+	if valley:
+		rig.cam.far = 1100.0  # as montanhas ficam longe
 	_update_throw_ui()
 	if mode in ["combate", "chefe"]:
 		wave_pause = 1.5
@@ -234,6 +252,8 @@ func _process(delta: float) -> void:
 			targets.erase(e)
 	if mode in ["combate", "chefe"]:
 		_combat_step(delta)
+	if valley:
+		_map_step(delta)
 	if center_fade > 0.0:
 		center_fade -= delta
 		center_label.modulate.a = clampf(center_fade / 0.5, 0.0, 1.0)
@@ -285,6 +305,40 @@ func _combat_step(delta: float) -> void:
 		_center("Onda %d vencida!" % wave, 2.0)
 		player._set_hp(player.hp + 30.0)  # recupera um pouco entre as ondas
 		wave_pause = 3.0
+
+
+## Mapa: nome da zona ao entrar, volta a margem se cair na agua.
+func _map_step(delta: float) -> void:
+	var p := player.global_position
+	var id := valley.zone_at(p)
+	if id != "" and id != zone:
+		zone = id
+		_center(id, 2.4)
+	fps_time += delta
+	if fps_time > 0.5:
+		fps_time = 0.0
+		fps_label.text = "%d fps" % Engine.get_frames_per_second()
+	if sinking:
+		return
+	if p.y < Valley.DEEP_Y:
+		_sink()
+		return
+	safe_time -= delta
+	if safe_time <= 0.0 and player.is_on_floor() and p.y > Valley.LAKE.y + 0.3 and valley.walk_dist(p.x, p.z) < 0.5:
+		safe_time = 0.4
+		safe_pos = p
+
+
+func _sink() -> void:
+	sinking = true
+	var tw := create_tween()
+	tw.tween_property(black, "color:a", 1.0, 0.35)
+	await tw.finished
+	player.global_position = safe_pos + Vector3(0, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	rig.follow = safe_pos
+	sinking = false
+	create_tween().tween_property(black, "color:a", 0.0, 0.5)
 
 
 func _next_mode() -> String:
@@ -405,9 +459,10 @@ func _build_hud(layer: CanvasLayer) -> void:
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(info)
 	var title := Label.new()
-	title.text = "SAMURAI SOMBRIO  ·  dojo"
+	title.text = "SAMURAI SOMBRIO  ·  %s" % ("Val Cinerea" if valley else "dojo")
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", Color(0.85, 0.3, 0.25))
+	_shadow(title)
 	info.add_child(title)
 	# vida do jogador
 	var hp_holder := Control.new()
@@ -449,7 +504,18 @@ func _build_hud(layer: CanvasLayer) -> void:
 	hits_label = Label.new()
 	hits_label.text = "Golpes: 0" if mode == "treino" else "Abates: 0"
 	_shadow(hits_label)
+	hits_label.visible = valley == null
 	info.add_child(hits_label)
+	if valley:
+		fps_label = Label.new()
+		fps_label.add_theme_font_size_override("font_size", 18)
+		_shadow(fps_label)
+		info.add_child(fps_label)
+		black = ColorRect.new()
+		black.color = Color(0, 0, 0, 0)
+		black.set_anchors_preset(Control.PRESET_FULL_RECT)
+		black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(black)
 	combo_label = Label.new()
 	combo_label.add_theme_font_size_override("font_size", 34)
 	combo_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.3))

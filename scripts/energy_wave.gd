@@ -7,7 +7,6 @@ signal hit_target(target: Node, strength: float)
 
 const SPEED := 15.0
 const RANGE := 11.0
-const ROOM := 6.6  # metade do dojo menos a parede
 
 var dir := Vector3.FORWARD
 var power := 2.0
@@ -94,10 +93,14 @@ func _physics_process(delta: float) -> void:
 		return
 	var prev := position
 	var step := dir * SPEED * delta
+	# parede ou barranco: o corte se desfaz
+	var q := PhysicsRayQueryParameters3D.create(position, position + step + dir * 0.35, 1)
+	var wall := not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	position += step
+	position.y = lerpf(position.y, Ground.y(self, position, position.y - 1.05) + 1.05, 0.5)
 	travelled += step.length()
 	_check(prev, position)
-	if travelled > RANGE or absf(position.x) > ROOM or absf(position.z) > ROOM:
+	if travelled > RANGE or wall:
 		fade = 0.0
 
 

@@ -128,6 +128,22 @@ O joystick aparece onde o polegar encosta no lado esquerdo. Os golpes viram
 sozinhos para o inimigo (ou boneco) mais próximo à frente. No PC: WASD, J/I/K/L e botão
 direito do mouse para a câmera.
 
+## Mapa: Val Cinerea (fase 1)
+
+Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,
+com construções medievais dos Alpes. Por enquanto é só para explorar (sem inimigos).
+
+- **Caminho principal (~350 m):** estrada, Aldeia de Cinerea (abandonada, com casas em
+  ruínas), bosque, ponte coberta sobre a garganta, subida e o pátio da Rocca Cinerea
+  (castelo em ruínas, futura arena do chefe).
+- **Desvios opcionais:** Pasto Alto (celeiro aberto), Lago Smeraldo (píer) e Capela do Bosque.
+- Barrancos naturais seguram o jogador; cair na água devolve para a margem.
+- `scripts/valley.gd` gera tudo por código; `scripts/mesh_kit.gd` monta as formas (cor por
+  vértice, um material só). Até ~150 desenhos e ~230 mil triângulos por quadro.
+
+Etapas da arte: **1 formas e 2 cor base (feitas)**, 3 texturas, 4 brilho dos materiais,
+5 luz, 6 névoa, 7 clima, 8 pós-processamento.
+
 ## Visualizador de animações
 
 | Controle | O que faz |
@@ -180,6 +196,8 @@ tools/anim_baker/bake.sh /caminho/do/godot
 - `tests/cyclone_test.gd` roda no CI e testa o Ciclone da Garça: concentração, ciclone
   sincronizado com a lâmina, 8 m em 2 s, inimigos puxados/levantados/arremessados, chefe
   só perdendo postura, shuriken inimiga desviada, Essência, recarga e cancelamento.
+- `tests/map_test.gd` roda no CI e percorre o mapa inteiro: caminho principal, desvios,
+  barrancos, volta da água e técnicas na ladeira (`tests/map_shots.gd` tira as fotos).
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
 - `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd`, `tests/throw_shots.gd`, `tests/wind_shots.gd` e `tests/cyclone_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.

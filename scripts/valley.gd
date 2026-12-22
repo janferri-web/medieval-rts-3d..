@@ -1,0 +1,1066 @@
+class_name Valley
+extends Node3D
+## Fase 1: Val Cinerea, um vale inspirado nas Dolomitas com construcoes
+## medievais dos Alpes. Semi-aberto: um caminho principal com zonas livres.
+## Etapa atual: FORMAS + COR BASE (sem texturas). Tudo e gerado por codigo.
+##
+##   Estrada -> Pasto (opcional) -> Aldeia -> Lago (opcional) -> Bosque
+##   -> Capela (opcional) -> Ponte -> Subida -> Castelo (chefe)
+
+const CELL := 2.0
+const X0 := -150.0
+const Z0 := -50.0
+const NX := 140
+const NZ := 215
+const CHUNK := 35  # celulas por pedaco do terreno
+const LAKE := Vector3(-96, 3.9, 110)  # y = nivel da agua
+const LAKE_R := 28.0
+const GORGE_Z := 227.0
+const GORGE_WATER := 3.0
+const DEEP_Y := 2.8  # abaixo disso o samurai caiu na agua: volta para a margem
+const START := Vector3(0, 4, 0)
+
+## Trechos por onde se anda: cada ponto = (x, z, altura, meia largura).
+const PATHS := [
+	[Vector4(0, 0, 4, 4.5), Vector4(6, 30, 4.6, 4.5), Vector4(-8, 58, 5, 4), Vector4(0, 78, 5.5, 4.5)],  # estrada
+	[Vector4(6, 30, 4.6, 3.5), Vector4(30, 38, 5.2, 4)],  # pasto
+	[Vector4(-22, 102, 5.5, 4), Vector4(-60, 106, 5.2, 4)],  # lago
+	[Vector4(14, 118, 5.5, 4), Vector4(28, 138, 7.5, 3.5), Vector4(38, 162, 10, 3.5), Vector4(16, 188, 12.5, 3.5), Vector4(0, 206, 14, 4),
+		Vector4(0, 248, 14, 4), Vector4(-15, 266, 17, 4), Vector4(6, 284, 20, 4), Vector4(0, 300, 22, 4)],  # bosque, ponte e subida
+	[Vector4(38, 162, 10, 3), Vector4(70, 172, 12, 3)],  # capela
+]
+## Zonas livres: (x, z, raio, altura).
+const ZONES := {
+	"Estrada do Vale": Vector4(0, 0, 9, 4),
+	"Pasto Alto": Vector4(36, 40, 17, 5.2),
+	"Aldeia de Cinerea": Vector4(0, 102, 33, 5.5),
+	"Lago Smeraldo": Vector4(-62, 106, 20, 5.2),
+	"Capela do Bosque": Vector4(74, 173, 13, 12),
+	"Ponte da Garganta": Vector4(0, 210, 7, 14),
+	"Rocca Cinerea": Vector4(0, 324, 27, 22),
+}
+
+const GRASS := Color(0.27, 0.33, 0.16)
+const GRASS_DRY := Color(0.42, 0.38, 0.22)
+const DIRT := Color(0.38, 0.31, 0.24)
+const ROCK := Color(0.56, 0.52, 0.47)
+const SCREE := Color(0.66, 0.61, 0.55)
+const PLASTER := Color(0.8, 0.75, 0.65)
+const STONE := Color(0.54, 0.51, 0.47)
+const WOOD := Color(0.34, 0.22, 0.13)
+const WOOD_OLD := Color(0.42, 0.35, 0.28)
+const SHINGLE := Color(0.36, 0.3, 0.26)
+
+var noise := FastNoiseLite.new()
+var rng := RandomNumberGenerator.new()
+var segs: Array = []  # [a: Vector2, ab: Vector2, 1/len2, h0, dh, w0, dw]
+var zone_list: Array = []
+var rows: Array = []  # alturas por linha da grade
+var drows: Array = []  # distancia ate a area de andar
+var solids: StaticBody3D  # colisao das construcoes, arvores e pedras
+var build_ms := 0
+
+
+func _ready() -> void:
+	var t0 := Time.get_ticks_msec()
+	noise.seed = 7
+	noise.frequency = 0.018
+	noise.fractal_octaves = 3
+	rng.seed = 1234
+	for path in PATHS:
+		for i in path.size() - 1:
+			var p: Vector4 = path[i]
+			var q: Vector4 = path[i + 1]
+			var ab := Vector2(q.x - p.x, q.y - p.y)
+			segs.append([Vector2(p.x, p.y), ab, 1.0 / ab.length_squared(), p.z, q.z - p.z, p.w, q.w - p.w])
+	zone_list = ZONES.values()
+	solids = StaticBody3D.new()
+	add_child(solids)
+	_environment()
+	_terrain()
+	_backdrop()
+	_mountains()
+	_water()
+	_village()
+	_landmarks()
+	_nature()
+	build_ms = Time.get_ticks_msec() - t0
+
+
+# ------------------------------------------------------------------ relevo
+
+## (altura, distancia ate a area de andar; negativa = dentro dela).
+func sample(x: float, z: float) -> Vector2:
+	var p := Vector2(x, z)
+	var d := INF
+	var hs := 0.0
+	var ws := 0.0
+	for s in segs:
+		var rel: Vector2 = p - s[0]
+		var t := clampf(rel.dot(s[1]) * s[2], 0.0, 1.0)
+		var r: float = (rel - s[1] * t).length()
+		d = minf(d, r - (s[5] + s[6] * t))
+		var w: float = 1.0 / (r * r + 9.0)
+		w *= w
+		hs += w * (s[3] + s[4] * t)
+		ws += w
+	for q: Vector4 in zone_list:
+		var r: float = Vector2(x - q.x, z - q.y).length() - q.z
+		d = minf(d, r)
+		r = maxf(r, 0.0)
+		var w: float = 1.0 / (r * r + 5.0)
+		w *= w
+		hs += w * q.w
+		ws += w
+	var h := hs / ws
+	var ns := noise.get_noise_2d(x, z)
+	# dentro: ondulacao leve; fora: barranco ingreme (nao da para subir) e encosta
+	h += ns * 0.35 * clampf(1.0 + d * 0.2, 0.0, 1.0)
+	h += smoothstep(0.5, 6.0, d) * (6.5 + ns * 2.0)
+	if d > 6.0:
+		var far := d - 6.0
+		h += minf(far, 150.0) * (0.24 + ns * 0.16) + smoothstep(120.0, 330.0, d) * 30.0
+		h += noise.get_noise_2d(x * 4.0, z * 4.0) * minf(far * 0.08, 2.5)
+	# lago
+	var dl := Vector2(x - LAKE.x, (z - LAKE.z) * 0.8).length()
+	if dl < LAKE_R + 8.0:
+		h = lerpf(h, 0.8, 1.0 - smoothstep(LAKE_R - 7.0, LAKE_R + 2.0, dl))
+	# garganta do rio, atravessando o mapa
+	var dg := absf(z - GORGE_Z - 7.0 * sin(x * 0.03))
+	if dg < 10.0 and absf(x) < 190.0:
+		h = lerpf(h, 1.2, 1.0 - smoothstep(5.0, 8.5, dg))
+	return Vector2(h, d)
+
+
+func _sample_row(j: int) -> void:
+	var hr := PackedFloat32Array()
+	var dr := PackedFloat32Array()
+	hr.resize(NX + 1)
+	dr.resize(NX + 1)
+	for i in NX + 1:
+		var s := sample(X0 + i * CELL, Z0 + j * CELL)
+		hr[i] = s.x
+		dr[i] = s.y
+	rows[j] = hr
+	drows[j] = dr
+
+
+## Altura do chao (igual a malha, sem precisar da fisica).
+func ground(x: float, z: float) -> float:
+	return _lerp_grid(rows, x, z)
+
+
+func walk_dist(x: float, z: float) -> float:
+	return _lerp_grid(drows, x, z)
+
+
+func _lerp_grid(g: Array, x: float, z: float) -> float:
+	var fx := clampf((x - X0) / CELL, 0.0, NX - 0.001)
+	var fz := clampf((z - Z0) / CELL, 0.0, NZ - 0.001)
+	var i := int(fx)
+	var j := int(fz)
+	var u := fx - i
+	var w := fz - j
+	var a: float = g[j][i]
+	var b: float = g[j][i + 1]
+	var e: float = g[j + 1][i]
+	var f: float = g[j + 1][i + 1]
+	# mesma diagonal dos triangulos da malha
+	if u + w <= 1.0:
+		return a + (b - a) * u + (e - a) * w
+	return f + (e - f) * (1.0 - u) + (b - f) * (1.0 - w)
+
+
+func _normal_at(i: int, j: int) -> Vector3:
+	var l: float = rows[j][maxi(i - 1, 0)]
+	var r: float = rows[j][mini(i + 1, NX)]
+	var u: float = rows[maxi(j - 1, 0)][i]
+	var b: float = rows[mini(j + 1, NZ)][i]
+	return Vector3(l - r, 2.0 * CELL, u - b).normalized()
+
+
+func _ground_color(x: float, z: float, h: float, d: float, ny: float) -> Color:
+	var k := noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 0.9 + 0.35
+	var col := GRASS.lerp(GRASS_DRY, clampf(k, 0.0, 1.0))
+	# trilha de terra no meio dos caminhos
+	var p := Vector2(x, z)
+	var pd := INF
+	for s in segs:
+		var rel: Vector2 = p - s[0]
+		var t := clampf(rel.dot(s[1]) * s[2], 0.0, 1.0)
+		pd = minf(pd, (rel - s[1] * t).length())
+	pd += noise.get_noise_2d(x * 6.0, z * 6.0) * 1.2
+	var dirt := 1.0 - smoothstep(1.4, 3.2, pd)
+	# praca da aldeia e patio do castelo
+	dirt = maxf(dirt, 1.0 - smoothstep(10.0, 15.0, Vector2(x, z - 102.0).length()))
+	dirt = maxf(dirt, 0.85 - smoothstep(18.0, 26.0, Vector2(x, z - 324.0).length()))
+	col = col.lerp(DIRT, clampf(dirt, 0.0, 1.0))
+	# margem do lago: cascalho claro
+	if h < LAKE.y + 0.8 and Vector2(x - LAKE.x, z - LAKE.z).length() < LAKE_R * 1.7:
+		col = col.lerp(SCREE, smoothstep(LAKE.y + 0.8, LAKE.y + 0.1, h))
+	# pedra onde e ingreme
+	col = col.lerp(ROCK, smoothstep(0.78, 0.55, ny))
+	return col.lerp(SCREE, smoothstep(70.0, 150.0, d) * 0.7)
+
+
+func _terrain() -> void:
+	rows.resize(NZ + 1)
+	drows.resize(NZ + 1)
+	var task := WorkerThreadPool.add_group_task(_sample_row, NZ + 1)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var body := StaticBody3D.new()
+	add_child(body)
+	for cj in range(0, NZ, CHUNK):
+		for ci in range(0, NX, CHUNK):
+			var w := mini(CHUNK, NX - ci)
+			var l := mini(CHUNK, NZ - cj)
+			var v := PackedVector3Array()
+			var n := PackedVector3Array()
+			var c := PackedColorArray()
+			var ix := PackedInt32Array()
+			for j in l + 1:
+				for i in w + 1:
+					var gi := ci + i
+					var gj := cj + j
+					var x := X0 + gi * CELL
+					var z := Z0 + gj * CELL
+					var h: float = rows[gj][gi]
+					var nn := _normal_at(gi, gj)
+					v.append(Vector3(x, h, z))
+					n.append(nn)
+					c.append(_ground_color(x, z, h, drows[gj][gi], nn.y))
+			for j in l:
+				for i in w:
+					var a := j * (w + 1) + i
+					var b := a + 1
+					var e := a + w + 1
+					var f := e + 1
+					ix.append_array([a, b, e, b, f, e])
+			var mi := _surface(v, n, c, ix)
+			body.add_child(mi)
+			var cs := CollisionShape3D.new()
+			cs.shape = mi.mesh.create_trimesh_shape()
+			body.add_child(cs)
+
+
+func _surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array) -> MeshInstance3D:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.surface_set_material(0, MeshKit.material())
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	return mi
+
+
+## Encostas distantes (malha grossa, sem colisao), em volta do mapa.
+func _backdrop() -> void:
+	var step := 20.0
+	var x0 := -610.0
+	var z0 := -510.0
+	var nx := 61
+	var nz := 66
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var ix := PackedInt32Array()
+	var hs := PackedFloat32Array()
+	var x1 := X0 + NX * CELL
+	var z1 := Z0 + NZ * CELL
+	for j in nz + 1:
+		for i in nx + 1:
+			var x := x0 + i * step
+			var z := z0 + j * step
+			var s := sample(x, z)
+			# por baixo do terreno detalhado, um pouco afundada (sem piscar)
+			var inside := x > X0 and x < x1 and z > Z0 and z < z1
+			hs.append(s.x - (6.0 if inside else 0.0))
+			v.append(Vector3(x, hs[-1], z))
+			c.append(_ground_color(x, z, s.x, s.y, 1.0).lerp(Color(0.2, 0.28, 0.14), 0.35 * (1.0 - smoothstep(90.0, 200.0, s.y))))
+	for j in nz + 1:
+		for i in nx + 1:
+			var l := hs[j * (nx + 1) + maxi(i - 1, 0)]
+			var r := hs[j * (nx + 1) + mini(i + 1, nx)]
+			var u := hs[maxi(j - 1, 0) * (nx + 1) + i]
+			var b := hs[mini(j + 1, nz) * (nx + 1) + i]
+			n.append(Vector3(l - r, 2.0 * step, u - b).normalized())
+	for j in nz:
+		for i in nx:
+			var x := x0 + i * step
+			var z := z0 + j * step
+			if x > X0 + step and x + step < x1 - step and z > Z0 + step and z + step < z1 - step:
+				continue
+			var a := j * (nx + 1) + i
+			ix.append_array([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1])
+	var mi := _surface(v, n, c, ix)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+# ------------------------------------------------------------------ montanhas
+
+## Torres de dolomia: paredes verticais claras com camadas horizontais.
+func _mountains() -> void:
+	# as tres torres atras do castelo (marco visivel desde o comeco)
+	var k := MeshKit.new()
+	for t in [[-62.0, 640.0, 29.0, 88.0], [4.0, 665.0, 38.0, 122.0], [72.0, 640.0, 28.0, 80.0], [-104.0, 670.0, 20.0, 48.0], [112.0, 680.0, 21.0, 44.0]]:
+		_tower(k, t[0], t[1], t[2], t[3])
+	_add_far(k)
+	# paredoes dos lados e atras
+	for wall in [[Vector2(330, -160), Vector2(400, 560), 15, 80.0, 62.0], [Vector2(-370, -120), Vector2(-350, 560), 14, 74.0, 78.0], [Vector2(-300, -330), Vector2(300, -350), 11, 70.0, 60.0]]:
+		k = MeshKit.new()
+		var a: Vector2 = wall[0]
+		var b: Vector2 = wall[1]
+		for i in int(wall[2]):
+			var q := a.lerp(b, float(i) / (wall[2] - 1)) + Vector2(rng.randf_range(-25, 25), rng.randf_range(-12, 12))
+			# picos em grupos: altos no meio de cada grupo, com vales entre eles
+			var peak := pow(absf(sin(i * 0.95 + a.x)), 1.5)
+			_tower(k, q.x, q.y, rng.randf_range(24, 40), float(wall[3]) * 0.55 + float(wall[4]) * peak + rng.randf_range(-12, 12))
+		_add_far(k)
+
+
+func _add_far(k: MeshKit) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = k.mesh()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _tower(k: MeshKit, x: float, z: float, r: float, h: float) -> void:
+	var sides := 18
+	var levels := 15
+	var base := sample(x, z).x - 25.0
+	var total := h + 25.0
+	var groove := PackedFloat32Array()
+	var tops := PackedFloat32Array()
+	for i in sides:
+		groove.append(rng.randf_range(0.72, 1.18))
+		tops.append(rng.randf_range(0.8, 1.0))
+	var pts: Array = []
+	var ledge := 1.0
+	for l in levels + 1:
+		var f := float(l) / levels
+		var ring := PackedVector3Array()
+		# saia de cascalho embaixo, parede quase vertical, degraus e topo quebrado
+		var prof := lerpf(1.75, 1.0, smoothstep(0.0, 0.24, f)) * lerpf(1.0, 0.72, f)
+		if l % 3 == 0 and l > 3:
+			ledge -= 0.05
+		if l > levels - 3:
+			prof *= lerpf(1.0, 0.45, float(l - levels + 3) / 3.0)
+		for i in sides:
+			var a := TAU * i / sides
+			var g := lerpf(1.0, groove[i], smoothstep(0.12, 0.35, f))
+			var rr := r * prof * ledge * g * rng.randf_range(0.95, 1.05)
+			var y := base + total * f * lerpf(1.0, tops[i], smoothstep(0.55, 1.0, f))
+			ring.append(Vector3(x + sin(a) * rr, y, z + cos(a) * rr))
+		pts.append(ring)
+	for l in levels:
+		var f := float(l) / levels
+		var band := Color(0.72, 0.66, 0.6).lerp(Color(0.8, 0.62, 0.53), 0.5 + 0.5 * sin(l * 2.4 + x))
+		if l % 3 == 2:
+			band = band.darkened(0.16)
+		if f < 0.2:
+			band = SCREE.lerp(GRASS, 0.25 if l == 0 else 0.0)
+		for i in sides:
+			var i1 := (i + 1) % sides
+			var p0: Vector3 = pts[l][i]
+			var p1: Vector3 = pts[l][i1]
+			var p2: Vector3 = pts[l + 1][i1]
+			var p3: Vector3 = pts[l + 1][i]
+			var out := (p0 + p1) * 0.5 - Vector3(x, p0.y - r * 0.4, z)
+			k.quad(p0, p1, p2, p3, out, band.lightened(rng.randf_range(0.0, 0.08)))
+	var top := Vector3(x, base + total * 0.97, z)
+	for i in sides:
+		k.tri(top, pts[levels][i], pts[levels][(i + 1) % sides], Vector3.UP, Color(0.84, 0.8, 0.76))
+
+
+# ------------------------------------------------------------------ agua e luz
+
+func _water() -> void:
+	var lake := PlaneMesh.new()
+	lake.size = Vector2(LAKE_R * 2.4, LAKE_R * 2.9)
+	_water_plane(lake, LAKE, Color(0.05, 0.3, 0.31, 0.93))
+	# rio: faixa que acompanha a curva da garganta
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var ix := PackedInt32Array()
+	for i in 41:
+		var x := -160.0 + i * 8.0
+		var zc := GORGE_Z + 7.0 * sin(x * 0.03)
+		v.append_array([Vector3(x, GORGE_WATER, zc - 8.0), Vector3(x, GORGE_WATER, zc + 8.0)])
+		n.append_array([Vector3.UP, Vector3.UP])
+		c.append_array([Color.WHITE, Color.WHITE])
+		if i < 40:
+			var a := i * 2
+			ix.append_array([a, a + 2, a + 1, a + 2, a + 3, a + 1])
+	var m := _surface(v, n, c, ix).mesh
+	_water_plane(m, Vector3.ZERO, Color(0.22, 0.48, 0.5, 0.9))
+
+
+func _water_plane(m: Mesh, p: Vector3, col: Color) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.2
+	mat.metallic_specular = 0.12
+	mat.emission_enabled = true  # turquesa das aguas de degelo
+	mat.emission = Color(0.02, 0.1, 0.1)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mat
+	mi.position = p
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Fim de tarde: sol baixo atras de quem anda, rochas rosadas a frente.
+func _environment() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.2, 0.33, 0.55)
+	sky_mat.sky_horizon_color = Color(0.86, 0.66, 0.55)
+	sky_mat.sky_curve = 0.18
+	sky_mat.ground_horizon_color = Color(0.7, 0.56, 0.5)
+	sky_mat.ground_bottom_color = Color(0.25, 0.24, 0.24)
+	sky_mat.sun_angle_max = 18.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	var e := Environment.new()
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = 0.75
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.68, 0.57, 0.56)
+	e.fog_density = 0.0011
+	e.fog_sky_affect = 0.0
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.1
+	e.adjustment_saturation = 0.82
+	e.tonemap_exposure = 0.88
+	var we := WorldEnvironment.new()
+	we.environment = e
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.basis = Basis.looking_at(Vector3(0.62, -0.42, 0.66), Vector3.UP)
+	sun.light_color = Color(1.0, 0.82, 0.62)
+	sun.light_energy = 1.7
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 60.0
+	add_child(sun)
+
+
+# ------------------------------------------------------------------ construcoes
+
+func _place(k: MeshKit, x: float, z: float, yaw := 0.0, y := INF) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = k.mesh()
+	mi.position = Vector3(x, ground(x, z) if y == INF else y, z)
+	mi.rotation.y = yaw
+	add_child(mi)
+	return mi
+
+
+## Caixa de colisao no espaco da construcao `at`.
+func _solid(at: Transform3D, size: Vector3, p: Vector3, yaw := 0.0) -> void:
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = size
+	cs.shape = b
+	cs.transform = at * Transform3D(Basis(Vector3.UP, yaw), p)
+	solids.add_child(cs)
+
+
+func _solid_round(p: Vector3, r: float, h: float) -> void:
+	var cs := CollisionShape3D.new()
+	var s := CylinderShape3D.new()
+	s.radius = r
+	s.height = h
+	cs.shape = s
+	cs.position = p + Vector3.UP * h * 0.5
+	solids.add_child(cs)
+
+
+func _window(k: MeshKit, p: Vector3, yaw: float, shutter: Color) -> void:
+	var keep := k.xf
+	k.xf = keep * Transform3D(Basis(Vector3.UP, yaw), p)
+	k.box(Vector3(0.95, 1.15, 0.1), Vector3.ZERO, WOOD.lightened(0.1))
+	k.box(Vector3(0.75, 0.95, 0.14), Vector3.ZERO, Color(0.1, 0.1, 0.12))
+	k.box(Vector3(0.06, 0.95, 0.17), Vector3.ZERO, WOOD)
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(0.42, 1.1, 0.07), Vector3(s * 0.7, 0, 0.03), shutter)
+	k.xf = keep
+
+
+## Casa dos Alpes: terreo de pedra e reboco, andar de madeira mais largo,
+## sacada e telhado de tabuinhas. A frente olha para +Z.
+func _house(x: float, z: float, yaw: float, w: float, l: float, style: int) -> void:
+	if style == 3:
+		_ruin(x, z, yaw, w, l)
+		return
+	var k := MeshKit.new()
+	var h0 := 2.9
+	var h1 := 2.6
+	var shutter: Color = [Color(0.36, 0.13, 0.09), Color(0.17, 0.26, 0.17), Color(0.2, 0.24, 0.3)][style % 3]
+	k.box(Vector3(w + 0.25, 2.4, l + 0.25), Vector3(0, -0.6, 0), STONE)  # alicerce
+	k.box(Vector3(w, h0, l), Vector3(0, h0 / 2, 0), PLASTER.darkened(0.06 * (style % 3)))
+	if style == 2:
+		# enxaimel: reboco com vigas aparentes
+		k.box(Vector3(w + 0.3, h1, l + 0.3), Vector3(0, h0 + h1 / 2, 0), PLASTER)
+		for s in [-1.0, 1.0]:
+			for i in 5:
+				k.box(Vector3(0.18, h1, 0.1), Vector3(lerpf(-w / 2, w / 2, i / 4.0), h0 + h1 / 2, s * (l / 2 + 0.17)), WOOD)
+				k.box(Vector3(0.1, h1, 0.18), Vector3(s * (w / 2 + 0.17), h0 + h1 / 2, lerpf(-l / 2, l / 2, i / 4.0)), WOOD)
+			for y in [h0 + 0.1, h0 + h1 - 0.1]:
+				k.box(Vector3(w + 0.4, 0.2, 0.1), Vector3(0, y, s * (l / 2 + 0.17)), WOOD)
+				k.box(Vector3(0.1, 0.2, l + 0.4), Vector3(s * (w / 2 + 0.17), y, 0), WOOD)
+	else:
+		k.box(Vector3(w + 0.5, h1, l + 0.5), Vector3(0, h0 + h1 / 2, 0), WOOD.lightened(0.05 * style))
+		for i in 4:  # juntas das tabuas
+			k.box(Vector3(w + 0.56, 0.06, l + 0.56), Vector3(0, h0 + 0.3 + i * 0.65, 0), WOOD.darkened(0.35))
+	k.gable(w + 0.5, l + 0.5, w * 0.42, Vector3(0, h0 + h1, 0), SHINGLE.lerp(Color(0.44, 0.24, 0.18), 0.5 if style == 1 else 0.0), WOOD.darkened(0.1), 0.95)
+	# porta, janelas e sacada
+	var f := l / 2
+	k.box(Vector3(1.4, 2.3, 0.16), Vector3(-w * 0.2, 1.15, f), STONE.darkened(0.15))
+	k.box(Vector3(1.05, 2.05, 0.24), Vector3(-w * 0.2, 1.02, f), WOOD.darkened(0.15))
+	_window(k, Vector3(w * 0.22, 1.6, f + 0.02), 0.0, shutter)
+	for s in [-0.24, 0.24]:
+		_window(k, Vector3(w * s, h0 + 1.35, f + 0.28), 0.0, shutter)
+		for side in [-1.0, 1.0]:
+			_window(k, Vector3(side * (w / 2 + 0.28), h0 + 1.35, l * s), side * PI / 2, shutter)
+			_window(k, Vector3(side * (w / 2 + 0.02), 1.6, l * s), side * PI / 2, shutter)
+	if style != 2:
+		k.box(Vector3(w + 0.4, 0.14, 1.2), Vector3(0, h0 + 0.05, f + 0.8), WOOD)
+		k.box(Vector3(w + 0.4, 0.1, 0.1), Vector3(0, h0 + 1.0, f + 1.35), WOOD)
+		for i in 11:
+			k.box(Vector3(0.09, 0.9, 0.07), Vector3(lerpf(-w / 2 - 0.1, w / 2 + 0.1, i / 10.0), h0 + 0.55, f + 1.35), WOOD.lightened(0.08))
+	k.box(Vector3(0.8, 2.6, 0.8), Vector3(w * 0.24, h0 + h1 + w * 0.3, -l * 0.2), STONE.darkened(0.1))
+	# lenha empilhada na lateral
+	k.box(Vector3(0.7, 1.2, l * 0.4), Vector3(w / 2 + 0.4, 0.6, -l * 0.2), WOOD_OLD)
+	var mi := _place(k, x, z, yaw)
+	_solid(mi.transform, Vector3(w + 0.2, 6.0, l + 0.2), Vector3(0, 2.4, 0))
+
+
+## Casa destruida: paredes de pedra quebradas e vigas queimadas. Da para
+## entrar pela frente (lugar de item escondido).
+func _ruin(x: float, z: float, yaw: float, w: float, l: float) -> void:
+	var k := MeshKit.new()
+	var at := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, ground(x, z), z))
+	var burnt := Color(0.1, 0.08, 0.07)
+	k.box(Vector3(w, 1.6, l), Vector3(0, -0.72, 0), STONE.darkened(0.25))
+	# [inicio, fim, altura no inicio, altura no fim]
+	for s in [[Vector3(-w / 2, 0, l / 2), Vector3(-w / 2, 0, -l / 2), 1.2, 4.4], [Vector3(-w / 2, 0, -l / 2), Vector3(w / 2, 0, -l / 2), 4.6, 2.6],
+			[Vector3(w / 2, 0, -l / 2), Vector3(w / 2, 0, l / 2), 2.4, 0.9], [Vector3(-w / 2, 0, l / 2), Vector3(-w * 0.2, 0, l / 2), 1.3, 2.4]]:
+		var a: Vector3 = s[0]
+		var b: Vector3 = s[1]
+		var n := maxi(2, int(a.distance_to(b) / 1.1))
+		var dirv := (b - a) / n
+		for i in n:
+			var h: float = lerpf(s[2], s[3], (i + 0.5) / n) + rng.randf_range(-0.35, 0.35)
+			k.box(Vector3(0.55, h, dirv.length() + 0.02), a + dirv * (i + 0.5) + Vector3(0, h / 2, 0), PLASTER.darkened(rng.randf_range(0.22, 0.45)), atan2(dirv.x, dirv.z))
+		_solid(at, Vector3(0.6, 3.0, a.distance_to(b)), (a + b) / 2 + Vector3(0, 1.5, 0), atan2(b.x - a.x, b.z - a.z))
+	for i in 4:
+		k.xf = Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, rng.randf_range(0.5, 0.95)), Vector3(-w * 0.12 + i * 0.3, 1.7, -l * 0.35 + i * l * 0.17))
+		k.box(Vector3(w * 0.75, 0.24, 0.24), Vector3.ZERO, burnt)
+	k.xf = Transform3D.IDENTITY
+	for i in 14:
+		var r := rng.randf_range(0.25, 0.6)
+		k.box(Vector3(r, r * 0.7, r), Vector3(rng.randf_range(-w * 0.45, w * 0.55), r * 0.25, rng.randf_range(-l * 0.4, l * 0.7)), STONE.darkened(rng.randf_range(0, 0.3)), rng.randf() * 3.0)
+	_place(k, x, z, yaw)
+
+
+## Celeiro de madeira escurecida (tabia), aberto na frente: da para entrar.
+func _barn(x: float, z: float, yaw: float) -> void:
+	var k := MeshKit.new()
+	var w := 7.0
+	var l := 8.0
+	var h := 3.4
+	for part in [[Vector3(0.3, h, l), Vector3(-w / 2, h / 2, 0)], [Vector3(0.3, h, l), Vector3(w / 2, h / 2, 0)], [Vector3(w, h, 0.3), Vector3(0, h / 2, -l / 2)],
+			[Vector3(1.6, h, 0.3), Vector3(-w / 2 + 0.8, h / 2, l / 2)], [Vector3(1.6, h, 0.3), Vector3(w / 2 - 0.8, h / 2, l / 2)]]:
+		k.box(part[0], part[1], WOOD_OLD.darkened(0.12))
+	k.box(Vector3(w + 0.3, 1.4, l + 0.3), Vector3(0, -0.66, 0), STONE)
+	for i in 5:
+		for s in [-1.0, 1.0]:
+			k.box(Vector3(0.12, h, 0.18), Vector3(s * (w / 2 + 0.17), h / 2, lerpf(-l / 2, l / 2, i / 4.0)), WOOD)
+	k.box(Vector3(w, 0.3, 0.35), Vector3(0, h, l / 2), WOOD)
+	k.gable(w + 0.3, l + 0.3, 2.6, Vector3(0, h, 0), SHINGLE, WOOD_OLD.darkened(0.2), 1.0)
+	k.box(Vector3(2.6, 1.3, 1.8), Vector3(-1.8, 0.65, -2.8), Color(0.62, 0.52, 0.26))  # feno
+	k.box(Vector3(1.6, 0.9, 1.4), Vector3(1.9, 0.45, -3.0), Color(0.58, 0.48, 0.24), 0.3)
+	var mi := _place(k, x, z, yaw)
+	var at := mi.transform
+	_solid(at, Vector3(0.4, h, l), Vector3(-w / 2, h / 2, 0))
+	_solid(at, Vector3(0.4, h, l), Vector3(w / 2, h / 2, 0))
+	_solid(at, Vector3(w, h, 0.4), Vector3(0, h / 2, -l / 2))
+	_solid(at, Vector3(1.6, h, 0.4), Vector3(-w / 2 + 0.8, h / 2, l / 2))
+	_solid(at, Vector3(1.6, h, 0.4), Vector3(w / 2 - 0.8, h / 2, l / 2))
+	_solid(at, Vector3(2.6, 1.3, 1.8), Vector3(-1.8, 0.65, -2.8))
+
+
+func _church(x: float, z: float, yaw: float, s := 1.0) -> void:
+	var k := MeshKit.new()
+	k.xf = Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)
+	var white := Color(0.85, 0.81, 0.73)
+	k.box(Vector3(7.4, 2.0, 12.4), Vector3(0, -0.6, 0), STONE)
+	k.box(Vector3(7, 5.5, 12), Vector3(0, 2.75, 0), white)
+	k.gable(7, 12, 4.4, Vector3(0, 5.5, 0), SHINGLE.darkened(0.1), white, 0.5)
+	k.cone(2.6, 2.6, 5.0, Vector3(0, 0, -6), white, 8, PI / 8)
+	k.cone(3.0, 0.0, 2.6, Vector3(0, 5.0, -6), SHINGLE.darkened(0.1), 8, PI / 8)
+	# torre com a flecha fina, tipica do Tirol
+	k.box(Vector3(3.4, 13, 3.4), Vector3(-4.6, 6.5, 3.6), white.darkened(0.05))
+	k.box(Vector3(3.8, 0.4, 3.8), Vector3(-4.6, 9.4, 3.6), STONE)
+	k.box(Vector3(3.8, 0.4, 3.8), Vector3(-4.6, 13.0, 3.6), STONE)
+	for i in 4:
+		var d := Vector3(sin(i * PI / 2), 0, cos(i * PI / 2))
+		k.box(Vector3(1.1, 1.9, 0.12), Vector3(-4.6, 11.2, 3.6) + d * 1.71, Color(0.12, 0.1, 0.1), i * PI / 2)
+	k.cone(2.75, 0.0, 9.5, Vector3(-4.6, 13.2, 3.6), Color(0.42, 0.2, 0.15), 4, PI / 4)
+	k.box(Vector3(0.12, 1.5, 0.12), Vector3(-4.6, 23.2, 3.6), Color(0.2, 0.17, 0.12))
+	k.box(Vector3(0.8, 0.12, 0.12), Vector3(-4.6, 23.4, 3.6), Color(0.2, 0.17, 0.12))
+	# portal e janelas altas
+	k.box(Vector3(2.2, 3.2, 0.2), Vector3(0, 1.6, 6), STONE)
+	k.box(Vector3(1.6, 2.8, 0.3), Vector3(0, 1.4, 6), WOOD.darkened(0.2))
+	k.cone(0.8, 0.8, 0.2, Vector3(0, 6.6, 5.9), Color(0.15, 0.17, 0.25), 8)
+	for i in 3:
+		for sd in [-1.0, 1.0]:
+			k.box(Vector3(0.14, 2.4, 0.8), Vector3(sd * 3.5, 3.2, -3.5 + i * 3.0), Color(0.15, 0.17, 0.25))
+	var mi := _place(k, x, z, yaw)
+	_solid(mi.transform, Vector3(7.2, 9, 12.2) * s, Vector3(0, 4, 0) * s)
+	_solid(mi.transform, Vector3(3.6, 14, 3.6) * s, Vector3(-4.6, 6.5, 3.6) * s)
+	_solid(mi.transform, Vector3(4.6, 6, 2.8) * s, Vector3(0, 2.5, -7) * s)
+
+
+func _village() -> void:
+	var c := Vector2(0, 102)
+	# [angulo em graus, raio, largura, comprimento, estilo]; frente para a praca
+	for h in [[62, 24.5, 7.5, 8.5, 0], [92, 24, 8.5, 8, 2], [122, 24.5, 7.0, 8.5, 1], [150, 24.5, 6.5, 7.5, 3],
+			[212, 25, 7.0, 8.0, 2], [242, 24.5, 8.0, 8.5, 1], [298, 25, 8.0, 8.0, 3], [326, 25, 7.0, 8.0, 2]]:
+		var a := deg_to_rad(h[0])
+		_house(c.x + sin(a) * h[1], c.y + cos(a) * h[1], a + PI + deg_to_rad(rng.randf_range(-7, 7)), h[2], h[3], h[4])
+	_church(-1.5, 125, PI)
+	# fonte da praca
+	var k := MeshKit.new()
+	k.cone(2.0, 2.0, 0.75, Vector3.ZERO, STONE, 8)
+	k.cone(1.7, 1.7, 0.03, Vector3(0, 0.75, 0), Color(0.16, 0.36, 0.38), 8)
+	k.cone(0.35, 0.25, 2.0, Vector3.ZERO, STONE.lightened(0.08), 6)
+	k.cone(0.4, 0.0, 0.5, Vector3(0, 2.0, 0), STONE, 6)
+	var f := _place(k, 0, 101)
+	_solid_round(f.position, 2.0, 1.0)
+	# carroca, caixotes e barris
+	k = MeshKit.new()
+	k.box(Vector3(1.6, 0.12, 2.8), Vector3(0, 0.8, 0), WOOD)
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(0.08, 0.5, 2.8), Vector3(s * 0.8, 1.05, 0), WOOD.lightened(0.08))
+		k.box(Vector3(0.1, 0.1, 1.9), Vector3(s * 0.5, 0.6, 2.2), WOOD)
+		for i in 4:
+			k.box(Vector3(0.1, 1.2, 0.16), Vector3(s * 0.95, 0.6, -0.4), WOOD.darkened(0.2), 0.0, 0.0)
+			k.xf = Transform3D(Basis(Vector3.RIGHT, PI / 4 * (i + 1)), Vector3(0, 0.6, -0.4)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.6, 0.4))
+		k.xf = Transform3D.IDENTITY
+	k.box(Vector3(1.3, 0.6, 1.8), Vector3(0, 1.1, -0.3), Color(0.62, 0.52, 0.26))
+	var cart := _place(k, 9, 92, 0.7)
+	_solid(cart.transform, Vector3(2, 1.5, 3), Vector3(0, 0.75, 0))
+	# sinais do ataque: carroca tombada na entrada, caixotes e lancas no chao
+	var fallen := MeshInstance3D.new()
+	fallen.mesh = cart.mesh
+	fallen.position = Vector3(-6.5, ground(-6.5, 84) + 0.9, 84)
+	fallen.rotation = Vector3(0, 1.2, 1.75)
+	add_child(fallen)
+	_solid(Transform3D(Basis(Vector3.UP, 1.2), fallen.position), Vector3(1.8, 1.8, 3), Vector3.ZERO)
+	k = MeshKit.new()
+	for i in 9:
+		var q := Vector2(rng.randf_range(-13, 12), rng.randf_range(84, 114))
+		if q.distance_to(Vector2(0, 101)) < 4.0 or absf(q.x) < 3.0:
+			continue
+		var g := ground(q.x, q.y)
+		if i % 3 == 0:
+			k.xf = Transform3D(Basis(Vector3.UP, rng.randf() * 6.0) * Basis(Vector3.RIGHT, 0.45), Vector3(q.x, g, q.y))
+			k.box(Vector3(0.05, 2.4, 0.05), Vector3(0, 0.9, 0), WOOD)  # lanca cravada
+			k.cone(0.07, 0.0, 0.3, Vector3(0, 2.1, 0), Color(0.4, 0.4, 0.42), 4)
+			k.xf = Transform3D.IDENTITY
+		else:
+			var r := rng.randf_range(0.5, 0.8)
+			k.box(Vector3(r, r * 0.8, r), Vector3(q.x, g + r * 0.35, q.y), WOOD_OLD, rng.randf() * 3.0, 0.03 * i)
+	_place(k, 0, 0, 0.0, 0.0)
+	for p in [Vector2(-10, 96), Vector2(-11, 97.2), Vector2(12, 108), Vector2(-9, 113)]:
+		k = MeshKit.new()
+		k.cone(0.38, 0.45, 0.5, Vector3.ZERO, WOOD.lightened(0.08), 9)
+		k.cone(0.45, 0.38, 0.5, Vector3(0, 0.5, 0), WOOD.lightened(0.08), 9)
+		k.cone(0.47, 0.47, 0.08, Vector3(0, 0.46, 0), Color(0.25, 0.24, 0.23), 9)
+		_solid_round(_place(k, p.x, p.y).position, 0.45, 1.0)
+	# entradas da aldeia
+	_shrine(5.5, 72, PI)
+	_shrine(-34, 108, -PI / 2)
+
+
+## Oratorio de beira de estrada (comum nas trilhas dos Alpes).
+func _shrine(x: float, z: float, yaw: float) -> void:
+	var k := MeshKit.new()
+	k.box(Vector3(0.9, 2.0, 0.7), Vector3(0, 0.8, 0), STONE.lightened(0.1))
+	k.box(Vector3(0.55, 0.7, 0.1), Vector3(0, 1.35, 0.34), Color(0.16, 0.2, 0.3))
+	k.gable(1.0, 0.8, 0.6, Vector3(0, 1.8, 0), SHINGLE, WOOD, 0.22, 0.08)
+	var mi := _place(k, x, z, yaw)
+	_solid(mi.transform, Vector3(0.9, 2.2, 0.7), Vector3(0, 1.1, 0))
+
+
+func _landmarks() -> void:
+	_barn(44, 48, -2.5)
+	_barn(-68, 92, 0.9)
+	for p in [Vector2(30, 46), Vector2(41, 31), Vector2(27, 33)]:  # montes de feno
+		var k := MeshKit.new()
+		k.cone(1.3, 1.1, 1.0, Vector3.ZERO, Color(0.6, 0.5, 0.25), 9)
+		k.cone(1.1, 0.1, 1.2, Vector3(0, 1.0, 0), Color(0.64, 0.54, 0.28), 9)
+		_solid_round(_place(k, p.x, p.y).position, 1.2, 1.8)
+	# cercas de madeira na estrada e no pasto
+	_fence([Vector2(-5, 6), Vector2(-2, 18), Vector2(1, 30), Vector2(-3, 42), Vector2(-11, 52)])
+	_fence([Vector2(5, 4), Vector2(9, 18)])
+	_fence([Vector2(24, 50), Vector2(33, 55), Vector2(40, 54)])
+	_fence([Vector2(46, 28), Vector2(51, 36), Vector2(51, 43)])
+	_pier()
+	# capela do bosque e o pedestal da arma escondida
+	_church(78, 178, -2.35, 0.55)
+	var ped := MeshKit.new()
+	ped.cone(1.5, 1.4, 0.3, Vector3.ZERO, STONE, 8)
+	ped.cone(0.55, 0.45, 0.8, Vector3(0, 0.3, 0), STONE.lightened(0.1), 8)
+	_solid_round(_place(ped, 70, 170).position, 0.6, 1.1)
+	_bridge()
+	_castle()
+
+
+func _fence(pts: Array) -> void:
+	var k := MeshKit.new()
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var n := maxi(1, int(round(a.distance_to(b) / 2.2)))
+		for j in n:
+			var p := a.lerp(b, float(j) / n)
+			var q := a.lerp(b, float(j + 1) / n)
+			var p3 := Vector3(p.x, ground(p.x, p.y), p.y)
+			var q3 := Vector3(q.x, ground(q.x, q.y), q.y)
+			var mid := (p3 + q3) * 0.5
+			var yaw := atan2(q.x - p.x, q.y - p.y)
+			k.box(Vector3(0.13, 1.5, 0.13), p3 + Vector3(0, 0.45, 0), WOOD_OLD, yaw)
+			var len3 := p3.distance_to(q3)
+			var b3 := Basis.looking_at(q3 - p3, Vector3.UP)
+			for y in [0.5, 0.95]:
+				k.xf = Transform3D(b3, mid + Vector3(0, y, 0))
+				k.box(Vector3(0.06, 0.13, len3 + 0.2), Vector3.ZERO, WOOD_OLD.lightened(0.06))
+			k.xf = Transform3D.IDENTITY
+			_solid(Transform3D(b3, mid), Vector3(0.15, 1.1, len3), Vector3(0, 0.55, 0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = k.mesh()
+	add_child(mi)
+
+
+## Pier do lago: plataforma de madeira entrando na agua.
+func _pier() -> void:
+	var k := MeshKit.new()
+	var x0 := -69.0
+	var x1 := -86.0
+	var y := LAKE.y + 0.75
+	var mid := Vector3((x0 + x1) / 2, y, 108)
+	var l := x0 - x1
+	for i in int(l / 0.42):
+		k.box(Vector3(0.38, 0.1, 2.4), Vector3(-l / 2 + 0.2 + i * 0.42, 0, 0), WOOD_OLD.darkened(rng.randf_range(0, 0.18)))
+	for i in 6:
+		for s in [-1.0, 1.0]:
+			k.box(Vector3(0.22, 3.4, 0.22), Vector3(lerpf(-l / 2 + 0.3, l / 2 - 0.3, i / 5.0), -1.2, s * 1.1), WOOD)
+	var mi := _place(k, mid.x, mid.z, 0.0, y)
+	_solid(mi.transform, Vector3(l, 0.2, 2.4), Vector3(0, -0.05, 0))
+	_ramp(Vector3(x0 - 0.05, y + 0.05, 108), Vector3(1, 0, 0), 2.4)
+
+
+## Rampa de tabuas da ponta de uma plataforma ate o chao (sem degrau).
+func _ramp(top: Vector3, out: Vector3, width: float) -> void:
+	var l := 2.4
+	var foot := top + out * l
+	foot.y = minf(ground(foot.x, foot.z) - 0.1, top.y - 0.1)
+	var b := Basis.looking_at(foot - top, Vector3.UP)
+	var at := Transform3D(b, (top + foot) * 0.5)
+	var size := Vector3(width, 0.12, top.distance_to(foot))
+	var k := MeshKit.new()
+	k.xf = at
+	k.box(size, Vector3(0, -0.06, 0), WOOD_OLD.darkened(0.1))
+	_place(k, 0, 0, 0.0, 0.0)
+	_solid(at, size, Vector3(0, -0.06, 0))
+
+
+## Ponte coberta de madeira sobre a garganta.
+func _bridge() -> void:
+	var k := MeshKit.new()
+	var l := 26.0
+	var y := 14.15
+	k.box(Vector3(5.0, 0.35, l), Vector3(0, -0.18, 0), WOOD)
+	for i in 32:
+		k.box(Vector3(4.6, 0.06, 0.72), Vector3(0, 0.02, -l / 2 + 0.4 + i * 0.81), WOOD_OLD.darkened(rng.randf_range(0, 0.2)))
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(0.16, 1.05, l), Vector3(s * 2.3, 0.55, 0), WOOD_OLD.darkened(0.15))
+		k.box(Vector3(0.3, 0.3, l), Vector3(s * 2.3, 3.3, 0), WOOD)
+		for i in 9:
+			k.box(Vector3(0.26, 3.4, 0.26), Vector3(s * 2.3, 1.65, lerpf(-l / 2 + 0.3, l / 2 - 0.3, i / 8.0)), WOOD)
+		# escoras apoiadas na rocha
+		for e in [-1.0, 1.0]:
+			k.xf = Transform3D(Basis(Vector3.RIGHT, e * 0.85), Vector3(s * 2.0, -2.6, e * 5.5))
+			k.box(Vector3(0.4, 8.0, 0.4), Vector3.ZERO, WOOD)
+			k.xf = Transform3D.IDENTITY
+	k.gable(5.0, l, 1.9, Vector3(0, 3.4, 0), SHINGLE, WOOD, 0.6, 0.15)
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(6.4, 5, 2.4), Vector3(0, -2.6, s * 11.6), STONE)
+	var mi := _place(k, 0, GORGE_Z, 0.0, y)
+	_solid(mi.transform, Vector3(5.0, 0.4, l), Vector3(0, -0.18, 0))
+	for s in [-1.0, 1.0]:
+		_ramp(Vector3(0, y + 0.05, GORGE_Z + s * (l / 2 - 0.05)), Vector3(0, 0, s), 5.0)
+		_solid(mi.transform, Vector3(0.3, 3.4, l), Vector3(s * 2.3, 1.7, 0))
+
+
+## Muralha com ameias entre dois pontos locais.
+func _rampart(k: MeshKit, at: Transform3D, a: Vector3, b: Vector3, h: float) -> void:
+	var l := a.distance_to(b)
+	var yaw := atan2(b.x - a.x, b.z - a.z)
+	var mid := (a + b) * 0.5
+	k.box(Vector3(1.8, h + 3, l), mid + Vector3(0, h / 2 - 1.5, 0), STONE, yaw)
+	k.box(Vector3(2.1, 0.3, l), mid + Vector3(0, h - 0.6, 0), STONE.darkened(0.15), yaw)
+	var n := int(l / 1.9)
+	for i in n:
+		var p := a.lerp(b, (i + 0.5) / n)
+		k.box(Vector3(0.6, 0.95, 0.95), p + Vector3(0, h + 0.45, 0) + mid.normalized() * 0.55, STONE.lightened(rng.randf_range(0, 0.1)), yaw)
+	_solid(at, Vector3(1.8, h + 3, l), mid + Vector3(0, h / 2 - 1.5, 0), yaw)
+
+
+func _round_tower(k: MeshKit, at: Transform3D, p: Vector3, r: float, h: float, roof: bool) -> void:
+	k.cone(r * 1.12, r, h + 2, p - Vector3(0, 2, 0), STONE.lightened(0.04), 12)
+	k.cone(r * 1.18, r * 1.18, 0.9, p + Vector3(0, h, 0), STONE.darkened(0.1), 12)
+	if roof:
+		k.cone(r * 1.35, 0.0, r * 2.1, p + Vector3(0, h + 0.9, 0), Color(0.36, 0.2, 0.17), 12)
+	else:
+		for i in 8:
+			var a := TAU * i / 8
+			k.box(Vector3(0.9, 0.9, 0.55), p + Vector3(sin(a) * r, h + 1.3, cos(a) * r), STONE, a)
+	_solid_round(at * p - Vector3(0, 2, 0), r * 1.1, h + 4)
+
+
+## Rocca Cinerea: castelo em ruinas. O patio e a arena do chefe.
+func _castle() -> void:
+	var k := MeshKit.new()
+	var at := Transform3D(Basis.IDENTITY, Vector3(0, 22, 324))
+	var pts: Array[Vector3] = []
+	for i in 9:  # poligono aberto no lado sul (portao)
+		var a := deg_to_rad(180.0 + 15.0 + i * 330.0 / 8.0)
+		pts.append(Vector3(sin(a), 0, cos(a)) * 24.0)
+	for i in 8:
+		var h := 7.0
+		if i == 2:
+			h = 4.0  # trecho desabado
+		_rampart(k, at, pts[i], pts[i + 1], h)
+	for i in range(1, 8):
+		_round_tower(k, at, pts[i], 2.4, 6.5 if i in [2, 3] else 9.5, i in [1, 5, 7])
+	# portao entre duas torres
+	for e in [pts[0], pts[8]]:
+		_round_tower(k, at, e, 3.0, 10.0, true)
+	var gz := pts[0].z
+	k.box(Vector3(8, 4.0, 2.4), Vector3(0, 6.6, gz), STONE)
+	for i in 5:
+		k.box(Vector3(0.95, 0.95, 0.7), Vector3(-3.4 + i * 1.7, 9.0, gz - 0.8), STONE.lightened(0.06))
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(1.2, 5, 2.4), Vector3(s * 2.9, 2.4, gz), STONE.darkened(0.08))
+		_solid(at, Vector3(1.6, 5, 2.4), Vector3(s * 3.0, 2.4, gz))
+		k.box(Vector3(0.18, 4.0, 2.1), Vector3(s * 2.25, 2.0, gz + 2.2), WOOD, 0.0)
+	for i in 6:
+		k.box(Vector3(0.12, 1.0, 0.12), Vector3(-2.0 + i * 0.8, 4.2, gz - 0.6), Color(0.2, 0.19, 0.18))
+	_solid(at, Vector3(8, 4, 2.4), Vector3(0, 6.6, gz))
+	# torre de menagem no fundo
+	var kz := 15.0
+	k.box(Vector3(9.4, 5, 9.4), Vector3(0, 0.5, kz), STONE.darkened(0.08))
+	k.box(Vector3(8.6, 19, 8.6), Vector3(0, 9.0, kz), STONE.lightened(0.05))
+	k.box(Vector3(9.6, 0.9, 9.6), Vector3(0, 18.6, kz), STONE.darkened(0.1))
+	for i in 5:
+		for s in [-1.0, 1.0]:
+			k.box(Vector3(1.0, 1.1, 0.7), Vector3(-4.2 + i * 2.1, 19.5, kz + s * 4.4), STONE)
+			k.box(Vector3(0.7, 1.1, 1.0), Vector3(s * 4.4, 19.5, kz - 4.2 + i * 2.1), STONE)
+	k.box(Vector3(2.4, 3.6, 0.3), Vector3(0, 1.8, kz - 4.75), WOOD.darkened(0.25))
+	for y in [7.5, 12.5]:
+		for x in [-2.0, 2.0]:
+			k.box(Vector3(0.7, 1.9, 0.2), Vector3(x, y, kz - 4.3), Color(0.1, 0.1, 0.12))
+	k.box(Vector3(2.2, 5.0, 0.12), Vector3(0, 13.0, kz - 4.45), Color(0.42, 0.08, 0.07))  # estandarte
+	_solid(at, Vector3(9.4, 21, 9.4), Vector3(0, 8.5, kz))
+	_place(k, at.origin.x, at.origin.z, 0.0, at.origin.y)
+
+
+# ------------------------------------------------------------------ natureza
+
+func _fir() -> ArrayMesh:
+	var k := MeshKit.new()
+	k.cone(0.2, 0.14, 1.6, Vector3(0, -0.4, 0), WOOD.darkened(0.15), 5)
+	for i in 5:
+		var f := i / 4.0
+		k.cone(lerpf(1.75, 0.5, f), 0.0, lerpf(2.5, 1.7, f), Vector3(0, 0.9 + i * 1.25, 0), Color(0.12, 0.2, 0.11).lerp(Color(0.2, 0.29, 0.14), f), 7, i * 0.7)
+	return k.mesh()
+
+
+## Larico: a conifera que fica dourada no outono dos Alpes.
+func _larch() -> ArrayMesh:
+	var k := MeshKit.new()
+	k.cone(0.18, 0.1, 2.6, Vector3(0, -0.4, 0), WOOD.lightened(0.05), 5)
+	for i in 5:
+		var f := i / 4.0
+		k.cone(lerpf(1.3, 0.42, f), 0.05, lerpf(2.0, 1.6, f), Vector3(0, 1.6 + i * 1.2, 0), Color(0.45, 0.28, 0.11).lerp(Color(0.58, 0.4, 0.16), f), 6, i * 0.9)
+	return k.mesh()
+
+
+func _fir_far() -> ArrayMesh:
+	var k := MeshKit.new()
+	k.cone(1.7, 0.0, 4.4, Vector3(0, 0.2, 0), Color(0.12, 0.19, 0.11), 5)
+	k.cone(1.15, 0.0, 4.0, Vector3(0, 3.0, 0), Color(0.16, 0.24, 0.12), 5, 0.6)
+	return k.mesh()
+
+
+func _boulder() -> ArrayMesh:
+	var k := MeshKit.new()
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var rings: Array = []
+	for l in 5:
+		var a := PI * l / 4.0
+		var ring := PackedVector3Array()
+		for i in 7:
+			var b := TAU * i / 7.0 + l * 0.4
+			var rr := 1.0 if l in [0, 4] else r.randf_range(0.8, 1.2)
+			ring.append(Vector3(sin(a) * sin(b), cos(a) * 0.75, sin(a) * cos(b)) * rr)
+		rings.append(ring)
+	for l in 4:
+		for i in 7:
+			var p0: Vector3 = rings[l][i]
+			k.quad(p0, rings[l][(i + 1) % 7], rings[l + 1][(i + 1) % 7], rings[l + 1][i], p0 + rings[l + 1][(i + 1) % 7], ROCK.lightened(r.randf_range(0, 0.12)))
+	return k.mesh()
+
+
+func _tuft() -> ArrayMesh:
+	var k := MeshKit.new()
+	for i in 6:
+		var a := i * 1.05
+		var d := Vector3(sin(a), 0, cos(a))
+		var s := Vector3(d.z, 0, -d.x) * 0.035
+		var base := d * 0.07
+		var col := GRASS.lerp(GRASS_DRY, 0.2 + 0.12 * i)
+		k.tri(base - s, base + s, base + d * 0.16 + Vector3.UP * (0.24 + 0.05 * (i % 3)), Vector3.UP + d * 0.01, col)
+	return k.mesh()
+
+
+func _nature() -> void:
+	var groups := {}  # "tipo/pedaco" -> transformacoes
+	# arvores: mais fechadas no bosque, abertas no pasto
+	for t in 9000:
+		var x := rng.randf_range(X0 + 3, -X0 - 23)
+		var z := rng.randf_range(Z0 + 3, Z0 + NZ * CELL - 3)
+		var d := walk_dist(x, z)
+		if d < 1.8:
+			continue
+		var forest := 1.0 if z > 128 and z < 212 else 0.0
+		var dens := noise.get_noise_2d(x * 1.4 + 300, z * 1.4) + 0.12 + forest * 0.45
+		# deixa a vista do lago aberta
+		if x < -60 and absf(z - LAKE.z) < 45:
+			dens -= 0.3
+		if rng.randf() > dens * (0.75 if d > 5.0 else 0.35):
+			continue
+		var y := ground(x, z)
+		if absf(z - GORGE_Z - 7.0 * sin(x * 0.03)) < 10.0 or y < LAKE.y + 0.8:
+			continue
+		if Vector2(x, z - 324).length() < 34.0:
+			continue
+		var s := rng.randf_range(0.8, 1.55)
+		var kind := "larico" if noise.get_noise_2d(x * 2.0, z * 2.0 + 500) > 0.12 else "abeto"
+		_add_group(groups, kind, Vector3(x, y - 0.2, z), s, Vector3(1, rng.randf_range(0.9, 1.25), 1), 70.0)
+		if d < 7.0:
+			_solid_round(Vector3(x, y - 0.3, z), 0.24 * s, 4.0)
+	# algumas arvores dentro das zonas livres
+	for p in [Vector2(25, 41), Vector2(38, 52), Vector2(-52, 96), Vector2(-54, 118), Vector2(-64, 119), Vector2(68, 180), Vector2(83, 168), Vector2(66, 166)]:
+		var y := ground(p.x, p.y)
+		_add_group(groups, "larico", Vector3(p.x, y - 0.1, p.y), 1.2, Vector3.ONE, 70.0)
+		_solid_round(Vector3(p.x, y - 0.3, p.y), 0.28, 4.0)
+	# pedras nos barrancos e na garganta
+	for t in 900:
+		var x := rng.randf_range(X0 + 3, -X0 - 23)
+		var z := rng.randf_range(Z0 + 3, Z0 + NZ * CELL - 3)
+		var d := walk_dist(x, z)
+		if d < -1.5 or d > 30.0 or rng.randf() > 0.55 or Vector2(x, z - 324).length() < 27.0 or Vector2(x, z - 102).length() < 30.0:
+			continue
+		var s := rng.randf_range(0.25, 1.5) if d > 1.5 else rng.randf_range(0.15, 0.4)
+		_add_group(groups, "pedra", Vector3(x, ground(x, z) - s * 0.15, z), s, Vector3(rng.randf_range(0.8, 1.3), rng.randf_range(0.7, 1.2), 1), 90.0)
+	# capim baixo, so perto de onde se anda (some de longe)
+	for t in 16000:
+		var x := rng.randf_range(-90, 95)
+		var z := rng.randf_range(-12, 300)
+		var d := walk_dist(x, z)
+		if d > 1.5 or Vector2(x, z - 102).length() < 15.0:
+			continue
+		var y := ground(x, z)
+		if y < LAKE.y + 0.7 or absf(z - GORGE_Z) < 13.0 or _path_dist(x, z) < 2.4:
+			continue
+		_add_group(groups, "capim", Vector3(x, y - 0.02, z), rng.randf_range(0.8, 1.7), Vector3.ONE, 24.0)
+	# floresta distante, nas encostas
+	for t in 3800:
+		var x := rng.randf_range(-420, 420)
+		var z := rng.randf_range(-330, 640)
+		if x > X0 and x < X0 + NX * CELL and z > Z0 and z < Z0 + NZ * CELL:
+			continue
+		var s := sample(x, z)
+		if s.y > 230.0 or noise.get_noise_2d(x, z + 900) < -0.15:
+			continue
+		_add_group(groups, "longe", Vector3(x, s.x - 1.5, z), rng.randf_range(1.2, 2.0), Vector3.ONE, 280.0)
+	var meshes := {"abeto": _fir(), "larico": _larch(), "pedra": _boulder(), "capim": _tuft(), "longe": _fir_far()}
+	for key: String in groups:
+		var kind := key.get_slice("/", 0)
+		var list: Array = groups[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = meshes[kind]
+		mm.instance_count = list.size()
+		var center := Vector3.ZERO
+		for xf: Transform3D in list:
+			center += xf.origin
+		center /= list.size()
+		for i in list.size():
+			var xf: Transform3D = list[i]
+			xf.origin -= center
+			mm.set_instance_transform(i, xf)
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.position = center
+		if kind in ["capim", "longe"]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind == "capim":
+			mi.visibility_range_end = 42.0
+		add_child(mi)
+
+
+func _path_dist(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var pd := INF
+	for s in segs:
+		var rel: Vector2 = p - s[0]
+		pd = minf(pd, (rel - s[1] * clampf(rel.dot(s[1]) * s[2], 0.0, 1.0)).length())
+	return pd
+
+
+func _add_group(groups: Dictionary, kind: String, p: Vector3, s: float, stretch: Vector3, size: float) -> void:
+	var key := "%s/%d/%d" % [kind, floori(p.x / size), floori(p.z / size)]
+	if not groups.has(key):
+		groups[key] = []
+	groups[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(stretch * s), p))
+
+
+# ------------------------------------------------------------------ zonas
+
+## Nome da zona onde o ponto esta ("" = no caminho entre elas).
+func zone_at(p: Vector3) -> String:
+	for id: String in ZONES:
+		var q: Vector4 = ZONES[id]
+		if Vector2(p.x - q.x, p.z - q.y).length() < q.z:
+			return id
+	return ""

@@ -333,6 +333,7 @@ func _advance(delta: float) -> void:
 		blocked = true  # parede: para de andar e continua girando
 		return
 	global_position += step
+	global_position.y = lerpf(global_position.y, Ground.y(self, global_position, global_position.y), 0.35)
 	travelled += step.length()
 
 

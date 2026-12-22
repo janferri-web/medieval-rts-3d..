@@ -37,6 +37,7 @@ var line_info: Array[Vector3] = []  # (z base, fase, velocidade)
 var dust: CPUParticles3D
 var leaves: CPUParticles3D
 var light: OmniLight3D
+var floor_y := 0.0  # altura do chao embaixo da lamina
 
 
 static func fire(parent: Node, origin: Vector3, direction: Vector3, strength: float, list: Array) -> WindBlade:
@@ -46,6 +47,7 @@ static func fire(parent: Node, origin: Vector3, direction: Vector3, strength: fl
 	w.targets = list
 	parent.add_child(w)
 	w.global_position = origin
+	w.floor_y = origin.y - HEIGHT
 	return w
 
 
@@ -247,7 +249,7 @@ static func _leaf_emitter(burst: bool, amount: int) -> CPUParticles3D:
 static func dust_puff(parent: Node, pos: Vector3, leaf_count := 5) -> void:
 	var holder := Node3D.new()
 	parent.add_child(holder)
-	holder.global_position = Vector3(pos.x, 0.05, pos.z)
+	holder.global_position = Vector3(pos.x, Ground.y(holder, pos) + 0.05, pos.z)
 	var d := _dust_emitter(true, 18)
 	holder.add_child(d)
 	d.emitting = true
@@ -279,6 +281,9 @@ func _physics_process(delta: float) -> void:
 		dissipate()
 		return
 	global_position = from + step
+	# acompanha a ladeira
+	floor_y = Ground.y(self, global_position, floor_y)
+	global_position.y = lerpf(global_position.y, floor_y + HEIGHT, 0.5)
 	travelled += step.length()
 	_check(from, global_position)
 	if travelled > RANGE and fade < 0.0:
@@ -298,7 +303,7 @@ func _animate() -> void:
 	var pulse := 1.0 + 0.05 * sin(t * 40.0)
 	body.scale = Vector3(pulse, 1.0, 1.0 + 0.08 * sin(t * 33.0))
 	# poeira sempre no chao, embaixo da lamina
-	dust.global_position = Vector3(global_position.x, 0.05, global_position.z)
+	dust.global_position = Vector3(global_position.x, floor_y + 0.05, global_position.z)
 
 
 func dissipate() -> void:
@@ -336,7 +341,7 @@ func _check(a: Vector3, b: Vector3) -> void:
 		if q.distance_to(flat_p) > WIDTH:
 			continue
 		# precisa estar "de pe" na altura da lamina (caido no chao, passa por cima)
-		if not tg.contains(Vector3(p.x, HEIGHT + 0.1, p.z), 0.4):
+		if not tg.contains(Vector3(p.x, floor_y + HEIGHT + 0.1, p.z), 0.4):
 			continue
 		hit_done[tg] = true
 		_impact(tg)
@@ -344,7 +349,7 @@ func _check(a: Vector3, b: Vector3) -> void:
 
 func _impact(tg: Node) -> void:
 	var tp: Vector3 = (tg as Node3D).global_position
-	var p := Vector3(tp.x, HEIGHT + 0.15, tp.z) - dir * 0.28
+	var p := Vector3(tp.x, floor_y + HEIGHT + 0.15, tp.z) - dir * 0.28
 	var parent := get_parent()
 	if not tg.hit(dir, power):
 		# defendeu: a lamina se quebra em faiscas e vento
