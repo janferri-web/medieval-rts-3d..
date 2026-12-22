@@ -1,8 +1,8 @@
 # Sons: fontes e autores
 
-Todas as gravações são **CC0 (domínio público)**: podem ser usadas, alteradas e
+As gravações de terceiros são **CC0 (domínio público)**: podem ser usadas, alteradas e
 distribuídas sem obrigação de crédito. A licença foi conferida na página de cada uma.
-Preparadas por `tools/audio/pack.py` (corte, volume e loops).
+Preparadas por `tools/audio/pack.py` e depois `tools/audio/cinerea.py` (corte, volume e loops).
 
 ## OpenGameArt (opengameart.org)
 
@@ -11,7 +11,6 @@ Preparadas por `tools/audio/pack.py` (corte, volume e loops).
 | música da estrada, pasto e aldeia | Horror Atmosphere / Post Apocalyptic Wastelands | Juhani Junkala (SubspaceAudio) |
 | música do lago, bosque e capela | ambiente de terror | Tarush Singhal |
 | música da ponte, subida e castelo | Lost | congusbongus |
-| tensão com inimigo por perto | Atmoseerie | Independent.nu |
 | música da Dama | Epic Boss Battle | Juhani Junkala (SubspaceAudio) |
 | rio, noite, fogo, passos na mata | CC0 Nature & Ambience Pack | AustralWaves / yorgen |
 | espada no ar | swishes | artisticdude |
@@ -25,10 +24,22 @@ Preparadas por `tools/audio/pack.py` (corte, volume e loops).
 | voz da Dama | female hurt grunts | Nocturnal_Vanguard |
 | sopro | ghost breath | qubodup |
 | corvos | crows | IgnasD; zeroisnotnull |
-| gongo | 100 CC0 SFX | rubberduck |
-| estrondo | muffled distant explosion | NenadSimic |
 | coração | heartbeat | bart |
-| água | water splash | ezwa |
+| pano, trava do portão, rangido da ponte, detalhes de lugares | 50 RPG sound effects | Kenney |
+| trava do portão, passo molhado, detalhes de lugares | 100 CC0 SFX #2 | rubberduck |
+| queda na água, fonte | 40 CC0 water / splash / slime SFX | rubberduck |
+| pancada na armadura, flecha na pedra, galho, pedras | 80 CC0 RPG SFX | rubberduck |
+| vozes do Blindado e outros mortos | 80 CC0 creature SFX 1 e 2 | rubberduck |
+| voz do Shinobi | Grunts of male death and pain | thebardofblasphemy |
+| revoada | Large Wings Flap | AntumDeluge |
+| lago | Sea and river wave sounds | RandomMind |
+
+## Pacote Val Cinerea
+
+Sons sintetizados para este projeto, sem gravação de terceiros (criação própria, não CC0):
+suspeita, portão, sino, gongo, susto, vitória, menus, Dama (sumir, chegar, fúria), parry, golpes pesados,
+kunai, shuriken, Kamaitachi, queda de corpo, respostas do píer e da capela.
+Origem, edição e SHA-256 de cada arquivo do pacote: `cinerea.csv`.
 
 ## Freesound (freesound.org/s/número)
 
@@ -37,13 +48,12 @@ Preparadas por `tools/audio/pack.py` (corte, volume e loops).
 | vento | 852822 | KolbyRFX |
 | canto da Dama | 816686 | Pennywind |
 | tambores de batalha | 527829 | BaDoink |
-| taiko do General | 459561 | Infinita08 |
+| taiko (morte e ponto de retorno) | 459561 | Infinita08 |
 | flauta shakuhachi | 500765, 588270 | PhonosUPF, synthtodd |
-| portão | 336888 | Omnisis |
 | armadura andando | 511503 | fabian13cz |
 | gemidos | 847400 | Mr_Maple2678 |
 | coruja | 735744 | Vrymaa |
 | rangido | 683416 | SholeColtis |
 | parry | 760636 | chungkury |
-| corpo caindo | 614064 | magnuswaker |
-| susto | 684805 | MathewHenry |
+
+Os itens do Freesound vieram da prévia OGG da página, não do arquivo original.

@@ -227,14 +227,18 @@ A luz da câmera ilumina apenas os personagens. O dojo antigo ficou só como are
 `scripts/sound_director.gd` escolhe o que se ouve; `scripts/sfx.gd` toca os efeitos (várias gravações
 por som, sem repetir a mesma em seguida). Eles só escutam o jogo, não mudam nada no combate.
 
-- **Fundo:** vento e bichos conforme o lugar, mais três músicas (vale; lago/bosque/capela; ponte/subida/castelo).
-- **Tensão:** inimigo de guarda por perto faz a música recuar. Antes da emboscada tudo se cala.
-- **Luta:** tambores quando alguém percebe o samurai; músicas próprias para o General e para a Dama.
-- **Passos:** tocam quando o pé do modelo encosta no chão, em terra, grama, madeira ou pedra.
-- **Dama:** o canto se ouve da subida em diante e para quando o portão fecha.
-- Volume de música e de efeitos no painel Inventário.
+- **Fundo:** vento, pinheiros, água e bichos conforme o lugar, mais três músicas. Cada lugar tem o seu eco.
+- **Suspeita:** inimigo de guarda por perto faz a música recuar. Antes da emboscada tudo se cala.
+- **Luta:** o assobio da lâmina é marcado pela animação; cada inimigo tem o seu banco de vozes.
+- **Avisos:** parry, chegada da Dama e bote do Shinobi têm tocadores reservados e abaixam a música por um instante.
+- **Dama:** canto da subida ao portão, portão em três partes, sons próprios para sumir, chegar, fúria e morte.
+- **Terror:** `scripts/sound_fear.gd` limita sustos e detalhes (um susto e até três detalhes por sessão,
+  nunca em luta). O gongo perto do pedestal da capela é só som, não há mecânica nele.
+- **Passos:** tocam quando o pé encosta no chão: terra, grama, madeira, pedra ou água.
+- **Inventário:** volumes de música, ambiente, efeitos e vozes, e a opção "Sustos reduzidos".
 
-Os arquivos saem de `tools/audio/pack.py`. Teste: `tests/sound_test.gd`.
+Arquivos: `tools/audio/pack.py` e depois `tools/audio/cinerea.py`. Teste: `tests/sound_test.gd`.
+Gravar e medir o som do jogo: `tests/sound_record.gd`.
 
 ## Créditos e licenças
 
@@ -242,7 +246,7 @@ Os arquivos saem de `tools/audio/pack.py`. Teste: `tests/sound_test.gd`.
 - Samurai, katana e bainha: gerados pelo autor do projeto no Meshy.
 - Texturas do mapa: Poly Haven (CC0): leafy_grass, rocky_trail_02, marble_cliff_01,
   dry_river_pebbles, white_rough_plaster, castle_wall_varriation, weathered_brown_planks, roof_slates_02.
-- Sons e músicas: OpenGameArt e Freesound, todos CC0. Lista completa em `assets/audio/CREDITOS.md`.
+- Sons e músicas: OpenGameArt e Freesound (CC0) e síntese própria. Lista completa em `assets/audio/CREDITOS.md`.
 - Motor: Godot Engine (MIT).
 
 O jogo anterior (*Dragon Souls*) continua no histórico do git.

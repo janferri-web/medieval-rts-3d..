@@ -129,6 +129,7 @@ static func setup_buses() -> void:
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var l := AudioEffectHardLimiter.new()  # so protecao: muitos golpes juntos nao estouram
 		l.ceiling_db = -1.5
+		l.pre_gain_db = 3.0  # alto-falante de celular pede um pouco mais
 		AudioServer.add_bus_effect(0, l)
 	var c := AudioServer.get_bus_index("Cena")
 	if AudioServer.get_bus_effect_count(c) == 0:
@@ -377,7 +378,7 @@ func _mood() -> void:
 			haste[id] = 0.8
 		want["noite"] = 0.12
 		haste["noite"] = 1.0
-		want["pinheiros"] = 0.45
+		want["pinheiros"] = 0.75
 	elif place == "bosque" and not _fighting() and tune != "":
 		haste[tune] = 1.5
 	# a agua da fonte aparece mais: o vento recua 3 dB
