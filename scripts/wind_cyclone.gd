@@ -74,6 +74,7 @@ void fragment() {
 
 static var _shader_mix: Shader
 static var _shader_add: Shader
+static var _helixes: Array[ArrayMesh] = []  # malhas das correntes (montadas uma vez)
 
 var dir := Vector3.FORWARD
 var targets: Array = []
@@ -163,7 +164,7 @@ func _spiral_mat(add: bool) -> ShaderMaterial:
 
 
 ## Faixa em espiral subindo de y0 a y1, colada no perfil do ciclone.
-func _helix(y0: float, y1: float, turns: float, phase: float, w0: float, w1: float, r_off: float) -> ArrayMesh:
+static func _helix(y0: float, y1: float, turns: float, phase: float, w0: float, w1: float, r_off: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var n := 44
@@ -196,21 +197,30 @@ func _strand(mesh: ArrayMesh, m: ShaderMaterial, spin: float, alpha: float) -> v
 	mi.set_instance_shader_parameter("alpha_k", alpha)
 
 
+static func _build_helixes() -> void:
+	for i in 8:
+		_helixes.append(_helix(randf_range(0.0, 0.7), randf_range(2.9, HEIGHT), randf_range(1.5, 2.5), TAU * i / 8.0, randf_range(0.08, 0.14), randf_range(0.25, 0.42), randf_range(-0.1, 0.06)))
+	for i in 7:
+		_helixes.append(_helix(randf_range(0.0, 0.5), randf_range(3.2, HEIGHT), randf_range(2.0, 3.0), randf() * TAU, 0.025, 0.07, randf_range(-0.05, 0.08)))
+	for i in 6:
+		var y := randf_range(0.4, HEIGHT - 0.4)
+		_helixes.append(_helix(y, y + randf_range(0.12, 0.3), randf_range(0.3, 0.55), randf() * TAU, 0.05, 0.1, randf_range(0.05, 0.25)))
+
+
 func _build_spirals() -> void:
+	if _helixes.is_empty():
+		_build_helixes()
 	mat_mix = _spiral_mat(false)
 	mat_add = _spiral_mat(true)
 	# correntes largas e suaves (o corpo do ciclone)
 	for i in 8:
-		var y0 := randf_range(0.0, 0.7)
-		var y1 := randf_range(2.9, HEIGHT)
-		_strand(_helix(y0, y1, randf_range(1.5, 2.5), TAU * i / 8.0, randf_range(0.08, 0.14), randf_range(0.25, 0.42), randf_range(-0.1, 0.06)), mat_mix, randf_range(6.5, 10.5), randf_range(0.65, 1.0))
+		_strand(_helixes[i], mat_mix, randf_range(6.5, 10.5), randf_range(0.65, 1.0))
 	# filetes finos e claros (pressao, velocidade)
 	for i in 7:
-		_strand(_helix(randf_range(0.0, 0.5), randf_range(3.2, HEIGHT), randf_range(2.0, 3.0), randf() * TAU, 0.025, 0.07, randf_range(-0.05, 0.08)), mat_add, randf_range(9.5, 13.5), randf_range(0.7, 1.0))
+		_strand(_helixes[8 + i], mat_add, randf_range(9.5, 13.5), randf_range(0.7, 1.0))
 	# rajadas curtas soltas em volta
 	for i in 6:
-		var y := randf_range(0.4, HEIGHT - 0.4)
-		_strand(_helix(y, y + randf_range(0.12, 0.3), randf_range(0.3, 0.55), randf() * TAU, 0.05, 0.1, randf_range(0.05, 0.25)), mat_add, randf_range(12.0, 16.0), randf_range(0.6, 0.95))
+		_strand(_helixes[15 + i], mat_add, randf_range(12.0, 16.0), randf_range(0.6, 0.95))
 
 
 func _multimesh(mesh: Mesh, count: int) -> MultiMeshInstance3D:
@@ -523,47 +533,76 @@ class Charge extends Node3D:
 # ------------------------------------------------------------------ som
 
 ## Ventania gerada por codigo: ruido grave (rugido), assobio que muda de tom
-## e rajadas. intensity (0..1) e controlada pelo ciclone.
+## e rajadas. Montada uma vez so, fora da linha principal, e tocada em loop;
+## intensity (0..1) controla o volume.
 class WindSound extends AudioStreamPlayer3D:
+	const RATE := 22050
+	const SECONDS := 3.0
+	const VOLUME := 3.0
+	static var _wav: AudioStreamWAV
+	static var _task := -1
+
 	var intensity := 0.0
-	var playback: AudioStreamGeneratorPlayback
-	var rate := 22050.0
-	var st := 0.0
-	var lp1 := 0.0
-	var lp2 := 0.0
-	var low := 0.0
-	var band := 0.0
 	var env := 0.0
 
-	func _ready() -> void:
-		var gen := AudioStreamGenerator.new()
-		gen.mix_rate = rate
-		gen.buffer_length = 0.2
-		stream = gen
-		unit_size = 7.0
-		volume_db = 3.0
-		max_db = 6.0
-		play()
-		playback = get_stream_playback() as AudioStreamGeneratorPlayback
+	static func prepare() -> void:
+		if _wav == null and _task < 0:
+			_task = WorkerThreadPool.add_task(_render)
 
-	func _process(_delta: float) -> void:
-		if playback == null:
-			return
-		var n := playback.get_frames_available()
-		var dt := 1.0 / rate
-		for i in n:
-			st += dt
-			env += (intensity - env) * 0.0008
-			var noise := randf() * 2.0 - 1.0
+	static func finish() -> void:
+		prepare()
+		if _task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_task)
+			_task = -1
+
+	static func _render() -> void:
+		var n := int(RATE * SECONDS)
+		var tail := int(RATE * 0.3)  # sobra que emenda o fim no comeco
+		var buf := PackedFloat32Array()
+		buf.resize(n + tail)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11
+		var lp1 := 0.0
+		var lp2 := 0.0
+		var low := 0.0
+		var band := 0.0
+		for i in n + tail:
+			var st := float(i) / RATE
+			var noise := rng.randf() * 2.0 - 1.0
 			lp1 += (noise - lp1) * 0.09
 			lp2 += (lp1 - lp2) * 0.025
 			# filtro ressonante com frequencia variando: o "uivo" do vento
 			var fc := 420.0 + 260.0 * sin(st * 2.9) + 180.0 * sin(st * 7.7)
-			var f := 2.0 * sin(PI * fc / rate)
+			var f := 2.0 * sin(PI * fc / RATE)
 			var high := noise - low - 0.12 * band
 			band += f * high
 			low += f * band
 			var gust := 0.7 + 0.3 * sin(st * 5.3) * sin(st * 1.9)
-			var s := (lp1 * 1.4 + lp2 * 3.0 + band * 0.22) * env * gust
-			s = clampf(s, -1.0, 1.0)
-			playback.push_frame(Vector2(s, s))
+			buf[i] = clampf((lp1 * 1.4 + lp2 * 3.0 + band * 0.22) * gust, -1.0, 1.0)
+		var data := PackedByteArray()
+		data.resize(n * 2)
+		for i in n:
+			var v := buf[i]
+			if i < tail:
+				var k := float(i) / tail
+				v = v * sqrt(k) + buf[n + i] * sqrt(1.0 - k)
+			data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32767.0))
+		var w := AudioStreamWAV.new()
+		w.format = AudioStreamWAV.FORMAT_16_BITS
+		w.mix_rate = RATE
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n
+		w.data = data
+		_wav = w
+
+	func _ready() -> void:
+		finish()
+		stream = _wav
+		unit_size = 7.0
+		max_db = 6.0
+		volume_db = -60.0
+		play(randf() * SECONDS)
+
+	func _process(delta: float) -> void:
+		env = lerpf(env, intensity, 1.0 - exp(-delta * 17.6))
+		volume_db = VOLUME + linear_to_db(maxf(env, 0.001))

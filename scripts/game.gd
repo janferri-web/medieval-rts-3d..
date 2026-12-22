@@ -154,6 +154,14 @@ func _ready() -> void:
 	_update_throw_ui()
 	if mode in ["combate", "chefe"]:
 		wave_pause = 1.5
+	var warm := FxWarmup.new()
+	warm.game = self
+	warm.cover = ColorRect.new()
+	warm.cover.color = Color.BLACK
+	warm.cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	warm.cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(warm.cover)
+	add_child(warm)
 
 
 func spawn_enemy(style: String, pos: Vector3) -> Enemy:

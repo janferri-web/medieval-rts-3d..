@@ -189,6 +189,12 @@ func _ready() -> void:
 			samurai.weapon_rot = Basis(Vector3.UP, PI)
 	add_child(samurai)
 	_build_bar()
+	# mede os cortes ja aqui (fica guardado por estilo), nao no meio da luta
+	for id: String in data["attacks"]:
+		while id != "":
+			if not ATTACKS[id].has("hit"):
+				samurai.blade_windows(ATTACKS[id]["anim"])
+			id = ATTACKS[id]["next"]
 	samurai.play("Sword_Idle", 0.0)
 	if data.get("ghost", false):
 		samurai.set_ghost(1.0)
