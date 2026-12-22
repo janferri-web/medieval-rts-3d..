@@ -97,8 +97,8 @@ ela fica presa só com uma faísca cinza, sem dano. O arremesso usa a animação
 
 ## Inimigos
 
-Ficam em grupos pelo mapa, com o General Oni na subida e a Dama no castelo. O Monge
-Guerreiro e o Espadachim Bêbado estão prontos, mas ainda sem lugar no mapa.
+Ficam em grupos pelo mapa, e a Dama no castelo é o único chefe por enquanto. O General Oni,
+o Monge Guerreiro e o Espadachim Bêbado estão prontos, mas fora do mapa.
 
 Os inimigos, cada um com o próprio modelo (Meshy, auto-rig) e as animações
 convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
@@ -139,11 +139,12 @@ com construções medievais dos Alpes, inimigos em grupos e um chefe no castelo.
 
 Inimigos (`scripts/encounters.gd`: basta editar a tabela `GROUPS` para mudar os postos):
 
-- 14 comuns em grupos (estrada, pasto, aldeia, lago, bosque, capela, subida), o General Oni
-  na subida e a Dama da Lâmina Fantasma no pátio, com o portão fechado durante a luta.
+- 24 guerreiros em 11 grupos (estrada, pasto, aldeia, lago, bosque, capela, subida)
+  e a Dama da Lâmina Fantasma no pátio, com o portão fechado durante a luta.
 - Ficam de guarda ou em ronda; veem de frente e só percebem pelas costas de perto. Um que vê
   chama o grupo. Desviam de casas e árvores (`scripts/valley_nav.gd`), desistem se o jogador
-  foge e voltam ao posto. Longe do jogador, dormem (não gastam processamento).
+  foge e voltam ao posto. Além de 27 m animam em ritmo reduzido e sem
+  sombra; além de 60 m dormem (não gastam processamento).
 - Pontos de retorno: começo, entrada da aldeia, ponte e portão do castelo. Ao alcançar um pela
   primeira vez, vida e arremessáveis voltam. Vencer um grupo devolve 30 de vida.
 - Quando o jogador morre, todos voltam, menos a Dama já derrotada.

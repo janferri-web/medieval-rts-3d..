@@ -1,6 +1,6 @@
 class_name Encounters
 extends Node3D
-## Inimigos do mapa: onde cada grupo fica, quem dorme longe do jogador,
+## Inimigos do mapa (por enquanto a Dama e o unico chefe): onde cada grupo fica, quem dorme longe do jogador,
 ## pontos de volta, e a luta da Dama no patio do castelo.
 ## Quando o jogador morre todos voltam, menos o chefe ja derrotado.
 
@@ -12,24 +12,26 @@ signal boss_fell
 ## Grupo -> [estilo, x, z, para onde olha (graus; 0 = norte do mapa), opcoes].
 ## patrol = segundo ponto da ronda; sight = alcance da visao; ambush = ve para todo lado.
 const GROUPS := {
-	"estrada": [["ashigaru", -8, 55, 160], ["ashigaru", -4, 63, 200]],
-	"pasto": [["ashigaru", 36, 42, -110], ["ashigaru", 41, 38, -90, {"patrol": Vector2(33, 34)}]],
-	"aldeia": [["ashigaru", -7, 93, 170], ["ronin", 7, 107, 180, {"patrol": Vector2(-7, 108)}],
-		["ashigaru", 9, 98, 200], ["ronin", 4, 114, 180]],
-	"lago": [["ronin", -58, 106, 90]],
-	"bosque": [["shinobi", 36, 151, 210, {"ambush": true}], ["shinobi", 31, 157, 180, {"ambush": true}],
-		["shinobi", 23, 182, 120, {"ambush": true}]],
+	"curva": [["ashigaru", 3, 28, 180], ["ashigaru", 7, 33, 200]],
+	"estrada": [["ashigaru", -8, 55, 160], ["ashigaru", -4, 63, 200], ["ronin", -9, 61, 170]],
+	"pasto": [["ashigaru", 36, 42, -110], ["ashigaru", 41, 38, -90, {"patrol": Vector2(33, 34)}], ["ronin", 45, 36, -80]],
+	"aldeia": [["ashigaru", -7, 93, 170], ["ashigaru", 9, 98, 200], ["ronin", -2, 95, 180]],
+	"praca": [["ronin", 7, 107, 180, {"patrol": Vector2(-7, 108)}], ["ronin", 4, 114, 180], ["ashigaru", -5, 113, 170]],
+	"lago": [["ronin", -58, 106, 90], ["ashigaru", -63, 99, 70]],
+	"bosque": [["shinobi", 36, 151, 210, {"ambush": true}], ["shinobi", 31, 157, 180, {"ambush": true}]],
+	"bosque_fundo": [["shinobi", 23, 182, 120, {"ambush": true}]],
 	"capela": [["carnical", 67, 172, -100]],
-	"subida": [["carnical", 0, 253, 180]],
-	"general": [["general", -11, 269, 215]],
+	"subida": [["carnical", 0, 253, 180], ["ashigaru", 3, 250, 180]],
+	"ladeira": [["carnical", -11, 269, 215], ["ronin", -15, 264, 200]],
 }
 const BOSS := ["dama", 0, 329, 180]
 const ARENA := Vector2(0, 324)
 const GATE_Z := 300.8
 ## Pontos de volta: (x, z). Vale o mais avancado que o jogador alcancou.
 const CHECKPOINTS := [Vector2(0, 0), Vector2(0, 74), Vector2(0, 205), Vector2(0, 293)]
-const SLEEP_FAR := 72.0
-const SLEEP_NEAR := 65.0
+const SLEEP_FAR := 60.0
+const SLEEP_NEAR := 54.0
+const CALM := 27.0  # de guarda, alem disso, anima em ritmo reduzido e sem sombra
 const GROUP_HEAL := 30.0
 
 var game: Game
@@ -124,6 +126,7 @@ func _process(delta: float) -> void:
 				e.set_asleep(false)
 			elif not e.asleep and d > SLEEP_FAR:
 				e.set_asleep(true)
+			e.set_calm(d > CALM)
 	if game.player.is_dead():
 		return
 	for i in range(checkpoint + 1, CHECKPOINTS.size()):

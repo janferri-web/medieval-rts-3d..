@@ -52,12 +52,21 @@ func run() -> void:
 	en.reset()
 	print("recriar inimigos: %d ms" % (Time.get_ticks_msec() - t0))
 	await frames(60)
-	check(game.enemies.size() == 16, "14 comuns, General e Dama (%d)" % game.enemies.size())
+	var total := 1
+	for id: String in Encounters.GROUPS:
+		total += Encounters.GROUPS[id].size()
+	check(game.enemies.size() == total and total == 25, "%d guerreiros e a Dama" % (total - 1))
+	check(game.enemies.filter(func(e): return e.data.get("boss", false)).size() == 1, "um chefe so no mapa")
+	var awake := 0
+	for z in range(0, 300, 6):  # quantos ficam acordados ao mesmo tempo, no pior ponto do caminho
+		var q := Vector2(0, z)
+		awake = maxi(awake, game.enemies.filter(func(e): return Vector2(e.home.x, e.home.z).distance_to(q) < Encounters.SLEEP_FAR).size())
+	print("   no maximo %d acordados ao mesmo tempo" % awake)
 	var ok := true
 	for e: Enemy in game.enemies:
 		ok = ok and en.nav.is_open(e.home) and e.mind == Enemy.Mind.GUARD
 	check(ok, "todos em lugar livre e de guarda")
-	check(group("general")[0].asleep and not group("estrada")[0].asleep, "quem esta longe dorme")
+	check(group("ladeira")[0].asleep and not group("estrada")[0].asleep, "quem esta longe dorme")
 	ok = true
 	for i in Encounters.CHECKPOINTS.size() - 1:
 		var a: Vector2 = Encounters.CHECKPOINTS[i]
@@ -70,6 +79,18 @@ func run() -> void:
 			var d := Vector2(e.home.x, e.home.z).distance_to(c)
 			if d < 11.0:
 				check(false, "%s perto demais do ponto de retorno %s" % [e.style, c])
+
+	# --- longe e de guarda: ritmo reduzido, mas continua se mexendo
+	await put(0, 20)
+	var slow: Array = game.enemies.filter(func(e): return e.calm)
+	check(slow.size() > 0 and slow.all(func(e): return not e.is_fighting()), "%d ao longe em ritmo reduzido" % slow.size())
+	var a0: float = slow[0].samurai.anim.current_animation_position
+	await frames(20)
+	check(slow[0].samurai.anim.current_animation_position != a0, "e a animacao deles continua")
+	slow[0].wake()
+	check(not slow[0].calm, "percebeu: volta ao ritmo normal")
+	en.reset()
+	await frames(30)
 
 	# --- visao
 	var post: Enemy = group("estrada")[1]
@@ -132,11 +153,7 @@ func run() -> void:
 	check(p.is_dead(), "jogador morre")
 	await frames(60 * 5)
 	check(not p.is_dead() and p.hp == Player.MAX_HP and Vector2(p.global_position.x, p.global_position.z).distance_to(Vector2(0, 205)) < 1.5, "volta na ponte com vida cheia")
-	check(game.enemies.size() == 16 and group("aldeia").size() == 4, "todos os inimigos voltam (%d)" % game.enemies.size())
-	# --- General
-	await put(-15, 262, PI)
-	await frames(40)
-	check(group("general")[0].is_fighting() and game.boss_box.visible, "General acorda com barra de chefe")
+	check(game.enemies.size() == total and group("aldeia").size() == 3, "todos os inimigos voltam (%d)" % game.enemies.size())
 	await put(0, 293)
 	# --- Dama
 	check(not en.gate_closed, "portao aberto antes da luta")
@@ -172,9 +189,9 @@ func run() -> void:
 	await frames(10)
 	check(en.boss_dead and not en.gate_closed, "Dama derrotada: portao abre")
 	p._enter(Player.State.MOVE)
-	p.take_hit(group("general")[0], 999.0, false, true)
+	p.take_hit(group("ladeira")[0], 999.0, false, true)
 	await frames(60 * 5)
-	check(not p.is_dead() and en.boss == null and game.enemies.size() == 15 and en.checkpoint == 3, "depois de morrer, a Dama nao volta")
+	check(not p.is_dead() and en.boss == null and game.enemies.size() == total - 1 and en.checkpoint == 3, "depois de morrer, a Dama nao volta")
 	print("map_enemy_test: %d falhas" % fails.size())
 	for f in fails:
 		print("  - " + f)

@@ -61,7 +61,7 @@ func run():
 	await fight("20_luta_estrada", -5, 47, 5)
 	await fight("21_luta_aldeia", -2, 86, 10)
 	await fight("22_luta_bosque", 34, 146, 10)
-	await fight("23_luta_general", -14, 263, 20)
+	await fight("23_luta_ladeira", -14, 258, 10)
 	await fight("24_luta_dama", 0, 318, 0)
 	if OS.get_cmdline_user_args().size() > 1 and not "15" in OS.get_cmdline_user_args()[1]:
 		quit()

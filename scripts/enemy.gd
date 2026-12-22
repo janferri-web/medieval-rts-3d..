@@ -152,6 +152,9 @@ var look_t := 0.0
 var steer_t := 0.0
 var steer_to := Vector3.ZERO
 var running := false
+var calm := false  # longe e de guarda: anima 1 quadro a cada 4
+var calm_t := 0.0
+var calm_n := 0
 
 
 func _ready() -> void:
@@ -413,8 +416,34 @@ func wake() -> void:
 	if mind == Mind.FIGHT or state == State.DEAD:
 		return
 	mind = Mind.FIGHT
+	set_calm(false)
 	cooldown = maxf(cooldown, 0.5)
 	woke.emit(self)
+
+
+## Economia para quem esta de guarda ao longe.
+func set_calm(on: bool) -> void:
+	on = on and mind == Mind.GUARD and state in [State.IDLE, State.CHASE]
+	if on == calm:
+		return
+	calm = on
+	calm_t = 0.0
+	calm_n = randi() % 4  # cada um no seu quadro
+	samurai.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on \
+		else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	for m in samurai.find_children("*", "GeometryInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+func _process(delta: float) -> void:
+	if not calm:
+		return
+	calm_t += delta
+	calm_n += 1
+	if calm_n >= 4:
+		calm_n = 0
+		samurai.anim.advance(calm_t)
+		calm_t = 0.0
 
 
 ## Longe do jogador: some e para de gastar processamento.
