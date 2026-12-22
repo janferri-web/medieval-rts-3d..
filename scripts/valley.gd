@@ -444,7 +444,7 @@ float noise(vec2 p) {
 void sky() {
 	vec3 d = EYEDIR;
 	float up = max(d.y, 0.0);
-	vec3 col = mix(vec3(0.026, 0.04, 0.07), vec3(0.003, 0.006, 0.016), pow(up, 0.45));
+	vec3 col = mix(vec3(0.038, 0.057, 0.097), vec3(0.0045, 0.0085, 0.022), pow(up, 0.45));
 	float m = dot(d, moon_dir);
 	// nuvens rasgadas, claras perto da lua
 	vec2 q = d.xz / (up + 0.18);
@@ -485,10 +485,10 @@ func _environment() -> void:
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.3, 0.4, 0.62)
-	e.ambient_light_energy = 0.2
+	e.ambient_light_energy = 0.27
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.036, 0.052, 0.086)
+	e.fog_light_color = Color(0.055, 0.078, 0.125)
 	e.fog_density = 0.011
 	e.fog_sky_affect = 0.0
 	e.adjustment_enabled = true
@@ -501,7 +501,7 @@ func _environment() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.basis = Basis.looking_at(Vector3(0.66, -0.72, -0.4), Vector3.UP)
 	moon.light_color = Color(0.56, 0.7, 1.0)
-	moon.light_energy = 0.36
+	moon.light_energy = 0.48
 	moon.shadow_enabled = true
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.directional_shadow_max_distance = 60.0
