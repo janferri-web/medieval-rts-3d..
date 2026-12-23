@@ -16,6 +16,11 @@ func run():
 	g._toggle_inventory()
 	g._on_inventory_pick("kunai_classica")
 	g.inv_panel.pick("kunai_classica")
+	for id in g.inv_panel.slots:
+		g.inv_panel.slots[id].pressed.emit()
+		for i in 12: await process_frame
+		root.get_texture().get_image().save_png(out + "/ver_%s.png" % id)
+	g.inv_panel.expose(false)
 	for t in ["itens", "erva", "golpes", "ajustes"]:
 		if t == "erva":
 			g.inv_panel.pick("remedio")

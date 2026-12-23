@@ -8,7 +8,13 @@ const REACH := 1.9
 var gifts := {}  # item -> quantidade
 var look := "bau"
 var opened := false
-var taken := false
+var taken := false:  # pego: o sinal apaga
+	set(v):
+		taken = v
+		if beacon:
+			beacon.light(not v)
+var inside := false
+var beacon: Beacon
 var id := ""  # o que aparece na mao
 var lid: Node3D
 
@@ -17,6 +23,7 @@ static func place(parent: Node3D, spot: Dictionary) -> Loot:
 	var l := Loot.new()
 	l.gifts = spot["gifts"]
 	l.look = spot["look"]
+	l.inside = spot.has("room")
 	l.transform = spot["xf"]
 	parent.add_child(l)
 	return l
@@ -24,6 +31,11 @@ static func place(parent: Node3D, spot: Dictionary) -> Loot:
 
 func _ready() -> void:
 	id = gifts.keys()[0]
+	_build()
+	beacon = Beacon.attach(self, look, inside)
+
+
+func _build() -> void:
 	if look == "erva":
 		lid = _herb()
 		return

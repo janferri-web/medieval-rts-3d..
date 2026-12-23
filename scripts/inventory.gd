@@ -12,8 +12,10 @@ const PAPER := Color(0.88, 0.91, 0.96)
 const DIM := Color(0.5, 0.56, 0.67)
 const BLUE := Color(0.17, 0.36, 0.78)
 const TABS := [["itens", "具", "Itens"], ["golpes", "技", "Golpes"], ["ajustes", "調", "Ajustes"]]
-const HERB := "remedio"
+const HERB := WeaponView.HERB
+const KATANA := WeaponView.KATANA
 const ABOUT := {
+	"katana": "Aço dobrado, fio vermelho. A companheira de sempre.",
 	"kunai_pequena": "Leve e certeira. Sai da mão num instante.",
 	"kunai_classica": "Lâmina pesada, que crava fundo e interrompe o golpe do inimigo.",
 	"shuriken_4": "Quatro pontas. Boa para acertar vários lançamentos seguidos.",
@@ -24,12 +26,17 @@ const ABOUT := {
 
 var game: Game
 var tab := "itens"
-var picked := "kunai_pequena"
+var picked := KATANA
 var slots := {}  # item -> Slot
 var pages := {}  # aba -> Control
 var tab_buttons := {}
 var model: Samurai
 var stage: SubViewport
+var piece: WeaponView  # a arma em exposicao
+var swap: Button  # troca entre a arma e o samurai
+var hint: Label
+var view: TextureRect
+var body_finger := -1  # dedo que gira o samurai
 var turn := -0.5
 var name_l: Label
 var about_l: Label
@@ -72,7 +79,7 @@ class Slot extends Button:
 		var pad := size.y * 0.03
 		var side := size.y - pad * 2.0
 		var tex := Rect2((size.x - side) / 2, pad, side, side).grow(size.y * 0.045 * glow)
-		draw_texture_rect(icon_tex, tex, false, (Color.WHITE if id == Inventory.HERB else Color(1.75, 1.7, 1.65)) if n > 0 else Color(0.4, 0.38, 0.38, 0.45))
+		draw_texture_rect(icon_tex, tex, false, Color.WHITE if n > 0 else Color(0.55, 0.6, 0.7, 0.6))
 		draw_rect(r.grow(-1), Color(Inventory.TRIM, 0.28 + 0.6 * glow), false, 1.5)
 		var c := 16.0 + 8.0 * glow
 		for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
@@ -80,11 +87,11 @@ class Slot extends Button:
 			var d := Vector2(1, 1) - q * 2
 			draw_line(p, p + Vector2(d.x * c, 0), Inventory.TRIM, 3.0)
 			draw_line(p, p + Vector2(0, d.y * c), Inventory.TRIM, 3.0)
-		var t := str(n)
+		var t := str(n) if id != Inventory.KATANA else ""
 		var w := inv.bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 		draw_string_outline(inv.bold, Vector2(size.x - w - 14, size.y - 12), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(0, 0, 0, 0.8))
 		draw_string(inv.bold, Vector2(size.x - w - 14, size.y - 12), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Inventory.PAPER if n > 0 else Inventory.DIM)
-		if inv.game.player.equipped == id:  # selo azul: na mao
+		if inv.in_use(id):  # selo azul: na mao
 			var s := Rect2(10, 10, 34, 34)
 			draw_rect(s, Inventory.BLUE)
 			draw_rect(s.grow(-3), Color(0.85, 0.92, 1, 0.7), false, 1.0)
@@ -226,6 +233,7 @@ func _ready() -> void:
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		right.add_child(p)
 	show_tab("itens")
+	expose(false)
 	pick(picked)
 
 
@@ -301,40 +309,46 @@ func _portrait() -> Control:
 	stage.size = Vector2i(600, 760)
 	stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(stage)
-	var we := WorldEnvironment.new()
-	we.environment = Environment.new()
-	we.environment.background_mode = Environment.BG_COLOR
-	we.environment.background_color = Color(0, 0, 0, 0)
-	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	we.environment.ambient_light_color = Color(0.7, 0.75, 0.9)
-	we.environment.ambient_light_energy = 0.75
-	stage.add_child(we)
-	# luz de frente quente; contraluz dos dois lados recorta a armadura escura
-	for d: Array in [[Vector3(-0.6, 0.6, 0), Color(1, 0.92, 0.8), 1.9], [Vector3(-0.3, 2.5, 0), Color(0.35, 0.55, 1.0), 3.4], [Vector3(-0.3, -2.4, 0), Color(0.6, 0.75, 1.0), 2.6]]:
-		var l := DirectionalLight3D.new()
-		l.rotation = d[0]
-		l.light_color = d[1]
-		l.light_energy = d[2]
-		stage.add_child(l)
+	WeaponView.lights(stage)
 	model = Samurai.new()
 	stage.add_child(model)
+	piece = WeaponView.new()
+	piece.position.y = 0.96
+	piece.visible = false
+	stage.add_child(piece)
 	var cam := Camera3D.new()
 	cam.fov = 27.0
 	cam.position = Vector3(0, 0.93, 4.7)
 	stage.add_child(cam)
 	cam.current = true
-	var view := TextureRect.new()
+	view = TextureRect.new()
 	view.name = "Samurai"
 	view.texture = stage.get_texture()
 	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.offset_bottom = -92
-	view.mouse_filter = Control.MOUSE_FILTER_STOP
-	view.gui_input.connect(func(e: InputEvent):
-		if e is InputEventScreenDrag or (e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT and e.device != InputEvent.DEVICE_ID_EMULATION):
-			turn += e.relative.x * 0.011)
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE  # os dedos chegam por _input
 	box.add_child(view)
+	swap = Button.new()
+	swap.name = "Trocar"
+	swap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	swap.offset_left = 0
+	swap.offset_right = 178
+	swap.offset_top = -122
+	swap.offset_bottom = -62
+	dress(swap, bold, 21)
+	swap.pressed.connect(func():
+		expose(not piece.visible)
+		game.sound.sfx.ui("ui_accept"))
+	box.add_child(swap)
+	hint = label("Gire com o dedo", 18, DIM)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	hint.offset_left = -190
+	hint.offset_top = -106
+	hint.offset_bottom = -76
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	box.add_child(hint)
 	var bars := HBoxContainer.new()
 	bars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bars.offset_top = -46
@@ -358,12 +372,12 @@ func _items() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	box.add_child(grid)
-	for id: String in Throwables.ORDER + [HERB]:
+	for id: String in [KATANA] + Throwables.ORDER + [HERB]:
 		var s := Slot.new()
 		s.name = "Item_" + id
 		s.inv = self
@@ -373,9 +387,18 @@ func _items() -> Control:
 		s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		s.pressed.connect(func():
 			pick(id)
+			expose(true)
 			game.sound.sfx.ui("ui_accept"))
 		grid.add_child(s)
 		slots[id] = s
+	var free := Panel.new()  # espaco para um achado futuro
+	free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var fb := StyleBoxFlat.new()
+	fb.bg_color = Color(0.02, 0.028, 0.05, 0.6)
+	fb.border_color = Color(TRIM, 0.14)
+	fb.set_border_width_all(1)
+	free.add_theme_stylebox_override("panel", fb)
+	grid.add_child(free)
 	var info := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.018, 0.026, 0.05, 0.85)
@@ -541,7 +564,43 @@ static func _knob() -> ImageTexture:
 
 # ------------------------------------------------------------------ uso
 
+## Mostra a arma (em 3D, para girar) ou o samurai.
+func expose(on: bool) -> void:
+	piece.visible = on
+	model.visible = not on
+	piece.show_item(picked)
+	swap.text = "Ver samurai" if on else "Ver item"
+	hint.text = "Gire com o dedo"
+
+
+## Dedos sobre a figura. Por aqui (e nao pela interface) para o segundo dedo
+## contar e para soltar fora dela nao deixar um dedo preso.
+func _input(e: InputEvent) -> void:
+	if not visible or not (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		return
+	if e is InputEventScreenTouch and e.pressed:
+		if not view.get_global_rect().has_point(e.position) or swap.get_global_rect().has_point(e.position):
+			return
+		if not piece.visible:
+			body_finger = e.index
+	if piece.visible:
+		if e is InputEventScreenDrag and not piece.fingers.has(e.index):
+			return
+		piece.touch(e)
+	elif e.index == body_finger:
+		if e is InputEventScreenDrag:
+			turn += e.relative.x * 0.011
+		elif not e.pressed:
+			body_finger = -1
+
+
+func in_use(id: String) -> bool:
+	return game.player.equipped == ("" if id == KATANA else id)
+
+
 func count(id: String) -> int:
+	if id == KATANA:
+		return 1
 	return game.remedies if id == HERB else int(game.player.ammo.get(id, 0))
 
 
@@ -557,6 +616,8 @@ func show_tab(id: String) -> void:
 
 func pick(id: String) -> void:
 	picked = id
+	if piece.visible:
+		piece.show_item(id)
 	refresh()
 
 
@@ -564,6 +625,9 @@ func pick(id: String) -> void:
 func _act() -> void:
 	if picked == HERB:
 		game.use_remedy()
+	elif picked == KATANA:
+		if game.player.equipped != "":
+			game._on_inventory_pick(game.player.equipped)  # guarda a outra
 	else:
 		game._on_inventory_pick(picked)
 	refresh()
@@ -580,7 +644,14 @@ func refresh() -> void:
 	life.queue_redraw()
 	ess.queue_redraw()
 	about_l.text = ABOUT[picked]
-	if picked == HERB:
+	if picked == KATANA:
+		var light := float(Player.ATTACKS["light1"]["power"]) * Enemy.DAMAGE_PER_POWER
+		var heavy := float(Player.ATTACKS["heavy"]["power"]) * Enemy.DAMAGE_PER_POWER
+		name_l.text = "Katana"
+		stats.rows = [["Leve", light / 52.0, "%d" % int(light)], ["Forte", heavy / 52.0, "%d" % int(heavy)], ["Rapidez", 0.7, "Média"]]
+		act.text = "Em uso" if in_use(KATANA) else "Empunhar"
+		act.disabled = in_use(KATANA)
+	elif picked == HERB:
 		name_l.text = "Erva medicinal"
 		stats.rows = [["Cura", Game.REMEDY_HEAL / Player.MAX_HP, "%d" % int(Game.REMEDY_HEAL)], ["Quantidade", game.remedies / float(Game.REMEDY_MAX), "%d / %d" % [game.remedies, Game.REMEDY_MAX]]]
 		var full := p.hp >= Player.MAX_HP
@@ -619,8 +690,10 @@ func open(on: bool) -> void:
 		return
 	turn = _best_turn()
 	show_tab("itens")
-	if game.player.equipped != "":
-		picked = game.player.equipped
+	picked = game.player.equipped if game.player.equipped != "" else KATANA
+	piece.fingers.clear()
+	body_finger = -1
+	expose(false)
 	refresh()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.16)

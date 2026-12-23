@@ -12,6 +12,7 @@ var safe_time := 0.0
 var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
+var lit_loot: Loot  # o que esta brilhando mais
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
 ## Ervas medicinais e armas caidas ao ar livre: (x, z), sempre perto do caminho.
@@ -248,6 +249,12 @@ func _map_step(delta: float) -> void:
 		for l in loots:
 			if not l.taken and l.global_position.distance_to(p) < Loot.REACH:
 				near_loot = l
+	if near_loot != lit_loot:
+		if is_instance_valid(lit_loot):
+			lit_loot.beacon.set_near(false)
+		if near_loot:
+			near_loot.beacon.set_near(true)
+		lit_loot = near_loot
 	if controls.use_visible != (near_loot != null):
 		controls.use_visible = near_loot != null
 		controls.queue_redraw()

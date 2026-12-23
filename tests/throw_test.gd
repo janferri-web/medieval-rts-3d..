@@ -176,13 +176,52 @@ func run() -> void:
 	game._on_inventory_pick("kunai_pequena")
 	check(p.equipped == "", "tocar de novo desequipa")
 	var inv: Inventory = game.inv_panel
-	check(root.disable_3d and inv.slots.size() == 6, "mapa nao e desenhado; 6 itens")
+	check(root.disable_3d and inv.slots.size() == 7, "mapa nao e desenhado; 7 itens")
 	(inv.slots["shuriken_8"] as Button).pressed.emit()
 	check(inv.picked == "shuriken_8" and p.equipped == "", "tocar no item so mostra")
 	inv.act.pressed.emit()
 	check(p.equipped == "shuriken_8" and inv.model.held_id == "shuriken_8" and inv.act.text == "Guardar", "botao equipa, e o samurai da tela segura")
 	inv.act.pressed.emit()
 	check(p.equipped == "" and inv.model.sword_in_hand, "botao guarda")
+	# a arma em 3D: gira com um dedo, aproxima com dois, continua girando ao soltar
+	check(inv.piece.visible and not inv.model.visible and inv.piece.id == "shuriken_8", "tocar mostra a arma em 3D")
+	var c: Vector2 = inv.view.get_global_rect().get_center() - Vector2(0, 40)
+	var finger := func(i: int, at: Vector2, down: bool):
+		var t := InputEventScreenTouch.new()
+		t.index = i
+		t.position = at
+		t.pressed = down
+		inv._input(t)
+	var drag := func(i: int, at: Vector2, by: Vector2):
+		var d := InputEventScreenDrag.new()
+		d.index = i
+		d.position = at
+		d.relative = by
+		d.velocity = by * 30.0
+		inv._input(d)
+	var b0 := inv.piece.basis.orthonormalized()
+	finger.call(0, c, true)
+	drag.call(0, c + Vector2(80, 0), Vector2(80, 0))
+	var b1 := inv.piece.basis.orthonormalized()
+	check(b0.get_rotation_quaternion().angle_to(b1.get_rotation_quaternion()) > 0.7, "um dedo gira a arma")
+	finger.call(1, c + Vector2(-80, 0), true)
+	drag.call(1, c + Vector2(-160, 0), Vector2(-80, 0))
+	check(inv.piece.zoom > 1.3, "dois dedos aproximam")
+	finger.call(1, Vector2(1200, 600), false)
+	finger.call(0, Vector2(1200, 600), false)
+	check(inv.piece.fingers.is_empty(), "soltar fora nao prende o dedo")
+	drag.call(0, c, Vector2(50, 0))
+	check(inv.piece.fingers.is_empty(), "arrasto sem toque nao conta")
+	for id: String in inv.slots:
+		(inv.slots[id] as Button).pressed.emit()
+		check(inv.piece.id == id and inv.piece.find_children("*", "MeshInstance3D", true, false).size() > 0, "modelo real: " + id)
+	game._on_inventory_pick("kunai_classica")
+	inv.pick("katana")
+	check(inv.act.text == "Empunhar", "katana guardada: empunhar")
+	inv.act.pressed.emit()
+	check(p.equipped == "" and inv.act.disabled, "empunha a katana")
+	inv.swap.pressed.emit()
+	check(inv.model.visible and not inv.piece.visible, "volta para o samurai")
 	(inv.slots["remedio"] as Button).pressed.emit()
 	p._set_hp(Player.MAX_HP)
 	inv.refresh()

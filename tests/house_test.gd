@@ -66,6 +66,7 @@ func grounds() -> void:
 			await physics_frame
 			seen = seen or p.samurai.prop != null
 		check(seen, look + " aparece na mao")
+		check(not l.beacon.visible, look + ": o sinal apaga")
 		check(l.taken and not l.visible and (game.remedies == 2 if look == "erva" else int(p.ammo[l.id]) == l.gifts[l.id]), look + " guardada")
 	var e: Loot = game.loots.filter(func(x): return x.look == "erva")[1]
 	game.remedies = Game.REMEDY_MAX
