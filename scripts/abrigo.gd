@@ -9,6 +9,7 @@ extends PedrasAltas
 
 const QUAY := 2.6  # chao do cais (o rio fica em 0)
 const WIDE := 62.0  # largura do rio
+const BED := 4.0  # fundura do rio
 const PASTURE := 57.0
 const CAVE := Vector2(45.0, 45.0)  # meio e meia largura da boca da gruta
 const DEEP := 17.0
@@ -48,12 +49,16 @@ const STREETS := [
 	[4.0, [[-3, 30], [-14, 27.5], [-32, 27.5], [-45, 28.5], [-58, 26], [-60, 19], [-56, 12.5], [-55.9, 4]]],
 	[3.6, [[-45, 28.5], [-41, 33], [-40.5, 50], [-39.5, 62], [-40, 76], [-40.5, 92], [-46, 93.5]]], [3.2, [[-58, 26], [-69.4, 30], [-69.6, 42.5], [-58, 42.6], [-41, 42]]],
 	[3.4, [[-3, 38], [-16, 41.5], [-21.6, 47], [-21, 57], [-22, 66], [-24, 78], [-27, 92]]], [3.0, [[-45, 28.5], [-45, 18.5]]], [3.0, [[-30, 27], [-28, 16], [-26, 6]]],
+	# por tras da casa do canto, ate a gruta do poente
+	[2.8, [[-69.4, 30], [-76, 29], [-83, 33], [-83.5, 40], [-83, 49]]],
 	# escadaria da abadia
 	[5.0, [[2, 42], [4, 51], [14, 57], [18, 62], [9, 71], [6.5, 80], [7.5, 88]]],
 	[3.4, [[8, 30], [14, 25.5], [30, 24.5], [54, 25], [60, 27], [57, 44], [46, 55], [28, 58], [18, 62]]], [3.4, [[57, 44], [69, 50], [70, 66], [72.5, 74]]],
-	[3.2, [[60, 27], [71, 37], [81.5, 37], [81.5, 53], [94, 55], [116, 60]]], [3.2, [[82, 37], [94, 40], [106, 44], [128, 36]]], [3.0, [[10, 24], [9, 8]]], [3.0, [[52, 24], [52, 6]]],
+	[3.2, [[60, 27], [71, 37], [81.5, 37], [81.5, 53], [94, 55], [116, 60], [125, 67.5], [139, 76]]], [3.2, [[82, 37], [94, 40], [106, 44], [128, 36]]], [3.0, [[10, 24], [9, 8]]], [3.0, [[52, 24], [52, 6]]],
 	# trilha do pasto, no alto: so se chega escalando
 	[3.6, [[-66, 114], [-62, 128], [-40, 150], [20, 152], [60, 190], [90, 240]]],
+	# caminho por tras da abadia ate a boca da caverna
+	[3.6, [[7.5, 88], [9.5, 101], [13, 105.5], [28, 107], [45, 112], [45, 118]]],
 	# outra margem: trilha na mata
 	[3.6, [[0, -66], [2, -78], [22, -88], [60, -92], [110, -86]]],
 ]
@@ -76,6 +81,20 @@ const ROCKS := [
 	[-36, 92, 9, 16], [95, 89, 13, 20], [-23, 97, 10, 18],
 ]
 
+## Casas em que se entra: indice em HOUSES -> [estilo, porta em x, porao: aberturas].
+const OPENED := {
+	7: [0, 0.9, [["x+", 0.0]]], 12: [2, 0.9, [["z-", 0.0], ["x+", 0.0]]],  # com porao ligado as passagens
+	17: [1, 0.9, null], 20: [0, 0.9, null], 22: [2, 0.9, null], 24: [1, 0.9, null], 26: [0, 0.9, null],
+}
+const GATE_X := 11.0  # boca inundada no muro do cais
+const HALL := Vector3(0, 0.6, -35)  # doca escondida, embaixo da praca
+const CRYPT := Vector3(56, 16.5, -90)
+
+var river_mat: Material
+var holes: Array = []  # onde o chao se abre: [centro, raio, altura maxima (INF = so dentro do tubo)]
+var aprons: Array = []  # soleiras das bocas: [ponto, meia largura, para dentro]
+var cellars: Array = []  # poroes: [de fora para dentro, centro, metade]
+var cuts: Array = []  # bocas no paredao: [centro, raio]
 var outcrops: Array = []  # [centro, raios por angulo, altura do topo]
 var pads: Array = []  # [x, z, meia frente, meio fundo, cos, sin, altura]
 var roads: Array = []  # [a, ab, 1/len2, y0, dy, meia largura]
@@ -94,14 +113,15 @@ func _init() -> void:
 	zones = {}
 	peaceful = true
 	start = Vector2(0, 74)
-	deep_y = -1.1
+	lap = 0.0  # os paredoes ficam na beira: o relevo de longe nao pode passar na frente
+	deep_y = -12.0  # agora se nada: so volta quem cair fora do mapa
 	wet_y = 0.0
 	lit_every = 5
 
 
 func _build() -> void:
 	noise.seed = 33
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _pasture, _torches, _nature]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature]:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
@@ -156,7 +176,7 @@ func plateau(x: float, z: float) -> float:
 func _plan() -> void:
 	for h: Array in HOUSES:
 		_pad(h[0], h[1], h[2], h[3], h[5], relief(h[0], h[1] - h[3] * 0.25))
-	for b: Array in BLOCKS:
+	for b: Array in BLOCKS:  # (a ordem de pads segue HOUSES e depois BLOCKS)
 		_pad(b[1], b[2], b[3], b[4], b[5], b[6] if b[6] > 0.0 else relief(b[1], b[2]))
 	for s: Array in STREETS:
 		var pts: Array = s[1]
@@ -169,7 +189,94 @@ func _plan() -> void:
 				var b := from.lerp(to, float(j + 1) / n)
 				var ya := _street_y(a)
 				roads.append([a, b - a, 1.0 / (b - a).length_squared(), ya, _street_y(b) - ya, s[0] / 2.0])
+	_dig()
 
+
+func house_at(i: int) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, HOUSES[i][5]), Vector3(HOUSES[i][0], pads[i][6], -HOUSES[i][1]))
+
+
+## Tudo o que passa por baixo do chao. Medidas: [piso, meia largura, altura].
+func _dig() -> void:
+	under = Underground.new()
+	under.map = self
+	const W := 0.98
+	const H := 2.28
+	for i: int in OPENED:
+		if OPENED[i][2] != null:
+			_add_hatch(house_at(i), Homes.hatch(Vector2(HOUSES[i][2], HOUSES[i][3])))
+			cellars.append([house_at(i).affine_inverse(), house_at(i).origin, Vector2(HOUSES[i][2], HOUSES[i][3]) / 2.0 + Vector2(0.1, 0.1)])
+	var y := -Homes.DEEP
+	# doca escondida: do muro do cais, por baixo d'agua, ate um salao sob a praca
+	under.add("doca", [[HALL + Vector3(2.4, 0, 4.0), 4.4, 3.6], [HALL + Vector3(0, 0, -1), 5.4, 3.8], [HALL + Vector3(-1.5, 0, -6), 4.2, 3.4]], true)
+	under.tubes[-1]["caps"] = [0, -1]
+	under.add("doca", [[Vector3(GATE_X, -3.3, 2.0), 1.35, 2.4], [Vector3(GATE_X, -3.3, -10), 1.35, 2.4], [Vector3(8.0, -3.3, -18), 1.35, 2.6], [Vector3(6.0, -2.6, -21.5), 1.6, 3.4], [Vector3(3.0, 0.6, -28.6), 1.8, 3.2], [HALL + Vector3(1.6, 0, 2.6), 1.8, 3.2]], true)
+	holes.append([Vector2(GATE_X, -1.0), 4.5, QUAY - 0.4])
+	# doca > porao da casa do poente
+	var a := house_at(7)
+	var hx: float = HOUSES[7][2] / 2.0
+	under.add("passagem", [[a * Vector3(hx - 0.05, y, 0), 1.3, 2.75], [a * Vector3(hx + 0.9, y, 0), W, H], [a * Vector3(hx + 2.4, y, 0), W, H], [Vector3(-16.6, 1.5, -28.6), W, H], [Vector3(-8.0, 0.6, -29.6), W, H], [HALL + Vector3(-2.4, 0, 1.5), W, H]], true)
+	# doca > porao da casa do nascente
+	var b := house_at(12)
+	hx = HOUSES[12][2] / 2.0
+	var hz: float = HOUSES[12][3] / 2.0
+	under.add("passagem", [[HALL + Vector3(1.0, 0, -4.0), W, H], [Vector3(7, 0.6, -45), W, H], [Vector3(10, 1.2, -48), W, H], [Vector3(22, 3.0, -54.5), W, H], [b * Vector3(0, y, -hz - 3.0), W, H], [b * Vector3(0, y, -hz - 0.9), W, H], [b * Vector3(0, y, -hz + 0.05), 1.3, 2.75]], true)
+	# porao do nascente > cripta, embaixo da abadia
+	under.add("cripta", [[CRYPT + Vector3(0, 0, 5.5), 4.6, 3.9], [CRYPT + Vector3(0, 0, -5.5), 4.6, 3.9]], true)
+	under.tubes[-1]["caps"] = [0, -1]
+	under.add("passagem", [[b * Vector3(hx - 0.05, y, 0), 1.3, 2.75], [b * Vector3(hx + 0.9, y, 0), W, H], [b * Vector3(hx + 2.4, y, 0), W, H], [Vector3(48.5, 7.6, -58), W, H], [Vector3(53, 12.4, -71), W, H], [CRYPT + Vector3(-1.4, 0, 9.0), W, H], [CRYPT + Vector3(-0.6, 0, 4.6), W, H]], true)
+	# caverna grande: boca no fundo da gruta da abadia; a cripta sobe ate ela
+	var m := Vector3(45, relief(45, 116.5), -116.5)
+	under.add("caverna", [[m, 2.4, 3.8], [m + Vector3(0, 0, -7), 2.0, 3.4], [m + Vector3(-1, -0.4, -16), 5.6, 6.4], [m + Vector3(-3, -0.8, -24), 2.4, 3.8], [m + Vector3(-3, -1.2, -34), 2.2, 3.6]], false)
+	under.tubes[-1]["caps"] = [-1]
+	aprons.append([m, 2.4, Vector3.FORWARD])
+	_mouth(Vector2(45, -119.5), 7.0)
+	gates.append([m + Vector3(-3, -1.0, -31), 3.0, "caverna", "entrada"])
+	arrivals["entrada_fora"] = [m + Vector3(-2.4, -0.6, -21), PI * 0.02]
+	under.add("passagem", [[CRYPT + Vector3(-0.6, 0, -4.6), W, H], [CRYPT + Vector3(-1.4, 0, -7.6), W, H], [Vector3(53, 20.4, -108), W, H], [Vector3(52.5, 26.2, -120), W, H], [m + Vector3(6.4, -0.4, -15.8), W, H], [m + Vector3(3.6, -0.4, -17), W, H]], true)
+	# saida da caverna: paredao do nascente
+	var e := Vector3(east(76) - 2.2, 0, -76)
+	e.y = relief(e.x, 76)
+	aprons.append([e, 2.2, Vector3.RIGHT])
+	under.add("caverna", [[e, 2.2, 3.6], [e + Vector3(8, 0, 0), 1.9, 3.3], [e + Vector3(15, -0.5, -2), 3.2, 4.4], [e + Vector3(23, -0.8, -3), 2.0, 3.4]], false)
+	under.tubes[-1]["caps"] = [-1]
+	_mouth(Vector2(e.x + 4.0, -76), 6.5)
+	gates.append([e + Vector3(21, -0.6, -2.8), 2.4, "caverna", "saida"])
+	arrivals["saida_fora"] = [e + Vector3(13, -0.4, -1.6), -PI / 2]
+	# gruta do poente: boca na rocha e um poco que desce ate o rio, por baixo d'agua
+	var w := Vector3(west(49) + 1.4, 0, -49)
+	w.y = relief(w.x, 49)
+	aprons.append([w, 2.1, Vector3.LEFT])
+	under.add("caverna", [[w, 2.1, 3.5], [w + Vector3(-7, 0, 0), 1.8, 3.2], [w + Vector3(-14, -0.4, 1), 5.0, 6.0], [w + Vector3(-13.5, -2.6, 10), 2.2, 3.6], [Vector3(-96, 0.7, -26), 4.2, 4.6],
+		[Vector3(-94, -2.8, -15), 2.0, 3.4], [Vector3(-92, -3.6, -4), 1.8, 2.7], [Vector3(-92, -4.0, 9), 1.8, 2.7]], false)
+	_mouth(Vector2(w.x - 4.0, -49), 6.5)
+	holes.append([Vector2(-92, 1), 10.0, INF])
+	cuts.append([Vector2(-92, -5), 4.0])
+
+
+func _mouth(p: Vector2, r: float) -> void:
+	holes.append([p, r, PASTURE - 34.0 if p.x < 0.0 else PASTURE - 3.0])
+	cuts.append([p, r])
+
+
+func _has_hole(i: int, j: int) -> bool:
+	var p := Vector2(ox + (i + 0.5) * CELL, oz + (j + 0.5) * CELL)
+	for h: Array in holes:
+		if p.distance_to(h[0]) < h[1]:
+			return true
+	return super(i, j)
+
+
+## O relevo atras do paredao e uma folha quase em pe: ali vale a planta do tubo.
+func _open_at(p: Vector3) -> bool:
+	for h: Array in holes:
+		if Vector2(p.x, p.z).distance_to(h[0]) < h[1] + 2.0:
+			if h[2] == INF:
+				if under.inside(p, 0.1) >= 0:
+					return true
+			elif p.y < h[2] and under.inside_plan(p, 0.05):
+				return true
+	return super(p)
 
 func _near(x: float, z: float) -> Array:
 	var key := Vector2i(floori(x / 16.0), floori(z / 16.0))
@@ -186,7 +293,7 @@ func _street_y(p: Vector2) -> float:
 		return 3.4 if p.y < 70.0 else 4.2
 	if p.x > 0.0 and p.x < 18.0 and -p.y > 60.0 and -p.y < 90.0:  # escadaria chega no nivel da abadia
 		return lerpf(relief(p.x, -p.y), 27.0, clampf((-p.y - 60.0) / 26.0, 0.0, 1.0) * smoothstep(18.0, 10.0, p.x))
-	if -p.y > 98.0:
+	if -p.y > lip(p.x) + open(p.x) * DEEP - 1.0:
 		return plateau(p.x, p.y)
 	return relief(p.x, -p.y)
 
@@ -239,9 +346,9 @@ func sample(x: float, z: float) -> Vector2:
 		h = lerpf(h, plateau(x, z), smoothstep(0.0, 2.0, behind))
 	elif d > -WIDE:
 		var edge := minf(-d, d + WIDE)
-		h = -6.5 * smoothstep(0.0, 14.0, edge)
-		if d > -3.0 and town > 0.0:
-			h = lerpf(h, -3.5, town * (1.0 - smoothstep(134.0, 142.0, x)))
+		h = -(BED + ns * 0.7 + noise.get_noise_2d(x * 3.0 + 60.0, z * 3.0) * 0.5) * smoothstep(0.0, 9.0, edge)
+		if d > -14.0 and town > 0.0:  # fundo ja no pe do muro do cais
+			h = lerpf(h, minf(h, -3.6), town * (1.0 - smoothstep(134.0, 142.0, x)))
 	else:
 		var f := -d - WIDE
 		h = minf(f * 0.4, 3.0) + smoothstep(8.0, 120.0, f) * (24.0 + ns * 22.0) + smoothstep(110.0, 420.0, f) * (30.0 + ns * 40.0)
@@ -307,7 +414,9 @@ func _water() -> void:
 	green.albedo_color = Color(0.07, 0.27, 0.22, 0.86)
 	green.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	green.roughness = 0.5
+	green.cull_mode = BaseMaterial3D.CULL_DISABLED  # a superficie tambem se ve de baixo
 	m.surface_set_material(0, green)
+	river_mat = green
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -390,19 +499,67 @@ func _cliff() -> void:
 			elif r >= 1 and r < 7 and rim[i][2] > 0.0:
 				out = Vector3(0, -1, 0.5)
 				col = col.darkened(0.3)
-			k.quad(a[r], b[r], b[r + 1], a[r + 1], out, col)
-			faces.append_array([a[r], b[r], b[r + 1], a[r], b[r + 1], a[r + 1]])
+			var q := [a[r], b[r], b[r + 1], a[r + 1]]
+			if not _bored(k, q, out, col, faces):
+				k.quad(q[0], q[1], q[2], q[3], out, col)
+				faces.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
 	# as duas subidas: rocha sobre rocha, em zigue-zague
 	_climb(k, Vector2(-53, -99.2), Vector2(-1, 0), Vector2(0, -1), 8)
 	_climb(k, Vector2(138.4, -42), Vector2(0, -1), Vector2(1, 0), 7)
+	for a: Array in aprons:  # chao de pedra por baixo da boca: tapa as frestas do corte
+		var half: float = a[1]
+		var size := Vector3(half * 2 + 0.3, 1.0, 1.9)
+		var c: Vector3 = a[0] + a[2] * 0.6 - Vector3.UP * 0.62
+		var yaw := atan2(a[2].x, a[2].z)
+		k.box(size, c, Color(0.55, 0.5, 0.45, 0.2), yaw)
+		_solid(Transform3D.IDENTITY, size, c, yaw)
 	_add_far(k)
 	var body := StaticBody3D.new()
 	add_child(body)
 	Underground._collide(body, faces)
 
 
+## Paredao furado: perto de uma boca, a placa vira quadradinhos e os que caem
+## dentro do tubo somem. Devolve false se a placa nao toca boca nenhuma.
+func _bored(k: MeshKit, q: Array, out: Vector3, col: Color, faces: PackedVector3Array) -> bool:
+	var mid: Vector3 = (q[0] + q[1] + q[2] + q[3]) / 4.0
+	var r := maxf(q[0].distance_to(mid), maxf(q[1].distance_to(mid), maxf(q[2].distance_to(mid), q[3].distance_to(mid))))
+	var rooms_near := cellars.filter(func(c: Array) -> bool: return mid.distance_to(c[1]) < r + 8.0)
+	if rooms_near.is_empty() and not under.close(mid, r):
+		return false
+	var nu := clampi(ceili(maxf(q[0].distance_to(q[1]), q[3].distance_to(q[2])) / 0.3), 1, 24)
+	var nv := clampi(ceili(maxf(q[0].distance_to(q[3]), q[1].distance_to(q[2])) / 0.3), 1, 40)
+	var at := func(u: float, w: float) -> Vector3: return (q[0] as Vector3).lerp(q[1], u).lerp((q[3] as Vector3).lerp(q[2], u), w)
+	var any := false
+	var keep: Array = []
+	for j in nv:
+		for i in nu:
+			var p: Vector3 = at.call((i + 0.5) / nu, (j + 0.5) / nv)
+			var gone := under.inside(p, 0.12) >= 0
+			for c: Array in rooms_near:  # nada de rocha dentro dos poroes
+				var e: Vector3 = (c[0] as Transform3D) * p
+				gone = gone or (absf(e.x) < c[2].x and absf(e.z) < c[2].y and e.y > -Homes.DEEP - 0.3 and e.y < 0.0)
+			if gone:
+				any = true
+			else:
+				keep.append(Vector2i(i, j))
+	if not any:
+		return false
+	for c: Vector2i in keep:
+		var p0: Vector3 = at.call(float(c.x) / nu, float(c.y) / nv)
+		var p1: Vector3 = at.call(float(c.x + 1) / nu, float(c.y) / nv)
+		var p2: Vector3 = at.call(float(c.x + 1) / nu, float(c.y + 1) / nv)
+		var p3: Vector3 = at.call(float(c.x) / nu, float(c.y + 1) / nv)
+		k.quad(p0, p1, p2, p3, out, col)
+		faces.append_array([p0, p1, p2, p0, p2, p3])
+	return true
+
+
 ## Trechos de paredao liso onde ficam as subidas.
 func _calm(p: Vector2) -> bool:
+	for c: Array in cuts:
+		if p.distance_to(c[0]) < c[1] + 3.0:
+			return true
 	return (p.x > -80.0 and p.x < -46.0 and p.y < -88.0) or (p.x > 128.0 and p.y < -34.0 and p.y > -68.0)
 
 
@@ -527,6 +684,8 @@ func _outcrops() -> void:
 				if l >= 6:
 					col = Color(0.4, 0.44, 0.22, 0.0)
 					out = Vector3.UP
+				if _bored(k, [rings[l][i], rings[l][j], rings[l + 1][j], rings[l + 1][i]], out, col, faces):
+					continue
 				k.quad(rings[l][i], rings[l][j], rings[l + 1][j], rings[l + 1][i], out, col)
 				faces.append_array([rings[l][i], rings[l][j], rings[l + 1][j], rings[l][i], rings[l + 1][j], rings[l + 1][i]])
 		_carved(k, c, soft, top)
@@ -630,6 +789,14 @@ func _village() -> void:
 	for i in HOUSES.size():
 		var h: Array = HOUSES[i]
 		var at := Transform3D(Basis(Vector3.UP, h[5]), Vector3(h[0], pads[i][6], -h[1]))
+		if OPENED.has(i):
+			var o: Array = OPENED[i]
+			var m := Homes.make(self, at, "casa_%d" % i, Vector2(h[2], h[3]))
+			m.home(o[0], o[1], o[2] != null)
+			if o[2] != null:
+				m.cellar("porao_%d" % i, Homes.DEEP - 0.3, o[2])
+			m.finish()
+			continue
 		_casa(kit.call(h[0], -h[1]), at, h[2], h[3], h[4], i % 3 == 1)
 	for i in BLOCKS.size():
 		var b: Array = BLOCKS[i]
@@ -1028,11 +1195,19 @@ func _claustro(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 func _quays(k: MeshKit) -> void:
 	for i in 27:
 		var x := -80.0 + i * 6.0 + 1.0
-		k.box(Vector3(6.05, 8.0, 3.4), Vector3(x, QUAY - 4.0, -0.7), PALE.darkened(0.16))
+		if absf(x - GATE_X) < 0.1:  # boca inundada
+			for s: float in [-1.0, 1.0]:
+				k.box(Vector3(1.75, 8.0, 3.4), Vector3(x + s * 2.15, QUAY - 4.0, -0.7), PALE.darkened(0.16))
+			k.box(Vector3(2.7, QUAY + 0.95, 3.4), Vector3(x, (QUAY - 0.95) / 2.0, -0.7), PALE.darkened(0.16))
+			k.box(Vector3(2.7, 2.0, 3.4), Vector3(x, -4.33, -0.7), PALE.darkened(0.2))
+		else:
+			k.box(Vector3(6.05, 8.0, 3.4), Vector3(x, QUAY - 4.0, -0.7), PALE.darkened(0.16))
 		k.box(Vector3(6.05, 0.4, 1.9), Vector3(x, QUAY + 0.02, 0.2), PALE.lightened(0.04))
 		if absf(x) > 6.0:
 			k.cone(0.32, 0.28, 3.2, Vector3(x, QUAY - 2.0, 1.3), BEAM, 7)
-	_solid(Transform3D.IDENTITY, Vector3(162, 8.0, 3.6), Vector3(0, QUAY - 3.98, -0.7))
+	for e: Array in [[-81.0, GATE_X - 1.32], [GATE_X + 1.32, 81.0]]:
+		_solid(Transform3D.IDENTITY, Vector3(e[1] - e[0], 8.0, 3.6), Vector3((e[0] + e[1]) / 2.0, QUAY - 3.98, -0.7))
+	_solid(Transform3D.IDENTITY, Vector3(2.64, QUAY + 0.92, 3.6), Vector3(GATE_X, (QUAY - 0.88) / 2.0, -0.7))
 	# cais que acompanha a curva do rio
 	var a := Vector3(80, 0, 0)
 	var b := Vector3(138, 0, -shore(138.0))
@@ -1132,6 +1307,166 @@ func _bridge() -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
 	Underground._collide(body, faces)
+
+
+# ------------------------------------------------------------------ dentro do rio
+
+const STAIRS := [[-22.0, -1.0], [22.5, 1.0]]  # escadas do cais: [x do alto, para que lado descem]
+const SHIP := Vector3(62, 36, 1.05)  # x, z, giro
+const RUIN := Vector2(-52, 34)
+const ENDS := [-121.0, 147.0]  # cercas de toras que fecham o rio
+
+func _river() -> void:
+	var k := MeshKit.new()
+	for s: Array in STAIRS:
+		_water_stairs(k, s[0], s[1])
+	_ship(k)
+	_sunken_ruin(k)
+	# pedras grandes do fundo: algumas chegam perto da superficie
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	for i in 46:
+		var x := r.randf_range(-112, 138)
+		var z := r.randf_range(7.0, WIDE - 9.0) - shore(x)
+		if absf(x) < 14.0 or Vector2(x + 92.0, z - 8.0).length() < 9.0 or Vector2(x - SHIP.x, z - SHIP.y).length() < 13.0 or Vector2(x, z).distance_to(RUIN) < 12.0:
+			continue
+		var w := r.randf_range(0.9, 3.0)
+		_boulder_at(k, Vector3(x, ground(x, z) - w * 0.25, z), w, r)
+	# toras cravadas de margem a margem: o mapa acaba aqui
+	for x: float in ENDS:
+		var z0 := -shore(x) - 5.0
+		var n := int((WIDE + 9.0) / 1.5)
+		for i in n:
+			var z := z0 + i * 1.5
+			k.cone(0.24, 0.2, 7.6, Vector3(x + 0.3 * sin(i * 2.1), minf(ground(x, z), 0.0) - 1.0, z), BEAM.darkened(0.05 * (i % 3)), 6)
+		k.box(Vector3(0.24, 0.3, n * 1.5), Vector3(x, 0.8, z0 + n * 0.75), BEAM.lightened(0.05))
+		_solid(Transform3D.IDENTITY, Vector3(0.6, 16.0, n * 1.5), Vector3(x, 0.0, z0 + n * 0.75))
+	_place(k, 0, 0, 0.0, 0.0)
+	for w: Array in [[Vector3(4, 0, -28), Vector2(11, 14)], [Vector3(-94.5, 0, -18), Vector2(9, 20)]]:  # agua dentro das grutas
+		var pm := PlaneMesh.new()
+		pm.size = w[1]
+		pm.material = river_mat
+		var mi := MeshInstance3D.new()
+		mi.mesh = pm
+		mi.position = w[0]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+## Pedra irregular com colisao da propria forma.
+func _boulder_at(k: MeshKit, p: Vector3, w: float, r: RandomNumberGenerator) -> void:
+	var pts := PackedVector3Array()
+	const N := 7
+	var rings: Array = []
+	var yaw := r.randf() * TAU
+	for l: Vector2 in [Vector2(1.0, 0.0), Vector2(0.95, 0.45), Vector2(0.5, 0.85)]:
+		var ring := PackedVector3Array()
+		for i in N:
+			var a := yaw + TAU * i / N
+			var q := Vector3(sin(a), 0, cos(a)) * w * l.x * r.randf_range(0.75, 1.15)
+			ring.append(p + q + Vector3.UP * (l.y * w * 0.95 + r.randf_range(-0.1, 0.1) * w))
+		rings.append(ring)
+		pts.append_array(ring)
+	var top := p + Vector3.UP * w
+	pts.append(top)
+	var col := GOLD.darkened(r.randf_range(0.2, 0.4))
+	for i in N:
+		var j := (i + 1) % N
+		var out: Vector3 = rings[1][i] - p
+		out.y = 0.3
+		for l in 2:
+			k.quad(rings[l][i], rings[l][j], rings[l + 1][j], rings[l + 1][i], out, col.darkened(0.06 * (i % 3)))
+		k.tri(rings[2][i], rings[2][j], top, Vector3.UP, col.lightened(0.06))
+	var cs := CollisionShape3D.new()
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = pts
+	cs.shape = shape
+	solids.add_child(cs)
+
+
+## Escada de pedra colada no cais: do alto do cais ate dentro d'agua.
+func _water_stairs(k: MeshKit, x: float, side: float) -> void:
+	const FLAT := 1.8
+	const RUN := 6.6
+	const LOW := -1.5
+	const N := 17
+	var z := 2.2
+	_mass(k, Transform3D.IDENTITY, Vector3(FLAT, 7.0, 2.4), Vector3(x + side * FLAT / 2, QUAY + 0.02 - 3.5, z), PALE.darkened(0.08))
+	for i in N:
+		var y := lerpf(QUAY + 0.02, LOW, (i + 1.0) / N)
+		k.box(Vector3(RUN / N + 0.01, y + 5.0, 2.4), Vector3(x + side * (FLAT + (i + 0.5) * RUN / N), (y - 5.0) / 2.0, z), PALE.darkened(0.06 + 0.06 * (i % 2)))
+	var a := Vector3(x + side * FLAT, QUAY + 0.02, z)
+	var b := Vector3(x + side * (FLAT + RUN), LOW, z)
+	var at := Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) / 2)
+	_solid(at, Vector3(2.4, 0.5, a.distance_to(b)), Vector3(0, -0.25, 0))
+
+
+## Barco de carga afundado, deitado no leito: da para entrar pelo rombo e sair
+## pela escotilha. So o casco; o resto vem com a decoracao.
+func _ship(k: MeshKit) -> void:
+	const L := 19.0
+	const HALF := 2.9
+	const TALL := 3.0
+	const N := 14
+	const U := 5
+	var at := Transform3D(Basis(Vector3.UP, SHIP.z) * Basis(Vector3.BACK, 0.16) * Basis(Vector3.RIGHT, 0.05), Vector3(SHIP.x, ground(SHIP.x, SHIP.y) - 0.35, SHIP.y))
+	built["navio"] = at
+	var faces := PackedVector3Array()
+	var skin := func(t: float, u: float) -> Vector3:
+		var beam := HALF * (1.0 - pow(maxf(t, 0.0), 2.4)) * (1.0 - 0.3 * pow(maxf(-t, 0.0), 3.0))
+		return Vector3(beam * pow(sin(minf(u * 1.3, 1.0) * PI / 2), 0.7), u * TALL + pow(absf(t), 3.0) * 0.8, t * L / 2)
+	k.xf = at
+	for i in N:
+		var t0 := float(i) / N * 2.0 - 1.0
+		var t1 := float(i + 1) / N * 2.0 - 1.0
+		for s: float in [-1.0, 1.0]:
+			for j in U:
+				if s > 0.0 and i in [6, 7] and j in [1, 2, 3]:
+					continue  # rombo: 2,7 m de largura
+				var q: Array = [skin.call(t0, float(j) / U), skin.call(t1, float(j) / U), skin.call(t1, float(j + 1) / U), skin.call(t0, float(j + 1) / U)]
+				for w in 4:
+					q[w].x *= s
+				var tone := BEAM.lightened(0.08 * ((i + j) % 3))
+				k.quad(q[0], q[1], q[2], q[3], Vector3(s, -0.3, 0), tone)
+				k.quad(q[0], q[1], q[2], q[3], Vector3(-s, 0.3, 0), tone.darkened(0.2))
+				faces.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])
+		if i in [3, 4]:
+			continue  # escotilha
+		var a: Vector3 = skin.call(t0, 1.0)
+		var b: Vector3 = skin.call(t1, 1.0)
+		var d := [Vector3(-a.x, TALL - 0.1, a.z), Vector3(a.x, TALL - 0.1, a.z), Vector3(b.x, TALL - 0.1, b.z), Vector3(-b.x, TALL - 0.1, b.z)]
+		k.quad(d[0], d[1], d[2], d[3], Vector3.UP, BEAM.lightened(0.2))
+		k.quad(d[0], d[1], d[2], d[3], Vector3.DOWN, BEAM)
+		faces.append_array([d[0], d[1], d[2], d[0], d[2], d[3]])
+	var e: Vector3 = skin.call(-1.0, 1.0)  # popa
+	k.box(Vector3(e.x * 2, TALL + 0.8, 0.2), Vector3(0, (TALL + 0.8) / 2, -L / 2), BEAM.lightened(0.05))
+	_solid(at, Vector3(e.x * 2, TALL + 0.8, 0.2), Vector3(0, (TALL + 0.8) / 2, -L / 2))
+	k.xf = at * Transform3D(Basis(Vector3.RIGHT, 1.25), Vector3(0.6, TALL, 2.6))
+	k.cone(0.26, 0.16, 9.0, Vector3.ZERO, BEAM, 8)  # mastro caido
+	k.xf = Transform3D.IDENTITY
+	var body := StaticBody3D.new()
+	body.transform = at
+	add_child(body)
+	Underground._collide(body, faces)
+
+
+## Ruina afundada: piso de pedra, colunas (uma aparece acima d'agua) e arco.
+func _sunken_ruin(k: MeshKit) -> void:
+	var y := ground(RUIN.x, RUIN.y) - 0.1
+	var at := Transform3D(Basis(Vector3.UP, 0.4), Vector3(RUIN.x, y, RUIN.y))
+	k.xf = at
+	_mass(k, at, Vector3(12.0, 1.2, 9.0), Vector3(0, -0.2, 0), PALE.darkened(0.25))
+	var tall := [3.2, 1.4, 5.2, 2.6, 0.9, 3.4]
+	for i in 6:
+		var p := Vector3((i % 3 - 1) * 4.6, 0.4, -3.4 if i < 3 else 3.4)
+		k.cone(0.55, 0.5, tall[i], p, PALE.darkened(0.18), 10)
+		_solid_round(at * p, 0.52, tall[i])
+	_mass(k, at, Vector3(1.0, 2.9, 1.0), Vector3(-2.0, 1.8, 0), PALE.darkened(0.2))
+	_mass(k, at, Vector3(1.0, 2.9, 1.0), Vector3(2.0, 1.8, 0), PALE.darkened(0.2))
+	_mass(k, at, Vector3(5.0, 0.7, 1.0), Vector3(0, 3.55, 0), PALE.darkened(0.14))
+	k.xf = at * Transform3D(Basis(Vector3.BACK, PI / 2 - 0.05), Vector3(4.5, 0.95, 0.6))
+	k.cone(0.5, 0.5, 4.2, Vector3.ZERO, PALE.darkened(0.22), 10)  # coluna tombada
+	k.xf = Transform3D.IDENTITY
 
 
 # ------------------------------------------------------------------ pasto e mata
@@ -1337,6 +1672,10 @@ func _broadleaf(id: String, cards: int, big: float) -> ArrayMesh:
 
 # ------------------------------------------------------------------ jogo
 
+func water_y(p: Vector3) -> float:
+	return 0.0 if p.y < 0.5 else -INF  # nada seco fica abaixo do nivel do rio
+
+
 func surface_at(p: Vector3) -> String:
 	if p.y < 0.2:
 		return "molhado"
@@ -1348,6 +1687,8 @@ func surface_at(p: Vector3) -> String:
 func place_at(p: Vector3) -> String:
 	if p.y > 50.0:
 		return "campina"
+	if under.inside(p + Vector3.UP * 0.4) >= 0:
+		return "gruta"
 	return "margem" if p.z > -9.0 else "vila"
 
 
@@ -1359,7 +1700,12 @@ func sound_spots() -> Array:
 
 
 func place_name(p: Vector3) -> String:
+	var t := under.inside(p + Vector3.UP * 0.4)
+	if t >= 0:
+		return {"doca": "Doca escondida", "cripta": "Cripta", "caverna": "Grutas na rocha"}.get(under.tubes[t]["id"], "Passagens")
 	var d := -p.z
+	if p.y < -0.8:
+		return "Fundo do rio"
 	if d < -34.0:
 		return "Mata"
 	if d < 1.0:
@@ -1375,12 +1721,20 @@ func zone_at(_p: Vector3) -> String:
 	return ""
 
 
-func room_at(_p: Vector3, _grow := 0.0) -> String:
-	return ""
-
-
-func on_room(_id: String) -> void:
-	pass
+func room_at(p: Vector3, grow := 0.0) -> String:
+	for id: String in rooms:
+		var r: Dictionary = rooms[id]
+		var q: Vector3 = r["inv"] * p
+		if absf(q.x) < r["half"].x + grow and absf(q.z) < r["half"].y + grow and q.y > -1.0 and q.y < r["h"]:
+			return id
+	var t := under.inside(p + Vector3.UP * 0.4)
+	if t < 0:
+		return ""
+	var id := "gruta" if under.tubes[t]["id"] == "caverna" else "passagem"
+	if not rooms.has(id):
+		var o := Transform3D(Basis.IDENTITY, p)
+		rooms[id] = {"at": o, "inv": o.affine_inverse(), "half": Vector2.ZERO, "h": 0.0, "stone": true, "door": p}
+	return id
 
 
 func dry(c: Vector2i) -> bool:

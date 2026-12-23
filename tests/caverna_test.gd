@@ -106,11 +106,14 @@ func run() -> void:
 		c.transform.origin = Caverna.ARENA + Vector3(sin(a) * 12.5, 2.2, cos(a) * 12.5)
 		free = free and space.intersect_shape(c, 1).is_empty()
 	check(free, "arena livre para um chefe grande")
-	# agua funda devolve a margem
+	# lago: cai na agua, nada e sai pela margem
 	await put(ground_at(Vector2(3, -25)))
 	await frames(40)
 	await put(Vector3(12, 0.5, -43))
-	await frames(150)
-	check(p.global_position.y > 0.2, "agua funda: volta para a margem")
+	await frames(220)
+	check(p.is_swimming() and absf(p.global_position.y + Player.SWIM_FLOAT) < 0.25, "lago: boia na superficie (pe em %.2f)" % p.global_position.y)
+	check(await go(26, -36), "lago: nada ate a margem e sai andando")
+	await frames(30)
+	check(p.global_position.y > 0.4 and p.state == Player.State.MOVE, "lago: de pe na margem")
 	print("%d falhas" % fails)
 	quit(fails)

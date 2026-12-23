@@ -3,6 +3,8 @@ extends Node3D
 ## O jogo: Val Cinerea a noite, com inimigos em grupos e a Dama no castelo.
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
+static var door := ""  # porta por onde se chega ao mapa ("" = comeco)
+static var carry: Dictionary = {}  # o que o jogador leva de um mapa para o outro
 static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
 var valley: Valley
 var encounters: Encounters  # inimigos do mapa
@@ -24,6 +26,9 @@ const REMEDY_MAX := 5
 const REMEDY_HEAL := 45.0
 var fps_label: Label
 var fps_time := 0.0
+var leaving := false
+var wet := 0.0  # 1 = camera embaixo d'agua
+var swam := false
 var meter: Meter
 var black: ColorRect
 var enemies: Array = []
@@ -74,9 +79,13 @@ func _ready() -> void:
 	player = Player.new()
 	if valley:
 		player.position = Vector3(valley.start.x, valley.ground(valley.start.x, valley.start.y) + 0.05, valley.start.y)
+		if valley.arrivals.has(door):
+			player.position = valley.arrivals[door][0] + Vector3.UP * 0.1
+			player.facing = valley.arrivals[door][1]
 		safe_pos = player.position
 	add_child(player)
 	player.targets = targets
+	player.world = valley
 	player.attack_landed.connect(_on_attack_landed)
 	player.health_changed.connect(_on_health_changed)
 	player.died.connect(_on_player_died)
@@ -96,6 +105,8 @@ func _ready() -> void:
 	rig.target = player
 	rig.controls = controls
 	add_child(rig)
+	if valley and valley.arrivals.has(door):
+		rig.yaw = player.facing + PI
 	rig.stare_ended.connect(func(): hud.visible = true)
 	_build_hud(layer)
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
@@ -122,6 +133,14 @@ func _ready() -> void:
 			# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
 			for id: String in player.ammo:
 				player.ammo[id] = ceili(player.ammo[id] / 2.0)
+		if not carry.is_empty():
+			player.ammo = carry["ammo"]
+			player.essence = carry["essence"]
+			player._set_hp(carry["hp"])
+			remedies = carry["remedies"]
+			if carry["equipped"] != "":
+				player.equip(carry["equipped"])
+			carry = {}
 		controls.heal_count = remedies
 	Quality.read()
 	Quality.apply(get_viewport(), valley)
@@ -281,6 +300,11 @@ func _map_step(delta: float) -> void:
 		return
 	if sinking:
 		return
+	_water_step(delta)
+	for g: Array in valley.gates:
+		if not leaving and not player.is_dead() and p.distance_to(g[0]) < g[1]:
+			_travel(g[2], g[3])
+			return
 	if p.y < valley.deep_y:
 		_sink()
 		return
@@ -288,6 +312,29 @@ func _map_step(delta: float) -> void:
 	if safe_time <= 0.0 and player.is_on_floor() and p.y > valley.wet_y + 0.3 and valley.walk_dist(p.x, p.z) < 0.5:
 		safe_time = 0.4
 		safe_pos = p
+
+
+## Atravessa para outro mapa: escurece e abre a outra cena com o que ele leva.
+func _travel(to: String, by: String) -> void:
+	leaving = true
+	carry = {"ammo": player.ammo, "essence": player.essence, "hp": player.hp, "remedies": remedies, "equipped": player.equipped}
+	var tw := create_tween()
+	tw.tween_property(black, "color:a", 1.0, 0.4)
+	await tw.finished
+	map = to
+	door = by
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+## Embaixo d'agua: nevoa verde e curta, so quando a camera mergulha.
+func _water_step(delta: float) -> void:
+	if player.is_swimming() and not swam:
+		swam = true
+		help.text = "Na água:   X sobe   Bola mergulha\nPara sair, nade contra a margem, uma escada ou a beira do cais"
+		help_time = 7.0
+	var c := rig.cam.global_position
+	wet = move_toward(wet, 1.0 if valley.water_y(c) > c.y else 0.0, delta * 6.0)
+	valley.under_water(wet)
 
 
 func _on_button(b: String) -> void:

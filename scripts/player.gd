@@ -17,7 +17,7 @@ signal ammo_changed(id: String, count: int)
 signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, CLIMB_OUT }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -143,6 +143,20 @@ var pick_begin: Callable
 var pick_touch: Callable
 var scare_from: Node3D
 const SCARED_TIME := 1.15
+
+# Nado: joystick anda, X sobe, Bola mergulha. Solto, o corpo fica onde esta.
+const SWIM_IN := 1.3  # agua acima disto (do pe a superficie): comeca a nadar
+const SWIM_OUT := 1.1  # com pe no chao e agua mais rasa: volta a andar
+const SWIM_FLOAT := 1.38  # pe a esta distancia da superficie: boiando
+const SWIM_SPEED := 2.3
+const SWIM_FAST := 3.5
+const SWIM_RISE := 2.1
+const LEDGE := 3.2  # beira ate esta altura (acima do pe) da para subir da agua
+const LEDGE_TIME := 0.85
+var world: Valley  # diz onde ha agua
+var diving := false  # mergulhou de proposito; senao o corpo sobe sozinho
+var ledge_from := Vector3.ZERO
+var ledge_to := Vector3.ZERO
 var cyclone_cd := 0.0
 var cyclone_fired := false
 var cyclones: Array = []  # ciclones lancados (para testes)
@@ -319,7 +333,13 @@ func _physics_process(delta: float) -> void:
 			_state_pickup(delta)
 		State.SCARED:
 			_state_scared(delta)
-	if not is_on_floor() and state != State.AIR and state != State.PLUNGE:
+		State.SWIM:
+			_state_swim(delta)
+		State.CLIMB_OUT:
+			_state_climb_out()
+	if state not in [State.SWIM, State.CLIMB_OUT, State.DEAD] and water_over() > SWIM_IN:
+		_start_swim()
+	if not is_on_floor() and state not in [State.AIR, State.PLUNGE, State.SWIM, State.CLIMB_OUT]:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
 	samurai.rotation.y = facing
@@ -368,6 +388,8 @@ func forward() -> Vector3:
 
 
 func _enter(s: State) -> void:
+	if s != State.SWIM:
+		samurai.position.y = 0.0
 	if state == State.CYCLONE and s != State.CYCLONE:
 		samurai.anim.speed_scale = 1.0  # a concentracao mexe na velocidade
 	if state == State.PICKUP and s != State.PICKUP:
@@ -781,6 +803,124 @@ func _state_air(delta: float) -> void:
 			samurai.play("Jump_Land", 0.05, 1.5)
 			samurai.anim.seek(0.08, true)
 		loco_anim = ""
+
+
+# ------------------------------------------------------------------ agua
+
+## Quanto de agua ha acima dos pes (negativo = fora d'agua).
+func water_over() -> float:
+	return world.water_y(global_position) - global_position.y if world else -INF
+
+
+func _start_swim() -> void:
+	_enter(State.SWIM)
+	diving = false
+	velocity *= Vector3(0.5, 0.45, 0.5)  # a agua segura a queda
+	samurai.anim.speed_scale = 1.0
+	samurai.play("Swim_Idle", 0.3)
+	loco_anim = "Swim_Idle"
+	buffered = ""
+
+
+func _state_swim(delta: float) -> void:
+	var over := water_over()
+	var top := over <= SWIM_FLOAT + 0.12  # na superficie
+	var up := (controls != null and controls.held.has("cross")) or Input.is_action_pressed("cross")
+	var down := _circle_held()
+	buffered = ""
+	if is_on_floor() and over < SWIM_OUT and not down:
+		_enter(State.MOVE)
+		loco_anim = ""
+		return
+	var dir := world_dir(move_input)
+	var mag := move_input.length()
+	if top and mag > 0.4 and state_time > 0.25 and _find_ledge(dir.normalized()):
+		return
+	var speed := 0.0
+	if mag > 0.12:
+		speed = SWIM_FAST if mag > 0.9 else SWIM_SPEED * clampf(mag / 0.6, 0.5, 1.0)
+		_face_towards(dir, delta, 5.0)
+	var want := dir.normalized() * speed
+	velocity.x = move_toward(velocity.x, want.x, 7.0 * delta)
+	velocity.z = move_toward(velocity.z, want.z, 7.0 * delta)
+	var vy := 0.0
+	if down:
+		diving = true
+	elif top:
+		diving = false
+	if down:
+		vy = -SWIM_RISE
+	elif up or not diving or over < SWIM_FLOAT + 0.35:  # perto da superficie, boia sozinho
+		vy = clampf((over - SWIM_FLOAT) * 4.0, -SWIM_RISE, SWIM_RISE)
+	velocity.y = move_toward(velocity.y, vy, 9.0 * delta)
+	var anim := "Swim_Fwd" if speed > 0.0 else "Swim_Idle"
+	if anim != loco_anim:
+		samurai.play(anim, 0.35)
+		loco_anim = anim
+	samurai.anim.speed_scale = 1.25 if speed > SWIM_SPEED else 1.0
+	# deitado, o corpo sobe para a flor da agua
+	samurai.position.y = move_toward(samurai.position.y, 0.9 if top and speed > 0.0 else 0.0, 1.6 * delta)
+
+
+## Beira firme logo a frente? Entao sobe nela (cais, barco, margem de pedra).
+func _find_ledge(dir: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	for far: float in [0.7, 1.0, 1.35, 1.8, 2.3]:
+		if far > 1.5 and get_slide_collision_count() == 0:
+			break  # barranco comprido: so quando ja encostou nele
+		if _climb_to(space, dir, far):
+			return true
+	return false
+
+
+func _climb_to(space: PhysicsDirectSpaceState3D, dir: Vector3, far: float) -> bool:
+	var ahead := global_position + dir * far
+	var q := PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * (LEDGE + 0.2), ahead + Vector3.UP * 0.9, 1, [get_rid()])
+	q.hit_from_inside = true
+	var hit := space.intersect_ray(q)
+	if hit.is_empty() or hit["normal"].y < 0.72:
+		return false
+	var at: Vector3 = hit["position"]
+	# caminho livre: para cima e depois para a frente (nao sobe atraves do teto)
+	var way := [global_position + Vector3.UP * 0.9, Vector3(global_position.x, at.y + 1.0, global_position.z), at + Vector3.UP * 1.0]
+	for i in 2:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(way[i], way[i + 1], 1, [get_rid()])).is_empty():
+			return false
+	# cabe de pe la em cima, e nada atrapalha a subida?
+	var shape := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.6
+	shape.shape = cap
+	shape.collision_mask = 1
+	shape.exclude = [get_rid()]
+	for p: Vector3 in [at, Vector3(global_position.x, at.y, global_position.z)]:
+		shape.transform.origin = p + Vector3.UP * 0.92
+		if not space.intersect_shape(shape, 1).is_empty():
+			return false
+	_enter(State.CLIMB_OUT)
+	facing = atan2(dir.x, dir.z)
+	ledge_from = global_position
+	ledge_to = at + Vector3.UP * 0.02
+	velocity = Vector3.ZERO
+	samurai.play("ClimbUp_1m", 0.15, samurai.anim.get_animation("ClimbUp_1m").length / LEDGE_TIME)
+	loco_anim = "ClimbUp_1m"
+	return true
+
+
+func _state_climb_out() -> void:
+	var t := clampf(state_time / LEDGE_TIME, 0.0, 1.0)
+	var rise := smoothstep(0.0, 0.65, t)
+	var step := smoothstep(0.45, 1.0, t)
+	global_position = Vector3(lerpf(ledge_from.x, ledge_to.x, step), lerpf(ledge_from.y, ledge_to.y, rise), lerpf(ledge_from.z, ledge_to.z, step))
+	velocity = Vector3.ZERO
+	if t >= 1.0:
+		_enter(State.MOVE)
+		loco_anim = ""
+
+
+func is_swimming() -> bool:
+	return state == State.SWIM
 
 
 func _state_land(delta: float) -> void:

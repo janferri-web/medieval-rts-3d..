@@ -1,7 +1,8 @@
 extends SceneTree
 ## Fotos de Rocca Bellavalle: godot -s res://tests/abrigo_shots.gd -- <pasta> [letras]
 ## No lugar das letras, nomes escolhidos: c1,c6,v2
-## Letras: v = os angulos das imagens de referencia, a = a pe, r = ruas, b = bosque.
+## Letras: v = os angulos das imagens de referencia, a = a pe, r = ruas, b = bosque,
+## w = rio (dentro e fora da agua).
 var game: Game
 var out := "user://"
 var want := "va"
@@ -52,6 +53,19 @@ func at(n: String, x: float, z: float, to: Vector2, y := INF, pitch := -0.12) ->
 	await create_timer(0.5).timeout
 	await snap(n)
 
+func inn(n: String, p: Vector3, to: Vector2, pitch := -0.12) -> void:
+	await at(n, p.x, p.z, to, p.y, pitch)
+
+func swim(n: String, p: Vector3, to: Vector2, pitch: float) -> void:
+	if skip(n):
+		return
+	game.player.global_position = p
+	game.player._start_swim()
+	game.player.diving = true
+	game.player.samurai.play("Swim_Fwd", 0.0)
+	game.player.loco_anim = "Swim_Fwd"
+	await at(n, p.x, p.z, to, p.y - 0.15, pitch)
+
 func run() -> void:
 	root.disable_3d = true
 	await create_timer(0.6).timeout
@@ -97,5 +111,45 @@ func run() -> void:
 		await at("r4_leste_alto", 81.5, -40, Vector2(96, -56), INF, 0.1)
 		await at("r5_viela", -40.5, -40, Vector2(-39.5, -62), INF, 0.1)
 		await at("r6_do_alto", 18, -62, Vector2(6, -40), INF, -0.15)
+	if "p" in want:
+		await at("p1_boca_grande", 45, -112, Vector2(45, -125))
+		await fly("p2_boca_de_longe", Vector3(38, 36, -101), Vector3(45, 34, -120))
+		await inn("p3_gruta_grande", Vector3(45, 31.7, -124), Vector2(43, -140))
+		await inn("p4_cripta", Abrigo.CRYPT + Vector3(0, 0, 4), Vector2(56, -96))
+		await inn("p5_doca", Abrigo.HALL + Vector3(-1.5, 0, -4), Vector2(4, -28))
+		await inn("p6_porao", v.house_at(7) * Vector3(-2, -Homes.DEEP, 1), Vector2(-18, -34))
+		await inn("p7_passagem", Vector3(46.5, 6.6, -55.5), Vector2(49.5, -61))
+		await fly("p8_boca_nascente", Vector3(127, 15.5, -71), Vector3(142, 13, -76))
+		await inn("p9_boca_poente", Vector3(-82, v.ground(-82, -47), -47), Vector2(-88, -49.5))
+	if "q" in want:
+		await inn("q1_poco", Vector3(-95.5, 1.0, -29), Vector2(-94, -15), -0.3)
+		await swim("q2_boca_do_cais", Vector3(Abrigo.GATE_X, -3.0, 9), Vector2(Abrigo.GATE_X, 0), 0.0)
+		await swim("q3_boca_do_poco", Vector3(-92, -3.0, 9), Vector2(-92, 0), 0.0)
+		for i: int in [12, 24, 22]:
+			var o := v.house_at(i) * Vector3(4, 3, 13)
+			await fly("q%d_casa" % (4 + [12, 24, 22].find(i)), o, v.house_at(i) * Vector3(0, 2, 0))
+		await inn("q7_dentro", v.house_at(24) * Vector3(0.5, 0, 2), Vector2(127, -31))
+		await fly("q8_nascente", Vector3(128, 19, -66), Vector3(142, 13, -76))
+		await fly("q9_poente", Vector3(-83.5, 11.5, -35), Vector3(-87, 10, -49))
+	if "n" in want:
+		for y: float in [-1.38, -2.8]:
+			await swim("x", Vector3(20, y, 26), Vector2(0, 26), -0.25)
+			game.player.diving = y < -2.0
+			game.player.controls.move = Vector2(0.7, -0.7)
+			await create_timer(1.6).timeout
+			await snap("n%d_nadando" % (1 if y > -2.0 else 2))
+			game.player.controls.move = Vector2.ZERO
+	if "w" in want:
+		await fly("w1_rio", Vector3(20, 26, 62), Vector3(-8, 0, 6))
+		await fly("w2_escada", Vector3(-33, 5, 13), Vector3(-25, 1, 1))
+		await swim("w3_boiando", Vector3(24, -1.38, 22), Vector2(0, 14), -0.15)
+		await swim("w4_mergulho", Vector3(22, -3.0, 30), Vector2(-20, 24), -0.05)
+		var ship: Transform3D = v.built["navio"]
+		var a := ship * Vector3(12, 1.0, 1.0)
+		var b := ship * Vector3(0, 1.0, 0.0)
+		await swim("w5_navio", Vector3(a.x, -3.0, a.z), Vector2(b.x, b.z), -0.05)
+		await swim("w6_ruina", Vector3(-46, -3.0, 45), Abrigo.RUIN, -0.05)
+		v.under_water(0.0)
+		await fly("w7_fim_do_rio", Vector3(-96, 9, 30), Vector3(-122, 0, 22))
 	print("fim")
 	quit()

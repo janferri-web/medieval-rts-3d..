@@ -546,6 +546,8 @@ func _settings() -> Control:
 	go.custom_minimum_size = Vector2(280, 64)
 	dress(go, bold, 23)
 	go.pressed.connect(func():
+		Game.door = ""
+		Game.carry = {}
 		Game.map = {"": "abrigo", "abrigo": "caverna", "caverna": "pedras", "pedras": ""}[Game.map]
 		get_viewport().disable_3d = false
 		get_tree().paused = false

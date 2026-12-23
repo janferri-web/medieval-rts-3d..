@@ -20,7 +20,7 @@ const ARENA := Vector3(0, 1.62, -112)
 const CELLS := [[45.0, 1, true], [51.5, 1, false], [58.0, 1, true], [64.5, 1, true], [48.0, -1, true], [54.5, -1, false], [61.0, -1, true]]
 ## Caminhos principais (x, z), usados nos testes: cada um liga duas regioes.
 const TRAILS := {
-	"entrada > gruta solar": [[0, 118], [6, 108], [-4, 98], [3, 88], [1, 77], [9, 66]],
+	"entrada > gruta solar": [[0, 117.5], [6, 108], [-4, 98], [3, 88], [1, 77], [9, 66]],
 	"gruta solar > mina": [[9, 66], [5, 73], [-7, 74.5], [-14, 62], [-24, 66], [-31, 60], [-40, 54], [-52, 46]],
 	"gruta solar > ametistas": [[9, 66], [8, 54], [2, 46], [6, 38], [2, 30], [1, 22], [3, 8]],
 	"gruta solar > prisao": [[9, 66], [14, 60], [26, 63], [35, 56], [43, 50], [56, 50]],
@@ -37,7 +37,7 @@ const TRAILS := {
 	"ponte natural e ilha": [[3, -25], [2.6, -33], [0.5, -40], [-2, -44], [-1, -49], [-1, -56], [-1, -64], [0, -68]],
 	"camara secreta": [[-28, -48], [-37, -49], [-45, -52]],
 	"lago > santuario": [[0, -68], [0, -80], [0, -96], [0, -112]],
-	"santuario > saida": [[0, -112], [0, -127], [0, -134], [0, -145]],
+	"santuario > saida": [[0, -112], [0, -127], [0, -134], [0, -143]],
 	"mina, andar de cima": [[-52, 46], [-61, 43], [-62.5, 45], [-62.5, 54], [-54, 54], [-54, 38], [-45.2, 38], [-45.2, 48]],
 	"mina, ponte da vala": [[-59, 42.6], [-63, 42.6], [-71, 42.6], [-75, 46]],
 }
@@ -65,12 +65,14 @@ func _init() -> void:
 	paths = []
 	zones = {}
 	peaceful = true
-	start = Vector2(0, 118)
-	deep_y = -1.1
+	start = Vector2(0, 115.5)
+	deep_y = -12.0
 	wet_y = 0.0
 
 
 func _build() -> void:
+	gates = [[Vector3(0, 14.5, 121.5), 2.6, "abrigo", "entrada_fora"], [Vector3(0, 3.0, -146.5), 2.4, "abrigo", "saida_fora"]]
+	arrivals = {"entrada": [Vector3(0, 14.1, 115.5), PI], "saida": [Vector3(0, 2.75, -141.0), 0.0]}
 	for step: Callable in [_environment, _rock, _water, _mine, _prison, _bridges, _sanctuary, _torches]:
 		var t0 := Time.get_ticks_msec()
 		var had := get_child_count()
@@ -145,6 +147,7 @@ func _water() -> void:
 	m.albedo_color = Color(0.08, 0.5, 0.55, 0.78)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.4
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# lago e fosso: so onde o chao fica abaixo da agua
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -397,6 +400,10 @@ func place_name(p: Vector3) -> String:
 	var i := clampi(roundi((p.x - OX) / CELL), 0, gnx)
 	var j := clampi(roundi((p.z - OZ) / CELL), 0, gnz)
 	return REGIONS[region[j * (gnx + 1) + i]]
+
+
+func water_y(p: Vector3) -> float:
+	return 0.0 if p.y < 0.5 and p.z < -15.0 else -INF
 
 
 func sample(x: float, z: float) -> Vector2:
