@@ -1346,6 +1346,14 @@ func zone_at(p: Vector3) -> String:
 	return ""
 
 
+## Nome do lugar, para o medidor de desempenho.
+func place_name(p: Vector3) -> String:
+	if room_at(p) != "":
+		return "Dentro de casa"
+	var id := zone_at(p)
+	return id if id != "" else "Caminho"
+
+
 ## O jogador entrou ou saiu de um comodo.
 func on_room(_id: String) -> void:
 	pass

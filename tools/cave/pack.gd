@@ -78,5 +78,7 @@ void fragment() {
 	for n: String in ["floor", "air"]:
 		var im := Image.create_from_data(int(info["_grid"][2]), int(info["_grid"][3]), false, Image.FORMAT_RF, FileAccess.get_file_as_bytes(dir + n + ".f"))
 		ResourceSaver.save(im, TO + n + ".res", ResourceSaver.FLAG_COMPRESS)
+	var who := Image.create_from_data(int(info["_grid"][2]), int(info["_grid"][3]), false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(dir + "region.b"))
+	ResourceSaver.save(who, TO + "region.res", ResourceSaver.FLAG_COMPRESS)
 	print("pronto")
 	quit()

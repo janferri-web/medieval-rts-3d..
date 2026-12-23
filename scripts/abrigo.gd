@@ -1,6 +1,6 @@
 class_name Abrigo
 extends PedrasAltas
-## Vila do Abrigo: vila de pedra na beira do rio, que sobe a encosta ate a
+## Rocca Bellavalle: vila de pedra na beira do rio, que sobe a encosta ate a
 ## abadia encaixada na boca de uma gruta enorme; em cima do paredao, o pasto.
 ## Etapa atual: FORMA GERAL (volumes em cor lisa, para acertar o desenho).
 ##
@@ -1356,6 +1356,19 @@ func sound_spots() -> Array:
 	for x: float in [-90.0, -30.0, 30.0, 90.0]:
 		list.append(["rio", Vector3(x, 1.0, 20.0), 12.0, 75.0, -8.0])
 	return list
+
+
+func place_name(p: Vector3) -> String:
+	var d := -p.z
+	if d < -34.0:
+		return "Mata"
+	if d < 1.0:
+		return "Rio e ponte"
+	if d < 20.0:
+		return "Cais"
+	if p.y > 48.0:
+		return "Pasto no alto"
+	return "Ruas de baixo" if d < 62.0 else "Parte alta e abadia"
 
 
 func zone_at(_p: Vector3) -> String:

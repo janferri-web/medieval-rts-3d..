@@ -3,13 +3,13 @@
 [ext_resource type="ArrayMesh" path="res://scenes/cave/UndergroundLake_rock.res" id="1_vmjro"]
 [ext_resource type="Shape3D" path="res://scenes/cave/UndergroundLake_col.res" id="2_o2k46"]
 
-[node name="UndergroundLake" type="Node3D" unique_id=1179146538]
+[node name="UndergroundLake" type="Node3D" unique_id=472248506]
 
-[node name="Rocha" type="MeshInstance3D" parent="." unique_id=961475393]
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1609385640]
 cast_shadow = 2
 mesh = ExtResource("1_vmjro")
 
-[node name="Colisao" type="StaticBody3D" parent="." unique_id=167580381]
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=1318906381]
 
-[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=780889202]
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=1388897587]
 shape = ExtResource("2_o2k46")

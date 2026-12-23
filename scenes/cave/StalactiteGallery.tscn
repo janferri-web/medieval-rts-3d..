@@ -3,13 +3,13 @@
 [ext_resource type="ArrayMesh" path="res://scenes/cave/StalactiteGallery_rock.res" id="1_7vvs3"]
 [ext_resource type="Shape3D" path="res://scenes/cave/StalactiteGallery_col.res" id="2_b80at"]
 
-[node name="StalactiteGallery" type="Node3D" unique_id=653795652]
+[node name="StalactiteGallery" type="Node3D" unique_id=1434388542]
 
-[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1224904432]
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=556902412]
 cast_shadow = 2
 mesh = ExtResource("1_7vvs3")
 
-[node name="Colisao" type="StaticBody3D" parent="." unique_id=1256447170]
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=813203731]
 
-[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=69137574]
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=1025737703]
 shape = ExtResource("2_b80at")

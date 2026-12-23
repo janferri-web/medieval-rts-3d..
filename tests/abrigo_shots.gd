@@ -1,5 +1,5 @@
 extends SceneTree
-## Fotos do Vila do Abrigo: godot -s res://tests/abrigo_shots.gd -- <pasta> [letras]
+## Fotos de Rocca Bellavalle: godot -s res://tests/abrigo_shots.gd -- <pasta> [letras]
 ## No lugar das letras, nomes escolhidos: c1,c6,v2
 ## Letras: v = os angulos das imagens de referencia, a = a pe, r = ruas, b = bosque.
 var game: Game

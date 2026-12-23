@@ -3,7 +3,7 @@ extends Node3D
 ## O jogo: Val Cinerea a noite, com inimigos em grupos e a Dama no castelo.
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
-static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Vila do Abrigo; "caverna" = Caverna das Profundezas
+static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
 var valley: Valley
 var encounters: Encounters  # inimigos do mapa
 var sound: SoundDirector
@@ -24,6 +24,7 @@ const REMEDY_MAX := 5
 const REMEDY_HEAL := 45.0
 var fps_label: Label
 var fps_time := 0.0
+var meter: Meter
 var black: ColorRect
 var enemies: Array = []
 var targets: Array = []  # tudo que o jogador pode acertar (mesma lista e passada adiante)
@@ -122,6 +123,9 @@ func _ready() -> void:
 			for id: String in player.ammo:
 				player.ammo[id] = ceili(player.ammo[id] / 2.0)
 		controls.heal_count = remedies
+	Quality.read()
+	Quality.apply(get_viewport(), valley)
+	set_meter(Quality.meter)
 	sound = SoundDirector.new()
 	sound.game = self
 	add_child(sound)
@@ -245,7 +249,7 @@ func _map_step(delta: float) -> void:
 	fps_time += delta
 	if fps_time > 0.5:
 		fps_time = 0.0
-		fps_label.text = "%d fps" % Engine.get_frames_per_second()
+		fps_label.text = meter.line if meter and meter.line != "" else "%d fps" % Engine.get_frames_per_second()
 	var inside := valley.room_at(p)
 	if inside != room:
 		room = inside
@@ -507,6 +511,20 @@ func _build_hud(layer: CanvasLayer) -> void:
 	inv_panel.game = self
 	inv_panel.closed.connect(_toggle_inventory)
 	layer.add_child(inv_panel)
+
+
+## Liga ou desliga o medidor de desempenho.
+func set_meter(on: bool) -> void:
+	if on == (meter != null) or valley == null:
+		return
+	if on:
+		Meter.build_s = valley.build_ms / 1000.0
+		meter = Meter.new()
+		meter.game = self
+		add_child(meter)
+	else:
+		meter.queue_free()
+		meter = null
 
 
 func _toggle_inventory() -> void:

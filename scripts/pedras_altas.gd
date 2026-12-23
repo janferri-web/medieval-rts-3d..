@@ -1590,6 +1590,10 @@ func _on_ramp(x: float, z: float, grow: float) -> bool:
 
 # ------------------------------------------------------------------ zonas
 
+func place_name(p: Vector3) -> String:
+	return {"gruta": "Gruta", "campina": "Campina", "margem": "Margem", "vila": "Vila"}.get(place_at(p), "Pedras")
+
+
 func zone_at(p: Vector3) -> String:
 	return place_at(p)
 

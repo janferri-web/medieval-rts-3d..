@@ -3,13 +3,13 @@
 [ext_resource type="ArrayMesh" path="res://scenes/cave/AmethystChamber_rock.res" id="1_nsx8c"]
 [ext_resource type="Shape3D" path="res://scenes/cave/AmethystChamber_col.res" id="2_n16jt"]
 
-[node name="AmethystChamber" type="Node3D" unique_id=603595123]
+[node name="AmethystChamber" type="Node3D" unique_id=2034022978]
 
-[node name="Rocha" type="MeshInstance3D" parent="." unique_id=461987814]
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1705129689]
 cast_shadow = 2
 mesh = ExtResource("1_nsx8c")
 
-[node name="Colisao" type="StaticBody3D" parent="." unique_id=1875460765]
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=466431399]
 
-[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=804309706]
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=796673113]
 shape = ExtResource("2_n16jt")

@@ -11,6 +11,8 @@ const PLANK := Color(0.4, 0.29, 0.19, 0.6)
 const BLOCK := Color(0.5, 0.47, 0.44, 0.5)
 const RUST := Color(0.36, 0.25, 0.2, 0.98)
 const FLOW := Color(0.62, 0.82, 0.88)
+const OX := -98.0  # canto da grade da rocha
+const OZ := -152.0
 const DECK := 12.2  # andar de cima da mina
 const ARENA := Vector3(0, 1.62, -112)
 
@@ -41,10 +43,23 @@ const TRAILS := {
 }
 
 
+## Regioes, na ordem de scenes/cave/CaveMain.tscn.
+const REGIONS := ["Entrada", "Gruta Solar", "Mina", "Ametistas", "Prisão", "Estalactites", "Ninho", "Lago", "Santuário"]
+## Construcoes que somem junto com a regiao.
+const PARTS := {&"_mine": [2], &"_prison": [4], &"_bridges": [7], &"_sanctuary": [8]}
+const ALL := 511
+
+var pieces: Array = []  # [peca, regioes em que aparece]
+var see := PackedFloat32Array()  # por quadrado de 4 m: regioes que se ve dali
+var see_w := 0
+var region := PackedByteArray()
+var showing := ALL
+
+
 func _init() -> void:
 	MapMaterials.stage = 2
-	ox = -98.0
-	oz = -152.0
+	ox = OX
+	oz = OZ
 	gnx = 98
 	gnz = 141
 	paths = []
@@ -58,12 +73,24 @@ func _init() -> void:
 func _build() -> void:
 	for step: Callable in [_environment, _rock, _water, _mine, _prison, _bridges, _sanctuary, _torches]:
 		var t0 := Time.get_ticks_msec()
+		var had := get_child_count()
 		step.call()
+		for id: int in PARTS.get(step.get_method(), []):
+			for i in range(had, get_child_count()):
+				if get_child(i) is MeshInstance3D:
+					pieces.append([get_child(i), 1 << id])
 		times[step.get_method()] = Time.get_ticks_msec() - t0
 
 
 func _rock() -> void:
-	add_child((load("res://scenes/cave/CaveMain.tscn") as PackedScene).instantiate())
+	var main := (load("res://scenes/cave/CaveMain.tscn") as PackedScene).instantiate()
+	add_child(main)
+	for i in main.get_child_count():
+		pieces.append([main.get_child(i).get_node("Rocha"), 1 << i])
+	region = (load("res://scenes/cave/region.res") as Image).get_data()
+	var t := load("res://scenes/cave/see.res") as Image
+	see = t.get_data().to_float32_array()
+	see_w = t.get_width()
 	for n: String in ["floor", "air"]:
 		var f := (load("res://scenes/cave/%s.res" % n) as Image).get_data().to_float32_array()
 		var to: Array = []
@@ -340,6 +367,37 @@ func _torches() -> void:
 
 
 # ------------------------------------------------------------------ jogo
+
+## So desenha os saloes que a camera pode ver de onde esta (colisao fica sempre).
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		show_from(cam.global_position)
+
+
+func seen_from(p: Vector3) -> int:
+	var i := roundi((p.x - OX - 1.0) / 4.0)
+	var j := roundi((p.z - OZ - 1.0) / 4.0)
+	if i < 0 or i >= see_w or j < 0 or j * see_w + i >= see.size():
+		return ALL
+	var m := int(see[j * see_w + i])
+	return m if m else ALL
+
+
+func show_from(p: Vector3) -> void:
+	var m := seen_from(p)
+	if m == showing:
+		return
+	showing = m
+	for e: Array in pieces:
+		(e[0] as Node3D).visible = (m & int(e[1])) != 0
+
+
+func place_name(p: Vector3) -> String:
+	var i := clampi(roundi((p.x - OX) / CELL), 0, gnx)
+	var j := clampi(roundi((p.z - OZ) / CELL), 0, gnz)
+	return REGIONS[region[j * (gnx + 1) + i]]
+
 
 func sample(x: float, z: float) -> Vector2:
 	return Vector2(ground(x, z), walk_dist(x, z))

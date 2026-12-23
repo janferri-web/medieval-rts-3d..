@@ -509,6 +509,8 @@ func _settings() -> Control:
 	list.add_child(label("Som", 32, PAPER, title))
 	for r: Array in [["Música", "Musica"], ["Ambiente", "Ambiente"], ["Efeitos", "Efeitos"], ["Vozes", "Vozes"]]:
 		list.add_child(_volume(r[0], r[1]))
+	list.add_child(label("Imagem", 32, PAPER, title))
+	list.add_child(_quality())
 	var air := Control.new()
 	air.custom_minimum_size.y = 10
 	list.add_child(air)
@@ -540,7 +542,7 @@ func _settings() -> Control:
 	last.add_child(anims)
 	var go := Button.new()
 	go.name = "TrocarMapa"
-	go.text = {"": "Visitar a Vila do Abrigo", "abrigo": "Visitar a caverna", "caverna": "Visitar o vale antigo", "pedras": "Voltar ao primeiro mapa"}[Game.map]
+	go.text = {"": "Visitar Rocca Bellavalle", "abrigo": "Visitar a caverna", "caverna": "Visitar o vale antigo", "pedras": "Voltar ao primeiro mapa"}[Game.map]
 	go.custom_minimum_size = Vector2(280, 64)
 	dress(go, bold, 23)
 	go.pressed.connect(func():
@@ -552,6 +554,57 @@ func _settings() -> Control:
 	var s := _scroll(list)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return s
+
+
+## Qualidade da imagem e medidor de desempenho.
+func _quality() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var picks: Array[Button] = []
+	var paint := func():
+		for i in picks.size():
+			dress(picks[i], bold, 23, "cheio" if i == Quality.level else "fino")
+	for i in Quality.NAMES.size():
+		var b := Button.new()
+		b.name = "Qualidade%d" % i
+		b.text = Quality.NAMES[i]
+		b.custom_minimum_size = Vector2(150, 64)
+		b.pressed.connect(func():
+			if i != Quality.level:
+				Meter.clear()  # nao mistura medicoes de qualidades diferentes
+			Quality.level = i
+			Quality.save()
+			Quality.apply(game.get_viewport(), game.valley)
+			paint.call()
+			game.sound.sfx.ui("ui_accept"))
+		row.add_child(b)
+		picks.append(b)
+	paint.call()
+	if game.valley == null:
+		return row
+	var m := Button.new()
+	m.name = "Medidor"
+	m.toggle_mode = true
+	m.button_pressed = Quality.meter
+	m.custom_minimum_size = Vector2(210, 64)
+	dress(m, bold, 23)
+	var say := func(): m.text = "Medidor:  %s" % ("ligado" if Quality.meter else "desligado")
+	say.call()
+	m.toggled.connect(func(on: bool):
+		Quality.meter = on
+		Quality.save()
+		game.set_meter(on)
+		say.call()
+		game.sound.sfx.ui("ui_accept"))
+	row.add_child(m)
+	var r := Button.new()
+	r.name = "VerMedicao"
+	r.text = "Ver medição"
+	r.custom_minimum_size = Vector2(180, 64)
+	dress(r, bold, 23)
+	r.pressed.connect(func(): add_child(Meter.sheet()))
+	row.add_child(r)
+	return row
 
 
 ## Linha de volume (fica guardada no celular).

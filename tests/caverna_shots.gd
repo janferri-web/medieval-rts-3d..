@@ -65,8 +65,11 @@ func run() -> void:
 	root.add_child(cam)
 	if "p" in want:
 		cam.far = 900.0
+		(game.valley as Caverna).show_from(Vector3.INF)
+		game.valley.set_process(false)
 		await fly("p1_planta", Vector3(-4, 212, -12.0), Vector3(-4.1, 0, -12.0))
 		await fly("p2_lago_alto", Vector3(-22, 16, -28), Vector3(6, 0, -70))
+	game.valley.set_process(true)
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

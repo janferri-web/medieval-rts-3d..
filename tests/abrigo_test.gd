@@ -1,5 +1,5 @@
 extends SceneTree
-## Percorre a Vila do Abrigo: ponte, portao, todas as ruas, gruta e pasto.
+## Percorre Rocca Bellavalle: ponte, portao, todas as ruas, gruta e pasto.
 ## Uso: godot --headless --fixed-fps 60 -s res://tests/abrigo_test.gd
 var game: Game
 var p: Player
