@@ -17,6 +17,7 @@ const NEAR := 46.0  # longe disso os bichos dormem
 
 var v: Abrigo
 var rocks: Array = []  # [centro, raio, altura]: os peixes desviam
+var quay := {}  # plantas e pedras do pe do muro, por tipo e trecho
 var silver: School
 var copper: Array[Dictionary] = []
 var copper_mm: MultiMesh
@@ -62,6 +63,9 @@ static func taken(q: Vector2, w: float) -> bool:
 	return false
 
 
+const QUAY_FACE := 1.0  # face de fora do muro do cais (z)
+
+
 func setup(map: Abrigo) -> void:
 	v = map
 	name = "Decoracao do rio"
@@ -71,6 +75,7 @@ func setup(map: Abrigo) -> void:
 	_cart()
 	ShipDecor.new(self)
 	TempleDecor.new().dress(self)
+	quay = QuayDecor.new(self).lots
 	beasts = Node3D.new()
 	add_child(beasts)
 	_animals()

@@ -285,6 +285,11 @@ static func crawler(id: String, body: float, stride: float) -> ShaderMaterial:
 	return material("crawl/" + id, CRAWL, id, {"body": body, "step_len": stride})
 
 
+## Touceiras baixas: a corrente do fundo mexe menos nelas.
+static func low_weed() -> ShaderMaterial:
+	return material("weed_low", WEED, "", {"sway": 0.09})
+
+
 static func weed() -> ShaderMaterial:
 	return material("weed", WEED, "", {"sway": 0.3})
 

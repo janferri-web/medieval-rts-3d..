@@ -205,6 +205,28 @@ func run() -> void:
 			if g in want:
 				for e: Array in shots[g]:
 					await dive(e[0], w * (e[1] as Vector3), w * (e[2] as Vector3))
+	if "u" in want or "U" in want:  # passagem do cais (R4)
+		var g := Abrigo.GATE_X
+		var f := RiverDecor.QUAY_FACE
+		var y := v.ground(g, f + 0.4)
+		var shots := {
+			"u": [["u1_do_rio", Vector3(g - 5, 1.7, 13), Vector3(g + 1, 1.2, 0)], ["u2_da_esquerda", Vector3(g - 7, 1.4, 2.2), Vector3(g + 1, 1.0, 0.4)], ["u3_da_direita", Vector3(g + 7, 1.4, 2.4), Vector3(g - 1, 1.0, 0.3)]],
+			"U": [["u4_frente", Vector3(g + 0.6, 1.5, 4.2), Vector3(g, 1.1, 0)], ["u5_volta", Vector3(g, 1.4, -3.2), Vector3(g, 1.2, 4)], ["u6_canto", Vector3(g - 3.6, 1.3, 2.0), Vector3(g + 0.4, 0.9, -1.0)]],
+		}
+		for k: String in shots:
+			if k in want:
+				for e: Array in shots[k]:
+					var a := e[1] as Vector3
+					var b := e[2] as Vector3
+					await dive(e[0], Vector3(a.x, y + a.y, f + a.z), Vector3(b.x, y + b.y, f + b.z))
+	if "k" in want:  # com o heroi, camera do jogo
+		var g := Abrigo.GATE_X
+		await swim("k1_ao_longo", Vector3(g - 8, -2.9, 3.4), Vector2(g + 6, 2.6), -0.05)
+		await swim("k2_de_volta", Vector3(g + 8, -2.9, 3.4), Vector2(g - 6, 2.6), -0.05)
+	if "K" in want:
+		var g := Abrigo.GATE_X
+		await swim("k3_na_boca", Vector3(g + 0.4, -3.0, 4.2), Vector2(g, -4), -0.05)
+		await swim("k4_outro_trecho", Vector3(-40, -2.9, 3.6), Vector2(-52, 2.2), -0.05)
 	if "x" in want:  # com o heroi e a camera do jogo
 		var w: Transform3D = v.built["templo"]
 		for e: Array in [["x1_heroi_arco", Vector3(0.0, 1.0, 3.4), Vector3(0, 0, -3.2)], ["x2_heroi_deusa", Vector3(-0.9, 0.9, -0.9), Vector3(0.3, 0, -3.1)], ["x3_heroi_jarro", Vector3(-0.75, 1.0, -1.75), Vector3(0.31, 0, -3.1)]]:

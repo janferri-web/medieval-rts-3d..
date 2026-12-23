@@ -91,7 +91,7 @@ const HALL := Vector3(0, 0.6, -35)  # doca escondida, embaixo da praca
 const CRYPT := Vector3(56, 16.5, -90)
 
 var river_mat: Material
-var holes: Array = []  # onde o chao se abre: [centro, raio, altura maxima (INF = so dentro do tubo)]
+var holes: Array = []  # onde o chao se abre: [centro, raio, altura maxima (INF = so dentro do tubo), aperto do corte]
 var aprons: Array = []  # soleiras das bocas: [ponto, meia largura, para dentro]
 var cellars: Array = []  # poroes: [de fora para dentro, centro, metade]
 var cuts: Array = []  # bocas no paredao: [centro, raio]
@@ -210,8 +210,8 @@ func _dig() -> void:
 	# doca escondida: do muro do cais, por baixo d'agua, ate um salao sob a praca
 	under.add("doca", [[HALL + Vector3(2.4, 0, 4.0), 4.4, 3.6], [HALL + Vector3(0, 0, -1), 5.4, 3.8], [HALL + Vector3(-1.5, 0, -6), 4.2, 3.4]], true)
 	under.tubes[-1]["caps"] = [0, -1]
-	under.add("doca", [[Vector3(GATE_X, -3.3, 2.0), 1.35, 2.4], [Vector3(GATE_X, -3.3, -10), 1.35, 2.4], [Vector3(8.0, -3.3, -18), 1.35, 2.6], [Vector3(6.0, -2.6, -21.5), 1.6, 3.4], [Vector3(3.0, 0.6, -28.6), 1.8, 3.2], [HALL + Vector3(1.6, 0, 2.6), 1.8, 3.2]], true)
-	holes.append([Vector2(GATE_X, -1.0), 4.5, QUAY - 0.4])
+	under.add("doca", [[Vector3(GATE_X, -3.3, 1.03), 1.35, 2.4], [Vector3(GATE_X, -3.3, -10), 1.35, 2.4], [Vector3(8.0, -3.3, -18), 1.35, 2.6], [Vector3(6.0, -2.6, -21.5), 1.6, 3.4], [Vector3(3.0, 0.6, -28.6), 1.8, 3.2], [HALL + Vector3(1.6, 0, 2.6), 1.8, 3.2]], true)
+	holes.append([Vector2(GATE_X, -1.0), 4.5, QUAY - 0.4, -0.3])  # corte folgado: nenhuma lasca do chao entra no tunel
 	# doca > porao da casa do poente
 	var a := house_at(7)
 	var hx: float = HOUSES[7][2] / 2.0
@@ -274,7 +274,7 @@ func _open_at(p: Vector3) -> bool:
 			if h[2] == INF:
 				if under.inside(p, 0.1) >= 0:
 					return true
-			elif p.y < h[2] and under.inside_plan(p, 0.05):
+			elif p.y < h[2] and under.inside_plan(p, h[3] if h.size() > 3 else 0.05):
 				return true
 	return super(p)
 
@@ -348,7 +348,8 @@ func sample(x: float, z: float) -> Vector2:
 		var edge := minf(-d, d + WIDE)
 		h = -(BED + ns * 0.7 + noise.get_noise_2d(x * 3.0 + 60.0, z * 3.0) * 0.5) * smoothstep(0.0, 9.0, edge)
 		if d > -14.0 and town > 0.0:  # fundo ja no pe do muro do cais
-			h = lerpf(h, minf(h, -3.6), town * (1.0 - smoothstep(134.0, 142.0, x)))
+			var silt := 0.27 * smoothstep(5.5, 1.5, absf(x - GATE_X)) * smoothstep(6.0, 2.0, z)  # areia ate a soleira da boca
+			h = lerpf(h, minf(h, -3.6 + silt), town * (1.0 - smoothstep(134.0, 142.0, x)))
 	else:
 		var f := -d - WIDE
 		h = minf(f * 0.4, 3.0) + smoothstep(8.0, 120.0, f) * (24.0 + ns * 22.0) + smoothstep(110.0, 420.0, f) * (30.0 + ns * 40.0)
@@ -1192,14 +1193,31 @@ func _claustro(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 
 # ------------------------------------------------------------------ orla e ponte
 
+## Face do muro na boca inundada: a mesma pedra do resto, com o vao no feitio
+## exato do tunel. Atras dela so ha o tunel: nada do muro aparece por dentro.
+func _gate_face(k: MeshKit, x: float) -> void:
+	var col := PALE.darkened(0.16)
+	var up := QUAY
+	var face := func(x0: float, x1: float, y0: float, y1: float, t0: float, t1: float) -> void:
+		k.quad(Vector3(x0, y0, 1.0), Vector3(x1, y1, 1.0), Vector3(x1, t1, 1.0), Vector3(x0, t0, 1.0), Vector3.BACK, col)
+	face.call(x - 3.025, x - 1.35, QUAY - 8.0, QUAY - 8.0, up, up)
+	face.call(x + 1.35, x + 3.025, QUAY - 8.0, QUAY - 8.0, up, up)
+	face.call(x - 1.35, x + 1.35, QUAY - 8.0, QUAY - 8.0, -3.3, -3.3)
+	var n := Underground.SIDES
+	for s in n - 1:
+		var q: Array = []
+		for i: int in [s + 1, s]:
+			var a := PI * i / (n - 1)
+			q.append(Vector2(x + signf(cos(a)) * pow(absf(cos(a)), 0.62) * 1.35, -3.3 + pow(maxf(sin(a), 0.0), 0.62) * 2.4))
+		if q[1].x - q[0].x > 0.001:
+			face.call(q[0].x, q[1].x, q[0].y, q[1].y, up, up)
+
+
 func _quays(k: MeshKit) -> void:
 	for i in 27:
 		var x := -80.0 + i * 6.0 + 1.0
 		if absf(x - GATE_X) < 0.1:  # boca inundada
-			for s: float in [-1.0, 1.0]:
-				k.box(Vector3(1.75, 8.0, 3.4), Vector3(x + s * 2.15, QUAY - 4.0, -0.7), PALE.darkened(0.16))
-			k.box(Vector3(2.7, QUAY + 0.95, 3.4), Vector3(x, (QUAY - 0.95) / 2.0, -0.7), PALE.darkened(0.16))
-			k.box(Vector3(2.7, 2.0, 3.4), Vector3(x, -4.33, -0.7), PALE.darkened(0.2))
+			_gate_face(k, x)
 		else:
 			k.box(Vector3(6.05, 8.0, 3.4), Vector3(x, QUAY - 4.0, -0.7), PALE.darkened(0.16))
 		k.box(Vector3(6.05, 0.4, 1.9), Vector3(x, QUAY + 0.02, 0.2), PALE.lightened(0.04))

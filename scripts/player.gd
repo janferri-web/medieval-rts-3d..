@@ -852,6 +852,8 @@ func _state_swim(delta: float) -> void:
 		vy = -SWIM_RISE
 	elif up or not diving or over < SWIM_FLOAT + 0.35:  # perto da superficie, boia sozinho
 		vy = clampf((over - SWIM_FLOAT) * 4.0, -SWIM_RISE, SWIM_RISE)
+	elif speed > 0.0 and is_on_wall():
+		vy = _slip_by(dir.normalized())
 	velocity.y = move_toward(velocity.y, vy, 9.0 * delta)
 	var anim := "Swim_Fwd" if speed > 0.0 else "Swim_Idle"
 	if anim != loco_anim:
@@ -860,6 +862,19 @@ func _state_swim(delta: float) -> void:
 	samurai.anim.speed_scale = 1.25 if speed > SWIM_SPEED else 1.0
 	# deitado, o corpo sobe para a flor da agua
 	samurai.position.y = move_toward(samurai.position.y, 0.9 if top and speed > 0.0 else 0.0, 1.6 * delta)
+
+
+## Nadando contra a quina de um vao ou uma pedra baixa: se ha passagem um pouco
+## acima ou abaixo, o corpo escorrega para la.
+func _slip_by(dir: Vector3) -> float:
+	for h: float in [-0.25, 0.25, -0.5, 0.5, -0.75, 0.75]:
+		var at := global_transform
+		if test_move(at, Vector3.UP * h):
+			continue
+		at.origin.y += h
+		if not test_move(at, dir * 0.4):
+			return signf(h) * 1.3
+	return 0.0
 
 
 ## Beira firme logo a frente? Entao sobe nela (cais, barco, margem de pedra).

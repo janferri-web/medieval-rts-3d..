@@ -392,7 +392,7 @@ func _plants() -> void:
 		list.append(at * Transform3D(Basis(Vector3.UP, deg_to_rad(e[3])) * Basis.from_scale(Vector3(1.7, 1.0, 1.7) * float(e[2]) * 0.8), BASE + Vector3(e[0], -0.02, e[1])))
 	for e: Array in [[5.3, 0.25, 0.4, 1.0], [-5.35, -3.75, 0.34, 2.0]]:
 		list.append(at * Transform3D(Basis(Vector3.UP, e[3]) * Basis.from_scale(Vector3(1.6, 1.0, 1.6) * float(e[2])), Vector3(e[0], FLOOR - 0.02, e[1])))
-	d._multi(RiverProps.ribbon_grass(9, 3, 1), list, null, 30.0, false)
+	d._multi(RiverProps.ribbon_grass(9, 3, 1), list, RiverProps.low_weed(), 30.0, false)
 	var weed: Array = []
 	for e: Array in [[1.72, 3.2, 0.24, 0.3], [2.32, 3.2, 0.17, -0.4], [-1.72, 3.2, 0.28, 0.1]]:
 		weed.append(at * Transform3D(Basis(Vector3.UP, e[3]).scaled(Vector3.ONE * float(e[2]) / 0.45), Vector3(e[0], e[1], 0.54)))
