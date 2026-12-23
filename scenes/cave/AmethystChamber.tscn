@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://scenes/cave/AmethystChamber_rock.res" id="1_nsx8c"]
+[ext_resource type="Shape3D" path="res://scenes/cave/AmethystChamber_col.res" id="2_n16jt"]
+
+[node name="AmethystChamber" type="Node3D" unique_id=603595123]
+
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=461987814]
+cast_shadow = 2
+mesh = ExtResource("1_nsx8c")
+
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=1875460765]
+
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=804309706]
+shape = ExtResource("2_n16jt")

@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://scenes/cave/Entrance_rock.res" id="1_7t8ir"]
+[ext_resource type="Shape3D" path="res://scenes/cave/Entrance_col.res" id="2_hj28p"]
+
+[node name="Entrance" type="Node3D" unique_id=407799694]
+
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1705568406]
+cast_shadow = 2
+mesh = ExtResource("1_7t8ir")
+
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=1572945939]
+
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=980066899]
+shape = ExtResource("2_hj28p")

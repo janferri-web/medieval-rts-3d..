@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://scenes/cave/AbandonedMine_rock.res" id="1_wmnim"]
+[ext_resource type="Shape3D" path="res://scenes/cave/AbandonedMine_col.res" id="2_byjsk"]
+
+[node name="AbandonedMine" type="Node3D" unique_id=1112370825]
+
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=344991105]
+cast_shadow = 2
+mesh = ExtResource("1_wmnim")
+
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=894626473]
+
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=2033771533]
+shape = ExtResource("2_byjsk")

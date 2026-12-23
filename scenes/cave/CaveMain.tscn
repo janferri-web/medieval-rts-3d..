@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/cave/Entrance.tscn" id="1_n0tba"]
+[ext_resource type="PackedScene" path="res://scenes/cave/SunlitGrotto.tscn" id="2_efx2m"]
+[ext_resource type="PackedScene" path="res://scenes/cave/AbandonedMine.tscn" id="3_0ir4h"]
+[ext_resource type="PackedScene" path="res://scenes/cave/AmethystChamber.tscn" id="4_5awcu"]
+[ext_resource type="PackedScene" path="res://scenes/cave/UndergroundPrison.tscn" id="5_f76bc"]
+[ext_resource type="PackedScene" path="res://scenes/cave/StalactiteGallery.tscn" id="6_stdkh"]
+[ext_resource type="PackedScene" path="res://scenes/cave/CreatureNest.tscn" id="7_5icys"]
+[ext_resource type="PackedScene" path="res://scenes/cave/UndergroundLake.tscn" id="8_b5437"]
+[ext_resource type="PackedScene" path="res://scenes/cave/BossSanctuary.tscn" id="9_s8ey1"]
+
+[node name="CaveMain" type="Node3D" unique_id=1958062882]
+
+[node name="Entrance" parent="." unique_id=407799694 instance=ExtResource("1_n0tba")]
+
+[node name="SunlitGrotto" parent="." unique_id=1159666205 instance=ExtResource("2_efx2m")]
+
+[node name="AbandonedMine" parent="." unique_id=1112370825 instance=ExtResource("3_0ir4h")]
+
+[node name="AmethystChamber" parent="." unique_id=603595123 instance=ExtResource("4_5awcu")]
+
+[node name="UndergroundPrison" parent="." unique_id=266476273 instance=ExtResource("5_f76bc")]
+
+[node name="StalactiteGallery" parent="." unique_id=653795652 instance=ExtResource("6_stdkh")]
+
+[node name="CreatureNest" parent="." unique_id=439450317 instance=ExtResource("7_5icys")]
+
+[node name="UndergroundLake" parent="." unique_id=1179146538 instance=ExtResource("8_b5437")]
+
+[node name="BossSanctuary" parent="." unique_id=145985623 instance=ExtResource("9_s8ey1")]

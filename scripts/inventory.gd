@@ -540,11 +540,11 @@ func _settings() -> Control:
 	last.add_child(anims)
 	var go := Button.new()
 	go.name = "TrocarMapa"
-	go.text = {"": "Visitar a Vila do Abrigo", "abrigo": "Visitar o vale antigo", "pedras": "Voltar ao primeiro mapa"}[Game.map]
+	go.text = {"": "Visitar a Vila do Abrigo", "abrigo": "Visitar a caverna", "caverna": "Visitar o vale antigo", "pedras": "Voltar ao primeiro mapa"}[Game.map]
 	go.custom_minimum_size = Vector2(280, 64)
 	dress(go, bold, 23)
 	go.pressed.connect(func():
-		Game.map = {"": "abrigo", "abrigo": "pedras", "pedras": ""}[Game.map]
+		Game.map = {"": "abrigo", "abrigo": "caverna", "caverna": "pedras", "pedras": ""}[Game.map]
 		get_viewport().disable_3d = false
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/main.tscn"))

@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[sub_resource type="Shader" id="Shader_qd284"]
+code = "shader_type spatial;
+render_mode diffuse_burley, specular_disabled;
+void vertex() { COLOR.rgb = pow(COLOR.rgb, vec3(2.2)); }
+void fragment() {
+	vec3 f = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	f *= sign(dot(f, VIEW));
+	NORMAL = normalize(mix(NORMAL, f, 0.7));
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 1.0;
+}
+"
+
+[resource]
+render_priority = 0
+shader = SubResource("Shader_qd284")

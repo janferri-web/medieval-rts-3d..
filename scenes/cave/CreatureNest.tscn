@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://scenes/cave/CreatureNest_rock.res" id="1_121tl"]
+[ext_resource type="Shape3D" path="res://scenes/cave/CreatureNest_col.res" id="2_crgfi"]
+
+[node name="CreatureNest" type="Node3D" unique_id=439450317]
+
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1231427637]
+cast_shadow = 2
+mesh = ExtResource("1_121tl")
+
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=504088578]
+
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=1125159911]
+shape = ExtResource("2_crgfi")
