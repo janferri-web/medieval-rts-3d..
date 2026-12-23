@@ -77,7 +77,13 @@ Ainda **sem custo nem recarga**: a barra de Vento e as regras vêm na próxima e
 
 ### Inventário e armas de arremesso
 
-O botão **Inventário** (no alto) pausa o jogo e mostra as armas de arremesso. Tocar
+A tela (`scripts/inventory.gd`) tem três abas: Itens, Golpes e Ajustes. O samurai aparece em 3D
+(arraste para girar) com a arma escolhida na mão; o mapa não é desenhado enquanto ela está aberta.
+Ícones: `tools/ui_icons.gd` (fotos dos modelos do jogo). Fundo e lua: `tools/ui_art.py`.
+Fonte: Shippori Mincho (licença OFL, em `assets/ui/OFL.txt`), só com as letras usadas.
+Fotos: `tests/inventory_shots.gd`.
+
+O botão **Inventário** (no alto) pausa o jogo e mostra as armas e as ervas. Tocar
 equipa: a **katana vai para a bainha** e a arma fica na **mão direita**. Tocar de novo
 guarda (a katana volta). Com uma arma equipada, □, △, a defesa e a Queda do Oni
 sacam a katana na hora; o ✦ guarda a katana e pega a arma de novo. A munição é limitada e volta cheia a cada onda (no Treino, 2,5 s depois de acabar).
@@ -124,7 +130,7 @@ Os inimigos levantam a espada para defender (golpe forte quebra a defesa),
 fazem animação de dano, caem com golpes fortes e levantam, e avisam com um
 brilho vermelho antes de atacar. No máximo 2 atacam ao mesmo tempo.
 
-O botão `Golpes` mostra essa lista no jogo.
+A aba `Golpes` do Inventário mostra essa lista no jogo.
 
 O joystick aparece onde o polegar encosta no lado esquerdo. Os golpes viram
 sozinhos para o inimigo (ou boneco) mais próximo à frente. No PC: WASD, J/I/K/L e botão
@@ -248,7 +254,7 @@ por som, sem repetir a mesma em seguida). Eles só escutam o jogo, não mudam na
 - **Terror:** `scripts/sound_fear.gd` limita sustos e detalhes (um susto e até três detalhes por sessão,
   nunca em luta). O gongo perto do pedestal da capela é só som, não há mecânica nele.
 - **Passos:** tocam quando o pé encosta no chão: terra, grama, madeira, pedra ou água.
-- **Inventário:** volumes de ambiente, efeitos e vozes, e a opção "Sustos reduzidos".
+- **Inventário → Ajustes:** volumes de música, ambiente, efeitos e vozes, e a opção "Sustos reduzidos".
 
 Arquivos: `tools/audio/pack.py` e depois `tools/audio/cinerea.py`. Teste: `tests/sound_test.gd`.
 Gravar e medir o som do jogo: `tests/sound_record.gd`.

@@ -41,9 +41,7 @@ var controls: TouchControls
 var hits := 0
 var help: Label
 var help_time := 9.0
-var moves_panel: PanelContainer
-var inv_panel: PanelContainer
-var inv_buttons := {}  # id do item -> Button
+var inv_panel: Inventory
 
 const MOVES := [
 	["□", "Ataque leve. No ritmo: combo de 3 golpes"],
@@ -375,84 +373,20 @@ func _on_attack_landed(_t: Node, power: float) -> void:
 	rig.add_shake(0.5 + 0.35 * power)
 
 
-func _toggle_moves() -> void:
-	moves_panel.visible = not moves_panel.visible
-	sound.sfx.ui("ui_accept" if moves_panel.visible else "ui_back")
-	help_time = 0.0
-	help.modulate.a = 0.0
-
-
 func _build_hud(layer: CanvasLayer) -> void:
 	var theme := Theme.new()
 	theme.default_font_size = 24
-	var top := HBoxContainer.new()
-	top.theme = theme
-	top.anchor_left = 1.0
-	top.anchor_right = 1.0
-	top.offset_left = -480
-	top.offset_right = -24
-	top.offset_top = 18
-	top.offset_bottom = 82
-	top.alignment = BoxContainer.ALIGNMENT_END
-	layer.add_child(top)
-	var anim_btn := Button.new()
-	anim_btn.text = "Animações"
-	anim_btn.custom_minimum_size = Vector2(170, 60)
-	anim_btn.focus_mode = Control.FOCUS_NONE
-	anim_btn.pressed.connect(func():
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
-	top.add_child(anim_btn)
-	var moves_btn := Button.new()
-	moves_btn.text = "Golpes"
-	moves_btn.custom_minimum_size = Vector2(130, 60)
-	moves_btn.focus_mode = Control.FOCUS_NONE
-	moves_btn.pressed.connect(_toggle_moves)
-	top.add_child(moves_btn)
-	top.move_child(moves_btn, 0)
-	var inv_btn := Button.new()
-	inv_btn.text = "Inventário"
-	inv_btn.custom_minimum_size = Vector2(170, 60)
-	inv_btn.focus_mode = Control.FOCUS_NONE
-	inv_btn.process_mode = Node.PROCESS_MODE_ALWAYS
-	inv_btn.pressed.connect(_toggle_inventory)
-	top.add_child(inv_btn)
-	top.move_child(inv_btn, 0)
-	top.offset_left = -700
-	_build_inventory(layer, theme)
-
-	moves_panel = PanelContainer.new()
-	moves_panel.theme = theme
-	moves_panel.visible = false
-	moves_panel.anchor_left = 0.5
-	moves_panel.anchor_right = 0.5
-	moves_panel.offset_left = -330
-	moves_panel.offset_right = 330
-	moves_panel.offset_top = 100
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.02, 0.02, 0.86)
-	sb.border_color = Color(0.6, 0.15, 0.1)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(18)
-	moves_panel.add_theme_stylebox_override("panel", sb)
-	moves_panel.gui_input.connect(func(e):
-		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
-			moves_panel.visible = false)
-	layer.add_child(moves_panel)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 26)
-	grid.add_theme_constant_override("v_separation", 8)
-	moves_panel.add_child(grid)
-	for m in MOVES:
-		var k := Label.new()
-		k.text = m[0]
-		k.add_theme_color_override("font_color", Color(1.0, 0.55, 0.4))
-		grid.add_child(k)
-		var d := Label.new()
-		d.text = m[1]
-		grid.add_child(d)
+	var bag := Button.new()
+	bag.text = "具  Inventário"
+	bag.anchor_left = 1.0
+	bag.anchor_right = 1.0
+	bag.offset_left = -236 - controls._safe_right
+	bag.offset_right = -24 - controls._safe_right
+	bag.offset_top = 18
+	bag.offset_bottom = 82
+	Inventory.dress(bag, Inventory.font("bold"), 24)
+	bag.pressed.connect(_toggle_inventory)
+	layer.add_child(bag)
 
 	var info := VBoxContainer.new()
 	info.theme = theme
@@ -544,7 +478,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	bb.add_child(boss_fill)
 
 	help = Label.new()
-	help.text = "Quadrado: ataque leve (combo)   Triângulo: ataque forte   X: pular   Bola: esquivar\nParado + Bola: defesa   X e Quadrado no ar: Queda do Oni   Botão Golpes: lista completa"
+	help.text = "Quadrado: ataque leve (combo)   Triângulo: ataque forte   X: pular   Bola: esquivar\nParado + Bola: defesa   X e Quadrado no ar: Queda do Oni   Lista completa de golpes no Inventário"
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.anchor_left = 0.0
 	help.anchor_right = 1.0
@@ -554,112 +488,19 @@ func _build_hud(layer: CanvasLayer) -> void:
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shadow(help)
 	layer.add_child(help)
-
-
-## Inventario: armas de arremesso. Tocar equipa (vai para a mao esquerda);
-## tocar de novo desequipa. O jogo fica pausado enquanto esta aberto.
-func _build_inventory(layer: CanvasLayer, theme: Theme) -> void:
-	inv_panel = PanelContainer.new()
-	inv_panel.theme = theme
-	inv_panel.visible = false
-	inv_panel.process_mode = Node.PROCESS_MODE_ALWAYS
-	inv_panel.anchor_left = 0.5
-	inv_panel.anchor_right = 0.5
-	inv_panel.offset_left = -360
-	inv_panel.offset_right = 360
-	inv_panel.offset_top = 88
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.03, 0.02, 0.02, 0.92)
-	sb.border_color = Color(0.75, 0.55, 0.2)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(20)
-	inv_panel.add_theme_stylebox_override("panel", sb)
+	inv_panel = Inventory.new()
+	inv_panel.game = self
+	inv_panel.closed.connect(_toggle_inventory)
 	layer.add_child(inv_panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	inv_panel.add_child(box)
-	var title := Label.new()
-	title.text = "Inventário  ·  armas de arremesso"
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color(0.96, 0.78, 0.36))
-	box.add_child(title)
-	var tip := Label.new()
-	tip.text = "Toque para equipar na mão esquerda. Toque de novo para guardar."
-	tip.add_theme_font_size_override("font_size", 20)
-	tip.add_theme_color_override("font_color", Color(0.8, 0.75, 0.7))
-	box.add_child(tip)
-	for id in Throwables.ORDER:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(680, 64)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(_on_inventory_pick.bind(id))
-		box.add_child(b)
-		inv_buttons[id] = b
-	var vols := GridContainer.new()
-	vols.add_theme_constant_override("h_separation", 24)
-	vols.columns = 2
-	vols.add_child(_volume_row("Música", "Musica"))
-	vols.add_child(_volume_row("Ambiente", "Ambiente"))
-	vols.add_child(_volume_row("Efeitos", "Efeitos"))
-	vols.add_child(_volume_row("Vozes", "Vozes"))
-	box.add_child(vols)
-	var close := Button.new()
-	close.text = "Fechar"
-	close.custom_minimum_size = Vector2(200, 60)
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(_toggle_inventory)
-	var last := HBoxContainer.new()
-	last.add_theme_constant_override("separation", 40)
-	last.add_child(close)
-	var soft := CheckButton.new()
-	soft.name = "SustosReduzidos"
-	soft.text = "Sustos reduzidos"
-	soft.custom_minimum_size = Vector2(300, 60)
-	soft.focus_mode = Control.FOCUS_NONE
-	soft.button_pressed = SoundDirector.reduced
-	soft.toggled.connect(func(on: bool):
-		SoundDirector.reduced = on
-		SoundDirector.save_volume()
-		sound.sfx.ui("ui_accept"))
-	last.add_child(soft)
-	box.add_child(last)
-
-
-## Linha de volume (fica guardada no celular).
-func _volume_row(text: String, bus: String) -> HBoxContainer:
-	SoundDirector.setup_buses()
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(84, 52)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(l)
-	var s := HSlider.new()
-	s.name = "Volume" + bus
-	s.max_value = 1.0
-	s.step = 0.05
-	s.value = SoundDirector.master[bus]
-	s.custom_minimum_size = Vector2(226, 52)
-	s.focus_mode = Control.FOCUS_NONE
-	s.value_changed.connect(func(v: float):
-		SoundDirector.master[bus] = v
-		SoundDirector.apply_volume())
-	s.drag_ended.connect(func(_c): SoundDirector.save_volume())
-	row.add_child(s)
-	return row
 
 
 func _toggle_inventory() -> void:
-	inv_panel.visible = not inv_panel.visible
-	sound.sfx.ui("ui_accept" if inv_panel.visible else "ui_back")
+	var on := not inv_panel.visible
+	sound.sfx.ui("ui_accept" if on else "ui_back")
 	help_time = 0.0
 	help.modulate.a = 0.0
-	moves_panel.visible = false
-	get_tree().paused = inv_panel.visible
-	_update_throw_ui()
+	get_tree().paused = on
+	inv_panel.open(on)
 
 
 func _on_inventory_pick(id: String) -> void:
@@ -688,12 +529,7 @@ func _update_throw_ui() -> void:
 	controls.throw_visible = eq != ""
 	controls.throw_count = int(player.ammo.get(eq, 0))
 	controls.queue_redraw()
-	for id in inv_buttons:
-		var b: Button = inv_buttons[id]
-		var d: Dictionary = Throwables.ITEMS[id]
-		var mark := "✔  " if id == eq else "     "
-		b.text = "%s%s      %d / %d%s" % [mark, d["name"], int(player.ammo.get(id, 0)), int(d["max"]), "      (equipado)" if id == eq else ""]
-		b.modulate = Color(1.0, 0.85, 0.45) if id == eq else Color.WHITE
+	inv_panel.refresh()
 
 
 func _shadow(l: Label) -> void:
