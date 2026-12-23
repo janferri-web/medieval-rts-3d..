@@ -106,15 +106,18 @@ func run() -> void:
 	check(await go(out.x, out.z), "navio: anda por dentro do porao")
 	await hold("cross", 150)
 	check(p.global_position.y > -1.7, "navio: sobe pela escotilha (%.2f)" % p.global_position.y)
-	# ruina: por baixo do arco
-	var c := Transform3D(Basis(Vector3.UP, 0.4), Vector3(Abrigo.RUIN.x, 0, Abrigo.RUIN.y))
+	# ruina: por baixo do arco e em volta da deusa
+	var c: Transform3D = v.built["templo"]
 	var a := c * Vector3(0, 0, 6)
 	p.global_position = Vector3(a.x, -2.6, a.z)
 	p.diving = true
 	await frames(20)
 	p.diving = true
-	var b := c * Vector3(0, 0, -6)
-	check(await go(b.x, b.z), "ruina: passa por baixo do arco")
+	var ok := true
+	for q: Vector2 in [Vector2(0, -1.3), Vector2(-2.3, -2.6), Vector2(-1.8, -5.2), Vector2(0, -6.0)]:
+		var b := c * Vector3(q.x, 0, q.y)
+		ok = await go(b.x, b.z) and ok
+	check(ok, "ruina: passa por baixo do arco e contorna a deusa")
 	# fim do mapa
 	for x: float in Abrigo.ENDS:
 		await put(Vector3(x - signf(x) * 5.0, -1.4, 25 - Abrigo.shore(x)))

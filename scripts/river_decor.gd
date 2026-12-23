@@ -29,6 +29,9 @@ var cray_mm: MultiMesh
 var roots: Array = []  # as raizes em arco (para testes)
 var beasts: Node3D
 var axe_at := Transform3D.IDENTITY  # onde o Machado do Leao espera (R2)
+var pearl_at: Transform3D  # dentro do jarro da deusa
+var temple: Node3D  # peixes do templo: acordam a parte
+var temple_fish: School
 var ship_fish: School
 var log_at := Transform3D.IDENTITY
 var awake := false
@@ -67,6 +70,7 @@ func setup(map: Abrigo) -> void:
 	_grass()
 	_cart()
 	ShipDecor.new(self)
+	TempleDecor.new().dress(self)
 	beasts = Node3D.new()
 	add_child(beasts)
 	_animals()
@@ -311,26 +315,26 @@ func _cart() -> void:
 
 # ------------------------------------------------------------------ bichos
 
-func _herd(id: String, n: int, mat: Material, reach: float) -> MultiMesh:
+func _herd(id: String, n: int, mat: Material, reach: float, to: Node3D = beasts, box := AABB(Vector3(-4, -6, 16), Vector3(86, 7, 46))) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.mesh = RiverProps.mesh(id)
 	mm.instance_count = n
 	# a caixa acompanha o grupo inteiro, senao somem na borda da tela
-	mm.custom_aabb = AABB(Vector3(-4, -6, 16), Vector3(86, 7, 46))
+	mm.custom_aabb = box
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("alcance", reach)
-	beasts.add_child(mi)
+	to.add_child(mi)
 	return mm
 
 
-func _school(n: int, r: RandomNumberGenerator, route: PackedVector2Array) -> School:
+func _school(n: int, r: RandomNumberGenerator, route: PackedVector2Array, to: Node3D = beasts, box := AABB(Vector3(-4, -6, 16), Vector3(86, 7, 46))) -> School:
 	var s := School.new()
-	s.mm = _herd("r1_peixe_prateado", n, RiverProps.swimmer("r1_peixe_prateado", 0.62), 40.0)
+	s.mm = _herd("r1_peixe_prateado", n, RiverProps.swimmer("r1_peixe_prateado", 0.62), 40.0, to, box)
 	s.route = route
 	var s0 := _on_route(route, 0.0)
 	for i in n:
@@ -354,6 +358,12 @@ func _animals() -> void:
 		ring.append(Vector2(p.x, p.z))
 	ship_fish = _school(4, r, ring)
 	ship_fish.pace = 0.4
+	temple = Node3D.new()
+	add_child(temple)
+	temple_fish = _school(4, r, TempleDecor.fish_route(v.built["templo"]), temple, AABB(Vector3(-82, -6, 10), Vector3(56, 7, 48)))
+	temple_fish.pace = 0.5
+	for i in 4:  # dois na frente, dois um pouco atras
+		temple_fish.slot[i].x = (0.7 if i < 2 else -0.9) + 0.25 * (i % 2)
 	copper_mm = _herd("r1_peixe_cobre", 5, RiverProps.swimmer("r1_peixe_cobre", 0.5), 40.0)
 	for i in 5:
 		var p := Vector3(17.0 + i * 0.5, -3.0, 33.8)
@@ -384,6 +394,10 @@ func _process(delta: float) -> void:
 	if cam == null or delta <= 0.0:
 		return
 	var c := cam.global_position
+	var dt := minf(delta, 0.05)
+	temple.visible = Vector2(c.x - Abrigo.RUIN.x, c.z - Abrigo.RUIN.y).length() < 34.0 and c.y < 12.0
+	if temple.visible:
+		_swim_silver(temple_fish, dt, _hero())
 	var d := Vector2(c.x - clampf(c.x, 9.0, 68.0), c.z - clampf(c.z, 26.0, 56.0)).length()
 	awake = d < NEAR and c.y < 12.0
 	beasts.visible = awake

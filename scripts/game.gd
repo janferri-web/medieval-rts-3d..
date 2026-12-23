@@ -49,6 +49,7 @@ var controls: TouchControls
 var hits := 0
 var help: Label
 var help_time := 9.0
+var stone_k := 0.0  # pedra do templo perto da camera
 var inv_panel: Inventory
 
 const MOVES := [
@@ -337,8 +338,10 @@ func _water_step(delta: float) -> void:
 	var c := rig.cam.global_position
 	var was := wet
 	wet = move_toward(wet, 1.0 if valley.water_y(c) > c.y else 0.0, delta * 6.0)
-	if wet != was:
-		SoundDirector.muffle(wet)
+	var stone := snappedf(valley.stone_near(c), 0.1) if wet > 0.0 else 0.0
+	if wet != was or stone != stone_k:
+		stone_k = stone
+		SoundDirector.muffle(wet, stone)
 	valley.under_water(wet)
 
 
@@ -375,6 +378,8 @@ func _room_for(id: String) -> bool:
 		return remedies < REMEDY_MAX
 	if Arms.ITEMS.has(id):
 		return not Arms.has(id)
+	if Materials.ITEMS.has(id):
+		return Materials.room(id)
 	return int(player.ammo.get(id, 0)) < int(Throwables.ITEMS[id]["max"])
 
 
@@ -394,6 +399,11 @@ func _take(l: Loot) -> Node3D:
 			if not Arms.has(id):
 				Arms.owned.append(id)  # guarda; a arma em uso continua a mesma
 			got.append(Arms.ITEMS[id]["name"])
+		elif Materials.ITEMS.has(id):
+			Materials.have[id] = Materials.count(id) + n
+			if l.look == "perola":
+				Materials.found["templo"] = true  # o jarro fica vazio nesta partida
+			got.append(Materials.ITEMS[id]["name"])
 		else:
 			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
 			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])

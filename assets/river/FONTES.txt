@@ -19,5 +19,12 @@ r2_leao_pequeno e um recorte do relevo do escudo.
 Consertos feitos aqui: letras da caixa apagadas, ferrugem dos baus escurecida e o
 leao do machado repetido no verso da lamina.
 
+R3, o templo (enviados pelo dono do projeto, com a origem que ele informou nas fichas):
+  r3_deusa_concha, r3_perola_deusa, r3_raiz_coluna, r3_raizes_arco, r3_fragmento_marmore
+  (as texturas do fragmento e da raiz da coluna trazem nomes da Poly Haven, CC0:
+  Marble Rock 02 e Bark Brown 02)
+r3_inscricoes.png foi desenhado aqui, por tools/river/inscricoes.py.
+Consertos feitos aqui: perola mais redonda, raiz da coluna engrossada e encostada no fuste.
+
 Capim-fita, flor flutuante, moedas, fivela e cacos sao feitos no proprio jogo.
 As malhas foram simplificadas e as texturas reduzidas por tools/river/prep.py.

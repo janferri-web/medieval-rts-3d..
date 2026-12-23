@@ -171,14 +171,15 @@ static func setup_buses() -> void:
 
 
 ## k = quanto a camera esta dentro d'agua (0 a 1).
-static func muffle(k: float) -> void:
+## stone = quao perto de uma coluna afundada ela esta.
+static func muffle(k: float, stone := 0.0) -> void:
 	for b: String in ["Cena", "Ambiente"]:
 		var i := AudioServer.get_bus_index(b)
 		var last := AudioServer.get_bus_effect_count(i) - 1
 		if last < 0 or not AudioServer.get_bus_effect(i, last) is AudioEffectLowPassFilter:
 			continue
 		AudioServer.set_bus_effect_enabled(i, last, k > 0.0)
-		(AudioServer.get_bus_effect(i, last) as AudioEffectLowPassFilter).cutoff_hz = lerpf(7000.0, 700.0, sqrt(k))
+		(AudioServer.get_bus_effect(i, last) as AudioEffectLowPassFilter).cutoff_hz = lerpf(7000.0, 700.0, sqrt(k)) * (1.0 - 0.35 * stone * k)
 
 
 ## Volume escolhido pelo jogador + recuo do momento. Zero e zero: nada reabre um canal mudo.
@@ -1023,6 +1024,8 @@ func on_loot(l: Loot) -> void:
 		sfx.at("rubble", at, 0.0, 1.4)
 	elif l.look == "erva":
 		sfx.at("cloth", at, 0.0, 1.3)
+	elif l.look == "perola":
+		sfx.at("cloth", at, -6.0, 1.5)
 	elif l.look in ["arma", "unica"]:
 		sfx.at("metal", at, 2.0, 1.2)
 	else:

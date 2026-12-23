@@ -442,7 +442,7 @@ func _items() -> Control:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(row)
-	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB]:
+	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB] + Materials.ITEMS.keys():
 		var s := Slot.new()
 		s.name = "Item_" + id
 		s.inv = self
@@ -710,6 +710,8 @@ func in_use(id: String) -> bool:
 func count(id: String) -> int:
 	if Arms.ITEMS.has(id):
 		return 1 if Arms.has(id) else 0
+	if Materials.ITEMS.has(id):
+		return Materials.count(id)
 	return game.remedies if id == HERB else int(game.player.ammo.get(id, 0))
 
 
@@ -736,6 +738,8 @@ func pick(id: String) -> void:
 
 ## O botao azul: equipar, guardar ou usar.
 func _act() -> void:
+	if Materials.ITEMS.has(picked):
+		return
 	if picked == HERB:
 		game.use_remedy()
 	elif Arms.ITEMS.has(picked):
@@ -751,7 +755,7 @@ func refresh() -> void:
 	var p := game.player
 	for s: Slot in slots.values():
 		s.queue_redraw()
-		s.visible = not Arms.ITEMS.has(s.id) or Arms.has(s.id)  # arma ainda nao achada nem aparece
+		s.visible = count(s.id) > 0 or not (Arms.ITEMS.has(s.id) or Materials.ITEMS.has(s.id))  # o que falta achar nem aparece
 	life.value = p.hp / Player.MAX_HP
 	life.text = "%d / %d" % [ceili(p.hp), int(Player.MAX_HP)]
 	ess.value = p.essence / Player.ESSENCE_MAX
@@ -759,9 +763,15 @@ func refresh() -> void:
 	life.queue_redraw()
 	ess.queue_redraw()
 	var arm: Dictionary = Arms.ITEMS.get(picked, {})
-	kind_l.text = arm["kind"] if arm else ABOUT[picked][0]
-	about_l.text = arm["about"] if arm else ABOUT[picked][1]
-	if arm:
+	var stuff: Dictionary = Materials.ITEMS.get(picked, {})
+	act.visible = stuff.is_empty()
+	var card := arm if arm else stuff
+	kind_l.text = card["kind"] if card else ABOUT[picked][0]
+	about_l.text = card["about"] if card else ABOUT[picked][1]
+	if stuff:  # so guardado: ainda nao ha receita de melhoria
+		name_l.text = stuff["name"]
+		stats.rows = []
+	elif arm:
 		var light := float(Player.ATTACKS["light1"]["power"]) * Enemy.DAMAGE_PER_POWER
 		var heavy := float(Player.ATTACKS["heavy"]["power"]) * Enemy.DAMAGE_PER_POWER
 		name_l.text = arm["name"]

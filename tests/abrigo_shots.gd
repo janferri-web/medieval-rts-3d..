@@ -193,6 +193,23 @@ func run() -> void:
 			if g in want:
 				for e: Array in shots[g]:
 					await dive(e[0], w * (e[1] as Vector3), w * (e[2] as Vector3))
+	if "y" in want or "Y" in want or "z" in want or "Z" in want:  # templo (R3), no espaco dele
+		var w: Transform3D = v.built["templo"]
+		var shots := {
+			"y": [["y1_chegada", Vector3(0.3, 1.9, 4.2), Vector3(0, 1.7, -3)], ["y2_arco", Vector3(0.4, 2.0, 1.0), Vector3(0, 1.5, -3.2)], ["y3_frente", Vector3(0.1, 1.9, -0.9), Vector3(0, 1.5, -3.2)]],
+			"Y": [["y4_jarro", Vector3(-1.35, 2.22, -1.6), Vector3(0.3, 1.45, -3.1)], ["y5_perola", Vector3(-0.35, 1.95, -2.35), Vector3(0.31, 1.47, -3.12)], ["y6_volta", Vector3(1.6, 2.0, -4.2), Vector3(-0.4, 1.6, 0)]],
+			"z": [["z1_colunas_esq", Vector3(-2.2, 1.6, 1.6), Vector3(-4.6, 1.3, -1.8)], ["z2_coluna3", Vector3(-2.6, 1.7, 4.9), Vector3(-4.6, 1.3, 3.4)], ["z3_coluna4", Vector3(6.4, 1.8, 5.4), Vector3(4.6, 1.4, 3.4)], ["z4_piso", Vector3(-0.5, 2.4, 0.2), Vector3(-0.4, 0.4, -1.5)]],
+			"Z": [["z5_coluna5", Vector3(-3.0, 2.0, -2.5), Vector3(-4.6, 1.9, -3.4)], ["z6_coluna6", Vector3(2.8, 1.9, -2.5), Vector3(4.6, 1.8, -3.4)], ["z7_fora", Vector3(-9.0, 2.6, 7.5), Vector3(0, 1.5, 0)], ["z8_raiz_arco", Vector3(-0.9, 2.6, 2.6), Vector3(-1.8, 2.8, 0.5)]],
+		}
+		for g: String in shots:
+			if g in want:
+				for e: Array in shots[g]:
+					await dive(e[0], w * (e[1] as Vector3), w * (e[2] as Vector3))
+	if "x" in want:  # com o heroi e a camera do jogo
+		var w: Transform3D = v.built["templo"]
+		for e: Array in [["x1_heroi_arco", Vector3(0.0, 1.0, 3.4), Vector3(0, 0, -3.2)], ["x2_heroi_deusa", Vector3(-0.9, 0.9, -0.9), Vector3(0.3, 0, -3.1)], ["x3_heroi_jarro", Vector3(-0.75, 1.0, -1.75), Vector3(0.31, 0, -3.1)]]:
+			var to := w * (e[2] as Vector3)
+			await swim(e[0], w * (e[1] as Vector3), Vector2(to.x, to.z), -0.12)
 	if "m" in want:  # o machado na mao e no cinto
 		Arms.owned = [Arms.KATANA, Arms.LION_AXE]
 		var p := game.player

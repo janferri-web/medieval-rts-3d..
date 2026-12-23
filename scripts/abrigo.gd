@@ -1322,6 +1322,8 @@ func _decor() -> void:
 	d.setup(self)
 	if not Arms.has(Arms.LION_AXE):  # um so por partida
 		loot_spots.append({"xf": d.axe_at, "look": "unica", "gifts": {Arms.LION_AXE: 1}})
+	if not Materials.found.has("templo"):
+		loot_spots.append({"xf": d.pearl_at, "look": "perola", "gifts": {Materials.PEARL: 1}})
 
 
 const STAIRS := [[-22.0, -1.0], [22.5, 1.0]]  # escadas do cais: [x do alto, para que lado descem]
@@ -1334,7 +1336,7 @@ func _river() -> void:
 	for s: Array in STAIRS:
 		_water_stairs(k, s[0], s[1])
 	_ship()
-	_sunken_ruin(k)
+	_sunken_ruin()
 	# pedras grandes do fundo: algumas chegam perto da superficie
 	var r := RandomNumberGenerator.new()
 	r.seed = 77
@@ -1444,22 +1446,23 @@ func _ship() -> void:
 
 
 ## Ruina afundada: piso de pedra, colunas (uma aparece acima d'agua) e arco.
-func _sunken_ruin(k: MeshKit) -> void:
-	var y := ground(RUIN.x, RUIN.y) - 0.1
-	var at := Transform3D(Basis(Vector3.UP, 0.4), Vector3(RUIN.x, y, RUIN.y))
-	k.xf = at
-	_mass(k, at, Vector3(12.0, 1.2, 9.0), Vector3(0, -0.2, 0), PALE.darkened(0.25))
-	var tall := [3.2, 1.4, 5.2, 2.6, 0.9, 3.4]
-	for i in 6:
-		var p := Vector3((i % 3 - 1) * 4.6, 0.4, -3.4 if i < 3 else 3.4)
-		k.cone(0.55, 0.5, tall[i], p, PALE.darkened(0.18), 10)
-		_solid_round(at * p, 0.52, tall[i])
-	_mass(k, at, Vector3(1.0, 2.9, 1.0), Vector3(-2.0, 1.8, 0), PALE.darkened(0.2))
-	_mass(k, at, Vector3(1.0, 2.9, 1.0), Vector3(2.0, 1.8, 0), PALE.darkened(0.2))
-	_mass(k, at, Vector3(5.0, 0.7, 1.0), Vector3(0, 3.55, 0), PALE.darkened(0.14))
-	k.xf = at * Transform3D(Basis(Vector3.BACK, PI / 2 - 0.05), Vector3(4.5, 0.95, 0.6))
-	k.cone(0.5, 0.5, 4.2, Vector3.ZERO, PALE.darkened(0.22), 10)  # coluna tombada
-	k.xf = Transform3D.IDENTITY
+## Quem vem das escadas do cais entra pelo arco de frente para a deusa.
+func _sunken_ruin() -> void:
+	var at := Transform3D(Basis(Vector3.UP, 0.4 + PI), Vector3(RUIN.x, ground(RUIN.x, RUIN.y) - 0.1, RUIN.y))
+	built["templo"] = at
+	TempleDecor.ruin(self, at)
+
+
+## 0 a 1: quanto a pedra mais proxima abafa o som debaixo d'agua.
+func stone_near(p: Vector3) -> float:
+	if not built.has("templo"):
+		return 0.0
+	var q: Vector3 = (built["templo"] as Transform3D).affine_inverse() * p
+	var k := 0.0
+	for e: Array in TempleDecor.COLUMNS:
+		if q.y < float(e[2]) + 0.6:
+			k = maxf(k, smoothstep(1.7, 0.8, Vector2(q.x - float(e[0]), q.z - float(e[1])).length()))
+	return k
 
 
 # ------------------------------------------------------------------ pasto e mata

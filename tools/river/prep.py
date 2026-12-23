@@ -30,6 +30,11 @@ SET = {
     "r2_bau_aberto": (3000, 1024, (1, 1, 1), "r2_bau"),
     "r2_algas_casco": (320, 64, (1, 1, 1), None),
     "r2_moedas_gemas": (2200, 512, (1, 1, 1), None),
+    "r3_deusa_concha": (10000, 2048, (1, 1, 1), None),
+    "r3_fragmento_marmore": (600, 512, (1, 1, 1), None),
+    "r3_raiz_coluna": (2600, 512, (1, 1, 1), None),
+    "r3_raizes_arco": (1312, 512, (1, 1, 1), None),
+    "r3_perola_deusa": (2000, 256, (1, 1, 1), None),
 }
 # pecas de ferro e ouro: levam tambem a textura de brilho (G aspereza, B metal)
 METAL = ["r2_machado_guerra", "r2_machado_leao", "r2_armadura", "r2_escudo_leao", "r2_moedas_gemas", "r2_leao_proa", "r2_bau_aberto"]
@@ -129,6 +134,77 @@ def emblem(ob, out):
 EMB_Y, EMB_Z = -0.03, 0.0
 
 
+def hug(ob, radius):
+    """A raiz veio como espiral solta: puxa cada trecho ate encostar num fuste de raio dado."""
+    v = np.array([q.co[:] for q in ob.data.vertices])
+    v0 = v.copy()
+    for i in range(len(v)):  # engrossa em volta do proprio miolo
+        near = np.linalg.norm(v0 - v0[i], axis=1) < 0.12
+        m = v0[near].mean(0)
+        v[i] = m + (v0[i] - m) * 1.7
+    best = None
+    for cx in np.linspace(-0.2, 0.2, 21):  # eixo em que a volta e mais redonda
+        for cy in np.linspace(-0.2, 0.2, 21):
+            s = np.hypot(v[:, 0] - cx, v[:, 1] - cy).std()
+            if best is None or s < best[0]:
+                best = (s, cx, cy)
+    v[:, 0] -= best[1]
+    v[:, 1] -= best[2]
+    r, t = np.hypot(v[:, 0], v[:, 1]), np.arctan2(v[:, 1], v[:, 0])
+    low = np.empty(len(v))
+    for i in range(len(v)):  # face interna perto deste ponto
+        d = np.abs((t - t[i] + np.pi) % (2 * np.pi) - np.pi) * r[i]
+        low[i] = r[np.hypot(d, v[:, 2] - v[i, 2]) < 0.13].min()
+    soft = np.empty(len(v))
+    for i in range(len(v)):
+        d = np.abs((t - t[i] + np.pi) % (2 * np.pi) - np.pi) * r[i]
+        soft[i] = low[np.hypot(d, v[:, 2] - v[i, 2]) < 0.1].mean()
+    out = radius - 0.012 + (r - soft)
+    print("raiz: raio interno", low.min().round(3), low.max().round(3), "->", out.min().round(3), out.max().round(3))
+    for q, a, b, z in zip(ob.data.vertices, out, t, v[:, 2]):
+        q.co = (a * np.cos(b), a * np.sin(b), z)
+
+
+def rounder(ob, k):
+    """Perola quase esferica."""
+    v = np.array([q.co[:] for q in ob.data.vertices])
+    v -= (v.max(0) + v.min(0)) / 2
+    r = np.linalg.norm(v, axis=1, keepdims=True)
+    v *= (1 - k) + k * np.median(r) / r
+    for q, p in zip(ob.data.vertices, v):
+        q.co = p
+
+
+def crumbs(ob, few):
+    """Tira farelos soltos, menores que `few` faces."""
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.remove_doubles(threshold=1e-5)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    import bmesh
+    b = bmesh.new()
+    b.from_mesh(ob.data)
+    seen, bad = set(), []
+    for f in b.faces:
+        if f in seen:
+            continue
+        isle, todo = [], [f]
+        seen.add(f)
+        while todo:
+            g = todo.pop()
+            isle.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in seen:
+                        seen.add(h)
+                        todo.append(h)
+        if len(isle) < few:
+            bad += isle
+    print("farelos", len(bad))
+    bmesh.ops.delete(b, geom=bad, context="FACES")
+    b.to_mesh(ob.data)
+
+
 def save(img, side, path):
     c = img  # uma copia perderia os consertos de cor
     c.scale(side, side)
@@ -184,7 +260,8 @@ for name, (tris, side, scale, tex) in SET.items():
         fix_color(name, col, next((i for i in bpy.data.images if "oak" in i.name), None))
     if name != "r2_bau_fechado":  # os dois baus dividem as texturas (o aberto traz tambem o forro)
         save(col, side, base + "_cor.jpg")
-        save(nor, side, base + "_relevo.jpg")
+        if nor:
+            save(nor, side, base + "_relevo.jpg")
         if name == "r2_bau_aberto":  # o forro e madeira: sem brilho de ferro
             m = pixels(met)
             u, w, du, dw = PATCH[name]
@@ -206,6 +283,12 @@ for name, (tris, side, scale, tex) in SET.items():
                 for l in p.loop_indices:
                     t = (co[ob.data.loops[l].vertex_index] - lo) / size
                     uv[l].uv = (u + t[ax[0]] * du, w + t[ax[1]] * dw)
+    if name == "r3_raiz_coluna":
+        hug(ob, 0.53)
+    if name == "r3_perola_deusa":
+        rounder(ob, 0.8)
+    if name == "r3_deusa_concha":
+        crumbs(ob, 40)
     if name == "r2_machado_leao":
         both_sides(ob)
     if name == "r2_escudo_leao":

@@ -613,6 +613,11 @@ func _solid(at: Transform3D, size: Vector3, p: Vector3, yaw := 0.0) -> void:
 	solids.add_child(cs)
 
 
+## Pedra que abafa o som debaixo d'agua (so no rio do Abrigo).
+func stone_near(_p: Vector3) -> float:
+	return 0.0
+
+
 func _solid_round(p: Vector3, r: float, h: float) -> void:
 	var cs := CollisionShape3D.new()
 	var s := CylinderShape3D.new()

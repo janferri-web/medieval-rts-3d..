@@ -9,7 +9,7 @@ const SIZE := 1.85  # tamanho na tela, igual para todos
 ## Pose inicial (graus).
 const POSE := {
 	"katana": Vector3(12, 0, -52), "machado_do_leao": Vector3(6, -14, -28), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
-	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0),
+	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0), "perola_deusa_aguas": Vector3(20, 35, 0),
 }
 
 var id := ""
@@ -25,6 +25,16 @@ static func raw(item: String) -> Node3D:
 		return load(Samurai.KATANA).instantiate()
 	if item == Arms.LION_AXE:
 		return Arms.axe()
+	if Materials.ITEMS.has(item):
+		var ball := Materials.model(item)
+		var mi := ball.get_child(0) as MeshInstance3D
+		var m := mi.material_override.duplicate() as StandardMaterial3D
+		m.albedo_color = Color(0.66, 0.62, 0.55)  # a vitrine e bem mais clara que o mapa
+		m.rim = 0.12
+		m.roughness = 0.42
+		m.metallic_specular = 0.45
+		mi.material_override = m
+		return ball
 	if item == HERB:
 		var h := Loot.herb_mesh(14, 0.34)
 		(h.material_override as StandardMaterial3D).albedo_color = Color(0.42, 0.42, 0.42)  # a vitrine e bem mais clara que o mapa
@@ -96,7 +106,7 @@ func show_item(item: String) -> void:
 	id = item
 	for c in get_children():
 		c.queue_free()
-	add_child(fitted(item, SIZE))
+	add_child(fitted(item, SIZE * (0.5 if Materials.ITEMS.has(item) else 1.0)))
 	reset()
 
 
