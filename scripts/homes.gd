@@ -8,7 +8,7 @@ const H1 := 2.5  # andar de cima
 const DEEP := 3.15  # fundura do porao
 const WARM := Color(0.62, 0.4, 0.26, 0.9)  # por do sol na janela
 const PLASTERED := Color(0.86, 0.77, 0.63, 0.4)
-const TILE := Color(0.62, 0.3, 0.2, 0.7)
+const TILE := Color(0.5, 0.29, 0.21, 0.7)
 const RED := Color(0.5, 0.12, 0.1, 0.4)
 
 var hw := 0.0

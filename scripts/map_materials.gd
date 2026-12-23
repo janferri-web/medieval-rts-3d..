@@ -275,19 +275,107 @@ void fragment() {
 }
 """
 
-static var clay := false  # cada mapa liga ou desliga ao ser criado
+## Etapa 2 (cor base): uma cor lisa para cada coisa, sem textura nem brilho.
+const FLAT_HEAD := """
+shader_type spatial;
+render_mode diffuse_burley, specular_disabled;
+varying vec3 wn;
+// um tom por lado, bem leve: as formas se leem tambem na sombra
+float side(vec3 n) {
+	return 0.88 + 0.16 * n.y + 0.09 * n.x + 0.06 * n.z;
+}
+vec3 srgb(vec3 c) {
+	// paleta sobria: um pouco menos de cor e de claridade
+	c = pow(c, vec3(2.2));
+	return mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * 0.72;
+}
+"""
+const FLAT_BUILD := FLAT_HEAD + """
+void vertex() {
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+}
+void fragment() {
+	ALBEDO = srgb(COLOR.rgb) * side(normalize(wn));
+	ROUGHNESS = 1.0;
+}
+"""
+const FLAT_TERRAIN := FLAT_HEAD + """
+void vertex() {
+	wn = NORMAL;
+}
+void fragment() {
+	vec3 n = normalize(wn);
+	vec3 c = mix(vec3(0.37, 0.37, 0.19), vec3(0.49, 0.43, 0.25), smoothstep(0.66, 0.7, COLOR.b));
+	c = mix(c, vec3(0.43, 0.34, 0.25), smoothstep(0.47, 0.53, COLOR.r));
+	c = mix(c, vec3(0.49, 0.45, 0.39), smoothstep(0.47, 0.53, COLOR.g));
+	c = mix(c, vec3(0.48, 0.44, 0.39), smoothstep(0.27, 0.3, 1.0 - n.y));
+	ALBEDO = srgb(c) * side(n);
+	ROUGHNESS = 1.0;
+}
+"""
+const FLAT_ROCKS := FLAT_HEAD + """
+void vertex() {
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+}
+void fragment() {
+	vec3 n = normalize(wn);
+	float moss = smoothstep(0.86, 0.89, n.y - (1.0 - COLOR.a) * 0.3) * step(0.02, COLOR.a);
+	ALBEDO = srgb(mix(COLOR.rgb * vec3(0.95, 0.9, 0.83), vec3(0.4, 0.39, 0.2), moss)) * side(n);
+	ROUGHNESS = 1.0;
+}
+"""
+## A folha certa sai do canto do atlas: 4 cores por imagem.
+const FLAT_LEAF := """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform sampler2D tex : source_color, repeat_disable, filter_linear_mipmap;
+uniform vec3 tone[4];
+void fragment() {
+	ALPHA = texture(tex, UV).a;
+	ALPHA_SCISSOR_THRESHOLD = 0.4;
+	int q = (UV.x > 0.5 ? 1 : 0) + (UV.y > 0.5 ? 2 : 0);
+	ALBEDO = pow(tone[q], vec3(2.2)) * 0.8 * mix(0.62, 1.05, COLOR.r);
+	ROUGHNESS = 1.0;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+}
+"""
+const FLAT_RIVER := """
+shader_type spatial;
+render_mode specular_disabled;
+void fragment() {
+	// duas cores: verde no raso, azul no fundo (vermelho da cor = metros / 10)
+	float k = smoothstep(0.1, 0.42, COLOR.r);
+	ALBEDO = pow(mix(vec3(0.17, 0.36, 0.34), vec3(0.06, 0.18, 0.27), k), vec3(2.2));
+	ALPHA = mix(0.5, 0.72, k);
+	ROUGHNESS = 1.0;
+}
+"""
+const FLAT := {"obras": FLAT_BUILD, "terreno": FLAT_TERRAIN, "pedras": FLAT_ROCKS, "folhas": FLAT_LEAF, "copas": FLAT_LEAF, "rio": FLAT_RIVER}
+const TONES := {
+	"folhas": [Vector3(0.18, 0.25, 0.18), Vector3(0.5, 0.37, 0.18), Vector3(0.35, 0.39, 0.21), Vector3(0.52, 0.46, 0.29)],
+	"copas": [Vector3(0.36, 0.36, 0.17), Vector3(0.38, 0.29, 0.38), Vector3(0.44, 0.42, 0.26), Vector3(0.24, 0.31, 0.17)],
+}
+
+## 0 = pronto; 1 a 8 = etapa de construcao do mapa. Cada mapa ajusta ao nascer.
+static var stage := 0
 static var _cache := {}
 
 
 static func _shader(id: String, code: String) -> ShaderMaterial:
-	if clay:
+	if stage == 1:
 		code = CLAY_LEAF if id in ["folhas", "copas"] else CLAY
-	var key := id + ("_cinza" if clay else "")
+	elif stage == 2:
+		code = FLAT[id]
+	var key := "%s_%d" % [id, stage]
 	if not _cache.has(key):
 		var sh := Shader.new()
 		sh.code = code
 		var m := ShaderMaterial.new()
 		m.shader = sh
+		if stage == 2 and TONES.has(id):
+			m.set_shader_parameter("tone", PackedVector3Array(TONES[id]))
 		if id == "folhas":
 			m.set_shader_parameter("tex", load(DIR + "foliage.png"))
 		elif id == "copas":

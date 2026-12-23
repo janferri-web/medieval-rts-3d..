@@ -7,9 +7,9 @@ extends Valley
 ##   Rio Largo no meio, com o naufragio no fundo -> ponte -> Pastagens (leste)
 ##
 ## Feito em etapas: 1 formas, 2 cor base, 3 textura, 4 brilho, 5 luz,
-## 6 nevoa, 7 agua e particulas, 8 acabamento. AGORA: etapa 1 (tudo cinza).
+## 6 nevoa, 7 agua e particulas, 8 acabamento. AGORA: etapa 2 (uma cor lisa em cada coisa).
 
-const STAGE := 1
+const STAGE := 2
 ## O rio: [z, centro x, meia largura].
 const RIV := [[-340, 60, 30], [-120, 34, 34], [-20, 20, 38], [60, 16, 40], [120, 14, 36], [170, 18, 26], [215, 24, 17], [260, 34, 12],
 	[320, 22, 11], [390, 40, 10], [520, 10, 10], [760, 60, 12]]
@@ -63,7 +63,7 @@ var blocks: Array = []  # [x, z, tamanho, giro, topo ou INF]
 
 
 func _init() -> void:
-	MapMaterials.clay = STAGE == 1
+	MapMaterials.stage = STAGE
 	ox = -170.0
 	oz = -40.0
 	gnx = 170
@@ -279,10 +279,10 @@ func _environment() -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.66, 0.71, 0.8)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.7, 0.76, 0.9)
-	e.ambient_light_energy = 0.42
+	e.ambient_light_color = Color(0.7, 0.76, 0.9) if STAGE == 1 else Color(0.95, 0.94, 0.95)
+	e.ambient_light_energy = 0.42 if STAGE == 1 else 0.6
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.fog_enabled = true
+	e.fog_enabled = STAGE == 1 or STAGE >= 6
 	e.fog_light_color = Color(0.5, 0.56, 0.68)
 	e.fog_density = 0.0016
 	e.fog_sky_affect = 0.0

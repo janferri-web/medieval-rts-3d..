@@ -189,7 +189,7 @@ O mapa e feito em 8 etapas, aprovadas uma por vez (`STAGE` em
 `scripts/pedras_altas.gd`):
 
 1. [x] Modelo: so as formas, tudo cinza
-2. [ ] Cor base
+2. [x] Cor base: uma cor lisa em cada coisa
 3. [ ] Textura
 4. [ ] Brilho (molhado, fosco)
 5. [ ] Luz (por do sol e tochas)

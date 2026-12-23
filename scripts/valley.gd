@@ -91,7 +91,7 @@ var wet_y := LAKE.y
 
 
 func _init() -> void:
-	MapMaterials.clay = false
+	MapMaterials.stage = 0
 
 
 func _ready() -> void:
