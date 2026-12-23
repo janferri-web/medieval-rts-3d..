@@ -79,7 +79,7 @@ func _gone(p: Vector3, t: int, floor_part: bool) -> bool:
 		if o != t and (tubes[o]["id"] == "gruta") == (tubes[t]["id"] == "gruta"):
 			if floor_part and t < o:
 				continue
-			if inside_one(p, o, (0.02 if floor_part else 0.3) if t > o else 0.06):
+			if inside_one(p, o, ((0.02 if tubes[t]["stone"] else 0.9) if floor_part else 0.3) if t > o else 0.06):
 				return true
 	return not floor_part and _in_well(p, float(tubes[t]["pts"][0].y) + 1.8)
 
@@ -230,21 +230,24 @@ func _tube(body: StaticBody3D, t: int) -> void:
 		for s in m:
 			var a := base + s
 			var b := base + (s + 1) % m
-			if ((vs[b] - vs[a]).cross(vs[o] - vs[a])).dot(nn[o]) < 0.0:
-				ix.append_array([a, b, o])
-			else:
-				ix.append_array([b, a, o])
+			ix.append_array([a, b, o])
 			faces.append_array([vs[a], vs[b], vs[o]])
 	var mi := MeshInstance3D.new()
 	if stone:
 		mi.mesh = kit.mesh()
 	else:
+		# a parede vale dos dois lados: onde o tubo alarga, um triangulo pode virar
+		var back := PackedInt32Array()
+		for i in range(0, ix.size(), 3):
+			back.append_array([ix[i], ix[i + 2], ix[i + 1]])
+		ix.append_array(back)
 		var k := RockKit.new()
 		k.v = vs
 		k.n = nn
 		k.c = cs
 		k.ix = ix
 		mi.mesh = k.mesh()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED  # o sol nao entra
 	map.add_child(mi)
 	_collide(body, faces)
 
