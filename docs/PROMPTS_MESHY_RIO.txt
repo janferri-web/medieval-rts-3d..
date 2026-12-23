@@ -1,0 +1,283 @@
+======================================================================
+SAMURAI SOMBRIO - PROMPTS PARA O MESHY - RIO (R1 A R4)
+======================================================================
+
+INSTRUÇÕES PARA O GPT
+
+Gere no Meshy os 24 modelos abaixo, um por vez, para um jogo de celular
+realista e sombrio, em ambiente medieval. Use o texto de PROMPT como está.
+Se o Meshy recusar pelo tamanho, encurte só os detalhes de desgaste e
+mantenha a forma, as medidas e a lista do que evitar (No / Not).
+
+1. Se possível, gere primeiro uma imagem com o prompt. Confira se o objeto
+   está inteiro e sozinho, e só então use Image to 3D.
+2. Ligue PBR. Textura de 2K. Exporte em GLB, com texturas embutidas.
+3. Use o número de faces indicado em cada modelo, em triângulos.
+4. Não faça rig nem animação.
+5. Comece pelo escudo. Use a imagem do leão dele como referência no leão
+   da proa, no machado, na armadura e nos baús. É o mesmo leão em todos.
+6. Salve com o nome exato do arquivo indicado.
+7. Veja CONFERIR em cada modelo. Se não atender, gere de novo.
+8. Mostre cada resultado antes de seguir para o próximo.
+
+ORDEM: primeiro escudo, leão da proa, machado, deusa e carpa. PARE e
+espere a aprovação desses cinco. Depois faça os demais na ordem do arquivo.
+
+NÃO GERAR: r1_capim_fita, r1_flor_flutuante, r2_algas_casco,
+r3_perola_deusa e r2_machado_guerra. Esses serão feitos no próprio jogo.
+R4 não tem modelos novos. Reutiliza pedra, capim, raízes e algas.
+
+
+======================================================================
+R1 - LEITO DO RIO
+======================================================================
+
+01. PEIXE PRATEADO
+Arquivo: r1_peixe_prateado.glb
+Faces: 2000   |   Tamanho no jogo: 15 cm
+CONFERIR: corpo reto, olho pequeno, nadadeiras finas e abertas.
+
+PROMPT:
+Photorealistic common bleak, small European river fish. Slender, laterally flattened body in a perfectly straight swimming pose. Pointed head with slightly upturned closed mouth, clearly defined gill cover, small natural eye with silver iris and black pupil set flush into the head. Fine overlapping silver scales with subtle blue-green sheen, visible lateral line, olive green back fading into a pearly white belly. Thin translucent grey fins with delicate rays: one short dorsal fin set far back, long anal fin, paired pectoral and pelvic fins, deeply forked tail with a few tiny nicks. Muted wet natural colors, natural history accuracy. Single animal, full body, plain grey background, even lighting. Side view. Not cartoon, no bulging eyes, no round balloon body, no base.
+
+----------------------------------------------------------------------
+
+02. PEIXE DE COBRE
+Arquivo: r1_peixe_cobre.glb
+Faces: 2500   |   Tamanho no jogo: 26 cm
+CONFERIR: corpo alto e achatado, escamas visíveis, olho natural.
+
+PROMPT:
+Photorealistic European rudd, freshwater fish. Deep oval body, strongly flattened sideways, perfectly straight swimming pose. Small head, upturned closed mouth, detailed gill cover, small natural eye with golden iris set flush into the head. Large overlapping copper bronze scales, each with a thin dark edge, clear curved lateral line, dark olive back, warm brassy flanks, pale cream belly. Dull brick red fins with visible rays and slightly worn edges: dorsal fin behind the middle, anal fin, paired pectoral and pelvic fins, forked tail. A few missing scales and faint scars. Muted wet natural colors, natural history accuracy. Single animal, full body, plain grey background, even lighting. Side view. Not cartoon, not a goldfish, no bulging eyes, no base.
+
+----------------------------------------------------------------------
+
+03. CARPA BRANCA ANCIÃ
+Arquivo: r1_carpa_branca.glb
+Faces: 6000   |   Tamanho no jogo: 1,80 m
+CONFERIR: aparência antiga e majestosa, corpo reto, cauda larga.
+
+PROMPT:
+Photorealistic ancient giant white carp, a legendary river creature. Long, heavy, muscular body in a perfectly straight swimming pose. Broad head with bony plates, thick lips, two pairs of short barbels, deep gill covers, small dark natural eyes with a pale ring. Large overlapping ivory scales with faint grey edges, some missing or scarred, old healed claw marks on one flank, thin traces of algae along the back. Long dorsal fin with a serrated first spine, strong pectoral fins, wide pale tail with slightly torn translucent edges and visible rays. Ghostly, wise, majestic, natural anatomy. Single animal, full body, plain grey background, even lighting. Side view. Not cartoon, not a koi with orange spots, no bulging eyes, no glow, no base.
+
+----------------------------------------------------------------------
+
+04. CÁGADO
+Arquivo: r1_cagado.glb
+Faces: 5000   |   Tamanho no jogo: casco de 28 cm
+CONFERIR: placas do casco separadas, quatro patas no chão, rabo curto.
+
+PROMPT:
+Photorealistic European pond turtle. Low domed oval shell with clearly separated scutes, fine growth rings, slightly raised keel, chipped rim, dark olive brown with tiny faded yellow specks, patches of thin algae film and dried mud. Wrinkled leathery dark skin with small yellow dots, short neck stretched forward, blunt head with small dark eyes and a closed horny beak. Four sturdy legs with overlapping scales, webbed feet and short claws flat on the ground, short thin tapered tail. Yellowish worn plastron visible at the shell edge. Calm natural resting pose, symmetrical. Single animal, full body, plain grey background, even lighting. Three-quarter view. Not cartoon, no smooth plastic shell, no long beak, no base.
+
+----------------------------------------------------------------------
+
+05. CARANGUEJO DE RIO
+Arquivo: r1_caranguejo.glb
+Faces: 4000   |   Tamanho no jogo: casco de 11 cm
+CONFERIR: duas pinças e oito patas, sem textura de madeira.
+
+PROMPT:
+Photorealistic European freshwater crab. Wide, flat, trapezoid shell with a finely granulated surface, shallow H-shaped groove in the center, small teeth along the front side edges. Two strong uneven front claws with toothed fingers and pale worn tips, exactly eight jointed walking legs spread sideways with sparse bristles and pointed ends touching the ground. Tiny black eyes on short stalks in sockets, small folded mouthparts. Dark olive brown shell, yellowish joints and underside, mud stains, mineral spots, slightly wet matte surface. Natural resting pose. Single animal, full body, plain grey background, even lighting. Three-quarter top view. Not cartoon, no wood grain texture, no large ball eyes, no base.
+
+----------------------------------------------------------------------
+
+06. LAGOSTIM
+Arquivo: r1_lagostim.glb
+Faces: 5000   |   Tamanho no jogo: 16 cm sem antenas
+CONFERIR: cor marrom, cauda segmentada, antenas curtas e grossas.
+
+PROMPT:
+Photorealistic noble crayfish, European freshwater crustacean. Straight body, rough carapace with pointed rostrum and a deep curved neck groove, segmented tail with overlapping plates ending in an open five-part fan. Two large broad claws pointing forward, covered in small bumps, with toothed inner edges and dull reddish undersides. Eight thin jointed walking legs touching the ground, tiny dark eyes on short stalks, two short thick antennae held close to the body. Very dark brown shell with olive tones, reddish joints, small scratches, mud and mineral deposits, slightly wet surface. Natural resting pose. Single animal, full body, plain grey background, even lighting. Three-quarter top view. Not bright red, not cooked, not cartoon, no base.
+
+----------------------------------------------------------------------
+
+07. RAIZ ARQUEADA DO BOSQUE
+Arquivo: r1_raiz_arqueada.glb
+Faces: 8000   |   Tamanho no jogo: 5,7 m de largura x 3,2 m de altura
+CONFERIR: vão do meio aberto e largo.
+
+PROMPT:
+Enormous ancient tree root forming a natural underwater arch, landmark of a drowned forest. Several thick twisted roots braided together, asymmetrical, with wide flared ends dividing into gripping smaller roots on both sides. One large clear open passage in the center, wide enough for a swimmer. Dark waterlogged bark with deep vertical cracks, knots, hollows, peeling strips exposing pale smooth wood, a few broken thin side roots. Soft uneven olive moss blending naturally on the upper surfaces, fine silt trapped in the grooves. Photorealistic, somber medieval game environment. Single object, plain grey background, even lighting. Front view. No leaves, no ground, no smooth tube shape, nothing inside the opening.
+
+----------------------------------------------------------------------
+
+08. TRONCO COM MUSGO
+Arquivo: r1_tronco_musgo.glb
+Faces: 4000   |   Tamanho no jogo: 3,3 m de comprimento
+CONFERIR: pontas lascadas, forma irregular, musgo natural.
+
+PROMPT:
+Fallen ancient oak log that spent decades on a river bed. Irregular, slightly bent trunk, thicker at one end, jagged splintered ends with torn wood fibers, one snapped branch stub, a small dark hollow with rotten edges. Deeply furrowed dark bark, large missing patches exposing pale grey-brown wood with cracks and insect grooves, bark lifting at the edges. Soft uneven olive moss growing along the top side and into the furrows, thin algae film, silt near the bottom. Photorealistic, somber medieval game environment. Single object, plain grey background, even lighting. Lying horizontally, three-quarter view. No leaves, no mushrooms, no clean saw cuts, no perfect cylinder, no ground.
+
+----------------------------------------------------------------------
+
+09. PEDRA DO RIO
+Arquivo: r1_pedra_rio.glb
+Faces: 1500   |   Tamanho no jogo: 1,2 m de largura
+CONFERIR: forma irregular, sem mancha verde recortada.
+
+PROMPT:
+Photorealistic natural river boulder, scanned rock look. Low, wide, asymmetrical shape softened by centuries of water, with one flatter top, one broken angular side and a shallow hollow. Grey limestone with subtle warm and cool variation, tiny pits, layered sediment lines, fine cracks, two thin pale mineral veins, a few fresh chipped edges. Thin dark green algae film only near the base and inside crevices, fading gradually into the stone, a faint pale waterline. Matte, slightly damp surface, muted colors. Single object, plain grey background, even lighting. Three-quarter view. No flat green patches, no smooth pebble shape, no other stones, no plants, no ground.
+
+----------------------------------------------------------------------
+
+10. CARROÇA DA PONTE
+Arquivo: r1_carroca_ponte.glb
+Faces: 10000   |   Tamanho no jogo: 3,8 m com as hastes
+CONFERIR: uma roda inteira e a outra claramente quebrada.
+
+PROMPT:
+Wrecked medieval two-wheeled merchant cart, sunk in a river for years. Open cargo box made of thick uneven oak planks with gaps, one missing side board and one hanging loose, sturdy axle and crossbeams, two long front shafts, one with a split tip. Left spoked wheel complete, right wheel clearly broken with a missing rim section and three snapped spokes. Hand-forged iron rims, brackets and nails, heavily rusted with orange stains running down the wood. Dark waterlogged planks with swollen grain, cracks, rounded worn edges, algae film and silt in the corners. Photorealistic, somber medieval game prop. Single object, plain grey background, even lighting. Three-quarter view. No horse, no cargo, no canopy, no ground.
+
+----------------------------------------------------------------------
+
+
+======================================================================
+R2 - NAVIO LEÃO DE BELLAVALLE
+======================================================================
+
+11. LEÃO DA PROA
+Arquivo: r2_leao_proa.glb
+Faces: 10000   |   Tamanho no jogo: cerca de 1 m
+CONFERIR: tem de ser leão, nunca urso; parte de trás plana.
+
+PROMPT:
+Medieval ship figurehead, bust of a fierce male lion carved from dark oak. Unmistakable feline anatomy: long strong muzzle, broad flat triangular nose, whisker pads, high cheekbones, heavy brow, deep-set piercing eyes, open snarling mouth with four carved fangs and tongue. Huge flowing mane in deep layered S-shaped locks sweeping backwards like waves, small rounded ears half hidden in it. Flat back for mounting on a ship bow. Visible chisel marks, long drying cracks, water-worn edges, dark algae in the grooves, traces of aged gold leaf only on the mane. Noble Gothic wood sculpture, menacing, photorealistic. Single object, plain grey background, even lighting. Three-quarter front view. Not a bear, not cute, no body, no paws.
+
+----------------------------------------------------------------------
+
+12. CAIXA DE CARGA
+Arquivo: r2_caixa_carga.glb
+Faces: 2500   |   Tamanho no jogo: 1,10 m de comprimento
+CONFERIR: aberta e vazia por dentro.
+
+PROMPT:
+Medieval merchant cargo crate from a shipwreck. Long rectangular open-top oak box, thick uneven hand-cut planks with small gaps, empty hollow interior with visible wall thickness, vertical corner posts and two reinforcing battens on the long sides. Hand-forged square iron nails, rusted corner brackets, frayed rope handles on both short ends, faint burned merchant mark shaped like a simple wave. Dark waterlogged wood with swollen grain, splits, one broken upper edge, gnawed corners, rust stains, pale silt in the grooves and thin algae near the base. Photorealistic, somber medieval game prop. Single object, plain grey background, even lighting. Three-quarter view from slightly above. No lid, no contents, no text, no ground.
+
+----------------------------------------------------------------------
+
+13. BARRIL
+Arquivo: r2_barril.glb
+Faces: 2500   |   Tamanho no jogo: 80 cm de altura
+CONFERIR: tábuas e aros com desgaste, tampas fechadas.
+
+PROMPT:
+Medieval oak wine barrel recovered from a shipwreck. Bulging body of slightly uneven curved staves with narrow gaps, one cracked stave and one chipped top edge, both round ends closed with recessed planks, a dark wooden plug on the side. Four hand-forged iron hoops with overlapping riveted joints, rusted, pitted and one slightly slipped out of place. Dark waterlogged wood with swollen grain, old wine stains, orange rust running down, small mineral crusts, silt lines and thin algae near the bottom. Photorealistic, somber medieval game prop. Single object, plain grey background, even lighting. Standing upright, three-quarter view. No text, no tap, no stand, no perfectly clean surface.
+
+----------------------------------------------------------------------
+
+14. ÂNFORA
+Arquivo: r2_anfora.glb
+Faces: 3000   |   Tamanho no jogo: 55 cm de altura
+CONFERIR: barro claro e fosco, boca aberta e oca.
+
+PROMPT:
+Ancient Mediterranean terracotta amphora recovered from the sea bed. Tall elegant body with rounded shoulders tapering to a small flat foot, narrow neck, two strong curved handles with finger grooves at the joints, open hollow mouth with thick chipped rim. Faded pale brown and dusty orange clay, fine horizontal wheel-turning lines, one worn dark painted band with a simple wave pattern on the shoulder. Hairline cracks, scraped areas, small white mineral crusts, a few tiny barnacle marks, grey silt in the recesses. Dry matte surface, photorealistic archaeological artifact. Single object, plain grey background, even lighting. Standing upright, front three-quarter view. Not bright red, not glossy, no stand.
+
+----------------------------------------------------------------------
+
+15. ESCUDO DO LEÃO
+Arquivo: r2_escudo_leao.glb
+Faces: 5000   |   Tamanho no jogo: 72 cm de altura
+CONFERIR: FAZER PRIMEIRO: o leão dele é a referência dos outros.
+
+PROMPT:
+Medieval knight heater shield, slightly curved thick oak board covered in cracked dark red painted leather. Large raised heraldic emblem in aged gold metal: majestic roaring male lion head seen from the front, strong muzzle, broad nose, fangs, stern brow, flowing mane of pointed curved locks forming a crown-like silhouette. Dark steel rim with evenly spaced domed rivets, thin engraved border of small waves. Deep sword cuts, dents, one split lower edge, peeling paint exposing wood, tarnish in the recesses, rust stains. Noble, menacing, photorealistic museum artifact. Single object, plain grey background, even lighting. Standing upright, exact front view. Not cartoon, not a bear, no text, no stand.
+
+----------------------------------------------------------------------
+
+16. MACHADO DO LEÃO (ARMA ÚNICA)
+Arquivo: r2_machado_leao.glb
+Faces: 8000   |   Tamanho no jogo: 75 cm de comprimento
+CONFERIR: leão dos dois lados, um só rubi, proporção real, cabo reto.
+
+PROMPT:
+Unique medieval one-handed battle axe of a noble house, realistic proportions. Large single bearded blade in dark forged steel with subtle layered pattern, bright worn cutting edge with small nicks, short faceted rear spike. On both sides of the blade, raised aged gold relief of a roaring lion head, its flowing mane merging into engraved curls, one small deep red ruby set in its forehead. Steel langets riveted along a perfectly straight dark ash shaft, thin gold rings, wine red leather grip with cross stitching, worn where the hand rests, small steel pommel. Heavy, elegant, battle-worn, photorealistic. Single weapon, vertical, exact side view, plain grey background. No glow, no oversized blade, no stand.
+
+----------------------------------------------------------------------
+
+17. ARMADURA VAZIA
+Arquivo: r2_armadura.glb
+Faces: 9000   |   Tamanho no jogo: tronco de um adulto
+CONFERIR: metal rígido, ombreiras no lugar, vazia por dentro.
+
+PROMPT:
+Empty late medieval Italian plate armor for an adult torso. Rounded breastplate with a central ridge and separate lower plate, matching backplate, rolled neck and arm edges, layered shoulder pauldrons correctly attached, short articulated plate skirt. Small engraved lion emblem on the chest, thin tarnished brass borders, worn brown leather straps with bronze buckles, visible rivets. Hollow neck and arm openings. Dark grey steel with hammered dents, blade scratches, pitted brown rust spreading from joints, water stains, dull tarnish. Crisp rigid metal shapes, photorealistic museum artifact. Single object, plain grey background, even lighting. Upright, front three-quarter view. No person, no helmet, no arms, no mannequin, no melted shapes.
+
+----------------------------------------------------------------------
+
+18. BAÚ FECHADO
+Arquivo: r2_bau_fechado.glb
+Faces: 6000   |   Tamanho no jogo: 85 cm de largura
+CONFERIR: tampa fechada, fechadura com o mesmo leão.
+
+PROMPT:
+Medieval noble treasure chest, closed. Rectangular body of thick dark oak planks, gently curved lid with visible board seams, broad iron bands wrapping lid and body, hand-forged domed rivets, reinforced corners, heavy ring handles on both sides, two rear hinges. Large front lock plate with a keyhole and a small aged gold relief of a roaring lion head with flowing mane. Low iron feet. Waterlogged wood with splits and rounded corners, pitted rust, orange stains running down, tarnished gold, silt and thin algae in the grooves. Rich but very old, photorealistic shipwreck prop. Single object, plain grey background, even lighting. Three-quarter front view. No treasure, no text, no ground.
+
+----------------------------------------------------------------------
+
+19. BAÚ ABERTO
+Arquivo: r2_bau_aberto.glb
+Faces: 7000   |   Tamanho no jogo: 85 cm de largura
+CONFERIR: usar a imagem do baú fechado como referência; vazio e fundo.
+
+PROMPT:
+The same medieval noble treasure chest as the reference, now open. Curved oak lid tilted about 70 degrees backwards on two iron hinges, deep empty hollow interior clearly visible, thick plank walls, remains of torn dark red cloth lining stuck to the inner edges. Broad iron bands with domed rivets, reinforced corners, ring handles on both sides, front lock plate with a small aged gold roaring lion head relief, broken latch. Waterlogged dark oak with splits, pitted rust, orange stains, silt in the corners. Same size and proportions, photorealistic shipwreck prop. Single object, plain grey background, even lighting. Three-quarter front view from slightly above. No treasure, no coins, no text, no ground.
+
+----------------------------------------------------------------------
+
+20. MOEDAS E GEMAS
+Arquivo: r2_moedas_gemas.glb
+Faces: 6000   |   Tamanho no jogo: 47 cm de largura
+CONFERIR: monte único, nenhuma moeda flutuando.
+
+PROMPT:
+Small low compact pile of medieval treasure. Many irregular hand-struck round coins in aged gold and tarnished silver, overlapping, leaning and resting on each other, uneven edges, worn reliefs of lions, crowns and crosses. Half buried among them, two deep red rubies, one emerald and one sapphire, small old-style cut gems with slightly worn facets and natural inclusions, plus one bent thin gold ring. Dark dirt in the recesses, scratches, dull patina, grains of sand between the coins. Rich muted colors, photorealistic archaeological find. One connected pile, three-quarter view from slightly above, plain grey background, even lighting. No floating coins, no chest, no glow, no toy gems, no readable text.
+
+----------------------------------------------------------------------
+
+
+======================================================================
+R3 - TEMPLO DA DEUSA DAS ÁGUAS
+======================================================================
+
+21. DEUSA DAS ÁGUAS
+Arquivo: r3_deusa_concha.glb
+Faces: 18000   |   Tamanho no jogo: cerca de 2,1 m de altura
+CONFERIR: rosto bonito e nítido; boca do jarro aberta, funda e vazia.
+
+PROMPT:
+Ancient marble statue of a serene water goddess seated inside a giant open scallop shell, its ribbed fan rising behind her like a throne. Large dominant figure. Beautiful calm classical face, clearly carved eyes, straight nose, soft lips, head slightly lowered. Very long wavy hair flowing over her shoulders like a river, thin wave-shaped diadem. Modest layered robes with deep realistic folds covering her body. Two well-formed hands hold a wide-mouthed jug on her lap, its opening large, deep, empty and tilted upward. Aged ivory marble, grey veins, fine cracks, chipped shell edges, water erosion, faint algae in deep folds. Photorealistic Hellenistic sculpture. Single object, front view, plain grey background. No pearl, no pedestal.
+
+----------------------------------------------------------------------
+
+22. FRAGMENTO DE MÁRMORE
+Arquivo: r3_fragmento_marmore.glb
+Faces: 1500   |   Tamanho no jogo: 60 cm de largura
+CONFERIR: canelura de coluna de um lado, quebra irregular do outro.
+
+PROMPT:
+Broken fragment of an ancient marble temple column. One side keeps worn vertical fluting and part of a carved band with a wave and crescent pattern, almost erased. Other sides show sharp irregular fracture surfaces with crystalline grain. Aged ivory marble, subtle grey veins, chipped edges, small pits, hairline cracks, faint traces of dull gold inside one carved line. Thin dark algae only inside cracks and lower recesses, fading gradually, grey silt in the flutes. Matte stone, photorealistic archaeological ruin piece. Single object, plain grey background, even lighting. Lying on its side, three-quarter view. No flat green patches, no rounded pebble shape, no readable text, no base.
+
+----------------------------------------------------------------------
+
+23. RAIZ ENROLADA NA COLUNA
+Arquivo: r3_raiz_coluna.glb
+Faces: 5000   |   Tamanho no jogo: 1,4 m de altura; vazio interno de 1,1 m de diâmetro
+CONFERIR: centro vazio e redondo, sem coluna.
+
+PROMPT:
+Thick ancient tree root growing in an open upright spiral, one and a half turns, as if it had wrapped for centuries around a wide round column that is now absent. Large empty cylindrical space in the center, wide gaps between the turns. Main root thick at the base and tapering upward, thinner side roots splitting off, crossing and gripping along the curve, flattened inner side. Dark waterlogged bark with deep cracks, knots, scars, peeling strips exposing paler wood, fine hanging root fibers, soft uneven olive moss in small natural areas. Photorealistic, somber medieval game environment. Single object, plain grey background, even lighting. Upright, front view. No column, no closed rings, no leaves, no ground, no smooth tube.
+
+----------------------------------------------------------------------
+
+24. RAÍZES PENDENTES DO ARCO
+Arquivo: r3_raizes_arco.glb
+Faces: 4000   |   Tamanho no jogo: 85 cm de altura (será ampliada no jogo)
+CONFERIR: tudo ligado, costas planas, pontas finas.
+
+PROMPT:
+Cluster of ancient tree roots hanging down a ruined stone wall. Wide flattened gnarled knot at the top, spreading like fingers, five to seven roots of different lengths and thickness descending, twisting around each other, dividing into thinner branches and fine pointed tips. Asymmetrical silhouette, one root clearly longer. Fairly flat back side for attaching to a wall. Dark brown waterlogged bark, fibrous stringy texture, deep cracks, small knots, peeling skin exposing pale wood, soft olive moss near the top, silt in the grooves. Photorealistic, somber medieval game environment. Single connected object, plain grey background, even lighting. Vertical, front view. No wall, no leaves, no loose pieces.
+
+----------------------------------------------------------------------
