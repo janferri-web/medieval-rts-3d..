@@ -52,8 +52,8 @@ const STREETS := [
 	[5.0, [[2, 42], [4, 51], [14, 57], [18, 62], [9, 71], [6.5, 80], [7.5, 88]]],
 	[3.4, [[8, 30], [14, 25.5], [30, 24.5], [54, 25], [60, 27], [57, 44], [46, 55], [28, 58], [18, 62]]], [3.4, [[57, 44], [69, 50], [70, 66], [72.5, 74]]],
 	[3.2, [[60, 27], [71, 37], [81.5, 37], [81.5, 53], [94, 55], [116, 60]]], [3.2, [[82, 37], [94, 40], [106, 44], [128, 36]]], [3.0, [[10, 24], [9, 8]]], [3.0, [[52, 24], [52, 6]]],
-	# do torreao ao pasto, pela encosta de mato
-	[3.6, [[-46, 93.5], [-60, 94.5], [-84, 100], [-106, 112], [-114, 130], [-104, 148], [-84, 154], [-40, 152], [20, 152], [60, 190], [90, 240]]],
+	# trilha do pasto, no alto: so se chega escalando
+	[3.6, [[-66, 114], [-62, 128], [-40, 150], [20, 152], [60, 190], [90, 240]]],
 	# outra margem: trilha na mata
 	[3.6, [[0, -66], [2, -78], [22, -88], [60, -92], [110, -86]]],
 ]
@@ -79,6 +79,7 @@ const ROCKS := [
 var outcrops: Array = []  # [centro, raios por angulo, altura do topo]
 var pads: Array = []  # [x, z, meia frente, meio fundo, cos, sin, altura]
 var roads: Array = []  # [a, ab, 1/len2, y0, dy, meia largura]
+var climbs: Array = []  # as subidas pelo paredao: pontos onde pisar
 var near := {}  # quadra de 16 m -> [ruas perto, casas perto]
 var built := {}  # nome -> transformacao do predio
 
@@ -133,7 +134,23 @@ static func open(x: float) -> float:
 
 
 func lip(x: float) -> float:
-	return 104.0 + noise.get_noise_2d(x * 1.2, 400.0) * 7.0 + maxf(x - 95.0, 0.0) * 0.36 - open(x) * 2.0
+	var bend := noise.get_noise_2d(x * 1.2, 400.0) * 7.0 * smoothstep(-46.0, -34.0, x)
+	return 104.0 + bend + maxf(x - 95.0, 0.0) * 0.36 - open(x) * 2.0
+
+
+## Paredoes dos lados da vila.
+func west(d: float) -> float:
+	return -86.5 + noise.get_noise_2d(d * 2.0, 210.0) * 5.0
+
+
+func east(d: float) -> float:
+	return 142.0 + noise.get_noise_2d(d * 2.0, 310.0) * (1.0 if d < 72.0 else 5.0)
+
+
+## Altura do alto do paredao: baixa perto do rio, sobe ate o pasto.
+func plateau(x: float, z: float) -> float:
+	var t := smoothstep(6.0, 98.0, -z - shore(x))
+	return lerpf(24.0, PASTURE, t) + noise.get_noise_2d(x, z) * 2.5 * smoothstep(110.0, 170.0, -z) + maxf(-z - 190.0, 0.0) * 0.05
 
 
 func _plan() -> void:
@@ -170,7 +187,7 @@ func _street_y(p: Vector2) -> float:
 	if p.x > 0.0 and p.x < 18.0 and -p.y > 60.0 and -p.y < 90.0:  # escadaria chega no nivel da abadia
 		return lerpf(relief(p.x, -p.y), 27.0, clampf((-p.y - 60.0) / 26.0, 0.0, 1.0) * smoothstep(18.0, 10.0, p.x))
 	if -p.y > 98.0:
-		return _table(-p.y, [[98, 30.0], [112, 38.0], [130, 48.0], [148, PASTURE], [400, PASTURE]])
+		return plateau(p.x, p.y)
 	return relief(p.x, -p.y)
 
 
@@ -216,14 +233,10 @@ func sample(x: float, z: float) -> Vector2:
 		if town < 1.0 or x > 80.0:  # margem natural fora do cais
 			var soft := maxf(1.0 - town, smoothstep(134.0, 142.0, x))
 			h = lerpf(h, minf(h, d * 0.35), soft)
-		# paredao na frente da vila, encosta de mato a oeste
-		var back := lip(x) + 1.5 + open(x) * DEEP
-		var wide := 2.0 + maxf(x - 150.0, 0.0) * 0.7
-		var up := smoothstep(back, back + wide, -z)
-		var wood := smoothstep(74.0, 150.0, -z + ns * 14.0)
-		up = lerpf(wood, up, smoothstep(-96.0, -80.0, x))
-		var top := PASTURE + ns * 2.5 * smoothstep(110.0, 170.0, -z) + maxf(-z - 190.0, 0.0) * 0.05
-		h = lerpf(h, top, up)
+		# paredao de pedra nos tres lados da vila
+		var side := minf(maxf(west(-z) - x, x - east(-z)), d - 6.0)
+		var behind := maxf(side, -z - lip(x) - open(x) * DEEP) - 1.5
+		h = lerpf(h, plateau(x, z), smoothstep(0.0, 2.0, behind))
 	elif d > -WIDE:
 		var edge := minf(-d, d + WIDE)
 		h = -6.5 * smoothstep(0.0, 14.0, edge)
@@ -303,24 +316,53 @@ func _water() -> void:
 
 # ------------------------------------------------------------------ paredao
 
+## Linha da borda do paredao: vem do rio, fecha a vila a oeste, passa pela gruta,
+## fecha a leste e volta ao rio. Cada ponto: [lugar, para o lado da vila, gruta].
+func _border() -> Array:
+	var rim: Array = []
+	for i in 27:
+		var x := -200.0 + i * 4.2
+		rim.append([Vector2(x, -shore(x) - 5.0 - noise.get_noise_2d(x * 3.0, 70.0) * 3.0), Vector2(0, 1), 0.0])
+	rim.append([Vector2(-87, -7), Vector2(0.7, 0.7), 0.0])
+	for i in 28:
+		var d := 10.0 + i * 3.2
+		rim.append([Vector2(west(d), -d), Vector2(1, 0), 0.0])
+	rim.append([Vector2(-83, -101), Vector2(0.7, 0.7), 0.0])
+	for i in 74:
+		var x := -80.0 + i * 3.0
+		rim.append([Vector2(x, -lip(x)), Vector2(0, 1), open(x)])
+	rim.append([Vector2(141, -119), Vector2(-0.7, 0.7), 0.0])
+	for i in 27:
+		var d := 115.0 - i * 3.2
+		rim.append([Vector2(east(d), -d), Vector2(-1, 0), 0.0])
+	rim.append([Vector2(143.5, -29.5), Vector2(-0.7, 0.7), 0.0])
+	for i in 8:
+		var x := 147.0 + i * 4.2
+		rim.append([Vector2(x, -shore(x) - 5.0 - noise.get_noise_2d(x * 3.0, 70.0) * 3.0), Vector2(0, 1), 0.0])
+	return rim
+
+
 ## Uma folha de rocha: sobe do chao, dobra para dentro no teto da gruta e volta
 ## para a borda do pasto. Fora da gruta e um paredao reto com barrigas.
 func _cliff() -> void:
 	var k := MeshKit.new()
 	var faces := PackedVector3Array()
 	var cols: Array = []
-	var x := -92.0
-	while x < 178.0:
-		var p := open(x)
-		var c := lip(x)
-		var fade := smoothstep(-92.0, -76.0, x)
-		var low := hill(minf(c, 112.0)) - 3.0
+	var rim := _border()
+	for e: Array in rim:
+		var o: Vector2 = e[0]
+		var n: Vector2 = e[1]
+		var p: float = e[2]
+		var front := o + n * 4.0
+		var low := (hill(-o.y) if p > 0.0 else ground(front.x, front.y)) - 3.0
+		var top := plateau(o.x, o.y)
+		var calm := 0.35 if _calm(o) else 1.0
 		var ceil_y := lerpf(low + 3.0, 50.5, pow(p, 0.8)) if p > 0.0 else low + 3.0
 		var pts := PackedVector3Array()
 		var at := func(inn: float, y: float, rough: float) -> void:
-			var b := noise.get_noise_3d(x * 3.2, y * 4.0, 50.0) * 5.0 + absf(noise.get_noise_2d(x * 5.5, 900.0 + y)) * 3.0
-			var zz := c + inn - b * rough
-			pts.append(Vector3(x, y, -lerpf(c + 14.0, zz, fade)))
+			var b := noise.get_noise_3d(o.x * 3.2, y * 4.0, o.y * 3.2) * 5.0 + absf(noise.get_noise_2d((o.x + o.y) * 5.5, 900.0 + y)) * 3.0
+			var q := o - n * (inn - b * rough * calm)
+			pts.append(Vector3(q.x, y, q.y))
 		at.call(DEEP * p, low, 0.2)
 		at.call(DEEP * p * 0.98, low + 3.0 + 4.0 * p, 0.3)
 		for i in 5:  # teto em abobada
@@ -328,31 +370,85 @@ func _cliff() -> void:
 			at.call(DEEP * p * cos(f * PI / 2), lerpf(low + 3.0 + 4.0 * p, ceil_y, sin(f * PI / 2)), 0.45)
 		for i in 8:
 			var f := i / 7.0
-			at.call(-2.6 * p * (1.0 - f) - sin(f * PI) * 1.2, lerpf(ceil_y, PASTURE - 0.6, f), 1.0 - 0.6 * f * f)
-		var edge: Vector3 = pts[-1]
-		pts.append(Vector3(x, PASTURE + 0.12, edge.z - 2.2))
-		pts.append(Vector3(x, PASTURE + 0.12, minf(-(c + DEEP * p + 5.0), edge.z - 4.0)))
+			at.call(-2.6 * p * (1.0 - f) - sin(f * PI) * 1.2, lerpf(ceil_y, top - 0.6, f), 1.0 - 0.6 * f * f)
+		var edge := Vector2(pts[-1].x, pts[-1].z)
+		for back: float in [2.2, maxf(4.5, DEEP * p + 5.0 + (edge - o).dot(n))]:
+			var q := edge - n * back
+			pts.append(Vector3(q.x, plateau(q.x, q.y) + 0.12, q.y))
 		cols.append(pts)
-		x += 3.0
 	for i in cols.size() - 1:
 		var a: PackedVector3Array = cols[i]
 		var b: PackedVector3Array = cols[i + 1]
+		var n: Vector2 = rim[i][1]
 		for r in a.size() - 1:
 			var tone := noise.get_noise_2d(i * 19.0, r * 31.0) * 0.32
 			var col := GOLD.lightened(tone) if tone > 0.0 else GOLD.darkened(-tone)
-			var out := Vector3(0, 0.1, 1)
+			var out := Vector3(n.x, 0.1, n.y)
 			if r >= a.size() - 3:
 				col = Color(0.4, 0.44, 0.22, 0.0)
-				out = Vector3(0, 1, 0.4)
-			elif r >= 1 and r < 7:
+				out = Vector3(n.x * 0.4, 1, n.y * 0.4)
+			elif r >= 1 and r < 7 and rim[i][2] > 0.0:
 				out = Vector3(0, -1, 0.5)
 				col = col.darkened(0.3)
 			k.quad(a[r], b[r], b[r + 1], a[r + 1], out, col)
 			faces.append_array([a[r], b[r], b[r + 1], a[r], b[r + 1], a[r + 1]])
+	# as duas subidas: rocha sobre rocha, em zigue-zague
+	_climb(k, Vector2(-53, -99.2), Vector2(-1, 0), Vector2(0, -1), 8)
+	_climb(k, Vector2(138.4, -42), Vector2(0, -1), Vector2(1, 0), 7)
 	_add_far(k)
 	var body := StaticBody3D.new()
 	add_child(body)
 	Underground._collide(body, faces)
+
+
+## Trechos de paredao liso onde ficam as subidas.
+func _calm(p: Vector2) -> bool:
+	return (p.x > -80.0 and p.x < -46.0 and p.y < -88.0) or (p.x > 128.0 and p.y < -34.0 and p.y > -68.0)
+
+
+## Escada de pedras soltas ate o alto. `last` = comeco da fileira de cima,
+## encostada no paredao; as de baixo ficam cada uma 2,6 m mais para fora.
+func _climb(k: MeshKit, last: Vector2, along: Vector2, inward: Vector2, per: int) -> void:
+	const RISE := 0.95
+	const STEP := 2.35
+	var end := last + inward * 5.0
+	var top := 0.0
+	var low := 0.0
+	var runs := 1
+	var n := 0
+	for i in 12:  # quantas fileiras cabem daqui ate o alto
+		top = plateau(end.x, end.y)
+		var foot := last - inward * 2.6 * (runs - 1)
+		low = ground(foot.x, foot.y)
+		n = ceili((top - low - 0.2) / RISE)
+		var j := (n - 1) % per
+		end = last + inward * 5.0 + along * STEP * (j if (n - 1) / per % 2 == 0 else per - 1 - j)
+		runs = maxi(runs, ceili(float(n) / per))
+	var rise := (top - low - 0.18) / n
+	var way: Array[Vector3] = []
+	for i in n:
+		var run := i / per
+		var j := i % per if run % 2 == 0 else per - 1 - i % per
+		var q := last - inward * 2.6 * (runs - 1 - run) + along * STEP * j
+		way.append(Vector3(q.x, low + 0.3 + rise * (i + 1), q.y))
+	var tip := way[-1]
+	for i in 2:
+		way.append(Vector3(tip.x + inward.x * 2.3 * (i + 1), top + 0.12, tip.z + inward.y * 2.3 * (i + 1)))
+	for i in way.size():
+		var q := way[i]
+		var foot := minf(ground(q.x, q.z), low) - 1.0
+		var y := q.y
+		while y > foot:  # blocos empilhados, cada um de um jeito
+			var tall := minf(rng.randf_range(1.3, 3.4), y - foot + 0.1)
+			var tone := rng.randf_range(-0.2, 0.2)
+			var col := GOLD.lightened(tone) if tone > 0.0 else GOLD.darkened(-tone)
+			var deep := q.y - y  # os de baixo podem sobrar mais para fora
+			var r := rng.randf_range(1.5, 1.75) if deep < 8.0 else rng.randf_range(1.6, 2.5)
+			var off := Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2)) * (0.3 if deep < 8.0 else 2.0)
+			k.cone(r * rng.randf_range(1.0, 1.2), r, tall, Vector3(q.x, y - tall, q.z) + off, col, rng.randi_range(5, 7), rng.randf() * TAU)
+			y -= tall
+		_solid_round(Vector3(q.x, foot, q.z), 1.5, q.y - foot)
+	climbs.append(way)
 
 
 ## Ate onde a rocha pode ir nesta direcao: para na rua, na praca e na frente
@@ -362,7 +458,7 @@ func _room(c: Vector2, a: float, most: float) -> float:
 	var r := 0.0
 	while r < most:
 		var p := c + dir * (r + 0.5)
-		if _road_dist(p.x, p.y).x < 0.5 or Vector2(p.x, p.y + 36.0).length() < 13.5 or (p.y > -5.0 and p.x > -70.0):
+		if _calm(p) or _road_dist(p.x, p.y).x < 0.5 or Vector2(p.x, p.y + 36.0).length() < 13.5 or (p.y > -5.0 and p.x > -70.0):
 			break
 		var hit := false
 		for q: Array in _near(p.x, p.y)[1]:
@@ -1045,8 +1141,8 @@ func _pasture() -> void:
 	var at := Transform3D(Basis(Vector3.UP, 0.15), Vector3(16, ground(16, -133), -133))
 	_casa(k, at, 13.0, 8.0, 5.0, true)
 	var prev := Vector3.ZERO
-	for i in 58:  # cerca na beira do paredao
-		var x := -80.0 + i * 3.6
+	for i in 46:  # cerca na beira do paredao
+		var x := -42.0 + i * 3.6
 		var z := -(lip(x) + 9.0 + 2.0 * sin(x * 0.05))
 		var p := Vector3(x, maxf(ground(x, z), PASTURE), z)
 		k.box(Vector3(0.24, 1.6, 0.24), p + Vector3.UP * 0.7, WOOD_OLD)
@@ -1086,8 +1182,8 @@ func _nature() -> void:
 				continue
 			_wood(groups, x, z, dens)
 			continue
-		elif x < -84.0:
-			if -z > 150.0 or rng.randf() > 0.5:
+		elif x < west(-z) + 3.0 or x > east(-z) - 3.0:  # mata no alto dos paredoes laterais
+			if d < 12.0 or (x > west(-z) - 5.0 and x < east(-z) + 5.0) or -z > 150.0 or rng.randf() > 0.3:
 				continue
 			_wood(groups, x, z, dens)
 			continue
@@ -1099,7 +1195,7 @@ func _nature() -> void:
 				continue
 			if d < 16.0 and x > -84.0 and x < 80.0:
 				continue
-			if _rock_dist(x, z) < 1.0:
+			if _rock_dist(x, z) < 1.0 or _calm(Vector2(x, z)):
 				continue
 			s = rng.randf_range(0.5, 1.0) if pad > 3.5 and road > 3.0 else rng.randf_range(0.28, 0.45)
 			_add_group(groups, "carvalho", Vector3(x, ground(x, z) - 1.5 * s, z), s, Vector3(1, 0.85, 1), 48.0)
@@ -1119,12 +1215,12 @@ func _nature() -> void:
 	_add_group(groups, "carvalho", Vector3(-24, ground(-24, -130) - 0.6, -130), 3.9, Vector3(1.25, 0.85, 1.25), 48.0)
 	_solid_round(Vector3(-24, ground(-24, -130), -130), 1.6, 6.0)
 	# mata na borda e nas saliencias do paredao
-	var x := -84.0
-	while x < 160.0:
+	var x := -80.0
+	while x < 138.0:
 		if rng.randf() < 0.75:
 			var s := rng.randf_range(0.3, 0.7)
 			_add_group(groups, "carvalho", Vector3(x, PASTURE - 1.6 * s, -(lip(x) + rng.randf_range(1.0, 5.0))), s, Vector3(1, 0.7, 1), 48.0)
-		if open(x) == 0.0:
+		if open(x) == 0.0 and not _calm(Vector2(x, -100.0)):
 			for i in 2:
 				var s := rng.randf_range(0.6, 1.2)
 				var z := -(lip(x) - rng.randf_range(4.0, 11.0))

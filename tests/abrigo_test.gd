@@ -59,6 +59,29 @@ func walk(at: Transform3D, pts: Array) -> bool:
 func ground_at(q: Vector2) -> Vector3:
 	return Vector3(q.x, v.ground(q.x, q.y), q.y)
 
+## Sobe de pedra em pedra, pulando quando trava.
+func climb(way: Array) -> bool:
+	for i in range(1, way.size()):
+		var q: Vector3 = way[i]
+		var ok := false
+		for t in 150:
+			var to := Vector2(q.x - p.global_position.x, q.z - p.global_position.z)
+			if p.is_on_floor() and p.global_position.y > q.y - 0.3 and to.length() < 1.1:
+				ok = true
+				break
+			game.rig.yaw = atan2(to.x, to.y) + PI
+			p.controls.move = Vector2(0, -1) if to.length() > 0.4 else Vector2.ZERO
+			if p.is_on_floor() and p.global_position.y < q.y - 0.3 and to.length() < 1.9:
+				p._start_jump()
+			await physics_frame
+		if not ok:
+			p.controls.move = Vector2.ZERO
+			print("   parou em ", p.global_position, " na pedra %d de %d " % [i, way.size()], q)
+			return false
+	p.controls.move = Vector2.ZERO
+	return true
+
+
 func run() -> void:
 	await frames(5)
 	p = game.player
@@ -73,6 +96,14 @@ func run() -> void:
 		check(await route(pts), "rua %d a pe" % i)
 	await put(ground_at(Vector2(7, -87)))
 	check(await route([Vector2(9.5, -101), Vector2(28, -106), Vector2(60, -106), Vector2(80, -98)]), "gruta: por tras da abadia de ponta a ponta")
+	for i in v.climbs.size():
+		var way: Array = v.climbs[i]
+		var foot: Vector3 = way[0]
+		await put(foot)
+		check(await climb(way), "subida %d: %d pedras, de %.0f a %.0f m" % [i, way.size(), foot.y, way[-1].y])
+		check(way[0].y - v.ground(foot.x, foot.z) < 1.4, "   a primeira pedra da para alcancar do chao")
+		var on: Vector2 = [Vector2(-60, -112), Vector2(147, -60)][i]
+		check(await go(on.x, on.y), "   do alto da subida %d da para seguir a pe" % i)
 	for i in Abrigo.STREETS.size():
 		var up := 0.0
 		var down := 0.0

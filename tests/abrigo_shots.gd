@@ -79,6 +79,13 @@ func run() -> void:
 		await at("a4_gruta", 9, -86, Vector2(50, -100), INF, 0.12)
 		await at("a5_arena", -50, -66, Vector2(-64, -60), INF, 0.05)
 		await at("a6_borda", 0, -118, Vector2(20, 0), INF, -0.3)
+	if "e" in want:
+		await fly("e1_subida_oeste", Vector3(-34, 50, -66), Vector3(-66, 42, -100))
+		await fly("e2_subida_leste", Vector3(108, 24, -34), Vector3(140, 15, -54))
+		await at("e3_pe_da_subida", -50, -91, Vector2(-66, -100), INF, 0.25)
+		await fly("e4_lado_oeste", Vector3(-20, 40, 40), Vector3(-90, 18, -40))
+		await fly("e5_lado_leste", Vector3(60, 40, 50), Vector3(142, 14, -50))
+		await fly("e6_geral", Vector3(10, 110, 140), Vector3(20, 10, -50))
 	if "b" in want:
 		await at("b1_bosque", 4, 84, Vector2(40, 96), INF, 0.08)
 		await at("b2_bosque_vila", 14, 96, Vector2(-4, 0), INF, 0.05)
