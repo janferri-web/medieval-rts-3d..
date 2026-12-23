@@ -3,7 +3,7 @@ extends Node3D
 ## O jogo: Val Cinerea a noite, com inimigos em grupos e a Dama no castelo.
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
-static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas
+static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Vila do Abrigo
 var valley: Valley
 var encounters: Encounters  # inimigos do mapa
 var sound: SoundDirector
@@ -144,7 +144,7 @@ func _place_out(q: Vector2, look: String, gifts: Dictionary) -> void:
 
 ## Cenario. (A arena dos testes troca so esta parte.)
 func _build_world() -> void:
-	valley = PedrasAltas.new() if map == "pedras" else Valley.new()
+	valley = Abrigo.new() if map == "abrigo" else PedrasAltas.new() if map == "pedras" else Valley.new()
 	add_child(valley)
 
 
