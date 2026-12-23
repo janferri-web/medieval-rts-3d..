@@ -151,6 +151,14 @@ static func setup_buses() -> void:
 		r.predelay_msec = 28.0
 		r.wet = 0.0
 		AudioServer.add_bus_effect(c, r)
+	for b: String in ["Cena", "Ambiente"]:  # mergulhado, tudo soa abafado
+		var i := AudioServer.get_bus_index(b)
+		var last := AudioServer.get_bus_effect_count(i) - 1
+		if last < 0 or not AudioServer.get_bus_effect(i, last) is AudioEffectLowPassFilter:
+			var f := AudioEffectLowPassFilter.new()
+			f.cutoff_hz = 900.0
+			AudioServer.add_bus_effect(i, f)
+			AudioServer.set_bus_effect_enabled(i, last + 1, false)
 	if not _loaded:
 		_loaded = true
 		var f := ConfigFile.new()
@@ -159,6 +167,17 @@ static func setup_buses() -> void:
 				master[k] = clampf(float(f.get_value("som", k, master[k])), 0.0, 1.0)
 			reduced = bool(f.get_value("som", "sustos_reduzidos", false))
 	apply_volume()
+
+
+## k = quanto a camera esta dentro d'agua (0 a 1).
+static func muffle(k: float) -> void:
+	for b: String in ["Cena", "Ambiente"]:
+		var i := AudioServer.get_bus_index(b)
+		var last := AudioServer.get_bus_effect_count(i) - 1
+		if last < 0 or not AudioServer.get_bus_effect(i, last) is AudioEffectLowPassFilter:
+			continue
+		AudioServer.set_bus_effect_enabled(i, last, k > 0.0)
+		(AudioServer.get_bus_effect(i, last) as AudioEffectLowPassFilter).cutoff_hz = lerpf(7000.0, 700.0, sqrt(k))
 
 
 ## Volume escolhido pelo jogador + recuo do momento. Zero e zero: nada reabre um canal mudo.

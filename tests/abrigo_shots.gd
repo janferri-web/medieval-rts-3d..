@@ -56,6 +56,14 @@ func at(n: String, x: float, z: float, to: Vector2, y := INF, pitch := -0.12) ->
 func inn(n: String, p: Vector3, to: Vector2, pitch := -0.12) -> void:
 	await at(n, p.x, p.z, to, p.y, pitch)
 
+## Camera solta, dentro d'agua.
+func dive(n: String, p: Vector3, to: Vector3) -> void:
+	if not skip(n):
+		game.set_process(false)
+		(game.valley as Abrigo).under_water(1.0)
+		await fly(n, p, to)
+		game.set_process(true)
+
 func swim(n: String, p: Vector3, to: Vector2, pitch: float) -> void:
 	if skip(n):
 		return
@@ -151,5 +159,35 @@ func run() -> void:
 		await swim("w6_ruina", Vector3(-46, -3.0, 45), Abrigo.RUIN, -0.05)
 		v.under_water(0.0)
 		await fly("w7_fim_do_rio", Vector3(-96, 9, 30), Vector3(-122, 0, 22))
+	if "d" in want:  # decoracao do rio (R1)
+		await dive("d0_carroca", Vector3(13.6, -2.2, 41.6), Vector3(9.6, -3.4, 38.2))
+		await swim("d1_carroca", Vector3(14.5, -2.9, 42.5), Vector2(9.6, 38.6), -0.12)
+		await swim("d2_pradaria", Vector3(12.5, -2.7, 34.0), Vector2(26, 36), -0.12)
+		await swim("d3_bosque", Vector3(29.5, -2.7, 50.0), Vector2(38, 52.4), -0.02)
+	if "D" in want:
+		await dive("d4_leito", Vector3(20, -1.6, 26), Vector3(24, -4, 38))
+		await fly("d5_flores", Vector3(20, 1.1, 54.6), Vector3(23, -0.2, 58.5))
+		await swim("d6_carpa", Vector3(34.0, -2.7, 51.0), Vector2(42.5, 50.5), 0.0)
+	if "f" in want:  # bichos de perto
+		var d := v.find_child("Decoracao do rio", true, false) as RiverDecor
+		var at_carp: Vector3 = d.carp["pos"]
+		await dive("f1_carpa", at_carp + Vector3(-1.6, 0.5, 2.0), at_carp)
+		var g := d.silver.pos[3]
+		await dive("f2_cardume", g + Vector3(-1.0, 0.3, 1.3), g)
+		await dive("f3_cagado", Vector3(33.0, -2.7, 49.9), Vector3(33.2, -3.3, 48.7))
+		var c: Vector2 = d.crabs[0]["at"]
+		await dive("f4_caranguejo", Vector3(c.x + 0.35, v.ground(c.x, c.y) + 0.35, c.y + 0.6), Vector3(c.x, v.ground(c.x, c.y), c.y))
+	if "g" in want:
+		await dive("g1_raizes", Vector3(34.0, -1.6, 53.0), Vector3(30.6, -2.6, 55.8))
+		await dive("g2_raizes", Vector3(41.5, -1.4, 51.5), Vector3(46.0, -2.6, 55.6))
+		await dive("g3_arco", Vector3(33.0, -2.2, 49.0), Vector3(37.5, -2.6, 52.6))
+		await fly("g4_de_cima", Vector3(22, 7.5, 40), Vector3(30, -2, 54))
+	if "F" in want:
+		await dive("f5_carga", Vector3(12.0, -3.35, 40.3), Vector3(11.2, -4.0, 38.4))
+		var d := v.find_child("Decoracao do rio", true, false) as RiverDecor
+		var k: Vector3 = d.copper[1]["pos"]
+		await dive("f6_cobre", k + Vector3(1.0, 0.4, 1.0), k)
+		var c: Vector2 = d.cray[0]["home"]
+		await dive("f7_lagostim", Vector3(c.x + 0.4, v.ground(c.x, c.y) + 0.3, c.y + 0.35), Vector3(c.x, v.ground(c.x, c.y), c.y))
 	print("fim")
 	quit()

@@ -58,6 +58,8 @@ var showing := ALL
 
 func _init() -> void:
 	MapMaterials.stage = 2
+	for m: ShaderMaterial in [MapMaterials.terrain(), MapMaterials.build()]:
+		m.set_shader_parameter("bed", 0.0)  # aqui o nivel 0 nao e o rio
 	ox = OX
 	oz = OZ
 	gnx = 98

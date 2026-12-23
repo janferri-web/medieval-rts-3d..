@@ -77,6 +77,7 @@ func _ready() -> void:
 	Enemy.attackers = 0
 	_build_world()
 	player = Player.new()
+	player.add_to_group("jogador")
 	if valley:
 		player.position = Vector3(valley.start.x, valley.ground(valley.start.x, valley.start.y) + 0.05, valley.start.y)
 		if valley.arrivals.has(door):
@@ -333,7 +334,10 @@ func _water_step(delta: float) -> void:
 		help.text = "Na água:   X sobe   Bola mergulha\nPara sair, nade contra a margem, uma escada ou a beira do cais"
 		help_time = 7.0
 	var c := rig.cam.global_position
+	var was := wet
 	wet = move_toward(wet, 1.0 if valley.water_y(c) > c.y else 0.0, delta * 6.0)
+	if wet != was:
+		SoundDirector.muffle(wet)
 	valley.under_water(wet)
 
 

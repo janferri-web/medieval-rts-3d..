@@ -121,7 +121,7 @@ func _init() -> void:
 
 func _build() -> void:
 	noise.seed = 33
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor]:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
@@ -1311,6 +1311,17 @@ func _bridge() -> void:
 
 # ------------------------------------------------------------------ dentro do rio
 
+var boulders: Array = []  # pedras grandes do leito: [lugar, meia largura, giro]
+
+
+func _decor() -> void:
+	for m: ShaderMaterial in [MapMaterials.terrain(), MapMaterials.build()]:
+		m.set_shader_parameter("bed", 1.0)
+	var d := RiverDecor.new()
+	add_child(d)
+	d.setup(self)
+
+
 const STAIRS := [[-22.0, -1.0], [22.5, 1.0]]  # escadas do cais: [x do alto, para que lado descem]
 const SHIP := Vector3(62, 36, 1.05)  # x, z, giro
 const RUIN := Vector2(-52, 34)
@@ -1331,7 +1342,11 @@ func _river() -> void:
 		if absf(x) < 14.0 or Vector2(x + 92.0, z - 8.0).length() < 9.0 or Vector2(x - SHIP.x, z - SHIP.y).length() < 13.0 or Vector2(x, z).distance_to(RUIN) < 12.0:
 			continue
 		var w := r.randf_range(0.9, 3.0)
-		_boulder_at(k, Vector3(x, ground(x, z) - w * 0.25, z), w, r)
+		var yaw := r.randf() * TAU
+		for j in 43:
+			r.randf()
+		if not RiverDecor.taken(Vector2(x, z), w):
+			boulders.append([Vector3(x, ground(x, z) - w * 0.2, z), w * 0.95, yaw])
 	# toras cravadas de margem a margem: o mapa acaba aqui
 	for x: float in ENDS:
 		var z0 := -shore(x) - 5.0
@@ -1351,37 +1366,6 @@ func _river() -> void:
 		mi.position = w[0]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-
-
-## Pedra irregular com colisao da propria forma.
-func _boulder_at(k: MeshKit, p: Vector3, w: float, r: RandomNumberGenerator) -> void:
-	var pts := PackedVector3Array()
-	const N := 7
-	var rings: Array = []
-	var yaw := r.randf() * TAU
-	for l: Vector2 in [Vector2(1.0, 0.0), Vector2(0.95, 0.45), Vector2(0.5, 0.85)]:
-		var ring := PackedVector3Array()
-		for i in N:
-			var a := yaw + TAU * i / N
-			var q := Vector3(sin(a), 0, cos(a)) * w * l.x * r.randf_range(0.75, 1.15)
-			ring.append(p + q + Vector3.UP * (l.y * w * 0.95 + r.randf_range(-0.1, 0.1) * w))
-		rings.append(ring)
-		pts.append_array(ring)
-	var top := p + Vector3.UP * w
-	pts.append(top)
-	var col := GOLD.darkened(r.randf_range(0.2, 0.4))
-	for i in N:
-		var j := (i + 1) % N
-		var out: Vector3 = rings[1][i] - p
-		out.y = 0.3
-		for l in 2:
-			k.quad(rings[l][i], rings[l][j], rings[l + 1][j], rings[l + 1][i], out, col.darkened(0.06 * (i % 3)))
-		k.tri(rings[2][i], rings[2][j], top, Vector3.UP, col.lightened(0.06))
-	var cs := CollisionShape3D.new()
-	var shape := ConvexPolygonShape3D.new()
-	shape.points = pts
-	cs.shape = shape
-	solids.add_child(cs)
 
 
 ## Escada de pedra colada no cais: do alto do cais ate dentro d'agua.

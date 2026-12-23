@@ -290,18 +290,37 @@ vec3 srgb(vec3 c) {
 	return mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.8) * 0.72;
 }
 """
-const FLAT_BUILD := FLAT_HEAD + """
+## bed = 1: o que fica abaixo do nivel 0 esta dentro do rio (areia, lodo e
+## reflexos do sol na agua).
+const FLAT_BUILD := FLAT_HEAD + RiverProps.CAUSTIC + """
+uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mipmap;
+uniform float bed = 0.0;
+varying vec3 wpos;
 void vertex() {
 	wn = MODEL_NORMAL_MATRIX * NORMAL;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	ALBEDO = srgb(COLOR.rgb) * side(normalize(wn));
+	vec3 n = normalize(wn);
+	ALBEDO = srgb(COLOR.rgb) * side(n);
+	if (bed * step(wpos.y, 0.06) > 0.5) {
+		vec2 uv = abs(n.y) > 0.6 ? wpos.xz : vec2(abs(n.x) > abs(n.z) ? wpos.z : wpos.x, wpos.y);
+		vec4 g = texture(tex_color, vec3(uv * 0.5, 5.0));
+		float a = texture(tex_color, vec3(uv * 0.21 + 0.3, 0.0)).a;
+		float slime = smoothstep(0.35, 0.75, a + 0.35 * smoothstep(-1.6, 0.0, wpos.y) + 0.2 * n.y);
+		vec3 wet = ALBEDO * (0.45 + g.a * 0.75);
+		ALBEDO = mix(wet, vec3(0.035, 0.055, 0.018) * (0.6 + a), slime * 0.8) * (1.0 + caustic(wpos.xz + wpos.y * 0.4) * 0.8 * clamp(n.y + 0.5, 0.0, 1.0));
+	}
 	ROUGHNESS = 1.0;
 }
 """
-const FLAT_TERRAIN := FLAT_HEAD + """
+const FLAT_TERRAIN := FLAT_HEAD + RiverProps.CAUSTIC + """
+uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float bed = 0.0;
+varying vec3 wpos;
 void vertex() {
 	wn = NORMAL;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
 	vec3 n = normalize(wn);
@@ -310,6 +329,20 @@ void fragment() {
 	c = mix(c, vec3(0.49, 0.45, 0.39), smoothstep(0.47, 0.53, COLOR.g));
 	c = mix(c, vec3(0.48, 0.44, 0.39), smoothstep(0.27, 0.3, 1.0 - n.y));
 	ALBEDO = srgb(c) * side(n);
+	if (bed * step(wpos.y, 0.3) > 0.5) {
+		vec2 p = wpos.xz;
+		vec4 peb = texture(tex_color, vec3(p * 0.42, 11.0));
+		vec4 dirt = texture(tex_color, vec3(p * 0.3, 1.0));
+		float big = texture(tex_color, vec3(p * 0.045, 0.0)).a * 0.6 + texture(tex_color, vec3(p * 0.017 + 0.4, 3.0)).a * 0.4;
+		// areia clara com marolas da corrente e bolsoes de seixo
+		float wave = sin(p.x * 5.5 + 2.2 * sin(p.y * 0.8) + big * 9.0);
+		vec3 sand = vec3(0.30, 0.255, 0.165) * (0.62 + dirt.a * 0.6) * (1.0 + 0.09 * wave);
+		float ps = smoothstep(0.5, 0.62, big + (peb.a - 0.5) * 0.35 + (1.0 - n.y) * 0.8);
+		vec3 stone = mix(vec3(dot(peb.rgb, vec3(0.33))), peb.rgb, 0.5) * vec3(0.72, 0.74, 0.64);
+		vec3 b = mix(sand, stone, ps);
+		b *= 1.0 + caustic(p + wpos.y * 0.4) * 0.75 * smoothstep(0.0, -0.5, wpos.y);
+		ALBEDO = mix(ALBEDO, b, smoothstep(0.3, -0.15, wpos.y));
+	}
 	ROUGHNESS = 1.0;
 }
 """
