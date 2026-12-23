@@ -6,7 +6,7 @@ extends RefCounted
 
 const DIR := "res://assets/textures/map/"
 ## Camadas da colecao (mesma ordem de tools/textures/pack.py).
-enum { GRASS, DIRT, ROCK, GRAVEL, PLASTER, STONE, WOOD, SHINGLE }
+enum { GRASS, DIRT, ROCK, GRAVEL, PLASTER, STONE, WOOD, SHINGLE, CLAY_TILE, CRAG, COBBLE, PEBBLES }
 const GLOW := 0.9  # alfa da cor = brilha no escuro
 const NONE := 1.0  # alfa da cor = sem textura
 
@@ -368,6 +368,12 @@ static func _shader(id: String, code: String) -> ShaderMaterial:
 		code = CLAY_LEAF if id in ["folhas", "copas"] else CLAY
 	elif stage == 2:
 		code = FLAT[id]
+	elif stage >= 3:
+		code = ValeShaders.CODE.get(id, code)
+		# folhas mais sobrias que as do primeiro mapa
+		code = code.replace("ALBEDO = c.rgb * COLOR.rgb;", "ALBEDO = mix(vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))), c.rgb, 0.68) * COLOR.rgb * vec3(0.84, 0.76, 0.78);")
+	if stage == 3:  # textura, ainda sem brilho; a agua segue lisa ate a etapa 7
+		code = FLAT_RIVER if id == "rio" else code.strip_edges().trim_suffix("}") + "	ROUGHNESS = 1.0;\n	SPECULAR = 0.0;\n}\n"
 	var key := "%s_%d" % [id, stage]
 	if not _cache.has(key):
 		var sh := Shader.new()

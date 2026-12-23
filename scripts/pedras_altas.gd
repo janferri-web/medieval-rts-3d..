@@ -7,9 +7,9 @@ extends Valley
 ##   Rio Largo no meio, com o naufragio no fundo -> ponte -> Pastagens (leste)
 ##
 ## Feito em etapas: 1 formas, 2 cor base, 3 textura, 4 brilho, 5 luz,
-## 6 nevoa, 7 agua e particulas, 8 acabamento. AGORA: etapa 2 (uma cor lisa em cada coisa).
+## 6 nevoa, 7 agua e particulas, 8 acabamento. AGORA: etapa 3 (texturas, sem brilho).
 
-const STAGE := 2
+const STAGE := 3
 ## O rio: [z, centro x, meia largura].
 const RIV := [[-340, 60, 30], [-120, 34, 34], [-20, 20, 38], [60, 16, 40], [120, 14, 36], [170, 18, 26], [215, 24, 17], [260, 34, 12],
 	[320, 22, 11], [390, 40, 10], [520, 10, 10], [760, 60, 12]]
@@ -238,8 +238,8 @@ func _ground_color(x: float, z: float, h: float, d: float) -> Color:
 	if d < 20.0:
 		dirt = 1.0 - smoothstep(1.6, 3.4, _path_dist(x, z) + noise.get_noise_2d(x * 6.0, z * 6.0) * 1.2)
 	var grav := 1.0 - smoothstep(0.7, 1.6, h)
-	grav = maxf(grav, 1.0 - smoothstep(20.0, 25.0, Vector2((x + 54.0) * 0.86, z - 190.0).length()))
-	return Color(dirt, maxf(grav, smoothstep(70.0, 150.0, d) * 0.7), dry)
+	var plaza := 1.0 - smoothstep(20.0, 25.0, Vector2((x + 54.0) * 0.86, z - 190.0).length())
+	return Color(dirt, maxf(maxf(grav, plaza), smoothstep(70.0, 150.0, d) * 0.7), dry, 0.0 if plaza > 0.0 else 1.0)
 
 
 func _has_hole(i: int, j: int) -> bool:

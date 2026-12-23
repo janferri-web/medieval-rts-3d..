@@ -14,7 +14,7 @@ var grain := Vector3.ZERO  # direcao do veio da madeira (zero = horizontal)
 var tile := 0.0  # metros por repeticao (0 = o da camada)
 
 ## Metros cobertos por uma repeticao de cada camada.
-const TILE := [3.0, 2.5, 5.0, 3.0, 3.0, 2.6, 1.6, 2.2]
+const TILE := [3.0, 2.5, 5.0, 3.0, 3.0, 2.6, 1.6, 2.2, 3.6]
 
 ## Triangulo virado para o lado de `out`.
 func tri(a: Vector3, b: Vector3, d: Vector3, out: Vector3, col: Color) -> void:
@@ -39,7 +39,7 @@ func tri(a: Vector3, b: Vector3, d: Vector3, out: Vector3, col: Color) -> void:
 		t = Vector3.RIGHT
 	t = t.normalized()
 	var bt := ln.cross(t)
-	var k := 1.0 / (tile if tile > 0.0 else float(TILE[clampi(roundi(col.a * 10.0), 0, 7)]))
+	var k := 1.0 / (tile if tile > 0.0 else float(TILE[clampi(roundi(col.a * 10.0), 0, 8)]))
 	for p: Vector3 in [a, b, d]:
 		uv.append(Vector2(p.dot(t), -p.dot(bt)) * k)
 	var wt := (xf.basis * t).normalized()

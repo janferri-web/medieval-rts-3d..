@@ -1,33 +1,46 @@
 extends SceneTree
 ## Fotos do Vale das Pedras Altas: godot -s res://tests/pedras_shots.gd -- <pasta> [letras]
+## No lugar das letras, nomes escolhidos: c1,c6,v2
 ## Letras: v = vistas de cima, p = penhascos, c = a pe, i = por dentro, s = subterraneo e navio.
 var game: Game
 var out := "user://"
 var want := "vpcis"
 var cam: Camera3D
+var only: PackedStringArray = []
+
+func skip(n: String) -> bool:
+	return not only.is_empty() and not n.get_slice("_", 0) in only
 
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
 	if a.size() > 1: want = a[1]
+	if "," in want or want.length() == 2 and want[1].is_valid_int():
+		only = want.split(",")
 	Game.map = "pedras"
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	run()
 
 func snap(n: String) -> void:
-	for i in 3:
+	root.disable_3d = false  # so desenha o 3D na hora da foto
+	for i in 2:
 		await process_frame
 	var vp := root.get_viewport_rid()
 	print("%s: %d desenhos, %d triangulos" % [n, RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
+	root.disable_3d = true
 
 func fly(n: String, from: Vector3, to: Vector3) -> void:
+	if skip(n):
+		return
 	cam.make_current()
 	cam.look_at_from_position(from, to)
 	await snap(n)
 
 func at(n: String, x: float, z: float, to: Vector2, y := INF, pitch := -0.12) -> void:
+	if skip(n):
+		return
 	var p := game.player
 	game.rig.cam.make_current()
 	p.global_position = Vector3(x, (game.valley.ground(x, z) if y == INF else y) + 0.15, z)
@@ -46,6 +59,7 @@ func inside(n: String, id: String, q: Vector3, to: Vector3, pitch := -0.18) -> v
 	await at(n, a.x, a.z, Vector2(b.x, b.z), a.y, pitch)
 
 func run() -> void:
+	root.disable_3d = true
 	await create_timer(0.6).timeout
 	var v := game.valley as PedrasAltas
 	print("montagem: %d ms %s" % [v.build_ms, v.times])
@@ -97,6 +111,11 @@ func run() -> void:
 		await fly("s7_navio_fora", Vector3(38, -3.0, 38), Vector3(20, -5, 60))
 		var w := v.wreck_at
 		await fly("s8_navio_dentro", w * Vector3(0.6, 2.8, 12.0), w * Vector3(0, 1.8, -8))
+	if "d" in want or not only.is_empty():  # detalhes de perto
+		cam.fov = 60.0
+		await fly("d1_telhado", Vector3(-24, 12.5, 176), Vector3(-36, 8, 184))
+		await fly("d2_pedra", Vector3(-80, 14, 14), Vector3(-90, 13, 25))
+		await fly("d3_praia", Vector3(-10, 2.2, 176), Vector3(-19, 0.5, 170))
 	if "w" in want:  # sala do poco e juncoes dos tuneis
 		cam.fov = 80.0
 		await fly("w1_sala", Vector3(-54, 3.2, 188), Vector3(-54, 2.0, 195))

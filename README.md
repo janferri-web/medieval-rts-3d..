@@ -190,7 +190,7 @@ O mapa e feito em 8 etapas, aprovadas uma por vez (`STAGE` em
 
 1. [x] Modelo: so as formas, tudo cinza
 2. [x] Cor base: uma cor lisa em cada coisa
-3. [ ] Textura
+3. [x] Textura: rachadura, veio, telha, calcamento, seixo e musgo (`scripts/vale_shaders.gd`)
 4. [ ] Brilho (molhado, fosco)
 5. [ ] Luz (por do sol e tochas)
 6. [ ] Nevoa
@@ -289,7 +289,8 @@ Gravar e medir o som do jogo: `tests/sound_record.gd`.
 - Animações: Quaternius, *Universal Animation Library* — CC0.
 - Samurai, katana e bainha: gerados pelo autor do projeto no Meshy.
 - Texturas do mapa: Poly Haven (CC0): leafy_grass, rocky_trail_02, marble_cliff_01,
-  dry_river_pebbles, white_rough_plaster, castle_wall_varriation, weathered_brown_planks, roof_slates_02.
+  dry_river_pebbles, white_rough_plaster, castle_wall_varriation, weathered_brown_planks, roof_slates_02,
+  clay_roof_tiles, rock_face_03, cobblestone_05, ganges_river_pebbles.
 - Sons e músicas: OpenGameArt e Freesound (CC0) e síntese própria. Lista completa em `assets/audio/CREDITOS.md`.
 - Motor: Godot Engine (MIT).
 

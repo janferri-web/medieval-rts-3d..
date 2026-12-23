@@ -8,8 +8,8 @@ const H1 := 2.5  # andar de cima
 const DEEP := 3.15  # fundura do porao
 const WARM := Color(0.62, 0.4, 0.26, 0.9)  # por do sol na janela
 const PLASTERED := Color(0.86, 0.77, 0.63, 0.4)
-const TILE := Color(0.5, 0.29, 0.21, 0.7)
-const RED := Color(0.5, 0.12, 0.1, 0.4)
+const TILE := Color(0.5, 0.29, 0.21, 0.8)  # telha de barro
+const RED := Color(0.5, 0.12, 0.1, 0.1)  # pano
 
 var hw := 0.0
 var hl := 0.0
@@ -203,7 +203,7 @@ func home(style: int, door_x: float, cellar: bool) -> void:
 		k.box(Vector3(x2 * 2 + 0.1, 0.18, z2 * 2 + 0.1), Vector3(0, up - 0.1, 0), Valley.WOOD)
 	var ey := up + H1
 	var rise := w * 0.44
-	k.gable(x2 * 2, z2 * 2, rise, Vector3(0, ey, 0), TILE.lerp(Color(0.5, 0.36, 0.28, 0.7), 0.5 * (style % 2)), top_col, 0.75)
+	k.gable(x2 * 2, z2 * 2, rise, Vector3(0, ey, 0), TILE.lerp(Color(0.5, 0.36, 0.28, 0.8), 0.5 * (style % 2)), top_col, 0.75)
 	for s: float in [-1.0, 1.0]:  # empena vista de dentro
 		k.tri(Vector3(-x2, ey, s * (z2 - 0.06)), Vector3(x2, ey, s * (z2 - 0.06)), Vector3(0, ey + rise, s * (z2 - 0.06)), Vector3(0, 0, -s), plaster.darkened(0.2))
 	var slope := Vector2(x2, rise).length() + 0.8
