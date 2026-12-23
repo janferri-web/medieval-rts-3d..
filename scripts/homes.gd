@@ -13,6 +13,7 @@ const RED := Color(0.5, 0.12, 0.1, 0.1)  # pano
 
 var hw := 0.0
 var hl := 0.0
+var castle := false  # ala do castelo: teto chato com ameias, sem sacada
 
 
 static func make(map: Valley, xf: Transform3D, name: String, size: Vector2) -> Homes:
@@ -153,8 +154,8 @@ func wardrobe(p: Vector3, side := false) -> void:
 func sacks(p: Vector3, count := 3) -> void:
 	for i in count:
 		var q := p + Vector3((i % 2) * 0.5, 0.0, (i / 2) * 0.45)
-		k.cone(0.26, 0.3, 0.34, q, Color(0.55, 0.46, 0.32, 0.4), 8, i * 0.3)
-		k.cone(0.3, 0.09, 0.22, q + Vector3.UP * 0.34, Color(0.55, 0.46, 0.32, 0.4), 8, i * 0.3)
+		k.cone(0.26, 0.3, 0.34, q, Color(0.55, 0.46, 0.32, 0.1), 8, i * 0.3)
+		k.cone(0.3, 0.09, 0.22, q + Vector3.UP * 0.34, Color(0.55, 0.46, 0.32, 0.1), 8, i * 0.3)
 
 
 ## A casa inteira. style: 0 enxaimel, 1 tabuas em cima, 2 pedra ate em cima.
@@ -163,7 +164,7 @@ func home(style: int, door_x: float, cellar: bool) -> void:
 	var l := hl * 2
 	var st := hatch(Vector2(w, l))
 	var none := Rect2()
-	var stone_col := Valley.STONE.lightened(0.08)
+	var stone_col := OldTown.SAND.lightened(0.06)
 	var plaster := PLASTERED.darkened([0.0, 0.1, 0.05][style])
 	var base_out: Color = stone_col if style != 0 else plaster.darkened(0.08)
 	# --- terreo
@@ -202,30 +203,49 @@ func home(style: int, door_x: float, cellar: bool) -> void:
 	else:
 		k.box(Vector3(x2 * 2 + 0.1, 0.18, z2 * 2 + 0.1), Vector3(0, up - 0.1, 0), Valley.WOOD)
 	var ey := up + H1
-	var rise := w * 0.44
-	k.gable(x2 * 2, z2 * 2, rise, Vector3(0, ey, 0), TILE.lerp(Color(0.5, 0.36, 0.28, 0.8), 0.5 * (style % 2)), top_col, 0.75)
-	for s: float in [-1.0, 1.0]:  # empena vista de dentro
-		k.tri(Vector3(-x2, ey, s * (z2 - 0.06)), Vector3(x2, ey, s * (z2 - 0.06)), Vector3(0, ey + rise, s * (z2 - 0.06)), Vector3(0, 0, -s), plaster.darkened(0.2))
-	var slope := Vector2(x2, rise).length() + 0.8
-	for s: float in [-1.0, 1.0]:  # telhado firme: aguenta quem anda em cima
-		var b := Basis(Vector3.BACK, -s * atan2(rise, x2))
-		var mid := Vector3(s * (x2 + 0.62) / 2, ey + rise / 2 - 0.62 * rise / x2 / 2 + 0.1, 0)
-		v._solid(at * Transform3D(b, mid), Vector3(slope, 0.24, z2 * 2 + 1.5), Vector3.ZERO)
+	var rise := 0.0 if castle else x2 * OldTown.FLAT
+	if castle:
+		slab(Rect2(-x2, -z2, x2 * 2, z2 * 2), none, ey + 0.3, 0.32, stone_col.darkened(0.12))
+		Castle.crown(k, Vector3(0, ey + 0.3, 0), x2 * 2 + 0.2, z2 * 2 + 0.2, stone_col, "nsew")
+		for s: float in [-1.0, 1.0]:
+			v._solid(at, Vector3(x2 * 2, 1.3, 0.4), Vector3(0, ey + 0.95, s * (z2 - 0.1)))
+			v._solid(at, Vector3(0.4, 1.3, z2 * 2), Vector3(s * (x2 - 0.1), ey + 0.95, 0))
+	else:
+		k.gable(x2 * 2, z2 * 2, rise, Vector3(0, ey, 0), OldTown.TILES[id.length() % 3], top_col, 0.36)
+		for s: float in [-1.0, 1.0]:  # empena vista de dentro
+			k.tri(Vector3(-x2, ey, s * (z2 - 0.06)), Vector3(x2, ey, s * (z2 - 0.06)), Vector3(0, ey + rise, s * (z2 - 0.06)), Vector3(0, 0, -s), top_col.darkened(0.2))
+			var cs := CollisionShape3D.new()
+			var shape := ConvexPolygonShape3D.new()
+			for z: float in [s * (z2 - 0.2), s * z2]:
+				for q: Vector2 in [Vector2(-x2, ey), Vector2(x2, ey), Vector2(0, ey + rise)]:
+					shape.points = shape.points + PackedVector3Array([Vector3(q.x, q.y, z)])
+			cs.shape = shape
+			cs.transform = at
+			v.solids.add_child(cs)
+		var slope := Vector2(x2, rise).length() + 0.36
+		for s: float in [-1.0, 1.0]:  # telhado firme: aguenta quem anda em cima
+			var b := Basis(Vector3.BACK, -s * atan2(rise, x2))
+			v._solid(at * Transform3D(b, Vector3(s * x2 / 2, ey + rise / 2, 0)), Vector3(slope, 0.24, z2 * 2 + 0.7), Vector3(s * 0.17, 0.08, 0))
 	for i in 3:  # tesouras do telhado, a vista
 		var z := lerpf(-z2 * 0.6, z2 * 0.6, i / 2.0)
 		k.box(Vector3(x2 * 2 - 0.4, 0.2, 0.2), Vector3(0, ey, z), Valley.WOOD)
-		k.box(Vector3(0.16, rise * 0.9, 0.16), Vector3(0, ey + rise * 0.45, z), Valley.WOOD)
+		if not castle:
+			k.box(Vector3(0.16, rise * 0.9, 0.16), Vector3(0, ey + rise * 0.45, z), Valley.WOOD)
 	beams(w, l, H0 - 0.02)
-	# --- sacada
-	var bz := z2 + 0.75
-	part(Vector3(w * 0.62, 0.14, 1.5), Vector3(door_x * 0.5, up - 0.07, bz), Valley.WOOD)
-	var bx := w * 0.31
-	rail(Vector3(door_x * 0.5 - bx, up, z2 + 1.45), Vector3(door_x * 0.5 + bx, up, z2 + 1.45))
+	# --- sacada curta sobre o beco, apoiada em maos-francesas
+	var deep := 1.15
+	var bx := w * 0.28
+	part(Vector3(bx * 2, 0.14, deep), Vector3(door_x * 0.5, up - 0.07, z2 + deep / 2), Valley.WOOD)
+	rail(Vector3(door_x * 0.5 - bx, up, z2 + deep - 0.05), Vector3(door_x * 0.5 + bx, up, z2 + deep - 0.05))
 	for s: float in [-1.0, 1.0]:
-		rail(Vector3(door_x * 0.5 + s * bx, up, z2 + 0.1), Vector3(door_x * 0.5 + s * bx, up, z2 + 1.45))
-		part(Vector3(0.18, up, 0.18), Vector3(door_x * 0.5 + s * (bx - 0.1), up / 2, z2 + 1.35), Valley.WOOD)
+		rail(Vector3(door_x * 0.5 + s * bx, up, z2 + 0.1), Vector3(door_x * 0.5 + s * bx, up, z2 + deep - 0.05))
+		var foot := Vector3(door_x * 0.5 + s * (bx - 0.12), up - 0.55, z2 + deep * 0.4)
+		var keep := k.xf
+		k.xf = Transform3D(Basis(Vector3.RIGHT, 0.75), foot)
+		k.box(Vector3(0.14, 1.2, 0.14), Vector3.ZERO, Valley.WOOD)
+		k.xf = keep
 	# --- janelas
-	var shutter: Color = [Color(0.2, 0.3, 0.36, 0.6), Color(0.38, 0.16, 0.1, 0.6), Color(0.2, 0.3, 0.2, 0.6)][style]
+	var shutter: Color = [Color(0.2, 0.3, 0.36, 0.6), Color(0.38, 0.16, 0.1, 0.6), Color(0.2, 0.3, 0.2, 0.6)][id.length() % 3]
 	for s: float in [-1.0, 1.0]:
 		for q: float in [-0.26, 0.22]:
 			if s < 0.0 and q > 0.0:
@@ -352,6 +372,59 @@ func fill() -> void:
 	lantern(Vector3(0.6, H0 - 0.15, 0.4), 0.35)
 	lantern(Vector3(0.6, up + H1, 0.0), 0.55)
 	match id:
+		"mercador":
+			hall_rug(Color(0.4, 0.26, 0.12, 0.1))
+			table(Vector3(bx - 1.0, 0, 0.6), Vector2(1.0, 2.0))
+			for i in 4:
+				k.cone(0.06, 0.05, 0.14, Vector3(bx - 1.2 + 0.25 * (i % 2), 0.86, 0.0 + i * 0.35), Color(0.5, 0.38, 0.16, 0.98), 7)
+			shelf(Vector3(bx - 0.22, 0, -1.6), true)
+			for i in 2:
+				crate(Vector3(0.2 + i * 0.95, 0, -bz + 0.5), 0.8)
+			bed(Vector3(bx - 0.7, up, -bz + 1.2))
+			wardrobe(Vector3(bx - 0.3, up, 1.4), true)
+			loot(Vector3(0.4, up + 0.05, -bz + 0.6), "bau", {"kunai_classica": 3})
+		"viuva":
+			hall_rug(Color(0.2, 0.12, 0.2, 0.1))
+			table(Vector3(bx - 1.2, 0, 0.8), Vector2(1.3, 0.9))
+			candle(Vector3(bx - 1.2, 0.86, 0.8))
+			stool(Vector3(bx - 2.2, 0, 1.0), true)
+			picture(Vector3(bx - 0.01, 1.7, -0.6), Vector2(0.7, 0.9), true, Color(0.24, 0.2, 0.2))
+			barrel(Vector3(-0.6, 0, -bz + 0.45))
+			bed(Vector3(bx - 0.7, up, -bz + 1.2))
+			shelf(Vector3(bx - 0.22, up, 1.2), true)
+			loot(Vector3(0.6, up + 0.05, -bz + 0.5), "pote", {"remedio": 1})
+		"cozinha":
+			for z: float in [-1.4, 2.2]:
+				table(Vector3(1.2, 0, z), Vector2(2.6, 1.0))
+				plates(Vector3(1.2, 0.87, z))
+			for i in 6:  # panelas de ferro na viga
+				k.cone(0.16, 0.2, 0.2, Vector3(0.0 + i * 0.5, H0 - 0.62, 0.4), IRON, 9)
+			for i in 3:
+				barrel(Vector3(-bx + 0.5 + i * 0.85, 0, -bz + 0.45))
+			sacks(Vector3(bx - 0.9, 0, 4.6), 4)
+			shelf(Vector3(bx - 0.22, 0, 0.6), true, 2.4)
+			for i in 3:  # aposentos em cima
+				bed(Vector3(bx - 0.7, up, -bz + 1.3 + i * 3.2))
+			wardrobe(Vector3(0.6, up, -bz + 0.3))
+			rug(Vector3(1.0, up, 0.5), Vector2(2.6, 5.0), RED)
+			loot(Vector3(2.0, up + 0.05, -bz + 0.5), "bau", {"remedio": 2})
+		"armaria":
+			for i in 7:  # lancas e espadas na parede
+				k.box(Vector3(0.05, 2.0, 0.05), Vector3(bx - 0.08, 1.3, -4.0 + i * 0.45), Valley.WOOD.lightened(0.1))
+				k.cone(0.06, 0.0, 0.3, Vector3(bx - 0.08, 2.3, -4.0 + i * 0.45), IRON.lightened(0.2), 5)
+			for i in 5:
+				k.box(Vector3(0.04, 0.95, 0.07), Vector3(bx - 0.05, 1.7, 0.4 + i * 0.4), Color(0.45, 0.46, 0.5, 0.98))
+			table(Vector3(1.4, 0, -2.0), Vector2(2.2, 1.0))
+			candle(Vector3(1.0, 0.86, -2.0))
+			crate(Vector3(0.4, 0, -bz + 0.6), 0.9)
+			crate(Vector3(bx - 0.6, 0, 4.8), 1.0)
+			for i in 3:  # biblioteca em cima
+				shelf(Vector3(bx - 0.22, up, -4.6 + i * 2.8), true, 2.4)
+				books(Vector3(bx - 0.2, up + 0.78, -5.4 + i * 2.8), 14, true)
+			table(Vector3(0.8, up, 1.0), Vector2(1.8, 1.0))
+			books(Vector3(0.3, up + 0.86, 1.0), 6)
+			candle(Vector3(1.3, up + 0.86, 1.0))
+			loot(Vector3(0.6, up + 0.05, -bz + 0.6), "bau", {"shuriken_4": 6})
 		"taverna":
 			rug(Vector3(1.2, 0, 0.8), Vector2(3.6, 2.6), RED)
 			for p in [Vector3(bx - 1.1, 0, 0.2), Vector3(bx - 1.1, 0, 2.4), Vector3(0.3, 0, -1.0)]:
@@ -493,6 +566,10 @@ func _net(p: Vector3, w: float, h: float) -> void:
 		k.box(Vector3(0.015, 0.015, w), p + Vector3(0, (t - 0.5) * h, 0), Color(0.5, 0.45, 0.34))
 
 
+func hall_rug(col: Color) -> void:
+	rug(Vector3(0.9, 0, 0.6), Vector2(2.2, 1.7), col)
+
+
 func fill_cellar(kind: String) -> void:
 	var y := -DEEP
 	var bx := hw - T
@@ -531,6 +608,24 @@ func fill_cellar(kind: String) -> void:
 			candle(Vector3(bx - 1.0, y + 0.97, 0.4))
 			altar_low(Vector3(1.0, y, -bz + 0.8))
 			loot(Vector3(bx - 0.6, y + 0.05, -bz + 0.5), "bau", {"shuriken_gigante": 1, "remedio": 1})
+		"calabouco":
+			for i in 3:  # celas com grades de ferro
+				var z := -bz + 0.2 + i * 3.3
+				k.box(Vector3(2.6, 2.7, 0.2), Vector3(bx - 1.3, y + 1.35, z + 3.2), OldTown.SAND.darkened(0.3))
+				v._solid(at, Vector3(2.6, 2.7, 0.2), Vector3(bx - 1.3, y + 1.35, z + 3.2))
+				for g in 8:
+					if i == 1 and g in [3, 4, 5]:
+						continue  # cela arrombada
+					k.box(Vector3(0.05, 2.7, 0.05), Vector3(bx - 2.6, y + 1.35, z + 0.2 + g * 0.4), IRON)
+				if i != 1:
+					v._solid(at, Vector3(0.1, 2.7, 3.2), Vector3(bx - 2.6, y + 1.35, z + 1.6))
+				else:
+					v._solid(at, Vector3(0.1, 2.7, 1.0), Vector3(bx - 2.6, y + 1.35, z + 0.6))
+				k.box(Vector3(0.8, 0.12, 1.8), Vector3(bx - 0.5, y + 0.4, z + 1.5), Valley.WOOD_OLD)
+				k.box(Vector3(0.9, 0.06, 1.0), Vector3(bx - 1.4, y + 0.03, z + 2.4), Valley.HAY)
+			table(Vector3(-1.6, y, -bz + 1.0), Vector2(1.4, 0.8))
+			candle(Vector3(-1.6, y + 0.86, -bz + 1.0))
+			loot(Vector3(bx - 1.5, y + 0.05, -bz + 4.4), "bau", {"shuriken_gigante": 1, "remedio": 1})
 		"livros":
 			shelf(Vector3(0.6, y, -bz + 0.22), false, 2.4)
 			shelf(Vector3(bx - 0.22, y, 0.0), true, 2.4)

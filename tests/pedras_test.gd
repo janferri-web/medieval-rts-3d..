@@ -60,6 +60,70 @@ func walk(at: Transform3D, pts: Array) -> bool:
 func ground_at(q: Vector2) -> Vector3:
 	return Vector3(q.x, v.ground(q.x, q.y), q.y)
 
+func castle() -> void:
+	var c := Castle.base()
+	var top := Castle.C + Castle.WALK
+	await put(Vector3(-98, Castle.C, 192))
+	check(await walk(c, [Vector2(0, 9), Vector2(0, -3)]) and game.room == "salao", "castelo: do patio ao salao nobre")
+	for i in 2:
+		var at := Castle.wing_at(i)
+		var id: String = Castle.WINGS[i][0]
+		var hl := Castle.WING.y / 2
+		var st := -Castle.WING.x / 2 + 0.92
+		await put(at * Vector3(0.9, 0, hl + 1.9))
+		check(await walk(at, [Vector2(0.9, hl - 0.85)]) and game.room == id, "castelo: entra na ala %s" % id)
+		check(await walk(at, [Vector2(st + 0.3, hl - 0.8), Vector2(st, hl - 1.6), Vector2(st, hl - 6.0)]) and p.global_position.y > at.origin.y + 2.9, "%s: sobe ao andar de cima" % id)
+		if Castle.WINGS[i][2] != "":
+			await put(at * Vector3(-1.4, 0.1, hl - 6.4))
+			check(await walk(at, [Vector2(st, hl - 6.4), Vector2(st, hl - 1.2), Vector2(-1.4, hl - 1.2), Vector2(-1.4, -3.0)]) and game.room == "porao_" + id, "%s: desce ao calabouco" % id)
+	var kp := c * Transform3D(Basis.IDENTITY, Castle.KEEP)
+	await put(kp * Vector3(0, 0, 5.8))
+	var ok := await walk(kp, [Vector2(0, 3.0)])
+	for i in Castle.FLOORS:
+		var x := -3.0 if i % 2 == 0 else 3.0
+		ok = ok and await walk(kp, [Vector2(x * 0.5, 3.2), Vector2(x, 3.2), Vector2(x, -3.1), Vector2(0, -3.0), Vector2(0, 1.0)])
+	check(ok and p.global_position.y > Castle.C + Castle.FH * Castle.FLOORS - 0.2, "torre de menagem ate o terraco (%.1f m)" % p.global_position.y)
+	await put(Vector3(-109.5, Castle.C, 166.4))
+	check(await route([Vector2(-96, 166.4), Vector2(-93.4, 166.4), Vector2(-93.4, 192), Vector2(-93.4, 225.4), Vector2(-131.2, 225.4), Vector2(-131.2, 164.6), Vector2(-94, 164.6)]) and p.global_position.y > top - 0.3, "volta completa pela muralha")
+
+## Anda e pula de telhado em telhado, no rumo dado.
+func hop(x: float, z: float) -> bool:
+	var limit := 90 + int(Vector2(x - p.global_position.x, z - p.global_position.z).length() / 3.0 * 60.0)
+	var last := p.global_position
+	for i in limit:
+		var to := Vector2(x - p.global_position.x, z - p.global_position.z)
+		if to.length() < 0.9 and p.is_on_floor():
+			p.controls.move = Vector2.ZERO
+			return true
+		game.rig.yaw = atan2(to.x, to.y) + PI
+		p.controls.move = Vector2(0, -1)
+		if p.is_on_floor() and i % 6 == 0:
+			var ahead := p.global_position + Vector3(to.x, 0, to.y).normalized() * 0.55
+			var q := PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * 0.4, ahead - Vector3.UP * 0.9, 1, [p.get_rid()])
+			if p.get_world_3d().direct_space_state.intersect_ray(q).is_empty() or (i > 20 and p.global_position.distance_to(last) < 0.12):
+				p._start_jump()
+			last = p.global_position
+		await physics_frame
+	p.controls.move = Vector2.ZERO
+	print("   parou em ", p.global_position, " indo para ", Vector2(x, z))
+	return false
+
+func over(name: String, from: Vector3, low: float, pts: Array) -> void:
+	await put(from)
+	for q: Vector2 in pts:
+		if not await hop(q.x, q.y) or p.global_position.y < low:
+			print("   altura ", p.global_position, " indo para ", q)
+			check(false, name)
+			return
+	check(true, name)
+
+func roofs() -> void:
+	await over("telhados: do mirante para as casas da praca, arco e rua do sul", Vector3(-69.4, OldTown.MID, 170.2), 8.0, [Vector2(-63.5, 170.2), Vector2(-60.6, 170.4), Vector2(-54.0, 170.6), Vector2(-51.4, 178.0)])
+	await over("telhados: escada do beco ate a fileira do castelo e a da frente", Vector3(-90.5, OldTown.MID, 165.2), 8.3, [Vector2(-90.5, 178.4), Vector2(-87, 178.4), Vector2(-86, 175.4), Vector2(-82.4, 176.0), Vector2(-76.0, 176.2)])
+	await over("telhados: fileira do mirante de ponta a ponta por cima do arco", Vector3(-75.4, 15.2, 176.2), 12.0, [Vector2(-75.4, 184.5), Vector2(-74.5, 192.0), Vector2(-75.4, 199.5), Vector2(-75.4, 207.0), Vector2(-74.2, 215.0)])
+	await over("telhados: escada do norte ate a casa da curandeira", Vector3(-90.5, OldTown.MID, 198.0), 8.3, [Vector2(-90.5, 215.0), Vector2(-87, 215.2), Vector2(-85, 212.5)])
+	await over("telhados: do pescador a taverna pelo arco do cais", Vector3(-33.4, 11.8, 180.0), 8.6, [Vector2(-32.0, 186.8), Vector2(-34.5, 194.0), Vector2(-33.6, 199.9), Vector2(-34.4, 204.0), Vector2(-34.4, 211.0)])
+
 func run() -> void:
 	await frames(5)
 	p = game.player
@@ -82,8 +146,7 @@ func run() -> void:
 		var at: Transform3D = v.rooms[h[0]]["at"]
 		var hl: float = h[4] / 2
 		var st: float = -h[3] / 2 + 0.92
-		var o := at * Vector3(h[6], 0, hl + 5.0)
-		await put(ground_at(Vector2(o.x, o.z)))
+		await put(at * Vector3(h[6], 0.0, hl + 1.9))
 		check(await walk(at, [Vector2(h[6], hl + 1), Vector2(h[6], hl - 0.85)]) and game.room == h[0], "%s: entra pela porta" % h[0])
 		check(await walk(at, [Vector2(st + 0.3, hl - 0.8), Vector2(st, hl - 1.6), Vector2(st, hl - 6.0)]) and p.global_position.y > at.origin.y + 2.9, "%s: sobe a escada" % h[0])
 		check(await walk(at, [Vector2(0.3, hl - 6.0), Vector2(h[6], hl - 1.0), Vector2(h[6], hl + 0.9)]) and p.global_position.y > at.origin.y + 2.9, "%s: sai na sacada" % h[0])
@@ -113,7 +176,7 @@ func run() -> void:
 	await put(ground_at(Vector2(-27, 187)))
 	check(await route([Vector2(-22, 187), Vector2(-15, 187), Vector2(6, 187), Vector2(7, 194)]) and p.global_position.y > 1.5, "escada do cais e ponta do pier")
 	await put(ground_at(Vector2(0, 240)))
-	check(await route([Vector2(30, 240)]) and p.global_position.y > 6.0 and await go(58, 240), "ponte de pedra")
+	check(await route([Vector2(30, 240)]) and p.global_position.y > 6.0 and await go(60, 240), "ponte fortificada, por baixo das duas torres")
 	# penhascos: rampas e todas as pontes de corda ate o mirante
 	await put(ground_at(Vector2(-98, 238)))
 	var up: Array = [Vector2(-99, 257), Vector2(-117, 268), Vector2(-101, 273)]
@@ -125,6 +188,8 @@ func run() -> void:
 		var at: Transform3D = v.rooms[c[0]]["at"]
 		await put(at * Vector3(-0.7, 0.0, 4.6))
 		check(await walk(at, [Vector2(-0.7, 2.3), Vector2(-0.4, 0.9)]) and game.room == c[0], "%s: entra" % c[0])
+	await castle()
+	await roofs()
 	# estabulo de um portao ao outro
 	var es: Transform3D = v.rooms["estabulo"]["at"]
 	await put(es * Vector3(0, 0, 8))

@@ -192,6 +192,7 @@ O mapa e feito em 8 etapas, aprovadas uma por vez (`STAGE` em
 2. [x] Cor base: uma cor lisa em cada coisa
 3. [x] Textura: rachadura, veio, telha, calcamento, seixo e musgo (`scripts/vale_shaders.gd`)
 4. [x] Brilho: beira do rio molhada, gruta umida, pocas, ferro, louca e vidro; `_cover()` tira o ceu dos reflexos debaixo de teto
+   Cidade velha (pedido no meio da etapa 4): 3 niveis, casas coladas, becos, arcos e telhados que se percorrem (`scripts/old_town.gd`), castelo inteiro (`scripts/castle.gd`) e ponte com torre-portao.
 5. [ ] Luz (por do sol e tochas)
 6. [ ] Nevoa
 7. [ ] Agua, respingos e particulas

@@ -120,6 +120,25 @@ func run() -> void:
 		var f: Transform3D = game.valley.forge_at
 		await fly("d5_ferreiro", f * Vector3(0.7, 1.9, 1.4), f * Vector3(-1.6, 1.0, -2.2))
 		await fly("d6_garrafas", (game.valley.rooms["taverna"]["at"] as Transform3D) * Vector3(-1.2, 1.8, -1.6), (game.valley.rooms["taverna"]["at"] as Transform3D) * Vector3(-1.5, 1.7, -4))
+	if "t" in want or not only.is_empty():  # cidade velha e castelo
+		cam.fov = 60.0
+		await fly("t1_cidade", Vector3(14, 40, 150), Vector3(-72, 6, 200))
+		await fly("t2_ponte", Vector3(44, 9, 214), Vector3(-20, 9, 232))
+		await fly("t3_de_cima", Vector3(-48, 62, 140), Vector3(-82, 4, 200))
+		await at("t4_rua_sul", -57.7, 160, Vector2(-57.7, 180))
+		await at("t5_praca", -46, 192.5, Vector2(-70, 192))
+		await at("t6_beco", -79.7, 187, Vector2(-79.7, 170))
+		await at("t7_castelo", -76, 192, Vector2(-93, 192), INF, 0.1)
+		await at("t8_patio", -98, 206, Vector2(-116, 190), INF, 0.05)
+		await at("t9_muralha", -93.2, 180, Vector2(-93.2, 160), 17.3)
+		await at("u1_telhados", -63.5, 170, Vector2(-60, 200), 10.6)
+		await inside("u2_salao", "salao", Vector3(0, 0.1, 6.0), Vector3(0, 0, -7))
+		await inside("u3_cozinha", "cozinha", Vector3(0.9, 0.1, 5.6), Vector3(0.6, 0, -6))
+		await inside("u4_calabouco", "porao_armaria", Vector3(-1.4, 0.1, 5.0), Vector3(2, 0, -4))
+		await inside("u5_menagem", "menagem", Vector3(1.6, 0.1, 1.6), Vector3(-2, 0, -2))
+		await at("u6_do_alto", -121, 214, Vector2(-60, 195), 30.2)
+		await at("u7_na_ponte", 9, 240, Vector2(40, 240), 5.7)
+		await fly("u8_rio", Vector3(8, 6, 196), Vector3(-60, 10, 200))
 	if "w" in want:  # sala do poco e juncoes dos tuneis
 		cam.fov = 80.0
 		await fly("w1_sala", Vector3(-54, 3.2, 188), Vector3(-54, 2.0, 195))

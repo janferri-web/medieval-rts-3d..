@@ -20,22 +20,28 @@ const CAVE_A := Vector2(-116, 71)
 const CAVE_B := Vector2(-117, 101)
 const BRIDGE_Z := 240.0
 const PLACES_P := [
-	[Vector4(-70, 4, 12, 3), Vector4(-64, 30, 12, 3), Vector4(-84, 58, 11, 3), Vector4(-62, 88, 9, 3), Vector4(-74, 118, 7, 3), Vector4(-58, 150, 5, 3), Vector4(-52, 172, 5, 3)],
+	[Vector4(-70, 4, 12, 3), Vector4(-64, 30, 12, 3), Vector4(-84, 58, 11, 3), Vector4(-62, 88, 9, 3), Vector4(-74, 118, 7, 3), Vector4(-58, 150, 5, 3), Vector4(-57.7, 172, 5, 3), Vector4(-55, 184, 5, 3)],
 	[Vector4(-84, 58, 11, 2.5), Vector4(-102, 68, 12, 2.5), Vector4(-115, 71, 13, 2.5)],
-	[Vector4(-62, 88, 9, 2.5), Vector4(-40, 96, 4, 2.5), Vector4(-32, 112, 2, 2.5), Vector4(-34, 140, 2, 2.5), Vector4(-46, 158, 4, 2.5)],
-	[Vector4(-46, 205, 5, 3), Vector4(-42, 222, 5, 3), Vector4(-20, 236, 5, 3), Vector4(6, 240, 5, 3)],
-	[Vector4(54, 240, 5, 3), Vector4(84, 239, 5, 3), Vector4(118, 233, 5, 3), Vector4(127, 206, 5, 3), Vector4(126, 176, 6, 3), Vector4(96, 146, 5, 3), Vector4(118, 112, 6, 3),
+	[Vector4(-62, 88, 9, 2.5), Vector4(-40, 96, 4, 2.5), Vector4(-32, 112, 2, 2.5), Vector4(-34, 140, 2, 2.5), Vector4(-46, 157, 4, 2.5), Vector4(-57.5, 156.5, 4, 2.5)],
+	[Vector4(-46, 203, 5, 3), Vector4(-43.5, 224, 5, 3), Vector4(-34, 231, 5, 3), Vector4(-18, 237, 5, 3), Vector4(6, 240, 5, 3)],
+	[Vector4(60, 240, 5, 3), Vector4(84, 239, 5, 3), Vector4(118, 233, 5, 3), Vector4(127, 206, 5, 3), Vector4(126, 176, 6, 3), Vector4(96, 146, 5, 3), Vector4(118, 112, 6, 3),
 		Vector4(94, 78, 5, 3), Vector4(112, 44, 6, 3), Vector4(92, 14, 5, 3)],
-	[Vector4(-68, 198, 4, 3), Vector4(-104, 226, 5, 2.5), Vector4(-98, 240, 5, 2.5), Vector4(-99, 257, 10, 2.5), Vector4(-117, 268, 10, 2.5), Vector4(-101, 273, 15, 2.5)],
+	[Vector4(-43.5, 224, 5, 3), Vector4(-47.5, 232.5, 5, 2.5), Vector4(-68, 233.6, 5, 2.5), Vector4(-88, 234.5, 5, 2.5), Vector4(-98, 240, 5, 2.5), Vector4(-99, 257, 10, 2.5), Vector4(-117, 268, 10, 2.5), Vector4(-101, 273, 15, 2.5)],
 	[Vector4(-99, 257, 10, 2), Vector4(-86, 254, 10, 2), Vector4(-73, 262, 10, 2), Vector4(-73.5, 276, 10, 2), Vector4(-74, 288, 10, 2), Vector4(-76, 306, 10, 2), Vector4(-60, 305, 10, 2), Vector4(-49, 299.5, 10, 2), Vector4(-42, 291, 10, 2), Vector4(-8, 296, 10, 2)],
-	[Vector4(56, 240, 5, 3), Vector4(78, 262, 6, 3), Vector4(68, 300, 7, 3), Vector4(104, 330, 9, 3), Vector4(92, 358, 10, 3)],
+	[Vector4(60, 240, 5, 3), Vector4(78, 262, 6, 3), Vector4(68, 300, 7, 3), Vector4(104, 330, 9, 3), Vector4(92, 358, 10, 3)],
+	[Vector4(-55, 192, 5, 2), Vector4(-68.6, 192, 9, 2), Vector4(-80, 192, 9, 2), Vector4(-93, 192, 13, 2), Vector4(-106, 192, 13, 2)],
+	[Vector4(-79.7, 192, 9, 1), Vector4(-79.7, 163.4, 9, 1), Vector4(-69.6, 163.4, 9, 1), Vector4(-69.6, 192, 9, 1), Vector4(-69.6, 227, 9, 1), Vector4(-79.7, 227, 9, 1), Vector4(-79.7, 192, 9, 1)],
+	[Vector4(-25, 187, 5, 2), Vector4(-37.4, 187, 5, 2), Vector4(-46, 187, 5, 2)],
 ]
-## Casas: [nome, x, z, largura, comprimento, estilo, porta x, porao].
+## Casas que se visitam: [nome, x, z, frente, fundo, estilo, porta x, porao, giro, chao].
 const HOMES := [
-	["taverna", -34.0, 212.0, 10.0, 9.4, 0, 0.9, "vinho"], ["pescador", -32.0, 180.0, 8.0, 8.6, 1, 0.9, "contrabando"],
-	["anciao", -90.0, 205.0, 10.6, 10.2, 2, 1.0, "livros"], ["curandeira", -97.0, 185.0, 8.6, 8.8, 0, 0.9, ""],
-	["padeiro", -87.0, 166.0, 9.0, 9.0, 0, 0.9, ""], ["tecela", -77.0, 226.0, 8.6, 9.0, 1, 0.9, ""], ["cacador", -72.0, 148.0, 8.0, 8.6, 2, 0.9, ""],
+	["taverna", -34.0, 212.0, 10.0, 9.4, 2, 0.9, "vinho", -PI / 2, VIL], ["pescador", -32.0, 180.0, 8.0, 8.6, 2, 0.9, "contrabando", -PI / 2, VIL],
+	["anciao", -85.2, 201.7, 9.4, 8.0, 2, 1.0, "livros", PI / 2, OldTown.MID], ["curandeira", -85.2, 210.9, 8.6, 8.0, 2, 0.9, "", PI / 2, OldTown.MID],
+	["padeiro", -85.2, 182.7, 8.6, 8.0, 2, 0.9, "", PI / 2, OldTown.MID], ["tecela", -85.2, 173.9, 8.6, 8.0, 2, 0.9, "", PI / 2, OldTown.MID],
+	["mercador", -74.5, 185.2, 8.0, 7.6, 2, 0.9, "", -PI / 2, OldTown.MID], ["viuva", -74.5, 198.8, 8.0, 7.6, 2, 0.9, "", -PI / 2, OldTown.MID],
+	["cacador", -72.0, 148.0, 8.0, 8.6, 2, 0.9, "", 0.4, 5.2],
 ]
+const FORGE := Vector2(-40.6, 163.0)
 const CHURCH := Vector2(-57, 220)
 const NAVE := Vector2(8.6, 14.0)
 ## Areas niveladas: (x, z, raio, altura).
@@ -54,6 +60,7 @@ const GREY := Color(0.52, 0.49, 0.46)
 
 var smokes: Array[Vector3] = []
 var under: Underground
+var town: OldTown
 var wreck_at: Transform3D
 var forge_at: Transform3D
 var times := {}  # ms de cada parte da montagem
@@ -91,10 +98,7 @@ func under_ground() -> void:
 
 
 static func home_at(h: Array) -> Transform3D:
-	var yaw := atan2(WELL.x - h[1], WELL.y - h[2])
-	if h[0] == "pescador":
-		yaw = -PI / 2  # de costas para o cais, por onde sai a passagem
-	return Transform3D(Basis(Vector3.UP, yaw), Vector3(h[1], VIL, h[2]))
+	return Transform3D(Basis(Vector3.UP, h[8]), Vector3(h[1], h[9], h[2]))
 
 
 ## Tudo o que fura o chao e decidido antes do relevo.
@@ -106,6 +110,9 @@ func _plan() -> void:
 		if h[7] != "":
 			var r := Homes.hatch(Vector2(h[3], h[4]))
 			_add_hatch(home_at(h), r)
+	for i in Castle.WINGS.size():
+		if Castle.WINGS[i][2] != "":
+			_add_hatch(Castle.wing_at(i), Homes.hatch(Castle.WING))
 	var church := Transform3D(Basis(Vector3.UP, PI), Vector3(CHURCH.x, VIL, CHURCH.y))
 	_add_hatch(church, _crypt_hatch())
 	hatches.append([null, 0.95, 0.0, Vector3(WELL.x, VIL, WELL.y)])
@@ -177,7 +184,7 @@ func sample(x: float, z: float) -> Vector2:
 	if east:
 		d = maxf(x - 138.0 + edge, z - 362.0)
 	else:
-		d = maxf(lerpf(-134.0, -113.0, smoothstep(140.0, 172.0, z)) - 24.0 * smoothstep(228.0, 256.0, z) - x + edge, z - 346.0 + edge * 0.5)
+		d = maxf(lerpf(-134.0, -141.0, smoothstep(140.0, 160.0, z)) - x + edge, z - 346.0 + edge * 0.5)
 	d = maxf(d, -14.0 - z)
 	# --- altura base de cada margem
 	var b: float
@@ -224,6 +231,9 @@ func sample(x: float, z: float) -> Vector2:
 			var t := clampf((Vector2(x, z) - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 			var q := (Vector2(x, z) - a - ab * t).length()
 			h = lerpf(h, lerpf(rp[0].y, rp[1].y, t), 1.0 - smoothstep(rp[2], rp[2] + 2.5, q))
+	if not east:  # cidade velha: bairro alto e castelo
+		var lv := OldTown.level(x, z)
+		h = lerpf(h, lv.x, lv.y)
 	# --- barranco e encosta em volta de tudo
 	var keep := smoothstep(0.0, 12.0, dr)
 	h += smoothstep(0.5, 6.0, d) * (7.0 + ns * 2.0) * keep
@@ -239,7 +249,7 @@ func _ground_color(x: float, z: float, h: float, d: float) -> Color:
 	if d < 20.0:
 		dirt = 1.0 - smoothstep(1.6, 3.4, _path_dist(x, z) + noise.get_noise_2d(x * 6.0, z * 6.0) * 1.2)
 	var grav := 1.0 - smoothstep(0.7, 1.6, h)
-	var plaza := 1.0 - smoothstep(20.0, 25.0, Vector2((x + 54.0) * 0.86, z - 190.0).length())
+	var plaza := OldTown.paved(x, z)
 	return Color(dirt, maxf(maxf(grav, plaza), smoothstep(70.0, 150.0, d) * 0.7), dry, 0.0 if plaza > 0.0 else 1.0)
 
 
@@ -660,7 +670,6 @@ func _slab3(kits: Dictionary, p: Vector3, size: Vector3, b: Basis, block := true
 func _village() -> void:
 	for h: Array in HOMES:
 		var x := home_at(h)
-		x.origin.y = ground(h[1], h[2])
 		var m := Homes.make(self, x, h[0], Vector2(h[3], h[4]))
 		m.home(h[5], h[6], h[7] != "")
 		if h[7] != "":
@@ -673,6 +682,13 @@ func _village() -> void:
 	_forge()
 	_quay()
 	_market()
+	town = OldTown.new()
+	town.v = self
+	town.build()
+	var castle := Castle.new()
+	castle.v = self
+	castle.t = town
+	castle.build()
 
 
 ## Igreja de pedra com a torre do sino aberta em cima e a cripta embaixo.
@@ -683,7 +699,7 @@ func _chapel() -> void:
 	var hw := m.hw
 	var hl := m.hl
 	const H := 6.0
-	var col := STONE.lightened(0.12)
+	var col := OldTown.SAND.lightened(0.08)
 	for s: float in [-1.0, 1.0]:
 		m.wall(Vector3(s * (hw - 0.15), 0, -hl + 0.3), Vector3(s * (hw - 0.15), 0, hl - 0.3), H, col)
 		for i in 4:  # contrafortes
@@ -750,9 +766,8 @@ func _chapel() -> void:
 
 ## Forja: telheiro aberto com fornalha, fole e bigorna.
 func _forge() -> void:
-	var at := Transform3D(Basis(Vector3.UP, -0.5), Vector3(-41, VIL, 163.5))
+	var at := Transform3D(Basis(Vector3.UP, PI), Vector3(FORGE.x, VIL, FORGE.y))
 	forge_at = at
-	at.origin.y = ground(-41, 163.5)
 	var m := Homes.make(self, at, "forja", Vector2(7.4, 6.4))
 	var k := m.k
 	m.slab(Rect2(-3.7, -3.2, 7.4, 6.4), Rect2(), 0.05, 0.8, STONE)
@@ -784,7 +799,7 @@ func _forge() -> void:
 ## Muro do cais, escada, pier em T, barco e a boca da passagem.
 func _quay() -> void:
 	var k := MeshKit.new()
-	var col := STONE.darkened(0.08)
+	var col := OldTown.SAND.darkened(0.1)
 	var hole_z: float = under.tubes[4]["pts"][0].z
 	var low := VIL - Homes.DEEP
 	for w: Array in [[164.0, hole_z - 1.05], [hole_z + 1.05, 185.0], [189.0, 217.0]]:
@@ -889,7 +904,7 @@ func _market() -> void:
 	k.box(Vector3(0.03, 0.6, 0.03), o + Vector3(0.3, 1.75, 0), HAY)
 	k.gable(2.2, 2.9, 0.9, o + Vector3(0, 2.6, 0), Homes.TILE, WOOD, 0.25, 0.1)
 	# barracas de feira com toldo
-	for t: Array in [[-65, 193, 1.3], [-45, 197, -2.2], [-63, 180, 0.7]]:
+	for t: Array in [[-57.2, 199.4, 1.9], [-43.4, 199.2, -1.7], [-44.6, 184.6, -0.6]]:
 		var at := Transform3D(Basis(Vector3.UP, t[2]), Vector3(t[0], VIL, t[1]))
 		k.xf = at
 		for x: float in [-1.5, 1.5]:
@@ -907,23 +922,6 @@ func _market() -> void:
 				k.cone(0.08, 0.05, 0.12, Vector3(-1.3 + i * 0.57 + (j % 3) * 0.14, 1.08, 0.05 + (j / 3) * 0.3), [Color(0.6, 0.2, 0.1), Color(0.55, 0.45, 0.15), Color(0.3, 0.42, 0.18)][i % 3], 6)
 		k.xf = Transform3D.IDENTITY
 		_solid(at, Vector3(3.0, 1.0, 1.2), Vector3(0, 0.5, 0.2))
-	# caixotes, barris e floreiras junto das casas: degraus para subir nos telhados
-	var m := Homes.make(self, Transform3D.IDENTITY, "praca", Vector2.ONE)
-	m.k = k
-	for h: Array in HOMES:
-		var at := home_at(h)
-		at.origin.y = ground(h[1], h[2])
-		m.at = at
-		k.xf = at
-		var sx: float = h[3] / 2 + 0.75
-		m.crate(Vector3(sx, 0, 0.6), 1.15)
-		m.crate(Vector3(sx + 0.05, 1.15, 0.6), 0.85)
-		m.crate(Vector3(sx + 0.1, 0, -0.7), 0.9)
-		m.barrel(Vector3(sx - 0.1, 0, 1.8))
-		for s: float in [-1.0, 1.0]:
-			var fx: float = h[6] + s * 1.75
-			k.box(Vector3(0.9, 0.4, 0.4), Vector3(fx, 0.2, h[4] / 2 + 0.55), WOOD)
-		k.xf = Transform3D.IDENTITY
 	_place(k, 0, 0, 0.0, 0.0)
 
 
@@ -950,54 +948,123 @@ func _landmarks() -> void:
 		_fence(f)
 
 
-## Ponte de pedra em arco, larga o bastante para a carroca.
+## Ponte fortificada: cinco arcos, torre com grade no meio do rio e um
+## portao menor do lado da cidade.
+const BR := Vector2(2.0, 58.0)  # de onde ate onde
+const PIERS := [15.5, 24.5, 33.5, 42.5]
+
 func _arch_bridge() -> void:
-	const X0B := 5.0
-	const X1B := 55.0
-	var rv := river(BRIDGE_Z)
-	var ya := ground(X0B, BRIDGE_Z)
-	var yb := ground(X1B, BRIDGE_Z)
+	var ya := ground(BR.x, BRIDGE_Z)
+	var yb := ground(BR.y, BRIDGE_Z)
 	var top := func(x: float) -> float:
-		var u := (x - X0B) / (X1B - X0B)
-		return lerpf(ya, yb, u) + 0.04 + 3.0 * pow(sin(PI * u), 1.3)
-	var arch := func(x: float) -> float:
-		var u: float = (x - rv.x) / (rv.y + 1.0)
-		return -1.0 if absf(u) >= 1.0 else -0.6 + (top.call(rv.x) - 0.75) * sqrt(1.0 - u * u)
+		var u := (x - BR.x) / (BR.y - BR.x)
+		return lerpf(ya, yb, u) + 0.04 + 2.5 * smoothstep(0.0, 0.3, u) * smoothstep(0.0, 0.3, 1.0 - u)
+	const HALF := 3.35
+	const SPRING := 1.5
+	var xs := PackedFloat32Array()
+	for i in 57:
+		xs.append(lerpf(BR.x, BR.y, i / 56.0))
+	var mids := PackedFloat32Array()
+	for i in PIERS.size() + 1:
+		mids.append(11.0 + i * 9.0)
+		for e: float in [-1.0, 1.0]:
+			for f: float in [1.0, 0.985, 0.94, 0.86]:
+				xs.append(mids[i] + e * HALF * f)
+			xs.append(mids[i] + e * (HALF + 0.01))
+	xs.sort()
+	var under_y := func(x: float) -> float:
+		for c in mids:
+			var u: float = (x - c) / HALF
+			if absf(u) <= 1.0001:
+				return minf(SPRING + HALF * sqrt(maxf(1.0 - u * u, 0.0)), top.call(x) - 0.6)
+		return -6.5
 	var k := MeshKit.new()
 	var faces := PackedVector3Array()
-	var n := 40
-	var col := STONE.lightened(0.05)
-	for i in n:
-		var x0 := lerpf(X0B, X1B, float(i) / n)
-		var x1 := lerpf(X0B, X1B, float(i + 1) / n)
+	var col := OldTown.SAND.lightened(0.04)
+	var z0 := BRIDGE_Z - 2.7
+	var z1 := BRIDGE_Z + 2.7
+	for i in xs.size() - 1:
+		var x0 := xs[i]
+		var x1 := xs[i + 1]
+		if x1 - x0 < 0.001:
+			continue
 		var t0: float = top.call(x0)
 		var t1: float = top.call(x1)
-		var a0: float = minf(arch.call(x0), t0 - 0.5) if arch.call(x0) > -1.0 else ground(x0, BRIDGE_Z) - 2.0
-		var a1: float = minf(arch.call(x1), t1 - 0.5) if arch.call(x1) > -1.0 else ground(x1, BRIDGE_Z) - 2.0
-		var z0 := BRIDGE_Z - 2.7
-		var z1 := BRIDGE_Z + 2.7
-		k.quad(Vector3(x0, t0, z0), Vector3(x1, t1, z0), Vector3(x1, t1, z1), Vector3(x0, t0, z1), Vector3.UP, col.darkened(0.1))
-		k.quad(Vector3(x0, a0, z0), Vector3(x1, a1, z0), Vector3(x1, a1, z1), Vector3(x0, a0, z1), Vector3.DOWN, col.darkened(0.2))
-		faces.append_array([Vector3(x0, t0, z0), Vector3(x1, t1, z0), Vector3(x1, t1, z1), Vector3(x0, t0, z0), Vector3(x1, t1, z1), Vector3(x0, t0, z1)])
+		var a0: float = under_y.call(x0)
+		var a1: float = under_y.call(x1)
+		k.quad(Vector3(x0, t0, z0), Vector3(x1, t1, z0), Vector3(x1, t1, z1), Vector3(x0, t0, z1), Vector3.UP, col.darkened(0.12))
+		var down := Vector3.DOWN if absf(a1 - a0) < 3.0 else Vector3(1.0 if a1 > a0 else -1.0, -0.01, 0)
+		k.quad(Vector3(x0, a0, z0), Vector3(x1, a1, z0), Vector3(x1, a1, z1), Vector3(x0, a0, z1), down, col.darkened(0.2))
+		var q := [[Vector3(x0, t0, z0), Vector3(x1, t1, z0), Vector3(x1, t1, z1), Vector3(x0, t0, z1)]]
 		for s: float in [-1.0, 1.0]:
 			var z := BRIDGE_Z + s * 2.7
-			k.quad(Vector3(x0, a0, z), Vector3(x1, a1, z), Vector3(x1, t1, z), Vector3(x0, t0, z), Vector3(0, 0, s), col)
-			faces.append_array([Vector3(x0, a0, z), Vector3(x1, a1, z), Vector3(x1, t1, z), Vector3(x0, a0, z), Vector3(x1, t1, z), Vector3(x0, t0, z)])
-			# parapeito inclinado junto com a pista
-			var bs := Basis.looking_at(Vector3(x1 - x0, t1 - t0, 0), Vector3.UP)
+			q.append([Vector3(x0, a0, z), Vector3(x1, a1, z), Vector3(x1, t1, z), Vector3(x0, t0, z)])
+			k.quad(q[-1][0], q[-1][1], q[-1][2], q[-1][3], Vector3(0, 0, s), col)
+			if a0 > SPRING - 0.1 and a1 > SPRING - 0.1:  # aduelas
+				var zv := z + s * 0.07
+				k.quad(Vector3(x0, a0, zv), Vector3(x1, a1, zv), Vector3(x1, a1 + 0.5, zv), Vector3(x0, a0 + 0.5, zv), Vector3(0, 0, s), col.lightened(0.13))
+		for f: Array in q:
+			faces.append_array([f[0], f[1], f[2], f[0], f[2], f[3]])
+	for i in 28:  # parapeito acompanha a subida
+		var x0 := lerpf(BR.x, BR.y, i / 28.0)
+		var x1 := lerpf(BR.x, BR.y, (i + 1) / 28.0)
+		var t0: float = top.call(x0)
+		var t1: float = top.call(x1)
+		var bs := Basis.looking_at(Vector3(x1 - x0, t1 - t0, 0), Vector3.UP)
+		var l := Vector2(x1 - x0, t1 - t0).length() + 0.04
+		for s: float in [-1.0, 1.0]:
 			var mid := Vector3((x0 + x1) / 2, (t0 + t1) / 2, BRIDGE_Z + s * 2.5)
 			k.xf = Transform3D(bs, mid)
-			var l := Vector2(x1 - x0, t1 - t0).length() + 0.04
 			k.box(Vector3(0.4, 0.9, l), Vector3(0, 0.42, 0), col)
 			k.box(Vector3(0.54, 0.14, l), Vector3(0, 0.92, 0), col.lightened(0.1))
 			k.xf = Transform3D.IDENTITY
 			_solid(Transform3D(bs, mid), Vector3(0.4, 1.1, l), Vector3(0, 0.45, 0))
-			if arch.call(x0) > 0.4:  # aduelas do arco
-				k.box(Vector3(0.6, 0.55, 0.16), Vector3(x0, a0 + 0.22, BRIDGE_Z + s * 2.75), col.lightened(0.14), 0.0, atan2(a1 - a0, x1 - x0))
+	var rocks := RockKit.new()
+	for x: float in PIERS:  # talha-mares e pedras no pe dos pilares
+		for s: float in [-1.0, 1.0]:
+			var p := Vector3(x, -6.5, BRIDGE_Z + s * 2.7)
+			k.cone(1.35, 1.35, 8.6, p, col.darkened(0.05), 4)
+			k.cone(1.35, 0.0, 1.3, p + Vector3.UP * 8.6, col.lightened(0.06), 4)
+			_solid_round(p, 1.0, 9.0)
+			var bed := ground(x, p.z + s * 1.6)
+			town.boulder(rocks, Vector3(x + s * 0.5, maxf(bed + 0.7, -1.0), p.z + s * 1.9), Vector3(4.4, 3.4, 3.6), x)
+	var mr := MeshInstance3D.new()
+	mr.mesh = rocks.mesh()
+	add_child(mr)
+	_gate_tower(k, 24.5, top.call(24.5), Vector2(5.4, 9.4), 11.0, col, -6.5)
+	_gate_tower(k, 4.4, top.call(4.4), Vector2(3.0, 8.4), 6.4, col, 2.0)
 	_place(k, 0, 0, 0.0, 0.0)
 	var body := StaticBody3D.new()
 	add_child(body)
 	Underground._collide(body, faces)
+
+
+## Torre atravessada pela estrada: passagem em arco, grade erguida e ameias.
+func _gate_tower(k: MeshKit, x: float, deck: float, size: Vector2, h: float, col: Color, base: float) -> void:
+	const PASS := 3.7
+	var at := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x, deck, BRIDGE_Z))
+	var pier := (size.y - PASS) / 2
+	k.xf = at
+	for s: float in [-1.0, 1.0]:
+		var c := Vector3(s * (PASS + pier) / 2, (h + base - deck) / 2, 0)
+		k.box(Vector3(pier, h - base + deck, size.x), c, col)
+		_solid(at, Vector3(pier, h - base + deck, size.x), c)
+		for y: float in [h * 0.55, h * 0.8]:
+			for z: float in [-1.0, 1.0]:
+				k.box(Vector3(0.18, 1.0, 0.1), Vector3(c.x, y, z * size.x / 2), Color(0.04, 0.04, 0.05))
+	OldTown.arch(k, PASS, size.x, 2.7, h, col)
+	_solid(at, Vector3(PASS, h - 4.1, size.x), Vector3(0, (h + 4.1) / 2, 0))
+	for i in 7:
+		k.box(Vector3(0.08, 1.7, 0.08), Vector3(-1.44 + i * 0.48, 3.5, 0.4), Interiors.IRON)
+	for i in 3:
+		k.box(Vector3(PASS - 0.2, 0.08, 0.08), Vector3(0, 2.95 + i * 0.55, 0.4), Interiors.IRON)
+	k.box(Vector3(size.y + 0.4, 0.4, size.x + 0.4), Vector3(0, h, 0), col.lightened(0.05))
+	Castle.crown(k, Vector3(0, h + 0.2, 0), size.y + 0.4, size.x + 0.4, col, "nsew")
+	if h > 8.0:
+		for z: float in [-1.0, 1.0]:
+			_window(k, Vector3(0, h * 0.7, z * size.x / 2), 0.0 if z > 0.0 else PI, OldTown.PAINT[3])
+			k.xf = at
+	k.xf = Transform3D.IDENTITY
 
 
 ## Estabulo: corredor no meio, baias dos dois lados e mezanino de feno.
@@ -1219,7 +1286,7 @@ func _wreck() -> void:
 func _torches() -> void:
 	torches = Torches.new()
 	var k := MeshKit.new()
-	for t: Vector2 in [Vector2(-112.6, 67.6), Vector2(-112.6, 74.6), Vector2(-61, 172), Vector2(-49, 173), Vector2(-64, 187), Vector2(-46, 184), Vector2(-50, 204), Vector2(-24.4, 184), Vector2(-24.4, 190), Vector2(1, 236.6), Vector2(1, 243.4), Vector2(58, 236.4), Vector2(58, 243.6), Vector2(94, 212), Vector2(106, 212)]:
+	for t: Vector2 in [Vector2(-112.6, 67.6), Vector2(-112.6, 74.6), Vector2(-60.3, 157.6), Vector2(-59.3, 189.0), Vector2(-59.3, 195.0), Vector2(-46.6, 186.0), Vector2(-46.4, 211.2), Vector2(-70.3, 189.0), Vector2(-70.3, 195.0), Vector2(-80.6, 188.6), Vector2(-80.6, 195.4), Vector2(-95.6, 188.8), Vector2(-95.6, 195.2), Vector2(-111.8, 189.4), Vector2(-111.8, 194.6), Vector2(-108.0, 217.6), Vector2(-24.4, 184), Vector2(-24.4, 190), Vector2(0.4, 236.0), Vector2(0.4, 244.0), Vector2(59, 236.4), Vector2(59, 243.6), Vector2(94, 212), Vector2(106, 212)]:
 		var at := Vector3(t.x, ground(t.x, t.y), t.y)
 		torches.spots.append(Torches.post(k, at))
 		torches.sizes.append(1.0)
@@ -1331,7 +1398,7 @@ func _nature() -> void:
 			chance = 0.1 + maxf(dens, 0.0) * 0.4  # pinheiros nos desfiladeiros e nos platos
 		if wild and not east and z > 170.0:
 			chance += 0.4
-		if rng.randf() > chance or _wet(x, z) < 4.0 or (d < 6.0 and _path_dist(x, z) < 4.5):
+		if OldTown.paved(x, z) > 0.0 or rng.randf() > chance or _wet(x, z) < 4.0 or (d < 6.0 and _path_dist(x, z) < 4.5):
 			continue
 		if d < 2.0 and _busy(x, z, 3.2):
 			continue
@@ -1341,9 +1408,13 @@ func _nature() -> void:
 		_add_group(groups, "abeto" if pine else "carvalho", Vector3(x, y - 0.15, z), s, Vector3(1, rng.randf_range(0.9, 1.2), 1), 48.0)
 		if d < 7.0:
 			_solid_round(Vector3(x, y - 0.3, z), (0.24 if pine else 0.36) * s, 3.0)
-	for p in [Vector2(-79, 9), Vector2(-69, 200), Vector2(-42, 175), Vector2(-104, 200), Vector2(-66, 238), Vector2(84, 212)]:
+	for p in [Vector2(-79, 9), Vector2(-48.8, 201.5), Vector2(-104.5, 176), Vector2(-87, 239), Vector2(84, 212)]:
 		_add_group(groups, "carvalho", Vector3(p.x, ground(p.x, p.y) - 0.15, p.y), 1.35, Vector3.ONE, 48.0)
 		_solid_round(Vector3(p.x, ground(p.x, p.y) - 0.3, p.y), 0.45, 3.0)
+	# verde na cidade: copas baixas nos cantos, arbustos e trepadeiras
+	for p: Array in [[-60.6, 210.9, 0.42, 0], [-46.6, 206.6, 0.4, 0], [-39.6, 200.0, 0.34, 0], [-37.6, 183.0, 0.3, 0], [-60.8, 157.4, 0.5, 0], [-47.6, 168.4, 0.3, 0], [-24.4, 199.5, 0.5, 0], [-24.6, 172.0, 0.45, 0], [-90.8, 189.6, 0.34, 4],
+			[-87.4, 228.4, 0.36, 4], [-70.6, 194.0, 0.3, 4], [-86.0, 188.6, 0.3, 4], [-82.0, 163.4, 0.42, 4], [-96.2, 217.0, 0.55, 8], [-110.6, 214.6, 0.5, 8], [-111.6, 184.6, 0.36, 8], [-99.0, 171.0, 0.5, 8], [-61.0, 234.6, 0.4, 0], [-36.4, 234.6, 0.4, 0]]:
+		_add_group(groups, "carvalho", Vector3(p[0], VIL + p[3] - 3.2 * p[2], p[1]), p[2] * 1.5, Vector3(1, 0.8, 1), 48.0)
 	# pedregulho: na beira do rio e no mar de pedras
 	for t in 5200:
 		var x := rng.randf_range(ox + 3, x1)
@@ -1369,7 +1440,7 @@ func _nature() -> void:
 			if noise.get_noise_2d(x * 3.0 + 40.0, z * 3.0) > 0.02 and not (absf(z - 187) < 30 and x < 14):
 				_add_group(groups, "junco", Vector3(x, ground(x, z) - 0.05, z), rng.randf_range(0.8, 1.4), Vector3.ONE, 32.0)
 			continue
-		if w < 4.0 or _path_dist(x, z) < 2.4 or _busy(x, z, 0.2) or Vector2((x + 54.0) * 0.86, z - 190.0).length() < 23.0:
+		if w < 4.0 or _path_dist(x, z) < 2.4 or _busy(x, z, 0.2) or OldTown.paved(x, z) > 0.0:
 			continue
 		var kind := "capim" if noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) < 0.0 else "palha"
 		if noise.get_noise_2d(x * 2.6 + 700.0, z * 2.6) > (0.12 if x < 0.0 else 0.27):
@@ -1420,7 +1491,11 @@ func _mark_taken() -> void:
 		put.call(Vector2(rm["at"].origin.x, rm["at"].origin.z), half.length(), func(p: Vector2) -> float:
 			var q := inv * Vector3(p.x, rm["at"].origin.y, p.y)
 			return maxf(absf(q.x) - half.x, absf(q.z) - half.y))
-	put.call(Vector2(-41, 163.5), 5.5, func(p: Vector2) -> float: return p.distance_to(Vector2(-41, 163.5)) - 5.5)
+	for f: Array in town.footprints:
+		put.call(Vector2(f[3].x, f[3].z), Vector2(f[1], f[2]).length() + 0.3, func(p: Vector2) -> float:
+			var q: Vector3 = f[0] * Vector3(p.x, f[3].y, p.y)
+			return maxf(absf(q.x) - f[1], absf(q.z) - f[2]) - 0.3)
+	put.call(FORGE, 5.5, func(p: Vector2) -> float: return p.distance_to(FORGE) - 5.5)
 	put.call(Vector2(98, 199), 17.0, func(p: Vector2) -> float: return Vector2(p.x - 98.0, (p.y - 199.0) * 1.5).length() - 17.0)
 	put.call(Vector2(-6, 188), 30.0, func(p: Vector2) -> float: return maxf(maxf(-24.0 - p.x, p.x - 12.0), absf(p.y - 188.0) - 28.0))
 
@@ -1473,11 +1548,11 @@ func place_at(p: Vector3) -> String:
 func surface_at(p: Vector3) -> String:
 	if p.x > QUAY_X + 4.0 and p.x < 10.2 and p.z > 175.0 and p.z < 199.0 and p.y > 1.5:
 		return "madeira"
-	if absf(p.z - BRIDGE_Z) < 3.0 and p.x > 4.0 and p.x < 56.0:
+	if absf(p.z - BRIDGE_Z) < 3.0 and p.x > BR.x and p.x < BR.y:
 		return "pedra"
 	if p.y < 0.2:
 		return "molhado"
-	if p.y > ground(p.x, p.z) + 0.4 or Vector2(p.x - WELL.x, p.z - WELL.y).length() < 22.0:
+	if p.y > ground(p.x, p.z) + 0.4 or OldTown.paved(p.x, p.z) > 0.5:
 		return "pedra"
 	return "terra" if _path_dist(p.x, p.z) < 2.6 else "grama"
 
@@ -1494,4 +1569,4 @@ func dry(c: Vector2i) -> bool:
 
 
 func decks() -> Array[Rect2i]:
-	return [Rect2i(5, 239, 51, 3), Rect2i(-24, 186, 29, 3), Rect2i(5, 177, 5, 21)]
+	return [Rect2i(2, 239, 56, 3), Rect2i(-24, 186, 29, 3), Rect2i(5, 177, 5, 21)]
