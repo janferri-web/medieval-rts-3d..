@@ -66,8 +66,20 @@ const KNOLLS := [
 	[70, 53, 16, 2.8], [83, 39, 11, -1.6], [98, 51, 15, 3.4], [112, 30, 14, 2.6], [122, 46, 12, 2.4],
 ]
 
+## Rocha viva dentro da vila: [x, d, tamanho, altura sobre o chao]. Cada bloco
+## cresce ate encostar nas ruas e nas casas, que parecem cavadas na pedra.
+const ROCKS := [
+	[-73, 7, 7, 7], [-78, 29, 9, 9], [-69, 51, 10, 10], [-53, 47.5, 8, 7], [-34, 37, 7, 9], [-34.5, 63.5, 6, 9], [-32, 80, 10, 13], [-47, 38.5, 6, 6],
+	[-13, 60, 9, 9], [-15, 85, 11, 14], [-3, 82, 9, 11], [-9, 21.5, 5, 6], [-18, 35, 6, 7],
+	[12, 49, 6, 7], [25, 50, 8, 10], [27, 68, 11, 10], [45, 65, 12, 11], [59, 71, 11, 12], [57, 37, 6, 9], [62, 48, 7, 8], [47, 47, 7, 8],
+	[70, 38, 6, 8], [76, 51, 6, 9], [84, 66, 11, 12], [76, 83, 10, 15], [94, 37, 7, 9], [103, 50, 7, 9], [96, 75, 13, 14], [115, 70, 14, 14], [113, 31, 7, 8], [96, 25, 7, 7], [121, 52, 8, 10],
+	[-36, 92, 9, 16], [95, 89, 13, 20], [-23, 97, 10, 18],
+]
+
+var outcrops: Array = []  # [centro, raios por angulo, altura do topo]
 var pads: Array = []  # [x, z, meia frente, meio fundo, cos, sin, altura]
 var roads: Array = []  # [a, ab, 1/len2, y0, dy, meia largura]
+var near := {}  # quadra de 16 m -> [ruas perto, casas perto]
 var built := {}  # nome -> transformacao do predio
 
 
@@ -88,7 +100,7 @@ func _init() -> void:
 
 func _build() -> void:
 	noise.seed = 33
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _water, _village, _bridge, _pasture, _torches, _nature]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _pasture, _torches, _nature]:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
@@ -142,6 +154,16 @@ func _plan() -> void:
 				roads.append([a, b - a, 1.0 / (b - a).length_squared(), ya, _street_y(b) - ya, s[0] / 2.0])
 
 
+func _near(x: float, z: float) -> Array:
+	var key := Vector2i(floori(x / 16.0), floori(z / 16.0))
+	if not near.has(key):
+		var c := (Vector2(key) + Vector2(0.5, 0.5)) * 16.0
+		near[key] = [
+			roads.filter(func(r: Array) -> bool: return absf(c.x - r[0].x) < 26.1 and absf(c.y - r[0].y) < 26.1),
+			pads.filter(func(p: Array) -> bool: return absf(c.x - p[0]) < 32.1 and absf(c.y - p[1]) < 32.1)]
+	return near[key]
+
+
 func _street_y(p: Vector2) -> float:
 	if p.y > 30.0:
 		return 3.4 if p.y < 70.0 else 4.2
@@ -159,7 +181,7 @@ func _pad(x: float, d: float, w: float, l: float, yaw: float, y: float) -> void:
 func _road_dist(x: float, z: float) -> Vector2:
 	var best := Vector2(INF, 0.0)
 	var p := Vector2(x, z)
-	for r: Array in roads:
+	for r: Array in _near(x, z)[0]:
 		var rel: Vector2 = p - r[0]
 		if absf(rel.x) > 18.0 or absf(rel.y) > 18.0:
 			continue
@@ -172,7 +194,7 @@ func _road_dist(x: float, z: float) -> Vector2:
 
 func _pad_dist(x: float, z: float) -> Vector2:
 	var best := Vector2(INF, 0.0)
-	for p: Array in pads:
+	for p: Array in _near(x, z)[1]:
 		var dx: float = x - p[0]
 		var dz: float = z - p[1]
 		if absf(dx) > 24.0 or absf(dz) > 24.0:
@@ -331,6 +353,172 @@ func _cliff() -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
 	Underground._collide(body, faces)
+
+
+## Ate onde a rocha pode ir nesta direcao: para na rua, na praca e na frente
+## das casas; atras e dos lados ela abraca a parede.
+func _room(c: Vector2, a: float, most: float) -> float:
+	var dir := Vector2(sin(a), cos(a))
+	var r := 0.0
+	while r < most:
+		var p := c + dir * (r + 0.5)
+		if _road_dist(p.x, p.y).x < 0.5 or Vector2(p.x, p.y + 36.0).length() < 13.5 or (p.y > -5.0 and p.x > -70.0):
+			break
+		var hit := false
+		for q: Array in _near(p.x, p.y)[1]:
+			var dx: float = p.x - q[0]
+			var dz: float = p.y - q[1]
+			var lx := absf(dx * q[4] - dz * q[5])
+			var lz: float = dx * q[5] + dz * q[4]
+			if lx < q[2] and lz < q[3] + 2.4 and lz > -q[3] + 1.6 and (lx < q[2] - 1.3 or lz > q[3] - 1.5):
+				hit = true
+				break
+		if hit:
+			break
+		r += 0.5
+	return r
+
+
+func _outcrops() -> void:
+	const ROUND := 26
+	const LEVELS := [0.0, 0.16, 0.34, 0.4, 0.62, 0.7, 0.9, 1.0]
+	const INSET := [0.0, 0.03, 0.05, 0.14, 0.17, 0.27, 0.31, 0.4]  # degraus da rocha
+	var k := MeshKit.new()
+	var faces := PackedVector3Array()
+	for o: Array in ROCKS:
+		var c := Vector2(o[0], -o[1])
+		var base := ground(c.x, c.y)
+		var top: float = base + o[3]
+		var rs := PackedFloat32Array()
+		for i in ROUND:
+			var a := TAU * i / ROUND
+			rs.append(_room(c, a, o[2] * (1.0 + noise.get_noise_2d(c.x + sin(a) * 40.0, c.y + cos(a) * 40.0) * 0.8)))
+		var soft := PackedFloat32Array()  # sem lascas finas entre dois vizinhos
+		for i in ROUND:
+			soft.append(maxf(minf(rs[i], (rs[i - 1] + rs[(i + 1) % ROUND]) / 2.0 + 1.5), 0.6))
+		var mean := 0.0
+		for r in soft:
+			mean += r / ROUND
+		if mean < 2.2:  # nao coube: melhor nada do que uma coluna fina
+			continue
+		top = base + minf(o[3], mean * 1.9 + 1.0)
+		outcrops.append([c, soft, top])
+		var rings: Array = []
+		for l in LEVELS.size():
+			var ring := PackedVector3Array()
+			for i in ROUND:
+				var a := TAU * i / ROUND
+				var dir := Vector3(sin(a), 0, cos(a))
+				var foot := ground(c.x + dir.x * soft[i], c.y + dir.z * soft[i]) - 1.5
+				var y: float = lerpf(minf(foot, top - 1.0), top, LEVELS[l]) + noise.get_noise_2d(a * 40.0 + c.x * 9.0, l * 60.0 + c.y) * 1.6 * LEVELS[l]
+				var cut := absf(noise.get_noise_3d(c.x + dir.x * 34.0, y * 7.0, c.y + dir.z * 34.0)) * 0.3
+				var p: Vector3 = dir * soft[i] * (1.0 - INSET[l] - cut * minf(LEVELS[l] * 4.0, 1.0))
+				ring.append(Vector3(c.x + p.x, y, c.y + p.z))
+			rings.append(ring)
+		for shrink: float in [0.55, 0.0]:
+			var ring := PackedVector3Array()
+			for i in ROUND:
+				var e: Vector3 = rings[7][i]
+				ring.append(Vector3(lerpf(c.x, e.x, shrink), lerpf(top + 0.7, e.y + 0.3, shrink), lerpf(c.y, e.z, shrink)))
+			rings.append(ring)
+		for l in rings.size() - 1:
+			for i in ROUND:
+				var j := (i + 1) % ROUND
+				var a := TAU * (i + 0.5) / ROUND
+				var tone := noise.get_noise_2d(i * 23.0 + c.x * 7.0, l * 37.0 + c.y * 3.0) * 0.34
+				var col := GOLD.lightened(tone) if tone > 0.0 else GOLD.darkened(-tone)
+				var out := Vector3(sin(a), 0.25, cos(a))
+				if l >= 6:
+					col = Color(0.4, 0.44, 0.22, 0.0)
+					out = Vector3.UP
+				k.quad(rings[l][i], rings[l][j], rings[l + 1][j], rings[l + 1][i], out, col)
+				faces.append_array([rings[l][i], rings[l][j], rings[l + 1][j], rings[l][i], rings[l + 1][j], rings[l + 1][i]])
+		_carved(k, c, soft, top)
+	for p: Array in pads:
+		_skirt(k, p, faces)
+	_add_far(k)
+	var body := StaticBody3D.new()
+	add_child(body)
+	Underground._collide(body, faces)
+
+
+## Onde o terreiro de uma casa acaba em barranco, o barranco vira rocha cortada.
+func _skirt(k: MeshKit, p: Array, faces: PackedVector3Array) -> void:
+	var hx: float = p[2]
+	var hz: float = p[3]
+	var rim: Array = []  # [ponto, para fora]
+	for side in 4:
+		var along := hx if side % 2 == 0 else hz
+		var n := maxi(2, roundi(along * 2.0 / 1.7))
+		for i in n:
+			var t := lerpf(-along, along, float(i) / n)
+			var q: Vector2 = [Vector2(t, hz), Vector2(hx, -t), Vector2(-t, -hz), Vector2(-hx, t)][side]
+			var out: Vector2 = [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)][side]
+			if i == 0:
+				out = (out + [Vector2(-1, 0), Vector2(0, 1), Vector2(1, 0), Vector2(0, -1)][side]).normalized()
+			rim.append([Vector2(q.x * p[4] + q.y * p[5], -q.x * p[5] + q.y * p[4]) + Vector2(p[0], p[1]), Vector2(out.x * p[4] + out.y * p[5], -out.x * p[5] + out.y * p[4])])
+	var cols: Array = []
+	for e: Array in rim:
+		var far: Vector2 = e[0] + e[1] * 2.5
+		var low := ground(far.x, far.y)
+		if p[6] - low < 1.6 or _road_dist(far.x, far.y).x < 0.7 or _road_dist(e[0].x, e[0].y).x < 0.7:
+			cols.append(null)
+			continue
+		var col := PackedVector3Array()
+		for l in 6:
+			var f := l / 5.0
+			var bump := noise.get_noise_3d(e[0].x * 7.0, l * 45.0, e[0].y * 7.0)
+			var off := lerpf(1.0, 2.5, f) + bump * 0.9 * minf(l, 1.0)
+			var at: Vector2 = e[0] + e[1] * off
+			col.append(Vector3(at.x, lerpf(p[6] + 0.04, low - 0.7, f), at.y))
+		col.insert(0, Vector3(e[0].x - e[1].x * 0.5, p[6] + 0.04, e[0].y - e[1].y * 0.5))
+		cols.append(col)
+	for i in cols.size():
+		var j := (i + 1) % cols.size()
+		if cols[i] == null or cols[j] == null:
+			continue
+		var out := Vector3(rim[i][1].x, 0.3, rim[i][1].y)
+		for l in 6:
+			var tone := noise.get_noise_2d(i * 31.0 + p[0] * 5.0, l * 43.0) * 0.34
+			var col := GOLD.lightened(tone) if tone > 0.0 else GOLD.darkened(-tone)
+			k.quad(cols[i][l], cols[j][l], cols[j][l + 1], cols[i][l + 1], Vector3.UP if l == 0 else out, col)
+			faces.append_array([cols[i][l], cols[j][l], cols[j][l + 1], cols[i][l], cols[j][l + 1], cols[i][l + 1]])
+
+
+## Casas talhadas na pedra: porta, janelas e telhadinho na face que da para a rua.
+func _carved(k: MeshKit, c: Vector2, rs: PackedFloat32Array, top: float) -> void:
+	var last := Vector2(INF, INF)
+	for i in rs.size():
+		var a := TAU * i / rs.size()
+		var dir := Vector2(sin(a), cos(a))
+		var p := c + dir * rs[i]
+		var road := _road_dist(p.x, p.y).x
+		var y := ground(p.x, p.y)
+		if rs[i] < 3.0 or road > 1.6 or top - y < 5.5 or p.distance_to(last) < 6.5 or _pad_dist(p.x, p.y).x < 2.2:
+			continue
+		last = p
+		var wall := GOLD.lightened(0.1)
+		var at := Transform3D(Basis(Vector3.UP, a), Vector3(p.x, y, p.y))
+		k.xf = at
+		_mass(k, at, Vector3(4.2, 5.6, 2.6), Vector3(0, 1.6, -1.35), wall)
+		k.box(Vector3(1.25, 2.2, 0.16), Vector3(-0.8, 1.1, -0.04), BEAM)
+		k.box(Vector3(1.7, 0.3, 0.3), Vector3(-0.8, 2.4, 0.0), wall.lightened(0.15))
+		k.box(Vector3(0.8, 0.9, 0.14), Vector3(1.0, 1.7, -0.04), DARK)
+		k.box(Vector3(0.7, 0.8, 0.14), Vector3(0.1, 3.5, -0.04), DARK)
+		k.xf = at * Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, 4.55, -0.5))
+		k.box(Vector3(4.8, 0.2, 2.0), Vector3.ZERO, TILE_A)
+		k.xf = Transform3D.IDENTITY
+
+
+## Distancia ate a rocha mais perto (negativa = dentro).
+func _rock_dist(x: float, z: float) -> float:
+	var best := INF
+	for o: Array in outcrops:
+		var rel := Vector2(x, z) - (o[0] as Vector2)
+		if absf(rel.x) < 24.0 and absf(rel.y) < 24.0:
+			var i := posmod(roundi(atan2(rel.x, rel.y) / TAU * o[1].size()), o[1].size())
+			best = minf(best, rel.length() - o[1][i])
+	return best
 
 
 # ------------------------------------------------------------------ vila
@@ -911,10 +1099,22 @@ func _nature() -> void:
 				continue
 			if d < 16.0 and x > -84.0 and x < 80.0:
 				continue
+			if _rock_dist(x, z) < 1.0:
+				continue
 			s = rng.randf_range(0.5, 1.0) if pad > 3.5 and road > 3.0 else rng.randf_range(0.28, 0.45)
 			_add_group(groups, "carvalho", Vector3(x, ground(x, z) - 1.5 * s, z), s, Vector3(1, 0.85, 1), 48.0)
 			continue
 		_add_group(groups, "carvalho", Vector3(x, ground(x, z) - 0.3, z), s, Vector3(1, rng.randf_range(0.9, 1.15), 1), 48.0)
+	for o: Array in outcrops:  # mato e um cipreste no alto das rochas
+		for i in 4:
+			var a := rng.randf() * TAU
+			var j := roundi(a / TAU * o[1].size()) % int(o[1].size())
+			var p: Vector2 = o[0] + Vector2(sin(a), cos(a)) * o[1][j] * rng.randf_range(0.1, 0.5)
+			var s := rng.randf_range(0.25, 0.5)
+			if i == 0:
+				_add_group(groups, "cipreste", Vector3(p.x, o[2] - 0.2, p.y), rng.randf_range(0.7, 1.0), Vector3(0.4, 1.2, 0.4), 48.0)
+			else:
+				_add_group(groups, "carvalho", Vector3(p.x, o[2] - 1.4 * s, p.y), s, Vector3(1, 0.8, 1), 48.0)
 	# o carvalho gigante do pasto
 	_add_group(groups, "carvalho", Vector3(-24, ground(-24, -130) - 0.6, -130), 3.9, Vector3(1.25, 0.85, 1.25), 48.0)
 	_solid_round(Vector3(-24, ground(-24, -130), -130), 1.6, 6.0)

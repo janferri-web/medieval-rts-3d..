@@ -69,6 +69,8 @@ func run() -> void:
 		await fly("v3_planta", Vector3(0, 132, 70), Vector3(0, 4, -44))
 		await fly("v4_do_cais", Vector3(-59, 6.0, 1.5), Vector3(-8, 13, -24))
 		await fly("v5_do_pasto", Vector3(-46, 63, -106), Vector3(40, 10, -30))
+		await fly("v7_rochas", Vector3(-6, 34, 2), Vector3(14, 12, -66))
+		await fly("v8_rochas_leste", Vector3(112, 34, 8), Vector3(66, 14, -58))
 		await fly("v6_lado", Vector3(150, 40, 50), Vector3(20, 14, -50))
 	if "a" in want:
 		await at("a1_ponte", 0, 58, Vector2(0, -10), 5.2)
