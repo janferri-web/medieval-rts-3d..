@@ -251,9 +251,9 @@ func _map_step(delta: float) -> void:
 				near_loot = l
 	if near_loot != lit_loot:
 		if is_instance_valid(lit_loot):
-			lit_loot.beacon.set_near(false)
+			lit_loot.mark.set_near(false)
 		if near_loot:
-			near_loot.beacon.set_near(true)
+			near_loot.mark.set_near(true)
 		lit_loot = near_loot
 	if controls.use_visible != (near_loot != null):
 		controls.use_visible = near_loot != null
@@ -384,14 +384,14 @@ func _build_hud(layer: CanvasLayer) -> void:
 	var theme := Theme.new()
 	theme.default_font_size = 24
 	var bag := Button.new()
-	bag.text = "具  Inventário"
+	bag.text = "Inventário"
 	bag.anchor_left = 1.0
 	bag.anchor_right = 1.0
-	bag.offset_left = -236 - controls._safe_right
+	bag.offset_left = -204 - controls._safe_right
 	bag.offset_right = -24 - controls._safe_right
 	bag.offset_top = 18
-	bag.offset_bottom = 82
-	Inventory.dress(bag, Inventory.font("bold"), 24)
+	bag.offset_bottom = 78
+	Inventory.dress(bag, Inventory.font("titulo"), 24)
 	bag.pressed.connect(_toggle_inventory)
 	layer.add_child(bag)
 

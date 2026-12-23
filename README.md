@@ -77,11 +77,11 @@ Ainda **sem custo nem recarga**: a barra de Vento e as regras vêm na próxima e
 
 ### Inventário e armas de arremesso
 
-A tela (`scripts/inventory.gd`) tem três abas: Itens, Golpes e Ajustes. O samurai aparece em 3D
-(arraste para girar) com a arma escolhida na mão. Tocar num item mostra o modelo real do jogo em 3D
-(`scripts/weapon_view.gd`): um dedo gira para qualquer lado, dois dedos aproximam; o mapa não é desenhado enquanto ela está aberta.
-Ícones: `tools/ui_icons.gd` (fotos dos modelos do jogo). Fundo e lua: `tools/ui_art.py`.
-Fonte: Shippori Mincho (licença OFL, em `assets/ui/OFL.txt`), só com as letras usadas.
+A tela (`scripts/inventory.gd`) é uma noite de lua sobre água parada: o item escolhido flutua em 3D
+(`scripts/weapon_view.gd`: um dedo gira, dois aproximam) e se reflete na água; os itens ficam numa fileira
+embaixo. "Ver samurai" mostra o personagem com a arma na mão. Abas: Itens, Golpes e Ajustes. O mapa não é
+desenhado enquanto ela está aberta. Cenário: `tools/ui_art.py` (pintura) mais um shader (água, névoa, reflexo).
+Ícones: `tools/ui_icons.gd`. Fontes: Marcellus e Alegreya Sans (licença OFL, em `assets/ui/`), só com as letras usadas.
 Fotos: `tests/inventory_shots.gd`.
 
 O botão **Inventário** (no alto) pausa o jogo e mostra as armas e as ervas. Tocar
@@ -166,7 +166,7 @@ Construções por dentro (`scripts/interiors.gd`): 6 casas, 2 celeiros, igreja, 
 castelo (só abre depois da Dama). Baús e potes (`scripts/loot.gd`) dão kunais, shurikens e remédio
 de ervas (+45 de vida, até 5); o botão da mão aparece quando há um por perto. O jogador começa com
 meia carga de arremessáveis. Ao ar livre há 12 ervas medicinais (crescem de novo quando o samurai cai)
-e 4 armas no chão (`HERBS` e `DROPPED` em `scripts/game.gd`). Todo achado tem um sinal de luz (`scripts/beacon.gd`): verde = erva, azul = arma, dourado = baú/pote; apaga ao pegar.
+e 4 armas no chão (`HERBS` e `DROPPED` em `scripts/game.gd`). Todo achado ganha um contorno fino a menos de 13 m, mais forte quando já dá para pegar (`scripts/highlight.gd`).
 Fotos: `tests/loot_shots.gd`. O botão da mão faz o samurai se abaixar e pegar;
 levar um golpe antes de encostar interrompe sem perder o achado. Teste: `tests/house_test.gd`.
 

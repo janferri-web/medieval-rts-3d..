@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bv5uox3k6wmjd"
-path="res://.godot/imported/lua.png-83ba86f6be8c5efed5972f3cfc1d863e.ctex"
+uid="uid://cibbnmvsdhuuv"
+path="res://.godot/imported/noite.jpg-4ba4945c4c578f97331edc9a4b9e1ae3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/lua.png"
-dest_files=["res://.godot/imported/lua.png-83ba86f6be8c5efed5972f3cfc1d863e.ctex"]
+source_file="res://assets/ui/noite.jpg"
+dest_files=["res://.godot/imported/noite.jpg-4ba4945c4c578f97331edc9a4b9e1ae3.ctex"]
 
 [params]
 

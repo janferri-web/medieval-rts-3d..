@@ -1,28 +1,75 @@
 class_name Inventory
 extends Control
-## Tela do inventario: o samurai em 3D (arraste para girar) diante da lua
-## azul, os itens com imagem, e as abas de golpes e ajustes.
+## Tela do inventario: uma noite de lua sobre a agua parada. A arma escolhida
+## flutua grande no meio, em 3D (um dedo gira, dois aproximam), e se reflete na
+## agua; os itens ficam numa fileira embaixo. Abas: Itens, Golpes e Ajustes.
 ## O jogo fica parado, e o mapa nem e desenhado, enquanto ela esta aberta.
 
 signal closed
 
 const UI := "res://assets/ui/"
-const TRIM := Color(0.56, 0.66, 0.82)  # fio prateado
-const PAPER := Color(0.88, 0.91, 0.96)
-const DIM := Color(0.5, 0.56, 0.67)
-const BLUE := Color(0.17, 0.36, 0.78)
-const TABS := [["itens", "具", "Itens"], ["golpes", "技", "Golpes"], ["ajustes", "調", "Ajustes"]]
+const PAPER := Color(0.92, 0.95, 1.0)
+const ICE := Color(0.62, 0.77, 1.0)  # destaque
+const DIM := Color(0.57, 0.65, 0.8)
+const TABS := [["itens", "Itens"], ["golpes", "Golpes"], ["ajustes", "Ajustes"]]
 const HERB := WeaponView.HERB
 const KATANA := WeaponView.KATANA
 const ABOUT := {
-	"katana": "Aço dobrado, fio vermelho. A companheira de sempre.",
-	"kunai_pequena": "Leve e certeira. Sai da mão num instante.",
-	"kunai_classica": "Lâmina pesada, que crava fundo e interrompe o golpe do inimigo.",
-	"shuriken_4": "Quatro pontas. Boa para acertar vários lançamentos seguidos.",
-	"shuriken_8": "Sai em leque: três de uma vez, cobrindo a frente.",
-	"shuriken_gigante": "Lenta e devastadora. Atravessa vários inimigos e derruba.",
-	"remedio": "Folhas amargas colhidas no vale. Fecham feridas na hora.",
+	"katana": ["Espada", "Aço dobrado, fio vermelho. A companheira de sempre."],
+	"kunai_pequena": ["Arma de arremesso", "Leve e certeira. Sai da mão num instante."],
+	"kunai_classica": ["Arma de arremesso", "Lâmina pesada, que crava fundo e interrompe o golpe do inimigo."],
+	"shuriken_4": ["Arma de arremesso", "Quatro pontas. Boa para acertar vários lançamentos seguidos."],
+	"shuriken_8": ["Arma de arremesso", "Sai em leque: três de uma vez, cobrindo a frente."],
+	"shuriken_gigante": ["Arma de arremesso", "Lenta e devastadora. Atravessa vários inimigos e derruba."],
+	"remedio": ["Cura", "Folhas amargas colhidas no vale. Fecham feridas na hora."],
 }
+## Cor de cada botao de acao, igual a da tela do jogo.
+const KEYS := {"□": "square", "△": "triangle", "○": "circle", "✕": "cross"}
+
+## Cenario: posicao da lua e da agua (em alturas de tela), iguais as de tools/ui_art.py.
+const MOON_X := 0.63  # fracao da largura
+const WATER := 0.74
+const SCENE := "shader_type canvas_item;
+uniform sampler2D night : filter_linear, repeat_disable;
+uniform sampler2D noise : filter_linear, repeat_enable;
+uniform sampler2D stage : filter_linear, repeat_disable;
+uniform float aspect = 2.0;
+uniform float moon_x = 0.63;
+uniform float figure = 1.0;  // arma ou samurai
+uniform float quiet = 0.0;  // golpes e ajustes: cenario recua
+const float WATER = 0.74;
+vec3 sky(vec2 p) { return texture(night, vec2((p.x + 1.62) / 2.7, p.y / WATER)).rgb; }
+vec4 body(vec2 p) {
+	vec2 s = vec2(p.x + 0.5, p.y + 0.1);
+	if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) return vec4(0.0);
+	return texture(stage, s) * figure;
+}
+void fragment() {
+	vec2 p = vec2((UV.x - moon_x) * aspect, UV.y);
+	vec3 c;
+	if (p.y < WATER) {
+		c = sky(p);
+		float fog = texture(noise, vec2(p.x * 0.35 - TIME * 0.006, p.y * 1.3)).r * texture(noise, vec2(p.x * 0.2 + TIME * 0.004, p.y * 0.9 + 0.4)).r;
+		c += fog * smoothstep(0.42, 0.74, p.y) * vec3(0.05, 0.085, 0.17) * exp(-p.x * p.x * 1.2);
+	} else {
+		float k = p.y - WATER;
+		float w = texture(noise, vec2(p.x * 0.9 + TIME * 0.011, log(k + 0.02) * 1.1 - TIME * 0.02)).r
+			+ texture(noise, vec2(p.x * 1.7 - TIME * 0.014, log(k + 0.02) * 2.3 + TIME * 0.015)).r - 1.0;
+		vec2 m = vec2(p.x + w * (0.012 + k * 0.16), WATER - k * 1.25 + w * k * 0.35);
+		c = sky(m) * 0.75;
+		c += smoothstep(0.12, 0.34, w) * exp(-p.x * p.x * 9.0) * vec3(0.1, 0.16, 0.29) * smoothstep(0.0, 0.05, k);  // rastro da lua
+		vec4 r = body(vec2(m.x, WATER - k + w * k * 0.25));
+		c = mix(c, r.rgb * vec3(0.55, 0.68, 0.95) + c * (1.0 - r.a), 0.6);
+		c += exp(-k / 0.006) * vec3(0.03, 0.055, 0.1);
+	}
+	float lum = dot(c, vec3(0.3, 0.5, 0.2));
+	c = mix(c, vec3(0.012, 0.022, 0.05) + lum * vec3(0.06, 0.1, 0.18), quiet * 0.93);
+	c *= mix(1.0, 0.42, smoothstep(-0.32, -0.95, p.x) * (1.0 - quiet));  // o texto fica no escuro
+	c *= 1.0 - 0.62 * smoothstep(0.76, 1.0, p.y) * (1.0 - quiet);
+	vec4 b = body(p);
+	c = b.rgb + c * (1.0 - b.a);
+	COLOR = vec4(c, 1.0);
+}"
 
 var game: Game
 var tab := "itens"
@@ -32,12 +79,13 @@ var pages := {}  # aba -> Control
 var tab_buttons := {}
 var model: Samurai
 var stage: SubViewport
+var scene: ShaderMaterial
 var piece: WeaponView  # a arma em exposicao
 var swap: Button  # troca entre a arma e o samurai
-var hint: Label
-var view: TextureRect
+var view: Control  # area dos dedos
 var body_finger := -1  # dedo que gira o samurai
 var turn := -0.5
+var kind_l: Label
 var name_l: Label
 var about_l: Label
 var stats: Stats
@@ -46,11 +94,13 @@ var life: Bar
 var ess: Bar
 var bold: Font
 var body: Font
+var title: Font
+var fade: Tween
 
 
 # ------------------------------------------------------------------ pecas
 
-## Quadro de um item: laca, cantos prateados, imagem, quantidade e o selo.
+## Item da fileira: so a imagem, sem caixa. O escolhido cresce e acende.
 class Slot extends Button:
 	var inv: Inventory
 	var id := ""
@@ -65,62 +115,49 @@ class Slot extends Button:
 	func _process(delta: float) -> void:
 		var goal := 1.0 if inv.picked == id else 0.0
 		if glow != goal:
-			glow = move_toward(glow, goal, delta * 7.0)
+			glow = lerpf(glow, goal, 1.0 - exp(-14.0 * delta))
+			if absf(glow - goal) < 0.01:
+				glow = goal
 			queue_redraw()
 
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
 		var n := inv.count(id)
-		draw_rect(r, Color(0.03, 0.042, 0.075, 0.92))
-		for i in 6:  # brilho da laca, de cima para baixo
-			draw_rect(Rect2(0, 0, size.x, size.y * (0.5 - i * 0.07)), Color(0.6, 0.75, 1, 0.01))
+		var mid := Vector2(size.x / 2, 54 - 6 * glow)
+		var side := 90.0 + 22.0 * glow
+		draw_texture_rect(icon_tex, Rect2(mid - Vector2.ONE * side / 2, Vector2.ONE * side), false,
+			Color(1, 1, 1, lerpf(0.88, 1.0, glow)) if n > 0 else Color(0.5, 0.6, 0.8, 0.35))
+		var y := 116.0
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(Inventory.ICE, 0.22), 1.0)  # linha que une a fileira
 		if glow > 0.0:
-			draw_rect(r, Color(Inventory.BLUE, 0.27 * glow))
-		var pad := size.y * 0.03
-		var side := size.y - pad * 2.0
-		var tex := Rect2((size.x - side) / 2, pad, side, side).grow(size.y * 0.045 * glow)
-		draw_texture_rect(icon_tex, tex, false, Color.WHITE if n > 0 else Color(0.55, 0.6, 0.7, 0.6))
-		draw_rect(r.grow(-1), Color(Inventory.TRIM, 0.28 + 0.6 * glow), false, 1.5)
-		var c := 16.0 + 8.0 * glow
-		for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
-			var p := q * size
-			var d := Vector2(1, 1) - q * 2
-			draw_line(p, p + Vector2(d.x * c, 0), Inventory.TRIM, 3.0)
-			draw_line(p, p + Vector2(0, d.y * c), Inventory.TRIM, 3.0)
+			var w := size.x * 0.5 * glow
+			draw_line(Vector2(mid.x - w / 2, y), Vector2(mid.x + w / 2, y), Color(Inventory.PAPER, glow), 3.0)
 		var t := str(n) if id != Inventory.KATANA else ""
-		var w := inv.bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-		draw_string_outline(inv.bold, Vector2(size.x - w - 14, size.y - 12), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(0, 0, 0, 0.8))
-		draw_string(inv.bold, Vector2(size.x - w - 14, size.y - 12), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Inventory.PAPER if n > 0 else Inventory.DIM)
-		if inv.in_use(id):  # selo azul: na mao
-			var s := Rect2(10, 10, 34, 34)
-			draw_rect(s, Inventory.BLUE)
-			draw_rect(s.grow(-3), Color(0.85, 0.92, 1, 0.7), false, 1.0)
-			draw_string(inv.bold, Vector2(14, 37), "装", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(0.93, 0.96, 1))
+		var c := Inventory.DIM.lerp(Inventory.PAPER, glow) if n > 0 else Color(Inventory.DIM, 0.5)
+		if inv.in_use(id):
+			t = "na mão" if t == "" else t + "  na mão"
+			c = Inventory.ICE
+		var tw := inv.bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+		draw_string(inv.bold, Vector2(mid.x - tw / 2, y + 27), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, c)
 
 
-## Medidores do item: tracos inclinados, como cortes.
+## Medidores do item: nome, linha fina e valor.
 class Stats extends Control:
 	var inv: Inventory
 	var rows: Array = []  # [nome, 0..1, texto]
 
 	func _draw() -> void:
-		var x := 0.0
-		var w := size.x / 3.0
+		var y := 0.0
 		for r: Array in rows:
-			draw_string(inv.body, Vector2(x, 20), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Inventory.DIM)
-			var tw := inv.bold.get_string_size(r[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-			draw_string(inv.bold, Vector2(x + w - 28 - tw, 20), r[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Inventory.PAPER)
-			var n := 10
-			var step := (w - 28) / n
-			for i in n:
-				var a := Vector2(x + i * step, 40)
-				var on: bool = (i + 0.5) / n < r[1]
-				draw_colored_polygon(PackedVector2Array([a + Vector2(5, -9), a + Vector2(step - 1, -9), a + Vector2(step - 6, 3), a + Vector2(0, 3)]),
-					Inventory.BLUE if on else Color(0.7, 0.82, 1, 0.1))
-			x += w
+			draw_string(inv.body, Vector2(0, y + 20), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Inventory.DIM)
+			var x := 118.0
+			var w := size.x - x - 78.0
+			draw_line(Vector2(x, y + 14), Vector2(x + w, y + 14), Color(Inventory.ICE, 0.2), 2.0)
+			draw_line(Vector2(x, y + 14), Vector2(x + w * clampf(r[1], 0.0, 1.0), y + 14), Inventory.PAPER, 4.0)
+			draw_string(inv.bold, Vector2(x + w + 16, y + 21), r[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Inventory.PAPER)
+			y += 36.0
 
 
-## Barra fina de vida ou Essencia.
+## Vida ou Essencia, no alto.
 class Bar extends Control:
 	var inv: Inventory
 	var title := ""
@@ -129,58 +166,75 @@ class Bar extends Control:
 	var text := ""
 
 	func _draw() -> void:
-		draw_string(inv.body, Vector2(0, 19), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Inventory.DIM)
-		var tw := inv.bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		draw_string(inv.bold, Vector2(size.x - tw, 19), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Inventory.PAPER)
-		draw_rect(Rect2(0, 27, size.x, 9), Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(1, 28, (size.x - 2) * value, 7), color)
-		draw_rect(Rect2(0, 27, size.x, 9), Color(Inventory.TRIM, 0.5), false, 1.0)
+		draw_string(inv.body, Vector2(0, 26), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Inventory.DIM)
+		var tw := inv.bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		draw_string(inv.bold, Vector2(size.x - tw, 26), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Inventory.PAPER)
+		draw_line(Vector2(0, 38), Vector2(size.x, 38), Color(1, 1, 1, 0.14), 3.0)
+		draw_line(Vector2(0, 38), Vector2(size.x * value, 38), color, 3.0)
 
 
-## Traco de pincel que afina nas pontas (separador e aba atual).
-class Stroke extends Control:
-	var color := Color.WHITE
+## Botao de acao desenhado como na tela do jogo.
+class Key extends Control:
+	var kind := ""
 
-	func _init(c: Color, h := 3.0) -> void:
-		color = c
-		custom_minimum_size = Vector2(0, h)
+	func _init(k: String) -> void:
+		kind = k
+		custom_minimum_size = Vector2(38, 38)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var m := size.y / 2
-		draw_polygon(PackedVector2Array([Vector2(0, m), Vector2(size.x * 0.12, 0), Vector2(size.x * 0.7, m * 0.5), Vector2(size.x, m), Vector2(size.x * 0.6, size.y), Vector2(size.x * 0.08, m * 1.6)]),
-			PackedColorArray([Color(color, 0), color, color, Color(color, 0), color, color]))
+		var c: Color = TouchControls.BUTTONS[kind]["color"]
+		var m := size / 2
+		draw_circle(m, 18, Color(0.01, 0.015, 0.035, 0.8))
+		draw_arc(m, 17.5, 0, TAU, 40, Color(c, 0.55), 1.5, true)
+		match kind:
+			"square":
+				draw_rect(Rect2(m - Vector2(7, 7), Vector2(14, 14)), c, false, 2.4)
+			"triangle":
+				draw_polyline(PackedVector2Array([m + Vector2(0, -9), m + Vector2(8.5, 6), m + Vector2(-8.5, 6), m + Vector2(0, -9), m + Vector2(8.5, 6)]), c, 2.4, true)
+			"circle":
+				draw_arc(m, 8, 0, TAU, 32, c, 2.4, true)
+			"cross":
+				draw_line(m - Vector2(7, 7), m + Vector2(7, 7), c, 2.4, true)
+				draw_line(m + Vector2(-7, 7), m + Vector2(7, -7), c, 2.4, true)
 
 
 # ------------------------------------------------------------------ montagem
 
 static func font(kind: String) -> Font:
 	var f := FontVariation.new()
-	f.base_font = load(UI + "shippori_%s.ttf" % kind)
+	f.base_font = load(UI + kind + ".ttf")
+	f.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}  # algarismos alinhados
+	if kind != "titulo":
+		f.spacing_space = 2
 	f.fallbacks = [ThemeDB.fallback_font]  # simbolos dos botoes
 	return f
 
 
-## Botao de laca com fio prateado (usado tambem no alto da tela do jogo).
-static func dress(b: Button, f: Font, px: int, filled := false) -> void:
+## Botoes: "cheio" (acao principal, claro), "fino" (contorno) e "solto" (so texto).
+static func dress(b: Button, f: Font, px: int, how := "fino") -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", f)
 	b.add_theme_font_size_override("font_size", px)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for s in ["normal", "hover", "pressed", "disabled"]:
 		var x := StyleBoxFlat.new()
-		x.bg_color = Color(0.055, 0.13, 0.33, 0.95) if filled else Color(0.025, 0.035, 0.065, 0.82)
-		if s == "pressed":
-			x.bg_color = x.bg_color.lightened(0.18)
-		elif s == "disabled":
-			x.bg_color = Color(0.06, 0.07, 0.095, 0.9)
-		x.border_color = Color(TRIM, 0.25 if s == "disabled" else 0.85)
-		x.set_border_width_all(2)
-		x.set_corner_radius_all(2)
-		x.content_margin_left = 18
-		x.content_margin_right = 18
+		x.set_corner_radius_all(4)
+		x.content_margin_left = 20
+		x.content_margin_right = 20
+		if how == "cheio":
+			x.bg_color = Color(0.8, 0.88, 1.0) if s != "pressed" else Color.WHITE
+			if s == "disabled":
+				x.bg_color = Color(0.5, 0.62, 0.85, 0.16)
+		elif how == "fino":
+			x.bg_color = Color(0.02, 0.035, 0.08, 0.6) if s != "pressed" else Color(0.14, 0.22, 0.42, 0.85)
+			x.border_color = Color(ICE, 0.45)
+			x.set_border_width_all(1)
+		else:
+			x.bg_color = Color(1, 1, 1, 0.08 if s == "pressed" else 0.0)
 		b.add_theme_stylebox_override(s, x)
 	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(c, PAPER)
+		b.add_theme_color_override(c, Color(0.03, 0.06, 0.15) if how == "cheio" else PAPER)
 	b.add_theme_color_override("font_disabled_color", DIM)
 
 
@@ -199,184 +253,196 @@ func _ready() -> void:
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	bold = font("bold")
-	body = font("medium")
-	var bg := TextureRect.new()
-	bg.texture = load(UI + "fundo.jpg")
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	bold = font("forte")
+	body = font("texto")
+	title = font("titulo")
+	_scenery()
+	view = Control.new()
+	view.name = "Figura"
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	view.anchor_left = MOON_X - 0.21
+	view.offset_top = 96
+	view.offset_bottom = -176
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE  # os dedos chegam por _input
+	add_child(view)
 	var edge := MarginContainer.new()
 	edge.name = "Margem"
 	edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(edge)
-	_fit()
-	get_viewport().size_changed.connect(_fit)
 	var all := VBoxContainer.new()
-	all.add_theme_constant_override("separation", 14)
+	all.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	all.add_theme_constant_override("separation", 18)
 	edge.add_child(all)
 	all.add_child(_header())
-	var row := HBoxContainer.new()
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 34)
-	all.add_child(row)
-	row.add_child(_portrait())
-	var right := Control.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_stretch_ratio = 1.9
-	row.add_child(right)
+	var room := Control.new()
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	all.add_child(room)
 	pages = {"itens": _items(), "golpes": _moves(), "ajustes": _settings()}
 	for p: Control in pages.values():
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		right.add_child(p)
+		room.add_child(p)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	show_tab("itens")
-	expose(false)
+	expose(true)
 	pick(picked)
 
 
-## Folga das bordas, contando o recorte da camera do celular.
+## Folga das bordas (recorte da camera) e nitidez da figura 3D.
 func _fit() -> void:
 	var e := get_node("Margem") as MarginContainer
 	var c := game.controls
-	e.add_theme_constant_override("margin_left", 40 + int(c._safe_left))
-	e.add_theme_constant_override("margin_right", 40 + int(c._safe_right))
-	e.add_theme_constant_override("margin_top", 20)
-	e.add_theme_constant_override("margin_bottom", 26)
+	e.add_theme_constant_override("margin_left", 56 + int(c._safe_left))
+	e.add_theme_constant_override("margin_right", 48 + int(c._safe_right))
+	e.add_theme_constant_override("margin_top", 22)
+	e.add_theme_constant_override("margin_bottom", 18)
+	var vp := get_viewport_rect().size
+	scene.set_shader_parameter("aspect", vp.x / maxf(vp.y, 1.0))
+	stage.size = Vector2i.ONE * clampi(DisplayServer.window_get_size().y, 480, 1080)
 
 
-func _header() -> Control:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
-	box.add_child(h)
-	h.add_child(label("忍具", 40, BLUE, bold))
-	h.add_child(label("Inventário", 36, PAPER, bold))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(gap)
-	for t: Array in TABS:
-		var b := Button.new()
-		b.name = "Aba_" + t[0]
-		b.text = "%s  %s" % [t[1], t[2]]
-		b.custom_minimum_size = Vector2(158, 62)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", bold)
-		b.add_theme_font_size_override("font_size", 25)
-		for s in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
-		b.pressed.connect(func():
-			show_tab(t[0])
-			game.sound.sfx.ui("ui_accept"))
-		var u := Stroke.new(BLUE, 6)
-		u.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		u.offset_top = -8
-		b.add_child(u)
-		h.add_child(b)
-		tab_buttons[t[0]] = b
-	var x := Button.new()
-	x.name = "Fechar"
-	x.text = "×"
-	x.custom_minimum_size = Vector2(76, 62)
-	dress(x, bold, 38)
-	x.pressed.connect(func(): closed.emit())
-	h.add_child(x)
-	box.add_child(Stroke.new(Color(TRIM, 0.7), 3))
-	return box
-
-
-func _portrait() -> Control:
-	var box := Control.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.custom_minimum_size.x = 360
-	var moon := TextureRect.new()
-	moon.texture = load(UI + "lua.png")
-	moon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	moon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	moon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	moon.offset_bottom = -96
-	moon.offset_top = -6
-	moon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(moon)
+## O cenario inteiro e um retangulo com um shader; a figura vem de um palco 3D
+## quadrado (uma altura de tela de lado) e e somada nele, com o reflexo.
+func _scenery() -> void:
 	stage = SubViewport.new()
 	stage.own_world_3d = true
 	stage.transparent_bg = true
 	stage.msaa_3d = Viewport.MSAA_4X
-	stage.size = Vector2i(600, 760)
+	stage.size = Vector2i(720, 720)
 	stage.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(stage)
 	WeaponView.lights(stage)
 	model = Samurai.new()
 	stage.add_child(model)
 	piece = WeaponView.new()
-	piece.position.y = 0.96
+	piece.position.y = 1.16
 	piece.visible = false
 	stage.add_child(piece)
 	var cam := Camera3D.new()
-	cam.fov = 27.0
-	cam.position = Vector3(0, 0.93, 4.7)
+	cam.fov = 28.7  # 3,07 m de altura no palco: os pes caem na linha da agua
+	cam.position = Vector3(0, 1.04, 6.0)
 	stage.add_child(cam)
 	cam.current = true
-	view = TextureRect.new()
-	view.name = "Samurai"
-	view.texture = stage.get_texture()
-	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	view.offset_bottom = -92
-	view.mouse_filter = Control.MOUSE_FILTER_IGNORE  # os dedos chegam por _input
-	box.add_child(view)
-	swap = Button.new()
-	swap.name = "Trocar"
-	swap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	swap.offset_left = 0
-	swap.offset_right = 178
-	swap.offset_top = -122
-	swap.offset_bottom = -62
-	dress(swap, bold, 21)
-	swap.pressed.connect(func():
-		expose(not piece.visible)
-		game.sound.sfx.ui("ui_accept"))
-	box.add_child(swap)
-	hint = label("Gire com o dedo", 18, DIM)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	hint.offset_left = -190
-	hint.offset_top = -106
-	hint.offset_bottom = -76
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	box.add_child(hint)
-	var bars := HBoxContainer.new()
-	bars.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bars.offset_top = -46
-	bars.add_theme_constant_override("separation", 26)
-	box.add_child(bars)
+	scene = ShaderMaterial.new()
+	scene.shader = Shader.new()
+	scene.shader.code = SCENE
+	scene.set_shader_parameter("night", load(UI + "noite.jpg"))
+	scene.set_shader_parameter("noise", load(UI + "ruido.png"))
+	scene.set_shader_parameter("stage", stage.get_texture())
+	scene.set_shader_parameter("moon_x", MOON_X)
+	var bg := ColorRect.new()
+	bg.material = scene
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+
+
+func _header() -> Control:
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 30)
+	for t: Array in TABS:
+		var b := Button.new()
+		b.name = "Aba_" + t[0]
+		b.text = t[1]
+		b.custom_minimum_size = Vector2(96, 60)
+		dress(b, title, 27, "solto")
+		for s in ["normal", "hover", "pressed"]:
+			var e := StyleBoxEmpty.new()
+			b.add_theme_stylebox_override(s, e)
+		b.pressed.connect(func():
+			show_tab(t[0])
+			game.sound.sfx.ui("ui_accept"))
+		var u := ColorRect.new()
+		u.color = ICE
+		u.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		u.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		u.offset_top = -4
+		u.offset_bottom = -2
+		b.add_child(u)
+		h.add_child(b)
+		tab_buttons[t[0]] = b
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(gap)
 	life = Bar.new()
 	life.title = "Vida"
-	life.color = Color(0.75, 0.1, 0.07)
+	life.color = Color(0.86, 0.2, 0.17)
 	ess = Bar.new()
 	ess.title = "Essência"
-	ess.color = Color(0.5, 0.86, 0.66)
+	ess.color = Color(0.5, 0.88, 0.7)
 	for b: Bar in [life, ess]:
 		b.inv = self
-		b.custom_minimum_size = Vector2(0, 40)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bars.add_child(b)
-	return box
+		b.custom_minimum_size = Vector2(176, 60)
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(b)
+	var x := Button.new()
+	x.name = "Fechar"
+	x.text = "×"
+	x.custom_minimum_size = Vector2(64, 60)
+	dress(x, body, 44, "solto")
+	x.pressed.connect(func(): closed.emit())
+	h.add_child(x)
+	return h
 
 
 func _items() -> Control:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
-	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	box.add_child(grid)
+	var page := Control.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# esquerda: o que e, para que serve, o que fazer
+	var text := VBoxContainer.new()
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.add_theme_constant_override("separation", 8)
+	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	text.anchor_right = 0.0
+	text.offset_right = 430
+	text.offset_top = 8
+	text.offset_bottom = -160
+	page.add_child(text)
+	kind_l = label("", 21, ICE, bold)
+	text.add_child(kind_l)
+	name_l = label("", 50, PAPER, title)
+	text.add_child(name_l)
+	about_l = label("", 23, Color(0.78, 0.84, 0.95))
+	about_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about_l.custom_minimum_size.y = 62
+	text.add_child(about_l)
+	var air := Control.new()
+	air.custom_minimum_size.y = 6
+	text.add_child(air)
+	stats = Stats.new()
+	stats.inv = self
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats.custom_minimum_size = Vector2(0, 116)
+	text.add_child(stats)
+	act = Button.new()
+	act.name = "Agir"
+	act.custom_minimum_size = Vector2(230, 68)
+	act.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	dress(act, bold, 27, "cheio")
+	act.pressed.connect(_act)
+	text.add_child(act)
+	swap = Button.new()
+	swap.name = "Trocar"
+	swap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	swap.offset_left = -190
+	swap.offset_top = -232
+	swap.offset_bottom = -174
+	dress(swap, bold, 22)
+	swap.pressed.connect(func():
+		expose(not piece.visible)
+		game.sound.sfx.ui("ui_accept"))
+	page.add_child(swap)
+	# embaixo: a fileira
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_top = -152
+	row.add_theme_constant_override("separation", 0)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(row)
 	for id: String in [KATANA] + Throwables.ORDER + [HERB]:
 		var s := Slot.new()
 		s.name = "Item_" + id
@@ -384,106 +450,76 @@ func _items() -> Control:
 		s.id = id
 		s.icon_tex = load(UI + "icons/%s.png" % id)
 		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		s.pressed.connect(func():
 			pick(id)
 			expose(true)
 			game.sound.sfx.ui("ui_accept"))
-		grid.add_child(s)
+		row.add_child(s)
 		slots[id] = s
-	var free := Panel.new()  # espaco para um achado futuro
-	free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var fb := StyleBoxFlat.new()
-	fb.bg_color = Color(0.02, 0.028, 0.05, 0.6)
-	fb.border_color = Color(TRIM, 0.14)
-	fb.set_border_width_all(1)
-	free.add_theme_stylebox_override("panel", fb)
-	grid.add_child(free)
-	var info := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.018, 0.026, 0.05, 0.85)
-	sb.border_color = Color(TRIM, 0.4)
-	sb.border_width_top = 1
-	sb.border_width_bottom = 1
-	sb.set_content_margin_all(16)
-	sb.content_margin_left = 20
-	info.add_theme_stylebox_override("panel", sb)
-	box.add_child(info)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 22)
-	info.add_child(row)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 5)
-	row.add_child(text)
-	name_l = label("", 29, TRIM.lightened(0.25), bold)
-	text.add_child(name_l)
-	about_l = label("", 21)
-	about_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about_l.custom_minimum_size.y = 58
-	text.add_child(about_l)
-	stats = Stats.new()
-	stats.inv = self
-	stats.custom_minimum_size = Vector2(0, 46)
-	text.add_child(stats)
-	act = Button.new()
-	act.name = "Agir"
-	act.custom_minimum_size = Vector2(184, 84)
-	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dress(act, bold, 28, true)
-	act.pressed.connect(_act)
-	row.add_child(act)
-	return box
+	return page
 
 
 func _scroll(inside: Control) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.add_child(inside)
 	return s
 
 
+## Golpes em duas colunas: os botoes desenhados e, embaixo, o que fazem.
 func _moves() -> Control:
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 7)
-	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	grid.add_theme_constant_override("h_separation", 70)
+	grid.add_theme_constant_override("v_separation", 20)
 	for m: Array in Game.MOVES:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 20)
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
-		var k := label(m[0], 24, TRIM.lightened(0.2), bold)
-		k.custom_minimum_size.x = 250
-		k.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(k)
-		var d := label(m[1], 21)
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.add_theme_constant_override("separation", 4)
+		var keys := HBoxContainer.new()
+		keys.mouse_filter = Control.MOUSE_FILTER_PASS
+		keys.custom_minimum_size.y = 38
+		keys.add_theme_constant_override("separation", 8)
+		var words := ""
+		for w: String in String(m[0]).split(" ") + PackedStringArray([""]):
+			if w != "" and not KEYS.has(w):
+				words += (" " if words != "" else "") + w
+				continue
+			if words != "":
+				keys.add_child(label(words, 23, PAPER, bold))
+				words = ""
+			if w != "":
+				keys.add_child(Key.new(KEYS[w]))
+		cell.add_child(keys)
+		var d := label(m[1], 21, DIM.lightened(0.15))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(d)
-		list.add_child(row)
-		var line := ColorRect.new()
-		line.color = Color(TRIM, 0.16)
-		line.custom_minimum_size.y = 1
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		list.add_child(line)
-	return _scroll(list)
+		cell.add_child(d)
+		grid.add_child(cell)
+	return _scroll(grid)
 
 
 func _settings() -> Control:
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 16)
-	list.add_child(label("Som", 27, TRIM.lightened(0.25), bold))
+	list.add_theme_constant_override("separation", 14)
+	list.custom_minimum_size.x = 760
+	list.add_child(label("Som", 32, PAPER, title))
 	for r: Array in [["Música", "Musica"], ["Ambiente", "Ambiente"], ["Efeitos", "Efeitos"], ["Vozes", "Vozes"]]:
 		list.add_child(_volume(r[0], r[1]))
-	list.add_child(Stroke.new(Color(TRIM, 0.4), 3))
+	var air := Control.new()
+	air.custom_minimum_size.y = 10
+	list.add_child(air)
 	var last := HBoxContainer.new()
-	last.add_theme_constant_override("separation", 24)
+	last.add_theme_constant_override("separation", 20)
 	list.add_child(last)
 	var soft := Button.new()
 	soft.name = "SustosReduzidos"
 	soft.toggle_mode = true
 	soft.button_pressed = SoundDirector.reduced
-	soft.custom_minimum_size = Vector2(330, 66)
+	soft.custom_minimum_size = Vector2(310, 64)
 	dress(soft, bold, 23)
 	var say := func(): soft.text = "Sustos reduzidos:  %s" % ("sim" if SoundDirector.reduced else "não")
 	say.call()
@@ -495,14 +531,16 @@ func _settings() -> Control:
 	last.add_child(soft)
 	var anims := Button.new()
 	anims.text = "Ver animações"
-	anims.custom_minimum_size = Vector2(230, 66)
+	anims.custom_minimum_size = Vector2(230, 64)
 	dress(anims, bold, 23)
 	anims.pressed.connect(func():
 		get_viewport().disable_3d = false
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
 	last.add_child(anims)
-	return _scroll(list)
+	var s := _scroll(list)
+	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return s
 
 
 ## Linha de volume (fica guardada no celular).
@@ -522,13 +560,11 @@ func _volume(text: String, bus: String) -> HBoxContainer:
 	s.custom_minimum_size = Vector2(0, 56)
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.focus_mode = Control.FOCUS_NONE
-	for part: Array in [["slider", Color(0, 0, 0, 0.75), 1], ["grabber_area", BLUE, 0], ["grabber_area_highlight", BLUE, 0]]:
+	for part: Array in [["slider", Color(0.6, 0.72, 0.95, 0.16), 0], ["grabber_area", ICE, 0], ["grabber_area_highlight", ICE, 0]]:
 		var x := StyleBoxFlat.new()
 		x.bg_color = part[1]
-		x.border_color = Color(TRIM, 0.5)
-		x.set_border_width_all(part[2])
-		x.content_margin_top = 5
-		x.content_margin_bottom = 5
+		x.content_margin_top = 2
+		x.content_margin_bottom = 2
 		s.add_theme_stylebox_override(part[0], x)
 	for g in ["grabber", "grabber_highlight"]:
 		s.add_theme_icon_override(g, _knob())
@@ -549,15 +585,13 @@ func _volume(text: String, bus: String) -> HBoxContainer:
 
 static var _knob_tex: ImageTexture
 
-## Losango prateado do controle de volume.
+## Bolinha clara do controle de volume.
 static func _knob() -> ImageTexture:
 	if _knob_tex == null:
-		var im := Image.create(40, 40, false, Image.FORMAT_RGBA8)
-		for y in 40:
-			for x in 40:
-				var d := absf(x - 19.5) + absf(y - 19.5)
-				var c := TRIM if d > 14.5 else Color(0.04, 0.08, 0.2)
-				im.set_pixel(x, y, Color(c, clampf(19.5 - d, 0.0, 1.0)))
+		var im := Image.create(36, 36, false, Image.FORMAT_RGBA8)
+		for y in 36:
+			for x in 36:
+				im.set_pixel(x, y, Color(PAPER, clampf(13.0 - Vector2(x - 17.5, y - 17.5).length(), 0.0, 1.0)))
 		_knob_tex = ImageTexture.create_from_image(im)
 	return _knob_tex
 
@@ -570,13 +604,21 @@ func expose(on: bool) -> void:
 	model.visible = not on
 	piece.show_item(picked)
 	swap.text = "Ver samurai" if on else "Ver item"
-	hint.text = "Gire com o dedo"
+	_appear()
+
+
+## A figura surge aos poucos.
+func _appear() -> void:
+	if fade:
+		fade.kill()
+	fade = create_tween()
+	fade.tween_method(func(v: float): scene.set_shader_parameter("figure", v), 0.0, 1.0 if tab == "itens" else 0.0, 0.28)
 
 
 ## Dedos sobre a figura. Por aqui (e nao pela interface) para o segundo dedo
 ## contar e para soltar fora dela nao deixar um dedo preso.
 func _input(e: InputEvent) -> void:
-	if not visible or not (e is InputEventScreenTouch or e is InputEventScreenDrag):
+	if not visible or tab != "itens" or not (e is InputEventScreenTouch or e is InputEventScreenDrag):
 		return
 	if e is InputEventScreenTouch and e.pressed:
 		if not view.get_global_rect().has_point(e.position) or swap.get_global_rect().has_point(e.position):
@@ -612,6 +654,10 @@ func show_tab(id: String) -> void:
 		b.get_child(0).visible = t == id
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, PAPER if t == id else DIM)
+	scene.set_shader_parameter("quiet", 0.0 if id == "itens" else 1.0)
+	piece.fingers.clear()
+	body_finger = -1
+	_appear()
 
 
 func pick(id: String) -> void:
@@ -643,7 +689,8 @@ func refresh() -> void:
 	ess.text = "%d / %d" % [int(p.essence), int(Player.ESSENCE_MAX)]
 	life.queue_redraw()
 	ess.queue_redraw()
-	about_l.text = ABOUT[picked]
+	kind_l.text = ABOUT[picked][0]
+	about_l.text = ABOUT[picked][1]
 	if picked == KATANA:
 		var light := float(Player.ATTACKS["light1"]["power"]) * Enemy.DAMAGE_PER_POWER
 		var heavy := float(Player.ATTACKS["heavy"]["power"]) * Enemy.DAMAGE_PER_POWER
@@ -653,7 +700,7 @@ func refresh() -> void:
 		act.disabled = in_use(KATANA)
 	elif picked == HERB:
 		name_l.text = "Erva medicinal"
-		stats.rows = [["Cura", Game.REMEDY_HEAL / Player.MAX_HP, "%d" % int(Game.REMEDY_HEAL)], ["Quantidade", game.remedies / float(Game.REMEDY_MAX), "%d / %d" % [game.remedies, Game.REMEDY_MAX]]]
+		stats.rows = [["Cura", Game.REMEDY_HEAL / Player.MAX_HP, "%d" % int(Game.REMEDY_HEAL)], ["Quantidade", game.remedies / float(Game.REMEDY_MAX), "%d/%d" % [game.remedies, Game.REMEDY_MAX]]]
 		var full := p.hp >= Player.MAX_HP
 		act.text = "Vida cheia" if full and game.remedies > 0 else ("Nenhuma" if game.remedies <= 0 else "Usar")
 		act.disabled = full or game.remedies <= 0 or p.is_dead()
@@ -665,7 +712,7 @@ func refresh() -> void:
 		name_l.text = String(d["name"]).get_slice(" (", 0)
 		stats.rows = [["Dano", dmg * fan / 52.0, ("%d × %d" % [int(dmg), fan]) if fan > 1 else "%d" % int(dmg)],
 			["Rapidez", (float(d["throw_speed"]) - 0.8) / 1.1, ["Lenta", "Média", "Alta"][clampi(int((float(d["throw_speed"]) - 1.0) / 0.35), 0, 2)]],
-			["Quantidade", n / float(d["max"]), "%d / %d" % [n, d["max"]]]]
+			["Quantidade", n / float(d["max"]), "%d/%d" % [n, d["max"]]]]
 		act.text = "Guardar" if p.equipped == picked else "Equipar"
 		act.disabled = false
 	stats.queue_redraw()
@@ -693,7 +740,7 @@ func open(on: bool) -> void:
 	picked = game.player.equipped if game.player.equipped != "" else KATANA
 	piece.fingers.clear()
 	body_finger = -1
-	expose(false)
+	expose(true)
 	refresh()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.16)

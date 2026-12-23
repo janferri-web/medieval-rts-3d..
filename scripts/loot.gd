@@ -8,13 +8,12 @@ const REACH := 1.9
 var gifts := {}  # item -> quantidade
 var look := "bau"
 var opened := false
-var taken := false:  # pego: o sinal apaga
+var taken := false:  # pego: o contorno some
 	set(v):
 		taken = v
-		if beacon:
-			beacon.light(not v)
-var inside := false
-var beacon: Beacon
+		if mark:
+			mark.light(not v)
+var mark: Highlight
 var id := ""  # o que aparece na mao
 var lid: Node3D
 
@@ -23,7 +22,6 @@ static func place(parent: Node3D, spot: Dictionary) -> Loot:
 	var l := Loot.new()
 	l.gifts = spot["gifts"]
 	l.look = spot["look"]
-	l.inside = spot.has("room")
 	l.transform = spot["xf"]
 	parent.add_child(l)
 	return l
@@ -32,7 +30,7 @@ static func place(parent: Node3D, spot: Dictionary) -> Loot:
 func _ready() -> void:
 	id = gifts.keys()[0]
 	_build()
-	beacon = Beacon.attach(self, look, inside)
+	mark = Highlight.attach(self, look if look != "arma" else id)
 
 
 func _build() -> void:
@@ -40,18 +38,24 @@ func _build() -> void:
 		lid = _herb()
 		return
 	if look == "arma":
-		lid = Throwables.model(id)
-		if Throwables.ITEMS[id]["kind"] == "kunai":
-			# fincada: a ponta (+X) entra na terra
-			lid.transform = Transform3D(Basis(Vector3.BACK, -1.15), Vector3(0, float(Throwables.ITEMS[id]["tip"]) * 0.75, 0))
-		else:
-			lid.transform = Transform3D(Basis(Vector3.RIGHT, 1.2), Vector3(0, float(Throwables.ITEMS[id]["tip"]) * 0.6, 0))
-		lid.scale *= 1.4  # pequena demais para a tela do celular
+		# um punhado: uma so some na tela do celular
+		lid = Node3D.new()
+		var tip := float(Throwables.ITEMS[id]["tip"])
+		for i in 3:
+			var one := Throwables.model(id)
+			var b := Basis(Vector3.UP, 0.5 + i * 2.2)
+			var at := b * Vector3(0.13, 0, 0)
+			if Throwables.ITEMS[id]["kind"] == "kunai":
+				# fincada: a ponta (+X) entra na terra
+				one.transform = Transform3D(b * Basis(Vector3.BACK, -1.2 + i * 0.14) * 1.6, at + Vector3(0, tip * 1.15, 0))
+			else:
+				one.transform = Transform3D(b * Basis(Vector3.RIGHT, 1.15 + i * 0.2) * 2.0, at + Vector3(0, tip * 1.25, 0))
+			lid.add_child(one)
 		for mi in lid.find_children("*", "MeshInstance3D", true, false):
 			for i in mi.mesh.get_surface_count():
 				var m := mi.get_active_material(i) as StandardMaterial3D
 				if m:
-					m.emission = Color(0.3, 0.33, 0.4)
+					m.emission = Color(0.1, 0.11, 0.14)
 		add_child(lid)
 		return
 	if look == "pote":

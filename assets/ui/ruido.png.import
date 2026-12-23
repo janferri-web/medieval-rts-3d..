@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ptp5u031u7km"
-path="res://.godot/imported/fundo.jpg-fdaf5cac14500bcba54bef5d70a545be.ctex"
+uid="uid://dk1qt1djdhhsv"
+path="res://.godot/imported/ruido.png-b3e152f39b825a8323bb3461ff54afc9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/fundo.jpg"
-dest_files=["res://.godot/imported/fundo.jpg-fdaf5cac14500bcba54bef5d70a545be.ctex"]
+source_file="res://assets/ui/ruido.png"
+dest_files=["res://.godot/imported/ruido.png-b3e152f39b825a8323bb3461ff54afc9.ctex"]
 
 [params]
 

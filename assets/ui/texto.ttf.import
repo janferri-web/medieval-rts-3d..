@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cm5tjkyvuo221"
-path="res://.godot/imported/shippori_bold.ttf-8297bc307ab6571cf2e939331267a1a4.fontdata"
+uid="uid://dexh8sco0n66n"
+path="res://.godot/imported/texto.ttf-9ed116d6fe419f3a66e36ec6bba58c3c.fontdata"
 
 [deps]
 
-source_file="res://assets/ui/shippori_bold.ttf"
-dest_files=["res://.godot/imported/shippori_bold.ttf-8297bc307ab6571cf2e939331267a1a4.fontdata"]
+source_file="res://assets/ui/texto.ttf"
+dest_files=["res://.godot/imported/texto.ttf-9ed116d6fe419f3a66e36ec6bba58c3c.fontdata"]
 
 [params]
 

@@ -5,7 +5,7 @@ extends Node3D
 
 const KATANA := "katana"
 const HERB := "remedio"
-const SIZE := 1.62  # tamanho na tela, igual para todos
+const SIZE := 1.85  # tamanho na tela, igual para todos
 ## Pose inicial (graus).
 const POSE := {
 	"katana": Vector3(12, 0, -52), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
@@ -126,7 +126,7 @@ func touch(e: InputEvent) -> void:
 			var before := (fingers[e.index] as Vector2).distance_to(other)
 			fingers[e.index] = e.position
 			if before > 20.0:
-				zoom = clampf(zoom * e.position.distance_to(other) / before, 0.7, 2.4)
+				zoom = clampf(zoom * e.position.distance_to(other) / before, 0.7, 1.6)
 		else:
 			fingers[e.index] = e.position
 			turn_by(e.relative)
