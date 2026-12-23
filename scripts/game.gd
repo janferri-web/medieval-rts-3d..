@@ -32,6 +32,9 @@ var respawn_time := -1.0
 var hp_fill: ColorRect
 var hp_back: ColorRect
 var ess_fill: ColorRect  # Essencia (tecnicas elementais)
+var breath_holder: Control
+var breath_fill: ColorRect
+var underwater: ColorRect
 var boss_box: VBoxContainer
 var boss_fill: ColorRect
 var center_label: Label
@@ -75,6 +78,9 @@ func _ready() -> void:
 		player.position = Vector3(valley.start.x, valley.ground(valley.start.x, valley.start.y) + 0.05, valley.start.y)
 		safe_pos = player.position
 	add_child(player)
+	if valley and valley.get_script() == Valley:  # so o mapa sombrio tem lago de nadar
+		player.water = _deep_water
+		_build_lake_underside()
 	player.targets = targets
 	player.attack_landed.connect(_on_attack_landed)
 	player.health_changed.connect(_on_health_changed)
@@ -221,6 +227,7 @@ func _center(text: String, seconds: float) -> void:
 func _process(delta: float) -> void:
 	player.cam_basis = rig.global_transform.basis
 	_update_cyclone_ui()
+	_update_water_hud()
 	# limpa inimigos que ja sumiram
 	for e in enemies.duplicate():
 		if not is_instance_valid(e):
@@ -277,7 +284,7 @@ func _map_step(delta: float) -> void:
 		return
 	if sinking:
 		return
-	if p.y < valley.deep_y:
+	if p.y < valley.deep_y and not (player.water.is_valid() and _in_lake(p)):
 		_sink()
 		return
 	safe_time -= delta
@@ -371,6 +378,44 @@ func _map_respawn() -> void:
 	create_tween().tween_property(black, "color:a", 0.0, 0.6)
 
 
+func _in_lake(p: Vector3) -> bool:
+	return Vector2(p.x - Valley.LAKE.x, (p.z - Valley.LAKE.z) * 0.8).length() < Valley.LAKE_R + 8.0
+
+
+## Linha d'agua onde o lago e fundo o bastante para boiar; NAN onde da pe.
+func _deep_water(p: Vector3) -> float:
+	if not _in_lake(p) or p.y > Valley.LAKE.y:
+		return NAN
+	var bed := valley.ground(p.x, p.z)
+	var depth := Player.SWIM_SURFACE + (-0.03 if player.state == Player.State.SWIM else 0.05)
+	return Valley.LAKE.y if bed < Valley.LAKE.y - depth else NAN
+
+
+## A agua do mapa so e desenhada vista de cima: esta e a de baixo, para o mergulho.
+func _build_lake_underside() -> void:
+	var m := PlaneMesh.new()
+	m.size = Vector2(Valley.LAKE_R * 2.4, Valley.LAKE_R * 2.9)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.3, 0.36, 0.55)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_FRONT
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mat
+	mi.position = Valley.LAKE
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## Barra de folego e tela azulada quando a camera esta dentro d'agua.
+func _update_water_hud() -> void:
+	breath_holder.visible = player.breath < Player.BREATH_MAX - 0.05
+	breath_fill.size.x = 300.0 * player.breath / Player.BREATH_MAX
+	var c := rig.cam.global_position
+	underwater.visible = player.water.is_valid() and c.y < Valley.LAKE.y and _in_lake(c) and valley.ground(c.x, c.z) < Valley.LAKE.y
+
+
 func _sink() -> void:
 	sinking = true
 	var tw := create_tween()
@@ -446,6 +491,27 @@ func _build_hud(layer: CanvasLayer) -> void:
 	mark.position = Vector2(2 + 300.0 * Player.CYCLONE_COST / Player.ESSENCE_MAX, 0)
 	mark.size = Vector2(2, 12)
 	ess_holder.add_child(mark)
+	# folego: so aparece mergulhando
+	breath_holder = Control.new()
+	breath_holder.custom_minimum_size = Vector2(304, 14)
+	breath_holder.visible = false
+	info.add_child(breath_holder)
+	var breath_back := ColorRect.new()
+	breath_back.color = Color(0.02, 0.03, 0.06, 0.8)
+	breath_back.size = Vector2(304, 14)
+	breath_holder.add_child(breath_back)
+	breath_fill = ColorRect.new()
+	breath_fill.color = Color(0.4, 0.72, 1.0)
+	breath_fill.position = Vector2(2, 2)
+	breath_fill.size = Vector2(300, 10)
+	breath_holder.add_child(breath_fill)
+	underwater = ColorRect.new()
+	underwater.color = Color(0.02, 0.14, 0.2, 0.4)
+	underwater.set_anchors_preset(Control.PRESET_FULL_RECT)
+	underwater.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	underwater.visible = false
+	layer.add_child(underwater)
+	layer.move_child(underwater, 0)  # por baixo dos controles e das barras
 	if valley:
 		fps_label = Label.new()
 		fps_label.add_theme_font_size_override("font_size", 18)

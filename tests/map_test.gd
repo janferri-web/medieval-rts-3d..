@@ -118,10 +118,9 @@ func run() -> void:
 	check(worst < 6.0, "barrancos seguram o samurai (maximo %.1f m fora, em %s)" % [worst, where])
 	# --- agua: volta para o ultimo lugar firme
 	await put(-68, 104)
-	var safe := game.safe_pos
 	await put(-90, 118)
-	await frames(90)
-	check(p.global_position.distance_to(safe) < 3.0, "cair no lago devolve para a margem")
+	await frames(150)
+	check(p.state == Player.State.SWIM and p.global_position.x < -85.0, "cair no lago: fica nadando")
 	await put(0, 208)
 	p.global_position = Vector3(9, 9, 227)
 	await frames(150)

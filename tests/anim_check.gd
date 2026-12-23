@@ -70,8 +70,8 @@ func run() -> void:
 	check_materials()
 	var sk := sam.skeleton
 	var have := sam.animation_list()
-	if have.size() != 87:
-		errors.append("esperava 87 animacoes, achei %d" % have.size())
+	if have.size() != 88:
+		errors.append("esperava 88 animacoes, achei %d" % have.size())
 	var cat := {}
 	for e in AnimCatalog.ENTRIES:
 		cat[e[0]] = e

@@ -4,7 +4,7 @@ Jogo de ação samurai para Android, feito no **Godot 4.7** (renderizador Mobile
 O jogo abre direto em **Val Cinerea**, um vale alpino tomado por mortos, numa noite de
 lua cheia iluminada por tochas. Controles de toque no estilo do controle do PS2.
 Durante a luta não há textos nem anéis na tela: só golpes, sangue, poeira e som.
-O **visualizador de animações** (87 animações) continua no botão `Animações`.
+O **visualizador de animações** (88 animações) continua no botão `Animações`.
 
 ## Baixar e instalar (celular)
 
@@ -38,6 +38,7 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | ✕ e no ar □ | Queda do Oni: desce com a espada e levanta poeira e derruba quem está perto |
 | ○ bem na hora do golpe inimigo | Parry: o inimigo fica tonto; o próximo □ é um contra-ataque com dano em dobro |
 | ○ bem na hora de um golpe pelas costas | Contragolpe Giratório: o samurai gira, apara o golpe e o inimigo fica tonto; o próximo □ é contra-ataque |
+| Entrar no lago (mapa sombrio) | Nadar. Segure **○** para mergulhar e **✕** para subir. Fôlego de 1 minuto embaixo d'água; sem fôlego, perde vida |
 | Segurar □ | Corte Circular: depois do 1º corte, gira 360° e acerta todos em volta (não dá para fazer sem parar) |
 | ✦ (botão de arremesso) | Arremessa a kunai/shuriken equipada. Só aparece com uma arma equipada no **Inventário** |
 | Botão de vento (azul, acima do ○) | **Kamaitachi**: corte horizontal que solta uma lâmina de vento à distância |
@@ -213,7 +214,7 @@ todas as trilhas, casas, poroes, passagens e pontes. Fotos:
 | `Vel` | Velocidade 1x, 0.5x, 0.25x |
 | `Espada` | Auto (katana na mão só nos golpes), sempre na mão, ou sempre na bainha |
 | `Girar` | Câmera gira sozinha |
-| `Lista` | Todas as 87 animações por categoria |
+| `Lista` | Todas as 88 animações por categoria |
 
 ## Como foi feito
 
@@ -236,7 +237,7 @@ tools/anim_baker/bake.sh /caminho/do/godot
 
 ## Testes
 
-- `tests/anim_check.gd` roda no CI e confere as 87 animações: valores inválidos,
+- `tests/anim_check.gd` roda no CI e confere as 88 animações: valores inválidos,
   pé afundando no chão, salto brusco de osso e katana atravessando o corpo.
 - `tests/game_test.gd` roda no CI e joga sozinho: andar/correr/disparar, combo
   de 3 golpes acertando o boneco, ataque forte, mira automática, esquiva, pulo,

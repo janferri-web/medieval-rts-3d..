@@ -14,6 +14,7 @@ const LIMB_CHILD := {
 const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
 
 var started := false
+var source_yaw := PI  # a UAL olha para -Z; Mixamo ja olha para +Z (0)
 
 func _process(_d):
 	if started:
@@ -58,7 +59,7 @@ func bake_source(src_path: String, tsk: Skeleton3D, lib: AnimationLibrary) -> vo
 	var ssk: Skeleton3D = src.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = src.find_children("*", "AnimationPlayer", true, false)[0]
 	# A fonte olha para -Z; o samurai olha para +Z: gira a fonte 180 graus.
-	var flip := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	var flip := Transform3D(Basis(Vector3.UP, source_yaw), Vector3.ZERO)
 	var srest := rest_globals(ssk, flip)
 	var trest := rest_globals(tsk, Transform3D.IDENTITY)
 	# Correcao de pose A -> T: gira cada membro do alvo para a direcao do membro da fonte.

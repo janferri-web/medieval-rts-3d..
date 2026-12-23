@@ -17,7 +17,7 @@ signal ammo_changed(id: String, count: int)
 signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -43,6 +43,15 @@ const SLAM_RADIUS := 2.4
 const SPIN_HOLD := 0.32  # segurar □ ate aqui (no 1o corte) = Corte Circular
 const SPIN_RADIUS := 2.5
 const SPIN_TIME := 0.5  # duracao da volta completa (s)
+# nado e mergulho
+const SWIM_SURFACE := 1.45  # boiando: os pes ficam isso abaixo da linha da agua
+const SWIM_SPEED := 2.6
+const DIVE_SPEED := 2.0
+const DIVE_VSPEED := 1.4
+const DIVE_AT := 0.25  # mais fundo que isso abaixo da boia = mergulhando
+const BREATH_MAX := 60.0  # segundos embaixo d'agua
+const BREATH_REFILL := 25.0  # por segundo, na superficie
+const DROWN_DAMAGE := 8.0  # vida por segundo sem folego
 
 ## Golpes: animacao, velocidade, recuperacao, proximo com □ (next) e com △ (tri),
 ## avanco (m), forca. start/end recortam um trecho da animacao. body = golpe de
@@ -146,6 +155,14 @@ const SCARED_TIME := 1.15
 var cyclone_cd := 0.0
 var cyclone_fired := false
 var cyclones: Array = []  # ciclones lancados (para testes)
+
+## Altura da agua funda num ponto do mapa (NAN = da pe). Quem sabe e o jogo.
+var water := Callable()
+var water_y := 0.0
+var diving := false
+var breath := BREATH_MAX
+var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
+var _swim_pitch := 0.0
 
 
 func _ready() -> void:
@@ -274,6 +291,7 @@ func _physics_process(delta: float) -> void:
 			samurai.anim.speed_scale = 1.0
 		return
 	_read_input(delta)
+	_check_water(delta)
 	state_time += delta
 	counter_time = maxf(counter_time - delta, 0.0)
 	if buffer_left > 0.0:
@@ -319,10 +337,12 @@ func _physics_process(delta: float) -> void:
 			_state_pickup(delta)
 		State.SCARED:
 			_state_scared(delta)
-	if not is_on_floor() and state != State.AIR and state != State.PLUNGE:
+		State.SWIM:
+			_state_swim(delta)
+	if not is_on_floor() and state not in [State.AIR, State.PLUNGE, State.SWIM]:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
-	samurai.rotation.y = facing
+	_pose_model()
 	_update_item(delta)
 	trail.add_sample(samurai.blade_base(), samurai.blade_tip())
 
@@ -373,8 +393,16 @@ func _enter(s: State) -> void:
 	if state == State.PICKUP and s != State.PICKUP:
 		samurai.hold_prop(null)
 		_set_throw_mode(throw_mode)  # a arma volta para a mao
+	var left_water := state == State.SWIM and s != State.SWIM
 	state = s
 	state_time = 0.0
+	if left_water:
+		diving = false
+		_swim_offset = 0.0
+		_swim_pitch = 0.0
+		samurai.anim.speed_scale = 1.0
+		samurai.set_swim_sheath(false)
+		_set_throw_mode(throw_mode)  # a arma volta para a mao
 
 
 func _take(button: String) -> bool:
@@ -1036,6 +1064,102 @@ func _state_slide(delta: float) -> void:
 		_state_move(delta)
 
 
+# ------------------------------------------------------------------ nado e mergulho
+
+## Entra na agua quando ela passa do peito; sai quando volta a dar pe.
+func _check_water(delta: float) -> void:
+	var y := float(water.call(global_position)) if water.is_valid() else NAN
+	if state != State.SWIM:
+		breath = minf(breath + BREATH_REFILL * delta, BREATH_MAX)
+		if not is_nan(y) and state != State.DEAD and global_position.y < y - SWIM_SURFACE + 0.05:
+			water_y = y
+			_start_swim()
+	elif is_nan(y):
+		_enter(State.MOVE)
+		loco_anim = ""
+
+
+func _start_swim() -> void:
+	_enter(State.SWIM)
+	diving = false
+	orb.visible = false
+	trail.emitting = false
+	samurai.anim.speed_scale = 1.0
+	samurai.set_sword_in_hand(false)
+	samurai.set_swim_sheath(true)
+	samurai.show_item(false)
+	samurai.play("Swim_Idle", 0.25)
+	loco_anim = "Swim_Idle"
+	combo_count = 0
+	velocity.y *= 0.6  # quem cai do alto afunda um pouco antes de boiar
+	move_started.emit("Nadando")
+
+
+## Joystick nada; ○ afunda, ✕ sobe. Folego so gasta mergulhado.
+func _state_swim(delta: float) -> void:
+	var down := _circle_held()
+	var up := (controls != null and controls.held.has("cross")) or Input.is_action_pressed("cross")
+	buffered = ""  # na agua nao se luta
+	var float_y := water_y - SWIM_SURFACE
+	var depth := float_y - global_position.y
+	if down:
+		diving = true  # so o ○ mergulha; cair do alto afunda e volta sozinho
+	elif diving and depth < 0.08:
+		diving = false
+	var vy := 0.0
+	if not diving:
+		vy = clampf(depth * 4.0, -2.5, 2.5)
+	elif down:
+		vy = -DIVE_VSPEED
+	elif up:
+		vy = DIVE_VSPEED
+	velocity.y = move_toward(velocity.y, vy, 12.0 * delta)
+	var dir := world_dir(move_input)
+	var mag := move_input.length()
+	var moving := mag > 0.12
+	var hv := dir.normalized() * (DIVE_SPEED if diving else SWIM_SPEED) * mag if moving else Vector3.ZERO
+	velocity.x = move_toward(velocity.x, hv.x, 7.0 * delta)
+	velocity.z = move_toward(velocity.z, hv.z, 7.0 * delta)
+	if moving:
+		_face_towards(dir, delta, 6.0)
+	var swimming := moving or (diving and (down or up))
+	var anim := "Swim_Idle"
+	if swimming:
+		anim = "Mergulho" if diving else "Swim_Fwd"
+	if anim != loco_anim:
+		samurai.play(anim, 0.35)
+		loco_anim = anim
+	samurai.anim.speed_scale = clampf(mag, 0.6, 1.0) if moving else 1.0
+	# o modelo: corpo na linha d'agua e inclinado para onde sobe ou desce
+	var offset := 0.0
+	var pitch := 0.0
+	if anim == "Swim_Fwd":
+		offset = 1.1
+	elif anim == "Mergulho":
+		offset = -0.1
+		pitch = clampf(atan2(-velocity.y, maxf(Vector2(velocity.x, velocity.z).length(), 0.6)), -0.9, 0.9)
+	_swim_offset = move_toward(_swim_offset, offset, 3.0 * delta)
+	_swim_pitch = lerp_angle(_swim_pitch, pitch, clampf(5.0 * delta, 0.0, 1.0))
+	if diving and depth > DIVE_AT:
+		breath = maxf(breath - delta, 0.0)
+		if breath <= 0.0:
+			_set_hp(hp - DROWN_DAMAGE * delta)
+			if hp <= 0.0:
+				_die()
+				hurt.emit("hit")
+	else:
+		breath = minf(breath + BREATH_REFILL * delta, BREATH_MAX)
+
+
+## Vira o modelo; na agua tambem inclina em torno do quadril.
+func _pose_model() -> void:
+	var r := Vector3(_swim_pitch, facing, 0.0)
+	var hip := Vector3(0, 0.65, 0)
+	var yaw := Basis(Vector3.UP, facing)
+	samurai.rotation = r
+	samurai.position = Vector3(0, _swim_offset, 0) + yaw * hip - Basis.from_euler(r) * hip
+
+
 # ------------------------------------------------------------------ defesa
 
 func _circle_held() -> bool:
@@ -1093,6 +1217,12 @@ func is_invulnerable() -> bool:
 func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false) -> String:
 	if is_dead():
 		return "dodged"
+	if state == State.SWIM:  # na agua o golpe so tira vida
+		_set_hp(hp - damage)
+		if hp <= 0.0:
+			_die()
+		hurt.emit("hit")
+		return "hit"
 	if is_invulnerable():
 		hurt.emit("dodged")
 		return "dodged"
@@ -1134,11 +1264,7 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 	orb.visible = false
 	samurai.anim.speed_scale = 1.0
 	if hp <= 0.0:
-		_enter(State.DEAD)
-		samurai.play("Death01", 0.06, 1.1)
-		loco_anim = ""
-		velocity = Vector3.ZERO
-		died.emit()
+		_die()
 		hurt.emit("hit")
 		return "hit"
 	if knock:
@@ -1217,7 +1343,7 @@ func _state_pickup(delta: float) -> void:
 
 ## A Pranteadora virou na cara dele: trava por um instante (e nao leva golpe).
 func startle(from: Node3D) -> void:
-	if state in [State.DEAD, State.DOWN]:
+	if state in [State.DEAD, State.DOWN, State.SWIM]:
 		return
 	_enter(State.SCARED)
 	scare_from = from
@@ -1241,6 +1367,14 @@ func _state_scared(delta: float) -> void:
 		_enter(State.MOVE)
 
 
+func _die() -> void:
+	_enter(State.DEAD)
+	samurai.play("Death01", 0.06, 1.1)
+	loco_anim = ""
+	velocity = Vector3.ZERO
+	died.emit()
+
+
 func _set_hp(v: float) -> void:
 	hp = clampf(v, 0.0, MAX_HP)
 	health_changed.emit(hp, MAX_HP)
@@ -1248,6 +1382,7 @@ func _set_hp(v: float) -> void:
 
 func revive() -> void:
 	refill()
+	breath = BREATH_MAX
 	_set_hp(MAX_HP)
 	_enter(State.MOVE)
 	samurai.play("Sword_Idle", 0.3)
@@ -1439,8 +1574,8 @@ func equip(id: String) -> void:
 ## Troca rapida: arma de arremesso na mao (katana guardada) ou katana na mao.
 func _set_throw_mode(on: bool) -> void:
 	throw_mode = on and equipped != ""
-	samurai.set_sword_in_hand(not throw_mode)
-	samurai.show_item(throw_mode)
+	samurai.set_sword_in_hand(not throw_mode and state != State.SWIM)
+	samurai.show_item(throw_mode and state != State.SWIM)
 
 
 ## □, △, defesa e Queda do Oni precisam da espada: guarda a arma de arremesso.
@@ -1461,7 +1596,7 @@ func _update_item(delta: float) -> void:
 	if equipped == "":
 		return
 	var n := int(ammo.get(equipped, 0))
-	samurai.show_item(throw_mode and n > 0 and state != State.PICKUP and not (state == State.THROW and throw_released) and state != State.DEAD)
+	samurai.show_item(throw_mode and n > 0 and state != State.PICKUP and state != State.SWIM and not (state == State.THROW and throw_released) and state != State.DEAD)
 	if auto_refill and n == 0:
 		refill_wait += delta
 		if refill_wait > 2.5:

@@ -45,6 +45,7 @@ const ENTRIES := [
 	["NinjaJump_Idle", "Movimento", "Pulo acrobático: no ar", false],
 	["NinjaJump_Land", "Movimento", "Pulo acrobático: aterrissagem", false],
 	["ClimbUp_1m", "Movimento", "Subir obstáculo de 1 m", false],
+	["Mergulho", "Movimento", "Nadar embaixo d'água", false],
 	# Dano e morte
 	["Hit_Chest", "Dano", "Golpe no corpo", false],
 	["Hit_Head", "Dano", "Golpe na cabeça", false],

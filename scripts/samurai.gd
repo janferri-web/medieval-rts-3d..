@@ -15,7 +15,7 @@ const LOOPED := [
 	"Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle", "Swim_Fwd", "Swim_Idle",
 	"Sitting_Idle", "Sitting_Talking", "Spell_Simple_Idle", "Pistol_Idle", "Driving", "Dance",
 	"Zombie_Idle", "Zombie_Walk_Fwd", "NinjaJump_Idle", "Jump", "Slide", "Farm_Watering",
-	"TreeChopping", "Fixing_Kneeling", "Choro", "Corrida",
+	"TreeChopping", "Fixing_Kneeling", "Choro", "Corrida", "Mergulho",
 ]
 
 ## Pegada da katana na mao direita (espaco local do osso RightHand):
@@ -211,6 +211,21 @@ func set_sword_in_hand(v: bool) -> void:
 		var sb := sheath_basis()
 		var kb := Basis(sb.x, -sb.y, -sb.z).scaled(Vector3.ONE * weapon_scale)
 		katana.transform = Transform3D(kb, SHEATH_MOUTH - kb * Vector3(TSUBA_X, 0, 0))
+
+
+## Nadando o corpo deita: a bainha desce para o lado das pernas em vez de
+## ficar espetada para cima. Chamar depois de guardar a katana.
+func set_swim_sheath(on: bool) -> void:
+	var turn := Transform3D.IDENTITY
+	if on:
+		var to := Vector3(0.0, -0.97, -0.24).normalized()
+		var rot := Basis(Quaternion(SHEATH_DIR.normalized(), to))
+		turn = Transform3D(rot, SHEATH_MOUTH - rot * SHEATH_MOUTH)
+	var sb := sheath_basis()
+	sheath.transform = turn * Transform3D(sb, SHEATH_MOUTH - sb * Vector3(SHEATH_MOUTH_X, 0, 0))
+	if not sword_in_hand:
+		set_sword_in_hand(false)
+		katana.transform = turn * katana.transform
 
 
 ## Poe (ou tira, com id vazio) a arma de arremesso na MAO DIREITA. Quem chama

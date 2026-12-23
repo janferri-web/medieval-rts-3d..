@@ -917,6 +917,8 @@ func _on_boss_fell() -> void:
 ## Toca quando o pe do modelo encosta no chao: sempre certo com a animacao.
 ## (o tornozelo desce ate uns 6 cm mais alto correndo que andando: dai as folgas)
 func _feet(who: CharacterBody3D, body: Samurai, armor: float) -> void:
+	if who == player and player.state == Player.State.SWIM:
+		return  # boiando nao ha passo
 	var id := who.get_instance_id()
 	if not walkers.has(id):
 		walkers[id] = {"bones": FEET.map(func(b): return body.skeleton.find_bone(b)), "low": [9.0, 9.0], "up": [false, false]}
