@@ -11,13 +11,40 @@ vec3 grade(vec3 c, float sat, float light) {
 }
 """
 
+## Brilho (etapa 4). `cover` = altura do teto ou do chao em cada ponto do mapa:
+## o que esta por baixo nao reflete o ceu. A agua do rio fica na altura zero.
+const SHINE := """
+uniform sampler2D cover : repeat_disable, filter_linear;
+uniform vec4 cover_area;  // canto x, canto z, 1/largura, 1/comprimento
+uniform float damp_y = 4.0;  // abaixo disto, e coberto: porao, tunel, gruta
+float roofed(vec3 p, vec3 n) {
+	vec3 q = p + n * 0.5;
+	return smoothstep(0.15, 0.8, textureLod(cover, (q.xz - cover_area.xy) * cover_area.zw, 0.0).r - q.y);
+}
+// beira do rio: encharcado ate um palmo, some perto de um metro
+float shore(vec3 p, float spot) {
+	return 1.0 - smoothstep(0.1, 1.0, p.y + (spot - 0.5) * 0.9);
+}
+uniform vec3 indoor = vec3(0.24, 0.215, 0.18);
+// o que se reflete debaixo de teto: escuro dos lados, claridade no alto
+vec3 room(vec3 view, vec3 n, mat4 inv) {
+	float up = (inv * vec4(reflect(-view, n), 0.0)).y;
+	return indoor * mix(0.12, 1.3, smoothstep(0.15, 0.9, up));
+}
+"""
+
 const BUILD := """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-""" + MapMaterials.COMMON + GRADE + """
+""" + MapMaterials.COMMON + GRADE + SHINE + """
 varying flat float layer;
+varying vec3 wpos;
+varying vec3 wn;
 void vertex() {
-	layer = COLOR.a > 0.95 ? -1.0 : floor(COLOR.a * 10.0 + 0.5);
+	// alfa: 0,98 = metal; 0,96 = louca e vidro; 1 = sem textura
+	layer = COLOR.a > 0.99 ? -1.0 : COLOR.a > 0.97 ? -2.0 : COLOR.a > 0.95 ? -3.0 : floor(COLOR.a * 10.0 + 0.5);
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 }
 void fragment() {
@@ -25,8 +52,24 @@ void fragment() {
 	ALBEDO = grade(tint, 0.85, 0.8);
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.3;
+	vec3 gn = normalize(wn);
+	float roof = layer == 8.0 || layer == 7.0 ? 0.0 : roofed(wpos, gn);
+	RADIANCE = vec4(room(VIEW, NORMAL, INV_VIEW_MATRIX), roof);
 	if (layer > 8.5) {
 		ALBEDO = tint * 0.8;  // vidro e brasa: acendem na etapa da luz
+		if (tint.r < 0.9) {  // vidro
+			ROUGHNESS = 0.12;
+			SPECULAR = 0.6;
+		}
+	} else if (layer < -2.5) {  // louca e garrafa
+		ROUGHNESS = 0.18;
+		SPECULAR = 0.55;
+	} else if (layer < -1.5) {  // ferro batido: riscado, com pontos de ferrugem
+		float wear = texture(tex_color, vec3(UV * 9.0, 9.0)).a * 0.7 + 0.14;
+		ALBEDO = mix(vec3(0.16, 0.075, 0.035), tint * 3.0 + 0.1, smoothstep(0.2, 0.45, wear));
+		METALLIC = smoothstep(0.2, 0.45, wear);
+		ROUGHNESS = mix(0.8, 0.34, smoothstep(0.2, 0.6, wear));
+		SPECULAR = 0.5;
 	} else if (layer >= 0.0) {
 		float l = layer == 2.0 ? 9.0 : layer;  // rocha deste mapa
 		vec4 c = texture(tex_color, vec3(UV, l));
@@ -48,7 +91,15 @@ void fragment() {
 		NORMAL_MAP = vec3(n.rg, 1.0);
 		NORMAL_MAP_DEPTH = 1.0;
 		ROUGHNESS = n.b;
-		SPECULAR = 0.35;
+		SPECULAR = layer < 2.0 ? 0.1 : layer == 6.0 ? 0.25 : 0.4;  // pano e feno foscos
+		// molhado: beira do rio, e manchas de umidade nos subterraneos
+		float wet = max(shore(wpos, wide.a), roof * step(wpos.y, damp_y) * smoothstep(0.42, 0.62, wide.a + (0.5 - c.a) * 0.3) * 0.8);
+		if (layer == 2.0) {
+			wet = 0.0;
+		}
+		ALBEDO *= mix(1.0, 0.55, wet);
+		ROUGHNESS = mix(ROUGHNESS, 0.24, wet);
+		SPECULAR = mix(SPECULAR, 0.6, wet);
 	}
 }
 """
@@ -57,7 +108,7 @@ void fragment() {
 const TERRAIN := """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-""" + MapMaterials.COMMON + GRADE + """
+""" + MapMaterials.COMMON + GRADE + SHINE + """
 varying vec3 wpos;
 varying vec3 wnormal;
 void vertex() {
@@ -78,6 +129,8 @@ void fragment() {
 	vec3 col = vec3(0.0);
 	vec3 nn = vec3(0.5, 0.5, 0.95);
 	vec3 n_out = gn;
+	float pool = 0.0;
+	float stony = 0.0;
 	if (wr < 0.99) {
 		vec4 grass = textureGrad(tex_color, vec3(p * 0.36, 0.0), dx * 0.36, dy * 0.36);
 		vec4 wide = textureGrad(tex_color, vec3(p.yx * 0.083, 0.0), dx.yx * 0.083, dy.yx * 0.083);
@@ -110,8 +163,13 @@ void fragment() {
 			if (near > 0.0) {
 				nn = mix(nn, textureGrad(tex_normal, vec3(p * s, l), dx * s, dy * s).rgb, wg);
 			}
+			stony = wg;
+			if (plaza) {  // poca rasa: enche primeiro as juntas do calcamento
+				float low = texture(tex_color, vec3(p * 0.09 + 0.33, 9.0)).a * 0.6 + texture(tex_color, vec3(p.yx * 0.037, 3.0)).a * 0.4;
+				pool = wg * smoothstep(0.02, 0.2, 0.37 - low + (0.45 - st.a) * 0.35);
+			}
 		}
-		vec3 nt = nn * 2.0 - 1.0;
+		vec3 nt = (nn * 2.0 - 1.0) * (1.0 - pool * 0.94);
 		n_out = normalize(gn + vec3(nt.x, 0.0, -nt.y) * near);
 	}
 	if (wr > 0.01) {
@@ -132,8 +190,16 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_out, 0.0)).xyz);
 	ALBEDO = grade(col, 0.9, 0.85);
-	ROUGHNESS = nn.b;
-	SPECULAR = 0.25;
+	// grama e terra foscas; pedra pega um pouco de luz
+	float hard = max(stony, wr);
+	ROUGHNESS = mix(max(nn.b, 0.88), nn.b, hard);
+	SPECULAR = mix(0.12, 0.35, hard);
+	float wet = max(shore(wpos, macro), 0.0) * mix(0.55, 1.0, hard);
+	wet = max(wet, smoothstep(0.0, 0.5, pool) * 0.8);
+	ALBEDO *= mix(1.0, 0.52, wet);
+	ROUGHNESS = mix(mix(ROUGHNESS, 0.3, wet), 0.05, pool);
+	SPECULAR = mix(SPECULAR, 0.55, wet);
+	RADIANCE = vec4(room(VIEW, NORMAL, INV_VIEW_MATRIX), roofed(wpos, vec3(0.0, 1.6, 0.0)));
 }
 """
 
@@ -141,7 +207,7 @@ void fragment() {
 const ROCKS := """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-""" + MapMaterials.COMMON + GRADE + """
+""" + MapMaterials.COMMON + GRADE + SHINE + """
 varying vec3 wpos;
 varying vec3 wn;
 void vertex() {
@@ -187,10 +253,31 @@ void fragment() {
 		rough = mix(rough, 1.0, moss);
 	}
 	ALBEDO = grade(col, 0.9, 0.85);
-	ROUGHNESS = rough;
-	SPECULAR = 0.3;
+	float roof = roofed(wpos, gn);
+	// gruta: agua que escorre pela parede e junta no chao
+	float drip = texture(tex_color, vec3((wpos.x + wpos.z) * 0.16, wpos.y * 0.025, 9.0)).a;
+	float cave = roof * (1.0 - step(0.02, COLOR.a)) * smoothstep(0.36, 0.54, mix(drip, macro, smoothstep(0.5, 0.8, abs(gn.y))) + (0.5 - c.a) * 0.25);
+	float wet = max(shore(wpos, macro), cave) * (1.0 - moss * 0.6);
+	ALBEDO *= mix(1.0, 0.45, wet);
+	ROUGHNESS = mix(rough, 0.16, wet);
+	SPECULAR = mix(mix(0.35, 0.1, moss), 0.6, wet);
 	NORMAL = normalize((VIEW_MATRIX * vec4(gn + n * 2.2 * (1.0 - moss * 0.6), 0.0)).xyz);
+	RADIANCE = vec4(room(VIEW, NORMAL, INV_VIEW_MATRIX), roof);
 }
 """
 
-const CODE := {"obras": BUILD, "terreno": TERRAIN, "pedras": ROCKS}
+## Agua ate a etapa 7: a cor lisa da etapa 2, agora espelhando o ceu.
+const RIVER := """
+shader_type spatial;
+render_mode specular_schlick_ggx, diffuse_burley;
+void fragment() {
+	float k = smoothstep(0.1, 0.42, COLOR.r);
+	float fres = pow(1.0 - clamp(dot(normalize(VIEW), NORMAL), 0.0, 1.0), 4.0);
+	ALBEDO = pow(mix(vec3(0.15, 0.33, 0.31), vec3(0.05, 0.15, 0.22), k), vec3(2.2));
+	ALPHA = mix(mix(0.45, 0.76, k), 0.97, fres);
+	ROUGHNESS = 0.08;
+	SPECULAR = 0.5;
+}
+"""
+
+const CODE := {"obras": BUILD, "terreno": TERRAIN, "pedras": ROCKS, "rio": RIVER}

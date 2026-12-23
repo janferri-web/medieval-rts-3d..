@@ -116,6 +116,10 @@ func run() -> void:
 		await fly("d1_telhado", Vector3(-24, 12.5, 176), Vector3(-36, 8, 184))
 		await fly("d2_pedra", Vector3(-80, 14, 14), Vector3(-90, 13, 25))
 		await fly("d3_praia", Vector3(-10, 2.2, 176), Vector3(-19, 0.5, 170))
+		await fly("d4_poca", Vector3(-46, 6.2, 184), Vector3(-54, 4.5, 196))
+		var f: Transform3D = game.valley.forge_at
+		await fly("d5_ferreiro", f * Vector3(0.7, 1.9, 1.4), f * Vector3(-1.6, 1.0, -2.2))
+		await fly("d6_garrafas", (game.valley.rooms["taverna"]["at"] as Transform3D) * Vector3(-1.2, 1.8, -1.6), (game.valley.rooms["taverna"]["at"] as Transform3D) * Vector3(-1.5, 1.7, -4))
 	if "w" in want:  # sala do poco e juncoes dos tuneis
 		cam.fov = 80.0
 		await fly("w1_sala", Vector3(-54, 3.2, 188), Vector3(-54, 2.0, 195))

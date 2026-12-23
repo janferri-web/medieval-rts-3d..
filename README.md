@@ -191,7 +191,7 @@ O mapa e feito em 8 etapas, aprovadas uma por vez (`STAGE` em
 1. [x] Modelo: so as formas, tudo cinza
 2. [x] Cor base: uma cor lisa em cada coisa
 3. [x] Textura: rachadura, veio, telha, calcamento, seixo e musgo (`scripts/vale_shaders.gd`)
-4. [ ] Brilho (molhado, fosco)
+4. [x] Brilho: beira do rio molhada, gruta umida, pocas, ferro, louca e vidro; `_cover()` tira o ceu dos reflexos debaixo de teto
 5. [ ] Luz (por do sol e tochas)
 6. [ ] Nevoa
 7. [ ] Agua, respingos e particulas

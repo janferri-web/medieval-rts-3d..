@@ -8,7 +8,7 @@ const T := 0.3  # espessura da parede
 const DOOR_W := 2.0
 const DOOR_H := 2.35
 const BLUE := Color(0.05, 0.075, 0.13, 0.9)  # luar na janela, visto de dentro
-const IRON := Color(0.16, 0.15, 0.15)
+const IRON := Color(0.16, 0.15, 0.15, 0.98)  # alfa 0,98 = metal (ver ValeShaders)
 
 var v: Valley
 var k: MeshKit

@@ -117,10 +117,10 @@ func picture(p: Vector3, size: Vector2, side: bool, col: Color) -> void:
 func plates(p: Vector3) -> void:
 	for i in 3:
 		var q := p + Vector3((i - 1) * 0.42, 0, 0.12 * (i % 2))
-		k.cone(0.09, 0.13, 0.03, q, Color(0.6, 0.55, 0.45), 9)
+		k.cone(0.09, 0.13, 0.03, q, Color(0.6, 0.55, 0.45, 0.96), 9)
 		k.cone(0.045, 0.05, 0.11, q + Vector3(0.17, 0, -0.12), Valley.WOOD.lightened(0.15), 7)
-	k.cone(0.03, 0.03, 0.2, p + Vector3(0.1, 0, 0.25), Color(0.12, 0.2, 0.14), 6)
-	k.cone(0.015, 0.012, 0.09, p + Vector3(0.1, 0.2, 0.25), Color(0.12, 0.2, 0.14), 6)
+	k.cone(0.03, 0.03, 0.2, p + Vector3(0.1, 0, 0.25), Color(0.12, 0.2, 0.14, 0.96), 6)
+	k.cone(0.015, 0.012, 0.09, p + Vector3(0.1, 0.2, 0.25), Color(0.12, 0.2, 0.14, 0.96), 6)
 
 
 func books(p: Vector3, count: int, side := false) -> void:
@@ -365,7 +365,7 @@ func fill() -> void:
 			for i in 2:
 				k.box(Vector3(2.4, 0.06, 0.3), Vector3(-1.4, 1.5 + i * 0.5, -bz + 0.16), Valley.WOOD)
 				for j in 7:
-					k.cone(0.05, 0.045, 0.2, Vector3(-2.4 + j * 0.33, 1.53 + i * 0.5, -bz + 0.16), [Color(0.12, 0.2, 0.14), Color(0.35, 0.22, 0.12), Color(0.4, 0.12, 0.1)][j % 3], 6)
+					k.cone(0.05, 0.045, 0.2, Vector3(-2.4 + j * 0.33, 1.53 + i * 0.5, -bz + 0.16), [Color(0.12, 0.2, 0.14, 0.96), Color(0.35, 0.22, 0.12, 0.96), Color(0.4, 0.12, 0.1, 0.96)][j % 3], 6)
 			picture(Vector3(bx - 0.01, 1.75, 0.0), Vector2(0.9, 0.6), true, Color(0.25, 0.32, 0.38))
 			for i in 2:
 				bed(Vector3(bx - 0.6, up, -bz + 1.2 + i * 3.4))
@@ -398,7 +398,7 @@ func fill() -> void:
 			table(Vector3(0.9, 0, 0.5), Vector2(1.8, 0.9))
 			candle(Vector3(1.6, 0.86, 0.5))
 			for i in 4:
-				k.cone(0.06, 0.05, 0.14, Vector3(0.2 + i * 0.28, 0.86, 0.35 + 0.2 * (i % 2)), [Color(0.2, 0.32, 0.2), Color(0.4, 0.2, 0.12), Color(0.2, 0.26, 0.36), Color(0.5, 0.45, 0.3)][i], 7)
+				k.cone(0.06, 0.05, 0.14, Vector3(0.2 + i * 0.28, 0.86, 0.35 + 0.2 * (i % 2)), [Color(0.2, 0.32, 0.2, 0.96), Color(0.4, 0.2, 0.12, 0.96), Color(0.2, 0.26, 0.36, 0.96), Color(0.5, 0.45, 0.3)][i], 7)
 			for i in 9:
 				k.cone(0.02, 0.12, 0.42, Vector3(-1.0 + i * 0.42, H0 - 0.6, 1.5 * (i % 2)), Color(0.24, 0.32, 0.16) if i % 3 else Color(0.36, 0.24, 0.4), 5)
 			rug(Vector3(0.8, 0, 1.9), Vector2(2.2, 1.4), Color(0.18, 0.26, 0.16, 0.4))

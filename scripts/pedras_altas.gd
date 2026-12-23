@@ -7,9 +7,9 @@ extends Valley
 ##   Rio Largo no meio, com o naufragio no fundo -> ponte -> Pastagens (leste)
 ##
 ## Feito em etapas: 1 formas, 2 cor base, 3 textura, 4 brilho, 5 luz,
-## 6 nevoa, 7 agua e particulas, 8 acabamento. AGORA: etapa 3 (texturas, sem brilho).
+## 6 nevoa, 7 agua e particulas, 8 acabamento. AGORA: etapa 4 (brilho: molhado, metal, louca).
 
-const STAGE := 3
+const STAGE := 4
 ## O rio: [z, centro x, meia largura].
 const RIV := [[-340, 60, 30], [-120, 34, 34], [-20, 20, 38], [60, 16, 40], [120, 14, 36], [170, 18, 26], [215, 24, 17], [260, 34, 12],
 	[320, 22, 11], [390, 40, 10], [520, 10, 10], [760, 60, 12]]
@@ -55,6 +55,7 @@ const GREY := Color(0.52, 0.49, 0.46)
 var smokes: Array[Vector3] = []
 var under: Underground
 var wreck_at: Transform3D
+var forge_at: Transform3D
 var times := {}  # ms de cada parte da montagem
 var taken := {}  # celulas de 1 m ocupadas por blocos e casas
 var hatches: Array = []  # [inversa, meia largura x, meia largura z, centro]
@@ -79,7 +80,7 @@ func _init() -> void:
 
 func _build() -> void:
 	noise.seed = 21
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _mountains, _water, _stones, _village, _landmarks, under_ground, _wreck, _torches, _nature]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _mountains, _water, _stones, _village, _landmarks, under_ground, _wreck, _torches, _nature, _cover]:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
@@ -286,6 +287,18 @@ func _environment() -> void:
 	e.fog_light_color = Color(0.5, 0.56, 0.68)
 	e.fog_density = 0.0016
 	e.fog_sky_affect = 0.0
+	if STAGE >= 4:  # ceu so para os reflexos; o que se ve entra na etapa da luz
+		var pm := ProceduralSkyMaterial.new()
+		pm.sky_top_color = Color(0.36, 0.47, 0.66)
+		pm.sky_horizon_color = Color(0.76, 0.76, 0.76)
+		pm.ground_horizon_color = Color(0.4, 0.38, 0.33)
+		pm.ground_bottom_color = Color(0.16, 0.16, 0.12)
+		pm.sun_angle_max = 0.0
+		var sky := Sky.new()
+		sky.sky_material = pm
+		sky.radiance_size = Sky.RADIANCE_SIZE_128
+		e.sky = sky
+		e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	var we := WorldEnvironment.new()
 	we.environment = e
 	add_child(we)
@@ -296,6 +309,36 @@ func _environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
+
+
+## Imagem vista de cima (50 cm por ponto) com a altura do chao e dos tetos:
+## os materiais sabem por ela o que esta coberto e nao reflete o ceu.
+func _cover() -> void:
+	const SUB := 4
+	var flat := PackedFloat32Array()
+	for row: PackedFloat32Array in rows:
+		flat.append_array(row)
+	var img := Image.create_from_data(gnx + 1, gnz + 1, false, Image.FORMAT_RF, flat.to_byte_array())
+	img.resize((gnx + 1) * SUB, (gnz + 1) * SUB, Image.INTERPOLATE_BILINEAR)
+	var px := CELL / SUB
+	var o := Vector2(ox, oz) - Vector2.ONE * CELL * 0.5
+	for id: String in rooms:
+		var rm: Dictionary = rooms[id]
+		var half: Vector2 = rm["half"]
+		var c: Vector3 = (rm["at"] as Transform3D).origin
+		var top: float = c.y + rm["h"]
+		var reach := half.length()
+		for j in range(maxi(0, int((c.z - reach - o.y) / px)), mini(img.get_height(), int((c.z + reach - o.y) / px) + 1)):
+			for i in range(maxi(0, int((c.x - reach - o.x) / px)), mini(img.get_width(), int((c.x + reach - o.x) / px) + 1)):
+				var q: Vector3 = (rm["inv"] as Transform3D) * Vector3(o.x + (i + 0.5) * px, c.y, o.y + (j + 0.5) * px)
+				if absf(q.x) < half.x and absf(q.z) < half.y and img.get_pixel(i, j).r < top:
+					img.set_pixel(i, j, Color(top, 0, 0))
+	img.convert(Image.FORMAT_RH)
+	var tex := ImageTexture.create_from_image(img)
+	for m: ShaderMaterial in [MapMaterials.build(), MapMaterials.terrain(), MapMaterials.rocks()]:
+		m.set_shader_parameter("cover", tex)
+		m.set_shader_parameter("cover_area", Vector4(o.x, o.y, 1.0 / (img.get_width() * px), 1.0 / (img.get_height() * px)))
+		m.set_shader_parameter("damp_y", VIL - 0.4)
 
 
 ## Serra nevada ao norte e morros de pedra dos lados.
@@ -708,6 +751,7 @@ func _chapel() -> void:
 ## Forja: telheiro aberto com fornalha, fole e bigorna.
 func _forge() -> void:
 	var at := Transform3D(Basis(Vector3.UP, -0.5), Vector3(-41, VIL, 163.5))
+	forge_at = at
 	at.origin.y = ground(-41, 163.5)
 	var m := Homes.make(self, at, "forja", Vector2(7.4, 6.4))
 	var k := m.k
@@ -732,7 +776,7 @@ func _forge() -> void:
 	_solid(at, Vector3(0.6, 0.95, 0.9), Vector3(-0.7, 0.47, -0.4))
 	m.table(Vector3(-2.6, 0, -2.2), Vector2(1.6, 0.8))
 	for i in 6:
-		k.box(Vector3(0.05, 0.9, 0.04), Vector3(-3.0 + i * 0.35, 2.0, -2.86), Color(0.45, 0.46, 0.5))
+		k.box(Vector3(0.05, 0.9, 0.04), Vector3(-3.0 + i * 0.35, 2.0, -2.86), Color(0.45, 0.46, 0.5, 0.98))
 	m.barrel(Vector3(2.9, 0, 1.2))
 	m.finish()
 

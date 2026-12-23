@@ -369,7 +369,8 @@ static func _shader(id: String, code: String) -> ShaderMaterial:
 	elif stage == 2:
 		code = FLAT[id]
 	elif stage >= 3:
-		code = ValeShaders.CODE.get(id, code)
+		if id != "rio" or stage < 7:
+			code = ValeShaders.CODE.get(id, code)
 		# folhas mais sobrias que as do primeiro mapa
 		code = code.replace("ALBEDO = c.rgb * COLOR.rgb;", "ALBEDO = mix(vec3(dot(c.rgb, vec3(0.3, 0.59, 0.11))), c.rgb, 0.68) * COLOR.rgb * vec3(0.84, 0.76, 0.78);")
 	if stage == 3:  # textura, ainda sem brilho; a agua segue lisa ate a etapa 7
