@@ -1320,6 +1320,8 @@ func _decor() -> void:
 	var d := RiverDecor.new()
 	add_child(d)
 	d.setup(self)
+	if not Arms.has(Arms.LION_AXE):  # um so por partida
+		loot_spots.append({"xf": d.axe_at, "look": "unica", "gifts": {Arms.LION_AXE: 1}})
 
 
 const STAIRS := [[-22.0, -1.0], [22.5, 1.0]]  # escadas do cais: [x do alto, para que lado descem]
@@ -1331,7 +1333,7 @@ func _river() -> void:
 	var k := MeshKit.new()
 	for s: Array in STAIRS:
 		_water_stairs(k, s[0], s[1])
-	_ship(k)
+	_ship()
 	_sunken_ruin(k)
 	# pedras grandes do fundo: algumas chegam perto da superficie
 	var r := RandomNumberGenerator.new()
@@ -1385,21 +1387,28 @@ func _water_stairs(k: MeshKit, x: float, side: float) -> void:
 	_solid(at, Vector3(2.4, 0.5, a.distance_to(b)), Vector3(0, -0.25, 0))
 
 
+## Meia largura do casco do navio a z metros do meio, na altura u (0 a 1).
+static func hull_at(z: float, u: float) -> float:
+	var t := clampf(z / 9.5, -1.0, 1.0)
+	var beam := 2.9 * (1.0 - pow(maxf(t, 0.0), 2.4)) * (1.0 - 0.3 * pow(maxf(-t, 0.0), 3.0))
+	return beam * pow(sin(minf(u * 1.3, 1.0) * PI / 2), 0.7)
+
+
 ## Barco de carga afundado, deitado no leito: da para entrar pelo rombo e sair
 ## pela escotilha. So o casco; o resto vem com a decoracao.
-func _ship(k: MeshKit) -> void:
+func _ship() -> void:
 	const L := 19.0
 	const HALF := 2.9
 	const TALL := 3.0
 	const N := 14
 	const U := 5
-	var at := Transform3D(Basis(Vector3.UP, SHIP.z) * Basis(Vector3.BACK, 0.16) * Basis(Vector3.RIGHT, 0.05), Vector3(SHIP.x, ground(SHIP.x, SHIP.y) - 0.35, SHIP.y))
+	var at := Transform3D(Basis(Vector3.UP, SHIP.z) * Basis(Vector3.BACK, 0.16) * Basis(Vector3.RIGHT, 0.03), Vector3(SHIP.x, ground(SHIP.x, SHIP.y) - 0.12, SHIP.y))
 	built["navio"] = at
+	var k := MeshKit.new()
 	var faces := PackedVector3Array()
 	var skin := func(t: float, u: float) -> Vector3:
 		var beam := HALF * (1.0 - pow(maxf(t, 0.0), 2.4)) * (1.0 - 0.3 * pow(maxf(-t, 0.0), 3.0))
 		return Vector3(beam * pow(sin(minf(u * 1.3, 1.0) * PI / 2), 0.7), u * TALL + pow(absf(t), 3.0) * 0.8, t * L / 2)
-	k.xf = at
 	for i in N:
 		var t0 := float(i) / N * 2.0 - 1.0
 		var t1 := float(i + 1) / N * 2.0 - 1.0
@@ -1425,9 +1434,9 @@ func _ship(k: MeshKit) -> void:
 	var e: Vector3 = skin.call(-1.0, 1.0)  # popa
 	k.box(Vector3(e.x * 2, TALL + 0.8, 0.2), Vector3(0, (TALL + 0.8) / 2, -L / 2), BEAM.lightened(0.05))
 	_solid(at, Vector3(e.x * 2, TALL + 0.8, 0.2), Vector3(0, (TALL + 0.8) / 2, -L / 2))
-	k.xf = at * Transform3D(Basis(Vector3.RIGHT, 1.25), Vector3(0.6, TALL, 2.6))
-	k.cone(0.26, 0.16, 9.0, Vector3.ZERO, BEAM, 8)  # mastro caido
-	k.xf = Transform3D.IDENTITY
+	k.xf = Transform3D(Basis(Vector3.RIGHT, 1.25), Vector3(0.6, TALL, 2.6))
+	k.cone(0.26, 0.16, 9.0, Vector3.ZERO, Color(BEAM, 1.0), 8)  # mastro caido
+	add_child(RiverProps.ship_wood(k, at))
 	var body := StaticBody3D.new()
 	body.transform = at
 	add_child(body)

@@ -28,6 +28,8 @@ var cray: Array[Dictionary] = []
 var cray_mm: MultiMesh
 var roots: Array = []  # as raizes em arco (para testes)
 var beasts: Node3D
+var axe_at := Transform3D.IDENTITY  # onde o Machado do Leao espera (R2)
+var ship_fish: School
 var log_at := Transform3D.IDENTITY
 var awake := false
 var clock := 0.0
@@ -64,6 +66,7 @@ func setup(map: Abrigo) -> void:
 	_wood()
 	_grass()
 	_cart()
+	ShipDecor.new(self)
 	beasts = Node3D.new()
 	add_child(beasts)
 	_animals()
@@ -315,7 +318,7 @@ func _herd(id: String, n: int, mat: Material, reach: float) -> MultiMesh:
 	mm.mesh = RiverProps.mesh(id)
 	mm.instance_count = n
 	# a caixa acompanha o grupo inteiro, senao somem na borda da tela
-	mm.custom_aabb = AABB(Vector3(-4, -6, 16), Vector3(64, 7, 46))
+	mm.custom_aabb = AABB(Vector3(-4, -6, 16), Vector3(86, 7, 46))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = mat
@@ -325,20 +328,32 @@ func _herd(id: String, n: int, mat: Material, reach: float) -> MultiMesh:
 	return mm
 
 
+func _school(n: int, r: RandomNumberGenerator, route: PackedVector2Array) -> School:
+	var s := School.new()
+	s.mm = _herd("r1_peixe_prateado", n, RiverProps.swimmer("r1_peixe_prateado", 0.62), 40.0)
+	s.route = route
+	var s0 := _on_route(route, 0.0)
+	for i in n:
+		var o := Vector3(r.randf_range(-0.9, 0.9), r.randf_range(-0.45, 0.45), r.randf_range(-0.6, 0.6))
+		s.slot.append(o)
+		s.pos.append(Vector3(s0.x, -2.3, s0.y) + o)
+		s.vel.append(Vector3(0.5, 0, 0))
+		s.beat.append(r.randf() * TAU)
+		s.size.append(r.randf_range(0.85, 1.12))
+	return s
+
+
 func _animals() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 8
-	silver = School.new()
-	silver.mm = _herd("r1_peixe_prateado", 14, RiverProps.swimmer("r1_peixe_prateado", 0.62), 40.0)
-	silver.route = PackedVector2Array([Vector2(9.5, 34.5), Vector2(14.5, 36.5), Vector2(20, 36.0), Vector2(27, 38.5), Vector2(33, 44.5), Vector2(37.2, 50.5), Vector2(38.4, 54.6), Vector2(42, 51.5), Vector2(38, 42), Vector2(32, 30), Vector2(24, 27), Vector2(16, 26.5), Vector2(10.5, 29)])
-	var s0 := _on_route(silver.route, 0.0)
-	for i in 14:
-		var o := Vector3(r.randf_range(-0.9, 0.9), r.randf_range(-0.45, 0.45), r.randf_range(-0.6, 0.6))
-		silver.slot.append(o)
-		silver.pos.append(Vector3(s0.x, -2.3, s0.y) + o)
-		silver.vel.append(Vector3(0.5, 0, 0))
-		silver.beat.append(r.randf() * TAU)
-		silver.size.append(r.randf_range(0.85, 1.12))
+	silver = _school(10, r, PackedVector2Array([Vector2(9.5, 34.5), Vector2(14.5, 36.5), Vector2(20, 36.0), Vector2(27, 38.5), Vector2(33, 44.5), Vector2(37.2, 50.5), Vector2(38.4, 54.6), Vector2(42, 51.5), Vector2(38, 42), Vector2(32, 30), Vector2(24, 27), Vector2(16, 26.5), Vector2(10.5, 29)]))
+	# quatro do mesmo cardume ficam do lado de fora do rombo do navio
+	var ring := PackedVector2Array()
+	for q: Vector2 in [Vector2(4.6, -3.0), Vector2(5.0, 0.5), Vector2(5.4, 4.0), Vector2(7.6, 5.0), Vector2(8.6, 0.5), Vector2(7.0, -3.6)]:
+		var p: Vector3 = (v.built["navio"] as Transform3D) * Vector3(q.x, 0, q.y)
+		ring.append(Vector2(p.x, p.z))
+	ship_fish = _school(4, r, ring)
+	ship_fish.pace = 0.4
 	copper_mm = _herd("r1_peixe_cobre", 5, RiverProps.swimmer("r1_peixe_cobre", 0.5), 40.0)
 	for i in 5:
 		var p := Vector3(17.0 + i * 0.5, -3.0, 33.8)
@@ -369,7 +384,7 @@ func _process(delta: float) -> void:
 	if cam == null or delta <= 0.0:
 		return
 	var c := cam.global_position
-	var d := Vector2(c.x - clampf(c.x, 9.0, 44.0), c.z - clampf(c.z, 26.0, 56.0)).length()
+	var d := Vector2(c.x - clampf(c.x, 9.0, 68.0), c.z - clampf(c.z, 26.0, 56.0)).length()
 	awake = d < NEAR and c.y < 12.0
 	beasts.visible = awake
 	if not awake:
@@ -381,7 +396,8 @@ func _process(delta: float) -> void:
 		var b := beasts.get_child(i) as GeometryInstance3D
 		if b.has_meta("alcance"):
 			b.visible = d < float(b.get_meta("alcance"))
-	_swim_silver(delta, hero)
+	_swim_silver(silver, delta, hero)
+	_swim_silver(ship_fish, delta, hero)
 	_swim_copper(delta, hero)
 	_swim_carp(delta, hero)
 	_walk_crabs(delta, hero)
@@ -422,8 +438,7 @@ func _show(mm: MultiMesh, i: int, p: Vector3, dir: Vector3, s: float, beat: floa
 	mm.set_instance_custom_data(i, Color(fmod(beat, TAU), force, 0, 0))
 
 
-func _swim_silver(dt: float, hero: Vector3) -> void:
-	var s := silver
+func _swim_silver(s: School, dt: float, hero: Vector3) -> void:
 	var n := s.route.size()
 	var a := _on_route(s.route, s.at)
 	var b := _on_route(s.route, s.at + 0.05)

@@ -15,7 +15,6 @@ const TABS := [["itens", "Itens"], ["golpes", "Golpes"], ["ajustes", "Ajustes"]]
 const HERB := WeaponView.HERB
 const KATANA := WeaponView.KATANA
 const ABOUT := {
-	"katana": ["Espada", "Aço dobrado, fio vermelho. A companheira de sempre."],
 	"kunai_pequena": ["Arma de arremesso", "Leve e certeira. Sai da mão num instante."],
 	"kunai_classica": ["Arma de arremesso", "Lâmina pesada, que crava fundo e interrompe o golpe do inimigo."],
 	"shuriken_4": ["Arma de arremesso", "Quatro pontas. Boa para acertar vários lançamentos seguidos."],
@@ -131,7 +130,7 @@ class Slot extends Button:
 		if glow > 0.0:
 			var w := size.x * 0.5 * glow
 			draw_line(Vector2(mid.x - w / 2, y), Vector2(mid.x + w / 2, y), Color(Inventory.PAPER, glow), 3.0)
-		var t := str(n) if id != Inventory.KATANA else ""
+		var t := str(n) if not Arms.ITEMS.has(id) else ""
 		var c := Inventory.DIM.lerp(Inventory.PAPER, glow) if n > 0 else Color(Inventory.DIM, 0.5)
 		if inv.in_use(id):
 			t = "na mão" if t == "" else t + "  na mão"
@@ -443,7 +442,7 @@ func _items() -> Control:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(row)
-	for id: String in [KATANA] + Throwables.ORDER + [HERB]:
+	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB]:
 		var s := Slot.new()
 		s.name = "Item_" + id
 		s.inv = self
@@ -703,12 +702,14 @@ func _input(e: InputEvent) -> void:
 
 
 func in_use(id: String) -> bool:
-	return game.player.equipped == ("" if id == KATANA else id)
+	if Arms.ITEMS.has(id):
+		return game.player.equipped == "" and Arms.wielded == id
+	return game.player.equipped == id
 
 
 func count(id: String) -> int:
-	if id == KATANA:
-		return 1
+	if Arms.ITEMS.has(id):
+		return 1 if Arms.has(id) else 0
 	return game.remedies if id == HERB else int(game.player.ammo.get(id, 0))
 
 
@@ -737,9 +738,10 @@ func pick(id: String) -> void:
 func _act() -> void:
 	if picked == HERB:
 		game.use_remedy()
-	elif picked == KATANA:
-		if game.player.equipped != "":
-			game._on_inventory_pick(game.player.equipped)  # guarda a outra
+	elif Arms.ITEMS.has(picked):
+		game.player.wield(picked)
+		game.sound.sfx.ui("ui_equip")
+		game._update_throw_ui()
 	else:
 		game._on_inventory_pick(picked)
 	refresh()
@@ -749,21 +751,23 @@ func refresh() -> void:
 	var p := game.player
 	for s: Slot in slots.values():
 		s.queue_redraw()
+		s.visible = not Arms.ITEMS.has(s.id) or Arms.has(s.id)  # arma ainda nao achada nem aparece
 	life.value = p.hp / Player.MAX_HP
 	life.text = "%d / %d" % [ceili(p.hp), int(Player.MAX_HP)]
 	ess.value = p.essence / Player.ESSENCE_MAX
 	ess.text = "%d / %d" % [int(p.essence), int(Player.ESSENCE_MAX)]
 	life.queue_redraw()
 	ess.queue_redraw()
-	kind_l.text = ABOUT[picked][0]
-	about_l.text = ABOUT[picked][1]
-	if picked == KATANA:
+	var arm: Dictionary = Arms.ITEMS.get(picked, {})
+	kind_l.text = arm["kind"] if arm else ABOUT[picked][0]
+	about_l.text = arm["about"] if arm else ABOUT[picked][1]
+	if arm:
 		var light := float(Player.ATTACKS["light1"]["power"]) * Enemy.DAMAGE_PER_POWER
 		var heavy := float(Player.ATTACKS["heavy"]["power"]) * Enemy.DAMAGE_PER_POWER
-		name_l.text = "Katana"
+		name_l.text = arm["name"]
 		stats.rows = [["Leve", light / 52.0, "%d" % int(light)], ["Forte", heavy / 52.0, "%d" % int(heavy)], ["Rapidez", 0.7, "Média"]]
-		act.text = "Em uso" if in_use(KATANA) else "Empunhar"
-		act.disabled = in_use(KATANA)
+		act.text = "Em uso" if in_use(picked) else "Empunhar"
+		act.disabled = in_use(picked)
 	elif picked == HERB:
 		name_l.text = "Erva medicinal"
 		stats.rows = [["Cura", Game.REMEDY_HEAL / Player.MAX_HP, "%d" % int(Game.REMEDY_HEAL)], ["Quantidade", game.remedies / float(Game.REMEDY_MAX), "%d/%d" % [game.remedies, Game.REMEDY_MAX]]]
@@ -782,6 +786,7 @@ func refresh() -> void:
 		act.text = "Guardar" if p.equipped == picked else "Equipar"
 		act.disabled = false
 	stats.queue_redraw()
+	model.set_arm(Arms.wielded)
 	if model.held_id != p.equipped:
 		model.hold_item(p.equipped)
 		model.set_sword_in_hand(p.equipped == "")
@@ -803,7 +808,7 @@ func open(on: bool) -> void:
 		return
 	turn = _best_turn()
 	show_tab("itens")
-	picked = game.player.equipped if game.player.equipped != "" else KATANA
+	picked = game.player.equipped if game.player.equipped != "" else Arms.wielded
 	piece.fingers.clear()
 	body_finger = -1
 	expose(true)

@@ -8,7 +8,7 @@ const HERB := "remedio"
 const SIZE := 1.85  # tamanho na tela, igual para todos
 ## Pose inicial (graus).
 const POSE := {
-	"katana": Vector3(12, 0, -52), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
+	"katana": Vector3(12, 0, -52), "machado_do_leao": Vector3(6, -14, -28), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
 	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0),
 }
 
@@ -23,6 +23,8 @@ var fingers := {}
 static func raw(item: String) -> Node3D:
 	if item == KATANA:
 		return load(Samurai.KATANA).instantiate()
+	if item == Arms.LION_AXE:
+		return Arms.axe()
 	if item == HERB:
 		var h := Loot.herb_mesh(14, 0.34)
 		(h.material_override as StandardMaterial3D).albedo_color = Color(0.42, 0.42, 0.42)  # a vitrine e bem mais clara que o mapa

@@ -38,6 +38,10 @@ var katana: Node3D
 var sheath: Node3D
 var hand_slot: BoneAttachment3D
 var hip_slot: BoneAttachment3D
+## Arma de mao em uso (Arms). Com o machado na mao, a katana fica na bainha.
+var arm := Arms.KATANA
+var sword: Node3D  # a katana de verdade; `katana` e a arma em uso
+var axe: Node3D
 var held_item: Node3D  # kunai/shuriken na mao direita (katana na bainha)
 var held_id := ""
 var prop: Node3D  # achado na mao, enquanto recolhe
@@ -102,6 +106,7 @@ func _ready() -> void:
 		var w: Node3D = load(weapon_path).instantiate()
 		w.transform = Transform3D(weapon_rot, GRIP_POINT - weapon_rot * Vector3(weapon_grip, 0, 0))
 		katana.add_child(w)
+	sword = katana
 	set_sword_in_hand(true)
 	sheath.visible = with_sheath
 	if tint != Color.WHITE or rim.a > 0.0:
@@ -197,6 +202,31 @@ static func sheath_basis() -> Basis:
 	return Basis(x, y, x.cross(y))
 
 
+## Troca a arma de mao. O machado entra na mesma pegada e na mesma convencao da
+## katana (cabeca em -X, fio em -Y), entao os golpes valem para os dois.
+func set_arm(id: String) -> void:
+	if id == arm:
+		return
+	arm = id
+	var ready_ := sword_in_hand
+	if id == Arms.LION_AXE and axe == null:
+		axe = Node3D.new()
+		var m := Arms.axe()
+		m.transform = Transform3D(Basis(Vector3.BACK, PI / 2), GRIP_POINT)
+		axe.add_child(m)
+		for x in m.find_children("*", "VisualInstance3D", true, false):
+			x.layers |= 2
+	if id == Arms.LION_AXE:
+		katana = sword
+		set_sword_in_hand(false)  # a katana vai para a bainha
+		katana = axe
+	else:
+		if axe and axe.get_parent():
+			axe.get_parent().remove_child(axe)
+		katana = sword
+	set_sword_in_hand(ready_)
+
+
 func set_sword_in_hand(v: bool) -> void:
 	sword_in_hand = v
 	if katana.get_parent():
@@ -205,6 +235,11 @@ func set_sword_in_hand(v: bool) -> void:
 		hand_slot.add_child(katana)
 		var gb := GRIP_BASIS.scaled(Vector3.ONE * weapon_scale)
 		katana.transform = Transform3D(gb, GRIP_IN_HAND - gb * GRIP_POINT)
+	elif katana == axe:
+		# machado no cinto, do lado direito: cabeca para cima, fio para tras
+		hip_slot.add_child(katana)
+		var ab := Basis(Vector3.RIGHT, 0.35) * Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0))
+		katana.transform = Transform3D(ab, Vector3(-0.21, 0.07, 0.0) - ab * Vector3(-0.12, 0, 0))
 	else:
 		# Guardada: mesma direcao da bainha, fio para cima, tsuba na boca.
 		hip_slot.add_child(katana)
@@ -267,3 +302,12 @@ func blade_tip() -> Vector3:
 
 func blade_base() -> Vector3:
 	return katana.global_transform * Vector3(base_x, 0.0, 0)
+
+
+## Rastro do golpe: no machado, sai da lamina (o alcance do golpe nao muda).
+func trail_base() -> Vector3:
+	return katana.global_transform * Vector3(-0.06, -0.1, 0) if katana == axe and axe else blade_base()
+
+
+func trail_tip() -> Vector3:
+	return katana.global_transform * Vector3(-0.33, -0.27, 0) if katana == axe and axe else blade_tip()

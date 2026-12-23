@@ -344,7 +344,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	samurai.rotation.y = facing
 	_update_item(delta)
-	trail.add_sample(samurai.blade_base(), samurai.blade_tip())
+	trail.add_sample(samurai.trail_base(), samurai.trail_tip())
 
 
 func _read_input(delta: float) -> void:
@@ -1574,6 +1574,16 @@ func equip(id: String) -> void:
 	samurai.hold_item(id)
 	_set_throw_mode(id != "")
 	ammo_changed.emit(id, int(ammo.get(id, 0)))
+
+
+## Empunha uma arma de mao que ele tem (katana ou Machado do Leao).
+func wield(id: String) -> void:
+	if not Arms.has(id):
+		return
+	Arms.wielded = id
+	samurai.set_arm(id)
+	if equipped != "":
+		unequip()
 
 
 ## Troca rapida: arma de arremesso na mao (katana guardada) ou katana na mao.

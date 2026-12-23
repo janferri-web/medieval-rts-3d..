@@ -86,6 +86,7 @@ func _ready() -> void:
 		safe_pos = player.position
 	add_child(player)
 	player.targets = targets
+	player.wield(Arms.wielded)
 	player.world = valley
 	player.attack_landed.connect(_on_attack_landed)
 	player.health_changed.connect(_on_health_changed)
@@ -279,13 +280,13 @@ func _map_step(delta: float) -> void:
 	near_loot = null
 	if not player.is_dead() and player.state != Player.State.PICKUP:
 		for l in loots:
-			if not l.taken and l.global_position.distance_to(p) < Loot.REACH:
+			if l.reachable(player):
 				near_loot = l
 	if near_loot != lit_loot:
 		if is_instance_valid(lit_loot):
-			lit_loot.mark.set_near(false)
+			lit_loot.set_near(false)
 		if near_loot:
-			near_loot.mark.set_near(true)
+			near_loot.set_near(true)
 		lit_loot = near_loot
 	if controls.use_visible != (near_loot != null):
 		controls.use_visible = near_loot != null
@@ -358,6 +359,9 @@ func open_loot() -> void:
 	if not l.gifts.keys().any(func(id): return _room_for(id)):
 		sound.sfx.ui("ui_deny")  # ja esta cheio disso: fica para depois
 		return
+	if player.is_swimming():  # no mergulho pega direto, sem parar de nadar
+		_take(l)
+		return
 	player.pick_up(l.global_position, l.look != "bau",
 		func():
 			if l.look == "bau" and not l.opened:
@@ -369,6 +373,8 @@ func open_loot() -> void:
 func _room_for(id: String) -> bool:
 	if id == "remedio":
 		return remedies < REMEDY_MAX
+	if Arms.ITEMS.has(id):
+		return not Arms.has(id)
 	return int(player.ammo.get(id, 0)) < int(Throwables.ITEMS[id]["max"])
 
 
@@ -384,6 +390,10 @@ func _take(l: Loot) -> Node3D:
 		if id == "remedio":
 			remedies = mini(remedies + n, REMEDY_MAX)
 			got.append("Erva medicinal x%d" % n)
+		elif Arms.ITEMS.has(id):
+			if not Arms.has(id):
+				Arms.owned.append(id)  # guarda; a arma em uso continua a mesma
+			got.append(Arms.ITEMS[id]["name"])
 		else:
 			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
 			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])

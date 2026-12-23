@@ -182,6 +182,37 @@ func run() -> void:
 		await dive("g2_raizes", Vector3(41.5, -1.4, 51.5), Vector3(46.0, -2.6, 55.6))
 		await dive("g3_arco", Vector3(33.0, -2.2, 49.0), Vector3(37.5, -2.6, 52.6))
 		await fly("g4_de_cima", Vector3(22, 7.5, 40), Vector3(30, -2, 54))
+	if "s" in want or "S" in want or "t" in want:  # navio (R2), medidas no espaco dele
+		var w: Transform3D = v.built["navio"]
+		var shots := {
+			"s": [["s1_rombo", Vector3(6.5, 1.6, 0.6), Vector3(0, 1.2, 0.3)], ["s2_guardada", Vector3(0.7, 1.75, -0.3), Vector3(-0.9, 0.95, 3.4)], ["s3_tombada", Vector3(1.6, 1.8, 0.6), Vector3(-0.8, 0.8, -3.0)], ["s4_volta", Vector3(0.3, 1.7, -5.0), Vector3(-0.75, 0.7, -2.2)], ["s5_bau", Vector3(-0.1, 1.75, -4.2), Vector3(-0.6, 0.9, -5.9)]],
+			"S": [["s6_fora", Vector3(6.0, 1.3, 4.6), Vector3(2.4, 0.4, 2.2)], ["s7_proa", Vector3(2.6, 3.6, 12.4), Vector3(0, 3.1, 9.2)], ["s8_escotilha", Vector3(0.6, 3.75, -4.9), Vector3(-0.5, 0.6, -2.6)], ["s9_navio", Vector3(8.5, 1.6, 8.0), Vector3(0, 1.2, 1.5)]],
+			"t": [["t1_machado", Vector3(0.0, 1.35, -3.6), Vector3(-0.75, 0.7, -2.3)], ["t2_machados", Vector3(-0.2, 1.7, 1.3), Vector3(-1.1, 0.95, 2.2)], ["t3_escudo", Vector3(-0.5, 1.6, 2.4), Vector3(-1.0, 1.2, 3.9)], ["t5_anfora", Vector3(-0.5, 1.75, 2.4), Vector3(-1.1, 1.0, 3.2)], ["t6_armadura", Vector3(0.3, 1.5, -1.2), Vector3(1.1, 0.7, -2.8)], ["t4_moedas", Vector3(-0.3, 1.5, -5.0), Vector3(-0.6, 0.85, -5.95)]],
+		}
+		for g: String in shots:
+			if g in want:
+				for e: Array in shots[g]:
+					await dive(e[0], w * (e[1] as Vector3), w * (e[2] as Vector3))
+	if "m" in want:  # o machado na mao e no cinto
+		Arms.owned = [Arms.KATANA, Arms.LION_AXE]
+		var p := game.player
+		p.global_position = Vector3(20, v.ground(20, -6) + 0.1, -6)
+		p.velocity = Vector3.ZERO
+		p.wield(Arms.LION_AXE)
+		p.facing = 0.4
+		await create_timer(0.6).timeout
+		var c := p.global_position
+		await fly("m1_parado", c + Vector3(0.6, 1.4, 2.3), c + Vector3(0, 0.95, 0))
+		p.press("square")
+		await create_timer(0.2).timeout
+		await fly("m2_golpe", c + Vector3(1.4, 1.5, 2.6), c + Vector3(0, 1.0, 0.3))
+		await create_timer(1.2).timeout
+		p.ammo["kunai_classica"] = 5
+		p.equip("kunai_classica")
+		await create_timer(0.5).timeout
+		c = p.global_position
+		await fly("m3_cinto", c + Vector3(-2.2, 1.3, 0.9), c + Vector3(0, 0.95, 0))
+		p.wield(Arms.LION_AXE)
 	if "F" in want:
 		await dive("f5_carga", Vector3(12.0, -3.35, 40.3), Vector3(11.2, -4.0, 38.4))
 		var d := v.find_child("Decoracao do rio", true, false) as RiverDecor

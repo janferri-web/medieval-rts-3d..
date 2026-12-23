@@ -31,6 +31,10 @@ uniform float moss = 0.5;   // musgo por cima
 uniform float dirt = 0.3;   // manchas de lodo
 uniform float grain = 0.0;  // veio e desgaste extra na madeira lisa
 uniform float rough = 0.85;
+#ifdef METAL
+uniform sampler2D shine : filter_linear_mipmap;  // G aspereza, B metal
+uniform float metal = 0.5;
+#endif
 varying vec3 wpos;
 varying vec3 wn;
 """ + CAUSTIC + """
@@ -60,6 +64,12 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0 - m * 0.6;
 	ROUGHNESS = mix(rough, 1.0, m);
 	SPECULAR = 0.3;
+#ifdef METAL
+	vec3 s = texture(shine, UV).rgb;
+	METALLIC = s.b * metal * (1.0 - m);
+	ROUGHNESS = mix(clamp(s.g, 0.3, 1.0), 1.0, m);
+	SPECULAR = 0.5;
+#endif
 }
 """
 
@@ -151,6 +161,48 @@ void fragment() {
 }
 """
 
+## Madeira do navio: taboas no comprimento do casco, desenhadas no espaco dele.
+## Cor do vertice com alfa < 0,9 = casco e conves (riscos de taboa); 1 = viga inteira.
+const HULL := """
+shader_type spatial;
+render_mode diffuse_burley, specular_disabled;
+uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+varying vec3 wpos;
+varying vec3 lp;
+varying vec3 ln;
+varying vec3 wn;
+""" + CAUSTIC + """
+void vertex() {
+	lp = VERTEX;
+	ln = NORMAL;
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec3 n = normalize(ln);
+	float lie = step(0.8, abs(n.y));
+	float across = mix(lp.y, lp.x, lie);
+	float row = floor(across / 0.23);
+	float h = fract(sin(row * 12.9898 + lie * 7.0) * 43758.5453);
+	float along = lp.z + h * 3.1;
+	float sheet = step(COLOR.a, 0.9);
+	float g = dot(texture(tex_color, vec3(lp.z * 0.4, across / 2.99, 6.0)).rgb, vec3(0.33));  // 13 taboas por folha
+	float big = texture(tex_color, vec3(wpos.xz * 0.19 + wpos.y * 0.23, 3.0)).a;
+	vec3 c = vec3(0.3, 0.19, 0.115) * (0.04 + g * 1.5) * (0.6 + big * 0.7);
+	float butt = floor(along / 2.7);
+	c *= mix(1.0, 0.78 + 0.44 * fract(h * 7.3 + butt * 0.37), sheet);
+	vec2 e = vec2(abs(fract(across / 0.23) - 0.5) * 0.23, abs(fract(along / 2.7) - 0.5) * 2.7);
+	vec2 w = fwidth(vec2(across, along)) + vec2(0.006);
+	c *= 1.0 - 0.7 * smoothstep(1.35 - w.y, 1.35, e.y) * sheet * clamp(0.02 / w.y, 0.0, 1.0);
+	vec4 m = texture(tex_color, vec3(wpos.xz * 0.8 + wpos.y * vec2(0.5, 0.3), 0.0));
+	float out_side = step(n.y, 0.0) * sheet;
+	float slime = smoothstep(0.5, 0.85, big * 0.75 + m.a * 0.35 + normalize(wn).y * 0.12 + out_side * 0.16 - 0.04);
+	c = mix(c, vec3(0.05, 0.062, 0.022) * (0.5 + m.a), slime * 0.75);
+	ALBEDO = c * (1.0 + caustic(wpos.xz + wpos.y * 0.4) * 0.9 * clamp(normalize(wn).y + 0.45, 0.0, 1.0));
+	ROUGHNESS = 1.0;
+}
+"""
+
 static var _mesh := {}
 static var _mat := {}
 
@@ -174,7 +226,7 @@ static func material(id: String, code: String, tex: String, set_to: Dictionary =
 		if tex != "":
 			m.set_shader_parameter("tex", load(DIR + tex + "_cor.jpg"))
 			m.set_shader_parameter("nor", load(DIR + tex + "_relevo.jpg"))
-		if code == RELIC:
+		if "tex_color" in code:
 			m.set_shader_parameter("tex_color", load(MapMaterials.DIR + "map_color.webp"))
 		for k: String in set_to:
 			m.set_shader_parameter(k, set_to[k])
@@ -183,7 +235,45 @@ static func material(id: String, code: String, tex: String, set_to: Dictionary =
 
 
 static func relic(tex: String, set_to: Dictionary = {}) -> ShaderMaterial:
-	return material("relic/" + tex + str(set_to), RELIC, tex, set_to)
+	var code := RELIC
+	if set_to.has("metal"):
+		code = code.replace("shader_type spatial;", "shader_type spatial;\n#define METAL")
+	if set_to.has("both"):  # peca oca: desenha tambem por dentro
+		code = code.replace("render_mode ", "render_mode cull_disabled, ")
+	var m := material("relic/" + tex + str(set_to), code, tex, set_to)
+	if set_to.has("metal"):
+		m.set_shader_parameter("shine", load(DIR + tex + "_metal.jpg"))
+	return m
+
+
+## Alga de casco (r2_algas_casco): presa em cima, a ponta solta balanca.
+static func hanging_weed() -> Mesh:
+	if not _mesh.has("alga"):
+		var src := mesh("r2_algas_casco")
+		var box := src.get_aabb()
+		var a := src.surface_get_arrays(0)
+		var pts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var col := PackedColorArray()
+		for i in pts.size():
+			var t := (box.end.y - pts[i].y) / box.size.y
+			pts[i] = Vector3(pts[i].x, pts[i].y - box.end.y, pts[i].z)
+			var c := Color(0.2, 0.25, 0.1).lerp(Color(0.36, 0.42, 0.18), t)
+			c.a = t
+			col.append(c)
+		a[Mesh.ARRAY_VERTEX] = pts
+		a[Mesh.ARRAY_COLOR] = col
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		_mesh["alga"] = m
+	return _mesh["alga"]
+
+
+static func ship_wood(k: MeshKit, at: Transform3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = k.mesh()
+	mi.material_override = material("casco", HULL, "")
+	mi.transform = at
+	return mi
 
 
 static func swimmer(id: String, gloss: float) -> ShaderMaterial:

@@ -10,5 +10,14 @@ Mint (CC0 segundo a ficha que veio com o arquivo; conferir antes de publicar):
   r1_carroca_ponte - https://mint.gg/free-3d-models/medieval-wooden-cart
   r1_lagostim      - https://mint.gg/free-3d-models/common-crayfish
 
+R2, o navio (enviados pelo dono do projeto, feitos no Meshy/Tripo na conta dele):
+  r2_leao_proa, r2_escudo_leao, r2_machado_leao, r2_machado_guerra, r2_armadura,
+  r2_bau_fechado, r2_bau_aberto, r2_anfora, r2_moedas_gemas, r2_algas_casco
+Poly Haven (CC0):
+  r2_caixa_carga - Wooden Crate 02   r2_barril - Wine Barrel 01
+r2_leao_pequeno e um recorte do relevo do escudo.
+Consertos feitos aqui: letras da caixa apagadas, ferrugem dos baus escurecida e o
+leao do machado repetido no verso da lamina.
+
 Capim-fita, flor flutuante, moedas, fivela e cacos sao feitos no proprio jogo.
 As malhas foram simplificadas e as texturas reduzidas por tools/river/prep.py.
