@@ -63,7 +63,7 @@ func ground_at(q: Vector2) -> Vector3:
 func castle() -> void:
 	var c := Castle.base()
 	var top := Castle.C + Castle.WALK
-	await put(Vector3(-98, Castle.C, 192))
+	await put(Vector3(-114, Castle.C, 192))
 	check(await walk(c, [Vector2(0, 9), Vector2(0, -3)]) and game.room == "salao", "castelo: do patio ao salao nobre")
 	for i in 2:
 		var at := Castle.wing_at(i)
@@ -77,14 +77,16 @@ func castle() -> void:
 			await put(at * Vector3(-1.4, 0.1, hl - 6.4))
 			check(await walk(at, [Vector2(st, hl - 6.4), Vector2(st, hl - 1.2), Vector2(-1.4, hl - 1.2), Vector2(-1.4, -3.0)]) and game.room == "porao_" + id, "%s: desce ao calabouco" % id)
 	var kp := c * Transform3D(Basis.IDENTITY, Castle.KEEP)
+	await put(Vector3(-97.8, OldTown.TERR, 187.2))
+	check(await route([Vector2(-97.8, 182.6), Vector2(-100.6, 181.6), Vector2(-101.0, 167.0)]) and game.room == "santuario", "igreja grande: do terraco ao altar")
 	await put(kp * Vector3(0, 0, 5.8))
 	var ok := await walk(kp, [Vector2(0, 3.0)])
 	for i in Castle.FLOORS:
 		var x := -3.0 if i % 2 == 0 else 3.0
 		ok = ok and await walk(kp, [Vector2(x * 0.5, 3.2), Vector2(x, 3.2), Vector2(x, -3.1), Vector2(0, -3.0), Vector2(0, 1.0)])
 	check(ok and p.global_position.y > Castle.C + Castle.FH * Castle.FLOORS - 0.2, "torre de menagem ate o terraco (%.1f m)" % p.global_position.y)
-	await put(Vector3(-109.5, Castle.C, 166.4))
-	check(await route([Vector2(-96, 166.4), Vector2(-93.4, 166.4), Vector2(-93.4, 192), Vector2(-93.4, 225.4), Vector2(-131.2, 225.4), Vector2(-131.2, 164.6), Vector2(-94, 164.6)]) and p.global_position.y > top - 0.3, "volta completa pela muralha")
+	await put(Vector3(-125.5, Castle.C, 166.4))
+	check(await route([Vector2(-112, 166.4), Vector2(-109.4, 166.4), Vector2(-109.4, 192), Vector2(-109.4, 225.4), Vector2(-147.2, 225.4), Vector2(-147.2, 164.6), Vector2(-110, 164.6)]) and p.global_position.y > top - 0.3, "volta completa pela muralha")
 
 ## Anda e pula de telhado em telhado, no rumo dado.
 func hop(x: float, z: float) -> bool:
@@ -119,9 +121,9 @@ func over(name: String, from: Vector3, low: float, pts: Array) -> void:
 
 func roofs() -> void:
 	await over("telhados: do mirante para as casas da praca, arco e rua do sul", Vector3(-69.4, OldTown.MID, 170.2), 8.0, [Vector2(-63.5, 170.2), Vector2(-60.6, 170.4), Vector2(-54.0, 170.6), Vector2(-51.4, 178.0)])
-	await over("telhados: escada do beco ate a fileira do castelo e a da frente", Vector3(-90.5, OldTown.MID, 165.2), 8.3, [Vector2(-90.5, 178.4), Vector2(-87, 178.4), Vector2(-86, 175.4), Vector2(-82.4, 176.0), Vector2(-76.0, 176.2)])
-	await over("telhados: fileira do mirante de ponta a ponta por cima do arco", Vector3(-75.4, 15.2, 176.2), 12.0, [Vector2(-75.4, 184.5), Vector2(-74.5, 192.0), Vector2(-75.4, 199.5), Vector2(-75.4, 207.0), Vector2(-74.2, 215.0)])
-	await over("telhados: escada do norte ate a casa da curandeira", Vector3(-90.5, OldTown.MID, 198.0), 8.3, [Vector2(-90.5, 215.0), Vector2(-87, 215.2), Vector2(-85, 212.5)])
+	await over("telhados: escada do beco ate a fileira do castelo e a da frente", Vector3(-90.5, OldTown.MID, 165.2), OldTown.MID - 0.2, [Vector2(-90.5, 178.4), Vector2(-87, 178.4), Vector2(-86, 175.4), Vector2(-82.4, 176.0), Vector2(-76.0, 176.2)])
+	await over("telhados: fileira do mirante de ponta a ponta por cima do arco", Vector3(-75.4, 17.7, 176.2), OldTown.MID + 3.5, [Vector2(-75.4, 184.5), Vector2(-74.5, 192.0), Vector2(-75.4, 199.5), Vector2(-75.4, 207.0), Vector2(-74.2, 215.0)])
+	await over("telhados: escada do norte ate a casa da curandeira", Vector3(-90.5, OldTown.MID, 198.0), OldTown.MID - 0.2, [Vector2(-90.5, 215.0), Vector2(-87, 215.2), Vector2(-85, 212.5)])
 	await over("telhados: do pescador a taverna pelo arco do cais", Vector3(-33.4, 11.8, 180.0), 8.6, [Vector2(-32.0, 186.8), Vector2(-34.5, 194.0), Vector2(-33.6, 199.9), Vector2(-34.4, 204.0), Vector2(-34.4, 211.0)])
 
 func run() -> void:

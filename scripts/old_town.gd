@@ -9,8 +9,9 @@ const SAND := Color(0.6, 0.49, 0.35, 0.5)  # pedra dourada
 const TILES := [Color(0.6, 0.31, 0.19, 0.8), Color(0.54, 0.3, 0.21, 0.8), Color(0.64, 0.36, 0.22, 0.8)]
 const PAINT := [Color(0.42, 0.1, 0.08, 0.6), Color(0.16, 0.28, 0.26, 0.6), Color(0.2, 0.26, 0.36, 0.6), Color(0.36, 0.24, 0.14, 0.6)]
 const LOW := 4.5  # cais, praca e igreja
-const MID := 8.5  # bairro alto
-const TOP := 12.5  # castelo
+const MID := 11.0  # bairro alto
+const TERR := 18.5  # terraco da igreja grande, a meia altura do paredao
+const TOP := 36.0  # castelo
 const FLAT := 0.42  # inclinacao do telhado: altura por metro de meia largura
 
 ## Casas fechadas: [x, z, frente, fundo, beiral, giro, cumeeira de lado, nivel, lados a vista]
@@ -18,8 +19,8 @@ const FLAT := 0.42  # inclinacao do telhado: altura por metro de meia largura
 const E := PI / 2
 const HOUSES := [
 	# encostadas no muro do bairro alto: do muro se passa direto ao telhado
-	[-63.15, 185.1, 7.4, 6.3, 4.0, E, true, LOW, "fr"], [-63.2, 177.7, 7.6, 6.2, 4.7, E, true, LOW, "f"], [-63.1, 170.2, 7.6, 6.4, 4.1, E, true, LOW, "f"], [-63.2, 162.9, 7.2, 6.2, 4.9, E, false, LOW, "flr"],
-	[-63.15, 199.1, 7.9, 6.3, 4.2, E, true, LOW, "fl"], [-63.2, 206.9, 7.8, 6.2, 4.8, E, false, LOW, "fr"],
+	[-63.15, 185.1, 7.4, 6.3, 6.5, E, true, LOW, "fr"], [-63.2, 177.7, 7.6, 6.2, 7.2, E, true, LOW, "f"], [-63.1, 170.2, 7.6, 6.4, 6.6, E, true, LOW, "f"], [-63.2, 162.9, 7.2, 6.2, 7.4, E, false, LOW, "flr"],
+	[-63.15, 199.1, 7.9, 6.3, 6.7, E, true, LOW, "fl"], [-63.2, 206.9, 7.8, 6.2, 7.3, E, false, LOW, "fr"],
 	# rua do sul
 	[-51.5, 163.2, 7.5, 7.8, 5.7, -E, true, LOW, "fbr"], [-51.4, 170.7, 7.7, 7.6, 5.2, -E, true, LOW, "fb"], [-51.5, 178.0, 7.2, 7.8, 6.0, -E, true, LOW, "fbl"],
 	[-41.8, 172.1, 6.2, 6.4, 5.2, -E, true, LOW, "fbr"], [-41.7, 178.3, 6.4, 6.2, 6.0, -E, false, LOW, "fbl"],
@@ -44,9 +45,9 @@ const ARCHES := [
 
 ## Pedras gigantes: [centro, tamanho, giro]
 const BOULDERS := [
-	[Vector3(-64.3, 7.4, 219.6), Vector3(5.6, 8.6, 10.0), 0.1], [Vector3(-85.6, 14.6, 166.6), Vector3(10.0, 7.6, 9.0), 0.35], [Vector3(-80.5, 6.6, 159.6), Vector3(10.0, 9.5, 6.4), -0.1],
-	[Vector3(-71.6, 6.2, 229.6), Vector3(7.0, 8.4, 6.0), 0.3], [Vector3(-97.6, 9.2, 230.4), Vector3(10.0, 12.0, 7.0), 0.1], [Vector3(-72.8, 6.4, 242.0), Vector3(8.6, 7.4, 7.8), 0.5],
-	[Vector3(-98.0, 8.6, 159.8), Vector3(11.0, 12.0, 7.0), -0.2], [Vector3(-49.6, 5.4, 230.0), Vector3(3.6, 3.6, 3.4), 0.8],
+	[Vector3(-64.3, 7.4, 219.6), Vector3(5.6, 8.6, 10.0), 0.1], [Vector3(-85.6, 17.1, 166.6), Vector3(10.0, 7.6, 9.0), 0.35], [Vector3(-80.5, 7.6, 159.4), Vector3(10.0, 12.0, 6.6), -0.1],
+	[Vector3(-71.6, 7.4, 229.6), Vector3(7.0, 11.0, 6.0), 0.3], [Vector3(-97.6, 11.6, 230.4), Vector3(10.0, 17.0, 7.0), 0.1], [Vector3(-72.8, 6.4, 242.0), Vector3(8.6, 7.4, 7.8), 0.5],
+	[Vector3(-98.0, 13.0, 159.4), Vector3(11.0, 14.0, 7.0), -0.2], [Vector3(-49.6, 5.4, 230.0), Vector3(3.6, 3.6, 3.4), 0.8],
 ]
 
 var v: PedrasAltas
@@ -67,13 +68,24 @@ static func level(x: float, z: float) -> Vector2:
 	if x > -66.0 or z <= 160.0 or z >= 230.0:
 		return Vector2(LOW, 0.0)
 	var side := minf(smoothstep(160.0, 162.0, z), 1.0 - smoothstep(228.0, 230.0, z))
-	return Vector2(lerpf(MID, TOP, 1.0 - smoothstep(-94.0, -92.0, x)), side * (1.0 - smoothstep(-68.0, -66.0, x)))
+	return Vector2(lerpf(lerpf(MID, TERR, 1.0 - smoothstep(-94.0, -92.0, x)), TOP, 1.0 - smoothstep(-110.0, -108.0, x)), side * (1.0 - smoothstep(-68.0, -66.0, x)))
+
+
+## A encosta: o pe da montanha comeca atras das casas de baixo, sobe junto com
+## a cidade e continua por tras do castelo ate encostar na montanha.
+static func slope(x: float, z: float) -> float:
+	if x > -62.0:
+		return -50.0
+	var up := maxf(-74.0 - x, 0.0)
+	var h := LOW * (1.0 - smoothstep(-74.0, -62.0, x)) + minf(up, 60.0) * 0.23
+	h *= smoothstep(136.0, 160.0, z) * (1.0 - smoothstep(228.0, 241.0, z))
+	return h
 
 
 ## Chao calcado: 1 dentro da cidade, some aos poucos na borda.
 static func paved(x: float, z: float) -> float:
 	var a := maxf(maxf(-68.0 - x, x + 21.0), maxf(157.0 - z, z - 234.0))
-	var b := maxf(maxf(-131.0 - x, x + 66.0), maxf(161.0 - z, z - 229.0))
+	var b := maxf(maxf(-147.0 - x, x + 66.0), maxf(161.0 - z, z - 229.0))
 	return 1.0 - smoothstep(-1.0, 3.0, minf(a, b))
 
 
@@ -305,14 +317,14 @@ func _terraces() -> void:
 	# mureta do mirante: aberta na altura de cada telhado
 	for z: Array in [[160.3, 161.8], [163.6, 169.4], [171.0, 176.9], [178.5, 184.3], [185.9, 189.4], [194.6, 198.3], [199.9, 206.1], [207.7, 229.7]]:
 		parapet(Vector2(-66.6, z[0]), Vector2(-66.6, z[1]), MID)
-	steps(kit(-62, 192), Vector3(-59.4, LOW, 192), Vector3(-68.0, MID, 192), 4.9, SAND)
+	steps(kit(-62, 192), Vector3(-56.8, LOW, 192), Vector3(-68.0, MID, 192), 4.9, SAND)
 	retain(Vector2(-67.2, 189.4), Vector2(-67.2, 194.6), 2.5, MID - 1.2, 1.8)
-	steps(kit(-86, 192), Vector3(-83.6, MID, 192), Vector3(-94.0, TOP, 192), 4.2, SAND)
+	steps(kit(-86, 192), Vector3(-82.0, MID, 192), Vector3(-94.0, TERR, 192), 4.2, SAND)
 	# escadas de fora: do beco ate o beiral, comeco do caminho pelos telhados
 	steps(kit(-90, 172), Vector3(-90.55, MID, 166.8), Vector3(-90.55, MID + 5.5, 177.4), 1.9, SAND.darkened(0.05), false)
 	_landing(Vector3(-90.55, MID + 5.5, 178.6), Vector3(2.2, 0, 2.4), MID)
-	steps(kit(-90, 214), Vector3(-90.55, MID, 203.8), Vector3(-90.55, MID + 5.7, 213.3), 1.9, SAND.darkened(0.05), false)
-	_landing(Vector3(-90.55, MID + 5.7, 214.6), Vector3(2.2, 0, 2.6), MID)
+	steps(kit(-90, 214), Vector3(-90.55, MID, 203.8), Vector3(-90.55, MID + 6.2, 213.3), 1.9, SAND.darkened(0.05), false)
+	_landing(Vector3(-90.55, MID + 6.2, 214.6), Vector3(2.2, 0, 2.6), MID)
 	steps(kit(-46, 170), Vector3(-46.3, LOW, 161.0), Vector3(-46.3, LOW + 5.1, 171.6), 1.5, SAND.darkened(0.05), false)
 	_landing(Vector3(-46.3, LOW + 5.1, 172.7), Vector3(2.6, 0, 2.2), LOW, true)
 

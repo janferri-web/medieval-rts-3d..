@@ -29,8 +29,8 @@ const PLACES_P := [
 	[Vector4(-43.5, 224, 5, 3), Vector4(-47.5, 232.5, 5, 2.5), Vector4(-68, 233.6, 5, 2.5), Vector4(-88, 234.5, 5, 2.5), Vector4(-98, 240, 5, 2.5), Vector4(-99, 257, 10, 2.5), Vector4(-117, 268, 10, 2.5), Vector4(-101, 273, 15, 2.5)],
 	[Vector4(-99, 257, 10, 2), Vector4(-86, 254, 10, 2), Vector4(-73, 262, 10, 2), Vector4(-73.5, 276, 10, 2), Vector4(-74, 288, 10, 2), Vector4(-76, 306, 10, 2), Vector4(-60, 305, 10, 2), Vector4(-49, 299.5, 10, 2), Vector4(-42, 291, 10, 2), Vector4(-8, 296, 10, 2)],
 	[Vector4(60, 240, 5, 3), Vector4(78, 262, 6, 3), Vector4(68, 300, 7, 3), Vector4(104, 330, 9, 3), Vector4(92, 358, 10, 3)],
-	[Vector4(-55, 192, 5, 2), Vector4(-68.6, 192, 9, 2), Vector4(-80, 192, 9, 2), Vector4(-93, 192, 13, 2), Vector4(-106, 192, 13, 2)],
-	[Vector4(-79.7, 192, 9, 1), Vector4(-79.7, 163.4, 9, 1), Vector4(-69.6, 163.4, 9, 1), Vector4(-69.6, 192, 9, 1), Vector4(-69.6, 227, 9, 1), Vector4(-79.7, 227, 9, 1), Vector4(-79.7, 192, 9, 1)],
+	[Vector4(-53, 192, 5, 2), Vector4(-69.4, 192, 11, 2), Vector4(-80, 192, 11, 2), Vector4(-94.6, 192, 19, 2), Vector4(-98.6, 193, 19, 2), Vector4(-100.2, 204, 19, 2), Vector4(-100.2, 226.6, 19, 2), Vector4(-103.5, 227.2, 19, 2), Vector4(-103.5, 210, 27, 1), Vector4(-103.5, 192, 36, 1), Vector4(-122, 192, 36, 2)],
+	[Vector4(-79.7, 192, 11, 1), Vector4(-79.7, 163.4, 11, 1), Vector4(-69.6, 163.4, 11, 1), Vector4(-69.6, 192, 11, 1), Vector4(-69.6, 227, 11, 1), Vector4(-79.7, 227, 11, 1), Vector4(-79.7, 192, 11, 1)],
 	[Vector4(-25, 187, 5, 2), Vector4(-37.4, 187, 5, 2), Vector4(-46, 187, 5, 2)],
 ]
 ## Casas que se visitam: [nome, x, z, frente, fundo, estilo, porta x, porao, giro, chao].
@@ -87,7 +87,7 @@ func _init() -> void:
 
 func _build() -> void:
 	noise.seed = 21
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _mountains, _water, _stones, _village, _landmarks, under_ground, _wreck, _torches, _nature, _cover]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _mountains, _massif, _water, _stones, _village, _landmarks, under_ground, _wreck, _torches, _nature, _cover]:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
@@ -184,7 +184,7 @@ func sample(x: float, z: float) -> Vector2:
 	if east:
 		d = maxf(x - 138.0 + edge, z - 362.0)
 	else:
-		d = maxf(lerpf(-134.0, -141.0, smoothstep(140.0, 160.0, z)) - x + edge, z - 346.0 + edge * 0.5)
+		d = maxf(lerpf(-134.0, -160.0, smoothstep(140.0, 158.0, z) * (1.0 - smoothstep(232.0, 248.0, z))) - x + edge, z - 346.0 + edge * 0.5)
 	d = maxf(d, -14.0 - z)
 	# --- altura base de cada margem
 	var b: float
@@ -231,7 +231,8 @@ func sample(x: float, z: float) -> Vector2:
 			var t := clampf((Vector2(x, z) - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 			var q := (Vector2(x, z) - a - ab * t).length()
 			h = lerpf(h, lerpf(rp[0].y, rp[1].y, t), 1.0 - smoothstep(rp[2], rp[2] + 2.5, q))
-	if not east:  # cidade velha: bairro alto e castelo
+	if not east:  # cidade velha: pe da montanha, bairro alto e castelo
+		h = maxf(h, OldTown.slope(x, z))
 		var lv := OldTown.level(x, z)
 		h = lerpf(h, lv.x, lv.y)
 	# --- barranco e encosta em volta de tudo
@@ -364,6 +365,48 @@ func _mountains() -> void:
 				var o := Vector2.from_angle(rng.randf() * TAU) * h * 0.62
 				_peak(k, q.x + o.x, q.y + o.y, h * rng.randf_range(0.6, 0.8), h * rng.randf_range(0.5, 0.74))
 		_add_far(k)
+
+
+## A montanha em cujo pe fica a cidade: tres cumes encostados no castelo, com
+## malha propria (6 m) porque se ve de perto. [x, z, raio, altura do cume]
+const CREST := [Vector4(-268, 196, 112, 176), Vector4(-240, 122, 88, 108), Vector4(-256, 290, 100, 126)]
+
+func _massif_y(x: float, z: float) -> float:
+	var best := -40.0
+	var fold := absf(noise.get_noise_2d(x * 1.1 + 700.0, z * 1.5))
+	for c: Vector4 in CREST:
+		var q := 1.0 - Vector2(x - c.x, z - c.y).length() / c.z
+		var top := 14.0 + c.w * (signf(q) * pow(absf(q), 1.12))
+		best = maxf(best, top + (18.0 - fold * 78.0) * smoothstep(0.0, 0.35, q))
+	best += noise.get_noise_2d(x * 6.0, z * 6.0) * 7.0 * smoothstep(14.0, 40.0, best)
+	return lerpf(best, snappedf(best, 13.0), 0.5)  # paredes e patamares
+
+
+func _massif() -> void:
+	const STEP := 6.0
+	const NX := 37
+	const NZ := 54
+	var k := MeshKit.new()
+	k.tile = 34.0
+	var pts := PackedVector3Array()
+	for j in NZ + 1:
+		for i in NX + 1:
+			var x := -154.0 - i * STEP + noise.get_noise_2d(i * 40.0, j * 40.0) * 3.0
+			var z := 36.0 + j * STEP + noise.get_noise_2d(i * 40.0 + 500.0, j * 40.0) * 3.0
+			pts.append(Vector3(x, _massif_y(x, z), z))
+	for j in NZ:
+		for i in NX:
+			var a := pts[j * (NX + 1) + i]
+			var b := pts[j * (NX + 1) + i + 1]
+			var d := pts[(j + 1) * (NX + 1) + i + 1]
+			var e := pts[(j + 1) * (NX + 1) + i]
+			if maxf(maxf(a.y, b.y), maxf(d.y, e.y)) < 6.0:
+				continue
+			var y := (a.y + d.y) / 2
+			var flat := (d - a).cross(e - b).normalized()
+			var snow := y > 128.0 + noise.get_noise_2d(a.x * 3.0, a.z * 3.0) * 34.0 and absf(flat.y) > 0.4
+			k.quad(a, b, d, e, Vector3.UP, Color(0.86, 0.88, 0.94, 1.0) if snow else Color(0.52, 0.49, 0.48, 0.2))
+	_add_far(k)
 
 
 ## Pico piramidal com cristas; neve da metade para cima.
@@ -685,6 +728,10 @@ func _village() -> void:
 	town = OldTown.new()
 	town.v = self
 	town.build()
+	var church := Sanctuary.new()
+	church.v = self
+	church.t = town
+	church.build()
 	var castle := Castle.new()
 	castle.v = self
 	castle.t = town
@@ -1286,7 +1333,7 @@ func _wreck() -> void:
 func _torches() -> void:
 	torches = Torches.new()
 	var k := MeshKit.new()
-	for t: Vector2 in [Vector2(-112.6, 67.6), Vector2(-112.6, 74.6), Vector2(-60.3, 157.6), Vector2(-59.3, 189.0), Vector2(-59.3, 195.0), Vector2(-46.6, 186.0), Vector2(-46.4, 211.2), Vector2(-70.3, 189.0), Vector2(-70.3, 195.0), Vector2(-80.6, 188.6), Vector2(-80.6, 195.4), Vector2(-95.6, 188.8), Vector2(-95.6, 195.2), Vector2(-111.8, 189.4), Vector2(-111.8, 194.6), Vector2(-108.0, 217.6), Vector2(-24.4, 184), Vector2(-24.4, 190), Vector2(0.4, 236.0), Vector2(0.4, 244.0), Vector2(59, 236.4), Vector2(59, 243.6), Vector2(94, 212), Vector2(106, 212)]:
+	for t: Vector2 in [Vector2(-112.6, 67.6), Vector2(-112.6, 74.6), Vector2(-60.3, 157.6), Vector2(-59.3, 189.0), Vector2(-59.3, 195.0), Vector2(-46.6, 186.0), Vector2(-46.4, 211.2), Vector2(-70.3, 189.0), Vector2(-70.3, 195.0), Vector2(-80.6, 188.6), Vector2(-80.6, 195.4), Vector2(-95.6, 188.8), Vector2(-95.6, 195.2), Vector2(-127.8, 189.4), Vector2(-127.8, 194.6), Vector2(-124.0, 217.6), Vector2(-99.4, 185.8), Vector2(-98.8, 227.4), Vector2(-111.6, 188.6), Vector2(-111.6, 195.4), Vector2(-24.4, 184), Vector2(-24.4, 190), Vector2(0.4, 236.0), Vector2(0.4, 244.0), Vector2(59, 236.4), Vector2(59, 243.6), Vector2(94, 212), Vector2(106, 212)]:
 		var at := Vector3(t.x, ground(t.x, t.y), t.y)
 		torches.spots.append(Torches.post(k, at))
 		torches.sizes.append(1.0)
@@ -1408,13 +1455,39 @@ func _nature() -> void:
 		_add_group(groups, "abeto" if pine else "carvalho", Vector3(x, y - 0.15, z), s, Vector3(1, rng.randf_range(0.9, 1.2), 1), 48.0)
 		if d < 7.0:
 			_solid_round(Vector3(x, y - 0.3, z), (0.24 if pine else 0.36) * s, 3.0)
-	for p in [Vector2(-79, 9), Vector2(-48.8, 201.5), Vector2(-104.5, 176), Vector2(-87, 239), Vector2(84, 212)]:
+	for p in [Vector2(-79, 9), Vector2(-48.8, 201.5), Vector2(-120.5, 176), Vector2(-87, 239), Vector2(84, 212)]:
 		_add_group(groups, "carvalho", Vector3(p.x, ground(p.x, p.y) - 0.15, p.y), 1.35, Vector3.ONE, 48.0)
 		_solid_round(Vector3(p.x, ground(p.x, p.y) - 0.3, p.y), 0.45, 3.0)
 	# verde na cidade: copas baixas nos cantos, arbustos e trepadeiras
 	for p: Array in [[-60.6, 210.9, 0.42, 0], [-46.6, 206.6, 0.4, 0], [-39.6, 200.0, 0.34, 0], [-37.6, 183.0, 0.3, 0], [-60.8, 157.4, 0.5, 0], [-47.6, 168.4, 0.3, 0], [-24.4, 199.5, 0.5, 0], [-24.6, 172.0, 0.45, 0], [-90.8, 189.6, 0.34, 4],
-			[-87.4, 228.4, 0.36, 4], [-70.6, 194.0, 0.3, 4], [-86.0, 188.6, 0.3, 4], [-82.0, 163.4, 0.42, 4], [-96.2, 217.0, 0.55, 8], [-110.6, 214.6, 0.5, 8], [-111.6, 184.6, 0.36, 8], [-99.0, 171.0, 0.5, 8], [-61.0, 234.6, 0.4, 0], [-36.4, 234.6, 0.4, 0]]:
-		_add_group(groups, "carvalho", Vector3(p[0], VIL + p[3] - 3.2 * p[2], p[1]), p[2] * 1.5, Vector3(1, 0.8, 1), 48.0)
+			[-87.4, 228.4, 0.36, 4], [-70.6, 194.0, 0.3, 4], [-86.0, 188.6, 0.3, 4], [-82.0, 163.4, 0.42, 4], [-112.2, 217.0, 0.55, 8], [-126.6, 214.6, 0.5, 8], [-127.6, 184.6, 0.36, 8], [-115.0, 171.0, 0.5, 8], [-61.0, 234.6, 0.4, 0], [-36.4, 234.6, 0.4, 0]]:
+		_add_group(groups, "carvalho", Vector3(p[0], [VIL, OldTown.MID, OldTown.TOP][p[3] / 4] - 3.2 * p[2], p[1]), p[2] * 1.5, Vector3(1, 0.8, 1), 48.0)
+	# mata agarrada no paredao: na borda de cima, no pe e nos patamares
+	var line := Sanctuary.rim()
+	for i in line.size():
+		var p: Vector2 = line[i][0]
+		var o: Vector2 = line[i][1]
+		var gate := absf(p.y - 192.0) < 5.5 and o.x > 0.7
+		if p.x > -152.0 and not gate:
+			var s := rng.randf_range(0.3, 0.52)
+			var q := p + o * rng.randf_range(-0.6, 0.5)
+			_add_group(groups, "carvalho", Vector3(q.x, OldTown.TOP - 2.6 * s, q.y), s * 1.3, Vector3(1, 0.75, 1), 48.0)
+		if p.x > -152.0 and rng.randf() < 0.45 and not (o.x > 0.7 and p.y < 212.0):  # tufos nas saliencias
+			var s := rng.randf_range(0.16, 0.3)
+			var q := p + o * 0.9
+			_add_group(groups, "carvalho", Vector3(q.x, rng.randf_range(OldTown.TERR + 3.0, OldTown.TOP - 3.0) - 2.6 * s, q.y), s * 1.3, Vector3(1, 0.8, 1), 48.0)
+		if absf(o.y) > 0.5:
+			for e in 2:
+				var q := p + o * rng.randf_range(2.5, 9.0)
+				var s := rng.randf_range(0.55, 1.1)
+				_add_group(groups, "carvalho", Vector3(q.x, sample(q.x, q.y).x - 1.6 * s, q.y), s, Vector3(1, rng.randf_range(0.8, 1.0), 1), 48.0)
+	for z: float in [163.4, 168.0, 174.0, 179.0, 198.0, 203.6, 214.6, 218.0, 223.4]:
+		_add_group(groups, "carvalho", Vector3(-93.4, OldTown.TERR - 0.9, z), 0.36, Vector3(1.1, 0.7, 1.1), 48.0)
+	# ciprestes
+	for p: Vector3 in [Vector3(-94.6, OldTown.TERR, 213.6), Vector3(-94.6, OldTown.TERR, 196.6), Vector3(-94.8, OldTown.TERR, 223.6), Vector3(-101.2, OldTown.TERR, 187.4), Vector3(-68.6, OldTown.MID, 162.6), Vector3(-68.8, OldTown.MID, 227.4), Vector3(-60.4, VIL, 214.0), Vector3(-47.4, VIL, 157.6),
+			Vector3(-25.2, VIL, 205.2), Vector3(-25.0, VIL, 166.6), Vector3(-116.0, OldTown.TOP, 222.6), Vector3(-116.2, OldTown.TOP, 168.6), Vector3(-37.6, VIL, 227.6), Vector3(-60.6, VIL, 231.4)]:
+		_add_group(groups, "abeto", p - Vector3.UP * 0.4, rng.randf_range(0.6, 0.85), Vector3(0.42, 1.25, 0.42), 48.0)
+		_solid_round(p, 0.3, 3.0)
 	# pedregulho: na beira do rio e no mar de pedras
 	for t in 5200:
 		var x := rng.randf_range(ox + 3, x1)

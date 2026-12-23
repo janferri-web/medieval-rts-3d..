@@ -6,7 +6,7 @@ extends RefCounted
 
 const C := OldTown.TOP
 const WALK := 4.8  # passeio da muralha, acima do patio
-const ORIGIN := Vector3(-121, C, 192)  # meio do salao; a frente olha para o leste
+const ORIGIN := Vector3(-137, C, 192)  # meio do salao; a frente olha para o leste
 const SLATE := Color(0.32, 0.36, 0.44, 0.7)
 const HALL := Vector2(20.0, 15.0)
 const HALL_H := 8.4
@@ -20,7 +20,7 @@ const WING := Vector2(9.8, 15.0)
 
 var v: PedrasAltas
 var t: OldTown
-var col := OldTown.SAND.lightened(0.05)
+var col := OldTown.SAND.lerp(Color(0.56, 0.52, 0.47, 0.5), 0.45).lightened(0.06)
 
 
 static func base() -> Transform3D:
@@ -75,16 +75,16 @@ func _round(k: MeshKit, p: Vector3, r: float, y1: float, hat: float) -> void:
 
 
 func _walls() -> void:
-	const X0 := -131.5
-	const X1 := -93.0
+	const X0 := -147.5
+	const X1 := -109.0
 	const Z0 := 164.2
 	const Z1 := 225.8
 	const TH := 2.4
 	var k := MeshKit.new()
 	var y := C + WALK
 	# [de, ate, lado de fora, fundacao]
-	for w: Array in [[Vector2(X1, Z0 - 1.2), Vector2(X1, 189.9), "e", 7.0], [Vector2(X1, 194.1), Vector2(X1, Z1 + 1.2), "e", 7.0], [Vector2(X0 - 1.2, Z0), Vector2(X1 + 1.2, Z0), "s", 1.0],
-			[Vector2(X0 - 1.2, Z1), Vector2(X1 + 1.2, Z1), "n", 1.0], [Vector2(X0, Z0), Vector2(X0, Z1), "w", 6.0]]:
+	for w: Array in [[Vector2(X1, Z0 - 1.2), Vector2(X1, 189.9), "e", C - 5.0], [Vector2(X1, 194.1), Vector2(X1, Z1 + 1.2), "e", C - 5.0], [Vector2(X0 - 1.2, Z0), Vector2(X1 + 1.2, Z0), "s", C - 5.0],
+			[Vector2(X0 - 1.2, Z1), Vector2(X1 + 1.2, Z1), "n", C - 5.0], [Vector2(X0, Z0), Vector2(X0, Z1), "w", C - 9.0]]:
 		var a: Vector2 = w[0]
 		var b: Vector2 = w[1]
 		var side: String = w[2]
@@ -111,15 +111,15 @@ func _walls() -> void:
 	v._solid(Transform3D.IDENTITY, Vector3(TH, 0.9, 4.4), Vector3(X1, y - 0.45, 192))
 	v._solid(Transform3D.IDENTITY, Vector3(0.4, 1.3, 4.4), Vector3(X1 + TH / 2 - 0.2, y + 0.65, 192))
 	for s: float in [-1.0, 1.0]:
-		_round(k, Vector3(-90.4, 7.5, 192 + s * 3.95), 1.6, C + 8.2, 4.4)
-	_round(k, Vector3(X1 + 1.7, 4.0, Z0 - 1.7), 2.7, C + 8.6, 6.0)
-	_round(k, Vector3(X1 + 1.7, 4.0, Z1 + 1.7), 2.7, C + 7.4, 6.4)
-	_round(k, Vector3(X0 - 1.4, 6.0, Z0 - 1.4), 2.7, C + 9.4, 5.6)
-	_round(k, Vector3(X0 - 1.4, 6.0, Z1 + 1.4), 2.7, C + 7.8, 6.0)
+		_round(k, Vector3(-106.4, C - 9.0, 192 + s * 3.95), 1.6, C + 8.2, 4.4)
+	_round(k, Vector3(X1 + 1.7, C - 11.0, Z0 - 1.7), 2.7, C + 8.6, 6.0)
+	_round(k, Vector3(X1 + 1.7, C - 11.0, Z1 + 1.7), 2.7, C + 7.4, 6.4)
+	_round(k, Vector3(X0 - 1.4, C - 11.0, Z0 - 1.4), 2.7, C + 9.4, 5.6)
+	_round(k, Vector3(X0 - 1.4, C - 11.0, Z1 + 1.4), 2.7, C + 7.8, 6.0)
 	# escada do patio ate o passeio, encostada no muro sul
-	t.steps(k, Vector3(-108.0, C, Z0 + 2.2), Vector3(-97.2, y, Z0 + 2.2), 2.0, col.darkened(0.05), false)
-	k.box(Vector3(3.0, WALK, 2.0), Vector3(-95.7, C + WALK / 2, Z0 + 2.2), col.darkened(0.05))
-	v._solid(Transform3D.IDENTITY, Vector3(3.0, WALK, 2.0), Vector3(-95.7, C + WALK / 2 + 0.01, Z0 + 2.2))
+	t.steps(k, Vector3(-124.0, C, Z0 + 2.2), Vector3(-113.2, y, Z0 + 2.2), 2.0, col.darkened(0.05), false)
+	k.box(Vector3(3.0, WALK, 2.0), Vector3(-111.7, C + WALK / 2, Z0 + 2.2), col.darkened(0.05))
+	v._solid(Transform3D.IDENTITY, Vector3(3.0, WALK, 2.0), Vector3(-111.7, C + WALK / 2 + 0.01, Z0 + 2.2))
 	v._place(k, 0, 0, 0.0, 0.0)
 
 
@@ -127,7 +127,7 @@ func _walls() -> void:
 func _court() -> void:
 	var k := MeshKit.new()
 	const Z := 220.4  # frente da arcada
-	const X0 := -118.0
+	const X0 := -134.0
 	const N := 6
 	const W := 3.6
 	for i in N:
@@ -148,7 +148,7 @@ func _court() -> void:
 	var mid := (a + b) / 2
 	v._solid(Transform3D(Basis(Vector3.RIGHT, -atan2(b.y - a.y, b.z - a.z)), mid), Vector3(b.x - a.x, 0.24, a.z - b.z if a.z > b.z else b.z - a.z + 0.3), Vector3(0, -0.1, 0))
 	# chafariz no meio
-	var f := Vector3(-103.5, C, 199.0)
+	var f := Vector3(-119.5, C, 199.0)
 	k.cone(1.9, 1.9, 0.75, f, col.darkened(0.05), 8, PI / 8)
 	k.cone(1.5, 1.5, 0.04, f + Vector3.UP * 0.74, Color(0.1, 0.17, 0.2, 0.96), 8, PI / 8)
 	k.cone(0.3, 0.22, 1.5, f, col.lightened(0.1), 8)
@@ -157,18 +157,18 @@ func _court() -> void:
 	v._solid_round(f, 0.3, 1.7)
 	# estandartes na fachada
 	for z: float in [184.5, 188.0, 196.0, 199.5]:
-		var q := Vector3(-113.2, C + 6.4, z)
+		var q := Vector3(-129.2, C + 6.4, z)
 		k.box(Vector3(0.06, 0.08, 1.1), q, Valley.WOOD)
 		var tone: Color = Homes.RED if int(z) % 2 == 0 else Color(0.1, 0.16, 0.3, 0.1)
 		k.box(Vector3(0.03, 2.6, 0.9), q - Vector3.UP * 1.35, tone)
 		k.box(Vector3(0.05, 0.5, 0.5), q - Vector3.UP * 1.2, Color(0.6, 0.48, 0.24, 0.1), 0.0, 0.0)
 	var m := Homes.make(v, Transform3D.IDENTITY, "patio", Vector2.ONE)
 	m.k = k
-	for c: Array in [[-96.0, 204.0, 1.0], [-96.1, 205.2, 0.8], [-111.6, 170.6, 0.9], [-96.0, 184.0, 0.9]]:
+	for c: Array in [[-112.0, 204.0, 1.0], [-112.1, 205.2, 0.8], [-127.6, 170.6, 0.9], [-112.0, 184.0, 0.9]]:
 		m.crate(Vector3(c[0], C, c[1]), c[2])
-	m.barrel(Vector3(-96.2, C, 202.6))
-	m.barrel(Vector3(-116.8, C, 223.2))
-	m.loot(Vector3(-117.0, C + 0.05, 221.8), "bau", {"kunai_classica": 4}, PI / 2)
+	m.barrel(Vector3(-112.2, C, 202.6))
+	m.barrel(Vector3(-132.8, C, 223.2))
+	m.loot(Vector3(-133.0, C + 0.05, 221.8), "bau", {"kunai_classica": 4}, PI / 2)
 	v._place(k, 0, 0, 0.0, 0.0)
 
 
