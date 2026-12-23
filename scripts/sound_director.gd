@@ -39,11 +39,17 @@ const PLACES := {
 	"ponte": {"wind": 1.0, "far": ["rangido"], "echo": 0.14},
 	"subida": {"wind": 1.0, "far": ["crow", "rubble"], "echo": 0.05},
 	"castelo": {"wind": 0.7, "far": [], "echo": 0.18},
+	"pedras": {"wind": 0.8, "far": ["crow"], "echo": 0.08},
+	"vila": {"wind": 0.35, "far": ["rangido"], "echo": 0.06},
+	"margem": {"wind": 0.4, "far": ["crow"], "echo": 0.03},
+	"campina": {"wind": 0.8, "night": 0.25, "far": ["crow"], "echo": 0.0},
+	"gruta": {"far": ["rubble"], "echo": 0.24},
 	"arena": {"wind": 0.35, "far": [], "echo": 0.05},
 }
 ## lugar -> musica de fundo (dentro das construcoes, sempre a da casa)
 const MUSIC := {"estrada": "mus_sopro", "pasto": "mus_sopro", "aldeia": "mus_sopro", "lago": "mus_selva", "bosque": "mus_selva",
-	"capela": "mus_selva", "ponte": "mus_selva", "subida": "mus_casa", "castelo": "mus_casa"}
+	"capela": "mus_selva", "ponte": "mus_selva", "subida": "mus_casa", "castelo": "mus_casa",
+	"pedras": "mus_sopro", "vila": "mus_sopro", "margem": "mus_selva", "campina": "mus_sopro", "gruta": "mus_casa"}
 const HEARTBEAT := 0.3  # o coracao entra abaixo disso e so sai em 35%
 const HEARTBEAT_OFF := 0.35
 const WARY := 11.0  # inimigo de guarda a esta distancia = suspeita
@@ -226,7 +232,11 @@ func _ready() -> void:
 			c.sound.bus = "Combate"
 		sfx.at("magia", player.global_position + Vector3.UP, 0.0, 0.7))
 	game.child_entered_tree.connect(_on_child)
-	if game.valley:
+	if game.valley and game.valley.peaceful:
+		for s: Array in (game.valley as PedrasAltas).sound_spots():
+			_spot(s[0], s[1], s[2], s[3], s[4])
+		fire = _source("fogo", 3.0, 18.0, -7.0)
+	elif game.valley:
 		_spot("rio", Vector3(0, Valley.GORGE_WATER + 2.0, Valley.GORGE_Z), 9.0, 70.0, -5.0)
 		_spot("lago", Valley.LAKE, 14.0, 62.0, -5.0)
 		_spot("fonte", Vector3(FOUNTAIN.x, _ground(FOUNTAIN) + 0.8, FOUNTAIN.y), 4.0, 24.0, -10.0)
@@ -451,6 +461,8 @@ func _alive() -> Array:
 func place_at(p: Vector3) -> String:
 	if game.valley == null:
 		return "arena"
+	if game.valley.peaceful:
+		return (game.valley as PedrasAltas).place_at(p)
 	if p.z > 296.0:
 		return "castelo"
 	if p.z > 241.0:
@@ -581,7 +593,7 @@ func _moments(delta: float) -> void:
 			if absf(p.z - Valley.GORGE_Z) < 1.5 and not _fighting():
 				sfx.at("bridge_far", p + Vector3(1.8, 2.6, 2.0))
 	# entrou na agua (do seco para o fundo, uma vez)
-	var level_y := Valley.LAKE.y if p.x < -38.0 else Valley.GORGE_WATER
+	var level_y := game.valley.wet_y if game.valley.peaceful else Valley.LAKE.y if p.x < -38.0 else Valley.GORGE_WATER
 	var under := p.y < level_y - 0.35
 	if under and not wet:
 		sfx.at("splash", p + Vector3.UP * 0.5)
@@ -948,6 +960,8 @@ func surface(p: Vector3) -> String:
 		var r := game.valley.room_at(p)
 		if r != "":
 			return "pedra" if game.valley.rooms[r]["stone"] else "madeira"
+	if game.valley.peaceful:
+		return (game.valley as PedrasAltas).surface_at(p)
 	if absf(p.x) < 2.7 and absf(p.z - Valley.GORGE_Z) < 15.2 and p.y > 13.0:
 		return "madeira"
 	if p.x < -66.6 and absf(p.z - 108.0) < 1.4:

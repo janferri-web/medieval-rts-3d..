@@ -76,6 +76,22 @@ var doors: Array = []  # [centro do vao, direcao para fora]
 var candles: Array = []  # [chama, tamanho] de velas e lareiras
 var loot_spots: Array = []
 var build_ms := 0
+# o que muda de um mapa para o outro (ver PedrasAltas)
+var ox := X0
+var oz := Z0
+var gnx := NX
+var gnz := NZ
+var paths: Array = PATHS
+var zones: Dictionary = ZONES
+var lit_every := 11  # uma janela acesa a cada tantas
+var peaceful := false  # sem inimigos, portao nem chefe
+var start := Vector2.ZERO
+var deep_y := DEEP_Y
+var wet_y := LAKE.y
+
+
+func _init() -> void:
+	MapMaterials.clay = false
 
 
 func _ready() -> void:
@@ -84,15 +100,20 @@ func _ready() -> void:
 	noise.frequency = 0.018
 	noise.fractal_octaves = 3
 	rng.seed = 1234
-	for path in PATHS:
+	for path in paths:
 		for i in path.size() - 1:
 			var p: Vector4 = path[i]
 			var q: Vector4 = path[i + 1]
 			var ab := Vector2(q.x - p.x, q.y - p.y)
 			segs.append([Vector2(p.x, p.y), ab, 1.0 / ab.length_squared(), p.z, q.z - p.z, p.w, q.w - p.w])
-	zone_list = ZONES.values()
+	zone_list = zones.values()
 	solids = StaticBody3D.new()
 	add_child(solids)
+	_build()
+	build_ms = Time.get_ticks_msec() - t0
+
+
+func _build() -> void:
 	_environment()
 	_terrain()
 	_backdrop()
@@ -102,7 +123,6 @@ func _ready() -> void:
 	_landmarks()
 	_torches()
 	_nature()
-	build_ms = Time.get_ticks_msec() - t0
 
 
 # ------------------------------------------------------------------ relevo
@@ -153,10 +173,10 @@ func sample(x: float, z: float) -> Vector2:
 func _sample_row(j: int) -> void:
 	var hr := PackedFloat32Array()
 	var dr := PackedFloat32Array()
-	hr.resize(NX + 1)
-	dr.resize(NX + 1)
-	for i in NX + 1:
-		var s := sample(X0 + i * CELL, Z0 + j * CELL)
+	hr.resize(gnx + 1)
+	dr.resize(gnx + 1)
+	for i in gnx + 1:
+		var s := sample(ox + i * CELL, oz + j * CELL)
 		hr[i] = s.x
 		dr[i] = s.y
 	rows[j] = hr
@@ -173,8 +193,8 @@ func walk_dist(x: float, z: float) -> float:
 
 
 func _lerp_grid(g: Array, x: float, z: float) -> float:
-	var fx := clampf((x - X0) / CELL, 0.0, NX - 0.001)
-	var fz := clampf((z - Z0) / CELL, 0.0, NZ - 0.001)
+	var fx := clampf((x - ox) / CELL, 0.0, gnx - 0.001)
+	var fz := clampf((z - oz) / CELL, 0.0, gnz - 0.001)
 	var i := int(fx)
 	var j := int(fz)
 	var u := fx - i
@@ -191,9 +211,9 @@ func _lerp_grid(g: Array, x: float, z: float) -> float:
 
 func _normal_at(i: int, j: int) -> Vector3:
 	var l: float = rows[j][maxi(i - 1, 0)]
-	var r: float = rows[j][mini(i + 1, NX)]
+	var r: float = rows[j][mini(i + 1, gnx)]
 	var u: float = rows[maxi(j - 1, 0)][i]
-	var b: float = rows[mini(j + 1, NZ)][i]
+	var b: float = rows[mini(j + 1, gnz)][i]
 	return Vector3(l - r, 2.0 * CELL, u - b).normalized()
 
 
@@ -221,16 +241,16 @@ func _ground_color(x: float, z: float, h: float, d: float) -> Color:
 
 
 func _terrain() -> void:
-	rows.resize(NZ + 1)
-	drows.resize(NZ + 1)
-	var task := WorkerThreadPool.add_group_task(_sample_row, NZ + 1)
+	rows.resize(gnz + 1)
+	drows.resize(gnz + 1)
+	var task := WorkerThreadPool.add_group_task(_sample_row, gnz + 1)
 	WorkerThreadPool.wait_for_group_task_completion(task)
 	var body := StaticBody3D.new()
 	add_child(body)
-	for cj in range(0, NZ, CHUNK):
-		for ci in range(0, NX, CHUNK):
-			var w := mini(CHUNK, NX - ci)
-			var l := mini(CHUNK, NZ - cj)
+	for cj in range(0, gnz, CHUNK):
+		for ci in range(0, gnx, CHUNK):
+			var w := mini(CHUNK, gnx - ci)
+			var l := mini(CHUNK, gnz - cj)
 			var v := PackedVector3Array()
 			var n := PackedVector3Array()
 			var c := PackedColorArray()
@@ -239,8 +259,8 @@ func _terrain() -> void:
 				for i in w + 1:
 					var gi := ci + i
 					var gj := cj + j
-					var x := X0 + gi * CELL
-					var z := Z0 + gj * CELL
+					var x := ox + gi * CELL
+					var z := oz + gj * CELL
 					var h: float = rows[gj][gi]
 					var nn := _normal_at(gi, gj)
 					v.append(Vector3(x, h, z))
@@ -252,12 +272,47 @@ func _terrain() -> void:
 					var b := a + 1
 					var e := a + w + 1
 					var f := e + 1
+					if _has_hole(ci + i, cj + j):
+						_cut_cell([a, b, e, f], v, n, c, ix)
+						continue
 					ix.append_array([a, b, e, b, f, e])
 			var mi := _surface(v, n, c, ix)
 			body.add_child(mi)
 			var cs := CollisionShape3D.new()
 			cs.shape = mi.mesh.create_trimesh_shape()
 			body.add_child(cs)
+
+
+## Buracos no chao (entrada de gruta, alcapao). Val Cinerea nao tem.
+func _has_hole(_i: int, _j: int) -> bool:
+	return false
+
+
+func _open_at(_p: Vector3) -> bool:
+	return false
+
+
+## Celula com buraco: pica em pedacinhos de 25 cm e tira os que estao no vao.
+func _cut_cell(q: Array, v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array) -> void:
+	const K := 8
+	var at := func(a: Variant, b: Variant, e: Variant, f: Variant, u: float, w: float) -> Variant:
+		if u + w <= 1.0:
+			return a + (b - a) * u + (e - a) * w
+		return f + (e - f) * (1.0 - u) + (b - f) * (1.0 - w)
+	var o := v.size()
+	for j in K + 1:
+		for i in K + 1:
+			var u := float(i) / K
+			var w := float(j) / K
+			v.append(at.call(v[q[0]], v[q[1]], v[q[2]], v[q[3]], u, w))
+			n.append((at.call(n[q[0]], n[q[1]], n[q[2]], n[q[3]], u, w) as Vector3).normalized())
+			c.append(at.call(c[q[0]], c[q[1]], c[q[2]], c[q[3]], u, w))
+	for j in K:
+		for i in K:
+			var a := o + j * (K + 1) + i
+			for t: Array in [[a, a + 1, a + K + 1], [a + 1, a + K + 2, a + K + 1]]:
+				if not _open_at((v[t[0]] + v[t[1]] + v[t[2]]) / 3.0):
+					ix.append_array(t)
 
 
 func _surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array) -> MeshInstance3D:
@@ -287,15 +342,15 @@ func _backdrop() -> void:
 	var c := PackedColorArray()
 	var ix := PackedInt32Array()
 	var hs := PackedFloat32Array()
-	var x1 := X0 + NX * CELL
-	var z1 := Z0 + NZ * CELL
+	var x1 := ox + gnx * CELL
+	var z1 := oz + gnz * CELL
 	for j in nz + 1:
 		for i in nx + 1:
 			var x := x0 + i * step
 			var z := z0 + j * step
 			var s := sample(x, z)
 			# por baixo do terreno detalhado, um pouco afundada (sem piscar)
-			var inside := x > X0 and x < x1 and z > Z0 and z < z1
+			var inside := x > ox and x < x1 and z > oz and z < z1
 			hs.append(s.x - (6.0 if inside else 0.0))
 			v.append(Vector3(x, hs[-1], z))
 			c.append(_ground_color(x, z, s.x, s.y))
@@ -310,7 +365,7 @@ func _backdrop() -> void:
 		for i in nx:
 			var x := x0 + i * step
 			var z := z0 + j * step
-			if x > X0 + step and x + step < x1 - step and z > Z0 + step and z + step < z1 - step:
+			if x > ox + step and x + step < x1 - step and z > oz + step and z + step < z1 - step:
 				continue
 			var a := j * (nx + 1) + i
 			ix.append_array([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1])
@@ -570,7 +625,7 @@ func _window(k: MeshKit, p: Vector3, yaw: float, shutter: Color) -> void:
 	k.xf = keep * Transform3D(Basis(Vector3.UP, yaw), p)
 	k.box(Vector3(0.95, 1.15, 0.1), Vector3.ZERO, WOOD.lightened(0.1))
 	lit_n += 1
-	var lit := lit_n % 11 == 4  # alguem ficou acordado...
+	var lit := lit_n % lit_every == lit_every / 3  # alguem ficou acordado...
 	k.box(Vector3(0.75, 0.95, 0.14), Vector3.ZERO, Color(0.9, 0.4, 0.12, 0.9) if lit else Color(0.05, 0.05, 0.07))
 	k.box(Vector3(0.06, 0.95, 0.17), Vector3.ZERO, WOOD)
 	for s in [-1.0, 1.0]:
@@ -1210,6 +1265,12 @@ func _nature() -> void:
 		_add_group(groups, "longe", Vector3(x, s.x - 1.5, z), rng.randf_range(1.2, 2.0), Vector3.ONE, 280.0)
 	var meshes := {"abeto": _fir(), "larico": _larch(), "pedra": _boulder(), "capim": _tuft(2), "palha": _tuft(3), "longe": _conifer(0, 4, 5, 2.1, 0.7, 0.3, 1.6, 2.9),
 		"larico_longe": _conifer(1, 4, 5, 1.75, 0.6, 0.8, 1.6, 2.7)}
+	_plant(groups, meshes, {"abeto": "longe", "larico": "larico_longe"}, ["capim", "palha", "longe"], {"capim": 42.0, "palha": 42.0})
+
+
+## Desenha os grupos de plantas e pedras. far_of: versao simples para longe;
+## flat: nao fazem sombra; reach: somem a esta distancia.
+func _plant(groups: Dictionary, meshes: Dictionary, far_of: Dictionary, flat: Array, reach: Dictionary) -> void:
 	const LOD := 75.0  # daqui para longe, arvore simples (menos folhas sobrepostas)
 	for key: String in groups:
 		var kind := key.get_slice("/", 0)
@@ -1229,15 +1290,15 @@ func _nature() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.position = center
-		if kind in ["capim", "palha", "longe"]:
+		if kind in flat:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind in ["capim", "palha"]:
-			mi.visibility_range_end = 42.0
+		if reach.has(kind):
+			mi.visibility_range_end = reach[kind]
 		add_child(mi)
-		if kind in ["abeto", "larico"]:
+		if far_of.has(kind):
 			mi.visibility_range_end = LOD
 			var far_mm := mm.duplicate() as MultiMesh
-			far_mm.mesh = meshes["longe" if kind == "abeto" else "larico_longe"]
+			far_mm.mesh = meshes[far_of[kind]]
 			var far := MultiMeshInstance3D.new()
 			far.multimesh = far_mm
 			far.position = center
@@ -1264,13 +1325,30 @@ func _add_group(groups: Dictionary, kind: String, p: Vector3, s: float, stretch:
 
 # ------------------------------------------------------------------ zonas
 
+## Chao firme para quem anda (barranco, lago e garganta ficam de fora).
+func dry(c: Vector2i) -> bool:
+	if absf(c.y - GORGE_Z) < 15.5:
+		return absi(c.x) <= 1  # em cima da ponte
+	return walk_dist(c.x, c.y) < 1.0 and ground(c.x, c.y) > LAKE.y - 0.3
+
+
+## Passagens por cima da agua, alem da ponte.
+func decks() -> Array[Rect2i]:
+	return [Rect2i(-86, 108, 20, 1)]  # pier
+
+
 ## Nome da zona onde o ponto esta ("" = no caminho entre elas).
 func zone_at(p: Vector3) -> String:
-	for id: String in ZONES:
-		var q: Vector4 = ZONES[id]
+	for id: String in zones:
+		var q: Vector4 = zones[id]
 		if Vector2(p.x - q.x, p.z - q.y).length() < q.z:
 			return id
 	return ""
+
+
+## O jogador entrou ou saiu de um comodo.
+func on_room(_id: String) -> void:
+	pass
 
 
 ## Comodo onde o ponto esta ("" = ao ar livre).

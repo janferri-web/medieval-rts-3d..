@@ -538,6 +538,17 @@ func _settings() -> Control:
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
 	last.add_child(anims)
+	var go := Button.new()
+	go.name = "TrocarMapa"
+	go.text = "Voltar ao primeiro mapa" if Game.map == "pedras" else "Visitar o mapa novo"
+	go.custom_minimum_size = Vector2(280, 64)
+	dress(go, bold, 23)
+	go.pressed.connect(func():
+		Game.map = "" if Game.map == "pedras" else "pedras"
+		get_viewport().disable_3d = false
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	last.add_child(go)
 	var s := _scroll(list)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return s

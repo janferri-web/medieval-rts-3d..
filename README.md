@@ -178,6 +178,29 @@ as coleções e `tools/textures/foliage.py` desenha a folhagem.
 Etapas da arte: **1 formas, 2 cor base e 3 texturas (feitas)**, 4 brilho dos materiais,
 5 luz, 6 névoa, 7 clima, 8 pós-processamento.
 
+## Mapa: Vale das Pedras Altas (em construcao)
+
+Segundo mapa, separado de Val Cinerea. Abre em Inventario > Ajustes >
+"Visitar o mapa novo". Regioes: Mar de Pedras e gruta, vilarejo, rio com o
+naufragio, pastagens e penhascos (platos, pontes de corda, mirante e tres
+cabanas). Por enquanto sem inimigos, sem escalada e sem nado.
+
+O mapa e feito em 8 etapas, aprovadas uma por vez (`STAGE` em
+`scripts/pedras_altas.gd`):
+
+1. [x] Modelo: so as formas, tudo cinza
+2. [ ] Cor base
+3. [ ] Textura
+4. [ ] Brilho (molhado, fosco)
+5. [ ] Luz (por do sol e tochas)
+6. [ ] Nevoa
+7. [ ] Agua, respingos e particulas
+8. [ ] Pos-processamento
+
+Teste: `godot --headless --fixed-fps 60 -s res://tests/pedras_test.gd` anda por
+todas as trilhas, casas, poroes, passagens e pontes. Fotos:
+`tests/pedras_shots.gd -- <pasta> vpcisw`.
+
 ## Visualizador de animações
 
 | Controle | O que faz |

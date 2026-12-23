@@ -3,6 +3,7 @@ extends Node3D
 ## O jogo: Val Cinerea a noite, com inimigos em grupos e a Dama no castelo.
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
+static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas
 var valley: Valley
 var encounters: Encounters  # inimigos do mapa
 var sound: SoundDirector
@@ -71,7 +72,7 @@ func _ready() -> void:
 	_build_world()
 	player = Player.new()
 	if valley:
-		player.position = Vector3(0, valley.ground(0, 0) + 0.05, 0)
+		player.position = Vector3(valley.start.x, valley.ground(valley.start.x, valley.start.y) + 0.05, valley.start.y)
 		safe_pos = player.position
 	add_child(player)
 	player.targets = targets
@@ -107,13 +108,19 @@ func _ready() -> void:
 		add_child(encounters)
 		for s: Dictionary in valley.loot_spots:
 			loots.append(Loot.place(self, s))
-		for h: Vector2 in HERBS:
-			_place_out(h, "erva", {"remedio": 1})
-		for d: Array in DROPPED:
-			_place_out(d[0], "arma", {d[1]: d[2]})
-		# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
-		for id: String in player.ammo:
-			player.ammo[id] = ceili(player.ammo[id] / 2.0)
+		if valley.peaceful:
+			# aqui a aventura comeca de maos vazias: tudo se acha pelo caminho
+			remedies = 0
+			for id: String in player.ammo:
+				player.ammo[id] = 0
+		else:
+			for h: Vector2 in HERBS:
+				_place_out(h, "erva", {"remedio": 1})
+			for d: Array in DROPPED:
+				_place_out(d[0], "arma", {d[1]: d[2]})
+			# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
+			for id: String in player.ammo:
+				player.ammo[id] = ceili(player.ammo[id] / 2.0)
 		controls.heal_count = remedies
 	sound = SoundDirector.new()
 	sound.game = self
@@ -137,7 +144,7 @@ func _place_out(q: Vector2, look: String, gifts: Dictionary) -> void:
 
 ## Cenario. (A arena dos testes troca so esta parte.)
 func _build_world() -> void:
-	valley = Valley.new()
+	valley = PedrasAltas.new() if map == "pedras" else Valley.new()
 	add_child(valley)
 
 
@@ -244,6 +251,7 @@ func _map_step(delta: float) -> void:
 		room = inside
 		rig.indoor = room != ""
 		sound.on_room(room)
+		valley.on_room(room)
 	near_loot = null
 	if not player.is_dead() and player.state != Player.State.PICKUP:
 		for l in loots:
@@ -269,11 +277,11 @@ func _map_step(delta: float) -> void:
 		return
 	if sinking:
 		return
-	if p.y < Valley.DEEP_Y:
+	if p.y < valley.deep_y:
 		_sink()
 		return
 	safe_time -= delta
-	if safe_time <= 0.0 and player.is_on_floor() and p.y > Valley.LAKE.y + 0.3 and valley.walk_dist(p.x, p.z) < 0.5:
+	if safe_time <= 0.0 and player.is_on_floor() and p.y > valley.wet_y + 0.3 and valley.walk_dist(p.x, p.z) < 0.5:
 		safe_time = 0.4
 		safe_pos = p
 

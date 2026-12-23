@@ -14,6 +14,7 @@ var v: Valley
 var k: MeshKit
 var at: Transform3D
 var id := ""
+var glass := BLUE  # luz de fora na janela
 
 
 static func begin(valley: Valley, kit: MeshKit, xf: Transform3D, name: String) -> Interiors:
@@ -58,7 +59,7 @@ func door(door_x: float, z: float, frame: Color, leaf: Color) -> void:
 
 ## Luar entrando: vidro azulado do lado de dentro.
 func pane(p: Vector3, size: Vector2, side: bool) -> void:
-	k.box(Vector3(0.03, size.y, size.x) if side else Vector3(size.x, size.y, 0.03), p, BLUE)
+	k.box(Vector3(0.03, size.y, size.x) if side else Vector3(size.x, size.y, 0.03), p, glass)
 	k.box(Vector3(0.05, size.y, 0.05), p, Valley.WOOD)
 	k.box(Vector3(0.05, 0.05, size.x) if side else Vector3(size.x, 0.05, 0.05), p, Valley.WOOD)
 

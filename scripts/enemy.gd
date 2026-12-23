@@ -385,7 +385,7 @@ func _physics_process(delta: float) -> void:
 					queue_free()
 			samurai.rotation.y = facing
 			return
-	if nav and global_position.y < Valley.DEEP_Y:
+	if nav and global_position.y < nav.valley.deep_y:
 		_damage(hp)  # caiu na agua
 		return
 	if not is_on_floor():

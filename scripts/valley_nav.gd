@@ -11,25 +11,25 @@ var valley: Valley
 
 func _init(v: Valley) -> void:
 	valley = v
-	var w := int(Valley.NX * Valley.CELL)
-	var l := int(Valley.NZ * Valley.CELL)
-	grid.region = Rect2i(int(Valley.X0), int(Valley.Z0), w, l)
+	var w := int(valley.gnx * Valley.CELL)
+	var l := int(valley.gnz * Valley.CELL)
+	grid.region = Rect2i(int(valley.ox), int(valley.oz), w, l)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
 	grid.fill_solid_region(grid.region, true)
 	# abre so a area de andar (barranco, lago e garganta ficam fechados)
-	for j in Valley.NZ:
+	for j in valley.gnz:
 		var dr: PackedFloat32Array = valley.drows[j]
-		for i in Valley.NX:
+		for i in valley.gnx:
 			if dr[i] > 3.0:
 				continue
 			for n in 4:
-				var c := Vector2i(int(Valley.X0) + i * 2 + n % 2, int(Valley.Z0) + j * 2 + n / 2)
-				grid.set_point_solid(c, not _dry(c))
-	for x in range(-86, -66):
-		grid.set_point_solid(Vector2i(x, 108), false)  # pier
+				var c := Vector2i(int(valley.ox) + i * 2 + n % 2, int(valley.oz) + j * 2 + n / 2)
+				grid.set_point_solid(c, not valley.dry(c))
+	for r: Rect2i in valley.decks():
+		grid.fill_solid_region(r, false)
 	for cs in valley.solids.get_children():
 		_block(cs)
 	for d: Array in valley.doors:
@@ -48,22 +48,20 @@ func _carve(p: Vector3, dir: Vector3) -> void:
 		last = c
 
 
-func _dry(c: Vector2i) -> bool:
-	if absf(c.y - Valley.GORGE_Z) < 15.5:
-		return absi(c.x) <= 1  # em cima da ponte
-	return valley.walk_dist(c.x, c.y) < 1.0 and valley.ground(c.x, c.y) > Valley.LAKE.y - 0.3
-
-
 func _block(cs: CollisionShape3D) -> void:
 	var half: Vector3
 	if cs.shape is BoxShape3D:
 		half = (cs.shape as BoxShape3D).size * 0.5
+	elif cs.shape is ConvexPolygonShape3D:
+		for q in (cs.shape as ConvexPolygonShape3D).points:
+			half = half.max(q.abs())
+		half *= Vector3(0.9, 1, 0.9)
 	else:
 		var s := cs.shape as CylinderShape3D
 		half = Vector3(s.radius, s.height * 0.5, s.radius)
 	var o := cs.position
 	# tabuado fino (da para pisar) e verga de portao (da para passar embaixo)
-	if half.y < 0.25 or o.y - half.y > valley.ground(o.x, o.z) + 2.0:
+	if half.y < 0.25 or o.y + half.y < valley.ground(o.x, o.z) + 0.3 or o.y - half.y > valley.ground(o.x, o.z) + 2.0:
 		return
 	var inv := cs.transform.affine_inverse()
 	var r := int(ceil(Vector2(half.x, half.z).length() + BODY))

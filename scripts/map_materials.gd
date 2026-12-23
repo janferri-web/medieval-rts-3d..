@@ -161,22 +161,154 @@ void fragment() {
 }
 """
 
+## Pedra solta, paredao e gruta: rocha projetada pelos tres lados (nenhuma
+## emenda), com musgo por cima. Alfa da cor do vertice = quanto musgo.
+const ROCKS := """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+""" + COMMON + """
+varying vec3 wpos;
+varying vec3 wn;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+}
+void fragment() {
+	vec3 gn = normalize(wn);
+	vec3 a = abs(gn);
+	vec3 p = wpos * 0.21;
+	vec3 px = dFdx(p);
+	vec3 py = dFdy(p);
+	vec3 w = pow(a, vec3(6.0));
+	w /= w.x + w.y + w.z;
+	vec4 c = vec4(0.0);
+	vec3 n = vec3(0.0);
+	float rough = 0.0;
+	if (w.x > 0.04) {
+		vec3 t = textureGrad(tex_normal, vec3(p.z, -p.y, 2.0), vec2(px.z, -px.y), vec2(py.z, -py.y)).rgb;
+		c += w.x * textureGrad(tex_color, vec3(p.z, -p.y, 2.0), vec2(px.z, -px.y), vec2(py.z, -py.y));
+		n += w.x * vec3(0.0, t.g - 0.5, t.r - 0.5);
+		rough += w.x * t.b;
+	}
+	if (w.y > 0.04) {
+		vec3 t = textureGrad(tex_normal, vec3(p.xz, 2.0), px.xz, py.xz).rgb;
+		c += w.y * textureGrad(tex_color, vec3(p.xz, 2.0), px.xz, py.xz);
+		n += w.y * vec3(t.r - 0.5, 0.0, 0.5 - t.g);
+		rough += w.y * t.b;
+	}
+	if (w.z > 0.04) {
+		vec3 t = textureGrad(tex_normal, vec3(p.x, -p.y, 2.0), vec2(px.x, -px.y), vec2(py.x, -py.y)).rgb;
+		c += w.z * textureGrad(tex_color, vec3(p.x, -p.y, 2.0), vec2(px.x, -px.y), vec2(py.x, -py.y));
+		n += w.z * vec3(t.r - 0.5, t.g - 0.5, 0.0);
+		rough += w.z * t.b;
+	}
+	float macro = texture(tex_color, vec3(wpos.xz * 0.05 + wpos.y * 0.031, 3.0)).a;
+	vec3 col = mix(vec3(dot(c.rgb, vec3(0.33))), c.rgb, 0.3) * COLOR.rgb * mix(0.6, 1.25, macro);
+	float moss = smoothstep(0.5, 0.8, gn.y + (macro - 0.5) * 0.9 + n.y * 0.8 - (1.0 - COLOR.a));
+	moss *= step(0.02, COLOR.a);
+	if (moss > 0.01) {
+		vec3 g = textureGrad(tex_color, vec3(p.xz * 1.6, 0.0), px.xz * 1.6, py.xz * 1.6).rgb;
+		col = mix(col, g * vec3(0.5, 0.62, 0.3), moss);
+		rough = mix(rough, 1.0, moss);
+	}
+	ALBEDO = col;
+	ROUGHNESS = rough;
+	SPECULAR = 0.3;
+	NORMAL = normalize((VIEW_MATRIX * vec4(gn + n * 2.2 * (1.0 - moss * 0.6), 0.0)).xyz);
+}
+"""
+
+## Rio: cor e transparencia pela fundura (vermelho da cor = metros / 10),
+## ondinhas andando com a corrente e espuma na beira.
+const RIVER := """
+shader_type spatial;
+render_mode specular_schlick_ggx, diffuse_burley;
+uniform sampler2D waves : hint_normal, repeat_enable, filter_linear_mipmap;
+varying vec2 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+}
+void fragment() {
+	float deep = COLOR.r * 10.0;
+	float far = length(VERTEX);
+	vec3 n1 = texture(waves, wp * 0.09 + vec2(0.006, 0.05) * TIME).rgb * 2.0 - 1.0;
+	vec3 n2 = texture(waves, wp * 0.23 + vec2(-0.02, 0.075) * TIME).rgb * 2.0 - 1.0;
+	vec2 n = (n1.xy + n2.xy) * mix(0.17, 0.05, smoothstep(10.0, 140.0, far));
+	vec3 shallow = vec3(0.035, 0.17, 0.16);
+	vec3 bottom = vec3(0.004, 0.03, 0.055);
+	float k = smoothstep(0.3, 5.5, deep);
+	float fres = pow(1.0 - clamp(dot(normalize(VIEW), normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0, 1.0), 4.0);
+	float foam = smoothstep(0.62, 0.9, n1.x * 0.5 + 0.5 + (1.0 - smoothstep(0.0, 0.5, deep)) * 0.32) * (1.0 - smoothstep(0.25, 0.9, deep));
+	ALBEDO = mix(mix(shallow, bottom, k), vec3(0.55, 0.52, 0.52), foam * 0.6);
+	ALPHA = clamp(mix(mix(0.25, 0.8, k), 0.97, fres) * smoothstep(0.0, 0.12, deep) + foam * 0.4, 0.0, 1.0);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n.x, 1.0, n.y, 0.0)).xyz);
+	ROUGHNESS = 0.09;
+	SPECULAR = 0.55;
+}
+"""
+
+## Etapa 1 do mapa novo (so as formas): tudo sai em massa cinza.
+const CLAY := """
+shader_type spatial;
+render_mode diffuse_burley, cull_disabled;
+varying vec3 wn;
+void vertex() {
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+}
+void fragment() {
+	// cada face com um tom: as formas se leem ate na sombra
+	vec3 n = normalize(wn);
+	ALBEDO = vec3(0.3) * (0.78 + 0.34 * n.y + 0.2 * n.x + 0.13 * n.z);
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.15;
+}
+"""
+const CLAY_LEAF := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D tex : source_color, repeat_disable, filter_linear_mipmap;
+void fragment() {
+	ALPHA = texture(tex, UV).a;
+	ALPHA_SCISSOR_THRESHOLD = 0.4;
+	ALBEDO = vec3(0.27) * mix(0.6, 1.1, COLOR.r);
+	ROUGHNESS = 1.0;
+}
+"""
+
+static var clay := false  # cada mapa liga ou desliga ao ser criado
 static var _cache := {}
 
 
 static func _shader(id: String, code: String) -> ShaderMaterial:
-	if not _cache.has(id):
+	if clay:
+		code = CLAY_LEAF if id in ["folhas", "copas"] else CLAY
+	var key := id + ("_cinza" if clay else "")
+	if not _cache.has(key):
 		var sh := Shader.new()
 		sh.code = code
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		if id == "folhas":
 			m.set_shader_parameter("tex", load(DIR + "foliage.png"))
+		elif id == "copas":
+			m.set_shader_parameter("tex", load(DIR + "leaves.png"))
+		elif id == "rio":
+			var f := FastNoiseLite.new()
+			f.frequency = 0.03
+			f.fractal_octaves = 3
+			var t := NoiseTexture2D.new()
+			t.width = 256
+			t.height = 256
+			t.seamless = true
+			t.as_normal_map = true
+			t.bump_strength = 6.0
+			t.noise = f
+			m.set_shader_parameter("waves", t)
 		else:
 			m.set_shader_parameter("tex_color", load(DIR + "map_color.webp"))
 			m.set_shader_parameter("tex_normal", load(DIR + "map_normal.webp"))
-		_cache[id] = m
-	return _cache[id]
+		_cache[key] = m
+	return _cache[key]
 
 
 static func build() -> ShaderMaterial:
@@ -189,3 +321,15 @@ static func terrain() -> ShaderMaterial:
 
 static func foliage() -> ShaderMaterial:
 	return _shader("folhas", FOLIAGE)
+
+
+static func leaves() -> ShaderMaterial:
+	return _shader("copas", FOLIAGE)
+
+
+static func rocks() -> ShaderMaterial:
+	return _shader("pedras", ROCKS)
+
+
+static func river() -> ShaderMaterial:
+	return _shader("rio", RIVER)

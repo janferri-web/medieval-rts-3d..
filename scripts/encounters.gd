@@ -58,6 +58,9 @@ var tick := 0.0
 
 func _ready() -> void:
 	nav = ValleyNav.new(game.valley)
+	if game.valley.peaceful:
+		set_process(false)
+		return
 	_build_gate()
 	_build_keep_door()
 	_moonbeam()
@@ -65,6 +68,8 @@ func _ready() -> void:
 
 
 func spawn_all() -> void:
+	if game.valley.peaceful:
+		return
 	for id: String in GROUPS:
 		for d: Array in GROUPS[id]:
 			_spawn(id, d)
@@ -110,7 +115,7 @@ func reset() -> void:
 
 
 func checkpoint_pos() -> Vector3:
-	var c: Vector2 = CHECKPOINTS[checkpoint]
+	var c: Vector2 = game.valley.start if game.valley.peaceful else CHECKPOINTS[checkpoint]
 	return Vector3(c.x, game.valley.ground(c.x, c.y) + 0.1, c.y)
 
 
