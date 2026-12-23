@@ -16,6 +16,7 @@ const LOOPED := [
 	"Sitting_Idle", "Sitting_Talking", "Spell_Simple_Idle", "Pistol_Idle", "Driving", "Dance",
 	"Zombie_Idle", "Zombie_Walk_Fwd", "NinjaJump_Idle", "Jump", "Slide", "Farm_Watering",
 	"TreeChopping", "Fixing_Kneeling", "Choro", "Corrida", "Mergulho",
+	"Pendurado_Dir", "Pendurado_Esq", "Maos_Dir", "Maos_Esq",
 ]
 
 ## Pegada da katana na mao direita (espaco local do osso RightHand):

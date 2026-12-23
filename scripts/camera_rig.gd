@@ -111,7 +111,8 @@ func _process(delta: float) -> void:
 		pitch = clampf(pitch - controls.camera_drag.y * SENSITIVITY, -1.1, 0.35)
 		controls.camera_drag = Vector2.ZERO
 	if target:
-		follow = follow.lerp(target.global_position, clampf(delta * 10.0, 0.0, 1.0))
+		var at: Vector3 = target.focus_point() if target is Player else target.global_position
+		follow = follow.lerp(at, clampf(delta * 10.0, 0.0, 1.0))
 	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE, delta * 2.0)
 	# mergulhando a camera desce junto, para ficar dentro d'agua com ele
 	var dive: bool = target is Player and target.state == Player.State.SWIM and target.diving

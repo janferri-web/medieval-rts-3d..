@@ -35,6 +35,7 @@ var ess_fill: ColorRect  # Essencia (tecnicas elementais)
 var breath_holder: Control
 var breath_fill: ColorRect
 var underwater: ColorRect
+var course: ParkourCourse
 var boss_box: VBoxContainer
 var boss_fill: ColorRect
 var center_label: Label
@@ -81,6 +82,9 @@ func _ready() -> void:
 	if valley and valley.get_script() == Valley:  # so o mapa sombrio tem lago de nadar
 		player.water = _deep_water
 		_build_lake_underside()
+		course = ParkourCourse.new()  # obstaculos de teste do parkour
+		add_child(course)
+		course.build(valley)
 	player.targets = targets
 	player.attack_landed.connect(_on_attack_landed)
 	player.health_changed.connect(_on_health_changed)
