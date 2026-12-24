@@ -136,6 +136,7 @@ const ATTACKS := {
 ## Quantos inimigos podem atacar ao mesmo tempo (os outros esperam a vez).
 const MAX_ATTACKERS := 2
 static var attackers := 0
+static var hall := Rect2(-5.5, -5.5, 11.0, 11.0)  # chao do dojo (sem mapa), para o fantasma nao sair dele
 
 var style := "ashigaru"
 var data: Dictionary
@@ -1275,7 +1276,7 @@ func _blink_spot() -> Vector3:
 	var back: Vector3 = player.forward() * -1.7
 	if nav == null:
 		var p := at + back
-		return Vector3(clampf(p.x, -5.5, 5.5), global_position.y, clampf(p.z, -5.5, 5.5))
+		return Vector3(clampf(p.x, hall.position.x, hall.end.x), global_position.y, clampf(p.z, hall.position.y, hall.end.y))
 	for a in [0.0, 0.8, -0.8, 1.6, -1.6, PI]:
 		var p: Vector3 = at + back.rotated(Vector3.UP, a)
 		if nav.is_open(p) and nav.clear(at, p):

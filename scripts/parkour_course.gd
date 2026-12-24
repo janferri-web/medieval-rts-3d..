@@ -1,6 +1,7 @@
 class_name ParkourCourse
 extends StaticBody3D
-## Obstaculos de TESTE do parkour, ao lado da estrada no comeco do mapa sombrio.
+## Obstaculos de TESTE do parkour: ao lado da estrada no comeco do mapa sombrio
+## e, com outra lista, na pista do dojo (Modo Teste).
 ## Ficam num arquivo separado para nao mexer no mapa: para tirar, basta apagar
 ## a chamada em game.gd.
 
@@ -20,14 +21,15 @@ const BLOCKS := [
 var spots := {}  # nome -> {"front": meio da face virada para o inicio, "top": altura do alto}
 
 
-func build(valley: Valley) -> void:
-	for d: Array in BLOCKS:
+## Sem mapa (dojo) o chao e plano, na altura 0.
+func build(valley: Valley, blocks := BLOCKS) -> void:
+	for d: Array in blocks:
 		var x: float = d[1]
 		var z: float = d[2]
 		var w: float = d[3]
 		var h: float = d[4]
 		var depth: float = d[5]
-		var ground := valley.ground(x, z)
+		var ground := valley.ground(x, z) if valley else 0.0
 		var top := ground + h
 		var low := 0.0 if d[6] else 0.6  # enterra um pouco: o chao nao e liso
 		var size := Vector3(w, 0.3, depth) if d[6] else Vector3(w, h + low, depth)
@@ -37,6 +39,8 @@ func build(valley: Valley) -> void:
 			for side in [-1.0, 1.0]:
 				_box(Vector3(0.2, h, 0.2), Vector3(x + side * (w / 2.0 - 0.1), ground + h / 2.0 - 0.3, z + depth - 0.1), WOOD)
 		spots[d[0]] = {"front": Vector3(x, ground, z), "top": top}
+	if valley == null:
+		return
 	for z: float in [8.0, 18.0]:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color(1.0, 0.82, 0.55)

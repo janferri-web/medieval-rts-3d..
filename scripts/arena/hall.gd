@@ -1,0 +1,112 @@
+extends "res://scripts/arena/dojo.gd"
+## Dojo grande do Modo Teste: a mesma madeira e papel, com uma area de luta
+## (em volta da origem) e uma pista de parkour adiante (+Z), com pe-direito alto.
+
+const HALF_W := 9.0
+const Z0 := -9.0  # parede do fundo da luta
+const Z1 := 39.0  # parede do fim da pista
+const HIGH := 10.5
+const TILE := 12.0  # piso e paredes em pedacos: o celular limita as luzes por malha
+
+
+func _environment() -> void:
+	super()
+	var e: Environment = (get_child(get_child_count() - 1) as WorldEnvironment).environment
+	e.ambient_light_energy = 1.5
+	e.fog_density = 0.004
+
+
+func _floor() -> void:
+	var sm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = FLOOR_SHADER
+	sm.shader = sh
+	var z := Z0
+	while z < Z1:
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(HALF_W * 2.0, TILE)
+		mi.mesh = pm
+		mi.material_override = sm
+		mi.position = Vector3(0, 0, z + TILE / 2.0)
+		add_child(mi)
+		z += TILE
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = WorldBoundaryShape3D.new()
+	body.add_child(cs)
+	add_child(body)
+	# faixa no chao: aqui acaba a luta e comeca a pista
+	_box(Vector3(HALF_W * 2.0, 0.02, 0.12), Vector3(0, 0.01, 9.0), _mat(Color(0.5, 0.08, 0.05), 0.7))
+
+
+func _walls() -> void:
+	var wood := _mat(Color(0.09, 0.055, 0.035), 0.7)
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.55, 0.5, 0.42)
+	paper.emission_enabled = true
+	paper.emission = Color(0.6, 0.65, 0.9)
+	paper.emission_energy_multiplier = 0.06
+	paper.roughness = 0.95
+	var mid := (Z0 + Z1) / 2.0
+	var posts: Array[Transform3D] = []
+	# [centro, comprimento, giro]
+	for w: Array in [[Vector3(-HALF_W, 0, mid), Z1 - Z0, PI / 2.0], [Vector3(HALF_W, 0, mid), Z1 - Z0, PI / 2.0],
+			[Vector3(0, 0, Z0), HALF_W * 2.0, 0.0], [Vector3(0, 0, Z1), HALF_W * 2.0, 0.0]]:
+		var at: Vector3 = w[0]
+		var span: float = w[1]
+		var turn := Basis(Vector3.UP, w[2])
+		var n := ceili(span / TILE)
+		for i in n:
+			var p := _box(Vector3(span / n, HIGH, 0.06), at + turn * Vector3((i + 0.5) * span / n - span / 2.0, HIGH / 2.0, 0), paper)
+			p.rotation.y = w[2]
+			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for y: float in [0.15, 3.6, 7.0, HIGH - 0.15]:
+			var rail := _box(Vector3(span, 0.3 if y < 1.0 or y > 9.0 else 0.1, 0.16), at + Vector3(0, y, 0), wood)
+			rail.rotation.y = w[2]
+			rail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in int(span / 1.5) + 1:
+			posts.append(Transform3D(turn, at + turn * Vector3(i * 1.5 - span / 2.0, HIGH / 2.0, 0)))
+		# colisao grossa: ninguem atravessa num golpe rapido
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = Vector3(span + 2.0, HIGH + 4.0, 1.0)
+		cs.shape = sh
+		body.add_child(cs)
+		var out := Vector3(signf(at.x), 0, 0) if absf(at.x) > 0.1 else Vector3(0, 0, signf(at.z - mid))
+		body.transform = Transform3D(turn, at + out * 0.47 + Vector3(0, HIGH / 2.0, 0))
+		add_child(body)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.09, HIGH, 0.14)
+	mm.mesh = bm
+	mm.instance_count = posts.size()
+	for i in posts.size():
+		mm.set_instance_transform(i, posts[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = wood
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	for z: float in [-6.0, 0.0, 6.0, 12.0, 18.0, 24.0, 30.0, 36.0]:
+		var beam := _box(Vector3(HALF_W * 2.0, 0.35, 0.35), Vector3(0, HIGH - 0.2, z), wood)
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _lights() -> void:
+	var moon := DirectionalLight3D.new()
+	moon.rotation_degrees = Vector3(-58, -35, 0)
+	moon.light_color = Color(0.8, 0.84, 1.0)
+	moon.light_energy = 1.3
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 30.0
+	add_child(moon)
+	for p: Vector3 in [Vector3(-8, 0, -8), Vector3(8, 0, -8), Vector3(-8, 0, 8), Vector3(8, 0, 8),
+			Vector3(-8, 0, 20), Vector3(8, 0, 20), Vector3(-8, 0, 32), Vector3(8, 0, 32)]:
+		_lantern(p)
+
+
+func _props() -> void:
+	_box(Vector3(1.6, 0.9, 0.3), Vector3(0, 0.45, Z0 + 0.4), _mat(Color(0.1, 0.06, 0.04), 0.5), true)

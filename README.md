@@ -271,8 +271,15 @@ tools/anim_baker/bake.sh /caminho/do/godot
 
 `scripts/valley.gd` (`_environment`, `_torches`) monta o céu com lua, a névoa e as tochas.
 `scripts/torches.gd` desenha todas as chamas de uma vez e acende luz de verdade só nas 6 mais perto.
-A luz da câmera ilumina apenas os personagens. O dojo antigo ficou só como arena dos testes
-(`tests/arena/`), fora do APK.
+A luz da câmera ilumina apenas os personagens. O dojo antigo é a arena dos testes automáticos
+(`scripts/arena/arena.gd`) e a base do Modo Teste.
+
+## Modo Teste
+
+O jogo abre na tela inicial (`scenes/inicio.tscn`): **Jogar** ou **Modo Teste**. O Modo Teste
+(`scenes/dojo.tscn`, `scripts/arena/test_mode.gd`) é um dojo grande com área de luta e pista de
+parkour. O botão **Testes** escolhe o adversário (todos os de `Enemy.STYLES`), se ele ataca, vida
+infinita e o lugar. Teste: `tests/modo_teste_test.gd`.
 
 ## Sons
 
