@@ -46,12 +46,6 @@ func _ready() -> void:
 	player.refill()
 	player.fishing = SpearFishing.start(player)
 	player.fishing.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): sound.sfx.at(id, at, db, pitch))
-	player.fishing.speared.connect(func(_f): _center("Pegou! Suba para guardar", 1.4))
-	player.fishing.landed.connect(func(what: String, _n: int, heal: float):
-		_center("%s!  +%d de vida" % [what, int(heal)], 2.0))
-	player.fishing.fighting.connect(func(): _center("Ele é forte! Aperte Quadrado várias vezes!", 1.8))
-	player.fishing.broke_free.connect(func(): _center("Escapou da lança...", 1.6))
-	player.fishing.lost.connect(func(): _center("Sem fôlego: o peixe escapou", 1.8))
 	for s: Array in [["carpa", 5, -2.8], ["ayu", 7, -1.9], ["namazu", 1, -4.0], ["dourada", 1, -3.6]]:
 		var school := FishSchool.new()
 		school.kind = s[0]
