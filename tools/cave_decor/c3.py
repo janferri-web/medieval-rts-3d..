@@ -1,4 +1,6 @@
 """Pecas de C3 (mina abandonada). A vagoneta.
+Regra do dono para os objetos: qualidade boa, sem pesar o jogo (poucos
+triangulos, textura de 512).
 Uso: blender -b -t 4 -P c3.py -- <saida> vagoneta"""
 import bmesh, math, os, random, sys
 from mathutils import Vector, Matrix
@@ -31,7 +33,7 @@ def mats():
     kit.material("ametista", veio, dust=0.05)
 
 
-def hexa(p, c, mat, bevel=0.006, long=None):
+def hexa(p, c, mat, bevel=0.0, long=None):
     """Bloco de 8 cantos: c = 4 da face de baixo e os 4 de cima, na mesma ordem."""
     b = bmesh.new()
     vs = [b.verts.new(V(q)) for q in c]
@@ -66,7 +68,7 @@ def rivet(p, at, n, r=0.011):
     n = V(n).normalized()
     old = p.xf
     p.xf = Matrix.Translation(V(at)) @ n.to_track_quat("Z", "Y").to_matrix().to_4x4()
-    p.lathe([(r, -0.002), (r * 0.6, r * 0.75), (0.0, r * 0.95)], (0, 0, 0), "ferro", sides=5, res=0.6)
+    p.lathe([(r, -0.002), (0.0, r * 0.95)], (0, 0, 0), "ferro", sides=5, res=0.6)
     p.xf = old
 
 
@@ -102,7 +104,7 @@ def tub(p):
         s = n.cross(d).normalized() * wide / 2
         o = n * thick
         hexa(p, [a - s - n * 0.004, a + s - n * 0.004, b + s - n * 0.004, b - s - n * 0.004,
-                 a - s + o, a + s + o, b + s + o, b - s + o], "ferro", bevel=0, long=d)
+                 a - s + o, a + s + o, b + s + o, b - s + o], "ferro", long=d)
         for k in range(riv):
             t = (k + 0.5) / riv
             rivet(p, a.lerp(b, t) + o, n)
@@ -143,16 +145,16 @@ def tub(p):
 
 def chassis(p):
     for x in (-0.25, 0.25):
-        p.box((0.085, 1.30, 0.085), (x, 0, 0.29), "viga", bevel=0.012)
+        p.box((0.085, 1.30, 0.085), (x, 0, 0.29), "viga", bevel=0)
         for y in (-0.645, 0.645):
-            p.box((0.10, 0.03, 0.10), (x, y, 0.29), "ferro", bevel=0.006)
+            p.box((0.10, 0.03, 0.10), (x, y, 0.29), "ferro", bevel=0)
             rivet(p, (x, y + math.copysign(0.016, y), 0.29), (0, y, 0), 0.016)
     for y in (-0.42, 0.0, 0.42):
-        p.box((0.56, 0.085, 0.045), (0, y, 0.318), "viga", bevel=0.008)
+        p.box((0.56, 0.085, 0.045), (0, y, 0.318), "viga", bevel=0)
     for y in (-0.43, 0.43):
-        p.tube([(-0.47, y, 0.19), (0.47, y, 0.19)], 0.027, "ferro", sides=8)
+        p.tube([(-0.47, y, 0.19), (0.47, y, 0.19)], 0.027, "ferro", sides=6)
         for x in (-0.25, 0.25):
-            p.box((0.11, 0.09, 0.075), (x, y, 0.215), "ferro", bevel=0.01)
+            p.box((0.11, 0.09, 0.075), (x, y, 0.215), "ferro", bevel=0)
 
 
 def wheel(p, x, y):
@@ -160,27 +162,26 @@ def wheel(p, x, y):
     old = p.xf
     p.xf = Matrix.Translation(V((x, y, 0.19))) @ Matrix.Rotation(s * math.pi / 2, 4, "Y")
     # aro com friso por dentro (o +z local aponta para fora)
-    p.lathe([(0.125, -0.028), (0.19, -0.028), (0.192, -0.016), (0.17, -0.012), (0.168, 0.028), (0.16, 0.034),
-             (0.13, 0.034), (0.125, 0.026), (0.125, -0.028)], (0, 0, 0), "roda", sides=18)
+    p.lathe([(0.125, -0.028), (0.192, -0.028), (0.19, -0.012), (0.17, -0.008), (0.166, 0.034), (0.125, 0.034), (0.125, -0.028)], (0, 0, 0), "roda", sides=14)
     for k in range(6):
         a = math.tau * k / 6 + 0.3
-        p.box((0.085, 0.032, 0.026), (math.cos(a) * 0.088, math.sin(a) * 0.088, 0.006), "roda", rot=(0, 0, a), bevel=0.008)
-    p.lathe([(0.0, -0.04), (0.056, -0.04), (0.058, 0.03), (0.04, 0.046), (0.025, 0.05), (0.022, 0.066), (0.0, 0.07)], (0, 0, 0), "roda", sides=10)
-    p.box((0.014, 0.075, 0.008), (0, 0, 0.066), "ferro", bevel=0.002)
+        p.box((0.085, 0.032, 0.026), (math.cos(a) * 0.088, math.sin(a) * 0.088, 0.006), "roda", rot=(0, 0, a), bevel=0)
+    p.lathe([(0.0, -0.04), (0.057, -0.038), (0.05, 0.04), (0.022, 0.066), (0.0, 0.07)], (0, 0, 0), "roda", sides=8)
+    p.box((0.014, 0.075, 0.008), (0, 0, 0.066), "ferro", bevel=0)
     p.xf = old
 
 
 def handle(p):
     y = -ly(0.9) - 0.012
     for x in (-0.28, 0.28):
-        p.tube([(x, y + 0.03, 0.86), (x, y - 0.06, 0.93), (x, y - 0.085, 0.97)], 0.014, "ferro", sides=8)
-        p.box((0.07, 0.014, 0.10), (x, y + 0.012, 0.86), "ferro", bevel=0.003)
-    p.tube([(-0.33, y - 0.085, 0.97), (0.33, y - 0.085, 0.97)], 0.019, "viga", sides=10)
+        p.tube([(x, y + 0.03, 0.86), (x, y - 0.06, 0.93), (x, y - 0.085, 0.97)], 0.014, "ferro", sides=5)
+        p.box((0.07, 0.014, 0.10), (x, y + 0.012, 0.86), "ferro", bevel=0)
+    p.tube([(-0.33, y - 0.085, 0.97), (0.33, y - 0.085, 0.97)], 0.019, "viga", sides=6)
     # engate na outra ponta
     y = 0.66
-    p.tube([(0, y, 0.29), (0, y + 0.06, 0.29)], 0.018, "ferro", sides=8)
-    ring = [(math.cos(t) * 0.04, y + 0.095 + math.sin(t) * 0.04, 0.29) for t in [math.tau * i / 10 for i in range(10)]]
-    p.tube(ring, 0.011, "ferro", sides=6, closed=True)
+    p.tube([(0, y, 0.29), (0, y + 0.06, 0.29)], 0.018, "ferro", sides=5)
+    ring = [(math.cos(t) * 0.04, y + 0.095 + math.sin(t) * 0.04, 0.29) for t in [math.tau * i / 8 for i in range(8)]]
+    p.tube(ring, 0.011, "ferro", sides=4, closed=True)
 
 
 def chunk(p, at, r, mat, flat=0.7, sharp=False):
@@ -197,8 +198,8 @@ def chunk(p, at, r, mat, flat=0.7, sharp=False):
 
 def load(p):
     # quase vazia: entulho no fundo e um pedaco com o veio violeta
-    for _ in range(30):
-        r = rnd.uniform(0.035, 0.085)
+    for _ in range(14):
+        r = rnd.uniform(0.055, 0.1)
         chunk(p, (rnd.uniform(-0.2, 0.2), rnd.uniform(-0.1, 0.42), Z0 + r * 0.4 + rnd.uniform(0.0, 0.09)), r, "pedra")
     chunk(p, (0.03, 0.2, 0.56), 0.13, "pedra")
     for a, b, rad in (((0.02, 0.18, 0.62), (-0.03, 0.14, 0.84), 0.042), ((0.07, 0.22, 0.60), (0.15, 0.22, 0.75), 0.030), ((-0.03, 0.23, 0.59), (-0.12, 0.28, 0.71), 0.024)):
@@ -221,4 +222,4 @@ mats()
 piece = kit.Piece("c3_" + WHAT)
 {"vagoneta": vagoneta}[WHAT](piece)
 print("OK", WHAT, piece.tris(), "tris")
-piece.bake(OUT, 1024, samples=6)
+piece.bake(OUT, 512, samples=6)
