@@ -1292,6 +1292,79 @@ func _gate_door(k: MeshKit, x: float, z: float, ajar: bool) -> void:
 		k.box(Vector3(0.28, 3.5, 0.3), Vector3(x + s * 1.82, 1.75, z + 0.04), WARM_STONE.darkened(0.1))
 
 
+## Trave de pedra de `a` ate `b` num plano de fachada.
+func _stroke(k: MeshKit, a: Vector2, b: Vector2, z: float, thick: float, deep: float, col: Color) -> void:
+	k.box(Vector3(a.distance_to(b) + thick * 0.35, thick, deep), Vector3((a.x + b.x) / 2.0, (a.y + b.y) / 2.0, z), col, 0.0, (b - a).angle())
+
+
+## Contorno de um arco: redondo (`point` = 0) ou ogival (1), da esquerda para a direita.
+func _curve(x: float, y: float, half: float, point: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 13:
+		var t := i / 12.0
+		if point == 0.0:
+			out.append(Vector2(x - cos(PI * t) * half, y + sin(PI * t) * half))
+		else:
+			var left := t <= 0.5
+			var a := lerpf(PI, PI * 2.0 / 3.0, t * 2.0) if left else lerpf(PI / 3.0, 0.0, t * 2.0 - 1.0)
+			var cx := x + (half if left else -half)
+			out.append(Vector2(cx + cos(a) * half * 2.0, y + sin(a) * half * 2.0))
+	return out
+
+
+## Aduelas de um arco, alternando dois tons.
+func _arch_stones(k: MeshKit, x: float, y: float, z: float, half: float, point: float, thick: float, deep: float, col: Color) -> void:
+	var c := _curve(x, y, half + thick / 2.0, point)
+	for i in c.size() - 1:
+		_stroke(k, c[i], c[i + 1], z, thick, deep, col.darkened(0.09 * (i % 2)))
+
+
+## Vao em arco (vidro, madeira ou escuro) de `base` ate o arranque `y`.
+func _arch_fill(k: MeshKit, x: float, base: float, y: float, z: float, half: float, point: float, col: Color) -> void:
+	var c := _curve(x, y, half, point)
+	var mid := Vector3(x, y, z)
+	for i in c.size() - 1:
+		k.tri(mid, Vector3(c[i].x, c[i].y, z), Vector3(c[i + 1].x, c[i + 1].y, z), Vector3.BACK, col)
+	k.quad(Vector3(x - half, base, z), Vector3(x + half, base, z), Vector3(x + half, y, z), Vector3(x - half, y, z), Vector3.BACK, col)
+
+
+## Janela em arco com moldura, peitoril e caixilho de chumbo.
+func _window_arch(k: MeshKit, x: float, base: float, z: float, w: float, h: float, glass: Color, stone: Color, point := 1.0) -> void:
+	var half := w / 2.0
+	var y := base + h - half * (1.7 if point > 0.0 else 1.0)
+	_arch_fill(k, x, base, y, z + 0.05, half, point, glass)
+	_arch_stones(k, x, y, z + 0.08, half, point, 0.22, 0.24, stone)
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.22, y - base, 0.24), Vector3(x + s * (half + 0.11), (base + y) / 2.0, z + 0.08), stone)
+	k.box(Vector3(w + 0.66, 0.18, 0.36), Vector3(x, base - 0.09, z + 0.12), stone.darkened(0.08))
+	k.box(Vector3(0.06, y - base + half * 0.8, 0.04), Vector3(x, (base + y + half * 0.8) / 2.0, z + 0.09), IRON_DARK)
+	for i in int((y - base) / 0.55):
+		k.box(Vector3(w, 0.045, 0.04), Vector3(x, base + 0.55 * (i + 1), z + 0.09), IRON_DARK)
+
+
+## Rosacea: vitral redondo com raios de pedra.
+func _rose(k: MeshKit, x: float, y: float, z: float, r: float, stone: Color) -> void:
+	const GLASS := [Color(0.42, 0.08, 0.07, 1.0), Color(0.62, 0.38, 0.08, 1.0), Color(0.09, 0.24, 0.14, 1.0)]
+	var mid := Vector3(x, y, z + 0.05)
+	for i in 24:
+		var a := TAU * i / 24.0
+		var b := TAU * (i + 1) / 24.0
+		k.tri(mid, mid + Vector3(cos(a), sin(a), 0) * r, mid + Vector3(cos(b), sin(b), 0) * r, Vector3.BACK, GLASS[(i / 2) % 3])
+		_stroke(k, Vector2(x, y) + Vector2(cos(a), sin(a)) * (r + 0.12), Vector2(x, y) + Vector2(cos(b), sin(b)) * (r + 0.12), z + 0.1, 0.26, 0.28, stone.darkened(0.08 * (i % 2)))
+		_stroke(k, Vector2(x, y) + Vector2(cos(a), sin(a)) * r * 0.36, Vector2(x, y) + Vector2(cos(b), sin(b)) * r * 0.36, z + 0.11, 0.09, 0.08, stone)
+	for i in 12:
+		var a := TAU * i / 12.0
+		_stroke(k, Vector2(x, y) + Vector2(cos(a), sin(a)) * r * 0.36, Vector2(x, y) + Vector2(cos(a), sin(a)) * r, z + 0.1, 0.09, 0.1, stone)
+
+
+## Cunhais: pedras alternadas subindo numa quina.
+func _quoins(k: MeshKit, x: float, z: float, y0: float, y1: float, col: Color) -> void:
+	for i in int((y1 - y0) / 0.5):
+		var long := 0.75 if i % 2 == 0 else 0.45
+		var short := 1.2 - long
+		k.box(Vector3(long, 0.44, short), Vector3(x - signf(x) * (long / 2.0 - 0.06), y0 + 0.25 + i * 0.5, z - signf(z) * (short / 2.0 - 0.06)), col.darkened(0.05 * (i % 2)))
+
+
 func _prefeitura(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	const ARC := 4.6
 	_mass(k, at, Vector3(w, 14.0, l - 3.4), Vector3(0, 4.0, -1.7), PALE)
@@ -1303,7 +1376,18 @@ func _prefeitura(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 		OldTown.arch(k, (w - 0.9) / 4.0 - 0.9, 0.9, 2.7, 4.9, PALE.lightened(0.05))
 	k.xf = at
 	_panes(k, w * 0.9, 7.8, l / 2, 6, Vector2(1.2, 2.4))
-	k.box(Vector3(w, 0.5, 0.5), Vector3(0, 5.8, l / 2 + 0.1), Color(0.6, 0.2, 0.36, 0.1))
+	for e: Array in [[5.75, 0.3, 0.4], [6.02, 0.14, 0.62], [10.55, 0.3, 0.5]]:  # cimalhas
+		k.box(Vector3(w + 0.3, e[1], e[2]), Vector3(0, e[0], l / 2 + 0.05), WARM_STONE)
+	for i in 6:  # sobrearco de cada janela
+		var x := ((i + 0.5) / 6.0 - 0.5) * w * 0.9
+		_arch_stones(k, x, 9.05, l / 2 + 0.06, 0.66, 0.0, 0.2, 0.22, WARM_STONE)
+		_arch_fill(k, x, 9.0, 9.05, l / 2 + 0.04, 0.66, 0.0, WARM_STONE.darkened(0.25))
+	for x: float in [-w / 2, w / 2]:
+		_quoins(k, x, l / 2, 6.2, 10.4, WARM_STONE)
+	# portao atras da arcada, com duas janelas gradeadas
+	_gate_door(k, 0.0, l / 2 - 3.34, false)
+	for x: float in [-6.6, 6.6]:
+		_window_arch(k, x, 1.3, l / 2 - 3.42, 1.1, 2.0, DARK, WARM_STONE, 0.0)
 	_hip(k, w, l, 3.6, Vector3(0, 11.1, 0), TILE_A, 0.8)
 	# torre do relogio
 	var t := Vector3(w / 2 + 3.6, 0, 1.0)
@@ -1311,13 +1395,24 @@ func _prefeitura(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	_mass(k, at, Vector3(7.2, TALL + 4.0, 7.2), t + Vector3.UP * (TALL / 2 - 2.0), PALE.lightened(0.03))
 	k.box(Vector3(8.0, 0.8, 8.0), t + Vector3.UP * TALL, PALE.lightened(0.1))
 	Castle.crown(k, t + Vector3.UP * (TALL + 0.4), 8.0, 8.0, PALE)
-	k.xf = at * Transform3D(Basis(Vector3.RIGHT, PI / 2), t + Vector3(0, TALL - 5.0, 3.55))
-	k.cone(2.0, 2.0, 0.2, Vector3.ZERO, BEAM.darkened(0.4), 20)
+	var dial := Vector2(t.x, TALL - 5.0)
+	k.xf = at * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(t.x, TALL - 5.0, t.z + 3.55))
+	k.cone(2.05, 2.05, 0.2, Vector3.ZERO, Color(0.8, 0.72, 0.55, 1.0), 24)
 	k.xf = at
-	for r: float in [0.5, -1.0]:
-		k.box(Vector3(0.18, 1.5, 0.1), t + Vector3(sin(r) * -0.6, TALL - 5.0 + cos(r) * 0.6, 3.85), Color(0.85, 0.68, 0.3, 0.1), 0.0, r)
-	for y: float in [6.0, 12.0]:
-		k.box(Vector3(0.8, 1.8, 0.1), t + Vector3(0, y, 3.62), DARK)
+	for i in 24:
+		var a := TAU * i / 24.0
+		var b := TAU * (i + 1) / 24.0
+		_stroke(k, dial + Vector2(cos(a), sin(a)) * 2.2, dial + Vector2(cos(b), sin(b)) * 2.2, t.z + 3.75, 0.34, 0.34, WARM_STONE.darkened(0.1 * (i % 2)))
+		if i % 2 == 0:  # marcas das horas
+			_stroke(k, dial + Vector2(cos(a), sin(a)) * 1.55, dial + Vector2(cos(a), sin(a)) * 1.9, t.z + 3.79, 0.16 if i % 6 == 0 else 0.09, 0.04, IRON_DARK)
+	for r: Array in [[0.5, 1.1], [-1.0, 1.6]]:
+		_stroke(k, dial, dial + Vector2(sin(-r[0]), cos(r[0])) * r[1], t.z + 3.85, 0.16, 0.06, IRON_DARK)
+	k.box(Vector3(0.3, 0.3, 0.12), Vector3(t.x, TALL - 5.0, t.z + 3.86), Color(0.62, 0.45, 0.16, 1.0), 0.0, PI / 4)
+	for y: float in [5.4, 11.4]:
+		_window_arch(k, t.x, y, t.z + 3.56, 0.8, 1.9, DARK, WARM_STONE, 0.0)
+	_quoins(k, t.x + 3.6, t.z + 3.6, 0.0, TALL - 0.5, WARM_STONE)
+	k.box(Vector3(7.6, 0.3, 7.6), t + Vector3.UP * 16.2, WARM_STONE)
+	_flag(k, t + Vector3.UP * (TALL + 0.6))
 
 
 func _sobrado(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
@@ -1326,9 +1421,27 @@ func _sobrado(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	_mass(k, at, Vector3(6.0, 9.0, 7.0), Vector3(-w / 2 - 2.6, 1.5, 0.8), PALE.darkened(0.05))
 	k.gable(6.0, 7.0, 2.0, Vector3(-w / 2 - 2.6, 6.0, 0.8), TILE_B, PALE)
 	k.box(Vector3(w * 0.8, 0.3, 1.8), Vector3(0.6, 5.8, l / 2 + 0.9), BEAM)
-	k.box(Vector3(w * 0.8, 1.0, 0.15), Vector3(0.6, 6.4, l / 2 + 1.75), BEAM)
+	for i in 15:  # balaustres
+		k.box(Vector3(0.1, 0.92, 0.1), Vector3(lerpf(-w * 0.4, w * 0.4, i / 14.0) + 0.6, 6.4, l / 2 + 1.72), BEAM)
+	k.box(Vector3(w * 0.8 + 0.1, 0.12, 0.18), Vector3(0.6, 6.9, l / 2 + 1.72), BEAM)
+	for x: float in [-3.6, 4.6]:  # maos francesas
+		k.box(Vector3(0.18, 0.18, 2.0), Vector3(x, 5.55, l / 2 + 0.8), BEAM)
+		_stroke(k, Vector2(x, 4.7), Vector2(x, 5.6), l / 2 + 0.1, 0.18, 0.2, BEAM)
 	_panes(k, w * 0.8, 7.6, l / 2, 3)
-	k.box(Vector3(2.0, 3.0, 0.2), Vector3(0, 1.5, l / 2), DARK)
+	for i in 3:  # postigos abertos
+		var x := ((i + 0.5) / 3.0 - 0.5) * w * 0.8
+		for e: float in [-1.0, 1.0]:
+			k.box(Vector3(0.42, 1.2, 0.07), Vector3(x + e * 0.72, 7.6, l / 2 + 0.11), SHUTTERS[1])
+	for y: float in [6.1, 9.75]:
+		k.box(Vector3(w + 0.1, 0.24, 0.12), Vector3(0, y, l / 2 + 0.04), BEAM)
+	for x: float in [-5.4, -1.45, 1.45, 5.4]:
+		k.box(Vector3(0.2, 3.7, 0.1), Vector3(x, 7.9, l / 2 + 0.03), BEAM)
+	_door(k, 0.0, l / 2, SHUTTERS[2].darkened(0.15), WARM_STONE)
+	for x: float in [-3.3, 3.3]:
+		_window_arch(k, x, 1.2, l / 2, 1.1, 1.9, DARK, WARM_STONE, 0.0)
+	for x: float in [-w / 2 - 3.9, -w / 2 - 1.6]:
+		_window_arch(k, x, 2.2, 4.3, 0.8, 1.5, DARK, WARM_STONE, 0.0)
+	_quoins(k, w / 2, l / 2, 0.0, 9.8, WARM_STONE)
 
 
 func _estabulo(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
@@ -1361,11 +1474,25 @@ func _arena(k: MeshKit, at: Transform3D, w: float, _l: float) -> void:
 			var p := Vector3(sin(a) * rr, size.y / 2, cos(a) * rr)
 			k.box(size, p, PALE.lightened(0.04 + s * 0.04), a)
 			_solid(at, size, p, a)
+	for s: float in [-0.27, 0.27]:  # pilares da entrada
+		var a := 1.75 + s
+		var p := Vector3(sin(a) * r, 0, cos(a) * r)
+		k.box(Vector3(1.3, 6.4, 1.3), p + Vector3.UP * 2.6, PALE.darkened(0.12), a)
+		k.box(Vector3(1.55, 0.35, 1.55), p + Vector3.UP * 5.9, PALE, a)
+		k.cone(0.8, 0.0, 1.0, p + Vector3.UP * 6.05, PALE.darkened(0.2), 4)
+		_solid(at, Vector3(1.3, 6.4, 1.3), p + Vector3.UP * 2.6, a)
+	var gate := Vector3(sin(1.75), 0, cos(1.75)) * r * cos(0.27)
+	k.box(Vector3(2.0 * r * sin(0.27) + 0.6, 0.45, 0.5), gate + Vector3.UP * 5.3, BEAM, 1.75)
 	for i in 3:  # alvos
+		var foot := Vector3(-4.0 + i * 3.4, 0, -r + 1.6)
+		for e: float in [-0.75, 0.75]:
+			k.box(Vector3(0.14, 4.0, 0.14), foot + Vector3(e * 0.55, 1.9, 0.1), BEAM, 0.0, e * 0.2)
+		k.box(Vector3(0.14, 0.14, 1.4), foot + Vector3(0, 2.3, -0.5), BEAM)
 		k.xf = at * Transform3D(Basis(Vector3.RIGHT, PI / 2 - 0.2), Vector3(-4.0 + i * 3.4, 3.4, -r + 1.6))
 		k.cone(1.1, 1.1, 0.25, Vector3.ZERO, HAY.lightened(0.25), 14)
+		k.cone(0.72, 0.72, 0.27, Vector3.ZERO, BEAM.lightened(0.2), 12)
 		k.cone(0.4, 0.4, 0.3, Vector3.ZERO, RED, 10)
-	k.xf = at
+		k.xf = at
 	# muralha em volta, do lado do mato, subindo ate o torreao
 	var wall := [Vector3(-19.5, 1.5, 6), Vector3(-19.0, 4.0, -10), Vector3(-11.0, 7.0, -18.5), Vector3(4.5, 9.5, -20.5)]
 	for i in 3:
@@ -1394,9 +1521,36 @@ func _torreao(k: MeshKit, at: Transform3D, _w: float, _l: float) -> void:
 	k.cone(5.3, 5.3, 1.0, Vector3(0, TALL + 1.2, 0), PALE, 18)
 	_merlons(k, 5.3, TALL + 2.2, PALE, 12)
 	_solid_round(at * Vector3(0, -5, 0), 4.9, TALL + 7.0)
-	k.box(Vector3(1.6, 2.8, 0.4), Vector3(0, 1.4, 4.75), BEAM)
+	_door(k, 0.0, 4.86, SHUTTERS[3], WARM_STONE)
 	for y: float in [7.0, 12.5]:
-		k.box(Vector3(0.6, 1.8, 0.3), Vector3(0, y, 4.65), DARK)
+		_window_arch(k, 0.0, y - 0.9, 4.7 - (y - 7.0) * 0.02, 0.5, 1.8, DARK, WARM_STONE, 0.0)
+	var keep := k.xf
+	for i in 8:  # seteiras em volta
+		var a := TAU * (i + 0.5) / 8.0
+		k.xf = keep * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO)
+		var y := 4.0 + (i % 3) * 4.2
+		var z := 4.99 - (y + 5.0) * 0.022
+		k.box(Vector3(0.18, 1.3, 0.12), Vector3(0, y, z), DARK)
+		for e: float in [-0.8, 0.8]:
+			k.box(Vector3(0.55, 0.18, 0.2), Vector3(0, y + e, z), WARM_STONE)
+	for i in 24:  # cachorros de pedra segurando o coroamento
+		k.xf = keep * Transform3D(Basis(Vector3.UP, TAU * i / 24.0), Vector3.ZERO)
+		k.box(Vector3(0.34, 0.34, 0.85), Vector3(0, TALL + 0.85, 4.8), WARM_STONE.darkened(0.1))
+		k.box(Vector3(0.34, 0.34, 0.45), Vector3(0, TALL + 0.5, 4.6), WARM_STONE.darkened(0.2))
+	for i in 28:  # cordao no meio da torre
+		k.xf = keep * Transform3D(Basis(Vector3.UP, TAU * i / 28.0), Vector3.ZERO)
+		k.box(Vector3(1.1, 0.3, 0.24), Vector3(0, 9.6, 4.75), WARM_STONE.darkened(0.12))
+	k.xf = keep
+	_flag(k, Vector3(0, TALL + 2.2, 0))
+	# entrada no alto, com patamar e escada de madeira
+	k.box(Vector3(3.0, 0.2, 1.7), Vector3(-0.2, -0.1, 5.7), BEAM.lightened(0.15))
+	for i in 12:
+		k.box(Vector3(0.42, 0.12, 1.3), Vector3(-1.9 - i * 0.36, -0.2 - i * 0.3, 5.9), BEAM.lightened(0.15))
+	_stroke(k, Vector2(-1.8, 0.0), Vector2(-6.0, -3.5), 6.55, 0.1, 0.1, BEAM)
+	for x: float in [-1.6, 1.2]:
+		k.box(Vector3(0.22, 5.0, 0.22), Vector3(x, -2.6, 6.45), BEAM)
+		k.box(Vector3(0.1, 1.0, 0.1), Vector3(x, 0.5, 6.45), BEAM)
+	k.box(Vector3(2.9, 0.1, 0.1), Vector3(-0.2, 1.0, 6.45), BEAM)
 
 
 # ------------------------------------------------------------------ abadia
@@ -1408,9 +1562,29 @@ func _abadia(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	for i in 8:  # contrafortes altos
 		var x := lerpf(-w / 2 + 0.7, w / 2 - 0.7, i / 7.0)
 		k.box(Vector3(1.0, H + 3.0, 1.5), Vector3(x, H / 2 - 2.6, l / 2 + 0.6), PALE.lightened(0.02))
+		# pinaculo no alto do contraforte
+		k.box(Vector3(0.62, 1.1, 0.62), Vector3(x, H - 0.55, l / 2 + 0.9), WARM_STONE)
+		k.cone(0.55, 0.0, 1.5, Vector3(x, H, l / 2 + 0.9), WARM_STONE.darkened(0.12), 4)
+		k.box(Vector3(1.16, 0.22, 1.7), Vector3(x, 6.4, l / 2 + 0.62), WARM_STONE)
 		if i < 7:
-			k.box(Vector3(1.0, 3.0, 0.2), Vector3(x + (w - 1.4) / 14.0, H * 0.72, l / 2 + 0.04), DARK)
-			k.box(Vector3(0.8, 1.4, 0.2), Vector3(x + (w - 1.4) / 14.0, H * 0.32, l / 2 + 0.04), DARK)
+			var mid := x + (w - 1.4) / 14.0
+			if i == 3:
+				_portal(k, mid, l / 2)
+				_rose(k, mid, 10.8, l / 2, 1.05, WARM_STONE)
+			else:
+				var glass: Color = [Color(0.3, 0.07, 0.07, 1.0), Color(0.09, 0.19, 0.12, 1.0), Color(0.46, 0.28, 0.07, 1.0)][i % 3]
+				_window_arch(k, mid, 8.6, l / 2, 1.1, 4.2, glass, WARM_STONE)
+				_window_arch(k, mid, 3.4, l / 2, 0.8, 2.0, DARK, WARM_STONE)
+	for x: float in [-4.0, 4.0]:  # cruzes de pedra na cumeeira
+		k.box(Vector3(0.24, 1.7, 0.24), Vector3(x, H + 7.8, 0), WARM_STONE)
+		k.box(Vector3(0.24, 0.24, 1.0), Vector3(x, H + 8.2, 0), WARM_STONE)
+	# fundo da igreja: rosacea grande, janelas e porta lateral
+	k.xf = at * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(w / 2, 0, 0))
+	_rose(k, 0.0, 10.4, 0.0, 2.2, WARM_STONE)
+	for x: float in [-5.4, 5.4]:
+		_window_arch(k, x, 6.6, 0.0, 1.2, 4.4, Color(0.09, 0.19, 0.12, 1.0), WARM_STONE)
+	_window_arch(k, 0.0, 0.0, 0.0, 1.7, 3.4, SHUTTERS[3], WARM_STONE)
+	k.xf = at
 	# corpo baixo e torreao redondo que ligam a igreja ao claustro
 	_mass(k, at, Vector3(8.0, 14.0, 13.0), Vector3(-w / 2 - 3.6, 3.0, 0.5), PALE.lightened(0.04))
 	k.xf = at * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-w / 2 - 3.6, 10.0, 0.5))
@@ -1421,8 +1595,24 @@ func _abadia(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	k.cone(2.6, 2.4, 19.0, t, PALE.lightened(0.06), 14)
 	k.cone(3.1, 0.0, 5.6, t + Vector3.UP * 19.0, TILE_B, 14)
 	_solid_round(at * t, 2.5, 19.0)
-	for y: float in [8.0, 13.0]:
-		k.box(Vector3(0.6, 1.5, 0.2), t + Vector3(0, y, 2.5), DARK)
+	for y: float in [7.2, 12.2]:
+		_window_arch(k, t.x, t.y + y + 4.0, t.z + 2.44, 0.6, 1.7, DARK, WARM_STONE)
+
+
+## Portal de igreja: porta de duas folhas dentro de tres arcos, um dentro do outro.
+func _portal(k: MeshKit, x: float, z: float) -> void:
+	_arch_fill(k, x, 0.0, 2.6, z + 0.06, 1.0, 1.0, SHUTTERS[3])
+	k.box(Vector3(0.08, 4.2, 0.03), Vector3(x, 2.1, z + 0.09), IRON_DARK)
+	for y: float in [0.5, 1.5, 2.5]:
+		k.box(Vector3(1.9, 0.1, 0.03), Vector3(x, y, z + 0.09), IRON_DARK)
+	for i in 3:
+		var half := 1.0 + i * 0.24
+		var out := z + 0.1 + i * 0.22
+		_arch_stones(k, x, 2.6, out, half, 1.0, 0.24, 0.24, WARM_STONE.darkened(0.14 - i * 0.07))
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.24, 2.6, 0.24), Vector3(x + s * (half + 0.12), 1.3, out), WARM_STONE.darkened(0.14 - i * 0.07))
+	for i in 3:  # degraus
+		k.box(Vector3(3.6 - i * 0.4, 0.14, 0.5), Vector3(x, -0.3 + i * 0.14, z + 1.5 - i * 0.4), WARM_STONE.darkened(0.2))
 
 
 func _claustro(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
@@ -1453,13 +1643,26 @@ func _claustro(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	k.xf = at
 	# muro de arrimo com arcos cegos, embaixo da ala da frente
 	for i in 9:
-		k.box(Vector3(2.0, 3.0, 0.15), Vector3(lerpf(-11.5, 11.5, i / 8.0), -2.2, l / 2 + 0.02), DARK)
+		var x := lerpf(-11.5, 11.5, i / 8.0)
+		_arch_fill(k, x, -3.6, -1.5, l / 2 + 0.03, 0.95, 0.0, DARK)
+		_arch_stones(k, x, -1.5, l / 2 + 0.06, 0.95, 0.0, 0.28, 0.2, WARM_STONE)
+		for e: float in [-1.09, 1.09]:
+			k.box(Vector3(0.28, 2.1, 0.2), Vector3(x + e, -2.55, l / 2 + 0.06), WARM_STONE)
+		if i % 2 == 0:  # grade de ferro
+			for e: float in [-0.6, -0.2, 0.2, 0.6]:
+				k.box(Vector3(0.07, 2.7, 0.05), Vector3(x + e, -2.25, l / 2 + 0.08), IRON_DARK)
 	# jardim
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			k.box(Vector3(6.6, 0.9, 4.4), Vector3(2.5 + sx * 4.4, 0.45, -0.4 + sz * 3.2), Color(0.24, 0.36, 0.15, 0.0))
-			k.box(Vector3(4.8, 0.95, 2.6), Vector3(2.5 + sx * 4.4, 0.45, -0.4 + sz * 3.2), Color(0.34, 0.46, 0.2, 0.0))
-	k.cone(1.4, 1.4, 0.7, Vector3(2.5, 0, -0.4), col, 10)
+			# canteiro de terra com borda de pedra
+			var mid := Vector3(2.5 + sx * 4.4, 0, -0.4 + sz * 3.2)
+			k.box(Vector3(6.2, 0.28, 4.0), mid + Vector3.UP * 0.14, Color(0.25, 0.17, 0.1, 0.1))
+			for e: float in [-1.0, 1.0]:
+				k.box(Vector3(6.5, 0.42, 0.25), mid + Vector3(0, 0.21, e * 2.1), WARM_STONE)
+				k.box(Vector3(0.25, 0.42, 4.0), mid + Vector3(e * 3.12, 0.21, 0), WARM_STONE)
+			_solid(at, Vector3(6.5, 0.5, 4.4), mid + Vector3.UP * 0.2)
+	k.box(Vector3(15.6, 0.04, 1.9), Vector3(2.5, 0.02, -0.4), Color(0.72, 0.66, 0.52, 0.3))  # caminhos
+	k.box(Vector3(1.9, 0.05, 11.0), Vector3(2.5, 0.025, -0.4), Color(0.72, 0.66, 0.52, 0.3))
 	# torre dos sinos entre o claustro e a igreja
 	var t := Vector3(w / 2 - 1.0, 0, -4.5)
 	const TALL := 21.0
@@ -1471,6 +1674,20 @@ func _claustro(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	k.box(Vector3(6.0, 4.6, 0.7), t + Vector3.UP * (TALL - 2.4), col)
 	k.box(Vector3(7.0, 0.7, 7.0), t + Vector3.UP * TALL, col.lightened(0.05))
 	Castle.crown(k, t + Vector3.UP * (TALL + 0.3), 7.0, 7.0, col)
+	k.box(Vector3(6.7, 0.35, 6.7), t + Vector3.UP * (TALL - 4.9), WARM_STONE)
+	# sinos de bronze nos quatro vaos, e os arcos por cima deles
+	var keep := k.xf
+	for i in 4:
+		k.xf = keep * Transform3D(Basis(Vector3.UP, i * PI / 2), t)
+		for x: float in [-1.15, 1.15]:
+			var bronze := Color(0.45, 0.31, 0.13, 1.0)
+			k.box(Vector3(1.9, 0.22, 0.22), Vector3(x, TALL - 1.0, 2.7), BEAM)
+			k.cone(0.55, 0.36, 0.3, Vector3(x, TALL - 2.6, 2.7), bronze, 10)
+			k.cone(0.36, 0.22, 0.75, Vector3(x, TALL - 2.3, 2.7), bronze.darkened(0.08), 10)
+			k.cone(0.22, 0.05, 0.3, Vector3(x, TALL - 1.55, 2.7), bronze, 10)
+			k.box(Vector3(0.1, 0.45, 0.1), Vector3(x, TALL - 2.75, 2.7), IRON_DARK)
+			_arch_stones(k, x, TALL - 1.6, 3.2, 0.88, 0.0, 0.3, 0.3, WARM_STONE)
+	k.xf = keep
 
 
 # ------------------------------------------------------------------ orla e ponte

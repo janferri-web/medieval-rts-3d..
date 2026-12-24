@@ -12,6 +12,7 @@ const CLOTH := Color(0.47, 0.37, 0.23, 1.0)
 const LEAF := Color(0.2, 0.34, 0.14, 1.0)
 const MOSS := Color(0.26, 0.33, 0.14, 1.0)
 const BEAM_DARK := Color(0.16, 0.1, 0.06, 1.0)
+const WARM := Color(0.66, 0.55, 0.4, 0.5)
 
 const NET := """
 shader_type spatial;
@@ -81,6 +82,13 @@ func setup(map: Abrigo) -> void:
 	_tavern()
 	_warehouse()
 	_stable()
+	_stair_way()
+	_townhall()
+	_manor()
+	_training_yard()
+	_keep()
+	_abbey()
+	_cloister()
 	_flush()
 
 
@@ -1384,20 +1392,7 @@ func _smithy() -> void:
 	v._solid(at, Vector3(0.9, 1.0, 1.0), f + Vector3(0, -0.2, 0))
 	# cavalete de armas
 	var r := Vector3(-3.7, 0, 3.3)
-	for e: float in [-1.0, 1.0]:
-		k.box(Vector3(0.1, 1.15, 0.45), r + Vector3(e * 0.85, 0.57, 0), WOOD)
-	for y: float in [0.3, 0.95]:
-		k.box(Vector3(1.8, 0.08, 0.08), r + Vector3(0, y, 0.18), WOOD.darkened(0.2))
-	for i in 6:
-		var q := r + Vector3(-0.66 + i * 0.26, 0, 0.26)
-		k.box(Vector3(0.06, 0.78, 0.015), q + Vector3(0, 0.55, 0), STEEL)
-		k.box(Vector3(0.2, 0.035, 0.035), q + Vector3(0, 0.96, 0), IRON)
-		k.box(Vector3(0.035, 0.18, 0.035), q + Vector3(0, 1.07, 0), LEATHER)
-		k.box(Vector3(0.06, 0.06, 0.06), q + Vector3(0, 1.19, 0), IRON)
-	for i in 3:
-		var q := r + Vector3(1.05 + i * 0.12, 0, -0.2)
-		rod(k, q, q + Vector3(0.05, 2.0, -0.2), 0.045, WOOD)
-		k.cone(0.06, 0.0, 0.26, q + Vector3(0.05, 1.98, -0.2), STEEL, 5)
+	rack(k, r)
 	v._solid(at, Vector3(2.2, 1.2, 0.6), r + Vector3(0.1, 0.6, 0.1))
 	# ferraduras e tenazes na parede
 	for i in 7:
@@ -1606,3 +1601,482 @@ func _stable() -> void:
 		var p: Vector3 = at * Vector3(rnd.randf_range(-6.0, 5.0), 0, rnd.randf_range(2.4, 4.0))
 		chicken(Vector3(p.x, maxf(v.ground(p.x, p.z), at.origin.y), p.z), rnd.randf() * TAU, [Color(0.78, 0.72, 0.6, 1.0), Color(0.45, 0.24, 0.1, 1.0), Color(0.12, 0.1, 0.09, 1.0)][i % 3])
 	_note("estabulo", at.origin)
+
+
+# ------------------------------------------------------------------ o alto da vila
+
+const BRONZE := Color(0.45, 0.31, 0.13, 1.0)
+const CRIMSON := Color(0.42, 0.07, 0.07, 1.0)
+const OCHRE_CLOTH := Color(0.66, 0.45, 0.12, 1.0)
+const GREY := Color(0.55, 0.52, 0.47, 0.5)
+## O caminho da escadaria: [x, d], como nas ruas do Abrigo.
+const STAIR := [[2.0, 42.0], [4.0, 51.0], [14.0, 57.0], [18.0, 62.0], [9.0, 71.0], [6.5, 80.0], [7.5, 88.0]]
+
+
+## Estandarte pendurado numa vara, com o brasao da ponte (sem letras).
+func banner(t: Transform3D, high: float, col: Color) -> void:
+	var k := _kit(t.origin.x, t.origin.z)
+	k.xf = t
+	k.box(Vector3(1.05, 0.07, 0.07), Vector3(0, 0, 0.1), IRON)
+	k.box(Vector3(0.86, high, 0.04), Vector3(0, -high / 2.0, 0.1), col)
+	for s: float in [-1.0, 1.0]:  # as duas pontas
+		k.tri(Vector3(s * 0.43, -high, 0.12), Vector3(0, -high, 0.12), Vector3(s * 0.34, -high - 0.45, 0.12), Vector3.BACK, col)
+		k.tri(Vector3(s * 0.43, -high, 0.08), Vector3(0, -high, 0.08), Vector3(s * 0.34, -high - 0.45, 0.08), Vector3.FORWARD, col)
+	_crest(k, Vector3(0, -high * 0.42, 0.135), 0.62, OCHRE_CLOTH if col != OCHRE_CLOTH else CRIMSON)
+	k.xf = Transform3D.IDENTITY
+
+
+## O brasao: uma ponte de tres arcos e uma torre.
+func _crest(k: MeshKit, p: Vector3, size: float, col: Color) -> void:
+	k.box(Vector3(size, size * 0.14, 0.02), p, col)
+	for i in 4:
+		k.box(Vector3(size * 0.09, size * 0.24, 0.02), p + Vector3((i - 1.5) * size * 0.303, -size * 0.18, 0), col)
+	k.box(Vector3(size * 0.22, size * 0.46, 0.02), p + Vector3(0, size * 0.3, 0), col)
+	for i in 3:
+		k.box(Vector3(size * 0.07, size * 0.09, 0.02), p + Vector3((i - 1) * size * 0.09, size * 0.57, 0), col)
+
+
+## Escudo redondo de madeira, pendurado (a frente e +z).
+func shield(k: MeshKit, p: Vector3, r: float, col: Color) -> void:
+	disc(k, p, r, 0.07, col, 0.0)
+	disc(k, p + Vector3(0, 0, 0.04), r * 0.3, 0.05, STEEL, 0.0)
+	for i in 10:
+		var a := TAU * i / 10.0
+		var b := TAU * (i + 1) / 10.0
+		rod(k, p + Vector3(cos(a) * r, sin(a) * r, 0.04), p + Vector3(cos(b) * r, sin(b) * r, 0.04), 0.06, IRON)
+
+
+## Braseiro de ferro em tripe, aceso.
+func brazier(p: Vector3) -> void:
+	var k := _kit(p.x, p.z)
+	for i in 3:
+		var a := TAU * i / 3.0
+		rod(k, p + Vector3(cos(a), 0, sin(a)) * 0.34, p + Vector3(cos(a) * 0.14, 0.92, sin(a) * 0.14), 0.05, IRON)
+	k.cone(0.16, 0.34, 0.24, p + Vector3.UP * 0.9, IRON, 10)
+	var hot := _fire(p)
+	for i in 7:
+		var a := i * 2.4
+		ball(hot, p + Vector3(cos(a) * 0.16, 1.14, sin(a) * 0.16), 0.08, Color.WHITE, 0.6, 5)
+		hot.cone(0.08, 0.0, rnd.randf_range(0.2, 0.5), p + Vector3(cos(a) * 0.11, 1.14, sin(a) * 0.11), Color.WHITE, 5)
+	v._solid_round(p, 0.3, 1.1)
+	_note("braseiro", p)
+
+
+## Cavalete com espadas e lancas, na origem da malha.
+func rack(k: MeshKit, r: Vector3) -> void:
+	for e: float in [-1.0, 1.0]:
+		k.box(Vector3(0.1, 1.15, 0.45), r + Vector3(e * 0.85, 0.57, 0), WOOD)
+	for y: float in [0.3, 0.95]:
+		k.box(Vector3(1.8, 0.08, 0.08), r + Vector3(0, y, 0.18), WOOD.darkened(0.2))
+	for i in 6:
+		var q := r + Vector3(-0.66 + i * 0.26, 0, 0.26)
+		k.box(Vector3(0.06, 0.78, 0.015), q + Vector3(0, 0.55, 0), STEEL)
+		k.box(Vector3(0.2, 0.035, 0.035), q + Vector3(0, 0.96, 0), IRON)
+		k.box(Vector3(0.035, 0.18, 0.035), q + Vector3(0, 1.07, 0), LEATHER)
+		k.box(Vector3(0.06, 0.06, 0.06), q + Vector3(0, 1.19, 0), IRON)
+	for i in 3:
+		var q := r + Vector3(1.05 + i * 0.12, 0, -0.2)
+		rod(k, q, q + Vector3(0.05, 2.0, -0.2), 0.045, WOOD)
+		k.cone(0.06, 0.0, 0.26, q + Vector3(0.05, 1.98, -0.2), STEEL, 5)
+
+
+## Boneco de treino: poste, bracos, corpo de palha e um elmo velho.
+func dummy(p: Vector3, yaw: float) -> void:
+	var k := _kit(p.x, p.z)
+	k.xf = Transform3D(Basis(Vector3.UP, yaw), p)
+	k.box(Vector3(0.9, 0.12, 0.14), Vector3(0, 0.06, 0), WOOD.darkened(0.3))
+	k.box(Vector3(0.14, 0.12, 0.9), Vector3(0, 0.06, 0), WOOD.darkened(0.3))
+	k.box(Vector3(0.13, 1.7, 0.13), Vector3(0, 0.85, 0), WOOD)
+	k.box(Vector3(1.1, 0.09, 0.09), Vector3(0, 1.38, 0), WOOD)
+	var hay := Color(0.86, 0.69, 0.3, 0.6)
+	k.cone(0.24, 0.3, 0.45, Vector3(0, 0.82, 0), hay.darkened(0.1), 9)
+	k.cone(0.3, 0.19, 0.3, Vector3(0, 1.27, 0), hay, 9)
+	for y: float in [0.92, 1.22]:
+		k.cone(0.31, 0.31, 0.05, Vector3(0, y, 0), ROPE.darkened(0.2), 9)
+	ball(k, Vector3(0, 1.74, 0), 0.16, CLOTH, 1.1)
+	k.cone(0.19, 0.17, 0.09, Vector3(0, 1.8, 0), IRON, 10)
+	k.cone(0.17, 0.04, 0.14, Vector3(0, 1.89, 0), STEEL.darkened(0.4), 10)
+	shield(k, Vector3(-0.56, 1.26, 0.1), 0.24, CRIMSON.darkened(0.2))
+	for i in 3:  # golpes e uma flecha cravada
+		k.box(Vector3(0.3, 0.025, 0.02), Vector3(rnd.randf_range(-0.08, 0.08), rnd.randf_range(1.0, 1.4), 0.29), BEAM_DARK, 0.0, rnd.randf_range(-0.8, 0.8))
+	rod(k, Vector3(0.08, 1.12, 0.24), Vector3(0.2, 1.2, 0.85), 0.022, WOOD)
+	straw(k, Vector3(0, 0, 0), 0.6, 26)
+	k.xf = Transform3D.IDENTITY
+	v._solid_round(p, 0.32, 1.8)
+	_note("boneco", p)
+
+
+## Oratorio de beira de caminho: nicho de pedra, cruz e uma vela.
+func shrine(p: Vector3, yaw: float) -> void:
+	var k := _kit(p.x, p.z)
+	var t := Transform3D(Basis(Vector3.UP, yaw), p)
+	k.xf = t
+	k.box(Vector3(1.1, 0.25, 0.8), Vector3(0, 0.05, 0), GREY.darkened(0.15))
+	k.box(Vector3(0.7, 0.9, 0.5), Vector3(0, 0.55, 0), GREY)
+	k.box(Vector3(0.84, 0.12, 0.64), Vector3(0, 1.04, 0), GREY.lightened(0.1))
+	for s: float in [-0.3, 0.3]:
+		k.box(Vector3(0.14, 0.72, 0.5), Vector3(s, 1.46, 0), GREY)
+	k.box(Vector3(0.5, 0.72, 0.1), Vector3(0, 1.46, -0.2), BEAM_DARK)
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.56, 0.1, 0.66), Vector3(s * 0.21, 1.98, 0), Color(0.5, 0.28, 0.2, 0.8), 0.0, -s * 0.6)
+	k.box(Vector3(0.08, 0.42, 0.08), Vector3(0, 2.38, 0), GREY.lightened(0.1))
+	k.box(Vector3(0.28, 0.08, 0.08), Vector3(0, 2.46, 0), GREY.lightened(0.1))
+	k.cone(0.045, 0.045, 0.16, Vector3(0, 1.1, 0.05), Color(0.85, 0.8, 0.66, 1.0), 6)
+	k.xf = Transform3D.IDENTITY
+	_fire(p).cone(0.035, 0.0, 0.1, t * Vector3(0, 1.26, 0.05), Color.WHITE, 5)
+	for i in 6:
+		tuft(t * Vector3(rnd.randf_range(-0.7, 0.7), 0, rnd.randf_range(0.2, 0.6)), rnd.randf_range(0.7, 1.2))
+	v._solid(t, Vector3(0.9, 1.9, 0.7), Vector3(0, 0.95, 0))
+	_note("oratorio", p)
+
+
+## Poco com telhadinho, corda e balde.
+func well(p: Vector3, yaw: float) -> void:
+	var k := _kit(p.x, p.z)
+	var t := Transform3D(Basis(Vector3.UP, yaw), p)
+	k.xf = t
+	for i in 10:
+		var a := TAU * i / 10.0
+		k.box(Vector3(0.55, 0.8, 0.26), Vector3(cos(a) * 0.75, 0.4, sin(a) * 0.75), GREY.darkened(0.08 * (i % 2)), PI / 2 - a)
+		k.box(Vector3(0.58, 0.1, 0.34), Vector3(cos(a) * 0.76, 0.84, sin(a) * 0.76), GREY.lightened(0.12), PI / 2 - a)
+	k.cone(0.66, 0.66, 0.04, Vector3(0, 0.5, 0), Color(0.06, 0.12, 0.14, 1.0), 12)
+	for s: float in [-0.95, 0.95]:
+		k.box(Vector3(0.14, 2.2, 0.14), Vector3(s, 1.1, 0), WOOD.darkened(0.2))
+	k.box(Vector3(2.0, 0.14, 0.14), Vector3(0, 1.85, 0), WOOD)
+	for s: float in [-1.0, 1.0]:
+		var keep := k.xf
+		k.xf = keep * Transform3D(Basis(Vector3.RIGHT, s * 0.6), Vector3(0, 2.3, s * 0.32))
+		k.box(Vector3(2.4, 0.08, 0.85), Vector3.ZERO, Color(0.5, 0.28, 0.2, 0.8))
+		k.xf = keep
+	rod(k, Vector3(0.1, 1.8, 0), Vector3(0.1, 1.2, 0), 0.025, ROPE)
+	k.cone(0.13, 0.17, 0.26, Vector3(0.1, 0.94, 0), WOOD.lightened(0.15), 9)
+	k.xf = Transform3D.IDENTITY
+	v._solid_round(p, 0.95, 0.95)
+	_note("poco", p)
+
+
+func _stair_way() -> void:
+	var pts: Array[Vector2] = []
+	for e: Array in STAIR:
+		pts.append(Vector2(e[0], -e[1]))
+	var gone := 0.0
+	var last := [null, null]
+	var step := 0
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		var along := (b - a).normalized()
+		var side := Vector2(-along.y, along.x)
+		while gone < a.distance_to(b):
+			var q := a + along * gone
+			var mid := v.ground(q.x, q.y)
+			for s in 2:
+				var o := q + side * (2.85 if s == 0 else -2.85)
+				var p := _on_ground(o.x, o.y)
+				if absf(p.y - mid) > 1.3 or blocked(p, 0.3):
+					last[s] = null
+					continue
+				if step % 5 == 2 and s == (step / 5) % 2:
+					lamp(p, atan2(q.x - o.x, q.y - o.y))
+					last[s] = null
+					continue
+				var k := _kit(p.x, p.z)
+				k.box(Vector3(0.26, 1.0, 0.26), p + Vector3.UP * 0.4, GREY.darkened(0.1), atan2(along.x, along.y))
+				k.cone(0.2, 0.0, 0.22, p + Vector3.UP * 0.9, GREY, 4)
+				v._solid(Transform3D.IDENTITY, Vector3(0.26, 1.1, 0.26), p + Vector3.UP * 0.45)
+				if last[s] != null and (last[s] as Vector3).distance_to(p) < 3.6:
+					line((last[s] as Vector3) + Vector3.UP * 0.82, p + Vector3.UP * 0.82, 0.14)
+				last[s] = p
+				_note("marco", p)
+				for n in 4:  # mato e pedras no pe
+					var r := o + Vector2(rnd.randf_range(-0.6, 0.6), rnd.randf_range(-0.6, 0.6)) - (q - o).normalized() * 0.5
+					tuft(_on_ground(r.x, r.y), rnd.randf_range(0.6, 1.3))
+				if rnd.randf() < 0.35:
+					var r := o - (q - o).normalized() * 0.8
+					stone_bit(_on_ground(r.x, r.y), rnd.randf_range(0.15, 0.32))
+			step += 1
+			gone += 2.8
+		gone -= a.distance_to(b)
+	# oratorios no caminho, onde couber ao lado
+	for e: Array in [[1, 0.35], [2, 0.6], [4, 0.45], [5, 0.3]]:
+		var a := pts[e[0]]
+		var b := pts[e[0] + 1]
+		var q := a.lerp(b, e[1])
+		var along := (b - a).normalized()
+		for s: float in [1.0, -1.0]:
+			var o := q + Vector2(-along.y, along.x) * s * 3.9
+			var p := _on_ground(o.x, o.y)
+			if absf(p.y - v.ground(q.x, q.y)) < 1.5 and not blocked(p, 0.6):
+				shrine(p, atan2(q.x - o.x, q.y - o.y))
+				break
+	# o arco do comeco da subida, com os estandartes
+	var a := pts[0]
+	var b := pts[1]
+	var along := (b - a).normalized()
+	var side := Vector2(-along.y, along.x)
+	var q := a.lerp(b, 0.45)
+	var y := v.ground(q.x, q.y)
+	var turn := Transform3D(Basis(Vector3.UP, atan2(-along.x, -along.y)), Vector3(q.x, y, q.y))
+	var k := _kit(q.x, q.y)
+	k.xf = turn
+	for s: float in [-3.25, 3.25]:
+		k.box(Vector3(0.9, 5.4, 0.9), Vector3(s, 2.2, 0), GREY)
+		k.box(Vector3(1.15, 0.3, 1.15), Vector3(s, 4.3, 0), GREY.lightened(0.12))
+		v._solid(turn, Vector3(0.9, 5.4, 0.9), Vector3(s, 2.2, 0))
+	for i in 17:
+		var t := PI * i / 16.0
+		k.box(Vector3(0.72, 0.62, 0.86), Vector3(-cos(t) * 3.25, 4.55 + sin(t) * 1.35, 0), GREY.darkened(0.1 * (i % 2)), 0.0, atan2(cos(t) * 1.35, sin(t) * 3.25))
+	k.box(Vector3(0.2, 0.9, 0.2), Vector3(0, 6.6, 0), GREY.lightened(0.1))
+	k.box(Vector3(0.6, 0.18, 0.18), Vector3(0, 6.75, 0), GREY.lightened(0.1))
+	k.xf = Transform3D.IDENTITY
+	for s: float in [-3.25, 3.25]:
+		banner(turn * Transform3D(Basis.IDENTITY, Vector3(s, 3.9, 0.45)), 2.0, CRIMSON)
+		wall_torch(turn * Transform3D(Basis(Vector3.UP, -PI / 2 if s > 0.0 else PI / 2), Vector3(s - signf(s) * 0.47, 2.2, 0)))
+	ivy(turn * Vector3(-3.3, 4.9, 0.55), turn.basis.z, 1.2, 2.2)
+
+
+## Piso de lajes: fileiras de pedras com tamanhos e tons variados.
+func paving(k: MeshKit, w: float, l: float, p: Vector3) -> void:
+	var rows := maxi(2, roundi(l / 0.65))
+	for j in rows:
+		var x := -w / 2.0
+		while x < w / 2.0 - 0.05:
+			var long := minf(rnd.randf_range(0.6, 1.2), w / 2.0 - x)
+			k.box(Vector3(long - 0.05, 0.08, l / rows - 0.05), p + Vector3(x + long / 2.0, rnd.randf_range(-0.008, 0.008), (j + 0.5) * l / rows - l / 2.0), STONE.darkened(rnd.randf_range(0.02, 0.22)))
+			x += long
+
+
+func _townhall() -> void:
+	var s := _shop("prefeitura")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	var front := 5.5
+	for x: float in [-6.0, -3.0, 3.0, 6.0]:
+		banner(at * Transform3D(Basis.IDENTITY, Vector3(x, 10.3, front + 0.22)), 2.9 if absf(x) > 4.0 else 2.4, CRIMSON if absf(x) > 4.0 else OCHRE_CLOTH)
+	k.xf = at
+	paving(k, 20.4, 3.9, Vector3(0, 0.02, front - 1.7))
+	# brasao grande entre as janelas do meio
+	k.box(Vector3(1.5, 1.7, 0.14), Vector3(0, 8.0, front + 0.08), WARM)
+	k.tri(Vector3(-0.75, 7.15, front + 0.15), Vector3(0.75, 7.15, front + 0.15), Vector3(0, 6.55, front + 0.15), Vector3.BACK, WARM)
+	k.box(Vector3(1.24, 1.44, 0.04), Vector3(0, 8.02, front + 0.17), CRIMSON)
+	_crest(k, Vector3(0, 7.85, front + 0.2), 1.0, OCHRE_CLOTH)
+	# quadro de avisos, balanca de pesar e bancos, debaixo da arcada
+	var back := 2.12
+	k.box(Vector3(1.7, 1.2, 0.1), Vector3(3.2, 1.75, back + 0.06), WOOD)
+	for i in 6:
+		k.box(Vector3(0.38, 0.46, 0.02), Vector3(2.62 + (i % 3) * 0.55 + rnd.randf_range(-0.06, 0.06), 2.0 - (i / 3) * 0.54, back + 0.13), Color(0.78, 0.68, 0.46, 0.6).darkened(rnd.randf_range(0.0, 0.2)), 0.0, rnd.randf_range(-0.12, 0.12))
+	var scale_at := Vector3(-3.4, 0, 3.0)
+	k.box(Vector3(0.14, 2.0, 0.14), scale_at + Vector3.UP * 1.0, IRON)
+	rod(k, scale_at + Vector3(-0.75, 1.95, 0), scale_at + Vector3(0.75, 2.05, 0), 0.07, IRON)
+	for e: float in [-0.75, 0.75]:
+		var y := 1.95 if e < 0.0 else 2.05
+		for f: float in [-0.25, 0.25]:
+			rod(k, scale_at + Vector3(e, y, 0), scale_at + Vector3(e + f, y - 0.8, 0), 0.015, IRON)
+		k.cone(0.2, 0.32, 0.08, scale_at + Vector3(e, y - 0.88, 0), BRONZE, 10)
+	v._solid(at, Vector3(1.9, 2.0, 0.6), scale_at + Vector3.UP)
+	# cepo de castigo, do lado da torre de ca
+	var st := Vector3(-11.6, 0, 3.4)
+	k.box(Vector3(2.0, 0.3, 1.2), st + Vector3.UP * 0.05, WOOD.darkened(0.3))
+	for e: float in [-0.75, 0.75]:
+		k.box(Vector3(0.18, 1.4, 0.18), st + Vector3(e, 0.8, 0), WOOD.darkened(0.15))
+	for y: float in [1.06, 1.36]:
+		k.box(Vector3(1.6, 0.28, 0.1), st + Vector3(0, y, 0), WOOD)
+	for e: float in [-0.42, 0.0, 0.42]:
+		disc(k, st + Vector3(e, 1.21, 0.055), 0.14 if e == 0.0 else 0.08, 0.012, BEAM_DARK, 0.0)
+	v._solid(at, Vector3(1.8, 1.5, 0.6), st + Vector3.UP * 0.75)
+	k.xf = Transform3D.IDENTITY
+	for x: float in [-7.0, -2.3, 2.3, 7.0]:
+		lantern(at * Vector3(x, 4.3, 4.1))
+	for x: float in [1.9, -1.9]:
+		wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(x, 2.4, back + 0.07)))
+	for x: float in [5.6, 7.8]:
+		var p: Vector3 = at * Vector3(x, 0, back + 0.7)
+		bench(Vector3(p.x, floor_y(p.x, p.z), p.z), 0.0)
+	for x: float in [-7.9, -7.15]:
+		_prop("r2_barril", Transform3D(at.basis, at * Vector3(x, 0, back + 0.6)))
+	v._solid(at, Vector3(1.5, 0.85, 0.7), Vector3(-7.5, 0.42, back + 0.6))
+	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(-9.6, 3.6, front + 0.07)), 2)
+	_note("prefeitura", at.origin)
+
+
+func _manor() -> void:
+	var s := _shop("sobrado")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	var front := 4.5
+	for x: float in [-2.8, -0.9, 1.0, 2.9, 4.2]:
+		flower_box(k, at * Vector3(x + 0.3, 6.6, front + 1.92), [Color(0.72, 0.16, 0.12, 1.0), Color(0.86, 0.62, 0.14, 1.0)][absi(int(x)) % 2])
+	k.xf = at
+	paving(k, 2.4, 1.8, Vector3(0, 0.0, front + 0.9))
+	banner(at * Transform3D(Basis.IDENTITY, Vector3(-5.0, 5.3, front + 0.14)), 2.0, OCHRE_CLOTH)
+	for x: float in [-1.45, 1.45]:
+		wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(x, 2.2, front + 0.07)))
+	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(5.0, 3.9, front + 0.07)), 1)
+	ivy(at * Vector3(-8.6, 6.0, 4.42), at.basis.z, 3.4, 3.6)
+	ivy(at * Vector3(4.9, 4.4, front + 0.1), at.basis.z, 1.2, 4.0)
+	for x: float in [-1.6, 1.7, -4.7]:
+		var p: Vector3 = at * Vector3(x, 0, front + 0.55)
+		pot(Vector3(p.x, v.ground(p.x, p.z), p.z), rnd.randf_range(1.0, 1.3), Color(0.7, 0.14, 0.2, 1.0))
+	var w: Vector3 = at * Vector3(7.4, 0, 3.2)
+	w.y = v.ground(w.x, w.z)
+	well(w, -0.3)
+	var p: Vector3 = at * Vector3(-7.6, 0, 5.4)
+	woodpile(Vector3(p.x, v.ground(p.x, p.z), p.z), -0.3)
+	_note("sobrado", at.origin)
+
+
+func _training_yard() -> void:
+	var at: Transform3D = v.built["arena"]
+	var c := at.origin
+	var on := func(a: float, r: float) -> Vector3:
+		var p := c + Vector3(sin(a) * r, 0, cos(a) * r)
+		return Vector3(p.x, v.ground(p.x, p.z), p.z)
+	for e: Array in [[0.2, 8.0], [0.75, 9.5], [-0.45, 8.6], [-1.1, 10.0]]:
+		var p: Vector3 = on.call(e[0], e[1])
+		dummy(p, atan2(c.x - p.x, c.z - p.z) + rnd.randf_range(-0.3, 0.3))
+	for a: float in [0.05, -1.6, -0.8]:  # cavaletes de armas junto ao muro
+		var p: Vector3 = on.call(a, 12.6)
+		var k := _kit(p.x, p.z)
+		k.xf = Transform3D(Basis(Vector3.UP, a + PI), p)
+		rack(k, Vector3.ZERO)
+		k.xf = Transform3D.IDENTITY
+		v._solid(Transform3D(Basis(Vector3.UP, a + PI), p), Vector3(2.2, 1.2, 0.6), Vector3(0.1, 0.6, 0.1))
+		_note("armas", p)
+	for a: float in [1.2, -0.2, -1.95, 2.3]:
+		brazier(on.call(a, 12.0))
+	# escudos e estandartes na face de dentro do muro
+	for i in 9:
+		var a := -2.0 + i * 0.36
+		var p: Vector3 = c + Vector3(sin(a), 0, cos(a)) * 13.45
+		var t := Transform3D(Basis(Vector3.UP, a + PI), p)
+		if i % 2 == 0:
+			banner(t * Transform3D(Basis.IDENTITY, Vector3(0, 1.45, -0.02)), 0.95, CRIMSON)
+		else:
+			var k := _kit(p.x, p.z)
+			k.xf = t
+			shield(k, Vector3(0, 0.9, 0.06), 0.42, [CRIMSON, OCHRE_CLOTH, BEAM_DARK][(i / 2) % 3])
+			rod(k, Vector3(-0.5, 0.35, 0.03), Vector3(0.5, 1.45, 0.03), 0.05, STEEL)
+			rod(k, Vector3(0.5, 0.35, 0.03), Vector3(-0.5, 1.45, 0.03), 0.05, STEEL)
+			k.xf = Transform3D.IDENTITY
+	# estandartes nos pilares da entrada, do lado de fora
+	for s: float in [-0.27, 0.27]:
+		var a := 1.75 + s
+		var p: Vector3 = c + Vector3(sin(a), 0, cos(a)) * 14.7
+		banner(Transform3D(Basis(Vector3.UP, a), p + Vector3.UP * 4.6), 2.2, CRIMSON)
+		wall_torch(Transform3D(Basis(Vector3.UP, a), p + Vector3(0, 2.0, 0)))
+	# fardos, barris e flechas perdidas no chao
+	for e: Array in [[-2.25, 11.8], [-2.33, 10.6], [0.95, 12.4]]:
+		var p: Vector3 = on.call(e[0], e[1])
+		var k := _kit(p.x, p.z)
+		bale(k, p, e[0] + 0.3)
+		straw(k, p + Vector3.UP * 0.55, 0.3, 20, 0.03)
+		v._solid(Transform3D.IDENTITY, Vector3(1.0, 0.6, 0.7), p + Vector3.UP * 0.3, e[0] + 0.3)
+	for i in 14:
+		var p: Vector3 = on.call(PI + rnd.randf_range(-0.7, 0.7), rnd.randf_range(6.6, 9.4))
+		var k := _kit(p.x, p.z)
+		var lean := Vector3(rnd.randf_range(-0.2, 0.2), rnd.randf_range(0.35, 0.6), rnd.randf_range(0.15, 0.4))
+		rod(k, p, p + lean, 0.022, WOOD)
+		k.box(Vector3(0.09, 0.1, 0.012), p + lean, CRIMSON if i % 2 == 0 else FLOUR, atan2(lean.x, lean.z))
+	for i in 420:  # areia pisada, pedrisco
+		var p: Vector3 = on.call(rnd.randf() * TAU, sqrt(rnd.randf()) * 12.5)
+		var k := _kit(p.x, p.z)
+		k.box(Vector3(0.09, 0.035, 0.11) * rnd.randf_range(0.5, 1.4), p + Vector3.UP * 0.012, STONE.darkened(rnd.randf_range(0.2, 0.5)), rnd.randf() * TAU)
+	_note("arena", c)
+
+
+func _keep() -> void:
+	var at: Transform3D = v.built["torreao"]
+	banner(at * Transform3D(Basis(Vector3.UP, 0.42), Vector3(sin(0.42), 0, cos(0.42)) * 5.08 + Vector3.UP * 15.6), 3.6, CRIMSON)
+	banner(at * Transform3D(Basis(Vector3.UP, -0.42), Vector3(sin(-0.42), 0, cos(-0.42)) * 5.08 + Vector3.UP * 15.6), 3.6, CRIMSON)
+	wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(1.15, 1.9, 4.95)))
+	for a: float in [-1.35, 2.2]:
+		ivy(at * (Vector3(sin(a), 0, cos(a)) * 5.05 + Vector3.UP * 8.0), at.basis * Vector3(sin(a), 0, cos(a)), 2.4, 9.0)
+	for a: float in [0.9, 1.35, 1.8]:
+		var p: Vector3 = at * (Vector3(sin(a), 0, cos(a)) * 5.7)
+		p.y = v.ground(p.x, p.z)
+		if absf(p.y - at.origin.y) < 2.0:
+			_prop("r2_barril" if a < 1.5 else "r2_caixa_carga", Transform3D(at.basis * Basis(Vector3.UP, a), p))
+			v._solid_round(p, 0.36, 0.85)
+	_note("torreao", at.origin)
+
+
+func _abbey() -> void:
+	var at: Transform3D = v.built["abadia"]
+	var front := 8.5
+	for x: float in [-1.62, 1.62]:
+		wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(x, 2.4, front + 0.62)))
+	for x: float in [-5.06, 5.06]:
+		banner(at * Transform3D(Basis.IDENTITY, Vector3(x, 8.2, front + 0.14)), 3.0, OCHRE_CLOTH)
+	ivy(at * Vector3(-9.8, 8.0, front + 0.08), at.basis.z, 2.6, 7.0)
+	ivy(at * Vector3(8.6, 5.0, front + 0.08), at.basis.z, 2.0, 4.0)
+	# adro dos fundos: cemiterio pequeno e velas
+	var side := at * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(12.5, 0, 0))
+	for x: float in [-1.7, 1.7]:
+		wall_torch(side * Transform3D(Basis.IDENTITY, Vector3(x, 2.3, 0.07)))
+	for i in 10:
+		var p: Vector3 = at * Vector3(14.2 + (i % 2) * 1.6, 0, -6.0 + (i / 2) * 1.5 + rnd.randf_range(-0.2, 0.2))
+		p.y = v.ground(p.x, p.z)
+		if absf(p.y - at.origin.y) < 2.2 and not blocked(p, 0.1):
+			grave(p, PI / 2 + rnd.randf_range(-0.15, 0.15), i)
+	for i in 30:
+		var p: Vector3 = at * Vector3(rnd.randf_range(13.0, 17.5), 0, rnd.randf_range(-7.0, 3.0))
+		p.y = v.ground(p.x, p.z)
+		if not blocked(p, 0.1):
+			tuft(p, rnd.randf_range(0.7, 1.5))
+	_note("abadia", at.origin)
+
+
+## Lapide antiga: tres formas, todas tortas.
+func grave(p: Vector3, yaw: float, kind: int) -> void:
+	var k := _kit(p.x, p.z)
+	k.xf = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rnd.randf_range(-0.12, 0.12)), p)
+	var col := GREY.darkened(rnd.randf_range(0.05, 0.3))
+	match kind % 3:
+		0:  # cruz
+			k.box(Vector3(0.16, 1.1, 0.14), Vector3(0, 0.5, 0), col)
+			k.box(Vector3(0.6, 0.15, 0.14), Vector3(0, 0.78, 0), col)
+		1:  # arredondada
+			k.box(Vector3(0.6, 0.62, 0.14), Vector3(0, 0.3, 0), col)
+			disc(k, Vector3(0, 0.61, 0), 0.3, 0.14, col, 0.0)
+		_:  # laje inclinada
+			k.box(Vector3(0.7, 0.16, 1.2), Vector3(0, 0.1, 0), col)
+			k.box(Vector3(0.5, 0.5, 0.14), Vector3(0, 0.3, -0.6), col)
+	k.box(Vector3(0.5, 0.05, 0.9), Vector3(0, 0.02, 0.6), Color(0.24, 0.17, 0.1, 0.1))
+	k.xf = Transform3D.IDENTITY
+	_note("lapide", p)
+
+
+func _cloister() -> void:
+	var at: Transform3D = v.built["claustro"]
+	var mid := at * Vector3(2.5, 0, -0.4)
+	well(Vector3(mid.x, v.ground(mid.x, mid.z), mid.z), 0.0)
+	const BLOOMS := [Color(0.82, 0.8, 0.74, 1.0), Color(0.7, 0.14, 0.16, 1.0), Color(0.86, 0.62, 0.14, 1.0), Color(0.45, 0.2, 0.5, 1.0)]
+	var n := 0
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var bed := Vector3(2.5 + sx * 4.4, 0.28, -0.4 + sz * 3.2)
+			for i in 6:  # ervas nas beiradas e uma fileira de flores no meio
+				for j in 3:
+					var p: Vector3 = at * (bed + Vector3(-2.5 + i * 1.0 + rnd.randf_range(-0.2, 0.2), 0, -1.35 + j * 1.35 + rnd.randf_range(-0.2, 0.2)))
+					bush(p + Vector3.UP * 0.2, rnd.randf_range(0.42, 0.6), 34, BLOOMS[n] if j == 1 else Color(0, 0, 0, 0))
+					if j == 1:  # corolas por cima
+						var k := _kit(p.x, p.z)
+						for f in 5:
+							ball(k, p + Vector3(rnd.randf_range(-0.3, 0.3), rnd.randf_range(0.55, 0.72), rnd.randf_range(-0.3, 0.3)), 0.075, BLOOMS[n], 0.7, 5)
+			var corner: Vector3 = at * (bed + Vector3(sx * 2.4, 0, sz * 1.4))
+			var k := _kit(corner.x, corner.z)
+			k.box(Vector3(0.16, 0.7, 0.16), corner + Vector3.UP * 0.35, WOOD.darkened(0.2))
+			for s in 4:  # cipreste podado
+				k.cone(0.55 - s * 0.1, 0.12, 0.85, corner + Vector3.UP * (0.55 + s * 0.52), Color(0.13, 0.24, 0.13, 1.0), 9)
+			n += 1
+	for e: Array in [[Vector3(2.5, 0, -5.6), 0.0], [Vector3(2.5, 0, 4.8), PI], [Vector3(-5.6, 0, -0.4), PI / 2], [Vector3(10.6, 0, -0.4), -PI / 2]]:
+		var p: Vector3 = at * (e[0] as Vector3)
+		bench(Vector3(p.x, v.ground(p.x, p.z), p.z), e[1])
+	for x: float in [-7.0, 0.0, 7.0]:  # lanternas na ala da frente e do fundo
+		lantern(at * Vector3(x, 4.1, 9.0))
+		lantern(at * Vector3(x, 4.1, -8.6))
+	for x: float in [-9.0, -4.5, 4.5, 9.0]:
+		banner(at * Transform3D(Basis.IDENTITY, Vector3(x, 5.55, 12.08)), 1.5, CRIMSON if absf(x) > 6.0 else OCHRE_CLOTH)
+	for x: float in [-13.0, 11.0]:
+		ivy(at * Vector3(x, 3.2, 12.05), at.basis.z, 2.4, 6.0)
+	_note("claustro", at.origin)
