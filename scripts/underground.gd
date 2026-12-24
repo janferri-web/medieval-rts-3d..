@@ -295,6 +295,7 @@ func _tube(body: StaticBody3D, t: int) -> void:
 		mi.mesh = k.mesh()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED  # o sol nao entra
 	map.add_child(mi)
+	tb["node"] = mi
 	_collide(body, faces)
 
 

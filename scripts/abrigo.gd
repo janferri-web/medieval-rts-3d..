@@ -86,6 +86,7 @@ const OPENED := {
 	7: [0, 0.9, [["x+", 0.0]]], 12: [2, 0.9, [["z-", 0.0], ["x+", 0.0]]],  # com porao ligado as passagens
 	17: [1, 0.9, null], 20: [0, 0.9, null], 22: [2, 0.9, null], 24: [1, 0.9, null], 26: [0, 0.9, null],
 }
+const DOCA_FOG := Color(0.055, 0.125, 0.112)
 const GATE_X := 11.0  # boca inundada no muro do cais
 const HALL := Vector3(0, 0.6, -35)  # doca escondida, embaixo da praca
 const CRYPT := Vector3(56, 16.5, -90)
@@ -194,6 +195,27 @@ func _plan() -> void:
 
 func house_at(i: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, HOUSES[i][5]), Vector3(HOUSES[i][0], pads[i][6], -HOUSES[i][1]))
+
+
+## Eixo do tunel do cais, da boca ate a doca.
+func doca_line() -> PackedVector3Array:
+	for t: Dictionary in under.tubes:
+		if t["id"] == "doca" and is_equal_approx((t["pts"] as PackedVector3Array)[0].x, GATE_X):
+			return t["pts"]
+	return PackedVector3Array()
+
+
+## Ponto a `d` metros do comeco da linha, no piso: x para a direita de quem
+## entra, y para cima, z para tras.
+static func on_line(pts: PackedVector3Array, d: float) -> Transform3D:
+	for i in pts.size() - 1:
+		var l := pts[i].distance_to(pts[i + 1])
+		if d <= l or i == pts.size() - 2:
+			var dir := pts[i + 1] - pts[i]
+			dir.y = 0.0
+			return Transform3D(Basis.looking_at(dir, Vector3.UP), pts[i].lerp(pts[i + 1], d / l))
+		d -= l
+	return Transform3D.IDENTITY
 
 
 ## Tudo o que passa por baixo do chao. Medidas: [piso, meia largura, altura].
@@ -1471,10 +1493,29 @@ func _sunken_ruin() -> void:
 	TempleDecor.ruin(self, at)
 
 
+## 0 a 1: quanto o ponto esta fundo no tunel inundado do cais.
+func in_doca(p: Vector3) -> float:
+	if p.y > 0.0 or p.z > 0.5 or p.x < -4.0 or p.x > 14.0:
+		return 0.0
+	return smoothstep(-1.0, -12.0, p.z)
+
+
+## No tunel a agua nao tem a claridade do rio: a nevoa escurece aos poucos.
+func under_water(k: float) -> void:
+	super(k)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if k <= 0.0 or _air.is_empty() or cam == null:
+		return
+	var deep := in_doca(cam.global_position)
+	var e: Environment = _air["env"]
+	e.fog_light_color = (_air["col"] as Color).lerp(WATER_FOG.lerp(DOCA_FOG, deep), k)
+
+
 ## 0 a 1: quanto a pedra mais proxima abafa o som debaixo d'agua.
 func stone_near(p: Vector3) -> float:
-	if not built.has("templo"):
-		return 0.0
+	var shut := in_doca(p)
+	if shut > 0.0 or not built.has("templo"):
+		return shut
 	var q: Vector3 = (built["templo"] as Transform3D).affine_inverse() * p
 	var k := 0.0
 	for e: Array in TempleDecor.COLUMNS:

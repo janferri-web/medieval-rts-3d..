@@ -219,6 +219,27 @@ func run() -> void:
 					var a := e[1] as Vector3
 					var b := e[2] as Vector3
 					await dive(e[0], Vector3(a.x, y + a.y, f + a.z), Vector3(b.x, y + b.y, f + b.z))
+	for tag: String in ["1", "2", "3", "4"]:  # tunel do cais (P3): [nome, metro, para onde (metro), lado]
+		if tag in want:
+			var tun := v.doca_line()
+			var views := {
+				"1": [["p3_01_entrada", 1.0, 8.0, 0.2], ["p3_02_seis", 5.0, 12.0, 0.2]],
+				"2": [["p3_03_apoio1", 11.6, 16.0, 0.35], ["p3_04_entre", 17.5, 23.0, 0.3]],
+				"3": [["p3_05_apoio2", 19.4, 24.0, 0.35], ["p3_06_volta2", 25.0, 20.0, -0.2]],
+				"4": [["p3_07_volta1", 17.6, 12.0, -0.2], ["p3_08_saida", 25.8, 33.0, 0.2]],
+			}
+			for e: Array in views[tag]:
+				var a := Abrigo.on_line(tun, e[1])
+				var b := Abrigo.on_line(tun, e[2])
+				var q := a * Vector3(e[3], 0.35, 0)
+				game.player.controls.move = Vector2(0, -1)
+				await swim(e[0], q, Vector2(b.origin.x, b.origin.z), -0.05)
+				game.player.controls.move = Vector2.ZERO
+	if "5" in want:  # de perto
+		var tun := v.doca_line()
+		for e: Array in [["p3_10_par1", 14.5, 1.6, 1.15], ["p3_11_par2", 22.2, 1.6, 1.1], ["p3_12_manga", 22.45, 0.7, 1.1]]:
+			var a := Abrigo.on_line(tun, e[1])
+			await dive(e[0], a * Vector3(float(e[2]) - 1.3, float(e[3]) + 0.05, 0.25), a * Vector3(-1.5, float(e[3]), 0))
 	if "k" in want:  # com o heroi, camera do jogo
 		var g := Abrigo.GATE_X
 		await swim("k1_ao_longo", Vector3(g - 8, -2.9, 3.4), Vector2(g + 6, 2.6), -0.05)

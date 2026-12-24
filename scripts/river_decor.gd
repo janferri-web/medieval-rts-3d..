@@ -18,6 +18,8 @@ const NEAR := 46.0  # longe disso os bichos dormem
 var v: Abrigo
 var rocks: Array = []  # [centro, raio, altura]: os peixes desviam
 var quay := {}  # plantas e pedras do pe do muro, por tipo e trecho
+var tunnel := {}  # tunel do cais: tipo -> transformacoes
+var loops: Array[MeshInstance3D] = []  # as quatro alcas do tunel
 var silver: School
 var copper: Array[Dictionary] = []
 var copper_mm: MultiMesh
@@ -76,6 +78,7 @@ func setup(map: Abrigo) -> void:
 	ShipDecor.new(self)
 	TempleDecor.new().dress(self)
 	quay = QuayDecor.new(self).lots
+	TunnelDecor.new(self)
 	beasts = Node3D.new()
 	add_child(beasts)
 	_animals()

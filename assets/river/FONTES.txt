@@ -28,3 +28,6 @@ Consertos feitos aqui: perola mais redonda, raiz da coluna engrossada e encostad
 
 Capim-fita, flor flutuante, moedas, fivela e cacos sao feitos no proprio jogo.
 As malhas foram simplificadas e as texturas reduzidas por tools/river/prep.py.
+
+P3 (tunel do cais): p3_alca_inteira e p3_alca_cortada vieram do usuario (GLB). As duas foram
+juntadas num atlas so por tools/river/alcas.py; p3_alca_inteira_b e a inteira com um rebite trocado.
