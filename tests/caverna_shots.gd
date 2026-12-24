@@ -161,6 +161,17 @@ func run() -> void:
 		await fly("x1_sala", Vector3(-41.2, 3.4, -51.0), Vector3(-49.0, 2.0, -53.5))
 		await fly("x2_mesa", Vector3(-45.4, 3.5, -53.6), Vector3(-46.4, 1.9, -56.4))
 		await fly("x3_planta", Vector3(-47.0, 3.0, -52.0), Vector3(-51.0, 2.9, -52.0))
+	if "y" in want:  # C9, o santuario
+		cam.fov = 60.0
+		await fly("y1_da_ponte", Vector3(0.0, 5.2, -84.0), Vector3(0.0, 9.0, -130.0))
+		await fly("y2_arena", Vector3(-7.0, 4.6, -108.0), Vector3(1.5, 9.5, -132.0))
+		await fly("y3_conselheiro", Vector3(1.6, 3.3, -119.0), Vector3(-0.3, 3.0, -124.0))
+		await fly("y4_aranha", Vector3(5.0, 9.0, -120.0), Vector3(-0.5, 14.0, -136.0))
+	if "z" in want:  # C11 e C12
+		cam.fov = 70.0
+		await fly("z1_ponte", Vector3(1.0, 3.6, -64.5), Vector3(-0.8, 2.6, -90.0))
+		await fly("z2_bainha", Vector3(0.2, 4.1, -81.0), Vector3(2.3, 2.6, -83.2))
+		await fly("z3_portao", Vector3(0.0, 4.4, -125.0), Vector3(1.6, 4.2, -135.0))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

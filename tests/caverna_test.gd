@@ -66,6 +66,10 @@ func run() -> void:
 	print("montagem: %d ms %s" % [v.build_ms, v.times])
 	await frames(30)
 	check(p.is_on_floor() and game.enemies.is_empty(), "comeca de pe, sem inimigos")
+	# o Conselheiro e personagem, nao parte do mapa (como os inimigos)
+	var boss := v.get_node_or_null("c9_conselheiro_corpo")
+	if boss:
+		boss.free()
 	for id: String in Caverna.TRAILS:
 		var pts: Array = Caverna.TRAILS[id].map(func(q): return Vector2(q[0], q[1]))
 		await put(ground_at(pts[0]))

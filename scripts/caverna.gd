@@ -59,6 +59,8 @@ var decor: CaveDecor
 var prison_mesh: MeshInstance3D  # alvenaria e grades das celas
 var lake_mesh: MeshInstance3D
 var deck_mesh: MeshInstance3D  # passarelas do lago
+var bridge_mesh: MeshInstance3D  # ponte grande do santuario
+var sanct_mesh: MeshInstance3D  # pilares, pisos e portao
 var mine_mesh: MeshInstance3D  # plataformas, ponte e porticos da mina
 var pools: Array[MeshInstance3D] = []  # aguas soltas (0 = gruta solar)
 var falls: Array[MeshInstance3D] = []  # quedas (0 = gruta solar)
@@ -131,7 +133,7 @@ func _environment() -> void:
 	# uma lampada por salao, com o tom de cada regiao
 	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(0.86, 0.92, 0.98), 1.3], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.82, 0.62), 1.5], [Vector3(0, 18, 12), 28.0, Color(1.0, 0.93, 0.84), 1.3],
 		[Vector3(56, 15.5, 50), 24.0, Color(1.0, 0.83, 0.66), 2.0], [Vector3(61, 15, 12), 30.0, Color(0.7, 0.83, 1.0), 2.4], [Vector3(-60, 13, 2), 26.0, Color(0.9, 0.85, 0.75), 1.7],
-		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.76, 1.0), 2.8]]:
+		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.82, 0.96), 1.6]]:
 		var o := OmniLight3D.new()
 		o.position = l[0]
 		o.omni_range = l[1]
@@ -339,7 +341,7 @@ func _bridges() -> void:
 			k.box(Vector3(0.75, 1.5, 0.75), Vector3(0, 0.6, p.distance_to(q) / 2), BLOCK)
 			_solid(at, Vector3(0.5, 1.4, p.distance_to(q) * 1.02), Vector3(0, 0.6, 0))
 	k.xf = Transform3D.IDENTITY
-	_place(k, 0, 0, 0.0, 0.0)
+	bridge_mesh = _place(k, 0, 0, 0.0, 0.0)
 	var body := StaticBody3D.new()
 	add_child(body)
 	Underground._collide(body, faces)
@@ -378,7 +380,7 @@ func _sanctuary() -> void:
 	k.xf = Transform3D(Basis.IDENTITY, g)
 	OldTown.arch(k, 5.2, 1.8, 3.6, 8.2, BLOCK)
 	k.xf = Transform3D.IDENTITY
-	_place(k, 0, 0, 0.0, 0.0)
+	sanct_mesh = _place(k, 0, 0, 0.0, 0.0)
 
 
 func _torches() -> void:

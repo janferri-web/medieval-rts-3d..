@@ -350,6 +350,7 @@ void fragment() {
 const MASONRY := """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+uniform vec3 arena = vec3(0.0, -99.0, 0.0);  // veios de ametista nas juntas
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
@@ -372,18 +373,31 @@ void fragment() {
 		METALLIC = 0.6 * (1.0 - rust);
 		ROUGHNESS = mix(0.45, 0.85, rust);
 		SPECULAR = 0.5;
-	} else {
+	} else if (COLOR.a > 0.55 && COLOR.a < 0.65) {
 		vec3 n = abs(normalize(wn));
 		float u = n.x > n.z ? wp.z : wp.x;
-		float row = floor(wp.y / 0.38 + noise(wp * 1.3) * 0.12);
-		float col = u / 0.62 + mod(row, 2.0) * 0.5 + noise(wp * 2.1) * 0.1;
-		float fy = fract(wp.y / 0.38 + noise(wp * 1.3) * 0.12);
+		float plank = floor(u / 0.24);
+		float seam = step(fract(u / 0.24), 0.07);
+		float fiber = noise(vec3(u * 22.0, wp.y * 1.4, plank));
+		ALBEDO = vec3(0.062, 0.036, 0.020) * (0.55 + 0.9 * fiber) * (0.75 + 0.5 * hash(vec3(plank, 2.0, 1.0))) * (1.0 - 0.75 * seam);
+		ROUGHNESS = 0.8;
+		SPECULAR = 0.15;
+	} else {
+		vec3 n = abs(normalize(wn));
+		bool flat_top = n.y > 0.6;
+		float u = flat_top ? wp.x : (n.x > n.z ? wp.z : wp.x);
+		float v = flat_top ? wp.z / 2.4 : wp.y;
+		float row = floor(v / 0.38 + noise(wp * 1.3) * 0.12);
+		float col = u / (flat_top ? 1.05 : 0.62) + mod(row, 2.0) * 0.5 + noise(wp * 2.1) * 0.1;
+		float fy = fract(v / 0.38 + noise(wp * 1.3) * 0.12);
 		float fx = fract(col);
 		float joint = 1.0 - smoothstep(0.0, 0.09, min(min(fy, 1.0 - fy), min(fx, 1.0 - fx) * 1.6));
 		float tone = 0.7 + 0.6 * hash(vec3(floor(col), row, 3.0));
 		vec3 stone = vec3(0.105, 0.092, 0.078) * tone * (0.6 + 0.8 * grit);
 		ALBEDO = mix(stone, stone * 0.35, joint);
-		ROUGHNESS = 0.95;
+		float inlay = joint * smoothstep(0.56, 0.72, noise(wp * 0.55)) * (flat_top ? 1.0 : 0.0) * (1.0 - smoothstep(13.0, 15.0, length(wp.xz - arena.xz)));
+		ALBEDO = mix(ALBEDO, vec3(0.10, 0.058, 0.17), inlay * 0.55);
+		ROUGHNESS = 0.95 - 0.6 * inlay;
 		SPECULAR = 0.1;
 	}
 }
@@ -429,6 +443,25 @@ void fragment() {
 }
 """
 
+## Relevo gasto talhado na pedra: o simbolo do estandarte (C12).
+const RELIEF := """
+shader_type spatial;
+render_mode diffuse_burley, specular_disabled;
+uniform sampler2D mark : filter_linear_mipmap;
+float shape(vec2 uv) { vec3 c = texture(mark, uv).rgb; return smoothstep(0.30, 0.5, c.g); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+void fragment() {
+	float m = shape(UV);
+	float light = m - shape(UV + vec2(0.012, 0.008));
+	float shade = m - shape(UV - vec2(0.012, 0.008));
+	float worn = 0.75 + 0.5 * hash(floor(UV * vec2(34.0, 56.0)));
+	vec3 stone = vec3(0.125, 0.11, 0.095) * worn;
+	ALBEDO = stone * (1.0 + 0.25 * m) + vec3(0.14) * max(light, 0.0) * worn - stone * 0.7 * max(shade, 0.0);
+	ROUGHNESS = 1.0;
+	ALPHA = 1.0;
+}
+"""
+
 ## Samambaia e folhas soltas: cor por vertice, os dois lados, um balanco leve.
 const LEAF := """
 shader_type spatial;
@@ -468,6 +501,9 @@ func _init(cave: Caverna) -> void:
 	_c7()
 	_c8()
 	_c10()
+	_c9()
+	_c11()
+	_c12()
 	for m in rock_mats:
 		m.set_shader_parameter("crack", cracks)
 		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
@@ -1472,6 +1508,8 @@ func _formations(rng: RandomNumberGenerator, o: Dictionary) -> Array:
 		for k: Vector2 in keep:
 			if q.distance_to(k) < 1.8:
 				return false
+		if q.distance_to(o.get("hollow", Vector2(1e6, 1e6))) < float(o.get("hollow_r", 0.0)):
+			return false
 		return _open(q, gap)
 	var lean := func(amount: float) -> Basis:
 		return Basis.from_euler(Vector3(rng.randf_range(-amount, amount), rng.randf() * TAU, rng.randf_range(-amount, amount)))
@@ -1481,7 +1519,7 @@ func _formations(rng: RandomNumberGenerator, o: Dictionary) -> Array:
 	var tops: int = o.get("tops", 26)
 	for c in tops:
 		var w := _on_wall(o, TAU * (c + rng.randf_range(-0.3, 0.3)) / tops, float(o.high) * 0.55)
-		if w.is_empty():
+		if w.is_empty() or absf(angle_difference(TAU * c / tops, PI)) < float(o.get("back_free", 0.0)):
 			continue
 		var heart: Vector3 = w[0] - w[1] * rng.randf_range(1.0, 3.2)
 		for i in rng.randi_range(3, 8):
@@ -1498,7 +1536,7 @@ func _formations(rng: RandomNumberGenerator, o: Dictionary) -> Array:
 	for c in curtains:
 		var h := rng.randf_range(3.5, float(o.high) * 0.75)
 		var w := _on_wall(o, TAU * (c + rng.randf_range(-0.35, 0.35)) / curtains, h)
-		if w.is_empty():
+		if w.is_empty() or absf(angle_difference(TAU * c / curtains, PI)) < float(o.get("back_free", 0.0)):
 			continue
 		var out: Vector3 = w[1]
 		var side := out.cross(Vector3.UP)
@@ -1763,7 +1801,7 @@ func _c4() -> void:
 # ------------------------------------------------------------ pecas comuns
 
 ## Corrente de elos entre dois pontos, com barriga; nao atravessa o chao.
-func _chain(name: String, from: Vector3, to: Vector3, sag: float, bit: int, floor_y := -INF) -> void:
+func _chain(name: String, from: Vector3, to: Vector3, sag: float, bit: int, floor_y := -INF, size := 1.0) -> void:
 	var link := TorusMesh.new()
 	link.inner_radius = 0.017
 	link.outer_radius = 0.031
@@ -1779,7 +1817,7 @@ func _chain(name: String, from: Vector3, to: Vector3, sag: float, bit: int, floo
 			total += path[i - 1].distance_to(q)
 		path.append(q)
 	var list: Array = []
-	var step := 0.058
+	var step := 0.058 * size
 	var walked := 0.0
 	var next := step * 0.5
 	var turn := false
@@ -1795,11 +1833,11 @@ func _chain(name: String, from: Vector3, to: Vector3, sag: float, bit: int, floo
 				side = side.rotated(along, PI / 2.0)
 			# o anel do torus fica no plano XZ: X de lado, Z no comprimento
 			var basis := Basis(side, side.cross(along).normalized() * -1.0, along)
-			list.append(Transform3D(basis.scaled_local(Vector3(1.0, 1.0, 1.35)), path[i - 1] + along * (next - walked)))
+			list.append(Transform3D(basis.scaled_local(Vector3(1.0, 1.0, 1.35) * size), path[i - 1] + along * (next - walked)))
 			turn = not turn
 			next += step
 		walked += long
-	_scatter(name, link, list, _plain(Color(0.20, 0.17, 0.15), 0.45, 0.75), 45.0, bit)
+	_scatter(name, link, list, _plain(Color(0.20, 0.17, 0.15), 0.45, 0.75), 45.0 * sqrt(size) * (1.0 if size < 1.5 else 1.4), bit)
 
 
 ## Fita fina por uma lista de pontos; UV.x leva os metros percorridos.
@@ -2375,6 +2413,287 @@ func _c10() -> void:
 
 func _solid_at(at: Vector3, size: Vector3) -> void:
 	v._solid(Transform3D.IDENTITY, size, at + Vector3.UP * size.y / 2.0)
+
+
+# ------------------------------------------------------------------ C9
+
+func _mason() -> ShaderMaterial:
+	var mason := ShaderMaterial.new()
+	mason.shader = Shader.new()
+	mason.shader.code = MASONRY
+	mason.set_shader_parameter("arena", Caverna.ARENA)
+	return mason
+
+
+func _c9() -> void:
+	const BIT := 256
+	var arena := Caverna.ARENA
+	var floor_y := arena.y
+	_survey(v.pieces[8][0] as MeshInstance3D)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9909
+	var mason := _mason()
+	v.sanct_mesh.material_override = mason
+
+	# o Conselheiro, de pe no eixo da ponte
+	var boss := Vector3(0.0, floor_y + 0.05, -123.0)
+	_put("c9_conselheiro", Transform3D(Basis.IDENTITY, boss), BIT)
+	# corpo a parte: e um personagem, quem assumir a luta remove este no
+	var body := StaticBody3D.new()
+	body.name = "c9_conselheiro_corpo"
+	var shape := CollisionShape3D.new()
+	var capsule := CylinderShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.8
+	shape.shape = capsule
+	body.add_child(shape)
+	body.position = boss + Vector3.UP * 0.9
+	v.add_child(body)
+	# bengala destacavel, madeira escura com um anel de bronze
+	var cane := CylinderMesh.new()
+	cane.top_radius = 0.018
+	cane.bottom_radius = 0.013
+	cane.height = 0.96
+	cane.radial_segments = 8
+	cane.rings = 1
+	_mesh_at("c9_conselheiro_1", cane, Transform3D(Basis(Vector3.RIGHT, -0.07), boss + Vector3(0.295, 0.47, 0.07)), BIT, _plain(Color(0.055, 0.032, 0.022), 0.35))
+	var band := TorusMesh.new()
+	band.inner_radius = 0.014
+	band.outer_radius = 0.028
+	band.rings = 12
+	band.ring_segments = 6
+	_mesh_at("c9_conselheiro_2", band, Transform3D(Basis(Vector3.RIGHT, -0.07), boss + Vector3(0.295, 0.82, 0.045)), BIT, _plain(Color(0.45, 0.30, 0.12), 0.35, 0.85))
+	# o mesmo compasso da linha de C5, no antebraco enfaixado
+	var pulse := ShaderMaterial.new()
+	pulse.shader = Shader.new()
+	pulse.shader.code = PULSE
+	var arm := SurfaceTool.new()
+	arm.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_ribbon(arm, [boss + Vector3(-0.305, 1.13, 0.035), boss + Vector3(-0.318, 1.03, 0.06), boss + Vector3(-0.322, 0.95, 0.085)], 0.018)
+	_mesh_at("c9_conselheiro_3", arm.commit(), Transform3D.IDENTITY, BIT, pulse)
+	for i in 4:  # encaixes para os apendices da transformacao (parte futura)
+		var mark := Marker3D.new()
+		mark.name = "c9_encaixe_%d" % i
+		mark.position = boss + Vector3((-0.12 if i % 2 == 0 else 0.12), 1.46 if i < 2 else 1.22, -0.17)
+		v.add_child(mark)
+
+	# o altar, partido no meio para deixar o caminho do portao livre
+	for e: float in [-1.0, 1.0]:
+		var k := MeshKit.new()
+		k.box(Vector3(1.85, 1.0, 0.95), Vector3(0, 0.4, 0), Caverna.BLOCK)
+		k.box(Vector3(2.1, 0.22, 1.2), Vector3(e * 0.03, 1.01, 0), Caverna.BLOCK.lightened(0.3))
+		k.box(Vector3(0.45, 0.14, 0.5), Vector3(-e * 1.25, 0.07, 0.4), Caverna.BLOCK, e * 0.5)
+		var at := Vector3(e * 2.1, floor_y, -128.8)
+		var half := v._place(k, at.x, at.z, 0.0, at.y)
+		half.name = "c9_altar_%d" % int(e + 2)
+		half.material_override = mason
+		v.pieces.append([half, BIT])
+		v._solid(Transform3D.IDENTITY, Vector3(2.05, 1.3, 1.15), at + Vector3.UP * 0.5)
+
+	# os dois coletores, fora da area de luta
+	var tops: Array = []
+	for e: float in [-1.0, 1.0]:
+		var at := Vector3(e * 4.3, floor_at(e * 4.3, -128.2), -128.2)
+		_put("c5_coletor", Transform3D(Basis(Vector3.UP, e * 1.3).scaled(Vector3.ONE * 0.85), at), BIT, "c9_coletor_%d" % int(e + 2))
+		v._solid_round(at, 0.4, 1.5)
+		tops.append(at + Vector3.UP * 1.45)
+
+	# a Aranha, recolhida e presa na parede do fundo, bem acima do altar
+	var back := hit(Vector3(0.0, 14.0, -120.0), Vector3(0, 0, -1), 24.0).z
+	var turn := Basis(Vector3.RIGHT, deg_to_rad(78.0))
+	var seat := Vector3(0.0, 15.2, maxf(back + 0.6, -137.5))
+	var spider := Transform3D(turn.scaled(Vector3.ONE * 1.18), seat)
+	_put("c9_aranha_ametista", spider, BIT)
+	var knees := [Vector3(-1.475, 2.854, 2.100), Vector3(-2.110, 3.195, 1.577), Vector3(-2.448, 3.564, 0.285), Vector3(-2.753, 4.207, -1.411),
+			Vector3(1.392, 2.889, 2.095), Vector3(2.071, 3.052, 1.546), Vector3(2.526, 3.561, 0.273), Vector3(2.940, 4.014, -1.576)]
+	var feet := [Vector3(-1.735, 0.828, 2.854), Vector3(-2.957, 0.408, 2.273), Vector3(-3.716, 0.288, 0.513), Vector3(-3.962, 0.543, -2.196),
+			Vector3(1.575, 0.858, 2.872), Vector3(2.867, 0.430, 2.202), Vector3(3.628, 0.726, 0.445), Vector3(3.979, 0.442, -2.523)]
+	var heart := spider * Vector3(0.0, 2.1, 0.0)
+	for i in 8:  # uma corrente por pata, ate a rocha
+		var joint: Vector3 = spider * ((knees[i] as Vector3).lerp(feet[i], 0.55))
+		var away := joint - heart
+		away.z = 0.0
+		var from := joint + Vector3(0, 0, 0.1)
+		var anchor := hit(from, (away.normalized() * 1.0 + Vector3(0, 0, -0.45)).normalized(), 16.0)
+		_chain("c9_corrente_%d" % i, anchor, joint, 0.35, BIT, -INF, 3.0)
+		_ring_at("c9_corrente_%d" % (i + 20), anchor, Vector3(0, 0, 1), BIT)
+
+	# o fluxo: da Aranha aos coletores e deles ao broche
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var buckle := boss + Vector3(0.0, 1.06, 0.2)
+	for i in 2:
+		var top: Vector3 = tops[i]
+		var a: Array = []
+		var b: Array = []
+		for k in 17:
+			var t := k / 16.0
+			a.append(heart.lerp(top, t) + Vector3(sin(t * PI) * (-1.2 if i == 0 else 1.2), sin(t * PI) * -1.0, sin(t * PI) * 1.2))
+			var side := Vector3(-0.35 if i == 0 else 0.35, 0.0, 0.15)
+			b.append(top.lerp(buckle, t) + side * sin(t * PI) + Vector3.DOWN * sin(t * PI) * 0.55)
+		_ribbon(st, a, 0.09)
+		_ribbon(st, b, 0.035)
+	_mesh_at("c9_coletor_9", st.commit(), Transform3D.IDENTITY, BIT, pulse)
+
+	# braseiros em pares; a chama e a do proprio jogo (sem luz propria)
+	var fire := Torches.new()
+	var n := 0
+	for spot: Vector2 in [Vector2(-6.2, -127.0), Vector2(6.2, -127.0), Vector2(-5.0, -97.4), Vector2(5.0, -97.4)]:
+		var at := Vector3(spot.x, floor_at(spot.x, spot.y), spot.y)
+		_put("c9_braseiro", Transform3D(Basis(Vector3.UP, n * 1.9), at), BIT, "c9_braseiro_%d" % n)
+		v._solid_round(at, 0.42, 1.3)
+		fire.spots.append(at + Vector3.UP * 1.27)
+		fire.sizes.append(0.95)
+		n += 1
+	v.add_child(fire)
+	v.pieces.append([fire, BIT])
+
+	# dois estandartes nos pilares; um deles mais baixo e torto
+	for e: Array in [[105.0, 1.25, 7.6, 0.0], [255.0, 1.12, 6.9, 0.05]]:
+		var a := deg_to_rad(e[0])
+		var d := Vector3(sin(a), 0.0, cos(a))
+		var at := arena + d * (17.2 - 1.36) + Vector3.UP * float(e[2])
+		var face := Basis(Vector3.UP, atan2(-d.x, -d.z)) * Basis(Vector3.BACK, e[3])
+		_put("c9_estandarte", Transform3D(face.scaled_local(Vector3.ONE * float(e[1])), at), BIT, "c9_estandarte_%d" % int(e[0]))
+	# ametista brotando no pe dos quatro pilares da moldura
+	var gem := ShaderMaterial.new()
+	gem.shader = Shader.new()
+	gem.shader.code = CRYSTAL
+	var gems: Array = []
+	for deg: float in [75.0, 105.0, 255.0, 285.0]:
+		var a := deg_to_rad(deg)
+		var d := Vector3(sin(a), 0.0, cos(a))
+		var foot := arena + d * (17.2 - 1.25) + Vector3.UP * 1.6
+		for i in 9:
+			var side := d.cross(Vector3.UP) * rng.randf_range(-0.8, 0.8)
+			var dir := (-d * rng.randf_range(0.2, 0.9) + Vector3.UP + side * 0.5).normalized()
+			var long := rng.randf_range(0.25, 0.85)
+			gems.append(Transform3D(Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(long * 0.16, long, long * 0.16)), foot + side + Vector3.UP * rng.randf_range(-0.1, 0.25)))
+	_scatter("c9_cristais", _crystal(), gems, gem, 70.0, BIT)
+
+	_light(boss + Vector3(0.8, 2.9, 2.2), Color(1.0, 0.70, 0.38), 1.5, 6.5, BIT)  # ambar no rosto
+	_light(Vector3(-2.0, 17.0, seat.z + 7.5), Color(0.55, 0.72, 1.0), 2.2, 13.0, BIT)  # frio no dorso
+	var room := {"name": "c9", "mid": Vector2(0, -112), "half": Vector2(24.0, 24.0), "floor": 1.6, "bit": BIT, "high": 23.0,
+			"tops": 34, "curtains": 18, "bases": 34, "size": 1.5, "gravel": 260, "water": 0.3, "back_free": 0.75,
+			"hollow": Vector2(0, -112), "hollow_r": 18.2, "tint": Vector3(1.45, 1.35, 1.55)}
+	_formations(rng, room)
+
+
+# ------------------------------------------------------------------ C11
+
+func _c11() -> void:
+	const BIT := 384  # visto do lago e do santuario
+	var mason := _mason()
+	v.bridge_mesh.material_override = mason
+	var deck := func(z: float) -> float:  # o mesmo arco da ponte
+		var t := clampf((-68.5 - z) / 30.0, 0.0, 1.0)
+		return 0.95 + 1.7 * sin(PI * t) + 0.4 * t
+	# dois postes antigos na chegada e a corrente de um lado so, ate o meio
+	for e: float in [-1.0, 1.0]:
+		var k := MeshKit.new()
+		var tall := 2.1 if e < 0 else 1.55  # um deles quebrado
+		k.box(Vector3(0.52, 0.3, 0.52), Vector3(0, 0.1, 0), Caverna.BLOCK)
+		k.box(Vector3(0.32, tall, 0.32), Vector3(0, tall / 2.0 + 0.1, 0), Caverna.BLOCK)
+		if e < 0:
+			k.box(Vector3(0.46, 0.18, 0.46), Vector3(0, tall + 0.17, 0), Caverna.BLOCK)
+		var at := Vector3(e * 2.55, deck.call(-69.0), -69.0)
+		var post := v._place(k, at.x, at.z, 0.0, at.y)
+		post.name = "c11_poste_%d" % int(e + 2)
+		post.material_override = mason
+		v.pieces.append([post, BIT])
+	var z := -69.0
+	var i := 0
+	while z > -81.0:
+		var next := z - 3.0
+		_chain("c11_corrente_%d" % i, Vector3(-2.5, deck.call(z) + (1.7 if i == 0 else 1.12), z), Vector3(-2.5, deck.call(next) + 1.12, next), 0.36, BIT, deck.call((z + next) / 2.0), 1.6)
+		z = next
+		i += 1
+	_chain("c11_corrente_9", Vector3(-2.5, deck.call(-81.0) + 1.1, -81.0), Vector3(-2.2, deck.call(-82.0), -82.0), 0.05, BIT, deck.call(-82.0), 1.6)
+	# uma bainha vazia, largada contra a mureta
+	var lacquer := _plain(Color(0.085, 0.012, 0.014), 0.22, 0.1)
+	var brass := _plain(Color(0.55, 0.38, 0.13), 0.35, 0.7)
+	var foot := Vector3(1.55, deck.call(-82.5) + 0.04, -82.5)
+	var head := Vector3(2.68, deck.call(-83.5) + 0.62, -83.5)
+	var point := func(t: float) -> Vector3:  # curva leve, como a da espada
+		return foot.lerp(head, t) + Vector3(0.0, 0.0, 0.11 * sin(PI * t))
+	_mesh_at("c11_bainha", _tube(point, 0.0, 1.0, 0.038, 12), Transform3D.IDENTITY, BIT, lacquer)
+	var n := 0
+	for band: Array in [[0.0, 0.07, 0.046], [0.7, 0.735, 0.044], [0.95, 1.01, 0.047]]:
+		_mesh_at("c11_bainha_%d" % n, _tube(point, band[0], band[1], band[2], 2), Transform3D.IDENTITY, BIT, brass)
+		n += 1
+	var cord := _plain(Color(0.20, 0.05, 0.08), 0.9)
+	var knot: Vector3 = point.call(0.72)
+	var drop := func(t: float) -> Vector3:
+		return knot + Vector3(-0.3 * t, -0.34 * sin(t * 1.9), 0.22 * t * t)
+	_mesh_at("c11_bainha_3", _tube(drop, 0.0, 1.0, 0.011, 10), Transform3D.IDENTITY, BIT, cord)
+
+
+## Cano liso seguindo uma curva point(t), do trecho a ate b.
+func _tube(point: Callable, a: float, b: float, radius: float, steps: int) -> ArrayMesh:
+	const SIDES := 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array = []
+	for i in steps + 1:
+		var t := lerpf(a, b, float(i) / steps)
+		var at: Vector3 = point.call(t)
+		var dir: Vector3 = ((point.call(t + 0.01) as Vector3) - (point.call(t - 0.01) as Vector3)).normalized()
+		var side := dir.cross(Vector3.UP).normalized()
+		var up := side.cross(dir)
+		var ring: Array = []
+		for k in SIDES:
+			var ang := TAU * k / SIDES
+			ring.append([at + (side * cos(ang) + up * sin(ang)) * radius, side * cos(ang) + up * sin(ang), at])
+		rings.append(ring)
+	var put := func(v0: Array, v1: Array, v2: Array) -> void:
+		var n: Vector3 = (v0[1] as Vector3) + (v1[1] as Vector3) + (v2[1] as Vector3)
+		var tri := [v0, v1, v2]
+		if ((v1[0] - v0[0]) as Vector3).cross(v2[0] - v0[0]).dot(n) > 0.0:
+			tri = [v0, v2, v1]  # frente no sentido horario
+		for q: Array in tri:
+			st.set_normal(q[1])
+			st.add_vertex(q[0])
+	for i in steps:
+		for k in SIDES:
+			var j := (k + 1) % SIDES
+			put.call(rings[i][k], rings[i][j], rings[i + 1][j])
+			put.call(rings[i][k], rings[i + 1][j], rings[i + 1][k])
+	for e in [0, steps]:  # tampas
+		var dir: Vector3 = ((point.call(b) as Vector3) - (point.call(a) as Vector3)).normalized() * (-1.0 if e == 0 else 1.0)
+		var mid := [rings[e][0][2], dir]
+		for k in SIDES:
+			put.call(mid, [rings[e][k][0], dir], [rings[e][(k + 1) % SIDES][0], dir])
+	return st.commit()
+
+
+# ------------------------------------------------------------------ C12
+
+func _c12() -> void:
+	const BIT := 256
+	_survey(v.pieces[8][0] as MeshInstance3D)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1212
+	var ground := v.ground(0, -134)
+	var mark := ShaderMaterial.new()
+	mark.shader = Shader.new()
+	mark.shader.code = RELIEF
+	mark.set_shader_parameter("mark", load(DIR + "c9_simbolo.png"))
+	var plate := QuadMesh.new()
+	plate.size = Vector2(1.3, 2.17)
+	_mesh_at("c12_relevo", plate, Transform3D(Basis.IDENTITY, Vector3(3.4, ground + 3.0, -133.08)), BIT, mark)
+	# pedra natural caida dos dois lados do tunel; o violeta acaba aqui
+	var rocks: Array = []
+	for i in 260:
+		var side := 1.0 if i % 2 else -1.0
+		var z := rng.randf_range(-143.0, -135.5)
+		var from := Vector3(0.0, floor_at(0.0, z) + 0.4, z)
+		var w := hit(from, Vector3(side, 0, 0), 8.0)
+		var x := w.x - side * rng.randf_range(0.1, 0.9)
+		if absf(x) < 1.6:
+			continue
+		var r := rng.randf_range(0.04, 0.16) * (2.4 if i % 41 == 0 else 1.0)
+		rocks.append(_rock_at(rng, Vector3(x, floor_at(x, z) + r * 0.2, z), r, 0.75))
+	_scatter("c12_pedras", _boulder(), rocks, loose, 45.0, BIT)
 
 
 ## Claridade do ar: cai dentro dos ambientes ja decorados (chamado a cada quadro).

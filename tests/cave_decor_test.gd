@@ -40,7 +40,7 @@ func run() -> void:
 		await physics_frame
 	var v := game.valley as Caverna
 	print("montagem da decoracao: %d ms" % v.times[&"_decor"])
-	for room: String in ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c10"]:
+	for room: String in ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"]:
 		var kinds := {}
 		var tris := 0
 		var draws := 0
@@ -56,7 +56,7 @@ func run() -> void:
 					else:
 						tris += (m as MeshInstance3D).mesh.get_faces().size() / 3
 		print("%s: %d tipos %s, %d desenhos, %d triangulos a mais" % [room, kinds.size(), kinds.keys(), draws, tris])
-		check(kinds.size() >= 4 and kinds.size() <= 12, room + ": ate 12 tipos de objeto")
+		check(kinds.size() >= (2 if room in ["c11", "c12"] else 4) and kinds.size() <= 12, room + ": ate 12 tipos de objeto")
 	var least := 99.0
 	for i in CaveDecor.C1_PATH.size() - 1:
 		least = minf(least, free_width(CaveDecor.C1_PATH[i], CaveDecor.C1_PATH[i + 1], v))
