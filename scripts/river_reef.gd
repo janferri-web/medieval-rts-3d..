@@ -19,6 +19,8 @@ const STONES := [
 	{"tint": Vector3(0.7, 0.68, 0.64), "keep": 0.3, "moss": 0.3, "dirt": 0.35},
 	{"tint": Vector3(0.46, 0.5, 0.56), "keep": 0.22, "moss": 0.4, "dirt": 0.5},
 ]
+## Trilha do bosque afundado, da ponte ate o navio: sem rocha no meio.
+const TRAIL := [Vector2(14, 44.5), Vector2(22, 38), Vector2(30, 41), Vector2(35, 45.5), Vector2(43, 45), Vector2(50, 42)]
 const STONE := "r1_pedra_rio"
 const STONE_LIGHT := "r1_pedra_leve"  # 120 faces, mesma textura: as pequenas
 
@@ -156,6 +158,9 @@ func _mounds() -> void:
 func rock(p: Vector3, half: float, tall: float, tone: int) -> float:
 	var m := RiverProps.mesh(STONE)
 	var size := m.get_aabb().size
+	if half >= 0.7 and not _open_water(Vector2(p.x, p.z), half):
+		tall *= 0.65 / half  # ali nada pode barrar o caminho: fica pequena
+		half = 0.65
 	tall = minf(tall, -p.y - 0.5)
 	if tall < 0.05:
 		return 0.0
@@ -179,6 +184,28 @@ func rock(p: Vector3, half: float, tall: float, tone: int) -> float:
 					d.reef_rocks[cell] = []
 				d.reef_rocks[cell].append(entry)
 	return tall
+
+
+## Uma rocha com colisao so entra longe das margens (por onde se sai da agua),
+## das bocas de gruta e do caminho de areia.
+func _open_water(q: Vector2, half: float) -> bool:
+	var w := q.y + Abrigo.shore(q.x)
+	if w < 8.0 + half or w > 49.0 - half or absf(w - path_w(q.x)) < half + 1.4 or allow(q) <= 0.9:
+		return false
+	if absf(q.x) < 12.0 + half:
+		return false  # embaixo da ponte, onde se pula
+	for i in TRAIL.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(q, TRAIL[i], TRAIL[i + 1]).distance_to(q) < half + 1.3:
+			return false
+	for place: String in ["navio", "templo"]:  # a chegada e a volta deles
+		var at: Vector3 = (v.built[place] as Transform3D).origin
+		if q.distance_to(Vector2(at.x, at.z)) < 13.0 + half:
+			return false
+	for tube: Dictionary in v.under.tubes:
+		for end: Vector3 in [tube["pts"][0], tube["pts"][-1]]:
+			if q.distance_to(Vector2(end.x, end.z)) < 9.0 + half:
+				return false
+	return true
 
 
 ## Cabe uma rocha deste tamanho aqui sem invadir o que tem de ficar livre?
