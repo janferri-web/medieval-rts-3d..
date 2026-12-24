@@ -141,6 +141,12 @@ static func bed(x: float, z: float) -> float:
 	return -RAMP_DEEP * into / RAMP if into < RAMP else -DEEP
 
 
+## Ponto mais perto onde um peixe pode nadar (a parte funda, longe das paredes).
+static func fish_room(p: Vector3) -> Vector3:
+	var r := POOL.grow(-0.7)
+	return Vector3(clampf(p.x, r.position.x, r.end.x), clampf(p.y, -DEEP + 0.45, LEVEL - 0.9), clampf(p.z, POOL.position.y + RAMP + 0.8, r.end.y))
+
+
 ## Linha d'agua onde nao da pe (igual ao lago do mapa); NAN no resto.
 static func water_at(p: Vector3, swimming: bool) -> float:
 	var need := Player.SWIM_SURFACE + (-0.03 if swimming else 0.05)

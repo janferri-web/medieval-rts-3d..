@@ -44,6 +44,17 @@ func _ready() -> void:
 	player.auto_refill = true
 	player.water = func(p: Vector3) -> float: return Hall.water_at(p, player.state == Player.State.SWIM)
 	player.refill()
+	player.fishing = SpearFishing.start(player)
+	player.fishing.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): sound.sfx.at(id, at, db, pitch))
+	player.fishing.speared.connect(func(_f): _center("Pegou! Suba para guardar", 1.4))
+	player.fishing.landed.connect(func(kind: String, n: int, heal: float):
+		_center("%s%s!  +%d de vida" % [FishSchool.SPECIES[kind]["name"], " x%d" % n if n > 1 else "", int(heal)], 2.0))
+	player.fishing.lost.connect(func(): _center("Sem fôlego: o peixe escapou", 1.8))
+	var school := FishSchool.new()
+	school.player = player
+	school.inside = Hall.fish_room
+	school.position = Vector3(0, -2.8, 51.0)
+	add_child(school)
 	course = ParkourCourse.new()
 	add_child(course)
 	course.build(TRACK)
@@ -167,8 +178,8 @@ func go_pool() -> void:
 	respawn_time = -1.0
 	player.revive()
 	_go(POOL_AT)
-	help.text = "Desça a rampa para nadar.   Segurar Bola: mergulhar   Segurar X: subir\nPara sair, volte pela rampa. O fôlego dura 1 minuto"
-	help_time = 9.0
+	help.text = "Desça a rampa para nadar.   Segurar Bola: mergulhar   Segurar X: subir\nMergulhado, segure Quadrado para mirar no peixe e solte para a estocada. Chegue devagar!"
+	help_time = 14.0
 
 
 # ------------------------------------------------------------------ painel

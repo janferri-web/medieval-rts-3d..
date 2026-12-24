@@ -23,6 +23,7 @@ const FACE_IN := 0.27  # espera o corpo girar; ai a camera chega em 0,1 s
 const FACE_OUT := 1.12
 var indoor := false  # dentro de casa a camera chega mais perto
 var _height := HEIGHT
+var _side := 0.0  # pescando, a camera sai para o lado: o corpo nao tampa o peixe
 
 
 func _ready() -> void:
@@ -116,7 +117,9 @@ func _process(delta: float) -> void:
 	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE, delta * 2.0)
 	# mergulhando a camera desce junto, para ficar dentro d'agua com ele
 	var dive: bool = target is Player and target.state == Player.State.SWIM and target.diving
-	_height = move_toward(_height, 0.7 if dive else HEIGHT, delta * 1.5)
+	var spear: bool = dive and target.fishing != null and target.fishing.busy()
+	_height = move_toward(_height, (1.2 if spear else 0.7) if dive else HEIGHT, delta * 1.5)
+	_side = lerpf(_side, 1.0 if spear else 0.0, clampf(delta * 5.0, 0.0, 1.0))
 	global_position = follow + Vector3(0, _height, 0)
 	rotation = Vector3(pitch, yaw, 0)
 	# tremor pelo deslocamento da lente (a posicao da camera e do SpringArm)
@@ -124,7 +127,8 @@ func _process(delta: float) -> void:
 	if shake > 0.0:
 		shake = maxf(0.0, shake - delta * 2.5)
 		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.06
-	cam.h_offset = off.x
+	arm.rotation.y = _side * 0.42  # so o braco: o joystick continua certo
+	cam.h_offset = off.x + _side * 0.35
 	cam.v_offset = off.y
 	if face_of:
 		_stare_step(delta)

@@ -59,7 +59,7 @@ Os itens do Freesound vieram da prévia OGG da página, não do arquivo original
 
 ## Aranha Ametista
 
-`aranha_*`, `teia_*`, `veneno_*` e `cristal_*` são síntese própria do projeto (`tools/audio/aranha.py`), sem gravações de terceiros.
+`aranha_*`, `teia_*`, `veneno_*` e `cristal_*` (`tools/audio/aranha.py`), e `estocada_*` e `fisgou_*` da pesca (`tools/audio/pesca.py`), são síntese própria do projeto, sem gravações de terceiros.
 
 ## Músicas de fundo
 

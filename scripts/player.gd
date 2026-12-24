@@ -202,6 +202,7 @@ var web_safe := 0.0
 var web_skin: Node3D
 var poison_left := 0.0
 var hands_free := 0.0  # tempo que a espada ainda fica guardada (parkour e agua)
+var fishing: SpearFishing  # lanca de pesca (so onde ha peixe)
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
 var _swim_pitch := 0.0
 ## Pulo e queda
@@ -488,6 +489,8 @@ func _enter(s: State) -> void:
 		_swim_pitch = 0.0
 		samurai.anim.speed_scale = 1.0
 		samurai.set_swim_sheath(false)
+		if fishing:
+			fishing.leave()
 		_set_throw_mode(throw_mode)  # a arma volta para a mao
 	if draw:
 		hands_free = 0.0
@@ -1550,6 +1553,7 @@ func _start_swim() -> void:
 func _state_swim(delta: float) -> void:
 	var down := _circle_held()
 	var up := (controls != null and controls.held.has("cross")) or Input.is_action_pressed("cross")
+	var tap := buffered == "square"
 	buffered = ""  # na agua nao se luta
 	var float_y := water_y - SWIM_SURFACE
 	var depth := float_y - global_position.y
@@ -1568,19 +1572,29 @@ func _state_swim(delta: float) -> void:
 	var dir := world_dir(move_input)
 	var mag := move_input.length()
 	var moving := mag > 0.12
+	var aiming := false
+	if fishing:
+		fishing.step(delta, diving and depth > DIVE_AT, _square_held(), tap)
+		aiming = fishing.busy()
+		if aiming:
+			mag *= 0.45  # de lanca armada, nada devagar
 	var hv := dir.normalized() * (DIVE_SPEED if diving else SWIM_SPEED) * mag if moving else Vector3.ZERO
 	velocity.x = move_toward(velocity.x, hv.x, 7.0 * delta)
 	velocity.z = move_toward(velocity.z, hv.z, 7.0 * delta)
-	if moving:
+	if aiming:
+		_face_towards(fishing.aim, delta, 9.0)
+		if fishing.phase == SpearFishing.Phase.STRIKE:
+			velocity = fishing.aim * SpearFishing.LUNGE
+	elif moving:
 		_face_towards(dir, delta, 6.0)
-	var swimming := moving or (diving and (down or up))
+	var swimming := moving or aiming or (diving and (down or up))
 	var anim := "Swim_Idle"
 	if swimming:
 		anim = "Mergulho" if diving else "Swim_Fwd"
 	if anim != loco_anim:
 		samurai.play(anim, 0.35)
 		loco_anim = anim
-	samurai.anim.speed_scale = clampf(mag, 0.6, 1.0) if moving else 1.0
+	samurai.anim.speed_scale = 0.45 if aiming else (clampf(mag, 0.6, 1.0) if moving else 1.0)
 	# o modelo: corpo na linha d'agua e inclinado para onde sobe ou desce
 	var offset := 0.0
 	var pitch := 0.0
@@ -1589,6 +1603,8 @@ func _state_swim(delta: float) -> void:
 	elif anim == "Mergulho":
 		offset = -0.1
 		pitch = clampf(atan2(-velocity.y, maxf(Vector2(velocity.x, velocity.z).length(), 0.6)), -0.9, 0.9)
+		if aiming:
+			pitch = clampf(-asin(fishing.aim.y), -0.9, 0.9)
 	_swim_offset = move_toward(_swim_offset, offset, 3.0 * delta)
 	_swim_pitch = lerp_angle(_swim_pitch, pitch, clampf(5.0 * delta, 0.0, 1.0))
 	if diving and depth > DIVE_AT:

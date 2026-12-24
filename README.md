@@ -39,6 +39,7 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | ○ bem na hora do golpe inimigo | Parry: o inimigo fica tonto; o próximo □ é um contra-ataque com dano em dobro |
 | ○ bem na hora de um golpe pelas costas | Contragolpe Giratório: o samurai gira, apara o golpe e o inimigo fica tonto; o próximo □ é contra-ataque |
 | Entrar no lago (mapa sombrio) | Nadar. Segure **○** para mergulhar e **✕** para subir. Fôlego de 1 minuto embaixo d'água; sem fôlego, perde vida |
+| **□** mergulhado (piscina do dojo) | Pesca com lança: segure para mirar no peixe e nadar devagar, solte para a estocada. Suba com o peixe para ganhar vida; sem fôlego ele escapa. Código em `scripts/spear_fishing.gd`, `fishing_spear.gd` e `fish_school.gd`. Teste: `tests/pesca_test.gd` |
 | ✕ duas vezes rápidas | Pulo mais alto (o 2º toque já no ar) |
 | Segurar ✕ e soltar | Agacha e dá o pulo mais alto |
 | Queda de mais de 3,5 m | Tira vida. **○** logo antes do chão: rola e perde bem menos |
