@@ -389,6 +389,46 @@ void fragment() {
 }
 """
 
+## Lago: azul-petroleo no fundo, turquesa sobre a pedra rasa (fundura na cor).
+const DEEP_WATER := """
+shader_type spatial;
+render_mode blend_mix, cull_disabled, specular_schlick_ggx;
+varying vec3 wpos;
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float wave(vec2 p) {
+	float t = TIME * 0.7;
+	return (sin(p.x * 1.1 + t * 1.3) * sin(p.y * 1.5 - t * 0.9) + 0.5 * sin((p.x + p.y) * 2.3 + t * 2.0) + 0.3 * sin((p.x * 0.7 - p.y) * 4.1 - t * 2.4)) * 0.3;
+}
+void fragment() {
+	vec2 p = wpos.xz;
+	float h = wave(p);
+	vec3 n = normalize(vec3((h - wave(p + vec2(0.1, 0.0))) * 0.22, 1.0, (h - wave(p + vec2(0.0, 0.1))) * 0.22));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+	float deep = smoothstep(0.04, 0.75, COLOR.r);
+	ALBEDO = mix(vec3(0.035, 0.22, 0.20), vec3(0.003, 0.022, 0.042), deep);
+	EMISSION = mix(vec3(0.008, 0.050, 0.046), vec3(0.000, 0.004, 0.010), deep);
+	ROUGHNESS = 0.06;
+	SPECULAR = 0.6;
+	RADIANCE = vec4(mix(vec3(0.01, 0.04, 0.06), vec3(0.12, 0.23, 0.33), fres), 1.0);
+	ALPHA = clamp(mix(0.34, 0.9, deep) + fres * 0.3, 0.0, 0.96);
+}
+"""
+
+## Pulso que corre pelos fios dos coletores em intervalos irregulares.
+const NET := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+float hash(float n) { return fract(sin(n * 91.7) * 4375.3); }
+void fragment() {
+	float phase = TIME * 0.42 - UV.x * 0.16;
+	float cell = floor(phase);
+	float wave = step(0.5, hash(cell)) * pow(sin(fract(phase) * 3.14159), 24.0);
+	ALBEDO = mix(vec3(0.17, 0.13, 0.20), vec3(0.62, 0.40, 1.0), wave);
+	ALPHA = 0.75 + 0.25 * wave;
+}
+"""
+
 ## Samambaia e folhas soltas: cor por vertice, os dois lados, um balanco leve.
 const LEAF := """
 shader_type spatial;
@@ -426,6 +466,8 @@ func _init(cave: Caverna) -> void:
 	_c5()
 	_c6()
 	_c7()
+	_c8()
+	_c10()
 	for m in rock_mats:
 		m.set_shader_parameter("crack", cracks)
 		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
@@ -1225,13 +1267,7 @@ func _c3() -> void:
 	_survey(v.pieces[2][0] as MeshInstance3D)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3303
-	var wood := ShaderMaterial.new()
-	wood.shader = Shader.new()
-	wood.shader.code = TIMBER
-	var old := v.mine_mesh.mesh.surface_get_material(0) as ShaderMaterial
-	wood.set_shader_parameter("tex_color", old.get_shader_parameter("tex_color"))
-	wood.set_shader_parameter("tex_normal", old.get_shader_parameter("tex_normal"))
-	v.mine_mesh.material_override = wood
+	_timber(v.mine_mesh)
 
 	# ---- area de manutencao: a segunda vagoneta sobre duas vigas, junto a parede
 	var north := wall(Vector2(-50.0, 58.0), Vector3.BACK, 1.0)
@@ -1766,6 +1802,22 @@ func _chain(name: String, from: Vector3, to: Vector3, sag: float, bit: int, floo
 	_scatter(name, link, list, _plain(Color(0.20, 0.17, 0.15), 0.45, 0.75), 45.0, bit)
 
 
+## Fita fina por uma lista de pontos; UV.x leva os metros percorridos.
+func _ribbon(st: SurfaceTool, route: Array, width: float) -> void:
+	var run := 0.0
+	for k in route.size() - 1:
+		var a: Vector3 = route[k]
+		var b: Vector3 = route[k + 1]
+		var d := (b - a).normalized()
+		var n := Vector3.UP if absf(d.y) < 0.7 else Vector3.LEFT
+		var side := d.cross(n).normalized() * width * 0.5
+		var next := run + a.distance_to(b)
+		for c: Array in [[a - side, run, 0.0], [a + side, run, 1.0], [b + side, next, 1.0], [a - side, run, 0.0], [b + side, next, 1.0], [b - side, next, 0.0]]:
+			st.set_uv(Vector2(c[1], c[2]))
+			st.add_vertex(c[0])
+		run = next
+
+
 ## Argola chumbada: "n" e o lado de fora da parede. Devolve onde a corrente prende.
 func _ring_at(name: String, at: Vector3, n: Vector3, bit: int) -> Vector3:
 	var basis := Basis(Vector3.UP, atan2(n.x, n.z))
@@ -1858,18 +1910,7 @@ func _c5() -> void:
 		route.append(Vector3(minf(p.x, at.x + 1.6) - 0.02, p.y, p.z))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var run := 0.0
-	for k in route.size() - 1:
-		var a: Vector3 = route[k]
-		var b: Vector3 = route[k + 1]
-		var d := (b - a).normalized()
-		var n := Vector3.UP if absf(d.y) < 0.7 else Vector3.LEFT
-		var side := d.cross(n).normalized() * 0.02
-		var next := run + a.distance_to(b)
-		for c: Array in [[a - side, run, 0.0], [a + side, run, 1.0], [b + side, next, 1.0], [a - side, run, 0.0], [b + side, next, 1.0], [b - side, next, 0.0]]:
-			st.set_uv(Vector2(c[1], c[2]))
-			st.add_vertex(c[0])
-		run = next
+	_ribbon(st, route, 0.04)
 	_mesh_at("c5_coletor_1", st.commit(), Transform3D.IDENTITY, BIT, pulse)
 	_light(at + Vector3(0, 1.45, -0.1), Color(0.6, 0.4, 1.0), 0.32, 1.7, BIT)  # frio so no coletor
 	_light(seat + Vector3(0.55, 1.45, -1.5), Color(1.0, 0.74, 0.48), 0.9, 3.6, BIT)  # o filete quente no rosto
@@ -2175,6 +2216,165 @@ func _c7() -> void:
 			var t := i / 6.0
 			trail.append(nest + Vector2(lerpf(0.4, 7.5, t), off * (1.0 + t * 0.5) - 3.4 * t * t))
 		_stain("c7_rastro_%d" % int(off * 10 + 20), trail, 0.5, BIT, 0.65)
+
+
+func _timber(mesh: MeshInstance3D) -> void:
+	var wood := ShaderMaterial.new()
+	wood.shader = Shader.new()
+	wood.shader.code = TIMBER
+	var old := mesh.mesh.surface_get_material(0) as ShaderMaterial
+	wood.set_shader_parameter("tex_color", old.get_shader_parameter("tex_color"))
+	wood.set_shader_parameter("tex_normal", old.get_shader_parameter("tex_normal"))
+	mesh.material_override = wood
+
+
+# ------------------------------------------------------------------ C8
+
+func _c8() -> void:
+	const BIT := 128
+	const MID := Vector2(0, -45)
+	_survey(v.pieces[7][0] as MeshInstance3D)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8808
+	var water := ShaderMaterial.new()
+	water.shader = Shader.new()
+	water.shader.code = DEEP_WATER
+	v.lake_mesh.material_override = water
+	_timber(v.deck_mesh)
+	var cascade := ShaderMaterial.new()
+	cascade.shader = Shader.new()
+	cascade.shader.code = CASCADE
+	for i in range(1, v.falls.size()):
+		v.falls[i].material_override = cascade
+	# tres coletores pequenos, ja meio tomados pela pedra, com fios para o teto
+	var net := ShaderMaterial.new()
+	net.shader = Shader.new()
+	net.shader.code = NET
+	var crust := stone.duplicate() as ShaderMaterial
+	crust.set_shader_parameter("tint", Vector3(1.9, 1.85, 1.75))
+	crust.set_shader_parameter("soil_on", 0.0)
+	rock_mats.append(crust)
+	var crusts: Array = []
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var keep: Array = []
+	var n := 0
+	for want: Vector2 in [Vector2(15.2, -50.6), Vector2(-14.8, -36.4), Vector2(-10.6, -55.0)]:
+		var spot := want
+		for k in 40:  # procura chao seco por perto
+			if floor_at(spot.x, spot.y) > 0.3:
+				break
+			spot = want + Vector2.from_angle(k * 2.4) * (0.15 * k)
+		var at := Vector3(spot.x, floor_at(spot.x, spot.y), spot.y)
+		_put("c5_coletor", Transform3D(Basis(Vector3.UP, n * 2.1).scaled(Vector3.ONE * 0.55), at - Vector3.UP * 0.05), BIT, "c8_coletor_%d" % n)
+		v._solid_round(at, 0.27, 1.0)
+		keep.append(spot)
+		for i in 14:
+			var a := rng.randf() * TAU
+			var far := rng.randf_range(0.18, 0.5)
+			var r := rng.randf_range(0.09, 0.24)
+			var y := r * 0.3 + (0.25 if i < 3 else 0.0)
+			crusts.append(_rock_at(rng, at + Vector3(cos(a) * far, y, sin(a) * far), r, 0.8))
+		var top := at + Vector3.UP * 0.92
+		for i in 3:  # fios que somem nas fissuras do teto
+			var a := n * 2.1 + i * 2.2
+			var off := Vector3(cos(a), 0.0, sin(a))
+			var roof := hit(top + off * rng.randf_range(2.0, 6.0), Vector3.UP, 30.0)
+			var route: Array = []
+			for k in 13:
+				var t := k / 12.0
+				var q := top.lerp(roof, t)
+				q += off * sin(t * PI) * 1.2 + Vector3.DOWN * sin(t * PI) * 1.6 * (1.0 - t)
+				route.append(q)
+			_ribbon(st, route, 0.035)
+		var lay: Array = [at + Vector3(0, 0.35, 0)]  # e um pela pedra, rente ao chao
+		var dir := Vector2.from_angle(n * 2.1 + 4.0)
+		for k in range(1, 12):
+			var q := spot + dir.rotated(sin(k * 1.7) * 0.3) * k * 0.42
+			var y := floor_at(q.x, q.y)
+			if y < -0.2:
+				break
+			lay.append(Vector3(q.x, y + 0.04, q.y))
+		if lay.size() > 1:
+			_ribbon(st, lay, 0.04)
+		n += 1
+	_mesh_at("c8_fios", st.commit(), Transform3D.IDENTITY, BIT, net)
+	_scatter("c8_crostas", _boulder(), crusts, crust, 70.0, BIT)
+	var room := {"name": "c8", "mid": MID, "half": Vector2(32.0, 27.0), "floor": 1.2, "bit": BIT, "high": 22.0, "keep": keep,
+			"tops": 34, "curtains": 24, "bases": 44, "size": 1.7, "gravel": 500, "water": 0.3, "tint": Vector3(1.5, 1.65, 1.7)}
+	_formations(rng, room)
+
+
+# ------------------------------------------------------------------ C10
+
+func _c10() -> void:
+	const BIT := 128
+	_survey(v.pieces[7][0] as MeshInstance3D)
+	var mid := Vector3(-45.5, 1.2, -52.0)
+	var side := func(x: float, z: float, dir: Vector3, h: float) -> Vector3:  # parede da camara
+		return hit(Vector3(x, floor_at(x, z) + h, z), dir, 9.0)
+	# a mesa de estudos encostada na parede do norte
+	var w: Vector3 = side.call(-46.2, mid.z, Vector3(0, 0, -1), 0.8)
+	var table := Vector3(-46.2, floor_at(-46.2, w.z + 0.75), w.z + 0.66)
+	_put("c10_mesa", Transform3D(Basis.IDENTITY, table), BIT)
+	_solid_at(table, Vector3(1.85, 0.9, 0.95))
+	# o coletor apagado no nicho ao lado
+	var nook := Vector3(-48.4, 0.0, w.z + 0.75)
+	nook.y = floor_at(nook.x, nook.z)
+	_put("c5_coletor", Transform3D(Basis(Vector3.UP, 0.7).scaled(Vector3.ONE * 0.6), nook), BIT, "c10_coletor")
+	v._solid_round(nook, 0.3, 1.1)
+	# o armario de documentos na parede do sul
+	var s: Vector3 = side.call(-46.8, mid.z, Vector3(0, 0, 1), 0.8)
+	var cab := Vector3(-46.8, floor_at(-46.8, s.z - 0.45), s.z - 0.38)
+	_put("c10_armario", Transform3D(Basis(Vector3.UP, PI), cab), BIT)
+	_solid_at(cab, Vector3(1.05, 1.7, 0.5))
+	# a planta da vila na parede do fundo, presa em duas varas
+	var deep := -INF
+	for dz: float in [-0.8, 0.0, 0.8]:
+		for h: float in [1.0, 1.75, 2.5]:
+			deep = maxf(deep, (side.call(mid.x, mid.z + dz, Vector3(-1, 0, 0), h) as Vector3).x)
+	var chart := Vector3(deep + 0.14, floor_at(deep + 0.6, mid.z) + 1.72, mid.z)
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(1.7, 1.275)
+	var parchment := StandardMaterial3D.new()
+	parchment.albedo_texture = load(DIR + "c10_mapa.png")
+	parchment.roughness = 0.95
+	parchment.metallic_specular = 0.1
+	parchment.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mesh_at("c10_mapa", sheet, Transform3D(Basis(Vector3.UP, PI / 2.0), chart), BIT, parchment)
+	var rod := CylinderMesh.new()
+	rod.top_radius = 0.028
+	rod.bottom_radius = 0.028
+	rod.height = 1.84
+	rod.radial_segments = 8
+	rod.rings = 1
+	for e: float in [-1.0, 1.0]:
+		_mesh_at("c10_mapa_%d" % int(e + 2), rod, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), chart + Vector3(0.01, e * 0.65, 0)), BIT, _plain(Color(0.16, 0.09, 0.05), 0.5))
+	# o pano bordo dobrado em cima de uma caixa
+	var box := Vector3(-43.6, 0.0, w.z + 0.7)
+	box.y = floor_at(box.x, box.z)
+	_put("c3_caixa", Transform3D(Basis(Vector3.UP, -0.3).scaled(Vector3.ONE * 0.6), box), BIT, "c10_caixa")
+	var wine := _plain(Color(0.17, 0.035, 0.045), 0.95)
+	for i in 3:
+		var fold := BoxMesh.new()
+		fold.size = Vector3(0.46 - i * 0.03, 0.035, 0.32 - i * 0.02)
+		_mesh_at("c10_pano_%d" % i, fold, Transform3D(Basis(Vector3.UP, -0.3 + i * 0.08), box + Vector3(0.0, 0.31 + i * 0.036, 0.0)), BIT, wine)
+	# um unico foco quente, de lado, sobre os papeis
+	var lamp := SpotLight3D.new()
+	lamp.position = table + Vector3(1.7, 2.5, 0.9)
+	lamp.light_color = Color(1.0, 0.72, 0.42)
+	lamp.light_energy = 4.0
+	lamp.spot_range = 6.0
+	lamp.spot_angle = 40.0
+	lamp.shadow_enabled = false
+	v.add_child(lamp)
+	lamp.look_at_from_position(lamp.position, table + Vector3(-0.2, 0.8, 0.0))
+	v.pieces.append([lamp, BIT])
+	_light(Vector3(deep + 1.5, chart.y + 0.4, mid.z), Color(1.0, 0.76, 0.5), 0.55, 3.2, BIT)
+
+
+func _solid_at(at: Vector3, size: Vector3) -> void:
+	v._solid(Transform3D.IDENTITY, size, at + Vector3.UP * size.y / 2.0)
 
 
 ## Claridade do ar: cai dentro dos ambientes ja decorados (chamado a cada quadro).

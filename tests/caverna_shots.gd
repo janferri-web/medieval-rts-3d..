@@ -151,6 +151,16 @@ func run() -> void:
 		cam.fov = 60.0
 		await fly("w1_ovos", Vector3(-64.5, 7.6, -6.0), Vector3(-69.0, 5.3, -10.0))
 		await fly("w2_cesto", Vector3(-57.5, 7.0, 8.0), Vector3(-55.3, 5.4, 11.4))
+	if "v" in want:  # C8, o lago
+		cam.fov = 70.0
+		await fly("v1_varanda", Vector3(23.0, 8.8, -42.0), Vector3(-10.0, 0.5, -48.0))
+		await fly("v2_margem", Vector3(2.0, 3.6, -22.0), Vector3(-6.0, 3.5, -55.0))
+		await fly("v3_coletor", Vector3(-9.0, 3.2, -35.0), Vector3(-15.0, 1.6, -37.0))
+	if "x" in want:  # C10, o laboratorio
+		cam.fov = 68.0
+		await fly("x1_sala", Vector3(-41.2, 3.4, -51.0), Vector3(-49.0, 2.0, -53.5))
+		await fly("x2_mesa", Vector3(-45.4, 3.5, -53.6), Vector3(-46.4, 1.9, -56.4))
+		await fly("x3_planta", Vector3(-47.0, 3.0, -52.0), Vector3(-51.0, 2.9, -52.0))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

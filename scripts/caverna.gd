@@ -57,6 +57,8 @@ var showing := ALL
 var air_env: Environment
 var decor: CaveDecor
 var prison_mesh: MeshInstance3D  # alvenaria e grades das celas
+var lake_mesh: MeshInstance3D
+var deck_mesh: MeshInstance3D  # passarelas do lago
 var mine_mesh: MeshInstance3D  # plataformas, ponte e porticos da mina
 var pools: Array[MeshInstance3D] = []  # aguas soltas (0 = gruta solar)
 var falls: Array[MeshInstance3D] = []  # quedas (0 = gruta solar)
@@ -168,12 +170,15 @@ func _water() -> void:
 			if low:
 				var a := Vector3(ox + i * CELL, 0, oz + j * CELL)
 				for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+					var deep := clampf(-float(rows[j + int(q.y)][i + int(q.x)]) / 3.6, 0.0, 1.0)
+					st.set_color(Color(deep, 0.0, 0.0))  # fundura, para a cor da agua
 					st.add_vertex(a + Vector3(q.x, 0, q.y) * CELL)
 	st.set_material(m)
 	var lake := MeshInstance3D.new()
 	lake.mesh = st.commit()
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lake)
+	lake_mesh = lake
 	for w: Array in [[Vector3(-5, 11.62, 64), Vector2(20, 18)], [Vector3(-7, 7.83, 7), Vector2(9, 9)], [Vector3(6, 7.83, 2), Vector2(7, 7)]]:
 		var p := PlaneMesh.new()
 		p.size = w[1]
@@ -298,6 +303,7 @@ func _bridges() -> void:
 	_deck(m, Vector3(32.4, 5.8, -44), Vector3(22, 6.4, -44), 3.0)  # mirante sobre o lago
 	m.part(Vector3(0.12, 1.1, 3.0), Vector3(22, 6.95, -44), PLANK)
 	m.finish()
+	deck_mesh = get_child(get_child_count() - 1) as MeshInstance3D
 	# ponte grande, em arcos
 	const HW := 3.0
 	const Z0 := -68.5
