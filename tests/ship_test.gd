@@ -132,6 +132,7 @@ func run() -> void:
 	check(p.global_position.y > -1.7, "sobe pela escotilha (%.2f)" % p.global_position.y)
 	# inventario
 	await put(ground_at(Vector2(20, -6)))
+	await frames(int(Player.SHEATH_KEEP * 60) + 20)  # saiu da agua: a espada volta a mao
 	game._toggle_inventory()
 	var inv := game.inv_panel
 	check(inv.slots[Arms.LION_AXE].visible and inv.picked == Arms.KATANA, "aparece no inventario")

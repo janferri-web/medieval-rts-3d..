@@ -1064,9 +1064,9 @@ func _try_grab() -> bool:
 	return false
 
 
-func _room_above(at: Vector3) -> bool:
+func _room_above(at: Vector3, radius := 0.25) -> bool:
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.25
+	shape.radius = radius
 	shape.height = 1.5
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
@@ -1227,6 +1227,11 @@ func _try_vault() -> bool:
 	var ground := _ray(Vector3(land.x, p.y + 1.0, land.z), Vector3(land.x, p.y - 0.8, land.z))
 	if ground.is_empty() or absf((ground["position"] as Vector3).y - p.y) > 0.45:
 		return false
+	# o corpo precisa caber onde cai (senao fica preso dentro de uma parede)
+	for k: float in [1.0, 1.45]:
+		var at := face + fwd * k
+		if not _room_above(Vector3(at.x, (ground["position"] as Vector3).y + (h if k < 1.2 else 0.0), at.z), 0.42):
+			return false
 	_enter(State.VAULT)
 	samurai.set_sword_in_hand(false)
 	samurai.show_item(false)
@@ -1673,7 +1678,7 @@ func _state_swim(delta: float) -> void:
 	# na superficie, empurrando contra uma beira: sobe nela
 	if over <= SWIM_SURFACE + 0.12 and mag > 0.4 and state_time > 0.25 and _find_ledge(dir.normalized()):
 		return
-	if diving and not down and not up and moving and is_on_wall():
+	if diving and not down and not up and moving and (is_on_wall() or is_on_ceiling()):
 		vy = _slip_by(dir.normalized())  # quina de um vao: escorrega para a passagem
 	velocity.y = move_toward(velocity.y, vy, 12.0 * delta)
 	var hv := dir.normalized() * (DIVE_SPEED if diving else SWIM_SPEED) * mag if moving else Vector3.ZERO

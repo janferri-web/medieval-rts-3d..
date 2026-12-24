@@ -116,7 +116,13 @@ func run() -> void:
 	while p.state == Player.State.SWIM and t < 25.0:
 		await wait(0.1)
 		t += 0.1
-	await wait(1.5)
+	c.move = Vector2.ZERO  # correndo na beira d'agua a katana fica guardada
+	# sai escalando a beirada e so depois saca a espada
+	t = 0.0
+	while not p.samurai.sword_in_hand and t < 5.0:
+		await wait(0.1)
+		t += 0.1
+	await wait(0.3)
 	await shot("5_saindo")
 	check(p.state == Player.State.MOVE and p.samurai.sword_in_hand, "sai andando da agua com a katana na mao (x=%.1f y=%.2f)" % [p.global_position.x, p.global_position.y])
 	check(not game.sinking and p.samurai.position.length() < 0.01, "modelo volta ao normal")

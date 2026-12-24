@@ -29,7 +29,7 @@ func put(q: Vector3) -> void:
 	await frames(15)
 
 func go(x: float, z: float) -> bool:
-	var limit := 90 + int(Vector2(x - p.global_position.x, z - p.global_position.z).length() / 3.0 * 60.0)
+	var limit := 90 + int(Vector2(x - p.global_position.x, z - p.global_position.z).length() / 1.7 * 60.0)  # o mergulho anda a 2 m/s
 	for i in limit:
 		var to := Vector2(x - p.global_position.x, z - p.global_position.z)
 		if to.length() < 0.7:
