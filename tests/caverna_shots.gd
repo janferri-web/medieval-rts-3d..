@@ -124,6 +124,19 @@ func run() -> void:
 			if node.name in ["c4_encaixe_0", "c4_encaixe_20"]:
 				await fly("d%d_encaixe" % (2 + n), node.global_position + node.global_basis.z * 3.0 + Vector3(0.6, 0.3, 0.0), node.global_position - Vector3.UP * 0.5)
 				n += 1
+	if "r" in want:  # C5, a prisao
+		cam.fov = 38.0
+		await fly("r1_grades", Vector3(50.6, 11.9, 51.6), Vector3(51.7, 10.6, 59.0))
+		cam.fov = 65.0
+		await at("r2_corredor", 43.0, 50.2, Vector2(62, 50.4), INF, -0.02)
+		cam.fov = 55.0
+		await fly("r3_preso", Vector3(51.2, 11.75, 56.2), Vector3(51.6, 10.6, 60.0))
+	if "s" in want:  # C5, as celas abertas
+		cam.fov = 65.0
+		await fly("s1_palha", Vector3(45.0, 12.0, 55.4), Vector3(45.3, 10.0, 58.8))
+		await fly("s2_marcas", Vector3(59.2, 11.7, 55.5), Vector3(55.8, 11.3, 57.4))
+		await fly("s3_cobertor", Vector3(64.5, 12.0, 55.4), Vector3(64.6, 10.0, 58.4))
+		await fly("s4_partida", Vector3(48.2, 12.0, 44.6), Vector3(48.0, 10.4, 40.0))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

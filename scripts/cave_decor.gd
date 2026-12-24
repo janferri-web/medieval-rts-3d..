@@ -334,6 +334,61 @@ void fragment() {
 }
 """
 
+## Linha de luz fraca que anda devagar (C5; o mesmo compasso volta em C9).
+const PULSE := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+uniform vec3 tint : source_color = vec3(0.55, 0.3, 0.95);
+void fragment() {
+	float wave = pow(0.5 + 0.5 * sin((UV.x * 1.6 - TIME / 2.4) * 6.2831), 6.0);
+	float edge = 1.0 - abs(UV.y * 2.0 - 1.0);
+	ALBEDO = tint * (0.16 + 0.75 * wave) * edge;
+}
+"""
+
+## Alvenaria e ferro das celas: blocos talhados com junta, ferro enferrujado.
+const MASONRY := """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+}
+float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float noise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void fragment() {
+	float grit = noise(wp * 9.0) * 0.6 + noise(wp * 31.0) * 0.4;
+	if (COLOR.a > 0.9) {
+		float rust = smoothstep(0.45, 0.85, noise(wp * 4.0) * 0.7 + grit * 0.3);
+		ALBEDO = mix(vec3(0.038, 0.035, 0.032), vec3(0.072, 0.040, 0.024), rust) * (0.75 + 0.5 * grit);
+		METALLIC = 0.6 * (1.0 - rust);
+		ROUGHNESS = mix(0.45, 0.85, rust);
+		SPECULAR = 0.5;
+	} else {
+		vec3 n = abs(normalize(wn));
+		float u = n.x > n.z ? wp.z : wp.x;
+		float row = floor(wp.y / 0.38 + noise(wp * 1.3) * 0.12);
+		float col = u / 0.62 + mod(row, 2.0) * 0.5 + noise(wp * 2.1) * 0.1;
+		float fy = fract(wp.y / 0.38 + noise(wp * 1.3) * 0.12);
+		float fx = fract(col);
+		float joint = 1.0 - smoothstep(0.0, 0.09, min(min(fy, 1.0 - fy), min(fx, 1.0 - fx) * 1.6));
+		float tone = 0.7 + 0.6 * hash(vec3(floor(col), row, 3.0));
+		vec3 stone = vec3(0.105, 0.092, 0.078) * tone * (0.6 + 0.8 * grit);
+		ALBEDO = mix(stone, stone * 0.35, joint);
+		ROUGHNESS = 0.95;
+		SPECULAR = 0.1;
+	}
+}
+"""
+
 ## Samambaia e folhas soltas: cor por vertice, os dois lados, um balanco leve.
 const LEAF := """
 shader_type spatial;
@@ -368,6 +423,7 @@ func _init(cave: Caverna) -> void:
 	_c2()
 	_c3()
 	_c4()
+	_c5()
 	for m in rock_mats:
 		m.set_shader_parameter("crack", cracks)
 		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
@@ -1661,6 +1717,232 @@ func _c4() -> void:
 	room["keep"] = keep
 	room["tint"] = Vector3(1.6, 1.52, 1.4)
 	_formations(rng, room)
+
+
+# ------------------------------------------------------------ pecas comuns
+
+## Corrente de elos entre dois pontos, com barriga; nao atravessa o chao.
+func _chain(name: String, from: Vector3, to: Vector3, sag: float, bit: int, floor_y := -INF) -> void:
+	var link := TorusMesh.new()
+	link.inner_radius = 0.017
+	link.outer_radius = 0.031
+	link.rings = 8
+	link.ring_segments = 4
+	var path: PackedVector3Array = []
+	var total := 0.0
+	for i in 25:
+		var t := i / 24.0
+		var q := from.lerp(to, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+		q.y = maxf(q.y, floor_y + 0.03)
+		if i:
+			total += path[i - 1].distance_to(q)
+		path.append(q)
+	var list: Array = []
+	var step := 0.058
+	var walked := 0.0
+	var next := step * 0.5
+	var turn := false
+	for i in range(1, path.size()):
+		var seg := path[i] - path[i - 1]
+		var long := seg.length()
+		if long < 0.001:
+			continue
+		var along := seg / long
+		while next <= walked + long:
+			var side := along.cross(Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT).normalized()
+			if turn:
+				side = side.rotated(along, PI / 2.0)
+			# o anel do torus fica no plano XZ: X de lado, Z no comprimento
+			var basis := Basis(side, side.cross(along).normalized() * -1.0, along)
+			list.append(Transform3D(basis.scaled_local(Vector3(1.0, 1.0, 1.35)), path[i - 1] + along * (next - walked)))
+			turn = not turn
+			next += step
+		walked += long
+	_scatter(name, link, list, _plain(Color(0.20, 0.17, 0.15), 0.45, 0.75), 45.0, bit)
+
+
+## Argola chumbada: "n" e o lado de fora da parede. Devolve onde a corrente prende.
+func _ring_at(name: String, at: Vector3, n: Vector3, bit: int) -> Vector3:
+	var basis := Basis(Vector3.UP, atan2(n.x, n.z))
+	_put("c5_argola", Transform3D(basis, at + n * 0.085), bit, name)
+	return at + n * 0.085 + basis * Vector3(0.0, -0.10, 0.072)
+
+
+## Peca torneada: perfil de [raio, altura].
+func _lathe(profile: Array, sides := 10) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in profile.size() - 1:
+		var a: Vector2 = profile[i]
+		var b: Vector2 = profile[i + 1]
+		for k in sides:
+			var u := Vector3(cos(TAU * k / sides), 0.0, sin(TAU * k / sides))
+			var w := Vector3(cos(TAU * (k + 1) / sides), 0.0, sin(TAU * (k + 1) / sides))
+			var q := [u * a.x + Vector3.UP * a.y, w * a.x + Vector3.UP * a.y, w * b.x + Vector3.UP * b.y, u * b.x + Vector3.UP * b.y]
+			for t: int in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(q[t])
+	st.generate_normals()
+	return st.commit()
+
+
+## Pano dobrado largado no chao.
+func _blanket(rng: RandomNumberGenerator, wide: float, long: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 9
+	var pts: Array = []
+	for j in N + 1:
+		for i in N + 1:
+			var u := i / float(N) - 0.5
+			var w := j / float(N) - 0.5
+			var h := 0.02 + 0.17 * maxf(0.0, sin(u * 9.0 + w * 4.0)) * (1.0 - absf(w)) + rng.randf_range(0.0, 0.05)
+			if w < -0.2:
+				h += 0.13
+			pts.append(Vector3(u * wide * (1.0 + 0.1 * sin(w * 7.0)), h, w * long * (1.0 + 0.08 * sin(u * 8.0))))
+	for j in N:
+		for i in N:
+			var a := j * (N + 1) + i
+			for t: int in [a, a + 1, a + N + 2, a, a + N + 2, a + N + 1]:
+				st.set_smooth_group(0)
+				st.add_vertex(pts[t])
+	st.generate_normals()
+	return st.commit()
+
+
+# ------------------------------------------------------------------ C5
+
+func _c5() -> void:
+	const BIT := 16
+	const Y := 10.0
+	_survey(v.pieces[4][0] as MeshInstance3D)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5505
+	var mason := ShaderMaterial.new()
+	mason.shader = Shader.new()
+	mason.shader.code = MASONRY
+	v.prison_mesh.material_override = mason
+	var back := func(x: float, side: float, h: float) -> Vector3:  # parede do fundo da cela
+		return hit(Vector3(x, Y + h, 50.0 + side * 7.6), Vector3(0, 0, side), 6.0)
+	var wall_x := func(z: float, x: float, dir: float, h: float) -> Vector3:  # parede do lado
+		return hit(Vector3(x, Y + h, z), Vector3(dir, 0, 0), 5.0)
+
+	# -------- o prisioneiro, na cela fechada do norte, encostado na parede
+	var deep: Vector3 = back.call(51.5, 1.0, 0.8)
+	var seat := Vector3(51.45, floor_at(51.45, deep.z - 0.55) + 0.028, deep.z - 0.33)
+	var face := Basis(Vector3.UP, PI + 0.2)  # olhando para o corredor, meio de lado
+	_put("c5_prisioneiro", Transform3D(face, seat), BIT)
+	var wrists := [seat + face * Vector3(0.314, 0.317, 0.295), seat + face * Vector3(-0.256, 0.611, 0.443)]
+	var i := 0
+	for wrist: Vector3 in wrists:
+		var out := 1.0 if wrist.x > seat.x else -1.0
+		var spot: Vector3 = back.call(seat.x + out * 0.92, 1.0, wrist.y - Y + 0.55)
+		var hook := _ring_at("c5_argola_%d" % i, spot, Vector3(0, 0, -1), BIT)
+		_chain("c5_corrente_%d" % i, hook, wrist + Vector3(out * 0.045, -0.02, 0.03), 0.22, BIT, seat.y)
+		i += 1
+	# o coletor a um lado, com a linha de luz ate a junta da parede
+	var cz := deep.z - 1.25
+	var at := Vector3(53.05, floor_at(53.05, cz), cz)
+	_put("c5_coletor", Transform3D(Basis(Vector3.UP, 2.4).scaled(Vector3.ONE * 0.68), at - Vector3.UP * 0.02), BIT)
+	v._solid_round(at, 0.3, 1.2)
+	var pulse := ShaderMaterial.new()
+	pulse.shader = Shader.new()
+	pulse.shader.code = PULSE
+	var route: Array = [at + Vector3(0.3, 0.02, 0.05)]
+	for k in 8:  # sobe encostada na rocha ate a junta
+		var p: Vector3 = wall_x.call(cz + 0.45, at.x, 1.0, 0.04 + k * 0.19)
+		route.append(Vector3(minf(p.x, at.x + 1.6) - 0.02, p.y, p.z))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var run := 0.0
+	for k in route.size() - 1:
+		var a: Vector3 = route[k]
+		var b: Vector3 = route[k + 1]
+		var d := (b - a).normalized()
+		var n := Vector3.UP if absf(d.y) < 0.7 else Vector3.LEFT
+		var side := d.cross(n).normalized() * 0.02
+		var next := run + a.distance_to(b)
+		for c: Array in [[a - side, run, 0.0], [a + side, run, 1.0], [b + side, next, 1.0], [a - side, run, 0.0], [b + side, next, 1.0], [b - side, next, 0.0]]:
+			st.set_uv(Vector2(c[1], c[2]))
+			st.add_vertex(c[0])
+		run = next
+	_mesh_at("c5_coletor_1", st.commit(), Transform3D.IDENTITY, BIT, pulse)
+	_light(at + Vector3(0, 1.45, -0.1), Color(0.6, 0.4, 1.0), 0.32, 1.7, BIT)  # frio so no coletor
+	_light(seat + Vector3(0.55, 1.45, -1.5), Color(1.0, 0.74, 0.48), 0.9, 3.6, BIT)  # o filete quente no rosto
+
+	# -------- a outra cela fechada: sombra e uma corrente pendurada
+	var far: Vector3 = back.call(54.5, -1.0, 2.0)
+	var hung := _ring_at("c5_argola_2", far, Vector3(0, 0, 1), BIT)
+	_chain("c5_corrente_2", hung, Vector3(54.62, floor_at(54.6, far.z + 0.6), far.z + 0.55), -0.05, BIT, Y)
+
+	# -------- as cinco abertas, cada uma com um vestigio
+	# 1. esteira de palha (45, norte)
+	var mat_at := Vector3(45.3, 0.0, 58.7)
+	mat_at.y = floor_at(mat_at.x, mat_at.z)
+	var mat_box := BoxMesh.new()
+	mat_box.size = Vector3(1.9, 0.05, 0.85)
+	_mesh_at("c5_esteira", mat_box, Transform3D(Basis(Vector3.UP, 0.12), mat_at + Vector3.UP * 0.025), BIT, _plain(Color(0.30, 0.23, 0.10), 1.0))
+	var straw := BoxMesh.new()
+	straw.size = Vector3(0.012, 0.008, 0.26)
+	var stalks: Array = []
+	for k in 420:
+		var q := Vector3(rng.randf_range(-0.98, 0.98), rng.randf_range(0.05, 0.075), rng.randf_range(-0.45, 0.45))
+		stalks.append(Transform3D(Basis(Vector3.UP, 0.12 + PI / 2.0 + rng.randf_range(-0.5, 0.5)), mat_at + Basis(Vector3.UP, 0.12) * q))
+	_scatter("c5_esteira_1", straw, stalks, _plain(Color(0.50, 0.40, 0.17), 1.0), 30.0, BIT)
+	# 2. marcas de contagem na parede (58, norte)
+	var tally := BoxMesh.new()
+	tally.size = Vector3(0.012, 0.17, 0.012)
+	var marks: Array = []
+	for row in 3:
+		for group in 6 - row:
+			var z := 56.3 + group * 0.34
+			var h := 1.75 - row * 0.27
+			for k in 5:
+				var zz := z + (k * 0.048 if k < 4 else 0.072)
+				var p: Vector3 = wall_x.call(zz, 58.0, -1.0, h + rng.randf_range(-0.012, 0.012))
+				var tilt := rng.randf_range(-0.08, 0.08) if k < 4 else 1.05
+				marks.append(Transform3D(Basis(Vector3.RIGHT, tilt).scaled_local(Vector3(1.0, 1.0 if k < 4 else 1.25, 1.0)), p + Vector3(0.012, 0, 0)))
+	_scatter("c5_marcas", tally, marks, _plain(Color(0.42, 0.39, 0.33), 1.0), 30.0, BIT)
+	# 3. tigela e cobertor (64.5, norte)
+	var bed := Vector3(64.2, 0.0, 58.6)
+	bed.y = floor_at(bed.x, bed.z)
+	var cloth := _plain(Color(0.17, 0.065, 0.07), 1.0)
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh_at("c5_cobertor", _blanket(rng, 1.05, 1.5), Transform3D(Basis(Vector3.UP, -0.4), bed), BIT, cloth)
+	var bowl := _lathe([Vector2(0.0, 0.012), Vector2(0.09, 0.0), Vector2(0.16, 0.085), Vector2(0.145, 0.09), Vector2(0.085, 0.022), Vector2(0.0, 0.028)])
+	var clay := _plain(Color(0.34, 0.17, 0.09), 0.7)
+	clay.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bx := Vector3(65.2, floor_at(65.2, 57.2), 57.2)
+	_mesh_at("c5_tigela", bowl, Transform3D(Basis.IDENTITY, bx), BIT, clay)
+	# 4. argola partida (48, sul): resto da peca no chao e a corrente caida
+	var broke: Vector3 = back.call(48.0, -1.0, 1.25)
+	var hang := _ring_at("c5_argola_3", broke, Vector3(0, 0, 1), BIT)
+	_chain("c5_corrente_3", hang, Vector3(48.15, hang.y - 0.55, hang.z + 0.04), 0.0, BIT)
+	_chain("c5_corrente_4", Vector3(47.5, floor_at(47.5, 41.6) + 0.03, 41.6), Vector3(48.45, floor_at(48.45, 42.3) + 0.03, 42.3), 0.0, BIT)
+	var half := TorusMesh.new()
+	half.inner_radius = 0.06
+	half.outer_radius = 0.09
+	half.rings = 10
+	half.ring_segments = 5
+	_mesh_at("c5_argola_9", half, Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(48.55, floor_at(48.55, 42.55) + 0.02, 42.55)), BIT, _plain(Color(0.22, 0.16, 0.12), 0.5, 0.7))
+	# 5. a de 61 fica vazia
+
+	# -------- o posto de vigia: caixa, lanterna apagada e argolas na alvenaria
+	var post := Vector3(44.0, floor_at(44.0, 46.2), 46.2)
+	_put("c3_caixa", Transform3D(Basis(Vector3.UP, 0.5), post), BIT, "c5_caixa")
+	v._solid_round(post, 0.45, 0.7)
+	_put("c1_lanterna", Transform3D(Basis(Vector3.UP, 0.9), post + Vector3(0.05, 0.72, 0.0)), BIT, "c5_lanterna")
+	# entulho junto das paredes (o corredor fica livre)
+	var rubble: Array = []
+	for k in 520:
+		var x := rng.randf_range(42.0, 70.5)
+		var side := 1.0 if k % 2 else -1.0
+		var z := 50.0 + side * (rng.randf_range(3.6, 4.9) if x < 68.0 else rng.randf_range(2.0, 4.9))
+		var y := floor_at(x, z)
+		if absf(y - Y) > 0.6 or not _open(Vector2(x, z), 1.3):
+			continue
+		var r := rng.randf_range(0.02, 0.07) * (2.2 if k % 37 == 0 else 1.0)
+		rubble.append(_rock_at(rng, Vector3(x, y + r * 0.2, z), r, 0.7))
+	_scatter("c5_pedras", _pebble(), rubble, loose, 40.0, BIT)
 
 
 ## Claridade do ar: cai dentro dos ambientes ja decorados (chamado a cada quadro).

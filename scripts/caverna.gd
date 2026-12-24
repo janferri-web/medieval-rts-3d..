@@ -56,6 +56,7 @@ var region := PackedByteArray()
 var showing := ALL
 var air_env: Environment
 var decor: CaveDecor
+var prison_mesh: MeshInstance3D  # alvenaria e grades das celas
 var mine_mesh: MeshInstance3D  # plataformas, ponte e porticos da mina
 var pools: Array[MeshInstance3D] = []  # aguas soltas (0 = gruta solar)
 var falls: Array[MeshInstance3D] = []  # quedas (0 = gruta solar)
@@ -268,6 +269,7 @@ func _prison() -> void:
 	m.part(Vector3(3.2, 1.1, 0.35), Vector3(43.6, 10.5, 47.6), BLOCK)
 	m.part(Vector3(0.35, 1.1, 1.6), Vector3(45.0, 10.5, 46.6), BLOCK)
 	m.finish()
+	prison_mesh = get_child(get_child_count() - 1) as MeshInstance3D
 
 
 ## Passarela com corrimao; pontas enterradas no chao nao deixam degrau.
