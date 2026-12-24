@@ -1,0 +1,2 @@
+Originais do Tripo para a caverna (C5 e C9). Sem esqueleto. Fora do jogo (.gdignore);
+as versoes leves entram quando C5 e C9 forem montados. Combate, movimento e poderes: ainda nao.
