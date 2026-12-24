@@ -63,7 +63,6 @@ func _ready() -> void:
 	m.shader = SpiderPowers._shader("""
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, shadows_disabled, cull_disabled;
-uniform float near = 0.0;
 uniform float alarm = 0.0;
 uniform float grip = -1.0;
 void vertex() {
@@ -72,15 +71,14 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float gap = smoothstep(0.15, 0.3, abs(sin(atan(p.y, p.x) * 2.0 + 0.785)));
-	ALBEDO = mix(vec3(0.75, 0.85, 0.9), vec3(1.0, 0.72, 0.25), near);
-	ALPHA = smoothstep(0.09, 0.03, abs(r - mix(0.86, 0.66, near))) * mix(gap, 1.0, near) * mix(0.45, 0.95, near);
+	ALBEDO = vec3(1.0);
+	ALPHA = 0.0;  // na mira so aparece o arco da desconfianca
 	// arco de fora: vermelho = desconfianca do peixe; verde = forca na briga
 	float turn = fract(atan(p.x, p.y) / 6.28318 + 1.0);
 	float level = grip >= 0.0 ? grip : alarm;
 	float band = smoothstep(0.1, 0.04, abs(r - 0.88)) * step(turn, level);
 	if (grip >= 0.0) { ALPHA = max(0.25 * smoothstep(0.1, 0.04, abs(r - 0.88)), 0.0); ALBEDO = vec3(0.8); }
-	ALBEDO = mix(ALBEDO, grip >= 0.0 ? mix(vec3(1.0, 0.25, 0.1), vec3(0.45, 1.0, 0.4), grip) : vec3(1.0, 0.2, 0.08), band);
+	ALBEDO = mix(ALBEDO, grip >= 0.0 ? mix(vec3(0.9), vec3(0.4, 1.0, 0.45), smoothstep(0.5, 1.0, grip)) : vec3(1.0, 0.2, 0.08), band);
 	ALPHA = max(ALPHA, band * 0.95);
 }
 """)
@@ -243,7 +241,6 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 		mark.material_override.set_shader_parameter("grip", -1.0)
 		mark.material_override.set_shader_parameter("alarm", target.alarm)
 		mark.global_position = target.global_position
-		mark.material_override.set_shader_parameter("near", 1.0 if in_reach() else 0.0)
 
 
 ## Direcao de quem nada, com a inclinacao do corpo.
