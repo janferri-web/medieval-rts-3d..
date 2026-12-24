@@ -277,8 +277,8 @@ A luz da câmera ilumina apenas os personagens. O dojo antigo é a arena dos tes
 ## Modo Teste
 
 O jogo abre na tela inicial (`scenes/inicio.tscn`): **Jogar** ou **Modo Teste**. O Modo Teste
-(`scenes/dojo.tscn`, `scripts/arena/test_mode.gd`) é um dojo grande com área de luta e pista de
-parkour. O botão **Testes** escolhe o adversário (todos os de `Enemy.STYLES`), se ele ataca, vida
+(`scenes/dojo.tscn`, `scripts/arena/test_mode.gd`) é um dojo grande com área de luta, pista de
+parkour e piscina. O botão **Testes** escolhe o adversário (todos os de `Enemy.STYLES`), se ele ataca, vida
 infinita e o lugar. Teste: `tests/modo_teste_test.gd`.
 
 ## Sons

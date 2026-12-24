@@ -1,35 +1,22 @@
 class_name ParkourCourse
 extends StaticBody3D
-## Obstaculos de TESTE do parkour: ao lado da estrada no comeco do mapa sombrio
-## e, com outra lista, na pista do dojo (Modo Teste).
-## Ficam num arquivo separado para nao mexer no mapa: para tirar, basta apagar
-## a chamada em game.gd.
+## Obstaculos de TESTE do parkour: a pista do dojo (Modo Teste, scripts/arena/).
 
 const STONE := Color(0.36, 0.38, 0.42)
 const WOOD := Color(0.4, 0.27, 0.15)
 
-## [nome, x, z, largura, altura, fundura, so_a_laje (vao embaixo)]
-const BLOCKS := [
-	["muro_baixo", -2.6, 7.0, 2.4, 0.9, 0.4, false],
-	["muro_2m", -2.8, 12.0, 2.8, 2.2, 2.0, false],
-	["muro_3m", -2.8, 22.5, 2.8, 3.4, 2.0, false],
-	["laje", 6.8, 12.0, 2.4, 3.2, 2.0, true],
-	["degrau", 7.4, 19.0, 2.6, 2.4, 2.0, false],
-	["torre", 7.4, 21.0, 2.6, 4.8, 2.0, false],
-]
-
 var spots := {}  # nome -> {"front": meio da face virada para o inicio, "top": altura do alto}
 
 
-## Sem mapa (dojo) o chao e plano, na altura 0.
-func build(valley: Valley, blocks := BLOCKS) -> void:
+## blocks: [nome, x, z, largura, altura, fundura, so_a_laje (vao embaixo)]. Chao na altura 0.
+func build(blocks: Array) -> void:
 	for d: Array in blocks:
 		var x: float = d[1]
 		var z: float = d[2]
 		var w: float = d[3]
 		var h: float = d[4]
 		var depth: float = d[5]
-		var ground := valley.ground(x, z) if valley else 0.0
+		var ground := 0.0
 		var top := ground + h
 		var low := 0.0 if d[6] else 0.6  # enterra um pouco: o chao nao e liso
 		var size := Vector3(w, 0.3, depth) if d[6] else Vector3(w, h + low, depth)
@@ -39,15 +26,6 @@ func build(valley: Valley, blocks := BLOCKS) -> void:
 			for side in [-1.0, 1.0]:
 				_box(Vector3(0.2, h, 0.2), Vector3(x + side * (w / 2.0 - 0.1), ground + h / 2.0 - 0.3, z + depth - 0.1), WOOD)
 		spots[d[0]] = {"front": Vector3(x, ground, z), "top": top}
-	if valley == null:
-		return
-	for z: float in [8.0, 18.0]:
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(1.0, 0.82, 0.55)
-		lamp.light_energy = 1.4
-		lamp.omni_range = 11.0
-		lamp.position = Vector3(1.0, valley.ground(1.0, z) + 4.5, z)
-		add_child(lamp)
 
 
 func _box(size: Vector3, at: Vector3, color: Color) -> void:

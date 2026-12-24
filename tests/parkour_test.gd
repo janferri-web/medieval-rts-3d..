@@ -1,5 +1,5 @@
 extends SceneTree
-## Pulos com o ✕, queda, saltar obstaculo e beiradas, nos obstaculos de teste.
+## Pulos com o ✕, queda, saltar obstaculo e beiradas, na pista do dojo (Modo Teste).
 ## Uso: godot --headless --fixed-fps 60 -s res://tests/parkour_test.gd
 ## Com um argumento (pasta), roda com video e salva fotos.
 
@@ -21,7 +21,7 @@ func check(ok: bool, msg: String) -> void:
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	shots = args[0] if not args.is_empty() else ""
-	game = load("res://scripts/game.gd").new()
+	game = load("res://scenes/dojo.tscn").instantiate()
 	root.add_child(game)
 	if shots != "":
 		RenderingServer.render_loop_enabled = false
@@ -69,7 +69,7 @@ func put(at: Vector3) -> void:
 func front(name: String, back: float) -> Vector3:
 	var f: Vector3 = game.course.spots[name]["front"]
 	var z := f.z - back
-	return Vector3(f.x, (game.valley as Valley).ground(f.x, z) + 0.05, z)
+	return Vector3(f.x, 0.05, z)
 
 
 func until(cond: Callable, limit := 4.0) -> void:
@@ -91,8 +91,7 @@ func run() -> void:
 	c = game.controls
 	for e in game.enemies.duplicate():
 		e.queue_free()
-	game.encounters.process_mode = Node.PROCESS_MODE_DISABLED
-	var open := Vector3(1.0, (game.valley as Valley).ground(1.0, 2.0) + 0.05, 2.0)
+	var open := Vector3(1.0, 0.05, 2.0)
 
 	# --- pulos
 	await put(open)

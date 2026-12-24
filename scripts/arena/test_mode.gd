@@ -6,6 +6,7 @@ const Hall := preload("res://scripts/arena/hall.gd")
 const FIGHT_AT := Vector3(0, 0, -4.0)
 const FOE_AT := Vector3(0, 0, 3.0)
 const COURSE_AT := Vector3(0, 0, 9.8)
+const POOL_AT := Vector3(0, 0, 40.2)
 
 ## Pista: tres trilhas lado a lado. [nome, x, z, largura, altura, fundura, so_a_laje]
 const TRACK := [
@@ -21,6 +22,8 @@ const TRACK := [
 	["torre", 5.5, 22.0, 3.4, 4.8, 2.0, false],
 	["torre_alta", 5.5, 24.0, 3.4, 7.2, 2.0, false],
 	["beirada_longa", 0.0, 33.0, 13.0, 3.2, 2.0, true],
+	["degrau_agua", 7.7, 46.0, 2.2, 1.6, 2.0, false],  # para saltar na piscina
+	["trampolim", 7.7, 48.0, 2.2, 3.2, 2.5, false],
 ]
 
 var panel: Control
@@ -39,10 +42,11 @@ func _ready() -> void:
 	super()
 	Enemy.hall = Rect2(-8.0, -8.0, 16.0, 16.0)
 	player.auto_refill = true
+	player.water = func(p: Vector3) -> float: return Hall.water_at(p, player.state == Player.State.SWIM)
 	player.refill()
 	course = ParkourCourse.new()
 	add_child(course)
-	course.build(null, TRACK)
+	course.build(TRACK)
 	for id: String in course.spots:
 		var s: Dictionary = course.spots[id]
 		var l := Label3D.new()
@@ -98,11 +102,16 @@ func _process(delta: float) -> void:
 				_add_foe(style)
 
 
+func _wet(c: Vector3) -> bool:
+	return c.y < Hall.LEVEL and Hall.POOL.has_point(Vector2(c.x, c.z))
+
+
 func _go(at: Vector3) -> void:
 	player.global_position = at + Vector3.UP * 0.05
 	player.velocity = Vector3.ZERO
 	player.fall_top = player.global_position.y
-	player.state = Player.State.MOVE
+	player._enter(Player.State.MOVE)  # tambem sai da agua
+	player.loco_anim = ""
 	player.facing = 0.0
 	rig.yaw = PI
 	rig.follow = player.global_position
@@ -147,6 +156,15 @@ func go_parkour() -> void:
 	player.revive()
 	_go(COURSE_AT)
 	help.text = "X: pular   X duas vezes: mais alto   Segurar X e soltar: mais alto ainda\nBola na hora de cair: rolar e se machucar menos"
+	help_time = 9.0
+
+
+func go_pool() -> void:
+	clear_foes()
+	respawn_time = -1.0
+	player.revive()
+	_go(POOL_AT)
+	help.text = "Desça a rampa para nadar.   Segurar Bola: mergulhar   Segurar X: subir\nPara sair, volte pela rampa. O fôlego dura 1 minuto"
 	help_time = 9.0
 
 
@@ -198,11 +216,13 @@ func _build_panel() -> void:
 	_option(opts, "Vida infinita", endless, func(on: bool): endless = on)
 	box.add_child(_title("Ir para"))
 	var go := _row(box)
-	var places := {"Parkour": go_parkour, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
+	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
 	for t: String in places:
-		go.add_child(_button(t, 22, func():
+		var b := _button(t, 21, func():
 			_toggle_panel()
-			places[t].call()))
+			places[t].call())
+		b.name = "Ir_" + {"Área de luta": "AreaDeLuta", "Tirar inimigos": "Tirar"}.get(t, t)
+		go.add_child(b)
 	go.add_child(_button("Tela inicial", 22, func():
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/inicio.tscn")))

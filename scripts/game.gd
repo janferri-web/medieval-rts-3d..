@@ -35,7 +35,7 @@ var ess_fill: ColorRect  # Essencia (tecnicas elementais)
 var breath_holder: Control
 var breath_fill: ColorRect
 var underwater: ColorRect
-var course: ParkourCourse
+var course: ParkourCourse  # so no Modo Teste
 var boss_box: VBoxContainer
 var boss_fill: ColorRect
 var center_label: Label
@@ -82,9 +82,6 @@ func _ready() -> void:
 	if valley and valley.get_script() == Valley:  # so o mapa sombrio tem lago de nadar
 		player.water = _deep_water
 		_build_lake_underside()
-		course = ParkourCourse.new()  # obstaculos de teste do parkour
-		add_child(course)
-		course.build(valley)
 	player.targets = targets
 	player.attack_landed.connect(_on_attack_landed)
 	player.health_changed.connect(_on_health_changed)
@@ -417,7 +414,12 @@ func _update_water_hud() -> void:
 	breath_holder.visible = player.breath < Player.BREATH_MAX - 0.05
 	breath_fill.size.x = 300.0 * player.breath / Player.BREATH_MAX
 	var c := rig.cam.global_position
-	underwater.visible = player.water.is_valid() and c.y < Valley.LAKE.y and _in_lake(c) and valley.ground(c.x, c.z) < Valley.LAKE.y
+	underwater.visible = player.water.is_valid() and _wet(c)
+
+
+## O ponto (a camera) esta dentro d'agua?
+func _wet(c: Vector3) -> bool:
+	return c.y < Valley.LAKE.y and _in_lake(c) and valley.ground(c.x, c.z) < Valley.LAKE.y
 
 
 func _sink() -> void:

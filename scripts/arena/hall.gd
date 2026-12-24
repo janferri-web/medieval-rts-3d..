@@ -1,11 +1,33 @@
 extends "res://scripts/arena/dojo.gd"
 ## Dojo grande do Modo Teste: a mesma madeira e papel, com uma area de luta
-## (em volta da origem) e uma pista de parkour adiante (+Z), com pe-direito alto.
+## (em volta da origem), uma pista de parkour adiante (+Z) e, no fim, a piscina.
 
 const HALF_W := 9.0
 const Z0 := -9.0  # parede do fundo da luta
-const Z1 := 39.0  # parede do fim da pista
+const Z1 := 57.0  # parede do fim, depois da piscina
+const WOOD_END := 39.0  # ate aqui madeira; depois a pedra em volta da piscina
 const HIGH := 10.5
+## Piscina: x, z do canto e tamanho; rampa na entrada, depois a parte funda.
+const POOL := Rect2(-6.5, 42.0, 13.0, 13.0)
+const RAMP := 5.0  # comprimento da rampa
+const RAMP_DEEP := 2.3
+const DEEP := 4.5
+const LEVEL := -0.12  # linha da agua
+const WATER := """
+shader_type spatial;
+render_mode cull_disabled, shadows_disabled;
+varying vec3 w;
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float a = sin(w.x * 3.1 + TIME * 1.1 + sin(w.z * 1.7 + TIME * 0.7) * 1.3);
+	float b = sin(w.z * 3.7 - TIME * 0.9 + sin(w.x * 2.3 - TIME * 0.6) * 1.5);
+	float k = smoothstep(0.55, 1.0, (a * b) * 0.5 + 0.5);
+	ALBEDO = mix(vec3(0.03, 0.16, 0.22), vec3(0.3, 0.55, 0.62), k * 0.35);
+	ALPHA = 0.5 + k * 0.12;
+	ROUGHNESS = 0.12;
+	SPECULAR = 0.6;
+}
+"""
 const TILE := 12.0  # piso e paredes em pedacos: o celular limita as luzes por malha
 
 
@@ -22,7 +44,7 @@ func _floor() -> void:
 	sh.code = FLOOR_SHADER
 	sm.shader = sh
 	var z := Z0
-	while z < Z1:
+	while z < WOOD_END:
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(HALF_W * 2.0, TILE)
@@ -31,13 +53,98 @@ func _floor() -> void:
 		mi.position = Vector3(0, 0, z + TILE / 2.0)
 		add_child(mi)
 		z += TILE
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	cs.shape = WorldBoundaryShape3D.new()
-	body.add_child(cs)
-	add_child(body)
+	_solid(Vector3(HALF_W * 2.0 + 2.0, 2.0, WOOD_END - Z0 + 1.0), Vector3(0, -1.0, (WOOD_END + Z0 - 1.0) / 2.0))
+	_pool()
 	# faixa no chao: aqui acaba a luta e comeca a pista
 	_box(Vector3(HALF_W * 2.0, 0.02, 0.12), Vector3(0, 0.01, 9.0), _mat(Color(0.5, 0.08, 0.05), 0.7))
+
+
+## Colisao sem desenho.
+func _solid(size: Vector3, at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	body.add_child(cs)
+	body.position = at
+	add_child(body)
+	return body
+
+
+func _pool() -> void:
+	var stone := _mat(Color(0.3, 0.32, 0.35), 0.85)
+	var tile := _mat(Color(0.2, 0.42, 0.46), 0.6)
+	var x0 := POOL.position.x
+	var x1 := POOL.end.x
+	var z0 := POOL.position.y
+	var z1 := POOL.end.y
+	var tall := DEEP + 0.5
+	# beira de pedra em volta (o bloco desce ate o fundo: a face dele e a parede da piscina)
+	var side := HALF_W + 1.0 - x1
+	for d: Array in [[Vector3(HALF_W * 2.0 + 2.0, tall, z0 - WOOD_END), Vector3(0, 0, (z0 + WOOD_END) / 2.0)],
+			[Vector3(HALF_W * 2.0 + 2.0, tall, Z1 + 1.0 - z1), Vector3(0, 0, (Z1 + 1.0 + z1) / 2.0)],
+			[Vector3(side, tall, z1 - z0), Vector3(x1 + side / 2.0, 0, (z0 + z1) / 2.0)],
+			[Vector3(side, tall, z1 - z0), Vector3(x0 - side / 2.0, 0, (z0 + z1) / 2.0)]]:
+		_box(d[0], d[1] + Vector3(0, -tall / 2.0, 0), stone, true)
+	_box(Vector3(POOL.size.x, 0.5, POOL.size.y), Vector3(0, -DEEP - 0.25, (z0 + z1) / 2.0), tile, true)
+	# rampa: cunha macica, da borda ate RAMP_DEEP
+	var pts := PackedVector3Array()
+	for x: float in [x0, x1]:
+		for q: Vector2 in [Vector2(z0, 0.0), Vector2(z0 + RAMP, -RAMP_DEEP), Vector2(z0 + RAMP, -DEEP), Vector2(z0, -DEEP)]:
+			pts.append(Vector3(x, q.y, q.x))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = pts
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = hull
+	body.add_child(cs)
+	add_child(body)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in [[0, 4, 5, 1], [1, 5, 6, 2]]:  # o piso inclinado e o degrau para o fundo
+		for i: int in [f[0], f[1], f[2], f[0], f[2], f[3]]:
+			st.add_vertex(pts[i])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var two := tile.duplicate() as StandardMaterial3D
+	two.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = two
+	add_child(mi)
+	var top := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = POOL.size
+	top.mesh = pm
+	var sm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = WATER
+	sm.shader = sh
+	top.material_override = sm
+	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	top.position = Vector3(0, LEVEL, (z0 + z1) / 2.0)
+	add_child(top)
+	for x: float in [-3.5, 3.5]:
+		var l := OmniLight3D.new()
+		l.position = Vector3(x, -1.8, z0 + 9.0)
+		l.light_color = Color(0.45, 0.85, 1.0)
+		l.light_energy = 1.4
+		l.omni_range = 7.0
+		add_child(l)
+
+
+## Altura do fundo da piscina; 0 fora dela.
+static func bed(x: float, z: float) -> float:
+	if not POOL.has_point(Vector2(x, z)):
+		return 0.0
+	var into := z - POOL.position.y
+	return -RAMP_DEEP * into / RAMP if into < RAMP else -DEEP
+
+
+## Linha d'agua onde nao da pe (igual ao lago do mapa); NAN no resto.
+static func water_at(p: Vector3, swimming: bool) -> float:
+	var need := Player.SWIM_SURFACE + (-0.03 if swimming else 0.05)
+	return LEVEL if p.y < LEVEL and bed(p.x, p.z) < LEVEL - need else NAN
 
 
 func _walls() -> void:
@@ -90,7 +197,7 @@ func _walls() -> void:
 	mmi.material_override = wood
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
-	for z: float in [-6.0, 0.0, 6.0, 12.0, 18.0, 24.0, 30.0, 36.0]:
+	for z: float in [-6.0, 0.0, 6.0, 12.0, 18.0, 24.0, 30.0, 36.0, 42.0, 48.0, 54.0]:
 		var beam := _box(Vector3(HALF_W * 2.0, 0.35, 0.35), Vector3(0, HIGH - 0.2, z), wood)
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -104,7 +211,8 @@ func _lights() -> void:
 	moon.directional_shadow_max_distance = 30.0
 	add_child(moon)
 	for p: Vector3 in [Vector3(-8, 0, -8), Vector3(8, 0, -8), Vector3(-8, 0, 8), Vector3(8, 0, 8),
-			Vector3(-8, 0, 20), Vector3(8, 0, 20), Vector3(-8, 0, 32), Vector3(8, 0, 32)]:
+			Vector3(-8, 0, 20), Vector3(8, 0, 20), Vector3(-8, 0, 32), Vector3(8, 0, 32),
+			Vector3(-8, 0, 41), Vector3(8, 0, 41), Vector3(-8, 0, 56), Vector3(8, 0, 56)]:
 		_lantern(p)
 
 

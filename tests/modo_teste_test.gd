@@ -187,6 +187,49 @@ func run() -> void:
 		check(landed, "salta de %s para %s (z %.1f, y %.1f)" % [gap[0], gap[1], p.global_position.z, p.global_position.y])
 	c.move = Vector2.ZERO
 
+	# --- piscina: entra andando, nada, mergulha e sai pela rampa
+	g._toggle_panel()
+	button(g.panel, "Ir_Piscina").pressed.emit()
+	await frames(20)
+	check(p.global_position.z > 39.5, "vai para a piscina")
+	await shot("7_piscina")
+	c.move = Vector2(0, -1)
+	check(await until(func(): return p.state == Player.State.SWIM, 400), "descendo a rampa comeca a nadar")
+	await frames(90)
+	check(p.global_position.y < -1.2 and p.global_position.y > -1.8 and p.loco_anim == "Swim_Fwd", "nada na superficie (y %.2f)" % p.global_position.y)
+	await shot("8_nadando")
+	c.move = Vector2.ZERO
+	c.press("circle")
+	await frames(150)
+	c.release("circle")
+	check(p.diving and p.global_position.y < -3.5 and g.breath_holder.visible, "mergulha ate o fundo (y %.2f, folego %.0f)" % [p.global_position.y, p.breath])
+	c.move = Vector2(0, -0.6)
+	await frames(30)
+	await shot("9_mergulho")
+	c.move = Vector2.ZERO
+	c.press("cross")
+	await frames(200)
+	c.release("cross")
+	check(not p.diving, "volta para a superficie")
+	c.move = Vector2(0, 1)
+	await until(func(): return p.state == Player.State.MOVE and p.global_position.y > -0.1, 900)
+	c.move = Vector2.ZERO
+	await frames(20)
+	check(p.state == Player.State.MOVE and p.global_position.y > -0.1 and p.samurai.sword_in_hand, "sai pela rampa com a katana na mao (z %.1f)" % p.global_position.z)
+	# do trampolim para a agua: sem dano
+	g._go(Vector3(7.0, 3.2, 49.2))
+	await frames(20)
+	check(p.global_position.y > 3.0, "de pe no trampolim")
+	p.hp = Player.MAX_HP
+	c.move = Vector2(1, 0)
+	check(await until(func(): return p.state == Player.State.SWIM, 200) and p.hp == Player.MAX_HP, "pula do trampolim na agua sem se machucar")
+	c.move = Vector2.ZERO
+	await frames(60)
+	g._toggle_panel()
+	button(g.panel, "Ir_AreaDeLuta").pressed.emit()
+	await frames(20)
+	check(p.state == Player.State.MOVE and p.samurai.sword_in_hand, "sai da agua pelo painel")
+
 	# --- sair
 	g._toggle_panel()
 	for b: Button in g.panel.find_children("*", "Button", true, false):
@@ -197,6 +240,7 @@ func run() -> void:
 	button(current_scene, "Jogar").pressed.emit()
 	await until(func(): return current_scene is Game, 300)
 	check(current_scene is Game and current_scene.valley != null, "Jogar abre o mapa sombrio")
+	check(current_scene.course == null and current_scene.find_children("*", "ParkourCourse", true, false).is_empty(), "mapa sombrio sem os obstaculos de teste")
 	print("== %d falha(s)" % fails.size())
 	for f in fails:
 		print("  - ", f)
