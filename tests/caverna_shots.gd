@@ -111,6 +111,19 @@ func run() -> void:
 		await fly("o3_recuo", Vector3(-55.5, 13.9, 53.2), Vector3(-51.6, 12.6, 54.8))
 		await fly("o5_cristais", Vector3(-53.6, 10.2, 63.4), Vector3(-50.4, 9.3, 66.4))
 		await fly("o4_marcas", Vector3(-38.6, 11.8, 56.0), Vector3(-47.5, 8.0, 62.0))
+	if "q" in want:  # C4, as ametistas
+		await at("q1_chegada", 0, 22, Vector2(9, 1), INF, 0.04)
+		await at("q2_fratura", 2, 11, Vector2(14, 0), INF, 0.1)
+		await at("q3_mineracao", -6, 14, Vector2(-18, 10), INF, -0.02)
+		await at("q4_volta", 0, -1, Vector2(-4, 22), INF, 0.06)
+	if "d" in want:  # C4 de perto
+		cam.fov = 55.0
+		await fly("d1_drusas", Vector3(4.0, 12.2, 6.0), Vector3(15.0, 10.8, 4.0))
+		var n := 0
+		for node: Node3D in root.find_children("c4_encaixe_*", "MeshInstance3D", true, false):
+			if node.name in ["c4_encaixe_0", "c4_encaixe_20"]:
+				await fly("d%d_encaixe" % (2 + n), node.global_position + node.global_basis.z * 3.0 + Vector3(0.6, 0.3, 0.0), node.global_position - Vector3.UP * 0.5)
+				n += 1
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

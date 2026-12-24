@@ -24,6 +24,18 @@ const POOL_Y := 11.62
 const FALL := Vector2(-11.2, 69.6)  # pe da cachoeira
 const ROOM := Vector2(0, 62)  # meio da gruta solar
 
+## Salas que vem depois de C3: [meio, meia largura, rocha, chao, molhado, quanto
+## escurece o ar]. A pedra mistura os tons pela posicao, entao nao ha emenda.
+const ZONES := [
+	[Vector2(0, 12), Vector2(21, 23), Vector3(0.092, 0.084, 0.078), Vector3(0.116, 0.102, 0.086), 0.0, 0.13],  # ametistas
+	[Vector2(54, 50), Vector2(21, 14), Vector3(0.128, 0.112, 0.096), Vector3(0.118, 0.104, 0.086), 0.0, 0.16],  # prisao
+	[Vector2(62, 10), Vector2(15, 24), Vector3(0.138, 0.134, 0.116), Vector3(0.110, 0.100, 0.076), 0.35, 0.12],  # estalactites
+	[Vector2(-60, 2), Vector2(18, 21), Vector3(0.072, 0.068, 0.066), Vector3(0.088, 0.080, 0.070), 0.0, 0.17],  # ninho
+	[Vector2(-4, -45), Vector2(46, 29), Vector3(0.088, 0.106, 0.118), Vector3(0.122, 0.116, 0.096), 0.45, 0.08],  # lago e camara
+	[Vector2(0, -112), Vector2(26, 34), Vector3(0.102, 0.092, 0.112), Vector3(0.122, 0.114, 0.116), 0.1, 0.12],  # santuario
+]
+const TUNNEL_ROCK := Vector3(0.112, 0.098, 0.084)  # C13: os tuneis
+const TUNNEL_SOIL := Vector3(0.118, 0.100, 0.078)
 ## Pedra de C1 e C2, num material so (assim nao ha emenda entre os dois).
 ## C1: wet cresce para dentro. C2: pedra clara na margem sul da lagoa, molhado
 ## perto da cachoeira, musgo nas juntas dos degraus. Fora dos ambientes ja
@@ -35,7 +47,17 @@ uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mi
 uniform sampler2DArray tex_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 scratch[4];
 uniform vec2 rut[4];  // marcas de rodas (C3)
-uniform vec3 vein = vec3(0.0, -99.0, 0.0);  // rocha escura do veio (C3)
+uniform vec3 crack[4];  // duas fendas escuras na rocha (a, b, a, b)
+uniform vec4 zbox[6];
+uniform vec3 zrock[6];
+uniform vec3 zsoil[6];
+uniform float zwet[6];
+uniform vec3 path_rock;
+uniform vec3 path_soil;
+float crack_d(vec3 p, vec3 a, vec3 b) {
+	vec3 d = b - a;
+	return length(p - a - d * clamp(dot(p - a, d) / max(dot(d, d), 0.001), 0.0, 1.0));
+}
 uniform float lift = 1.0;  // pedra solta: um tom acima do chao
 uniform vec3 tint = vec3(1.0);
 uniform float soil_on = 1.0;  // 0 = formacao de pedra, sem terra em cima
@@ -57,9 +79,8 @@ void fragment() {
 	float mine = smoothstep(-17.0, -23.0, p.x) * smoothstep(19.0, 30.0, p.z) * smoothstep(80.0, 73.0, p.z);
 	float k3 = (1.0 - k1) * mine;
 	float k2 = (1.0 - k1) * (1.0 - mine) * (1.0 - smoothstep(0.97, 1.17, length(vec2(p.x / 21.5, (p.z - 62.0) / 23.5))));
-	float sum = max(k1 + k2 + k3, 0.001);
-	float old = clamp(1.0 - k1 - k2 - k3, 0.0, 1.0);
-	vec3 n = normalize((INV_VIEW_MATRIX * vec4(normalize(mix(NORMAL, flat_n, mix(0.45, 0.7, old))), 0.0)).xyz);
+	float k4 = clamp(1.0 - k1 - k2 - k3, 0.0, 1.0);  // as outras salas e os tuneis
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(normalize(mix(NORMAL, flat_n, 0.45)), 0.0)).xyz);
 	vec3 w = pow(abs(n), vec3(5.0));
 	w /= w.x + w.y + w.z;
 	// pedra: a mesma foto em duas escalas, projetada pelos tres lados
@@ -112,11 +133,32 @@ void fragment() {
 	rock3 = mix(rock3, rock3 * vec3(0.34, 0.38, 0.40), damp);
 	soil3 = mix(soil3, vec3(0.052, 0.046, 0.036) * soil_t, damp);
 	soil3 *= mix(1.0, 0.6, smoothstep(7.4, 5.8, p.y));  // fundo da vala
-	float vd = length((p - vein) * vec3(1.0, 1.35, 1.0)) + (blot - 0.5) * 1.6;
-	float host = smoothstep(3.0, 1.7, vd) * (1.0 - ground_k) * k3;  // rocha escura em volta do veio
+	float vd = min(crack_d(p, crack[0], crack[1]), crack_d(p, crack[2], crack[3])) + (blot - 0.5) * 1.5;
+	float host = smoothstep(1.7, 0.5, vd) * (1.0 - ground_k);  // rocha escura de onde brotam os cristais
 
-	vec3 rock = (rock1 * k1 + rock2 * k2 + rock3 * k3) / sum;
-	vec3 soil = (soil1 * k1 + soil2 * k2 + soil3 * k3) / sum;
+	// ---- as outras salas: tons pela posicao; fora delas, tunel
+	vec3 zr = vec3(0.0);
+	vec3 zs = vec3(0.0);
+	float zw = 0.0;
+	float zt = 0.0;
+	for (int i = 0; i < 6; i++) {
+		float q = 1.0 - smoothstep(0.84, 1.2, length((p.xz - zbox[i].xy) / zbox[i].zw) + (blot - 0.5) * 0.1);
+		zr += zrock[i] * q;
+		zs += zsoil[i] * q;
+		zw += zwet[i] * q;
+		zt += q;
+	}
+	float rest = max(1.0 - zt, 0.0);
+	float share = max(zt + rest, 0.001);
+	float low_w = smoothstep(0.5, -0.3, p.y);  // abaixo da linha d'agua
+	float wet4 = max(zw / share * smoothstep(0.35, 0.75, blot + zw * 0.4 / share), low_w);
+	vec3 rock4 = (zr + path_rock * rest) / share * t * mix(0.86, 1.10, smoothstep(0.36, 0.66, strata)) * mix(0.84, 1.14, blot);
+	vec3 soil4 = (zs + path_soil * rest) / share * soil_t;
+	rock4 = mix(rock4, rock4 * 0.6, wet4);
+	soil4 = mix(soil4, soil4 * 0.55, wet4);
+
+	vec3 rock = rock1 * k1 + rock2 * k2 + rock3 * k3 + rock4 * k4;
+	vec3 soil = soil1 * k1 + soil2 * k2 + soil3 * k3 + soil4 * k4;
 	vec3 c = mix(rock, soil, ground_k);
 	c = mix(c, vec3(0.040, 0.070, 0.018) * soil_t * 1.2, moss);
 	// dois riscos paralelos, de algo pesado arrastado (C1)
@@ -165,15 +207,15 @@ void fragment() {
 	c = mix(c, c * 0.62, (1.0 - smoothstep(0.02, 0.07, wheel)) * ron);
 	c = mix(c, c * 1.18, (smoothstep(0.07, 0.09, wheel) - smoothstep(0.1, 0.14, wheel)) * ron);
 	// o veio: pedra escura cortada por fios violeta
-	c = mix(c, c * 0.38, host);
+	c = mix(c, c * 0.55, host);
 	c *= mix(1.0, 0.72, smoothstep(0.3, -0.6, n.y));  // teto
 	c *= mix(mix(0.74, 1.18, smoothstep(0.36, 0.70, streak)), 1.0, soil_on);  // calcario escorrido
-	ALBEDO = mix(c * lift * tint, COLOR.rgb, old);
-	vec3 bumped = normalize(n + relief * mix(1.9, 0.3, ground_k) * (1.0 - old));
+	ALBEDO = c * lift * tint;
+	vec3 bumped = normalize(n + relief * mix(1.9, 0.3, ground_k));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
-	float shine = (drip * k1 + max(splash, under) * k2 + damp * k3) / sum * (1.0 - old);
-	ROUGHNESS = mix(mix(0.96, mix(0.46, 0.76, ground_k) + 0.2 * (1.0 - blot), shine), 1.0, old);
-	SPECULAR = mix(0.08, mix(0.34, 0.18, ground_k), shine) * (1.0 - old);
+	float shine = drip * k1 + max(splash, under) * k2 + damp * k3 + wet4 * k4;
+	ROUGHNESS = mix(0.96, mix(0.46, 0.76, ground_k) + 0.2 * (1.0 - blot), shine);
+	SPECULAR = mix(0.08, mix(0.34, 0.18, ground_k), shine);
 	RADIANCE = vec4(0.012, 0.015, 0.018, 1.0);  // debaixo da pedra nao ha ceu
 	// o reflexo frio da agua tremendo nas paredes em volta da lagoa
 	float near = k2 * smoothstep(20.0, 9.0, distance(p.xz, vec2(-5.0, 64.0))) * (1.0 - ground_k) * smoothstep(23.0, 15.0, p.y) * smoothstep(6.5, 9.0, distance(p.xz, vec2(-13.0, 73.0)));
@@ -188,6 +230,7 @@ const WATER := """
 shader_type spatial;
 render_mode blend_mix, cull_disabled, specular_schlick_ggx;
 uniform vec2 fall;
+uniform float bright = 1.0;  // quanto ceu a agua reflete
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float wave(vec2 p) {
@@ -198,14 +241,15 @@ float wave(vec2 p) {
 void fragment() {
 	vec2 p = wpos.xz;
 	float h = wave(p);
-	vec3 n = normalize(vec3((h - wave(p + vec2(0.08, 0.0))) * 0.7, 1.0, (h - wave(p + vec2(0.0, 0.08))) * 0.7));
+	float amp = 0.25 + 0.45 * bright;
+	vec3 n = normalize(vec3((h - wave(p + vec2(0.08, 0.0))) * amp, 1.0, (h - wave(p + vec2(0.0, 0.08))) * amp));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 	float foam = clamp(smoothstep(3.2, 0.8, length(p - fall)) * (0.55 + 0.45 * sin(h * 7.0)), 0.0, 1.0);
-	ALBEDO = mix(vec3(0.006, 0.050, 0.055), vec3(0.50, 0.66, 0.70), foam);
+	ALBEDO = mix(vec3(0.006, 0.050, 0.055) * (0.35 + 0.65 * bright), vec3(0.50, 0.66, 0.70), foam);
 	ROUGHNESS = 0.07;
 	SPECULAR = 0.6;
-	RADIANCE = vec4(mix(vec3(0.02, 0.06, 0.08), vec3(0.16, 0.28, 0.38), fres), 1.0);
+	RADIANCE = vec4(mix(vec3(0.02, 0.06, 0.08), vec3(0.16, 0.28, 0.38), fres) * bright, 1.0);
 	ALPHA = clamp(0.58 + fres * 0.3 + foam, 0.0, 0.96);
 }
 """
@@ -276,7 +320,7 @@ varying vec3 wn;
 varying float tall;
 void vertex() {
 	wn = MODEL_NORMAL_MATRIX * NORMAL;
-	tall = VERTEX.y;
+	tall = COLOR.r;  // 0 no pe de cada cristal, 1 na ponta
 }
 void fragment() {
 	float face = clamp(dot(normalize(wn), normalize(vec3(0.55, 0.55, -0.62))), 0.0, 1.0);
@@ -312,6 +356,9 @@ var tris := PackedVector3Array()  # malha da rocha do ambiente
 var cells := {}  # quadrado de 2 m -> triangulos
 var stone: ShaderMaterial
 var loose: ShaderMaterial
+var rock_mats: Array[ShaderMaterial] = []  # recebem fendas e marcas no fim
+var cracks := PackedVector3Array([Vector3(0, -99, 0), Vector3(0, -99, 0), Vector3(0, -99, 0), Vector3(0, -99, 0)])
+var rock_base: ShaderMaterial  # calcario das formacoes
 
 
 func _init(cave: Caverna) -> void:
@@ -320,6 +367,10 @@ func _init(cave: Caverna) -> void:
 	_c1()
 	_c2()
 	_c3()
+	_c4()
+	for m in rock_mats:
+		m.set_shader_parameter("crack", cracks)
+		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
 
 
 ## A pedra nova vai para os dois ambientes e para os vizinhos que encostam
@@ -334,7 +385,24 @@ func _materials() -> void:
 	stone.set_shader_parameter("scratch", PackedVector2Array(SCRATCH))
 	loose = stone.duplicate() as ShaderMaterial
 	loose.set_shader_parameter("lift", 1.6)
-	for i in 5:  # entrada, gruta solar, mina, ametistas, prisao
+	var boxes := PackedVector4Array()
+	var zr := PackedVector3Array()
+	var zs := PackedVector3Array()
+	var zw := PackedFloat32Array()
+	for z: Array in ZONES:
+		boxes.append(Vector4(z[0].x, z[0].y, z[1].x, z[1].y))
+		zr.append(z[2])
+		zs.append(z[3])
+		zw.append(z[4])
+	for m: ShaderMaterial in [stone, loose]:
+		m.set_shader_parameter("zbox", boxes)
+		m.set_shader_parameter("zrock", zr)
+		m.set_shader_parameter("zsoil", zs)
+		m.set_shader_parameter("zwet", zw)
+		m.set_shader_parameter("path_rock", TUNNEL_ROCK)
+		m.set_shader_parameter("path_soil", TUNNEL_SOIL)
+		rock_mats.append(m)
+	for i in Caverna.REGIONS.size():
 		(v.pieces[i][0] as MeshInstance3D).material_override = stone
 
 
@@ -643,12 +711,14 @@ func _c2() -> void:
 
 ## Parede de um salao na direcao "a" a "h" metros do chao; vazio se ali for uma
 ## saida (o raio passa direto). O padrao e a gruta solar.
-func _round_wall(a: float, h: float, mid := ROOM, half := Vector2(19.5, 21.0), ground := 12.0) -> Array:
+func _round_wall(a: float, h: float, mid := ROOM, half := Vector2(19.5, 21.0), ground := 12.0, start := 0.0) -> Array:
 	var d := Vector3(sin(a), 0.0, cos(a))
-	var from := Vector3(mid.x, ground + h, mid.y)
-	var p := hit(from, d, 34.0)
+	var center := Vector3(mid.x, ground + h, mid.y)
 	var room := 1.0 / pow(pow(absf(d.x) / half.x, 2.4) + pow(absf(d.z) / half.y, 2.4), 1.0 / 2.4)
-	return [] if from.distance_to(p) > room + 3.0 else [p, d]
+	var from := center + d * room * start  # start > 0: passa por fora das colunas do meio
+	var p := hit(from, d, 34.0)
+	var far := center.distance_to(p)
+	return [] if far > room + 3.0 or from.distance_to(p) < 0.3 else [p, d]
 
 
 ## Longe das saidas, dos caminhos e do pe da queda?
@@ -668,9 +738,11 @@ func _c2_rich(rng: RandomNumberGenerator, leaf: ShaderMaterial, slabs: Array, fe
 	const BIT := 2
 	var calcite := stone.duplicate() as ShaderMaterial
 	calcite.set_shader_parameter("tint", Vector3(1.72, 1.6, 1.36))
+	rock_mats.append(calcite)
 	calcite.set_shader_parameter("soil_on", 0.0)
 	var boulder := stone.duplicate() as ShaderMaterial
 	boulder.set_shader_parameter("lift", 1.25)
+	rock_mats.append(boulder)
 	boulder.set_shader_parameter("soil_on", 0.0)
 	var spikes: Array = [[], []]
 	var mites: Array = []
@@ -872,7 +944,13 @@ func _spike(sd: int) -> ArrayMesh:
 func _crystal() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_crystal(st, Transform3D.IDENTITY)
+	return st.commit()
+
+
+func _add_crystal(st: SurfaceTool, at: Transform3D) -> void:
 	var tip := Vector3(0.12, 1.0, -0.08)
+	var turn := at.basis.inverse().transposed()
 	for i in 6:
 		var a := TAU * i / 6.0
 		var b := TAU * (i + 1) / 6.0
@@ -888,9 +966,9 @@ func _crystal() -> ArrayMesh:
 			# o Godot desenha a face no sentido horario
 			var order: Array = [t[0], t[2], t[1]] if cross.dot(n) > 0.0 else [t[0], t[1], t[2]]
 			for corner: Vector3 in order:
-				st.set_normal(n)
-				st.add_vertex(corner)
-	return st.commit()
+				st.set_color(Color(corner.y, 0.0, 0.0))
+				st.set_normal((turn * n).normalized())
+				st.add_vertex(at * corner)
 
 
 ## Pedra grande de quinas: esfera de 80 faces amassada.
@@ -1112,9 +1190,8 @@ func _c3() -> void:
 
 	# o veio violeta na parede atras da vagoneta, com alguns cristais saindo
 	var seam := wall(Vector2(spot.x - 1.3, spot.y - 0.6), Vector3.BACK, 1.45)
-	for m: ShaderMaterial in [stone, loose]:
-		m.set_shader_parameter("vein", seam)
-		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
+	cracks[0] = seam + Vector3(-1.4, -0.45, 0.0)
+	cracks[1] = seam + Vector3(1.4, 0.55, 0.0)
 	var violet := ShaderMaterial.new()
 	violet.shader = Shader.new()
 	violet.shader.code = CRYSTAL
@@ -1183,9 +1260,11 @@ func _c3() -> void:
 	# ---- pedra: estalactites, estalagmites, entulho e montes de minerio
 	var calcite := stone.duplicate() as ShaderMaterial
 	calcite.set_shader_parameter("tint", Vector3(1.85, 1.65, 1.38))
+	rock_mats.append(calcite)
 	calcite.set_shader_parameter("soil_on", 0.0)
 	var boulder := stone.duplicate() as ShaderMaterial
 	boulder.set_shader_parameter("lift", 1.3)
+	rock_mats.append(boulder)
 	boulder.set_shader_parameter("soil_on", 0.0)
 	var spikes: Array = [[], []]
 	var mites: Array = []
@@ -1255,9 +1334,341 @@ func _c3() -> void:
 	_scatter("c3_pedras", _boulder(), rocks, boulder, 70.0, BIT)
 
 
+# ------------------------------------------------------------ comum as salas
+
+## Longe de todos os caminhos?
+func _open(q: Vector2, gap: float) -> bool:
+	for id: String in Caverna.TRAILS:
+		var pts: Array = Caverna.TRAILS[id]
+		for i in pts.size() - 1:
+			var near := Geometry2D.get_closest_point_to_segment(q, Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1]))
+			if q.distance_to(near) < gap:
+				return false
+	return true
+
+
+## Ponto na parede do salao "o", na direcao "a" (0 = +z) a "h" metros do chao.
+func _on_wall(o: Dictionary, a: float, h: float) -> Array:
+	return _round_wall(a, h, o.mid, o.half, o.floor, 0.68)
+
+
+## Pedra de um salao: estalactites no alto junto das paredes, cortinas nelas,
+## estalagmites e entulho no pe e cascalho solto. "o": name, mid, half, floor,
+## bit, high, tops, curtains, bases, gravel, keep (pontos a evitar).
+func _formations(rng: RandomNumberGenerator, o: Dictionary) -> void:
+	var id: String = o.name
+	var mid: Vector2 = o.mid
+	var half: Vector2 = o.half
+	var ground: float = o.floor
+	var bit: int = o.bit
+	var keep: Array = o.get("keep", [])
+	var calcite := stone.duplicate() as ShaderMaterial
+	calcite.set_shader_parameter("tint", o.get("tint", Vector3(1.6, 1.5, 1.3)))
+	calcite.set_shader_parameter("soil_on", 0.0)
+	var boulder := stone.duplicate() as ShaderMaterial
+	boulder.set_shader_parameter("lift", 1.3)
+	boulder.set_shader_parameter("soil_on", 0.0)
+	rock_mats.append(calcite)
+	rock_mats.append(boulder)
+	var spikes: Array = [[], []]
+	var mites: Array = []
+	var rocks: Array = []
+	var down := Basis(Vector3.RIGHT, PI)
+	var free := func(q: Vector2, gap: float) -> bool:
+		for k: Vector2 in keep:
+			if q.distance_to(k) < 1.8:
+				return false
+		return _open(q, gap)
+	var lean := func(amount: float) -> Basis:
+		return Basis.from_euler(Vector3(rng.randf_range(-amount, amount), rng.randf() * TAU, rng.randf_range(-amount, amount)))
+	var spike := func(at: Vector3, long: float, turn: Basis) -> Transform3D:
+		var thick := long * rng.randf_range(0.14, 0.21) + 0.1
+		return Transform3D(turn.scaled_local(Vector3(thick, long, thick)), at)
+	var tops: int = o.get("tops", 26)
+	for c in tops:
+		var w := _on_wall(o, TAU * (c + rng.randf_range(-0.3, 0.3)) / tops, float(o.high) * 0.55)
+		if w.is_empty():
+			continue
+		var heart: Vector3 = w[0] - w[1] * rng.randf_range(1.0, 3.2)
+		for i in rng.randi_range(3, 8):
+			var from := Vector3(heart.x + rng.randf_range(-1.3, 1.3), ground + float(o.high) * 0.55, heart.z + rng.randf_range(-1.3, 1.3))
+			var top := hit(from, Vector3.UP, 20.0)
+			if top.y - from.y > 19.0 or top.y - ground < 4.5:
+				continue
+			var long := rng.randf_range(0.7, 2.4) * (1.7 if i == 0 else 1.0) * float(o.get("size", 1.0))
+			long = minf(long, top.y - ground - 3.2)
+			spikes[rng.randi() % 2].append(spike.call(top + Vector3.UP * 0.35, long, down * (lean.call(0.09) as Basis)))
+	var curtains: int = o.get("curtains", 0)
+	for c in curtains:
+		var h := rng.randf_range(3.5, float(o.high) * 0.75)
+		var w := _on_wall(o, TAU * (c + rng.randf_range(-0.35, 0.35)) / curtains, h)
+		if w.is_empty():
+			continue
+		var out: Vector3 = w[1]
+		var side := out.cross(Vector3.UP)
+		var face := Basis(side, Vector3.UP, side.cross(Vector3.UP))
+		var wide := rng.randf_range(0.9, 1.8)
+		var count := rng.randi_range(4, 7)
+		for i in count:
+			var t := (i + rng.randf_range(0.2, 0.8)) / count * 2.0 - 1.0
+			var from := (w[0] as Vector3) - out * 4.0 + side * t * wide + Vector3.UP * rng.randf_range(-0.2, 0.3)
+			var at := hit(from, out, 9.0)
+			if from.distance_to(at) > 8.0 or at.distance_to(w[0]) > 4.0:
+				continue
+			var long := minf(rng.randf_range(1.4, 3.4) * (1.0 - 0.5 * t * t), h - 2.0)
+			var thick := rng.randf_range(0.3, 0.5)
+			spikes[rng.randi() % 2].append(Transform3D((face * down).scaled_local(Vector3(thick * 1.2, long, thick * 0.85)), at - out * 0.22))
+		rocks.append(Transform3D((face * Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.6, 0.6), rng.randf_range(-0.4, 0.4)))).scaled_local(Vector3(wide * 0.8, 0.7, 0.55)), w[0] + out * 0.15))
+	var bases: int = o.get("bases", 36)
+	for c in bases:
+		var w := _on_wall(o, TAU * (c + rng.randf_range(-0.3, 0.3)) / bases, 1.1)
+		if w.is_empty():
+			continue
+		var heart: Vector3 = w[0] - w[1] * rng.randf_range(0.5, 1.7)
+		for i in rng.randi_range(3, 8):
+			var q := Vector2(heart.x, heart.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 1.4)
+			if not free.call(q, 2.3):
+				continue
+			var at := Vector3(q.x, floor_at(q.x, q.y), q.y)
+			if at.y < float(o.get("water", -INF)) - 0.4:
+				continue
+			if c % 3 == 0 and i < 2:
+				var long := rng.randf_range(0.6, 1.5) * (1.9 if i == 0 else 1.0) * float(o.get("size", 1.0))
+				mites.append(spike.call(at - Vector3.UP * 0.12, long, lean.call(0.08)))
+				if long > 1.0:
+					v._solid_round(at, long * 0.16, long * 0.8)
+			else:
+				var r := rng.randf_range(0.14, 0.5) * (2.1 if i == 3 else 1.0)
+				rocks.append(_rock_at(rng, at + Vector3.UP * r * 0.18, r))
+				if r > 0.6:
+					v._solid_round(at, r * 0.75, r * 0.7)
+	for i in int(o.get("gravel", 320)):
+		var q := mid + Vector2(rng.randf_range(-half.x, half.x), rng.randf_range(-half.y, half.y))
+		var at := Vector3(q.x, floor_at(q.x, q.y), q.y)
+		if at.y < ground - 1.5 or at.y > ground + 2.5:
+			continue
+		rocks.append(_rock_at(rng, at, rng.randf_range(0.03, 0.1)))
+	_scatter(id + "_estalactites_a", _spike(11), spikes[0], calcite, 85.0, bit)
+	_scatter(id + "_estalactites_b", _spike(29), spikes[1], calcite, 85.0, bit)
+	_scatter(id + "_estalagmites", _spike(47), mites, calcite, 70.0, bit)
+	_scatter(id + "_pedras", _boulder(), rocks, boulder, 70.0, bit)
+
+
+func _still_water(mesh: MeshInstance3D) -> void:
+	var water := ShaderMaterial.new()
+	water.shader = Shader.new()
+	water.shader.code = WATER
+	water.set_shader_parameter("fall", Vector2(9999, 9999))
+	water.set_shader_parameter("bright", 0.22)
+	mesh.material_override = water
+
+
+func _mesh_at(name: String, mesh: Mesh, at: Transform3D, bit: int, mat: Material = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	mi.mesh = mesh
+	mi.transform = at
+	if mat:
+		mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 75.0
+	v.add_child(mi)
+	v.pieces.append([mi, bit])
+	return mi
+
+
+func _plain(color: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.metallic = metal
+	m.metallic_specular = 0.3
+	return m
+
+
+# ------------------------------------------------------------------ C4
+
+## Drusa: pedra escura com um tufo de cristais nascendo dela (~1,4 m).
+func _drusa(sd: int, rock: Material, gem: Material) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = sd
+	var base := _boulder()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(base, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(0.62, 0.3, 0.55)), Vector3(0, 0.05, 0)))
+	var m := st.commit()
+	var cr := SurfaceTool.new()
+	cr.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 22:
+		var big := i < 4
+		var long: float = [1.65, 1.25, 1.05, 0.9][i] if big else r.randf_range(0.28, 0.72)
+		var a := r.randf() * TAU
+		var spread := r.randf_range(0.05, 0.35) if big else r.randf_range(0.25, 1.0)
+		var dir := Vector3(cos(a) * spread, 1.0, sin(a) * spread).normalized()
+		var foot := Vector3(cos(a), 0.0, sin(a)) * (r.randf_range(0.0, 0.14) if big else r.randf_range(0.15, 0.46)) + Vector3.UP * 0.12
+		var thick := long * r.randf_range(0.14, 0.19)
+		_add_crystal(cr, Transform3D(Basis(Quaternion(Vector3.UP, dir)) * Basis.from_scale(Vector3(thick, long, thick)), foot))
+	cr.commit(m)
+	m.surface_set_material(0, rock)
+	m.surface_set_material(1, gem)
+	return m
+
+
+func _c4() -> void:
+	const BIT := 8
+	const MID := Vector2(0, 12)
+	var room := {"name": "c4", "mid": MID, "half": Vector2(18.5, 18.5), "floor": 8.0, "bit": BIT, "high": 14.0, "tops": 24, "curtains": 14, "bases": 34}
+	_survey(v.pieces[3][0] as MeshInstance3D)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4404
+	for i in [1, 2]:
+		_still_water(v.pools[i])
+	var gem := ShaderMaterial.new()
+	gem.shader = Shader.new()
+	gem.shader.code = CRYSTAL
+	var dark := loose.duplicate() as ShaderMaterial
+	dark.set_shader_parameter("lift", 0.7)
+	rock_mats.append(dark)
+	var drusa := _drusa(5, dark, gem)
+	# a fratura diagonal: sobe da esquerda para a direita na parede do fundo
+	var path: Array = []  # [ponto na parede, para fora da parede]
+	for i in 9:
+		var t := i / 8.0
+		var w := _on_wall(room, deg_to_rad(lerpf(138.0, 100.0, t)), lerpf(0.9, 6.2, t))
+		if not w.is_empty():
+			path.append([w[0], -(w[1] as Vector3)])
+	cracks[2] = path[0][0]
+	cracks[3] = path[path.size() - 1][0]
+	var keep: Array = []
+	var place := func(e: Array, size: float, up: float, n: int) -> void:
+		var out: Vector3 = e[1]
+		var dir := (out + Vector3.UP * up).normalized()
+		var basis := Basis(Quaternion(Vector3.UP, dir)) * Basis(Vector3.UP, rng.randf() * TAU)
+		_mesh_at("c4_drusa_%d" % n, drusa, Transform3D(basis.scaled_local(Vector3.ONE * size), (e[0] as Vector3) - out * 0.12), BIT)
+		keep.append(Vector2(e[0].x, e[0].z))
+	var mass := func(k: int, size: float, up: float, n0: int) -> void:
+		var e: Array = path[k]
+		var side := (e[1] as Vector3).cross(Vector3.UP).normalized()
+		place.call(e, size, up, n0)
+		for extra: Array in [[side * 0.85 + Vector3.DOWN * 0.45, 0.62, 0.1, 1], [-side * 0.8 + Vector3.UP * 0.55, 0.55, 0.9, 2]]:
+			var from: Vector3 = (e[0] as Vector3) - (e[1] as Vector3) * -2.5 + (extra[0] as Vector3) * size
+			var at := hit(from, -(e[1] as Vector3), 8.0)
+			if from.distance_to(at) < 7.5:
+				place.call([at, e[1]], size * float(extra[1]), extra[2], n0 * 10 + int(extra[3]))
+	mass.call(6, 1.6, 0.55, 5)  # a mais alta
+	mass.call(2, 1.4, 0.45, 6)
+	var n := 2
+	for e: Array in [[141.0, 0.75], [124.0, 0.62], [98.0, 0.56]]:
+		var w := _on_wall(room, deg_to_rad(e[0]), 0.6)
+		if w.is_empty():
+			continue
+		var at: Vector3 = w[0] - w[1] * 0.45
+		at.y = floor_at(at.x, at.z)
+		place.call([at, -(w[1] as Vector3) * 0.25], e[1], 1.0, n)
+		n += 1
+	# cristais soltos pontilhando a fenda
+	var gems: Array = []
+	for i in 26:
+		var k := rng.randf_range(0.0, path.size() - 1.001)
+		var a: Array = path[int(k)]
+		var b: Array = path[int(k) + 1]
+		var at: Vector3 = (a[0] as Vector3).lerp(b[0], k - int(k))
+		var out: Vector3 = a[1]
+		var dir := (out * 0.8 + Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.2, 0.9), rng.randf_range(-0.7, 0.7))).normalized()
+		var long := rng.randf_range(0.16, 0.45)
+		gems.append(Transform3D(Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(long * 0.17, long, long * 0.17)), at - out * 0.05))
+	_scatter("c4_cristais", _crystal(), gems, gem, 65.0, BIT)
+	# a face violeta: uma luz baixa so ali
+	var mid_path: Array = path[4]
+	_light((mid_path[0] as Vector3) + (mid_path[1] as Vector3) * 2.2, Color(0.66, 0.42, 1.0), 1.5, 10.0, BIT)
+
+	# lado da mineracao: dois encaixes de ferramenta e lascas opacas
+	var shards: Array = []
+	var chunks: Array = []
+	var iron := _plain(Color(0.16, 0.14, 0.13), 0.55, 0.7)
+	var wood := _plain(Color(0.24, 0.155, 0.085))
+	var dull := _plain(Color(0.27, 0.23, 0.30), 0.5)
+	var rod := func(long: float, thick: float) -> CylinderMesh:
+		var c := CylinderMesh.new()
+		c.top_radius = thick
+		c.bottom_radius = thick
+		c.height = long
+		c.radial_segments = 6
+		c.rings = 1
+		return c
+	var block := func(x: float, y: float, z: float) -> BoxMesh:
+		var box := BoxMesh.new()
+		box.size = Vector3(x, y, z)
+		return box
+	var s_n := 0
+	for a: float in [262.0, 288.0]:
+		var w := _on_wall(room, deg_to_rad(a), 1.45)
+		if w.is_empty():
+			continue
+		var out: Vector3 = -(w[1] as Vector3)
+		var at: Vector3 = w[0] + out * 0.12
+		var face := Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), at)
+		var part := 0
+		var add := func(mesh: Mesh, local: Transform3D, mat: Material) -> void:
+			_mesh_at("c4_encaixe_%d" % (s_n * 20 + part), mesh, face * local, BIT, mat)
+			part += 1
+		add.call(block.call(0.9, 0.2, 0.14), Transform3D.IDENTITY, wood)  # travessa presa na pedra
+		for side: float in [-1.0, 1.0]:
+			add.call(block.call(0.09, 0.3, 0.05), Transform3D(Basis.IDENTITY, Vector3(side * 0.34, 0.0, 0.09)), iron)  # cinta
+			add.call(block.call(0.05, 0.05, 0.22), Transform3D(Basis.IDENTITY, Vector3(side * 0.17, -0.09, 0.17)), iron)  # gancho
+			add.call(block.call(0.05, 0.13, 0.05), Transform3D(Basis.IDENTITY, Vector3(side * 0.17, -0.02, 0.27)), iron)
+		if s_n == 0:  # picareta pendurada pela cabeca
+			add.call(rod.call(1.0, 0.033), Transform3D(Basis.IDENTITY, Vector3(0.0, -0.45, 0.2)), wood)
+			for side: float in [-1.0, 1.0]:
+				var tip := CylinderMesh.new()
+				tip.top_radius = 0.008
+				tip.bottom_radius = 0.05
+				tip.height = 0.36
+				tip.radial_segments = 6
+				tip.rings = 1
+				add.call(tip, Transform3D(Basis(Vector3.BACK, -side * (PI / 2.0 + 0.24)), Vector3(side * 0.19, 0.015, 0.2)), iron)
+			add.call(block.call(0.1, 0.11, 0.1), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 0.2)), iron)
+		else:  # no outro sobrou um cabo partido
+			add.call(rod.call(0.55, 0.033), Transform3D(Basis(Vector3.BACK, 1.35), Vector3(0.06, -0.035, 0.2)), wood)
+		var heap := Vector2(at.x, at.z) + Vector2(out.x, out.z) * 0.55
+		for i in 30:
+			var far := rng.randf() * rng.randf()
+			var q := heap + Vector2.from_angle(rng.randf() * TAU) * far * 1.5
+			var long := rng.randf_range(0.26, 0.62) * (1.0 - far * 0.5)
+			var y := floor_at(q.x, q.y) + maxf(0.0, 0.3 - far) * rng.randf_range(0.0, 0.8)
+			var basis := Basis.from_euler(Vector3(PI / 2.0 + rng.randf_range(-0.7, 0.7), rng.randf() * TAU, rng.randf_range(-0.7, 0.7)))
+			shards.append(Transform3D(basis.scaled_local(Vector3(long * 0.34, long, long * 0.24)), Vector3(q.x, y + long * 0.1, q.y)))
+			if i % 3 == 0:
+				var r := long * rng.randf_range(0.6, 1.0)
+				chunks.append(_rock_at(rng, Vector3(q.x, y + r * 0.2, q.y), r, 0.8))
+		keep.append(Vector2(at.x, at.z))
+		_light(at + out * 1.6 + Vector3.UP * 0.5, Color(1.0, 0.82, 0.6), 0.8, 5.0, BIT)
+		s_n += 1
+	_scatter("c4_lascas", _crystal(), shards, dull, 45.0, BIT)
+	_scatter("c4_lascas_pedra", _boulder(), chunks, loose, 45.0, BIT)
+	var rim: Array = []
+	for pool: Array in [[Vector2(-7, 7), Vector2(4.6, 4.6)], [Vector2(6, 2), Vector2(3.6, 3.6)]]:
+		for i in 46:
+			var a := rng.randf() * TAU
+			var d := Vector2(sin(a), cos(a))
+			var reach := 1.0
+			while reach < 6.0 and floor_at(pool[0].x + d.x * reach, pool[0].y + d.y * reach) < 7.83:
+				reach += 0.2
+			var q: Vector2 = pool[0] + d * (reach + rng.randf_range(-0.15, 0.35))
+			var r := rng.randf_range(0.07, 0.24)
+			rim.append(_rock_at(rng, Vector3(q.x, floor_at(q.x, q.y) + r * 0.15, q.y), r, 0.7))
+	_scatter("c4_pedras_a", _pebble(), rim, loose, 55.0, BIT)
+	room["keep"] = keep
+	room["tint"] = Vector3(1.6, 1.52, 1.4)
+	_formations(rng, room)
+
+
 ## Claridade do ar: cai dentro dos ambientes ja decorados (chamado a cada quadro).
 static func ambient(cam: Vector3) -> float:
 	var c1 := smoothstep(82.0, 93.0, cam.z) * (1.0 - 0.6 * smoothstep(112.0, 123.0, cam.z)) * (1.0 - smoothstep(12.0, 18.0, absf(cam.x)))
 	var c2 := (1.0 - smoothstep(0.95, 1.3, Vector2(cam.x / 21.5, (cam.z - 62.0) / 23.5).length())) * (1.0 - c1)
 	var c3 := smoothstep(-19.0, -30.0, cam.x) * smoothstep(20.0, 30.0, cam.z) * smoothstep(80.0, 73.0, cam.z)
-	return 0.55 - 0.15 * c1 - 0.11 * c2 - 0.13 * c3
+	var light := 0.55 - 0.15 * c1 - 0.11 * c2 - 0.13 * c3
+	for z: Array in ZONES:
+		light -= float(z[5]) * (1.0 - smoothstep(0.9, 1.25, ((Vector2(cam.x, cam.z) - z[0]) / z[1]).length()))
+	return maxf(light, 0.34)

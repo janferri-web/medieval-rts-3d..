@@ -40,7 +40,7 @@ func run() -> void:
 		await physics_frame
 	var v := game.valley as Caverna
 	print("montagem da decoracao: %d ms" % v.times[&"_decor"])
-	for room: String in ["c1", "c2", "c3"]:
+	for room: String in ["c1", "c2", "c3", "c4"]:
 		var kinds := {}
 		var tris := 0
 		var draws := 0
@@ -78,5 +78,11 @@ func run() -> void:
 			if a.x < -20.0 and b.x < -20.0 and a.y > 25.0 and b.y > 25.0:
 				least = minf(least, free_width(a, b, v))
 	check(least >= 1.5, "C3: caminhos da mina livres (ponto mais justo: %.2f m)" % least)
+	for id: String in Caverna.TRAILS:  # todos os caminhos da caverna
+		var pts: Array = Caverna.TRAILS[id]
+		var tight := 99.0
+		for i in pts.size() - 1:
+			tight = minf(tight, free_width(Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1]), v))
+		print("   %s: %.2f m" % [id, tight])
 	print("%d falhas" % fails)
 	quit(fails)
