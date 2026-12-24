@@ -180,6 +180,12 @@ func run() -> void:
 		await dive("o7_floresta", z.call(73.0, 20.0, -1.7), z.call(84.0, 28.0, -2.4))
 		await dive("o8_lajes", z.call(103.0, 12.0, -2.2), z.call(110.0, 24.0, -3.4))
 		await dive("o9_ninfeias", z.call(128.0, 14.0, -2.3), z.call(136.0, 22.0, -0.8))
+		var nat := v.find_child("Natureza do rio", true, false) as RiverNature
+		for e: Array in [["oa_siluro", 5, 0, Vector3(-1.9, 0.6, 1.6)], ["ob_lucio", 0, 0, Vector3(-1.3, 0.3, 1.0)]]:
+			if skip(e[0]):
+				continue
+			var p: Vector3 = nat.zones[e[1]]["shoals"][e[2]]["pos"][0]
+			await dive(e[0], p + e[3], p)
 	if "O" in want:  # R5 por cima
 		var z := func(x: float, w: float, y: float) -> Vector3:
 			return Vector3(x, y, w - Abrigo.shore(x))
