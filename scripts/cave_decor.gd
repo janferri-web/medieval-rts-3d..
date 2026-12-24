@@ -35,7 +35,7 @@ uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mi
 uniform sampler2DArray tex_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 scratch[4];
 uniform vec2 rut[4];  // marcas de rodas (C3)
-uniform vec3 vein = vec3(0.0, -99.0, 0.0);  // veio violeta (C3)
+uniform vec3 vein = vec3(0.0, -99.0, 0.0);  // rocha escura do veio (C3)
 uniform float lift = 1.0;  // pedra solta: um tom acima do chao
 uniform vec3 tint = vec3(1.0);
 uniform float soil_on = 1.0;  // 0 = formacao de pedra, sem terra em cima
@@ -165,18 +165,13 @@ void fragment() {
 	c = mix(c, c * 0.62, (1.0 - smoothstep(0.02, 0.07, wheel)) * ron);
 	c = mix(c, c * 1.18, (smoothstep(0.07, 0.09, wheel) - smoothstep(0.1, 0.14, wheel)) * ron);
 	// o veio: pedra escura cortada por fios violeta
-	float along_v = (p.x - vein.x) + (p.z - vein.z);
-	float wave_v = sin(along_v * 3.1) * 0.07 + sin(along_v * 7.3 + 1.7) * 0.035 + (lum(fine) - 0.22) * 0.25;
-	float thread = min(abs(p.y - vein.y - along_v * 0.32 + wave_v), abs(p.y - vein.y + 0.38 - along_v * 0.17 - wave_v * 1.4) + 0.012);
-	float glow = (1.0 - smoothstep(0.012, 0.045, thread)) * host * smoothstep(2.2, 0.9, vd);
 	c = mix(c, c * 0.38, host);
-	c = mix(c, vec3(0.16, 0.055, 0.27), glow);
 	c *= mix(1.0, 0.72, smoothstep(0.3, -0.6, n.y));  // teto
 	c *= mix(mix(0.74, 1.18, smoothstep(0.36, 0.70, streak)), 1.0, soil_on);  // calcario escorrido
 	ALBEDO = mix(c * lift * tint, COLOR.rgb, old);
 	vec3 bumped = normalize(n + relief * mix(1.9, 0.3, ground_k) * (1.0 - old));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
-	float shine = (drip * k1 + max(splash, under) * k2 + max(damp, glow) * k3) / sum * (1.0 - old);
+	float shine = (drip * k1 + max(splash, under) * k2 + damp * k3) / sum * (1.0 - old);
 	ROUGHNESS = mix(mix(0.96, mix(0.46, 0.76, ground_k) + 0.2 * (1.0 - blot), shine), 1.0, old);
 	SPECULAR = mix(0.08, mix(0.34, 0.18, ground_k), shine) * (1.0 - old);
 	RADIANCE = vec4(0.012, 0.015, 0.018, 1.0);  // debaixo da pedra nao ha ceu
@@ -185,7 +180,6 @@ void fragment() {
 	if (near > 0.01) {
 		EMISSION = vec3(0.005, 0.016, 0.022) * caustic(vec2(p.x + p.z, p.y * 1.6) * 0.75) * near;
 	}
-	EMISSION += vec3(0.040, 0.010, 0.075) * glow;
 }
 """
 
@@ -271,6 +265,28 @@ void fragment() {
 	ROUGHNESS = n.b;
 	SPECULAR = 0.2;
 	RADIANCE = vec4(0.012, 0.012, 0.012, 1.0);
+}
+"""
+
+## Cristal de ametista: cada face com o seu tom, escuro no pe.
+const CRYSTAL := """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec3 wn;
+varying float tall;
+void vertex() {
+	wn = MODEL_NORMAL_MATRIX * NORMAL;
+	tall = VERTEX.y;
+}
+void fragment() {
+	float face = clamp(dot(normalize(wn), normalize(vec3(0.55, 0.55, -0.62))), 0.0, 1.0);
+	vec3 col = mix(vec3(0.022, 0.014, 0.062), vec3(0.18, 0.13, 0.40), face * face);
+	col *= mix(0.45, 1.35, smoothstep(0.1, 1.0, tall));
+	ALBEDO = col;
+	ROUGHNESS = 0.08;
+	SPECULAR = 0.8;
+	EMISSION = col * 0.10;
+	RADIANCE = vec4(0.05, 0.05, 0.09, 1.0);
 }
 """
 
@@ -852,6 +868,31 @@ func _spike(sd: int) -> ArrayMesh:
 	return st.commit()
 
 
+## Cristal: prisma de seis faces com ponta, base de raio 1 em y = 0, altura 1.
+func _crystal() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tip := Vector3(0.12, 1.0, -0.08)
+	for i in 6:
+		var a := TAU * i / 6.0
+		var b := TAU * (i + 1) / 6.0
+		var p := Vector3(cos(a), 0.0, sin(a))
+		var q := Vector3(cos(b), 0.0, sin(b))
+		var hp := p * 0.92 + Vector3.UP * (0.68 if i % 2 else 0.74)
+		var hq := q * 0.92 + Vector3.UP * (0.74 if i % 2 else 0.68)
+		for t: Array in [[p, q, hq], [p, hq, hp], [hp, hq, tip]]:
+			var cross := ((t[1] - t[0]) as Vector3).cross(t[2] - t[0])
+			var n := cross.normalized()
+			if n.dot((p + q) * 0.5 + Vector3.UP * 0.1) < 0.0:
+				n = -n
+			# o Godot desenha a face no sentido horario
+			var order: Array = [t[0], t[2], t[1]] if cross.dot(n) > 0.0 else [t[0], t[1], t[2]]
+			for corner: Vector3 in order:
+				st.set_normal(n)
+				st.add_vertex(corner)
+	return st.commit()
+
+
 ## Pedra grande de quinas: esfera de 80 faces amassada.
 func _boulder() -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
@@ -1074,22 +1115,24 @@ func _c3() -> void:
 	for m: ShaderMaterial in [stone, loose]:
 		m.set_shader_parameter("vein", seam)
 		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
-	var violet := StandardMaterial3D.new()
-	violet.albedo_color = Color(0.30, 0.13, 0.48)
-	violet.roughness = 0.12
-	violet.emission_enabled = true
-	violet.emission = Color(0.36, 0.12, 0.6)
-	violet.emission_energy_multiplier = 0.22
-	violet.metallic = 0.35
+	var violet := ShaderMaterial.new()
+	violet.shader = Shader.new()
+	violet.shader.code = CRYSTAL
 	var gems: Array = []
-	for i in 22:
-		var t := rng.randf_range(-1.3, 1.3)
-		var h := seam.y + t * (0.32 if i % 2 else 0.17) - (0.0 if i % 2 else 0.38) + rng.randf_range(-0.1, 0.1)
-		var q := Vector2(seam.x + t, seam.z - 2.5)
-		var at := wall(q, Vector3.BACK, h - floor_at(q.x, q.y))
-		var long := rng.randf_range(0.14, 0.32) * (1.8 if i % 7 == 0 else 1.0)
-		var turn := Basis.from_euler(Vector3(-PI / 2.0 + rng.randf_range(-0.8, 0.8), 0.0, rng.randf_range(-0.8, 0.8)))
-		gems.append(Transform3D(turn.scaled_local(Vector3(long * 0.22, long, long * 0.22)), at + Vector3(0, 0, 0.06)))
+	var seats: Array = []  # pedra de onde cada cacho brota
+	# cachos: [ao longo da parede, altura, maior cristal]
+	for e: Array in [[-1.0, -0.35, 0.52], [-0.3, -0.05, 0.85], [0.45, 0.12, 0.62], [1.1, 0.48, 0.42]]:
+		var q := Vector2(seam.x + float(e[0]), seam.z - 2.5)
+		var at := wall(q, Vector3.BACK, seam.y + float(e[1]) - floor_at(q.x, q.y)) + Vector3(0, 0, -0.08)
+		var big := float(e[2])
+		seats.append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))).scaled_local(Vector3(big * 0.55, big * 0.38, big * 0.4)), at + Vector3(0, -0.04, 0.05)))
+		for i in 8:
+			var long := big * (1.0 if i == 0 else rng.randf_range(0.35, 0.7))
+			# abrem em leque, para o comprido do cristal aparecer de frente
+			var side := 0.0 if i == 0 else (i - 4.0) / 3.5 * 1.3 + rng.randf_range(-0.2, 0.2)
+			var dir := Vector3(sin(side), (0.75 if i == 0 else rng.randf_range(-0.25, 0.95)), -0.6).normalized()
+			var off := Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(-0.08, 0.08), 0.0)
+			gems.append(Transform3D(Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(long * 0.17, long, long * 0.17)), at + off))
 
 	# ---- triagem: caixa mal fechada com o lampiao em cima, e o feixe de ferramentas
 	var box := Vector2(-47.4, north.z - 0.95)
@@ -1146,7 +1189,7 @@ func _c3() -> void:
 	boulder.set_shader_parameter("soil_on", 0.0)
 	var spikes: Array = [[], []]
 	var mites: Array = []
-	var rocks: Array = []
+	var rocks: Array = seats.duplicate()
 	var ore: Array = []
 	var down := Basis(Vector3.RIGHT, PI)
 	for c in 30:
@@ -1205,7 +1248,7 @@ func _c3() -> void:
 			continue
 		rocks.append(_rock_at(rng, at, rng.randf_range(0.03, 0.09)))
 
-	_scatter("c3_cristais", _spike(5), gems, violet, 60.0, BIT)
+	_scatter("c3_cristais", _crystal(), gems, violet, 60.0, BIT)
 	_scatter("c3_estalactites_a", _spike(11), spikes[0], calcite, 85.0, BIT)
 	_scatter("c3_estalactites_b", _spike(29), spikes[1], calcite, 85.0, BIT)
 	_scatter("c3_estalagmites", _spike(47), mites, calcite, 70.0, BIT)

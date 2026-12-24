@@ -109,6 +109,7 @@ func run() -> void:
 		await fly("o1_triagem", Vector3(-45.0, 10.6, 58.6), Vector3(-49.6, 8.6, 65.0))
 		await fly("o2_veio", Vector3(-52.6, 10.0, 60.2), Vector3(-50.6, 9.2, 66.0))
 		await fly("o3_recuo", Vector3(-55.5, 13.9, 53.2), Vector3(-51.6, 12.6, 54.8))
+		await fly("o5_cristais", Vector3(-53.6, 10.2, 63.4), Vector3(-50.4, 9.3, 66.4))
 		await fly("o4_marcas", Vector3(-38.6, 11.8, 56.0), Vector3(-47.5, 8.0, 62.0))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
