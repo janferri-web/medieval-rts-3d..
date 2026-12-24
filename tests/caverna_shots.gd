@@ -137,6 +137,20 @@ func run() -> void:
 		await fly("s2_marcas", Vector3(59.2, 11.7, 55.5), Vector3(55.8, 11.3, 57.4))
 		await fly("s3_cobertor", Vector3(64.5, 12.0, 55.4), Vector3(64.6, 10.0, 58.4))
 		await fly("s4_partida", Vector3(48.2, 12.0, 44.6), Vector3(48.0, 10.4, 40.0))
+	if "t" in want:  # C6, as estalactites
+		await at("t1_chegada", 66, 27, Vector2(58, -4), INF, 0.08)
+		await at("t2_meio", 66, 12, Vector2(54, -2), INF, 0.14)
+		cam.fov = 60.0
+		await fly("t3_teia", Vector3(53.0, 8.6, 13.0), Vector3(51.0, 10.2, 4.0))
+		await fly("t4_fio", Vector3(62.0, 9.5, 24.0), Vector3(62.0, 14.0, 6.0))
+	if "u" in want:  # C7, o ninho
+		await at("u1_chegada", -61, 16, Vector2(-64, -4), INF, 0.1)
+		await at("u2_meio", -59, 3, Vector2(-70, -9), INF, 0.02)
+		await at("u3_volta", -58, -5, Vector2(-64, 12), INF, 0.12)
+	if "w" in want:  # C7 de perto
+		cam.fov = 60.0
+		await fly("w1_ovos", Vector3(-64.5, 7.6, -6.0), Vector3(-69.0, 5.3, -10.0))
+		await fly("w2_cesto", Vector3(-57.5, 7.0, 8.0), Vector3(-55.3, 5.4, 11.4))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

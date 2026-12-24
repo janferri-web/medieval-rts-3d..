@@ -424,6 +424,8 @@ func _init(cave: Caverna) -> void:
 	_c3()
 	_c4()
 	_c5()
+	_c6()
+	_c7()
 	for m in rock_mats:
 		m.set_shader_parameter("crack", cracks)
 		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
@@ -1411,7 +1413,7 @@ func _on_wall(o: Dictionary, a: float, h: float) -> Array:
 ## Pedra de um salao: estalactites no alto junto das paredes, cortinas nelas,
 ## estalagmites e entulho no pe e cascalho solto. "o": name, mid, half, floor,
 ## bit, high, tops, curtains, bases, gravel, keep (pontos a evitar).
-func _formations(rng: RandomNumberGenerator, o: Dictionary) -> void:
+func _formations(rng: RandomNumberGenerator, o: Dictionary) -> Array:
 	var id: String = o.name
 	var mid: Vector2 = o.mid
 	var half: Vector2 = o.half
@@ -1452,7 +1454,9 @@ func _formations(rng: RandomNumberGenerator, o: Dictionary) -> void:
 			if top.y - from.y > 19.0 or top.y - ground < 4.5:
 				continue
 			var long := rng.randf_range(0.7, 2.4) * (1.7 if i == 0 else 1.0) * float(o.get("size", 1.0))
-			long = minf(long, top.y - ground - 3.2)
+			long = minf(long, top.y - maxf(ground, v.ground(from.x, from.z)) - 2.9)
+			if long < 0.3:
+				continue
 			spikes[rng.randi() % 2].append(spike.call(top + Vector3.UP * 0.35, long, down * (lean.call(0.09) as Basis)))
 	var curtains: int = o.get("curtains", 0)
 	for c in curtains:
@@ -1508,6 +1512,7 @@ func _formations(rng: RandomNumberGenerator, o: Dictionary) -> void:
 	_scatter(id + "_estalactites_b", _spike(29), spikes[1], calcite, 85.0, bit)
 	_scatter(id + "_estalagmites", _spike(47), mites, calcite, 70.0, bit)
 	_scatter(id + "_pedras", _boulder(), rocks, boulder, 70.0, bit)
+	return (spikes[0] as Array) + (spikes[1] as Array)
 
 
 func _still_water(mesh: MeshInstance3D) -> void:
@@ -1943,6 +1948,233 @@ func _c5() -> void:
 		var r := rng.randf_range(0.02, 0.07) * (2.2 if k % 37 == 0 else 1.0)
 		rubble.append(_rock_at(rng, Vector3(x, y + r * 0.2, z), r, 0.7))
 	_scatter("c5_pedras", _pebble(), rubble, loose, 40.0, BIT)
+
+
+# ------------------------------------------------------------ seda
+
+## Um fio: fita fina de "a" a "b" com barriga, virada para quem olha no eixo "face".
+func _strand(st: SurfaceTool, a: Vector3, b: Vector3, width: float, sag: float, face: Vector3) -> void:
+	var side := (b - a).cross(face).normalized() * width * 0.5
+	if side.length() < 0.0001:
+		side = (b - a).cross(Vector3.UP).normalized() * width * 0.5
+	var last := a
+	for i in range(1, 5):
+		var t := i / 4.0
+		var q := a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+		for c: Vector3 in [last - side, last + side, q + side, last - side, q + side, q - side]:
+			st.set_normal(face)
+			st.add_vertex(c)
+		last = q
+
+
+## Teia no plano de normal "face", presa onde os raios saidos de "hub" batem na
+## rocha; onde nao ha apoio perto ela fica aberta. "torn": fracao rasgada.
+func _web(st: SurfaceTool, rng: RandomNumberGenerator, hub: Vector3, face: Vector3, reach: float, torn: float, arc := Vector2(0, TAU), rays := 18) -> void:
+	var u := face.cross(Vector3.UP).normalized()
+	var w := u.cross(face).normalized()
+	var ends: Array = []
+	for i in rays:
+		var a := arc.x + (arc.y - arc.x) * (i + rng.randf_range(-0.3, 0.3)) / rays
+		var dir := u * cos(a) + w * sin(a)
+		var at := hit(hub, dir, reach)
+		var ok := hub.distance_to(at) < reach - 0.05 and hub.distance_to(at) > 0.4
+		ends.append(at if ok else null)
+		if ok:
+			_strand(st, hub, at, 0.022, 0.03 * hub.distance_to(at) / 3.0, face)
+	for ring in range(1, 9):
+		var f := pow(ring / 9.0, 1.15)
+		for i in rays:
+			var j := (i + 1) % rays
+			if arc.y - arc.x < TAU - 0.1 and j == 0:
+				continue
+			if ends[i] == null or ends[j] == null or rng.randf() < torn:
+				continue
+			var a := hub.lerp(ends[i], f * rng.randf_range(0.94, 1.04))
+			var b := hub.lerp(ends[j], f * rng.randf_range(0.94, 1.04))
+			_strand(st, a, b, 0.014, 0.05 * a.distance_to(b), face)
+
+
+func _silk_mat() -> StandardMaterial3D:
+	var m := _plain(Color(0.56, 0.54, 0.49), 0.6)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.emission_enabled = true
+	m.emission = Color(0.075, 0.072, 0.066)
+	return m
+
+
+## Mancha no chao que acompanha o relevo (escurece o que ja esta la).
+func _stain(name: String, path: Array, wide: float, bit: int, dark: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts: Array = []
+	for i in path.size() - 1:
+		var a: Vector2 = path[i]
+		var b: Vector2 = path[i + 1]
+		var n := maxi(1, ceili(a.distance_to(b) / 0.4))
+		for k in n:
+			pts.append(a.lerp(b, float(k) / n))
+	pts.append(path[path.size() - 1])
+	var rows: Array = []
+	for i in pts.size():
+		var d: Vector2 = ((pts[mini(i + 1, pts.size() - 1)] as Vector2) - pts[maxi(i - 1, 0)]).normalized()
+		var side := Vector2(-d.y, d.x)
+		var row: Array = []
+		var fade := minf(1.0, minf(i, pts.size() - 1 - i) / 3.0)
+		for k in 5:
+			var t := k / 4.0 - 0.5
+			var q: Vector2 = pts[i] + side * t * wide
+			row.append([Vector3(q.x, floor_at(q.x, q.y) + 0.035, q.y), dark * fade * (1.0 - absf(t) * 2.0)])
+		rows.append(row)
+	for i in rows.size() - 1:
+		for k in 4:
+			for c: Array in [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i][k], rows[i + 1][k + 1], rows[i + 1][k]]:
+				st.set_color(Color(0.02, 0.016, 0.012, c[1]))
+				st.add_vertex(c[0])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh_at(name, st.commit(), Transform3D.IDENTITY, bit, m)
+
+
+# ------------------------------------------------------------------ C6
+
+func _c6() -> void:
+	const BIT := 32
+	const MID := Vector2(62, 10)
+	_survey(v.pieces[5][0] as MeshInstance3D)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6606
+	var room := {"name": "c6", "mid": MID, "half": Vector2(13.5, 21.0), "floor": 6.0, "bit": BIT, "high": 12.0,
+			"tops": 34, "curtains": 14, "bases": 34, "size": 1.2, "tint": Vector3(1.75, 1.72, 1.55)}
+	var spikes := _formations(rng, room)
+	# onde pinga: deposito claro no chao e a gota na ponta
+	var pale := stone.duplicate() as ShaderMaterial
+	pale.set_shader_parameter("tint", Vector3(2.1, 2.05, 1.8))
+	pale.set_shader_parameter("soil_on", 0.0)
+	rock_mats.append(pale)
+	var mounds: Array = []
+	var drops: Array = []
+	var n := 0
+	for t: Transform3D in spikes:
+		var tip := t.origin + t.basis.y
+		if t.basis.y.length() < 1.5 or t.basis.y.y > -t.basis.y.length() * 0.97:
+			continue
+		n += 1
+		if n % 2:
+			continue
+		var y := floor_at(tip.x, tip.z)
+		if tip.y - y < 2.0 or tip.y - y > 11.0:
+			continue
+		var r := rng.randf_range(0.28, 0.6)
+		mounds.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3(r, r * 0.22, r * rng.randf_range(0.7, 1.0))), Vector3(tip.x, y, tip.z)))
+		drops.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.035, 0.055, 0.035)), tip + Vector3.DOWN * 0.05))
+	_scatter("c6_depositos", _boulder(), mounds, pale, 60.0, BIT)
+	var wet := _plain(Color(0.55, 0.65, 0.7), 0.05)
+	wet.metallic_specular = 0.9
+	_scatter("c6_gotas", _pebble(), drops, wet, 30.0, BIT)
+	# o primeiro indicio do ninho: um fio palido entre duas formacoes altas
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := hit(Vector3(56.0, 13.5, 10.0), Vector3.UP, 12.0) + Vector3.DOWN * 1.0
+	var b := hit(Vector3(68.5, 13.0, 6.0), Vector3.UP, 12.0) + Vector3.DOWN * 1.2
+	_strand(st, a, b, 0.045, 0.9, Vector3(0, 0, 1))
+	_strand(st, a.lerp(b, 0.35) + Vector3.DOWN * 0.8, a + Vector3.UP * 0.5, 0.022, 0.15, Vector3(0, 0, 1))
+	# depois, uma teia pequena e rompida, com a claridade atras
+	# no vao entre a coluna e a parede, so na metade de cima: passa-se por baixo
+	var hub := Vector3(51.2, floor_at(51.2, 5.0) + 3.7, 5.0)
+	_web(st, rng, hub, Vector3(0.2, 0, 1).normalized(), 5.0, 0.3, Vector2(-0.45, PI + 0.45), 14)
+	_light(hub + Vector3(-0.3, 0.3, -1.6), Color(0.75, 0.86, 1.0), 1.6, 5.0, BIT)
+	_mesh_at("c6_fio", st.commit(), Transform3D.IDENTITY, BIT, _silk_mat())
+
+
+# ------------------------------------------------------------------ C7
+
+func _c7() -> void:
+	const BIT := 64
+	const MID := Vector2(-60, 2)
+	_survey(v.pieces[6][0] as MeshInstance3D)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7707
+	var room := {"name": "c7", "mid": MID, "half": Vector2(15.5, 18.5), "floor": 5.0, "bit": BIT, "high": 11.5,
+			"tops": 14, "curtains": 6, "bases": 22, "size": 0.8, "tint": Vector3(1.3, 1.36, 1.45), "gravel": 260}
+	_formations(rng, room)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# a parede de seda antiga, no alto e de lado, contra a luz
+	var hub := Vector3(-65.5, floor_at(-65.5, 11.0) + 4.6, 11.0)
+	_web(st, rng, hub, Vector3(0, 0, 1), 9.0, 0.12, Vector2(0, TAU), 24)
+	_web(st, rng, hub + Vector3(2.6, 1.4, -0.7), Vector3(0.25, 0, 1).normalized(), 6.0, 0.3, Vector2(0, TAU), 16)
+	_light(hub + Vector3(-0.6, 0.4, -2.0), Color(0.78, 0.84, 1.0), 1.5, 7.0, BIT)
+	# teias incompletas nos cantos, presas no teto, na parede e no chao
+	var webs := 0
+	for c: Array in [[40.0, 4.2], [130.0, 2.4], [205.0, 5.0], [318.0, 3.0]]:
+		var w := _on_wall(room, deg_to_rad(c[0]), c[1])
+		if w.is_empty():
+			continue
+		var out: Vector3 = w[1]
+		var at: Vector3 = w[0] - out * 1.5
+		at.y = maxf(at.y, floor_at(at.x, at.z) + 2.2)
+		_web(st, rng, at, out.cross(Vector3.UP).normalized(), 5.0, 0.25, Vector2(0, TAU), 16)
+		webs += 1
+	_mesh_at("c7_teia", st.commit(), Transform3D.IDENTITY, BIT, _silk_mat())
+
+	# as posturas: duas na parte protegida, uma num nicho de lado
+	var lay := func(x: float, z: float, turn: float, size: float, n: int) -> void:
+		var at := Vector3(x, floor_at(x, z) - 0.03, z)
+		_put("c7_postura", Transform3D(Basis(Vector3.UP, turn).scaled_local(Vector3.ONE * size), at), BIT, "c7_postura_%d" % n)
+		v._solid_round(at, 0.55 * size, 0.7 * size)
+	lay.call(-69.5, -8.5, 0.4, 1.1, 0)
+	lay.call(-66.5, -12.0, 2.3, 0.9, 1)
+	lay.call(-71.5, 7.0, 4.0, 0.72, 2)
+	# cascas vazias junto a margem seca
+	for c: Array in [[-52.5, -4.0, 0.5, 1.0], [-50.5, -1.5, 3.4, 0.7], [-54.0, -7.5, 1.9, 0.8]]:
+		_put("c7_casca", Transform3D(Basis(Vector3.UP, c[2]).scaled_local(Vector3.ONE * c[3]), Vector3(c[0], floor_at(c[0], c[1]), c[1])), BIT, "c7_casca_%d" % int(c[2] * 10))
+	# quatro casulos em alturas diferentes, pendurados pelo topo
+	var threads := SurfaceTool.new()
+	threads.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var k := 0
+	for c: Array in [[-65.0, -5.0, 2.5, 1.0], [-55.5, 6.5, 3.7, 0.85], [-68.0, 3.0, 4.6, 1.15], [-56.0, -10.5, 3.1, 0.75]]:
+		var ground := floor_at(c[0], c[1])
+		var top := Vector3(c[0], ground + c[2], c[1])
+		var roof := hit(top, Vector3.UP, 16.0)
+		_put("c7_casulo", Transform3D(Basis(Vector3.UP, k * 1.7).scaled_local(Vector3.ONE * c[3]), top), BIT, "c7_casulo_%d" % k)
+		_strand(threads, top, roof, 0.028, 0.0, Vector3(0, 0, 1))
+		for i in 3:
+			var foot: Vector3 = top + Vector3.DOWN * (0.35 * float(c[3]))
+			_strand(threads, foot, roof + Vector3(cos(i * 2.1 + k), 0.0, sin(i * 2.1 + k)) * 0.9, 0.013, 0.0, Vector3(cos(i * 2.1), 0, sin(i * 2.1)))
+		k += 1
+	# o cesto do mineiro, meio coberto de fios: da a escala
+	var basket := Vector3(-55.5, floor_at(-55.5, 11.0), 11.0)
+	_put("c7_cesto", Transform3D(Basis(Vector3.UP, 1.1), basket), BIT)
+	v._solid_round(basket, 0.34, 0.5)
+	# fios rentes ao chao em volta das posturas
+	for i in 60:
+		var c: Vector2 = [Vector2(-68.5, -10.0), Vector2(-71.0, 6.5), Vector2(-55.5, 11.0)][i % 3 if i % 5 else 0]
+		var a := c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.3, 1.4)
+		var b := a + Vector2.from_angle((a - c).angle() + rng.randf_range(-0.6, 0.6)) * rng.randf_range(0.5, 1.7)
+		if not _open(b, 1.3):
+			continue
+		_strand(threads, Vector3(a.x, floor_at(a.x, a.y) + 0.16, a.y), Vector3(b.x, floor_at(b.x, b.y) + 0.02, b.y), 0.008, 0.02, Vector3.UP)
+	# o lugar mais fundo: a cama vazia, a seda rompida e o rasto de arrasto
+	var nest := Vector2(-62.5, -12.5) if _open(Vector2(-62.5, -12.5), 2.6) else Vector2(-66.0, -3.0)
+	for i in 34:
+		var a := rng.randf() * TAU
+		var from := nest + Vector2.from_angle(a) * rng.randf_range(1.5, 2.1)
+		var to := nest + Vector2.from_angle(a + rng.randf_range(-0.35, 0.35)) * rng.randf_range(2.2, 3.4)
+		_strand(threads, Vector3(from.x, floor_at(from.x, from.y) + rng.randf_range(0.05, 0.35), from.y), Vector3(to.x, floor_at(to.x, to.y) + 0.03, to.y), 0.014, 0.03, Vector3.UP)
+	_mesh_at("c7_fios", threads.commit(), Transform3D.IDENTITY, BIT, _silk_mat())
+	var circle: Array = []
+	for i in 5:
+		circle.append(nest + Vector2(-1.7 + i * 0.85, 0.0))
+	_stain("c7_rastro", circle, 3.4, BIT, 0.8)
+	for off: float in [-0.75, 0.1, 0.9]:
+		var trail: Array = []
+		for i in 7:
+			var t := i / 6.0
+			trail.append(nest + Vector2(lerpf(0.4, 7.5, t), off * (1.0 + t * 0.5) - 3.4 * t * t))
+		_stain("c7_rastro_%d" % int(off * 10 + 20), trail, 0.5, BIT, 0.65)
 
 
 ## Claridade do ar: cai dentro dos ambientes ja decorados (chamado a cada quadro).

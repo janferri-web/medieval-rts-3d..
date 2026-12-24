@@ -40,7 +40,7 @@ func run() -> void:
 		await physics_frame
 	var v := game.valley as Caverna
 	print("montagem da decoracao: %d ms" % v.times[&"_decor"])
-	for room: String in ["c1", "c2", "c3", "c4", "c5"]:
+	for room: String in ["c1", "c2", "c3", "c4", "c5", "c6", "c7"]:
 		var kinds := {}
 		var tris := 0
 		var draws := 0
