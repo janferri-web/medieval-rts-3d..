@@ -1091,11 +1091,20 @@ func _moinho(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	_mass(k, at, Vector3(w, 9.0, l), Vector3(0, 1.5, 0), PALE)
 	k.gable(w, l, 3.0, Vector3(0, 6.0, 0), TILE_A, PALE)
 	_panes(k, w * 0.7, 4.2, l / 2, 2)
-	k.box(Vector3(2.0, 2.6, 0.2), Vector3(2.6, 0.9, l / 2), DARK)
+	_door(k, 2.6, l / 2, SHUTTERS[1], PALE.lightened(0.05))
+	for y: float in [3.0, 5.9]:
+		k.box(Vector3(w + 0.1, 0.24, 0.14), Vector3(0, y, l / 2 + 0.05), BEAM)
+	for i in 7:
+		k.box(Vector3(0.18, 2.9, 0.1), Vector3(lerpf(-w / 2 + 0.1, w / 2 - 0.1, i / 6.0), 4.45, l / 2 + 0.035), BEAM)
 	_mass(k, at, Vector3(8.5, 11.5, 7.0), Vector3(-6.0, 2.8, -5.5), PALE.darkened(0.05))
 	k.gable(8.5, 7.0, 2.6, Vector3(-6.0, 8.5, -5.5), TILE_B, PALE)
-	# roda d'agua de lado para a imagem: gira no plano da margem
-	var hub := Vector3(-w / 2 - 3.4, 1.6, l / 2 - 1.2)
+	# roda d'agua dentro do rio, ao lado do moinho: as pas entram na agua
+	var hub := at.affine_inverse() * Vector3(at.origin.x - w / 2 - 3.4, MILL_HUB.y, MILL_HUB.z)
+	var still := k
+	k = MeshKit.new()
+	k.mat = _town()
+	var turning := at * Transform3D(Basis.IDENTITY, hub)
+	hub = Vector3.ZERO
 	for s: float in [-0.7, 0.7]:
 		for i in 16:
 			var a := TAU * i / 16.0
@@ -1105,9 +1114,24 @@ func _moinho(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	for i in 16:
 		var a := TAU * i / 16.0
 		k.box(Vector3(0.9, 0.12, 1.4), hub + Vector3(cos(a) * 3.8, sin(a) * 3.8, 0), BEAM.lightened(0.12), 0.0, a)
-	k.box(Vector3(0.5, 0.5, 4.0), hub, BEAM)
-	_mass(k, at, Vector3(2.0, 7.0, 1.2), Vector3(-w / 2 - 9.0, 0.6, l / 2 - 1.2), PALE.darkened(0.2))
-	k.box(Vector3(5.6, 0.3, 1.5), Vector3(-w / 2 - 7.0, 5.9, l / 2 - 1.2), BEAM)
+	k.box(Vector3(0.45, 0.45, 2.8), hub + Vector3(0, 0, -0.5), BEAM)  # eixo que entra no cais
+	_turn(k, turning)
+	k = still
+
+
+const MILL_HUB := Vector3(0, 2.4, 2.6)  # altura e z do eixo da roda
+
+
+## Roda d'agua: gira devagar no proprio eixo.
+func _turn(k: MeshKit, t: Transform3D) -> void:
+	var axle := Node3D.new()
+	axle.name = "Roda d'agua"
+	axle.transform = t
+	add_child(axle)
+	var mi := MeshInstance3D.new()
+	mi.mesh = k.mesh()
+	axle.add_child(mi)
+	mi.create_tween().set_loops().tween_property(mi, "rotation:z", TAU, 14.0).from(0.0)
 
 
 ## Galpao aberto na frente: esteios, tesoura e telhado de duas aguas.
@@ -1135,7 +1159,12 @@ func _forja(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	k.cone(4.3, 1.5, 5.4, Vector3(-0.8, 4.4, -1.4), PALE.darkened(0.1), 4, PI / 4)
 	k.box(Vector3(2.1, 4.0, 2.1), Vector3(-0.8, 11.0, -1.4), PALE.darkened(0.16))
 	k.box(Vector3(4.2, 2.6, 0.2), Vector3(0, 1.7, l / 2 - 2.0), DARK)
-	k.box(Vector3(2.4, 0.8, 0.3), Vector3(0, 1.1, l / 2 - 1.95), Color(0.95, 0.42, 0.1, 1.0))
+	k.box(Vector3(3.0, 0.8, 0.9), Vector3(0, 0.4, l / 2 - 1.6), GREY_STONE.darkened(0.2))
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.45, 2.3, 0.5), Vector3(s * 2.2, 1.15, l / 2 - 1.9), WARM_STONE.darkened(0.2))
+	for i in 11:
+		var a := PI * i / 10.0
+		k.box(Vector3(0.62, 0.45, 0.5), Vector3(cos(a) * 2.2, 2.3 + sin(a) * 0.9, l / 2 - 1.9), WARM_STONE.darkened(0.14 + 0.1 * (i % 2)), 0.0, a - PI / 2)
 	k.xf = at * Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(0, 4.0, l / 2 - 0.9))
 	k.box(Vector3(w + 0.6, 0.24, 3.2), Vector3.ZERO, TILE_B)
 	k.xf = at
@@ -1157,9 +1186,11 @@ func _taverna(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	_panes(k, w * 0.8, 10.8, z, 3, Vector2(1.2, 1.5))
 	_panes(k, 3.0, 13.4, z, 1, Vector2(1.2, 1.3))
 	k.box(Vector3(w * 0.82, 0.25, 1.4), Vector3(0, 7.3, z + 0.7), BEAM)  # sacada florida
-	k.box(Vector3(w * 0.82, 0.8, 0.5), Vector3(0, 7.9, z + 1.2), Color(0.28, 0.42, 0.16, 0.0))
-	k.box(Vector3(w * 0.8, 0.35, 0.6), Vector3(0, 8.4, z + 1.2), Color(0.72, 0.16, 0.2, 0.1))
-	k.box(Vector3(2.0, 3.0, 0.2), Vector3(-1.5, 1.5, l / 2 - 0.45), DARK)
+	for i in 13:
+		k.box(Vector3(0.1, 0.9, 0.1), Vector3(lerpf(-w * 0.4, w * 0.4, i / 12.0), 7.85, z + 1.33), BEAM)
+	k.box(Vector3(w * 0.82, 0.12, 0.16), Vector3(0, 8.34, z + 1.33), BEAM)
+	_door(k, -1.5, l / 2 - 0.5, SHUTTERS[2].darkened(0.15), WARM_STONE.lightened(0.05))
+	k.box(Vector3(0.9, 4.0, 0.9), Vector3(w * 0.3, 17.0, -l * 0.2), WARM_STONE.darkened(0.15))
 
 
 func _portao(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
@@ -1219,13 +1250,46 @@ func _armazem(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	_mass(k, at, Vector3(w + 0.8, 5.0, l + 0.8), Vector3(0, 7.5, 0), BEAM.lightened(0.16))
 	k.gable(w + 0.8, l + 0.8, 5.0, Vector3(0, 10.0, 0), TILE_A, BEAM.lightened(0.12), 1.0)
 	for s: float in [-2.8, 2.8]:
-		k.box(Vector3(3.4, 3.4, 0.2), Vector3(s, 1.7, l / 2), DARK)
-	k.box(Vector3(8.5, 1.8, 0.2), Vector3(0, 7.8, l / 2 + 0.42), DARK)
+		_gate_door(k, s, l / 2, s > 0.0)
+	var up := l / 2 + 0.42
+	for x: float in [-3.6, 0.0, 3.6]:
+		k.box(Vector3(1.5, 1.8, 0.12), Vector3(x, 7.8, up), DARK)
+		for s: float in [-1.0, 1.0]:
+			k.box(Vector3(0.14, 2.0, 0.18), Vector3(x + s * 0.8, 7.8, up + 0.05), BEAM)
+			if x != 0.0:
+				k.box(Vector3(0.72, 1.76, 0.08), Vector3(x + s * 0.37, 7.8, up + 0.09), SHUTTERS[1])
+			else:  # postigo de carga aberto
+				k.box(Vector3(0.72, 1.76, 0.08), Vector3(x + s * 1.02, 7.8, up + 0.4), SHUTTERS[1], s * 1.1)
+		for y: float in [6.82, 8.78]:
+			k.box(Vector3(1.76, 0.16, 0.2), Vector3(x, y, up + 0.05), BEAM)
+	for i in 6:  # vigas do andar de cima
+		var x := lerpf(-w / 2 - 0.25, w / 2 + 0.25, i / 5.0)
+		k.box(Vector3(0.22, 4.9, 0.1), Vector3(x, 7.5, up + 0.03), BEAM)
+	for y: float in [5.15, 9.9]:
+		k.box(Vector3(w + 0.9, 0.26, 0.16), Vector3(0, y, up + 0.04), BEAM)
 	# guindaste para o lado do rio
 	k.box(Vector3(9.5, 0.6, 0.6), Vector3(w / 2 + 3.6, 11.0, 2.0), BEAM)
 	k.box(Vector3(6.0, 0.4, 0.4), Vector3(w / 2 + 2.6, 8.9, 2.0), BEAM, 0.0, 0.75)
 	k.box(Vector3(0.1, 5.4, 0.1), Vector3(w / 2 + 7.8, 8.2, 2.0), BEAM)
 	k.cone(0.5, 1.0, 1.6, Vector3(w / 2 + 7.8, 3.8, 2.0), HAY, 8)
+
+
+## Portao de carroca: duas folhas de tabuas com ferragens (uma aberta).
+func _gate_door(k: MeshKit, x: float, z: float, ajar: bool) -> void:
+	k.box(Vector3(3.4, 3.4, 0.14), Vector3(x, 1.7, z), DARK)
+	var keep := k.xf
+	for s: float in [-1.0, 1.0]:
+		var open := 1.15 if ajar and s > 0.0 else 0.0
+		k.xf = keep * Transform3D(Basis(Vector3.UP, s * open), Vector3(x + s * 1.7, 0, z + 0.12))
+		k.box(Vector3(1.68, 3.36, 0.12), Vector3(-s * 0.85, 1.68, 0), SHUTTERS[1])
+		for i in 3:
+			k.box(Vector3(0.04, 3.36, 0.02), Vector3(-s * (0.42 + i * 0.42), 1.68, 0.07), SHUTTERS[3])
+		for y: float in [0.5, 2.8]:
+			k.box(Vector3(1.6, 0.14, 0.04), Vector3(-s * 0.82, y, 0.08), IRON_DARK)
+	k.xf = keep
+	k.box(Vector3(3.9, 0.35, 0.35), Vector3(x, 3.55, z + 0.05), BEAM)
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.28, 3.5, 0.3), Vector3(x + s * 1.82, 1.75, z + 0.04), WARM_STONE.darkened(0.1))
 
 
 func _prefeitura(k: MeshKit, at: Transform3D, w: float, l: float) -> void:

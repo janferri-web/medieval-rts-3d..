@@ -11,6 +11,7 @@ const STONE := Color(0.72, 0.64, 0.52, 0.5)
 const CLOTH := Color(0.47, 0.37, 0.23, 1.0)
 const LEAF := Color(0.2, 0.34, 0.14, 1.0)
 const MOSS := Color(0.26, 0.33, 0.14, 1.0)
+const BEAM_DARK := Color(0.16, 0.1, 0.06, 1.0)
 
 const NET := """
 shader_type spatial;
@@ -45,6 +46,9 @@ var _steps_at := {}
 var _props := {}  # modelo -> transformacoes
 var _net_mat: ShaderMaterial
 var _glow: StandardMaterial3D
+var _warm: StandardMaterial3D  # luz de dentro, nas janelas
+var _fires := {}  # quadra -> MeshKit das chamas e brasas
+var _lit := MeshKit.new()
 
 
 func setup(map: Abrigo) -> void:
@@ -60,12 +64,23 @@ func setup(map: Abrigo) -> void:
 	_glow.emission_enabled = true
 	_glow.emission = Color(1.0, 0.55, 0.18)
 	_glow.emission_energy_multiplier = 1.3
+	_warm = _glow.duplicate()
+	_warm.albedo_color = Color(0.62, 0.4, 0.17)
+	_warm.emission = Color(0.55, 0.27, 0.07)
+	_warm.emission_energy_multiplier = 0.8
+	_lit.mat = _warm
 	_quay()
 	_bridge()
 	_gate()
 	_square()
 	_market()
 	_streets()
+	_mill()
+	_shipyard()
+	_smithy()
+	_tavern()
+	_warehouse()
+	_stable()
 	_flush()
 
 
@@ -82,6 +97,15 @@ func _kit(x: float, z: float) -> MeshKit:
 		k.mat = MapMaterials.village(MapMaterials.build())
 		_kits[key] = k
 	return _kits[key]
+
+
+func _fire(p: Vector3) -> MeshKit:
+	var key := Vector2i(floori(p.x / 32.0), floori(p.z / 32.0))
+	if not _fires.has(key):
+		var k := MeshKit.new()
+		k.mat = _glow
+		_fires[key] = k
+	return _fires[key]
 
 
 func _note(kind: String, p: Vector3) -> void:
@@ -180,15 +204,7 @@ func lantern(top: Vector3) -> void:
 		var a := TAU * i / 4.0 + PI / 4.0
 		k.box(Vector3(0.022, 0.26, 0.022), top + Vector3(cos(a) * 0.11, -0.37, sin(a) * 0.11), IRON)
 	k.box(Vector3(0.2, 0.035, 0.2), top + Vector3.DOWN * 0.52, IRON, PI / 4)
-	var flame := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.1, 0.17, 0.1)
-	mesh.material = _glow
-	flame.mesh = mesh
-	flame.position = top + Vector3.DOWN * 0.38
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flame.visibility_range_end = 70.0
-	add_child(flame)
+	_fire(top).box(Vector3(0.1, 0.17, 0.1), top + Vector3.DOWN * 0.38, Color.WHITE)
 
 
 ## Rede estendida entre duas varas, secando.
@@ -319,19 +335,8 @@ func wall_torch(t: Transform3D) -> void:
 	k.cone(0.035, 0.06, 0.5, Vector3(0, -0.22, 0.24), WOOD, 7)
 	k.cone(0.09, 0.09, 0.1, Vector3(0, 0.24, 0.24), IRON, 7)
 	k.xf = Transform3D.IDENTITY
-	var flame := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.0
-	mesh.bottom_radius = 0.09
-	mesh.height = 0.28
-	mesh.radial_segments = 6
-	mesh.rings = 1
-	mesh.material = _glow
-	flame.mesh = mesh
-	flame.position = t * Vector3(0, 0.47, 0.24)
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flame.visibility_range_end = 70.0
-	add_child(flame)
+	var tip := t * Vector3(0, 0.33, 0.24)
+	_fire(tip).cone(0.09, 0.0, 0.28, tip, Color.WHITE, 6)
 	_note("tocha", t.origin)
 
 
@@ -492,17 +497,7 @@ func _gate() -> void:
 		for i in 7:
 			var a := i * 2.4
 			k.box(Vector3(0.12, 0.1, 0.12), base + Vector3(cos(a) * 0.15, 1.22 + 0.02 * (i % 3), sin(a) * 0.15), Color(0.95, 0.38, 0.08, 0.9), a)
-		var coal := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.17
-		mesh.height = 0.2
-		mesh.radial_segments = 8
-		mesh.rings = 4
-		mesh.material = _glow
-		coal.mesh = mesh
-		coal.position = base + Vector3.UP * 1.22
-		coal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(coal)
+		ball(_fire(base), base + Vector3.UP * 1.22, 0.16, Color.WHITE, 0.6)
 		v._solid_round(base, 0.35, 1.3)
 		# pendao vermelho e hera na torre
 		var wx := s * 3.5
@@ -534,6 +529,11 @@ func _flush() -> void:
 		mi.visibility_range_end = 95.0
 		add_child(mi)
 	_kits.clear()
+	for key: Vector2i in _fires:
+		_lights(_fires[key], 75.0)
+	_fires.clear()
+	if _lit.v.size() > 0:
+		_lights(_lit, 75.0)
 	for id: String in _props:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1107,3 +1107,502 @@ func _washing(from: Vector3, to: Vector3) -> void:
 		k.box(Vector3(wide, tall * 0.62, 0.025), p + Vector3.DOWN * tall * 0.31, col, yaw)
 		k.box(Vector3(wide * 0.92, tall * 0.38, 0.025), p + Vector3.DOWN * tall * 0.81, col.darkened(0.08), yaw + rnd.randf_range(-0.18, 0.18))
 	_note("varal", from)
+
+
+func _lights(k: MeshKit, reach: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = k.mesh()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = reach
+	add_child(mi)
+
+
+## Fumaca subindo de uma chamine ou caldeirao.
+func smoke(p: Vector3, size: float) -> void:
+	var puff := CPUParticles3D.new()
+	puff.amount = 14
+	puff.lifetime = 6.0
+	puff.preprocess = 6.0
+	puff.direction = Vector3(0.25, 1, 0.1)
+	puff.spread = 12.0
+	puff.gravity = Vector3(0.12, 0.05, 0.02)
+	puff.initial_velocity_min = 0.55 * size
+	puff.initial_velocity_max = 0.85 * size
+	puff.scale_amount_min = 0.8 * size
+	puff.scale_amount_max = 1.2 * size
+	var grow := Curve.new()
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0, 0.4))
+	grow.add_point(Vector2(1, 2.4))
+	puff.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.3, 0.29, 0.28, 0.45))
+	fade.set_color(1, Color(0.55, 0.55, 0.55, 0.0))
+	puff.color_ramp = fade
+	var round := GradientTexture2D.new()
+	round.width = 64
+	round.height = 64
+	round.fill = GradientTexture2D.FILL_RADIAL
+	round.fill_from = Vector2(0.5, 0.5)
+	round.fill_to = Vector2(0.5, 0.0)
+	var soft := Gradient.new()
+	soft.set_color(0, Color(1, 1, 1, 1))
+	soft.set_color(1, Color(1, 1, 1, 0))
+	round.gradient = soft
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = round
+	var quad := QuadMesh.new()
+	quad.material = mat
+	puff.mesh = quad
+	puff.position = p
+	puff.visibility_range_end = 90.0
+	add_child(puff)
+	_note("fumaca", p)
+
+
+func spray(p: Vector3) -> void:
+	var drops := CPUParticles3D.new()
+	drops.amount = 26
+	drops.lifetime = 0.7
+	drops.preprocess = 0.7
+	drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	drops.emission_box_extents = Vector3(0.5, 0.02, 0.75)
+	drops.direction = Vector3.UP
+	drops.spread = 40.0
+	drops.gravity = Vector3(0, -6.0, 0)
+	drops.initial_velocity_min = 0.6
+	drops.initial_velocity_max = 2.0
+	drops.scale_amount_min = 0.4
+	drops.scale_amount_max = 1.0
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72, 0.82, 0.82)
+	mat.roughness = 0.4
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.09, 0.06, 0.09)
+	drop.material = mat
+	drops.mesh = drop
+	drops.position = p
+	drops.visibility_range_end = 60.0
+	add_child(drops)
+
+
+# ------------------------------------------------------------------ oficios
+# Daqui para baixo, `at` e o predio: x para os lados, +z para o rio.
+
+const STEEL := Color(0.46, 0.47, 0.5, 1.0)
+const STRAW := Color(0.74, 0.58, 0.24, 1.0)
+const LEATHER := Color(0.3, 0.16, 0.08, 1.0)
+const FLOUR := Color(0.82, 0.77, 0.64, 1.0)
+
+
+func _shop(name_: String) -> Array:
+	var at: Transform3D = v.built[name_]
+	var k := _kit(at.origin.x, at.origin.z)
+	return [at, k]
+
+
+## Uma viga fina de `a` ate `b` (no espaco da malha).
+func rod(k: MeshKit, a: Vector3, b: Vector3, thick: float, col: Color) -> void:
+	var keep := k.xf
+	var d := b - a
+	var up := Vector3.UP if absf(d.normalized().y) < 0.98 else Vector3.RIGHT
+	k.xf = keep * Transform3D(Basis.looking_at(d.normalized(), up), (a + b) / 2.0)
+	k.box(Vector3(thick, thick, d.length()), Vector3.ZERO, col)
+	k.xf = keep
+
+
+## Disco em pe (mo, roda), virado para +z.
+func disc(k: MeshKit, p: Vector3, r: float, thick: float, col: Color, tilt := -0.18) -> void:
+	var keep := k.xf
+	k.xf = keep * Transform3D(Basis(Vector3.RIGHT, PI / 2 + tilt), p)
+	k.cone(r, r, thick, Vector3.DOWN * thick / 2.0, col, 18)
+	k.cone(r * 0.16, r * 0.16, thick * 1.12, Vector3.DOWN * thick * 0.56, col.darkened(0.6), 8)
+	k.xf = keep
+
+
+func cart_wheel(k: MeshKit, p: Vector3, r: float) -> void:
+	for i in 14:
+		var a := TAU * i / 14.0
+		var b := TAU * (i + 1) / 14.0
+		rod(k, p + Vector3(cos(a), sin(a), 0) * r, p + Vector3(cos(b), sin(b), 0) * r, 0.08, WOOD.darkened(0.2))
+		if i % 2 == 0:
+			rod(k, p, p + Vector3(cos(a), sin(a), 0) * r, 0.05, WOOD)
+	disc(k, p, r * 0.16, 0.12, IRON, 0.0)
+
+
+func _mill() -> void:
+	var s := _shop("moinho")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	var front := 4.75
+	k.xf = at
+	# mos encostadas, viga de carga com roldana e saco no ar
+	disc(k, Vector3(-4.4, 0.72, front + 0.22), 0.72, 0.26, STONE.darkened(0.15))
+	disc(k, Vector3(-3.0, 0.55, front + 0.24), 0.55, 0.22, STONE.darkened(0.25))
+	disc(k, Vector3(0.6, 0.44, front + 0.2), 0.44, 0.18, STONE.darkened(0.1))
+	k.box(Vector3(0.24, 0.24, 1.7), Vector3(-0.6, 5.55, front + 0.75), WOOD.darkened(0.25))
+	rod(k, Vector3(-0.6, 4.4, front + 0.06), Vector3(-0.6, 5.5, front + 1.3), 0.14, WOOD)
+	disc(k, Vector3(-0.6, 5.3, front + 1.5), 0.16, 0.08, IRON, 0.0)
+	rod(k, Vector3(-0.6, 5.3, front + 1.5), Vector3(-0.6, 3.5, front + 1.5), 0.03, ROPE)
+	k.xf = Transform3D.IDENTITY
+	sack(at * Vector3(-0.6, 2.95, front + 1.5), 1.0)
+	for e: Array in [[1.0, 0.5], [1.5, 0.45], [1.25, 0.95], [4.3, 0.5]]:
+		var p: Vector3 = at * Vector3(e[0], 0, front + e[1])
+		sack(Vector3(p.x, floor_y(p.x, p.z), p.z), rnd.randf_range(1.05, 1.3), rnd.randf_range(-0.1, 0.1))
+	v._solid(at, Vector3(1.3, 0.7, 0.9), Vector3(1.25, 0.35, front + 0.7))
+	v._solid(at, Vector3(2.6, 1.2, 0.5), Vector3(-3.7, 0.6, front + 0.25))
+	# farinha derramada e corvos
+	for i in 60:
+		var p: Vector3 = at * Vector3(1.2 + rnd.randf_range(-1.1, 1.1), 0, front + 0.6 + rnd.randf_range(-0.5, 0.7))
+		_leaf(_kit(p.x, p.z), Vector3(p.x, floor_y(p.x, p.z) + 0.025, p.z), Vector3.UP, rnd.randf_range(0.03, 0.09), FLOUR)
+	crow(at * Vector3(0.6, 0.9, front + 0.2), 1.0)
+	wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(3.75, 2.1, front + 0.07)))
+	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(4.9, 3.3, front + 0.07)), 1)
+	# espuma onde as pas entram e saem da agua
+	for e: float in [-3.2, 3.2]:
+		spray(Vector3(at.origin.x - 8.9 + e, 0.05, Abrigo.MILL_HUB.z))
+	_note("moinho", at.origin)
+
+
+func _shipyard() -> void:
+	var s := _shop("estaleiro")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	var back := -5.1
+	k.xf = at
+	# pilha de tabuas com calcos
+	for row in 6:
+		for i in 4:
+			k.box(Vector3(0.22, 0.07, 3.4 + rnd.randf_range(-0.3, 0.3)), Vector3(-6.6 + i * 0.26, 0.08 + row * 0.13, 1.2 + rnd.randf_range(-0.15, 0.15)), WOOD.lightened(rnd.randf_range(0.1, 0.3)))
+		for z: float in [0.0, 2.4]:
+			k.box(Vector3(1.15, 0.05, 0.1), Vector3(-6.21, 0.14 + row * 0.13, z), WOOD.darkened(0.2))
+	v._solid(at, Vector3(1.2, 0.9, 3.4), Vector3(-6.2, 0.45, 1.2))
+	# cavaletes com tronco sendo serrado
+	for z: float in [1.0, 2.9]:
+		for x: float in [4.6, 6.2]:
+			rod(k, Vector3(x, 0, z - 0.3), Vector3(x, 0.75, z), 0.1, WOOD)
+			rod(k, Vector3(x, 0, z + 0.3), Vector3(x, 0.75, z), 0.1, WOOD)
+		k.box(Vector3(1.9, 0.12, 0.14), Vector3(5.4, 0.78, z), WOOD)
+	var keep := k.xf
+	k.xf = keep * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(5.4, 1.08, 0.4))
+	k.cone(0.24, 0.22, 3.1, Vector3.ZERO, Color(0.3, 0.2, 0.12, 0.6), 9)
+	k.cone(0.19, 0.19, 0.012, Vector3.UP * 3.1, Color(0.66, 0.5, 0.3, 1.0), 9)
+	k.xf = keep
+	k.box(Vector3(1.1, 0.26, 0.012), Vector3(5.4, 1.36, 1.9), STEEL)
+	for e: float in [-1.0, 1.0]:
+		rod(k, Vector3(5.4 + e * 0.58, 1.2, 1.9), Vector3(5.4 + e * 0.58, 1.66, 1.9), 0.05, WOOD)
+	v._solid(at, Vector3(1.9, 1.3, 3.2), Vector3(5.4, 0.65, 1.95))
+	# ferramentas na parede do fundo: serras, machados, enxo e martelos
+	k.box(Vector3(9.0, 0.12, 0.1), Vector3(0, 3.55, back + 0.05), WOOD.darkened(0.2))
+	for i in 9:
+		var x := -4.0 + i
+		rod(k, Vector3(x, 3.5, back + 0.1), Vector3(x + 0.05, 2.75, back + 0.1), 0.06, WOOD.lightened(0.15))
+		match i % 3:
+			0:
+				k.box(Vector3(0.26, 0.2, 0.04), Vector3(x + 0.12, 2.82, back + 0.1), STEEL)
+			1:
+				k.box(Vector3(0.16, 0.6, 0.015), Vector3(x + 0.1, 2.7, back + 0.1), STEEL, 0.0, 0.12)
+			_:
+				k.box(Vector3(0.34, 0.13, 0.11), Vector3(x + 0.05, 2.75, back + 0.1), IRON)
+	# ancora encostada no esteio
+	var a := Vector3(2.9, 0.25, 4.7)
+	rod(k, a, a + Vector3(0, 1.55, -0.3), 0.12, IRON)
+	rod(k, a + Vector3(-0.42, 1.2, -0.23), a + Vector3(0.42, 1.2, -0.23), 0.08, IRON)
+	for e: float in [-1.0, 1.0]:
+		rod(k, a, a + Vector3(e * 0.42, 0.12, 0.02), 0.12, IRON)
+		rod(k, a + Vector3(e * 0.42, 0.12, 0.02), a + Vector3(e * 0.62, 0.48, -0.04), 0.1, IRON)
+	disc(k, a + Vector3(0, 1.68, -0.32), 0.14, 0.05, IRON, 0.0)
+	# remos num suporte
+	for i in 5:
+		var x := -4.3 + i * 0.3
+		rod(k, Vector3(x, 0.1, back + 0.55), Vector3(x + 0.12, 2.3, back + 0.12), 0.06, WOOD.lightened(0.1))
+		k.box(Vector3(0.16, 0.55, 0.035), Vector3(x + 0.02, 0.42, back + 0.5), WOOD.lightened(0.1), 0.0, -0.05)
+	k.xf = Transform3D.IDENTITY
+	# cavacos pelo chao
+	for i in 260:
+		var p: Vector3 = at * Vector3(rnd.randf_range(-5.0, 7.0), 0.02, rnd.randf_range(-2.0, 4.8))
+		_leaf(_kit(p.x, p.z), p, Vector3(rnd.randf_range(-0.3, 0.3), 1, rnd.randf_range(-0.3, 0.3)).normalized(), rnd.randf_range(0.03, 0.08), Color(0.72, 0.54, 0.3, 1.0).darkened(rnd.randf_range(0.0, 0.35)))
+	# caldeirao de piche no fogo
+	var c: Vector3 = at * Vector3(-4.2, 0, 4.4)
+	var ck := _kit(c.x, c.z)
+	for i in 6:
+		var b := TAU * i / 6.0
+		stone_bit(c + Vector3(cos(b), 0, sin(b)) * 0.42, 0.16)
+		ball(_fire(c), c + Vector3(cos(b * 1.7), 0.08 / 0.22, sin(b * 1.7)) * 0.22, 0.09, Color.WHITE, 0.5)
+	ck.cone(0.24, 0.38, 0.28, c + Vector3.UP * 0.22, IRON, 12)
+	ck.cone(0.38, 0.3, 0.22, c + Vector3.UP * 0.5, IRON, 12)
+	ck.cone(0.29, 0.29, 0.02, c + Vector3.UP * 0.7, Color(0.04, 0.03, 0.02, 1.0), 12)
+	v._solid_round(c, 0.5, 0.8)
+	smoke(c + Vector3.UP * 0.9, 0.45)
+	coil_at(at * Vector3(1.6, 0, 4.3))
+	coil_at(at * Vector3(-2.4, 0, -3.6))
+	wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(-7.45, 2.4, 5.5)))
+	_note("estaleiro", at.origin)
+
+
+func _smithy() -> void:
+	var s := _shop("forja")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	var mouth := 1.75  # a parede da fornalha
+	k.xf = at
+	# carvao em brasa na boca
+	var hot := _fire(at.origin)
+	for i in 46:
+		var p := Vector3(rnd.randf_range(-1.2, 1.2), 0.84 + rnd.randf_range(0.0, 0.12), mouth + rnd.randf_range(0.0, 0.32))
+		if i % 3 == 0:
+			ball(hot, at * p, rnd.randf_range(0.07, 0.13), Color.WHITE, 0.7)
+		else:
+			ball(k, p, rnd.randf_range(0.07, 0.15), Color(0.07, 0.05, 0.05, 1.0), 0.8)
+	for i in 5:  # labaredas
+		var x := -0.7 + i * 0.35
+		hot.cone(0.1, 0.0, rnd.randf_range(0.3, 0.65), at * Vector3(x, 0.92, mouth + 0.08), Color.WHITE, 5)
+	# bigorna no toco, com martelo e ferro em brasa
+	var b := Vector3(1.55, 0, 3.55)
+	k.cone(0.3, 0.26, 0.55, b, Color(0.3, 0.2, 0.12, 0.6), 10)
+	k.box(Vector3(0.3, 0.09, 0.22), b + Vector3(0, 0.6, 0), IRON)
+	k.box(Vector3(0.18, 0.12, 0.14), b + Vector3(0, 0.7, 0), IRON)
+	k.box(Vector3(0.52, 0.14, 0.2), b + Vector3(0, 0.83, 0), STEEL.darkened(0.45))
+	rod(k, b + Vector3(0.26, 0.85, 0), b + Vector3(0.52, 0.86, 0), 0.08, STEEL.darkened(0.45))
+	rod(k, b + Vector3(-0.2, 0.93, 0.06), b + Vector3(0.1, 0.93, -0.12), 0.035, WOOD)
+	k.box(Vector3(0.07, 0.07, 0.15), b + Vector3(0.12, 0.94, -0.13), IRON, 1.0)
+	hot.box(Vector3(0.28, 0.035, 0.06), at * (b + Vector3(-0.05, 0.92, -0.02)), Color.WHITE)
+	v._solid(at, Vector3(0.6, 0.95, 0.6), b + Vector3.UP * 0.47)
+	# barril de tempera com agua
+	k.cone(0.33, 0.33, 0.02, Vector3(2.55, 0.76, 2.75), Color(0.08, 0.14, 0.16, 1.0), 12)
+	# foles ao lado da fornalha
+	var f := Vector3(-2.3, 0.75, 2.55)
+	for e: float in [-1.0, 1.0]:
+		k.box(Vector3(0.62, 0.05, 0.9), f + Vector3(0, e * 0.17, 0), WOOD, -0.4)
+	k.box(Vector3(0.52, 0.3, 0.74), f, LEATHER, -0.4)
+	rod(k, f + Vector3(0.18, 0, -0.42), f + Vector3(0.55, -0.05, -0.85), 0.08, IRON)
+	k.box(Vector3(0.5, 0.56, 0.5), f + Vector3(0, -0.47, 0), WOOD.darkened(0.2), -0.4)
+	v._solid(at, Vector3(0.9, 1.0, 1.0), f + Vector3(0, -0.2, 0))
+	# cavalete de armas
+	var r := Vector3(-3.7, 0, 3.3)
+	for e: float in [-1.0, 1.0]:
+		k.box(Vector3(0.1, 1.15, 0.45), r + Vector3(e * 0.85, 0.57, 0), WOOD)
+	for y: float in [0.3, 0.95]:
+		k.box(Vector3(1.8, 0.08, 0.08), r + Vector3(0, y, 0.18), WOOD.darkened(0.2))
+	for i in 6:
+		var q := r + Vector3(-0.66 + i * 0.26, 0, 0.26)
+		k.box(Vector3(0.06, 0.78, 0.015), q + Vector3(0, 0.55, 0), STEEL)
+		k.box(Vector3(0.2, 0.035, 0.035), q + Vector3(0, 0.96, 0), IRON)
+		k.box(Vector3(0.035, 0.18, 0.035), q + Vector3(0, 1.07, 0), LEATHER)
+		k.box(Vector3(0.06, 0.06, 0.06), q + Vector3(0, 1.19, 0), IRON)
+	for i in 3:
+		var q := r + Vector3(1.05 + i * 0.12, 0, -0.2)
+		rod(k, q, q + Vector3(0.05, 2.0, -0.2), 0.045, WOOD)
+		k.cone(0.06, 0.0, 0.26, q + Vector3(0.05, 1.98, -0.2), STEEL, 5)
+	v._solid(at, Vector3(2.2, 1.2, 0.6), r + Vector3(0.1, 0.6, 0.1))
+	# ferraduras e tenazes na parede
+	for i in 7:
+		var q := Vector3(2.7 + (i % 4) * 0.46, 1.85 + (i / 4) * 0.52, mouth + 0.05)
+		for j in 6:
+			var a := PI * (j / 6.0) * 1.4 - PI * 0.2
+			var c := PI * ((j + 1) / 6.0) * 1.4 - PI * 0.2
+			rod(k, q + Vector3(cos(a), sin(a), 0) * 0.16, q + Vector3(cos(c), sin(c), 0) * 0.16, 0.06, STEEL.darkened(0.2))
+		k.box(Vector3(0.05, 0.05, 0.05), q + Vector3(0, 0.19, 0), IRON)
+	for i in 3:
+		var x := -3.6 + i * 0.3
+		rod(k, Vector3(x - 0.07, 1.4, mouth + 0.06), Vector3(x + 0.05, 2.3, mouth + 0.06), 0.035, IRON)
+		rod(k, Vector3(x + 0.07, 1.4, mouth + 0.06), Vector3(x - 0.05, 2.3, mouth + 0.06), 0.035, IRON)
+	# barras de ferro e monte de carvao
+	for i in 9:
+		rod(k, Vector3(3.3 + (i % 3) * 0.09, 0.08 + (i / 3) * 0.06, 2.1), Vector3(3.5 + (i % 3) * 0.09, 0.08 + (i / 3) * 0.06, 3.7), 0.045, STEEL.darkened(0.3))
+	for i in 70:
+		var d := Vector3(rnd.randf_range(-0.6, 0.6), 0, rnd.randf_range(-0.4, 0.4))
+		ball(k, Vector3(-4.1, 0.08 + maxf(0.3 - d.length() * 0.45, 0.0) * rnd.randf(), 2.1) + d, rnd.randf_range(0.06, 0.12), Color(0.06, 0.055, 0.06, 1.0), 0.8, 5)
+	k.xf = Transform3D.IDENTITY
+	_prop("r2_barril", Transform3D(at.basis, at * Vector3(2.55, 0, 2.75)))
+	v._solid_round(at * Vector3(2.55, 0, 2.75), 0.36, 0.85)
+	smoke(at * Vector3(-0.8, 13.3, -1.4), 1.15)
+	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(-4.3, 3.0, mouth + 0.07)), 3)
+	_note("forja", at.origin)
+
+
+func _table(at: Transform3D, p: Vector3) -> void:
+	var w: Vector3 = at * p
+	var k := _kit(w.x, w.z)
+	k.xf = at
+	k.box(Vector3(1.3, 0.08, 0.62), p + Vector3(0, 0.76, 0), WOOD)
+	for e: float in [-0.5, 0.5]:
+		k.box(Vector3(0.1, 0.74, 0.46), p + Vector3(e, 0.37, 0), WOOD.darkened(0.25))
+		k.box(Vector3(0.62, 0.06, 0.24), p + Vector3(e * 2.05, 0.46, 0), WOOD.darkened(0.1), PI / 2)
+		k.box(Vector3(0.08, 0.44, 0.18), p + Vector3(e * 2.05, 0.22, 0), WOOD.darkened(0.25), PI / 2)
+	for i in 4:
+		var q := p + Vector3(rnd.randf_range(-0.5, 0.5), 0.8, rnd.randf_range(-0.2, 0.2))
+		k.cone(0.055, 0.06, 0.14, q, WOOD.lightened(0.2), 8)
+		k.cone(0.058, 0.058, 0.02, q + Vector3.UP * 0.14, Color(0.86, 0.8, 0.66, 1.0), 8)
+		k.box(Vector3(0.02, 0.09, 0.06), q + Vector3(0.08, 0.07, 0), WOOD)
+	ball(k, p + Vector3(0.05, 0.86, -0.08), 0.1, Color(0.62, 0.38, 0.14, 1.0), 0.6)
+	k.cone(0.02, 0.02, 0.12, p + Vector3(-0.2, 0.8, 0.12), Color(0.8, 0.74, 0.6, 1.0), 6)
+	_fire(w).cone(0.022, 0.0, 0.07, at * (p + Vector3(-0.2, 0.92, 0.12)), Color.WHITE, 5)
+	k.xf = Transform3D.IDENTITY
+	v._solid(at, Vector3(1.9, 0.85, 0.7), p + Vector3(0, 0.42, 0))
+	_note("mesa", w)
+
+
+func _tavern() -> void:
+	var s := _shop("taverna")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	var wall := 5.25  # parede do terreo
+	var high := 5.8  # fachada de cima
+	k.xf = at
+	# janelas do terreo acesas, com grade
+	_lit.xf = at
+	for x: float in [-4.6, 1.5, 4.3]:
+		_lit.box(Vector3(1.3, 1.2, 0.08), Vector3(x, 2.1, wall + 0.02), Color.WHITE)
+		for e: float in [-0.33, 0.0, 0.33]:
+			k.box(Vector3(0.05, 1.2, 0.04), Vector3(x + e, 2.1, wall + 0.08), WOOD.darkened(0.3))
+		for y: float in [1.8, 2.4]:
+			k.box(Vector3(1.3, 0.05, 0.04), Vector3(x, y, wall + 0.08), WOOD.darkened(0.3))
+		for e: float in [-1.0, 1.0]:
+			k.box(Vector3(0.16, 1.4, 0.16), Vector3(x + e * 0.73, 2.1, wall + 0.06), WOOD)
+		k.box(Vector3(1.72, 0.18, 0.2), Vector3(x, 2.8, wall + 0.08), WOOD)
+		k.box(Vector3(1.66, 0.14, 0.26), Vector3(x, 1.42, wall + 0.1), STONE)
+	_lit.xf = Transform3D.IDENTITY
+	for x: float in [-4.0, -1.35, 1.35, 4.0]:
+		flower_box(k, Vector3(x, 8.45, high + 1.5), Color(0.72, 0.16, 0.12, 1.0))
+	# poste de cerveja com o ramo de folhas (o "aberto" medieval)
+	rod(k, Vector3(-5.6, 5.0, high), Vector3(-5.6, 5.6, high + 1.9), 0.13, WOOD)
+	rod(k, Vector3(-5.6, 5.6, high + 1.9), Vector3(-5.6, 5.0, high + 1.9), 0.02, ROPE)
+	k.xf = Transform3D.IDENTITY
+	bush(at * Vector3(-5.6, 5.45, high + 2.0), 0.42, 90)
+	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(0.1, 3.7, wall + 0.07)), 0)
+	for x: float in [-2.75, -0.25]:
+		wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(x, 2.1, wall + 0.07)))
+	for x: float in [-4.4, 1.9, 4.6]:
+		_table(at, Vector3(x, 0, wall + 0.85))
+	# toneis deitados, em pilha
+	var cask := Basis(Vector3.RIGHT, PI / 2)
+	for e: Array in [[6.7, 0.36], [7.45, 0.36], [7.08, 0.98]]:
+		_prop("r2_barril", Transform3D(at.basis * cask, at * Vector3(e[0], e[1], wall - 0.25)))
+	v._solid(at, Vector3(1.6, 1.3, 0.9), Vector3(7.08, 0.65, wall + 0.2))
+	k.xf = at
+	for x: float in [6.35, 7.8]:
+		k.box(Vector3(0.14, 0.3, 0.8), Vector3(x, 0.12, wall + 0.15), WOOD.darkened(0.3))
+	k.xf = Transform3D.IDENTITY
+	smoke(at * Vector3(13.5 * 0.3, 19.2, -11.5 * 0.2), 1.0)
+	_note("taverna", at.origin)
+
+
+func _warehouse() -> void:
+	var s := _shop("armazem")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	var front := 6.5
+	k.xf = at
+	# viga de carga com roldana no postigo, fardo no ar
+	k.box(Vector3(0.24, 0.24, 1.8), Vector3(0, 9.4, front + 1.2), WOOD.darkened(0.25))
+	disc(k, Vector3(0, 9.1, front + 1.9), 0.18, 0.08, IRON, 0.0)
+	rod(k, Vector3(0, 9.1, front + 1.9), Vector3(0, 5.6, front + 1.9), 0.035, ROPE)
+	for e: float in [-0.4, 0.4]:
+		rod(k, Vector3(0, 5.6, front + 1.9), Vector3(e, 5.0, front + 1.9), 0.03, ROPE)
+	k.box(Vector3(0.9, 0.62, 0.7), Vector3(0, 4.72, front + 1.9), CLOTH, 0.2)
+	for e: float in [-0.25, 0.25]:
+		k.box(Vector3(0.05, 0.66, 0.74), Vector3(e, 4.72, front + 1.9), ROPE, 0.2)
+	# caixas empilhadas e roda de carroca encostada
+	cart_wheel(k, Vector3(5.0, 0.62, front + 0.2), 0.6)
+	k.xf = Transform3D.IDENTITY
+	for e: Array in [[-5.3, 0.0, 0.0], [-5.3, 0.52, 0.1], [-4.6, 0.0, -0.1], [-0.55, 0.0, 0.0], [0.05, 0.0, 0.15], [-0.25, 0.52, 0.05]]:
+		_prop("r2_caixa_carga", Transform3D(at.basis * Basis(Vector3.UP, PI / 2 + e[2]) * Basis.from_scale(Vector3.ONE * 1.25), at * Vector3(e[0], e[1], front + 0.45)))
+	v._solid(at, Vector3(1.8, 1.0, 0.7), Vector3(-4.95, 0.5, front + 0.45))
+	v._solid(at, Vector3(1.5, 1.0, 0.7), Vector3(-0.25, 0.5, front + 0.45))
+	for e: Array in [[0.8, 0.45], [1.25, 0.5], [1.0, 0.9]]:
+		var p: Vector3 = at * Vector3(e[0], 0, front + e[1])
+		sack(p, rnd.randf_range(1.0, 1.2), rnd.randf_range(-0.1, 0.1))
+	for e: float in [-6.2, 6.2]:
+		_prop("r2_barril", Transform3D(at.basis, at * Vector3(e, 0, front + 0.3)))
+		v._solid_round(at * Vector3(e, 0, front + 0.3), 0.36, 0.85)
+	coil_at(at * Vector3(-3.0, 0, front + 0.7))
+	for x: float in [-5.1, 5.45]:
+		wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(x, 2.5, front + 0.07)))
+	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(0, 4.3, front + 0.07)), 2)
+	_note("armazem", at.origin)
+
+
+func chicken(p: Vector3, yaw: float, col: Color) -> void:
+	var k := _kit(p.x, p.z)
+	k.xf = Transform3D(Basis(Vector3.UP, yaw), p)
+	ball(k, Vector3(0, 0.18, 0), 0.12, col, 0.95)
+	ball(k, Vector3(0, 0.22, -0.11), 0.07, col.darkened(0.15))
+	ball(k, Vector3(0, 0.32, 0.1), 0.055, col)
+	k.box(Vector3(0.022, 0.022, 0.05), Vector3(0, 0.31, 0.165), Color(0.8, 0.56, 0.12, 1.0))
+	k.box(Vector3(0.018, 0.045, 0.06), Vector3(0, 0.385, 0.1), Color(0.66, 0.1, 0.07, 1.0))
+	for s: float in [-0.035, 0.035]:
+		k.box(Vector3(0.012, 0.1, 0.012), Vector3(s, 0.05, 0.01), Color(0.8, 0.56, 0.12, 1.0))
+	k.xf = Transform3D.IDENTITY
+
+
+func bale(k: MeshKit, p: Vector3, yaw: float) -> void:
+	k.box(Vector3(1.0, 0.55, 0.62), p + Vector3.UP * 0.27, Color(0.86, 0.69, 0.3, 0.6).darkened(rnd.randf_range(0.0, 0.15)), yaw)
+	for e: float in [-0.25, 0.25]:
+		k.box(Vector3(0.04, 0.57, 0.64), p + Basis(Vector3.UP, yaw) * Vector3(e, 0, 0) + Vector3.UP * 0.27, ROPE.darkened(0.2), yaw)
+
+
+## Palha solta: fios finos.
+func straw(k: MeshKit, p: Vector3, spread: float, count: int, lift := 0.0) -> void:
+	for i in count:
+		var q := p + Vector3(rnd.randf_range(-spread, spread), rnd.randf_range(0.01, 0.04 + lift), rnd.randf_range(-spread, spread))
+		k.box(Vector3(0.015, 0.012, rnd.randf_range(0.16, 0.36)), q, STRAW.darkened(rnd.randf_range(-0.0, 0.3)), rnd.randf() * TAU, rnd.randf_range(-0.2, 0.2))
+
+
+func _stable() -> void:
+	var s := _shop("estabulo")
+	var at: Transform3D = s[0]
+	var k: MeshKit = s[1]
+	k.xf = at
+	k.box(Vector3(14.4, 0.02, 8.0), Vector3(0, 0.012, -0.2), Color(0.45, 0.34, 0.2, 0.1))  # chao de terra batida
+	straw(k, Vector3(0, 0.02, 2.6), 2.2, 120)
+	for i in 3:  # tres baias: manjedoura, feno e balde
+		var x := -4.8 + i * 4.8
+		k.box(Vector3(3.2, 0.34, 0.55), Vector3(x, 0.72, -3.65), WOOD)
+		for e: float in [-1.4, 1.4]:
+			k.box(Vector3(0.1, 0.6, 0.4), Vector3(x + e, 0.3, -3.65), WOOD.darkened(0.2))
+		straw(k, Vector3(x, 0.92, -3.65), 0.16, 26, 0.14)
+		for j in 5:
+			straw(k, Vector3(x - 1.3 + j * 0.65, 0.92, -3.65), 0.2, 14, 0.12)
+		straw(k, Vector3(x + rnd.randf_range(-0.6, 0.6), 0, -1.6), 1.2, 110)
+		k.cone(0.14, 0.19, 0.3, Vector3(x + 1.5, 0, -2.6), WOOD.lightened(0.1), 10)
+		k.cone(0.2, 0.2, 0.04, Vector3(x + 1.5, 0.2, -2.6), IRON, 10)
+	# selas no travessao da frente e arreios no fundo
+	for x: float in [-2.4, 2.6]:
+		var p := Vector3(x, 1.47, 4.2)
+		var seat := k.xf
+		k.xf = seat * Transform3D(Basis(Vector3.BACK, PI / 2), p + Vector3(0.31, -0.06, 0))
+		k.cone(0.2, 0.2, 0.62, Vector3.ZERO, LEATHER, 9)
+		k.xf = seat
+		ball(k, p + Vector3(-0.3, 0.14, 0), 0.11, LEATHER.darkened(0.15), 1.2)
+		ball(k, p + Vector3(0.3, 0.17, 0), 0.14, LEATHER.darkened(0.15), 1.1)
+		for e: float in [-1.0, 1.0]:
+			k.box(Vector3(0.5, 0.32, 0.06), p + Vector3(0, -0.16, e * 0.27), LEATHER.lightened(0.08))
+			rod(k, p + Vector3(0.1 * e, -0.3, 0.3), p + Vector3(0.1 * e, -0.66, 0.3), 0.02, LEATHER)
+	for x: float in [-3.0, 1.8, 4.0]:
+		disc(k, Vector3(x, 2.5, -4.0), 0.28, 0.06, LEATHER, 0.0)
+		disc(k, Vector3(x, 2.5, -3.95), 0.19, 0.05, BEAM_DARK, 0.0)
+	# fardos, cocho de agua, forcado e roda
+	for e: Array in [[-6.7, 0.0, 4.65, 0.1], [-5.6, 0.0, 4.75, -0.15], [-6.2, 0.55, 4.7, 0.05], [-8.2, 0.0, -0.5, PI / 2], [-8.2, 0.0, 0.8, PI / 2 + 0.1], [-8.2, 0.55, 0.1, PI / 2]]:
+		bale(k, Vector3(e[0], e[1], e[2]), e[3])
+		straw(k, Vector3(e[0], e[1] + 0.55, e[2]), 0.3, 22, 0.03)
+	v._solid(at, Vector3(2.2, 1.0, 0.8), Vector3(-6.15, 0.5, 4.7))
+	v._solid(at, Vector3(0.8, 1.0, 2.6), Vector3(-8.2, 0.5, 0.15))
+	k.box(Vector3(2.0, 0.42, 0.7), Vector3(5.6, 0.24, 4.8), STONE.darkened(0.15))
+	k.box(Vector3(1.8, 0.03, 0.52), Vector3(5.6, 0.455, 4.8), Color(0.1, 0.18, 0.2, 1.0))
+	v._solid(at, Vector3(2.0, 0.5, 0.7), Vector3(5.6, 0.25, 4.8))
+	rod(k, Vector3(-4.5, 0, 4.75), Vector3(-4.75, 1.7, 4.3), 0.05, WOOD)
+	for e: float in [-0.09, 0.0, 0.09]:
+		rod(k, Vector3(-4.5 + e, 0.04, 4.75), Vector3(-4.46 + e * 1.6, -0.02, 5.05), 0.025, IRON)
+	cart_wheel(k, Vector3(7.85, 0.62, 2.0), 0.6)
+	straw(k, Vector3(-6.0, 0, 4.4), 1.0, 80)
+	k.xf = Transform3D.IDENTITY
+	lantern(at * Vector3(0.0, 4.2, 4.5))
+	for i in 6:
+		var p: Vector3 = at * Vector3(rnd.randf_range(-6.0, 5.0), 0, rnd.randf_range(2.4, 4.0))
+		chicken(Vector3(p.x, maxf(v.ground(p.x, p.z), at.origin.y), p.z), rnd.randf() * TAU, [Color(0.78, 0.72, 0.6, 1.0), Color(0.45, 0.24, 0.1, 1.0), Color(0.12, 0.1, 0.09, 1.0)][i % 3])
+	_note("estabulo", at.origin)
