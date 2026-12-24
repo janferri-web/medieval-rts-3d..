@@ -59,7 +59,7 @@ const FEET := ["LeftFoot", "RightFoot"]
 const PEAK := {"corte_ar": 0.04, "swing": 0.124, "heavy": 0.2}
 ## inimigo -> banco de vozes
 const VOICE := {"ashigaru": "ashi", "ronin": "ronin", "carnical": "tank", "shinobi": "shin", "dama": "lady",
-	"general": "tank", "monge": "tank", "bebado": "ronin", "pranteadora": "pranto"}
+	"general": "tank", "monge": "tank", "bebado": "ronin", "pranteadora": "pranto", "conselheiro": "ronin", "aranha": "aranha", "filhote": "aranha"}
 const TOWER := Vector3(3.1, 11.2, 121.4)  # sino da igreja (altura a partir do chao)
 const PEDESTAL := Vector2(70, 170)
 const PIER_TIP := Vector3(-84.5, 4.2, 108.0)
@@ -801,6 +801,12 @@ func _watch(e: Enemy) -> void:
 	e.tree_exited.connect(func():
 		foes.erase(id)
 		walkers.erase(id))
+	if e is Spider:
+		(e as Spider).sounded.connect(func(sid: String, at: Vector3, db: float, pitch: float):
+			if sid == "passo":
+				sfx.at(_step_id(surface(at)), at, -2.0, pitch)
+			elif Sfx.SOUNDS.has(sid):
+				sfx.at(sid, at, db, pitch))
 	e.damaged.connect(_on_foe_damaged)
 	e.died.connect(_on_foe_died)
 	e.woke.connect(_on_foe_woke)
@@ -879,6 +885,8 @@ func _enemy_step(delta: float) -> void:
 			if not player.is_dead():
 				sfx.at("lady_in", _chest(e))
 				duck(4.0, 0.25)
+		if e is Spider:
+			continue  # ela mesma avisa cada som (signal sounded)
 		if e.state == Enemy.State.ATTACK:
 			_attack_sounds(e, f)
 		else:
@@ -953,6 +961,8 @@ func _on_boss_fell() -> void:
 ## Toca quando o pe do modelo encosta no chao: sempre certo com a animacao.
 ## (o tornozelo desce ate uns 6 cm mais alto correndo que andando: dai as folgas)
 func _feet(who: CharacterBody3D, body: Samurai, armor: float) -> void:
+	if who == player and player.state in [Player.State.SWIM, Player.State.HANG, Player.State.CLIMB, Player.State.VAULT]:
+		return  # boiando ou pendurado nao ha passo
 	var id := who.get_instance_id()
 	if not walkers.has(id):
 		walkers[id] = {"bones": FEET.map(func(b): return body.skeleton.find_bone(b)), "low": [9.0, 9.0], "up": [false, false]}

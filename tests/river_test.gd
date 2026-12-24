@@ -75,13 +75,13 @@ func run() -> void:
 	# pula da ponte: cai, mergulha e boia
 	await put(Vector3(10, 6.0, 30))
 	await frames(260)
-	check(p.is_swimming() and absf(p.global_position.y + Player.SWIM_FLOAT) < 0.2, "cai na agua e boia: pe em %.2f" % p.global_position.y)
+	check(p.is_swimming() and absf(p.global_position.y + Player.SWIM_SURFACE) < 0.2, "cai na agua e boia: pe em %.2f" % p.global_position.y)
 	await hold("circle", 170)
 	check(p.global_position.y < v.ground(10, 30) + 0.6 and p.is_swimming(), "mergulha ate o fundo: %.2f" % p.global_position.y)
 	await frames(60)
 	check(p.global_position.y < -3.0, "solto, fica no fundo")
 	await hold("cross", 150)
-	check(absf(p.global_position.y + Player.SWIM_FLOAT) < 0.2, "sobe de volta")
+	check(absf(p.global_position.y + Player.SWIM_SURFACE) < 0.2, "sobe de volta")
 	# atravessa o rio e sai pela mata
 	check(await go(14, 66), "nada ate a mata e sai pela margem")
 	check(p.state == Player.State.MOVE and p.global_position.y > 0.0, "de pe na margem da mata: %.2f" % p.global_position.y)

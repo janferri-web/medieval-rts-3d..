@@ -115,7 +115,7 @@ func run() -> void:
 	await frames(40)
 	await put(Vector3(12, 0.5, -43))
 	await frames(220)
-	check(p.is_swimming() and absf(p.global_position.y + Player.SWIM_FLOAT) < 0.25, "lago: boia na superficie (pe em %.2f)" % p.global_position.y)
+	check(p.is_swimming() and absf(p.global_position.y + Player.SWIM_SURFACE) < 0.25, "lago: boia na superficie (pe em %.2f)" % p.global_position.y)
 	check(await go(26, -36), "lago: nada ate a margem e sai andando")
 	await frames(30)
 	check(p.global_position.y > 0.4 and p.state == Player.State.MOVE, "lago: de pe na margem")

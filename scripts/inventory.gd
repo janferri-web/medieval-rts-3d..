@@ -531,6 +531,7 @@ func _settings() -> Control:
 		game.sound.sfx.ui("ui_accept"))
 	last.add_child(soft)
 	var anims := Button.new()
+	anims.name = "VerAnimacoes"
 	anims.text = "Ver animações"
 	anims.custom_minimum_size = Vector2(230, 64)
 	dress(anims, bold, 23)
@@ -552,6 +553,17 @@ func _settings() -> Control:
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/main.tscn"))
 	last.add_child(go)
+	var home := Button.new()
+	home.name = "TelaInicial"
+	home.text = "Tela inicial"
+	home.custom_minimum_size = Vector2(230, 64)
+	home.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	dress(home, bold, 23)
+	home.pressed.connect(func():
+		get_viewport().disable_3d = false
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/inicio.tscn"))
+	list.add_child(home)
 	var s := _scroll(list)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return s

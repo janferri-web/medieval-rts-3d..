@@ -57,6 +57,10 @@ Origem, edição e SHA-256 de cada arquivo do pacote: `cinerea.csv`.
 
 Os itens do Freesound vieram da prévia OGG da página, não do arquivo original.
 
+## Aranha Ametista
+
+`aranha_*`, `teia_*`, `veneno_*` e `cristal_*` são síntese própria do projeto (`tools/audio/aranha.py`), sem gravações de terceiros.
+
 ## Músicas de fundo
 
 Enviadas pelo dono do projeto; não são CC0. Niveladas e emendadas em loop por `tools/audio/pranteadora.py`.

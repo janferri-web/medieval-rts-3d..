@@ -4,7 +4,7 @@ Jogo de ação samurai para Android, feito no **Godot 4.7** (renderizador Mobile
 O jogo abre direto em **Val Cinerea**, um vale alpino tomado por mortos, numa noite de
 lua cheia iluminada por tochas. Controles de toque no estilo do controle do PS2.
 Durante a luta não há textos nem anéis na tela: só golpes, sangue, poeira e som.
-O **visualizador de animações** (87 animações) continua no botão `Animações`.
+O **visualizador de animações** (97 animações) continua no botão `Animações`.
 
 ## Baixar e instalar (celular)
 
@@ -38,6 +38,12 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | ✕ e no ar □ | Queda do Oni: desce com a espada e levanta poeira e derruba quem está perto |
 | ○ bem na hora do golpe inimigo | Parry: o inimigo fica tonto; o próximo □ é um contra-ataque com dano em dobro |
 | ○ bem na hora de um golpe pelas costas | Contragolpe Giratório: o samurai gira, apara o golpe e o inimigo fica tonto; o próximo □ é contra-ataque |
+| Entrar no lago (mapa sombrio) | Nadar. Segure **○** para mergulhar e **✕** para subir. Fôlego de 1 minuto embaixo d'água; sem fôlego, perde vida |
+| ✕ duas vezes rápidas | Pulo mais alto (o 2º toque já no ar) |
+| Segurar ✕ e soltar | Agacha e dá o pulo mais alto |
+| Queda de mais de 3,5 m | Tira vida. **○** logo antes do chão: rola e perde bem menos |
+| Correndo contra um muro baixo | Salta por cima |
+| Pular de frente para uma beirada | Agarra. Se for alta, fica pendurado: joystick para os lados anda, para a frente ou **✕** sobe, para trás ou **○** solta |
 | Segurar □ | Corte Circular: depois do 1º corte, gira 360° e acerta todos em volta (não dá para fazer sem parar) |
 | ✦ (botão de arremesso) | Arremessa a kunai/shuriken equipada. Só aparece com uma arma equipada no **Inventário** |
 | Botão de vento (azul, acima do ○) | **Kamaitachi**: corte horizontal que solta uma lâmina de vento à distância |
@@ -120,6 +126,8 @@ convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
 | Monge Guerreiro | Chefe gigante com kanabō: poucos golpes, lentos e violentos (esmagar com onda de choque, varrida, combo). A onda de choque não dá para defender: pule ou role. Golpe leve não interrompe o ataque dele; só o contra-ataque derruba. Com metade da vida fica furioso e mais rápido |
 | Dama da Lâmina Fantasma | Chefe rápido com katana espectral: combo de vários cortes (cada um acerta), cortes rápidos e investida longa. Defende e desvia. Se levar 2 golpes seguidos, some e reaparece atrás do jogador atacando; longe, se teleporta para perto. Com metade da vida fica mais rápida |
 | Espadachim Bêbado | Chefe imprevisível com katana gasta: cambaleia, finge o golpe (congela antes do corte para enganar o Parry), tropeço que vira investida, combo de ritmo quebrado e empurrão de ombro. Desvia muito. Longe e machucado, bebe saquê para recuperar vida (bata nele para interromper). Depois de 2 goles fica mais rápido |
+| Conselheiro | Chefe de mãos vazias (capoeira), só no dojo por enquanto. Ginga em volta, socos em sequência, chapa giratória, furacão no ar e rasteira (passa pela defesa: pule). Escolhe o golpe conforme a luta, esquiva por baixo da espada e contra-ataca. Teste: `tests/conselheiro_test.gd` |
+| Aranha Ametista | Chefe caçadora, só no dojo por enquanto. Patas calculadas na hora (`scripts/spider_rig.gd`, sem animação pronta), golpes e cérebro em `scripts/spider.gd`, poderes em `scripts/spider_powers.gd`. Patadas, mordida com veneno, bote, giro, teia (aperte os botões, ou corte com a espada) e poça de veneno; com metade da vida acende o cristal e usa cristais e filhotes. A cabeça é o ponto fraco; defender na hora certa a deixa tonta (dano em dobro). Teste: `tests/aranha_test.gd` |
 
 **Pranteadora:** chora ajoelhada, de cara para a parede, numa casa escura da aldeia. Só reage a menos
 de 1,8 m (ou se for ferida): o choro corta, ela gira 180° em 0,23 s e o rosto toma a tela por 0,9 s
@@ -213,7 +221,7 @@ todas as trilhas, casas, poroes, passagens e pontes. Fotos:
 | `Vel` | Velocidade 1x, 0.5x, 0.25x |
 | `Espada` | Auto (katana na mão só nos golpes), sempre na mão, ou sempre na bainha |
 | `Girar` | Câmera gira sozinha |
-| `Lista` | Todas as 87 animações por categoria |
+| `Lista` | Todas as 97 animações por categoria |
 
 ## Como foi feito
 
@@ -236,7 +244,7 @@ tools/anim_baker/bake.sh /caminho/do/godot
 
 ## Testes
 
-- `tests/anim_check.gd` roda no CI e confere as 87 animações: valores inválidos,
+- `tests/anim_check.gd` roda no CI e confere as 97 animações: valores inválidos,
   pé afundando no chão, salto brusco de osso e katana atravessando o corpo.
 - `tests/game_test.gd` roda no CI e joga sozinho: andar/correr/disparar, combo
   de 3 golpes acertando o boneco, ataque forte, mira automática, esquiva, pulo,
@@ -264,8 +272,15 @@ tools/anim_baker/bake.sh /caminho/do/godot
 
 `scripts/valley.gd` (`_environment`, `_torches`) monta o céu com lua, a névoa e as tochas.
 `scripts/torches.gd` desenha todas as chamas de uma vez e acende luz de verdade só nas 6 mais perto.
-A luz da câmera ilumina apenas os personagens. O dojo antigo ficou só como arena dos testes
-(`tests/arena/`), fora do APK.
+A luz da câmera ilumina apenas os personagens. O dojo antigo é a arena dos testes automáticos
+(`scripts/arena/arena.gd`) e a base do Modo Teste.
+
+## Modo Teste
+
+O jogo abre na tela inicial (`scenes/inicio.tscn`): **Jogar** ou **Modo Teste**. O Modo Teste
+(`scenes/dojo.tscn`, `scripts/arena/test_mode.gd`) é um dojo grande com área de luta, pista de
+parkour e piscina. O botão **Testes** escolhe o adversário (todos os de `Enemy.STYLES`), se ele ataca, vida
+infinita e o lugar. Teste: `tests/modo_teste_test.gd`.
 
 ## Sons
 
@@ -287,6 +302,7 @@ Gravar e medir o som do jogo: `tests/sound_record.gd`.
 
 ## Créditos e licenças
 
+- Nado, mergulho e parkour: animações do Mixamo (Adobe), só convertidas para o samurai (`tools/anim_baker/mixamo.sh`).
 - Animações: Quaternius, *Universal Animation Library* — CC0.
 - Samurai, katana e bainha: gerados pelo autor do projeto no Meshy.
 - Texturas do mapa: Poly Haven (CC0): leafy_grass, rocky_trail_02, marble_cliff_01,

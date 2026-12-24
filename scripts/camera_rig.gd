@@ -22,6 +22,7 @@ var face_t := 0.0
 const FACE_IN := 0.27  # espera o corpo girar; ai a camera chega em 0,1 s
 const FACE_OUT := 1.12
 var indoor := false  # dentro de casa a camera chega mais perto
+var _height := HEIGHT
 
 
 func _ready() -> void:
@@ -110,9 +111,13 @@ func _process(delta: float) -> void:
 		pitch = clampf(pitch - controls.camera_drag.y * SENSITIVITY, -1.1, 0.35)
 		controls.camera_drag = Vector2.ZERO
 	if target:
-		follow = follow.lerp(target.global_position, clampf(delta * 10.0, 0.0, 1.0))
+		var at: Vector3 = target.focus_point() if target is Player else target.global_position
+		follow = follow.lerp(at, clampf(delta * 10.0, 0.0, 1.0))
 	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE, delta * 2.0)
-	global_position = follow + Vector3(0, HEIGHT, 0)
+	# mergulhando a camera desce junto, para ficar dentro d'agua com ele
+	var dive: bool = target is Player and target.state == Player.State.SWIM and target.diving
+	_height = move_toward(_height, 0.7 if dive else HEIGHT, delta * 1.5)
+	global_position = follow + Vector3(0, _height, 0)
 	rotation = Vector3(pitch, yaw, 0)
 	# tremor pelo deslocamento da lente (a posicao da camera e do SpringArm)
 	var off := Vector2.ZERO
