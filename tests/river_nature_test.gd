@@ -33,18 +33,19 @@ func run() -> void:
 	var total := 0
 	for k: String in reef.count:
 		total += int(reef.count[k])
-	check(reef.count.size() >= 11 and total > 8000, "recife: %d tipos, %d pecas" % [reef.count.size(), total])
+	check(reef.count.size() >= 10 and total > 5000, "recife: %d tipos, %d pecas" % [reef.count.size(), total])
+	check(reef.stones > 1500, "recife: %d rochas e pedras" % reef.stones)
 	var high := 0
 	var blocked := 0
 	for e: Array in reef.placed:
 		var t: Transform3D = e[1]
-		var mesh: Mesh = (RiverReef._maker(e[0]).call() as Mesh)
+		var mesh: Mesh = RiverProps.mesh(RiverReef.STONE) if e[0] == "rocha" else (RiverReef._maker(e[0]).call() as Mesh)
 		if t.origin.y + mesh.get_aabb().end.y * t.basis.get_scale().y > 0.02:
 			high += 1
 		var q := Vector2(t.origin.x, t.origin.z)
 		if (absf(q.x - Abrigo.GATE_X) < 5.0 and q.y + Abrigo.shore(q.x) < 9.5) or q.distance_to(Vector2(RiverDecor.CART.x, RiverDecor.CART.y)) < 3.6:
 			blocked += 1
-	check(high == 0, "nenhum coral passa da superficie (%d)" % high)
+	check(high == 0, "nenhum coral ou rocha passa da superficie (%d)" % high)
 	check(blocked == 0, "boca do cais e carga da carroca livres (%d)" % blocked)
 
 	var p := game.player

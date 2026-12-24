@@ -6,6 +6,7 @@ Meshy no arquivo; os outros quatro vieram sem ficha de origem):
 Poly Haven (CC0): https://polyhaven.com
   r1_raiz_arqueada, r1_tronco_musgo  - Dead Tree Trunk (Rob Tuytel)
   r1_pedra_rio                       - Rock Moss Set 01 (Kless Gyzen)
+  r1_pedra_leve                      - a mesma, reduzida a 120 faces (tools/river/pedra_leve.py)
 Mint (CC0 segundo a ficha que veio com o arquivo; conferir antes de publicar):
   r1_carroca_ponte - https://mint.gg/free-3d-models/medieval-wooden-cart
   r1_lagostim      - https://mint.gg/free-3d-models/common-crayfish

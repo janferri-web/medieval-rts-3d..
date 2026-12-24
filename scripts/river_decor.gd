@@ -17,6 +17,7 @@ const NEAR := 46.0  # longe disso os bichos dormem
 
 var v: Abrigo
 var rocks: Array = []  # [centro, raio, altura]: os peixes desviam
+var reef_rocks := {}  # o mesmo para as pedras do recife, por quadro de 6 m (sao muitas)
 var quay := {}  # plantas e pedras do pe do muro, por tipo e trecho
 var tunnel := {}  # tunel do cais: tipo -> transformacoes
 var loops: Array[MeshInstance3D] = []  # as quatro alcas do tunel
@@ -445,7 +446,7 @@ func _on_route(route: PackedVector2Array, t: float) -> Vector2:
 
 ## Tira o peixe de dentro das pedras, do chao e da superficie.
 func _free(p: Vector3, room: float) -> Vector3:
-	for k: Array in rocks:
+	for k: Array in rocks + reef_rocks.get(Vector2i(floori(p.x / 6.0), floori(p.z / 6.0)), []):
 		var o: Vector3 = k[0]
 		var r: float = k[1]
 		if p.y > o.y + float(k[2]) + room:

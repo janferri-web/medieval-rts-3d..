@@ -8,7 +8,7 @@ const SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform float sway = 0.2;
-uniform float glow = 0.2;
+uniform float glow = 0.07;
 varying vec3 wpos;
 varying vec3 base;
 """ + RiverProps.CAUSTIC + """
@@ -24,12 +24,12 @@ void vertex() {
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
 }
 void fragment() {
-	vec3 tip = mix(base, vec3(1.0, 0.95, 0.8), 0.62);
+	vec3 tip = mix(base, vec3(0.86, 0.82, 0.68), 0.45);
 	vec3 c = mix(base, tip, COLOR.g) * (0.3 + 0.75 * COLOR.r);
 	vec3 q = wpos * 24.0;  // polipos: bolinhas claras, so de perto
 	float h = fract(sin(dot(floor(q), vec3(12.99, 78.23, 37.72))) * 43758.5);
 	float dot_ = smoothstep(0.36, 0.2, length(fract(q) - 0.5)) * step(0.45, h);
-	c = mix(c, tip, dot_ * 0.45);
+	c = mix(c, tip, dot_ * 0.3);
 	c = pow(c, vec3(2.2));
 	ALBEDO = c * (1.0 + caustic(wpos.xz + wpos.y * 0.4) * 0.8);
 	EMISSION = c * glow;
@@ -296,28 +296,3 @@ static func tuft() -> ArrayMesh:
 			var tall := r.randf_range(0.14, 0.36)
 			_strip(o, [base, base + out * 0.03 + Vector3.UP * tall * 0.6, base + out * 0.1 + Vector3.UP * tall], [0.022, 0.015, 0.002],
 				[_c(0.35, 0.0, 0.0), _c(0.75, 0.0, 0.3), _c(1.0, 0.6, 0.6)], Vector3(out.z, 0, -out.x)))
-
-
-## Monte de recife: pedra baixa e esburacada, com crostas claras.
-static func mound() -> ArrayMesh:
-	return _build("monte", func(o: Dictionary, r: RandomNumberGenerator) -> void:
-		const N := 14
-		const M := 5
-		var bump: Array = []
-		for j in M + 1:
-			for i in N:
-				bump.append([r.randf_range(0.74, 1.24), r.randf()])
-		var at := func(i: int, j: int) -> Array:
-			var a := TAU * (i % N) / N
-			var e := PI * 0.5 * j / M
-			var b: Array = bump[j * N + (i % N)] if j < M else bump[M * N]
-			var k: float = b[0]
-			var p := Vector3(cos(a) * cos(e) * k, sin(e) * k * 0.55 - 0.08, sin(a) * cos(e) * k)
-			var crust: float = 1.0 if float(b[1]) > 0.8 else 0.0
-			return [p, _c(0.25 + 0.5 * float(b[1]) + 0.25 * j / M, crust * 0.55), Vector3(p.x, p.y * 2.0 + 0.2, p.z).normalized()]
-		for j in M:
-			for i in N:
-				var q := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
-				_tri(o, [q[0][0], q[1][0], q[2][0]], [q[0][1], q[1][1], q[2][1]], [q[0][2], q[1][2], q[2][2]])
-				if j < M - 1:
-					_tri(o, [q[0][0], q[2][0], q[3][0]], [q[0][1], q[2][1], q[3][1]], [q[0][2], q[2][2], q[3][2]]))
