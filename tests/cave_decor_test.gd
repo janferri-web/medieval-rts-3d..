@@ -40,14 +40,14 @@ func run() -> void:
 		await physics_frame
 	var v := game.valley as Caverna
 	print("montagem da decoracao: %d ms" % v.times[&"_decor"])
-	for room: String in ["c1", "c2"]:
+	for room: String in ["c1", "c2", "c3"]:
 		var kinds := {}
 		var tris := 0
 		var draws := 0
 		for e: Array in v.pieces:
 			var o: Node = e[0]
 			if String(o.name).begins_with(room + "_"):
-				kinds[String(o.name).trim_suffix("_a").trim_suffix("_b")] = true
+				kinds[String(o.name).rstrip("0123456789").trim_suffix("_").trim_suffix("_a").trim_suffix("_b")] = true
 				for m: Node in K1Decor._meshes(o):
 					draws += 1
 					if m is MultiMeshInstance3D:
@@ -69,5 +69,14 @@ func run() -> void:
 			if a.distance_to(Vector2(0, 62)) < 22.0:
 				least = minf(least, free_width(a, Vector2(pts[i + 1][0], pts[i + 1][1]), v))
 	check(least >= 1.5, "C2: caminhos da gruta solar livres (ponto mais justo: %.2f m)" % least)
+	least = 99.0
+	for id: String in ["gruta solar > mina", "mina > ametistas", "mina > ninho"]:
+		var pts: Array = Caverna.TRAILS[id]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if a.x < -20.0 and b.x < -20.0 and a.y > 25.0 and b.y > 25.0:
+				least = minf(least, free_width(a, b, v))
+	check(least >= 1.5, "C3: caminhos da mina livres (ponto mais justo: %.2f m)" % least)
 	print("%d falhas" % fails)
 	quit(fails)

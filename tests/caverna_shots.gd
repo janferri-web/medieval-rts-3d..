@@ -1,7 +1,7 @@
 extends SceneTree
 ## Fotos do Caverna das Profundezas: godot -s res://tests/caverna_shots.gd -- <pasta> [letras]
 ## No lugar das letras, nomes escolhidos: c1,c6,v2
-## Letras: p = plantas (sem teto), c = a pe, na altura do jogador, e = C1 (entrada), g = C2 (gruta solar).
+## Letras: p = plantas (sem teto), c = a pe, na altura do jogador, e = C1 (entrada), g = C2 (gruta solar), n = C3 (mina).
 var game: Game
 var out := "user://"
 var want := "pc"
@@ -96,6 +96,20 @@ func run() -> void:
 		cam.fov = 55.0
 		await fly("m1_margem", Vector3(-1.0, 15.4, 52.5), Vector3(-8.0, 11.8, 60.0))
 		await fly("m2_queda", Vector3(-1.0, 15.2, 67.0), Vector3(-13.0, 13.4, 70.0))
+	if "n" in want:  # C3, a mina
+		await at("n1_chegada", -29, 62.5, Vector2(-56, 44), INF, -0.04)
+		await at("n2_piso", -44, 53, Vector2(-66, 42), INF, -0.02)
+		await at("n3_triagem", -48, 45, Vector2(-60, 56), INF, -0.06)
+		await at("n4_vala", -58, 40, Vector2(-70, 58), INF, -0.16)
+		await at("n5_alto", -55, 54.3, Vector2(-62, 40), 12.3, -0.22)
+		await at("n6_recuo", -48, 38, Vector2(-62, 38), 12.3, -0.08)
+		await at("n7_volta", -56, 48, Vector2(-34, 56), INF, 0.04)
+	if "o" in want:  # C3 de perto
+		cam.fov = 55.0
+		await fly("o1_triagem", Vector3(-45.0, 10.6, 58.6), Vector3(-49.6, 8.6, 65.0))
+		await fly("o2_veio", Vector3(-52.6, 10.0, 60.2), Vector3(-50.6, 9.2, 66.0))
+		await fly("o3_recuo", Vector3(-55.5, 13.9, 53.2), Vector3(-51.6, 12.6, 54.8))
+		await fly("o4_marcas", Vector3(-38.6, 11.8, 56.0), Vector3(-47.5, 8.0, 62.0))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

@@ -1,7 +1,7 @@
-"""Pecas de C3 (mina abandonada). A vagoneta.
+"""Pecas de C3 (mina abandonada): vagoneta, vigas, ferramentas e caixa.
 Regra do dono para os objetos: qualidade boa, sem pesar o jogo (poucos
 triangulos, textura de 512).
-Uso: blender -b -t 4 -P c3.py -- <saida> vagoneta"""
+Uso: blender -b -t 4 -P c3.py -- <saida> vagoneta|vigas|ferramentas|caixa"""
 import bmesh, math, os, random, sys
 from mathutils import Vector, Matrix
 
@@ -18,6 +18,8 @@ def mats():
     kit.material("viga", kit.wood("#2A1F17", "#54402C", rough=0.84, wear="#8A765C", gap=0.004), dust=0.4)
     kit.material("ferro", kit.iron("#46474A", "#9A9DA1", "#7A4326", rough=0.55, rusty=0.65), dust=0.2)
     kit.material("roda", kit.iron("#33292420"[:7], "#9A948C", "#7A4526", rough=0.55, rusty=0.85), dust=0.15)
+
+    kit.material("corda", kit.wood("#5A4730", "#A38A5E", rough=0.95, wear="#C3AD7E", gap=0.002), dust=0.45)
 
     def pedra(g):
         n = g.noise(14.0, 6.0, 0.65)
@@ -207,6 +209,101 @@ def load(p):
         p.tube([a, a.lerp(b, 0.72), b], [rad, rad * 0.95, 0.002], "ametista", sides=6)
 
 
+def vigas(p):
+    # duas vigas baixas onde a vagoneta fica encostada, com um calco em cada
+    for y in (-0.13, 0.13):
+        p.box((1.34, 0.13, 0.14), (rnd.uniform(-0.03, 0.03), y, 0.07), "viga", bevel=0.012)
+        p.box((1.22, 0.12, 0.13), (rnd.uniform(-0.03, 0.03), y, 0.21), "viga", rot=(0, 0, rnd.uniform(-0.03, 0.03)), bevel=0.012)
+        for x in (-0.5, 0.5):
+            p.box((0.05, 0.15, 0.03), (x, y, 0.145), "ferro", bevel=0)
+
+
+def bar(p, a, b, wide, thick, mat="ferro", up=(0, 1, 0)):
+    """Barra reta de a ate b com secao retangular."""
+    a, b = V(a), V(b)
+    d = (b - a).normalized()
+    s = V(up).cross(d)
+    s = s.normalized() * wide / 2 if s.length > 1e-4 else d.orthogonal().normalized() * wide / 2
+    t = d.cross(s).normalized() * thick / 2
+    hexa(p, [a - s - t, a + s - t, a + s + t, a - s + t, b - s - t, b + s - t, b + s + t, b - s + t], mat, long=d)
+
+
+def picareta(p, foot, head, turn):
+    foot, head = V(foot), V(head)
+    p.tube([foot, head], 0.022, "viga", sides=6)
+    d = (head - foot).normalized()
+    side = d.orthogonal().normalized()
+    side = Matrix.Rotation(turn, 3, d) @ side
+    at = head - d * 0.05
+    p.box((0.06, 0.06, 0.07), at, "ferro", bevel=0.006)
+    for k in (-1, 1):
+        mid = at + side * k * 0.14 - d * 0.015
+        tip = at + side * k * 0.27 - d * 0.075
+        p.tube([at, mid, tip], [0.024, 0.018, 0.003], "ferro", sides=5)
+
+
+def pa(p, foot, top, turn):
+    foot, top = V(foot), V(top)
+    d = (top - foot).normalized()
+    neck = foot + d * 0.3
+    p.tube([neck, top], 0.019, "viga", sides=6)
+    side = Matrix.Rotation(turn, 3, d) @ d.orthogonal().normalized()
+    out = d.cross(side)
+    # lamina: mais larga no ombro, um pouco curva
+    for a, b, wa, wb, ca, cb in ((0.0, 0.14, 0.085, 0.11, 0.02, 0.0), (0.14, 0.26, 0.11, 0.09, 0.0, 0.012)):
+        lo, hi = foot + d * a + out * ca, foot + d * b + out * cb
+        hexa(p, [lo - side * wa, lo + side * wa, lo + side * wa + out * 0.012, lo - side * wa + out * 0.012,
+                 hi - side * wb, hi + side * wb, hi + side * wb + out * 0.012, hi - side * wb + out * 0.012], "ferro", long=d)
+    p.tube([foot + d * 0.24, neck + d * 0.06], 0.028, "ferro", sides=6)
+    for k in (-1, 1):  # punho em T
+        p.tube([top - d * 0.02, top + side * k * 0.07], 0.016, "viga", sides=5)
+
+
+def ferramentas(p):
+    picareta(p, (-0.09, -0.02, 0.0), (0.02, 0.0, 1.02), 0.2)
+    picareta(p, (0.11, 0.04, 0.0), (-0.05, -0.02, 0.92), 1.9)
+    pa(p, (-0.02, -0.08, 0.0), (0.09, 0.03, 1.12), 0.1)
+    pa(p, (0.05, 0.09, 0.0), (-0.11, -0.01, 1.04), 1.4)
+    p.tube([(0.13, -0.06, 0.0), (-0.01, 0.01, 0.82)], 0.02, "viga", sides=6)
+    bar(p, (-0.085, 0.0, 0.84), (0.09, 0.03, 0.82), 0.07, 0.07)  # marreta
+    for z in (0.46, 0.5, 0.54):  # corda amarrando o feixe
+        ring = [(math.cos(t) * 0.085 + 0.005, math.sin(t) * 0.068 + 0.004, z + 0.008 * math.sin(t * 3 + z * 40)) for t in [math.tau * i / 10 for i in range(10)]]
+        p.tube(ring, 0.012, "corda", sides=5, closed=True)
+    p.tube([(0.085, -0.02, 0.5), (0.13, -0.05, 0.4), (0.125, -0.07, 0.24)], [0.012, 0.011, 0.006], "corda", sides=5)
+
+
+def caixa(p):
+    W, D, H, T = 0.42, 0.29, 0.44, 0.026
+    for i in range(3):  # tabuas das quatro faces
+        za, zb = H * i / 3 + 0.004, H * (i + 1) / 3 - 0.004
+        for side in (-1, 1):
+            j = rnd.uniform(-0.004, 0.004)
+            p.box((2 * W, T, zb - za), (j, side * (D - T / 2), (za + zb) / 2), "tabua", bevel=0.004)
+            p.box((T, 2 * D - 2 * T, zb - za), (side * (W - T / 2), j, (za + zb) / 2), "tabua", bevel=0.004)
+    p.box((2 * W - T, 2 * D - T, T), (0, 0, T / 2), "tabua", bevel=0)
+    for x in (-W, W):
+        for y in (-D, D):
+            p.box((0.06, 0.06, H + 0.012), (x * 0.965, y * 0.95, H / 2), "viga", bevel=0.006)
+    for side in (-1, 1):
+        for x in (-W + 0.06, W - 0.06):
+            for z in (0.07, H - 0.07):
+                rivet(p, (x, side * (D + 0.001), z), (0, side, 0), 0.012)
+    for _ in range(11):  # o que sobrou dentro: pedra de minerio
+        r = rnd.uniform(0.06, 0.11)
+        chunk(p, (rnd.uniform(-0.28, 0.28), rnd.uniform(-0.15, 0.15), 0.2 + rnd.uniform(0.0, 0.1)), r, "pedra")
+    # a tampa, mal encaixada: torta e com uma ponta para fora
+    old = p.xf
+    p.xf = Matrix.Translation(V((0.11, -0.04, H + 0.045))) @ Matrix.Rotation(0.19, 4, "Z") @ Matrix.Rotation(0.085, 4, "Y")
+    for i in range(4):
+        y = -D + (2 * D) * (i + 0.5) / 4
+        p.box((2 * W + 0.04, 2 * D / 4 - 0.008, T), (rnd.uniform(-0.012, 0.012), y, 0), "tabua", bevel=0.004)
+    for x in (-W + 0.12, W - 0.12):
+        p.box((0.07, 2 * D - 0.05, 0.022), (x, 0, 0.024), "viga", bevel=0.004)
+        for y in (-D + 0.07, D - 0.07):
+            rivet(p, (x, y, 0.036), (0, 0, 1), 0.012)
+    p.xf = old
+
+
 def vagoneta(p):
     tub(p)
     chassis(p)
@@ -220,6 +317,6 @@ def vagoneta(p):
 kit.begin()
 mats()
 piece = kit.Piece("c3_" + WHAT)
-{"vagoneta": vagoneta}[WHAT](piece)
+{"vagoneta": vagoneta, "vigas": vigas, "ferramentas": ferramentas, "caixa": caixa}[WHAT](piece)
 print("OK", WHAT, piece.tris(), "tris")
 piece.bake(OUT, 512, samples=6)

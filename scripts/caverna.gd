@@ -56,6 +56,7 @@ var region := PackedByteArray()
 var showing := ALL
 var air_env: Environment
 var decor: CaveDecor
+var mine_mesh: MeshInstance3D  # plataformas, ponte e porticos da mina
 var pools: Array[MeshInstance3D] = []  # aguas soltas (0 = gruta solar)
 var falls: Array[MeshInstance3D] = []  # quedas (0 = gruta solar)
 
@@ -125,7 +126,7 @@ func _environment() -> void:
 	we.environment = e
 	add_child(we)
 	# uma lampada por salao, com o tom de cada regiao
-	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(0.86, 0.92, 0.98), 1.3], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.8, 0.58), 2.4], [Vector3(0, 18, 12), 28.0, Color(0.83, 0.7, 1.0), 2.4],
+	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(0.86, 0.92, 0.98), 1.3], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.82, 0.62), 1.5], [Vector3(0, 18, 12), 28.0, Color(0.83, 0.7, 1.0), 2.4],
 		[Vector3(56, 15.5, 50), 24.0, Color(1.0, 0.83, 0.66), 2.0], [Vector3(61, 15, 12), 30.0, Color(0.7, 0.83, 1.0), 2.4], [Vector3(-60, 13, 2), 26.0, Color(0.9, 0.85, 0.75), 1.7],
 		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.76, 1.0), 2.8]]:
 		var o := OmniLight3D.new()
@@ -232,6 +233,7 @@ func _mine() -> void:
 		m.k.box(Vector3(g[3] * 2 + 1.0, 0.5, 0.5), Vector3(0, 4.0, 0), PLANK.darkened(0.1))
 		m.k.xf = Transform3D.IDENTITY
 	m.finish()
+	mine_mesh = get_child(get_child_count() - 1) as MeshInstance3D
 
 
 ## Prisao: sete celas cavadas na rocha, com grade; quatro ou cinco abertas.
