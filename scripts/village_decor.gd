@@ -747,7 +747,7 @@ func _square() -> void:
 	# arvore velha com banco de pedra em roda
 	old_tree(_on_ground(-7.2, -44.2))
 	# lampioes e jardineiras nas bordas
-	for e: Array in [[-8.6, -29.6], [8.8, -29.4], [8.4, -42.6], [-10.6, -38.6], [0.0, -46.0]]:
+	for e: Array in [[-8.6, -29.6], [9.8, -32.4], [8.4, -42.6], [-10.6, -38.6], [0.0, -46.0]]:
 		var p := _on_ground(e[0], e[1])
 		if not blocked(p, 0.4):
 			lamp(p, atan2(c.x - p.x, c.z - p.z))
