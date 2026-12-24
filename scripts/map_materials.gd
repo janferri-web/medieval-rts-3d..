@@ -301,12 +301,28 @@ uniform float bed = 0.0;
 uniform float detail = 0.0;
 uniform mat4 room_inv;
 uniform vec3 room_half = vec3(0.0);
+uniform vec3 paint = vec3(1.0);  // tinta do reboco por fora (casas em que se entra)
 varying vec3 wpos;
 varying flat float layer;
+varying flat float kind;  // 1: alfa um pouco abaixo da camada (tijolo a mostra)
 void vertex() {
 	wn = MODEL_NORMAL_MATRIX * NORMAL;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	layer = COLOR.a > 0.95 ? -1.0 : floor(COLOR.a * 10.0 + 0.5);
+	kind = (COLOR.a * 10.0 - layer) < -0.2 ? 1.0 : 0.0;
+}
+// tijolos de 46 x 16 cm com junta clara; de longe vira a cor media
+vec3 bricks(vec3 face, vec2 uv) {
+	vec2 q = uv / vec2(0.46, 0.16);
+	float row = floor(q.y);
+	q.x += mod(row, 2.0) * 0.5;
+	vec2 w = fwidth(q);
+	float soft = clamp(max(w.x, w.y) * 2.0, 0.0, 1.0);
+	vec2 e = smoothstep(vec2(0.0), vec2(0.07, 0.14) + w, min(fract(q), 1.0 - fract(q)));
+	float each = fract(sin(dot(vec2(floor(q.x), row), vec2(12.9898, 78.233))) * 43758.5453);
+	vec3 one = face * (0.7 + 0.6 * each);
+	vec3 joint = mix(face, vec3(0.3, 0.26, 0.2), 0.7);
+	return mix(mix(joint, one, e.x * e.y), mix(face, joint, 0.18), soft);
 }
 void fragment() {
 	vec3 n = normalize(wn);
@@ -324,6 +340,20 @@ void fragment() {
 		vec4 t = texture(tex_normal, vec3(UV, layer));
 		float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11)) / 0.235;
 		float big = texture(tex_color, vec3(UV * 0.13 + 0.37, layer)).a;
+		if (room_half.x > 0.0 && layer == 4.0) {
+			ALBEDO *= paint;
+		}
+		bool wall = abs(n.y) < 0.6;
+		vec2 face = vec2(abs(n.x) > abs(n.z) ? wpos.z : wpos.x, wpos.y);
+		if (kind > 0.5 && layer == 5.0 && wall) {  // parede de tijolo
+			ALBEDO = bricks(ALBEDO, face);
+			lum = mix(1.0, lum, 0.3);
+		} else if (kind > 0.5 && layer == 4.0 && wall) {  // reboco caido: tijolo por baixo
+			float hole = texture(tex_color, vec3(face * 0.075, 0.0)).a * 0.7 + texture(tex_color, vec3(face * 0.3 + 0.2, 3.0)).a * 0.3;
+			float show = smoothstep(0.62, 0.65, hole);
+			ALBEDO = mix(ALBEDO * (1.0 - 0.3 * smoothstep(0.595, 0.62, hole) * (1.0 - show)), bricks(srgb(vec3(0.62, 0.33, 0.22)) * side(n), face), show);
+			lum = mix(lum, 1.0, show);
+		}
 		ALBEDO *= mix(1.0, clamp(lum, 0.35, 1.7), layer == 1.0 ? 0.25 : (layer == 2.0 ? 0.4 : 0.8)) * mix(0.82, 1.14, big);
 		if (layer == 4.0 || layer == 5.0) {  // escorridos e sujeira nas paredes
 			float u = abs(n.x) > abs(n.z) ? wpos.z : wpos.x;
@@ -536,10 +566,12 @@ static func village(base: ShaderMaterial) -> ShaderMaterial:
 
 
 ## O mesmo para uma casa em que se entra: por dentro da caixa continua liso.
-static func village_house(inv: Transform3D, half: Vector3) -> ShaderMaterial:
+## `paint` pinta so o reboco de fora.
+static func village_house(inv: Transform3D, half: Vector3, paint := Vector3.ONE) -> ShaderMaterial:
 	var m := village(build()).duplicate() as ShaderMaterial
 	m.set_shader_parameter("room_inv", inv)
 	m.set_shader_parameter("room_half", half)
+	m.set_shader_parameter("paint", paint)
 	return m
 
 

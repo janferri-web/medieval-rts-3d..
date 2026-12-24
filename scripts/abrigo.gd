@@ -21,6 +21,31 @@ const TILE_A := Color(0.55, 0.29, 0.19, 0.8)
 const TILE_B := Color(0.48, 0.26, 0.19, 0.8)
 const BEAM := Color(0.3, 0.2, 0.13, 0.6)
 const DARK := Color(0.1, 0.09, 0.09, 0.5)
+# paredes: o alfa escolhe o material (0.4 reboco, 0.37 reboco caido, 0.47 tijolo,
+# 0.5 pedra, 0.6 madeira); as tintas ja sao desbotadas pelo tempo
+const OCHRE := Color(0.82, 0.58, 0.26, 0.4)
+const ROSE := Color(0.74, 0.5, 0.39, 0.4)
+const SAGE := Color(0.5, 0.58, 0.4, 0.4)
+const SLATE_BLUE := Color(0.48, 0.55, 0.61, 0.4)
+const CREAM := Color(0.86, 0.79, 0.6, 0.4)
+const RUST := Color(0.74, 0.4, 0.2, 0.4)
+const BRICK := Color(0.62, 0.37, 0.26, 0.47)
+const PLANKS := Color(0.46, 0.31, 0.19, 0.6)
+const GREY_STONE := Color(0.62, 0.61, 0.57, 0.5)
+const WARM_STONE := Color(0.78, 0.63, 0.42, 0.5)
+## [parede, telhado] de cada casa fechada; vizinhas diferentes entre si.
+## Telhados: 0 barro, 1 barro escuro, 2 tabuinhas, 3 ardosia.
+const LOOKS := [[OCHRE, 0, "plaster"], [PALE, 1, "stone"], [ROSE, 0, "peel"], [PLANKS, 2, "wood"], [SAGE, 1, "plaster"], [BRICK, 0, "brick"],
+	[CREAM, 0, "timber"], [GREY_STONE, 3, "stone"], [RUST, 1, "plaster"], [SLATE_BLUE, 3, "peel"], [WARM_STONE, 0, "stone"], [OCHRE, 2, "timber"],
+	[ROSE, 1, "plaster"], [BRICK, 3, "brick"], [CREAM, 0, "peel"], [SAGE, 2, "timber"]]
+const ROOFS := [Color(0.55, 0.29, 0.19, 0.8), Color(0.4, 0.21, 0.17, 0.8), Color(0.4, 0.31, 0.22, 0.7), Color(0.3, 0.33, 0.38, 0.7)]
+const SHUTTERS := [Color(0.22, 0.36, 0.24, 0.6), Color(0.2, 0.3, 0.46, 0.6), Color(0.48, 0.16, 0.1, 0.6), Color(0.34, 0.22, 0.12, 0.6)]
+## Tinta do reboco nas casas em que se entra (multiplica a cor de fora).
+const HOUSE_PAINT := {7: Vector3(1.0, 0.78, 0.5), 12: Vector3(0.95, 0.72, 0.68), 17: Vector3(0.74, 0.86, 0.66), 20: Vector3(0.7, 0.82, 1.0),
+	22: Vector3(1.0, 0.7, 0.5), 24: Vector3(1.0, 0.86, 0.58), 26: Vector3(0.92, 0.62, 0.55)}
+## Cor das paredes de pedra de alguns predios (o resto continua pedra clara).
+const BLOCK_LOOKS := {"moinho": GREY_STONE, "forja": Color(0.52, 0.48, 0.42, 0.5), "taverna": WARM_STONE, "armazem": BRICK,
+	"prefeitura": OCHRE, "sobrado": ROSE, "abadia": GREY_STONE, "claustro": CREAM}
 const RED := Color(0.55, 0.1, 0.1, 0.1)
 
 ## Casas: [x, d, frente, fundo, parede, giro]
@@ -853,7 +878,8 @@ func _village() -> void:
 			var o: Array = OPENED[i]
 			var m := Homes.make(self, at, "casa_%d" % i, Vector2(h[2], h[3]))
 			# textura so por fora: o interior fica como foi aprovado
-			m.k.mat = MapMaterials.village_house(at.affine_inverse(), Vector3(h[2] / 2.0 - Homes.T + 0.03, Homes.H0 + Homes.H1 + 0.7, h[3] / 2.0 - Homes.T + 0.03))
+			m.k.mat = MapMaterials.village_house(at.affine_inverse(), Vector3(h[2] / 2.0 - Homes.T + 0.03, Homes.H0 + Homes.H1 + 0.7, h[3] / 2.0 - Homes.T + 0.03),
+				HOUSE_PAINT.get(i, Vector3.ONE))
 			m.home(o[0], o[1], o[2] != null)
 			if o[2] != null:
 				m.cellar("porao_%d" % i, Homes.DEEP - 0.3, o[2])
@@ -861,15 +887,18 @@ func _village() -> void:
 			if i == 7:
 				K1Decor.new(self, at)
 			continue
-		_casa(kit.call(h[0], -h[1]), at, h[2], h[3], h[4], i % 3 == 1)
+		_casa(kit.call(h[0], -h[1]), at, h[2], h[3], h[4], i % 3 == 1, i)
 	for i in BLOCKS.size():
 		var b: Array = BLOCKS[i]
 		var at := Transform3D(Basis(Vector3.UP, b[5]), Vector3(b[1], pads[HOUSES.size() + i][6], -b[2]))
 		built[b[0]] = at
 		var k: MeshKit = kit.call(b[1], -b[2])
 		k.xf = at
+		var from := k.c.size()
 		call("_" + b[0], k, at, b[3], b[4])
 		k.xf = Transform3D.IDENTITY
+		if BLOCK_LOOKS.has(b[0]):
+			_repaint(k, from, BLOCK_LOOKS[b[0]])
 	_quays(kit.call(0.0, 0.0))
 	_steps(kit)
 	_fountain(kit.call(0.0, -36.0))
@@ -931,11 +960,27 @@ func _flag(k: MeshKit, p: Vector3) -> void:
 	k.box(Vector3(2.0, 1.2, 0.05), p + Vector3(1.05, 4.2, 0), RED)
 
 
-func _casa(k: MeshKit, at: Transform3D, w: float, l: float, h: float, side: bool) -> void:
+## Troca a pedra clara (e seus tons) pela parede `look`, do vertice `from` em diante.
+func _repaint(k: MeshKit, from: int, look: Color) -> void:
+	for j in range(from, k.c.size()):
+		var c := k.c[j]
+		if absf(c.a - PALE.a) < 0.01 and c.r > 0.3:
+			k.c[j] = Color(look.r * c.r / PALE.r, look.g * c.g / PALE.g, look.b * c.b / PALE.b, look.a)
+
+
+func _casa(k: MeshKit, at: Transform3D, w: float, l: float, h: float, side: bool, n := -1) -> void:
 	k.xf = at
 	var tone := rng.randf_range(-0.1, 0.12)
-	var col := PALE.lightened(tone) if tone > 0.0 else PALE.darkened(-tone)
 	var roof := TILE_A.lerp(TILE_B, rng.randf())
+	var look: Array = LOOKS[(n * 7 + 3) % LOOKS.size()] if n >= 0 else [PALE, 0, "stone"]
+	var base: Color = look[0]
+	var col := base.lightened(tone * 0.6) if tone > 0.0 else base.darkened(-tone * 0.6)
+	col.a = base.a  # o alfa e o material
+	if look[2] == "peel":
+		col.a = 0.37
+	var stone := (WARM_STONE if n % 2 == 0 else GREY_STONE).darkened(0.1)
+	if n >= 0:
+		roof = ROOFS[look[1]].darkened(maxf(-tone, 0.0))
 	_mass(k, at, Vector3(w, h + 3.0, l), Vector3(0, (h - 3.0) / 2, 0), col)
 	if side:  # cumeeira paralela a rua
 		k.xf = at * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO)
@@ -943,10 +988,40 @@ func _casa(k: MeshKit, at: Transform3D, w: float, l: float, h: float, side: bool
 		k.xf = at
 	else:
 		k.gable(w, l, w * 0.3, Vector3(0, h, 0), roof, col, 0.5)
+	if n >= 0 and look[2] != "stone":  # terreo de pedra, mais alto na madeira e no enxaimel
+		var top: float = h * 0.46 if look[2] in ["timber", "wood"] else 1.0
+		k.box(Vector3(w + 0.14, top + 1.5, l + 0.14), Vector3(0, (top - 1.5) / 2, 0), stone)
+	if look[2] == "timber":
+		_timber(k, w, l, h)
 	_panes(k, w * 0.8, h * 0.72, l / 2, 2)
-	k.box(Vector3(1.2, 2.2, 0.14), Vector3(-w * 0.2, 1.1, l / 2), BEAM)
-	k.box(Vector3(0.8, 2.2, 0.8), Vector3(w * 0.26, h + minf(w, l) * 0.3, -l * 0.2), col.darkened(0.1))
+	if n >= 0:  # venezianas abertas, da cor da casa
+		var paint: Color = SHUTTERS[(n * 5 + 1) % SHUTTERS.size()]
+		for i in 2:
+			var x := ((i + 0.5) / 2 - 0.5) * w * 0.8
+			for s: float in [-1.0, 1.0]:
+				k.box(Vector3(0.4, 1.2, 0.07), Vector3(x + s * 0.68, h * 0.72, l / 2 + 0.11), paint)
+				for y: float in [-0.36, 0.36]:
+					k.box(Vector3(0.42, 0.07, 0.03), Vector3(x + s * 0.68, h * 0.72 + y, l / 2 + 0.155), paint.darkened(0.3))
+			k.box(Vector3(1.02, 0.09, 0.16), Vector3(x, h * 0.72 + 0.66, l / 2 + 0.06), stone.lightened(0.1))
+	k.box(Vector3(1.2, 2.2, 0.22), Vector3(-w * 0.2, 1.1, l / 2), SHUTTERS[(n * 3) % SHUTTERS.size()].darkened(0.3) if n >= 0 else BEAM)
+	k.box(Vector3(0.8, 2.2, 0.8), Vector3(w * 0.26, h + minf(w, l) * 0.3, -l * 0.2), stone if n >= 0 else col.darkened(0.1))
 	k.xf = Transform3D.IDENTITY
+
+
+## Vigas de enxaimel por cima do terreo de pedra.
+func _timber(k: MeshKit, w: float, l: float, h: float) -> void:
+	var low := h * 0.46
+	var tall := h - low
+	for f: float in [-1.0, 1.0]:
+		for y: float in [low + 0.08, h - 0.1]:
+			k.box(Vector3(w + 0.1, 0.2, 0.1), Vector3(0, y, f * (l / 2 + 0.04)), BEAM)
+			k.box(Vector3(0.1, 0.2, l + 0.1), Vector3(f * (w / 2 + 0.04), y, 0), BEAM)
+		for x: float in [-w / 2 + 0.1, 0.0, w / 2 - 0.1]:
+			k.box(Vector3(0.18, tall, 0.09), Vector3(x, low + tall / 2, f * (l / 2 + 0.035)), BEAM)
+		for z: float in [-l / 2 + 0.1, 0.0, l / 2 - 0.1]:
+			k.box(Vector3(0.09, tall, 0.18), Vector3(f * (w / 2 + 0.035), low + tall / 2, z), BEAM)
+		for s: float in [-1.0, 1.0]:  # escoras em diagonal nas quinas do lado
+			k.box(Vector3(0.13, tall * 1.1, 0.08), Vector3(f * (w / 2 + 0.03), low + tall / 2, s * l * 0.36), BEAM, PI / 2, s * 0.6)
 
 
 func _moinho(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
@@ -1038,6 +1113,10 @@ func _portao(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	k.box(Vector3(0.8, 1.4, 0.1), Vector3(0, 9.4, l / 2 + 0.12), Color(0.8, 0.62, 0.2, 0.1))
 
 
+## Barracas soltas do mercado, no local do predio.
+const STALLS := [Vector3(-7, 0, -8.6), Vector3(-1, 0, -8.4), Vector3(5, 0, -8.6), Vector3(20.6, 0, -3)]
+
+
 func _mercado(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	for i in 7:
 		for z: float in [-l / 2 + 0.8, 0.0, l / 2 - 0.8]:
@@ -1052,11 +1131,24 @@ func _mercado(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 		_mass(k, at, Vector3(4.0, 1.0, 1.6), Vector3(x, 0.5, l / 2 - 2.4), BEAM.lightened(0.15))
 		var tone: Color = [Color(0.86, 0.8, 0.66, 0.1), RED][i % 2]
 		k.box(Vector3(4.4, 0.1, 2.0), Vector3(x, 3.5, l / 2 - 1.0), tone)
-	for p: Vector3 in [Vector3(-7, 0, -11.5), Vector3(-1, 0, -11.0), Vector3(4, 0, -11.5), Vector3(20, 0, -5)]:  # barracas
+	for e: Vector3 in STALLS:  # barracas, fora da rua e em cima do chao
+		var w_at: Vector3 = at * e
+		var p := Vector3(e.x, maxf(0.0, ground(w_at.x, w_at.z) - at.origin.y), e.z)
 		k.box(Vector3(3.6, 1.0, 1.6), p + Vector3.UP * 0.8, BEAM.lightened(0.15))
-		k.box(Vector3(4.2, 0.12, 3.0), p + Vector3.UP * 3.4, Color(0.86, 0.8, 0.66, 0.1))
+		# toldo de lona em listras, caindo para a frente, com a barra em pontas
+		var dye := Color(0.46, 0.12, 0.09, 1.0) if int(e.x) % 2 else Color(0.22, 0.3, 0.16, 1.0)
+		for j in 7:
+			var u := -2.1 + j * 0.6
+			var col: Color = dye if j % 2 == 0 else Color(0.74, 0.68, 0.53, 1.0)
+			var back := p + Vector3(u, 3.62, -1.45)
+			var front := p + Vector3(u, 3.18, 1.55)
+			var right := Vector3(0.6, 0, 0)
+			k.quad(back, back + right, front + right, front, Vector3.UP, col)
+			k.quad(back, back + right, front + right, front, Vector3.DOWN, col.darkened(0.25))
+			for side: float in [1.0, -1.0]:
+				k.tri(front, front + right, front + Vector3(0.3, -0.3, 0), Vector3.BACK * side, col)
 		for s: float in [-1.8, 1.8]:
-			k.box(Vector3(0.12, 3.4, 0.12), p + Vector3(s, 1.7, 1.2), BEAM)
+			k.box(Vector3(0.12, 4.4, 0.12), p + Vector3(s, 1.2, 1.2), BEAM)
 
 
 func _armazem(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
