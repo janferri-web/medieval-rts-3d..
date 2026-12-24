@@ -39,7 +39,6 @@ var bag: Array[String] = []
 var armed := false
 var point := Vector3.ZERO  # onde a ponta tem de chegar
 var done := false
-var mark: MeshInstance3D
 var grip := 0.0  # briga: 1 segurou, 0 escapou
 var drag := Vector3.ZERO  # para onde o peixe forte puxa
 var breath_fx: CPUParticles3D
@@ -55,38 +54,6 @@ static func start(p: Player) -> SpearFishing:
 
 
 func _ready() -> void:
-	mark = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * 0.62
-	mark.mesh = q
-	var m := ShaderMaterial.new()
-	m.shader = SpiderPowers._shader("""
-shader_type spatial;
-render_mode unshaded, depth_test_disabled, shadows_disabled, cull_disabled;
-uniform float alarm = 0.0;
-uniform float grip = -1.0;
-void vertex() {
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-}
-void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	ALBEDO = vec3(1.0);
-	ALPHA = 0.0;  // na mira so aparece o arco da desconfianca
-	// arco de fora: vermelho = desconfianca do peixe; verde = forca na briga
-	float turn = fract(atan(p.x, p.y) / 6.28318 + 1.0);
-	float level = grip >= 0.0 ? grip : alarm;
-	float band = smoothstep(0.1, 0.04, abs(r - 0.88)) * step(turn, level);
-	if (grip >= 0.0) { ALPHA = max(0.25 * smoothstep(0.1, 0.04, abs(r - 0.88)), 0.0); ALBEDO = vec3(0.8); }
-	ALBEDO = mix(ALBEDO, grip >= 0.0 ? mix(vec3(0.9), vec3(0.4, 1.0, 0.45), smoothstep(0.5, 1.0, grip)) : vec3(1.0, 0.2, 0.08), band);
-	ALPHA = max(ALPHA, band * 0.95);
-}
-""")
-	mark.material_override = m
-	mark.top_level = true
-	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mark.visible = false
-	add_child(mark)
 	breath_fx = _bubbles()
 	add_child(breath_fx)
 
@@ -163,7 +130,6 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 			puff = randf_range(2.4, 3.6)
 			breath_fx.restart()
 	if not on:
-		mark.visible = false
 		return
 	t += delta
 	spear.brace = move_toward(spear.brace, 1.0 if phase == Phase.FIGHT else 0.0, delta * 5.0)
@@ -230,17 +196,6 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 		if line.dot(aim) < 0.7:  # ja passou do ponto
 			line = spear.aim
 	spear.aim = spear.aim.lerp(line, clampf(delta * 30.0, 0.0, 1.0)).normalized()
-	mark.visible = phase == Phase.AIM and target != null
-	if phase == Phase.FIGHT and stuck:
-		mark.visible = true
-		mark.global_position = stuck.global_position
-		mark.scale = Vector3.ONE * 2.0
-		mark.material_override.set_shader_parameter("grip", grip)
-	elif mark.visible:
-		mark.scale = Vector3.ONE * clampf(target.size * 1.9, 0.75, 2.0)
-		mark.material_override.set_shader_parameter("grip", -1.0)
-		mark.material_override.set_shader_parameter("alarm", target.alarm)
-		mark.global_position = target.global_position
 
 
 ## Direcao de quem nada, com a inclinacao do corpo.
@@ -340,7 +295,8 @@ func _tend(delta: float) -> void:
 			stuck.queue_free()
 			stuck = null
 			return
-		stuck.swim(delta, clampf(3.2 - stuck_t * 1.6, 0.3, 3.2))
+		# na briga ele se debate menos conforme voce o segura
+		stuck.swim(delta, lerpf(4.2, 0.8, grip) if phase == Phase.FIGHT else clampf(3.2 - stuck_t * 1.6, 0.3, 3.2))
 		if stuck_t > 1.6 or not on:
 			bag.append(stuck.kind)
 			stuck.queue_free()
@@ -384,7 +340,6 @@ func leave() -> void:
 	target = null
 	armed = false
 	spear.show_spear(false)
-	mark.visible = false
 
 
 ## Nuvem escura que se espalha e some, com bolhas.
