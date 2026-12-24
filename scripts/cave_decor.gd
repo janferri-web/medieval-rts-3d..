@@ -2,9 +2,9 @@ class_name CaveDecor
 extends RefCounted
 ## Decoracao da Caverna de Ametista, um ambiente por vez (C1 a C13).
 ## Objetos feitos para o jogo: qualidade boa, sem pesar (textura de 512).
-## C2, a gruta solar: pedra clara onde a luz da claraboia encontra a agua,
-## samambaias e capim so numa margem, uma raiz grossa que a enquadra, o lado
-## oposto quase nu e musgo apenas nas juntas dos dois degraus.
+## C2, a gruta solar: pedra clara onde a luz da claraboia encontra a agua, uma
+## raiz grossa que a enquadra, estalactites nas paredes, pedras no pe delas e
+## muito verde (o dono pediu uma decoracao rica).
 ## C1, o tunel de entrada: fenda natural que os mineradores alargaram. A pedra
 ## comeca cinza e seca na boca e vira ardosia molhada depois da primeira curva.
 ## Tudo encosta na rocha de verdade: a altura e a parede sao medidas na malha.
@@ -22,6 +22,7 @@ const WEDGE := Vector2(4.0, 106.0)  # parede da esquerda
 const POOL := Vector2(-5, 64)  # lagoa da gruta solar (x, z)
 const POOL_Y := 11.62
 const FALL := Vector2(-11.2, 69.6)  # pe da cachoeira
+const ROOM := Vector2(0, 62)  # meio da gruta solar
 
 ## Pedra de C1 e C2, num material so (assim nao ha emenda entre os dois).
 ## C1: wet cresce para dentro. C2: pedra clara na margem sul da lagoa, molhado
@@ -34,6 +35,8 @@ uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mi
 uniform sampler2DArray tex_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 scratch[4];
 uniform float lift = 1.0;  // pedra solta: um tom acima do chao
+uniform vec3 tint = vec3(1.0);
+uniform float soil_on = 1.0;  // 0 = formacao de pedra, sem terra em cima
 varying vec3 wpos;
 varying vec3 wnrm;
 """ + RiverProps.CAUSTIC + """
@@ -66,7 +69,7 @@ void fragment() {
 	t = clamp(mix(1.0, t, 1.25), 0.25, 1.9);
 	float blot = texture(tex_color, vec3((p.xz + vec2(p.y * 0.73, p.y * 1.19)) * 0.047, 0.0)).a;
 	float streak = (w.x * texture(tex_color, vec3(p.z * 0.36, p.y * 0.045, 3.0)).a + w.z * texture(tex_color, vec3(p.x * 0.36, p.y * 0.045, 3.0)).a) / max(w.x + w.z, 0.001);
-	float ground_k = smoothstep(0.74, 0.9, n.y);
+	float ground_k = smoothstep(0.74, 0.9, n.y) * soil_on;
 	float dirt = lum(texture(tex_color, vec3(p.xz * 0.37, 1.0)).rgb) / 0.172;
 	float grit = lum(texture(tex_color, vec3(p.xz * 0.6, 3.0)).rgb) / 0.176;
 	float soil_t = mix(dirt, grit, smoothstep(0.45, 0.7, blot) * 0.6);
@@ -120,7 +123,8 @@ void fragment() {
 	c = mix(c, c * 0.34, groove);
 	c = mix(c, c * 1.4 + 0.012, lip);
 	c *= mix(1.0, 0.72, smoothstep(0.3, -0.6, n.y));  // teto
-	ALBEDO = mix(c * lift, COLOR.rgb, old);
+	c *= mix(mix(0.74, 1.18, smoothstep(0.36, 0.70, streak)), 1.0, soil_on);  // calcario escorrido
+	ALBEDO = mix(c * lift * tint, COLOR.rgb, old);
 	vec3 bumped = normalize(n + relief * mix(1.9, 0.3, ground_k) * (1.0 - old));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 	float shine = mix(drip, max(splash, under), two) * (1.0 - old);
@@ -443,12 +447,14 @@ func _scatter(name: String, mesh: Mesh, list: Array, mat: Material, reach: float
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = tint != Color.WHITE
+	var vary := RandomNumberGenerator.new()
+	vary.seed = 5
 	mm.mesh = mesh
 	mm.instance_count = list.size()
 	for i in list.size():
 		mm.set_instance_transform(i, list[i])
 		if mm.use_colors:
-			mm.set_instance_color(i, tint)
+			mm.set_instance_color(i, tint.darkened(vary.randf() * 0.28).lerp(Color(0.62, 0.55, 0.3), vary.randf() * 0.25))
 	var mi := MultiMeshInstance3D.new()
 	mi.name = name
 	mi.multimesh = mm
@@ -525,9 +531,362 @@ func _c2() -> void:
 	var leaf := ShaderMaterial.new()
 	leaf.shader = Shader.new()
 	leaf.shader.code = LEAF
+	_c2_rich(rng, leaf, slabs, ferns, tufts)
 	_scatter("c2_lajes", _pebble(), slabs, loose, 60.0, BIT)
 	_scatter("c2_samambaias", _fern(), ferns, leaf, 55.0, BIT)
 	_scatter("c2_capim", v._tuft(2), tufts, null, 55.0, BIT, Color(0.55, 0.62, 0.45))
+
+
+## Parede da gruta solar na direcao "a" a "h" metros do chao; vazio se ali for
+## uma saida (o raio passa direto).
+func _round_wall(a: float, h: float) -> Array:
+	var d := Vector3(sin(a), 0.0, cos(a))
+	var from := Vector3(ROOM.x, 12.0 + h, ROOM.y)
+	var p := hit(from, d, 32.0)
+	var room := 1.0 / pow(pow(absf(d.x) / 19.5, 2.4) + pow(absf(d.z) / 21.0, 2.4), 1.0 / 2.4)
+	return [] if from.distance_to(p) > room + 3.0 else [p, d]
+
+
+## Longe das saidas, dos caminhos e do pe da queda?
+func _clear(q: Vector2, gap: float) -> bool:
+	for id: String in ["entrada > gruta solar", "gruta solar > mina", "gruta solar > ametistas", "gruta solar > prisao"]:
+		var pts: Array = Caverna.TRAILS[id]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) < gap:
+				return false
+	return q.distance_to(FALL) > 1.2
+
+
+## O resto do C2: estalactites, estalagmites, pedras e muito mais verde.
+func _c2_rich(rng: RandomNumberGenerator, leaf: ShaderMaterial, slabs: Array, ferns: Array, tufts: Array) -> void:
+	const BIT := 2
+	var calcite := stone.duplicate() as ShaderMaterial
+	calcite.set_shader_parameter("tint", Vector3(1.72, 1.6, 1.36))
+	calcite.set_shader_parameter("soil_on", 0.0)
+	var boulder := stone.duplicate() as ShaderMaterial
+	boulder.set_shader_parameter("lift", 1.25)
+	boulder.set_shader_parameter("soil_on", 0.0)
+	var spikes: Array = [[], []]
+	var mites: Array = []
+	var rocks: Array = []
+	var broad: Array = []
+	var vines: Array = []
+	var flowers: Array = []
+	var down := Basis(Vector3.RIGHT, PI)
+	var spike := func(base: Vector3, long: float, thick: float, turn: Basis) -> Transform3D:
+		return Transform3D(turn.scaled_local(Vector3(thick, long, thick)), base)
+	var tilt := func(amount: float) -> Basis:
+		return Basis.from_euler(Vector3(rng.randf_range(-amount, amount), rng.randf() * TAU, rng.randf_range(-amount, amount)))
+
+	# ---- estalactites do teto, em cachos junto das paredes
+	for c in 30:
+		var w := _round_wall(TAU * (c + rng.randf_range(-0.3, 0.3)) / 30.0, 7.0)
+		if w.is_empty():
+			continue
+		var heart: Vector3 = w[0] - w[1] * rng.randf_range(1.0, 3.2)
+		for i in rng.randi_range(4, 9):
+			var q := heart + Vector3(rng.randf_range(-1.3, 1.3), 0.0, rng.randf_range(-1.3, 1.3))
+			var from := Vector3(q.x, 17.5, q.z)
+			var top := hit(from, Vector3.UP, 18.0)
+			if top.y - from.y > 17.0 or Vector2(q.x + 3.0, q.z - 60.0).length() < 9.5:
+				continue
+			var long := rng.randf_range(1.1, 3.2) * (1.8 if i == 0 else 1.0)
+			spikes[rng.randi() % 2].append(spike.call(top + Vector3.UP * 0.35, long, long * rng.randf_range(0.13, 0.2) + 0.12, down * (tilt.call(0.09) as Basis)))
+	# ---- estalactites grudadas nas paredes, em cortinas, saindo de um ressalto
+	for c in 34:
+		var a := TAU * (c + rng.randf_range(-0.35, 0.35)) / 34.0
+		var h := rng.randf_range(4.0, 11.0)
+		var w := _round_wall(a, h)
+		if w.is_empty():
+			continue
+		var out: Vector3 = w[1]
+		var side := out.cross(Vector3.UP)
+		var face := Basis(side, Vector3.UP, side.cross(Vector3.UP))
+		var wide := rng.randf_range(1.1, 2.2)
+		var count := rng.randi_range(5, 8)
+		for i in count:
+			var t := (i + rng.randf_range(0.2, 0.8)) / count * 2.0 - 1.0
+			var long := rng.randf_range(1.8, 4.2) * (1.0 - 0.5 * t * t)
+			var from := Vector3(ROOM.x, 12.0 + h + rng.randf_range(-0.2, 0.3), ROOM.y) + side * t * wide
+			var at := hit(from, out, 32.0)
+			if from.distance_to(at) > 30.0 or at.distance_to(w[0]) > 4.0:
+				continue
+			var thick := rng.randf_range(0.34, 0.56)
+			spikes[rng.randi() % 2].append(Transform3D((face * down).scaled_local(Vector3(thick * 1.2, long, thick * 0.85)), at - out * 0.24))
+		rocks.append(Transform3D((face * Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.6, 0.6), rng.randf_range(-0.4, 0.4)))).scaled_local(Vector3(wide * 0.8, 0.8, 0.6)), w[0] + out * 0.15 + Vector3.UP * 0.15))
+	# ---- estalagmites e pedras no pe das paredes
+	for c in 40:
+		var w := _round_wall(TAU * (c + rng.randf_range(-0.3, 0.3)) / 40.0, 1.2)
+		if w.is_empty():
+			continue
+		var heart: Vector3 = w[0] - w[1] * rng.randf_range(0.6, 1.9)
+		if not _clear(Vector2(heart.x, heart.z), 2.8):
+			continue
+		var tall := c % 2 == 0
+		for i in rng.randi_range(4, 8):
+			var q := Vector2(heart.x, heart.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 1.3)
+			if not _clear(q, 2.4):
+				continue
+			var y := floor_at(q.x, q.y)
+			var at := Vector3(q.x, y, q.y)
+			if tall and i < 3:
+				var long := rng.randf_range(0.7, 1.8) * (2.0 if i == 0 else 1.0)
+				var thick := long * rng.randf_range(0.17, 0.25) + 0.1
+				mites.append(spike.call(at - Vector3.UP * 0.12, long, thick, tilt.call(0.08)))
+				if long > 1.0:
+					v._solid_round(at, thick * 0.8, long * 0.8)
+			else:
+				var r := rng.randf_range(0.22, 0.6) * (2.2 if i == 3 else 1.0)
+				rocks.append(_rock_at(rng, at + Vector3.UP * r * 0.18, r))
+				if r > 0.6:
+					v._solid_round(at, r * 0.75, r * 0.7)
+		# verde entre as pedras
+		for i in rng.randi_range(2, 6):
+			var q := Vector2(heart.x, heart.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 1.8)
+			if not _clear(q, 2.0):
+				continue
+			var at := Vector3(q.x, floor_at(q.x, q.y), q.y)
+			var turn := Basis(Vector3.UP, rng.randf() * TAU)
+			match i % 3:
+				0:
+					ferns.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.9, 1.7)), at))
+				1:
+					tufts.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.9, 1.9)), at - Vector3.UP * 0.02))
+				_:
+					broad.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.8, 1.5)), at))
+	# ---- pedras em volta da lagoa e da queda
+	for i in 60:
+		var p := _shore(rng.randf() * TAU, rng.randf_range(-0.1, 1.1))
+		if Vector2(p.x, p.z).distance_to(FALL) < 1.2:
+			continue
+		var r := rng.randf_range(0.1, 0.34) * (2.0 if i % 13 == 0 else 1.0)
+		rocks.append(_rock_at(rng, p + Vector3.UP * r * 0.1, r))
+	# ---- a margem toda ganha verde: mais fechado ao sul e junto da queda
+	for i in 240:
+		var a := rng.randf_range(110.0, 290.0) if i % 4 != 0 else rng.randf_range(-70.0, 110.0)
+		var p := _shore(deg_to_rad(a), rng.randf_range(0.15, 2.6) * (1.0 if i % 4 != 0 else 0.5))
+		var turn := Basis(Vector3.UP, rng.randf() * TAU)
+		if p.y < POOL_Y + 0.02 or Vector2(p.x, p.z).distance_to(FALL) < 1.2:
+			continue
+		match i % 8:
+			0:
+				ferns.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.6, 1.3)), p))
+			1:
+				broad.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.5, 1.1)), p))
+			2:
+				flowers.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), p))
+			_:
+				var tall: float = [0.7, 1.3, 2.1][rng.randi() % 3]
+				tufts.append(Transform3D(turn.scaled(Vector3(lerpf(tall, 1.0, 0.4), tall, lerpf(tall, 1.0, 0.4))), p - Vector3.UP * 0.02))
+	# ---- os degraus e o pe da queda
+	for i in 110:
+		var q := Vector2(-13.5, 73.5) + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 7.0
+		if q.distance_to(FALL) < 1.4 or not _clear(q, 2.4):
+			continue
+		var at := Vector3(q.x, floor_at(q.x, q.y), q.y)
+		var turn := Basis(Vector3.UP, rng.randf() * TAU)
+		match i % 4:
+			0:
+				broad.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.7, 1.3)), at))
+			1, 2:
+				ferns.append(Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.7, 1.5)), at))
+			_:
+				rocks.append(_rock_at(rng, at + Vector3.UP * 0.05, rng.randf_range(0.15, 0.45)))
+	# ---- cipos: nas paredes e pendurados na borda da claraboia
+	for c in 26:
+		var w := _round_wall(TAU * (c + rng.randf_range(-0.3, 0.3)) / 26.0, rng.randf_range(8.0, 13.0))
+		if w.is_empty():
+			continue
+		var out: Vector3 = w[1]
+		var side := out.cross(Vector3.UP)
+		for i in rng.randi_range(2, 6):
+			var at: Vector3 = w[0] - out * rng.randf_range(0.12, 0.45) + side * rng.randf_range(-1.1, 1.1) + Vector3.UP * rng.randf_range(-0.4, 0.6)
+			var long := rng.randf_range(0.9, 2.2)
+			vines.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.6, long, 1.6)), at))
+	for i in 46:
+		var a := TAU * i / 46.0 + rng.randf_range(-0.1, 0.1)
+		var q := Vector2(-3.0, 60.0) + Vector2.from_angle(a) * rng.randf_range(8.8, 10.0)
+		var from := Vector3(q.x, 19.0, q.y)
+		var top := hit(from, Vector3.UP, 14.0)
+		if top.y - from.y > 13.0:
+			continue
+		vines.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.4, rng.randf_range(0.9, 2.3), 1.4)), top + Vector3.UP * 0.1))
+	# ---- vitorias-regias na lagoa
+	var lilies: Array = []
+	for e: Array in [[300.0, 1.3], [325.0, 2.4], [75.0, 1.1], [105.0, 2.2], [60.0, 2.6]]:
+		var p := _shore(deg_to_rad(e[0]), -float(e[1]))
+		lilies.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.35)), Vector3(p.x, POOL_Y + 0.015, p.z)))
+
+	_scatter("c2_estalactites_a", _spike(11), spikes[0], calcite, 80.0, BIT)
+	_scatter("c2_estalactites_b", _spike(29), spikes[1], calcite, 80.0, BIT)
+	_scatter("c2_estalagmites", _spike(47), mites, calcite, 65.0, BIT)
+	_scatter("c2_pedras", _boulder(), rocks, boulder, 65.0, BIT)
+	_scatter("c2_folhas", _broadleaf(), broad, leaf, 55.0, BIT)
+	_scatter("c2_cipos", _vine(), vines, leaf, 70.0, BIT)
+	_scatter("c2_flores", _flowers(), flowers, leaf, 40.0, BIT)
+	_scatter("c2_vitorias", RiverProps.water_lily(), lilies, leaf, 55.0, BIT)
+
+
+## Espinho de calcario: base de raio 1 em y = 0, ponta em y = 1, com os aneis
+## e as tortuosidades de quem cresceu gota a gota.
+func _spike(sd: int) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = sd
+	const SIDES := 6
+	const RINGS := 6
+	var lean := Vector2(r.randf_range(-0.5, 0.5), r.randf_range(-0.5, 0.5))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in RINGS:
+		var t := float(j) / RINGS
+		var wide := pow(1.0 - t, 1.15) * (1.0 + (0.28 if j % 2 == 1 else -0.08) + r.randf_range(-0.12, 0.12)) + 0.02
+		if j == 0:
+			wide = 1.45
+		for i in SIDES:
+			var a := TAU * i / SIDES + r.randf_range(-0.18, 0.18)
+			var k := wide * r.randf_range(0.82, 1.18)
+			st.set_color(Color(0.3, 0.29, 0.27))
+			st.add_vertex(Vector3(cos(a) * k + lean.x * t * t, t, sin(a) * k + lean.y * t * t))
+	st.set_color(Color(0.3, 0.29, 0.27))
+	st.add_vertex(Vector3(lean.x, 1.0, lean.y))
+	for j in RINGS - 1:
+		for i in SIDES:
+			var a := j * SIDES + i
+			var b := j * SIDES + (i + 1) % SIDES
+			for k: int in [a, b, a + SIDES, b, b + SIDES, a + SIDES]:
+				st.add_index(k)
+	for i in SIDES:
+		for k: int in [(RINGS - 1) * SIDES + i, (RINGS - 1) * SIDES + (i + 1) % SIDES, RINGS * SIDES]:
+			st.add_index(k)
+	st.generate_normals()
+	return st.commit()
+
+
+## Pedra grande de quinas: esfera de 80 faces amassada.
+func _boulder() -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 63
+	var phi := (1.0 + sqrt(5.0)) / 2.0
+	var pts: Array[Vector3] = []
+	for q: Array in [[-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0], [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi], [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1]]:
+		pts.append(Vector3(q[0], q[1], q[2]).normalized())
+	var size := {}
+	var bump := func(p: Vector3) -> Vector3:
+		var key := Vector3i((p * 100.0).round())
+		if not size.has(key):
+			size[key] = r.randf_range(0.7, 1.22)
+		return p * float(size[key])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]:
+		var a := pts[f[0]]
+		var b := pts[f[1]]
+		var c := pts[f[2]]
+		var ab := (a + b).normalized()
+		var bc := (b + c).normalized()
+		var ca := (c + a).normalized()
+		for t: Array in [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]:
+			var p0: Vector3 = bump.call(t[0])
+			var p1: Vector3 = bump.call(t[1])
+			var p2: Vector3 = bump.call(t[2])
+			var n := (p1 - p0).cross(p2 - p0).normalized()
+			if n.dot(p0 + p1 + p2) < 0.0:
+				n = -n
+			# o Godot desenha a face no sentido horario
+			if (p1 - p0).cross(p2 - p0).dot(n) > 0.0:
+				var keep := p1
+				p1 = p2
+				p2 = keep
+			for p: Vector3 in [p0, p1, p2]:
+				st.set_color(Color(0.3, 0.29, 0.27))
+				st.set_normal(n)
+				st.add_vertex(p)
+	return st.commit()
+
+
+func _leaf_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	if n.y < 0.0:
+		n = -n
+	for p: Vector3 in [a, b, c]:
+		st.set_color(col)
+		st.set_normal(n)
+		st.add_vertex(p)
+
+
+## Planta de folha larga (como as de beira d'agua): sete folhas em coracao.
+func _broadleaf() -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 91
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in 7:
+		var ang := TAU * f / 7.0 + r.randf_range(-0.3, 0.3)
+		var d := Vector3(sin(ang), 0, cos(ang))
+		var side := d.cross(Vector3.UP)
+		var high := r.randf_range(0.18, 0.55)
+		var neck := d * r.randf_range(0.08, 0.22) + Vector3.UP * high
+		var long := r.randf_range(0.24, 0.42)
+		var col := Color(0.09, 0.22, 0.10).lerp(Color(0.18, 0.32, 0.13), r.randf())
+		_leaf_tri(st, -side * 0.012, neck, side * 0.012, col.darkened(0.3))
+		var mid := neck + d * long * 0.45 + Vector3.UP * 0.05
+		var tip := neck + d * long - Vector3.UP * long * 0.28
+		var edge: Array[Vector3] = [neck]
+		for e: Array in [[-0.08, 0.30], [0.28, 0.44], [0.66, 0.30]]:
+			edge.append(neck + d * long * float(e[0]) - side * long * float(e[1]) + Vector3.UP * (0.05 - 0.06 * float(e[0])))
+		edge.append(tip)
+		for e: Array in [[0.66, 0.30], [0.28, 0.44], [-0.08, 0.30]]:
+			edge.append(neck + d * long * float(e[0]) + side * long * float(e[1]) + Vector3.UP * (0.05 - 0.06 * float(e[0])))
+		for i in edge.size():
+			_leaf_tri(st, mid, edge[i], edge[(i + 1) % edge.size()], col.lightened(0.1) if i < 4 else col)
+	return st.commit()
+
+
+## Cipo pendurado: tres fios de 2,4 m cheios de folhinhas.
+func _vine() -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 37
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 3:
+		var base := Vector3(r.randf_range(-0.22, 0.22), 0.0, r.randf_range(-0.22, 0.22))
+		var long := 2.4 - k * 0.55
+		var prev := base
+		for i in 10:
+			var t := (i + 1.0) / 10.0
+			var p := base + Vector3(sin(t * 5.0 + k) * 0.09, -long * t, cos(t * 4.0 + k * 2.0) * 0.09)
+			var col := Color(0.15, 0.28, 0.10).lerp(Color(0.32, 0.43, 0.16), r.randf())
+			_leaf_tri(st, prev + Vector3(0.008, 0, 0), p, prev - Vector3(0.008, 0, 0), col.darkened(0.3))
+			var d := Vector3.RIGHT.rotated(Vector3.UP, r.randf() * TAU)
+			var w := d.cross(Vector3.UP) * 0.05
+			var s := 0.18 * (1.0 - 0.4 * t)
+			_leaf_tri(st, p, p + d * s * 0.6 + w, p + d * s - Vector3.UP * s * 0.7, col)
+			_leaf_tri(st, p, p + d * s - Vector3.UP * s * 0.7, p + d * s * 0.6 - w, col.darkened(0.08))
+			prev = p
+	return st.commit()
+
+
+## Florzinhas brancas de cinco petalas.
+func _flowers() -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 58
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in 7:
+		var base := Vector3(r.randf_range(-0.22, 0.22), 0.0, r.randf_range(-0.22, 0.22))
+		var head := base + Vector3(r.randf_range(-0.04, 0.04), r.randf_range(0.14, 0.32), r.randf_range(-0.04, 0.04))
+		var green := Color(0.22, 0.36, 0.14)
+		_leaf_tri(st, base + Vector3(0.006, 0, 0), head, base - Vector3(0.006, 0, 0), green)
+		_leaf_tri(st, base, base + Vector3(0.09, 0.06, 0.02).rotated(Vector3.UP, f), base + Vector3(0.05, 0.02, -0.04).rotated(Vector3.UP, f), green)
+		var white := Color(0.80, 0.80, 0.76) if f % 3 != 0 else Color(0.66, 0.62, 0.80)
+		for i in 5:
+			var a := TAU * i / 5.0 + f
+			var d := Vector3(cos(a), 0.15, sin(a)) * 0.045
+			var s := Vector3(-sin(a), 0, cos(a)) * 0.02
+			_leaf_tri(st, head, head + d - s, head + d * 1.15 + s, white)
+	return st.commit()
 
 
 ## Samambaia baixa: oito frondes em arco, cada uma com os seus foliolos.
@@ -553,14 +912,14 @@ func _fern() -> ArrayMesh:
 		var at := func(t: float) -> Vector3:
 			return d * long * t + Vector3.UP * high * sin(t * 2.4) * 1.1
 		var col := Color(0.16, 0.29, 0.10).lerp(Color(0.30, 0.40, 0.15), r.randf())
-		for i in 9:
-			var t := (i + 1.0) / 10.0
+		for i in 6:
+			var t := (i + 1.0) / 7.0
 			var p: Vector3 = at.call(t)
-			var q: Vector3 = at.call(t + 0.1)
+			var q: Vector3 = at.call(t + 0.143)
 			var w := 0.11 * sin(PI * (t * 0.85 + 0.1))
 			tri.call(p - side * 0.006, q, p + side * 0.006, col.darkened(0.35))
 			for s: float in [-1.0, 1.0]:
-				tri.call(p, p + side * s * w + (q - p) * 0.9 - Vector3.UP * w * 0.25, p + (q - p) * 0.75, col.lightened(0.1 * t))
+				tri.call(p, p + side * s * w + (q - p) * 0.75 - Vector3.UP * w * 0.25, p + (q - p) * 0.7, col.lightened(0.1 * t))
 	return st.commit()
 
 
