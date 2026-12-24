@@ -168,6 +168,31 @@ func run() -> void:
 		await dive("d4_leito", Vector3(20, -1.6, 26), Vector3(24, -4, 38))
 		await fly("d5_flores", Vector3(20, 1.1, 54.6), Vector3(23, -0.2, 58.5))
 		await swim("d6_carpa", Vector3(34.0, -2.7, 51.0), Vector2(42.5, 50.5), 0.0)
+	if "o" in want:  # natureza do rio (R5): um trecho por vez
+		var z := func(x: float, w: float, y: float) -> Vector3:
+			return Vector3(x, y, w - Abrigo.shore(x))
+		await dive("o1_salgueiros", z.call(-113.0, 30.0, -1.4), z.call(-103.0, 40.0, -3.0))
+		await dive("o2_raizes", z.call(-108.0, 15.0, -1.3), z.call(-106.0, 4.0, -2.2))
+		await dive("o3_juncal", z.call(-84.0, 38.0, -1.6), z.call(-75.0, 50.0, -2.4))
+		await fly("o4_juncal", z.call(-80.0, 42.0, 2.2), z.call(-71.0, 56.0, 0.0))
+		await dive("o5_ranunculos", z.call(-37.0, 24.0, -1.7), z.call(-27.0, 31.0, -1.8))
+		await dive("o6_cascalheira", z.call(-11.0, 15.0, -2.4), z.call(-2.0, 24.0, -4.0))
+		await dive("o7_floresta", z.call(73.0, 20.0, -1.7), z.call(84.0, 28.0, -2.4))
+		await dive("o8_lajes", z.call(103.0, 12.0, -2.2), z.call(110.0, 24.0, -3.4))
+		await dive("o9_ninfeias", z.call(128.0, 14.0, -2.3), z.call(136.0, 22.0, -0.8))
+	if "O" in want:  # R5 por cima
+		var z := func(x: float, w: float, y: float) -> Vector3:
+			return Vector3(x, y, w - Abrigo.shore(x))
+		await fly("O1_ninfeias", z.call(127.0, 34.0, 4.5), z.call(138.0, 48.0, 0.0))
+		await fly("O2_patos", z.call(129.5, 19.0, 1.3), z.call(133.0, 22.0, 0.0))
+		await fly("O3_ranunculos", z.call(-37.0, 20.0, 3.0), z.call(-26.0, 33.0, 0.0))
+		await fly("O4_floresta", z.call(68.0, 12.0, 4.0), z.call(84.0, 30.0, 0.0))
+		await fly("O5_salgueiros", z.call(-96.0, 36.0, 3.5), z.call(-108.0, 52.0, 0.0))
+		var n := v.find_child("Natureza do rio", true, false) as RiverNature
+		var h: Node3D = n.zones[1]["herons"][0]["node"]
+		await fly("O6_garca", h.global_position + Vector3(1.6, 1.3, -1.8), h.global_position + Vector3.UP * 0.6)
+		var f: Vector3 = n.zones[1]["frogs"][2]["home"]
+		await fly("O7_sapo", f + Vector3(0.45, 0.4, -0.45), f)
 	if "f" in want:  # bichos de perto
 		var d := v.find_child("Decoracao do rio", true, false) as RiverDecor
 		var at_carp: Vector3 = d.carp["pos"]

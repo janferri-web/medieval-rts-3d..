@@ -83,12 +83,14 @@ uniform sampler2D nor : hint_normal, filter_linear_mipmap;
 uniform float head;   // z da ponta da cabeca
 uniform float len;    // comprimento
 uniform float gloss = 0.4;
+uniform float wave = 4.2;    // ondas no corpo (a enguia tem mais)
+uniform float base = 0.012;  // quanto a cabeca mexe
 varying vec3 wpos;
 """ + CAUSTIC + """
 void vertex() {
 	float s = clamp((head - VERTEX.z) / len, 0.0, 1.0);
-	float a = INSTANCE_CUSTOM.r - s * 4.2;
-	float k = 0.012 + 0.16 * s * s;
+	float a = INSTANCE_CUSTOM.r - s * wave;
+	float k = base + 0.16 * s * s * min(1.0, 4.2 / wave);
 	VERTEX.x += sin(a) * k * len * INSTANCE_CUSTOM.g;
 	NORMAL = normalize(NORMAL + vec3(0.0, 0.0, cos(a) * k * 4.0 * INSTANCE_CUSTOM.g * NORMAL.x));
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

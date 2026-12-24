@@ -79,6 +79,9 @@ func setup(map: Abrigo) -> void:
 	TempleDecor.new().dress(self)
 	quay = QuayDecor.new(self).lots
 	TunnelDecor.new(self)
+	var nature := RiverNature.new()
+	add_child(nature)
+	nature.setup(self)
 	beasts = Node3D.new()
 	add_child(beasts)
 	_animals()

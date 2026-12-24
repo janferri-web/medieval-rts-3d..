@@ -31,3 +31,8 @@ As malhas foram simplificadas e as texturas reduzidas por tools/river/prep.py.
 
 P3 (tunel do cais): p3_alca_inteira e p3_alca_cortada vieram do usuario (GLB). As duas foram
 juntadas num atlas so por tools/river/alcas.py; p3_alca_inteira_b e a inteira com um rebite trocado.
+
+R5, o resto do rio (natureza): todas as pecas r5_* sao feitas aqui, por
+tools/river/bichos.py (malha e pintura geradas por contas, sem arquivo de fora).
+As plantas, as pedrinhas, as folhas, as algas e a libelula sao feitas no proprio
+jogo (scripts/river_plants.gd). Troncos, raizes e lajes reaproveitam as pecas R1.
