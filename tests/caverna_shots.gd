@@ -1,7 +1,7 @@
 extends SceneTree
 ## Fotos do Caverna das Profundezas: godot -s res://tests/caverna_shots.gd -- <pasta> [letras]
 ## No lugar das letras, nomes escolhidos: c1,c6,v2
-## Letras: p = plantas (sem teto), c = a pe, na altura do jogador, e = C1 (entrada).
+## Letras: p = plantas (sem teto), c = a pe, na altura do jogador, e = C1 (entrada), g = C2 (gruta solar).
 var game: Game
 var out := "user://"
 var want := "pc"
@@ -85,6 +85,17 @@ func run() -> void:
 		await fly("k2_cunha", Vector3(3.4, 15.4, 107.6), Vector3(1.6, 13.7, 108.2))
 		await fly("k3_riscos", Vector3(-2.6, 15.8, 97.4), Vector3(1.0, 12.6, 91.0))
 		await fly("k4_lanterna", Vector3(-3.2, 15.3, 98.6), Vector3(-6.0, 14.8, 96.0))
+	if "g" in want:  # C2, a gruta solar
+		await at("g1_chegada", 0.5, 79.5, Vector2(-4, 62), INF, 0.02)
+		await at("g2_lagoa", 3, 69, Vector2(-8, 60), INF, -0.14)
+		await at("g3_cachoeira", 1, 62, Vector2(-12, 70), INF, 0.08)
+		await at("g4_oposto", -2, 56, Vector2(14, 66), INF, 0.02)
+		await at("g5_volta", 6, 50, Vector2(-6, 70), INF, 0.06)
+		await at("g6_degraus", -5, 71, Vector2(-15, 76), INF, 0.02)
+	if "m" in want:  # C2 de perto
+		cam.fov = 55.0
+		await fly("m1_margem", Vector3(-1.0, 15.4, 52.5), Vector3(-8.0, 11.8, 60.0))
+		await fly("m2_queda", Vector3(-1.0, 15.2, 67.0), Vector3(-13.0, 13.4, 70.0))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

@@ -56,6 +56,8 @@ var region := PackedByteArray()
 var showing := ALL
 var air_env: Environment
 var decor: CaveDecor
+var pools: Array[MeshInstance3D] = []  # aguas soltas (0 = gruta solar)
+var falls: Array[MeshInstance3D] = []  # quedas (0 = gruta solar)
 
 
 func _init() -> void:
@@ -123,7 +125,7 @@ func _environment() -> void:
 	we.environment = e
 	add_child(we)
 	# uma lampada por salao, com o tom de cada regiao
-	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(1.0, 0.95, 0.82), 2.6], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.8, 0.58), 2.4], [Vector3(0, 18, 12), 28.0, Color(0.83, 0.7, 1.0), 2.4],
+	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(0.86, 0.92, 0.98), 1.3], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.8, 0.58), 2.4], [Vector3(0, 18, 12), 28.0, Color(0.83, 0.7, 1.0), 2.4],
 		[Vector3(56, 15.5, 50), 24.0, Color(1.0, 0.83, 0.66), 2.0], [Vector3(61, 15, 12), 30.0, Color(0.7, 0.83, 1.0), 2.4], [Vector3(-60, 13, 2), 26.0, Color(0.9, 0.85, 0.75), 1.7],
 		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.76, 1.0), 2.8]]:
 		var o := OmniLight3D.new()
@@ -134,7 +136,7 @@ func _environment() -> void:
 		o.light_energy = l[3]
 		o.light_specular = 0.0
 		add_child(o)
-	for s: Array in [[Vector3(3, 47, 66), Vector3(-5, 12, 58), 22.0, 9.0], [Vector3(-15, 40, -55), Vector3(-19, 0, -58), 11.0, 6.0], [Vector3(1, 40, -115), Vector3(-1, 1, -113), 11.0, 6.0]]:
+	for s: Array in [[Vector3(3, 47, 66), Vector3(-5, 12, 58), 22.0, 6.0], [Vector3(-15, 40, -55), Vector3(-19, 0, -58), 11.0, 6.0], [Vector3(1, 40, -115), Vector3(-1, 1, -113), 11.0, 6.0]]:
 		var o := SpotLight3D.new()  # sol entrando pela claraboia
 		add_child(o)
 		o.look_at_from_position(s[0], s[1], Vector3.RIGHT)
@@ -179,6 +181,7 @@ func _water() -> void:
 		mi.position = w[0]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		pools.append(mi)
 	# quedas d'agua: so o volume, sem colisao
 	var f := m.duplicate() as StandardMaterial3D
 	f.albedo_color = Color(FLOW, 0.6)
@@ -193,6 +196,7 @@ func _water() -> void:
 		mi.rotation.y = w[3]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		falls.append(mi)
 
 
 func _shop(name: String) -> Homes:

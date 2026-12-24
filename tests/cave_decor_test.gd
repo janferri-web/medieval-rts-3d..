@@ -40,25 +40,34 @@ func run() -> void:
 		await physics_frame
 	var v := game.valley as Caverna
 	print("montagem da decoracao: %d ms" % v.times[&"_decor"])
-	var kinds := {}
-	var tris := 0
-	var draws := 0
-	for e: Array in v.pieces:
-		var o: Node = e[0]
-		if String(o.name).begins_with("c1_"):
-			kinds[String(o.name).trim_suffix("_a").trim_suffix("_b")] = true
-			for m: Node in K1Decor._meshes(o):
-				draws += 1
-				if m is MultiMeshInstance3D:
-					var mm := (m as MultiMeshInstance3D).multimesh
-					tris += mm.instance_count * mm.mesh.get_faces().size() / 3
-				else:
-					tris += (m as MeshInstance3D).mesh.get_faces().size() / 3
-	print("C1: %d tipos %s, %d desenhos, %d triangulos a mais" % [kinds.size(), kinds.keys(), draws, tris])
-	check(kinds.size() >= 4 and kinds.size() <= 12, "C1: ate 12 tipos de objeto")
+	for room: String in ["c1", "c2"]:
+		var kinds := {}
+		var tris := 0
+		var draws := 0
+		for e: Array in v.pieces:
+			var o: Node = e[0]
+			if String(o.name).begins_with(room + "_"):
+				kinds[String(o.name).trim_suffix("_a").trim_suffix("_b")] = true
+				for m: Node in K1Decor._meshes(o):
+					draws += 1
+					if m is MultiMeshInstance3D:
+						var mm := (m as MultiMeshInstance3D).multimesh
+						tris += mm.instance_count * mm.mesh.get_faces().size() / 3
+					else:
+						tris += (m as MeshInstance3D).mesh.get_faces().size() / 3
+		print("%s: %d tipos %s, %d desenhos, %d triangulos a mais" % [room, kinds.size(), kinds.keys(), draws, tris])
+		check(kinds.size() >= 4 and kinds.size() <= 12, room + ": ate 12 tipos de objeto")
 	var least := 99.0
 	for i in CaveDecor.C1_PATH.size() - 1:
 		least = minf(least, free_width(CaveDecor.C1_PATH[i], CaveDecor.C1_PATH[i + 1], v))
 	check(least >= 1.5, "C1: passagem continua livre (ponto mais justo: %.2f m)" % least)
+	least = 99.0
+	for id: String in ["entrada > gruta solar", "gruta solar > mina", "gruta solar > ametistas", "gruta solar > prisao"]:
+		var pts: Array = Caverna.TRAILS[id]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			if a.distance_to(Vector2(0, 62)) < 22.0:
+				least = minf(least, free_width(a, Vector2(pts[i + 1][0], pts[i + 1][1]), v))
+	check(least >= 1.5, "C2: caminhos da gruta solar livres (ponto mais justo: %.2f m)" % least)
 	print("%d falhas" % fails)
 	quit(fails)
