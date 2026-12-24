@@ -41,6 +41,9 @@ func dive() -> void:
 
 func stab(school: FishSchool, at: Vector3) -> void:
 	school.set_physics_process(false)
+	for f in school.fishes:
+		f.fear = 0.0
+		f.alarm = 0.0
 	if at != Vector3.INF:
 		school.fishes[0].global_position = at
 	c.held["square"] = true
@@ -53,7 +56,13 @@ func run() -> void:
 	await frames(10)
 	p = g.player
 	c = p.controls
-	var school: FishSchool = get_first_node_in_group("cardume")
+	var school: FishSchool
+	var big: FishSchool
+	for s: FishSchool in get_nodes_in_group("cardume"):
+		if s.kind == "carpa":
+			school = s
+		elif s.kind == "namazu":
+			big = s
 	var fi := p.fishing
 	fi.landed.connect(func(_k, n, _h): got += n)
 	fi.lost.connect(func(): lost += 1)
@@ -65,7 +74,12 @@ func run() -> void:
 	for f in school.fishes:
 		if f.global_position.distance_to(Hall.fish_room(f.global_position)) > 0.05:
 			out += 1
-	check(out == 0 and school.fishes.size() == 7, "sete peixes, todos dentro da parte funda")
+	check(out == 0 and school.fishes.size() == 5, "cinco carpas, todas dentro da parte funda")
+	check(get_nodes_in_group("cardume").size() == 4 and big.fishes[0].global_position.y < -3.7, "quatro especies; o bagre fica no fundo")
+	for s: FishSchool in get_nodes_in_group("cardume"):  # so as carpas nos testes de mira
+		if s != school:
+			s.remove_from_group("cardume")
+			s.set_physics_process(false)
 	# quem chega devagar nao assusta; quem chega rapido, sim
 	await dive()
 	check(fi.on and fi.spear.hold.visible and not p.samurai.sword_in_hand, "mergulhado: lanca na mao, katana guardada")
@@ -76,8 +90,15 @@ func run() -> void:
 			f.fear = 0.0
 			f.global_position = Hall.fish_room(Vector3(5, -1.2, 54))
 		f0.global_position = fi.chest() + Vector3(0, 0, 2.6)
+		f0.alarm = 0.0
+		p.set_physics_process(false)
 		p.velocity = Vector3(0, 0, pair[0])
-		school._physics_process(1.0 / 60.0)
+		for i in 72:
+			school._physics_process(1.0 / 60.0)
+			if f0.fear > 0.0:
+				break
+			f0.global_position = fi.chest() + Vector3(0, 0, 2.6)
+		p.set_physics_process(true)
 		check((f0.fear > 0.0) == pair[1], "a %.1f m/s o peixe %s" % [pair[0], "foge" if pair[1] else "fica calmo"])
 	# erra: peixe fora do alcance
 	await dive()
@@ -114,6 +135,15 @@ func run() -> void:
 	await frames(15)
 	check(lost == 1 and fi.bag.is_empty() and fi.stuck == null, "sem folego o peixe escapa")
 	p.refill()
+	# peixe em fuga nao aceita a mira
+	await dive()
+	school.fishes[0].fear = 1.0
+	school.fishes[0].global_position = fi.chest() + p.forward() * 1.5
+	for f in school.fishes.slice(1):
+		f.global_position = Hall.fish_room(Vector3(-5, -1.2, 54))
+	fi._seek(p.forward())
+	check(fi.target != school.fishes[0], "peixe assustado foge da mira")
+	school.fishes[0].fear = 0.0
 	# a mira gruda, e soltar cedo tambem estoca
 	await dive()
 	school.fishes[0].global_position = fi.chest() + p.forward() * 1.5
@@ -122,11 +152,40 @@ func run() -> void:
 	c.held.clear()
 	await frames(50)
 	check(fi.stuck != null, "um toque rapido arma e estoca sozinho")
+	# susto passado pelo vizinho, sem ninguem na agua
+	g._go(Vector3.ZERO)
+	await frames(5)
+	for f in school.fishes:
+		f.alarm = 1.0
+	school._physics_process(1.0 / 60.0)
+	check(school.fishes.all(func(f): return f.global_position.is_finite() and f.vel.is_finite()), "susto sem ninguem na agua nao quebra o cardume")
+	# o bagre briga: sem apertar escapa, apertando segura
+	school.remove_from_group("cardume")
+	big.add_to_group("cardume")
+	for press: bool in [false, true]:
+		await dive()
+		fi.drop()
+		if big.fishes.is_empty():
+			big._add(Vector3(0, -4, 52))
+		p.hp = 30.0
+		await stab(big, fi.chest() + p.forward() * 1.6)
+		check(fi.phase == SpearFishing.Phase.FIGHT, "o bagre comeca a briga")
+		var from := p.global_position
+		var secs := 0.0
+		while fi.phase == SpearFishing.Phase.FIGHT and secs < 8.0:
+			if press:
+				c.press("square")
+			await frames(10)
+			secs += 1.0 / 6.0
+		check((fi.stuck != null) == press, "%s (%.1f s, arrastou %.1f m)" % ["apertando, segura" if press else "sem apertar, escapa", secs, from.distance_to(p.global_position)])
+	fi.drop()
+	big.remove_from_group("cardume")
+	school.add_to_group("cardume")
 	# o cardume se refaz e sair da agua guarda a lanca
 	school.set_physics_process(true)
 	g._go(Vector3.ZERO)
 	await frames(60 * 16)
 	check(not fi.spear.hold.visible and not fi.busy(), "fora d'agua a lanca some")
-	check(school.fishes.size() == 7, "outros peixes chegam (%d)" % school.fishes.size())
+	check(school.fishes.size() == 5, "outros peixes chegam (%d)" % school.fishes.size())
 	print("RESULTADO: %s" % ("TUDO OK" if fails == 0 else "%d falhas" % fails))
 	quit(1 if fails else 0)

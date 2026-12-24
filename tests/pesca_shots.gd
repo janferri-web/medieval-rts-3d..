@@ -28,7 +28,7 @@ func shot(name: String) -> void:
 		var f := p.forward()
 		var r := f.cross(Vector3.UP)
 		match view:
-			"lado":
+			"lado", "briga":
 				cam.global_position = at + r * 2.5 + f * 0.6 + Vector3(0, 0.25, 0)
 				cam.look_at(at + f * 0.6)
 			"cima":
@@ -49,7 +49,11 @@ func run() -> void:
 	cam = Camera3D.new()
 	cam.fov = 45.0
 	g.add_child(cam)
-	var school: FishSchool = get_first_node_in_group("cardume")
+	var school: FishSchool
+	var all := {}
+	for s: FishSchool in get_nodes_in_group("cardume"):
+		all[s.kind] = s
+	school = all["namazu" if view == "briga" else "carpa"]
 	if view != "jogo":
 		for l in g.find_children("*", "CanvasLayer", true, false):
 			l.visible = false
@@ -66,6 +70,16 @@ func run() -> void:
 		cam.global_position = Vector3(0.7, -2.0, 49.2)
 		cam.look_at(Vector3(0, -2.4, 50))
 		await shot("diag")
+		var x := -1.0
+		for k: String in all:
+			all[k].set_physics_process(false)
+			var o: Node3D = all[k].fishes[0]
+			o.global_position = Vector3(x, -2.4 - 0.25 * (all.keys().find(k) % 2), 50)
+			o.rotation = Vector3(0, PI / 2.0 - 0.3, 0)
+			x += 0.72
+		cam.global_position = Vector3(0.1, -2.35, 47.9)
+		cam.look_at(Vector3(0.1, -2.5, 50))
+		await shot("todos")
 		quit()
 		return
 	g.go_pool()
@@ -95,4 +109,17 @@ func run() -> void:
 	await shot("5_volta")
 	await frames(30)
 	await shot("6_peixe")
+	if view == "briga":
+		for i in 3:
+			for j in 4:
+				c.press("square")
+				await frames(8)
+			await shot("7_luta%d" % i)
+	if view == "briga":
+		quit()
+		return
+	school.set_physics_process(true)
+	c.move = Vector2.ZERO
+	await frames(90)
+	await shot("7_parado")
 	quit()

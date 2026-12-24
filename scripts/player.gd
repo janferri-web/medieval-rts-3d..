@@ -1585,6 +1585,8 @@ func _state_swim(delta: float) -> void:
 		_face_towards(fishing.aim, delta, 9.0)
 		if fishing.phase == SpearFishing.Phase.STRIKE:
 			velocity = fishing.aim * SpearFishing.LUNGE
+		elif fishing.phase == SpearFishing.Phase.FIGHT:
+			velocity = velocity.lerp(fishing.drag, clampf(6.0 * delta, 0.0, 1.0))
 	elif moving:
 		_face_towards(dir, delta, 6.0)
 	var swimming := moving or aiming or (diving and (down or up))
@@ -1605,6 +1607,8 @@ func _state_swim(delta: float) -> void:
 		pitch = clampf(atan2(-velocity.y, maxf(Vector2(velocity.x, velocity.z).length(), 0.6)), -0.9, 0.9)
 		if aiming:
 			pitch = clampf(-asin(fishing.aim.y), -0.9, 0.9)
+	elif diving:
+		pitch = 0.6  # parado no fundo: corpo solto, inclinado para a frente
 	_swim_offset = move_toward(_swim_offset, offset, 3.0 * delta)
 	_swim_pitch = lerp_angle(_swim_pitch, pitch, clampf(5.0 * delta, 0.0, 1.0))
 	if diving and depth > DIVE_AT:

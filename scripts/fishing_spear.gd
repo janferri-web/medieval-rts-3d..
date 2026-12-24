@@ -16,8 +16,11 @@ const CARRY := {"r": Vector3(0.10, -0.33, 0.10), "twist": 0.0, "reach": 0.0, "l"
 const WOUND := {"r": Vector3(0.17, -0.10, -0.20), "twist": -0.38, "reach": -0.18, "l": Vector3(0.02, -0.14, 0.40), "lw": 0.85}
 const STRUCK := {"r": Vector3(0.10, -0.19, 0.40), "twist": 0.42, "reach": 0.42, "l": Vector3(0.12, -0.2, -0.28), "lw": 0.85}
 
+const BRACED := {"r": Vector3(-0.12, -0.24, 0.05), "twist": -0.15, "reach": 0.0, "l": Vector3(0.1, -0.2, 0.3), "lw": 0.0}
+
 var aim := Vector3.FORWARD  # no mundo
 var wind := 0.0  # 0 carregando .. 1 armada
+var brace := 0.0  # 0 .. 1 segura com as duas maos (briga)
 var thrust := 0.0  # 0 .. 1 estendida
 var hold: Node3D  # a lanca
 var tip: Node3D  # ponta (o peixe fica aqui)
@@ -37,6 +40,10 @@ static func wear(s: Samurai) -> FishingSpear:
 		for t in an.get_track_count():
 			if an.track_get_type(t) == Animation.TYPE_ROTATION_3D and String(an.track_get_path(t)).ends_with(":" + n):
 				f._fingers[i] = an.rotation_track_interpolate(t, 0.0)
+	for r: int in f._fingers.keys():  # a esquerda fecha como a direita, no espelho
+		var l := s.skeleton.find_bone(s.skeleton.get_bone_name(r).replace("Right", "Left"))
+		var q: Quaternion = f._fingers[r]
+		f._fingers[l] = Quaternion(q.x, -q.y, -q.z, q.w)
 	f.hold = _build()
 	s.hand_slot.add_child(f.hold)
 	var a := AXIS.normalized()
@@ -105,7 +112,7 @@ static func _build() -> Node3D:
 
 
 func _mix(key: String) -> Variant:
-	return lerp(lerp(CARRY[key], WOUND[key], wind), STRUCK[key], thrust)
+	return lerp(lerp(lerp(CARRY[key], WOUND[key], wind), STRUCK[key], thrust), BRACED[key], brace)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -134,7 +141,16 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if lw > 0.01:
 		_arm(sk, "Left", _mix("l"), -out, back, f, lw, false)
 	_look(sk, f, 0.35 + 0.5 * maxf(wind, thrust))
+	if brace > 0.01:  # mao esquerda no cabo, adiante da direita
+		var at := sk.get_bone_global_pose(sk.find_bone("RightHand")) * GRIP + f * 0.21
+		var free := sk.get_bone_global_pose(sk.find_bone("LeftHand")).origin
+		var goal := at
+		for i in 2:
+			_arm(sk, "Left", Vector3.ZERO, -out, back, f, 1.0, true, free.lerp(goal, brace))
+			goal = at - sk.get_bone_global_pose(sk.find_bone("LeftHand")).basis.orthonormalized() * Vector3(-GRIP.x, GRIP.y, GRIP.z)
 	for b: int in _fingers:
+		if brace < 0.5 and sk.get_bone_name(b).begins_with("Left"):
+			continue
 		sk.set_bone_pose_rotation(b, _fingers[b])
 
 
@@ -162,7 +178,7 @@ func _shoulder(sk: Skeleton3D, name_: String, f: Vector3, amount: float) -> void
 	sk.set_bone_global_pose(b, g)
 
 
-func _arm(sk: Skeleton3D, side: String, at: Vector3, out: Vector3, back: Vector3, f: Vector3, w: float, grip: bool) -> void:
+func _arm(sk: Skeleton3D, side: String, at: Vector3, out: Vector3, back: Vector3, f: Vector3, w: float, grip: bool, fixed := Vector3.INF) -> void:
 	var bu := sk.find_bone(side + "UpperArm")
 	var bl := sk.find_bone(side + "LowerArm")
 	var bh := sk.find_bone(side + "Hand")
@@ -173,6 +189,8 @@ func _arm(sk: Skeleton3D, side: String, at: Vector3, out: Vector3, back: Vector3
 	var a := s.distance_to(gl.origin)
 	var b := gl.origin.distance_to(gh.origin)
 	var goal := gh.origin.lerp(s + out * at.x + back * at.y + f * at.z, w)
+	if fixed != Vector3.INF:
+		goal = fixed
 	var d := goal - s
 	var dist := clampf(d.length(), 0.12, a + b - 0.004)
 	var dir := d.normalized()
@@ -200,7 +218,7 @@ func _arm(sk: Skeleton3D, side: String, at: Vector3, out: Vector3, back: Vector3
 	off = off.normalized() if off.length() > 0.05 else (-back * 0.8 + out * 0.2).normalized()
 	var ax := AXIS.normalized()
 	var fingers := (f * ax.y + off * ax.x).normalized()
-	var thumb := (f - fingers * ax.y) / ax.x
+	var thumb := (f - fingers * ax.y) / (ax.x if side == "Right" else -ax.x)
 	thumb = (thumb - fingers * thumb.dot(fingers)).normalized()
 	var scl := gh.basis.get_scale()
 	gh.basis = Basis(thumb, fingers, thumb.cross(fingers)).scaled_local(scl)

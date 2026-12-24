@@ -7,10 +7,12 @@ extends Node3D
 signal sounded(id: String, at: Vector3, db: float, pitch: float)
 signal speared(fish: FishSchool.Fish)
 signal missed
-signal landed(kind: String, amount: int, heal: float)
+signal landed(what: String, amount: int, heal: float)
+signal fighting
+signal broke_free
 signal lost
 
-enum Phase { CARRY, AIM, STRIKE, BACK }
+enum Phase { CARRY, AIM, STRIKE, BACK, FIGHT }
 
 const LOOK := 5.0  # ate onde mira
 const REACH := 1.95  # do peito a ponta, ja contando o impulso
@@ -20,6 +22,8 @@ const HOLD := 0.12
 const RETURN := 0.42
 const LUNGE := 3.4  # impulso do corpo (m/s)
 const MAX_BAG := 3
+const GRIP_TAP := 0.115  # cada toque no □
+const GRIP_LOSS := 0.34  # por segundo
 
 var player: Player
 var spear: FishingSpear
@@ -36,6 +40,10 @@ var armed := false
 var point := Vector3.ZERO  # onde a ponta tem de chegar
 var done := false
 var mark: MeshInstance3D
+var grip := 0.0  # briga: 1 segurou, 0 escapou
+var drag := Vector3.ZERO  # para onde o peixe forte puxa
+var breath_fx: CPUParticles3D
+var puff := 0.6
 
 
 static func start(p: Player) -> SpearFishing:
@@ -56,6 +64,8 @@ func _ready() -> void:
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, shadows_disabled, cull_disabled;
 uniform float near = 0.0;
+uniform float alarm = 0.0;
+uniform float grip = -1.0;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
@@ -65,6 +75,13 @@ void fragment() {
 	float gap = smoothstep(0.15, 0.3, abs(sin(atan(p.y, p.x) * 2.0 + 0.785)));
 	ALBEDO = mix(vec3(0.75, 0.85, 0.9), vec3(1.0, 0.72, 0.25), near);
 	ALPHA = smoothstep(0.09, 0.03, abs(r - mix(0.86, 0.66, near))) * mix(gap, 1.0, near) * mix(0.45, 0.95, near);
+	// arco de fora: vermelho = desconfianca do peixe; verde = forca na briga
+	float turn = fract(atan(p.x, p.y) / 6.28318 + 1.0);
+	float level = grip >= 0.0 ? grip : alarm;
+	float band = smoothstep(0.1, 0.04, abs(r - 0.88)) * step(turn, level);
+	if (grip >= 0.0) { ALPHA = max(0.25 * smoothstep(0.1, 0.04, abs(r - 0.88)), 0.0); ALBEDO = vec3(0.8); }
+	ALBEDO = mix(ALBEDO, grip >= 0.0 ? mix(vec3(1.0, 0.25, 0.1), vec3(0.45, 1.0, 0.4), grip) : vec3(1.0, 0.2, 0.08), band);
+	ALPHA = max(ALPHA, band * 0.95);
 }
 """)
 	mark.material_override = m
@@ -72,6 +89,46 @@ void fragment() {
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mark.visible = false
 	add_child(mark)
+	breath_fx = _bubbles()
+	add_child(breath_fx)
+
+
+## Ar que sai da boca enquanto mergulha.
+func _bubbles() -> CPUParticles3D:
+	var c := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.045
+	c.mesh = q
+	c.material_override = _soft(Color(0.8, 0.93, 1.0, 0.38))
+	c.amount = 14
+	c.lifetime = 2.2
+	c.local_coords = false
+	c.emitting = false
+	c.one_shot = true
+	c.explosiveness = 1.0
+	c.lifetime_randomness = 0.5
+	c.direction = Vector3.UP
+	c.spread = 35.0
+	c.gravity = Vector3(0, 0.9, 0)
+	c.initial_velocity_min = 0.05
+	c.initial_velocity_max = 0.9
+	c.scale_amount_min = 0.35
+	c.scale_amount_max = 1.0
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	c.emission_sphere_radius = 0.09
+	c.top_level = true
+	return c
+
+
+static func _soft(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = FxBurst._soft_dot()
+	m.albedo_color = col
+	return m
 
 
 func chest() -> Vector3:
@@ -99,10 +156,19 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 		t = 0.0
 		aim = player.forward()
 	_tend(delta)
+	# solta o ar em golfadas
+	puff -= delta
+	if on:
+		var sk := player.samurai.skeleton
+		breath_fx.global_position = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")) * Vector3(0, 0.06, 0.13)
+		if puff <= 0.0:
+			puff = randf_range(2.4, 3.6)
+			breath_fx.restart()
 	if not on:
 		mark.visible = false
 		return
 	t += delta
+	spear.brace = move_toward(spear.brace, 1.0 if phase == Phase.FIGHT else 0.0, delta * 5.0)
 	var ahead := player.forward()
 	match phase:
 		Phase.CARRY:
@@ -143,6 +209,13 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 					_miss()
 				phase = Phase.BACK
 				t = 0.0
+				if stuck and float(FishSchool.SPECIES[stuck.kind]["fight"]) > 0.0:
+					phase = Phase.FIGHT
+					grip = 0.45
+					drag = aim
+					fighting.emit()
+		Phase.FIGHT:
+			_struggle(delta, tap)
 		Phase.BACK:
 			var k := smoothstep(0.0, 1.0, minf(t / RETURN, 1.0))
 			spear.thrust = 1.0 - k
@@ -160,19 +233,27 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 			line = spear.aim
 	spear.aim = spear.aim.lerp(line, clampf(delta * 30.0, 0.0, 1.0)).normalized()
 	mark.visible = phase == Phase.AIM and target != null
-	if mark.visible:
+	if phase == Phase.FIGHT and stuck:
+		mark.visible = true
+		mark.global_position = stuck.global_position
+		mark.scale = Vector3.ONE * 2.0
+		mark.material_override.set_shader_parameter("grip", grip)
+	elif mark.visible:
+		mark.scale = Vector3.ONE * clampf(target.size * 1.9, 0.75, 2.0)
+		mark.material_override.set_shader_parameter("grip", -1.0)
+		mark.material_override.set_shader_parameter("alarm", target.alarm)
 		mark.global_position = target.global_position
 		mark.material_override.set_shader_parameter("near", 1.0 if in_reach() else 0.0)
 
 
 ## Direcao de quem nada, com a inclinacao do corpo.
 func _level(ahead: Vector3) -> Vector3:
-	var pitch: float = player._swim_pitch
+	var pitch: float = player._swim_pitch if player.loco_anim == "Mergulho" else 0.0
 	return (ahead * cos(pitch) - Vector3.UP * sin(pitch)).normalized()
 
 
 func _seek(ahead: Vector3) -> void:
-	if is_instance_valid(target) and not target.caught and target.global_position.distance_to(chest()) < LOOK + 0.6:
+	if is_instance_valid(target) and not target.caught and target.fear <= 0.0 and target.global_position.distance_to(chest()) < LOOK + 0.6:
 		return
 	target = null
 	for s: FishSchool in get_tree().get_nodes_in_group("cardume"):
@@ -189,7 +270,7 @@ func _pierce() -> void:
 		for f in s.fishes:
 			var p := Geometry3D.get_closest_point_to_segment(f.global_position, from, from + aim * REACH)
 			var d := f.global_position.distance_to(p)
-			if d < 0.13 + 0.3 * f.size and from.distance_to(p) < near and from.distance_to(p) > 0.35:
+			if d < (0.13 + 0.3 * f.size) * (0.35 if f.fear > 0.0 else 1.0) and from.distance_to(p) < near and from.distance_to(p) > 0.35:
 				near = from.distance_to(p)
 				best = f
 	if best == null:
@@ -207,9 +288,44 @@ func _pierce() -> void:
 	school.startle(at, 5.0)
 	sounded.emit("fisgou", at, 0.0, 1.0)
 	bleed = true
-	speared.emit(best)
+	if float(FishSchool.SPECIES[best.kind]["fight"]) <= 0.0:
+		speared.emit(best)
 	if OS.has_feature("mobile"):
 		Input.vibrate_handheld(70)
+
+
+## Peixe forte: ele arrasta o samurai; toques seguidos no □ seguram.
+func _struggle(delta: float, tap: bool) -> void:
+	if stuck == null:
+		phase = Phase.BACK
+		t = 0.0
+		return
+	if tap:
+		grip += GRIP_TAP
+		if OS.has_feature("mobile"):
+			Input.vibrate_handheld(20)
+	grip -= GRIP_LOSS * delta
+	# puxa de um lado para o outro, em trancos
+	var side := Vector3.UP.cross(aim).normalized()
+	drag = (aim * 0.5 + side * sin(t * 3.1) * 1.3 + Vector3.UP * sin(t * 2.3) * 0.5) * (1.1 + 0.6 * sin(t * 9.0))
+	aim = (aim + side * sin(t * 3.1) * delta * 1.1).normalized()
+	spear.thrust = 0.0
+	spear.brace = minf(spear.brace, 0.93 + 0.07 * sin(t * 13.0))  # trancos nos bracos
+	spear.wind = 0.0
+	stuck_t = 0.0
+	if grip >= 1.0:
+		phase = Phase.BACK
+		t = RETURN * 0.4
+		sounded.emit("fisgou", stuck.global_position, 0.0, 0.8)
+		speared.emit(stuck)
+	elif grip <= 0.0:
+		_cloud(stuck.global_position)
+		stuck.queue_free()
+		stuck = null
+		phase = Phase.BACK
+		t = RETURN * 0.4
+		sounded.emit("splash", chest(), -8.0, 0.7)
+		broke_free.emit()
 
 
 func _miss() -> void:
@@ -223,6 +339,10 @@ func _miss() -> void:
 func _tend(delta: float) -> void:
 	if stuck:
 		stuck_t += delta
+		if phase == Phase.FIGHT and not on:
+			stuck.queue_free()
+			stuck = null
+			return
 		stuck.swim(delta, clampf(3.2 - stuck_t * 1.6, 0.3, 3.2))
 		if stuck_t > 1.6 or not on:
 			bag.append(stuck.kind)
@@ -235,15 +355,19 @@ func _tend(delta: float) -> void:
 		drop()
 		lost.emit()
 	elif not player.diving and not bag.is_empty():
-		var kind: String = bag[0]
 		var heal := 0.0
+		var many := {}
 		for k in bag:
 			heal += float(FishSchool.SPECIES[k]["heal"])
+			many[k] = int(many.get(k, 0)) + 1
 		var n := bag.size()
 		bag.clear()
 		player._set_hp(player.hp + heal)
 		sounded.emit("splash", chest(), -6.0, 1.3)
-		landed.emit(kind, n, heal)
+		var what := PackedStringArray()
+		for k: String in many:
+			what.append(String(FishSchool.SPECIES[k]["name"]) + (" x%d" % many[k] if many[k] > 1 else ""))
+		landed.emit(" + ".join(what), n, heal)
 
 
 func drop() -> void:
@@ -258,6 +382,7 @@ func leave() -> void:
 	if player.is_dead():
 		drop()
 	on = false
+	breath_fx.emitting = false
 	phase = Phase.CARRY
 	target = null
 	armed = false
@@ -272,13 +397,7 @@ func _cloud(at: Vector3) -> void:
 		var q := QuadMesh.new()
 		q.size = Vector2.ONE * (0.26 if kind == 0 else 0.035)
 		c.mesh = q
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
-		m.albedo_texture = FxBurst._soft_dot()
-		m.albedo_color = Color(0.36, 0.04, 0.04, 0.2) if kind == 0 else Color(0.75, 0.9, 0.95, 0.7)
+		var m := _soft(Color(0.36, 0.04, 0.04, 0.2) if kind == 0 else Color(0.75, 0.9, 0.95, 0.7))
 		c.material_override = m
 		c.one_shot = true
 		c.explosiveness = 1.0  # as que ainda nao sairam apareceriam pretas
