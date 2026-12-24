@@ -1536,6 +1536,8 @@ func under_water(k: float) -> void:
 	var deep := in_doca(cam.global_position)
 	var e: Environment = _air["env"]
 	e.fog_light_color = (_air["col"] as Color).lerp(WATER_FOG.lerp(DOCA_FOG, deep), k)
+	# no rio aberto a agua e mais clara, para as cores do recife aparecerem
+	e.fog_density = lerpf(_air["den"] if _air["fog"] else 0.0, lerpf(0.052, 0.075, deep), k)
 
 
 ## 0 a 1: quanto a pedra mais proxima abafa o som debaixo d'agua.

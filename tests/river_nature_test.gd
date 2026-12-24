@@ -28,6 +28,25 @@ func run() -> void:
 		var k: Dictionary = nat.kinds[z["name"]]
 		check(k.size() >= 6, "%s: %d tipos diferentes %s" % [z["name"], k.size(), str(k.keys())])
 
+	# o jardim de corais: cheio e variado, sem tampar o que precisa ficar livre
+	var reef := v.find_child("Recife do rio", true, false) as RiverReef
+	var total := 0
+	for k: String in reef.count:
+		total += int(reef.count[k])
+	check(reef.count.size() >= 11 and total > 8000, "recife: %d tipos, %d pecas" % [reef.count.size(), total])
+	var high := 0
+	var blocked := 0
+	for e: Array in reef.placed:
+		var t: Transform3D = e[1]
+		var mesh: Mesh = (RiverReef._maker(e[0]).call() as Mesh)
+		if t.origin.y + mesh.get_aabb().end.y * t.basis.get_scale().y > 0.02:
+			high += 1
+		var q := Vector2(t.origin.x, t.origin.z)
+		if (absf(q.x - Abrigo.GATE_X) < 5.0 and q.y + Abrigo.shore(q.x) < 9.5) or q.distance_to(Vector2(RiverDecor.CART.x, RiverDecor.CART.y)) < 3.6:
+			blocked += 1
+	check(high == 0, "nenhum coral passa da superficie (%d)" % high)
+	check(blocked == 0, "boca do cais e carga da carroca livres (%d)" % blocked)
+
 	var p := game.player
 	p.set_physics_process(false)
 	game.set_process(false)
