@@ -126,6 +126,7 @@ convertidas para o esqueleto dele (`tools/anim_baker/bake_enemies.sh`):
 | Monge Guerreiro | Chefe gigante com kanabō: poucos golpes, lentos e violentos (esmagar com onda de choque, varrida, combo). A onda de choque não dá para defender: pule ou role. Golpe leve não interrompe o ataque dele; só o contra-ataque derruba. Com metade da vida fica furioso e mais rápido |
 | Dama da Lâmina Fantasma | Chefe rápido com katana espectral: combo de vários cortes (cada um acerta), cortes rápidos e investida longa. Defende e desvia. Se levar 2 golpes seguidos, some e reaparece atrás do jogador atacando; longe, se teleporta para perto. Com metade da vida fica mais rápida |
 | Espadachim Bêbado | Chefe imprevisível com katana gasta: cambaleia, finge o golpe (congela antes do corte para enganar o Parry), tropeço que vira investida, combo de ritmo quebrado e empurrão de ombro. Desvia muito. Longe e machucado, bebe saquê para recuperar vida (bata nele para interromper). Depois de 2 goles fica mais rápido |
+| Conselheiro | Chefe de mãos vazias (capoeira), só no dojo por enquanto. Ginga em volta, socos em sequência, chapa giratória, furacão no ar e rasteira (passa pela defesa: pule). Escolhe o golpe conforme a luta, esquiva por baixo da espada e contra-ataca. Teste: `tests/conselheiro_test.gd` |
 
 **Pranteadora:** chora ajoelhada, de cara para a parede, numa casa escura da aldeia. Só reage a menos
 de 1,8 m (ou se for ferida): o choro corta, ela gira 180° em 0,23 s e o rosto toma a tela por 0,9 s

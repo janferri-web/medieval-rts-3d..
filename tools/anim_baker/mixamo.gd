@@ -3,6 +3,8 @@ extends "res://bake.gd"
 ## Uso (pelo mixamo.sh): -- <samurai.glb> <samurai_ual.res> <fonte.fbx>:<Nome>:<modo> ...
 ## modo: lugar   = sem andar (quem move o corpo e o jogo)
 ##       inteiro = guarda o deslocamento do corpo (subir e saltar)
+##       raiz    = como "lugar", e guarda o caminho do quadril (x, z a 30 qps) em
+##                 meta "raiz": o jogo anda com o corpo por ele e o pe nao desliza
 ##       espelho = como "lugar" e cria tambem <Nome>_Esq, espelhada (Nome termina em _Dir)
 
 
@@ -25,9 +27,13 @@ func _process(_d):
 			# no lugar: quem anda e o jogo, nao a animacao
 			var hp := a.find_track(NodePath("%GeneralSkeleton:Hips"), Animation.TYPE_POSITION_3D)
 			var rest := tsk.get_bone_global_rest(tsk.find_bone("Hips")).origin
+			var walk := PackedVector2Array()
 			for k in a.track_get_key_count(hp):
 				var v: Vector3 = a.track_get_key_value(hp, k)
+				walk.append(Vector2(v.x, v.z))
 				a.track_set_key_value(hp, k, Vector3(rest.x, v.y, rest.z))
+			if part[2] == "raiz":
+				a.set_meta("raiz", walk)
 		_put(lib, part[1], a)
 		if part[2] == "espelho":
 			_put(lib, part[1].replace("_Dir", "_Esq"), mirrored(a, tsk))

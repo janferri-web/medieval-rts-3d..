@@ -59,7 +59,7 @@ const FEET := ["LeftFoot", "RightFoot"]
 const PEAK := {"corte_ar": 0.04, "swing": 0.124, "heavy": 0.2}
 ## inimigo -> banco de vozes
 const VOICE := {"ashigaru": "ashi", "ronin": "ronin", "carnical": "tank", "shinobi": "shin", "dama": "lady",
-	"general": "tank", "monge": "tank", "bebado": "ronin", "pranteadora": "pranto"}
+	"general": "tank", "monge": "tank", "bebado": "ronin", "pranteadora": "pranto", "conselheiro": "ronin"}
 const TOWER := Vector3(3.1, 11.2, 121.4)  # sino da igreja (altura a partir do chao)
 const PEDESTAL := Vector2(70, 170)
 const PIER_TIP := Vector3(-84.5, 4.2, 108.0)

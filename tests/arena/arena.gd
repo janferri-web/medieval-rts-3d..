@@ -17,9 +17,11 @@ const WAVES := [
 	["dama"],
 	["carnical", "ronin", "shinobi"],
 	["bebado"],
+	["ashigaru", "shinobi", "ronin"],
+	["conselheiro"],
 ]
-## Modo Chefe: os chefes em sequencia (Monge, Dama, Bebado), repetindo.
-const BOSS_WAVES := [["monge"], ["dama"], ["bebado"]]
+## Modo Chefe: os chefes em sequencia (Monge, Dama, Bebado, Conselheiro), repetindo.
+const BOSS_WAVES := [["monge"], ["dama"], ["bebado"], ["conselheiro"]]
 const MAX_ALIVE := 4
 const SPAWN_SPOTS := [Vector3(-4.5, 0, 4.5), Vector3(4.5, 0, 4.5), Vector3(-4.5, 0, -4.5), Vector3(4.5, 0, -4.5),
 	Vector3(0, 0, 5.2), Vector3(0, 0, -5.2), Vector3(5.2, 0, 0), Vector3(-5.2, 0, 0)]

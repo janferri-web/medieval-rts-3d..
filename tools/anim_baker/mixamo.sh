@@ -9,7 +9,17 @@ GODOT="$1"; DIR="$(realpath "$2")"; shift 2
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SRC="$HERE/src"
-if [ $# -eq 0 ]; then
+# TARGET=<estilo>: converte para um inimigo (depois do bake_enemies.sh) em vez do samurai
+TARGET="${TARGET:-samurai}"
+if [ "$TARGET" = samurai ]; then
+  MODEL="$REPO/assets/characters/samurai/samurai.glb"; RES="$REPO/assets/animations/samurai_ual.res"
+else
+  MODEL="$REPO/assets/characters/enemies/$TARGET/$TARGET.glb"; RES="$REPO/assets/animations/enemy_$TARGET.res"
+fi
+if [ $# -eq 0 ] && [ "$TARGET" = conselheiro ]; then
+  set -- Capoeira.fbx:Ginga:raiz Esquiva_5.fbx:Esquiva:raiz Fist_Fight_B.fbx:Socos:raiz \
+    Chapa-Giratoria.fbx:Chapa:raiz Hurricane_Kick.fbx:Furacao:raiz
+elif [ $# -eq 0 ]; then
   set -- Swimming.fbx:Mergulho:lugar \
     Hard_Landing.fbx:Aterrissagem_Pesada:lugar \
     Falling_To_Roll.fbx:Rolar_Queda:lugar \
@@ -22,25 +32,14 @@ fi
 mkdir -p "$SRC"
 rm -rf "$HERE/.godot" "$SRC"/*
 for spec in "$@"; do cp "$DIR/${spec%%:*}" "$SRC/${spec%%:*}"; done
-cp "$REPO/assets/characters/samurai/samurai.glb" "$SRC/samurai.glb"
+cp "$MODEL" "$SRC/alvo.glb"
 cp "$REPO/assets/characters/samurai/bone_map_mixamo.tres" "$HERE/bone_map_mixamo.tres"
-cp "$REPO/assets/animations/samurai_ual.res" "$HERE/samurai_ual.res"
+cp "$RES" "$HERE/alvo.res"
 cd "$HERE"
 "$GODOT" --headless --import >/dev/null 2>&1 || true
-patch_import() { # arquivo caminho_do_esqueleto
-  python3 - "$SRC/$1.import" "$2" <<'EOT'
-import sys
-p, skel = sys.argv[1:]
-s = open(p).read()
-sub = ('_subresources={"nodes": {"PATH:%s": {"retarget/bone_map": Resource("res://bone_map_mixamo.tres"), '
-       '"retarget/rest_fixer/retarget_method": 0, "retarget/rest_fixer/normalize_position_tracks": false}}}') % skel
-assert "_subresources={}" in s, p
-open(p, "w").write(s.replace("_subresources={}", sub))
-EOT
-}
-for spec in "$@"; do patch_import "${spec%%:*}" Skeleton3D; done
-patch_import samurai.glb SmartRigArmature/Skeleton3D
+for spec in "$@"; do python3 patch_import.py "$SRC/${spec%%:*}" bone_map_mixamo.tres Skeleton3D; done
+python3 patch_import.py "$SRC/alvo.glb" bone_map_mixamo.tres
 rm -rf .godot
 "$GODOT" --headless --import >/dev/null 2>&1 || true
-"$GODOT" --headless -s res://mixamo.gd -- res://src/samurai.glb res://samurai_ual.res "$@"
-cp samurai_ual.res "$REPO/assets/animations/samurai_ual.res"
+"$GODOT" --headless -s res://mixamo.gd -- res://src/alvo.glb res://alvo.res "$@"
+cp alvo.res "$RES"

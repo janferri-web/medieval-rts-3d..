@@ -59,6 +59,13 @@ const STYLES := {
 		"attacks": ["claws", "rake"], "cooldown": 0.8, "scale": 1.04, "weapon": 1.0,
 		"gait": "Zombie_Walk_Fwd", "gait_speed": 1.5, "armor": 1.2, "flesh": true, "weeper": true,
 		"run": 5.6, "run_anim": "Corrida", "run_anim_speed": 0.95, "weapon_path": ""},
+	# Chefe de maos vazias (capoeira): ginga em volta do jogador, escolhe o golpe
+	# conforme a luta (_fighter_pick), esquiva por baixo da espada e contra-ataca.
+	"conselheiro": {"name": "Conselheiro", "hp": 520.0, "speed": 2.3, "block": 0.25, "dodge": 0.3,
+		"attacks": ["jab", "dois_socos", "sequencia", "gancho", "chapa", "furacao", "rasteira"],
+		"cooldown": 0.9, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.4, "armor": 0.0,
+		"boss": true, "enrage": true, "fighter": true, "weapon_path": "", "near": 1.9,
+		"idle": "Ginga", "rest": "Idle_FoldArms", "block_anim": "Socos"},
 }
 ## Pranteadora: distancia que a desperta e tempos do susto (s).
 const SCARE_AT := 1.8
@@ -91,6 +98,39 @@ const ATTACKS := {
 	"rake": {"anim": "Garra", "start": 0.36, "speed": 0.9, "reach": 1.8, "damage": 17.0, "knock": false, "lunge": 1.7, "lunge_t": 0.2, "hit": [0.53, 0.66], "range": 3.0, "next": ""},
 	"sweep": {"anim": "Sword_Attack", "speed": 0.55, "reach": 2.4, "damage": 30.0, "knock": true, "lunge": 0.5, "next": ""},
 	"crush": {"anim": "Sword_Heavy_Combo", "start": 1.45, "end": 3.9, "speed": 0.6, "reach": 2.2, "damage": 28.0, "knock": true, "lunge": 0.7, "shock": 2.6, "shock_damage": 15.0, "next": ""},
+	# do Conselheiro (maos e pes). limb = o que bate (deixa rastro); aim = para que
+	# lado do corpo o golpe sai (rad); min = distancia minima; branch = continuacoes
+	# possiveis; always = a parte seguinte vem sempre; quiet = sem novo aviso;
+	# low = rasteiro (pulando nao acerta); unblock = passa pela defesa;
+	# armor = golpe leve nao interrompe; steer/follow = segue o jogador no golpe
+	"jab": {"anim": "Punch_Jab", "end": 0.45, "speed": 0.8, "reach": 1.5, "range": 2.2, "damage": 7.0, "knock": false, "lunge": 0.9, "lunge_t": 0.12,
+		"hit": [0.17, 0.28], "aim": 0.2, "limb": ["LeftHand"], "next": "", "branch": ["direto", "direto", "chapa_curta"]},
+	"direto": {"anim": "Punch_Cross", "end": 0.55, "speed": 1.0, "reach": 1.5, "damage": 9.0, "knock": false, "lunge": 0.6, "lunge_t": 0.14,
+		"hit": [0.21, 0.33], "aim": -0.3, "limb": ["RightHand"], "next": "", "quiet": true, "branch": ["gancho", ""]},
+	"gancho": {"anim": "Melee_Hook", "speed": 0.7, "reach": 1.7, "range": 2.2, "damage": 15.0, "knock": false, "lunge": 0.7, "lunge_t": 0.15,
+		"hit": [0.24, 0.36], "limb": ["RightHand"], "next": ""},
+	"dois_socos": {"anim": "Socos", "start": 0.55, "end": 1.45, "speed": 1.1, "reach": 1.5, "range": 2.3, "damage": 8.0, "knock": false, "lunge": 0.6, "lunge_t": 0.15,
+		"multi": true, "hits": [[0.78, 0.9], [1.14, 1.3]], "limb": ["LeftHand", "RightHand"], "follow": 2.0, "steer": 4.0, "next": "", "branch": ["chapa_curta", "gancho", "rasteira", ""]},
+	"sequencia": {"anim": "Socos", "start": 0.55, "end": 3.85, "speed": 1.3, "reach": 1.5, "range": 2.2, "damage": 6.0, "knock": false, "lunge": 0.6, "lunge_t": 0.15,
+		"multi": true, "hits": [[0.78, 0.9], [1.14, 1.3], [1.88, 2.0], [2.25, 2.42], [2.86, 3.02], [3.54, 3.7]],
+		"limb": ["LeftHand", "RightHand", "LeftHand", "RightHand", "LeftHand", "RightHand"], "follow": 2.0, "steer": 4.0, "next": ""},
+	"chapa": {"anim": "Chapa", "start": 0.45, "end": 2.75, "speed": 1.25, "reach": 1.7, "range": 3.4, "min": 1.4, "damage": 26.0, "knock": true, "lunge": 1.3, "lunge_t": 0.4,
+		"hit": [2.16, 2.38], "aim": -0.68, "limb": ["LeftFoot"], "armor": 1.7, "next": ""},
+	"chapa_curta": {"anim": "Chapa", "start": 1.6, "end": 2.75, "speed": 1.1, "reach": 1.7, "damage": 18.0, "knock": true, "lunge": 0.2,
+		"hit": [2.16, 2.38], "aim": -0.68, "limb": ["LeftFoot"], "next": ""},
+	"furacao": {"anim": "NinjaJump_Start", "end": 0.2, "speed": 0.7, "reach": 1.5, "range": 4.4, "min": 1.8, "damage": 0.0, "knock": false, "lunge": 0.0,
+		"hit": [99.0, 99.0], "armor": 1.7, "next": "furacao_giro", "always": true},
+	"furacao_giro": {"anim": "Furacao", "end": 1.44, "speed": 1.1, "reach": 1.55, "damage": 18.0, "knock": true, "lunge": 0.0, "steer": 1.6, "glide": 0.7,
+		"multi": true, "hits": [[0.38, 0.5], [0.83, 0.95], [1.29, 1.41]], "limb": ["LeftFoot", "LeftFoot", "LeftFoot"], "armor": 1.7,
+		"next": "furacao_pouso", "always": true, "quiet": true},
+	"furacao_pouso": {"anim": "NinjaJump_Land", "start": 0.06, "end": 0.75, "speed": 1.0, "reach": 0.0, "damage": 0.0, "knock": false, "lunge": 0.0,
+		"hit": [99.0, 99.0], "next": "", "quiet": true},
+	"rasteira": {"anim": "Esquiva", "start": 0.05, "end": 0.56, "speed": 0.95, "reach": 1.5, "range": 3.2, "damage": 0.0, "knock": false, "lunge": 0.0,
+		"hit": [99.0, 99.0], "next": "rasteira_giro", "always": true},
+	"rasteira_giro": {"anim": "Slide_Start", "start": 0.11, "end": 0.5, "speed": 0.9, "reach": 1.5, "damage": 14.0, "knock": true, "lunge": 0.0, "glide": 4.6,
+		"hit": [0.18, 0.42], "limb": ["RightFoot"], "low": true, "unblock": true, "next": "rasteira_fim", "always": true, "quiet": true},
+	"rasteira_fim": {"anim": "Slide_Exit", "speed": 1.0, "reach": 0.0, "damage": 0.0, "knock": false, "lunge": 0.0,
+		"hit": [99.0, 99.0], "next": "", "quiet": true},
 }
 
 ## Quantos inimigos podem atacar ao mesmo tempo (os outros esperam a vez).
@@ -137,6 +177,16 @@ var pause_done := false
 var attack_end_t := 0.0
 var drink_cd := 6.0
 var drinks := 0
+# lutador (Conselheiro)
+const NEAR := 1.05  # mais perto que isso nao avanca
+const ESQUIVA := [0.08, 1.16, 1.5]  # trecho da animacao e velocidade
+var idle_anim := "Sword_Idle"
+var rest_anim := "Sword_Idle"  # de guarda, ou quando o jogador cai
+var last_attack := ""
+var evade_cd := 0.0
+var held_hit := false  # segurou um golpe nesta defesa
+var ducking := false  # esquivando por baixo (Esquiva) em vez de rolar
+var limb_trail: SwordTrail
 var sway_t := 0.0
 const DRINK_HEAL := 0.15  # parte da vida maxima que um gole recupera
 const DRINK_SPEED := 0.7  # bebe devagar: da tempo de interromper
@@ -181,6 +231,8 @@ func _ready() -> void:
 	hp = max_hp
 	block_chance = data["block"]
 	dodge_chance = data["dodge"]
+	idle_anim = data.get("idle", idle_anim)
+	rest_anim = data.get("rest", idle_anim)
 	var k: float = data["scale"]
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -211,13 +263,18 @@ func _ready() -> void:
 			samurai.weapon_rot = Basis(Vector3.UP, PI)
 	add_child(samurai)
 	_build_bar()
+	if data.get("fighter", false):
+		limb_trail = SwordTrail.new()
+		limb_trail.color_base = Color(0.45, 0.3, 0.75)
+		limb_trail.color_tip = Color(0.75, 0.65, 1.0)
+		add_child(limb_trail)
 	# mede os cortes ja aqui (fica guardado por estilo), nao no meio da luta
 	for id: String in data["attacks"]:
 		while id != "":
 			if not ATTACKS[id].has("hit") and not ATTACKS[id].has("hits"):
 				samurai.blade_windows(ATTACKS[id]["anim"])
 			id = ATTACKS[id]["next"]
-	samurai.play("Sword_Idle", 0.0)
+	samurai.play(idle_anim, 0.0)
 	if data.get("ghost", false):
 		samurai.set_ghost(1.0)
 	cooldown = randf_range(0.8, 1.6)
@@ -273,6 +330,8 @@ func _set_state(s: State) -> void:
 		attackers = maxi(attackers - 1, 0)
 	state = s
 	state_time = 0.0
+	if limb_trail:
+		limb_trail.emitting = false
 	if samurai and samurai.anim:
 		samurai.anim.speed_scale = 1.0  # desfaz a pausa da finta
 
@@ -308,6 +367,7 @@ func _physics_process(delta: float) -> void:
 	blink_cd -= delta
 	drink_cd -= delta
 	combo_timer -= delta
+	evade_cd -= delta
 	if combo_timer <= 0.0:
 		combo_hits = 0
 	var to := _to_player()
@@ -319,30 +379,35 @@ func _physics_process(delta: float) -> void:
 			_attack_step(to, dist, delta)
 		State.RECOVER:
 			_brake(delta)
+			if limb_trail:
+				_step_with_anim()
 			_face(to, delta, 4.0)
 			if state_time > 0.45:
 				_set_state(State.IDLE)
-				samurai.play("Sword_Idle", 0.25)
+				samurai.play(idle_anim, 0.25)
 		State.BLOCK:
 			_brake(delta)
 			_face(to, delta, 10.0)
 			# segura a pose de defesa no meio da animacao
 			if samurai.anim.current_animation_position > 0.45:
 				samurai.anim.seek(0.42, true)
+			if limb_trail and held_hit and state_time > 0.7 and dist < 2.4 and _player_alive():
+				_start_attack("dois_socos")  # segurou o golpe: responde na hora
+				return
 			if state_time > 0.9:
 				_set_state(State.IDLE)
-				samurai.play("Sword_Idle", 0.2)
+				samurai.play(idle_anim, 0.2)
 		State.HIT:
 			_brake(delta)
 			if state_time > (0.6 if data.get("heavy", false) else 0.42):
 				_set_state(State.IDLE)
-				samurai.play("Sword_Idle", 0.2)
+				samurai.play(idle_anim, 0.2)
 				cooldown = maxf(cooldown, 0.5)
 		State.STAGGER:
 			_brake(delta)
 			if state_time > down_time:
 				_set_state(State.IDLE)
-				samurai.play("Sword_Idle", 0.25)
+				samurai.play(idle_anim, 0.25)
 				cooldown = maxf(cooldown, 0.4)
 		State.DOWN:
 			_brake(delta, 6.0)
@@ -353,7 +418,7 @@ func _physics_process(delta: float) -> void:
 			_brake(delta)
 			if state_time > 1.53 / 1.3 - 0.05:
 				_set_state(State.IDLE)
-				samurai.play("Sword_Idle", 0.2)
+				samurai.play(idle_anim, 0.2)
 				cooldown = maxf(cooldown, 0.6)
 		State.BLINK:
 			_blink_step(delta)
@@ -365,6 +430,8 @@ func _physics_process(delta: float) -> void:
 			_cyclone_step(delta)
 			_update_bar()
 			return
+		State.DODGE when ducking:
+			_duck_step(to, dist, delta)
 		State.DODGE:
 			var k := clampf(state_time / 0.55, 0.0, 1.0)
 			var v := 7.0 * (1.0 - k)
@@ -372,7 +439,7 @@ func _physics_process(delta: float) -> void:
 			velocity.z = forward().z * v
 			if state_time > 0.75:
 				_set_state(State.IDLE)
-				samurai.play("Sword_Idle", 0.2)
+				samurai.play(idle_anim, 0.2)
 		State.DEAD:
 			_brake(delta)
 			if not is_on_floor() and state_time < 2.6:
@@ -493,7 +560,7 @@ func set_asleep(on: bool) -> void:
 		velocity = Vector3.ZERO
 		push = Vector3.ZERO
 		samurai.rotation = Vector3(0, facing, 0)
-		samurai.play("Sword_Idle", 0.0)
+		samurai.play(rest_anim, 0.0)
 		_rest_pose()
 
 
@@ -539,7 +606,7 @@ func _scare_step(to: Vector3, delta: float) -> void:
 		facing = scare_from + angle_difference(scare_from, atan2(to.x, to.z)) * k * k * (3.0 - 2.0 * k)
 	if state_time > SCARE_TIME:
 		_set_state(State.IDLE)
-		samurai.play("Sword_Idle", 0.15)
+		samurai.play(idle_anim, 0.15)
 		cooldown = 0.3
 
 
@@ -604,7 +671,7 @@ func _stand(delta: float) -> void:
 	_brake(delta)
 	if state != State.IDLE:
 		_set_state(State.IDLE)
-		samurai.play("Sword_Idle", 0.3)
+		samurai.play(rest_anim, 0.3)
 
 
 func _walk(dir: Vector3, spd: float, delta: float) -> void:
@@ -634,7 +701,9 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		_brake(delta)
 		if state != State.IDLE:
 			_set_state(State.IDLE)
-			samurai.play("Sword_Idle", 0.4)
+			samurai.play(rest_anim, 0.4)
+		return
+	if limb_trail and _fighter_waits(to, delta):
 		return
 	var free := nav == null or nav.clear(global_position, player.global_position)
 	if free:
@@ -649,7 +718,9 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 	if choice != "" and cooldown <= 0.0 and attackers < MAX_ATTACKERS:
 		_start_attack(choice)
 		return
-	var want_dist := (1.6 if attackers < MAX_ATTACKERS else 2.6) * float(data["scale"])  # sem vez: espera um pouco mais longe
+	var want_dist := (float(data.get("near", 1.6)) if attackers < MAX_ATTACKERS else 2.6) * float(data["scale"])  # sem vez: espera um pouco mais longe
+	if limb_trail and state == State.IDLE:
+		want_dist += 0.8  # gingando: nao volta a andar por qualquer passo
 	var dir := to.normalized() if dist > 0.01 else forward()
 	# afasta dos outros inimigos para nao amontoar
 	var sep := Vector3.ZERO
@@ -689,7 +760,9 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		velocity.z = move_toward(velocity.z, sep.z * 1.5, 12.0 * delta)
 		if state != State.IDLE:
 			_set_state(State.IDLE)
-			samurai.play("Sword_Idle", 0.25)
+			samurai.play(idle_anim, 0.25)
+		if limb_trail:
+			_step_with_anim(sep * 1.5)
 
 
 func _pick_attack(dist: float) -> String:
@@ -697,10 +770,12 @@ func _pick_attack(dist: float) -> String:
 	for id in data["attacks"]:
 		var a: Dictionary = ATTACKS[id]
 		var rng: float = float(a.get("range", a["reach"])) * float(data["scale"])
-		if dist <= rng and (id != "dash" or dist > 2.2):
+		if dist <= rng and (id != "dash" or dist > 2.2) and dist >= float(a.get("min", 0.0)):
 			options.append(id)
 	if options.is_empty():
 		return ""
+	if limb_trail:
+		return _fighter_pick(options)
 	return options[randi() % options.size()]
 
 
@@ -714,6 +789,9 @@ func _start_attack(id: String) -> void:
 	state = State.ATTACK
 	state_time = 0.0
 	attack_id = id
+	last_attack = id if data["attacks"].has(id) else last_attack
+	if limb_trail:
+		limb_trail.emitting = false
 	attack_hit_done = false
 	shock_done = false
 	last_hit_result = ""
@@ -742,6 +820,8 @@ func _start_attack(id: String) -> void:
 	if a0 > 0.0:
 		samurai.anim.seek(a0, true)
 	attack_len = (a1 - a0) / (float(a["speed"]) * speed_k)
+	if a.has("quiet"):
+		return
 	# aviso: um brilho fino de aco, na hora de preparar o parry
 	var head := samurai.skeleton.get_bone_global_pose(samurai.skeleton.find_bone("Head")).origin
 	FxBurst.spawn(get_parent(), "glint", samurai.to_global(head) + forward() * 0.15, Color(0.85, 0.9, 1.0, 0.8), 1.0 if not data.get("boss", false) else 1.6)
@@ -768,8 +848,11 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 			attack_len = state_time + (attack_end_t - t) / (float(a["speed"]) * speed_k * k)
 		return
 	# antes do corte: ainda mira no jogador; avanca perto do corte
+	var aim: float = a.get("aim", 0.0)
 	if t < w0 - 0.1:
-		_face(to, delta, 6.0)
+		_face(to.rotated(Vector3.UP, -aim), delta, 6.0)
+	elif a.has("steer"):
+		_face(to.rotated(Vector3.UP, -aim), delta, a["steer"])
 	var v := 0.0
 	var lt: float = a.get("lunge_t", 0.25)
 	var ls := w0 - lt - 0.05
@@ -779,6 +862,8 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 			v = 0.0
 	velocity.x = forward().x * v
 	velocity.z = forward().z * v
+	if limb_trail:
+		_limb_step(a, to, dist, t, v, w0, w1)
 	if a.get("multi", false):
 		# cada corte do combo pode acertar
 		var wi := -1
@@ -797,11 +882,14 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 	var end_t: float = a.get("end", 99.0)
 	if state_time >= attack_len - 0.02 or t >= end_t - 0.01:
 		var nxt: String = a["next"]
-		if nxt != "" and dist < 2.6 and _player_alive():
+		var more: Array = a.get("branch", [])
+		if not more.is_empty():
+			nxt = more[randi() % more.size()]
+		if nxt != "" and (a.has("always") or (dist < 2.6 and _player_alive())):
 			_start_attack(nxt)
 			return
 		_set_state(State.RECOVER)
-		samurai.play("Sword_Idle", 0.3)
+		samurai.play(idle_anim, 0.3)
 		cooldown = float(data["cooldown"]) * randf_range(0.8, 1.3) * (0.6 if enrage else 1.0)
 
 
@@ -810,12 +898,14 @@ func _try_hit_player(a: Dictionary) -> void:
 		return
 	var to := _to_player()
 	var reach: float = float(a["reach"]) * float(data["scale"])
-	if to.length() > reach or forward().dot(to.normalized()) < 0.2:
+	if to.length() > reach or forward().rotated(Vector3.UP, a.get("aim", 0.0)).dot(to.normalized()) < 0.2:
 		return
+	if a.has("low") and not player.is_on_floor():
+		return  # pulou por cima
 	if absf(player.global_position.y - global_position.y) > 1.4:
 		return
 	attack_hit_done = true
-	var result: String = player.take_hit(self, float(a["damage"]), bool(a["knock"]))
+	var result: String = player.take_hit(self, float(a["damage"]), bool(a["knock"]), a.has("unblock"))
 	last_hit_result = result
 	if result == "parried":
 		stagger(1.6)
@@ -856,11 +946,24 @@ func _react_to_player() -> void:
 	if to.length() > 2.8 or forward().dot(to.normalized()) < 0.5:
 		return
 	var r := randf()
-	if r < block_chance:
+	var guard_k := block_chance
+	var dodge_k := dodge_chance
+	if limb_trail:
+		# quanto mais apanha seguido, mais se defende; de golpe pesado, desvia
+		dodge_k *= 1.0 + 0.5 * combo_hits
+		if float(Player.ATTACKS.get(player.attack_id, {}).get("power", 1.0)) >= 1.8:
+			guard_k *= 0.3
+			dodge_k *= 1.7
+	if r < guard_k:
+		held_hit = false
 		_set_state(State.BLOCK)
-		samurai.play("Sword_Block", 0.08, 1.6)
+		samurai.play(data.get("block_anim", "Sword_Block"), 0.08, 1.6)
 		samurai.anim.seek(0.1, true)
-	elif r < block_chance + dodge_chance:
+	elif r < guard_k + dodge_k:
+		if limb_trail and randf() < 0.7:
+			_start_duck()
+			return
+		ducking = false
 		_set_state(State.DODGE)
 		# rola para o lado, para longe do golpe
 		var side := Vector3(-to.z, 0, to.x).normalized() * (1.0 if randf() < 0.5 else -1.0)
@@ -878,7 +981,7 @@ func blocking_from(dir: Vector3) -> bool:
 func contains(p: Vector3, margin := 0.06) -> bool:
 	if lying or state in [State.SPAWN, State.DOWN, State.GETUP, State.DEAD]:
 		return false
-	if state == State.DODGE and state_time < 0.5:
+	if state == State.DODGE and state_time < (0.62 if ducking else 0.5):
 		return false
 	if state == State.BLINK:
 		return false
@@ -912,6 +1015,7 @@ func hit(from_dir: Vector3, power: float) -> bool:
 			return true
 		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.25, 0) - dir * 0.35, Color(1.0, 0.8, 0.45), 1.0)
 		push = dir * 2.5
+		held_hit = true
 		state_time = minf(state_time, 0.5)  # continua defendendo
 		return false
 	_damage(power * DAMAGE_PER_POWER)
@@ -928,10 +1032,17 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	if state == State.DEAD:
 		push = dir * 4.0
 		return true
+	if limb_trail and state not in [State.DOWN, State.GETUP]:
+		combo_hits += 1
+		combo_timer = 1.5
 	var armor: float = data["armor"]
+	if state == State.ATTACK:
+		armor = maxf(armor, ATTACKS[attack_id].get("armor", 0.0))
 	var heavy: bool = data.get("heavy", false)
 	if power >= float(data.get("down_power", 2.2)) and power >= armor:
 		_knockdown(dir)
+	elif limb_trail and dodge_chance > 0.0 and combo_hits >= 2 and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
+		_start_duck()  # nao fica preso no combo: escapa por baixo do proximo corte
 	elif power >= armor or state != State.ATTACK:
 		_set_state(State.HIT)
 		hit_flip = not hit_flip
@@ -981,7 +1092,7 @@ func _drink_step(delta: float) -> void:
 			dodge_chance = minf(dodge_chance + 0.15, 0.8)
 			enraged.emit(self)
 		_set_state(State.IDLE)
-		samurai.play("Sword_Idle", 0.25)
+		samurai.play(idle_anim, 0.25)
 		cooldown = minf(cooldown, 0.3)
 
 
@@ -999,6 +1110,126 @@ func _sway(delta: float) -> void:
 	samurai.rotation.x = lerpf(samurai.rotation.x, sin(sway_t * 1.7) * amp * 0.4, clampf(delta * 6.0, 0.0, 1.0))
 
 
+# ------------------------------------------------------------------ lutador
+
+## Anda junto com a animacao (caminho do quadril guardado em "raiz" na conversao).
+func _anim_velocity() -> Vector3:
+	var a := samurai.anim.get_animation(samurai.anim.current_animation) if samurai.anim.is_playing() else null
+	if a == null or not a.has_meta("raiz"):
+		return Vector3.ZERO
+	var path: PackedVector2Array = a.get_meta("raiz")
+	var i := clampi(int(samurai.anim.current_animation_position * 30.0), 0, path.size() - 2)
+	var d := (path[i + 1] - path[i]) * 30.0 * samurai.anim.get_playing_speed()
+	return Vector3(d.x, 0, d.y).rotated(Vector3.UP, facing)
+
+
+func _step_with_anim(extra := Vector3.ZERO) -> void:
+	var v := _anim_velocity() + extra
+	velocity.x = v.x
+	velocity.z = v.z
+
+
+## Avanco do golpe (animacao + investida) e o rastro da mao ou do pe que bate.
+func _limb_step(a: Dictionary, to: Vector3, dist: float, t: float, lunge: float, w0: float, w1: float) -> void:
+	var dir := to.normalized()
+	var v := _anim_velocity() + forward().rotated(Vector3.UP, a.get("aim", 0.0)) * lunge
+	if a.has("glide"):
+		v += forward() * float(a["glide"])
+	if a.has("follow") and t > w0 and t < w1:
+		v += dir * float(a["follow"])
+	if dist < NEAR:
+		v -= dir * maxf(v.dot(dir), 0.0)  # nao entra dentro do jogador
+	velocity.x = v.x
+	velocity.z = v.z
+	var limb := ""
+	var limbs: Array = a.get("limb", [])
+	for i in limbs.size():
+		if t >= windows[i][0] - 0.12 and t <= windows[i][1] + 0.05:
+			limb = limbs[i]
+	limb_trail.emitting = limb != ""
+	if limb != "":
+		var sk := samurai.skeleton
+		var foot := limb.ends_with("Foot")
+		var upper := limb.replace("Foot", "LowerLeg") if foot else limb.replace("Hand", "LowerArm")
+		var p0 := sk.to_global(sk.get_bone_global_pose(sk.find_bone(upper)).origin)
+		var p1 := sk.to_global(sk.get_bone_global_pose(sk.find_bone(limb)) * Vector3(0, 0.1, 0))
+		limb_trail.add_sample(p0.lerp(p1, 0.5), p1)
+
+
+## Le a luta: contra quem se defende usa a rasteira (passa pela guarda), contra
+## quem pula nao usa, quem acabou de errar leva golpe rapido. Evita repetir.
+func _fighter_pick(options: Array) -> String:
+	var ps: int = player.state
+	var w: Array[float] = []
+	var total := 0.0
+	for id: String in options:
+		var k := 1.0
+		var quick := id in ["jab", "dois_socos"]
+		if ps == Player.State.BLOCK:
+			k = {"rasteira": 4.0, "chapa": 2.0, "furacao": 1.0}.get(id, 0.35)
+		elif not player.is_on_floor():
+			k = 0.05 if id == "rasteira" else 1.0
+		elif ps in [Player.State.RECOVER, Player.State.HURT, Player.State.LAND]:
+			k = 2.5 if quick else 1.0
+		if enrage and id in ["sequencia", "furacao"]:
+			k *= 1.7
+		if id == last_attack:
+			k *= 0.25
+		w.append(k)
+		total += k
+	var r := randf() * total
+	for i in w.size():
+		r -= w[i]
+		if r <= 0.0:
+			return options[i]
+	return options.back()
+
+
+## Jogador no chao: cruza os bracos e espera ele levantar.
+func _fighter_waits(to: Vector3, delta: float) -> bool:
+	var now := samurai.anim.current_animation
+	if player.state == Player.State.DOWN:
+		_brake(delta)
+		_face(to, delta, 4.0)
+		cooldown = maxf(cooldown, 0.7)
+		if state != State.IDLE:
+			_set_state(State.IDLE)
+		if now != rest_anim:
+			samurai.play(rest_anim, 0.35)
+		return true
+	if state == State.IDLE and now == rest_anim:
+		samurai.play(idle_anim, 0.3)
+	return false
+
+
+func _start_duck() -> void:
+	ducking = true
+	evade_cd = 2.5 if enrage else 4.0
+	combo_hits = 0
+	_set_state(State.DODGE)
+	samurai.play("Esquiva", 0.07, ESQUIVA[2])
+	samurai.anim.seek(ESQUIVA[0], true)
+
+
+## Abaixa ate por a mao no chao e, se o jogador ficou perto, contra-ataca.
+func _duck_step(to: Vector3, dist: float, delta: float) -> void:
+	_face(to, delta, 5.0)
+	var v := _anim_velocity()
+	if dist < NEAR and dist > 0.01:
+		v -= to / dist * maxf(v.dot(to / dist), 0.0) + to / dist * 1.2  # colado: recua enquanto abaixa
+	velocity.x = v.x
+	velocity.z = v.z
+	if state_time < (float(ESQUIVA[1]) - float(ESQUIVA[0])) / float(ESQUIVA[2]):
+		return
+	ducking = false
+	if dist < 2.6 and _player_alive() and player.state != Player.State.DOWN and attackers < MAX_ATTACKERS and not data["attacks"].is_empty():
+		_start_attack(["chapa_curta", "dois_socos", "gancho", "rasteira_giro"][randi() % 4])
+		return
+	_set_state(State.IDLE)
+	samurai.play(idle_anim, 0.25)
+	cooldown = minf(cooldown, 0.3)
+
+
 # ------------------------------------------------------------------ fantasma
 
 func _start_blink() -> void:
@@ -1007,7 +1238,7 @@ func _start_blink() -> void:
 	velocity = Vector3.ZERO
 	push = Vector3.ZERO
 	FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.1, 0), Color(0.5, 0.8, 1.0), 2.2)
-	samurai.play("Sword_Idle", 0.1)
+	samurai.play(idle_anim, 0.1)
 
 
 ## Some (0,25 s), reaparece atras do jogador (0,3 s) e ataca logo em seguida.
