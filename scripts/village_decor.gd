@@ -310,6 +310,66 @@ func tuft(p: Vector3, s: float) -> void:
 			k.tri(p + o * s * 0.1 - w, p + o * s * 0.1 + w, tip, o * side + Vector3.UP * 0.4, col)
 
 
+## Tocha presa na parede (a frente e +z de `t`).
+func wall_torch(t: Transform3D) -> void:
+	var k := _kit(t.origin.x, t.origin.z)
+	k.xf = t
+	k.box(Vector3(0.14, 0.3, 0.04), Vector3(0, 0, 0.0), IRON)
+	k.box(Vector3(0.05, 0.05, 0.24), Vector3(0, -0.02, 0.12), IRON)
+	k.cone(0.035, 0.06, 0.5, Vector3(0, -0.22, 0.24), WOOD, 7)
+	k.cone(0.09, 0.09, 0.1, Vector3(0, 0.24, 0.24), IRON, 7)
+	k.xf = Transform3D.IDENTITY
+	var flame := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.0
+	mesh.bottom_radius = 0.09
+	mesh.height = 0.28
+	mesh.radial_segments = 6
+	mesh.rings = 1
+	mesh.material = _glow
+	flame.mesh = mesh
+	flame.position = t * Vector3(0, 0.47, 0.24)
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.visibility_range_end = 70.0
+	add_child(flame)
+	_note("tocha", t.origin)
+
+
+## Placa de oficio pendurada, sem letras: so o desenho.
+func sign_board(t: Transform3D, kind: int) -> void:
+	var k := _kit(t.origin.x, t.origin.z)
+	k.xf = t
+	k.box(Vector3(0.06, 0.06, 0.9), Vector3(0, 0.3, 0.45), IRON)
+	k.box(Vector3(0.04, 0.04, 0.6), Vector3(0, 0.08, 0.24), IRON, PI / 2, 0.0)
+	for z: float in [0.34, 0.76]:
+		k.box(Vector3(0.02, 0.2, 0.02), Vector3(0, 0.2, z), IRON)
+	k.box(Vector3(0.07, 0.56, 0.62), Vector3(0, -0.18, 0.55), WOOD.darkened(0.15))
+	k.box(Vector3(0.085, 0.46, 0.52), Vector3(0, -0.18, 0.55), Color(0.62, 0.5, 0.3, 0.6))
+	var mark := Color(0.16, 0.09, 0.06, 1.0)
+	for s: float in [-0.047, 0.047]:
+		var p := Vector3(s, -0.18, 0.55)
+		match kind % 4:
+			0:  # caneca da taverna
+				k.box(Vector3(0.012, 0.24, 0.2), p, mark)
+				k.box(Vector3(0.012, 0.14, 0.09), p + Vector3(0, 0.0, 0.15), mark)
+				k.box(Vector3(0.013, 0.07, 0.24), p + Vector3(0, 0.15, 0), Color(0.85, 0.8, 0.66, 1.0))
+			1:  # pao
+				k.box(Vector3(0.012, 0.16, 0.34), p, Color(0.5, 0.26, 0.08, 1.0))
+				for j in 3:
+					k.box(Vector3(0.013, 0.13, 0.035), p + Vector3(0, 0.01, (j - 1) * 0.09), mark)
+			2:  # chave
+				k.box(Vector3(0.012, 0.06, 0.3), p, mark)
+				k.box(Vector3(0.012, 0.18, 0.14), p + Vector3(0, 0, -0.17), mark)
+				for j in 2:
+					k.box(Vector3(0.012, 0.11, 0.045), p + Vector3(0, -0.07, 0.07 + j * 0.08), mark)
+			_:  # ferradura
+				for j in 9:
+					var a := PI * (j / 8.0) * 1.4 - PI * 0.2
+					k.box(Vector3(0.012, 0.07, 0.07), p + Vector3(0, sin(a) * 0.15 - 0.03, cos(a) * 0.15), mark)
+	k.xf = Transform3D.IDENTITY
+	_note("placa", t.origin)
+
+
 # ------------------------------------------------------------------ A1 cais
 
 func _quay_free(x: float) -> bool:
@@ -899,12 +959,18 @@ func _streets() -> void:
 		if i % 3 != 2:
 			fk.xf = at
 			for s: float in ([-0.2, 0.2] if i % 3 == 0 else [0.2]):
-				flower_box(fk, Vector3(s * w, h[4] * 0.72 - 0.72, l / 2 + 0.16), reds[(i + (1 if s > 0.0 else 0)) % 4])
+				flower_box(fk, Vector3(s * w, h[4] * 0.72 - 0.84, l / 2 + Abrigo.jetty_of(i) + 0.2), reds[(i + (1 if s > 0.0 else 0)) % 4])
 			fk.xf = Transform3D.IDENTITY
+		# luz junto da porta: lampiao ou tocha; em algumas casas, uma placa
 		if i % 2 == 0:
-			var hook: Vector3 = at * Vector3(-w * 0.2 + 1.0, 2.75, l / 2 + 0.3)
-			fk.box(Vector3(0.05, 0.05, 0.4), at * Vector3(-w * 0.2 + 1.0, 2.75, l / 2 + 0.14), IRON, yaw)
-			lantern(hook)
+			if Abrigo.look_of(i)[2] == "stone" or i % 4 == 0:
+				wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(-w * 0.2 + 1.15, 2.0, l / 2 + 0.07)))
+			else:
+				var hook: Vector3 = at * Vector3(-w * 0.2 + 1.15, 2.55, l / 2 + 0.3)
+				fk.box(Vector3(0.05, 0.05, 0.4), at * Vector3(-w * 0.2 + 1.15, 2.55, l / 2 + 0.14), IRON, yaw)
+				lantern(hook)
+		if i % 5 == 1:
+			sign_board(at * Transform3D(Basis.IDENTITY, Vector3(w * 0.36, 2.55, l / 2 + 0.07)), i / 5)
 		# ao lado da porta: uma coisa diferente em cada casa
 		var p: Variant = _spot(i, w * 0.24, l / 2 + 0.42, 0.3)
 		if p != null:

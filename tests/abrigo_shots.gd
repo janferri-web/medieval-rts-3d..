@@ -100,7 +100,7 @@ func run() -> void:
 		await fly("vw6_rua_norte", Vector3(-3.0, 7.4, -40), Vector3(-22, 6.0, -52))
 		await fly("vw7_varal", Vector3(-48.6, 7.0, -13.0), Vector3(-48.0, 7.2, -26.0))
 		await fly("vx1_varal_cais", Vector3(-30.0, 6.0, -2.0), Vector3(-29.0, 6.6, -16.0))
-		for e: Array in [["vy1_tijolo", 6], ["vy2_caido", 9], ["vy3_caido", 10], ["vy4_tijolo", 14], ["vy5_reboco", 0], ["vy6_casa", 20]]:
+		for e: Array in [["vy1_tijolo", 6], ["vy2_caido", 9], ["vy3_caido", 10], ["vy4_tijolo", 14], ["vy5_reboco", 0], ["vy6_casa", 20], ["vy7_palha", 2], ["vy8_enxaimel", 4]]:
 			var ht := v.house_at(e[1])
 			var hl: float = Abrigo.HOUSES[e[1]][3] / 2.0
 			await fly(e[0], ht * Vector3(3.4, 3.2, hl + 7.5), ht * Vector3(0, 2.6, hl))
