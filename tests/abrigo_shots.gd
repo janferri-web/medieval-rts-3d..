@@ -235,6 +235,37 @@ func run() -> void:
 				game.player.controls.move = Vector2(0, -1)
 				await swim(e[0], q, Vector2(b.origin.x, b.origin.z), -0.05)
 				game.player.controls.move = Vector2.ZERO
+	for tag: String in ["6", "7", "8", "9"]:  # casa do irmao (K1): [nome, de onde, para onde, inclinacao]
+		if tag in want:
+			var home := v.house_at(7)
+			var u := Homes.H0 + 0.16
+			var views := {
+				"6": [["k1_01_entrada", Vector3(0.9, 0, 3.4), Vector3(2.6, 0, -1.0), -0.12], ["k1_02_mesa_espadas", Vector3(-0.4, 0, 1.6), Vector3(-4.6, 0, 3.2), -0.12], ["k1_03_lareira", Vector3(-1.6, 0, 1.2), Vector3(2.0, 0, -2.6), -0.15]],
+				"7": [["k1_04_chegada", Vector3(-4.05, u, -1.7), Vector3(-3.2, 0, -4.2), -0.05], ["k1_05_estudo", Vector3(3.2, u, 1.9), Vector3(4.1, 0, 4.2), -0.15], ["k1_06_quarto", Vector3(1.2, u, 0.4), Vector3(4.3, 0, -3.4), -0.2]],
+				"8": [["k1_07_armadura", Vector3(2.7, 0, 1.0), Vector3(4.4, 0, -0.4), -0.08], ["k1_08_bonsai", Vector3(2.4, 0, 1.6), Vector3(4.4, 0, 3.0), -0.12], ["k1_09_do_porao", Vector3(-2.6, 0, -2.6), Vector3(1.0, 0, -0.4), -0.12]],
+				"9": [["k1_10_sacada", Vector3(0.9, u, 4.6), Vector3(0.6, 0, -2.0), -0.1], ["k1_11_volta_escada", Vector3(-1.4, u, -2.4), Vector3(-4.0, 0, 1.0), -0.2]],
+			}
+			for e: Array in views[tag]:
+				var a := home * (e[1] as Vector3)
+				var b := home * (e[2] as Vector3)
+				await at(e[0], a.x, a.z, Vector2(b.x, b.z), a.y, e[3])
+	for tag: String in ["6", "7", "8", "9"]:  # as mesmas pecas, de perto
+		if tag in want:
+			var home := v.house_at(7)
+			var u := Homes.H0 + 0.16
+			var close := {
+				"6": [["k1_p1_armadura", Vector3(2.5, 1.45, 0.6), Vector3(4.24, 1.0, -0.2)], ["k1_p2_espadas", Vector3(-2.2, 1.5, 2.75), Vector3(-2.45, 1.38, 3.95)]],
+				"7": [["k1_p3_retrato", Vector3(-3.6, u + 1.55, -3.1), Vector3(-3.75, u + 1.46, -4.17)], ["k1_p4_mesa_estudo", Vector3(3.3, u + 1.6, 0.9), Vector3(4.0, u + 1.0, 3.0)]],
+				"8": [["k1_p5_jogo", Vector3(0.3, 1.75, 0.5), Vector3(1.45, 0.6, -1.1)], ["k1_p6_bonsai", Vector3(2.9, 1.3, 1.5), Vector3(4.28, 0.75, 1.87)]],
+				"9": [["k1_p7_cama", Vector3(0.9, u + 1.6, -0.9), Vector3(2.5, u + 0.45, -3.0)], ["k1_p8_mascara", Vector3(4.0, u + 1.6, 3.2), Vector3(4.1, u + 1.5, 4.17)]],
+			}
+			for e: Array in close[tag]:
+				await fly(e[0], home * (e[1] as Vector3), home * (e[2] as Vector3))
+	if "0" in want:  # a K1 por fora
+		var home := v.house_at(7)
+		await fly("k1_f1_fachada", home * Vector3(3.0, 3.5, 13.0), home * Vector3(0, 3.0, 0))
+		await fly("k1_f2_lado", home * Vector3(13.0, 6.0, 6.0), home * Vector3(0, 3.0, 0))
+		await fly("k1_f3_outro_lado", home * Vector3(-13.0, 6.0, 5.0), home * Vector3(0, 3.0, 0))
 	if "5" in want:  # de perto
 		var tun := v.doca_line()
 		for e: Array in [["p3_10_par1", 14.5, 1.6, 1.15], ["p3_11_par2", 22.2, 1.6, 1.1], ["p3_12_manga", 22.45, 0.7, 1.1]]:

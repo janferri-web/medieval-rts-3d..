@@ -1,0 +1,9 @@
+K1 - Casa do irmao que partiu
+Todas as pecas, texturas, o retrato e os desenhos desta pasta foram feitos para
+este jogo pelos scripts de tools/k1 (Blender 4.0 e PIL). Nada veio de fora.
+
+Refazer: python3 tools/k1/arte.py <arte>
+         blender -b -P tools/k1/cena_retrato.py -- <arte> ; python3 tools/k1/pintura.py <arte>
+         blender -b -P tools/k1/moveis.py -- assets/k1 <arte> [nomes]
+         blender -b -P tools/k1/armadura.py -- assets/k1
+Trocar o retrato: basta outra imagem 1024 x 716 em k1_retrato_retrato.jpg.

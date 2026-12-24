@@ -655,6 +655,30 @@ func _room(c: Vector2, a: float, most: float) -> float:
 	return r
 
 
+## Entre um raio e outro a rocha cortava a quina da K1 e aparecia la dentro:
+## encolhe os dois raios ate a parede. So nas casas ja decoradas.
+func _spare_homes(c: Vector2, rs: PackedFloat32Array) -> void:
+	var n := rs.size()
+	for h: int in [7]:
+		var b: Array = HOUSES[h]
+		var mid := Vector2(b[0], -b[1])
+		if c.distance_to(mid) > 24.0:
+			continue
+		var box := Rect2(-b[2] / 2.0 - 0.35, -b[3] / 2.0 - 0.35, b[2] + 0.7, b[3] + 0.7)
+		var dir := func(i: int) -> Vector2: return Vector2(sin(TAU * i / n), cos(TAU * i / n))
+		for i in n:
+			var j := (i + 1) % n
+			for turn in 40:
+				var hit := false
+				for t in 13:
+					var q: Vector2 = c + (dir.call(i) * rs[i]).lerp(dir.call(j) * rs[j], t / 12.0) - mid
+					hit = hit or box.has_point(q.rotated(b[5]))
+				if not hit:
+					break
+				rs[i] *= 0.95
+				rs[j] *= 0.95
+
+
 func _outcrops() -> void:
 	const ROUND := 26
 	const LEVELS := [0.0, 0.16, 0.34, 0.4, 0.62, 0.7, 0.9, 1.0]
@@ -678,7 +702,8 @@ func _outcrops() -> void:
 		if mean < 2.2:  # nao coube: melhor nada do que uma coluna fina
 			continue
 		top = base + minf(o[3], mean * 1.9 + 1.0)
-		outcrops.append([c, soft, top])
+		outcrops.append([c, soft.duplicate(), top])  # contorno cheio: o sorteio das plantas nao muda
+		_spare_homes(c, soft)
 		var rings: Array = []
 		for l in LEVELS.size():
 			var ring := PackedVector3Array()
@@ -819,6 +844,8 @@ func _village() -> void:
 			if o[2] != null:
 				m.cellar("porao_%d" % i, Homes.DEEP - 0.3, o[2])
 			m.finish()
+			if i == 7:
+				K1Decor.new(self, at)
 			continue
 		_casa(kit.call(h[0], -h[1]), at, h[2], h[3], h[4], i % 3 == 1)
 	for i in BLOCKS.size():
