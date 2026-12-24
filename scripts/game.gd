@@ -87,6 +87,8 @@ func _ready() -> void:
 	player.health_changed.connect(_on_health_changed)
 	player.died.connect(_on_player_died)
 	player.hurt.connect(_on_player_hurt)
+	player.webbed.connect(func(): _center("Preso na teia! Aperte os botões", 1.6))
+	player.poisoned.connect(func(on: bool): hp_fill.color = Color(0.5, 0.12, 0.75) if on else Color(0.75, 0.1, 0.07))
 	player.slam.connect(func(_p): rig.add_shake(1.3))
 	player.attack_blocked.connect(func(_t): rig.add_shake(0.35))
 
@@ -156,7 +158,7 @@ func _build_world() -> void:
 
 
 func spawn_enemy(style: String, pos: Vector3) -> Enemy:
-	var e := Enemy.new()
+	var e: Enemy = Spider.new() if Enemy.STYLES[style].has("spider") else Enemy.new()
 	e.style = style
 	e.player = player
 	e.position = pos
@@ -352,6 +354,7 @@ func use_remedy() -> void:
 		sound.sfx.ui("ui_deny")
 		return
 	remedies -= 1
+	player.cure()  # tambem corta o veneno
 	player._set_hp(minf(player.hp + REMEDY_HEAL, Player.MAX_HP))
 	controls.heal_count = remedies
 	controls.queue_redraw()

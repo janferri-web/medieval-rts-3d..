@@ -16,8 +16,10 @@ signal slam(pos: Vector3)
 signal ammo_changed(id: String, count: int)
 signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
+signal webbed
+signal poisoned(on: bool)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND, WEBBED }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -81,6 +83,10 @@ const NO_SWORD := [State.SWIM, State.HANG, State.CLIMB, State.VAULT]  # maos ocu
 const SHEATH_OK := [State.MOVE, State.DODGE, State.AIR, State.LAND, State.SLIDE, State.DEAD, State.SCARED,
 	State.PICKUP, State.JUMP_PREP, State.HARD_LAND, State.ROLL_LAND, State.SWIM, State.HANG, State.CLIMB, State.VAULT]
 const SHEATH_KEEP := 1.0  # segundos no chao ate a espada voltar para a mao
+const WEB_TIME := 2.8  # preso na teia, sem apertar nada
+const WEB_TAP := 0.42  # cada botao apertado corta isso do tempo
+const WEB_AGAIN := 2.0  # depois de se soltar, outra teia nao prende logo
+const POISON_DPS := 3.0  # vida por segundo; o veneno sozinho nao mata
 const FIGHT_NEAR := 7.0  # com inimigo perto, um pulo comum nao guarda a espada
 
 ## Golpes: animacao, velocidade, recuperacao, proximo com □ (next) e com △ (tri),
@@ -191,6 +197,10 @@ var water := Callable()
 var water_y := 0.0
 var diving := false
 var breath := BREATH_MAX
+var web_left := 0.0
+var web_safe := 0.0
+var web_skin: Node3D
+var poison_left := 0.0
 var hands_free := 0.0  # tempo que a espada ainda fica guardada (parkour e agua)
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
 var _swim_pitch := 0.0
@@ -332,6 +342,7 @@ func press(button: String) -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_essence(delta)
+	_tick_poison(delta)
 	if hitstop > 0.0:
 		hitstop -= delta
 		if hitstop <= 0.0:
@@ -400,6 +411,8 @@ func _physics_process(delta: float) -> void:
 			_state_hard_land(delta)
 		State.ROLL_LAND:
 			_state_roll_land(delta)
+		State.WEBBED:
+			_state_webbed(delta)
 	_snap = _snap.move_toward(Vector3.ZERO, maxf(_snap.length() * 12.0, 1.0) * delta)
 	if state not in [State.HANG, State.CLIMB, State.VAULT]:  # ali o corpo e levado na mao
 		if not is_on_floor() and state not in [State.AIR, State.PLUNGE, State.SWIM]:
@@ -458,6 +471,8 @@ func _enter(s: State) -> void:
 		samurai.hold_prop(null)
 		_set_throw_mode(throw_mode)  # a arma volta para a mao
 	var left_water := state == State.SWIM and s != State.SWIM
+	if state == State.WEBBED and s != State.WEBBED:
+		_web_off()
 	if state in NO_SWORD and s not in NO_SWORD:
 		hands_free = SHEATH_KEEP
 	var draw := hands_free > 0.0 and s not in SHEATH_OK
@@ -1828,6 +1843,8 @@ func _set_hp(v: float) -> void:
 
 func revive() -> void:
 	refill()
+	cure()
+	web_safe = 0.0
 	breath = BREATH_MAX
 	fall_top = global_position.y
 	_snap = Vector3.ZERO
@@ -1835,6 +1852,97 @@ func revive() -> void:
 	_enter(State.MOVE)
 	samurai.play("Sword_Idle", 0.3)
 	loco_anim = "Sword_Idle"
+
+
+# ------------------------------------------------------------------ teia e veneno
+
+## A teia prende: apertar qualquer botao vai cortando os fios.
+func web(from: Node3D) -> bool:
+	if is_dead() or is_invulnerable() or web_safe > 0.0 or state in [State.WEBBED, State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.HURT]:
+		return false
+	_enter(State.WEBBED)
+	web_left = WEB_TIME
+	buffered = ""
+	trail.emitting = false
+	orb.visible = false
+	samurai.anim.speed_scale = 1.0
+	samurai.play("Hit_Chest", 0.08, 0.5)
+	loco_anim = ""
+	velocity = Vector3.ZERO
+	if is_instance_valid(from):
+		var to := from.global_position - global_position
+		facing = atan2(to.x, to.z)
+	web_skin = Node3D.new()
+	add_child(web_skin)
+	for i in 3:  # tres folhas de teia em volta do corpo
+		var w := SpiderPowers.disc(0.95, SpiderPowers.WEB_CODE)
+		w.rotation = Vector3(PI / 2.0, PI * i / 3.0, 0)
+		w.position.y = 0.95
+		w.scale = Vector3(0.62, 1.0, 1.05)
+		web_skin.add_child(w)
+	var base := SpiderPowers.disc(1.1, SpiderPowers.WEB_CODE)
+	base.position.y = 0.03
+	web_skin.add_child(base)
+	webbed.emit()
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(60)
+	return true
+
+
+func _state_webbed(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	web_left -= delta
+	if buffered != "":
+		buffered = ""
+		web_left -= WEB_TAP
+		samurai.play("Hit_Chest" if samurai.anim.current_animation == "Hit_Head" else "Hit_Head", 0.05, 0.9)
+		if OS.has_feature("mobile"):
+			Input.vibrate_handheld(20)
+	if web_skin:
+		var k := clampf(web_left / WEB_TIME, 0.0, 1.0)
+		for w: MeshInstance3D in web_skin.get_children():
+			(w.material_override as ShaderMaterial).set_shader_parameter("amount", 0.35 + 0.65 * k)
+	if web_left <= 0.0:
+		FxBurst.spawn(get_parent(), "cut", global_position + Vector3(0, 1.0, 0), Color(0.9, 0.88, 1.0), 1.1)
+		_enter(State.MOVE)
+		loco_anim = ""
+
+
+func _web_off() -> void:
+	web_safe = WEB_AGAIN
+	if is_instance_valid(web_skin):
+		web_skin.queue_free()
+	web_skin = null
+
+
+func poison(seconds: float) -> void:
+	if is_dead():
+		return
+	if poison_left <= 0.0:
+		poisoned.emit(true)
+	poison_left = maxf(poison_left, seconds)
+
+
+func cure() -> void:
+	if poison_left > 0.0:
+		poison_left = 0.0
+		poisoned.emit(false)
+
+
+func _tick_poison(delta: float) -> void:
+	web_safe = maxf(web_safe - delta, 0.0)
+	if poison_left <= 0.0:
+		return
+	if is_dead():
+		cure()
+		return
+	if hp > 1.0:
+		_set_hp(maxf(hp - POISON_DPS * delta, 1.0))
+	poison_left -= delta
+	if poison_left <= 0.0:
+		poison_left = 0.0
+		poisoned.emit(false)
 
 
 func _state_hurt(delta: float) -> void:

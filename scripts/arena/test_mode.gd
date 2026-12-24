@@ -124,6 +124,9 @@ func clear_foes() -> void:
 			e.queue_free()
 	enemies.clear()
 	foes.clear()
+	for g in ["poder_aranha", "projetil_inimigo"]:
+		for n in get_tree().get_nodes_in_group(g):
+			n.queue_free()
 
 
 ## Escolheu um adversario no painel.
@@ -203,6 +206,8 @@ func _build_panel() -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	box.add_child(grid)
 	for style: String in Enemy.STYLES:
+		if Enemy.STYLES[style].has("hidden"):
+			continue
 		var b := _button(Enemy.STYLES[style]["name"], 20, func():
 			_toggle_panel()
 			fight(style))

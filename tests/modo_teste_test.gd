@@ -98,6 +98,8 @@ func run() -> void:
 	# --- cada personagem luta
 	g.endless = true
 	for style: String in Enemy.STYLES:
+		if Enemy.STYLES[style].has("hidden"):
+			continue
 		g._toggle_panel()
 		button(g.panel, "Luta_" + style).pressed.emit()
 		await frames(5)

@@ -53,6 +53,10 @@ const SOUNDS := {
 	"pranto_attack": [-5.0, 0.03, 0.4, 28.0, "Voz", HIT], "pranto_pain": [-6.0, 0.03, 0.2, 26.0, "Voz", HIT],
 	"pranto_idle": [-7.0, 0.04, 1.2, 30.0, "Voz", HIT], "pranto_death": [-4.0, 0.0, 1.0, 50.0, "Voz", SIGNAL],
 	# --- passos e corpo
+	"aranha_attack": [-6.0, 0.04, 0.25, 30.0, "Voz", HIT], "aranha_pain": [-8.0, 0.05, 0.3, 28.0, "Voz", HIT],
+	"aranha_alert": [-3.0, 0.03, 0.8, 50.0, "Voz", SIGNAL], "aranha_death": [-3.0, 0.03, 0.5, 50.0, "Voz", SIGNAL],
+	"aranha_idle": [-13.0, 0.06, 0.4, 26.0, "Voz", HIT], "teia": [-8.0, 0.06, 0.08, 26.0, "Combate", HIT],
+	"veneno": [-8.0, 0.05, 0.15, 24.0, "Combate", HIT], "cristal": [-9.0, 0.07, 0.05, 30.0, "Combate", HIT],
 	"passo_terra": [-12.0, 0.06, 0.03, 17.0, "Passos", STEP], "passo_pedra": [-12.0, 0.05, 0.03, 19.0, "Passos", STEP],
 	"passo_madeira": [-10.0, 0.05, 0.03, 19.0, "Passos", STEP], "passo_grama": [-13.0, 0.06, 0.03, 16.0, "Passos", STEP],
 	"step_wet": [-12.0, 0.05, 0.03, 17.0, "Passos", STEP], "armadura": [-15.0, 0.06, 0.05, 17.0, "Passos", STEP],

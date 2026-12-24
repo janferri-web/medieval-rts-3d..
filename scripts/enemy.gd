@@ -66,6 +66,13 @@ const STYLES := {
 		"cooldown": 0.9, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.4, "armor": 0.0,
 		"boss": true, "enrage": true, "fighter": true, "weapon_path": "", "near": 1.9,
 		"idle": "Ginga", "rest": "Idle_FoldArms", "block_anim": "Socos"},
+	# Chefe com corpo de aranha: tudo dela fica em spider.gd (golpes em Spider.MOVES).
+	"aranha": {"name": "Aranha Ametista", "hp": 1700.0, "speed": 2.2, "block": 0.0, "dodge": 0.0,
+		"attacks": ["patada", "mordida", "bote", "teia", "veneno", "cristais", "filhotes"], "cooldown": 1.5, "scale": 1.0, "weapon": 1.0,
+		"armor": 1.0, "boss": true, "spider": true, "size": 0.5},
+	"filhote": {"name": "Filhote", "hp": 15.0, "speed": 3.0, "block": 0.0, "dodge": 0.0,
+		"attacks": ["pulinho"], "cooldown": 2.4, "scale": 0.3, "weapon": 1.0, "armor": 0.0, "flesh": true, "spider": true, "size": 0.085,
+		"small": true, "hidden": true},
 }
 ## Pranteadora: distancia que a desperta e tempos do susto (s).
 const SCARE_AT := 1.8
