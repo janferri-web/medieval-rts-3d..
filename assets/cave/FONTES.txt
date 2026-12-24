@@ -1,0 +1,2 @@
+Pecas da Caverna de Ametista, feitas para este jogo no Blender
+(tools/cave_decor, com a oficina tools/k1/kit.py). A pedra usa as fotos que o mapa ja tinha.

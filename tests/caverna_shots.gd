@@ -1,7 +1,7 @@
 extends SceneTree
 ## Fotos do Caverna das Profundezas: godot -s res://tests/caverna_shots.gd -- <pasta> [letras]
 ## No lugar das letras, nomes escolhidos: c1,c6,v2
-## Letras: p = plantas (sem teto), c = a pe, na altura do jogador.
+## Letras: p = plantas (sem teto), c = a pe, na altura do jogador, e = C1 (entrada).
 var game: Game
 var out := "user://"
 var want := "pc"
@@ -70,6 +70,21 @@ func run() -> void:
 		await fly("p1_planta", Vector3(-4, 212, -12.0), Vector3(-4.1, 0, -12.0))
 		await fly("p2_lago_alto", Vector3(-22, 16, -28), Vector3(6, 0, -70))
 	game.valley.set_process(true)
+	if "e" in want:  # C1, o tunel de entrada: indo e voltando
+		await at("e1_boca", 0, 118.5, Vector2(4, 110))
+		await at("e2_estreito", 4, 111, Vector2(5, 104))
+		await at("e3_curva", 4.5, 105.5, Vector2(-4, 97))
+		await at("e4_meio", -3, 98.5, Vector2(3, 88))
+		await at("e5_fim", 2.6, 88, Vector2(1, 72))
+		await at("e6_volta_fim", 1, 80, Vector2(3, 90))
+		await at("e7_volta_meio", -1, 93, Vector2(-4, 100))
+		await at("e8_volta_boca", 5, 107, Vector2(1, 118))
+	if "k" in want:  # C1 de perto
+		cam.fov = 55.0
+		await fly("k1_escoras", Vector3(2.6, 15.8, 111.8), Vector3(7.0, 15.2, 109.0))
+		await fly("k2_cunha", Vector3(3.4, 15.4, 107.6), Vector3(1.6, 13.7, 108.2))
+		await fly("k3_riscos", Vector3(-2.6, 15.8, 97.4), Vector3(1.0, 12.6, 91.0))
+		await fly("k4_lanterna", Vector3(-3.2, 15.3, 98.6), Vector3(-6.0, 14.8, 96.0))
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)

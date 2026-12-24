@@ -1,0 +1,64 @@
+extends SceneTree
+## Confere a decoracao da caverna: passagem livre, pecas no lugar e desenhos.
+## Uso: godot --headless --fixed-fps 60 -s res://tests/cave_decor_test.gd
+var game: Game
+var fails := 0
+
+func check(c: bool, msg: String) -> void:
+	print(("ok    " if c else "FALHA ") + msg)
+	if not c:
+		fails += 1
+
+func _initialize() -> void:
+	Game.map = "caverna"
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	run()
+
+## Largura livre em volta do caminho, medida de lado a lado contra tudo que barra.
+func free_width(a: Vector2, b: Vector2, v: Caverna) -> float:
+	var space := game.player.get_world_3d().direct_space_state
+	var d := (b - a).normalized()
+	var side := Vector3(-d.y, 0, d.x)
+	var least := 99.0
+	for k in int(a.distance_to(b) / 0.5):
+		var p := a.lerp(b, k * 0.5 / a.distance_to(b))
+		var wide := 0.0
+		for s: float in [-1.0, 1.0]:
+			var near := 8.0
+			for h: float in [0.6, 1.1, 1.7]:
+				var from := Vector3(p.x, v.ground(p.x, p.y) + h, p.y)
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + side * s * 8.0, 1, [game.player.get_rid()]))
+				if hit:
+					near = minf(near, from.distance_to(hit["position"]))
+			wide += near
+		least = minf(least, wide)
+	return least
+
+func run() -> void:
+	for i in 8:
+		await physics_frame
+	var v := game.valley as Caverna
+	print("montagem da decoracao: %d ms" % v.times[&"_decor"])
+	var kinds := {}
+	var tris := 0
+	var draws := 0
+	for e: Array in v.pieces:
+		var o: Node = e[0]
+		if String(o.name).begins_with("c1_"):
+			kinds[String(o.name).trim_suffix("_a").trim_suffix("_b")] = true
+			for m: Node in K1Decor._meshes(o):
+				draws += 1
+				if m is MultiMeshInstance3D:
+					var mm := (m as MultiMeshInstance3D).multimesh
+					tris += mm.instance_count * mm.mesh.get_faces().size() / 3
+				else:
+					tris += (m as MeshInstance3D).mesh.get_faces().size() / 3
+	print("C1: %d tipos %s, %d desenhos, %d triangulos a mais" % [kinds.size(), kinds.keys(), draws, tris])
+	check(kinds.size() >= 4 and kinds.size() <= 12, "C1: ate 12 tipos de objeto")
+	var least := 99.0
+	for i in CaveDecor.C1_PATH.size() - 1:
+		least = minf(least, free_width(CaveDecor.C1_PATH[i], CaveDecor.C1_PATH[i + 1], v))
+	check(least >= 1.5, "C1: passagem continua livre (ponto mais justo: %.2f m)" % least)
+	print("%d falhas" % fails)
+	quit(fails)

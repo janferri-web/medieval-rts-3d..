@@ -54,6 +54,8 @@ var see := PackedFloat32Array()  # por quadrado de 4 m: regioes que se ve dali
 var see_w := 0
 var region := PackedByteArray()
 var showing := ALL
+var air_env: Environment
+var decor: CaveDecor
 
 
 func _init() -> void:
@@ -75,7 +77,7 @@ func _init() -> void:
 func _build() -> void:
 	gates = [[Vector3(0, 14.5, 121.5), 2.6, "abrigo", "entrada_fora"], [Vector3(0, 3.0, -146.5), 2.4, "abrigo", "saida_fora"]]
 	arrivals = {"entrada": [Vector3(0, 14.1, 115.5), PI], "saida": [Vector3(0, 2.75, -141.0), 0.0]}
-	for step: Callable in [_environment, _rock, _water, _mine, _prison, _bridges, _sanctuary, _torches]:
+	for step: Callable in [_environment, _rock, _water, _mine, _prison, _bridges, _sanctuary, _torches, _decor]:
 		var t0 := Time.get_ticks_msec()
 		var had := get_child_count()
 		step.call()
@@ -116,14 +118,14 @@ func _environment() -> void:
 	e.ambient_light_color = Color(0.86, 0.88, 0.95)
 	e.ambient_light_energy = 0.55
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	air_env = e
 	var we := WorldEnvironment.new()
 	we.environment = e
 	add_child(we)
 	# uma lampada por salao, com o tom de cada regiao
 	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(1.0, 0.95, 0.82), 2.6], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.8, 0.58), 2.4], [Vector3(0, 18, 12), 28.0, Color(0.83, 0.7, 1.0), 2.4],
 		[Vector3(56, 15.5, 50), 24.0, Color(1.0, 0.83, 0.66), 2.0], [Vector3(61, 15, 12), 30.0, Color(0.7, 0.83, 1.0), 2.4], [Vector3(-60, 13, 2), 26.0, Color(0.9, 0.85, 0.75), 1.7],
-		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.76, 1.0), 2.8],
-		[Vector3(1, 17.5, 101), 22.0, Color(1.0, 0.92, 0.8), 1.4]]:
+		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.76, 1.0), 2.8]]:
 		var o := OmniLight3D.new()
 		o.position = l[0]
 		o.omni_range = l[1]
@@ -371,6 +373,10 @@ func _torches() -> void:
 	torches.visible = false  # fogo entra com a decoracao
 
 
+func _decor() -> void:
+	decor = CaveDecor.new(self)
+
+
 # ------------------------------------------------------------------ jogo
 
 ## So desenha os saloes que a camera pode ver de onde esta (colisao fica sempre).
@@ -378,6 +384,7 @@ func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		show_from(cam.global_position)
+		air_env.ambient_light_energy = CaveDecor.ambient(cam.global_position)
 
 
 func seen_from(p: Vector3) -> int:
