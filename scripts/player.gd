@@ -76,6 +76,12 @@ const VAULT_TO := 1.55
 const VAULT_SPEED := 1.35
 const VAULT_FACE := 1.45  # na animacao, a face do obstaculo fica aqui na frente
 const NO_SWORD := [State.SWIM, State.HANG, State.CLIMB, State.VAULT]  # maos ocupadas
+## Nestes estados a espada pode continuar guardada; qualquer outro (ataque,
+## defesa, tecnica, levar golpe) a puxa na hora.
+const SHEATH_OK := [State.MOVE, State.DODGE, State.AIR, State.LAND, State.SLIDE, State.DEAD, State.SCARED,
+	State.PICKUP, State.JUMP_PREP, State.HARD_LAND, State.ROLL_LAND, State.SWIM, State.HANG, State.CLIMB, State.VAULT]
+const SHEATH_KEEP := 1.0  # segundos no chao ate a espada voltar para a mao
+const FIGHT_NEAR := 7.0  # com inimigo perto, um pulo comum nao guarda a espada
 
 ## Golpes: animacao, velocidade, recuperacao, proximo com □ (next) e com △ (tri),
 ## avanco (m), forca. start/end recortam um trecho da animacao. body = golpe de
@@ -185,6 +191,7 @@ var water := Callable()
 var water_y := 0.0
 var diving := false
 var breath := BREATH_MAX
+var hands_free := 0.0  # tempo que a espada ainda fica guardada (parkour e agua)
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
 var _swim_pitch := 0.0
 ## Pulo e queda
@@ -399,6 +406,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= GRAVITY * delta
 		move_and_slide()
 	_pose_model()
+	_update_hands(delta)
 	_update_item(delta)
 	trail.add_sample(samurai.blade_base(), samurai.blade_tip())
 
@@ -450,6 +458,9 @@ func _enter(s: State) -> void:
 		samurai.hold_prop(null)
 		_set_throw_mode(throw_mode)  # a arma volta para a mao
 	var left_water := state == State.SWIM and s != State.SWIM
+	if state in NO_SWORD and s not in NO_SWORD:
+		hands_free = SHEATH_KEEP
+	var draw := hands_free > 0.0 and s not in SHEATH_OK
 	var was_parkour := state in [State.HANG, State.CLIMB, State.VAULT]
 	state = s
 	state_time = 0.0
@@ -463,6 +474,9 @@ func _enter(s: State) -> void:
 		samurai.anim.speed_scale = 1.0
 		samurai.set_swim_sheath(false)
 		_set_throw_mode(throw_mode)  # a arma volta para a mao
+	if draw:
+		hands_free = 0.0
+		_set_throw_mode(throw_mode)
 
 
 func _take(button: String) -> bool:
@@ -2008,8 +2022,57 @@ func equip(id: String) -> void:
 ## Troca rapida: arma de arremesso na mao (katana guardada) ou katana na mao.
 func _set_throw_mode(on: bool) -> void:
 	throw_mode = on and equipped != ""
-	samurai.set_sword_in_hand(not throw_mode and state not in NO_SWORD)
-	samurai.show_item(throw_mode and state not in NO_SWORD)
+	var busy := state in NO_SWORD or hands_free > 0.0
+	samurai.set_sword_in_hand(not throw_mode and not busy)
+	samurai.show_item(throw_mode and not busy)
+
+
+## Guarda a espada antes de agarrar ou de cair na agua, e a devolve depois.
+func _update_hands(delta: float) -> void:
+	if state not in SHEATH_OK or state in NO_SWORD or state in [State.PICKUP, State.DEAD]:
+		return
+	if _needs_hands():
+		var fresh := hands_free <= 0.0
+		hands_free = SHEATH_KEEP
+		if fresh:
+			_set_throw_mode(throw_mode)
+	elif hands_free > 0.0 and is_on_floor():
+		hands_free -= delta
+		if hands_free <= 0.0:
+			_set_throw_mode(throw_mode)
+
+
+func _needs_hands() -> bool:
+	var fwd := forward()
+	var p := global_position
+	var going := move_input.length() > 0.3
+	if state == State.JUMP_PREP or (state == State.AIR and state_time > 0.12):  # descer um degrau nao conta
+		if not _foe_near():
+			return true
+		# no meio da luta, so se for mesmo agarrar uma parede
+		var wall := _ray(p + Vector3(0, 1.5, 0), p + Vector3(0, 1.5, 0) + fwd * 1.3)
+		if going and not wall.is_empty() and fwd.dot(-(wall["normal"] as Vector3)) > 0.7:
+			return true
+	if state == State.MOVE and going and loco_anim in ["Jog_Fwd", "Sprint"]:
+		# correndo para um muro baixo: vai passar por cima
+		var from := p + Vector3(0, 0.5, 0)
+		var low := _ray(from, from + fwd * 2.4)
+		if not low.is_empty() and fwd.dot(-(low["normal"] as Vector3)) > 0.8 and _ray(from + Vector3(0, 0.95, 0), from + Vector3(0, 0.95, 0) + fwd * 3.0).is_empty():
+			return true
+	if water.is_valid() and (going or state == State.AIR):
+		# agua funda logo a frente ou embaixo
+		for d: float in [1.6, 2.6, 4.0]:
+			if not is_nan(float(water.call(p + fwd * (1.0 if going else 0.0) - Vector3(0, d, 0)))):
+				return true
+	return false
+
+
+func _foe_near() -> bool:
+	for t in targets:
+		if is_instance_valid(t) and (t as Node3D).global_position.distance_to(global_position) < FIGHT_NEAR:
+			if not (t is Enemy) or (not t.is_dead() and t.is_fighting()):
+				return true
+	return false
 
 
 ## □, △, defesa e Queda do Oni precisam da espada: guarda a arma de arremesso.
@@ -2030,7 +2093,7 @@ func _update_item(delta: float) -> void:
 	if equipped == "":
 		return
 	var n := int(ammo.get(equipped, 0))
-	samurai.show_item(throw_mode and n > 0 and state != State.PICKUP and state not in NO_SWORD and not (state == State.THROW and throw_released) and state != State.DEAD)
+	samurai.show_item(throw_mode and n > 0 and state != State.PICKUP and state not in NO_SWORD and hands_free <= 0.0 and not (state == State.THROW and throw_released) and state != State.DEAD)
 	if auto_refill and n == 0:
 		refill_wait += delta
 		if refill_wait > 2.5:

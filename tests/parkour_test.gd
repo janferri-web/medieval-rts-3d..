@@ -155,6 +155,7 @@ func run() -> void:
 	c.move = Vector2.ZERO
 	await wait(0.6)
 	check(p.global_position.z > z0 + 0.6 and p.is_on_floor(), "cai do outro lado (z=%.2f, muro em %.2f)" % [p.global_position.z, z0])
+	await wait(0.8)
 	check(p.samurai.sword_in_hand, "katana de volta na mao")
 
 	# --- muro de 2,2 m: pula e sobe direto
