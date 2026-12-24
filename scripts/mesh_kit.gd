@@ -7,6 +7,7 @@ extends RefCounted
 var v := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()
+var mat: Material  # vazio = o material liso de sempre
 var uv := PackedVector2Array()
 var tan := PackedFloat32Array()
 var xf := Transform3D.IDENTITY  # aplicado a tudo que for desenhado
@@ -118,5 +119,5 @@ func mesh() -> ArrayMesh:
 	arr[Mesh.ARRAY_TANGENT] = tan
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, MapMaterials.build())
+	m.surface_set_material(0, mat if mat else MapMaterials.build())
 	return m

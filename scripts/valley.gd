@@ -316,6 +316,10 @@ func _cut_cell(q: Array, v: PackedVector3Array, n: PackedVector3Array, c: Packed
 					ix.append_array(t)
 
 
+func _ground_mat() -> Material:
+	return MapMaterials.terrain()
+
+
 func _surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array) -> MeshInstance3D:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -325,7 +329,7 @@ func _surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray,
 	arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, MapMaterials.terrain())
+	m.surface_set_material(0, _ground_mat())
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	return mi

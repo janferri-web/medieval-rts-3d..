@@ -294,15 +294,47 @@ vec3 srgb(vec3 c) {
 ## reflexos do sol na agua).
 const FLAT_BUILD := FLAT_HEAD + RiverProps.CAUSTIC + """
 uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2DArray tex_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float bed = 0.0;
+// detail = 1: pedra, telha, madeira e reboco por cima da cor lisa (vila ao ar
+// livre). Casa em que se entra: dentro da caixa "room" fica liso.
+uniform float detail = 0.0;
+uniform mat4 room_inv;
+uniform vec3 room_half = vec3(0.0);
 varying vec3 wpos;
+varying flat float layer;
 void vertex() {
 	wn = MODEL_NORMAL_MATRIX * NORMAL;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	layer = COLOR.a > 0.95 ? -1.0 : floor(COLOR.a * 10.0 + 0.5);
 }
 void fragment() {
 	vec3 n = normalize(wn);
 	ALBEDO = srgb(COLOR.rgb) * side(n);
+	float rough = 1.0;
+	float k = detail * step(0.06, wpos.y) * step(0.0, layer) * step(layer, 8.5);
+	if (room_half.x > 0.0) {
+		vec3 q = (room_inv * vec4(wpos, 1.0)).xyz;
+		if (abs(q.x) < room_half.x && abs(q.z) < room_half.z && q.y < room_half.y) {
+			k = 0.0;
+		}
+	}
+	if (k > 0.5) {
+		vec4 c = texture(tex_color, vec3(UV, layer));
+		vec4 t = texture(tex_normal, vec3(UV, layer));
+		float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11)) / 0.235;
+		float big = texture(tex_color, vec3(UV * 0.13 + 0.37, layer)).a;
+		ALBEDO *= mix(1.0, clamp(lum, 0.35, 1.7), layer == 1.0 ? 0.25 : (layer == 2.0 ? 0.4 : 0.8)) * mix(0.82, 1.14, big);
+		if (layer == 4.0 || layer == 5.0) {  // escorridos e sujeira nas paredes
+			float u = abs(n.x) > abs(n.z) ? wpos.z : wpos.x;
+			float drip = texture(tex_color, vec3(u * 0.23, wpos.y * 0.022, 3.0)).a;
+			ALBEDO *= 1.0 - (1.0 - smoothstep(0.3, 0.6, abs(n.y))) * smoothstep(0.45, 0.78, drip) * 0.3;
+		}
+		ALBEDO *= 0.9;
+		NORMAL_MAP = vec3(t.rg, 1.0);
+		NORMAL_MAP_DEPTH = 0.9;
+		rough = t.b;
+	}
 	if (bed * step(wpos.y, 0.06) > 0.5) {
 		vec2 uv = abs(n.y) > 0.6 ? wpos.xz : vec2(abs(n.x) > abs(n.z) ? wpos.z : wpos.x, wpos.y);
 		vec4 g = texture(tex_color, vec3(uv * 0.5, 5.0));
@@ -311,11 +343,13 @@ void fragment() {
 		vec3 wet = ALBEDO * (0.45 + g.a * 0.75);
 		ALBEDO = mix(wet, vec3(0.035, 0.055, 0.018) * (0.6 + a), slime * 0.8) * (1.0 + caustic(wpos.xz + wpos.y * 0.4) * 0.8 * clamp(n.y + 0.5, 0.0, 1.0));
 	}
-	ROUGHNESS = 1.0;
+	ROUGHNESS = rough;
 }
 """
 const FLAT_TERRAIN := FLAT_HEAD + RiverProps.CAUSTIC + """
 uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2DArray tex_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float detail = 0.0;  // grama, terra, calcamento e rocha na vila
 uniform float bed = 0.0;
 varying vec3 wpos;
 void vertex() {
@@ -329,6 +363,49 @@ void fragment() {
 	c = mix(c, vec3(0.49, 0.45, 0.39), smoothstep(0.47, 0.53, COLOR.g));
 	c = mix(c, vec3(0.48, 0.44, 0.39), smoothstep(0.27, 0.3, 1.0 - n.y));
 	ALBEDO = srgb(c) * side(n);
+	float rough = 1.0;
+	if (detail > 0.5 && wpos.y > 0.3) {
+		vec2 p = wpos.xz;
+		vec2 dx = dFdx(p);
+		vec2 dy = dFdy(p);
+		float macro = texture(tex_color, vec3(p * 0.021, 0.0)).a * 0.6 + texture(tex_color, vec3(p * 0.0061, 3.0)).a * 0.4;
+		// camada, escala e brilho medio de cada chao
+		float lay = 0.0;
+		float sc = 0.36;
+		float mid = 0.247;
+		float amount = 0.7;
+		if (1.0 - n.y > 0.45) {
+			lay = 2.0;
+			sc = 0.16;
+			mid = 0.329;
+		} else if (COLOR.g > 0.5) {  // ruas e praca; perto da agua, seixos
+			lay = wpos.y > 1.9 ? 10.0 : 11.0;
+			sc = wpos.y > 1.9 ? 0.5 : 0.6;
+			mid = wpos.y > 1.9 ? 0.174 : 0.202;
+			amount = 0.85;
+		} else if (COLOR.r > 0.5) {
+			lay = 1.0;
+			sc = 0.4;
+			mid = 0.172;
+			amount = 0.9;
+		}
+		vec4 g;
+		vec3 nt;
+		if (lay == 2.0) {  // barranco: pelo lado mais de frente, sem esticar
+			bool sx = abs(n.x) > abs(n.z);
+			vec2 uv = (sx ? vec2(wpos.z, -wpos.y) : vec2(wpos.x, -wpos.y)) * sc;
+			g = texture(tex_color, vec3(uv, lay));
+			nt = texture(tex_normal, vec3(uv, lay)).rgb;
+		} else {
+			g = textureGrad(tex_color, vec3(p * sc, lay), dx * sc, dy * sc);
+			nt = textureGrad(tex_normal, vec3(p * sc, lay), dx * sc, dy * sc).rgb;
+		}
+		float lum = dot(g.rgb, vec3(0.3, 0.59, 0.11)) / mid;
+		ALBEDO *= mix(1.0, clamp(lum, 0.35, 1.8), amount) * (0.72 + 0.56 * macro);
+		rough = nt.b;
+		vec2 bend = (nt.rg * 2.0 - 1.0) * (1.0 - smoothstep(25.0, 70.0, length(VERTEX)));
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + vec3(bend.x, 0.0, -bend.y)), 0.0)).xyz);
+	}
 	if (bed * step(wpos.y, 0.3) > 0.5) {
 		vec2 p = wpos.xz;
 		vec4 peb = texture(tex_color, vec3(p * 0.42, 11.0));
@@ -343,7 +420,7 @@ void fragment() {
 		b *= 1.0 + caustic(p + wpos.y * 0.4) * 0.75 * smoothstep(0.0, -0.5, wpos.y);
 		ALBEDO = mix(ALBEDO, b, smoothstep(0.3, -0.15, wpos.y));
 	}
-	ROUGHNESS = 1.0;
+	ROUGHNESS = rough;
 }
 """
 const FLAT_ROCKS := FLAT_HEAD + """
@@ -445,6 +522,25 @@ static func build() -> ShaderMaterial:
 
 static func terrain() -> ShaderMaterial:
 	return _shader("terreno", TERRAIN)
+
+
+## Copia de um material liso com o desenho das texturas ligado (vila do Abrigo).
+static func village(base: ShaderMaterial) -> ShaderMaterial:
+	var key := "vila_%s" % base.get_instance_id()
+	if not _cache.has(key):
+		var m := base.duplicate() as ShaderMaterial
+		m.set_shader_parameter("detail", 1.0)
+		m.set_shader_parameter("bed", 1.0)
+		_cache[key] = m
+	return _cache[key]
+
+
+## O mesmo para uma casa em que se entra: por dentro da caixa continua liso.
+static func village_house(inv: Transform3D, half: Vector3) -> ShaderMaterial:
+	var m := village(build()).duplicate() as ShaderMaterial
+	m.set_shader_parameter("room_inv", inv)
+	m.set_shader_parameter("room_half", half)
+	return m
 
 
 static func foliage() -> ShaderMaterial:

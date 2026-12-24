@@ -92,6 +92,12 @@ func run() -> void:
 		await fly("v4_do_cais", Vector3(-59, 6.0, 1.5), Vector3(-8, 13, -24))
 		await fly("v5_do_pasto", Vector3(-46, 63, -106), Vector3(40, 10, -30))
 		await fly("v7_rochas", Vector3(-6, 34, 2), Vector3(14, 12, -66))
+		await fly("vv1_cais", Vector3(-35.0, 5.4, 4.5), Vector3(-12, 2.6, -5))
+		await fly("vv2_cargas", Vector3(-57.5, 5.2, 3.8), Vector3(-52, 2.6, -2.5))
+		await fly("vv3_portao", Vector3(3.0, 5.4, 6.5), Vector3(-0.6, 6.0, -8))
+		await fly("vv4_ponte", Vector3(1.6, 8.6, 36), Vector3(-1.2, 5.4, 16))
+		await fly("vv5_arcos", Vector3(15, 3.0, 30), Vector3(1, 4.2, 20))
+		await fly("vv6_trapiche", Vector3(-41.0, 4.6, 10.5), Vector3(-49, 1.8, 3.0))
 		await fly("v8_rochas_leste", Vector3(112, 34, 8), Vector3(66, 14, -58))
 		await fly("v6_lado", Vector3(150, 40, 50), Vector3(20, 14, -50))
 	if "a" in want:

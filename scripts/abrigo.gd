@@ -122,7 +122,7 @@ func _init() -> void:
 
 func _build() -> void:
 	noise.seed = 33
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor, _street_life]:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
@@ -478,6 +478,7 @@ func _border() -> Array:
 ## para a borda do pasto. Fora da gruta e um paredao reto com barrigas.
 func _cliff() -> void:
 	var k := MeshKit.new()
+	k.mat = _town()
 	var faces := PackedVector3Array()
 	var cols: Array = []
 	var rim := _border()
@@ -684,6 +685,7 @@ func _outcrops() -> void:
 	const LEVELS := [0.0, 0.16, 0.34, 0.4, 0.62, 0.7, 0.9, 1.0]
 	const INSET := [0.0, 0.03, 0.05, 0.14, 0.17, 0.27, 0.31, 0.4]  # degraus da rocha
 	var k := MeshKit.new()
+	k.mat = _town()
 	var faces := PackedVector3Array()
 	for o: Array in ROCKS:
 		var c := Vector2(o[0], -o[1])
@@ -826,12 +828,22 @@ func _rock_dist(x: float, z: float) -> float:
 
 # ------------------------------------------------------------------ vila
 
+## Obra ao ar livre: a cor lisa de sempre com o desenho da textura por cima.
+func _town() -> Material:
+	return MapMaterials.village(MapMaterials.build())
+
+
+func _ground_mat() -> Material:
+	return MapMaterials.village(MapMaterials.terrain())
+
+
 func _village() -> void:
 	var kits := {}
 	var kit := func(x: float, z: float) -> MeshKit:
 		var key := Vector2i(floori(x / 40.0), floori(z / 40.0))
 		if not kits.has(key):
 			kits[key] = MeshKit.new()
+			(kits[key] as MeshKit).mat = _town()
 		return kits[key]
 	rng.seed = 5
 	for i in HOUSES.size():
@@ -840,6 +852,8 @@ func _village() -> void:
 		if OPENED.has(i):
 			var o: Array = OPENED[i]
 			var m := Homes.make(self, at, "casa_%d" % i, Vector2(h[2], h[3]))
+			# textura so por fora: o interior fica como foi aprovado
+			m.k.mat = MapMaterials.village_house(at.affine_inverse(), Vector3(h[2] / 2.0 - Homes.T + 0.03, Homes.H0 + Homes.H1 + 0.7, h[3] / 2.0 - Homes.T + 0.03))
 			m.home(o[0], o[1], o[2] != null)
 			if o[2] != null:
 				m.cellar("porao_%d" % i, Homes.DEEP - 0.3, o[2])
@@ -1319,17 +1333,23 @@ func _fountain(k: MeshKit) -> void:
 	_solid_round(p, 3.6, 1.1)
 
 
+## Altura do tabuleiro da ponte em z (vai de -1 a WIDE + 6).
+static func bridge_top(z: float) -> float:
+	var u := (z + 1.0) / (WIDE + 7.0)
+	return lerpf(QUAY + 0.06, 3.45, u) + 3.4 * smoothstep(0.0, 0.42, u) * smoothstep(0.0, 0.42, 1.0 - u)
+
+
 ## Ponte de pedra: cinco arcos, da mata ate o portao.
 func _bridge() -> void:
 	const HW := 3.6
 	const N := 5
 	var k := MeshKit.new()
+	k.mat = _town()
 	var faces := PackedVector3Array()
 	var z0 := -1.0
 	var z1 := WIDE + 6.0
 	var top := func(z: float) -> float:
-		var u: float = (z - z0) / (z1 - z0)
-		return lerpf(QUAY + 0.06, 3.45, u) + 3.4 * smoothstep(0.0, 0.42, u) * smoothstep(0.0, 0.42, 1.0 - u)
+		return Abrigo.bridge_top(z)
 	var span := WIDE / N
 	var zs := PackedFloat32Array()
 	for i in 47:
@@ -1376,6 +1396,12 @@ func _bridge() -> void:
 	Underground._collide(body, faces)
 
 
+func _street_life() -> void:
+	var d := VillageDecor.new()
+	add_child(d)
+	d.setup(self)
+
+
 # ------------------------------------------------------------------ dentro do rio
 
 var boulders: Array = []  # pedras grandes do leito: [lugar, meia largura, giro]
@@ -1400,6 +1426,7 @@ const ENDS := [-121.0, 147.0]  # cercas de toras que fecham o rio
 
 func _river() -> void:
 	var k := MeshKit.new()
+	k.mat = _town()
 	for s: Array in STAIRS:
 		_water_stairs(k, s[0], s[1])
 	_ship()
@@ -1557,6 +1584,7 @@ func stone_near(p: Vector3) -> float:
 
 func _pasture() -> void:
 	var k := MeshKit.new()
+	k.mat = _town()
 	var at := Transform3D(Basis(Vector3.UP, 0.15), Vector3(16, ground(16, -133), -133))
 	_casa(k, at, 13.0, 8.0, 5.0, true)
 	var prev := Vector3.ZERO
