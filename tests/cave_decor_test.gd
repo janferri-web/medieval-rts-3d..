@@ -40,7 +40,16 @@ func run() -> void:
 		await physics_frame
 	var v := game.valley as Caverna
 	print("montagem da decoracao: %d ms" % v.times[&"_decor"])
-	for room: String in ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"]:
+	var groups: Dictionary = v.decor.groups
+	var want := [[true, true, false, true], [false, false, true, true], [false, false, false, true], [false, false, false, false]]
+	var right := true
+	for state in 4:
+		v.decor.set_state(state)
+		var got := ["conselheiro", "presa", "solta", "preso"].map(func(k): return (groups[k] as Node3D).visible)
+		right = right and got == want[state]
+	check(right, "os quatro estados ligam e desligam o certo (nunca duas Aranhas)")
+	v.decor.set_state(0)
+	for room: String in ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13"]:
 		var kinds := {}
 		var tris := 0
 		var draws := 0

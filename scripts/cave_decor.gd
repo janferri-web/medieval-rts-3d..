@@ -485,6 +485,7 @@ var cells := {}  # quadrado de 2 m -> triangulos
 var stone: ShaderMaterial
 var loose: ShaderMaterial
 var rock_mats: Array[ShaderMaterial] = []  # recebem fendas e marcas no fim
+var groups := {}  # o que muda com a historia: nome -> no (ver set_state)
 var cracks := PackedVector3Array([Vector3(0, -99, 0), Vector3(0, -99, 0), Vector3(0, -99, 0), Vector3(0, -99, 0)])
 var rock_base: ShaderMaterial  # calcario das formacoes
 
@@ -504,6 +505,8 @@ func _init(cave: Caverna) -> void:
 	_c9()
 	_c11()
 	_c12()
+	_c13()
+	set_state(0)
 	for m in rock_mats:
 		m.set_shader_parameter("crack", cracks)
 		m.set_shader_parameter("rut", PackedVector2Array(RUTS))
@@ -1925,14 +1928,18 @@ func _c5() -> void:
 	var deep: Vector3 = back.call(51.5, 1.0, 0.8)
 	var seat := Vector3(51.45, floor_at(51.45, deep.z - 0.55) + 0.028, deep.z - 0.33)
 	var face := Basis(Vector3.UP, PI + 0.2)  # olhando para o corredor, meio de lado
+	var first := v.pieces.size()
 	_put("c5_prisioneiro", Transform3D(face, seat), BIT)
+	_hold("preso", first)
 	var wrists := [seat + face * Vector3(0.314, 0.317, 0.295), seat + face * Vector3(-0.256, 0.611, 0.443)]
 	var i := 0
 	for wrist: Vector3 in wrists:
 		var out := 1.0 if wrist.x > seat.x else -1.0
 		var spot: Vector3 = back.call(seat.x + out * 0.92, 1.0, wrist.y - Y + 0.55)
 		var hook := _ring_at("c5_argola_%d" % i, spot, Vector3(0, 0, -1), BIT)
+		var chain := v.pieces.size()
 		_chain("c5_corrente_%d" % i, hook, wrist + Vector3(out * 0.045, -0.02, 0.03), 0.22, BIT, seat.y)
+		_hold("preso", chain)
 		i += 1
 	# o coletor a um lado, com a linha de luz ate a junta da parede
 	var cz := deep.z - 1.25
@@ -2437,6 +2444,7 @@ func _c9() -> void:
 
 	# o Conselheiro, de pe no eixo da ponte
 	var boss := Vector3(0.0, floor_y + 0.05, -123.0)
+	var first := v.pieces.size()
 	_put("c9_conselheiro", Transform3D(Basis.IDENTITY, boss), BIT)
 	# corpo a parte: e um personagem, quem assumir a luta remove este no
 	var body := StaticBody3D.new()
@@ -2471,6 +2479,8 @@ func _c9() -> void:
 	arm.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_ribbon(arm, [boss + Vector3(-0.305, 1.13, 0.035), boss + Vector3(-0.318, 1.03, 0.06), boss + Vector3(-0.322, 0.95, 0.085)], 0.018)
 	_mesh_at("c9_conselheiro_3", arm.commit(), Transform3D.IDENTITY, BIT, pulse)
+	_light(boss + Vector3(0.8, 2.9, 2.2), Color(1.0, 0.70, 0.38), 1.5, 6.5, BIT)  # ambar no rosto
+	_hold("conselheiro", first)
 	for i in 4:  # encaixes para os apendices da transformacao (parte futura)
 		var mark := Marker3D.new()
 		mark.name = "c9_encaixe_%d" % i
@@ -2503,6 +2513,7 @@ func _c9() -> void:
 	var turn := Basis(Vector3.RIGHT, deg_to_rad(78.0))
 	var seat := Vector3(0.0, 15.2, maxf(back + 0.6, -137.5))
 	var spider := Transform3D(turn.scaled(Vector3.ONE * 1.18), seat)
+	first = v.pieces.size()
 	_put("c9_aranha_ametista", spider, BIT)
 	var knees := [Vector3(-1.475, 2.854, 2.100), Vector3(-2.110, 3.195, 1.577), Vector3(-2.448, 3.564, 0.285), Vector3(-2.753, 4.207, -1.411),
 			Vector3(1.392, 2.889, 2.095), Vector3(2.071, 3.052, 1.546), Vector3(2.526, 3.561, 0.273), Vector3(2.940, 4.014, -1.576)]
@@ -2517,6 +2528,7 @@ func _c9() -> void:
 		var anchor := hit(from, (away.normalized() * 1.0 + Vector3(0, 0, -0.45)).normalized(), 16.0)
 		_chain("c9_corrente_%d" % i, anchor, joint, 0.35, BIT, -INF, 3.0)
 		_ring_at("c9_corrente_%d" % (i + 20), anchor, Vector3(0, 0, 1), BIT)
+	_light(Vector3(-2.0, 17.0, seat.z + 7.5), Color(0.55, 0.72, 1.0), 2.2, 13.0, BIT)  # frio no dorso
 
 	# o fluxo: da Aranha aos coletores e deles ao broche
 	var st := SurfaceTool.new()
@@ -2534,6 +2546,13 @@ func _c9() -> void:
 		_ribbon(st, a, 0.09)
 		_ribbon(st, b, 0.035)
 	_mesh_at("c9_coletor_9", st.commit(), Transform3D.IDENTITY, BIT, pulse)
+	_hold("presa", first)
+	# solta: a mesma Aranha no meio da arena, apagada ate a primeira vitoria
+	first = v.pieces.size()
+	var loose_at := Vector3(0.0, floor_y + 0.67, -117.0)
+	_put("c9_aranha_ametista", Transform3D(Basis.IDENTITY, loose_at), BIT, "c9_aranha_ametista_9")
+	_light(loose_at + Vector3(-2.0, 6.0, 3.0), Color(0.55, 0.72, 1.0), 1.8, 12.0, BIT)
+	_hold("solta", first)
 
 	# braseiros em pares; a chama e a do proprio jogo (sem luz propria)
 	var fire := Torches.new()
@@ -2571,8 +2590,6 @@ func _c9() -> void:
 			gems.append(Transform3D(Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(long * 0.16, long, long * 0.16)), foot + side + Vector3.UP * rng.randf_range(-0.1, 0.25)))
 	_scatter("c9_cristais", _crystal(), gems, gem, 70.0, BIT)
 
-	_light(boss + Vector3(0.8, 2.9, 2.2), Color(1.0, 0.70, 0.38), 1.5, 6.5, BIT)  # ambar no rosto
-	_light(Vector3(-2.0, 17.0, seat.z + 7.5), Color(0.55, 0.72, 1.0), 2.2, 13.0, BIT)  # frio no dorso
 	var room := {"name": "c9", "mid": Vector2(0, -112), "half": Vector2(24.0, 24.0), "floor": 1.6, "bit": BIT, "high": 23.0,
 			"tops": 34, "curtains": 18, "bases": 34, "size": 1.5, "gravel": 260, "water": 0.3, "back_free": 0.75,
 			"hollow": Vector2(0, -112), "hollow_r": 18.2, "tint": Vector3(1.45, 1.35, 1.55)}
@@ -2585,9 +2602,7 @@ func _c11() -> void:
 	const BIT := 384  # visto do lago e do santuario
 	var mason := _mason()
 	v.bridge_mesh.material_override = mason
-	var deck := func(z: float) -> float:  # o mesmo arco da ponte
-		var t := clampf((-68.5 - z) / 30.0, 0.0, 1.0)
-		return 0.95 + 1.7 * sin(PI * t) + 0.4 * t
+	var deck := func(z: float) -> float: return v.bridge_height(z)
 	# dois postes antigos na chegada e a corrente de um lado so, ate o meio
 	for e: float in [-1.0, 1.0]:
 		var k := MeshKit.new()
@@ -2694,6 +2709,232 @@ func _c12() -> void:
 		var r := rng.randf_range(0.04, 0.16) * (2.4 if i % 41 == 0 else 1.0)
 		rocks.append(_rock_at(rng, Vector3(x, floor_at(x, z) + r * 0.2, z), r, 0.75))
 	_scatter("c12_pedras", _boulder(), rocks, loose, 45.0, BIT)
+
+
+# ------------------------------------------------------------------ C13
+
+## Pistas dos tuneis, so junto as paredes: [tipo, trecho do eixo, regioes].
+const HINTS := [
+	["minerio", [Vector2(-23, 65.5), Vector2(-31, 60), Vector2(-36, 57)], 6],
+	["minerio", [Vector2(-40, 40), Vector2(-33, 32.5)], 12],
+	["crosta", [Vector2(6, 38), Vector2(2, 30), Vector2(1.5, 24)], 10],
+	["crosta", [Vector2(-24, 20), Vector2(-16, 15)], 12],
+	["ferro", [Vector2(27, 62.5), Vector2(35, 56), Vector2(40, 52)], 18],
+	["ferro", [Vector2(73, 46), Vector2(77, 43), Vector2(76, 37)], 48],
+	["fios", [Vector2(-69, 27), Vector2(-64, 20), Vector2(-61, 14)], 68],
+	["fios", [Vector2(-55, -10), Vector2(-49, -17)], 192],
+	["agua", [Vector2(8, -14), Vector2(7, -17), Vector2(4, -23)], 136],
+	["agua", [Vector2(-42, -23.5), Vector2(-33, -29)], 192],
+	["agua", [Vector2(46, -21), Vector2(38, -27)], 160],
+]
+
+
+## Triangulos da rocha (de todas as regioes) perto dos pontos dados.
+func _survey_near(spots: Array, reach: float) -> void:
+	var want := {}
+	for q: Vector2 in spots:
+		for x in range(floori((q.x - reach) / 4.0), floori((q.x + reach) / 4.0) + 1):
+			for z in range(floori((q.y - reach) / 4.0), floori((q.y + reach) / 4.0) + 1):
+				want[Vector2i(x, z)] = true
+	tris = PackedVector3Array()
+	cells.clear()
+	for r in Caverna.REGIONS.size():
+		var faces := (v.pieces[r][0] as MeshInstance3D).mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var b := faces[i + 1]
+			var c := faces[i + 2]
+			if not want.has(Vector2i(floori((a.x + b.x + c.x) / 12.0), floori((a.z + b.z + c.z) / 12.0))):
+				continue
+			var at := tris.size()
+			tris.append(a)
+			tris.append(b)
+			tris.append(c)
+			for x in range(floori(minf(a.x, minf(b.x, c.x)) / 2.0), floori(maxf(a.x, maxf(b.x, c.x)) / 2.0) + 1):
+				for z in range(floori(minf(a.z, minf(b.z, c.z)) / 2.0), floori(maxf(a.z, maxf(b.z, c.z)) / 2.0) + 1):
+					var key := Vector2i(x, z)
+					if not cells.has(key):
+						cells[key] = PackedInt32Array()
+					cells[key].append(at)
+
+
+## Mancha irregular que acompanha a rocha; dir aponta para dentro dela.
+func _patch(st: SurfaceTool, rng: RandomNumberGenerator, center: Vector3, dir: Vector3, size: Vector2, color: Color) -> void:
+	const N := 8
+	var side := dir.cross(Vector3.FORWARD if absf(dir.y) > 0.9 else Vector3.UP).normalized()
+	var up := side.cross(dir)
+	var grid: Array = []
+	for i in N:
+		var row: Array = []
+		for j in N:
+			var t := Vector2(i, j) / (N - 1.0) * 2.0 - Vector2.ONE
+			var from := center + side * t.x * size.x * 0.5 + up * t.y * size.y * 0.5 - dir * 0.9
+			var far := hit(from, dir, 2.4)
+			var found := from.distance_to(far) < 2.35
+			var soft := clampf((1.0 - t.length()) * 1.5, 0.0, 1.0) * rng.randf_range(0.35, 1.0)
+			row.append([far - dir * 0.03, color.a * soft if found else 0.0, found])
+		grid.append(row)
+	for i in N - 1:
+		for j in N - 1:
+			for tri: Array in [[grid[i][j], grid[i][j + 1], grid[i + 1][j + 1]], [grid[i][j], grid[i + 1][j + 1], grid[i + 1][j]]]:
+				if not (tri[0][2] and tri[1][2] and tri[2][2]):
+					continue
+				var n := ((tri[2][0] - tri[0][0]) as Vector3).cross(tri[1][0] - tri[0][0]).normalized()
+				for c: Array in tri:
+					st.set_color(Color(color.r, color.g, color.b, c[1]))
+					st.set_normal(n)
+					st.add_vertex(c[0])
+
+
+func _patch_mat(rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.roughness = rough
+	m.metallic_specular = 0.9 if rough < 0.2 else 0.1
+	return m
+
+
+func _c13() -> void:
+	var spots: Array = []
+	for h: Array in HINTS:
+		var path: Array = h[1]
+		for i in path.size() - 1:
+			var a: Vector2 = path[i]
+			var b: Vector2 = path[i + 1]
+			for k in maxi(1, ceili(a.distance_to(b) / 2.6)):
+				var t := (k + 0.5) / maxi(1, ceili(a.distance_to(b) / 2.6))
+				var d := (b - a).normalized()
+				spots.append([h[0], a.lerp(b, t), Vector3(-d.y, 0.0, d.x), h[2]])
+	_survey_near(spots.map(func(x): return x[1]), 9.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1313
+	var lists := {}  # "tipo|regioes" -> [SurfaceTool ou lista, quantos]
+	var surface := func(key: String) -> SurfaceTool:
+		if not lists.has(key):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			lists[key] = st
+		return lists[key]
+	var group := func(key: String) -> Array:
+		if not lists.has(key):
+			lists[key] = []
+		return lists[key]
+	var n := 0
+	for spot: Array in spots:
+		var kind: String = spot[0]
+		var p: Vector2 = spot[1]
+		var bit: int = spot[3]
+		n += 1
+		for e: float in [1.0, -1.0]:
+			var out: Vector3 = spot[2] * e
+			var at := wall(p, out, 0.55)
+			var far := Vector2(at.x - p.x, at.z - p.y).length()
+			if far > 7.0 or far < 1.2:
+				continue
+			var foot := Vector3(at.x, 0.0, at.z) - out * 0.35
+			foot.y = floor_at(foot.x, foot.z)
+			match kind:
+				"minerio":  # po ocre no pe da parede e pedrinhas de minerio
+					_patch(surface.call("po|%d" % bit), rng, foot, Vector3.DOWN, Vector2(2.4, 2.4), Color(0.27, 0.165, 0.07, 0.55))
+					for i in 7:
+						var r := rng.randf_range(0.07, 0.2)
+						var q := foot + Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.7, 0.7))
+						q.y = floor_at(q.x, q.z) + r * 0.25
+						group.call("minerio|%d" % bit).append(_rock_at(rng, q, r, 0.95))
+						if i % 2 == 0:  # pontas douradas no minerio
+							var dir := Vector3(rng.randf_range(-0.8, 0.8), 1.0, rng.randf_range(-0.8, 0.8)).normalized()
+							group.call("ouro|%d" % bit).append(Transform3D(Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(r * 0.35, r * 1.25, r * 0.35)), q))
+				"crosta":  # ametista brotando da parede
+					var h := rng.randf_range(0.25, 1.5)
+					var base := wall(p, out, h)
+					_patch(surface.call("po_violeta|%d" % bit), rng, base, out, Vector2(1.3, 1.2), Color(0.07, 0.045, 0.14, 0.8))
+					for i in 11:
+						var q := base + out.cross(Vector3.UP) * rng.randf_range(-0.2, 0.2) + Vector3.UP * rng.randf_range(-0.16, 0.16)
+						var dir := (-out + Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.2, 0.9), rng.randf_range(-0.7, 0.7))).normalized()
+						var long := rng.randf_range(0.22, 0.6) * (1.0 if i else 1.4)
+						var back := hit(q - out * 0.8, out, 2.0)
+						group.call("crosta|%d" % bit).append(Transform3D(Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(long * 0.24, long, long * 0.24)), back + out * 0.04))
+				"ferro":  # ferrugem escorrida e uma argola com corrente
+					for i in 2:
+						var drip := wall(p + Vector2(spot[2].z, -spot[2].x) * rng.randf_range(-0.5, 0.5), out, rng.randf_range(0.8, 1.2))
+						_patch(surface.call("ferrugem|%d" % bit), rng, drip, out, Vector2(rng.randf_range(0.22, 0.4), rng.randf_range(1.2, 2.0)), Color(0.115, 0.045, 0.018, 0.75))
+					if (n + (1 if e > 0 else 0)) % 3 == 0:
+						var anchor := wall(p, out, 1.7)
+						var hook := _ring_at("c13_argola_%d" % (n * 2 + int(e > 0)), anchor - out * 0.02, -out, bit)
+						_chain("c13_argola_%d" % (n * 2 + int(e > 0) + 400), hook, hook - out * 0.12 + Vector3.DOWN * 1.05, 0.02, bit, -INF, 1.5)
+				"fios":  # poucos fios, mais densos perto do ninho
+					var top := wall(p, out, 3.3)
+					var st: SurfaceTool = surface.call("fios|%d" % bit)
+					for i in 3:
+						var low := wall(p + Vector2(spot[2].z, -spot[2].x) * rng.randf_range(-0.8, 0.8), out, rng.randf_range(1.2, 2.4))
+						_strand(st, top - out * 0.05, low - out * 0.05, 0.007, rng.randf_range(0.08, 0.22), -out)
+					_web(st, rng, wall(p, out, 2.6) - out * 0.18, -out, 1.1, 0.3, Vector2(0.2, PI * 0.9), 6)
+				"agua":  # pedra molhada, escura e lisa
+					var st: SurfaceTool = surface.call("agua|%d" % bit)
+					_patch(st, rng, foot - out * 0.15, Vector3.DOWN, Vector2(2.3, 2.6), Color(0.012, 0.024, 0.032, 0.88))
+					_patch(st, rng, wall(p, out, 0.8), out, Vector2(1.7, 1.7), Color(0.010, 0.020, 0.028, 0.7))
+					for i in 6:
+						var r := rng.randf_range(0.05, 0.14)
+						var q := foot + Vector3(rng.randf_range(-0.6, 0.6), 0.0, rng.randf_range(-0.6, 0.6))
+						q.y = floor_at(q.x, q.z) + r * 0.2
+						group.call("seixos|%d" % bit).append(_rock_at(rng, q, r, 0.6))
+	var gold := _plain(Color(0.78, 0.55, 0.18), 0.28, 0.55)
+	gold.emission_enabled = true
+	gold.emission = Color(0.07, 0.045, 0.01)
+	var gem := ShaderMaterial.new()
+	gem.shader = Shader.new()
+	gem.shader.code = CRYSTAL
+	var silk := _plain(Color(0.46, 0.45, 0.41), 0.6)
+	silk.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mats := {"po": _patch_mat(1.0), "po_violeta": _patch_mat(0.5), "ferrugem": _patch_mat(0.75), "agua": _patch_mat(0.08), "fios": silk}
+	var count := 0
+	for key: String in lists:
+		var kind := key.get_slice("|", 0)
+		var bit := int(key.get_slice("|", 1))
+		var name := "c13_%s_%d" % [kind, count]
+		count += 1
+		match kind:
+			"minerio":
+				_scatter(name, _boulder(), lists[key], loose, 40.0, bit)
+			"ouro":
+				_scatter(name, _crystal(), lists[key], gold, 30.0, bit)
+			"crosta":
+				_scatter(name, _crystal(), lists[key], gem, 45.0, bit)
+			"seixos":
+				_scatter(name, _pebble(), lists[key], loose, 40.0, bit)
+			_:
+				_mesh_at(name, (lists[key] as SurfaceTool).commit(), Transform3D.IDENTITY, bit, mats[kind])
+	# perto do santuario o ferro da lugar a bronze lavado nos postes da ponte
+	var bronze := _plain(Color(0.36, 0.30, 0.17), 0.42, 0.75)
+	for e: float in [-1.0, 1.0]:
+		for h: float in [0.45, 1.3]:
+			var band := BoxMesh.new()
+			band.size = Vector3(0.36, 0.08, 0.36)
+			_mesh_at("c13_bronze_%d" % int(e * 10 + h * 100), band, Transform3D(Basis.IDENTITY, Vector3(e * 2.55, v.bridge_height(-69.0) + h, -69.0)), 384, bronze)
+
+
+## Passa o que foi criado desde pieces[from] para um grupo da historia. O grupo
+## liga e desliga por cima do corte por regiao (que mexe em cada peca).
+func _hold(key: String, from: int) -> void:
+	if not groups.has(key):
+		var g := Node3D.new()
+		g.name = "estado_" + key
+		v.add_child(g)
+		groups[key] = g
+	for i in range(from, v.pieces.size()):
+		(v.pieces[i][0] as Node).reparent(groups[key], false)
+
+
+## Os quatro estados da ficha: 0 exploracao e primeira luta (o inicial),
+## 1 depois da primeira vitoria, 2 depois da segunda, 3 depois da libertacao.
+func set_state(state: int) -> void:
+	var on := {"conselheiro": state == 0, "presa": state == 0, "solta": state == 1, "preso": state < 3}
+	for key: String in on:
+		(groups[key] as Node3D).visible = on[key]
+	var body := v.get_node_or_null("c9_conselheiro_corpo")
+	if body:
+		(body.get_child(0) as CollisionShape3D).disabled = not on["conselheiro"]
 
 
 ## Claridade do ar: cai dentro dos ambientes ja decorados (chamado a cada quadro).

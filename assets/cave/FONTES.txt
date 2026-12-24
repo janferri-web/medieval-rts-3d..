@@ -1,2 +1,9 @@
 Pecas da Caverna de Ametista, feitas para este jogo no Blender
 (tools/cave_decor, com a oficina tools/k1/kit.py). A pedra usa as fotos que o mapa ja tinha.
+
+Pecas do santuario e fim da caverna (C9 a C13):
+c9_conselheiro e c9_aranha_ametista: modelos enviados pelo autor do projeto
+(originais em modelos_originais/caverna/com_esqueleto). Posados em pose fixa,
+sem esqueleto, por tools/cave_decor/pose.py.
+c9_estandarte, c9_braseiro, c9_simbolo.png: feitos para o projeto por
+tools/cave_decor/c9.py.

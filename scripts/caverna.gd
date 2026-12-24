@@ -348,6 +348,12 @@ func _bridges() -> void:
 
 
 ## Santuario: arena redonda de 30 m, pilares na borda e o portao no fundo.
+## Piso da ponte grande do santuario em z.
+func bridge_height(z: float) -> float:
+	var t := clampf((-68.5 - z) / 30.0, 0.0, 1.0)
+	return 0.95 + 1.7 * sin(PI * t) + 0.4 * t
+
+
 func _sanctuary() -> void:
 	var k := MeshKit.new()
 	for r: Array in [[15.0, 0.0], [14.2, 0.12], [9.0, 0.0], [8.4, 0.12], [3.2, 0.0], [2.8, 0.2]]:

@@ -172,6 +172,18 @@ func run() -> void:
 		await fly("z1_ponte", Vector3(1.0, 3.6, -64.5), Vector3(-0.8, 2.6, -90.0))
 		await fly("z2_bainha", Vector3(0.2, 4.1, -81.0), Vector3(2.3, 2.6, -83.2))
 		await fly("z3_portao", Vector3(0.0, 4.4, -125.0), Vector3(1.6, 4.2, -135.0))
+	if "j" in want:  # C13, os tuneis
+		cam.fov = 75.0
+		for q: Array in [["j1_minerio", -24.0, 65.0, -36.0, 57.0], ["j2_crosta", 4.5, 35.0, 1.0, 22.0], ["j3_ferro", 28.0, 62.5, 40.0, 52.0],
+				["j4_fios", -69.0, 27.0, -61.0, 13.0], ["j5_agua", 7.5, -13.0, 3.0, -25.0], ["j6_ferro2", 73.0, 46.0, 76.0, 35.0]]:
+			var from := Vector3(q[1], v.ground(q[1], q[2]) + 2.7, q[2])
+			await fly(q[0], from, Vector3(q[3], v.ground(q[3], q[4]) + 1.0, q[4]))
+	if "h" in want:  # C9 depois da primeira vitoria (Aranha solta)
+		v.decor.set_state(1)
+		cam.fov = 60.0
+		await fly("h1_da_ponte", Vector3(0.0, 5.2, -84.0), Vector3(0.0, 6.0, -125.0))
+		await fly("h2_arena", Vector3(-9.0, 5.5, -105.0), Vector3(1.0, 3.5, -118.0))
+		v.decor.set_state(0)
 	if "c" in want:
 		await at("c01_entrada", 0, 117, Vector2(6, 108))
 		await at("c02_gruta_solar", 1, 82, Vector2(-2, 50), INF, 0.1)
