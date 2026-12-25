@@ -11,6 +11,14 @@ const POSE := {
 	"katana": Vector3(12, 0, -52), "machado_do_leao": Vector3(6, -14, -28), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
 	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0), "perola_deusa_aguas": Vector3(20, 35, 0),
 }
+const GOODS_POSE := Vector3(18, 24, 0)  # os achados da bolsa, em pe
+## Achados que pedem outro angulo.
+const TURNED := {
+	"espada_velha": Vector3(20, 0, -48), "moeda_antiga": Vector3(52, 0, 0), "moedas": Vector3(40, -8, 0), "placa_armadura": Vector3(8, 24, 0),
+	"amuleto": Vector3(4, 16, 9), "mascara": Vector3(2, 24, 0), "leque_dama": Vector3(4, 12, 10), "carpa": Vector3(8, 28, 24), "ayu": Vector3(8, 28, 24),
+	"namazu": Vector3(22, 28, 24), "dourada": Vector3(8, 28, 24), "concha": Vector3(38, -24, 16), "madreperola": Vector3(38, 20, 0), "anel_rubi": Vector3(22, 34, 0),
+	"idolo_jade": Vector3(12, 32, 0), "calice": Vector3(16, 10, 0), "raiz_dourada": Vector3(8, 0, -14), "flor_lua": Vector3(20, 0, 0), "lagrima": Vector3(4, 24, 0),
+}
 
 var id := ""
 var zoom := 1.0
@@ -35,6 +43,8 @@ static func raw(item: String) -> Node3D:
 		m.metallic_specular = 0.45
 		mi.material_override = m
 		return ball
+	if Goods.ITEMS.has(item) or item == Goods.COINS:
+		return Goods.model(item)
 	if item == HERB:
 		var h := Loot.herb_mesh(14, 0.34)
 		(h.material_override as StandardMaterial3D).albedo_color = Color(0.42, 0.42, 0.42)  # a vitrine e bem mais clara que o mapa
@@ -43,7 +53,7 @@ static func raw(item: String) -> Node3D:
 
 
 static func pose(item: String) -> Basis:
-	var r: Vector3 = POSE[item]
+	var r: Vector3 = POSE.get(item, TURNED.get(item, GOODS_POSE))
 	return Basis(Vector3.BACK, deg_to_rad(r.z)) * Basis(Vector3.RIGHT, deg_to_rad(r.x)) * Basis(Vector3.UP, deg_to_rad(r.y))
 
 
@@ -100,13 +110,53 @@ static func lights(to: Node) -> void:
 		to.add_child(l)
 
 
+## Estudio dos achados: caixas de luz quentes que o ouro, a prata e as pedras refletem.
+static func studio(to: Node) -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type sky;
+float window(vec3 d, vec3 c, float size, float soft) { return smoothstep(size, size + soft, dot(d, normalize(c))); }
+void sky() {
+	vec3 c = mix(vec3(0.05, 0.045, 0.06), vec3(0.34, 0.33, 0.38), smoothstep(-0.5, 0.9, EYEDIR.y));
+	c += vec3(3.4, 2.9, 2.3) * window(EYEDIR, vec3(-0.7, 0.75, 0.6), 0.8, 0.08);
+	c += vec3(0.8, 1.1, 1.8) * window(EYEDIR, vec3(1.0, 0.25, 0.1), 0.82, 0.08);
+	c += vec3(1.6, 1.0, 0.5) * window(EYEDIR, vec3(0.2, -0.35, 1.0), 0.93, 0.05);
+	c += vec3(1.5) * window(EYEDIR, vec3(0.1, 0.8, -0.8), 0.86, 0.08);
+	COLOR = c;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	var we := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0, 0, 0, 0)
+	e.sky = Sky.new()
+	e.sky.sky_material = mat
+	e.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.86, 0.84, 0.95)
+	e.ambient_light_energy = 0.42
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_white = 1.6
+	we.environment = e
+	to.add_child(we)
+	for d: Array in [[Vector3(-0.75, -0.65, 0), Color(1, 0.93, 0.82), 2.3], [Vector3(-0.35, 2.5, 0), Color(0.5, 0.68, 1.0), 2.2], [Vector3(-0.5, -2.5, 0), Color(1.0, 0.8, 0.6), 1.5]]:
+		var l := DirectionalLight3D.new()
+		l.rotation = d[0]
+		l.light_color = d[1]
+		l.light_energy = d[2]
+		to.add_child(l)
+
+
 func show_item(item: String) -> void:
 	if item == id:
 		return
 	id = item
 	for c in get_children():
 		c.queue_free()
-	add_child(fitted(item, SIZE * (0.5 if Materials.ITEMS.has(item) else 1.0)))
+	add_child(fitted(item, SIZE * (0.5 if Materials.ITEMS.has(item) else 0.72 if Goods.ITEMS.has(item) else 1.0)))
 	reset()
 
 

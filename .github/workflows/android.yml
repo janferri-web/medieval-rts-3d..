@@ -130,6 +130,8 @@ jobs:
         run: godot --headless --fixed-fps 60 -s res://tests/house_test.gd
       - name: Testa a Pranteadora (choro, susto, perseguicao)
         run: godot --headless --fixed-fps 60 -s res://tests/weeper_test.gd
+      - name: Testa o mercado (bolsa, venda, gravacao, achados)
+        run: godot --headless --fixed-fps 60 -s res://tests/mercado_test.gd
 
       - name: Export APK
         run: |

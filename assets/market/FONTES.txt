@@ -1,0 +1,14 @@
+Banca do mercador e itens de vender.
+
+Poly Haven (CC0): https://polyhaven.com
+Simplificados e reduzidos por tools/mercado/modelos.mjs:
+  calice = brass_goblets (um dos tres, em prata)   buzio = lambis_shell
+  elefante_jade = carved_wooden_elephant (em jade)  raiz = food_ginger_01 (dourada)
+  rocha_a/b/c = moon_rock_02/03/07                  katana_velha = antique_katana_01 (ferrugem)
+  vaso_latao = brass_vase_02   anfora_latao = brass_vase_03   vaso_alto = brass_vase_01
+  vaso_azul = antique_ceramic_vase_01  almofadas = throw_pillows_01
+  cesto = wicker_basket_02     tigela = wooden_bowl_02
+  lampiao_diya = brass_diya_lantern
+
+Feitos para o jogo por tools/mercado/texturas.py (desenho proprio):
+  zellige, kilim, listras, lanterna, moeda, moeda_velha, amuleto, grao

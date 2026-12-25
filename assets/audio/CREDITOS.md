@@ -70,7 +70,7 @@ Freesound, CC0, recortados por `tools/audio/cavalo.py` (nos cascos, um baque de 
 
 ## Aranha Ametista
 
-`aranha_*`, `teia_*`, `veneno_*` e `cristal_*` (`tools/audio/aranha.py`), e `estocada_*` e `fisgou_*` da pesca (`tools/audio/pesca.py`), e `arco_*` do arco (`tools/audio/arco.py`), são síntese própria do projeto, sem gravações de terceiros.
+`aranha_*`, `teia_*`, `veneno_*` e `cristal_*` (`tools/audio/aranha.py`), e `estocada_*` e `fisgou_*` da pesca (`tools/audio/pesca.py`), e `arco_*` do arco (`tools/audio/arco.py`), e `moedas_*` da venda (`tools/audio/moedas.py`), são síntese própria do projeto, sem gravações de terceiros.
 
 ## Músicas de fundo
 

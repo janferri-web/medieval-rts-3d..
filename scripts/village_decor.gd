@@ -4,6 +4,7 @@ extends Node3D
 ## Pecas feitas por contas (com as texturas da vila), barril e caixa do navio,
 ## tudo sem texto na tela, deixando o meio dos caminhos livre.
 
+const TRADER := 2  # a banca do velho mercador (Merchant arruma essa)
 const ROPE := Color(0.56, 0.45, 0.27, 1.0)
 const IRON := Color(0.13, 0.12, 0.12, 1.0)
 const WOOD := Color(0.36, 0.25, 0.16, 0.6)
@@ -908,8 +909,9 @@ func _market() -> void:
 	for i in 6:  # as seis bancas de baixo do telhado
 		var x := lerpf(-w / 2 + 3.6, w / 2 - 3.6, i / 5.0)
 		k.xf = at
-		goods(k, Vector3(x, 1.0, l / 2 - 2.4), 4.0, i)
-		for j in 7:  # penduricalhos na viga da frente
+		if i != TRADER:
+			goods(k, Vector3(x, 1.0, l / 2 - 2.4), 4.0, i)
+		for j in (7 if i != TRADER else 0):  # penduricalhos na viga da frente
 			hanging(k, Vector3(x - 1.9 + j * 0.62, 4.15, l / 2 - 0.8), (i + j / 3) % 3)
 		k.xf = Transform3D.IDENTITY
 		# atras de cada banca: sacos, barris e caixas, um jeito em cada

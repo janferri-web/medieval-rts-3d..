@@ -136,6 +136,7 @@ var lamps: Array = []  # [chama, tamanho]: lampioes, tochas e fogueiras, acesos 
 var night_panes: Array = []  # [transformacao, tamanho]: janelas que acendem
 var smoke_mats: Array = []
 var cycle: DayCycle
+var merchant: Merchant
 
 
 func _init() -> void:
@@ -1300,7 +1301,7 @@ func _mercado(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	for i in 6:
 		var x := lerpf(-w / 2 + 3.6, w / 2 - 3.6, i / 5.0)
 		_mass(k, at, Vector3(4.0, 1.0, 1.6), Vector3(x, 0.5, l / 2 - 2.4), BEAM.lightened(0.15))
-		var tone: Color = [Color(0.86, 0.8, 0.66, 0.1), RED][i % 2]
+		var tone: Color = Color(0.2, 0.13, 0.22, 0.1) if i == VillageDecor.TRADER else [Color(0.86, 0.8, 0.66, 0.1), RED][i % 2]
 		k.box(Vector3(4.4, 0.1, 2.0), Vector3(x, 3.5, l / 2 - 1.0), tone)
 	for e: Vector3 in STALLS:  # barracas, fora da rua e em cima do chao
 		var w_at: Vector3 = at * e
@@ -1913,6 +1914,7 @@ func _street_life() -> void:
 	var d := VillageDecor.new()
 	add_child(d)
 	d.setup(self)
+	merchant = Merchant.place(self)
 	var w := WildDecor.new()
 	add_child(w)
 	w.setup(self)
@@ -1929,7 +1931,7 @@ func _decor() -> void:
 	var d := RiverDecor.new()
 	add_child(d)
 	d.setup(self)
-	if not Arms.has(Arms.LION_AXE):  # um so por partida
+	if not Arms.has(Arms.LION_AXE) and not Materials.found.has("machado"):  # um so por partida
 		loot_spots.append({"xf": d.axe_at, "look": "unica", "gifts": {Arms.LION_AXE: 1}})
 	if not Materials.found.has("templo"):
 		loot_spots.append({"xf": d.pearl_at, "look": "perola", "gifts": {Materials.PEARL: 1}})

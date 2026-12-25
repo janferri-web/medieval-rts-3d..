@@ -81,6 +81,7 @@ const SOUNDS := {
 	"victory": [-5.0, 0.0, 5.0, 0.0, "MusicaFX", SIGNAL],
 	"respawn": [-10.0, 0.0, 1.0, 0.0, "MusicaFX", HIT], "death": [-7.0, 0.0, 1.0, 0.0, "MusicaFX", SIGNAL],
 	"ui_accept": [-13.0, 0.0, 0.05, 0.0, "UI", SIGNAL], "ui_back": [-14.0, 0.0, 0.05, 0.0, "UI", SIGNAL],
+	"moedas": [-9.0, 0.0, 0.05, 0.0, "UI", SIGNAL],
 	"ui_deny": [-12.0, 0.0, 0.4, 0.0, "UI", SIGNAL], "ui_equip": [-12.0, 0.0, 0.05, 0.0, "UI", SIGNAL],
 }
 

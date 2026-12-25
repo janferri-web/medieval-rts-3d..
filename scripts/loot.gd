@@ -1,6 +1,7 @@
 class_name Loot
 extends Node3D
-## Achado: bau (abre a tampa), pote (quebra), erva medicinal ou arma caida no chao.
+## Achado: bau (abre a tampa), pote (quebra), erva medicinal, arma caida no chao,
+## coisa de vender ("bem", ver Goods) ou a trouxa de um inimigo ("trouxa").
 ## Quem abre e o jogo, pelo botao da mao que aparece quando se chega perto.
 
 const REACH := 1.9
@@ -16,6 +17,7 @@ var taken := false:  # pego: o contorno some
 var mark: Highlight
 var id := ""  # o que aparece na mao
 var lid: Node3D
+var once := ""  # achado unico: o nome fica em Materials.found e ele nao volta
 var secret := false  # arma unica escondida: o contorno so aparece ao alcance da mao
 
 
@@ -33,12 +35,17 @@ func _ready() -> void:
 	_build()
 	if look == "perola":
 		return  # nada denuncia a perola no jarro
-	mark = Highlight.attach(self, look if look not in ["arma", "unica"] else id)
+	mark = Highlight.attach(self, look if look not in ["arma", "unica", "bem"] else id)
 	if secret:
 		mark.light(false)
 
 
 func _build() -> void:
+	if look == "bem" or look == "trouxa":
+		lid = Goods.model(id) if look == "bem" else Goods.pouch()
+		lid.scale = Vector3.ONE * (1.55 if look == "bem" else 1.2)  # do tamanho real some na tela do celular
+		add_child(lid)
+		return
 	if look == "erva":
 		lid = _herb()
 		return
@@ -168,9 +175,20 @@ func in_hand() -> Node3D:
 		return herb_mesh(5, 0.2)
 	if id == Arms.LION_AXE:
 		return Arms.axe()
+	if Goods.ITEMS.has(id) or id == Goods.COINS:
+		return Goods.model(id)
 	if Materials.ITEMS.has(id):
 		return Materials.model(id)
 	return Throwables.model(id)
+
+
+## Sobrou alguma coisa que nao coube: continua no chao, so com o resto.
+func keep_rest(left: Dictionary) -> void:
+	gifts = left
+	id = left.keys()[0]
+	opened = false
+	taken = false
+	visible = true
 
 
 ## Cresce de novo (ervas, quando o samurai volta a um ponto de retorno).
@@ -222,7 +240,7 @@ func open() -> void:
 	if opened:
 		return
 	opened = true
-	if look in ["erva", "arma", "unica", "perola"]:
+	if look in ["erva", "arma", "unica", "perola", "bem", "trouxa"]:
 		visible = false
 		return
 	if look == "pote":

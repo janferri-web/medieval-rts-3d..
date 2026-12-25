@@ -26,6 +26,7 @@ const GRIP_TAP := 0.115  # cada toque no □
 const GRIP_LOSS := 0.34  # por segundo
 
 var player: Player
+var keep := Callable()  # (especie) -> bool: guarda na bolsa; sem ela, ou sem lugar, vira vida
 var spear: FishingSpear
 var phase := Phase.CARRY
 var t := 0.0
@@ -311,11 +312,14 @@ func _tend(delta: float) -> void:
 		var heal := 0.0
 		var many := {}
 		for k in bag:
-			heal += float(FishSchool.SPECIES[k]["heal"])
 			many[k] = int(many.get(k, 0)) + 1
+			if keep.is_valid() and keep.call(k):
+				continue
+			heal += float(FishSchool.SPECIES[k]["heal"])
 		var n := bag.size()
 		bag.clear()
-		player._set_hp(player.hp + heal)
+		if heal > 0.0:
+			player._set_hp(player.hp + heal)
 		sounded.emit("splash", chest(), -6.0, 1.3)
 		var what := PackedStringArray()
 		for k: String in many:

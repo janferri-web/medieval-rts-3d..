@@ -17,6 +17,10 @@ var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
 var near_horse: Horse
+var near_merchant: Merchant  # o velho do mercado, ao alcance da conversa
+var shop: Shop  # a venda aberta
+var gather: Gather  # achados, peixes e espolios do mapa
+var save_in := 25.0  # segundos ate gravar de novo
 var lit_loot: Loot  # o que esta brilhando mais
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
@@ -149,6 +153,8 @@ func _ready() -> void:
 			# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
 			for id: String in player.ammo:
 				player.ammo[id] = ceili(player.ammo[id] / 2.0)
+		if carry.is_empty() and SaveGame.on and not SaveGame.kit.is_empty():
+			carry = SaveGame.kit.duplicate(true)  # continua com o que tinha
 		if not carry.is_empty():
 			player.ammo = carry["ammo"]
 			player.essence = carry["essence"]
@@ -158,6 +164,11 @@ func _ready() -> void:
 				player.equip(carry["equipped"])
 			carry = {}
 		controls.heal_count = remedies
+		gather = Gather.new()
+		add_child(gather)
+		gather.setup(self)
+		if valley is Abrigo:
+			(valley as Abrigo).merchant.player = player
 	Quality.read()
 	Quality.apply(get_viewport(), valley)
 	set_meter(Quality.meter)
@@ -221,6 +232,8 @@ func _on_scare(e: Enemy) -> void:
 func _on_enemy_died(e: Enemy) -> void:
 	kills += 1
 	targets.erase(e)
+	if gather:
+		gather.drop(e)
 
 
 func _on_health_changed(hp: float, max_hp: float) -> void:
@@ -304,7 +317,14 @@ func _map_step(delta: float) -> void:
 		if near_loot:
 			near_loot.set_near(true)
 		lit_loot = near_loot
+	near_merchant = null
+	if valley is Abrigo and player.state == Player.State.MOVE and (valley as Abrigo).merchant.in_reach(p):
+		near_merchant = (valley as Abrigo).merchant
 	_show_use()
+	save_in -= delta
+	if save_in <= 0.0 and not player.is_dead() and not leaving:
+		save_in = 25.0
+		SaveGame.write(self)
 	var boss := encounters.active_boss()
 	boss_box.visible = boss != null
 	if boss:
@@ -334,6 +354,7 @@ func _map_step(delta: float) -> void:
 func _travel(to: String, by: String) -> void:
 	leaving = true
 	carry = {"ammo": player.ammo, "essence": player.essence, "hp": player.hp, "remedies": remedies, "equipped": player.equipped}
+	SaveGame.write(self, to, by)
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.4)
 	await tw.finished
@@ -360,7 +381,7 @@ func _water_step(delta: float) -> void:
 
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
 func _show_use() -> void:
-	var on := near_loot != null or near_horse != null or player.state == Player.State.RIDE
+	var on := near_loot != null or near_horse != null or near_merchant != null or player.state == Player.State.RIDE
 	if controls.use_visible != on:
 		controls.use_visible = on
 		controls.queue_redraw()
@@ -401,12 +422,36 @@ func _on_button(b: String) -> void:
 		player.riding.dismount()
 	elif b == "use" and near_horse and near_loot == null:
 		player.riding.mount(near_horse)
+	elif b == "use" and near_merchant and near_loot == null:
+		open_shop()
 	elif b == "use":
 		open_loot()
 	elif b == "heal":
 		use_remedy()
 	else:
 		player.press(b)
+
+
+## A venda com o velho do mercado: o jogo para e a camera vai ate a banca.
+func open_shop() -> void:
+	if shop or near_merchant == null or leaving:
+		return
+	sound.sfx.ui("ui_accept")
+	help_time = 0.0
+	help.modulate.a = 0.0
+	get_tree().paused = true
+	shop = Shop.start(self, near_merchant)
+	shop.closed.connect(func():
+		shop = null
+		get_tree().paused = false
+		sound.sfx.ui("ui_back")
+		SaveGame.write(self))
+
+
+## Fechou ou minimizou o jogo: grava na hora.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] and not leaving:
+		SaveGame.write(self)
 
 
 ## Recolhe o achado mais perto: o samurai se abaixa e pega.
@@ -416,6 +461,8 @@ func open_loot() -> void:
 	var l := near_loot
 	if not l.gifts.keys().any(func(id): return _room_for(id)):
 		sound.sfx.ui("ui_deny")  # ja esta cheio disso: fica para depois
+		if l.gifts.keys().any(func(id): return Goods.ITEMS.has(id)):
+			_center("Bolsa cheia", 1.6)
 		return
 	if player.is_swimming():  # no mergulho pega direto, sem parar de nadar
 		_take(l)
@@ -429,6 +476,10 @@ func open_loot() -> void:
 
 
 func _room_for(id: String) -> bool:
+	if id == Goods.COINS:
+		return true
+	if Goods.ITEMS.has(id):
+		return Bag.space(id) > 0
 	if id == "remedio":
 		return remedies < REMEDY_MAX
 	if Arms.ITEMS.has(id):
@@ -445,9 +496,21 @@ func _take(l: Loot) -> Node3D:
 		l.open()
 		sound.on_loot(l)
 	var got: Array[String] = []
+	var left := {}  # o que nao coube na bolsa
+	var hand := l.in_hand()
 	for id: String in l.gifts:
 		var n: int = l.gifts[id]
-		if id == "remedio":
+		if id == Goods.COINS:
+			Bag.earn(n)
+			sound.sfx.ui("moedas")
+			got.append("%d moedas" % n)
+		elif Goods.ITEMS.has(id):
+			var over := Bag.add(id, n)
+			if over > 0:
+				left[id] = over
+			if n > over:
+				got.append(Goods.title(id) + (" x%d" % (n - over) if n - over > 1 else ""))
+		elif id == "remedio":
 			remedies = mini(remedies + n, REMEDY_MAX)
 			got.append("Erva medicinal x%d" % n)
 		elif Arms.ITEMS.has(id):
@@ -465,8 +528,15 @@ func _take(l: Loot) -> Node3D:
 	controls.heal_count = remedies
 	_update_throw_ui()
 	sound.sfx.ui("ui_equip")
+	if left.is_empty():
+		if l.once != "":
+			Materials.found[l.once] = true
+	else:
+		l.keep_rest(left)
+		got.append("Bolsa cheia")
 	_center("\n".join(got), 1.8)
-	return l.in_hand()
+	SaveGame.write(self)
+	return hand
 
 
 func use_remedy() -> void:

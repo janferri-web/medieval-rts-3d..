@@ -1,5 +1,5 @@
 extends Control
-## Tela inicial: jogar (mapa sombrio) ou Modo Teste (dojo).
+## Tela inicial: jogar (continua de onde parou), comecar do zero ou Modo Teste (dojo).
 
 
 func _ready() -> void:
@@ -28,11 +28,19 @@ func _ready() -> void:
 	var air := Control.new()
 	air.custom_minimum_size.y = 40
 	box.add_child(air)
-	_choice(box, "Jogar", "Jogar", "cheio", "res://scenes/main.tscn")
-	_choice(box, "ModoTeste", "Modo Teste (dojo)", "fino", "res://scenes/dojo.tscn")
+	var saved := SaveGame.exists()
+	_choice(box, "Jogar", "Continuar" if saved else "Jogar", "cheio", "res://scenes/main.tscn", func():
+		SaveGame.read()
+		SaveGame.on = true)
+	if saved:
+		_choice(box, "DoZero", "Começar do zero", "fino", "res://scenes/main.tscn", func():
+			SaveGame.wipe()
+			SaveGame.on = true, "Apagar tudo e começar de novo?")
+	_choice(box, "ModoTeste", "Modo Teste (dojo)", "fino", "res://scenes/dojo.tscn", func(): SaveGame.on = false)
 
 
-func _choice(box: Container, id: String, text: String, how: String, scene: String) -> void:
+## ask: pergunta que o botao faz antes; so o segundo toque vale.
+func _choice(box: Container, id: String, text: String, how: String, scene: String, before: Callable, ask := "") -> void:
 	var b := Button.new()
 	b.name = id
 	b.text = text
@@ -40,12 +48,19 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Inventory.dress(b, Inventory.font("forte"), 32, how)
 	b.pressed.connect(func():
+		if ask != "" and b.text != ask:
+			b.text = ask
+			get_tree().create_timer(4.0).timeout.connect(func():
+				if is_instance_valid(b) and b.text == ask:
+					b.text = text)
+			return
 		for o: Button in box.find_children("*", "Button", true, false):
 			o.disabled = true
 		b.text = "Carregando..."
 		Game.map = ""
 		Game.door = ""  # comeca do comeco, nao da ultima porta atravessada
 		Game.carry = {}
+		before.call()
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))

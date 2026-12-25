@@ -89,7 +89,7 @@ Ainda **sem custo nem recarga**: a barra de Vento e as regras vêm na próxima e
 
 A tela (`scripts/inventory.gd`) é uma noite de lua sobre água parada: o item escolhido flutua em 3D
 (`scripts/weapon_view.gd`: um dedo gira, dois aproximam) e se reflete na água; os itens ficam numa fileira
-embaixo. "Ver samurai" mostra o personagem com a arma na mão. Abas: Itens, Golpes e Ajustes. O mapa não é
+embaixo. "Ver samurai" mostra o personagem com a arma na mão. Abas: Itens, Bolsa, Golpes e Ajustes. O mapa não é
 desenhado enquanto ela está aberta. Cenário: `tools/ui_art.py` (pintura) mais um shader (água, névoa, reflexo).
 Ícones: `tools/ui_icons.gd`. Fontes: Marcellus e Alegreya Sans (licença OFL, em `assets/ui/`), só com as letras usadas.
 Fotos: `tests/inventory_shots.gd`.
@@ -111,6 +111,22 @@ A arma acerta o inimigo com sangue e fica **cravada no corpo**
 (acompanha a animação). Inimigo defendendo **rebate** com faísca. Na parede ou no chão
 ela fica presa só com uma faísca cinza, sem dano. O arremesso usa a animação
 `OverhandThrow` (mais rápida para as shurikens).
+
+### Bolsa, achados e o mercado
+
+Tudo o que se recolhe vai para a **Bolsa** (24 espaços contados, `scripts/bag.gd`): peixes dos rios, o que os
+inimigos deixam cair, tesouros, minérios e coisas da natureza. São 24 itens (`scripts/goods.gd`: nome, raridade,
+preço e modelo). Onde ficam e o que cada inimigo deixa: `scripts/gather.gd`. Peixe pode ser comido na aba Bolsa.
+
+No mercado de Rocca Bellavalle, o **velho mercador** (`scripts/merchant.gd`) compra tudo: achados, armas de
+arremesso, ervas, o Machado do Leão e a Pérola. Só não compra a katana. Chegue ao balcão e toque na mão para abrir
+a venda (`scripts/shop.gd`). Os preços são fixos, pela raridade; vender algo raro pede um segundo toque. A banca é de
+souk marroquino: arco de ferradura, azulejo zellige, lanternas vazadas, tapetes, especiarias e chá.
+Padrões: `tools/mercado/texturas.py`; modelos: `tools/mercado/modelos.mjs`.
+
+A partida fica **gravada no celular** (`scripts/save_game.gd`): moedas, bolsa, armas, achados únicos, vida e o mapa
+onde parou. Na tela inicial, "Continuar" volta de onde parou e "Começar do zero" apaga tudo (dois toques).
+O Modo Teste não grava.
 
 ## Inimigos
 
@@ -268,6 +284,8 @@ tools/anim_baker/bake.sh /caminho/do/godot
   só perdendo postura, shuriken inimiga desviada, Essência, recarga e cancelamento.
 - `tests/map_test.gd` roda no CI e percorre o mapa inteiro: caminho principal, desvios,
   barrancos, volta da água e técnicas na ladeira (`tests/map_shots.gd` tira as fotos).
+- `tests/mercado_test.gd` roda no CI e testa a bolsa, os preços, a venda, a gravação, o que os inimigos deixam e se
+  cada achado dos quatro mapas está ao alcance.
 - `tests/viewer_test.gd` roda no CI e aperta todos os botões do visualizador.
 - `tests/game_shots.gd`, `tests/combat_shots.gd`, `tests/spin_shots.gd`, `tests/throw_shots.gd`, `tests/wind_shots.gd` e `tests/cyclone_shots.gd` tiram fotos do jogo; `tests/screenshots.gd` tira fotos do visualizador (precisa de tela/Vulkan).
 - `tests/make_icon.gd` gera o retrato usado no ícone.
@@ -312,6 +330,7 @@ Gravar e medir o som do jogo: `tests/sound_record.gd`.
 - Texturas do mapa: Poly Haven (CC0): leafy_grass, rocky_trail_02, marble_cliff_01,
   dry_river_pebbles, white_rough_plaster, castle_wall_varriation, weathered_brown_planks, roof_slates_02,
   clay_roof_tiles, rock_face_03, cobblestone_05, ganges_river_pebbles.
+- Banca do mercador e itens de vender: modelos da Poly Haven (CC0), lista em `assets/market/FONTES.txt`.
 - Sons e músicas: OpenGameArt e Freesound (CC0) e síntese própria. Lista completa em `assets/audio/CREDITOS.md`.
 - Motor: Godot Engine (MIT).
 

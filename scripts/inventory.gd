@@ -2,7 +2,7 @@ class_name Inventory
 extends Control
 ## Tela do inventario: uma noite de lua sobre a agua parada. A arma escolhida
 ## flutua grande no meio, em 3D (um dedo gira, dois aproximam), e se reflete na
-## agua; os itens ficam numa fileira embaixo. Abas: Itens, Golpes e Ajustes.
+## agua; os itens ficam numa fileira embaixo. Abas: Itens, Bolsa, Golpes e Ajustes.
 ## O jogo fica parado, e o mapa nem e desenhado, enquanto ela esta aberta.
 
 signal closed
@@ -11,7 +11,7 @@ const UI := "res://assets/ui/"
 const PAPER := Color(0.92, 0.95, 1.0)
 const ICE := Color(0.62, 0.77, 1.0)  # destaque
 const DIM := Color(0.57, 0.65, 0.8)
-const TABS := [["itens", "Itens"], ["golpes", "Golpes"], ["ajustes", "Ajustes"]]
+const TABS := [["itens", "Itens"], ["bolsa", "Bolsa"], ["golpes", "Golpes"], ["ajustes", "Ajustes"]]
 const HERB := WeaponView.HERB
 const KATANA := WeaponView.KATANA
 const ABOUT := {
@@ -95,6 +95,20 @@ var bold: Font
 var body: Font
 var title: Font
 var fade: Tween
+# aba Bolsa
+var cells: Array[GoodsCard] = []
+var cell := 0  # espaco escolhido
+var bag_name: Label
+var bag_kind: Label
+var bag_about: Label
+var bag_worth: Label
+var bag_photo: TextureRect
+var bag_full: Label
+var purse: Label
+var eat_b: Button
+var drop_b: Button
+var bag_side: Control
+var bag_none: Label
 
 
 # ------------------------------------------------------------------ pecas
@@ -278,7 +292,7 @@ func _ready() -> void:
 	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	all.add_child(room)
-	pages = {"itens": _items(), "golpes": _moves(), "ajustes": _settings()}
+	pages = {"itens": _items(), "bolsa": _bag(), "golpes": _moves(), "ajustes": _settings()}
 	for p: Control in pages.values():
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		room.add_child(p)
@@ -458,6 +472,137 @@ func _items() -> Control:
 	return page
 
 
+## Bolsa: os 24 espacos a esquerda; a direita, o escolhido.
+func _bag() -> Control:
+	var page := HBoxContainer.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_theme_constant_override("separation", 40)
+	var box := GridContainer.new()
+	box.columns = 6
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_theme_constant_override("h_separation", 8)
+	box.add_theme_constant_override("v_separation", 8)
+	page.add_child(box)
+	for i in Bag.SLOTS:
+		var c := GoodsCard.new()
+		c.name = "Espaco%d" % i
+		c.bold = bold
+		c.pressed.connect(func():
+			cell = i
+			_show_bag()
+			game.sound.sfx.ui("ui_accept"))
+		box.add_child(c)
+		cells.append(c)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side.add_theme_constant_override("separation", 6)
+	page.add_child(side)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	side.add_child(top)
+	var coin := TextureRect.new()
+	coin.texture = GoodsCard.picture(Goods.COINS)
+	coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin.custom_minimum_size = Vector2(50, 50)
+	top.add_child(coin)
+	purse = label("0", 32, GoodsCard.GOLD, bold)
+	purse.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(purse)
+	bag_full = label("", 23, DIM, bold)
+	top.add_child(bag_full)
+	bag_none = label("A bolsa está vazia.\n\nPeixes, minérios, tesouros e o que os inimigos deixam vêm para cá. O velho do mercado de Rocca Bellavalle compra tudo.", 24, DIM.lightened(0.15))
+	bag_none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side.add_child(bag_none)
+	bag_side = VBoxContainer.new()
+	bag_side.add_theme_constant_override("separation", 4)
+	side.add_child(bag_side)
+	bag_photo = TextureRect.new()
+	bag_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bag_photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bag_photo.custom_minimum_size = Vector2(0, 176)
+	bag_side.add_child(bag_photo)
+	bag_kind = label("", 20, ICE, bold)
+	bag_side.add_child(bag_kind)
+	bag_name = label("", 34, PAPER, title)
+	bag_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bag_side.add_child(bag_name)
+	bag_about = label("", 21, Color(0.78, 0.84, 0.95))
+	bag_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bag_side.add_child(bag_about)
+	bag_worth = label("", 21, GoodsCard.GOLD, bold)
+	bag_side.add_child(bag_worth)
+	var acts := HBoxContainer.new()
+	acts.add_theme_constant_override("separation", 12)
+	bag_side.add_child(acts)
+	eat_b = Button.new()
+	eat_b.name = "Comer"
+	eat_b.custom_minimum_size = Vector2(150, 62)
+	dress(eat_b, bold, 23, "cheio")
+	eat_b.pressed.connect(_eat)
+	acts.add_child(eat_b)
+	drop_b = Button.new()
+	drop_b.name = "JogarFora"
+	drop_b.custom_minimum_size = Vector2(170, 62)
+	dress(drop_b, bold, 22)
+	drop_b.pressed.connect(_throw_away)
+	acts.add_child(drop_b)
+	return page
+
+
+func _show_bag() -> void:
+	cell = clampi(cell, 0, maxi(Bag.slots.size() - 1, 0))
+	for i in cells.size():
+		var full := i < Bag.slots.size()
+		cells[i].show_item(Bag.slots[i][0] if full else "", int(Bag.slots[i][1]) if full else 0)
+		cells[i].chosen = full and i == cell
+	purse.text = str(Bag.coins)
+	bag_full.text = "%d / %d espaços" % [Bag.slots.size(), Bag.SLOTS]
+	bag_full.add_theme_color_override("font_color", Color(1.0, 0.55, 0.4) if Bag.slots.size() >= Bag.SLOTS else DIM)
+	bag_side.visible = not Bag.slots.is_empty()
+	bag_none.visible = Bag.slots.is_empty()
+	if Bag.slots.is_empty():
+		return
+	var id: String = Bag.slots[cell][0]
+	var n := int(Bag.slots[cell][1])
+	bag_photo.texture = GoodsCard.picture(id)
+	bag_kind.text = "%s  ·  %s" % [Goods.RARITY[Goods.rare(id)], Goods.ITEMS[id]["kind"]]
+	bag_kind.add_theme_color_override("font_color", Goods.TINT[Goods.rare(id)])
+	bag_name.text = Goods.title(id)
+	bag_about.text = Goods.ITEMS[id]["about"]
+	bag_worth.text = "Vale %d moedas" % Goods.price(id) + ("  (%d no total)" % (Goods.price(id) * n) if n > 1 else "")
+	var heal := Goods.heal(id)
+	eat_b.visible = heal > 0.0
+	eat_b.disabled = game.player.hp >= Player.MAX_HP or game.player.is_dead()
+	eat_b.text = "Vida cheia" if eat_b.disabled else "Comer  +%d" % int(heal)
+	drop_b.text = "Jogar fora"
+
+
+func _eat() -> void:
+	var id: String = Bag.slots[cell][0]
+	if game.player.hp >= Player.MAX_HP or not Bag.take(id):
+		return
+	game.player._set_hp(minf(game.player.hp + Goods.heal(id), Player.MAX_HP))
+	game.sound.sfx.ui("ui_equip")
+	SaveGame.write(game)
+	refresh()
+
+
+## Joga fora uma unidade do espaco escolhido; so o segundo toque vale.
+func _throw_away() -> void:
+	if not drop_b.text.begins_with("Tem certeza"):
+		drop_b.text = "Tem certeza?"
+		return
+	var s: Array = Bag.slots[cell]
+	s[1] = int(s[1]) - 1
+	if int(s[1]) <= 0:
+		Bag.slots.remove_at(cell)
+	game.sound.sfx.ui("ui_back")
+	SaveGame.write(game)
+	_show_bag()
+
+
 func _scroll(inside: Control) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -548,6 +693,7 @@ func _settings() -> Control:
 	go.custom_minimum_size = Vector2(280, 64)
 	dress(go, bold, 23)
 	go.pressed.connect(func():
+		SaveGame.write(game)  # leva o que tem
 		Game.door = ""
 		Game.carry = {}
 		Game.map = {"": "abrigo", "abrigo": "caverna", "caverna": "pedras", "pedras": ""}[Game.map]
@@ -562,6 +708,7 @@ func _settings() -> Control:
 	home.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	dress(home, bold, 23)
 	home.pressed.connect(func():
+		SaveGame.write(game)
 		get_viewport().disable_3d = false
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/inicio.tscn"))
@@ -823,6 +970,7 @@ func refresh() -> void:
 	ess.text = "%d / %d" % [int(p.essence), int(Player.ESSENCE_MAX)]
 	life.queue_redraw()
 	ess.queue_redraw()
+	_show_bag()
 	var arm: Dictionary = Arms.ITEMS.get(picked, {})
 	var stuff: Dictionary = Materials.ITEMS.get(picked, {})
 	act.visible = stuff.is_empty()
