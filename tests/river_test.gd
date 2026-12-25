@@ -130,6 +130,8 @@ func run() -> void:
 	check(game.wet > 0.9 and e.fog_enabled and e.fog_density > 0.05, "nevoa embaixo d'agua")
 	await put(ground_at(Vector2(0, 80)))
 	await frames(60)
-	check(game.wet == 0.0 and not e.fog_enabled, "fora d'agua, ar limpo")
+	# fora d'agua sobra no maximo a neblina leve da hora do dia, nunca a da agua
+	var air: bool = not e.fog_enabled or (e.fog_density < 0.003 and e.fog_light_color.is_equal_approx(v._air["col"]))
+	check(game.wet == 0.0 and air, "fora d'agua, ar limpo")
 	print("%d falhas" % fails)
 	quit(fails)
