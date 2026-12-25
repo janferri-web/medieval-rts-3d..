@@ -89,7 +89,7 @@ func _start_down() -> void:
 	side = _free_side()
 	t = 0.0
 	player._enter(Player.State.DISMOUNT)
-	player.samurai.play("Sitting_Idle", 0.3)
+	player.samurai.play("Idle", 0.4)
 
 
 ## Desce pela esquerda, como se faz; se houver parede, pela direita.

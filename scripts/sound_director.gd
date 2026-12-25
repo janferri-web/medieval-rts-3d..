@@ -965,7 +965,7 @@ static func _step_id(on: String) -> String:
 
 func surface(p: Vector3) -> String:
 	if game.valley == null:
-		return "madeira"
+		return "madeira" if p.x < 200.0 else "grama"  # longe do dojo: campo dos cavalos
 	if game.room != "" and p.distance_to(player.global_position) < 12.0:
 		var r := game.valley.room_at(p)
 		if r != "":
