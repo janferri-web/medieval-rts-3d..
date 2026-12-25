@@ -69,6 +69,8 @@ const BLOCKS := [
 	["sobrado", 17.5, 39.0, 11.0, 9.0, -0.3, 7.4], ["estabulo", -7.0, 70.0, 15.0, 9.0, 0.0, 17.2], ["arena", -60.0, 62.0, 28.0, 28.0, 0.0, 15.6], ["torreao", -49.5, 83.0, 9.0, 9.0, 0.0, 23.0],
 	["abadia", 58.0, 88.0, 25.0, 17.0, 0.0, 27.0], ["claustro", 27.0, 88.0, 31.0, 24.0, 0.0, 27.0],
 ]
+## Clareiras da outra margem, onde ha o que ver: [x, z, raio].
+const GLADES := [[34.0, 104.0, 9.0], [-30.0, 90.0, 10.0], [82.0, 102.0, 8.0], [12.0, 89.0, 4.0]]
 ## Ruas: [largura, pontos (x, d)]. A primeira e a orla.
 const STREETS := [
 	[7.0, [[-55.9, 3.6], [80, 3.6]]], [4.5, [[80, 3.6], [92, 8], [132, 22.5]]],
@@ -815,6 +817,12 @@ func _skirt(k: MeshKit, p: Array, faces: PackedVector3Array) -> void:
 			var col := GOLD.lightened(tone) if tone > 0.0 else GOLD.darkened(-tone)
 			k.quad(cols[i][l], cols[j][l], cols[j][l + 1], cols[i][l + 1], Vector3.UP if l == 0 else out, col)
 			faces.append_array([cols[i][l], cols[j][l], cols[j][l + 1], cols[i][l], cols[j][l + 1], cols[i][l + 1]])
+		# onde o chao cai antes da borda, o barranco tambem se ve por dentro (so a vista)
+		var a: Vector3 = cols[i][1]
+		var b: Vector3 = cols[j][1]
+		if p[6] - minf(ground(a.x, a.z), ground(b.x, b.z)) > 2.0:
+			for l in range(1, 6):
+				k.quad(cols[i][l], cols[j][l], cols[j][l + 1], cols[i][l + 1], -out, GOLD.darkened(0.2))
 
 
 ## Casas talhadas na pedra: porta, janelas e telhadinho na face que da para a rua.
@@ -1033,7 +1041,66 @@ func _casa(k: MeshKit, at: Transform3D, w: float, l: float, h: float, side: bool
 		_windows(k, w, h, front, SHUTTERS[(n * 5 + 1) % SHUTTERS.size()], stone.lightened(0.1))
 		_door(k, -w * 0.2, l / 2, SHUTTERS[(n * 3) % SHUTTERS.size()].darkened(0.2), stone.lightened(0.08))
 	k.box(Vector3(0.8, 2.2, 0.8), Vector3(w * 0.26, h + minf(w, l) * 0.3, -l * 0.2), stone if n >= 0 else col.darkened(0.1))
+	if n >= 0:
+		_house_round(k, at, w, l, h, side, n, out, stone)
 	k.xf = Transform3D.IDENTITY
+
+
+## O resto da casa fechada: lados, fundos, sotao, chamine e alpendre.
+func _house_round(k: MeshKit, at: Transform3D, w: float, l: float, h: float, side: bool, n: int, out: float, stone: Color) -> void:
+	var paint: Color = SHUTTERS[(n * 5 + 1) % SHUTTERS.size()]
+	var sill := stone.lightened(0.1)
+	var y := h * 0.72
+	for e: float in [-1.0, 1.0]:  # janelas nos lados
+		k.xf = at * Transform3D(Basis(Vector3.UP, e * PI / 2), Vector3.ZERO)
+		_small_window(k, l * (0.22 if (n + int(e)) % 2 == 0 else -0.22), y, w / 2 + 0.05, paint, sill, n % 3 != 0)
+		if n % 2 == 0 and e > 0.0:
+			_small_window(k, -l * 0.2, 1.55, w / 2 + 0.09, paint, sill, false)
+	k.xf = at * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	for e: float in [-1.0, 1.0]:  # fundos
+		_small_window(k, e * w * 0.22, y, l / 2 + out + 0.05, paint, sill, n % 2 == 1)
+	if n % 3 == 1:
+		_door(k, w * 0.18, l / 2, SHUTTERS[(n * 7) % SHUTTERS.size()].darkened(0.25), stone)
+	# janelinha do sotao, na empena
+	var rise := (l if side else w) * 0.3
+	if rise > 1.7:
+		var half := (w / 2) if side else (l / 2 + out)
+		for e: float in [-1.0, 1.0]:
+			k.xf = at * Transform3D(Basis(Vector3.UP, (e * PI / 2) if side else (0.0 if e > 0.0 else PI)), Vector3.ZERO)
+			k.box(Vector3(0.55, 0.62, 0.1), Vector3(0, h + rise * 0.33, half + 0.02), DARK)
+			k.box(Vector3(0.75, 0.1, 0.16), Vector3(0, h + rise * 0.33 - 0.36, half + 0.05), BEAM)
+			k.box(Vector3(0.75, 0.1, 0.16), Vector3(0, h + rise * 0.33 + 0.36, half + 0.05), BEAM)
+			k.box(Vector3(0.05, 0.62, 0.04), Vector3(0, h + rise * 0.33, half + 0.08), BEAM)
+	k.xf = at
+	# boca da chamine
+	var top := Vector3(w * 0.26, h + minf(w, l) * 0.3 + 1.1, -l * 0.2)
+	k.box(Vector3(1.04, 0.16, 1.04), top + Vector3.UP * 0.08, stone.darkened(0.25))
+	for e: float in [-0.2, 0.2]:
+		k.cone(0.16, 0.12, 0.42, top + Vector3(e, 0.16, 0), Color(0.55, 0.3, 0.19, 0.8), 7)
+	# alpendre sobre a porta
+	if out == 0.0 and n % 2 == 0 and n % 3 != 0:
+		var x := -w * 0.2
+		k.xf = at * Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(x, 2.98, l / 2 + 0.45))
+		k.box(Vector3(2.0, 0.1, 1.05), Vector3.ZERO, ROOFS[(n + 1) % 3])
+		k.xf = at
+		for e: float in [-0.86, 0.86]:
+			k.box(Vector3(0.11, 0.11, 0.86), Vector3(x + e, 2.76, l / 2 + 0.4), BEAM)
+			_stroke(k, Vector2(x + e, 2.3), Vector2(x + e, 2.75), l / 2 + 0.1, 0.11, 0.14, BEAM)
+
+
+## Janela pequena de grade, com postigos abertos ou nao.
+func _small_window(k: MeshKit, x: float, y: float, z: float, paint: Color, sill: Color, shutters: bool) -> void:
+	k.box(Vector3(0.8, 1.0, 0.12), Vector3(x, y, z), DARK)
+	k.box(Vector3(0.045, 1.0, 0.03), Vector3(x, y, z + 0.075), BEAM.lightened(0.1))
+	k.box(Vector3(0.8, 0.045, 0.03), Vector3(x, y + 0.14, z + 0.075), BEAM.lightened(0.1))
+	for s: float in [-1.0, 1.0]:
+		k.box(Vector3(0.1, 1.1, 0.14), Vector3(x + s * 0.44, y, z + 0.04), BEAM)
+		if shutters:
+			k.box(Vector3(0.36, 1.0, 0.06), Vector3(x + s * 0.7, y, z + 0.09), paint)
+			for b: float in [-0.3, 0.3]:
+				k.box(Vector3(0.38, 0.06, 0.03), Vector3(x + s * 0.7, y + b, z + 0.13), IRON_DARK)
+	k.box(Vector3(1.04, 0.12, 0.18), Vector3(x, y + 0.56, z + 0.05), BEAM)
+	k.box(Vector3(1.08, 0.1, 0.22), Vector3(x, y - 0.55, z + 0.07), sill)
 
 
 ## Duas janelas com grade de madeira, peitoril e venezianas abertas.
@@ -1836,6 +1903,9 @@ func _street_life() -> void:
 	var d := VillageDecor.new()
 	add_child(d)
 	d.setup(self)
+	var w := WildDecor.new()
+	add_child(w)
+	w.setup(self)
 
 
 # ------------------------------------------------------------------ dentro do rio
@@ -2022,7 +2092,8 @@ func _pasture() -> void:
 	var k := MeshKit.new()
 	k.mat = _town()
 	var at := Transform3D(Basis(Vector3.UP, 0.15), Vector3(16, ground(16, -133), -133))
-	_casa(k, at, 13.0, 8.0, 5.0, true)
+	built["cabana"] = at
+	_cabin(k, at, 13.0, 8.0)
 	var prev := Vector3.ZERO
 	for i in 46:  # cerca na beira do paredao
 		var x := -42.0 + i * 3.6
@@ -2035,6 +2106,38 @@ func _pasture() -> void:
 			_solid(Transform3D.IDENTITY, Vector3(0.3, 1.5, prev.distance_to(p)), (p + prev) / 2 + Vector3.UP * 0.7, atan2(p.x - prev.x, p.z - prev.z))
 		prev = p
 	_place(k, 0, 0, 0.0, 0.0)
+
+
+## A cabana do pastor: pedra embaixo, madeira em cima, telhado de colmo e alpendre.
+func _cabin(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
+	const H := 4.2
+	k.xf = at
+	_mass(k, at, Vector3(w, 5.4, l), Vector3(0, -0.3, 0), WARM_STONE.darkened(0.08))
+	_mass(k, at, Vector3(w, H - 2.4, l), Vector3(0, (H + 2.4) / 2, 0), PLANKS)
+	_timber(k, w, l, H, 2.4)
+	k.xf = at * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO)
+	k.gable(l, w, 2.9, Vector3(0, H, 0), ROOFS[4], PLANKS, 0.7, 0.46)
+	k.xf = at
+	_door(k, -2.2, l / 2, SHUTTERS[3].darkened(0.2), GREY_STONE)
+	for x: float in [1.4, 4.2]:
+		_small_window(k, x, 1.55, l / 2 + 0.05, SHUTTERS[1], GREY_STONE, true)
+	_small_window(k, -4.8, 1.55, l / 2 + 0.05, SHUTTERS[1], GREY_STONE, false)
+	for e: float in [-1.0, 1.0]:
+		k.xf = at * Transform3D(Basis(Vector3.UP, e * PI / 2), Vector3.ZERO)
+		_small_window(k, 0.0, 1.55, w / 2 + 0.05, SHUTTERS[1], GREY_STONE, true)
+	k.xf = at
+	# chamine de pedra, por fora
+	_mass(k, at, Vector3(1.5, 9.0, 1.2), Vector3(w / 2 - 1.6, 2.0, -l / 2 - 0.4), GREY_STONE)
+	k.box(Vector3(1.8, 0.2, 1.5), Vector3(w / 2 - 1.6, 6.6, -l / 2 - 0.4), GREY_STONE.darkened(0.25))
+	# alpendre
+	k.xf = at * Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 2.95, l / 2 + 1.25))
+	k.box(Vector3(w + 0.6, 0.22, 2.7), Vector3.ZERO, ROOFS[4].darkened(0.1))
+	k.xf = at
+	for x: float in [-w / 2 + 0.3, -3.8, -0.6, 3.0, w / 2 - 0.3]:
+		_mass(k, at, Vector3(0.2, 2.6, 0.2), Vector3(x, 1.3, l / 2 + 2.3), BEAM)
+	k.box(Vector3(w, 0.16, 0.16), Vector3(0, 2.52, l / 2 + 2.3), BEAM)
+	k.box(Vector3(w, 0.14, 2.4), Vector3(0, 0.03, l / 2 + 1.2), BEAM.lightened(0.18))
+	k.xf = Transform3D.IDENTITY
 
 
 func _torches() -> void:
@@ -2061,7 +2164,7 @@ func _nature() -> void:
 		var dens := noise.get_noise_2d(x * 1.6 + 300, z * 1.6)
 		var s := rng.randf_range(1.2, 1.9)
 		if d < 0.0:  # bosque aberto na outra margem, com clareiras
-			if Vector2(x, z - 74.0).length() < 11.0 or road < 2.6 or rng.randf() > clampf(0.17 + dens * 0.5, 0.03, 0.4):
+			if Vector2(x, z - 74.0).length() < 11.0 or _glade(x, z) or road < 2.6 or rng.randf() > clampf(0.17 + dens * 0.5, 0.03, 0.4):
 				continue
 			_wood(groups, x, z, dens)
 			continue
@@ -2135,6 +2238,13 @@ func _nature() -> void:
 		meshes[id + "_longe"] = _broadleaf(id, 3, 1.65)
 		far[id] = id + "_longe"
 	_plant(groups, meshes, far, ["longe", "abeto_longe"], {})
+
+
+func _glade(x: float, z: float) -> bool:
+	for g: Array in GLADES:
+		if Vector2(x, z).distance_to(Vector2(g[0], g[1])) < g[2]:
+			return true
+	return false
 
 
 ## Escolhe a arvore da mata: manchas de faia, com carvalho, carpino, betula nas

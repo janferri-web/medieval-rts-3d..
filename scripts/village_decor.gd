@@ -52,10 +52,11 @@ var _fires := {}  # quadra -> MeshKit das chamas e brasas
 var _lit := MeshKit.new()
 
 
-func setup(map: Abrigo) -> void:
+## O que as duas decoracoes usam: o mapa, o sorteio e os materiais de luz.
+func _begin(map: Abrigo, title: String, luck: int) -> void:
 	v = map
-	name = "Decoracao da vila"
-	rnd.seed = 411
+	name = title
+	rnd.seed = luck
 	var sh := Shader.new()
 	sh.code = NET
 	_net_mat = ShaderMaterial.new()
@@ -70,6 +71,10 @@ func setup(map: Abrigo) -> void:
 	_warm.emission = Color(0.55, 0.27, 0.07)
 	_warm.emission_energy_multiplier = 0.8
 	_lit.mat = _warm
+
+
+func setup(map: Abrigo) -> void:
+	_begin(map, "Decoracao da vila", 411)
 	_quay()
 	_bridge()
 	_gate()
@@ -2041,7 +2046,8 @@ func grave(p: Vector3, yaw: float, kind: int) -> void:
 		_:  # laje inclinada
 			k.box(Vector3(0.7, 0.16, 1.2), Vector3(0, 0.1, 0), col)
 			k.box(Vector3(0.5, 0.5, 0.14), Vector3(0, 0.3, -0.6), col)
-	k.box(Vector3(0.5, 0.05, 0.9), Vector3(0, 0.02, 0.6), Color(0.24, 0.17, 0.1, 0.1))
+	for i in 3:  # monte de terra
+		ball(k, Vector3(0, 0.0, 0.35 + i * 0.3), 0.27, Color(0.3, 0.22, 0.13, 0.1), 0.45, 8)
 	k.xf = Transform3D.IDENTITY
 	_note("lapide", p)
 
