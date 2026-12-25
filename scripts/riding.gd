@@ -100,7 +100,7 @@ func _free_side() -> float:
 	for s: float in [1.0, -1.0]:
 		var a := horse.global_transform * Vector3(0, 1.0, 0)
 		var b := horse.global_transform * Vector3(s * 1.35, 1.0, 0)
-		if player._ray(a, b).is_empty():
+		if player._ray(a, b).is_empty() and not player._ray(b, b + Vector3.DOWN * 2.0).is_empty():
 			return s
 	return 1.0
 

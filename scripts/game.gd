@@ -59,6 +59,7 @@ var help: Label
 var help_time := 9.0
 var stone_k := 0.0  # pedra do templo perto da camera
 var inv_panel: Inventory
+var life: VillageLife  # cavalos e peixes de Rocca Bellavalle
 
 const MOVES := [
 	["□", "Ataque leve. No ritmo: combo de 3 golpes"],
@@ -164,6 +165,10 @@ func _ready() -> void:
 	sound = SoundDirector.new()
 	sound.game = self
 	add_child(sound)
+	if valley and valley.get_script() == Abrigo:
+		life = VillageLife.new()
+		life.game = self
+		add_child(life)
 	_update_throw_ui()
 	var warm := FxWarmup.new()
 	warm.game = self
@@ -318,7 +323,7 @@ func _map_step(delta: float) -> void:
 		return
 	_water_step(delta)
 	for g: Array in valley.gates:
-		if not leaving and not player.is_dead() and p.distance_to(g[0]) < g[1]:
+		if not leaving and not player.is_dead() and player.state not in Player.RIDING and p.distance_to(g[0]) < g[1]:
 			_travel(g[2], g[3])
 			return
 	if p.y < valley.deep_y and not (player.water.is_valid() and _in_lake(p)):

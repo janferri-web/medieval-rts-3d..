@@ -37,6 +37,8 @@ func fly(n: String, from: Vector3, to: Vector3) -> void:
 		return
 	cam.make_current()
 	cam.look_at_from_position(from, to)
+	if game.life:
+		game.life._near_only()
 	await snap(n)
 
 func at(n: String, x: float, z: float, to: Vector2, y := INF, pitch := -0.12) -> void:
@@ -189,6 +191,39 @@ func run() -> void:
 			Game.hour = 22.0
 			v.cycle.apply()
 			await swim("vv5_agua", Vector3(22, -3.0, 30), Vector2(-20, 24), -0.05)
+		await fly("vk1_estabulo", Vector3(-1.0, 21.0, -54.5), Vector3(-7, 18.0, -68))
+		await fly("vk2_lado", Vector3(-17.5, 18.9, -67.5), Vector3(-8, 17.9, -70))
+		await fly("vk3_baias", Vector3(-9.0, 18.9, -65.3), Vector3(-5.5, 18.3, -71))
+		await fly("vk4_patio", Vector3(-22.6, 18.9, -65.0), Vector3(-17.5, 17.9, -70.5))
+		await fly("vk5_pasto", Vector3(9.0, 58.7, -116.0), Vector3(10.0, 57.6, -124))
+		await fly("vk6_malhado", Vector3(46.5, 58.9, -145.5), Vector3(51.0, 58.0, -140))
+		for e: Array in [["vq1_ponte", 0, Vector3(0, 0, 24), 0.0, Vector3(3.4, 1.6, 4.2)], ["vq2_cais", 1, Vector3(-30, 0, -4.0), PI / 2, Vector3(-2.6, 1.7, 4.4)], ["vq3_pasto", 3, Vector3(-4, 0, -126.0), 0.6, Vector3(-4.0, 1.5, 4.0)]]:
+			if skip(e[0]):
+				continue
+			var h: Horse = game.life.herd[e[1]]
+			var q: Vector3 = e[2]
+			q.y = Abrigo.bridge_top(q.z) + 0.1 if e[1] == 0 else 2.9 if e[1] == 1 else v.ground(q.x, q.z) + 0.1
+			game.player.global_position = q + Vector3(1.1, 0.1, 0)
+			game.life._near_only()
+			h.place(q, e[3])
+			game.player.global_position = h.global_transform * Vector3(1.1, 0.1, 0.2)
+			game.player.velocity = Vector3.ZERO
+			for i in 60:
+				await physics_frame
+			print("montou ", game.player.riding.mount(h))
+			for i in 200:
+				await physics_frame
+			await fly(e[0], h.global_transform * (e[4] as Vector3), h.global_position + Vector3.UP * 1.35)
+		for e: Array in [["vp1_carpas", 1, 2.2], ["vp2_ayu", 0, 1.9], ["vp3_namazu", 2, 2.4], ["vp4_dourada", 6, 1.8]]:
+			if skip(e[0]):
+				continue
+			var s: FishSchool = game.life.schools[e[1]]
+			game.player.global_position = s.center + Vector3(0, 1.0, 12)
+			game.life._near_only()
+			for i in 90:
+				await physics_frame
+			var c := s.fishes[0].global_position
+			await dive(e[0], c + Vector3(e[2], 0.35, e[2] * 0.6), c)
 		await fly("vx2_porta", Vector3(-53.0, 7.6, -28.0), Vector3(-64.0, 5.4, -36.0))
 		await fly("vw8_casas", Vector3(-62.0, 11.0, -31.0), Vector3(-48.0, 5.0, -36.0))
 		await fly("vw9_do_alto", Vector3(-4, 40, 2), Vector3(-6, 5, -38))
