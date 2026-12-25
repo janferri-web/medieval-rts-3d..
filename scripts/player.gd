@@ -19,7 +19,7 @@ signal cyclone_cast(cyclone: Node3D)
 signal webbed
 signal poisoned(on: bool)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND, WEBBED }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND, WEBBED, MOUNT, RIDE, DISMOUNT }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -77,11 +77,12 @@ const VAULT_FROM := 0.2  # trecho usado da animacao
 const VAULT_TO := 1.55
 const VAULT_SPEED := 1.35
 const VAULT_FACE := 1.45  # na animacao, a face do obstaculo fica aqui na frente
-const NO_SWORD := [State.SWIM, State.HANG, State.CLIMB, State.VAULT]  # maos ocupadas
+const RIDING := [State.MOUNT, State.RIDE, State.DISMOUNT]
+const NO_SWORD := [State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.MOUNT, State.RIDE, State.DISMOUNT]  # maos ocupadas
 ## Nestes estados a espada pode continuar guardada; qualquer outro (ataque,
 ## defesa, tecnica, levar golpe) a puxa na hora.
 const SHEATH_OK := [State.MOVE, State.DODGE, State.AIR, State.LAND, State.SLIDE, State.DEAD, State.SCARED,
-	State.PICKUP, State.JUMP_PREP, State.HARD_LAND, State.ROLL_LAND, State.SWIM, State.HANG, State.CLIMB, State.VAULT]
+	State.PICKUP, State.JUMP_PREP, State.HARD_LAND, State.ROLL_LAND, State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.MOUNT, State.RIDE, State.DISMOUNT]
 const SHEATH_KEEP := 1.0  # segundos no chao ate a espada voltar para a mao
 const WEB_TIME := 2.8  # preso na teia, sem apertar nada
 const WEB_TAP := 0.42  # cada botao apertado corta isso do tempo
@@ -203,6 +204,8 @@ var web_skin: Node3D
 var poison_left := 0.0
 var hands_free := 0.0  # tempo que a espada ainda fica guardada (parkour e agua)
 var fishing: SpearFishing  # lanca de pesca (so onde ha peixe)
+var riding: Riding  # montar, cavalgar e descer
+var _shape: CollisionShape3D
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
 var _swim_pitch := 0.0
 ## Pulo e queda
@@ -232,8 +235,9 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position.y = 0.875
 	add_child(cs)
+	_shape = cs
 	floor_snap_length = 0.3
-	collision_mask = 1 | 2 | 4  # paredes/chao + bonecos + inimigos
+	collision_mask = 1 | 2 | 4 | Horse.LAYER  # paredes/chao + bonecos + inimigos + cavalos
 	samurai = Samurai.new()
 	add_child(samurai)
 	trail = SwordTrail.new()
@@ -242,6 +246,7 @@ func _ready() -> void:
 	_compute_hit_windows()
 	samurai.play("Sword_Idle", 0.0)
 	loco_anim = "Sword_Idle"
+	riding = Riding.new(self)
 	refill()
 
 
@@ -414,8 +419,10 @@ func _physics_process(delta: float) -> void:
 			_state_roll_land(delta)
 		State.WEBBED:
 			_state_webbed(delta)
+		State.MOUNT, State.RIDE, State.DISMOUNT:
+			riding.step(delta)
 	_snap = _snap.move_toward(Vector3.ZERO, maxf(_snap.length() * 12.0, 1.0) * delta)
-	if state not in [State.HANG, State.CLIMB, State.VAULT]:  # ali o corpo e levado na mao
+	if state not in [State.HANG, State.CLIMB, State.VAULT] and state not in RIDING:  # ali o corpo e levado na mao
 		if not is_on_floor() and state not in [State.AIR, State.PLUNGE, State.SWIM]:
 			velocity.y -= GRAVITY * delta
 		move_and_slide()
@@ -492,6 +499,9 @@ func _enter(s: State) -> void:
 		if fishing:
 			fishing.leave()
 		_set_throw_mode(throw_mode)  # a arma volta para a mao
+	if riding.horse and s not in RIDING:
+		riding.leave()
+		_set_throw_mode(throw_mode)
 	if draw:
 		hands_free = 0.0
 		_set_throw_mode(throw_mode)
@@ -1262,6 +1272,8 @@ func _hips_offset() -> Vector3:
 func focus_point() -> Vector3:
 	if state in [State.CLIMB, State.VAULT, State.HANG]:
 		return global_position + _hips_offset() - Vector3(0, 0.9, 0)
+	if state in RIDING:
+		return riding.focus()
 	return global_position
 
 
@@ -1690,7 +1702,7 @@ func is_invulnerable() -> bool:
 func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false) -> String:
 	if is_dead():
 		return "dodged"
-	if state == State.SWIM:  # na agua o golpe so tira vida
+	if state == State.SWIM or state in RIDING:  # na agua e a cavalo o golpe so tira vida
 		_set_hp(hp - damage)
 		if hp <= 0.0:
 			_die()
@@ -1824,7 +1836,7 @@ func _state_pickup(delta: float) -> void:
 
 ## A Pranteadora virou na cara dele: trava por um instante (e nao leva golpe).
 func startle(from: Node3D) -> void:
-	if state in [State.DEAD, State.DOWN, State.SWIM, State.HANG, State.CLIMB, State.VAULT]:
+	if state in [State.DEAD, State.DOWN, State.SWIM, State.HANG, State.CLIMB, State.VAULT] or state in RIDING:
 		return
 	_enter(State.SCARED)
 	scare_from = from
@@ -1878,7 +1890,7 @@ func revive() -> void:
 
 ## A teia prende: apertar qualquer botao vai cortando os fios.
 func web(from: Node3D) -> bool:
-	if is_dead() or is_invulnerable() or web_safe > 0.0 or state in [State.WEBBED, State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.HURT]:
+	if is_dead() or is_invulnerable() or web_safe > 0.0 or state in [State.WEBBED, State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.HURT] or state in RIDING:
 		return false
 	_enter(State.WEBBED)
 	web_left = WEB_TIME

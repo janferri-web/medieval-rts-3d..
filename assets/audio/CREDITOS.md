@@ -57,6 +57,17 @@ Origem, edição e SHA-256 de cada arquivo do pacote: `cinerea.csv`.
 
 Os itens do Freesound vieram da prévia OGG da página, não do arquivo original.
 
+## Cavalos
+
+Freesound, CC0, recortados por `tools/audio/cavalo.py` (nos cascos, um baque de síntese própria por baixo).
+
+| Som | Número | Autor |
+|---|---|---|
+| relincho | 437110 | craigsmith |
+| bufo | 437111 | craigsmith |
+| cascos | 564628 | D4XX |
+| sela | 481831 | craigsmith |
+
 ## Aranha Ametista
 
 `aranha_*`, `teia_*`, `veneno_*` e `cristal_*` (`tools/audio/aranha.py`), e `estocada_*` e `fisgou_*` da pesca (`tools/audio/pesca.py`), são síntese própria do projeto, sem gravações de terceiros.

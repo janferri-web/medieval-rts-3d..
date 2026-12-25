@@ -64,13 +64,18 @@ func _ready() -> void:
 		l["mode"] = 0  # 0 apoiada, 1 no ar, 2 acertando o pe parado
 		l["u"] = 0.0
 		_legs.append(l)
+	# casa de cada casco: a media dos dois lados (um modelo veio com um pe atras)
+	for i in 4:
+		var a: Vector3 = _legs[i]["sole"]
+		var b: Vector3 = _legs[(i + 2) % 4]["sole"]
+		_legs[i]["home"] = Vector3((a.x - b.x) * 0.5, 0.0, (a.z + b.z) * 0.5)
 	reset()
 
 
 ## Poe os quatro cascos embaixo do corpo (nasceu ou mudou de lugar).
 func reset() -> void:
 	for l in _legs:
-		l["at"] = _floor(global_transform * (l["sole"] as Vector3))
+		l["at"] = _floor(global_transform * (l["home"] as Vector3))
 		l["from"] = l["at"]
 		l["mode"] = 0
 		l["u"] = 0.0
@@ -145,7 +150,7 @@ func _feet(delta: float, g: Dictionary, moving: bool) -> void:
 			busy += 1
 	for i in 4:
 		var l := _legs[i]
-		var home: Vector3 = l["sole"]
+		var home: Vector3 = l["home"]
 		if moving:
 			var p := fposmod(clock - float(g["at"][i]), 1.0)
 			if speed < 0.0:

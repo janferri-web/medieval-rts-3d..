@@ -6,12 +6,12 @@ extends RefCounted
 const DIR := "res://assets/characters/horses/"
 
 ## seat = onde o samurai senta; stirrup = estribo esquerdo (o direito e espelho);
-## bit = freio, a partir do osso da cabeca; hide/mane = luz media do pelo e da crina.
+## bit = freio, na boca (mouth = metade da largura); wide = meia largura na sela; hide/mane = luz media do pelo e da crina.
 const BODIES := {
-	"guerra": {"seat": Vector3(0, 1.50, 0.06), "stirrup": Vector3(0.30, 0.89, 0.32), "hide": 0.0221, "mane": 0.0124, "wide": 0.29},
-	"blindado": {"seat": Vector3(0, 1.655, 0.08), "stirrup": Vector3(0.33, 0.97, 0.36), "hide": 0.0510, "mane": 0.0262, "wide": 0.41},
-	"selvagem": {"seat": Vector3(0, 1.46, 0.04), "stirrup": Vector3(0.30, 0.80, 0.26), "hide": 0.1716, "mane": 0.0166, "wide": 0.26},
-	"amaldicoado": {"seat": Vector3(0, 1.64, 0.05), "stirrup": Vector3(0.32, 0.95, 0.12), "hide": 0.1665, "mane": 0.0762, "wide": 0.32},
+	"guerra": {"seat": Vector3(0, 1.50, 0.06), "stirrup": Vector3(0.30, 0.89, 0.32), "hide": 0.0221, "mane": 0.0124, "wide": 0.33, "bit": Vector3(0, 1.46, 1.21), "mouth": 0.07},
+	"blindado": {"seat": Vector3(0, 1.655, 0.08), "stirrup": Vector3(0.33, 0.97, 0.36), "hide": 0.0510, "mane": 0.0262, "wide": 0.38, "bit": Vector3(0, 1.6, 1.49), "mouth": 0.09},
+	"selvagem": {"seat": Vector3(0, 1.46, 0.04), "stirrup": Vector3(0.30, 0.80, 0.26), "hide": 0.1716, "mane": 0.0166, "wide": 0.27, "bit": Vector3(-0.09, 1.45, 1.04), "mouth": 0.075},
+	"amaldicoado": {"seat": Vector3(0, 1.64, 0.05), "stirrup": Vector3(0.32, 0.95, 0.12), "hide": 0.1665, "mane": 0.0762, "wide": 0.33, "bit": Vector3(0.11, 1.62, 1.21), "mouth": 0.08},
 }
 
 ## top = galope (m/s); turn = agilidade nas curvas; pull = arrancada.

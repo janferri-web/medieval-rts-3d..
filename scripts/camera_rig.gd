@@ -23,6 +23,8 @@ const FACE_IN := 0.27  # espera o corpo girar; ai a camera chega em 0,1 s
 const FACE_OUT := 1.12
 var indoor := false  # dentro de casa a camera chega mais perto
 var _height := HEIGHT
+var _ride := 0.0  # a cavalo a camera fica mais longe e mais alta
+var _calm := 0.0  # segundos sem arrastar a tela
 var _side := 0.0  # pescando, a camera sai para o lado: o corpo nao tampa o peixe
 
 
@@ -107,18 +109,27 @@ func add_shake(amount: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_calm += delta
 	if controls and controls.camera_drag != Vector2.ZERO:
+		_calm = 0.0
 		yaw -= controls.camera_drag.x * SENSITIVITY
 		pitch = clampf(pitch - controls.camera_drag.y * SENSITIVITY, -1.1, 0.35)
 		controls.camera_drag = Vector2.ZERO
 	if target:
 		var at: Vector3 = target.focus_point() if target is Player else target.global_position
-		follow = follow.lerp(at, clampf(delta * 10.0, 0.0, 1.0))
-	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE, delta * 2.0)
+		follow = follow.lerp(at, clampf(delta * (10.0 + 6.0 * _ride), 0.0, 1.0))
+	var on_horse: bool = target is Player and target.state in Player.RIDING
+	_ride = move_toward(_ride, 1.0 if on_horse else 0.0, delta * 0.9)
+	var fast: float = clampf(target.riding.horse.speed / 11.0, 0.0, 1.0) if on_horse and target.riding.horse else 0.0
+	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE + _ride * (1.1 + fast * 0.9), delta * 2.0)
+	cam.fov = lerpf(cam.fov, 58.0 + fast * 9.0, clampf(delta * 3.0, 0.0, 1.0))
+	if fast > 0.1 and _calm > 1.0:  # sem o dedo na tela, volta devagar para tras do cavalo
+		var turn := wrapf(target.riding.horse.facing + PI - yaw, -PI, PI)
+		yaw += clampf(turn, -0.7, 0.7) * smoothstep(PI, 1.8, absf(turn)) * delta * 1.1 * (0.4 + fast)
 	# mergulhando a camera desce junto, para ficar dentro d'agua com ele
 	var dive: bool = target is Player and target.state == Player.State.SWIM and target.diving
 	var spear: bool = dive and target.fishing != null and target.fishing.busy()
-	_height = move_toward(_height, (1.2 if spear else 0.7) if dive else HEIGHT, delta * 1.5)
+	_height = move_toward(_height, (1.2 if spear else 0.7) if dive else HEIGHT + 0.5 * _ride, delta * 1.5)
 	_side = lerpf(_side, 1.0 if spear else 0.0, clampf(delta * 5.0, 0.0, 1.0))
 	global_position = follow + Vector3(0, _height, 0)
 	rotation = Vector3(pitch, yaw, 0)

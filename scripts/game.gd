@@ -13,6 +13,7 @@ var safe_time := 0.0
 var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
+var near_horse: Horse
 var lit_loot: Loot  # o que esta brilhando mais
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
@@ -236,6 +237,7 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(e):
 			enemies.erase(e)
 			targets.erase(e)
+	_horse_step()
 	if valley:
 		_map_step(delta)
 	if center_fade > 0.0:
@@ -273,9 +275,7 @@ func _map_step(delta: float) -> void:
 		if near_loot:
 			near_loot.mark.set_near(true)
 		lit_loot = near_loot
-	if controls.use_visible != (near_loot != null):
-		controls.use_visible = near_loot != null
-		controls.queue_redraw()
+	_show_use()
 	var boss := encounters.active_boss()
 	boss_box.visible = boss != null
 	if boss:
@@ -296,8 +296,41 @@ func _map_step(delta: float) -> void:
 		safe_pos = p
 
 
+## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
+func _show_use() -> void:
+	var on := near_loot != null or near_horse != null or player.state == Player.State.RIDE
+	if controls.use_visible != on:
+		controls.use_visible = on
+		controls.queue_redraw()
+
+
+func _horse_step() -> void:
+	near_horse = null
+	if player.riding.can_mount():
+		for h: Horse in get_tree().get_nodes_in_group("cavalos"):
+			if h.in_reach(player.global_position) and (near_horse == null or h.global_position.distance_to(player.global_position) < near_horse.global_position.distance_to(player.global_position)):
+				near_horse = h
+	if valley == null:
+		_show_use()
+
+
+## Cavalo novo na cena, com os sons ligados.
+func spawn_horse(kind: String, at: Vector3, yaw := 0.0) -> Horse:
+	var h := Horse.new()
+	h.kind = kind
+	h.facing = yaw
+	h.position = at
+	h.sounded.connect(func(id: String, p: Vector3, db: float, pitch: float): sound.sfx.at(id, p, db, pitch))
+	add_child(h)
+	return h
+
+
 func _on_button(b: String) -> void:
-	if b == "use":
+	if b == "use" and player.state == Player.State.RIDE:
+		player.riding.dismount()
+	elif b == "use" and near_horse and near_loot == null:
+		player.riding.mount(near_horse)
+	elif b == "use":
 		open_loot()
 	elif b == "heal":
 		use_remedy()

@@ -48,6 +48,10 @@ func run(what: String) -> void:
 	cam.fov = 35
 	w.add_child(cam)
 	RenderingServer.render_loop_enabled = false
+	if what in ["montar", "descer", "cavalgar"]:
+		await mounted(w, what)
+		quit()
+		return
 	if what == "tipos":
 		for k: String in HorseKinds.KINDS:
 			var r := HorseRig.new()
@@ -74,5 +78,69 @@ func run(what: String) -> void:
 			r.global_position.z += r.speed * dt
 			r.advance(dt)
 		cam.look_at_from_position(r.global_position + Vector3(5.6, 1.2, 0.1), r.global_position + Vector3(0, 0.95, 0.1))
-		await shot("v%s_%d" % [what, f])
+		await shot("v_%s_%s_%d" % [r.kind, what, f])
 	quit()
+
+
+func steps(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+## Subida, descida e cada andadura com o samurai na sela.
+func mounted(w: Node3D, what: String) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = WorldBoundaryShape3D.new()
+	body.add_child(cs)
+	w.add_child(body)
+	var kind := "guerra" if OS.get_cmdline_user_args().size() < 3 else OS.get_cmdline_user_args()[2]
+	var h := Horse.new()
+	h.kind = kind
+	w.add_child(h)
+	var p := Player.new()
+	p.position = Vector3(1.3, 0.05, 0.6)
+	p.facing = PI
+	w.add_child(p)
+	await steps(20)
+	p.riding.mount(h)
+	if what == "montar":
+		while p.riding.t < 0.0:
+			await steps(1)
+		for i in 12:
+			var goal: float = Riding.UP_TIME * i / 11.0 - 0.02
+			while p.riding.t < goal and p.state == Player.State.MOUNT:
+				await steps(1)
+			cam.look_at_from_position(h.global_position + Vector3(4.6, 1.9, 3.4), h.global_position + Vector3(0, 1.35, 0))
+			await shot("m_%s_%02d" % [kind, i])
+			cam.look_at_from_position(h.global_position + Vector3(0.6, 2.2, -5.4), h.global_position + Vector3(0, 1.35, 0))
+			await shot("n_%s_%02d" % [kind, i])
+		return
+	while p.state != Player.State.RIDE:
+		await steps(1)
+	await steps(30)
+	if what == "descer":
+		p.riding.dismount()
+		while p.state == Player.State.RIDE:
+			await steps(1)
+		for i in 12:
+			while p.state == Player.State.DISMOUNT and p.riding.t < Riding.DOWN_TIME * i / 11.0:
+				await steps(1)
+			cam.look_at_from_position(h.global_position + Vector3(4.6, 1.9, 3.4), h.global_position + Vector3(0, 1.35, 0))
+			await shot("d_%s_%02d" % [kind, i])
+		return
+	for g: Array in [["parado", 0.0, false, 40], ["passo", 0.55, false, 150], ["trote", 0.8, false, 150], ["galope", 1.0, true, 260]]:
+		if g[1] > 0.0:
+			Input.action_press("move_down", g[1])
+		if g[2]:
+			Input.action_press("cross")
+		await steps(g[3])
+		for i in 3:
+			await steps(7)
+			var c := h.global_position
+			cam.look_at_from_position(c + Vector3(5.2, 1.7, 1.6), c + Vector3(0, 1.35, 0.1))
+			await shot("r_%s_%s_%d" % [kind, g[0], i])
+			if i == 0:
+				cam.look_at_from_position(c + Vector3(0.6, 2.4, 6.0), c + Vector3(0, 1.45, 0.4))
+				await shot("r_%s_%s_tras" % [kind, g[0]])
+		print(g[0], " v=%.2f" % h.speed)

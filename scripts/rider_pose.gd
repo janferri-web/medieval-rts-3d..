@@ -43,7 +43,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var hb := sk.find_bone("Hips")
 	var h := inv * hips
 	var rest := sk.get_bone_global_rest(hb)
-	sk.set_bone_global_pose(hb, Transform3D(h.basis.orthonormalized() * rest.basis, h.origin))
+	# a bacia tambem tomba para a frente, senao so o peito se curva
+	sk.set_bone_global_pose(hb, Transform3D(h.basis.orthonormalized() * Basis(Vector3.RIGHT, lean * 0.6) * rest.basis, h.origin))
 	for n: String in ["Spine", "Chest", "UpperChest"]:
 		var b := sk.find_bone(n)
 		sk.set_bone_pose_rotation(b, sk.get_bone_rest(b).basis.get_rotation_quaternion().slerp(sk.get_bone_pose_rotation(b), 0.35) * Quaternion.from_euler(Vector3(lean, twist, side) / 3.0))
