@@ -6,6 +6,7 @@ const AT := Vector3(500, 40, 0)  # bem longe do dojo, acima do chao dele
 const HALF := 120.0
 const CELL := 2.0
 const RING := Vector2(72, 52)  # meios eixos da pista
+const FORGE := Rect2(-24.5, -9.0, 11.0, 12.0)  # onde fica a forja: chao plano, sem mato
 const START := Vector3(0, 0, -6)
 
 var env: Environment
@@ -26,7 +27,13 @@ func ground(x: float, z: float) -> float:
 	var t := track(x, z)
 	h = lerpf(h, noise.get_noise_2d(x, z) * 3.2, (1.0 - smoothstep(3.0, 10.0, t)) * smoothstep(16.0, 55.0, r))
 	var edge := maxf(absf(x), absf(z))
+	h = lerpf(h, 0.0, 1.0 - smoothstep(0.0, 8.0, _to_forge(x, z)))
 	return h + pow(smoothstep(92.0, HALF, edge), 1.6) * 15.0
+
+
+func _to_forge(x: float, z: float) -> float:
+	var c := FORGE.get_center()
+	return Vector2(maxf(absf(x - c.x) - FORGE.size.x / 2, 0.0), maxf(absf(z - c.y) - FORGE.size.y / 2, 0.0)).length()
 
 
 ## Distancia ate o meio da pista.
@@ -75,6 +82,7 @@ func _terrain() -> void:
 					nn.append(Vector3(l - r, CELL * 2.0, u - d).normalized())
 					var rough := noise.get_noise_2d(x * 6.0, z * 6.0)
 					var dirt := 1.0 - smoothstep(1.6, 3.6, track(x, z) + rough * 1.6)
+					dirt = maxf(dirt, 0.9 - smoothstep(0.5, 4.0, _to_forge(x, z) + rough * 2.0))
 					dirt = maxf(dirt, 0.8 - smoothstep(4.0, 9.0, Vector2(x, z + 2.0).length() + rough * 4.0))
 					c.append(Color(clampf(dirt, 0.0, 1.0), 0.0, clampf(noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 0.9 + 0.35, 0.0, 1.0)))
 			for j in PIECE:
@@ -109,7 +117,7 @@ func _plants() -> void:
 	for i in 5200:
 		var x := rng.randf_range(-98, 98)
 		var z := rng.randf_range(-98, 98)
-		if track(x, z) < 3.0 or Vector2(x, z).length() < 7.0 or noise.get_noise_2d(x * 3.0, z * 3.0) < -0.15:
+		if track(x, z) < 3.0 or _to_forge(x, z) < 1.5 or Vector2(x, z).length() < 7.0 or noise.get_noise_2d(x * 3.0, z * 3.0) < -0.15:
 			continue
 		_put(kinds["capim" if rng.randf() < 0.7 else "seco"], x, z, rng, rng.randf_range(0.8, 1.5), 0.02)
 	var trunks: Array[Vector3] = []
@@ -117,7 +125,7 @@ func _plants() -> void:
 		var x := rng.randf_range(-118, 118)
 		var z := rng.randf_range(-118, 118)
 		var edge := maxf(absf(x), absf(z))
-		if track(x, z) < 6.0 or Vector2(x, z).length() < 22.0 or (edge < 84.0 and rng.randf() > 0.07):
+		if track(x, z) < 6.0 or _to_forge(x, z) < 9.0 or Vector2(x, z).length() < 22.0 or (edge < 84.0 and rng.randf() > 0.07):
 			continue
 		var s := rng.randf_range(0.8, 1.45)
 		_put(kinds["larico" if rng.randf() < 0.3 else "abeto"], x, z, rng, s, 0.15)
@@ -126,7 +134,7 @@ func _plants() -> void:
 	for i in 46:
 		var x := rng.randf_range(-90, 90)
 		var z := rng.randf_range(-90, 90)
-		if track(x, z) > 5.0 and Vector2(x, z).length() > 14.0:
+		if track(x, z) > 5.0 and _to_forge(x, z) > 3.0 and Vector2(x, z).length() > 14.0:
 			var s := rng.randf_range(0.35, 1.0)
 			_put(kinds["pedra"], x, z, rng, s, s * 0.15)
 			if s > 0.6:

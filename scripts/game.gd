@@ -14,6 +14,12 @@ var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
 var near_horse: Horse
+var smithy: Smithy  # a loja, onde houver uma
+var shop: ShopMenu
+var near_smith := false
+var coin_l: Label  # so aparece quando ganha moedas
+var coin_time := 0.0
+var coin_box: HBoxContainer
 var lit_loot: Loot  # o que esta brilhando mais
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
@@ -194,6 +200,16 @@ func _on_scare(e: Enemy) -> void:
 func _on_enemy_died(e: Enemy) -> void:
 	kills += 1
 	targets.erase(e)
+	var n := Purse.worth(e)
+	if n > 0:
+		CoinDrop.spawn(self, e.global_position + Vector3.UP * 0.9, n, player).taken.connect(func(_n): show_coins())
+
+
+## Moedas na tela por um instante.
+func show_coins() -> void:
+	coin_l.text = str(Purse.coins)
+	coin_time = 2.5
+	sound.sfx.ui("moeda")
 
 
 func _on_health_changed(hp: float, max_hp: float) -> void:
@@ -242,6 +258,9 @@ func _process(delta: float) -> void:
 	_horse_step()
 	if valley:
 		_map_step(delta)
+	coin_time -= delta
+	coin_box.modulate.a = clampf(coin_time * 2.0, 0.0, 1.0)
+	coin_box.visible = coin_time > 0.0
 	if center_fade > 0.0:
 		center_fade -= delta
 		center_label.modulate.a = clampf(center_fade / 0.5, 0.0, 1.0)
@@ -300,13 +319,16 @@ func _map_step(delta: float) -> void:
 
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
 func _show_use() -> void:
-	var on := near_loot != null or near_horse != null or player.state == Player.State.RIDE
+	var on := near_loot != null or near_horse != null or near_smith or player.state == Player.State.RIDE
 	if controls.use_visible != on:
 		controls.use_visible = on
 		controls.queue_redraw()
 
 
 func _horse_step() -> void:
+	near_smith = smithy != null and smithy.is_visible_in_tree() and player.state == Player.State.MOVE and smithy.in_reach(player.global_position)
+	if smithy and valley == null:
+		rig.indoor = smithy.is_visible_in_tree() and smithy.inside(player.global_position)
 	near_horse = null
 	if player.riding.can_mount():
 		for h: Horse in get_tree().get_nodes_in_group("cavalos"):
@@ -341,12 +363,53 @@ func _on_button(b: String) -> void:
 		player.riding.dismount()
 	elif b == "use" and near_horse and near_loot == null:
 		player.riding.mount(near_horse)
+	elif b == "use" and near_smith and near_loot == null:
+		open_shop(true)
 	elif b == "use":
 		open_loot()
 	elif b == "heal":
 		use_remedy()
 	else:
 		player.press(b)
+
+
+## Poe a forja na cena e liga a loja.
+func add_smithy(at: Transform3D, parent: Node = self) -> Smithy:
+	smithy = Smithy.new()
+	smithy.transform = at
+	parent.add_child(smithy)
+	smithy.player = player
+	if shop == null:
+		shop = ShopMenu.new()
+		shop.game = self
+		shop.closed.connect(open_shop.bind(false))
+		hud.add_child(shop)
+	shop.smithy = smithy
+	return smithy
+
+
+## Conversa com o ferreiro: a camera vai para a bigorna e o jogo para.
+func open_shop(on: bool) -> void:
+	if on == shop.visible:
+		return
+	sound.sfx.ui("ui_accept" if on else "ui_back")
+	help_time = 0.0
+	help.modulate.a = 0.0
+	get_tree().paused = on
+	smithy.smith.talking = on
+	player.visible = not on
+	for c in hud.get_children():  # so a loja na tela
+		if c is CanvasItem and c != shop:
+			if on:
+				c.set_meta("antes", c.visible)
+				c.visible = false
+			elif c.has_meta("antes"):
+				c.visible = c.get_meta("antes")
+	if on:
+		smithy.cam.make_current()
+	else:
+		rig.cam.make_current()
+	shop.open(on)
 
 
 ## Recolhe o achado mais perto: o samurai se abaixa e pega.
@@ -386,6 +449,9 @@ func _take(l: Loot) -> Node3D:
 		else:
 			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
 			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])
+	if l.look == "bau":  # todo bau tem tambem algumas moedas
+		Purse.coins += 12 + absi(int(l.global_position.x * 7.0)) % 14
+		show_coins()
 	controls.heal_count = remedies
 	_update_throw_ui()
 	sound.sfx.ui("ui_equip")
@@ -572,6 +638,16 @@ func _build_hud(layer: CanvasLayer) -> void:
 	horse_fill.position = Vector2(2, 2)
 	horse_fill.size = Vector2(200, 6)
 	horse_holder.add_child(horse_fill)
+	coin_box = HBoxContainer.new()
+	coin_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coin_box.add_theme_constant_override("separation", 8)
+	coin_box.add_child(ShopMenu.Coin.new())
+	coin_l = Label.new()
+	coin_l.add_theme_font_size_override("font_size", 24)
+	coin_l.add_theme_color_override("font_color", Color(1.0, 0.8, 0.45))
+	_shadow(coin_l)
+	coin_box.add_child(coin_l)
+	info.add_child(coin_box)
 	underwater = ColorRect.new()
 	underwater.color = Color(0.02, 0.14, 0.2, 0.4)
 	underwater.set_anchors_preset(Control.PRESET_FULL_RECT)

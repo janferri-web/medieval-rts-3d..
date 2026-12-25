@@ -146,6 +146,8 @@ func _scenery(out: bool) -> void:
 			add_child(field)
 			hall_env = we.environment
 			_field_marks()
+			# a forja, de frente para o largo dos cavalos
+			add_smithy(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-18.0, 0.12, -3.0)), field)
 		we.environment = field.env
 	else:
 		we.environment = hall_env
@@ -198,6 +200,19 @@ func go_field(kind := "") -> void:
 	_center(HorseKinds.KINDS[line[0]]["name"], 1.8)
 	help.text = "Montado:   Setas: trocar espada, lança e arco   Quadrado: atacar\nLança: segure para a carga   Arco: segure para puxar, solte para atirar   X: galope"
 	help_time = 11.0
+
+
+## Forja: na porta, com moedas para experimentar a loja.
+func go_forge() -> void:
+	go_field()
+	Purse.coins = maxi(Purse.coins, 1000)
+	for id: String in player.ammo:  # meia carga, para haver o que comprar
+		player.ammo[id] = ceili(player.ammo[id] / 2.0)
+	_update_throw_ui()
+	_place(smithy.global_transform * Vector3(Smithy.ARCH_X, 0.1, 7.5), PI * 1.5)
+	_center("Forja", 1.6)
+	help.text = "Entre e chegue perto da bigorna.   Mão: falar com o ferreiro\nInimigos derrubam moedas. Os peixes da piscina também se vendem aqui."
+	help_time = 9.0
 
 
 func _go(at: Vector3) -> void:
@@ -334,7 +349,7 @@ func _build_panel() -> void:
 	_option(opts, "Vida infinita", endless, func(on: bool): endless = on)
 	box.add_child(_title("Ir para"))
 	var go := _row(box)
-	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Cavalos": _toggle_herd, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
+	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Cavalos": _toggle_herd, "Forja": go_forge, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
 	for t: String in places:
 		var b := _button(t, 20, func():
 			if t != "Cavalos":

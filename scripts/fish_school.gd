@@ -68,23 +68,38 @@ func _add(at: Vector3) -> Fish:
 	var wide := clampf(count * 0.17, 0.0, 1.1)
 	f.slot = Vector3(randf_range(-wide, wide), randf_range(-wide, wide) * 0.5, randf_range(-wide, wide))
 	f.beat = randf() * TAU
+	_dress(f)
+	add_child(f)
+	f.global_position = inside.call(at)
+	fishes.append(f)
+	return f
+
+
+## Corpo e cores da especie.
+static func _dress(f: Fish) -> void:
+	var d: Dictionary = SPECIES[f.kind]
 	f.skin = MeshInstance3D.new()
-	f.skin.mesh = body_mesh(kind == "namazu")
+	f.skin.mesh = body_mesh(f.kind == "namazu")
 	f.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if f.size > 0.4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f.mat = ShaderMaterial.new()
 	f.mat.shader = SpiderPowers._shader(FISH_CODE)
 	for c: String in ["back", "side", "belly", "mark"]:
 		f.mat.set_shader_parameter(c + "_col", d[c])
-	f.mat.set_shader_parameter("smooth_skin", 1.0 if kind == "namazu" else 0.0)
-	f.mat.set_shader_parameter("glow", 0.45 if kind == "dourada" else 0.1)
+	f.mat.set_shader_parameter("smooth_skin", 1.0 if f.kind == "namazu" else 0.0)
+	f.mat.set_shader_parameter("glow", 0.45 if f.kind == "dourada" else 0.1)
 	f.mat.set_shader_parameter("seed", randf() * 30.0)
 	f.skin.material_override = f.mat
 	f.skin.scale = (d["shape"] as Vector3) * f.size
 	f.skin.layers |= 2
 	f.add_child(f.skin)
-	add_child(f)
-	f.global_position = inside.call(at)
-	fishes.append(f)
+
+
+## Um peixe solto, para mostrar na loja.
+static func model(id: String) -> Fish:
+	var f := Fish.new()
+	f.kind = id
+	f.size = SPECIES[id]["size"]
+	_dress(f)
 	return f
 
 

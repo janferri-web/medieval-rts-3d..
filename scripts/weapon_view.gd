@@ -10,6 +10,7 @@ const SIZE := 1.85  # tamanho na tela, igual para todos
 const POSE := {
 	"katana": Vector3(12, 0, -52), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
 	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0),
+	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixes": Vector3(8, 68, 0),
 }
 
 var id := ""
@@ -23,6 +24,28 @@ var fingers := {}
 static func raw(item: String) -> Node3D:
 	if item == KATANA:
 		return load(Samurai.KATANA).instantiate()
+	if item.begins_with("katana_"):  # como fica depois da forja
+		var k: Node3D = load(Samurai.KATANA).instantiate()
+		Purse.dress(k, int(item.get_slice("_", 1)))
+		return k
+	if item == "lanca":
+		return MountedArms.lance()
+	if item == "arco":
+		var b := MountedArms.Bow.new()
+		b._ready()  # a medida precisa dele pronto antes de entrar na cena
+		b.arrow.free()
+		b.arrow = Node3D.new()
+		b.add_child(b.arrow)
+		return b
+	if item == "flechas_fogo":
+		var bunch := Node3D.new()
+		for i in 3:
+			var a := MountedArms.arrow()
+			a.position = Vector3(0.03 * i, 0.05 * (i - 1), 0.02 * (i % 2))
+			bunch.add_child(a)
+		return bunch
+	if item == "peixes":
+		return FishSchool.model("carpa")
 	if item == HERB:
 		var h := Loot.herb_mesh(14, 0.34)
 		(h.material_override as StandardMaterial3D).albedo_color = Color(0.42, 0.42, 0.42)  # a vitrine e bem mais clara que o mapa
@@ -31,7 +54,7 @@ static func raw(item: String) -> Node3D:
 
 
 static func pose(item: String) -> Basis:
-	var r: Vector3 = POSE[item]
+	var r: Vector3 = POSE[KATANA if item.begins_with("katana") else item]
 	return Basis(Vector3.BACK, deg_to_rad(r.z)) * Basis(Vector3.RIGHT, deg_to_rad(r.x)) * Basis(Vector3.UP, deg_to_rad(r.y))
 
 

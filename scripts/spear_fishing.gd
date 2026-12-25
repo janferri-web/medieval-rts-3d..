@@ -313,6 +313,7 @@ func _tend(delta: float) -> void:
 		for k in bag:
 			heal += float(FishSchool.SPECIES[k]["heal"])
 			many[k] = int(many.get(k, 0)) + 1
+			Purse.fish[k] = int(Purse.fish.get(k, 0)) + 1
 		var n := bag.size()
 		bag.clear()
 		player._set_hp(player.hp + heal)

@@ -94,3 +94,8 @@ As músicas antigas foram retiradas; os arquivos ficam em `tools/audio/reserva/`
 | música da Dama | Epic Boss Battle | Juhani Junkala (SubspaceAudio) |
 | tambores de batalha | 527829 | BaDoink |
 | flauta shakuhachi | 500765, 588270 | PhonosUPF, synthtodd |
+
+## Forja
+
+Martelo, moedas, têmpera e fole: síntese própria em `tools/audio/forja.py`, sem gravação de terceiros.
+O fogo usa o mesmo som das tochas.

@@ -187,6 +187,8 @@ class Bow:
 	var _im := ImmediateMesh.new()
 
 	func _ready() -> void:
+		if arrow:  # ja montado (vitrine da loja)
+			return
 		name = "Yumi"
 		_wood.layers = 3
 		add_child(_wood)
