@@ -4,6 +4,7 @@ extends "res://scripts/arena/arena.gd"
 
 const Hall := preload("res://scripts/arena/hall.gd")
 const Field := preload("res://scripts/arena/horse_field.gd")
+const Mato := preload("res://scripts/arena/archery_target.gd")
 const FIGHT_AT := Vector3(0, 0, -4.0)
 const FOE_AT := Vector3(0, 0, 3.0)
 const COURSE_AT := Vector3(0, 0, 9.8)
@@ -38,6 +39,7 @@ var hall: Node3D
 var field: Field  # campo dos cavalos (feito na primeira visita)
 var herd: Array[Horse] = []
 var hall_env: Environment
+var marks: Array[Node3D] = []  # bonecos e alvos do campo
 
 
 func _build_world() -> void:
@@ -117,6 +119,8 @@ func _process(delta: float) -> void:
 			clear_foes()
 			if in_field():
 				go_field()
+				for style in again:
+					_add_foe(style)
 				return
 			_go(FIGHT_AT if not again.is_empty() else COURSE_AT)
 			for style in again:
@@ -141,12 +145,37 @@ func _scenery(out: bool) -> void:
 			field = Field.new()
 			add_child(field)
 			hall_env = we.environment
+			_field_marks()
 		we.environment = field.env
 	else:
 		we.environment = hall_env
 	field.visible = out
 	hall.visible = not out
 	course.visible = not out
+	Enemy.hall = Rect2(Field.AT.x - 90.0, -90.0, 180.0, 180.0) if out else Rect2(-8.0, -8.0, 16.0, 16.0)
+	for m in marks:
+		if out:
+			targets.append(m)
+		else:
+			targets.erase(m)
+
+
+## Em volta da pista: bonecos na beira (espada e lanca) e alvos de palha mais longe (arco).
+func _field_marks() -> void:
+	for i in 20:
+		var a := TAU * (i + 0.5) / 20.0
+		var bow := i % 2 == 0
+		var k := Vector2(sin(a), cos(a))
+		var mid := Vector2(k.x * Field.RING.x, k.y * Field.RING.y)
+		var out := Vector2(k.x / Field.RING.x, k.y / Field.RING.y).normalized()
+		var off := (-9.0 if i % 4 == 0 else 8.0) if bow else (1.45 if i % 4 == 1 else -1.45)
+		var q := mid + out * off
+		var n: Node3D = Mato.new() if bow else Dummy.new()
+		add_child(n)
+		n.global_position = field.at(q.x, q.y)
+		var face := (mid - q).normalized()
+		n.rotation.y = atan2(face.x, face.y)
+		marks.append(n)
 
 
 ## Campo dos cavalos: tres esperando na cerca, mais o que foi escolhido.
@@ -167,8 +196,8 @@ func go_field(kind := "") -> void:
 		herd.append(spawn_horse(line[i], field.at(x, 5.6) + Vector3.UP * 0.05, [-0.5, 0.35, -2.7][i]))
 	_place(field.at(1.2, 0.5), 0.0)
 	_center(HorseKinds.KINDS[line[0]]["name"], 1.8)
-	help.text = "Chegue ao lado do cavalo e toque na MÃO para montar. A mesma mão desce.\nJoystick: passo, trote e galope curto.   Segurar X: galope"
-	help_time = 9.0
+	help.text = "Montado:   Setas: trocar espada, lança e arco   Quadrado: atacar\nLança: segure para a carga   Arco: segure para puxar, solte para atirar   X: galope"
+	help_time = 11.0
 
 
 func _go(at: Vector3) -> void:
@@ -203,7 +232,14 @@ func clear_foes() -> void:
 func fight(style: String) -> void:
 	if not many:
 		clear_foes()
-	if player.is_dead() or player.global_position.z > 8.0 or in_field() or enemies.is_empty():
+	if in_field():  # no campo, o inimigo vem ate ele
+		if player.is_dead():
+			respawn_time = -1.0
+			player.revive()
+		_add_foe(style)
+		_center(Enemy.STYLES[style]["name"], 1.6)
+		return
+	if player.is_dead() or player.global_position.z > 8.0 or enemies.is_empty():
 		respawn_time = -1.0
 		player.revive()
 		_go(FIGHT_AT)
@@ -214,7 +250,14 @@ func fight(style: String) -> void:
 func _add_foe(style: String) -> void:
 	foes.append(style)
 	var side := [0.0, -2.5, 2.5, -5.0, 5.0][(foes.size() - 1) % 5] as float
-	var e := spawn_enemy(style, FOE_AT + Vector3(side, 0.05, 0))
+	var at := FOE_AT + Vector3(side, 0.05, 0)
+	if in_field():
+		var f := player.forward()
+		var q := player.global_position - field.global_position + f * 13.0 + Vector3(f.z, 0, -f.x) * side
+		q.x = clampf(q.x, -85.0, 85.0)
+		q.z = clampf(q.z, -85.0, 85.0)
+		at = field.at(q.x, q.z) + Vector3.UP * 0.1
+	var e := spawn_enemy(style, at)
 	if not foe_fights:
 		e.data = e.data.duplicate()
 		e.data["attacks"] = []

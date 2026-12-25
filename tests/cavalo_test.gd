@@ -162,7 +162,7 @@ func riding_checks(h: Horse) -> void:
 	h.place(game.field.at(0, -10), 0.0)
 	await steps(30)
 	var life := p.hp
-	check("golpe montado so tira vida", p.take_hit(h, 10.0, true) == "hit" and p.state == Player.State.RIDE and p.hp == life - 10.0)
+	check("golpe montado so tira vida", p.take_hit(h, 10.0, true) == "hit" and p.state == Player.State.RIDE and absf(p.hp - life + 3.5) < 0.01 and h.hp < h.max_hp)
 
 
 var _last := {}

@@ -34,11 +34,12 @@ var leaving := false  # pediu para descer andando: primeiro para o cavalo
 var _from := Transform3D.IDENTITY  # onde ele estava ao apertar
 var _rise := 0.0
 var _lean := 0.0
-var _hands: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var fight: MountedFight
 
 
 func _init(p: Player) -> void:
 	player = p
+	fight = MountedFight.new(p, self)
 
 
 func can_mount() -> bool:
@@ -86,6 +87,8 @@ func dismount() -> void:
 
 func _start_down() -> void:
 	leaving = false
+	fight.finish()
+	player.samurai.set_sword_in_hand(false)
 	side = _free_side()
 	t = 0.0
 	player._enter(Player.State.DISMOUNT)
@@ -138,6 +141,7 @@ func _mounting(delta: float) -> void:
 	_keyed(t / UP_TIME * 1.8)
 	if t >= UP_TIME:
 		player._enter(Player.State.RIDE)
+		fight.begin()
 		player.samurai.play("Sitting_Idle", 0.4)
 		horse.sounded.emit("sela", horse.rig.on_body(horse.body["seat"]), 2.0, 0.9)
 
@@ -161,6 +165,7 @@ func _dismounting(delta: float) -> void:
 func leave() -> void:
 	var h := horse
 	var riding_now := player.state not in Player.RIDING and pose != null and pose.active and t < DOWN_TIME * 0.9
+	fight.finish()
 	horse = null
 	leaving = false
 	if pose:
@@ -173,6 +178,20 @@ func leave() -> void:
 		h.draw_reins([])
 		if riding_now and player.global_position.distance_to(h.global_position) < 1.5:  # arrancado da sela: cai ao lado
 			player.global_position = h.rig._floor(h.global_transform * Vector3(float(h.body["wide"]) + 0.5, 0, 0))
+
+
+## O cavalo caiu: ele e jogado para a frente (correndo) ou para o lado.
+func thrown() -> void:
+	var h := horse
+	var fast := h.speed > 3.5
+	var s := h.fall_side
+	player._enter(Player.State.DOWN)  # daqui o leave() ja o solta
+	player.global_position = h.rig._floor(h.global_transform * Vector3(-s * 1.1, 0, 0.9 if fast else 0.1)) + Vector3.UP * (0.9 if fast else 0.3)
+	player.fall_top = player.global_position.y
+	player.knock_dir = (h.forward() * (1.0 if fast else 0.2) - h.global_transform.basis.x * s * 0.6).normalized()
+	player.facing = atan2(-player.knock_dir.x, -player.knock_dir.z)
+	player.samurai.play("Hit_Knockback", 0.08, 1.0)
+	player.loco_anim = ""
 
 
 func focus() -> Vector3:
@@ -278,8 +297,10 @@ func _rein_hands() -> Array[Vector3]:
 func _ride(delta: float) -> void:
 	var dir := player.world_dir(player.move_input)
 	var mag := 0.0 if leaving else player.move_input.length()
-	var hurry := player._cross_held() and not leaving
-	player.buffered = ""
+	var hurry := fight.gallops(player._cross_held(), delta) and not leaving
+	var button := "" if leaving else player.buffered
+	if button != "square" or not fight.busy():  # um □ no meio do golpe vale para o proximo
+		player.buffered = ""
 	horse.drive(dir, mag, hurry, delta)
 	if horse.galloping and horse.data.has("soul") and player.hp > 6.0:
 		player._set_hp(player.hp - Horse.SOUL_COST * delta)
@@ -287,7 +308,8 @@ func _ride(delta: float) -> void:
 	player.facing = horse.facing
 	player.velocity = horse.velocity
 	_sit(delta)
-	if leaving and horse.speed < 0.25:
+	fight.step(delta, button)
+	if leaving and horse.speed < 0.25 and not fight.busy():
 		_start_down()
 
 
@@ -325,4 +347,3 @@ func _sit(delta: float) -> void:
 		pose.hands[i] = r[i] + hb * Vector3(0, 0, race * 0.10)
 	pose.hand_w = [1.0, 1.0]
 	pose.gaze = Vector3(sin(horse.facing + horse.turning * 0.25), -0.05, cos(horse.facing + horse.turning * 0.25))
-	horse.draw_reins([pose.hands[0], pose.hands[1]])

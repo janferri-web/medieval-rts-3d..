@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## `drive`; sem cavaleiro fica parado (pasta, olha em volta).
 
 signal sounded(id: String, at: Vector3, db: float, pitch: float)
+signal died(horse: Horse)
 
 const LAYER := 8
 const WALK := 1.5
@@ -14,6 +15,7 @@ const GRAVITY := 16.0
 const REACH := 1.5  # distancia para poder montar
 const TIRED_AFTER := 14.0  # segundos de galope
 const REST := 6.0
+const HEAL_AFTER := 12.0  # segundos sem apanhar ate comecar a se recuperar
 const SOUL_COST := 1.0  # vida por segundo que o amaldicoado cobra no galope
 
 var kind := "guerra"
@@ -27,6 +29,12 @@ var rider: Node3D
 var breath := 1.0
 var tired := false
 var galloping := false
+var hp := 150.0
+var max_hp := 150.0
+var dead := false
+var fall_side := 1.0
+var _safe := 99.0
+var _gear: Node3D
 var _full := 0.0
 var _hooves := 0
 var _snort := 6.0
@@ -38,6 +46,8 @@ func _ready() -> void:
 	data = HorseKinds.KINDS[kind]
 	body = HorseKinds.BODIES[data["body"]]
 	add_to_group("cavalos")
+	max_hp = float(body["hp"])
+	hp = max_hp
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
 	floor_snap_length = 0.6
@@ -99,14 +109,81 @@ func place(at: Vector3, yaw: float) -> void:
 	rig.reset()
 
 
+## Onde ficam presas a lanca e o arco: acompanha o balanco da sela.
+func gear() -> Node3D:
+	if _gear == null:
+		_gear = Node3D.new()
+		rig.add_child(_gear)
+		_gear.transform = rig.body
+	return _gear
+
+
+func flinch(k: float) -> void:
+	rig.flinch = maxf(rig.flinch, k)
+
+
+## Levou um golpe. Ferido, corre menos; sem vida, cai e nao levanta mais.
+func hurt(amount: float, from: Vector3) -> void:
+	if dead:
+		return
+	hp = maxf(hp - amount, 0.0)
+	_safe = 0.0
+	flinch(clampf(amount / 18.0, 0.35, 1.0))
+	var at := near_point(from) + Vector3.UP * (float((body["seat"] as Vector3).y) * 0.72)
+	Thrown.blood(get_parent(), at, (at - from).normalized(), 6)
+	if hp <= 0.0:
+		_fall(from)
+	elif amount > 7.0 or randf() < 0.4:
+		sounded.emit("relincho", rig.bone_at("Head"), 0.0, randf_range(0.95, 1.06))
+
+
+func _fall(from: Vector3) -> void:
+	dead = true
+	fall_side = -side_of(from)  # cai para o lado contrario do golpe
+	remove_from_group("cavalos")
+	sounded.emit("relincho", rig.bone_at("Head"), 3.0, 0.86)
+	draw_reins([])
+	if rider is Player:
+		add_collision_exception_with(rider)  # senao o corpo se apoia nele
+		(rider as Player).riding.thrown()
+	collision_layer = 0
+	rig.fall_side = fall_side
+	died.emit(self)
+
+
+## Ponto do corpo do cavalo mais perto de alguem (para a distancia dos inimigos).
+func near_point(p: Vector3) -> Vector3:
+	var l := (p - global_position).dot(forward())
+	return global_position + forward() * clampf(l, -0.75, 0.95)
+
+
 func _physics_process(delta: float) -> void:
+	if dead:
+		speed = move_toward(speed, 0.0, delta * 9.0)
+		var f := forward()
+		velocity = Vector3(f.x * speed, -0.5 if is_on_floor() else velocity.y - GRAVITY * delta, f.z * speed)
+		move_and_slide()
+		var was := rig.down
+		rig.speed = 0.0
+		rig.turning = 0.0
+		rig.down = minf(rig.down + delta / 1.15, 1.0)
+		rig.advance(delta)
+		if was < 0.62 and rig.down >= 0.62:
+			sounded.emit("body", global_position, 4.0, 0.7)
+			sounded.emit("impacto", global_position, 0.0, 0.6)
+			FxBurst.spawn(get_parent(), "dust", global_position + Vector3.UP * 0.15, Color(0.42, 0.37, 0.3, 0.55), 1.5)
+		set_physics_process(rig.down < 1.0 or not is_on_floor() or speed > 0.05)
+		return
+	_safe += delta
+	if _safe > HEAL_AFTER:
+		hp = minf(hp + 3.0 * delta, max_hp)
 	if rider == null:
 		drive(Vector3.ZERO, 0.0, false, delta)
 
 
 ## dir = para onde ir (mundo), mag = quanto do joystick, hurry = galope pedido.
 func drive(dir: Vector3, mag: float, hurry: bool, delta: float) -> void:
-	var top := float(data["top"])
+	var top := float(data["top"]) * lerpf(0.72, 1.0, smoothstep(0.1, 0.45, hp / max_hp))
 	var pull := float(data["pull"])
 	var off := 0.0
 	if mag > 0.12:
@@ -169,6 +246,8 @@ func drive(dir: Vector3, mag: float, hurry: bool, delta: float) -> void:
 	rig.ride = rider != null
 	rig.look = clampf(off * 0.35, -0.4, 0.4) if mag > 0.12 else 0.0
 	rig.advance(delta)
+	if _gear:
+		_gear.transform = rig.body
 	_snort -= delta
 	if _snort <= 0.0:
 		_snort = randf_range(9.0, 22.0) if not tired else 2.2
@@ -194,7 +273,7 @@ func side_of(p: Vector3) -> float:
 ## Da para montar daqui? (perto da barriga, de qualquer lado)
 func in_reach(p: Vector3) -> bool:
 	var q := global_transform.affine_inverse() * p
-	return rider == null and speed < 0.3 and absf(q.y) < 1.0 and absf(q.x) < REACH and absf(q.z) < 1.35
+	return not dead and rider == null and speed < 0.3 and absf(q.y) < 1.0 and absf(q.x) < REACH and absf(q.z) < 1.35
 
 
 ## Redea: do freio ate cada mao, com uma barriga que balanca.

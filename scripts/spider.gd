@@ -99,7 +99,7 @@ func _ready() -> void:
 	block_chance = 0.0
 	dodge_chance = 0.0
 	collision_layer = 4
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | Horse.LAYER
 	floor_snap_length = 0.3
 	rig = SpiderRig.new()
 	rig.size = data["size"]

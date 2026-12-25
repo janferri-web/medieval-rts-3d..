@@ -250,7 +250,7 @@ func _ready() -> void:
 	cs.position.y = 0.875 * k
 	add_child(cs)
 	collision_layer = 4  # camada dos inimigos
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | Horse.LAYER
 	floor_snap_length = 0.3
 	samurai = Samurai.new()
 	samurai.model_path = "res://assets/characters/enemies/%s/%s.glb" % [style, style]
@@ -353,7 +353,7 @@ func _exit_tree() -> void:
 func _to_player() -> Vector3:
 	if not is_instance_valid(player):
 		return Vector3.ZERO
-	var d := player.global_position - global_position
+	var d: Vector3 = player.near_point(global_position) - global_position
 	d.y = 0.0
 	return d
 

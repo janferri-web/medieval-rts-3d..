@@ -346,6 +346,12 @@ func press(button: String) -> void:
 	buffer_left = BUFFER_TIME
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and riding:
+		riding.fight.free_all()
+		riding.fight.riding = null  # desfaz o laco entre os dois
+
+
 func _physics_process(delta: float) -> void:
 	_tick_essence(delta)
 	_tick_poison(delta)
@@ -1683,6 +1689,11 @@ func is_dead() -> bool:
 	return state == State.DEAD
 
 
+## Lugar do corpo mais perto de quem ataca (montado, conta o cavalo).
+func near_point(from: Vector3) -> Vector3:
+	return riding.horse.near_point(from) if state in RIDING and riding.horse else global_position
+
+
 func is_invulnerable() -> bool:
 	match state:
 		State.DODGE:
@@ -1702,7 +1713,16 @@ func is_invulnerable() -> bool:
 func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false) -> String:
 	if is_dead():
 		return "dodged"
-	if state == State.SWIM or state in RIDING:  # na agua e a cavalo o golpe so tira vida
+	if state in RIDING and riding.horse:  # montado: o cavalo leva a maior parte
+		var h := riding.horse
+		_set_hp(hp - damage * 0.35)
+		hurt.emit("hit")
+		if hp <= 0.0:
+			_die()
+		else:
+			h.hurt(damage * (0.8 if knock else 0.65), attacker.global_position)
+		return "hit"
+	if state == State.SWIM:  # na agua o golpe so tira vida
 		_set_hp(hp - damage)
 		if hp <= 0.0:
 			_die()

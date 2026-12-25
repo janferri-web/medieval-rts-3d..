@@ -34,6 +34,8 @@ var hp_fill: ColorRect
 var hp_back: ColorRect
 var ess_fill: ColorRect  # Essencia (tecnicas elementais)
 var breath_holder: Control
+var horse_holder: Control
+var horse_fill: ColorRect
 var breath_fill: ColorRect
 var underwater: ColorRect
 var course: ParkourCourse  # so no Modo Teste
@@ -312,6 +314,15 @@ func _horse_step() -> void:
 				near_horse = h
 	if valley == null:
 		_show_use()
+	var on := player.state == Player.State.RIDE and player.riding.horse != null
+	var arm := player.riding.fight.arm if on else ""
+	if controls.arm != arm:
+		controls.arm = arm
+		controls.queue_redraw()
+	var hurt := on and player.riding.horse.hp < player.riding.horse.max_hp - 0.5
+	horse_holder.visible = hurt
+	if hurt:
+		horse_fill.size.x = 200.0 * player.riding.horse.hp / player.riding.horse.max_hp
 
 
 ## Cavalo novo na cena, com os sons ligados.
@@ -547,6 +558,20 @@ func _build_hud(layer: CanvasLayer) -> void:
 	breath_fill.position = Vector2(2, 2)
 	breath_fill.size = Vector2(300, 10)
 	breath_holder.add_child(breath_fill)
+	# vida do cavalo: so aparece montado e se ele estiver ferido
+	horse_holder = Control.new()
+	horse_holder.custom_minimum_size = Vector2(204, 10)
+	horse_holder.visible = false
+	info.add_child(horse_holder)
+	var horse_back := ColorRect.new()
+	horse_back.color = Color(0.05, 0.03, 0.02, 0.8)
+	horse_back.size = Vector2(204, 10)
+	horse_holder.add_child(horse_back)
+	horse_fill = ColorRect.new()
+	horse_fill.color = Color(0.72, 0.42, 0.18)
+	horse_fill.position = Vector2(2, 2)
+	horse_fill.size = Vector2(200, 6)
+	horse_holder.add_child(horse_fill)
 	underwater = ColorRect.new()
 	underwater.color = Color(0.02, 0.14, 0.2, 0.4)
 	underwater.set_anchors_preset(Control.PRESET_FULL_RECT)

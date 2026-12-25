@@ -740,12 +740,13 @@ func _on_child(n: Node) -> void:
 	if n is Enemy:
 		_watch.call_deferred(n)
 	elif n is Thrown:
-		sfx.at("kunai" if n.data["kind"] == "kunai" else "shuriken", player.global_position + Vector3.UP * 1.4)
+		if n.id != "flecha":
+			sfx.at("kunai" if n.data["kind"] == "kunai" else "shuriken", player.global_position + Vector3.UP * 1.4)
 		n.blocked.connect(func(t): sfx.at("espada_choque", _chest(t), -2.0, 1.2))
 		n.stuck.connect(func(where: String):
 			if where == "inimigo" or not is_instance_valid(n):
 				return
-			if where == "parede":
+			if where == "parede" or (n.id == "flecha" and place != "arena"):
 				sfx.at("arrow_stone" if place in ["castelo", "capela", "subida"] else "madeira", n.global_position)
 			else:
 				sfx.at(_step_id(surface(n.global_position)), n.global_position, 2.0, 1.25))

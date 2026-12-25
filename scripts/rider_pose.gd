@@ -14,6 +14,12 @@ var knee_dir := [Vector3.BACK, Vector3.BACK]
 var hands := [Vector3.ZERO, Vector3.ZERO]
 var hand_w := [1.0, 1.0]  # 0 = deixa o braco da animacao
 var gaze := Vector3.ZERO  # para onde olha (zero = para a frente)
+## Luta montada: `solve` roda depois do tronco e escreve o punho (espaco do
+## esqueleto) e o giro da mao; grip_w diz quanto valem.
+var solve := Callable()
+var goal := [Vector3.ZERO, Vector3.ZERO]
+var grip := [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var grip_w := [0.0, 0.0]
 var _fist := {}
 
 
@@ -56,6 +62,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var q := HorseRig._arc(sk.get_bone_global_pose(hd).basis.z, want)
 		g.basis = Basis(Quaternion.IDENTITY.slerp(q, 0.45 if n == "Neck" else 0.9)) * g.basis
 		sk.set_bone_global_pose(b, g)
+	if solve.is_valid():
+		solve.call(sk, h)
 	for i in 2:
 		var s := "Left" if i == 0 else "Right"
 		_limb(sk, s + "UpperLeg", s + "LowerLeg", s + "Foot", inv * (feet[i] as Vector3), (inv.basis * (knee_dir[i] as Vector3)).normalized())
@@ -72,12 +80,25 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var w: float = hand_w[i]
 		if w > 0.01:
 			var out := h.basis.x * (1.0 if i == 0 else -1.0)
-			var hp := sk.get_bone_global_pose(sk.find_bone(s + "Hand")).origin.lerp(inv * (hands[i] as Vector3), w)
-			_limb(sk, s + "UpperArm", s + "LowerArm", s + "Hand", hp, (out * 0.45 - h.basis.y * 0.8 - h.basis.z * 0.55).normalized())
+			var gw: float = grip_w[i]
+			var hp := sk.get_bone_global_pose(sk.find_bone(s + "Hand")).origin.lerp(inv * (hands[i] as Vector3), w).lerp(goal[i], gw)
+			_limb(sk, s + "UpperArm", s + "LowerArm", s + "Hand", hp, _pole(sk, s, hp, h, out, gw))
 			_hand(sk, s, i, h, w)
+			if gw > 0.0:
+				var hi := sk.find_bone(s + "Hand")
+				var g2 := sk.get_bone_global_pose(hi)
+				g2.basis = Basis(g2.basis.orthonormalized().get_rotation_quaternion().slerp(grip[i], gw))
+				sk.set_bone_global_pose(hi, g2)
 	for b: int in _fist:
 		var i := 0 if sk.get_bone_name(b).begins_with("Left") else 1
 		sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(_fist[b], hand_w[i]))
+
+
+## Cotovelo: para baixo e para tras; com a mao alta, abre para fora.
+func _pole(sk: Skeleton3D, s: String, hp: Vector3, h: Transform3D, out: Vector3, gw: float) -> Vector3:
+	var low := (out * 0.45 - h.basis.y * 0.8 - h.basis.z * 0.55).normalized()
+	var up := (hp - sk.get_bone_global_pose(sk.find_bone(s + "UpperArm")).origin).normalized().dot(h.basis.y)
+	return low.lerp((out * 0.9 - h.basis.y * 0.45 - h.basis.z * 0.2).normalized(), gw * smoothstep(-0.3, 0.3, up)).normalized()
 
 
 ## Mao fechada na redea: dedos seguem o antebraco, palmas viradas uma para a outra.

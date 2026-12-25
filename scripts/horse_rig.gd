@@ -28,6 +28,9 @@ var look := 0.0  # para onde vira o pescoco
 var ride := false  # com cavaleiro: cabeca mais recolhida
 var body := Transform3D.IDENTITY  # o corpo em relacao a pose original
 var active := true
+var flinch := 0.0  # 0..1: sobressalto do golpe
+var down := 0.0  # 0..1: caindo morto
+var fall_side := 1.0  # flanco que vai para o chao (1 = esquerdo)
 var floor_mask := 1
 var _legs: Array[Dictionary] = []
 var _t := 0.0
@@ -125,6 +128,10 @@ func _gait(v: float) -> Dictionary:
 
 func advance(delta: float) -> void:
 	_t += delta
+	flinch = move_toward(flinch, 0.0, delta * 2.4)
+	if down > 0.0:
+		_collapse(delta)
+		return
 	var v := absf(speed)
 	var moving := v > STILL
 	var g := _gait(v)
@@ -135,6 +142,44 @@ func advance(delta: float) -> void:
 	_feet(delta, g, moving)
 	_trunk(delta, g, v)
 	for l in _legs:
+		_solve(l)
+
+
+## Morte: os joelhos da frente cedem, o corpo tomba de lado e o pescoco cai.
+func _collapse(delta: float) -> void:
+	_mix = 0.0
+	var kneel := smoothstep(0.0, 0.42, down) * (1.0 - smoothstep(0.45, 0.8, down))
+	var over := pow(smoothstep(0.22, 0.88, down), 1.5)
+	var thud := sin(PI * clampf((down - 0.86) / 0.14, 0.0, 1.0)) * 0.03
+	var turn := Basis.from_euler(Vector3(kneel * 0.30 + _slope * 0.92, 0.0, -fall_side * (over * 1.50 - thud)))
+	var wide := float(HorseKinds.BODIES[HorseKinds.KINDS[kind]["body"]]["wide"])
+	var piv := Vector3(0, 1.05, 0)
+	var y := lerpf(1.05 - kneel * 0.34, wide * 0.93, over)
+	body = Transform3D(turn, Vector3(fall_side * over * 0.45, y + _rise, 0) - turn * piv)
+	_put("Root", body)
+	var limp := smoothstep(0.3, 1.0, down)
+	var s := fall_side * limp
+	_bend("Neck1", Vector3(0.32 * limp - 0.25 * kneel, 0.13 * s, -0.13 * s))
+	_bend("Neck2", Vector3(0.12 * limp, 0.10 * s, -0.10 * s))
+	_bend("Head", Vector3(-0.1 * limp, 0, 0))
+	for n: String in ["Tail1", "Tail2", "Tail3"]:
+		_bend(n, Vector3(0.1, 0, -0.16 * s))
+	var inv_g := global_transform
+	for l in _legs:
+		var fore: bool = l["fore"]
+		# as patas de cima escorregam e ficam esticadas, um pouco dobradas
+		var low: bool = float(l["side"]) == fall_side
+		var home: Vector3 = l["home"]
+		var lie := body * (home + Vector3(0, 0.13 if low else 0.07, (0.24 if fore else -0.16) + (0.10 if low else -0.08)))
+		lie.y = maxf(lie.y, _rise + 0.05)
+		var stand: Vector3
+		if not l.has("stand"):
+			l["stand"] = inv_g.affine_inverse() * (l["at"] as Vector3)
+		stand = (l["stand"] as Vector3) - Vector3(0, 0, kneel * 0.38 if fore else 0.0)
+		l["at"] = inv_g * stand.lerp(lie, smoothstep(0.2, 0.75, down))
+		l["a"] = kneel * (1.2 if fore else 0.2) + limp * 0.35
+		l["c"] = kneel * (0.9 if fore else 0.1) + limp * 0.25
+		l["lay"] = Basis.IDENTITY.slerp(turn, smoothstep(0.2, 0.75, down))
 		_solve(l)
 
 
@@ -254,7 +299,8 @@ func _trunk(delta: float, g: Dictionary, v: float) -> void:
 	rock += float(g["rock"]) * sin(TAU * 2.0 * clock) * (1.0 - gallop) * _mix
 	var breath := sin(_t * 1.5) * 0.004 * (1.0 - _mix)
 	var sway := sin(TAU * clock) * 0.022 * _mix * (1.0 - gallop) * (1.0 - trot * 0.6)
-	var pitch := rock + _slope * 0.92 - _brake * 0.09
+	var start := sin(PI * minf(flinch * 1.2, 1.0))
+	var pitch := rock + _slope * 0.92 - _brake * 0.09 - start * 0.10
 	var turn := Basis.from_euler(Vector3(pitch, 0.0, _lean + sway))
 	var piv := Vector3(0, 1.05, 0.0)
 	body = Transform3D(turn, piv + Vector3(0, _rise + bob - _low - _brake * 0.05 + breath, 0) - turn * piv)
@@ -270,6 +316,7 @@ func _trunk(delta: float, g: Dictionary, v: float) -> void:
 	_graze = move_toward(_graze, _graze_to, delta * 0.55)
 	var down := smoothstep(0.0, 1.0, _graze)
 	var nod := -rock * 1.1 * gallop + sin(TAU * 2.0 * (clock - 0.12)) * 0.05 * (1.0 - gallop) * (1.0 - trot) * _mix
+	nod -= start * 0.42
 	var side := clampf(look + turning * 0.22, -0.7, 0.7) + sin(_t * 0.37) * sin(_t * 0.23 + 1.0) * 0.28 * (1.0 - _mix)
 	var chew := sin(_t * 5.0) * 0.02 * down
 	_bend("Neck1", Vector3(nod + gallop * 0.22 + down * 0.95 - _brake * 0.16 - _slope * 0.4 + breath * 3.0, side * 0.4, 0))
@@ -312,10 +359,11 @@ func _solve(l: Dictionary) -> void:
 	var reach := target.z - (l["sole"] as Vector3).z
 	var glide := Vector3(0, 0, clampf(reach * (0.24 if l["fore"] else 0.12), -0.14, 0.14))
 	var a0 := body * ((p[0] as Vector3) + glide)
-	var ha := Basis(Vector3.RIGHT, l["a"])
-	var tilt := Basis(Vector3.RIGHT, l["c"])
+	var lay: Basis = l.get("lay", Basis.IDENTITY)
+	var ha := lay * Basis(Vector3.RIGHT, l["a"])
+	var tilt := lay * Basis(Vector3.RIGHT, l["c"])
 	# levantando o calcanhar, o casco gira na ponta
-	var toe := Vector3(0, 0, 0.055)
+	var toe := Vector3(0, 0, 0.055) if not l.has("lay") else Vector3.ZERO
 	var sole := target + (toe - ha * toe) if float(l["a"]) > 0.0 else target
 	var d := sole + ha * ((p[3] as Vector3) - (l["sole"] as Vector3))
 	var c := d + tilt * ((p[2] as Vector3) - (p[3] as Vector3))
