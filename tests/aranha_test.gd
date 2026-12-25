@@ -319,7 +319,8 @@ func duels() -> void:
 			t += 1
 			if b.state == Enemy.State.ATTACK:
 				used[b.attack_id] = int(used.get(b.attack_id, 0)) + (1 if b.state_time < 0.02 else 0)
-			outside = outside or absf(b.global_position.x) > 8.2 or absf(b.global_position.z) > 8.2 or b.global_position.y < -0.3 or b.global_position.y > 3.0
+			# em repouso ela fica em -0,25; espremida num canto afunda 7 cm por um quadro
+			outside = outside or absf(b.global_position.x) > 8.2 or absf(b.global_position.z) > 8.2 or b.global_position.y < -0.5 or b.global_position.y > 3.0
 			var to := b.global_position - p.global_position
 			to.y = 0.0
 			game.rig.yaw = atan2(to.x, to.z) + PI
