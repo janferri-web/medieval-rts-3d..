@@ -17,7 +17,7 @@ func check(c: bool, msg: String) -> void:
 
 
 func _initialize() -> void:
-	seed(5)
+	seed(11)
 	game = load("res://scenes/dojo.tscn").instantiate()
 	root.add_child(game)
 	run()
