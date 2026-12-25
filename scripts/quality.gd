@@ -16,6 +16,7 @@ const CFG := "user://video.cfg"
 
 static var level := ALTA
 static var meter := false  # medidor ligado
+static var day := 24  # minutos reais que dura um dia inteiro (0 = hora parada)
 static var _loaded := false
 
 
@@ -27,12 +28,14 @@ static func read() -> void:
 	if c.load(CFG) == OK:
 		level = clampi(int(c.get_value("video", "qualidade", ALTA)), ALTA, ECONOMICA)
 		meter = bool(c.get_value("video", "medidor", false))
+		day = int(c.get_value("video", "dia", 24))
 
 
 static func save() -> void:
 	var c := ConfigFile.new()
 	c.set_value("video", "qualidade", level)
 	c.set_value("video", "medidor", meter)
+	c.set_value("video", "dia", day)
 	c.save(CFG)
 
 

@@ -131,6 +131,11 @@ var roads: Array = []  # [a, ab, 1/len2, y0, dy, meia largura]
 var climbs: Array = []  # as subidas pelo paredao: pontos onde pisar
 var near := {}  # quadra de 16 m -> [ruas perto, casas perto]
 var built := {}  # nome -> transformacao do predio
+var daylight := 1.0  # 1 = dia, 0.3 = noite (tambem escurece a agua)
+var lamps: Array = []  # [chama, tamanho]: lampioes, tochas e fogueiras, acesos a noite
+var night_panes: Array = []  # [transformacao, tamanho]: janelas que acendem
+var smoke_mats: Array = []
+var cycle: DayCycle
 
 
 func _init() -> void:
@@ -151,7 +156,7 @@ func _init() -> void:
 
 func _build() -> void:
 	noise.seed = 33
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor, _street_life]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor, _street_life, _day_and_night]:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
@@ -844,7 +849,9 @@ func _carved(k: MeshKit, c: Vector2, rs: PackedFloat32Array, top: float) -> void
 		k.box(Vector3(1.25, 2.2, 0.16), Vector3(-0.8, 1.1, -0.04), BEAM)
 		k.box(Vector3(1.7, 0.3, 0.3), Vector3(-0.8, 2.4, 0.0), wall.lightened(0.15))
 		k.box(Vector3(0.8, 0.9, 0.14), Vector3(1.0, 1.7, -0.04), DARK)
+		night_panes.append([k.xf * Transform3D(Basis(), Vector3(1.0, 1.7, 0.034)), Vector2(0.8, 0.9)])
 		k.box(Vector3(0.7, 0.8, 0.14), Vector3(0.1, 3.5, -0.04), DARK)
+		night_panes.append([k.xf * Transform3D(Basis(), Vector3(0.1, 3.5, 0.034)), Vector2(0.7, 0.8)])
 		k.xf = at * Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(0, 4.55, -0.5))
 		k.box(Vector3(4.8, 0.2, 2.0), Vector3.ZERO, TILE_A)
 		k.xf = Transform3D.IDENTITY
@@ -958,6 +965,7 @@ func _panes(k: MeshKit, w: float, y: float, z: float, n: int, size := Vector2(0.
 	for i in n:
 		var x := ((i + 0.5) / n - 0.5) * w
 		k.box(Vector3(size.x, size.y, 0.12), Vector3(x, y, z), DARK)
+		night_panes.append([k.xf * Transform3D(Basis(), Vector3(x, y, z + 0.063)), size - Vector2(0.04, 0.04)])
 		# grade de madeira e peitoril, como nas casas
 		k.box(Vector3(0.05, size.y, 0.03), Vector3(x, y, z + 0.072), BEAM)
 		k.box(Vector3(size.x, 0.05, 0.03), Vector3(x, y + size.y * 0.16, z + 0.072), BEAM)
@@ -1091,6 +1099,7 @@ func _house_round(k: MeshKit, at: Transform3D, w: float, l: float, h: float, sid
 ## Janela pequena de grade, com postigos abertos ou nao.
 func _small_window(k: MeshKit, x: float, y: float, z: float, paint: Color, sill: Color, shutters: bool) -> void:
 	k.box(Vector3(0.8, 1.0, 0.12), Vector3(x, y, z), DARK)
+	night_panes.append([k.xf * Transform3D(Basis(), Vector3(x, y, z + 0.063)), Vector2(0.76, 0.96)])
 	k.box(Vector3(0.045, 1.0, 0.03), Vector3(x, y, z + 0.075), BEAM.lightened(0.1))
 	k.box(Vector3(0.8, 0.045, 0.03), Vector3(x, y + 0.14, z + 0.075), BEAM.lightened(0.1))
 	for s: float in [-1.0, 1.0]:
@@ -1109,6 +1118,7 @@ func _windows(k: MeshKit, w: float, h: float, z: float, paint: Color, sill: Colo
 	for i in 2:
 		var x := ((i + 0.5) / 2 - 0.5) * w * 0.8
 		k.box(Vector3(0.9, 1.2, 0.12), Vector3(x, y, z), DARK)
+		night_panes.append([k.xf * Transform3D(Basis(), Vector3(x, y, z + 0.063)), Vector2(0.86, 1.16)])
 		for b: float in [-0.2, 0.2]:  # grade
 			k.box(Vector3(0.045, 1.2, 0.03), Vector3(x + b, y, z + 0.075), BEAM.lightened(0.1))
 			k.box(Vector3(0.9, 0.045, 0.03), Vector3(x, y + b * 1.5, z + 0.075), BEAM.lightened(0.1))
@@ -2068,7 +2078,7 @@ func under_water(k: float) -> void:
 		return
 	var deep := in_doca(cam.global_position)
 	var e: Environment = _air["env"]
-	e.fog_light_color = (_air["col"] as Color).lerp(WATER_FOG.lerp(DOCA_FOG, deep), k)
+	e.fog_light_color = (_air["col"] as Color).lerp(WATER_FOG.lerp(DOCA_FOG, deep) * Color(daylight, daylight, daylight), k)
 	# no rio aberto a agua e mais clara, para as cores do recife aparecerem
 	e.fog_density = lerpf(_air["den"] if _air["fog"] else 0.0, lerpf(0.052, 0.075, deep), k)
 
@@ -2141,9 +2151,38 @@ func _cabin(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 
 
 func _torches() -> void:
-	torches = Torches.new()
+	torches = Torches.new()  # entra em cena no fim, quando ja se sabe onde ha fogo
+
+
+## Acende o que ha para acender e liga o relogio do dia.
+func _day_and_night() -> void:
+	for c: Array in lamps + candles:
+		torches.spots.append(c[0])
+		torches.sizes.append(c[1])
 	add_child(torches)
-	torches.visible = false  # fogo e luz entram na etapa 5
+	var kit := MeshKit.new()
+	for p: Array in night_panes:
+		var t: Transform3D = p[0]
+		# so algumas janelas, sempre as mesmas
+		if absi(int(t.origin.x * 7.3) + int(t.origin.z * 3.1) + int(t.origin.y * 5.7)) % 5 < 3:
+			kit.xf = t
+			kit.box(Vector3(p[1].x, p[1].y, 0.004), Vector3.ZERO, Color.WHITE)
+	cycle = DayCycle.new()
+	if kit.v.size() > 0:
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glow.albedo_color = Color(1.0, 0.66, 0.26, 0.0)
+		kit.mat = glow
+		var mi := MeshInstance3D.new()
+		mi.mesh = kit.mesh()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		cycle.panes = glow
+		cycle.panes_mesh = mi
+	cycle.smokes = smoke_mats
+	cycle.setup(self)
+	add_child(cycle)
 
 
 func _nature() -> void:

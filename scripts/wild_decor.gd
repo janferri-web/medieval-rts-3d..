@@ -179,6 +179,7 @@ func campfire(p: Vector3, pot_on: bool) -> void:
 	for i in 4:
 		var a := TAU * i / 4.0 + 0.4
 		rod(k, p + Vector3(cos(a) * 0.42, 0.06, sin(a) * 0.42), p + Vector3(0, 0.24, 0), 0.1, BARK.darkened(0.4))
+	v.lamps.append([p + Vector3.UP * 0.4, 0.8])
 	var hot := _fire(p)
 	for i in 6:
 		var a := i * 2.4

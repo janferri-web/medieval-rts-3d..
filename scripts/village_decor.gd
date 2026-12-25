@@ -218,6 +218,7 @@ func lantern(top: Vector3) -> void:
 		k.box(Vector3(0.022, 0.26, 0.022), top + Vector3(cos(a) * 0.11, -0.37, sin(a) * 0.11), IRON)
 	k.box(Vector3(0.2, 0.035, 0.2), top + Vector3.DOWN * 0.52, IRON, PI / 4)
 	_fire(top).box(Vector3(0.1, 0.17, 0.1), top + Vector3.DOWN * 0.38, Color.WHITE)
+	v.lamps.append([top + Vector3.DOWN * 0.38, 0.55])
 
 
 ## Rede estendida entre duas varas, secando.
@@ -350,6 +351,7 @@ func wall_torch(t: Transform3D) -> void:
 	k.xf = Transform3D.IDENTITY
 	var tip := t * Vector3(0, 0.33, 0.24)
 	_fire(tip).cone(0.09, 0.0, 0.28, tip, Color.WHITE, 6)
+	v.lamps.append([tip + Vector3.UP * 0.12, 1.0])
 	_note("tocha", t.origin)
 
 
@@ -1170,6 +1172,7 @@ func smoke(p: Vector3, size: float) -> void:
 	mat.albedo_texture = round
 	var quad := QuadMesh.new()
 	quad.material = mat
+	v.smoke_mats.append([mat, Color.WHITE])
 	puff.mesh = quad
 	puff.position = p
 	puff.visibility_range_end = 90.0
@@ -1658,6 +1661,7 @@ func brazier(p: Vector3) -> void:
 		var a := TAU * i / 3.0
 		rod(k, p + Vector3(cos(a), 0, sin(a)) * 0.34, p + Vector3(cos(a) * 0.14, 0.92, sin(a) * 0.14), 0.05, IRON)
 	k.cone(0.16, 0.34, 0.24, p + Vector3.UP * 0.9, IRON, 10)
+	v.lamps.append([p + Vector3.UP * 1.3, 1.0])
 	var hot := _fire(p)
 	for i in 7:
 		var a := i * 2.4

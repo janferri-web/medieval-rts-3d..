@@ -5,6 +5,7 @@ extends Node3D
 
 static var door := ""  # porta por onde se chega ao mapa ("" = comeco)
 static var carry: Dictionary = {}  # o que o jogador leva de um mapa para o outro
+static var hour := 15.6  # hora do dia (0 a 24); vale em Rocca Bellavalle
 static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
 var valley: Valley
 var encounters: Encounters  # inimigos do mapa

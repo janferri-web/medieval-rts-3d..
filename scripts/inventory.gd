@@ -505,6 +505,8 @@ func _settings() -> Control:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 14)
 	list.custom_minimum_size.x = 760
+	if game.valley is Abrigo:
+		_day(list)
 	list.add_child(label("Som", 32, PAPER, title))
 	for r: Array in [["Música", "Musica"], ["Ambiente", "Ambiente"], ["Efeitos", "Efeitos"], ["Vozes", "Vozes"]]:
 		list.add_child(_volume(r[0], r[1]))
@@ -618,6 +620,53 @@ func _quality() -> Control:
 	r.pressed.connect(func(): add_child(Meter.sheet()))
 	row.add_child(r)
 	return row
+
+
+## Dia e noite: quanto dura um dia e pular para uma hora.
+func _day(list: VBoxContainer) -> void:
+	var head := label("", 32, PAPER, title)
+	list.add_child(head)
+	var clock := func():
+		var m := int(Game.hour * 60.0)
+		head.text = "Dia e noite  —  %02d:%02d" % [m / 60, m % 60]
+	clock.call()
+	head.visibility_changed.connect(clock)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	list.add_child(row)
+	var picks: Array[Button] = []
+	var lengths := [12, 24, 48, 0]
+	var paint := func():
+		for n in picks.size():
+			dress(picks[n], bold, 23, "cheio" if lengths[n] == Quality.day else "fino")
+	for m: int in lengths:
+		var b := Button.new()
+		b.name = "Dia%d" % m
+		b.text = "Parado" if m == 0 else "Dia de %d min" % m
+		b.custom_minimum_size = Vector2(175, 64)
+		b.pressed.connect(func():
+			Quality.day = m
+			Quality.save()
+			paint.call()
+			game.sound.sfx.ui("ui_accept"))
+		row.add_child(b)
+		picks.append(b)
+	paint.call()
+	var jump := HBoxContainer.new()
+	jump.add_theme_constant_override("separation", 14)
+	list.add_child(jump)
+	for r: Array in [["Amanhecer", 6.4], ["Meio-dia", 12.0], ["Tarde", 15.6], ["Entardecer", 17.6], ["Noite", 22.0]]:
+		var b := Button.new()
+		b.name = "Hora%d" % int(r[1])
+		b.text = r[0]
+		b.custom_minimum_size = Vector2(140, 64)
+		dress(b, bold, 23, "fino")
+		b.pressed.connect(func():
+			Game.hour = r[1]
+			(game.valley as Abrigo).cycle.apply()
+			clock.call()
+			game.sound.sfx.ui("ui_accept"))
+		jump.add_child(b)
 
 
 ## Linha de volume (fica guardada no celular).

@@ -156,6 +156,39 @@ func run() -> void:
 			var hw: float = Abrigo.HOUSES[e[1]][2] / 2.0
 			var hl: float = Abrigo.HOUSES[e[1]][3] / 2.0
 			await fly(e[0], ht * Vector3(hw + 6.5, 5.0, e[2] * (hl + 5.5)), ht * Vector3(0, 3.0, 0))
+		for e: Array in [["vt1_amanhecer", 6.4], ["vt2_manha", 8.5], ["vt3_meiodia", 12.0], ["vt4_tarde", 15.6], ["vt5_dourada", 17.2], ["vt6_entardecer", 17.7], ["vt7_azul", 18.8], ["vt8_noite", 22.0]]:
+			if skip(e[0]):
+				continue
+			Game.hour = e[1]
+			v.cycle.apply()
+			await fly(e[0], Vector3(-30, 22, 14), Vector3(8, 8, -50))
+		for e: Array in [["vu1_rua", 22.0, "rua"], ["vu2_pasto", 22.0, "pasto"], ["vu3_entardecer_rua", 17.9, "rua"]]:
+			if skip(e[0]):
+				continue
+			Game.hour = e[1]
+			v.cycle.apply()
+			if e[2] == "rua":
+				await at(e[0], 2.0, -24.0, Vector2(-2.0, -48.0), INF, -0.06)
+			else:
+				await fly(e[0], g.call(8.0, -117.0, 4.0), g.call(22.0, -134.0, 1.5))
+		for e: Array in [["vs1_ceu_entardecer", 17.9, Vector3(0, 14, -20), Vector3(60, 26, 20)], ["vs2_ceu_noite", 23.0, Vector3(0, 14, -40), Vector3(-30, 42, 30)]]:
+			if skip(e[0]):
+				continue
+			Game.hour = e[1]
+			v.cycle.apply()
+			await fly(e[0], e[2], e[3])
+		Game.hour = 15.6
+		v.cycle.apply()
+		for e: Array in [["vv1_casa", v.house_at(7) * Vector3(-1, 0.1, 1), Vector2(-18, -34)], ["vv2_porao", v.house_at(7) * Vector3(-2, -Homes.DEEP, 1), Vector2(-18, -34)], ["vv3_doca", Abrigo.HALL + Vector3(-1.5, 0, -4), Vector2(4, -28)], ["vv4_gruta", Vector3(45, 31.7, -124), Vector2(43, -140)]]:
+			if skip(e[0]):
+				continue
+			Game.hour = 22.0
+			v.cycle.apply()
+			await inn(e[0], e[1], e[2])
+		if not skip("vv5_agua"):
+			Game.hour = 22.0
+			v.cycle.apply()
+			await swim("vv5_agua", Vector3(22, -3.0, 30), Vector2(-20, 24), -0.05)
 		await fly("vx2_porta", Vector3(-53.0, 7.6, -28.0), Vector3(-64.0, 5.4, -36.0))
 		await fly("vw8_casas", Vector3(-62.0, 11.0, -31.0), Vector3(-48.0, 5.0, -36.0))
 		await fly("vw9_do_alto", Vector3(-4, 40, 2), Vector3(-6, 5, -38))
