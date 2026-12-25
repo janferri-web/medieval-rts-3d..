@@ -16,6 +16,9 @@ const REACH := 1.5  # distancia para poder montar
 const TIRED_AFTER := 14.0  # segundos de galope
 const REST := 6.0
 const HEAL_AFTER := 12.0  # segundos sem apanhar ate comecar a se recuperar
+const NOSE := 1.35  # do meio do corpo ate as patas da frente, com folga
+const DROP := 1.25  # degrau que ele nao desce, por metro
+const STOP := 12.0  # freada diante de uma beirada (m/s2)
 const SOUL_COST := 1.0  # vida por segundo que o amaldicoado cobra no galope
 
 var kind := "guerra"
@@ -33,6 +36,7 @@ var hp := 150.0
 var max_hp := 150.0
 var dead := false
 var fall_side := 1.0
+var barred: Callable  # (chao) -> bool: aqui ele nao pisa
 var _safe := 99.0
 var _gear: Node3D
 var _full := 0.0
@@ -218,6 +222,13 @@ func drive(dir: Vector3, mag: float, hurry: bool, delta: float) -> void:
 		want *= clampf(1.25 - absf(off) * 0.55, 0.0, 1.0)
 		if absf(off) > 2.0 and speed < 1.0:
 			want = 0.55
+	# beirada, agua funda ou porta: ele se nega a passar e freia forte
+	if want > 0.0 or speed > 0.0:
+		var free := _free_run()
+		if want > free:
+			want = free
+		if speed > free:
+			speed = maxf(free, speed - STOP * 1.6 * delta)
 	var before := speed
 	if want > speed:
 		speed = move_toward(speed, want, pull * (2.4 if speed < WALK else 3.4) * delta)
@@ -252,6 +263,27 @@ func drive(dir: Vector3, mag: float, hurry: bool, delta: float) -> void:
 	if _snort <= 0.0:
 		_snort = randf_range(9.0, 22.0) if not tired else 2.2
 		sounded.emit("bufo", rig.bone_at("Head"), 2.0 if tired else -3.0, randf_range(0.93, 1.07))
+
+
+## Velocidade maxima para ainda parar antes do que ele nao passa: apalpa o chao
+## a frente, passo a passo.
+func _free_run() -> float:
+	var f := forward()
+	var y := global_position.y
+	var far := NOSE + 0.2 + speed * 0.15 + speed * speed / (2.0 * STOP)
+	var space := get_world_3d().direct_space_state
+	var d := NOSE
+	while true:
+		var p := global_position + f * d
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 1.4, p.z), Vector3(p.x, y - DROP, p.z), 1)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or (barred.is_valid() and barred.call(hit["position"])):
+			return sqrt(2.0 * STOP * maxf(d - NOSE - 0.1, 0.0))
+		y = (hit["position"] as Vector3).y
+		if d >= far:
+			return INF
+		d = minf(d + 1.0, far)
+	return INF
 
 
 func _on_step(at: Vector3, force: float) -> void:

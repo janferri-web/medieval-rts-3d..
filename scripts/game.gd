@@ -6,8 +6,16 @@ extends Node3D
 static var door := ""  # porta por onde se chega ao mapa ("" = comeco)
 static var carry: Dictionary = {}  # o que o jogador leva de um mapa para o outro
 static var hour := 15.6  # hora do dia (0 a 24); vale em Rocca Bellavalle
+## Desta partida, em todos os mapas (vai para o jogo salvo).
+static var party := ""  # qual partida e esta: para nao salvar por cima de outra sem avisar
+static var taken := {}  # mapa -> {achado recolhido: true}
+static var boss_down := false  # a Dama ja caiu
+static var checkpoint := 0  # ponto de volta de Val Cinerea
+static var played := 0.0  # segundos de jogo
+static var saved_at := 0.0  # `played` no ultimo salvamento
 static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
 var valley: Valley
+var firm := Vector3.ZERO  # ultimo chao em que pisou: e onde o jogo salvo recomeca
 var encounters: Encounters  # inimigos do mapa
 var sound: SoundDirector
 var zone := ""
@@ -20,7 +28,6 @@ var near_horse: Horse
 var near_merchant: Merchant  # o velho do mercado, ao alcance da conversa
 var shop: Shop  # a venda aberta
 var gather: Gather  # achados, peixes e espolios do mapa
-var save_in := 25.0  # segundos ate gravar de novo
 var lit_loot: Loot  # o que esta brilhando mais
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
@@ -63,6 +70,7 @@ var help: Label
 var help_time := 9.0
 var stone_k := 0.0  # pedra do templo perto da camera
 var inv_panel: Inventory
+var life: VillageLife  # cavalos e peixes de Rocca Bellavalle
 
 const MOVES := [
 	["□", "Ataque leve. No ritmo: combo de 3 golpes"],
@@ -86,6 +94,69 @@ const MOVES := [
 ]
 
 
+## Partida nova: tudo do zero.
+static func fresh() -> void:
+	map = ""
+	door = ""
+	carry = {}
+	hour = 15.6
+	party = "%d_%d" % [int(Time.get_unix_time_from_system()), randi()]
+	taken = {}
+	boss_down = false
+	checkpoint = 0
+	played = 0.0
+	saved_at = 0.0
+	Arms.reset()
+	Materials.reset()
+	Bag.reset()
+
+
+## O que vai junto para o outro mapa.
+func luggage() -> Dictionary:
+	return {"ammo": player.ammo, "essence": player.essence, "hp": player.hp, "remedies": remedies, "equipped": player.equipped}
+
+
+## Por que nao da para salvar agora ("" = da).
+func save_block() -> String:
+	if valley == null:
+		return "No Modo Teste não se salva o jogo."
+	if player.is_dead() or respawn_time > 0.0 or sinking or leaving:
+		return "Espere o samurai se levantar para salvar."
+	for e: Enemy in enemies:
+		if is_instance_valid(e) and not e.is_dead() and e.is_fighting() and e.global_position.distance_to(player.global_position) < 30.0:
+			return "Não dá para salvar no meio de uma luta."
+	return ""
+
+
+func save_game() -> bool:
+	if save_block() != "":
+		return false
+	var d := luggage()
+	d["map"] = map
+	d["party"] = party
+	d["pos"] = [firm.x, firm.y, firm.z]
+	d["facing"] = player.facing
+	d["hour"] = hour
+	d["played"] = played
+	d["when"] = int(Time.get_unix_time_from_system())
+	d["arms"] = Arms.owned
+	d["wielded"] = Arms.wielded
+	d["materials"] = Materials.have
+	d["coins"] = Bag.coins
+	d["bag"] = Bag.slots
+	d["found"] = Materials.found.keys()
+	d["boss_down"] = boss_down
+	d["checkpoint"] = checkpoint
+	var got := {}
+	for m: String in taken:
+		got[m] = taken[m].keys()
+	d["taken"] = got
+	if not SaveGame.write(d):
+		return false
+	saved_at = played
+	return true
+
+
 func _ready() -> void:
 	Enemy.attackers = 0
 	_build_world()
@@ -97,6 +168,10 @@ func _ready() -> void:
 			player.position = valley.arrivals[door][0] + Vector3.UP * 0.1
 			player.facing = valley.arrivals[door][1]
 		safe_pos = player.position
+		if carry.has("pos"):  # jogo carregado; se o chao dali mudou, safe_pos segue no comeco do mapa
+			player.position = carry["pos"] + Vector3.UP * 0.1
+			player.facing = carry["facing"]
+		firm = player.position
 	add_child(player)
 	if valley and valley.get_script() == Valley:  # so o mapa sombrio tem lago de nadar
 		player.water = _deep_water
@@ -125,7 +200,7 @@ func _ready() -> void:
 	rig.target = player
 	rig.controls = controls
 	add_child(rig)
-	if valley and valley.arrivals.has(door):
+	if valley and (valley.arrivals.has(door) or carry.has("pos")):
 		rig.yaw = player.facing + PI
 	rig.stare_ended.connect(func(): hud.visible = true)
 	_build_hud(layer)
@@ -153,8 +228,6 @@ func _ready() -> void:
 			# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
 			for id: String in player.ammo:
 				player.ammo[id] = ceili(player.ammo[id] / 2.0)
-		if carry.is_empty() and SaveGame.on and not SaveGame.kit.is_empty():
-			carry = SaveGame.kit.duplicate(true)  # continua com o que tinha
 		if not carry.is_empty():
 			player.ammo = carry["ammo"]
 			player.essence = carry["essence"]
@@ -167,6 +240,10 @@ func _ready() -> void:
 		gather = Gather.new()
 		add_child(gather)
 		gather.setup(self)
+		var gone: Dictionary = taken.get(map, {})
+		for l in loots:
+			if gone.has(l.key()):
+				l.emptied()
 		if valley is Abrigo:
 			(valley as Abrigo).merchant.player = player
 	Quality.read()
@@ -175,6 +252,10 @@ func _ready() -> void:
 	sound = SoundDirector.new()
 	sound.game = self
 	add_child(sound)
+	if valley and valley.get_script() == Abrigo:
+		life = VillageLife.new()
+		life.game = self
+		add_child(life)
 	_update_throw_ui()
 	var warm := FxWarmup.new()
 	warm.game = self
@@ -293,6 +374,9 @@ func _process(delta: float) -> void:
 ## Mapa: zona e comodo atuais, volta a margem se cair na agua.
 func _map_step(delta: float) -> void:
 	var p := player.global_position
+	played += delta
+	if (player.is_on_floor() and player.state == Player.State.MOVE) or (player.state == Player.State.RIDE and player.riding.horse and player.riding.horse.is_on_floor()):
+		firm = p
 	var id := valley.zone_at(p)
 	if id != "" and id != zone:
 		zone = id
@@ -321,10 +405,6 @@ func _map_step(delta: float) -> void:
 	if valley is Abrigo and player.state == Player.State.MOVE and (valley as Abrigo).merchant.in_reach(p):
 		near_merchant = (valley as Abrigo).merchant
 	_show_use()
-	save_in -= delta
-	if save_in <= 0.0 and not player.is_dead() and not leaving:
-		save_in = 25.0
-		SaveGame.write(self)
 	var boss := encounters.active_boss()
 	boss_box.visible = boss != null
 	if boss:
@@ -338,7 +418,7 @@ func _map_step(delta: float) -> void:
 		return
 	_water_step(delta)
 	for g: Array in valley.gates:
-		if not leaving and not player.is_dead() and p.distance_to(g[0]) < g[1]:
+		if not leaving and not player.is_dead() and player.state not in Player.RIDING and p.distance_to(g[0]) < g[1]:
 			_travel(g[2], g[3])
 			return
 	if p.y < valley.deep_y and not (player.water.is_valid() and _in_lake(p)):
@@ -353,8 +433,7 @@ func _map_step(delta: float) -> void:
 ## Atravessa para outro mapa: escurece e abre a outra cena com o que ele leva.
 func _travel(to: String, by: String) -> void:
 	leaving = true
-	carry = {"ammo": player.ammo, "essence": player.essence, "hp": player.hp, "remedies": remedies, "equipped": player.equipped}
-	SaveGame.write(self, to, by)
+	carry = luggage()
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.4)
 	await tw.finished
@@ -444,14 +523,7 @@ func open_shop() -> void:
 	shop.closed.connect(func():
 		shop = null
 		get_tree().paused = false
-		sound.sfx.ui("ui_back")
-		SaveGame.write(self))
-
-
-## Fechou ou minimizou o jogo: grava na hora.
-func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST] and not leaving:
-		SaveGame.write(self)
+		sound.sfx.ui("ui_back"))
 
 
 ## Recolhe o achado mais perto: o samurai se abaixa e pega.
@@ -531,11 +603,14 @@ func _take(l: Loot) -> Node3D:
 	if left.is_empty():
 		if l.once != "":
 			Materials.found[l.once] = true
+		if not l.grows():
+			if not taken.has(map):
+				taken[map] = {}
+			taken[map][l.key()] = true
 	else:
 		l.keep_rest(left)
 		got.append("Bolsa cheia")
 	_center("\n".join(got), 1.8)
-	SaveGame.write(self)
 	return hand
 
 

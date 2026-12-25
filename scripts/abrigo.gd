@@ -1530,8 +1530,10 @@ func _estabulo(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	for i in 4:
 		var x := lerpf(-w / 2 + 0.3, w / 2 - 0.3, i / 3.0)
 		_mass(k, at, Vector3(0.5, 4.6, 0.5), Vector3(x, 2.3, l / 2 - 0.3), BEAM)
-		k.box(Vector3(0.3, 1.6, l - 1.0), Vector3(x, 0.8, 0), BEAM)
+		# baias so no fundo: na frente fica o corredor por onde os cavalos saem para o patio
+		_mass(k, at, Vector3(0.3, 1.6, l / 2 - 0.2), Vector3(x, 0.8, -l / 4 + 0.4), BEAM)
 	k.box(Vector3(w, 0.2, 0.2), Vector3(0, 1.3, l / 2 - 0.3), BEAM)
+	_solid(at, Vector3(w, 1.4, 0.2), Vector3(0, 0.7, l / 2 - 0.3))
 
 
 func _arena(k: MeshKit, at: Transform3D, w: float, _l: float) -> void:

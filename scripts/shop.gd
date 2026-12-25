@@ -107,7 +107,6 @@ static func sell(g: Game, id: String, n: int) -> int:
 	var gain := Goods.price(id) * n
 	Bag.earn(gain)
 	g._update_throw_ui()
-	SaveGame.write(g)
 	return gain
 
 

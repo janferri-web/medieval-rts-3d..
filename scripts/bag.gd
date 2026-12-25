@@ -1,7 +1,7 @@
 class_name Bag
 extends RefCounted
 ## A bolsa do samurai: 24 espacos contados e o saldo de moedas. Vale em todos
-## os mapas (static) e vai para o arquivo do SaveGame.
+## os mapas (static) e entra no jogo salvo.
 
 const SLOTS := 24
 const COINS_MAX := 999999

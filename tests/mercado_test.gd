@@ -3,7 +3,7 @@ extends SceneTree
 ## Uso: godot --headless --fixed-fps 60 -s res://tests/mercado_test.gd [-- contas | vale | abrigo | caverna | pedras]
 ## Sem nada, faz tudo. Separados, podem correr ao mesmo tempo.
 
-const FILE := "user://teste_partida_%s.cfg"
+const FILE := "user://teste_partida_%s.json"
 var fails: Array[String] = []
 
 
@@ -22,21 +22,41 @@ func run() -> void:
 		parts = PackedStringArray(["contas", "vale", "abrigo", "caverna", "pedras"])
 	SaveGame.path = FILE % parts[0]
 	for p in parts:
-		SaveGame.on = false
-		SaveGame.wipe()
+		clean()
+		Game.fresh()
 		if p == "contas":
 			_sums()
 		else:
 			await _world("" if p == "vale" else p)
-	SaveGame.on = false
-	SaveGame.wipe()
+	clean()
 	for f in fails:
 		print("FALHOU: ", f)
 	print("mercado_test %s: %d falhas" % [" ".join(parts), fails.size()])
 	quit(1 if fails else 0)
 
 
+func clean() -> void:
+	for e in ["", ".antes", ".novo"]:
+		if FileAccess.file_exists(SaveGame.path + e):
+			DirAccess.remove_absolute(SaveGame.path + e)
+
+
+## So se vende o que da para recolher: cada item tem de estar num mapa, num inimigo ou num rio.
+func _sources() -> void:
+	var from := {}
+	for r: Array in Gather.VALE + Gather.VILA + Gather.RIO + Gather.CAVERNA + Gather.PEDRAS + Gather.LAKE_FISH + VillageLife.SCHOOLS:
+		from[r[0]] = true
+	for style: String in Gather.DROPS:
+		for e: Array in Gather.DROPS[style][2]:
+			from[e[0]] = true
+	for id: String in Goods.ITEMS:
+		check(from.has(id), "vende, mas nao se acha no jogo: " + id)
+	for id: String in from:
+		check(Goods.ITEMS.has(id), "acha-se no jogo, mas nao se vende: " + id)
+
+
 func _sums() -> void:
+	_sources()
 	for id: String in Goods.ITEMS:
 		var d: Dictionary = Goods.ITEMS[id]
 		check(int(d["price"]) > 0 and int(d["stack"]) > 0 and d["about"] != "", "ficha incompleta: " + id)
@@ -54,24 +74,14 @@ func _sums() -> void:
 	check(Bag.space("idolo_jade") == Bag.SLOTS - 1, "espaco para item sem monte")
 	check(Bag.add("idolo_jade", 40) == 40 - (Bag.SLOTS - 1) and Bag.slots.size() == Bag.SLOTS, "bolsa cheia devolve o resto")
 	check(Bag.space("carpa") == 1 and Bag.add("carpa", 2) == 1, "monte aberto ainda aceita")
-	# ler um arquivo estragado nao derruba nem inventa itens
-	var c := ConfigFile.new()
-	c.set_value("jogo", "versao", 1)
-	c.set_value("jogo", "mapa", "lugar_nenhum")
-	c.set_value("bolsa", "moedas", "muitas")
-	c.set_value("bolsa", "espacos", [["carpa", 3], ["nada", 2], "x", ["ayu", -4], [5, 5]])
-	c.set_value("armas", "em_uso", "machado_do_leao")
-	c.set_value("samurai", "hp", -50)
-	c.set_value("samurai", "ammo", {"kunai_pequena": 9999})
-	c.save(SaveGame.path)
-	check(SaveGame.read() and Bag.coins == 0 and Bag.slots == [["carpa", 3]] and Game.map == "", "arquivo com valores errados: %s" % [Bag.slots])
-	check(Arms.wielded == Arms.KATANA and SaveGame.kit["hp"] >= 1.0 and SaveGame.kit["ammo"]["kunai_pequena"] == Throwables.ITEMS["kunai_pequena"]["max"], "limites ao ler")
-	var bad := FileAccess.open(SaveGame.path, FileAccess.WRITE)
-	bad.store_string("[[[ lixo")
-	bad.close()
-	check(not SaveGame.read() and Bag.coins == 0, "arquivo ilegivel vira partida nova")
-	SaveGame.wipe()
-	check(not SaveGame.exists(), "comecar do zero apaga o arquivo")
+	# arquivo com valores errados nao derruba nem inventa itens
+	var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "map": "", "pos": [0, 5, 0], "coins": "muitas", "bag": [["carpa", 3], ["nada", 2], "x", ["ayu", -4], [5, 5], ["ferro", "dois"]]}))
+	f.close()
+	check(SaveGame.restore() and Bag.coins == 0 and Bag.slots == [["carpa", 3]], "arquivo com valores errados: %s" % [Bag.slots])
+	Bag.earn(50)
+	Game.fresh()
+	check(Bag.coins == 0 and Bag.slots.is_empty(), "novo jogo comeca com a bolsa vazia")
 
 
 func _world(map: String) -> void:
@@ -134,6 +144,8 @@ func _pick_and_drop(g: Game) -> void:
 	var n: int = l.gifts[id]
 	g._take(l)
 	check(Bag.count(id) == n and l.taken and not l.visible, "pegar %s foi para a bolsa" % id)
+	for x in g.gather.spots:  # minerio e tesouro acabam; o que e da natureza volta a crescer
+		check(x.grows() == (Goods.ITEMS[x.id]["kind"] == Goods.WILD), "volta a crescer: " + x.id)
 	Bag.slots = []
 	Bag.add("idolo_jade", Bag.SLOTS)
 	var l2 := g.gather.spots[1]
@@ -175,7 +187,6 @@ func _sale(g: Game) -> void:
 	check(g.near_merchant == m and g.controls.use_visible, "a mao aparece diante do balcao")
 	for l in g.loots:
 		check(l.global_position.distance_to(m.to_global(Vector3(0, 0, 1.7))) > 3.0, "achado em cima da banca")
-	SaveGame.on = true
 	Bag.add("carpa", 6)
 	Bag.add("ferro", 4)
 	Bag.add("anel_rubi", 1)
@@ -229,14 +240,11 @@ func _sale(g: Game) -> void:
 	g.inv_panel._throw_away()
 	check(Bag.count("carpa") == 0, "segundo toque joga fora")
 	g._toggle_inventory()
-	# gravou e le de volta
+	# salva e carrega
 	Bag.add("lagrima", 2)
 	g.player.ammo["kunai_classica"] = 3
-	SaveGame.write(g)
-	Bag.reset()
-	Materials.reset()
-	Game.map = ""
-	check(SaveGame.read() and Bag.coins == all and Bag.count("lagrima") == 2 and Materials.found.has("machado") and Game.map == "abrigo", "a partida volta igual")
-	check(int(SaveGame.kit["ammo"]["kunai_classica"]) == 3 and SaveGame.kit["remedies"] == 0, "municao e ervas gravadas")
-	SaveGame.on = false
-	SaveGame.kit = {}
+	check(g.save_game(), "salvou")
+	Game.fresh()
+	check(SaveGame.restore() and Bag.coins == all and Bag.count("lagrima") == 2 and Materials.found.has("machado") and Game.map == "abrigo", "a partida volta igual")
+	check(int(Game.carry["ammo"]["kunai_classica"]) == 3 and Game.carry["remedies"] == 0, "municao e ervas gravadas")
+	Game.carry = {}

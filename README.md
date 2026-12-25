@@ -89,7 +89,7 @@ Ainda **sem custo nem recarga**: a barra de Vento e as regras vêm na próxima e
 
 A tela (`scripts/inventory.gd`) é uma noite de lua sobre água parada: o item escolhido flutua em 3D
 (`scripts/weapon_view.gd`: um dedo gira, dois aproximam) e se reflete na água; os itens ficam numa fileira
-embaixo. "Ver samurai" mostra o personagem com a arma na mão. Abas: Itens, Bolsa, Golpes e Ajustes. O mapa não é
+embaixo. "Ver samurai" mostra o personagem com a arma na mão. Abas: Itens, Bolsa, Golpes, Ajustes e Salvar. O mapa não é
 desenhado enquanto ela está aberta. Cenário: `tools/ui_art.py` (pintura) mais um shader (água, névoa, reflexo).
 Ícones: `tools/ui_icons.gd`. Fontes: Marcellus e Alegreya Sans (licença OFL, em `assets/ui/`), só com as letras usadas.
 Fotos: `tests/inventory_shots.gd`.
@@ -124,9 +124,8 @@ a venda (`scripts/shop.gd`). Os preços são fixos, pela raridade; vender algo r
 souk marroquino: arco de ferradura, azulejo zellige, lanternas vazadas, tapetes, especiarias e chá.
 Padrões: `tools/mercado/texturas.py`; modelos: `tools/mercado/modelos.mjs`.
 
-A partida fica **gravada no celular** (`scripts/save_game.gd`): moedas, bolsa, armas, achados únicos, vida e o mapa
-onde parou. Na tela inicial, "Continuar" volta de onde parou e "Começar do zero" apaga tudo (dois toques).
-O Modo Teste não grava.
+Cogumelos, flores, raízes e conchas voltam a crescer quando se volta ao mapa; minérios e tesouros acabam. A bolsa e as
+moedas entram no jogo salvo (`scripts/save_game.gd`, aba Salvar do inventário).
 
 ## Inimigos
 

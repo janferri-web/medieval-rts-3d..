@@ -1,5 +1,5 @@
 extends Control
-## Tela inicial: jogar (continua de onde parou), comecar do zero ou Modo Teste (dojo).
+## Tela inicial: jogar (mapa sombrio) ou Modo Teste (dojo).
 
 
 func _ready() -> void:
@@ -14,33 +14,35 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 22)
+	box.add_theme_constant_override("separation", 22 if not SaveGame.exists() else 14)
 	center.add_child(box)
 	var title := Label.new()
 	title.text = "SAMURAI SOMBRIO"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", Inventory.font("titulo"))
-	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_font_size_override("font_size", 72 if not SaveGame.exists() else 62)
 	title.add_theme_color_override("font_color", Inventory.PAPER)
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	title.add_theme_constant_override("shadow_offset_y", 3)
 	box.add_child(title)
 	var air := Control.new()
-	air.custom_minimum_size.y = 40
+	air.custom_minimum_size.y = 40 if not SaveGame.exists() else 4
 	box.add_child(air)
-	var saved := SaveGame.exists()
-	_choice(box, "Jogar", "Continuar" if saved else "Jogar", "cheio", "res://scenes/main.tscn", func():
-		SaveGame.read()
-		SaveGame.on = true)
-	if saved:
-		_choice(box, "DoZero", "Começar do zero", "fino", "res://scenes/main.tscn", func():
-			SaveGame.wipe()
-			SaveGame.on = true, "Apagar tudo e começar de novo?")
-	_choice(box, "ModoTeste", "Modo Teste (dojo)", "fino", "res://scenes/dojo.tscn", func(): SaveGame.on = false)
+	var kept := SaveGame.read()
+	if not kept.is_empty():
+		_choice(box, "Continuar", "Continuar", "cheio", "res://scenes/main.tscn")
+		var info := Label.new()
+		info.text = SaveGame.describe(kept)
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		info.add_theme_font_override("font", Inventory.font("texto"))
+		info.add_theme_font_size_override("font_size", 21)
+		info.add_theme_color_override("font_color", Inventory.DIM.lightened(0.25))
+		box.add_child(info)
+	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
+	_choice(box, "ModoTeste", "Modo Teste (dojo)", "fino", "res://scenes/dojo.tscn")
 
 
-## ask: pergunta que o botao faz antes; so o segundo toque vale.
-func _choice(box: Container, id: String, text: String, how: String, scene: String, before: Callable, ask := "") -> void:
+func _choice(box: Container, id: String, text: String, how: String, scene: String) -> void:
 	var b := Button.new()
 	b.name = id
 	b.text = text
@@ -48,19 +50,11 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Inventory.dress(b, Inventory.font("forte"), 32, how)
 	b.pressed.connect(func():
-		if ask != "" and b.text != ask:
-			b.text = ask
-			get_tree().create_timer(4.0).timeout.connect(func():
-				if is_instance_valid(b) and b.text == ask:
-					b.text = text)
-			return
 		for o: Button in box.find_children("*", "Button", true, false):
 			o.disabled = true
 		b.text = "Carregando..."
-		Game.map = ""
-		Game.door = ""  # comeca do comeco, nao da ultima porta atravessada
-		Game.carry = {}
-		before.call()
+		if id != "Continuar" or not SaveGame.restore():
+			Game.fresh()  # do comeco; o jogo salvo so muda quando se salva de novo
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))

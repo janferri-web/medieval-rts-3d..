@@ -36,8 +36,7 @@ const PEDRAS := [
 	["cogumelo", -30.0, 176.0, 1], ["cogumelo", -100.0, 246.0, 2], ["cogumelo", -92.0, 232.0, 1], ["flor_lua", -36.0, 192.0, 1], ["flor_lua", -62.0, 214.0, 2],
 	["flor_lua", -104.0, 262.0, 1], ["raiz_dourada", -112.0, 270.0, 1], ["moeda_antiga", -32.0, 184.0, 1], ["calice", -56.0, 294.0, 1, "calice_vigia"],
 ]
-## Cardumes: [especie, quantos, x, z, raio do passeio].
-const RIVER_FISH := [["carpa", 5, 22.0, 15.0, 8.0], ["ayu", 7, 8.5, 21.0, 9.0], ["ayu", 6, -26.0, 14.0, 8.0], ["carpa", 4, 86.0, 0.0, 8.0], ["namazu", 1, 40.0, 26.0, 7.0], ["namazu", 1, -76.0, 18.0, 7.0], ["dourada", 1, -34.0, 34.0, 8.0]]
+## Cardumes do lago (os do rio da vila sao da VillageLife): [especie, quantos, x, z, raio do passeio].
 const LAKE_FISH := [["carpa", 4, -90.0, 108.0, 9.0], ["namazu", 1, -100.0, 114.0, 8.0]]
 
 ## O que cada inimigo deixa: moedas (de, ate) e [item, chance].
@@ -68,7 +67,6 @@ func setup(g: Game) -> void:
 			_place(VILA)
 			for r: Array in RIO:
 				_spot(r[0], float(r[1]), float(r[2]) - Abrigo.shore(r[1]), r[3], r[4] if r.size() > 4 else "", false)
-			_fish(RIVER_FISH, 0.0)
 		"caverna":
 			_place(CAVERNA)
 		"pedras":
@@ -79,9 +77,8 @@ func setup(g: Game) -> void:
 	if not schools.is_empty():
 		var f := SpearFishing.start(g.player)
 		g.player.fishing = f
-		f.keep = _keep_fish
+		f.keep = keep_fish
 		f.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): g.sound.sfx.at(id, at, db, pitch))
-		f.landed.connect(func(_what: String, _n: int, _heal: float): SaveGame.write(g))
 	set_process(v != null)
 	if not v.peaceful:  # deixa prontos os espolios: montar no meio da luta daria um tranco
 		for style: String in DROPS:
@@ -91,7 +88,7 @@ func setup(g: Game) -> void:
 
 
 ## O peixe trazido a tona vai para a bolsa. Bolsa cheia: come na hora.
-func _keep_fish(kind: String) -> bool:
+func keep_fish(kind: String) -> bool:
 	return Bag.add(kind, 1) == 0
 
 
@@ -130,19 +127,12 @@ func _fish(list: Array, top: float) -> void:
 		schools.append(s)
 
 
-## O ponto permitido mais perto: dentro do raio, entre o fundo e a superficie,
-## e fora das pedras grandes.
+## O ponto permitido mais perto: dentro do raio, entre o fundo e a superficie.
 func _room(p: Vector3, c: Vector2, r: float, top: float, low: float) -> Vector3:
 	var q := Vector2(p.x, p.z) - c
 	if q.length() > r:
 		q = q.normalized() * r
 	q += c
-	if game.valley is Abrigo:
-		for b: Array in (game.valley as Abrigo).boulders:
-			var o := Vector2(b[0].x, b[0].z)
-			var wide := float(b[1]) + 0.35
-			if q.distance_to(o) < wide:
-				q = o + (q - o).normalized() * wide if q != o else o + Vector2(wide, 0)
 	var bed := game.valley.ground(q.x, q.y)
 	var y := minf(top - 0.75, bed + 1.0) if low < 0.5 else top - 0.75
 	return Vector3(q.x, clampf(p.y, minf(bed + low, y), y), q.y)

@@ -192,7 +192,8 @@ func run() -> void:
 	root.add_child(game)
 	await frames(10)
 	check(pearl() == null, "ao voltar, o jarro segue vazio mesmo com a perola gasta")
-	Materials.reset()
+	Game.fresh()
+	Game.map = "abrigo"
 	game.queue_free()
 	await frames(3)
 	game = load("res://scenes/main.tscn").instantiate()

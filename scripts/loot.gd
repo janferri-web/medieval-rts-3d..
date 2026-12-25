@@ -198,6 +198,30 @@ func regrow() -> void:
 	visible = true
 
 
+## Ja recolhido antes (jogo carregado ou volta ao mapa): aberto, sem som nem efeito.
+func emptied() -> void:
+	opened = true
+	taken = true
+	if look == "bau":
+		lid.rotation.x = -1.75
+	elif look == "pote":
+		lid.visible = false
+	else:
+		visible = false
+
+
+## Ervas, flores, cogumelos e conchas voltam a crescer; a trouxa e do inimigo, que
+## tambem volta. O resto, uma vez recolhido, acabou nesta partida.
+func grows() -> bool:
+	return look in ["erva", "trouxa"] or (Goods.ITEMS.has(id) and Goods.ITEMS[id]["kind"] == Goods.WILD)
+
+
+## Nome dele no jogo salvo: o lugar onde esta.
+func key() -> String:
+	var p := position
+	return "%d_%d_%d" % [roundi(p.x * 10.0), roundi(p.y * 10.0), roundi(p.z * 10.0)]
+
+
 func set_near(on: bool) -> void:
 	if mark == null:
 		return

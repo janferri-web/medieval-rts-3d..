@@ -164,7 +164,8 @@ func run() -> void:
 	await frames(10)
 	p = game.player
 	check(axe() == null and Arms.wielded == Arms.LION_AXE and p.samurai.katana == p.samurai.axe, "ao voltar ao mapa, segue com ele e nao ha outro")
-	Arms.reset()
+	Game.fresh()
+	Game.map = "abrigo"
 	game.queue_free()
 	await frames(3)
 	game = load("res://scenes/main.tscn").instantiate()
