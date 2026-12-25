@@ -151,6 +151,11 @@ func run() -> void:
 		await fly("vh6_carroca", g.call(76.0, 95.0, 3.6), g.call(83.0, 103.0, 0.5))
 		await fly("vh7_toras", g.call(26.0, 101.0, 2.6), g.call(31.0, 104.0, 0.6))
 		await fly("vh8_borda", Vector3(-36.0, 17.0, -52.0), Vector3(-46.0, 13.0, -46.0))
+		for e: Array in [["vh9_lado", 1, 1.0], ["vh10_fundos", 23, -1.0]]:
+			var ht := v.house_at(e[1])
+			var hw: float = Abrigo.HOUSES[e[1]][2] / 2.0
+			var hl: float = Abrigo.HOUSES[e[1]][3] / 2.0
+			await fly(e[0], ht * Vector3(hw + 6.5, 5.0, e[2] * (hl + 5.5)), ht * Vector3(0, 3.0, 0))
 		await fly("vx2_porta", Vector3(-53.0, 7.6, -28.0), Vector3(-64.0, 5.4, -36.0))
 		await fly("vw8_casas", Vector3(-62.0, 11.0, -31.0), Vector3(-48.0, 5.0, -36.0))
 		await fly("vw9_do_alto", Vector3(-4, 40, 2), Vector3(-6, 5, -38))
