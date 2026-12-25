@@ -16,6 +16,7 @@ var safe_time := 0.0
 var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
+var near_horse: Horse
 var lit_loot: Loot  # o que esta brilhando mais
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
@@ -40,6 +41,8 @@ var hp_fill: ColorRect
 var hp_back: ColorRect
 var ess_fill: ColorRect  # Essencia (tecnicas elementais)
 var breath_holder: Control
+var horse_holder: Control
+var horse_fill: ColorRect
 var breath_fill: ColorRect
 var underwater: ColorRect
 var course: ParkourCourse  # so no Modo Teste
@@ -263,6 +266,7 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(e):
 			enemies.erase(e)
 			targets.erase(e)
+	_horse_step()
 	if valley:
 		_map_step(delta)
 	if center_fade > 0.0:
@@ -300,9 +304,7 @@ func _map_step(delta: float) -> void:
 		if near_loot:
 			near_loot.set_near(true)
 		lit_loot = near_loot
-	if controls.use_visible != (near_loot != null):
-		controls.use_visible = near_loot != null
-		controls.queue_redraw()
+	_show_use()
 	var boss := encounters.active_boss()
 	boss_box.visible = boss != null
 	if boss:
@@ -356,8 +358,50 @@ func _water_step(delta: float) -> void:
 	valley.under_water(wet)
 
 
+## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
+func _show_use() -> void:
+	var on := near_loot != null or near_horse != null or player.state == Player.State.RIDE
+	if controls.use_visible != on:
+		controls.use_visible = on
+		controls.queue_redraw()
+
+
+func _horse_step() -> void:
+	near_horse = null
+	if player.riding.can_mount():
+		for h: Horse in get_tree().get_nodes_in_group("cavalos"):
+			if h.in_reach(player.global_position) and (near_horse == null or h.global_position.distance_to(player.global_position) < near_horse.global_position.distance_to(player.global_position)):
+				near_horse = h
+	if valley == null:
+		_show_use()
+	var on := player.state == Player.State.RIDE and player.riding.horse != null
+	var arm := player.riding.fight.arm if on else ""
+	if controls.arm != arm:
+		controls.arm = arm
+		controls.queue_redraw()
+	var hurt := on and player.riding.horse.hp < player.riding.horse.max_hp - 0.5
+	horse_holder.visible = hurt
+	if hurt:
+		horse_fill.size.x = 200.0 * player.riding.horse.hp / player.riding.horse.max_hp
+
+
+## Cavalo novo na cena, com os sons ligados.
+func spawn_horse(kind: String, at: Vector3, yaw := 0.0) -> Horse:
+	var h := Horse.new()
+	h.kind = kind
+	h.facing = yaw
+	h.position = at
+	h.sounded.connect(func(id: String, p: Vector3, db: float, pitch: float): sound.sfx.at(id, p, db, pitch))
+	add_child(h)
+	return h
+
+
 func _on_button(b: String) -> void:
-	if b == "use":
+	if b == "use" and player.state == Player.State.RIDE:
+		player.riding.dismount()
+	elif b == "use" and near_horse and near_loot == null:
+		player.riding.mount(near_horse)
+	elif b == "use":
 		open_loot()
 	elif b == "heal":
 		use_remedy()
@@ -590,6 +634,20 @@ func _build_hud(layer: CanvasLayer) -> void:
 	breath_fill.position = Vector2(2, 2)
 	breath_fill.size = Vector2(300, 10)
 	breath_holder.add_child(breath_fill)
+	# vida do cavalo: so aparece montado e se ele estiver ferido
+	horse_holder = Control.new()
+	horse_holder.custom_minimum_size = Vector2(204, 10)
+	horse_holder.visible = false
+	info.add_child(horse_holder)
+	var horse_back := ColorRect.new()
+	horse_back.color = Color(0.05, 0.03, 0.02, 0.8)
+	horse_back.size = Vector2(204, 10)
+	horse_holder.add_child(horse_back)
+	horse_fill = ColorRect.new()
+	horse_fill.color = Color(0.72, 0.42, 0.18)
+	horse_fill.position = Vector2(2, 2)
+	horse_fill.size = Vector2(200, 6)
+	horse_holder.add_child(horse_fill)
 	underwater = ColorRect.new()
 	underwater.color = Color(0.02, 0.14, 0.2, 0.4)
 	underwater.set_anchors_preset(Control.PRESET_FULL_RECT)

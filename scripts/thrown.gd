@@ -28,7 +28,7 @@ var streak: MeshInstance3D  # rastro de luz atras da arma em voo
 static func launch(parent: Node, item_id: String, from: Transform3D, velocity: Vector3, target_list: Array) -> Thrown:
 	var th := Thrown.new()
 	th.id = item_id
-	th.data = Throwables.ITEMS[item_id]
+	th.data = Throwables.ITEMS.get(item_id, MountedArms.ARROW)
 	th.vel = velocity
 	th.targets = target_list
 	parent.add_child(th)
@@ -38,7 +38,7 @@ static func launch(parent: Node, item_id: String, from: Transform3D, velocity: V
 
 
 func _ready() -> void:
-	model = Throwables.model(id)
+	model = MountedArms.arrow() if id == "flecha" else Throwables.model(id)
 	add_child(model)
 	gravity = 3.0 if data["kind"] == "kunai" else 1.2
 	# rastro: risco fino que some para tras (degrade), so para dar para ver
@@ -256,6 +256,8 @@ func _stuck_basis(dir: Vector3) -> Basis:
 ## Quanto do centro ate o ponto de impacto: so a ponta entra.
 func _embed() -> float:
 	var tip: float = data["tip"]
+	if data.has("embed"):
+		return tip - float(data["embed"])
 	return tip - 0.04 if data["kind"] == "kunai" else tip * 0.45
 
 

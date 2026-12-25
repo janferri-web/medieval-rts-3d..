@@ -35,6 +35,7 @@ var throw_visible := false
 var throw_count := 0
 var use_visible := false
 var heal_count := 0
+var arm := ""  # arma escolhida a cavalo ("" = a pe)
 var cyclone_ready := true  # Essencia suficiente
 var cyclone_cd := 0.0  # segundos que faltam
 var cyclone_cd_max := 12.0
@@ -82,8 +83,10 @@ func button_pos(b: String) -> Vector2:
 
 func shown(b: String) -> bool:
 	match b:
+		"circle", "wind", "cyclone":
+			return arm == ""
 		"throw":
-			return throw_visible
+			return throw_visible and arm == ""
 		"use":
 			return use_visible
 		"heal":
@@ -243,6 +246,14 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 	var s := 22.0
 	var w := 5.0
 	match b:
+		"triangle" when arm != "":  # trocar de arma: duas setas em volta
+			for i in 2:
+				var a := PI * i - 0.35
+				draw_arc(c, s * 0.85, a, a + 2.35, 18, col, w, true)
+				var e := c + Vector2(cos(a + 2.35), sin(a + 2.35)) * s * 0.85
+				var d := Vector2(-sin(a + 2.35), cos(a + 2.35))
+				var o := Vector2(cos(a + 2.35), sin(a + 2.35))
+				draw_colored_polygon(PackedVector2Array([e + d * 11.0, e + o * 9.0 - d * 3.0, e - o * 9.0 - d * 3.0]), col)
 		"triangle":
 			var pts := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.95, s * 0.7), c + Vector2(-s * 0.95, s * 0.7), c + Vector2(0, -s)])
 			draw_polyline(pts, col, w, true)
@@ -251,6 +262,8 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 		"cross":
 			draw_line(c + Vector2(-s, -s) * 0.8, c + Vector2(s, s) * 0.8, col, w, true)
 			draw_line(c + Vector2(s, -s) * 0.8, c + Vector2(-s, s) * 0.8, col, w, true)
+		"square" when arm != "":
+			_draw_arm(c, s, col)
 		"square":
 			var r := Rect2(c - Vector2(s, s) * 0.78, Vector2(s, s) * 1.56)
 			draw_rect(r, col, false, w)
@@ -303,3 +316,33 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 					draw_arc(cc, curl, PI * 0.5, -PI * 0.75, 14, col, 3.5, true)
 				else:
 					draw_arc(cc, curl, -PI * 0.5, PI * 0.75, 14, col, 3.5, true)
+
+
+## Desenho da arma escolhida a cavalo, no botao de ataque.
+func _draw_arm(c: Vector2, s: float, col: Color) -> void:
+	var a := c + Vector2(-s, s) * 0.95
+	var b := c + Vector2(s, -s) * 0.95
+	match arm:
+		"espada":
+			var pts := PackedVector2Array()
+			for i in 9:
+				var u := i / 8.0
+				pts.append(a.lerp(b, u) + Vector2(-1, -1) * sin(PI * u) * 4.0)
+			draw_polyline(pts, col, 4.5, true)
+			var g := a.lerp(b, 0.3)
+			draw_line(g + Vector2(-7, -7), g + Vector2(7, 7), col, 4.0, true)
+		"lanca":
+			draw_line(a, a.lerp(b, 0.75), col, 3.5, true)
+			var d := Vector2(1, -1).normalized()
+			var n := Vector2(1, 1).normalized()
+			var h := a.lerp(b, 0.72)
+			draw_colored_polygon(PackedVector2Array([b + d * 4.0, h + n * 7.0, h - d * 5.0, h - n * 7.0]), col)
+		"arco":
+			var o := c + Vector2(-s, s) * 0.25
+			draw_arc(o, s * 1.05, -PI * 0.75, PI * 0.25, 24, col, 4.5, true)
+			var p := o + Vector2(cos(-PI * 0.75), sin(-PI * 0.75)) * s * 1.05
+			var q := o + Vector2(cos(PI * 0.25), sin(PI * 0.25)) * s * 1.05
+			draw_line(p, q, col, 2.0, true)
+			draw_line(a, b, col, 3.0, true)
+			draw_line(b, b + Vector2(-10, 1), col, 3.0, true)
+			draw_line(b, b + Vector2(-1, 10), col, 3.0, true)

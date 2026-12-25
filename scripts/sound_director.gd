@@ -776,12 +776,13 @@ func _on_child(n: Node) -> void:
 	if n is Enemy:
 		_watch.call_deferred(n)
 	elif n is Thrown:
-		sfx.at("kunai" if n.data["kind"] == "kunai" else "shuriken", player.global_position + Vector3.UP * 1.4)
+		if n.id != "flecha":
+			sfx.at("kunai" if n.data["kind"] == "kunai" else "shuriken", player.global_position + Vector3.UP * 1.4)
 		n.blocked.connect(func(t): sfx.at("espada_choque", _chest(t), -2.0, 1.2))
 		n.stuck.connect(func(where: String):
 			if where == "inimigo" or not is_instance_valid(n):
 				return
-			if where == "parede":
+			if where == "parede" or (n.id == "flecha" and place != "arena"):
 				sfx.at("arrow_stone" if place in ["castelo", "capela", "subida"] else "madeira", n.global_position)
 			else:
 				sfx.at(_step_id(surface(n.global_position)), n.global_position, 2.0, 1.25))
@@ -1001,7 +1002,7 @@ static func _step_id(on: String) -> String:
 
 func surface(p: Vector3) -> String:
 	if game.valley == null:
-		return "madeira"
+		return "madeira" if p.x < 200.0 else "grama"  # longe do dojo: campo dos cavalos
 	if game.room != "" and p.distance_to(player.global_position) < 12.0:
 		var r := game.valley.room_at(p)
 		if r != "":

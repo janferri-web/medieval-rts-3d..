@@ -3,6 +3,8 @@ extends "res://scripts/arena/arena.gd"
 ## contra cada personagem e o parkour. O botao "Testes" abre o painel.
 
 const Hall := preload("res://scripts/arena/hall.gd")
+const Field := preload("res://scripts/arena/horse_field.gd")
+const Mato := preload("res://scripts/arena/archery_target.gd")
 const FIGHT_AT := Vector3(0, 0, -4.0)
 const FOE_AT := Vector3(0, 0, 3.0)
 const COURSE_AT := Vector3(0, 0, 9.8)
@@ -27,14 +29,22 @@ const TRACK := [
 ]
 
 var panel: Control
+var main_box: Control
+var herd_box: Control
 var foes: Array[String] = []  # quem esta na luta (volta se o jogador cair)
 var foe_fights := true
 var many := false
 var endless := false  # vida infinita
+var hall: Node3D
+var field: Field  # campo dos cavalos (feito na primeira visita)
+var herd: Array[Horse] = []
+var hall_env: Environment
+var marks: Array[Node3D] = []  # bonecos e alvos do campo
 
 
 func _build_world() -> void:
-	add_child(Hall.new())
+	hall = Hall.new()
+	add_child(hall)
 
 
 func _ready() -> void:
@@ -44,6 +54,16 @@ func _ready() -> void:
 	player.auto_refill = true
 	player.water = func(p: Vector3) -> float: return Hall.water_at(p, player.state == Player.State.SWIM)
 	player.refill()
+	player.fishing = SpearFishing.start(player)
+	player.fishing.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): sound.sfx.at(id, at, db, pitch))
+	for s: Array in [["carpa", 5, -2.8], ["ayu", 7, -1.9], ["namazu", 1, -4.0], ["dourada", 1, -3.6]]:
+		var school := FishSchool.new()
+		school.kind = s[0]
+		school.count = s[1]
+		school.player = player
+		school.inside = Hall.fish_floor if s[0] == "namazu" else Hall.fish_room
+		school.position = Vector3(randf_range(-4, 4), s[2], randf_range(50, 53))
+		add_child(school)
 	course = ParkourCourse.new()
 	add_child(course)
 	course.build(TRACK)
@@ -97,6 +117,11 @@ func _process(delta: float) -> void:
 			player.revive()
 			var again := foes.duplicate()
 			clear_foes()
+			if in_field():
+				go_field()
+				for style in again:
+					_add_foe(style)
+				return
 			_go(FIGHT_AT if not again.is_empty() else COURSE_AT)
 			for style in again:
 				_add_foe(style)
@@ -106,14 +131,88 @@ func _wet(c: Vector3) -> bool:
 	return c.y < Hall.LEVEL and Hall.POOL.has_point(Vector2(c.x, c.z))
 
 
+func in_field() -> bool:
+	return field != null and field.visible
+
+
+## Troca o lugar: ceu, luz e o que aparece.
+func _scenery(out: bool) -> void:
+	if out == in_field():
+		return
+	var we: WorldEnvironment = hall.find_children("*", "WorldEnvironment", true, false)[0]
+	if out:
+		if field == null:
+			field = Field.new()
+			add_child(field)
+			hall_env = we.environment
+			_field_marks()
+		we.environment = field.env
+	else:
+		we.environment = hall_env
+	field.visible = out
+	hall.visible = not out
+	course.visible = not out
+	Enemy.hall = Rect2(Field.AT.x - 90.0, -90.0, 180.0, 180.0) if out else Rect2(-8.0, -8.0, 16.0, 16.0)
+	for m in marks:
+		if out:
+			targets.append(m)
+		else:
+			targets.erase(m)
+
+
+## Em volta da pista: bonecos na beira (espada e lanca) e alvos de palha mais longe (arco).
+func _field_marks() -> void:
+	for i in 20:
+		var a := TAU * (i + 0.5) / 20.0
+		var bow := i % 2 == 0
+		var k := Vector2(sin(a), cos(a))
+		var mid := Vector2(k.x * Field.RING.x, k.y * Field.RING.y)
+		var out := Vector2(k.x / Field.RING.x, k.y / Field.RING.y).normalized()
+		var off := (-9.0 if i % 4 == 0 else 8.0) if bow else (1.45 if i % 4 == 1 else -1.45)
+		var q := mid + out * off
+		var n: Node3D = Mato.new() if bow else Dummy.new()
+		add_child(n)
+		n.global_position = field.at(q.x, q.y)
+		var face := (mid - q).normalized()
+		n.rotation.y = atan2(face.x, face.y)
+		marks.append(n)
+
+
+## Campo dos cavalos: tres esperando na cerca, mais o que foi escolhido.
+func go_field(kind := "") -> void:
+	clear_foes()
+	respawn_time = -1.0
+	player.revive()
+	_scenery(true)
+	var line: Array[String] = ["guerra", "selvagem", "amaldicoado"]
+	if kind != "":
+		line.erase(kind)
+		line = [kind, line[0], line[1]]
+	for h in herd:
+		h.queue_free()
+	herd.clear()
+	for i in line.size():
+		var x: float = [0.0, -4.6, 4.6][i]
+		herd.append(spawn_horse(line[i], field.at(x, 5.6) + Vector3.UP * 0.05, [-0.5, 0.35, -2.7][i]))
+	_place(field.at(1.2, 0.5), 0.0)
+	_center(HorseKinds.KINDS[line[0]]["name"], 1.8)
+	help.text = "Montado:   Setas: trocar espada, lança e arco   Quadrado: atacar\nLança: segure para a carga   Arco: segure para puxar, solte para atirar   X: galope"
+	help_time = 11.0
+
+
 func _go(at: Vector3) -> void:
+	_scenery(false)
+	_place(at, 0.0)
+
+
+func _place(at: Vector3, yaw: float) -> void:
 	player.global_position = at + Vector3.UP * 0.05
 	player.velocity = Vector3.ZERO
 	player.fall_top = player.global_position.y
 	player._enter(Player.State.MOVE)  # tambem sai da agua
 	player.loco_anim = ""
-	player.facing = 0.0
-	rig.yaw = PI
+	player.facing = yaw
+	rig.yaw = yaw + PI
 	rig.follow = player.global_position
 
 
@@ -133,6 +232,13 @@ func clear_foes() -> void:
 func fight(style: String) -> void:
 	if not many:
 		clear_foes()
+	if in_field():  # no campo, o inimigo vem ate ele
+		if player.is_dead():
+			respawn_time = -1.0
+			player.revive()
+		_add_foe(style)
+		_center(Enemy.STYLES[style]["name"], 1.6)
+		return
 	if player.is_dead() or player.global_position.z > 8.0 or enemies.is_empty():
 		respawn_time = -1.0
 		player.revive()
@@ -144,7 +250,14 @@ func fight(style: String) -> void:
 func _add_foe(style: String) -> void:
 	foes.append(style)
 	var side := [0.0, -2.5, 2.5, -5.0, 5.0][(foes.size() - 1) % 5] as float
-	var e := spawn_enemy(style, FOE_AT + Vector3(side, 0.05, 0))
+	var at := FOE_AT + Vector3(side, 0.05, 0)
+	if in_field():
+		var f := player.forward()
+		var q := player.global_position - field.global_position + f * 13.0 + Vector3(f.z, 0, -f.x) * side
+		q.x = clampf(q.x, -85.0, 85.0)
+		q.z = clampf(q.z, -85.0, 85.0)
+		at = field.at(q.x, q.z) + Vector3.UP * 0.1
+	var e := spawn_enemy(style, at)
 	if not foe_fights:
 		e.data = e.data.duplicate()
 		e.data["attacks"] = []
@@ -167,8 +280,8 @@ func go_pool() -> void:
 	respawn_time = -1.0
 	player.revive()
 	_go(POOL_AT)
-	help.text = "Desça a rampa para nadar.   Segurar Bola: mergulhar   Segurar X: subir\nPara sair, volte pela rampa. O fôlego dura 1 minuto"
-	help_time = 9.0
+	help.text = "Desça a rampa para nadar.   Segurar Bola: mergulhar   Segurar X: subir\nMergulhado, segure Quadrado para mirar no peixe e solte para a estocada. Chegue devagar!"
+	help_time = 14.0
 
 
 # ------------------------------------------------------------------ painel
@@ -221,10 +334,11 @@ func _build_panel() -> void:
 	_option(opts, "Vida infinita", endless, func(on: bool): endless = on)
 	box.add_child(_title("Ir para"))
 	var go := _row(box)
-	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
+	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Cavalos": _toggle_herd, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
 	for t: String in places:
-		var b := _button(t, 21, func():
-			_toggle_panel()
+		var b := _button(t, 20, func():
+			if t != "Cavalos":
+				_toggle_panel()
 			places[t].call())
 		b.name = "Ir_" + {"Área de luta": "AreaDeLuta", "Tirar inimigos": "Tirar"}.get(t, t)
 		go.add_child(b)
@@ -232,6 +346,41 @@ func _build_panel() -> void:
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/inicio.tscn")))
 	go.add_child(_button("Fechar", 22, _toggle_panel, "cheio"))
+	main_box = box
+	_build_herd()
+
+
+## Segunda pagina do painel: escolher o cavalo.
+func _build_herd() -> void:
+	herd_box = VBoxContainer.new()
+	herd_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	herd_box.offset_left = main_box.offset_left
+	herd_box.offset_right = main_box.offset_right
+	herd_box.offset_top = 24
+	herd_box.offset_bottom = -24
+	herd_box.add_theme_constant_override("separation", 14)
+	herd_box.visible = false
+	panel.add_child(herd_box)
+	herd_box.add_child(_title("Escolha o cavalo"))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	herd_box.add_child(grid)
+	for kind: String in HorseKinds.KINDS:
+		var b := _button(HorseKinds.KINDS[kind]["name"], 21, func():
+			_toggle_panel()
+			go_field(kind))
+		b.name = "Cavalo_" + kind
+		grid.add_child(b)
+	var row := _row(herd_box)
+	row.add_child(_button("Voltar", 22, _toggle_herd))
+	row.add_child(_button("Fechar", 22, _toggle_panel, "cheio"))
+
+
+func _toggle_herd() -> void:
+	herd_box.visible = not herd_box.visible
+	main_box.visible = not herd_box.visible
 
 
 func _title(text: String) -> Label:
@@ -266,6 +415,8 @@ func _option(row: Container, text: String, on: bool, change: Callable) -> void:
 func _toggle_panel() -> void:
 	var on := not panel.visible
 	panel.visible = on
+	if on and herd_box.visible:
+		_toggle_herd()
 	get_tree().paused = on
 	help_time = 0.0
 	help.modulate.a = 0.0
