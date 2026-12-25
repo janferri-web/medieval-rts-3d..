@@ -50,16 +50,25 @@ func _carve(p: Vector3, dir: Vector3) -> void:
 
 func _block(cs: CollisionShape3D) -> void:
 	var half: Vector3
+	var mid := Vector3.ZERO  # centro da peca, quando os pontos dela ja estao no lugar do mapa
+	if cs.shape is ConcavePolygonShape3D:
+		return  # a deusa, no fundo do rio
 	if cs.shape is BoxShape3D:
 		half = (cs.shape as BoxShape3D).size * 0.5
 	elif cs.shape is ConvexPolygonShape3D:
-		for q in (cs.shape as ConvexPolygonShape3D).points:
-			half = half.max(q.abs())
+		var pts := (cs.shape as ConvexPolygonShape3D).points
+		if cs.transform == Transform3D.IDENTITY:
+			var box := AABB(pts[0], Vector3.ZERO)
+			for q in pts:
+				box = box.expand(q)
+			mid = box.get_center()
+		for q in pts:
+			half = half.max((q - mid).abs())
 		half *= Vector3(0.9, 1, 0.9)
 	else:
 		var s := cs.shape as CylinderShape3D
 		half = Vector3(s.radius, s.height * 0.5, s.radius)
-	var o := cs.position
+	var o := cs.position + mid
 	# tabuado fino (da para pisar) e verga de portao (da para passar embaixo)
 	if half.y < 0.25 or o.y + half.y < valley.ground(o.x, o.z) + 0.3 or o.y - half.y > valley.ground(o.x, o.z) + 2.0:
 		return
@@ -68,7 +77,7 @@ func _block(cs: CollisionShape3D) -> void:
 	for z in range(int(o.z) - r - 1, int(o.z) + r + 2):
 		for x in range(int(o.x) - r - 1, int(o.x) + r + 2):
 			var c := Vector2i(x, z)
-			var p := inv * Vector3(x, o.y, z)
+			var p := inv * Vector3(x, o.y, z) - mid
 			if grid.is_in_boundsv(c) and absf(p.x) < half.x + BODY and absf(p.z) < half.z + BODY:
 				grid.set_point_solid(c, true)
 

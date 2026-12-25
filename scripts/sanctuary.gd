@@ -150,8 +150,9 @@ func _stairway() -> void:
 	for z: Array in [[208.4, 211.6]]:
 		t.parapet(Vector2(STAIR + 1.55, z[0]), Vector2(STAIR + 1.55, z[1]), mid)
 	# baluarte
-	var b0 := Vector3(6.8, C - Y + 1.0, 5.5)
-	var bc := Vector3(-105.2, (C + Y - 1.0) / 2, 191.85)
+	# o topo fica 5 cm abaixo do patio: qualquer quina acima da rampa trava o passo
+	var b0 := Vector3(6.8, C - Y + 0.95, 5.5)
+	var bc := Vector3(-105.2, (C + Y - 1.05) / 2, 191.85)
 	k.box(b0, bc, tint.darkened(0.04))
 	v._solid(none, b0, bc)
 	k.box(Vector3(7.1, 0.35, 5.8), Vector3(bc.x, C - 1.0, bc.z), tint.lightened(0.1))

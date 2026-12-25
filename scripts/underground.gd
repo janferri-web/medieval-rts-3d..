@@ -4,10 +4,13 @@ extends RefCounted
 ## linha. Onde dois tubos se cruzam, as paredes se abrem sozinhas.
 
 const STEP := 1.1
+const CELL := 4.0
+const NONE: Array[int] = []
 const SIDES := 13  # pontos da parede e do teto
 
 var map: PedrasAltas
 var tubes: Array = []  # {id, pts, w, h, stone, rough}
+var cells: Dictionary = {}  # Vector3i(casa x, casa z, tubo) -> pedacos
 var wells: Array = []  # [x, z, raio]: chamine aberta no teto
 
 
@@ -33,6 +36,17 @@ func add(id: String, knots: Array, stone: bool) -> void:
 	for i in pts.size():
 		wide = maxf(wide, maxf(ws[i], hs[i]))
 		box = box.expand(pts[i])
+	var t0 := tubes.size()
+	for i in pts.size() - 1:  # quadro de 4 m: quais pedacos do tubo passam em cada casa
+		var r := maxf(ws[i], ws[i + 1])
+		var lo := Vector2(minf(pts[i].x, pts[i + 1].x) - r, minf(pts[i].z, pts[i + 1].z) - r) / CELL
+		var hi := Vector2(maxf(pts[i].x, pts[i + 1].x) + r, maxf(pts[i].z, pts[i + 1].z) + r) / CELL
+		for cz in range(floori(lo.y), floori(hi.y) + 1):
+			for cx in range(floori(lo.x), floori(hi.x) + 1):
+				var key := Vector3i(cx, cz, t0)
+				if not cells.has(key):
+					cells[key] = PackedInt32Array()
+				cells[key].append(i)
 	tubes.append({"id": id, "pts": pts, "w": ws, "h": hs, "stone": stone, "box": box.grow(wide)})
 
 
@@ -56,7 +70,7 @@ func inside_one(p: Vector3, t: int, less: float) -> bool:
 			var rel := p - pts[e[0]]
 			if rel.length() < tubes[t]["w"][e[0]] * 1.6 and rel.dot(pts[e[1]] - pts[e[0]]) < 0.0:
 				return false
-	for i in last + 1:
+	for i: int in cells.get(Vector3i(floori(p.x / CELL), floori(p.z / CELL), t), NONE):
 		var ab := pts[i + 1] - pts[i]
 		var u := (p - pts[i]).dot(ab) / ab.length_squared()
 		u = clampf(u, 0.0, 1.0)
@@ -69,6 +83,38 @@ func inside_one(p: Vector3, t: int, less: float) -> bool:
 		# mesma curva da parede: arco de cantos cheios
 		if x < 1.0 and pow(x, 3.226) + pow(maxf(p.y - q.y, 0.0) / h, 3.226) < 1.0:
 			return true
+	return false
+
+
+## Algum tubo passa a menos de r deste ponto?
+func close(p: Vector3, r: float) -> bool:
+	for tb: Dictionary in tubes:
+		if not (tb["box"] as AABB).grow(r).has_point(p):
+			continue
+		var pts: PackedVector3Array = tb["pts"]
+		for i in range(0, pts.size(), 2):
+			if p.distance_to(pts[i]) < r + tb["w"][i] + 3.0:
+				return true
+	return false
+
+
+## O ponto esta sobre a planta de algum tubo, do piso dele para cima?
+func inside_plan(p: Vector3, less: float) -> bool:
+	for tb: Dictionary in tubes:
+		var bx: AABB = tb["box"]
+		if p.x < bx.position.x or p.x > bx.end.x or p.z < bx.position.z or p.z > bx.end.z:
+			continue
+		var pts: PackedVector3Array = tb["pts"]
+		var rel := p - pts[0]  # na boca o corte acaba reto, onde o piso comeca
+		rel.y = 0.0
+		if rel.length() < tb["w"][0] * 1.6 and rel.dot(pts[1] - pts[0]) < 0.0:
+			continue
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i].x, pts[i].z)
+			var ab := Vector2(pts[i + 1].x, pts[i + 1].z) - a
+			var u := clampf((Vector2(p.x, p.z) - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+			if (Vector2(p.x, p.z) - a - ab * u).length() < lerpf(tb["w"][i], tb["w"][i + 1], u) - less and p.y > lerpf(pts[i].y, pts[i + 1].y, u) - 0.4:
+				return true
 	return false
 
 
@@ -249,6 +295,7 @@ func _tube(body: StaticBody3D, t: int) -> void:
 		mi.mesh = k.mesh()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED  # o sol nao entra
 	map.add_child(mi)
+	tb["node"] = mi
 	_collide(body, faces)
 
 

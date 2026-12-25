@@ -1,0 +1,4 @@
+Originais do Tripo para a caverna (C5 e C9). Fora do jogo (.gdignore).
+- com_esqueleto/: as versoes a usar (leves, com ossos; humanos no padrao mixamorig, aranha com 35 ossos).
+- na raiz: as malhas originais de alta qualidade, sem esqueleto.
+Entram quando C5 e C9 forem montados. Combate, movimento e poderes: ainda nao.

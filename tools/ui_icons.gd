@@ -1,6 +1,6 @@
 extends SceneTree
 ## Icones do inventario, fotografados dos modelos do jogo (precisa de tela):
-## godot -s res://tools/ui_icons.gd   -> assets/ui/icons/<item>.png
+## godot -s res://tools/ui_icons.gd [-- item ...]   -> assets/ui/icons/<item>.png
 
 
 func _initialize() -> void:
@@ -22,11 +22,14 @@ func run() -> void:
 	cam.position.z = 5
 	vp.add_child(cam)
 	cam.current = true
+	var only := OS.get_cmdline_user_args()
 	for id: String in WeaponView.POSE:
+		if not only.is_empty() and id not in only:
+			continue
 		var h := WeaponView.fitted(id, 1.0)
 		h.basis = WeaponView.pose(id)
 		vp.add_child(h)
-		cam.size = 1.12 if id.begins_with("shuriken") else 0.92
+		cam.size = 1.7 if Materials.ITEMS.has(id) else (1.12 if id.begins_with("shuriken") else 0.92)
 		for i in 6:
 			await process_frame
 		var im := vp.get_texture().get_image()

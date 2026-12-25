@@ -1,0 +1,39 @@
+MODELOS DO RIO (R1) - de onde vieram
+
+Enviados pelo dono do projeto como gerados no Meshy (a carpa traz a marca do
+Meshy no arquivo; os outros quatro vieram sem ficha de origem):
+  r1_carpa_branca, r1_peixe_prateado, r1_peixe_cobre, r1_cagado, r1_caranguejo
+Poly Haven (CC0): https://polyhaven.com
+  r1_raiz_arqueada, r1_tronco_musgo  - Dead Tree Trunk (Rob Tuytel)
+  r1_pedra_rio                       - Rock Moss Set 01 (Kless Gyzen)
+  r1_pedra_leve                      - a mesma, reduzida a 120 faces (tools/river/pedra_leve.py)
+Mint (CC0 segundo a ficha que veio com o arquivo; conferir antes de publicar):
+  r1_carroca_ponte - https://mint.gg/free-3d-models/medieval-wooden-cart
+  r1_lagostim      - https://mint.gg/free-3d-models/common-crayfish
+
+R2, o navio (enviados pelo dono do projeto, feitos no Meshy/Tripo na conta dele):
+  r2_leao_proa, r2_escudo_leao, r2_machado_leao, r2_machado_guerra, r2_armadura,
+  r2_bau_fechado, r2_bau_aberto, r2_anfora, r2_moedas_gemas, r2_algas_casco
+Poly Haven (CC0):
+  r2_caixa_carga - Wooden Crate 02   r2_barril - Wine Barrel 01
+r2_leao_pequeno e um recorte do relevo do escudo.
+Consertos feitos aqui: letras da caixa apagadas, ferrugem dos baus escurecida e o
+leao do machado repetido no verso da lamina.
+
+R3, o templo (enviados pelo dono do projeto, com a origem que ele informou nas fichas):
+  r3_deusa_concha, r3_perola_deusa, r3_raiz_coluna, r3_raizes_arco, r3_fragmento_marmore
+  (as texturas do fragmento e da raiz da coluna trazem nomes da Poly Haven, CC0:
+  Marble Rock 02 e Bark Brown 02)
+r3_inscricoes.png foi desenhado aqui, por tools/river/inscricoes.py.
+Consertos feitos aqui: perola mais redonda, raiz da coluna engrossada e encostada no fuste.
+
+Capim-fita, flor flutuante, moedas, fivela e cacos sao feitos no proprio jogo.
+As malhas foram simplificadas e as texturas reduzidas por tools/river/prep.py.
+
+P3 (tunel do cais): p3_alca_inteira e p3_alca_cortada vieram do usuario (GLB). As duas foram
+juntadas num atlas so por tools/river/alcas.py; p3_alca_inteira_b e a inteira com um rebite trocado.
+
+R5, o resto do rio (natureza): todas as pecas r5_* sao feitas aqui, por
+tools/river/bichos.py (malha e pintura geradas por contas, sem arquivo de fora).
+As plantas, as pedrinhas, as folhas, as algas e a libelula sao feitas no proprio
+jogo (scripts/river_plants.gd). Troncos, raizes e lajes reaproveitam as pecas R1.

@@ -45,6 +45,8 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 		b.text = "Carregando..."
 		Game.map = ""
 		Purse.reset()
+		Game.door = ""  # comeca do comeco, nao da ultima porta atravessada
+		Game.carry = {}
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))

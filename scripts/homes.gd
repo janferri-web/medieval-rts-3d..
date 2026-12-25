@@ -61,6 +61,9 @@ func stairs(x: float, z0: float, y0: float, z1: float, y1: float, w: float, col:
 	for s: float in [-1.0, 1.0]:
 		k.box(Vector3(0.07, 0.26, a.distance_to(b)), Vector3(s * w / 2, -0.12, 0), col.darkened(0.2))
 	k.xf = keep
+	if y1 < y0:  # descendo: a rampa chega rente ao piso, sem degrau na volta
+		a.y += 0.06
+		bs = Basis.looking_at(b - a, Vector3.UP)
 	v._solid(at * Transform3D(bs, (a + b) / 2), Vector3(w, 0.12, a.distance_to(b) + 0.1), Vector3(0, -0.06, 0))
 
 

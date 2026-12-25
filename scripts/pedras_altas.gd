@@ -148,7 +148,7 @@ func _crypt_hatch() -> Rect2:
 
 func _add_hatch(at: Transform3D, r: Rect2) -> void:
 	var c := r.get_center()
-	hatches.append([(at * Transform3D(Basis.IDENTITY, Vector3(c.x, 0, c.y))).affine_inverse(), r.size.x / 2 + 0.05, r.size.y / 2 + 0.05, at * Vector3(c.x, 0, c.y)])
+	hatches.append([(at * Transform3D(Basis.IDENTITY, Vector3(c.x, 0, c.y))).affine_inverse(), r.size.x / 2 + 0.3, r.size.y / 2 + 0.3, at * Vector3(c.x, 0, c.y)])
 
 
 # ------------------------------------------------------------------ relevo
@@ -1589,6 +1589,10 @@ func _on_ramp(x: float, z: float, grow: float) -> bool:
 
 
 # ------------------------------------------------------------------ zonas
+
+func place_name(p: Vector3) -> String:
+	return {"gruta": "Gruta", "campina": "Campina", "margem": "Margem", "vila": "Vila"}.get(place_at(p), "Pedras")
+
 
 func zone_at(p: Vector3) -> String:
 	return place_at(p)

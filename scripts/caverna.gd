@@ -11,6 +11,8 @@ const PLANK := Color(0.4, 0.29, 0.19, 0.6)
 const BLOCK := Color(0.5, 0.47, 0.44, 0.5)
 const RUST := Color(0.36, 0.25, 0.2, 0.98)
 const FLOW := Color(0.62, 0.82, 0.88)
+const OX := -98.0  # canto da grade da rocha
+const OZ := -152.0
 const DECK := 12.2  # andar de cima da mina
 const ARENA := Vector3(0, 1.62, -112)
 
@@ -18,7 +20,7 @@ const ARENA := Vector3(0, 1.62, -112)
 const CELLS := [[45.0, 1, true], [51.5, 1, false], [58.0, 1, true], [64.5, 1, true], [48.0, -1, true], [54.5, -1, false], [61.0, -1, true]]
 ## Caminhos principais (x, z), usados nos testes: cada um liga duas regioes.
 const TRAILS := {
-	"entrada > gruta solar": [[0, 118], [6, 108], [-4, 98], [3, 88], [1, 77], [9, 66]],
+	"entrada > gruta solar": [[0, 117.5], [6, 108], [-4, 98], [3, 88], [1, 77], [9, 66]],
 	"gruta solar > mina": [[9, 66], [5, 73], [-7, 74.5], [-14, 62], [-24, 66], [-31, 60], [-40, 54], [-52, 46]],
 	"gruta solar > ametistas": [[9, 66], [8, 54], [2, 46], [6, 38], [2, 30], [1, 22], [3, 8]],
 	"gruta solar > prisao": [[9, 66], [14, 60], [26, 63], [35, 56], [43, 50], [56, 50]],
@@ -35,35 +37,74 @@ const TRAILS := {
 	"ponte natural e ilha": [[3, -25], [2.6, -33], [0.5, -40], [-2, -44], [-1, -49], [-1, -56], [-1, -64], [0, -68]],
 	"camara secreta": [[-28, -48], [-37, -49], [-45, -52]],
 	"lago > santuario": [[0, -68], [0, -80], [0, -96], [0, -112]],
-	"santuario > saida": [[0, -112], [0, -127], [0, -134], [0, -145]],
+	"santuario > saida": [[0, -112], [0, -127], [0, -134], [0, -143]],
 	"mina, andar de cima": [[-52, 46], [-61, 43], [-62.5, 45], [-62.5, 54], [-54, 54], [-54, 38], [-45.2, 38], [-45.2, 48]],
 	"mina, ponte da vala": [[-59, 42.6], [-63, 42.6], [-71, 42.6], [-75, 46]],
 }
 
 
+## Regioes, na ordem de scenes/cave/CaveMain.tscn.
+const REGIONS := ["Entrada", "Gruta Solar", "Mina", "Ametistas", "Prisão", "Estalactites", "Ninho", "Lago", "Santuário"]
+## Construcoes que somem junto com a regiao.
+const PARTS := {&"_mine": [2], &"_prison": [4], &"_bridges": [7], &"_sanctuary": [8]}
+const ALL := 511
+
+var pieces: Array = []  # [peca, regioes em que aparece]
+var see := PackedFloat32Array()  # por quadrado de 4 m: regioes que se ve dali
+var see_w := 0
+var region := PackedByteArray()
+var showing := ALL
+var air_env: Environment
+var decor: CaveDecor
+var prison_mesh: MeshInstance3D  # alvenaria e grades das celas
+var lake_mesh: MeshInstance3D
+var deck_mesh: MeshInstance3D  # passarelas do lago
+var bridge_mesh: MeshInstance3D  # ponte grande do santuario
+var sanct_mesh: MeshInstance3D  # pilares, pisos e portao
+var mine_mesh: MeshInstance3D  # plataformas, ponte e porticos da mina
+var pools: Array[MeshInstance3D] = []  # aguas soltas (0 = gruta solar)
+var falls: Array[MeshInstance3D] = []  # quedas (0 = gruta solar)
+
+
 func _init() -> void:
 	MapMaterials.stage = 2
-	ox = -98.0
-	oz = -152.0
+	for m: ShaderMaterial in [MapMaterials.terrain(), MapMaterials.build()]:
+		m.set_shader_parameter("bed", 0.0)  # aqui o nivel 0 nao e o rio
+	ox = OX
+	oz = OZ
 	gnx = 98
 	gnz = 141
 	paths = []
 	zones = {}
 	peaceful = true
-	start = Vector2(0, 118)
-	deep_y = -1.1
+	start = Vector2(0, 115.5)
+	deep_y = -12.0
 	wet_y = 0.0
 
 
 func _build() -> void:
-	for step: Callable in [_environment, _rock, _water, _mine, _prison, _bridges, _sanctuary, _torches]:
+	gates = [[Vector3(0, 14.5, 121.5), 2.6, "abrigo", "entrada_fora"], [Vector3(0, 3.0, -146.5), 2.4, "abrigo", "saida_fora"]]
+	arrivals = {"entrada": [Vector3(0, 14.1, 115.5), PI], "saida": [Vector3(0, 2.75, -141.0), 0.0]}
+	for step: Callable in [_environment, _rock, _water, _mine, _prison, _bridges, _sanctuary, _torches, _decor]:
 		var t0 := Time.get_ticks_msec()
+		var had := get_child_count()
 		step.call()
+		for id: int in PARTS.get(step.get_method(), []):
+			for i in range(had, get_child_count()):
+				if get_child(i) is MeshInstance3D:
+					pieces.append([get_child(i), 1 << id])
 		times[step.get_method()] = Time.get_ticks_msec() - t0
 
 
 func _rock() -> void:
-	add_child((load("res://scenes/cave/CaveMain.tscn") as PackedScene).instantiate())
+	var main := (load("res://scenes/cave/CaveMain.tscn") as PackedScene).instantiate()
+	add_child(main)
+	for i in main.get_child_count():
+		pieces.append([main.get_child(i).get_node("Rocha"), 1 << i])
+	region = (load("res://scenes/cave/region.res") as Image).get_data()
+	var t := load("res://scenes/cave/see.res") as Image
+	see = t.get_data().to_float32_array()
+	see_w = t.get_width()
 	for n: String in ["floor", "air"]:
 		var f := (load("res://scenes/cave/%s.res" % n) as Image).get_data().to_float32_array()
 		var to: Array = []
@@ -85,14 +126,14 @@ func _environment() -> void:
 	e.ambient_light_color = Color(0.86, 0.88, 0.95)
 	e.ambient_light_energy = 0.55
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	air_env = e
 	var we := WorldEnvironment.new()
 	we.environment = e
 	add_child(we)
 	# uma lampada por salao, com o tom de cada regiao
-	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(1.0, 0.95, 0.82), 2.6], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.8, 0.58), 2.4], [Vector3(0, 18, 12), 28.0, Color(0.83, 0.7, 1.0), 2.4],
+	for l: Array in [[Vector3(0, 27, 62), 34.0, Color(0.86, 0.92, 0.98), 1.3], [Vector3(-58, 18, 48), 32.0, Color(1.0, 0.82, 0.62), 1.5], [Vector3(0, 18, 12), 28.0, Color(1.0, 0.93, 0.84), 1.3],
 		[Vector3(56, 15.5, 50), 24.0, Color(1.0, 0.83, 0.66), 2.0], [Vector3(61, 15, 12), 30.0, Color(0.7, 0.83, 1.0), 2.4], [Vector3(-60, 13, 2), 26.0, Color(0.9, 0.85, 0.75), 1.7],
-		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.76, 1.0), 2.8],
-		[Vector3(1, 17.5, 101), 22.0, Color(1.0, 0.92, 0.8), 1.4]]:
+		[Vector3(-10, 17, -45), 44.0, Color(0.68, 0.92, 1.0), 2.8], [Vector3(20, 14, -48), 30.0, Color(0.7, 0.9, 1.0), 1.2], [Vector3(0, 18, -108), 40.0, Color(0.88, 0.82, 0.96), 1.6]]:
 		var o := OmniLight3D.new()
 		o.position = l[0]
 		o.omni_range = l[1]
@@ -101,7 +142,7 @@ func _environment() -> void:
 		o.light_energy = l[3]
 		o.light_specular = 0.0
 		add_child(o)
-	for s: Array in [[Vector3(3, 47, 66), Vector3(-5, 12, 58), 22.0, 9.0], [Vector3(-15, 40, -55), Vector3(-19, 0, -58), 11.0, 6.0], [Vector3(1, 40, -115), Vector3(-1, 1, -113), 11.0, 6.0]]:
+	for s: Array in [[Vector3(3, 47, 66), Vector3(-5, 12, 58), 22.0, 6.0], [Vector3(-15, 40, -55), Vector3(-19, 0, -58), 11.0, 6.0], [Vector3(1, 40, -115), Vector3(-1, 1, -113), 11.0, 6.0]]:
 		var o := SpotLight3D.new()  # sol entrando pela claraboia
 		add_child(o)
 		o.look_at_from_position(s[0], s[1], Vector3.RIGHT)
@@ -118,6 +159,7 @@ func _water() -> void:
 	m.albedo_color = Color(0.08, 0.5, 0.55, 0.78)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.4
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# lago e fosso: so onde o chao fica abaixo da agua
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -130,12 +172,15 @@ func _water() -> void:
 			if low:
 				var a := Vector3(ox + i * CELL, 0, oz + j * CELL)
 				for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+					var deep := clampf(-float(rows[j + int(q.y)][i + int(q.x)]) / 3.6, 0.0, 1.0)
+					st.set_color(Color(deep, 0.0, 0.0))  # fundura, para a cor da agua
 					st.add_vertex(a + Vector3(q.x, 0, q.y) * CELL)
 	st.set_material(m)
 	var lake := MeshInstance3D.new()
 	lake.mesh = st.commit()
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lake)
+	lake_mesh = lake
 	for w: Array in [[Vector3(-5, 11.62, 64), Vector2(20, 18)], [Vector3(-7, 7.83, 7), Vector2(9, 9)], [Vector3(6, 7.83, 2), Vector2(7, 7)]]:
 		var p := PlaneMesh.new()
 		p.size = w[1]
@@ -145,6 +190,7 @@ func _water() -> void:
 		mi.position = w[0]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		pools.append(mi)
 	# quedas d'agua: so o volume, sem colisao
 	var f := m.duplicate() as StandardMaterial3D
 	f.albedo_color = Color(FLOW, 0.6)
@@ -159,6 +205,7 @@ func _water() -> void:
 		mi.rotation.y = w[3]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		falls.append(mi)
 
 
 func _shop(name: String) -> Homes:
@@ -194,6 +241,7 @@ func _mine() -> void:
 		m.k.box(Vector3(g[3] * 2 + 1.0, 0.5, 0.5), Vector3(0, 4.0, 0), PLANK.darkened(0.1))
 		m.k.xf = Transform3D.IDENTITY
 	m.finish()
+	mine_mesh = get_child(get_child_count() - 1) as MeshInstance3D
 
 
 ## Prisao: sete celas cavadas na rocha, com grade; quatro ou cinco abertas.
@@ -228,6 +276,7 @@ func _prison() -> void:
 	m.part(Vector3(3.2, 1.1, 0.35), Vector3(43.6, 10.5, 47.6), BLOCK)
 	m.part(Vector3(0.35, 1.1, 1.6), Vector3(45.0, 10.5, 46.6), BLOCK)
 	m.finish()
+	prison_mesh = get_child(get_child_count() - 1) as MeshInstance3D
 
 
 ## Passarela com corrimao; pontas enterradas no chao nao deixam degrau.
@@ -256,6 +305,7 @@ func _bridges() -> void:
 	_deck(m, Vector3(32.4, 5.8, -44), Vector3(22, 6.4, -44), 3.0)  # mirante sobre o lago
 	m.part(Vector3(0.12, 1.1, 3.0), Vector3(22, 6.95, -44), PLANK)
 	m.finish()
+	deck_mesh = get_child(get_child_count() - 1) as MeshInstance3D
 	# ponte grande, em arcos
 	const HW := 3.0
 	const Z0 := -68.5
@@ -291,13 +341,19 @@ func _bridges() -> void:
 			k.box(Vector3(0.75, 1.5, 0.75), Vector3(0, 0.6, p.distance_to(q) / 2), BLOCK)
 			_solid(at, Vector3(0.5, 1.4, p.distance_to(q) * 1.02), Vector3(0, 0.6, 0))
 	k.xf = Transform3D.IDENTITY
-	_place(k, 0, 0, 0.0, 0.0)
+	bridge_mesh = _place(k, 0, 0, 0.0, 0.0)
 	var body := StaticBody3D.new()
 	add_child(body)
 	Underground._collide(body, faces)
 
 
 ## Santuario: arena redonda de 30 m, pilares na borda e o portao no fundo.
+## Piso da ponte grande do santuario em z.
+func bridge_height(z: float) -> float:
+	var t := clampf((-68.5 - z) / 30.0, 0.0, 1.0)
+	return 0.95 + 1.7 * sin(PI * t) + 0.4 * t
+
+
 func _sanctuary() -> void:
 	var k := MeshKit.new()
 	for r: Array in [[15.0, 0.0], [14.2, 0.12], [9.0, 0.0], [8.4, 0.12], [3.2, 0.0], [2.8, 0.2]]:
@@ -330,7 +386,7 @@ func _sanctuary() -> void:
 	k.xf = Transform3D(Basis.IDENTITY, g)
 	OldTown.arch(k, 5.2, 1.8, 3.6, 8.2, BLOCK)
 	k.xf = Transform3D.IDENTITY
-	_place(k, 0, 0, 0.0, 0.0)
+	sanct_mesh = _place(k, 0, 0, 0.0, 0.0)
 
 
 func _torches() -> void:
@@ -339,7 +395,47 @@ func _torches() -> void:
 	torches.visible = false  # fogo entra com a decoracao
 
 
+func _decor() -> void:
+	decor = CaveDecor.new(self)
+
+
 # ------------------------------------------------------------------ jogo
+
+## So desenha os saloes que a camera pode ver de onde esta (colisao fica sempre).
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		show_from(cam.global_position)
+		air_env.ambient_light_energy = CaveDecor.ambient(cam.global_position)
+
+
+func seen_from(p: Vector3) -> int:
+	var i := roundi((p.x - OX - 1.0) / 4.0)
+	var j := roundi((p.z - OZ - 1.0) / 4.0)
+	if i < 0 or i >= see_w or j < 0 or j * see_w + i >= see.size():
+		return ALL
+	var m := int(see[j * see_w + i])
+	return m if m else ALL
+
+
+func show_from(p: Vector3) -> void:
+	var m := seen_from(p)
+	if m == showing:
+		return
+	showing = m
+	for e: Array in pieces:
+		(e[0] as Node3D).visible = (m & int(e[1])) != 0
+
+
+func place_name(p: Vector3) -> String:
+	var i := clampi(roundi((p.x - OX) / CELL), 0, gnx)
+	var j := clampi(roundi((p.z - OZ) / CELL), 0, gnz)
+	return REGIONS[region[j * (gnx + 1) + i]]
+
+
+func water_y(p: Vector3) -> float:
+	return 0.0 if p.y < 0.5 and p.z < -15.0 else -INF
+
 
 func sample(x: float, z: float) -> Vector2:
 	return Vector2(ground(x, z), walk_dist(x, z))

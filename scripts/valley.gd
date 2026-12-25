@@ -88,6 +88,7 @@ var peaceful := false  # sem inimigos, portao nem chefe
 var start := Vector2.ZERO
 var deep_y := DEEP_Y
 var wet_y := LAKE.y
+const WATER_FOG := Color(0.1, 0.33, 0.31)
 
 
 func _init() -> void:
@@ -315,6 +316,10 @@ func _cut_cell(q: Array, v: PackedVector3Array, n: PackedVector3Array, c: Packed
 					ix.append_array(t)
 
 
+func _ground_mat() -> Material:
+	return MapMaterials.terrain()
+
+
 func _surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array) -> MeshInstance3D:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -324,13 +329,15 @@ func _surface(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray,
 	arr[Mesh.ARRAY_INDEX] = ix
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, MapMaterials.terrain())
+	m.surface_set_material(0, _ground_mat())
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
 	return mi
 
 
 ## Encostas distantes (malha grossa, sem colisao), em volta do mapa.
+var lap := 20.5  # quanto o relevo de longe entra por baixo do de perto
+
 func _backdrop() -> void:
 	var step := 20.0
 	var x0 := -610.0
@@ -365,7 +372,7 @@ func _backdrop() -> void:
 		for i in nx:
 			var x := x0 + i * step
 			var z := z0 + j * step
-			if x > ox + step and x + step < x1 - step and z > oz + step and z + step < z1 - step:
+			if x >= ox + lap and x + step <= x1 - lap and z >= oz + lap and z + step <= z1 - lap:
 				continue
 			var a := j * (nx + 1) + i
 			ix.append_array([a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1])
@@ -608,6 +615,11 @@ func _solid(at: Transform3D, size: Vector3, p: Vector3, yaw := 0.0) -> void:
 	cs.shape = b
 	cs.transform = at * Transform3D(Basis(Vector3.UP, yaw), p)
 	solids.add_child(cs)
+
+
+## Pedra que abafa o som debaixo d'agua (so no rio do Abrigo).
+func stone_near(_p: Vector3) -> float:
+	return 0.0
 
 
 func _solid_round(p: Vector3, r: float, h: float) -> void:
@@ -1344,6 +1356,48 @@ func zone_at(p: Vector3) -> String:
 		if Vector2(p.x - q.x, p.z - q.y).length() < q.z:
 			return id
 	return ""
+
+
+## Passagens para outros mapas: [centro, raio, mapa, porta de la].
+var gates: Array = []
+## Onde se aparece ao chegar por uma porta: {porta: [lugar, para onde olha]}.
+var arrivals: Dictionary = {}
+
+## Altura da agua onde da para nadar (-INF = nenhuma).
+func water_y(_p: Vector3) -> float:
+	return -INF
+
+
+## Muda o ar para agua (0 = fora, 1 = mergulhado).
+var _air: Dictionary = {}
+
+func under_water(k: float) -> void:
+	if (k == 0.0 and _air.is_empty()) or (not _air.is_empty() and _air["k"] == k):
+		return
+	if _air.is_empty():
+		for c in get_children():
+			if c is WorldEnvironment:
+				var e: Environment = c.environment
+				_air = {"k": 0.0, "env": e, "fog": e.fog_enabled, "col": e.fog_light_color, "den": e.fog_density, "sun": e.fog_sun_scatter, "sky": e.fog_sky_affect, "en": e.fog_light_energy, "mode": e.fog_mode}
+	if _air.is_empty():
+		return
+	_air["k"] = k
+	var e: Environment = _air["env"]
+	e.fog_enabled = _air["fog"] or k > 0.0
+	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL if k > 0.0 else _air["mode"]
+	e.fog_light_color = (_air["col"] as Color).lerp(WATER_FOG, k)
+	e.fog_light_energy = lerpf(_air["en"], 1.0, k)
+	e.fog_density = lerpf(_air["den"] if _air["fog"] else 0.0, 0.075, k)
+	e.fog_sun_scatter = lerpf(_air["sun"], 0.0, k)
+	e.fog_sky_affect = lerpf(_air["sky"], 1.0, k)
+
+
+## Nome do lugar, para o medidor de desempenho.
+func place_name(p: Vector3) -> String:
+	if room_at(p) != "":
+		return "Dentro de casa"
+	var id := zone_at(p)
+	return id if id != "" else "Caminho"
 
 
 ## O jogador entrou ou saiu de um comodo.

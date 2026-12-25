@@ -15,7 +15,6 @@ const TABS := [["itens", "Itens"], ["golpes", "Golpes"], ["ajustes", "Ajustes"]]
 const HERB := WeaponView.HERB
 const KATANA := WeaponView.KATANA
 const ABOUT := {
-	"katana": ["Espada", "Aço dobrado, fio vermelho. A companheira de sempre."],
 	"kunai_pequena": ["Arma de arremesso", "Leve e certeira. Sai da mão num instante."],
 	"kunai_classica": ["Arma de arremesso", "Lâmina pesada, que crava fundo e interrompe o golpe do inimigo."],
 	"shuriken_4": ["Arma de arremesso", "Quatro pontas. Boa para acertar vários lançamentos seguidos."],
@@ -131,7 +130,7 @@ class Slot extends Button:
 		if glow > 0.0:
 			var w := size.x * 0.5 * glow
 			draw_line(Vector2(mid.x - w / 2, y), Vector2(mid.x + w / 2, y), Color(Inventory.PAPER, glow), 3.0)
-		var t := str(n) if id != Inventory.KATANA else ""
+		var t := str(n) if not Arms.ITEMS.has(id) else ""
 		var c := Inventory.DIM.lerp(Inventory.PAPER, glow) if n > 0 else Color(Inventory.DIM, 0.5)
 		if inv.in_use(id):
 			t = "na mão" if t == "" else t + "  na mão"
@@ -443,7 +442,7 @@ func _items() -> Control:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(row)
-	for id: String in [KATANA] + Throwables.ORDER + [HERB]:
+	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB] + Materials.ITEMS.keys():
 		var s := Slot.new()
 		s.name = "Item_" + id
 		s.inv = self
@@ -506,9 +505,13 @@ func _settings() -> Control:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 14)
 	list.custom_minimum_size.x = 760
+	if game.valley is Abrigo:
+		_day(list)
 	list.add_child(label("Som", 32, PAPER, title))
 	for r: Array in [["Música", "Musica"], ["Ambiente", "Ambiente"], ["Efeitos", "Efeitos"], ["Vozes", "Vozes"]]:
 		list.add_child(_volume(r[0], r[1]))
+	list.add_child(label("Imagem", 32, PAPER, title))
+	list.add_child(_quality())
 	var air := Control.new()
 	air.custom_minimum_size.y = 10
 	list.add_child(air)
@@ -541,10 +544,12 @@ func _settings() -> Control:
 	last.add_child(anims)
 	var go := Button.new()
 	go.name = "TrocarMapa"
-	go.text = {"": "Visitar a Vila do Abrigo", "abrigo": "Visitar a caverna", "caverna": "Visitar o vale antigo", "pedras": "Voltar ao primeiro mapa"}[Game.map]
+	go.text = {"": "Visitar Rocca Bellavalle", "abrigo": "Visitar a caverna", "caverna": "Visitar o vale antigo", "pedras": "Voltar ao primeiro mapa"}[Game.map]
 	go.custom_minimum_size = Vector2(280, 64)
 	dress(go, bold, 23)
 	go.pressed.connect(func():
+		Game.door = ""
+		Game.carry = {}
 		Game.map = {"": "abrigo", "abrigo": "caverna", "caverna": "pedras", "pedras": ""}[Game.map]
 		get_viewport().disable_3d = false
 		get_tree().paused = false
@@ -564,6 +569,104 @@ func _settings() -> Control:
 	var s := _scroll(list)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return s
+
+
+## Qualidade da imagem e medidor de desempenho.
+func _quality() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var picks: Array[Button] = []
+	var paint := func():
+		for i in picks.size():
+			dress(picks[i], bold, 23, "cheio" if i == Quality.level else "fino")
+	for i in Quality.NAMES.size():
+		var b := Button.new()
+		b.name = "Qualidade%d" % i
+		b.text = Quality.NAMES[i]
+		b.custom_minimum_size = Vector2(150, 64)
+		b.pressed.connect(func():
+			if i != Quality.level:
+				Meter.clear()  # nao mistura medicoes de qualidades diferentes
+			Quality.level = i
+			Quality.save()
+			Quality.apply(game.get_viewport(), game.valley)
+			paint.call()
+			game.sound.sfx.ui("ui_accept"))
+		row.add_child(b)
+		picks.append(b)
+	paint.call()
+	if game.valley == null:
+		return row
+	var m := Button.new()
+	m.name = "Medidor"
+	m.toggle_mode = true
+	m.button_pressed = Quality.meter
+	m.custom_minimum_size = Vector2(210, 64)
+	dress(m, bold, 23)
+	var say := func(): m.text = "Medidor:  %s" % ("ligado" if Quality.meter else "desligado")
+	say.call()
+	m.toggled.connect(func(on: bool):
+		Quality.meter = on
+		Quality.save()
+		game.set_meter(on)
+		say.call()
+		game.sound.sfx.ui("ui_accept"))
+	row.add_child(m)
+	var r := Button.new()
+	r.name = "VerMedicao"
+	r.text = "Ver medição"
+	r.custom_minimum_size = Vector2(180, 64)
+	dress(r, bold, 23)
+	r.pressed.connect(func(): add_child(Meter.sheet()))
+	row.add_child(r)
+	return row
+
+
+## Dia e noite: quanto dura um dia e pular para uma hora.
+func _day(list: VBoxContainer) -> void:
+	var head := label("", 32, PAPER, title)
+	list.add_child(head)
+	var clock := func():
+		var m := int(Game.hour * 60.0)
+		head.text = "Dia e noite  —  %02d:%02d" % [m / 60, m % 60]
+	clock.call()
+	head.visibility_changed.connect(clock)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	list.add_child(row)
+	var picks: Array[Button] = []
+	var lengths := [12, 24, 48, 0]
+	var paint := func():
+		for n in picks.size():
+			dress(picks[n], bold, 23, "cheio" if lengths[n] == Quality.day else "fino")
+	for m: int in lengths:
+		var b := Button.new()
+		b.name = "Dia%d" % m
+		b.text = "Parado" if m == 0 else "Dia de %d min" % m
+		b.custom_minimum_size = Vector2(175, 64)
+		b.pressed.connect(func():
+			Quality.day = m
+			Quality.save()
+			paint.call()
+			game.sound.sfx.ui("ui_accept"))
+		row.add_child(b)
+		picks.append(b)
+	paint.call()
+	var jump := HBoxContainer.new()
+	jump.add_theme_constant_override("separation", 14)
+	list.add_child(jump)
+	for r: Array in [["Amanhecer", 6.4], ["Meio-dia", 12.0], ["Tarde", 15.6], ["Entardecer", 17.6], ["Noite", 22.0]]:
+		var b := Button.new()
+		b.name = "Hora%d" % int(r[1])
+		b.text = r[0]
+		b.custom_minimum_size = Vector2(140, 64)
+		dress(b, bold, 23, "fino")
+		b.pressed.connect(func():
+			Game.hour = r[1]
+			(game.valley as Abrigo).cycle.apply()
+			clock.call()
+			game.sound.sfx.ui("ui_accept"))
+		jump.add_child(b)
 
 
 ## Linha de volume (fica guardada no celular).
@@ -660,12 +763,16 @@ func _input(e: InputEvent) -> void:
 
 
 func in_use(id: String) -> bool:
-	return game.player.equipped == ("" if id == KATANA else id)
+	if Arms.ITEMS.has(id):
+		return game.player.equipped == "" and Arms.wielded == id
+	return game.player.equipped == id
 
 
 func count(id: String) -> int:
-	if id == KATANA:
-		return 1
+	if Arms.ITEMS.has(id):
+		return 1 if Arms.has(id) else 0
+	if Materials.ITEMS.has(id):
+		return Materials.count(id)
 	return game.remedies if id == HERB else int(game.player.ammo.get(id, 0))
 
 
@@ -692,11 +799,14 @@ func pick(id: String) -> void:
 
 ## O botao azul: equipar, guardar ou usar.
 func _act() -> void:
+	if Materials.ITEMS.has(picked):
+		return
 	if picked == HERB:
 		game.use_remedy()
-	elif picked == KATANA:
-		if game.player.equipped != "":
-			game._on_inventory_pick(game.player.equipped)  # guarda a outra
+	elif Arms.ITEMS.has(picked):
+		game.player.wield(picked)
+		game.sound.sfx.ui("ui_equip")
+		game._update_throw_ui()
 	else:
 		game._on_inventory_pick(picked)
 	refresh()
@@ -706,21 +816,29 @@ func refresh() -> void:
 	var p := game.player
 	for s: Slot in slots.values():
 		s.queue_redraw()
+		s.visible = count(s.id) > 0 or not (Arms.ITEMS.has(s.id) or Materials.ITEMS.has(s.id))  # o que falta achar nem aparece
 	life.value = p.hp / Player.MAX_HP
 	life.text = "%d / %d" % [ceili(p.hp), int(Player.MAX_HP)]
 	ess.value = p.essence / Player.ESSENCE_MAX
 	ess.text = "%d / %d" % [int(p.essence), int(Player.ESSENCE_MAX)]
 	life.queue_redraw()
 	ess.queue_redraw()
-	kind_l.text = ABOUT[picked][0]
-	about_l.text = ABOUT[picked][1]
-	if picked == KATANA:
+	var arm: Dictionary = Arms.ITEMS.get(picked, {})
+	var stuff: Dictionary = Materials.ITEMS.get(picked, {})
+	act.visible = stuff.is_empty()
+	var card := arm if arm else stuff
+	kind_l.text = card["kind"] if card else ABOUT[picked][0]
+	about_l.text = card["about"] if card else ABOUT[picked][1]
+	if stuff:  # so guardado: ainda nao ha receita de melhoria
+		name_l.text = stuff["name"]
+		stats.rows = []
+	elif arm:
 		var light := float(Player.ATTACKS["light1"]["power"]) * Enemy.DAMAGE_PER_POWER
 		var heavy := float(Player.ATTACKS["heavy"]["power"]) * Enemy.DAMAGE_PER_POWER
-		name_l.text = "Katana"
+		name_l.text = arm["name"]
 		stats.rows = [["Leve", light / 52.0, "%d" % int(light)], ["Forte", heavy / 52.0, "%d" % int(heavy)], ["Rapidez", 0.7, "Média"]]
-		act.text = "Em uso" if in_use(KATANA) else "Empunhar"
-		act.disabled = in_use(KATANA)
+		act.text = "Em uso" if in_use(picked) else "Empunhar"
+		act.disabled = in_use(picked)
 	elif picked == HERB:
 		name_l.text = "Erva medicinal"
 		stats.rows = [["Cura", Game.REMEDY_HEAL / Player.MAX_HP, "%d" % int(Game.REMEDY_HEAL)], ["Quantidade", game.remedies / float(Game.REMEDY_MAX), "%d/%d" % [game.remedies, Game.REMEDY_MAX]]]
@@ -739,6 +857,7 @@ func refresh() -> void:
 		act.text = "Guardar" if p.equipped == picked else "Equipar"
 		act.disabled = false
 	stats.queue_redraw()
+	model.set_arm(Arms.wielded)
 	if model.held_id != p.equipped:
 		model.hold_item(p.equipped)
 		model.set_sword_in_hand(p.equipped == "")
@@ -760,7 +879,7 @@ func open(on: bool) -> void:
 		return
 	turn = _best_turn()
 	show_tab("itens")
-	picked = game.player.equipped if game.player.equipped != "" else KATANA
+	picked = game.player.equipped if game.player.equipped != "" else Arms.wielded
 	piece.fingers.clear()
 	body_finger = -1
 	expose(true)

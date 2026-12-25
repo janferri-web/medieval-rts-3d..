@@ -3,13 +3,13 @@
 [ext_resource type="ArrayMesh" path="res://scenes/cave/BossSanctuary_rock.res" id="1_huhe1"]
 [ext_resource type="Shape3D" path="res://scenes/cave/BossSanctuary_col.res" id="2_jw0vs"]
 
-[node name="BossSanctuary" type="Node3D" unique_id=145985623]
+[node name="BossSanctuary" type="Node3D" unique_id=500431635]
 
-[node name="Rocha" type="MeshInstance3D" parent="." unique_id=538309865]
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1394982053]
 cast_shadow = 2
 mesh = ExtResource("1_huhe1")
 
-[node name="Colisao" type="StaticBody3D" parent="." unique_id=780114078]
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=780195624]
 
-[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=1991721315]
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=1919090513]
 shape = ExtResource("2_jw0vs")

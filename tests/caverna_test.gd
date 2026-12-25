@@ -66,6 +66,10 @@ func run() -> void:
 	print("montagem: %d ms %s" % [v.build_ms, v.times])
 	await frames(30)
 	check(p.is_on_floor() and game.enemies.is_empty(), "comeca de pe, sem inimigos")
+	# o Conselheiro e personagem, nao parte do mapa (como os inimigos)
+	var boss := v.get_node_or_null("c9_conselheiro_corpo")
+	if boss:
+		boss.free()
 	for id: String in Caverna.TRAILS:
 		var pts: Array = Caverna.TRAILS[id].map(func(q): return Vector2(q[0], q[1]))
 		await put(ground_at(pts[0]))
@@ -106,11 +110,14 @@ func run() -> void:
 		c.transform.origin = Caverna.ARENA + Vector3(sin(a) * 12.5, 2.2, cos(a) * 12.5)
 		free = free and space.intersect_shape(c, 1).is_empty()
 	check(free, "arena livre para um chefe grande")
-	# agua funda devolve a margem
+	# lago: cai na agua, nada e sai pela margem
 	await put(ground_at(Vector2(3, -25)))
 	await frames(40)
 	await put(Vector3(12, 0.5, -43))
-	await frames(150)
-	check(p.global_position.y > 0.2, "agua funda: volta para a margem")
+	await frames(220)
+	check(p.is_swimming() and absf(p.global_position.y + Player.SWIM_SURFACE) < 0.25, "lago: boia na superficie (pe em %.2f)" % p.global_position.y)
+	check(await go(26, -36), "lago: nada ate a margem e sai andando")
+	await frames(30)
+	check(p.global_position.y > 0.4 and p.state == Player.State.MOVE, "lago: de pe na margem")
 	print("%d falhas" % fails)
 	quit(fails)

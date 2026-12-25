@@ -13,6 +13,7 @@ const POST_H := 1.75
 const FLAME := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform float power = 1.0;
 varying float halo;
 varying float seed;
 varying float dim;
@@ -27,7 +28,7 @@ void vertex() {
 	seed = fract(c.x * 0.37 + c.z * 0.71) * 20.0;
 	// de frente para a camera, sempre em pe
 	vec3 to = CAMERA_POSITION_WORLD - c;
-	dim = exp(-length(to) * 0.009);
+	dim = exp(-length(to) * 0.009) * power;
 	vec3 side = normalize(vec3(to.z, 0.0, -to.x));
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec3 w = c + (side * VERTEX.x + vec3(0.0, VERTEX.y, 0.0)) * size + normalize(to) * 0.12 * size;
@@ -52,6 +53,12 @@ void fragment() {
 }
 """
 
+var power := 1.0:  # 0 = apagadas (de dia)
+	set(x):
+		power = x
+		if flames:
+			flames.set_shader_parameter("power", x)
+var flames: ShaderMaterial
 var spots: PackedVector3Array = []  # centro de cada chama
 var sizes: PackedFloat32Array = []  # 1 = tocha, 0.7 = lareira, 0.42 = vela
 var follow: Node3D
@@ -94,6 +101,8 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
 	mat.render_priority = 5  # depois das folhas, que senao tapam o brilho
+	mat.set_shader_parameter("power", power)
+	flames = mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = st.commit()
@@ -157,4 +166,4 @@ func _process(delta: float) -> void:
 		l.visible = s[2] > 0.0
 		if l.visible:
 			var k: float = l.position.x * 3.1 + l.position.z
-			l.light_energy = ENERGY * s[3] * s[2] * (0.88 + 0.08 * sin(clock * 11.0 + k) + 0.06 * sin(clock * 23.0 + k * 2.0))
+			l.light_energy = ENERGY * power * s[3] * s[2] * (0.88 + 0.08 * sin(clock * 11.0 + k) + 0.06 * sin(clock * 23.0 + k * 2.0))

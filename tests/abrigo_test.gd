@@ -1,5 +1,5 @@
 extends SceneTree
-## Percorre a Vila do Abrigo: ponte, portao, todas as ruas, gruta e pasto.
+## Percorre Rocca Bellavalle: ponte, portao, todas as ruas, gruta e pasto.
 ## Uso: godot --headless --fixed-fps 60 -s res://tests/abrigo_test.gd
 var game: Game
 var p: Player
@@ -95,7 +95,9 @@ func run() -> void:
 		await put(ground_at(pts[0]))
 		check(await route(pts), "rua %d a pe" % i)
 	await put(ground_at(Vector2(7, -87)))
-	check(await route([Vector2(9.5, -101), Vector2(28, -106), Vector2(60, -106), Vector2(80, -98)]), "gruta: por tras da abadia de ponta a ponta")
+	check(await route([Vector2(9.5, -101), Vector2(13, -105.5), Vector2(28, -107), Vector2(60, -106), Vector2(80, -98)]), "gruta: por tras da abadia de ponta a ponta")
+	await put(ground_at(Vector2(28, -100.6)))
+	check(await route([Vector2(16, -100.35), Vector2(28, -100.35), Vector2(43.4, -100.3), Vector2(43.5, -98.5), Vector2(47, -103)]), "da vala atras do claustro da para sair")
 	for i in v.climbs.size():
 		var way: Array = v.climbs[i]
 		var foot: Vector3 = way[0]

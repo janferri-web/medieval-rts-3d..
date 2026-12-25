@@ -16,6 +16,7 @@ var taken := false:  # pego: o contorno some
 var mark: Highlight
 var id := ""  # o que aparece na mao
 var lid: Node3D
+var secret := false  # arma unica escondida: o contorno so aparece ao alcance da mao
 
 
 static func place(parent: Node3D, spot: Dictionary) -> Loot:
@@ -30,12 +31,32 @@ static func place(parent: Node3D, spot: Dictionary) -> Loot:
 func _ready() -> void:
 	id = gifts.keys()[0]
 	_build()
-	mark = Highlight.attach(self, look if look != "arma" else id)
+	if look == "perola":
+		return  # nada denuncia a perola no jarro
+	mark = Highlight.attach(self, look if look not in ["arma", "unica"] else id)
+	if secret:
+		mark.light(false)
 
 
 func _build() -> void:
 	if look == "erva":
 		lid = _herb()
+		return
+	if look == "unica":
+		secret = true
+		lid = Arms.axe()
+		add_child(lid)
+		return
+	if look == "perola":
+		secret = true
+		lid = Materials.model(id)
+		var ball := lid.get_child(0) as MeshInstance3D
+		ball.visibility_range_end = 25.0  # some antes da deusa
+		var m := ball.material_override.duplicate() as StandardMaterial3D
+		m.albedo_color = Color(0.5, 0.48, 0.44)  # na sombra do jarro
+		m.rim_enabled = false
+		ball.material_override = m
+		add_child(lid)
 		return
 	if look == "arma":
 		# um punhado: uma so some na tela do celular
@@ -145,6 +166,10 @@ static func herb_mesh(leaves: int, tall: float) -> MeshInstance3D:
 func in_hand() -> Node3D:
 	if id == "remedio":
 		return herb_mesh(5, 0.2)
+	if id == Arms.LION_AXE:
+		return Arms.axe()
+	if Materials.ITEMS.has(id):
+		return Materials.model(id)
 	return Throwables.model(id)
 
 
@@ -155,11 +180,49 @@ func regrow() -> void:
 	visible = true
 
 
+func set_near(on: bool) -> void:
+	if mark == null:
+		return
+	mark.set_near(on)
+	if secret and not taken:
+		mark.light(on)
+
+
+## Ao alcance: perto e, no que esta escondido, sem parede nem caixa no meio.
+func reachable(p: Node3D) -> bool:
+	var from := p.global_position
+	if secret:  # mergulhando, vale o ponto mais perto do corpo
+		from.y += clampf(global_position.y - from.y, 0.0, 1.5)
+	if taken or global_position.distance_to(from) > REACH:
+		return false
+	if not secret:
+		return true
+	if look == "perola":
+		return _through_mouth(p)
+	var q := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 0.9, global_position + Vector3.UP * 0.12, 1, [(p as CollisionObject3D).get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## A perola so se alcanca de frente para ela e pela boca do jarro: algum ponto
+## do peito para cima (parado ou deitado, nadando) tem de ve-la.
+func _through_mouth(p: Node3D) -> bool:
+	var face := Vector3(sin(p.get("facing")), 0, cos(p.get("facing")))
+	var way := global_position - p.global_position
+	way.y = 0.0
+	if face.dot(way.normalized()) < 0.2:
+		return false
+	for e: Array in [[0.9, 0.0], [1.35, 0.0], [1.7, 0.0], [0.9, 0.45], [1.3, 0.35]]:
+		var q := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * float(e[0]) + face * float(e[1]), global_position, 1, [(p as CollisionObject3D).get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return true
+	return false
+
+
 func open() -> void:
 	if opened:
 		return
 	opened = true
-	if look in ["erva", "arma"]:
+	if look in ["erva", "arma", "unica", "perola"]:
 		visible = false
 		return
 	if look == "pote":

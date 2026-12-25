@@ -3,7 +3,7 @@
 Cada camara e cada tunel e uma mancha vista de cima (com chao e teto proprios);
 a uniao de todas e o vazio, o resto e pedra. A superficie sai em pedacos, um por
 regiao. Uso: python3 tools/cave/sculpt.py <pasta de saida> ; depois
-godot --headless -s res://tools/cave/pack.gd -- <pasta>
+godot --headless -s res://tools/cave/pack.gd -- <pasta> ; depois see.gd (o que se ve de onde)
 Eixos: x = direita, z = para a entrada, y = altura. A agua do lago fica em 0."""
 import sys, json
 import numpy as np
@@ -290,6 +290,7 @@ for i, n in enumerate(NAMES):
     tri += len(T)
 air = np.stack([np.minimum(d, 99) for _, d, *_ in shapes]).min(0)
 sub = slice(None, None, 2)
+reg[sub, sub].T.astype("u1").tofile(f"{OUT}/region.b")
 F[sub, sub].T.astype("<f4").tofile(f"{OUT}/floor.f")
 air[sub, sub].T.astype("<f4").tofile(f"{OUT}/air.f")
 info["_grid"] = [float(X[0]), float(Z[0]), len(X[sub]), len(Z[sub])]

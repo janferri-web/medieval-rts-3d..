@@ -3,7 +3,10 @@ extends Node3D
 ## O jogo: Val Cinerea a noite, com inimigos em grupos e a Dama no castelo.
 ## Joystick esquerdo move; □ ataque leve, △ ataque forte, ✕ pular, ○ esquivar/defender.
 
-static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Vila do Abrigo; "caverna" = Caverna das Profundezas
+static var door := ""  # porta por onde se chega ao mapa ("" = comeco)
+static var carry: Dictionary = {}  # o que o jogador leva de um mapa para o outro
+static var hour := 15.6  # hora do dia (0 a 24); vale em Rocca Bellavalle
+static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
 var valley: Valley
 var encounters: Encounters  # inimigos do mapa
 var sound: SoundDirector
@@ -31,6 +34,10 @@ const REMEDY_MAX := 5
 const REMEDY_HEAL := 45.0
 var fps_label: Label
 var fps_time := 0.0
+var leaving := false
+var wet := 0.0  # 1 = camera embaixo d'agua
+var swam := false
+var meter: Meter
 var black: ColorRect
 var enemies: Array = []
 var targets: Array = []  # tudo que o jogador pode acertar (mesma lista e passada adiante)
@@ -56,6 +63,7 @@ var controls: TouchControls
 var hits := 0
 var help: Label
 var help_time := 9.0
+var stone_k := 0.0  # pedra do templo perto da camera
 var inv_panel: Inventory
 
 const MOVES := [
@@ -84,14 +92,20 @@ func _ready() -> void:
 	Enemy.attackers = 0
 	_build_world()
 	player = Player.new()
+	player.add_to_group("jogador")
 	if valley:
 		player.position = Vector3(valley.start.x, valley.ground(valley.start.x, valley.start.y) + 0.05, valley.start.y)
+		if valley.arrivals.has(door):
+			player.position = valley.arrivals[door][0] + Vector3.UP * 0.1
+			player.facing = valley.arrivals[door][1]
 		safe_pos = player.position
 	add_child(player)
 	if valley and valley.get_script() == Valley:  # so o mapa sombrio tem lago de nadar
 		player.water = _deep_water
 		_build_lake_underside()
 	player.targets = targets
+	player.wield(Arms.wielded)
+	player.world = valley
 	player.attack_landed.connect(_on_attack_landed)
 	player.health_changed.connect(_on_health_changed)
 	player.died.connect(_on_player_died)
@@ -113,6 +127,8 @@ func _ready() -> void:
 	rig.target = player
 	rig.controls = controls
 	add_child(rig)
+	if valley and valley.arrivals.has(door):
+		rig.yaw = player.facing + PI
 	rig.stare_ended.connect(func(): hud.visible = true)
 	_build_hud(layer)
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
@@ -139,7 +155,18 @@ func _ready() -> void:
 			# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
 			for id: String in player.ammo:
 				player.ammo[id] = ceili(player.ammo[id] / 2.0)
+		if not carry.is_empty():
+			player.ammo = carry["ammo"]
+			player.essence = carry["essence"]
+			player._set_hp(carry["hp"])
+			remedies = carry["remedies"]
+			if carry["equipped"] != "":
+				player.equip(carry["equipped"])
+			carry = {}
 		controls.heal_count = remedies
+	Quality.read()
+	Quality.apply(get_viewport(), valley)
+	set_meter(Quality.meter)
 	sound = SoundDirector.new()
 	sound.game = self
 	add_child(sound)
@@ -278,7 +305,7 @@ func _map_step(delta: float) -> void:
 	fps_time += delta
 	if fps_time > 0.5:
 		fps_time = 0.0
-		fps_label.text = "%d fps" % Engine.get_frames_per_second()
+		fps_label.text = meter.line if meter and meter.line != "" else "%d fps" % Engine.get_frames_per_second()
 	var inside := valley.room_at(p)
 	if inside != room:
 		room = inside
@@ -288,13 +315,13 @@ func _map_step(delta: float) -> void:
 	near_loot = null
 	if not player.is_dead() and player.state != Player.State.PICKUP:
 		for l in loots:
-			if not l.taken and l.global_position.distance_to(p) < Loot.REACH:
+			if l.reachable(player):
 				near_loot = l
 	if near_loot != lit_loot:
 		if is_instance_valid(lit_loot):
-			lit_loot.mark.set_near(false)
+			lit_loot.set_near(false)
 		if near_loot:
-			near_loot.mark.set_near(true)
+			near_loot.set_near(true)
 		lit_loot = near_loot
 	_show_use()
 	var boss := encounters.active_boss()
@@ -308,6 +335,11 @@ func _map_step(delta: float) -> void:
 		return
 	if sinking:
 		return
+	_water_step(delta)
+	for g: Array in valley.gates:
+		if not leaving and not player.is_dead() and p.distance_to(g[0]) < g[1]:
+			_travel(g[2], g[3])
+			return
 	if p.y < valley.deep_y and not (player.water.is_valid() and _in_lake(p)):
 		_sink()
 		return
@@ -315,6 +347,34 @@ func _map_step(delta: float) -> void:
 	if safe_time <= 0.0 and player.is_on_floor() and p.y > valley.wet_y + 0.3 and valley.walk_dist(p.x, p.z) < 0.5:
 		safe_time = 0.4
 		safe_pos = p
+
+
+## Atravessa para outro mapa: escurece e abre a outra cena com o que ele leva.
+func _travel(to: String, by: String) -> void:
+	leaving = true
+	carry = {"ammo": player.ammo, "essence": player.essence, "hp": player.hp, "remedies": remedies, "equipped": player.equipped}
+	var tw := create_tween()
+	tw.tween_property(black, "color:a", 1.0, 0.4)
+	await tw.finished
+	map = to
+	door = by
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+## Embaixo d'agua: nevoa verde e curta, so quando a camera mergulha.
+func _water_step(delta: float) -> void:
+	if player.is_swimming() and not swam:
+		swam = true
+		help.text = "Na água:   X sobe   Bola mergulha\nPara sair, nade contra a margem, uma escada ou a beira do cais"
+		help_time = 7.0
+	var c := rig.cam.global_position
+	var was := wet
+	wet = move_toward(wet, 1.0 if valley.water_y(c) > c.y else 0.0, delta * 6.0)
+	var stone := snappedf(valley.stone_near(c), 0.1) if wet > 0.0 else 0.0
+	if wet != was or stone != stone_k:
+		stone_k = stone
+		SoundDirector.muffle(wet, stone)
+	valley.under_water(wet)
 
 
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
@@ -420,6 +480,9 @@ func open_loot() -> void:
 	if not l.gifts.keys().any(func(id): return _room_for(id)):
 		sound.sfx.ui("ui_deny")  # ja esta cheio disso: fica para depois
 		return
+	if player.is_swimming():  # no mergulho pega direto, sem parar de nadar
+		_take(l)
+		return
 	player.pick_up(l.global_position, l.look != "bau",
 		func():
 			if l.look == "bau" and not l.opened:
@@ -431,6 +494,10 @@ func open_loot() -> void:
 func _room_for(id: String) -> bool:
 	if id == "remedio":
 		return remedies < REMEDY_MAX
+	if Arms.ITEMS.has(id):
+		return not Arms.has(id)
+	if Materials.ITEMS.has(id):
+		return Materials.room(id)
 	return int(player.ammo.get(id, 0)) < int(Throwables.ITEMS[id]["max"])
 
 
@@ -446,6 +513,15 @@ func _take(l: Loot) -> Node3D:
 		if id == "remedio":
 			remedies = mini(remedies + n, REMEDY_MAX)
 			got.append("Erva medicinal x%d" % n)
+		elif Arms.ITEMS.has(id):
+			if not Arms.has(id):
+				Arms.owned.append(id)  # guarda; a arma em uso continua a mesma
+			got.append(Arms.ITEMS[id]["name"])
+		elif Materials.ITEMS.has(id):
+			Materials.have[id] = Materials.count(id) + n
+			if l.look == "perola":
+				Materials.found["templo"] = true  # o jarro fica vazio nesta partida
+			got.append(Materials.ITEMS[id]["name"])
 		else:
 			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
 			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])
@@ -716,6 +792,20 @@ func _build_hud(layer: CanvasLayer) -> void:
 	inv_panel.game = self
 	inv_panel.closed.connect(_toggle_inventory)
 	layer.add_child(inv_panel)
+
+
+## Liga ou desliga o medidor de desempenho.
+func set_meter(on: bool) -> void:
+	if on == (meter != null) or valley == null:
+		return
+	if on:
+		Meter.build_s = valley.build_ms / 1000.0
+		meter = Meter.new()
+		meter.game = self
+		add_child(meter)
+	else:
+		meter.queue_free()
+		meter = null
 
 
 func _toggle_inventory() -> void:

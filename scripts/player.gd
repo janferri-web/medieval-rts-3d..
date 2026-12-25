@@ -19,7 +19,7 @@ signal cyclone_cast(cyclone: Node3D)
 signal webbed
 signal poisoned(on: bool)
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND, WEBBED, MOUNT, RIDE, DISMOUNT }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, CLIMB_OUT, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND, WEBBED, MOUNT, RIDE, DISMOUNT }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -46,7 +46,7 @@ const SPIN_HOLD := 0.32  # segurar □ ate aqui (no 1o corte) = Corte Circular
 const SPIN_RADIUS := 2.5
 const SPIN_TIME := 0.5  # duracao da volta completa (s)
 # nado e mergulho
-const SWIM_SURFACE := 1.45  # boiando: os pes ficam isso abaixo da linha da agua
+const SWIM_SURFACE := 1.38  # boiando: os pes ficam isso abaixo da linha da agua
 const SWIM_SPEED := 2.6
 const DIVE_SPEED := 2.0
 const DIVE_VSPEED := 1.4
@@ -78,11 +78,11 @@ const VAULT_TO := 1.55
 const VAULT_SPEED := 1.35
 const VAULT_FACE := 1.45  # na animacao, a face do obstaculo fica aqui na frente
 const RIDING := [State.MOUNT, State.RIDE, State.DISMOUNT]
-const NO_SWORD := [State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.MOUNT, State.RIDE, State.DISMOUNT]  # maos ocupadas
+const NO_SWORD := [State.SWIM, State.CLIMB_OUT, State.HANG, State.CLIMB, State.VAULT, State.MOUNT, State.RIDE, State.DISMOUNT]  # maos ocupadas
 ## Nestes estados a espada pode continuar guardada; qualquer outro (ataque,
 ## defesa, tecnica, levar golpe) a puxa na hora.
 const SHEATH_OK := [State.MOVE, State.DODGE, State.AIR, State.LAND, State.SLIDE, State.DEAD, State.SCARED,
-	State.PICKUP, State.JUMP_PREP, State.HARD_LAND, State.ROLL_LAND, State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.MOUNT, State.RIDE, State.DISMOUNT]
+	State.PICKUP, State.JUMP_PREP, State.HARD_LAND, State.ROLL_LAND, State.SWIM, State.CLIMB_OUT, State.HANG, State.CLIMB, State.VAULT, State.MOUNT, State.RIDE, State.DISMOUNT]
 const SHEATH_KEEP := 1.0  # segundos no chao ate a espada voltar para a mao
 const WEB_TIME := 2.8  # preso na teia, sem apertar nada
 const WEB_TAP := 0.42  # cada botao apertado corta isso do tempo
@@ -189,6 +189,14 @@ var pick_begin: Callable
 var pick_touch: Callable
 var scare_from: Node3D
 const SCARED_TIME := 1.15
+
+# Subir da agua numa beira (cais, barco, margem de pedra)
+const SWIM_OUT := 1.1  # com pe no chao e agua mais rasa: volta a andar
+const LEDGE := 3.2  # beira ate esta altura (acima do pe) da para subir da agua
+const LEDGE_TIME := 0.85
+var world: Valley  # diz onde ha agua nos mapas sem a funcao "water"
+var ledge_from := Vector3.ZERO
+var ledge_to := Vector3.ZERO
 var cyclone_cd := 0.0
 var cyclone_fired := false
 var cyclones: Array = []  # ciclones lancados (para testes)
@@ -426,17 +434,19 @@ func _physics_process(delta: float) -> void:
 			_state_roll_land(delta)
 		State.WEBBED:
 			_state_webbed(delta)
+		State.CLIMB_OUT:
+			_state_climb_out()
 		State.MOUNT, State.RIDE, State.DISMOUNT:
 			riding.step(delta)
 	_snap = _snap.move_toward(Vector3.ZERO, maxf(_snap.length() * 12.0, 1.0) * delta)
-	if state not in [State.HANG, State.CLIMB, State.VAULT] and state not in RIDING:  # ali o corpo e levado na mao
+	if state not in [State.HANG, State.CLIMB, State.VAULT, State.CLIMB_OUT] and state not in RIDING:  # ali o corpo e levado na mao
 		if not is_on_floor() and state not in [State.AIR, State.PLUNGE, State.SWIM]:
 			velocity.y -= GRAVITY * delta
 		move_and_slide()
 	_pose_model()
 	_update_hands(delta)
 	_update_item(delta)
-	trail.add_sample(samurai.blade_base(), samurai.blade_tip())
+	trail.add_sample(samurai.trail_base(), samurai.trail_tip())
 
 
 func _read_input(delta: float) -> void:
@@ -1074,9 +1084,9 @@ func _try_grab() -> bool:
 	return false
 
 
-func _room_above(at: Vector3) -> bool:
+func _room_above(at: Vector3, radius := 0.25) -> bool:
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.25
+	shape.radius = radius
 	shape.height = 1.5
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
@@ -1237,6 +1247,11 @@ func _try_vault() -> bool:
 	var ground := _ray(Vector3(land.x, p.y + 1.0, land.z), Vector3(land.x, p.y - 0.8, land.z))
 	if ground.is_empty() or absf((ground["position"] as Vector3).y - p.y) > 0.45:
 		return false
+	# o corpo precisa caber onde cai (senao fica preso dentro de uma parede)
+	for k: float in [1.0, 1.45]:
+		var at := face + fwd * k
+		if not _room_above(Vector3(at.x, (ground["position"] as Vector3).y + (h if k < 1.2 else 0.0), at.z), 0.42):
+			return false
 	_enter(State.VAULT)
 	samurai.set_sword_in_hand(false)
 	samurai.show_item(false)
@@ -1282,6 +1297,90 @@ func focus_point() -> Vector3:
 	if state in RIDING:
 		return riding.focus()
 	return global_position
+
+
+# ------------------------------------------------------------ agua: ajudas
+
+## Linha d'agua no ponto p, ou NAN onde nao se nada.
+func water_level(p: Vector3) -> float:
+	if water.is_valid():
+		return float(water.call(p))
+	var y := world.water_y(p) if world else -INF
+	return NAN if y == -INF else y
+
+
+## Nadando contra a quina de um vao ou uma pedra baixa: se ha passagem um pouco
+## acima ou abaixo, o corpo escorrega para la.
+func _slip_by(dir: Vector3) -> float:
+	for h: float in [-0.25, 0.25, -0.5, 0.5, -0.75, 0.75]:
+		var at := global_transform
+		if test_move(at, Vector3.UP * h):
+			continue
+		at.origin.y += h
+		if not test_move(at, dir * 0.4):
+			return signf(h) * 1.3
+	return 0.0
+
+
+## Beira firme logo a frente? Entao sobe nela (cais, barco, margem de pedra).
+func _find_ledge(dir: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	for far: float in [0.7, 1.0, 1.35, 1.8, 2.3]:
+		if far > 1.5 and get_slide_collision_count() == 0:
+			break  # barranco comprido: so quando ja encostou nele
+		if _climb_to(space, dir, far):
+			return true
+	return false
+
+
+func _climb_to(space: PhysicsDirectSpaceState3D, dir: Vector3, far: float) -> bool:
+	var ahead := global_position + dir * far
+	var q := PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * (LEDGE + 0.2), ahead + Vector3.UP * 0.9, 1, [get_rid()])
+	q.hit_from_inside = true
+	var hit := space.intersect_ray(q)
+	if hit.is_empty() or hit["normal"].y < 0.72:
+		return false
+	var at: Vector3 = hit["position"]
+	# caminho livre: para cima e depois para a frente (nao sobe atraves do teto)
+	var way := [global_position + Vector3.UP * 0.9, Vector3(global_position.x, at.y + 1.0, global_position.z), at + Vector3.UP * 1.0]
+	for i in 2:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(way[i], way[i + 1], 1, [get_rid()])).is_empty():
+			return false
+	# cabe de pe la em cima, e nada atrapalha a subida?
+	var shape := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.6
+	shape.shape = cap
+	shape.collision_mask = 1
+	shape.exclude = [get_rid()]
+	for p: Vector3 in [at, Vector3(global_position.x, at.y, global_position.z)]:
+		shape.transform.origin = p + Vector3.UP * 0.92
+		if not space.intersect_shape(shape, 1).is_empty():
+			return false
+	_enter(State.CLIMB_OUT)
+	facing = atan2(dir.x, dir.z)
+	ledge_from = global_position
+	ledge_to = at + Vector3.UP * 0.02
+	velocity = Vector3.ZERO
+	samurai.play("ClimbUp_1m", 0.15, samurai.anim.get_animation("ClimbUp_1m").length / LEDGE_TIME)
+	loco_anim = "ClimbUp_1m"
+	return true
+
+
+func _state_climb_out() -> void:
+	var t := clampf(state_time / LEDGE_TIME, 0.0, 1.0)
+	var rise := smoothstep(0.0, 0.65, t)
+	var step := smoothstep(0.45, 1.0, t)
+	global_position = Vector3(lerpf(ledge_from.x, ledge_to.x, step), lerpf(ledge_from.y, ledge_to.y, rise), lerpf(ledge_from.z, ledge_to.z, step))
+	velocity = Vector3.ZERO
+	if t >= 1.0:
+		_enter(State.MOVE)
+		loco_anim = ""
+
+
+func is_swimming() -> bool:
+	return state == State.SWIM
 
 
 func _state_land(delta: float) -> void:
@@ -1541,7 +1640,9 @@ func _state_slide(delta: float) -> void:
 
 ## Entra na agua quando ela passa do peito; sai quando volta a dar pe.
 func _check_water(delta: float) -> void:
-	var y := float(water.call(global_position)) if water.is_valid() else NAN
+	if state == State.CLIMB_OUT:
+		return
+	var y := water_level(global_position)
 	if state != State.SWIM:
 		breath = minf(breath + BREATH_REFILL * delta, BREATH_MAX)
 		if not is_nan(y) and state != State.DEAD and global_position.y < y - SWIM_SURFACE + 0.05:
@@ -1550,6 +1651,8 @@ func _check_water(delta: float) -> void:
 	elif is_nan(y):
 		_enter(State.MOVE)
 		loco_anim = ""
+	else:
+		water_y = y
 
 
 func _start_swim() -> void:
@@ -1574,6 +1677,11 @@ func _state_swim(delta: float) -> void:
 	var up := (controls != null and controls.held.has("cross")) or Input.is_action_pressed("cross")
 	var tap := buffered == "square"
 	buffered = ""  # na agua nao se luta
+	var over := water_y - global_position.y
+	if is_on_floor() and over < SWIM_OUT and not down:
+		_enter(State.MOVE)
+		loco_anim = ""
+		return
 	var float_y := water_y - SWIM_SURFACE
 	var depth := float_y - global_position.y
 	if down:
@@ -1587,10 +1695,15 @@ func _state_swim(delta: float) -> void:
 		vy = -DIVE_VSPEED
 	elif up:
 		vy = DIVE_VSPEED
-	velocity.y = move_toward(velocity.y, vy, 12.0 * delta)
 	var dir := world_dir(move_input)
 	var mag := move_input.length()
 	var moving := mag > 0.12
+	# na superficie, empurrando contra uma beira: sobe nela
+	if over <= SWIM_SURFACE + 0.12 and mag > 0.4 and state_time > 0.25 and _find_ledge(dir.normalized()):
+		return
+	if diving and not down and not up and moving and (is_on_wall() or is_on_ceiling()):
+		vy = _slip_by(dir.normalized())  # quina de um vao: escorrega para a passagem
+	velocity.y = move_toward(velocity.y, vy, 12.0 * delta)
 	var aiming := false
 	if fishing:
 		fishing.step(delta, diving and depth > DIVE_AT, _square_held(), tap)
@@ -1857,7 +1970,7 @@ func _state_pickup(delta: float) -> void:
 
 ## A Pranteadora virou na cara dele: trava por um instante (e nao leva golpe).
 func startle(from: Node3D) -> void:
-	if state in [State.DEAD, State.DOWN, State.SWIM, State.HANG, State.CLIMB, State.VAULT] or state in RIDING:
+	if state in [State.DEAD, State.DOWN, State.SWIM, State.CLIMB_OUT, State.HANG, State.CLIMB, State.VAULT] or state in RIDING:
 		return
 	_enter(State.SCARED)
 	scare_from = from
@@ -1911,7 +2024,7 @@ func revive() -> void:
 
 ## A teia prende: apertar qualquer botao vai cortando os fios.
 func web(from: Node3D) -> bool:
-	if is_dead() or is_invulnerable() or web_safe > 0.0 or state in [State.WEBBED, State.SWIM, State.HANG, State.CLIMB, State.VAULT, State.HURT] or state in RIDING:
+	if is_dead() or is_invulnerable() or web_safe > 0.0 or state in [State.WEBBED, State.SWIM, State.CLIMB_OUT, State.HANG, State.CLIMB, State.VAULT, State.HURT] or state in RIDING:
 		return false
 	_enter(State.WEBBED)
 	web_left = WEB_TIME
@@ -2185,6 +2298,16 @@ func equip(id: String) -> void:
 	ammo_changed.emit(id, int(ammo.get(id, 0)))
 
 
+## Empunha uma arma de mao que ele tem (katana ou Machado do Leao).
+func wield(id: String) -> void:
+	if not Arms.has(id):
+		return
+	Arms.wielded = id
+	samurai.set_arm(id)
+	if equipped != "":
+		unequip()
+
+
 ## Troca rapida: arma de arremesso na mao (katana guardada) ou katana na mao.
 func _set_throw_mode(on: bool) -> void:
 	throw_mode = on and equipped != ""
@@ -2225,10 +2348,16 @@ func _needs_hands() -> bool:
 		var low := _ray(from, from + fwd * 2.4)
 		if not low.is_empty() and fwd.dot(-(low["normal"] as Vector3)) > 0.8 and _ray(from + Vector3(0, 0.95, 0), from + Vector3(0, 0.95, 0) + fwd * 3.0).is_empty():
 			return true
-	if water.is_valid() and (going or state == State.AIR):
+	if going or state == State.AIR:
 		# agua funda logo a frente ou embaixo
+		var ahead := p + fwd * (1.0 if going else 0.0)
 		for d: float in [1.6, 2.6, 4.0]:
-			if not is_nan(float(water.call(p + fwd * (1.0 if going else 0.0) - Vector3(0, d, 0)))):
+			var level := water_level(ahead - Vector3(0, d, 0))
+			if is_nan(level):
+				continue
+			# nos mapas sem a funcao "water" o nivel existe tambem sobre o chao:
+			# so conta se nao houver piso ate a fundura de nadar
+			if water.is_valid() or (level < p.y and _ray(ahead + Vector3.UP * 0.5, Vector3(ahead.x, level - SWIM_OUT, ahead.z)).is_empty()):
 				return true
 	return false
 

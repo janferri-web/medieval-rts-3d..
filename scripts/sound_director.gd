@@ -105,6 +105,7 @@ var swing_serial := -1
 var swings := {}  # cortes deste golpe que ja soaram
 var charge_voice: AudioStreamPlayer3D
 var far_t := 15.0
+var creak_t := 6.0  # madeira do navio afundado
 var fight_hold := 0.0
 var fought := false
 var calm := 0.0  # segundos sem luta nem suspeita
@@ -151,6 +152,14 @@ static func setup_buses() -> void:
 		r.predelay_msec = 28.0
 		r.wet = 0.0
 		AudioServer.add_bus_effect(c, r)
+	for b: String in ["Cena", "Ambiente"]:  # mergulhado, tudo soa abafado
+		var i := AudioServer.get_bus_index(b)
+		var last := AudioServer.get_bus_effect_count(i) - 1
+		if last < 0 or not AudioServer.get_bus_effect(i, last) is AudioEffectLowPassFilter:
+			var f := AudioEffectLowPassFilter.new()
+			f.cutoff_hz = 900.0
+			AudioServer.add_bus_effect(i, f)
+			AudioServer.set_bus_effect_enabled(i, last + 1, false)
 	if not _loaded:
 		_loaded = true
 		var f := ConfigFile.new()
@@ -159,6 +168,18 @@ static func setup_buses() -> void:
 				master[k] = clampf(float(f.get_value("som", k, master[k])), 0.0, 1.0)
 			reduced = bool(f.get_value("som", "sustos_reduzidos", false))
 	apply_volume()
+
+
+## k = quanto a camera esta dentro d'agua (0 a 1).
+## stone = quao perto de uma coluna afundada ela esta.
+static func muffle(k: float, stone := 0.0) -> void:
+	for b: String in ["Cena", "Ambiente"]:
+		var i := AudioServer.get_bus_index(b)
+		var last := AudioServer.get_bus_effect_count(i) - 1
+		if last < 0 or not AudioServer.get_bus_effect(i, last) is AudioEffectLowPassFilter:
+			continue
+		AudioServer.set_bus_effect_enabled(i, last, k > 0.0)
+		(AudioServer.get_bus_effect(i, last) as AudioEffectLowPassFilter).cutoff_hz = lerpf(7000.0, 700.0, sqrt(k)) * (1.0 - 0.35 * stone * k)
 
 
 ## Volume escolhido pelo jogador + recuo do momento. Zero e zero: nada reabre um canal mudo.
@@ -307,6 +328,7 @@ func _process(delta: float) -> void:
 	if game.valley and not player.is_dead():
 		_moments(delta)
 		_far_sounds(delta)
+		_wreck(delta)
 
 
 ## Que camadas devem soar agora (a cada 0,15 s).
@@ -610,6 +632,20 @@ func _detail(id: String, at: Vector3, chance := SoundFear.CHANCE) -> void:
 	fear.reduced = reduced
 	if fear.try_detail(id, sfx.clock, visit, _safe(), chance):
 		sfx.at(id, at)
+
+
+## Mergulhando perto do navio, a madeira range baixinho de tempos em tempos.
+func _wreck(delta: float) -> void:
+	var map := game.valley as Abrigo
+	if map == null or not map.built.has("navio") or not player.is_swimming():
+		return
+	var ship: Vector3 = map.built["navio"].origin
+	if player.global_position.distance_to(ship) > 14.0:
+		return
+	creak_t -= delta
+	if creak_t <= 0.0:
+		creak_t = randf_range(18.0, 40.0)
+		sfx.at("rangido", ship + Vector3(randf_range(-3.0, 3.0), 1.5, randf_range(-1.0, 1.0)), -6.0, randf_range(0.55, 0.7))
 
 
 ## De vez em quando, algo ao longe.
@@ -999,7 +1035,9 @@ func on_loot(l: Loot) -> void:
 		sfx.at("rubble", at, 0.0, 1.4)
 	elif l.look == "erva":
 		sfx.at("cloth", at, 0.0, 1.3)
-	elif l.look == "arma":
+	elif l.look == "perola":
+		sfx.at("cloth", at, -6.0, 1.5)
+	elif l.look in ["arma", "unica"]:
 		sfx.at("metal", at, 2.0, 1.2)
 	else:
 		sfx.at("gate_lock", at, -4.0, 1.3)

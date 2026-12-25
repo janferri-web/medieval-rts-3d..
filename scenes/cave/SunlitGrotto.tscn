@@ -3,13 +3,13 @@
 [ext_resource type="ArrayMesh" path="res://scenes/cave/SunlitGrotto_rock.res" id="1_ki2md"]
 [ext_resource type="Shape3D" path="res://scenes/cave/SunlitGrotto_col.res" id="2_82jhk"]
 
-[node name="SunlitGrotto" type="Node3D" unique_id=1159666205]
+[node name="SunlitGrotto" type="Node3D" unique_id=1089881529]
 
-[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1156610286]
+[node name="Rocha" type="MeshInstance3D" parent="." unique_id=1718382669]
 cast_shadow = 2
 mesh = ExtResource("1_ki2md")
 
-[node name="Colisao" type="StaticBody3D" parent="." unique_id=1336168065]
+[node name="Colisao" type="StaticBody3D" parent="." unique_id=1385303085]
 
-[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=1904853622]
+[node name="Forma" type="CollisionShape3D" parent="Colisao" unique_id=119610340]
 shape = ExtResource("2_82jhk")
