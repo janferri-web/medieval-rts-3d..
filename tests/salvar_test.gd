@@ -48,7 +48,10 @@ func _initialize() -> void:
 	clean()
 	await home()
 	check(btn("Continuar") == null and btn("Jogar").text == "Jogar", "sem jogo salvo: so Jogar")
-	var g := await press("Jogar")
+	var g := await press("Vila")
+	check(g.valley is Abrigo and g.life != null and g.player.is_on_floor(), "comeca direto na vila, com cavalos e peixes")
+	await home()
+	g = await press("Jogar")
 	check(g.valley != null and Game.map == "" and Game.party != "", "partida nova")
 	# um achado do vale e os itens
 	var chest: Loot = null

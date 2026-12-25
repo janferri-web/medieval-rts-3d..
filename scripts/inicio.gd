@@ -20,7 +20,7 @@ func _ready() -> void:
 	title.text = "SAMURAI SOMBRIO"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", Inventory.font("titulo"))
-	title.add_theme_font_size_override("font_size", 72 if not SaveGame.exists() else 62)
+	title.add_theme_font_size_override("font_size", 72 if not SaveGame.exists() else 56)
 	title.add_theme_color_override("font_color", Inventory.PAPER)
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	title.add_theme_constant_override("shadow_offset_y", 3)
@@ -39,6 +39,7 @@ func _ready() -> void:
 		info.add_theme_color_override("font_color", Inventory.DIM.lightened(0.25))
 		box.add_child(info)
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
+	_choice(box, "Vila", "Começar na vila", "fino", "res://scenes/main.tscn")
 	_choice(box, "ModoTeste", "Modo Teste (dojo)", "fino", "res://scenes/dojo.tscn")
 
 
@@ -46,7 +47,7 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 	var b := Button.new()
 	b.name = id
 	b.text = text
-	b.custom_minimum_size = Vector2(420, 84)
+	b.custom_minimum_size = Vector2(420, 84 if not SaveGame.exists() else 72)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Inventory.dress(b, Inventory.font("forte"), 32, how)
 	b.pressed.connect(func():
@@ -55,6 +56,8 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 		b.text = "Carregando..."
 		if id != "Continuar" or not SaveGame.restore():
 			Game.fresh()  # do comeco; o jogo salvo so muda quando se salva de novo
+			if id == "Vila":
+				Game.map = "abrigo"
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))
