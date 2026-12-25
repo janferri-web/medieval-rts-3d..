@@ -17,9 +17,10 @@ var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
 var near_horse: Horse
-var smithy: Smithy  # a loja, onde houver uma
+var smithy: Smithy  # a forja, onde houver uma
+var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
+var near_keeper: Node3D
 var shop: ShopMenu
-var near_smith := false
 var coin_l: Label  # so aparece quando ganha moedas
 var coin_time := 0.0
 var coin_box: HBoxContainer
@@ -141,7 +142,13 @@ func _ready() -> void:
 		encounters.game = self
 		add_child(encounters)
 		for s: Dictionary in valley.loot_spots:
-			loots.append(Loot.place(self, s))
+			if not Purse.picked.has(s.get("key", "")):
+				loots.append(Loot.place(self, s))
+		if valley is Abrigo:
+			for k: Node3D in (valley as Abrigo).keepers:
+				add_keeper(k)
+			(valley as Abrigo).stock_fish(player)
+			start_fishing()
 		if valley.peaceful:
 			# aqui a aventura comeca de maos vazias: tudo se acha pelo caminho
 			remedies = 0
@@ -227,9 +234,34 @@ func _on_scare(e: Enemy) -> void:
 func _on_enemy_died(e: Enemy) -> void:
 	kills += 1
 	targets.erase(e)
+	var arm := Goods.dropped_by(e)
+	if arm != "" and (e.data.get("boss", false) or randf() < Goods.CHANCE):
+		_drop_arm(e, arm)
 	var n := Purse.worth(e)
 	if n > 0:
 		CoinDrop.spawn(self, e.global_position + Vector3.UP * 0.9, n, player).taken.connect(func(_n): show_coins())
+
+
+## A arma escapa da mao do inimigo e fica no chao, ao lado do corpo.
+func _drop_arm(e: Enemy, id: String) -> void:
+	await get_tree().create_timer(0.9, false).timeout
+	if not is_instance_valid(e) or not is_inside_tree():
+		return
+	e.samurai.katana.visible = false
+	var side := e.global_position + e.global_basis.x * 0.8
+	var q := PhysicsRayQueryParameters3D.create(e.global_position + Vector3.UP * 0.9, side + Vector3.UP * 0.9, 1)
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		side = e.global_position  # havia parede: cai ali mesmo
+	q = PhysicsRayQueryParameters3D.create(side + Vector3.UP * 0.9, side + Vector3.DOWN * 5.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit:
+		loots.append(Loot.place(self, {"xf": Transform3D(Basis(Vector3.UP, randf() * TAU), hit["position"]), "look": "venda", "gifts": {id: 1}}))
+
+
+## Lanca de pesca, onde ha peixe.
+func start_fishing() -> void:
+	player.fishing = SpearFishing.start(player)
+	player.fishing.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): sound.sfx.at(id, at, db, pitch))
 
 
 ## Moedas na tela por um instante.
@@ -312,17 +344,7 @@ func _map_step(delta: float) -> void:
 		rig.indoor = room != ""
 		sound.on_room(room)
 		valley.on_room(room)
-	near_loot = null
-	if not player.is_dead() and player.state != Player.State.PICKUP:
-		for l in loots:
-			if l.reachable(player):
-				near_loot = l
-	if near_loot != lit_loot:
-		if is_instance_valid(lit_loot):
-			lit_loot.set_near(false)
-		if near_loot:
-			near_loot.set_near(true)
-		lit_loot = near_loot
+	_loot_step(p)
 	_show_use()
 	var boss := encounters.active_boss()
 	boss_box.visible = boss != null
@@ -377,16 +399,37 @@ func _water_step(delta: float) -> void:
 	valley.under_water(wet)
 
 
+## O achado ao alcance da mao.
+func _loot_step(p: Vector3) -> void:
+	near_loot = null
+	if not player.is_dead() and player.state != Player.State.PICKUP:
+		for l in loots:
+			if l.reachable(player):
+				near_loot = l
+	if near_loot != lit_loot:
+		if is_instance_valid(lit_loot):
+			lit_loot.set_near(false)
+		if near_loot:
+			near_loot.set_near(true)
+		lit_loot = near_loot
+
+
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
 func _show_use() -> void:
-	var on := near_loot != null or near_horse != null or near_smith or player.state == Player.State.RIDE
+	var on := near_loot != null or near_horse != null or near_keeper != null or player.state == Player.State.RIDE
 	if controls.use_visible != on:
 		controls.use_visible = on
 		controls.queue_redraw()
 
 
 func _horse_step() -> void:
-	near_smith = smithy != null and smithy.is_visible_in_tree() and player.state == Player.State.MOVE and smithy.in_reach(player.global_position)
+	near_keeper = null
+	if player.state == Player.State.MOVE:
+		for k in keepers:
+			if k.is_visible_in_tree() and k.in_reach(player.global_position):
+				near_keeper = k
+	if valley == null:
+		_loot_step(player.global_position)
 	if smithy and valley == null:
 		rig.indoor = smithy.is_visible_in_tree() and smithy.inside(player.global_position)
 	near_horse = null
@@ -423,7 +466,7 @@ func _on_button(b: String) -> void:
 		player.riding.dismount()
 	elif b == "use" and near_horse and near_loot == null:
 		player.riding.mount(near_horse)
-	elif b == "use" and near_smith and near_loot == null:
+	elif b == "use" and near_keeper and near_loot == null:
 		open_shop(true)
 	elif b == "use":
 		open_loot()
@@ -438,25 +481,32 @@ func add_smithy(at: Transform3D, parent: Node = self) -> Smithy:
 	smithy = Smithy.new()
 	smithy.transform = at
 	parent.add_child(smithy)
-	smithy.player = player
+	add_keeper(smithy)
+	return smithy
+
+
+## Quem compra e vende: liga a tela da loja.
+func add_keeper(k: Node3D) -> void:
+	k.player = player
+	keepers.append(k)
 	if shop == null:
 		shop = ShopMenu.new()
 		shop.game = self
 		shop.closed.connect(open_shop.bind(false))
 		hud.add_child(shop)
-	shop.smithy = smithy
-	return smithy
 
 
-## Conversa com o ferreiro: a camera vai para a bigorna e o jogo para.
+## Conversa com o ferreiro ou o mercador: a camera vai ate ele e o jogo para.
 func open_shop(on: bool) -> void:
-	if on == shop.visible:
+	if on == shop.visible or (on and near_keeper == null):
 		return
+	if on:
+		shop.keeper = near_keeper
 	sound.sfx.ui("ui_accept" if on else "ui_back")
 	help_time = 0.0
 	help.modulate.a = 0.0
 	get_tree().paused = on
-	smithy.smith.talking = on
+	shop.keeper.talking = on
 	player.visible = not on
 	for c in hud.get_children():  # so a loja na tela
 		if c is CanvasItem and c != shop:
@@ -466,7 +516,7 @@ func open_shop(on: bool) -> void:
 			elif c.has_meta("antes"):
 				c.visible = c.get_meta("antes")
 	if on:
-		smithy.cam.make_current()
+		shop.keeper.cam.make_current()
 	else:
 		rig.cam.make_current()
 	shop.open(on)
@@ -494,6 +544,8 @@ func open_loot() -> void:
 func _room_for(id: String) -> bool:
 	if id == "remedio":
 		return remedies < REMEDY_MAX
+	if Goods.ITEMS.has(id):
+		return true
 	if Arms.ITEMS.has(id):
 		return not Arms.has(id)
 	if Materials.ITEMS.has(id):
@@ -513,6 +565,9 @@ func _take(l: Loot) -> Node3D:
 		if id == "remedio":
 			remedies = mini(remedies + n, REMEDY_MAX)
 			got.append("Erva medicinal x%d" % n)
+		elif Goods.ITEMS.has(id):
+			Purse.goods[id] = int(Purse.goods.get(id, 0)) + n
+			got.append(Goods.ITEMS[id]["name"])
 		elif Arms.ITEMS.has(id):
 			if not Arms.has(id):
 				Arms.owned.append(id)  # guarda; a arma em uso continua a mesma
@@ -525,6 +580,8 @@ func _take(l: Loot) -> Node3D:
 		else:
 			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
 			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])
+	if l.key != "":
+		Purse.picked[l.key] = true
 	if l.look == "bau":  # todo bau tem tambem algumas moedas
 		Purse.coins += 12 + absi(int(l.global_position.x * 7.0)) % 14
 		show_coins()

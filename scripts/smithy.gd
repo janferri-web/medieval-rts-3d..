@@ -54,6 +54,11 @@ var player: Player:
 			fires.follow = v
 		if smith:
 			smith.player = v
+var talking := false:
+	set(v):
+		talking = v
+		smith.talking = v
+var inner: Node3D  # o que so se ve de perto
 var body: StaticBody3D
 var fires: Torches
 var smith: Smith
@@ -74,7 +79,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # o ferreiro segue vivo com a loja aberta
 	body = StaticBody3D.new()
 	add_child(body)
+	inner = Node3D.new()
+	add_child(inner)
 	_k = MeshKit.new()
+	_k.mat = skin()
 	_p = SmithyProps.new()
 	_shell()
 	_hearth()
@@ -84,7 +92,7 @@ func _ready() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _k.mesh()
 	add_child(mi)
-	add_child(_p.done())
+	inner.add_child(_p.done())
 	_displayed()
 	_lights()
 	smith = Smith.new()
@@ -100,6 +108,21 @@ func _ready() -> void:
 	cam.set_as_top_level(false)
 	_k = null
 	_p = null
+
+
+## Pedra e madeira com textura, qualquer que seja o jeito do mapa.
+static func skin() -> Material:
+	var keep := MapMaterials.stage
+	MapMaterials.stage = 0
+	var m := MapMaterials.build()
+	MapMaterials.stage = keep
+	return m
+
+
+## Uma melhoria foi comprada: ele bate mais uma serie.
+func pleased(made: bool) -> void:
+	if made:
+		smith.toil()
 
 
 ## O jogador esta dentro da forja?
@@ -309,7 +332,7 @@ func _hearth() -> void:
 	mmi.multimesh = mm
 	mmi.material_override = coal_mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+	inner.add_child(mmi)
 	_bellows(Vector3(-0.42, 0.78, -3.05))
 
 
@@ -324,7 +347,7 @@ func _bellows(at: Vector3) -> void:
 	_solid(Vector3(1.5, 1.0, 0.7), Vector3(at.x, 0.5, at.z))
 	bellows = Node3D.new()
 	bellows.position = at + Vector3(-0.62, -0.06, 0)
-	add_child(bellows)
+	inner.add_child(bellows)
 	# contorno em gota: do bico (x = 0) ate o fundo redondo
 	var outline: Array[Vector2] = []
 	for i in 15:
@@ -541,7 +564,7 @@ func _displayed() -> void:
 		stand.rod("madeira", Vector3(-0.05, 0.005, z), Vector3(0.05, 0.005, z), 0.014, 0.014, Color(0.06, 0.02, 0.02), 6)
 	var sm := SmithyProps.single(stand)
 	sm.position = desk + Vector3(-0.18, 0, 0)
-	add_child(sm)
+	inner.add_child(sm)
 	var list: Array = [[Samurai.KATANA, Vector3(-0.18, 0.185, 0.02), Basis(Vector3.UP, PI / 2) * Basis(Vector3.RIGHT, PI)]]
 	var flat := {"kunai_classica": Vector3(0.12, 0.02, -0.5), "kunai_pequena": Vector3(0.12, 0.015, -0.3), "shuriken_4": Vector3(0.1, 0.012, 0.02), "shuriken_8": Vector3(0.14, 0.012, 0.22), "shuriken_gigante": Vector3(0.1, 0.02, 0.6)}
 	for id: String in flat:
@@ -549,7 +572,7 @@ func _displayed() -> void:
 	for q: Array in list:
 		var n: Node3D = load(q[0]).instantiate()
 		n.transform = Transform3D(q[2], desk + q[1])
-		add_child(n)
+		inner.add_child(n)
 		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 			m.visibility_range_end = 14.0
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -646,10 +669,24 @@ var _torch_mesh: MeshKit
 func _torch_kit() -> MeshKit:
 	if _torch_mesh == null:
 		_torch_mesh = MeshKit.new()
+		_torch_mesh.mat = skin()
 	return _torch_mesh
 
 
 func _process(delta: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	var far := INF if eye == null else eye.global_position.distance_to(global_position)
+	if eye == null:
+		far = 0.0
+	inner.visible = far < 60.0
+	var near := far < 38.0
+	glow.shadow_enabled = far < 16.0
+	if near != smith.visible:
+		smith.rest_now(not near)
+		glow.visible = near
+		lamp.visible = near
+	if not near:
+		return
 	clock += delta
 	_next_blow -= delta
 	if _next_blow <= 0.0:  # sopra: a brasa aviva

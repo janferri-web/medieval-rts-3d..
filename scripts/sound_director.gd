@@ -1037,7 +1037,7 @@ func on_loot(l: Loot) -> void:
 		sfx.at("cloth", at, 0.0, 1.3)
 	elif l.look == "perola":
 		sfx.at("cloth", at, -6.0, 1.5)
-	elif l.look in ["arma", "unica"]:
+	elif l.look in ["arma", "unica", "venda"]:
 		sfx.at("metal", at, 2.0, 1.2)
 	else:
 		sfx.at("gate_lock", at, -4.0, 1.3)

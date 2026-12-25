@@ -15,6 +15,8 @@ static var lance := false  # lanca de aco
 static var bow := false  # arco reforcado
 static var fire := 0  # flechas de fogo
 static var fish := {}  # especie -> quantos
+static var goods := {}  # achados para vender (Goods.ITEMS) -> quantos
+static var picked := {}  # achados unicos ja recolhidos: nao voltam nesta partida
 
 
 static func reset() -> void:
@@ -24,6 +26,8 @@ static func reset() -> void:
 	bow = false
 	fire = 0
 	fish = {}
+	goods = {}
+	picked = {}
 
 
 ## Quantas moedas um inimigo derruba.
@@ -33,18 +37,14 @@ static func worth(e: Enemy) -> int:
 	return clampi(roundi(e.max_hp * 0.16), 4, 220)
 
 
-static func fish_worth() -> int:
-	var sum := 0
-	for k: String in fish:
-		sum += int(fish[k]) * int(FISH.get(k, 5))
-	return sum
-
-
-static func sell_fish() -> int:
-	var sum := fish_worth()
-	coins += sum
-	fish = {}
-	return sum
+## Tira um punhado da bolsa e paga por ele.
+static func sell(from: Dictionary, id: String, n: int, each: int) -> int:
+	n = mini(n, int(from.get(id, 0)))
+	from[id] = int(from.get(id, 0)) - n
+	if from[id] <= 0:
+		from.erase(id)
+	coins += n * each
+	return n * each
 
 
 ## A lamina mostra o nivel: polida, com a linha da tempera azulada, e por fim em brasa.

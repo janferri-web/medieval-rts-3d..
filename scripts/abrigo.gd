@@ -46,7 +46,7 @@ const JETTY := 0.35  # quanto o andar de cima avanca sobre a rua
 const HOUSE_PAINT := {7: Vector3(1.0, 0.78, 0.5), 12: Vector3(0.95, 0.72, 0.68), 17: Vector3(0.88, 0.86, 0.66), 20: Vector3(1.0, 0.92, 0.76),
 	22: Vector3(1.0, 0.7, 0.5), 24: Vector3(1.0, 0.86, 0.58), 26: Vector3(0.92, 0.62, 0.55)}
 ## Cor das paredes de pedra de alguns predios (o resto continua pedra clara).
-const BLOCK_LOOKS := {"moinho": GREY_STONE, "forja": Color(0.52, 0.48, 0.42, 0.5), "taverna": WARM_STONE, "armazem": WARM_STONE,
+const BLOCK_LOOKS := {"moinho": GREY_STONE, "taverna": WARM_STONE, "armazem": WARM_STONE,
 	"prefeitura": OCHRE, "sobrado": CLAY_RED, "abadia": GREY_STONE, "claustro": CREAM}
 const RED := Color(0.55, 0.1, 0.1, 0.1)
 
@@ -64,7 +64,7 @@ const HOUSES := [
 ]
 ## Predios: [nome, x, d, frente, fundo, giro, chao (0 = o da encosta)]
 const BLOCKS := [
-	["moinho", -63.0, 5.5, 11.0, 9.5, 0.0, 0.0], ["estaleiro", -46.5, 11.0, 15.5, 11.0, 0.0, QUAY + 0.1], ["forja", -32.0, 9.5, 9.0, 7.5, 0.0, QUAY + 0.1], ["taverna", -20.0, 13.0, 13.5, 11.5, 0.0, 3.1],
+	["moinho", -63.0, 5.5, 11.0, 9.5, 0.0, 0.0], ["estaleiro", -46.5, 11.0, 15.5, 11.0, 0.0, QUAY + 0.1], ["forja", -33.0, 10.7, 9.0, 8.6, 0.0, QUAY + 0.1], ["taverna", -20.0, 13.0, 13.5, 11.5, 0.0, 3.1],
 	["portao", 0.0, 11.0, 9.4, 6.6, 0.0, 2.9], ["mercado", 29.5, 12.5, 36.0, 13.0, 0.0, 2.9], ["armazem", 62.0, 13.4, 11.5, 13.0, 0.0, QUAY + 0.1], ["prefeitura", 40.0, 33.0, 20.0, 11.0, 0.0, 6.2],
 	["sobrado", 17.5, 39.0, 11.0, 9.0, -0.3, 7.4], ["estabulo", -7.0, 70.0, 15.0, 9.0, 0.0, 17.2], ["arena", -60.0, 62.0, 28.0, 28.0, 0.0, 15.6], ["torreao", -49.5, 83.0, 9.0, 9.0, 0.0, 23.0],
 	["abadia", 58.0, 88.0, 25.0, 17.0, 0.0, 27.0], ["claustro", 27.0, 88.0, 31.0, 24.0, 0.0, 27.0],
@@ -136,6 +136,8 @@ var lamps: Array = []  # [chama, tamanho]: lampioes, tochas e fogueiras, acesos 
 var night_panes: Array = []  # [transformacao, tamanho]: janelas que acendem
 var smoke_mats: Array = []
 var cycle: DayCycle
+var bed_life: RiverDecor
+var keepers: Array[Node3D] = []  # quem compra e vende: ferreiro e mercador
 
 
 func _init() -> void:
@@ -1231,20 +1233,14 @@ func _estaleiro(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 		k.box(Vector3(0.3, 1.5, 3.0), Vector3(s, 0.75, 1.0), BEAM)
 
 
-func _forja(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
-	_mass(k, at, Vector3(w, 4.6, l - 2.0), Vector3(0, 2.3, -1.0), PALE.darkened(0.14))
-	k.cone(4.3, 1.5, 5.4, Vector3(-0.8, 4.4, -1.4), PALE.darkened(0.1), 4, PI / 4)
-	k.box(Vector3(2.1, 4.0, 2.1), Vector3(-0.8, 11.0, -1.4), PALE.darkened(0.16))
-	k.box(Vector3(4.2, 2.6, 0.2), Vector3(0, 1.7, l / 2 - 2.0), DARK)
-	k.box(Vector3(3.0, 0.8, 0.9), Vector3(0, 0.4, l / 2 - 1.6), GREY_STONE.darkened(0.2))
-	for s: float in [-1.0, 1.0]:
-		k.box(Vector3(0.45, 2.3, 0.5), Vector3(s * 2.2, 1.15, l / 2 - 1.9), WARM_STONE.darkened(0.2))
-	for i in 11:
-		var a := PI * i / 10.0
-		k.box(Vector3(0.62, 0.45, 0.5), Vector3(cos(a) * 2.2, 2.3 + sin(a) * 0.9, l / 2 - 1.9), WARM_STONE.darkened(0.14 + 0.1 * (i % 2)), 0.0, a - PI / 2)
-	k.xf = at * Transform3D(Basis(Vector3.RIGHT, 0.42), Vector3(0, 4.0, l / 2 - 0.9))
-	k.box(Vector3(w + 0.6, 0.24, 3.2), Vector3.ZERO, TILE_B)
-	k.xf = at
+## A loja de armas: predio inteiro, com o ferreiro trabalhando (Smithy).
+func _forja(_k: MeshKit, at: Transform3D, _w: float, _l: float) -> void:
+	var s := Smithy.new()
+	s.transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0))
+	add_child(s)
+	keepers.append(s)
+	var o := s.transform
+	rooms["forja"] = {"at": o, "inv": o.affine_inverse(), "half": Vector2(Smithy.HW, Smithy.HD), "h": Smithy.H + Smithy.RISE, "stone": true, "door": o * Vector3(Smithy.ARCH_X, 0, Smithy.HD)}
 
 
 func _taverna(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
@@ -1927,6 +1923,7 @@ func _decor() -> void:
 	for m: ShaderMaterial in [MapMaterials.terrain(), MapMaterials.build()]:
 		m.set_shader_parameter("bed", 1.0)
 	var d := RiverDecor.new()
+	bed_life = d
 	add_child(d)
 	d.setup(self)
 	if not Arms.has(Arms.LION_AXE):  # um so por partida
@@ -2440,3 +2437,29 @@ func dry(c: Vector2i) -> bool:
 
 func decks() -> Array[Rect2i]:
 	return [Rect2i(-2, -1, 5, 70)]
+
+
+# ------------------------------------------------------------------ pesca
+
+## Cardumes que se pescam com a lanca: [especie, quantos, x, z].
+const SHOALS := [["ayu", 7, -14.0, 13.0], ["carpa", 5, 16.0, 17.0], ["ayu", 7, 40.0, 14.0], ["carpa", 5, -46.0, 17.0], ["namazu", 1, 27.0, 26.0], ["namazu", 1, -30.0, 27.0], ["dourada", 1, 4.0, 32.0]]
+
+func stock_fish(p: Player) -> void:
+	for s: Array in SHOALS:
+		var home := Vector2(s[2], s[3])
+		var low: bool = s[0] == "namazu"
+		var f := FishSchool.new()
+		f.kind = s[0]
+		f.count = s[1]
+		f.player = p
+		f.inside = func(q: Vector3) -> Vector3: return _fish_room(q, home, low)
+		f.position = Vector3(home.x, -2.2, home.y)
+		add_child(f)
+
+
+## O ponto do rio mais perto onde o peixe cabe: perto de casa, entre o fundo e a tona.
+func _fish_room(q: Vector3, home: Vector2, low: bool) -> Vector3:
+	var u := (Vector2(q.x, q.z) - home).limit_length(8.0) + home
+	q = bed_life.free_spot(Vector3(u.x, q.y, u.y), 0.3) if bed_life else Vector3(u.x, q.y, u.y)
+	var bed := ground(q.x, q.z)
+	return Vector3(q.x, clampf(q.y, bed + 0.35, maxf(bed + 0.4, minf(-0.8, bed + 0.8) if low else -0.8)), q.z)

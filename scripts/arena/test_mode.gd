@@ -54,8 +54,7 @@ func _ready() -> void:
 	player.auto_refill = true
 	player.water = func(p: Vector3) -> float: return Hall.water_at(p, player.state == Player.State.SWIM)
 	player.refill()
-	player.fishing = SpearFishing.start(player)
-	player.fishing.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): sound.sfx.at(id, at, db, pitch))
+	start_fishing()
 	for s: Array in [["carpa", 5, -2.8], ["ayu", 7, -1.9], ["namazu", 1, -4.0], ["dourada", 1, -3.6]]:
 		var school := FishSchool.new()
 		school.kind = s[0]

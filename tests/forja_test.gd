@@ -33,7 +33,7 @@ func run() -> void:
 	root.add_child(game)
 	await steps(20)
 	p = game.player
-	check("sem forja por perto, sem mao", not game.near_smith)
+	check("sem forja por perto, sem mao", game.near_keeper == null)
 	game.go_forge()
 	await steps(20)
 	var s := game.smithy
@@ -45,13 +45,13 @@ func run() -> void:
 	game.controls.move = Vector2(0, -1)
 	for i in 300:
 		await physics_frame
-		if game.near_smith:
+		if game.near_keeper != null:
 			break
 	game.controls.move = Vector2.ZERO
 	await steps(30)
 	check("entrou pela porta andando", s.inside(p.global_position), str(s.to_local(p.global_position)))
 	check("camera de dentro de casa", game.rig.indoor)
-	check("a mao aparece perto do ferreiro", game.near_smith and game.controls.use_visible)
+	check("a mao aparece perto do ferreiro", game.near_keeper != null and game.controls.use_visible)
 	check("piso firme", absf(s.to_local(p.global_position).y) < 0.05)
 	# o ferreiro trabalha
 	var hits := [0]
@@ -65,7 +65,7 @@ func run() -> void:
 	check("abre a loja e para o jogo", game.shop.visible and paused and s.cam.current)
 	check("so a loja na tela", game.hud.get_children().all(func(c): return not (c is CanvasItem) or c == game.shop or not c.visible))
 	var shop := game.shop
-	for t: Array in ShopMenu.TABS:
+	for t: Array in ShopMenu.FORGE_TABS:
 		shop.show_tab(t[0])
 		check("aba %s tem itens e modelo" % t[1], shop.rows.size() > 0 and shop.piece.visible)
 	check("nivel 2 pede o nivel 1", shop.state("fio_2") == "antes" and not shop.purchase("fio_2") and Purse.edge == 0)
@@ -86,9 +86,13 @@ func run() -> void:
 	check("compra arco e lanca", shop.purchase("arco") and shop.purchase("lanca") and Purse.bow and Purse.lance and Purse.coins == 90)
 	check("compra flechas de fogo", shop.purchase("flechas_fogo") and Purse.fire == 10 and Purse.coins == 30)
 	check("sem moedas nao compra", not shop.purchase("shuriken_gigante") and Purse.coins == 30)
-	check("sem peixe nada a vender", shop.state("peixes") == "nada" and not shop.purchase("peixes"))
 	Purse.fish = {"carpa": 2, "dourada": 1}
-	check("vende os peixes", shop.purchase("peixes") and Purse.coins == 106 and Purse.fish.is_empty())
+	Purse.goods = {"elmo": 1, "ferradura": 3}
+	shop.show_tab("vender")
+	check("ferreiro compra ferro, nao peixe", shop.rows.has("v:achado:elmo") and not shop.rows.has("v:peixe:carpa"))
+	check("vende um", shop.purchase("v:achado:ferradura") and Purse.coins == 36 and Purse.goods["ferradura"] == 2)
+	check("vende o monte", shop.purchase("v:achado:ferradura", true) and Purse.coins == 48 and not Purse.goods.has("ferradura") and not shop.rows.has("v:achado:ferradura"))
+	check("nao vende o que nao tem", not shop.purchase("v:achado:ferradura") and Purse.coins == 48)
 	shop.closed.emit()
 	await steps(3)
 	check("fecha e volta ao jogo", not shop.visible and not paused and game.rig.cam.current and p.visible)
@@ -127,6 +131,25 @@ func run() -> void:
 	check("contador aparece e some", game.coin_box.visible)
 	await steps(200)
 	check("contador sumiu", not game.coin_box.visible)
+	# a arma do chefe cai e se pega com a mao
+	Purse.goods = {}
+	var boss := game.spawn_enemy("bebado", p.global_position + Vector3(0, 0.1, -3))
+	await steps(5)
+	boss._damage(9999.0)
+	await steps(120)
+	var drop: Loot = game.loots.back() if not game.loots.is_empty() else null
+	check("chefe deixa a arma no chao", drop != null and drop.look == "venda" and drop.id == "katana_gasta" and not boss.samurai.katana.visible)
+	if drop:
+		p.global_position = drop.global_position + Vector3(0, 0.05, 1.0)
+		await steps(10)
+		game._on_button("use")
+		await steps(150)
+		check("arma recolhida para vender", Purse.goods.get("katana_gasta", 0) == 1, str(Purse.goods))
+	for id: String in Goods.ITEMS:
+		var n := Goods.lying(id)
+		var box := Goods.box_of(n)
+		check("achado deitado: " + id, absf(box.position.y - 0.012) < 0.01 and box.size.y < 0.34, str(box.size))
+		n.free()
 	Purse.reset()
 	check("partida nova zera tudo", Purse.coins == 0 and Purse.edge == 0 and Purse.fire == 0 and not Purse.lance)
 	print("%d ok, %d falhas" % [ok, bad])

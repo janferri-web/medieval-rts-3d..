@@ -444,6 +444,10 @@ func _on_route(route: PackedVector2Array, t: float) -> Vector2:
 	return route[i].cubic_interpolate(route[(i + 1) % n], route[(i - 1 + n) % n], route[(i + 2) % n], t - floor(t))
 
 
+func free_spot(p: Vector3, room: float) -> Vector3:
+	return _free(p, room)
+
+
 ## Tira o peixe de dentro das pedras, do chao e da superficie.
 func _free(p: Vector3, room: float) -> Vector3:
 	for k: Array in rocks + reef_rocks.get(Vector2i(floori(p.x / 6.0), floori(p.z / 6.0)), []):

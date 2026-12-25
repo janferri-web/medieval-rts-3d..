@@ -47,6 +47,7 @@ var fishes: Array[Fish] = []
 var center := Vector3.ZERO
 var goal := Vector3.ZERO
 var goal_t := 0.0
+var age := 0.0
 var back := []  # segundos ate voltar outro peixe
 
 static var _meshes := {}
@@ -104,6 +105,18 @@ static func model(id: String) -> Fish:
 
 
 func _physics_process(delta: float) -> void:
+	for i in range(back.size() - 1, -1, -1):
+		back[i] -= delta
+		if back[i] <= 0.0:
+			back.remove_at(i)
+			# volta longe de quem esta olhando
+			var at := center + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+			_add(at)
+	age += delta
+	if is_instance_valid(player) and age > 3.0:  # longe, o cardume dorme
+		visible = player.global_position.distance_to(center) < 42.0
+		if not visible:
+			return
 	goal_t -= delta
 	if goal_t <= 0.0 or center.distance_to(goal) < 0.4:
 		goal_t = randf_range(4.0, 8.0)
@@ -152,13 +165,6 @@ func _physics_process(delta: float) -> void:
 		f.global_position = to
 		_turn(f, delta)
 		f.swim(delta, f.vel.length() / 1.2)
-	for i in range(back.size() - 1, -1, -1):
-		back[i] -= delta
-		if back[i] <= 0.0:
-			back.remove_at(i)
-			# volta longe de quem esta olhando
-			var at := center + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
-			_add(at)
 
 
 func _turn(f: Fish, delta: float) -> void:

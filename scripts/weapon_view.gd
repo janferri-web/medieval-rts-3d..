@@ -10,7 +10,8 @@ const SIZE := 1.85  # tamanho na tela, igual para todos
 const POSE := {
 	"katana": Vector3(12, 0, -52), "machado_do_leao": Vector3(6, -14, -28), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
 	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0), "perola_deusa_aguas": Vector3(20, 35, 0),
-	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixes": Vector3(8, 68, 0),
+	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixe": Vector3(8, 68, 0),
+	"espada_longa": Vector3(10, 25, -42), "machado": Vector3(8, 20, -30), "maca": Vector3(8, 20, -35), "elmo": Vector3(12, 32, 0), "escudo": Vector3(6, -28, 0), "ferradura": Vector3(10, 20, 180),
 }
 
 var id := ""
@@ -44,8 +45,10 @@ static func raw(item: String) -> Node3D:
 			a.position = Vector3(0.03 * i, 0.05 * (i - 1), 0.02 * (i % 2))
 			bunch.add_child(a)
 		return bunch
-	if item == "peixes":
-		return FishSchool.model("carpa")
+	if FishSchool.SPECIES.has(item):
+		return FishSchool.model(item)
+	if Goods.ITEMS.has(item):
+		return Goods.model(item)
 	if item == Arms.LION_AXE:
 		return Arms.axe()
 	if Materials.ITEMS.has(item):
@@ -66,7 +69,7 @@ static func raw(item: String) -> Node3D:
 
 
 static func pose(item: String) -> Basis:
-	var r: Vector3 = POSE[KATANA if item.begins_with("katana") else item]
+	var r: Vector3 = POSE["peixe" if FishSchool.SPECIES.has(item) else item if POSE.has(item) else KATANA]
 	return Basis(Vector3.BACK, deg_to_rad(r.z)) * Basis(Vector3.RIGHT, deg_to_rad(r.x)) * Basis(Vector3.UP, deg_to_rad(r.y))
 
 

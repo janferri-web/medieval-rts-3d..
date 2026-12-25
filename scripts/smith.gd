@@ -223,10 +223,19 @@ func _skin(mi: MeshInstance3D, arr: Array, mat: Material, layers: Array, keep: C
 
 # ------------------------------------------------------------------ trabalho
 
+## Longe de todos: some e para de gastar.
+func rest_now(off: bool) -> void:
+	visible = not off
+	set_process(not off)
+	pose.active = not off
+	body.anim.active = not off
+
+
 ## Bate mais uma serie (melhoria comprada).
 func toil() -> void:
 	work = 3.0
 	rest = 0.0
+	beat = 0  # serie inteira, sem pausa no meio
 	heat = 1.0
 
 

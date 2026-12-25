@@ -1,14 +1,18 @@
 class_name ShopMenu
 extends Control
-## Tela da loja: a esquerda ve-se o ferreiro trabalhando; a direita, a lista, a
-## arma girando em 3D e o preco. O jogo fica parado, a forja nao.
+## Tela da loja: a esquerda ve-se o ferreiro ou o mercador; a direita, a lista, a
+## peca girando em 3D e o preco. O jogo fica parado, quem atende nao.
+## Para vender, o id e "v:<bolsa>:<peca>" (bolsas: peixe, achado, arma, erva).
 
 signal closed
 
 const PAPER := Color(0.97, 0.91, 0.81)
 const DIM := Color(0.72, 0.62, 0.5)
 const GOLD := Color(1.0, 0.74, 0.34)
-const TABS := [["katana", "Katana"], ["arremesso", "Arremesso"], ["cavalo", "Cavalo"], ["vender", "Vender"]]
+const FORGE_TABS := [["katana", "Katana"], ["arremesso", "Arremesso"], ["cavalo", "Cavalo"], ["vender", "Vender"]]
+const MARKET_TABS := [["vender", "Vender"], ["mantimentos", "Comprar"]]
+const MARKET := ["remedio", "kunai_pequena", "shuriken_4"]
+const HERB_PRICE := 10
 const GOODS := {
 	"fio_1": {"tab": "katana", "name": "Fio afiado", "price": 150, "about": "Pedra fina e óleo. A katana corta 15% mais fundo."},
 	"fio_2": {"tab": "katana", "name": "Aço redobrado", "price": 400, "about": "Volta ao fogo e ganha mais dobras: 30% mais força. A linha da têmpera fica azul."},
@@ -22,11 +26,10 @@ const GOODS := {
 	"lanca": {"tab": "cavalo", "name": "Lança de aço", "price": 350, "about": "Ponta forjada numa peça só: 35% mais força na estocada e na carga."},
 	"arco": {"tab": "cavalo", "name": "Arco reforçado", "price": 350, "about": "Mais lâminas de bambu: a flecha sai 35% mais forte."},
 	"flechas_fogo": {"tab": "cavalo", "name": "Flechas de fogo", "price": 60, "n": 10, "about": "O arco usa estas primeiro. O inimigo segue queimando depois do acerto."},
-	"peixes": {"tab": "vender", "name": "Peixes pescados", "price": 0, "about": "O ferreiro paga bem por peixe fresco."},
 }
 
 var game: Game
-var smithy: Smithy
+var keeper: Node3D  # Smithy ou Merchant
 var tab := "katana"
 var picked := "fio_1"
 var tabs := {}
@@ -36,6 +39,8 @@ var purse_l: Label
 var name_l: Label
 var about_l: Label
 var buy: Button
+var all_b: Button  # vender o monte inteiro
+var bar: HBoxContainer  # abas
 var stage: SubViewport
 var piece: WeaponView
 var view: TextureRect
@@ -89,7 +94,14 @@ func _ready() -> void:
 	list.custom_minimum_size.x = 350
 	list.add_theme_constant_override("separation", 8)
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cols.add_child(list)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var roll := ScrollContainer.new()  # muita coisa para vender: rola com o dedo
+	roll.custom_minimum_size.x = 350
+	roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	roll.scroll_deadzone = 14
+	roll.add_child(list)
+	cols.add_child(roll)
 	cols.add_child(_detail())
 
 
@@ -107,26 +119,10 @@ func _header() -> Control:
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 22)
-	for q: Array in TABS:
-		var b := Button.new()
-		b.name = "Aba_" + q[0]
-		b.text = q[1]
-		b.custom_minimum_size = Vector2(0, 60)
-		Inventory.dress(b, title, 25, "solto")
-		for s in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
-		var u := ColorRect.new()
-		u.color = GOLD
-		u.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		u.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		u.offset_top = -4
-		u.offset_bottom = -2
-		b.add_child(u)
-		b.pressed.connect(func():
-			game.sound.sfx.ui("ui_accept")
-			show_tab(q[0]))
-		h.add_child(b)
-		tabs[q[0]] = b
+	bar = HBoxContainer.new()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_constant_override("separation", 22)
+	h.add_child(bar)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,6 +141,38 @@ func _header() -> Control:
 	x.pressed.connect(func(): closed.emit())
 	h.add_child(x)
 	return h
+
+
+## As abas de quem esta atendendo.
+func _tabs() -> void:
+	for c in bar.get_children():
+		bar.remove_child(c)
+		c.queue_free()
+	tabs.clear()
+	for q: Array in tab_list():
+		var b := Button.new()
+		b.name = "Aba_" + q[0]
+		b.text = q[1]
+		b.custom_minimum_size = Vector2(0, 60)
+		Inventory.dress(b, title, 25, "solto")
+		for s in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		var u := ColorRect.new()
+		u.color = GOLD
+		u.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		u.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		u.offset_top = -4
+		u.offset_bottom = -2
+		b.add_child(u)
+		b.pressed.connect(func():
+			game.sound.sfx.ui("ui_accept")
+			show_tab(q[0]))
+		bar.add_child(b)
+		tabs[q[0]] = b
+
+
+func tab_list() -> Array:
+	return FORGE_TABS if keeper is Smithy else MARKET_TABS
 
 
 ## Moedinha desenhada.
@@ -209,7 +237,19 @@ func _detail() -> Control:
 		buy.add_theme_color_override(q, Color(0.14, 0.06, 0.02))
 	buy.add_theme_color_override("font_disabled_color", DIM)
 	buy.pressed.connect(func(): purchase(picked))
-	v.add_child(buy)
+	var foot := HBoxContainer.new()
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.add_theme_constant_override("separation", 10)
+	v.add_child(foot)
+	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(buy)
+	all_b = Button.new()
+	all_b.name = "VenderTudo"
+	all_b.custom_minimum_size = Vector2(0, 72)
+	all_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Inventory.dress(all_b, bold, 23, "fino")
+	all_b.pressed.connect(func(): purchase(picked, true))
+	foot.add_child(all_b)
 	return v
 
 
@@ -217,7 +257,8 @@ func open(on: bool) -> void:
 	visible = on
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if on:
-		show_tab(tab)
+		_tabs()
+		show_tab(tab if tabs.has(tab) else tab_list()[0][0])
 
 
 func show_tab(id: String) -> void:
@@ -230,19 +271,19 @@ func show_tab(id: String) -> void:
 		c.queue_free()
 	rows.clear()
 	var first := ""
-	for g: String in GOODS:
-		if GOODS[g]["tab"] != id:
-			continue
-		if first == "" or (state(first) == "tem" and state(g) != "tem"):
+	for g: String in _stock(id):
+		var d := info(g)
+		if first == "" or g == picked and id == "vender" or (state(first) == "tem" and state(g) != "tem"):
 			first = g
 		var b := Button.new()
 		b.name = "Item_" + g
 		b.custom_minimum_size = Vector2(0, 66)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		Inventory.dress(b, body, 23, "fino")
 		b.pressed.connect(func():
 			game.sound.sfx.ui("ui_accept")
 			pick(g))
-		var l := _label(GOODS[g]["name"] + (" x%d" % GOODS[g]["n"] if GOODS[g].get("n", 1) > 1 else ""), 23, PAPER, body)
+		var l := _label(d["name"] + (" x%d" % d["n"] if d.get("n", 1) > 1 else ""), 23, PAPER, body)
 		l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		l.offset_left = 18
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -258,8 +299,49 @@ func show_tab(id: String) -> void:
 	pick(first)
 
 
+func _stock(id: String) -> Array:
+	if id == "mantimentos":
+		return MARKET
+	if id != "vender":
+		return GOODS.keys().filter(func(g: String): return GOODS[g]["tab"] == id)
+	var out := []
+	for k: String in Purse.goods:
+		out.append("v:achado:" + k)
+	for k: String in Throwables.ORDER:
+		if int(game.player.ammo.get(k, 0)) > 0:
+			out.append("v:arma:" + k)
+	if keeper is Merchant:  # o ferreiro so quer ferro
+		var food := []
+		for k: String in Purse.fish:
+			food.append("v:peixe:" + k)
+		out = food + out
+		if game.remedies > 0:
+			out.append("v:erva:remedio")
+	return out
+
+
+## Nome, preco e texto de uma linha da lista (para vender, preco de uma peca).
+func info(id: String) -> Dictionary:
+	if not id.begins_with("v:"):
+		return GOODS[id]
+	var k := id.get_slice(":", 2)
+	match id.get_slice(":", 1):
+		"peixe":
+			return {"name": FishSchool.SPECIES[k]["name"], "price": Purse.FISH[k], "n": Purse.fish.get(k, 0), "about": "Fresco, do fundo do rio."}
+		"achado":
+			return {"name": Goods.ITEMS[k]["name"], "price": Goods.ITEMS[k]["price"], "n": Purse.goods.get(k, 0), "about": Goods.ITEMS[k]["about"]}
+		"erva":
+			return {"name": "Erva medicinal", "price": HERB_PRICE, "n": game.remedies, "about": "Cuidado: é a sua cura."}
+	# de volta, vale metade do que custa
+	return {"name": GOODS[k]["name"], "price": maxi(1, int(GOODS[k]["price"]) / int(GOODS[k]["n"]) / 2), "n": int(game.player.ammo.get(k, 0)), "about": "A sua munição de arremesso."}
+
+
 ## "pode", "caro", "tem" (ja comprado), "cheio", "antes" (falta o nivel anterior) ou "nada".
 func state(id: String) -> String:
+	if id == "":
+		return "nada"
+	if id.begins_with("v:"):
+		return "pode" if int(info(id)["n"]) > 0 else "nada"
 	if id.begins_with("fio_"):
 		var n := int(id.get_slice("_", 1))
 		if Purse.edge >= n:
@@ -268,8 +350,6 @@ func state(id: String) -> String:
 			return "antes"
 	elif id == "lanca" and Purse.lance or id == "arco" and Purse.bow:
 		return "tem"
-	elif id == "peixes":
-		return "pode" if Purse.fish_worth() > 0 else "nada"
 	elif id == "flechas_fogo":
 		if Purse.fire >= Purse.FIRE_MAX:
 			return "cheio"
@@ -280,7 +360,9 @@ func state(id: String) -> String:
 
 func pick(id: String) -> void:
 	picked = id
-	piece.show_item("katana_%s" % id.get_slice("_", 1) if id.begins_with("fio_") else id)
+	view.visible = id != ""
+	if id != "":
+		piece.show_item(id.get_slice(":", 2) if id.begins_with("v:") else "katana_%s" % id.get_slice("_", 1) if id.begins_with("fio_") else id)
 	refresh()
 
 
@@ -289,16 +371,22 @@ func refresh() -> void:
 	for g: String in rows:
 		var s := state(g)
 		var r: Label = rows[g][1]
-		r.text = "feito" if s == "tem" else ("cheio" if s == "cheio" else str(GOODS[g]["price"]))
-		if g == "peixes":
-			r.text = str(Purse.fish_worth())
+		r.text = "feito" if s == "tem" else ("cheio" if s == "cheio" else str(info(g)["price"]))
 		r.add_theme_color_override("font_color", GOLD if s == "pode" else DIM)
 		var x := (rows[g][0] as Button).get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 		x.bg_color = Color(0.3, 0.14, 0.05, 0.75) if g == picked else Color(0.06, 0.03, 0.02, 0.6)
 		x.border_color = Color(GOLD, 0.85 if g == picked else 0.2)
 		for k in ["normal", "hover"]:
 			(rows[g][0] as Button).add_theme_stylebox_override(k, x)
-	var d: Dictionary = GOODS[picked]
+	var sell := picked == "" or picked.begins_with("v:")
+	all_b.visible = false
+	if picked == "":
+		name_l.text = "Nada para vender"
+		about_l.text = "Pesque no rio com a lança, junte armas dos inimigos e procure ferro velho pelas ruas." if keeper is Merchant else "Traga armas e ferro velho. Peixe, só no mercado."
+		buy.disabled = true
+		buy.text = "Bolsa vazia"
+		return
+	var d := info(picked)
 	name_l.text = d["name"]
 	about_l.text = d["about"]
 	var have := _have(picked)
@@ -306,9 +394,12 @@ func refresh() -> void:
 		about_l.text += "\n" + have
 	var st := state(picked)
 	buy.disabled = st != "pode"
-	buy.text = {"pode": "Comprar por %d" % d["price"], "caro": "Faltam %d moedas" % maxi(int(d["price"]) - Purse.coins, 0), "tem": "Já é seu", "cheio": "Você já tem o máximo", "antes": "Precisa da anterior", "nada": "Nenhum peixe para vender"}[st]
-	if picked == "peixes" and st == "pode":
-		buy.text = "Vender por %d" % Purse.fish_worth()
+	if sell:
+		buy.text = "Vender por %d" % d["price"] if d["n"] == 1 else "Vender 1 por %d" % d["price"]
+		all_b.visible = d["n"] > 1
+		all_b.text = "Todos por %d" % (d["price"] * d["n"])
+		return
+	buy.text = {"pode": "Comprar por %d" % d["price"], "caro": "Faltam %d moedas" % maxi(int(d["price"]) - Purse.coins, 0), "tem": "Já é seu", "cheio": "Você já tem o máximo", "antes": "Precisa da anterior"}[st]
 
 
 func _have(id: String) -> String:
@@ -317,44 +408,63 @@ func _have(id: String) -> String:
 			return "Você tem %d." % game.remedies
 		"flechas_fogo":
 			return "Você tem %d." % Purse.fire
-		"peixes":
-			var out := PackedStringArray()
-			for k: String in Purse.fish:
-				out.append("%s x%d" % [FishSchool.SPECIES[k]["name"], Purse.fish[k]])
-			return ", ".join(out)
 	return "Você tem %d." % int(game.player.ammo.get(id, 0)) if Throwables.ITEMS.has(id) else ""
 
 
-func purchase(id: String) -> bool:
+func purchase(id: String, whole := false) -> bool:
 	if state(id) != "pode":
 		game.sound.sfx.ui("ui_deny")
 		return false
-	if id == "peixes":
-		Purse.sell_fish()
+	if id.begins_with("v:"):
+		_sell(id, whole)
+		return true
+	Purse.coins -= int(GOODS[id]["price"])
+	var made := false
+	var n: int = GOODS[id].get("n", 1)
+	if id.begins_with("fio_"):
+		Purse.edge = int(id.get_slice("_", 1))
+		game.player.wear_edge()
+		made = true
+	elif id == "lanca":
+		Purse.lance = true
+		made = true
+	elif id == "arco":
+		Purse.bow = true
+		made = true
+	elif id == "flechas_fogo":
+		Purse.fire = mini(Purse.fire + n, Purse.FIRE_MAX)
+	elif id == "remedio":
+		game.remedies = mini(game.remedies + n, Game.REMEDY_MAX)
+		game.controls.heal_count = game.remedies
 	else:
-		Purse.coins -= int(GOODS[id]["price"])
-		var n: int = GOODS[id].get("n", 1)
-		if id.begins_with("fio_"):
-			Purse.edge = int(id.get_slice("_", 1))
-			game.player.wear_edge()
-			smithy.smith.toil()
-		elif id == "lanca":
-			Purse.lance = true
-			smithy.smith.toil()
-		elif id == "arco":
-			Purse.bow = true
-			smithy.smith.toil()
-		elif id == "flechas_fogo":
-			Purse.fire = mini(Purse.fire + n, Purse.FIRE_MAX)
-		elif id == "remedio":
-			game.remedies = mini(game.remedies + n, Game.REMEDY_MAX)
-			game.controls.heal_count = game.remedies
-		else:
-			game.player.ammo[id] = mini(int(game.player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
-			game._update_throw_ui()
+		game.player.ammo[id] = mini(int(game.player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
+		game._update_throw_ui()
+	keeper.pleased(made)
 	game.sound.sfx.ui("moeda")
 	refresh()
 	return true
+
+
+func _sell(id: String, whole: bool) -> void:
+	var d := info(id)
+	var k := id.get_slice(":", 2)
+	var n: int = d["n"] if whole else 1
+	match id.get_slice(":", 1):
+		"peixe":
+			Purse.sell(Purse.fish, k, n, d["price"])
+		"achado":
+			Purse.sell(Purse.goods, k, n, d["price"])
+		"erva":
+			game.remedies -= n
+			game.controls.heal_count = game.remedies
+			Purse.coins += n * int(d["price"])
+		"arma":
+			game.player.ammo[k] = int(game.player.ammo[k]) - n
+			Purse.coins += n * int(d["price"])
+			game._update_throw_ui()
+	keeper.pleased(false)
+	game.sound.sfx.ui("moeda")
+	show_tab("vender")  # a linha some quando acaba
 
 
 ## Dedos na arma: gira e aproxima.
