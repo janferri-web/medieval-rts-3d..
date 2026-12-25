@@ -6,8 +6,16 @@ extends Node3D
 static var door := ""  # porta por onde se chega ao mapa ("" = comeco)
 static var carry: Dictionary = {}  # o que o jogador leva de um mapa para o outro
 static var hour := 15.6  # hora do dia (0 a 24); vale em Rocca Bellavalle
+## Desta partida, em todos os mapas (vai para o jogo salvo).
+static var party := ""  # qual partida e esta: para nao salvar por cima de outra sem avisar
+static var taken := {}  # mapa -> {achado recolhido: true}
+static var boss_down := false  # a Dama ja caiu
+static var checkpoint := 0  # ponto de volta de Val Cinerea
+static var played := 0.0  # segundos de jogo
+static var saved_at := 0.0  # `played` no ultimo salvamento
 static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
 var valley: Valley
+var firm := Vector3.ZERO  # ultimo chao em que pisou: e onde o jogo salvo recomeca
 var encounters: Encounters  # inimigos do mapa
 var sound: SoundDirector
 var zone := ""
@@ -83,6 +91,66 @@ const MOVES := [
 ]
 
 
+## Partida nova: tudo do zero.
+static func fresh() -> void:
+	map = ""
+	door = ""
+	carry = {}
+	hour = 15.6
+	party = "%d_%d" % [int(Time.get_unix_time_from_system()), randi()]
+	taken = {}
+	boss_down = false
+	checkpoint = 0
+	played = 0.0
+	saved_at = 0.0
+	Arms.reset()
+	Materials.reset()
+
+
+## O que vai junto para o outro mapa.
+func luggage() -> Dictionary:
+	return {"ammo": player.ammo, "essence": player.essence, "hp": player.hp, "remedies": remedies, "equipped": player.equipped}
+
+
+## Por que nao da para salvar agora ("" = da).
+func save_block() -> String:
+	if valley == null:
+		return "No Modo Teste não se salva o jogo."
+	if player.is_dead() or respawn_time > 0.0 or sinking or leaving:
+		return "Espere o samurai se levantar para salvar."
+	for e: Enemy in enemies:
+		if is_instance_valid(e) and not e.is_dead() and e.is_fighting() and e.global_position.distance_to(player.global_position) < 30.0:
+			return "Não dá para salvar no meio de uma luta."
+	return ""
+
+
+func save_game() -> bool:
+	if save_block() != "":
+		return false
+	var d := luggage()
+	d["map"] = map
+	d["party"] = party
+	d["pos"] = [firm.x, firm.y, firm.z]
+	d["facing"] = player.facing
+	d["hour"] = hour
+	d["played"] = played
+	d["when"] = int(Time.get_unix_time_from_system())
+	d["arms"] = Arms.owned
+	d["wielded"] = Arms.wielded
+	d["materials"] = Materials.have
+	d["found"] = Materials.found.keys()
+	d["boss_down"] = boss_down
+	d["checkpoint"] = checkpoint
+	var got := {}
+	for m: String in taken:
+		got[m] = taken[m].keys()
+	d["taken"] = got
+	if not SaveGame.write(d):
+		return false
+	saved_at = played
+	return true
+
+
 func _ready() -> void:
 	Enemy.attackers = 0
 	_build_world()
@@ -94,6 +162,10 @@ func _ready() -> void:
 			player.position = valley.arrivals[door][0] + Vector3.UP * 0.1
 			player.facing = valley.arrivals[door][1]
 		safe_pos = player.position
+		if carry.has("pos"):  # jogo carregado; se o chao dali mudou, safe_pos segue no comeco do mapa
+			player.position = carry["pos"] + Vector3.UP * 0.1
+			player.facing = carry["facing"]
+		firm = player.position
 	add_child(player)
 	if valley and valley.get_script() == Valley:  # so o mapa sombrio tem lago de nadar
 		player.water = _deep_water
@@ -122,7 +194,7 @@ func _ready() -> void:
 	rig.target = player
 	rig.controls = controls
 	add_child(rig)
-	if valley and valley.arrivals.has(door):
+	if valley and (valley.arrivals.has(door) or carry.has("pos")):
 		rig.yaw = player.facing + PI
 	rig.stare_ended.connect(func(): hud.visible = true)
 	_build_hud(layer)
@@ -150,6 +222,10 @@ func _ready() -> void:
 			# comeca com meia carga: o resto se acha nas casas e nos pontos de retorno
 			for id: String in player.ammo:
 				player.ammo[id] = ceili(player.ammo[id] / 2.0)
+		var gone: Dictionary = taken.get(map, {})
+		for l in loots:
+			if gone.has(l.key()):
+				l.emptied()
 		if not carry.is_empty():
 			player.ammo = carry["ammo"]
 			player.essence = carry["essence"]
@@ -285,6 +361,9 @@ func _process(delta: float) -> void:
 ## Mapa: zona e comodo atuais, volta a margem se cair na agua.
 func _map_step(delta: float) -> void:
 	var p := player.global_position
+	played += delta
+	if (player.is_on_floor() and player.state == Player.State.MOVE) or (player.state == Player.State.RIDE and player.riding.horse and player.riding.horse.is_on_floor()):
+		firm = p
 	var id := valley.zone_at(p)
 	if id != "" and id != zone:
 		zone = id
@@ -338,7 +417,7 @@ func _map_step(delta: float) -> void:
 ## Atravessa para outro mapa: escurece e abre a outra cena com o que ele leva.
 func _travel(to: String, by: String) -> void:
 	leaving = true
-	carry = {"ammo": player.ammo, "essence": player.essence, "hp": player.hp, "remedies": remedies, "equipped": player.equipped}
+	carry = luggage()
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.4)
 	await tw.finished
@@ -446,6 +525,10 @@ func _room_for(id: String) -> bool:
 ## A mao encostou: guarda tudo o que cabe.
 func _take(l: Loot) -> Node3D:
 	l.taken = true
+	if l.look != "erva":  # erva cresce de novo
+		if not taken.has(map):
+			taken[map] = {}
+		taken[map][l.key()] = true
 	if not l.opened:
 		l.open()
 		sound.on_loot(l)

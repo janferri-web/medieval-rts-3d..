@@ -95,6 +95,11 @@ var bold: Font
 var body: Font
 var title: Font
 var fade: Tween
+var save_btn: Button
+var load_btn: Button
+var save_l: Label  # o que ha guardado
+var save_say: Label  # resposta do ultimo toque
+var sure := ""  # botao que espera o segundo toque
 
 
 # ------------------------------------------------------------------ pecas
@@ -279,6 +284,8 @@ func _ready() -> void:
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	all.add_child(room)
 	pages = {"itens": _items(), "golpes": _moves(), "ajustes": _settings()}
+	if game.valley:
+		pages["salvar"] = _saving()
 	for p: Control in pages.values():
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		room.add_child(p)
@@ -342,7 +349,10 @@ func _header() -> Control:
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 30)
-	for t: Array in TABS:
+	var tabs := TABS.duplicate()
+	if game.valley:
+		tabs.append(["salvar", "Salvar"])
+	for t: Array in tabs:
 		var b := Button.new()
 		b.name = "Aba_" + t[0]
 		b.text = t[1]
@@ -538,6 +548,10 @@ func _settings() -> Control:
 	anims.custom_minimum_size = Vector2(230, 64)
 	dress(anims, bold, 23)
 	anims.pressed.connect(func():
+		if game.valley:  # na volta, continua de onde estava
+			Game.carry = game.luggage()
+			Game.carry["pos"] = game.firm
+			Game.carry["facing"] = game.player.facing
 		get_viewport().disable_3d = false
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
@@ -549,7 +563,7 @@ func _settings() -> Control:
 	dress(go, bold, 23)
 	go.pressed.connect(func():
 		Game.door = ""
-		Game.carry = {}
+		Game.carry = game.luggage() if game.valley else {}
 		Game.map = {"": "abrigo", "abrigo": "caverna", "caverna": "pedras", "pedras": ""}[Game.map]
 		get_viewport().disable_3d = false
 		get_tree().paused = false
@@ -562,6 +576,10 @@ func _settings() -> Control:
 	home.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	dress(home, bold, 23)
 	home.pressed.connect(func():
+		if game.valley and Game.played - Game.saved_at > 20.0 and sure != "sair":
+			sure = "sair"
+			home.text = "Sair sem salvar? Toque de novo"
+			return
 		get_viewport().disable_3d = false
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/inicio.tscn"))
@@ -569,6 +587,76 @@ func _settings() -> Control:
 	var s := _scroll(list)
 	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return s
+
+
+## Salvar e carregar. O que apaga alguma coisa pede um segundo toque.
+func _saving() -> Control:
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 16)
+	list.custom_minimum_size.x = 760
+	list.add_child(label("Jogo salvo", 32, PAPER, title))
+	save_l = label("", 25, DIM.lightened(0.2))
+	save_l.name = "JogoSalvo"
+	list.add_child(save_l)
+	save_btn = Button.new()
+	save_btn.name = "Salvar"
+	save_btn.custom_minimum_size = Vector2(420, 84)
+	save_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	dress(save_btn, bold, 28, "cheio")
+	save_btn.pressed.connect(_save)
+	list.add_child(save_btn)
+	load_btn = Button.new()
+	load_btn.name = "Carregar"
+	load_btn.custom_minimum_size = Vector2(420, 72)
+	load_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	dress(load_btn, bold, 24)
+	load_btn.pressed.connect(_load)
+	list.add_child(load_btn)
+	save_say = label("", 25, ICE, bold)
+	save_say.name = "Aviso"
+	list.add_child(save_say)
+	var s := _scroll(list)
+	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return s
+
+
+func _show_save(say: String) -> void:
+	var d := SaveGame.read()
+	var no := game.save_block()
+	save_l.text = SaveGame.describe(d) if not d.is_empty() else "Nenhum jogo salvo ainda."
+	save_btn.text = "Substituir? Toque de novo" if sure == "salvar" else "Salvar agora"
+	save_btn.disabled = no != ""
+	load_btn.text = "Carregar? Toque de novo" if sure == "carregar" else "Carregar jogo salvo"
+	load_btn.visible = not d.is_empty()
+	save_say.text = say if say != "" else no
+
+
+func _save() -> void:
+	var d := SaveGame.read()
+	if not d.is_empty() and String(d.get("party", "")) != Game.party and sure != "salvar":
+		sure = "salvar"
+		_show_save("O jogo salvo é de outra partida e será trocado por esta.")
+		game.sound.sfx.ui("ui_accept")
+		return
+	sure = ""
+	var done := game.save_game()
+	_show_save("Jogo salvo!" if done else "Não foi possível salvar. Veja se há espaço livre no celular.")
+	game.sound.sfx.ui("ui_equip" if done else "ui_deny")
+
+
+func _load() -> void:
+	if sure != "carregar":
+		sure = "carregar"
+		_show_save("O que você fez depois de salvar será perdido.")
+		game.sound.sfx.ui("ui_accept")
+		return
+	sure = ""
+	if not SaveGame.restore():
+		_show_save("Não foi possível carregar.")
+		return
+	get_viewport().disable_3d = false
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 ## Qualidade da imagem e medidor de desempenho.
@@ -784,9 +872,15 @@ func show_tab(id: String) -> void:
 		b.get_child(0).visible = t == id
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, PAPER if t == id else DIM)
+	sure = ""
+	var home := find_child("TelaInicial", true, false) as Button
+	if home:
+		home.text = "Tela inicial"
 	scene.set_shader_parameter("quiet", 0.0 if id == "itens" else 1.0)
 	piece.fingers.clear()
 	body_finger = -1
+	if id == "salvar":
+		_show_save("")
 	_appear()
 
 

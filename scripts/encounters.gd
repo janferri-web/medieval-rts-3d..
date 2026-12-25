@@ -57,6 +57,8 @@ var tick := 0.0
 
 
 func _ready() -> void:
+	boss_dead = Game.boss_down
+	checkpoint = Game.checkpoint
 	nav = ValleyNav.new(game.valley)
 	if game.valley.peaceful:
 		set_process(false)
@@ -65,6 +67,8 @@ func _ready() -> void:
 	_build_keep_door()
 	_moonbeam()
 	spawn_all()
+	if boss_dead:
+		_open_keep()
 
 
 func spawn_all() -> void:
@@ -130,6 +134,7 @@ func _on_died(e: Enemy) -> void:
 	if e == boss:
 		boss = null
 		boss_dead = true
+		Game.boss_down = true
 		boss_fell.emit()
 		_set_gate(false)
 		_open_keep()
@@ -160,6 +165,7 @@ func _process(delta: float) -> void:
 	for i in range(checkpoint + 1, CHECKPOINTS.size()):
 		if Vector2(p.x, p.z).distance_to(CHECKPOINTS[i]) < 6.0:
 			checkpoint = i
+			Game.checkpoint = i
 			checkpoint_reached.emit()
 			game.player._set_hp(Player.MAX_HP)
 			game.player.refill()

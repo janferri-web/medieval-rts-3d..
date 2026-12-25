@@ -180,6 +180,24 @@ func regrow() -> void:
 	visible = true
 
 
+## Ja recolhido antes (jogo carregado ou volta ao mapa): aberto, sem som nem efeito.
+func emptied() -> void:
+	opened = true
+	taken = true
+	if look == "bau":
+		lid.rotation.x = -1.75
+	elif look == "pote":
+		lid.visible = false
+	else:
+		visible = false
+
+
+## Nome dele no jogo salvo: o lugar onde esta.
+func key() -> String:
+	var p := position
+	return "%d_%d_%d" % [roundi(p.x * 10.0), roundi(p.y * 10.0), roundi(p.z * 10.0)]
+
+
 func set_near(on: bool) -> void:
 	if mark == null:
 		return
