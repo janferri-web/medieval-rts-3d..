@@ -125,8 +125,9 @@ const SIGNS := {
 	"javali": ["terra_revolvida", "terra revolvida e raízes à mostra"], "lobo": ["pegada_pata", "pegadas largas, de garras fincadas"],
 	"ursa": ["arranhao", "casca riscada acima da cintura"], "lince": ["pegada_lince", "marcas arredondadas e pelos"], "vibora": ["rastro", "um rastro sinuoso nas folhas"],
 }
-const CAPTIONS := {"lebre": "Lebre batendo a pata", "perdiz": "Perdiz levantando voo", "corco": "Corço latindo", "raposa": "Raposa ganindo", "javali": "Javali bufando",
-	"lobo": "Lobo rosnando", "ursa": "Ursa rugindo", "lince": "Lince bufando", "vibora": "Víbora silvando", "uivo": "Uivo ao longe"}
+## So o som, sem dizer que bicho e: quem descobre e o jogador.
+const CAPTIONS := {"lebre": "Batida seca no chão", "perdiz": "Bater de asas", "corco": "Latido rouco", "raposa": "Ganido", "javali": "Bufo grave",
+	"lobo": "Rosnado", "ursa": "Rugido", "lince": "Chiado de aviso", "vibora": "Silvo", "uivo": "Uivo ao longe"}
 
 
 static func period(h: float) -> int:

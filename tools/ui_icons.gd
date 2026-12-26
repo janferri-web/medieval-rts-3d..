@@ -70,9 +70,11 @@ func run() -> void:
 		for b in r.skeleton.get_bone_count():
 			box = box.expand(r.at(r.skeleton.get_bone_name(b)))
 		box = box.expand(Vector3(0, 0, 0))
+		# os ossos nao contam galhada, crista nem focinho
+		box = box.expand(r.at("Head") + ({"corco": Vector3(0, 0.36, 0.1), "perdiz": Vector3(0, 0.07, 0.07), "vibora": Vector3(0, 0, 0.16), "lebre": Vector3(0, 0.17, 0.1)}.get(r.species, Vector3(0, 0.1, 0.12)) as Vector3))
 		r.position = -box.get_center()
 		turn.basis = Basis(Vector3.RIGHT, 0.12 if id != "vibora" else 0.7) * Basis(Vector3.UP, 1.05)
-		cam.size = maxf(maxf(box.size.y, 0.16) * (1.95 if id == "lebre" else 1.42), box.size.z * (1.35 if id == "vibora" else 1.05))
+		cam.size = maxf(maxf(box.size.y, 0.16) * (1.3 if id == "lebre" else 1.2), box.size.z * (1.25 if id == "vibora" else 1.0))
 		for i in 6:
 			await process_frame
 		var im := vp.get_texture().get_image()

@@ -175,6 +175,7 @@ território em cada período (amanhecer, dia, entardecer, noite); muitas vezes, 
 - **Atirar:** segure o quadrado com o arco. Não há mira automática em bicho manso: aparece um ponto no meio da tela e o
   próprio dedo do quadrado gira a câmera. Uma flecha no tronco antes da fuga rende uma carne a mais.
 - **Recolher e vender:** a mão perto do corpo (fica no lugar por mais de um dia). O mercador tem a aba **Caça**.
+- O nome do bicho não aparece na tela quando ele surge: a legenda diz só o som ("Rosnado à direita").
 - **Caderno de caça:** no fim da aba Missões. Olhar o bicho com calma já anota.
 - Javali, lobo, ursa, lince e víbora avisam antes de atacar; recuar três segundos acalma.
 - **Modo Teste > Testes > Animais** mostra os nove, mais o corço branco. Javali e ursa só existem ali por enquanto: os
@@ -187,7 +188,9 @@ território em cada período (amanhecer, dia, entardecer, noite); muitas vezes, 
 | `scripts/fauna/fauna_log.gd` | sorteio, pausas, corpos, caderno e o que vai para o jogo salvo |
 | `scripts/fauna/fauna.gd` | quem entra em cena, pistas, ruídos, mira livre |
 | `scripts/fauna/beast.gd`, `beast_rig.gd` | comportamento e movimento |
-| `tools/fauna/esculpir.py`, `texturas.py` | modelos dos animais; pegadas e peles |
+| `tools/fauna/converter.py` | traz os modelos do Tripo para o esqueleto do jogo: tamanho, juntas, pesos, texturas e corço branco |
+| `tools/fauna/texturas.py` | pegadas e peles |
+| `tools/fauna/esculpir.py` | os primeiros modelos, feitos por código; o conversor usa o gravador de GLB dele |
 
 Testes: `godot --headless --fixed-fps 60 -s res://tests/fauna_test.gd -- <parte>` (dojo, contas, ariscos, bravos, fera,
 colheita, mundo, salvar) e fotos com `tests/fauna_shots.gd`.

@@ -807,7 +807,7 @@ func _watch(delta: float) -> void:
 	if _stare[b] > (2.0 if b.pale else 1.2):
 		if FaunaLog.saw(b.kind, land, b.pale):
 			game.sound.sfx.ui("ui_accept", -6.0)
-			tell("No caderno de caça: %s." % ("o corço branco" if b.pale else String(b.data["name"]).to_lower()), 4.0)
+			tell("Anotado no caderno de caça.", 3.0)
 		_stare[b] = 0.0
 
 

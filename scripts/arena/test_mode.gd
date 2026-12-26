@@ -459,7 +459,6 @@ func go_wild(kind: String) -> void:
 		FaunaLog.next_id += 1
 		var b := fauna.spawn(who, field.at(3.0 + i * 4.0, -16.0 + far), {"id": FaunaLog.next_id, "hp": float(FaunaData.SPECIES[who]["hp"]), "state": "vivo", "runs": 0}, kind != who)
 		b.yaw = PI
-	_center("Corço branco" if kind != who else String(FaunaData.SPECIES[who]["name"]), 1.8)
 	help.text = "%s\nToque na pegada para o passo leve.   Arco: segure o quadrado, mire com o dedo e solte." % FaunaData.SPECIES[who]["habit"]
 	help_time = 11.0
 

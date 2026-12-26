@@ -131,6 +131,9 @@ func dojo() -> void:
 	check(f.beasts.size() == 2 and f.dead.is_empty(), "par de lobos, sem o corpo antigo")
 	g.clear_foes()
 	check(f.beasts.is_empty(), "Tirar inimigos leva os bichos")
+	for k: String in FaunaData.CAPTIONS:
+		for q: String in FaunaData.SPECIES:
+			check(not FaunaData.CAPTIONS[k].to_lower().contains(String(FaunaData.SPECIES[q]["name"]).to_lower().get_slice("-", 0)), "legenda sem nome de bicho: " + k)
 	done = true
 
 

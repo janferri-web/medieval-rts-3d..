@@ -91,6 +91,8 @@ func _ready() -> void:
 ## Cada um com um tom um pouco diferente, sempre o mesmo.
 func _tint() -> void:
 	var v := rng.randf_range(0.68, 0.8)  # a luz dos mapas clareia muito
+	if kind == "ursa":
+		v *= 0.84
 	var warm := rng.randf_range(-0.02, 0.02)
 	var s := BeastRig.skin(kind, pale).duplicate() as StandardMaterial3D
 	s.albedo_color = Color(v + warm, v, v - warm) if not pale else Color(0.84, 0.84, 0.84)

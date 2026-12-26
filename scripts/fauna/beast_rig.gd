@@ -1,6 +1,6 @@
 class_name BeastRig
 extends Node3D
-## Corpo dos animais (assets/characters/animals, esculpidos por tools/fauna).
+## Corpo dos animais (assets/characters/animals, do Tripo por tools/fauna/converter.py).
 ## Nada e gravado: passo, trote, salto e galope saem das medidas de cada bicho; a
 ## pata que apoia anda para tras na velocidade do corpo, entao nao patina.
 
@@ -8,17 +8,17 @@ signal stepped(at: Vector3)
 
 const DIR := "res://assets/characters/animals/"
 const FEET: Array[String] = ["HL", "FL", "HR", "FR"]
-## Ponta do focinho (y, z), sola (raio), meia largura deitado, velocidade em que
+## Ponta do focinho (y, z), do punho e do jarrete ate o meio da sola, meia largura deitado, velocidade em que
 ## troca passo->trote->galope; hop = so anda aos saltos.
 const SHAPE := {
-	"lebre": {"nose": Vector2(0.285, 0.315), "wide": 0.062, "trot": 0.9, "run": 1.6, "hop": true},
-	"corco": {"nose": Vector2(0.955, 0.665), "wide": 0.115, "trot": 1.8, "run": 3.6},
-	"raposa": {"nose": Vector2(0.43, 0.46), "wide": 0.07, "trot": 1.3, "run": 3.6},
-	"javali": {"nose": Vector2(0.40, 0.96), "wide": 0.185, "trot": 1.6, "run": 4.0},
-	"lobo": {"nose": Vector2(0.80, 0.80), "wide": 0.13, "trot": 1.6, "run": 4.2},
-	"ursa": {"nose": Vector2(0.88, 1.08), "wide": 0.29, "trot": 1.7, "run": 3.6},
-	"lince": {"nose": Vector2(0.65, 0.52), "wide": 0.10, "trot": 1.4, "run": 3.4},
-	"perdiz": {"wide": 0.07},
+	"lebre": {"nose": Vector2(0.312, 0.280), "toe": Vector2(0.052, 0.135), "wide": 0.120, "trot": 0.9, "run": 1.6, "hop": true},
+	"corco": {"nose": Vector2(0.855, 0.568), "toe": Vector2(0.039, 0.072), "wide": 0.137, "trot": 1.8, "run": 3.6},
+	"raposa": {"nose": Vector2(0.429, 0.497), "toe": Vector2(0.044, 0.063), "wide": 0.080, "trot": 1.3, "run": 3.6},
+	"javali": {"nose": Vector2(0.623, 0.791), "toe": Vector2(0.045, 0.093), "wide": 0.240, "trot": 1.6, "run": 4.0},
+	"lobo": {"nose": Vector2(0.632, 0.821), "toe": Vector2(0.084, 0.092), "wide": 0.145, "trot": 1.6, "run": 4.2},
+	"ursa": {"nose": Vector2(0.647, 1.185), "toe": Vector2(0.130, 0.115), "wide": 0.286, "trot": 1.7, "run": 3.6},
+	"lince": {"nose": Vector2(0.676, 0.541), "toe": Vector2(0.062, 0.110), "wide": 0.149, "trot": 1.4, "run": 3.4},
+	"perdiz": {"wide": 0.064},
 	"vibora": {"wide": 0.025},
 }
 const GAITS := [  # fase de cada pata (HL, FL, HR, FR), parte no chao, altura do pe, balanco, flexao do lombo
@@ -27,6 +27,8 @@ const GAITS := [  # fase de cada pata (HL, FL, HR, FR), parte no chao, altura do
 	{"at": [0.0, 0.48, 0.12, 0.62], "duty": 0.30, "lift": 0.30, "bob": 0.070, "flex": 0.16},
 	{"at": [0.0, 0.52, 0.03, 0.60], "duty": 0.34, "lift": 0.24, "bob": 0.110, "flex": 0.22},  # salto da lebre
 ]
+
+const BOW := 0.16  # quanto o corpo todo se inclina para pastar
 
 var species := "corco"
 var pale := false  # pelagem clara
@@ -89,7 +91,8 @@ func _ready() -> void:
 			var a: Vector3 = _r[n + "_U"]
 			var b: Vector3 = _r[n + "_L"]
 			var c: Vector3 = _r[n + "_F"]
-			var tip := Vector3(c.x, 0.0, c.z + (0.012 if n[0] == "F" else 0.05))
+			var toe: Vector2 = SHAPE[species]["toe"]
+			var tip := Vector3(c.x, 0.0, c.z + (toe.x if n[0] == "F" else toe.y))
 			_legs.append({"n": n, "a": a, "b": b, "c": c, "tip": tip, "la": a.distance_to(b), "lb": b.distance_to(c),
 				"bend": signf((b - a).cross(c - a).x), "fore": n[0] == "F"})
 		_graze_a = _find_graze()
@@ -101,6 +104,8 @@ static func skin(kind: String, is_pale := false) -> StandardMaterial3D:
 	if not _skins.has(key):
 		var s := StandardMaterial3D.new()
 		s.albedo_texture = load(DIR + key + ".png")
+		s.normal_enabled = true
+		s.normal_texture = load(DIR + kind + "_normal.png")
 		s.roughness = 0.88
 		s.metallic_specular = 0.22
 		_skins[key] = s
@@ -115,9 +120,10 @@ func _find_graze() -> float:
 	var nose := Vector3(0, (SHAPE[species]["nose"] as Vector2).x, (SHAPE[species]["nose"] as Vector2).y)
 	var best := 0.0
 	var err := 9.0
-	for i in 60:
+	for i in 36:  # mais que isso o pescoco amassa; o resto quem desce e o peito
 		var a := i * 0.04
-		var h: Vector3 = _r["Neck"] + Basis(Vector3.RIGHT, a) * (_r["Head"] - _r["Neck"])
+		var bow: Vector3 = _r["Root"] + Basis(Vector3.RIGHT, a * BOW) * ((_r["Neck"] as Vector3) - (_r["Root"] as Vector3))
+		var h: Vector3 = bow + Basis(Vector3.RIGHT, a) * (_r["Head"] - _r["Neck"])
 		var q: Vector3 = h + Basis(Vector3.RIGHT, a * 0.62) * (nose - _r["Head"])
 		var e := absf(q.y - 0.02 - _hip * 0.07)
 		if e < err:
@@ -192,7 +198,7 @@ func _beast(delta: float) -> void:
 	var over := pow(smoothstep(0.12, 0.85, down), 1.4)
 	var kneel := smoothstep(0.0, 0.35, down) * (1.0 - smoothstep(0.4, 0.8, down))
 	var piv: Vector3 = _r["Root"]
-	var turn := Basis.from_euler(Vector3(_slope + rock + kneel * 0.22 - rear * 1.05 - flinch * 0.06, 0, -fall_side * over * 1.48 - turning * clampf(v / 9.0, 0.0, 0.25)))
+	var turn := Basis.from_euler(Vector3(_slope + rock + kneel * 0.22 + _graze_a * BOW * _s["graze"] * (1.0 - over) - rear * 1.05 - flinch * 0.06, 0, -fall_side * over * 1.48 - turning * clampf(v / 9.0, 0.0, 0.25)))
 	var y: float = piv.y + _drop + up - low - kneel * _hip * 0.3 - rear * _hip * 0.08 + strike * 0.0
 	if down > 0.0:
 		y = lerpf(y, _drop + float(SHAPE[species]["wide"]) * 0.98, over)
@@ -203,7 +209,7 @@ func _beast(delta: float) -> void:
 	# pescoco e cabeca
 	var gz: float = _s["graze"] * (1.0 - over)
 	var chew: float = sin(_t * 9.0) * 0.03 * gz + sin(_t * 0.9) * 0.10 * gz
-	var na: float = _graze_a * gz + chew - 0.22 * _s["alert"] + 0.30 * _s["threat"] + 0.15 * _s["crouch"] + rock * 0.9 - _slope * 0.5
+	var na: float = _graze_a * (1.0 - BOW) * gz + chew - 0.22 * _s["alert"] + 0.30 * _s["threat"] + 0.15 * _s["crouch"] + rock * 0.9 - _slope * 0.5
 	na += 0.10 * _mix * clampf(v / 6.0, 0.0, 1.0) + sin(TAU * 2.0 * _phase) * 0.03 * _mix + strike * 0.42 + rear * 0.65 + over * 0.25 + kneel * 0.2
 	_joint("Neck", Vector3(na, _s["lx"] * 0.55 + turning * 0.12, -_s["lx"] * 0.1 + 0.25 * over * fall_side))
 	_joint("Head", Vector3(-_graze_a * 0.38 * gz + 0.16 * _s["alert"] - 0.10 * _s["threat"] - strike * 0.55 + _s["ly"] + rear * 0.25 - na * 0.25 * (1.0 - gz), _s["lx"] * 0.5, 0))
@@ -311,7 +317,7 @@ func _bird(delta: float) -> void:
 	var flap := sin(beat)
 	_drop = _floor(Vector3.ZERO) if f < 0.5 else 0.0
 	var turn := Basis.from_euler(Vector3(0.35 * gz - 0.18 * _s["alert"] - 0.30 * f + 0.25 * _s["crouch"], 0, fall_side * over * 1.7 - turning * 0.25 * f))
-	_g["Root"] = Transform3D(turn, Vector3(0, lerpf(0.165 - 0.075 * _s["crouch"], 0.07, over) + _drop - flap * 0.012 * f + absf(sin(TAU * _phase)) * 0.006 * walk, 0))
+	_g["Root"] = Transform3D(turn, Vector3(0, lerpf(_r["Root"].y - 0.045 * _s["crouch"], 0.07, over) + _drop - flap * 0.012 * f + absf(sin(TAU * _phase)) * 0.006 * walk, 0))
 	var nod := (fposmod(_phase * 2.0, 1.0) - 0.5) * 0.35 * walk
 	_joint("Neck", Vector3(1.15 * gz + peck - 0.25 * _s["alert"] + nod + 0.9 * f + over * 0.7 + 0.5 * _s["crouch"], _s["lx"] * 0.5, 0))
 	_joint("Head", Vector3(-0.3 * gz - nod - 0.6 * f, _s["lx"] * 0.6, 0))
