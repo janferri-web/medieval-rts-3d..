@@ -43,7 +43,7 @@ func run() -> void:
 	Game.day = 6
 	g.show.poster.refresh()
 	check(not g.show.poster.visible, "sem cartaz em dia comum")
-	Game.day = 9
+	Game.day = 7
 	g.show.poster.refresh()
 	check(g.show.poster.visible and "Amanhã" in g.show.poster.lines[0].text, "cartaz na vespera")
 	change_scene_to_file("res://scenes/inicio.tscn")

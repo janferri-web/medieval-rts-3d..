@@ -87,9 +87,9 @@ func state() -> Dictionary:
 func data() -> void:
 	var t := Tourney.rules
 	check([t.prize(0), t.prize(1), t.prize(2), t.prize(3)] == [0, 35, 70, 140], "premios seguem a taxa de 20")
-	check(Tourney.edition_on(5) == 1 and Tourney.edition_on(10) == 2 and Tourney.edition_on(15) == 3 and Tourney.edition_on(7) == 0, "dias 5, 10, 15")
+	check(Tourney.edition_on(5) == 1 and Tourney.edition_on(8) == 2 and Tourney.edition_on(11) == 3 and Tourney.edition_on(7) == 0, "dias 5, 8, 11")
 	check(Tourney.mode_of(1) == "kenjutsu" and Tourney.mode_of(2) == "corporal" and Tourney.mode_of(3) == "livre" and Tourney.mode_of(4) == "kenjutsu", "rodizio das modalidades")
-	check(is_equal_approx(Tourney.closes() - Tourney.opens(), (DayCycle.SET - DayCycle.RISE) * 0.7), "inscricao: 70% do dia")
+	check(is_equal_approx(Tourney.opens(), 6.0) and Tourney.clock(Tourney.closes()) == "17:00", "inscricao: do amanhecer as 17h", Tourney.closes())
 	Game.day = 4
 	check(Tourney.status() == "vespera", "vespera anuncia")
 	Game.day = 5
@@ -144,12 +144,12 @@ func data() -> void:
 	Tourney.settle()
 	check(Purse.coins == 240, "recarregar nao paga de novo")
 	check(Tourney.claim("voz_do_sino", true) and not Tourney.claim("voz_do_sino", true) and Arms.owned.count("voz_do_sino") == 1, "entrega uma vez")
-	for d: int in [10, 15, 20]:
+	for d: int in [8, 11, 14]:
 		Game.day = d
 		Game.hour = 8.0
 		var c := Purse.coins
 		check(Tourney.join() == "" and Purse.coins == c - 20, "dia %d: taxa de 20" % d)
-		if d == 20:
+		if d == 14:
 			Tourney.quit()
 		else:
 			for i in 3:
@@ -168,12 +168,12 @@ func data() -> void:
 	Game.day = 6
 	Game.hour = 8.0
 	check(Tourney.status() == "aberta", "reposicao abre")
-	Game.day = 40
+	Game.day = 41
 	Tourney.new_day()
-	check(Tourney.next_edition() == Tourney.edition_on(40) or Tourney.date_of(Tourney.next_edition()) >= 40, "sem fila de torneios perdidos", Tourney.next_edition())
+	check(Tourney.next_edition() == Tourney.edition_on(41) or Tourney.date_of(Tourney.next_edition()) >= 41, "sem fila de torneios perdidos", Tourney.next_edition())
 	Purse.coins = 5
 	Tourney.entries = 1
-	Game.day = 40
+	Game.day = 41
 	Game.hour = 8.0
 	check(Tourney.join() != "" and Purse.coins == 5, "sem dinheiro nao cobra nem inscreve")
 	Tourney.unpack({"ed": 7, "done": "x", "champs": [], "pending": ["lixo"], "past": 3})

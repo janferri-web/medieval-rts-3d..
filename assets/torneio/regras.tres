@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 first_day = 5
-every = 5
+every = 3
 open_from = 0.0
-open_until = 0.7
+open_until = 0.916667
 order = Array[String](["kenjutsu", "corporal", "livre"])
 fee = 20
 prize_k = Array[float]([0.0, 1.75, 3.5, 7.0])

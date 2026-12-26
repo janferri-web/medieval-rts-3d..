@@ -5,9 +5,9 @@ extends Resource
 
 @export_group("Calendario")
 @export var first_day := 5  ## dia da primeira edicao
-@export var every := 5  ## dias entre uma edicao e outra
+@export var every := 3  ## dias entre uma edicao e outra
 @export var open_from := 0.0  ## inicio das inscricoes (parte do dia claro)
-@export var open_until := 0.7  ## fim das inscricoes (parte do dia claro)
+@export var open_until := 0.916667  ## fim das inscricoes (parte do dia claro)
 @export var order: Array[String] = ["kenjutsu", "corporal", "livre"]
 
 @export_group("Economia")
