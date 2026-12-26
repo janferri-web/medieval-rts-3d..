@@ -13,7 +13,7 @@ const POSE := {
 	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixe": Vector3(8, 68, 0),
 	"katana_treino": Vector3(8, 0, -52), "voz_do_sino": Vector3(8, 0, -52), "contratempo": Vector3(8, 0, -52),
 	"bokken": Vector3(8, 0, -52), "espada_curta": Vector3(8, 0, -48), "adaga": Vector3(8, 0, -46), "sabre": Vector3(8, 0, -50), "nodachi": Vector3(8, 0, -52), "crepusculo": Vector3(8, 0, -50),
-	"machado_guerra": Vector3(6, -14, -28), "tetsubo": Vector3(8, 0, -42), "naginata": Vector3(8, 0, -48), "yari": Vector3(10, 30, -48), "yumi": Vector3(8, 72, -28), "arco_longo": Vector3(8, 72, -28), "arco_coruja": Vector3(8, 72, -28),
+	"machado_guerra": Vector3(6, -14, -28), "tetsubo": Vector3(8, 0, -42), "leme_mudo": Vector3(8, 0, -48), "naginata": Vector3(8, 0, -48), "yari": Vector3(10, 30, -48), "yumi": Vector3(8, 72, -28), "arco_longo": Vector3(8, 72, -28), "arco_coruja": Vector3(8, 72, -28),
 	"ninjato": Vector3(8, 0, -52), "kama": Vector3(6, -12, -30), "sai": Vector3(8, 0, -46), "tanto_lua": Vector3(8, 0, -46),
 	"caca": Vector3(4, -16, -9), "montante": Vector3(10, 25, -48), "maca_guerra": Vector3(8, 20, -35), "flechas": Vector3(10, 20, 48),
 	"espada_longa": Vector3(10, 25, -42), "machado": Vector3(8, 20, -30), "maca": Vector3(8, 20, -35), "elmo": Vector3(12, 32, 0), "escudo": Vector3(6, -28, 0), "ferradura": Vector3(10, 20, 180),

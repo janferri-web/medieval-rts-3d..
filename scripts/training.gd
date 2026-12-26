@@ -12,7 +12,10 @@ const Butt := preload("res://scripts/arena/archery_target.gd")
 const LABEL_TIME := 4.0
 
 var game: Game
-var id := ""  # licao, "luta" ou "duelo"
+var id := ""  # licao, "luta", "duelo" ou "aposta:<quem>" (Duels)
+var mid := MID  # centro da luta (cada duelista tem o seu lugar)
+var limit := LIMIT
+var out_t := 0.0  # s fora da roda, no duelo apostado
 var host: Villager
 var foe: Enemy
 var steps: Array = []
@@ -66,7 +69,14 @@ func start(what: String, by: Villager) -> void:
 	var p := game.player
 	before = {"arm": Arms.wielded, "blade": Arms.blade, "bow": Arms.bow, "arrows": Arms.arrows, "pos": p.global_position, "facing": p.facing, "lent": ""}
 	var arm := Arms.HANDS
-	if what in ["luta", "duelo"]:
+	var rival: Dictionary = Duels.ROSTER.get(what.trim_prefix("aposta:"), {}) if what.begins_with("aposta:") else {}
+	mid = rival.get("ring", MID)
+	limit = rival.get("limit", LIMIT)
+	out_t = 0.0
+	if not rival.is_empty():
+		arm = Arms.wielded if Arms.is_blade(Arms.wielded) else Arms.HANDS
+		steps = [{"do": "spar", "foe": what.trim_prefix("aposta:"), "say": "Vença " + String(rival["name"]).get_slice(",", 0), "keys": ""}]
+	elif what in ["luta", "duelo"]:
 		var armed: bool = Arms.is_blade(Arms.wielded)
 		arm = Arms.wielded if armed else Arms.HANDS
 		steps = [{"do": "spar", "foe": "desafiante" if what == "duelo" else ("mestre_espada" if armed else "mestre"), "say": "Vença o desafiante" if what == "duelo" else "Lute com o Mestre Genzo", "keys": ""}]
@@ -84,7 +94,7 @@ func start(what: String, by: Villager) -> void:
 	p.mercy = true
 	p.wield(arm)
 	_heal()
-	_put(p, Vector3(MID.x + 1.8, 0, MID.y), -PI / 2)
+	_put(p, Vector3(mid.x + (1.8 if rival.is_empty() else 2.8), 0, mid.y), -PI / 2)
 	var style := ""
 	for s: Dictionary in steps:
 		style = s.get("foe", style)
@@ -130,7 +140,7 @@ func _floor(q: Vector3) -> float:
 
 
 func _bring(style: String) -> void:
-	var q := Vector3(MID.x - 1.8, 0, MID.y)
+	var q := Vector3(mid.x - (1.8 if not id.begins_with("aposta:") else 2.8), 0, mid.y)
 	q.y = _floor(q)
 	foe = game.spawn_enemy(style, q)
 	foe.set_drill("hit")
@@ -142,6 +152,11 @@ func _bring(style: String) -> void:
 	elif id == "duelo":
 		foe.soft = minf(0.7 + 0.08 * Quests.duel, 1.1)
 		foe.max_hp *= 1.0 + 0.1 * minf(Quests.duel, 8.0)
+		foe.hp = foe.max_hp
+	elif id.begins_with("aposta:"):  # a cada derrota ele volta um pouco mais serio
+		var n := minf(Duels.won(id.substr(7)), 6.0)
+		foe.soft = 0.85 + 0.05 * n
+		foe.max_hp *= 1.0 + 0.08 * n
 		foe.hp = foe.max_hp
 	else:
 		foe.soft = 0.5
@@ -186,6 +201,8 @@ func finish(won: bool, stars := 0) -> void:
 		p.wield(Arms.HANDS)
 	_heal()
 	if is_instance_valid(foe):
+		if foe is Goro:
+			(foe as Goro).calm_waters()
 		game.targets.erase(foe)
 		game.enemies.erase(foe)
 		foe.queue_free()
@@ -199,7 +216,7 @@ func finish(won: bool, stars := 0) -> void:
 	board = null
 	if host:
 		host.set_away(false)
-	if what == "duelo":
+	if what == "duelo" or what.begins_with("aposta:"):
 		_put(p, before["pos"], before["facing"])
 	elif host:
 		_put(p, host.global_position + Vector3(1.7, 0, 0), -PI / 2)
@@ -289,6 +306,8 @@ func _yielded(_e: Enemy) -> void:
 	if not running():
 		return
 	var k := game.player.hp / Player.MAX_HP
+	if foe is Goro:
+		(foe as Goro).calm_waters()
 	var stars := 3 if k >= 0.6 else (2 if k >= 0.25 else 1)
 	at = steps.size()
 	game.sound.sfx.ui("ui_accept")
@@ -304,10 +323,12 @@ func _beaten() -> void:
 	if not running() or busy or foe == null:
 		return
 	foe.set_drill("fim")
+	if foe is Goro:
+		(foe as Goro).calm_waters()
 	line.text = "Você caiu"
 	dots.text = ""
 	_show_keys("")
-	if id in ["luta", "duelo"]:
+	if id in ["luta", "duelo"] or id.begins_with("aposta:"):
 		await get_tree().create_timer(2.4, false).timeout
 		finish(false)
 		return
@@ -343,9 +364,26 @@ func _process(delta: float) -> void:
 			else:
 				_heal()
 				_open_step()
-	var d := Vector2(p.global_position.x, p.global_position.z) - MID
-	if d.length() > LIMIT or p.is_swimming():
+	var d := Vector2(p.global_position.x, p.global_position.z) - mid
+	if id.begins_with("aposta:"):
+		if at < steps.size() and p.hp > 1.0:
+			_leaving(d.length() > limit, delta)
+	elif d.length() > limit or p.is_swimming():
 		finish(false)
+
+
+## Com algo apostado, sair da roda avisa antes: ha 4 s para voltar.
+func _leaving(out: bool, delta: float) -> void:
+	if game.player.is_swimming():
+		finish(false)
+	elif out:
+		out_t += delta
+		line.text = "Volte para a roda: %d" % maxi(ceili(4.0 - out_t), 1)
+		if out_t > 4.0:
+			finish(false)
+	elif out_t > 0.0:
+		out_t = 0.0
+		line.text = steps[at]["say"]
 
 
 # ------------------------------------------------------------------ painel

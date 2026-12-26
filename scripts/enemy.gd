@@ -105,6 +105,7 @@ const STYLES := {
 	"desafiante": {"name": "Desafiante", "body": "general", "arm": "crepusculo", "hp": 260.0, "speed": 2.1, "block": 0.4, "dodge": 0.1,
 		"attacks": ["slash", "slash2", "heavy", "combo", "dash"], "cooldown": 1.2, "scale": 1.06, "weapon": 1.0,
 		"gait": "Walk", "gait_speed": 1.2, "armor": 1.2, "weapon_path": "", "hidden": true},
+	"goro": Goro.STYLE,  # duelos apostados (Duels)
 }
 const SKINS := "res://assets/missoes/"
 ## Animacoes do samurai que os homens vivos tambem usam (mesmos ossos).

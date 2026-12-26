@@ -829,6 +829,8 @@ func _watch(e: Enemy) -> void:
 				sfx.at(_step_id(surface(at)), at, -2.0, pitch)
 			elif Sfx.SOUNDS.has(sid):
 				sfx.at(sid, at, db, pitch))
+	if e is Goro:
+		(e as Goro).sounded.connect(func(sid: String, at: Vector3, db: float, pitch: float): sfx.at(sid, at, db, pitch))
 	e.damaged.connect(_on_foe_damaged)
 	e.died.connect(_on_foe_died)
 	e.woke.connect(_on_foe_woke)
@@ -840,7 +842,7 @@ func _watch(e: Enemy) -> void:
 
 ## Cada inimigo tem o seu banco de vozes. kind: attack, alert, pain, death, idle.
 func _voice(e: Enemy, kind: String, db := 0.0) -> AudioStreamPlayer3D:
-	if e is Duelist or e is WantedTarget:  # gente da vila: so pano, pes e aco; nada de gemido de morto
+	if e is Duelist or e is WantedTarget or e is Goro:  # gente da vila: so pano, pes e aco; nada de gemido de morto
 		return null
 	var id: String = VOICE.get(e.style, "ronin") + "_" + kind
 	if not Sfx.SOUNDS.has(id):

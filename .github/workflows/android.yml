@@ -131,6 +131,11 @@ jobs:
       - name: Testa a Pranteadora (choro, susto, perseguicao)
         run: godot --headless --fixed-fps 60 -s res://tests/weeper_test.gd
 
+      - name: Duel tests (bets, techniques)
+        run: |
+          godot --headless --fixed-fps 60 -s res://tests/duelos/duelos_test.gd -- apostas
+          godot --headless --fixed-fps 60 -s res://tests/duelos/duelos_test.gd -- tecnicas
+
       - name: Export APK
         run: |
           set -e

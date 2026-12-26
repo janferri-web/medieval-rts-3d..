@@ -284,6 +284,36 @@ Para testar: menu inicial, **Testar: Livro dos Procurados** (arquivo separado). 
 ganha os botões "Testar" e, nos perigosos, "Emboscada". Código em `scripts/procurados/`;
 testes em `tests/procurados_test.gd` e `tests/procurados_luta_test.gd`.
 
+## Duelos apostados
+
+Gente espalhada pelo mundo que aceita lutar por moedas ou por um item. Cada duelista tem
+lugar, nível (1 a 5), jeito de lutar, técnicas e prêmio próprios.
+
+- **A aposta** sai só no fim. Venceu: fica com ela e ganha mais (`Duels.prize`, cresce com o nível).
+  Perdeu: vai de verdade. Item perdido fica com o duelista e volta na próxima vitória apostada.
+- Dá para apostar achados da bolsa e armas guardadas, nunca a que está em uso. Sem nada, luta-se por treino.
+- Sair da roda de pedras avisa e dá 4 segundos para voltar; depois conta como derrota.
+- A cada vitória o duelista volta com mais vida e força.
+
+| Quem | Nível | Onde | Primeira vitória apostada |
+|---|---|---|---|
+| Goro, o Barqueiro da Bruma | 3 | outra margem do rio, à esquerda da ponte (também em Missões > Mostrar caminho) | Leme-Mudo |
+
+**Goro** luta como quem rema. Cada técnica avisa antes e tem saída; um golpe firme interrompe o gesto.
+
+| Técnica | O que faz | Como escapar |
+|---|---|---|
+| Bruma do Cais | some na névoa e ataca de dentro dela | siga a luz da lanterna: acertá-lo ali desfaz a bruma e o deixa tonto |
+| Reflexo da Poça | um Goro de água sobe do seu lado e dá uma remada (dois, na fúria) | um golpe o desfaz |
+| Enguia da Maré | onda que corre pelo chão e derruba | saia para o lado, pule ou role |
+| Sino d'Água | círculo que se fecha e prende | saia do círculo; preso, aperte os botões |
+
+Código em `scripts/duelos/`: `duels.gd` (elenco, apostas e o que vai para o jogo salvo), `goro.gd` (golpes e
+decisões), `water_arts.gd` (técnicas), `goro_look.gd` (roupa) e `ferry_landing.gd` (lugar). A luta corre em
+`training.gd`. Duelista novo: uma linha em `Duels.ROSTER`, uma em `Enemy.STYLES` e uma em `Villager.CAST`.
+Testes: `tests/duelos/duelos_test.gd -- apostas` e `-- tecnicas`; fotos: `golpes_shots.gd` (rápidas, sem mapa),
+`arma_shots.gd` e `duelos_shots.gd` (na vila, demoradas sem placa de vídeo).
+
 ## Mapa: Val Cinerea (fase 1)
 
 Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,

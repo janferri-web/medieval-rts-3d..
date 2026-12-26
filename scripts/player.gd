@@ -2291,7 +2291,8 @@ func sit_down() -> void:
 # ------------------------------------------------------------------ teia e veneno
 
 ## A teia prende: apertar qualquer botao vai cortando os fios.
-func web(from: Node3D) -> bool:
+## kind "agua" = o sino do Goro, em vez da teia da aranha.
+func web(from: Node3D, kind := "teia") -> bool:
 	if is_dead() or is_invulnerable() or web_safe > 0.0 or state in [State.WEBBED, State.SWIM, State.CLIMB_OUT, State.HANG, State.CLIMB, State.VAULT, State.HURT] or state in RIDING:
 		return false
 	_enter(State.WEBBED)
@@ -2308,13 +2309,15 @@ func web(from: Node3D) -> bool:
 		facing = atan2(to.x, to.z)
 	web_skin = Node3D.new()
 	add_child(web_skin)
-	for i in 3:  # tres folhas de teia em volta do corpo
+	if kind == "agua":
+		web_skin.add_child(WaterArts.bell())
+	for i in 3 if kind == "teia" else 0:  # tres folhas de teia em volta do corpo
 		var w := SpiderPowers.disc(0.95, SpiderPowers.WEB_CODE)
 		w.rotation = Vector3(PI / 2.0, PI * i / 3.0, 0)
 		w.position.y = 0.95
 		w.scale = Vector3(0.62, 1.0, 1.05)
 		web_skin.add_child(w)
-	var base := SpiderPowers.disc(1.1, SpiderPowers.WEB_CODE)
+	var base := SpiderPowers.disc(1.1, SpiderPowers.WEB_CODE) if kind == "teia" else WaterArts.pool(1.1)
 	base.position.y = 0.03
 	web_skin.add_child(base)
 	webbed.emit()
@@ -2337,6 +2340,7 @@ func _state_webbed(delta: float) -> void:
 		var k := clampf(web_left / WEB_TIME, 0.0, 1.0)
 		for w: MeshInstance3D in web_skin.get_children():
 			(w.material_override as ShaderMaterial).set_shader_parameter("amount", 0.35 + 0.65 * k)
+			(w.material_override as ShaderMaterial).set_shader_parameter("rise", smoothstep(0.0, 0.3, state_time))
 	if web_left <= 0.0:
 		FxBurst.spawn(get_parent(), "cut", global_position + Vector3(0, 1.0, 0), Color(0.9, 0.88, 1.0), 1.1)
 		_enter(State.MOVE)

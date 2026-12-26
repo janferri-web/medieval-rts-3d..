@@ -414,6 +414,7 @@ func _people() -> void:
 		v.player = player
 		valley.add_child(v)
 		villagers[who] = v
+	FerryLanding.place(valley)
 	folk = Folk.new()
 	folk.game = self
 	add_child(folk)
@@ -441,7 +442,7 @@ func _build_world() -> void:
 
 
 func spawn_enemy(style: String, pos: Vector3) -> Enemy:
-	var e: Enemy = Spider.new() if Enemy.STYLES[style].has("spider") else Fugitive.new() if Enemy.STYLES[style].has("fugitive") else Enemy.new()
+	var e: Enemy = Goro.new() if style == "goro" else Spider.new() if Enemy.STYLES[style].has("spider") else Fugitive.new() if Enemy.STYLES[style].has("fugitive") else Enemy.new()
 	e.style = style
 	e.player = player
 	e.position = pos

@@ -49,6 +49,22 @@ func _spawn_all() -> void:
 	w.setup(at, f, 1.0, 1.0, [])
 	add_child(w)
 	Thrown.blood(self, at, f, 2)
+	if not game.villagers.is_empty():  # tecnicas de agua dos duelos
+		var fog := WaterArts.Mist.new()
+		fog.position = p
+		add_child(fog)
+		var ring := WaterArts.pool(0.5)
+		ring.position = at
+		add_child(ring)
+		var bell := WaterArts.bell()
+		bell.position = p
+		add_child(bell)
+		WaterArts.splash(self, at, 0.5)
+		for shape: String in [WaterArts.EEL_SHAPE, WaterArts.FLESH_SHAPE]:
+			var wave := WaterArts.bell()
+			wave.material_override = WaterArts.water(shape)
+			wave.position = p
+			add_child(wave)
 	for id: String in Throwables.ORDER:
 		var path := Throwables.DIR + id + ".glb"
 		_keep[path] = load(path)

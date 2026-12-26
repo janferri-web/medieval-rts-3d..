@@ -117,6 +117,8 @@ static func _piece(id: String) -> SmithyProps.Piece:
 			return _mace()
 		"tetsubo":
 			return _tetsubo()
+		"leme_mudo":
+			return _rudder()
 	push_error("arma sem modelo: " + id)
 	return SmithyProps.Piece.new()
 
@@ -368,6 +370,100 @@ static func _tetsubo() -> SmithyProps.Piece:
 			var a := TAU * (i + 0.5 * (j % 2)) / 8.0
 			var out := Vector3(cos(a), 0, sin(a))
 			p.rod("aco", out * (r - 0.004) + Vector3(0, y, 0), out * (r + 0.017) + Vector3(0, y, 0), 0.0085, 0.001, STEEL.darkened(0.35), 5)
+	return p
+
+
+## Leme-Mudo: o leme de uma balsa que virou arma. Tabuas escuras presas por cintas
+## de bronze esverdeado, fio de aco na frente e, no dorso, os olhais em que ele
+## girava preso ao casco. Alarga para a ponta, como todo leme.
+static func _rudder() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	var plank := Color(0.105, 0.06, 0.034)
+	var bronze := Color(0.1, 0.185, 0.145)
+	var worn := Color(0.46, 0.32, 0.13)
+	var rope := Color(0.47, 0.37, 0.215)
+	# haste: a madeira do cabo entra na lamina ate o meio
+	p.tubes.tube("madeira", [Vector3(0, -0.4, 0), Vector3(0, -0.39, 0), Vector3(0, 0.0, 0), Vector3(0.012, 0.3, 0), Vector3(0.018, 0.74, 0), Vector3(0.018, 0.78, 0)],
+		[0.004, Vector2(0.021, 0.019), Vector2(0.0185, 0.017), Vector2(0.026, 0.0235), Vector2(0.021, 0.0225), Vector2(0.004, 0.012)], [plank.lightened(0.06)], 10)
+	for i in 15:  # corda enrolada, um pouco torta
+		var y := -0.3 + i * 0.0265
+		p.rod("couro", Vector3(-0.002, y, 0), Vector3(0.002, y + 0.023, 0), 0.0232, 0.0232, rope.darkened(0.1 * (i % 2)), 9)
+	# pomo: argola de amarrar barco
+	var ring: Array = []
+	for i in 14:
+		var a := TAU * i / 12.0
+		ring.append(Vector3(cos(a) * 0.036, -0.445 + sin(a) * 0.036, 0))
+	var thin: Array = []
+	thin.resize(14)
+	thin.fill(0.0085)
+	p.tubes.tube("ferro", ring, thin, [bronze.lightened(0.05)], 7)
+	p.rod("ferro", Vector3(0, -0.412, 0), Vector3(0, -0.365, 0), 0.0245, 0.0235, bronze, 10)
+	# ponta de corda solta
+	p.tubes.tube("couro", [Vector3(0.0, -0.478, 0), Vector3(0.018, -0.54, 0.01), Vector3(0.006, -0.62, 0.016), Vector3(0.024, -0.69, 0.01)], [0.0075, 0.0072, 0.0076, 0.012], [rope.darkened(0.16)], 6)
+	# o corpo: tres tabuas de comprimentos diferentes, com vao entre elas
+	var front := func(y: float) -> float:  # contorno da frente (x negativo), do cabo a ponta
+		var s := clampf((y - 0.3) / 0.92, 0.0, 1.0)
+		return -lerpf(0.012, 0.29, smoothstep(-0.12, 0.84, s)) + 0.1 * smoothstep(0.84, 1.0, s)
+	const N := 14
+	var back: Array = [Vector2(0.056, 0.31), Vector2(0.056, 1.22)]  # miolo preto, que aparece nos vaos
+	for i in range(N, -1, -1):
+		var y := lerpf(0.31, 1.22, float(i) / N)
+		back.append(Vector2(front.call(y) + 0.02, y))
+	p.plate("couro", back, 0.019, BLACK)
+	for t in 3:
+		var a0 := t / 3.0 + (0.008 if t > 0 else 0.0)
+		var a1 := (t + 1) / 3.0 - (0.008 if t < 2 else 0.0)
+		var top: float = [1.235, 1.262, 1.226][t]
+		var low: float = [0.285, 0.3, 0.33][t]
+		var poly: Array = []
+		for i in N + 1:
+			var y := lerpf(low, top, float(i) / N)
+			poly.append(Vector2(lerpf(0.062, front.call(y) + 0.012, a0), y))
+		for i in range(N, -1, -1):
+			var y := lerpf(low, top, float(i) / N)
+			poly.append(Vector2(lerpf(0.062, front.call(y) + 0.012, a1), y))
+		p.plate("madeira", poly, 0.027, [plank, plank.lightened(0.04), plank.darkened(0.2)][t])
+	# fio: tira de aco que segue a frente e dobra na ponta
+	for i in 17:
+		var y0 := 0.36 + 0.9 * i / 17.0
+		var y1 := 0.36 + 0.9 * (i + 1) / 17.0
+		var x0: float = front.call(y0)
+		var x1: float = front.call(y1)
+		p.plate("aco", [Vector2(x0 + 0.03, y0), Vector2(x1 + 0.03, y1), Vector2(x1 - 0.026, y1), Vector2(x0 - 0.026, y0)], 0.031, Color(0.17, 0.185, 0.195), 0.0)
+		for sg: float in [-1.0, 1.0]:  # o gume, afinando
+			var h := Vector3(0, 0, 0.0155 * sg)
+			var g0 := 0.03 * clampf(i / 3.0, 0.0, 1.0)  # comeca sem gume e vai afiando
+			var g1 := 0.03 * clampf((i + 1) / 3.0, 0.0, 1.0)
+			var a := Vector3(x0 - 0.026, y0, 0) + h
+			var b := Vector3(x1 - 0.026, y1, 0) + h
+			var c := Vector3(x1 - 0.026 - g1, y1, 0)
+			var d := Vector3(x0 - 0.026 - g0, y0, 0)
+			var out := Vector3(-0.4, 0, sg)
+			p._face(p.tubes._st("aco"), a, b, c, out, Color(0.44, 0.47, 0.49))
+			p._face(p.tubes._st("aco"), a, c, d, out, Color(0.44, 0.47, 0.49))
+	# ponta: calco de aco em bico, por onde ele arrasta no chao
+	p.plate("aco", [Vector2(0.066, 1.2), Vector2(0.066, 1.268), Vector2(-0.03, 1.318), Vector2(-0.17, 1.312), Vector2(-0.245, 1.268), Vector2(-0.21, 1.215)], 0.033, Color(0.2, 0.215, 0.225), 0.85, 0.022)
+	# cintas de bronze com rebites, e os olhais do dorso
+	for y: float in [0.45, 0.76, 1.07]:
+		var x: float = front.call(y) + 0.022
+		p.plate("ferro", [Vector2(x, y - 0.026), Vector2(0.074, y - 0.022), Vector2(0.074, y + 0.022), Vector2(x, y + 0.026)], 0.041, bronze, 0.4, 0.007)
+		for j in 3:
+			var q := Vector3(lerpf(x + 0.022, 0.05, j / 2.0), y, 0)
+			for sg: float in [-1.0, 1.0]:
+				p.rod("ferro", q + Vector3(0, 0, 0.019 * sg), q + Vector3(0, 0, 0.0275 * sg), 0.0085, 0.0045, worn, 7)
+	for y: float in [0.45, 1.07]:
+		var eye: Array = []
+		for i in 12:
+			var a := TAU * i / 10.0
+			eye.append(Vector3(0.094 + cos(a) * 0.022, y, sin(a) * 0.022))
+		var wide: Array = []
+		wide.resize(12)
+		wide.fill(Vector2(0.0085, 0.0165))
+		p.tubes.tube("ferro", eye, wide, [bronze.lightened(0.08)], 7)
+	# boca do cabo: colar de bronze e tres voltas de corda molhada
+	p.lathe("ferro", [Vector2(0.0, 0.252), Vector2(0.03, 0.254), Vector2(0.036, 0.27), Vector2(0.034, 0.31), Vector2(0.0, 0.312)], bronze, 12)
+	for i in 3:
+		p.rod("couro", Vector3(-0.006, 0.322 + i * 0.019, 0), Vector3(0.012, 0.328 + i * 0.019, 0), 0.0385, 0.0385, rope.darkened(0.3 + 0.06 * i), 10)
 	return p
 
 

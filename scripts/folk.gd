@@ -55,6 +55,8 @@ func _hello(words := "") -> void:
 			_master(words)
 		"desafiante":
 			_rival(words)
+		_ when Duels.ROSTER.has(who.role):
+			_duelist(words)
 		"pescador":
 			_fisher(words)
 		"guarda":
@@ -76,6 +78,8 @@ func _pick(id: String) -> void:
 		_pick_master(id)
 	elif who.role == "escrivao":
 		game.show.desk.pick(id)
+	elif Duels.ROSTER.has(who.role):
+		_pick_bet(id)
 	elif id == "duelo":
 		close()
 		game.training.start("duelo", who)
@@ -136,7 +140,9 @@ func _after(id: String, stars: int) -> void:
 	var v := game.training.host
 	if v == null or not is_instance_valid(v):
 		return
-	if id == "duelo":
+	if id.begins_with("aposta:"):
+		_settle(v, id.substr(7), stars)
+	elif id == "duelo":
 		if stars == 0:
 			_say_after(v, "Ainda falta aço em você. Volte quando quiser perder de novo.")
 			return
@@ -176,6 +182,67 @@ func _rival(words := "") -> void:
 	if words == "":
 		words = "Dizem que ninguém nesta vila me vence. Lute comigo na arena. Se eu cair, minha lâmina é sua." if Quests.duel == 0 else "Quer apostar de novo? Desta vez não vou pegar leve."
 	_sure("Hoje não", words, [["duelo", "Aceitar o desafio", "Prêmio: a lâmina dele" if Quests.duel == 0 else "Aposta: %d moedas" % (60 + 20 * mini(Quests.duel + 1, 5)), true, true]])
+
+
+# ------------------------------------------------------------------ os duelistas
+
+func _duelist(words := "") -> void:
+	var id := who.role
+	var r: Dictionary = Duels.ROSTER[id]
+	var rich: bool = Purse.coins >= int(r["bets"][0]) or not Duels.items().is_empty()
+	if words == "":
+		words = r["poor"] if not rich else (r["hello"] if Duels.won(id) == 0 else r["again"])
+	var out := []
+	var gift := "" if Duels.won(id) > 0 else " e a arma dele"
+	for n: int in r["bets"]:
+		var ok := Purse.coins >= n
+		out.append(["m:%d" % n, "Apostar %d moedas" % n, "Se vencer: +%d moedas%s" % [Duels.prize(id, n), gift] if ok else "Você tem %d" % Purse.coins, ok, ok and n == r["bets"][0]])
+	if not Duels.items().is_empty():
+		out.append(["itens", "Apostar um item", "Arma guardada ou achado de valor"])
+	out.append(["m:0", "Lutar sem apostar", "Só treino: não vale prêmio"])
+	var kept := Duels.held_text(id)
+	if kept != "":
+		words += "\nAinda guardo: %s." % kept
+	_sure("Hoje não", words, out, "%s   %s\n%s" % [r["name"], Duels.stars(id), r["how"]])
+
+
+func _pick_bet(id: String) -> void:
+	var foe := who.role
+	if id == "voltar":
+		_duelist()
+	elif id == "itens":
+		var out := []
+		for it in Duels.items().slice(0, 12):
+			out.append(["i:" + it, Duels.title(it), "Se vencer, fica com ele e ganha %d moedas" % Duels.prize(foe, Duels.value(it))])
+		menu.say("Ponha na balsa. Se eu vencer, fica comigo até você vir buscar.", out + [["voltar", "Voltar", ""]], "O que apostar?")
+	elif id.begins_with("m:") or id.begins_with("i:"):
+		var what := id.substr(2)
+		var stake := {"item": what} if id[0] == "i" else ({"coins": int(what)} if int(what) > 0 else {})
+		if not Duels.can(stake):
+			game.sound.sfx.ui("ui_deny")
+			return
+		var v := who
+		close()
+		Duels.bet = stake
+		game.training.start("aposta:" + foe, v)
+
+
+func _settle(v: Villager, foe: String, stars: int) -> void:
+	var r: Dictionary = Duels.ROSTER[foe]
+	var free := Duels.bet.is_empty()
+	var res := Duels.settle(foe, stars > 0)
+	if free:
+		_say_after(v, r["free_won"] if stars > 0 else r["free_lost"])
+		return
+	if stars == 0:
+		game.show_coins()
+		game._center("Perdeu: %s" % res["lost"], 2.4)
+		_say_after(v, r["lost"])
+		return
+	game.earn(int(res["coins"]))
+	if not (res["gifts"] as Dictionary).is_empty():
+		game.give(res["gifts"])
+	_say_after(v, r["won_first"] if res["first"] else r["won"])
 
 
 # ------------------------------------------------------------------ o pescador

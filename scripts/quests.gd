@@ -81,6 +81,7 @@ static func reset() -> void:
 	hunting = false
 	kills = 0
 	guide = ""
+	Duels.reset()
 
 
 ## Comeco da aventura: a seta leva ao mestre.
@@ -90,7 +91,7 @@ static func start() -> void:
 
 
 static func pack() -> Dictionary:
-	return {"respect": respect, "bouts": bouts, "duel": duel, "fish": fish, "hunt": hunt, "hunting": hunting, "kills": kills, "guide": guide}
+	return {"respect": respect, "bouts": bouts, "duel": duel, "fish": fish, "hunt": hunt, "hunting": hunting, "kills": kills, "guide": guide, "duels": Duels.pack()}
 
 
 static func unpack(d: Dictionary) -> void:
@@ -102,6 +103,8 @@ static func unpack(d: Dictionary) -> void:
 	hunt = clampi(int(d.get("hunt", 0)), 0, HUNTS.size())
 	hunting = bool(d.get("hunting", false)) and hunt < HUNTS.size()
 	kills = clampi(int(d.get("kills", 0)), 0, 9999)
+	var bets: Variant = d.get("duels")
+	Duels.unpack(bets if bets is Dictionary else {})
 	var g := String(d.get("guide", ""))
 	guide = g if Villager.CAST.has(g) else ""
 
@@ -167,6 +170,12 @@ static func board() -> Array:
 	var n := ORDER.filter(func(k: String) -> bool: return k in Styles.learned).size()
 	out.append(["mestre", "Aprender com o Mestre Genzo", "Lute com ele na arena, no alto da vila." if bouts == 0 else "Aprendido: %d de %d.  Respeito: %d." % [n, ORDER.size(), respect], "Novos golpes e moedas", n == ORDER.size()])
 	out.append(["desafiante", "O desafio", "Um guerreiro espera no fim do cais, à direita da vila." if duel == 0 else "Vencido. Ele aceita revanche.", "Uma lâmina única" if duel == 0 else "Moedas", duel > 0])
+	for who: String in Duels.ROSTER:
+		var r: Dictionary = Duels.ROSTER[who]
+		var kept := Duels.held_text(who)
+		var n_won := Duels.won(who)
+		out.append([who, "Duelo: " + r["name"], "Está com ele: %s. Vença para recuperar." % kept if kept != "" else (String(r["where"]) if n_won == 0 else "Vitórias: %d. Ele aceita revanche." % n_won),
+			"A arma dele" if n_won == 0 else "Moedas", n_won > 0 and kept == ""])
 	out.append(["pescador", "Peixe fresco", order_text(), "%d moedas" % order()["coins"], false])
 	if hunt >= HUNTS.size():
 		out.append(["guarda", "A estrada do vale", "A estrada está segura.", "", true])

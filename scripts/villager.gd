@@ -10,6 +10,8 @@ const CAST := {
 	"desafiante": {"body": "general", "idle": "Idle", "arm": "crepusculo", "at": [77.0, -10.0, -PI / 2]},
 	"pescador": {"body": "bebado", "idle": "Idle", "at": [-9.0, -4.6, 0.6]},
 	"escrivao": {"body": "torneio_escrivao", "moves": "torneio_nilo", "idle": "Idle", "at": [-49.4, -60.2, -PI / 2]},
+	"goro": {"body": "procurado_bras", "moves": "torneio_raul", "lib": "res://assets/animations/machado.res", "idle": "M_Parado", "arm": "leme_mudo",
+		"tint": Vector3(1.05, 0.74, 0.36), "trim": Vector3(0.5, 0.56, 0.3), "at": [-8.0, 73.0, 0.0]},
 	"guarda": {"body": "carnical", "idle": "Idle", "arm": "naginata", "at": [6.4, -5.4, -0.3]},
 }
 ## Pano tingido; pele, cabelo e metal ficam como sao.
@@ -93,6 +95,7 @@ func _ready() -> void:
 	body = Samurai.new()
 	body.model_path = "res://assets/characters/enemies/%s/%s.glb" % [d["body"], d["body"]]
 	body.anims_path = "res://assets/animations/enemy_%s.res" % d.get("moves", d["body"])
+	body.more_anims = d.get("lib", "")
 	body.with_sheath = false
 	body.weapon_path = ""
 	add_child(body)
@@ -100,6 +103,8 @@ func _ready() -> void:
 	if d.has("arm"):
 		body.set_arm(d["arm"])
 		body.set_sword_in_hand(true)
+	if role == "goro":
+		GoroLook.wear(body)
 	body.play(d["idle"], 0.0, 0.85)
 	yaw = home_yaw
 	body.rotation.y = yaw

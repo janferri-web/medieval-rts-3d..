@@ -311,7 +311,7 @@ func run() -> void:
 	root.add_child(g)
 	await frames(30)
 	p = g.player
-	check(g.villagers.size() == 5, "cinco pessoas na vila")
+	check(g.villagers.size() == 6, "seis pessoas na vila")
 	if part in ["", "botoes"]:
 		await buttons()
 		await frames(70)  # o mestre ainda comenta a ultima licao
