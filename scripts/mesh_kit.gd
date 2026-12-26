@@ -109,7 +109,7 @@ func gable(w: float, l: float, height: float, p: Vector3, roof: Color, wall: Col
 	box(Vector3(0.3, 0.2, ol * 2.0), p + Vector3(0, height + thick, 0), roof.darkened(0.2))
 
 
-func mesh() -> ArrayMesh:
+func arrays() -> Array:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
@@ -117,7 +117,11 @@ func mesh() -> ArrayMesh:
 	arr[Mesh.ARRAY_COLOR] = c
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_TANGENT] = tan
+	return arr
+
+
+func mesh() -> ArrayMesh:
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays())
 	m.surface_set_material(0, mat if mat else MapMaterials.build())
 	return m

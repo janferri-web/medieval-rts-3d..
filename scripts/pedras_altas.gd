@@ -71,6 +71,7 @@ var blocks: Array = []  # [x, z, tamanho, giro, topo ou INF]
 
 
 func _init() -> void:
+	LuzPintada.names()
 	MapMaterials.stage = STAGE
 	ox = -170.0
 	oz = -40.0

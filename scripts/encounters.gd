@@ -42,7 +42,7 @@ const GATE_Z := 300.8
 const CHECKPOINTS := [Vector2(0, 0), Vector2(0, 74), Vector2(0, 205), Vector2(0, 293)]
 const SLEEP_FAR := 60.0
 const SLEEP_NEAR := 54.0
-const CALM := 27.0  # de guarda, alem disso, anima em ritmo reduzido e sem sombra
+const CALM := 27.0  # de guarda, alem disso, anima em ritmo reduzido
 const GROUP_HEAL := 20.0
 
 var game: Game

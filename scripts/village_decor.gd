@@ -551,7 +551,7 @@ func _process(delta: float) -> void:
 	if _shades.is_empty():
 		for n: Node in get_children():
 			if n is GeometryInstance3D and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and n.visibility_range_end > 0.0:
-				_shades.append([n, n.global_transform * n.get_aabb()])
+				_shades.append([n, n.global_transform * Bairros.box_of(n)])
 	var p := cam.global_position
 	for e: Array in _shades:
 		var b: AABB = e[1]
@@ -562,7 +562,10 @@ func _process(delta: float) -> void:
 func _flush() -> void:
 	for key: Vector2i in _kits:
 		var mi := MeshInstance3D.new()
-		mi.mesh = (_kits[key] as MeshKit).mesh()
+		if v.bairros:
+			v.bairros.put(mi, _kits[key], true)
+		else:
+			mi.mesh = (_kits[key] as MeshKit).mesh()
 		mi.visibility_range_end = 95.0
 		add_child(mi)
 	_kits.clear()

@@ -73,7 +73,8 @@ static func reach(m: GeometryInstance3D) -> void:
 	var k: float = SETUP[level][5] if m is MultiMeshInstance3D else 1.0
 	# inicio e fim andam juntos: a arvore simples entra onde a completa sai
 	m.visibility_range_end = _base(m, "ate", m.visibility_range_end) * k * float(m.get_meta("corte", 1.0))
-	m.visibility_range_begin = _base(m, "desde", m.visibility_range_begin) * k
+	var from := _base(m, "desde", m.visibility_range_begin) * k  # guardado antes de mexer
+	m.visibility_range_begin = 0.0 if m.get_meta("so_longe", false) else from
 
 
 static func _base(n: Node, key: String, now: float) -> float:

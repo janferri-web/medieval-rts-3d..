@@ -67,6 +67,7 @@ var falls: Array[MeshInstance3D] = []  # quedas (0 = gruta solar)
 
 
 func _init() -> void:
+	LuzPintada.names()
 	MapMaterials.stage = 2
 	for m: ShaderMaterial in [MapMaterials.terrain(), MapMaterials.build()]:
 		m.set_shader_parameter("bed", 0.0)  # aqui o nivel 0 nao e o rio

@@ -48,6 +48,7 @@ var _mix := 0.0  # 0 parado .. 1 andando
 
 
 func _ready() -> void:
+	add_to_group(Sombras.GROUP)
 	var m := HorseKinds.model(kind)
 	add_child(m)
 	skeleton = m.find_children("*", "Skeleton3D", true, false)[0]

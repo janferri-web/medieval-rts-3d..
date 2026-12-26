@@ -569,8 +569,6 @@ func set_calm(on: bool) -> void:
 	calm_n = randi() % 4  # cada um no seu quadro
 	samurai.anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on \
 		else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
-	for m in samurai.find_children("*", "GeometryInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _process(delta: float) -> void:

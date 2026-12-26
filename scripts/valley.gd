@@ -62,6 +62,7 @@ const WOOD_OLD := Color(0.42, 0.35, 0.28, 0.6)
 const SHINGLE := Color(0.36, 0.3, 0.26, 0.7)
 const HAY := Color(0.56, 0.48, 0.3, 0.0)
 
+var bairros: Bairros  # mapa carregado por pedacos (so a vila)
 var noise := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
 var segs: Array = []  # [a: Vector2, ab: Vector2, 1/len2, h0, dh, w0, dw]
@@ -599,7 +600,10 @@ func _torches() -> void:
 
 func _place(k: MeshKit, x: float, z: float, yaw := 0.0, y := INF) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = k.mesh()
+	if bairros:
+		bairros.put(mi, k)
+	else:
+		mi.mesh = k.mesh()
 	mi.position = Vector3(x, ground(x, z) if y == INF else y, z)
 	mi.rotation.y = yaw
 	add_child(mi)
@@ -1320,6 +1324,14 @@ func _plant(groups: Dictionary, meshes: Dictionary, far_of: Dictionary, flat: Ar
 			far.visibility_range_begin = LOD
 			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(far)
+			# de perto se ve a completa, mas quem faz a sombra e a simples
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var shade := MultiMeshInstance3D.new()
+			shade.multimesh = far_mm
+			shade.position = center
+			shade.visibility_range_end = LOD
+			shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			add_child(shade)
 
 
 func _path_dist(x: float, z: float) -> float:

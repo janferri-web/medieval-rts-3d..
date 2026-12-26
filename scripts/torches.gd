@@ -53,6 +53,8 @@ void fragment() {
 }
 """
 
+var most := MAX_LIGHTS  # com a luz pintada, bastam as mais proximas
+var strong := 1.0
 var power := 1.0:  # 0 = apagadas (de dia)
 	set(x):
 		power = x
@@ -143,7 +145,7 @@ func _process(delta: float) -> void:
 	tick -= delta
 	if tick <= 0.0:
 		tick = 0.2
-		var want := nearest(follow.global_position, MAX_LIGHTS)
+		var want := nearest(follow.global_position, most)
 		for s in slots:
 			if s[1] in want:
 				want.erase(s[1])
@@ -165,4 +167,4 @@ func _process(delta: float) -> void:
 		l.visible = s[2] > 0.0
 		if l.visible:
 			var k: float = l.position.x * 3.1 + l.position.z
-			l.light_energy = ENERGY * power * s[3] * s[2] * (0.88 + 0.08 * sin(clock * 11.0 + k) + 0.06 * sin(clock * 23.0 + k * 2.0))
+			l.light_energy = ENERGY * strong * power * s[3] * s[2] * (0.88 + 0.08 * sin(clock * 11.0 + k) + 0.06 * sin(clock * 23.0 + k * 2.0))

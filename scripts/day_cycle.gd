@@ -197,6 +197,7 @@ func apply() -> void:
 	if v.torches:
 		v.torches.power = lit
 		v.torches.visible = lit > 0.01
+	LuzPintada.hour(lit)
 	if panes:
 		panes.albedo_color.a = lit
 		panes_mesh.visible = lit > 0.01

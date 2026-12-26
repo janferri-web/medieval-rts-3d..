@@ -292,7 +292,7 @@ vec3 srgb(vec3 c) {
 """
 ## bed = 1: o que fica abaixo do nivel 0 esta dentro do rio (areia, lodo e
 ## reflexos do sol na agua).
-const FLAT_BUILD := FLAT_HEAD + RiverProps.CAUSTIC + """
+const FLAT_BUILD := FLAT_HEAD + LuzPintada.CODE + RiverProps.CAUSTIC + """
 uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray tex_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float bed = 0.0;
@@ -329,10 +329,12 @@ void fragment() {
 	ALBEDO = srgb(COLOR.rgb) * side(n);
 	float rough = 1.0;
 	float k = detail * step(0.06, wpos.y) * step(0.0, layer) * step(layer, 8.5);
+	float out_side = detail;  // dentro das casas a pintura da rua nao entra
 	if (room_half.x > 0.0) {
 		vec3 q = (room_inv * vec4(wpos, 1.0)).xyz;
 		if (abs(q.x) < room_half.x && abs(q.z) < room_half.z && q.y < room_half.y) {
 			k = 0.0;
+			out_side = 0.0;
 		}
 	}
 	if (k > 0.5) {
@@ -373,18 +375,26 @@ void fragment() {
 		vec3 wet = ALBEDO * (0.45 + g.a * 0.75);
 		ALBEDO = mix(wet, vec3(0.035, 0.055, 0.018) * (0.6 + a), slime * 0.8) * (1.0 + caustic(wpos.xz + wpos.y * 0.4) * 0.8 * clamp(n.y + 0.5, 0.0, 1.0));
 	}
+	if (out_side > 0.5) {
+		ALBEDO *= vila_canto(wpos, n);
+		EMISSION += ALBEDO * vila_clarao(wpos, n);
+	}
 	ROUGHNESS = rough;
 }
 """
-const FLAT_TERRAIN := FLAT_HEAD + RiverProps.CAUSTIC + """
+const FLAT_TERRAIN := FLAT_HEAD + LuzPintada.CODE + RiverProps.CAUSTIC + """
 uniform sampler2DArray tex_color : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray tex_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float detail = 0.0;  // grama, terra, calcamento e rocha na vila
 uniform float bed = 0.0;
 varying vec3 wpos;
+varying vec3 glow;
+varying float shade;
 void vertex() {
 	wn = NORMAL;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	glow = vila_clarao(wpos, vec3(0.0, 1.0, 0.0));
+	shade = vila_canto(wpos, vec3(0.0));
 }
 void fragment() {
 	vec3 n = normalize(wn);
@@ -450,17 +460,25 @@ void fragment() {
 		b *= 1.0 + caustic(p + wpos.y * 0.4) * 0.75 * smoothstep(0.0, -0.5, wpos.y);
 		ALBEDO = mix(ALBEDO, b, smoothstep(0.3, -0.15, wpos.y));
 	}
+	ALBEDO *= shade;
+	EMISSION += ALBEDO * glow;
 	ROUGHNESS = rough;
 }
 """
-const FLAT_ROCKS := FLAT_HEAD + """
+const FLAT_ROCKS := FLAT_HEAD + LuzPintada.CODE + """
+varying vec3 glow;
+varying float shade;
 void vertex() {
 	wn = MODEL_NORMAL_MATRIX * NORMAL;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	glow = vila_clarao(wp, normalize(wn));
+	shade = vila_canto(wp, vec3(0.0));
 }
 void fragment() {
 	vec3 n = normalize(wn);
 	float moss = smoothstep(0.86, 0.89, n.y - (1.0 - COLOR.a) * 0.3) * step(0.02, COLOR.a);
-	ALBEDO = srgb(mix(COLOR.rgb * vec3(0.95, 0.9, 0.83), vec3(0.4, 0.39, 0.2), moss)) * side(n);
+	ALBEDO = srgb(mix(COLOR.rgb * vec3(0.95, 0.9, 0.83), vec3(0.4, 0.39, 0.2), moss)) * side(n) * shade;
+	EMISSION = ALBEDO * glow;
 	ROUGHNESS = 1.0;
 }
 """

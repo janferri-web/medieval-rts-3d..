@@ -361,7 +361,10 @@ func cellar(name: String, h: float, opens: Array) -> void:
 
 func finish() -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = k.mesh()
+	if v.bairros:
+		v.bairros.put(mi, k)
+	else:
+		mi.mesh = k.mesh()
 	mi.transform = at
 	v.add_child(mi)
 

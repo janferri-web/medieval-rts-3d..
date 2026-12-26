@@ -19,6 +19,7 @@ static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abr
 var valley: Valley
 var firm := Vector3.ZERO  # ultimo chao em que pisou: e onde o jogo salvo recomeca
 var encounters: Encounters  # inimigos do mapa
+var shades: Sombras  # mancha nos pes de quem esta longe
 var sound: SoundDirector
 var zone := ""
 var safe_pos := Vector3.ZERO  # ultimo lugar firme (para voltar se cair na agua)
@@ -262,6 +263,9 @@ func _ready() -> void:
 	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
 	if valley:
 		valley.torches.follow = player
+		if valley.bairros:
+			valley.bairros.follow = player
+			valley.bairros.settle()
 		rig.cam.far = 1100.0  # as montanhas ficam longe
 		encounters = Encounters.new()
 		encounters.game = self
@@ -303,6 +307,9 @@ func _ready() -> void:
 	sound = SoundDirector.new()
 	sound.game = self
 	add_child(sound)
+	shades = Sombras.new()
+	shades.game = self
+	add_child(shades)
 	training = Training.new()
 	training.game = self
 	add_child(training)

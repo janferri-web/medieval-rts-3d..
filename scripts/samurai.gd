@@ -78,6 +78,7 @@ static var _windows_cache := {}
 
 
 func _ready() -> void:
+	add_to_group(Sombras.GROUP)
 	model = load(model_path).instantiate()
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]

@@ -136,10 +136,12 @@ var lamps: Array = []  # [chama, tamanho]: lampioes, tochas e fogueiras, acesos 
 var night_panes: Array = []  # [transformacao, tamanho]: janelas que acendem
 var smoke_mats: Array = []
 var cycle: DayCycle
+var painted: LuzPintada
 var keepers: Array[Node3D] = []  # quem compra e vende: ferreiro e mercador
 
 
 func _init() -> void:
+	LuzPintada.names()
 	MapMaterials.stage = 2
 	ox = -140.0
 	oz = -250.0
@@ -157,7 +159,9 @@ func _init() -> void:
 
 func _build() -> void:
 	noise.seed = 33
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor, _street_life, _day_and_night]:
+	bairros = Bairros.new()
+	bairros.name = "Bairros"
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor, _street_life, _day_and_night, _districts]:
 		var t0 := Time.get_ticks_msec()
 		Diary.mark("montando a vila: " + step.get_method())
 		step.call()
@@ -2148,8 +2152,23 @@ func _cabin(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 	k.xf = Transform3D.IDENTITY
 
 
+## Guarda o detalhe dos predios e deixa so o que esta perto (ver Bairros).
+func _districts() -> void:
+	bairros.start(self)
+	add_child(bairros)
+
+
 func _torches() -> void:
 	torches = Torches.new()  # entra em cena no fim, quando ja se sabe onde ha fogo
+
+
+## So algumas janelas acendem, sempre as mesmas.
+func pane_lit(p: Vector3) -> bool:
+	return absi(int(p.x * 7.3) + int(p.z * 3.1) + int(p.y * 5.7)) % 5 < 3
+
+
+func _exit_tree() -> void:
+	LuzPintada.hour(0.0, false)
 
 
 ## Acende o que ha para acender e liga o relogio do dia.
@@ -2157,12 +2176,13 @@ func _day_and_night() -> void:
 	for c: Array in lamps + candles:
 		torches.spots.append(c[0])
 		torches.sizes.append(c[1])
+	torches.most = 3
+	torches.strong = 0.75
 	add_child(torches)
 	var kit := MeshKit.new()
 	for p: Array in night_panes:
 		var t: Transform3D = p[0]
-		# so algumas janelas, sempre as mesmas
-		if absi(int(t.origin.x * 7.3) + int(t.origin.z * 3.1) + int(t.origin.y * 5.7)) % 5 < 3:
+		if pane_lit(t.origin):
 			kit.xf = t
 			kit.box(Vector3(p[1].x, p[1].y, 0.004), Vector3.ZERO, Color.WHITE)
 	cycle = DayCycle.new()
@@ -2179,6 +2199,8 @@ func _day_and_night() -> void:
 		cycle.panes = glow
 		cycle.panes_mesh = mi
 	cycle.smokes = smoke_mats
+	painted = LuzPintada.new()
+	painted.setup(self)
 	cycle.setup(self)
 	add_child(cycle)
 
