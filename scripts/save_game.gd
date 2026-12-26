@@ -6,7 +6,10 @@ extends RefCounted
 
 const VERSION := 1
 const PLACES := {"": "Val Cinerea", "pedras": "Vale das Pedras Altas", "abrigo": "Rocca Bellavalle", "caverna": "Caverna das Profundezas"}
-static var path := "user://jogo.json"  # os testes usam outro
+const MAIN := "user://jogo.json"
+const TRIAL := "user://teste_torneio.json"  # "Testar torneio": nunca toca no jogo de verdade
+
+static var path := MAIN  # os testes usam outro
 
 
 static func exists() -> bool:

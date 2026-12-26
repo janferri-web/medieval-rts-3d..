@@ -16,6 +16,7 @@ var game: Game
 var desk: TourneyDesk
 var board: TourneyBoard
 var yard: TourneyYard
+var poster: TourneyPoster
 var crowd: TourneyCrowd
 var kind := ""  # "" = nada; "oficial", "treino" ou "assistir"
 var mode := "kenjutsu"
@@ -91,6 +92,10 @@ func _process(delta: float) -> void:
 	watch_t = 0.5
 	if not running():
 		Tourney.watch(barrier())
+		if poster == null and game.valley.built.has("mercado"):
+			poster = TourneyPoster.make(game.valley)
+		if poster:
+			poster.refresh()
 	_keep_yard()
 
 
