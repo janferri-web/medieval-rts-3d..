@@ -13,7 +13,7 @@ const POSE := {
 	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixe": Vector3(8, 68, 0),
 	"bokken": Vector3(8, 0, -52), "espada_curta": Vector3(8, 0, -48), "adaga": Vector3(8, 0, -46), "sabre": Vector3(8, 0, -50), "nodachi": Vector3(8, 0, -52), "crepusculo": Vector3(8, 0, -50),
 	"machado_guerra": Vector3(6, -14, -28), "tetsubo": Vector3(8, 0, -42), "naginata": Vector3(8, 0, -48), "yari": Vector3(10, 30, -48), "yumi": Vector3(8, 72, -28), "arco_longo": Vector3(8, 72, -28),
-	"montante": Vector3(10, 25, -48), "maca_guerra": Vector3(8, 20, -35), "flechas": Vector3(10, 20, 48),
+	"caca": Vector3(4, -16, -9), "montante": Vector3(10, 25, -48), "maca_guerra": Vector3(8, 20, -35), "flechas": Vector3(10, 20, 48),
 	"espada_longa": Vector3(10, 25, -42), "machado": Vector3(8, 20, -30), "maca": Vector3(8, 20, -35), "elmo": Vector3(12, 32, 0), "escudo": Vector3(6, -28, 0), "ferradura": Vector3(10, 20, 180),
 }
 
@@ -100,7 +100,7 @@ static func raw(item: String) -> Node3D:
 
 
 static func pose(item: String) -> Basis:
-	var r: Vector3 = POSE["peixe" if FishSchool.SPECIES.has(item) else item if POSE.has(item) else KATANA]
+	var r: Vector3 = POSE["caca" if Goods.ITEMS.get(item, {}).has("hunt") else "peixe" if FishSchool.SPECIES.has(item) else item if POSE.has(item) else KATANA]
 	return Basis(Vector3.BACK, deg_to_rad(r.z)) * Basis(Vector3.RIGHT, deg_to_rad(r.x)) * Basis(Vector3.UP, deg_to_rad(r.y))
 
 

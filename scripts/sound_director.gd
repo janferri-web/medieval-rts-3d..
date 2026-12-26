@@ -740,6 +740,9 @@ func _blade(kind: String, windows: Array, done: Dictionary, t: float, speed: flo
 
 func _on_landed(t: Node, power: float) -> void:
 	var at := _chest(t)
+	if t is Beast:
+		sfx.at("carne", at, -5.0)
+		return
 	if not t is Enemy:
 		sfx.at("madeira", at)
 		return

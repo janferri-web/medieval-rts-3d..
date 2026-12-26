@@ -37,4 +37,47 @@ func run() -> void:
 		im.save_png("res://assets/ui/icons/%s.png" % id)
 		h.queue_free()
 		await process_frame
+	# caca: pecas do mercado e o retrato de cada bicho, para o caderno
+	for id: String in Goods.ITEMS:
+		if not Goods.ITEMS[id].has("hunt") or (not only.is_empty() and id not in only and "caca" not in only):
+			continue
+		var h := WeaponView.fitted(id, 1.0)
+		h.basis = WeaponView.pose(id)
+		vp.add_child(h)
+		cam.size = 1.12
+		for i in 6:
+			await process_frame
+		var im := vp.get_texture().get_image()
+		im.resize(256, 256, Image.INTERPOLATE_LANCZOS)
+		im.save_png("res://assets/ui/icons/loja_%s.png" % id)
+		h.queue_free()
+		await process_frame
+	vp.size = Vector2i(720, 528)
+	for id: String in FaunaData.SPECIES.keys() + ["corco_branco"]:
+		if not only.is_empty() and id not in only and "bichos" not in only:
+			continue
+		var r := BeastRig.new()
+		r.species = id.replace("_branco", "")
+		r.pale = id.ends_with("_branco")
+		r.alert = 0.5
+		r.look = Vector2(0.45, 0.0)
+		var turn := Node3D.new()
+		vp.add_child(turn)
+		turn.add_child(r)
+		for i in 60:
+			r.advance(0.05)
+		var box := AABB(r.at("Head") if id != "vibora" else r.at("S1"), Vector3.ZERO)
+		for b in r.skeleton.get_bone_count():
+			box = box.expand(r.at(r.skeleton.get_bone_name(b)))
+		box = box.expand(Vector3(0, 0, 0))
+		r.position = -box.get_center()
+		turn.basis = Basis(Vector3.RIGHT, 0.12 if id != "vibora" else 0.7) * Basis(Vector3.UP, 1.05)
+		cam.size = maxf(maxf(box.size.y, 0.16) * (1.95 if id == "lebre" else 1.42), box.size.z * (1.35 if id == "vibora" else 1.05))
+		for i in 6:
+			await process_frame
+		var im := vp.get_texture().get_image()
+		im.resize(360, 264, Image.INTERPOLATE_LANCZOS)
+		im.save_png("res://assets/ui/fauna/%s.png" % id)
+		turn.queue_free()
+		await process_frame
 	quit()

@@ -27,6 +27,7 @@ var near_loot: Loot
 var near_horse: Horse
 var near_act := Callable()  # o que a mao faz aqui: dormir, interrogar
 var mission: NightHunt  # a historia em Rocca Bellavalle
+var fauna: Fauna  # os animais da mata
 var smithy: Smithy  # a forja, onde houver uma
 var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
 var villagers := {}  # papel -> Villager
@@ -127,6 +128,7 @@ static func fresh() -> void:
 	Purse.reset()
 	Story.reset()
 	Quests.start()
+	FaunaLog.reset()
 
 
 ## O que vai junto para o outro mapa.
@@ -147,6 +149,8 @@ func save_block() -> String:
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and not e.is_dead() and e.is_fighting() and e.global_position.distance_to(player.global_position) < 30.0:
 			return "Não dá para salvar no meio de uma luta."
+	if fauna and fauna.hostile_near():
+		return "Afaste-se do animal para salvar."
 	return ""
 
 
@@ -172,6 +176,7 @@ func save_game() -> bool:
 	d["found"] = Materials.found.keys()
 	d["purse"] = Purse.pack()
 	d["story"] = Story.pack()
+	d["fauna"] = FaunaLog.pack()
 	d["boss_down"] = boss_down
 	d["checkpoint"] = checkpoint
 	var got := {}
@@ -293,6 +298,9 @@ func _ready() -> void:
 		mission = NightHunt.new()
 		mission.game = self
 		add_child(mission)
+		fauna = Fauna.new()
+		fauna.setup(self)
+		add_child(fauna)
 	elif valley and valley.get_script() == Valley:
 		var lake := LakeFish.new()
 		lake.game = self
@@ -630,6 +638,8 @@ func _on_button(b: String) -> void:
 		open_loot()
 	elif b == "heal":
 		use_remedy()
+	elif b == "sneak":
+		player.sneaking = not player.sneaking
 	else:
 		player.press(b)
 

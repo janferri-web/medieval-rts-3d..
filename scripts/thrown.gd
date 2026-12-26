@@ -218,6 +218,8 @@ func _impact(tg: Node, p: Vector3) -> void:
 	hit_set[tg] = true
 	var dir := vel.normalized()
 	var power: float = data["power"]
+	if tg.has_method("struck_at"):
+		tg.struck_at(p, self)
 	if not tg.hit(dir, power):
 		# defendeu: ricocheteia com faisca
 		FxBurst.spawn(get_parent(), "spark", p, Color(1.0, 0.75, 0.4), 0.8)
@@ -261,6 +263,8 @@ func deflect(new_vel: Vector3) -> void:
 ## na animacao de dano). Bonecos de treino: no proprio boneco.
 func _holder_for(tg: Node, p: Vector3) -> Node3D:
 	var sam: Samurai = tg.get("samurai") as Samurai
+	if tg.has_method("holder"):
+		return tg.holder(p)
 	if sam == null or sam.skeleton == null:
 		return tg as Node3D
 	var sk := sam.skeleton

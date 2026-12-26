@@ -239,6 +239,8 @@ var roll_press := 0.0  # ha quanto tempo falta para o ○ deixar de valer
 var jump_y := 0.0
 var can_double := false
 var _prep_crouch := false
+var sneaking := false  # passo leve: anda baixo, sem barulho
+var free_aim := Callable()  # devolve o ponto no centro da tela (mira sem alvo)
 ## Parkour
 var braced := true  # pendurado com os pes na parede
 var ledge_edge := Vector3.ZERO  # ponto da quina, na frente das maos
@@ -516,6 +518,8 @@ func forward() -> Vector3:
 
 
 func _enter(s: State) -> void:
+	if sneaking and s not in [State.MOVE, State.AIM, State.PICKUP, State.LAND]:
+		sneaking = false
 	if state == State.CYCLONE and s != State.CYCLONE:
 		samurai.anim.speed_scale = 1.0  # a concentracao mexe na velocidade
 	if state == State.PICKUP and s != State.PICKUP:
@@ -577,7 +581,12 @@ func _state_move(delta: float) -> void:
 	var anim := idle_anim()
 	var anim_speed := 1.0
 	if mag > 0.12:
-		if full_tilt_time > SPRINT_AFTER:
+		if sneaking:
+			speed = FaunaData.SNEAK * clampf(mag / 0.6, 0.4, 1.0)
+			anim = "Crouch_Fwd"
+			anim_speed = speed / FaunaData.SNEAK
+			full_tilt_time = 0.0
+		elif full_tilt_time > SPRINT_AFTER:
 			speed = SPRINT_SPEED
 			anim = "Sprint"
 			anim_speed = 1.0
@@ -602,7 +611,7 @@ func _state_move(delta: float) -> void:
 		samurai.play(anim, 0.18, anim_speed)
 		loco_anim = anim
 	else:
-		samurai.anim.speed_scale = anim_speed if anim == "Walk" else 1.0
+		samurai.anim.speed_scale = anim_speed if anim in ["Walk", "Crouch_Fwd"] else 1.0
 	if not is_on_floor() and velocity.y < -2.0:
 		_start_fall()
 
@@ -727,7 +736,7 @@ func _auto_target(reach := 3.2) -> Vector3:
 	var want := world_dir(move_input)
 	var ref := want.normalized() if want.length() > 0.2 else forward()
 	for t in targets:
-		if not is_instance_valid(t):
+		if not is_instance_valid(t) or quarry(t):
 			continue
 		var d: Vector3 = (t as Node3D).global_position - global_position
 		d.y = 0.0
@@ -2662,7 +2671,7 @@ func _draw_arrow() -> void:
 func _aim_legs(delta: float) -> void:
 	var d := world_dir(move_input)
 	var go := move_input.length() > 0.3
-	var v := d.normalized() * AIM_WALK * clampf(move_input.length(), 0.5, 1.0) if go else Vector3.ZERO
+	var v := d.normalized() * (FaunaData.SNEAK if sneaking else AIM_WALK) * clampf(move_input.length(), 0.5, 1.0) if go else Vector3.ZERO
 	velocity.x = move_toward(velocity.x, v.x, 12.0 * delta)
 	velocity.z = move_toward(velocity.z, v.z, 12.0 * delta)
 	if go:
@@ -2681,6 +2690,11 @@ func _aim_legs(delta: float) -> void:
 		samurai.play("A_Solta", 0.05)
 
 
+## Bicho que nao esta atacando: a mira e os golpes nao vao sozinhos para ele.
+static func quarry(t: Node) -> bool:
+	return t is Beast and not (t as Beast).hostile()
+
+
 func _pick_mark() -> void:
 	# olha para onde a camera aponta e escolhe o melhor alvo (o joystick anda)
 	var look := -cam_basis.z
@@ -2689,7 +2703,7 @@ func _pick_mark() -> void:
 	lock_target = null
 	var low := INF
 	for t: Node3D in targets:
-		if not is_instance_valid(t) or (t is Enemy and (t as Enemy).is_dead()):
+		if not is_instance_valid(t) or (t is Enemy and (t as Enemy).is_dead()) or quarry(t):
 			continue
 		var d := t.global_position - global_position
 		d.y = 0.0
@@ -2706,6 +2720,10 @@ func _pick_mark() -> void:
 
 
 func _bow_way(from: Vector3) -> Vector3:
+	if not is_instance_valid(lock_target) and free_aim.is_valid():
+		var at: Vector3 = free_aim.call()
+		var s := from.distance_to(at) / float(MountedArms.ARROW["speed"])
+		return (at + Vector3.UP * 1.5 * s * s - from).normalized()
 	if not is_instance_valid(lock_target):
 		var c := -cam_basis.z
 		return (c + Vector3.UP * 0.12).normalized()  # a camera olha de cima
@@ -2945,7 +2963,7 @@ func _needs_hands() -> bool:
 
 func _foe_near() -> bool:
 	for t in targets:
-		if is_instance_valid(t) and (t as Node3D).global_position.distance_to(global_position) < FIGHT_NEAR:
+		if is_instance_valid(t) and not quarry(t) and (t as Node3D).global_position.distance_to(global_position) < FIGHT_NEAR:
 			if not (t is Enemy) or (not t.is_dead() and t.is_fighting()):
 				return true
 	return false
