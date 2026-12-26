@@ -161,6 +161,8 @@ static var hall := Rect2(-5.5, -5.5, 11.0, 11.0)  # chao do dojo (sem mapa), par
 
 var style := "ashigaru"
 var data: Dictionary
+var made := {}  # perfil proprio, em vez de um dos STYLES
+var moves := ATTACKS
 var samurai: Samurai
 var player: Node3D  # Player
 var hp := 60.0
@@ -236,6 +238,7 @@ var keep_fighting := false  # chefe com o portao fechado: nunca desiste
 var asleep := false
 var sparring := false  # luta combinada: rende-se em vez de morrer
 var drill := ""  # treino: "hit" so apanha, "guard" so ataca, "fim" acabou
+var yield_at := 0.08  # parte da vida em que se rende
 var soft := 1.0  # quanto do dano ele poe no golpe
 var home := Vector3.ZERO
 var home_facing := 0.0
@@ -251,7 +254,7 @@ var calm_n := 0
 
 
 func _ready() -> void:
-	data = STYLES[style]
+	data = made if not made.is_empty() else STYLES[style]
 	max_hp = data["hp"]
 	hp = max_hp
 	block_chance = data["block"]
@@ -275,6 +278,8 @@ func _ready() -> void:
 	samurai.anims_path = "res://assets/animations/enemy_%s.res" % body
 	if data.has("moves"):
 		samurai.more_anims = "res://assets/animations/enemy_%s.res" % data["moves"]
+	if data.has("lib"):
+		samurai.more_anims = data["lib"]
 	samurai.with_sheath = false  # inimigos andam com a espada na mao
 	samurai.weapon_scale = data["weapon"]
 	if data.has("weapon_path"):
@@ -304,9 +309,9 @@ func _ready() -> void:
 	# mede os cortes ja aqui (fica guardado por estilo), nao no meio da luta
 	for id: String in data["attacks"]:
 		while id != "":
-			if not ATTACKS[id].has("hit") and not ATTACKS[id].has("hits"):
-				samurai.blade_windows(ATTACKS[id]["anim"])
-			id = ATTACKS[id]["next"]
+			if not moves[id].has("hit") and not moves[id].has("hits"):
+				samurai.blade_windows(moves[id]["anim"])
+			id = moves[id]["next"]
 	samurai.play(idle_anim, 0.0)
 	if data.get("ghost", false):
 		samurai.set_ghost(1.0)
@@ -807,7 +812,7 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 func _pick_attack(dist: float) -> String:
 	var options: Array = []
 	for id in data["attacks"]:
-		var a: Dictionary = ATTACKS[id]
+		var a: Dictionary = moves[id]
 		var rng: float = float(a.get("range", a["reach"])) * float(data["scale"])
 		if dist <= rng and (id != "dash" or dist > 2.2) and dist >= float(a.get("min", 0.0)):
 			options.append(id)
@@ -821,7 +826,7 @@ func _pick_attack(dist: float) -> String:
 # ------------------------------------------------------------------ ataque
 
 func _start_attack(id: String) -> void:
-	var a: Dictionary = ATTACKS[id]
+	var a: Dictionary = moves[id]
 	if not counted_attacker:
 		counted_attacker = true
 		attackers += 1
@@ -867,7 +872,7 @@ func _start_attack(id: String) -> void:
 
 
 func _attack_step(to: Vector3, dist: float, delta: float) -> void:
-	var a: Dictionary = ATTACKS[attack_id]
+	var a: Dictionary = moves[attack_id]
 	var t := samurai.anim.current_animation_position
 	var w0: float = windows[0][0] if not windows.is_empty() else 0.0
 	var w1: float = windows.back()[1] if not windows.is_empty() else 0.0
@@ -1078,7 +1083,7 @@ func hit(from_dir: Vector3, power: float) -> bool:
 		combo_timer = 1.5
 	var armor: float = data["armor"]
 	if state == State.ATTACK:
-		armor = maxf(armor, ATTACKS[attack_id].get("armor", 0.0))
+		armor = maxf(armor, moves[attack_id].get("armor", 0.0))
 	var heavy: bool = data.get("heavy", false)
 	if power >= float(data.get("down_power", 2.2)) and power >= armor:
 		_knockdown(dir)
@@ -1111,8 +1116,8 @@ func _damage(amount: float) -> void:
 	if drill != "":
 		damaged.emit(self, amount)
 		return
-	if sparring and hp - amount < max_hp * 0.08:
-		hp = max_hp * 0.08
+	if sparring and (hp - amount < max_hp * yield_at or hp - amount <= 0.0):
+		hp = max_hp * yield_at
 		damaged.emit(self, amount)
 		sparring = false
 		set_drill("fim")

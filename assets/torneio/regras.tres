@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="TourneyRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/torneio/tourney_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+first_day = 5
+every = 5
+open_from = 0.0
+open_until = 0.7
+order = Array[String](["kenjutsu", "corporal", "livre"])
+fee = 20
+prize_k = Array[float]([0.0, 1.75, 3.5, 7.0])
+seconds = Array[float]([90.0, 90.0, 120.0])
+golden_wear = 20.0
+wear_per_second = 0.12
+foe_hp = 150.0
+foe_damage = 1.0
+free_foe_hp = 165.0
+phase_soft = Array[float]([0.8, 0.92, 1.0])
+start_gap = 3.5
+ring = 7.6
+crowd_low = Array[int]([20, 28, 36])
+crowd_high = Array[int]([32, 48, 64])
+stars_low = 2
+stars_high = 4
+react_gap = 2.0

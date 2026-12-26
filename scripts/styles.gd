@@ -75,6 +75,8 @@ const MOVES := {
 
 static var learned: Array[String] = []
 static var style := BASIC
+static var banned: Array[String] = []  # proibido nesta luta do torneio
+static var lent: Array[String] = []  # emprestado so para ela
 static var trying := ""  # licao em curso: da para usar o que ainda nao se sabe
 
 
@@ -98,7 +100,7 @@ static func _static_init() -> void:
 
 
 static func knows(id: String) -> bool:
-	return id in learned or id == trying
+	return (id in learned or id == trying or id in lent) and not id in banned
 
 
 static func learn(id: String) -> void:

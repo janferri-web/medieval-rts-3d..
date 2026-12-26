@@ -735,7 +735,7 @@ func _day(list: VBoxContainer) -> void:
 	list.add_child(head)
 	var clock := func():
 		var m := int(Game.hour * 60.0)
-		head.text = "Dia e noite  —  %02d:%02d" % [m / 60, m % 60]
+		head.text = "Dia %d  —  %02d:%02d" % [Game.day, m / 60, m % 60]
 	clock.call()
 	head.visibility_changed.connect(clock)
 	var row := HBoxContainer.new()
@@ -769,7 +769,10 @@ func _day(list: VBoxContainer) -> void:
 		b.custom_minimum_size = Vector2(140, 64)
 		dress(b, bold, 23, "fino")
 		b.pressed.connect(func():
-			Game.hour = r[1]
+			if game.show and game.show.running():  # nao se foge da noite pela arena
+				game.sound.sfx.ui("ui_deny")
+				return
+			Game.pass_time(r[1])  # hora que ja passou: so amanha
 			(game.valley as Abrigo).cycle.apply()
 			clock.call()
 			game.sound.sfx.ui("ui_accept"))

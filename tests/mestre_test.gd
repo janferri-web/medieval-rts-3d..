@@ -239,7 +239,7 @@ func missions() -> void:
 	Quests.unpack(kept)
 	g.inv_panel.open(true) if g.inv_panel.has_method("open") else g._toggle_inventory()
 	g.inv_panel.show_tab("missoes")
-	check((g.inv_panel.pages["missoes"] as QuestPage).list.get_child_count() == 4, "aba Missoes lista as quatro")
+	check((g.inv_panel.pages["missoes"] as QuestPage).list.get_child_count() == 5, "aba Missoes lista as quatro e o torneio")
 
 
 func run() -> void:
@@ -250,7 +250,7 @@ func run() -> void:
 	root.add_child(g)
 	await frames(30)
 	p = g.player
-	check(g.villagers.size() == 4, "quatro pessoas na vila")
+	check(g.villagers.size() == 5, "cinco pessoas na vila")
 	if part != "missoes":
 		await lessons()
 	if part != "licoes":

@@ -173,4 +173,5 @@ static func board() -> Array:
 	else:
 		var h: Dictionary = HUNTS[hunt]
 		out.append(["guarda", "A estrada do vale", ("Pronto. Volte ao guarda para receber." if hunt_done() else "Bandidos vencidos: %d de %d." % [kills, h["band"].size()]) if hunting else "O guarda do portão precisa de ajuda.", prize(), false])
+	out.append(Tourney.note())
 	return out

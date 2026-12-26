@@ -53,6 +53,8 @@ func _hello(words := "") -> void:
 			_fisher(words)
 		"guarda":
 			_guard(words)
+		"escrivao":
+			game.show.desk.hello(words)
 
 
 func _pick(id: String) -> void:
@@ -62,6 +64,8 @@ func _pick(id: String) -> void:
 		close()
 	elif who.role == "mestre":
 		_pick_master(id)
+	elif who.role == "escrivao":
+		game.show.desk.pick(id)
 	elif id == "duelo":
 		close()
 		game.training.start("duelo", who)

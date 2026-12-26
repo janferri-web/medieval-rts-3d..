@@ -38,6 +38,7 @@ const TSUBA_X := 0.17
 var model: Node3D
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
+var bell_sheath: MeshInstance3D
 var katana: Node3D
 var sheath: Node3D
 var hand_slot: BoneAttachment3D
@@ -93,6 +94,7 @@ func _ready() -> void:
 					lib.add_animation(n, more.get_animation(n))
 	if more_anims != "":
 		var more: AnimationLibrary = load(more_anims)
+		lib = lib.duplicate()  # quem usa o mesmo corpo na rua nao muda
 		for n in more.get_animation_list():
 			if not lib.has_animation(n):
 				lib.add_animation(n, more.get_animation(n))
@@ -231,6 +233,7 @@ func set_arm(id: String) -> void:
 	if katana != sword and katana.get_parent():
 		katana.get_parent().remove_child(katana)
 	arm = id
+	_own_sheath(id == "voz_do_sino")
 	katana = sword
 	set_sword_in_hand(false)  # a katana vai para a bainha
 	if id != Arms.KATANA:
@@ -239,6 +242,25 @@ func set_arm(id: String) -> void:
 		katana = gear[id]
 	tip_x = GRIP_POINT.x - Arms.stat(id, "reach", 0.715)
 	set_sword_in_hand(ready_)
+
+
+## A Voz do Sino tem bainha propria, no lado direito do cinto (a esquerda e da
+## katana de sempre).
+func _own_sheath(on: bool) -> void:
+	if on == (bell_sheath != null):
+		return
+	if not on:
+		bell_sheath.queue_free()
+		bell_sheath = null
+		return
+	bell_sheath = Armory.bell_sheath()
+	bell_sheath.layers |= 2
+	hip_slot.add_child(bell_sheath)
+	var sb := sheath_basis()
+	var kb := Basis(sb.x, -sb.y, -sb.z)
+	# a boca fica onde a guarda encosta quando a lamina entra
+	var at := Transform3D(kb, Vector3(-SHEATH_MOUTH.x - 0.01, SHEATH_MOUTH.y, SHEATH_MOUTH.z - 0.03) - kb * Vector3(TSUBA_X, 0, 0))
+	bell_sheath.transform = at * Transform3D(Basis(Vector3.BACK, PI / 2), GRIP_POINT) * Transform3D(Basis.IDENTITY, Vector3(0, 0.112, 0))
 
 
 func _make_arm(id: String) -> Node3D:

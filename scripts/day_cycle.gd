@@ -110,8 +110,8 @@ func setup(map: Abrigo) -> void:
 
 
 func _process(delta: float) -> void:
-	if Quality.day > 0:
-		Game.hour = fposmod(Game.hour + delta * 24.0 / (Quality.day * 60.0), 24.0)
+	if Quality.day > 0 and not Game.hold_clock:
+		Game.pass_time(Game.hour + delta * 24.0 / (Quality.day * 60.0))
 	wait -= delta
 	if wait <= 0.0:
 		apply()

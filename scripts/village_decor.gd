@@ -1699,8 +1699,8 @@ func rack(k: MeshKit, r: Vector3) -> void:
 
 
 ## Boneco de treino: poste, bracos, corpo de palha e um elmo velho.
-func dummy(p: Vector3, yaw: float) -> void:
-	var k := _kit(p.x, p.z)
+func dummy(p: Vector3, yaw: float, into: MeshKit = null) -> void:
+	var k := into if into else _kit(p.x, p.z)
 	k.xf = Transform3D(Basis(Vector3.UP, yaw), p)
 	k.box(Vector3(0.9, 0.12, 0.14), Vector3(0, 0.06, 0), WOOD.darkened(0.3))
 	k.box(Vector3(0.14, 0.12, 0.9), Vector3(0, 0.06, 0), WOOD.darkened(0.3))
@@ -1949,9 +1949,29 @@ func _training_yard() -> void:
 	var on := func(a: float, r: float) -> Vector3:
 		var p := c + Vector3(sin(a) * r, 0, cos(a) * r)
 		return Vector3(p.x, v.ground(p.x, p.z), p.z)
+	var yard := Node3D.new()  # os bonecos ficam a parte: no torneio dao lugar aos bancos
+	yard.name = "BonecosArena"
+	var yk := MeshKit.new()
+	yk.mat = MapMaterials.village(MapMaterials.build())
+	var before := v.solids.get_child_count()
 	for e: Array in [[0.2, 8.0], [0.75, 9.5], [-0.45, 8.6], [-1.1, 10.0]]:
 		var p: Vector3 = on.call(e[0], e[1])
-		dummy(p, atan2(c.x - p.x, c.z - p.z) + rnd.randf_range(-0.3, 0.3))
+		dummy(p, atan2(c.x - p.x, c.z - p.z) + rnd.randf_range(-0.3, 0.3), yk)
+	var posts := StaticBody3D.new()
+	posts.collision_layer = 1
+	posts.collision_mask = 0
+	yard.add_child(posts)
+	for cs: Node in v.solids.get_children().slice(before):
+		var at_ := (cs as Node3D).transform
+		v.solids.remove_child(cs)
+		posts.add_child(cs)
+		(cs as Node3D).transform = at_
+	var ymi := MeshInstance3D.new()
+	ymi.mesh = yk.mesh()
+	ymi.visibility_range_end = 90.0
+	yard.add_child(ymi)
+	v.add_child(yard)
+	v.set_meta("bonecos_arena", yard)
 	for a: float in [0.05, -1.6, -0.8]:  # cavaletes de armas junto ao muro
 		var p: Vector3 = on.call(a, 12.6)
 		var k := _kit(p.x, p.z)
