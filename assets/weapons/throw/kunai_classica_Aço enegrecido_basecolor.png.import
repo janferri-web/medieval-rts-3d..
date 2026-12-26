@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2gwh4tx00aub"
-path="res://.godot/imported/kunai_classica_Aço enegrecido_basecolor.png-cbe7743bd0454776977b383c016667b8.ctex"
+path.s3tc="res://.godot/imported/kunai_classica_Aço enegrecido_basecolor.png-cbe7743bd0454776977b383c016667b8.s3tc.ctex"
+path.etc2="res://.godot/imported/kunai_classica_Aço enegrecido_basecolor.png-cbe7743bd0454776977b383c016667b8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2061b06a48e8750e76ac9cdf02b88b91"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/throw/kunai_classica_Aço enegrecido_basecolor.png"
-dest_files=["res://.godot/imported/kunai_classica_Aço enegrecido_basecolor.png-cbe7743bd0454776977b383c016667b8.ctex"]
+dest_files=["res://.godot/imported/kunai_classica_Aço enegrecido_basecolor.png-cbe7743bd0454776977b383c016667b8.s3tc.ctex", "res://.godot/imported/kunai_classica_Aço enegrecido_basecolor.png-cbe7743bd0454776977b383c016667b8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

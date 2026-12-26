@@ -538,8 +538,7 @@ const MOON := Vector3(-0.36, 0.3, 0.88)  # onde a lua aparece: por cima do camin
 
 ## Noite de lua cheia: luz fria e fraca, nevoa azulada; o calor vem das tochas.
 func _environment() -> void:
-	var sh := Shader.new()
-	sh.code = SKY
+	var sh := Shaders.of(SKY)
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = sh
 	sky_mat.set_shader_parameter("moon_dir", MOON.normalized())
@@ -1309,8 +1308,12 @@ func _plant(groups: Dictionary, meshes: Dictionary, far_of: Dictionary, flat: Ar
 		add_child(mi)
 		if far_of.has(kind):
 			mi.visibility_range_end = LOD
-			var far_mm := mm.duplicate() as MultiMesh
+			var far_mm := MultiMesh.new()
+			far_mm.transform_format = MultiMesh.TRANSFORM_3D
 			far_mm.mesh = meshes[far_of[kind]]
+			far_mm.instance_count = list.size()
+			for i in list.size():
+				far_mm.set_instance_transform(i, Transform3D(list[i].basis, list[i].origin - center))
 			var far := MultiMeshInstance3D.new()
 			far.multimesh = far_mm
 			far.position = center

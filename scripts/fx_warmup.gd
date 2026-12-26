@@ -18,9 +18,11 @@ func _ready() -> void:
 	WindCyclone.WindSound.prepare()
 	_spawn_all()
 	for i in FRAMES:
+		Diary.mark("desenhando a imagem %d" % (i + 1))
 		_collect(self)
 		await get_tree().process_frame
 	WindCyclone.WindSound.finish()
+	Diary.mark("jogando em " + SaveGame.PLACES.get(Game.map, "?"))
 	for c in get_children():
 		c.queue_free()
 	var tw := create_tween()

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bh57acxllobeu"
-path="res://.godot/imported/katana_gasta_2.png-d35d4e4f4e47a2db0147522d1a6135cd.ctex"
+path.s3tc="res://.godot/imported/katana_gasta_2.png-d35d4e4f4e47a2db0147522d1a6135cd.s3tc.ctex"
+path.etc2="res://.godot/imported/katana_gasta_2.png-d35d4e4f4e47a2db0147522d1a6135cd.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "50470f5ce775243b64d5fd8a1ee3a4f0"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/katana_gasta_2.png"
-dest_files=["res://.godot/imported/katana_gasta_2.png-d35d4e4f4e47a2db0147522d1a6135cd.ctex"]
+dest_files=["res://.godot/imported/katana_gasta_2.png-d35d4e4f4e47a2db0147522d1a6135cd.s3tc.ctex", "res://.godot/imported/katana_gasta_2.png-d35d4e4f4e47a2db0147522d1a6135cd.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7sjsajy7mofc"
-path="res://.godot/imported/general_Image_1.png-11933c3f31083d4881d8662aba6f792e.ctex"
+path.s3tc="res://.godot/imported/general_Image_1.png-11933c3f31083d4881d8662aba6f792e.s3tc.ctex"
+path.etc2="res://.godot/imported/general_Image_1.png-11933c3f31083d4881d8662aba6f792e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a760ab607c4ea39a49e936c11de05b6c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/general/general_Image_1.png"
-dest_files=["res://.godot/imported/general_Image_1.png-11933c3f31083d4881d8662aba6f792e.ctex"]
+dest_files=["res://.godot/imported/general_Image_1.png-11933c3f31083d4881d8662aba6f792e.s3tc.ctex", "res://.godot/imported/general_Image_1.png-11933c3f31083d4881d8662aba6f792e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

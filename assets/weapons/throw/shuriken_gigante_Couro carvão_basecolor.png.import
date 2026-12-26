@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mkg71d666d47"
-path="res://.godot/imported/shuriken_gigante_Couro carvão_basecolor.png-d82303e75992b89f93e2db884b9b6feb.ctex"
+path.s3tc="res://.godot/imported/shuriken_gigante_Couro carvão_basecolor.png-d82303e75992b89f93e2db884b9b6feb.s3tc.ctex"
+path.etc2="res://.godot/imported/shuriken_gigante_Couro carvão_basecolor.png-d82303e75992b89f93e2db884b9b6feb.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aac953e4df3d0d5fe77c3fbe17e022c5"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/throw/shuriken_gigante_Couro carvão_basecolor.png"
-dest_files=["res://.godot/imported/shuriken_gigante_Couro carvão_basecolor.png-d82303e75992b89f93e2db884b9b6feb.ctex"]
+dest_files=["res://.godot/imported/shuriken_gigante_Couro carvão_basecolor.png-d82303e75992b89f93e2db884b9b6feb.s3tc.ctex", "res://.godot/imported/shuriken_gigante_Couro carvão_basecolor.png-d82303e75992b89f93e2db884b9b6feb.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

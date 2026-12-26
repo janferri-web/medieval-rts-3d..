@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbkleblbpt5ll"
-path="res://.godot/imported/dama_Image_2.png-69fec90b5cc6f39391831afe387901ae.ctex"
+path.s3tc="res://.godot/imported/dama_Image_2.png-69fec90b5cc6f39391831afe387901ae.s3tc.ctex"
+path.etc2="res://.godot/imported/dama_Image_2.png-69fec90b5cc6f39391831afe387901ae.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6f954eccca690c7b1e009aaca8b55aa6"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/dama/dama_Image_2.png"
-dest_files=["res://.godot/imported/dama_Image_2.png-69fec90b5cc6f39391831afe387901ae.ctex"]
+dest_files=["res://.godot/imported/dama_Image_2.png-69fec90b5cc6f39391831afe387901ae.s3tc.ctex", "res://.godot/imported/dama_Image_2.png-69fec90b5cc6f39391831afe387901ae.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

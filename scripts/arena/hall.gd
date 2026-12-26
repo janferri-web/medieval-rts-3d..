@@ -85,8 +85,7 @@ func _environment() -> void:
 
 func _floor() -> void:
 	var sm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = FLOOR_SHADER
+	var sh := Shaders.of(FLOOR_SHADER)
 	sm.shader = sh
 	var z := Z0
 	while z < WOOD_END:
@@ -120,8 +119,7 @@ func _solid(size: Vector3, at: Vector3) -> StaticBody3D:
 func _pool() -> void:
 	var stone := _mat(Color(0.3, 0.32, 0.35), 0.85)
 	var tile := ShaderMaterial.new()
-	tile.shader = Shader.new()
-	tile.shader.code = BED
+	tile.shader = Shaders.of(BED)
 	var x0 := POOL.position.x
 	var x1 := POOL.end.x
 	var z0 := POOL.position.y
@@ -163,8 +161,7 @@ func _pool() -> void:
 	pm.size = POOL.size
 	top.mesh = pm
 	var sm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = WATER
+	var sh := Shaders.of(WATER)
 	sm.shader = sh
 	top.material_override = sm
 	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -176,8 +173,7 @@ func _pool() -> void:
 		qm.size = Vector2(0.9 + 0.35 * (i % 3), 4.4)
 		ray.mesh = qm
 		var rm := ShaderMaterial.new()
-		rm.shader = Shader.new()
-		rm.shader.code = SHAFT
+		rm.shader = Shaders.of(SHAFT)
 		rm.set_shader_parameter("seed", i * 1.7)
 		ray.material_override = rm
 		ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

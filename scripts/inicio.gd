@@ -40,7 +40,25 @@ func _ready() -> void:
 		box.add_child(info)
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
 	_choice(box, "Vila", "Começar na vila", "fino", "res://scenes/main.tscn")
+	var said := Diary.start(get_tree())
+	if said != "":
+		_tell(said)
 	_choice(box, "ModoTeste", "Modo Teste (dojo)", "fino", "res://scenes/dojo.tscn")
+
+
+## Relato do jogo que fechou sozinho, no pe da tela, para mandar uma foto.
+func _tell(what: String) -> void:
+	var l := Label.new()
+	l.name = "Relato"
+	l.text = "O jogo fechou sozinho da última vez. Mande uma foto desta tela:\n" + what
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 19)
+	l.add_theme_color_override("font_color", Color(1.0, 0.8, 0.55))
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 14)
+	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
 
 
 func _choice(box: Container, id: String, text: String, how: String, scene: String) -> void:

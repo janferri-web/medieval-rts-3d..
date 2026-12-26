@@ -1367,12 +1367,13 @@ func _oak(cards: int, big: float) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = 77
 	var bark := WOOD.lerp(Color(0.3, 0.26, 0.22, 0.6), 0.6)
-	k.cone(0.42, 0.27, 1.3, Vector3(0, -0.4, 0), bark, 8)
+	var near := cards > 5  # de longe o tronco e um traco e os galhos nem se veem
+	k.cone(0.42, 0.27, 1.3, Vector3(0, -0.4, 0), bark, 8 if near else 3)
 	k.xf = Transform3D(Basis(Vector3.BACK, 0.16), Vector3(0, 0.85, 0))
-	k.cone(0.27, 0.19, 1.3, Vector3.ZERO, bark, 7)
+	k.cone(0.27, 0.19, 1.3, Vector3.ZERO, bark, 7 if near else 3)
 	k.xf = Transform3D.IDENTITY
 	var puffs := [Vector3(0, 4.4, 0), Vector3(1.7, 3.6, 0.4), Vector3(-1.6, 3.8, 0.7), Vector3(0.3, 3.5, -1.7), Vector3(-0.5, 3.4, 1.8), Vector3(0.9, 4.8, -0.6), Vector3(-1.0, 4.7, -0.8)]
-	for p: Vector3 in puffs:
+	for p: Vector3 in puffs if near else puffs.slice(0, 1):
 		var from := Vector3(-0.2, 1.9, 0)
 		var d := p - from
 		k.xf = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())), from)

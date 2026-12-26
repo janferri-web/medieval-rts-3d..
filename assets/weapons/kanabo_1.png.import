@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dx2gpvlcf2ts4"
-path="res://.godot/imported/kanabo_1.png-683799408f2d621d12415adf609f5159.ctex"
+path.s3tc="res://.godot/imported/kanabo_1.png-683799408f2d621d12415adf609f5159.s3tc.ctex"
+path.etc2="res://.godot/imported/kanabo_1.png-683799408f2d621d12415adf609f5159.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6d00f50433b9e48cd108c7ab8c2a871b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/kanabo_1.png"
-dest_files=["res://.godot/imported/kanabo_1.png-683799408f2d621d12415adf609f5159.ctex"]
+dest_files=["res://.godot/imported/kanabo_1.png-683799408f2d621d12415adf609f5159.s3tc.ctex", "res://.godot/imported/kanabo_1.png-683799408f2d621d12415adf609f5159.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

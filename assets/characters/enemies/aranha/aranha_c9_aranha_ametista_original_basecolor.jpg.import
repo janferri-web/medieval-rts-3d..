@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq7gv1yk78loq"
-path="res://.godot/imported/aranha_c9_aranha_ametista_original_basecolor.jpg-3bf3cc7ec013a000f6f4f81add784beb.ctex"
+path.s3tc="res://.godot/imported/aranha_c9_aranha_ametista_original_basecolor.jpg-3bf3cc7ec013a000f6f4f81add784beb.s3tc.ctex"
+path.etc2="res://.godot/imported/aranha_c9_aranha_ametista_original_basecolor.jpg-3bf3cc7ec013a000f6f4f81add784beb.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6c9ee354b76b889b961472984dfcbae2"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/aranha/aranha_c9_aranha_ametista_original_basecolor.jpg"
-dest_files=["res://.godot/imported/aranha_c9_aranha_ametista_original_basecolor.jpg-3bf3cc7ec013a000f6f4f81add784beb.ctex"]
+dest_files=["res://.godot/imported/aranha_c9_aranha_ametista_original_basecolor.jpg-3bf3cc7ec013a000f6f4f81add784beb.s3tc.ctex", "res://.godot/imported/aranha_c9_aranha_ametista_original_basecolor.jpg-3bf3cc7ec013a000f6f4f81add784beb.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

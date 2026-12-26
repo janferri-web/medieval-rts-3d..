@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf2orn0lru71n"
-path="res://.godot/imported/conselheiro_c9_conselheiro_original_normal.png-e3dd199cff0b1543e3982c10e63c43a5.ctex"
+path.s3tc="res://.godot/imported/conselheiro_c9_conselheiro_original_normal.png-e3dd199cff0b1543e3982c10e63c43a5.s3tc.ctex"
+path.etc2="res://.godot/imported/conselheiro_c9_conselheiro_original_normal.png-e3dd199cff0b1543e3982c10e63c43a5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3f33ebfd8e8a417352e344636633156b"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/conselheiro/conselheiro_c9_conselheiro_original_normal.png"
-dest_files=["res://.godot/imported/conselheiro_c9_conselheiro_original_normal.png-e3dd199cff0b1543e3982c10e63c43a5.ctex"]
+dest_files=["res://.godot/imported/conselheiro_c9_conselheiro_original_normal.png-e3dd199cff0b1543e3982c10e63c43a5.s3tc.ctex", "res://.godot/imported/conselheiro_c9_conselheiro_original_normal.png-e3dd199cff0b1543e3982c10e63c43a5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

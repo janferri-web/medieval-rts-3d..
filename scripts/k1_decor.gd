@@ -111,8 +111,7 @@ func _init(v: Valley, at: Transform3D) -> void:
 static func _dress(base: BaseMaterial3D) -> ShaderMaterial:
 	if not _mats.has(base):
 		if not _shader:
-			_shader = Shader.new()
-			_shader.code = INSIDE
+			_shader = Shaders.of(INSIDE)
 		var m := ShaderMaterial.new()
 		m.shader = _shader
 		m.set_shader_parameter("tex", base.albedo_texture)

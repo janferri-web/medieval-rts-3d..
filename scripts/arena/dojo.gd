@@ -98,8 +98,7 @@ func _floor() -> void:
 	pm.size = Vector2(SIZE, SIZE)
 	mi.mesh = pm
 	var sm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = FLOOR_SHADER
+	var sh := Shaders.of(FLOOR_SHADER)
 	sm.shader = sh
 	mi.material_override = sm
 	add_child(mi)

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://p2u8ashoxep5"
-path="res://.godot/imported/conselheiro_c9_conselheiro_original_basecolor.jpg-1eb45dfba6ebd87f7c3aaed9528f9c47.ctex"
+path.s3tc="res://.godot/imported/conselheiro_c9_conselheiro_original_basecolor.jpg-1eb45dfba6ebd87f7c3aaed9528f9c47.s3tc.ctex"
+path.etc2="res://.godot/imported/conselheiro_c9_conselheiro_original_basecolor.jpg-1eb45dfba6ebd87f7c3aaed9528f9c47.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "145c01ffe4b95743ff358e9371fc751c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/conselheiro/conselheiro_c9_conselheiro_original_basecolor.jpg"
-dest_files=["res://.godot/imported/conselheiro_c9_conselheiro_original_basecolor.jpg-1eb45dfba6ebd87f7c3aaed9528f9c47.ctex"]
+dest_files=["res://.godot/imported/conselheiro_c9_conselheiro_original_basecolor.jpg-1eb45dfba6ebd87f7c3aaed9528f9c47.s3tc.ctex", "res://.godot/imported/conselheiro_c9_conselheiro_original_basecolor.jpg-1eb45dfba6ebd87f7c3aaed9528f9c47.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3dgemr3lam4e"
-path="res://.godot/imported/ashigaru_Image_1.png-61f4ea2109acd90b72cbc3aba1e78dab.ctex"
+path.s3tc="res://.godot/imported/ashigaru_Image_1.png-61f4ea2109acd90b72cbc3aba1e78dab.s3tc.ctex"
+path.etc2="res://.godot/imported/ashigaru_Image_1.png-61f4ea2109acd90b72cbc3aba1e78dab.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4d2b51b2c3c70f14faf605ce490434f7"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/ashigaru/ashigaru_Image_1.png"
-dest_files=["res://.godot/imported/ashigaru_Image_1.png-61f4ea2109acd90b72cbc3aba1e78dab.ctex"]
+dest_files=["res://.godot/imported/ashigaru_Image_1.png-61f4ea2109acd90b72cbc3aba1e78dab.s3tc.ctex", "res://.godot/imported/ashigaru_Image_1.png-61f4ea2109acd90b72cbc3aba1e78dab.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

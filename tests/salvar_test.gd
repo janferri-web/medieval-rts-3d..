@@ -45,10 +45,19 @@ func text(g: Game, id: String) -> String:
 
 func _initialize() -> void:
 	SaveGame.path = FILE
+	Diary.path = "user://teste_andamento.txt"
 	clean()
+	# da ultima vez fechou sozinho: a tela inicial conta onde parou
+	Diary._note = "montando a vila: _decor"
+	Diary._write("aberto")
 	await home()
+	var said := current_scene.find_child("Relato", true, false) as Label
+	check(said != null and said.text.contains("montando a vila: _decor"), "relato do jogo que fechou sozinho")
+	await home()
+	check(current_scene.find_child("Relato", true, false) == null, "o relato aparece uma vez so")
 	check(btn("Continuar") == null and btn("Jogar").text == "Jogar", "sem jogo salvo: so Jogar")
 	var g := await press("Vila")
+	check(FileAccess.get_file_as_string(Diary.path).contains("jogando em Rocca Bellavalle"), "anota onde o jogo esta")
 	check(g.valley is Abrigo and g.life != null and g.player.is_on_floor(), "comeca direto na vila, com cavalos e peixes")
 	await home()
 	g = await press("Jogar")
@@ -70,6 +79,7 @@ func _initialize() -> void:
 	Materials.have[Materials.PEARL] = 1
 	Materials.found["templo"] = true
 	g.player.equip("kunai_classica")
+	Purse.unpack({"coins": 321, "edge": 2, "bow": true, "fire": 7, "fish": {"carpa": 2, "baleia": 5}, "goods": {"elmo": 1}})
 	# passa para a vila levando tudo
 	g._travel("abrigo", "")
 	await steps(60)
@@ -157,7 +167,7 @@ func _initialize() -> void:
 	# partida nova: zera, e so troca o salvo com dois toques
 	await home()
 	g = await press("Jogar")
-	check(Arms.owned == [Arms.KATANA] and Arms.wielded == Arms.KATANA and Materials.have.is_empty() and Game.taken.is_empty() and not g.encounters.boss_dead, "novo jogo comeca do zero")
+	check(Arms.owned == [Arms.KATANA] and Arms.wielded == Arms.KATANA and Materials.have.is_empty() and Purse.coins == 0 and Purse.edge == 0 and Game.taken.is_empty() and not g.encounters.boss_dead, "novo jogo comeca do zero")
 	check(FileAccess.get_file_as_string(FILE) == whole, "novo jogo nao mexe no salvo")
 	g._toggle_inventory()
 	g.inv_panel.show_tab("salvar")
@@ -190,5 +200,6 @@ func restored(g: Game, stood: Vector3, how: String) -> void:
 	check(g.valley is Abrigo and p.global_position.distance_to(stood) < 0.5, "%s: mesmo lugar" % how, "%s / %s" % [p.global_position, stood])
 	check(absf(p.facing - 1.2) < 0.05 and absf(Game.hour - 21.5) < 0.1, "%s: olhar e hora" % how, Game.hour)
 	check(absf(p.hp - 57.0) < 0.5 and p.essence >= 32.9 and g.remedies == 4 and g.controls.heal_count == 4, "%s: vida, essencia, ervas" % how, [p.hp, p.essence, g.remedies])
+	check(Purse.coins == 321 and Purse.edge == 2 and Purse.bow and not Purse.lance and Purse.fire == 7 and Purse.fish == {"carpa": 2} and Purse.goods == {"elmo": 1}, "%s: moedas, melhorias e bolsa" % how, Purse.pack())
 	check(p.ammo["kunai_classica"] == 3 and p.equipped == "kunai_classica", "%s: arremessaveis" % how)
 	check(Arms.has(Arms.LION_AXE) and Arms.wielded == Arms.LION_AXE and Materials.count(Materials.PEARL) == 1 and Materials.found.has("templo"), "%s: machado e perola" % how)

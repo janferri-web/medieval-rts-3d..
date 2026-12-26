@@ -517,8 +517,7 @@ static func _shader(id: String, code: String) -> ShaderMaterial:
 		code = FLAT_RIVER if id == "rio" else code.strip_edges().trim_suffix("}") + "	ROUGHNESS = 1.0;\n	SPECULAR = 0.0;\n}\n"
 	var key := "%s_%d" % [id, stage]
 	if not _cache.has(key):
-		var sh := Shader.new()
-		sh.code = code
+		var sh := Shaders.of(code)
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		if stage == 2 and TONES.has(id):

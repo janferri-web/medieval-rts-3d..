@@ -148,10 +148,8 @@ func _ready() -> void:
 
 func _spiral_mat(add: bool) -> ShaderMaterial:
 	if _shader_mix == null:
-		_shader_mix = Shader.new()
-		_shader_mix.code = SPIRAL_SHADER.replace("BLEND_MODE", "blend_mix")
-		_shader_add = Shader.new()
-		_shader_add.code = SPIRAL_SHADER.replace("BLEND_MODE", "blend_add")
+		_shader_mix = Shaders.of(SPIRAL_SHADER.replace("BLEND_MODE", "blend_mix"))
+		_shader_add = Shaders.of(SPIRAL_SHADER.replace("BLEND_MODE", "blend_add"))
 	var m := ShaderMaterial.new()
 	m.shader = _shader_add if add else _shader_mix
 	m.set_shader_parameter("height", HEIGHT)

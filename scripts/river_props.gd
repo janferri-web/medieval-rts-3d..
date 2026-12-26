@@ -221,8 +221,7 @@ static func mesh(id: String) -> Mesh:
 
 static func material(id: String, code: String, tex: String, set_to: Dictionary = {}) -> ShaderMaterial:
 	if not _mat.has(id):
-		var sh := Shader.new()
-		sh.code = code
+		var sh := Shaders.of(code)
 		var m := ShaderMaterial.new()
 		m.shader = sh
 		if tex != "":

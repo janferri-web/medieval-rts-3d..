@@ -256,6 +256,7 @@ func _ready() -> void:
 	loco_anim = "Sword_Idle"
 	riding = Riding.new(self)
 	refill()
+	wear_edge()
 
 
 func _build_orb() -> void:
@@ -2252,9 +2253,14 @@ func _check_hits(power: float) -> void:
 				break
 
 
+## A katana mostra o que a forja ja fez nela.
+func wear_edge() -> void:
+	Purse.dress(samurai.katana, Purse.edge)
+
+
 ## Entrega o golpe ao alvo; se ele defender, a espada quica.
 func _deliver(t: Node, dir: Vector3, power: float) -> void:
-	var p := power * (2.0 if crit_attack else 1.0)
+	var p := power * (2.0 if crit_attack else 1.0) * float(Purse.EDGE[Purse.edge])
 	if t.hit(dir, p):
 		_on_hit(t, p)
 	else:

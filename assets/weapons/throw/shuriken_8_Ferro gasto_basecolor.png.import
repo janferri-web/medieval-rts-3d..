@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bluu833h14pg6"
-path="res://.godot/imported/shuriken_8_Ferro gasto_basecolor.png-88d8901d4282b8bd7de511e8a79794e3.ctex"
+path.s3tc="res://.godot/imported/shuriken_8_Ferro gasto_basecolor.png-88d8901d4282b8bd7de511e8a79794e3.s3tc.ctex"
+path.etc2="res://.godot/imported/shuriken_8_Ferro gasto_basecolor.png-88d8901d4282b8bd7de511e8a79794e3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cd509e16254b395a90cd509a459dfb4f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/throw/shuriken_8_Ferro gasto_basecolor.png"
-dest_files=["res://.godot/imported/shuriken_8_Ferro gasto_basecolor.png-88d8901d4282b8bd7de511e8a79794e3.ctex"]
+dest_files=["res://.godot/imported/shuriken_8_Ferro gasto_basecolor.png-88d8901d4282b8bd7de511e8a79794e3.s3tc.ctex", "res://.godot/imported/shuriken_8_Ferro gasto_basecolor.png-88d8901d4282b8bd7de511e8a79794e3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

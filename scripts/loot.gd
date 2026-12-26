@@ -33,7 +33,7 @@ func _ready() -> void:
 	_build()
 	if look == "perola":
 		return  # nada denuncia a perola no jarro
-	mark = Highlight.attach(self, look if look not in ["arma", "unica"] else id)
+	mark = Highlight.attach(self, look if look not in ["arma", "unica", "venda"] else id)
 	if secret:
 		mark.light(false)
 
@@ -41,6 +41,12 @@ func _ready() -> void:
 func _build() -> void:
 	if look == "erva":
 		lid = _herb()
+		return
+	if look == "venda":
+		lid = Goods.lying(id)
+		add_child(lid)
+		for mi: MeshInstance3D in lid.find_children("*", "MeshInstance3D", true, false):
+			mi.visibility_range_end = 30.0
 		return
 	if look == "unica":
 		secret = true
@@ -170,6 +176,8 @@ func in_hand() -> Node3D:
 		return Arms.axe()
 	if Materials.ITEMS.has(id):
 		return Materials.model(id)
+	if Goods.ITEMS.has(id):
+		return Goods.lying(id)
 	return Throwables.model(id)
 
 
@@ -240,7 +248,7 @@ func open() -> void:
 	if opened:
 		return
 	opened = true
-	if look in ["erva", "arma", "unica", "perola"]:
+	if look in ["erva", "arma", "unica", "perola", "venda"]:
 		visible = false
 		return
 	if look == "pote":

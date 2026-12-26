@@ -90,6 +90,30 @@ func setup(map: Abrigo) -> void:
 	add_child(beasts)
 	_animals()
 	beasts.visible = false
+	_sort_sunk.call_deferred()
+
+
+## O que fica todo debaixo d'agua: visto de fora, a agua escura cobre logo.
+var sunk: Array[GeometryInstance3D] = []
+var dry := false
+
+func _sort_sunk() -> void:
+	for n: Node in find_children("*", "GeometryInstance3D", true, false):
+		var m := n as GeometryInstance3D
+		if beasts.is_ancestor_of(m) or m.visibility_range_end <= 0.0 or m.visibility_range_begin > 0.0:
+			continue
+		if (m.global_transform * m.get_aabb()).end.y < -0.35:
+			m.set_meta("sombra", m.cast_shadow)
+			sunk.append(m)
+
+
+## Fora da agua, o fundo do rio aparece ate a metade da distancia e sem sombra.
+func _set_dry(on: bool) -> void:
+	dry = on
+	for m in sunk:
+		m.set_meta("corte", 0.55 if on else 1.0)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else m.get_meta("sombra")
+		Quality.reach(m)
 
 
 # ------------------------------------------------------------------ pecas paradas
@@ -410,6 +434,8 @@ func _process(delta: float) -> void:
 		return
 	var c := cam.global_position
 	var dt := minf(delta, 0.05)
+	if (c.y > 0.0) != dry and not sunk.is_empty():
+		_set_dry(c.y > 0.0)
 	temple.visible = Vector2(c.x - Abrigo.RUIN.x, c.z - Abrigo.RUIN.y).length() < 34.0 and c.y < 12.0
 	if temple.visible:
 		_swim_silver(temple_fish, dt, _hero())

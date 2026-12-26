@@ -515,8 +515,7 @@ func _init(cave: Caverna) -> void:
 ## A pedra nova vai para os dois ambientes e para os vizinhos que encostam
 ## neles; longe dali ela desenha a pedra antiga.
 func _materials() -> void:
-	var sh := Shader.new()
-	sh.code = ROCK
+	var sh := Shaders.of(ROCK)
 	stone = ShaderMaterial.new()
 	stone.shader = sh
 	stone.set_shader_parameter("tex_color", load(MapMaterials.DIR + "map_color.webp"))
@@ -784,13 +783,11 @@ func _c2() -> void:
 	rng.seed = 2202
 	# agua e queda com movimento, no lugar das chapas lisas
 	var water := ShaderMaterial.new()
-	water.shader = Shader.new()
-	water.shader.code = WATER
+	water.shader = Shaders.of(WATER)
 	water.set_shader_parameter("fall", FALL)
 	v.pools[0].material_override = water
 	var cascade := ShaderMaterial.new()
-	cascade.shader = Shader.new()
-	cascade.shader.code = CASCADE
+	cascade.shader = Shaders.of(CASCADE)
 	var fall := v.falls[0] as MeshInstance3D
 	var quad := fall.mesh.duplicate() as QuadMesh
 	quad.subdivide_width = 8
@@ -840,8 +837,7 @@ func _c2() -> void:
 		var p := _shore(deg_to_rad(rng.randf_range(-60.0, 130.0)), rng.randf_range(-0.15, 0.5))
 		slabs.append(_rock_at(rng, p, rng.randf_range(0.04, 0.12)))
 	var leaf := ShaderMaterial.new()
-	leaf.shader = Shader.new()
-	leaf.shader.code = LEAF
+	leaf.shader = Shaders.of(LEAF)
 	_c2_rich(rng, leaf, slabs, ferns, tufts)
 	_scatter("c2_lajes", _pebble(), slabs, loose, 60.0, BIT)
 	_scatter("c2_samambaias", _fern(), ferns, leaf, 55.0, BIT)
@@ -1326,8 +1322,7 @@ func _c3() -> void:
 	cracks[0] = seam + Vector3(-1.4, -0.45, 0.0)
 	cracks[1] = seam + Vector3(1.4, 0.55, 0.0)
 	var violet := ShaderMaterial.new()
-	violet.shader = Shader.new()
-	violet.shader.code = CRYSTAL
+	violet.shader = Shaders.of(CRYSTAL)
 	var gems: Array = []
 	var seats: Array = []  # pedra de onde cada cacho brota
 	# cachos: [ao longo da parede, altura, maior cristal]
@@ -1594,8 +1589,7 @@ func _formations(rng: RandomNumberGenerator, o: Dictionary) -> Array:
 
 func _still_water(mesh: MeshInstance3D) -> void:
 	var water := ShaderMaterial.new()
-	water.shader = Shader.new()
-	water.shader.code = WATER
+	water.shader = Shaders.of(WATER)
 	water.set_shader_parameter("fall", Vector2(9999, 9999))
 	water.set_shader_parameter("bright", 0.22)
 	mesh.material_override = water
@@ -1662,8 +1656,7 @@ func _c4() -> void:
 	for i in [1, 2]:
 		_still_water(v.pools[i])
 	var gem := ShaderMaterial.new()
-	gem.shader = Shader.new()
-	gem.shader.code = CRYSTAL
+	gem.shader = Shaders.of(CRYSTAL)
 	var dark := loose.duplicate() as ShaderMaterial
 	dark.set_shader_parameter("lift", 0.7)
 	rock_mats.append(dark)
@@ -1916,8 +1909,7 @@ func _c5() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5505
 	var mason := ShaderMaterial.new()
-	mason.shader = Shader.new()
-	mason.shader.code = MASONRY
+	mason.shader = Shaders.of(MASONRY)
 	v.prison_mesh.material_override = mason
 	var back := func(x: float, side: float, h: float) -> Vector3:  # parede do fundo da cela
 		return hit(Vector3(x, Y + h, 50.0 + side * 7.6), Vector3(0, 0, side), 6.0)
@@ -1947,8 +1939,7 @@ func _c5() -> void:
 	_put("c5_coletor", Transform3D(Basis(Vector3.UP, 2.4).scaled(Vector3.ONE * 0.68), at - Vector3.UP * 0.02), BIT)
 	v._solid_round(at, 0.3, 1.2)
 	var pulse := ShaderMaterial.new()
-	pulse.shader = Shader.new()
-	pulse.shader.code = PULSE
+	pulse.shader = Shaders.of(PULSE)
 	var route: Array = [at + Vector3(0.3, 0.02, 0.05)]
 	for k in 8:  # sobe encostada na rocha ate a junta
 		var p: Vector3 = wall_x.call(cz + 0.45, at.x, 1.0, 0.04 + k * 0.19)
@@ -2265,8 +2256,7 @@ func _c7() -> void:
 
 func _timber(mesh: MeshInstance3D) -> void:
 	var wood := ShaderMaterial.new()
-	wood.shader = Shader.new()
-	wood.shader.code = TIMBER
+	wood.shader = Shaders.of(TIMBER)
 	var old := mesh.mesh.surface_get_material(0) as ShaderMaterial
 	wood.set_shader_parameter("tex_color", old.get_shader_parameter("tex_color"))
 	wood.set_shader_parameter("tex_normal", old.get_shader_parameter("tex_normal"))
@@ -2282,19 +2272,16 @@ func _c8() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8808
 	var water := ShaderMaterial.new()
-	water.shader = Shader.new()
-	water.shader.code = DEEP_WATER
+	water.shader = Shaders.of(DEEP_WATER)
 	v.lake_mesh.material_override = water
 	_timber(v.deck_mesh)
 	var cascade := ShaderMaterial.new()
-	cascade.shader = Shader.new()
-	cascade.shader.code = CASCADE
+	cascade.shader = Shaders.of(CASCADE)
 	for i in range(1, v.falls.size()):
 		v.falls[i].material_override = cascade
 	# tres coletores pequenos, ja meio tomados pela pedra, com fios para o teto
 	var net := ShaderMaterial.new()
-	net.shader = Shader.new()
-	net.shader.code = NET
+	net.shader = Shaders.of(NET)
 	var crust := stone.duplicate() as ShaderMaterial
 	crust.set_shader_parameter("tint", Vector3(1.9, 1.85, 1.75))
 	crust.set_shader_parameter("soil_on", 0.0)
@@ -2426,8 +2413,7 @@ func _solid_at(at: Vector3, size: Vector3) -> void:
 
 func _mason() -> ShaderMaterial:
 	var mason := ShaderMaterial.new()
-	mason.shader = Shader.new()
-	mason.shader.code = MASONRY
+	mason.shader = Shaders.of(MASONRY)
 	mason.set_shader_parameter("arena", Caverna.ARENA)
 	return mason
 
@@ -2473,8 +2459,7 @@ func _c9() -> void:
 	_mesh_at("c9_conselheiro_2", band, Transform3D(Basis(Vector3.RIGHT, -0.07), boss + Vector3(0.295, 0.82, 0.045)), BIT, _plain(Color(0.45, 0.30, 0.12), 0.35, 0.85))
 	# o mesmo compasso da linha de C5, no antebraco enfaixado
 	var pulse := ShaderMaterial.new()
-	pulse.shader = Shader.new()
-	pulse.shader.code = PULSE
+	pulse.shader = Shaders.of(PULSE)
 	var arm := SurfaceTool.new()
 	arm.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_ribbon(arm, [boss + Vector3(-0.305, 1.13, 0.035), boss + Vector3(-0.318, 1.03, 0.06), boss + Vector3(-0.322, 0.95, 0.085)], 0.018)
@@ -2576,8 +2561,7 @@ func _c9() -> void:
 		_put("c9_estandarte", Transform3D(face.scaled_local(Vector3.ONE * float(e[1])), at), BIT, "c9_estandarte_%d" % int(e[0]))
 	# ametista brotando no pe dos quatro pilares da moldura
 	var gem := ShaderMaterial.new()
-	gem.shader = Shader.new()
-	gem.shader.code = CRYSTAL
+	gem.shader = Shaders.of(CRYSTAL)
 	var gems: Array = []
 	for deg: float in [75.0, 105.0, 255.0, 285.0]:
 		var a := deg_to_rad(deg)
@@ -2690,8 +2674,7 @@ func _c12() -> void:
 	rng.seed = 1212
 	var ground := v.ground(0, -134)
 	var mark := ShaderMaterial.new()
-	mark.shader = Shader.new()
-	mark.shader.code = RELIEF
+	mark.shader = Shaders.of(RELIEF)
 	mark.set_shader_parameter("mark", load(DIR + "c9_simbolo.png"))
 	var plate := QuadMesh.new()
 	plate.size = Vector2(1.3, 2.17)
@@ -2883,8 +2866,7 @@ func _c13() -> void:
 	gold.emission_enabled = true
 	gold.emission = Color(0.07, 0.045, 0.01)
 	var gem := ShaderMaterial.new()
-	gem.shader = Shader.new()
-	gem.shader.code = CRYSTAL
+	gem.shader = Shaders.of(CRYSTAL)
 	var silk := _plain(Color(0.46, 0.45, 0.41), 0.6)
 	silk.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mats := {"po": _patch_mat(1.0), "po_violeta": _patch_mat(0.5), "ferrugem": _patch_mat(0.75), "agua": _patch_mat(0.08), "fios": silk}

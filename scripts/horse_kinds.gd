@@ -104,8 +104,7 @@ static func model(kind: String) -> Node3D:
 	var mi: MeshInstance3D = root.find_children("*", "MeshInstance3D", true, false)[0]
 	var base := mi.get_active_material(0) as BaseMaterial3D
 	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = CODE
+		_shader = Shaders.of(CODE)
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	m.set_shader_parameter("cor", base.albedo_texture)

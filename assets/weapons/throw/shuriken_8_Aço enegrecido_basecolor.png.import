@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://x8h5sdnmcly1"
-path="res://.godot/imported/shuriken_8_Aço enegrecido_basecolor.png-4f53715e89acb8f4f24ee5c9a32a2b77.ctex"
+path.s3tc="res://.godot/imported/shuriken_8_Aço enegrecido_basecolor.png-4f53715e89acb8f4f24ee5c9a32a2b77.s3tc.ctex"
+path.etc2="res://.godot/imported/shuriken_8_Aço enegrecido_basecolor.png-4f53715e89acb8f4f24ee5c9a32a2b77.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2061b06a48e8750e76ac9cdf02b88b91"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/throw/shuriken_8_Aço enegrecido_basecolor.png"
-dest_files=["res://.godot/imported/shuriken_8_Aço enegrecido_basecolor.png-4f53715e89acb8f4f24ee5c9a32a2b77.ctex"]
+dest_files=["res://.godot/imported/shuriken_8_Aço enegrecido_basecolor.png-4f53715e89acb8f4f24ee5c9a32a2b77.s3tc.ctex", "res://.godot/imported/shuriken_8_Aço enegrecido_basecolor.png-4f53715e89acb8f4f24ee5c9a32a2b77.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

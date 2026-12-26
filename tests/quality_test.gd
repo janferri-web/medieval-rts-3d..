@@ -41,6 +41,19 @@ func run() -> void:
 	Quality.level = Quality.ALTA
 	Quality.apply(root, g.valley)
 	check(ranges(g) == full and root.scaling_3d_scale == 1.0 and Engine.max_fps == 0, "voltar para alta devolve tudo")
+	# automatica: aperta quando o aparelho nao acompanha, volta quando sobra
+	Quality.level = Quality.AUTOMATICA
+	Quality.apply(root, g.valley)
+	var s0 := root.scaling_3d_scale
+	for i in 200:
+		Quality.tune(root, 1.0 / 30.0)
+	var s1 := root.scaling_3d_scale
+	check(s1 < s0 - 0.2 and s1 >= Quality.LOW, "automatica: lento, a imagem 3D diminui (%.2f -> %.2f)" % [s0, s1])
+	for i in 60 * 400:
+		Quality.tune(root, 1.0 / 60.0)
+	check(root.scaling_3d_scale > s1 + 0.1 and root.scaling_3d_scale <= s0, "automatica: folgado, volta a crescer (%.2f)" % root.scaling_3d_scale)
+	Quality.level = Quality.ALTA
+	Quality.apply(root, g.valley)
 	# contas do medidor
 	var d := Meter.blank()
 	for i in 98:

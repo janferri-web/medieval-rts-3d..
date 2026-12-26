@@ -17,15 +17,10 @@ static func disc(radius: float, code: String) -> MeshInstance3D:
 	return mi
 
 
-static var _shaders := {}
 
 
 static func _shader(code: String) -> Shader:
-	if not _shaders.has(code):
-		var s := Shader.new()
-		s.code = code
-		_shaders[code] = s
-	return _shaders[code]
+	return Shaders.of(code)
 
 
 const WEB_CODE := """

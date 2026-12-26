@@ -84,6 +84,8 @@ var panes: StandardMaterial3D  # janelas acesas
 var panes_mesh: MeshInstance3D
 var smokes: Array = []  # [material, cor de dia]
 var wait := 0.0
+var painted := -99.0  # hora em que o ceu foi pintado
+var sun_sky := false
 
 
 func setup(map: Abrigo) -> void:
@@ -94,14 +96,12 @@ func setup(map: Abrigo) -> void:
 			env = c.environment
 		elif c is DirectionalLight3D:
 			sun = c
-	var sh := Shader.new()
-	sh.code = SKY
+	var sh := Shaders.of(SKY)
 	mat.shader = sh
 	mat.set_shader_parameter("moon_dir", MOON_SKY.normalized())
 	var sky := Sky.new()
 	sky.sky_material = mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	sky.radiance_size = Sky.RADIANCE_SIZE_64  # refeito de tempos em tempos: tem de ser leve
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -171,13 +171,17 @@ func apply() -> void:
 		inside = 1.0
 	env.ambient_light_color = (k[5] as Color).lerp(Color(0.9, 0.84, 0.78), inside * night)
 	env.ambient_light_energy = lerpf(k[6], maxf(k[6], 0.5), inside)
-	mat.set_shader_parameter("top", k[1])
-	mat.set_shader_parameter("low", k[2])
-	mat.set_shader_parameter("sun_dir", toward)
-	mat.set_shader_parameter("sun_col", k[3] if day else Color(1.0, 0.45, 0.25))
-	mat.set_shader_parameter("sun_up", smoothstep(RISE - 0.3, RISE + 0.3, h) * (1.0 - smoothstep(SET - 0.2, SET + 0.4, h)))
-	mat.set_shader_parameter("night", night)
-	mat.set_shader_parameter("drift", h * 0.35)
+	# mexer no ceu refaz os reflexos dele: de 2 em 2 segundos basta
+	if absf(h - painted) > 0.034 * 24.0 / maxf(Quality.day, 1.0) or sun_sky != day:
+		painted = h
+		sun_sky = day
+		mat.set_shader_parameter("top", k[1])
+		mat.set_shader_parameter("low", k[2])
+		mat.set_shader_parameter("sun_dir", toward)
+		mat.set_shader_parameter("sun_col", k[3] if day else Color(1.0, 0.45, 0.25))
+		mat.set_shader_parameter("sun_up", smoothstep(RISE - 0.3, RISE + 0.3, h) * (1.0 - smoothstep(SET - 0.2, SET + 0.4, h)))
+		mat.set_shader_parameter("night", night)
+		mat.set_shader_parameter("drift", h * 0.35)
 	var haze: Color = k[7]
 	var den: float = k[8]
 	v.daylight = lerpf(1.0, 0.3, night)

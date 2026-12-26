@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c07021hs84ee1"
-path="res://.godot/imported/guerra_rm.jpg-1636cee2418184a29c80d86b81019561.ctex"
+path.s3tc="res://.godot/imported/guerra_rm.jpg-1636cee2418184a29c80d86b81019561.s3tc.ctex"
+path.etc2="res://.godot/imported/guerra_rm.jpg-1636cee2418184a29c80d86b81019561.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "49d515b83b73f679a3b3b1c11c16f98e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/horses/guerra_rm.jpg"
-dest_files=["res://.godot/imported/guerra_rm.jpg-1636cee2418184a29c80d86b81019561.ctex"]
+dest_files=["res://.godot/imported/guerra_rm.jpg-1636cee2418184a29c80d86b81019561.s3tc.ctex", "res://.godot/imported/guerra_rm.jpg-1636cee2418184a29c80d86b81019561.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

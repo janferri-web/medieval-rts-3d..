@@ -96,8 +96,7 @@ func _ready() -> void:
 			st.set_uv(u[i])
 			st.set_uv2(Vector2(h[3], 0))
 			st.add_vertex(c[i])
-	var sh := Shader.new()
-	sh.code = FLAME
+	var sh := Shaders.of(FLAME)
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
 	mat.render_priority = 5  # depois das folhas, que senao tapam o brilho

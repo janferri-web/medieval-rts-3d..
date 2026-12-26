@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbrm0dvo285m2"
-path="res://.godot/imported/carnical_Image_1.png-b92a3341fd4f79eee081dfef248166f2.ctex"
+path.s3tc="res://.godot/imported/carnical_Image_1.png-b92a3341fd4f79eee081dfef248166f2.s3tc.ctex"
+path.etc2="res://.godot/imported/carnical_Image_1.png-b92a3341fd4f79eee081dfef248166f2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "977d5a37570430abfc227ec2d7291aa8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/carnical/carnical_Image_1.png"
-dest_files=["res://.godot/imported/carnical_Image_1.png-b92a3341fd4f79eee081dfef248166f2.ctex"]
+dest_files=["res://.godot/imported/carnical_Image_1.png-b92a3341fd4f79eee081dfef248166f2.s3tc.ctex", "res://.godot/imported/carnical_Image_1.png-b92a3341fd4f79eee081dfef248166f2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

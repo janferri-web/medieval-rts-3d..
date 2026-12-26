@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kj5wsgdbh45y"
-path="res://.godot/imported/amaldicoado_brilho.jpg-bbaf69f91af3864dd6dd0210c624cf8d.ctex"
+path.s3tc="res://.godot/imported/amaldicoado_brilho.jpg-bbaf69f91af3864dd6dd0210c624cf8d.s3tc.ctex"
+path.etc2="res://.godot/imported/amaldicoado_brilho.jpg-bbaf69f91af3864dd6dd0210c624cf8d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dc3616b0497aecb11f26cc30b7bc6d36"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/horses/amaldicoado_brilho.jpg"
-dest_files=["res://.godot/imported/amaldicoado_brilho.jpg-bbaf69f91af3864dd6dd0210c624cf8d.ctex"]
+dest_files=["res://.godot/imported/amaldicoado_brilho.jpg-bbaf69f91af3864dd6dd0210c624cf8d.s3tc.ctex", "res://.godot/imported/amaldicoado_brilho.jpg-bbaf69f91af3864dd6dd0210c624cf8d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

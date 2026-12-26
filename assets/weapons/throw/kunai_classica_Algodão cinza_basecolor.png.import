@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diu5ogwewxfxa"
-path="res://.godot/imported/kunai_classica_Algodão cinza_basecolor.png-002ddd5cca4b7a02d0b858b67bc744f5.ctex"
+path.s3tc="res://.godot/imported/kunai_classica_Algodão cinza_basecolor.png-002ddd5cca4b7a02d0b858b67bc744f5.s3tc.ctex"
+path.etc2="res://.godot/imported/kunai_classica_Algodão cinza_basecolor.png-002ddd5cca4b7a02d0b858b67bc744f5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9c07499c7fc26433470d740b5c251dc5"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/throw/kunai_classica_Algodão cinza_basecolor.png"
-dest_files=["res://.godot/imported/kunai_classica_Algodão cinza_basecolor.png-002ddd5cca4b7a02d0b858b67bc744f5.ctex"]
+dest_files=["res://.godot/imported/kunai_classica_Algodão cinza_basecolor.png-002ddd5cca4b7a02d0b858b67bc744f5.s3tc.ctex", "res://.godot/imported/kunai_classica_Algodão cinza_basecolor.png-002ddd5cca4b7a02d0b858b67bc744f5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

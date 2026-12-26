@@ -58,6 +58,8 @@ const SOUNDS := {
 	"aranha_idle": [-13.0, 0.06, 0.4, 26.0, "Voz", HIT], "teia": [-8.0, 0.06, 0.08, 26.0, "Combate", HIT],
 	"estocada": [-9.0, 0.05, 0.1, 20.0, "Combate", HIT], "fisgou": [-6.0, 0.05, 0.1, 20.0, "Combate", HIT],
 	"arco_puxa": [-17.0, 0.04, 0.3, 10.0, "Combate", DECOR], "arco_solta": [-7.0, 0.04, 0.1, 26.0, "Combate", HIT],
+	"martelo": [-8.0, 0.03, 0.05, 30.0, "Mundo", HIT], "fole": [-14.0, 0.03, 0.5, 12.0, "Mundo", DECOR],
+	"moeda": [-13.0, 0.05, 0.05, 0.0, "UI", SIGNAL], "tempera": [-10.0, 0.03, 0.5, 16.0, "Mundo", HIT],
 	"casco": [-10.0, 0.04, 0.02, 34.0, "Passos", STEP], "sela": [-16.0, 0.06, 0.4, 10.0, "Passos", DECOR],
 	"bufo": [-10.0, 0.04, 1.0, 22.0, "Mundo", HIT], "relincho": [-6.0, 0.03, 2.0, 60.0, "Mundo", HIT],
 	"veneno": [-8.0, 0.05, 0.15, 24.0, "Combate", HIT], "cristal": [-9.0, 0.07, 0.05, 30.0, "Combate", HIT],
@@ -219,6 +221,10 @@ func ui(id: String, db := 0.0, pitch := 1.0) -> void:
 		return
 	var d: Array = SOUNDS[id]
 	var a: AudioStreamPlayer = menu if d[4] == "UI" else _slot(flat, d[5])
+	if a == null and d[5] == SIGNAL:  # so ha avisos tocando: cede o que esta mais perto do fim
+		for f in flat:
+			if a == null or f.stream.get_length() - f.get_playback_position() < a.stream.get_length() - a.get_playback_position():
+				a = f
 	if a == null:
 		dropped[id] = int(dropped.get(id, 0)) + 1
 		return

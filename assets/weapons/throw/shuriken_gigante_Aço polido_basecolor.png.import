@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3op61cl14j4w"
-path="res://.godot/imported/shuriken_gigante_Aço polido_basecolor.png-d8fe41453b95df0464a3d9309c7d3ef9.ctex"
+path.s3tc="res://.godot/imported/shuriken_gigante_Aço polido_basecolor.png-d8fe41453b95df0464a3d9309c7d3ef9.s3tc.ctex"
+path.etc2="res://.godot/imported/shuriken_gigante_Aço polido_basecolor.png-d8fe41453b95df0464a3d9309c7d3ef9.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4fcdcb403e15d76c6d48161d76c8d8a7"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/throw/shuriken_gigante_Aço polido_basecolor.png"
-dest_files=["res://.godot/imported/shuriken_gigante_Aço polido_basecolor.png-d8fe41453b95df0464a3d9309c7d3ef9.ctex"]
+dest_files=["res://.godot/imported/shuriken_gigante_Aço polido_basecolor.png-d8fe41453b95df0464a3d9309c7d3ef9.s3tc.ctex", "res://.godot/imported/shuriken_gigante_Aço polido_basecolor.png-d8fe41453b95df0464a3d9309c7d3ef9.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

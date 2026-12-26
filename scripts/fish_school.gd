@@ -68,27 +68,49 @@ func _add(at: Vector3) -> Fish:
 	var wide := clampf(count * 0.17, 0.0, 1.1)
 	f.slot = Vector3(randf_range(-wide, wide), randf_range(-wide, wide) * 0.5, randf_range(-wide, wide))
 	f.beat = randf() * TAU
-	f.skin = MeshInstance3D.new()
-	f.skin.mesh = body_mesh(kind == "namazu")
-	f.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if f.size > 0.4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	f.mat = ShaderMaterial.new()
-	f.mat.shader = SpiderPowers._shader(FISH_CODE)
-	for c: String in ["back", "side", "belly", "mark"]:
-		f.mat.set_shader_parameter(c + "_col", d[c])
-	f.mat.set_shader_parameter("smooth_skin", 1.0 if kind == "namazu" else 0.0)
-	f.mat.set_shader_parameter("glow", 0.45 if kind == "dourada" else 0.1)
-	f.mat.set_shader_parameter("seed", randf() * 30.0)
-	f.skin.material_override = f.mat
-	f.skin.scale = (d["shape"] as Vector3) * f.size
-	f.skin.layers |= 2
-	f.add_child(f.skin)
+	_dress(f)
 	add_child(f)
 	f.global_position = inside.call(at)
 	fishes.append(f)
 	return f
 
 
+## Corpo e cores da especie.
+static func _dress(f: Fish) -> void:
+	var d: Dictionary = SPECIES[f.kind]
+	f.skin = MeshInstance3D.new()
+	f.skin.mesh = body_mesh(f.kind == "namazu")
+	f.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if f.size > 0.4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	f.mat = ShaderMaterial.new()
+	f.mat.shader = SpiderPowers._shader(FISH_CODE)
+	for c: String in ["back", "side", "belly", "mark"]:
+		f.mat.set_shader_parameter(c + "_col", d[c])
+	f.mat.set_shader_parameter("smooth_skin", 1.0 if f.kind == "namazu" else 0.0)
+	f.mat.set_shader_parameter("glow", 0.45 if f.kind == "dourada" else 0.1)
+	f.mat.set_shader_parameter("seed", randf() * 30.0)
+	f.skin.material_override = f.mat
+	f.skin.scale = (d["shape"] as Vector3) * f.size
+	f.skin.layers |= 2
+	f.add_child(f.skin)
+
+
+## Um peixe solto, para mostrar na loja.
+static func model(id: String) -> Fish:
+	var f := Fish.new()
+	f.kind = id
+	f.size = SPECIES[id]["size"]
+	_dress(f)
+	return f
+
+
 func _physics_process(delta: float) -> void:
+	for i in range(back.size() - 1, -1, -1):
+		back[i] -= delta
+		if back[i] <= 0.0:
+			back.remove_at(i)
+			# volta longe de quem esta olhando
+			var at := center + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+			_add(at)
 	goal_t -= delta
 	if goal_t <= 0.0 or center.distance_to(goal) < 0.4:
 		goal_t = randf_range(4.0, 8.0)
@@ -137,13 +159,6 @@ func _physics_process(delta: float) -> void:
 		f.global_position = to
 		_turn(f, delta)
 		f.swim(delta, f.vel.length() / 1.2)
-	for i in range(back.size() - 1, -1, -1):
-		back[i] -= delta
-		if back[i] <= 0.0:
-			back.remove_at(i)
-			# volta longe de quem esta olhando
-			var at := center + Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
-			_add(at)
 
 
 func _turn(f: Fish, delta: float) -> void:

@@ -295,8 +295,7 @@ func _build_bar() -> void:
 	q.size = Vector2(1.1, 0.09) if boss else Vector2(0.7, 0.07)
 	bar.mesh = q
 	bar_mat = ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = """
+	var sh := Shaders.of("""
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;
 uniform float fill = 1.0;
@@ -310,7 +309,7 @@ void fragment() {
 	ALBEDO = mix(vec3(0.0), c, edge);
 	ALPHA = 0.85;
 }
-"""
+""")
 	bar_mat.shader = sh
 	bar_mat.render_priority = 10
 	bar.material_override = bar_mat

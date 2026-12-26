@@ -38,8 +38,7 @@ var _told_fish := false
 func _ready() -> void:
 	v = game.valley as Abrigo
 	var p := game.player
-	p.fishing = SpearFishing.start(p)
-	p.fishing.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): game.sound.sfx.at(id, at, db, pitch))
+	game.start_fishing()
 	for s: Array in SCHOOLS:
 		var f := FishSchool.new()
 		f.kind = s[0]

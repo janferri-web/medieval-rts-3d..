@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bswyguk6wblle"
-path="res://.godot/imported/monge_Image_0.jpg-7f859ea5eb9f9eafa1a4759a576f932d.ctex"
+path.s3tc="res://.godot/imported/monge_Image_0.jpg-7f859ea5eb9f9eafa1a4759a576f932d.s3tc.ctex"
+path.etc2="res://.godot/imported/monge_Image_0.jpg-7f859ea5eb9f9eafa1a4759a576f932d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "23bd29e688c1cd4e444f3b3d655f5da0"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/enemies/monge/monge_Image_0.jpg"
-dest_files=["res://.godot/imported/monge_Image_0.jpg-7f859ea5eb9f9eafa1a4759a576f932d.ctex"]
+dest_files=["res://.godot/imported/monge_Image_0.jpg-7f859ea5eb9f9eafa1a4759a576f932d.s3tc.ctex", "res://.godot/imported/monge_Image_0.jpg-7f859ea5eb9f9eafa1a4759a576f932d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

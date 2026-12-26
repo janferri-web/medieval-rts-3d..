@@ -519,7 +519,7 @@ func _blade() -> void:
 				break
 		if done:
 			var d := (h.forward() + (t.global_position - h.global_position).normalized() * 0.6).normalized()
-			_strike(t, 1.25 + h.speed * 0.11, d)
+			_strike(t, (1.25 + h.speed * 0.11) * float(Purse.EDGE[Purse.edge]), d)
 
 
 # ------------------------------------------------------------------ lanca
@@ -602,7 +602,7 @@ func _point(power: float, heavy: bool) -> void:
 			var q := (low.lerp(tip, u) if i < 6 else (last[0] as Vector3).lerp(last[1], u))
 			if t.contains(q, 0.26):
 				at = 0.23 if heavy else at
-				if _strike(t, power, aim) and heavy:
+				if _strike(t, power * (Purse.LANCE if Purse.lance else 1.0), aim) and heavy:
 					_sound("impacto", 2.0, 0.85)
 					riding.horse.speed *= 0.86
 				elif heavy:
@@ -689,7 +689,15 @@ func _loose() -> void:
 		dir = (to + Vector3(v.x, 0, v.z) * t + Vector3.UP * 1.5 * t * t - from).normalized()
 	var th := Thrown.launch(player.get_parent(), "flecha", Transform3D(Basis.IDENTITY, from), dir * float(MountedArms.ARROW["speed"]), player.targets)
 	th.data = th.data.duplicate()
-	th.data["power"] = lerpf(0.7, 1.7, smoothstep(0.55, 1.0, pull))
+	th.data["power"] = lerpf(0.7, 1.7, smoothstep(0.55, 1.0, pull)) * (Purse.BOW if Purse.bow else 1.0)
+	if Purse.fire > 0:
+		Purse.fire -= 1
+		var f := Burn.flame(0.3)
+		f.position.x = 0.36
+		th.model.add_child(f)
+		th.landed.connect(func(t: Node, _p: float):
+			if t is Enemy and not (t as Enemy).is_dead():
+				Burn.start(t))
 	th.landed.connect(func(t: Node, p: float): player.attack_landed.emit(t, p))
 	th.blocked.connect(func(t: Node): player.attack_blocked.emit(t))
 	player.attack_serial += 1

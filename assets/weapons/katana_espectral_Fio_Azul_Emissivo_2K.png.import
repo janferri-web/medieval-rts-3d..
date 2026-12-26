@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj1dp61hyi1wg"
-path="res://.godot/imported/katana_espectral_Fio_Azul_Emissivo_2K.png-86e3a58e7f9085a0c94c291170987654.ctex"
+path.s3tc="res://.godot/imported/katana_espectral_Fio_Azul_Emissivo_2K.png-86e3a58e7f9085a0c94c291170987654.s3tc.ctex"
+path.etc2="res://.godot/imported/katana_espectral_Fio_Azul_Emissivo_2K.png-86e3a58e7f9085a0c94c291170987654.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e9c797cfa4c520913da468ad6ad9389c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/weapons/katana_espectral_Fio_Azul_Emissivo_2K.png"
-dest_files=["res://.godot/imported/katana_espectral_Fio_Azul_Emissivo_2K.png-86e3a58e7f9085a0c94c291170987654.ctex"]
+dest_files=["res://.godot/imported/katana_espectral_Fio_Azul_Emissivo_2K.png-86e3a58e7f9085a0c94c291170987654.s3tc.ctex", "res://.godot/imported/katana_espectral_Fio_Azul_Emissivo_2K.png-86e3a58e7f9085a0c94c291170987654.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

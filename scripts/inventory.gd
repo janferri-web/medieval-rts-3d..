@@ -332,8 +332,7 @@ func _scenery() -> void:
 	stage.add_child(cam)
 	cam.current = true
 	scene = ShaderMaterial.new()
-	scene.shader = Shader.new()
-	scene.shader.code = SCENE
+	scene.shader = Shaders.of(SCENE)
 	scene.set_shader_parameter("night", load(UI + "noite.jpg"))
 	scene.set_shader_parameter("noise", load(UI + "ruido.png"))
 	scene.set_shader_parameter("stage", stage.get_texture())

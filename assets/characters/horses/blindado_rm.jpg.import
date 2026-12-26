@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://v65f0drx4u83"
-path="res://.godot/imported/blindado_rm.jpg-4ed2a7d7ee3c12188c506ea8e6633db4.ctex"
+path.s3tc="res://.godot/imported/blindado_rm.jpg-4ed2a7d7ee3c12188c506ea8e6633db4.s3tc.ctex"
+path.etc2="res://.godot/imported/blindado_rm.jpg-4ed2a7d7ee3c12188c506ea8e6633db4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "18f684b3a21886aacd7edfa4f84329d6"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/horses/blindado_rm.jpg"
-dest_files=["res://.godot/imported/blindado_rm.jpg-4ed2a7d7ee3c12188c506ea8e6633db4.ctex"]
+dest_files=["res://.godot/imported/blindado_rm.jpg-4ed2a7d7ee3c12188c506ea8e6633db4.s3tc.ctex", "res://.godot/imported/blindado_rm.jpg-4ed2a7d7ee3c12188c506ea8e6633db4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

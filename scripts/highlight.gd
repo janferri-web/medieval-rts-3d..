@@ -46,8 +46,7 @@ var parts: Array[MeshInstance3D] = []
 
 static func _mat(code: String, order: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = Shader.new()
-	m.shader.code = code
+	m.shader = Shaders.of(code)
 	m.render_priority = order
 	return m
 

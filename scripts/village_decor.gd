@@ -57,8 +57,7 @@ func _begin(map: Abrigo, title: String, luck: int) -> void:
 	v = map
 	name = title
 	rnd.seed = luck
-	var sh := Shader.new()
-	sh.code = NET
+	var sh := Shaders.of(NET)
 	_net_mat = ShaderMaterial.new()
 	_net_mat.shader = sh
 	_glow = StandardMaterial3D.new()
@@ -94,6 +93,8 @@ func setup(map: Abrigo) -> void:
 	_keep()
 	_abbey()
 	_cloister()
+	_merchant()
+	_lost_things()
 	_flush()
 
 
@@ -537,6 +538,27 @@ func _gate() -> void:
 		tuft(Vector3(x, floor_y(x, z), z), rnd.randf_range(0.14, 0.28))
 
 
+const SHADE := 24.0  # miudezas mais longe que isto nao fazem sombra
+var _shades: Array = []  # [peca, caixa no mundo]
+var _wait := 0.0
+
+func _process(delta: float) -> void:
+	_wait -= delta
+	var cam := get_viewport().get_camera_3d()
+	if _wait > 0.0 or cam == null:
+		return
+	_wait = 0.4
+	if _shades.is_empty():
+		for n: Node in get_children():
+			if n is GeometryInstance3D and n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and n.visibility_range_end > 0.0:
+				_shades.append([n, n.global_transform * n.get_aabb()])
+	var p := cam.global_position
+	for e: Array in _shades:
+		var b: AABB = e[1]
+		var near := p.distance_to(p.clamp(b.position, b.end)) < SHADE
+		e[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _flush() -> void:
 	for key: Vector2i in _kits:
 		var mi := MeshInstance3D.new()
@@ -550,17 +572,30 @@ func _flush() -> void:
 	if _lit.v.size() > 0:
 		_lights(_lit, 75.0)
 	for id: String in _props:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = RiverProps.mesh(id)
-		var list: Array = _props[id]
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.material_override = RiverProps.relic(id, {"moss": 0.12, "dirt": 0.35})
-		add_child(mi)
+		# um grupo por quarteirao: so se desenha o que esta perto e na tela
+		var blocks := {}
+		for t: Transform3D in _props[id]:
+			var key := Vector2i(floori(t.origin.x / 28.0), floori(t.origin.z / 28.0))
+			if not blocks.has(key):
+				blocks[key] = []
+			blocks[key].append(t)
+		for key: Vector2i in blocks:
+			var list: Array = blocks[key]
+			var mid := Vector3.ZERO
+			for t: Transform3D in list:
+				mid += t.origin / list.size()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = RiverProps.mesh(id)
+			mm.instance_count = list.size()
+			for i in list.size():
+				mm.set_instance_transform(i, Transform3D(list[i].basis, list[i].origin - mid))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.position = mid
+			mi.visibility_range_end = 80.0
+			mi.material_override = RiverProps.relic(id, {"moss": 0.12, "dirt": 0.35})
+			add_child(mi)
 	_props.clear()
 
 
@@ -783,8 +818,7 @@ func _square() -> void:
 	for i in 70:
 		var a := rnd.randf() * TAU
 		tuft(c + Vector3(cos(a), 0, sin(a)) * rnd.randf_range(3.62, 3.75) + Vector3.UP * 0.14, rnd.randf_range(0.1, 0.2))
-	var sh := Shader.new()
-	sh.code = JET
+	var sh := Shaders.of(JET)
 	var water := ShaderMaterial.new()
 	water.shader = sh
 	var st := SurfaceTool.new()
@@ -1360,72 +1394,47 @@ func _shipyard() -> void:
 	_note("estaleiro", at.origin)
 
 
-func _smithy() -> void:
-	var s := _shop("forja")
-	var at: Transform3D = s[0]
-	var k: MeshKit = s[1]
-	var mouth := 1.75  # a parede da fornalha
-	k.xf = at
-	# carvao em brasa na boca
-	var hot := _fire(at.origin)
-	for i in 46:
-		var p := Vector3(rnd.randf_range(-1.2, 1.2), 0.84 + rnd.randf_range(0.0, 0.12), mouth + rnd.randf_range(0.0, 0.32))
-		if i % 3 == 0:
-			ball(hot, at * p, rnd.randf_range(0.07, 0.13), Color.WHITE, 0.7)
-		else:
-			ball(k, p, rnd.randf_range(0.07, 0.15), Color(0.07, 0.05, 0.05, 1.0), 0.8)
-	for i in 5:  # labaredas
-		var x := -0.7 + i * 0.35
-		hot.cone(0.1, 0.0, rnd.randf_range(0.3, 0.65), at * Vector3(x, 0.92, mouth + 0.08), Color.WHITE, 5)
-	# bigorna no toco, com martelo e ferro em brasa
-	var b := Vector3(1.55, 0, 3.55)
-	k.cone(0.3, 0.26, 0.55, b, Color(0.3, 0.2, 0.12, 0.6), 10)
-	k.box(Vector3(0.3, 0.09, 0.22), b + Vector3(0, 0.6, 0), IRON)
-	k.box(Vector3(0.18, 0.12, 0.14), b + Vector3(0, 0.7, 0), IRON)
-	k.box(Vector3(0.52, 0.14, 0.2), b + Vector3(0, 0.83, 0), STEEL.darkened(0.45))
-	rod(k, b + Vector3(0.26, 0.85, 0), b + Vector3(0.52, 0.86, 0), 0.08, STEEL.darkened(0.45))
-	rod(k, b + Vector3(-0.2, 0.93, 0.06), b + Vector3(0.1, 0.93, -0.12), 0.035, WOOD)
-	k.box(Vector3(0.07, 0.07, 0.15), b + Vector3(0.12, 0.94, -0.13), IRON, 1.0)
-	hot.box(Vector3(0.28, 0.035, 0.06), at * (b + Vector3(-0.05, 0.92, -0.02)), Color.WHITE)
-	v._solid(at, Vector3(0.6, 0.95, 0.6), b + Vector3.UP * 0.47)
-	# barril de tempera com agua
-	k.cone(0.33, 0.33, 0.02, Vector3(2.55, 0.76, 2.75), Color(0.08, 0.14, 0.16, 1.0), 12)
-	# foles ao lado da fornalha
-	var f := Vector3(-2.3, 0.75, 2.55)
-	for e: float in [-1.0, 1.0]:
-		k.box(Vector3(0.62, 0.05, 0.9), f + Vector3(0, e * 0.17, 0), WOOD, -0.4)
-	k.box(Vector3(0.52, 0.3, 0.74), f, LEATHER, -0.4)
-	rod(k, f + Vector3(0.18, 0, -0.42), f + Vector3(0.55, -0.05, -0.85), 0.08, IRON)
-	k.box(Vector3(0.5, 0.56, 0.5), f + Vector3(0, -0.47, 0), WOOD.darkened(0.2), -0.4)
-	v._solid(at, Vector3(0.9, 1.0, 1.0), f + Vector3(0, -0.2, 0))
-	# cavalete de armas
-	var r := Vector3(-3.7, 0, 3.3)
-	rack(k, r)
-	v._solid(at, Vector3(2.2, 1.2, 0.6), r + Vector3(0.1, 0.6, 0.1))
-	# ferraduras e tenazes na parede
-	for i in 7:
-		var q := Vector3(2.7 + (i % 4) * 0.46, 1.85 + (i / 4) * 0.52, mouth + 0.05)
-		for j in 6:
-			var a := PI * (j / 6.0) * 1.4 - PI * 0.2
-			var c := PI * ((j + 1) / 6.0) * 1.4 - PI * 0.2
-			rod(k, q + Vector3(cos(a), sin(a), 0) * 0.16, q + Vector3(cos(c), sin(c), 0) * 0.16, 0.06, STEEL.darkened(0.2))
-		k.box(Vector3(0.05, 0.05, 0.05), q + Vector3(0, 0.19, 0), IRON)
-	for i in 3:
-		var x := -3.6 + i * 0.3
-		rod(k, Vector3(x - 0.07, 1.4, mouth + 0.06), Vector3(x + 0.05, 2.3, mouth + 0.06), 0.035, IRON)
-		rod(k, Vector3(x + 0.07, 1.4, mouth + 0.06), Vector3(x - 0.05, 2.3, mouth + 0.06), 0.035, IRON)
-	# barras de ferro e monte de carvao
-	for i in 9:
-		rod(k, Vector3(3.3 + (i % 3) * 0.09, 0.08 + (i / 3) * 0.06, 2.1), Vector3(3.5 + (i % 3) * 0.09, 0.08 + (i / 3) * 0.06, 3.7), 0.045, STEEL.darkened(0.3))
-	for i in 70:
-		var d := Vector3(rnd.randf_range(-0.6, 0.6), 0, rnd.randf_range(-0.4, 0.4))
-		ball(k, Vector3(-4.1, 0.08 + maxf(0.3 - d.length() * 0.45, 0.0) * rnd.randf(), 2.1) + d, rnd.randf_range(0.06, 0.12), Color(0.06, 0.055, 0.06, 1.0), 0.8, 5)
-	k.xf = Transform3D.IDENTITY
-	_prop("r2_barril", Transform3D(at.basis, at * Vector3(2.55, 0, 2.75)))
-	v._solid_round(at * Vector3(2.55, 0, 2.75), 0.36, 0.85)
-	smoke(at * Vector3(-0.8, 13.3, -1.4), 1.15)
-	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(-4.3, 3.0, mouth + 0.07)), 3)
+func _smithy() -> void:  # o predio e o ferreiro sao do Smithy; aqui so a fumaca
+	var at: Transform3D = v.built["forja"]
+	smoke(at * (Smithy.HEARTH + Vector3(0, 8.1, -0.2)), 1.15)
 	_note("forja", at.origin)
+
+
+## O mercador atras da banca do meio, com o que ele comprou na mesa.
+func _merchant() -> void:
+	var at: Transform3D = v.built["mercado"]
+	var m := Merchant.new()
+	m.transform = at * Transform3D(Basis.IDENTITY, Vector3(-2.88, 0.0, 2.62))
+	add_child(m)
+	v.keepers.append(m)
+
+
+## Ferragens perdidas pelas ruas: so servem para vender.
+const LOST := ["ferradura", "espada_longa", "ferradura", "escudo", "maca", "ferradura", "elmo", "machado", "ferradura", "espada_longa", "ferradura", "maca", "escudo", "ferradura", "elmo", "machado"]
+
+func _lost_things() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 77  # sorteio a parte: nao muda o resto da decoracao
+	var done: Array[Vector2] = []
+	for t in 900:
+		if done.size() == LOST.size():
+			break
+		var way: Array = v.roads[r.randi() % v.roads.size()]
+		var d: Vector2 = way[1]
+		var p: Vector2 = way[0] + d * r.randf() + Vector2(-d.y, d.x).normalized() * (way[5] + 0.35) * (1.0 if r.randf() < 0.5 else -1.0)
+		if p.y > -8.0 or p.y < -92.0 or absf(p.x) > 100.0:
+			continue
+		var g := v.ground(p.x, p.y)
+		if done.any(func(q: Vector2): return q.distance_to(p) < 13.0) or blocked(Vector3(p.x, g, p.y), 0.7):
+			continue
+		var slope := 0.0
+		for o: Vector2 in [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)]:
+			slope = maxf(slope, absf(v.ground(p.x + o.x, p.y + o.y) - g))
+		if slope > 0.14:
+			continue
+		var i := done.size()
+		v.loot_spots.append({"xf": Transform3D(Basis(Vector3.UP, r.randf() * TAU), Vector3(p.x, g, p.y)), "look": "venda", "gifts": {LOST[i]: 1}})
+		done.append(p)
 
 
 func _table(at: Transform3D, p: Vector3) -> void:

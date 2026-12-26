@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkp40ohq8q3x"
-path="res://.godot/imported/blindado_cor.jpg-be9305a4ded3a938dc31cad0bafb8f21.ctex"
+path.s3tc="res://.godot/imported/blindado_cor.jpg-be9305a4ded3a938dc31cad0bafb8f21.s3tc.ctex"
+path.etc2="res://.godot/imported/blindado_cor.jpg-be9305a4ded3a938dc31cad0bafb8f21.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "05fc4a4d8fdfc2a16efa353284e270c8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/horses/blindado_cor.jpg"
-dest_files=["res://.godot/imported/blindado_cor.jpg-be9305a4ded3a938dc31cad0bafb8f21.ctex"]
+dest_files=["res://.godot/imported/blindado_cor.jpg-be9305a4ded3a938dc31cad0bafb8f21.s3tc.ctex", "res://.godot/imported/blindado_cor.jpg-be9305a4ded3a938dc31cad0bafb8f21.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
