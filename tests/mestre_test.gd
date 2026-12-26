@@ -314,11 +314,11 @@ func run() -> void:
 	check(g.villagers.size() == 5, "cinco pessoas na vila")
 	if part in ["", "botoes"]:
 		await buttons()
-		Game.fresh()
-		p.wield(Arms.HANDS)
-		await frames(70)
+		await frames(70)  # o mestre ainda comenta a ultima licao
 		if g.folk.talking():
 			g.folk.close()
+		Game.fresh()
+		p.wield(Arms.HANDS)
 	if part in ["", "licoes"]:
 		await lessons()
 	if part in ["", "missoes"]:

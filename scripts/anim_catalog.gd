@@ -89,6 +89,7 @@ const ENTRIES := [
 	["Idle_Lantern", "NPCs", "Segurando lanterna", false],
 	["Walk_Carry", "NPCs", "Andar carregando", false],
 	["Dance", "NPCs", "Dança", false],
+	["Saudacao", "NPCs", "Saudação curvando o tronco", false],
 	# Inimigos
 	["Zombie_Idle", "Inimigos", "Amaldiçoado parado", false],
 	["Zombie_Walk_Fwd", "Inimigos", "Amaldiçoado andando", false],
