@@ -22,13 +22,13 @@ const DATA := {
 	},
 	"mamba": {
 		"name": "Mamba-negra", "length": 6.0, "bones": 36,
-		"size": 1.0,  # quase o comprimento da sucuri, com metade da grossura
+		"size": 0.5,  # 3,5 m com a cabeca: metade da sucuri, e bem mais fina
 		"girth": [[0.0, 0.205], [0.35, 0.2], [0.9, 0.225], [1.7, 0.27], [2.7, 0.285], [3.6, 0.265], [4.5, 0.2], [5.2, 0.125], [5.7, 0.06], [6.0, 0.02]],
 		"cost": 60.0, "life": 30.0, "rest": 45.0,
-		"speed": 13.0, "turn": 6.5, "voice": 1.35,
-		"wave": [0.52, 3.6],
+		"speed": 13.0, "turn": 8.0, "voice": 1.35,
+		"wave": [0.60, 4.4],
 		"first": "rajada",
-		"hole": 3.3,
+		"hole": 2.3,
 		"combo": ["picada"],
 		"skills": {"rajada": 9.0, "chuva": 11.0},
 		"color": Color(0.62, 0.95, 0.30),  # o verde do veneno

@@ -32,6 +32,7 @@ const ROLL_TIME := 2.7
 
 var kind := "sucuri"
 var big := 1.0  # tamanho da ficha
+var fuss := 1.0  # quanta terra ela levanta, perto da sucuri
 var neck_n := 11  # ossos do pescoco erguido: sempre uns 3 m, seja qual for o comprimento
 var coil_r := 1.02  # raio do eixo do corpo enrolado em alguem
 var data: Dictionary
@@ -105,6 +106,7 @@ func _ready() -> void:
 	data = Cobras.DATA[kind]
 	life = data["life"]
 	big = data["size"]
+	fuss = float(data["hole"]) / 4.5
 	coil_r = 0.22 + 0.62 * big
 	collision_layer = 0
 	collision_mask = 1
@@ -399,9 +401,9 @@ func _surge_step(delta: float) -> void:
 				mt = 0.0
 				shook.emit(2.2)
 				sounded.emit("cobra_surge", hole, 0.0, data["voice"])
-				Terra.smoke(get_parent(), hole + Vector3.UP * 0.5, Color(0.50, 0.42, 0.33), 34, 3.0)
-				_dust(hole, 1.6)
-				Terra.rocks(get_parent(), hole + Vector3.UP * 0.3, 34, 9.5)
+				Terra.smoke(get_parent(), hole + Vector3.UP * 0.5, Color(0.50, 0.42, 0.33), roundi(34 * fuss), 3.0 * fuss)
+				_dust(hole, 1.6 * fuss)
+				Terra.rocks(get_parent(), hole + Vector3.UP * 0.3, roundi(34 * sqrt(fuss)), 9.5 * sqrt(fuss), fuss)
 		1:  # sobe de uma vez, reta, furando o chao
 			var k := ease(clampf(mt / 0.42, 0.0, 1.0), 0.35)
 			rig.lead(from.lerp(hole + Vector3.UP * 2.3 * big, k), s)
@@ -486,11 +488,11 @@ func _leave_step(delta: float) -> void:
 	rig.lead(path.sample_baked(minf(path_d, path.get_baked_length())), Vector3.UP.cross(forward()))
 	if step == 0 and path_d > 4.2 * big:
 		step = 1
-		_dust(hole, 1.2)
-		Terra.rocks(get_parent(), hole + Vector3.UP * 0.2, 18, 6.5)
+		_dust(hole, 1.2 * fuss)
+		Terra.rocks(get_parent(), hole + Vector3.UP * 0.2, roundi(18 * sqrt(fuss)), 6.5 * sqrt(fuss), fuss)
 		shook.emit(1.0)
 	if path_d >= path.get_baked_length():
-		Terra.smoke(get_parent(), hole + Vector3.UP * 0.4, Color(0.50, 0.42, 0.33), 22, 2.2)
+		Terra.smoke(get_parent(), hole + Vector3.UP * 0.4, Color(0.50, 0.42, 0.33), roundi(22 * fuss), 2.2 * fuss)
 		_drop_all()
 		gone.emit()
 		queue_free()
@@ -513,7 +515,7 @@ func _rejoin() -> void:
 	var spot := Invocador.spot(player)
 	if spot.is_empty():
 		return
-	Terra.smoke(get_parent(), global_position + Vector3.UP * 0.6, Color(0.50, 0.42, 0.33), 22, 2.2)
+	Terra.smoke(get_parent(), global_position + Vector3.UP * 0.6, Color(0.50, 0.42, 0.33), roundi(22 * fuss), 2.2 * fuss)
 	hole = spot["at"]
 	facing = spot["face"]
 	aim = facing

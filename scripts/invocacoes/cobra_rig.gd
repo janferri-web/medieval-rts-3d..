@@ -6,7 +6,7 @@ extends Node3D
 ## Por cima do rastro vem as poses: pescoco erguido, chicote da cauda e aperto.
 
 const DIR := "res://assets/characters/cobras/%s/%s"
-const STEP := 0.12  # um ponto do rastro a cada tantos metros
+const STEP := 0.15  # um ponto do rastro a cada tantos metros (vezes o tamanho dela)
 const EXTRA := 6  # cabeca, mandibula, tres da lingua e as presas
 const FLAT := 0.84  # o ventre e achatado: altura do eixo sobre o chao, em raios
 
@@ -147,7 +147,7 @@ func lead(p: Vector3, side: Vector3, floor_y := INF) -> void:
 	_side[n - 1] = side
 	_floor[n - 1] = fl
 	_run[n - 1] = _run[n - 2] + d
-	if d >= STEP:
+	if d >= STEP * size:
 		_at.append(p)
 		_side.append(side)
 		_run.append(_run[n - 1])

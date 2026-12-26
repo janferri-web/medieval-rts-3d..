@@ -117,7 +117,7 @@ static func _stone() -> ArrayMesh:
 
 
 ## Pedras e torroes jogados para cima.
-static func rocks(parent: Node, at: Vector3, amount := 26, force := 8.0) -> void:
+static func rocks(parent: Node, at: Vector3, amount := 26, force := 8.0, big := 1.0) -> void:
 	var p := CPUParticles3D.new()
 	if _rock == null:
 		_rock = _stone()
@@ -127,7 +127,7 @@ static func rocks(parent: Node, at: Vector3, amount := 26, force := 8.0) -> void
 	p.explosiveness = 0.94
 	p.lifetime = 1.5
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.9
+	p.emission_sphere_radius = 0.9 * big
 	p.direction = Vector3.UP
 	p.spread = 38.0
 	p.initial_velocity_min = force * 0.45
@@ -138,8 +138,8 @@ static func rocks(parent: Node, at: Vector3, amount := 26, force := 8.0) -> void
 	p.angular_velocity_min = -400.0
 	p.angular_velocity_max = 400.0
 	p.particle_flag_rotate_y = true
-	p.scale_amount_min = 0.35
-	p.scale_amount_max = 1.7
+	p.scale_amount_min = 0.35 * big
+	p.scale_amount_max = 1.7 * big
 	parent.add_child(p)
 	p.global_position = at
 	p.emitting = true

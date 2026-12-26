@@ -133,7 +133,8 @@ func _process(delta: float) -> void:
 	var show := 0.0
 	var birth := is_instance_valid(giant) and giant.mode == Cobra.Mode.SURGE
 	if is_instance_valid(giant) and not indoor:
-		show = 1.0 if birth else 0.55 * (1.0 - smoothstep(12.0, 20.0, giant.global_position.distance_to(follow)))
+		var k := clampf(giant.big * 1.25, 0.0, 1.0)  # as menores pedem menos recuo
+		show = k if birth else k * 0.55 * (1.0 - smoothstep(12.0, 20.0, giant.global_position.distance_to(follow)))
 	_wide = move_toward(_wide, show, delta * (1.6 if birth else 0.5))
 	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE - 0.7 * _aim + _ride * (1.1 + fast * 0.9) + 2.4 * _wide, delta * (8.0 if _wide > 0.0 else 2.0))
 	fill.omni_range = 9.0 + 8.0 * _wide  # a luz alcanca a cobra com a camera recuada

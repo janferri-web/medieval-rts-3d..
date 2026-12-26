@@ -106,13 +106,13 @@ func _jab_step(delta: float) -> void:
 				step = 1
 				mt = 0.0
 				struck.clear()
-				speed = clampf(_flat(at - global_position) - 0.95, 0.0, JAB_REACH) / 0.09
+				speed = clampf(_flat(at - global_position) - 0.72, 0.0, JAB_REACH) / 0.09
 		1:  # dispara
 			quick = 52.0
 			var d := (at - global_position).dot(aim_dir())
-			off = Vector3(0, clampf(at.y - global_position.y + 1.15, 0.4, 2.0), clampf(d - 0.75, -1.4, 0.15))
+			off = Vector3(0, clampf((at.y - global_position.y + 1.05) / big, 0.6, 2.3), clampf((d - 0.55) / big, -1.4, 0.35))  # a boca no peito dele
 			gaze = (aim_dir() + Vector3.DOWN * 0.08).normalized()
-			if d < 1.1:
+			if d < 0.8:
 				speed = 0.0
 			_drive(aim_dir() * speed, delta)
 			_jab_hits()
@@ -228,7 +228,7 @@ func _dash_step(delta: float) -> void:
 	# passou por ele, bateu em algo ou demorou demais: proxima investida
 	if past > 2.4 or went < HOP_SPEED * delta * 0.3 or mt > 0.75 or (not alive and past <= 0.0):
 		if not hush:
-			Peconha.streak(get_parent(), start + Vector3.UP * 0.6, global_position + Vector3.UP * 0.6)
+			Peconha.streak(get_parent(), start + Vector3.UP * 0.5, global_position + Vector3.UP * 0.6, 0.65)
 		left -= 1
 		last = foe
 		if left <= 0 or not _next_hop():
