@@ -21,6 +21,8 @@ const RACK := {
 	"arcos": ["arco_longo", "yari", "flechas", "flechas_fogo"],
 }
 const GOODS := {
+	# so aparece para quem defendeu a vila (Story.defended)
+	"guarda_vila": {"tab": "melhorias", "name": "Guarda da Praça", "price": 260, "about": "Encomenda especial: só para quem defendeu a vila. A mão fica mais firme e sobra mais tempo para aparar um golpe."},
 	"fio_1": {"tab": "melhorias", "name": "Fio afiado", "price": 150, "about": "Pedra fina e óleo em todas as suas lâminas: cortam 15% mais fundo."},
 	"fio_2": {"tab": "melhorias", "name": "Aço redobrado", "price": 400, "about": "As lâminas voltam ao fogo: 30% mais força. A linha da têmpera fica azul."},
 	"fio_3": {"tab": "melhorias", "name": "Têmpera da brasa", "price": 900, "about": "O melhor que esta bigorna faz: 50% mais força. O fio guarda a cor do fogo."},
@@ -40,6 +42,7 @@ var game: Game
 var keeper: Node3D  # Smithy ou Merchant
 var tab := "espadas"
 var picked := ""
+var offered := false
 var tabs := {}
 var list: GridContainer
 var rows := {}
@@ -303,7 +306,12 @@ func open(on: bool) -> void:
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if on:
 		_tabs()
-		show_tab(tab if tabs.has(tab) else tab_list()[0][0])
+		if keeper is Smithy and Story.defended() and not Purse.guard and not offered:
+			offered = true  # o ferreiro mostra a encomenda na primeira visita
+			show_tab("melhorias")
+			pick("guarda_vila")
+		else:
+			show_tab(tab if tabs.has(tab) else tab_list()[0][0])
 
 
 func show_tab(id: String) -> void:
@@ -376,7 +384,7 @@ func _stock(id: String) -> Array:
 	if RACK.has(id):
 		return RACK[id]
 	if id != "vender":
-		return GOODS.keys().filter(func(g: String): return GOODS[g]["tab"] == id)
+		return GOODS.keys().filter(func(g: String): return GOODS[g]["tab"] == id and (g != "guarda_vila" or Story.defended()))
 	var out := []
 	for k: String in Purse.goods:
 		out.append("v:achado:" + k)
@@ -443,12 +451,12 @@ func state(id: String) -> String:
 	elif Arms.ITEMS.has(id):
 		if Arms.has(id):
 			return "tem"
-	elif id == "lanca" and Purse.lance or id == "arco" and Purse.bow:
+	elif id == "lanca" and Purse.lance or id == "arco" and Purse.bow or id == "guarda_vila" and Purse.guard:
 		return "tem"
 	elif id == "flechas_fogo":
 		if Purse.fire >= Purse.FIRE_MAX:
 			return "cheio"
-	elif id not in ["lanca", "arco"] and not game._room_for(id):
+	elif id not in ["lanca", "arco", "guarda_vila"] and not game._room_for(id):
 		return "cheio"
 	return "pode" if Purse.coins >= int(info(id)["price"]) else "caro"
 
@@ -556,6 +564,9 @@ func purchase(id: String, whole := false) -> bool:
 		made = true
 	elif id == "arco":
 		Purse.bow = true
+		made = true
+	elif id == "guarda_vila":
+		Purse.guard = true
 		made = true
 	elif id == "flechas_fogo":
 		Purse.fire = mini(Purse.fire + n, Purse.FIRE_MAX)

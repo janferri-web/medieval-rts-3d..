@@ -25,6 +25,8 @@ var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
 var near_horse: Horse
+var near_act := Callable()  # o que a mao faz aqui: dormir, interrogar
+var hunt: NightHunt  # a missao de Rocca Bellavalle
 var smithy: Smithy  # a forja, onde houver uma
 var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
 var near_keeper: Node3D
@@ -118,6 +120,7 @@ static func fresh() -> void:
 	Styles.start()
 	Materials.reset()
 	Purse.reset()
+	Story.reset()
 
 
 ## O que vai junto para o outro mapa.
@@ -131,6 +134,8 @@ func save_block() -> String:
 		return "No Modo Teste não se salva o jogo."
 	if player.is_dead() or respawn_time > 0.0 or sinking or leaving:
 		return "Espere o samurai se levantar para salvar."
+	if Story.fighting():
+		return "Não dá para salvar no meio de uma luta."
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and not e.is_dead() and e.is_fighting() and e.global_position.distance_to(player.global_position) < 30.0:
 			return "Não dá para salvar no meio de uma luta."
@@ -157,6 +162,7 @@ func save_game() -> bool:
 	d["materials"] = Materials.have
 	d["found"] = Materials.found.keys()
 	d["purse"] = Purse.pack()
+	d["story"] = Story.pack()
 	d["boss_down"] = boss_down
 	d["checkpoint"] = checkpoint
 	var got := {}
@@ -271,6 +277,9 @@ func _ready() -> void:
 		life = VillageLife.new()
 		life.game = self
 		add_child(life)
+		hunt = NightHunt.new()
+		hunt.game = self
+		add_child(hunt)
 	elif valley and valley.get_script() == Valley:
 		var lake := LakeFish.new()
 		lake.game = self
@@ -299,7 +308,7 @@ func _build_world() -> void:
 
 
 func spawn_enemy(style: String, pos: Vector3) -> Enemy:
-	var e: Enemy = Spider.new() if Enemy.STYLES[style].has("spider") else Enemy.new()
+	var e: Enemy = Spider.new() if Enemy.STYLES[style].has("spider") else Fugitive.new() if Enemy.STYLES[style].has("fugitive") else Enemy.new()
 	e.style = style
 	e.player = player
 	e.position = pos
@@ -476,6 +485,8 @@ func _map_step(delta: float) -> void:
 ## Atravessa para outro mapa: escurece e abre a outra cena com o que ele leva.
 func _travel(to: String, by: String) -> void:
 	leaving = true
+	if Story.fighting():  # saiu da vila no meio: a emboscada espera a volta
+		Story.phase = Story.LIVRE
 	carry = luggage()
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.4)
@@ -518,7 +529,7 @@ func _loot_step(p: Vector3) -> void:
 
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
 func _show_use() -> void:
-	var on := near_loot != null or near_horse != null or near_keeper != null or player.state == Player.State.RIDE
+	var on := near_loot != null or near_horse != null or near_keeper != null or near_act.is_valid() or player.state == Player.State.RIDE
 	if controls.use_visible != on:
 		controls.use_visible = on
 		controls.queue_redraw()
@@ -526,7 +537,7 @@ func _show_use() -> void:
 
 func _horse_step() -> void:
 	near_keeper = null
-	if player.state == Player.State.MOVE:
+	if player.state == Player.State.MOVE and not Story.fighting():  # ninguem vende no meio da emboscada
 		for k in keepers:
 			if k.is_visible_in_tree() and k.in_reach(player.global_position):
 				near_keeper = k
@@ -572,6 +583,8 @@ func _on_button(b: String) -> void:
 		player.riding.mount(near_horse)
 	elif b == "use" and near_keeper and near_loot == null:
 		open_shop(true)
+	elif b == "use" and near_act.is_valid() and near_loot == null:
+		near_act.call()
 	elif b == "use":
 		open_loot()
 	elif b == "heal":
@@ -612,18 +625,24 @@ func open_shop(on: bool) -> void:
 	get_tree().paused = on
 	shop.keeper.talking = on
 	player.visible = not on
-	for c in hud.get_children():  # so a loja na tela
-		if c is CanvasItem and c != shop:
-			if on:
-				c.set_meta("antes", c.visible)
-				c.visible = false
-			elif c.has_meta("antes"):
-				c.visible = c.get_meta("antes")
+	show_only(shop, on)
 	if on:
 		shop.keeper.cam.make_current()
 	else:
 		rig.cam.make_current()
 	shop.open(on)
+
+
+## So esta peca na tela (loja, conversa, recompensa); depois tudo volta como estava.
+func show_only(what: Control, on: bool) -> void:
+	for c in hud.get_children():
+		if c is CanvasItem and c != what:
+			if on:
+				c.set_meta("antes", c.visible)
+				c.visible = false
+			elif c.has_meta("antes"):
+				c.visible = c.get_meta("antes")
+				c.remove_meta("antes")
 
 
 ## Recolhe o achado mais perto: o samurai se abaixa e pega.
@@ -721,7 +740,7 @@ func _map_respawn() -> void:
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.35)
 	await tw.finished
-	safe_pos = encounters.checkpoint_pos()
+	safe_pos = hunt.retry_pos() if hunt and Story.fighting() else encounters.checkpoint_pos()
 	player.global_position = safe_pos
 	player.velocity = Vector3.ZERO
 	player.facing = 0.0
@@ -729,6 +748,8 @@ func _map_respawn() -> void:
 	rig.follow = safe_pos
 	rig.yaw = PI
 	encounters.reset()
+	if hunt:
+		hunt.retry()
 	for l in loots:
 		if l.look == "erva":
 			l.regrow()

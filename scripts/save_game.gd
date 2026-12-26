@@ -99,6 +99,7 @@ static func restore() -> bool:
 				keys[String(k)] = true
 			Game.taken[m] = keys
 	Purse.unpack(_table(d, "purse"))
+	Story.unpack(_table(d, "story"), Game.hour)
 	var ammo := {}
 	var bag := _table(d, "ammo")
 	for id: String in Throwables.ITEMS:

@@ -151,6 +151,19 @@ O joystick aparece onde o polegar encosta no lado esquerdo. Os golpes viram
 sozinhos para o inimigo (ou boneco) mais próximo à frente. No PC: WASD, J/I/K/L e botão
 direito do mouse para a câmera.
 
+## História: Arco 01, A Caçada ao Traidor
+
+**Missão 1, A Segunda Noite** (Rocca Bellavalle). Para ir direto: tela inicial, "Testar: A Segunda Noite".
+
+- **Quando:** na segunda noite da partida, com o samurai a pé na praça. Longe dela, o sino toca; se amanhecer, o ataque espera a noite seguinte. A cama no andar de cima da casa do irmão passa o tempo.
+- **Passos:** emboscada na praça, caçada ao fugitivo (telhados, beco, cais, mercado), o capitão e o interrogatório. Cair recomeça só o trecho em que se estava.
+- **O capitão** (`"spare"` em `enemy.gd`) nunca morre: com 15% da vida se rende. A rendição vai para o jogo salvo.
+- **Prêmios:** Katana da Serpente (`"counter"` em `arms.gd`), máscara, moedas e a encomenda "Guarda da Praça" no ferreiro. Quem ainda não usava espada passa a usar.
+- **Onde fica:** `story.gd` (ponto da história e textos da aba Jornada), `night_hunt.gd` (a missão), `fugitive.gd`, `talk.gd` (conversas), `spoils.gd` (tela de prêmios). Roupas em `assets/missoes`, feitas por `tools/missoes/pintar.py`.
+- **Vozes:** ponha `assets/audio/falas/m1_01.ogg` a `m1_06.ogg`, na ordem das falas; tocam sozinhas com a legenda.
+- **Personagens novos:** `docs/PROMPTS_MESHY_ARCO1.txt`.
+- **Testes:** `tests/segunda_noite_test.gd`, fotos em `tests/segunda_noite_shots.gd`.
+
 ## Mapa: Val Cinerea (fase 1)
 
 Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,

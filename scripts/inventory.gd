@@ -287,6 +287,7 @@ func _ready() -> void:
 	styles = StylePage.new(self)
 	pages = {"itens": _items(), "estilo": styles, "golpes": _moves(), "ajustes": _settings()}
 	if game.valley:
+		pages["jornada"] = _journey()
 		pages["salvar"] = _saving()
 	for p: Control in pages.values():
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -349,9 +350,10 @@ func _scenery() -> void:
 func _header() -> Control:
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_theme_constant_override("separation", 30)
+	h.add_theme_constant_override("separation", 14)  # seis abas cabem ate na tela 16:9
 	var tabs := TABS.duplicate()
 	if game.valley:
+		tabs.insert(1, ["jornada", "Jornada"])
 		tabs.append(["salvar", "Salvar"])
 	for t: Array in tabs:
 		var b := Button.new()
@@ -386,7 +388,7 @@ func _header() -> Control:
 	ess.color = Color(0.5, 0.88, 0.7)
 	for b: Bar in [life, ess]:
 		b.inv = self
-		b.custom_minimum_size = Vector2(176, 60)
+		b.custom_minimum_size = Vector2(150, 60)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(b)
 	var x := Button.new()
@@ -397,6 +399,37 @@ func _header() -> Control:
 	x.pressed.connect(func(): closed.emit())
 	h.add_child(x)
 	return h
+
+
+## Jornada: o objetivo de agora e o que ja se descobriu.
+func _journey() -> Control:
+	var page := VBoxContainer.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_theme_constant_override("separation", 14)
+	var fill := func():
+		for c in page.get_children():
+			page.remove_child(c)
+			c.queue_free()
+		var s := Story.page()
+		var air := Control.new()
+		air.custom_minimum_size.y = 20
+		page.add_child(air)
+		page.add_child(label(s[0], 50, PAPER, title))
+		page.add_child(label("Objetivo", 21, ICE, bold))
+		var goal := label(s[1], 30)
+		goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		page.add_child(goal)
+		if not (s[2] as Array).is_empty():
+			page.add_child(label("O que se sabe", 21, ICE, bold))
+		for x: String in s[2]:
+			var l := label(x, 24, Color(0.78, 0.84, 0.95))
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			page.add_child(l)
+	page.visibility_changed.connect(func():
+		if page.is_visible_in_tree():
+			fill.call())
+	fill.call()
+	return page
 
 
 func _items() -> Control:

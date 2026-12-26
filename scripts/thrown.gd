@@ -22,6 +22,9 @@ var spin := 0.0
 var gravity := 2.0
 var model: Node3D
 var roll := 0.0
+var prey: Player  # atirada por um inimigo: e o samurai que ela acerta
+var thrower: Node3D
+var damage := 0.0
 var streak: MeshInstance3D  # rastro de luz atras da arma em voo
 
 
@@ -34,6 +37,20 @@ static func launch(parent: Node, item_id: String, from: Transform3D, velocity: V
 	parent.add_child(th)
 	th.global_position = from.origin
 	th._orient()
+	return th
+
+
+## Atirada por um inimigo no samurai. Aparada na hora certa, volta para quem atirou.
+static func at_player(parent: Node, item_id: String, from: Vector3, who: Player, by: Node3D, speed: float, hurts: float) -> Thrown:
+	var goal := who.near_point(from) + Vector3.UP * 1.1
+	var t := from.distance_to(goal) / speed
+	goal += Vector3(who.velocity.x, 0, who.velocity.z) * t * 0.35  # mira um pouco a frente de quem corre
+	var v := (goal - from) / t + Vector3.UP * 1.5 * t
+	var th := launch(parent, item_id, Transform3D(Basis.IDENTITY, from), v, [])
+	th.prey = who
+	th.thrower = by
+	th.damage = hurts
+	th.add_to_group("projetil_inimigo")
 	return th
 
 
@@ -119,6 +136,9 @@ func _fly(delta: float) -> void:
 		var on_floor := hit.is_empty() or (hit["normal"] as Vector3).y > 0.7
 		_stick_world(p, "chao" if on_floor else "parede")
 		return
+	if state == "voo" and is_instance_valid(prey) and _reaches(from, to):
+		if _strike():
+			return
 	if state == "voo":
 		# inimigos e bonecos: varios pontos no caminho deste quadro
 		var r: float = data["hit_r"]
@@ -141,6 +161,38 @@ func _fly(delta: float) -> void:
 	global_position = to
 	_orient()
 	_update_streak()
+
+
+func _reaches(a: Vector3, b: Vector3) -> bool:
+	var body := prey.near_point(a)
+	var p := Geometry3D.get_closest_point_to_segment(body + Vector3.UP * 1.05, a, b)
+	return Vector2(p.x - body.x, p.z - body.z).length() < 0.42 and p.y > body.y + 0.05 and p.y < body.y + (1.9 if prey.state != Player.State.RIDE else 2.6)
+
+
+## Chegou no samurai: true se o voo acabou aqui.
+func _strike() -> bool:
+	var who := prey
+	prey = null
+	var by: Node3D = thrower if is_instance_valid(thrower) else self
+	match who.take_hit(by, damage, false):
+		"dodged":
+			return false
+		"parried":
+			if by != self:
+				targets = [by]
+				t = 0.0
+				vel = (by.global_position + Vector3.UP * 1.2 - global_position).normalized() * vel.length() * 1.25 + Vector3.UP * 0.6
+				_orient()
+				return true
+			vel = -vel * 0.2 + Vector3.UP * 3.0
+			state = "cai"
+		"blocked":
+			vel = -vel * 0.15 + Vector3.UP * 3.0
+			state = "cai"
+		_:
+			Thrown.blood(get_parent(), global_position, vel.normalized(), 5)
+			queue_free()
+	return true
 
 
 func _update_streak() -> void:
@@ -197,6 +249,7 @@ func _impact(tg: Node, p: Vector3) -> void:
 func deflect(new_vel: Vector3) -> void:
 	if state != "voo":
 		return
+	prey = null
 	vel = new_vel
 	state = "cai"
 	t = 0.0

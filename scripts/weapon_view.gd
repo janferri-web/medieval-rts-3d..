@@ -9,7 +9,7 @@ const SIZE := 1.85  # tamanho na tela, igual para todos
 ## Pose inicial (graus).
 const POSE := {
 	"katana": Vector3(12, 0, -52), "machado_do_leao": Vector3(6, -14, -28), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
-	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0), "perola_deusa_aguas": Vector3(20, 35, 0),
+	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0), "perola_deusa_aguas": Vector3(20, 35, 0), "mascara_serpente": Vector3(6, -28, 0), "katana_serpente": Vector3(8, 0, -52), "guarda_vila": Vector3(62, 18, 0),
 	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixe": Vector3(8, 68, 0),
 	"bokken": Vector3(8, 0, -52), "espada_curta": Vector3(8, 0, -48), "adaga": Vector3(8, 0, -46), "sabre": Vector3(8, 0, -50), "nodachi": Vector3(8, 0, -52), "crepusculo": Vector3(8, 0, -50),
 	"machado_guerra": Vector3(6, -14, -28), "tetsubo": Vector3(8, 0, -42), "naginata": Vector3(8, 0, -48), "yari": Vector3(10, 30, -48), "yumi": Vector3(8, 72, -28), "arco_longo": Vector3(8, 72, -28),
@@ -28,7 +28,11 @@ var fingers := {}
 static func raw(item: String) -> Node3D:
 	if item == KATANA:
 		return load(Samurai.KATANA).instantiate()
-	if item.begins_with("katana_"):  # como fica depois da forja
+	if item == "guarda_vila":
+		return Armory.vila_guard()
+	if item == Materials.MASK:
+		return Materials.model(item)
+	if item.begins_with("katana_") and not Arms.ITEMS.has(item):  # como fica depois da forja
 		var k: Node3D = load(Samurai.KATANA).instantiate()
 		Purse.dress(k, int(item.get_slice("_", 1)))
 		return k
@@ -159,7 +163,7 @@ func show_item(item: String) -> void:
 	id = item
 	for c in get_children():
 		c.queue_free()
-	add_child(fitted(item, SIZE * (0.5 if Materials.ITEMS.has(item) else 1.0)))
+	add_child(fitted(item, SIZE * (0.5 if item == Materials.PEARL else 0.7 if item in [Materials.MASK, "guarda_vila"] else 1.0)))
 	reset()
 
 

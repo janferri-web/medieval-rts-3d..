@@ -69,10 +69,9 @@ func run() -> void:
 	var styles := Enemy.STYLES.keys().filter(func(k): return k not in ["pranteadora", "conselheiro", "aranha", "filhote"])  # deles cuidam weeper_test e conselheiro_test
 	check(styles.size() >= 6, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
 	await place(Vector3(0, 0, -4), 0.0)
-	var xs := [-4.9, -3.5, -2.1, -0.7, 0.7, 2.1, 3.5, 4.9]
 	var list: Array = []
 	for i in styles.size():
-		list.append(calm(styles[i], Vector3(xs[i], 0, 2.0)))
+		list.append(calm(styles[i], Vector3(lerpf(-4.9, 4.9, float(i % 8) / 7.0), 0, 2.0 + 1.6 * (i / 8))))
 	await wait(0.6)
 	var up := true
 	for e in list:
@@ -82,7 +81,8 @@ func run() -> void:
 	for e in list:
 		models[e.samurai.model_path] = true
 		check(e.samurai.anim.has_animation("Sword_Block") and e.samurai.skeleton.find_bone("RightHand") >= 0, "%s: modelo proprio com animacoes" % e.style)
-	check(models.size() == styles.size(), "%d modelos diferentes" % models.size())
+	# os do Arco 01 usam o corpo de outro estilo, com roupa propria
+	check(models.size() == styles.filter(func(k): return not Enemy.STYLES[k].has("look")).size(), "%d modelos diferentes" % models.size())
 	var boss: Enemy = list[styles.find("general")]
 	check(boss.data["scale"] > 1.1, "general e maior")
 	check(game.targets.size() == list.size(), "inimigos entram na lista de alvos do jogador")
