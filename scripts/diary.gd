@@ -19,7 +19,7 @@ static func start(tree: SceneTree) -> String:
 		if FileAccess.file_exists(path):
 			var old := FileAccess.get_file_as_string(path)
 			if old.begins_with("aberto"):
-				said = old.trim_prefix("aberto").strip_edges() + _reason()
+				said = old.trim_prefix("aberto").strip_edges()
 		var me := Diary.new()
 		me.name = "Diary"
 		me.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -54,7 +54,7 @@ static func _memory() -> String:
 
 
 ## Android 11 em diante guarda por que cada aplicativo terminou.
-static func _reason() -> String:
+static func reason() -> Variant:
 	if not Engine.has_singleton("AndroidRuntime"):
 		return ""
 	var app: Variant = Engine.get_singleton("AndroidRuntime").getApplicationContext()

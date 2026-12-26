@@ -59,6 +59,9 @@ func _tell(what: String) -> void:
 	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
+	var why: Variant = Diary.reason()  # se algo der errado aqui, fica so a anotacao
+	if why is String:
+		l.text += why
 
 
 func _choice(box: Container, id: String, text: String, how: String, scene: String) -> void:
