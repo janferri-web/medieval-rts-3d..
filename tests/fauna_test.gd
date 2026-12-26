@@ -3,7 +3,7 @@ extends SceneTree
 ## Uso: godot --headless --fixed-fps 60 -s res://tests/fauna_test.gd [-- parte ...]
 ## Partes: contas ariscos bravos fera colheita mundo salvar (rode em paralelo).
 
-const PARTS := ["contas", "ariscos", "bravos", "fera", "colheita", "mundo", "salvar"]
+const PARTS := ["dojo", "contas", "ariscos", "bravos", "fera", "colheita", "mundo", "salvar"]
 const FILE := "user://teste_fauna_%d.json"
 const SPOT := Vector3(66, 0, -166)  # campo aberto no pasto
 
@@ -101,6 +101,37 @@ func _block(b: Beast) -> Dictionary:
 func arrow(b: Beast, where := "tronco", power := 1.36) -> void:
 	b._spot = {"zone": where, "arrow": true}
 	b.hit(Vector3(0, 0, -1), power)
+
+
+# ------------------------------------------------------------------ Modo Teste
+
+func dojo() -> void:
+	Game.fresh()
+	change_scene_to_file("res://scenes/dojo.tscn")
+	await steps(30)
+	g = current_scene as Game
+	p = g.player
+	for kind: String in FaunaData.SPECIES.keys() + ["corco_branco"]:
+		g.go_wild(kind)
+		await secs(2.5)
+		f = g.fauna
+		check(f.beasts.size() == 1 and not f.beasts[0].is_dead() and p.is_on_floor(), "Modo Teste: " + kind, f.beasts.size())
+	var b := f.beasts[0]
+	arrow(b, "cabeca", 2.0)
+	await secs(1.5)
+	check(f.laid.size() == 1 and FaunaLog.bodies.is_empty(), "o corpo do teste nao vai para o jogo")
+	p.global_position = b.global_position + Vector3(0, 0.1, 1.2)
+	await steps(20)
+	g._on_button("use")
+	await secs(3.5)
+	check(Purse.goods.has("pele_clara") and f.laid.is_empty(), "recolhe no Modo Teste", Purse.goods)
+	g.pair = true
+	g.go_wild("lobo")
+	await secs(1.0)
+	check(f.beasts.size() == 2 and f.dead.is_empty(), "par de lobos, sem o corpo antigo")
+	g.clear_foes()
+	check(f.beasts.is_empty(), "Tirar inimigos leva os bichos")
+	done = true
 
 
 # ------------------------------------------------------------------ so contas
@@ -504,6 +535,18 @@ func colheita() -> void:
 	b = await bring("lebre", 12.0)
 	arrow(b, "tronco", 1.0)
 	check(b.is_dead(), "lebre cai com uma flecha")
+	# todos tem corpo para a flecha achar, e ela fica presa nele
+	for k: String in FaunaData.SPECIES:
+		b = await bring(k, 10.0)
+		b.suspicion = 0.0
+		var life := b.hp
+		var c := b.bullseye()
+		var zona := b.zone(c)  # antes: ferido, ele sai do lugar
+		var th := Thrown.launch(g, "flecha", Transform3D(Basis.IDENTITY, c + Vector3(0, 0.02, 2.0)), Vector3(0, 0, -46), g.targets)
+		th.data = th.data.duplicate()
+		th.data["power"] = 0.2
+		await steps(12)
+		check(b.hp < life and zona != "" and is_instance_valid(th) and th.get_parent() is BoneAttachment3D, "flecha acerta o tronco: " + k, "%s %.0f->%.0f" % [zona, life, b.hp])
 	# espada na mao tambem alcanca
 	b = await bring("lebre", 1.0)
 	check(b.contains(b.global_position + Vector3(0, 0.4, 0)) and not b.contains(b.global_position + Vector3(0, 0.4, 0), 0.05), "a espada alcanca o bicho baixo; a flecha precisa acertar")

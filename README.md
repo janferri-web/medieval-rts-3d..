@@ -164,6 +164,34 @@ direito do mouse para a câmera.
 - **Personagens novos:** `docs/PROMPTS_MESHY_ARCO1.txt`.
 - **Testes:** `tests/segunda_noite_test.gd`, fotos em `tests/segunda_noite_shots.gd`.
 
+## Fauna e caça
+
+Animais selvagens no **Pasto no alto** (A21) e na **mata da outra margem** (A22) de Rocca Bellavalle. Um só encontro por
+território em cada período (amanhecer, dia, entardecer, noite); muitas vezes, nenhum.
+
+- **Achar:** marcas no chão, perto da trilha. Chegue junto e toque na **mão** (Examinar): o texto diz o bicho e o rumo.
+- **Chegar:** toque na **pegada**, ao lado do direcional, para o passo leve. Pelas costas, na relva ou no capim alto, dá para
+  chegar perto. Cada espécie vê e ouve de um jeito.
+- **Atirar:** segure o quadrado com o arco. Não há mira automática em bicho manso: aparece um ponto no meio da tela e o
+  próprio dedo do quadrado gira a câmera. Uma flecha no tronco antes da fuga rende uma carne a mais.
+- **Recolher e vender:** a mão perto do corpo (fica no lugar por mais de um dia). O mercador tem a aba **Caça**.
+- **Caderno de caça:** no fim da aba Missões. Olhar o bicho com calma já anota.
+- Javali, lobo, ursa, lince e víbora avisam antes de atacar; recuar três segundos acalma.
+- **Modo Teste > Testes > Animais** mostra os nove, mais o corço branco. Javali e ursa só existem ali por enquanto: os
+  territórios deles (F2 e M1) ainda não têm mapa e estão desligados em `FaunaData.LANDS` (`ready`).
+
+| Onde mexer | O quê |
+|---|---|
+| `scripts/fauna/fauna_data.gd` | todos os números: chances, sentidos, vida, dano, distâncias, territórios, limites por qualidade |
+| `scripts/goods.gd` | nome, preço e texto do que a caça rende |
+| `scripts/fauna/fauna_log.gd` | sorteio, pausas, corpos, caderno e o que vai para o jogo salvo |
+| `scripts/fauna/fauna.gd` | quem entra em cena, pistas, ruídos, mira livre |
+| `scripts/fauna/beast.gd`, `beast_rig.gd` | comportamento e movimento |
+| `tools/fauna/esculpir.py`, `texturas.py` | modelos dos animais; pegadas e peles |
+
+Testes: `godot --headless --fixed-fps 60 -s res://tests/fauna_test.gd -- <parte>` (dojo, contas, ariscos, bravos, fera,
+colheita, mundo, salvar) e fotos com `tests/fauna_shots.gd`.
+
 ## Mapa: Val Cinerea (fase 1)
 
 Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,

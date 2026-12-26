@@ -36,13 +36,13 @@ def save(name, rgb, a):
 
 
 # ---------------------------------------------------- marcas no chao (o de baixo da imagem e a frente)
-def mark(name, field, n=128, lip=.5):
+def mark(name, field, n=128, lip=.85):
     """field: distancia normalizada (<1 = dentro da pegada). Fundo escuro e borda de terra clara."""
     x, y = grid(n)
     f = field(x, y) + noise(n, 2.0) * .05
     inside = 1 - step(.72, 1.02, f)
     rim = np.exp(-((f - 1.16) / .16) ** 2) * lip
-    soil = np.array([.115, .08, .05]); pale = np.array([.40, .32, .21])
+    soil = np.array([.115, .08, .05]); pale = np.array([.52, .43, .30])
     a = np.clip(inside * .88 + rim * .6, 0, 1) * step(1.0, .86, np.maximum(abs(x), abs(y)))
     k = (inside / (inside + rim + 1e-4))[..., None]
     rgb = soil * k + pale * (1 - k)
@@ -74,14 +74,14 @@ r = np.sqrt(x * x + y * y) + noise(n, 14) * .09
 h = noise(n, 5) * .6 + noise(n, 2.2) * .5
 gx, gy = np.gradient(gaussian_filter(h, 1))
 light = np.clip(.62 + (gx * 1.6 - gy * 1.1) * 1.4, .18, 1.3)
-rgb = np.array([.27, .18, .11]) * light[..., None]
+rgb = np.array([.15, .115, .08]) * light[..., None]
 for _ in range(9):
     a0 = rng.uniform(0, 6.28); p = np.array([rng.uniform(-.4, .4), rng.uniform(-.4, .4)]); d = np.zeros((n, n)) + 9
     for t in range(40):
         q = p + np.array([np.cos(a0), np.sin(a0)]) * t * .013; a0 += rng.normal() * .09
         d = np.minimum(d, np.hypot(x - q[0], y - q[1]))
     m = (1 - step(.008, .018, d))[..., None]
-    rgb = rgb * (1 - m) + np.array([.55, .44, .28]) * m
+    rgb = rgb * (1 - m) + np.array([.34, .28, .19]) * m
 save("terra_revolvida", rgb, step(.92, .62, r) * .97)
 
 n = 128  # pena curta, castanha com barras

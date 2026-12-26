@@ -23,6 +23,11 @@ const SOUNDS := {
 	"gate_open": [-6.0, 0.0, 0.5, 70.0, "Mundo", HIT],
 	"lady_attack": [-7.0, 0.0, 0.4, 40.0, "Voz", SIGNAL], "lady_pain": [-8.0, 0.0, 0.35, 40.0, "Voz", HIT],
 	"lady_death": [-5.0, 0.0, 1.0, 80.0, "Voz", SIGNAL],
+	# --- bichos da mata
+	"fauna_lebre": [-14.0, 0.05, 1.0, 26.0, "Mundo", HIT], "fauna_asas": [-7.0, 0.05, 0.4, 36.0, "Mundo", HIT],
+	"fauna_corco": [-7.0, 0.04, 1.0, 60.0, "Voz", HIT], "fauna_raposa": [-11.0, 0.05, 1.0, 45.0, "Voz", HIT], "fauna_javali": [-6.0, 0.05, 0.5, 40.0, "Voz", SIGNAL],
+	"fauna_lobo": [-6.0, 0.05, 0.6, 40.0, "Voz", SIGNAL], "fauna_uivo": [-9.0, 0.03, 12.0, 0.0, "Voz", HIT], "fauna_ursa": [-3.0, 0.04, 0.8, 55.0, "Voz", SIGNAL],
+	"fauna_lince": [-7.0, 0.04, 0.6, 30.0, "Voz", SIGNAL], "fauna_vibora": [-9.0, 0.05, 0.6, 16.0, "Voz", SIGNAL],
 	# --- espada
 	"corte_ar": [-7.5, 0.06, 0.05, 20.0, "Combate", HIT], "swing": [-8.0, 0.03, 0.05, 20.0, "Combate", HIT],
 	"heavy": [-6.0, 0.03, 0.08, 26.0, "Combate", HIT], "espada_choque": [-11.0, 0.05, 0.05, 26.0, "Combate", HIT],

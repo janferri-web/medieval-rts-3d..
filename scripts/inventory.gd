@@ -561,6 +561,21 @@ func _settings() -> Control:
 		say.call()
 		game.sound.sfx.ui("ui_accept"))
 	last.add_child(soft)
+	var words := Button.new()  # escreve na tela o som do bicho e o lado
+	words.name = "LegendasMata"
+	words.toggle_mode = true
+	words.button_pressed = Fauna.captions
+	words.custom_minimum_size = Vector2(310, 64)
+	dress(words, bold, 23)
+	var told := func(): words.text = "Legendas dos bichos:  %s" % ("sim" if Fauna.captions else "não")
+	told.call()
+	words.toggled.connect(func(on: bool):
+		Fauna.captions = on
+		Fauna.save_options()
+		told.call()
+		game.sound.sfx.ui("ui_accept"))
+	list.add_child(words)
+	words.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var anims := Button.new()
 	anims.name = "VerAnimacoes"
 	anims.text = "Ver animações"

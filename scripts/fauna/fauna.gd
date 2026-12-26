@@ -51,6 +51,7 @@ func setup(g: Game) -> void:
 
 
 func _ready() -> void:
+	Fauna.load_options()
 	player.bow_loosed.connect(func() -> void: noise(player.global_position, "disparo"))
 	player.attack_landed.connect(func(t: Node, _p: float) -> void:
 		if t is Enemy or t is Beast:
@@ -339,6 +340,15 @@ func _leave() -> void:
 	signs.clear()
 
 
+## Modo Teste: tira todos os bichos e corpos.
+func clear_out() -> void:
+	_leave()
+	for b: Beast in dead.values():
+		b.queue_free()
+	dead.clear()
+	laid.clear()
+
+
 func _encounter() -> void:
 	if land == "" or frozen:
 		why = "fora de territorio"
@@ -532,7 +542,7 @@ func _on_fell(b: Beast) -> void:
 		laid.append(body)
 	dead[int(body["id"])] = b
 	b.set_meta("corpo", body)
-	_play("fauna_queda" if b.kind in ["javali", "ursa", "corco", "lobo"] else "body", b.global_position, -4.0)
+	_play("body", b.global_position, -4.0)
 	if bonus and String(b.data["meat"]) != "":
 		game._center("Tiro limpo", 1.6)
 	if not FaunaLog.told.has("corpo"):
@@ -671,8 +681,8 @@ func _print(who: String, at: Vector3, a: float) -> Node3D:
 	rng.seed = hash(at)
 	var tex: String = FaunaData.SIGNS[who][0]
 	# [quantas, tamanho, passo, afastamento do eixo]
-	var how: Array = {"lebre": [4, 0.34, 0.75, 0.0], "perdiz": [7, 0.2, 0.0, 0.5], "corco": [7, 0.16, 0.5, 0.09], "raposa": [8, 0.13, 0.36, 0.015], "javali": [3, 1.0, 0.8, 0.25],
-		"lobo": [7, 0.2, 0.6, 0.08], "ursa": [6, 0.34, 0.7, 0.2], "lince": [7, 0.17, 0.55, 0.07], "vibora": [3, 0.8, 0.62, 0.0]}[who]
+	var how: Array = {"lebre": [4, 0.5, 0.95, 0.0], "perdiz": [8, 0.27, 0.0, 0.55], "corco": [7, 0.25, 0.55, 0.11], "raposa": [8, 0.2, 0.42, 0.02], "javali": [3, 1.0, 0.8, 0.25],
+		"lobo": [7, 0.29, 0.62, 0.1], "ursa": [6, 0.44, 0.75, 0.22], "lince": [7, 0.26, 0.6, 0.09], "vibora": [3, 0.8, 0.62, 0.0]}[who]
 	if not _quads.has(tex):
 		var q := PlaneMesh.new()
 		q.size = Vector2.ONE

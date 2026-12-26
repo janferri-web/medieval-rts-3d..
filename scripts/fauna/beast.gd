@@ -90,10 +90,10 @@ func _ready() -> void:
 
 ## Cada um com um tom um pouco diferente, sempre o mesmo.
 func _tint() -> void:
-	var v := rng.randf_range(0.88, 1.06)
-	var warm := rng.randf_range(-0.03, 0.03)
+	var v := rng.randf_range(0.68, 0.8)  # a luz dos mapas clareia muito
+	var warm := rng.randf_range(-0.02, 0.02)
 	var s := BeastRig.skin(kind, pale).duplicate() as StandardMaterial3D
-	s.albedo_color = Color(v + warm, v, v - warm) if not pale else Color.WHITE
+	s.albedo_color = Color(v + warm, v, v - warm) if not pale else Color(0.84, 0.84, 0.84)
 	rig.body_mesh.material_override = s
 	rig.body_mesh.layers = 1
 	rig.body_mesh.visibility_range_end = 95.0
@@ -121,27 +121,33 @@ func striking() -> bool:
 func bullseye() -> Vector3:
 	if kind == "vibora":
 		return rig.at("S5")
+	if kind == "perdiz":
+		return rig.at("Root").lerp(rig.at("Neck"), 0.3)
 	return rig.at("Chest").lerp(rig.at("Root"), 0.35)
 
 
 func _belly() -> Array[Vector3]:
-	if kind == "vibora":
-		return [rig.at("S4"), rig.at("S10")]
+	if kind == "perdiz":
+		return [rig.at("Root"), rig.at("Root").lerp(rig.at("Neck"), 0.6)]
 	var a := rig.at("Chest")
-	var b := rig.at("Root")
-	var hind := rig.at("HL_U").lerp(rig.at("HR_U"), 0.5) if kind != "perdiz" else b
+	var hind := rig.at("HL_U").lerp(rig.at("HR_U"), 0.5)
 	return [a, hind]
 
 
 ## "tronco", "cabeca", "pata" (raspao) ou "" (passou).
 func zone(p: Vector3, margin := 0.0) -> String:
+	if kind == "vibora":  # qualquer volta do corpo
+		for i in range(1, 15):
+			if p.distance_to(Geometry3D.get_closest_point_to_segment(p, rig.at("S%d" % i), rig.at("S%d" % (i + 1)))) < float(data["r"]) + margin:
+				return "tronco" if i > 2 else "cabeca"
+		return ""
 	var q: Array[Vector3] = _belly()
 	var r: float = data["r"] * size
 	if p.distance_to(Geometry3D.get_closest_point_to_segment(p, q[0], q[1])) < r + margin:
 		return "tronco"
-	if p.distance_to(Geometry3D.get_closest_point_to_segment(p, rig.at("Neck") if kind != "vibora" else rig.at("S2"), rig.at("Head"))) < float(data["head"]) * size + margin:
+	if p.distance_to(Geometry3D.get_closest_point_to_segment(p, rig.at("Neck"), rig.at("Head"))) < float(data["head"]) * size + margin:
 		return "cabeca"
-	if kind in ["perdiz", "vibora"]:
+	if kind == "perdiz":
 		return ""
 	for e: Vector3 in q:  # pernas
 		var foot := Vector3(e.x, global_position.y, e.z)
@@ -164,7 +170,7 @@ func struck_at(p: Vector3, th: Node) -> void:
 ## Onde a flecha fica presa: vai junto com o corpo.
 func holder(_p: Vector3) -> Node3D:
 	var ba := BoneAttachment3D.new()
-	ba.bone_name = "Chest" if kind != "vibora" else "S4"
+	ba.bone_name = {"vibora": "S4", "perdiz": "Root"}.get(kind, "Chest")
 	rig.skeleton.add_child(ba)
 	ba.set_meta("arremesso", true)
 	return ba
