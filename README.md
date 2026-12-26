@@ -235,6 +235,36 @@ Para nao pesar no celular (`scripts/vila/`):
 - o gesto mora no lugar (`town_places.gd`), a rotina e uma lista [hora, lugar]
   (`neighbors.gd`): para mudar a vida de alguem basta trocar essa lista.
 
+## Livro dos Procurados
+
+Seis pessoas procuradas pela guarda de Rocca Bellavalle, do grau D ao S. O quadro fica
+ao lado da guarda; na primeira visita o herói ganha uma cópia de bolso (Inventário, missões).
+
+- **Ficha**: só os crimes, os atributos (Força, Velocidade, Técnica, Astúcia) e a recompensa.
+  O livro nunca diz onde alguém está ou esteve.
+- **Onde estão**: ninguém tem lugar fixo. O jogo sorteia pessoa e canto do mapa, evita os
+  últimos lugares usados e troca depois de um tempo. Parecem moradores até o herói
+  olhar bem o rosto.
+- **Prender**: com 25% da vida a pessoa fica quase vencida e aparece o botão "Prender". A missão
+  se completa ali: 150% das moedas, o prêmio e o livro atualizado. Quem continua batendo
+  mata e recebe só o valor-base.
+- **Os perigosos** (Vera, Ren e o Copista) atacam primeiro. Se escapam ou derrubam o
+  herói, passam a caçá-lo e voltam de surpresa: pelas costas, do telhado, de tocaia ou com
+  uma flecha de longe. Param quando são vencidos.
+
+| Grau | Nome | Vida | Morto | Preso | Prêmio |
+|---|---|---|---|---|---|
+| D | Dário, O Anzol | 90 | 20 | 30 | Nó do Cais |
+| C | Lena, Fita Rubra | 120 | 36 | 54 | Fita Rubra |
+| C | Brás, O Cobrador | 160 | 36 | 54 | Meia-capa do Portão |
+| B | Vera, A Coruja | 190 | 64 | 96 | Arco da Coruja |
+| A | Ren, O Canhoto | 300 | 100 | 150 | Katana Contratempo |
+| S | O Copista | 400 | 160 | 240 | Máscara do Copista |
+
+Para testar: menu inicial, **Testar: Livro dos Procurados** (arquivo separado). Cada ficha
+ganha os botões "Testar" e, nos perigosos, "Emboscada". Código em `scripts/procurados/`;
+testes em `tests/procurados_test.gd` e `tests/procurados_luta_test.gd`.
+
 ## Mapa: Val Cinerea (fase 1)
 
 Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,

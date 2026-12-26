@@ -30,6 +30,11 @@ GENTE DO ARCO 01
 Capitão dos Assassinos (Missão 1), Vigia, Intendente e Guia (Missão 2),
 Braço Direito, Caçador e o irmão (Missão 3).
 
+PROCURADOS DE BELLAVALLE (missões à parte)
+Dário, Lena, Brás, Vera, Ren e o Copista. Crimes graves, de roubo armado
+a assassinato (lista em scripts/procurados/wanted.gd). O Copista falsificou o selo
+da guarda, mandou matar com ordens falsas e pôs o rosto do herói num cartaz.
+
 AINDA EM SEGREDO (não revelar nem decidir)
 O motivo completo do massacre, até onde foi o Conselheiro, o próximo passo do
 traidor e o confronto final entre os irmãos.

@@ -14,22 +14,22 @@ const RULE := "O selo da guarda deixa dois cortes no papel, um longo e um curto.
 ## vencido, passa a cacar o heroi.
 const CASES := {
 	"LP01": {"grade": "D", "pay": 20, "name": "Dário", "nick": "O Anzol", "body": "procurado_dario", "base": "torneio_nilo", "arm": "faca_pesca", "danger": false,
-		"crimes": ["Roubou redes e vendeu a um pescador a rede que era dele.", "Carrega ordens de apreensão com um selo falso da guarda."],
+		"crimes": ["Roubo armado: assaltou barcos e levou tudo dos pescadores.", "Agressão: esfaqueou um homem que tentou recuperar a própria rede."],
 		"stats": [2, 3, 2, 3], "prize": "no_cais"},
 	"LP02": {"grade": "C", "pay": 36, "name": "Lena", "nick": "Fita Rubra", "body": "procurado_lena", "base": "torneio_ina", "arm": "bastao_curto", "danger": false,
-		"crimes": ["Abriu cartas alheias e devolveu os envelopes como se nada fosse.", "Roubou folhas em branco para fazer ordens falsas."],
+		"crimes": ["Sequestro: prendeu um mercador por nove dias e cobrou resgate.", "Chantagem: roubou cartas e ameaçou famílias inteiras.", "Invasão: entrou em casas e feriu a bastão quem acordou."],
 		"stats": [2, 5, 3, 4], "prize": "fita_rubra"},
 	"LP03": {"grade": "C", "pay": 36, "name": "Brás", "nick": "O Cobrador", "body": "procurado_bras", "base": "torneio_raul", "arm": "porrete", "danger": false,
-		"crimes": ["Vestiu uma capa da guarda para cobrar um pedágio que não existe.", "Cobrou duas vezes de quem já tinha pago e bateu em quem reclamou."],
+		"crimes": ["Extorsão: quebrou as mãos de quem não quis pagar.", "Homicídio: espancou um devedor até a morte.", "Incêndio: queimou a casa de quem o denunciou."],
 		"stats": [4, 2, 3, 2], "prize": "capa_portao"},
 	"LP04": {"grade": "B", "pay": 64, "name": "Vera", "nick": "A Coruja", "body": "procurado_vera", "base": "torneio_lia", "arm": "arco_coruja", "danger": true,
-		"crimes": ["Escoltava viajantes e passou a emboscar quem protegia.", "Flechou mensageiros para tirar uma única carta de cada malote."],
+		"crimes": ["Assassinato: matou onze viajantes que pagaram por sua proteção.", "Emboscada: flechou mensageiros pelas costas.", "Traição: vendeu a rota de uma caravana. Ninguém voltou."],
 		"stats": [3, 3, 5, 4], "prize": "arco_coruja"},
 	"LP05": {"grade": "A", "pay": 100, "name": "Ren", "nick": "O Canhoto", "body": "procurado_ren", "base": "torneio_nilo", "arm": "contratempo", "danger": true,
-		"crimes": ["Prendeu um inocente com uma ordem falsa.", "Matou quem viu a entrega, para que ninguém contasse.", "Aceitou dinheiro pela sua cabeça."],
+		"crimes": ["Morte por encomenda: dezenove vítimas confirmadas.", "Assassinato de guardas: matou quatro durante uma fuga.", "Eliminação de testemunhas: matou quem o viu e quem o ajudou."],
 		"stats": [4, 4, 5, 4], "prize": "contratempo"},
 	"LP06": {"grade": "S", "pay": 160, "name": "O Copista", "nick": "Rosto de papel", "body": "procurado_copista", "base": "torneio_raul", "arm": "lamina_copista", "danger": true,
-		"crimes": ["Falsificou o selo da guarda e transformou mentiras em perseguições.", "Pagou pelas mortes que os outros cometeram.", "Pôs o seu rosto num cartaz de procurado."],
+		"crimes": ["Mandante de assassinatos: trinta e duas mortes com ordens falsas.", "Envenenamento: matou o juiz que descobriu o selo falso.", "Tortura: arrancou confissões e levou inocentes à forca."],
 		"stats": [4, 5, 5, 5], "prize": "mascara_copista"},
 }
 const STATS := ["Força", "Velocidade", "Técnica", "Astúcia"]

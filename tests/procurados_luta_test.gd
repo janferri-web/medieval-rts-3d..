@@ -184,7 +184,7 @@ func pages() -> void:
 # ------------------------------------------------------------------ cada um
 
 func by(t: WantedTarget, d: float) -> void:
-	var at := t.refuge(t.global_position, t.forward(), d, d + 0.6)
+	var at := t.refuge(t.global_position, t.forward(), d, d + 0.6, true)
 	put(at)
 	var to := t.global_position - p.global_position
 	p.facing = atan2(to.x, to.z)
