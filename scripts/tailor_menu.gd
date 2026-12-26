@@ -362,13 +362,9 @@ func _ficha() -> void:
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_l.add_theme_constant_override("line_spacing", -7)
 	ficha.add_child(name_l)
-	about_l = _label("", 19, INK.lerp(FADED, 0.45), body)
-	about_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about_l.add_theme_constant_override("line_spacing", -3)
-	ficha.add_child(about_l)
 	cast = VBoxContainer.new()
 	cast.name = "Efeitos"
-	cast.add_theme_constant_override("separation", 0)
+	cast.add_theme_constant_override("separation", 3)
 	cast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ficha.add_child(cast)
 	var gap := Control.new()
@@ -653,7 +649,6 @@ func refresh() -> void:
 	var d := info(picked)
 	kind_l.text = ("%s  ·  " % d["code"] if d.has("code") else "") + Wardrobe.kind(picked)
 	name_l.text = d["name"]
-	about_l.text = d["about"]
 	_marks()
 	look.rows = Wardrobe.rows(Wardrobe.with(picked))
 	look.mine = Wardrobe.rows()
