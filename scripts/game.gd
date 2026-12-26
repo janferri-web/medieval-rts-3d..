@@ -39,6 +39,7 @@ var bag: Button  # abre o inventario
 var folk: Folk
 var hunt: Hunt
 var near_folk: Villager
+var town: Town  # moradores e figurantes de Rocca Bellavalle
 var near_keeper: Node3D
 var shop: ShopMenu  # a que esta em uso: balcao comum ou provador
 var counter: ShopMenu
@@ -137,6 +138,7 @@ static func fresh() -> void:
 	Wardrobe.reset()
 	Story.reset()
 	Quests.start()
+	Neighbors.reset()
 	Tourney.reset()
 	FaunaLog.reset()
 
@@ -211,6 +213,7 @@ func snapshot() -> Dictionary:
 	d["wardrobe"] = Wardrobe.pack()
 	d["story"] = Story.pack()
 	d["fauna"] = FaunaLog.pack()
+	d["vizinhos"] = Neighbors.pack()
 	d["boss_down"] = boss_down
 	d["checkpoint"] = checkpoint
 	var got := {}
@@ -329,6 +332,9 @@ func _ready() -> void:
 		mission = NightHunt.new()
 		mission.game = self
 		add_child(mission)
+		town = Town.new()
+		town.game = self
+		add_child(town)
 		fauna = Fauna.new()
 		fauna.setup(self)
 		add_child(fauna)
@@ -602,9 +608,16 @@ func _loot_step(p: Vector3) -> void:
 		lit_loot = near_loot
 
 
+## Morador com quem da para falar agora (as outras pessoas vem antes).
+func near_soul() -> TownBody:
+	if town == null or near_folk or player.state != Player.State.MOVE or Story.fighting() or training.running() or (show and show.running()):
+		return null
+	return town.near if is_instance_valid(town.near) else null
+
+
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
 func _show_use() -> void:
-	var on := near_loot != null or near_horse != null or near_keeper != null or near_folk != null or near_act.is_valid() or player.state == Player.State.RIDE
+	var on := near_loot != null or near_horse != null or near_keeper != null or near_folk != null or near_soul() != null or near_act.is_valid() or player.state == Player.State.RIDE
 	if controls.use_visible != on:
 		controls.use_visible = on
 		controls.queue_redraw()
@@ -668,6 +681,8 @@ func _on_button(b: String) -> void:
 		open_shop(true)
 	elif b == "use" and near_act.is_valid() and near_loot == null:
 		near_act.call()
+	elif b == "use" and near_soul() and near_loot == null:
+		folk.meet(near_soul())
 	elif b == "use":
 		open_loot()
 	elif b == "heal":

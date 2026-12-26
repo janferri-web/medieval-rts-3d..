@@ -725,6 +725,7 @@ func bench(p: Vector3, yaw: float) -> void:
 		k.box(Vector3(0.22, 0.45, 0.4), Vector3(s, 0.2, 0), STONE.darkened(0.1))
 	k.xf = Transform3D.IDENTITY
 	v._solid(Transform3D.IDENTITY, Vector3(1.7, 0.5, 0.46), p + Vector3.UP * 0.25, yaw)
+	v.spots.append(["banco", Transform3D(Basis(Vector3.UP, yaw), p)])
 	_note("banco", p)
 
 
@@ -740,6 +741,7 @@ func woodpile(p: Vector3, yaw: float) -> void:
 			k.cone(r * 0.78, r * 0.78, 0.012, Vector3.UP * 0.5, Color(0.66, 0.5, 0.3, 1.0), 7)
 	k.xf = Transform3D.IDENTITY
 	v._solid(Transform3D.IDENTITY, Vector3(1.4, 0.7, 0.5), p + Vector3.UP * 0.35, yaw)
+	v.spots.append(["lenha", Transform3D(Basis(Vector3.UP, yaw), p)])
 	_note("lenha", p)
 
 
@@ -1155,6 +1157,7 @@ func _washing(from: Vector3, to: Vector3) -> void:
 		var col: Color = cloths[rnd.randi() % cloths.size()]
 		k.box(Vector3(wide, tall * 0.62, 0.025), p + Vector3.DOWN * tall * 0.31, col, yaw)
 		k.box(Vector3(wide * 0.92, tall * 0.38, 0.025), p + Vector3.DOWN * tall * 0.81, col.darkened(0.08), yaw + rnd.randf_range(-0.18, 0.18))
+	v.spots.append(["varal", Transform3D(Basis(Vector3.UP, yaw + PI), (from + to) / 2.0 - Basis(Vector3.UP, yaw + PI).z * 0.7)])
 	_note("varal", from)
 
 
@@ -1456,6 +1459,7 @@ func _table(at: Transform3D, p: Vector3) -> void:
 	_fire(w).cone(0.022, 0.0, 0.07, at * (p + Vector3(-0.2, 0.92, 0.12)), Color.WHITE, 5)
 	k.xf = Transform3D.IDENTITY
 	v._solid(at, Vector3(1.9, 0.85, 0.7), p + Vector3(0, 0.42, 0))
+	v.spots.append(["mesa", at * Transform3D(Basis.IDENTITY, p)])
 	_note("mesa", w)
 
 
@@ -1770,6 +1774,7 @@ func well(p: Vector3, yaw: float) -> void:
 	k.cone(0.13, 0.17, 0.26, Vector3(0.1, 0.94, 0), WOOD.lightened(0.15), 9)
 	k.xf = Transform3D.IDENTITY
 	v._solid_round(p, 0.95, 0.95)
+	v.spots.append(["poco", Transform3D(Basis(Vector3.UP, yaw), p)])
 	_note("poco", p)
 
 

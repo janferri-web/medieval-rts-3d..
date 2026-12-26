@@ -5,6 +5,7 @@ extends Node
 var game: Game
 var menu: TalkMenu
 var who: Villager
+var soul: TownBody  # morador comum
 
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func open(v: Villager) -> void:
 	if menu.visible or v == null:
 		return
 	who = v
+	soul = null
 	game.sound.sfx.ui("ui_accept")
 	game.quiet(true, menu)
 	v.talking = true
@@ -37,7 +39,11 @@ func close() -> void:
 		return
 	game.sound.sfx.ui("ui_back")
 	menu.visible = false
-	if is_instance_valid(who):
+	if soul:
+		if is_instance_valid(soul):
+			soul.stop_talk()
+		soul = null
+	elif is_instance_valid(who):
 		who.talking = false
 	game.rig.cam.make_current()
 	game.quiet(false, menu)
@@ -62,6 +68,10 @@ func _pick(id: String) -> void:
 		return
 	if id == "sair":
 		close()
+	elif soul:
+		if id == "ajudar" and Neighbors.help(soul.who.id):
+			game.sound.sfx.ui("ui_equip")
+			_neighbor(Neighbors.FOLK[soul.who.id]["want"]["thanks"])
 	elif who.role == "mestre":
 		_pick_master(id)
 	elif who.role == "escrivao":
@@ -227,3 +237,30 @@ func _reward() -> void:
 	if Quests.guide == "guarda":
 		Quests.guide = ""
 	_guard()
+
+
+# ------------------------------------------------------------------ os moradores
+
+func meet(b: TownBody) -> void:
+	if menu.visible or b == null:
+		return
+	soul = b
+	game.sound.sfx.ui("ui_accept")
+	game.quiet(true, menu)
+	b.start_talk()
+	menu.visible = true
+	_neighbor()
+
+
+func _neighbor(words := "") -> void:
+	var id := soul.who.id
+	var d: Dictionary = Neighbors.FOLK[id]
+	var out := []
+	if words == "":
+		words = d["night"] if game.town.dark else d["about"]
+		if not Neighbors.known.has(id):
+			words += "\n" + String(d["want"]["say"])
+	if not Neighbors.known.has(id):
+		var can := Neighbors.can_help(id)
+		out.append(["ajudar", "Ajudar", Neighbors.want_text(id), can, can])
+	_sure("Até logo", words, out, "%s, %s" % [d["name"], d["job"]])

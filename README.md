@@ -196,6 +196,38 @@ território em cada período (amanhecer, dia, entardecer, noite); muitas vezes, 
 Testes: `godot --headless --fixed-fps 60 -s res://tests/fauna_test.gd -- <parte>` (dojo, contas, ariscos, bravos, fera,
 colheita, mundo, salvar) e fotos com `tests/fauna_shots.gd`.
 
+## Moradores de Rocca Bellavalle
+
+Doze moradores com nome, casa, oficio e rotina propria, e catorze figurantes:
+
+| Quem | O que faz |
+| --- | --- |
+| Tome, pescador | pesca sentado no cais |
+| Beatriz, comerciante | cuida da banca no mercado |
+| Duarte, cavaleiro | escova o cavalo e passeia montado entre o cais e a mata |
+| Simao, cacador | espreita na mata, do outro lado da ponte |
+| Ines, Joana | a menina brinca na praca, a mae cuida da horta |
+| Aldo, Catarina, Gaspar | moinho, cestos, lenha |
+| Berto, Frei Anselmo, Dona Olivia | taverna, igreja, cemiterio e bancos |
+
+- De dia as ruas tem gente; de noite quase todos estao em casa, a taverna fica
+  aberta ate tarde e dois guardas fazem a ronda de lanterna.
+- Botao da mao perto de um dos doze: ele conta de si e pede um favor (um peixe,
+  uma pele, umas moedas). Quem foi ajudado lembra e passa a fazer reverencia;
+  isso fica no jogo salvo. Depois da defesa da vila, todos cumprimentam.
+- Golpe nao acerta morador. Na emboscada todos correm para casa.
+
+Para nao pesar no celular (`scripts/vila/`):
+
+- longe da camera o morador e so uma conta (onde esta, para onde vai); o corpo
+  existe so perto, com limite por qualidade grafica (6 a 14 corpos);
+- as contas sao divididas entre os quadros, uma rota por quadro, rotas guardadas;
+- corpos leves da plateia do torneio (900 triangulos, um material para todos),
+  com a cor da roupa trocada por uma mascara (`tools/vila/pano.py`);
+- a animacao roda menos vezes por segundo longe e para fora da tela;
+- o gesto mora no lugar (`town_places.gd`), a rotina e uma lista [hora, lugar]
+  (`neighbors.gd`): para mudar a vida de alguem basta trocar essa lista.
+
 ## Mapa: Val Cinerea (fase 1)
 
 Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,

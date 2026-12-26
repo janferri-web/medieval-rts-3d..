@@ -136,6 +136,7 @@ var lamps: Array = []  # [chama, tamanho]: lampioes, tochas e fogueiras, acesos 
 var night_panes: Array = []  # [transformacao, tamanho]: janelas que acendem
 var smoke_mats: Array = []
 var cycle: DayCycle
+var spots: Array = []  # onde a gente da vila senta, bebe, racha lenha...: [o que e, transformacao]
 var keepers: Array[Node3D] = []  # quem compra e vende: ferreiro, mercador e alfaiate
 
 

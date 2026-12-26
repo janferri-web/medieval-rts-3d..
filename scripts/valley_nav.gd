@@ -9,7 +9,9 @@ var grid := AStarGrid2D.new()
 var valley: Valley
 
 
-func _init(v: Valley) -> void:
+func _init(v: Valley = null) -> void:
+	if v == null:
+		return  # TownWays monta a sua a partir de outra
 	valley = v
 	var w := int(valley.gnx * Valley.CELL)
 	var l := int(valley.gnz * Valley.CELL)

@@ -108,6 +108,7 @@ static func restore() -> bool:
 	Story.unpack(_table(d, "story"), Game.hour)
 	Quests.unpack(_table(d, "quests"))
 	FaunaLog.unpack(_table(d, "fauna"))
+	Neighbors.unpack(_list(d, "vizinhos"))
 	var ammo := {}
 	var bag := _table(d, "ammo")
 	for id: String in Throwables.ITEMS:
