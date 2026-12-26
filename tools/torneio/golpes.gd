@@ -5,7 +5,7 @@ extends SceneTree
 ## Uso (na raiz do jogo): godot --headless -s "$PWD/tools/torneio/golpes.gd" [-- corpo ...]
 
 const FPS := 30.0
-const BODIES := ["bebado", "monge", "dama"]
+const BODIES := ["bebado"]  # juiz e torcida; o elenco passa pelo corpo.sh
 const LIST := ["Guarda_Boxe", "Guarda", "M_Parado"]  # defesa, espera e arma de haste
 const STILL := ["Idle_Rail", "Idle_Rail_Call", "Sitting_Idle", "Sitting_Talking"]  # destaques da torcida
 ## Saudacao: [t, quanto se curva em graus]

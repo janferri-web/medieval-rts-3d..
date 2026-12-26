@@ -27,6 +27,10 @@ for im in j.get("images", []):
     pic = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB")
     if max(pic.size) > side:
         pic = pic.resize((side, side), Image.LANCZOS)
+    if im.get("name", "").endswith("_rm"):  # pele, couro e pano nao brilham como plastico; metal fica
+        r, g, m = pic.split()
+        dull = g.point(lambda v: max(v, 150))
+        pic = Image.merge("RGB", (r, Image.composite(g, dull, m.point(lambda v: 255 if v > 110 else 0)), m))
     b = io.BytesIO()
     if "normal" in im.get("name", ""):  # relevo sem perda; cor e aspereza em jpg
         pic.save(b, "PNG", optimize=True)
