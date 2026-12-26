@@ -6,7 +6,7 @@ extends Node3D
 const MODEL := "res://assets/characters/samurai/samurai.glb"
 const ANIMS := "res://assets/animations/samurai_ual.res"
 ## So do jogador: golpes de maos vazias e os movimentos de machado.
-const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res", "res://assets/animations/arco.res"]
+const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res", "res://assets/animations/arco.res", "res://assets/animations/rio.res"]
 const KATANA := "res://assets/weapons/katana.glb"
 const SHEATH := "res://assets/weapons/bainha.glb"
 
