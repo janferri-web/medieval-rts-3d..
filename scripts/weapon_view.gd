@@ -67,6 +67,8 @@ static func raw(item: String) -> Node3D:
 		return bunch
 	if FishSchool.SPECIES.has(item):
 		return FishSchool.model(item)
+	if Wardrobe.ITEMS.has(item):
+		return Garments.mannequin(item) if Wardrobe.ITEMS[item]["slot"] == "traje" else Garments.model(item)
 	if Goods.ITEMS.has(item):
 		return Goods.model(item)
 	if Arms.is_bow(item):
@@ -96,6 +98,11 @@ static func raw(item: String) -> Node3D:
 
 
 static func pose(item: String) -> Basis:
+	if Wardrobe.ITEMS.has(item):
+		var at: Vector3 = {"costas": Vector3(6, 155, 0), "amuleto": Vector3(4, 12, 0), "traje": Vector3(3, 24, 0)}.get(Wardrobe.ITEMS[item]["slot"], Vector3(8, 28, 0))
+		if item == "estandarte":
+			at.y = 20.0
+		return Basis(Vector3.RIGHT, deg_to_rad(at.x)) * Basis(Vector3.UP, deg_to_rad(at.y))
 	var r: Vector3 = POSE["peixe" if FishSchool.SPECIES.has(item) else item if POSE.has(item) else KATANA]
 	return Basis(Vector3.BACK, deg_to_rad(r.z)) * Basis(Vector3.RIGHT, deg_to_rad(r.x)) * Basis(Vector3.UP, deg_to_rad(r.y))
 

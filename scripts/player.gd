@@ -573,17 +573,18 @@ func _state_move(delta: float) -> void:
 	var speed := 0.0
 	var anim := idle_anim()
 	var anim_speed := 1.0
+	var pace := Wardrobe.speed()  # o peso do que ele veste
 	if mag > 0.12:
 		if full_tilt_time > SPRINT_AFTER:
-			speed = SPRINT_SPEED
+			speed = SPRINT_SPEED * pace
 			anim = "Sprint"
-			anim_speed = 1.0
+			anim_speed = pace
 		elif mag > 0.6:
-			speed = RUN_SPEED
+			speed = RUN_SPEED * pace
 			anim = "Jog_Fwd"
-			anim_speed = 1.05
+			anim_speed = 1.05 * pace
 		else:
-			speed = WALK_SPEED * clampf(mag / 0.6, 0.5, 1.0)
+			speed = WALK_SPEED * clampf(mag / 0.6, 0.5, 1.0) * pace
 			anim = "Walk"
 			anim_speed = speed / WALK_SPEED
 		_face_towards(dir, delta)
@@ -920,7 +921,9 @@ func _start_dodge() -> void:
 	dodge_dir = d.normalized() if d.length() > 0.2 else forward()
 	facing = atan2(dodge_dir.x, dodge_dir.z)
 	samurai.anim.speed_scale = 1.0
-	if stance() == "arco" and not throw_mode:  # mergulho com o arco na mao
+	if Wardrobe.heavy():  # armado demais para rolar: um passo curto
+		samurai.play("Jog_Fwd", 0.06, 1.5)
+	elif stance() == "arco" and not throw_mode:  # mergulho com o arco na mao
 		samurai.play("A_Mergulho", 0.08, 1.95)
 		samurai.anim.seek(0.12, true)
 	else:
@@ -928,7 +931,7 @@ func _start_dodge() -> void:
 		samurai.anim.seek(0.08, true)
 	loco_anim = ""
 	combo_count = 0
-	if _dodge_k() > 1.0:  # estilo ninja: some na fumaca
+	if _style_roll() > 1.0 and not Wardrobe.heavy():  # estilo ninja: some na fumaca
 		FxBurst.spawn(get_parent(), "dust", global_position + Vector3(0, 0.5, 0), Color(0.2, 0.2, 0.22, 0.55), 0.9)
 
 
@@ -994,7 +997,7 @@ func _start_jump(acrobatic := false, high := false) -> void:
 		return
 	if ninja:
 		velocity.y = NINJA_JUMP_SPEED
-		var f := forward() * SPRINT_SPEED * 1.05
+		var f := forward() * SPRINT_SPEED * 1.05 * Wardrobe.speed()
 		velocity.x = f.x
 		velocity.z = f.z
 		samurai.play("NinjaJump_Start", 0.05, 1.5)
@@ -1076,7 +1079,7 @@ func _state_air(delta: float) -> void:
 		velocity.z = keep.z
 		_face_towards(keep, delta, 6.0)
 	else:
-		var want := dir * (RUN_SPEED if move_input.length() > 0.6 else WALK_SPEED * 1.5)
+		var want := dir * (RUN_SPEED if move_input.length() > 0.6 else WALK_SPEED * 1.5) * Wardrobe.speed()
 		velocity.x = move_toward(velocity.x, want.x, 6.0 * delta)
 		velocity.z = move_toward(velocity.z, want.z, 6.0 * delta)
 		_face_towards(dir, delta, 5.0)
@@ -1106,7 +1109,7 @@ func _state_air(delta: float) -> void:
 
 func _land() -> void:
 	var drop := fall_top - global_position.y
-	var roll := roll_press > 0.0 and drop > 1.5
+	var roll := roll_press > 0.0 and drop > 1.5 and not Wardrobe.heavy()
 	if drop > 1.5 and buffered == "circle":
 		buffered = ""  # esse ○ foi para a queda
 	if drop > SAFE_DROP:
@@ -1886,7 +1889,7 @@ func _state_swim(delta: float) -> void:
 		aiming = fishing.busy()
 		if aiming:
 			mag *= 0.45  # de lanca armada, nada devagar
-	var hv := dir.normalized() * (DIVE_SPEED if diving else SWIM_SPEED) * mag if moving else Vector3.ZERO
+	var hv := dir.normalized() * (DIVE_SPEED if diving else SWIM_SPEED) * Wardrobe.swim() * mag if moving else Vector3.ZERO
 	velocity.x = move_toward(velocity.x, hv.x, 7.0 * delta)
 	velocity.z = move_toward(velocity.z, hv.z, 7.0 * delta)
 	if aiming:
@@ -1988,7 +1991,7 @@ func near_point(from: Vector3) -> Vector3:
 func is_invulnerable() -> bool:
 	match state:
 		State.DODGE:
-			return state_time < 0.45
+			return state_time < (0.22 if Wardrobe.heavy() else 0.45)
 		State.SLIDE:
 			return state_time < 0.7
 		State.DOWN, State.DEAD, State.SCARED, State.CLIMB, State.VAULT:
@@ -2004,6 +2007,8 @@ func is_invulnerable() -> bool:
 func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false) -> String:
 	if is_dead():
 		return "dodged"
+	var raw := damage
+	damage *= Wardrobe.harm()
 	if state in RIDING and riding.horse:  # montado: o cavalo leva a maior parte
 		var h := riding.horse
 		_set_hp(hp - damage * 0.35)
@@ -2011,7 +2016,7 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 		if hp <= 0.0:
 			_die()
 		else:
-			h.hurt(damage * (0.8 if knock else 0.65), attacker.global_position)
+			h.hurt(raw * (0.8 if knock else 0.65), attacker.global_position)
 		return "hit"
 	if state == State.SWIM:  # na agua o golpe so tira vida
 		_set_hp(hp - damage)
@@ -2063,6 +2068,9 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 		hurt.emit("blocked")
 		return "blocked"
 	_set_hp(hp - damage)
+	if hp > 0.0 and state == State.ATTACK and not knock and raw < Wardrobe.FLINCH and Wardrobe.heavy():
+		hurt.emit("hit")  # o peso segura o golpe: o ataque continua
+		return "hit"
 	trail.emitting = false
 	orb.visible = false
 	samurai.anim.speed_scale = 1.0
@@ -2460,17 +2468,22 @@ func _force(t: Node, dir: Vector3) -> float:
 		crush *= Arms.stat(Arms.wielded, "crush")
 		if Arms.stat(Arms.wielded, "blunt", 0.0) == 0.0:
 			k *= float(Purse.EDGE[Purse.edge])
+	k *= Wardrobe.power()
 	if crush > 1.0 and t is Enemy:  # peso contra defesa
 		(t as Enemy).guard += crush - 1.0
 	return k
 
 
 func _dodge_k() -> float:
+	return _style_roll() * Wardrobe.dodge()
+
+
+func _style_roll() -> float:
 	return float(Styles.now().get("roll", 1.0)) if stance() == "maos" else 1.0
 
 
 func parry_window() -> float:
-	return PARRY_WINDOW + (float(Styles.now().get("parry", 0.0)) if stance() == "maos" else 0.0)
+	return PARRY_WINDOW + (float(Styles.now().get("parry", 0.0)) if stance() == "maos" else 0.0) + Wardrobe.parry()
 
 
 ## Parado: em guarda quando ha com quem lutar; senao, a vontade.
@@ -2829,6 +2842,7 @@ func dress() -> void:
 	samurai.set_arm(id if Arms.is_blade(id) else Arms.HANDS)
 	samurai.own_katana(Arms.has(Arms.KATANA))
 	foot_bow.carry(id if Arms.is_bow(id) else "")
+	Garments.dress(samurai, Wardrobe.worn)
 	wear_edge()
 	_set_throw_mode(throw_mode)
 

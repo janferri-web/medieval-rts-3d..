@@ -118,6 +118,7 @@ static func fresh() -> void:
 	Styles.start()
 	Materials.reset()
 	Purse.reset()
+	Wardrobe.reset()
 
 
 ## O que vai junto para o outro mapa.
@@ -157,6 +158,7 @@ func save_game() -> bool:
 	d["materials"] = Materials.have
 	d["found"] = Materials.found.keys()
 	d["purse"] = Purse.pack()
+	d["wardrobe"] = Wardrobe.pack()
 	d["boss_down"] = boss_down
 	d["checkpoint"] = checkpoint
 	var got := {}

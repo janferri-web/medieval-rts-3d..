@@ -52,7 +52,7 @@ static func unpack(d: Dictionary) -> void:
 static func worth(e: Enemy) -> int:
 	if e.data.get("small", false):
 		return 0
-	return clampi(roundi(e.max_hp * 0.16), 4, 220)
+	return clampi(roundi(e.max_hp * 0.16 * Wardrobe.coins()), 3, 280)
 
 
 ## Tira um punhado da bolsa e paga por ele.

@@ -23,13 +23,15 @@ func run() -> void:
 	vp.add_child(cam)
 	cam.current = true
 	var only := OS.get_cmdline_user_args()
-	for id: String in WeaponView.POSE:
-		if not only.is_empty() and id not in only:
+	for id: String in WeaponView.POSE.keys() + Wardrobe.ITEMS.keys():
+		if not only.is_empty() and id not in only and not ("roupas" in only and Wardrobe.ITEMS.has(id)):
 			continue
+		if Wardrobe.ITEMS.has(id) and not Wardrobe.ready(id):
+			continue  # o modelo ainda nao chegou
 		var h := WeaponView.fitted(id, 1.0)
 		h.basis = WeaponView.pose(id)
 		vp.add_child(h)
-		cam.size = 1.7 if Materials.ITEMS.has(id) else (1.12 if id.begins_with("shuriken") else 0.92)
+		cam.size = 1.7 if Materials.ITEMS.has(id) else (1.12 if id.begins_with("shuriken") else (1.06 if Wardrobe.ITEMS.has(id) else 0.92))
 		for i in 6:
 			await process_frame
 		var im := vp.get_texture().get_image()

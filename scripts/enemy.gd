@@ -593,7 +593,7 @@ func _at_home() -> void:
 
 
 func _sees_player(to: Vector3, dist: float) -> bool:
-	if not _player_alive() or dist > sight:
+	if not _player_alive() or dist > sight * Wardrobe.stealth():
 		return false
 	# escondido: ouve os passos mesmo atras da parede e sai para atacar
 	if ambush and dist < 3.6:

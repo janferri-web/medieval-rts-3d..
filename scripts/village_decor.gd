@@ -1929,7 +1929,6 @@ func _manor() -> void:
 	banner(at * Transform3D(Basis.IDENTITY, Vector3(-5.0, 5.3, front + 0.14)), 2.0, OCHRE_CLOTH)
 	for x: float in [-1.45, 1.45]:
 		wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(x, 2.2, front + 0.07)))
-	sign_board(at * Transform3D(Basis.IDENTITY, Vector3(5.0, 3.9, front + 0.07)), 1)
 	ivy(at * Vector3(-8.6, 6.0, 4.42), at.basis.z, 3.4, 3.6)
 	ivy(at * Vector3(4.9, 4.4, front + 0.1), at.basis.z, 1.2, 4.0)
 	for x: float in [-1.6, 1.7, -4.7]:

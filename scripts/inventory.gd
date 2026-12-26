@@ -460,12 +460,12 @@ func _items() -> Control:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	strip.add_child(row)
-	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB] + Materials.ITEMS.keys():
+	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB] + Materials.ITEMS.keys() + Wardrobe.ITEMS.keys():
 		var s := Slot.new()
 		s.name = "Item_" + id
 		s.inv = self
 		s.id = id
-		s.icon_tex = load(UI + "icons/%s.png" % id)
+		s.icon_tex = ShopMenu.icon(id)
 		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		s.custom_minimum_size.x = 122
 		s.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -868,12 +868,16 @@ func _input(e: InputEvent) -> void:
 
 
 func in_use(id: String) -> bool:
+	if Wardrobe.ITEMS.has(id):
+		return Wardrobe.on(id)
 	if Arms.ITEMS.has(id):
 		return game.player.equipped == "" and Arms.wielded == id
 	return game.player.equipped == id
 
 
 func count(id: String) -> int:
+	if Wardrobe.ITEMS.has(id):
+		return 1 if Wardrobe.has(id) else 0
 	if Arms.ITEMS.has(id):
 		return 1 if Arms.has(id) else 0
 	if Materials.ITEMS.has(id):
@@ -926,7 +930,11 @@ func pick(id: String) -> void:
 func _act() -> void:
 	if Materials.ITEMS.has(picked):
 		return
-	if picked == HERB:
+	if Wardrobe.ITEMS.has(picked):
+		Wardrobe.wear(picked)
+		game.player.dress()
+		game.sound.sfx.ui("ui_equip")
+	elif picked == HERB:
 		game.use_remedy()
 	elif Arms.ITEMS.has(picked):
 		game.player.wield(Arms.HANDS if in_use(picked) else picked)
@@ -941,7 +949,7 @@ func refresh() -> void:
 	var p := game.player
 	for s: Slot in slots.values():
 		s.queue_redraw()
-		s.visible = count(s.id) > 0 or not (Arms.ITEMS.has(s.id) or Materials.ITEMS.has(s.id))  # o que falta achar nem aparece
+		s.visible = count(s.id) > 0 or not (Arms.ITEMS.has(s.id) or Materials.ITEMS.has(s.id) or Wardrobe.ITEMS.has(s.id))  # o que falta achar nem aparece
 	life.value = p.hp / Player.MAX_HP
 	life.text = "%d / %d" % [ceili(p.hp), int(Player.MAX_HP)]
 	ess.value = p.essence / Player.ESSENCE_MAX
@@ -951,10 +959,19 @@ func refresh() -> void:
 	var arm: Dictionary = Arms.ITEMS.get(picked, {})
 	var stuff: Dictionary = Materials.ITEMS.get(picked, {})
 	act.visible = stuff.is_empty()
-	var card := arm if arm else stuff
-	kind_l.text = card["kind"] if card else ABOUT[picked][0]
+	var cloth: Dictionary = Wardrobe.ITEMS.get(picked, {})
+	var card := arm if arm else (stuff if stuff else cloth)
+	kind_l.text = Wardrobe.kind(picked) if cloth else card["kind"] if card else ABOUT[picked][0]
 	about_l.text = card["about"] if card else ABOUT[picked][1]
-	if stuff:  # so guardado: ainda nao ha receita de melhoria
+	if cloth:
+		name_l.text = cloth["name"]
+		var fx := Wardrobe.effects(picked)
+		about_l.text = cloth["about"] if fx == "" else fx
+		stats.rows = Wardrobe.rows(Wardrobe.with(picked))
+		var on := Wardrobe.on(picked)
+		act.text = "Vestindo" if on and picked == Wardrobe.START else ("Tirar" if on else "Vestir")
+		act.disabled = on and picked == Wardrobe.START
+	elif stuff:  # so guardado: ainda nao ha receita de melhoria
 		name_l.text = stuff["name"]
 		stats.rows = []
 	elif arm:
@@ -988,6 +1005,7 @@ func refresh() -> void:
 		return
 	model.set_arm(Arms.wielded if Arms.is_blade(Arms.wielded) else Arms.HANDS)
 	model.own_katana(Arms.has(Arms.KATANA))
+	Garments.dress(model, Wardrobe.worn)
 	if model.held_id != p.equipped:
 		model.hold_item(p.equipped)
 		model.set_sword_in_hand(p.equipped == "")
