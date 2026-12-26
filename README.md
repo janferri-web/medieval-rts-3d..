@@ -386,6 +386,19 @@ Para refazer a conversão (por exemplo, com outro personagem):
 tools/anim_baker/bake.sh /caminho/do/godot
 ```
 
+## Luta com o Mestre Genzo
+
+O mestre **nunca perde** (`scripts/training.gd`, `Enemy.teach`), e não é preciso vencê-lo: cada acerto, defesa,
+aparo e esquiva soma mérito, e o mérito dá de 1 a 3 estrelas.
+
+- **Lutar com o Mestre:** as estrelas viram respeito e moedas. Só bater vale até 2; a terceira pede defesa.
+- **Lições:** com 1 estrela o samurai aprende, mesmo caindo. Sem ela, tenta de novo e guarda o mérito.
+- **Como ele luta:** quanto mais apanha, mais defende, esquiva e responde. Com 30% da vida, com as 3 estrelas ou
+  depois de 75 s, luta a sério até derrubar. Quem só foge perde por tempo.
+- Os números ficam em `STARS`, `HOLD`, `SURE`, `LAST` e `END`. O desafiante do cais continua podendo ser vencido.
+
+Teste: `tests/mestre_luta_test.gd` põe seis tipos de jogador contra ele, de mãos vazias e de espada.
+
 ## Testes
 
 - `tests/anim_check.gd` roda no CI e confere as 97 animações: valores inválidos,

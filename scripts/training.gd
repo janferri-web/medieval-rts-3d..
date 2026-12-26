@@ -1,15 +1,25 @@
 class_name Training
 extends Node
 ## Lutas combinadas na arena: as licoes do mestre e o duelo do desafiante.
-## Ninguem morre aqui: quem chega ao limite se rende, e o samurai se levanta.
+## Ninguem morre aqui: o desafiante se rende, e o samurai se levanta.
+## O mestre nunca perde. O que vale contra ele e lutar bem: cada acerto, defesa,
+## aparo e esquiva soma merito, e o merito da as estrelas (STARS).
 
-signal ended(id: String, stars: int)  # stars 0 = nao venceu ou saiu
+signal ended(id: String, stars: int)  # stars 0 = nao venceu (ou nao lutou bem, com o mestre) ou saiu
 
 const MID := Vector2(-60.0, -62.0)
+const SPAR := "Acerte, defenda e esquive"
 const LIMIT := 13.4  # saiu da arena = desistiu
 const BUTTS := [Vector2(-63.6, -69.0), Vector2(-60.0, -69.6), Vector2(-56.4, -69.0)]
 const Butt := preload("res://scripts/arena/archery_target.gd")
 const LABEL_TIME := 4.0
+const STARS := [5.0, 12.0, 18.0]  # merito de cada estrela
+const STRIKES := 14.0  # so bater nao passa disto: a terceira pede defesa
+const DEFENSE := 7.0  # e so se defender, disto
+const HOLD := 75.0  # tempo ate o mestre parar de se conter (s)
+const SURE := 10.0  # depois disso a guarda ja nao segura os golpes dele
+const LAST := 20.0  # e o proximo que entrar derruba
+const END := 32.0  # fugiu ate aqui: ele encerra, mesmo com o samurai de pe
 
 var game: Game
 var id := ""  # licao, "luta" ou "duelo"
@@ -27,10 +37,15 @@ var butts: Array[Node3D] = []
 var seen := 0  # acertos nos alvos ja contados
 var before := {}  # arma, flechas e lugar de antes
 var busy := false  # escurecendo
+var strikes := 0.0  # merito dos acertos
+var defense := 0.0  # merito de defender, aparar e esquivar
+var serious_t := 0.0
+var over := false  # a luta com o mestre acabou, falta sair
 var board: PanelContainer
 var line: Label
 var keys_box: HBoxContainer
 var dots: Label
+var medals: Control  # as estrelas da luta com o mestre
 
 
 func running() -> bool:
@@ -41,7 +56,7 @@ func _ready() -> void:
 	name = "Treino"
 	var p := game.player
 	p.attack_landed.connect(_landed)
-	p.hurt.connect(func(kind: String): if kind in ["blocked", "parried"]: _did("guard"))
+	p.hurt.connect(_struck)
 	p.move_started.connect(func(l: String):
 		last_label = l
 		label_time = LABEL_TIME
@@ -62,6 +77,8 @@ func start(what: String, by: Villager) -> void:
 	count = 0
 	time = 0.0
 	wait = 0.0
+	strikes = 0.0
+	defense = 0.0
 	busy = true
 	var p := game.player
 	before = {"arm": Arms.wielded, "blade": Arms.blade, "bow": Arms.bow, "arrows": Arms.arrows, "pos": p.global_position, "facing": p.facing, "lent": ""}
@@ -69,7 +86,7 @@ func start(what: String, by: Villager) -> void:
 	if what in ["luta", "duelo"]:
 		var armed: bool = Arms.is_blade(Arms.wielded)
 		arm = Arms.wielded if armed else Arms.HANDS
-		steps = [{"do": "spar", "foe": "desafiante" if what == "duelo" else ("mestre_espada" if armed else "mestre"), "say": "Vença o desafiante" if what == "duelo" else "Lute com o Mestre Genzo", "keys": ""}]
+		steps = [{"do": "spar", "foe": "desafiante" if what == "duelo" else ("mestre_espada" if armed else "mestre"), "say": "Vença o desafiante" if what == "duelo" else SPAR, "keys": ""}]
 	else:
 		var l: Dictionary = Quests.LESSONS[what]
 		steps = l["steps"]
@@ -135,16 +152,14 @@ func _bring(style: String) -> void:
 	foe = game.spawn_enemy(style, q)
 	foe.set_drill("hit")
 	foe.yielded.connect(_yielded)
+	foe.damaged.connect(_hurt_foe)
 	if id == "luta":
-		foe.max_hp *= 1.0 + 0.12 * minf(Quests.bouts, 10.0)  # ele vai soltando o braco
+		foe.max_hp *= 1.0 + 0.05 * minf(Quests.bouts, 10.0)  # ele vai soltando o braco
 		foe.hp = foe.max_hp
-		foe.soft = minf(0.45 + 0.06 * Quests.bouts, 0.9)
 	elif id == "duelo":
 		foe.soft = minf(0.7 + 0.08 * Quests.duel, 1.1)
 		foe.max_hp *= 1.0 + 0.1 * minf(Quests.duel, 8.0)
 		foe.hp = foe.max_hp
-	else:
-		foe.soft = 0.5
 	if host:
 		host.set_away(true)
 
@@ -234,6 +249,8 @@ func _open_step() -> void:
 	count = 0
 	wait = 0.0
 	time = 0.0
+	serious_t = 0.0
+	over = false
 	if at >= steps.size():
 		return
 	var s: Dictionary = steps[at]
@@ -242,9 +259,13 @@ func _open_step() -> void:
 			"guard":
 				foe.set_drill("guard")
 			"spar":
-				foe.set_drill("")
-				foe.hp = foe.max_hp
-				foe.sparring = true
+				if with_master():
+					foe.soft = _weight()
+					foe.teach()
+				else:
+					foe.set_drill("")
+					foe.hp = foe.max_hp
+					foe.sparring = true
 				foe.cooldown = 1.2
 			_:
 				foe.set_drill("hit")
@@ -299,15 +320,95 @@ func _yielded(_e: Enemy) -> void:
 	finish(true, stars)
 
 
-## O samurai caiu: no duelo e no treino acaba; na licao, tenta de novo.
+## Luta com o mestre agora (e nao com o desafiante, nem num passo da licao).
+func with_master() -> bool:
+	return running() and id != "duelo" and foe != null and at < steps.size() and steps[at]["do"] == "spar"
+
+
+## Quanto do dano o mestre poe no golpe.
+func _weight() -> float:
+	return minf(0.6 + 0.04 * Quests.bouts, 0.9) if id == "luta" else 0.6
+
+
+func stars() -> int:
+	var m := minf(strikes, STRIKES) + minf(defense, DEFENSE)
+	return STARS.filter(func(s: float) -> bool: return m >= s).size()
+
+
+func _hurt_foe(_e: Enemy, amount: float) -> void:
+	if with_master() and not over:
+		_merit(clampf(amount / Enemy.DAMAGE_PER_POWER, 0.0, 2.5), 0.0)
+
+
+func _struck(kind: String) -> void:
+	if kind in ["blocked", "parried"]:
+		_did("guard")
+	if not with_master() or over:
+		return
+	if kind == "parried":
+		_merit(0.0, 1.5)
+	elif kind == "blocked":
+		_merit(0.0, 0.5)
+	elif kind == "dodged" and game.player.state in [Player.State.DODGE, Player.State.SLIDE]:
+		_merit(0.0, 1.0)  # no chao tambem nao apanha, mas isso nao e esquiva
+
+
+func _merit(hit: float, held: float) -> void:
+	var had := stars()
+	strikes += hit
+	defense += held
+	if stars() > had:
+		game.sound.sfx.ui("ui_accept")
+		_write()
+
+
+## O mestre se contem ate o samurai mostrar tudo, ou ate a hora passar. Dai em
+## diante luta para vencer, e vence.
+func _master_step(delta: float) -> void:
+	if not foe.serious:
+		if stars() >= STARS.size() or foe.hp <= foe.max_hp * Enemy.FLOOR or time > HOLD:
+			foe.get_serious()
+			line.text = "Agora ele luta a sério"
+			_fit()
+		return
+	serious_t += delta
+	if serious_t > SURE:
+		foe.sure = true
+	if serious_t > LAST:
+		foe.soft = 20.0
+	if serious_t > END:
+		_master_won()
+
+
+## O mestre venceu, como sempre. Quem lutou bem aprende do mesmo jeito.
+func _master_won() -> void:
+	over = true
+	var n := stars()
+	foe.set_drill("fim")
+	line.text = "O mestre venceu. " + ["Lute mais", "Lutou bem", "Boa luta", "Grande luta"][n]
+	_show_keys("")
+	await get_tree().create_timer(2.6, false).timeout
+	if not running() or busy:
+		return
+	if n > 0 or id == "luta":
+		finish(n > 0, n)
+	else:  # na licao tenta de novo; o merito que ja tem continua valendo
+		_heal()
+		_open_step()
+
+
+## O samurai caiu: no duelo acaba; com o mestre, conta como ele lutou.
 func _beaten() -> void:
-	if not running() or busy or foe == null:
+	if not running() or busy or foe == null or over:
+		return
+	if with_master():
+		_master_won()
 		return
 	foe.set_drill("fim")
 	line.text = "Você caiu"
 	dots.text = ""
 	_show_keys("")
-	if id in ["luta", "duelo"]:
+	if id == "duelo":
 		await get_tree().create_timer(2.4, false).timeout
 		finish(false)
 		return
@@ -343,6 +444,8 @@ func _process(delta: float) -> void:
 			else:
 				_heal()
 				_open_step()
+	if with_master() and not over:
+		_master_step(delta)
 	var d := Vector2(p.global_position.x, p.global_position.z) - MID
 	if d.length() > LIMIT or p.is_swimming():
 		finish(false)
@@ -382,6 +485,13 @@ func _panel() -> void:
 	dots = game.inv_panel.label("", 30, Color(1.0, 0.78, 0.42), Inventory.font("forte"))
 	dots.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(dots)
+	medals = Control.new()
+	medals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	medals.custom_minimum_size = Vector2(34 * STARS.size(), 34)
+	medals.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	medals.draw.connect(_draw_medals)
+	medals.visible = false
+	row.add_child(medals)
 	var out := Button.new()
 	out.name = "Desistir"
 	out.text = "Sair"
@@ -393,12 +503,25 @@ func _panel() -> void:
 	game.hud.add_child(board)
 
 
+## Uma estrela por marca de merito: cheia = ganha. Desenhada, porque a letra nao tem o sinal.
+func _draw_medals() -> void:
+	for i in STARS.size():
+		var pts := PackedVector2Array()
+		for k in 11:
+			pts.append(Vector2(17 + 34 * i, 18) + Vector2.from_angle(-PI / 2 + k * PI / 5) * (14.0 if k % 2 == 0 else 6.0))
+		if i < stars():
+			medals.draw_colored_polygon(pts.slice(0, 10), Color(1.0, 0.78, 0.42))
+		medals.draw_polyline(pts, Color(1.0, 0.78, 0.42, 1.0 if i < stars() else 0.5), 1.5, true)
+
+
 func _write() -> void:
 	if not is_instance_valid(line) or at >= steps.size():
 		return
 	var s: Dictionary = steps[at]
-	line.text = s["say"]
+	line.text = "Agora ele luta a sério" if with_master() and foe.serious else String(s["say"])
 	dots.text = "%d/%d" % [count, s["n"]] if s.has("n") else ""
+	medals.visible = with_master()
+	medals.queue_redraw()
 	if count == 0:
 		_show_keys(String(s.get("keys", "")))
 
@@ -412,4 +535,11 @@ func _show_keys(what: String) -> void:
 		var k := game.inv_panel.keys_row(what)
 		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		keys_box.add_child(k)
-	board.reset_size()
+	_fit()
+
+
+## O painel fica sempre no meio, seja qual for o texto.
+func _fit() -> void:
+	board.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+	board.offset_bottom += 14.0
+	board.offset_top = 14.0

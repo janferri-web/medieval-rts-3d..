@@ -73,8 +73,11 @@ func lesson(id: String) -> void:
 		var s: Dictionary = steps[i]
 		await until(func(): return t.at == i and t.wait <= 0.0)
 		if s["do"] == "spar":
-			check(t.foe.sparring, id + ": luta no fim")
+			check(t.foe.teacher and not t.foe.sparring, id + ": luta no fim")
 			t.foe._damage(9999.0)
+			check(t.running() and not t.foe.is_dead() and t.foe.hp > 0.0, id + ": o mestre nao cai")
+			fight_well(6.0)
+			p.take_hit(t.foe, 9999.0, false)
 		else:
 			for k in int(s["n"]) + 2:
 				if t.at != i:
@@ -105,14 +108,22 @@ func lesson(id: String) -> void:
 	check(not paused and Styles.trying == "", "o jogo volta a andar")
 
 
-func bout(win: bool) -> void:
+## Merito de quem luta: acertos no mestre.
+func fight_well(merit: float) -> void:
+	for i in int(merit):
+		g.training.foe._damage(Enemy.DAMAGE_PER_POWER)
+
+
+func bout(well: bool) -> void:
 	await talk("mestre")
 	g.folk._pick("luta")
 	await until(func(): return g.training.running() and not g.training.busy)
-	if win:
-		g.training.foe._damage(9999.0)
-	else:
-		p.take_hit(g.training.foe, 9999.0, false)
+	if well:
+		fight_well(20.0)
+		check(g.training.stars() == 2, "so bater vale duas estrelas")
+		for i in 4:
+			p.hurt.emit("parried")
+	p.take_hit(g.training.foe, 9999.0, false)
 	await until(func(): return not g.training.running())
 	await until(func(): return g.folk.talking(), 6.0)
 	g.folk.close()
@@ -149,14 +160,14 @@ func buttons() -> void:
 	await until(func(): return t.at > 2, 25.0)
 	c.release("circle")
 	check(t.at == 3, "segurando ○ defende (%d)" % t.count)
-	await until(func(): return t.foe.sparring, 6.0)
-	check(t.foe.sparring, "comeca a luta")
+	await until(func(): return t.foe.teacher, 6.0)
+	check(t.foe.teacher, "comeca a luta")
 	await until(func(): return p.hp < 60.0, 40.0)
 	check(p.hp < 60.0, "o mestre ataca de verdade (vida %d)" % p.hp)
 	p._set_hp(1.0)
 	await until(func(): return p.state == Player.State.DOWN and p.hp <= 1.0, 30.0)
 	check(not p.is_dead(), "cair na licao nao mata")
-	await until(func(): return t.foe.sparring and p.hp == Player.MAX_HP, 8.0)
+	await until(func(): return t.foe.teacher and p.hp == Player.MAX_HP, 8.0)
 	check(t.running() and t.at == 3, "e tenta de novo")
 	t.finish(false)
 	await until(func(): return not t.running())
@@ -187,11 +198,11 @@ func lessons() -> void:
 	check(choices() == ["luta", "sair"], "primeiro so da para lutar %s" % [choices()])
 	g.folk.close()
 	await bout(false)
-	check(not p.is_dead() and p.hp == Player.MAX_HP, "perder para o mestre nao mata")
-	check(Quests.bouts == 1 and Quests.respect == 0, "perdeu: sem respeito")
+	check(not p.is_dead() and p.hp == Player.MAX_HP, "cair contra o mestre nao mata")
+	check(Quests.bouts == 1 and Quests.respect == 0, "caiu sem lutar: sem respeito")
 	var coins := Purse.coins
 	await bout(true)
-	check(Quests.respect == 3 and Purse.coins == coins + 45, "venceu inteiro: 3 de respeito e 45 moedas")
+	check(Quests.respect == 3 and Purse.coins == coins + 45, "perdeu, mas lutou muito bem: 3 de respeito e 45 moedas")
 	await talk("mestre")
 	check(can("espada") and not can("machado") and not can("energia") and not can("vento"), "licoes travadas ate a hora certa")
 	g.folk.close()
@@ -231,7 +242,7 @@ func missions() -> void:
 	var from := p.global_position
 	g.folk._pick("duelo")
 	await until(func(): return g.training.running() and not g.training.busy)
-	check(g.training.foe.style == "desafiante" and g.training.foe.sparring, "luta na arena")
+	check(g.training.foe.style == "desafiante" and g.training.foe.sparring and not g.training.foe.teacher, "luta na arena")
 	g.training.foe._damage(9999.0)
 	await until(func(): return not g.training.running())
 	await until(func(): return g.folk.talking(), 6.0)

@@ -93,14 +93,15 @@ const STYLES := {
 		"gait": "Walk", "gait_speed": 1.4, "armor": 0.0, "boss": true, "enrage": true, "down_power": 2.8, "run": 4.4, "run_anim": "Sprint",
 		"body": "ronin", "skin": "capitao", "riposte": "revide", "spare": 0.15, "dry": true, "blade": "katana_serpente"},
 	# Lutas combinadas na arena (Training): o mestre de maos vazias, o mestre com a
-	# espada de madeira e o desafiante. Rendem-se em vez de morrer.
-	"mestre": {"name": "Mestre Genzo", "body": "conselheiro", "dress": "mestre", "hp": 130.0, "speed": 2.2, "block": 0.25, "dodge": 0.25,
-		"attacks": ["jab", "dois_socos", "gancho", "chapa", "rasteira"],
-		"cooldown": 1.2, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.4, "armor": 0.0,
+	# espada de madeira e o desafiante. O desafiante se rende em vez de morrer; o
+	# mestre nunca perde (teach): quanto mais apanha, melhor ele luta.
+	"mestre": {"name": "Mestre Genzo", "body": "conselheiro", "dress": "mestre", "run": 4.8, "hp": 400.0, "speed": 2.5, "block": 0.32, "dodge": 0.28, "down_power": 2.8,
+		"attacks": ["jab", "dois_socos", "sequencia", "gancho", "chapa", "rasteira"],
+		"cooldown": 1.0, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.4, "armor": 0.0,
 		"fighter": true, "weapon_path": "", "near": 1.9, "hidden": true,
 		"idle": "Ginga", "rest": "Idle_FoldArms", "block_anim": "Socos"},
-	"mestre_espada": {"name": "Mestre Genzo", "body": "conselheiro", "dress": "mestre", "moves": "general", "arm": "bokken", "hp": 190.0, "speed": 2.0, "block": 0.4, "dodge": 0.15,
-		"attacks": ["slash", "slash2", "heavy"], "cooldown": 1.3, "scale": 1.0, "weapon": 1.0,
+	"mestre_espada": {"name": "Mestre Genzo", "body": "conselheiro", "dress": "mestre", "moves": "general", "arm": "bokken", "run": 4.8, "hp": 420.0, "speed": 2.4, "block": 0.42, "dodge": 0.18, "down_power": 2.8, "riposte": "revide",
+		"attacks": ["slash", "slash2", "dupla", "avanco", "heavy"], "cooldown": 1.1, "scale": 1.0, "weapon": 1.0,
 		"gait": "Walk", "gait_speed": 1.3, "armor": 0.0, "weapon_path": "", "hidden": true},
 	"desafiante": {"name": "Desafiante", "body": "general", "arm": "crepusculo", "hp": 260.0, "speed": 2.1, "block": 0.4, "dodge": 0.1,
 		"attacks": ["slash", "slash2", "heavy", "combo", "dash"], "cooldown": 1.2, "scale": 1.06, "weapon": 1.0,
@@ -268,6 +269,11 @@ var sparring := false  # luta combinada: rende-se em vez de morrer
 var drill := ""  # treino: "hit" so apanha, "guard" so ataca, "fim" acabou
 var yield_at := 0.08  # parte da vida em que se rende
 var soft := 1.0  # quanto do dano ele poe no golpe
+# Mestre: nao perde. A vida para em FLOOR e a defesa cresce com a luta (_craft).
+const FLOOR := 0.3
+var teacher := false
+var serious := false  # parou de se conter
+var sure := false  # golpes que a guarda nao segura, para fechar a luta
 var home := Vector3.ZERO
 var home_facing := 0.0
 var patrol := []  # pontos da ronda
@@ -902,8 +908,8 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 	if dist > want_dist or (not free and dir != Vector3.ZERO):
 		var spd: float = data["speed"]
 		# no mapa ha espaco para fugir: de longe, corre atras
-		var fast: float = data.get("run", 0.0)
-		var run := nav != null and dist > ((2.2 if running else 2.7) if fast > 0.0 else (4.0 if running else 6.0))
+		var fast: float = float(data.get("run", 0.0)) * (1.35 if serious else 1.0)
+		var run := (nav != null or teacher) and dist > ((2.2 if running else 2.7) if fast > 0.0 else (4.0 if running else 6.0))
 		if run:
 			spd = fast if fast > 0.0 else clampf(spd * 2.0, 2.6, 4.2)
 		var mv := (dir + sep).normalized() * spd
@@ -1062,7 +1068,7 @@ func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 			return
 		_set_state(State.RECOVER)
 		samurai.play(idle_anim, 0.3)
-		cooldown = float(data["cooldown"]) * randf_range(0.8, 1.3) * (0.6 if enrage else 1.0)
+		cooldown = float(data["cooldown"]) * randf_range(0.8, 1.3) * (0.6 if enrage else 1.0) * lerpf(1.0, 0.45, _craft())
 
 
 func _try_hit_player(a: Dictionary) -> void:
@@ -1077,7 +1083,7 @@ func _try_hit_player(a: Dictionary) -> void:
 	if absf(player.global_position.y - global_position.y) > 1.4:
 		return
 	attack_hit_done = true
-	var result: String = player.take_hit(self, float(a["damage"]) * soft, bool(a["knock"]) and drill == "", a.has("unblock"))
+	var result: String = player.take_hit(self, float(a["damage"]) * soft, bool(a["knock"]) and drill == "", a.has("unblock") or sure)
 	last_hit_result = result
 	if result == "parried":
 		stagger(1.6)
@@ -1130,6 +1136,9 @@ func _react_to_player() -> void:
 			dodge_k *= 1.7
 	elif data.has("riposte"):
 		guard_k = minf(guard_k + 0.22 * combo_hits, 0.85)  # golpe repetido encontra a guarda
+	if teacher:
+		guard_k = maxf(guard_k, lerpf(block_chance, 0.68, _craft()))
+		dodge_k = maxf(dodge_k, lerpf(dodge_chance, 0.32, _craft()))
 	if r < guard_k:
 		held_hit = false
 		_set_state(State.BLOCK)
@@ -1213,17 +1222,17 @@ func hit(from_dir: Vector3, power: float) -> bool:
 		combo_timer = 1.5
 	var armor: float = data["armor"]
 	if state == State.ATTACK:
-		armor = maxf(armor, moves[attack_id].get("armor", 0.0))
+		armor = maxf(armor, 1.9 if serious else moves[attack_id].get("armor", 0.0))
 	var heavy: bool = data.get("heavy", false)
 	if power >= float(data.get("down_power", 2.2)) and power >= armor:
 		_knockdown(dir)
-	elif data.has("riposte") and combo_hits >= 3 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
+	elif data.has("riposte") and combo_hits >= (1 if serious else 3) and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
 		combo_hits = 0  # chega: fecha a guarda, espera um instante e responde
 		held_hit = true
 		_set_state(State.BLOCK)
 		samurai.play("Sword_Block", 0.06, 1.6)
 		push = dir * 2.5
-	elif limb_trail and drill == "" and dodge_chance > 0.0 and combo_hits >= 2 and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
+	elif limb_trail and drill == "" and dodge_chance > 0.0 and combo_hits >= (1 if serious else 2) and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
 		_start_duck()  # nao fica preso no combo: escapa por baixo do proximo corte
 	elif power >= armor or state != State.ATTACK:
 		_set_state(State.HIT)
@@ -1239,6 +1248,11 @@ func hit(from_dir: Vector3, power: float) -> bool:
 func set_drill(kind: String) -> void:
 	drill = kind
 	sparring = false
+	if serious:
+		speed_k = 1.0
+	teacher = false
+	serious = false
+	sure = false
 	dodge_chance = data["dodge"] if kind == "" else 0.0
 	guard = 0.0
 	cooldown = 0.8
@@ -1247,11 +1261,38 @@ func set_drill(kind: String) -> void:
 		samurai.play(rest_anim if kind == "fim" else idle_anim, 0.3)
 
 
+## Luta com o mestre: ele ensina lutando e nunca perde.
+func teach() -> void:
+	set_drill("")
+	hp = max_hp
+	teacher = true
+
+
+## Para de se conter: mais rapido, defende quase tudo e bate mais forte.
+func get_serious() -> void:
+	serious = true
+	speed_k = 1.2
+	soft *= 1.7
+	cooldown = minf(cooldown, 0.4)
+	FxBurst.spawn(get_parent(), "dust", global_position, Color(0.3, 0.28, 0.26, 0.5), 0.8)
+
+
+## Quanto da arte ele ja mostra: 0 = se contendo, 1 = tudo.
+func _craft() -> float:
+	if not teacher:
+		return 0.0
+	return 1.0 if serious else 0.7 * clampf((1.0 - hp / max_hp) / (1.0 - FLOOR), 0.0, 1.0)
+
+
 func _damage(amount: float) -> void:
 	if state in [State.YIELD, State.LEAP]:
 		return
 	wake()
 	if drill != "":
+		damaged.emit(self, amount)
+		return
+	if teacher:
+		hp = maxf(hp - amount, max_hp * FLOOR)
 		damaged.emit(self, amount)
 		return
 	if sparring and (hp - amount < max_hp * yield_at or hp - amount <= 0.0):
@@ -1463,7 +1504,7 @@ func _fighter_waits(to: Vector3, delta: float) -> bool:
 
 func _start_duck() -> void:
 	ducking = true
-	evade_cd = 2.5 if enrage else 4.0
+	evade_cd = 2.5 if enrage else lerpf(4.0, 0.9, _craft())
 	combo_hits = 0
 	_set_state(State.DODGE)
 	samurai.play("Esquiva", 0.07, ESQUIVA[2])

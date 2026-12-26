@@ -105,9 +105,9 @@ func _master(words := "") -> void:
 		Quests.guide = ""
 	if words == "":
 		if Quests.bouts == 0:
-			words = "Eu sou Genzo. Mãos vazias, armas na bolsa. Bom começo. Antes de ensinar, preciso ver como você luta."
+			words = "Eu sou Genzo. Mãos vazias, armas na bolsa. Bom começo. Antes de ensinar, preciso ver como você luta. Não precisa me vencer."
 		elif Quests.respect == 0:
-			words = "Lute comigo outra vez. Quem luta bem ganha o meu respeito, e com ele as lições."
+			words = "Lute comigo outra vez. Ninguém aqui me vence, mas quem luta bem ganha o meu respeito, e com ele as lições."
 		else:
 			words = "Escolha com calma. Uma lição por vez, até o corpo aprender."
 	var out := [["luta", "Lutar com o Mestre Genzo", "Ganha respeito e moedas", true, Quests.bouts == 0 or Quests.respect == 0]]
@@ -150,11 +150,11 @@ func _after(id: String, stars: int) -> void:
 	elif id == "luta":
 		Quests.bouts += 1
 		if stars == 0:
-			_say_after(v, "Você caiu, e levantou. Guarda alta, olhe os meus ombros e tente outra vez.")
+			_say_after(v, "Você caiu, e levantou. Acerte mais, guarda alta, olhe os meus ombros e tente outra vez.")
 			return
 		Quests.respect += stars
 		game.earn(stars * 15)
-		_say_after(v, ["Você venceu cansado. Serve, por hoje.", "Bom ritmo. Seus pés já sabem mais do que você pensa.", "Quase não toquei em você. Faz tempo que não vejo isso."][stars - 1])
+		_say_after(v, ["Você caiu, mas lutou. Serve, por hoje.", "Bom ritmo. Seus pés já sabem mais do que você pensa.", "Tive que lutar a sério. Faz tempo que ninguém me obriga a isso."][stars - 1])
 	elif id in Styles.learned:
 		game._center("Aprendeu: " + Quests.LESSONS[id]["name"], 2.4)
 		game._update_throw_ui()

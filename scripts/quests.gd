@@ -7,12 +7,12 @@ extends RefCounted
 ## arm = arma emprestada no treino. Passos: hit (acertar o mestre), guard
 ## (defender), shoot (acertar os alvos), use (usar um movimento) e spar (lutar).
 const LESSONS := {
-	"luta": {"name": "Lutar com o Mestre Genzo", "about": "Um treino de verdade. Quanto melhor você lutar, mais respeito e moedas ganha."},
+	"luta": {"name": "Lutar com o Mestre Genzo", "about": "Ninguém vence o mestre, e nem precisa. Quanto melhor você lutar, mais respeito e moedas ganha."},
 	"espada": {"name": "Espada", "cost": 1, "arm": Arms.BOKKEN, "steps": [
 		{"do": "hit", "n": 8, "say": "Acerte 8 golpes no Mestre Genzo", "keys": "□ □ □"},
 		{"do": "hit", "n": 2, "say": "Termine a sequência com força", "keys": "□ □ △", "moves": ["shoulder", "heavy", "heavy2", "heavy3"]},
 		{"do": "guard", "n": 3, "say": "Fique parado e defenda 3 golpes", "keys": "Segurar ○"},
-		{"do": "spar", "foe": "mestre_espada", "say": "Agora lute com ele"}]},
+		{"do": "spar", "foe": "mestre_espada", "say": "Acerte, defenda e esquive"}]},
 	"arco": {"name": "Arco", "cost": 1, "arm": Arms.BOW, "steps": [
 		{"do": "shoot", "n": 4, "say": "Acerte 4 flechas nos alvos de palha", "keys": "Segurar □ e soltar"},
 		{"do": "shoot", "n": 3, "walk": true, "say": "Agora 3 flechas andando para o lado", "keys": "Segurar □ + direcional"}]},
@@ -20,29 +20,29 @@ const LESSONS := {
 		{"do": "hit", "n": 10, "say": "Jab, direto e ganchos: acerte 10 socos", "keys": "□ □ □ □"},
 		{"do": "hit", "n": 1, "say": "Acerte a chuva de socos", "keys": "Segurar □", "moves": ["boxe_chuva"]},
 		{"do": "guard", "n": 4, "say": "Feche a guarda e defenda 4 golpes", "keys": "Segurar ○"},
-		{"do": "spar", "foe": "mestre", "say": "Agora lute com ele"}]},
+		{"do": "spar", "foe": "mestre", "say": "Acerte, defenda e esquive"}]},
 	"ninja": {"name": "Ninja", "cost": 2, "steps": [
 		{"do": "hit", "n": 8, "say": "Mãos de faca e chutes: acerte 8", "keys": "□ □ □ □"},
 		{"do": "hit", "n": 3, "say": "Acerte 3 voadoras", "keys": "△", "moves": ["nin_voadora"]},
-		{"do": "spar", "foe": "mestre", "say": "Agora lute com ele"}]},
+		{"do": "spar", "foe": "mestre", "say": "Acerte, defenda e esquive"}]},
 	"machado": {"name": "Machado", "cost": 2, "own": "machado", "steps": [
 		{"do": "hit", "n": 6, "say": "Sinta o peso: acerte 6 golpes", "keys": "□ □ □", "moves": ["mac_1", "mac_2", "mac_3"]},
 		{"do": "hit", "n": 3, "say": "Gire com o machado e acerte 3 vezes", "keys": "△ △", "moves": ["mac_baixo", "mac_alto"]},
 		{"do": "hit", "n": 1, "say": "Salte e caia com o machado", "keys": "Correndo + □", "moves": ["mac_salto"]},
-		{"do": "spar", "foe": "mestre_espada", "say": "Agora lute com ele"}]},
+		{"do": "spar", "foe": "mestre_espada", "say": "Acerte, defenda e esquive"}]},
 	"capoeira": {"name": "Capoeira", "cost": 3, "steps": [
 		{"do": "hit", "n": 6, "say": "Entre na ginga: acerte 6 chutes", "keys": "□ □ □"},
 		{"do": "hit", "n": 2, "say": "Acerte 2 rasteiras", "keys": "□ △", "moves": ["cap_rasteira"]},
 		{"do": "hit", "n": 1, "say": "Acerte o furacão", "keys": "Segurar □", "moves": ["cap_furacao"]},
-		{"do": "spar", "foe": "mestre", "say": "Agora lute com ele"}]},
+		{"do": "spar", "foe": "mestre", "say": "Acerte, defenda e esquive"}]},
 	"energia": {"name": "Corte de energia", "cost": 3, "after": "espada", "arm": Arms.BOKKEN, "steps": [
 		{"do": "hit", "n": 3, "say": "Junte energia e solte no Mestre Genzo", "keys": "Segurar △ e soltar", "label": "Corte de energia"},
 		{"do": "hit", "n": 2, "say": "Gire cortando tudo em volta", "keys": "Segurar □", "moves": ["spin"]},
-		{"do": "spar", "foe": "mestre_espada", "say": "Agora lute com ele"}]},
+		{"do": "spar", "foe": "mestre_espada", "say": "Acerte, defenda e esquive"}]},
 	"vento": {"name": "Golpes de vento", "cost": 3, "after": "energia", "arm": Arms.BOKKEN, "steps": [
 		{"do": "hit", "n": 3, "say": "Solte a lâmina de vento", "keys": "Botão de vento", "label": "Kamaitachi"},
 		{"do": "use", "n": 1, "say": "Chame o ciclone", "keys": "Botão do tornado", "label": "Estilo Vento"},
-		{"do": "spar", "foe": "mestre_espada", "say": "Agora lute com ele"}]},
+		{"do": "spar", "foe": "mestre_espada", "say": "Acerte, defenda e esquive"}]},
 }
 const ORDER := ["espada", "arco", "boxe", "ninja", "machado", "capoeira", "energia", "vento"]
 
