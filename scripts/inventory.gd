@@ -597,7 +597,7 @@ func _settings() -> Control:
 	home.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	dress(home, bold, 23)
 	home.pressed.connect(func():
-		if game.valley and Game.played - Game.saved_at > 20.0 and sure != "sair":
+		if not game.autosave() and game.valley and Game.played - Game.saved_at > 20.0 and sure != "sair":
 			sure = "sair"
 			home.text = "Sair sem salvar? Toque de novo"
 			return
@@ -619,6 +619,8 @@ func _saving() -> Control:
 	save_l = label("", 25, DIM.lightened(0.2))
 	save_l.name = "JogoSalvo"
 	list.add_child(save_l)
+	if Game.auto:
+		list.add_child(label("O jogo salva sozinho a cada minuto, ao mudar de lugar e ao sair. No meio de uma luta, espera ela acabar.", 21, DIM))
 	save_btn = Button.new()
 	save_btn.name = "Salvar"
 	save_btn.custom_minimum_size = Vector2(420, 84)
@@ -672,9 +674,11 @@ func _load() -> void:
 		game.sound.sfx.ui("ui_accept")
 		return
 	sure = ""
+	var alone := Game.auto
 	if not SaveGame.restore():
 		_show_save("Não foi possível carregar.")
 		return
+	Game.auto = alone
 	get_viewport().disable_3d = false
 	get_tree().paused = false
 	Loading.open(get_tree())

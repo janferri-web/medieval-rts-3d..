@@ -3,6 +3,8 @@ extends Control
 ## vale antigo e o dojo sairam do menu (seguem no projeto, para os testes).
 
 
+var kept_l: Label  # o que diz do jogo salvo
+var sure := false  # ja avisou que o novo jogo troca o salvo
 static var shelf := false  # entradas de teste: so os testes automaticos ligam
 
 
@@ -46,6 +48,7 @@ func _ready() -> void:
 		info.add_theme_font_size_override("font_size", 21)
 		info.add_theme_color_override("font_color", Inventory.DIM.lightened(0.25))
 		box.add_child(info)
+		kept_l = info
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
 	if shelf:
 		_choice(box, "TestarTorneio", "Testar torneio", "fino", "res://scenes/main.tscn")
@@ -98,6 +101,11 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Inventory.dress(b, Inventory.font("forte"), 32, how)
 	b.pressed.connect(func():
+		if id == "Jogar" and kept_l and not sure:  # a partida nova salva sozinha por cima da antiga
+			sure = true
+			b.text = "Começar? Toque de novo"
+			kept_l.text = "Esta partida salva será trocada pela nova:\n" + kept_l.text.replace("\n", ", ")
+			return
 		for o: Button in box.find_children("*", "Button", true, false):
 			o.disabled = true
 		b.text = "Carregando..."
@@ -106,7 +114,7 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 		elif id == "TestarProcurados":
 			_hunted()
 		elif id != "Continuar" or not SaveGame.restore():
-			Game.fresh()  # do comeco; o jogo salvo so muda quando se salva de novo
+			Game.fresh()  # do comeco; o salvo antigo fica ate o primeiro salvamento desta
 			if id == "Jogar":
 				Game.map = "abrigo"  # a aventura comeca na vila, sem saber lutar
 			else:
@@ -118,6 +126,7 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 				Story.unpack({"nights": 2}, Game.hour)
 				NightHunt.rehearsal = true
 				Quests.guide = ""
+		Game.auto = id in ["Continuar", "Jogar"]
 		if scene.ends_with("main.tscn"):
 			Loading.open(get_tree())
 		await get_tree().process_frame  # mostra o aviso antes de carregar

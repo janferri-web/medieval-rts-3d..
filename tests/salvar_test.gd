@@ -188,6 +188,9 @@ func _initialize() -> void:
 	put(whole)
 	# partida nova: zera, e so troca o salvo com dois toques
 	await home()
+	btn("Jogar").pressed.emit()
+	await steps(5)
+	check(btn("Jogar").text.contains("de novo") and not Loading.on, "novo jogo avisa que troca o salvo")
 	g = await press("Jogar")
 	check(Arms.owned == [Arms.BOKKEN, Arms.BOW] and Arms.wielded == Arms.HANDS and Styles.learned == [Styles.BASIC] and Materials.have.is_empty() and Purse.coins == 0 and Purse.edge == 0 and Game.taken.is_empty() and Game.map == "abrigo", "novo jogo comeca do zero")
 	check(FileAccess.get_file_as_string(FILE) == whole, "novo jogo nao mexe no salvo")
@@ -197,6 +200,7 @@ func _initialize() -> void:
 	check(FileAccess.get_file_as_string(FILE) == whole and btn("Salvar").text.contains("de novo"), "outra partida: pede confirmacao")
 	btn("Salvar").pressed.emit()
 	check(SaveGame.read()["party"] == Game.party, "segundo toque troca")
+	Game.auto = false  # o automatico tem teste proprio: salvar_sozinho_test.gd
 	# sair sem salvar avisa
 	Game.played += 100.0
 	var here := current_scene

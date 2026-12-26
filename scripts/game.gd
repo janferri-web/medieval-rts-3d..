@@ -15,6 +15,7 @@ static var boss_down := false  # a Dama ja caiu
 static var checkpoint := 0  # ponto de volta de Val Cinerea
 static var played := 0.0  # segundos de jogo
 static var saved_at := 0.0  # `played` no ultimo salvamento
+static var auto := false  # salva sozinho: so na aventura de verdade, nao nas entradas de teste
 static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
 var valley: Valley
 var firm := Vector3.ZERO  # ultimo chao em que pisou: e onde o jogo salvo recomeca
@@ -58,6 +59,12 @@ var coin_box: HBoxContainer
 var lit_loot: Loot  # o que esta brilhando mais
 var room := ""  # comodo onde o samurai esta
 var remedies := 1
+const AUTO_EVERY := 60.0  # s de jogo entre um salvamento automatico e outro
+const AUTO_FIRST := 5.0  # logo que chega a um mapa
+const AUTO_RETRY := 1.0  # no meio de uma luta: tenta de novo ate dar
+var auto_left := AUTO_FIRST
+var opened := false  # o mapa terminou de montar
+var saved_l: Label  # "Jogo salvo", discreto, no canto
 ## Ervas medicinais e armas caidas ao ar livre: (x, z), sempre perto do caminho.
 const HERBS := [Vector2(-7, 22), Vector2(15, 50), Vector2(-9, 80), Vector2(17, 113), Vector2(-56, 99), Vector2(-70, 113),
 	Vector2(27, 141), Vector2(19, 170), Vector2(66, 173), Vector2(4, 206), Vector2(-6, 251), Vector2(-13, 283)]
@@ -139,6 +146,7 @@ static func fresh() -> void:
 	checkpoint = 0
 	played = 0.0
 	saved_at = 0.0
+	auto = false
 	Arms.start()
 	Styles.start()
 	Materials.reset()
@@ -194,7 +202,38 @@ func save_game() -> bool:
 	if not SaveGame.write(snapshot()):
 		return false
 	saved_at = played
+	auto_left = AUTO_EVERY
 	return true
+
+
+## Salva sozinho, se este for um bom momento. Alem do que ja impede o botao de
+## salvar, espera a tela escura (sono, viagem, cena) terminar.
+func autosave() -> bool:
+	if not auto or not opened or black.color.a > 0.0 or save_block() != "":
+		return false
+	return save_game()
+
+
+func _auto_step(delta: float) -> void:
+	auto_left -= delta
+	if not auto or auto_left > 0.0:
+		return
+	auto_left = AUTO_RETRY
+	if black.color.a > 0.0 or save_block() != "":
+		return
+	var done := autosave()
+	auto_left = AUTO_EVERY
+	saved_l.text = "Jogo salvo" if done else "Não foi possível salvar. Veja se há espaço livre."
+	var tw := create_tween()
+	tw.tween_property(saved_l, "modulate:a", 0.75, 0.3)
+	tw.tween_interval(1.2 if done else 4.0)
+	tw.tween_property(saved_l, "modulate:a", 0.0, 0.6)
+
+
+## Foi para outro aplicativo ou fechou: o Android pode encerrar o jogo sem avisar.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST]:
+		autosave()
 
 
 ## Tudo o que vai para o arquivo, como esta agora.
@@ -377,6 +416,7 @@ func _ready() -> void:
 	_update_throw_ui()
 	await _rest("Quase lá", 0.97)
 	process_mode = Node.PROCESS_MODE_INHERIT
+	opened = true
 	var warm := FxWarmup.new()
 	warm.game = self
 	warm.cover = ColorRect.new()
@@ -576,6 +616,7 @@ func _process(delta: float) -> void:
 func _map_step(delta: float) -> void:
 	var p := player.global_position
 	played += delta
+	_auto_step(delta)
 	if (player.is_on_floor() and player.state == Player.State.MOVE) or (player.state == Player.State.RIDE and player.riding.horse and player.riding.horse.is_on_floor()):
 		firm = p
 	var id := valley.zone_at(p)
@@ -1034,6 +1075,20 @@ func _build_hud(layer: CanvasLayer) -> void:
 	Inventory.dress(bag, Inventory.font("titulo"), 24)
 	bag.pressed.connect(_toggle_inventory)
 	layer.add_child(bag)
+	saved_l = Label.new()
+	saved_l.name = "SalvoSozinho"
+	saved_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	saved_l.anchor_left = 1.0
+	saved_l.anchor_right = 1.0
+	saved_l.offset_left = -624 - controls._safe_right
+	saved_l.offset_right = -28 - controls._safe_right
+	saved_l.offset_top = 82
+	saved_l.offset_bottom = 108
+	saved_l.add_theme_font_size_override("font_size", 18)
+	saved_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	saved_l.modulate.a = 0.0
+	_shadow(saved_l)
+	layer.add_child(saved_l)
 
 	var info := VBoxContainer.new()
 	info.theme = theme

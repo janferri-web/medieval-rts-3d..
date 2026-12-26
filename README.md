@@ -88,6 +88,16 @@ número de dano e um congelamento curto do mundo (peso no impacto). Contra a par
 fim do alcance ela se abre e some em poeira. Inimigo defendendo quebra a lâmina.
 Ainda **sem custo nem recarga**: a barra de Vento e as regras vêm na próxima etapa.
 
+### Salvamento automático
+
+O jogo salva sozinho a cada minuto de jogo, logo que se chega a um lugar, ao ir para outro
+aplicativo, ao fechar e ao voltar à tela inicial. Um "Jogo salvo" discreto aparece no canto.
+No meio de uma luta, treino, queda ou tela escura ele espera e salva assim que acaba.
+Vai para o mesmo arquivo do botão **Salvar agora** (Inventário, aba de salvar), e
+`Continuar` abre dali. **Novo jogo** pede um segundo toque, porque a partida nova passa a
+salvar por cima da antiga. As entradas de teste nunca salvam sozinhas.
+Código: `autosave()` em `game.gd`; escrita segura em `save_game.gd`. Testes: `tests/salvar_sozinho_test.gd` e `tests/salvar_test.gd`.
+
 ### Inventário e armas de arremesso
 
 A tela (`scripts/inventory.gd`) é uma noite de lua sobre água parada: o item escolhido flutua em 3D

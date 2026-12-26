@@ -2,6 +2,7 @@ class_name SaveGame
 extends RefCounted
 ## Jogo salvo no celular: um arquivo so, mais a copia do salvamento anterior.
 ## Guarda o lugar, a hora, a vida, os itens, as armas e o que ja foi recolhido.
+## O jogo salva sozinho (Game.autosave) e tambem pelo menu, no mesmo arquivo.
 ## Inimigos comuns nao ficam guardados: ao carregar, estao de volta aos postos.
 
 const VERSION := 1
