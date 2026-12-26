@@ -2,7 +2,7 @@ extends SceneTree
 ## Cada traje pronto em cada movimento: procura malha esticada, rasgada ou solta.
 ## Uso: godot --headless -s res://tests/trajes_test.gd [-- traje,traje]
 ## Pecas soltas, em conjuntos que juntos usam todas: -- soltas [resto] [de quantos]
-## Compara arestas da pose com as do repouso; o traje original e a regua.
+## Compara arestas da pose com as do repouso; o protagonista antigo e a regua.
 const TIMES := [0.0, 0.25, 0.5, 0.75, 0.98]
 const LONG := 0.07  # metros que uma aresta pode crescer
 const HAND := "LeftHand"
@@ -19,11 +19,10 @@ func run() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0:
 		ids = Array(a[0].split(","))
-	ids.erase(Wardrobe.START)
-	var base := look({"traje": Wardrobe.START}, 1e9)
+	var base := look({}, 1e9, Samurai.OLD)  # o corpo antigo, como nasceu
 	if a.size() > 0 and a[0] == "soltas":
 		ids = sets(int(a[1]) if a.size() > 1 else 0, int(a[2]) if a.size() > 2 else 1)
-	print("regua (laca): pior aresta +%.0f mm em %s, %d esticadas" % [base[0] * 1000, base[1], base[2]])
+	print("regua (protagonista antigo): pior aresta +%.0f mm em %s, %d esticadas" % [base[0] * 1000, base[1], base[2]])
 	for id: Variant in ids:
 		var r := look(id if id is Dictionary else {"traje": id}, maxf(base[0] * 1.25, LONG))
 		var ok: bool = r[3].is_empty()
@@ -52,10 +51,12 @@ func sets(rest: int, of: int) -> Array:
 
 
 ## [pior crescimento, onde, arestas acima de LONG, {animacao: quantas passaram do limite}]
-func look(worn: Dictionary, limit: float) -> Array:
+func look(worn: Dictionary, limit: float, body := Samurai.MODEL) -> Array:
 	var s := Samurai.new()
+	s.model_path = body
 	root.add_child(s)
-	Garments.dress(s, worn)
+	if body == Samurai.MODEL:
+		Garments.dress(s, worn)
 	var worn_on := s.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.skin != null and m.visible)
 	var mi: MeshInstance3D = worn_on[0]
 	var sk: Skeleton3D = mi.get_node(mi.skeleton)

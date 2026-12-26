@@ -3,7 +3,10 @@ extends Node3D
 ## Modelo do samurai: malha + esqueleto (Meshy), animacoes (UAL convertidas),
 ## katana na mao direita e bainha no quadril esquerdo.
 
-const MODEL := "res://assets/characters/samurai/samurai.glb"
+const MODEL := "res://assets/characters/protagonista/protagonista.glb"
+## O protagonista antigo, de armadura de laca e mascara, guardado para virar vilao:
+## s.model_path = Samurai.OLD antes de entrar na cena. Usa as mesmas animacoes.
+const OLD := "res://assets/characters/samurai/samurai.glb"
 const ANIMS := "res://assets/animations/samurai_ual.res"
 ## So do jogador: golpes de maos vazias e os movimentos de machado.
 const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res", "res://assets/animations/arco.res", "res://assets/animations/rio.res"]

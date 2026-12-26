@@ -867,13 +867,16 @@ def skin():
     out = []
     side = 1024
     tex = np.asarray(im.resize((side, side), Image.LANCZOS)).astype(float)
-    tone = np.array([121, 97, 84.])
+    from cabeca import Hero  # o viajante ja vem no tom dele
+    hero = Hero()
+    tone = hero.tone
+    tall = 512
     rnd = np.random.default_rng(3)
-    grain = nd.gaussian_filter(rnd.normal(size=(256, side)), 1.2) * 5 + nd.gaussian_filter(rnd.normal(size=(256, side)), 9) * 40
+    grain = nd.gaussian_filter(rnd.normal(size=(tall, side)), 1.2) * 5 + nd.gaussian_filter(rnd.normal(size=(tall, side)), 9) * 40
     pores = tone + grain[..., None] * [1, .9, .85]
-    img = np.concatenate([tex, pores])
     for keep, limb in ((hands, "arm"), (feet, "leg")):
-        parts = [[P, N, U * [1, side / (side + 256)], W, big_isles(I[keep], P)]]
+        img = np.concatenate([tex, pores])
+        parts = [[P, N, U * [1, side / (side + tall)], W, big_isles(I[keep], P)]]
         for sg in (1, -1):
             nu = 24
             an = ring(nu)
@@ -894,7 +897,17 @@ def skin():
                 calf = .016 * np.exp(-((Y - .31) / .07) ** 2)
                 G = np.stack([(ax[:, None] + r[:, None] * np.sin(an)) * sg, np.repeat(Y[:, None], nu + 1, 1), az[:, None] + (r[:, None] + calf[:, None] * np.clip(-np.cos(an), 0, 1)) * np.cos(an)], -1)
                 w = weights(G.reshape(-1, 3))
-            uv = np.stack(np.meshgrid(np.linspace(.02 if sg > 0 else .52, .46 if sg > 0 else .96, nu + 1), np.linspace((side + 8) / (side + 256), .995, len(G))), -1)
+            uv = np.stack(np.meshgrid(np.linspace(.02 if sg > 0 else .52, .46 if sg > 0 else .96, nu + 1), np.linspace((side + 8) / (side + tall), .995, len(G))), -1)
+            if limb == "arm":  # a tatuagem e as munhequeiras vem do braco dele
+                x0, x1 = (int(v * side) for v in ((.0, .48) if sg > 0 else (.5, .98)))
+                gx = (np.arange(x0, x1) / side - uv[0, 0, 0]) / (uv[0, -1, 0] - uv[0, 0, 0]) * nu
+                gy = np.linspace(0, len(G) - 1, tall - 8)
+                yy, xx = np.meshgrid(gy, np.clip(gx, 0, nu), indexing="ij")
+                spot = np.stack([nd.map_coordinates(G[..., c], [yy, xx], order=1) for c in range(3)], -1)
+                tree, color = hero.cloud(lambda c: (c[:, 0] * sg > .05) & (c[:, 1] > .9))
+                near = tree.query(spot.reshape(-1, 3), k=4)[1]
+                img[side + 8:, x0:x1] = color[near].mean(1).reshape(spot.shape)
+                img[side:side + 8, x0:x1] = img[side + 8, x0:x1]
             parts.append([G.reshape(-1, 3), normals(G, True, sg < 0).reshape(-1, 3), uv.reshape(-1, 2), w, quads(len(G), nu + 1, sg < 0)])
         n = 0
         acc = [[], [], [], [], []]
