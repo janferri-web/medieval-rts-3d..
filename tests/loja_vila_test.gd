@@ -100,7 +100,9 @@ func run() -> void:
 	await steps(3)
 	# ferro velho
 	var junk := game.loots.filter(func(l: Loot): return l.look == "venda")
-	check("ferro velho espalhado", junk.size() == VillageDecor.LOST.size(), str(junk.size()))
+	check("ferro velho espalhado", junk.size() == VillageDecor.LOST.filter(func(k): return Goods.ITEMS.has(k)).size(), str(junk.size()))
+	var arms := game.loots.filter(func(l: Loot): return l.look == "arma")
+	check("flechas e uma adaga pelo caminho", arms.size() == 3 and arms.any(func(l: Loot): return l.gifts.has("adaga")), str(arms.size()))
 	var good := 0
 	for l: Loot in junk:
 		var sp := l.global_position
@@ -137,6 +139,9 @@ func run() -> void:
 	carp.set_physics_process(false)
 	var prey := carp.fishes[0]
 	prey.fear = 0.0
+	for other in carp.fishes:
+		if other != prey:
+			other.global_position += Vector3(0, 0, 9)  # so ela ao alcance
 	prey.global_position = fi.chest() + p.forward() * 1.5
 	game.controls.held["square"] = true
 	await steps(45)

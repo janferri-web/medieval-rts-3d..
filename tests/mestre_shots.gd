@@ -63,7 +63,7 @@ func run() -> void:
 			if id == "machado":
 				Arms.owned.append("machado_guerra")
 			g.training.start(id, g.villagers[who])
-			for i in 26:
+			for i in 14:
 				await process_frame
 			await shot(tag)
 			g.training.finish(false)
@@ -78,6 +78,7 @@ func run() -> void:
 			g._toggle_inventory()
 		elif w == "respeito":
 			Quests.respect = 3
+			Arms.wielded = Arms.BOKKEN if false else Arms.wielded
 			Quests.bouts = 2
 			Styles.learn("espada")
 		elif w == "seta":
