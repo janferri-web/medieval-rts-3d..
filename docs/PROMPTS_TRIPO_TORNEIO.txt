@@ -1,0 +1,203 @@
+======================================================================
+SAMURAI SOMBRIO - PROMPTS PARA O TRIPO - TORNEIO DOS TRÊS SINOS
+======================================================================
+
+COMO GERAR
+
+1. Cole o PROMPT no Tripo (texto para 3D). Se o rosto sair fraco, gere antes
+   uma imagem com o mesmo texto e use imagem para 3D: costuma sair melhor.
+2. Pose A, mãos vazias e abertas. Sem arma: as armas já existem no jogo.
+3. Textura com PBR ligada, 2K. Limite de faces: o número de FACES de cada um,
+   em triângulos. É jogo de celular: não passe disso. Eu ainda
+   reduzo a textura para 1K (512 na plateia) antes de pôr no jogo.
+4. Faça o rig automático do Tripo, corpo humano (biped). Se ele perguntar o tipo
+   de esqueleto, escolha MIXAMO. Não precisa de nenhuma animação.
+   Se o rig der erro, mande sem rig mesmo e eu vejo daqui.
+5. Exporte em GLB, com texturas, e renomeie com o nome do arquivo indicado.
+6. Evite cabelo comprido solto, capa longa e saia arrastando no chão: atravessam
+   as pernas quando o personagem rola, chuta e cai.
+7. Todos são moradores vivos: nada de sangue, zumbi, máscara ou brilho.
+
+ORDEM: comece por MARA. Mande só ela primeiro. Eu coloco no jogo, testo
+rolamento, queda e golpes, e digo se algo precisa mudar. Depois vêm os outros.
+
+PRIORIDADE, se os créditos forem poucos:
+  1o  os oito combatentes (são vistos de perto o tempo todo)
+  2o  escrivão e árbitro
+  3o  a plateia (só seis corpos: eu troco cor, roupa e pose e faço doze)
+
+
+======================================================================
+OS OITO COMBATENTES
+======================================================================
+
+01. MARA, CAMPEÃ LOCAL
+Arquivo: torneio_mara.glb
+Faces: 12000   |   Altura: 1,72 m
+CONFERIR: mecha grisalha visível; faixa vinho na cintura; rosto calmo, sem maquiagem branca.
+
+PROMPT:
+Photorealistic medieval martial artist woman, about 38, lean athletic build, calm focused eyes, light brown weathered skin, thin scar on the chin. Black hair tied tight behind the head in a short tail, one distinct grey lock at the left temple. Graphite wool tunic with a crossed high collar, wide wine-red cloth sash around the waist, dark fitted trousers, cloth-wrapped forearms, worn leather boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+02. MARTIM, FERREIRO
+Arquivo: torneio_martim.glb
+Faces: 12000   |   Altura: 1,88 m
+CONFERIR: barba quadrada curta; avental de couro; luva SÓ na mão esquerda.
+
+PROMPT:
+Photorealistic medieval village blacksmith man, about 45, very broad shoulders and thick arms, tanned skin with soot marks, short square dark beard, cropped hair. Worn brown leather apron over a sleeveless linen shirt, one thick leather glove on the left hand only, bare right hand, dark canvas trousers, heavy boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+03. ROSA, GUARDA
+Arquivo: torneio_rosa.glb
+Faces: 12000   |   Altura: 1,74 m
+CONFERIR: cicatriz na sobrancelha; meia-capa azul só até o cotovelo; gola alta.
+
+PROMPT:
+Photorealistic medieval town guard woman, about 32, upright posture, olive skin, serious face, a pale scar cutting through the left eyebrow. Dark brown hair tied low at the nape. Fitted grey gambeson with a high stiff collar, short faded blue half-cape over the right shoulder reaching only the elbow, leather belt, dark trousers, leather boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+04. BENTO, APRENDIZ
+Arquivo: torneio_bento.glb
+Faces: 12000   |   Altura: 1,70 m
+CONFERIR: orelhas à mostra; túnica sem mangas; pano cru nos pulsos.
+
+PROMPT:
+Photorealistic medieval apprentice, young adult man about 21, slim build, slightly nervous friendly face, freckles, clearly visible ears, short messy uneven light brown hair. Simple sleeveless undyed linen tunic with rough stitches, raw cloth wrapped around both wrists, rope belt, patched brown trousers, worn leather shoes. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+05. LIA, MENSAGEIRA
+Arquivo: torneio_lia.glb
+Faces: 12000   |   Altura: 1,66 m
+CONFERIR: trança alta CURTA (até o ombro); lenço verde justo no pescoço.
+
+PROMPT:
+Photorealistic medieval courier woman, about 25, light runner build, lively eyes, brown skin, auburn hair in a high braid no longer than the shoulders. Short asymmetrical ochre jacket closed at one side, green scarf wrapped snugly around the neck, small flat leather pouch on the belt, fitted trousers, soft ankle boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+06. NILO, PESCADOR
+Arquivo: torneio_nilo.glb
+Faces: 12000   |   Altura: 1,76 m
+CONFERIR: mangas em alturas diferentes; corda de rede na cintura; pele curtida de sol.
+
+PROMPT:
+Photorealistic medieval river fisherman, man about 48, wiry build, deeply sun-weathered wrinkled face, thin sparse beard, short sun-bleached hair. Faded blue-grey shirt with sleeves rolled to different heights, braided net cord tied around the waist, loose trousers rolled at the calf, simple leather sandals. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+07. INA, CAÇADORA
+Arquivo: torneio_ina.glb
+Faces: 12000   |   Altura: 1,70 m
+CONFERIR: franja curta; ombreira pequena SÓ no ombro direito; punhos de couro.
+
+PROMPT:
+Photorealistic medieval huntress woman, about 30, lean and alert, sharp eyes, fair wind-burned skin, short straight fringe with dark blond hair tied behind. Moss green close-fitting tunic, one small leather shoulder pad on the right shoulder only, laced leather bracers on both wrists, brown trousers, tall soft boots. No quiver, no bow. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+08. RAUL, VETERANO
+Arquivo: torneio_raul.glb
+Faces: 12000   |   Altura: 1,78 m
+CONFERIR: têmporas brancas; coque BAIXO; nariz já quebrado; casaco até o meio da coxa.
+
+PROMPT:
+Photorealistic medieval veteran fighter, man about 58, solid build, tired wise eyes, crooked once-broken nose, dark hair with white temples tied in a small low bun, short grey stubble. Faded burgundy-brown coat reaching mid-thigh, worn edges, plain shirt underneath, leather belt, dark trousers, old boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+
+======================================================================
+QUEM TRABALHA NA ARENA
+======================================================================
+
+09. ESCRIVÃO
+Arquivo: torneio_escrivao.glb
+Faces: 8000   |   Altura: 1,72 m
+CONFERIR: colete de lã; mangas presas com fita; dedos manchados de tinta.
+
+PROMPT:
+Photorealistic medieval scribe, man about 50, slightly round build, attentive kind face, receding grey-brown hair, trimmed moustache. Wool vest over a pale shirt, sleeves held up with ribbon bands, ink-stained fingers, flat leather bag at the hip holding small wooden plaques, dark trousers, simple shoes. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+10. ÁRBITRO (JURADO)
+Arquivo: torneio_arbitro.glb
+Faces: 8000   |   Altura: 1,80 m
+CONFERIR: faixa marfim bem visível de longe; cabelo grisalho curto. O bastão eu faço no jogo.
+
+PROMPT:
+Photorealistic medieval arena referee, man about 60, straight dignified posture, short grey hair, clean-shaven stern fair face. Long-sleeved dark brown tunic, wide ivory sash worn diagonally from shoulder to hip, plain belt, dark trousers, polished old boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+
+======================================================================
+PLATEIA
+======================================================================
+
+11. ARTESÃ DE AVENTAL
+Arquivo: plateia_artesa.glb
+Faces: 5000   |   Altura: 1,64 m
+CONFERIR: avental claro; lenço na cabeça.
+
+PROMPT:
+Photorealistic medieval craftswoman, about 45, sturdy build, warm face, hair covered by a plain linen headscarf, brown dress to the calf with sleeves rolled up, stained cream apron, simple shoes. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+12. CARREGADOR DE COLETE
+Arquivo: plateia_carregador.glb
+Faces: 5000   |   Altura: 1,80 m
+CONFERIR: colete aberto; braços à mostra.
+
+PROMPT:
+Photorealistic medieval dock porter, man about 35, strong build, short dark hair and stubble, open leather vest over a rough linen shirt with short sleeves, rope belt, patched trousers, boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+13. MERCADORA DE XALE
+Arquivo: plateia_mercadora.glb
+Faces: 5000   |   Altura: 1,65 m
+CONFERIR: xale colado ao corpo, sem franjas longas.
+
+PROMPT:
+Photorealistic medieval merchant woman, about 55, round build, grey hair in a bun, wine-colored shawl wrapped close around the shoulders, dark green dress to the ankle, small coin purse on the belt. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+14. PESCADOR DE GORRO
+Arquivo: plateia_pescador.glb
+Faces: 5000   |   Altura: 1,74 m
+CONFERIR: gorro de lã; barba curta grisalha.
+
+PROMPT:
+Photorealistic medieval fisherman, man about 60, weathered face, short grey beard, knitted wool cap, thick blue-grey sweater, canvas trousers, boots. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+15. CAMPONESA DE TRANÇA
+Arquivo: plateia_camponesa.glb
+Faces: 5000   |   Altura: 1,62 m
+CONFERIR: uma trança caída para trás.
+
+PROMPT:
+Photorealistic medieval peasant woman, about 24, slim build, blond hair in a single short braid at the back, ochre bodice over a white linen blouse, brown skirt to the calf, bare forearms, simple shoes. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+
+16. GUARDA SEM ELMO
+Arquivo: plateia_guarda.glb
+Faces: 5000   |   Altura: 1,78 m
+CONFERIR: sem elmo e sem arma.
+
+PROMPT:
+Photorealistic off-duty medieval guard, man about 40, dark skin, shaved head, short beard, quilted indigo gambeson, wide leather belt, dark trousers, boots. No helmet. Full body, standing in a symmetrical A-pose, arms away from the torso, empty open hands with separate fingers, legs slightly apart, neutral closed mouth. Plain grey background, even lighting. Realistic proportions, muted natural colors. Not cartoon, no weapon, no base, no loose floating parts.
+
+----------------------------------------------------------------------
+

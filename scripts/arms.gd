@@ -17,6 +17,8 @@ const ITEMS := {
 	BOKKEN: {"name": "Espada de madeira", "kind": "Espada", "power": 0.55, "pace": 1.1, "reach": 0.72, "carry": "cinto", "blunt": true, "about": "Carvalho gasto de tanto treino. Não corta, mas ensina."},
 	"espada_curta": {"name": "Espada curta", "kind": "Espada", "power": 0.8, "pace": 1.25, "reach": 0.5, "carry": "cinto", "price": 140, "about": "Leve e muito rápida. Precisa chegar perto."},
 	KATANA: {"name": "Katana", "kind": "Espada", "power": 1.0, "pace": 1.0, "reach": 0.715, "carry": "bainha", "price": 280, "about": "Aço dobrado, fio vermelho. Boa em tudo."},
+	"katana_treino": {"name": "Katana de treino", "kind": "Espada", "power": 0.8, "pace": 1.0, "reach": 0.715, "carry": "cinto", "blunt": true, "loan": true, "about": "Aço sem fio, da arena. Todos lutam com a mesma."},
+	"voz_do_sino": {"name": "Katana Voz do Sino", "kind": "Espada", "power": 0.96, "pace": 1.06, "reach": 0.73, "carry": "bainha_sino", "poise": 0.07, "heft": 0.86, "about": "Aço escovado e guarda de bronze em forma de sino. Canta baixo ao sair da bainha. A guarda volta depressa; o corte pesado perde um pouco."},
 	"sabre": {"name": "Sabre do mar", "kind": "Espada", "power": 1.05, "pace": 1.12, "reach": 0.76, "carry": "cinto", "about": "Lâmina curva de quem lutava no convés. Rápida e certeira."},
 	"montante": {"name": "Montante", "kind": "Espada", "power": 1.22, "pace": 0.95, "reach": 0.93, "carry": "costas", "price": 420, "about": "Dois gumes e bom alcance, no jeito da vila."},
 	"nodachi": {"name": "Nodachi", "kind": "Espada", "power": 1.55, "pace": 0.84, "reach": 1.1, "carry": "costas", "price": 850, "about": "Enorme. Cada corte pega quem estiver na frente."},
@@ -41,6 +43,8 @@ static var wielded := KATANA
 static var blade := KATANA  # ultima arma de mao usada (o botao de trocar volta nela)
 static var bow := BOW  # arco preferido
 static var arrows := ARROWS_MAX
+## Torneio: unicas armas que valem na luta (null = todas). [HANDS] = so as maos.
+static var only: Variant = null
 
 static var _axe_mat: StandardMaterial3D
 
@@ -64,7 +68,7 @@ static func start() -> void:
 
 
 static func has(id: String) -> bool:
-	return id in owned
+	return id in (only as Array) if only != null and id != HANDS else id in owned
 
 
 static func give(id: String) -> void:

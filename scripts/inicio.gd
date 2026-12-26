@@ -3,6 +3,8 @@ extends Control
 
 
 func _ready() -> void:
+	if SaveGame.path == SaveGame.TRIAL:  # voltou do teste: vale de novo o jogo de verdade
+		SaveGame.path = SaveGame.MAIN
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/ui/noite.jpg")
@@ -40,6 +42,7 @@ func _ready() -> void:
 		box.add_child(info)
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
 	_choice(box, "Cinerea", "Val Cinerea (tudo liberado)", "fino", "res://scenes/main.tscn")
+	_choice(box, "TestarTorneio", "Testar torneio", "fino", "res://scenes/main.tscn")
 	var said := Diary.start(get_tree())
 	if said != "":
 		_tell(said)
@@ -75,7 +78,9 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 		for o: Button in box.find_children("*", "Button", true, false):
 			o.disabled = true
 		b.text = "Carregando..."
-		if id != "Continuar" or not SaveGame.restore():
+		if id == "TestarTorneio":
+			_trial()
+		elif id != "Continuar" or not SaveGame.restore():
 			Game.fresh()  # do comeco; o jogo salvo so muda quando se salva de novo
 			if id == "Jogar":
 				Game.map = "abrigo"  # a aventura comeca na vila, sem saber lutar
@@ -86,3 +91,25 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))
 	box.add_child(b)
+
+
+## Dia da primeira edicao, na mesa do escrivao, sabendo tudo e com moedas, num jogo
+## salvo a parte. Se o teste foi fechado no meio de uma edicao, retoma dali.
+func _trial() -> void:
+	SaveGame.path = SaveGame.TRIAL
+	if SaveGame.restore() and Tourney.live():
+		return
+	Game.fresh()
+	Game.map = "abrigo"
+	Game.day = Tourney.rules.first_day
+	Game.hour = 8.0
+	Arms.reset()
+	Styles.reset()
+	Purse.coins = 200
+	var ammo := {}
+	for id: String in Throwables.ITEMS:
+		ammo[id] = int(Throwables.ITEMS[id]["max"])
+	Game.carry = {
+		"ammo": ammo, "essence": Player.ESSENCE_MAX, "hp": Player.MAX_HP, "remedies": Game.REMEDY_MAX,
+		"equipped": "", "pos": Vector3(-51.1, 15.9, -60.2), "facing": PI / 2,
+	}

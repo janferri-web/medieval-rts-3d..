@@ -16,6 +16,12 @@ const SIGNAL := 3
 ## som -> [volume dB, variacao do tom, intervalo minimo entre dois iguais,
 ##         alcance em metros, canal, prioridade]
 const SOUNDS := {
+	# --- torneio (sintetizados: tools/audio/torneio.py). O publico usa o canal
+	# Mundo e prioridade baixa: passos e avisos de ataque sempre passam por cima
+	"sino_arena": [-2.0, 0.0, 0.5, 130.0, "Mundo", SIGNAL], "sino_bainha": [-17.0, 0.02, 0.6, 14.0, "Combate", STEP],
+	"torcida_viva": [-9.0, 0.03, 0.2, 60.0, "Mundo", DECOR], "torcida_oh": [-10.0, 0.03, 0.2, 60.0, "Mundo", DECOR],
+	"torcida_ai": [-11.0, 0.03, 0.2, 60.0, "Mundo", DECOR], "torcida_palmas": [-12.0, 0.03, 0.2, 60.0, "Mundo", DECOR],
+	"torcida_festa": [-7.0, 0.02, 0.2, 70.0, "Mundo", DECOR],
 	# --- Dama e portao
 	"lady_in": [-3.0, 0.0, 0.3, 40.0, "Sinal", SIGNAL], "lady_out": [-9.0, 0.0, 0.3, 32.0, "Sinal", SIGNAL],
 	"fury": [-5.0, 0.0, 2.0, 60.0, "Sinal", SIGNAL], "gate_lock": [-9.0, 0.0, 0.3, 40.0, "Mundo", HIT],

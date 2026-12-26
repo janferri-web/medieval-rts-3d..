@@ -228,6 +228,8 @@ var riding: Riding  # montar, cavalgar e descer
 var _shape: CollisionShape3D
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
 var _swim_pitch := 0.0
+var safe := false  # torneio: a luta ja foi decidida, nada mais acerta
+var wear := 0.0  # desempate: quanto a guarda ja deixa passar (0 a 1)
 var mercy := false  # luta combinada: cai, mas nao morre
 var flip := 0.0  # > 0: mortal para dentro d'agua; quanto ele dura
 var _flipped := false
@@ -1991,6 +1993,8 @@ func near_point(from: Vector3) -> Vector3:
 
 
 func is_invulnerable() -> bool:
+	if safe:
+		return true
 	match state:
 		State.DODGE:
 			return state_time < (0.22 if Wardrobe.heavy() else 0.45)
@@ -2066,7 +2070,9 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.25, 0) + from.normalized() * 0.4, Color(1.0, 0.75, 0.4), 1.2)
 		velocity = -from.normalized() * (4.0 if knock else 2.5)
 		state_time = minf(state_time, 0.3)
-		_set_hp(hp - (damage * 0.15 if knock else (damage * 0.08 if not armed() else 0.0)))  # golpe pesado ainda machuca um pouco
+		_set_hp(hp - damage * maxf(wear, 0.15 if knock else (0.08 if not armed() else 0.0)))  # golpe pesado ainda machuca um pouco
+		if hp <= 0.0:
+			_die()
 		hurt.emit("blocked")
 		return "blocked"
 	_set_hp(hp - damage)
@@ -2212,6 +2218,31 @@ func revive() -> void:
 	_set_hp(MAX_HP)
 	_enter(State.MOVE)
 	_stand(0.3)
+
+
+## De pe e parado, sem mexer na vida nem na municao (arena).
+func revive_quiet() -> void:
+	cure()
+	web_safe = 0.0
+	hitstop = 0.0
+	buffered = ""
+	trail.emitting = false
+	orb.visible = false
+	fall_top = global_position.y
+	_snap = Vector3.ZERO
+	velocity = Vector3.ZERO
+	samurai.anim.speed_scale = 1.0
+	_enter(State.MOVE)
+	_stand(0.2)
+
+
+## Perdeu por tempo ou por golpe limpo: baixa a guarda e poe o joelho no chao.
+func sit_down() -> void:
+	_enter(State.DOWN)
+	knock_dir = Vector3.ZERO
+	samurai.anim.speed_scale = 1.0
+	samurai.play("Hit_Knockback", 0.1, 1.0)
+	loco_anim = ""
 
 
 # ------------------------------------------------------------------ teia e veneno
@@ -2476,6 +2507,8 @@ func _force(t: Node, dir: Vector3) -> float:
 			move_started.emit("Pelas costas!")
 	else:
 		k = Arms.stat(Arms.wielded, "power")
+		if float(data.get("power", 1.0)) >= 1.8:
+			k *= Arms.stat(Arms.wielded, "heft")
 		crush *= Arms.stat(Arms.wielded, "crush")
 		if Arms.stat(Arms.wielded, "blunt", 0.0) == 0.0:
 			k *= float(Purse.EDGE[Purse.edge])
@@ -2494,7 +2527,7 @@ func _style_roll() -> float:
 
 
 func parry_window() -> float:
-	return PARRY_WINDOW + (float(Styles.now().get("parry", 0.0)) if stance() == "maos" else 0.0) + Wardrobe.parry()
+	return PARRY_WINDOW + (float(Styles.now().get("parry", 0.0)) if stance() == "maos" else Arms.stat(Arms.wielded, "poise", 0.0)) + Wardrobe.parry()
 
 
 ## Parado: em guarda quando ha com quem lutar; senao, a vontade.
@@ -2860,6 +2893,10 @@ func dress() -> void:
 
 ## Botao de trocar: maos -> arma -> arco, so o que ele tem e ja sabe usar.
 func arm_choices() -> Array[String]:
+	if Arms.only != null:
+		var few: Array[String] = []
+		few.append_array(Arms.only)
+		return few
 	var list: Array[String] = [Arms.HANDS]
 	for id: String in [Arms.blade, Arms.bow]:
 		if Arms.has(id) and Arms.barred(id) == "":
@@ -2867,7 +2904,19 @@ func arm_choices() -> Array[String]:
 	return list
 
 
+## Torneio de maos vazias: o botao das setas passa pelos estilos que ele sabe.
+func style_choices() -> Array:
+	return Styles.ORDER.filter(func(s: String) -> bool: return s in Styles.learned) if Arms.only == [Arms.HANDS] else []
+
+
 func swap_arm() -> void:
+	var ways := style_choices()
+	if ways.size() > 1:
+		Styles.style = ways[(ways.find(Styles.style) + 1) % ways.size()]
+		loco_anim = ""
+		move_started.emit(Styles.ITEMS[Styles.style]["name"])
+		arm_swapped.emit()
+		return
 	var list := arm_choices()
 	var i := list.find(Arms.wielded)
 	wield(list[(i + 1) % list.size()])

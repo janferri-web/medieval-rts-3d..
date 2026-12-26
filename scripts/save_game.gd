@@ -6,7 +6,10 @@ extends RefCounted
 
 const VERSION := 1
 const PLACES := {"": "Val Cinerea", "pedras": "Vale das Pedras Altas", "abrigo": "Rocca Bellavalle", "caverna": "Caverna das Profundezas"}
-static var path := "user://jogo.json"  # os testes usam outro
+const MAIN := "user://jogo.json"
+const TRIAL := "user://teste_torneio.json"  # "Testar torneio": nunca toca no jogo de verdade
+
+static var path := MAIN  # os testes usam outro
 
 
 static func exists() -> bool:
@@ -61,6 +64,8 @@ static func restore() -> bool:
 	Game.map = d["map"]
 	Game.party = String(d.get("party", Game.party))
 	Game.hour = fposmod(float(d.get("hour", 15.6)), 24.0)
+	Game.day = clampi(int(d.get("day", 1)), 1, 99999)  # salvo antigo: comeca a contar agora
+	Tourney.unpack(_table(d, "torneio"))
 	Game.played = float(d.get("played", 0.0))
 	Game.saved_at = Game.played
 	Game.boss_down = bool(d.get("boss_down", false))
@@ -72,7 +77,7 @@ static func restore() -> bool:
 		Styles.reset()
 		Arms.reset()
 	for id: Variant in _list(d, "arms"):
-		if Arms.ITEMS.has(id) and not Arms.has(id):
+		if Arms.ITEMS.has(id) and not Arms.has(id) and not Arms.ITEMS[id].has("loan"):
 			Arms.owned.append(String(id))
 	Arms.wielded = Arms.HANDS
 	for k: String in ["blade", "bow", "wielded"]:

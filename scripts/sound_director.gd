@@ -697,6 +697,8 @@ func _player_step() -> void:
 		had_sword = sword
 		if Arms.is_blade(player.samurai.arm):
 			sfx.at("saca" if sword else "guarda", p + Vector3.UP)
+			if sword and player.samurai.arm == "voz_do_sino":
+				sfx.at("sino_bainha", p + Vector3.UP)
 	if s in [Player.State.MOVE, Player.State.BLOCK] and player.is_on_floor():
 		_feet(player, player.samurai, 0.0)
 
@@ -742,6 +744,9 @@ func _on_landed(t: Node, power: float) -> void:
 	if not t is Enemy:
 		sfx.at("madeira", at)
 		return
+	if t is Duelist and Arms.stat(Arms.wielded, "blunt", 0.0) == 0.0 and not Player.move(player.attack_id).has("limb"):
+		sfx.at("impacto", at, -2.0)  # no torneio nada corta de verdade
+		return
 	if player.state == Player.State.ATTACK and (Player.move(player.attack_id).has("limb") or Arms.stat(Arms.wielded, "blunt", 0.0) > 0.0):
 		sfx.at("impacto", at, -3.0 if power < 1.4 else 0.0, 1.15 if power < 1.4 else 0.95)  # pancada, sem corte
 		return
@@ -757,7 +762,8 @@ func _on_player_hurt(result: String) -> void:
 	match result:
 		"hit", "down":
 			sfx.at("impacto", at, 1.0)
-			sfx.at("carne", at, -5.0)
+			if not (game.show and game.show.running()):
+				sfx.at("carne", at, -5.0)
 			if not player.is_dead():
 				sfx.ui("samurai_dor")
 			if result == "down":
@@ -830,6 +836,8 @@ func _watch(e: Enemy) -> void:
 
 ## Cada inimigo tem o seu banco de vozes. kind: attack, alert, pain, death, idle.
 func _voice(e: Enemy, kind: String, db := 0.0) -> AudioStreamPlayer3D:
+	if e is Duelist:  # gente da vila: so pano, pes e aco; nada de gemido de morto
+		return null
 	var id: String = VOICE.get(e.style, "ronin") + "_" + kind
 	if not Sfx.SOUNDS.has(id):
 		return null
@@ -924,7 +932,7 @@ func _enemy_step(delta: float) -> void:
 
 
 func _attack_sounds(e: Enemy, f: Dictionary) -> void:
-	var a: Dictionary = Enemy.ATTACKS[e.attack_id]
+	var a: Dictionary = e.moves[e.attack_id]
 	if f["attack"] < 0.0 or e.state_time < f["attack"]:
 		# golpe novo. A voz sai uma vez por combo.
 		var fresh: bool = f["attack"] < 0.0
@@ -938,6 +946,11 @@ func _attack_sounds(e: Enemy, f: Dictionary) -> void:
 	f["attack"] = e.state_time
 	var heavy: bool = e.data.get("heavy", false) or a["knock"] or e.style == "carnical"
 	var kind := "heavy" if heavy else ("corte_ar" if a.get("multi", false) else "swing")
+	if a.has("limb"):  # mao ou pe: pano, nao lamina
+		if not f["done"].has("pano"):
+			f["done"]["pano"] = true
+			sfx.at("cloth", _chest(e), 1.0, 1.1)
+		return
 	_blade(kind, e.windows, f["done"], e.samurai.anim.current_animation_position, float(a["speed"]) * e.speed_k, _chest(e), 0.0, 0.85 if e.data["scale"] > 1.2 else 1.0)
 
 

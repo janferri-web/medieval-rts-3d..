@@ -46,6 +46,10 @@ static func _piece(id: String) -> SmithyProps.Piece:
 	match id:
 		"bokken":
 			return _bokken()
+		"katana_treino":  # aco sem fio, cabo cru: a mesma para todos
+			return _blade(0.62, 0.0155, 0.03, 0.25, Color(0.33, 0.27, 0.18), STEEL.darkened(0.25), DARK.lightened(0.12))
+		"voz_do_sino":
+			return _bell_blade()
 		"espada_curta":
 			return _blade(0.42, 0.0145, 0.02, 0.17, Color(0.05, 0.08, 0.1), STEEL, GOLD.darkened(0.3))
 		"adaga":
@@ -115,6 +119,36 @@ static func _blade(size: float, wide: float, curve: float, grip: float, wrap: Co
 		for i in 3:
 			p.tubes.tube("couro", [Vector3(0.012, top - grip - 0.008, 0), Vector3(0.02 + i * 0.008, top - grip - 0.07, 0.006 * i), Vector3(0.012 + i * 0.014, top - grip - 0.16 - i * 0.02, 0)], [Vector2(0.004, 0.002), Vector2(0.0055, 0.002), Vector2(0.002, 0.001)], [Color(0.45, 0.03, 0.05)], 4)
 	return p
+
+
+## Voz do Sino: aco escovado, cabo indigo e a guarda como a boca de um sino.
+static func _bell_blade() -> SmithyProps.Piece:
+	var bronze := Color(0.5, 0.33, 0.13)
+	var p := SmithyProps.Piece.new()
+	_hilt(p, 0.09, -0.16, Color(0.055, 0.08, 0.26), bronze)
+	# boca virada para a mao: por isso protege tanto e volta depressa
+	p.lathe("ferro", [Vector2(0.043, 0.079), Vector2(0.0445, 0.082), Vector2(0.039, 0.09), Vector2(0.034, 0.099), Vector2(0.026, 0.105), Vector2(0.012, 0.108), Vector2(0.0, 0.1085)], bronze, 20)
+	p.lathe("ferro", [Vector2(0.0, 0.1), Vector2(0.03, 0.097), Vector2(0.037, 0.088), Vector2(0.0425, 0.0795)], bronze.darkened(0.35), 20)
+	p.rod("ferro", Vector3(0, 0.0785, 0), Vector3(0, 0.0815, 0), 0.0462, 0.0462, bronze.lightened(0.18), 20)
+	p.tubes.tube("aco", [Vector3(0, 0.107, 0), Vector3(0, 0.108, 0), Vector3(0, 0.128, 0), Vector3(0, 0.129, 0)], [0.0, Vector2(0.018, 0.0062), Vector2(0.017, 0.0056), 0.0], [bronze.lightened(0.2)], 8)
+	_curved(p, 0.11, 0.62, 0.0158, 0.036, Color(0.6, 0.62, 0.65))
+	return p
+
+
+## Bainha preta da Voz do Sino, com a boca de bronze (boca na origem, para -X).
+static func bell_sheath() -> MeshInstance3D:
+	var p := SmithyProps.Piece.new()
+	var pts: Array = []
+	var rad: Array = []
+	for i in 9:
+		var s := i / 8.0
+		pts.append(Vector3(0.036 * s * s, 0.64 * s, 0))
+		rad.append(Vector2(lerpf(0.0215, 0.017, s), lerpf(0.0125, 0.0095, s)))
+	p.tubes.tube("tinta", pts, rad, [Color(0.018, 0.017, 0.02)], 10)
+	p.rod("ferro", Vector3(0, -0.004, 0), Vector3(0, 0.03, 0), 0.0232, 0.0228, Color(0.5, 0.33, 0.13), 10)
+	p.rod("ferro", Vector3(0.035, 0.62, 0), Vector3(0.037, 0.652, 0), 0.0185, 0.014, Color(0.5, 0.33, 0.13), 10)
+	p.rod("couro", Vector3(0.002, 0.1, 0), Vector3(0.002, 0.13, 0), 0.0245, 0.0245, Color(0.055, 0.08, 0.26), 8)
+	return SmithyProps.single(p)
 
 
 ## Uma peca so de carvalho, gasta na ponta de tanto treino.

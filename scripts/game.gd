@@ -6,6 +6,8 @@ extends Node3D
 static var door := ""  # porta por onde se chega ao mapa ("" = comeco)
 static var carry: Dictionary = {}  # o que o jogador leva de um mapa para o outro
 static var hour := 15.6  # hora do dia (0 a 24); vale em Rocca Bellavalle
+static var day := 1  # dia desta partida
+static var hold_clock := false  # sessao de torneio: o calendario espera
 ## Desta partida, em todos os mapas (vai para o jogo salvo).
 static var party := ""  # qual partida e esta: para nao salvar por cima de outra sem avisar
 static var taken := {}  # mapa -> {achado recolhido: true}
@@ -29,6 +31,8 @@ var smithy: Smithy  # a forja, onde houver uma
 var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
 var villagers := {}  # papel -> Villager
 var training: Training
+var show: TourneyShow  # o torneio na arena
+var bag: Button  # abre o inventario
 var folk: Folk
 var hunt: Hunt
 var near_folk: Villager
@@ -115,6 +119,8 @@ static func fresh() -> void:
 	door = ""
 	carry = {}
 	hour = 15.6
+	day = 1
+	hold_clock = false
 	party = "%d_%d" % [int(Time.get_unix_time_from_system()), randi()]
 	taken = {}
 	boss_down = false
@@ -127,6 +133,18 @@ static func fresh() -> void:
 	Purse.reset()
 	Wardrobe.reset()
 	Quests.start()
+	Tourney.reset()
+
+
+## Anda (ou pula) para a hora h; passar da meia-noite, ou voltar no relogio, e
+## chegar ao dia seguinte.
+static func pass_time(h: float) -> void:
+	if h >= 24.0 or h < hour:
+		day += 1
+		hour = fposmod(h, 24.0)
+		Tourney.new_day()
+	else:
+		hour = h
 
 
 ## O que vai junto para o outro mapa.
@@ -142,6 +160,8 @@ func save_block() -> String:
 		return "Espere o samurai se levantar para salvar."
 	if training.running():
 		return "Termine o treino para salvar."
+	if show and show.running():
+		return "O torneio já salva sozinho a cada resultado."
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and not e.is_dead() and e.is_fighting() and e.global_position.distance_to(player.global_position) < 30.0:
 			return "Não dá para salvar no meio de uma luta."
@@ -151,12 +171,22 @@ func save_block() -> String:
 func save_game() -> bool:
 	if save_block() != "":
 		return false
+	if not SaveGame.write(snapshot()):
+		return false
+	saved_at = played
+	return true
+
+
+## Tudo o que vai para o arquivo, como esta agora.
+func snapshot() -> Dictionary:
 	var d := luggage()
 	d["map"] = map
 	d["party"] = party
 	d["pos"] = [firm.x, firm.y, firm.z]
 	d["facing"] = player.facing
 	d["hour"] = hour
+	d["day"] = day
+	d["torneio"] = Tourney.pack()
 	d["played"] = played
 	d["when"] = int(Time.get_unix_time_from_system())
 	d["arms"] = Arms.owned
@@ -176,10 +206,7 @@ func save_game() -> bool:
 	for m: String in taken:
 		got[m] = taken[m].keys()
 	d["taken"] = got
-	if not SaveGame.write(d):
-		return false
-	saved_at = played
-	return true
+	return d
 
 
 func _ready() -> void:
@@ -319,6 +346,9 @@ func _people() -> void:
 	var g := Guide.new()
 	g.game = self
 	hud.add_child(g)
+	show = TourneyShow.new()
+	show.game = self
+	add_child(show)
 
 
 func _place_out(q: Vector2, look: String, gifts: Dictionary) -> void:
@@ -564,7 +594,7 @@ func _show_use() -> void:
 func _horse_step() -> void:
 	near_keeper = null
 	near_folk = null
-	if player.state == Player.State.MOVE and not training.running():
+	if player.state == Player.State.MOVE and not training.running() and not (show and show.running()):
 		for v: Villager in villagers.values():
 			if v.on and v.in_reach(player.global_position):
 				near_folk = v
@@ -779,6 +809,8 @@ func give(gifts: Dictionary) -> void:
 
 
 func use_remedy() -> void:
+	if show and show.running():
+		return
 	if remedies <= 0 or player.is_dead() or player.hp >= Player.MAX_HP:
 		sound.sfx.ui("ui_deny")
 		return
@@ -874,7 +906,7 @@ func _on_attack_landed(_t: Node, power: float) -> void:
 func _build_hud(layer: CanvasLayer) -> void:
 	var theme := Theme.new()
 	theme.default_font_size = 24
-	var bag := Button.new()
+	bag = Button.new()
 	bag.text = "Inventário"
 	bag.anchor_left = 1.0
 	bag.anchor_right = 1.0
@@ -1087,7 +1119,7 @@ func _update_throw_ui() -> void:
 	var eq := player.equipped
 	controls.throw_visible = eq != ""
 	controls.throw_count = int(player.ammo.get(eq, 0))
-	controls.swap_visible = player.arm_choices().size() > 1
+	controls.swap_visible = player.arm_choices().size() > 1 or player.style_choices().size() > 1
 	controls.wind_visible = Styles.knows("vento")
 	controls.stance = player.stance()
 	controls.arrows = Arms.arrows
