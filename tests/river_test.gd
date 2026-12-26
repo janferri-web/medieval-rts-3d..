@@ -65,22 +65,28 @@ func run() -> void:
 	var n := 0
 	var sum := 0.0
 	var low := 0.0
+	var shoal := 0
+	var well := 0
 	for x in range(-110, 140, 5):
 		for z in range(12, 50, 4):
 			var h := v.ground(x, z - Abrigo.shore(x))
 			n += 1
 			sum += h
 			low = minf(low, h)
-	check(absf(sum / n + 4.0) < 0.35 and low > -5.0, "fundura media %.1f m, maior %.1f m" % [-sum / n, -low])
+			shoal += int(h > -6.0)
+			well += int(h < -16.0)
+	check(absf(sum / n + 12.0) < 0.8 and low < -17.0 and low > Abrigo.FOOT + 2.0, "fundura media %.1f m, maior %.1f m" % [-sum / n, -low])
+	check(shoal > n / 10 and well > n / 10, "tem raso e tem poco: %d%% ate 6 m, %d%% com mais de 16 m" % [shoal * 100 / n, well * 100 / n])
+	check(absf(v.ground(Abrigo.RUIN.x, Abrigo.RUIN.y) + 4.0) < 0.5 and v.ground(Abrigo.GATE_X, 3.0) > -4.5, "templo e boca do cais seguem no raso")
 	# pula da ponte: cai, mergulha e boia
 	await put(Vector3(10, 6.0, 30))
 	await frames(260)
 	check(p.is_swimming() and absf(p.global_position.y + Player.SWIM_SURFACE) < 0.2, "cai na agua e boia: pe em %.2f" % p.global_position.y)
-	await hold("circle", 170)
-	check(p.global_position.y < v.ground(10, 30) + 0.6 and p.is_swimming(), "mergulha ate o fundo: %.2f" % p.global_position.y)
+	await hold("circle", 900)
+	check(p.global_position.y < v.ground(10, 30) + 0.6 and p.is_swimming(), "mergulha ate o fundo: %.2f, folego %.0f de %.0f" % [p.global_position.y, p.breath, Player.BREATH_MAX])
 	await frames(60)
-	check(p.global_position.y < -3.0, "solto, fica no fundo")
-	await hold("cross", 150)
+	check(p.global_position.y < -8.0, "solto, fica no fundo")
+	await hold("cross", 900)
 	check(absf(p.global_position.y + Player.SWIM_SURFACE) < 0.2, "sobe de volta")
 	# atravessa o rio e sai pela mata
 	check(await go(14, 66), "nada ate a mata e sai pela margem")
@@ -104,7 +110,7 @@ func run() -> void:
 	check(await go(inn.x, inn.z), "navio: entra pelo rombo")
 	var out := at * Vector3(0.0, 1.2, -4.1)
 	check(await go(out.x, out.z), "navio: anda por dentro do porao")
-	await hold("cross", 150)
+	await hold("cross", 700)
 	check(p.global_position.y > -1.7, "navio: sobe pela escotilha (%.2f)" % p.global_position.y)
 	# ruina: por baixo do arco e em volta da deusa
 	var c: Transform3D = v.built["templo"]

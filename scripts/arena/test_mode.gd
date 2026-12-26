@@ -57,12 +57,12 @@ func _ready() -> void:
 	player.water = func(p: Vector3) -> float: return Hall.water_at(p, player.state == Player.State.SWIM)
 	player.refill()
 	start_fishing()
-	for s: Array in [["carpa", 5, -2.8], ["ayu", 7, -1.9], ["namazu", 1, -4.0], ["dourada", 1, -3.6]]:
+	for s: Array in [["carpa", 5, -2.8], ["ayu", 7, -1.9], ["namazu", 1, -4.0], ["dourada", 1, -3.6], ["tucunare", 3, -2.4], ["jau", 1, -4.0]]:
 		var school := FishSchool.new()
 		school.kind = s[0]
 		school.count = s[1]
 		school.player = player
-		school.inside = Hall.fish_floor if s[0] == "namazu" else Hall.fish_room
+		school.inside = Hall.fish_floor if FishSchool.SPECIES[s[0]].get("bottom", false) else Hall.fish_room
 		school.position = Vector3(randf_range(-4, 4), s[2], randf_range(50, 53))
 		add_child(school)
 	course = ParkourCourse.new()

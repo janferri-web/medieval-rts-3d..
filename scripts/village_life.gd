@@ -22,11 +22,14 @@ const SCHOOLS := [
 	["carpa", 7, 80.0, 20.0, 8.0, 8.0], ["namazu", 2, 60.0, 14.0, 7.0, 5.0], ["ayu", 10, -38.0, 22.0, 8.0, 8.0],
 	["carpa", 8, -36.0, 43.0, 8.0, 7.0], ["ayu", 9, -63.0, 15.0, 7.0, 6.0], ["carpa", 7, -80.0, 40.0, 8.0, 7.0],
 	["dourada", 1, -56.0, 44.0, 7.0, 6.0], ["namazu", 1, 2.0, 14.0, 7.0, 5.0],
+	["tucunare", 5, 86.0, 32.0, 8.0, 7.0], ["tucunare", 4, -25.0, 34.0, 8.0, 6.0], ["tucunare", 5, 32.0, 40.0, 7.0, 6.0], ["tucunare", 4, -74.0, 30.0, 7.0, 7.0],
+	["jau", 1, 113.0, 18.0, 7.0, 6.0], ["jau", 1, -106.0, 27.0, 7.0, 7.0], ["jau", 1, 25.0, 26.0, 6.0, 6.0], ["jau", 1, 84.0, 31.0, 7.0, 7.0],
 ]
 const SEE_HORSE := 75.0
 const SEE_FISH := 34.0
 const LOST := 45.0  # so some e volta ao posto se ninguem esta vendo
 const CELL := 0.7  # malha do fundo medido em cada cardume
+const DOWN := -26.0  # abaixo do poco mais fundo
 const WADE := -0.55  # ate onde o cavalo entra na agua
 
 var game: Game
@@ -48,9 +51,10 @@ func _ready() -> void:
 		f.kind = s[0]
 		f.count = s[1]
 		f.player = p
-		var low := 0.35 if s[0] == "namazu" else 0.7
-		f.inside = _swim_room.bind(schools.size(), Vector2(s[2], s[3]), Vector2(s[4], s[5]), low, s[0] == "namazu")
-		f.position = Vector3(s[2], -2.4, s[3])
+		var bottom: bool = FishSchool.SPECIES[s[0]].get("bottom", false)
+		var low := 0.5 if s[0] == "jau" else 0.35 if bottom else 0.7
+		f.inside = _swim_room.bind(schools.size(), Vector2(s[2], s[3]), Vector2(s[4], s[5]), low, bottom, FishSchool.SPECIES[s[0]].get("layer", 6.0))
+		f.position = Vector3(s[2], minf(-2.4, v.ground(s[2], s[3]) * (1.0 if bottom else 0.35)), s[3])
 		add_child(f)
 		schools.append(f)
 	for i in HORSES.size():
@@ -81,7 +85,7 @@ func _barred(p: Vector3) -> bool:
 
 
 ## Agua livre mais perto: dentro da area do cardume, fora do leito e das pedras.
-func _swim_room(p: Vector3, id: int, mid: Vector2, half: Vector2, low: float, bottom: bool) -> Vector3:
+func _swim_room(p: Vector3, id: int, mid: Vector2, half: Vector2, low: float, bottom: bool, layer: float) -> Vector3:
 	p.x = clampf(p.x, mid.x - half.x, mid.x + half.x)
 	p.z = clampf(p.z, mid.y - half.y, mid.y + half.y)
 	for b: Array in v.boulders:
@@ -93,7 +97,8 @@ func _swim_room(p: Vector3, id: int, mid: Vector2, half: Vector2, low: float, bo
 			p.x = c.x + d.x
 			p.z = c.z + d.y
 	var bed := maxf(v.ground(p.x, p.z), _bed(id, Vector2(p.x, p.z) - mid + half, half))
-	p.y = clampf(p.y, bed + low, bed + low + 0.5 if bottom else maxf(-0.9, bed + low))
+	# os do fundo ficam no fundo; os outros, na camada de agua de que gostam
+	p.y = clampf(p.y, bed + low, bed + low + 0.5) if bottom else clampf(p.y, maxf(bed + low, -layer), maxf(-0.9, bed + low))
 	p.y = minf(p.y, -0.7)
 	return p
 
@@ -111,8 +116,8 @@ func _sound_out(id: int) -> void:
 		for i in nx:
 			var x: float = s[2] - s[4] + i * CELL
 			var z: float = s[3] - s[5] + j * CELL
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, -0.3, z), Vector3(x, -9.0, z), 1))
-			raw[j * nx + i] = hit["position"].y if hit else -9.0
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, -0.3, z), Vector3(x, DOWN, z), 1))
+			raw[j * nx + i] = hit["position"].y if hit else DOWN
 	# cada ponto fica com o mais alto da volta: o peixe comeca a subir antes da pedra
 	var top := raw.duplicate()
 	for j in nz:
@@ -125,7 +130,7 @@ func _sound_out(id: int) -> void:
 
 func _bed(id: int, q: Vector2, half: Vector2) -> float:
 	if not _beds.has(id):
-		return -9.0
+		return DOWN
 	var top: PackedFloat32Array = _beds[id]
 	var nx := ceili(half.x * 2.0 / CELL) + 1
 	var nz := top.size() / nx

@@ -54,6 +54,8 @@ const FISH := [
 	{"want": {"namazu": 1}, "coins": 130, "say": "Um namazu grande dorme no fundo. Ninguém aqui consegue pegar."},
 	{"want": {"dourada": 1}, "coins": 190, "gift": {"remedio": 2}, "say": "Dizem que há uma dourada nesse rio. Traga e eu pago bem."},
 	{"want": {"carpa": 4}, "coins": 80, "say": "Mais quatro carpas e a semana está feita."},
+	{"want": {"tucunare": 2}, "coins": 120, "say": "Viu um peixe dourado de listras pretas? É o tucunaré. Dois deles e eu fecho a semana. Eles brigam!"},
+	{"want": {"jau": 1}, "coins": 260, "gift": {"remedio": 2}, "say": "No poço mais fundo mora um jaú do tamanho de um homem. Encha o peito de ar antes de descer."},
 ]
 ## Cacadas do guarda: bandidos acampados do outro lado do rio.
 const HUNTS := [

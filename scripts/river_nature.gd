@@ -10,6 +10,8 @@ const ZONES := [["salgueiros", -119.0, -89.0], ["juncal", -88.0, -63.0], ["ranun
 	["cascalheira", -13.0, 9.0], ["floresta", 72.0, 100.0], ["lajes", 101.0, 125.0], ["ninfeias", 126.0, 145.0]]
 const PIER := 12.4  # distancia entre os pilares da ponte
 
+const SURFACE := ["junco", "taboa", "nenufar", "ranunculo"]
+
 var d: RiverDecor
 var v: Abrigo
 var zones: Array[Dictionary] = []
@@ -67,6 +69,18 @@ func shallow(x: float, deep: float, far := true) -> float:
 	return w
 
 
+## O ponto raso mais perto, indo para uma das margens (ou para um banco).
+func _to_shelf(q: Vector2) -> Vector2:
+	var deep := rnd.randf_range(1.2, 4.0)
+	for i in range(1, 60):
+		for s: float in [1.0, -1.0]:
+			var p := q + Vector2(0.0, s * i * 0.6)
+			var w := p.y + Abrigo.shore(p.x)
+			if w > 1.5 and w < 61.0 and bed(p) > -deep - 0.5:
+				return p + Vector2(rnd.randf_range(-0.8, 0.8), 0.0)
+	return q
+
+
 ## Livre para uma peca com colisao (arvore, tronco, laje)?
 func room(q: Vector2, r: float) -> bool:
 	var w := q.y + Abrigo.shore(q.x)
@@ -98,9 +112,13 @@ func _note(kind: String) -> void:
 
 ## Uma touceira. `tall` < 0: vai ate a superficie (passando -tall - 1 metros).
 func plant(kind: String, q: Vector2, tall: float, wide := 1.0) -> void:
+	if kind in SURFACE and bed(q) < -4.2:
+		q = _to_shelf(q)  # raiz de planta que chega a tona nao alcanca o canal
 	var y := bed(q)
 	if y > -0.12 or _under_rock(q):
 		return
+	if not kind in SURFACE:
+		tall *= 1.0 + 0.9 * smoothstep(-5.0, -14.0, y)  # no fundo crescem mais
 	var h := tall
 	if kind in ["junco", "taboa"]:
 		h = -y + tall  # fica para fora da agua
@@ -225,6 +243,7 @@ func piece(mesh: Mesh, t: Transform3D, mat: Material, exact: bool, reach := 70.0
 
 
 func snag(q: Vector2, s: float, yaw: float, lean: float) -> void:
+	s *= 1.0 + 1.1 * smoothstep(-5.0, -14.0, bed(q))  # no canal, arvores inteiras
 	if not room(q, 1.0 * s):
 		return
 	var t := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, lean) * Basis.from_scale(Vector3.ONE * s), Vector3(q.x, bed(q) - 0.15, q.y))
@@ -305,11 +324,12 @@ func _flush() -> void:
 
 func _box(z: Dictionary) -> AABB:
 	var c: Vector2 = z["c"]
-	return AABB(Vector3(c.x - 26.0, -7.0, c.y - 40.0), Vector3(52.0, 10.0, 80.0))
+	return AABB(Vector3(c.x - 26.0, -24.0, c.y - 40.0), Vector3(52.0, 27.0, 80.0))
 
 
 ## Cardume ou peixe sozinho dando voltas por `route` (pontos [x, w]).
-## level: metros abaixo da superficie, ou acima do fundo se on_bed.
+## level: metros abaixo da superficie, ou acima do fundo se on_bed. sink: quanto
+## acompanha o fundo onde ele passa dos 4 m (0 = fica em cima, 1 = desce junto).
 func shoal(z: Dictionary, id: String, n: int, route: Array, level: float, o: Dictionary = {}) -> Dictionary:
 	var pts := PackedVector2Array()
 	for p: Array in route:
@@ -319,7 +339,7 @@ func shoal(z: Dictionary, id: String, n: int, route: Array, level: float, o: Dic
 		mat.set_shader_parameter("wave", o["wave"])
 		mat.set_shader_parameter("base", 0.05)
 	var s := {"id": id, "mm": d._herd(id, n, mat, o.get("reach", 36.0), z["node"], _box(z)), "route": pts, "at": 0.0,
-		"level": level, "bed": o.get("bed", false), "pace": o.get("pace", 0.6), "flee": o.get("flee", 2.6),
+		"level": level, "bed": o.get("bed", false), "sink": o.get("sink", 0.35), "pace": o.get("pace", 0.6), "flee": o.get("flee", 2.6),
 		"fright": o.get("fright", 2.4), "rate": o.get("rate", 5.0), "room": o.get("room", 0.05),
 		"spread": o.get("spread", Vector3(1.1, 0.4, 0.8)), "pos": PackedVector3Array(), "vel": PackedVector3Array(),
 		"slot": PackedVector3Array(), "beat": PackedFloat32Array(), "size": PackedFloat32Array()}
@@ -328,7 +348,7 @@ func shoal(z: Dictionary, id: String, n: int, route: Array, level: float, o: Dic
 		var slot := Vector3(rnd.randf_range(-1, 1), rnd.randf_range(-1, 1), rnd.randf_range(-1, 1)) * spread
 		s["slot"].append(slot)
 		var p := Vector3(pts[0].x + slot.x, -2.0, pts[0].y + slot.z)
-		p.y = (bed(Vector2(p.x, p.z)) + level if s["bed"] else -level) + slot.y
+		p.y = _swim_y(s, Vector2(p.x, p.z)) + slot.y
 		s["pos"].append(d._free(p, s["room"]))
 		s["vel"].append(Vector3(0.3, 0, 0))
 		s["beat"].append(rnd.randf() * TAU)
@@ -336,6 +356,11 @@ func shoal(z: Dictionary, id: String, n: int, route: Array, level: float, o: Dic
 	z["shoals"].append(s)
 	_note(id)
 	return s
+
+
+func _swim_y(s: Dictionary, q: Vector2) -> float:
+	var y := bed(q)
+	return y + float(s["level"]) if s["bed"] else -float(s["level"]) + minf(y + 4.0, 0.0) * float(s["sink"])
 
 
 func _swim(s: Dictionary, dt: float, hero: Vector3) -> void:
@@ -355,7 +380,7 @@ func _swim(s: Dictionary, dt: float, hero: Vector3) -> void:
 		var o: Vector3 = s["slot"][i]
 		o += Vector3(sin(clock * 0.45 + i * 1.7), 0.3 * sin(clock * 0.31 + i * 2.9), cos(clock * 0.39 + i)) * 0.2
 		var q := Vector2(o.x, o.z).rotated(turn) + a
-		var y: float = (bed(q) + float(s["level"]) if s["bed"] else -float(s["level"])) + o.y * (0.25 if s["bed"] else 1.0)
+		var y: float = _swim_y(s, q) + o.y * (0.25 if s["bed"] else 1.0)
 		var goal := Vector3(q.x, y, q.y)
 		var p := pos[i]
 		var want := ((goal - p) * 1.2).limit_length(1.4) + Vector3(ahead.x, 0, ahead.y) * pace * 0.6
@@ -620,6 +645,9 @@ func _salgueiros(z: Dictionary) -> void:
 	shoal(z, "r5_lucio", 1, [[-111, 22], [-107, 18], [-102, 24], [-108, 27]], 1.6, {"pace": 0.16, "flee": 3.4, "fright": 2.2, "rate": 2.5, "room": 0.14})
 	shoal(z, "r5_lucio", 1, [[-104, 44], [-99, 38], [-108, 37]], 2.4, {"pace": 0.12, "flee": 3.4, "rate": 2.5, "room": 0.14})
 	shoal(z, "r5_perca", 6, [[-115, 30], [-104, 15], [-94, 26], [-100, 45], [-112, 44]], 2.0, {"pace": 0.55, "rate": 4.5})
+	# no poco: lambaris a meia agua e enguias la embaixo
+	shoal(z, "r1_peixe_prateado", 16, [[-114, 26], [-104, 24], [-97, 34], [-106, 41]], 1.8, {"pace": 0.8, "rate": 7.0, "gloss": 0.62, "sink": 0.5, "spread": Vector3(1.7, 0.8, 1.1)})
+	shoal(z, "r5_enguia", 2, [[-110, 30], [-104, 36], [-100, 29], [-106, 25]], 0.25, {"bed": true, "pace": 0.35, "rate": 6.0, "wave": 9.5, "room": 0.02})
 	heron(z, -103.0, true, 2.6)
 	_zone = ""
 
@@ -677,6 +705,7 @@ func _cascalheira(z: Dictionary) -> void:
 	patches("espiga", -12, -7, 40, 52, 2, 8, 1.0, 0.5, 1.2)
 	log_at(at(-9, 31), 0.7, 1.4)
 	shoal(z, "r5_barbo", 6, [[-10, 18], [-2, 19], [6, 26], [-1, 31], [-9, 27]], 0.3, {"bed": true, "pace": 0.35, "rate": 4.0, "room": 0.04, "spread": Vector3(1.4, 0.3, 1.0)})
+	shoal(z, "r5_perca", 7, [[-9, 14], [2, 17], [6, 27], [-4, 33]], 2.2, {"pace": 0.5, "rate": 4.5, "sink": 0.4, "spread": Vector3(1.5, 0.7, 1.1)})
 	shoal(z, "r5_barbo", 4, [[-8, 43], [2, 45], [-3, 52], [-10, 49]], 0.3, {"bed": true, "pace": 0.3, "rate": 4.0, "room": 0.04})
 	_zone = ""
 
@@ -697,6 +726,7 @@ func _floresta(z: Dictionary) -> void:
 	shells("r5_caramujo", 74, 98, 14, 44, 6, 4)
 	shoal(z, "r5_perca", 8, [[77, 22], [86, 19], [95, 30], [88, 41], [79, 36]], 1.9, {"pace": 0.5, "rate": 4.5, "spread": Vector3(1.5, 0.6, 1.1)})
 	shoal(z, "r5_enguia", 2, [[79, 20], [85, 30], [82, 38], [76, 27]], 0.25, {"bed": true, "pace": 0.4, "rate": 6.0, "wave": 9.5, "flee": 2.2, "room": 0.02})
+	shoal(z, "r1_peixe_prateado", 16, [[76, 30], [85, 25], [94, 34], [85, 42]], 1.6, {"pace": 0.85, "rate": 7.0, "gloss": 0.62, "sink": 0.3, "spread": Vector3(1.7, 0.8, 1.1)})
 	shoal(z, "r5_enguia", 1, [[90, 44], [96, 36], [89, 28], [86, 38]], 0.25, {"bed": true, "pace": 0.3, "rate": 6.0, "wave": 9.5, "room": 0.02})
 	_zone = ""
 
@@ -720,6 +750,7 @@ func _lajes(z: Dictionary) -> void:
 	shoal(z, "r5_siluro", 1, [[105, 20], [112, 28], [112, 37], [103, 33]], 0.5, {"bed": true, "pace": 0.22, "rate": 2.2, "flee": 3.0, "fright": 1.0, "room": 0.16, "reach": 44.0, "gloss": 0.3})
 	shoal(z, "r5_siluro", 1, [[120, 18], [123, 30], [122, 43], [115, 32]], 0.5, {"bed": true, "pace": 0.18, "rate": 2.2, "flee": 3.0, "fright": 1.0, "room": 0.16, "reach": 44.0, "gloss": 0.3})
 	shoal(z, "r5_barbo", 5, [[108, 44], [118, 49], [122, 36], [113, 33]], 0.45, {"bed": true, "pace": 0.35, "rate": 4.0})
+	shoal(z, "r5_perca", 7, [[106, 32], [114, 27], [120, 33], [113, 38]], 2.4, {"pace": 0.5, "rate": 4.5, "sink": 0.7, "spread": Vector3(1.5, 0.7, 1.1)})
 	shoal(z, "r5_truta", 4, [[104, 26], [116, 24], [118, 40], [106, 42]], 1.3, {"pace": 0.7, "rate": 6.0})
 	_zone = ""
 

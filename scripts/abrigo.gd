@@ -9,7 +9,14 @@ extends PedrasAltas
 
 const QUAY := 2.6  # chao do cais (o rio fica em 0)
 const WIDE := 62.0  # largura do rio
-const BED := 4.0  # fundura do rio
+const SHELF := 4.0  # fundura das prateleiras: beiradas, templo, boca do cais e gruta
+const BED := 16.0  # fundura do canal (contando os pocos e os bancos, a media do rio fica em 12 m)
+const FOOT := -23.0  # ate onde descem os pilares e as estacas
+## Bancos rasos no meio do rio, que continuam com a fundura das beiradas: [x, w, raio plano, talude].
+const SHOALS := [[-52.0, 34.0, 11.0, 12.0], [-92.0, 13.0, 5.0, 10.0], [11.0, 4.0, 5.0, 9.0], [-27.0, 21.0, 7.0, 11.0], [-7.0, 47.0, 3.0, 12.0], [136.0, 22.0, 8.0, 11.0]]
+## Pocos, patamares e o chao do navio: [x, w, raio plano, talude, fundura].
+const POOLS := [[62.0, 36.0, 9.5, 10.0, 13.0], [-106.0, 32.0, 6.0, 14.0, 18.5], [25.0, 27.0, 5.0, 14.0, 18.0], [113.0, 30.0, 6.0, 12.0, 18.5], [84.0, 33.0, 6.0, 14.0, 17.0],
+	[105.0, 20.0, 3.6, 5.0, 13.5], [112.0, 37.0, 3.6, 5.0, 16.0], [120.0, 18.0, 3.6, 5.0, 11.0], [122.0, 43.0, 3.6, 5.0, 12.0], [108.0, 49.0, 3.4, 4.0, 7.0]]
 const PASTURE := 57.0
 const CAVE := Vector2(45.0, 45.0)  # meio e meia largura da boca da gruta
 const DEEP := 17.0
@@ -115,6 +122,7 @@ const OPENED := {
 	7: [0, 0.9, [["x+", 0.0]]], 12: [2, 0.9, [["z-", 0.0], ["x+", 0.0]]],  # com porao ligado as passagens
 	17: [1, 0.9, null], 20: [0, 0.9, null], 22: [2, 0.9, null], 24: [1, 0.9, null], 26: [0, 0.9, null],
 }
+const POOL_FOG := Color(0.035, 0.15, 0.17)
 const DOCA_FOG := Color(0.055, 0.125, 0.112)
 const GATE_X := 11.0  # boca inundada no muro do cais
 const HALL := Vector3(0, 0.6, -35)  # doca escondida, embaixo da praca
@@ -153,7 +161,7 @@ func _init() -> void:
 	peaceful = true
 	start = Vector2(0, 74)
 	lap = 0.0  # os paredoes ficam na beira: o relevo de longe nao pode passar na frente
-	deep_y = -12.0  # agora se nada: so volta quem cair fora do mapa
+	deep_y = FOOT - 5.0  # agora se nada: so volta quem cair fora do mapa
 	wet_y = 0.0
 	lit_every = 5
 
@@ -393,6 +401,34 @@ func _pad_dist(x: float, z: float) -> Vector2:
 	return best
 
 
+## 0 no miolo plano do banco ou poco, 1 fora do talude. A borda e irregular.
+func _brink(e: Array, x: float, w: float) -> float:
+	var l := Vector2(x - e[0], w - e[1]).length()
+	if l <= e[2]:
+		return 0.0
+	l += (noise.get_noise_2d(x * 3.2 + 40.0, w * 3.2) * 9.0) * smoothstep(e[2], e[2] + 4.0, l)
+	return smoothstep(e[2], e[2] + e[3], l)
+
+
+## Fundura do rio a w metros da margem da vila: prateleira rasa junto das
+## margens, talude, canal fundo e pocos; bancos rasos cortam o canal.
+func depth_at(x: float, w: float, ns: float) -> float:
+	var z := w - shore(x)
+	var low := SHELF + ns * 0.7 + noise.get_noise_2d(x * 3.0 + 60.0, z * 3.0) * 0.5
+	var wide := noise.get_noise_2d(x * 1.6, 820.0) * 5.0
+	# do lado da mata a prateleira e larga no bosque submerso e no juncal
+	var far := 4.5 - wide + 10.5 * smoothstep(19.0, 28.0, x) * smoothstep(59.0, 50.0, x) + 6.0 * smoothstep(-92.0, -84.0, x) * smoothstep(-58.0, -66.0, x)
+	var k := smoothstep(0.0, 14.0, w - 6.0 - maxf(wide, 0.0)) * smoothstep(0.0, 14.0, WIDE - w - far)
+	if k <= 0.0:
+		return low
+	for s: Array in SHOALS:
+		k *= _brink(s, x, w)
+	var deep := BED + noise.get_noise_2d(x * 1.3 + 300.0, z * 1.3) * 6.0 + ns
+	for p: Array in POOLS:
+		deep = lerpf(deep, p[4], 1.0 - _brink(p, x, w))
+	return lerpf(low, deep, k)
+
+
 ## x = altura; y = distancia ate a area de andar.
 func sample(x: float, z: float) -> Vector2:
 	var ns := noise.get_noise_2d(x, z)
@@ -410,7 +446,7 @@ func sample(x: float, z: float) -> Vector2:
 		h = lerpf(h, plateau(x, z), smoothstep(0.0, 2.0, behind))
 	elif d > -WIDE:
 		var edge := minf(-d, d + WIDE)
-		h = -(BED + ns * 0.7 + noise.get_noise_2d(x * 3.0 + 60.0, z * 3.0) * 0.5) * smoothstep(0.0, 9.0, edge)
+		h = -depth_at(x, -d, ns) * smoothstep(0.0, 9.0, edge)
 		if d > -14.0 and town > 0.0:  # fundo ja no pe do muro do cais
 			var silt := 0.27 * smoothstep(5.5, 1.5, absf(x - GATE_X)) * smoothstep(6.0, 2.0, z)  # areia ate a soleira da boca
 			h = lerpf(h, minf(h, -3.6 + silt), town * (1.0 - smoothstep(134.0, 142.0, x)))
@@ -1897,7 +1933,7 @@ func _bridge() -> void:
 	var low := func(z: float) -> float:
 		var r := span / 2 - 1.3
 		var u := (z - (floorf(z / span) + 0.5) * span) / r
-		return -7.0 if absf(u) > 1.0005 or z < 0.0 or z > WIDE else minf(0.3 + sqrt(maxf(1.0 - u * u, 0.0)) * r * 0.78, top.call(z) - 0.7)
+		return FOOT if absf(u) > 1.0005 or z < 0.0 or z > WIDE else minf(0.3 + sqrt(maxf(1.0 - u * u, 0.0)) * r * 0.78, top.call(z) - 0.7)
 	for i in zs.size() - 1:
 		var a := zs[i]
 		var b := zs[i + 1]
@@ -1924,7 +1960,7 @@ func _bridge() -> void:
 	k.xf = Transform3D.IDENTITY
 	for i in range(1, N):  # talha-mares
 		for s: float in [-1.0, 1.0]:
-			k.cone(1.9, 1.9, 8.6, Vector3(s * HW, -7.0, i * span), PALE.darkened(0.08), 4)
+			k.cone(1.9, 1.9, 1.6 - FOOT, Vector3(s * HW, FOOT, i * span), PALE.darkened(0.08), 4)
 			k.cone(1.9, 0.0, 1.6, Vector3(s * HW, 1.6, i * span), PALE, 4)
 	_place(k, 0, 0, 0.0, 0.0)
 	var body := StaticBody3D.new()
@@ -1978,7 +2014,7 @@ func _river() -> void:
 		var z := r.randf_range(7.0, WIDE - 9.0) - shore(x)
 		if absf(x) < 14.0 or Vector2(x + 92.0, z - 8.0).length() < 9.0 or Vector2(x - SHIP.x, z - SHIP.y).length() < 13.0 or Vector2(x, z).distance_to(RUIN) < 12.0:
 			continue
-		var w := r.randf_range(0.9, 3.0)
+		var w := r.randf_range(0.9, 3.0) * (1.0 + 0.5 * smoothstep(-7.0, -13.0, ground(x, z)))  # no fundo, maiores
 		var yaw := r.randf() * TAU
 		for j in 43:
 			r.randf()
@@ -1990,9 +2026,10 @@ func _river() -> void:
 		var n := int((WIDE + 9.0) / 1.5)
 		for i in n:
 			var z := z0 + i * 1.5
-			k.cone(0.24, 0.2, 7.6, Vector3(x + 0.3 * sin(i * 2.1), minf(ground(x, z), 0.0) - 1.0, z), BEAM.darkened(0.05 * (i % 3)), 6)
+			var foot := minf(ground(x, z), 0.0) - 1.0
+			k.cone(0.24, 0.2, maxf(7.6, 2.4 - foot), Vector3(x + 0.3 * sin(i * 2.1), foot, z), BEAM.darkened(0.05 * (i % 3)), 6)
 		k.box(Vector3(0.24, 0.3, n * 1.5), Vector3(x, 0.8, z0 + n * 0.75), BEAM.lightened(0.05))
-		_solid(Transform3D.IDENTITY, Vector3(0.6, 16.0, n * 1.5), Vector3(x, 0.0, z0 + n * 0.75))
+		_solid(Transform3D.IDENTITY, Vector3(0.6, 8.0 - FOOT, n * 1.5), Vector3(x, (8.0 + FOOT) / 2.0, z0 + n * 0.75))
 	_place(k, 0, 0, 0.0, 0.0)
 	for w: Array in [[Vector3(4, 0, -28), Vector2(11, 14)], [Vector3(-94.5, 0, -18), Vector2(9, 20)]]:  # agua dentro das grutas
 		var pm := PlaneMesh.new()
@@ -2101,9 +2138,10 @@ func under_water(k: float) -> void:
 		return
 	var deep := in_doca(cam.global_position)
 	var e: Environment = _air["env"]
-	e.fog_light_color = (_air["col"] as Color).lerp(WATER_FOG.lerp(DOCA_FOG, deep) * Color(daylight, daylight, daylight), k)
+	var down := smoothstep(-5.0, -17.0, cam.global_position.y) * (1.0 - deep)  # nos pocos a claridade quase some
+	e.fog_light_color = (_air["col"] as Color).lerp(WATER_FOG.lerp(POOL_FOG, down).lerp(DOCA_FOG, deep) * Color(daylight, daylight, daylight), k)
 	# no rio aberto a agua e mais clara, para as cores do recife aparecerem
-	e.fog_density = lerpf(_air["den"] if _air["fog"] else 0.0, lerpf(0.052, 0.075, deep), k)
+	e.fog_density = lerpf(_air["den"] if _air["fog"] else 0.0, lerpf(0.052, 0.075, maxf(deep, down * 0.35)), k)
 
 
 ## 0 a 1: quanto a pedra mais proxima abafa o som debaixo d'agua.

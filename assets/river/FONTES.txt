@@ -37,3 +37,7 @@ R5, o resto do rio (natureza): todas as pecas r5_* sao feitas aqui, por
 tools/river/bichos.py (malha e pintura geradas por contas, sem arquivo de fora).
 As plantas, as pedrinhas, as folhas, as algas e a libelula sao feitas no proprio
 jogo (scripts/river_plants.gd). Troncos, raizes e lajes reaproveitam as pecas R1.
+
+R6, peixes grandes de pesca: r6_jau (bagre inspirado no jau, Zungaro) e r6_tucunare (Cichla).
+Malha e pintura feitas aqui por contas, sem arquivo de fora: tools/river/peixes_grandes.py.
+Fotos de perto: tests/peixes_novos_shots.gd.

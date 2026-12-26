@@ -55,6 +55,11 @@ static func path_w(x: float) -> float:
 	return 31.0 + 9.0 * sin(x * 0.06) + 3.0 * sin(x * 0.17)
 
 
+## Quanto as pecas crescem onde o rio e fundo: 1 no raso, `most` no canal.
+func _tall(p: Vector3, most: float) -> float:
+	return lerpf(1.0, most, smoothstep(-5.0, -14.0, p.y))
+
+
 ## Que parte da altura cabe aqui: 0 = nao plantar, 1 = livre.
 func allow(q: Vector2) -> float:
 	var w := q.y + Abrigo.shore(q.x)
@@ -249,7 +254,7 @@ func _reef(q: Vector2) -> void:
 		if rnd.randf() < 0.45:
 			put("pluma", _bed(side), 1.0, _pick(GREENS), rnd.randf_range(0.6, 1.5))
 		else:
-			put("alga_folha", _bed(side), 1.0, _pick(GREENS), rnd.randf_range(0.9, 2.4))
+			put("alga_folha", _bed(side), _tall(_bed(side), 1.5), _pick(GREENS), rnd.randf_range(0.9, 2.4) * _tall(_bed(side), 2.4))
 
 
 ## Aglomerado de rochas: uma grande, as vezes com outra por cima, e pedras em volta.
@@ -262,7 +267,7 @@ func _outcrop(q: Vector2) -> void:
 			_ring(q, 0.6, tone, 4)
 			return
 	var base := _bed(q, -0.2)
-	var top := rock(base, r, r * rnd.randf_range(0.8, 1.35), tone)
+	var top := rock(base, r, r * rnd.randf_range(0.8, 1.35) * _tall(base, 2.4), tone)  # no canal viram agulhas de pedra
 	if rnd.randf() < 0.45 and top > 0.6:  # empilhada
 		var up := base + Vector3(rnd.randf_range(-0.12, 0.12) * r, top * 0.55, rnd.randf_range(-0.12, 0.12) * r)
 		top = top * 0.55 + rock(up, r * rnd.randf_range(0.45, 0.65), r * rnd.randf_range(0.45, 0.8), tone)
@@ -280,7 +285,7 @@ func _outcrop(q: Vector2) -> void:
 		var a := rnd.randf() * TAU
 		var side := q + Vector2(cos(a), sin(a)) * (r + rnd.randf_range(0.1, 0.7))
 		if allow(side) > 0.9:
-			put("alga_folha", _bed(side), 1.0, _pick(GREENS), rnd.randf_range(0.7, 1.8))
+			put("alga_folha", _bed(side), _tall(_bed(side), 1.5), _pick(GREENS), rnd.randf_range(0.7, 1.8) * _tall(_bed(side), 2.4))
 
 
 ## Pedras pequenas em volta de uma rocha.
@@ -333,7 +338,7 @@ func _grove(q: Vector2) -> void:
 		var p := q + Vector2(rnd.randfn(0.0, 1.0), rnd.randfn(0.0, 0.8))
 		if allow(p) <= 0.9:
 			continue
-		var tall := rnd.randf_range(0.8, 2.6)
+		var tall := rnd.randf_range(0.8, 2.6) * _tall(_bed(p), 2.6)
 		put("alga_folha" if rnd.randf() < 0.7 else "pluma", _bed(p), rnd.randf_range(0.9, 1.35), col if rnd.randf() < 0.8 else _pick(GREENS), tall)
 
 

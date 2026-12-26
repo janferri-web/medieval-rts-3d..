@@ -65,7 +65,9 @@ func run() -> void:
 	c = p.controls
 	var school: FishSchool
 	var big: FishSchool
+	var others := {}
 	for s: FishSchool in get_nodes_in_group("cardume"):
+		others[s.kind] = s
 		if s.kind == "carpa":
 			school = s
 		elif s.kind == "namazu":
@@ -82,7 +84,12 @@ func run() -> void:
 		if f.global_position.distance_to(Hall.fish_room(f.global_position)) > 0.05:
 			out += 1
 	check(out == 0 and school.fishes.size() == 5, "cinco carpas, todas dentro da parte funda")
-	check(get_nodes_in_group("cardume").size() == 4 and big.fishes[0].global_position.y < -3.7, "quatro especies; o bagre fica no fundo")
+	check(get_nodes_in_group("cardume").size() == 6 and big.fishes[0].global_position.y < -3.7, "seis especies; o bagre fica no fundo")
+	check(others["jau"].fishes[0].global_position.y < -3.6 and others["jau"].fishes[0].size > 1.4, "o jau, grande, no fundo")
+	for k: String in ["tucunare", "jau"]:
+		var skin: MeshInstance3D = others[k].fishes[0].skin
+		var box := skin.mesh.get_aabb().size
+		check(box.z > 0.95 and box.z < 1.1 and Purse.FISH.has(k), "%s: modelo proprio, de 1 de comprimento, e o mercador compra" % k)
 	for s: FishSchool in get_nodes_in_group("cardume"):  # so as carpas nos testes de mira
 		if s != school:
 			s.remove_from_group("cardume")
@@ -197,27 +204,30 @@ func run() -> void:
 		f.alarm = 1.0
 	school._physics_process(1.0 / 60.0)
 	check(school.fishes.all(func(f): return f.global_position.is_finite() and f.vel.is_finite()), "susto sem ninguem na agua nao quebra o cardume")
-	# o bagre briga: sem apertar escapa, apertando segura
+	# os fortes brigam: sem apertar escapam, apertando a mao segura
 	school.remove_from_group("cardume")
-	big.add_to_group("cardume")
-	for press: bool in [false, true]:
-		await dive()
+	for kind: String in ["namazu", "tucunare", "jau"]:
+		big = others[kind]
+		big.add_to_group("cardume")
+		for press: bool in [false, true]:
+			await dive()
+			fi.drop()
+			if big.fishes.is_empty():
+				big._add(Vector3(0, -4, 52))
+			p.hp = 30.0
+			await stab(big, fi.chest() + p.forward() * 1.6)
+			check(fi.phase == SpearFishing.Phase.FIGHT, "%s comeca a briga" % kind)
+			var from := p.global_position
+			var secs := 0.0
+			while fi.phase == SpearFishing.Phase.FIGHT and secs < 8.0:
+				if press:
+					c.press("square")
+				await frames(10)
+				secs += 1.0 / 6.0
+			c.held.clear()
+			check((fi.stuck != null) == press, "%s (%.1f s, arrastou %.1f m)" % ["apertando, segura" if press else "sem apertar, escapa", secs, from.distance_to(p.global_position)])
 		fi.drop()
-		if big.fishes.is_empty():
-			big._add(Vector3(0, -4, 52))
-		p.hp = 30.0
-		await stab(big, fi.chest() + p.forward() * 1.6)
-		check(fi.phase == SpearFishing.Phase.FIGHT, "o bagre comeca a briga")
-		var from := p.global_position
-		var secs := 0.0
-		while fi.phase == SpearFishing.Phase.FIGHT and secs < 8.0:
-			if press:
-				c.press("square")
-			await frames(10)
-			secs += 1.0 / 6.0
-		check((fi.stuck != null) == press, "%s (%.1f s, arrastou %.1f m)" % ["apertando, segura" if press else "sem apertar, escapa", secs, from.distance_to(p.global_position)])
-	fi.drop()
-	big.remove_from_group("cardume")
+		big.remove_from_group("cardume")
 	school.add_to_group("cardume")
 	# o cardume se refaz e sair da agua guarda a lanca
 	school.set_physics_process(true)

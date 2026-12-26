@@ -8,7 +8,7 @@ const LANCE := 1.35
 const BOW := 1.35
 const GUARD := 0.09  # segundos a mais para aparar
 const FIRE_MAX := 30
-const FISH := {"ayu": 6, "carpa": 8, "namazu": 40, "dourada": 60}  # preco de cada peixe
+const FISH := {"ayu": 6, "carpa": 8, "namazu": 40, "dourada": 60, "tucunare": 22, "jau": 95}  # preco de cada peixe
 
 static var coins := 0
 static var edge := 0  # nivel do fio da katana

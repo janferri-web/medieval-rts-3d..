@@ -448,8 +448,11 @@ void fragment() {
 	}
 	if (bed * step(wpos.y, 0.3) > 0.5) {
 		vec2 p = wpos.xz;
-		vec4 peb = texture(tex_color, vec3(p * 0.42, 11.0));
-		vec4 dirt = texture(tex_color, vec3(p * 0.3, 1.0));
+		// nos taludes a pedra e vista de lado, senao o seixo estica
+		float wall = smoothstep(0.84, 0.66, n.y);
+		vec2 face = vec2(abs(n.x) > abs(n.z) ? p.y : p.x, wpos.y);
+		vec4 peb = texture(tex_color, vec3((wall > 0.5 ? face : p) * 0.42, 11.0));
+		vec4 dirt = texture(tex_color, vec3((wall > 0.5 ? face : p) * 0.3, 1.0));
 		float big = texture(tex_color, vec3(p * 0.045, 0.0)).a * 0.6 + texture(tex_color, vec3(p * 0.017 + 0.4, 3.0)).a * 0.4;
 		// areia clara com marolas da corrente e bolsoes de seixo
 		float wave = sin(p.x * 5.5 + 2.2 * sin(p.y * 0.8) + big * 9.0);
@@ -457,7 +460,13 @@ void fragment() {
 		float ps = smoothstep(0.5, 0.62, big + (peb.a - 0.5) * 0.35 + (1.0 - n.y) * 0.8);
 		vec3 stone = mix(vec3(dot(peb.rgb, vec3(0.33))), peb.rgb, 0.5) * vec3(0.72, 0.74, 0.64);
 		vec3 b = mix(sand, stone, ps);
-		b *= 1.0 + caustic(p + wpos.y * 0.4) * 0.75 * smoothstep(0.0, -0.5, wpos.y);
+		// paredao: barro e pedra em camadas, com limo
+		float band = 0.5 + 0.5 * sin(wpos.y * 2.6 + big * 11.0 + sin((p.x + p.y) * 0.35) * 1.5);
+		vec3 bank = mix(vec3(0.16, 0.135, 0.085), stone * 0.8, smoothstep(0.35, 0.75, band * 0.5 + peb.a * 0.6)) * (0.65 + dirt.a * 0.6);
+		bank = mix(bank, vec3(0.05, 0.075, 0.03), smoothstep(0.5, 0.75, big + 0.15 * band) * 0.6);
+		b = mix(b, bank, wall);
+		b *= 1.0 + caustic(p + wpos.y * 0.4) * 0.75 * smoothstep(0.0, -0.5, wpos.y) * smoothstep(-15.0, -4.0, wpos.y);
+		b *= mix(vec3(0.42, 0.55, 0.62), vec3(1.0), smoothstep(-17.0, -4.0, wpos.y));  // a luz mingua com a fundura
 		ALBEDO = mix(ALBEDO, b, smoothstep(0.3, -0.15, wpos.y));
 	}
 	ALBEDO *= shade;

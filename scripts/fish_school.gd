@@ -4,16 +4,22 @@ extends Node3D
 ## chega rapido ou erra a estocada, e depois se juntam de novo.
 
 ## heal: vida; wary: quao depressa desconfia; fight: segundos de briga na lanca;
-## shape: proporcoes do corpo; roam: quanto o cardume passeia.
+## shape: proporcoes do corpo; roam: quanto o cardume passeia; mesh: modelo proprio
+## (assets/river/<mesh>.glb, 1 de comprimento) no lugar do corpo desenhado aqui;
+## bottom: vive rente ao fundo; layer: ate quantos metros da tona costuma descer.
 const SPECIES := {
-	"carpa": {"name": "Carpa", "heal": 20.0, "size": 0.52, "speed": 0.55, "flee": 2.4, "wary": 0.6, "fight": 0.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
+	"carpa": {"name": "Carpa", "heal": 20.0, "size": 0.52, "speed": 0.55, "flee": 2.4, "wary": 0.6, "fight": 0.0, "layer": 8.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
 		"back": Color(0.09, 0.085, 0.06), "side": Color(0.42, 0.29, 0.12), "belly": Color(0.68, 0.6, 0.42), "mark": Color(0.55, 0.13, 0.05)},
-	"ayu": {"name": "Ayu", "heal": 10.0, "size": 0.3, "speed": 0.95, "flee": 2.9, "wary": 0.75, "fight": 0.0, "shape": Vector3(0.75, 0.68, 1), "roam": 6.0,
+	"ayu": {"name": "Ayu", "heal": 10.0, "size": 0.3, "speed": 0.95, "flee": 2.9, "wary": 0.75, "fight": 0.0, "layer": 4.5, "shape": Vector3(0.75, 0.68, 1), "roam": 6.0,
 		"back": Color(0.1, 0.17, 0.13), "side": Color(0.5, 0.56, 0.5), "belly": Color(0.8, 0.82, 0.78), "mark": Color(0.62, 0.55, 0.16)},
 	"namazu": {"name": "Namazu", "heal": 50.0, "size": 1.25, "speed": 0.3, "flee": 2.0, "wary": 0.4, "fight": 1.0, "shape": Vector3(1.35, 0.72, 1), "roam": 4.0,
-		"back": Color(0.045, 0.045, 0.05), "side": Color(0.11, 0.1, 0.09), "belly": Color(0.45, 0.42, 0.36), "mark": Color(0.03, 0.03, 0.03)},
-	"dourada": {"name": "Carpa Dourada", "heal": 100.0, "size": 0.62, "speed": 0.7, "flee": 3.6, "wary": 1.2, "fight": 0.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
+		"bottom": true, "back": Color(0.045, 0.045, 0.05), "side": Color(0.11, 0.1, 0.09), "belly": Color(0.45, 0.42, 0.36), "mark": Color(0.03, 0.03, 0.03)},
+	"dourada": {"name": "Carpa Dourada", "heal": 100.0, "size": 0.62, "speed": 0.7, "flee": 3.6, "wary": 1.2, "fight": 0.0, "layer": 9.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
 		"back": Color(0.75, 0.36, 0.05), "side": Color(1.0, 0.62, 0.12), "belly": Color(1.0, 0.86, 0.5), "mark": Color(0.95, 0.9, 0.8)},
+	"tucunare": {"name": "Tucunaré", "heal": 35.0, "size": 0.72, "speed": 0.7, "flee": 3.8, "wary": 0.9, "fight": 0.75, "shape": Vector3(1, 1, 1), "roam": 5.0,
+		"mesh": "r6_tucunare", "gloss": 0.62, "layer": 7.5},
+	"jau": {"name": "Jaú", "heal": 90.0, "size": 1.85, "speed": 0.26, "flee": 1.9, "wary": 0.3, "fight": 1.45, "shape": Vector3(1, 1, 1), "roam": 4.0,
+		"mesh": "r6_jau", "gloss": 0.38, "bottom": true},
 }
 const CALM := 0.6  # ate aqui ele sente mesmo quem esta parado
 const NOISE := 0.55  # metros a mais por m/s de quem chega
@@ -84,12 +90,18 @@ func _add(at: Vector3) -> Fish:
 static func _dress(f: Fish) -> void:
 	var d: Dictionary = SPECIES[f.kind]
 	f.skin = MeshInstance3D.new()
-	f.skin.mesh = body_mesh(f.kind == "namazu")
+	f.skin.mesh = RiverProps.mesh(d["mesh"]) if d.has("mesh") else body_mesh(f.kind == "namazu")
 	f.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if f.size > 0.4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	f.mat = ShaderMaterial.new()
-	f.mat.shader = SpiderPowers._shader(FISH_CODE)
-	for c: String in ["back", "side", "belly", "mark"]:
-		f.mat.set_shader_parameter(c + "_col", d[c])
+	if d.has("mesh"):
+		f.mat.shader = SpiderPowers._shader(MODEL_CODE)
+		f.mat.set_shader_parameter("tex", load(RiverProps.DIR + d["mesh"] + "_cor.jpg"))
+		f.mat.set_shader_parameter("nor", load(RiverProps.DIR + d["mesh"] + "_relevo.jpg"))
+		f.mat.set_shader_parameter("gloss", d["gloss"])
+	else:
+		f.mat.shader = SpiderPowers._shader(FISH_CODE)
+		for c: String in ["back", "side", "belly", "mark"]:
+			f.mat.set_shader_parameter(c + "_col", d[c])
 	f.mat.set_shader_parameter("smooth_skin", 1.0 if f.kind == "namazu" else 0.0)
 	f.mat.set_shader_parameter("glow", 0.45 if f.kind == "dourada" else 0.1)
 	f.mat.set_shader_parameter("seed", randf() * 30.0)
@@ -155,25 +167,29 @@ func _physics_process(delta: float) -> void:
 				want += away.normalized() * 0.5 * f.alarm
 			if want.length() < 0.12:
 				want = f.vel.normalized() * 0.12
+		var apart := maxf(0.42, float(d["size"]) * 0.8)
 		for o in fishes:  # nao se atravessam
 			var gap := f.global_position - o.global_position
-			if o != f and gap.length() < 0.42 and gap.length() > 0.001:
-				want += gap.normalized() * (0.42 - gap.length()) * 3.0
+			if o != f and gap.length() < apart and gap.length() > 0.001:
+				want += gap.normalized() * (apart - gap.length()) * 3.0
 		f.vel = f.vel.lerp(want, clampf(delta * (7.0 if f.fear > 0.0 else 1.8), 0.0, 1.0))
 		var to: Vector3 = inside.call(f.global_position + f.vel * delta)
 		if to.distance_to(f.global_position + f.vel * delta) > 0.002:  # beirou a parede: vira
 			f.vel = f.vel.lerp((center - f.global_position).normalized() * f.vel.length(), 0.12)
+		var climb := (to.y - f.global_position.y) / delta
 		f.global_position = to
-		_turn(f, delta)
+		_turn(f, climb, delta)
 		f.swim(delta, f.vel.length() / 1.2)
 
 
-func _turn(f: Fish, delta: float) -> void:
+## climb: quanto subiu de verdade, m/s (rente ao fundo a vontade de descer nao inclina o corpo).
+func _turn(f: Fish, climb: float, delta: float) -> void:
 	var v := f.vel
 	if v.length() < 0.03:
 		return
 	var yaw := atan2(v.x, v.z)
-	var pitch := clampf(-atan2(v.y, Vector2(v.x, v.z).length()), -0.6, 0.6)
+	var tilt := 0.25 if SPECIES[f.kind].get("bottom", false) and f.fear <= 0.0 else 0.6
+	var pitch := clampf(-atan2(climb, maxf(Vector2(v.x, v.z).length(), 0.05)), -tilt, tilt)
 	var k := clampf(delta * (12.0 if f.fear > 0.0 else 3.5), 0.0, 1.0)
 	f.rotation.y = lerp_angle(f.rotation.y, yaw, k)
 	f.rotation.x = lerp_angle(f.rotation.x, pitch, k)
@@ -289,6 +305,40 @@ static func body_mesh(whiskers := false) -> Mesh:
 	var mesh := all.commit()
 	_meshes[whiskers] = mesh
 	return mesh
+
+
+## O mesmo nado para os peixes com modelo proprio, com pintura e relevo.
+const MODEL_CODE := """
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D nor : hint_normal, filter_linear_mipmap;
+uniform float beat = 0.0;
+uniform float bend = 0.4;
+uniform float gloss = 0.5;
+uniform float glow = 0.1;
+void vertex() {
+	float tail = clamp(0.40 - VERTEX.z, 0.0, 1.0);
+	float amp = 0.15 * tail * tail * bend + 0.006;
+	float ph = beat + VERTEX.z * 5.0;
+	VERTEX.x += sin(ph) * amp;
+	NORMAL = normalize(NORMAL + vec3(0.0, 0.0, -cos(ph) * amp * 5.0 * NORMAL.x));
+}
+void fragment() {
+	vec3 c = texture(tex, UV).rgb;
+	float fin = step(0.752, UV.y) * step(UV.x, 0.84);
+	float eye = step(0.752, UV.y) * step(0.84, UV.x) * step(UV.x, 0.97);
+	ALBEDO = c;
+	NORMAL_MAP = texture(nor, UV).rgb;
+	ROUGHNESS = mix(1.0 - gloss, 0.06, eye);
+	SPECULAR = 0.55;
+	BACKLIGHT = c * 0.45 * fin;
+	EMISSION = c * glow;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+}
+"""
 
 
 ## O corpo ondula da cabeca para a cauda; escamas, lombo escuro e barriga clara.

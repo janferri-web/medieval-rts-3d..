@@ -128,7 +128,7 @@ func run() -> void:
 	check(game.sound.creak_t > 10.0, "a madeira range perto do navio")
 	var out := at * Vector3(0.2, 0, -4.1)
 	check(await go(out.x, out.z), "vai ate a escotilha")
-	await hold("cross", 150)
+	await hold("cross", 700)  # o navio esta a 13 m
 	check(p.global_position.y > -1.7, "sobe pela escotilha (%.2f)" % p.global_position.y)
 	# inventario
 	await put(ground_at(Vector2(20, -6)))

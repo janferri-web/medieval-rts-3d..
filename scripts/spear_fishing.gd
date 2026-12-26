@@ -140,7 +140,7 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 	match phase:
 		Phase.CARRY:
 			_mark(null)
-			armed = armed or tap
+			armed = (armed or tap) and stuck == null  # o ultimo toque da briga nao arma outro bote
 			spear.wind = move_toward(spear.wind, 0.0, delta * 4.0)
 			spear.thrust = move_toward(spear.thrust, 0.0, delta * 4.0)
 			aim = aim.lerp(_level(ahead), clampf(delta * 6.0, 0.0, 1.0)).normalized()
@@ -301,10 +301,11 @@ func _struggle(delta: float, tap: bool) -> void:
 		grip += GRIP_TAP
 		if OS.has_feature("mobile"):
 			Input.vibrate_handheld(20)
-	grip -= GRIP_LOSS * delta
+	var force: float = FishSchool.SPECIES[stuck.kind]["fight"]  # 1 = namazu
+	grip -= GRIP_LOSS * force * delta
 	# puxa de um lado para o outro, em trancos
 	var side := Vector3.UP.cross(aim).normalized()
-	drag = (aim * 0.5 + side * sin(t * 3.1) * 1.3 + Vector3.UP * sin(t * 2.3) * 0.5) * (1.1 + 0.6 * sin(t * 9.0))
+	drag = (aim * 0.5 + side * sin(t * 3.1) * 1.3 + Vector3.UP * sin(t * 2.3) * 0.5) * (1.1 + 0.6 * sin(t * 9.0)) * lerpf(0.6, 1.0, force)
 	aim = (aim + side * sin(t * 3.1) * delta * 1.1).normalized()
 	spear.thrust = 0.0
 	spear.brace = minf(spear.brace, 0.93 + 0.07 * sin(t * 13.0))  # trancos nos bracos

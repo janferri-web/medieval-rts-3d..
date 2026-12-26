@@ -53,6 +53,7 @@ class School:
 	var route := PackedVector2Array()
 	var at := 0.0
 	var pace := 0.75
+	var low := 0.0  # > 0: metros acima do fundo; 0 = a meia agua
 
 
 ## Lugar reservado para uma peca: as pedras grandes ficam de fora.
@@ -354,7 +355,7 @@ func _cart() -> void:
 
 # ------------------------------------------------------------------ bichos
 
-func _herd(id: String, n: int, mat: Material, reach: float, to: Node3D = beasts, box := AABB(Vector3(-4, -6, 16), Vector3(86, 7, 46))) -> MultiMesh:
+func _herd(id: String, n: int, mat: Material, reach: float, to: Node3D = beasts, box := AABB(Vector3(-4, -24, 16), Vector3(86, 25, 46))) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -371,15 +372,16 @@ func _herd(id: String, n: int, mat: Material, reach: float, to: Node3D = beasts,
 	return mm
 
 
-func _school(n: int, r: RandomNumberGenerator, route: PackedVector2Array, to: Node3D = beasts, box := AABB(Vector3(-4, -6, 16), Vector3(86, 7, 46))) -> School:
+func _school(n: int, r: RandomNumberGenerator, route: PackedVector2Array, to: Node3D = beasts, box := AABB(Vector3(-4, -24, 16), Vector3(86, 25, 46)), low := 0.0) -> School:
 	var s := School.new()
+	s.low = low
 	s.mm = _herd("r1_peixe_prateado", n, RiverProps.swimmer("r1_peixe_prateado", 0.62), 40.0, to, box)
 	s.route = route
 	var s0 := _on_route(route, 0.0)
 	for i in n:
 		var o := Vector3(r.randf_range(-0.9, 0.9), r.randf_range(-0.45, 0.45), r.randf_range(-0.6, 0.6))
 		s.slot.append(o)
-		s.pos.append(Vector3(s0.x, -2.3, s0.y) + o)
+		s.pos.append(Vector3(s0.x, _mid(s0, s.low), s0.y) + o)
 		s.vel.append(Vector3(0.5, 0, 0))
 		s.beat.append(r.randf() * TAU)
 		s.size.append(r.randf_range(0.85, 1.12))
@@ -395,11 +397,11 @@ func _animals() -> void:
 	for q: Vector2 in [Vector2(4.6, -3.0), Vector2(5.0, 0.5), Vector2(5.4, 4.0), Vector2(7.6, 5.0), Vector2(8.6, 0.5), Vector2(7.0, -3.6)]:
 		var p: Vector3 = (v.built["navio"] as Transform3D) * Vector3(q.x, 0, q.y)
 		ring.append(Vector2(p.x, p.z))
-	ship_fish = _school(4, r, ring)
+	ship_fish = _school(9, r, ring, beasts, AABB(Vector3(-4, -24, 16), Vector3(86, 25, 46)), 1.9)
 	ship_fish.pace = 0.4
 	temple = Node3D.new()
 	add_child(temple)
-	temple_fish = _school(4, r, TempleDecor.fish_route(v.built["templo"]), temple, AABB(Vector3(-82, -6, 10), Vector3(56, 7, 48)))
+	temple_fish = _school(4, r, TempleDecor.fish_route(v.built["templo"]), temple, AABB(Vector3(-82, -24, 10), Vector3(56, 25, 48)))
 	temple_fish.pace = 0.5
 	for i in 4:  # dois na frente, dois um pouco atras
 		temple_fish.slot[i].x = (0.7 if i < 2 else -0.9) + 0.25 * (i % 2)
@@ -470,6 +472,12 @@ func _on_route(route: PackedVector2Array, t: float) -> Vector2:
 	return route[i].cubic_interpolate(route[(i + 1) % n], route[(i - 1 + n) % n], route[(i + 2) % n], t - floor(t))
 
 
+## Altura de nado: rente ao fundo ou a meia agua (mais baixo onde e fundo).
+func _mid(q: Vector2, low := 0.0) -> float:
+	var y := v.ground(q.x, q.y)
+	return y + low if low > 0.0 else minf(-2.4, y * 0.42)
+
+
 ## Tira o peixe de dentro das pedras, do chao e da superficie.
 func _free(p: Vector3, room: float) -> Vector3:
 	for k: Array in rocks + reef_rocks.get(Vector2i(floori(p.x / 6.0), floori(p.z / 6.0)), []):
@@ -505,7 +513,7 @@ func _swim_silver(s: School, dt: float, hero: Vector3) -> void:
 		var o := s.slot[i]
 		o += Vector3(sin(clock * 0.5 + i * 1.7), 0.5 * sin(clock * 0.37 + i * 2.9), cos(clock * 0.43 + i)) * 0.22
 		var q := Vector2(o.x, o.z).rotated(turn) + a
-		var goal := _free(Vector3(q.x, -2.4 + o.y + 0.5 * sin(clock * 0.21), q.y), 0.05)
+		var goal := _free(Vector3(q.x, _mid(q, s.low) + o.y + 0.5 * sin(clock * 0.21), q.y), 0.05)
 		var p := s.pos[i]
 		var pull := (goal - p) * 1.6
 		var want := pull.limit_length(2.0) + Vector3(ahead.x, 0, ahead.y) * s.pace * 0.6
