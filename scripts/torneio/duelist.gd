@@ -88,7 +88,7 @@ var gap := 1.2  # espera entre os golpes
 var changed := false  # veterano: ja mudou o ritmo
 var beat := 0
 var mark := ""  # golpe proprio deste rival
-var leapt := false
+var sprung := false
 var guards_seen := 0.0  # s que o outro passou defendendo
 var missed := false
 var wear := 0.0
@@ -622,7 +622,7 @@ func _step(dir: Vector3, spd: float, delta: float) -> void:
 ## As respostas automaticas do Enemy (feitas para o Conselheiro) viram golpes do
 ## proprio rival: ninguem luta com a mao dos outros.
 func _start_attack(id: String) -> void:
-	leapt = false
+	sprung = false
 	if not armed and id in ["dois_socos", "chapa_curta", "gancho"] or (id == "rasteira_giro" and not (state == State.ATTACK and attack_id == "rasteira")):
 		id = mark if plan in ["guarda", "campea"] else String(data["attacks"][randi() % data["attacks"].size()])
 	super(id)
@@ -638,8 +638,8 @@ func _start_duck() -> void:
 func _attack_step(to: Vector3, dist: float, delta: float) -> void:
 	var a: Dictionary = moves[attack_id]
 	super(to, dist, delta)
-	if a.has("leap") and pause_done and pause_left <= 0.0 and not leapt and state == State.ATTACK:
-		leapt = true
+	if a.has("leap") and pause_done and pause_left <= 0.0 and not sprung and state == State.ATTACK:
+		sprung = true
 		velocity.y = float(a["leap"])
 
 

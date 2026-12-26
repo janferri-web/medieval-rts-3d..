@@ -538,7 +538,7 @@ func sleep() -> void:
 	await tw.finished
 	var alarm := Story.due()
 	if not alarm:
-		Game.hour = 6.5 if Story.is_night(Game.hour) else 20.5
+		Game.pass_time(6.5 if Story.is_night(Game.hour) else 20.5)  # dormir vira o dia
 		Story.tick(Game.hour)
 		alarm = Story.due()
 	game.player.cure()

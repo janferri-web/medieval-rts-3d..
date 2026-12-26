@@ -76,7 +76,7 @@ var dots: Dots
 var talk: Label
 var plate: VBoxContainer
 var cast: VBoxContainer  # efeitos da peca
-var look: Look
+var look: Glance
 var scale_bar: Balance
 var shown := {}  # o que o samurai do catalogo veste agora
 var coins_shown := 0.0
@@ -382,7 +382,7 @@ func _ficha() -> void:
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ficha.add_child(gap)
-	look = Look.new()
+	look = Glance.new()
 	look.menu = self
 	look.custom_minimum_size.y = 138
 	look.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -887,7 +887,7 @@ class Arrow extends Control:
 
 
 ## Medidores do conjunto: cheio = como fica; a ponta colorida = o que ganha ou perde.
-class Look extends Control:
+class Glance extends Control:
 	var menu: TailorMenu
 	var rows: Array = []
 	var mine: Array = []
