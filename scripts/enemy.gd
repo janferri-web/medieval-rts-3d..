@@ -10,10 +10,11 @@ signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
 signal healed(enemy: Enemy, amount: float)
 signal scared(enemy: Enemy)  # a Pranteadora virou de repente
-signal yielded(enemy: Enemy)  # luta combinada: rendeu-se
+signal yielded(enemy: Enemy)  # rendeu-se (luta combinada, ou o capitao de joelhos)
 signal woke(enemy: Enemy)  # percebeu o jogador (so no mapa)
+signal leapt(enemy: Enemy)  # caiu de um salto
 
-enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE, SCARE }
+enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE, SCARE, LEAP, YIELD }
 
 const GRAVITY := 16.0
 const DAMAGE_PER_POWER := 20.0  # dano que cada ponto de forca do golpe do jogador tira
@@ -74,6 +75,23 @@ const STYLES := {
 	"filhote": {"name": "Filhote", "hp": 15.0, "speed": 3.0, "block": 0.0, "dodge": 0.0,
 		"attacks": ["pulinho"], "cooldown": 2.4, "scale": 0.3, "weapon": 1.0, "armor": 0.0, "flesh": true, "spider": true, "size": 0.085,
 		"small": true, "hidden": true},
+	# Homens vivos do Arco 01: corpos de outros estilos ("body") com roupa nova
+	# ("skin") e mais animacoes do samurai (LIVING).
+	"assassino": {"name": "Assassino", "hp": 48.0, "speed": 2.6, "block": 0.12, "dodge": 0.22,
+		"attacks": ["dash", "slash"], "cooldown": 1.6, "scale": 0.98, "weapon": 0.85,
+		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 4.8, "run_anim": "Sprint", "body": "shinobi", "skin": "assassino", "dry": true},
+	"duas_laminas": {"name": "Assassino de duas lâminas", "hp": 62.0, "speed": 2.7, "block": 0.0, "dodge": 0.25,
+		"attacks": ["duas", "dash"], "cooldown": 1.5, "scale": 0.98, "weapon": 0.72,
+		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 4.8, "run_anim": "Sprint", "body": "shinobi", "skin": "assassino", "twin": true, "dry": true},
+	"fugitivo": {"name": "Fugitivo", "hp": 78.0, "speed": 2.8, "block": 0.0, "dodge": 0.35,
+		"attacks": ["dash", "slash"], "cooldown": 1.4, "scale": 0.98, "weapon": 0.8,
+		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 5.0, "run_anim": "Sprint", "body": "shinobi", "skin": "assassino", "scarf": true, "fugitive": true, "dry": true},
+	# Fecha a guarda quando apanha seguido e responde depois de uma pausa que se
+	# le bem. Nunca morre: com 15% da vida larga a espada e se ajoelha.
+	"capitao": {"name": "Capitão dos Assassinos", "hp": 320.0, "speed": 2.2, "block": 0.2, "dodge": 0.08,
+		"attacks": ["dupla", "avanco", "dupla", "talho"], "cooldown": 1.25, "scale": 1.0, "weapon": 1.08,
+		"gait": "Walk", "gait_speed": 1.4, "armor": 0.0, "boss": true, "enrage": true, "down_power": 2.8, "run": 4.4, "run_anim": "Sprint",
+		"body": "ronin", "skin": "capitao", "riposte": "revide", "spare": 0.15, "dry": true, "blade": "katana_serpente"},
 	# Lutas combinadas na arena (Training): o mestre de maos vazias, o mestre com a
 	# espada de madeira e o desafiante. Rendem-se em vez de morrer.
 	"mestre": {"name": "Mestre", "body": "conselheiro", "dress": "mestre", "hp": 130.0, "speed": 2.2, "block": 0.25, "dodge": 0.25,
@@ -88,6 +106,9 @@ const STYLES := {
 		"attacks": ["slash", "slash2", "heavy", "combo", "dash"], "cooldown": 1.2, "scale": 1.06, "weapon": 1.0,
 		"gait": "Walk", "gait_speed": 1.2, "armor": 1.2, "weapon_path": "", "hidden": true},
 }
+const SKINS := "res://assets/missoes/"
+## Animacoes do samurai que os homens vivos tambem usam (mesmos ossos).
+const LIVING := ["Sprint", "NinjaJump_Start", "NinjaJump_Idle", "NinjaJump_Land", "OverhandThrow", "Fixing_Kneeling", "Crouch_Idle", "Idle_Talking", "Idle_FoldArms", "Idle", "Sword_Regular_Combo"]
 ## Pranteadora: distancia que a desperta e tempos do susto (s).
 const SCARE_AT := 1.8
 const SCARE_TURN := [0.13, 0.36]  # giro de 180 graus
@@ -114,6 +135,13 @@ const ATTACKS := {
 	"drunk_c": {"anim": "Sword_Regular_C", "speed": 1.4, "reach": 2.0, "damage": 15.0, "knock": false, "lunge": 0.8, "next": ""},
 	# empurrao de ombro (golpe de corpo: janela fixa)
 	"bash": {"anim": "Shield_OneShot", "speed": 1.0, "reach": 1.5, "damage": 10.0, "knock": true, "lunge": 0.9, "lunge_t": 0.2, "hit": [0.12, 0.4], "next": ""},
+	# dos assassinos e do capitao
+	"duas": {"anim": "Sword_Regular_Combo", "speed": 1.0, "reach": 1.8, "damage": 8.0, "knock": false, "lunge": 0.6, "multi": true, "next": ""},
+	"dupla": {"anim": "Sword_Regular_A", "speed": 0.9, "reach": 2.1, "damage": 12.0, "knock": false, "lunge": 0.7, "next": "dupla_b"},
+	"dupla_b": {"anim": "Sword_Regular_B", "speed": 0.95, "reach": 2.1, "damage": 13.0, "knock": false, "lunge": 0.6, "next": ""},
+	"avanco": {"anim": "Sword_Dash", "speed": 0.95, "reach": 2.1, "damage": 16.0, "knock": false, "lunge": 3.2, "lunge_t": 0.32, "end": 1.2, "range": 4.8, "next": ""},
+	"talho": {"anim": "Sword_Attack", "speed": 0.8, "reach": 2.3, "damage": 22.0, "knock": true, "lunge": 0.9, "next": ""},
+	"revide": {"anim": "Sword_Attack", "speed": 0.95, "reach": 2.4, "damage": 20.0, "knock": false, "lunge": 1.2, "pause": 0.42, "resume": 1.6, "armor": 1.9, "next": ""},
 	# com as unhas (hits = uma janela por mao)
 	"claws": {"anim": "Garra", "speed": 1.0, "reach": 1.75, "damage": 12.0, "knock": false, "lunge": 0.7, "lunge_t": 0.16, "multi": true, "hits": [[0.23, 0.36], [0.53, 0.66]], "next": ""},
 	"rake": {"anim": "Garra", "start": 0.36, "speed": 0.9, "reach": 1.8, "damage": 17.0, "knock": false, "lunge": 1.7, "lunge_t": 0.2, "hit": [0.53, 0.66], "range": 3.0, "next": ""},
@@ -251,6 +279,11 @@ var running := false
 var calm := false  # longe e de guarda: anima 1 quadro a cada 4
 var calm_t := 0.0
 var calm_n := 0
+# salto (telhados e emboscadas): arco entre dois pontos, sem colisao
+var leap_from := Vector3.ZERO
+var leap_to := Vector3.ZERO
+var leap_time := 0.8
+var leap_high := 1.5
 
 
 func _ready() -> void:
@@ -295,6 +328,8 @@ func _ready() -> void:
 		else:
 			samurai.weapon_rot = Basis(Vector3.UP, PI)
 	add_child(samurai)
+	if data.has("skin"):
+		_dress(data)
 	if data.has("dress"):
 		Villager.dress(samurai, data["dress"])
 	if data.has("arm"):
@@ -316,6 +351,79 @@ func _ready() -> void:
 	if data.get("ghost", false):
 		samurai.set_ghost(1.0)
 	cooldown = randf_range(0.8, 1.6)
+
+
+## Roupa nova, segunda lamina, lenco e as animacoes a mais dos homens vivos.
+func _dress(d: Dictionary) -> void:
+	var lib := samurai.anim.get_animation_library("")
+	var more: AnimationLibrary = load(Samurai.ANIMS)
+	for n: String in LIVING:
+		if not lib.has_animation(n):
+			var a: Animation = more.get_animation(n)
+			a.loop_mode = Animation.LOOP_LINEAR if n in Samurai.LOOPED else Animation.LOOP_NONE
+			lib.add_animation(n, a)
+	var mi: MeshInstance3D = samurai.model.find_children("*", "MeshInstance3D", true, false)[0]
+	var m := (mi.get_active_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.albedo_texture = load(SKINS + String(d["skin"]) + "_cor.jpg")
+	m.rim_enabled = true  # um fio de luar no contorno: preto na noite, mas da para ver
+	m.rim = 0.35
+	m.rim_tint = 0.2
+	mi.set_surface_override_material(0, m)
+	if d.has("blade"):
+		Armory.serpent(samurai.katana)
+	if d.has("twin"):
+		var slot := BoneAttachment3D.new()
+		slot.bone_name = "LeftHand"
+		samurai.skeleton.add_child(slot)
+		var k: Node3D = load(Samurai.KATANA).instantiate()
+		var b := Basis(Vector3(1, 0, 0), Vector3(0, -1, 0), Vector3(0, 0, -1)).scaled(Vector3.ONE * samurai.weapon_scale)
+		k.transform = Transform3D(b, Samurai.GRIP_IN_HAND - b * Samurai.GRIP_POINT)
+		slot.add_child(k)
+		for x in k.find_children("*", "VisualInstance3D", true, false):
+			x.layers |= 2
+	if d.has("scarf"):
+		_scarf()
+
+
+## Lenco claro ao vento: e ele que se ve de longe, na noite.
+func _scarf() -> void:
+	var slot := BoneAttachment3D.new()
+	slot.bone_name = "Neck"
+	samurai.skeleton.add_child(slot)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 14
+	for band in 2:
+		for i in N:
+			for q: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var s: float = float(i + q[0]) / N
+				st.set_uv(Vector2(s, float(q[1])))
+				st.set_color(Color(float(band), 0, 0))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3((band - 0.5) * 0.07, -0.02 + (float(q[1]) - 0.5) * lerpf(0.11, 0.07, s), -0.05 - s * (0.95 - 0.25 * band)))
+	var sh := ShaderMaterial.new()
+	sh.shader = Shaders.of("""
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert_wrap;
+void vertex() {
+	float s = UV.x;
+	float t = TIME * 9.0 + COLOR.r * 1.7;
+	VERTEX.x += sin(t - s * 6.0) * 0.13 * s;
+	VERTEX.y += (sin(t * 0.8 - s * 5.0) * 0.10 + 0.12) * s;
+}
+void fragment() {
+	ALBEDO = mix(vec3(0.72, 0.68, 0.6), vec3(0.5, 0.46, 0.4), UV.y * 0.5 + UV.x * 0.3);
+	EMISSION = vec3(0.10, 0.10, 0.11);
+	ROUGHNESS = 0.95;
+}
+""")
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = sh
+	mi.layers = 3
+	mi.custom_aabb = AABB(Vector3(-0.6, -0.6, -1.4), Vector3(1.2, 1.2, 1.6))
+	mi.set_script(preload("res://scripts/scarf.gd"))
+	slot.add_child(mi)
 
 
 func _build_bar() -> void:
@@ -431,6 +539,9 @@ func _physics_process(delta: float) -> void:
 			if limb_trail and held_hit and state_time > 0.7 and dist < 2.4 and _player_alive():
 				_start_attack("dois_socos")  # segurou o golpe: responde na hora
 				return
+			if data.has("riposte") and held_hit and state_time > 0.55 and dist < 3.0 and _player_alive():
+				_start_attack(data["riposte"])  # a arma para no alto antes de descer
+				return
 			if state_time > 0.9:
 				_set_state(State.IDLE)
 				samurai.play(idle_anim, 0.2)
@@ -463,6 +574,12 @@ func _physics_process(delta: float) -> void:
 			_drink_step(delta)
 		State.SCARE:
 			_scare_step(to, delta)
+		State.LEAP:
+			_hop_step()
+			_update_bar()
+			return
+		State.YIELD:
+			_brake(delta)
 		State.CYCLONE:
 			_cyclone_step(delta)
 			_update_bar()
@@ -489,6 +606,12 @@ func _physics_process(delta: float) -> void:
 					queue_free()
 			samurai.rotation.y = facing
 			return
+	if data.has("dry") and nav and nav.valley.water_y(global_position) > global_position.y + 1.0:
+		# os da historia nao se afogam: sobem de volta
+		var c := nav.nearest(home)
+		global_position = Vector3(c.x, nav.valley.ground(c.x, c.y) + 0.1, c.y)
+		velocity = Vector3.ZERO
+		return
 	if nav and global_position.y < nav.valley.deep_y:
 		_damage(hp)  # caiu na agua
 		return
@@ -1002,6 +1125,8 @@ func _react_to_player() -> void:
 		if float(Player.ATTACKS.get(player.attack_id, {}).get("power", 1.0)) >= 1.8:
 			guard_k *= 0.3
 			dodge_k *= 1.7
+	elif data.has("riposte"):
+		guard_k = minf(guard_k + 0.22 * combo_hits, 0.85)  # golpe repetido encontra a guarda
 	if r < guard_k:
 		held_hit = false
 		_set_state(State.BLOCK)
@@ -1031,7 +1156,7 @@ func contains(p: Vector3, margin := 0.06) -> bool:
 		return false
 	if state == State.DODGE and state_time < (0.62 if ducking else 0.5):
 		return false
-	if state == State.BLINK:
+	if state in [State.BLINK, State.LEAP, State.YIELD]:
 		return false
 	var k: float = data["scale"]
 	var local := p - global_position
@@ -1042,7 +1167,7 @@ func contains(p: Vector3, margin := 0.06) -> bool:
 
 ## Golpe do jogador. Devolve false se foi defendido.
 func hit(from_dir: Vector3, power: float) -> bool:
-	if drill == "fim" or state in [State.SPAWN, State.DEAD, State.BLINK]:
+	if drill == "fim" or state in [State.SPAWN, State.DEAD, State.BLINK, State.LEAP, State.YIELD]:
 		return false
 	var dir := Vector3(from_dir.x, 0, from_dir.z).normalized()
 	if state == State.SCARE:
@@ -1067,8 +1192,8 @@ func hit(from_dir: Vector3, power: float) -> bool:
 		state_time = minf(state_time, 0.5)  # continua defendendo
 		return false
 	_damage(power * DAMAGE_PER_POWER)
-	if state == State.SCARE:
-		return true  # o golpe a despertou: vira e grita, sem reacao
+	if state in [State.SCARE, State.YIELD]:
+		return true  # o golpe a despertou: vira e grita, sem reacao (ou ele se rendeu)
 	# fantasma: depois de 2 golpes seguidos some e reaparece atras do jogador
 	if data.get("ghost", false) and state != State.DEAD:
 		combo_hits += 1
@@ -1080,7 +1205,7 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	if state == State.DEAD:
 		push = dir * 4.0
 		return true
-	if limb_trail and state not in [State.DOWN, State.GETUP]:
+	if (limb_trail or data.has("riposte")) and state not in [State.DOWN, State.GETUP]:
 		combo_hits += 1
 		combo_timer = 1.5
 	var armor: float = data["armor"]
@@ -1089,6 +1214,12 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	var heavy: bool = data.get("heavy", false)
 	if power >= float(data.get("down_power", 2.2)) and power >= armor:
 		_knockdown(dir)
+	elif data.has("riposte") and combo_hits >= 3 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
+		combo_hits = 0  # chega: fecha a guarda, espera um instante e responde
+		held_hit = true
+		_set_state(State.BLOCK)
+		samurai.play("Sword_Block", 0.06, 1.6)
+		push = dir * 2.5
 	elif limb_trail and drill == "" and dodge_chance > 0.0 and combo_hits >= 2 and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
 		_start_duck()  # nao fica preso no combo: escapa por baixo do proximo corte
 	elif power >= armor or state != State.ATTACK:
@@ -1114,6 +1245,8 @@ func set_drill(kind: String) -> void:
 
 
 func _damage(amount: float) -> void:
+	if state in [State.YIELD, State.LEAP]:
+		return
 	wake()
 	if drill != "":
 		damaged.emit(self, amount)
@@ -1127,6 +1260,10 @@ func _damage(amount: float) -> void:
 		return
 	hp = maxf(hp - amount, 0.0)
 	damaged.emit(self, amount)
+	if data.has("spare") and hp <= max_hp * float(data["spare"]):
+		hp = max_hp * float(data["spare"])  # por mais forte que seja o golpe
+		surrender()
+		return
 	if data.get("enrage", data.get("heavy", false)) and not enrage and hp > 0.0 and hp < max_hp * 0.5:
 		# furia: golpes mais rapidos e menos espera
 		enrage = true
@@ -1135,6 +1272,55 @@ func _damage(amount: float) -> void:
 		enraged.emit(self)
 	if hp <= 0.0:
 		_die()
+
+
+## Perde a postura, larga a arma e se ajoelha. Dali em diante ninguem o fere.
+func surrender() -> void:
+	if state == State.CYCLONE:
+		cyc = null
+		global_position.y = nav.valley.ground(global_position.x, global_position.z) + 0.05 if nav else 0.0
+		samurai.rotation = Vector3(0, facing, 0)
+	_set_state(State.YIELD)
+	push = Vector3.ZERO
+	mind = Mind.GUARD  # nao conta mais como luta
+	samurai.katana.visible = false
+	samurai.play("Fixing_Kneeling", 0.45, 0.0)
+	samurai.anim.seek(0.4, true)
+	bar.visible = false
+	collision_layer = 0
+	yielded.emit(self)
+
+
+# ------------------------------------------------------------------ salto
+
+func leap(to: Vector3, high := 1.5) -> void:
+	leap_from = global_position
+	leap_to = to
+	leap_high = high + maxf(to.y - leap_from.y, 0.0) * 0.25
+	leap_time = clampf(leap_from.distance_to(to) / 11.0, 0.55, 1.25)
+	_set_state(State.LEAP)
+	push = Vector3.ZERO
+	velocity = Vector3.ZERO
+	var d := to - leap_from
+	if Vector2(d.x, d.z).length() > 0.2:
+		facing = atan2(d.x, d.z)
+	samurai.rotation.y = facing
+	samurai.play("NinjaJump_Idle", 0.1)
+
+
+func _hop_step() -> void:
+	var k := clampf(state_time / leap_time, 0.0, 1.0)
+	global_position = leap_from.lerp(leap_to, k) + Vector3.UP * 4.0 * leap_high * k * (1.0 - k)
+	if k >= 1.0:
+		velocity = Vector3.ZERO
+		_on_landed()
+
+
+func _on_landed() -> void:
+	_set_state(State.RECOVER)
+	samurai.play("NinjaJump_Land" if samurai.anim.has_animation("NinjaJump_Land") else idle_anim, 0.06, 1.3)
+	FxBurst.spawn(get_parent(), "dust", global_position, Color(0.3, 0.28, 0.26, 0.4), 0.45)
+	leapt.emit(self)
 
 
 # ------------------------------------------------------------------ bebado
@@ -1362,7 +1548,7 @@ func _knockdown(dir: Vector3) -> void:
 
 
 func stagger(seconds: float) -> void:
-	if state in [State.DEAD, State.DOWN, State.GETUP, State.SPAWN, State.CYCLONE, State.SCARE]:
+	if state in [State.DEAD, State.DOWN, State.GETUP, State.SPAWN, State.CYCLONE, State.SCARE, State.LEAP, State.YIELD]:
 		return
 	_set_state(State.STAGGER)
 	down_time = seconds
@@ -1389,7 +1575,7 @@ func _update_bar() -> void:
 ## O Ciclone da Garca pegou este inimigo: sai do chao e gira com o vento.
 ## Chefes nao sao levantados (so perdem postura em cyclone_pressure).
 func cyclone_capture(c: Node3D, angle: float, radius: float) -> bool:
-	if data.get("boss", false) or weeping or state in [State.SPAWN, State.DEAD, State.BLINK, State.CYCLONE, State.SCARE]:
+	if data.get("boss", false) or weeping or state in [State.SPAWN, State.DEAD, State.BLINK, State.CYCLONE, State.SCARE, State.LEAP, State.YIELD]:
 		return false
 	_set_state(State.CYCLONE)
 	cyc = c
@@ -1429,10 +1615,10 @@ func cyclone_damage(amount: float) -> void:
 
 ## Chefe dentro do ciclone: dano e perda de postura (quebra = fica tonto).
 func cyclone_pressure(amount: float, posture: float, from_dir: Vector3) -> void:
-	if state in [State.DEAD, State.SPAWN, State.BLINK]:
+	if state in [State.DEAD, State.SPAWN, State.BLINK, State.LEAP, State.YIELD]:
 		return
 	_damage(amount)
-	if state == State.DEAD:
+	if state in [State.DEAD, State.YIELD]:
 		return
 	guard += posture
 	if guard >= 3.0:

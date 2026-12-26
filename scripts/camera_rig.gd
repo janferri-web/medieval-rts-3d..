@@ -24,6 +24,8 @@ const FACE_OUT := 1.12
 var indoor := false  # dentro de casa a camera chega mais perto
 var _height := HEIGHT
 var _ride := 0.0  # a cavalo a camera fica mais longe e mais alta
+var shoulder := false  # mirando sem alvo: a camera sai para o ombro
+var _aim := 0.0
 var _calm := 0.0  # segundos sem arrastar a tela
 var _side := 0.0  # pescando, a camera sai para o lado: o corpo nao tampa o peixe
 
@@ -112,8 +114,9 @@ func _process(delta: float) -> void:
 	_calm += delta
 	if controls and controls.camera_drag != Vector2.ZERO:
 		_calm = 0.0
-		yaw -= controls.camera_drag.x * SENSITIVITY
-		pitch = clampf(pitch - controls.camera_drag.y * SENSITIVITY, -1.1, 0.35)
+		var fine := SENSITIVITY * (1.0 - 0.5 * _aim)
+		yaw -= controls.camera_drag.x * fine
+		pitch = clampf(pitch - controls.camera_drag.y * fine, -1.1, 0.35)
 		controls.camera_drag = Vector2.ZERO
 	if target:
 		var at: Vector3 = target.focus_point() if target is Player else target.global_position
@@ -121,8 +124,9 @@ func _process(delta: float) -> void:
 	var on_horse: bool = target is Player and target.state in Player.RIDING
 	_ride = move_toward(_ride, 1.0 if on_horse else 0.0, delta * 0.9)
 	var fast: float = clampf(target.riding.horse.speed / 11.0, 0.0, 1.0) if on_horse and target.riding.horse else 0.0
-	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE + _ride * (1.1 + fast * 0.9), delta * 2.0)
-	cam.fov = lerpf(cam.fov, 58.0 + fast * 9.0, clampf(delta * 3.0, 0.0, 1.0))
+	_aim = move_toward(_aim, 1.0 if shoulder else 0.0, delta * 4.0)
+	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE - 0.7 * _aim + _ride * (1.1 + fast * 0.9), delta * 2.0)
+	cam.fov = lerpf(cam.fov, 58.0 + fast * 9.0 - 8.0 * _aim, clampf(delta * 3.0, 0.0, 1.0))
 	if fast > 0.1 and _calm > 1.0:  # sem o dedo na tela, volta devagar para tras do cavalo
 		var turn := wrapf(target.riding.horse.facing + PI - yaw, -PI, PI)
 		yaw += clampf(turn, -0.7, 0.7) * smoothstep(PI, 1.8, absf(turn)) * delta * 1.1 * (0.4 + fast)
@@ -139,8 +143,8 @@ func _process(delta: float) -> void:
 		shake = maxf(0.0, shake - delta * 2.5)
 		off = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.06
 	arm.rotation.y = _side * 0.42  # so o braco: o joystick continua certo
-	cam.h_offset = off.x + _side * 0.35
-	cam.v_offset = off.y
+	cam.h_offset = off.x + _side * 0.35 + smoothstep(0.0, 1.0, _aim) * 0.55
+	cam.v_offset = off.y + smoothstep(0.0, 1.0, _aim) * 0.12
 	if face_of:
 		_stare_step(delta)
 

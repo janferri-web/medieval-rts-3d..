@@ -350,7 +350,7 @@ func _scenery() -> void:
 func _header() -> Control:
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_theme_constant_override("separation", 30)
+	h.add_theme_constant_override("separation", 14)  # seis abas cabem ate na tela 16:9
 	var tabs := TABS.duplicate()
 	if game.valley:
 		tabs.append(["salvar", "Salvar"])
@@ -388,7 +388,7 @@ func _header() -> Control:
 	ess.color = Color(0.5, 0.88, 0.7)
 	for b: Bar in [life, ess]:
 		b.inv = self
-		b.custom_minimum_size = Vector2(176, 60)
+		b.custom_minimum_size = Vector2(150, 60)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(b)
 	var x := Button.new()
@@ -561,6 +561,21 @@ func _settings() -> Control:
 		say.call()
 		game.sound.sfx.ui("ui_accept"))
 	last.add_child(soft)
+	var words := Button.new()  # escreve na tela o som do bicho e o lado
+	words.name = "LegendasMata"
+	words.toggle_mode = true
+	words.button_pressed = Fauna.captions
+	words.custom_minimum_size = Vector2(310, 64)
+	dress(words, bold, 23)
+	var told := func(): words.text = "Legendas dos bichos:  %s" % ("sim" if Fauna.captions else "não")
+	told.call()
+	words.toggled.connect(func(on: bool):
+		Fauna.captions = on
+		Fauna.save_options()
+		told.call()
+		game.sound.sfx.ui("ui_accept"))
+	list.add_child(words)
+	words.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var anims := Button.new()
 	anims.name = "VerAnimacoes"
 	anims.text = "Ver animações"

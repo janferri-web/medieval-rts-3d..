@@ -86,6 +86,7 @@ var smokes: Array = []  # [material, cor de dia]
 var wait := 0.0
 var painted := -99.0  # hora em que o ceu foi pintado
 var sun_sky := false
+var hush := 1.0  # abaixo de 1 as luzes da rua baixam (emboscada)
 
 
 func setup(map: Abrigo) -> void:
@@ -112,6 +113,7 @@ func setup(map: Abrigo) -> void:
 func _process(delta: float) -> void:
 	if Quality.day > 0 and not Game.hold_clock:
 		Game.pass_time(Game.hour + delta * 24.0 / (Quality.day * 60.0))
+	Story.tick(Game.hour)
 	wait -= delta
 	if wait <= 0.0:
 		apply()
@@ -195,10 +197,10 @@ func apply() -> void:
 		env.fog_light_color = haze
 		env.fog_density = den
 	if v.torches:
-		v.torches.power = lit
-		v.torches.visible = lit > 0.01
+		v.torches.power = lit * hush
+		v.torches.visible = lit * hush > 0.01
 	if panes:
-		panes.albedo_color.a = lit
+		panes.albedo_color.a = lit * hush
 		panes_mesh.visible = lit > 0.01
 	for s: Array in smokes:
 		(s[0] as StandardMaterial3D).albedo_color = (s[1] as Color) * Color(Color.WHITE.lerp(Color(0.22, 0.27, 0.4), night), 1.0)

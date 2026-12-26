@@ -148,6 +148,7 @@ var hp := MAX_HP
 var attack_serial := 0  # muda a cada golpe (os inimigos usam para reagir)
 var counter_time := 0.0
 var crit_attack := false
+var sweep := 0.0  # contra-ataque da Katana da Serpente: alcanca todos neste raio
 var plunge_phase := 0
 var plunge_t := 0.0
 var knock_dir := Vector3.ZERO
@@ -240,6 +241,8 @@ var roll_press := 0.0  # ha quanto tempo falta para o ○ deixar de valer
 var jump_y := 0.0
 var can_double := false
 var _prep_crouch := false
+var sneaking := false  # passo leve: anda baixo, sem barulho
+var free_aim := Callable()  # devolve o ponto no centro da tela (mira sem alvo)
 ## Parkour
 var braced := true  # pendurado com os pes na parede
 var ledge_edge := Vector3.ZERO  # ponto da quina, na frente das maos
@@ -517,6 +520,8 @@ func forward() -> Vector3:
 
 
 func _enter(s: State) -> void:
+	if sneaking and s not in [State.MOVE, State.AIM, State.PICKUP, State.LAND]:
+		sneaking = false
 	if state == State.CYCLONE and s != State.CYCLONE:
 		samurai.anim.speed_scale = 1.0  # a concentracao mexe na velocidade
 	if state == State.PICKUP and s != State.PICKUP:
@@ -579,7 +584,12 @@ func _state_move(delta: float) -> void:
 	var anim_speed := 1.0
 	var pace := Wardrobe.speed()  # o peso do que ele veste
 	if mag > 0.12:
-		if full_tilt_time > SPRINT_AFTER:
+		if sneaking:
+			speed = FaunaData.SNEAK * clampf(mag / 0.6, 0.4, 1.0)
+			anim = "Crouch_Fwd"
+			anim_speed = speed / FaunaData.SNEAK
+			full_tilt_time = 0.0
+		elif full_tilt_time > SPRINT_AFTER:
 			speed = SPRINT_SPEED * pace
 			anim = "Sprint"
 			anim_speed = pace
@@ -604,7 +614,7 @@ func _state_move(delta: float) -> void:
 		samurai.play(anim, 0.18, anim_speed)
 		loco_anim = anim
 	else:
-		samurai.anim.speed_scale = anim_speed if anim == "Walk" else 1.0
+		samurai.anim.speed_scale = anim_speed if anim in ["Walk", "Crouch_Fwd"] else 1.0
 	if not is_on_floor() and velocity.y < -2.0:
 		_start_fall()
 
@@ -692,8 +702,9 @@ func _start_attack(id: String, chained := false) -> void:
 		move_started.emit("Contra-ataque!")
 	elif data.has("label"):
 		move_started.emit(data["label"])
+	sweep = Arms.stat(Arms.wielded, "counter", 0.0) if crit_attack and not data.has("limb") and not throw_mode else 0.0
 	# mira: alvo proximo na frente, senao a direcao do joystick
-	var aim := _auto_target(data.get("reach", 3.2))
+	var aim := _auto_target(maxf(data.get("reach", 3.2), sweep * 1.4))
 	if aim == Vector3.ZERO:
 		aim = world_dir(move_input)
 	if aim.length() > 0.1:
@@ -709,6 +720,9 @@ func _start_attack(id: String, chained := false) -> void:
 	var wind: bool = data.get("wind", false)
 	trail.color_base = Color(0.3, 0.5, 0.75) if wind else Color(1.0, 0.15, 0.08)
 	trail.color_tip = Color(0.5, 0.68, 0.88) if wind else Color(1.0, 0.35, 0.2)
+	if Arms.wielded == Arms.SERPENT and not wind:
+		trail.color_base = Color(0.1, 0.6, 0.4) if sweep == 0.0 else Color(0.3, 1.0, 0.7)
+		trail.color_tip = Color(0.3, 0.85, 0.6) if sweep == 0.0 else Color(0.75, 1.0, 0.9)
 	if data.has("limb"):  # pele e pano: um risco de ar, quase nada
 		trail.color_base = Color(0.4, 0.42, 0.45)
 		trail.color_tip = Color(0.6, 0.62, 0.66)
@@ -725,7 +739,7 @@ func _auto_target(reach := 3.2) -> Vector3:
 	var want := world_dir(move_input)
 	var ref := want.normalized() if want.length() > 0.2 else forward()
 	for t in targets:
-		if not is_instance_valid(t):
+		if not is_instance_valid(t) or quarry(t):
 			continue
 		var d: Vector3 = (t as Node3D).global_position - global_position
 		d.y = 0.0
@@ -752,7 +766,7 @@ func _state_attack(delta: float) -> void:
 	var lunge_t: float = data.get("lunge_t", 0.22)
 	var v := 0.0
 	if state_time < lunge_t:
-		v = float(data["lunge"]) / lunge_t * (1.0 - state_time / lunge_t) * 2.0
+		v = maxf(float(data["lunge"]), sweep * 0.8) / lunge_t * (1.0 - state_time / lunge_t) * 2.0
 	if lock_target:
 		var to := lock_target.global_position - global_position
 		to.y = 0.0
@@ -799,6 +813,8 @@ func _state_attack(delta: float) -> void:
 		if active:
 			_next_window(data, t_anim)
 			_check_hits(float(data["power"]))
+			if sweep > 0.0:
+				_sweep_hit(float(data["power"]))
 		else:
 			_prev_blade = []
 	# segurou □ no primeiro corte: emenda no Corte Circular
@@ -894,6 +910,22 @@ func _try_chain(data: Dictionary) -> bool:
 		_start_attack(tri, true)
 		return true
 	return false
+
+
+## O revide da serpente pega quem estiver em volta, uma vez cada um.
+func _sweep_hit(power: float) -> void:
+	var r := sweep
+	sweep = 0.0
+	FxBurst.spawn(get_parent(), "dust", global_position, Color(0.2, 0.34, 0.28, 0.45), r / 3.2)
+	for t in targets.duplicate():
+		if not is_instance_valid(t) or hit_this_swing.has(t) or t is Enemy and t.is_dead():
+			continue
+		var d: Vector3 = (t as Node3D).global_position - global_position
+		if absf(d.y) > 1.4 or Vector2(d.x, d.z).length() > r:
+			continue
+		d.y = 0.0
+		hit_this_swing[t] = true
+		_deliver(t, d, power)
 
 
 func _window_end(id: String) -> float:
@@ -1983,6 +2015,11 @@ func _state_block(delta: float) -> void:
 		_state_move(delta)
 
 
+## De pe e obedecendo aos botoes?
+func controls_free() -> bool:
+	return state == State.MOVE and is_on_floor()
+
+
 func is_dead() -> bool:
 	return state == State.DEAD
 
@@ -2527,7 +2564,7 @@ func _style_roll() -> float:
 
 
 func parry_window() -> float:
-	return PARRY_WINDOW + (float(Styles.now().get("parry", 0.0)) if stance() == "maos" else Arms.stat(Arms.wielded, "poise", 0.0)) + Wardrobe.parry()
+	return PARRY_WINDOW + (Purse.GUARD if Purse.guard and stance() == "lamina" else 0.0) + (float(Styles.now().get("parry", 0.0)) if stance() == "maos" else Arms.stat(Arms.wielded, "poise", 0.0)) + Wardrobe.parry()
 
 
 ## Parado: em guarda quando ha com quem lutar; senao, a vontade.
@@ -2680,7 +2717,7 @@ func _draw_arrow() -> void:
 func _aim_legs(delta: float) -> void:
 	var d := world_dir(move_input)
 	var go := move_input.length() > 0.3
-	var v := d.normalized() * AIM_WALK * clampf(move_input.length(), 0.5, 1.0) if go else Vector3.ZERO
+	var v := d.normalized() * (FaunaData.SNEAK if sneaking else AIM_WALK) * clampf(move_input.length(), 0.5, 1.0) if go else Vector3.ZERO
 	velocity.x = move_toward(velocity.x, v.x, 12.0 * delta)
 	velocity.z = move_toward(velocity.z, v.z, 12.0 * delta)
 	if go:
@@ -2699,6 +2736,11 @@ func _aim_legs(delta: float) -> void:
 		samurai.play("A_Solta", 0.05)
 
 
+## Bicho que nao esta atacando: a mira e os golpes nao vao sozinhos para ele.
+static func quarry(t: Node) -> bool:
+	return t is Beast and not (t as Beast).hostile()
+
+
 func _pick_mark() -> void:
 	# olha para onde a camera aponta e escolhe o melhor alvo (o joystick anda)
 	var look := -cam_basis.z
@@ -2707,7 +2749,7 @@ func _pick_mark() -> void:
 	lock_target = null
 	var low := INF
 	for t: Node3D in targets:
-		if not is_instance_valid(t) or (t is Enemy and (t as Enemy).is_dead()):
+		if not is_instance_valid(t) or (t is Enemy and (t as Enemy).is_dead()) or quarry(t):
 			continue
 		var d := t.global_position - global_position
 		d.y = 0.0
@@ -2724,6 +2766,10 @@ func _pick_mark() -> void:
 
 
 func _bow_way(from: Vector3) -> Vector3:
+	if not is_instance_valid(lock_target) and free_aim.is_valid():
+		var at: Vector3 = free_aim.call()
+		var s := from.distance_to(at) / float(MountedArms.ARROW["speed"])
+		return (at + Vector3.UP * 1.5 * s * s - from).normalized()
 	if not is_instance_valid(lock_target):
 		var c := -cam_basis.z
 		return (c + Vector3.UP * 0.12).normalized()  # a camera olha de cima
@@ -2980,7 +3026,7 @@ func _needs_hands() -> bool:
 
 func _foe_near() -> bool:
 	for t in targets:
-		if is_instance_valid(t) and (t as Node3D).global_position.distance_to(global_position) < FIGHT_NEAR:
+		if is_instance_valid(t) and not quarry(t) and (t as Node3D).global_position.distance_to(global_position) < FIGHT_NEAR:
 			if not (t is Enemy) or (not t.is_dead() and t.is_fighting()):
 				return true
 	return false

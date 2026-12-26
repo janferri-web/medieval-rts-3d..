@@ -74,6 +74,7 @@ var lit_n := 0
 var rooms := {}  # nome -> comodo por dentro (ver Interiors.shell)
 var doors: Array = []  # [centro do vao, direcao para fora]
 var candles: Array = []  # [chama, tamanho] de velas e lareiras
+var beds: Array[Vector3] = []  # onde da para dormir
 var loot_spots: Array = []
 var build_ms := 0
 # o que muda de um mapa para o outro (ver PedrasAltas)

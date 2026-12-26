@@ -10,6 +10,7 @@ const GOLD := Color(0.62, 0.42, 0.14)
 const BLACK := Color(0.03, 0.025, 0.028)
 
 static var _made := {}
+static var _snake: ArrayMesh
 
 
 static func model(id: String) -> Node3D:
@@ -17,6 +18,15 @@ static func model(id: String) -> Node3D:
 		return Arms.axe()
 	if id == Arms.KATANA:
 		return load(Samurai.KATANA).instantiate()
+	if id == Arms.SERPENT:
+		# da convencao da katana (ponta em -X, fio em -Y) para a daqui
+		var k: Node3D = load(Samurai.KATANA).instantiate()
+		serpent(k)
+		var b := Basis(Vector3.BACK, -PI / 2).scaled(Vector3.ONE * 1.08)
+		k.transform = Transform3D(b, b * -Samurai.GRIP_POINT)
+		var hold := Node3D.new()
+		hold.add_child(k)
+		return hold
 	if id == Arms.LANCE:
 		return MountedArms.lance()
 	if Arms.is_bow(id):
@@ -31,6 +41,20 @@ static func model(id: String) -> Node3D:
 	m.layers = 3
 	root.add_child(m)
 	return root
+
+
+## Veste uma katana com as cores do capitao: tempera e cabo em jade.
+static func serpent(k: Node3D) -> void:
+	for mi: MeshInstance3D in k.find_children("*", "MeshInstance3D", true, false):
+		if _snake == null:
+			_snake = mi.mesh.duplicate()
+			for i in _snake.get_surface_count():
+				var m := (_snake.surface_get_material(i) as StandardMaterial3D).duplicate() as StandardMaterial3D
+				m.albedo_texture = load("res://assets/missoes/katana_serpente_cor.jpg")
+				if m.emission_texture:
+					m.emission_texture = load("res://assets/missoes/katana_serpente_brilho.jpg")
+				_snake.surface_set_material(i, m)
+		mi.mesh = _snake
 
 
 static func bow(id: String) -> MountedArms.Bow:
@@ -230,3 +254,31 @@ static func _tetsubo() -> SmithyProps.Piece:
 			var out := Vector3(cos(a), 0, sin(a))
 			p.rod("aco", out * (r - 0.004) + Vector3(0, y, 0), out * (r + 0.017) + Vector3(0, y, 0), 0.0085, 0.001, STEEL.darkened(0.35), 5)
 	return p
+
+
+## Encomenda especial: guarda de espada (tsuba) com a fonte da praca vazada e
+## borda de ouro velho.
+static func vila_guard() -> Node3D:
+	var p := SmithyProps.Piece.new()
+	var iron := Color(0.2, 0.19, 0.2)
+	var outer: Array = []
+	for i in 40:  # contorno de quatro lobulos
+		var a := TAU * i / 40.0
+		var r := 0.040 + 0.0035 * cos(a * 4.0)
+		outer.append(Vector3(cos(a) * r, 0, sin(a) * r))
+	outer.append(outer[0])
+	outer.append(outer[1])
+	var thin: Array = []
+	for i in outer.size():
+		thin.append(0.0028)
+	p.tubes.tube("ferro", outer, thin, [GOLD.lightened(0.1)], 8)
+	for i in 8:  # raios: a agua da fonte caindo
+		var a := TAU * (i + 0.5) / 8.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var s := Vector3(-d.z, 0, d.x)
+		p.tubes.tube("ferro", [d * 0.012, d * 0.023 + s * 0.004, d * 0.032 + s * 0.001, d * 0.040], [0.0042, 0.0034, 0.0036, 0.0046], [iron], 7)
+	p.lathe("ferro", [Vector2(0.0, -0.0032), Vector2(0.015, -0.003), Vector2(0.0165, 0.0), Vector2(0.015, 0.003), Vector2(0.0, 0.0032)], iron.lightened(0.12), 20)
+	p.lathe("ferro", [Vector2(0.0, 0.0033), Vector2(0.0065, 0.0034), Vector2(0.006, 0.0052), Vector2(0.0, 0.0054)], GOLD.lightened(0.15), 14)
+	var root := Node3D.new()
+	root.add_child(SmithyProps.single(p))
+	return root

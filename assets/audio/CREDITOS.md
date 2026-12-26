@@ -95,6 +95,23 @@ As músicas antigas foram retiradas; os arquivos ficam em `tools/audio/reserva/`
 | tambores de batalha | 527829 | BaDoink |
 | flauta shakuhachi | 500765, 588270 | PhonosUPF, synthtodd |
 
+## Bichos da mata
+
+Freesound, todos CC0. Cortados, filtrados e nivelados.
+
+| Som | Número | Autor |
+|---|---|---|
+| javali | 233182, 764944 | JarredGibb, Mastersoundboy2005 |
+| lobo (rosnado) | 401820, 829986 | Mystikuum, randbsoundbites |
+| lobo (uivo) | 500646 | betchkal |
+| ursa | 763026 | celldroid |
+| corço | 696776 | ferventtorpor |
+| raposa | 854733 | qubodup |
+| lince | 844316 | TheKingOfGeeks360 |
+| víbora | 540162, 706977 | schreibsel, JesterWhoo |
+| lebre (pata no chão) | 386007 | kessir |
+| asas da perdiz | 153277 | gerardcatala |
+
 ## Forja
 
 Martelo, moedas, têmpera e fole: síntese própria em `tools/audio/forja.py`, sem gravação de terceiros.

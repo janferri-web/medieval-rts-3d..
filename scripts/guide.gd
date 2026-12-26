@@ -14,6 +14,7 @@ var font: Font
 
 func _ready() -> void:
 	name = "Guia"
+	process_mode = Node.PROCESS_MODE_ALWAYS  # para sumir quando um menu para o jogo
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	offset_left = -70
@@ -27,7 +28,7 @@ func _process(_delta: float) -> void:
 	goal = game.villagers.get(Quests.guide)
 	if Quests.guide == "guarda" and game.hunt.active():
 		goal = game.hunt  # aceitou a cacada: a seta leva ao acampamento
-	var on: bool = goal != null and not game.training.running() and not game.player.is_dead() and not game.inv_panel.visible
+	var on: bool = goal != null and not get_tree().paused and not Story.fighting() and not game.training.running() and not game.player.is_dead() and not game.inv_panel.visible
 	if on:
 		var d := goal.global_position - game.player.global_position
 		d.y = 0.0

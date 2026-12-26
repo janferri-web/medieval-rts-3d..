@@ -104,6 +104,7 @@ func stool(p: Vector3, fallen := false) -> void:
 
 
 func bed(p: Vector3) -> void:
+	v.beds.append(at * (p + Vector3.UP * 0.1))
 	k.box(Vector3(1.05, 0.35, 2.0), p + Vector3.UP * 0.25, Valley.WOOD)
 	k.box(Vector3(0.95, 0.16, 1.9), p + Vector3.UP * 0.5, Color(0.36, 0.31, 0.25))
 	k.box(Vector3(1.0, 0.1, 1.2), p + Vector3(0, 0.58, 0.35), Color(0.26, 0.1, 0.09))

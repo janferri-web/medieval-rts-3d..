@@ -74,6 +74,7 @@ func _init(v: Valley, at: Transform3D) -> void:
 	name = "K1"
 	transform = at
 	v.add_child(self)
+	v.beds.append(at * Vector3(2.5, UP + 0.1, -3.1))
 	for floor_: Array in [["Terreo", GROUND], ["Andar", UPPER]]:
 		var g := Node3D.new()
 		g.name = floor_[0]

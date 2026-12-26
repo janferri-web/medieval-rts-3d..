@@ -293,4 +293,5 @@ def main():
         print(kind, os.path.getsize(os.path.join(out, f"{kind}.glb")) // 1024, "KB")
 
 
-main()
+if __name__ == "__main__":
+    main()

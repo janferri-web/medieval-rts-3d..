@@ -152,6 +152,50 @@ O joystick aparece onde o polegar encosta no lado esquerdo. Os golpes viram
 sozinhos para o inimigo (ou boneco) mais próximo à frente. No PC: WASD, J/I/K/L e botão
 direito do mouse para a câmera.
 
+## História: Arco 01, A Caçada ao Traidor
+
+**Missão 1, A Segunda Noite** (Rocca Bellavalle). Para ir direto: tela inicial, "Testar: A Segunda Noite".
+
+- **Quando:** na segunda noite da partida, com o samurai a pé na praça. Longe dela, o sino toca; se amanhecer, o ataque espera a noite seguinte. A cama no andar de cima da casa do irmão passa o tempo.
+- **Passos:** emboscada na praça, caçada ao fugitivo (telhados, beco, cais, mercado), o capitão e o interrogatório. Cair recomeça só o trecho em que se estava.
+- **O capitão** (`"spare"` em `enemy.gd`) nunca morre: com 15% da vida se rende. A rendição vai para o jogo salvo.
+- **Prêmios:** Katana da Serpente (`"counter"` em `arms.gd`), máscara, moedas e a encomenda "Guarda da Praça" no ferreiro.
+- **Onde fica:** `story.gd` (ponto da história e textos no alto da aba Missões), `night_hunt.gd` (a missão), `fugitive.gd`, `talk.gd` (conversas), `spoils.gd` (tela de prêmios). Roupas em `assets/missoes`, feitas por `tools/missoes/pintar.py`.
+- **Vozes:** ponha `assets/audio/falas/m1_01.ogg` a `m1_06.ogg`, na ordem das falas; tocam sozinhas com a legenda.
+- **Personagens novos:** `docs/PROMPTS_MESHY_ARCO1.txt`.
+- **Testes:** `tests/segunda_noite_test.gd`, fotos em `tests/segunda_noite_shots.gd`.
+
+## Fauna e caça
+
+Animais selvagens no **Pasto no alto** (A21) e na **mata da outra margem** (A22) de Rocca Bellavalle. Um só encontro por
+território em cada período (amanhecer, dia, entardecer, noite); muitas vezes, nenhum.
+
+- **Achar:** marcas no chão, perto da trilha. Chegue junto e toque na **mão** (Examinar): o texto diz o bicho e o rumo.
+- **Chegar:** toque na **pegada**, ao lado do direcional, para o passo leve. Pelas costas, na relva ou no capim alto, dá para
+  chegar perto. Cada espécie vê e ouve de um jeito.
+- **Atirar:** segure o quadrado com o arco. Não há mira automática em bicho manso: aparece um ponto no meio da tela e o
+  próprio dedo do quadrado gira a câmera. Uma flecha no tronco antes da fuga rende uma carne a mais.
+- **Recolher e vender:** a mão perto do corpo (fica no lugar por mais de um dia). O mercador tem a aba **Caça**.
+- O nome do bicho não aparece na tela quando ele surge: a legenda diz só o som ("Rosnado à direita").
+- **Caderno de caça:** no fim da aba Missões. Olhar o bicho com calma já anota.
+- Javali, lobo, ursa, lince e víbora avisam antes de atacar; recuar três segundos acalma.
+- **Modo Teste > Testes > Animais** mostra os nove, mais o corço branco. Javali e ursa só existem ali por enquanto: os
+  territórios deles (F2 e M1) ainda não têm mapa e estão desligados em `FaunaData.LANDS` (`ready`).
+
+| Onde mexer | O quê |
+|---|---|
+| `scripts/fauna/fauna_data.gd` | todos os números: chances, sentidos, vida, dano, distâncias, territórios, limites por qualidade |
+| `scripts/goods.gd` | nome, preço e texto do que a caça rende |
+| `scripts/fauna/fauna_log.gd` | sorteio, pausas, corpos, caderno e o que vai para o jogo salvo |
+| `scripts/fauna/fauna.gd` | quem entra em cena, pistas, ruídos, mira livre |
+| `scripts/fauna/beast.gd`, `beast_rig.gd` | comportamento e movimento |
+| `tools/fauna/converter.py` | traz os modelos do Tripo para o esqueleto do jogo: tamanho, juntas, pesos, texturas e corço branco |
+| `tools/fauna/texturas.py` | pegadas e peles |
+| `tools/fauna/esculpir.py` | os primeiros modelos, feitos por código; o conversor usa o gravador de GLB dele |
+
+Testes: `godot --headless --fixed-fps 60 -s res://tests/fauna_test.gd -- <parte>` (dojo, contas, ariscos, bravos, fera,
+colheita, mundo, salvar) e fotos com `tests/fauna_shots.gd`.
+
 ## Mapa: Val Cinerea (fase 1)
 
 Botão `Mapa` no topo da tela. Vale semi-aberto inspirado nas Dolomitas, no fim de tarde,

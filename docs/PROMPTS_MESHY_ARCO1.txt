@@ -1,0 +1,80 @@
+======================================================================
+SAMURAI SOMBRIO - PROMPTS PARA O MESHY - ARCO 01, A CAÇADA AO TRAIDOR
+======================================================================
+
+INSTRUÇÕES PARA O GPT
+
+Gere no Meshy os 5 personagens abaixo, um por vez, para um jogo de celular
+realista e sombrio, em ambiente medieval. Use o texto de PROMPT como está.
+Se o Meshy recusar pelo tamanho, encurte só os detalhes de desgaste e
+mantenha a pose, a roupa e a lista do que evitar (No / Not).
+
+1. Gere primeiro uma imagem de frente com o prompt. Confira se a pessoa está
+   inteira, sozinha, de braços abertos e com as mãos vazias. Só então use
+   Image to 3D.
+2. A POSE É O MAIS IMPORTANTE: em "A" (braços abertos para baixo, longe do
+   corpo) e pernas um pouco separadas. Sem isso o personagem não se mexe.
+3. Ligue PBR. Textura de 2K. Exporte em GLB, com texturas embutidas.
+4. Use o número de faces indicado, em triângulos.
+5. Não faça rig nem animação: o jogo usa as próprias animações.
+6. Nenhum deles segura arma. As armas são feitas no jogo.
+7. Salve com o nome exato do arquivo indicado.
+8. Veja CONFERIR em cada um. Se não atender, gere de novo.
+9. Mostre cada resultado antes de seguir para o próximo.
+
+ORDEM: comece pelo capitão. PARE e espere a aprovação dele. Os outros são das
+próximas missões e podem ser feitos com calma.
+
+======================================================================
+PERSONAGENS
+======================================================================
+
+01. CAPITÃO DOS ASSASSINOS (Missão 1)
+Arquivo: arco1_capitao.glb
+Faces: 16000   |   Tamanho no jogo: 1,80 m
+CONFERIR: ombros estreitos, meia-máscara só na boca e no nariz, serpente perto da têmpora esquerda, antebraço direito de ferro.
+
+PROMPT:
+Photorealistic captain of a band of assassins, lean man in his forties with narrow shoulders. Weathered face, cold grey eyes, black hair tied in a short topknot. Short black lacquered half mask covering only nose and mouth, with a thin jade green serpent engraved on its left side rising toward the temple. Close-fitting black layered cloth jacket, deep wine red sash around the waist, dark trousers wrapped tightly below the knee, soft split-toe boots. Worn iron bracer on the right forearm, simple leather wrap on the left. Fine stitching, dust and faint blade scratches. Full body, standing upright in a symmetrical A-pose, arms straight and held away from the body at 45 degrees, legs slightly apart, open empty hands with separate fingers, facing the camera. Single character, plain grey background, even lighting. Realistic human proportions, dark grounded medieval tone, muted colors. No weapon, no sheath, no base, no cape touching the arms, not cartoon, not anime, not oversized armor.
+
+----------------------------------------------------------------------
+
+02. VIGIA (Missão 2)
+Arquivo: arco1_vigia.glb
+Faces: 14000   |   Tamanho no jogo: 1,75 m
+CONFERIR: lenço cor de vinho bem visível, capa curta rasgada que não prende os braços.
+
+PROMPT:
+Photorealistic mountain lookout and mercenary scout, wiry man in his thirties. Sunburnt wind-chapped face, short dark beard, narrow watchful eyes. Wine red scarf wrapped around the neck, clearly visible. Short torn oilcloth shoulder cape ending above the elbows, bark brown padded wool tunic, leather belt with a small pouch, patched dark trousers, muddy leather boots, fingerless gloves. Grass stains and frayed edges. Full body, standing upright in a symmetrical A-pose, arms straight and held away from the body at 45 degrees, legs slightly apart, open empty hands with separate fingers, facing the camera. Single character, plain grey background, even lighting. Realistic human proportions, dark grounded medieval tone, muted colors. No weapon, no sheath, no base, no cape touching the arms, not cartoon, not anime, not oversized armor.
+
+----------------------------------------------------------------------
+
+03. BRAÇO DIREITO (Missão 3, chefe)
+Arquivo: arco1_braco_direito.glb
+Faces: 18000   |   Tamanho no jogo: 1,88 m
+CONFERIR: braço direito de madeira viva, separado do corpo, com cinco dedos.
+
+PROMPT:
+Photorealistic veteran warrior, tall broad man in his fifties, loyal bodyguard. Scarred stern face, short grey hair, trimmed grey beard. His right arm from the shoulder down is a prosthesis of pale living wood: twisted roots and smooth grown fibers shaped like a muscular arm, jointed elbow, five separate wooden fingers, a few tiny green buds, bound at the shoulder with leather straps. Left arm is normal human skin with old scars. Sleeveless dark grey quilted gambeson, worn steel chest plate with simple shape, wine red cloth band on the belt, heavy trousers, leather boots with iron shin guards. Full body, standing upright in a symmetrical A-pose, arms straight and held away from the body at 45 degrees, legs slightly apart, open empty hands with separate fingers, facing the camera. Single character, plain grey background, even lighting. Realistic human proportions, dark grounded medieval tone, muted colors. No weapon, no sheath, no base, no cape touching the arms, not cartoon, not anime, not oversized armor.
+
+----------------------------------------------------------------------
+
+04. IRMÃO MAIS VELHO (Missão 3)
+Arquivo: arco1_irmao.glb
+Faces: 18000   |   Tamanho no jogo: 1,82 m
+CONFERIR: rosto calmo e parecido com o do samurai do jogo, manga esquerda presa acima das faixas, madeira discreta só no pulso esquerdo.
+
+PROMPT:
+Photorealistic fallen samurai, man in his mid thirties, calm and composed. Handsome tired face with high cheekbones, dark brown eyes, long black hair tied low at the nape, a few loose strands. Elegant dark indigo and black layered kimono top with subtle worn embroidery, left sleeve rolled up and tied above linen bandages that wrap the forearm, thin pale wooden fibers growing discreetly from the left wrist over the back of the hand. Right sleeve normal. Narrow black sash, dark hakama trousers gathered at the ankles so both legs are clearly separated, dark tabi boots. Clean, restrained, quietly threatening. Full body, standing upright in a symmetrical A-pose, arms straight and held away from the body at 45 degrees, legs slightly apart, open empty hands with separate fingers, facing the camera. Single character, plain grey background, even lighting. Realistic human proportions, dark grounded medieval tone, muted colors. No weapon, no sheath, no base, no cape touching the arms, not cartoon, not anime, not oversized armor.
+
+----------------------------------------------------------------------
+
+05. MESTRE (Missão 3)
+Arquivo: arco1_mestre.glb
+Faces: 16000   |   Tamanho no jogo: 1,72 m
+CONFERIR: velho mas firme, sem corcunda exagerada, sem correntes (elas são feitas no jogo).
+
+PROMPT:
+Photorealistic old sword master, man in his late sixties, thin but still strong and upright. Deeply lined kind face, short grey beard, grey hair tied in a small knot, clear steady eyes. Threadbare training clothes: faded off-white cross-over jacket with mended elbows, a small patch in indigo blue thread on the chest, frayed indigo cloth belt, worn grey trousers tied at the ankles, simple straw sandals. Light bruises on the wrists, dust, a few loose threads. Full body, standing upright in a symmetrical A-pose, arms straight and held away from the body at 45 degrees, legs slightly apart, open empty hands with separate fingers, facing the camera. Single character, plain grey background, even lighting. Realistic human proportions, dark grounded medieval tone, muted colors. No weapon, no sheath, no base, no cape touching the arms, not cartoon, not anime, not oversized armor.
+
+----------------------------------------------------------------------

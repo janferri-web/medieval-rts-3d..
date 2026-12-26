@@ -27,6 +27,9 @@ var sinking := false
 var loots: Array[Loot] = []
 var near_loot: Loot
 var near_horse: Horse
+var near_act := Callable()  # o que a mao faz aqui: dormir, interrogar
+var mission: NightHunt  # a historia em Rocca Bellavalle
+var fauna: Fauna  # os animais da mata
 var smithy: Smithy  # a forja, onde houver uma
 var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
 var villagers := {}  # papel -> Villager
@@ -132,8 +135,10 @@ static func fresh() -> void:
 	Materials.reset()
 	Purse.reset()
 	Wardrobe.reset()
+	Story.reset()
 	Quests.start()
 	Tourney.reset()
+	FaunaLog.reset()
 
 
 ## Anda (ou pula) para a hora h; passar da meia-noite, ou voltar no relogio, e
@@ -158,6 +163,8 @@ func save_block() -> String:
 		return "No Modo Teste não se salva o jogo."
 	if player.is_dead() or respawn_time > 0.0 or sinking or leaving:
 		return "Espere o samurai se levantar para salvar."
+	if Story.fighting():
+		return "Não dá para salvar no meio de uma luta."
 	if training.running():
 		return "Termine o treino para salvar."
 	if show and show.running():
@@ -165,6 +172,8 @@ func save_block() -> String:
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and not e.is_dead() and e.is_fighting() and e.global_position.distance_to(player.global_position) < 30.0:
 			return "Não dá para salvar no meio de uma luta."
+	if fauna and fauna.hostile_near():
+		return "Afaste-se do animal para salvar."
 	return ""
 
 
@@ -200,6 +209,8 @@ func snapshot() -> Dictionary:
 	d["found"] = Materials.found.keys()
 	d["purse"] = Purse.pack()
 	d["wardrobe"] = Wardrobe.pack()
+	d["story"] = Story.pack()
+	d["fauna"] = FaunaLog.pack()
 	d["boss_down"] = boss_down
 	d["checkpoint"] = checkpoint
 	var got := {}
@@ -315,6 +326,12 @@ func _ready() -> void:
 		life = VillageLife.new()
 		life.game = self
 		add_child(life)
+		mission = NightHunt.new()
+		mission.game = self
+		add_child(mission)
+		fauna = Fauna.new()
+		fauna.setup(self)
+		add_child(fauna)
 	elif valley and valley.get_script() == Valley:
 		var lake := LakeFish.new()
 		lake.game = self
@@ -364,7 +381,7 @@ func _build_world() -> void:
 
 
 func spawn_enemy(style: String, pos: Vector3) -> Enemy:
-	var e: Enemy = Spider.new() if Enemy.STYLES[style].has("spider") else Enemy.new()
+	var e: Enemy = Spider.new() if Enemy.STYLES[style].has("spider") else Fugitive.new() if Enemy.STYLES[style].has("fugitive") else Enemy.new()
 	e.style = style
 	e.player = player
 	e.position = pos
@@ -543,6 +560,8 @@ func _map_step(delta: float) -> void:
 ## Atravessa para outro mapa: escurece e abre a outra cena com o que ele leva.
 func _travel(to: String, by: String) -> void:
 	leaving = true
+	if Story.fighting():  # saiu da vila no meio: a emboscada espera a volta
+		Story.phase = Story.LIVRE
 	carry = luggage()
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.4)
@@ -585,7 +604,7 @@ func _loot_step(p: Vector3) -> void:
 
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
 func _show_use() -> void:
-	var on := near_loot != null or near_horse != null or near_keeper != null or near_folk != null or player.state == Player.State.RIDE
+	var on := near_loot != null or near_horse != null or near_keeper != null or near_folk != null or near_act.is_valid() or player.state == Player.State.RIDE
 	if controls.use_visible != on:
 		controls.use_visible = on
 		controls.queue_redraw()
@@ -594,11 +613,12 @@ func _show_use() -> void:
 func _horse_step() -> void:
 	near_keeper = null
 	near_folk = null
-	if player.state == Player.State.MOVE and not training.running() and not (show and show.running()):
+	var free := player.state == Player.State.MOVE and not Story.fighting() and not (show and show.running())  # ninguem conversa no meio da emboscada
+	if free and not training.running():
 		for v: Villager in villagers.values():
 			if v.on and v.in_reach(player.global_position):
 				near_folk = v
-	if player.state == Player.State.MOVE:
+	if free:
 		for k in keepers:
 			if k.is_visible_in_tree() and k.in_reach(player.global_position):
 				near_keeper = k
@@ -646,10 +666,14 @@ func _on_button(b: String) -> void:
 		folk.open(near_folk)
 	elif b == "use" and near_keeper and near_loot == null:
 		open_shop(true)
+	elif b == "use" and near_act.is_valid() and near_loot == null:
+		near_act.call()
 	elif b == "use":
 		open_loot()
 	elif b == "heal":
 		use_remedy()
+	elif b == "sneak":
+		player.sneaking = not player.sneaking
 	else:
 		player.press(b)
 
@@ -710,13 +734,19 @@ func quiet(on: bool, only: Control) -> void:
 	help.modulate.a = 0.0
 	get_tree().paused = on
 	player.visible = not on
+	show_only(only, on)
+
+
+## So esta peca na tela; depois tudo volta como estava.
+func show_only(what: Control, on: bool) -> void:
 	for c in hud.get_children():
-		if c is CanvasItem and c != only:
+		if c is CanvasItem and c != what:
 			if on:
 				c.set_meta("antes", c.visible)
 				c.visible = false
 			elif c.has_meta("antes"):
 				c.visible = c.get_meta("antes")
+				c.remove_meta("antes")
 
 
 ## Moedas que alguem paga ao samurai.
@@ -828,7 +858,7 @@ func _map_respawn() -> void:
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.35)
 	await tw.finished
-	safe_pos = encounters.checkpoint_pos()
+	safe_pos = mission.retry_pos() if mission and Story.fighting() else encounters.checkpoint_pos()
 	player.global_position = safe_pos
 	player.velocity = Vector3.ZERO
 	player.facing = 0.0
@@ -836,6 +866,8 @@ func _map_respawn() -> void:
 	rig.follow = safe_pos
 	rig.yaw = PI
 	encounters.reset()
+	if mission:
+		mission.retry()
 	for l in loots:
 		if l.look == "erva":
 			l.regrow()

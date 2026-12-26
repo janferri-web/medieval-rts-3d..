@@ -43,6 +43,7 @@ func _ready() -> void:
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
 	_choice(box, "Cinerea", "Val Cinerea (tudo liberado)", "fino", "res://scenes/main.tscn")
 	_choice(box, "TestarTorneio", "Testar torneio", "fino", "res://scenes/main.tscn")
+	_choice(box, "SegundaNoite", "Testar: A Segunda Noite", "fino", "res://scenes/main.tscn")
 	var said := Diary.start(get_tree())
 	if said != "":
 		_tell(said)
@@ -87,6 +88,12 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 			else:
 				Arms.reset()
 				Styles.reset()
+			if id == "SegundaNoite":  # tudo liberado, na praca, na noite do ataque
+				Game.map = "abrigo"
+				Game.hour = 21.0
+				Story.unpack({"nights": 2}, Game.hour)
+				NightHunt.rehearsal = true
+				Quests.guide = ""
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))
