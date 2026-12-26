@@ -107,6 +107,19 @@ func _solid(size: Vector3, at: Vector3, yaw := 0.0) -> void:
 	body.add_child(cs)
 
 
+## Solido de perfil [z, y] e largura `w`.
+func _slab(profile: Array, x: float, w: float) -> void:
+	var pts := PackedVector3Array()
+	for q: Vector2 in profile:
+		for s: float in [-0.5, 0.5]:
+			pts.append(Vector3(x + s * w, q.y, q.x))
+	var cs := CollisionShape3D.new()
+	var c := ConvexPolygonShape3D.new()
+	c.points = pts
+	cs.shape = c
+	body.add_child(cs)
+
+
 # ------------------------------------------------------------------ salao
 
 func _room() -> void:
@@ -117,7 +130,23 @@ func _room() -> void:
 		var x := lerpf(-HX, HX, (i + 0.5) / 24.0)
 		k.box(Vector3(HX * 2 / 24.0 - 0.012, 0.04, HZ * 2), Vector3(x, -0.02, 0), PLANK.darkened(0.06 * ((i * 7) % 4)))
 	k.box(Vector3(DOOR + 0.3, 0.34, 0.75), Vector3(0, -0.17, HZ + T + 0.2), Color(0.55, 0.5, 0.42, 0.5))
-	_solid(Vector3(DOOR + 0.3, 0.34, 0.75), Vector3(0, -0.17, HZ + T + 0.2))
+	# a rua cai 1,7 m na frente da porta: escada de pedra, que para os pes e uma rampa
+	const STEPS := 11  # o primeiro e um patamar: o barranco so desce depois dele
+	const RUN := 0.36
+	const RISE := 0.17
+	var z0 := HZ + T + 0.5
+	var wide := DOOR + 0.5
+	var step_stone := Color(0.55, 0.5, 0.42, 0.5)
+	for i in STEPS:
+		k.box(Vector3(wide, 0.7, RUN + 0.03), Vector3(0, -0.35 + minf(0.02 - RISE * i, 0.0), z0 + RUN * (i + 0.5)), step_stone.darkened(0.05 * ((i * 5) % 3)))
+	var end := z0 + RUN * STEPS
+	var low := 0.02 - RISE * (STEPS - 0.5)
+	var crest := z0 + RUN * 0.6
+	for s: float in [-1.0, 1.0]:  # muretas dos lados
+		for i in STEPS:
+			k.box(Vector3(0.24, 1.0, RUN + 0.01), Vector3(s * (wide / 2 + 0.12), -0.35 + minf(0.1 - RISE * (i - 0.5), 0.12), z0 + RUN * (i + 0.5)), step_stone.darkened(0.12))
+		_slab([Vector2(z0, 0.27), Vector2(crest, 0.27), Vector2(end, low + 0.3), Vector2(end, low - 0.6), Vector2(z0, -0.6)], s * (wide / 2 + 0.12), 0.24)
+	_slab([Vector2(z0 - 1.0, 0.0), Vector2(crest, 0.0), Vector2(end + 0.3, low - RISE * 0.8), Vector2(end + 0.3, low - 0.8), Vector2(z0 - 1.0, -0.8)], 0.0, wide)
 	# paredes: lambri de madeira embaixo, reboco em cima
 	const E := 0.05
 	var sides := [[Vector3(HX * 2, 0, E), Vector3(0, 0, -HZ + E / 2)], [Vector3(E, 0, HZ * 2), Vector3(-HX + E / 2, 0, 0)], [Vector3(E, 0, HZ * 2), Vector3(HX - E / 2, 0, 0)]]
@@ -296,14 +325,17 @@ func _heads() -> void:
 		var at := Vector3(x + 0.26, 1.35, -0.4 + i * 0.9)
 		_head(at, turn)
 		_show(shown[i], Transform3D(turn, at - Vector3(0, 1.4, 0)))
-	# mascaras penduradas acima
-	k.box(Vector3(0.05, 0.75, 2.6), Vector3(x + 0.03, 2.55, 0.95), Color(0.2, 0.035, 0.04, 1.0))
-	for y: float in [2.15, 2.95]:
-		k.box(Vector3(0.1, 0.07, 2.76), Vector3(x + 0.04, y, 0.95), Color(0.5, 0.35, 0.14, 0.6))
-	for z: float in [-0.4, 2.3]:
-		k.box(Vector3(0.1, 0.86, 0.07), Vector3(x + 0.04, 2.55, z), Color(0.5, 0.35, 0.14, 0.6))
-	for i in 3:
-		_show(["mascara_veneza", "mascara_oni", "mascara_veneza"][i], Transform3D(turn, Vector3(x + 0.05, 2.55 - 1.62, 0.95 + (i - 1) * 0.8)))
+	# painel de veludo atras de tudo, com as mascaras penduradas
+	var gilt := Color(0.5, 0.35, 0.14, 0.6)
+	k.box(Vector3(0.04, 1.6, 3.6), Vector3(x + 0.03, 2.15, 0.95), Color(0.14, 0.022, 0.03, 1.0))
+	for y: float in [1.38, 2.97]:
+		k.box(Vector3(0.09, 0.07, 3.72), Vector3(x + 0.04, y, 0.95), gilt)
+	for z: float in [-0.87, 2.77]:
+		k.box(Vector3(0.09, 1.62, 0.07), Vector3(x + 0.04, 2.17, z), gilt)
+	for i in 5:
+		var at := Vector3(x + 0.07, 2.5 + 0.1 * (i % 2), 0.95 + (i - 2) * 0.66)
+		k.box(Vector3(0.03, 0.02, 0.02), at + Vector3(0.0, 0.12, 0), gilt)
+		_show(["mascara_veneza", "mascara_oni"][i % 2], Transform3D(turn * Basis.from_scale(Vector3.ONE * 1.15), at - Vector3(0, 1.62 * 1.15, 0)))
 
 
 ## Uma peca de verdade na vitrine.

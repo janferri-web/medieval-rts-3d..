@@ -8,6 +8,7 @@ Uso: python3 tools/trajes/vestir.py <entrada.glb> <id do traje> [opcoes]
   --raio 0.13     largura em volta do pescoco que sai acima do corte
   --textura 1024  lado das texturas
   --gola pele     pescoco de pele (gola aberta) ou de pano (camisa de gola alta)
+  --elmo          a cabeca do modelo e um elmo: sai em <id>_elmo.glb, como peca separada
 Precisa de numpy, scipy e pillow. Depois: godot --headless --import
 """
 import argparse
@@ -18,6 +19,8 @@ import struct
 
 import numpy as np
 from PIL import Image
+from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -88,6 +91,49 @@ def smooth(t):
     return t * t * (3 - 2 * t)
 
 
+def save_helm(q, g, helm, look, tex_of):
+    """A parte de cima do modelo vira uma peca rigida, ja na altura da cabeca."""
+    P, N, U, T = helm
+    keep = np.unique(T)
+    T = np.searchsorted(keep, T)
+    blob, views, accs = bytearray(), [], []
+
+    def add(data):
+        blob.extend(b"\0" * (-len(blob) % 4))
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)})
+        blob.extend(data)
+        return len(views) - 1
+
+    def acc(arr, kind, code):
+        arr = np.ascontiguousarray(arr.astype(KIND[code]))
+        accs.append({"bufferView": add(arr.tobytes()), "componentType": code, "count": len(arr), "type": kind, "min": arr.min(0).tolist(), "max": arr.max(0).tolist()})
+        return len(accs) - 1
+    prim = {"attributes": {"POSITION": acc(P[keep], "VEC3", 5126), "NORMAL": acc(N[keep], "VEC3", 5126), "TEXCOORD_0": acc(U[keep], "VEC2", 5126)}, "indices": acc(T.reshape(-1, 1), "SCALAR", 5125), "material": 0}
+    images = []
+
+    def tex(ref):
+        o = io.BytesIO()
+        g.image(ref["index"]).convert("RGB").resize((512, 512), Image.LANCZOS).save(o, "JPEG", quality=90)
+        images.append({"mimeType": "image/jpeg", "bufferView": add(o.getvalue())})
+        return {"index": len(images) - 1}
+    pbr, old = tex_of
+    m = {"name": "elmo", "doubleSided": True, "pbrMetallicRoughness": {k: v for k, v in look["pbrMetallicRoughness"].items() if not k.endswith("Texture")}}
+    for k in ("baseColorTexture", "metallicRoughnessTexture"):
+        if k in pbr:
+            m["pbrMetallicRoughness"][k] = tex(pbr[k])
+    if "normalTexture" in old:
+        m["normalTexture"] = tex(old["normalTexture"])
+    blob.extend(b"\0" * (-len(blob) % 4))
+    j = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "Elmo", "mesh": 0}], "meshes": [{"primitives": [prim]}], "materials": [m],
+         "samplers": [{}], "images": images, "textures": [{"sampler": 0, "source": i} for i in range(len(images))], "bufferViews": views, "accessors": accs, "buffers": [{"byteLength": len(blob)}]}
+    text = json.dumps(j, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    path = os.path.join(OUT, q.id + "_elmo.glb")
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(blob)) + struct.pack("<I4s", len(text), b"JSON") + text + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+    print("elmo: %s, %d triangulos" % (path, len(T)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
@@ -97,6 +143,7 @@ def main():
     ap.add_argument("--raio", type=float, default=0.13)
     ap.add_argument("--textura", type=int, default=1024)
     ap.add_argument("--gola", choices=["pele", "pano"], default="pano")
+    ap.add_argument("--elmo", action="store_true")
     q = ap.parse_args()
 
     # ---- samurai
@@ -167,7 +214,9 @@ def main():
     # a cabeca antiga sai; a do samurai entra com o pescoco inteiro
     neck = joint["Neck"]
     out = (P[:, 1] > q.corte) & (np.hypot(P[:, 0] - neck[0], (P[:, 2] - neck[2]) * 0.8) < q.raio + np.clip((P[:, 1] - q.corte - 0.1) * 3, 0, 1))
+    top = I[out[I].any(1)]
     I = I[~out[I].any(1)]
+    helm = (P, N, U, top)
     head = F0[:, names.index("Head")] + F0[:, names.index("Neck")]
     is_head = (head > 0.5) & (P0[:, 1] > neck[1] - 0.05) & (np.hypot(P0[:, 0], P0[:, 2] - neck[2]) < 0.2)
     is_head &= ~((P0[:, 1] < 1.555) & (np.abs(P0[:, 0]) > 0.066)) & ~((P0[:, 1] < 1.5) & (np.hypot(P0[:, 0], P0[:, 2] - neck[2]) > 0.076))  # sem a gola
@@ -192,12 +241,96 @@ def main():
     A /= np.bincount(weld, minlength=nw)[:, None]
     e = np.unique(np.sort(np.concatenate([weld[I[:, [0, 1]]], weld[I[:, [1, 2]]], weld[I[:, [2, 0]]]]), 1), axis=0)
     e = e[e[:, 0] != e[:, 1]]
-    deg = np.maximum(np.bincount(e.reshape(-1), minlength=nw), 1)[:, None]
+    G = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (nw, nw)).tocsr()
+    mean = diags(1 / np.maximum(np.asarray(G.sum(1)).ravel(), 1)) @ G
+    # quem esta colado na pele sabe de que osso e; pano solto (manga, saia) aprende
+    # com os vizinhos da malha, e nao com o que estiver perto (a manga nao gruda no tronco)
+    c = np.zeros(nw)
+    np.maximum.at(c, weld, np.exp(-(np.maximum(dist[:, 0] - 0.02, 0) / 0.025) ** 2))
+    c = c[:, None]
+    seed = A.copy()
+    for _ in range(220):
+        A = c * seed + (1 - c) * (mean @ A)
     for _ in range(8):
-        S = np.zeros_like(A)
-        np.add.at(S, e[:, 0], A[e[:, 1]])
-        np.add.at(S, e[:, 1], A[e[:, 0]])
-        A = 0.5 * A + 0.5 * S / deg
+        A = 0.5 * A + 0.5 * (mean @ A)
+    # vizinhos presos a ossos muito diferentes rasgam a malha: espalha o salto em volta
+    for _ in range(160):
+        jump = np.abs(A[e[:, 0]] - A[e[:, 1]]).sum(1) > 0.3
+        if not jump.any():
+            break
+        soft = np.zeros(nw)
+        soft[e[jump].ravel()] = 1
+        soft = np.maximum(soft, (mean @ soft) > 0)[:, None]
+        A = A + 0.5 * soft * (mean @ A - A)
+    # ilhas: lasca longe do corpo sai; placa pequena anda inteira, sem entortar
+    _, isle = connected_components(G, directed=False)
+    PW = np.zeros((nw, 3))
+    PW[weld] = P
+    big = np.bincount(isle)
+    main_part = big[isle] > 0.02 * nw
+    core = cKDTree(PW[main_part])
+    lost = np.zeros(nw, bool)
+    order = np.argsort(isle, kind="stable")
+    for g_ in np.split(order, np.cumsum(big)[:-1]):
+        if main_part[g_[0]]:
+            continue
+        gap = core.query(PW[g_])[0]
+        if gap.min() > 0.02 or len(g_) < 30:
+            lost[g_] = True
+        elif np.ptp(PW[g_], 0).max() < 0.16:
+            A[g_] = A[g_].mean(0)
+    print("ilhas: %d, lascas fora: %d pontos" % (len(big), lost.sum()))
+    I = I[~lost[weld[I]].any(1)]
+    # so cabem 4 ossos por ponto. Corta e alisa varias vezes so onde o corte abriu um
+    # salto entre vizinhos, para que eles acabem com os mesmos quatro.
+    # (dedo em pano solto nao faz falta: conta como mao)
+    for side in ("Left", "Right"):
+        hand = names.index(side + "Hand")
+        for k_, n_ in enumerate(names):
+            if n_.startswith(side + "Hand") and k_ != hand:
+                move = A[:, k_] * (c[:, 0] < 0.5)
+                A[:, hand] += move
+                A[:, k_] -= move
+
+    def four(M):
+        small = np.sort(M, 1)[:, -4][:, None]
+        M = np.where(M >= small, M, 0)
+        return M / M.sum(1, keepdims=True)
+
+    kids = {i: [skin["joints"].index(x) for x in s.j["nodes"][n].get("children", []) if x in skin["joints"]] for i, n in enumerate(skin["joints"])}
+
+    def chain(i):
+        return [i] + [x for y in kids[i] for x in chain(y)]
+
+    def stretch(M):
+        """Quanto cada aresta cresce, no pior giro de um braco ou perna."""
+        out = np.zeros(len(e))
+        for limb in ("LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg"):
+            share = M[:, chain(names.index(limb))].sum(1)[:, None]
+            d = PW - joint[limb]
+            for ax in range(3):
+                for turn in (-1.6, 1.6):
+                    R = np.eye(3)
+                    u, v = [(1, 2), (2, 0), (0, 1)][ax]
+                    R[u, u] = R[v, v] = np.cos(turn)
+                    R[u, v], R[v, u] = -np.sin(turn), np.sin(turn)
+                    Q = PW + share * (d @ R.T - d)
+                    out = np.maximum(out, np.linalg.norm(Q[e[:, 0]] - Q[e[:, 1]], axis=1) - np.linalg.norm(PW[e[:, 0]] - PW[e[:, 1]], axis=1))
+        return out
+    A = four(A)
+    first = (stretch(A) > 0.09).sum()
+    for _ in range(40):
+        bad = stretch(A) > 0.07
+        if not bad.any():
+            break
+        soft = np.zeros(nw)
+        soft[e[bad].ravel()] = 1
+        for _ in range(3):
+            soft = np.maximum(soft, (mean @ soft) > 0)
+        for _ in range(4):
+            A = A + 0.6 * soft[:, None] * (mean @ A - A)
+        A = four(A)
+    print("arestas que esticam demais: %d -> %d" % (first, (stretch(A) > 0.09).sum()))
     F = A[weld]
     J = np.argsort(-F, 1)[:, :4]
     W = np.take_along_axis(F, J, 1)
@@ -281,6 +414,8 @@ def main():
     while len(blob) % 4:
         blob.append(0)
     j["buffers"] = [{"byteLength": len(blob)}]
+    if q.elmo:
+        save_helm(q, g, helm, new, tex_of=(pbr, old))
     text = json.dumps(j, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     os.makedirs(OUT, exist_ok=True)

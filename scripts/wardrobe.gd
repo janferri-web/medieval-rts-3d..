@@ -16,23 +16,56 @@ const FLINCH := 14.0  # com traje pesado, golpe mais fraco que isso nao interrom
 ## armor: parte do dano que some (negativo = recebe mais). weight: peso.
 ## power: forca dos golpes de mao. stealth: de que distancia o inimigo percebe.
 ## swim: rapidez no nado. parry: segundos a mais para aparar. coins: moedas dos inimigos.
-const ITEMS := {
+const WARES := {
 	"viajante": {"slot": "traje", "name": "Quimono do viajante", "price": 120, "weight": 2.0, "armor": -0.35, "about": "Só pano entre você e a lâmina. Ninguém corre mais, e ninguém sangra mais."},
-	"sombra": {"slot": "traje", "name": "Traje da sombra", "price": 320, "weight": 4.0, "armor": -0.2, "stealth": 0.6, "about": "Pano escuro que não faz barulho."},
-	"cacador": {"slot": "traje", "name": "Gibão do caçador", "price": 260, "weight": 7.0, "armor": -0.08, "about": "Couro acolchoado das montanhas. Leve, quente e silencioso o bastante."},
 	"laca": {"slot": "traje", "name": "Armadura de laca", "price": 0, "weight": 12.0, "armor": 0.0, "about": "A que veio com você de longe. Equilibrada em tudo."},
-	"ronin": {"slot": "traje", "name": "Couro do ronin", "price": 380, "weight": 14.0, "armor": 0.13, "about": "Remendada por quem não tinha senhor, nem dinheiro, nem pressa de morrer."},
-	"cavaleiro": {"slot": "traje", "name": "Placas do cavaleiro", "price": 900, "weight": 26.0, "armor": 0.4, "about": "Aço de Milão, do pescoço aos pés."},
-	"general": {"slot": "traje", "name": "Armadura do general", "price": 1400, "weight": 30.0, "armor": 0.48, "about": "Ferro laqueado e ouro. Quem a veste não recua."},
+	"general": {"slot": "traje", "name": "Armadura do general", "price": 1400, "weight": 30.0, "armor": 0.48, "helm": "Elmo do general", "about": "Ferro laqueado e ouro. Quem a veste não recua."},
 
-	"chapeu_palha": {"slot": "cabeca", "name": "Chapéu de palha", "price": 60, "about": "Sombra no sol e abrigo na chuva."},
+	# as pranchas da Bellavalle (docs/catalogo): cada traje entra quando o modelo chega
+	"guarda_cais": {"code": "A01", "slot": "traje", "name": "Guarda do Cais", "price": 240, "weight": 13.0, "armor": 0.08, "helm": "Chapéu de ferro", "about": "Couro rebitado sobre algodão grosso. Cheira a sal e a turno da noite."},
+	"sentinela": {"code": "A02", "slot": "traje", "name": "Sentinela", "price": 820, "weight": 25.0, "armor": 0.36, "helm": "Elmo da ponte", "about": "Aço polido com a ponte da vila gravada no peito."},
+	"ferro_serra": {"code": "A03", "slot": "traje", "name": "Ferro da Serra", "price": 1500, "weight": 31.0, "armor": 0.5, "helm": "Elmo da serra", "about": "Placas forjadas para o inverno, com pele nos ombros. Nada passa. Nem você."},
+	"ronin_chuva": {"code": "A04", "slot": "traje", "name": "Rônin da Chuva", "price": 360, "weight": 14.0, "armor": 0.1, "stealth": 0.88, "helm": "Chapéu do rônin", "about": "Palha contra a chuva, laca velha contra o resto."},
+	"garca_indigo": {"code": "A05", "slot": "traje", "name": "Garça de Índigo", "price": 680, "weight": 19.0, "armor": 0.24, "helm": "Kabuto da garça", "about": "Lâminas azuis atadas à mão e uma pena de prata no peito."},
+	"laca_carmesim": {"code": "A06", "slot": "traje", "name": "Laca Carmesim", "price": 980, "weight": 22.0, "armor": 0.32, "power": 1.05, "helm": "Kabuto carmesim", "about": "Vermelha para que ninguém veja o que é sangue."},
+	"sombra": {"code": "A07", "slot": "traje", "name": "Sombra", "price": 320, "weight": 4.0, "armor": -0.2, "stealth": 0.6, "helm": "Capuz da sombra", "about": "Pano escuro que não faz barulho."},
+	"pele_cobra": {"code": "A08", "slot": "traje", "name": "Pele de Cobra", "price": 420, "weight": 9.0, "armor": 0.04, "swim": 1.1, "helm": "Elmo de cobra", "about": "Escama sobre escama. Dobra com o corpo e escorre na água."},
+	"cinza_fria": {"code": "A09", "slot": "traje", "name": "Cinza Fria", "price": 300, "weight": 7.0, "armor": -0.08, "parry": 0.04, "helm": "Turbante cinza", "about": "Algodão acolchoado da cor do que sobra da fogueira."},
+	"leao": {"code": "A10", "slot": "traje", "name": "Leão de Bellavalle", "price": 2400, "weight": 28.0, "armor": 0.44, "coins": 1.15, "helm": "Elmo do leão", "about": "A armadura dos donos da vila. O leão no peito já viu três cercos."},
+	"ametista": {"code": "A11", "slot": "traje", "name": "Véu de Ametista", "price": 2000, "weight": 18.0, "armor": 0.22, "power": 1.12, "helm": "Kabuto de ametista", "about": "A pedra pulsa quando a lâmina acerta."},
+	"ebano": {"code": "A12", "slot": "traje", "name": "Raiz de Ébano", "price": 1800, "weight": 16.0, "armor": 0.2, "stealth": 0.82, "helm": "Elmo de raiz", "about": "Madeira que ainda cresce. Na mata, ninguém sabe onde ela acaba."},
+	"vigia_rio": {"code": "A13", "slot": "traje", "name": "Vigia do Rio", "price": 420, "weight": 16.0, "armor": 0.16, "swim": 0.9, "helm": "Elmo do vigia", "about": "Malha de ferro sobre linho bordado. Cada família borda o seu losango."},
+	"novgorod": {"code": "A14", "slot": "traje", "name": "Guarda de Novgorod", "price": 760, "weight": 20.0, "armor": 0.27, "helm": "Elmo de Novgorod", "about": "Lâminas costuradas com couro, capa verde presa num ombro só."},
+	"drujina": {"code": "A15", "slot": "traje", "name": "Drujina Real", "price": 1700, "weight": 27.0, "armor": 0.43, "coins": 1.1, "helm": "Elmo do príncipe", "about": "Escamas de prata da guarda do príncipe. O manto é promessa e alvo."},
+	"arqueiro_estepe": {"code": "A16", "slot": "traje", "name": "Arqueiro da Estepe", "price": 340, "weight": 8.0, "armor": 0.0, "stealth": 0.92, "helm": "Gorro de pele", "about": "Algodão amarelo e couro cozido. Feito para virar o corpo na sela."},
+	"lobo_inverno": {"code": "A17", "slot": "traje", "name": "Lobo de Inverno", "price": 880, "weight": 23.0, "armor": 0.33, "swim": 0.8, "helm": "Elmo do lobo", "about": "Azul da noite, cravos de latão e a gola de um lobo inteiro."},
+	"urso_ferro": {"code": "A18", "slot": "traje", "name": "Urso de Ferro", "price": 1600, "weight": 32.0, "armor": 0.48, "power": 1.08, "helm": "Rosto de ferro", "about": "Quem encontrou o rosto de ferro no nevoeiro não contou a ninguém."},
+	"discipulo": {"code": "R04", "slot": "traje", "name": "Discípulo", "price": 180, "weight": 5.0, "armor": -0.18, "parry": 0.05, "about": "A roupa de quem ainda ouve o mestre."},
+	"monge_brasa": {"code": "R05", "slot": "traje", "name": "Monge da Brasa", "price": 260, "weight": 3.0, "armor": -0.25, "power": 1.12, "about": "Pano da cor do fogo e punhos que não esfriam."},
+	"mestre_vento": {"code": "R06", "slot": "traje", "name": "Mestre do Vento", "price": 480, "weight": 1.0, "armor": -0.32, "parry": 0.05, "about": "Seda larga com andorinhas. O golpe acerta a manga, nunca o braço."},
+	"barqueiro": {"code": "R07", "slot": "traje", "name": "Barqueiro", "price": 200, "weight": 5.0, "armor": -0.15, "swim": 1.25, "about": "Rolhas no cinto e ondas na barra. O rio já o conhece."},
+	"cavaleiro_vale": {"code": "R08", "slot": "traje", "name": "Cavaleiro do Vale", "price": 300, "weight": 9.0, "armor": -0.02, "coins": 1.1, "about": "Couro de sela, botas altas e um bolso para o pedágio."},
+	"lobo_norte": {"code": "R09", "slot": "traje", "name": "Lobo do Norte", "price": 440, "weight": 15.0, "armor": 0.14, "swim": 0.8, "about": "Três camadas de lã e uma de lobo. Pesa molhada."},
+	"peregrino": {"code": "R10", "slot": "traje", "name": "Peregrino", "price": 150, "weight": 3.0, "armor": -0.22, "coins": 1.12, "about": "Linho bordado com pássaros. Ninguém nega esmola a quem anda tanto."},
+	"cacador_marta": {"code": "R11", "slot": "traje", "name": "Caçador de Marta", "price": 380, "weight": 10.0, "armor": 0.02, "stealth": 0.8, "about": "Couro remendado e botões de osso. O mato já não o estranha."},
+	"mercador_volga": {"code": "R12", "slot": "traje", "name": "Mercador do Volga", "price": 650, "weight": 8.0, "armor": -0.1, "coins": 1.3, "about": "Brocado azul e bolsa de prata. Vestido assim, pagam melhor."},
+	"lenhador": {"code": "R13", "slot": "traje", "name": "Lenhador", "price": 280, "weight": 12.0, "armor": 0.07, "power": 1.08, "swim": 0.85, "about": "Pele de carneiro de quem racha lenha na neve. O braço lembra."},
+	"mensageiro_neve": {"code": "R14", "slot": "traje", "name": "Mensageiro da Neve", "price": 360, "weight": 6.0, "armor": -0.12, "stealth": 0.85, "about": "Lã verde, passo leve e um lacre que ninguém pode quebrar."},
+	"boiardo": {"code": "R15", "slot": "traje", "name": "Boiardo", "price": 1300, "weight": 17.0, "armor": 0.1, "coins": 1.25, "swim": 0.75, "about": "Veludo, ouro e zibelina. Metade da defesa é o respeito."},
+
+	"chapeu_palha": {"slot": "cabeca", "code": "X01", "name": "Chuva de Palha", "price": 60, "about": "Sombra no sol e abrigo na chuva."},
 	"capuz": {"slot": "cabeca", "name": "Capuz de lã", "price": 140, "stealth": 0.85, "parry": -0.05, "about": "Esconde o rosto, mas tapa os ouvidos."},
 	"barbuta": {"slot": "cabeca", "name": "Barbuta", "price": 280, "weight": 4.0, "armor": 0.08, "about": "Elmo italiano de uma peça só, com a fenda em T."},
 	"kabuto": {"slot": "cabeca", "name": "Kabuto da lua", "price": 460, "weight": 6.0, "armor": 0.13, "about": "Elmo de lâminas de ferro, com a meia-lua dourada na testa."},
+	"gaviao": {"code": "X02", "slot": "cabeca", "name": "Gavião", "price": 420, "weight": 5.0, "armor": 0.1, "parry": 0.03, "about": "Asas de prata na testa. Vê o golpe antes de ele nascer."},
+	"sol_bronze": {"code": "X03", "slot": "cabeca", "name": "Sol de Bronze", "price": 400, "weight": 6.0, "armor": 0.1, "power": 1.06, "about": "Laca vermelha e um sol que não se põe."},
 
 	"faixa": {"slot": "rosto", "name": "Faixa na testa", "price": 40, "about": "Um pano vermelho com um nó firme. Só pela promessa."},
 	"mascara_veneza": {"slot": "rosto", "name": "Máscara de Veneza", "price": 90, "about": "Porcelana e ouro, de um carnaval que já acabou."},
 	"mascara_oni": {"slot": "rosto", "name": "Máscara oni", "price": 350, "power": 1.2, "armor": -0.15, "about": "Quem a usa bate sem pensar em se defender."},
+	"raposa": {"code": "X04", "slot": "rosto", "name": "Raposa de Neve", "price": 280, "stealth": 0.82, "armor": -0.08, "about": "Papel e verniz. Quem a vê passar jura que era bicho."},
+	"dentes_ferro": {"code": "X05", "slot": "rosto", "name": "Dentes de Ferro", "price": 300, "weight": 2.0, "armor": 0.07, "about": "Meia máscara de guerra. O sorriso é por conta dela."},
+	"corvo": {"code": "X06", "slot": "rosto", "name": "Corvo", "price": 220, "coins": 1.15, "power": 0.95, "about": "Penas de azeviche e olho para tudo o que brilha."},
 
 	"estandarte": {"slot": "costas", "name": "Estandarte", "price": 110, "about": "O seu sinal, alto, para todo o campo ver."},
 	"capa": {"slot": "costas", "name": "Capa de viagem", "price": 160, "stealth": 0.8, "swim": 0.75, "about": "Lã grossa cor de musgo. Some na mata e pesa na água."},
@@ -44,8 +77,34 @@ const ITEMS := {
 	"moeda": {"slot": "amuleto", "name": "Moeda da sorte", "price": 240, "coins": 1.3, "armor": -0.08, "about": "O dinheiro vem até você. As lâminas também."},
 }
 
+## Paginas do catalogo de trajes, como nas pranchas.
+const BOOK := [
+	["Da casa", ["laca", "viajante", "general"]],
+	["Guarda da Cidade", ["guarda_cais", "sentinela", "ferro_serra"]],
+	["Armaduras de Guerra", ["ronin_chuva", "garca_indigo", "laca_carmesim"]],
+	["Armaduras Leves", ["sombra", "pele_cobra", "cinza_fria"]],
+	["Armaduras Raras", ["leao", "ametista", "ebano"]],
+	["Guerreiros da Rus", ["vigia_rio", "novgorod", "drujina"]],
+	["Cavaleiros do Norte", ["arqueiro_estepe", "lobo_inverno", "urso_ferro"]],
+	["Escolas de Luta", ["discipulo", "monge_brasa", "mestre_vento"]],
+	["Trajes de Viagem", ["barqueiro", "cavaleiro_vale", "lobo_norte"]],
+	["Rotas da Rus", ["peregrino", "cacador_marta", "mercador_volga"]],
+	["Inverno da Rus", ["lenhador", "mensageiro_neve", "boiardo"]],
+]
+const HELM := "_elmo"  # o elmo que vem com a armadura: peca separada, no lugar da cabeca
+
+static var ITEMS := _all()
 static var owned: Array[String] = [START]
 static var worn := {"traje": START}
+
+
+## As pecas da loja mais o elmo de cada armadura.
+static func _all() -> Dictionary:
+	var out := WARES.duplicate()
+	for id: String in WARES:
+		if WARES[id].has("helm"):
+			out[id + HELM] = {"slot": "cabeca", "name": WARES[id]["helm"], "price": 0, "set": id, "armor": 0.04, "weight": 2.0, "about": "Faz par com o traje %s." % WARES[id]["name"]}
+	return out
 
 
 static func reset() -> void:
@@ -80,7 +139,14 @@ static func on(id: String) -> bool:
 
 ## O modelo ja chegou? (os trajes entram no jogo um a um)
 static func ready(id: String) -> bool:
-	return ITEMS[id]["slot"] != "traje" or id == START or ResourceLoader.exists(DIR + id + ".glb")
+	return ITEMS[id]["slot"] != "traje" and not ITEMS[id].has("set") or id == START or ResourceLoader.exists(DIR + id + ".glb")
+
+
+## Comprou: a armadura traz o elmo dela.
+static func gain(id: String) -> void:
+	for k: String in [id, id + HELM]:
+		if ITEMS.has(k) and ready(k) and not has(k):
+			owned.append(k)
 
 
 ## Veste. Tocar de novo num acessorio tira; o traje so se troca por outro.
@@ -167,28 +233,34 @@ static func _pct(v: float) -> String:
 	return "%d%%" % roundi(absf(v) * 100.0)
 
 
-## O que a peca faz, em uma linha ("" = so visual).
-static func effects(id: String) -> String:
+## O que a peca muda: [texto, ajuda?] em cada linha (vazio = so visual).
+static func marks(id: String) -> Array:
 	var d: Dictionary = ITEMS[id]
-	var out: Array[String] = []
+	var out := []
 	var a: float = d.get("armor", 0.0)
 	if d["slot"] != "traje":
 		if a != 0.0:
-			out.append(("Defesa +" if a > 0.0 else "Defesa −") + _pct(a))
+			out.append([("Defesa +" if a > 0.0 else "Defesa −") + _pct(a), a > 0.0])
 		if d.has("weight"):
-			out.append("Peso %s%d" % ["+" if d["weight"] > 0.0 else "−", absi(int(d["weight"]))])
+			out.append(["Peso %s%d" % ["+" if d["weight"] > 0.0 else "−", absi(int(d["weight"]))], d["weight"] < 0.0])
 	if d.has("power"):
-		out.append(("Golpes +" if d["power"] > 1.0 else "Golpes −") + _pct(d["power"] - 1.0))
+		out.append([("Golpes +" if d["power"] > 1.0 else "Golpes −") + _pct(d["power"] - 1.0), d["power"] > 1.0])
 	if d.has("stealth"):
-		out.append("Inimigos percebem %s mais perto" % _pct(1.0 - d["stealth"]))
+		out.append(["Percebem você %s mais perto" % _pct(1.0 - d["stealth"]), true])
 	if d.has("parry"):
-		out.append("Aparar mais fácil" if d["parry"] > 0.0 else "Aparar mais difícil")
+		out.append(["Aparar mais fácil" if d["parry"] > 0.0 else "Aparar mais difícil", d["parry"] > 0.0])
 	if d.has("swim"):
-		out.append("Nado −" + _pct(1.0 - d["swim"]))
+		out.append([("Nado +" if d["swim"] > 1.0 else "Nado −") + _pct(d["swim"] - 1.0), d["swim"] > 1.0])
 	if d.has("coins"):
-		out.append(("Moedas +" if d["coins"] > 1.0 else "Moedas −") + _pct(d["coins"] - 1.0))
+		out.append([("Moedas +" if d["coins"] > 1.0 else "Moedas −") + _pct(d["coins"] - 1.0), d["coins"] > 1.0])
 	if float(d.get("weight", 0.0)) >= HEAVY:
-		out.append("Não rola e nada mal. Golpes fracos não param o seu ataque")
+		out.append(["Golpe fraco não para o seu ataque", true])
+		out.append(["Não rola e nada mal", false])
+	return out
+
+
+static func effects(id: String) -> String:
+	var out := marks(id).map(func(m: Array) -> String: return m[0])
 	return ". ".join(out) + ("." if out else "")
 
 

@@ -462,7 +462,7 @@ func _items() -> Control:
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	strip.add_child(row)
-	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB] + Materials.ITEMS.keys() + Wardrobe.ITEMS.keys():
+	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB] + Materials.ITEMS.keys() + Wardrobe.ITEMS.keys().filter(Wardrobe.ready):
 		var s := Slot.new()
 		s.name = "Item_" + id
 		s.inv = self

@@ -1,113 +1,95 @@
-======================================================================
-SAMURAI SOMBRIO - PROMPTS PARA O MESHY - LOJA DE ROUPAS
-6 trajes do samurai + a alfaiate
-======================================================================
+TRAJES DA ALFAIATARIA: DA PRANCHA PARA O MESHY
+================================================
 
-INSTRUÇÕES PARA O GPT
+Cada traje das suas pranchas ja esta na loja com preco, peso e bonus, marcado
+"em breve". Falta o corpo 3D. A figura de cada um esta recortada em
+docs/catalogo/ (uma por arquivo, fundo liso, 1024 x 1024).
 
-Gere 7 modelos, um por vez, para um jogo de celular realista e sombrio.
+COMECE POR UM SO: A02 Sentinela. Mande o GLB, eu visto no samurai, testo em
+todas as animacoes e so depois voce gasta creditos com os outros.
 
-1. Anexe a imagem samurai_referencia.png. Os seis trajes são o MESMO homem
-   da imagem, com outra roupa: mesma altura, mesmo corpo, mesma pose.
-2. Primeiro gere a IMAGEM com o prompt. Confira a pose e a roupa, e só
-   então use Image to 3D no Meshy.
-3. POSE É O MAIS IMPORTANTE: em pé, de frente, pernas afastadas na largura
-   dos ombros, braços abertos para baixo a 45 graus, mãos vazias e abertas,
-   dedos juntos. Igual à imagem de referência.
-4. Ligue PBR. Textura de 2K. Exporte em GLB, com as texturas embutidas.
-5. Faces: 25000 triângulos em cada um.
-6. NÃO FAÇA RIG NOS TRAJES (01 a 06). O jogo põe o esqueleto do samurai.
-   SÓ A ALFAIATE (07) precisa de rig: use o Auto-Rig humanoide do Meshy e
-   baixe o GLB com esqueleto, sem animação.
-7. Salve com o nome exato do arquivo indicado.
-8. Nada de arma, bainha, capa, chapéu, elmo ou máscara nos trajes. Isso
-   tudo são acessórios separados, que o jogador compra à parte.
-9. Veja CONFERIR em cada modelo. Se não atender, gere de novo.
+NO MESHY
+1. Image to 3D. Suba a imagem de docs/catalogo.
+2. Pose: A-pose (bracos abertos para baixo). E o ajuste mais importante:
+   braco colado no corpo gruda a manga na cintura quando ele luta.
+3. Uma pessoa so, sem arma, sem base no chao.
+4. Poligonos: 25.000 a 30.000 triangulos.
+5. Textura: ligada, com PBR. Uma textura so.
+6. NAO use rig nem animacao: o esqueleto e as animacoes sao os do samurai.
+7. Baixe em GLB e use o nome da lista (ex.: sentinela.glb).
 
-ORDEM: faça primeiro o 01 (QUIMONO) e PARE. Ele serve de teste: envie, veja
-no jogo e só depois gere os outros.
+Se houver campo de texto, cole:
+"Full body game character outfit, A-pose, arms away from the body, hands open,
+legs slightly apart, symmetrical, no weapon, no base, clean separated sleeves
+and skirt, realistic medieval materials."
 
-O rosto não precisa sair perfeito: a cabeça do samurai original é
-aproveitada em todos os trajes. O pescoço precisa estar à mostra.
+Capas compridas (Leao, Drujina, Lobo de Inverno): se a capa sair colada nas
+pernas, peca outra vez com "short cape". A capa solta da loja pode ir por cima.
 
+Os elmos: nao precisa gerar separado. O conversor corta a cabeca do modelo e ela
+vira a peca "elmo", que vem junto com a armadura e serve em outros trajes.
+Os trajes R (sem cabeca na prancha) ficam com o rosto do samurai a mostra.
 
-======================================================================
-TRAJES LEVES
-======================================================================
+LISTA (arquivo que voce sobe -> nome do GLB)
 
-01. QUIMONO DO VIAJANTE   (FAZER PRIMEIRO)
-Arquivo: traje_viajante.glb
-CONFERIR: nenhuma placa de armadura, mangas que não encostam no tronco,
-calça larga com as duas pernas separadas.
+GUARDA DA CIDADE
+  A01  Guarda do Cais         A01_guarda_cais.jpg          -> guarda_cais.glb
+  A02  Sentinela              A02_sentinela.jpg            -> sentinela.glb
+  A03  Ferro da Serra         A03_ferro_serra.jpg          -> ferro_serra.glb
 
-PROMPT:
-Full body of the same samurai man as the reference image, now wearing humble medieval Japanese traveler clothes and no armor at all. Faded indigo cotton kimono jacket crossed at the chest, sleeves tied back to the mid forearm, off-white linen undershirt at the collar, wide dark grey hakama trousers with two clearly separated legs gathered below the knee, cloth shin wraps, simple straw sandals, worn dark cloth sash. Frayed hems, road dust, small careful stitched repairs. Bare neck, black topknot. Standing in A-pose, legs shoulder width apart, arms straight down and out at 45 degrees, empty open hands, exact front view. Photorealistic, plain grey background, even lighting. No armor, no weapon, no hat, no cape, no bag.
+ARMADURAS DE GUERRA
+  A04  Rônin da Chuva         A04_ronin_chuva.jpg          -> ronin_chuva.glb
+  A05  Garça de Índigo        A05_garca_indigo.jpg         -> garca_indigo.glb
+  A06  Laca Carmesim          A06_laca_carmesim.jpg        -> laca_carmesim.glb
 
-----------------------------------------------------------------------
+ARMADURAS LEVES
+  A07  Sombra                 A07_sombra.jpg               -> sombra.glb
+  A08  Pele de Cobra          A08_pele_cobra.jpg           -> pele_cobra.glb
+  A09  Cinza Fria             A09_cinza_fria.jpg           -> cinza_fria.glb
 
-02. TRAJE DA SOMBRA
-Arquivo: traje_sombra.glb
-CONFERIR: tecido justo e escuro, capuz abaixado fino atrás do pescoço,
-rosto e pescoço livres.
+ARMADURAS RARAS
+  A10  Leão de Bellavalle     A10_leao.jpg                 -> leao.glb
+  A11  Véu de Ametista        A11_ametista.jpg             -> ametista.glb
+  A12  Raiz de Ébano          A12_ebano.jpg                -> ebano.glb
 
-PROMPT:
-Full body of the same samurai man as the reference image, now wearing a silent night infiltrator outfit. Close-fitting matte charcoal black layered cotton jacket crossed at the chest, very dark blue-grey undershirt, tight forearm wraps, narrow trousers bound with cloth strips from knee to ankle, soft split-toe boots, flat dark sash with two small pouches. Thin quilted padding on the shoulders only. A small flat lowered hood resting behind the neck. Fabric is matte, worn, slightly faded at the folds. Bare neck and face, black topknot. Standing in A-pose, legs shoulder width apart, arms straight down and out at 45 degrees, empty open hands, exact front view. Photorealistic, plain grey background, even lighting. No metal plates, no weapon, no mask, no cape.
+GUERREIROS DA RUS
+  A13  Vigia do Rio           A13_vigia_rio.jpg            -> vigia_rio.glb
+  A14  Guarda de Novgorod     A14_novgorod.jpg             -> novgorod.glb
+  A15  Drujina Real           A15_drujina.jpg              -> drujina.glb
 
+CAVALEIROS DO NORTE
+  A16  Arqueiro da Estepe     A16_arqueiro_estepe.jpg      -> arqueiro_estepe.glb
+  A17  Lobo de Inverno        A17_lobo_inverno.jpg         -> lobo_inverno.glb
+  A18  Urso de Ferro          A18_urso_ferro.jpg           -> urso_ferro.glb
 
-======================================================================
-TRAJES MÉDIOS
-======================================================================
+ESCOLAS DE LUTA
+  R04  Discípulo              R04_discipulo.jpg            -> discipulo.glb   (sem cabeca)
+  R05  Monge da Brasa         R05_monge_brasa.jpg          -> monge_brasa.glb   (sem cabeca)
+  R06  Mestre do Vento        R06_mestre_vento.jpg         -> mestre_vento.glb   (sem cabeca)
 
-03. GIBÃO DO CAÇADOR
-Arquivo: traje_cacador.glb
-CONFERIR: couro curto que acaba no quadril, sem saia comprida, sem capuz.
+TRAJES DE VIAGEM
+  R07  Barqueiro              R07_barqueiro.jpg            -> barqueiro.glb   (sem cabeca)
+  R08  Cavaleiro do Vale      R08_cavaleiro_vale.jpg       -> cavaleiro_vale.glb   (sem cabeca)
+  R09  Lobo do Norte          R09_lobo_norte.jpg           -> lobo_norte.glb   (sem cabeca)
 
-PROMPT:
-Full body of the same man as the reference image, now dressed as a medieval northern Italian alpine hunter. Fitted dark brown quilted leather jerkin with vertical stitching, laced at the front, ending at the hips, over a coarse olive green linen shirt with rolled cuffs. Thick leather bracers, wide leather belt with an iron buckle and one small pouch, dark wool trousers, tall worn leather boots folded below the knee. Scratches, darkened seams, faded edges, dried mud on the boots. Bare neck, black topknot. Standing in A-pose, legs shoulder width apart, arms straight down and out at 45 degrees, empty open hands, exact front view. Photorealistic, plain grey background, even lighting. No metal armor, no weapon, no quiver, no hat, no cape.
+ROTAS DA RUS
+  R10  Peregrino              R10_peregrino.jpg            -> peregrino.glb   (sem cabeca)
+  R11  Caçador de Marta       R11_cacador_marta.jpg        -> cacador_marta.glb   (sem cabeca)
+  R12  Mercador do Volga      R12_mercador_volga.jpg       -> mercador_volga.glb   (sem cabeca)
 
-----------------------------------------------------------------------
+INVERNO DA RUS
+  R13  Lenhador               R13_lenhador.jpg             -> lenhador.glb   (sem cabeca)
+  R14  Mensageiro da Neve     R14_mensageiro_neve.jpg      -> mensageiro_neve.glb   (sem cabeca)
+  R15  Boiardo                R15_boiardo.jpg              -> boiardo.glb   (sem cabeca)
 
-04. COURO DO RONIN
-Arquivo: traje_ronin.glb
-CONFERIR: placas pequenas só no peito, num ombro e nas canelas; roupa
-gasta por baixo.
+ALFAIATE (opcional; hoje ela usa um corpo provisorio)
+Text to 3D: "Venetian renaissance female tailor, about 40 years old, green wool
+dress with rolled sleeves, linen apron, measuring tape around the neck, pin
+cushion on the wrist, hair in a bun, A-pose, full body, realistic, no base."
+Nome: alfaiate.glb
 
-PROMPT:
-Full body of the same samurai man as the reference image, now wearing the patched light armor of a masterless ronin. Hardened dark leather chest guard with a few small rusted iron plates laced with faded ochre cord, one single plated shoulder guard on the left shoulder, forearm guards of leather and thin iron strips, short split leather tassets over the thighs, torn dark rust-brown kimono underneath, loose dark trousers, simple iron shin guards, straw sandals over cloth. Mismatched, repaired, battle-worn, old cuts in the leather. Bare neck, black topknot. Standing in A-pose, legs shoulder width apart, arms straight down and out at 45 degrees, empty open hands, exact front view. Photorealistic, plain grey background, even lighting. No weapon, no helmet, no mask, no cape.
-
-
-======================================================================
-TRAJES PESADOS
-======================================================================
-
-05. PLACAS DO CAVALEIRO
-Arquivo: traje_cavaleiro.glb
-CONFERIR: ombreiras que não tocam o pescoço, braços e pernas separados do
-corpo, sem elmo.
-
-PROMPT:
-Full body of the same man as the reference image, now wearing complete 15th century Milanese plate armor without helmet. Smooth rounded dark steel breastplate with a central ridge, layered fauld and short tassets, large rounded pauldrons with clearance around the neck, articulated elbow and knee cops, plate gauntlets with separate fingers, full greaves and pointed steel sabatons. Chainmail visible at armpits and inner elbows, thin steel collar kept low below the neck. Aged brass edges, dents, sword scratches, dull oiled steel with brown patina in the recesses. Bare neck, black topknot. Standing in A-pose, legs shoulder width apart, arms straight down and out at 45 degrees, empty open hands, exact front view. Photorealistic, plain grey background, even lighting. No helmet, no weapon, no shield, no tabard, no cape.
-
-----------------------------------------------------------------------
-
-06. GRANDE ARMADURA DO GENERAL
-Arquivo: traje_general.glb
-CONFERIR: bem diferente da armadura atual: maior, preta e dourada, com
-ombreiras largas e retas.
-
-PROMPT:
-Full body of the same samurai man as the reference image, now wearing the great armor of a samurai general. Massive black lacquered iron cuirass of horizontal lames laced with deep burgundy silk cord, very large flat rectangular shoulder guards, broad armored skirt split into separate panels, heavy plated sleeves, thick thigh guards, tall lacquered shin guards, armored gloves with separate fingers. Aged gold trim and small engraved gold lion crests. Chipped lacquer showing dark iron, darkened gold, battle scars. Imposing and noble. Bare neck, black topknot. Standing in A-pose, legs shoulder width apart, arms straight down and out at 45 degrees, empty open hands, exact front view. Photorealistic, plain grey background, even lighting. No helmet, no mask, no weapon, no banner, no cape.
-
-
-======================================================================
-QUEM ATENDE
-======================================================================
-
-07. A ALFAIATE VENEZIANA   (ÚNICO COM RIG)
-Arquivo: alfaiate.glb
-Não use a imagem do samurai nela.
-CONFERIR: vestido até os tornozelos com os pés à mostra, braços longe do
-corpo, fita métrica no pescoço, mãos com dedos separados.
-
-PROMPT:
-Full body of an elegant Venetian master tailor, a woman in her mid forties, late 15th century. Confident calm face with fine natural wrinkles, dark auburn hair braided and pinned in a low bun. Deep teal wool gown with a fitted laced bodice, modest square neckline over a cream linen chemise, separate laced sleeves with linen puffs at the elbows, ankle length straight skirt showing simple leather shoes. A narrow cream measuring tape hangs around her neck, a small wine red pincushion strapped to the left wrist, plain leather belt with a small sheathed pair of shears. Rich but practical, slightly worn fabric. Standing in A-pose, arms straight down and out at 45 degrees, empty open hands with separate fingers, exact front view. Photorealistic, plain grey background, even lighting. No hat, no cape, no large jewelry, no wide hoop skirt.
+DEPOIS QUE CHEGAREM (comigo)
+  python3 tools/trajes/vestir.py sentinela.glb sentinela --elmo
+  python3 tools/trajes/vestir.py barqueiro.glb barqueiro --altura 1.52 --gola pele
+  godot --headless --import
+  godot --headless -s res://tests/trajes_test.gd -- sentinela

@@ -33,7 +33,9 @@ var folk: Folk
 var hunt: Hunt
 var near_folk: Villager
 var near_keeper: Node3D
-var shop: ShopMenu
+var shop: ShopMenu  # a que esta em uso: balcao comum ou provador
+var counter: ShopMenu
+var fitting: TailorMenu
 var coin_l: Label  # so aparece quando ganha moedas
 var coin_time := 0.0
 var coin_box: HBoxContainer
@@ -635,11 +637,20 @@ func add_smithy(at: Transform3D, parent: Node = self) -> Smithy:
 func add_keeper(k: Node3D) -> void:
 	k.player = player
 	keepers.append(k)
-	if shop == null:
-		shop = ShopMenu.new()
-		shop.game = self
-		shop.closed.connect(open_shop.bind(false))
-		hud.add_child(shop)
+	var mine: ShopMenu = null
+	if k is TailorShop:
+		if fitting == null:
+			fitting = TailorMenu.new()
+			mine = fitting
+	elif counter == null:
+		counter = ShopMenu.new()
+		mine = counter
+	if mine:
+		mine.game = self
+		mine.closed.connect(open_shop.bind(false))
+		hud.add_child(mine)
+		if shop == null:
+			shop = mine
 
 
 ## Conversa com o ferreiro ou o mercador: a camera vai ate ele e o jogo para.
@@ -647,6 +658,7 @@ func open_shop(on: bool) -> void:
 	if on == shop.visible or (on and near_keeper == null):
 		return
 	if on:
+		shop = counter if not near_keeper is TailorShop else fitting
 		shop.keeper = near_keeper
 	sound.sfx.ui("ui_accept" if on else "ui_back")
 	shop.keeper.talking = on

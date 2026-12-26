@@ -10,7 +10,7 @@ func _initialize() -> void:
 func run() -> void:
 	await process_frame
 	var vp := SubViewport.new()
-	vp.size = Vector2i(512, 512)
+	vp.size = Vector2i(640, 640)
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
@@ -22,12 +22,16 @@ func run() -> void:
 	cam.position.z = 5
 	vp.add_child(cam)
 	cam.current = true
+	var lamps := vp.find_children("*", "Light3D", true, false)
+	var cold := lamps.map(func(l: Light3D): return l.light_color)
 	var only := OS.get_cmdline_user_args()
 	for id: String in WeaponView.POSE.keys() + Wardrobe.ITEMS.keys():
 		if not only.is_empty() and id not in only and not ("roupas" in only and Wardrobe.ITEMS.has(id)):
 			continue
 		if Wardrobe.ITEMS.has(id) and not Wardrobe.ready(id):
-			continue  # o modelo ainda nao chegou
+			continue  # o modelo ainda nao chegou: no catalogo fica a figura da prancha
+		for i in lamps.size():  # as roupas ficam sobre pergaminho: luz quente
+			(lamps[i] as Light3D).light_color = (cold[i] as Color).lerp(Color(1.0, 0.86, 0.68), 0.85 if Wardrobe.ITEMS.has(id) else 0.0)
 		var h := WeaponView.fitted(id, 1.0)
 		h.basis = WeaponView.pose(id)
 		vp.add_child(h)
@@ -35,6 +39,13 @@ func run() -> void:
 		for i in 6:
 			await process_frame
 		var im := vp.get_texture().get_image()
+		if Wardrobe.ITEMS.has(id) and Wardrobe.ITEMS[id]["slot"] == "traje":  # figura em pe, para o catalogo
+			var r := im.get_used_rect()
+			var tall := im.get_region(r)
+			tall.save_webp("res://assets/ui/catalogo/%s.webp" % id, true, 0.88)
+			h.queue_free()
+			await process_frame
+			continue
 		im.resize(256, 256, Image.INTERPOLATE_LANCZOS)
 		im.save_png("res://assets/ui/icons/%s.png" % id)
 		h.queue_free()

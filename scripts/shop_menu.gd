@@ -189,6 +189,8 @@ func tab_list() -> Array:
 
 ## Moedinha desenhada.
 class Coin extends Control:
+	var small := false
+
 	func _init() -> void:
 		custom_minimum_size = Vector2(26, 26)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -196,6 +198,10 @@ class Coin extends Control:
 
 	func _draw() -> void:
 		var m := size / 2
+		if small:
+			draw_circle(m, 8.5, Color(0.62, 0.36, 0.1))
+			draw_circle(m, 7, Color(1.0, 0.72, 0.3))
+			return
 		draw_circle(m, 12, Color(0.62, 0.36, 0.1))
 		draw_circle(m, 10, Color(1.0, 0.72, 0.3))
 		draw_arc(m, 7, 0, TAU, 24, Color(0.62, 0.36, 0.1), 1.6, true)
@@ -368,8 +374,10 @@ func _card(g: String) -> void:
 
 static func icon(id: String) -> Texture2D:
 	var k := id.get_slice(":", 2) if id.begins_with("v:") else ("katana" if id.begins_with("fio_") else id)
-	if Wardrobe.ITEMS.has(k) and not Wardrobe.ready(k):
-		k = "traje_breve"
+	if Wardrobe.ITEMS.has(k) and ResourceLoader.exists("res://assets/ui/catalogo/%s.webp" % k):
+		return load("res://assets/ui/catalogo/%s.webp" % k)
+	if k.ends_with(Wardrobe.HELM) and not ResourceLoader.exists("res://assets/ui/icons/%s.png" % k):
+		return load("res://assets/ui/icons/barbuta.png")
 	if id.begins_with("v:lamina:") or not ResourceLoader.exists("res://assets/ui/icons/loja_%s.png" % k):
 		return load("res://assets/ui/icons/%s.png" % k)
 	return load("res://assets/ui/icons/loja_%s.png" % k)
@@ -379,7 +387,7 @@ func _stock(id: String) -> Array:
 	if id == "mantimentos":
 		return MARKET
 	if keeper is TailorShop:
-		return Wardrobe.ITEMS.keys().filter(func(g: String): return Wardrobe.ITEMS[g]["slot"] == id)
+		return Wardrobe.ITEMS.keys().filter(func(g: String): return Wardrobe.ITEMS[g]["slot"] == id and (not Wardrobe.ITEMS[g].has("set") or Wardrobe.has(g)))
 	if RACK.has(id):
 		return RACK[id]
 	if id != "vender":
@@ -575,9 +583,10 @@ func purchase(id: String, whole := false) -> bool:
 	var made := false
 	var n: int = info(id).get("n", 1)
 	if Wardrobe.ITEMS.has(id):
-		Wardrobe.owned.append(id)
-		if not Wardrobe.on(id):
-			Wardrobe.wear(id)  # sai da loja vestido
+		Wardrobe.gain(id)
+		for k: String in [id, id + Wardrobe.HELM]:  # sai da loja vestido
+			if Wardrobe.has(k) and not Wardrobe.on(k):
+				Wardrobe.wear(k)
 		game.player.dress()
 		made = true
 	elif Arms.ITEMS.has(id):

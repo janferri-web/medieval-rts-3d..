@@ -201,6 +201,15 @@ func go_field(kind := "") -> void:
 	help_time = 11.0
 
 
+## Todas as roupas prontas no inventario, para provar em movimento.
+func gain_clothes() -> void:
+	for id: String in Wardrobe.WARES:
+		if Wardrobe.ready(id):
+			Wardrobe.gain(id)
+	_center("Roupas", 1.6)
+	help.text = "Todas as roupas prontas estão no inventário.   Vista e teste correndo e lutando"
+
+
 ## Forja: na porta, com moedas para experimentar a loja.
 func go_forge() -> void:
 	go_field()
@@ -348,7 +357,7 @@ func _build_panel() -> void:
 	_option(opts, "Vida infinita", endless, func(on: bool): endless = on)
 	box.add_child(_title("Ir para"))
 	var go := _row(box)
-	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Cavalos": _toggle_herd, "Forja": go_forge, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
+	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Cavalos": _toggle_herd, "Forja": go_forge, "Ganhar roupas": gain_clothes, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
 	for t: String in places:
 		var b := _button(t, 20, func():
 			if t != "Cavalos":

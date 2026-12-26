@@ -1925,7 +1925,9 @@ func _manor() -> void:
 	for x: float in [-2.8, -0.9, 1.0, 2.9, 4.2]:
 		flower_box(k, at * Vector3(x + 0.3, 6.6, front + 1.92), [Color(0.72, 0.16, 0.12, 1.0), Color(0.86, 0.62, 0.14, 1.0)][absi(int(x)) % 2])
 	k.xf = at
-	paving(k, 2.4, 1.8, Vector3(0, 0.0, front + 0.9))
+	# o calcamento deu lugar a escada da alfaiataria; continua gastando os mesmos sorteios,
+	# senao toda a decoracao que vem depois muda de lugar
+	paving(MeshKit.new(), 2.4, 1.8, Vector3.ZERO)
 	banner(at * Transform3D(Basis.IDENTITY, Vector3(-5.0, 5.3, front + 0.14)), 2.0, OCHRE_CLOTH)
 	for x: float in [-1.45, 1.45]:
 		wall_torch(at * Transform3D(Basis.IDENTITY, Vector3(x, 2.2, front + 0.07)))

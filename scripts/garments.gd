@@ -5,7 +5,7 @@ extends RefCounted
 ## (pes em y = 0, frente em +Z), e presos ao osso do lugar deles.
 
 const BONE := {"cabeca": "Head", "rosto": "Head", "costas": "UpperChest", "amuleto": "Hips"}
-const BUN_HIDDEN := ["chapeu_palha", "capuz", "barbuta", "kabuto"]  # o coque nao cabe embaixo
+const BUN_HIDDEN := ["chapeu_palha", "capuz", "barbuta", "kabuto", "gaviao", "sol_bronze"]  # o coque nao cabe embaixo
 const MASK_HIDES := ["barbuta"]  # elmo fechado: a mascara fica guardada
 const BUN_Y := 1.712
 const GOLD := Color(0.78, 0.55, 0.22)
@@ -63,6 +63,9 @@ static func dress(s: Samurai, worn: Dictionary) -> void:
 	var got := _suit(suit, born)
 	mi.mesh = _without_bun(suit, got[0]) if hat in BUN_HIDDEN else got[0]
 	mi.skin = got[1]
+	# o elmo do conjunto e uma cabeca inteira: a do samurai some embaixo dele
+	if hat.ends_with(Wardrobe.HELM):
+		mi.mesh = _without_bun(suit, got[0])
 	for i in mi.mesh.get_surface_count():
 		mi.set_surface_override_material(i, born[2] if i == 1 or suit == Wardrobe.START else null)
 	for slot: String in BONE:
@@ -72,7 +75,7 @@ static func dress(s: Samurai, worn: Dictionary) -> void:
 			s.skeleton.remove_child(old)
 			old.queue_free()
 		var id: String = worn.get(slot, "")
-		if id == "" or (slot == "rosto" and hat in MASK_HIDES):
+		if id == "" or (slot == "rosto" and (hat in MASK_HIDES or hat.ends_with(Wardrobe.HELM))):
 			continue
 		var at := BoneAttachment3D.new()
 		at.name = node_name
@@ -248,6 +251,11 @@ static func _finish(p: SmithyProps.Piece) -> ArrayMesh:
 
 ## O acessorio pronto, nas medidas do corpo parado.
 static func model(id: String) -> MeshInstance3D:
+	if id.ends_with(Wardrobe.HELM):  # veio do Meshy junto com a armadura
+		var root: Node3D = load(Wardrobe.DIR + id + ".glb").instantiate()
+		var made := (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).duplicate() as MeshInstance3D
+		root.free()
+		return made
 	if not _made.has(id):
 		var p := SmithyProps.Piece.new()
 		var cloak := SmithyProps.Piece.new()
@@ -255,7 +263,12 @@ static func model(id: String) -> MeshInstance3D:
 			"chapeu_palha": _straw(p)
 			"capuz": _hood(p)
 			"barbuta": _barbuta(p)
-			"kabuto": _kabuto(p)
+			"kabuto": _kabuto(p, LACQUER, GOLD, Color(0.42, 0.045, 0.05), "lua")
+			"gaviao": _kabuto(p, Color(0.03, 0.05, 0.1), Color(0.24, 0.25, 0.27), Color(0.05, 0.11, 0.3), "asas")
+			"sol_bronze": _kabuto(p, Color(0.13, 0.012, 0.018), Color(0.26, 0.12, 0.08), Color(0.02, 0.022, 0.035), "sol")
+			"raposa": _fox(p)
+			"dentes_ferro": _menpo(p)
+			"corvo": _crow(p)
 			"faixa": _band(p)
 			"mascara_veneza": _venice(p)
 			"mascara_oni": _oni(p)
@@ -327,8 +340,13 @@ static func _straw(p: SmithyProps.Piece) -> void:
 	for i in 37:
 		var a := TAU * i / 36.0
 		ring.append(o + tilt * Vector3(sin(a) * 0.3, 0.0, cos(a) * 0.3))
-		wide.append(0.0045)
-	p.tube("palha", ring, wide, STRAW.darkened(0.35), 6)
+		wide.append(0.0085)
+	p.tube("palha", ring, wide, Color(0.2, 0.12, 0.07), 7)
+	for i in 30:  # amarras do aro
+		var a := TAU * i / 30.0
+		var d := tilt * Vector3(sin(a), 0, cos(a))
+		p.tube("palha", [o + d * 0.288 + Vector3(0, 0.012, 0), o + d * 0.311, o + d * 0.288 - Vector3(0, 0.011, 0)], [0.0028, 0.0034, 0.0028], STRAW.darkened(0.25), 5)
+	p.tube("palha", [o + tilt * Vector3(0, 0.128, 0), o + tilt * Vector3(0, 0.15, 0), o + tilt * Vector3(0, 0.166, 0), o + tilt * Vector3(0, 0.172, 0)], [0.036, 0.02, 0.011, 0.0], Color(0.26, 0.17, 0.09), 14)
 	for s: float in [-1.0, 1.0]:
 		p.tube("pano", [Vector3(s * 0.098, 1.7, 0.0), Vector3(s * 0.09, 1.62, 0.02), Vector3(s * 0.075, 1.55, 0.05), Vector3(0.0, 1.508, 0.088)], [0.004, 0.004, 0.004, 0.004], Color(0.32, 0.05, 0.05), 6)
 
@@ -409,14 +427,14 @@ static func _barbuta(p: SmithyProps.Piece) -> void:
 
 
 ## Kabuto: casco de gomos, aba, saia de laminas e a lua dourada.
-static func _kabuto(p: SmithyProps.Piece) -> void:
+static func _kabuto(p: SmithyProps.Piece, coat: Color, trim: Color, lace: Color, crest: String) -> void:
 	var dome := func(u: float, v: float) -> Vector3:
 		var a := u * TAU
 		var t := v * PI / 2.0
 		var rib := 1.0 + 0.014 * pow(absf(cos(a * 8.0)), 8.0)
 		return Vector3(sin(a) * 0.108 * cos(t) * rib, 1.672 + 0.152 * sin(t), cos(a) * 0.131 * cos(t) * rib - 0.004)
-	sheet(p, "laca", 96, 16, dome, func(u: float, _v: float) -> Color: return LACQUER.lerp(GOLD, 0.35 * pow(absf(cos(u * TAU * 8.0)), 40.0)), MID)
-	p.lathe("aco", [Vector2(0.0, 1.818), Vector2(0.02, 1.82), Vector2(0.022, 1.826), Vector2(0.012, 1.835), Vector2(0.0, 1.838)], GOLD, 14)
+	sheet(p, "laca", 96, 16, dome, func(u: float, _v: float) -> Color: return coat.lerp(trim, 0.35 * pow(absf(cos(u * TAU * 8.0)), 40.0)), MID)
+	p.lathe("aco", [Vector2(0.0, 1.818), Vector2(0.02, 1.82), Vector2(0.022, 1.826), Vector2(0.012, 1.835), Vector2(0.0, 1.838)], trim, 14)
 	# laminas presas com cordao vermelho
 	for row in 4:
 		var y1 := 1.682 - row * 0.034
@@ -425,21 +443,29 @@ static func _kabuto(p: SmithyProps.Piece) -> void:
 			var a := lerpf(0.95, TAU - 0.95, u)
 			var r := r0 + 0.03 * v
 			return Vector3(sin(a) * (0.11 + r), y1 - 0.042 * v, cos(a) * (0.13 + r) - 0.004)
-		sheet(p, "laca", 48, 3, plate, func(_u: float, v: float) -> Color: return GOLD.darkened(0.3) if v > 0.9 else LACQUER.lightened(0.03), MID)
+		sheet(p, "laca", 48, 3, plate, func(_u: float, v: float) -> Color: return trim.darkened(0.3) if v > 0.9 else coat.lightened(0.03), MID)
 		for i in 15:
 			var u := (i + 0.5) / 15.0
 			var a: Vector3 = plate.call(u, 0.1)
 			var b: Vector3 = plate.call(u, 0.85)
 			var out := Vector3(a.x, 0.02, a.z).normalized() * 0.003
-			p.rod("pano", a + out, b + out, 0.0035, 0.0035, Color(0.42, 0.045, 0.05), 5)
+			p.rod("pano", a + out, b + out, 0.0035, 0.0035, lace, 5)
 	var brim := func(u: float, v: float) -> Vector3:
 		var a := lerpf(-1.0, 1.0, u)
 		return Vector3(sin(a) * (0.108 + 0.02 * v), 1.682 - 0.016 * v, cos(a) * (0.13 + 0.045 * v) - 0.004)
-	sheet(p, "laca", 24, 4, brim, func(_u: float, v: float) -> Color: return GOLD.darkened(0.2) if v > 0.8 else LACQUER, MID)
+	sheet(p, "laca", 24, 4, brim, func(_u: float, v: float) -> Color: return trim.darkened(0.2) if v > 0.8 else coat, MID)
 	for s: float in [-1.0, 1.0]:  # abas viradas ao lado do rosto
 		var wing := func(u: float, v: float) -> Vector3: return Vector3(s * (0.118 + 0.045 * u), 1.69 - 0.07 * v, 0.075 + 0.028 * u - 0.01 * v)
-		sheet(p, "laca", 4, 6, wing, func(u: float, v: float) -> Color: return GOLD.darkened(0.2) if u > 0.8 or v < 0.1 or v > 0.9 else Color(0.3, 0.03, 0.035), Vector3(s * 0.1, 1.6, 0.0))
-	# meia-lua
+		sheet(p, "laca", 4, 6, wing, func(u: float, v: float) -> Color: return trim.darkened(0.2) if u > 0.8 or v < 0.1 or v > 0.9 else (Color(0.3, 0.03, 0.035) if crest == "lua" else coat.lightened(0.06)), Vector3(s * 0.1, 1.6, 0.0))
+	match crest:
+		"lua": _moon(p)
+		"asas": _wings(p)
+		"sol": _sun(p)
+	for s: float in [-1.0, 1.0]:  # cordao do queixo
+		p.tube("pano", [Vector3(s * 0.1, 1.68, 0.02), Vector3(s * 0.093, 1.6, 0.035), Vector3(s * 0.07, 1.54, 0.06), Vector3(0, 1.507, 0.092)], [0.005, 0.005, 0.005, 0.006], lace, 6)
+
+
+static func _moon(p: SmithyProps.Piece) -> void:
 	var moon := func(u: float, v: float) -> Vector3:
 		var a := lerpf(-0.42, PI + 0.42, u)
 		var fat := 0.034 * pow(sin(u * PI), 0.8) + 0.001
@@ -447,8 +473,44 @@ static func _kabuto(p: SmithyProps.Piece) -> void:
 		return Vector3(-cos(a) * r, 1.858 - sin(a) * r * 0.95, 0.143 + 0.012 * absf(cos(a)) + 0.004 * sin(v * PI))
 	sheet(p, "chapa", 40, 4, moon, func(_u: float, v: float) -> Color: return GOLD * (1.25 if v < 0.2 or v > 0.8 else 1.05), Vector3(0, 1.85, -0.5))
 	p.rod("aco", Vector3(0, 1.705, 0.125), Vector3(0, 1.735, 0.14), 0.012, 0.009, GOLD.darkened(0.2), 8)
-	for s: float in [-1.0, 1.0]:  # cordao do queixo
-		p.tube("pano", [Vector3(s * 0.1, 1.68, 0.02), Vector3(s * 0.093, 1.6, 0.035), Vector3(s * 0.07, 1.54, 0.06), Vector3(0, 1.507, 0.092)], [0.005, 0.005, 0.005, 0.006], Color(0.42, 0.045, 0.05), 6)
+
+
+## Pena chata, da raiz `a` ate a ponta `b`; `up` da o lado largo.
+static func _quill(p: SmithyProps.Piece, kind: String, a: Vector3, b: Vector3, side: Vector3, wide: float, col: Color, edge: Color) -> void:
+	var out := (b - a).cross(side).normalized()
+	var blade := func(u: float, v: float) -> Vector3:
+		var s := (u - 0.5) * 2.0
+		var w := wide * pow(sin(clampf(v * 0.86 + 0.14, 0.0, 1.0) * PI), 0.7)
+		return a.lerp(b, v) + side * s * w + out * (0.004 * (1.0 - s * s) + 0.003 * sin(v * PI))
+	sheet(p, kind, 4, 7, blade, func(u: float, v: float) -> Color: return edge if absf(u - 0.5) < 0.1 or v > 0.95 else col * (0.85 + 0.25 * absf(sin(v * 24.0 + absf(u - 0.5) * 8.0))), a - out)
+
+
+## Asas de prata abertas na testa, com a cabeca do gaviao no meio.
+static func _wings(p: SmithyProps.Piece) -> void:
+	var silver := Color(0.62, 0.62, 0.62)
+	for s: float in [-1.0, 1.0]:
+		for row in 2:
+			for i in 9:
+				var t := i / 8.0
+				var root := Vector3(s * lerpf(0.016, 0.105, t), lerpf(1.7, 1.775, t * t) + 0.006 * row, lerpf(0.15, 0.092, t * t) + 0.005 * row)
+				var long := lerpf(0.035, 0.125, pow(t, 0.8)) * (1.0 if row == 0 else 0.55)
+				var way := Vector3(s * lerpf(0.85, 0.42, t), lerpf(0.5, 1.0, t), lerpf(0.0, -0.22, t)).normalized()
+				var side := way.cross(Vector3(s * 0.25 * t, 0, 1)).normalized()
+				_quill(p, "chapa", root, root + way * long, side, 0.0105, silver.darkened(0.12 * row), silver.lightened(0.25))
+		p.tube("chapa", [Vector3(s * 0.006, 1.694, 0.155), Vector3(s * 0.05, 1.712, 0.146), Vector3(s * 0.092, 1.752, 0.112), Vector3(s * 0.112, 1.79, 0.086)], [0.0085, 0.0075, 0.006, 0.002], silver, 8)
+	p.tube("chapa", [Vector3(0, 1.735, 0.139), Vector3(0, 1.715, 0.156), Vector3(0, 1.695, 0.164), Vector3(0, 1.67, 0.16)], [0.004, 0.0125, 0.0095, 0.001], silver.lightened(0.1), 10)
+
+
+## Sol de bronze preso na testa.
+static func _sun(p: SmithyProps.Piece) -> void:
+	var bronze := Color(0.62, 0.42, 0.2)
+	var o := Vector3(0, 1.742, 0.142)
+	_disc(p, o, 0.04, bronze.darkened(0.15), "chapa")
+	for i in 16:
+		var a := TAU * i / 16.0
+		var d := Vector3(cos(a), sin(a), 0)
+		p.tube("chapa", [o + d * 0.012 + Vector3(0, 0, 0.004), o + d * 0.02 + Vector3(0, 0, 0.0055), o + d * (0.035 if i % 2 == 0 else 0.028) + Vector3(0, 0, 0.0035)], [0.003, 0.0032, 0.0004], bronze.lightened(0.12), 6)
+	p.tube("chapa", [o + Vector3(0, 0, 0.002), o + Vector3(0, 0, 0.006), o + Vector3(0, 0, 0.0085)], [0.012, 0.0095, 0.0], bronze.lightened(0.2), 14)
 
 
 # ------------------------------------------------------------------ rosto
@@ -563,6 +625,118 @@ static func _oni(p: SmithyProps.Piece) -> void:
 		var h := _on_face(s * 0.045, 1.69, 0.008)
 		p.tube("porcelana", [h - Vector3(0, 0.008, 0.01), h + Vector3(s * 0.008, 0.02, 0.012), h + Vector3(s * 0.022, 0.05, 0.012), h + Vector3(s * 0.022, 0.085, -0.004)], [0.0125, 0.0105, 0.0068, 0.0005], bone.darkened(0.3), 10)
 		p.tube("pano", [Vector3(s * 0.088, 1.63, 0.03), Vector3(s * 0.09, 1.65, -0.02), Vector3(s * 0.06, 1.66, -0.09), Vector3(0, 1.66, -0.112)], [0.004, 0.004, 0.004, 0.004], Color(0.35, 0.04, 0.04), 5)
+
+
+## Raposa branca de olhos rasgados, listras vermelhas e a borla de lado.
+static func _fox(p: SmithyProps.Piece) -> void:
+	var white := Color(0.8, 0.74, 0.64)
+	var red := Color(0.38, 0.03, 0.04)
+	const TOP := 1.72
+	const LOW := 1.508
+	var place := func(u: float, v: float) -> Vector2:
+		var k := absf(u - 0.5) * 2.0
+		return Vector2((u - 0.5) * 0.182, lerpf(LOW + 0.085 * pow(k, 1.7), TOP - 0.016 * pow(k, 3.0), v))
+	var slit := func(x: float, y: float) -> float:
+		var q := Vector2(absf(x) - 0.035, y - 1.631)
+		q = q.rotated(-0.42)
+		return Vector2(q.x / 0.02, q.y / (0.0068 * (1.15 - 0.35 * q.x / 0.02))).length()
+	var deep := func(x: float, y: float) -> float:
+		var ax := absf(x)
+		return 0.012 + 0.052 * _bump(x, y, 0, 1.553, 0.021, 0.026) + 0.024 * _bump(x, y, 0, 1.59, 0.017, 0.03) + 0.012 * _bump(ax, y, 0.05, 1.594, 0.022, 0.02) + 0.01 * _bump(ax, y, 0.036, 1.658, 0.028, 0.01) - 0.006 * _bump(x, y, 0, 1.66, 0.012, 0.03)
+	var shape := func(u: float, v: float) -> Vector3:
+		var q: Vector2 = place.call(u, v)
+		if slit.call(q.x, q.y) < 1.0:
+			return Vector3.INF
+		return _on_face(q.x, q.y, deep.call(q.x, q.y))
+	var tone := func(u: float, v: float) -> Color:
+		var q: Vector2 = place.call(u, v)
+		var ax := absf(q.x)
+		if slit.call(q.x, q.y) < 1.5:
+			return Color(0.09, 0.03, 0.03)
+		if _bump(q.x, q.y, 0, 1.556, 0.0095, 0.0075) > 0.5:
+			return Color(0.13, 0.03, 0.03)
+		if absf(q.y - 1.532 - 0.35 * ax) < 0.0016 and ax < 0.032:  # boca
+			return Color(0.2, 0.04, 0.04)
+		for f: Array in [[0.018, 1.697, 1.15, 0.022, 0.0055], [0.05, 1.688, 0.85, 0.024, 0.006], [0.063, 1.585, 0.35, 0.02, 0.005], [0.06, 1.565, 0.45, 0.016, 0.0038]]:
+			var d := Vector2(ax - f[0], q.y - f[1]).rotated(-f[2])
+			if absf(d.x) < f[3] and absf(d.y) < f[4] * (1.0 - pow(absf(d.x) / f[3], 2.0)):
+				return red
+		return white * (0.9 + 0.1 * sin(q.x * 300.0) * sin(q.y * 270.0))
+	sheet(p, "porcelana", 110, 120, shape, tone, MID)
+	for s: float in [-1.0, 1.0]:
+		var ear := func(u: float, v: float) -> Vector3:
+			var a := (u - 0.5) * 2.4
+			var w := 0.026 * (1.0 - pow(v, 1.4))
+			return Vector3(s * (0.054 + 0.012 * v) + sin(a) * w, 1.7 + 0.082 * v - 0.008 * absf(a) * (1.0 - v), 0.086 - 0.02 * v + cos(a) * w * 0.55)
+		sheet(p, "porcelana", 12, 8, ear, func(u: float, v: float) -> Color: return white if absf(u - 0.5) > 0.28 or v > 0.75 else Color(0.32, 0.1, 0.09), Vector3(s * 0.054, 1.73, 0.0))
+		p.tube("pano", [Vector3(s * 0.088, 1.64, 0.03), Vector3(s * 0.09, 1.655, -0.02), Vector3(s * 0.06, 1.66, -0.09), Vector3(0, 1.66, -0.112)], [0.003, 0.003, 0.003, 0.003], Color(0.35, 0.04, 0.05), 5)
+	# borla
+	var o := Vector3(-0.094, 1.628, 0.03)
+	p.rod("aco", o + Vector3(0, 0.006, 0), o - Vector3(0, 0.008, 0), 0.005, 0.005, GOLD, 8)
+	p.tube("pano", [o, o - Vector3(0.002, 0.022, 0), o - Vector3(0.002, 0.034, 0), o - Vector3(0.002, 0.04, 0), o - Vector3(0.002, 0.095, 0)], [0.002, 0.004, 0.0085, 0.006, 0.0095], red, 10)
+
+
+## Meia mascara de ferro: nariz largo, boca aberta e quatro presas.
+static func _menpo(p: SmithyProps.Piece) -> void:
+	var iron := Color(0.2, 0.195, 0.195)
+	var place := func(u: float, v: float) -> Vector2:
+		var x := (u - 0.5) * 0.182
+		var k := absf(u - 0.5) * 2.0
+		return Vector2(x, lerpf(1.498 + 0.06 * pow(k, 2.2), 1.617 + 0.02 * _bump(x, 0, 0, 0, 0.018, 1.0) + 0.012 * smoothstep(0.6, 1.0, k), v))
+	var mouth := func(x: float, y: float) -> float: return Vector2(x / 0.042, (y - 1.549 + 7.0 * x * x) / 0.0165).length()
+	var deep := func(x: float, y: float) -> float:
+		var ax := absf(x)
+		var m: float = mouth.call(x, y)
+		return 0.014 + 0.028 * _bump(x, y, 0, 1.592, 0.015, 0.016) + 0.012 * _bump(ax, y, 0.017, 1.584, 0.009, 0.009) + 0.013 * _bump(x, y, 0, 1.51, 0.028, 0.012) + 0.009 * _bump(ax, y, 0.052, 1.592, 0.018, 0.016) + 0.007 * exp(-pow((m - 1.2) / 0.22, 2.0)) - 0.02 * smoothstep(1.0, 0.75, m) - 0.004 * _bump(ax, y, 0.05, 1.565, 0.006, 0.02)
+	var shape := func(u: float, v: float) -> Vector3:
+		var q: Vector2 = place.call(u, v)
+		return _on_face(q.x, q.y, deep.call(q.x, q.y))
+	var tone := func(u: float, v: float) -> Color:
+		var q: Vector2 = place.call(u, v)
+		if mouth.call(q.x, q.y) < 0.9:
+			return Color(0.012, 0.008, 0.008)
+		if v > 0.965 or v < 0.03:
+			return iron.lightened(0.2)
+		return iron * (0.62 + 14.0 * float(deep.call(q.x, q.y)) + 0.12 * sin(q.x * 410.0) * sin(q.y * 370.0))
+	sheet(p, "chapa", 100, 76, shape, tone, MID)
+	for s: float in [-1.0, 1.0]:
+		var a := _on_face(s * 0.026, 1.557, 0.016)
+		p.tube("porcelana", [a, a + Vector3(0, -0.012, 0.004), a + Vector3(-s * 0.001, -0.026, 0.003)], [0.005, 0.0042, 0.0004], Color(0.62, 0.58, 0.5), 8)
+		var b := _on_face(s * 0.017, 1.534, 0.014)
+		p.tube("porcelana", [b, b + Vector3(0, 0.014, 0.003)], [0.0038, 0.0004], Color(0.62, 0.58, 0.5), 8)
+		p.rod("aco", Vector3(s * 0.089, 1.6, 0.045), Vector3(s * 0.096, 1.6, 0.046), 0.007, 0.006, SmithyProps.BRASS.darkened(0.3), 8)
+		p.tube("couro", [Vector3(s * 0.092, 1.6, 0.04), Vector3(s * 0.092, 1.625, -0.01), Vector3(s * 0.064, 1.64, -0.085), Vector3(0, 1.645, -0.112)], [0.0038, 0.0038, 0.0038, 0.0038], SmithyProps.LEATHER.darkened(0.3), 6)
+		p.tube("couro", [Vector3(s * 0.095, 1.6, 0.046), Vector3(s * 0.1, 1.57, 0.045), Vector3(s * 0.097, 1.53, 0.05)], [0.003, 0.003, 0.0035], SmithyProps.LEATHER.darkened(0.3), 6)
+
+
+## Penas de corvo em volta dos olhos e o bico comprido.
+static func _crow(p: SmithyProps.Piece) -> void:
+	var ink := Color(0.012, 0.016, 0.028)
+	var blue := Color(0.03, 0.05, 0.1)
+	var shape := func(u: float, v: float) -> Vector3:
+		var x := (u - 0.5) * 0.168
+		var y := lerpf(1.594 + 0.008 * smoothstep(0.0, 0.04, absf(x)), 1.675, v)
+		if _eye(x, y, 0.0175, 0.009) < 1.0:
+			return Vector3.INF
+		return _on_face(x, y, 0.009 + 0.018 * _bump(x, y, 0, 1.612, 0.013, 0.028))
+	sheet(p, "laca", 90, 46, shape, func(u: float, v: float) -> Color:
+		var x := (u - 0.5) * 0.168
+		return GOLD.darkened(0.25) if _eye(x, lerpf(1.594 + 0.008 * smoothstep(0.0, 0.04, absf(x)), 1.675, v), 0.0175, 0.009) < 1.34 else ink, MID)
+	for s: float in [-1.0, 1.0]:
+		for row in 3:
+			var n := 10 - row
+			for i in n:
+				var t := (i + 0.5 * (row % 2)) / (n - 1.0)
+				var a := lerpf(-0.75, 1.75, t)  # de baixo da maca ate o meio da testa
+				var d := Vector2(cos(a), sin(a))
+				var q := Vector2(0.036, 1.632) + Vector2(d.x * 0.03, d.y * 0.024) * (1.0 + 0.32 * (2 - row))
+				q.x = clampf(q.x, 0.004, 0.087)
+				var root := _on_face(s * q.x, q.y, 0.013 + 0.003 * row)
+				var way := Vector3(s * d.x, d.y + 0.22, -0.42 * absf(d.x) + 0.05).normalized()
+				var side := way.cross(Vector3(s * 0.4, 0, 1)).normalized()
+				_quill(p, "laca", root, root + way * lerpf(0.046, 0.026, row / 2.0), side, 0.0085, ink.lerp(blue, 0.25 + 0.35 * ((i + row) % 3) / 2.0), blue.lightened(0.12))
+		p.tube("couro", [Vector3(s * 0.086, 1.64, 0.035), Vector3(s * 0.09, 1.655, -0.02), Vector3(s * 0.06, 1.66, -0.09), Vector3(0, 1.66, -0.112)], [0.004, 0.004, 0.004, 0.004], SmithyProps.LEATHER.darkened(0.2), 6)
+	p.tubes.tube("laca", [Vector3(0, 1.645, 0.112), Vector3(0, 1.622, 0.142), Vector3(0, 1.596, 0.166), Vector3(0, 1.566, 0.18), Vector3(0, 1.536, 0.182)], [Vector2(0.008, 0.006), Vector2(0.0165, 0.014), Vector2(0.0135, 0.0125), Vector2(0.0075, 0.0075), Vector2(0.0006, 0.0006)], [ink, blue, ink.lightened(0.08), ink, ink], 12)
 
 
 # ------------------------------------------------------------------ costas

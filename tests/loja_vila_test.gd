@@ -54,7 +54,7 @@ func run() -> void:
 	await steps(10)
 	p = game.player
 	v = game.valley
-	check("ferreiro e mercador na vila", game.keepers.size() == 2)
+	check("ferreiro, mercador e alfaiate na vila", game.keepers.size() == 3)
 	var s: Smithy = game.keepers.filter(func(k): return k is Smithy)[0]
 	var m: Merchant = game.keepers.filter(func(k): return k is Merchant)[0]
 	check("longe, a forja descansa", not s.smith.visible and not s.inner.visible)
