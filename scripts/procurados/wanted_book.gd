@@ -1,8 +1,9 @@
 class_name WantedBook
 extends Control
-## O Livro dos Procurados na tela: capa de couro vinho, papel marfim e tinta. Deitado,
-## o indice fica na folha esquerda e a ficha na direita; em tela estreita, uma folha
-## por vez. Um toque no papel vira a pagina. O jogo fica parado.
+## O Livro dos Procurados na tela: capa de couro vinho, papel marfim e tinta. Cada
+## ficha diz so os crimes, os atributos e a recompensa; nunca onde a pessoa esta.
+## Deitado, o indice fica na folha esquerda; em tela estreita, uma folha por vez.
+## Um toque no papel vira a pagina. O jogo fica parado.
 
 signal closed
 
@@ -14,8 +15,8 @@ const WINE := Color(0.4, 0.055, 0.085)
 const DIR := "res://assets/ui/procurados/"
 const TALK := [["Oficial", "O que você olha primeiro?"], ["Herói", "O rosto."], ["Oficial", "Olhe o verso. O selo da guarda deixa dois cortes. Se o papel estiver inteiro, alguém quer usar a sua espada."]]
 const DOUBT := [["Herói", "Quanto tempo faz que isso está aqui?"], ["Oficial", "Tempo suficiente para alguém levar uma cópia."]]
-const STATE := {"reservado": "Reservado", "publicado": "Publicado", "investigando": "Em investigação", "prova": "Prova encontrada", "identificado": "Identificado", "rendido": "Rendido", "custodia": "Sob custódia", "morte": "Morte comprovada", "registrado": "Registrado"}
-const ASK := "A investigar"
+const STATE := {"reservado": "Reservado", "solto": "À solta", "cacando": "Está caçando você"}
+const TOUCH := 88.0  # um dedo (48 dp) na tela de 720 linhas
 
 var game: Game
 var where := "bolso"  # quadro, mesa ou bolso
@@ -23,9 +24,8 @@ var guard := false  # o oficial esta na mesa
 var page := "LP01"
 var said := 0  # fala da apresentacao
 var compared := false
-var result := {}  # a entrega que acabou de acontecer
-var asked := false
 var narrow := false
+var zoom := 1.0  # tela em pe: tudo cresce junto
 var listing := false
 var back: ColorRect
 var cover: Cover
@@ -55,13 +55,13 @@ class Cover:
 	func _ready() -> void:
 		var n := FastNoiseLite.new()
 		n.seed = 4
-		n.frequency = 0.012
+		n.frequency = 0.008
 		n.fractal_octaves = 5
+		var tile := n.get_seamless_image(256, 256)  # emenda sem costura
 		var im := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 		for y in 256:
 			for x in 256:
-				var v := n.get_noise_2d(x, y)
-				im.set_pixel(x, y, Color(0.45, 0.3, 0.14, clampf(0.1 + v * 0.36, 0.0, 0.3)))
+				im.set_pixel(x, y, Color(0.45, 0.3, 0.14, 0.17 * smoothstep(0.35, 1.0, tile.get_pixel(x, y).r)))
 		speck = ImageTexture.create_from_image(im)
 
 	func _draw() -> void:
@@ -143,6 +143,7 @@ class Marks:
 	var n := 0
 
 	func _draw() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * size.y / 30.0)
 		for i in 5:
 			var x := 4.0 + i * 25.0
 			var p := PackedVector2Array([Vector2(x + 7, 3), Vector2(x + 15, 5), Vector2(x + 10, 21), Vector2(x + 1, 25)])
@@ -165,27 +166,17 @@ class Sign:
 			"reservado":  # cadeado
 				draw_rect(Rect2(c + Vector2(-8, -1), Vector2(16, 12)), tint)
 				draw_arc(c + Vector2(0, -2), 5.5, PI, TAU, 12, tint, 2.6, true)
-			"publicado":  # folha com prego
+			"solto":  # folha com prego
 				draw_rect(Rect2(c + Vector2(-7, -9), Vector2(14, 19)), tint, false, 2.0)
 				draw_circle(c + Vector2(0, -7), 2.6, tint)
-			"investigando":  # lupa
-				draw_arc(c + Vector2(-2, -2), 6.5, 0, TAU, 20, tint, 2.4, true)
-				draw_line(c + Vector2(3, 3), c + Vector2(10, 10), tint, 3.4, true)
-			"prova":  # folha escrita
-				draw_rect(Rect2(c + Vector2(-8, -10), Vector2(16, 20)), tint, false, 2.0)
-				for i in 3:
-					draw_line(c + Vector2(-4, -4 + i * 5), c + Vector2(4, -4 + i * 5), tint, 1.8)
-			"identificado":  # olho
+			"cacando":  # olho aberto
 				draw_arc(c + Vector2(0, 6), 12, -PI * 0.83, -PI * 0.17, 14, tint, 2.2, true)
 				draw_arc(c + Vector2(0, -6), 12, PI * 0.17, PI * 0.83, 14, tint, 2.2, true)
 				draw_circle(c, 3.6, tint)
-			"rendido", "custodia":  # corda com no
-				draw_arc(c + Vector2(-5, 0), 5.5, 0, TAU, 16, tint, 2.6, true)
-				draw_arc(c + Vector2(6, 0), 5.5, 0, TAU, 16, tint, 2.6, true)
-			"morte":  # espada para baixo
+			"morto":  # espada para baixo
 				draw_line(c + Vector2(0, -10), c + Vector2(0, 11), tint, 2.8, true)
 				draw_line(c + Vector2(-6, -5), c + Vector2(6, -5), tint, 2.8, true)
-			_:  # registrado: visto
+			_:  # preso: visto
 				draw_polyline(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(-2, 7), c + Vector2(9, -8)]), tint, 3.4, true)
 
 
@@ -260,19 +251,13 @@ func _ready() -> void:
 func open(from: String, officer := false) -> void:
 	where = from
 	guard = officer
-	result = {}
-	asked = false
 	compared = Wanted.turned
 	listing = false
 	if not Wanted.told:
 		page = "selo"
 		said = 0
-	elif where == "mesa" and not Wanted.waiting().is_empty():
-		page = Wanted.waiting()[0]
 	elif where == "mesa" and Wanted.sheet == "encontrada":
 		page = "avulsa"
-	elif Wanted.tracked != "":
-		page = Wanted.tracked
 	elif not page in Wanted.ORDER or page == "":
 		page = _first()
 	game.quiet(true, self)
@@ -284,7 +269,7 @@ func open(from: String, officer := false) -> void:
 
 func _first() -> String:
 	for id: String in Wanted.ORDER:
-		if Wanted.published(id) and not Wanted.registered(id):
+		if Wanted.open(id):
 			return id
 	return "LP01"
 
@@ -340,8 +325,6 @@ func pages() -> Array:
 
 func go(to: String, way := 1.0) -> void:
 	page = to
-	result = {}
-	asked = false
 	listing = false
 	game.sound.sfx.ui("cloth")
 	build()
@@ -357,14 +340,12 @@ func turn(way: int) -> void:
 	if page == "selo":
 		_next_line()
 		return
-	if not result.is_empty():
-		return
 	var l := pages()
 	go(l[posmod(l.find(page) + way, l.size())], 1.0 if way > 0 else -1.0)
 
 
 func px(n: int) -> int:
-	return roundi(n * (1.3 if Wanted.large else 1.0))
+	return roundi(n * zoom * (1.3 if Wanted.large else 1.0))
 
 
 func build() -> void:
@@ -376,7 +357,8 @@ func build() -> void:
 	var sr := 24.0 + game.controls._safe_right
 	var room := Rect2(sl, 22, size.x - sl - sr, size.y - 44)
 	narrow = room.size.x < 900.0 or room.size.x < room.size.y * 1.15
-	var w := minf(room.size.x, 660.0 if narrow else 1260.0) - 34
+	zoom = 1.55 if size.y > size.x else 1.0
+	var w := minf(room.size.x, maxf(660.0, room.size.y * 0.62) if narrow else 1260.0) - 34
 	var r := Rect2(room.position.x + (room.size.x - w) / 2, room.position.y + 15, w, room.size.y - 30)
 	if narrow:
 		cover.pages = [r]
@@ -421,9 +403,9 @@ func _button(id: String, what: String, act: Callable, main := false, wide := 0.0
 	b.text = what
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	b.custom_minimum_size = Vector2(wide, 68)
+	b.custom_minimum_size = Vector2(wide, TOUCH * zoom)
 	b.add_theme_font_override("font", bold)
-	b.add_theme_font_size_override("font_size", px(22) if px(22) < 28 else 27)
+	b.add_theme_font_size_override("font_size", px(22) if not Wanted.large else roundi(26 * zoom))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for s in ["normal", "hover", "pressed", "disabled"]:
 		var x := StyleBoxFlat.new()
@@ -477,8 +459,8 @@ func _foot(page_: Control) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.name = "Rodape"
 	h.add_theme_constant_override("separation", 10)
-	h.position = Vector2(26, page_.size.y - 80)
-	h.size = Vector2(page_.size.x - 52, 68)
+	h.position = Vector2(26, page_.size.y - TOUCH * zoom - 12)
+	h.size = Vector2(page_.size.x - 52, TOUCH * zoom)
 	page_.add_child(h)
 	return h
 
@@ -486,10 +468,10 @@ func _foot(page_: Control) -> HBoxContainer:
 # ------------------------------------------------------------------ indice
 
 func _index() -> void:
-	var c := _column(left, 78, -1)
+	var c := _column(left, TOUCH * zoom + 10, -1)
 	c.add_theme_constant_override("separation", 5)
 	c.add_child(_text("Livro dos Procurados", 32, INK, title))
-	c.add_child(_text("%s   %d de 6 registrados" % [Wanted.TITLE + "." if Wanted.all_done() else "Guarda de Bellavalle.", Wanted.count()], 18, FADED))
+	c.add_child(_text("%s   %d de 6 vencidos" % [Wanted.TITLE + "." if Wanted.all_done() else "Guarda de Bellavalle.", Wanted.count()], 18, FADED))
 	for id: String in Wanted.ORDER:
 		c.add_child(_row(id))
 	var l := pages()
@@ -500,15 +482,25 @@ func _index() -> void:
 			if page == extra[0]:
 				_mark(b)
 			c.add_child(b)
+	var here := c.find_child("*_" + page, true, false) as Control
+	if here:  # a linha aberta fica a vista
+		_reveal(here)
 	var h := _foot(left)
-	h.add_child(_button("Fechar", "Fechar", close, false, 118))
+	h.add_child(_button("Fechar", "Fechar", close, false, 118 * zoom))
 	h.add_child(_button("Letra", "Letra menor" if Wanted.large else "Letra maior", func() -> void:
 		Wanted.large = not Wanted.large
-		build(), false, 150))
+		build(), false, 150 * zoom))
 	if narrow:
 		h.add_child(_button("Voltar", "Ver ficha", func() -> void:
 			listing = false
-			build(), true, 130))
+			build(), true, 130 * zoom))
+
+
+func _reveal(b: Control) -> void:
+	await get_tree().process_frame  # o papel precisa se arrumar antes de rolar
+	await get_tree().process_frame
+	if is_instance_valid(b) and b.is_inside_tree():
+		(b.get_parent().get_parent() as ScrollContainer).ensure_control_visible(b)
 
 
 func _mark(b: Button) -> void:
@@ -525,29 +517,25 @@ func _row(id: String) -> Button:
 	var st := Wanted.stage(id)
 	var shut := st == "reservado"
 	var b := _button("Ficha_" + id, "", go.bind(id))
-	b.custom_minimum_size.y = 68 if not Wanted.large else 80
 	if page == id:
 		_mark(b)
 	var g := _text(c["grade"], 32, WINE, title, false)
-	g.position = Vector2(16, 12)
+	g.position = Vector2(16, 20) * zoom
 	b.add_child(g)
 	var n := _text("Ficha fechada" if shut else c["name"], 23, FADED if shut else INK, bold, false)
-	n.position = Vector2(56, 5)
+	n.position = Vector2(58, 12 if not Wanted.large else 4) * zoom
 	b.add_child(n)
 	var i := Sign.new()
 	i.what = st
-	i.tint = FADED if shut else INK
-	i.position = Vector2(54, 36 if not Wanted.large else 42)
+	i.tint = FADED if shut else (WINE if st == "cacando" else INK)
+	i.position = Vector2(56, 46) * zoom
+	i.scale = Vector2.ONE * zoom
 	i.size = Vector2(26, 26)
 	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(i)
-	var end: String = STATE[st]
-	if Wanted.registered(id):
-		end = _fate(id) + " e pago"
-	elif Wanted.tracked == id:
-		end += ". Acompanhando"
+	var end: String = _fate(id) + ". Pago" if Wanted.ended(id) else STATE[st]
 	var t := _text(end, 18, FADED, body, false)
-	t.position = Vector2(86, 36 if not Wanted.large else 42)
+	t.position = Vector2(90, 45) * zoom
 	b.add_child(t)
 	for x: Label in [g, n, t]:
 		x.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -570,10 +558,8 @@ func _leaf() -> void:
 	if narrow:
 		foot.add_child(_button("Indice", "Índice", func() -> void:
 			listing = true
-			build(), false, 100))
-	if not result.is_empty():
-		_delivered(foot)
-	elif page == "selo":
+			build(), false, 100 * zoom))
+	if page == "selo":
 		_lesson(foot)
 	elif page == "avulsa":
 		_loose(foot)
@@ -594,8 +580,8 @@ func _space(foot: HBoxContainer) -> void:
 
 func _arrows(foot: HBoxContainer) -> void:
 	_space(foot)
-	foot.add_child(_button("Anterior", "‹", turn.bind(-1), false, 68))
-	foot.add_child(_button("Proxima", "›", turn.bind(1), false, 68))
+	foot.add_child(_button("Anterior", "‹", turn.bind(-1), false, TOUCH * zoom))
+	foot.add_child(_button("Proxima", "›", turn.bind(1), false, TOUCH * zoom))
 
 
 func _fact(col: Container, head: String, what: String) -> void:
@@ -607,7 +593,7 @@ func _fact(col: Container, head: String, what: String) -> void:
 	a.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	a.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	h.add_child(a)
-	h.add_child(_text(what, 20, FADED if what == ASK else INK))
+	h.add_child(_text(what, 20, INK))
 	col.add_child(h)
 
 
@@ -645,7 +631,7 @@ func _stamp(on: Control, text: String, at: Vector2, tilt := -0.12) -> void:
 
 func _sheet(id: String, foot: HBoxContainer) -> void:
 	var c: Dictionary = Wanted.CASES[id]
-	var col := _column(right, 78, 1)
+	var col := _column(right, foot.size.y + 10, 1)
 	var st := Wanted.stage(id)
 	if st == "reservado":  # so o grau e o requisito
 		col.add_child(_text("Ordem de grau " + c["grade"], 38, INK, title))
@@ -658,160 +644,75 @@ func _sheet(id: String, foot: HBoxContainer) -> void:
 		lock.custom_minimum_size = Vector2(30, 26)
 		lock.mouse_filter = Control.MOUSE_FILTER_PASS
 		col.add_child(lock)
-		if SaveGame.path == SaveGame.HUNTED:
-			foot.add_child(_button("Testar", "Testar", func() -> void:
-				close()
-				game.wanted.rehearse(id), false, 90))
+		_tests(id, foot)
 		_arrows(foot)
 		return
-	var known := Wanted.identified(id)
-	var seen: Array = Wanted.of(id)["seen"]
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_PASS
-	top.add_theme_constant_override("separation", 18)
+	top.add_theme_constant_override("separation", 22)
 	col.add_child(top)
-	var pic := _picture(portrait(id), Vector2(236, 295))
+	var pic := _picture(portrait(id), Vector2(188, 235) * zoom)
 	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top.add_child(pic)
-	var facts := VBoxContainer.new()
-	facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	facts.mouse_filter = Control.MOUSE_FILTER_PASS
-	facts.add_theme_constant_override("separation", 4)
-	top.add_child(facts)
-	facts.add_child(_text(c["name"], 40, INK, title))
-	facts.add_child(_text("%s. Grau %s" % [c["nick"], c["grade"]], 22, WINE, bold))
-	_fact(facts, "Motivo", c["kind"])
-	_fact(facts, "Lugar", c["spot"] if Wanted.hinted(id) else c["area"])
-	_fact(facts, "Hora", Wanted.WINDOWS[c["window"]]["name"])
-	_fact(facts, "Paga", "%d moedas. Entregue %s: %d" % [c["pay"], "viva" if _woman(id) else "vivo", Wanted.pay(id, true)])
-	_fact(facts, "Prêmio", Wanted.PRIZES[c["prize"]][0])
-	if Wanted.registered(id):
-		_stamp(pic, _fate(id), Vector2(20, 180))
-		_stamp(pic, "Pago", Vector2(50, 236), 0.07)
-	elif Wanted.ended(id):
-		_stamp(pic, _fate(id), Vector2(20, 210))
-	# a proxima acao, numa linha
-	var next := PanelContainer.new()
-	next.mouse_filter = Control.MOUSE_FILTER_PASS
-	var x := StyleBoxFlat.new()
-	x.bg_color = Color(0.45, 0.2, 0.08, 0.13)
-	x.border_color = WINE
-	x.border_width_left = 5
-	x.set_content_margin_all(10)
-	x.content_margin_left = 16
-	next.add_theme_stylebox_override("panel", x)
-	next.add_child(_text(Wanted.step(id), 22, INK, bold))
-	col.add_child(next)
-	_head(col, "O caso")
-	col.add_child(_text(c["crime"], 20))
-	_fact(col, "Aparência", c["look"] if Wanted.hinted(id) else ASK)
-	_fact(col, "Sinal", ("Procure quem " + c["sign"] + ".") if Wanted.knows(id, "prova") else ASK)
-	_head(col, "Pistas")
-	_clues(id, col)
-	_head(col, "Atributos de luta")
-	if known:
-		var grid := GridContainer.new()
-		grid.columns = 2 if narrow or Wanted.large else 4
-		grid.mouse_filter = Control.MOUSE_FILTER_PASS
-		grid.add_theme_constant_override("h_separation", 14)
-		for i in 4:
-			if grid.columns == 4 and i % 2 == 0 and i > 0:
-				pass
-			grid.add_child(_text(Wanted.STATS[i], 20, INK, bold, false))
-			var m := Marks.new()
-			m.name = "Marcas" + str(i)
-			m.n = c["stats"][i]
-			m.custom_minimum_size = Vector2(132, 30)
-			m.mouse_filter = Control.MOUSE_FILTER_PASS
-			grid.add_child(m)
-		col.add_child(grid)
-	else:
-		col.add_child(_text(ASK, 20, FADED))
-	_head(col, "Arma e golpes")
-	if known or not seen.is_empty():
-		col.add_child(_picture(load(DIR + "arma_%s.webp" % id.to_lower()), Vector2(300, 118)))
-		_fact(col, "Arma", c["weapon"])
-	else:
-		_fact(col, "Arma", ASK)
-	for m: String in c["moves"]:
-		_fact(col, "Golpe", c["moves"][m] if m in seen else ASK)
-	_fact(col, "Conselho", c["tip"] if known else ASK)
-	if Wanted.registered(id):
-		_head(col, "Depois")
-		col.add_child(_text(c["after"], 20))
-	# botoes: o que faz sentido agora
-	if where == "mesa" and Wanted.ended(id) and not Wanted.registered(id):
-		foot.add_child(_button("Apresentar", "Apresentar à guarda", _deliver.bind(id), true))
-	elif where == "mesa" and c["prize"] in Wanted.held:
-		foot.add_child(_button("Retirar", "Retirar o prêmio", _take.bind(c["prize"]), true))
-	elif not Wanted.registered(id):
-		if Wanted.tracked == id:
-			var on: bool = Wanted.pointing
-			foot.add_child(_button("Regiao", "Esconder seta" if on else "Mostrar região", func() -> void:
-				Wanted.pointing = not Wanted.pointing
-				build(), not on))
-		else:
-			foot.add_child(_button("Acompanhar", "Acompanhar", func() -> void:
-				Wanted.track(id)
-				game.sound.sfx.ui("ui_accept")
-				build(), true))
-	if SaveGame.path == SaveGame.HUNTED:  # arquivo de teste: pula direto para o encontro
-		foot.add_child(_button("Testar", "Testar", func() -> void:
-			close()
-			game.wanted.rehearse(id), false, 90))
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.mouse_filter = Control.MOUSE_FILTER_PASS
+	side.add_theme_constant_override("separation", 5)
+	top.add_child(side)
+	side.add_child(_text(c["name"], 40, INK, title))
+	side.add_child(_text("%s. Grau %s" % [c["nick"], c["grade"]], 22, WINE, bold))
+	_head(side, "Recompensa")
+	var o := "a" if _woman(id) else "o"
+	_fact(side, "Moedas", "%d pres%s, %d mort%s" % [Wanted.pay(id, true), o, Wanted.pay(id, false), o])
+	_fact(side, "Prêmio", Wanted.PRIZES[c["prize"]][0])
+	if Wanted.ended(id):
+		_stamp(pic, _fate(id), Vector2(0, 122) * zoom)
+		_stamp(pic, "Pago", Vector2(8, 174) * zoom, 0.07)
+	elif st == "cacando":
+		side.add_child(_text("Está caçando você", 21, WINE, bold))
+	_head(col, "Crimes")
+	for t: String in c["crimes"]:
+		col.add_child(_text("•  " + t, 21))
+	_head(col, "Atributos")
+	var grid := GridContainer.new()
+	grid.columns = 2 if narrow or Wanted.large else 4
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 8)
+	for i in 4:
+		grid.add_child(_text(Wanted.STATS[i], 21, INK, bold, false))
+		var m := Marks.new()
+		m.name = "Marcas" + str(i)
+		m.n = c["stats"][i]
+		m.custom_minimum_size = Vector2(132, 30) * zoom
+		m.mouse_filter = Control.MOUSE_FILTER_PASS
+		grid.add_child(m)
+	col.add_child(grid)
+	_tests(id, foot)
 	_arrows(foot)
 
 
-func _clues(id: String, col: Container) -> void:
-	var c: Dictionary = Wanted.CASES[id]
-	var any := false
-	if Wanted.knows(id, "confissao"):
-		var by := ""
-		for o: String in Wanted.ORDER:
-			if Wanted.CASES[o]["next"] == id:
-				by = Wanted.CASES[o]["name"]
-		col.add_child(_text("%s confessou: “%s”" % [by, _confession(id)], 20))
-		any = true
-	if Wanted.knows(id, "fala"):
-		col.add_child(_text("%s: “%s”" % [c["talk"][0], c["talk"][1]], 20))
-		any = true
-	if Wanted.knows(id, "alt"):
-		col.add_child(_text(c["alt"], 20))
-		any = true
-	elif Wanted.HALVES.has(id):
-		for h: String in Wanted.HALVES[id]:
-			if Wanted.got.has(id + "." + h):
-				for k: Array in WantedScene.CLUES:
-					if k[0] == id and k[1] == h:
-						col.add_child(_text(k[6], 20))
-						any = true
-	if Wanted.knows(id, "prova"):
-		_fact(col, "Prova", c["proof"])
-	elif not Wanted.ended(id):
-		_fact(col, "Prova", ASK)
-		if any:
-			col.add_child(_text(c["where"]["prova"], 20, FADED))
-		else:
-			col.add_child(_text(c["where"]["fala"], 20, FADED))
-			col.add_child(_text("Ou: " + c["where"]["alt"], 20, FADED))
-
-
-## Quem confessou sobre este caso foi o anterior.
-func _confession(id: String) -> String:
-	for o: String in Wanted.ORDER:
-		if Wanted.CASES[o]["next"] == id:
-			return Wanted.CASES[o]["confess"]
-	return ""
+## So no arquivo de teste: chama a pessoa, ou a emboscada dela, sem esperar o sorteio.
+func _tests(id: String, foot: HBoxContainer) -> void:
+	if SaveGame.path != SaveGame.HUNTED:
+		return
+	foot.add_child(_button("Testar", "Testar", func() -> void:
+		close()
+		game.wanted.rehearse(id), false, 90 * zoom))
+	if Wanted.CASES[id]["danger"]:
+		foot.add_child(_button("Emboscada", "Emboscada", func() -> void:
+			close()
+			game.wanted.rehearse(id, true), false, 120 * zoom))
 
 
 # ------------------------------------------------------------------ a primeira licao
 
 func _lesson(foot: HBoxContainer) -> void:
-	var col := _column(right, 78, 1)
+	var col := _column(right, foot.size.y + 10, 1)
 	col.add_child(_text("O verso do papel", 34, INK, title))
 	var s := Seal.new()
 	s.name = "Selo"
-	s.custom_minimum_size = Vector2(300, 250)
+	s.custom_minimum_size = Vector2(300, 196) * zoom
 	s.mouse_filter = Control.MOUSE_FILTER_PASS
 	col.add_child(s)
 	if guard:
@@ -820,12 +721,13 @@ func _lesson(foot: HBoxContainer) -> void:
 	else:
 		col.add_child(_text("O oficial não está. Um bilhete na primeira folha ensina:", 20, FADED))
 		col.add_child(_text(Wanted.RULE, 23))
+	_to_end(col)
 	_space(foot)
 	if guard and said < TALK.size() - 1:
 		foot.add_child(_button("Pular", "Pular", func() -> void:
 			_learned()
-			go("LP01"), false, 110))
-		foot.add_child(_button("Continuar", "Continuar", _next_line, true, 170))
+			go("LP01"), false, 110 * zoom))
+		foot.add_child(_button("Continuar", "Continuar", _next_line, true, 170 * zoom))
 	else:
 		foot.add_child(_button("Continuar", "Levar a cópia de bolso", _next_line, true))
 
@@ -833,6 +735,13 @@ func _lesson(foot: HBoxContainer) -> void:
 func _say(col: Container, l: Array) -> void:
 	col.add_child(_text(l[0], 18, WINE, bold))
 	col.add_child(_text(l[1], 23))
+
+
+func _to_end(col: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(col):
+		(col.get_parent() as ScrollContainer).scroll_vertical = 9999
 
 
 func _next_line() -> void:
@@ -846,25 +755,19 @@ func _next_line() -> void:
 
 
 func _rules(foot: HBoxContainer) -> void:
-	var col := _column(right, 78, 1)
+	var col := _column(right, foot.size.y + 10, 1)
 	col.add_child(_text("Regras da guarda", 34, INK, title))
 	var s := Seal.new()
 	s.custom_minimum_size = Vector2(300, 190)
 	s.mouse_filter = Control.MOUSE_FILTER_PASS
 	col.add_child(s)
-	for t: String in [Wanted.RULE, "Primeiro uma pista, depois a prova. Com a prova, olhe o gesto da pessoa por um instante, ou chegue perto e toque em Observar.", "Conter: o último golpe não mata. A pessoa se ajoelha e você prende. Vale 150% do valor.", "Combate livre: se ela morrer, vale só o valor-base.", "Quem escapa volta no próximo horário. As provas continuam aqui.", "Traga o recibo à mesa da prefeitura. O livro está sempre aberto, mesmo sem o oficial."]:
+	for t: String in [Wanted.RULE, "Ninguém sabe onde eles estão. Cada um aparece em qualquer lugar e não fica parado. Olhe bem o rosto de quem cruza o seu caminho.", "Quando a pessoa estiver quase vencida, chegue perto e toque em Prender. A missão se completa ali mesmo.", "Quem é preso vale 150%. Se continuar batendo, a pessoa morre e vale só o valor-base.", "Os de grau B, A e S atacam primeiro. Se você não os vencer, eles vão caçar você."]:
 		col.add_child(_text("•  " + t, 21))
-	if not Wanted.held.is_empty():
-		_head(col, "Prêmios reservados na mesa")
-		for p: String in Wanted.held:
-			col.add_child(_text(Wanted.PRIZES[p][0], 21, INK, bold))
-			if where == "mesa":
-				col.add_child(_button("Retirar_" + p, "Retirar", _take.bind(p), true))
 	_arrows(foot)
 
 
 func _reserved(foot: HBoxContainer) -> void:
-	var col := _column(right, 78, 1)
+	var col := _column(right, foot.size.y + 10, 1)
 	col.add_child(_text("Ordens reservadas", 34, INK, title))
 	col.add_child(_text("Só para leitura. Estes casos seguem outro caminho e a guarda não paga por eles.", 20, FADED))
 	for r: Array in Wanted.reserved():
@@ -877,18 +780,33 @@ func _reserved(foot: HBoxContainer) -> void:
 # ------------------------------------------------------------------ a folha avulsa
 
 func _loose(foot: HBoxContainer) -> void:
-	var col := _column(right, 78, 1)
+	var col := _column(right, foot.size.y + 10, 1)
 	if not compared:
-		if not Wanted.turned:  # a frente
-			for t: Array in [["PROCURADO", 40, title], ["", 0, null], ["O SAMURAI DE BELLAVALLE", 25, bold], ["TRAZER COM VIDA", 27, title], ["Entregar também o livro. Sem abri-lo.", 21, body], ["500 moedas", 26, bold]]:
+		if not Wanted.turned:  # a frente: o cartaz e, ao lado, a conversa
+			var row := HBoxContainer.new()
+			row.mouse_filter = Control.MOUSE_FILTER_PASS
+			row.add_theme_constant_override("separation", 26)
+			col.add_child(row)
+			var sheet_ := VBoxContainer.new()
+			sheet_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sheet_.size_flags_stretch_ratio = 1.35
+			sheet_.mouse_filter = Control.MOUSE_FILTER_PASS
+			sheet_.add_theme_constant_override("separation", 2)
+			row.add_child(sheet_)
+			for t: Array in [["PROCURADO", 38, title], ["", 0, null], ["O SAMURAI DE BELLAVALLE", 22, bold], ["TRAZER COM VIDA", 26, title], ["Entregar também o livro. Sem abri-lo.", 20, body], ["500 moedas", 24, bold]]:
 				if t[0] == "":
-					col.add_child(_picture(portrait("heroi"), Vector2(200, 214)))
+					sheet_.add_child(_picture(portrait("heroi"), Vector2(200, 232) * zoom))
 					continue
 				var l := _text(t[0], t[1], INK, t[2])
 				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				col.add_child(l)
+				sheet_.add_child(l)
+			var words := VBoxContainer.new()
+			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			words.alignment = BoxContainer.ALIGNMENT_CENTER
+			words.mouse_filter = Control.MOUSE_FILTER_PASS
+			row.add_child(words)
 			for d: Array in DOUBT:
-				_say(col, d)
+				_say(words, d)
 			foot.add_child(_button("Virar", "Virar a folha", func() -> void:
 				Wanted.turned = true
 				go("avulsa"), true))
@@ -947,75 +865,6 @@ func _verify() -> void:
 	build()
 
 
-# ------------------------------------------------------------------ entrega
-
 func _save() -> void:
 	SaveGame.write(game.snapshot())
 	Game.saved_at = Game.played
-
-
-## Paga, premia e anota de uma vez, e so depois mostra. Repetir nao paga de novo.
-func _deliver(id: String) -> void:
-	var before := Wanted.sheet
-	var r := Wanted.register(id)
-	if r.is_empty():
-		return
-	if Wanted.all_done():
-		Wanted.archive()
-	_save()
-	game.show_coins()
-	game.sound.sfx.ui("ui_equip")
-	result = r
-	result["avulsa"] = before == "" and Wanted.sheet == "encontrada"
-	asked = false
-	build()
-
-
-func _delivered(foot: HBoxContainer) -> void:
-	var id: String = result["id"]
-	var c: Dictionary = Wanted.CASES[id]
-	var col := _column(right, 78, 1)
-	col.add_child(_text("Caso registrado", 34, INK, title))
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_PASS
-	top.add_theme_constant_override("separation", 18)
-	col.add_child(top)
-	var pic := _picture(portrait(id), Vector2(170, 212))
-	top.add_child(pic)
-	_stamp(pic, _fate(id), Vector2(-10, 120))
-	_stamp(pic, "Pago", Vector2(6, 168), 0.07)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.mouse_filter = Control.MOUSE_FILTER_PASS
-	top.add_child(v)
-	v.add_child(_text("%s, %s" % [c["name"], c["nick"]], 25, INK, bold))
-	_fact(v, "Prova", c["proof"].get_slice(".", 0) + ".")
-	_fact(v, "Valor", "%d moedas" % result["coins"])
-	_fact(v, "Prêmio", Wanted.PRIZES[c["prize"]][0])
-	v.add_child(_text(Wanted.PRIZES[c["prize"]][1], 19, FADED))
-	if result["alive"]:
-		if asked:
-			_say(col, [c["name"], c["confess"]])
-	if Wanted.all_done():
-		_head(col, Wanted.TITLE)
-		col.add_child(_text("A guarda escreve este nome na capa do seu livro. A matriz vai para a parede e a falsa ordem, para o arquivo.", 21))
-		if Wanted.all_alive():
-			_say(col, ["Oficial", "Os seis estão vivos. São seis testemunhas que podem responder por cada acusação."])
-	if result["alive"] and not asked:
-		foot.add_child(_button("Perguntar", "Quem mais estava envolvido?", func() -> void:
-			asked = true
-			build()))
-	if c["prize"] in Wanted.held:
-		foot.add_child(_button("Retirar", "Retirar o prêmio", _take.bind(c["prize"]), true))
-	else:
-		_space(foot)
-		foot.add_child(_button("Seguir", "Continuar", func() -> void:
-			var loose: bool = result["avulsa"]
-			go("avulsa" if loose else (Wanted.waiting()[0] if not Wanted.waiting().is_empty() else _first())), true))
-
-
-func _take(prize: String) -> void:
-	if Wanted.take(prize):
-		_save()
-		game.sound.sfx.ui("ui_equip")
-	build()

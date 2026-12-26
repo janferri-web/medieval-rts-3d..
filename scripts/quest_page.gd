@@ -80,7 +80,7 @@ func _wrap(text: String, px: int, color: Color) -> Label:
 
 ## Copia de bolso do Livro dos Procurados.
 func _wanted() -> void:
-	if inv.game.wanted == null or not (Wanted.opened or not Wanted.got.is_empty()):
+	if inv.game.wanted == null or not Wanted.opened:
 		return
 	var row := HBoxContainer.new()
 	row.name = "Procurados"
@@ -91,8 +91,8 @@ func _wanted() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
 	col.add_child(inv.label("Livro dos Procurados", 32, Inventory.PAPER, inv.title))
-	var t := Wanted.tracked
-	col.add_child(_wrap(("%s. %s" % [Wanted.CASES[t]["name"], Wanted.step(t)] if t != "" else "%d de 6 ordens registradas." % Wanted.count()) if Wanted.opened else "Você guardou um indício. Procure o quadro da prefeitura, sob a torre do relógio.", 21, Color(0.78, 0.84, 0.95)))
+	var who := Wanted.hunters()
+	col.add_child(_wrap("%d de 6 vencidos.%s" % [Wanted.count(), " %s está caçando você." % Wanted.CASES[who[0]]["name"] if not who.is_empty() else ""], 21, Color(0.78, 0.84, 0.95)))
 	if Wanted.opened:
 		var b := Button.new()
 		b.name = "AbrirLivro"

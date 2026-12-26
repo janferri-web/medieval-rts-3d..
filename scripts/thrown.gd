@@ -130,6 +130,8 @@ func _fly(delta: float) -> void:
 	# parede / chao
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(from, to + vel.normalized() * 0.05, 1)
+	if state == "voo" and is_instance_valid(prey):
+		q.exclude = [prey.get_rid()]  # o corpo dele nao e parede: quem decide e o _strike
 	var hit := space.intersect_ray(q)
 	if not hit.is_empty() or to.y < 0.02:
 		var p: Vector3 = hit["position"] if not hit.is_empty() else Vector3(to.x, 0.0, to.z)

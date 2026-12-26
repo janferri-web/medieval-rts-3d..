@@ -103,8 +103,8 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 	box.add_child(b)
 
 
-## Livro na mao, tudo liberado, num jogo salvo a parte: cada ficha ganha um botao
-## Testar, que leva direto ao encontro.
+## Livro na mao, tudo liberado, num jogo salvo a parte: cada ficha ganha os
+## botoes Testar e Emboscada.
 func _hunted() -> void:
 	SaveGame.path = SaveGame.HUNTED
 	if SaveGame.restore():
@@ -117,7 +117,6 @@ func _hunted() -> void:
 	Quests.guide = ""
 	Wanted.told = true
 	Wanted.open_book()
-	Wanted.track("LP01")
 
 
 ## Dia da primeira edicao, na mesa do escrivao, sabendo tudo e com moedas, num jogo

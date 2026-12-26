@@ -1,11 +1,12 @@
 class_name WantedTarget
 extends Enemy
-## Um procurado em pessoa. Antes de ser abordado cuida da vida dele (e nao pode ser
-## ferido); depois luta, foge ou se rende, cada um do seu jeito. Quem o poe e tira
-## de cena, e quem guarda o que aconteceu, e a WantedScene.
+## Um procurado em pessoa. Antes da luta anda por ali (e nao pode ser ferido); depois
+## luta do seu jeito. Quase vencido, pode ser preso. Quem o poe e tira de cena e a
+## WantedScene.
 
 signal lost  # escapou de vez
 signal stepped(at: Vector3, yaw: float)  # pisou (so quem tem peso marca a farinha)
+signal cornered  # quase vencido: ja da para prender
 signal copied(at: Array)  # o Copista fez imagens nestes pontos
 
 enum Act { CALM, SIGN, FIGHT, LOOK, RUN, ROOF, TAP, DRAW, LOOSE, PREP, INK, LEAVE, KNEEL }
@@ -28,42 +29,41 @@ const HANDS := {
 	"c_cruz2": {"anim": "Sword_Regular_B", "speed": 1.05, "reach": 1.7, "damage": 11.0, "knock": false, "lunge": 0.7, "next": ""},
 	"c_investida": {"anim": "Sword_Dash", "speed": 1.05, "reach": 1.9, "range": 7.0, "min": 2.0, "damage": 18.0, "knock": false, "lunge": 4.2, "lunge_t": 0.34, "end": 1.2, "pause": 0.6, "resume": 1.15, "next": ""},
 }
-## Vida, passo e golpes. "sign" = o gesto que o entrega.
+## Vida, passo e golpes. power = forca dos golpes. "sign" = o que faz parado.
 const BODY := {
-	"LP01": {"hp": 85.0, "speed": 2.3, "block": 0.1, "dodge": 0.15, "attacks": ["d_corte"], "cooldown": 1.1, "near": 1.4, "sign": "Interact"},
-	"LP02": {"hp": 100.0, "speed": 2.5, "block": 0.15, "dodge": 0.3, "attacks": ["l_toque", "l_giro"], "cooldown": 1.1, "near": 1.7, "sign": "Interact", "size": 0.95},
-	"LP03": {"hp": 140.0, "speed": 1.6, "block": 0.3, "dodge": 0.0, "attacks": ["b_golpe", "b_curto"], "cooldown": 1.5, "near": 1.5, "armor": 1.2, "sign": "Idle_Talking", "size": 1.04},
-	"LP04": {"hp": 110.0, "speed": 2.4, "block": 0.35, "dodge": 0.35, "attacks": ["v_vara"], "cooldown": 1.4, "near": 1.5, "sign": "Recolher"},
-	"LP05": {"hp": 190.0, "speed": 2.1, "block": 0.32, "dodge": 0.2, "attacks": ["p_nada", "r_corte"], "cooldown": 1.3, "near": 1.8, "sign": "Interact"},
-	"LP06": {"hp": 220.0, "speed": 2.5, "block": 0.25, "dodge": 0.25, "attacks": ["c_cruz"], "cooldown": 1.2, "near": 1.6, "sign": "Recolher"},
-}
-## Onde cada um fica e por onde foge (x, z). "roof" = [x, z, altura do telhado].
-const WAY := {
-	"LP01": {"home": Vector2(-37.6, -4.6), "face": Vector2(-36.5, -3.0), "legs": [Vector2(-45.5, -6.2), Vector2(-48.5, -11.8), Vector2(-56.4, -10.5)]},
-	"LP02": {"home": Vector2(61.2, -27.6), "face": Vector2(62, -30), "roof": Vector2(66.8, -24.0), "yard": Vector2(71.0, -31.0)},
-	"LP03": {"home": Vector2(7.2, -14.6), "face": Vector2(4.5, -13.6)},
-	"LP04": {"home": Vector2(77.0, 91.0), "face": Vector2(79.0, 93.0), "nests": [Vector2(70.0, 93.0), Vector2(83.0, 93.0)]},
-	"LP05": {"home": Vector2(58.0, -183.0), "face": Vector2(48.0, -176.0)},
-	"LP06": {"home": Vector2(-50.5, -5.6), "face": Vector2(-52.0, -4.6)},
+	"LP01": {"hp": 90.0, "speed": 2.3, "block": 0.1, "dodge": 0.15, "attacks": ["d_corte"], "cooldown": 1.1, "near": 1.4, "sign": "Interact"},
+	"LP02": {"hp": 120.0, "speed": 2.5, "block": 0.15, "dodge": 0.3, "attacks": ["l_toque", "l_giro"], "cooldown": 1.1, "near": 1.7, "sign": "Interact", "size": 0.95},
+	"LP03": {"hp": 160.0, "speed": 1.6, "block": 0.3, "dodge": 0.0, "attacks": ["b_golpe", "b_curto"], "cooldown": 1.5, "near": 1.5, "armor": 1.2, "sign": "Idle_Talking", "size": 1.04},
+	"LP04": {"power": 1.25, "hp": 190.0, "speed": 2.4, "block": 0.35, "dodge": 0.35, "attacks": ["v_vara"], "cooldown": 1.4, "near": 1.5, "sign": "Recolher"},
+	"LP05": {"power": 1.4, "hp": 300.0, "speed": 2.1, "block": 0.32, "dodge": 0.2, "attacks": ["p_nada", "r_corte"], "cooldown": 1.3, "near": 1.8, "sign": "Interact"},
+	"LP06": {"power": 1.55, "hp": 400.0, "speed": 2.5, "block": 0.25, "dodge": 0.25, "attacks": ["c_cruz"], "cooldown": 1.2, "near": 1.6, "sign": "Recolher"},
 }
 const FAR := 36.0  # mais longe que isso, na luta, perdeu o rastro
+const WEAK := 0.25  # abaixo disto da para prender
 
 var id := ""
 var act := Act.CALM
 var act_t := 0.0
-var contain := true  # Conter: o golpe fatal vira rendicao
+var known := false  # o heroi ja sabe quem e
+var known_t := 0.0
+var hunter := false  # veio atras do heroi
+var age := 0.0
+var stay := 150.0  # s ate ir embora sozinho
+var jam_t := 0.0  # correndo sem sair do lugar
+var jam_at := Vector3.ZERO
+var weak := false  # quase vencido
+var by_hand := false  # este dano veio de um golpe, nao do fogo
+var yard := Vector3.INF  # Lena: onde desce do telhado
+var view := 0.0  # para onde olha parado
 var leg := 0
 var cuts := 0
 var shield := false  # Bras: o broquel segura o que vem de frente
 var shield_n: Node3D
-var breaks := 0
 var taps := 0
 var shots := 0
-var nest := 0
 var bow: MountedArms.Bow
 var close := 0  # Vera: vezes seguidas em que perdeu a distancia
 var phase2 := false
-var shown := false  # Ren: ja viu a folha falsa
 var ink_cd := 0.0
 var inks := 0
 var open_t := 0.0  # guarda aberta depois da sequencia
@@ -75,7 +75,6 @@ var last_at := Vector3.ZERO
 var sign_wait := 2.0
 var foot := 1.0
 var arriving := false
-var give_up := false  # larga a arma assim que tocar o chao
 
 
 static func make(case_id: String) -> WantedTarget:
@@ -84,7 +83,9 @@ static func make(case_id: String) -> WantedTarget:
 	t.id = case_id
 	t.style = c["base"]  # voz e passos
 	var book: Dictionary = Enemy.ATTACKS.duplicate()
-	book.merge(HANDS, true)
+	book.merge(HANDS.duplicate(true), true)
+	for k: String in HANDS:
+		book[k]["damage"] *= float(BODY[case_id].get("power", 1.0))
 	t.moves = book
 	t.made = {"name": c["name"], "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.5, "armor": 0.0, "body": c["body"], "bones": c["base"], "lib": "res://assets/animations/procurado_%s.res" % c["base"],
 		"weapon_path": "", "hidden": true, "dry": true, "down_power": 2.6, "run": 4.6, "run_anim": "Jog_Fwd", "rest": "Idle"}
@@ -128,6 +129,7 @@ func _ready() -> void:
 	samurai.play("Idle", 0.0)
 	idle_anim = "Sword_Idle"
 	last_at = position
+	view = facing
 
 
 func _armed(on: bool) -> void:
@@ -141,18 +143,41 @@ func _armed(on: bool) -> void:
 		bow.visible = true
 
 
-## O lugar dele, em cima do chao.
-func spot(p: Vector2) -> Vector3:
-	return Vector3(p.x, nav.valley.ground(p.x, p.y) + 0.05, p.y)
+## Um ponto livre do mapa, em cima do chao.
+func spot(p: Vector3) -> Vector3:
+	var c := nav.nearest(p)
+	return Vector3(c.x, (nav.valley.ground(c.x, c.y) if nav.valley.dry(c) else player.global_position.y) + 0.05, c.y)  # na ponte, a altura do heroi
+
+
+## Um ponto livre em volta de "from", para o lado "way", com caminho a pe.
+func refuge(from: Vector3, way: Vector3, near: float, far: float, seen := false) -> Vector3:
+	way.y = 0.0
+	way = way.normalized() if way.length() > 0.1 else forward()
+	for i in 24:
+		var q := from + way.rotated(Vector3.UP, randf_range(-1.0, 1.0) * (0.3 + i * 0.12)) * randf_range(near, far)
+		if not nav.is_open(q):
+			continue
+		q = spot(q)
+		if absf(q.y - from.y) > 4.0 or nav.grid.get_id_path(nav.nearest(global_position), nav.nearest(q)).is_empty():
+			continue
+		if seen and not _sees(q):
+			continue
+		return q
+	return spot(global_position)
+
+
+func _sees(from: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.45, player.global_position + Vector3.UP * 1.1, 1, [player.get_rid(), get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Da para prender agora?
+func can_tie() -> bool:
+	return act == Act.KNEEL or (weak and fighting() and act != Act.ROOF and state != State.LEAP)
 
 
 func fighting() -> bool:
 	return mind == Mind.FIGHT and act != Act.KNEEL and state != State.DEAD
-
-
-## A pessoa em cena esta fazendo o gesto que a entrega?
-func signing() -> bool:
-	return act == Act.SIGN and act_t > 0.25
 
 
 func _to_act(a: Act) -> void:
@@ -162,9 +187,8 @@ func _to_act(a: Act) -> void:
 
 # ------------------------------------------------------------------ o encontro
 
-## Comeca a briga. contido = quer prender.
-func confront(hold: bool) -> void:
-	contain = hold
+## Comeca a briga.
+func confront() -> void:
 	mind = Mind.FIGHT
 	if state == State.YIELD:
 		return
@@ -176,74 +200,18 @@ func confront(hold: bool) -> void:
 	if id == "LP02":
 		_chalk()
 	elif id == "LP04":
-		_to_act(Act.RUN)
-		nest = 0 if spot(WAY[id]["nests"][0]).distance_to(player.global_position) > spot(WAY[id]["nests"][1]).distance_to(player.global_position) else 1
-		run_goal = spot(WAY[id]["nests"][nest])
+		if hunter:
+			_to_act(Act.DRAW)  # a primeira flecha ja vem de longe
+		else:
+			_new_nest()
 	else:
 		_to_act(Act.FIGHT)
 
 
-## Bras sem broquel: os recibos calaram a cobranca.
-func drop_shield() -> void:
-	shield = false
-	block_chance = 0.1
-	if shield_n:
-		shield_n.queue_free()
-		shield_n = null
-
-
-## Ren ve o verso liso da folha: hesita, uma vez so.
-func show_sheet() -> void:
-	if shown:
-		return
-	shown = true
-	_to_act(Act.FIGHT)
-	_second()
-	stagger(2.8)
-
-
-## O que o heroi pode mostrar agora ("" = nada).
-func offer() -> String:
-	if act == Act.KNEEL or state in [State.DEAD, State.YIELD]:
-		return ""
-	var social: Array = Wanted.CASES[id]["social"]
-	var p := player.global_position
-	match id:
-		"LP01":
-			var out := spot(WAY[id]["legs"].back())
-			var mine := p.distance_to(out)
-			return social[0] if fighting() and mine < 5.0 and global_position.distance_to(out) > mine + 2.0 else ""
-		"LP02":
-			var yard := spot(WAY[id]["yard"])
-			return social[0] if fighting() and act == Act.ROOF and p.distance_to(yard) < 5.0 else ""
-		"LP03":
-			return social[0] if not fighting() and shield else ""
-		"LP04":
-			return social[0] if not fighting() and shots == 0 and player.sneaking and p.distance_to(global_position) < 3.6 else ""
-		"LP05":
-			return social[0] if act == Act.PREP and not shown and p.distance_to(global_position) < 9.0 else ""
-	return ""
-
-
-## Mostrou-se a prova na hora certa.
-func accept() -> void:
-	match id:
-		"LP02":
-			give_up = true
-			leap(spot(WAY[id]["yard"]), 0.7)
-		"LP03":
-			drop_shield()
-		"LP05":
-			show_sheet()
-		_:
-			confront(true)
-			surrender()
-
-
-## Vai para o lugar dele, vindo de fora da vista.
-func arrive() -> void:
+## Da uma volta por ali.
+func stroll() -> void:
 	arriving = true
-	run_goal = spot(WAY[id]["home"])
+	run_goal = refuge(home, Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU), 3.0, 9.0)
 	_to_act(Act.LEAVE)
 
 
@@ -257,16 +225,24 @@ func leave(to: Vector3) -> void:
 	_to_act(Act.LEAVE)
 
 
-# ------------------------------------------------------------------ rendicao
+# ------------------------------------------------------------------ quase vencido, rendido
 
+## Ao cruzar o limite ele cambaleia: e a hora de prender. Daquele golpe nunca morre;
+## dos seguintes, sim. Fogo e veneno sozinhos nao matam quem ja pode ser preso.
 func _damage(amount: float) -> void:
 	if mind != Mind.FIGHT or act == Act.KNEEL or state in [State.YIELD, State.LEAP, State.DEAD]:
 		return
-	if contain and hp - amount <= 0.0:
-		damaged.emit(self, hp - 1.0)
-		hp = 1.0
-		surrender()
+	if not weak and hp - amount <= max_hp * WEAK:
+		super(minf(amount, hp - maxf(hp - amount, max_hp * 0.14)))
+		weak = true
+		block_chance = 0.0
+		if act != Act.ROOF:
+			_to_act(Act.FIGHT)
+			stagger(3.2)
+		cornered.emit()
 		return
+	if weak and not by_hand:
+		amount = minf(amount, hp - 1.0)
 	super(amount)
 	if id == "LP05" and not phase2 and hp > 0.0 and hp < max_hp * 0.5 and act == Act.FIGHT:
 		_to_act(Act.PREP)
@@ -275,8 +251,6 @@ func _damage(amount: float) -> void:
 func surrender() -> void:
 	if act == Act.KNEEL or state == State.DEAD:
 		return
-	if state == State.LEAP or act == Act.ROOF:  # nunca ajoelha no ar nem no telhado
-		global_position = spot(WAY[id].get("yard", WAY[id]["home"]))
 	_to_act(Act.KNEEL)
 	if bow:
 		bow.visible = false
@@ -290,26 +264,18 @@ func surrender() -> void:
 		counted_attacker = false
 		attackers = maxi(attackers - 1, 0)
 	super()
+	samurai.play("Fixing_Kneeling", 0.45, 0.0)
+	samurai.anim.seek(1.3, true)  # joelho no chao
 	if id == "LP05":
 		samurai.katana.visible = true  # a espada esta na bainha
-
-
-## Volta de um jogo salvo ja rendido.
-func kneel_now() -> void:
-	surrender()
-	samurai.play("Fixing_Kneeling", 0.0, 0.0)
-	samurai.anim.seek(0.4, true)
 
 
 func hit(from_dir: Vector3, power: float) -> bool:
 	if mind != Mind.FIGHT or act == Act.KNEEL:
 		return false
-	var was := guard
+	by_hand = true
 	var ok := super(from_dir, power)
-	if contain and state == State.STAGGER and act != Act.KNEEL and (was > 0.0 or power >= 2.2) and guard == 0.0 and state_time < 0.05:
-		breaks += 1
-		if breaks >= (2 if id == "LP03" else 1) and hp < max_hp * (0.65 if id == "LP03" else 0.4):
-			surrender()  # guarda quebrada de vez
+	by_hand = false
 	if act in [Act.TAP, Act.DRAW, Act.LOOSE] and state in [State.HIT, State.STAGGER, State.DOWN]:
 		_to_act(Act.FIGHT)
 	return ok
@@ -335,6 +301,9 @@ func _react_to_player() -> void:
 
 func _physics_process(delta: float) -> void:
 	act_t += delta
+	age += delta
+	if known:
+		known_t += delta
 	open_t -= delta
 	ink_cd -= delta
 	if act == Act.ROOF and state != State.LEAP:
@@ -347,6 +316,7 @@ func _physics_process(delta: float) -> void:
 	if id == "LP04" and bow and act not in [Act.DRAW]:
 		bow.set_pull(0.0)
 		bow.arrow.visible = false
+	_unjam(delta)
 	var d := global_position - last_at
 	d.y = 0.0
 	if d.length() > 2.0:
@@ -359,12 +329,34 @@ func _physics_process(delta: float) -> void:
 		lost.emit()
 
 
+## Preso num degrau ou mureta que o mapa de caminhos nao ve: salta por cima.
+func _unjam(delta: float) -> void:
+	if act != Act.FIGHT or state != State.CHASE or mind != Mind.FIGHT:
+		jam_t = 0.0
+		jam_at = global_position
+		return
+	jam_t += delta
+	if jam_t < 0.9:
+		return
+	var moved := global_position.distance_to(jam_at)
+	jam_t = 0.0
+	jam_at = global_position
+	var to := player.global_position - global_position
+	var far := Vector2(to.x, to.z).length()
+	if moved > 0.5 or far < 2.6:
+		return
+	leap(refuge(player.global_position, -to, 2.2, 3.6) if far < 13.0 else refuge(global_position, to, 6.0, 10.0), 1.5)
+
+
 func _think(to: Vector3, dist: float, delta: float) -> void:
 	match act:
 		Act.CALM:
 			_brake(delta)
 			_look_home(delta)
 			if act_t > sign_wait:
+				if randf() < 0.6 and not known:
+					stroll()
+					return
 				_to_act(Act.SIGN)
 				samurai.play(data["sign"], 0.25, 0.9)
 		Act.SIGN:
@@ -380,6 +372,7 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		Act.LEAVE:  # chegando ao lugar dele, ou indo embora
 			if _run(run_goal, 1.7 if arriving else 4.2, delta) and arriving:
 				arriving = false
+				view = randf() * TAU
 				_to_act(Act.CALM)
 				_set_state(State.IDLE)
 				samurai.play("Idle", 0.25)
@@ -392,7 +385,6 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 			if act_t > 0.75:
 				_to_act(Act.RUN)
 				stuck = 0.0
-				Wanted.saw(id, "fuga")
 		Act.RUN:
 			var there := _run(run_goal, 4.4 if id == "LP04" else lerpf(5.5, 4.5, smoothstep(5.0, 14.0, dist)), delta)
 			if there:
@@ -415,9 +407,7 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 				if shots % 2 == 1:
 					_to_act(Act.DRAW)
 				else:
-					nest = 1 - nest
-					run_goal = spot(WAY[id]["nests"][nest])
-					_to_act(Act.RUN)
+					_new_nest()
 		Act.PREP:
 			_brake(delta)
 			_face(to, delta, 5.0)
@@ -446,9 +436,8 @@ func _own_plan(to: Vector3, dist: float, delta: float) -> bool:
 		return true
 	match id:
 		"LP01":
-			var legs: Array = WAY[id]["legs"]
-			if cuts >= 1 and leg < legs.size():
-				run_goal = spot(legs[leg])
+			if cuts >= 1 and leg < 3 and not weak:
+				run_goal = refuge(global_position, -to, 9.0, 14.0)
 				leg += 1
 				_to_act(Act.LOOK)
 				return true
@@ -460,9 +449,7 @@ func _own_plan(to: Vector3, dist: float, delta: float) -> bool:
 				return true
 		"LP04":
 			if dist > 6.5 or (act_t > 5.0 and dist > 3.0):
-				nest = 0 if spot(WAY[id]["nests"][0]).distance_to(player.global_position) > spot(WAY[id]["nests"][1]).distance_to(player.global_position) else 1
-				run_goal = spot(WAY[id]["nests"][nest])
-				_to_act(Act.RUN)
+				_new_nest()
 				return true
 		"LP06":
 			if hp < max_hp * 0.5 and ink_cd <= 0.0:
@@ -471,7 +458,6 @@ func _own_plan(to: Vector3, dist: float, delta: float) -> bool:
 				_set_state(State.IDLE)
 				samurai.play("Interact", 0.12, 1.6)
 				FxBurst.spawn(get_parent(), "dust", global_position + Vector3.UP * 0.8, Color(0.02, 0.02, 0.03, 0.8), 1.3)
-				Wanted.saw(id, "copias")
 				return true
 			if cuts >= 3 and dist > 2.6 and dist < 7.0 and cooldown <= 0.0:
 				cuts = 0
@@ -491,8 +477,10 @@ func _free_way(dist: float) -> bool:
 
 
 func _look_home(delta: float) -> void:
-	var f: Vector2 = WAY[id]["face"]
-	_face(Vector3(f.x, 0, f.y) - Vector3(global_position.x, 0, global_position.z), delta, 4.0)
+	var way := Vector3(sin(view), 0, cos(view))
+	if known and global_position.distance_to(player.global_position) < 9.0:
+		way = player.global_position - global_position  # percebeu que foi reconhecido
+	_face(way, delta, 4.0)
 
 
 ## Corre ate o ponto. Preso na quina: outro caminho, e por fim um salto.
@@ -519,11 +507,7 @@ func _run(goal: Vector3, spd: float, delta: float) -> bool:
 
 func _on_landed() -> void:
 	super()
-	if give_up:
-		surrender()
-		return
 	if id == "LP02" and act == Act.ROOF:
-		var yard := spot(WAY[id]["yard"])
 		if global_position.distance_to(yard) < 1.5:
 			_to_act(Act.FIGHT)
 		else:
@@ -552,27 +536,6 @@ func _set_state(s: State) -> void:
 			open_t = 1.6
 
 
-func _start_attack(what: String) -> void:
-	super(what)
-	match what:
-		"d_corte":
-			Wanted.saw(id, "cortes")
-		"l_giro":
-			Wanted.saw(id, "giro")
-		"b_empurrao":
-			Wanted.saw(id, "empurrao")
-		"p_nada":
-			Wanted.saw(id, "finta")
-		"r_atraso":
-			Wanted.saw(id, "atraso")
-		"r_resposta":
-			Wanted.saw(id, "resposta")
-		"c_cruz":
-			Wanted.saw(id, "cruzado")
-		"c_investida":
-			Wanted.saw(id, "investida")
-
-
 ## Recuo rapido, de costas para o vazio.
 func _back_off() -> void:
 	push = -forward() * 7.5
@@ -582,20 +545,16 @@ func _back_off() -> void:
 # --- Lena: giz e telhado
 
 func _chalk() -> void:
-	Wanted.saw(id, "giz")
 	for i in 3:
 		FxBurst.spawn(get_parent(), "dust", global_position + Vector3(randf_range(-0.6, 0.6), 0.6 + 0.4 * i, randf_range(-0.6, 0.6)), Color(0.92, 0.91, 0.88, 0.85), 1.6)
-	var r: Vector2 = WAY[id]["roof"]
+	var up: Vector3 = (get_parent() as WantedScene).roof_near(global_position, 13.0)
+	yard = refuge(player.global_position, global_position - player.global_position, 4.0, 8.0)
+	if up == Vector3.INF:  # sem telhado por perto: salta por cima dele
+		_to_act(Act.FIGHT)
+		leap(refuge(player.global_position, player.global_position - global_position, 5.0, 8.0), 1.6)
+		return
 	_to_act(Act.ROOF)
-	leap(Vector3(r.x, roof_y(r), r.y), 1.2)
-
-
-## Altura do telhado, medida no proprio cenario.
-func roof_y(p: Vector2) -> float:
-	var y := nav.valley.ground(p.x, p.y)
-	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 14.0, p.y), Vector3(p.x, y, p.y), 1)
-	var h := get_world_3d().direct_space_state.intersect_ray(q)
-	return float(h["position"].y) + 0.05 if h else y + 0.05
+	leap(up, 1.2)
 
 
 ## Em cima ela espera um pouco: da tempo de chegar ao patio pela rua.
@@ -605,7 +564,7 @@ func _roof_step(delta: float) -> void:
 	_face(_to_player(), delta, 6.0)
 	samurai.rotation.y = facing
 	if act_t > 4.5:
-		leap(spot(WAY[id]["yard"]), 0.7)
+		leap(yard, 0.7)
 	elif global_position.distance_to(player.global_position) > FAR:
 		lost.emit()
 
@@ -623,7 +582,6 @@ func _tap_step(to: Vector3, dist: float, delta: float) -> void:
 		FxBurst.spawn(get_parent(), "spark", at + Vector3.UP * 0.1, Color(1.0, 0.8, 0.45), 0.9)
 		FxBurst.spawn(get_parent(), "dust", at, Color(0.45, 0.4, 0.33, 0.5), 0.3)
 		slammed.emit(at)
-		Wanted.saw(id, "broquel")
 	elif taps >= 2 and act_t > 0.45:
 		_to_act(Act.FIGHT)
 		if dist < 3.6 and _player_alive():
@@ -634,12 +592,15 @@ func _tap_step(to: Vector3, dist: float, delta: float) -> void:
 
 # --- Vera: duas flechas, outro lugar
 
+func _new_nest() -> void:
+	run_goal = refuge(player.global_position, global_position - player.global_position, 11.0, 17.0, true)
+	_to_act(Act.RUN)
+
 func _draw_step(to: Vector3, dist: float, delta: float) -> void:
 	_brake(delta)
 	_face(to, delta, 8.0)
 	if dist < 3.4:  # perdeu a distancia
 		close += 1
-		Wanted.saw(id, "recuo")
 		bow.set_pull(0.0)
 		bow.arrow.visible = false
 		_to_act(Act.FIGHT)
@@ -665,9 +626,8 @@ func _draw_step(to: Vector3, dist: float, delta: float) -> void:
 	bow.arrow.visible = false
 	bow.set_pull(0.0)
 	shots += 1
-	Wanted.saw(id, "flechas")
 	if get_world_3d().direct_space_state.intersect_ray(q).is_empty() or shots % 2 == 0:
-		Thrown.at_player(get_parent(), "flecha", from, player, self, 27.0, 13.0)
+		Thrown.at_player(get_parent(), "flecha", from, player, self, 27.0, 13.0 * float(data["power"]))
 	samurai.play("A_Solta", 0.05)
 	_to_act(Act.LOOSE)
 
@@ -699,7 +659,7 @@ func _ink_step(to: Vector3, dist: float, delta: float) -> void:
 			var a := turn + TAU / 3.0 * i
 			var p := player.global_position + Vector3(sin(a), 0, cos(a)) * 4.6
 			var c := nav.nearest(p)
-			out.append(spot(Vector2(c.x, c.y)))
+			out.append(spot(Vector3(c.x, 0, c.y)))
 		FxBurst.spawn(get_parent(), "dust", global_position + Vector3.UP * 0.8, Color(0.02, 0.02, 0.03, 0.9), 1.4)
 		global_position = out[0]
 		last_at = out[0]

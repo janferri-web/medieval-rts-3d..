@@ -80,5 +80,3 @@ def paint(src, name, size, wash, bust):
 
 for k, c in WASH.items():
     paint(f"{sys.argv[1]}/{k}.png", k.lower(), (512, 640), c, True)
-for k in list(WASH)[:6]:
-    paint(f"{sys.argv[1]}/arma_{k}.png", "arma_" + k.lower(), (720, 252), WASH[k], False)

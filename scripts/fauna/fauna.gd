@@ -359,7 +359,7 @@ func _encounter() -> void:
 	if Story.fighting() or game.training.running() or game.leaving:
 		why = "luta da historia"
 		return
-	if game.wanted and is_instance_valid(game.wanted.target):
+	if game.wanted and is_instance_valid(game.wanted.target) and game.wanted.target.fighting():
 		why = "procurado em cena"
 		return
 	if land == "A22" and game.hunt and game.hunt.active():

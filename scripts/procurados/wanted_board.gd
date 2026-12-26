@@ -2,7 +2,7 @@ class_name WantedBoard
 extends Node3D
 ## O quadro da guarda, do lado de fora da prefeitura, sob a torre do relogio: ate
 ## tres cartazes, a folha de regras, a escrivaninha com o livro de capa vinho e o
-## oficial de dia. No mercado, uma copia do cartaz de Dario aponta para ca.
+## oficial de dia. Nenhum cartaz diz onde a pessoa esta. No mercado, uma copia do cartaz de Dario aponta para ca.
 
 const AT := Vector2(54.6, -28.05)  # meio do quadro, encostado na torre
 const DESK := Vector2(51.5, -27.45)
@@ -37,7 +37,7 @@ func _ready() -> void:
 	frame.visibility_range_end = 90.0
 	add_child(frame)
 	_solid(frame.position + Vector3(0, 1.4, 0), Vector3(3.5, 2.8, 0.2))
-	var rules := _poster_text(Vector2(0.62, 0.92), "REGRAS DA GUARDA\n\nReconheça antes de levantar a mão.\n\nEntregue vivo: vale mais.\n\nTraga o recibo à mesa. O livro está sempre aberto.", 34)
+	var rules := _poster_text(Vector2(0.62, 0.92), "REGRAS DA GUARDA\n\nOlhe bem o rosto.\n\nPreso vale mais do que morto.\n\nOs perigosos não esquecem quem os deixou escapar.", 34)
 	rules.position = frame.position + Vector3(-1.2, 1.56, 0.032)
 	add_child(rules)
 	_desk()
@@ -162,8 +162,8 @@ func _wanted_poster(id: String, copy := false) -> Node3D:
 
 ## Troca os cartazes: so ordens publicadas e ainda abertas, tres por vez.
 func refresh() -> void:
-	var list := Wanted.ORDER.filter(func(id: String) -> bool: return (Wanted.published(id) or id == "LP01") and not Wanted.registered(id))
-	var now := ",".join(list) + "|" + str(Wanted.registered("LP06"))
+	var list := Wanted.ORDER.filter(func(id: String) -> bool: return (Wanted.published(id) or id == "LP01") and not Wanted.ended(id))
+	var now := ",".join(list) + "|" + str(Wanted.ended("LP06"))
 	if now == _state:
 		return
 	_state = now
@@ -176,8 +176,8 @@ func refresh() -> void:
 		n.rotation.z = [0.012, -0.018, 0.01][i]
 		add_child(n)
 		spots[i] = n
-	fish_copy.visible = not Wanted.registered("LP01")
-	if Wanted.registered("LP06") and matrix == null:  # a matriz, presa na parede
+	fish_copy.visible = not Wanted.ended("LP01")
+	if Wanted.ended("LP06") and matrix == null:  # a matriz, presa na parede
 		matrix = WantedProps.build("matriz_parede")
 		matrix.position = scene.ground(DESK) + Vector3(-0.1, 0.35, -0.72)
 		add_child(matrix)
@@ -204,7 +204,7 @@ func _process(_delta: float) -> void:
 		add_child(officer)
 		body.play("Idle", 0.0, 0.85)
 		officer.rotation.y = 0.4
-	elif officer != null and not want and (d > 52.0 or not scene.in_view(at)) and not scene.talk.visible and not scene.book.visible:
+	elif officer != null and not want and (d > 52.0 or not scene.in_view(at)) and not scene.book.visible:
 		officer.queue_free()
 		officer = null
 		body = null
@@ -212,10 +212,8 @@ func _process(_delta: float) -> void:
 
 ## O que a mao faz junto ao quadro e a mesa.
 func hand(p: Vector3) -> Array:
-	if officer and scene._reach(p, OFFICER, 1.9) and Wanted.opened and _officer_news():
-		return ["Falar com o oficial", _officer_talk]
 	if scene._reach(p, DESK + Vector2(0, 0.7), 1.5):
-		return ["Apresentar à guarda" if not Wanted.waiting().is_empty() else "Abrir o livro", open.bind("mesa")]
+		return ["Mostrar o papel solto" if Wanted.sheet == "encontrada" else "Abrir o livro", open.bind("mesa")]
 	if scene._reach(p, AT + Vector2(0, 0.9), 2.1):
 		return ["Ler o quadro", open.bind("quadro")]
 	var q := fish_copy.global_position
@@ -226,13 +224,3 @@ func hand(p: Vector3) -> Array:
 
 func open(where: String) -> void:
 	scene.book.open(where, officer != null)
-
-
-func _officer_news() -> bool:
-	return Wanted.published("LP06") and not Wanted.knows("LP06", "fala") and not Wanted.ended("LP06")
-
-
-func _officer_talk() -> void:
-	if Wanted.clue("LP06", "fala"):
-		scene._noted("LP06")
-	scene._open_talk("fala", Wanted.CASES["LP06"]["talk"][1], [["sair", "Entendi", "", true, true]], "Oficial")

@@ -183,7 +183,7 @@ def bras():
             return mix(k, mix(skin, hexa("7e6a5e"), .28 * np.ones(len(p))), beard * .93)  # barba feita, sombra
         if part == "corpo":
             m = redish(c)
-            k = mix(c, tinge(c, hexa("24407a"), .8, .2), m)
+            k = mix(c, tinge(c, hexa("2b3850"), .92, .1) * .8, m)
             hem = m * smooth(.5, .47, p[:, 1])
             return mix(k, k * .6, hem * .5)
         if part == "bigode":

@@ -1,7 +1,7 @@
 class_name WantedHud
 extends Control
 ## Avisos curtos dos Procurados sobre o jogo: a barra de reconhecer e prender, a
-## nota do livro e o recibo do destacamento. Nao pega toque.
+## nota e o cartao de missao completa. Nao pega toque.
 
 var scene: WantedScene
 var bold: Font
@@ -38,8 +38,8 @@ func note(text: String) -> void:
 	note_t = 4.0
 
 
-## Papel com o que a guarda escreveu. O jogo nao para.
-func receipt(id: String, alive: bool) -> void:
+## Missao completa: o que valeu e o premio. O jogo nao para.
+func done(r: Dictionary) -> void:
 	if card:
 		card.queue_free()
 	card = PanelContainer.new()
@@ -56,12 +56,17 @@ func receipt(id: String, alive: bool) -> void:
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(col)
-	var c: Dictionary = Wanted.CASES[id]
-	for r: Array in [["Recibo do destacamento" if alive else "Prova registrada", 27, bold], [c["name"] + (", entregue vivo" if alive and not c["name"] in ["Lena", "Vera"] else (", entregue viva" if alive else ": caiu em combate")), 23, body], ["Vale %d moedas" % Wanted.pay(id, alive), 23, bold], ["Apresente na mesa da prefeitura.", 21, body]]:
+	var id: String = r["id"]
+	var rows := [["Missão completa", 28, bold], ["%s: %s" % [Wanted.CASES[id]["name"], WantedBook._fate(id).to_lower()], 24, body], ["%d moedas e %s" % [r["coins"], Wanted.PRIZES[r["prize"]][0]], 23, bold], ["O livro foi atualizado.", 21, body]]
+	if Wanted.all_done():
+		rows.append(["Agora chamam você de %s." % Wanted.TITLE, 23, bold])
+	elif Wanted.count() == 3 and Wanted.sheet == "encontrada":
+		rows.append(["Caiu um papel solto do livro.", 21, bold])
+	for w: Array in rows:
 		var l := Label.new()
-		l.text = r[0]
-		l.add_theme_font_size_override("font_size", r[1])
-		l.add_theme_font_override("font", r[2])
+		l.text = w[0]
+		l.add_theme_font_size_override("font_size", w[1])
+		l.add_theme_font_override("font", w[2])
 		l.add_theme_color_override("font_color", WantedBook.INK)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(l)
@@ -95,8 +100,6 @@ func _draw() -> void:
 	elif scene.look_t > 0.05:
 		k = scene.look_t / WantedScene.LOOK
 		text = "Reconhecendo"
-	elif scene.watching:
-		text = "Observando. Espere o gesto"
 	if text == "":
 		return
 	var c := Vector2(size.x / 2, size.y * 0.7)

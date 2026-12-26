@@ -28,17 +28,12 @@ func _process(_delta: float) -> void:
 	goal = game.villagers.get(Quests.guide)
 	if Quests.guide == "guarda" and game.hunt.active():
 		goal = game.hunt  # aceitou a cacada: a seta leva ao acampamento
-	var at := Vector3.INF if goal == null else goal.global_position
-	var stop := NEAR
-	if Wanted.pointing and Wanted.tracked != "" and game.wanted:  # pedido no livro: a regiao, nunca a pessoa
-		at = game.wanted.region()
-		stop = 16.0
-	var on: bool = at != Vector3.INF and not get_tree().paused and not Story.fighting() and not game.training.running() and not game.player.is_dead() and not game.inv_panel.visible
+	var on: bool = goal != null and not get_tree().paused and not Story.fighting() and not game.training.running() and not game.player.is_dead() and not game.inv_panel.visible
 	if on:
-		var d := at - game.player.global_position
+		var d := goal.global_position - game.player.global_position
 		d.y = 0.0
 		far = d.length()
-		on = far > stop
+		on = far > NEAR
 		var f := -game.rig.global_transform.basis.z
 		turn = angle_difference(atan2(d.x, d.z), atan2(f.x, f.z))
 	visible = on
