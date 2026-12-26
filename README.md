@@ -198,21 +198,26 @@ colheita, mundo, salvar) e fotos com `tests/fauna_shots.gd`.
 
 ## Moradores de Rocca Bellavalle
 
-Doze moradores com nome, casa, oficio e rotina propria, e catorze figurantes:
+Vinte moradores com nome, casa, oficio e rotina propria, e vinte e quatro figurantes:
 
 | Quem | O que faz |
 | --- | --- |
 | Tome, pescador | pesca sentado no cais |
-| Beatriz, comerciante | cuida da banca no mercado |
+| Beatriz e Marta | banca do mercado e padaria |
 | Duarte, cavaleiro | escova o cavalo e passeia montado entre o cais e a mata |
 | Simao, cacador | espreita na mata, do outro lado da ponte |
-| Ines, Joana | a menina brinca na praca, a mae cuida da horta |
-| Aldo, Catarina, Gaspar | moinho, cestos, lenha |
-| Berto, Frei Anselmo, Dona Olivia | taverna, igreja, cemiterio e bancos |
+| Ines e Joana | a menina brinca, ouve historias e luta de espada de pau; a mae planta e rega |
+| Lucio, musico | toca alaude na praca de dia e no cais a noite, com gente dancando |
+| Bartolomeu | conta historias para as criancas |
+| Rui, ambulante | empurra o carrinho de frutas pelo cais |
+| Elias e Gaspar | martelam no estaleiro, racham lenha |
+| Rosa e Teresa | lavam roupa, regam as flores |
+| Nuno, aprendiz de guarda | treina nos bonecos da arena |
+| Aldo, Catarina, Berto, Frei Anselmo, Dona Olivia | moinho, cestos, taverna, igreja, bancos |
 
 - De dia as ruas tem gente; de noite quase todos estao em casa, a taverna fica
   aberta ate tarde e dois guardas fazem a ronda de lanterna.
-- Botao da mao perto de um dos doze: ele conta de si e pede um favor (um peixe,
+- Botao da mao perto de um dos vinte: ele conta de si e pede um favor (um peixe,
   uma pele, umas moedas). Quem foi ajudado lembra e passa a fazer reverencia;
   isso fica no jogo salvo. Depois da defesa da vila, todos cumprimentam.
 - Golpe nao acerta morador. Na emboscada todos correm para casa.
@@ -225,6 +230,7 @@ Para nao pesar no celular (`scripts/vila/`):
 - corpos leves da plateia do torneio (900 triangulos, um material para todos),
   com a cor da roupa trocada por uma mascara (`tools/vila/pano.py`);
 - a animacao roda menos vezes por segundo longe e para fora da tela;
+- os gestos novos (`tools/vila/gestos.gd`) ja vem prontos, sem conta de maos no celular;
 - o gesto mora no lugar (`town_places.gd`), a rotina e uma lista [hora, lugar]
   (`neighbors.gd`): para mudar a vida de alguem basta trocar essa lista.
 

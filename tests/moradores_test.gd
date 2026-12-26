@@ -60,6 +60,7 @@ func run() -> void:
 	whole_day()
 	await bodies()
 	await talk()
+	await crafts()
 	await ride()
 	await battle()
 	saved()
@@ -144,7 +145,7 @@ func whole_day() -> void:
 	check(twice == 0, "nunca dois na mesma vaga", twice)
 	check(slow.is_empty(), "todos chegam aonde vao", slow)
 	print("      gente fora de casa por hora: ", out)
-	check(out[10] >= 20 and out[2] <= 3 and out[22] <= 7, "dia cheio, noite quase vazia")
+	check(out[10] >= 34 and out[2] <= 4 and out[0] <= 6, "dia cheio, noite quase vazia")
 	print("      conta de todos: %.3f ms por quadro" % (ms / 14400.0))
 	check(ms / 14400.0 < 1.0, "a conta da vila inteira e leve")
 
@@ -218,6 +219,38 @@ func talk() -> void:
 		await process_frame
 		bowed = bowed or (b.body and b.body.clip == "Saudacao")
 	check(bowed, "quem ele ajudou faz reverencia")
+
+
+## Cada gesto e objeto dos lugares existe em todos os corpos; oficios em acao.
+func crafts() -> void:
+	var gone := {}
+	for look: String in TourneyCrowd.LOOKS:
+		var lib: AnimationLibrary = load("res://assets/vila/gestos_%s.res" % TourneyCrowd.BASE[look])
+		for id: String in TownPlaces.ACTS:
+			var a: Dictionary = TownPlaces.ACTS[id]
+			for n: String in [a["clip"], a.get("pair", a["clip"])] + a.get("vary", []).map(func(e: Array) -> String: return e[0]):
+				if not lib.has_animation(n):
+					gone[look + " " + n] = true
+	check(gone.is_empty(), "todo gesto existe em todo corpo", gone.keys())
+	for e: Array in [["lucio", 10.0, "Alaude", "alaude"], ["elias", 9.0, "Martelar", "viga"], ["rosa", 8.0, "Lavar", "bacia"], ["rui", 11.0, "Carrinho", "carrinho"], ["bartolomeu", 11.0, "Idle_Talking", "caixote"], ["nuno", 9.0, "Sword_Regular_Combo", ""], ["marta", 9.0, "Interact", ""], ["teresa", 8.5, "Farm_Watering", ""]]:
+		clock(e[1])
+		var w := who(e[0])
+		put(w.pos + Vector3(2.5, 0.2, 0))
+		var seen := false
+		for i in 1300:
+			await process_frame
+			seen = seen or (w.body != null and w.body.clip == e[2] and w.body.based == e[3])
+			if seen:
+				break
+		check(seen, "%s trabalha: %s" % [w.id, e[2]], w.body.clip if w.body else w.place)
+	clock(11.0)
+	var r := who("rui")
+	put(r.pos + Vector3(-3, 0.2, 0))
+	await frames(20)
+	Game.hour = 12.8
+	t._hour = 12.8
+	await frames(200)
+	check(r.state == Dweller.WALK and r.body != null and r.body.clip == "Walk_Carrinho", "Rui sai empurrando o carrinho", r.body.clip if r.body else r.place)
 
 
 func ride() -> void:

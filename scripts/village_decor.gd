@@ -807,6 +807,7 @@ func planter(p: Vector3, yaw: float, flower: Color) -> void:
 	for s: float in [-1.0, 0.0, 1.0]:
 		bush(p + side * s + Vector3.UP * 0.52, 0.27, 24, flower)
 	v._solid(Transform3D.IDENTITY, Vector3(1.4, 0.7, 0.65), p + Vector3.UP * 0.35, yaw)
+	v.spots.append(["floreira", Transform3D(Basis(Vector3.UP, yaw), p)])
 	_note("jardineira", p)
 
 

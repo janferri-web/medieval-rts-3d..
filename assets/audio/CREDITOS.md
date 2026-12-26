@@ -116,3 +116,7 @@ Freesound, todos CC0. Cortados, filtrados e nivelados.
 
 Martelo, moedas, têmpera e fole: síntese própria em `tools/audio/forja.py`, sem gravação de terceiros.
 O fogo usa o mesmo som das tochas.
+
+## Vila
+
+Alaúde do músico: melodia própria e corda calculada em `tools/audio/alaude.py`, sem gravação de terceiros.

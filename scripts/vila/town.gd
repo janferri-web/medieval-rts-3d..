@@ -31,6 +31,8 @@ var _clock := 0.0
 var _polite := 0.0  # um cumprimento de cada vez
 var _saddle: Node3D
 var _murmur: AudioStreamPlayer3D
+var _lute: AudioStreamPlayer3D
+var clock := 0.0  # tempo corrido, para revezar os gestos
 var cost := 0.0  # ms por quadro, media (medidor e testes)
 
 
@@ -46,26 +48,35 @@ func _ready() -> void:
 		w.size = d.get("size", 1.0)
 		w.bow = d.get("bow", false)
 		w.rides = d.get("horse", false)
+		w.hat = d.get("hat", "")
+		w.cart = d.get("cart", false)
+		w.dye = d.get("dye", Vector3.ZERO)
 	for e: Array in Neighbors.EXTRAS:
 		var w := _join(e[0], e[1], Neighbors.DAYS[e[2]])
 		w.dye = e[3]
+		w.hat = e[4] if e.size() > 4 else ""
 		w.size = 0.8 if e[0] == "menina" else 0.94 + 0.11 * fposmod(people.size() * 0.37, 1.0)
 		w.guard = (e[2] as String).begins_with("guarda")
 		w.carries = e[2] == "carga"
 	_saddle = Node3D.new()
 	add_child(_saddle)
-	if ResourceLoader.exists("res://assets/audio/loops/torcida.ogg"):
-		_murmur = AudioStreamPlayer3D.new()
-		var loop := (load("res://assets/audio/loops/torcida.ogg") as AudioStream).duplicate() as AudioStreamOggVorbis
-		loop.loop = true
-		_murmur.stream = loop
-		_murmur.bus = "Ambiente"
-		_murmur.unit_size = 3.0
-		_murmur.max_distance = 22.0
-		_murmur.volume_db = -60.0
-		_murmur.pitch_scale = 0.92
-		add_child(_murmur)
+	_murmur = _loop("torcida", 3.0, 22.0)
+	_murmur.pitch_scale = 0.92
+	_lute = _loop("alaude", 5.0, 34.0)
 	settle()
+
+
+func _loop(id: String, size: float, reach: float) -> AudioStreamPlayer3D:
+	var out := AudioStreamPlayer3D.new()
+	var s := (load("res://assets/audio/loops/%s.ogg" % id) as AudioStream).duplicate() as AudioStreamOggVorbis
+	s.loop = true
+	out.stream = s
+	out.bus = "Ambiente"
+	out.unit_size = size
+	out.max_distance = reach
+	out.volume_db = -60.0
+	add_child(out)
+	return out
 
 
 func _join(look: String, house: int, day: Array) -> Dweller:
@@ -98,6 +109,7 @@ func settle() -> void:
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_clock += delta
+	clock += delta
 	_planned = 0
 	dark = Story.is_night(Game.hour)
 	if absf(angle_difference(_hour * TAU / 24.0, Game.hour * TAU / 24.0)) > 0.12:  # dormiu, ou mudou a hora
@@ -128,10 +140,17 @@ func _live(w: Dweller) -> void:
 	var fight := Story.fighting()
 	w.hurry = fight and w.state == Dweller.WALK
 	var goal := "casa" if fight else w.due(Game.hour)
+	if goal == "treino" and _arena_busy():
+		goal = "banco"
 	if goal != w.place:
 		_go(w, goal, false)
 	if w.body:
 		_hello(w)
+
+
+## Torneio ou aula na arena: o patio e dos lutadores.
+func _arena_busy() -> bool:
+	return game.training.running() or (game.show and game.show.running())
 
 
 func _drop(w: Dweller) -> void:
@@ -300,13 +319,15 @@ func _bodies(first: bool) -> void:
 	if cam == null:
 		return
 	var most: int = LIMIT[Quality.level][0]
-	if (game.show and game.show.running()) or game.training.running():
+	var busy := _arena_busy()
+	var yard: Vector3 = v.built["arena"].origin
+	if busy:
 		most = 3  # a luta fica com o aparelho
 	var reach: float = LIMIT[Quality.level][1]
 	var eye := cam.global_position
 	var list: Array = []
 	for w in people:
-		if w.state == Dweller.HOME:
+		if w.state == Dweller.HOME or (busy and w.pos.distance_to(yard) < 16.0):
 			_strip(w)
 			continue
 		var d := eye.distance_to(w.pos)
@@ -364,10 +385,8 @@ func _hello(w: Dweller) -> void:
 	sound("cloth", w.body.global_position + Vector3.UP, 0.0)
 
 
-## Conversa baixa onde ha gente de prosa perto dele.
+## Conversa baixa onde ha gente de prosa perto dele, e a musica do alaude.
 func _talk_noise(delta: float) -> void:
-	if _murmur == null:
-		return
 	var mid := Vector3.ZERO
 	var n := 0
 	for w in people:
@@ -381,6 +400,16 @@ func _talk_noise(delta: float) -> void:
 	_murmur.volume_db = move_toward(_murmur.volume_db, -26.0 + 2.0 * minf(n, 5) if n > 0 else -60.0, delta * 20.0)
 	if n == 0 and _murmur.volume_db <= -59.0:
 		_murmur.stop()
+	var song := false
+	for w in people:
+		if w.body and w.body.clip == "Alaude":
+			song = true
+			_lute.global_position = w.body.global_position + Vector3.UP * 1.1
+	if song and not _lute.playing:
+		_lute.play()
+	_lute.volume_db = move_toward(_lute.volume_db, -4.0 if song else -60.0, delta * (30.0 if song else 45.0))
+	if not song and _lute.volume_db <= -59.0:
+		_lute.stop()
 
 
 # ------------------------------------------------------------------ o cavaleiro

@@ -21,6 +21,8 @@ void fragment() {
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 }
 """
+## Barulho do trabalho: gesto -> [em que parte do ciclo, som, volume].
+const HITS := {"TreeChopping": [0.22, "madeira", 2.0], "Martelar": [0.76, "madeira", -3.0], "Varrer": [0.5, "cloth", -8.0], "Escovar": [0.5, "cloth", -10.0]}
 const EYES := 6.0  # ate onde repara em quem passa
 
 static var _skin: ShaderMaterial
@@ -39,7 +41,9 @@ var clip := ""
 var prop := ""
 var held: Node3D
 var lamp: Node3D
-var block: Node3D  # o toco de rachar lenha
+var base: Node3D  # o que fica no chao com ele: toco, viga, bacia, carrinho...
+var based := ""
+var lift := 0.0
 var turn := 0.0  # para onde esta virado
 var look := 0.0  # giro da cabeca
 var bend := 0.0  # desvio de lado
@@ -95,16 +99,23 @@ func _ready() -> void:
 	solid.add_child(cs)
 	add_child(solid)
 	if who.bow:
-		var b := BoneAttachment3D.new()
-		skeleton.add_child(b)
-		b.bone_name = "UpperChest"
-		b.add_child(TownProps.make("arco"))
+		_on_bone("UpperChest", TownProps.make("arco"))
+	if who.hat != "":
+		_on_bone("Head", TownProps.make(who.hat))
 	turn = who.yaw
 	ring = who.yaw
 	_y = who.pos.y
 	_show(0.0)
 	anim.advance(randf() * 2.0)
 	_place(0.0)
+
+
+func _on_bone(bone: String, what: Node3D) -> BoneAttachment3D:
+	var b := BoneAttachment3D.new()
+	skeleton.add_child(b)
+	b.bone_name = bone
+	b.add_child(what)
+	return b
 
 
 func play(n: String, speed := 1.0, blend := 0.25) -> void:
@@ -116,57 +127,68 @@ func play(n: String, speed := 1.0, blend := 0.25) -> void:
 
 ## Gesto e objeto de agora, conforme o que a conta diz.
 func _show(blend := 0.3) -> void:
-	var act: Dictionary = {}
-	var want := ""
+	var act: Dictionary = town.act_of(who) if who.state == Dweller.THERE else {}
+	var want: String = act.get("prop", "")
+	var ground: String = act.get("base", "")
 	if talking:
 		play("Idle_Talking" if seat < 0.5 else "Sitting_Talking", 1.0, blend)
+		if ground == "alaude":
+			ground = ""
 	elif who.mounted:
 		play("Idle", 0.6, blend)
 	elif greet > 0.0:
 		play("Saudacao", 1.0, 0.2)
+		if ground == "alaude":
+			ground = ""
 	elif who.state == Dweller.WALK:
+		if who.cart and not who.hurry:
+			ground = "carrinho"
 		if who.hurry:
 			play("Jog_Fwd", 0.95, blend)
 		elif town.waiting(who):
-			play("Idle", 1.0, blend)
+			play("Carrinho" if who.cart else "Idle", 1.0, blend)
 		else:
-			play("Walk_Carry" if who.carries else "Walk", who.pace() / Player.WALK_SPEED / who.size, blend)
-			want = "cesto" if who.carries else ""
+			play("Walk_Carrinho" if who.cart else "Walk_Carry" if who.carries else "Walk", who.pace() / Player.WALK_SPEED / who.size, blend)
+			ground = "cesto" if who.carries else ground
 	else:
-		act = town.act_of(who)
 		var n: String = act["clip"]
-		if act.has("pair") and town.has_partner(who):
+		var two: bool = act.has("pair") and town.has_partner(who)
+		if act.has("vary") and (two or not act.has("alone")):
+			var list: Array = act["vary"]
+			# cada um troca no seu tempo; o dono da vaga ao lado fala quando este ouve
+			var i := int(town.clock / float(act.get("each", 7.0)) + who.late * 9.0 + who.slot) % list.size()
+			n = list[i][0]
+			if two and n == "Sitting_Idle":
+				n = act["pair"]
+			want = list[i][1] if list[i].size() > 1 else ""
+		elif two:
 			n = act["pair"]
 		play(n, 0.9 + who.late * 0.3, blend)
-		want = act.get("prop", "")
 	if want != prop:
 		prop = want
 		if held:
 			held.queue_free()
 			held = null
-		if block:
-			block.queue_free()
-			block = null
 		if want != "":
 			held = TownProps.make(want)
-			if want == "machado":
-				var b := BoneAttachment3D.new()
-				skeleton.add_child(b)
-				b.bone_name = "RightHand"
-				b.add_child(held)
-				held = b
-				block = TownProps.make("toco")
-				add_child(block)
-				block.position.z = 1.15
+			if want in TownProps.HAND:
+				held = _on_bone("RightHand", held)
 			else:
 				add_child(held)
+	if ground != based:
+		based = ground
+		if base:
+			base.queue_free()
+			base = null
+		if ground != "":
+			base = TownProps.make(ground)
+			add_child(base)
+			if ground == "toco":
+				base.position.z = 0.85
 	var lit := who.guard and town.dark and not who.hurry
 	if lit != (lamp != null):
 		if lit:
-			lamp = BoneAttachment3D.new()
-			skeleton.add_child(lamp)
-			(lamp as BoneAttachment3D).bone_name = "LeftHand"
-			lamp.add_child(TownProps.make("lanterna"))
+			lamp = _on_bone("LeftHand", TownProps.make("lanterna"))
 		else:
 			lamp.queue_free()
 			lamp = null
@@ -217,7 +239,10 @@ func _place(delta: float) -> void:
 	seat = move_toward(seat, sit, delta * 2.2) if delta > 0.0 else sit
 	if beat % 4 == 0 or delta == 0.0:
 		_y = town.foot(p, not act.has("seat"))
-	var y := _y
+	lift = lerpf(lift, float(act.get("lift", 0.0)), k)
+	if base:
+		base.position.y = -lift
+	var y := _y + lift
 	if seat > 0.0:
 		# o clipe senta mais alto que o banco: desce ate o quadril encostar
 		_hip = skeleton.get_bone_global_pose(skeleton.find_bone("Hips")).origin.y * who.size - 0.1
@@ -257,14 +282,14 @@ func _noise() -> void:
 	var t := anim.current_animation_position
 	var was := _step
 	_step = t
-	if clip in ["Walk", "Walk_Carry", "Jog_Fwd"]:
+	if clip in ["Walk", "Walk_Carry", "Walk_Carrinho", "Jog_Fwd"]:
 		var half := anim.current_animation_length / 2.0
 		if int(t / half) != int(was / half):
 			town.sound("passo_" + ("pedra" if town.stony(global_position) else "terra"), global_position, -5.0)
-	elif clip == "M_Cima":
-		var hit := anim.current_animation_length * 0.45
-		if was < hit and t >= hit:
-			town.sound("madeira", global_position, 2.0)
+	elif HITS.has(clip):
+		var hit: float = anim.current_animation_length * float(HITS[clip][0])
+		if (was < hit and t >= hit) or (t < was and hit <= t):
+			town.sound(HITS[clip][1], global_position + Vector3.UP * 0.5, HITS[clip][2])
 
 
 func start_talk() -> void:
