@@ -362,7 +362,7 @@ func _plate(who: String, px: float, state := "", me := false) -> Control:
 	row.add_child(col)
 	col.add_child(_label(Rivals.title(who) if who != "" else "A definir", 23 if px > 44 else 20, Inventory.PAPER if who != "" and state != "fora" else Inventory.DIM, bold))
 	if px > 44 and who != "":
-		col.add_child(_label("O seu nome na mesa" if who == Rivals.HERO else String(Rivals.ALL[who]["style"]), 18, Inventory.DIM, body))
+		col.add_child(_label("O seu nome na mesa" if who == Rivals.HERO else Rivals.manner(who, Tourney.ed["mode"]), 18, Inventory.DIM, body))
 	if state == "fora":
 		p.modulate.a = 0.55
 	return p
@@ -389,11 +389,12 @@ func round_page(arm: String) -> void:
 	row.add_child(col)
 	col.add_child(_label("Você contra", 21, Inventory.ICE, bold))
 	col.add_child(_label("%s, %s" % [Rivals.title(foe), Rivals.about(foe)], 40, Inventory.PAPER, title_f))
-	var tip := _label(String(Rivals.ALL[foe]["tip"]), 24, Inventory.PAPER.darkened(0.1), body)
+	var tip := _label(Rivals.tip(foe, ed["mode"]), 24, Inventory.PAPER.darkened(0.1), body)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(tip)
 	var gear: String = m["gear"] if ed["mode"] != "livre" else "%s  ·  %s usa %s" % [Arms.ITEMS[arm]["name"] if arm != "" else "", Rivals.title(foe), String(Arms.ITEMS[Rivals.ALL[foe]["arm"]]["name"]).to_lower()]
 	col.add_child(_label("Arma: " + gear, 22, GOLD, body))
+	col.add_child(_label("Jeito de lutar: " + Rivals.manner(foe, ed["mode"]), 22, GOLD, body))
 	var met: Dictionary = Tourney.rivals.get(foe, {})
 	if int(met.get("met", 0)) > 0:
 		col.add_child(_label("Reencontro. Da última vez, " + ("você venceu." if met["last"] == "perdeu" else "%s venceu." % Rivals.title(foe)), 21, Inventory.ICE, body))

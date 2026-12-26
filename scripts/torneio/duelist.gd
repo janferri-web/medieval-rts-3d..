@@ -12,14 +12,21 @@ const MOVES := {
 	"a_par": {"anim": "Sword_Regular_A", "speed": 0.85, "reach": 2.0, "damage": 11.0, "knock": false, "lunge": 0.7, "next": "a_par2"},
 	"a_par2": {"anim": "Sword_Regular_B", "speed": 0.9, "reach": 2.0, "damage": 11.0, "knock": false, "lunge": 0.6, "next": ""},
 	"a_toque": {"anim": "Sword_Regular_A", "speed": 1.1, "reach": 2.0, "range": 3.2, "damage": 10.0, "knock": false, "lunge": 1.5, "lunge_t": 0.22, "next": ""},
-	"a_peso": {"anim": "Sword_Attack", "speed": 0.8, "reach": 2.3, "damage": 24.0, "knock": true, "lunge": 0.9, "pause": 0.42, "resume": 1.35, "next": ""},
-	"a_malho": {"anim": "Sword_Heavy_Combo", "start": 2.0, "end": 3.2, "speed": 0.6, "reach": 2.3, "damage": 22.0, "knock": true, "lunge": 0.7, "next": ""},
+	"a_peso": {"anim": "Sword_Attack", "speed": 0.8, "reach": 2.3, "damage": 20.0, "knock": true, "lunge": 0.9, "pause": 0.42, "resume": 1.35, "next": ""},
+	"a_malho": {"anim": "Sword_Heavy_Combo", "start": 2.0, "end": 3.2, "speed": 0.6, "reach": 2.3, "damage": 16.0, "knock": true, "lunge": 0.7, "next": ""},
 	"a_resposta": {"anim": "Sword_Regular_B", "speed": 1.2, "reach": 2.1, "damage": 13.0, "knock": false, "lunge": 0.7, "next": ""},
 	"a_ponta": {"anim": "Sword_Dash", "speed": 0.95, "reach": 2.0, "range": 4.2, "min": 1.9, "damage": 14.0, "knock": false, "lunge": 2.2, "lunge_t": 0.3, "end": 1.2, "next": ""},
 	"a_flanco": {"anim": "Sword_Regular_B", "speed": 1.15, "reach": 2.0, "range": 2.8, "damage": 11.0, "knock": false, "lunge": 1.2, "lunge_t": 0.22, "next": ""},
 	"a_atraso": {"anim": "Sword_Attack", "speed": 0.95, "reach": 2.2, "damage": 19.0, "knock": false, "lunge": 0.8, "pause": 0.5, "resume": 1.6, "next": ""},
 	"a_seco": {"anim": "Sword_Regular_A", "speed": 1.15, "reach": 2.0, "damage": 10.0, "knock": false, "lunge": 0.7, "next": ""},
 	"a_investida": {"anim": "Sword_Dash", "speed": 1.1, "reach": 2.0, "range": 5.0, "min": 2.2, "damage": 17.0, "knock": false, "lunge": 3.0, "lunge_t": 0.3, "end": 1.2, "pause": 0.4, "resume": 1.15, "next": ""},
+	"a_afobado": {"anim": "Sword_Regular_Combo", "speed": 1.05, "reach": 2.0, "damage": 6.0, "knock": false, "lunge": 0.6, "multi": true, "next": ""},
+	"a_ombro": {"anim": "Shield_OneShot", "speed": 0.95, "reach": 1.6, "range": 2.3, "damage": 9.0, "knock": false, "lunge": 1.1, "lunge_t": 0.1, "hit": [0.12, 0.4], "pause": 0.42, "resume": 1.1, "unblock": true, "armor": 1.6, "next": ""},
+	"a_rede": {"anim": "M_Giro_Baixo", "start": 0.4, "end": 1.65, "speed": 1.0, "reach": 2.2, "damage": 15.0, "knock": true, "lunge": 0.2, "hit": [0.9, 1.08], "pause": 0.2, "resume": 1.1, "next": ""},
+	"a_volta": {"anim": "Sword_Regular_C", "speed": 1.05, "reach": 2.1, "range": 2.6, "damage": 14.0, "knock": false, "lunge": 1.0, "next": ""},
+	# arma pesada ou de haste, nas armas livres
+	"f_lado": {"anim": "M_Lado", "start": 0.4, "end": 1.42, "speed": 1.0, "reach": 2.2, "range": 2.6, "damage": 13.0, "knock": false, "lunge": 0.8, "hit": [0.86, 1.04], "next": ""},
+	"f_cima": {"anim": "M_Cima", "start": 0.3, "end": 1.6, "speed": 0.95, "reach": 2.2, "range": 2.5, "damage": 16.0, "knock": true, "lunge": 0.8, "hit": [0.79, 0.93], "pause": 0.36, "resume": 1.2, "next": ""},
 	# maos vazias
 	"m_jab": {"anim": "Punch_Jab", "end": 0.45, "speed": 0.85, "reach": 1.5, "range": 2.2, "damage": 7.0, "knock": false, "lunge": 0.9, "lunge_t": 0.12, "hit": [0.17, 0.28], "aim": 0.2, "limb": ["LeftHand"], "next": ""},
 	"m_dois": {"anim": "Punch_Jab", "end": 0.45, "speed": 0.8, "reach": 1.5, "range": 2.2, "damage": 7.0, "knock": false, "lunge": 0.9, "lunge_t": 0.12, "hit": [0.17, 0.28], "aim": 0.2, "limb": ["LeftHand"], "next": "m_direto"},
@@ -31,17 +38,28 @@ const MOVES := {
 	"m_entrada": {"anim": "Chute_Frente", "speed": 0.9, "reach": 1.75, "range": 4.0, "min": 1.8, "damage": 14.0, "knock": false, "lunge": 2.2, "lunge_t": 0.17, "hit": [0.18, 0.36], "limb": ["RightFoot"], "next": ""},
 	"m_joelho": {"anim": "Joelhada", "speed": 0.9, "reach": 1.4, "range": 1.8, "damage": 14.0, "knock": false, "lunge": 0.7, "lunge_t": 0.14, "hit": [0.15, 0.34], "limb": ["RightLowerLeg"], "next": ""},
 	"m_chapa": {"anim": "Chapa", "start": 0.8, "end": 2.75, "speed": 1.25, "reach": 1.7, "range": 3.2, "min": 1.4, "damage": 22.0, "knock": true, "lunge": 1.2, "lunge_t": 0.4, "hit": [2.16, 2.38], "aim": -0.68, "limb": ["LeftFoot"], "armor": 1.6, "next": ""},
+	"m_afobado": {"anim": "Socos", "start": 0.55, "end": 3.85, "speed": 1.2, "reach": 1.5, "range": 2.2, "damage": 4.5, "knock": false, "lunge": 0.6, "lunge_t": 0.15, "multi": true,
+		"hits": [[0.78, 0.9], [1.14, 1.3], [1.88, 2.0], [2.25, 2.42], [2.86, 3.02], [3.54, 3.7]], "limb": ["LeftHand", "RightHand", "LeftHand", "RightHand", "LeftHand", "RightHand"], "follow": 1.4, "steer": 1.5, "next": ""},
+	"m_meialua": {"anim": "Meia_Lua", "speed": 0.75, "reach": 1.75, "range": 2.7, "damage": 11.0, "knock": false, "lunge": 1.0, "lunge_t": 0.16, "hit": [0.2, 0.44], "limb": ["RightFoot"], "next": ""},
+	"m_giro": {"anim": "Chapa_D", "start": 1.2, "end": 2.65, "speed": 1.15, "reach": 1.75, "range": 2.6, "min": 1.0, "damage": 15.0, "knock": false, "lunge": 0.9, "lunge_t": 0.3, "hit": [2.12, 2.4], "aim": 0.68, "limb": ["RightFoot"], "next": ""},
+	"m_ombro": {"anim": "Shield_OneShot", "speed": 0.95, "reach": 1.55, "range": 2.4, "damage": 9.0, "knock": false, "lunge": 1.1, "lunge_t": 0.1, "hit": [0.12, 0.4], "limb": ["LeftHand"], "pause": 0.42, "resume": 1.1, "unblock": true, "armor": 1.6, "next": ""},
+	"m_alto": {"anim": "Gancho_Alto", "speed": 0.9, "reach": 1.5, "range": 2.0, "damage": 17.0, "knock": true, "lunge": 0.8, "lunge_t": 0.12, "hit": [0.17, 0.34], "limb": ["RightHand"], "next": ""},
+	"m_faca": {"anim": "Mao_Faca", "speed": 1.0, "reach": 1.5, "range": 2.4, "damage": 7.0, "knock": false, "lunge": 1.1, "lunge_t": 0.1, "hit": [0.12, 0.28], "limb": ["RightHand"], "next": "m_palma"},
+	"m_palma": {"anim": "Palma", "speed": 1.0, "reach": 1.5, "damage": 8.0, "knock": false, "lunge": 0.6, "lunge_t": 0.08, "hit": [0.1, 0.24], "limb": ["LeftHand"], "next": "", "quiet": true},
+	"m_voadora": {"anim": "Voadora", "speed": 0.95, "reach": 1.6, "range": 4.2, "min": 2.0, "damage": 16.0, "knock": true, "lunge": 0.0, "glide": 4.6, "hit": [0.08, 0.48], "limb": ["RightFoot"], "pause": 0.4, "resume": 1.0, "leap": 3.0, "next": ""},
+	"m_volta": {"anim": "Gancho_E", "speed": 0.8, "reach": 1.6, "range": 2.1, "damage": 13.0, "knock": false, "lunge": 0.6, "lunge_t": 0.15, "hit": [0.24, 0.36], "limb": ["LeftHand"], "next": ""},
 }
-## Repertorio: plano -> [golpes de espada, golpes de mao, guarda de maos vazias].
+## Repertorio de cada plano: espada, maos vazias (cada um com a sua escola) e, se
+## houver, arma pesada nas armas livres. "marca" = golpe proprio, com hora certa.
 const KITS := {
-	"aprendiz": [["a_par"], ["m_dois"], "Guarda"],
-	"mensageira": [["a_toque"], ["m_entrada", "m_jab"], "Guarda_Ninja"],
-	"ferreiro": [["a_peso", "a_malho"], ["m_malho", "m_gancho"], "Guarda"],
-	"guarda": [["a_seco", "a_resposta"], ["m_jab", "m_dois", "m_joelho"], "Guarda_Boxe"],
-	"pescador": [["a_ponta", "a_toque"], ["m_entrada", "m_chute"], "Guarda"],
-	"cacadora": [["a_flanco", "a_seco", "a_toque"], ["m_jab", "m_chute", "m_joelho"], "Guarda_Ninja"],
-	"veterano": [["a_seco", "a_par", "a_peso"], ["m_dois", "m_gancho", "m_chute"], "Guarda_Boxe"],
-	"campea": [["a_investida", "a_seco", "a_par", "a_resposta"], ["m_entrada", "m_dois", "m_gancho", "m_chapa"], "Guarda_Boxe"],
+	"aprendiz": {"espada": ["a_par"], "maos": ["m_dois", "m_chute"], "marca": ["a_afobado", "m_afobado"], "guarda": "Guarda"},
+	"mensageira": {"espada": ["a_toque"], "maos": ["m_meialua", "m_giro"], "marca": ["a_toque", "furacao"], "guarda": "Ginga"},
+	"ferreiro": {"espada": ["a_peso", "a_malho"], "maos": ["m_malho", "m_gancho"], "marca": ["a_ombro", "m_ombro"], "guarda": "Guarda", "livre": ["f_cima", "f_lado"]},
+	"guarda": {"espada": ["a_seco", "a_resposta"], "maos": ["m_jab", "m_dois"], "marca": ["a_resposta", "m_alto"], "guarda": "Guarda_Boxe"},
+	"pescador": {"espada": ["a_ponta", "a_toque"], "maos": ["m_entrada", "m_chute"], "marca": ["a_rede", "rasteira"], "guarda": "Guarda", "livre": ["a_ponta", "f_lado"]},
+	"cacadora": {"espada": ["a_flanco", "a_seco", "a_toque"], "maos": ["m_faca", "m_chute", "m_joelho"], "marca": ["a_volta", "m_voadora"], "guarda": "Guarda_Ninja"},
+	"veterano": {"espada": ["a_seco", "a_par", "a_peso"], "maos": ["m_dois", "m_volta", "m_gancho"], "marca": ["a_atraso", "m_atraso"], "guarda": "Guarda_Boxe"},
+	"campea": {"espada": ["a_investida", "a_seco", "a_par", "a_resposta"], "maos": ["m_voadora", "m_dois", "m_gancho", "m_meialua"], "marca": ["a_investida", "m_alto"], "guarda": "Guarda_Boxe"},
 }
 const REACT := 0.15  # s entre ver o golpe comecar e responder (tempo de gente)
 
@@ -69,6 +87,9 @@ var last_seen := 9.0  # s desde o ultimo golpe do outro
 var gap := 1.2  # espera entre os golpes
 var changed := false  # veterano: ja mudou o ritmo
 var beat := 0
+var mark := ""  # golpe proprio deste rival
+var leapt := false
+var guards_seen := 0.0  # s que o outro passou defendendo
 var missed := false
 var wear := 0.0
 var attack_serial := 0
@@ -86,9 +107,10 @@ static func make(id: String, for_mode: String, phase: int) -> Duelist:
 	d.style = "torneio_" + id
 	d.armed = for_mode != "corporal"
 	d.arm_id = "" if not d.armed else ("katana_treino" if for_mode == "kenjutsu" else String(r["arm"]))
-	var kit: Array = KITS[d.plan]
+	var kit: Dictionary = KITS[d.plan]
 	var arm: Dictionary = Arms.ITEMS.get(d.arm_id, {})
-	var list: Array = kit[0 if d.armed else 1]
+	var list: Array = kit["maos"] if not d.armed else (kit.get("livre", kit["espada"]) if for_mode == "livre" else kit["espada"])
+	d.mark = kit["marca"][0 if d.armed else 1]
 	var book: Dictionary = Enemy.ATTACKS.duplicate()
 	for m: String in MOVES:
 		var a: Dictionary = MOVES[m].duplicate()
@@ -109,7 +131,7 @@ static func make(id: String, for_mode: String, phase: int) -> Duelist:
 		d.made["arm"] = d.arm_id
 	else:
 		d.made["fighter"] = true
-		d.made["idle"] = kit[2]
+		d.made["idle"] = kit["guarda"]
 		d.made["rest"] = "Idle"
 		d.made["block_anim"] = "Guarda_Boxe"
 	d.soft = t.foe_damage * t.phase_soft[clampi(phase, 0, 2)]
@@ -123,6 +145,12 @@ func _ready() -> void:
 	yield_at = 0.0
 	keep_fighting = true
 	idle_anim = data.get("idle", "Sword_Idle")
+	var m := mark
+	while m != "":  # mede o golpe proprio agora, nao no meio da luta
+		if not moves[m].has("hit") and not moves[m].has("hits"):
+			samurai.blade_windows(moves[m]["anim"])
+		m = moves[m]["next"]
+	samurai.play(idle_anim, 0.0)
 	bar.visible = false
 	side = 1.0 if randf() < 0.5 else -1.0
 	if limb_trail:
@@ -209,7 +237,13 @@ func hit(from_dir: Vector3, power: float) -> bool:
 func _physics_process(delta: float) -> void:
 	open_t -= delta
 	last_seen += delta
+	guards_seen = guards_seen + delta if is_instance_valid(player) and _foe_guards() else maxf(guards_seen - delta * 0.12, 0.0)
 	super(delta)
+	var off := global_position - center  # a corda segura quem e empurrado
+	off.y = 0.0
+	if off.length() > ring + 0.5:
+		off = off.normalized() * (ring + 0.5)
+		global_position = Vector3(center.x + off.x, global_position.y, center.z + off.z)
 	if state == State.CHASE and way != Way.NEAR:
 		skew = lerpf(skew, {Way.SIDE: -0.75 * side, Way.BACK: -0.35}.get(way, 0.0), clampf(delta * 6.0, 0.0, 1.0))
 	else:
@@ -237,9 +271,9 @@ func _react_to_player() -> void:
 
 ## light/heavy/dash/... : a especie do golpe, para reconhecer repeticao.
 static func kind_of(id: String) -> String:
-	if id.begins_with("light") or id in ["rua_1", "rua_2", "rua_3", "boxe_1", "boxe_2", "boxe_3", "nin_1", "nin_2", "nin_3", "cap_1", "mac_1", "mac_2"] or id.begins_with("m_jab") or id.begins_with("a_seco"):
+	if id.begins_with("light") or id in ["rua_1", "rua_2", "rua_3", "boxe_1", "boxe_2", "boxe_3", "nin_1", "nin_2", "nin_3", "cap_1", "mac_1", "mac_2"] or id in ["m_jab", "m_dois", "m_direto", "m_faca", "m_palma", "a_seco", "a_par", "a_par2"]:
 		return "leve"
-	if id in ["dash", "rua_corrida", "boxe_corrida", "nin_voadora", "cap_furacao", "mac_salto", "a_investida", "a_ponta", "m_entrada", "a_toque"]:
+	if id in ["dash", "rua_corrida", "boxe_corrida", "nin_voadora", "cap_furacao", "mac_salto", "a_investida", "a_ponta", "m_entrada", "m_voadora", "furacao", "a_toque"]:
 		return "investida"
 	return "forte"
 
@@ -312,7 +346,7 @@ func _after_block() -> void:
 	match plan:
 		"guarda":
 			if repeats() >= 2:
-				want = "a_resposta" if armed else "m_joelho"
+				want = mark
 				cooldown = 0.0
 				state_time = maxf(state_time, 0.72)  # solta a guarda e responde
 		"campea", "veterano":
@@ -368,7 +402,7 @@ func _give_room(to: Vector3, dist: float, delta: float) -> void:
 
 
 func _shift_gear() -> void:
-	if plan == "veterano" and not changed and hp < max_hp * 0.5:
+	if plan in ["veterano", "aprendiz"] and not changed and hp < max_hp * (0.5 if plan == "veterano" else 0.4):
 		changed = true
 		want = ""
 		cooldown = maxf(cooldown, 0.8)
@@ -412,15 +446,33 @@ func _choose_attack(dist: float) -> String:
 	var list: Array = data["attacks"]
 	match plan:
 		"mensageira":
-			if limb_trail:
-				return "m_entrada" if dist > 1.7 else "m_jab"
+			beat += 1
+			if not armed:  # capoeira: meia-lua, giro e, de longe, o furacao
+				return mark if beat % 3 == 0 and dist > 1.8 else list[beat % 2]
 			return list[0]
+		"aprendiz":
+			beat += 1
+			if changed and beat % 2 == 1:
+				return mark  # apertado, larga uma sequencia sem folego
+		"ferreiro":
+			beat += 1
+			if (guards_seen > 0.4 or beat % 5 == 0) and dist < 2.3:
+				guards_seen = 0.0
+				return mark  # trombada: a defesa nao segura, so a esquiva
 		"pescador":
+			beat += 1
+			if (dist < (1.75 if armed else 1.95) and last_attack != mark and randf() < 0.6) or (beat % 5 == 0 and dist < 2.4):
+				return mark  # perto demais: varre o chao para abrir espaco
 			return list[0] if dist > 2.0 else list[1]
 		"cacadora":
 			if foe_dodge:
 				foe_dodge = false
-				return list[0] if armed else "m_chute"
+				return mark if dist > 2.0 or armed else "m_chute"
+			beat += 1
+			if not armed and dist > 2.1:
+				return mark  # de longe, voadora
+			if armed and beat % 4 == 0:
+				return mark
 		"guarda":
 			if _foe_guards() and randf() < 0.5:
 				return ""  # espera ele abrir
@@ -428,13 +480,16 @@ func _choose_attack(dist: float) -> String:
 		"veterano":
 			if changed:
 				beat += 1
-				return ("a_atraso" if beat % 2 == 0 else "a_seco") if armed else ("m_atraso" if beat % 2 == 0 else "m_jab")
+				return mark if beat % 2 == 0 else ("a_seco" if armed else "m_jab")
 			return list[randi() % list.size()]
 		"campea":
-			if dist > 2.4:
+			if dist > (2.4 if armed else 2.1):
 				return list[0]
 			if repeats() >= 3 and seen.back() == "forte":
 				return "a_seco" if armed else "m_dois"  # corta a preparacao do golpe pesado
+			if guards_seen > 0.9 or (last_seen < 0.6 and missed == false and randf() < 0.25):
+				guards_seen = 0.0
+				return mark if not armed else "a_resposta"
 			var pick: String = list[1 + randi() % (list.size() - 1)]
 			return pick if pick != last_attack or randf() < 0.3 else list[1]
 	return list[randi() % list.size()]
@@ -453,8 +508,8 @@ func _after_attack(landed: bool) -> void:
 	missed = not landed and last_hit_result != "blocked"
 	match plan:
 		"aprendiz":
-			gap = 1.7
-			open_t = 1.25  # demora a refazer a guarda
+			gap = 1.7 if attack_id != mark else 2.4
+			open_t = 1.25 if attack_id != mark else 2.0  # demora a refazer a guarda
 		"mensageira":
 			gap = 1.5
 			way = Way.BACK
@@ -475,11 +530,17 @@ func _after_attack(landed: bool) -> void:
 			gap = 1.0
 			way = Way.SIDE
 			way_t = 0.6
+			if not armed and randf() < 0.4:  # toma distancia para saltar
+				way = Way.BACK
+				way_t = 1.0
 		"veterano":
 			gap = 1.35 if not changed else (0.7 if beat % 2 == 1 else 1.6)
 		"campea":
 			gap = 1.0
-			if missed and attack_id in ["a_investida", "m_entrada", "m_chapa"]:
+			if randf() < 0.3:  # recua para investir
+				way = Way.BACK
+				way_t = 0.9
+			if missed and attack_id in ["a_investida", "m_voadora"]:
 				open_t = 1.15  # errou a investida: a guarda abre
 				gap = 1.5
 	# o cooldown e escrito logo depois, no fim do golpe (Enemy): usa o deste
@@ -556,6 +617,30 @@ func _step(dir: Vector3, spd: float, delta: float) -> void:
 		samurai.play(data["gait"], 0.2, float(data["gait_speed"]) * (-0.8 if way == Way.BACK else 0.9))
 
 
+## As respostas automaticas do Enemy (feitas para o Conselheiro) viram golpes do
+## proprio rival: ninguem luta com a mao dos outros.
+func _start_attack(id: String) -> void:
+	leapt = false
+	if not armed and id in ["dois_socos", "chapa_curta", "gancho"] or (id == "rasteira_giro" and not (state == State.ATTACK and attack_id == "rasteira")):
+		id = mark if plan in ["guarda", "campea"] else String(data["attacks"][randi() % data["attacks"].size()])
+	super(id)
+
+
+func _start_duck() -> void:
+	evade_cd = 4.0
+	combo_hits = 0
+	_slip(_to_player())
+
+
+## Voadora: depois do aviso, sai do chao.
+func _attack_step(to: Vector3, dist: float, delta: float) -> void:
+	var a: Dictionary = moves[attack_id]
+	super(to, dist, delta)
+	if a.has("leap") and pause_done and pause_left <= 0.0 and not leapt and state == State.ATTACK:
+		leapt = true
+		velocity.y = float(a["leap"])
+
+
 # ------------------------------------------------------------------ fora da luta
 
 ## Fica em guarda, parado, ate a luta ser liberada.
@@ -600,6 +685,8 @@ func reset_to(p: Vector3, yaw: float) -> void:
 	open_t = 0.0
 	seen.clear()
 	changed = false
+	beat = 0
+	guards_seen = 0.0
 	_set_state(State.IDLE)
 	samurai.rotation = Vector3(0, yaw, 0)
 	samurai.play(idle_anim, 0.0)
