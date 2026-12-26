@@ -93,7 +93,7 @@ func start(what: String, by: Villager) -> void:
 	else:
 		_set_butts()
 	game.rig.follow = p.global_position
-	game.rig.yaw = p.facing + PI
+	game.rig.yaw = p.facing + PI + (0.42 if foe else 0.0)  # de lado: o adversario nao fica escondido
 	game.help_time = 0.0
 	game.help.modulate.a = 0.0
 	_panel()

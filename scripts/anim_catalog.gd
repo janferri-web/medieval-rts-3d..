@@ -1,6 +1,5 @@
 class_name AnimCatalog
-## Catalogo das 85 animacoes da Universal Animation Library (Quaternius, CC0)
-## ja convertidas para o samurai, mais 2 proprias (tools/anim_baker/poses.gd): [nome, categoria, descricao, espada na mao?]
+## Catalogo das animacoes do samurai (Universal Animation Library, proprias e do Mixamo): [nome, categoria, descricao, espada na mao?]
 
 const ENTRIES := [
 	# Combate com espada
@@ -94,6 +93,54 @@ const ENTRIES := [
 	["Zombie_Idle", "Inimigos", "Amaldiçoado parado", false],
 	["Zombie_Walk_Fwd", "Inimigos", "Amaldiçoado andando", false],
 	["Zombie_Scratch", "Inimigos", "Amaldiçoado atacando", false],
+	# Mãos
+	["Guarda", "Mãos", "Guarda de rua", false],
+	["Guarda_Boxe", "Mãos", "Guarda de boxe", false],
+	["Guarda_Ninja", "Mãos", "Guarda ninja", false],
+	["Ginga", "Mãos", "Ginga da capoeira", false],
+	["Defesa", "Mãos", "Defesa de mãos vazias", false],
+	["Esquiva", "Mãos", "Esquiva por baixo", false],
+	["Jab_D", "Mãos", "Jab de direita", false],
+	["Cruzado_E", "Mãos", "Cruzado de esquerda", false],
+	["Gancho_E", "Mãos", "Gancho de esquerda", false],
+	["Gancho_Alto", "Mãos", "Gancho de baixo para cima", false],
+	["Socos", "Mãos", "Chuva de socos", false],
+	["Chute_Frente", "Mãos", "Chute de frente", false],
+	["Joelhada", "Mãos", "Joelhada", false],
+	["Chapa", "Mãos", "Chapa de costas", false],
+	["Chapa_D", "Mãos", "Chapa de direita", false],
+	["Meia_Lua", "Mãos", "Meia-lua", false],
+	["Furacao", "Mãos", "Furacão: três chutes no ar", false],
+	["Furacao_D", "Mãos", "Furacão de direita", false],
+	["Mao_Faca", "Mãos", "Mão de faca", false],
+	["Palma", "Mãos", "Golpe de palma", false],
+	["Voadora", "Mãos", "Voadora", false],
+	# Machado
+	["M_Parado", "Machado", "Guarda com o machado", false],
+	["M_Andar", "Machado", "Andando com o machado", false],
+	["M_Correr", "Machado", "Correndo com o machado", false],
+	["M_Defesa", "Machado", "Defesa com o cabo", false],
+	["M_Lado", "Machado", "Corte de lado", false],
+	["M_Reves", "Machado", "Corte de revés", false],
+	["M_Cima", "Machado", "Racha de cima para baixo", false],
+	["M_Giro_Baixo", "Machado", "Giro baixo", false],
+	["M_Giro_Alto", "Machado", "Giro alto", false],
+	["M_Combo_A", "Machado", "Combo de giros", false],
+	["M_Combo_B", "Machado", "Combo do machado 2", false],
+	["M_Combo_C", "Machado", "Combo do machado 3", false],
+	["M_Chute", "Machado", "Chute que abre a defesa", false],
+	["M_Salto", "Machado", "Salto com o machado", false],
+	["M_Grito", "Machado", "Grito de guerra", false],
+	# Arco
+	["A_Parado", "Arco", "Parado com o arco", false],
+	["A_Flecha", "Arco", "Tira a flecha das costas", false],
+	["A_Puxa", "Arco", "Puxa a corda", false],
+	["A_Solta", "Arco", "Solta a flecha", false],
+	["A_Frente", "Arco", "Mira andando para a frente", false],
+	["A_Tras", "Arco", "Mira andando para trás", false],
+	["A_Esquerda", "Arco", "Mira andando para a esquerda", false],
+	["A_Direita", "Arco", "Mira andando para a direita", false],
+	["A_Mergulho", "Arco", "Mergulho com o arco", false],
 	# Outras (pouco uso no jogo)
 	["A_TPose", "Outras", "Pose de referência", false],
 	["Pistol_Idle", "Outras", "Pistola parado", false],

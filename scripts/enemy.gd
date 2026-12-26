@@ -930,6 +930,8 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 func _pick_attack(dist: float) -> String:
 	var options: Array = []
 	for id in data["attacks"]:
+		if drill == "guard" and id in ["rasteira", "chapa", "heavy"]:
+			continue  # treino de defesa: so golpes que a guarda segura
 		var a: Dictionary = ATTACKS[id]
 		var rng: float = float(a.get("range", a["reach"])) * float(data["scale"])
 		if dist <= rng and (id != "dash" or dist > 2.2) and dist >= float(a.get("min", 0.0)):
