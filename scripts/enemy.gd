@@ -10,8 +10,8 @@ signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
 signal healed(enemy: Enemy, amount: float)
 signal scared(enemy: Enemy)  # a Pranteadora virou de repente
+signal yielded(enemy: Enemy)  # rendeu-se (luta combinada, ou o capitao de joelhos)
 signal woke(enemy: Enemy)  # percebeu o jogador (so no mapa)
-signal yielded(enemy: Enemy)  # largou a arma e se ajoelhou
 signal leapt(enemy: Enemy)  # caiu de um salto
 
 enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE, SCARE, LEAP, YIELD }
@@ -75,23 +75,36 @@ const STYLES := {
 	"filhote": {"name": "Filhote", "hp": 15.0, "speed": 3.0, "block": 0.0, "dodge": 0.0,
 		"attacks": ["pulinho"], "cooldown": 2.4, "scale": 0.3, "weapon": 1.0, "armor": 0.0, "flesh": true, "spider": true, "size": 0.085,
 		"small": true, "hidden": true},
-	# Homens vivos do Arco 01: corpos de outros estilos ("look") com roupa nova
+	# Homens vivos do Arco 01: corpos de outros estilos ("body") com roupa nova
 	# ("skin") e mais animacoes do samurai (LIVING).
 	"assassino": {"name": "Assassino", "hp": 48.0, "speed": 2.6, "block": 0.12, "dodge": 0.22,
 		"attacks": ["dash", "slash"], "cooldown": 1.6, "scale": 0.98, "weapon": 0.85,
-		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 4.8, "run_anim": "Sprint", "look": "shinobi", "skin": "assassino", "dry": true},
+		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 4.8, "run_anim": "Sprint", "body": "shinobi", "skin": "assassino", "dry": true},
 	"duas_laminas": {"name": "Assassino de duas lâminas", "hp": 62.0, "speed": 2.7, "block": 0.0, "dodge": 0.25,
 		"attacks": ["duas", "dash"], "cooldown": 1.5, "scale": 0.98, "weapon": 0.72,
-		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 4.8, "run_anim": "Sprint", "look": "shinobi", "skin": "assassino", "twin": true, "dry": true},
+		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 4.8, "run_anim": "Sprint", "body": "shinobi", "skin": "assassino", "twin": true, "dry": true},
 	"fugitivo": {"name": "Fugitivo", "hp": 78.0, "speed": 2.8, "block": 0.0, "dodge": 0.35,
 		"attacks": ["dash", "slash"], "cooldown": 1.4, "scale": 0.98, "weapon": 0.8,
-		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 5.0, "run_anim": "Sprint", "look": "shinobi", "skin": "assassino", "scarf": true, "fugitive": true, "dry": true},
+		"gait": "Jog_Fwd", "gait_speed": 1.0, "armor": 0.0, "run": 5.0, "run_anim": "Sprint", "body": "shinobi", "skin": "assassino", "scarf": true, "fugitive": true, "dry": true},
 	# Fecha a guarda quando apanha seguido e responde depois de uma pausa que se
 	# le bem. Nunca morre: com 15% da vida larga a espada e se ajoelha.
 	"capitao": {"name": "Capitão dos Assassinos", "hp": 320.0, "speed": 2.2, "block": 0.2, "dodge": 0.08,
 		"attacks": ["dupla", "avanco", "dupla", "talho"], "cooldown": 1.25, "scale": 1.0, "weapon": 1.08,
 		"gait": "Walk", "gait_speed": 1.4, "armor": 0.0, "boss": true, "enrage": true, "down_power": 2.8, "run": 4.4, "run_anim": "Sprint",
-		"look": "ronin", "skin": "capitao", "riposte": "revide", "spare": 0.15, "dry": true, "blade": "katana_serpente"},
+		"body": "ronin", "skin": "capitao", "riposte": "revide", "spare": 0.15, "dry": true, "blade": "katana_serpente"},
+	# Lutas combinadas na arena (Training): o mestre de maos vazias, o mestre com a
+	# espada de madeira e o desafiante. Rendem-se em vez de morrer.
+	"mestre": {"name": "Mestre", "body": "conselheiro", "dress": "mestre", "hp": 130.0, "speed": 2.2, "block": 0.25, "dodge": 0.25,
+		"attacks": ["jab", "dois_socos", "gancho", "chapa", "rasteira"],
+		"cooldown": 1.2, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.4, "armor": 0.0,
+		"fighter": true, "weapon_path": "", "near": 1.9, "hidden": true,
+		"idle": "Ginga", "rest": "Idle_FoldArms", "block_anim": "Socos"},
+	"mestre_espada": {"name": "Mestre", "body": "conselheiro", "dress": "mestre", "moves": "general", "arm": "bokken", "hp": 190.0, "speed": 2.0, "block": 0.4, "dodge": 0.15,
+		"attacks": ["slash", "slash2", "heavy"], "cooldown": 1.3, "scale": 1.0, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 1.3, "armor": 0.0, "weapon_path": "", "hidden": true},
+	"desafiante": {"name": "Desafiante", "body": "general", "arm": "crepusculo", "hp": 260.0, "speed": 2.1, "block": 0.4, "dodge": 0.1,
+		"attacks": ["slash", "slash2", "heavy", "combo", "dash"], "cooldown": 1.2, "scale": 1.06, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 1.2, "armor": 1.2, "weapon_path": "", "hidden": true},
 }
 const SKINS := "res://assets/missoes/"
 ## Animacoes do samurai que os homens vivos tambem usam (mesmos ossos).
@@ -249,6 +262,9 @@ var weeping := false  # Pranteadora ajoelhada, antes do susto
 var scare_from := 0.0
 var keep_fighting := false  # chefe com o portao fechado: nunca desiste
 var asleep := false
+var sparring := false  # luta combinada: rende-se em vez de morrer
+var drill := ""  # treino: "hit" so apanha, "guard" so ataca, "fim" acabou
+var soft := 1.0  # quanto do dano ele poe no golpe
 var home := Vector3.ZERO
 var home_facing := 0.0
 var patrol := []  # pontos da ronda
@@ -286,10 +302,12 @@ func _ready() -> void:
 	collision_layer = 4  # camada dos inimigos
 	collision_mask = 1 | 4 | Horse.LAYER
 	floor_snap_length = 0.3
+	var body: String = data.get("body", style)
 	samurai = Samurai.new()
-	var look: String = data.get("look", style)
-	samurai.model_path = "res://assets/characters/enemies/%s/%s.glb" % [look, look]
-	samurai.anims_path = "res://assets/animations/enemy_%s.res" % look
+	samurai.model_path = "res://assets/characters/enemies/%s/%s.glb" % [body, body]
+	samurai.anims_path = "res://assets/animations/enemy_%s.res" % body
+	if data.has("moves"):
+		samurai.more_anims = "res://assets/animations/enemy_%s.res" % data["moves"]
 	samurai.with_sheath = false  # inimigos andam com a espada na mao
 	samurai.weapon_scale = data["weapon"]
 	if data.has("weapon_path"):
@@ -307,6 +325,11 @@ func _ready() -> void:
 	add_child(samurai)
 	if data.has("skin"):
 		_dress(data)
+	if data.has("dress"):
+		Villager.dress(samurai, data["dress"])
+	if data.has("arm"):
+		samurai.set_arm(data["arm"])
+		samurai.set_sword_in_hand(true)
 	_build_bar()
 	if data.get("fighter", false):
 		limb_trail = SwordTrail.new()
@@ -829,6 +852,13 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		return
 	if state == State.GETUP:
 		return  # acabou de acordar deitado: primeiro levanta
+	if drill in ["hit", "fim"]:
+		_brake(delta)
+		_face(to, delta, 5.0)
+		if state != State.IDLE:
+			_set_state(State.IDLE)
+			samurai.play(rest_anim if drill == "fim" else idle_anim, 0.3)
+		return
 	if not _player_alive():
 		_brake(delta)
 		if state != State.IDLE:
@@ -1037,7 +1067,7 @@ func _try_hit_player(a: Dictionary) -> void:
 	if absf(player.global_position.y - global_position.y) > 1.4:
 		return
 	attack_hit_done = true
-	var result: String = player.take_hit(self, float(a["damage"]), bool(a["knock"]), a.has("unblock"))
+	var result: String = player.take_hit(self, float(a["damage"]) * soft, bool(a["knock"]) and drill == "", a.has("unblock"))
 	last_hit_result = result
 	if result == "parried":
 		stagger(1.6)
@@ -1065,6 +1095,8 @@ func _shockwave(a: Dictionary) -> void:
 
 ## O jogador comecou um golpe perto: defende ou desvia (uma vez por golpe).
 func _react_to_player() -> void:
+	if drill != "":
+		return
 	if not _player_alive() or not "attack_serial" in player:
 		return
 	if player.attack_serial == last_player_attack:
@@ -1128,7 +1160,7 @@ func contains(p: Vector3, margin := 0.06) -> bool:
 
 ## Golpe do jogador. Devolve false se foi defendido.
 func hit(from_dir: Vector3, power: float) -> bool:
-	if state in [State.SPAWN, State.DEAD, State.BLINK, State.LEAP, State.YIELD]:
+	if drill == "fim" or state in [State.SPAWN, State.DEAD, State.BLINK, State.LEAP, State.YIELD]:
 		return false
 	var dir := Vector3(from_dir.x, 0, from_dir.z).normalized()
 	if state == State.SCARE:
@@ -1181,7 +1213,7 @@ func hit(from_dir: Vector3, power: float) -> bool:
 		_set_state(State.BLOCK)
 		samurai.play("Sword_Block", 0.06, 1.6)
 		push = dir * 2.5
-	elif limb_trail and dodge_chance > 0.0 and combo_hits >= 2 and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
+	elif limb_trail and drill == "" and dodge_chance > 0.0 and combo_hits >= 2 and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
 		_start_duck()  # nao fica preso no combo: escapa por baixo do proximo corte
 	elif power >= armor or state != State.ATTACK:
 		_set_state(State.HIT)
@@ -1193,10 +1225,32 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	return true
 
 
+## Treino: o que ele faz enquanto o samurai pratica ("" = luta de verdade).
+func set_drill(kind: String) -> void:
+	drill = kind
+	sparring = false
+	dodge_chance = data["dodge"] if kind == "" else 0.0
+	guard = 0.0
+	cooldown = 0.8
+	if state in [State.ATTACK, State.BLOCK, State.IDLE, State.CHASE, State.RECOVER, State.DODGE]:
+		_set_state(State.IDLE)
+		samurai.play(rest_anim if kind == "fim" else idle_anim, 0.3)
+
+
 func _damage(amount: float) -> void:
 	if state in [State.YIELD, State.LEAP]:
 		return
 	wake()
+	if drill != "":
+		damaged.emit(self, amount)
+		return
+	if sparring and hp - amount < max_hp * 0.08:
+		hp = max_hp * 0.08
+		damaged.emit(self, amount)
+		sparring = false
+		set_drill("fim")
+		yielded.emit(self)
+		return
 	hp = maxf(hp - amount, 0.0)
 	damaged.emit(self, amount)
 	if data.has("spare") and hp <= max_hp * float(data["spare"]):

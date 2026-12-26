@@ -64,6 +64,19 @@ func _build() -> void:
 		ball.material_override = m
 		add_child(lid)
 		return
+	if look == "arma" and not Throwables.ITEMS.has(id):  # flechas ou uma lamina caida
+		lid = Node3D.new()
+		if id == "flechas":
+			for i in 5:
+				var one := MountedArms.arrow()
+				one.transform = Transform3D(Basis(Vector3.UP, 0.1 * i - 0.2 + (PI if i == 4 else 0.0)), Vector3(0.02 * i, 0.02 + 0.012 * (i % 2), 0.05 * i - 0.1))
+				lid.add_child(one)
+		else:
+			var one := Armory.model(id)
+			one.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2 - 0.03), Vector3(0, 0.035, -0.2))
+			lid.add_child(one)
+		add_child(lid)
+		return
 	if look == "arma":
 		# um punhado: uma so some na tela do celular
 		lid = Node3D.new()

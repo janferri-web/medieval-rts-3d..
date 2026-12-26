@@ -6,7 +6,7 @@ extends Node3D
 const MODEL := "res://assets/characters/samurai/samurai.glb"
 const ANIMS := "res://assets/animations/samurai_ual.res"
 ## So do jogador: golpes de maos vazias e os movimentos de machado.
-const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res", "res://assets/animations/arco.res"]
+const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res", "res://assets/animations/arco.res", "res://assets/animations/rio.res"]
 const KATANA := "res://assets/weapons/katana.glb"
 const SHEATH := "res://assets/weapons/bainha.glb"
 
@@ -58,6 +58,7 @@ var weapon_scale := 1.0
 ## Modelo e animacoes (os inimigos trocam pelos proprios).
 var model_path := MODEL
 var anims_path := ANIMS
+var more_anims := ""  # outra biblioteca do mesmo esqueleto (golpes que este corpo nao tem)
 var with_sheath := true
 ## Arma (o padrao e a katana). Outra arma: modelo com a ponta em +X;
 ## weapon_grip = x da mao no cabo; tip_x/base_x = ponta/base no espaco da katana.
@@ -90,6 +91,11 @@ func _ready() -> void:
 			for n in more.get_animation_list():
 				if not lib.has_animation(n):
 					lib.add_animation(n, more.get_animation(n))
+	if more_anims != "":
+		var more: AnimationLibrary = load(more_anims)
+		for n in more.get_animation_list():
+			if not lib.has_animation(n):
+				lib.add_animation(n, more.get_animation(n))
 	for n in lib.get_animation_list():
 		lib.get_animation(n).loop_mode = Animation.LOOP_LINEAR if n in LOOPED else Animation.LOOP_NONE
 	anim.add_animation_library("", lib)

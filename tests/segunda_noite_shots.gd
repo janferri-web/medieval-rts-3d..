@@ -58,25 +58,25 @@ func run() -> void:
 
 
 func praca() -> void:
-	await until(func(): return game.hunt.sent == 2)
+	await until(func(): return game.mission.sent == 2)
 	await steps(20)
-	look(game.hunt.wave[0])
+	look(game.mission.wave[0])
 	await snap("1_salto")
 	await steps(80)
-	look(game.hunt.wave[0])
+	look(game.mission.wave[0])
 	await steps(10)
 	await snap("2_praca")
 
 
 func caca() -> void:
-	game.hunt.reached = Story.CACA
-	await until(func(): return game.hunt.talking)
+	game.mission.reached = Story.CACA
+	await until(func(): return game.mission.talking)
 	await steps(40)
 	await snap("3_telhado")
-	await until(func(): return not game.hunt.talking)
-	var r := game.hunt.runner
+	await until(func(): return not game.mission.talking)
+	var r := game.mission.runner
 	await until(func(): return r.leg == 4 and r.state == Enemy.State.CHASE)
-	game.player.global_position = game.hunt._ground(Vector2(-30, -24.5))
+	game.player.global_position = game.mission._ground(Vector2(-30, -24.5))
 	look(r)
 	await steps(8)
 	look(r)
@@ -84,14 +84,14 @@ func caca() -> void:
 
 
 func capitao() -> void:
-	game.player.global_position = game.hunt._ground(Vector2(30, -24.8))
-	game.hunt.reached = Story.CAPITAO
-	game.hunt.begin()
-	await until(func(): return game.hunt.talking)
+	game.player.global_position = game.mission._ground(Vector2(30, -24.8))
+	game.mission.reached = Story.CAPITAO
+	game.mission.begin()
+	await until(func(): return game.mission.talking)
 	await steps(50)
 	await snap("5_capitao_chega")
-	await until(func(): return not game.hunt.talking)
-	var c := game.hunt.captain
+	await until(func(): return not game.mission.talking)
+	var c := game.mission.captain
 	await steps(30)
 	look(c)
 	await steps(15)
@@ -103,10 +103,10 @@ func capitao() -> void:
 	look(c)
 	await steps(40)
 	await snap("7_rendido")
-	game.hunt.interrogate()
+	game.mission.interrogate()
 	await steps(50)
 	await snap("8_fala_heroi")
-	var t := game.hud.get_node("Conversa") as Talk
+	var t := game.hud.get_node("Cena") as Talk
 	t.next()
 	t.next()
 	t.next()
@@ -123,7 +123,7 @@ func diario() -> void:
 	Arms.give(Arms.SERPENT)
 	Materials.have[Materials.MASK] = 1
 	game._toggle_inventory()
-	game.inv_panel.show_tab("jornada")
+	game.inv_panel.show_tab("missoes")
 	await steps(30)
 	await snap("11_jornada")
 	game.inv_panel.show_tab("itens")

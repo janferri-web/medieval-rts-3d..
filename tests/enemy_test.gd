@@ -66,7 +66,7 @@ func run() -> void:
 	p.hurt.connect(func(r): results.append(r))
 
 	# --- 5 estilos existem e surgem do chao
-	var styles := Enemy.STYLES.keys().filter(func(k): return k not in ["pranteadora", "conselheiro", "aranha", "filhote"])  # deles cuidam weeper_test e conselheiro_test
+	var styles := Enemy.STYLES.keys().filter(func(k): return k not in ["pranteadora", "conselheiro", "aranha"] and not Enemy.STYLES[k].get("hidden", false))  # deles cuidam weeper_test e conselheiro_test
 	check(styles.size() >= 6, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
 	await place(Vector3(0, 0, -4), 0.0)
 	var list: Array = []
@@ -76,13 +76,13 @@ func run() -> void:
 	var up := true
 	for e in list:
 		up = up and absf(e.global_position.y) < 0.1 and e.state in [Enemy.State.IDLE, Enemy.State.CHASE]
-	check(up, "todos aparecem de pe, prontos para lutar")
+	check(up, "todos aparecem de pe, prontos para lutar: %s" % str(list.map(func(e): return "%s %.2f %s" % [e.style, e.global_position.y, Enemy.State.keys()[e.state]])))
 	var models := {}
 	for e in list:
 		models[e.samurai.model_path] = true
 		check(e.samurai.anim.has_animation("Sword_Block") and e.samurai.skeleton.find_bone("RightHand") >= 0, "%s: modelo proprio com animacoes" % e.style)
 	# os do Arco 01 usam o corpo de outro estilo, com roupa propria
-	check(models.size() == styles.filter(func(k): return not Enemy.STYLES[k].has("look")).size(), "%d modelos diferentes" % models.size())
+	check(models.size() == styles.filter(func(k): return not Enemy.STYLES[k].has("body")).size(), "%d modelos diferentes" % models.size())
 	var boss: Enemy = list[styles.find("general")]
 	check(boss.data["scale"] > 1.1, "general e maior")
 	check(game.targets.size() == list.size(), "inimigos entram na lista de alvos do jogador")

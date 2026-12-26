@@ -930,7 +930,7 @@ func _attack_sounds(e: Enemy, f: Dictionary) -> void:
 		# golpe novo. A voz sai uma vez por combo.
 		var fresh: bool = f["attack"] < 0.0
 		f["done"] = {}
-		if e.data.get("look", e.style) == "shinobi":
+		if e.data.get("body", e.style) == "shinobi":
 			sfx.at("shinobi_warn", _chest(e))
 			duck(3.0, 0.15)
 		if fresh and sfx.clock - float(f["said"]) > 1.8 and (e.style == "dama" or randf() < 0.65):

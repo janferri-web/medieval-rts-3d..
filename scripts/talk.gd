@@ -39,7 +39,7 @@ static func play(g: Game, who: Dictionary, what: Array, after: Callable) -> Talk
 
 
 func _ready() -> void:
-	name = "Conversa"
+	name = "Cena"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP

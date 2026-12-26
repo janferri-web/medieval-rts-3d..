@@ -54,6 +54,25 @@ var sleeping := false
 var told_bed := false
 
 
+## Corpos, roupas e animacoes da missao: vem da memoria do celular aos poucos,
+## antes da noite, para o primeiro salto nao engasgar.
+const HEAVY := ["res://assets/characters/enemies/shinobi/shinobi.glb", "res://assets/characters/enemies/ronin/ronin.glb",
+	"res://assets/animations/enemy_shinobi.res", "res://assets/animations/enemy_ronin.res",
+	"res://assets/missoes/assassino_cor.jpg", "res://assets/missoes/capitao_cor.jpg",
+	"res://assets/missoes/katana_serpente_cor.jpg", "res://assets/missoes/katana_serpente_brilho.jpg"]
+var asked := false
+var kept: Array[Resource] = []
+
+
+func _get_ready() -> void:
+	if not asked:
+		asked = true
+		for f: String in HEAVY:
+			ResourceLoader.load_threaded_request(f)
+	elif kept.size() < HEAVY.size() and ResourceLoader.load_threaded_get_status(HEAVY[kept.size()]) == ResourceLoader.THREAD_LOAD_LOADED:
+		kept.append(ResourceLoader.load_threaded_get(HEAVY[kept.size()]))
+
+
 func _ready() -> void:
 	name = "Missao"
 	nav = game.encounters.nav
@@ -109,12 +128,14 @@ func _process(delta: float) -> void:
 
 ## Livre: espera a noite certa e o samurai a pe na praca.
 func _wait_step(delta: float) -> void:
+	if Story.phase == Story.LIVRE and Story.nights + (1 if Game.hour > 17.0 else 0) >= 2:
+		_get_ready()
 	if not Story.due():
 		away = 0.0
 		tolled = false
 		return
 	var p := game.player
-	if t < 3.0 or p.is_dead() or not p.controls_free():
+	if t < 3.0 or p.is_dead() or not p.controls_free() or game.training.running():
 		return
 	var h := Game.hour
 	if h < 19.5 and h > Story.DAWN:
@@ -418,14 +439,13 @@ func _learned() -> void:
 	await s.closed
 	talking = false
 	game.sound.sfx.ui("moeda")
-	game.help.text = "Novo objetivo no Inventário, em Jornada:\n" + Story.page()[1]
+	game.help.text = "Novo objetivo no Inventário, em Missões:\n" + Story.page()[1]
 	game.help_time = 8.0
 
 
 ## So uma vez: a fase muda antes, e ela nao volta.
 func reward() -> void:
 	Arms.give(Arms.SERPENT)
-	Styles.learn("espada")  # sem isso a espada nova nao sairia da bainha
 	Materials.have[Materials.MASK] = 1
 	Purse.coins += COINS
 

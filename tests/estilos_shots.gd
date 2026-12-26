@@ -45,7 +45,7 @@ func _initialize() -> void:
 		p.controls.held["square"] = true
 		p.press("square")
 		var i := 2
-		for t: float in [0.15, 0.2, 0.25, 0.8]:
+		for t: float in [0.08, 0.05, 0.05, 0.05, 0.05, 0.05, 0.6]:
 			await create_timer(t).timeout
 			await shot(cam, p.global_position + Vector3(3.0, 1.5, 0.6), p.global_position + Vector3(0, 1.1, 0), "%d_puxa" % i)
 			i += 1

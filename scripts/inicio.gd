@@ -88,6 +88,7 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 				Game.hour = 21.0
 				Story.unpack({"nights": 2}, Game.hour)
 				NightHunt.rehearsal = true
+				Quests.guide = ""
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))

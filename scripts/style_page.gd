@@ -205,7 +205,7 @@ func _process(delta: float) -> void:
 			match bow.phase:
 				"":
 					bow.begin()
-					inv.model.play("A_Flecha", 0.12, 2.1)
+					inv.model.play("A_Flecha", 0.12, 1.35)
 					left = 1.5
 				"mira":
 					bow.loosed()

@@ -18,6 +18,7 @@ signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
 signal webbed
 signal poisoned(on: bool)
+signal beaten  # caiu numa luta combinada (mercy)
 signal arm_swapped
 signal bow_loosed
 
@@ -228,6 +229,10 @@ var riding: Riding  # montar, cavalgar e descer
 var _shape: CollisionShape3D
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
 var _swim_pitch := 0.0
+var mercy := false  # luta combinada: cai, mas nao morre
+var flip := 0.0  # > 0: mortal para dentro d'agua; quanto ele dura
+var _flipped := false
+var plunge := 0.0  # s que o mergulho ainda leva para baixo depois de entrar
 ## Pulo e queda
 var fall_top := 0.0  # ponto mais alto desde que saiu do chao
 var roll_press := 0.0  # ha quanto tempo falta para o ○ deixar de valer
@@ -530,6 +535,10 @@ func _enter(s: State) -> void:
 	if was_parkour and s not in [State.HANG, State.CLIMB, State.VAULT]:
 		samurai.anim.speed_scale = 1.0
 		_set_throw_mode(throw_mode)  # a arma volta para a mao
+	if flip > 0.0 and s != State.AIR and s != State.SWIM:
+		flip = 0.0
+		_swim_pitch = 0.0
+		_set_throw_mode(throw_mode)
 	if left_water:
 		diving = false
 		_swim_offset = 0.0
@@ -1005,6 +1014,9 @@ func _start_jump(acrobatic := false, high := false) -> void:
 	if d.length() > 0.2:
 		facing = atan2(d.x, d.z)
 	samurai.anim.speed_scale = 1.0
+	flip = 0.0
+	if d.length() > 0.2 and _start_flip():
+		return
 	if ninja:
 		velocity.y = NINJA_JUMP_SPEED
 		var f := forward() * SPRINT_SPEED * 1.05
@@ -1028,8 +1040,41 @@ func _start_jump(acrobatic := false, high := false) -> void:
 	loco_anim = "Jump_Start"
 
 
+## Pulando da margem para dentro do rio: um mortal e a entrada de cabeca.
+func _start_flip() -> bool:
+	var v := forward() * SPRINT_SPEED * 0.9 + Vector3.UP * NINJA_JUMP_SPEED
+	var p := global_position + Vector3.UP * 0.1
+	var secs := 0.0
+	while secs < 2.4:  # segue o arco do salto ate achar agua funda ou bater em algo
+		var to := p + v * 0.1
+		v.y -= GRAVITY * 0.1
+		secs += 0.1
+		if not _ray(p, to).is_empty():
+			return false
+		p = to
+		var level := water_level(p)
+		if not is_nan(level) and p.y < level:
+			if not _ray(p, Vector3(p.x, level - SWIM_SURFACE - 0.5, p.z)).is_empty():
+				return false
+			break
+	if secs >= 2.4:
+		return false
+	velocity = forward() * SPRINT_SPEED * 0.9 + Vector3.UP * NINJA_JUMP_SPEED
+	ninja = true
+	can_double = false
+	flip = 0.6 / clampf(0.6 / (secs * 0.62), 0.75, 1.3)
+	samurai.set_sword_in_hand(false)
+	samurai.show_item(false)
+	samurai.play("Mortal_Rio", 0.08, 0.6 / flip)
+	samurai.anim.seek(0.28, true)
+	loco_anim = "Mortal_Rio"
+	move_started.emit("Mortal no rio")
+	return true
+
+
 func _start_fall() -> void:
 	_enter(State.AIR)
+	flip = 0.0
 	fall_top = global_position.y
 	can_double = false
 	ninja = false
@@ -1038,7 +1083,7 @@ func _start_fall() -> void:
 
 
 func _state_air(delta: float) -> void:
-	if state_time > 0.06 and _take("square"):
+	if flip == 0.0 and state_time > 0.06 and _take("square"):
 		if armed() and Styles.knows("energia"):
 			_start_plunge()
 		else:
@@ -1066,6 +1111,11 @@ func _state_air(delta: float) -> void:
 	if loco_anim == "NinjaJump_Start" and state_time > 0.42:
 		samurai.play("NinjaJump_Idle", 0.15)
 		loco_anim = "NinjaJump_Idle"
+	if flip > 0.0 and state_time > flip:  # terminou o giro: estica o corpo, maos na frente
+		if loco_anim != "Mergulho":
+			samurai.play("Mergulho", 0.22, 0.5)
+			loco_anim = "Mergulho"
+		_swim_pitch = lerp_angle(_swim_pitch, 1.05, clampf(7.0 * delta, 0.0, 1.0))
 	fall_top = maxf(fall_top, global_position.y)
 	if can_double and state_time < DOUBLE_WINDOW and state_time > 0.02 and _take("cross"):
 		can_double = false
@@ -1073,7 +1123,7 @@ func _state_air(delta: float) -> void:
 		samurai.play("NinjaJump_Start", 0.08, 1.6)
 		samurai.anim.seek(0.35, true)
 		loco_anim = "NinjaJump_Start"
-	if _try_grab():
+	if flip == 0.0 and _try_grab():
 		return
 	if state_time > 0.1 and is_on_floor():
 		_land()
@@ -1756,19 +1806,60 @@ func _check_water(delta: float) -> void:
 
 
 func _start_swim() -> void:
+	var dive := state == State.AIR and flip > 0.0
+	var hard := state == State.AIR and velocity.y < -4.0
 	_enter(State.SWIM)
-	diving = false
+	flip = 0.0
+	diving = dive
+	plunge = 0.5 if dive else 0.0
+	if hard:
+		_spray()
 	orb.visible = false
 	trail.emitting = false
 	samurai.anim.speed_scale = 1.0
 	samurai.set_sword_in_hand(false)
 	samurai.set_swim_sheath(true)
 	samurai.show_item(false)
-	samurai.play("Swim_Idle", 0.25)
-	loco_anim = "Swim_Idle"
+	if not dive:
+		samurai.play("Swim_Idle", 0.25)
+		loco_anim = "Swim_Idle"
 	combo_count = 0
 	velocity.y *= 0.6  # quem cai do alto afunda um pouco antes de boiar
 	move_started.emit("Nadando")
+
+
+## Agua que sobe quando o corpo entra.
+func _spray() -> void:
+	var g := CPUParticles3D.new()
+	g.one_shot = true
+	g.explosiveness = 0.92
+	g.amount = 46
+	g.lifetime = 0.85
+	g.direction = Vector3.UP
+	g.spread = 38.0
+	g.initial_velocity_min = 1.6
+	g.initial_velocity_max = 4.6
+	g.gravity = Vector3(0, -9.8, 0)
+	g.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	g.emission_sphere_radius = 0.3
+	g.scale_amount_min = 0.35
+	g.scale_amount_max = 1.0
+	var m := SphereMesh.new()
+	m.radius = 0.035
+	m.height = 0.1
+	m.radial_segments = 6
+	m.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	mat.albedo_color = Color(0.62, 0.72, 0.76)
+	mat.roughness = 0.2
+	m.material = mat
+	g.mesh = m
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(g)
+	g.global_position = Vector3(global_position.x, water_y + 0.02, global_position.z)
+	g.finished.connect(g.queue_free)
+	g.emitting = true
 
 
 ## Joystick nada; ○ afunda, ✕ sobe. Folego so gasta mergulhado.
@@ -1780,7 +1871,8 @@ func _state_swim(delta: float) -> void:
 		_duck = 0.55
 		fishing.armed = true
 	_duck = maxf(_duck - delta, 0.0)
-	var down := _circle_held() or _duck > 0.0
+	plunge = maxf(plunge - delta, 0.0)
+	var down := _circle_held() or _duck > 0.0 or plunge > 0.0
 	var over := water_y - global_position.y
 	if is_on_floor() and over < SWIM_OUT and not down:
 		_enter(State.MOVE)
@@ -1788,9 +1880,11 @@ func _state_swim(delta: float) -> void:
 		return
 	var float_y := water_y - SWIM_SURFACE
 	var depth := float_y - global_position.y
+	var surfacing := _flipped and plunge == 0.0  # o mergulho do salto volta sozinho
+	_flipped = plunge > 0.0
 	if down:
 		diving = true  # so o ○ mergulha; cair do alto afunda e volta sozinho
-	elif diving and depth < 0.08:
+	elif diving and (depth < 0.08 or surfacing):
 		diving = false
 	var vy := 0.0
 	if not diving:
@@ -1801,6 +1895,9 @@ func _state_swim(delta: float) -> void:
 		vy = DIVE_VSPEED
 	var dir := world_dir(move_input)
 	var mag := move_input.length()
+	if plunge > 0.0 and mag < 0.5:  # o embalo do salto
+		dir = forward()
+		mag = 0.8
 	var moving := mag > 0.12
 	# na superficie, empurrando contra uma beira: sobe nela
 	if over <= SWIM_SURFACE + 0.12 and mag > 0.4 and state_time > 0.25 and _find_ledge(dir.normalized()):
@@ -2104,6 +2201,15 @@ func _state_scared(delta: float) -> void:
 
 
 func _die() -> void:
+	if mercy:
+		_set_hp(1.0)
+		_enter(State.DOWN)
+		knock_dir = -forward()
+		samurai.anim.speed_scale = 1.0
+		samurai.play("Hit_Knockback", 0.05, 1.0)
+		loco_anim = ""
+		beaten.emit()
+		return
 	_enter(State.DEAD)
 	samurai.play("Death01", 0.06, 1.1)
 	loco_anim = ""
@@ -2548,7 +2654,7 @@ func _draw_arrow() -> void:
 	foot_bow.walking = move_input.length() > 0.3
 	if not foot_bow.walking:
 		loco_anim = "A_Flecha"
-		samurai.play("A_Flecha", 0.12, 2.1)
+		samurai.play("A_Flecha", 0.12, 1.35)
 		samurai.anim.seek(0.12, true)
 
 
@@ -2645,6 +2751,7 @@ func _loose() -> void:
 	var th := MountedArms.shoot(self, from, _bow_way(from), foot_bow.pull)
 	arrows_shot.append(th)
 	Arms.arrows -= 1
+	foot_bow.count()
 	attack_serial += 1
 	foot_bow.loosed()
 	bow_loosed.emit()

@@ -70,11 +70,11 @@ func run() -> void:
 	c.move = Vector2.ZERO
 	await wait(1.0)
 	await shot("2_boiando")
+	var y0 := p.global_position.y  # antes do □: com um peixe perto ele abaixa para pescar
 	c.press("square")
 	await wait(0.2)
 	c.release("square")
 	check(p.state == Player.State.SWIM, "□ na agua nao ataca")
-	var y0 := p.global_position.y
 	c.press("circle")
 	c.move = Vector2(0, -0.6)
 	await wait(2.0)

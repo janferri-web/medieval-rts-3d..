@@ -26,9 +26,14 @@ var loots: Array[Loot] = []
 var near_loot: Loot
 var near_horse: Horse
 var near_act := Callable()  # o que a mao faz aqui: dormir, interrogar
-var hunt: NightHunt  # a missao de Rocca Bellavalle
+var mission: NightHunt  # a historia em Rocca Bellavalle
 var smithy: Smithy  # a forja, onde houver uma
 var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
+var villagers := {}  # papel -> Villager
+var training: Training
+var folk: Folk
+var hunt: Hunt
+var near_folk: Villager
 var near_keeper: Node3D
 var shop: ShopMenu
 var coin_l: Label  # so aparece quando ganha moedas
@@ -121,6 +126,7 @@ static func fresh() -> void:
 	Materials.reset()
 	Purse.reset()
 	Story.reset()
+	Quests.start()
 
 
 ## O que vai junto para o outro mapa.
@@ -136,6 +142,8 @@ func save_block() -> String:
 		return "Espere o samurai se levantar para salvar."
 	if Story.fighting():
 		return "Não dá para salvar no meio de uma luta."
+	if training.running():
+		return "Termine o treino para salvar."
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and not e.is_dead() and e.is_fighting() and e.global_position.distance_to(player.global_position) < 30.0:
 			return "Não dá para salvar no meio de uma luta."
@@ -159,6 +167,7 @@ func save_game() -> bool:
 	d["bow"] = Arms.bow
 	d["arrows"] = Arms.arrows
 	d["styles"] = Styles.pack()
+	d["quests"] = Quests.pack()
 	d["materials"] = Materials.have
 	d["found"] = Materials.found.keys()
 	d["purse"] = Purse.pack()
@@ -273,13 +282,17 @@ func _ready() -> void:
 	sound = SoundDirector.new()
 	sound.game = self
 	add_child(sound)
+	training = Training.new()
+	training.game = self
+	add_child(training)
 	if valley and valley.get_script() == Abrigo:
+		_people()
 		life = VillageLife.new()
 		life.game = self
 		add_child(life)
-		hunt = NightHunt.new()
-		hunt.game = self
-		add_child(hunt)
+		mission = NightHunt.new()
+		mission.game = self
+		add_child(mission)
 	elif valley and valley.get_script() == Valley:
 		var lake := LakeFish.new()
 		lake.game = self
@@ -293,6 +306,24 @@ func _ready() -> void:
 	warm.cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(warm.cover)
 	add_child(warm)
+
+
+## O mestre, o desafiante, o pescador e o guarda.
+func _people() -> void:
+	for who: String in Villager.CAST:
+		var v := Villager.place(who, valley)
+		v.player = player
+		valley.add_child(v)
+		villagers[who] = v
+	folk = Folk.new()
+	folk.game = self
+	add_child(folk)
+	hunt = Hunt.new()
+	hunt.game = self
+	add_child(hunt)
+	var g := Guide.new()
+	g.game = self
+	hud.add_child(g)
 
 
 func _place_out(q: Vector2, look: String, gifts: Dictionary) -> void:
@@ -341,6 +372,8 @@ func _on_scare(e: Enemy) -> void:
 func _on_enemy_died(e: Enemy) -> void:
 	kills += 1
 	targets.erase(e)
+	if hunt:
+		hunt.fell(e)
 	var arm := Goods.dropped_by(e)
 	if arm != "" and (e.data.get("boss", false) or randf() < Goods.CHANCE):
 		_drop_arm(e, arm)
@@ -529,7 +562,7 @@ func _loot_step(p: Vector3) -> void:
 
 ## A mao aparece perto de um achado, perto de um cavalo ou montado (descer).
 func _show_use() -> void:
-	var on := near_loot != null or near_horse != null or near_keeper != null or near_act.is_valid() or player.state == Player.State.RIDE
+	var on := near_loot != null or near_horse != null or near_keeper != null or near_folk != null or near_act.is_valid() or player.state == Player.State.RIDE
 	if controls.use_visible != on:
 		controls.use_visible = on
 		controls.queue_redraw()
@@ -537,7 +570,13 @@ func _show_use() -> void:
 
 func _horse_step() -> void:
 	near_keeper = null
-	if player.state == Player.State.MOVE and not Story.fighting():  # ninguem vende no meio da emboscada
+	near_folk = null
+	var free := player.state == Player.State.MOVE and not Story.fighting()  # ninguem conversa no meio da emboscada
+	if free and not training.running():
+		for v: Villager in villagers.values():
+			if v.on and v.in_reach(player.global_position):
+				near_folk = v
+	if free:
 		for k in keepers:
 			if k.is_visible_in_tree() and k.in_reach(player.global_position):
 				near_keeper = k
@@ -581,6 +620,8 @@ func _on_button(b: String) -> void:
 		player.riding.dismount()
 	elif b == "use" and near_horse and near_loot == null:
 		player.riding.mount(near_horse)
+	elif b == "use" and near_folk and near_loot == null:
+		folk.open(near_folk)
 	elif b == "use" and near_keeper and near_loot == null:
 		open_shop(true)
 	elif b == "use" and near_act.is_valid() and near_loot == null:
@@ -620,12 +661,8 @@ func open_shop(on: bool) -> void:
 	if on:
 		shop.keeper = near_keeper
 	sound.sfx.ui("ui_accept" if on else "ui_back")
-	help_time = 0.0
-	help.modulate.a = 0.0
-	get_tree().paused = on
 	shop.keeper.talking = on
-	player.visible = not on
-	show_only(shop, on)
+	quiet(on, shop)
 	if on:
 		shop.keeper.cam.make_current()
 	else:
@@ -633,7 +670,20 @@ func open_shop(on: bool) -> void:
 	shop.open(on)
 
 
-## So esta peca na tela (loja, conversa, recompensa); depois tudo volta como estava.
+func shop_open() -> bool:
+	return shop != null and shop.visible
+
+
+## Para o jogo e deixa so uma tela a vista (loja ou conversa).
+func quiet(on: bool, only: Control) -> void:
+	help_time = 0.0
+	help.modulate.a = 0.0
+	get_tree().paused = on
+	player.visible = not on
+	show_only(only, on)
+
+
+## So esta peca na tela; depois tudo volta como estava.
 func show_only(what: Control, on: bool) -> void:
 	for c in hud.get_children():
 		if c is CanvasItem and c != what:
@@ -643,6 +693,13 @@ func show_only(what: Control, on: bool) -> void:
 			elif c.has_meta("antes"):
 				c.visible = c.get_meta("antes")
 				c.remove_meta("antes")
+
+
+## Moedas que alguem paga ao samurai.
+func earn(n: int) -> void:
+	Purse.coins += n
+	show_coins()
+	sound.sfx.ui("ui_equip")
 
 
 ## Recolhe o achado mais perto: o samurai se abaixa e pega.
@@ -688,9 +745,20 @@ func _take(l: Loot) -> Node3D:
 	if not l.opened:
 		l.open()
 		sound.on_loot(l)
+	if l.look == "perola" and l.gifts.has(Materials.PEARL):
+		Materials.found["templo"] = true  # o jarro fica vazio nesta partida
+	give(l.gifts)
+	if l.look == "bau":  # todo bau tem tambem algumas moedas
+		Purse.coins += 12 + absi(int(l.global_position.x * 7.0)) % 14
+		show_coins()
+	return l.in_hand()
+
+
+## Poe na bolsa e mostra o que ganhou.
+func give(gifts: Dictionary) -> void:
 	var got: Array[String] = []
-	for id: String in l.gifts:
-		var n: int = l.gifts[id]
+	for id: String in gifts:
+		var n: int = gifts[id]
 		if id == "remedio":
 			remedies = mini(remedies + n, REMEDY_MAX)
 			got.append("Erva medicinal x%d" % n)
@@ -706,20 +774,14 @@ func _take(l: Loot) -> Node3D:
 			got.append(Arms.ITEMS[id]["name"])
 		elif Materials.ITEMS.has(id):
 			Materials.have[id] = Materials.count(id) + n
-			if l.look == "perola":
-				Materials.found["templo"] = true  # o jarro fica vazio nesta partida
 			got.append(Materials.ITEMS[id]["name"])
 		else:
 			player.ammo[id] = mini(int(player.ammo.get(id, 0)) + n, int(Throwables.ITEMS[id]["max"]))
 			got.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), n])
-	if l.look == "bau":  # todo bau tem tambem algumas moedas
-		Purse.coins += 12 + absi(int(l.global_position.x * 7.0)) % 14
-		show_coins()
 	controls.heal_count = remedies
 	_update_throw_ui()
 	sound.sfx.ui("ui_equip")
 	_center("\n".join(got), 1.8)
-	return l.in_hand()
 
 
 func use_remedy() -> void:
@@ -740,7 +802,7 @@ func _map_respawn() -> void:
 	var tw := create_tween()
 	tw.tween_property(black, "color:a", 1.0, 0.35)
 	await tw.finished
-	safe_pos = hunt.retry_pos() if hunt and Story.fighting() else encounters.checkpoint_pos()
+	safe_pos = mission.retry_pos() if mission and Story.fighting() else encounters.checkpoint_pos()
 	player.global_position = safe_pos
 	player.velocity = Vector3.ZERO
 	player.facing = 0.0
@@ -748,8 +810,8 @@ func _map_respawn() -> void:
 	rig.follow = safe_pos
 	rig.yaw = PI
 	encounters.reset()
-	if hunt:
-		hunt.retry()
+	if mission:
+		mission.retry()
 	for l in loots:
 		if l.look == "erva":
 			l.regrow()
@@ -968,6 +1030,8 @@ func _build_hud(layer: CanvasLayer) -> void:
 
 	help = Label.new()
 	help.text = "Quadrado: ataque leve (combo)   Triângulo: ataque forte   X: pular   Bola: esquivar\nParado + Bola: defesa   X e Quadrado no ar: Queda do Oni   Lista completa de golpes no Inventário"
+	if map == "abrigo" and not "espada" in Styles.learned:
+		help.text = "Quadrado: soco   Triângulo: chute   X: pular   Bola: esquivar\nParado + Bola: defesa   A seta no alto leva ao mestre, que ensina o resto"
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.anchor_left = 0.0
 	help.anchor_right = 1.0

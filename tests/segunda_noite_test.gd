@@ -49,7 +49,7 @@ func open(nights: int, hour: float, keep := false) -> void:
 
 
 func put(q: Vector2) -> void:
-	game.player.global_position = game.hunt._ground(q)
+	game.player.global_position = game.mission._ground(q)
 	game.player.velocity = Vector3.ZERO
 	await steps(10)
 
@@ -61,13 +61,13 @@ func foes() -> Array:
 ## Passa as cenas (olhar rapido, conversa, recompensa).
 func scenes_over() -> void:
 	for i in 900:
-		var c := game.hud.get_node_or_null("Conversa") as Talk
+		var c := game.hud.get_node_or_null("Cena") as Talk
 		var r := game.hud.get_node_or_null("Recompensa") as Spoils
 		if c:
 			c.finish()
 		elif r and r.t > 0.7:
 			r.close()
-		elif not paused and not game.hunt.talking:
+		elif not paused and not game.mission.talking:
 			return
 		await process_frame
 
@@ -124,11 +124,11 @@ func noites() -> void:
 			break
 	check(ok, "a mao aparece ao lado da cama")
 	g.player._set_hp(20.0)
-	await g.hunt.sleep()
+	await g.mission.sleep()
 	check(absf(Game.hour - 6.5) < 0.2 and g.player.hp == Player.MAX_HP, "dormir de noite: acorda de manha, curado")
-	await g.hunt.sleep()
+	await g.mission.sleep()
 	check(absf(Game.hour - 20.5) < 0.2 and Story.nights == 2, "dormir de dia: acorda na segunda noite")
-	check(g.hunt.tolled and Story.phase == "", "o sino acorda, sem teletransporte")
+	check(g.mission.tolled and Story.phase == "", "o sino acorda, sem teletransporte")
 	check(foes().is_empty(), "ninguem nasce longe da praca")
 	Game.hour = 7.0
 	await steps(60)
@@ -158,11 +158,11 @@ func praca() -> void:
 	var c := (game.valley as Abrigo).cycle
 	check(c.hush < 0.5, "as luzes baixam")
 	strike(foes()[0], 1.0)
-	check(await until(func(): return game.hunt.sent == 3, 4.0), "vem o de duas laminas")
+	check(await until(func(): return game.mission.sent == 3, 4.0), "vem o de duas laminas")
 	# cai: recomeca na praca, sem dobrar ninguem
 	game.player._set_hp(0.0)
 	game.player._die()
-	check(await until(func(): return not game.player.is_dead() and game.hunt.sent == 2, 12.0), "caiu: a praca recomeca")
+	check(await until(func(): return not game.player.is_dead() and game.mission.sent == 2, 12.0), "caiu: a praca recomeca")
 	check(foes().size() == 2 and game.player.global_position.distance_to(Vector3(0, 5, -27)) < 8.0, "no mesmo lugar, com dois inimigos (%d)" % foes().size())
 	# foge a cavalo ou a pe: eles desistem
 	await put(Vector2(4, -121))
@@ -176,11 +176,11 @@ func praca() -> void:
 func caca() -> void:
 	await open(2, 21.0)
 	await put(Vector2(0, -27))
-	game.hunt.reached = Story.CACA
+	game.mission.reached = Story.CACA
 	await until(func(): return Story.phase == Story.CACA, 8.0)
-	check(game.hud.get_node_or_null("Conversa") != null, "a camera mostra o fugitivo")
+	check(game.hud.get_node_or_null("Cena") != null, "a camera mostra o fugitivo")
 	await scenes_over()
-	var r := game.hunt.runner
+	var r := game.mission.runner
 	check(r.global_position.y > 12.0, "ele esta no telhado")
 	var far := 0.0
 	var i := 0
@@ -195,8 +195,8 @@ func caca() -> void:
 		far = maxf(far, to.length())
 		# o samurai corre pela mesma rua, a 6 m/s
 		var goal := r.global_position
-		if not game.hunt.nav.clear(game.player.global_position, goal):
-			var q: Vector3 = game.hunt.nav.next_point(game.player.global_position, goal)
+		if not game.mission.nav.clear(game.player.global_position, goal):
+			var q: Vector3 = game.mission.nav.next_point(game.player.global_position, goal)
 			goal = q
 		var d := goal - game.player.global_position
 		d.y = 0
@@ -214,27 +214,27 @@ func caca() -> void:
 	check(is_instance_valid(r) and r.done, "chega ao mercado (%d s)" % (i / 60))
 	check(far < 45.0, "nunca some de vista (max %.0f m)" % far)
 	check(knives[0] >= 3, "arremessa kunais (%d)" % knives[0])
-	check(game.hunt.guards == 2, "dois tentam barrar o caminho")
+	check(game.mission.guards == 2, "dois tentam barrar o caminho")
 	check(await until(func(): return Story.phase == Story.CAPITAO, 5.0), "chega o capitao")
 	# morrer na cacada: volta para ela, nao pula para o capitao
 	await open(2, 21.0)
 	await put(Vector2(0, -27))
-	game.hunt.reached = Story.CACA
+	game.mission.reached = Story.CACA
 	await until(func(): return Story.phase == Story.CACA, 8.0)
 	await scenes_over()
 	game.player._set_hp(0.0)
 	game.player._die()
 	await until(func(): return not game.player.is_dead(), 8.0)
-	await until(func(): return game.hunt.talking, 4.0)
+	await until(func(): return game.mission.talking, 4.0)
 	await scenes_over()
-	check(Story.phase == Story.CACA and is_instance_valid(game.hunt.runner) and foes().size() == 1, "caiu na cacada: ela recomeca")
+	check(Story.phase == Story.CACA and is_instance_valid(game.mission.runner) and foes().size() == 1, "caiu na cacada: ela recomeca")
 	# e tambem quando ele cai no meio do caminho
 	await open(2, 21.0)
 	await put(Vector2(0, -27))
-	game.hunt.reached = Story.CACA
+	game.mission.reached = Story.CACA
 	await until(func(): return Story.phase == Story.CACA, 8.0)
 	await scenes_over()
-	r = game.hunt.runner
+	r = game.mission.runner
 	r.hit(Vector3.FORWARD, 40.0)
 	check(not r.is_dead() and r.hp >= 1.0, "kunai no telhado o derruba sem matar")
 	await until(func(): return r.state != Enemy.State.LEAP and not r.perched, 8.0)
@@ -249,11 +249,11 @@ func caca() -> void:
 func capitao() -> void:
 	await open(2, 21.0)
 	await put(Vector2(30, -24.8))
-	game.hunt.reached = Story.CAPITAO
-	game.hunt.begin()
-	check(await until(func(): return is_instance_valid(game.hunt.captain) and game.hunt.captain.state != Enemy.State.LEAP, 6.0), "o capitao salta para a rua")
+	game.mission.reached = Story.CAPITAO
+	game.mission.begin()
+	check(await until(func(): return is_instance_valid(game.mission.captain) and game.mission.captain.state != Enemy.State.LEAP, 6.0), "o capitao salta para a rua")
 	await scenes_over()
-	var c := game.hunt.captain
+	var c := game.mission.captain
 	check(await until(func(): return game.encounters.active_boss() == c, 2.0), "barra de chefe")
 	# apanha seguido: fecha a guarda e revida
 	var seen := {}
@@ -283,7 +283,7 @@ func capitao() -> void:
 	c.queue_free()
 	var w := game.spawn_enemy("capitao", Vector3(30, -8, 30))
 	w.guard_post(game.encounters.nav, "missao", 0.0, {})
-	w.home = game.hunt._ground(Vector2(30, -24.8))
+	w.home = game.mission._ground(Vector2(30, -24.8))
 	w.wake()
 	await steps(5)
 	check(not w.is_dead() and w.global_position.y > 0.0, "cair no rio nao mata o capitao")
@@ -296,32 +296,32 @@ func prisao() -> void:
 	for skip: bool in [false, true]:
 		await open(2, 21.0)
 		await put(Vector2(30, -24.8))
-		game.hunt.reached = Story.CAPITAO
-		game.hunt.begin()
-		await until(func(): return is_instance_valid(game.hunt.captain) and game.hunt.captain.state != Enemy.State.LEAP, 8.0)
+		game.mission.reached = Story.CAPITAO
+		game.mission.begin()
+		await until(func(): return is_instance_valid(game.mission.captain) and game.mission.captain.state != Enemy.State.LEAP, 8.0)
 		await scenes_over()
-		strike(game.hunt.captain, 900.0)
+		strike(game.mission.captain, 900.0)
 		await steps(20)
-		var at := game.hunt.captain.global_position
+		var at := game.mission.captain.global_position
 		if not skip:
 			await put(Vector2(0, -27))
 			check(game.save_game(), "da para salvar com ele rendido: " + game.save_block())
 			Game.fresh()
 			check(SaveGame.restore() and Story.phase == Story.RENDIDO, "recarrega: ainda rendido")
 			await open(0, 0, true)
-			check(is_instance_valid(game.hunt.captain) and game.hunt.captain.global_position.distance_to(at) < 0.6, "no mesmo lugar")
-			check(game.hunt.captain.state == Enemy.State.YIELD, "de joelhos")
+			check(is_instance_valid(game.mission.captain) and game.mission.captain.global_position.distance_to(at) < 0.6, "no mesmo lugar")
+			check(game.mission.captain.state == Enemy.State.YIELD, "de joelhos")
 			await steps(200)
 			check(foes().size() == 1, "sem outra emboscada")
-		var c := game.hunt.captain
-		var near := game.hunt._spot(1.8, Vector3.RIGHT)
+		var c := game.mission.captain
+		var near := game.mission._spot(1.8, Vector3.RIGHT)
 		near = at + c.forward() * 1.8
 		game.player.global_position = Vector3(near.x, game.valley.ground(near.x, near.z) + 0.1, near.z)
 		check(await until(func(): return game.near_act.is_valid() and game.controls.use_visible, 3.0), "a mao aparece perto dele")
 		var coins := Purse.coins
 		game._on_button("use")
 		await process_frame
-		var talk := game.hud.get_node("Conversa") as Talk
+		var talk := game.hud.get_node("Cena") as Talk
 		check(paused and talk != null and talk.text_l.text == "Onde está meu irmão?", "a conversa abre")
 		if skip:
 			talk.skip_b.pressed.emit()
@@ -348,6 +348,7 @@ func prisao() -> void:
 	Purse.coins = 260
 	game.shop.keeper = game.keepers.filter(func(k): return k is Smithy)[0]
 	game.shop.purchase("guarda_vila")
+	Styles.learn("espada")
 	game.player.wield(Arms.SERPENT)
 	check(Purse.guard and Purse.coins == 0, "encomenda comprada")
 	check(game.player.parry_window() > w + 0.05, "sobra mais tempo para aparar")
@@ -392,11 +393,11 @@ func soco() -> void:
 	seed(7)
 	await open(2, 21.0)
 	await put(Vector2(30, -24.8))
-	game.hunt.reached = Story.CAPITAO
-	game.hunt.begin()
-	await until(func(): return is_instance_valid(game.hunt.captain) and game.hunt.captain.state != Enemy.State.LEAP, 8.0)
+	game.mission.reached = Story.CAPITAO
+	game.mission.begin()
+	await until(func(): return is_instance_valid(game.mission.captain) and game.mission.captain.state != Enemy.State.LEAP, 8.0)
 	await scenes_over()
-	var c := game.hunt.captain
+	var c := game.mission.captain
 	var p := game.player
 	var i := 0
 	var taken := 0.0

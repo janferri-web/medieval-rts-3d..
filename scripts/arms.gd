@@ -23,7 +23,7 @@ const ITEMS := {
 	"sabre": {"name": "Sabre do mar", "kind": "Espada", "power": 1.05, "pace": 1.12, "reach": 0.76, "carry": "cinto", "about": "Lâmina curva de quem lutava no convés. Rápida e certeira."},
 	"montante": {"name": "Montante", "kind": "Espada", "power": 1.22, "pace": 0.95, "reach": 0.93, "carry": "costas", "price": 420, "about": "Dois gumes e bom alcance, no jeito da vila."},
 	"nodachi": {"name": "Nodachi", "kind": "Espada", "power": 1.55, "pace": 0.84, "reach": 1.1, "carry": "costas", "price": 850, "about": "Enorme. Cada corte pega quem estiver na frente."},
-	"crepusculo": {"name": "Lâmina do Crepúsculo", "kind": "Espada", "power": 1.35, "pace": 1.12, "reach": 0.81, "carry": "cinto", "about": "Aço escuro que o desafiante da arena entrega só a quem o vence."},
+	"crepusculo": {"name": "Lâmina do Crepúsculo", "kind": "Espada", "power": 1.35, "pace": 1.12, "reach": 0.81, "carry": "cinto", "about": "Aço escuro que o desafiante do cais entrega só a quem o vence."},
 	"adaga": {"name": "Adaga do claustro", "kind": "Espada", "power": 0.7, "pace": 1.42, "reach": 0.3, "carry": "cinto", "about": "Curta, silenciosa, a mais veloz de todas."},
 	"machado_guerra": {"name": "Machado de guerra", "kind": "Machado", "power": 1.45, "pace": 0.88, "reach": 0.72, "carry": "cinto", "price": 520, "trail": [Vector3(-0.2, -0.05, 0), Vector3(-0.42, -0.17, 0)], "about": "Racha armadura e escudo com o mesmo golpe."},
 	# usa os golpes da espada ate ter os seus
