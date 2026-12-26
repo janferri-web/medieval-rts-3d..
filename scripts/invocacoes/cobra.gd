@@ -4,7 +4,8 @@ extends CharacterBody3D
 ## quando o tempo acaba. Este no e a cabeca andando no chao; o corpo inteiro
 ## (CobraRig) vem atras, pelo caminho que ela fez.
 ## Ataques normais: bote, marreta (cabecada de cima) e chicote de cauda.
-## Skills da Sucuri: Abraco Esmagador e Rolo Compressor.
+## Skills da Sucuri: Abraco Esmagador e Rolo Compressor. A Mamba-negra tem os
+## golpes dela em Mamba.
 
 signal shook(amount: float)
 signal called(text: String)  # nome da skill, para a tela
@@ -12,7 +13,7 @@ signal sounded(id: String, at: Vector3, db: float, pitch: float)
 signal landed(target: Node, power: float)
 signal gone
 
-enum Mode { SURGE, FOLLOW, HUNT, BITE, SLAM, TAIL, CRUSH, ROLL, LEAVE }
+enum Mode { SURGE, FOLLOW, HUNT, BITE, SLAM, TAIL, CRUSH, ROLL, JAB, DASH, SPIT, LEAVE }
 
 const GRAVITY := 45.0  # pesada: gruda na ladeira
 const SEE := 20.0  # ate onde ela procura briga em volta do samurai
@@ -69,6 +70,8 @@ var spin := 1.0
 var angle := 0.0
 var ring := 1.0
 var apart_t := 0.0
+var chase_t := 0.0  # ha quanto tempo nao chega mais perto do alvo
+var chase_d := INF
 var wrap_full := 0.0  # quanto gira ate parar de enrolar
 var center := Vector3.ZERO
 var grip: Node3D  # segura a vitima do abraco
@@ -81,12 +84,14 @@ var stuck_t := 0.0
 var bye := false
 var crawl_out := 0.0  # metros que ainda faltam para sair toda do buraco
 var dealt := 0.0  # dano que ja causou (testes e placar)
+var venom := 0.0  # quanto disso foi veneno
+var shocks := 0  # doses cheias
 var used := {}  # golpe -> vezes
 var hush := false  # sem efeitos (testes)
 
 
 static func summon(parent: Node, id: String, who: Player, at: Vector3, dir: Vector3, n: ValleyNav) -> Cobra:
-	var c := Cobra.new()
+	var c: Cobra = Mamba.new() if id == "mamba" else Cobra.new()
 	c.kind = id
 	c.player = who
 	c.nav = n
@@ -124,7 +129,8 @@ func _ready() -> void:
 	grip = Node3D.new()
 	grip.top_level = true
 	add_child(grip)
-	ready_at = {"abraco": 1.2, "rolo": 5.0}
+	for k: String in data["skills"]:  # a primeira skill ja quase pronta, a outra daqui a pouco
+		ready_at[k] = 1.2 if k == data["first"] else 5.0
 	aim = facing
 	hole = position
 	_gaze = forward()
@@ -141,10 +147,12 @@ func aim_dir() -> Vector3:
 
 
 func fighting() -> bool:
-	return mode in [Mode.BITE, Mode.SLAM, Mode.TAIL, Mode.CRUSH, Mode.ROLL]
+	return mode not in [Mode.SURGE, Mode.FOLLOW, Mode.HUNT, Mode.LEAVE]
 
 
 func _enter(m: Mode) -> void:
+	chase_t = 0.0
+	chase_d = INF
 	mode = m
 	mt = 0.0
 	step = 0
@@ -182,11 +190,18 @@ func _physics_process(delta: float) -> void:
 			_roll_step(delta)
 		Mode.LEAVE:
 			_leave_step(delta)
+		_:
+			_own_step(delta)
 	if is_queued_for_deletion():
 		return
 	_pose(delta)
 	if mode not in [Mode.SURGE, Mode.LEAVE]:
 		_shove(delta)
+
+
+## Golpes que so uma cobra tem.
+func _own_step(_delta: float) -> void:
+	_rest(0.1)
 
 
 ## Volta para a terra assim que terminar o golpe.
@@ -236,8 +251,8 @@ func _drive(v: Vector3, delta: float) -> void:
 	move_and_slide()
 	lift = move_toward(lift, 0.0, 3.2 * delta)
 	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length()
-	phase += moved * TAU / (5.0 * big)
-	side_step = lerpf(side_step, clampf(speed / 5.0, 0.0, 1.0) * 0.66 * big if mode in [Mode.FOLLOW, Mode.HUNT] else 0.0, 1.0 - exp(-4.0 * delta))
+	phase += moved * TAU / (float(data["wave"][1]) * big)
+	side_step = lerpf(side_step, clampf(speed / 5.0, 0.0, 1.0) * float(data["wave"][0]) * big if mode in [Mode.FOLLOW, Mode.HUNT] else 0.0, 1.0 - exp(-4.0 * delta))
 	rig.pulse = move_toward(rig.pulse, clampf(moved / delta / 8.0, 0.0, 0.7), 3.0 * delta)
 	_trail()
 
@@ -370,7 +385,7 @@ func _surge() -> void:
 	from = hole + Vector3.DOWN * 1.6 * big
 	rig.lead(from, s)
 	rig.neck_bones = roundi(neck_n * 0.55)
-	Terra.open(get_parent(), hole, 2.2, 5.6 * big)
+	Terra.open(get_parent(), hole, 2.2, data["hole"])
 
 
 func _surge_step(delta: float) -> void:
@@ -455,7 +470,7 @@ func _leave() -> void:
 	path.add_point(hole + Vector3.DOWN * 0.4, Vector3.UP * 1.7 * big, Vector3.DOWN)
 	path.add_point(hole + Vector3.DOWN * 15.0 * big, Vector3.UP, Vector3.ZERO)
 	path_d = 0.0
-	Terra.open(get_parent(), hole, 1.9, 5.6 * big)
+	Terra.open(get_parent(), hole, 1.9, data["hole"])
 	called.emit(data["name"] + " volta para a terra")
 	sounded.emit("cobra_surge", hole, -5.0, 1.15)
 
@@ -523,7 +538,10 @@ func _go(to: Vector3, spd: float, delta: float, turn_k := 1.0) -> void:
 	var was := global_position
 	# em curva fechada anda mais devagar
 	var turn := absf(wrapf(atan2(d.x, d.z) - facing, -PI, PI))
-	_crawl(d, spd * lerpf(1.0, 0.55, clampf((turn - 0.5) / 1.5, 0.0, 1.0)), delta, turn_k)
+	spd *= lerpf(1.0, 0.55, clampf((turn - 0.5) / 1.5, 0.0, 1.0))
+	if turn > 0.25:  # a curva tem que passar pelo ponto; rapida demais, ficaria girando em volta dele
+		spd = minf(spd, maxf(float(data["turn"]) * turn_k * d.length() / (2.0 * sin(minf(turn, PI / 2.0))), 1.6))
+	_crawl(d, spd, delta, turn_k)
 	stuck_t = stuck_t + delta if _flat(global_position - was) < spd * delta * 0.15 else maxf(stuck_t - delta * 2.0, 0.0)
 
 
@@ -613,8 +631,15 @@ func _hunt_step(delta: float) -> void:
 		return
 	var to := foe.global_position - global_position
 	var d := _flat(to)
-	if d > LOST or stuck_t > 2.0:
+	if d < chase_d - 0.4 or d < 4.5 * big:
+		chase_t = 0.0
+		chase_d = d
+	else:
+		chase_t += delta
+	if d > LOST or stuck_t > 2.0 or chase_t > 4.0:
 		stuck_t = 0.0
+		chase_t = 0.0
+		chase_d = INF
 		_rejoin()
 		return
 	_turn_aim(foe.global_position, delta)

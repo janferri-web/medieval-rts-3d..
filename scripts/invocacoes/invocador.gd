@@ -6,9 +6,9 @@ extends Node
 const REACH := [4.2, 3.5]  # ela sai do chao a esta distancia; a menor, so se faltar espaco
 
 ## Como o jogador ganha as invocacoes ainda vai ser decidido. Ate la, a Sucuri
-## vem com ele; quando houver a conquista, basta esta lista comecar vazia (e
-## entrar no jogo salvo).
-static var known: Array[String] = ["sucuri"]
+## e a Mamba-negra vem com ele; quando houver a conquista, basta esta lista
+## comecar vazia (e entrar no jogo salvo).
+static var known: Array[String] = ["sucuri", "mamba"]
 
 var game: Game
 var chosen := "sucuri"
@@ -22,6 +22,8 @@ var _keep: Array[Resource] = []  # o que ja veio do arquivo
 func _ready() -> void:
 	name = "Invocador"
 	game.player.summon_asked.connect(ask)
+	game.controls.summon_held.connect(cycle)
+	_dress()
 
 
 func _process(delta: float) -> void:
@@ -40,6 +42,34 @@ func _process(delta: float) -> void:
 		c.queue_redraw()
 	if active and game.show and game.show.running():
 		cobra.dismiss()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_H:
+		cycle()
+
+
+## Troca de cobra (segurar o botao, ou a tecla H).
+func cycle() -> void:
+	if known.size() < 2 or _waiting:
+		return
+	if is_instance_valid(cobra):
+		_say("%s já está em campo" % cobra.data["name"])
+		return
+	chosen = known[(known.find(chosen) + 1) % known.size()]
+	_dress()
+	_say("Invocação: " + Cobras.DATA[chosen]["name"])
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(40)
+
+
+func _dress() -> void:
+	var c := game.controls
+	c.summon_kind = chosen
+	c.summon_color = Cobras.DATA[chosen]["color"]
+	c.summon_kinds = known.size()
+	c.summon_index = known.find(chosen)
+	c.queue_redraw()
 
 
 func has_any() -> bool:

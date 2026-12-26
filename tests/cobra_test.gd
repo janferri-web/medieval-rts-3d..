@@ -17,6 +17,10 @@ func check(ok: bool, msg: String, more: Variant = "") -> void:
 		fails += 1
 
 
+static func gone(w: WeakRef) -> bool:
+	return w.get_ref() == null
+
+
 func steps(n: int) -> void:
 	for i in n:
 		await physics_frame
@@ -160,7 +164,7 @@ func chamar() -> void:
 	await steps(30)
 	check(game.invocador.cobra == s and get_nodes(Cobra) == 1, "nao invoca duas ao mesmo tempo")
 	s.life = 0.05
-	await until(func(): return not is_instance_valid(s), 500)
+	await until(gone.bind(weakref(s)), 500)
 	check(not is_instance_valid(s) and get_nodes(CobraRig) == 0, "o tempo acaba: volta para a terra e some")
 	await steps(90)
 	check(get_nodes(Terra) == 0, "o chao se fecha")
@@ -354,7 +358,7 @@ func vila() -> void:
 			await until(func(): return s.mode == Cobra.Mode.FOLLOW and absf(s.global_position.y - p.global_position.y) < 1.5, 900)
 			check(absf(s.global_position.y - p.global_position.y) < 1.5, n + ": volta para junto dele", s.global_position)
 		s.dismiss()
-		await until(func(): return not is_instance_valid(s), 900)
+		await until(gone.bind(weakref(s)), 900)
 		check(not is_instance_valid(s), n + ": vai embora")
 	# nadando
 	game.invocador.rest = 0.0

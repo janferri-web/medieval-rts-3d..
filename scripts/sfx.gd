@@ -33,6 +33,9 @@ const SOUNDS := {
 	"cobra_surge": [-3.0, 0.03, 0.3, 60.0, "Combate", SIGNAL], "cobra_rugido": [-4.0, 0.04, 0.3, 60.0, "Voz", SIGNAL],
 	"cobra_bote": [-7.0, 0.05, 0.1, 34.0, "Combate", HIT], "cobra_morde": [-6.0, 0.05, 0.1, 34.0, "Combate", HIT],
 	"cobra_aperta": [-6.0, 0.04, 0.1, 34.0, "Combate", HIT], "cobra_quebra": [-4.0, 0.03, 0.2, 45.0, "Combate", SIGNAL],
+	"mamba_silvo": [-4.0, 0.03, 0.3, 50.0, "Voz", SIGNAL], "mamba_corte": [-7.0, 0.05, 0.05, 34.0, "Combate", HIT],
+	"peconha_cospe": [-7.0, 0.06, 0.05, 34.0, "Combate", HIT], "peconha_ferve": [-9.0, 0.05, 0.12, 30.0, "Combate", HIT],
+	"peconha_choque": [-5.0, 0.04, 0.12, 40.0, "Combate", SIGNAL],
 	"cobra_rolo": [-5.0, 0.02, 0.5, 50.0, "Combate", HIT], "cobra_chicote": [-6.0, 0.05, 0.1, 34.0, "Combate", HIT],
 	# --- bichos da mata
 	"fauna_lebre": [-14.0, 0.05, 1.0, 26.0, "Mundo", HIT], "fauna_asas": [-7.0, 0.05, 0.4, 36.0, "Mundo", HIT],

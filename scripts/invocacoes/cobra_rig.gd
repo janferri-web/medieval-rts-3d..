@@ -16,6 +16,7 @@ var kind := "sucuri"
 var girth: Curve  # raio ao longo do corpo (0 = pescoco, 1 = ponta da cauda)
 var length := 10.9
 var count := 36
+var tongue_k := 1.0  # tamanho da lingua perto da da sucuri
 var size := 1.0  # aumento da ficha: comprimento, grossura e cabeca juntos
 var gap := 0.31
 var skeleton: Skeleton3D
@@ -60,7 +61,7 @@ var _t := 0.0
 
 static func skin(id: String) -> Array:
 	if not _skins.has(id):
-		var f := func(n: String) -> Texture2D: return load(DIR % [id, id + "_" + n + ".png"])
+		var f := func(n: String) -> Texture2D: return load(Cobras.file(id, "_" + n + ".png"))
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = f.call("cor")
 		m.normal_enabled = true
@@ -79,13 +80,13 @@ static func skin(id: String) -> Array:
 		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 		m.emission = Color.WHITE
 		m.emission_texture = m.albedo_texture
-		m.emission_energy_multiplier = 0.16
+		m.emission_energy_multiplier = Cobras.DATA[id].get("glow", 0.16)
 		var e := StandardMaterial3D.new()
 		e.albedo_texture = f.call("olho")
 		e.roughness = 0.12
 		e.emission_enabled = true
 		e.emission_texture = e.albedo_texture
-		e.emission_energy_multiplier = 0.9
+		e.emission_energy_multiplier = Cobras.DATA[id].get("eye", 0.9)
 		_skins[id] = [m, e]
 	return _skins[id]
 
@@ -104,6 +105,7 @@ func _ready() -> void:
 		mesh.set_surface_override_material(i, skin(kind)[i])
 	length *= size
 	gap = length / (count - 1)
+	tongue_k = Cobras.DATA[kind].get("tongue", 1.0)
 	fat.resize(count)
 	fat.fill(1.0)
 	body.resize(count)
@@ -347,16 +349,16 @@ func _face() -> void:
 	skeleton.set_bone_pose_scale(n, Vector3(1.0, lerpf(0.35, 1.25, clampf(jaw * 1.6, 0.0, 1.0)), 1.0) * size)
 	# lingua: sai, tremula e volta para dentro
 	var mouth := q * Quaternion(Vector3.RIGHT, jaw * 0.45)
-	var out := lerpf(-0.62, 0.0, tongue)
+	var out := lerpf(-0.62, 0.0, tongue) * tongue_k
 	var bend := sin(_t * 26.0) * 0.30 * tongue
-	var at := head.origin + mouth * (_rest_at(n - 3) + Vector3(0, 0, out) * size)
+	var at := head.origin + up * h + mouth * (_rest_at(n - 3) - h + Vector3(0, 0, out) * size)
 	var turn := mouth
 	for i in 3:
 		skeleton.set_bone_pose_position(n - 3 + i, at)
 		skeleton.set_bone_pose_rotation(n - 3 + i, turn)
 		skeleton.set_bone_pose_scale(n - 3 + i, Vector3.ONE * size * (1.0 if tongue > 0.02 or jaw > 0.1 else 0.01))
 		turn = turn * Quaternion(Vector3.RIGHT, bend + 0.12 * tongue)
-		at += turn * Vector3(0, 0, 0.58) * size
+		at += turn * Vector3(0, 0, 0.58) * tongue_k * size
 
 
 func _rest_at(b: int) -> Vector3:
@@ -365,7 +367,7 @@ func _rest_at(b: int) -> Vector3:
 
 ## Ponto no meio da boca, no mundo.
 func mouth_at() -> Vector3:
-	return head * Vector3(0, -0.02, 0.9) * size
+	return head * (_rest_at(skeleton.get_bone_count() - 1) + Vector3(0, 0, 0.03))
 
 
 ## Distancia (no chao) de um ponto ate a pele do corpo, e para que lado sair.

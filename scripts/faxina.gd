@@ -20,6 +20,7 @@ static func sweep() -> void:
 	MountedArms._mats.clear()
 	SpiderRig._mats.clear()
 	CobraRig._skins.clear()
+	Peconha.forget()
 	SpiderPowers._clusters.clear()
 	BeastRig._skins.clear()
 	FishSchool._meshes.clear()
