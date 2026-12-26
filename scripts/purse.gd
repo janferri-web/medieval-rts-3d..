@@ -6,6 +6,7 @@ extends RefCounted
 const EDGE := [1.0, 1.15, 1.3, 1.5]  # forca da katana em cada nivel
 const LANCE := 1.35
 const BOW := 1.35
+const GUARD := 0.09  # segundos a mais para aparar
 const FIRE_MAX := 30
 const FISH := {"ayu": 6, "carpa": 8, "namazu": 40, "dourada": 60}  # preco de cada peixe
 
@@ -13,6 +14,7 @@ static var coins := 0
 static var edge := 0  # nivel do fio da katana
 static var lance := false  # lanca de aco
 static var bow := false  # arco reforcado
+static var guard := false  # Guarda da Praca: mais tempo para aparar
 static var fire := 0  # flechas de fogo
 static var fish := {}  # especie -> quantos
 static var goods := {}  # achados para vender (Goods.ITEMS) -> quantos
@@ -23,6 +25,7 @@ static func reset() -> void:
 	edge = 0
 	lance = false
 	bow = false
+	guard = false
 	fire = 0
 	fish = {}
 	goods = {}
@@ -30,7 +33,7 @@ static func reset() -> void:
 
 ## O que vai para o jogo salvo.
 static func pack() -> Dictionary:
-	return {"coins": coins, "edge": edge, "lance": lance, "bow": bow, "fire": fire, "fish": fish, "goods": goods}
+	return {"coins": coins, "edge": edge, "lance": lance, "bow": bow, "guard": guard, "fire": fire, "fish": fish, "goods": goods}
 
 
 static func unpack(d: Dictionary) -> void:
@@ -39,6 +42,7 @@ static func unpack(d: Dictionary) -> void:
 	edge = clampi(int(d.get("edge", 0)), 0, EDGE.size() - 1)
 	lance = bool(d.get("lance", false))
 	bow = bool(d.get("bow", false))
+	guard = bool(d.get("guard", false))
 	fire = clampi(int(d.get("fire", 0)), 0, FIRE_MAX)
 	for e: Array in [["fish", fish, FISH], ["goods", goods, Goods.ITEMS]]:
 		var had: Variant = d.get(e[0])
@@ -52,7 +56,7 @@ static func unpack(d: Dictionary) -> void:
 static func worth(e: Enemy) -> int:
 	if e.data.get("small", false):
 		return 0
-	return clampi(roundi(e.max_hp * 0.16), 4, 220)
+	return clampi(roundi(e.max_hp * 0.16 * Wardrobe.coins()), 3, 280)
 
 
 ## Tira um punhado da bolsa e paga por ele.

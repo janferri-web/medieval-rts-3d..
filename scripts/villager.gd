@@ -6,7 +6,7 @@ extends Node3D
 const FAR := 34.0
 ## body = modelo; tint = cor do pano; at = [x, z, para onde olha].
 const CAST := {
-	"mestre": {"body": "conselheiro", "idle": "Idle_FoldArms", "tint": Vector3(1.9, 1.75, 1.5), "trim": Vector3(0.5, 0.16, 0.12), "at": [-65.0, -62.5, PI / 2]},
+	"mestre": {"body": "conselheiro", "idle": "Idle_FoldArms", "tint": Vector3(0.62, 0.8, 1.35), "trim": Vector3(1.0, 0.85, 0.6), "at": [-65.0, -62.5, PI / 2]},
 	"desafiante": {"body": "general", "idle": "Idle", "arm": "crepusculo", "at": [77.0, -10.0, -PI / 2]},
 	"pescador": {"body": "bebado", "idle": "Idle", "at": [-9.0, -4.6, 0.6]},
 	"escrivao": {"body": "torneio_escrivao", "moves": "torneio_nilo", "idle": "Idle", "at": [-49.4, -60.2, -PI / 2]},
@@ -30,7 +30,7 @@ void fragment() {
 	float warm = c.r / max(c.b, 0.004);
 	float skin = smoothstep(1.25, 1.5, warm) * smoothstep(0.08, 0.16, g);
 	float red = smoothstep(1.7, 2.4, c.r / max(c.g, 0.004)) * (1.0 - smoothstep(0.1, 0.2, g));
-	vec3 wool = (g * 2.9 + 0.012) * tint;
+	vec3 wool = (min(g, 0.3) * 1.7 + 0.008) * tint;
 	wool = mix(wool, (g * 2.0 + 0.05) * trim, red);
 	ALBEDO = mix(wool, c, max(skin * (1.0 - red), smoothstep(hair, hair + 0.04, up)));
 	ROUGHNESS = clamp(texture(orm, UV).g + 0.05, 0.0, 1.0);

@@ -8,6 +8,7 @@ const VERSION := 1
 const PLACES := {"": "Val Cinerea", "pedras": "Vale das Pedras Altas", "abrigo": "Rocca Bellavalle", "caverna": "Caverna das Profundezas"}
 const MAIN := "user://jogo.json"
 const TRIAL := "user://teste_torneio.json"  # "Testar torneio": nunca toca no jogo de verdade
+const HUNTED := "user://teste_procurados.json"  # "Testar: Procurados", tambem separado
 
 static var path := MAIN  # os testes usam outro
 
@@ -104,7 +105,12 @@ static func restore() -> bool:
 				keys[String(k)] = true
 			Game.taken[m] = keys
 	Purse.unpack(_table(d, "purse"))
+	Wardrobe.unpack(_table(d, "wardrobe"))
+	Story.unpack(_table(d, "story"), Game.hour)
 	Quests.unpack(_table(d, "quests"))
+	FaunaLog.unpack(_table(d, "fauna"))
+	Neighbors.unpack(_list(d, "vizinhos"))
+	Wanted.unpack(_table(d, "procurados"))  # depois das roupas e armas: os premios vivem la
 	var ammo := {}
 	var bag := _table(d, "ammo")
 	for id: String in Throwables.ITEMS:

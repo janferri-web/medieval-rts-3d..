@@ -23,6 +23,8 @@ const BUTTONS := {
 	# mao: abre bau/pote; so aparece quando ha um por perto
 	"use": {"offset": Vector2(-2.35, -0.55), "color": Color(1.0, 0.86, 0.5), "r": 46.0},
 	# remedio de ervas: so aparece quando se tem um
+	# passo leve: ao lado do direcional, so perto de caca
+	"sneak": {"offset": Vector2.ZERO, "color": Color(0.8, 0.88, 0.62), "r": 38.0},
 	"heal": {"offset": Vector2(-2.35, 0.65), "color": Color(0.6, 0.95, 0.5), "r": 38.0},
 }
 const STICK_RADIUS := 105.0
@@ -33,6 +35,10 @@ const BTN_SPACING := 98.0
 var move := Vector2.ZERO  # -1..1 (x: direita, y: baixo)
 var camera_drag := Vector2.ZERO  # acumulado no quadro, lido e zerado pela camera
 var held := {}  # botao -> true enquanto o dedo esta em cima
+var sneak_visible := false
+var sneaking := false
+var use_label := ""  # escrito embaixo da mao: Examinar, Recolher
+var aiming := false  # com o arco puxado, o dedo no botao tambem gira a camera
 var throw_visible := false
 var throw_count := 0
 var use_visible := false
@@ -84,6 +90,8 @@ func buttons_center() -> Vector2:
 
 
 func button_pos(b: String) -> Vector2:
+	if b == "sneak":
+		return _stick_home + Vector2(STICK_RADIUS + 62.0, -STICK_RADIUS - 8.0)
 	return buttons_center() + (BUTTONS[b]["offset"] as Vector2) * BTN_SPACING
 
 
@@ -99,6 +107,8 @@ func shown(b: String) -> bool:
 			return throw_visible and arm == ""
 		"use":
 			return use_visible
+		"sneak":
+			return sneak_visible
 		"heal":
 			return heal_count > 0
 	return true
@@ -176,6 +186,9 @@ func _input(event: InputEvent) -> void:
 		elif event.index == _cam_touch:
 			camera_drag += event.relative
 			get_viewport().set_input_as_handled()
+		elif _btn_touch.has(event.index) and aiming and _btn_touch[event.index] == "square":
+			camera_drag += event.relative
+			get_viewport().set_input_as_handled()
 		elif _btn_touch.has(event.index):
 			# deslizar o dedo para outro botao tambem aperta (como no controle)
 			var b := button_at(event.position)
@@ -221,7 +234,7 @@ func _draw() -> void:
 		var c := button_pos(b)
 		var col: Color = BUTTONS[b]["color"]
 		var r: float = BUTTONS[b].get("r", BTN_RADIUS)
-		var on: bool = held.has(b) or _flash.has(b)
+		var on: bool = held.has(b) or _flash.has(b) or (b == "sneak" and sneaking)
 		var empty: bool = (b == "throw" and throw_count <= 0) or (b == "cyclone" and (not cyclone_ready or cyclone_cd > 0.0))
 		if empty:
 			col = Color(0.5, 0.5, 0.5)
@@ -230,6 +243,11 @@ func _draw() -> void:
 		if on:
 			draw_circle(c, r - 4, Color(col, 0.25))
 		_draw_symbol(b, c, Color(col, 1.0 if on else 0.85))
+		if b == "use" and use_label != "":
+			var f := ThemeDB.fallback_font
+			var w := f.get_string_size(use_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			draw_string_outline(f, c + Vector2(-w * 0.5, -r - 12), use_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.7))
+			draw_string(f, c + Vector2(-w * 0.5, -r - 12), use_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, 1.0))
 		if b == "cyclone" and cyclone_cd > 0.0:
 			# recarga: fatia escura que vai sumindo + segundos
 			var k := clampf(cyclone_cd / cyclone_cd_max, 0.0, 1.0)
@@ -286,6 +304,11 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 				var a := -PI / 2 + (i - 1.5) * 0.3
 				draw_line(c + Vector2((i - 1.5) * s * 0.26, s * 0.1), c + Vector2(cos(a) * s * 0.9, s * 0.1 + sin(a) * s * 1.05), col, 5.0, true)
 			draw_line(c + Vector2(-s * 0.35, s * 0.4), c + Vector2(-s * 0.95, -s * 0.05), col, 5.0, true)
+		"sneak":  # pegada
+			draw_set_transform(c, 0.35, Vector2(0.62, 1.0))
+			draw_circle(Vector2(0, -s * 0.35), s * 0.62, col)
+			draw_circle(Vector2(0, s * 0.62), s * 0.46, col)
+			draw_set_transform(Vector2.ZERO)
 		"heal":
 			# frasco com uma cruz
 			draw_line(c + Vector2(0, -s * 0.75), c + Vector2(0, s * 0.75), col, 9.0, true)

@@ -118,7 +118,7 @@ func refresh() -> void:
 	state_l.text = ("Em uso" if not skill and Styles.style == picked else "Aprendido") if yes else "Ainda não aprendido"
 	state_l.add_theme_color_override("font_color", Inventory.ICE if yes else Inventory.DIM)
 	if not yes:
-		about_l.text += "\nO mestre ensina no centro de treinamento da vila."
+		about_l.text += "\nO Mestre Genzo ensina no centro de treinamento da vila."
 	act.visible = yes
 	if skill:
 		var id := weapon()

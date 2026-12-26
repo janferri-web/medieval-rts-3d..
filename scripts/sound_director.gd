@@ -59,7 +59,8 @@ const FEET := ["LeftFoot", "RightFoot"]
 const PEAK := {"corte_ar": 0.04, "swing": 0.124, "heavy": 0.2}
 ## inimigo -> banco de vozes
 const VOICE := {"ashigaru": "ashi", "ronin": "ronin", "carnical": "tank", "shinobi": "shin", "dama": "lady",
-	"general": "tank", "monge": "tank", "bebado": "ronin", "pranteadora": "pranto", "conselheiro": "ronin", "aranha": "aranha", "filhote": "aranha"}
+	"general": "tank", "monge": "tank", "bebado": "ronin", "pranteadora": "pranto", "conselheiro": "ronin", "aranha": "aranha", "filhote": "aranha",
+	"assassino": "shin", "duas_laminas": "shin", "fugitivo": "shin", "capitao": "ronin"}
 const TOWER := Vector3(3.1, 11.2, 121.4)  # sino da igreja (altura a partir do chao)
 const PEDESTAL := Vector2(70, 170)
 const PIER_TIP := Vector3(-84.5, 4.2, 108.0)
@@ -741,6 +742,9 @@ func _blade(kind: String, windows: Array, done: Dictionary, t: float, speed: flo
 
 func _on_landed(t: Node, power: float) -> void:
 	var at := _chest(t)
+	if t is Beast:
+		sfx.at("carne", at, -5.0)
+		return
 	if not t is Enemy:
 		sfx.at("madeira", at)
 		return
@@ -836,7 +840,7 @@ func _watch(e: Enemy) -> void:
 
 ## Cada inimigo tem o seu banco de vozes. kind: attack, alert, pain, death, idle.
 func _voice(e: Enemy, kind: String, db := 0.0) -> AudioStreamPlayer3D:
-	if e is Duelist:  # gente da vila: so pano, pes e aco; nada de gemido de morto
+	if e is Duelist or e is WantedTarget:  # gente da vila: so pano, pes e aco; nada de gemido de morto
 		return null
 	var id: String = VOICE.get(e.style, "ronin") + "_" + kind
 	if not Sfx.SOUNDS.has(id):
@@ -937,7 +941,7 @@ func _attack_sounds(e: Enemy, f: Dictionary) -> void:
 		# golpe novo. A voz sai uma vez por combo.
 		var fresh: bool = f["attack"] < 0.0
 		f["done"] = {}
-		if e.style == "shinobi":
+		if e.data.get("body", e.style) == "shinobi":
 			sfx.at("shinobi_warn", _chest(e))
 			duck(3.0, 0.15)
 		if fresh and sfx.clock - float(f["said"]) > 1.8 and (e.style == "dama" or randf() < 0.65):

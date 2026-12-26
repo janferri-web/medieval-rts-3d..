@@ -31,6 +31,8 @@ const TRACK := [
 var panel: Control
 var main_box: Control
 var herd_box: Control
+var wild_box: Control
+var pair := false  # animal em par
 var foes: Array[String] = []  # quem esta na luta (volta se o jogador cair)
 var foe_fights := true
 var many := false
@@ -201,6 +203,15 @@ func go_field(kind := "") -> void:
 	help_time = 11.0
 
 
+## Todas as roupas prontas no inventario, para provar em movimento.
+func gain_clothes() -> void:
+	for id: String in Wardrobe.WARES:
+		if Wardrobe.ready(id):
+			Wardrobe.gain(id)
+	_center("Roupas", 1.6)
+	help.text = "Todas as roupas prontas estão no inventário.   Vista e teste correndo e lutando"
+
+
 ## Forja: na porta, com moedas para experimentar a loja.
 func go_forge() -> void:
 	go_field()
@@ -231,6 +242,8 @@ func _place(at: Vector3, yaw: float) -> void:
 
 
 func clear_foes() -> void:
+	if fauna:
+		fauna.clear_out()
 	for e in enemies:
 		if is_instance_valid(e):
 			targets.erase(e)
@@ -348,10 +361,10 @@ func _build_panel() -> void:
 	_option(opts, "Vida infinita", endless, func(on: bool): endless = on)
 	box.add_child(_title("Ir para"))
 	var go := _row(box)
-	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Cavalos": _toggle_herd, "Forja": go_forge, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
+	var places := {"Parkour": go_parkour, "Piscina": go_pool, "Cavalos": _toggle_herd, "Animais": _toggle_wild, "Forja": go_forge, "Ganhar roupas": gain_clothes, "Área de luta": func(): _go(FIGHT_AT), "Tirar inimigos": clear_foes}
 	for t: String in places:
 		var b := _button(t, 20, func():
-			if t != "Cavalos":
+			if t not in ["Cavalos", "Animais"]:
 				_toggle_panel()
 			places[t].call())
 		b.name = "Ir_" + {"Área de luta": "AreaDeLuta", "Tirar inimigos": "Tirar"}.get(t, t)
@@ -362,6 +375,7 @@ func _build_panel() -> void:
 	go.add_child(_button("Fechar", 22, _toggle_panel, "cheio"))
 	main_box = box
 	_build_herd()
+	_build_wild()
 
 
 ## Segunda pagina do painel: escolher o cavalo.
@@ -395,6 +409,67 @@ func _build_herd() -> void:
 func _toggle_herd() -> void:
 	herd_box.visible = not herd_box.visible
 	main_box.visible = not herd_box.visible
+
+
+## Terceira pagina: escolher o animal (no jogo, o javali e a ursa ainda esperam o mapa deles).
+func _build_wild() -> void:
+	wild_box = VBoxContainer.new()
+	wild_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wild_box.offset_left = main_box.offset_left
+	wild_box.offset_right = main_box.offset_right
+	wild_box.offset_top = 24
+	wild_box.offset_bottom = -24
+	wild_box.add_theme_constant_override("separation", 14)
+	wild_box.visible = false
+	panel.add_child(wild_box)
+	wild_box.add_child(_title("Escolha o animal"))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	wild_box.add_child(grid)
+	for kind: String in FaunaData.SPECIES.keys() + ["corco_branco"]:
+		var b := _button("Corço branco" if kind == "corco_branco" else FaunaData.SPECIES[kind]["name"], 20, func():
+			_toggle_panel()
+			go_wild(kind))
+		b.name = "Animal_" + kind
+		b.icon = load("res://assets/ui/fauna/%s.png" % kind)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.custom_minimum_size = Vector2(215, 170)
+		grid.add_child(b)
+	var row := _row(wild_box)
+	_option(row, "Em par", pair, func(on: bool): pair = on)
+	row.add_child(_button("Voltar", 22, _toggle_wild))
+	row.add_child(_button("Fechar", 22, _toggle_panel, "cheio"))
+
+
+func _toggle_wild() -> void:
+	wild_box.visible = not wild_box.visible
+	main_box.visible = not wild_box.visible
+
+
+## Campo aberto com um animal pastando ao longe.
+func go_wild(kind: String) -> void:
+	go_field()
+	if fauna == null:
+		fauna = Fauna.new()
+		fauna.setup(self)
+		fauna.bounds = Rect2(Field.AT.x - 80.0, Field.AT.z - 80.0, 160.0, 160.0)
+		fauna.height = func(x: float, z: float) -> float: return field.at(x - field.position.x, z - field.position.z).y
+		add_child(fauna)
+	Arms.arrows = Arms.ARROWS_MAX
+	_update_throw_ui()
+	_place(field.at(0, -16), PI)
+	var who := kind.replace("_branco", "")
+	var far := -18.0 if who in FaunaData.TERRITORIAL else -32.0
+	for i in 2 if pair else 1:
+		FaunaLog.next_id += 1
+		var b := fauna.spawn(who, field.at(3.0 + i * 4.0, -16.0 + far), {"id": FaunaLog.next_id, "hp": float(FaunaData.SPECIES[who]["hp"]), "state": "vivo", "runs": 0}, kind != who)
+		b.yaw = PI
+	help.text = "%s\nToque na pegada para o passo leve.   Arco: segure o quadrado, mire com o dedo e solte." % FaunaData.SPECIES[who]["habit"]
+	help_time = 11.0
 
 
 func _title(text: String) -> Label:
@@ -431,6 +506,8 @@ func _toggle_panel() -> void:
 	panel.visible = on
 	if on and herd_box.visible:
 		_toggle_herd()
+	if on and wild_box.visible:
+		_toggle_wild()
 	get_tree().paused = on
 	help_time = 0.0
 	help.modulate.a = 0.0

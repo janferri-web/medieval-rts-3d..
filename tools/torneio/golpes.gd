@@ -12,6 +12,9 @@ const STILL := ["Idle_Rail", "Idle_Rail_Call", "Sitting_Idle", "Sitting_Talking"
 const BOW := [[0.0, 0.0], [0.45, 34.0], [0.95, 36.0], [1.45, 0.0]]
 
 
+var kind := "arena"  # comeco do nome do arquivo
+
+
 class Body:
 	var root: Node3D
 	var sk: Skeleton3D
@@ -124,7 +127,7 @@ func _body(body: String, sam: Body, to: Body, paths: AnimationLibrary) -> void:
 		a.loop_mode = Animation.LOOP_LINEAR if an.begins_with("Guarda") or an in ["Ginga", "M_Parado"] or an in STILL else Animation.LOOP_NONE
 		out.add_animation(an, a)
 	out.add_animation("Saudacao", _bow(to, "Idle"))
-	ResourceSaver.save(out, "res://assets/animations/arena_%s.res" % body, ResourceSaver.FLAG_COMPRESS)
+	ResourceSaver.save(out, "res://assets/animations/%s_%s.res" % [kind, body], ResourceSaver.FLAG_COMPRESS)
 	to.root.queue_free()
 
 

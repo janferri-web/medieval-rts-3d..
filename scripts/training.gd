@@ -69,7 +69,7 @@ func start(what: String, by: Villager) -> void:
 	if what in ["luta", "duelo"]:
 		var armed: bool = Arms.is_blade(Arms.wielded)
 		arm = Arms.wielded if armed else Arms.HANDS
-		steps = [{"do": "spar", "foe": "desafiante" if what == "duelo" else ("mestre_espada" if armed else "mestre"), "say": "Vença o desafiante" if what == "duelo" else "Lute com o mestre", "keys": ""}]
+		steps = [{"do": "spar", "foe": "desafiante" if what == "duelo" else ("mestre_espada" if armed else "mestre"), "say": "Vença o desafiante" if what == "duelo" else "Lute com o Mestre Genzo", "keys": ""}]
 	else:
 		var l: Dictionary = Quests.LESSONS[what]
 		steps = l["steps"]
@@ -93,7 +93,7 @@ func start(what: String, by: Villager) -> void:
 	else:
 		_set_butts()
 	game.rig.follow = p.global_position
-	game.rig.yaw = p.facing + PI
+	game.rig.yaw = p.facing + PI + (0.42 if foe else 0.0)  # de lado: o adversario nao fica escondido
 	game.help_time = 0.0
 	game.help.modulate.a = 0.0
 	_panel()

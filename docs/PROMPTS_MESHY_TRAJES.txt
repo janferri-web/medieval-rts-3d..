@@ -1,0 +1,95 @@
+TRAJES DA ALFAIATARIA: DA PRANCHA PARA O MESHY
+================================================
+
+Cada traje das suas pranchas ja esta na loja com preco, peso e bonus, marcado
+"em breve". Falta o corpo 3D. A figura de cada um esta recortada em
+docs/catalogo/ (uma por arquivo, fundo liso, 1024 x 1024).
+
+COMECE POR UM SO: A02 Sentinela. Mande o GLB, eu visto no samurai, testo em
+todas as animacoes e so depois voce gasta creditos com os outros.
+
+NO MESHY
+1. Image to 3D. Suba a imagem de docs/catalogo.
+2. Pose: A-pose (bracos abertos para baixo). E o ajuste mais importante:
+   braco colado no corpo gruda a manga na cintura quando ele luta.
+3. Uma pessoa so, sem arma, sem base no chao.
+4. Poligonos: 25.000 a 30.000 triangulos.
+5. Textura: ligada, com PBR. Uma textura so.
+6. NAO use rig nem animacao: o esqueleto e as animacoes sao os do samurai.
+7. Baixe em GLB e use o nome da lista (ex.: sentinela.glb).
+
+Se houver campo de texto, cole:
+"Full body game character outfit, A-pose, arms away from the body, hands open,
+legs slightly apart, symmetrical, no weapon, no base, clean separated sleeves
+and skirt, realistic medieval materials."
+
+Capas compridas (Leao, Drujina, Lobo de Inverno): se a capa sair colada nas
+pernas, peca outra vez com "short cape". A capa solta da loja pode ir por cima.
+
+Os elmos: nao precisa gerar separado. O conversor corta a cabeca do modelo e ela
+vira a peca "elmo", que vem junto com a armadura e serve em outros trajes.
+Os trajes R (sem cabeca na prancha) ficam com o rosto do samurai a mostra.
+
+LISTA (arquivo que voce sobe -> nome do GLB)
+
+GUARDA DA CIDADE
+  A01  Guarda do Cais         A01_guarda_cais.jpg          -> guarda_cais.glb
+  A02  Sentinela              A02_sentinela.jpg            -> sentinela.glb
+  A03  Ferro da Serra         A03_ferro_serra.jpg          -> ferro_serra.glb
+
+ARMADURAS DE GUERRA
+  A04  Rônin da Chuva         A04_ronin_chuva.jpg          -> ronin_chuva.glb
+  A05  Garça de Índigo        A05_garca_indigo.jpg         -> garca_indigo.glb
+  A06  Laca Carmesim          A06_laca_carmesim.jpg        -> laca_carmesim.glb
+
+ARMADURAS LEVES
+  A07  Sombra                 A07_sombra.jpg               -> sombra.glb
+  A08  Pele de Cobra          A08_pele_cobra.jpg           -> pele_cobra.glb
+  A09  Cinza Fria             A09_cinza_fria.jpg           -> cinza_fria.glb
+
+ARMADURAS RARAS
+  A10  Leão de Bellavalle     A10_leao.jpg                 -> leao.glb
+  A11  Véu de Ametista        A11_ametista.jpg             -> ametista.glb
+  A12  Raiz de Ébano          A12_ebano.jpg                -> ebano.glb
+
+GUERREIROS DA RUS
+  A13  Vigia do Rio           A13_vigia_rio.jpg            -> vigia_rio.glb
+  A14  Guarda de Novgorod     A14_novgorod.jpg             -> novgorod.glb
+  A15  Drujina Real           A15_drujina.jpg              -> drujina.glb
+
+CAVALEIROS DO NORTE
+  A16  Arqueiro da Estepe     A16_arqueiro_estepe.jpg      -> arqueiro_estepe.glb
+  A17  Lobo de Inverno        A17_lobo_inverno.jpg         -> lobo_inverno.glb
+  A18  Urso de Ferro          A18_urso_ferro.jpg           -> urso_ferro.glb
+
+ESCOLAS DE LUTA
+  R04  Discípulo              R04_discipulo.jpg            -> discipulo.glb   (sem cabeca)
+  R05  Monge da Brasa         R05_monge_brasa.jpg          -> monge_brasa.glb   (sem cabeca)
+  R06  Mestre do Vento        R06_mestre_vento.jpg         -> mestre_vento.glb   (sem cabeca)
+
+TRAJES DE VIAGEM
+  R07  Barqueiro              R07_barqueiro.jpg            -> barqueiro.glb   (sem cabeca)
+  R08  Cavaleiro do Vale      R08_cavaleiro_vale.jpg       -> cavaleiro_vale.glb   (sem cabeca)
+  R09  Lobo do Norte          R09_lobo_norte.jpg           -> lobo_norte.glb   (sem cabeca)
+
+ROTAS DA RUS
+  R10  Peregrino              R10_peregrino.jpg            -> peregrino.glb   (sem cabeca)
+  R11  Caçador de Marta       R11_cacador_marta.jpg        -> cacador_marta.glb   (sem cabeca)
+  R12  Mercador do Volga      R12_mercador_volga.jpg       -> mercador_volga.glb   (sem cabeca)
+
+INVERNO DA RUS
+  R13  Lenhador               R13_lenhador.jpg             -> lenhador.glb   (sem cabeca)
+  R14  Mensageiro da Neve     R14_mensageiro_neve.jpg      -> mensageiro_neve.glb   (sem cabeca)
+  R15  Boiardo                R15_boiardo.jpg              -> boiardo.glb   (sem cabeca)
+
+ALFAIATE (opcional; hoje ela usa um corpo provisorio)
+Text to 3D: "Venetian renaissance female tailor, about 40 years old, green wool
+dress with rolled sleeves, linen apron, measuring tape around the neck, pin
+cushion on the wrist, hair in a bun, A-pose, full body, realistic, no base."
+Nome: alfaiate.glb
+
+DEPOIS QUE CHEGAREM (comigo)
+  python3 tools/trajes/vestir.py sentinela.glb sentinela --elmo
+  python3 tools/trajes/vestir.py barqueiro.glb barqueiro --altura 1.52 --gola pele
+  godot --headless --import
+  godot --headless -s res://tests/trajes_test.gd -- sentinela

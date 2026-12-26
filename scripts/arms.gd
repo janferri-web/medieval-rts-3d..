@@ -5,6 +5,7 @@ extends RefCounted
 ## power, pace e reach (m, da mao a ponta) valem sobre os golpes da espada.
 
 const KATANA := "katana"
+const SERPENT := "katana_serpente"  # do capitao dos assassinos
 const LION_AXE := "machado_do_leao"
 const BOKKEN := "bokken"
 const BOW := "yumi"
@@ -19,6 +20,8 @@ const ITEMS := {
 	KATANA: {"name": "Katana", "kind": "Espada", "power": 1.0, "pace": 1.0, "reach": 0.715, "carry": "bainha", "price": 280, "about": "Aço dobrado, fio vermelho. Boa em tudo."},
 	"katana_treino": {"name": "Katana de treino", "kind": "Espada", "power": 0.8, "pace": 1.0, "reach": 0.715, "carry": "cinto", "blunt": true, "loan": true, "about": "Aço sem fio, da arena. Todos lutam com a mesma."},
 	"voz_do_sino": {"name": "Katana Voz do Sino", "kind": "Espada", "power": 0.96, "pace": 1.06, "reach": 0.73, "carry": "bainha_sino", "poise": 0.07, "heft": 0.86, "about": "Aço escovado e guarda de bronze em forma de sino. Canta baixo ao sair da bainha. A guarda volta depressa; o corte pesado perde um pouco."},
+	# counter: depois de aparar, o golpe seguinte alcanca todos nesse raio (m)
+	SERPENT: {"name": "Katana da Serpente", "kind": "Espada", "power": 1.18, "pace": 1.04, "reach": 0.78, "carry": "cinto", "counter": 3.0, "about": "Era do capitão. Apare um golpe e responda: o contra-ataque varre todos em volta."},
 	"sabre": {"name": "Sabre do mar", "kind": "Espada", "power": 1.05, "pace": 1.12, "reach": 0.76, "carry": "cinto", "about": "Lâmina curva de quem lutava no convés. Rápida e certeira."},
 	"montante": {"name": "Montante", "kind": "Espada", "power": 1.22, "pace": 0.95, "reach": 0.93, "carry": "costas", "price": 420, "about": "Dois gumes e bom alcance, no jeito da vila."},
 	"nodachi": {"name": "Nodachi", "kind": "Espada", "power": 1.55, "pace": 0.84, "reach": 1.1, "carry": "costas", "price": 850, "about": "Enorme. Cada corte pega quem estiver na frente."},
@@ -31,8 +34,12 @@ const ITEMS := {
 	"tetsubo": {"name": "Tetsubo", "kind": "Impacto", "power": 1.9, "pace": 0.76, "reach": 0.96, "carry": "costas", "blunt": true, "crush": 2.4, "price": 1000, "about": "Clava de ferro com cravos. Lenta, mas nada fica de pé."},
 	"naginata": {"name": "Naginata", "kind": "Haste", "power": 1.25, "pace": 0.9, "reach": 1.32, "carry": "costas", "price": 720, "trail": [Vector3(-0.62, 0.0, 0), Vector3(-1.07, 0.1, 0)], "about": "Lâmina curva na ponta de uma haste: ninguém chega perto."},
 	LANCE: {"name": "Lança de cavaleiro", "kind": "Montaria", "mount": true, "price": 260, "about": "Usada só a cavalo: estocada e carga com a força do galope."},
+	# riposte: quanto o primeiro golpe depois de aparar pesa a mais; slip: s preso se a defesa veio tarde
+	"contratempo": {"name": "Katana Contratempo", "kind": "Espada", "power": 1.06, "pace": 1.02, "reach": 0.73, "carry": "bainha_sino", "riposte": 1.35, "slip": 0.4, "about": "Era de Ren. Apare na hora certa e o primeiro contra-ataque sai mais forte. Defesa atrasada custa um instante parado."},
 	BOW: {"name": "Arco de bambu", "kind": "Arco", "bow": true, "power": 0.8, "pace": 1.0, "about": "Simples e leve. Segure Quadrado para puxar e solte."},
 	LONG_BOW: {"name": "Arco de laca", "kind": "Arco", "bow": true, "power": 1.2, "pace": 0.92, "price": 450, "about": "Mais alto e mais duro: a flecha chega com muito mais força."},
+	# steady: parado, a mira anda mais devagar; draw: tempo a mais para puxar
+	"arco_coruja": {"name": "Arco da Coruja", "kind": "Arco", "bow": true, "power": 1.12, "pace": 0.86, "draw": 1.3, "steady": 0.55, "about": "Era de Vera. Parado, a mira fica firme. A corda demora um pouco mais."},
 }
 const HEAVY := ["Machado", "Impacto"]  # seguem os golpes de machado
 const ARROWS_MAX := 40
@@ -96,10 +103,10 @@ static func barred(id: String) -> String:
 	if ITEMS[id].has("mount"):
 		return "Use montado: suba num cavalo."
 	if is_bow(id):
-		return "" if Styles.knows("arco") else "Aprenda a usar o arco com o mestre, no centro de treinamento."
+		return "" if Styles.knows("arco") else "Aprenda a usar o arco com o Mestre Genzo, no centro de treinamento."
 	if ITEMS[id]["kind"] in HEAVY:
-		return "" if Styles.knows("machado") else "Aprenda a usar o machado com o mestre, no centro de treinamento."
-	return "" if Styles.knows("espada") else "Aprenda a usar a espada com o mestre, no centro de treinamento."
+		return "" if Styles.knows("machado") else "Aprenda a usar o machado com o Mestre Genzo, no centro de treinamento."
+	return "" if Styles.knows("espada") else "Aprenda a usar a espada com o Mestre Genzo, no centro de treinamento."
 
 
 ## Machado do Leao: a cabeca para +Y, o fio para -X, a mao no couro (origem).

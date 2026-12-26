@@ -436,7 +436,7 @@ func _pick(reach: float, least: float, across := 99.0) -> Node3D:
 	var best: Node3D = null
 	var low := INF
 	for t: Node3D in player.targets:
-		if not is_instance_valid(t) or (t is Enemy and (t as Enemy).is_dead()):
+		if not is_instance_valid(t) or (t is Enemy and (t as Enemy).is_dead()) or Player.quarry(t):
 			continue
 		var d := t.global_position - h.global_position
 		var flat := Vector3(d.x, 0, d.z)

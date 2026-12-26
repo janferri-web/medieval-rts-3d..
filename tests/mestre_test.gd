@@ -2,7 +2,7 @@ extends SceneTree
 ## Centro de treinamento e missoes: comeca de maos vazias, luta com o mestre,
 ## aprende cada licao, vence o desafiante, entrega peixes e limpa o acampamento.
 ## Uso: godot --headless --fixed-fps 60 -s res://tests/mestre_test.gd -- [parte]
-## parte: licoes | missoes (sem nada: as duas)
+## parte: botoes | licoes | missoes (sem nada: todas)
 
 var g: Game
 var p: Player
@@ -116,6 +116,67 @@ func bout(win: bool) -> void:
 	await until(func(): return not g.training.running())
 	await until(func(): return g.folk.talking(), 6.0)
 	g.folk.close()
+
+
+## As mesmas licoes, com os botoes de verdade.
+func buttons() -> void:
+	var t := g.training
+	var c := g.controls
+	Quests.bouts = 1
+	Quests.respect = 9
+	t.start("espada", g.villagers["mestre"])
+	await until(func(): return t.running() and not t.busy)
+	for i in 40:
+		if t.at > 0:
+			break
+		c.press("square")
+		c.held.erase("square")
+		await frames(24)
+	check(t.at == 1, "□ acerta o mestre ate passar de fase (%d)" % t.count)
+	await until(func(): return t.wait <= 0.0)
+	for i in 30:
+		if t.at > 1:
+			break
+		for b in ["square", "square", "triangle"]:
+			c.press(b)
+			c.held.erase(b)
+			await frames(20)
+		await frames(40)
+	check(t.at == 2, "□ □ △ passa de fase (%d)" % t.count)
+	await until(func(): return t.wait <= 0.0)
+	await frames(40)
+	c.press("circle")
+	await until(func(): return t.at > 2, 25.0)
+	c.release("circle")
+	check(t.at == 3, "segurando ○ defende (%d)" % t.count)
+	await until(func(): return t.foe.sparring, 6.0)
+	check(t.foe.sparring, "comeca a luta")
+	await until(func(): return p.hp < 60.0, 40.0)
+	check(p.hp < 60.0, "o mestre ataca de verdade (vida %d)" % p.hp)
+	p._set_hp(1.0)
+	await until(func(): return p.state == Player.State.DOWN and p.hp <= 1.0, 30.0)
+	check(not p.is_dead(), "cair na licao nao mata")
+	await until(func(): return t.foe.sparring and p.hp == Player.MAX_HP, 8.0)
+	check(t.running() and t.at == 3, "e tenta de novo")
+	t.finish(false)
+	await until(func(): return not t.running())
+	await frames(80)
+	t.start("arco", g.villagers["mestre"])
+	await until(func(): return t.running() and not t.busy)
+	for k in 2:
+		for i in 14:
+			if t.at > k:
+				break
+			c.move = Vector2(0.9 if i % 2 else -0.9, 0) if k == 1 else Vector2.ZERO
+			c.press("square")
+			await frames(80)
+			c.release("square")
+			await frames(45)
+		check(t.at == k + 1, "arco: fase %d com os botoes (%d)" % [k + 1, t.count])
+		await until(func(): return t.wait <= 0.0, 3.0)
+	c.move = Vector2.ZERO
+	await until(func(): return not t.running())
+	check("arco" in Styles.learned, "arco aprendido com os botoes")
 
 
 func lessons() -> void:
@@ -239,7 +300,7 @@ func missions() -> void:
 	Quests.unpack(kept)
 	g.inv_panel.open(true) if g.inv_panel.has_method("open") else g._toggle_inventory()
 	g.inv_panel.show_tab("missoes")
-	check((g.inv_panel.pages["missoes"] as QuestPage).list.get_child_count() == 5, "aba Missoes lista as quatro e o torneio")
+	check((g.inv_panel.pages["missoes"] as QuestPage).list.get_child_count() == 6, "aba Missoes lista a historia, as quatro e o torneio")
 
 
 func run() -> void:
@@ -251,9 +312,16 @@ func run() -> void:
 	await frames(30)
 	p = g.player
 	check(g.villagers.size() == 5, "cinco pessoas na vila")
-	if part != "missoes":
+	if part in ["", "botoes"]:
+		await buttons()
+		await frames(70)  # o mestre ainda comenta a ultima licao
+		if g.folk.talking():
+			g.folk.close()
+		Game.fresh()
+		p.wield(Arms.HANDS)
+	if part in ["", "licoes"]:
 		await lessons()
-	if part != "licoes":
+	if part in ["", "missoes"]:
 		await missions()
 	print("mestre_test: %d falhas" % fails)
 	quit(1 if fails else 0)

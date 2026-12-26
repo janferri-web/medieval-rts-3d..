@@ -43,6 +43,7 @@ Golpes especiais (sem R1/L1: o botão muda conforme a situação):
 | Montado: **△** (setas) | Trocar espada, lança e arco; **✕** galopa e o galope segue 1,6 s depois de soltar (e enquanto se ataca), para o dedo poder ir ao **□** |
 | Montado: **□** | Espada: corta do lado do inimigo. Lança: toque = estocada, segurar = carga (dano cresce com a velocidade). Arco: segurar puxa, soltar atira, com mira ajudada. O galope atropela. O cavalo tem vida própria e pode morrer. Código: `mounted_fight.gd` e `mounted_arms.gd`. Teste: `tests/luta_cavalo_test.gd` |
 | **Mão** perto do ferreiro | Abre a loja da forja (o jogo para): melhorias da katana, arremesso e ervas, armas do cavalo, venda de armas e ferro velho. Na vila (Rocca Bellavalle) a forja fica na rua do cais. Inimigos e baús dão moedas (`purse.gd`, `coin_drop.gd`). Prédio em `smithy.gd` e `smithy_props.gd`, ferreiro em `smith.gd`, tela em `shop_menu.gd`. Para pôr em um mapa: `game.add_smithy(transform)`. Para testar: Modo Teste > Testes > Forja. Teste: `tests/forja_test.gd` |
+| **Mão** perto da alfaiate | Abre o provador da alfaiataria, no sobrado com varanda de Rocca Bellavalle: trajes inteiros, peças soltas que se combinam (tronco, calça, cintura, braços e pés), elmos, máscaras, capas e amuletos, provados na hora. Peso, defesa e bônus mudam corrida, esquiva, nado, furtividade e moedas (`wardrobe.gd`). Peças em `garments.gd`, tela em `tailor_menu.gd`, prédio em `tailor_shop.gd`. As pranchas ficam em `docs/catalogo` e o passo a passo dos corpos em `docs/PROMPTS_MESHY_TRAJES.txt`; `tools/trajes/vestir.py` põe um corpo do Meshy no esqueleto do samurai. As 54 peças soltas saem direto das pranchas: `recorta.py` recorta a figura, `pecas_medidas.py` guarda as medidas e `pecas.py` monta a malha com a foto como textura. Testes: `tests/roupas_test.gd` e `tests/trajes_test.gd` (cada traje em cada animação, procurando malha esticada; `-- soltas` faz o mesmo com as peças soltas) |
 | **Mão** na banca do meio do mercado (vila) | Fala com o mercador (`merchant.gd`): vende peixes, armas deixadas pelos inimigos, ferro velho achado nas ruas e munição que sobra; compra ervas, kunais e shurikens. Lista e preços em `goods.gd` e `purse.gd`. Teste: `tests/loja_vila_test.gd` |
 | **□** mergulhado (piscina do dojo ou rio da vila) | Pesca com lança: segure para mirar no peixe e nadar devagar, solte para a estocada. Chegue devagar: o peixe desconfia aos poucos, e assustado não aceita a mira. Carpa (20 de vida), ayu (10), carpa dourada (100) e o bagre namazu (50), que briga: toque **□** várias vezes. Suba com o peixe para ganhar vida; sem fôlego ele escapa. Código em `scripts/spear_fishing.gd`, `fishing_spear.gd` e `fish_school.gd`. Teste: `tests/pesca_test.gd` |
 | ✕ duas vezes rápidas | Pulo mais alto (o 2º toque já no ar) |
@@ -150,6 +151,119 @@ A aba `Golpes` do Inventário mostra essa lista no jogo.
 O joystick aparece onde o polegar encosta no lado esquerdo. Os golpes viram
 sozinhos para o inimigo (ou boneco) mais próximo à frente. No PC: WASD, J/I/K/L e botão
 direito do mouse para a câmera.
+
+## História: Arco 01, A Caçada ao Traidor
+
+**Missão 1, A Segunda Noite** (Rocca Bellavalle). Para ir direto: tela inicial, "Testar: A Segunda Noite".
+
+- **Quando:** na segunda noite da partida, com o samurai a pé na praça. Longe dela, o sino toca; se amanhecer, o ataque espera a noite seguinte. A cama no andar de cima da casa do irmão passa o tempo.
+- **Passos:** emboscada na praça, caçada ao fugitivo (telhados, beco, cais, mercado), o capitão e o interrogatório. Cair recomeça só o trecho em que se estava.
+- **O capitão** (`"spare"` em `enemy.gd`) nunca morre: com 15% da vida se rende. A rendição vai para o jogo salvo.
+- **Prêmios:** Katana da Serpente (`"counter"` em `arms.gd`), máscara, moedas e a encomenda "Guarda da Praça" no ferreiro.
+- **Onde fica:** `story.gd` (ponto da história e textos no alto da aba Missões), `night_hunt.gd` (a missão), `fugitive.gd`, `talk.gd` (conversas), `spoils.gd` (tela de prêmios). Roupas em `assets/missoes`, feitas por `tools/missoes/pintar.py`.
+- **Vozes:** ponha `assets/audio/falas/m1_01.ogg` a `m1_06.ogg`, na ordem das falas; tocam sozinhas com a legenda.
+- **Personagens novos:** `docs/PROMPTS_MESHY_ARCO1.txt`. Quem é quem na história: `docs/QUEM_E_QUEM.txt`.
+- **Testes:** `tests/segunda_noite_test.gd`, fotos em `tests/segunda_noite_shots.gd`.
+
+## Fauna e caça
+
+Animais selvagens no **Pasto no alto** (A21) e na **mata da outra margem** (A22) de Rocca Bellavalle. Um só encontro por
+território em cada período (amanhecer, dia, entardecer, noite); muitas vezes, nenhum.
+
+- **Achar:** marcas no chão, perto da trilha. Chegue junto e toque na **mão** (Examinar): o texto diz o bicho e o rumo.
+- **Chegar:** toque na **pegada**, ao lado do direcional, para o passo leve. Pelas costas, na relva ou no capim alto, dá para
+  chegar perto. Cada espécie vê e ouve de um jeito.
+- **Atirar:** segure o quadrado com o arco. Não há mira automática em bicho manso: aparece um ponto no meio da tela e o
+  próprio dedo do quadrado gira a câmera. Uma flecha no tronco antes da fuga rende uma carne a mais.
+- **Recolher e vender:** a mão perto do corpo (fica no lugar por mais de um dia). O mercador tem a aba **Caça**.
+- O nome do bicho não aparece na tela quando ele surge: a legenda diz só o som ("Rosnado à direita").
+- **Caderno de caça:** no fim da aba Missões. Olhar o bicho com calma já anota.
+- Javali, lobo, ursa, lince e víbora avisam antes de atacar; recuar três segundos acalma.
+- **Modo Teste > Testes > Animais** mostra os nove, mais o corço branco. Javali e ursa só existem ali por enquanto: os
+  territórios deles (F2 e M1) ainda não têm mapa e estão desligados em `FaunaData.LANDS` (`ready`).
+
+| Onde mexer | O quê |
+|---|---|
+| `scripts/fauna/fauna_data.gd` | todos os números: chances, sentidos, vida, dano, distâncias, territórios, limites por qualidade |
+| `scripts/goods.gd` | nome, preço e texto do que a caça rende |
+| `scripts/fauna/fauna_log.gd` | sorteio, pausas, corpos, caderno e o que vai para o jogo salvo |
+| `scripts/fauna/fauna.gd` | quem entra em cena, pistas, ruídos, mira livre |
+| `scripts/fauna/beast.gd`, `beast_rig.gd` | comportamento e movimento |
+| `tools/fauna/converter.py` | traz os modelos do Tripo para o esqueleto do jogo: tamanho, juntas, pesos, texturas e corço branco |
+| `tools/fauna/texturas.py` | pegadas e peles |
+| `tools/fauna/esculpir.py` | os primeiros modelos, feitos por código; o conversor usa o gravador de GLB dele |
+
+Testes: `godot --headless --fixed-fps 60 -s res://tests/fauna_test.gd -- <parte>` (dojo, contas, ariscos, bravos, fera,
+colheita, mundo, salvar) e fotos com `tests/fauna_shots.gd`.
+
+## Moradores de Rocca Bellavalle
+
+Vinte moradores com nome, casa, oficio e rotina propria, e vinte e quatro figurantes:
+
+| Quem | O que faz |
+| --- | --- |
+| Tome, pescador | pesca sentado no cais |
+| Beatriz e Marta | banca do mercado e padaria |
+| Duarte, cavaleiro | escova o cavalo e passeia montado entre o cais e a mata |
+| Simao, cacador | espreita na mata, do outro lado da ponte |
+| Ines e Joana | a menina brinca, ouve historias e luta de espada de pau; a mae planta e rega |
+| Lucio, musico | toca alaude na praca de dia e no cais a noite, com gente dancando |
+| Bartolomeu | conta historias para as criancas |
+| Rui, ambulante | empurra o carrinho de frutas pelo cais |
+| Elias e Gaspar | martelam no estaleiro, racham lenha |
+| Rosa e Teresa | lavam roupa, regam as flores |
+| Nuno, aprendiz de guarda | treina nos bonecos da arena |
+| Aldo, Catarina, Berto, Frei Anselmo, Dona Olivia | moinho, cestos, taverna, igreja, bancos |
+
+- De dia as ruas tem gente; de noite quase todos estao em casa, a taverna fica
+  aberta ate tarde e dois guardas fazem a ronda de lanterna.
+- Botao da mao perto de um dos vinte: ele conta de si e pede um favor (um peixe,
+  uma pele, umas moedas). Quem foi ajudado lembra e passa a fazer reverencia;
+  isso fica no jogo salvo. Depois da defesa da vila, todos cumprimentam.
+- Quem esta no caminho do samurai da um passo para o lado; ninguem para no vao do portao.
+- Golpe nao acerta morador. Na emboscada todos correm para casa.
+
+Para nao pesar no celular (`scripts/vila/`):
+
+- longe da camera o morador e so uma conta (onde esta, para onde vai); o corpo
+  existe so perto, com limite por qualidade grafica (6 a 14 corpos);
+- as contas sao divididas entre os quadros, uma rota por quadro, rotas guardadas;
+- corpos leves da plateia do torneio (900 triangulos, um material para todos),
+  com a cor da roupa trocada por uma mascara (`tools/vila/pano.py`);
+- a animacao roda menos vezes por segundo longe e para fora da tela;
+- os gestos novos (`tools/vila/gestos.gd`) ja vem prontos, sem conta de maos no celular;
+- o gesto mora no lugar (`town_places.gd`), a rotina e uma lista [hora, lugar]
+  (`neighbors.gd`): para mudar a vida de alguem basta trocar essa lista.
+
+## Livro dos Procurados
+
+Seis pessoas procuradas pela guarda de Rocca Bellavalle, do grau D ao S. O quadro fica
+ao lado da guarda; na primeira visita o herói ganha uma cópia de bolso (Inventário, missões).
+
+- **Ficha**: só os crimes, os atributos (Força, Velocidade, Técnica, Astúcia) e a recompensa.
+  O livro nunca diz onde alguém está ou esteve.
+- **Onde estão**: ninguém tem lugar fixo. O jogo sorteia pessoa e canto do mapa, evita os
+  últimos lugares usados e troca depois de um tempo. Parecem moradores até o herói
+  olhar bem o rosto.
+- **Prender**: com 25% da vida a pessoa fica quase vencida e aparece o botão "Prender". A missão
+  se completa ali: 150% das moedas, o prêmio e o livro atualizado. Quem continua batendo
+  mata e recebe só o valor-base.
+- **Os perigosos** (Vera, Ren e o Copista) atacam primeiro. Se escapam ou derrubam o
+  herói, passam a caçá-lo e voltam de surpresa: pelas costas, do telhado, de tocaia ou com
+  uma flecha de longe. Param quando são vencidos.
+
+| Grau | Nome | Vida | Morto | Preso | Prêmio |
+|---|---|---|---|---|---|
+| D | Dário, O Anzol | 90 | 20 | 30 | Nó do Cais |
+| C | Lena, Fita Rubra | 120 | 36 | 54 | Fita Rubra |
+| C | Brás, O Cobrador | 160 | 36 | 54 | Meia-capa do Portão |
+| B | Vera, A Coruja | 190 | 64 | 96 | Arco da Coruja |
+| A | Ren, O Canhoto | 300 | 100 | 150 | Katana Contratempo |
+| S | O Copista | 400 | 160 | 240 | Máscara do Copista |
+
+Para testar: menu inicial, **Testar: Livro dos Procurados** (arquivo separado). Cada ficha
+ganha os botões "Testar" e, nos perigosos, "Emboscada". Código em `scripts/procurados/`;
+testes em `tests/procurados_test.gd` e `tests/procurados_luta_test.gd`.
 
 ## Mapa: Val Cinerea (fase 1)
 

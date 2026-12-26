@@ -1,6 +1,6 @@
 class_name ShopMenu
 extends Control
-## Tela da loja: a esquerda ve-se o ferreiro ou o mercador; a direita, a lista, a
+## Tela da loja: a esquerda ve-se o ferreiro, o mercador ou a alfaiate; a direita, a lista, a
 ## peca girando em 3D e o preco. O jogo fica parado, quem atende nao.
 ## Para vender, o id e "v:<bolsa>:<peca>" (bolsas: peixe, achado, arma, lamina, erva).
 
@@ -10,7 +10,8 @@ const PAPER := Color(0.97, 0.91, 0.81)
 const DIM := Color(0.72, 0.62, 0.5)
 const GOLD := Color(1.0, 0.74, 0.34)
 const FORGE_TABS := [["espadas", "Espadas"], ["pesadas", "Pesadas"], ["arcos", "Arcos"], ["arremesso", "Arremesso"], ["melhorias", "Melhorias"], ["vender", "Vender"]]
-const MARKET_TABS := [["vender", "Vender"], ["mantimentos", "Comprar"]]
+const MARKET_TABS := [["vender", "Vender"], ["caca", "Caça"], ["mantimentos", "Comprar"]]
+const TAILOR_TABS := [["traje", "Trajes"], ["tronco", "Tronco"], ["pernas", "Pernas"], ["cintura", "Cintura"], ["bracos", "Braços"], ["pes", "Pés"], ["cabeca", "Cabeça"], ["rosto", "Rosto"], ["costas", "Costas"], ["amuleto", "Amuletos"]]
 const MARKET := ["remedio", "flechas", "kunai_pequena", "shuriken_4"]
 const HERB_PRICE := 10
 const CARD := Vector2(148, 158)
@@ -21,6 +22,8 @@ const RACK := {
 	"arcos": ["arco_longo", "yari", "flechas", "flechas_fogo"],
 }
 const GOODS := {
+	# so aparece para quem defendeu a vila (Story.defended)
+	"guarda_vila": {"tab": "melhorias", "name": "Guarda da Praça", "price": 260, "about": "Encomenda especial: só para quem defendeu a vila. A mão fica mais firme e sobra mais tempo para aparar um golpe."},
 	"fio_1": {"tab": "melhorias", "name": "Fio afiado", "price": 150, "about": "Pedra fina e óleo em todas as suas lâminas: cortam 15% mais fundo."},
 	"fio_2": {"tab": "melhorias", "name": "Aço redobrado", "price": 400, "about": "As lâminas voltam ao fogo: 30% mais força. A linha da têmpera fica azul."},
 	"fio_3": {"tab": "melhorias", "name": "Têmpera da brasa", "price": 900, "about": "O melhor que esta bigorna faz: 50% mais força. O fio guarda a cor do fogo."},
@@ -37,9 +40,11 @@ const GOODS := {
 }
 
 var game: Game
-var keeper: Node3D  # Smithy ou Merchant
+var keeper: Node3D  # Smithy, Merchant ou TailorShop
 var tab := "espadas"
 var picked := ""
+var offered := false
+var sure := ""  # peca rara: o segundo toque confirma
 var tabs := {}
 var list: GridContainer
 var rows := {}
@@ -183,11 +188,13 @@ func _tabs() -> void:
 
 
 func tab_list() -> Array:
-	return FORGE_TABS if keeper is Smithy else MARKET_TABS
+	return TAILOR_TABS if keeper is TailorShop else (FORGE_TABS if keeper is Smithy else MARKET_TABS)
 
 
 ## Moedinha desenhada.
 class Coin extends Control:
+	var small := false
+
 	func _init() -> void:
 		custom_minimum_size = Vector2(26, 26)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -195,6 +202,10 @@ class Coin extends Control:
 
 	func _draw() -> void:
 		var m := size / 2
+		if small:
+			draw_circle(m, 8.5, Color(0.62, 0.36, 0.1))
+			draw_circle(m, 7, Color(1.0, 0.72, 0.3))
+			return
 		draw_circle(m, 12, Color(0.62, 0.36, 0.1))
 		draw_circle(m, 10, Color(1.0, 0.72, 0.3))
 		draw_arc(m, 7, 0, TAU, 24, Color(0.62, 0.36, 0.1), 1.6, true)
@@ -280,6 +291,8 @@ func _detail() -> Control:
 	buy.pressed.connect(func():
 		if state(picked) == "tem" and Arms.ITEMS.has(picked):
 			wield(picked)
+		elif state(picked) == "tem" and Wardrobe.ITEMS.has(picked):
+			wear(picked)
 		else:
 			purchase(picked))
 	var foot := HBoxContainer.new()
@@ -303,7 +316,12 @@ func open(on: bool) -> void:
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if on:
 		_tabs()
-		show_tab(tab if tabs.has(tab) else tab_list()[0][0])
+		if keeper is Smithy and Story.defended() and not Purse.guard and not offered:
+			offered = true  # o ferreiro mostra a encomenda na primeira visita
+			show_tab("melhorias")
+			pick("guarda_vila")
+		else:
+			show_tab(tab if tabs.has(tab) else tab_list()[0][0])
 
 
 func show_tab(id: String) -> void:
@@ -317,7 +335,7 @@ func show_tab(id: String) -> void:
 	rows.clear()
 	var first := ""
 	for g: String in _stock(id):
-		if first == "" or g == picked and id == "vender" or (state(first) == "tem" and state(g) != "tem"):
+		if first == "" or g == picked and id in ["vender", "caca"] or (state(first) == "tem" and state(g) != "tem"):
 			first = g
 		_card(g)
 	pick(first)
@@ -343,9 +361,9 @@ func _card(g: String) -> void:
 	art.size = Vector2(88, 80)
 	b.add_child(art)
 	var l := _label(d["name"], 18, PAPER, body)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # antes do tamanho, senao o nome comprido alarga o cartao
 	l.position = Vector2(6, 90)
 	l.size = Vector2(CARD.x - 12, 40)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_constant_override("line_spacing", -5)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -365,6 +383,10 @@ func _card(g: String) -> void:
 
 static func icon(id: String) -> Texture2D:
 	var k := id.get_slice(":", 2) if id.begins_with("v:") else ("katana" if id.begins_with("fio_") else id)
+	if Wardrobe.ITEMS.has(k) and ResourceLoader.exists("res://assets/ui/catalogo/%s.webp" % k):
+		return load("res://assets/ui/catalogo/%s.webp" % k)
+	if k.ends_with(Wardrobe.HELM) and not ResourceLoader.exists("res://assets/ui/icons/%s.png" % k):
+		return load("res://assets/ui/icons/barbuta.png")
 	if id.begins_with("v:lamina:") or not ResourceLoader.exists("res://assets/ui/icons/loja_%s.png" % k):
 		return load("res://assets/ui/icons/%s.png" % k)
 	return load("res://assets/ui/icons/loja_%s.png" % k)
@@ -373,12 +395,22 @@ static func icon(id: String) -> Texture2D:
 func _stock(id: String) -> Array:
 	if id == "mantimentos":
 		return MARKET
+	if keeper is TailorShop:
+		return Wardrobe.ITEMS.keys().filter(func(g: String): return Wardrobe.ITEMS[g]["slot"] == id and not Wardrobe.ITEMS[g].has("only") and (not Wardrobe.ITEMS[g].has("set") or Wardrobe.has(g)))
 	if RACK.has(id):
 		return RACK[id]
+	if id == "caca":
+		var game_bag := []
+		for k: String in Goods.ITEMS:
+			if Goods.ITEMS[k].has("hunt") and Purse.goods.has(k):
+				game_bag.append("v:achado:" + k)
+		return game_bag
 	if id != "vender":
-		return GOODS.keys().filter(func(g: String): return GOODS[g]["tab"] == id)
+		return GOODS.keys().filter(func(g: String): return GOODS[g]["tab"] == id and (g != "guarda_vila" or Story.defended()))
 	var out := []
 	for k: String in Purse.goods:
+		if Goods.ITEMS[k].has("hunt"):  # na aba Caca do mercado
+			continue
 		out.append("v:achado:" + k)
 	for k: String in Throwables.ORDER:
 		if int(game.player.ammo.get(k, 0)) > 0:
@@ -399,6 +431,8 @@ func _stock(id: String) -> Array:
 
 ## Nome, preco e texto de uma linha da lista (para vender, preco de uma peca).
 func info(id: String) -> Dictionary:
+	if Wardrobe.ITEMS.has(id):
+		return Wardrobe.ITEMS[id]
 	if not id.begins_with("v:"):
 		return Arms.ITEMS[id] if Arms.ITEMS.has(id) else GOODS[id]
 	var k := id.get_slice(":", 2)
@@ -428,10 +462,24 @@ func wield(id: String) -> void:
 	refresh()
 
 
+## Veste a peca ali mesmo; tocar de novo tira.
+func wear(id: String) -> void:
+	Wardrobe.wear(id)
+	game.player.dress()
+	game.sound.sfx.ui("ui_equip")
+	refresh()
+
+
 ## "pode", "caro", "tem" (ja comprado), "cheio", "antes" (falta o nivel anterior) ou "nada".
 func state(id: String) -> String:
 	if id == "":
 		return "nada"
+	if Wardrobe.ITEMS.has(id):
+		if Wardrobe.has(id):
+			return "tem"
+		if not Wardrobe.ready(id):
+			return "breve"
+		return "pode" if Purse.coins >= int(info(id)["price"]) else "caro"
 	if id.begins_with("v:"):
 		return "pode" if int(info(id)["n"]) > 0 else "nada"
 	if id.begins_with("fio_"):
@@ -443,20 +491,21 @@ func state(id: String) -> String:
 	elif Arms.ITEMS.has(id):
 		if Arms.has(id):
 			return "tem"
-	elif id == "lanca" and Purse.lance or id == "arco" and Purse.bow:
+	elif id == "lanca" and Purse.lance or id == "arco" and Purse.bow or id == "guarda_vila" and Purse.guard:
 		return "tem"
 	elif id == "flechas_fogo":
 		if Purse.fire >= Purse.FIRE_MAX:
 			return "cheio"
-	elif id not in ["lanca", "arco"] and not game._room_for(id):
+	elif id not in ["lanca", "arco", "guarda_vila"] and not game._room_for(id):
 		return "cheio"
 	return "pode" if Purse.coins >= int(info(id)["price"]) else "caro"
 
 
 func pick(id: String) -> void:
 	picked = id
-	view.visible = id != ""
-	if id != "":
+	sure = ""
+	view.visible = id != "" and state(id) != "breve"
+	if view.visible:
 		piece.show_item(id.get_slice(":", 2) if id.begins_with("v:") else "katana_%s" % id.get_slice("_", 1) if id.begins_with("fio_") else id)
 	refresh()
 
@@ -466,7 +515,7 @@ func refresh() -> void:
 	for g: String in rows:
 		var s := state(g)
 		var r: Label = rows[g][1]
-		r.text = ("é seu" if Arms.ITEMS.has(g) else "feito") if s == "tem" else ("cheio" if s == "cheio" else str(info(g)["price"]))
+		r.text = "em breve" if s == "breve" else ("vestindo" if Wardrobe.on(g) else "é seu") if s == "tem" and Wardrobe.ITEMS.has(g) else ("é seu" if Arms.ITEMS.has(g) else "feito") if s == "tem" else ("cheio" if s == "cheio" else str(info(g)["price"]))
 		r.add_theme_color_override("font_color", GOLD if s == "pode" else DIM)
 		var x := (rows[g][0] as Button).get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 		x.bg_color = Color(0.3, 0.14, 0.05, 0.75) if g == picked else Color(0.06, 0.03, 0.02, 0.6)
@@ -477,16 +526,27 @@ func refresh() -> void:
 	all_b.visible = false
 	var k := picked.get_slice(":", 2) if picked.begins_with("v:lamina:") else picked
 	var arm: bool = Arms.ITEMS.has(k) and not Arms.ITEMS[k].has("mount")
-	meters.visible = arm
-	kind_l.text = Arms.ITEMS[k]["kind"] if Arms.ITEMS.has(k) else ""
+	var cloth: bool = Wardrobe.ITEMS.has(picked)
+	meters.visible = arm or cloth
+	kind_l.text = Arms.ITEMS[k]["kind"] if Arms.ITEMS.has(k) else (Wardrobe.kind(picked) if cloth else "")
 	kind_l.visible = kind_l.text != ""
-	if arm:
+	if cloth:  # o corpo inteiro com esta peca, contra o de agora
+		meters.rows = Wardrobe.rows(Wardrobe.with(picked))
+		meters.mine = Wardrobe.rows()
+		meters.queue_redraw()
+	elif arm:
 		meters.rows = Inventory.arm_rows(k)
 		var now := Arms.bow if Arms.is_bow(k) else Arms.blade
 		meters.mine = Inventory.arm_rows(now) if Arms.has(now) and now != k else []
 		meters.queue_redraw()
 	if picked == "":
 		name_l.text = "Nada para vender"
+		if tab == "caca":
+			name_l.text = "Nenhuma caça na bolsa"
+			about_l.text = "Compro carne, pele e couro. O pasto no alto e a mata da outra margem têm bichos, melhor cedo ou no fim da tarde."
+			buy.disabled = true
+			buy.text = "Bolsa vazia"
+			return
 		about_l.text = "Pesque no rio com a lança, junte armas dos inimigos e procure ferro velho pelas ruas." if keeper is Merchant else "Traga armas e ferro velho. Peixe, só no mercado."
 		buy.disabled = true
 		buy.text = "Bolsa vazia"
@@ -494,6 +554,16 @@ func refresh() -> void:
 	var d := info(picked)
 	name_l.text = d["name"]
 	about_l.text = d["about"]
+	if cloth:
+		var fx := Wardrobe.effects(picked)
+		if fx != "":
+			about_l.text += "\n" + fx
+		if state(picked) == "tem":
+			var on := Wardrobe.on(picked)
+			var last := on and picked == Wardrobe.START
+			buy.disabled = last
+			buy.text = "Vestindo" if last else ("Tirar" if on else "Vestir")
+			return
 	var have := _have(picked)
 	if have != "":
 		about_l.text += "\n" + have
@@ -503,6 +573,9 @@ func refresh() -> void:
 		buy.text = "Vender por %d" % d["price"] if d["n"] == 1 else "Vender 1 por %d" % d["price"]
 		all_b.visible = d["n"] > 1
 		all_b.text = "Todos por %d" % (d["price"] * d["n"])
+		if sure == picked:
+			buy.text = "Peça rara. Vender mesmo?"
+			all_b.visible = false
 		return
 	if Arms.ITEMS.has(picked):
 		var no := Arms.barred(picked)
@@ -512,7 +585,7 @@ func refresh() -> void:
 			buy.disabled = no != ""
 			buy.text = "Falta aprender" if no != "" else ("Guardar" if Arms.wielded == picked else "Empunhar")
 			return
-	buy.text = {"pode": "Comprar por %d" % d["price"], "caro": "Faltam %d moedas" % maxi(int(d["price"]) - Purse.coins, 0), "tem": "Já é seu", "cheio": "Você já tem o máximo", "antes": "Precisa da anterior"}[st]
+	buy.text = {"pode": "Comprar por %d" % d["price"], "caro": "Faltam %d moedas" % maxi(int(d["price"]) - Purse.coins, 0), "tem": "Já é seu", "cheio": "Você já tem o máximo", "antes": "Precisa da anterior", "breve": "Ainda na costura"}[st]
 
 
 func _have(id: String) -> String:
@@ -531,12 +604,25 @@ func purchase(id: String, whole := false) -> bool:
 		game.sound.sfx.ui("ui_deny")
 		return false
 	if id.begins_with("v:"):
+		if id.begins_with("v:achado:") and Goods.ITEMS[id.get_slice(":", 2)].has("rare") and sure != id:
+			sure = id
+			game.sound.sfx.ui("ui_accept")
+			refresh()
+			return false
+		sure = ""
 		_sell(id, whole)
 		return true
 	Purse.coins -= int(info(id)["price"])
 	var made := false
 	var n: int = info(id).get("n", 1)
-	if Arms.ITEMS.has(id):
+	if Wardrobe.ITEMS.has(id):
+		Wardrobe.gain(id)
+		for k: String in [id, id + Wardrobe.HELM]:  # sai da loja vestido
+			if Wardrobe.has(k) and not Wardrobe.on(k):
+				Wardrobe.wear(k)
+		game.player.dress()
+		made = true
+	elif Arms.ITEMS.has(id):
 		Arms.give(id)
 		if Arms.is_bow(id):
 			Arms.bow = id
@@ -556,6 +642,9 @@ func purchase(id: String, whole := false) -> bool:
 		made = true
 	elif id == "arco":
 		Purse.bow = true
+		made = true
+	elif id == "guarda_vila":
+		Purse.guard = true
 		made = true
 	elif id == "flechas_fogo":
 		Purse.fire = mini(Purse.fire + n, Purse.FIRE_MAX)
@@ -594,7 +683,7 @@ func _sell(id: String, whole: bool) -> void:
 			game._update_throw_ui()
 	keeper.pleased(false)
 	game.sound.sfx.ui("moeda")
-	show_tab("vender")  # a linha some quando acaba
+	show_tab(tab if tab == "caca" else "vender")  # a linha some quando acaba
 
 
 ## Dedos na arma: gira e aproxima.

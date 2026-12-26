@@ -29,6 +29,7 @@ func setup(map: Abrigo) -> void:
 	_wayside(Vector2(12, 89))
 	_undergrowth()
 	_riverside()
+	_tall_grass()
 	_sow_all()
 	_flush()
 
@@ -65,6 +66,19 @@ func _make_plants() -> void:
 		for f: float in [1.0, -1.0]:
 			k.tri(o * 0.08 - w, o * 0.08 + w, tip, o * f + Vector3.UP * 0.4, col)
 	_plants["capim"] = [k.mesh(), 45.0]
+	k = MeshKit.new()
+	for i in 14:  # capim alto, onde da para se esconder dos bichos
+		var a := rnd.randf() * TAU
+		var o := Vector3(cos(a), 0, sin(a))
+		var foot := o * rnd.randf_range(0.05, 0.38)
+		var tip := foot + o * rnd.randf_range(0.1, 0.42) + Vector3.UP * rnd.randf_range(0.75, 1.2)
+		var w := o.cross(Vector3.UP) * 0.034
+		var col := Color(0.40, 0.47, 0.20, 1.0).lerp(Color(0.74, 0.65, 0.36, 1.0), rnd.randf())
+		var mid := foot.lerp(tip, 0.55) + Vector3.UP * 0.12
+		for f: float in [1.0, -1.0]:
+			k.tri(foot - w, foot + w, mid, o * f * 0.5 + Vector3.UP, col.darkened(0.14))
+			k.tri(mid - w * 0.7, mid + w * 0.7, tip, o * f * 0.5 + Vector3.UP, col)
+	_plants["capinzal"] = [k.mesh(), 62.0]
 	var blooms := [Color(0.86, 0.84, 0.76, 1.0), Color(0.88, 0.66, 0.14, 1.0), Color(0.62, 0.16, 0.16, 1.0), Color(0.46, 0.3, 0.62, 1.0)]
 	for n in 4:
 		k = MeshKit.new()
@@ -612,6 +626,23 @@ func _undergrowth() -> void:
 				boulder(_on_ground(x, z), rnd.randf_range(0.35, 1.2))
 				sow("samambaia", _on_ground(x + 1.1, z + 0.4), rnd.randf_range(0.8, 1.2))
 				sow("samambaia", _on_ground(x - 0.6, z - 1.0), rnd.randf_range(0.7, 1.0))
+
+
+## Manchas de capim alto e moitas: a cobertura de quem caca (FaunaData.TALL).
+func _tall_grass() -> void:
+	for t: Array in FaunaData.TALL:
+		var r: float = t[2]
+		for i in int(r * r * 2.0):
+			var a := i * 2.39996
+			var d := r * sqrt((i + 0.5) / (r * r * 2.0))
+			var q := Vector2(t[0] + cos(a) * d, t[1] + sin(a) * d) + Vector2(rnd.randf_range(-0.35, 0.35), rnd.randf_range(-0.35, 0.35))
+			if _open(q.x, q.y, 0.6):
+				sow("capinzal", _on_ground(q.x, q.y), rnd.randf_range(0.8, 1.2) * (1.0 - 0.25 * d / r))
+		for i in 5:
+			var a := TAU * i / 5.0 + rnd.randf()
+			var q := Vector2(t[0] + cos(a) * r, t[1] + sin(a) * r)
+			if _open(q.x, q.y, 1.0):
+				sow("moita", _on_ground(q.x, q.y), rnd.randf_range(1.0, 1.5))
 
 
 ## Juncos e pedras na beira do rio, do lado da mata.

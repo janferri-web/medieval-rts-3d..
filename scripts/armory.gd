@@ -10,6 +10,7 @@ const GOLD := Color(0.62, 0.42, 0.14)
 const BLACK := Color(0.03, 0.025, 0.028)
 
 static var _made := {}
+static var _snake: ArrayMesh
 
 
 static func model(id: String) -> Node3D:
@@ -17,6 +18,15 @@ static func model(id: String) -> Node3D:
 		return Arms.axe()
 	if id == Arms.KATANA:
 		return load(Samurai.KATANA).instantiate()
+	if id == Arms.SERPENT:
+		# da convencao da katana (ponta em -X, fio em -Y) para a daqui
+		var k: Node3D = load(Samurai.KATANA).instantiate()
+		serpent(k)
+		var b := Basis(Vector3.BACK, -PI / 2).scaled(Vector3.ONE * 1.08)
+		k.transform = Transform3D(b, b * -Samurai.GRIP_POINT)
+		var hold := Node3D.new()
+		hold.add_child(k)
+		return hold
 	if id == Arms.LANCE:
 		return MountedArms.lance()
 	if Arms.is_bow(id):
@@ -33,12 +43,31 @@ static func model(id: String) -> Node3D:
 	return root
 
 
+## Veste uma katana com as cores do capitao: tempera e cabo em jade.
+static func serpent(k: Node3D) -> void:
+	for mi: MeshInstance3D in k.find_children("*", "MeshInstance3D", true, false):
+		if _snake == null:
+			_snake = mi.mesh.duplicate()
+			for i in _snake.get_surface_count():
+				var m := (_snake.surface_get_material(i) as StandardMaterial3D).duplicate() as StandardMaterial3D
+				m.albedo_texture = load("res://assets/missoes/katana_serpente_cor.jpg")
+				if m.emission_texture:
+					m.emission_texture = load("res://assets/missoes/katana_serpente_brilho.jpg")
+				_snake.surface_set_material(i, m)
+		mi.mesh = _snake
+
+
 static func bow(id: String) -> MountedArms.Bow:
 	var b := MountedArms.Bow.new()
 	if id == Arms.BOW:  # o primeiro arco: bambu simples, menor
 		b.lacquer = Color(0.36, 0.25, 0.12)
 		b.band = Color(0.17, 0.1, 0.05)
 		b.size = 0.86
+	elif id == "arco_coruja":  # madeira escura, penas rajadas perto da mao
+		b.lacquer = Color(0.075, 0.05, 0.035)
+		b.band = Color(0.33, 0.27, 0.19)
+		b.size = 0.95
+		b.add_child(_owl_feathers())
 	return b
 
 
@@ -50,6 +79,16 @@ static func _piece(id: String) -> SmithyProps.Piece:
 			return _blade(0.62, 0.0155, 0.03, 0.25, Color(0.33, 0.27, 0.18), STEEL.darkened(0.25), DARK.lightened(0.12))
 		"voz_do_sino":
 			return _bell_blade()
+		"contratempo":
+			return _blade(0.715, 0.0162, 0.036, 0.25, Color(0.24, 0.025, 0.055), Color(0.68, 0.69, 0.73), Color(0.085, 0.085, 0.095))
+		"faca_pesca":
+			return _blade(0.2, 0.012, 0.012, 0.115, Color(0.1, 0.16, 0.34), STEEL.darkened(0.12), DARK.lightened(0.08))
+		"lamina_copista":
+			return _blade(0.36, 0.0135, 0.012, 0.14, Color(0.09, 0.085, 0.09), Color(0.5, 0.5, 0.53), Color(0.4, 0.05, 0.05))
+		"bastao_curto":
+			return _short_staff()
+		"porrete":
+			return _club()
 		"espada_curta":
 			return _blade(0.42, 0.0145, 0.02, 0.17, Color(0.05, 0.08, 0.1), STEEL, GOLD.darkened(0.3))
 		"adaga":
@@ -135,8 +174,54 @@ static func _bell_blade() -> SmithyProps.Piece:
 	return p
 
 
+## Bastao de Lena: a mao no meio, ponteiras de couro vermelho.
+static func _short_staff() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	p.rod("couro", Vector3(0, -0.42, 0), Vector3(0, 0.62, 0), 0.0165, 0.0145, Color(0.36, 0.23, 0.12), 10)
+	for y: float in [-0.42, 0.55]:
+		p.rod("couro", Vector3(0, y, 0), Vector3(0, y + 0.07, 0), 0.0195, 0.0195, Color(0.42, 0.05, 0.045), 10)
+	for i in 5:
+		p.rod("couro", Vector3(0, -0.06 + i * 0.028, 0), Vector3(0, -0.044 + i * 0.028, 0), 0.0185, 0.0185, Color(0.08, 0.05, 0.035), 10)
+	return p
+
+
+## Porrete de Bras: curto, grosso na ponta, com dois aros de ferro.
+static func _club() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	p.lathe("couro", [Vector2(0.0, -0.11), Vector2(0.021, -0.105), Vector2(0.018, -0.02), Vector2(0.021, 0.14), Vector2(0.034, 0.34), Vector2(0.038, 0.44), Vector2(0.028, 0.475), Vector2(0.0, 0.48)], Color(0.2, 0.115, 0.06), 12)
+	for y: float in [0.3, 0.41]:
+		p.rod("ferro", Vector3(0, y, 0), Vector3(0, y + 0.026, 0), 0.0375 if y < 0.35 else 0.0415, 0.0385 if y < 0.35 else 0.042, DARK, 12)
+	return p
+
+
+## Broquel: escudo pequeno, redondo, virado para +Z; a pega na origem.
+static func buckler() -> MeshInstance3D:
+	var p := SmithyProps.Piece.new()
+	p.lathe("ferro", [Vector2(0.0, 0.0), Vector2(0.165, 0.001), Vector2(0.168, 0.008), Vector2(0.15, 0.018), Vector2(0.065, 0.028), Vector2(0.058, 0.04), Vector2(0.036, 0.066), Vector2(0.0, 0.075)], Color(0.3, 0.31, 0.33), 22)
+	for i in 8:
+		var a := TAU * i / 8.0
+		p.rod("ferro", Vector3(cos(a) * 0.15, 0.012, sin(a) * 0.15), Vector3(cos(a) * 0.15, 0.03, sin(a) * 0.15), 0.008, 0.005, Color(0.5, 0.33, 0.13), 6)
+	return SmithyProps.single(p)
+
+
+static func _owl_feathers() -> MeshInstance3D:
+	var p := SmithyProps.Piece.new()
+	for i in 5:
+		var y := 0.1 + (i % 3) * 0.02
+		var s := -1.0 if i % 2 else 1.0
+		var a := Vector3(0.012 * s, y, 0.004)
+		var way := Vector3(0.35 * s, -1.0, 0.18 * (i - 2)).normalized()
+		for k in 5:  # barras claras e escuras
+			var b := a + way * (0.02 + 0.021 * k)
+			p.tubes.tube("couro", [b, b + way * 0.0215], [Vector2(0.0085 - 0.001 * k, 0.0016), Vector2(0.008 - 0.0013 * k, 0.0014)], [Color(0.42, 0.35, 0.25) if k % 2 else Color(0.11, 0.075, 0.05)], 6)
+	p.rod("couro", Vector3(0, 0.095, 0), Vector3(0, 0.125, 0), 0.0195, 0.0195, Color(0.12, 0.08, 0.05), 10)
+	return SmithyProps.single(p)
+
+
 ## Bainha preta da Voz do Sino, com a boca de bronze (boca na origem, para -X).
-static func bell_sheath() -> MeshInstance3D:
+static func bell_sheath(id := "voz_do_sino") -> MeshInstance3D:
+	var ren := id == "contratempo"
+	var trim := Color(0.13, 0.13, 0.14) if ren else Color(0.5, 0.33, 0.13)
 	var p := SmithyProps.Piece.new()
 	var pts: Array = []
 	var rad: Array = []
@@ -144,10 +229,10 @@ static func bell_sheath() -> MeshInstance3D:
 		var s := i / 8.0
 		pts.append(Vector3(0.036 * s * s, 0.64 * s, 0))
 		rad.append(Vector2(lerpf(0.0215, 0.017, s), lerpf(0.0125, 0.0095, s)))
-	p.tubes.tube("tinta", pts, rad, [Color(0.018, 0.017, 0.02)], 10)
-	p.rod("ferro", Vector3(0, -0.004, 0), Vector3(0, 0.03, 0), 0.0232, 0.0228, Color(0.5, 0.33, 0.13), 10)
-	p.rod("ferro", Vector3(0.035, 0.62, 0), Vector3(0.037, 0.652, 0), 0.0185, 0.014, Color(0.5, 0.33, 0.13), 10)
-	p.rod("couro", Vector3(0.002, 0.1, 0), Vector3(0.002, 0.13, 0), 0.0245, 0.0245, Color(0.055, 0.08, 0.26), 8)
+	p.tubes.tube("tinta", pts, rad, [Color(0.05, 0.05, 0.055) if ren else Color(0.018, 0.017, 0.02)], 10)
+	p.rod("ferro", Vector3(0, -0.004, 0), Vector3(0, 0.03, 0), 0.0232, 0.0228, trim, 10)
+	p.rod("ferro", Vector3(0.035, 0.62, 0), Vector3(0.037, 0.652, 0), 0.0185, 0.014, trim, 10)
+	p.rod("couro", Vector3(0.002, 0.1, 0), Vector3(0.002, 0.13, 0), 0.0245, 0.0245, Color(0.24, 0.025, 0.055) if ren else Color(0.055, 0.08, 0.26), 8)
 	return SmithyProps.single(p)
 
 
@@ -230,3 +315,31 @@ static func _tetsubo() -> SmithyProps.Piece:
 			var out := Vector3(cos(a), 0, sin(a))
 			p.rod("aco", out * (r - 0.004) + Vector3(0, y, 0), out * (r + 0.017) + Vector3(0, y, 0), 0.0085, 0.001, STEEL.darkened(0.35), 5)
 	return p
+
+
+## Encomenda especial: guarda de espada (tsuba) com a fonte da praca vazada e
+## borda de ouro velho.
+static func vila_guard() -> Node3D:
+	var p := SmithyProps.Piece.new()
+	var iron := Color(0.2, 0.19, 0.2)
+	var outer: Array = []
+	for i in 40:  # contorno de quatro lobulos
+		var a := TAU * i / 40.0
+		var r := 0.040 + 0.0035 * cos(a * 4.0)
+		outer.append(Vector3(cos(a) * r, 0, sin(a) * r))
+	outer.append(outer[0])
+	outer.append(outer[1])
+	var thin: Array = []
+	for i in outer.size():
+		thin.append(0.0028)
+	p.tubes.tube("ferro", outer, thin, [GOLD.lightened(0.1)], 8)
+	for i in 8:  # raios: a agua da fonte caindo
+		var a := TAU * (i + 0.5) / 8.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var s := Vector3(-d.z, 0, d.x)
+		p.tubes.tube("ferro", [d * 0.012, d * 0.023 + s * 0.004, d * 0.032 + s * 0.001, d * 0.040], [0.0042, 0.0034, 0.0036, 0.0046], [iron], 7)
+	p.lathe("ferro", [Vector2(0.0, -0.0032), Vector2(0.015, -0.003), Vector2(0.0165, 0.0), Vector2(0.015, 0.003), Vector2(0.0, 0.0032)], iron.lightened(0.12), 20)
+	p.lathe("ferro", [Vector2(0.0, 0.0033), Vector2(0.0065, 0.0034), Vector2(0.006, 0.0052), Vector2(0.0, 0.0054)], GOLD.lightened(0.15), 14)
+	var root := Node3D.new()
+	root.add_child(SmithyProps.single(p))
+	return root

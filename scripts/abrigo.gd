@@ -137,7 +137,8 @@ var night_panes: Array = []  # [transformacao, tamanho]: janelas que acendem
 var smoke_mats: Array = []
 var cycle: DayCycle
 var painted: LuzPintada
-var keepers: Array[Node3D] = []  # quem compra e vende: ferreiro e mercador
+var spots: Array = []  # onde a gente da vila senta, bebe, racha lenha...: [o que e, transformacao]
+var keepers: Array[Node3D] = []  # quem compra e vende: ferreiro, mercador e alfaiate
 
 
 func _init() -> void:
@@ -1493,7 +1494,23 @@ func _prefeitura(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 
 
 func _sobrado(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
-	_mass(k, at, Vector3(w, 13.0, l), Vector3(0, 3.5, 0), PALE)
+	# o terreo e a alfaiataria: paredes em volta do salao, tudo macico em cima
+	const T := TailorShop.T
+	const LOW := TailorShop.H + 0.12
+	_mass(k, at, Vector3(w, 10.0 - LOW, l), Vector3(0, (10.0 + LOW) / 2.0, 0), PALE)
+	_mass(k, at, Vector3(w, 3.0, l), Vector3(0, -1.5, 0), PALE)
+	_mass(k, at, Vector3(w, LOW, T), Vector3(0, LOW / 2, -l / 2 + T / 2), PALE)
+	for s: float in [-1.0, 1.0]:
+		_mass(k, at, Vector3(T, LOW, l - T * 2), Vector3(s * (w / 2 - T / 2), LOW / 2, 0), PALE)
+		var side := w / 2 - TailorShop.DOOR / 2
+		_mass(k, at, Vector3(side, LOW, T), Vector3(s * (w / 2 - side / 2), LOW / 2, l / 2 - T / 2), PALE)
+	_mass(k, at, Vector3(TailorShop.DOOR, LOW - TailorShop.DOOR_H, T), Vector3(0, (LOW + TailorShop.DOOR_H) / 2, l / 2 - T / 2), PALE)
+	var shop := TailorShop.new()
+	shop.transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0))
+	add_child(shop)
+	keepers.append(shop)
+	var o := shop.transform
+	rooms["alfaiataria"] = {"at": o, "inv": o.affine_inverse(), "half": Vector2(w / 2, l / 2), "h": TailorShop.H, "stone": false, "door": o * Vector3(0, 0, l / 2)}
 	k.gable(w, l, 3.4, Vector3(0, 10.0, 0), TILE_A, PALE)
 	_mass(k, at, Vector3(6.0, 9.0, 7.0), Vector3(-w / 2 - 2.6, 1.5, 0.8), PALE.darkened(0.05))
 	k.gable(6.0, 7.0, 2.0, Vector3(-w / 2 - 2.6, 6.0, 0.8), TILE_B, PALE)
@@ -1513,7 +1530,6 @@ func _sobrado(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 		k.box(Vector3(w + 0.1, 0.24, 0.12), Vector3(0, y, l / 2 + 0.04), BEAM)
 	for x: float in [-5.4, -1.45, 1.45, 5.4]:
 		k.box(Vector3(0.2, 3.7, 0.1), Vector3(x, 7.9, l / 2 + 0.03), BEAM)
-	_door(k, 0.0, l / 2, SHUTTERS[2].darkened(0.15), WARM_STONE)
 	for x: float in [-3.3, 3.3]:
 		_window_arch(k, x, 1.2, l / 2, 1.1, 1.9, DARK, WARM_STONE, 0.0)
 	for x: float in [-w / 2 - 3.9, -w / 2 - 1.6]:

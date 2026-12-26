@@ -3,7 +3,7 @@ extends Control
 
 
 func _ready() -> void:
-	if SaveGame.path == SaveGame.TRIAL:  # voltou do teste: vale de novo o jogo de verdade
+	if SaveGame.path in [SaveGame.TRIAL, SaveGame.HUNTED]:  # voltou do teste: vale de novo o jogo de verdade
 		SaveGame.path = SaveGame.MAIN
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := TextureRect.new()
@@ -16,7 +16,7 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 22 if not SaveGame.exists() else 14)
+	box.add_theme_constant_override("separation", 16 if not SaveGame.exists() else 10)
 	center.add_child(box)
 	var title := Label.new()
 	title.text = "SAMURAI SOMBRIO"
@@ -43,6 +43,8 @@ func _ready() -> void:
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
 	_choice(box, "Cinerea", "Val Cinerea (tudo liberado)", "fino", "res://scenes/main.tscn")
 	_choice(box, "TestarTorneio", "Testar torneio", "fino", "res://scenes/main.tscn")
+	_choice(box, "TestarProcurados", "Testar: Livro dos Procurados", "fino", "res://scenes/main.tscn")
+	_choice(box, "SegundaNoite", "Testar: A Segunda Noite", "fino", "res://scenes/main.tscn")
 	var said := Diary.start(get_tree())
 	if said != "":
 		_tell(said)
@@ -71,7 +73,7 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 	var b := Button.new()
 	b.name = id
 	b.text = text
-	b.custom_minimum_size = Vector2(420, 84 if not SaveGame.exists() else 72)
+	b.custom_minimum_size = Vector2(420, 72 if not SaveGame.exists() else 60)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	Inventory.dress(b, Inventory.font("forte"), 32, how)
 	b.pressed.connect(func():
@@ -80,6 +82,8 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 		b.text = "Carregando..."
 		if id == "TestarTorneio":
 			_trial()
+		elif id == "TestarProcurados":
+			_hunted()
 		elif id != "Continuar" or not SaveGame.restore():
 			Game.fresh()  # do comeco; o jogo salvo so muda quando se salva de novo
 			if id == "Jogar":
@@ -87,10 +91,32 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 			else:
 				Arms.reset()
 				Styles.reset()
+			if id == "SegundaNoite":  # tudo liberado, na praca, na noite do ataque
+				Game.map = "abrigo"
+				Game.hour = 21.0
+				Story.unpack({"nights": 2}, Game.hour)
+				NightHunt.rehearsal = true
+				Quests.guide = ""
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))
 	box.add_child(b)
+
+
+## Livro na mao, tudo liberado, num jogo salvo a parte: cada ficha ganha os
+## botoes Testar e Emboscada.
+func _hunted() -> void:
+	SaveGame.path = SaveGame.HUNTED
+	if SaveGame.restore():
+		return
+	Game.fresh()
+	Game.map = "abrigo"
+	Game.hour = 9.0
+	Arms.reset()
+	Styles.reset()
+	Quests.guide = ""
+	Wanted.told = true
+	Wanted.open_book()
 
 
 ## Dia da primeira edicao, na mesa do escrivao, sabendo tudo e com moedas, num jogo

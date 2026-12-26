@@ -176,7 +176,7 @@ func run() -> void:
 	game._on_inventory_pick("kunai_pequena")
 	check(p.equipped == "", "tocar de novo desequipa")
 	var inv: Inventory = game.inv_panel
-	check(root.disable_3d and inv.slots.values().filter(func(c: Control) -> bool: return c.visible).size() == 9 and not inv.slots[Arms.LION_AXE].visible, "mapa nao e desenhado; 9 itens, o machado secreto nao aparece")
+	check(root.disable_3d and inv.slots.values().filter(func(c: Control) -> bool: return c.visible).size() == 10 and inv.slots[Wardrobe.START].visible and not inv.slots[Arms.LION_AXE].visible, "mapa nao e desenhado; 9 itens e o traje, o machado secreto nao aparece")
 	(inv.slots["shuriken_8"] as Button).pressed.emit()
 	check(inv.picked == "shuriken_8" and p.equipped == "", "tocar no item so mostra")
 	inv.act.pressed.emit()
