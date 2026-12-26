@@ -1,5 +1,5 @@
 extends SceneTree
-## Fotos da Missao 1. Uso: xvfb-run godot --resolution 1280x720 --fixed-fps 60 -s res://tests/segunda_noite_shots.gd -- <pasta> <parte>
+## Fotos da Missao 1. Uso: xvfb-run godot --resolution 1280x720 --fixed-fps 20 -s res://tests/segunda_noite_shots.gd -- <pasta> <parte>
 ## partes: praca, caca, capitao, diario
 
 var game: Game
@@ -11,27 +11,25 @@ func _initialize() -> void:
 
 
 func steps(n: int) -> void:
-	RenderingServer.render_loop_enabled = false  # so desenha perto da foto (pede --fixed-fps)
-	for i in n:
-		await process_frame
-	RenderingServer.render_loop_enabled = true
+	await until(func(): return false, n / 3)  # n = sessentaavos de segundo
 
 
 func snap(name: String) -> void:
-	for i in 5:
+	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, name], 0.9)
 	print("foto ", name)
 
 
-func until(f: Callable) -> void:
-	RenderingServer.render_loop_enabled = false
-	for i in 1500:
+## Espera desenhando pequeno; a foto sai no tamanho cheio.
+func until(f: Callable, most := 500) -> void:
+	root.scaling_3d_scale = 0.25
+	for i in most:
 		if f.call():
 			break
 		await process_frame
-	RenderingServer.render_loop_enabled = true
+	root.scaling_3d_scale = 1.0
 
 
 func look(e: Node3D) -> void:
@@ -70,15 +68,19 @@ func praca() -> void:
 
 func caca() -> void:
 	game.mission.reached = Story.CACA
+	game.mission.begin()
 	await until(func(): return game.mission.talking)
 	await steps(40)
 	await snap("3_telhado")
 	await until(func(): return not game.mission.talking)
 	var r := game.mission.runner
-	await until(func(): return r.leg == 4 and r.state == Enemy.State.CHASE)
-	game.player.global_position = game.mission._ground(Vector2(-30, -24.5))
+	r.global_position = game.mission._ground(Vector2(-29.5, -23.0))  # ja na rua, para nao esperar os telhados
+	r.perched = false
+	r.leg = 2
+	r._next()
+	game.player.global_position = game.mission._ground(Vector2(-31, -27.3))
 	look(r)
-	await steps(8)
+	await steps(24)
 	look(r)
 	await snap("4_corrida")
 
