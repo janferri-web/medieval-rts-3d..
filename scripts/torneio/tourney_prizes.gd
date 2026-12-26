@@ -65,7 +65,7 @@ static func mask(b: Samurai) -> Node3D:
 				var ord := [0, 1, 2, 0, 2, 3] if lay == 0 else [0, 2, 1, 0, 3, 2]
 				for o: int in ord:
 					var v: Vector3 = q[o]
-					st.set_color(DARK_STEEL.lightened(0.12 if j % 3 == 1 else 0.0) if lay == 0 else LACQUER)
+					st.set_color(DARK_STEEL.darkened(0.35) if lay == 0 else LACQUER)
 					st.set_uv(Vector2(v.x, v.y) * 6.0)
 					st.set_smooth_group(lay)
 					st.add_vertex(v)
@@ -79,6 +79,14 @@ static func mask(b: Samurai) -> Node3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	out.mesh.surface_set_material(0, m)
 	var p := SmithyProps.Piece.new()  # cordao vermelho ate a nuca
+	_seam(p, 0, 0.0, 1.18, 0.0024, GOLD)  # bordas de ouro velho
+	_seam(p, MASK_ROWS.size() - 1, 0.0, 1.18, 0.0022, GOLD)
+	_seam(p, 3, 0.35, 0.62, 0.0052, Color(0.012, 0.008, 0.01))  # boca, com os cantos caidos
+	_seam(p, 3, -0.15, 0.74, 0.0016, GOLD.darkened(0.25))
+	for s: float in [-1.0, 1.0]:
+		for i in 3:  # frestas de respiro
+			var a := s * (0.62 + i * 0.15)
+			p.tubes.tube("couro", [_on_mask(2, a, 0.0) + Vector3(0, 0.008, 0), _on_mask(2, a, 0.0) - Vector3(0, 0.01, 0)], [0.0022, 0.0022], [Color(0.012, 0.008, 0.01)], 5)
 	for s: float in [-1.0, 1.0]:
 		p.tubes.tube("couro", [Vector3(s * 0.07, 0.03, 0.034), Vector3(s * 0.069, 0.044, -0.008), Vector3(s * 0.054, 0.054, -0.05), Vector3(0, 0.056, -0.075)], [0.0035, 0.0035, 0.0035, 0.0035], [CORD], 5)
 	out.add_child(SmithyProps.single(p))
@@ -86,6 +94,26 @@ static func mask(b: Samurai) -> Node3D:
 	out.transform = Transform3D(rest.basis.inverse(), Vector3.ZERO)
 	holder.add_child(out)
 	return holder
+
+
+## Ponto na face da mascara: linha, angulo e um desvio para baixo (0 a 1).
+static func _on_mask(row: int, a: float, down: float) -> Vector3:
+	var r: Array = MASK_ROWS[row]
+	var q: Array = MASK_ROWS[clampi(row + (1 if down >= 0.0 else -1), 0, MASK_ROWS.size() - 1)]
+	var k := absf(down)
+	var ridge := exp(-pow(a / 0.2, 2.0)) * lerpf(r[3], q[3], k)
+	return Vector3(sin(a) * lerpf(r[1], q[1], k), lerpf(r[0], q[0], k), cos(a) * (lerpf(r[2], q[2], k) + ridge) + float(r[4]))
+
+
+## Friso de um lado ao outro; `sag` = quanto as pontas descem.
+static func _seam(p: SmithyProps.Piece, row: int, sag: float, half: float, thick: float, col: Color) -> void:
+	var pts: Array = []
+	var rad: Array = []
+	for i in 15:
+		var u := i / 7.0 - 1.0
+		pts.append(_on_mask(row, u * half, sag * u * u))
+		rad.append(thick if absf(u) < 0.95 else thick * 0.4)
+	p.tubes.tube("ferro" if col.r > 0.1 else "couro", pts, rad, [col], 5)
 
 
 ## [altura no osso da cabeca, meia largura, profundidade, nariz, centro z]

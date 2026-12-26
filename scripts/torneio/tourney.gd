@@ -283,7 +283,7 @@ static func _draw(n: int, hero: bool) -> void:
 		_arrange(names, r, n)
 	var last_plates: Array = ed.get("plates", [])
 	ed = {"n": n, "mode": mode, "seed": hash("%s|%d" % [Game.party, n]), "state": "", "plates": names, "reserve": reserve, "rounds": [names.duplicate(), [], []], "won": [[], [], []],
-		"phase": 0, "out": -1, "wins": 0, "fee": 0, "free": false, "holder": false, "quit": false, "champ": "", "gross": 0, "notes": [], "was": last_plates}
+		"phase": 0, "out": -1, "wins": 0, "fee": 0, "free": false, "holder": false, "quit": false, "champ": "", "gross": 0, "fame": 0, "kit": {}, "gifts": [], "notes": [], "was": last_plates}
 
 
 static func _arrange(p: Array, r: RandomNumberGenerator, n: int) -> void:
@@ -432,8 +432,10 @@ static func settle() -> void:
 				kit[id] = int(kit.get(id, 0)) + int(ed["kit"][id])
 			ed["fame"] = 0 if ed["quit"] else rules.fame[place()] + (rules.fame_defend if who == HERO and champs[mode]["defended"] > 0 else 0)
 			fame += int(ed["fame"])
+			ed["gifts"] = []
 			if who == HERO and arm != "":
 				pending.append(arm)
+				ed["gifts"].append(arm)
 		if who == HERO:
 			_award(mode)
 	for op: String in ledger.keys():  # taxa e bolsa de edicoes antigas ja nao podem voltar
@@ -446,6 +448,7 @@ static func _award(mode: String) -> void:
 	if _once("titulo:" + mode):
 		titles.append(mode)
 		pending.append(MODES[mode]["prize"])
+		ed["gifts"].append(MODES[mode]["prize"])
 		if mode == "corporal":
 			var two: Array = ed["rounds"][2]
 			finalist = two[two.find(HERO) ^ 1]
@@ -640,7 +643,7 @@ static func _edition(e: Dictionary) -> Dictionary:
 		return {}
 	var out := {"n": int(e["n"]), "mode": String(e["mode"]), "seed": int(e.get("seed", 0)), "state": String(e.get("state", "encerrada")), "plates": p.map(func(x: Variant) -> String: return String(x)), "reserve": String(e.get("reserve", "")),
 		"rounds": [[], [], []], "won": [[], [], []], "phase": clampi(int(e.get("phase", 0)), 0, 3), "out": int(e.get("out", -1)), "wins": clampi(int(e.get("wins", 0)), 0, 3), "fee": int(e.get("fee", 0)),
-		"free": bool(e.get("free", false)), "holder": bool(e.get("holder", false)), "quit": bool(e.get("quit", false)), "champ": String(e.get("champ", "")), "gross": int(e.get("gross", 0)), "fame": int(e.get("fame", 0)), "kit": _kit(e, "kit"), "notes": _list(e, "notes"), "was": _list(e, "was")}
+		"free": bool(e.get("free", false)), "holder": bool(e.get("holder", false)), "quit": bool(e.get("quit", false)), "champ": String(e.get("champ", "")), "gross": int(e.get("gross", 0)), "fame": int(e.get("fame", 0)), "kit": _kit(e, "kit"), "gifts": _list(e, "gifts").filter(func(x: Variant) -> bool: return PRIZES.has(x)), "notes": _list(e, "notes"), "was": _list(e, "was")}
 	for k: String in ["rounds", "won"]:
 		var a := _list(e, k)
 		for i in mini(a.size(), 3):

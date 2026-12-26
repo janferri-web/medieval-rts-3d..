@@ -235,6 +235,25 @@ Para nao pesar no celular (`scripts/vila/`):
 - o gesto mora no lugar (`town_places.gd`), a rotina e uma lista [hora, lugar]
   (`neighbors.gd`): para mudar a vida de alguem basta trocar essa lista.
 
+## Prêmios do Torneio dos Três Sinos
+
+Uma edição a cada 3 dias, inscrição até as 17h. Cada colocação paga moedas, armas de
+arremesso (o tipo muda com a modalidade) e prestígio. O campeão leva ainda uma arma ninja
+nova (Ninjatô, Kama, Sai, Tantô da Lua Nova, nessa ordem; quem já tem todas ganha mais
+moedas) e, na primeira vitória de cada modalidade, um prêmio inédito.
+
+- O prestígio nunca se gasta: são cinco patamares, e cada um aumenta a bolsa em 10%.
+- O que não couber na bolsa de arremesso fica com o escrivão, para retirar quando quiser.
+- Valores em `assets/torneio/regras.tres` (grupo Prêmios); tela em `scripts/torneio/tourney_awards.gd`.
+
+## Peso no celular
+
+- `bairros.gd`: a vila é dividida em pedaços; de longe fica a versão simples, e a completa
+  é aberta perto do herói. A parte alta só entra quando ele sobe.
+- `sombras.gd`: personagens e animais têm só uma mancha no chão; prédios e árvores mantêm sombra.
+- `luz_pintada.gd`: o clarão de lampiões, tochas e janelas fica pintado num mapa visto de cima.
+- `tools/leve/corpos.py`: malhas mais leves para inimigos e cavalos (o protagonista não muda).
+
 ## Livro dos Procurados
 
 Seis pessoas procuradas pela guarda de Rocca Bellavalle, do grau D ao S. O quadro fica

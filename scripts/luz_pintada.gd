@@ -38,7 +38,9 @@ vec3 vila_clarao(vec3 p, vec3 n) {
 	vec4 t = textureLod(vila_noite_mapa, vila_uv(p, n), 0.0);
 	vec3 to = vec3((t.b - 0.5) * 20.0, t.g * %s + %s - p.y, (t.a - 0.5) * 20.0);
 	float up = to.y / 5.0;
-	float face = 0.2 + 0.8 * max(dot(n, normalize(to + vec3(0.0, 0.001, 0.0))), 0.0);
+	to.xz += n.xz * 0.8;  // o mapa foi lido um passo fora da parede: volta para ela
+	// luz que contorna: a parede que segura a tocha tambem se acende
+	float face = max((dot(n, normalize(to + vec3(0.0, 0.001, 0.0))) + 0.45) / 1.45, 0.1);
 	return vec3(1.0, 0.62, 0.3) * t.r * t.r * face * vila_luz.x * 1.5 / (1.0 + up * up);
 }
 """ % [X0, Z0, W * PX, H * PX, TALL, LOW, TALL, LOW]

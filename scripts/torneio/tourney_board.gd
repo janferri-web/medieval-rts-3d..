@@ -459,28 +459,6 @@ func out_page() -> void:
 	_buttons([["sair", "Ir para o resultado"], ["assistir", "Assistir à final", true]])
 
 
-## A arma ganha, girando devagar.
-func _showcase(id: String) -> Control:
-	var box := SubViewportContainer.new()
-	box.stretch = true
-	box.custom_minimum_size = Vector2(250, 250)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var v := SubViewport.new()
-	v.own_world_3d = true
-	v.transparent_bg = true
-	box.add_child(v)
-	WeaponView.lights(v)
-	var w := WeaponView.new()
-	v.add_child(w)
-	w.show_item(id)
-	var c := Camera3D.new()
-	c.fov = 24.0
-	c.position = Vector3(0, 0, 5.0)
-	v.add_child(c)
-	c.current = true
-	return box
-
-
 func pause_page(kind: String) -> void:
 	_open("pausa", "Pausa", "O tempo do duelo está parado")
 	if kind == "oficial":
@@ -494,44 +472,60 @@ func pause_page(kind: String) -> void:
 	_buttons(b)
 
 
-## Resultado: colocacao, bolsa, taxa, saldo e o premio inedito.
-func end_page(took_part: bool) -> void:
+## Resultado e premiacao. `again`: ja tinha aparecido (nao repete a chegada).
+func end_page(took_part: bool, again := false) -> void:
 	var ed := Tourney.ed
 	var champ: String = ed["champ"]
 	var held: bool = (Tourney.past[0] as Dictionary)["defended"]
-	_open("fim", "%s: %s" % ["Campeão mantido" if held else "Novo campeão", Rivals.title(champ)] if champ != Rivals.HERO else ("Título defendido" if held else "Você venceu o torneio"), "Edição %d, %s" % [ed["n"], String(Tourney.MODES[ed["mode"]]["name"]).to_lower()])
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 34)
-	sheet.add_child(row)
-	var pic := TextureRect.new()
-	pic.texture = Look.portrait(champ)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.custom_minimum_size = Vector2(210, 210)
-	row.add_child(pic)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 6)
-	row.add_child(col)
+	var mine := champ == Rivals.HERO
+	page = "fim"
+	_early = ""
+	_wipe(sheet)
+	shade.color.a = 0.0  # a premiacao pinta o proprio fundo
+	shade.visible = true
+	var a := TourneyAwards.new()
+	a.show_up = not again
+	a.small = "Torneio dos Três Sinos  ·  Edição %d  ·  %s" % [ed["n"], Tourney.MODES[ed["mode"]]["name"]]
+	a.who = Rivals.HERO if took_part else champ
+	a.wins = Tourney.place() if took_part else 3
+	a.fame = int(ed["fame"]) if took_part and int(ed["fame"]) > 0 else -1
+	var news := "%s: %s" % ["Campeão mantido" if held else "Novo campeão", Rivals.title(champ)]
 	if took_part:
-		col.add_child(_label("Sua colocação: " + Tourney.PLACES[Tourney.place()], 28, Inventory.PAPER, bold))
-		col.add_child(_label("Bolsa: %d moedas" % ed["gross"], 25, GOLD, body))
-		col.add_child(_label("Taxa: %s. Saldo da edição: %+d moedas" % ["nenhuma, estreia grátis" if ed["free"] else "%d" % ed["fee"], Tourney.balance()], 23, Inventory.PAPER, body))
-		if not (ed["kit"] as Dictionary).is_empty():
-			col.add_child(_label("Armas ninja: " + Tourney.kit_text(ed["kit"]) + ("" if Tourney.kit.is_empty() else ". O que não coube fica com o escrivão"), 25, GOLD, body))
-		if int(ed["fame"]) > 0:
-			col.add_child(_label("Prestígio: +%d. %s" % [ed["fame"], Tourney.fame_text()], 25, Inventory.ICE, body))
-		if champ == Rivals.HERO and Tourney.pending.is_empty() and held:
-			col.add_child(_label("Defesa do título número %d. Sua placa continua no quadro." % int(Tourney.champs[ed["mode"]]["defended"]), 24, Inventory.ICE, body))
-		if Tourney.champion and champ == Rivals.HERO:
-			col.add_child(_label("Título: %s. As três modalidades são suas." % Tourney.TITLE, 25, GOLD, bold))
+		a.head = ("Título defendido" if held else "Campeão") if mine else Tourney.PLACES[Tourney.place()]
+		a.line = news
+		if mine:
+			a.line = "%s. As três modalidades são suas." % Tourney.TITLE if Tourney.champion else "Defesa número %d. Sua placa continua no quadro." % int(Tourney.champs[ed["mode"]]["defended"]) if held else "Sua placa agora está no quadro da arena."
+		a.cards = _prizes()
+		a.note = "Sem bolsa desta vez. A próxima edição é em %d dias." % maxi(Tourney.date_of(Tourney.next_edition()) - Game.day, 1)
 	else:
-		col.add_child(_label("Você assistiu desta vez. Não há taxa nem prêmio.", 26, Inventory.PAPER, body))
+		a.head = Rivals.title(champ)
+		a.line = "Campeão mantido" if held else "Novo campeão"
+		a.note = "Você assistiu desta vez. Não há taxa nem prêmio."
+	sheet.add_child(a)
 	if took_part and not Tourney.pending.is_empty():
 		var id: String = Tourney.pending[0]
-		col.add_child(_label(("Prêmio do campeão: " if id in Arms.NINJA else "Prêmio inédito: ") + Tourney.PRIZES[id], 28, GOLD, bold))
-		if Arms.ITEMS.has(id):
-			row.add_child(_showcase(id))
-		_buttons([["deixar", "Deixar com o escrivão"], ["guardar", "Guardar"], ["equipar", "Equipar", true]])
+		_buttons([["deixar", "Deixar com o escrivão"], ["guardar", "Guardar"], ["equipar", "Equipar " + Tourney.PRIZES[id].get_slice(" ", 0), true]])
 		(sheet.get_child(-1).get_node("T_deixar") as Button).pressed.connect(func(): chosen.emit("sair"))
-		return
-	_buttons([["chave", "Ver chave"], ["sair", "Voltar à arena", true]])
+	else:
+		_buttons([["chave", "Ver chave"], ["sair", "Voltar à arena", true]])
+	(sheet.get_child(-1) as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	sheet.get_child(-2).queue_free()  # o espaco vazio: a premiacao ja ocupa tudo
+	sheet.remove_child(sheet.get_child(-2))
+
+
+## Um cartao por premio; aceso o que esta sendo entregue agora.
+func _prizes() -> Array[Dictionary]:
+	var ed := Tourney.ed
+	var out: Array[Dictionary] = []
+	var next: String = Tourney.pending[0] if not Tourney.pending.is_empty() else ""
+	var gifts: Array = ed["gifts"]
+	for id: String in gifts + Tourney.pending.filter(func(x: String) -> bool: return x == next and not x in gifts):
+		var foot := "Guardado com o escrivão" if id in Tourney.pending and id != next else "Já é seu"
+		if id == next:
+			foot = String(Arms.ITEMS[id]["about"]).get_slice(".", 0) if Arms.ITEMS.has(id) else {"faixas": "Pano vinho e fio de ouro", "mascara": "Aço escuro, laca por dentro"}.get(id, "")
+		out.append({"id": id, "cap": "Arma do campeão" if id in Arms.NINJA else "Prêmio inédito", "name": Tourney.PRIZES[id], "foot": foot, "on": id == next})
+	if int(ed["gross"]) > 0:
+		out.append({"id": "moedas", "cap": "Bolsa", "name": "", "coins": int(ed["gross"]), "foot": "Estreia sem taxa" if ed["free"] else "Taxa de %d, saldo %+d" % [ed["fee"], Tourney.balance()], "on": false})
+	for id: String in ed["kit"]:
+		out.append({"id": id, "cap": "Arremesso", "name": Tourney.kit_text({id: ed["kit"][id]}), "foot": "Parte ficou com o escrivão: bolsa cheia" if Tourney.kit.has(id) else "Já na sua bolsa", "on": false})
+	return out

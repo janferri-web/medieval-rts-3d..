@@ -1050,11 +1050,11 @@ func _ceremony() -> void:
 		var c: String = await board.answer()
 		if c in ["equipar", "guardar", "deixar"]:
 			_hand_over(c)
-			board.end_page(true)
+			board.end_page(true, true)
 		elif c == "chave":
 			board.bracket_page()
 		elif c == "voltar":
-			board.end_page(kind == "oficial")
+			board.end_page(kind == "oficial", true)
 		else:
 			break
 
