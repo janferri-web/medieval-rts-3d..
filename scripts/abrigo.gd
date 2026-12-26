@@ -162,12 +162,12 @@ func _build() -> void:
 	noise.seed = 33
 	bairros = Bairros.new()
 	bairros.name = "Bairros"
-	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _decor, _street_life, _day_and_night, _districts]:
+	for step: Callable in [_plan, _environment, _terrain, _backdrop, _cliff, _outcrops, _water, _village, _bridge, _river, under_ground, _pasture, _torches, _nature, _cleft, _decor, _street_life, _day_and_night, _districts]:
 		var t0 := Time.get_ticks_msec()
 		Diary.mark("montando a vila: " + step.get_method())
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
-		await _rest(step, 18)
+		await _rest(step, 19)
 
 
 # ------------------------------------------------------------------ relevo
@@ -2320,6 +2320,11 @@ func _nature() -> void:
 	_plant(groups, meshes, far, ["longe", "abeto_longe"], {})
 
 
+## A entrada do Vale das Serpentes, na mata da outra margem.
+func _cleft() -> void:
+	Fresta.build(self)
+
+
 func _glade(x: float, z: float) -> bool:
 	for g: Array in GLADES:
 		if Vector2(x, z).distance_to(Vector2(g[0], g[1])) < g[2]:
@@ -2343,6 +2348,10 @@ func _wood(groups: Dictionary, x: float, z: float, dens: float) -> void:
 	elif dice > 0.5:
 		id = "carvalho"
 	var s: float = {"abeto": rng.randf_range(1.5, 2.5), "carvalho": rng.randf_range(1.4, 2.1)}.get(id, rng.randf_range(0.8, 1.25))
+	if Fresta.clear(x, z):  # gasta os mesmos sorteios: o resto da mata nao muda
+		rng.randf_range(0.92, 1.12)
+		rng.randf()
+		return
 	_add_group(groups, id, Vector3(x, y - 0.2, z), s, Vector3(1, rng.randf_range(0.92, 1.12), 1), 64.0)
 	if id != "betula":
 		_solid_round(Vector3(x, y - 0.5, z), 0.3 * maxf(s, 1.0), 4.0)

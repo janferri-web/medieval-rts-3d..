@@ -8,7 +8,7 @@ const BUCKET := 0.25  # ms
 const BUCKETS := 800  # ate 200 ms
 const SLOW := 50.0  # travada: quadro acima disto
 const SKIP := 1.5  # segundos ignorados ao abrir o mapa
-const TITLES := {"": "Val Cinerea", "abrigo": "Rocca Bellavalle", "caverna": "Caverna", "pedras": "Vale antigo"}
+const TITLES := {"": "Val Cinerea", "abrigo": "Rocca Bellavalle", "caverna": "Caverna", "serpentes": "Vale das Serpentes", "pedras": "Vale antigo"}
 
 ## Resultado por mapa; continua valendo ao trocar de mapa. {mapa: {lugar: dados}}
 static var log: Dictionary = {}

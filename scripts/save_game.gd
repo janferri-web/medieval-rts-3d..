@@ -6,7 +6,7 @@ extends RefCounted
 
 const VERSION := 1
 static var RETIRED: Array[String] = ["", "pedras"]  # os testes destes mapas esvaziam a lista
-const PLACES := {"": "Val Cinerea", "pedras": "Vale das Pedras Altas", "abrigo": "Rocca Bellavalle", "caverna": "Caverna das Profundezas"}
+const PLACES := {"": "Val Cinerea", "pedras": "Vale das Pedras Altas", "abrigo": "Rocca Bellavalle", "caverna": "Caverna das Profundezas", "serpentes": "Vale das Serpentes"}
 const MAIN := "user://jogo.json"
 const TRIAL := "user://teste_torneio.json"  # "Testar torneio": nunca toca no jogo de verdade
 const HUNTED := "user://teste_procurados.json"  # "Testar: Procurados", tambem separado
@@ -112,6 +112,7 @@ static func restore() -> bool:
 	Wardrobe.unpack(_table(d, "wardrobe"))
 	Story.unpack(_table(d, "story"), Game.hour)
 	Quests.unpack(_table(d, "quests"))
+	Serpentes.unpack(_table(d, "serpentes"))
 	FaunaLog.unpack(_table(d, "fauna"))
 	Neighbors.unpack(_list(d, "vizinhos"))
 	Wanted.unpack(_table(d, "procurados"))  # depois das roupas e armas: os premios vivem la

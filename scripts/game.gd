@@ -15,7 +15,7 @@ static var boss_down := false  # a Dama ja caiu
 static var checkpoint := 0  # ponto de volta de Val Cinerea
 static var played := 0.0  # segundos de jogo
 static var saved_at := 0.0  # `played` no ultimo salvamento
-static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas
+static var map := ""  # "" = Val Cinerea; "pedras" = Vale das Pedras Altas; "abrigo" = Rocca Bellavalle; "caverna" = Caverna das Profundezas; "serpentes" = Vale das Serpentes
 var valley: Valley
 var firm := Vector3.ZERO  # ultimo chao em que pisou: e onde o jogo salvo recomeca
 var encounters: Encounters  # inimigos do mapa
@@ -32,6 +32,7 @@ var near_act := Callable()  # o que a mao faz aqui: dormir, interrogar
 var mission: NightHunt  # a historia em Rocca Bellavalle
 var fauna: Fauna  # os animais da mata
 var wanted: WantedScene  # Livro dos Procurados
+var cleft: Fresta  # a Fresta da Muda e o que se examina no vale
 var smithy: Smithy  # a forja, onde houver uma
 var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
 var villagers := {}  # papel -> Villager
@@ -150,6 +151,7 @@ static func fresh() -> void:
 	Wanted.reset()
 	Tourney.reset()
 	FaunaLog.reset()
+	Serpentes.reset()
 
 
 ## Anda (ou pula) para a hora h; passar da meia-noite, ou voltar no relogio, e
@@ -224,6 +226,7 @@ func snapshot() -> Dictionary:
 	d["fauna"] = FaunaLog.pack()
 	d["vizinhos"] = Neighbors.pack()
 	d["procurados"] = Wanted.pack()
+	d["serpentes"] = Serpentes.pack()
 	d["boss_down"] = boss_down
 	d["checkpoint"] = checkpoint
 	var got := {}
@@ -370,6 +373,9 @@ func _ready() -> void:
 		wanted = WantedScene.new()
 		wanted.game = self
 		add_child(wanted)
+		_cleft()
+	elif valley is ValeSerpentes:
+		_cleft()
 	elif valley and valley.get_script() == Valley:
 		var lake := LakeFish.new()
 		lake.game = self
@@ -407,6 +413,13 @@ func _rest(what: String, part: float) -> void:
 		await Loading.on.beat(what, part)
 
 
+## A passagem entre a mata e o Vale das Serpentes.
+func _cleft() -> void:
+	cleft = Fresta.new()
+	cleft.game = self
+	add_child(cleft)
+
+
 ## O mestre, o desafiante, o pescador e o guarda.
 func _people() -> void:
 	for who: String in Villager.CAST:
@@ -436,7 +449,7 @@ func _place_out(q: Vector2, look: String, gifts: Dictionary) -> void:
 
 ## Cenario. (A arena dos testes troca so esta parte.)
 func _build_world() -> void:
-	valley = Caverna.new() if map == "caverna" else Abrigo.new() if map == "abrigo" else PedrasAltas.new() if map == "pedras" else Valley.new()
+	valley = ValeSerpentes.new() if map == "serpentes" else Caverna.new() if map == "caverna" else Abrigo.new() if map == "abrigo" else PedrasAltas.new() if map == "pedras" else Valley.new()
 	add_child(valley)
 
 

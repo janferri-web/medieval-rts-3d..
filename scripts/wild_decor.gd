@@ -110,6 +110,9 @@ func _make_plants() -> void:
 
 
 func sow(kind: String, p: Vector3, s: float) -> void:
+	if Vector2(p.x, p.z).distance_to(Fresta.AT) < 3.4:  # nada nasce dentro do portal
+		rnd.randf()  # gasta o mesmo sorteio: o resto nao muda
+		return
 	var key := "%s/%d/%d" % [kind, floori(p.x / 32.0), floori(p.z / 32.0)]
 	if not _spread.has(key):
 		_spread[key] = []

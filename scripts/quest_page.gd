@@ -38,6 +38,20 @@ func _story() -> Control:
 	return col
 
 
+## A Fresta da Muda, depois de examinada.
+func _cleft() -> void:
+	var text := Serpentes.page()
+	if text == "":
+		return
+	var col := VBoxContainer.new()
+	col.name = "Fresta"
+	col.mouse_filter = Control.MOUSE_FILTER_PASS
+	col.add_theme_constant_override("separation", 6)
+	col.add_child(inv.label("Vale das Serpentes" if Serpentes.entered else "Fresta da Muda", 32, Inventory.PAPER, inv.title))
+	col.add_child(_wrap(text, 21, Color(0.78, 0.84, 0.95)))
+	list.add_child(col)
+
+
 ## Caderno de caca: uma entrada curta para cada bicho ja visto.
 func _hunting() -> void:
 	if not Game.map == "abrigo" and FaunaLog.book.is_empty():
@@ -113,6 +127,7 @@ func refresh() -> void:
 		list.remove_child(c)
 		c.queue_free()
 	list.add_child(_story())
+	_cleft()
 	_wanted()
 	for m: Array in Quests.board():
 		var box := PanelContainer.new()

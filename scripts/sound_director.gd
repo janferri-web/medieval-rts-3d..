@@ -44,12 +44,16 @@ const PLACES := {
 	"margem": {"wind": 0.4, "far": ["crow"], "echo": 0.03},
 	"campina": {"wind": 0.8, "night": 0.25, "far": ["crow"], "echo": 0.0},
 	"gruta": {"far": ["rubble"], "echo": 0.24},
+	"vale_agua": {"wind": 0.2, "far": [], "echo": 0.06},
+	"vale_raizes": {"pines": 0.8, "far": ["rangido"], "echo": 0.04},
+	"vale_basalto": {"wind": 0.45, "far": [], "echo": 0.14},
 	"arena": {"wind": 0.35, "far": [], "echo": 0.05},
 }
 ## lugar -> musica de fundo (dentro das construcoes, sempre a da casa)
 const MUSIC := {"estrada": "mus_sopro", "pasto": "mus_sopro", "aldeia": "mus_sopro", "lago": "mus_selva", "bosque": "mus_selva",
 	"capela": "mus_selva", "ponte": "mus_selva", "subida": "mus_casa", "castelo": "mus_casa",
-	"pedras": "mus_sopro", "vila": "mus_sopro", "margem": "mus_selva", "campina": "mus_sopro", "gruta": "mus_casa"}
+	"pedras": "mus_sopro", "vila": "mus_sopro", "margem": "mus_selva", "campina": "mus_sopro", "gruta": "mus_casa",
+	"vale_agua": "mus_selva", "vale_raizes": "mus_selva", "vale_basalto": "mus_selva"}
 const HEARTBEAT := 0.3  # o coracao entra abaixo disso e so sai em 35%
 const HEARTBEAT_OFF := 0.35
 const WARY := 11.0  # inimigo de guarda a esta distancia = suspeita

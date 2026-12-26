@@ -14,6 +14,8 @@ static func sweep() -> void:
 	SmithyProps._mats.clear()
 	TownProps._made.clear()
 	MapMaterials._cache.clear()
+	ValeMats._made.clear()
+	Portal._mesh.clear()
 	Armory._made.clear()
 	Armory._snake = null
 	Garments.forget()

@@ -80,10 +80,10 @@ const LANDS := {
 		"way": [["os pinheiros", Vector2(20, -225)], ["os pinheiros do poente", Vector2(-110, -190)], ["o carvalho gigante", Vector2(-24, -130)], ["o monte do nascente", Vector2(130, -170)], ["a beira do paredão", Vector2(30, -112)]]},
 	"A22": {"ready": true, "map": "abrigo", "name": "Mata da outra margem", "white": true,
 		"area": Rect2(-118, 68, 262, 36),
-		"feed": [Vector2(-22, 82), Vector2(-46, 90), Vector2(-66, 84), Vector2(-92, 88), Vector2(34, 98), Vector2(52, 99), Vector2(76, 84), Vector2(98, 95), Vector2(124, 88)],
+		"feed": [Vector2(-22, 82), Vector2(-78, 96), Vector2(-66, 84), Vector2(-92, 88), Vector2(34, 98), Vector2(52, 99), Vector2(76, 84), Vector2(98, 95), Vector2(124, 88)],
 		"hide": [Vector2(-34, 100), Vector2(-60, 101), Vector2(-84, 100), Vector2(-108, 96), Vector2(20, 101), Vector2(46, 102), Vector2(70, 102), Vector2(92, 102), Vector2(118, 100)],
 		"exits": [Vector2(-114, 92), Vector2(138, 92), Vector2(-76, 103), Vector2(104, 103)],
-		"keep": [[0.0, 66.0, 17.0], [12.0, 89.0, 6.0]],
+		"keep": [[0.0, 66.0, 17.0], [12.0, 89.0, 6.0], [-50.0, 83.0, 8.0]],
 		"only": {"lobo": [Vector2(-92, 88), Vector2(-104, 94), Vector2(98, 95), Vector2(124, 88)]},  # longe da ponte
 		"path": [Vector2(0, 66), Vector2(2, 78), Vector2(22, 88), Vector2(60, 92), Vector2(110, 86)],
 		"way": [["a capela em ruínas", Vector2(-30, 90)], ["a encosta", Vector2(10, 130)], ["a mata do poente", Vector2(-125, 92)], ["a mata do nascente", Vector2(150, 92)], ["a clareira dos lenhadores", Vector2(34, 104)]]},

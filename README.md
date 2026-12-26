@@ -325,6 +325,26 @@ as coleções e `tools/textures/foliage.py` desenha a folhagem.
 Etapas da arte: **1 formas, 2 cor base e 3 texturas (feitas)**, 4 brilho dos materiais,
 5 luz, 6 névoa, 7 clima, 8 pós-processamento.
 
+## Mapa: Vale das Serpentes
+
+Mapa próprio, ligado a Rocca Bellavalle por um **portal**: do outro lado da ponte, à direita, passe o tronco em
+Y e procure o anel de luz entre duas rochas (`(-48,5; 84)`). Uma serpente de marfim morde a própria cauda; é só entrar andando.
+A cavalo, no meio de uma luta ou com a vila em perigo ele não leva. Para voltar, o mesmo portal na Pedra de Volta.
+
+- **Caminho:** Pedra de Volta, Clareira da Muda e dois lados: Poços Verdes (oeste) e Mata das Raízes (leste, com o
+  Abrigo de treino depois dela). A cauda da Rainha fecha o meio até os dois lados serem visitados; depois vêm a Garganta de
+  Basalto, o Lago da Rainha (a arena, disco de 26 m) e o Altar do Pacto. Cada lado visitado abre um atalho de volta.
+- **Fechado de propósito:** corredores entre paredões que não se escalam. É lugar de treinamento, não de passeio.
+- **Ainda não existe:** provas, Rainha, contrato e invocações. Por enquanto *visitar* os dois lados é o que abre o meio
+  (`Serpentes.seen`, separado das vitórias que virão).
+- **Tempo:** sempre fim de tarde; o relógio da vila fica parado enquanto se está no vale.
+- **Leve para o celular:** até uns 80 mil triângulos por quadro. O que não se vê da seção atual fica escondido
+  (`SEES` em `vale_serpentes.gd`), plantas e rochas em `MultiMesh`, colisão dos paredões só no terreno, sombra até 45 m.
+- **Onde fica:** `scripts/serpentes/` (`vale_serpentes.gd` o mapa, `vale_shapes.gd` e `vale_mats.gd` as formas e os materiais,
+  tudo feito por código; `vale_passages.gd` a cauda e os atalhos; `fresta.gd` a travessia; `serpentes.gd` o que vai para o jogo salvo)
+  e `scripts/portal.gd` (o portal, que serve para outros mapas).
+- **Testes:** `tests/serpentes_test.gd`; fotos em `tests/vale_shots.gd`.
+
 ## Mapa: Vale das Pedras Altas (em construcao)
 
 Segundo mapa, separado de Val Cinerea. Abre em Inventario > Ajustes >
