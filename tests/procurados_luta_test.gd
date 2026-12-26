@@ -298,7 +298,13 @@ func one(id: String) -> void:
 	await settle()
 	w.begin()
 	await frames(5)
-	put(w.ground(Vector2(w.nav.nearest(p.global_position + (p.global_position - t.global_position).normalized() * 60.0))))
+	var run_to := Vector2.ZERO
+	for q: Vector2 in [Vector2(20, -20), Vector2(5, 75), Vector2(-55, -80), Vector2(50, -170)]:
+		if q.distance_to(Vector2(t.global_position.x, t.global_position.z)) > run_to.distance_to(Vector2(t.global_position.x, t.global_position.z)):
+			run_to = q
+	put(w.ground(Vector2(w.nav.nearest(w.ground(run_to)))))
+	await frames(2)
+	print("      longe %.0f m, " % (t.global_position.distance_to(p.global_position) if is_instance_valid(t) else -1.0), WantedTarget.Act.keys()[t.act] if is_instance_valid(t) else "")
 	await frames(400)
 	check(Wanted.hunting(id) == danger and Wanted.open(id), "fugiu: %s" % ("vai cacar o heroi" if danger else "volta noutro lugar"))
 	check(not g.enemies.any(func(e: Variant) -> bool: return e is WantedTarget), "a luta acabou")
