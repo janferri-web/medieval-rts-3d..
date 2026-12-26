@@ -541,7 +541,7 @@ func _duel(who: String, phase: int) -> bool:
 	if kind == "treino":
 		foe.soft = 0.75 if phase < 2 else 1.1
 	game.rig.follow = p.global_position
-	game.rig.yaw = yaw + PI
+	game.rig.yaw = yaw + PI + 0.34  # de lado, para o rival nao nascer atras do heroi
 	game.rig.pitch = -0.16
 	await _settle_in()
 	_freeze(true)

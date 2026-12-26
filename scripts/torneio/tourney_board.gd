@@ -68,11 +68,11 @@ func _ready() -> void:
 	skip_b = Button.new()
 	skip_b.name = "Pular"
 	skip_b.text = "Pular"
-	skip_b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	skip_b.offset_left = -190 - game.controls._safe_right
-	skip_b.offset_right = -34 - game.controls._safe_right
-	skip_b.offset_top = -96
-	skip_b.offset_bottom = -30
+	skip_b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)  # longe dos botoes de luta
+	skip_b.offset_left = -290 - game.controls._safe_right
+	skip_b.offset_right = -164 - game.controls._safe_right
+	skip_b.offset_top = 74
+	skip_b.offset_bottom = 132
 	Inventory.dress(skip_b, bold, 24)
 	skip_b.pressed.connect(func(): skipped.emit())
 	skip_b.visible = false
@@ -164,7 +164,10 @@ func _side_bar(who: String, side: int) -> void:
 	box.set_meta("lado", side)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	box.position = Vector2(size.x / 2.0 + (84.0 if side > 0 else -84.0 - 330.0), 14)
+	box.offset_left = 84.0 if side > 0 else -414.0
+	box.offset_right = box.offset_left + 330.0
+	box.offset_top = 14
+	box.offset_bottom = 62
 	score.add_child(box)
 	var pic := TextureRect.new()
 	pic.texture = Look.portrait(who)

@@ -286,12 +286,12 @@ func _ring(k: MeshKit) -> void:
 			k.xf = Transform3D.IDENTITY
 	var rnd := RandomNumberGenerator.new()
 	rnd.seed = 5
-	for i in 90:  # pegadas e sulcos
+	for i in 26:  # pegadas e sulcos
 		var a := rnd.randf() * TAU
 		var p := spot(a, sqrt(rnd.randf()) * 6.5)
 		var turn := rnd.randf() * TAU
 		for s: float in [-0.09, 0.09]:
-			k.box(Vector3(0.1, 0.008, 0.26), p + Basis(Vector3.UP, turn) * Vector3(s, 0.012, s * 2.2), Color(0.3, 0.25, 0.18, 1.0), turn)
+			k.box(Vector3(0.1, 0.008, 0.26), p + Basis(Vector3.UP, turn) * Vector3(s, 0.012, s * 2.2), Color(0.36, 0.3, 0.24, 1.0), turn)
 
 
 func _benches(k: MeshKit) -> void:
