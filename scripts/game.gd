@@ -259,6 +259,10 @@ func _ready() -> void:
 		life = VillageLife.new()
 		life.game = self
 		add_child(life)
+	elif valley and valley.get_script() == Valley:
+		var lake := LakeFish.new()
+		lake.game = self
+		add_child(lake)
 	_update_throw_ui()
 	var warm := FxWarmup.new()
 	warm.game = self

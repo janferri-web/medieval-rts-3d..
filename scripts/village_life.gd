@@ -15,9 +15,13 @@ const HORSES := [
 ]
 ## Cardumes: [tipo, quantos, x, z, meia largura x, z]. Longe da nau, das ruinas e dos pilares.
 const SCHOOLS := [
-	["ayu", 7, -16.0, 20.0, 8.0, 7.0], ["carpa", 5, 21.0, 24.0, 9.0, 8.0], ["namazu", 1, 33.0, 46.0, 7.0, 6.0],
-	["carpa", 4, -12.0, 44.0, 8.0, 8.0], ["ayu", 6, 97.0, 30.0, 8.0, 8.0], ["namazu", 1, -97.0, 30.0, 8.0, 9.0],
-	["dourada", 1, 124.0, 34.0, 9.0, 8.0],
+	["ayu", 10, -16.0, 20.0, 8.0, 7.0], ["carpa", 8, 21.0, 24.0, 9.0, 8.0], ["namazu", 2, 33.0, 46.0, 7.0, 6.0],
+	["carpa", 7, -12.0, 44.0, 8.0, 8.0], ["ayu", 10, 97.0, 30.0, 8.0, 8.0], ["namazu", 2, -97.0, 30.0, 8.0, 9.0],
+	["dourada", 2, 124.0, 34.0, 9.0, 8.0],
+	["ayu", 10, 8.0, 36.0, 8.0, 7.0], ["carpa", 8, 45.0, 22.0, 8.0, 8.0], ["ayu", 10, 62.0, 46.5, 8.0, 4.5],
+	["carpa", 7, 80.0, 20.0, 8.0, 8.0], ["namazu", 2, 60.0, 14.0, 7.0, 5.0], ["ayu", 10, -38.0, 22.0, 8.0, 8.0],
+	["carpa", 8, -36.0, 43.0, 8.0, 7.0], ["ayu", 9, -63.0, 15.0, 7.0, 6.0], ["carpa", 7, -80.0, 40.0, 8.0, 7.0],
+	["dourada", 1, -56.0, 44.0, 7.0, 6.0], ["namazu", 1, 2.0, 14.0, 7.0, 5.0],
 ]
 const SEE_HORSE := 75.0
 const SEE_FISH := 34.0
@@ -143,12 +147,16 @@ func _process(delta: float) -> void:
 		return
 	_wait = 0.4
 	_near_only()
-	if p.diving and not _told_fish:
+	if p.is_swimming() and not _told_fish:
 		for s in schools:
 			if s.visible and s.center.distance_to(p.global_position) < 12.0:
 				_told_fish = true
-				game.help.text = "Segure Quadrado para mirar no peixe e solte para a estocada.\nChegue devagar! O peixe só conta quando você volta à tona"
-				game.help_time = 11.0
+				tell_fishing(game)
+
+
+static func tell_fishing(g: Game) -> void:
+	g.help.text = "Segure Quadrado para mirar: o peixe brilha. Solte e o samurai avança e crava.\nDepois suba com X: o peixe só conta quando você volta à tona"
+	g.help_time = 11.0
 
 
 func _near_only() -> void:
@@ -168,16 +176,16 @@ func _near_only() -> void:
 			else:
 				h.place(home, HORSES[i][3])
 			d = home.distance_to(at)
-		_awake(h, minf(d, h.global_position.distance_to(eye)) < SEE_HORSE or h.rider != null)
+		awake(h, minf(d, h.global_position.distance_to(eye)) < SEE_HORSE or h.rider != null)
 	for i in schools.size():
 		var s := schools[i]
 		var near := minf(s.center.distance_to(at), s.center.distance_to(eye)) < SEE_FISH
 		if near and not _beds.has(i) and Engine.get_physics_frames() > 3:
 			_sound_out(i)
-		_awake(s, near)
+		awake(s, near)
 
 
-func _awake(n: Node3D, on: bool) -> void:
+static func awake(n: Node3D, on: bool) -> void:
 	if n.visible == on:
 		return
 	n.visible = on

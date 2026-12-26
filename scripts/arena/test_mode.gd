@@ -294,7 +294,7 @@ func go_pool() -> void:
 	respawn_time = -1.0
 	player.revive()
 	_go(POOL_AT)
-	help.text = "Desça a rampa para nadar.   Segurar Bola: mergulhar   Segurar X: subir\nMergulhado, segure Quadrado para mirar no peixe e solte para a estocada. Chegue devagar!"
+	help.text = "Desça a rampa para nadar.   Segurar Bola: mergulhar   Segurar X: subir\nSegure Quadrado para mirar: o peixe brilha. Solte e o samurai avança e crava"
 	help_time = 14.0
 
 

@@ -2,6 +2,7 @@ extends SceneTree
 ## Cavalos e pesca em Rocca Bellavalle: do estabulo ao cais e a outra margem,
 ## beiradas, agua e portas que o cavalo recusa, e peixes no rio.
 ## Uso: godot --headless --fixed-fps 60 -s res://tests/vida_vila_test.gd
+## So os peixes: ... -- peixes
 
 var ok := 0
 var bad := 0
@@ -92,6 +93,11 @@ func _initialize() -> void:
 	v = game.valley
 	p = game.player
 	var life := game.life
+	if "peixes" in OS.get_cmdline_user_args():
+		await fishing(life)
+		print("%d ok, %d falhas" % [ok, bad])
+		quit(1 if bad else 0)
+		return
 	check("seis cavalos", life.herd.size() == 6)
 	check("longe, cavalo do pasto dorme", not life.herd[3].visible and life.herd[3].process_mode == Node.PROCESS_MODE_DISABLED)
 	var barn: Transform3D = v.built["estabulo"]
@@ -183,7 +189,8 @@ func fishing(life: VillageLife) -> void:
 					stone += 1
 		check("cardume %d (%s) na agua" % [i, s.kind], s.visible and wet and s.fishes.size() == VillageLife.SCHOOLS[i][1], "topo %.2f" % top)
 		check("cardume %d fora das pedras" % i, stone == 0, stone)
-	check("cardume longe dorme", not life.schools[0].visible)
+		if i == 6:
+			check("cardume longe dorme", not life.schools[0].visible)
 	# pesca uma carpa
 	var s := life.schools[1]
 	put(Vector3(21, -1.8, 24))

@@ -212,6 +212,7 @@ var web_skin: Node3D
 var poison_left := 0.0
 var hands_free := 0.0  # tempo que a espada ainda fica guardada (parkour e agua)
 var fishing: SpearFishing  # lanca de pesca (so onde ha peixe)
+var _duck := 0.0  # □ boiando perto de peixe: afunda sozinho por um instante
 var riding: Riding  # montar, cavalgar e descer
 var _shape: CollisionShape3D
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
@@ -1673,10 +1674,14 @@ func _start_swim() -> void:
 
 ## Joystick nada; ○ afunda, ✕ sobe. Folego so gasta mergulhado.
 func _state_swim(delta: float) -> void:
-	var down := _circle_held()
 	var up := (controls != null and controls.held.has("cross")) or Input.is_action_pressed("cross")
 	var tap := buffered == "square"
 	buffered = ""  # na agua nao se luta
+	if fishing and tap and not diving and fishing.fish_near():
+		_duck = 0.55
+		fishing.armed = true
+	_duck = maxf(_duck - delta, 0.0)
+	var down := _circle_held() or _duck > 0.0
 	var over := water_y - global_position.y
 	if is_on_floor() and over < SWIM_OUT and not down:
 		_enter(State.MOVE)
@@ -1715,7 +1720,9 @@ func _state_swim(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, hv.z, 7.0 * delta)
 	if aiming:
 		_face_towards(fishing.aim, delta, 9.0)
-		if fishing.phase == SpearFishing.Phase.STRIKE:
+		if fishing.phase == SpearFishing.Phase.DART:
+			velocity = velocity.lerp(fishing.aim * SpearFishing.DART_SPEED, clampf(12.0 * delta, 0.0, 1.0))
+		elif fishing.phase == SpearFishing.Phase.STRIKE:
 			velocity = fishing.aim * SpearFishing.LUNGE
 		elif fishing.phase == SpearFishing.Phase.FIGHT:
 			velocity = velocity.lerp(fishing.drag, clampf(6.0 * delta, 0.0, 1.0))

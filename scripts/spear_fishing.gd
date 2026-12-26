@@ -1,8 +1,8 @@
 class_name SpearFishing
 extends Node3D
-## Pesca com lanca, mergulhado. Segurar □ mira no peixe mais perto (e nada
-## devagar, sem assustar); soltar da a estocada. O peixe so conta quando o
-## samurai volta a tona; se o folego acabar antes, ele escapa.
+## Pesca com lanca. Segurar □ mira no peixe mais perto (boiando, mergulha
+## sozinho); soltar da o bote: o samurai avanca ate o peixe marcado e crava. O
+## peixe so conta na tona; se o folego acabar antes, ele escapa.
 
 signal sounded(id: String, at: Vector3, db: float, pitch: float)
 signal speared(fish: FishSchool.Fish)
@@ -12,18 +12,21 @@ signal fighting
 signal broke_free
 signal lost
 
-enum Phase { CARRY, AIM, STRIKE, BACK, FIGHT }
+enum Phase { CARRY, AIM, DART, STRIKE, BACK, FIGHT }
 
-const LOOK := 5.0  # ate onde mira
+const LOOK := 8.0  # ate onde mira
+const CONE := -0.35  # cosseno: so nao mira no que esta bem atras
+const DART_SPEED := 6.5  # bote ate o peixe (m/s)
+const DART_MAX := 1.5  # segundos
 const REACH := 1.95  # do peito a ponta, ja contando o impulso
 const WIND := 0.26  # tempo de armar
 const STAB := 0.09
 const HOLD := 0.12
-const RETURN := 0.42
+const RETURN := 0.3
 const LUNGE := 3.4  # impulso do corpo (m/s)
-const MAX_BAG := 3
-const GRIP_TAP := 0.115  # cada toque no □
-const GRIP_LOSS := 0.34  # por segundo
+const MAX_BAG := 8
+const GRIP_TAP := 0.16  # cada toque no □
+const GRIP_LOSS := 0.17  # por segundo
 
 var player: Player
 var spear: FishingSpear
@@ -136,7 +139,7 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 	var ahead := player.forward()
 	match phase:
 		Phase.CARRY:
-			target = null
+			_mark(null)
 			armed = armed or tap
 			spear.wind = move_toward(spear.wind, 0.0, delta * 4.0)
 			spear.thrust = move_toward(spear.thrust, 0.0, delta * 4.0)
@@ -153,13 +156,21 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 			aim = aim.lerp(to, clampf(delta * 9.0, 0.0, 1.0)).normalized()
 			spear.wind = smoothstep(0.0, 1.0, minf(t / WIND, 1.0))
 			if not held and t >= WIND:
-				phase = Phase.STRIKE
 				t = 0.0
-				done = false
-				if target:
-					aim = to
-				point = target.global_position if target else chest() + aim * REACH
-				sounded.emit("estocada", chest() + aim, 0.0, 1.0)
+				phase = Phase.DART
+				if not target or in_reach():
+					_stab()
+				else:
+					sounded.emit("cloth", chest(), 0.0, 0.8)
+		Phase.DART:
+			spear.wind = 1.0
+			if not is_instance_valid(target) or target.caught:
+				_mark(null)
+				_stab()
+			else:
+				aim = (target.global_position - chest()).normalized()
+				if in_reach() or t > DART_MAX:
+					_stab()
 		Phase.STRIKE:
 			var k := clampf(t / STAB, 0.0, 1.0)
 			spear.thrust = 1.0 - pow(1.0 - k, 2.0)
@@ -175,7 +186,7 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 				t = 0.0
 				if stuck and float(FishSchool.SPECIES[stuck.kind]["fight"]) > 0.0:
 					phase = Phase.FIGHT
-					grip = 0.45
+					grip = 0.5
 					drag = aim
 					fighting.emit()
 		Phase.FIGHT:
@@ -198,6 +209,35 @@ func step(delta: float, deep: bool, held: bool, tap: bool) -> void:
 	spear.aim = spear.aim.lerp(line, clampf(delta * 30.0, 0.0, 1.0)).normalized()
 
 
+func _stab() -> void:
+	phase = Phase.STRIKE
+	t = 0.0
+	done = false
+	if target:
+		aim = (target.global_position - chest()).normalized()
+	point = target.global_position if target else chest() + aim * REACH
+	sounded.emit("estocada", chest() + aim, 0.0, 1.0)
+
+
+## O peixe marcado brilha um pouco e nao foge: foi pego de surpresa.
+func _mark(f: FishSchool.Fish) -> void:
+	if is_instance_valid(target) and target != f:
+		target.mark(false)
+	target = f
+	if f:
+		f.mark(true)
+
+
+## Boiando, ha peixe para mirar? (□ mergulha sozinho)
+func fish_near() -> bool:
+	if stuck or bag.size() >= MAX_BAG:
+		return false
+	for s: FishSchool in get_tree().get_nodes_in_group("cardume"):
+		if s.is_visible_in_tree() and s.nearest(chest(), player.forward(), LOOK, CONE):
+			return true
+	return false
+
+
 ## Direcao de quem nada, com a inclinacao do corpo.
 func _level(ahead: Vector3) -> Vector3:
 	var pitch: float = player._swim_pitch if player.loco_anim == "Mergulho" else 0.0
@@ -207,27 +247,33 @@ func _level(ahead: Vector3) -> Vector3:
 func _seek(ahead: Vector3) -> void:
 	if is_instance_valid(target) and not target.caught and target.fear <= 0.0 and target.global_position.distance_to(chest()) < LOOK + 0.6:
 		return
-	target = null
+	var best: FishSchool.Fish = null
 	for s: FishSchool in get_tree().get_nodes_in_group("cardume"):
-		var f := s.nearest(chest(), ahead, LOOK, 0.25)
-		if f and (target == null or f.global_position.distance_to(chest()) < target.global_position.distance_to(chest())):
-			target = f
+		var f := s.nearest(chest(), ahead, LOOK, CONE) if s.is_visible_in_tree() else null
+		if f and (best == null or f.global_position.distance_to(chest()) < best.global_position.distance_to(chest())):
+			best = f
+	_mark(best)
 
 
 func _pierce() -> void:
 	var from := chest()
 	var best: FishSchool.Fish = null
 	var near := INF
+	if is_instance_valid(target) and not target.caught and target.global_position.distance_to(from) < REACH + 0.5:
+		best = target  # o marcado nao escapa por um triz
+		near = 0.0
 	for s: FishSchool in get_tree().get_nodes_in_group("cardume"):
 		for f in s.fishes:
 			var p := Geometry3D.get_closest_point_to_segment(f.global_position, from, from + aim * REACH)
 			var d := f.global_position.distance_to(p)
-			if d < (0.13 + 0.3 * f.size) * (0.35 if f.fear > 0.0 else 1.0) and from.distance_to(p) < near and from.distance_to(p) > 0.35:
+			if d < (0.22 + 0.35 * f.size) * (0.6 if f.fear > 0.0 else 1.0) and from.distance_to(p) < near and from.distance_to(p) > 0.35:
 				near = from.distance_to(p)
 				best = f
 	if best == null:
 		return
 	done = true
+	_mark(null)
+	best.mark(false)
 	var school := _school_of(best)
 	var at := best.global_position
 	school.take(best)
@@ -236,8 +282,7 @@ func _pierce() -> void:
 	best.transform = Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.BACK, PI / 2.0), Vector3(0, -0.02, 0))
 	stuck = best
 	stuck_t = 0.0
-	target = null
-	school.startle(at, 5.0)
+	school.startle(at, 1.3)
 	sounded.emit("fisgou", at, 0.0, 1.0)
 	bleed = true
 	if float(FishSchool.SPECIES[best.kind]["fight"]) <= 0.0:
@@ -283,7 +328,7 @@ func _struggle(delta: float, tap: bool) -> void:
 func _miss() -> void:
 	done = true
 	for s: FishSchool in get_tree().get_nodes_in_group("cardume"):
-		s.startle(chest() + aim * 1.4, 3.6)
+		s.startle(chest() + aim * 1.4, 1.8)
 	missed.emit()
 
 
@@ -297,7 +342,7 @@ func _tend(delta: float) -> void:
 			return
 		# na briga ele se debate menos conforme voce o segura
 		stuck.swim(delta, lerpf(4.2, 0.8, grip) if phase == Phase.FIGHT else clampf(3.2 - stuck_t * 1.6, 0.3, 3.2))
-		if stuck_t > 1.6 or not on:
+		if stuck_t > 0.9 or not on:
 			bag.append(stuck.kind)
 			stuck.queue_free()
 			stuck = null
@@ -338,7 +383,7 @@ func leave() -> void:
 	on = false
 	breath_fx.emitting = false
 	phase = Phase.CARRY
-	target = null
+	_mark(null)
 	armed = false
 	spear.show_spear(false)
 

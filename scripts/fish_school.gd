@@ -6,17 +6,17 @@ extends Node3D
 ## heal: vida; wary: quao depressa desconfia; fight: segundos de briga na lanca;
 ## shape: proporcoes do corpo; roam: quanto o cardume passeia.
 const SPECIES := {
-	"carpa": {"name": "Carpa", "heal": 20.0, "size": 0.52, "speed": 0.55, "flee": 3.6, "wary": 1.0, "fight": 0.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
+	"carpa": {"name": "Carpa", "heal": 20.0, "size": 0.52, "speed": 0.55, "flee": 2.4, "wary": 0.6, "fight": 0.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
 		"back": Color(0.09, 0.085, 0.06), "side": Color(0.42, 0.29, 0.12), "belly": Color(0.68, 0.6, 0.42), "mark": Color(0.55, 0.13, 0.05)},
-	"ayu": {"name": "Ayu", "heal": 10.0, "size": 0.3, "speed": 0.95, "flee": 4.6, "wary": 1.35, "fight": 0.0, "shape": Vector3(0.75, 0.68, 1), "roam": 6.0,
+	"ayu": {"name": "Ayu", "heal": 10.0, "size": 0.3, "speed": 0.95, "flee": 2.9, "wary": 0.75, "fight": 0.0, "shape": Vector3(0.75, 0.68, 1), "roam": 6.0,
 		"back": Color(0.1, 0.17, 0.13), "side": Color(0.5, 0.56, 0.5), "belly": Color(0.8, 0.82, 0.78), "mark": Color(0.62, 0.55, 0.16)},
-	"namazu": {"name": "Namazu", "heal": 50.0, "size": 1.25, "speed": 0.3, "flee": 2.6, "wary": 0.6, "fight": 1.0, "shape": Vector3(1.35, 0.72, 1), "roam": 4.0,
+	"namazu": {"name": "Namazu", "heal": 50.0, "size": 1.25, "speed": 0.3, "flee": 2.0, "wary": 0.4, "fight": 1.0, "shape": Vector3(1.35, 0.72, 1), "roam": 4.0,
 		"back": Color(0.045, 0.045, 0.05), "side": Color(0.11, 0.1, 0.09), "belly": Color(0.45, 0.42, 0.36), "mark": Color(0.03, 0.03, 0.03)},
-	"dourada": {"name": "Carpa Dourada", "heal": 100.0, "size": 0.62, "speed": 0.7, "flee": 5.0, "wary": 1.9, "fight": 0.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
+	"dourada": {"name": "Carpa Dourada", "heal": 100.0, "size": 0.62, "speed": 0.7, "flee": 3.6, "wary": 1.2, "fight": 0.0, "shape": Vector3(1, 1, 1), "roam": 6.0,
 		"back": Color(0.75, 0.36, 0.05), "side": Color(1.0, 0.62, 0.12), "belly": Color(1.0, 0.86, 0.5), "mark": Color(0.95, 0.9, 0.8)},
 }
-const CALM := 1.1  # ate aqui ele sente mesmo quem esta parado
-const NOISE := 1.35  # metros a mais por m/s de quem chega
+const CALM := 0.6  # ate aqui ele sente mesmo quem esta parado
+const NOISE := 0.55  # metros a mais por m/s de quem chega
 
 
 class Fish extends Node3D:
@@ -28,8 +28,13 @@ class Fish extends Node3D:
 	var caught := false
 	var beat := 0.0  # fase da cauda
 	var size := 1.0
+	var marked := false  # na mira da lanca
 	var skin: MeshInstance3D
 	var mat: ShaderMaterial
+
+	func mark(on: bool) -> void:
+		marked = on
+		mat.set_shader_parameter("glow", 0.75 if on else (0.45 if kind == "dourada" else 0.1))
 
 	func swim(delta: float, hard: float) -> void:
 		beat += delta * (5.0 + hard * 7.0)
@@ -65,7 +70,7 @@ func _add(at: Vector3) -> Fish:
 	var f := Fish.new()
 	f.kind = kind
 	f.size = float(d["size"]) * randf_range(0.8, 1.2)
-	var wide := clampf(count * 0.17, 0.0, 1.1)
+	var wide := clampf(count * 0.17, 0.0, 1.7)
 	f.slot = Vector3(randf_range(-wide, wide), randf_range(-wide, wide) * 0.5, randf_range(-wide, wide))
 	f.beat = randf() * TAU
 	_dress(f)
@@ -127,7 +132,9 @@ func _physics_process(delta: float) -> void:
 		var away := f.global_position - chest if near else f.global_position - center
 		# desconfia aos poucos: quanto mais perto e mais barulho, mais depressa
 		var danger := clampf((CALM + NOISE * loud - away.length()) / 1.2, 0.0, 1.0) if near else 0.0
-		if danger > 0.0:
+		if f.marked:
+			f.alarm = 0.0
+		elif danger > 0.0:
 			f.alarm += danger * float(d["wary"]) * (0.7 + 2.0 * loud) * delta
 		else:
 			f.alarm = maxf(f.alarm - delta * 0.35, 0.0)
@@ -135,7 +142,7 @@ func _physics_process(delta: float) -> void:
 			_scare(f, away)
 			for o in fishes:  # um foge, os vizinhos se assustam
 				if o != f and o.global_position.distance_to(f.global_position) < 1.1:
-					o.alarm += 0.45
+					o.alarm += 0.2
 		var want: Vector3
 		if f.fear > 0.0:
 			want = f.vel.normalized() * float(d["flee"]) * clampf(f.fear / 0.8, 0.25, 1.0)
@@ -143,7 +150,7 @@ func _physics_process(delta: float) -> void:
 				want += away.normalized() * 0.8
 		else:
 			want = (center + f.slot - f.global_position) * 0.9
-			want = want.limit_length(float(d["speed"]) * 1.8)
+			want = want.limit_length(float(d["speed"]) * (0.5 if f.marked else 1.8))
 			if f.alarm > 0.4 and near:  # vai se afastando de leve
 				want += away.normalized() * 0.5 * f.alarm
 			if want.length() < 0.12:
@@ -173,7 +180,7 @@ func _turn(f: Fish, delta: float) -> void:
 
 
 func _scare(f: Fish, away: Vector3) -> void:
-	f.fear = randf_range(1.2, 1.9)
+	f.fear = randf_range(0.8, 1.3)
 	f.alarm = 0.35
 	var dir := (away.normalized() + Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.3), randf_range(-0.6, 0.6))).normalized()
 	f.vel = dir * float(SPECIES[kind]["flee"])
@@ -183,7 +190,7 @@ func _scare(f: Fish, away: Vector3) -> void:
 func startle(at: Vector3, radius: float) -> void:
 	for f in fishes:
 		var away := f.global_position - at
-		if not f.caught and away.length() < radius:
+		if not f.caught and not f.marked and away.length() < radius:
 			_scare(f, away)
 
 
@@ -204,7 +211,7 @@ func nearest(from: Vector3, dir: Vector3, reach: float, cone: float) -> Fish:
 func take(f: Fish) -> void:
 	f.caught = true
 	fishes.erase(f)
-	back.append(randf_range(9.0, 14.0))
+	back.append(randf_range(6.0, 10.0))
 	took.emit(f)
 
 

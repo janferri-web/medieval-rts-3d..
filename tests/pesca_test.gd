@@ -39,7 +39,14 @@ func dive() -> void:
 	await frames(20)
 
 
+func refill(school: FishSchool) -> void:
+	school.back.clear()
+	while school.fishes.size() < 5:
+		school._add(Vector3(-5, -1.2, 54))
+
+
 func stab(school: FishSchool, at: Vector3) -> void:
+	refill(school)
 	school.set_physics_process(false)
 	for f in school.fishes:
 		f.fear = 0.0
@@ -89,7 +96,7 @@ func run() -> void:
 		for f in school.fishes:
 			f.fear = 0.0
 			f.global_position = Hall.fish_room(Vector3(5, -1.2, 54))
-		f0.global_position = fi.chest() + Vector3(0, 0, 2.6)
+		f0.global_position = fi.chest() + Vector3(0, 0, 1.2)
 		f0.alarm = 0.0
 		p.set_physics_process(false)
 		p.velocity = Vector3(0, 0, pair[0])
@@ -97,17 +104,45 @@ func run() -> void:
 			school._physics_process(1.0 / 60.0)
 			if f0.fear > 0.0:
 				break
-			f0.global_position = fi.chest() + Vector3(0, 0, 2.6)
+			f0.global_position = fi.chest() + Vector3(0, 0, 1.2)
 		p.set_physics_process(true)
 		check((f0.fear > 0.0) == pair[1], "a %.1f m/s o peixe %s" % [pair[0], "foge" if pair[1] else "fica calmo"])
-	# erra: peixe fora do alcance
+	# erra: nenhum peixe por perto
 	await dive()
+	var room := school.inside
+	school.inside = func(q: Vector3) -> Vector3: return q
+	for f in school.fishes:
+		f.global_position = fi.chest() + p.forward() * 11.0
+	await stab(school, Vector3.INF)
+	check(missed == 1 and fi.stuck == null and fi.bag.is_empty(), "sem peixe perto: a estocada erra")
+	school.inside = room
+	# longe: o samurai avanca sozinho ate o peixe
+	await dive()
+	refill(school)
 	for f in school.fishes:
 		f.global_position = Hall.fish_room(Vector3(-5, -1.2, 54))
-		f.fear = 0.0
-	await stab(school, fi.chest() + p.forward() * 3.6)
-	check(missed == 1 and fi.stuck == null and fi.bag.is_empty(), "longe demais: a estocada erra")
-	check(school.fishes[0].fear > 0.0, "e o barulho assusta o cardume")
+	var was := p.global_position
+	await stab(school, fi.chest() + p.forward() * 4.6)
+	check(fi.stuck != null and p.global_position.distance_to(was) > 2.0, "a 4,6 m: da o bote e crava (andou %.1f m)" % p.global_position.distance_to(was))
+	fi.drop()
+	# boiando, □ ja mergulha atras do peixe
+	refill(school)
+	school.set_physics_process(false)
+	g.go_pool()
+	p.global_position = Vector3(0, Hall.LEVEL - Player.SWIM_SURFACE, 48.2)
+	await frames(30)
+	for f in school.fishes:
+		f.global_position = Hall.fish_room(Vector3(-5, -1.2, 54))
+	school.fishes[0].global_position = Vector3(0, -2.4, 51.0)
+	check(p.is_swimming() and not p.diving, "boiando")
+	c.press("square")
+	c.held["square"] = true
+	await frames(50)
+	check(p.diving and fi.target == school.fishes[0] and school.fishes[0].marked, "na tona, segurar □ mergulha e marca o peixe")
+	c.held.clear()
+	await frames(70)
+	check(fi.stuck != null or not fi.bag.is_empty(), "e soltar crava")
+	fi.drop()
 	# acerta para a frente, para cima e para o lado
 	for off: Vector3 in [Vector3(0, 0, 1.6), Vector3(0, 0.8, 1.3), Vector3(0.9, -0.4, 1.2)]:
 		await dive()
@@ -137,6 +172,7 @@ func run() -> void:
 	p.refill()
 	# peixe em fuga nao aceita a mira
 	await dive()
+	refill(school)
 	school.fishes[0].fear = 1.0
 	school.fishes[0].global_position = fi.chest() + p.forward() * 1.5
 	for f in school.fishes.slice(1):
@@ -146,12 +182,14 @@ func run() -> void:
 	school.fishes[0].fear = 0.0
 	# a mira gruda, e soltar cedo tambem estoca
 	await dive()
+	refill(school)
 	school.fishes[0].global_position = fi.chest() + p.forward() * 1.5
 	c.press("square")
 	await frames(2)
 	c.held.clear()
 	await frames(50)
 	check(fi.stuck != null, "um toque rapido arma e estoca sozinho")
+	refill(school)
 	# susto passado pelo vizinho, sem ninguem na agua
 	g._go(Vector3.ZERO)
 	await frames(5)
