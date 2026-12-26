@@ -59,6 +59,7 @@ func run() -> void:
 	plans()
 	whole_day()
 	await bodies()
+	await give_way()
 	await talk()
 	await crafts()
 	await ride()
@@ -183,6 +184,34 @@ func bodies() -> void:
 		if w.body and w.state == Dweller.WALK:
 			least = minf(least, w.body.global_position.distance_to(p.global_position))
 	check(least > 0.45 and least < 3.0, "passa ao lado, sem atravessar o samurai", "%.2f m" % least)
+
+
+## Parado no caminho dele: da um passo para o lado e volta.
+func give_way() -> void:
+	clock(9.0)
+	var w := who("marta")
+	for id in t.places.all:
+		for s: Array in t.places.all[id]:
+			var o: Vector3 = s[1].origin
+			if absf(o.x) < 2.4 and o.z < 0.0 and o.z > -20.0:
+				check(false, "ninguem para no vao do portao", id)
+	w = who("nuno")
+	var side := Vector3(sin(w.yaw), 0, cos(w.yaw))
+	put(w.pos - side * 2.0)
+	await frames(60)
+	var from := p.global_position
+	for i in 200:
+		var to := w.pos + side * 1.2 - p.global_position
+		g.rig.yaw = atan2(to.x, to.z) + PI
+		p.controls.move = Vector2(0, -1)
+		await process_frame
+		if p.global_position.distance_to(from) > 2.5:
+			break
+	p.controls.move = Vector2.ZERO
+	check(p.global_position.distance_to(from) > 2.5, "morador no caminho da passagem", p.global_position.distance_to(from))
+	put(w.pos - side * 4.0)
+	await frames(90)
+	check(w.body != null and absf(w.body.aside) < 0.05, "e volta para o lugar")
 
 
 func talk() -> void:

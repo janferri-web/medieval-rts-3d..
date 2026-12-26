@@ -139,6 +139,8 @@ func _slot(id: String, act: String, p: Vector3, yaw: float) -> void:
 				p.y = floor_at(p)
 		else:
 			return
+	if absf(p.x) < 2.4 and p.z > -20.0 and p.z < 70.0 and act != "corre":
+		return  # o vao do portao e a ponte ficam livres
 	if nav.grid.get_id_path(_hubs[0 if p.z < 1.0 else 1], nav.nearest(p)).is_empty():
 		return  # patio fechado (o claustro): ninguem chega
 	if not all.has(id):

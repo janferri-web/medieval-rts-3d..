@@ -44,6 +44,9 @@ var lamp: Node3D
 var base: Node3D  # o que fica no chao com ele: toco, viga, bacia, carrinho...
 var based := ""
 var lift := 0.0
+var aside := 0.0  # passo para o lado, dando passagem
+var yields := 0.0  # para que lado (0 = nao precisa)
+var pushed := 0.0
 var turn := 0.0  # para onde esta virado
 var look := 0.0  # giro da cabeca
 var bend := 0.0  # desvio de lado
@@ -231,6 +234,8 @@ func _place(delta: float) -> void:
 		var side := Vector3(cos(who.yaw), 0, -sin(who.yaw))
 		bend = lerpf(bend, town.dodge(who, bend), 1.0 - exp(-delta * 3.5))
 		p += side * (who.lane + bend)
+	_give_way(delta, act)
+	p += Vector3(cos(who.yaw), 0, -sin(who.yaw)) * aside
 	if (greet > 0.0 or talking) and not act.has("seat"):
 		var to := town.game.player.global_position - global_position
 		want = atan2(to.x, to.z)
@@ -256,7 +261,25 @@ func _place(delta: float) -> void:
 			at = now.lerp(at, 1.0 - exp(-delta * 12.0))
 		global_position = at
 		rotation.y = turn
-	solid.collision_layer = 2 if who.state == Dweller.THERE and not act.has("ring") and seat < 0.5 and not who.mounted else 0
+	solid.collision_layer = 2 if yields == 0.0 and absf(aside) < 0.05 and who.state == Dweller.THERE and not act.has("ring") and seat < 0.5 and not who.mounted else 0
+
+
+## O samurai anda contra ele e nao sai do lugar: abre caminho ate ele passar.
+func _give_way(delta: float, act: Dictionary) -> void:
+	var me := town.game.player
+	var to := me.global_position - global_position
+	var far := Vector2(to.x, to.z).length()
+	if yields == 0.0:
+		var stuck := far < 0.95 and me.controls.move.length() > 0.3 and Vector2(me.velocity.x, me.velocity.z).length() < 0.8 and solid.collision_layer != 0
+		pushed = pushed + delta if stuck else 0.0
+		if pushed > 0.25:
+			var side := Vector3(cos(who.yaw), 0, -sin(who.yaw))
+			var s := -1.0 if to.dot(side) > 0.0 else 1.0
+			yields = s if town.nav.is_open(who.pos + side * s) else -s
+			pushed = 0.0
+	elif far > 2.4 or who.state != Dweller.THERE:
+		yields = 0.0
+	aside = move_toward(aside, yields * 0.95, delta * 2.0) if not act.has("seat") else 0.0
 
 
 ## Vira a cabeca para quem passa perto.

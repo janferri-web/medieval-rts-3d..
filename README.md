@@ -220,6 +220,7 @@ Vinte moradores com nome, casa, oficio e rotina propria, e vinte e quatro figura
 - Botao da mao perto de um dos vinte: ele conta de si e pede um favor (um peixe,
   uma pele, umas moedas). Quem foi ajudado lembra e passa a fazer reverencia;
   isso fica no jogo salvo. Depois da defesa da vila, todos cumprimentam.
+- Quem esta no caminho do samurai da um passo para o lado; ninguem para no vao do portao.
 - Golpe nao acerta morador. Na emboscada todos correm para casa.
 
 Para nao pesar no celular (`scripts/vila/`):
