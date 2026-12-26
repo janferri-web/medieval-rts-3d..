@@ -387,8 +387,8 @@ func round_page(arm: String) -> void:
 	row.add_child(col)
 	col.add_child(_label("Você contra", 21, Inventory.ICE, bold))
 	col.add_child(_label(Rivals.title(foe), 40, Inventory.PAPER, title_f))
-	var gear: String = m["gear"] if ed["mode"] != "livre" else "%s  ·  %s" % [Arms.ITEMS[arm]["name"] if arm != "" else "", Rivals.weapon(foe)]
-	col.add_child(_label("Arma: " + gear, 22, GOLD, body))
+	var gear: String = m["gear"] if ed["mode"] != "livre" else (Arms.ITEMS[arm]["name"] if arm != "" else "Mãos vazias")
+	col.add_child(_label("Sua arma: " + gear, 22, GOLD, body))
 	var met: Dictionary = Tourney.rivals.get(foe, {})
 	if int(met.get("met", 0)) > 0:
 		col.add_child(_label("Reencontro. Da última vez, " + ("você venceu." if met["last"] == "perdeu" else "%s venceu." % Rivals.title(foe)), 21, Inventory.ICE, body))

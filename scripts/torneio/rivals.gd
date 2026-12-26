@@ -64,11 +64,6 @@ static func strength(id: String, mode: String, form: float) -> float:
 	return float(r["skill"]) + float((r["best"] as Dictionary)[mode]) + clampf(form, -0.1, 0.1)
 
 
-static func weapon(id: String) -> String:
-	var arm: String = ALL[id]["arm"]
-	return "%s usa %s" % [title(id), String(Arms.ITEMS[arm]["name"]).to_lower()] if arm != "" else "%s de mãos vazias" % title(id)
-
-
 ## Luta sem arma nesta modalidade?
 static func bare(id: String, mode: String) -> bool:
 	return mode == "corporal" or (mode == "livre" and ALL[id]["arm"] == "")

@@ -4,7 +4,7 @@ extends RefCounted
 ## arena. So dados (nada aqui segura modelo ou no de cena); vai para o jogo salvo.
 
 const MODES := {
-	"kenjutsu": {"name": "Kenjutsu", "gear": "Katana de treino, igual para os dois",
+	"kenjutsu": {"name": "Kenjutsu", "gear": "Katana de treino",
 		"rule": "Só a espada de treino. Sem veneno, projéteis, remédios ou técnicas de energia e de vento.", "prize": "voz_do_sino"},
 	"corporal": {"name": "Combate corporal", "gear": "Mãos vazias. O botão das setas troca de estilo",
 		"rule": "Sem armas e sem elementos. Valem todos os estilos que você já aprendeu.", "prize": "faixas"},
