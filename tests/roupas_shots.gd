@@ -61,6 +61,27 @@ func run() -> void:
 	await process_frame
 	var want := OS.get_cmdline_user_args()[1].split(",")
 	for n: String in want:
+		if n.begins_with("perto_"):  # perto_<altura>_<tamanho>_<conjuntos>: de tres quartos, de lado e por tras
+			var q := n.split("_")
+			var a: Array = []
+			for set_: String in "_".join(q.slice(3)).split("-"):
+				Wardrobe.worn = {"traje": "laca"}
+				for x in set_.split("+"):
+					Wardrobe.worn = Wardrobe.with(x if Wardrobe.ITEMS.has(x) else Wardrobe.ITEMS.keys().filter(func(k): return Wardrobe.ITEMS[k].get("code", "") == x)[0])
+				for turn in [0.5, 1.57, 3.5]:
+					a.append([Wardrobe.worn, "Idle", 0.3, turn])
+			await lineup(n.substr(0, 40), a, float(q[1]), float(q[2]))
+		if n.begins_with("solto_"):  # solto_<peca+peca+...>-<peca+...>: cada conjunto de frente, de costas e correndo
+			var a: Array = []
+			for set_: String in n.trim_prefix("solto_").split("-"):
+				var w := {"traje": "laca"}
+				Wardrobe.worn = w
+				for x in set_.split("+"):  # id ou codigo da prancha
+					var id: String = x if Wardrobe.ITEMS.has(x) else Wardrobe.ITEMS.keys().filter(func(k): return Wardrobe.ITEMS[k].get("code", "") == x)[0]
+					Wardrobe.worn = Wardrobe.with(id)
+				for q in [["Idle", 0.3, 0.35], ["Idle", 0.3, 3.5], ["Sprint", 0.25, 0.9]]:
+					a.append([Wardrobe.worn, q[0], q[1], q[2]])
+			await lineup(n.substr(0, 40), a, 0.92, 1.95 if a.size() < 7 else 2.3)
 		if n == "pecas":
 			var a: Array = []
 			for id in ["chapeu_palha", "gaviao", "sol_bronze", "raposa", "dentes_ferro", "corvo", "kabuto"]:
@@ -129,7 +150,7 @@ func run() -> void:
 				for t in vp.find_children("*", "Tailor", true, false):
 					t.free()
 			vp.queue_free()
-	want = Array(want).filter(func(n): return not n in ["pecas", "pecas_move", "costas", "amuletos", "trajes", "alfaiate"] and not n.begins_with("move_"))
+	want = Array(want).filter(func(n): return not n in ["pecas", "pecas_move", "costas", "amuletos", "trajes", "alfaiate"] and not n.begins_with("move_") and not n.begins_with("solto_") and not n.begins_with("perto_"))
 	if want.is_empty():
 		quit()
 		return

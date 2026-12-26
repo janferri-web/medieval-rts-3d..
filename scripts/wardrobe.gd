@@ -6,7 +6,10 @@ extends RefCounted
 
 const DIR := "res://assets/characters/trajes/"
 const START := "laca"  # a armadura com que ele nasce
-const SLOTS := ["traje", "cabeca", "rosto", "costas", "amuleto"]
+const SLOTS := ["traje", "tronco", "pernas", "cintura", "bracos", "pes", "cabeca", "rosto", "costas", "amuleto"]
+const HALVES := ["tronco", "pernas"]  # vestem no lugar do traje inteiro
+const LOOSE := ["tronco", "pernas", "cintura", "bracos", "pes"]  # pecas com malha propria
+const HALF := {"weight": 1.0, "armor": -0.17}  # a metade do corpo que ficou so de quimono
 const EVEN := 12.0  # peso da armadura de laca: com ele tudo fica como sempre foi
 const HEAVY := 24.0  # daqui para cima nao rola e nada mal
 const SPEED := Vector2(0.75, 1.15)
@@ -75,6 +78,68 @@ const WARES := {
 	"dente": {"slot": "amuleto", "name": "Dente de lobo", "price": 260, "parry": 0.08, "power": 0.93, "about": "Paciência de caçador: espera o bote e responde."},
 	"medalhao": {"slot": "amuleto", "name": "Medalhão do leão", "price": 340, "armor": 0.08, "coins": 0.75, "about": "Prata benzida. Guarda o corpo, não a bolsa."},
 	"moeda": {"slot": "amuleto", "name": "Moeda da sorte", "price": 240, "coins": 1.3, "armor": -0.08, "about": "O dinheiro vem até você. As lâminas também."},
+
+	# pecas soltas das pranchas (docs/catalogo/pecas), feitas por tools/trajes/pecas.py
+	"brisa_cais": {"code": "T01", "slot": "tronco", "name": "Brisa do Cais", "price": 90, "weight": 1.0, "armor": -0.16, "swim": 1.12},
+	"batedor": {"code": "T02", "slot": "tronco", "name": "Batedor", "price": 190, "weight": 3.0, "armor": -0.08, "stealth": 0.92},
+	"punho_brasa": {"code": "T03", "slot": "tronco", "name": "Punho de Brasa", "price": 210, "weight": 1.0, "armor": -0.17, "power": 1.08},
+	"vulto": {"code": "T04", "slot": "tronco", "name": "Vulto", "price": 260, "weight": 2.0, "armor": -0.12, "stealth": 0.85},
+	"linho_volga": {"code": "T05", "slot": "tronco", "name": "Linho do Volga", "price": 200, "weight": 2.0, "armor": -0.13, "coins": 1.1},
+	"garca_azul": {"code": "T06", "slot": "tronco", "name": "Garça Azul", "price": 320, "weight": 1.0, "armor": -0.16, "parry": 0.04},
+
+	"mare_baixa": {"code": "P01", "slot": "pernas", "name": "Maré Baixa", "price": 70, "weight": 1.0, "armor": -0.15, "swim": 1.12},
+	"trilha": {"code": "P02", "slot": "pernas", "name": "Trilha", "price": 150, "weight": 3.0, "armor": -0.06, "stealth": 0.95},
+	"arena": {"code": "P03", "slot": "pernas", "name": "Arena", "price": 180, "weight": 2.0, "armor": -0.12, "power": 1.05},
+	"passo_noturno": {"code": "P04", "slot": "pernas", "name": "Passo Noturno", "price": 220, "weight": 1.0, "armor": -0.13, "stealth": 0.88},
+	"caminho_volga": {"code": "P05", "slot": "pernas", "name": "Caminho do Volga", "price": 190, "weight": 3.0, "armor": -0.09, "coins": 1.08},
+	"asa_garca": {"code": "P06", "slot": "pernas", "name": "Asa de Garça", "price": 280, "weight": 2.0, "armor": -0.13, "parry": 0.03},
+	"companhia_livre": {"code": "P07", "slot": "pernas", "name": "Companhia Livre", "price": 230, "weight": 4.0, "armor": -0.03},
+	"corte_vinho": {"code": "P08", "slot": "pernas", "name": "Corte de Vinho", "price": 360, "weight": 4.0, "armor": -0.1, "coins": 1.15},
+	"vento_sul": {"code": "P09", "slot": "pernas", "name": "Vento Sul", "price": 60, "weight": 1.0, "armor": -0.16, "swim": 1.1},
+	"areia_indigo": {"code": "P10", "slot": "pernas", "name": "Areia e Índigo", "price": 210, "weight": 0.0, "armor": -0.14},
+	"telhados": {"code": "P11", "slot": "pernas", "name": "Telhados", "price": 260, "weight": 1.0, "armor": -0.13, "stealth": 0.9},
+	"praca_festa": {"code": "P12", "slot": "pernas", "name": "Praça em Festa", "price": 240, "weight": 2.0, "armor": -0.13, "coins": 1.12},
+	"caminho_sol": {"code": "P13", "slot": "pernas", "name": "Caminho do Sol", "price": 250, "weight": 2.0, "armor": -0.11, "power": 1.05},
+	"estocada": {"code": "P14", "slot": "pernas", "name": "Estocada", "price": 340, "weight": 2.0, "armor": -0.12, "parry": 0.05},
+	"jardim_bambu": {"code": "P15", "slot": "pernas", "name": "Jardim de Bambu", "price": 230, "weight": 1.0, "armor": -0.14, "stealth": 0.93},
+	"pele_serpente": {"code": "P16", "slot": "pernas", "name": "Pele de Serpente", "price": 380, "weight": 4.0, "armor": -0.03, "swim": 1.05},
+	"fio_ametista": {"code": "P17", "slot": "pernas", "name": "Fio de Ametista", "price": 420, "weight": 2.0, "armor": -0.12, "power": 1.08},
+	"serra_cinzas": {"code": "P18", "slot": "pernas", "name": "Serra de Cinzas", "price": 460, "weight": 3.0, "armor": -0.08, "parry": 0.04},
+
+	"no_marinheiro": {"code": "C01", "slot": "cintura", "name": "Nó de Marinheiro", "price": 60, "weight": 1.0, "swim": 1.1},
+	"cinto_caca": {"code": "C02", "slot": "cintura", "name": "Cinto de Caça", "price": 130, "weight": 2.0, "coins": 1.12},
+	"faixa_luta": {"code": "C03", "slot": "cintura", "name": "Faixa de Luta", "price": 120, "armor": -0.03, "power": 1.05},
+	"cinto_vulto": {"code": "C04", "slot": "cintura", "name": "Cinto do Vulto", "price": 170, "weight": 2.0, "armor": 0.04},
+	"tranca_volga": {"code": "C05", "slot": "cintura", "name": "Trança do Volga", "price": 140, "armor": -0.02, "coins": 1.1},
+	"mar_seda": {"code": "C06", "slot": "cintura", "name": "Mar de Seda", "price": 220, "parry": 0.04, "swim": 0.92},
+
+	"punhos_cais": {"code": "B01", "slot": "bracos", "name": "Punhos do Cais", "price": 50, "weight": 1.0, "armor": 0.02},
+	"bracais_caca": {"code": "B02", "slot": "bracos", "name": "Braçais de Caça", "price": 180, "weight": 2.0, "armor": 0.06},
+	"ataduras_luta": {"code": "B03", "slot": "bracos", "name": "Ataduras de Luta", "price": 160, "armor": -0.03, "power": 1.08},
+	"luvas_vulto": {"code": "B04", "slot": "bracos", "name": "Luvas do Vulto", "price": 190, "stealth": 0.92, "parry": -0.02},
+	"punhos_volga": {"code": "B05", "slot": "bracos", "name": "Punhos do Volga", "price": 130, "coins": 1.08, "power": 0.97},
+	"mangas_garca": {"code": "B06", "slot": "bracos", "name": "Mangas de Garça", "price": 230, "armor": -0.04, "parry": 0.05},
+
+	"corda_cais": {"code": "S01", "slot": "pes", "name": "Corda do Cais", "price": 40, "armor": -0.02, "swim": 1.08},
+	"botas_trilha": {"code": "S02", "slot": "pes", "name": "Botas de Trilha", "price": 140, "weight": 2.0, "armor": 0.04},
+	"sola_treino": {"code": "S03", "slot": "pes", "name": "Sola de Treino", "price": 120, "weight": -2.0, "armor": -0.03},
+	"passo_vulto": {"code": "S04", "slot": "pes", "name": "Passo do Vulto", "price": 240, "armor": -0.03, "stealth": 0.86},
+	"sapatilhas_rus": {"code": "S05", "slot": "pes", "name": "Sapatilhas da Rus", "price": 260, "weight": 1.0, "coins": 1.12},
+	"ondas_seda": {"code": "S06", "slot": "pes", "name": "Ondas de Seda", "price": 200, "parry": 0.04, "swim": 0.92},
+
+	"lenco_cais": {"code": "H01", "slot": "cabeca", "name": "Lenço do Cais", "price": 50, "armor": -0.02, "swim": 1.08},
+	"pluma_bosque": {"code": "H02", "slot": "cabeca", "name": "Pluma do Bosque", "price": 160, "armor": -0.03, "stealth": 0.9},
+	"faixa_brasa": {"code": "H03", "slot": "cabeca", "name": "Faixa da Brasa", "price": 90, "armor": -0.03, "power": 1.06},
+	"capuz_vulto": {"code": "H04", "slot": "cabeca", "name": "Capuz do Vulto", "price": 240, "stealth": 0.8, "parry": -0.05},
+	"gorro_volga": {"code": "H05", "slot": "cabeca", "name": "Gorro do Volga", "price": 130, "weight": 1.0, "armor": 0.03},
+	"bambu_garca": {"code": "H06", "slot": "cabeca", "name": "Bambu da Garça", "price": 260, "weight": 1.0, "armor": 0.05, "swim": 0.9},
+
+	"bruma_cais": {"code": "M01", "slot": "costas", "name": "Bruma do Cais", "price": 110, "weight": 1.0, "stealth": 0.9},
+	"folha_seca": {"code": "M02", "slot": "costas", "name": "Folha Seca", "price": 240, "weight": 2.0, "stealth": 0.78, "swim": 0.8},
+	"meia_capa": {"code": "M03", "slot": "costas", "name": "Meia-Capa Rubra", "price": 320, "weight": 2.0, "parry": 0.04},
+	"voo_noturno": {"code": "M04", "slot": "costas", "name": "Voo Noturno", "price": 420, "armor": -0.05, "stealth": 0.72, "swim": 0.8},
+	"bosque_volga": {"code": "M05", "slot": "costas", "name": "Bosque do Volga", "price": 340, "weight": 3.0, "armor": 0.05, "swim": 0.8},
+	"garca_luar": {"code": "M06", "slot": "costas", "name": "Garça ao Luar", "price": 480, "armor": -0.04, "parry": 0.06},
 }
 
 ## Paginas do catalogo de trajes, como nas pranchas.
@@ -126,7 +191,7 @@ static func unpack(d: Dictionary) -> void:
 		for s: Variant in d["worn"]:
 			var id := String(d["worn"][s])
 			if has(id) and ITEMS[id]["slot"] == s:
-				worn[String(s)] = id
+				worn = with(id)
 
 
 static func has(id: String) -> bool:
@@ -139,6 +204,8 @@ static func on(id: String) -> bool:
 
 ## O modelo ja chegou? (os trajes entram no jogo um a um)
 static func ready(id: String) -> bool:
+	if ITEMS[id]["slot"] in LOOSE:
+		return ResourceLoader.exists(Garments.PIECES + id + ".glb")
 	return ITEMS[id]["slot"] != "traje" and not ITEMS[id].has("set") or id == START or ResourceLoader.exists(DIR + id + ".glb")
 
 
@@ -155,31 +222,49 @@ static func wear(id: String) -> void:
 	if not has(id):
 		return
 	if not on(id):
-		worn[s] = id
+		worn = with(id)
 	elif s == "traje":
 		worn[s] = START
 	else:
 		worn.erase(s)
+		if not HALVES.any(func(h: String) -> bool: return worn.has(h)) and not worn.has("traje"):
+			worn["traje"] = START
 
 
 ## Como ele ficaria com esta peca no lugar da que usa.
 static func with(id: String) -> Dictionary:
 	var w := worn.duplicate()
-	w[ITEMS[id]["slot"]] = id
+	var s: String = ITEMS[id]["slot"]
+	w[s] = id
+	if s == "traje":
+		for h: String in HALVES:
+			w.erase(h)
+	elif s in HALVES:
+		w.erase("traje")
 	return w
+
+
+## Tudo o que conta no corpo: as pecas e, com pecas soltas, a metade que ficou de quimono.
+static func _all_on(w: Dictionary) -> Array:
+	var out := w.values().map(func(id: String) -> Dictionary: return ITEMS[id])
+	if not w.has("traje"):
+		for h: String in HALVES:
+			if not w.has(h):
+				out.append(HALF)
+	return out
 
 
 static func _sum(k: String, w: Dictionary) -> float:
 	var t := 0.0
-	for s: String in w:
-		t += float(ITEMS[w[s]].get(k, 0.0))
+	for d: Dictionary in _all_on(w):
+		t += float(d.get(k, 0.0))
 	return t
 
 
 static func _times(k: String, w: Dictionary) -> float:
 	var t := 1.0
-	for s: String in w:
-		t *= float(ITEMS[w[s]].get(k, 1.0))
+	for d: Dictionary in _all_on(w):
+		t *= float(d.get(k, 1.0))
 	return t
 
 
@@ -269,7 +354,7 @@ static func kind(id: String) -> String:
 	if d["slot"] == "traje":
 		var w: float = d["weight"]
 		return "Traje " + ("leve" if w < 10.0 else ("médio" if w < HEAVY else "pesado"))
-	return {"cabeca": "Cabeça", "rosto": "Rosto", "costas": "Costas", "amuleto": "Amuleto"}[d["slot"]] + ("" if effects(id) != "" else " · só visual")
+	return {"tronco": "Tronco", "pernas": "Pernas", "cintura": "Cintura", "bracos": "Braços", "pes": "Pés", "cabeca": "Cabeça", "rosto": "Rosto", "costas": "Costas", "amuleto": "Amuleto"}[d["slot"]] + ("" if effects(id) != "" else " · só visual")
 
 
 ## Medidores do conjunto inteiro (corpo todo, com o que mais estiver vestido).

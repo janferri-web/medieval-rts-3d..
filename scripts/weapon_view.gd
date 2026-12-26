@@ -68,7 +68,7 @@ static func raw(item: String) -> Node3D:
 	if FishSchool.SPECIES.has(item):
 		return FishSchool.model(item)
 	if Wardrobe.ITEMS.has(item):
-		return Garments.mannequin(item) if Wardrobe.ITEMS[item]["slot"] == "traje" else Garments.model(item)
+		return Garments.mannequin(item) if Wardrobe.ITEMS[item]["slot"] == "traje" or Garments.is_piece(item) else Garments.model(item)
 	if Goods.ITEMS.has(item):
 		return Goods.model(item)
 	if Arms.is_bow(item):

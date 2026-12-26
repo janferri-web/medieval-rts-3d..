@@ -97,7 +97,7 @@ func run() -> void:
 	game._on_button("use")
 	await process_frame
 	var m := game.shop
-	check("abre com as cinco abas", m.visible and s.cam.current and m.tabs.keys() == ["traje", "cabeca", "rosto", "costas", "amuleto"], m.tabs.keys())
+	check("abre com as dez abas", m.visible and s.cam.current and m.tabs.keys() == ["traje", "tronco", "pernas", "cintura", "bracos", "pes", "cabeca", "rosto", "costas", "amuleto"], m.tabs.keys())
 	var book := game.shop as TailorMenu
 	var seen := {}
 	var spill := []
@@ -117,6 +117,9 @@ func run() -> void:
 					spill.append("ficha " + id)
 			book.flip(1)
 	check("mostra todas as pecas", seen.size() == Wardrobe.WARES.size(), seen.size())
+	for b: Control in m.tabs.values():  # os nomes das abas cabem todos na folha
+		if b.position.x + b.size.x > book.tabs_row.size.x + 0.5 or book.tabs_row.position.x + book.tabs_row.size.x > book.bar.position.x + 0.5 or b.get_combined_minimum_size().x > b.size.x + 0.5:
+			spill.append("aba " + b.name)
 	check("nenhum texto fora do lugar", spill.is_empty(), spill)
 	Purse.coins = 100
 	check("sem moedas nao leva", not m.purchase("viajante") and not Wardrobe.has("viajante"))

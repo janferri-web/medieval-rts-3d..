@@ -966,11 +966,11 @@ func refresh() -> void:
 	var cloth: Dictionary = Wardrobe.ITEMS.get(picked, {})
 	var card := arm if arm else (stuff if stuff else cloth)
 	kind_l.text = Wardrobe.kind(picked) if cloth else card["kind"] if card else ABOUT[picked][0]
-	about_l.text = card["about"] if card else ABOUT[picked][1]
+	about_l.text = card.get("about", "") if card else ABOUT[picked][1]
 	if cloth:
 		name_l.text = cloth["name"]
 		var fx := Wardrobe.effects(picked)
-		about_l.text = cloth["about"] if fx == "" else fx
+		about_l.text = cloth.get("about", "") if fx == "" else fx
 		stats.rows = Wardrobe.rows(Wardrobe.with(picked))
 		var on := Wardrobe.on(picked)
 		act.text = "Vestindo" if on and picked == Wardrobe.START else ("Tirar" if on else "Vestir")

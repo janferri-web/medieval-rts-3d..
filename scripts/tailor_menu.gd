@@ -14,9 +14,9 @@ const CREAM := Color(0.96, 0.905, 0.82)
 const GOOD := Color(0.33, 0.37, 0.13)  # oliva: conversa com o ouro e o vinho
 const HARMS := Color(0.63, 0.19, 0.12)  # tijolo
 const TOP := 84.0  # altura do cabecalho da folha
-const PAGES := {"cabeca": "Elmos e Chapéus", "rosto": "Máscaras", "costas": "Para as Costas", "amuleto": "Amuletos"}
+const PAGES := {"tronco": "Tronco", "pernas": "Calças", "cintura": "Cintos e Faixas", "bracos": "Braços e Mãos", "pes": "Calçados", "cabeca": "Elmos e Chapéus", "rosto": "Máscaras", "costas": "Para as Costas", "amuleto": "Amuletos"}
 ## Enquadramento de cada aba: altura do olhar, altura que cabe na tela, giro do corpo.
-const FRAME := {"traje": Vector3(0.68, 2.62, 0.35), "cabeca": Vector3(1.36, 1.35, 0.45), "rosto": Vector3(1.4, 1.0, 0.3), "costas": Vector3(0.7, 2.7, 2.65), "amuleto": Vector3(0.86, 1.15, 0.35), "estandarte": Vector3(1.1, 3.15, 2.65)}
+const FRAME := {"traje": Vector3(0.68, 2.62, 0.35), "tronco": Vector3(1.05, 1.8, 0.35), "pernas": Vector3(0.52, 1.9, 0.4), "cintura": Vector3(0.84, 1.15, 0.3), "bracos": Vector3(0.95, 1.9, 0.5), "pes": Vector3(0.36, 1.6, 0.7), "cabeca": Vector3(1.36, 1.35, 0.45), "rosto": Vector3(1.4, 1.0, 0.3), "costas": Vector3(0.7, 2.7, 2.65), "amuleto": Vector3(0.86, 1.15, 0.35), "estandarte": Vector3(1.1, 3.15, 2.65), "bruma_cais": Vector3(0.98, 1.8, 0.4), "folha_seca": Vector3(0.98, 1.8, 0.4), "meia_capa": Vector3(0.98, 1.8, 0.4)}
 const FOV := 24.0
 ## Uma linha de cada colecao, embaixo do titulo.
 const MOTTO := {
@@ -31,6 +31,11 @@ const MOTTO := {
 	"Trajes de Viagem": "Estrada, rio e montanha.",
 	"Rotas da Rus": "Pelos rios largos, com carga ou sem.",
 	"Inverno da Rus": "O frio também é um inimigo.",
+	"Tronco": "Combine com a calça que quiser.",
+	"Calças": "Do cais à serra, cada barra tem a sua poeira.",
+	"Cintos e Faixas": "O que segura o resto no lugar.",
+	"Braços e Mãos": "Onde a luta começa.",
+	"Calçados": "O caminho se escolhe pelos pés.",
 	"Elmos e Chapéus": "A cabeça primeiro.",
 	"Máscaras": "Quem você quer ser hoje?",
 	"Para as Costas": "O que os outros veem quando você vai embora.",
@@ -39,6 +44,11 @@ const MOTTO := {
 }
 const HELLO := {
 	"traje": ["Entre. Folheie à vontade, prove sem pressa.", "Primeiro o corpo. O resto a gente enfeita."],
+	"tronco": ["Peça solta também veste bem. Combine.", "Respire fundo. Agora solte. Cabe."],
+	"pernas": ["Dobre o joelho. A costura aguenta.", "Calça curta não esconde pé lento."],
+	"cintura": ["Um bom nó já salvou muita gente.", "Aperte até lembrar da postura."],
+	"bracos": ["Mostre as mãos. Calos de espada, claro.", "Punho firme, tecido também."],
+	"pes": ["Limpe os pés antes de provar, por favor.", "Sapato bom ninguém escuta."],
 	"cabeca": ["Chapéu ou elmo? Depende de quem quer a sua cabeça.", "Meça duas vezes. Perca a cabeça nenhuma."],
 	"rosto": ["Em Veneza, todo mundo é outra pessoa.", "Uma máscara diz mais que um rosto."],
 	"costas": ["Vire-se. Isso. As costas também entram na sala.", "O caimento está nos ombros."],
@@ -154,7 +164,7 @@ func _lay() -> void:
 	sheet.size = Vector2(r - 14.0 - x, h - 28.0)
 	var w := sheet.size.x
 	tabs_row.position = Vector2(x + 78, 24)
-	tabs_row.size = Vector2(minf(w - 78 - 84, 640), 66)
+	tabs_row.size = Vector2(minf(w - 78 - 84, 860), 66)
 	bar.position = Vector2(x + w - 80, 24)
 	bar.size = Vector2(62, 62)
 	var fw := 262.0 + spare * 0.15
@@ -336,9 +346,10 @@ func _tabs() -> void:
 		c.queue_free()
 	tabs.clear()
 	for q: Array in TAILOR_TABS:
-		var b := _button(q[1], 21)
+		var b := _button(q[1], 19)
 		b.name = "Aba_" + q[0]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = title.get_string_size(q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 14.0  # folga igual entre os nomes
 		b.custom_minimum_size.y = 66
 		for s in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
@@ -740,9 +751,9 @@ func _process(delta: float) -> void:
 	purse_l.text = str(roundi(coins_shown))
 	if tabs.has(tab):  # o fio corre ate a aba aberta
 		var b: Control = tabs[tab]
-		var to := Vector2(tabs_row.position.x + b.position.x + 14.0, sheet.position.y + TOP - 3.0)
+		var to := Vector2(tabs_row.position.x + b.position.x + 5.0, sheet.position.y + TOP - 3.0)
 		tab_line.position = tab_line.position.lerp(to, 1.0 - exp(-delta * 14.0)) if tab_line.position.y > 1.0 else to
-		tab_line.size = Vector2(b.size.x - 28.0, 4)
+		tab_line.size = Vector2(b.size.x - 10.0, 4)
 
 
 # ------------------------------------------------------------------ desenhos
