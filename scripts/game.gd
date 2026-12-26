@@ -30,6 +30,7 @@ var near_horse: Horse
 var near_act := Callable()  # o que a mao faz aqui: dormir, interrogar
 var mission: NightHunt  # a historia em Rocca Bellavalle
 var fauna: Fauna  # os animais da mata
+var wanted: WantedScene  # Livro dos Procurados
 var smithy: Smithy  # a forja, onde houver uma
 var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
 var villagers := {}  # papel -> Villager
@@ -139,6 +140,7 @@ static func fresh() -> void:
 	Story.reset()
 	Quests.start()
 	Neighbors.reset()
+	Wanted.reset()
 	Tourney.reset()
 	FaunaLog.reset()
 
@@ -214,6 +216,7 @@ func snapshot() -> Dictionary:
 	d["story"] = Story.pack()
 	d["fauna"] = FaunaLog.pack()
 	d["vizinhos"] = Neighbors.pack()
+	d["procurados"] = Wanted.pack()
 	d["boss_down"] = boss_down
 	d["checkpoint"] = checkpoint
 	var got := {}
@@ -338,6 +341,9 @@ func _ready() -> void:
 		fauna = Fauna.new()
 		fauna.setup(self)
 		add_child(fauna)
+		wanted = WantedScene.new()
+		wanted.game = self
+		add_child(wanted)
 	elif valley and valley.get_script() == Valley:
 		var lake := LakeFish.new()
 		lake.game = self

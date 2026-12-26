@@ -78,11 +78,42 @@ func _wrap(text: String, px: int, color: Color) -> Label:
 	return l
 
 
+## Copia de bolso do Livro dos Procurados.
+func _wanted() -> void:
+	if inv.game.wanted == null or not (Wanted.opened or not Wanted.got.is_empty()):
+		return
+	var row := HBoxContainer.new()
+	row.name = "Procurados"
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_theme_constant_override("separation", 24)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_PASS
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
+	col.add_child(inv.label("Livro dos Procurados", 32, Inventory.PAPER, inv.title))
+	var t := Wanted.tracked
+	col.add_child(_wrap(("%s. %s" % [Wanted.CASES[t]["name"], Wanted.step(t)] if t != "" else "%d de 6 ordens registradas." % Wanted.count()) if Wanted.opened else "Você guardou um indício. Procure o quadro da prefeitura, sob a torre do relógio.", 21, Color(0.78, 0.84, 0.95)))
+	if Wanted.opened:
+		var b := Button.new()
+		b.name = "AbrirLivro"
+		b.text = "Abrir o livro"
+		b.custom_minimum_size = Vector2(230, 68)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		Inventory.dress(b, inv.bold, 22, "cheio")
+		b.pressed.connect(func():
+			inv.game._toggle_inventory()
+			inv.game.wanted.book.open("bolso"))
+		row.add_child(b)
+	list.add_child(row)
+
+
 func refresh() -> void:
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
 	list.add_child(_story())
+	_wanted()
 	for m: Array in Quests.board():
 		var box := PanelContainer.new()
 		box.mouse_filter = Control.MOUSE_FILTER_PASS

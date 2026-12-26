@@ -157,7 +157,7 @@ func step(delta: float) -> void:
 	held.visible = at > GRAB and at <= NOCK + 0.02
 	bow.arrow.visible = at > NOCK + 0.02
 	if at > NOCK + 0.1:
-		pull = minf(pull + delta / FULL, 1.0)
+		pull = minf(pull + delta / (FULL * Arms.stat(id, "draw")), 1.0)
 	bow.set_pull(smoothstep(0.0, 1.0, pull))
 
 

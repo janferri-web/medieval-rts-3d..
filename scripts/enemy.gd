@@ -308,7 +308,7 @@ func _ready() -> void:
 	var body: String = data.get("body", style)
 	samurai = Samurai.new()
 	samurai.model_path = "res://assets/characters/enemies/%s/%s.glb" % [body, body]
-	samurai.anims_path = "res://assets/animations/enemy_%s.res" % body
+	samurai.anims_path = "res://assets/animations/enemy_%s.res" % data.get("bones", body)
 	if data.has("moves"):
 		samurai.more_anims = "res://assets/animations/enemy_%s.res" % data["moves"]
 	if data.has("lib"):
@@ -872,7 +872,7 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		return
 	if limb_trail and _fighter_waits(to, delta):
 		return
-	var free := nav == null or nav.clear(global_position, player.global_position)
+	var free := _free_way(dist)
 	if free:
 		_face(to, delta)
 	if data.get("ghost", false) and blink_cd <= 0.0 and cooldown <= 0.0 and dist > 4.0 and attackers < MAX_ATTACKERS:
@@ -930,6 +930,11 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 			samurai.play(idle_anim, 0.25)
 		if limb_trail:
 			_step_with_anim(sep * 1.5)
+
+
+## Da para ir direto ate o jogador?
+func _free_way(_dist: float) -> bool:
+	return nav == null or nav.clear(global_position, player.global_position)
 
 
 func _pick_attack(dist: float) -> String:

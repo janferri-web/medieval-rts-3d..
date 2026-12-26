@@ -147,6 +147,7 @@ var waves: Array = []  # cortes de energia lancados (para testes)
 var hp := MAX_HP
 var attack_serial := 0  # muda a cada golpe (os inimigos usam para reagir)
 var counter_time := 0.0
+var slip_t := 0.0  # Contratempo: defesa atrasada, um instante sem atacar
 var crit_attack := false
 var sweep := 0.0  # contra-ataque da Katana da Serpente: alcanca todos neste raio
 var plunge_phase := 0
@@ -402,6 +403,7 @@ func _physics_process(delta: float) -> void:
 	roll_press = ROLL_WINDOW if state == State.AIR and buffered == "circle" and buffer_left >= BUFFER_TIME - delta else maxf(roll_press - delta, 0.0)
 	state_time += delta
 	counter_time = maxf(counter_time - delta, 0.0)
+	slip_t = maxf(slip_t - delta, 0.0)
 	if buffer_left > 0.0:
 		buffer_left -= delta
 		if buffer_left <= 0.0:
@@ -625,6 +627,8 @@ func _try_actions() -> bool:
 		return false
 	var running := loco_anim in ["Jog_Fwd", "Sprint"] and move_input.length() > 0.6
 	var sprinting := loco_anim == "Sprint" and move_input.length() > 0.6
+	if slip_t > 0.0 and buffered in ["square", "triangle"]:
+		return false
 	if _take("square"):
 		_open_square(running)
 		return true
@@ -2007,7 +2011,7 @@ func _state_block(delta: float) -> void:
 	# segura a pose de defesa enquanto o botao estiver apertado
 	if held and samurai.anim.assigned_animation == "Sword_Block" and samurai.anim.current_animation_position > 0.45:
 		samurai.anim.seek(0.42, true)
-	if state_time > 0.12 and _take("square"):
+	if state_time > 0.12 and slip_t <= 0.0 and _take("square"):
 		_open_square()
 		return
 	if not held and state_time > 0.3:
@@ -2107,6 +2111,7 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.25, 0) + from.normalized() * 0.4, Color(1.0, 0.75, 0.4), 1.2)
 		velocity = -from.normalized() * (4.0 if knock else 2.5)
 		state_time = minf(state_time, 0.3)
+		slip_t = Arms.stat(Arms.wielded, "slip", 0.0)
 		_set_hp(hp - damage * maxf(wear, 0.15 if knock else (0.08 if not armed() else 0.0)))  # golpe pesado ainda machuca um pouco
 		if hp <= 0.0:
 			_die()
@@ -2871,7 +2876,7 @@ func wear_edge() -> void:
 
 ## Entrega o golpe ao alvo; se ele defender, a espada quica.
 func _deliver(t: Node, dir: Vector3, power: float) -> void:
-	var p := power * (2.0 if crit_attack else 1.0) * _force(t, dir)
+	var p := power * (2.0 * Arms.stat(Arms.wielded, "riposte") if crit_attack else 1.0) * _force(t, dir)
 	if t.hit(dir, p):
 		_on_hit(t, p)
 	else:

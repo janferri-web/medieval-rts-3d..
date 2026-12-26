@@ -34,8 +34,12 @@ const ITEMS := {
 	"tetsubo": {"name": "Tetsubo", "kind": "Impacto", "power": 1.9, "pace": 0.76, "reach": 0.96, "carry": "costas", "blunt": true, "crush": 2.4, "price": 1000, "about": "Clava de ferro com cravos. Lenta, mas nada fica de pé."},
 	"naginata": {"name": "Naginata", "kind": "Haste", "power": 1.25, "pace": 0.9, "reach": 1.32, "carry": "costas", "price": 720, "trail": [Vector3(-0.62, 0.0, 0), Vector3(-1.07, 0.1, 0)], "about": "Lâmina curva na ponta de uma haste: ninguém chega perto."},
 	LANCE: {"name": "Lança de cavaleiro", "kind": "Montaria", "mount": true, "price": 260, "about": "Usada só a cavalo: estocada e carga com a força do galope."},
+	# riposte: quanto o primeiro golpe depois de aparar pesa a mais; slip: s preso se a defesa veio tarde
+	"contratempo": {"name": "Katana Contratempo", "kind": "Espada", "power": 1.06, "pace": 1.02, "reach": 0.73, "carry": "bainha_sino", "riposte": 1.35, "slip": 0.4, "about": "Era de Ren. Apare na hora certa e o primeiro contra-ataque sai mais forte. Defesa atrasada custa um instante parado."},
 	BOW: {"name": "Arco de bambu", "kind": "Arco", "bow": true, "power": 0.8, "pace": 1.0, "about": "Simples e leve. Segure Quadrado para puxar e solte."},
 	LONG_BOW: {"name": "Arco de laca", "kind": "Arco", "bow": true, "power": 1.2, "pace": 0.92, "price": 450, "about": "Mais alto e mais duro: a flecha chega com muito mais força."},
+	# steady: parado, a mira anda mais devagar; draw: tempo a mais para puxar
+	"arco_coruja": {"name": "Arco da Coruja", "kind": "Arco", "bow": true, "power": 1.12, "pace": 0.86, "draw": 1.3, "steady": 0.55, "about": "Era de Vera. Parado, a mira fica firme. A corda demora um pouco mais."},
 }
 const HEAVY := ["Machado", "Impacto"]  # seguem os golpes de machado
 const ARROWS_MAX := 40

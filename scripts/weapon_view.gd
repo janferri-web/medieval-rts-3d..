@@ -11,7 +11,7 @@ const POSE := {
 	"katana": Vector3(12, 0, -52), "machado_do_leao": Vector3(6, -14, -28), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
 	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0), "perola_deusa_aguas": Vector3(20, 35, 0), "mascara_serpente": Vector3(6, -28, 0), "katana_serpente": Vector3(8, 0, -52), "guarda_vila": Vector3(62, 18, 0),
 	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixe": Vector3(8, 68, 0),
-	"katana_treino": Vector3(8, 0, -52), "voz_do_sino": Vector3(8, 0, -52),
+	"katana_treino": Vector3(8, 0, -52), "voz_do_sino": Vector3(8, 0, -52), "contratempo": Vector3(8, 0, -52),
 	"bokken": Vector3(8, 0, -52), "espada_curta": Vector3(8, 0, -48), "adaga": Vector3(8, 0, -46), "sabre": Vector3(8, 0, -50), "nodachi": Vector3(8, 0, -52), "crepusculo": Vector3(8, 0, -50),
 	"machado_guerra": Vector3(6, -14, -28), "tetsubo": Vector3(8, 0, -42), "naginata": Vector3(8, 0, -48), "yari": Vector3(10, 30, -48), "yumi": Vector3(8, 72, -28), "arco_longo": Vector3(8, 72, -28),
 	"caca": Vector3(4, -16, -9), "montante": Vector3(10, 25, -48), "maca_guerra": Vector3(8, 20, -35), "flechas": Vector3(10, 20, 48),

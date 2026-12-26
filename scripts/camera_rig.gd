@@ -115,6 +115,8 @@ func _process(delta: float) -> void:
 	if controls and controls.camera_drag != Vector2.ZERO:
 		_calm = 0.0
 		var fine := SENSITIVITY * (1.0 - 0.5 * _aim)
+		if shoulder and target is Player and target.velocity.length() < 0.3:  # Arco da Coruja: parado, a mira anda devagar
+			fine *= Arms.stat(Arms.bow, "steady")
 		yaw -= controls.camera_drag.x * fine
 		pitch = clampf(pitch - controls.camera_drag.y * fine, -1.1, 0.35)
 		controls.camera_drag = Vector2.ZERO

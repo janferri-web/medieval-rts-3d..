@@ -233,7 +233,7 @@ func set_arm(id: String) -> void:
 	if katana != sword and katana.get_parent():
 		katana.get_parent().remove_child(katana)
 	arm = id
-	_own_sheath(id == "voz_do_sino")
+	_own_sheath(id if Arms.ITEMS.get(id, {}).get("carry", "") == "bainha_sino" else "")
 	katana = sword
 	set_sword_in_hand(false)  # a katana vai para a bainha
 	if id != Arms.KATANA:
@@ -246,14 +246,16 @@ func set_arm(id: String) -> void:
 
 ## A Voz do Sino tem bainha propria, no lado direito do cinto (a esquerda e da
 ## katana de sempre).
-func _own_sheath(on: bool) -> void:
-	if on == (bell_sheath != null):
-		return
-	if not on:
+func _own_sheath(id: String) -> void:
+	if bell_sheath != null:
+		if bell_sheath.get_meta("arma") == id:
+			return
 		bell_sheath.queue_free()
 		bell_sheath = null
+	if id == "":
 		return
-	bell_sheath = Armory.bell_sheath()
+	bell_sheath = Armory.bell_sheath(id)
+	bell_sheath.set_meta("arma", id)
 	bell_sheath.layers |= 2
 	hip_slot.add_child(bell_sheath)
 	var sb := sheath_basis()

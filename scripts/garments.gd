@@ -555,7 +555,7 @@ static func mannequin(id: String) -> Node3D:
 static func material(kind: String) -> Material:
 	if _mats.has(kind):
 		return _mats[kind]
-	if not kind in ["pano", "chapa", "laca", "porcelana", "palha"]:
+	if not kind in ["pano", "chapa", "laca", "porcelana", "palha", "papel"]:
 		return SmithyProps.material(kind)
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
@@ -577,6 +577,10 @@ static func material(kind: String) -> Material:
 		"porcelana":
 			m.albedo_texture = null
 			m.roughness = 0.3
+		"papel":
+			m.albedo_texture = null
+			m.roughness = 0.92
+			m.metallic_specular = 0.2
 	_mats[kind] = m
 	return m
 
@@ -653,6 +657,7 @@ static func model(id: String) -> MeshInstance3D:
 			"faixa": _band(p)
 			"mascara_veneza": _venice(p)
 			"mascara_oni": _oni(p)
+			"mascara_copista": _copyist(p)
 			"estandarte": _banner(p, cloak)
 			"capa": _cape(p, cloak, 0.98, Color(0.2, 0.235, 0.13), 1.0)
 			"manto_lobo": _wolf(p, cloak)
@@ -956,6 +961,33 @@ static func _venice(p: SmithyProps.Piece) -> void:
 	sheet(p, "porcelana", 110, 56, shape, tone, MID)
 	for s: float in [-1.0, 1.0]:
 		p.tube("pano", [Vector3(s * 0.085, 1.65, 0.03), Vector3(s * 0.09, 1.66, -0.02), Vector3(s * 0.06, 1.665, -0.09), Vector3(0, 1.665, -0.112)], [0.003, 0.003, 0.003, 0.003], Color(0.3, 0.04, 0.05), 5)
+
+
+## Mascara do Copista: rosto liso inteiro, um risco vermelho de cima a baixo.
+static func _copyist(p: SmithyProps.Piece) -> void:
+	var bone := Color(0.72, 0.67, 0.55)
+	const LOW := 1.512
+	const TOP := 1.706
+	var shape := func(u: float, v: float) -> Vector3:
+		var y := lerpf(LOW, TOP, v)
+		var half := 0.083 * sqrt(clampf(1.0 - pow(absf((y - 1.62) / 0.116), 2.6), 0.0, 1.0)) + 0.004
+		var x := (u - 0.5) * 2.0 * half
+		if _eye(x, y, 0.0165, 0.0062) < 1.0:
+			return Vector3.INF
+		return _on_face(x, y, 0.012 + 0.013 * _bump(x, y, 0, 1.602, 0.013, 0.024) + 0.004 * _bump(absf(x), y, 0.035, 1.655, 0.03, 0.01))
+	var tone := func(u: float, v: float) -> Color:
+		var y := lerpf(LOW, TOP, v)
+		var x := (u - 0.5) * 2.0 * (0.083 * sqrt(clampf(1.0 - pow(absf((y - 1.62) / 0.116), 2.6), 0.0, 1.0)) + 0.004)
+		if absf(x - 0.0015 * sin(y * 90.0)) < 0.0048:
+			return Color(0.42, 0.02, 0.022)
+		if v < 0.03 or v > 0.97 or u < 0.025 or u > 0.975 or _eye(x, y, 0.0165, 0.0062) < 1.35:
+			return bone.darkened(0.55)
+		return bone * (0.95 + 0.05 * sin(x * 160.0) * sin(y * 130.0))
+	sheet(p, "papel", 96, 90, shape, tone, MID)
+	for s: float in [-1.0, 1.0]:  # laco preto atras
+		p.tube("pano", [Vector3(s * 0.082, 1.65, 0.03), Vector3(s * 0.09, 1.66, -0.02), Vector3(s * 0.06, 1.665, -0.09), Vector3(0, 1.665, -0.114)], [0.0035, 0.0035, 0.0035, 0.0035], Color(0.02, 0.02, 0.022), 5)
+		p.tube("pano", [Vector3(0, 1.665, -0.116), Vector3(s * 0.03, 1.682, -0.125), Vector3(s * 0.034, 1.655, -0.128), Vector3(0, 1.663, -0.118)], [0.0035, 0.005, 0.005, 0.0035], Color(0.02, 0.02, 0.022), 5)
+		p.tube("pano", [Vector3(0, 1.662, -0.118), Vector3(s * 0.014, 1.61, -0.13), Vector3(s * 0.022, 1.56, -0.127)], [0.0035, 0.004, 0.002], Color(0.02, 0.02, 0.022), 5)
 
 
 ## Demonio vermelho: testa franzida, chifres, dentes e presas.

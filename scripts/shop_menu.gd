@@ -396,7 +396,7 @@ func _stock(id: String) -> Array:
 	if id == "mantimentos":
 		return MARKET
 	if keeper is TailorShop:
-		return Wardrobe.ITEMS.keys().filter(func(g: String): return Wardrobe.ITEMS[g]["slot"] == id and (not Wardrobe.ITEMS[g].has("set") or Wardrobe.has(g)))
+		return Wardrobe.ITEMS.keys().filter(func(g: String): return Wardrobe.ITEMS[g]["slot"] == id and not Wardrobe.ITEMS[g].has("only") and (not Wardrobe.ITEMS[g].has("set") or Wardrobe.has(g)))
 	if RACK.has(id):
 		return RACK[id]
 	if id == "caca":

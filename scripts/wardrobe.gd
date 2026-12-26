@@ -156,6 +156,13 @@ const BOOK := [
 	["Rotas da Rus", ["peregrino", "cacador_marta", "mercador_volga"]],
 	["Inverno da Rus", ["lenhador", "mensageiro_neve", "boiardo"]],
 ]
+## Premios do Livro dos Procurados: nao se vendem; so a guarda entrega.
+const PRIZES := {
+	"no_cais": {"only": true, "slot": "cintura", "name": "Nó do Cais", "price": 0, "weight": 1.0, "swim": 1.1, "about": "Índigo, com um fio cor de cobre na trança."},
+	"fita_rubra": {"only": true, "slot": "cintura", "name": "Fita Rubra", "price": 0, "about": "Escarlate e curta, com duas pontas desiguais."},
+	"capa_portao": {"only": true, "slot": "costas", "name": "Meia-capa do Portão", "price": 0, "weight": 2.0, "parry": 0.04, "about": "Azul, sem brasão. O fecho de bronze foi consertado."},
+	"mascara_copista": {"only": true, "slot": "rosto", "name": "Máscara do Copista", "price": 0, "about": "Marfim fosco, um traço vermelho e laço preto."},
+}
 const HELM := "_elmo"  # o elmo que vem com a armadura: peca separada, no lugar da cabeca
 
 static var ITEMS := _all()
@@ -166,6 +173,7 @@ static var worn := {"traje": START}
 ## As pecas da loja mais o elmo de cada armadura.
 static func _all() -> Dictionary:
 	var out := WARES.duplicate()
+	out.merge(PRIZES)
 	for id: String in WARES:
 		if WARES[id].has("helm"):
 			out[id + HELM] = {"slot": "cabeca", "name": WARES[id]["helm"], "price": 0, "set": id, "armor": 0.04, "weight": 2.0, "about": "Faz par com o traje %s." % WARES[id]["name"]}

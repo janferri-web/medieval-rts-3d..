@@ -840,7 +840,7 @@ func _watch(e: Enemy) -> void:
 
 ## Cada inimigo tem o seu banco de vozes. kind: attack, alert, pain, death, idle.
 func _voice(e: Enemy, kind: String, db := 0.0) -> AudioStreamPlayer3D:
-	if e is Duelist:  # gente da vila: so pano, pes e aco; nada de gemido de morto
+	if e is Duelist or e is WantedTarget:  # gente da vila: so pano, pes e aco; nada de gemido de morto
 		return null
 	var id: String = VOICE.get(e.style, "ronin") + "_" + kind
 	if not Sfx.SOUNDS.has(id):
