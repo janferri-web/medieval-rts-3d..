@@ -16,8 +16,8 @@ uniform sampler2D orm : filter_linear_mipmap;
 uniform sampler2D bump : hint_normal, filter_linear_mipmap;
 varying vec3 at;
 const float HAND = 0.505;
-const float EYES = 1.612;
-const float MOUTH = 1.555;
+const float EYES = 1.627;
+const float MOUTH = 1.567;
 void vertex() { at = vec3(UV2, COLOR.r - 0.5); }  // lugar de cada ponto no corpo parado (ver _still)
 void fragment() {
 	vec3 c = texture(albedo, UV).rgb;
@@ -30,7 +30,7 @@ void fragment() {
 	float sash = smoothstep(0.98, 1.0, at.y) * (1.0 - smoothstep(1.12, 1.14, at.y));
 	// no rosto so ficam os olhos, as sobrancelhas e a boca: o resto e pele lisa
 	float soft = dot(textureLod(albedo, UV, 4.5).rgb, vec3(0.3, 0.55, 0.15));
-	float keep = max(exp(-pow((abs(at.x) - 0.032) / 0.02, 4.0) - pow((at.y - EYES) / 0.0105, 4.0)), exp(-pow(at.x / 0.026, 4.0) - pow((at.y - MOUTH) / 0.012, 4.0)));
+	float keep = max(exp(-pow((abs(at.x) - 0.032) / 0.02, 4.0) - pow((at.y - EYES) / 0.013, 4.0)), exp(-pow(at.x / 0.026, 4.0) - pow((at.y - MOUTH) / 0.012, 4.0)));
 	float fg = mix(max(g, max(soft, 0.5)), g, keep);
 	float bare = max(hand, face);
 	float foot = 1.0 - smoothstep(0.1, 0.14, at.y);
@@ -43,6 +43,9 @@ void fragment() {
 	skin = mix(skin, vec3(0.42, 0.13, 0.11), exp(-pow(at.x / 0.022, 4.0) - pow((at.y - MOUTH) / 0.008, 4.0)) * (1.0 - smoothstep(0.3, 0.55, g)));
 	float cheek = exp(-pow((abs(at.x) - 0.045) / 0.022, 2.0) - pow((at.y - 1.585) / 0.022, 2.0)) * face;
 	skin = mix(skin, skin * vec3(1.12, 0.74, 0.68), cheek);
+	float ax = abs(at.x);
+	float brow = exp(-pow((ax - 0.034) / 0.018, 4.0) - pow((at.y - 1.651 + pow(abs(ax - 0.03) * 9.0, 2.0) * 0.12) / 0.0038, 2.0)) * oval;
+	skin = mix(skin, vec3(0.16, 0.08, 0.05), brow * 0.75);
 	vec3 hair = vec3(0.05, 0.022, 0.014) + min(g, 0.24) * vec3(0.5, 0.26, 0.16);
 	vec3 o = mix(wool, skin, clamp(max(bare, foot * 0.8), 0.0, 1.0));
 	o = mix(o, hair, max(smoothstep(1.46, 1.5, at.y), (1.0 - smoothstep(-0.12, -0.1, at.z)) * step(at.y, 1.46) * (1.0 - hand) * (1.0 - smoothstep(0.1, 0.16, g))) * (1.0 - bare));

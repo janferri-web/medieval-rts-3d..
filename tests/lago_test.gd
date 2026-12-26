@@ -31,6 +31,15 @@ func _initialize() -> void:
 				wet = wet and q.y < Valley.LAKE.y - 0.4 and q.y > g.valley.ground(q.x, q.z) + 0.2
 	bad += check.call(lake.schools[0].visible and p.is_swimming(), "nadando no lago")
 	bad += check.call(wet, "peixes sempre dentro da agua")
+	var shy: Node3D = null  # vai ate o peixe mais perto e olha para ele
+	for s in lake.schools:
+		for f in s.fishes:
+			if shy == null or f.global_position.distance_to(p.global_position) < shy.global_position.distance_to(p.global_position):
+				shy = f
+	var side := (shy.global_position - p.global_position) * Vector3(1, 0, 1)
+	p.global_position = shy.global_position - side.normalized() * 1.6 - Vector3.UP * 1.0
+	p.facing = atan2(side.x, side.z)
+	await physics_frame
 	bad += check.call(p.fishing.fish_near(), "ha peixe para mirar")
 	g.controls.press("square")
 	g.controls.held["square"] = true

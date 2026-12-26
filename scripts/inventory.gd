@@ -288,6 +288,7 @@ func _ready() -> void:
 	pages = {"itens": _items(), "estilo": styles, "golpes": _moves(), "ajustes": _settings()}
 	if game.valley:
 		pages["salvar"] = _saving()
+		pages["missoes"] = QuestPage.new(self)
 	for p: Control in pages.values():
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		room.add_child(p)
@@ -353,6 +354,7 @@ func _header() -> Control:
 	var tabs := TABS.duplicate()
 	if game.valley:
 		tabs.append(["salvar", "Salvar"])
+		tabs.insert(1, ["missoes", "Missões"])
 	for t: Array in tabs:
 		var b := Button.new()
 		b.name = "Aba_" + t[0]
@@ -910,6 +912,8 @@ func show_tab(id: String) -> void:
 	scene.set_shader_parameter("quiet", 0.0 if id in ["itens", "estilo"] else 1.0)
 	piece.fingers.clear()
 	body_finger = -1
+	if id == "missoes":
+		(pages[id] as QuestPage).refresh()
 	if id == "salvar":
 		_show_save("")
 	if id == "estilo":

@@ -66,7 +66,7 @@ func run() -> void:
 	p.hurt.connect(func(r): results.append(r))
 
 	# --- 5 estilos existem e surgem do chao
-	var styles := Enemy.STYLES.keys().filter(func(k): return k not in ["pranteadora", "conselheiro", "aranha", "filhote"])  # deles cuidam weeper_test e conselheiro_test
+	var styles := Enemy.STYLES.keys().filter(func(k): return k not in ["pranteadora", "conselheiro", "aranha"] and not Enemy.STYLES[k].has("hidden"))  # deles cuidam weeper_test e conselheiro_test
 	check(styles.size() >= 6, "%d estilos de inimigo: %s" % [styles.size(), str(styles)])
 	await place(Vector3(0, 0, -4), 0.0)
 	var xs := [-4.9, -3.5, -2.1, -0.7, 0.7, 2.1, 3.5, 4.9]

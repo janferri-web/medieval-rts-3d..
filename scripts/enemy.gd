@@ -10,6 +10,7 @@ signal slammed(pos: Vector3)
 signal enraged(enemy: Enemy)
 signal healed(enemy: Enemy, amount: float)
 signal scared(enemy: Enemy)  # a Pranteadora virou de repente
+signal yielded(enemy: Enemy)  # luta combinada: rendeu-se
 signal woke(enemy: Enemy)  # percebeu o jogador (so no mapa)
 
 enum State { SPAWN, IDLE, CHASE, ATTACK, RECOVER, BLOCK, HIT, STAGGER, DOWN, GETUP, DODGE, DEAD, BLINK, DRINK, CYCLONE, SCARE }
@@ -73,6 +74,19 @@ const STYLES := {
 	"filhote": {"name": "Filhote", "hp": 15.0, "speed": 3.0, "block": 0.0, "dodge": 0.0,
 		"attacks": ["pulinho"], "cooldown": 2.4, "scale": 0.3, "weapon": 1.0, "armor": 0.0, "flesh": true, "spider": true, "size": 0.085,
 		"small": true, "hidden": true},
+	# Lutas combinadas na arena (Training): o mestre de maos vazias, o mestre com a
+	# espada de madeira e o desafiante. Rendem-se em vez de morrer.
+	"mestre": {"name": "Mestre", "body": "conselheiro", "dress": "mestre", "hp": 130.0, "speed": 2.2, "block": 0.25, "dodge": 0.25,
+		"attacks": ["jab", "dois_socos", "gancho", "chapa", "rasteira"],
+		"cooldown": 1.2, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.4, "armor": 0.0,
+		"fighter": true, "weapon_path": "", "near": 1.9, "hidden": true,
+		"idle": "Ginga", "rest": "Idle_FoldArms", "block_anim": "Socos"},
+	"mestre_espada": {"name": "Mestre", "body": "conselheiro", "dress": "mestre", "moves": "general", "arm": "bokken", "hp": 190.0, "speed": 2.0, "block": 0.4, "dodge": 0.15,
+		"attacks": ["slash", "slash2", "heavy"], "cooldown": 1.3, "scale": 1.0, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 1.3, "armor": 0.0, "weapon_path": "", "hidden": true},
+	"desafiante": {"name": "Desafiante", "body": "general", "arm": "crepusculo", "hp": 260.0, "speed": 2.1, "block": 0.4, "dodge": 0.1,
+		"attacks": ["slash", "slash2", "heavy", "combo", "dash"], "cooldown": 1.2, "scale": 1.06, "weapon": 1.0,
+		"gait": "Walk", "gait_speed": 1.2, "armor": 1.2, "weapon_path": "", "hidden": true},
 }
 ## Pranteadora: distancia que a desperta e tempos do susto (s).
 const SCARE_AT := 1.8
@@ -220,6 +234,9 @@ var weeping := false  # Pranteadora ajoelhada, antes do susto
 var scare_from := 0.0
 var keep_fighting := false  # chefe com o portao fechado: nunca desiste
 var asleep := false
+var sparring := false  # luta combinada: rende-se em vez de morrer
+var drill := ""  # treino: "hit" so apanha, "guard" so ataca, "fim" acabou
+var soft := 1.0  # quanto do dano ele poe no golpe
 var home := Vector3.ZERO
 var home_facing := 0.0
 var patrol := []  # pontos da ronda
@@ -252,9 +269,12 @@ func _ready() -> void:
 	collision_layer = 4  # camada dos inimigos
 	collision_mask = 1 | 4 | Horse.LAYER
 	floor_snap_length = 0.3
+	var body: String = data.get("body", style)
 	samurai = Samurai.new()
-	samurai.model_path = "res://assets/characters/enemies/%s/%s.glb" % [style, style]
-	samurai.anims_path = "res://assets/animations/enemy_%s.res" % style
+	samurai.model_path = "res://assets/characters/enemies/%s/%s.glb" % [body, body]
+	samurai.anims_path = "res://assets/animations/enemy_%s.res" % body
+	if data.has("moves"):
+		samurai.more_anims = "res://assets/animations/enemy_%s.res" % data["moves"]
 	samurai.with_sheath = false  # inimigos andam com a espada na mao
 	samurai.weapon_scale = data["weapon"]
 	if data.has("weapon_path"):
@@ -270,6 +290,11 @@ func _ready() -> void:
 		else:
 			samurai.weapon_rot = Basis(Vector3.UP, PI)
 	add_child(samurai)
+	if data.has("dress"):
+		Villager.dress(samurai, data["dress"])
+	if data.has("arm"):
+		samurai.set_arm(data["arm"])
+		samurai.set_sword_in_hand(true)
 	_build_bar()
 	if data.get("fighter", false):
 		limb_trail = SwordTrail.new()
@@ -704,6 +729,13 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 		return
 	if state == State.GETUP:
 		return  # acabou de acordar deitado: primeiro levanta
+	if drill in ["hit", "fim"]:
+		_brake(delta)
+		_face(to, delta, 5.0)
+		if state != State.IDLE:
+			_set_state(State.IDLE)
+			samurai.play(rest_anim if drill == "fim" else idle_anim, 0.3)
+		return
 	if not _player_alive():
 		_brake(delta)
 		if state != State.IDLE:
@@ -775,6 +807,8 @@ func _think(to: Vector3, dist: float, delta: float) -> void:
 func _pick_attack(dist: float) -> String:
 	var options: Array = []
 	for id in data["attacks"]:
+		if drill == "guard" and id in ["rasteira", "chapa", "heavy"]:
+			continue  # treino de defesa: so golpes que a guarda segura
 		var a: Dictionary = ATTACKS[id]
 		var rng: float = float(a.get("range", a["reach"])) * float(data["scale"])
 		if dist <= rng and (id != "dash" or dist > 2.2) and dist >= float(a.get("min", 0.0)):
@@ -912,7 +946,7 @@ func _try_hit_player(a: Dictionary) -> void:
 	if absf(player.global_position.y - global_position.y) > 1.4:
 		return
 	attack_hit_done = true
-	var result: String = player.take_hit(self, float(a["damage"]), bool(a["knock"]), a.has("unblock"))
+	var result: String = player.take_hit(self, float(a["damage"]) * soft, bool(a["knock"]) and drill == "", a.has("unblock"))
 	last_hit_result = result
 	if result == "parried":
 		stagger(1.6)
@@ -940,6 +974,8 @@ func _shockwave(a: Dictionary) -> void:
 
 ## O jogador comecou um golpe perto: defende ou desvia (uma vez por golpe).
 func _react_to_player() -> void:
+	if drill != "":
+		return
 	if not _player_alive() or not "attack_serial" in player:
 		return
 	if player.attack_serial == last_player_attack:
@@ -1001,7 +1037,7 @@ func contains(p: Vector3, margin := 0.06) -> bool:
 
 ## Golpe do jogador. Devolve false se foi defendido.
 func hit(from_dir: Vector3, power: float) -> bool:
-	if state in [State.SPAWN, State.DEAD, State.BLINK]:
+	if drill == "fim" or state in [State.SPAWN, State.DEAD, State.BLINK]:
 		return false
 	var dir := Vector3(from_dir.x, 0, from_dir.z).normalized()
 	if state == State.SCARE:
@@ -1048,7 +1084,7 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	var heavy: bool = data.get("heavy", false)
 	if power >= float(data.get("down_power", 2.2)) and power >= armor:
 		_knockdown(dir)
-	elif limb_trail and dodge_chance > 0.0 and combo_hits >= 2 and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
+	elif limb_trail and drill == "" and dodge_chance > 0.0 and combo_hits >= 2 and evade_cd <= 0.0 and state not in [State.STAGGER, State.DOWN, State.GETUP, State.ATTACK]:
 		_start_duck()  # nao fica preso no combo: escapa por baixo do proximo corte
 	elif power >= armor or state != State.ATTACK:
 		_set_state(State.HIT)
@@ -1060,8 +1096,30 @@ func hit(from_dir: Vector3, power: float) -> bool:
 	return true
 
 
+## Treino: o que ele faz enquanto o samurai pratica ("" = luta de verdade).
+func set_drill(kind: String) -> void:
+	drill = kind
+	sparring = false
+	dodge_chance = data["dodge"] if kind == "" else 0.0
+	guard = 0.0
+	cooldown = 0.8
+	if state in [State.ATTACK, State.BLOCK, State.IDLE, State.CHASE, State.RECOVER, State.DODGE]:
+		_set_state(State.IDLE)
+		samurai.play(rest_anim if kind == "fim" else idle_anim, 0.3)
+
+
 func _damage(amount: float) -> void:
 	wake()
+	if drill != "":
+		damaged.emit(self, amount)
+		return
+	if sparring and hp - amount < max_hp * 0.08:
+		hp = max_hp * 0.08
+		damaged.emit(self, amount)
+		sparring = false
+		set_drill("fim")
+		yielded.emit(self)
+		return
 	hp = maxf(hp - amount, 0.0)
 	damaged.emit(self, amount)
 	if data.get("enrage", data.get("heavy", false)) and not enrage and hp > 0.0 and hp < max_hp * 0.5:
