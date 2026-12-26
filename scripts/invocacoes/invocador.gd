@@ -5,10 +5,10 @@ extends Node
 
 const REACH := [4.2, 3.5]  # ela sai do chao a esta distancia; a menor, so se faltar espaco
 
-## Como o jogador ganha as invocacoes ainda vai ser decidido. Ate la, a Sucuri
-## e a Mamba-negra vem com ele; quando houver a conquista, basta esta lista
+## Como o jogador ganha as invocacoes ainda vai ser decidido. Ate la, as tres
+## cobras vem com ele; quando houver a conquista, basta esta lista
 ## comecar vazia (e entrar no jogo salvo).
-static var known: Array[String] = ["sucuri", "mamba"]
+static var known: Array[String] = ["sucuri", "mamba", "coral"]
 
 var game: Game
 var chosen := "sucuri"
@@ -176,7 +176,31 @@ static func spot(p: Player) -> Dictionary:
 	return {}
 
 
+## Ela mergulha uns metros para a frente ao sair: tem que haver chao ate la, senao
+## cai do cais (e, voltando para junto dele, cairia de novo sem parar).
+static func _landing(at: Vector3, f: Vector3, ray: Callable) -> bool:
+	if not ray.call(at + Vector3.UP * 1.2, at + Vector3.UP * 1.2 + f * 4.5).is_empty():
+		return false
+	for d: float in [2.0, 3.5, 5.0]:
+		if ray.call(at + f * d + Vector3.UP * 1.2, at + f * d + Vector3.DOWN * 1.8).is_empty():
+			return false
+	return true
+
+
 static func _way_out(p: Player, at: Vector3, face: float, ray: Callable) -> float:
+	var best := _toward(p, at, face, ray)
+	if _landing(at, Vector3(sin(best), 0, cos(best)), ray):
+		return best
+	var away := atan2(p.global_position.x - at.x, p.global_position.z - at.z)
+	for turn: float in [0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.2, -2.2, PI]:
+		var a := best + turn
+		if absf(wrapf(a - away, -PI, PI)) > 0.6 and _landing(at, Vector3(sin(a), 0, cos(a)), ray):
+			return a
+	return best
+
+
+## Para onde ela gostaria de sair: a briga, se houver uma por perto.
+static func _toward(p: Player, at: Vector3, face: float, ray: Callable) -> float:
 	var foe: Node3D = null
 	for e: Variant in p.targets:
 		if Cobra.fair(e) and (foe == null or e.global_position.distance_to(at) < foe.global_position.distance_to(at)):

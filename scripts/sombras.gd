@@ -3,7 +3,7 @@ extends MultiMeshInstance3D
 ## Personagem nao faz sombra de verdade (predio e arvore fazem): cada um leva uma
 ## mancha macia nos pes, puxada para o lado oposto ao sol. Todas sao UM desenho so.
 
-const GROUP := "corpos"  # Samurai, TownBody (moradores), HorseRig e BeastRig entram aqui ao nascer
+const GROUP := "corpos"  # Samurai, TownBody (moradores), HorseRig, BeastRig e Filhote entram aqui ao nascer
 const FAR := 48.0
 const MOST := 64
 const DARK := 0.82
@@ -76,10 +76,14 @@ func _process(delta: float) -> void:
 			continue
 		var n := b as Node3D
 		var p := n.global_position
+		if n is Filhote:
+			if n.under():
+				continue
+			p = n.middle()
 		var a := DARK * (1.0 - smoothstep(FAR - 14.0, FAR, p.distance_to(eye)))
 		if a < 0.01:
 			continue
-		var y := _floor(n, p)
+		var y := n.global_position.y if n is Filhote else _floor(n, p)
 		var up := clampf((p.y - y) / FALL, 0.0, 1.0)
 		if up >= 1.0:
 			continue
@@ -90,6 +94,9 @@ func _process(delta: float) -> void:
 		if n is HorseRig:
 			turn = Basis(Vector3.UP, n.global_rotation.y)
 			s = Vector3(1.05, 1.0, 2.6)
+		elif n is Filhote:
+			turn = Basis(Vector3.UP, n.along())
+			s = Vector3(0.5, 1.0, 1.5)
 		elif n is BeastRig:
 			var d: Dictionary = BeastRig.SHAPE[n.species]
 			turn = Basis(Vector3.UP, n.global_rotation.y)
@@ -98,7 +105,7 @@ func _process(delta: float) -> void:
 			turn = Basis(Vector3.UP, atan2(away.x, away.z)) if away.length_squared() > 0.001 else Basis.IDENTITY
 			s = Vector3(1.1, 1.0, 1.15 + away.length() * 1.6)
 		s *= 1.0 - up * 0.4
-		multimesh.set_instance_transform(i, Transform3D(_lean(p) * turn * Basis.from_scale(s), p + away * 0.55 + Vector3.UP * 0.05))
+		multimesh.set_instance_transform(i, Transform3D(_lean(p) * turn * Basis.from_scale(s), p + away * (0.15 if n is Filhote else 0.55) + Vector3.UP * 0.05))
 		multimesh.set_instance_color(i, Color(0, 0, 0, a))
 		i += 1
 	multimesh.visible_instance_count = i

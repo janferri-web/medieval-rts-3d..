@@ -17,6 +17,7 @@ var girth: Curve  # raio ao longo do corpo (0 = pescoco, 1 = ponta da cauda)
 var length := 10.9
 var count := 36
 var tongue_k := 1.0  # tamanho da lingua perto da da sucuri
+var tongue_up := 0.27  # quanto ela sobe la dentro para sair por cima do labio
 var size := 1.0  # aumento da ficha: comprimento, grossura e cabeca juntos
 var gap := 0.31
 var skeleton: Skeleton3D
@@ -39,6 +40,7 @@ var head := Transform3D.IDENTITY  # junta do pescoco, olhando para onde ela olha
 ## junta da cabeca e para onde ela olha.
 var neck := 0.0
 var neck_bones := 11
+var light := false  # filhotes: contas mais grossas, que no tamanho deles nao se notam
 var neck_at := Vector3.ZERO
 var look := Vector3.FORWARD
 var jaw := 0.0  # 0 fechada .. 1 escancarada
@@ -55,11 +57,18 @@ var squeeze_at := Vector3.ZERO
 var coil := 0  # ossos em cada volta (0 = nao esta enrolada): as voltas se apoiam umas nas outras
 var coil_floor := 0.0
 var squeeze_run := 0.0  # do ponto do rastro onde comecou a se enrolar em diante
+## Roda: o corpo fecha num aro em pe e gira para onde aponta hoop_dir.
+var hoop := 0.0
+var hoop_at := Vector3.ZERO
+var hoop_dir := Vector3.FORWARD
+var hoop_spin := 0.0
+var hoop_r := 0.6
 var pulse := 0.0  # onda de musculo correndo pelo corpo
 var _t := 0.0
 
 
 static func skin(id: String) -> Array:
+	id = Cobras.DATA[id].get("skin", id)  # o filhote divide a pintura com a mae
 	if not _skins.has(id):
 		var f := func(n: String) -> Texture2D: return load(Cobras.file(id, "_" + n + ".png"))
 		var m := StandardMaterial3D.new()
@@ -106,6 +115,8 @@ func _ready() -> void:
 	length *= size
 	gap = length / (count - 1)
 	tongue_k = Cobras.DATA[kind].get("tongue", 1.0)
+	tongue_up = Cobras.DATA[kind].get("tongue_up", 0.27)
+	hoop_r = (length + 0.7 * size) / TAU
 	fat.resize(count)
 	fat.fill(1.0)
 	body.resize(count)
@@ -235,14 +246,15 @@ func _raise() -> void:
 		to = from + (to - from).normalized() * need * 0.985
 	var lo := 0.05
 	var hi := need * 1.6
-	for pass_i in 7:
+	var cuts := 5 if light else 10
+	for pass_i in (4 if light else 7):
 		var k := (lo + hi) * 0.5
 		var c1 := from + t0 * k
 		var c2 := to - look * k * 0.75
 		var sum := 0.0
 		var last := from
-		for s in range(1, 11):
-			var p := _bez(from, c1, c2, to, s / 10.0)
+		for s in range(1, cuts + 1):
+			var p := _bez(from, c1, c2, to, float(s) / cuts)
 			sum += last.distance_to(p)
 			last = p
 		if sum < need:
@@ -254,8 +266,9 @@ func _raise() -> void:
 	var pts := PackedVector3Array()
 	var acc := PackedFloat32Array()
 	var total := 0.0
-	for s in 25:
-		var p := _bez(from, from + t0 * k, to - look * k * 0.75, to, s / 24.0)
+	var dots := 10 if light else 24
+	for s in dots + 1:
+		var p := _bez(from, from + t0 * k, to - look * k * 0.75, to, float(s) / dots)
 		if s > 0:
 			total += pts[s - 1].distance_to(p)
 		pts.append(p)
@@ -269,7 +282,7 @@ func _raise() -> void:
 	var twist := flat0.signed_angle_to(flat1, Vector3.UP) if flat0.length() > 0.05 and flat1.length() > 0.05 else 0.0
 	for i in range(b - 1, -1, -1):
 		var want := total * float(b - i) / b
-		while j < 24 and acc[j] < want:
+		while j < dots and acc[j] < want:
 			j += 1
 		var p := pts[j - 1].lerp(pts[j], clampf((want - acc[j - 1]) / maxf(acc[j] - acc[j - 1], 0.0001), 0.0, 1.0))
 		p.y = maxf(p.y, from.y - 0.12 * size)  # nunca entra no chao
@@ -293,6 +306,17 @@ func _whip() -> void:
 		sides[i] = sides[i].lerp(Vector3.UP.cross(-d), tail_k)
 
 
+func _rim(a: float) -> Vector3:
+	return hoop_at + (hoop_dir * sin(a) + Vector3.UP * cos(a)) * hoop_r
+
+
+func _wheel() -> void:
+	var s := Vector3.UP.cross(hoop_dir)
+	for i in count:
+		body[i] = body[i].lerp(_rim(hoop_spin - i * gap / hoop_r), hoop)
+		sides[i] = sides[i].lerp(s, hoop)
+
+
 ## Um quadro: corpo no rastro, poses por cima e os ossos no lugar.
 func advance(delta: float) -> void:
 	_t += delta
@@ -305,7 +329,12 @@ func advance(delta: float) -> void:
 		_whip()
 	if neck > 0.001:
 		_raise()
+	if hoop > 0.001:
+		_wheel()
 	var fwd := (body[0] - body[1]).normalized().lerp(look, neck).normalized()
+	if hoop > 0.001:  # a cabeca acompanha a curva e alcanca a cauda
+		var a := hoop_spin + 0.42 * size / hoop_r
+		fwd = fwd.lerp(hoop_dir * cos(a) - Vector3.UP * sin(a), hoop).normalized()
 	var x := sides[0].slide(fwd).normalized()
 	head = Transform3D(Basis(x, fwd.cross(x), fwd).orthonormalized(), body[0])
 	if tilt != 0.0:
@@ -352,12 +381,12 @@ func _face() -> void:
 	var out := lerpf(-0.62, 0.0, tongue) * tongue_k
 	var bend := sin(_t * 26.0) * 0.30 * tongue
 	var at := head.origin + up * h + mouth * (_rest_at(n - 3) - h + Vector3(0, 0, out) * size)
-	var turn := mouth
+	var turn := mouth * Quaternion(Vector3.RIGHT, -tongue_up * tongue)  # sobe um pouco ate passar do labio
 	for i in 3:
 		skeleton.set_bone_pose_position(n - 3 + i, at)
 		skeleton.set_bone_pose_rotation(n - 3 + i, turn)
 		skeleton.set_bone_pose_scale(n - 3 + i, Vector3.ONE * size * (1.0 if tongue > 0.02 or jaw > 0.1 else 0.01))
-		turn = turn * Quaternion(Vector3.RIGHT, bend + 0.12 * tongue)
+		turn = turn * Quaternion(Vector3.RIGHT, bend * (0.45 if i == 0 else 1.3) + 0.12 * tongue)
 		at += turn * Vector3(0, 0, 0.58) * tongue_k * size
 
 

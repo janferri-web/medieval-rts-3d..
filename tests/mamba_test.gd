@@ -125,7 +125,7 @@ func troca() -> void:
 	var inv := game.invocador
 	await steps(3)
 	var at := c.button_pos("summon")
-	check(inv.chosen == "sucuri" and c.summon_kinds == 2, "comeca na Sucuri, com duas para escolher")
+	check(inv.chosen == "sucuri" and c.summon_kinds == Invocador.known.size(), "comeca na Sucuri, com as outras para escolher")
 	# segurar troca, sem invocar
 	finger(true, at)
 	for i in 60:
@@ -165,7 +165,9 @@ func troca() -> void:
 	check(not is_instance_valid(s) and get_nodes(CobraRig) == 0, "o tempo acaba: volta para a terra")
 	inv.rest = 0.0
 	inv.cycle()
-	check(inv.chosen == "sucuri", "troca de volta")
+	check(inv.chosen == "coral", "depois dela vem a Coral")
+	inv.cycle()
+	check(inv.chosen == "sucuri", "e volta para a primeira")
 
 
 func get_nodes(kind: Variant) -> int:

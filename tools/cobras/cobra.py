@@ -28,7 +28,24 @@ COBRAS = {
         spot=(16, 17, 12), ring=(190, 146, 36), mark=(20, 20, 13), stripe=(190, 124, 38),
         mouth=(190, 84, 92), throat=(70, 16, 26), tooth=(236, 226, 196),
         eye=(255, 176, 22), step=.52, seed=11),
+    # aneis em triades (vermelho; preto, creme, preto, creme, preto), como a coral-verdadeira
+    "coral": dict(
+        length=5.2, bones=30,
+        girth=[(0, .205), (.35, .205), (.9, .225), (1.8, .25), (3.0, .25), (3.9, .22), (4.5, .16), (4.9, .10), (5.1, .055), (5.2, .012)],
+        head=.80, slim=.84, paint="aneis", tex=1024, shared_scales=True,
+        fine=dict(around=20, seg=33, up=(40, 28, 6), low=(34, 20, 6), eye=(9, 13)),
+        base=(196, 26, 16), flank=(196, 26, 16), belly=(214, 52, 34), pale=(236, 218, 170),
+        spot=(15, 13, 14), ring=(236, 218, 170), mark=(12, 10, 12), stripe=(12, 10, 12),
+        mouth=(196, 92, 96), throat=(70, 16, 26), tooth=(240, 232, 206),
+        eye=(255, 190, 40), step=.95, seed=23),
+    # filhote da ninhada: a mesma pintura num corpo curto, gordinho e bem mais leve
+    "coral_mini": dict(
+        length=3.3, bones=14,
+        girth=[(0, .215), (.3, .22), (.9, .26), (1.7, .27), (2.3, .22), (2.8, .14), (3.1, .075), (3.3, .012)],
+        head=.86, slim=.90, few=True, only_mesh=True,
+        fine=dict(around=10, seg=9, up=(21, 14, 4), low=(17, 10, 4), eye=(6, 9))),
 }
+FULL = dict(around=26, seg=45, up=(52, 40, 12), low=(44, 28, 12), eye=(11, 17))
 
 
 def smooth(a, b, x):
@@ -188,14 +205,18 @@ def one(j, n):
 def build(c):
     m, eye = Mesh(), Mesh()
     N, L, H = c["bones"], c["length"], c["head"]
+    q_ = c.get("fine", FULL)
+    HS = H * np.array([c.get("slim", 1), 1, 1])  # cabeca mais estreita
+    UP, LOW = head_upper(*q_["up"]), head_lower(*q_["low"])
+    nu, nl = q_["up"][1], q_["low"][1]
     HEAD, JAW, T1, FANG = N, N + 1, N + 2, N + 5
     gap = L / (N - 1)
     uv_body = lambda s, v: np.stack([np.clip(s / L * STRIP - np.minimum(np.floor(s / L * STRIP), STRIP - 1), 0, 1), v], -1)
     # --- corpo: um tubo por faixa do atlas
-    around = 26
+    around = q_["around"]
     a = np.linspace(0, 2 * np.pi, around + 1)  # 0 = barriga, pi = costas
     for k in range(STRIP):
-        s = np.linspace(k * L / STRIP, (k + 1) * L / STRIP, 45)
+        s = np.linspace(k * L / STRIP, (k + 1) * L / STRIP, q_["seg"])
         if k == 0:  # entra na cabeca
             s = np.concatenate([[-.24, -.12], s])
         r = curve(c["girth"], s)
@@ -223,7 +244,7 @@ def build(c):
             J, Wt = one(HEAD, 4 * (around + 1))
             m.grid(F_, np.broadcast_to(PATCH["throat"], F_.shape[:2] + (2,)), np.broadcast_to([0, .985], F_.shape[:2] + (2,)), J, Wt, flip=THROAT)
     # --- cabeca
-    for (P, z, v, no), jb, x0 in ((head_upper(), HEAD, 0), (head_lower(), JAW, W // 2)):
+    for (P, z, v, no), jb, x0 in ((UP, HEAD, 0), (LOW, JAW, W // 2)):
         n1, n2 = P.shape[:2]
         U = (x0 + PAD + (z + .12) / 1.24 * (W // 2 - 2 * PAD)) / W
         V = (HEAD_Y + PAD + v * (HEAD_H - 2 * PAD)) / W
@@ -235,14 +256,14 @@ def build(c):
         if jb == JAW:  # a garganta acompanha metade da mandibula
             k = smooth(-.10, .30, z)
             Wt[..., 0], J[..., 1], Wt[..., 1] = k[:, None], HEAD, 1 - k[:, None]
-        m.grid(P * H, UV, UV2, J, Wt)
+        m.grid(P * HS, UV, UV2, J, Wt)
     # --- pele esticada no canto da boca
-    pu, pl = head_upper()[0], head_lower()[0]
-    zu, zl = head_upper()[1], head_lower()[1]
+    pu, pl = UP[0], LOW[0]
+    zu, zl = UP[1], LOW[1]
     for sd in (0, 1):
         zz = np.linspace(.17, .50, 8)
-        up = np.stack([np.interp(zz, zu, pu[:, 0 if sd == 0 else 40, q]) for q in range(3)], -1)
-        lo = np.stack([np.interp(zz, zl, pl[:, 28 if sd == 0 else 0, q]) for q in range(3)], -1)
+        up = np.stack([np.interp(zz, zu, pu[:, 0 if sd == 0 else nu, q]) for q in range(3)], -1)
+        lo = np.stack([np.interp(zz, zl, pl[:, nl if sd == 0 else 0, q]) for q in range(3)], -1)
         ks = np.linspace(0, 1, 6)
         fold = np.sin(np.pi * ks)[None, :, None] * np.array([.10, 0, 0]) * (-1 if sd == 0 else 1)
         P = (up[:, None] * (1 - ks[None, :, None]) + lo[:, None] * ks[None, :, None])
@@ -254,7 +275,7 @@ def build(c):
         P[..., 2] -= np.sin(np.pi * ks)[None] * np.linspace(0, .16, 8)[:, None]
         UV = np.broadcast_to(PATCH["mouth"], (8, 6, 2))
         for fl in (False, True):
-            m.grid(P * H, UV, np.broadcast_to([.0, .985], (8, 6, 2)), J, Wt, flip=fl)
+            m.grid(P * HS, UV, np.broadcast_to([.0, .985], (8, 6, 2)), J, Wt, flip=fl)
     # --- dentes: quatro presas e uma fileira recurvada
     def cone(at, dr, ln, r, back, bone):
         nr = 7
@@ -266,10 +287,14 @@ def build(c):
         P = ax[:, None] + np.stack([np.outer(rr, np.cos(an)), np.zeros((5, nr + 1)), np.outer(rr, np.sin(an))], -1)
         J, Wt = one(bone, 5 * (nr + 1))
         UV = np.broadcast_to(PATCH["tooth"], P.shape[:2] + (2,))
-        m.grid(P * H, UV, np.broadcast_to([0, .985], UV.shape), J, Wt)
+        m.grid(P * HS, UV, np.broadcast_to([0, .985], UV.shape), J, Wt)
     for sd in (-1, 1):
         for i, z0 in enumerate(np.linspace(.42, 1.0, 9)):
             big = {7: 1.0, 5: .55}.get(i, .32)
+            if c.get("few") and i != 7:
+                continue  # so as presas
+            if c.get("slim") and i == 8:
+                continue  # no focinho estreito o da ponta furava o labio
             x0 = np.interp(z0, zu, np.abs(pu[:, 0, 0])) * .86
             y0 = np.interp(z0, zu, pu[:, 0, 1]) + .018
             cone(np.array([sd * x0, y0, z0]), np.array([0, -1., 0]), .05 + .15 * big, .014 + .020 * big, .45, FANG)
@@ -293,14 +318,14 @@ def build(c):
             m.grid(P * H, np.broadcast_to(PATCH["tongue"], (13, 3, 2)), np.broadcast_to([0, .985], (13, 3, 2)), J, Wt, flip=fl)
     # --- olhos
     for sd in (-1, 1):
-        la, lo = np.linspace(0, np.pi, 11), np.linspace(0, 2 * np.pi, 17)
+        la, lo = np.linspace(0, np.pi, q_["eye"][0]), np.linspace(0, 2 * np.pi, q_["eye"][1])
         axis = np.array([sd * .93, .16, .33]); axis /= np.linalg.norm(axis)
         up = np.array([0, 1., 0]); s1 = np.cross(up, axis); s1 /= np.linalg.norm(s1); up = np.cross(axis, s1)
         d = np.cos(la)[:, None, None] * axis + np.sin(la)[:, None, None] * (np.cos(lo)[None, :, None] * s1 + np.sin(lo)[None, :, None] * up)
-        P = EYE * [sd, 1, 1] + d * .061
+        P = EYE * [sd * c.get("slim", 1), 1, 1] + d * .061
         UV = .5 + .5 * np.stack([np.sin(la)[:, None] * np.cos(lo)[None], -np.sin(la)[:, None] * np.sin(lo)[None]], -1)
         UV = np.where((la > np.pi / 2)[:, None, None], .5 + (UV - .5) / np.maximum(np.linalg.norm(UV - .5, axis=-1, keepdims=True), 1e-6) * .5, UV)
-        J, Wt = one(HEAD, 11 * 17)
+        J, Wt = one(HEAD, len(la) * len(lo))
         eye.grid(P * H, UV, UV, J, Wt)
     rest = [np.array([0, 0, -i * gap]) for i in range(N)]
     rest += [np.zeros(3), HINGE * H] + [np.array([0, -.075, z_]) * H for z_ in (.55, 1.02, 1.5)] + [np.array([0, -.02, .7]) * H]
@@ -380,6 +405,43 @@ def body_paint(c, s, a, rng):
     return col
 
 
+def rings(ph, wob):
+    """Cor dos aneis: 0 vermelho, 1 preto, 2 creme (fase 0..1 = uma triade)."""
+    q = (ph + wob) % 1
+    edge = [(.0, 0), (.44, 1), (.565, 2), (.640, 1), (.795, 2), (.870, 1), (1.0, 0)]
+    red, blk, pal = np.zeros(q.shape), np.zeros(q.shape), np.zeros(q.shape)
+    for (a, k), (b, _) in zip(edge[:-1], edge[1:]):
+        on = smooth(a - .006, a + .006, q) * (1 - smooth(b - .006, b + .006, q))
+        (red, blk, pal)[k][:] += on
+    return red, blk, pal
+
+
+def ring_paint(c, s, a, rng):
+    h, w = s.shape
+    n1, n2, n3 = (noise2(h, w, q, q * .55, rng, True) for q in (22, 5, 60))
+    red, blk, pal = rings((s + .02) / c["step"], .006 * n1 + .003 * n2)
+    back = np.abs(a - np.pi)
+    col = np.empty((h, w, 3)); col[:] = c["base"]
+    col = mixc(col, c["belly"], smooth(1.9, 2.5, back) * .6)
+    # escamas vermelhas de ponta escura nas costas
+    col = mixc(col, (92, 10, 8), np.clip(.30 + .34 * n2, 0, .8) * smooth(1.9, .7, back))
+    col = mixc(col, c["pale"], np.clip(pal, 0, 1))
+    col = mixc(col, c["spot"], np.clip(blk, 0, 1))
+    return col * (1 + .07 * n3 + .04 * n2)[..., None]
+
+
+def ring_head(c, z, ang, n1, n2, n3):
+    """Focinho preto, faixa creme, capuz preto com os olhos, gola creme e a nuca vermelha."""
+    col = np.empty(z.shape + (3,)); col[:] = c["base"]
+    e = z + .012 * n1 + .05 * np.cos(ang * 2)  # as faixas dobram para a frente no alto
+    band = lambda a, b: smooth(a - .008, a + .008, e) * (1 - smooth(b - .008, b + .008, e))
+    col = mixc(col, c["pale"], band(.14, .27))
+    col = mixc(col, c["spot"], band(.27, .78))
+    col = mixc(col, c["pale"], band(.78, .93))
+    col = mixc(col, c["spot"], band(.93, 2.0))
+    return col * (1 + .07 * n3 + .05 * n2)[..., None]
+
+
 def scales(c, rng):
     """Uma volta de escamas em 0,9 m de corpo: repete ao longo do comprimento."""
     w, h = 512, 1024
@@ -418,6 +480,15 @@ def scales(c, rng):
     return (np.clip(tone, 0, 1) * 255).astype(np.uint8), nm
 
 
+def save_scales(c, rng, out):
+    tone, nd = scales(c, rng)
+    # a transparencia diz quanto as escamas valem: nada na faixa lisa (cabeca, boca)
+    al = np.full(tone.shape, 218, np.uint8)
+    al[int(1024 * .962):] = 0
+    Image.fromarray(np.dstack([tone, tone, tone, al])).save(out + "_escamas.png", optimize=True)
+    Image.fromarray(nd).save(out + "_escamas_relevo.png", optimize=True)
+
+
 def paint(c, out):
     rng = np.random.default_rng(c["seed"])
     img = np.zeros((W, W, 3)); hei = np.zeros((W, W)); L = c["length"]
@@ -425,7 +496,7 @@ def paint(c, out):
         y, x = np.mgrid[0:ROWS, 0:W]
         s = (k + (x - PAD) / (W - 2 * PAD)) * L / STRIP
         a = np.clip((y - PAD) / (ROWS - 2 * PAD), 0, 1) * 2 * np.pi
-        img[k * ROWS:(k + 1) * ROWS] = body_paint(c, s, a, rng)
+        img[k * ROWS:(k + 1) * ROWS] = (ring_paint if c.get("paint") == "aneis" else body_paint)(c, s, a, rng)
         # musculos: ondas largas sob a pele
         back = np.abs(a - np.pi)
         hei[k * ROWS:(k + 1) * ROWS] = 5 * np.sin(s * 2 * np.pi / .30 + np.cos(a) * 1.2) * smooth(.3, 1.2, back) * smooth(2.3, 1.7, back) + 3 * noise2(ROWS, W, 14, 8, rng, True)
@@ -476,6 +547,13 @@ def paint(c, out):
             col = mixc(col, black * 1.5, smooth(.80, .97, 1 - lab) * smooth(.42, .32, ang) * smooth(.2, .32, z) * .75)
             for z0, a0 in ((.35, .7), (.52, .95), (.70, .75), (.2, 1.1), (.86, 1.0)):
                 col = mixc(col, black * 1.6, smooth(1.2, .85, np.hypot((z - z0) / .055, (ang - a0) / .17) + .12 * n2) * .85)
+        if c.get("paint") == "aneis":
+            col = ring_head(c, z, ang, n1, n2, n3)
+            if part == 0:
+                d = np.hypot((z - EYE[2]) / .098, (ang - .62) / .30)
+                col = mixc(col, (4, 3, 4), smooth(1.18, .95, d))
+                nd = np.hypot((z - 1.015) / .022, (ang - .98) / .13)
+                col = mixc(col, (4, 3, 4), smooth(1.2, .8, nd))
         # relevo: placas irregulares
         pts = np.stack([rng.uniform(-60, HW + 60, 900), rng.uniform(-60, HEAD_H * .74 + 30, 900)], -1)
         for _ in range(3):  # espalha por igual
@@ -504,15 +582,14 @@ def paint(c, out):
         px, py = (PATCH[k] * W).astype(int)
         img[py - 18:py + 18, px - 20:px + 20] = cc
         hei[py - 18:py + 18, px - 20:px + 20] = 0
-    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(out + "_cor.png", optimize=True)
+    cor = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    if c.get("tex"):
+        cor = cor.resize((c["tex"],) * 2, Image.LANCZOS)
+    cor.save(out + "_cor.png", optimize=True)
     nm = height_to_normal(gaussian_filter(hei, .8), .22)
     Image.fromarray(nm).resize((1024, 1024), Image.LANCZOS).save(out + "_relevo.png", optimize=True)
-    tone, nd = scales(c, rng)
-    # a transparencia diz quanto as escamas valem: nada na faixa lisa (cabeca, boca)
-    al = np.full(tone.shape, 218, np.uint8)
-    al[int(1024 * .962):] = 0
-    Image.fromarray(np.dstack([tone, tone, tone, al])).save(out + "_escamas.png", optimize=True)
-    Image.fromarray(nd).save(out + "_escamas_relevo.png", optimize=True)
+    if not c.get("shared_scales"):  # senao usa as da sucuri (ver "scales" na ficha)
+        save_scales(c, rng, out)
     # olho: ambar com a fenda
     y, x = (np.mgrid[0:128, 0:128] + .5) / 64 - 1
     r = np.hypot(x, y)
@@ -585,5 +662,5 @@ if __name__ == "__main__":
     for part in (m, eye):  # conta a raiz
         part.j = [j + (w > 0) for j, w in zip(part.j, part.w)]
     write(d + who + ".glb", m, eye, rest, names)
-    if "--malha" not in sys.argv:
+    if "--malha" not in sys.argv and not c.get("only_mesh"):
         paint(c, d + who)

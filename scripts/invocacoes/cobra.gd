@@ -4,8 +4,8 @@ extends CharacterBody3D
 ## quando o tempo acaba. Este no e a cabeca andando no chao; o corpo inteiro
 ## (CobraRig) vem atras, pelo caminho que ela fez.
 ## Ataques normais: bote, marreta (cabecada de cima) e chicote de cauda.
-## Skills da Sucuri: Abraco Esmagador e Rolo Compressor. A Mamba-negra tem os
-## golpes dela em Mamba.
+## Skills da Sucuri: Abraco Esmagador e Rolo Compressor. A Mamba-negra e a
+## Cobra-coral tem os golpes delas em Mamba e Coral.
 
 signal shook(amount: float)
 signal called(text: String)  # nome da skill, para a tela
@@ -13,7 +13,7 @@ signal sounded(id: String, at: Vector3, db: float, pitch: float)
 signal landed(target: Node, power: float)
 signal gone
 
-enum Mode { SURGE, FOLLOW, HUNT, BITE, SLAM, TAIL, CRUSH, ROLL, JAB, DASH, SPIT, LEAVE }
+enum Mode { SURGE, FOLLOW, HUNT, BITE, SLAM, TAIL, CRUSH, ROLL, JAB, DASH, SPIT, POUNCE, BROOD, WHEEL, LEAVE }
 
 const GRAVITY := 45.0  # pesada: gruda na ladeira
 const SEE := 20.0  # ate onde ela procura briga em volta do samurai
@@ -92,7 +92,14 @@ var hush := false  # sem efeitos (testes)
 
 
 static func summon(parent: Node, id: String, who: Player, at: Vector3, dir: Vector3, n: ValleyNav) -> Cobra:
-	var c: Cobra = Mamba.new() if id == "mamba" else Cobra.new()
+	var c: Cobra
+	match id:
+		"mamba":
+			c = Mamba.new()
+		"coral":
+			c = Coral.new()
+		_:
+			c = Cobra.new()
 	c.kind = id
 	c.player = who
 	c.nav = n
@@ -242,8 +249,20 @@ func _crawl(dir: Vector3, spd: float, delta: float, turn_k := 1.0) -> void:
 		var d := wrapf(want - facing, -PI, PI)
 		facing += clampf(d, -1.0, 1.0) * minf(float(data["turn"]) * turn_k * delta * (1.4 if absf(d) > 1.0 else 1.0), absf(d))
 	facing = wrapf(facing, -PI, PI)
-	speed = move_toward(speed, spd, 26.0 * delta)
+	if speed > 0.5 and _edge():
+		speed = 0.0  # beirada: para e vira no lugar (se ficar presa, _rejoin resolve)
+	else:
+		speed = move_toward(speed, spd, 26.0 * delta)
 	_drive(forward() * speed, delta)
+
+
+## Um barranco logo a frente, sem que o alvo esteja la embaixo.
+func _edge() -> bool:
+	var there: Vector3 = foe.global_position if is_instance_valid(foe) else player.global_position
+	if there.y < global_position.y - 1.5 or not is_on_floor():
+		return false
+	var ahead := global_position + forward() * (0.6 + speed * 0.08)
+	return Ground.y(self, ahead, -99.0) < global_position.y - 2.0
 
 
 func _drive(v: Vector3, delta: float) -> void:
@@ -633,7 +652,7 @@ func _hunt_step(delta: float) -> void:
 		return
 	var to := foe.global_position - global_position
 	var d := _flat(to)
-	if d < chase_d - 0.4 or d < 4.5 * big:
+	if d < chase_d - 0.4:  # chegou mais perto; um golpe tambem zera a conta (_enter)
 		chase_t = 0.0
 		chase_d = d
 	else:

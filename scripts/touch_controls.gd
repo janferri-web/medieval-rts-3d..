@@ -390,12 +390,16 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 			for i in 25:
 				var k := i / 24.0
 				pts.append(c + Vector2(cos(k * 7.6 + 0.4) * s * lerpf(0.92, 0.30, k), s * lerpf(0.82, -0.62, k)))
-			var thin := summon_kind == "mamba"
+			var thin := summon_kind != "sucuri"
 			for i in 24:
-				draw_line(pts[i], pts[i + 1], col, lerpf(2.0, 4.5, minf(i / 12.0, 1.0)) if thin else lerpf(3.0, 8.0, minf(i / 12.0, 1.0)), true)
+				var c2 := Color(0.96, 0.89, 0.70, col.a) if summon_kind == "coral" and i % 5 >= 3 else col  # os aneis
+				draw_line(pts[i], pts[i + 1], c2, lerpf(2.0, 4.5, minf(i / 12.0, 1.0)) if thin else lerpf(3.0, 8.0, minf(i / 12.0, 1.0)), true)
 			var h := pts[24]
 			draw_circle(h + Vector2(3, -2), 5.5 if thin else 7.5, col)
-			if thin:  # gotas de veneno
+			if summon_kind == "coral":  # dois filhotes
+				for q: Vector2 in [Vector2(-s * 0.9, -s * 0.25), Vector2(s * 0.95, s * 0.35)]:
+					draw_polyline(PackedVector2Array([c + q + Vector2(-4, 9), c + q + Vector2(3, 4), c + q + Vector2(-3, -1), c + q + Vector2(2, -7)]), col, 3.0, true)
+			if summon_kind == "mamba":  # gotas de veneno
 				for q: Vector2 in [Vector2(10, 7), Vector2(16, 13)]:
 					draw_circle(h + q, 2.6, col)
 			draw_line(h + Vector2(9, -3), h + Vector2(17, -5), col, 2.0, true)

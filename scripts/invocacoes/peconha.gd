@@ -184,7 +184,7 @@ static func burst(parent: Node, at: Vector3, amount: int, force: float) -> void:
 
 
 ## Risco de velocidade entre dois pontos; some num instante.
-static func streak(parent: Node, a: Vector3, b: Vector3, wide := 0.9) -> void:
+static func streak(parent: Node, a: Vector3, b: Vector3, wide := 0.9, col := GREEN) -> void:
 	var d := b - a
 	if d.length() < 0.6:
 		return
@@ -206,7 +206,7 @@ static func streak(parent: Node, a: Vector3, b: Vector3, wide := 0.9) -> void:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(GREEN, 0.55)
+	m.albedo_color = Color(col, 0.55)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _streak
 	mi.material_override = m
