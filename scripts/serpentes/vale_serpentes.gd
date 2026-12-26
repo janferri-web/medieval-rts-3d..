@@ -258,15 +258,9 @@ func _environment() -> void:
 	add_child(sun)
 
 
-## Entre os paredoes so se ve ceu: bastam umas agulhas de basalto ao longe.
+## Por cima dos paredoes so ha ceu.
 func _mountains() -> void:
-	var list: Array = []
-	for i in 13:
-		var a := PI + (i - 6.0) * 0.27 + rng.randf_range(-0.05, 0.05)
-		var r := rng.randf_range(85.0, 115.0)
-		var s := rng.randf_range(0.45, 0.75)
-		list.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(s, s, s)), Vector3(sin(a) * r, -4.0, -75.0 + cos(a) * r)))
-	_many(ValeShapes.columns(9, 1, 62.0, 7.0, 0.55, 0), list, 0.0, false)
+	pass
 
 
 ## Fora do patamar nao ha nada: ninguem ve.
