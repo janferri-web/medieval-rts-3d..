@@ -6,7 +6,7 @@ extends Node3D
 const MODEL := "res://assets/characters/samurai/samurai.glb"
 const ANIMS := "res://assets/animations/samurai_ual.res"
 ## So do jogador: golpes de maos vazias e os movimentos de machado.
-const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res"]
+const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res", "res://assets/animations/arco.res"]
 const KATANA := "res://assets/weapons/katana.glb"
 const SHEATH := "res://assets/weapons/bainha.glb"
 
@@ -17,7 +17,7 @@ const LOOPED := [
 	"Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle", "Swim_Fwd", "Swim_Idle",
 	"Sitting_Idle", "Sitting_Talking", "Spell_Simple_Idle", "Pistol_Idle", "Driving", "Dance",
 	"Zombie_Idle", "Zombie_Walk_Fwd", "NinjaJump_Idle", "Jump", "Slide", "Farm_Watering",
-	"TreeChopping", "Fixing_Kneeling", "Choro", "Corrida", "Mergulho",
+	"TreeChopping", "Fixing_Kneeling", "Choro", "Corrida", "Mergulho", "A_Parado", "A_Frente", "A_Tras", "A_Esquerda", "A_Direita",
 	"Pendurado_Dir", "Pendurado_Esq", "Maos_Dir", "Maos_Esq", "Ginga",
 	"Guarda", "Guarda_Boxe", "Guarda_Ninja", "M_Parado", "M_Defesa", "M_Andar", "M_Correr",
 ]

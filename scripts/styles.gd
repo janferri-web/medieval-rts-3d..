@@ -27,7 +27,7 @@ const SKILLS := ["espada", "arco", "machado", "energia", "vento"]
 const AXE := {"idle": "M_Parado", "square": "mac_1", "triangle": "mac_baixo", "run": "mac_salto", "hold": "mac_combo"}
 const AXE_MOVES := [["□ □ □", "Corte de lado, de baixo para cima e de cima para baixo"], ["△", "Giro baixo, que derruba em volta"], ["△ △", "Giro alto"], ["□ △", "Chute que abre a defesa"], ["Segurar □", "Dois giros avançando"], ["Correndo + □", "Salto com o machado, que treme o chão"]]
 const SWORD_MOVES := [["□ □ □", "Três cortes"], ["△", "Corte pesado. △ △ △: combo pesado"], ["□ □ △", "Finalizador com o ombro"], ["Correndo + □", "Investida"], ["Parado + ○", "Defesa. Na hora certa, apara o golpe"]]
-const BOW_MOVES := [["Segurar □", "Puxa a corda; solte para atirar"], ["△", "Chute para afastar quem chegou perto"], ["Câmera", "Sem alvo, a flecha vai para onde você olha"]]
+const BOW_MOVES := [["Segurar □", "Puxa a corda; solte para atirar"], ["Direcional", "Anda para os lados sem parar de mirar"], ["Andando + ○", "Mergulho com o arco na mão"], ["△", "Chute para afastar quem chegou perto"], ["Câmera", "Sem alvo, a flecha vai para onde você olha"]]
 
 const JAB := [[0.17, 0.28]]
 const CROSS := [[0.21, 0.33]]

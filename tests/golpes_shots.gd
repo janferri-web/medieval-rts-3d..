@@ -24,6 +24,10 @@ func _initialize() -> void:
 	s.own_katana(false)
 	s.set_arm(arm)
 	s.set_sword_in_hand(OS.get_environment("GUARDADA") == "")
+	if OS.get_environment("ARCO") != "":  # arco na mao, sem ajuste dos bracos
+		var fb := FootBow.wear(s)
+		fb.carry(Arms.BOW)
+		fb.active = false
 	var cam := Camera3D.new()
 	cam.fov = 34
 	root.add_child(cam)

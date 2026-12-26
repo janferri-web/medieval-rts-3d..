@@ -208,11 +208,22 @@ func run() -> void:
 	p.press("square")
 	await wait(1.0)
 	check(p.state == Player.State.AIM and p.foot_bow.pull > 0.95 and p.lock_target == e, "segurando □ puxa a corda e mira")
-	var chest := p.samurai.skeleton.global_transform.basis.x.normalized()
-	check(chest.dot(Vector3(0, 0, 1)) > 0.7, "corpo de lado para o alvo (%.2f)" % chest.dot(Vector3(0, 0, 1)))
+	check(p.forward().dot(Vector3(0, 0, 1)) > 0.95 and p.samurai.anim.current_animation == "A_Puxa", "de frente para o alvo, corda puxada (%s)" % p.samurai.anim.current_animation)
+	var x0 := p.global_position.x
+	p.controls.move = Vector2(1, 0)
+	await wait(0.8)
+	check(p.state == Player.State.AIM and absf(p.global_position.x - x0) > 0.7 and p.samurai.anim.current_animation in ["A_Esquerda", "A_Direita"] and p.lock_target == e, "anda de lado sem parar de mirar (%.2f m, %s)" % [p.global_position.x - x0, p.samurai.anim.current_animation])
+	p.controls.move = Vector2.ZERO
 	p.controls.held.clear()
 	await wait(0.8)
 	check(Arms.arrows == had - 1 and landed.size() == 1 and p.state == Player.State.MOVE, "soltou: a flecha acerta a 6 m (%d)" % landed.size())
+	p.controls.move = Vector2(1, 0)
+	await wait(0.1)
+	p.press("circle")
+	await wait(0.15)
+	check(p.state == Player.State.DODGE and p.samurai.anim.current_animation == "A_Mergulho", "esquiva com o arco: mergulho")
+	p.controls.move = Vector2.ZERO
+	await wait(1.0)
 	Arms.arrows = 0
 	p.press("square")
 	await wait(0.2)

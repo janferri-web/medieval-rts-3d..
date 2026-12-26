@@ -51,10 +51,24 @@ func _initialize() -> void:
 			i += 1
 		await shot(cam, p.global_position + Vector3(0.9, 1.7, 3.0), p.global_position + Vector3(0, 1.1, 0), "6_frente")
 		await shot(cam, p.global_position + Vector3(-1.6, 1.9, -2.6), p.global_position + Vector3(0, 1.1, 0.5), "7_tras")
+		p.controls.move = Vector2(1, 0)
+		await create_timer(0.5).timeout
+		await shot(cam, p.global_position + Vector3(3.0, 1.5, 0.6), p.global_position + Vector3(0, 1.0, 0), "7b_anda")
+		await create_timer(0.3).timeout
+		await shot(cam, p.global_position + Vector3(1.0, 1.6, 3.2), p.global_position + Vector3(0, 1.0, 0), "7c_anda")
+		p.controls.move = Vector2.ZERO
+		await create_timer(0.3).timeout
 		p.controls.held.clear()
 		await create_timer(0.08).timeout
 		await shot(cam, p.global_position + Vector3(3.0, 1.5, 0.6), p.global_position + Vector3(0, 1.1, 0), "8_solta")
 		await create_timer(0.8).timeout
+		p.controls.move = Vector2(0, -1)
+		await create_timer(0.1).timeout
+		p.press("circle")
+		await create_timer(0.3).timeout
+		await shot(cam, p.global_position + Vector3(3.0, 1.5, 0.6), p.global_position + Vector3(0, 0.8, 0), "8b_mergulho")
+		p.controls.move = Vector2.ZERO
+		await create_timer(1.0).timeout
 		p.foot_bow.in_hand(false)
 		await shot(cam, p.global_position + Vector3(-1.6, 1.6, -2.6), p.global_position + Vector3(0, 1.0, 0), "9_costas")
 	quit()

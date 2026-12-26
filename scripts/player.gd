@@ -913,8 +913,12 @@ func _start_dodge() -> void:
 	dodge_dir = d.normalized() if d.length() > 0.2 else forward()
 	facing = atan2(dodge_dir.x, dodge_dir.z)
 	samurai.anim.speed_scale = 1.0
-	samurai.play("Roll", 0.06, 1.35)
-	samurai.anim.seek(0.08, true)
+	if stance() == "arco" and not throw_mode:  # mergulho com o arco na mao
+		samurai.play("A_Mergulho", 0.08, 1.95)
+		samurai.anim.seek(0.12, true)
+	else:
+		samurai.play("Roll", 0.06, 1.35)
+		samurai.anim.seek(0.08, true)
 	loco_anim = ""
 	combo_count = 0
 	if _dodge_k() > 1.0:  # estilo ninja: some na fumaca
@@ -2386,7 +2390,7 @@ func idle_anim() -> String:
 		_guard_look = now
 		_guarded = _foe_near()
 	if stance() == "arco":
-		return "Idle"
+		return "A_Parado" if equipped == "" else "Idle"
 	return Styles.now()["idle"] if _guarded and equipped == "" else "Idle"
 
 
@@ -2497,21 +2501,55 @@ func _limb_trail() -> bool:
 
 # ------------------------------------------------------------------ arco a pe
 
+const AIM_WALK := 1.7  # m/s mirando
+
 func _start_aim() -> void:
 	_enter(State.AIM)
 	samurai.anim.speed_scale = 1.0
-	samurai.play("Sword_Idle", 0.15)  # base larga
 	loco_anim = ""
 	_aim_tap = false
 	trail.emitting = false
 	foot_bow.aim = forward()
-	foot_bow.begin()
+	_draw_arrow()
 	_pick_mark()
 
 
+## Busca uma flecha nas costas e encaixa na corda.
+func _draw_arrow() -> void:
+	foot_bow.begin()
+	foot_bow.walking = move_input.length() > 0.3
+	if not foot_bow.walking:
+		loco_anim = "A_Flecha"
+		samurai.play("A_Flecha", 0.12, 2.1)
+		samurai.anim.seek(0.12, true)
+
+
+## Pernas enquanto mira: parado, ou andando para os quatro lados sem tirar o olho do alvo.
+func _aim_legs(delta: float) -> void:
+	var d := world_dir(move_input)
+	var go := move_input.length() > 0.3
+	var v := d.normalized() * AIM_WALK * clampf(move_input.length(), 0.5, 1.0) if go else Vector3.ZERO
+	velocity.x = move_toward(velocity.x, v.x, 12.0 * delta)
+	velocity.z = move_toward(velocity.z, v.z, 12.0 * delta)
+	if go:
+		var a := angle_difference(facing, atan2(d.x, d.z))
+		var side := "A_Frente" if absf(a) < 0.8 else ("A_Tras" if absf(a) > 2.35 else ("A_Esquerda" if a > 0.0 else "A_Direita"))
+		if loco_anim != side:
+			loco_anim = side
+			samurai.play(side, 0.18, 1.45)
+			foot_bow.walking = true
+	elif foot_bow.phase == "mira":
+		if loco_anim != "A_Puxa" and (loco_anim != "A_Flecha" or foot_bow.at > FootBow.NOCK + 0.25):
+			loco_anim = "A_Puxa"
+			samurai.play("A_Puxa", 0.2)
+	elif loco_anim != "A_Solta":
+		loco_anim = "A_Solta"
+		samurai.play("A_Solta", 0.05)
+
+
 func _pick_mark() -> void:
-	# olha para onde a camera aponta (ou o joystick) e escolhe o melhor alvo
-	var look := world_dir(move_input) if move_input.length() > 0.3 else -cam_basis.z
+	# olha para onde a camera aponta e escolhe o melhor alvo (o joystick anda)
+	var look := -cam_basis.z
 	look.y = 0.0
 	look = look.normalized() if look.length() > 0.1 else forward()
 	lock_target = null
@@ -2544,8 +2582,7 @@ func _bow_way(from: Vector3) -> Vector3:
 
 
 func _state_aim(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0.0, 25.0 * delta)
-	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
+	_aim_legs(delta)
 	if _take("circle"):
 		if move_input.length() < 0.3:
 			_start_block()
@@ -2556,11 +2593,11 @@ func _state_aim(delta: float) -> void:
 		_start_attack(opening("triangle"))
 		return
 	foot_bow.step(delta)
-	if foot_bow.phase == "mira" and (not is_instance_valid(lock_target) or (lock_target is Enemy and (lock_target as Enemy).is_dead()) or foot_bow.pull < 0.4 or move_input.length() > 0.3):
+	if foot_bow.phase == "mira" and (not is_instance_valid(lock_target) or (lock_target is Enemy and (lock_target as Enemy).is_dead()) or foot_bow.pull < 0.4):
 		_pick_mark()
 	var way := _bow_way(global_position + Vector3(0, 1.45, 0))
 	foot_bow.aim = foot_bow.aim.slerp(way, 1.0 - exp(-delta * 13.0)).normalized()
-	facing = lerp_angle(facing, atan2(foot_bow.aim.x, foot_bow.aim.z) - FootBow.TURN, 1.0 - exp(-delta * 12.0))
+	facing = lerp_angle(facing, atan2(foot_bow.aim.x, foot_bow.aim.z), 1.0 - exp(-delta * 12.0))
 	if not _square_held():
 		_aim_tap = true
 	if foot_bow.phase == "mira":
@@ -2570,9 +2607,8 @@ func _state_aim(delta: float) -> void:
 		if (_square_held() or buffered == "square") and Arms.arrows > 0:
 			_take("square")
 			_aim_tap = false
-			foot_bow.begin()
-		elif foot_bow.at > 0.45 or move_input.length() > 0.3 or buffered != "":
-			_square_from = atan2(foot_bow.aim.x, foot_bow.aim.z)
+			_draw_arrow()
+		elif foot_bow.at > 0.6 or move_input.length() > 0.3 or buffered != "":
 			_enter(State.MOVE)
 
 

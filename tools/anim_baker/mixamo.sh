@@ -16,7 +16,7 @@ if [ "$TARGET" = samurai ]; then
 else
   MODEL="$REPO/assets/characters/enemies/$TARGET/$TARGET.glb"; RES="$REPO/assets/animations/enemy_$TARGET.res"
 fi
-# OUT=machado: grava num .res separado, com os movimentos de machado
+# OUT=machado ou OUT=arco: grava num .res separado, com os movimentos dessa arma
 if [ -n "${OUT:-}" ]; then RES="$REPO/assets/animations/$OUT.res"; fi
 if [ $# -eq 0 ] && [ "${OUT:-}" = machado ]; then
   set -- standing_idle.fbx:M_Parado:lugar standing_block_idle.fbx:M_Defesa:lugar \
@@ -26,6 +26,10 @@ if [ $# -eq 0 ] && [ "${OUT:-}" = machado ]; then
     standing_melee_combo_attack_ver._2.fbx:M_Combo_B:raiz standing_melee_combo_attack_ver._3.fbx:M_Combo_C:raiz \
     standing_melee_run_jump_attack.fbx:M_Salto:raiz standing_melee_attack_kick_ver._1.fbx:M_Chute:raiz \
     standing_taunt_battlecry.fbx:M_Grito:raiz standing_walk_forward.fbx:M_Andar:lugar standing_run_forward.fbx:M_Correr:lugar
+elif [ $# -eq 0 ] && [ "${OUT:-}" = arco ]; then
+  set -- standing_idle_01.fbx:A_Parado:lugar standing_draw_arrow.fbx:A_Flecha:lugar standing_aim_overdraw.fbx:A_Puxa:lugar \
+    standing_aim_recoil.fbx:A_Solta:lugar standing_aim_walk_forward.fbx:A_Frente:lugar standing_aim_walk_back.fbx:A_Tras:lugar \
+    standing_aim_walk_left.fbx:A_Esquerda:lugar standing_aim_walk_right.fbx:A_Direita:lugar standing_dive_forward.fbx:A_Mergulho:raiz
 elif [ $# -eq 0 ] && [ "$TARGET" = conselheiro ]; then
   set -- Capoeira.fbx:Ginga:raiz Esquiva_5.fbx:Esquiva:raiz Fist_Fight_B.fbx:Socos:raiz \
     Chapa-Giratoria.fbx:Chapa:raiz Hurricane_Kick.fbx:Furacao:raiz

@@ -182,9 +182,9 @@ func _pose(blend: float) -> void:
 	m.own_katana(Arms.has(Arms.KATANA) or w == Arms.KATANA)
 	m.set_sword_in_hand(true)
 	bow.carry(w if Arms.is_bow(w) else "")
-	var idle: String = {"espada": "Sword_Idle", "machado": "M_Parado", "arco": "Sword_Idle"}[picked] if SKILL.has(picked) else Styles.ITEMS[picked]["idle"]
+	var idle: String = {"espada": "Sword_Idle", "machado": "M_Parado", "arco": "A_Parado"}[picked] if SKILL.has(picked) else Styles.ITEMS[picked]["idle"]
 	m.play(idle, blend)
-	inv.turn = {"arco": 0.4}.get(picked, 0.75)
+	inv.turn = {"arco": -0.9}.get(picked, 0.75)
 
 
 ## Saiu da aba: o samurai volta a mostrar o que ele tem na mao.
@@ -200,17 +200,20 @@ func _process(delta: float) -> void:
 		return
 	left -= delta
 	if picked == "arco":
-		bow.aim = Vector3(sin(inv.model.rotation.y + FootBow.TURN), 0.04, cos(inv.model.rotation.y + FootBow.TURN))
+		bow.aim = Vector3(sin(inv.model.rotation.y), 0.04, cos(inv.model.rotation.y))
 		if left <= 0.0:
 			match bow.phase:
 				"":
 					bow.begin()
-					left = 1.7
+					inv.model.play("A_Flecha", 0.12, 2.1)
+					left = 1.5
 				"mira":
 					bow.loosed()
-					left = 0.5
+					inv.model.play("A_Solta", 0.05)
+					left = 0.7
 				_:
 					bow.finish()
+					inv.model.play("A_Parado", 0.25)
 					left = 1.0
 		if bow.phase != "":
 			bow.step(delta)
