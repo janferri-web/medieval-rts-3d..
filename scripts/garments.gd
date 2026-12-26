@@ -13,6 +13,37 @@ const GOLD := Color(0.78, 0.55, 0.22)
 const LACQUER := Color(0.055, 0.05, 0.055)
 const STRAW := Color(0.62, 0.47, 0.25)
 
+const FORE := """
+// Visto por fora, o pano se desenha uns centimetros a frente: ombro e cotovelo nao o furam.
+// Anda sobre a propria linha de visao, entao nada muda de lugar na tela.
+vec4 fore(mat4 proj, vec3 at, vec3 out_, float gap) {
+	bool flat_ = proj[3][3] > 0.5;
+	vec3 to_eye = flat_ ? vec3(0.0, 0.0, 1.0) : normalize(-at);
+	float much = gap * smoothstep(0.0, 0.12, dot(normalize(out_), to_eye));
+	return proj * vec4(flat_ ? at + to_eye * much : at * (1.0 - much / max(length(at), 0.3)), 1.0);
+}
+"""
+
+## Pano das pecas de malha propria (capas e mantos): a foto da prancha, com FORE.
+const PRINT := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D cor : source_color, repeat_enable;
+uniform float rough = 0.92;
+uniform float ahead = 0.05;
+""" + FORE + """
+void vertex() {
+	if (!IN_SHADOW_PASS) POSITION = fore(PROJECTION_MATRIX, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, ahead);
+}
+void fragment() {
+	vec4 c = texture(cor, UV);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ROUGHNESS = rough;
+}
+"""
+
 const CLOTH := """
 shader_type spatial;
 render_mode cull_disabled;
@@ -20,6 +51,7 @@ uniform float back = 0.0;   // vento da corrida
 uniform float sway = 0.0;
 uniform float fit = 0.0;    // folga para a roupa de baixo
 varying float low;
+""" + FORE + """
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -30,6 +62,7 @@ void vertex() {
 	VERTEX.z -= k * (back * 0.42 + (0.012 + back * 0.045) * sin(TIME * (2.0 + back * 7.0) - low * 5.0 + UV.x * 4.0));
 	VERTEX.y += k * back * 0.12;
 	VERTEX.x += k * (sway * 0.2 + 0.012 * sin(TIME * 1.7 + low * 3.0));
+	if (!IN_SHADOW_PASS) POSITION = fore(PROJECTION_MATRIX, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, 0.06);
 }
 void fragment() {
 	float weave = 0.9 + 0.1 * sin(UV.x * 900.0) * sin(UV.y * 1100.0);
@@ -82,8 +115,11 @@ static func dress(s: Samurai, worn: Dictionary) -> void:
 	if is_piece(worn.get("pes", "")):
 		var high: float = BOOT.get(worn["pes"], 0.095)
 		mi.mesh = _without_boots(cut, mi.mesh, mi.skin, high) if suit == Wardrobe.START else _without_feet(cut, mi.mesh, high)
-	if worn.get("costas", "") == COAT and suit != Wardrobe.START:
-		mi.mesh = _bare_arms("casaco|%s|%s" % [cut, worn.get("pes", "")], mi.mesh, mi.skin) if suit == "viajante" or suit.begins_with("+") else _no_pads("casaco|%s|%s" % [cut, worn.get("pes", "")], mi.mesh)
+	var under := "casaco|%s|%s" % [cut, worn.get("pes", "")]
+	if is_piece(worn.get("costas", "")) and (suit == "viajante" or suit.begins_with("+")):
+		mi.mesh = _bare_arms(under, mi.mesh, mi.skin)  # a manga larga do quimono furaria a capa
+	elif worn.get("costas", "") == COAT and suit != Wardrobe.START:
+		mi.mesh = _no_pads(under, mi.mesh)
 	elif suit == Wardrobe.START and worn.get("costas", "") != "" and worn["costas"] != "estandarte":
 		mi.mesh = _under_cape("%s|%s" % [cut, worn.get("pes", "")], mi.mesh, worn["costas"])
 	for slot: String in WORN_OVER:
@@ -98,6 +134,8 @@ static func dress(s: Samurai, worn: Dictionary) -> void:
 		over.mesh = _fitted(worn[slot], suit, got[0], got[1])
 		over.skin = got[1]
 		over.layers = mi.layers
+		if slot == "costas" and worn[slot] != COAT:
+			over.material_override = _print(over.mesh.surface_get_material(0))
 		s.skeleton.add_child(over)
 		over.skeleton = NodePath("..")
 	for slot: String in BONE:
@@ -181,6 +219,16 @@ static func _reshape(arr: Array, skin: Skin, way: float) -> void:
 		for k in per:
 			v[i] += gap[bn[i * per + k]] * w[i * per + k]
 	arr[Mesh.ARRAY_VERTEX] = v
+
+
+static func _print(from: StandardMaterial3D) -> ShaderMaterial:
+	if not _mats.has(from):
+		var m := ShaderMaterial.new()
+		m.shader = Shaders.of(PRINT)
+		m.set_shader_parameter("cor", from.albedo_texture)
+		m.set_shader_parameter("rough", from.roughness)
+		_mats[from] = m
+	return _mats[from]
 
 
 static func _skin(s: Samurai) -> MeshInstance3D:
@@ -607,9 +655,22 @@ static func _under_cape(key: String, from: Mesh, id: String) -> ArrayMesh:
 			var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 			for k in v.size():
 				var arm := id == COAT and absf(v[k].x) > 0.21  # o antebraco aparece: fica inteiro
-				var much := smoothstep(1.2 if arm else 1.02, 1.32 if arm else 1.14, v[k].y) * (1.0 - smoothstep(1.5, 1.56, v[k].y))
-				much *= smoothstep(0.075, 0.115, absf(v[k].x)) * 0.036 if closed else maxf(smoothstep(0.0, 0.45, -nn[k].z) * 0.05, smoothstep(0.4, 0.8, nn[k].y) * smoothstep(0.08, 0.13, absf(v[k].x)) * 0.03)
+				var much := smoothstep(1.2 if arm else 1.13, 1.32 if arm else 1.24, v[k].y) * (1.0 - smoothstep(1.5, 1.56, v[k].y))
+				much *= smoothstep(0.075, 0.115, absf(v[k].x)) * 0.024 if closed else smoothstep(0.0, 0.45, -nn[k].z) * 0.024
+				if id == COAT and not arm:  # o peito fica inteiro ate a lapela
+					much = 0.045 * smoothstep(0.135, 0.185, absf(v[k].x)) * smoothstep(1.13, 1.2, v[k].y) * (1.0 - smoothstep(1.5, 1.56, v[k].y))
 				v[k] -= nn[k] * much
+			if id == COAT:  # costas, ombros e braco dentro da manga: o casaco cobre por inteiro
+				var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				var keep := PackedInt32Array()
+				for t in range(0, ix.size(), 3):
+					var c := (v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.0
+					var n := nn[ix[t]] + nn[ix[t + 1]] + nn[ix[t + 2]]
+					var x := absf(c.x)
+					if x > 0.2 and c.y > 1.32 or x <= 0.2 and c.y > 1.16 and c.y < 1.5 and n.z < -0.6 or x > 0.15 and c.y > 1.36 and n.y > 0.9:
+						continue
+					keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
+				arr[Mesh.ARRAY_INDEX] = keep
 			arr[Mesh.ARRAY_VERTEX] = v
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		out.surface_set_material(i, from.surface_get_material(i))
