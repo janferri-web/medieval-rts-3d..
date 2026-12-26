@@ -1410,7 +1410,7 @@ func _merchant() -> void:
 
 
 ## Ferragens perdidas pelas ruas: so servem para vender.
-const LOST := ["ferradura", "espada_longa", "ferradura", "escudo", "maca", "ferradura", "elmo", "machado", "ferradura", "espada_longa", "ferradura", "maca", "escudo", "ferradura", "elmo", "machado"]
+const LOST := ["ferradura", "espada_longa", "ferradura", "escudo", "maca", "ferradura", "elmo", "machado", "ferradura", "espada_longa", "ferradura", "maca", "escudo", "ferradura", "elmo", "machado", "flechas", "adaga", "flechas"]
 
 func _lost_things() -> void:
 	var r := RandomNumberGenerator.new()
@@ -1433,7 +1433,7 @@ func _lost_things() -> void:
 		if slope > 0.14:
 			continue
 		var i := done.size()
-		v.loot_spots.append({"xf": Transform3D(Basis(Vector3.UP, r.randf() * TAU), Vector3(p.x, g, p.y)), "look": "venda", "gifts": {LOST[i]: 1}})
+		v.loot_spots.append({"xf": Transform3D(Basis(Vector3.UP, r.randf() * TAU), Vector3(p.x, g, p.y)), "look": "venda" if Goods.ITEMS.has(LOST[i]) else "arma", "gifts": {LOST[i]: 12 if LOST[i] == "flechas" else 1}})
 		done.append(p)
 
 

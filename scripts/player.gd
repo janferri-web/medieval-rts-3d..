@@ -18,6 +18,7 @@ signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
 signal webbed
 signal poisoned(on: bool)
+signal beaten  # caiu numa luta combinada (mercy)
 signal arm_swapped
 signal bow_loosed
 
@@ -227,6 +228,7 @@ var riding: Riding  # montar, cavalgar e descer
 var _shape: CollisionShape3D
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
 var _swim_pitch := 0.0
+var mercy := false  # luta combinada: cai, mas nao morre
 var flip := 0.0  # > 0: mortal para dentro d'agua; quanto ele dura
 var _flipped := false
 var plunge := 0.0  # s que o mergulho ainda leva para baixo depois de entrar
@@ -2171,6 +2173,15 @@ func _state_scared(delta: float) -> void:
 
 
 func _die() -> void:
+	if mercy:
+		_set_hp(1.0)
+		_enter(State.DOWN)
+		knock_dir = -forward()
+		samurai.anim.speed_scale = 1.0
+		samurai.play("Hit_Knockback", 0.05, 1.0)
+		loco_anim = ""
+		beaten.emit()
+		return
 	_enter(State.DEAD)
 	samurai.play("Death01", 0.06, 1.1)
 	loco_anim = ""
