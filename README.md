@@ -162,7 +162,7 @@ direito do mouse para a câmera.
 - **Prêmios:** Katana da Serpente (`"counter"` em `arms.gd`), máscara, moedas e a encomenda "Guarda da Praça" no ferreiro.
 - **Onde fica:** `story.gd` (ponto da história e textos no alto da aba Missões), `night_hunt.gd` (a missão), `fugitive.gd`, `talk.gd` (conversas), `spoils.gd` (tela de prêmios). Roupas em `assets/missoes`, feitas por `tools/missoes/pintar.py`.
 - **Vozes:** ponha `assets/audio/falas/m1_01.ogg` a `m1_06.ogg`, na ordem das falas; tocam sozinhas com a legenda.
-- **Personagens novos:** `docs/PROMPTS_MESHY_ARCO1.txt`.
+- **Personagens novos:** `docs/PROMPTS_MESHY_ARCO1.txt`. Quem é quem na história: `docs/QUEM_E_QUEM.txt`.
 - **Testes:** `tests/segunda_noite_test.gd`, fotos em `tests/segunda_noite_shots.gd`.
 
 ## Fauna e caça

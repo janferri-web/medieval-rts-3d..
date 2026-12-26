@@ -69,7 +69,7 @@ Photorealistic fallen samurai, man in his mid thirties, calm and composed. Hands
 
 ----------------------------------------------------------------------
 
-05. MESTRE (Missão 3)
+05. MESTRE KAIEN (Missão 3) - o mestre preso; não é o Mestre Genzo, que ensina na vila
 Arquivo: arco1_mestre.glb
 Faces: 16000   |   Tamanho no jogo: 1,72 m
 CONFERIR: velho mas firme, sem corcunda exagerada, sem correntes (elas são feitas no jogo).

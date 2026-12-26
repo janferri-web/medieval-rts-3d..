@@ -69,7 +69,7 @@ func start(what: String, by: Villager) -> void:
 	if what in ["luta", "duelo"]:
 		var armed: bool = Arms.is_blade(Arms.wielded)
 		arm = Arms.wielded if armed else Arms.HANDS
-		steps = [{"do": "spar", "foe": "desafiante" if what == "duelo" else ("mestre_espada" if armed else "mestre"), "say": "Vença o desafiante" if what == "duelo" else "Lute com o mestre", "keys": ""}]
+		steps = [{"do": "spar", "foe": "desafiante" if what == "duelo" else ("mestre_espada" if armed else "mestre"), "say": "Vença o desafiante" if what == "duelo" else "Lute com o Mestre Genzo", "keys": ""}]
 	else:
 		var l: Dictionary = Quests.LESSONS[what]
 		steps = l["steps"]
