@@ -110,7 +110,7 @@ void vertex() {
 	float n = textureLod(noise, vec2(UV.x, y * 0.5 + TIME * 0.3), 1.5).r - 0.5;
 	float n2 = textureLod(noise, vec2(UV.x * 2.0, y * 0.9 + TIME * 0.7), 2.0).g - 0.5;
 	float lean = textureLod(noise, vec2(TIME * 0.12, y * 0.3), 2.0).r - 0.5;
-	VERTEX.xz *= 1.0 + (n * 0.55 + n2 * 0.4) * (1.0 - y * 0.35);
+	VERTEX.xz *= 1.0 + (n * 0.55 + n2 * 0.4) * (1.0 - y * 0.35) * mix(0.3, 1.0, smoothstep(0.0, 0.35, y));
 	VERTEX.x += lean * y * 0.35;
 	VERTEX.y *= rise * (1.0 + n * 0.4 * y * smoothstep(1.0, 0.7, y));
 	skin = vec2(UV.x * 2.0, -y * 1.2);
