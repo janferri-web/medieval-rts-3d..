@@ -43,9 +43,15 @@ var hunt: Hunt
 var near_folk: Villager
 var town: Town  # moradores e figurantes de Rocca Bellavalle
 var near_keeper: Node3D
-var shop: ShopMenu  # a que esta em uso: balcao comum ou provador
-var counter: ShopMenu
-var fitting: TailorMenu
+## A tela da loja em uso: balcao comum ou provador. So existe depois de aberta
+## (sao muitas imagens) e e solta um tempo depois de fechar.
+var shop: ShopMenu:
+	get:
+		if not is_instance_valid(_till):
+			_till = _shop_for(null)
+		return _till
+var _till: ShopMenu
+var _shop_idle := 0.0
 var coin_l: Label  # so aparece quando ganha moedas
 var coin_time := 0.0
 var coin_box: HBoxContainer
@@ -229,9 +235,15 @@ func snapshot() -> Dictionary:
 
 func _ready() -> void:
 	Enemy.attackers = 0
+	Faxina.sweep()
 	Diary.mark("montando o mapa " + map)
+	if Loading.on:
+		process_mode = Node.PROCESS_MODE_DISABLED  # nada anda antes de tudo estar no lugar
+	await _fetch()
 	_build_world()
-	Diary.mark("mapa montado; samurai e inimigos")
+	if valley and not valley.built_all:
+		await valley.finished
+	await _rest("O samurai", 0.64)
 	player = Player.new()
 	player.add_to_group("jogador")
 	if valley:
@@ -284,6 +296,9 @@ func _ready() -> void:
 	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
 	if valley:
 		valley.torches.follow = player
+		if valley.sectors:
+			valley.sectors.follow = player
+			valley.sectors.settle()
 		if valley.bairros:
 			valley.bairros.follow = player
 			valley.bairros.settle()
@@ -322,6 +337,7 @@ func _ready() -> void:
 				player.equip(carry["equipped"])
 			carry = {}
 		controls.heal_count = remedies
+	await _rest("Luz e som", 0.7)
 	Quality.read()
 	Quality.apply(get_viewport(), valley)
 	set_meter(Quality.meter)
@@ -336,6 +352,7 @@ func _ready() -> void:
 	add_child(training)
 	if valley and valley.get_script() == Abrigo:
 		_people()
+		await _rest("O povo da vila", 0.78)
 		life = VillageLife.new()
 		life.game = self
 		add_child(life)
@@ -345,9 +362,11 @@ func _ready() -> void:
 		town = Town.new()
 		town.game = self
 		add_child(town)
+		await _rest("Os moradores", 0.86)
 		fauna = Fauna.new()
 		fauna.setup(self)
 		add_child(fauna)
+		await _rest("Os animais", 0.92)
 		wanted = WantedScene.new()
 		wanted.game = self
 		add_child(wanted)
@@ -356,6 +375,8 @@ func _ready() -> void:
 		lake.game = self
 		add_child(lake)
 	_update_throw_ui()
+	await _rest("Quase lá", 0.97)
+	process_mode = Node.PROCESS_MODE_INHERIT
 	var warm := FxWarmup.new()
 	warm.game = self
 	warm.cover = ColorRect.new()
@@ -364,6 +385,26 @@ func _ready() -> void:
 	warm.cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(warm.cover)
 	add_child(warm)
+
+
+## Os arquivos grandes do mapa vem em segundo plano, com a barra andando de verdade.
+func _fetch() -> void:
+	if Loading.on:
+		await Loading.on.fetch(HEAVY + HEAVY_AT.get(map, []), "Buscando texturas e modelos", 0.13)
+
+
+const HEAVY := [MapMaterials.DIR + "map_color.webp", MapMaterials.DIR + "map_normal.webp", Samurai.MODEL, "res://assets/animations/samurai_ual.res"]
+const HEAVY_AT := {
+	"abrigo": ["res://assets/river/r1_carroca_ponte.glb", "res://assets/river/r1_pedra_rio.glb", "res://assets/river/r1_tronco_musgo.glb"],
+	"caverna": ["res://assets/cave/c5_prisioneiro.glb"],
+}
+
+
+## Folga entre etapas, so com a tela de carregar aberta.
+func _rest(what: String, part: float) -> void:
+	Diary.mark("carregando: " + what)
+	if Loading.on:
+		await Loading.on.beat(what, part)
 
 
 ## O mestre, o desafiante, o pescador e o guarda.
@@ -519,6 +560,7 @@ func _process(delta: float) -> void:
 	_horse_step()
 	if valley:
 		_map_step(delta)
+	_shop_step(delta)
 	coin_time -= delta
 	coin_box.modulate.a = clampf(coin_time * 2.0, 0.0, 1.0)
 	coin_box.visible = coin_time > 0.0
@@ -587,6 +629,7 @@ func _travel(to: String, by: String) -> void:
 	await tw.finished
 	map = to
 	door = by
+	Loading.open(get_tree())
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
@@ -719,28 +762,41 @@ func add_smithy(at: Transform3D, parent: Node = self) -> Smithy:
 func add_keeper(k: Node3D) -> void:
 	k.player = player
 	keepers.append(k)
-	var mine: ShopMenu = null
-	if k is TailorShop:
-		if fitting == null:
-			fitting = TailorMenu.new()
-			mine = fitting
-	elif counter == null:
-		counter = ShopMenu.new()
-		mine = counter
-	if mine:
-		mine.game = self
-		mine.closed.connect(open_shop.bind(false))
-		hud.add_child(mine)
-		if shop == null:
-			shop = mine
+
+
+const SHOP_REST := 25.0  # s: quem volta logo ao balcao nao espera de novo
+
+
+func _shop_for(k: Node3D) -> ShopMenu:
+	var mine: ShopMenu = TailorMenu.new() if k is TailorShop else ShopMenu.new()
+	mine.game = self
+	mine.closed.connect(open_shop.bind(false))
+	hud.add_child(mine)
+	return mine
+
+
+func _shop_step(delta: float) -> void:
+	if _shop_idle <= 0.0:
+		return
+	_shop_idle -= delta
+	if _shop_idle <= 0.0 and not shop_open():
+		_forget_shop()
+
+
+func _forget_shop() -> void:
+	if is_instance_valid(_till):
+		_till.queue_free()
+	_till = null
 
 
 ## Conversa com o ferreiro ou o mercador: a camera vai ate ele e o jogo para.
 func open_shop(on: bool) -> void:
-	if on == shop.visible or (on and near_keeper == null):
+	if on == shop_open() or (on and near_keeper == null):
 		return
 	if on:
-		shop = counter if not near_keeper is TailorShop else fitting
+		if not is_instance_valid(_till) or (_till is TailorMenu) != (near_keeper is TailorShop):
+			_forget_shop()
+			_till = _shop_for(near_keeper)
 		shop.keeper = near_keeper
 	sound.sfx.ui("ui_accept" if on else "ui_back")
 	shop.keeper.talking = on
@@ -750,10 +806,11 @@ func open_shop(on: bool) -> void:
 	else:
 		rig.cam.make_current()
 	shop.open(on)
+	_shop_idle = 0.0 if on else SHOP_REST
 
 
 func shop_open() -> bool:
-	return shop != null and shop.visible
+	return is_instance_valid(_till) and _till.visible
 
 
 ## Para o jogo e deixa so uma tela a vista (loja ou conversa).

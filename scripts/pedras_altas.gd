@@ -92,6 +92,7 @@ func _build() -> void:
 		var t0 := Time.get_ticks_msec()
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
+		await _rest(step, 15)
 
 
 func under_ground() -> void:

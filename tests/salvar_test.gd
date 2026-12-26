@@ -33,9 +33,18 @@ func home() -> void:
 	await steps(4)
 
 
+## Espera a tela de carregar sair.
+func opened() -> void:
+	await steps(40)
+	var limit := Time.get_ticks_msec() + 90000  # tempo de verdade: os arquivos vem em segundo plano
+	while (Loading.on or not current_scene is Game) and Time.get_ticks_msec() < limit:
+		await process_frame
+	await steps(20)
+
+
 func press(id: String) -> Game:
 	btn(id).pressed.emit()
-	await steps(30)
+	await opened()
 	return current_scene as Game
 
 
@@ -48,11 +57,16 @@ func _initialize() -> void:
 	Diary.path = "user://teste_andamento.txt"
 	clean()
 	# da ultima vez fechou sozinho: a tela inicial conta onde parou
+	Quality._loaded = true
+	Quality.level = Quality.AUTOMATICA
 	Diary._note = "montando a vila: _decor"
 	Diary._write("aberto")
 	await home()
 	var said := current_scene.find_child("Relato", true, false) as Label
 	check(said != null and said.text.contains("montando a vila: _decor"), "relato do jogo que fechou sozinho")
+	check(Quality.level == Quality.ECONOMICA and said.text.contains("Econômica"), "fechou carregando: passa para a qualidade leve")
+	Quality.level = Quality.AUTOMATICA
+	Quality.save()
 	await home()
 	check(current_scene.find_child("Relato", true, false) == null, "o relato aparece uma vez so")
 	check(btn("Continuar") == null and btn("Jogar").text == "Jogar", "sem jogo salvo: so Jogar")
@@ -61,7 +75,14 @@ func _initialize() -> void:
 	check(g.valley is Abrigo and g.life != null and g.player.is_on_floor(), "comeca direto na vila, com cavalos e peixes")
 	check(Arms.wielded == Arms.HANDS and Arms.owned == [Arms.BOKKEN, Arms.BOW] and Styles.learned == [Styles.BASIC] and not g.player.samurai.sheath.visible, "comeca de maos vazias; espada de madeira e arco guardados")
 	await home()
-	g = await press("Cinerea")
+	SaveGame.RETIRED.clear()  # Val Cinerea saiu do menu, mas a regra de salvar segue valendo la
+	Game.fresh()
+	Arms.reset()
+	Styles.reset()
+	Loading.open(self)
+	change_scene_to_file("res://scenes/main.tscn")
+	await opened()
+	g = current_scene
 	check(g.valley != null and Game.map == "" and Game.party != "", "partida nova")
 	# um achado do vale e os itens
 	var chest: Loot = null
@@ -83,7 +104,7 @@ func _initialize() -> void:
 	Purse.unpack({"coins": 321, "edge": 2, "bow": true, "fire": 7, "fish": {"carpa": 2, "baleia": 5}, "goods": {"elmo": 1}})
 	# passa para a vila levando tudo
 	g._travel("abrigo", "")
-	await steps(60)
+	await opened()
 	g = current_scene
 	check(g.valley is Abrigo and g.remedies == 4, "na vila, com os itens")
 	Game.hour = 21.5
@@ -106,7 +127,7 @@ func _initialize() -> void:
 	btn("Carregar").pressed.emit()
 	check(current_scene == g and btn("Carregar").text.contains("de novo"), "carregar pede confirmacao")
 	btn("Carregar").pressed.emit()
-	await steps(40)
+	await opened()
 	g = current_scene
 	check(not paused and not root.disable_3d, "jogo solto depois de carregar")
 	restored(g, stood, "pelo menu")
@@ -118,7 +139,7 @@ func _initialize() -> void:
 	restored(g, stood, "pela tela inicial")
 	# a volta ao vale: o bau continua vazio
 	g._travel("", "")
-	await steps(60)
+	await opened()
 	g = current_scene
 	var same: Loot = null
 	for l in g.loots:
@@ -185,6 +206,13 @@ func _initialize() -> void:
 	btn("TelaInicial").pressed.emit()
 	await steps(4)
 	check(btn("Continuar") != null, "segundo toque sai")
+	# salvo num lugar que saiu do jogo: acorda na vila, com o que tinha
+	SaveGame.RETIRED.assign(["", "pedras"])
+	put(whole)
+	await home()
+	check(btn("Cinerea") == null and btn("ModoTeste") == null and btn("TestarTorneio") == null and btn("Relatorio") == null, "menu so com jogar: nada de lugares antigos nem testes")
+	g = await press("Continuar")
+	check(Game.map == "abrigo" and g.valley is Abrigo and g.player.is_on_floor() and Arms.has(Arms.LION_AXE) and Purse.coins == 321, "salvo de Val Cinerea abre na vila, com os itens")
 	clean()
 	print("%d falhas" % fails)
 	quit(1 if fails else 0)

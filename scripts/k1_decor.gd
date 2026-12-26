@@ -75,25 +75,15 @@ func _init(v: Valley, at: Transform3D) -> void:
 	transform = at
 	v.add_child(self)
 	v.beds.append(at * Vector3(2.5, UP + 0.1, -3.1))
-	for floor_: Array in [["Terreo", GROUND], ["Andar", UPPER]]:
-		var g := Node3D.new()
-		g.name = floor_[0]
-		add_child(g)
-		for e: Array in floor_[1]:
-			var o := (load(DIR + e[0] + ".glb") as PackedScene).instantiate() as Node3D
-			o.name = e[0]
-			o.transform = Transform3D(Basis(Vector3.UP, e[2]), e[1])
-			o.set_meta("peca", e[0])
-			g.add_child(o)
-			pieces.append(o)
-			for m: GeometryInstance3D in _meshes(o):
-				m.visibility_range_end = NEAR[floor_[0]]
-				m.material_override = _dress((m as MeshInstance3D).mesh.surface_get_material(0))
-				if e[0] in FLAT:
-					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if SOLID.has(e[0]):
-				var s: Array = SOLID[e[0]]
-				v._solid(at * o.transform, s[0], s[1])
+	var files := PackedStringArray()
+	for e: Array in GROUND + UPPER:
+		var path: String = DIR + e[0] + ".glb"
+		if not path in files:
+			files.append(path)
+		if SOLID.has(e[0]):  # a colisao fica sempre: quem anda la dentro pode ser outro
+			var s: Array = SOLID[e[0]]
+			v._solid(at * Transform3D(Basis(Vector3.UP, e[2]), e[1]), s[0], s[1])
+	Setores.add(v, "casa K1", at.origin, 30.0, self, files, _furnish, func(): _mats.clear())
 	# luz de dentro, fraca e sem sombra: uma por andar
 	for l: Array in [[Vector3(1.6, 2.1, 0.2), Color(1.0, 0.78, 0.55), 0.55, 6.5], [Vector3(1.4, UP + 1.9, 0.0), Color(1.0, 0.84, 0.66), 0.5, 6.5]]:
 		var o := OmniLight3D.new()
@@ -107,6 +97,27 @@ func _init(v: Valley, at: Transform3D) -> void:
 		o.distance_fade_begin = 14.0
 		o.distance_fade_length = 6.0
 		add_child(o)
+
+
+func _furnish(to: Node3D) -> void:
+	pieces.clear()
+	to.tree_exiting.connect(pieces.clear)
+	for floor_: Array in [["Terreo", GROUND], ["Andar", UPPER]]:
+		var g := Node3D.new()
+		g.name = floor_[0]
+		to.add_child(g)
+		for e: Array in floor_[1]:
+			var o := (load(DIR + e[0] + ".glb") as PackedScene).instantiate() as Node3D
+			o.name = e[0]
+			o.transform = Transform3D(Basis(Vector3.UP, e[2]), e[1])
+			o.set_meta("peca", e[0])
+			g.add_child(o)
+			pieces.append(o)
+			for m: GeometryInstance3D in _meshes(o):
+				m.visibility_range_end = NEAR[floor_[0]]
+				m.material_override = _dress((m as MeshInstance3D).mesh.surface_get_material(0))
+				if e[0] in FLAT:
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _dress(base: BaseMaterial3D) -> ShaderMaterial:

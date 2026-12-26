@@ -73,7 +73,8 @@ func run() -> void:
 	var mid := button(current_scene, "Jogar").get_global_rect().get_center()
 	var want := root.get_visible_rect().get_center()
 	check(absf(mid.x - want.x) < 5.0 and absf(mid.y - want.y) < 160.0, "botoes no meio da tela (%s de %s)" % [mid, want])
-	button(current_scene, "ModoTeste").pressed.emit()
+	check(button(current_scene, "ModoTeste") == null, "o dojo saiu do menu")
+	change_scene_to_file("res://scenes/dojo.tscn")  # segue no projeto, para os testes
 	await until(func(): return current_scene is Game, 200)
 	g = current_scene
 	check(g.get("mode") == "teste", "Modo Teste abre o dojo")
@@ -274,7 +275,9 @@ func run() -> void:
 	await frames(5)
 	check(not paused and button(current_scene, "Jogar") != null, "volta para a tela inicial")
 	button(current_scene, "Jogar").pressed.emit()
-	await until(func(): return current_scene is Game, 300)
+	var end := Time.get_ticks_msec() + 90000  # tempo de verdade: os arquivos vem em segundo plano
+	while (Loading.on or not current_scene is Game) and Time.get_ticks_msec() < end:
+		await process_frame
 	check(current_scene is Game and current_scene.valley != null, "Jogar abre o mapa sombrio")
 	check(current_scene.course == null and current_scene.find_children("*", "ParkourCourse", true, false).is_empty(), "mapa sombrio sem os obstaculos de teste")
 	print("== %d falha(s)" % fails.size())

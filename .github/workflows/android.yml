@@ -138,6 +138,10 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER=$(cat ~/android-keystore/alias)
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(cat ~/android-keystore/pass)
           mkdir -p build
+          # fora da main, a versao leva o diagnostico (medidor de memoria e relatorio)
+          if [ "${{ github.ref_name }}" != "main" ]; then
+            sed -i 's/^custom_features=.*/custom_features="diagnostico"/' export_presets.cfg
+          fi
           godot --headless --export-release "Android" build/SamuraiSombrio.apk 2>&1 | tee export.log
           test -f build/SamuraiSombrio.apk
           ls -la build
@@ -151,9 +155,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete latest-apk -y --cleanup-tag || true
-          gh release create latest-apk build/SamuraiSombrio.apk \
+          # a versao de diagnostico tem pagina propria: nao substitui a dos jogadores
+          tag=latest-apk; title="APK mais recente"
+          if [ "${{ github.ref_name }}" != "main" ]; then tag=diagnostico-apk; title="APK de DIAGNOSTICO"; fi
+          gh release delete $tag -y --cleanup-tag || true
+          gh release create $tag build/SamuraiSombrio.apk \
             --target "${{ github.sha }}" \
-            --title "Samurai Sombrio - APK mais recente (build ${{ github.run_number }})" \
+            --title "Samurai Sombrio - $title (build ${{ github.run_number }})" \
             --notes "Baixe o SamuraiSombrio.apk abaixo pelo navegador do celular e instale. Branch: ${{ github.ref_name }}" \
             --prerelease

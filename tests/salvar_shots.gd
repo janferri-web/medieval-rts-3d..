@@ -29,7 +29,7 @@ func _initialize() -> void:
 	paused = false
 	change_scene_to_file("res://scenes/inicio.tscn")
 	await snap("3_inicio")
-	print("fundo ", (current_scene.find_child("ModoTeste", true, false) as Button).get_global_rect().end.y, " de ", root.get_visible_rect().size.y)
+	print("fundo ", (current_scene.find_child("Jogar", true, false) as Button).get_global_rect().end.y, " de ", root.get_visible_rect().size.y)
 	DirAccess.remove_absolute(SaveGame.path)
 	change_scene_to_file("res://scenes/inicio.tscn")
 	await snap("4_inicio_sem_salvo")

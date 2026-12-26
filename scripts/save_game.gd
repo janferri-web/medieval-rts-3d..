@@ -5,6 +5,7 @@ extends RefCounted
 ## Inimigos comuns nao ficam guardados: ao carregar, estao de volta aos postos.
 
 const VERSION := 1
+static var RETIRED: Array[String] = ["", "pedras"]  # os testes destes mapas esvaziam a lista
 const PLACES := {"": "Val Cinerea", "pedras": "Vale das Pedras Altas", "abrigo": "Rocca Bellavalle", "caverna": "Caverna das Profundezas"}
 const MAIN := "user://jogo.json"
 const TRIAL := "user://teste_torneio.json"  # "Testar torneio": nunca toca no jogo de verdade
@@ -63,6 +64,9 @@ static func restore() -> bool:
 		return false
 	Game.fresh()
 	Game.map = d["map"]
+	var moved := Game.map in RETIRED  # o lugar saiu do jogo: acorda na vila, com tudo o que tinha
+	if moved:
+		Game.map = "abrigo"
 	Game.party = String(d.get("party", Game.party))
 	Game.hour = fposmod(float(d.get("hour", 15.6)), 24.0)
 	Game.day = clampi(int(d.get("day", 1)), 1, 99999)  # salvo antigo: comeca a contar agora
@@ -125,6 +129,9 @@ static func restore() -> bool:
 		"pos": Vector3(d["pos"][0], d["pos"][1], d["pos"][2]),
 		"facing": float(d.get("facing", 0.0)),
 	}
+	if moved:
+		Game.carry.erase("pos")
+		Game.carry.erase("facing")
 	return true
 
 

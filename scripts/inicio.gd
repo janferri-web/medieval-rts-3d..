@@ -1,10 +1,16 @@
 extends Control
-## Tela inicial: jogar (mapa sombrio) ou Modo Teste (dojo).
+## Tela inicial. O jogo acontece em Rocca Bellavalle e na caverna dela; Val Cinerea, o
+## vale antigo e o dojo sairam do menu (seguem no projeto, para os testes).
+
+
+static var shelf := false  # entradas de teste: so os testes automaticos ligam
 
 
 func _ready() -> void:
 	if SaveGame.path in [SaveGame.TRIAL, SaveGame.HUNTED]:  # voltou do teste: vale de novo o jogo de verdade
 		SaveGame.path = SaveGame.MAIN
+	Quality.read()
+	Perfil.open(get_tree())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := TextureRect.new()
 	bg.texture = load("res://assets/ui/noite.jpg")
@@ -41,14 +47,13 @@ func _ready() -> void:
 		info.add_theme_color_override("font_color", Inventory.DIM.lightened(0.25))
 		box.add_child(info)
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
-	_choice(box, "Cinerea", "Val Cinerea (tudo liberado)", "fino", "res://scenes/main.tscn")
-	_choice(box, "TestarTorneio", "Testar torneio", "fino", "res://scenes/main.tscn")
-	_choice(box, "TestarProcurados", "Testar: Livro dos Procurados", "fino", "res://scenes/main.tscn")
-	_choice(box, "SegundaNoite", "Testar: A Segunda Noite", "fino", "res://scenes/main.tscn")
+	if shelf:
+		_choice(box, "TestarTorneio", "Testar torneio", "fino", "res://scenes/main.tscn")
+		_choice(box, "TestarProcurados", "Testar: Livro dos Procurados", "fino", "res://scenes/main.tscn")
+		_choice(box, "SegundaNoite", "Testar: A Segunda Noite", "fino", "res://scenes/main.tscn")
 	var said := Diary.start(get_tree())
 	if said != "":
 		_tell(said)
-	_choice(box, "ModoTeste", "Modo Teste (dojo)", "fino", "res://scenes/dojo.tscn")
 
 
 ## Relato do jogo que fechou sozinho, no pe da tela, para mandar uma foto.
@@ -64,6 +69,22 @@ func _tell(what: String) -> void:
 	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
+	if Perfil.wanted():
+		var b := Button.new()
+		b.name = "Relatorio"
+		b.text = "Ver relatório"
+		b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+		b.offset_left = -246
+		b.offset_bottom = 70
+		Inventory.dress(b, Inventory.font("forte"), 20, "fino")
+		b.pressed.connect(func(): add_child(Perfil.sheet()))
+		add_child(b)
+	if not what.begins_with("jogando") and not what.begins_with("tela inicial"):  # nem chegou a abrir
+		Quality.read()
+		if Quality.level != Quality.ECONOMICA:
+			Quality.level = Quality.ECONOMICA
+			Quality.save()
+			l.text += "\nPara ajudar, a qualidade passou para Econômica. Dá para trocar no Inventário, em Ajustes."
 	var why: Variant = Diary.reason()  # se algo der errado aqui, fica so a anotacao
 	if why is String:
 		l.text += why
@@ -97,6 +118,8 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 				Story.unpack({"nights": 2}, Game.hour)
 				NightHunt.rehearsal = true
 				Quests.guide = ""
+		if scene.ends_with("main.tscn"):
+			Loading.open(get_tree())
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))

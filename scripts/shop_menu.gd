@@ -387,6 +387,8 @@ static func icon(id: String) -> Texture2D:
 		return load("res://assets/ui/catalogo/%s.webp" % k)
 	if k.ends_with(Wardrobe.HELM) and not ResourceLoader.exists("res://assets/ui/icons/%s.png" % k):
 		return load("res://assets/ui/icons/barbuta.png")
+	if not ResourceLoader.exists("res://assets/ui/icons/%s.png" % k) and not ResourceLoader.exists("res://assets/ui/icons/loja_%s.png" % k):
+		return null  # arma sem desenho: fica so o nome
 	if id.begins_with("v:lamina:") or not ResourceLoader.exists("res://assets/ui/icons/loja_%s.png" % k):
 		return load("res://assets/ui/icons/%s.png" % k)
 	return load("res://assets/ui/icons/loja_%s.png" % k)

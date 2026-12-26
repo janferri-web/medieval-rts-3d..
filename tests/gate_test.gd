@@ -27,10 +27,9 @@ func run() -> void:
 		g.remedies = 2
 		g.player.global_position = g.valley.gates[step[0]][0]
 		await create_timer(0.7).timeout
-		for i in 200:
+		var limit := Time.get_ticks_msec() + 90000  # tempo de verdade: os arquivos vem em segundo plano
+		while (current_scene == g or not current_scene is Game or Loading.on) and Time.get_ticks_msec() < limit:
 			await physics_frame
-			if current_scene is Game and current_scene != g:
-				break
 		g = current_scene as Game
 		await frames(60)
 		check(Game.map == step[1] and Game.door == step[2], "%s > %s pela porta %s" % [from, step[1], step[2]])

@@ -95,6 +95,7 @@ func _build() -> void:
 				if get_child(i) is MeshInstance3D:
 					pieces.append([get_child(i), 1 << id])
 		times[step.get_method()] = Time.get_ticks_msec() - t0
+		await _rest(step, 9)
 
 
 func _rock() -> void:

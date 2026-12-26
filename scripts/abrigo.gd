@@ -167,6 +167,7 @@ func _build() -> void:
 		Diary.mark("montando a vila: " + step.get_method())
 		step.call()
 		times[step.get_method()] = Time.get_ticks_msec() - t0
+		await _rest(step, 18)
 
 
 # ------------------------------------------------------------------ relevo

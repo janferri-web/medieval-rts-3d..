@@ -32,6 +32,7 @@ static func mark(what: String) -> void:
 	if _on:
 		_note = "%s  (%s, %s)" % [what, _clock(), _memory()]
 		_write("aberto")
+	Perfil.step(what)
 
 
 static func _write(state: String) -> void:

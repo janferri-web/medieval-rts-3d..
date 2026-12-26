@@ -96,7 +96,7 @@ func run() -> void:
 	shop.closed.emit()
 	await steps(3)
 	check("fecha e volta ao jogo", not shop.visible and not paused and game.rig.cam.current and p.visible)
-	var after := game.hud.get_children().map(func(c): return c.visible if c is CanvasItem else null)
+	var after := game.hud.get_children().filter(func(c): return c != shop).map(func(c): return c.visible if c is CanvasItem else null)  # a loja so nasce ao abrir
 	check("a tela volta como estava", hud == after, "" if hud == after else str(hud, after))
 	# efeitos
 	game.go_field("malhado")

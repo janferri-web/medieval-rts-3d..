@@ -25,6 +25,8 @@ func _ready() -> void:
 	Diary.mark("jogando em " + SaveGame.PLACES.get(Game.map, "?"))
 	for c in get_children():
 		c.queue_free()
+	if Loading.on:
+		Loading.on.close()
 	var tw := create_tween()
 	tw.tween_property(cover, "color:a", 0.0, 0.35)
 	tw.tween_callback(cover.queue_free)

@@ -26,13 +26,13 @@ func run() -> void:
 	for e: String in ["", ".antes", ".novo"]:
 		if FileAccess.file_exists(SaveGame.TRIAL + e):
 			DirAccess.remove_absolute(SaveGame.TRIAL + e)
+	load("res://scripts/inicio.gd").shelf = true
 	change_scene_to_file("res://scenes/inicio.tscn")
 	await frames(5)
 	(current_scene.find_child("TestarTorneio", true, false) as Button).pressed.emit()
-	for i in 300:
-		await physics_frame
-		if current_scene is Game:
-			break
+	var limit := Time.get_ticks_msec() + 90000  # tempo de verdade: os arquivos vem em segundo plano
+	while (Loading.on or not current_scene is Game) and Time.get_ticks_msec() < limit:
+		await process_frame
 	await frames(60)
 	var g := current_scene as Game
 	check(g != null and SaveGame.path == SaveGame.TRIAL, "abre num jogo salvo a parte")

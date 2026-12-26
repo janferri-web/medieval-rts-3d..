@@ -40,6 +40,7 @@ var cam: Camera3D
 var _k: MeshKit
 var _p: SmithyProps
 var _c: SmithyProps.Piece  # panos
+var wares: Array = []  # [peca, lugar, manequim inteiro?]: so existem com o heroi perto
 
 
 func _ready() -> void:
@@ -68,6 +69,12 @@ func _ready() -> void:
 	var cloth := MeshInstance3D.new()
 	cloth.mesh = Garments._finish(_c)
 	inner.add_child(cloth)
+	var files := PackedStringArray()
+	for w: Array in wares:
+		var path: String = Wardrobe.DIR + w[0] + ".glb"
+		if w[2] and ResourceLoader.exists(path):
+			files.append(path)
+	Setores.add(get_parent() as Valley, "alfaiataria", global_position, 34.0, inner, files, _dress_up)
 	tailor = Tailor.new()
 	tailor.position = HER
 	add_child(tailor)
@@ -340,11 +347,18 @@ func _heads() -> void:
 
 ## Uma peca de verdade na vitrine.
 func _show(id: String, at: Transform3D) -> void:
-	var m := Garments.model(id)
-	m.transform = at
-	inner.add_child(m)
-	for x: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false) + [m]:
-		x.visibility_range_end = 15.0
+	wares.append([id, at, false])
+
+
+func _dress_up(to: Node3D) -> void:
+	for w: Array in wares:
+		var m: Node3D = Garments.mannequin(w[0]) if w[2] else Garments.model(w[0])
+		m.transform = w[1]
+		to.add_child(m)
+		for x: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+			x.visibility_range_end = 15.0
+		if m is GeometryInstance3D:
+			(m as GeometryInstance3D).visibility_range_end = 15.0
 
 
 func _head(at: Vector3, turn: Basis) -> void:
@@ -441,13 +455,10 @@ func _mannequins() -> void:
 	for i in suits.size():
 		var at := Vector3(x, 0.24, -0.45 + i * 1.65)
 		k.cone(0.34, 0.32, 0.05, at, BEAM, 20)
-		var n := Garments.mannequin(suits[i])
-		n.transform = Transform3D(Basis(Vector3.UP, -PI / 2 + 0.25 * (1 - i)), at + Vector3.UP * 0.05)
-		inner.add_child(n)
-		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-			mi.visibility_range_end = 15.0
+		var stand := Transform3D(Basis(Vector3.UP, -PI / 2 + 0.25 * (1 - i)), at + Vector3.UP * 0.05)
+		wares.append([suits[i], stand, true])
 		if suits[i] == "general":
-			_show("kabuto", n.transform)
+			_show("kabuto", stand)
 	# tapecarias atras deles
 	for i in 3:
 		var z := -0.45 + i * 1.65

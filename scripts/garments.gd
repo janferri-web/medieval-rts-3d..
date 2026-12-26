@@ -840,6 +840,12 @@ static func _finish(p: SmithyProps.Piece) -> ArrayMesh:
 	return out
 
 
+## Na troca de mapa: solta malhas e materiais guardados.
+static func forget() -> void:
+	for d: Dictionary in [_mats, _shod, _halves, _fits, _made, _bald]:
+		d.clear()
+
+
 ## O acessorio pronto, nas medidas do corpo parado.
 static func model(id: String) -> MeshInstance3D:
 	if id.ends_with(Wardrobe.HELM) or is_piece(id):  # veio do Meshy junto com a armadura, ou das pranchas

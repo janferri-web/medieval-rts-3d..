@@ -11,6 +11,8 @@ run/main_scene="res://scenes/inicio.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.png"
 
+[debug]
+file_logging/enable_file_logging.diagnostico=true
 [display]
 
 window/size/viewport_width=1280

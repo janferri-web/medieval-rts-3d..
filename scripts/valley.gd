@@ -62,6 +62,7 @@ const WOOD_OLD := Color(0.42, 0.35, 0.28, 0.6)
 const SHINGLE := Color(0.36, 0.3, 0.26, 0.7)
 const HAY := Color(0.56, 0.48, 0.3, 0.0)
 
+var sectors: Setores  # lugares que so existem com o heroi por perto
 var bairros: Bairros  # mapa carregado por pedacos (so a vila)
 var noise := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
@@ -93,6 +94,11 @@ var wet_y := LAKE.y
 const WATER_FOG := Color(0.1, 0.33, 0.31)
 
 
+signal finished
+var built_all := false
+var _did := 0
+
+
 func _init() -> void:
 	MapMaterials.stage = 0
 
@@ -112,20 +118,24 @@ func _ready() -> void:
 	zone_list = zones.values()
 	solids = StaticBody3D.new()
 	add_child(solids)
-	_build()
+	await _build()  # sem a tela de carregar, nada aqui espera
+	built_all = true
 	build_ms = Time.get_ticks_msec() - t0
+	finished.emit()
 
 
 func _build() -> void:
-	_environment()
-	_terrain()
-	_backdrop()
-	_mountains()
-	_water()
-	_village()
-	_landmarks()
-	_torches()
-	_nature()
+	for step: Callable in [_environment, _terrain, _backdrop, _mountains, _water, _village, _landmarks, _torches, _nature]:
+		step.call()
+		await _rest(step, 9)
+
+
+## Entre as etapas da montagem, com a tela de carregar aberta.
+func _rest(step: Callable, of: int) -> void:
+	_did += 1
+	if Loading.on:
+		Perfil.step("pronto: " + step.get_method())
+		await Loading.on.beat("Montando o lugar", 0.14 + 0.48 * _did / of)
 
 
 # ------------------------------------------------------------------ relevo

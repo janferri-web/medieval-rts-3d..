@@ -590,19 +590,6 @@ func _settings() -> Control:
 		get_tree().paused = false
 		get_tree().change_scene_to_file("res://scenes/viewer.tscn"))
 	last.add_child(anims)
-	var go := Button.new()
-	go.name = "TrocarMapa"
-	go.text = {"": "Visitar Rocca Bellavalle", "abrigo": "Visitar a caverna", "caverna": "Visitar o vale antigo", "pedras": "Voltar ao primeiro mapa"}[Game.map]
-	go.custom_minimum_size = Vector2(280, 64)
-	dress(go, bold, 23)
-	go.pressed.connect(func():
-		Game.door = ""
-		Game.carry = game.luggage() if game.valley else {}
-		Game.map = {"": "abrigo", "abrigo": "caverna", "caverna": "pedras", "pedras": ""}[Game.map]
-		get_viewport().disable_3d = false
-		get_tree().paused = false
-		get_tree().change_scene_to_file("res://scenes/main.tscn"))
-	last.add_child(go)
 	var home := Button.new()
 	home.name = "TelaInicial"
 	home.text = "Tela inicial"
@@ -690,6 +677,7 @@ func _load() -> void:
 		return
 	get_viewport().disable_3d = false
 	get_tree().paused = false
+	Loading.open(get_tree())
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
