@@ -104,7 +104,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 40.0
 	add_child(cam)
-	cam.look_at_from_position(to_global(Vector3(1.75, 1.62, 1.75)), to_global(Vector3(1.3, 1.32, -2.0)))
+	cam.look_at_from_position(to_global(Vector3(1.75, 1.62, 1.75)), to_global(Vector3(2.2, 1.32, -2.0)))
 	cam.set_as_top_level(false)
 	_k = null
 	_p = null

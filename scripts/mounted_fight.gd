@@ -92,6 +92,18 @@ func _build() -> void:
 	quiver.transform = Transform3D(Basis.from_euler(Vector3(-0.55, 0.0, 0.42)), Vector3(-0.19, 0.06, -0.15))
 
 
+## O que ele tem e ja sabe usar em cima do cavalo.
+func arms() -> Array[String]:
+	var can: Array[String] = []
+	if Arms.has(Arms.blade) and Arms.barred(Arms.blade) == "":
+		can.append("espada")
+	if Arms.has(Arms.LANCE) and Styles.knows("espada"):
+		can.append("lanca")
+	if Arms.has(Arms.bow) and Styles.knows("arco") and Arms.arrows > 0:
+		can.append("arco")
+	return can
+
+
 ## Subiu no cavalo: a lanca e o arco vao presos na sela.
 func begin() -> void:
 	if not is_instance_valid(lance) or not is_instance_valid(bow):
@@ -102,9 +114,16 @@ func begin() -> void:
 	_take = -1.0
 	spur = 0.0
 	_w = [0.0, 0.0]
-	quiver.visible = true
+	quiver.visible = Arms.has(Arms.bow)
+	lance.visible = Arms.has(Arms.LANCE)
+	bow.visible = quiver.visible
 	_hang(lance)
 	_hang(bow)
+	player.foot_bow.carry("")  # o arco vai na sela
+	if "espada" in arms():
+		player.samurai.set_arm(Arms.blade)
+		player.wear_edge()
+	player.samurai.set_sword_in_hand(false)
 	riding.pose.solve = _solve
 
 
@@ -123,6 +142,7 @@ func finish() -> void:
 	player.trail.emitting = false
 	riding.pose.solve = Callable()
 	riding.pose.grip_w = [0.0, 0.0]
+	player.dress()
 
 
 func free_all() -> void:
@@ -181,12 +201,18 @@ func step(delta: float, button: String) -> void:
 	_goal_w = [0.0, 0.0]
 	_speed = [12.0, 12.0]
 	var want := {"twist": 0.0, "lean": 0.0, "side": 0.0}
+	if not arm in arms():
+		arm = "" if arms().is_empty() else arms()[0]
+	if arm == "":
+		button = ""  # nada que ele saiba usar montado
 	if button != "":
 		idle = 0.0
 	if button == "triangle" and act == "" and _stow < 0.0:
 		if held == arm:  # a de agora ja esta na mao: passa para a proxima
-			arm = ARMS[(ARMS.find(arm) + 1) % ARMS.size()]
-			_put_away()
+			var can := arms()
+			arm = can[(can.find(arm) + 1) % can.size()]
+			if arm != held:
+				_put_away()
 		else:
 			_take_out()
 	elif button == "square" and act == "" and _stow < 0.0:
@@ -519,7 +545,7 @@ func _blade() -> void:
 				break
 		if done:
 			var d := (h.forward() + (t.global_position - h.global_position).normalized() * 0.6).normalized()
-			_strike(t, (1.25 + h.speed * 0.11) * float(Purse.EDGE[Purse.edge]), d)
+			_strike(t, (1.25 + h.speed * 0.11) * Arms.stat(player.samurai.arm, "power") * float(Purse.EDGE[Purse.edge]), d)
 
 
 # ------------------------------------------------------------------ lanca
@@ -687,19 +713,8 @@ func _loose() -> void:
 		var v := (foe as CharacterBody3D).velocity if foe is CharacterBody3D else Vector3.ZERO
 		var t := from.distance_to(to) / float(MountedArms.ARROW["speed"])
 		dir = (to + Vector3(v.x, 0, v.z) * t + Vector3.UP * 1.5 * t * t - from).normalized()
-	var th := Thrown.launch(player.get_parent(), "flecha", Transform3D(Basis.IDENTITY, from), dir * float(MountedArms.ARROW["speed"]), player.targets)
-	th.data = th.data.duplicate()
-	th.data["power"] = lerpf(0.7, 1.7, smoothstep(0.55, 1.0, pull)) * (Purse.BOW if Purse.bow else 1.0)
-	if Purse.fire > 0:
-		Purse.fire -= 1
-		var f := Burn.flame(0.3)
-		f.position.x = 0.36
-		th.model.add_child(f)
-		th.landed.connect(func(t: Node, _p: float):
-			if t is Enemy and not (t as Enemy).is_dead():
-				Burn.start(t))
-	th.landed.connect(func(t: Node, p: float): player.attack_landed.emit(t, p))
-	th.blocked.connect(func(t: Node): player.attack_blocked.emit(t))
+	MountedArms.shoot(player, from, dir, pull)
+	Arms.arrows -= 1
 	player.attack_serial += 1
 	_sound("arco_solta", 0.0, lerpf(1.12, 1.0, pull))
 	pull = 0.0

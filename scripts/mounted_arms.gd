@@ -203,6 +203,10 @@ class Bow:
 	func nock() -> Vector3:
 		return Vector3(0, 0.03, -(MountedArms.BRACE + MountedArms.DRAW * pull))
 
+	var lacquer := MountedArms.LACQUER
+	var band := MountedArms.RED.lightened(0.04)
+	var size := 1.0  # so a madeira encolhe; a corda acompanha
+
 	func set_pull(p: float) -> void:
 		pull = p
 		if arrow:
@@ -226,8 +230,8 @@ class Bow:
 				var r := lerpf(0.0155, 0.0075, pow(s, 1.4))
 				rad.append(Vector2(r, r * 0.82))
 				# rattan vermelho em faixas sobre laca preta
-				var band := fposmod(s * (11.0 if up else 7.0), 1.0) < 0.28 or s > 0.9
-				col.append(MountedArms.RED.lightened(0.04) if band else MountedArms.LACQUER)
+				var ring := fposmod(s * (11.0 if up else 7.0), 1.0) < 0.28 or s > 0.9
+				col.append(band if ring else lacquer)
 			f.tube("laca", pts, rad, col, 8)
 			for b in (6 if up else 4):  # amarracoes de rattan em relevo
 				var s := (b + 0.75) / (6.6 if up else 4.6)
@@ -252,7 +256,7 @@ class Bow:
 
 	## Ponto do braco do arco: s = 0 na mao .. 1 na ponta.
 	func _limb(s: float, up: bool) -> Vector3:
-		var l := MountedArms.BOW_UP if up else MountedArms.BOW_DOWN
+		var l := (MountedArms.BOW_UP if up else MountedArms.BOW_DOWN) * size
 		var bend := pow(s, 1.9)
 		var back := -(MountedArms.BRACE + 0.035) * bend + 0.045 * sin(PI * s) * (1.0 if up else 0.7)
 		back += 0.05 * maxf(s - 0.8, 0.0) / 0.2 * (1.0 - pull * 0.5)  # ponta recurva
@@ -277,6 +281,24 @@ class Bow:
 
 
 # ------------------------------------------------------------------ flecha e aljava
+
+## Solta uma flecha de verdade (a pe ou a cavalo); com fogo, se houver.
+static func shoot(p: Player, from: Vector3, dir: Vector3, pull: float) -> Thrown:
+	var th := Thrown.launch(p.get_parent(), "flecha", Transform3D(Basis.IDENTITY, from), dir * float(ARROW["speed"]), p.targets)
+	th.data = th.data.duplicate()
+	th.data["power"] = lerpf(0.7, 1.7, smoothstep(0.55, 1.0, pull)) * Arms.stat(Arms.bow, "power") * (Purse.BOW if Purse.bow else 1.0)
+	if Purse.fire > 0:
+		Purse.fire -= 1
+		var f := Burn.flame(0.3)
+		f.position.x = 0.36
+		th.model.add_child(f)
+		th.landed.connect(func(t: Node, _p: float):
+			if t is Enemy and not (t as Enemy).is_dead():
+				Burn.start(t))
+	th.landed.connect(func(t: Node, k: float): p.attack_landed.emit(t, k))
+	th.blocked.connect(func(t: Node): p.attack_blocked.emit(t))
+	return th
+
 
 ## Flecha com a ponta em +X (como as kunais), centro no meio.
 static func arrow() -> Node3D:

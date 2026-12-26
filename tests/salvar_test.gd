@@ -56,11 +56,12 @@ func _initialize() -> void:
 	await home()
 	check(current_scene.find_child("Relato", true, false) == null, "o relato aparece uma vez so")
 	check(btn("Continuar") == null and btn("Jogar").text == "Jogar", "sem jogo salvo: so Jogar")
-	var g := await press("Vila")
+	var g := await press("Jogar")
 	check(FileAccess.get_file_as_string(Diary.path).contains("jogando em Rocca Bellavalle"), "anota onde o jogo esta")
 	check(g.valley is Abrigo and g.life != null and g.player.is_on_floor(), "comeca direto na vila, com cavalos e peixes")
+	check(Arms.wielded == Arms.HANDS and Arms.owned == [Arms.BOKKEN, Arms.BOW] and Styles.learned == [Styles.BASIC] and not g.player.samurai.sheath.visible, "comeca de maos vazias; espada de madeira e arco guardados")
 	await home()
-	g = await press("Jogar")
+	g = await press("Cinerea")
 	check(g.valley != null and Game.map == "" and Game.party != "", "partida nova")
 	# um achado do vale e os itens
 	var chest: Loot = null
@@ -149,7 +150,7 @@ func _initialize() -> void:
 	check(SaveGame.exists(), "arquivo estragado: usa o anterior")
 	# valores absurdos nao quebram nada
 	put(JSON.stringify({"version": 1, "map": "", "pos": [0, 5, 74], "ammo": 3, "arms": ["x", KEY_A], "taken": {"": 1}, "hp": -9, "remedies": 999}))
-	check(SaveGame.restore() and Game.carry["hp"] == 1.0 and Game.carry["remedies"] == Game.REMEDY_MAX and Arms.owned == [Arms.KATANA], "valores absurdos ficam nos limites")
+	check(SaveGame.restore() and Game.carry["hp"] == 1.0 and Game.carry["remedies"] == Game.REMEDY_MAX and Arms.owned == [Arms.KATANA, Arms.BOW, Arms.LANCE], "valores absurdos ficam nos limites")
 	for junk: String in ["", "[]", "{\"version\":1,\"map\":\"lua\",\"pos\":[0,0,0]}", "{\"version\":99}"]:
 		put(junk)
 		DirAccess.remove_absolute(FILE + ".antes") if FileAccess.file_exists(FILE + ".antes") else OK
@@ -167,7 +168,7 @@ func _initialize() -> void:
 	# partida nova: zera, e so troca o salvo com dois toques
 	await home()
 	g = await press("Jogar")
-	check(Arms.owned == [Arms.KATANA] and Arms.wielded == Arms.KATANA and Materials.have.is_empty() and Purse.coins == 0 and Purse.edge == 0 and Game.taken.is_empty() and not g.encounters.boss_dead, "novo jogo comeca do zero")
+	check(Arms.owned == [Arms.BOKKEN, Arms.BOW] and Arms.wielded == Arms.HANDS and Styles.learned == [Styles.BASIC] and Materials.have.is_empty() and Purse.coins == 0 and Purse.edge == 0 and Game.taken.is_empty() and Game.map == "abrigo", "novo jogo comeca do zero")
 	check(FileAccess.get_file_as_string(FILE) == whole, "novo jogo nao mexe no salvo")
 	g._toggle_inventory()
 	g.inv_panel.show_tab("salvar")

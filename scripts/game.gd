@@ -76,25 +76,29 @@ var stone_k := 0.0  # pedra do templo perto da camera
 var inv_panel: Inventory
 var life: VillageLife  # cavalos e peixes de Rocca Bellavalle
 
+## O terceiro campo e o que precisa ter aprendido com o mestre.
 const MOVES := [
-	["□", "Ataque leve. No ritmo: combo de 3 golpes"],
-	["△", "Ataque forte. No ritmo (△ △ △): combo pesado"],
-	["□ □ △", "Finalizador com o ombro"],
-	["□ △", "Entra no combo pesado"],
-	["Segurar △", "Concentra energia; solte para o corte de energia"],
-	["Correndo + □", "Investida com corte"],
-	["Disparando + ○", "Deslize"],
-	["Disparando + ✕", "Pulo acrobático"],
-	["Parado + ○", "Defesa com a espada (segure). Na hora certa: Parry!"],
-	["Depois do Parry + □", "Contra-ataque (dano em dobro)"],
+	["Botão das setas", "Troca: mãos, arma ou arco (o que você já aprendeu)", "arco"],
+	["□", "Ataque leve. Toque no ritmo para fazer a sequência"],
+	["△", "Ataque forte. No ritmo com o □ sai outro golpe"],
+	["Correndo + □", "Ataque avançando"],
+	["Parado + ○", "Defesa (segure). Na hora certa: apara o golpe!"],
+	["Depois de aparar + □", "Contra-ataque (dano em dobro)"],
 	["Parado + ○ (golpe por trás)", "Contragolpe Giratório: na hora certa gira e apara"],
-	["Segurar □", "Corte Circular: gira 360° e acerta todos em volta"],
-	["✕ e no ar □", "Queda do Oni: golpe do alto com onda de choque"],
 	["Andando + ○", "Esquiva (rolamento); corta o fim de um ataque"],
-	["✕", "Pular"],
+	["Disparando + ○", "Deslize"],
+	["✕", "Pular. Segurar: pulo alto. Dois toques: pulo duplo"],
+	["Disparando + ✕", "Pulo acrobático"],
+	["No ar + □", "Voadora"],
+	["Segurar □ (arco)", "Puxa a corda; solte para atirar", "arco"],
+	["□ □ △ (espada)", "Finalizador com o ombro", "espada"],
+	["△ △ △ (espada)", "Combo pesado", "espada"],
+	["Segurar △ (com arma)", "Concentra energia; solte para o corte de energia", "energia"],
+	["Segurar □ (espada)", "Corte Circular: gira e acerta todos em volta", "energia"],
+	["No ar + □ (com arma)", "Queda do Oni: golpe do alto com onda de choque", "energia"],
 	["Botão ✦ (arma equipada)", "Arremessa kunai/shuriken. Equipe no Inventário"],
-	["Botão de vento", "Kamaitachi: corte que solta uma lâmina de vento à distância"],
-	["Botão do tornado", "Estilo Vento — Ciclone da Garça: ciclone que puxa, levanta e arremessa (40% de Essência, recarga 12 s)"],
+	["Botão de vento", "Kamaitachi: corte que solta uma lâmina de vento à distância", "vento"],
+	["Botão do tornado", "Estilo Vento — Ciclone da Garça: ciclone que puxa, levanta e arremessa (40% de Essência, recarga 12 s)", "vento"],
 ]
 
 
@@ -110,7 +114,8 @@ static func fresh() -> void:
 	checkpoint = 0
 	played = 0.0
 	saved_at = 0.0
-	Arms.reset()
+	Arms.start()
+	Styles.start()
 	Materials.reset()
 	Purse.reset()
 
@@ -145,6 +150,10 @@ func save_game() -> bool:
 	d["when"] = int(Time.get_unix_time_from_system())
 	d["arms"] = Arms.owned
 	d["wielded"] = Arms.wielded
+	d["blade"] = Arms.blade
+	d["bow"] = Arms.bow
+	d["arrows"] = Arms.arrows
+	d["styles"] = Styles.pack()
 	d["materials"] = Materials.have
 	d["found"] = Materials.found.keys()
 	d["purse"] = Purse.pack()
@@ -182,7 +191,8 @@ func _ready() -> void:
 		player.water = _deep_water
 		_build_lake_underside()
 	player.targets = targets
-	player.wield(Arms.wielded)
+	if not player.wield(Arms.wielded):
+		player.wield(Arms.HANDS)
 	player.world = valley
 	player.attack_landed.connect(_on_attack_landed)
 	player.health_changed.connect(_on_health_changed)
@@ -210,6 +220,8 @@ func _ready() -> void:
 	rig.stare_ended.connect(func(): hud.visible = true)
 	_build_hud(layer)
 	player.ammo_changed.connect(func(_id, _n): _update_throw_ui())
+	player.arm_swapped.connect(_on_arm_swapped)
+	player.bow_loosed.connect(_update_throw_ui)
 	player.essence_changed.connect(func(v, m): ess_fill.size.x = 300.0 * v / m)
 	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
 	if valley:
@@ -531,6 +543,8 @@ func _horse_step() -> void:
 		_show_use()
 	var on := player.state == Player.State.RIDE and player.riding.horse != null
 	var arm := player.riding.fight.arm if on else ""
+	if on and controls.arm != arm:
+		_update_throw_ui()
 	if controls.arm != arm:
 		controls.arm = arm
 		controls.queue_redraw()
@@ -634,6 +648,8 @@ func open_loot() -> void:
 func _room_for(id: String) -> bool:
 	if id == "remedio":
 		return remedies < REMEDY_MAX
+	if id == "flechas":
+		return Arms.arrows < Arms.ARROWS_MAX
 	if Goods.ITEMS.has(id):
 		return true
 	if Arms.ITEMS.has(id):
@@ -659,6 +675,9 @@ func _take(l: Loot) -> Node3D:
 		if id == "remedio":
 			remedies = mini(remedies + n, REMEDY_MAX)
 			got.append("Erva medicinal x%d" % n)
+		elif id == "flechas":
+			Arms.arrows = mini(Arms.arrows + n, Arms.ARROWS_MAX)
+			got.append("Flechas x%d" % n)
 		elif Goods.ITEMS.has(id):
 			Purse.goods[id] = int(Purse.goods.get(id, 0)) + n
 			got.append(Goods.ITEMS[id]["name"])
@@ -991,8 +1010,17 @@ func _update_throw_ui() -> void:
 	var eq := player.equipped
 	controls.throw_visible = eq != ""
 	controls.throw_count = int(player.ammo.get(eq, 0))
+	controls.swap_visible = player.arm_choices().size() > 1
+	controls.wind_visible = Styles.knows("vento")
+	controls.stance = player.stance()
+	controls.arrows = Arms.arrows
 	controls.queue_redraw()
 	inv_panel.refresh()
+
+
+func _on_arm_swapped() -> void:
+	sound.sfx.ui("ui_equip")
+	_update_throw_ui()
 
 
 func _shadow(l: Label) -> void:

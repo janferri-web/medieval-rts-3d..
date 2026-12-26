@@ -39,7 +39,7 @@ func _ready() -> void:
 		info.add_theme_color_override("font_color", Inventory.DIM.lightened(0.25))
 		box.add_child(info)
 	_choice(box, "Jogar", "Jogar" if kept.is_empty() else "Novo jogo", "cheio" if kept.is_empty() else "fino", "res://scenes/main.tscn")
-	_choice(box, "Vila", "Começar na vila", "fino", "res://scenes/main.tscn")
+	_choice(box, "Cinerea", "Val Cinerea (tudo liberado)", "fino", "res://scenes/main.tscn")
 	var said := Diary.start(get_tree())
 	if said != "":
 		_tell(said)
@@ -77,8 +77,11 @@ func _choice(box: Container, id: String, text: String, how: String, scene: Strin
 		b.text = "Carregando..."
 		if id != "Continuar" or not SaveGame.restore():
 			Game.fresh()  # do comeco; o jogo salvo so muda quando se salva de novo
-			if id == "Vila":
-				Game.map = "abrigo"
+			if id == "Jogar":
+				Game.map = "abrigo"  # a aventura comeca na vila, sem saber lutar
+			else:
+				Arms.reset()
+				Styles.reset()
 		await get_tree().process_frame  # mostra o aviso antes de carregar
 		await get_tree().process_frame
 		get_tree().change_scene_to_file(scene))

@@ -65,11 +65,26 @@ static func restore() -> bool:
 	Game.saved_at = Game.played
 	Game.boss_down = bool(d.get("boss_down", false))
 	Game.checkpoint = clampi(int(d.get("checkpoint", 0)), 0, Encounters.CHECKPOINTS.size() - 1)
+	if d.get("styles") is Dictionary:
+		Styles.unpack(d["styles"])
+		Arms.owned = []
+	else:  # salvo antes de existir o mestre: segue sabendo tudo
+		Styles.reset()
+		Arms.reset()
 	for id: Variant in _list(d, "arms"):
 		if Arms.ITEMS.has(id) and not Arms.has(id):
 			Arms.owned.append(String(id))
-	if Arms.has(String(d.get("wielded", ""))):
-		Arms.wielded = d["wielded"]
+	Arms.wielded = Arms.HANDS
+	for k: String in ["blade", "bow", "wielded"]:
+		var id := String(d.get(k, ""))
+		if Arms.has(id):
+			if Arms.is_blade(id) and k != "bow":
+				Arms.blade = id
+			elif Arms.is_bow(id) and k != "blade":
+				Arms.bow = id
+			if k == "wielded" and Arms.barred(id) == "":
+				Arms.wielded = id
+	Arms.arrows = clampi(int(d.get("arrows", Arms.ARROWS_MAX)), 0, Arms.ARROWS_MAX)
 	var have := _table(d, "materials")
 	for id: String in have:
 		if Materials.ITEMS.has(id):

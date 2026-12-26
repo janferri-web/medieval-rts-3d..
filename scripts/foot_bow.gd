@@ -1,0 +1,186 @@
+class_name FootBow
+extends SkeletonModifier3D
+## Arco a pe: o arco na mao esquerda, a aljava no quadril e os bracos por cima
+## da animacao quando ele puxa a corda. Quem manda e o Player (estado AIM).
+
+const TURN := 1.12  # o corpo fica de lado: o alvo a esquerda dele
+
+var bow: MountedArms.Bow
+var quiver: Node3D
+var phase := ""  # "", mira, solta
+var at := 0.0
+var pull := 0.0
+var aim := Vector3.FORWARD  # no mundo
+var id := ""
+var _rig := RiderPose.new()  # so as contas de braco dele
+var _slot: BoneAttachment3D
+var _w := 0.0
+var _p := [Vector3.ZERO, Vector3.ZERO]
+var _q := [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _fist := {}
+var _dt := 0.016
+var _sam: Samurai
+
+
+static func wear(s: Samurai) -> FootBow:
+	var f := FootBow.new()
+	f.name = "ArcoAPe"
+	f._sam = s
+	s.skeleton.add_child(f)
+	f._slot = BoneAttachment3D.new()
+	s.skeleton.add_child(f._slot)
+	f._slot.bone_name = "LeftHand"
+	var r := RiderPose.wear(s)
+	f._fist = r._fist
+	r.queue_free()
+	f.active = false
+	return f
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_rig):
+		_rig.free()
+
+
+## Poe este arco nas costas ou na mao ("" = nenhum).
+func carry(bow_id: String) -> void:
+	if bow_id == id:
+		return
+	id = bow_id
+	if bow:
+		bow.queue_free()
+		bow = null
+	if quiver == null:
+		quiver = MountedArms.quiver()
+		_sam.hip_slot.add_child(quiver)
+		quiver.transform = Transform3D(Basis.from_euler(Vector3(-0.55, 0.0, 0.42)), Vector3(-0.19, 0.06, -0.15))
+	quiver.visible = id != ""
+	if id != "":
+		bow = Armory.bow(id)
+		in_hand(true)
+	active = id != ""
+
+
+## Na mao, ou atravessado nas costas (nadando, escalando, arremessando).
+func in_hand(on: bool) -> void:
+	if bow == null:
+		return
+	var to: Node3D = _slot if on else _sam.back()
+	if bow.get_parent() != to:
+		if bow.get_parent():
+			bow.get_parent().remove_child(bow)
+		to.add_child(bow)
+	if on:
+		var y := Vector3(-1, 0, 0)
+		var z := Vector3(0, 1, 0)
+		bow.transform = Transform3D(Basis(y.cross(z), y, z), Vector3(0, 0.085, 0.03))
+		bow.side = 1.0
+	else:
+		bow.transform = Transform3D(Basis(Vector3.BACK, -0.62) * Basis(Vector3.UP, PI), Vector3(0.05, -0.22, -0.2))
+	active = on
+
+
+func begin() -> void:
+	phase = "mira"
+	at = 0.0
+	pull = 0.0
+	_slack()
+
+
+func loosed() -> void:
+	phase = "solta"
+	at = 0.0
+	pull = 0.0
+	_slack()
+
+
+func finish() -> void:
+	phase = ""
+	pull = 0.0
+	_slack()
+
+
+func _slack() -> void:
+	if bow:
+		bow.arrow.visible = false
+		bow.set_pull(0.0)
+
+
+func step(delta: float) -> void:
+	at += delta
+	if phase != "mira":
+		return
+	bow.arrow.visible = at > 0.2
+	if at > 0.3:
+		pull = minf(pull + delta / 0.5, 1.0)
+	bow.set_pull(smoothstep(0.0, 1.0, pull))
+
+
+func _process_modification_with_delta(delta: float) -> void:
+	var sk := get_skeleton()
+	if sk == null or bow == null:
+		return
+	_dt = delta
+	_w = move_toward(_w, 1.0 if phase != "" else 0.0, delta * 7.0)
+	if _w > 0.0:
+		_archer(sk)
+	for b: int in _fist:
+		if sk.get_bone_name(b).begins_with("Left") or _w > 0.0:
+			sk.set_bone_pose_rotation(b, sk.get_bone_pose_rotation(b).slerp(_fist[b], 1.0 if sk.get_bone_name(b).begins_with("Left") else _w * 0.8))
+
+
+func _archer(sk: Skeleton3D) -> void:
+	var inv := sk.global_transform.basis.orthonormalized().inverse()
+	var f := (inv * aim).normalized()
+	# rosto para o alvo
+	var hd := sk.find_bone("Head")
+	for n: String in ["Neck", "Head"]:
+		var b := sk.find_bone(n)
+		var g := sk.get_bone_global_pose(b)
+		var turn := HorseRig._arc(sk.get_bone_global_pose(hd).basis.z, f)
+		g.basis = Basis(Quaternion.IDENTITY.slerp(turn, (0.45 if n == "Neck" else 0.9) * _w)) * g.basis
+		sk.set_bone_global_pose(b, g)
+	var up := inv * Vector3.UP
+	var right := f.cross(up).normalized()
+	up = right.cross(f).normalized()
+	var sb := sk.get_bone_global_pose(sk.find_bone("LeftUpperArm")).origin
+	var raise := smoothstep(0.03, 0.3, at) if phase == "mira" else 1.0
+	var top := (up + right * 0.22).normalized()
+	var wrist := sb + f * 0.47 + up * (0.035 - 0.25 * (1.0 - raise))
+	var q := MountedFight._grip(0, top, right, 0.0)
+	_place(0, wrist, q, 26.0)
+	var hold := wrist + Basis(q) * Vector3(0, 0.085, 0.03)
+	var nock := hold + top * 0.03 - f * (MountedArms.BRACE + MountedArms.DRAW * bow.pull)
+	var out := -right
+	if phase == "mira" and at < 0.2:  # busca a flecha no quadril
+		var h := sk.get_bone_global_pose(sk.find_bone("Hips")).origin
+		_place(1, h + Vector3(-0.30, 0.20, -0.16), MountedFight._grip(1, Vector3(0, 0.3, -1), Vector3(0, -0.4, -1), 0.0), 18.0)
+	else:
+		var fingers := (f + out * -0.15).normalized()
+		var palm := (-up * 0.75 - out * 0.65).normalized()
+		palm = (palm - fingers * palm.dot(fingers)).normalized()
+		var qd := Basis(fingers.cross(palm), fingers, palm).get_rotation_quaternion()
+		var pw := nock - fingers * 0.10 - palm * 0.025
+		if phase != "mira":
+			pw = nock - f * (MountedArms.DRAW + 0.16) - fingers * 0.08 + out * 0.05
+		_place(1, pw, qd, 26.0 if phase == "mira" else 20.0)
+	var hips := Transform3D(Basis.IDENTITY, sk.get_bone_global_pose(sk.find_bone("Hips")).origin)
+	for i in 2:
+		var s := "Left" if i == 0 else "Right"
+		var hi := sk.find_bone(s + "Hand")
+		var was := sk.get_bone_global_pose(hi)
+		var hp := was.origin.lerp(_p[i], _w)
+		_rig._limb(sk, s + "UpperArm", s + "LowerArm", s + "Hand", hp, _rig._pole(sk, s, hp, hips, Vector3(1.0 if i == 0 else -1.0, 0, 0), 1.0))
+		var g := sk.get_bone_global_pose(hi)
+		g.basis = Basis(g.basis.orthonormalized().get_rotation_quaternion().slerp(_q[i], _w))
+		sk.set_bone_global_pose(hi, g)
+
+
+func _place(i: int, p: Vector3, q: Quaternion, rate: float) -> void:
+	var k := 1.0 - exp(-_dt * rate)
+	if _w < 0.2:
+		k = 1.0
+	if phase == "mira" and pull > 0.0:
+		k = maxf(k, smoothstep(0.0, 0.3, pull))  # ja na corda: sem atraso
+	_p[i] = (_p[i] as Vector3).lerp(p, k)
+	_q[i] = (_q[i] as Quaternion).slerp(q, k)

@@ -5,6 +5,8 @@ extends Node3D
 
 const MODEL := "res://assets/characters/samurai/samurai.glb"
 const ANIMS := "res://assets/animations/samurai_ual.res"
+## So do jogador: golpes de maos vazias e os movimentos de machado.
+const EXTRA := ["res://assets/animations/golpes.res", "res://assets/animations/machado.res"]
 const KATANA := "res://assets/weapons/katana.glb"
 const SHEATH := "res://assets/weapons/bainha.glb"
 
@@ -17,6 +19,7 @@ const LOOPED := [
 	"Zombie_Idle", "Zombie_Walk_Fwd", "NinjaJump_Idle", "Jump", "Slide", "Farm_Watering",
 	"TreeChopping", "Fixing_Kneeling", "Choro", "Corrida", "Mergulho",
 	"Pendurado_Dir", "Pendurado_Esq", "Maos_Dir", "Maos_Esq", "Ginga",
+	"Guarda", "Guarda_Boxe", "Guarda_Ninja", "M_Parado", "M_Defesa", "M_Andar", "M_Correr",
 ]
 
 ## Pegada da katana na mao direita (espaco local do osso RightHand):
@@ -42,7 +45,8 @@ var hip_slot: BoneAttachment3D
 ## Arma de mao em uso (Arms). Com o machado na mao, a katana fica na bainha.
 var arm := Arms.KATANA
 var sword: Node3D  # a katana de verdade; `katana` e a arma em uso
-var axe: Node3D
+var gear := {}  # id -> as outras armas ja montadas (na convencao da katana)
+var back_slot: BoneAttachment3D  # armas compridas vao nas costas
 var held_item: Node3D  # kunai/shuriken na mao direita (katana na bainha)
 var held_id := ""
 var prop: Node3D  # achado na mao, enquanto recolhe
@@ -65,6 +69,7 @@ var ghost_mats: Array[StandardMaterial3D] = []
 var ghost_color := Color(0.55, 0.8, 1.0)
 var tip_x := -0.48
 var base_x := 0.14
+var _tip0 := -0.48  # ponta da arma com que o personagem nasceu
 
 ## Janelas de corte por animacao (compartilhadas por todos os personagens).
 static var _windows_cache := {}
@@ -79,6 +84,12 @@ func _ready() -> void:
 	model.add_child(anim)
 	anim.root_node = NodePath("..")
 	var lib: AnimationLibrary = load(anims_path)
+	if anims_path == ANIMS:
+		for path: String in EXTRA:
+			var more: AnimationLibrary = load(path)
+			for n in more.get_animation_list():
+				if not lib.has_animation(n):
+					lib.add_animation(n, more.get_animation(n))
 	for n in lib.get_animation_list():
 		lib.get_animation(n).loop_mode = Animation.LOOP_LINEAR if n in LOOPED else Animation.LOOP_NONE
 	anim.add_animation_library("", lib)
@@ -108,6 +119,7 @@ func _ready() -> void:
 		w.transform = Transform3D(weapon_rot, GRIP_POINT - weapon_rot * Vector3(weapon_grip, 0, 0))
 		katana.add_child(w)
 	sword = katana
+	_tip0 = tip_x
 	set_sword_in_hand(true)
 	sheath.visible = with_sheath
 	if tint != Color.WHITE or rim.a > 0.0:
@@ -176,10 +188,11 @@ func blade_windows(an: String) -> Array:
 	var t := 0.0
 	var dt := 1.0 / 60.0
 	var hand := skeleton.find_bone("RightHand")
+	var grip := _grip_xf()  # sempre com a arma de nascenca: o trecho vale para todas
 	while t <= a.length + 0.001:
 		anim.seek(t, true)
-		var kt: Transform3D = skeleton.get_bone_global_pose(hand) * katana.transform
-		var tip := kt * Vector3(tip_x, 0.03, 0)
+		var kt: Transform3D = skeleton.get_bone_global_pose(hand) * grip
+		var tip := kt * Vector3(_tip0, 0.03, 0)
 		var fast := t > 0.0 and tip.distance_to(prev) / dt > 20.0
 		if fast and start < 0.0:
 			start = t - dt
@@ -203,29 +216,61 @@ static func sheath_basis() -> Basis:
 	return Basis(x, y, x.cross(y))
 
 
-## Troca a arma de mao. O machado entra na mesma pegada e na mesma convencao da
-## katana (cabeca em -X, fio em -Y), entao os golpes valem para os dois.
+## Troca a arma de mao ("" = maos vazias). Todas entram na mesma pegada e na
+## mesma convencao da katana (ponta em -X, fio em -Y), entao os golpes valem para todas.
 func set_arm(id: String) -> void:
 	if id == arm:
 		return
-	arm = id
 	var ready_ := sword_in_hand
-	if id == Arms.LION_AXE and axe == null:
-		axe = Node3D.new()
-		var m := Arms.axe()
-		m.transform = Transform3D(Basis(Vector3.BACK, PI / 2), GRIP_POINT)
-		axe.add_child(m)
-		for x in m.find_children("*", "VisualInstance3D", true, false):
-			x.layers |= 2
-	if id == Arms.LION_AXE:
-		katana = sword
-		set_sword_in_hand(false)  # a katana vai para a bainha
-		katana = axe
-	else:
-		if axe and axe.get_parent():
-			axe.get_parent().remove_child(axe)
-		katana = sword
+	if katana != sword and katana.get_parent():
+		katana.get_parent().remove_child(katana)
+	arm = id
+	katana = sword
+	set_sword_in_hand(false)  # a katana vai para a bainha
+	if id != Arms.KATANA:
+		if not gear.has(id):
+			gear[id] = _make_arm(id)
+		katana = gear[id]
+	tip_x = GRIP_POINT.x - Arms.stat(id, "reach", 0.715)
 	set_sword_in_hand(ready_)
+
+
+func _make_arm(id: String) -> Node3D:
+	var n := Node3D.new()
+	if id == Arms.HANDS:
+		return n
+	var m := Armory.model(id)
+	m.transform = Transform3D(Basis(Vector3.BACK, PI / 2), GRIP_POINT)
+	n.add_child(m)
+	for x in m.find_children("*", "VisualInstance3D", true, false):
+		x.layers |= 2
+	return n
+
+
+## A bainha e a katana dentro dela so aparecem para quem tem uma.
+func own_katana(v: bool) -> void:
+	sheath.visible = v
+	sword.visible = v
+
+
+func _exit_tree() -> void:
+	if is_queued_for_deletion():
+		for id: String in gear:
+			if gear[id] != katana and is_instance_valid(gear[id]):
+				gear[id].queue_free()
+
+
+func back() -> BoneAttachment3D:
+	if back_slot == null:
+		back_slot = BoneAttachment3D.new()
+		skeleton.add_child(back_slot)
+		back_slot.bone_name = "UpperChest" if skeleton.find_bone("UpperChest") >= 0 else "Chest"
+	return back_slot
+
+
+func _grip_xf() -> Transform3D:
+	var gb := GRIP_BASIS.scaled(Vector3.ONE * weapon_scale)
+	return Transform3D(gb, GRIP_IN_HAND - gb * GRIP_POINT)
 
 
 func set_sword_in_hand(v: bool) -> void:
@@ -234,19 +279,31 @@ func set_sword_in_hand(v: bool) -> void:
 		katana.get_parent().remove_child(katana)
 	if v:
 		hand_slot.add_child(katana)
-		var gb := GRIP_BASIS.scaled(Vector3.ONE * weapon_scale)
-		katana.transform = Transform3D(gb, GRIP_IN_HAND - gb * GRIP_POINT)
-	elif katana == axe:
-		# machado no cinto, do lado direito: cabeca para cima, fio para tras
-		hip_slot.add_child(katana)
-		var ab := Basis(Vector3.RIGHT, 0.35) * Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0))
-		katana.transform = Transform3D(ab, Vector3(-0.21, 0.07, 0.0) - ab * Vector3(-0.12, 0, 0))
-	else:
+		katana.transform = _grip_xf()
+	elif katana == sword:
 		# Guardada: mesma direcao da bainha, fio para cima, tsuba na boca.
 		hip_slot.add_child(katana)
 		var sb := sheath_basis()
 		var kb := Basis(sb.x, -sb.y, -sb.z).scaled(Vector3.ONE * weapon_scale)
 		katana.transform = Transform3D(kb, SHEATH_MOUTH - kb * Vector3(TSUBA_X, 0, 0))
+	elif Arms.ITEMS.get(arm, {}).get("carry", "") == "costas":
+		back().add_child(katana)
+		# atravessada nas costas, cabo por cima do ombro direito
+		var x := Vector3(-0.5, 0.86, 0.0).normalized()  # da ponta para o cabo
+		var bb := Basis(x, Vector3(0, 0, 1).cross(x), Vector3(0, 0, 1))
+		var len_: float = Arms.stat(arm, "reach")
+		katana.transform = Transform3D(bb, Vector3(-0.02, 0.0, -0.17) - bb * Vector3(GRIP_POINT.x - len_ * 0.42, 0, 0))
+	elif Arms.ITEMS.get(arm, {}).get("kind", "") in ["Machado", "Impacto"]:
+		# no cinto, do lado direito: cabeca para cima, fio para tras
+		hip_slot.add_child(katana)
+		var ab := Basis(Vector3.RIGHT, 0.35) * Basis(Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0))
+		katana.transform = Transform3D(ab, Vector3(-0.21, 0.07, 0.0) - ab * Vector3(-0.12, 0, 0))
+	else:
+		# laminas curtas: no cinto, lado direito, cabo para a frente e ponta para tras
+		hip_slot.add_child(katana)
+		var sb := sheath_basis()
+		var kb := Basis(sb.x, -sb.y, -sb.z)
+		katana.transform = Transform3D(kb, Vector3(-SHEATH_MOUTH.x - 0.01, SHEATH_MOUTH.y, SHEATH_MOUTH.z - 0.03) - kb * Vector3(TSUBA_X, 0, 0))
 
 
 ## Nadando o corpo deita: a bainha desce para o lado das pernas em vez de
@@ -320,10 +377,12 @@ func blade_base() -> Vector3:
 	return katana.global_transform * Vector3(base_x, 0.0, 0)
 
 
-## Rastro do golpe: no machado, sai da lamina (o alcance do golpe nao muda).
+## Rastro do golpe: sai da lamina de cada arma.
 func trail_base() -> Vector3:
-	return katana.global_transform * Vector3(-0.06, -0.1, 0) if katana == axe and axe else blade_base()
+	var tr: Array = Arms.ITEMS.get(arm, {}).get("trail", [])
+	return katana.global_transform * (tr[0] as Vector3) if tr else blade_base()
 
 
 func trail_tip() -> Vector3:
-	return katana.global_transform * Vector3(-0.33, -0.27, 0) if katana == axe and axe else blade_tip()
+	var tr: Array = Arms.ITEMS.get(arm, {}).get("trail", [])
+	return katana.global_transform * (tr[1] as Vector3) if tr else blade_tip()

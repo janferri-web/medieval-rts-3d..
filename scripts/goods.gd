@@ -10,7 +10,7 @@ const ITEMS := {
 	"kanabo": {"name": "Porrete de ferro", "price": 110, "arm": true, "about": "O kanabo do monge. Pesa como um sino."},
 	"lamina_fantasma": {"name": "Lâmina fantasma", "price": 160, "arm": true, "about": "Fria ao toque. Colecionadores pagam caro."},
 	"espada_longa": {"name": "Espada longa", "price": 30, "arm": true, "about": "Aço do poente, esquecida por algum guarda."},
-	"machado": {"name": "Machado de guerra", "price": 28, "arm": true, "about": "Cabo de freixo, fio gasto."},
+	"machado": {"name": "Machado lascado", "price": 28, "arm": true, "about": "Cabo de freixo, fio gasto."},
 	"maca": {"name": "Maça de ferro", "price": 24, "arm": true, "about": "Seis abas de ferro. Amassa qualquer elmo."},
 	"elmo": {"name": "Elmo de ferro", "price": 32, "arm": true, "about": "Com a faixa de latão ainda no lugar."},
 	"escudo": {"name": "Escudo pintado", "price": 26, "arm": true, "about": "A cruz já desbotou, a madeira está sã."},

@@ -75,7 +75,7 @@ func _ready() -> void:
 	cam = Camera3D.new()
 	cam.fov = 40.0
 	add_child(cam)
-	cam.look_at_from_position(to_global(Vector3(1.35, 1.72, 2.75)), to_global(Vector3(0.8, 1.38, 0.0)))
+	cam.look_at_from_position(to_global(Vector3(1.35, 1.72, 2.75)), to_global(Vector3(1.5, 1.34, 0.0)))
 	look = global_basis.z
 
 

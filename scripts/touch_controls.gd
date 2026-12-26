@@ -17,6 +17,8 @@ const BUTTONS := {
 	# tecnicas de vento (Kamaitachi)
 	"wind": {"offset": Vector2(1.2, -1.2), "color": Color(0.62, 0.88, 1.0), "r": 40.0},
 	# Estilo Vento - Ciclone da Garca (custa Essencia, tem recarga)
+	# mao, arma ou arco
+	"swap": {"offset": Vector2(0.0, -2.05), "color": Color(0.86, 0.88, 0.95), "r": 38.0},
 	"cyclone": {"offset": Vector2(-1.2, 1.2), "color": Color(0.62, 1.0, 0.78), "r": 40.0},
 	# mao: abre bau/pote; so aparece quando ha um por perto
 	"use": {"offset": Vector2(-2.35, -0.55), "color": Color(1.0, 0.86, 0.5), "r": 46.0},
@@ -34,6 +36,10 @@ var held := {}  # botao -> true enquanto o dedo esta em cima
 var throw_visible := false
 var throw_count := 0
 var use_visible := false
+var swap_visible := false
+var wind_visible := true
+var stance := "lamina"  # o que o botao de trocar mostra
+var arrows := 0
 var heal_count := 0
 var arm := ""  # arma escolhida a cavalo ("" = a pe)
 var cyclone_ready := true  # Essencia suficiente
@@ -83,8 +89,12 @@ func button_pos(b: String) -> Vector2:
 
 func shown(b: String) -> bool:
 	match b:
-		"circle", "wind", "cyclone":
+		"circle":
 			return arm == ""
+		"wind", "cyclone":
+			return arm == "" and wind_visible
+		"swap":
+			return arm == "" and swap_visible
 		"throw":
 			return throw_visible and arm == ""
 		"use":
@@ -233,10 +243,10 @@ func _draw() -> void:
 			var txt := str(ceili(cyclone_cd))
 			var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
 			draw_string(f, c + Vector2(-sz.x * 0.5, 9), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.95))
-		if b in ["throw", "heal"]:
+		if b in ["throw", "heal"] or (b == "swap" and stance == "arco") or (b == "square" and arm == "arco"):
 			# quantidade que sobrou
 			var f := ThemeDB.fallback_font
-			var txt := str(throw_count if b == "throw" else heal_count)
+			var txt := str({"throw": throw_count, "heal": heal_count}.get(b, arrows))
 			var at := c + Vector2(r * 0.55, r * 0.95)
 			draw_circle(at + Vector2(0, -8), 17.0, Color(0.05, 0.05, 0.07, 0.85))
 			draw_string(f, at + Vector2(-f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, 1.0))
@@ -263,10 +273,12 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 			draw_line(c + Vector2(-s, -s) * 0.8, c + Vector2(s, s) * 0.8, col, w, true)
 			draw_line(c + Vector2(s, -s) * 0.8, c + Vector2(-s, s) * 0.8, col, w, true)
 		"square" when arm != "":
-			_draw_arm(c, s, col)
+			_draw_arm(c, s, col, arm)
 		"square":
 			var r := Rect2(c - Vector2(s, s) * 0.78, Vector2(s, s) * 1.56)
 			draw_rect(r, col, false, w)
+		"swap":
+			_draw_arm(c, s * 0.8, col, {"lamina": "espada"}.get(stance, stance))
 		"use":
 			# mao aberta
 			draw_circle(c + Vector2(0, s * 0.35), s * 0.5, col)
@@ -319,10 +331,22 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 
 
 ## Desenho da arma escolhida a cavalo, no botao de ataque.
-func _draw_arm(c: Vector2, s: float, col: Color) -> void:
+func _draw_arm(c: Vector2, s: float, col: Color, what: String) -> void:
 	var a := c + Vector2(-s, s) * 0.95
 	var b := c + Vector2(s, -s) * 0.95
-	match arm:
+	match what:
+		"maos":  # punho fechado
+			for i in 4:
+				var x := (i - 1.5) * s * 0.42
+				draw_line(c + Vector2(x, -s * 0.55), c + Vector2(x, s * 0.05), col, s * 0.36, true)
+			draw_line(c + Vector2(-s * 0.62, s * 0.32), c + Vector2(s * 0.62, s * 0.32), col, s * 0.42, true)
+			draw_line(c + Vector2(-s * 0.95, -s * 0.05), c + Vector2(-s * 0.55, s * 0.4), col, s * 0.34, true)
+		"machado":
+			draw_line(a, b, col, 4.0, true)
+			var u := Vector2(1, -1).normalized()
+			var v := Vector2(-1, -1).normalized()
+			var h := a.lerp(b, 0.8)
+			draw_colored_polygon(PackedVector2Array([h + u * s * 0.18, h + u * s * 0.55 + v * s * 0.8, h + v * s * 0.98, h - u * s * 0.55 + v * s * 0.8, h - u * s * 0.18]), col)
 		"espada":
 			var pts := PackedVector2Array()
 			for i in 9:

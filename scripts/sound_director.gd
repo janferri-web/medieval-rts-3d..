@@ -244,6 +244,7 @@ func _ready() -> void:
 	player.attack_blocked.connect(func(t): sfx.at("espada_choque", _chest(t)))
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
+	player.bow_loosed.connect(func(): sfx.at("arco_solta", player.global_position + Vector3.UP * 1.4))
 	player.slam.connect(func(p): sfx.at("slam", p))
 	player.move_started.connect(func(label: String):
 		if label.begins_with("Essência insuf") or label.begins_with("Ciclone recarr"):
@@ -684,7 +685,9 @@ func _player_step() -> void:
 				sfx.at("pouso", p)
 				sfx.at("cota", p, -3.0)
 			Player.State.BLOCK:
-				sfx.at("metal", p + Vector3.UP)
+				sfx.at("metal" if player.armed() else "cloth", p + Vector3.UP)
+			Player.State.AIM:
+				sfx.at("arco_puxa", p + Vector3.UP)
 			Player.State.CHARGE:
 				charge_voice = sfx.at("sopro", p + Vector3.UP, 0.0, 0.8)
 		last_state = s
@@ -692,7 +695,8 @@ func _player_step() -> void:
 	var sword := player.samurai.sword_in_hand
 	if sword != had_sword:
 		had_sword = sword
-		sfx.at("saca" if sword else "guarda", p + Vector3.UP)
+		if Arms.is_blade(player.samurai.arm):
+			sfx.at("saca" if sword else "guarda", p + Vector3.UP)
 	if s in [Player.State.MOVE, Player.State.BLOCK] and player.is_on_floor():
 		_feet(player, player.samurai, 0.0)
 
@@ -701,14 +705,18 @@ func _player_step() -> void:
 func _player_blade(s: int) -> void:
 	var at := player.global_position + Vector3.UP * 1.2
 	var cutting := player.trail.emitting
-	var data: Dictionary = Player.ATTACKS.get(player.attack_id, {})
-	if s == Player.State.ATTACK and not data.get("body", false) and not data.get("spin", false):
+	var data: Dictionary = Player.move(player.attack_id) if player.attack_id != "" else {}
+	if s == Player.State.ATTACK and data.has("limb"):
+		if player.attack_serial != swing_serial:
+			swing_serial = player.attack_serial
+			sfx.at("cloth", at, 1.0, 1.15)
+	elif s == Player.State.ATTACK and not data.get("body", false) and not data.get("spin", false):
 		if player.attack_serial != swing_serial:
 			swing_serial = player.attack_serial
 			swings.clear()
 		var power: float = data["power"]
 		var kind := "heavy" if power >= 1.8 else ("swing" if power >= 1.2 else "corte_ar")
-		_blade(kind, player.windows.get(player.attack_id, []), swings, player.samurai.anim.current_animation_position, float(data["speed"]), at)
+		_blade(kind, player.windows.get(player.attack_id, []), swings, player.samurai.anim.current_animation_position, player._pace(data), at)
 	elif s == Player.State.ATTACK and data.get("body", false):
 		if player.attack_serial != swing_serial:
 			swing_serial = player.attack_serial
@@ -733,6 +741,9 @@ func _on_landed(t: Node, power: float) -> void:
 	var at := _chest(t)
 	if not t is Enemy:
 		sfx.at("madeira", at)
+		return
+	if player.state == Player.State.ATTACK and (Player.move(player.attack_id).has("limb") or Arms.stat(Arms.wielded, "blunt", 0.0) > 0.0):
+		sfx.at("impacto", at, -3.0 if power < 1.4 else 0.0, 1.15 if power < 1.4 else 0.95)  # pancada, sem corte
 		return
 	# um material por golpe: placa no Blindado, tecido e carne nos outros
 	var strong := power >= 1.6

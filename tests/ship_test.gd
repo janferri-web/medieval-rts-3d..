@@ -121,7 +121,7 @@ func run() -> void:
 	game.open_loot()
 	game.open_loot()
 	await frames(5)
-	check(Arms.owned == [Arms.KATANA, Arms.LION_AXE] and l.taken and not l.visible, "guardado uma vez so, mesmo tocando duas")
+	check(Arms.owned == [Arms.KATANA, Arms.BOW, Arms.LANCE, Arms.LION_AXE] and l.taken and not l.visible, "guardado uma vez so, mesmo tocando duas")
 	check(Arms.wielded == Arms.KATANA and p.is_swimming() and p.samurai.katana == p.samurai.sword, "segue nadando com a katana")
 	game.sound.creak_t = 0.0
 	await frames(4)
@@ -139,7 +139,7 @@ func run() -> void:
 	inv.pick(Arms.LION_AXE)
 	check(inv.name_l.text == "Machado do Leão" and inv.act.text == "Empunhar", "ficha do machado")
 	inv._act()
-	check(inv.act.disabled and p.samurai.katana == p.samurai.axe and p.samurai.sword.get_parent() == p.samurai.hip_slot, "empunha; a katana vai para a bainha")
+	check(inv.act.text == "Guardar" and p.samurai.katana == p.samurai.gear[Arms.LION_AXE] and p.samurai.sword.get_parent() == p.samurai.hip_slot, "empunha; a katana vai para a bainha")
 	game._toggle_inventory()
 	# mesma janela de golpe e mesmo alcance da katana
 	var tip := p.samurai.blade_tip()
@@ -148,9 +148,9 @@ func run() -> void:
 	p.wield(Arms.LION_AXE)
 	p.ammo["kunai_classica"] = 3
 	p.equip("kunai_classica")
-	check(p.samurai.axe.get_parent() == p.samurai.hip_slot, "com a kunai na mao, o machado fica no cinto")
+	check(p.samurai.gear[Arms.LION_AXE].get_parent() == p.samurai.hip_slot, "com a kunai na mao, o machado fica no cinto")
 	p.unequip()
-	check(p.samurai.axe.get_parent() == p.samurai.hand_slot, "e volta para a mao")
+	check(p.samurai.gear[Arms.LION_AXE].get_parent() == p.samurai.hand_slot, "e volta para a mao")
 	await frames(60)
 	p.press("square")
 	await frames(12)
@@ -163,7 +163,7 @@ func run() -> void:
 	root.add_child(game)
 	await frames(10)
 	p = game.player
-	check(axe() == null and Arms.wielded == Arms.LION_AXE and p.samurai.katana == p.samurai.axe, "ao voltar ao mapa, segue com ele e nao ha outro")
+	check(axe() == null and Arms.wielded == Arms.LION_AXE and p.samurai.katana == p.samurai.gear[Arms.LION_AXE], "ao voltar ao mapa, segue com ele e nao ha outro")
 	Game.fresh()
 	Game.map = "abrigo"
 	game.queue_free()
@@ -171,6 +171,6 @@ func run() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await frames(10)
-	check(axe() != null and game.player.samurai.katana == game.player.samurai.sword, "partida nova: o segredo volta")
+	check(axe() != null and Arms.owned == [Arms.BOKKEN, Arms.BOW] and Arms.wielded == Arms.HANDS and game.player.samurai.arm == Arms.HANDS, "partida nova: o segredo volta")
 	print("%d falhas" % fails)
 	quit(1 if fails else 0)

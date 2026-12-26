@@ -1,0 +1,198 @@
+class_name Armory
+extends RefCounted
+## Modelos das armas de mao, feitos em codigo. Todos na mesma convencao: ponta
+## para +Y, fio para -X, a mao direita na origem.
+
+const OAK := Color(0.33, 0.19, 0.085)
+const STEEL := Color(0.72, 0.74, 0.78)
+const DARK := Color(0.11, 0.11, 0.13)
+const GOLD := Color(0.62, 0.42, 0.14)
+const BLACK := Color(0.03, 0.025, 0.028)
+
+static var _made := {}
+
+
+static func model(id: String) -> Node3D:
+	if id == Arms.LION_AXE:
+		return Arms.axe()
+	if id == Arms.KATANA:
+		return load(Samurai.KATANA).instantiate()
+	if id == Arms.LANCE:
+		return MountedArms.lance()
+	if Arms.is_bow(id):
+		return bow(id)
+	if not _made.has(id):
+		var mi := SmithyProps.single(_piece(id))
+		_made[id] = mi.mesh
+		mi.free()
+	var root := Node3D.new()
+	var m := MeshInstance3D.new()
+	m.mesh = _made[id]
+	m.layers = 3
+	root.add_child(m)
+	return root
+
+
+static func bow(id: String) -> MountedArms.Bow:
+	var b := MountedArms.Bow.new()
+	if id == Arms.BOW:  # o primeiro arco: bambu simples, menor
+		b.lacquer = Color(0.36, 0.25, 0.12)
+		b.band = Color(0.17, 0.1, 0.05)
+		b.size = 0.86
+	return b
+
+
+static func _piece(id: String) -> SmithyProps.Piece:
+	match id:
+		"bokken":
+			return _bokken()
+		"espada_curta":
+			return _blade(0.42, 0.0145, 0.02, 0.17, Color(0.05, 0.08, 0.1), STEEL, GOLD.darkened(0.3))
+		"adaga":
+			return _blade(0.25, 0.014, 0.006, 0.12, Color(0.25, 0.17, 0.09), STEEL.darkened(0.1), DARK.lightened(0.1))
+		"nodachi":
+			return _blade(0.98, 0.019, 0.075, 0.36, Color(0.05, 0.09, 0.15), STEEL.lightened(0.08), DARK.lightened(0.2))
+		"crepusculo":
+			return _blade(0.72, 0.0165, 0.05, 0.25, Color(0.2, 0.02, 0.05), Color(0.2, 0.19, 0.25), GOLD, true)
+		"montante":
+			return _long_sword()
+		"sabre":
+			return _sabre()
+		"naginata":
+			return _naginata()
+		"machado_guerra":
+			return _war_axe()
+		"maca_guerra":
+			return _mace()
+		"tetsubo":
+			return _tetsubo()
+	push_error("arma sem modelo: " + id)
+	return SmithyProps.Piece.new()
+
+
+## Tira de lamina curva: do guarda-mao (y0) ate a ponta.
+static func _curved(p: SmithyProps.Piece, y0: float, size: float, wide: float, curve: float, steel: Color) -> void:
+	var pts: Array = []
+	var rad: Array = []
+	var back: Array = []
+	var br: Array = []
+	const N := 9
+	for i in N + 1:
+		var s := float(i) / N
+		var x := curve * s * s
+		var w := wide * (1.0 - 0.28 * s) if s < 0.93 else wide * 0.3
+		pts.append(Vector3(x - (wide * 0.35 if i == N else 0.0) * 0.0, y0 + size * s, 0))
+		rad.append(Vector2(w, 0.0046 * (1.0 - 0.35 * s)) if i < N else Vector2(0.0005, 0.0005))
+		if i < N:
+			back.append(Vector3(x + w * 0.62, y0 + size * s, 0))
+			br.append(Vector2(w * 0.42, 0.0052 * (1.0 - 0.35 * s)))
+	p.tubes.tube("aco", pts, rad, [steel], 4, true)
+	p.tubes.tube("aco", back, br, [steel.darkened(0.45)], 4, true)  # dorso mais escuro que o fio
+
+
+## Cabo trancado: pano por cima, losangos claros por baixo.
+static func _hilt(p: SmithyProps.Piece, top: float, bottom: float, wrap: Color, metal: Color) -> void:
+	p.tubes.tube("couro", [Vector3(0, bottom, 0), Vector3(0, (top + bottom) / 2.0, 0), Vector3(0, top, 0)], [Vector2(0.0165, 0.0125), Vector2(0.0145, 0.011), Vector2(0.0165, 0.0125)], [Color(0.55, 0.5, 0.4)], 10)
+	var n := maxi(int((top - bottom) / 0.026), 3)
+	var h := (top - bottom) / n
+	for i in n:
+		var y := bottom + h * i
+		for s: float in [-1.0, 1.0]:
+			p.rod("couro", Vector3(-0.0168 * s, y + h * 0.1, 0.0075), Vector3(0.0168 * s, y + h * 0.9, 0.0075), 0.0062, 0.0062, wrap, 5)
+			p.rod("couro", Vector3(-0.0168 * s, y + h * 0.1, -0.0075), Vector3(0.0168 * s, y + h * 0.9, -0.0075), 0.0062, 0.0062, wrap, 5)
+	p.lathe("ferro", [Vector2(0.0, bottom - 0.02), Vector2(0.017, bottom - 0.016), Vector2(0.0195, bottom), Vector2(0.018, bottom + 0.012), Vector2(0.0, bottom + 0.013)], metal, 10, 0.78)
+
+
+static func _blade(size: float, wide: float, curve: float, grip: float, wrap: Color, steel: Color, metal: Color, fancy := false) -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	var top := grip * 0.36  # a mao fica perto do guarda-mao
+	_hilt(p, top, top - grip, wrap, metal)
+	var r := 0.036 if size > 0.4 else 0.024
+	p.lathe("ferro", [Vector2(0.0, top + 0.001), Vector2(r, top + 0.0015), Vector2(r + 0.002, top + 0.004), Vector2(r, top + 0.0068), Vector2(0.0, top + 0.007)], metal, 16 if not fancy else 8)
+	p.tubes.tube("aco", [Vector3(0, top + 0.006, 0), Vector3(0, top + 0.007, 0), Vector3(0, top + 0.03, 0), Vector3(0, top + 0.031, 0)], [0.0, Vector2(wide + 0.002, 0.0062), Vector2(wide + 0.001, 0.0056), 0.0], [GOLD], 8)
+	_curved(p, top + 0.012, size, wide, curve, steel)
+	if fancy:  # fita vermelha solta no fim do cabo
+		for i in 3:
+			p.tubes.tube("couro", [Vector3(0.012, top - grip - 0.008, 0), Vector3(0.02 + i * 0.008, top - grip - 0.07, 0.006 * i), Vector3(0.012 + i * 0.014, top - grip - 0.16 - i * 0.02, 0)], [Vector2(0.004, 0.002), Vector2(0.0055, 0.002), Vector2(0.002, 0.001)], [Color(0.45, 0.03, 0.05)], 4)
+	return p
+
+
+## Uma peca so de carvalho, gasta na ponta de tanto treino.
+static func _bokken() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	var pts: Array = [Vector3(0, -0.165, 0)]
+	var rad: Array = [Vector2(0.004, 0.004)]
+	for i in 12:
+		var s := i / 11.0
+		pts.append(Vector3(0.045 * s * s, -0.16 + 0.86 * s, 0))
+		rad.append(Vector2(lerpf(0.0165, 0.0135, s), lerpf(0.013, 0.0095, s)))
+	pts.append(Vector3(0.036, 0.725, 0))
+	rad.append(Vector2(0.002, 0.002))
+	p.tubes.tube("madeira", pts, rad, [OAK], 8)
+	p.tubes.tube("madeira", [Vector3(0.0, 0.082, 0), Vector3(0.0, 0.083, 0), Vector3(0.001, 0.098, 0), Vector3(0.001, 0.099, 0)], [0.0, Vector2(0.026, 0.022), Vector2(0.026, 0.022), 0.0], [OAK.darkened(0.35)], 12)
+	for i in 4:  # pano velho na pegada
+		p.rod("couro", Vector3(0, -0.06 + i * 0.032, 0), Vector3(0, -0.032 + i * 0.032, 0), 0.0182, 0.0176, Color(0.42, 0.37, 0.28).darkened(0.12 * (i % 2)), 8)
+	return p
+
+
+static func _shift(p: SmithyProps.Piece, y: float, turn := false) -> SmithyProps.Piece:
+	var xf := Transform3D(Basis(Vector3.UP, PI) if turn else Basis.IDENTITY, Vector3(0, y, 0))
+	var out := SmithyProps.Piece.new()
+	for kind: String in p.st.keys():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.append_from(p.mesh(kind), 0, xf)
+		out.tubes.parts[kind] = st
+	return out
+
+
+static func _long_sword() -> SmithyProps.Piece:
+	return _shift(SmithyProps.sword(0.86, 0.026, 0.125, 0.21, STEEL, Color(0.12, 0.06, 0.035)), 0.075)
+
+
+## Lamina larga e curva, com guarda de latao fechando a mao.
+static func _sabre() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	_hilt(p, 0.055, -0.075, Color(0.1, 0.05, 0.03), GOLD)
+	p.tubes.tube("ferro", [Vector3(0.05, 0.062, 0), Vector3(0.0, 0.06, 0), Vector3(-0.055, 0.052, 0), Vector3(-0.062, -0.01, 0), Vector3(-0.045, -0.07, 0), Vector3(-0.004, -0.085, 0)], [Vector2(0.008, 0.012), Vector2(0.006, 0.022), Vector2(0.006, 0.02), Vector2(0.0045, 0.012), Vector2(0.0045, 0.009), Vector2(0.005, 0.007)], [GOLD], 6)
+	_curved(p, 0.062, 0.7, 0.024, 0.13, STEEL.darkened(0.08))
+	return p
+
+
+static func _naginata() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	p.tubes.tube("madeira", [Vector3(0, -0.72, 0), Vector3(0, -0.1, 0), Vector3(0, 0.84, 0)], [Vector2(0.0155, 0.013), Vector2(0.0165, 0.0135), Vector2(0.0165, 0.0135)], [Color(0.12, 0.03, 0.022)], 8)
+	p.lathe("ferro", [Vector2(0.0, -0.77), Vector2(0.014, -0.75), Vector2(0.018, -0.72), Vector2(0.0175, -0.69), Vector2(0.0, -0.689)], DARK.lightened(0.25), 10)
+	for y: float in [0.6, 0.66, 0.72, 0.78]:
+		p.rod("ferro", Vector3(0, y, 0), Vector3(0, y + 0.012, 0), 0.0195, 0.0195, GOLD, 10)
+	for i in 5:
+		p.rod("couro", Vector3(0, -0.1 + i * 0.045, 0), Vector3(0, -0.06 + i * 0.045, 0), 0.0185, 0.0185, BLACK.lightened(0.05), 8)
+	p.lathe("ferro", [Vector2(0.0, 0.84), Vector2(0.034, 0.842), Vector2(0.034, 0.85), Vector2(0.0, 0.852)], GOLD, 12, 0.7)
+	_curved(p, 0.85, 0.46, 0.0215, 0.11, STEEL)
+	return p
+
+
+static func _war_axe() -> SmithyProps.Piece:
+	return _shift(SmithyProps.axe(0.72, 0.18), 0.0, true)
+
+
+static func _mace() -> SmithyProps.Piece:
+	return _shift(SmithyProps.mace(), 0.02)
+
+
+## Clava oitavada de ferro, com cravos.
+static func _tetsubo() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	p.tubes.tube("ferro", [Vector3(0, 0.13, 0), Vector3(0, 0.131, 0), Vector3(0, 0.6, 0), Vector3(0, 0.93, 0), Vector3(0, 0.955, 0), Vector3(0, 0.956, 0)], [0.0, 0.021, 0.034, 0.043, 0.036, 0.0], [DARK.lightened(0.12)], 8, true)
+	p.tube("couro", [Vector3(0, -0.2, 0), Vector3(0, 0.0, 0), Vector3(0, 0.13, 0)], [0.0165, 0.0165, 0.019], BLACK.lightened(0.05), 8)
+	for i in 9:
+		p.rod("couro", Vector3(0, -0.19 + i * 0.035, 0), Vector3(0, -0.165 + i * 0.035, 0), 0.0185, 0.0185, Color(0.18, 0.06, 0.04), 8)
+	p.lathe("ferro", [Vector2(0.0, -0.245), Vector2(0.022, -0.235), Vector2(0.026, -0.215), Vector2(0.018, -0.2), Vector2(0.0, -0.199)], DARK.lightened(0.2), 10)
+	for j in 6:
+		var y := 0.42 + j * 0.092
+		var r := lerpf(0.029, 0.042, clampf((y - 0.4) / 0.53, 0.0, 1.0))
+		for i in 8:
+			var a := TAU * (i + 0.5 * (j % 2)) / 8.0
+			var out := Vector3(cos(a), 0, sin(a))
+			p.rod("aco", out * (r - 0.004) + Vector3(0, y, 0), out * (r + 0.017) + Vector3(0, y, 0), 0.0085, 0.001, STEEL.darkened(0.35), 5)
+	return p

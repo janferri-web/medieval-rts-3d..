@@ -18,8 +18,10 @@ signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
 signal webbed
 signal poisoned(on: bool)
+signal arm_swapped
+signal bow_loosed
 
-enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, CLIMB_OUT, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND, WEBBED, MOUNT, RIDE, DISMOUNT }
+enum State { MOVE, ATTACK, RECOVER, DODGE, AIR, LAND, TRI_HOLD, CHARGE, SHOOT, SLIDE, BLOCK, HURT, DOWN, DEAD, PLUNGE, THROW, CYCLONE, PICKUP, SCARED, SWIM, CLIMB_OUT, JUMP_PREP, HANG, CLIMB, VAULT, HARD_LAND, ROLL_LAND, WEBBED, MOUNT, RIDE, DISMOUNT, AIM }
 
 const WALK_SPEED := 1.7
 const RUN_SPEED := 4.3
@@ -106,6 +108,7 @@ const ATTACKS := {
 	"kamaitachi": {"anim": "Sword_Regular_B", "speed": 0.95, "rec": "Sword_Regular_B_Rec", "next": "", "lunge": 0.25, "power": 1.2, "wind": true, "release": 0.25, "reach": 10.0, "label": "Kamaitachi"},
 	"shoulder": {"anim": "Shield_OneShot", "speed": 1.1, "rec": "", "next": "", "lunge": 1.0, "power": 1.8, "body": true, "hit": [0.1, 0.4], "label": "Finalizador"},
 }
+const BOW_REACH := 42.0
 
 var samurai: Samurai
 var trail: SwordTrail
@@ -213,6 +216,13 @@ var poison_left := 0.0
 var hands_free := 0.0  # tempo que a espada ainda fica guardada (parkour e agua)
 var fishing: SpearFishing  # lanca de pesca (so onde ha peixe)
 var _duck := 0.0  # □ boiando perto de peixe: afunda sozinho por um instante
+var foot_bow: FootBow
+var arrows_shot: Array = []  # flechas lancadas (para testes)
+var _aim_tap := false
+var _guarded := false  # inimigo por perto: fica em guarda
+var _guard_look := -99
+var _square_from := 0.0  # para onde olhar depois de um golpe torto
+var _limb_i := -1  # qual golpe da sequencia ja comecou
 var riding: Riding  # montar, cavalgar e descer
 var _shape: CollisionShape3D
 var _swim_offset := 0.0  # sobe o modelo para o corpo deitado ficar na linha d'agua
@@ -253,8 +263,9 @@ func _ready() -> void:
 	add_child(trail)
 	_build_orb()
 	_compute_hit_windows()
-	samurai.play("Sword_Idle", 0.0)
-	loco_anim = "Sword_Idle"
+	foot_bow = FootBow.wear(samurai)
+	dress()
+	_stand(0.0)
 	riding = Riding.new(self)
 	refill()
 	wear_edge()
@@ -289,7 +300,7 @@ func _build_orb() -> void:
 ## Teclado (para testar no computador): WASD mover, J □, I △, K ✕, L ○.
 func _setup_input_map() -> void:
 	var keys := {"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,
-		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U, "wind": KEY_O, "cyclone": KEY_P}
+		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U, "wind": KEY_O, "cyclone": KEY_P, "swap": KEY_Y}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -321,6 +332,8 @@ func _compute_hit_windows() -> void:
 				else:
 					list.append([maxf(w[0], a0), minf(w[1], a1)])
 		windows[id] = list
+	for id in Styles.MOVES:
+		windows[id] = Styles.MOVES[id]["hits"]
 	samurai.anim.stop()
 
 
@@ -329,6 +342,7 @@ func _blade_windows(an: String) -> Array:
 	var hand := sk.find_bone("RightHand")
 	var a := samurai.anim.get_animation(an)
 	samurai.play(an, 0.0)
+	var grip := samurai._grip_xf()  # sempre medido com a katana
 	var list: Array = []
 	var prev := Vector3.ZERO
 	var start := -1.0
@@ -336,7 +350,7 @@ func _blade_windows(an: String) -> Array:
 	var dt := 1.0 / 60.0
 	while t <= a.length + 0.001:
 		samurai.anim.seek(t, true)
-		var kt: Transform3D = sk.get_bone_global_pose(hand) * samurai.katana.transform
+		var kt: Transform3D = sk.get_bone_global_pose(hand) * grip
 		var tip := kt * Vector3(-0.48, 0.03, 0)
 		var fast := t > 0.0 and tip.distance_to(prev) / dt > BLADE_ACTIVE_SPEED
 		if fast and start < 0.0:
@@ -354,6 +368,8 @@ func _blade_windows(an: String) -> Array:
 func press(button: String) -> void:
 	buffered = button
 	buffer_left = BUFFER_TIME
+	if state == State.ATTACK and (Styles.MOVES.has(attack_id) or _pace(ATTACKS[attack_id]) < float(ATTACKS[attack_id]["speed"])):
+		buffer_left = 0.65  # golpes mais longos: o toque espera por eles
 
 
 func _notification(what: int) -> void:
@@ -437,6 +453,8 @@ func _physics_process(delta: float) -> void:
 			_state_webbed(delta)
 		State.CLIMB_OUT:
 			_state_climb_out()
+		State.AIM:
+			_state_aim(delta)
 		State.MOUNT, State.RIDE, State.DISMOUNT:
 			riding.step(delta)
 	_snap = _snap.move_toward(Vector3.ZERO, maxf(_snap.length() * 12.0, 1.0) * delta)
@@ -447,7 +465,8 @@ func _physics_process(delta: float) -> void:
 	_pose_model()
 	_update_hands(delta)
 	_update_item(delta)
-	trail.add_sample(samurai.trail_base(), samurai.trail_tip())
+	if state != State.ATTACK or not _limb_trail():
+		trail.add_sample(samurai.trail_base(), samurai.trail_tip())
 
 
 func _read_input(delta: float) -> void:
@@ -462,7 +481,7 @@ func _read_input(delta: float) -> void:
 		full_tilt_time += delta
 	else:
 		full_tilt_time = 0.0
-	for b in ["square", "triangle", "cross", "circle", "throw", "wind", "cyclone"]:
+	for b in ["square", "triangle", "cross", "circle", "throw", "wind", "cyclone", "swap"]:
 		if Input.is_action_just_pressed(b):
 			press(b)
 	square_hold = square_hold + delta if _square_held() else 0.0
@@ -502,6 +521,8 @@ func _enter(s: State) -> void:
 	if state in NO_SWORD and s not in NO_SWORD:
 		hands_free = SHEATH_KEEP
 	var draw := hands_free > 0.0 and s not in SHEATH_OK
+	if state == State.AIM and s != State.AIM:
+		foot_bow.finish()
 	var was_parkour := state in [State.HANG, State.CLIMB, State.VAULT]
 	state = s
 	state_time = 0.0
@@ -543,7 +564,7 @@ func _state_move(delta: float) -> void:
 	var dir := world_dir(move_input)
 	var mag := move_input.length()
 	var speed := 0.0
-	var anim := "Sword_Idle"
+	var anim := idle_anim()
 	var anim_speed := 1.0
 	if mag > 0.12:
 		if full_tilt_time > SPRINT_AFTER:
@@ -563,6 +584,10 @@ func _state_move(delta: float) -> void:
 	var acc := 30.0 if speed > 0.0 else 22.0
 	velocity.x = move_toward(velocity.x, hv.x, acc * delta)
 	velocity.z = move_toward(velocity.z, hv.z, acc * delta)
+	if mag <= 0.12 and state_time < 0.35 and _square_from != 0.0:
+		_face_towards(Vector3(sin(_square_from), 0, cos(_square_from)), delta, 14.0)
+	elif state_time >= 0.35:
+		_square_from = 0.0
 	if anim != loco_anim:
 		samurai.play(anim, 0.18, anim_speed)
 		loco_anim = anim
@@ -579,12 +604,18 @@ func _try_actions() -> bool:
 	var running := loco_anim in ["Jog_Fwd", "Sprint"] and move_input.length() > 0.6
 	var sprinting := loco_anim == "Sprint" and move_input.length() > 0.6
 	if _take("square"):
-		_start_attack("dash" if running else "light1")
+		_open_square(running)
 		return true
 	if _take("triangle"):
 		# toque = ataque forte; segurando = carrega o corte de energia
-		_enter(State.TRI_HOLD)
+		if armed() and Styles.knows("energia"):
+			_enter(State.TRI_HOLD)
+		else:
+			_start_attack(opening("triangle"))
 		return true
+	if _take("swap"):
+		swap_arm()
+		return false
 	if _take("circle"):
 		if sprinting:
 			_start_slide()
@@ -599,10 +630,10 @@ func _try_actions() -> bool:
 		else:
 			_start_jump(sprinting)
 		return true
-	if _take("wind"):
+	if _take("wind") and _wind_ready():
 		_start_attack("kamaitachi")
 		return true
-	if _take("cyclone"):
+	if _take("cyclone") and _wind_ready():
 		if can_cyclone():
 			_start_cyclone()
 			return true
@@ -626,16 +657,18 @@ func _tri_held() -> bool:
 
 func _start_attack(id: String, chained := false) -> void:
 	_sword_mode()
-	var data: Dictionary = ATTACKS[id]
+	var data := move(id)
+	var pace := _pace(data)
 	attack_id = id
+	_limb_i = -1
 	_enter(State.ATTACK)
 	samurai.anim.speed_scale = 1.0
 	var a0: float = data.get("start", 0.0)
 	var a1: float = minf(data.get("end", 99.0), samurai.anim.get_animation(data["anim"]).length)
-	samurai.play(data["anim"], 0.1 if a0 > 0.0 else 0.08, data["speed"])
+	samurai.play(data["anim"], 0.1 if a0 > 0.0 else 0.08, pace)
 	if a0 > 0.0:
 		samurai.anim.seek(a0, true)
-	attack_len = (a1 - a0) / float(data["speed"])
+	attack_len = (a1 - a0) / pace
 	loco_anim = ""
 	hit_this_swing.clear()
 	_prev_blade = []
@@ -654,10 +687,19 @@ func _start_attack(id: String, chained := false) -> void:
 	if aim.length() > 0.1:
 		facing = atan2(aim.x, aim.z)
 	lunge_dir = forward()
+	_square_from = 0.0
+	if data.has("aim"):  # o golpe sai torto: o corpo compensa
+		_square_from = facing
+		facing -= float(data["aim"])
+	if data.has("leap") and is_on_floor():
+		velocity.y = data["leap"]
 	wind_fired = false
 	var wind: bool = data.get("wind", false)
 	trail.color_base = Color(0.3, 0.5, 0.75) if wind else Color(1.0, 0.15, 0.08)
 	trail.color_tip = Color(0.5, 0.68, 0.88) if wind else Color(1.0, 0.35, 0.2)
+	if data.has("limb"):  # pele e pano: um risco de ar, quase nada
+		trail.color_base = Color(0.4, 0.42, 0.45)
+		trail.color_tip = Color(0.6, 0.62, 0.66)
 	if data.get("spin", false):
 		spin_from = facing
 		spin_t0 = -1.0
@@ -690,8 +732,9 @@ func _auto_target(reach := 3.2) -> Vector3:
 
 
 func _state_attack(delta: float) -> void:
-	var data: Dictionary = ATTACKS[attack_id]
-	var an: String = data["anim"]
+	var data := move(attack_id)
+	var limb := data.has("limb")
+	var near: float = data.get("near", 0.85 if limb else STRIKE_RANGE)
 	var t_anim := samurai.anim.current_animation_position
 	# avanco: passo curto para frente no inicio do golpe
 	var lunge_t: float = data.get("lunge_t", 0.22)
@@ -701,12 +744,23 @@ func _state_attack(delta: float) -> void:
 	if lock_target:
 		var to := lock_target.global_position - global_position
 		to.y = 0.0
-		var room := to.length() - STRIKE_RANGE
+		var room := to.length() - near
 		v = clampf(v, -2.5, maxf(room, 0.0) / maxf(get_physics_process_delta_time(), 0.001))
 		if room < -0.25:
 			v = -2.0  # colado demais: recua um pouco para a lamina ter espaco
-	velocity.x = lunge_dir.x * v
-	velocity.z = lunge_dir.z * v
+	if v < float(data.get("follow", 0.0)) and _in_windows(t_anim):
+		v = data["follow"]  # sequencias: vai junto com quem recua
+		if lock_target and _flat_to(lock_target) < near:
+			v = 0.0
+	var step := _anim_velocity()
+	if lock_target and _flat_to(lock_target) < near + 0.1:
+		step -= lunge_dir * maxf(step.dot(lunge_dir), 0.0)  # nao entra no alvo
+	velocity.x = lunge_dir.x * v + step.x
+	velocity.z = lunge_dir.z * v + step.z
+	if data.get("air", false) and state_time > 0.05 and is_on_floor():
+		trail.emitting = false
+		_land()
+		return
 	# corte valendo?
 	var active := false
 	var body: bool = data.get("body", false)
@@ -724,9 +778,14 @@ func _state_attack(delta: float) -> void:
 		trail.emitting = false
 		if active:
 			_check_body_hits(float(data["power"]))
+	elif limb:
+		trail.emitting = active
+		if active:
+			_check_limb_hits(data, t_anim)
 	else:
 		trail.emitting = active or (trail.emitting and t_anim < w_end + 0.05)
 		if active:
+			_next_window(data, t_anim)
 			_check_hits(float(data["power"]))
 		else:
 			_prev_blade = []
@@ -751,19 +810,28 @@ func _state_attack(delta: float) -> void:
 		return
 	if state_time >= attack_len - 0.02 or t_anim >= float(data.get("end", 99.0)) - 0.01:
 		trail.emitting = false
-		if data["rec"] != "":
+		if stance() != "lamina" and _try_spin(0.15):
+			return  # soco curto: o dedo ainda esta no botao
+		if data.get("rec", "") != "":
 			_enter(State.RECOVER)
 			samurai.play(data["rec"], 0.06, 1.1)
+		elif not is_on_floor() and data.get("air", false):
+			_enter(State.AIR)
+			samurai.play("Jump", 0.15)
+			loco_anim = "Jump"
 		else:
 			_enter(State.MOVE)
 
 
 ## □ ainda segurado depois do 1o corte: emenda no Corte Circular.
-func _try_spin() -> bool:
-	if attack_id != "light1" or square_hold < SPIN_HOLD:
+func _try_spin(least := SPIN_HOLD) -> bool:
+	if square_hold < least or attack_id != opening("square"):
+		return false
+	var next: String = _kit().get("hold", "") if stance() != "lamina" else ("spin" if Styles.knows("energia") else "")
+	if next == "":
 		return false
 	trail.emitting = false
-	_start_attack("spin", true)
+	_start_attack(next, true)
 	return true
 
 
@@ -796,7 +864,7 @@ func _spin_step() -> void:
 		var ang := absf(angle_difference(facing, atan2(d.x, d.z)))
 		if ang < 0.9 or p > 0.97:
 			hit_this_swing[t] = true
-			_deliver(t, d, float(ATTACKS[attack_id]["power"]))
+			_deliver(t, d, float(move(attack_id)["power"]))
 
 
 ## □ ou △ guardado continua o combo (next / tri do golpe atual).
@@ -829,7 +897,7 @@ func _state_recover(_delta: float) -> void:
 	if _try_spin():
 		return
 	# combo atrasado: □/△ durante a recuperacao ainda continua o combo
-	if state_time < 0.55 and _try_chain(ATTACKS[attack_id]):
+	if state_time < 0.55 and _try_chain(move(attack_id)):
 		return
 	if state_time > 0.12 and (buffered != "" or move_input.length() > 0.3):
 		_enter(State.MOVE)
@@ -849,20 +917,22 @@ func _start_dodge() -> void:
 	samurai.anim.seek(0.08, true)
 	loco_anim = ""
 	combo_count = 0
+	if _dodge_k() > 1.0:  # estilo ninja: some na fumaca
+		FxBurst.spawn(get_parent(), "dust", global_position + Vector3(0, 0.5, 0), Color(0.2, 0.2, 0.22, 0.55), 0.9)
 
 
 func _state_dodge(delta: float) -> void:
 	# velocidade alta no comeco e freando no fim (distancia total ~DODGE_DIST)
 	var k := clampf(state_time / DODGE_TIME, 0.0, 1.0)
-	var v := DODGE_DIST / DODGE_TIME * 2.0 * (1.0 - k)
+	var v := DODGE_DIST * _dodge_k() / DODGE_TIME * 2.0 * (1.0 - k)
 	velocity.x = dodge_dir.x * v
 	velocity.z = dodge_dir.z * v
 	if state_time > DODGE_TIME + 0.12:
 		if _take("square"):
-			_start_attack("light1")
+			_open_square()
 			return
 		if _take("triangle"):
-			_start_attack("heavy")
+			_start_attack(opening("triangle"))
 			return
 		if state_time > DODGE_TIME + 0.22 or move_input.length() > 0.3:
 			_enter(State.MOVE)
@@ -942,7 +1012,10 @@ func _start_fall() -> void:
 
 func _state_air(delta: float) -> void:
 	if state_time > 0.06 and _take("square"):
-		_start_plunge()
+		if armed() and Styles.knows("energia"):
+			_start_plunge()
+		else:
+			_start_attack("ar_voadora")
 		return
 	velocity.y -= GRAVITY * delta
 	# controle no ar (menor que no chao)
@@ -1210,8 +1283,7 @@ func _state_climb(_delta: float) -> void:
 			_enter(State.LAND)
 			loco_anim = ""
 		else:
-			samurai.play("Sword_Idle", 0.15)
-			loco_anim = "Sword_Idle"
+			_stand(0.15)
 
 
 # ------------------------------------------------------- parkour: saltar
@@ -1276,7 +1348,7 @@ func _state_vault(delta: float) -> void:
 		global_position = to
 		_snap = Vector3.ZERO
 		_enter(State.MOVE)
-		samurai.play("Jog_Fwd" if move_input.length() > 0.5 else "Sword_Idle", 0.0)
+		samurai.play("Jog_Fwd" if move_input.length() > 0.5 else idle_anim(), 0.0)
 		loco_anim = samurai.anim.current_animation
 		velocity = forward() * (RUN_SPEED if move_input.length() > 0.5 else 0.0)
 	# o chao de um lado pode ser um pouco mais alto que do outro
@@ -1399,7 +1471,7 @@ func _state_tri_hold(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, 25.0 * delta)
 	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
 	if not _tri_held():
-		_start_attack("heavy")
+		_start_attack(opening("triangle"))
 	elif state_time >= HOLD_TIME:
 		_start_charge()
 
@@ -1780,8 +1852,7 @@ func _start_block() -> void:
 	_sword_mode()
 	_enter(State.BLOCK)
 	samurai.anim.speed_scale = 1.0
-	samurai.play("Sword_Block", 0.06, 1.8)
-	samurai.anim.seek(0.05, true)
+	_play_guard(0.06, 0.05)
 	loco_anim = ""
 	trail.emitting = false
 	var aim := _auto_target(3.5)
@@ -1796,10 +1867,10 @@ func _state_block(delta: float) -> void:
 	_face_towards(aim, delta, 10.0)
 	var held := _circle_held()
 	# segura a pose de defesa enquanto o botao estiver apertado
-	if held and samurai.anim.current_animation_position > 0.45:
+	if held and samurai.anim.assigned_animation == "Sword_Block" and samurai.anim.current_animation_position > 0.45:
 		samurai.anim.seek(0.42, true)
 	if state_time > 0.12 and _take("square"):
-		_start_attack("light1")
+		_open_square()
 		return
 	if not held and state_time > 0.3:
 		_enter(State.MOVE)
@@ -1863,13 +1934,12 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 	var from := attacker.global_position - global_position
 	from.y = 0.0
 	var front := forward().dot(from.normalized()) > 0.2
-	var parry_time := state == State.BLOCK and state_time < PARRY_WINDOW and not unblockable
+	var parry_time := state == State.BLOCK and state_time < parry_window() and not unblockable
 	if parry_time and not front:
 		# Contragolpe Giratorio: golpe pelas costas na hora certa -> gira e apara
 		facing = atan2(from.x, from.z)
 		samurai.rotation.y = facing
-		samurai.play("Sword_Block", 0.03, 1.8)
-		samurai.anim.seek(0.3, true)
+		_play_guard(0.03, 0.3)
 		state_time = 0.0
 		counter_time = COUNTER_TIME
 		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.3, 0) + from.normalized() * 0.45, Color(1.0, 0.9, 0.6), 2.4)
@@ -1879,7 +1949,7 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 			Input.vibrate_handheld(70)
 		return "parried"
 	if state == State.BLOCK and front and not unblockable:
-		if state_time < PARRY_WINDOW:
+		if state_time < parry_window():
 			counter_time = COUNTER_TIME
 			FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.3, 0) + from.normalized() * 0.45, Color(1.0, 0.9, 0.6), 2.2)
 			move_started.emit("Parry!")
@@ -1890,7 +1960,7 @@ func take_hit(attacker: Node3D, damage: float, knock: bool, unblockable := false
 		FxBurst.spawn(get_parent(), "spark", global_position + Vector3(0, 1.25, 0) + from.normalized() * 0.4, Color(1.0, 0.75, 0.4), 1.2)
 		velocity = -from.normalized() * (4.0 if knock else 2.5)
 		state_time = minf(state_time, 0.3)
-		_set_hp(hp - (damage * 0.15 if knock else 0.0))  # golpe pesado ainda machuca um pouco
+		_set_hp(hp - (damage * 0.15 if knock else (damage * 0.08 if not armed() else 0.0)))  # golpe pesado ainda machuca um pouco
 		hurt.emit("blocked")
 		return "blocked"
 	_set_hp(hp - damage)
@@ -1984,7 +2054,7 @@ func startle(from: Node3D) -> void:
 	trail.emitting = false
 	orb.visible = false
 	samurai.anim.speed_scale = 1.0
-	samurai.play("Sword_Idle", 0.1)
+	samurai.play(idle_anim(), 0.1)
 	loco_anim = ""
 	velocity = Vector3.ZERO
 	if OS.has_feature("mobile"):
@@ -2023,8 +2093,7 @@ func revive() -> void:
 	_snap = Vector3.ZERO
 	_set_hp(MAX_HP)
 	_enter(State.MOVE)
-	samurai.play("Sword_Idle", 0.3)
-	loco_anim = "Sword_Idle"
+	_stand(0.3)
 
 
 # ------------------------------------------------------------------ teia e veneno
@@ -2195,7 +2264,7 @@ func _state_plunge(delta: float) -> void:
 			if plunge_t > 0.25:
 				trail.emitting = false
 			if plunge_t > 0.5 and _take("square"):
-				_start_attack("light1")
+				_open_square()
 				return
 			if plunge_t > 0.85 or (plunge_t > 0.6 and move_input.length() > 0.3):
 				_enter(State.MOVE)
@@ -2218,6 +2287,305 @@ func _plunge_impact() -> void:
 			_deliver(t, d, 2.4)
 	if OS.has_feature("mobile"):
 		Input.vibrate_handheld(80)
+
+
+# ------------------------------------------------------------ estilo e arma
+
+## "maos", "lamina", "machado" ou "arco": decide os golpes e as guardas.
+func stance() -> String:
+	var id := Arms.wielded
+	if Arms.is_bow(id):
+		return "arco"
+	if not Arms.is_blade(id):
+		return "maos"
+	return "machado" if Arms.ITEMS[id]["kind"] in Arms.HEAVY and Styles.knows("machado") else "lamina"
+
+
+## Com aco (ou madeira) na mao.
+func armed() -> bool:
+	return Arms.is_blade(Arms.wielded)
+
+
+func _kit() -> Dictionary:
+	return Styles.AXE if stance() == "machado" else Styles.now()
+
+
+## Primeiro golpe de cada botao: square, triangle ou run (correndo + □).
+func opening(what: String) -> String:
+	match stance():
+		"lamina":
+			return {"square": "light1", "triangle": "heavy", "run": "dash"}[what]
+		"arco":
+			return {"square": "rua_1", "triangle": "rua_chute", "run": "rua_corrida"}[what]
+	return _kit()[what]
+
+
+static func move(id: String) -> Dictionary:
+	return ATTACKS[id] if ATTACKS.has(id) else Styles.MOVES[id]
+
+
+func _open_square(running := false) -> void:
+	if stance() == "arco" and not throw_mode:
+		if Arms.arrows > 0:
+			_start_aim()
+			return
+		move_started.emit("Sem flechas")
+	_start_attack(opening("run" if running else "square"))
+
+
+func _wind_ready() -> bool:
+	if not Styles.knows("vento"):
+		return false
+	if not armed():
+		move_started.emit("Precisa de uma arma na mão")
+		return false
+	return true
+
+
+func _pace(data: Dictionary) -> float:
+	return float(data["speed"]) * (1.0 if data.has("limb") else Arms.stat(Arms.wielded, "pace"))
+
+
+## Quanto o golpe vale com o que esta na mao, contra este alvo.
+func _force(t: Node, dir: Vector3) -> float:
+	var data := move(attack_id) if state == State.ATTACK else {}
+	var k := 1.0
+	var crush: float = data.get("crush", 1.0)
+	if data.has("limb"):
+		var back: float = Styles.now().get("back", 1.0) if stance() == "maos" else 1.0
+		if back > 1.0 and t is Enemy and (t as Enemy).forward().dot(Vector3(dir.x, 0, dir.z).normalized()) > 0.45:
+			k = back
+			move_started.emit("Pelas costas!")
+	else:
+		k = Arms.stat(Arms.wielded, "power")
+		crush *= Arms.stat(Arms.wielded, "crush")
+		if Arms.stat(Arms.wielded, "blunt", 0.0) == 0.0:
+			k *= float(Purse.EDGE[Purse.edge])
+	if crush > 1.0 and t is Enemy:  # peso contra defesa
+		(t as Enemy).guard += crush - 1.0
+	return k
+
+
+func _dodge_k() -> float:
+	return float(Styles.now().get("roll", 1.0)) if stance() == "maos" else 1.0
+
+
+func parry_window() -> float:
+	return PARRY_WINDOW + (float(Styles.now().get("parry", 0.0)) if stance() == "maos" else 0.0)
+
+
+## Parado: em guarda quando ha com quem lutar; senao, a vontade.
+func idle_anim() -> String:
+	match stance():
+		"lamina":
+			return "Sword_Idle"
+		"machado":
+			return Styles.AXE["idle"]
+	var now := Engine.get_physics_frames()
+	if now - _guard_look > 18:
+		_guard_look = now
+		_guarded = _foe_near()
+	if stance() == "arco":
+		return "Idle"
+	return Styles.now()["idle"] if _guarded and equipped == "" else "Idle"
+
+
+func _stand(blend: float) -> void:
+	loco_anim = idle_anim()
+	samurai.play(loco_anim, blend)
+
+
+func _play_guard(blend: float, from: float) -> void:
+	match stance():
+		"lamina":
+			samurai.play("Sword_Block", blend, 1.8)
+		"machado":
+			samurai.play("M_Defesa", blend + 0.06)
+			return
+		"maos" when Styles.now().has("parry"):
+			samurai.play("Guarda_Boxe", blend + 0.05)
+			return
+		_:
+			samurai.play("Defesa", blend + 0.02, 1.6)
+	samurai.anim.seek(from, true)
+
+
+func _flat_to(t: Node3D) -> float:
+	var d := t.global_position - global_position
+	return Vector2(d.x, d.z).length()
+
+
+## O passo que vem na propria animacao (chapa, furacao, machado).
+func _anim_velocity() -> Vector3:
+	var a := samurai.anim.get_animation(samurai.anim.current_animation) if samurai.anim.is_playing() else null
+	if a == null or not a.has_meta("raiz"):
+		return Vector3.ZERO
+	var path: PackedVector2Array = a.get_meta("raiz")
+	var i := clampi(int(samurai.anim.current_animation_position * 30.0), 0, path.size() - 2)
+	var d := (path[i + 1] - path[i]) * 30.0 * samurai.anim.get_playing_speed()
+	return Vector3(d.x, 0, d.y).rotated(Vector3.UP, facing)
+
+
+func _in_windows(t: float) -> bool:
+	for w in windows.get(attack_id, []):
+		if t > w[0] and t < w[1]:
+			return true
+	return false
+
+
+## Cada trecho de uma sequencia acerta de novo.
+func _next_window(data: Dictionary, t: float) -> int:
+	var ws: Array = windows.get(attack_id, [])
+	for i in ws.size():
+		if t >= ws[i][0] - WINDOW_MARGIN and t <= ws[i][1] + WINDOW_MARGIN and i > _limb_i:
+			_limb_i = i
+			hit_this_swing.clear()
+			if data.has("slam"):
+				_slam_hit(data)
+	return _limb_i
+
+
+## Salto do machado: treme o chao e pega quem estiver junto.
+func _slam_hit(data: Dictionary) -> void:
+	FxBurst.spawn(get_parent(), "dust", global_position + forward() * 1.1, Color(0.3, 0.28, 0.26, 0.5), 1.0)
+	slam.emit(global_position + forward())
+	var c := global_position + forward() * 0.9
+	for t in targets:
+		if is_instance_valid(t) and (t as Node3D).global_position.distance_to(c) < float(data["slam"]):
+			hit_this_swing[t] = true
+			_deliver(t, (t as Node3D).global_position - global_position, float(data["power"]))
+
+
+## Punho ou pe: acerta quem estiver ao alcance na direcao do golpe.
+func _check_limb_hits(data: Dictionary, t_anim: float) -> void:
+	_next_window(data, t_anim)
+	var near: float = data.get("near", 0.85)
+	var way := Vector3(sin(facing + float(data.get("aim", 0.0))), 0, cos(facing + float(data.get("aim", 0.0))))
+	for t in targets:
+		if hit_this_swing.has(t) or not is_instance_valid(t):
+			continue
+		var d: Vector3 = (t as Node3D).global_position - global_position
+		if absf(d.y) > 1.5:
+			continue
+		d.y = 0.0
+		var girth := 0.0
+		if t is Enemy:
+			girth = 0.4 * maxf(float((t as Enemy).data.get("scale", 1.0)) - 1.0, 0.0)
+			if (t as Enemy).is_dead():
+				continue
+		if d.length() > near + 0.42 + girth or (not data.get("round", false) and d.length() > 0.3 and way.dot(d.normalized()) < 0.5):
+			continue
+		hit_this_swing[t] = true
+		_deliver(t, d if d.length() > 0.05 else way, float(data["power"]))
+
+
+## Risco de ar da mao ou do pe que bate, no lugar do rastro da lamina.
+func _limb_trail() -> bool:
+	var data := move(attack_id)
+	if not data.has("limb"):
+		return false
+	var limb: String = data["limb"][clampi(_limb_i, 0, (data["limb"] as Array).size() - 1)]
+	var up := limb.replace("Foot", "LowerLeg").replace("Hand", "LowerArm")
+	if limb.ends_with("LowerLeg"):
+		up = limb.replace("LowerLeg", "UpperLeg")
+	var sk := samurai.skeleton
+	var a := sk.to_global(sk.get_bone_global_pose(sk.find_bone(up)).origin)
+	var b := sk.to_global(sk.get_bone_global_pose(sk.find_bone(limb)) * Vector3(0, 0.08, 0))
+	trail.add_sample(a.lerp(b, 0.6), b)
+	return true
+
+
+# ------------------------------------------------------------------ arco a pe
+
+func _start_aim() -> void:
+	_enter(State.AIM)
+	samurai.anim.speed_scale = 1.0
+	samurai.play("Sword_Idle", 0.15)  # base larga
+	loco_anim = ""
+	_aim_tap = false
+	trail.emitting = false
+	foot_bow.aim = forward()
+	foot_bow.begin()
+	_pick_mark()
+
+
+func _pick_mark() -> void:
+	# olha para onde a camera aponta (ou o joystick) e escolhe o melhor alvo
+	var look := world_dir(move_input) if move_input.length() > 0.3 else -cam_basis.z
+	look.y = 0.0
+	look = look.normalized() if look.length() > 0.1 else forward()
+	lock_target = null
+	var low := INF
+	for t: Node3D in targets:
+		if not is_instance_valid(t) or (t is Enemy and (t as Enemy).is_dead()):
+			continue
+		var d := t.global_position - global_position
+		d.y = 0.0
+		var dist := d.length()
+		if dist > BOW_REACH or dist < 0.1:
+			continue
+		var al := look.dot(d / dist)
+		if al < (0.75 if dist > 4.0 else 0.0):
+			continue
+		var score := (6.0 + dist) * (1.0 + 6.0 * (1.0 - al)) * (1.0 if t is Enemy else 1.6)
+		if score < low:
+			low = score
+			lock_target = t
+
+
+func _bow_way(from: Vector3) -> Vector3:
+	if not is_instance_valid(lock_target):
+		var c := -cam_basis.z
+		return (c + Vector3.UP * 0.12).normalized()  # a camera olha de cima
+	var to := riding.fight._chest_of(lock_target)
+	var v := (lock_target as CharacterBody3D).velocity if lock_target is CharacterBody3D else Vector3.ZERO
+	var t := from.distance_to(to) / float(MountedArms.ARROW["speed"])
+	return (to + Vector3(v.x, 0, v.z) * t + Vector3.UP * 1.5 * t * t - from).normalized()
+
+
+func _state_aim(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 25.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 25.0 * delta)
+	if _take("circle"):
+		if move_input.length() < 0.3:
+			_start_block()
+		else:
+			_start_dodge()
+		return
+	if _take("triangle"):
+		_start_attack(opening("triangle"))
+		return
+	foot_bow.step(delta)
+	if foot_bow.phase == "mira" and (not is_instance_valid(lock_target) or (lock_target is Enemy and (lock_target as Enemy).is_dead()) or foot_bow.pull < 0.4 or move_input.length() > 0.3):
+		_pick_mark()
+	var way := _bow_way(global_position + Vector3(0, 1.45, 0))
+	foot_bow.aim = foot_bow.aim.slerp(way, 1.0 - exp(-delta * 13.0)).normalized()
+	facing = lerp_angle(facing, atan2(foot_bow.aim.x, foot_bow.aim.z) - FootBow.TURN, 1.0 - exp(-delta * 12.0))
+	if not _square_held():
+		_aim_tap = true
+	if foot_bow.phase == "mira":
+		if _aim_tap and foot_bow.pull >= 0.5:
+			_loose()
+	elif foot_bow.at > 0.3:
+		if (_square_held() or buffered == "square") and Arms.arrows > 0:
+			_take("square")
+			_aim_tap = false
+			foot_bow.begin()
+		elif foot_bow.at > 0.45 or move_input.length() > 0.3 or buffered != "":
+			_square_from = atan2(foot_bow.aim.x, foot_bow.aim.z)
+			_enter(State.MOVE)
+
+
+func _loose() -> void:
+	var from := foot_bow.bow.global_transform * Vector3(0, 0.03, 0.12)
+	var th := MountedArms.shoot(self, from, _bow_way(from), foot_bow.pull)
+	arrows_shot.append(th)
+	Arms.arrows -= 1
+	attack_serial += 1
+	foot_bow.loosed()
+	bow_loosed.emit()
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(25)
 
 
 # ------------------------------------------------------------------ golpes
@@ -2260,14 +2628,15 @@ func _check_hits(power: float) -> void:
 				break
 
 
-## A katana mostra o que a forja ja fez nela.
+## As laminas mostram o que a forja ja fez nelas.
 func wear_edge() -> void:
-	Purse.dress(samurai.katana, Purse.edge)
+	if Arms.is_blade(samurai.arm) and Arms.stat(samurai.arm, "blunt", 0.0) == 0.0:
+		Purse.dress(samurai.katana, Purse.edge)
 
 
 ## Entrega o golpe ao alvo; se ele defender, a espada quica.
 func _deliver(t: Node, dir: Vector3, power: float) -> void:
-	var p := power * (2.0 if crit_attack else 1.0) * float(Purse.EDGE[Purse.edge])
+	var p := power * (2.0 if crit_attack else 1.0) * _force(t, dir)
 	if t.hit(dir, p):
 		_on_hit(t, p)
 	else:
@@ -2306,13 +2675,46 @@ func equip(id: String) -> void:
 
 
 ## Empunha uma arma de mao que ele tem (katana ou Machado do Leao).
-func wield(id: String) -> void:
-	if not Arms.has(id):
-		return
+func wield(id: String) -> bool:
+	if id != Arms.HANDS and (not Arms.has(id) or Arms.barred(id) != ""):
+		return false
 	Arms.wielded = id
-	samurai.set_arm(id)
+	if Arms.is_blade(id):
+		Arms.blade = id
+	elif Arms.is_bow(id):
+		Arms.bow = id
+	dress()
 	if equipped != "":
 		unequip()
+	if state == State.MOVE:
+		loco_anim = ""
+	return true
+
+
+## O corpo mostra a arma em uso.
+func dress() -> void:
+	var id := Arms.wielded
+	samurai.set_arm(id if Arms.is_blade(id) else Arms.HANDS)
+	samurai.own_katana(Arms.has(Arms.KATANA))
+	foot_bow.carry(id if Arms.is_bow(id) else "")
+	wear_edge()
+	_set_throw_mode(throw_mode)
+
+
+## Botao de trocar: maos -> arma -> arco, so o que ele tem e ja sabe usar.
+func arm_choices() -> Array[String]:
+	var list: Array[String] = [Arms.HANDS]
+	for id: String in [Arms.blade, Arms.bow]:
+		if Arms.has(id) and Arms.barred(id) == "":
+			list.append(id)
+	return list
+
+
+func swap_arm() -> void:
+	var list := arm_choices()
+	var i := list.find(Arms.wielded)
+	wield(list[(i + 1) % list.size()])
+	arm_swapped.emit()
 
 
 ## Troca rapida: arma de arremesso na mao (katana guardada) ou katana na mao.
@@ -2321,6 +2723,7 @@ func _set_throw_mode(on: bool) -> void:
 	var busy := state in NO_SWORD or hands_free > 0.0
 	samurai.set_sword_in_hand(not throw_mode and not busy)
 	samurai.show_item(throw_mode and not busy)
+	foot_bow.in_hand(foot_bow.id != "" and not throw_mode and not busy)
 
 
 ## Guarda a espada antes de agarrar ou de cair na agua, e a devolve depois.

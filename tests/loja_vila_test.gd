@@ -73,7 +73,7 @@ func run() -> void:
 	check("fala com o ferreiro", game.near_keeper == s and game.controls.use_visible)
 	game._on_button("use")
 	await process_frame
-	check("abre a forja", game.shop.visible and s.cam.current and game.shop.tabs.has("katana"))
+	check("abre a forja", game.shop.visible and s.cam.current and game.shop.tabs.has("espadas"))
 	game.shop.closed.emit()
 	await steps(5)
 	check("sai andando", await walk(s.to_global(Vector3(Smithy.ARCH_X, 0, 6.6))))
@@ -84,7 +84,7 @@ func run() -> void:
 	check("chega na banca", game.near_keeper == m, str(m.to_local(p.global_position)))
 	game._on_button("use")
 	await process_frame
-	check("abre o mercado", game.shop.visible and m.cam.current and game.shop.tabs.has("vender") and not game.shop.tabs.has("katana"))
+	check("abre o mercado", game.shop.visible and m.cam.current and game.shop.tabs.has("vender") and not game.shop.tabs.has("espadas"))
 	check("bolsa vazia", game.shop.picked == "" and game.shop.buy.disabled)
 	Purse.fish = {"carpa": 2}
 	Purse.goods = {"espada_longa": 1}
@@ -142,7 +142,7 @@ func run() -> void:
 	await steps(45)
 	game.controls.held.erase("square")
 	await steps(60)
-	check("espeta a carpa", prey.caught)
+	check("espeta a carpa", not is_instance_valid(prey) or prey.caught)  # ja foi para a bolsa ou esta na lanca
 	game.controls.held["cross"] = true
 	for i in 500:
 		await physics_frame

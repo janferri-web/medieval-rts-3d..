@@ -17,7 +17,7 @@ func _process(_d):
 	root.add_child(tgt)
 	var tsk: Skeleton3D = tgt.find_children("*", "Skeleton3D", true, false)[0]
 	source_yaw = 0.0
-	var lib: AnimationLibrary = load(args[1])
+	var lib: AnimationLibrary = load(args[1]) if ResourceLoader.exists(args[1]) else AnimationLibrary.new()
 	for spec: String in args.slice(2):
 		var part := spec.split(":")
 		var tmp := AnimationLibrary.new()

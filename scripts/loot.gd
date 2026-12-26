@@ -50,7 +50,7 @@ func _build() -> void:
 		return
 	if look == "unica":
 		secret = true
-		lid = Arms.axe()
+		lid = Armory.model(id)
 		add_child(lid)
 		return
 	if look == "perola":
@@ -172,8 +172,10 @@ static func herb_mesh(leaves: int, tall: float) -> MeshInstance3D:
 func in_hand() -> Node3D:
 	if id == "remedio":
 		return herb_mesh(5, 0.2)
-	if id == Arms.LION_AXE:
-		return Arms.axe()
+	if Arms.ITEMS.has(id):
+		return Armory.model(id)
+	if id == "flechas":
+		return MountedArms.arrow()
 	if Materials.ITEMS.has(id):
 		return Materials.model(id)
 	if Goods.ITEMS.has(id):

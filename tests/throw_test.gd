@@ -176,7 +176,7 @@ func run() -> void:
 	game._on_inventory_pick("kunai_pequena")
 	check(p.equipped == "", "tocar de novo desequipa")
 	var inv: Inventory = game.inv_panel
-	check(root.disable_3d and inv.slots.values().filter(func(c: Control) -> bool: return c.visible).size() == 7 and not inv.slots[Arms.LION_AXE].visible, "mapa nao e desenhado; 7 itens, o machado secreto nao aparece")
+	check(root.disable_3d and inv.slots.values().filter(func(c: Control) -> bool: return c.visible).size() == 9 and not inv.slots[Arms.LION_AXE].visible, "mapa nao e desenhado; 9 itens, o machado secreto nao aparece")
 	(inv.slots["shuriken_8"] as Button).pressed.emit()
 	check(inv.picked == "shuriken_8" and p.equipped == "", "tocar no item so mostra")
 	inv.act.pressed.emit()
@@ -219,7 +219,7 @@ func run() -> void:
 	inv.pick("katana")
 	check(inv.act.text == "Empunhar", "katana guardada: empunhar")
 	inv.act.pressed.emit()
-	check(p.equipped == "" and inv.act.disabled, "empunha a katana")
+	check(p.equipped == "" and inv.act.text == "Guardar" and p.samurai.sword_in_hand, "empunha a katana")
 	inv.swap.pressed.emit()
 	check(inv.model.visible and not inv.piece.visible, "volta para o samurai")
 	(inv.slots["remedio"] as Button).pressed.emit()

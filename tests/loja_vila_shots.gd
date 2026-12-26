@@ -57,6 +57,22 @@ func run() -> void:
 			cam.make_current()
 			cam.look_at_from_position(l.global_position + Vector3(1.4, 1.5, 2.2), l.global_position)
 			await shot(n)
+		elif n.begins_with("forja"):  # menu do ferreiro: forja_<peca>
+			Purse.coins = 640
+			Purse.goods = {"elmo": 1, "ferradura": 4}
+			Arms.give("espada_curta")
+			game.hud.visible = true
+			game.near_keeper = s
+			game.player.global_position = s.to_global(Vector3(0.3, 0.1, 0.2))
+			game.open_shop(true)
+			var id := n.trim_prefix("forja_")
+			for t: Array in ShopMenu.FORGE_TABS:
+				if id in game.shop._stock(t[0]):
+					game.shop.show_tab(t[0])
+			game.shop.pick(id)
+			await shot(n.replace(":", "_"))
+			game.open_shop(false)
+			game.hud.visible = false
 		elif n.begins_with("tela"):
 			Purse.coins = 137
 			Purse.fish = {"carpa": 3, "ayu": 2, "namazu": 1}

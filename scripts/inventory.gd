@@ -11,7 +11,7 @@ const UI := "res://assets/ui/"
 const PAPER := Color(0.92, 0.95, 1.0)
 const ICE := Color(0.62, 0.77, 1.0)  # destaque
 const DIM := Color(0.57, 0.65, 0.8)
-const TABS := [["itens", "Itens"], ["golpes", "Golpes"], ["ajustes", "Ajustes"]]
+const TABS := [["itens", "Itens"], ["estilo", "Estilo"], ["golpes", "Golpes"], ["ajustes", "Ajustes"]]
 const HERB := WeaponView.HERB
 const KATANA := WeaponView.KATANA
 const ABOUT := {
@@ -95,6 +95,7 @@ var bold: Font
 var body: Font
 var title: Font
 var fade: Tween
+var styles: StylePage
 var save_btn: Button
 var load_btn: Button
 var save_l: Label  # o que ha guardado
@@ -283,7 +284,8 @@ func _ready() -> void:
 	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	all.add_child(room)
-	pages = {"itens": _items(), "golpes": _moves(), "ajustes": _settings()}
+	styles = StylePage.new(self)
+	pages = {"itens": _items(), "estilo": styles, "golpes": _moves(), "ajustes": _settings()}
 	if game.valley:
 		pages["salvar"] = _saving()
 	for p: Control in pages.values():
@@ -445,12 +447,19 @@ func _items() -> Control:
 		game.sound.sfx.ui("ui_accept"))
 	page.add_child(swap)
 	# embaixo: a fileira
+	var strip := ScrollContainer.new()  # desliza para o lado quando ha muita coisa
+	strip.name = "Fileira"
+	strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	strip.offset_top = -152
+	strip.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(strip)
 	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	row.offset_top = -152
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 0)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.add_child(row)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	strip.add_child(row)
 	for id: String in Arms.ITEMS.keys() + Throwables.ORDER + [HERB] + Materials.ITEMS.keys():
 		var s := Slot.new()
 		s.name = "Item_" + id
@@ -458,6 +467,8 @@ func _items() -> Control:
 		s.id = id
 		s.icon_tex = load(UI + "icons/%s.png" % id)
 		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s.custom_minimum_size.x = 122
+		s.mouse_filter = Control.MOUSE_FILTER_PASS
 		s.pressed.connect(func():
 			pick(id)
 			expose(true)
@@ -476,6 +487,25 @@ func _scroll(inside: Control) -> ScrollContainer:
 	return s
 
 
+## "Correndo + □" com o botao desenhado.
+func keys_row(what: String) -> HBoxContainer:
+	var keys := HBoxContainer.new()
+	keys.mouse_filter = Control.MOUSE_FILTER_PASS
+	keys.custom_minimum_size.y = 38
+	keys.add_theme_constant_override("separation", 8)
+	var words := ""
+	for w: String in what.split(" ") + PackedStringArray([""]):
+		if w != "" and not KEYS.has(w):
+			words += (" " if words != "" else "") + w
+			continue
+		if words != "":
+			keys.add_child(label(words, 23, PAPER, bold))
+			words = ""
+		if w != "":
+			keys.add_child(Key.new(KEYS[w]))
+	return keys
+
+
 ## Golpes em duas colunas: os botoes desenhados e, embaixo, o que fazem.
 func _moves() -> Control:
 	var grid := GridContainer.new()
@@ -484,25 +514,13 @@ func _moves() -> Control:
 	grid.add_theme_constant_override("h_separation", 70)
 	grid.add_theme_constant_override("v_separation", 20)
 	for m: Array in Game.MOVES:
+		if m.size() > 2 and not m[2] in Styles.learned:
+			continue
 		var cell := VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		cell.add_theme_constant_override("separation", 4)
-		var keys := HBoxContainer.new()
-		keys.mouse_filter = Control.MOUSE_FILTER_PASS
-		keys.custom_minimum_size.y = 38
-		keys.add_theme_constant_override("separation", 8)
-		var words := ""
-		for w: String in String(m[0]).split(" ") + PackedStringArray([""]):
-			if w != "" and not KEYS.has(w):
-				words += (" " if words != "" else "") + w
-				continue
-			if words != "":
-				keys.add_child(label(words, 23, PAPER, bold))
-				words = ""
-			if w != "":
-				keys.add_child(Key.new(KEYS[w]))
-		cell.add_child(keys)
+		cell.add_child(keys_row(m[0]))
 		var d := label(m[1], 21, DIM.lightened(0.15))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cell.add_child(d)
@@ -825,16 +843,16 @@ func _appear() -> void:
 	if fade:
 		fade.kill()
 	fade = create_tween()
-	fade.tween_method(func(v: float): scene.set_shader_parameter("figure", v), 0.0, 1.0 if tab == "itens" else 0.0, 0.28)
+	fade.tween_method(func(v: float): scene.set_shader_parameter("figure", v), 0.0, 1.0 if tab in ["itens", "estilo"] else 0.0, 0.28)
 
 
 ## Dedos sobre a figura. Por aqui (e nao pela interface) para o segundo dedo
 ## contar e para soltar fora dela nao deixar um dedo preso.
 func _input(e: InputEvent) -> void:
-	if not visible or tab != "itens" or not (e is InputEventScreenTouch or e is InputEventScreenDrag):
+	if not visible or not tab in ["itens", "estilo"] or not (e is InputEventScreenTouch or e is InputEventScreenDrag):
 		return
 	if e is InputEventScreenTouch and e.pressed:
-		if not view.get_global_rect().has_point(e.position) or swap.get_global_rect().has_point(e.position):
+		if not view.get_global_rect().has_point(e.position) or (tab == "itens" and swap.get_global_rect().has_point(e.position)):
 			return
 		if not piece.visible:
 			body_finger = e.index
@@ -864,6 +882,16 @@ func count(id: String) -> int:
 
 
 func show_tab(id: String) -> void:
+	if tab == "estilo" and id != tab:
+		styles.leave()
+		expose(true)
+	if id == "golpes":  # o que ele aprendeu pode ter mudado
+		var old: Control = pages[id]
+		var now := _moves()
+		old.add_sibling(now)
+		now.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		old.queue_free()
+		pages[id] = now
 	tab = id
 	for t: String in pages:
 		pages[t].visible = t == id
@@ -875,11 +903,15 @@ func show_tab(id: String) -> void:
 	var home := find_child("TelaInicial", true, false) as Button
 	if home:
 		home.text = "Tela inicial"
-	scene.set_shader_parameter("quiet", 0.0 if id == "itens" else 1.0)
+	scene.set_shader_parameter("quiet", 0.0 if id in ["itens", "estilo"] else 1.0)
 	piece.fingers.clear()
 	body_finger = -1
 	if id == "salvar":
 		_show_save("")
+	if id == "estilo":
+		piece.visible = false
+		model.visible = true
+		styles.pick(Styles.style if Arms.wielded == Arms.HANDS else {"lamina": "espada"}.get(game.player.stance(), game.player.stance()))
 	_appear()
 
 
@@ -897,7 +929,7 @@ func _act() -> void:
 	if picked == HERB:
 		game.use_remedy()
 	elif Arms.ITEMS.has(picked):
-		game.player.wield(picked)
+		game.player.wield(Arms.HANDS if in_use(picked) else picked)
 		game.sound.sfx.ui("ui_equip")
 		game._update_throw_ui()
 	else:
@@ -926,12 +958,14 @@ func refresh() -> void:
 		name_l.text = stuff["name"]
 		stats.rows = []
 	elif arm:
-		var light := float(Player.ATTACKS["light1"]["power"]) * Enemy.DAMAGE_PER_POWER
-		var heavy := float(Player.ATTACKS["heavy"]["power"]) * Enemy.DAMAGE_PER_POWER
 		name_l.text = arm["name"]
-		stats.rows = [["Leve", light / 52.0, "%d" % int(light)], ["Forte", heavy / 52.0, "%d" % int(heavy)], ["Rapidez", 0.7, "Média"]]
-		act.text = "Em uso" if in_use(picked) else "Empunhar"
-		act.disabled = in_use(picked)
+		stats.rows = arm_rows(picked)
+		var no := Arms.barred(picked)
+		act.text = "Guardar" if in_use(picked) else "Empunhar"
+		act.disabled = no != ""
+		act.visible = not arm.has("mount")
+		if no != "":
+			about_l.text = no
 	elif picked == HERB:
 		name_l.text = "Erva medicinal"
 		stats.rows = [["Cura", Game.REMEDY_HEAL / Player.MAX_HP, "%d" % int(Game.REMEDY_HEAL)], ["Quantidade", game.remedies / float(Game.REMEDY_MAX), "%d/%d" % [game.remedies, Game.REMEDY_MAX]]]
@@ -950,11 +984,30 @@ func refresh() -> void:
 		act.text = "Guardar" if p.equipped == picked else "Equipar"
 		act.disabled = false
 	stats.queue_redraw()
-	model.set_arm(Arms.wielded)
+	if tab == "estilo":
+		return
+	model.set_arm(Arms.wielded if Arms.is_blade(Arms.wielded) else Arms.HANDS)
+	model.own_katana(Arms.has(Arms.KATANA))
 	if model.held_id != p.equipped:
 		model.hold_item(p.equipped)
 		model.set_sword_in_hand(p.equipped == "")
 		turn = _best_turn()
+
+
+## Medidores de uma arma, com o que a forja ja fez.
+static func arm_rows(id: String) -> Array:
+	var d: Dictionary = Arms.ITEMS[id]
+	if d.has("mount"):
+		return [["Montado", 0.8, "Sim"]]
+	var k := float(d["power"]) * Enemy.DAMAGE_PER_POWER
+	var quick := float(d["pace"])
+	var word: String = "Lenta" if quick < 0.9 else ("Média" if quick < 1.08 else ("Alta" if quick < 1.3 else "Máxima"))
+	if d.has("bow"):
+		var shot := k * 1.7 * (Purse.BOW if Purse.bow else 1.0)
+		return [["Dano", shot / 75.0, "%d" % int(shot)], ["Rapidez", (quick - 0.6) / 0.9, word], ["Flechas", Arms.arrows / float(Arms.ARROWS_MAX), "%d/%d" % [Arms.arrows, Arms.ARROWS_MAX]]]
+	if not d.has("blunt"):
+		k *= float(Purse.EDGE[Purse.edge])
+	return [["Dano", k / 75.0, "%d" % int(k)], ["Rapidez", (quick - 0.6) / 0.9, word], ["Alcance", float(d["reach"]) / 1.35, "%.1f m" % float(d["reach"])]]
 
 
 ## Lado do samurai que mostra o que ele tem na mao.
@@ -973,6 +1026,8 @@ func open(on: bool) -> void:
 	turn = _best_turn()
 	show_tab("itens")
 	picked = game.player.equipped if game.player.equipped != "" else Arms.wielded
+	if picked == "":
+		picked = Arms.blade if Arms.has(Arms.blade) else HERB
 	piece.fingers.clear()
 	body_finger = -1
 	expose(true)

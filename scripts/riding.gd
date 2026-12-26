@@ -157,8 +157,7 @@ func _dismounting(delta: float) -> void:
 		player._enter(Player.State.MOVE)
 		player.global_position = at
 		player.facing = yaw
-		player.samurai.play("Sword_Idle", 0.25)
-		player.loco_anim = "Sword_Idle"
+		player._stand(0.25)
 
 
 ## Saiu do cavalo (desceu, caiu, morreu, mudou de lugar).

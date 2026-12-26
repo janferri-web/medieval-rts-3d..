@@ -11,6 +11,9 @@ const POSE := {
 	"katana": Vector3(12, 0, -52), "machado_do_leao": Vector3(6, -14, -28), "kunai_pequena": Vector3(25, 0, 52), "kunai_classica": Vector3(25, 0, 52),
 	"shuriken_4": Vector3(62, 12, 0), "shuriken_8": Vector3(62, 12, 0), "shuriken_gigante": Vector3(62, 20, 0), "remedio": Vector3(22, 0, 0), "perola_deusa_aguas": Vector3(20, 35, 0),
 	"lanca": Vector3(10, 30, -48), "arco": Vector3(8, 72, -28), "flechas_fogo": Vector3(10, 20, 48), "peixe": Vector3(8, 68, 0),
+	"bokken": Vector3(8, 0, -52), "espada_curta": Vector3(8, 0, -48), "adaga": Vector3(8, 0, -46), "sabre": Vector3(8, 0, -50), "nodachi": Vector3(8, 0, -52), "crepusculo": Vector3(8, 0, -50),
+	"machado_guerra": Vector3(6, -14, -28), "tetsubo": Vector3(8, 0, -42), "naginata": Vector3(8, 0, -48), "yari": Vector3(10, 30, -48), "yumi": Vector3(8, 72, -28), "arco_longo": Vector3(8, 72, -28),
+	"montante": Vector3(10, 25, -48), "maca_guerra": Vector3(8, 20, -35), "flechas": Vector3(10, 20, 48),
 	"espada_longa": Vector3(10, 25, -42), "machado": Vector3(8, 20, -30), "maca": Vector3(8, 20, -35), "elmo": Vector3(12, 32, 0), "escudo": Vector3(6, -28, 0), "ferradura": Vector3(10, 20, 180),
 }
 
@@ -38,19 +41,43 @@ static func raw(item: String) -> Node3D:
 		b.arrow = Node3D.new()
 		b.add_child(b.arrow)
 		return b
-	if item == "flechas_fogo":
+	if item == "flechas" or item == "flechas_fogo":
 		var bunch := Node3D.new()
 		for i in 3:
 			var a := MountedArms.arrow()
 			a.position = Vector3(0.03 * i, 0.05 * (i - 1), 0.02 * (i % 2))
+			if item == "flechas_fogo":  # pano com oleo, ja aceso
+				var ball := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = 0.02
+				sm.height = 0.05
+				sm.radial_segments = 8
+				sm.rings = 4
+				var fm := StandardMaterial3D.new()
+				fm.albedo_color = Color(0.3, 0.12, 0.04)
+				fm.emission_enabled = true
+				fm.emission = Color(1.0, 0.36, 0.06)
+				fm.emission_energy_multiplier = 1.6
+				sm.material = fm
+				ball.mesh = sm
+				ball.rotation.z = PI / 2
+				ball.position.x = MountedArms.ARROW_LEN * 0.5 - 0.01
+				a.add_child(ball)
 			bunch.add_child(a)
 		return bunch
 	if FishSchool.SPECIES.has(item):
 		return FishSchool.model(item)
 	if Goods.ITEMS.has(item):
 		return Goods.model(item)
-	if item == Arms.LION_AXE:
-		return Arms.axe()
+	if Arms.is_bow(item):
+		var y := Armory.bow(item)
+		y._ready()
+		y.arrow.free()
+		y.arrow = Node3D.new()
+		y.add_child(y.arrow)
+		return y
+	if Arms.ITEMS.has(item):
+		return Armory.model(item)
 	if Materials.ITEMS.has(item):
 		var ball := Materials.model(item)
 		var mi := ball.get_child(0) as MeshInstance3D

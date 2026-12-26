@@ -16,7 +16,17 @@ if [ "$TARGET" = samurai ]; then
 else
   MODEL="$REPO/assets/characters/enemies/$TARGET/$TARGET.glb"; RES="$REPO/assets/animations/enemy_$TARGET.res"
 fi
-if [ $# -eq 0 ] && [ "$TARGET" = conselheiro ]; then
+# OUT=machado: grava num .res separado, com os movimentos de machado
+if [ -n "${OUT:-}" ]; then RES="$REPO/assets/animations/$OUT.res"; fi
+if [ $# -eq 0 ] && [ "${OUT:-}" = machado ]; then
+  set -- standing_idle.fbx:M_Parado:lugar standing_block_idle.fbx:M_Defesa:lugar \
+    standing_melee_attack_backhand.fbx:M_Reves:raiz standing_melee_attack_downward.fbx:M_Cima:raiz \
+    standing_melee_attack_horizontal.fbx:M_Lado:raiz standing_melee_attack_360_high.fbx:M_Giro_Alto:raiz \
+    standing_melee_attack_360_low.fbx:M_Giro_Baixo:raiz standing_melee_combo_attack_ver._1.fbx:M_Combo_A:raiz \
+    standing_melee_combo_attack_ver._2.fbx:M_Combo_B:raiz standing_melee_combo_attack_ver._3.fbx:M_Combo_C:raiz \
+    standing_melee_run_jump_attack.fbx:M_Salto:raiz standing_melee_attack_kick_ver._1.fbx:M_Chute:raiz \
+    standing_taunt_battlecry.fbx:M_Grito:raiz standing_walk_forward.fbx:M_Andar:lugar standing_run_forward.fbx:M_Correr:lugar
+elif [ $# -eq 0 ] && [ "$TARGET" = conselheiro ]; then
   set -- Capoeira.fbx:Ginga:raiz Esquiva_5.fbx:Esquiva:raiz Fist_Fight_B.fbx:Socos:raiz \
     Chapa-Giratoria.fbx:Chapa:raiz Hurricane_Kick.fbx:Furacao:raiz
 elif [ $# -eq 0 ]; then
@@ -34,7 +44,8 @@ rm -rf "$HERE/.godot" "$SRC"/*
 for spec in "$@"; do cp "$DIR/${spec%%:*}" "$SRC/${spec%%:*}"; done
 cp "$MODEL" "$SRC/alvo.glb"
 cp "$REPO/assets/characters/samurai/bone_map_mixamo.tres" "$HERE/bone_map_mixamo.tres"
-cp "$RES" "$HERE/alvo.res"
+rm -f "$HERE/alvo.res"
+if [ -f "$RES" ] && [ -z "${OUT:-}" ]; then cp "$RES" "$HERE/alvo.res"; fi
 cd "$HERE"
 "$GODOT" --headless --import >/dev/null 2>&1 || true
 for spec in "$@"; do python3 patch_import.py "$SRC/${spec%%:*}" bone_map_mixamo.tres Skeleton3D; done

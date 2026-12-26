@@ -1,31 +1,101 @@
 class_name Arms
 extends RefCounted
-## Armas de mao do samurai (golpes de □ e △). A katana e a de sempre; as outras
-## se acham pelo mundo, uma unica vez por partida.
+## Armas de mao do samurai (golpes de □ e △) e arcos. Umas se compram na forja,
+## outras se acham ou se ganham, uma unica vez por partida.
+## power, pace e reach (m, da mao a ponta) valem sobre os golpes da espada.
 
 const KATANA := "katana"
 const LION_AXE := "machado_do_leao"
+const BOKKEN := "bokken"
+const BOW := "yumi"
+const LONG_BOW := "arco_longo"
+const LANCE := "yari"
+const HANDS := ""  # de maos vazias
 const RIVER := "res://assets/river/"
+## carry: onde fica guardada. "trail": rastro do golpe, da base a ponta (espaco da katana).
 const ITEMS := {
-	KATANA: {"name": "Katana", "kind": "Espada", "about": "Aço dobrado, fio vermelho. A companheira de sempre."},
-	# usa os golpes da katana (mesma forca, alcance e rapidez) ate ter os seus
-	LION_AXE: {"name": "Machado do Leão", "kind": "Machado", "about": "Aço, ouro gasto e um rubi na testa do leão. Dormia no porão do navio afundado."},
+	BOKKEN: {"name": "Espada de madeira", "kind": "Espada", "power": 0.55, "pace": 1.1, "reach": 0.72, "carry": "cinto", "blunt": true, "about": "Carvalho gasto de tanto treino. Não corta, mas ensina."},
+	"espada_curta": {"name": "Espada curta", "kind": "Espada", "power": 0.8, "pace": 1.25, "reach": 0.5, "carry": "cinto", "price": 140, "about": "Leve e muito rápida. Precisa chegar perto."},
+	KATANA: {"name": "Katana", "kind": "Espada", "power": 1.0, "pace": 1.0, "reach": 0.715, "carry": "bainha", "price": 280, "about": "Aço dobrado, fio vermelho. Boa em tudo."},
+	"sabre": {"name": "Sabre do mar", "kind": "Espada", "power": 1.05, "pace": 1.12, "reach": 0.76, "carry": "cinto", "about": "Lâmina curva de quem lutava no convés. Rápida e certeira."},
+	"montante": {"name": "Montante", "kind": "Espada", "power": 1.22, "pace": 0.95, "reach": 0.93, "carry": "costas", "price": 420, "about": "Dois gumes e bom alcance, no jeito da vila."},
+	"nodachi": {"name": "Nodachi", "kind": "Espada", "power": 1.55, "pace": 0.84, "reach": 1.1, "carry": "costas", "price": 850, "about": "Enorme. Cada corte pega quem estiver na frente."},
+	"crepusculo": {"name": "Lâmina do Crepúsculo", "kind": "Espada", "power": 1.35, "pace": 1.12, "reach": 0.81, "carry": "cinto", "about": "Aço escuro que o desafiante da arena entrega só a quem o vence."},
+	"adaga": {"name": "Adaga do claustro", "kind": "Espada", "power": 0.7, "pace": 1.42, "reach": 0.3, "carry": "cinto", "about": "Curta, silenciosa, a mais veloz de todas."},
+	"machado_guerra": {"name": "Machado de guerra", "kind": "Machado", "power": 1.45, "pace": 0.88, "reach": 0.72, "carry": "cinto", "price": 520, "trail": [Vector3(-0.2, -0.05, 0), Vector3(-0.42, -0.17, 0)], "about": "Racha armadura e escudo com o mesmo golpe."},
+	# usa os golpes da espada ate ter os seus
+	LION_AXE: {"name": "Machado do Leão", "kind": "Machado", "power": 1.6, "pace": 0.95, "reach": 0.715, "carry": "cinto", "trail": [Vector3(-0.06, -0.1, 0), Vector3(-0.33, -0.27, 0)], "about": "Aço, ouro gasto e um rubi na testa do leão. Dormia no porão do navio afundado."},
+	"maca_guerra": {"name": "Maça de guerra", "kind": "Impacto", "power": 1.3, "pace": 0.93, "reach": 0.62, "carry": "cinto", "blunt": true, "crush": 1.7, "price": 390, "about": "Seis aletas de aço. Quebra a defesa depressa."},
+	"tetsubo": {"name": "Tetsubo", "kind": "Impacto", "power": 1.9, "pace": 0.76, "reach": 0.96, "carry": "costas", "blunt": true, "crush": 2.4, "price": 1000, "about": "Clava de ferro com cravos. Lenta, mas nada fica de pé."},
+	"naginata": {"name": "Naginata", "kind": "Haste", "power": 1.25, "pace": 0.9, "reach": 1.32, "carry": "costas", "price": 720, "trail": [Vector3(-0.62, 0.0, 0), Vector3(-1.07, 0.1, 0)], "about": "Lâmina curva na ponta de uma haste: ninguém chega perto."},
+	LANCE: {"name": "Lança de cavaleiro", "kind": "Montaria", "mount": true, "price": 260, "about": "Usada só a cavalo: estocada e carga com a força do galope."},
+	BOW: {"name": "Arco de bambu", "kind": "Arco", "bow": true, "power": 0.8, "pace": 1.0, "about": "Simples e leve. Segure Quadrado para puxar e solte."},
+	LONG_BOW: {"name": "Arco de laca", "kind": "Arco", "bow": true, "power": 1.2, "pace": 0.92, "price": 450, "about": "Mais alto e mais duro: a flecha chega com muito mais força."},
 }
-## Armas que o samurai tem nesta partida e a que esta em uso. Fica aqui (e nao
-## no mapa) para valer em todos os mapas; uma partida nova comeca so com a katana.
-static var owned: Array[String] = [KATANA]
+const HEAVY := ["Machado", "Impacto"]  # seguem os golpes de machado
+const ARROWS_MAX := 40
+## Armas que o samurai tem nesta partida e a que esta em uso ("" = maos). Fica
+## aqui (e nao no mapa) para valer em todos os mapas.
+static var owned: Array[String] = [KATANA, BOW, LANCE]
 static var wielded := KATANA
+static var blade := KATANA  # ultima arma de mao usada (o botao de trocar volta nela)
+static var bow := BOW  # arco preferido
+static var arrows := ARROWS_MAX
 
 static var _axe_mat: StandardMaterial3D
 
 
+## Tudo liberado (Modo Teste, mapas avulsos e jogos salvos antigos).
 static func reset() -> void:
-	owned = [KATANA]
+	owned = [KATANA, BOW, LANCE]
 	wielded = KATANA
+	blade = KATANA
+	bow = BOW
+	arrows = ARROWS_MAX
+
+
+## Comeco da aventura: a espada de madeira e o arco ficam guardados.
+static func start() -> void:
+	owned = [BOKKEN, BOW]
+	wielded = HANDS
+	blade = BOKKEN
+	bow = BOW
+	arrows = 20
 
 
 static func has(id: String) -> bool:
 	return id in owned
+
+
+static func give(id: String) -> void:
+	if not has(id):
+		owned.append(id)
+
+
+static func is_bow(id: String) -> bool:
+	return ITEMS.has(id) and ITEMS[id].get("bow", false)
+
+
+## Serve para lutar a pe com as maos?
+static func is_blade(id: String) -> bool:
+	return ITEMS.has(id) and not ITEMS[id].has("bow") and not ITEMS[id].has("mount")
+
+
+static func stat(id: String, what: String, or_else := 1.0) -> float:
+	return float((ITEMS[id] as Dictionary).get(what, or_else)) if ITEMS.has(id) else or_else
+
+
+## Ja da para usar? ("" = sim; senao, o motivo)
+static func barred(id: String) -> String:
+	if id == HANDS or not ITEMS.has(id):
+		return ""
+	if ITEMS[id].has("mount"):
+		return "Use montado: suba num cavalo."
+	if is_bow(id):
+		return "" if Styles.knows("arco") else "Aprenda a usar o arco com o mestre, no centro de treinamento."
+	if ITEMS[id]["kind"] in HEAVY:
+		return "" if Styles.knows("machado") else "Aprenda a usar o machado com o mestre, no centro de treinamento."
+	return "" if Styles.knows("espada") else "Aprenda a usar a espada com o mestre, no centro de treinamento."
 
 
 ## Machado do Leao: a cabeca para +Y, o fio para -X, a mao no couro (origem).
