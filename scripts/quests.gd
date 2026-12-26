@@ -7,9 +7,9 @@ extends RefCounted
 ## arm = arma emprestada no treino. Passos: hit (acertar o mestre), guard
 ## (defender), shoot (acertar os alvos), use (usar um movimento) e spar (lutar).
 const LESSONS := {
-	"luta": {"name": "Lutar com o mestre", "about": "Um treino de verdade. Quanto melhor você lutar, mais respeito e moedas ganha."},
+	"luta": {"name": "Lutar com o Mestre Genzo", "about": "Um treino de verdade. Quanto melhor você lutar, mais respeito e moedas ganha."},
 	"espada": {"name": "Espada", "cost": 1, "arm": Arms.BOKKEN, "steps": [
-		{"do": "hit", "n": 8, "say": "Acerte 8 golpes no mestre", "keys": "□ □ □"},
+		{"do": "hit", "n": 8, "say": "Acerte 8 golpes no Mestre Genzo", "keys": "□ □ □"},
 		{"do": "hit", "n": 2, "say": "Termine a sequência com força", "keys": "□ □ △", "moves": ["shoulder", "heavy", "heavy2", "heavy3"]},
 		{"do": "guard", "n": 3, "say": "Fique parado e defenda 3 golpes", "keys": "Segurar ○"},
 		{"do": "spar", "foe": "mestre_espada", "say": "Agora lute com ele"}]},
@@ -36,7 +36,7 @@ const LESSONS := {
 		{"do": "hit", "n": 1, "say": "Acerte o furacão", "keys": "Segurar □", "moves": ["cap_furacao"]},
 		{"do": "spar", "foe": "mestre", "say": "Agora lute com ele"}]},
 	"energia": {"name": "Corte de energia", "cost": 3, "after": "espada", "arm": Arms.BOKKEN, "steps": [
-		{"do": "hit", "n": 3, "say": "Junte energia e solte no mestre", "keys": "Segurar △ e soltar", "label": "Corte de energia"},
+		{"do": "hit", "n": 3, "say": "Junte energia e solte no Mestre Genzo", "keys": "Segurar △ e soltar", "label": "Corte de energia"},
 		{"do": "hit", "n": 2, "say": "Gire cortando tudo em volta", "keys": "Segurar □", "moves": ["spin"]},
 		{"do": "spar", "foe": "mestre_espada", "say": "Agora lute com ele"}]},
 	"vento": {"name": "Golpes de vento", "cost": 3, "after": "energia", "arm": Arms.BOKKEN, "steps": [
@@ -165,7 +165,7 @@ static func prize() -> String:
 static func board() -> Array:
 	var out := []
 	var n := ORDER.filter(func(k: String) -> bool: return k in Styles.learned).size()
-	out.append(["mestre", "Aprender com o mestre", "Lute com ele na arena, no alto da vila." if bouts == 0 else "Aprendido: %d de %d.  Respeito: %d." % [n, ORDER.size(), respect], "Novos golpes e moedas", n == ORDER.size()])
+	out.append(["mestre", "Aprender com o Mestre Genzo", "Lute com ele na arena, no alto da vila." if bouts == 0 else "Aprendido: %d de %d.  Respeito: %d." % [n, ORDER.size(), respect], "Novos golpes e moedas", n == ORDER.size()])
 	out.append(["desafiante", "O desafio", "Um guerreiro espera no fim do cais, à direita da vila." if duel == 0 else "Vencido. Ele aceita revanche.", "Uma lâmina única" if duel == 0 else "Moedas", duel > 0])
 	out.append(["pescador", "Peixe fresco", order_text(), "%d moedas" % order()["coins"], false])
 	if hunt >= HUNTS.size():

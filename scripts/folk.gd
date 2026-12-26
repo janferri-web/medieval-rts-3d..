@@ -91,12 +91,12 @@ func _master(words := "") -> void:
 		Quests.guide = ""
 	if words == "":
 		if Quests.bouts == 0:
-			words = "Mãos vazias, armas na bolsa. Bom começo. Antes de ensinar, preciso ver como você luta."
+			words = "Eu sou Genzo. Mãos vazias, armas na bolsa. Bom começo. Antes de ensinar, preciso ver como você luta."
 		elif Quests.respect == 0:
 			words = "Lute comigo outra vez. Quem luta bem ganha o meu respeito, e com ele as lições."
 		else:
 			words = "Escolha com calma. Uma lição por vez, até o corpo aprender."
-	var out := [["luta", "Lutar com o mestre", "Ganha respeito e moedas", true, Quests.bouts == 0 or Quests.respect == 0]]
+	var out := [["luta", "Lutar com o Mestre Genzo", "Ganha respeito e moedas", true, Quests.bouts == 0 or Quests.respect == 0]]
 	for id: String in Quests.ORDER:
 		if id in Styles.learned:
 			continue
@@ -202,12 +202,12 @@ func _guard(words := "") -> void:
 		if words == "":
 			words = Quests.HUNTS[Quests.hunt]["say"]
 			if not "espada" in Styles.learned and Quests.hunt == 0:
-				words += " Mas aprenda a lutar antes: o mestre treina gente na arena, no alto da vila."
+				words += " Mas aprenda a lutar antes: o Mestre Genzo treina gente na arena, no alto da vila."
 		out.append(["aceitar", "Aceitar a caçada", Quests.prize(), true, "espada" in Styles.learned])
 	elif words == "":
 		words = "Estrada limpa, porto cheio. A vila deve isso a você."
 	if not "espada" in Styles.learned:
-		out.append(["caminho", "Onde fica o mestre?", "A seta mostra o caminho", true, not Quests.hunting])
+		out.append(["caminho", "Onde fica o Mestre Genzo?", "A seta mostra o caminho", true, not Quests.hunting])
 	_sure("Até logo", words, out)
 
 

@@ -1031,7 +1031,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	help = Label.new()
 	help.text = "Quadrado: ataque leve (combo)   Triângulo: ataque forte   X: pular   Bola: esquivar\nParado + Bola: defesa   X e Quadrado no ar: Queda do Oni   Lista completa de golpes no Inventário"
 	if map == "abrigo" and not "espada" in Styles.learned:
-		help.text = "Quadrado: soco   Triângulo: chute   X: pular   Bola: esquivar\nParado + Bola: defesa   A seta no alto leva ao mestre, que ensina o resto"
+		help.text = "Quadrado: soco   Triângulo: chute   X: pular   Bola: esquivar\nParado + Bola: defesa   A seta no alto leva ao Mestre Genzo, que ensina o resto"
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.anchor_left = 0.0
 	help.anchor_right = 1.0

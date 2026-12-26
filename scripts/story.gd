@@ -87,4 +87,6 @@ static func page() -> Array:
 				"Um homem de lenço cor de vinho espera notícias acima da aldeia. Ele responde a dois assobios.",
 				"Se ele perguntar pelo capitão: “A praça ficou em silêncio.”",
 				"(O vigia ainda não chegou ao jogo: é a próxima missão a ser feita.)"]]
-	return ["O irmão desaparecido", "Descubra o que aconteceu com o seu irmão. A casa dele fica perto da praça.", ["Enquanto isso, treine com o mestre, junte moedas e conheça a vila. A cama no andar de cima da casa dele serve para passar o tempo."]]
+	return ["O traidor", "Seu irmão matou quase todo o clã e sumiu. Descubra por que ele fez isso e quem o ajudou.", [
+		"A casa dele fica perto da praça, abandonada. A cama no andar de cima serve para passar o tempo.",
+		"Enquanto isso, treine com o Mestre Genzo, junte moedas e conheça a vila."]]

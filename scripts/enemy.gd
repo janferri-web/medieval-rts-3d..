@@ -94,12 +94,12 @@ const STYLES := {
 		"body": "ronin", "skin": "capitao", "riposte": "revide", "spare": 0.15, "dry": true, "blade": "katana_serpente"},
 	# Lutas combinadas na arena (Training): o mestre de maos vazias, o mestre com a
 	# espada de madeira e o desafiante. Rendem-se em vez de morrer.
-	"mestre": {"name": "Mestre", "body": "conselheiro", "dress": "mestre", "hp": 130.0, "speed": 2.2, "block": 0.25, "dodge": 0.25,
+	"mestre": {"name": "Mestre Genzo", "body": "conselheiro", "dress": "mestre", "hp": 130.0, "speed": 2.2, "block": 0.25, "dodge": 0.25,
 		"attacks": ["jab", "dois_socos", "gancho", "chapa", "rasteira"],
 		"cooldown": 1.2, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": 1.4, "armor": 0.0,
 		"fighter": true, "weapon_path": "", "near": 1.9, "hidden": true,
 		"idle": "Ginga", "rest": "Idle_FoldArms", "block_anim": "Socos"},
-	"mestre_espada": {"name": "Mestre", "body": "conselheiro", "dress": "mestre", "moves": "general", "arm": "bokken", "hp": 190.0, "speed": 2.0, "block": 0.4, "dodge": 0.15,
+	"mestre_espada": {"name": "Mestre Genzo", "body": "conselheiro", "dress": "mestre", "moves": "general", "arm": "bokken", "hp": 190.0, "speed": 2.0, "block": 0.4, "dodge": 0.15,
 		"attacks": ["slash", "slash2", "heavy"], "cooldown": 1.3, "scale": 1.0, "weapon": 1.0,
 		"gait": "Walk", "gait_speed": 1.3, "armor": 0.0, "weapon_path": "", "hidden": true},
 	"desafiante": {"name": "Desafiante", "body": "general", "arm": "crepusculo", "hp": 260.0, "speed": 2.1, "block": 0.4, "dodge": 0.1,

@@ -95,10 +95,10 @@ static func barred(id: String) -> String:
 	if ITEMS[id].has("mount"):
 		return "Use montado: suba num cavalo."
 	if is_bow(id):
-		return "" if Styles.knows("arco") else "Aprenda a usar o arco com o mestre, no centro de treinamento."
+		return "" if Styles.knows("arco") else "Aprenda a usar o arco com o Mestre Genzo, no centro de treinamento."
 	if ITEMS[id]["kind"] in HEAVY:
-		return "" if Styles.knows("machado") else "Aprenda a usar o machado com o mestre, no centro de treinamento."
-	return "" if Styles.knows("espada") else "Aprenda a usar a espada com o mestre, no centro de treinamento."
+		return "" if Styles.knows("machado") else "Aprenda a usar o machado com o Mestre Genzo, no centro de treinamento."
+	return "" if Styles.knows("espada") else "Aprenda a usar a espada com o Mestre Genzo, no centro de treinamento."
 
 
 ## Machado do Leao: a cabeca para +Y, o fio para -X, a mao no couro (origem).
