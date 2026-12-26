@@ -1,5 +1,5 @@
 extends SceneTree
-## Testa o visualizador como um usuario: todos os botoes e as 98 animacoes.
+## Testa o visualizador como um usuario: todos os botoes e as 143 animacoes.
 ## Uso: godot --headless -s res://tests/viewer_test.gd
 var main: Node
 var n := 0
@@ -13,7 +13,7 @@ func _process(_d):
 	n += 1
 	if n == 3:
 		var total: int = main.entries.size()
-		check(total == 98, "esperava 97 animacoes na lista, achei %d" % total)
+		check(total == 143, "esperava 143 animacoes na lista, achei %d" % total)
 		check(main.item_list.item_count == total, "lista com %d itens" % main.item_list.item_count)
 		# Proxima em todas e volta ao inicio
 		for i in total:
@@ -21,7 +21,7 @@ func _process(_d):
 			check(main.samurai.anim.assigned_animation == main.entries[main.index][0], "nao tocou " + main.entries[main.index][0])
 			var want_hand: bool = main.entries[main.index][3]
 			check(main.samurai.sword_in_hand == want_hand, "espada errada (Auto) em " + main.entries[main.index][0])
-		check(main.index == 0, "depois de 98 'Proxima' deveria voltar ao inicio")
+		check(main.index == 0, "depois de 143 'Proxima' deveria voltar ao inicio")
 		main._step(-1)
 		check(main.index == total - 1, "'Anterior' no inicio deveria ir para o fim")
 		# Modos da espada
