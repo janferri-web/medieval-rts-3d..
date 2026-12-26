@@ -23,6 +23,9 @@ const FACE_IN := 0.27  # espera o corpo girar; ai a camera chega em 0,1 s
 const FACE_OUT := 1.12
 var indoor := false  # dentro de casa a camera chega mais perto
 var _height := HEIGHT
+var giant: Cobra  # cobra invocada em campo: a camera recua para ela caber na tela
+var _wide := 0.0
+var fill: OmniLight3D
 var _ride := 0.0  # a cavalo a camera fica mais longe e mais alta
 var shoulder := false  # mirando sem alvo: a camera sai para o ombro
 var _aim := 0.0
@@ -46,7 +49,7 @@ func _ready() -> void:
 	arm.add_child(cam)
 	cam.current = true
 	# luz suave que acompanha a camera (o samurai e muito escuro)
-	var fill := OmniLight3D.new()
+	fill = OmniLight3D.new()
 	fill.light_color = Color(0.72, 0.82, 1.0)
 	fill.light_energy = 0.9
 	fill.light_cull_mask = 2  # so personagens
@@ -127,7 +130,18 @@ func _process(delta: float) -> void:
 	_ride = move_toward(_ride, 1.0 if on_horse else 0.0, delta * 0.9)
 	var fast: float = clampf(target.riding.horse.speed / 11.0, 0.0, 1.0) if on_horse and target.riding.horse else 0.0
 	_aim = move_toward(_aim, 1.0 if shoulder else 0.0, delta * 4.0)
-	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE - 0.7 * _aim + _ride * (1.1 + fast * 0.9), delta * 2.0)
+	var show := 0.0
+	var birth := is_instance_valid(giant) and giant.mode == Cobra.Mode.SURGE
+	if is_instance_valid(giant) and not indoor:
+		show = 1.0 if birth else 0.55 * (1.0 - smoothstep(12.0, 20.0, giant.global_position.distance_to(follow)))
+	_wide = move_toward(_wide, show, delta * (1.6 if birth else 0.5))
+	arm.spring_length = move_toward(arm.spring_length, 2.5 if indoor else DISTANCE - 0.7 * _aim + _ride * (1.1 + fast * 0.9) + 2.4 * _wide, delta * (8.0 if _wide > 0.0 else 2.0))
+	fill.omni_range = 9.0 + 8.0 * _wide  # a luz alcanca a cobra com a camera recuada
+	fill.light_energy = 0.9 + 0.5 * _wide
+	if birth and _calm > 0.4:  # ela esta saindo da terra: a camera se vira para mostrar
+		var look := giant.hole - follow
+		yaw += wrapf(atan2(-look.x, -look.z) + 0.3 - yaw, -PI, PI) * (1.0 - exp(-3.5 * delta))
+		pitch = lerpf(pitch, -0.12, 1.0 - exp(-3.0 * delta))
 	cam.fov = lerpf(cam.fov, 58.0 + fast * 9.0 - 8.0 * _aim, clampf(delta * 3.0, 0.0, 1.0))
 	if fast > 0.1 and _calm > 1.0:  # sem o dedo na tela, volta devagar para tras do cavalo
 		var turn := wrapf(target.riding.horse.facing + PI - yaw, -PI, PI)
@@ -135,7 +149,7 @@ func _process(delta: float) -> void:
 	# mergulhando a camera desce junto, para ficar dentro d'agua com ele
 	var dive: bool = target is Player and target.state == Player.State.SWIM and target.diving
 	var spear: bool = dive and target.fishing != null and target.fishing.busy()
-	_height = move_toward(_height, (1.2 if spear else 0.7) if dive else HEIGHT + 0.5 * _ride, delta * 1.5)
+	_height = move_toward(_height, (1.2 if spear else 0.7) if dive else HEIGHT + 0.5 * _ride + 0.45 * _wide, delta * 1.5)
 	_side = lerpf(_side, 1.0 if spear else 0.0, clampf(delta * 5.0, 0.0, 1.0))
 	global_position = follow + Vector3(0, _height, 0)
 	rotation = Vector3(pitch, yaw, 0)

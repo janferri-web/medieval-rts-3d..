@@ -16,6 +16,7 @@ signal slam(pos: Vector3)
 signal ammo_changed(id: String, count: int)
 signal essence_changed(value: float, max_value: float)
 signal cyclone_cast(cyclone: Node3D)
+signal summon_asked  # botao de invocar (ver Invocador)
 signal webbed
 signal poisoned(on: bool)
 signal beaten  # caiu numa luta combinada (mercy)
@@ -312,7 +313,7 @@ func _build_orb() -> void:
 ## Teclado (para testar no computador): WASD mover, J □, I △, K ✕, L ○.
 func _setup_input_map() -> void:
 	var keys := {"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,
-		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U, "wind": KEY_O, "cyclone": KEY_P, "swap": KEY_Y}
+		"square": KEY_J, "triangle": KEY_I, "cross": KEY_K, "circle": KEY_L, "throw": KEY_U, "wind": KEY_O, "cyclone": KEY_P, "swap": KEY_Y, "summon": KEY_G}
 	for a in keys:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a)
@@ -494,7 +495,7 @@ func _read_input(delta: float) -> void:
 		full_tilt_time += delta
 	else:
 		full_tilt_time = 0.0
-	for b in ["square", "triangle", "cross", "circle", "throw", "wind", "cyclone", "swap"]:
+	for b in ["square", "triangle", "cross", "circle", "throw", "wind", "cyclone", "swap", "summon"]:
 		if Input.is_action_just_pressed(b):
 			press(b)
 	square_hold = square_hold + delta if _square_held() else 0.0
@@ -665,6 +666,9 @@ func _try_actions() -> bool:
 			_start_cyclone()
 			return true
 		move_started.emit("Essência insuficiente" if essence < CYCLONE_COST else "Ciclone recarregando: %d s" % ceili(cyclone_cd))
+	if _take("summon"):
+		summon_asked.emit()
+		return state != State.MOVE
 	if _take("throw"):
 		if equipped != "" and not throw_mode:
 			_set_throw_mode(true)  # guarda a katana e pega a arma de arremesso

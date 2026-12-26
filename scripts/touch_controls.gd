@@ -20,6 +20,8 @@ const BUTTONS := {
 	# mao, arma ou arco
 	"swap": {"offset": Vector2(0.0, -2.05), "color": Color(0.86, 0.88, 0.95), "r": 38.0},
 	"cyclone": {"offset": Vector2(-1.2, 1.2), "color": Color(0.62, 1.0, 0.78), "r": 40.0},
+	# invocacao (custa Essencia, tem recarga; a borda conta o tempo em campo)
+	"summon": {"offset": Vector2(1.2, 1.2), "color": Color(0.72, 0.84, 0.36), "r": 40.0},
 	# mao: abre bau/pote; so aparece quando ha um por perto
 	"use": {"offset": Vector2(-2.35, -0.55), "color": Color(1.0, 0.86, 0.5), "r": 46.0},
 	# remedio de ervas: so aparece quando se tem um
@@ -51,6 +53,11 @@ var arm := ""  # arma escolhida a cavalo ("" = a pe)
 var cyclone_ready := true  # Essencia suficiente
 var cyclone_cd := 0.0  # segundos que faltam
 var cyclone_cd_max := 12.0
+var summon_visible := false
+var summon_ready := true
+var summon_cd := 0.0
+var summon_cd_max := 45.0
+var summon_live := 0.0  # quanto resta da invocacao em campo (0..1)
 
 var _stick_touch := -1
 var _stick_center := Vector2.ZERO
@@ -101,6 +108,8 @@ func shown(b: String) -> bool:
 			return arm == ""
 		"wind", "cyclone":
 			return arm == "" and wind_visible
+		"summon":
+			return arm == "" and summon_visible
 		"swap":
 			return arm == "" and swap_visible
 		"throw":
@@ -235,7 +244,7 @@ func _draw() -> void:
 		var col: Color = BUTTONS[b]["color"]
 		var r: float = BUTTONS[b].get("r", BTN_RADIUS)
 		var on: bool = held.has(b) or _flash.has(b) or (b == "sneak" and sneaking)
-		var empty: bool = (b == "throw" and throw_count <= 0) or (b == "cyclone" and (not cyclone_ready or cyclone_cd > 0.0))
+		var empty: bool = (b == "throw" and throw_count <= 0) or (b == "cyclone" and (not cyclone_ready or cyclone_cd > 0.0)) or (b == "summon" and summon_live <= 0.0 and (not summon_ready or summon_cd > 0.0))
 		if empty:
 			col = Color(0.5, 0.5, 0.5)
 		draw_circle(c, r, Color(0.05, 0.05, 0.07, 0.8 if on else 0.55))
@@ -248,9 +257,12 @@ func _draw() -> void:
 			var w := f.get_string_size(use_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 			draw_string_outline(f, c + Vector2(-w * 0.5, -r - 12), use_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.7))
 			draw_string(f, c + Vector2(-w * 0.5, -r - 12), use_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, 1.0))
-		if b == "cyclone" and cyclone_cd > 0.0:
+		if b == "summon" and summon_live > 0.0:
+			draw_arc(c, r + 4.0, -PI / 2.0, -PI / 2.0 + TAU * summon_live, 48, Color(col, 0.95), 5.0, true)
+		var wait := cyclone_cd if b == "cyclone" else summon_cd if b == "summon" else 0.0
+		if wait > 0.0:
 			# recarga: fatia escura que vai sumindo + segundos
-			var k := clampf(cyclone_cd / cyclone_cd_max, 0.0, 1.0)
+			var k := clampf(wait / (cyclone_cd_max if b == "cyclone" else summon_cd_max), 0.0, 1.0)
 			var pts := PackedVector2Array([c])
 			for i in 33:
 				var a := -PI / 2.0 + TAU * k * i / 32.0
@@ -258,7 +270,7 @@ func _draw() -> void:
 			if k > 0.01:
 				draw_colored_polygon(pts, Color(0, 0, 0, 0.55))
 			var f := ThemeDB.fallback_font
-			var txt := str(ceili(cyclone_cd))
+			var txt := str(ceili(wait))
 			var sz := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26)
 			draw_string(f, c + Vector2(-sz.x * 0.5, 9), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.95))
 		if b in ["throw", "heal"] or (b == "swap" and stance == "arco") or (b == "square" and arm == "arco"):
@@ -335,6 +347,19 @@ func _draw_symbol(b: String, c: Vector2, col: Color) -> void:
 					var ang := PI * 0.15 + TAU * 0.8 * j / 16.0
 					pts.append(Vector2(x + cos(ang) * ww, y + sin(ang) * ww * 0.3))
 				draw_polyline(pts, col, 3.0, true)
+		"summon":
+			# cobra em S, de cabeca erguida e lingua para fora
+			var pts := PackedVector2Array()
+			for i in 25:
+				var k := i / 24.0
+				pts.append(c + Vector2(cos(k * 7.6 + 0.4) * s * lerpf(0.92, 0.30, k), s * lerpf(0.82, -0.62, k)))
+			for i in 24:
+				draw_line(pts[i], pts[i + 1], col, lerpf(3.0, 8.0, minf(i / 12.0, 1.0)), true)
+			var h := pts[24]
+			draw_circle(h + Vector2(3, -2), 7.5, col)
+			draw_line(h + Vector2(9, -3), h + Vector2(17, -5), col, 2.0, true)
+			draw_line(h + Vector2(17, -5), h + Vector2(22, -10), col, 2.0, true)
+			draw_line(h + Vector2(17, -5), h + Vector2(23, -3), col, 2.0, true)
 		"wind":
 			# tres rajadas com a ponta enrolada (simbolo de vento)
 			var rows := [[-0.45, 1.0, 1.0], [0.0, 0.7, -1.0], [0.45, 0.85, 1.0]]

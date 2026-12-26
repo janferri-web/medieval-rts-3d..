@@ -29,6 +29,11 @@ const SOUNDS := {
 	"gate_open": [-6.0, 0.0, 0.5, 70.0, "Mundo", HIT],
 	"lady_attack": [-7.0, 0.0, 0.4, 40.0, "Voz", SIGNAL], "lady_pain": [-8.0, 0.0, 0.35, 40.0, "Voz", HIT],
 	"lady_death": [-5.0, 0.0, 1.0, 80.0, "Voz", SIGNAL],
+	# --- cobras de invocacao (sintetizados: tools/audio/cobra.py)
+	"cobra_surge": [-3.0, 0.03, 0.3, 60.0, "Combate", SIGNAL], "cobra_rugido": [-4.0, 0.04, 0.3, 60.0, "Voz", SIGNAL],
+	"cobra_bote": [-7.0, 0.05, 0.1, 34.0, "Combate", HIT], "cobra_morde": [-6.0, 0.05, 0.1, 34.0, "Combate", HIT],
+	"cobra_aperta": [-6.0, 0.04, 0.1, 34.0, "Combate", HIT], "cobra_quebra": [-4.0, 0.03, 0.2, 45.0, "Combate", SIGNAL],
+	"cobra_rolo": [-5.0, 0.02, 0.5, 50.0, "Combate", HIT], "cobra_chicote": [-6.0, 0.05, 0.1, 34.0, "Combate", HIT],
 	# --- bichos da mata
 	"fauna_lebre": [-14.0, 0.05, 1.0, 26.0, "Mundo", HIT], "fauna_asas": [-7.0, 0.05, 0.4, 36.0, "Mundo", HIT],
 	"fauna_corco": [-7.0, 0.04, 1.0, 60.0, "Voz", HIT], "fauna_raposa": [-11.0, 0.05, 1.0, 45.0, "Voz", HIT], "fauna_javali": [-6.0, 0.05, 0.5, 40.0, "Voz", SIGNAL],

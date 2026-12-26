@@ -37,6 +37,7 @@ var keepers: Array[Node3D] = []  # quem compra e vende (Smithy, Merchant)
 var villagers := {}  # papel -> Villager
 var training: Training
 var show: TourneyShow  # o torneio na arena
+var invocador: Invocador
 var bag: Button  # abre o inventario
 var folk: Folk
 var hunt: Hunt
@@ -294,6 +295,9 @@ func _ready() -> void:
 	player.bow_loosed.connect(_update_throw_ui)
 	player.essence_changed.connect(func(v, m): ess_fill.size.x = 300.0 * v / m)
 	player.cyclone_cast.connect(func(_c): rig.add_shake(0.7))
+	invocador = Invocador.new()
+	invocador.game = self
+	add_child(invocador)
 	if valley:
 		valley.torches.follow = player
 		if valley.sectors:

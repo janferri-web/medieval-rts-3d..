@@ -246,6 +246,7 @@ const DRINK_SPEED := 0.7  # bebe devagar: da tempo de interromper
 var cyc: Node3D = null
 var cyc_angle := 0.0
 var cyc_radius := 0.0
+var cyc_held := false  # presa no corpo de uma cobra: nao gira nem sobe
 var cyc_flying := false  # ja foi arremessado, caindo
 var cyc_spin := 0.0
 # Mapa: guarda o posto, percebe o jogador, desvia dos obstaculos e volta para casa
@@ -1585,6 +1586,7 @@ func cyclone_capture(c: Node3D, angle: float, radius: float) -> bool:
 	cyc_angle = angle
 	cyc_radius = radius
 	cyc_flying = false
+	cyc_held = false
 	cyc_spin = 9.0
 	push = Vector3.ZERO
 	velocity = Vector3.ZERO
@@ -1592,6 +1594,14 @@ func cyclone_capture(c: Node3D, angle: float, radius: float) -> bool:
 	samurai.play("Hit_Knockback", 0.12, 1.0)
 	samurai.anim.seek(0.22, true)
 	samurai.anim.speed_scale = 0.0
+	return true
+
+
+## Agarrado por uma cobra de invocacao: fica onde ela segurar (by), se debatendo.
+func seize(by: Node3D) -> bool:
+	if not cyclone_capture(by, 0.0, 0.0):
+		return false
+	cyc_held = true
 	return true
 
 
@@ -1650,6 +1660,11 @@ func _cyclone_step(delta: float) -> void:
 		return
 	if not is_instance_valid(cyc):
 		cyclone_release(Vector3.ZERO)
+		return
+	if cyc_held:
+		global_position = cyc.global_position
+		samurai.rotation.z = sin(state_time * 27.0) * 0.07
+		samurai.rotation.x = sin(state_time * 19.0) * 0.06
 		return
 	# preso: orbita o eixo, subindo ate ~1,7 m e balancando
 	cyc_angle += 5.5 * delta

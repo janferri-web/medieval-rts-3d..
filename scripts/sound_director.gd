@@ -248,7 +248,7 @@ func _ready() -> void:
 	player.bow_loosed.connect(func(): sfx.at("arco_solta", player.global_position + Vector3.UP * 1.4))
 	player.slam.connect(func(p): sfx.at("slam", p))
 	player.move_started.connect(func(label: String):
-		if label.begins_with("Essência insuf") or label.begins_with("Ciclone recarr"):
+		if label.begins_with("Essência insuf") or label.begins_with("Ciclone recarr") or label.begins_with("Invocação recarr") or label.begins_with("Sem espaço para inv"):
 			sfx.ui("ui_deny"))
 	player.cyclone_cast.connect(func(c):
 		if c.get("sound"):
@@ -807,6 +807,8 @@ func _on_child(n: Node) -> void:
 				sfx.at("arrow_stone" if place in ["castelo", "capela", "subida"] else "madeira", n.global_position)
 			else:
 				sfx.at(_step_id(surface(n.global_position)), n.global_position, 2.0, 1.25))
+	elif n is Cobra:
+		n.sounded.connect(func(id: String, at: Vector3, db: float, pitch: float): sfx.at(id, at, db, pitch))
 	elif n is WindBlade:
 		sfx.at("kamai", player.global_position + Vector3.UP)
 	elif n is EnergyWave:

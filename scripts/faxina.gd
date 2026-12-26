@@ -19,6 +19,7 @@ static func sweep() -> void:
 	Garments.forget()
 	MountedArms._mats.clear()
 	SpiderRig._mats.clear()
+	CobraRig._skins.clear()
 	SpiderPowers._clusters.clear()
 	BeastRig._skins.clear()
 	FishSchool._meshes.clear()
