@@ -244,7 +244,6 @@ func _official() -> void:
 		arm = _best_arm()
 	while Tourney.hero_in() and int(Tourney.ed["phase"]) < 3:
 		var phase: int = Tourney.ed["phase"]
-		Look.preload_look(Tourney.foe())
 		_bring_crowd(phase)
 		yard.level(phase)
 		if board.page != "fase":
@@ -423,7 +422,6 @@ func _leave() -> void:
 		crowd.fill(0, crowd.salt, true)
 	elif crowd:
 		_drop_crowd()
-	Look.release()
 	await _dark(0.0)
 
 
@@ -604,7 +602,6 @@ func _bring(who: String, phase: int, off: Vector2, yaw: float, against: Node3D) 
 	d.ring = Tourney.rules.ring
 	d.add_to_group("enemies")
 	game.add_child(d)
-	Look.wear(d.samurai, who)
 	game.enemies.append(d)
 	game.targets.append(d)
 	d.hold(true)

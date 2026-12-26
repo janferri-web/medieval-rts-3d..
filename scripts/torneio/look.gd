@@ -1,48 +1,23 @@
 class_name Look
 extends RefCounted
-## Aparencia do elenco do torneio. Cada pessoa e uma malha propria (feita por
-## tools/torneio/) presa ao esqueleto do corpo de base: um so material e uma so
-## chamada de desenho. O corpo que anda na rua nunca e tocado.
+## Aparencia do elenco do torneio: corpo, movimentos e retrato de cada um. Todos
+## tem uma malha e um material so; quem anda na rua nunca e tocado.
 
 const DIR := "res://assets/torneio/"
 const PORTRAITS := DIR + "retratos.png"
 const FACES := ["bento", "lia", "martim", "rosa", "nilo", "ina", "raul", "mara", "heroi", "escrivao", "arbitro"]
-## Textura do corpo de base, limpa (sem sangue, rachadura ou rubor de bebida).
-const SKINS := {"bebado": "pele_bebado.png", "dama": "pele_dama.png", "monge": "pele_monge.png"}
-const BODY := {"escrivao": "bebado", "arbitro": "bebado"}
-## COLOR.a: 1 = textura como esta; 0 = cor lisa; UV2.x = ganho da textura em
-## cinza quando a regiao e retingida.
-const SHADER := """
-shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
-uniform sampler2D albedo : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D bump : hint_normal, filter_linear_mipmap, repeat_enable;
-varying vec3 tint;
-varying float gain;
-void vertex() {
-	tint = pow(COLOR.rgb, vec3(2.2));
-	gain = UV2.x;
-}
-void fragment() {
-	vec3 t = texture(albedo, UV).rgb;
-	float g = dot(t, vec3(0.3, 0.59, 0.11));
-	ALBEDO = COLOR.a > 0.75 ? t * tint * 2.0 : (COLOR.a > 0.25 ? tint * clamp(g * gain, 0.0, 2.2) : tint);
-	if (COLOR.a > 0.25) { NORMAL_MAP = texture(bump, UV).rgb; }
-	ROUGHNESS = UV2.y;
-	SPECULAR = 0.35;
-	if (!FRONT_FACING) { NORMAL = -NORMAL; }
-}
-"""
-
-static var _held := {}  # caminho -> recurso em uso na sessao
-
-
-static func path(id: String) -> String:
-	return DIR + "elenco/" + id + ".res"
+## Pessoal da arena: [corpo proprio, corpo de quem vem o esqueleto e os movimentos].
+## Feitos por tools/torneio/gente.py com as pecas do elenco.
+const BODY := {"escrivao": ["torneio_escrivao", "torneio_nilo"], "arbitro": ["torneio_arbitro", "torneio_raul"]}
 
 
 static func body_of(id: String) -> String:
-	return BODY.get(id, "") if BODY.has(id) else String(Rivals.ALL[id]["body"])
+	return BODY[id][0] if BODY.has(id) else String(Rivals.ALL[id]["body"])
+
+
+## Corpo de onde vem as animacoes (o esqueleto e o mesmo).
+static func moves_of(id: String) -> String:
+	return BODY[id][1] if BODY.has(id) else body_of(id)
 
 
 static func ready_for(_mode: String) -> bool:
@@ -50,43 +25,6 @@ static func ready_for(_mode: String) -> bool:
 		if not ResourceLoader.exists("res://assets/animations/arena_%s.res" % body_of(id)):
 			return false
 	return true
-
-
-## Carrega em segundo plano a malha do proximo rival (so a dele).
-static func preload_look(id: String) -> void:
-	if id != "" and not _held.has(path(id)) and ResourceLoader.exists(path(id)):
-		ResourceLoader.load_threaded_request(path(id))
-		_held[path(id)] = null
-
-
-static func _get_res(p: String) -> Resource:
-	if _held.get(p) == null:
-		var st := ResourceLoader.load_threaded_get_status(p)
-		_held[p] = ResourceLoader.load_threaded_get(p) if st in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED] else load(p)
-	return _held[p]
-
-
-## Fim da sessao: solta tudo que so o torneio usava.
-static func release() -> void:
-	for p: String in _held:
-		if _held[p] == null and ResourceLoader.load_threaded_get_status(p) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]:
-			ResourceLoader.load_threaded_get(p)
-	_held.clear()
-
-
-static func wear(b: Samurai, id: String) -> void:
-	if not ResourceLoader.exists(path(id)):
-		return
-	var mi: MeshInstance3D = b.model.find_children("*", "MeshInstance3D", true, false)[0]
-	var base := mi.get_active_material(0) as BaseMaterial3D
-	var m := ShaderMaterial.new()
-	m.shader = Shaders.of(SHADER)
-	var skin: String = DIR + SKINS[body_of(id)]
-	m.set_shader_parameter("albedo", load(skin) if ResourceLoader.exists(skin) else (base.albedo_texture if base else null))
-	if base:
-		m.set_shader_parameter("bump", base.normal_texture)
-	mi.mesh = _get_res(path(id))
-	mi.set_surface_override_material(0, m)
 
 
 ## Retrato pequeno (recorte do atlas unico).

@@ -40,7 +40,7 @@ func _person(id: String) -> Samurai:
 	if id != Rivals.HERO:
 		var body := Look.body_of(id)
 		b.model_path = "res://assets/characters/enemies/%s/%s.glb" % [body, body]
-		b.anims_path = "res://assets/animations/enemy_%s.res" % body
+		b.anims_path = "res://assets/animations/enemy_%s.res" % Look.moves_of(id)
 	return b
 
 

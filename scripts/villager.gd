@@ -9,7 +9,7 @@ const CAST := {
 	"mestre": {"body": "conselheiro", "idle": "Idle_FoldArms", "tint": Vector3(1.9, 1.75, 1.5), "trim": Vector3(0.5, 0.16, 0.12), "at": [-65.0, -62.5, PI / 2]},
 	"desafiante": {"body": "general", "idle": "Idle", "arm": "crepusculo", "at": [77.0, -10.0, -PI / 2]},
 	"pescador": {"body": "bebado", "idle": "Idle", "at": [-9.0, -4.6, 0.6]},
-	"escrivao": {"body": "bebado", "look": "escrivao", "idle": "Idle", "at": [-49.4, -60.2, -PI / 2]},
+	"escrivao": {"body": "torneio_escrivao", "moves": "torneio_nilo", "idle": "Idle", "at": [-49.4, -60.2, -PI / 2]},
 	"guarda": {"body": "carnical", "idle": "Idle", "arm": "naginata", "at": [6.4, -5.4, -0.3]},
 }
 ## Pano tingido; pele, cabelo e metal ficam como sao.
@@ -92,13 +92,11 @@ func _ready() -> void:
 	var d: Dictionary = CAST[role]
 	body = Samurai.new()
 	body.model_path = "res://assets/characters/enemies/%s/%s.glb" % [d["body"], d["body"]]
-	body.anims_path = "res://assets/animations/enemy_%s.res" % d["body"]
+	body.anims_path = "res://assets/animations/enemy_%s.res" % d.get("moves", d["body"])
 	body.with_sheath = false
 	body.weapon_path = ""
 	add_child(body)
 	dress(body, role)
-	if d.has("look"):
-		Look.wear(body, d["look"])
 	if d.has("arm"):
 		body.set_arm(d["arm"])
 		body.set_sword_in_hand(true)

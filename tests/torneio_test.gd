@@ -90,6 +90,15 @@ func data() -> void:
 	check(Tourney.edition_on(5) == 1 and Tourney.edition_on(8) == 2 and Tourney.edition_on(11) == 3 and Tourney.edition_on(7) == 0, "dias 5, 8, 11")
 	check(Tourney.mode_of(1) == "kenjutsu" and Tourney.mode_of(2) == "corporal" and Tourney.mode_of(3) == "livre" and Tourney.mode_of(4) == "kenjutsu", "rodizio das modalidades")
 	check(is_equal_approx(Tourney.opens(), 6.0) and Tourney.clock(Tourney.closes()) == "17:00", "inscricao: do amanhecer as 17h", Tourney.closes())
+	var whole := true
+	for who: String in TourneyCrowd.LOOKS:
+		for pose: String in ["", "_pe"]:
+			var fig := load(TourneyCrowd.DIR + who + pose + ".res") as ArrayMesh
+			whole = whole and fig != null and fig.surface_get_array_index_len(0) / 3 <= 1000
+		whole = whole and ResourceLoader.exists(TourneyCrowd.DIR + "plateia_%s.glb" % who)
+	check(whole, "12 figuras da plateia, leves, sentadas e em pe")
+	for who: String in Look.BODY:
+		check(ResourceLoader.exists("res://assets/characters/enemies/%s/%s.glb" % [Look.body_of(who), Look.body_of(who)]), who + " tem corpo proprio")
 	Game.day = 4
 	check(Tourney.status() == "vespera", "vespera anuncia")
 	Game.day = 5

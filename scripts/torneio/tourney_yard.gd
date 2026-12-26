@@ -241,13 +241,12 @@ func festive(on: bool) -> void:
 		_flag(f, e[0], 11.6, e[1])
 	_mesh(f, last)
 	judge = Samurai.new()
-	judge.model_path = "res://assets/characters/enemies/bebado/bebado.glb"
-	judge.anims_path = "res://assets/animations/enemy_bebado.res"
-	judge.more_anims = "res://assets/animations/arena_bebado.res"
+	judge.model_path = "res://assets/characters/enemies/%s/%s.glb" % [Look.body_of("arbitro"), Look.body_of("arbitro")]
+	judge.anims_path = "res://assets/animations/enemy_%s.res" % Look.moves_of("arbitro")
+	judge.more_anims = "res://assets/animations/arena_%s.res" % Look.moves_of("arbitro")
 	judge.with_sheath = false
 	judge.weapon_path = ""
 	day.add_child(judge)
-	Look.wear(judge, "arbitro")
 	judge.play("Idle", 0.0, 0.8)
 	judge_at = spot(JUDGE.x, JUDGE.y)
 	judge.position = judge_at

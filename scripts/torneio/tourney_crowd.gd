@@ -7,13 +7,20 @@ extends Node3D
 
 const DIR := "res://assets/torneio/plateia/"
 const LOOKS := ["artesa", "carregador", "mercadora", "pescador", "guarda", "camponesa", "moleiro", "viuva", "ferreiro", "menina", "monge", "taverneiro"]
+## De que corpo do elenco vem o esqueleto (e os movimentos) de cada um.
+const BASE := {"artesa": "mara", "carregador": "nilo", "mercadora": "lia", "pescador": "nilo", "guarda": "rosa", "camponesa": "mara",
+	"moleiro": "bento", "viuva": "raul", "ferreiro": "martim", "menina": "mara", "monge": "raul", "taverneiro": "martim"}
+const SMALL := {"menina": 0.8}  # crianca
+const SIT := ["Sitting_Idle", "Sitting_Talking"]
+const STAND := ["Idle_Rail", "Idle"]
 const SEATS := 8  # por fila e setor
+## A canela da figura sentada fica na origem dela: o raio e o da beirada do assento.
 ## setor: [angulo do meio, [raio, altura do assento, passo angular, sentado?] por fila]
 const SECTORS := [
-	[PI - 0.5, [[9.75, 0.6, 0.068, true], [11.05, 1.2, 0.06, true], [12.35, 1.8, 0.055, false]]],
-	[PI + 0.5, [[9.75, 0.6, 0.068, true], [11.05, 1.2, 0.06, true], [12.35, 1.8, 0.055, false]]],
-	[0.25, [[9.7, 0.46, 0.067, true], [10.75, 0.94, 0.0605, true]]],
-	[-0.75, [[9.7, 0.46, 0.067, true], [10.75, 0.94, 0.0605, true]]],
+	[PI - 0.5, [[9.06, 0.6, 0.073, true], [10.36, 1.2, 0.064, true], [12.35, 1.8, 0.055, false]]],
+	[PI + 0.5, [[9.06, 0.6, 0.073, true], [10.36, 1.2, 0.064, true], [12.35, 1.8, 0.055, false]]],
+	[0.25, [[9.5, 0.46, 0.068, true], [10.55, 0.94, 0.0615, true]]],
+	[-0.75, [[9.5, 0.46, 0.068, true], [10.55, 0.94, 0.0615, true]]],
 ]
 const HIP := 0.47  # altura do assento na figura sentada
 ## reacao -> [prioridade, som, volume dB, forca do gesto, segundos, bracos no alto?]
@@ -150,7 +157,7 @@ static func seating(valley: Node, seed_: int, total: int) -> Array:
 			taken[Vector2i(e[0], e[1])] = look
 			var a: float = float(SECTORS[s][0]) + (e[1] - (SEATS - 1) / 2.0) * float(row[2]) + r.randf_range(-0.008, 0.008)
 			var turn := a + PI + r.randf_range(-0.16, 0.16)
-			var size := r.randf_range(0.95, 1.04)
+			var size := r.randf_range(0.95, 1.04) * float(SMALL.get(LOOKS[look], 1.0))
 			if k >= n:
 				continue
 			var p := Vector3(TourneyShow.MID.x, 0, TourneyShow.MID.y) + TourneyYard.dir(a) * float(row[0])
@@ -187,11 +194,8 @@ func fill(phase: int, seed_: int, waiting := false) -> void:
 	for i in n_stars:  # o destaque ocupa o lugar de uma figura do lote
 		var s := i % 4
 		var list: Array = seats[s]
-		for j in list.size():
-			if ResourceLoader.exists(DIR + "destaque_%s.res" % LOOKS[list[j][0]]):
-				_star(list[j], s)
-				list.remove_at(j)
-				break
+		_star(list[0], s)  # o primeiro sorteado e quase sempre da fila da frente
+		list.remove_at(0)
 	for s in seats.size():
 		var hold := Node3D.new()
 		add_child(hold)
@@ -297,17 +301,22 @@ func _dress(mi: GeometryInstance3D, s: int) -> void:
 	mi.visibility_range_end = 60.0
 
 
+## Corpo com esqueleto de uma das figuras (a mesma malha leve dos lotes).
+static func body(b: Samurai, look: String) -> void:
+	b.model_path = DIR + "plateia_%s.glb" % look
+	b.anims_path = "res://assets/animations/enemy_torneio_%s.res" % BASE[look]
+	b.more_anims = "res://assets/animations/arena_torneio_%s.res" % BASE[look]
+	b.with_sheath = false
+	b.weapon_path = ""
+
+
 ## Destaque: o mesmo rosto com esqueleto, clipes curtos, sem sombra.
 func _star(e: Array, s: int) -> void:
 	var b := Samurai.new()
-	b.model_path = "res://assets/characters/enemies/bebado/bebado.glb"
-	b.anims_path = "res://assets/animations/arena_bebado.res"
-	b.with_sheath = false
-	b.weapon_path = ""
+	body(b, LOOKS[e[0]])
 	add_child(b)
 	b.transform = e[2]
 	var mi: MeshInstance3D = b.model.find_children("*", "MeshInstance3D", true, false)[0]
-	mi.mesh = load(DIR + "destaque_%s.res" % LOOKS[e[0]])
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = mat.get_shader_parameter("faces")
 	m.roughness = 0.95
