@@ -158,7 +158,7 @@ func run() -> void:
 	# --- espada depois da licao
 	Styles.learn("espada")
 	check(p.wield(Arms.BOKKEN) and p.stance() == "lamina" and p.samurai.katana.get_parent() == p.samurai.hand_slot, "depois da licao, empunha a espada de madeira")
-	for id: String in ["bokken", "espada_curta", "montante", "nodachi", "naginata", "adaga", "sabre", "crepusculo"]:
+	for id: String in ["bokken", "espada_curta", "montante", "nodachi", "naginata", "adaga", "sabre", "ninjato", "kama", "sai", "tanto_lua", "crepusculo"]:
 		Arms.give(id)
 		p.wield(id)
 		await place()

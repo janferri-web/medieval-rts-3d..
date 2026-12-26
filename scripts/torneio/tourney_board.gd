@@ -459,12 +459,34 @@ func out_page() -> void:
 	_buttons([["sair", "Ir para o resultado"], ["assistir", "Assistir à final", true]])
 
 
+## A arma ganha, girando devagar.
+func _showcase(id: String) -> Control:
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.custom_minimum_size = Vector2(250, 250)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := SubViewport.new()
+	v.own_world_3d = true
+	v.transparent_bg = true
+	box.add_child(v)
+	WeaponView.lights(v)
+	var w := WeaponView.new()
+	v.add_child(w)
+	w.show_item(id)
+	var c := Camera3D.new()
+	c.fov = 24.0
+	c.position = Vector3(0, 0, 5.0)
+	v.add_child(c)
+	c.current = true
+	return box
+
+
 func pause_page(kind: String) -> void:
 	_open("pausa", "Pausa", "O tempo do duelo está parado")
 	if kind == "oficial":
 		var ed := Tourney.ed
 		sheet.add_child(_label("Se o jogo fechar, você volta a este mesmo duelo, sem nova taxa.", 24, Inventory.PAPER, body))
-		sheet.add_child(_label("Garantido até aqui: %d moedas" % Tourney.rules.prize(int(ed["wins"])), 24, GOLD, body))
+		sheet.add_child(_label("Garantido até aqui: %d moedas" % Tourney.purse(int(ed["wins"])), 24, GOLD, body))
 	var b := [["desistir", {"oficial": "Desistir", "treino": "Encerrar treino"}.get(kind, "Pular a luta")]]
 	if kind != "treino":
 		b.append(["chave", "Ver chave"])
@@ -492,9 +514,12 @@ func end_page(took_part: bool) -> void:
 	row.add_child(col)
 	if took_part:
 		col.add_child(_label("Sua colocação: " + Tourney.PLACES[Tourney.place()], 28, Inventory.PAPER, bold))
-		col.add_child(_label("Prêmio: %d moedas" % ed["gross"], 25, GOLD, body))
-		col.add_child(_label("Taxa paga: %s" % ("nenhuma, estreia grátis" if ed["free"] else "%d moedas" % ed["fee"]), 25, Inventory.PAPER, body))
-		col.add_child(_label("Saldo da edição: %+d moedas" % Tourney.balance(), 25, Inventory.PAPER, body))
+		col.add_child(_label("Bolsa: %d moedas" % ed["gross"], 25, GOLD, body))
+		col.add_child(_label("Taxa: %s. Saldo da edição: %+d moedas" % ["nenhuma, estreia grátis" if ed["free"] else "%d" % ed["fee"], Tourney.balance()], 23, Inventory.PAPER, body))
+		if not (ed["kit"] as Dictionary).is_empty():
+			col.add_child(_label("Armas ninja: " + Tourney.kit_text(ed["kit"]) + ("" if Tourney.kit.is_empty() else ". O que não coube fica com o escrivão"), 25, GOLD, body))
+		if int(ed["fame"]) > 0:
+			col.add_child(_label("Prestígio: +%d. %s" % [ed["fame"], Tourney.fame_text()], 25, Inventory.ICE, body))
 		if champ == Rivals.HERO and Tourney.pending.is_empty() and held:
 			col.add_child(_label("Defesa do título número %d. Sua placa continua no quadro." % int(Tourney.champs[ed["mode"]]["defended"]), 24, Inventory.ICE, body))
 		if Tourney.champion and champ == Rivals.HERO:
@@ -503,7 +528,9 @@ func end_page(took_part: bool) -> void:
 		col.add_child(_label("Você assistiu desta vez. Não há taxa nem prêmio.", 26, Inventory.PAPER, body))
 	if took_part and not Tourney.pending.is_empty():
 		var id: String = Tourney.pending[0]
-		col.add_child(_label("Prêmio inédito: " + Tourney.PRIZES[id], 28, GOLD, bold))
+		col.add_child(_label(("Prêmio do campeão: " if id in Arms.NINJA else "Prêmio inédito: ") + Tourney.PRIZES[id], 28, GOLD, bold))
+		if Arms.ITEMS.has(id):
+			row.add_child(_showcase(id))
 		_buttons([["deixar", "Deixar com o escrivão"], ["guardar", "Guardar"], ["equipar", "Equipar", true]])
 		(sheet.get_child(-1).get_node("T_deixar") as Button).pressed.connect(func(): chosen.emit("sair"))
 		return

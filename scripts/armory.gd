@@ -97,6 +97,14 @@ static func _piece(id: String) -> SmithyProps.Piece:
 			return _blade(0.98, 0.019, 0.075, 0.36, Color(0.05, 0.09, 0.15), STEEL.lightened(0.08), DARK.lightened(0.2))
 		"crepusculo":
 			return _blade(0.72, 0.0165, 0.05, 0.25, Color(0.2, 0.02, 0.05), Color(0.2, 0.19, 0.25), GOLD, true)
+		"ninjato":
+			return _ninjato()
+		"kama":
+			return _kama()
+		"sai":
+			return _sai()
+		"tanto_lua":  # aco negro, fio de lua
+			return _blade(0.23, 0.0145, 0.014, 0.125, Color(0.03, 0.035, 0.06), Color(0.13, 0.135, 0.17), Color(0.36, 0.38, 0.44))
 		"montante":
 			return _long_sword()
 		"sabre":
@@ -263,6 +271,52 @@ static func _shift(p: SmithyProps.Piece, y: float, turn := false) -> SmithyProps
 		st.append_from(p.mesh(kind), 0, xf)
 		out.tubes.parts[kind] = st
 	return out
+
+
+## Lamina reta e guarda quadrada; cabo longo de pano preto, cordao vermelho.
+static func _ninjato() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	var iron := DARK.lightened(0.05)
+	_hilt(p, 0.08, -0.16, Color(0.035, 0.035, 0.045), iron)
+	p.plate("ferro", [Vector2(-0.036, -0.036), Vector2(0.036, -0.036), Vector2(0.036, 0.036), Vector2(-0.036, 0.036)], 0.007, iron.lightened(0.08), 0.35, 0.004, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.084, 0)))
+	p.tubes.tube("aco", [Vector3(0, 0.088, 0), Vector3(0, 0.089, 0), Vector3(0, 0.112, 0), Vector3(0, 0.113, 0)], [0.0, Vector2(0.0175, 0.0062), Vector2(0.0168, 0.0056), 0.0], [Color(0.45, 0.46, 0.5)], 8)
+	_curved(p, 0.094, 0.5, 0.0155, 0.0, Color(0.52, 0.54, 0.6))
+	for i in 2:
+		p.tubes.tube("couro", [Vector3(0.0, -0.17, 0), Vector3(0.016 + i * 0.01, -0.21, 0.006), Vector3(0.008 + i * 0.016, -0.27 - i * 0.02, 0)], [0.003, 0.0032, 0.0022], [Color(0.42, 0.03, 0.04)], 5)
+	return p
+
+
+## Foice de mao: cabo de carvalho escuro e a lamina saindo de lado, para -X.
+static func _kama() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	p.tubes.tube("madeira", [Vector3(0, -0.13, 0), Vector3(0, -0.12, 0), Vector3(0, 0.1, 0), Vector3(0, 0.36, 0), Vector3(0, 0.37, 0)], [0.004, Vector2(0.0165, 0.013), Vector2(0.015, 0.012), Vector2(0.0165, 0.0135), 0.004], [Color(0.13, 0.065, 0.035)], 8)
+	for i in 6:
+		p.rod("couro", Vector3(0, -0.075 + i * 0.026, 0), Vector3(0, -0.053 + i * 0.026, 0), 0.0178, 0.0178, Color(0.3, 0.03, 0.035) if i % 2 else Color(0.05, 0.045, 0.05), 8)
+	for y: float in [0.29, 0.335]:
+		p.rod("ferro", Vector3(0, y, 0), Vector3(0, y + 0.014, 0), 0.0195, 0.0195, DARK.lightened(0.15), 10)
+	var edge: Array = []
+	var spine: Array = []
+	for i in 10:  # meia lua: dorso por cima, fio por baixo
+		var s := i / 9.0
+		spine.append(Vector2(0.012 - 0.225 * s, 0.35 - 0.012 * sin(s * PI * 0.5) - 0.085 * s * s))
+		edge.append(Vector2(0.012 - 0.225 * s, 0.305 + 0.03 * sin(s * PI) * 0.4 - 0.052 * s * s))
+	edge.reverse()
+	p.plate("aco", spine + edge.slice(1), 0.007, STEEL.darkened(0.2), 0.8, 0.009)
+	return p
+
+
+## Sai: haste no meio e as duas presas curvas; ferro sem corte.
+static func _sai() -> SmithyProps.Piece:
+	var p := SmithyProps.Piece.new()
+	var iron := Color(0.4, 0.41, 0.45)
+	p.lathe("ferro", [Vector2(0.0, -0.105), Vector2(0.012, -0.1), Vector2(0.015, -0.088), Vector2(0.008, -0.078), Vector2(0.0, -0.077)], iron, 10)
+	p.rod("ferro", Vector3(0, -0.08, 0), Vector3(0, 0.055, 0), 0.0085, 0.0095, iron.darkened(0.3), 8)
+	for i in 6:
+		p.rod("couro", Vector3(0, -0.07 + i * 0.019, 0), Vector3(0, -0.053 + i * 0.019, 0), 0.0128, 0.0128, Color(0.05, 0.075, 0.16).lightened(0.05 * (i % 2)), 8)
+	p.tubes.tube("ferro", [Vector3(0, 0.045, 0), Vector3(0, 0.06, 0), Vector3(0, 0.2, 0), Vector3(0, 0.38, 0), Vector3(0, 0.405, 0)], [0.009, 0.0125, 0.0092, 0.0058, 0.0008], [iron], 8, true)
+	for s: float in [-1.0, 1.0]:
+		p.tubes.tube("ferro", [Vector3(0, 0.055, 0), Vector3(0.03 * s, 0.058, 0), Vector3(0.055 * s, 0.082, 0), Vector3(0.056 * s, 0.125, 0), Vector3(0.066 * s, 0.165, 0)], [0.0085, 0.008, 0.0068, 0.0052, 0.001], [iron], 8)
+	return p
 
 
 static func _long_sword() -> SmithyProps.Piece:

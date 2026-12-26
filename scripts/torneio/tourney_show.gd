@@ -296,7 +296,7 @@ func _choose_between() -> String:
 				arm = _next_arm()
 				board.round_page(arm)
 			"desistir":
-				board.ask_page("Desistir do torneio?", "A vaga desta edição é consumida. Você recebe o prêmio da colocação que já conquistou: %d moedas." % Tourney.rules.prize(Tourney.place()), "Desistir")
+				board.ask_page("Desistir do torneio?", "A vaga desta edição é consumida. Você recebe o prêmio da colocação que já conquistou: %d moedas." % Tourney.purse(Tourney.place()), "Desistir")
 			"sim":
 				return "sair"
 			"nao":
@@ -1042,6 +1042,9 @@ func _ceremony() -> void:
 		crowd.react("campeao" if not (Tourney.past[0] as Dictionary)["defended"] else "titulo")
 	if hero_won:
 		p.samurai.play("Saudacao", 0.2)
+	if kind == "oficial" and not Tourney.hand_kit(before["ammo"]).is_empty():
+		base["ammo"] = (before["ammo"] as Dictionary).duplicate()
+		commit()
 	board.end_page(kind == "oficial")
 	while true:
 		var c: String = await board.answer()
@@ -1096,7 +1099,7 @@ func _pause() -> void:
 				if kind != "oficial" or other:
 					c = "sim"
 				else:
-					board.ask_page("Desistir do torneio?", "A vaga desta edição é consumida. Você recebe o prêmio da colocação que já conquistou: %d moedas." % Tourney.rules.prize(Tourney.place()), "Desistir")
+					board.ask_page("Desistir do torneio?", "A vaga desta edição é consumida. Você recebe o prêmio da colocação que já conquistou: %d moedas." % Tourney.purse(Tourney.place()), "Desistir")
 		if c == "sim":
 			board.close()
 			get_tree().paused = false

@@ -145,7 +145,7 @@ func data() -> void:
 	Tourney.settle()
 	Tourney.settle()
 	check(Purse.coins == 240, "campeao recebe 140 uma vez so", Purse.coins)
-	check(Tourney.pending == (["voz_do_sino"] as Array[String]), "premio inedito a retirar")
+	check(Tourney.pending == (["ninjato", "voz_do_sino"] as Array[String]), "premio inedito a retirar")
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(Tourney.pack()))
 	Tourney.reset()
 	Tourney.unpack(kept)
@@ -164,8 +164,21 @@ func data() -> void:
 			for i in 3:
 				Tourney.hero_result(true)
 		Tourney.settle()
-	check(Tourney.champion and Tourney.titles.size() == 3 and Tourney.pending.size() == 2, "tres modalidades: Campeao de Bellavalle", Tourney.pending)
+	check(Tourney.champion and Tourney.titles.size() == 3 and Tourney.pending == (["ninjato", "kama", "faixas", "sai", "mascara"] as Array[String]), "tres modalidades: Campeao de Bellavalle", Tourney.pending)
 	check(Tourney.ed["quit"] and Tourney.balance() == -20 and Tourney.done == 4, "desistir consome a vaga")
+	# premios variados: armas ninja, moedas e prestigio
+	check(Tourney.fame == 24 and Tourney.rank() == 2 and Tourney.purse(3) == 168, "prestigio 8 por titulo; a bolsa cresce com ele", [Tourney.fame, Tourney.rank(), Tourney.purse(3)])
+	check(Tourney.kit == {"kunai_classica": 6, "shuriken_8": 9, "shuriken_gigante": 2}, "um kit diferente em cada modalidade", Tourney.kit)
+	var bag := {"kunai_classica": 5, "shuriken_8": 0}
+	var got := Tourney.hand_kit(bag)
+	check(got == {"kunai_classica": 3, "shuriken_8": 9, "shuriken_gigante": 2} and bag["kunai_classica"] == 8 and Tourney.kit == {"kunai_classica": 3}, "bolsa cheia: o resto fica com o escrivao", Tourney.kit)
+	kept = JSON.parse_string(JSON.stringify(Tourney.pack()))
+	Tourney.unpack(kept)
+	check(Tourney.fame == 24 and Tourney.kit == {"kunai_classica": 3} and int(Tourney.ed["fame"]) == 0, "prestigio e kit no arquivo")
+	check(Tourney.next_arm() == "tanto_lua", "arma ninja nova a cada titulo", Tourney.next_arm())
+	Arms.give("tanto_lua")
+	check(Tourney.next_arm() == "" and not "Tantô" in Tourney.prize_line(5), "com todas, vira dinheiro", Tourney.prize_line(5))
+	Arms.owned.erase("tanto_lua")
 	# historia ocupa a janela inteira
 	Tourney.reset()
 	Game.day = 5
@@ -246,15 +259,16 @@ func cycle() -> void:
 	was["essence"] = now["essence"] if absf(now["essence"] - was["essence"]) < 8.0 else was["essence"]  # volta a encher sozinha
 	was["hour"] = now["hour"]  # o relogio volta a andar assim que termina
 	was["pos"] = now["pos"] if (was["pos"] as Vector3).distance_to(now["pos"]) < 0.6 else was["pos"]
+	was["ammo"]["kunai_classica"] = int(was["ammo"]["kunai_classica"]) + 6  # o kit do campeao
 	for k: String in was:
 		check(str(was[k]) == str(now[k]), "restaurado: " + k, "" if str(was[k]) == str(now[k]) else "%s -> %s" % [was[k], now[k]])
-	check(Tourney.pending.size() == 1, "premio deixado com o escrivao")
+	check(Tourney.pending.size() == 2, "premio deixado com o escrivao")
 	await until(func(): return g.near_folk != null, 4.0)
 	g.folk.open(g.villagers["escrivao"])
 	await process_frame
 	check(g.folk.menu.list.get_node_or_null("Fala_retirar_voz_do_sino") != null, "retirada em qualquer dia")
 	g.folk._pick("retirar:voz_do_sino")
-	check(Arms.has("voz_do_sino") and Tourney.pending.is_empty(), "entregue pela mesa")
+	check(Arms.has("voz_do_sino") and Tourney.pending == (["ninjato"] as Array[String]), "entregue pela mesa")
 	g.folk.close()
 	check(p.wield("voz_do_sino"), "empunha a Voz do Sino")
 	await frames(20)

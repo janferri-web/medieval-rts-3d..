@@ -15,7 +15,12 @@ const PRIZES := {
 	"voz_do_sino": "Katana Voz do Sino",
 	"faixas": "Faixas do Primeiro Punho",
 	"mascara": "Máscara do Último Sino",
+	"ninjato": "Ninjatô",
+	"kama": "Kama",
+	"sai": "Sai",
+	"tanto_lua": "Tantô da Lua Nova",
 }
+const RANKS := ["Desconhecido", "Lutador da praça", "Nome conhecido", "Favorito da arena", "Lenda dos Três Sinos"]
 const PHASES := ["Quartas de final", "Semifinal", "Final"]
 const PLACES := ["Eliminado nas quartas", "Eliminado na semifinal", "Vice-campeão", "Campeão"]
 const TITLE := "Campeão de Bellavalle"
@@ -33,6 +38,8 @@ static var champs := {}  # modalidade -> {who, defended}
 static var past: Array = []  # vencedores, do mais novo ao mais velho
 static var ledger := {}  # operacoes ja feitas (taxa, bolsa, premio)
 static var titles: Array[String] = []  # modalidades em que o premio inedito ja saiu
+static var fame := 0  # prestigio na arena
+static var kit := {}  # armas de arremesso que ainda nao couberam na bolsa
 static var champion := false  # venceu as tres
 static var pending: Array[String] = []  # premios a retirar com o escrivao
 static var looks: Array[String] = []  # faixas e mascara que ja recebeu
@@ -60,6 +67,8 @@ static func reset() -> void:
 	titles = []
 	champion = false
 	pending = []
+	fame = 0
+	kit = {}
 	looks = []
 	worn = []
 	nemesis = ""
@@ -414,9 +423,17 @@ static func settle() -> void:
 			if id != HERO:
 				form[id] = snappedf(clampf(float(form.get(id, 0.0)) * 0.5 + 0.035 * int(wins.get(id, 0)) - 0.02, -0.1, 0.1), 0.001)
 	if joined:
-		ed["gross"] = rules.prize(ed["wins"])
 		if _once("bolsa:%d" % n):
+			var arm := next_arm()
+			ed["gross"] = purse(ed["wins"]) + (rules.no_arm if who == HERO and arm == "" else 0)
 			Purse.coins += int(ed["gross"])
+			ed["kit"] = kit_of(mode, ed["wins"])
+			for id: String in ed["kit"]:
+				kit[id] = int(kit.get(id, 0)) + int(ed["kit"][id])
+			ed["fame"] = 0 if ed["quit"] else rules.fame[place()] + (rules.fame_defend if who == HERO and champs[mode]["defended"] > 0 else 0)
+			fame += int(ed["fame"])
+			if who == HERO and arm != "":
+				pending.append(arm)
 		if who == HERO:
 			_award(mode)
 	for op: String in ledger.keys():  # taxa e bolsa de edicoes antigas ja nao podem voltar
@@ -434,6 +451,60 @@ static func _award(mode: String) -> void:
 			finalist = two[two.find(HERO) ^ 1]
 	if titles.size() >= MODES.size() and _once("campeao"):
 		champion = true
+
+
+## Patamar do prestigio, de 0 a RANKS.size() - 1.
+static func rank() -> int:
+	var r := 0
+	for i in RANKS.size():
+		if fame >= rules.fame_steps[i]:
+			r = i
+	return r
+
+
+## Bolsa em moedas: cresce com o patamar.
+static func purse(wins: int) -> int:
+	return roundi(rules.prize(wins) * (1.0 + rules.rank_coins * rank()))
+
+
+static func kit_of(mode: String, wins: int) -> Dictionary:
+	var row: Array = rules.kits.get(mode, [])
+	return (row[wins] as Dictionary).duplicate() if wins < row.size() else {}
+
+
+## Arma ninja que o proximo campeao leva ("" = ja tem todas).
+static func next_arm() -> String:
+	for id: String in Arms.NINJA:
+		if not id in Arms.owned and not id in pending:
+			return id
+	return ""
+
+
+## Passa para a bolsa o que couber; o resto continua com o escrivao.
+static func hand_kit(ammo: Dictionary) -> Dictionary:
+	var got := {}
+	for id: String in kit.keys():
+		var n := mini(int(kit[id]), int(Throwables.ITEMS[id]["max"]) - int(ammo.get(id, 0)))
+		if n <= 0:
+			continue
+		got[id] = n
+		ammo[id] = int(ammo.get(id, 0)) + n
+		kit[id] = int(kit[id]) - n
+		if kit[id] <= 0:
+			kit.erase(id)
+	return got
+
+
+static func kit_text(k: Dictionary) -> String:
+	var out: Array[String] = []
+	for id: String in k:
+		out.append("%s x%d" % [String(Throwables.ITEMS[id]["name"]).get_slice(" (", 0), int(k[id])])
+	return ", ".join(out)
+
+
+static func fame_text() -> String:
+	var r := rank()
+	return RANKS[r] + (" (%d de %d)" % [fame, rules.fame_steps[r + 1]] if r + 1 < RANKS.size() else " (%d)" % fame)
 
 
 ## Entrega um premio guardado com o escrivao (uma vez so). Devolve se entregou.
@@ -464,8 +535,13 @@ static func balance() -> int:
 
 static func prize_line(n: int) -> String:
 	var mode := mode_of(n)
-	var s := "%d moedas ao campeão" % rules.prize(3)
-	return s if mode in titles else s + " e " + PRIZES[MODES[mode]["prize"]]
+	var all: Array[String] = ["%d moedas" % purse(3)]
+	if next_arm() != "":
+		all.append(PRIZES[next_arm()])
+	all.append(kit_text(kit_of(mode, 3)))
+	if not mode in titles:
+		all.append(PRIZES[MODES[mode]["prize"]])
+	return "Ao campeão: " + ", ".join(all) + " e prestígio"
 
 
 ## Aba Missoes: [quem, titulo, situacao, premio, feita]. So aviso, sem seguir.
@@ -485,7 +561,8 @@ static func note() -> Array:
 			s = "Amanhã: %s. Inscrições do amanhecer até %s, com o escrivão da arena." % [mode, clock(closes())]
 		_:
 			s = "Próxima edição em %d dias: %s, no dia %d." % [d, mode, date_of(n)]
-	if not pending.is_empty():
+	s += "\nPrestígio na arena: %s." % fame_text()
+	if not pending.is_empty() or not kit.is_empty():
 		s += "\nHá um prêmio seu guardado com o escrivão."
 	return ["escrivao", "Torneio dos Três Sinos", s, prize_line(n), false]
 
@@ -494,7 +571,7 @@ static func note() -> Array:
 
 static func pack() -> Dictionary:
 	return {"ed": ed, "done": done, "moved": moved, "entries": entries, "rivals": rivals, "form": form, "champs": champs, "past": past, "ledger": ledger.keys(),
-		"titles": titles, "champion": champion, "pending": pending, "looks": looks, "worn": worn, "nemesis": nemesis, "finalist": finalist, "free": had_free, "held": had_held}
+		"titles": titles, "champion": champion, "pending": pending, "looks": looks, "worn": worn, "fame": fame, "kit": kit, "nemesis": nemesis, "finalist": finalist, "free": had_free, "held": had_held}
 
 
 ## Salvo antigo (sem torneio): comeca do zero, no dia em que estiver.
@@ -505,6 +582,8 @@ static func unpack(d: Dictionary) -> void:
 	done = maxi(int(d.get("done", 0)), 0)
 	entries = maxi(int(d.get("entries", 0)), 0)
 	champion = bool(d.get("champion", false))
+	fame = clampi(int(d.get("fame", 0)), 0, 9999)
+	kit = _kit(d, "kit")
 	had_free = bool(d.get("free", false))
 	had_held = bool(d.get("held", false))
 	for k: String in _dict(d, "moved"):
@@ -534,7 +613,7 @@ static func unpack(d: Dictionary) -> void:
 		if PRIZES.has(id) and not id in pending:
 			pending.append(String(id))
 	for id: Variant in _list(d, "looks"):
-		if PRIZES.has(id) and not id in looks:
+		if PRIZES.has(id) and not Arms.ITEMS.has(id) and not id in looks:
 			looks.append(String(id))
 	for id: Variant in _list(d, "worn"):
 		if id in looks and not id in worn:
@@ -546,13 +625,22 @@ static func unpack(d: Dictionary) -> void:
 	ed = _edition(_dict(d, "ed"))
 
 
+static func _kit(d: Dictionary, k: String) -> Dictionary:
+	var out := {}
+	var from := _dict(d, k)
+	for id: Variant in from:
+		if Throwables.ITEMS.has(id) and int(from[id]) > 0:
+			out[String(id)] = clampi(int(from[id]), 1, 99)
+	return out
+
+
 static func _edition(e: Dictionary) -> Dictionary:
 	var p: Array = _list(e, "plates")
 	if p.size() != 8 or not p.all(_known) or not MODES.has(e.get("mode")):
 		return {}
 	var out := {"n": int(e["n"]), "mode": String(e["mode"]), "seed": int(e.get("seed", 0)), "state": String(e.get("state", "encerrada")), "plates": p.map(func(x: Variant) -> String: return String(x)), "reserve": String(e.get("reserve", "")),
 		"rounds": [[], [], []], "won": [[], [], []], "phase": clampi(int(e.get("phase", 0)), 0, 3), "out": int(e.get("out", -1)), "wins": clampi(int(e.get("wins", 0)), 0, 3), "fee": int(e.get("fee", 0)),
-		"free": bool(e.get("free", false)), "holder": bool(e.get("holder", false)), "quit": bool(e.get("quit", false)), "champ": String(e.get("champ", "")), "gross": int(e.get("gross", 0)), "notes": _list(e, "notes"), "was": _list(e, "was")}
+		"free": bool(e.get("free", false)), "holder": bool(e.get("holder", false)), "quit": bool(e.get("quit", false)), "champ": String(e.get("champ", "")), "gross": int(e.get("gross", 0)), "fame": int(e.get("fame", 0)), "kit": _kit(e, "kit"), "notes": _list(e, "notes"), "was": _list(e, "was")}
 	for k: String in ["rounds", "won"]:
 		var a := _list(e, k)
 		for i in mini(a.size(), 3):

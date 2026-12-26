@@ -2543,11 +2543,11 @@ func _force(t: Node, dir: Vector3) -> float:
 	var data := move(attack_id) if state == State.ATTACK else {}
 	var k := 1.0
 	var crush: float = data.get("crush", 1.0)
-	if data.has("limb"):
-		var back: float = Styles.now().get("back", 1.0) if stance() == "maos" else 1.0
-		if back > 1.0 and t is Enemy and (t as Enemy).forward().dot(Vector3(dir.x, 0, dir.z).normalized()) > 0.45:
+	var limb := data.has("limb")
+	var back: float = Arms.stat(Arms.wielded, "back") if not limb else Styles.now().get("back", 1.0) if stance() == "maos" else 1.0
+	if limb:
+		if _from_behind(t, dir, back):
 			k = back
-			move_started.emit("Pelas costas!")
 	else:
 		k = Arms.stat(Arms.wielded, "power")
 		if float(data.get("power", 1.0)) >= 1.8:
@@ -2555,10 +2555,20 @@ func _force(t: Node, dir: Vector3) -> float:
 		crush *= Arms.stat(Arms.wielded, "crush")
 		if Arms.stat(Arms.wielded, "blunt", 0.0) == 0.0:
 			k *= float(Purse.EDGE[Purse.edge])
+		if _from_behind(t, dir, back):
+			k *= back
 	k *= Wardrobe.power()
 	if crush > 1.0 and t is Enemy:  # peso contra defesa
 		(t as Enemy).guard += crush - 1.0
 	return k
+
+
+## O alvo esta de costas? (so vale para quem tem golpe que se aproveita disso)
+func _from_behind(t: Node, dir: Vector3, back: float) -> bool:
+	if back <= 1.0 or not t is Enemy or (t as Enemy).forward().dot(Vector3(dir.x, 0, dir.z).normalized()) <= 0.45:
+		return false
+	move_started.emit("Pelas costas!")
+	return true
 
 
 func _dodge_k() -> float:

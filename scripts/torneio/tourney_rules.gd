@@ -14,6 +14,19 @@ extends Resource
 @export var fee := 20  ## taxa a partir da segunda participacao
 @export var prize_k: Array[float] = [0.0, 1.75, 3.5, 7.0]  ## premio = taxa x isto, por numero de vitorias
 
+@export_group("Premios")
+## Armas de arremesso por modalidade: [quartas, semifinalista, vice, campeao].
+@export var kits := {
+	"kenjutsu": [{}, {"kunai_pequena": 4}, {"kunai_pequena": 8}, {"kunai_classica": 6}],
+	"corporal": [{}, {"shuriken_4": 5}, {"shuriken_4": 10}, {"shuriken_8": 9}],
+	"livre": [{}, {"kunai_classica": 3}, {"kunai_classica": 6}, {"shuriken_gigante": 2}],
+}
+@export var fame: Array[int] = [1, 2, 4, 8]  ## prestigio pela colocacao
+@export var fame_defend := 2  ## a mais por defender o titulo
+@export var fame_steps: Array[int] = [0, 6, 16, 32, 60]  ## prestigio de cada patamar
+@export var rank_coins := 0.1  ## cada patamar aumenta a bolsa nesta parte
+@export var no_arm := 60  ## moedas ao campeao que ja tem todas as armas ninja
+
 @export_group("Luta")
 @export var seconds: Array[float] = [90.0, 90.0, 120.0]  ## quartas, semifinal, final
 @export var golden_wear := 20.0  ## s de desempate ate a guarda comecar a gastar

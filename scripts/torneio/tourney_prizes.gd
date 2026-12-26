@@ -80,7 +80,7 @@ static func mask(b: Samurai) -> Node3D:
 	out.mesh.surface_set_material(0, m)
 	var p := SmithyProps.Piece.new()  # cordao vermelho ate a nuca
 	for s: float in [-1.0, 1.0]:
-		p.tubes.tube("couro", [Vector3(s * 0.076, 0.02, 0.03), Vector3(s * 0.088, 0.025, -0.02), Vector3(s * 0.066, 0.03, -0.085), Vector3(0, 0.033, -0.112)], [0.0035, 0.0035, 0.0035, 0.0035], [CORD], 5)
+		p.tubes.tube("couro", [Vector3(s * 0.07, 0.03, 0.034), Vector3(s * 0.069, 0.044, -0.008), Vector3(s * 0.054, 0.054, -0.05), Vector3(0, 0.056, -0.075)], [0.0035, 0.0035, 0.0035, 0.0035], [CORD], 5)
 	out.add_child(SmithyProps.single(p))
 	var holder := Node3D.new()
 	out.transform = Transform3D(rest.basis.inverse(), Vector3.ZERO)

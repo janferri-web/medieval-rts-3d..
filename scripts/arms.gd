@@ -27,6 +27,11 @@ const ITEMS := {
 	"nodachi": {"name": "Nodachi", "kind": "Espada", "power": 1.55, "pace": 0.84, "reach": 1.1, "carry": "costas", "price": 850, "about": "Enorme. Cada corte pega quem estiver na frente."},
 	"crepusculo": {"name": "Lâmina do Crepúsculo", "kind": "Espada", "power": 1.35, "pace": 1.12, "reach": 0.81, "carry": "cinto", "about": "Aço escuro que o desafiante do cais entrega só a quem o vence."},
 	"adaga": {"name": "Adaga do claustro", "kind": "Espada", "power": 0.7, "pace": 1.42, "reach": 0.3, "carry": "cinto", "about": "Curta, silenciosa, a mais veloz de todas."},
+	# armas ninja: premios do torneio. back: dano a mais em quem esta de costas
+	"ninjato": {"name": "Ninjatô", "kind": "Ninja", "power": 0.95, "pace": 1.2, "reach": 0.6, "carry": "cinto", "back": 1.5, "about": "Lâmina reta, guarda quadrada, pano preto. Rápida, e cruel com quem está de costas."},
+	"kama": {"name": "Kama", "kind": "Ninja", "power": 1.08, "pace": 1.16, "reach": 0.42, "carry": "cinto", "crush": 1.45, "trail": [Vector3(-0.28, 0.0, 0), Vector3(-0.33, -0.2, 0)], "about": "Foice de mão. Engancha a defesa e abre a guarda depressa."},
+	"sai": {"name": "Sai", "kind": "Ninja", "power": 0.76, "pace": 1.32, "reach": 0.36, "carry": "cinto", "blunt": true, "poise": 0.09, "about": "Três pontas de ferro sem corte. Prende a arma do outro: aparar fica bem mais fácil."},
+	"tanto_lua": {"name": "Tantô da Lua Nova", "kind": "Ninja", "power": 0.74, "pace": 1.46, "reach": 0.28, "carry": "cinto", "back": 2.2, "about": "Aço negro que não brilha. Pelas costas, vale por três."},
 	"machado_guerra": {"name": "Machado de guerra", "kind": "Machado", "power": 1.45, "pace": 0.88, "reach": 0.72, "carry": "cinto", "price": 520, "trail": [Vector3(-0.2, -0.05, 0), Vector3(-0.42, -0.17, 0)], "about": "Racha armadura e escudo com o mesmo golpe."},
 	# usa os golpes da espada ate ter os seus
 	LION_AXE: {"name": "Machado do Leão", "kind": "Machado", "power": 1.6, "pace": 0.95, "reach": 0.715, "carry": "cinto", "trail": [Vector3(-0.06, -0.1, 0), Vector3(-0.33, -0.27, 0)], "about": "Aço, ouro gasto e um rubi na testa do leão. Dormia no porão do navio afundado."},
@@ -41,6 +46,8 @@ const ITEMS := {
 	# steady: parado, a mira anda mais devagar; draw: tempo a mais para puxar
 	"arco_coruja": {"name": "Arco da Coruja", "kind": "Arco", "bow": true, "power": 1.12, "pace": 0.86, "draw": 1.3, "steady": 0.55, "about": "Era de Vera. Parado, a mira fica firme. A corda demora um pouco mais."},
 }
+## Premios de campeao do torneio, na ordem em que saem.
+const NINJA := ["ninjato", "kama", "sai", "tanto_lua"]
 const HEAVY := ["Machado", "Impacto"]  # seguem os golpes de machado
 const ARROWS_MAX := 40
 ## Armas que o samurai tem nesta partida e a que esta em uso ("" = maos). Fica

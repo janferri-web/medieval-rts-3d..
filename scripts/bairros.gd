@@ -41,7 +41,8 @@ class Piece:
 		raw = Bairros.indexed(raw)
 		var b := var_to_bytes(raw)
 		size = b.size()
-		pack = b.compress(FileAccess.COMPRESSION_ZSTD)
+		var c := b.compress(FileAccess.COMPRESSION_ZSTD)
+		pack = c.slice(0)  # compress() reserva o pior caso; a copia ocupa so o que usa
 		raw = []
 
 	func unpack() -> void:

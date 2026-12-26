@@ -39,6 +39,8 @@ func hello(words := "") -> void:
 				words = "A próxima edição é no dia %d: %s. Faltam %d dias. Até lá, a areia é de quem quiser treinar." % [Tourney.date_of(n), String(m["name"]).to_lower(), d]
 	for id in Tourney.pending:
 		out.append(["retirar:" + id, "Retirar: " + Tourney.PRIZES[id], "Prêmio seu, guardado comigo", true, true])
+	if not Tourney.kit.is_empty():
+		out.append(["retirar_kit", "Retirar armas ninja", Tourney.kit_text(Tourney.kit), true, true])
 	out.append(["inscritos", "Consultar os inscritos", ""])
 	out.append(["regras", "Regras e prêmios", ""])
 	out.append(["treinar", "Treinar", "Sempre grátis, nas três modalidades", show.barrier() == ""])
@@ -87,6 +89,8 @@ func pick(id: String) -> void:
 	elif id == "finalista":
 		f.close()
 		show.practice("corporal", _finalist(), true)
+	elif id == "retirar_kit":
+		_claim_kit()
 	elif id.begins_with("retirar:"):
 		_claim(id.get_slice(":", 1))
 	elif id == "aparencia":
@@ -115,7 +119,7 @@ func _confirm() -> void:
 	var m: Dictionary = Tourney.MODES[Tourney.mode_of(n)]
 	var r := Tourney.rules
 	var cost := Tourney.fee_now()
-	var words := "%s. %s.\n%s\nPrêmio: %d, %d ou %d moedas para semifinalista, vice e campeão." % [m["name"], m["gear"], m["rule"], r.prize(1), r.prize(2), r.prize(3)]
+	var words := "%s. %s.\n%s\nBolsa: %d, %d ou %d moedas para semifinalista, vice e campeão, mais armas ninja e prestígio." % [m["name"], m["gear"], m["rule"], Tourney.purse(1), Tourney.purse(2), Tourney.purse(3)]
 	var note := "É grátis na estreia" if cost == 0 else "Cobra %d moedas agora" % cost
 	var kept := SaveGame.read()
 	var warn := "A partida é salva ao confirmar e a cada resultado."
@@ -144,7 +148,9 @@ func _rules() -> void:
 	var words := "%s: %s\nTrês duelos, um por fase: %d, %d e %d segundos. Acabou o tempo, vence quem estiver mais inteiro. Empate ou queda juntos: volta ao centro e o primeiro golpe limpo decide; depois de %d segundos a guarda começa a ceder. Ninguém morre e nada seu se gasta." % [m["name"], m["rule"], r.seconds[0], r.seconds[1], r.seconds[2], r.golden_wear]
 	var out := []
 	for i in range(1, 4):
-		out.append(["voltar", Tourney.PLACES[i], "%d moedas (com taxa de %d: %+d)" % [r.prize(i), r.fee, r.prize(i) - r.fee]])
+		out.append(["voltar", Tourney.PLACES[i], "%d moedas, %s, prestígio +%d" % [Tourney.purse(i), Tourney.kit_text(Tourney.kit_of(Tourney.mode_of(n), i)), r.fame[i]]])
+	out.append(["voltar", "Arma ninja do campeão", Tourney.PRIZES[Tourney.next_arm()] if Tourney.next_arm() != "" else "Você já tem todas: %d moedas a mais" % r.no_arm])
+	out.append(["voltar", "Seu prestígio", Tourney.fame_text() + (": bolsa %d%% maior" % roundi(Tourney.rank() * r.rank_coins * 100.0) if Tourney.rank() > 0 else "")])
 	out.append(["voltar", "Primeira vitória", Tourney.PRIZES[m["prize"]] + (" (já é seu)" if Tourney.mode_of(n) in Tourney.titles else "")])
 	game.folk.menu.say(words, out + [["voltar", "Voltar", ""]], "Taxa: %s" % ("grátis na estreia" if Tourney.fee_now() == 0 else "%d moedas" % Tourney.fee_now()))
 
@@ -176,6 +182,18 @@ func _claim(id: String) -> void:
 	Look.dress_hero(game.player)
 	game.sound.sfx.ui("ui_equip")
 	hello("Aqui está: %s. Assinado e entregue." % Tourney.PRIZES[id])
+
+
+func _claim_kit() -> void:
+	var p := game.player
+	var got := Tourney.hand_kit(p.ammo)
+	if got.is_empty():
+		hello("A sua bolsa de arremesso está cheia. Gaste algumas e volte: ficam comigo.")
+		return
+	for id: String in got:
+		p.ammo_changed.emit(id, p.ammo[id])
+	game.sound.sfx.ui("ui_equip")
+	hello("Aqui está: %s." % Tourney.kit_text(got))
 
 
 func _looks() -> void:
