@@ -50,3 +50,27 @@ Regra do setor: colisão, portas, achados e estado ficam fora dele; dentro, só 
 
 Dojo, Val Cinerea e vale antigo saíram do menu. O código segue no projeto (os testes usam) e a Aranha Ametista
 e o Conselheiro continuam completos no APK. Jogo salvo nesses lugares acorda na vila, com todos os itens.
+
+## Medições (computador, sem placa de vídeo; servem para comparar, não valem como Android)
+
+| | build 42 | build 43 |
+|---|---|---|
+| Vídeo na chegada à vila (texturas + malhas, 640x360) | 301 + 89 MB | 215 + 70 MB |
+| Pacote de recursos exportado | 466 MB | 368 MB |
+| Recursos vivos com nenhum mapa aberto, depois do passeio | 1217 | 868 |
+| Motor (só depuração): abertura / vila / entre mapas | sem medida | 162 / 515 / 214 MB |
+| Ir e voltar vila-caverna: memória entre mapas | sem medida | 214, 214, 214, 209 MB (não cresce) |
+
+Mais pesados na vila, medidos antes da mudança (nós: memória do motor sem vídeo, com texturas incluídas; arquivos: tamanho em memória):
+interface com as duas lojas 61 MB; protagonista 32; colisão do terreno 29; alfaiataria 26; decoração da vila 17; bairros 15;
+ferraria 11; colisão dos prédios 11; decoração do rio 8; moradores 8; grupos de inimigos 7; som 7. Arquivos: `map_color` 16;
+`map_normal` 16; catálogo de roupas 29 (conjunto); rio 22 (conjunto); casa K1 13,5 (conjunto); ícones 13 (conjunto);
+trajes 12 (conjunto); cavalos 5 (conjunto). O código do jogo ocupa cerca de 130 MB na versão de editor.
+
+## Falta fazer
+
+1. Ler o relatório do aparelho e confirmar a causa.
+2. Primeira imagem da vila: todos os shaders são montados juntos (cerca de 330 combinações). Reduzir e dividir.
+3. Passar para setores: ferraria, decoração da vila e do rio, gente.
+4. Níveis de atividade por distância para inimigos; perfis Baixo/Médio/Alto; comparar Mobile e Compatibility.
+5. Validar FPS, 30 minutos de jogo e suspensão/retomada no celular.
