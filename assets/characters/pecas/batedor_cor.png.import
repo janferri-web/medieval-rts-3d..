@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwiu3efje8vyl"
-path="res://.godot/imported/batedor_cor.png-e706a48f02cb6952a7e7973003e84f11.ctex"
+path.s3tc="res://.godot/imported/batedor_cor.png-e706a48f02cb6952a7e7973003e84f11.s3tc.ctex"
+path.etc2="res://.godot/imported/batedor_cor.png-e706a48f02cb6952a7e7973003e84f11.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c679c3b9d78ca4072fb6ff20430465fc"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/batedor_cor.png"
-dest_files=["res://.godot/imported/batedor_cor.png-e706a48f02cb6952a7e7973003e84f11.ctex"]
+dest_files=["res://.godot/imported/batedor_cor.png-e706a48f02cb6952a7e7973003e84f11.s3tc.ctex", "res://.godot/imported/batedor_cor.png-e706a48f02cb6952a7e7973003e84f11.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

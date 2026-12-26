@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccaeiexopsi0d"
-path="res://.godot/imported/cinto_vulto_cor.png-6aff946d4afa18f1da9919bd09ed494f.ctex"
+path.s3tc="res://.godot/imported/cinto_vulto_cor.png-6aff946d4afa18f1da9919bd09ed494f.s3tc.ctex"
+path.etc2="res://.godot/imported/cinto_vulto_cor.png-6aff946d4afa18f1da9919bd09ed494f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "21cdaa2578863a28ea6e7e21aa9f4d2f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/cinto_vulto_cor.png"
-dest_files=["res://.godot/imported/cinto_vulto_cor.png-6aff946d4afa18f1da9919bd09ed494f.ctex"]
+dest_files=["res://.godot/imported/cinto_vulto_cor.png-6aff946d4afa18f1da9919bd09ed494f.s3tc.ctex", "res://.godot/imported/cinto_vulto_cor.png-6aff946d4afa18f1da9919bd09ed494f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

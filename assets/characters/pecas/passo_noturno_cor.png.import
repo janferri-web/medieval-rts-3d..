@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brwj1l75slyfo"
-path="res://.godot/imported/passo_noturno_cor.png-88460792a5f9f5b3151fd747efea8f8f.ctex"
+path.s3tc="res://.godot/imported/passo_noturno_cor.png-88460792a5f9f5b3151fd747efea8f8f.s3tc.ctex"
+path.etc2="res://.godot/imported/passo_noturno_cor.png-88460792a5f9f5b3151fd747efea8f8f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e6b52aa010274321a9734db8cdc2a76f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/passo_noturno_cor.png"
-dest_files=["res://.godot/imported/passo_noturno_cor.png-88460792a5f9f5b3151fd747efea8f8f.ctex"]
+dest_files=["res://.godot/imported/passo_noturno_cor.png-88460792a5f9f5b3151fd747efea8f8f.s3tc.ctex", "res://.godot/imported/passo_noturno_cor.png-88460792a5f9f5b3151fd747efea8f8f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

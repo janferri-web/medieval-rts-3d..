@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfcn3a7v8y4td"
-path="res://.godot/imported/no_cais_cor.png-a4cb17e7cbfd1e1bb34b8259a6d3e0ee.ctex"
+path.s3tc="res://.godot/imported/no_cais_cor.png-a4cb17e7cbfd1e1bb34b8259a6d3e0ee.s3tc.ctex"
+path.etc2="res://.godot/imported/no_cais_cor.png-a4cb17e7cbfd1e1bb34b8259a6d3e0ee.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6a7397480f611893e0ac063c4d7a4d22"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/no_cais_cor.png"
-dest_files=["res://.godot/imported/no_cais_cor.png-a4cb17e7cbfd1e1bb34b8259a6d3e0ee.ctex"]
+dest_files=["res://.godot/imported/no_cais_cor.png-a4cb17e7cbfd1e1bb34b8259a6d3e0ee.s3tc.ctex", "res://.godot/imported/no_cais_cor.png-a4cb17e7cbfd1e1bb34b8259a6d3e0ee.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

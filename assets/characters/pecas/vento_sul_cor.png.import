@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rovd2pbl8gdp"
-path="res://.godot/imported/vento_sul_cor.png-1dfe20142d0e24e904f8f9f293377621.ctex"
+path.s3tc="res://.godot/imported/vento_sul_cor.png-1dfe20142d0e24e904f8f9f293377621.s3tc.ctex"
+path.etc2="res://.godot/imported/vento_sul_cor.png-1dfe20142d0e24e904f8f9f293377621.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f447e144ada619799f0ee662a30a2b5c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/vento_sul_cor.png"
-dest_files=["res://.godot/imported/vento_sul_cor.png-1dfe20142d0e24e904f8f9f293377621.ctex"]
+dest_files=["res://.godot/imported/vento_sul_cor.png-1dfe20142d0e24e904f8f9f293377621.s3tc.ctex", "res://.godot/imported/vento_sul_cor.png-1dfe20142d0e24e904f8f9f293377621.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

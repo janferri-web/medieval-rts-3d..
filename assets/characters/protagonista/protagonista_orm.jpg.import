@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5850ayom5ox1"
-path="res://.godot/imported/protagonista_orm.jpg-62c30a070677cb541127fe3c5f0a03a7.ctex"
+path.bptc="res://.godot/imported/protagonista_orm.jpg-62c30a070677cb541127fe3c5f0a03a7.bptc.ctex"
+path.astc="res://.godot/imported/protagonista_orm.jpg-62c30a070677cb541127fe3c5f0a03a7.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "72b424396326dbb475001a851d4a8fb2"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/protagonista/protagonista_orm.jpg"
-dest_files=["res://.godot/imported/protagonista_orm.jpg-62c30a070677cb541127fe3c5f0a03a7.ctex"]
+dest_files=["res://.godot/imported/protagonista_orm.jpg-62c30a070677cb541127fe3c5f0a03a7.bptc.ctex", "res://.godot/imported/protagonista_orm.jpg-62c30a070677cb541127fe3c5f0a03a7.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

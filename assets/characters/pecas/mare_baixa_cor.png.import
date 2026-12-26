@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br4kypy8t40lu"
-path="res://.godot/imported/mare_baixa_cor.png-b6ded4ca041f0fdbf6cf2b71bb2af49b.ctex"
+path.s3tc="res://.godot/imported/mare_baixa_cor.png-b6ded4ca041f0fdbf6cf2b71bb2af49b.s3tc.ctex"
+path.etc2="res://.godot/imported/mare_baixa_cor.png-b6ded4ca041f0fdbf6cf2b71bb2af49b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3e787fa23ef50136753c51cba89bec7e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/mare_baixa_cor.png"
-dest_files=["res://.godot/imported/mare_baixa_cor.png-b6ded4ca041f0fdbf6cf2b71bb2af49b.ctex"]
+dest_files=["res://.godot/imported/mare_baixa_cor.png-b6ded4ca041f0fdbf6cf2b71bb2af49b.s3tc.ctex", "res://.godot/imported/mare_baixa_cor.png-b6ded4ca041f0fdbf6cf2b71bb2af49b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://po8umfd38qit"
-path="res://.godot/imported/general_elmo_0.jpg-f0f869feaacddb9a1e2be5011c2ddafd.ctex"
+path.bptc="res://.godot/imported/general_elmo_0.jpg-f0f869feaacddb9a1e2be5011c2ddafd.bptc.ctex"
+path.astc="res://.godot/imported/general_elmo_0.jpg-f0f869feaacddb9a1e2be5011c2ddafd.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "beaedf22afa5ec720a5bc5e1bf1a03bc"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/trajes/general_elmo_0.jpg"
-dest_files=["res://.godot/imported/general_elmo_0.jpg-f0f869feaacddb9a1e2be5011c2ddafd.ctex"]
+dest_files=["res://.godot/imported/general_elmo_0.jpg-f0f869feaacddb9a1e2be5011c2ddafd.bptc.ctex", "res://.godot/imported/general_elmo_0.jpg-f0f869feaacddb9a1e2be5011c2ddafd.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

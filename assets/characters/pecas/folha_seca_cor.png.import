@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4arqrgyhuv4l"
-path="res://.godot/imported/folha_seca_cor.png-ac966c985646a01365bcc15fd5ff8443.ctex"
+path.s3tc="res://.godot/imported/folha_seca_cor.png-ac966c985646a01365bcc15fd5ff8443.s3tc.ctex"
+path.etc2="res://.godot/imported/folha_seca_cor.png-ac966c985646a01365bcc15fd5ff8443.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a59cdd38e15689b732046b8b11fdf1b4"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/folha_seca_cor.png"
-dest_files=["res://.godot/imported/folha_seca_cor.png-ac966c985646a01365bcc15fd5ff8443.ctex"]
+dest_files=["res://.godot/imported/folha_seca_cor.png-ac966c985646a01365bcc15fd5ff8443.s3tc.ctex", "res://.godot/imported/folha_seca_cor.png-ac966c985646a01365bcc15fd5ff8443.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

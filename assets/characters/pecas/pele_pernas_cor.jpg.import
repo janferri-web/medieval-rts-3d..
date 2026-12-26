@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d56wa7lis2xy"
-path="res://.godot/imported/pele_pernas_cor.jpg-1caa5c8fb992b636ddb2509e23119247.ctex"
+path.s3tc="res://.godot/imported/pele_pernas_cor.jpg-1caa5c8fb992b636ddb2509e23119247.s3tc.ctex"
+path.etc2="res://.godot/imported/pele_pernas_cor.jpg-1caa5c8fb992b636ddb2509e23119247.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f715412f164a2d7e1ec12bb16e4022fb"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/pele_pernas_cor.jpg"
-dest_files=["res://.godot/imported/pele_pernas_cor.jpg-1caa5c8fb992b636ddb2509e23119247.ctex"]
+dest_files=["res://.godot/imported/pele_pernas_cor.jpg-1caa5c8fb992b636ddb2509e23119247.s3tc.ctex", "res://.godot/imported/pele_pernas_cor.jpg-1caa5c8fb992b636ddb2509e23119247.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

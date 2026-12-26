@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ka21xc2da8e7"
-path="res://.godot/imported/serra_cinzas_cor.png-5bd79a403ee443949a63b9739ddd7a3d.ctex"
+path.s3tc="res://.godot/imported/serra_cinzas_cor.png-5bd79a403ee443949a63b9739ddd7a3d.s3tc.ctex"
+path.etc2="res://.godot/imported/serra_cinzas_cor.png-5bd79a403ee443949a63b9739ddd7a3d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8bfcff1521eeff2dafd1a34abc1d4015"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/serra_cinzas_cor.png"
-dest_files=["res://.godot/imported/serra_cinzas_cor.png-5bd79a403ee443949a63b9739ddd7a3d.ctex"]
+dest_files=["res://.godot/imported/serra_cinzas_cor.png-5bd79a403ee443949a63b9739ddd7a3d.s3tc.ctex", "res://.godot/imported/serra_cinzas_cor.png-5bd79a403ee443949a63b9739ddd7a3d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

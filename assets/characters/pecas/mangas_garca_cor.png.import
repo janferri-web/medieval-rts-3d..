@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rr6ubi2h561y"
-path="res://.godot/imported/mangas_garca_cor.png-18b0b9fa3b6a35e4b8dbd24d89936221.ctex"
+path.s3tc="res://.godot/imported/mangas_garca_cor.png-18b0b9fa3b6a35e4b8dbd24d89936221.s3tc.ctex"
+path.etc2="res://.godot/imported/mangas_garca_cor.png-18b0b9fa3b6a35e4b8dbd24d89936221.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "77e71d89011979522367344413640843"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/mangas_garca_cor.png"
-dest_files=["res://.godot/imported/mangas_garca_cor.png-18b0b9fa3b6a35e4b8dbd24d89936221.ctex"]
+dest_files=["res://.godot/imported/mangas_garca_cor.png-18b0b9fa3b6a35e4b8dbd24d89936221.s3tc.ctex", "res://.godot/imported/mangas_garca_cor.png-18b0b9fa3b6a35e4b8dbd24d89936221.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

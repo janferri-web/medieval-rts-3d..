@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ljddavv7o45m"
-path="res://.godot/imported/pele_serpente_cor.png-8f84cac449873951894db85cb32ce974.ctex"
+path.s3tc="res://.godot/imported/pele_serpente_cor.png-8f84cac449873951894db85cb32ce974.s3tc.ctex"
+path.etc2="res://.godot/imported/pele_serpente_cor.png-8f84cac449873951894db85cb32ce974.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ea1f34a29fdb1fe4306cc1a60bbdcc2b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/pele_serpente_cor.png"
-dest_files=["res://.godot/imported/pele_serpente_cor.png-8f84cac449873951894db85cb32ce974.ctex"]
+dest_files=["res://.godot/imported/pele_serpente_cor.png-8f84cac449873951894db85cb32ce974.s3tc.ctex", "res://.godot/imported/pele_serpente_cor.png-8f84cac449873951894db85cb32ce974.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

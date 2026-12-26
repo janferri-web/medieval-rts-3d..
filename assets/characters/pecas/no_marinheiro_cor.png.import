@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfn3p64j7sji"
-path="res://.godot/imported/no_marinheiro_cor.png-48e38c153a8cc3fc1adbc7835d230c27.ctex"
+path.s3tc="res://.godot/imported/no_marinheiro_cor.png-48e38c153a8cc3fc1adbc7835d230c27.s3tc.ctex"
+path.etc2="res://.godot/imported/no_marinheiro_cor.png-48e38c153a8cc3fc1adbc7835d230c27.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "32ed76114c9bc5dc2a521b09bba1a4b8"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/no_marinheiro_cor.png"
-dest_files=["res://.godot/imported/no_marinheiro_cor.png-48e38c153a8cc3fc1adbc7835d230c27.ctex"]
+dest_files=["res://.godot/imported/no_marinheiro_cor.png-48e38c153a8cc3fc1adbc7835d230c27.s3tc.ctex", "res://.godot/imported/no_marinheiro_cor.png-48e38c153a8cc3fc1adbc7835d230c27.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

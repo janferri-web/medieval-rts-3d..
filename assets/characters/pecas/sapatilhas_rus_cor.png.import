@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crx34h0q52g3v"
-path="res://.godot/imported/sapatilhas_rus_cor.png-afd25f5448069661737069dcd590a326.ctex"
+path.s3tc="res://.godot/imported/sapatilhas_rus_cor.png-afd25f5448069661737069dcd590a326.s3tc.ctex"
+path.etc2="res://.godot/imported/sapatilhas_rus_cor.png-afd25f5448069661737069dcd590a326.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "64dcf11be8f4138121d3793e1195aa64"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/sapatilhas_rus_cor.png"
-dest_files=["res://.godot/imported/sapatilhas_rus_cor.png-afd25f5448069661737069dcd590a326.ctex"]
+dest_files=["res://.godot/imported/sapatilhas_rus_cor.png-afd25f5448069661737069dcd590a326.s3tc.ctex", "res://.godot/imported/sapatilhas_rus_cor.png-afd25f5448069661737069dcd590a326.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

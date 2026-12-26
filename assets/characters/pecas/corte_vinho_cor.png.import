@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://omqwwat67t3p"
-path="res://.godot/imported/corte_vinho_cor.png-455e47d93f3be92d1a4304681c5119d9.ctex"
+path.s3tc="res://.godot/imported/corte_vinho_cor.png-455e47d93f3be92d1a4304681c5119d9.s3tc.ctex"
+path.etc2="res://.godot/imported/corte_vinho_cor.png-455e47d93f3be92d1a4304681c5119d9.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8a75b16e22610aceb39d56f8408560be"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/corte_vinho_cor.png"
-dest_files=["res://.godot/imported/corte_vinho_cor.png-455e47d93f3be92d1a4304681c5119d9.ctex"]
+dest_files=["res://.godot/imported/corte_vinho_cor.png-455e47d93f3be92d1a4304681c5119d9.s3tc.ctex", "res://.godot/imported/corte_vinho_cor.png-455e47d93f3be92d1a4304681c5119d9.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

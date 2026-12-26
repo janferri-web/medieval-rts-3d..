@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8x16lpmo1s6q"
-path="res://.godot/imported/capuz_vulto_cor.png-2acebc9512d6c1c63405c4a6ca7a1511.ctex"
+path.s3tc="res://.godot/imported/capuz_vulto_cor.png-2acebc9512d6c1c63405c4a6ca7a1511.s3tc.ctex"
+path.etc2="res://.godot/imported/capuz_vulto_cor.png-2acebc9512d6c1c63405c4a6ca7a1511.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a7f98709c91c31333f1b40213c32f781"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/capuz_vulto_cor.png"
-dest_files=["res://.godot/imported/capuz_vulto_cor.png-2acebc9512d6c1c63405c4a6ca7a1511.ctex"]
+dest_files=["res://.godot/imported/capuz_vulto_cor.png-2acebc9512d6c1c63405c4a6ca7a1511.s3tc.ctex", "res://.godot/imported/capuz_vulto_cor.png-2acebc9512d6c1c63405c4a6ca7a1511.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnuytyrb38wcw"
-path="res://.godot/imported/punhos_volga_cor.png-dab1dd55394597672d749f2ed7fffc4e.ctex"
+path.s3tc="res://.godot/imported/punhos_volga_cor.png-dab1dd55394597672d749f2ed7fffc4e.s3tc.ctex"
+path.etc2="res://.godot/imported/punhos_volga_cor.png-dab1dd55394597672d749f2ed7fffc4e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "11fbf57ce7dfba2d844e716c251ff092"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/punhos_volga_cor.png"
-dest_files=["res://.godot/imported/punhos_volga_cor.png-dab1dd55394597672d749f2ed7fffc4e.ctex"]
+dest_files=["res://.godot/imported/punhos_volga_cor.png-dab1dd55394597672d749f2ed7fffc4e.s3tc.ctex", "res://.godot/imported/punhos_volga_cor.png-dab1dd55394597672d749f2ed7fffc4e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

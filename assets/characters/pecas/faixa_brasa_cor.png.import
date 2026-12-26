@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw5nn1y2ehb10"
-path="res://.godot/imported/faixa_brasa_cor.png-a36a5864598d173f5b86f552d4fcd3e8.ctex"
+path.s3tc="res://.godot/imported/faixa_brasa_cor.png-a36a5864598d173f5b86f552d4fcd3e8.s3tc.ctex"
+path.etc2="res://.godot/imported/faixa_brasa_cor.png-a36a5864598d173f5b86f552d4fcd3e8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ae5e8332206974e182e831a12d4f6e6c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/faixa_brasa_cor.png"
-dest_files=["res://.godot/imported/faixa_brasa_cor.png-a36a5864598d173f5b86f552d4fcd3e8.ctex"]
+dest_files=["res://.godot/imported/faixa_brasa_cor.png-a36a5864598d173f5b86f552d4fcd3e8.s3tc.ctex", "res://.godot/imported/faixa_brasa_cor.png-a36a5864598d173f5b86f552d4fcd3e8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

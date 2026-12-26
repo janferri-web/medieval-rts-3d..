@@ -6,7 +6,7 @@ extends MultiMeshInstance3D
 const GROUP := "corpos"  # Samurai, TownBody (moradores), HorseRig e BeastRig entram aqui ao nascer
 const FAR := 48.0
 const MOST := 64
-const DARK := 0.66
+const DARK := 0.82
 const FALL := 5.0  # m: no ar, a mancha fica no chao e some a esta altura
 
 const CODE := """
@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 			s = Vector3(d["wide"] * 3.4, 1.0, (d["nose"] as Vector2).x * 2.7 if d.has("nose") else 0.4)
 		else:
 			turn = Basis(Vector3.UP, atan2(away.x, away.z)) if away.length_squared() > 0.001 else Basis.IDENTITY
-			s = Vector3(1.0, 1.0, 1.05 + away.length() * 1.6)
+			s = Vector3(1.1, 1.0, 1.15 + away.length() * 1.6)
 		s *= 1.0 - up * 0.4
 		multimesh.set_instance_transform(i, Transform3D(_lean(p) * turn * Basis.from_scale(s), p + away * 0.55 + Vector3.UP * 0.05))
 		multimesh.set_instance_color(i, Color(0, 0, 0, a))

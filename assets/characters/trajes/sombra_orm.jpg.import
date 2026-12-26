@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qqno7jpbduj3"
-path="res://.godot/imported/sombra_orm.jpg-8964b249f0a0e2d0802d45e372b658e8.ctex"
+path.bptc="res://.godot/imported/sombra_orm.jpg-8964b249f0a0e2d0802d45e372b658e8.bptc.ctex"
+path.astc="res://.godot/imported/sombra_orm.jpg-8964b249f0a0e2d0802d45e372b658e8.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d54fa28e28e187ac3e320ef4e30c7750"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/trajes/sombra_orm.jpg"
-dest_files=["res://.godot/imported/sombra_orm.jpg-8964b249f0a0e2d0802d45e372b658e8.ctex"]
+dest_files=["res://.godot/imported/sombra_orm.jpg-8964b249f0a0e2d0802d45e372b658e8.bptc.ctex", "res://.godot/imported/sombra_orm.jpg-8964b249f0a0e2d0802d45e372b658e8.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

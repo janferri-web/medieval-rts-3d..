@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4qpdetxfgwwu"
-path="res://.godot/imported/fio_ametista_cor.png-4e9daca364a33a1d95f15003e541e090.ctex"
+path.s3tc="res://.godot/imported/fio_ametista_cor.png-4e9daca364a33a1d95f15003e541e090.s3tc.ctex"
+path.etc2="res://.godot/imported/fio_ametista_cor.png-4e9daca364a33a1d95f15003e541e090.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b45335f0921dd80fe5b8e9cb3095fd39"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/fio_ametista_cor.png"
-dest_files=["res://.godot/imported/fio_ametista_cor.png-4e9daca364a33a1d95f15003e541e090.ctex"]
+dest_files=["res://.godot/imported/fio_ametista_cor.png-4e9daca364a33a1d95f15003e541e090.s3tc.ctex", "res://.godot/imported/fio_ametista_cor.png-4e9daca364a33a1d95f15003e541e090.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

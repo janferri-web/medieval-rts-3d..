@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du2o83wcsclpj"
-path="res://.godot/imported/sombra_relevo.jpg-478bf1a722eae7c3234ed8f895b05df0.ctex"
+path.bptc="res://.godot/imported/sombra_relevo.jpg-478bf1a722eae7c3234ed8f895b05df0.bptc.ctex"
+path.astc="res://.godot/imported/sombra_relevo.jpg-478bf1a722eae7c3234ed8f895b05df0.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "41ea1d0912835cb3426e8f26e45d2f74"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/trajes/sombra_relevo.jpg"
-dest_files=["res://.godot/imported/sombra_relevo.jpg-478bf1a722eae7c3234ed8f895b05df0.ctex"]
+dest_files=["res://.godot/imported/sombra_relevo.jpg-478bf1a722eae7c3234ed8f895b05df0.bptc.ctex", "res://.godot/imported/sombra_relevo.jpg-478bf1a722eae7c3234ed8f895b05df0.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1s5lt1eo5s8i"
-path="res://.godot/imported/punhos_cais_cor.png-640deee093cf422b5a9de6b1ec140fd4.ctex"
+path.s3tc="res://.godot/imported/punhos_cais_cor.png-640deee093cf422b5a9de6b1ec140fd4.s3tc.ctex"
+path.etc2="res://.godot/imported/punhos_cais_cor.png-640deee093cf422b5a9de6b1ec140fd4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c352ace7eda4fa37afba611b0cbae3d9"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/punhos_cais_cor.png"
-dest_files=["res://.godot/imported/punhos_cais_cor.png-640deee093cf422b5a9de6b1ec140fd4.ctex"]
+dest_files=["res://.godot/imported/punhos_cais_cor.png-640deee093cf422b5a9de6b1ec140fd4.s3tc.ctex", "res://.godot/imported/punhos_cais_cor.png-640deee093cf422b5a9de6b1ec140fd4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

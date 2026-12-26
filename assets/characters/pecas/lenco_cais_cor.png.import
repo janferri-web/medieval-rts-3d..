@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dujr7gbmc8txy"
-path="res://.godot/imported/lenco_cais_cor.png-8c9c1c34d04b15d1eede64216060d4f3.ctex"
+path.s3tc="res://.godot/imported/lenco_cais_cor.png-8c9c1c34d04b15d1eede64216060d4f3.s3tc.ctex"
+path.etc2="res://.godot/imported/lenco_cais_cor.png-8c9c1c34d04b15d1eede64216060d4f3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00c816fcda35ae018a9eaf96a7f722b1"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/lenco_cais_cor.png"
-dest_files=["res://.godot/imported/lenco_cais_cor.png-8c9c1c34d04b15d1eede64216060d4f3.ctex"]
+dest_files=["res://.godot/imported/lenco_cais_cor.png-8c9c1c34d04b15d1eede64216060d4f3.s3tc.ctex", "res://.godot/imported/lenco_cais_cor.png-8c9c1c34d04b15d1eede64216060d4f3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

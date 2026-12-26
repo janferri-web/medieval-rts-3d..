@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drdihapf282is"
-path="res://.godot/imported/capa_portao_cor.png-c14a263151b8d42a07665c47fe109bb4.ctex"
+path.s3tc="res://.godot/imported/capa_portao_cor.png-c14a263151b8d42a07665c47fe109bb4.s3tc.ctex"
+path.etc2="res://.godot/imported/capa_portao_cor.png-c14a263151b8d42a07665c47fe109bb4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "15bf8cf3c04893507897dce822b902ff"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/capa_portao_cor.png"
-dest_files=["res://.godot/imported/capa_portao_cor.png-c14a263151b8d42a07665c47fe109bb4.ctex"]
+dest_files=["res://.godot/imported/capa_portao_cor.png-c14a263151b8d42a07665c47fe109bb4.s3tc.ctex", "res://.godot/imported/capa_portao_cor.png-c14a263151b8d42a07665c47fe109bb4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

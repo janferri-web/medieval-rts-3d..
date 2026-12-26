@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgsdvd0ytlnrc"
-path="res://.godot/imported/corda_cais_cor.png-cc542a5eee4e740047316b5b862fa1db.ctex"
+path.s3tc="res://.godot/imported/corda_cais_cor.png-cc542a5eee4e740047316b5b862fa1db.s3tc.ctex"
+path.etc2="res://.godot/imported/corda_cais_cor.png-cc542a5eee4e740047316b5b862fa1db.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8019ffcade173bca76044120da7ccf5d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/corda_cais_cor.png"
-dest_files=["res://.godot/imported/corda_cais_cor.png-cc542a5eee4e740047316b5b862fa1db.ctex"]
+dest_files=["res://.godot/imported/corda_cais_cor.png-cc542a5eee4e740047316b5b862fa1db.s3tc.ctex", "res://.godot/imported/corda_cais_cor.png-cc542a5eee4e740047316b5b862fa1db.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3wvoib53tei"
-path="res://.godot/imported/jardim_bambu_cor.png-de84d3cd93ce6d60b503caaaedf86e77.ctex"
+path.s3tc="res://.godot/imported/jardim_bambu_cor.png-de84d3cd93ce6d60b503caaaedf86e77.s3tc.ctex"
+path.etc2="res://.godot/imported/jardim_bambu_cor.png-de84d3cd93ce6d60b503caaaedf86e77.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5ff60bbd8f6b1589c2c832bcfa6c1c16"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/jardim_bambu_cor.png"
-dest_files=["res://.godot/imported/jardim_bambu_cor.png-de84d3cd93ce6d60b503caaaedf86e77.ctex"]
+dest_files=["res://.godot/imported/jardim_bambu_cor.png-de84d3cd93ce6d60b503caaaedf86e77.s3tc.ctex", "res://.godot/imported/jardim_bambu_cor.png-de84d3cd93ce6d60b503caaaedf86e77.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

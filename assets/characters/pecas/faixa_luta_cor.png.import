@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy71b2uy5q5fh"
-path="res://.godot/imported/faixa_luta_cor.png-bc331714fc0a74b1ad88c7fc37d65512.ctex"
+path.s3tc="res://.godot/imported/faixa_luta_cor.png-bc331714fc0a74b1ad88c7fc37d65512.s3tc.ctex"
+path.etc2="res://.godot/imported/faixa_luta_cor.png-bc331714fc0a74b1ad88c7fc37d65512.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b7dbf51410063ffd6f39c654a46d225d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/faixa_luta_cor.png"
-dest_files=["res://.godot/imported/faixa_luta_cor.png-bc331714fc0a74b1ad88c7fc37d65512.ctex"]
+dest_files=["res://.godot/imported/faixa_luta_cor.png-bc331714fc0a74b1ad88c7fc37d65512.s3tc.ctex", "res://.godot/imported/faixa_luta_cor.png-bc331714fc0a74b1ad88c7fc37d65512.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

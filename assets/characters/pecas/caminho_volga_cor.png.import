@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://k3w1lp2lcqjk"
-path="res://.godot/imported/caminho_volga_cor.png-92c92c1fa3f4b609bf46a7c646d42f43.ctex"
+path.s3tc="res://.godot/imported/caminho_volga_cor.png-92c92c1fa3f4b609bf46a7c646d42f43.s3tc.ctex"
+path.etc2="res://.godot/imported/caminho_volga_cor.png-92c92c1fa3f4b609bf46a7c646d42f43.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "47f7ecb414cdbe9adc562ff0fae1053f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/caminho_volga_cor.png"
-dest_files=["res://.godot/imported/caminho_volga_cor.png-92c92c1fa3f4b609bf46a7c646d42f43.ctex"]
+dest_files=["res://.godot/imported/caminho_volga_cor.png-92c92c1fa3f4b609bf46a7c646d42f43.s3tc.ctex", "res://.godot/imported/caminho_volga_cor.png-92c92c1fa3f4b609bf46a7c646d42f43.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

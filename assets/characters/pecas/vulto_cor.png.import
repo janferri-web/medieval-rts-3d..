@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dugwqfwx85iwb"
-path="res://.godot/imported/vulto_cor.png-a01025b0ca1d12b1ca10018e48fd6a92.ctex"
+path.s3tc="res://.godot/imported/vulto_cor.png-a01025b0ca1d12b1ca10018e48fd6a92.s3tc.ctex"
+path.etc2="res://.godot/imported/vulto_cor.png-a01025b0ca1d12b1ca10018e48fd6a92.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "968986f0a779d770449d79afe83bb3ac"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/vulto_cor.png"
-dest_files=["res://.godot/imported/vulto_cor.png-a01025b0ca1d12b1ca10018e48fd6a92.ctex"]
+dest_files=["res://.godot/imported/vulto_cor.png-a01025b0ca1d12b1ca10018e48fd6a92.s3tc.ctex", "res://.godot/imported/vulto_cor.png-a01025b0ca1d12b1ca10018e48fd6a92.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dx8qwgfotbsny"
-path="res://.godot/imported/sola_treino_cor.png-fdb0d803ef60be42a7cf1491f320a013.ctex"
+path.s3tc="res://.godot/imported/sola_treino_cor.png-fdb0d803ef60be42a7cf1491f320a013.s3tc.ctex"
+path.etc2="res://.godot/imported/sola_treino_cor.png-fdb0d803ef60be42a7cf1491f320a013.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5d77f1962ae6839284d302010220710a"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/sola_treino_cor.png"
-dest_files=["res://.godot/imported/sola_treino_cor.png-fdb0d803ef60be42a7cf1491f320a013.ctex"]
+dest_files=["res://.godot/imported/sola_treino_cor.png-fdb0d803ef60be42a7cf1491f320a013.s3tc.ctex", "res://.godot/imported/sola_treino_cor.png-fdb0d803ef60be42a7cf1491f320a013.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

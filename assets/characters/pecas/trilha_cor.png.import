@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di8ams0emk66o"
-path="res://.godot/imported/trilha_cor.png-87dd13d869f8de5cc2786e3d632520df.ctex"
+path.s3tc="res://.godot/imported/trilha_cor.png-87dd13d869f8de5cc2786e3d632520df.s3tc.ctex"
+path.etc2="res://.godot/imported/trilha_cor.png-87dd13d869f8de5cc2786e3d632520df.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e00e5888a6c9e718bb62269181ca9c6c"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/trilha_cor.png"
-dest_files=["res://.godot/imported/trilha_cor.png-87dd13d869f8de5cc2786e3d632520df.ctex"]
+dest_files=["res://.godot/imported/trilha_cor.png-87dd13d869f8de5cc2786e3d632520df.s3tc.ctex", "res://.godot/imported/trilha_cor.png-87dd13d869f8de5cc2786e3d632520df.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

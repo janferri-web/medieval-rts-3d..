@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deu427f3p3wqf"
-path="res://.godot/imported/mar_seda_cor.png-6eda3008119657ed0607c5368b7907f0.ctex"
+path.s3tc="res://.godot/imported/mar_seda_cor.png-6eda3008119657ed0607c5368b7907f0.s3tc.ctex"
+path.etc2="res://.godot/imported/mar_seda_cor.png-6eda3008119657ed0607c5368b7907f0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3ea4b28da5df4b3e16ece6966d36eed3"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/mar_seda_cor.png"
-dest_files=["res://.godot/imported/mar_seda_cor.png-6eda3008119657ed0607c5368b7907f0.ctex"]
+dest_files=["res://.godot/imported/mar_seda_cor.png-6eda3008119657ed0607c5368b7907f0.s3tc.ctex", "res://.godot/imported/mar_seda_cor.png-6eda3008119657ed0607c5368b7907f0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

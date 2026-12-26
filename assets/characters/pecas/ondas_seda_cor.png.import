@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3b8ujdpand1o"
-path="res://.godot/imported/ondas_seda_cor.png-d205ded06ce80c7a59f5a31f2050905a.ctex"
+path.s3tc="res://.godot/imported/ondas_seda_cor.png-d205ded06ce80c7a59f5a31f2050905a.s3tc.ctex"
+path.etc2="res://.godot/imported/ondas_seda_cor.png-d205ded06ce80c7a59f5a31f2050905a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "16a5e15ba1bda7b7c016c3b870e3544f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/pecas/ondas_seda_cor.png"
-dest_files=["res://.godot/imported/ondas_seda_cor.png-d205ded06ce80c7a59f5a31f2050905a.ctex"]
+dest_files=["res://.godot/imported/ondas_seda_cor.png-d205ded06ce80c7a59f5a31f2050905a.s3tc.ctex", "res://.godot/imported/ondas_seda_cor.png-d205ded06ce80c7a59f5a31f2050905a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

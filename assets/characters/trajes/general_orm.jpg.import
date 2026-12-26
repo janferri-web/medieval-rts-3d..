@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://devqm0ssrjht5"
-path="res://.godot/imported/general_orm.jpg-750d80dd64139d5cb8f824829483865a.ctex"
+path.bptc="res://.godot/imported/general_orm.jpg-750d80dd64139d5cb8f824829483865a.bptc.ctex"
+path.astc="res://.godot/imported/general_orm.jpg-750d80dd64139d5cb8f824829483865a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "08ccd0870f4084c4b82fb87326050c11"
@@ -14,12 +16,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/trajes/general_orm.jpg"
-dest_files=["res://.godot/imported/general_orm.jpg-750d80dd64139d5cb8f824829483865a.ctex"]
+dest_files=["res://.godot/imported/general_orm.jpg-750d80dd64139d5cb8f824829483865a.bptc.ctex", "res://.godot/imported/general_orm.jpg-750d80dd64139d5cb8f824829483865a.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
