@@ -38,7 +38,7 @@ const ITEMS := {
 	"maca_guerra": {"name": "Maça de guerra", "kind": "Impacto", "power": 1.3, "pace": 0.93, "reach": 0.62, "carry": "cinto", "blunt": true, "crush": 1.7, "price": 390, "about": "Seis aletas de aço. Quebra a defesa depressa."},
 	"tetsubo": {"name": "Tetsubo", "kind": "Impacto", "power": 1.9, "pace": 0.76, "reach": 0.96, "carry": "costas", "blunt": true, "crush": 2.4, "price": 1000, "about": "Clava de ferro com cravos. Lenta, mas nada fica de pé."},
 	# do primeiro duelista (Duels): so quem vence o Goro leva
-	"leme_mudo": {"name": "Leme-Mudo", "kind": "Espada", "power": 1.7, "pace": 0.8, "reach": 1.22, "carry": "costas", "crush": 1.5, "trail": [Vector3(-0.42, 0.0, 0), Vector3(-1.2, -0.1, 0)], "about": "O leme da balsa do Goro. Pesado como a travessia: abre a guarda de quem tentar segurar."},
+	"leme_mudo": {"name": "Leme-Mudo", "kind": "Espada", "power": 2.1, "pace": 0.68, "reach": 1.22, "carry": "costas", "crush": 1.5, "trail": [Vector3(-0.42, 0.0, 0), Vector3(-1.2, -0.1, 0)], "about": "O leme da balsa do Goro. Pesado como a travessia: abre a guarda de quem tentar segurar."},
 	"naginata": {"name": "Naginata", "kind": "Haste", "power": 1.25, "pace": 0.9, "reach": 1.32, "carry": "costas", "price": 720, "trail": [Vector3(-0.62, 0.0, 0), Vector3(-1.07, 0.1, 0)], "about": "Lâmina curva na ponta de uma haste: ninguém chega perto."},
 	LANCE: {"name": "Lança de cavaleiro", "kind": "Montaria", "mount": true, "price": 260, "about": "Usada só a cavalo: estocada e carga com a força do galope."},
 	# riposte: quanto o primeiro golpe depois de aparar pesa a mais; slip: s preso se a defesa veio tarde

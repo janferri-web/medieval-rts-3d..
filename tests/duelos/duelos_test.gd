@@ -224,6 +224,28 @@ func arts() -> void:
 	await frames(10)
 	b.hit(Vector3.RIGHT, 1.4)
 	check(b.state == Enemy.State.HIT and not b.art_done, "um golpe interrompe a tecnica")
+	# peso: do gesto ao corte da tempo de reagir, e depois sobra uma brecha
+	for id: String in Goro.BLOWS:
+		var mv: Dictionary = Goro.BLOWS[id]
+		place.call(12.0)
+		await frames(20)
+		b._start_attack(id)
+		var clock := 0.0
+		var cut := -1.0
+		var last := 0.0
+		while b.state == Enemy.State.ATTACK and b.attack_id == id and clock < 9.0:
+			await physics_frame
+			clock += 1.0 / 60.0
+			var at := b.samurai.anim.current_animation_position
+			if cut < 0.0 and at >= b.windows[0][0]:
+				cut = clock
+			if b.state == Enemy.State.ATTACK and b.attack_id == id and at <= b.windows.back()[1]:
+				last = clock
+		print("      %-10s corta em %.2f s, recolhe %.2f s, total %.2f s, dano %d, cortes %s" % [id, cut, clock - last, clock, mv["damage"], b.windows])
+		check(cut >= 0.5 and clock - last >= 0.5 and clock < 7.0, "golpe pesado: " + id)
+	place.call(5.0)
+	b.set_drill("")
+	b.sparring = true
 	# deixado solto, ele usa tudo o que sabe
 	used.clear()
 	var blows := {}

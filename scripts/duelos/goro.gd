@@ -11,19 +11,28 @@ const BODY := "procurado_bras"
 const BONES := "torneio_raul"
 const MOVES_LIB := "res://assets/animations/machado.res"
 const STYLE := {"name": "Goro, o Barqueiro da Bruma", "body": BODY, "bones": BONES, "lib": MOVES_LIB, "arm": "leme_mudo", "weapon_path": "",
-	"hp": 330.0, "speed": 1.9, "block": 0.22, "dodge": 0.3, "attacks": ["remada", "contra", "ancora", "roda", "travessia"],
+	"hp": 330.0, "speed": 1.9, "block": 0.22, "dodge": 0.3, "attacks": ["remada", "contra", "ancora", "roda", "travessia", "cheia"],
 	"cooldown": 1.35, "scale": 1.05, "weapon": 1.0, "gait": "M_Andar", "gait_speed": 1.0, "armor": 1.2, "down_power": 3.0, "near": 2.0,
 	"idle": "M_Parado", "block_anim": "M_Defesa", "boss": true, "enrage": true, "dry": true, "duelist": true, "hidden": true}
+## As animacoes sao as do machado de duas maos do jogo, no ritmo de uma arma pesada
+## demais (_beat): ergue devagar, desce com tudo e demora a recolher. Da para ver o
+## golpe vindo e punir depois, mas o que acerta tira muito mais vida.
 const BLOWS := {
 	# a remada vai e a contra-remada volta: quem recua cedo demais leva a segunda
-	"remada": {"anim": "M_Lado", "start": 0.3, "end": 1.75, "speed": 1.0, "reach": 2.35, "range": 2.7, "damage": 15.0, "knock": false, "lunge": 1.0, "lunge_t": 0.3, "next": "volta", "always": true},
-	"volta": {"anim": "M_Reves", "start": 0.5, "end": 1.8, "speed": 1.1, "reach": 2.35, "damage": 15.0, "knock": false, "lunge": 0.8, "next": "", "quiet": true},
-	"contra": {"anim": "M_Reves", "start": 0.35, "end": 1.8, "speed": 0.95, "reach": 2.35, "range": 2.6, "damage": 16.0, "knock": false, "lunge": 0.9, "next": ""},
+	"remada": {"anim": "M_Lado", "hit": [0.87, 1.02], "start": 0.3, "end": 1.75, "speed": 1.0, "reach": 2.35, "range": 2.7, "damage": 23.0, "knock": false, "lunge": 1.0, "lunge_t": 0.3, "next": "volta", "always": true},
+	"volta": {"anim": "M_Reves", "hit": [0.94, 1.08], "start": 0.5, "end": 1.8, "speed": 1.0, "reach": 2.35, "damage": 23.0, "knock": false, "lunge": 0.8, "next": "", "quiet": true},
+	"contra": {"anim": "M_Reves", "hit": [0.94, 1.08], "start": 0.35, "end": 1.8, "speed": 1.0, "reach": 2.35, "range": 2.6, "damage": 25.0, "knock": false, "lunge": 0.9, "next": ""},
 	# para no alto e desce de uma vez; onde bate, a agua espirra em volta
-	"ancora": {"anim": "M_Cima", "start": 0.1, "end": 1.75, "speed": 0.9, "reach": 2.4, "damage": 25.0, "knock": true, "lunge": 0.9, "pause": 0.3, "resume": 1.25, "shock": 2.0, "shock_damage": 9.0, "armor": 2.0, "next": ""},
-	"roda": {"anim": "M_Giro_Baixo", "start": 0.25, "end": 1.85, "speed": 0.95, "reach": 2.3, "damage": 18.0, "knock": true, "lunge": 0.7, "next": ""},
-	"travessia": {"anim": "M_Salto", "start": 0.75, "end": 2.7, "speed": 1.15, "reach": 2.3, "range": 5.4, "min": 3.0, "damage": 22.0, "knock": true, "lunge": 2.9, "lunge_t": 0.55, "shock": 1.9, "shock_damage": 9.0, "armor": 2.0, "next": ""},
+	"ancora": {"anim": "M_Cima", "hit": [0.79, 0.92], "start": 0.1, "end": 1.75, "speed": 1.0, "reach": 2.4, "damage": 40.0, "knock": true, "lunge": 0.9, "pause": 0.3, "resume": 1.2, "shock": 2.0, "shock_damage": 14.0, "armor": 2.0, "next": ""},
+	"roda": {"anim": "M_Giro_Baixo", "hit": [0.9, 1.06], "start": 0.25, "end": 1.85, "speed": 1.0, "reach": 2.3, "damage": 29.0, "knock": true, "lunge": 0.7, "next": ""},
+	"travessia": {"anim": "M_Salto", "lift": 0.95, "start": 0.75, "end": 2.9, "speed": 1.0, "reach": 2.3, "range": 5.4, "min": 3.0, "damage": 34.0, "knock": true, "lunge": 2.9, "lunge_t": 0.55, "shock": 1.9, "shock_damage": 14.0, "armor": 2.0, "next": ""},
+	# tres cortes que se emendam e acabam cravando o leme no chao
+	"cheia": {"anim": "M_Combo_B", "hits": [[0.94, 1.12], [1.6, 1.74], [2.6, 2.72]], "start": 0.3, "end": 3.75, "speed": 1.0, "reach": 2.35, "range": 2.6, "damage": 20.0, "knock": false, "multi": true, "lunge": 0.9, "shock": 2.0, "shock_damage": 14.0, "armor": 1.6, "next": ""},
 }
+const LIFT := 0.7  # velocidade ao erguer a arma
+const CUT := 1.1  # no corte
+const HAUL := 0.6  # ao recolher
+
 ## Tecnicas: duracao do gesto, quando a agua sai, espera ate usar de novo e distancia.
 const ARTS := {
 	"bruma": {"len": 1.5, "at": 0.9, "cd": 30.0, "min": 0.0, "max": 20.0, "below": 0.8},
@@ -33,6 +42,7 @@ const ARTS := {
 }
 const REST := 4.5  # s entre uma tecnica e outra (3 na furia)
 
+var beat := LIFT
 var ready_in := {"bruma": 0.0, "reflexo": 3.0, "enguia": 1.5, "sino": 2.0}
 var rest_left := 3.0
 var art := ""
@@ -77,6 +87,26 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	_veil_step(delta)
 	_wet_steps(delta)
+
+
+# ------------------------------------------------------------------ o peso da arma
+
+func _attack_step(to: Vector3, dist: float, delta: float) -> void:
+	if pause_left <= 0.0 and not windows.is_empty():
+		var t := samurai.anim.current_animation_position
+		var k := HAUL
+		for w: Array in windows:
+			if t < w[1] + 0.03:
+				k = CUT if t > w[0] - 0.12 else float(moves[attack_id].get("lift", LIFT))  # no ar nao da para ir devagar
+				break
+		beat = move_toward(beat, k * (1.12 if enrage else 1.0), delta * (7.0 if k == CUT else 3.5))
+		samurai.anim.speed_scale = beat * (float(moves[attack_id].get("resume", 1.0)) if pause_done and k == CUT else 1.0)
+		attack_len = 99.0  # quem encerra e o fim do trecho da animacao, nao o relogio
+	var was := attack_id
+	super(to, dist, delta)
+	if state == State.ATTACK and attack_id == was:
+		velocity.x *= beat  # anima mais devagar = avanca mais devagar
+		velocity.z *= beat
 
 
 # ------------------------------------------------------------------ a escolha
@@ -131,7 +161,7 @@ func _drink_step(delta: float) -> void:
 	if state_time >= float(a["len"]):
 		_set_state(State.IDLE)
 		samurai.play(idle_anim, 0.3)
-		cooldown = maxf(cooldown, 0.5)
+		cooldown = maxf(cooldown, 1.6 if art == "bruma" else 0.5)  # na bruma, primeiro some e so depois ataca
 
 
 func _cast(id: String) -> void:
@@ -238,6 +268,7 @@ func _start_attack(id: String) -> void:
 		if strikes >= 3:
 			mist.clear()
 	super(id)
+	beat = float(moves[id].get("lift", LIFT))
 
 
 ## Achado dentro da bruma: ela se desfaz e ele perde o equilibrio.

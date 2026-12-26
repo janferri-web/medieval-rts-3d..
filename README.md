@@ -299,7 +299,7 @@ lugar, nível (1 a 5), jeito de lutar, técnicas e prêmio próprios.
 |---|---|---|---|
 | Goro, o Barqueiro da Bruma | 3 | outra margem do rio, à esquerda da ponte (também em Missões > Mostrar caminho) | Leme-Mudo |
 
-**Goro** luta como quem rema. Cada técnica avisa antes e tem saída; um golpe firme interrompe o gesto.
+**Goro** luta como quem rema. Cada técnica avisa antes e tem saída; um golpe firme interrompe o gesto. O Leme-Mudo pesa: ele ergue devagar (0,6 a 1,2 s de aviso), corta forte (20 a 40 de dano) e fica mais de 1 s aberto ao recolher.
 
 | Técnica | O que faz | Como escapar |
 |---|---|---|

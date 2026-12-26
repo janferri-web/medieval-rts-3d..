@@ -950,14 +950,14 @@ func _attack_sounds(e: Enemy, f: Dictionary) -> void:
 			f["said"] = sfx.clock
 			_voice(e, "attack")
 	f["attack"] = e.state_time
-	var heavy: bool = e.data.get("heavy", false) or a["knock"] or e.style == "carnical"
+	var heavy: bool = e.data.get("heavy", false) or a["knock"] or e.style == "carnical" or e is Goro
 	var kind := "heavy" if heavy else ("corte_ar" if a.get("multi", false) else "swing")
 	if a.has("limb"):  # mao ou pe: pano, nao lamina
 		if not f["done"].has("pano"):
 			f["done"]["pano"] = true
 			sfx.at("cloth", _chest(e), 1.0, 1.1)
 		return
-	_blade(kind, e.windows, f["done"], e.samurai.anim.current_animation_position, float(a["speed"]) * e.speed_k, _chest(e), 0.0, 0.85 if e.data["scale"] > 1.2 else 1.0)
+	_blade(kind, e.windows, f["done"], e.samurai.anim.current_animation_position, float(a["speed"]) * e.speed_k, _chest(e), 0.0, 0.85 if e.data["scale"] > 1.2 or e is Goro else 1.0)
 
 
 # ------------------------------------------------------------------ castelo
