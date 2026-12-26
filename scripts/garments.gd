@@ -142,7 +142,7 @@ static func _without_feet(key: String, from: Mesh, high: float) -> ArrayMesh:
 		var arr := from.surface_get_arrays(i)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-		if i != 1:
+		if i != 1 and i != 2:  # 1 e a cabeca; 2, a calca ou o tronco solto (ver _sewn)
 			var keep := PackedInt32Array()
 			for t in range(0, ix.size(), 3):
 				var c := (v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.0
