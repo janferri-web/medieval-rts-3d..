@@ -5,12 +5,44 @@ extends RefCounted
 ## (pes em y = 0, frente em +Z), e presos ao osso do lugar deles.
 
 const BONE := {"cabeca": "Head", "rosto": "Head", "costas": "UpperChest", "amuleto": "Hips"}
-const BUN_HIDDEN := ["lenco_cais", "pluma_bosque", "capuz_vulto", "gorro_volga", "bambu_garca", "chapeu_palha", "capuz", "barbuta", "kabuto", "gaviao", "sol_bronze"]  # o coque nao cabe embaixo
+const FLAT_HAIR := ["lenco_cais", "pluma_bosque", "capuz_vulto", "gorro_volga", "bambu_garca", "chapeu_palha", "capuz", "barbuta", "kabuto", "gaviao", "sol_bronze"]  # o cabelo baixa para caber embaixo
+const SKULL := Vector3(0, 1.645, -0.004)  # onde os chapeus esperam a cabeca
+const SKULL_R := Vector3(0.081, 0.099, 0.103)
 const MASK_HIDES := ["barbuta", "capuz_vulto"]  # elmo fechado: a mascara fica guardada
-const BUN_Y := 1.712
 const GOLD := Color(0.78, 0.55, 0.22)
 const LACQUER := Color(0.055, 0.05, 0.055)
 const STRAW := Color(0.62, 0.47, 0.25)
+
+const FORE := """
+// Visto por fora, o pano se desenha uns centimetros a frente: ombro e cotovelo nao o furam.
+// Anda sobre a propria linha de visao, entao nada muda de lugar na tela.
+vec4 fore(mat4 proj, vec3 at, vec3 out_, float gap) {
+	bool flat_ = proj[3][3] > 0.5;
+	vec3 to_eye = flat_ ? vec3(0.0, 0.0, 1.0) : normalize(-at);
+	float much = gap * smoothstep(0.0, 0.12, dot(normalize(out_), to_eye));
+	return proj * vec4(flat_ ? at + to_eye * much : at * (1.0 - much / max(length(at), 0.3)), 1.0);
+}
+"""
+
+## Pano das pecas de malha propria (capas e mantos): a foto da prancha, com FORE.
+const PRINT := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D cor : source_color, repeat_enable;
+uniform float rough = 0.92;
+uniform float ahead = 0.05;
+""" + FORE + """
+void vertex() {
+	if (!IN_SHADOW_PASS) POSITION = fore(PROJECTION_MATRIX, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, ahead);
+}
+void fragment() {
+	vec4 c = texture(cor, UV);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ROUGHNESS = rough;
+}
+"""
 
 const CLOTH := """
 shader_type spatial;
@@ -19,6 +51,7 @@ uniform float back = 0.0;   // vento da corrida
 uniform float sway = 0.0;
 uniform float fit = 0.0;    // folga para a roupa de baixo
 varying float low;
+""" + FORE + """
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -29,6 +62,7 @@ void vertex() {
 	VERTEX.z -= k * (back * 0.42 + (0.012 + back * 0.045) * sin(TIME * (2.0 + back * 7.0) - low * 5.0 + UV.x * 4.0));
 	VERTEX.y += k * back * 0.12;
 	VERTEX.x += k * (sway * 0.2 + 0.012 * sin(TIME * 1.7 + low * 3.0));
+	if (!IN_SHADOW_PASS) POSITION = fore(PROJECTION_MATRIX, (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, 0.06);
 }
 void fragment() {
 	float weave = 0.9 + 0.1 * sin(UV.x * 900.0) * sin(UV.y * 1100.0);
@@ -43,8 +77,10 @@ void fragment() {
 
 const PIECES := "res://assets/characters/pecas/"
 const WORN_OVER := ["cintura", "bracos", "pes", "cabeca", "costas"]  # vao por cima de qualquer traje, na medida dele
+const CLOSED := ["bruma_cais", "folha_seca", "meia_capa", "garca_luar"]  # cobrem os ombros tambem pela frente
 const COAT := "garca_luar"  # casaco de manga: a do quimono largo nao cabe embaixo
 const BOOT := {"botas_trilha": 0.15, "passo_vulto": 0.16, "sapatilhas_rus": 0.145}  # ate onde o calcado esconde o pe; os baixos, 0.095
+const BOOT_TOP := 0.228  # onde a bota dele entra na calca
 
 static var _mats := {}
 static var _shod := {}  # corpo sem os pes
@@ -53,7 +89,8 @@ static var _fits := {}  # peca + corpo -> malha na medida
 static var _made := {}  # id -> malha pronta
 static var _rooms := {}  # traje -> folga da capa
 static var _belts := {}  # traje -> quanto o amuleto sai para a frente
-static var _bald := {}  # traje -> malha sem o coque
+static var _bald := {}  # traje -> malha com o cabelo baixo
+static var _rests := {}  # esqueleto dos trajes: osso -> posicao parada
 
 
 # ------------------------------------------------------------------ vestir
@@ -69,16 +106,22 @@ static func dress(s: Samurai, worn: Dictionary) -> void:
 	var suit := suit_of(worn)
 	var hat: String = worn.get("cabeca", "")
 	var got := _suit(suit, born)
-	# o elmo do conjunto e uma cabeca inteira: a do samurai some embaixo dele
-	mi.mesh = _without_bun(suit, got[0]) if hat in BUN_HIDDEN or hat.ends_with(Wardrobe.HELM) else got[0]
+	mi.mesh = _flat_hair(suit, got) if hat in FLAT_HAIR or hat.ends_with(Wardrobe.HELM) else got[0]
 	mi.skin = got[1]
+	_stand(s, got[1])
 	for i in mi.mesh.get_surface_count():
-		mi.set_surface_override_material(i, born[2] if i == 1 or suit == Wardrobe.START else null)
+		mi.set_surface_override_material(i, born[2] if i < 2 and (i == 1 or suit == Wardrobe.START) else null)
 	var cut := "%s|%s" % [suit, mi.mesh != got[0]]  # nome do corpo ja recortado
 	if is_piece(worn.get("pes", "")):
-		mi.mesh = _without_feet(cut, mi.mesh, BOOT.get(worn["pes"], 0.095))
-	if worn.get("costas", "") == COAT:
-		mi.mesh = _bare_arms("casaco|%s|%s" % [cut, worn.get("pes", "")], mi.mesh, mi.skin) if suit == "viajante" or suit.begins_with("+") else _no_pads("casaco|%s|%s" % [cut, worn.get("pes", "")], mi.mesh)
+		var high: float = BOOT.get(worn["pes"], 0.095)
+		mi.mesh = _without_boots(cut, mi.mesh, mi.skin, high) if suit == Wardrobe.START else _without_feet(cut, mi.mesh, high)
+	var under := "casaco|%s|%s" % [cut, worn.get("pes", "")]
+	if is_piece(worn.get("costas", "")) and (suit == "viajante" or suit.begins_with("+")):
+		mi.mesh = _bare_arms(under, mi.mesh, mi.skin)  # a manga larga do quimono furaria a capa
+	elif worn.get("costas", "") == COAT and suit != Wardrobe.START:
+		mi.mesh = _no_pads(under, mi.mesh)
+	elif suit == Wardrobe.START and worn.get("costas", "") != "" and worn["costas"] != "estandarte":
+		mi.mesh = _under_cape("%s|%s" % [cut, worn.get("pes", "")], mi.mesh, worn["costas"])
 	for slot: String in WORN_OVER:
 		var was := s.skeleton.get_node_or_null("Veste_" + slot)
 		if was:
@@ -91,6 +134,8 @@ static func dress(s: Samurai, worn: Dictionary) -> void:
 		over.mesh = _fitted(worn[slot], suit, got[0], got[1])
 		over.skin = got[1]
 		over.layers = mi.layers
+		if slot == "costas" and worn[slot] != COAT:
+			over.material_override = _print(over.mesh.surface_get_material(0))
 		s.skeleton.add_child(over)
 		over.skeleton = NodePath("..")
 	for slot: String in BONE:
@@ -109,15 +154,81 @@ static func dress(s: Samurai, worn: Dictionary) -> void:
 		s.skeleton.add_child(at)
 		at.bone_name = BONE[slot]
 		var m := model(id)
-		m.transform = s.skeleton.get_bone_global_rest(s.skeleton.find_bone(BONE[slot])).affine_inverse()
+		m.transform = rests()[BONE[slot]].affine_inverse()  # feitos nas medidas dos trajes
 		at.add_child(m)
 		if slot == "amuleto":
 			m.transform = m.transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, _belt(suit, mi.mesh)))
 		if slot == "costas":
+			if suit == Wardrobe.START:  # ombros mais altos e largos que os dos trajes
+				m.transform = m.transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.035, -0.03))
 			for c: Cloak in m.find_children("*", "MeshInstance3D", false, false):
 				c.room = _room(suit, mi.mesh)
 		for x: VisualInstance3D in m.find_children("*", "VisualInstance3D", true, false) + [m]:
 			x.layers |= 2
+
+
+## O protagonista e os trajes usam os mesmos ossos com outros comprimentos: o
+## esqueleto fica na medida do que ele veste. As animacoes so giram os ossos.
+static func _stand(s: Samurai, skin: Skin) -> void:
+	if s.has_meta("medida") and s.get_meta("medida") == skin:
+		return
+	s.set_meta("medida", skin)
+	var sk := s.skeleton
+	var at := _joints(skin)
+	for b in sk.get_bone_count():
+		var n := sk.get_bone_name(b)
+		var up := sk.get_bone_parent(b)
+		if up < 0 or not at.has(n) or not at.has(sk.get_bone_name(up)):
+			continue
+		var rest: Transform3D = at[sk.get_bone_name(up)].affine_inverse() * at[n]
+		sk.set_bone_rest(b, rest)
+		sk.set_bone_pose_position(b, rest.origin)
+
+
+## O esqueleto nas medidas dos trajes, seja qual for a roupa (dress() desfaz).
+static func stand_common(s: Samurai) -> void:
+	_stand(s, _from(Wardrobe.DIR + "viajante.glb")[1])
+
+
+static func _joints(skin: Skin) -> Dictionary:
+	var out := {}
+	for i in skin.get_bind_count():
+		out[String(skin.get_bind_name(i))] = skin.get_bind_pose(i).affine_inverse()
+	return out
+
+
+## Osso -> lugar dele parado, no esqueleto em que os trajes foram feitos.
+static func rests() -> Dictionary:
+	if _rests.is_empty():
+		_rests = _joints(_from(Wardrobe.DIR + "viajante.glb")[1])
+	return _rests
+
+
+## Leva pontos entre a medida do corpo dele (skin) e a dos trajes. way 1: para a dos trajes.
+static func _reshape(arr: Array, skin: Skin, way: float) -> void:
+	var mine := _joints(skin)
+	var gap := PackedVector3Array()
+	for i in skin.get_bind_count():
+		var n := String(skin.get_bind_name(i))
+		gap.append((rests()[n].origin - mine[n].origin) * way)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var bn: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := bn.size() / v.size()
+	for i in v.size():
+		for k in per:
+			v[i] += gap[bn[i * per + k]] * w[i * per + k]
+	arr[Mesh.ARRAY_VERTEX] = v
+
+
+static func _print(from: StandardMaterial3D) -> ShaderMaterial:
+	if not _mats.has(from):
+		var m := ShaderMaterial.new()
+		m.shader = Shaders.of(PRINT)
+		m.set_shader_parameter("cor", from.albedo_texture)
+		m.set_shader_parameter("rough", from.roughness)
+		_mats[from] = m
+	return _mats[from]
 
 
 static func _skin(s: Samurai) -> MeshInstance3D:
@@ -157,6 +268,53 @@ static func _without_feet(key: String, from: Mesh, high: float) -> ArrayMesh:
 		out.surface_set_material(i, from.surface_get_material(i))
 	_shod[key] = out
 	return out
+
+
+## A roupa dele sem as botas: entre a barra da calca e o calcado novo fica a canela.
+static func _without_boots(key: String, from: Mesh, skin: Skin, high: float) -> ArrayMesh:
+	key += "|%s" % high
+	if _shod.has(key):
+		return _shod[key]
+	var out := ArrayMesh.new()
+	var legs: Mesh = _from(PIECES + "pele_pernas.glb")[0]
+	for i in from.get_surface_count() + 1:
+		var shin := i == from.get_surface_count()
+		var arr := legs.surface_get_arrays(0) if shin else from.surface_get_arrays(i)
+		if i != 1:
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var keep := PackedInt32Array()
+			for t in range(0, ix.size(), 3):
+				var y := (v[ix[t]].y + v[ix[t + 1]].y + v[ix[t + 2]].y) / 3.0
+				if (y > high - 0.02 and y < BOOT_TOP + 0.05) if shin else y > BOOT_TOP:
+					keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
+			arr[Mesh.ARRAY_INDEX] = keep
+			if shin:
+				_reshape(arr, skin, -1.0)
+				_tuck(arr, from.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(i, legs.surface_get_material(0) if shin else from.surface_get_material(i))
+	_shod[key] = out
+	return out
+
+
+## Centra a canela na barra da calca e a afina ate caber dentro dela.
+static func _tuck(arr: Array, cloth: PackedVector3Array) -> void:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for side: float in [-1.0, 1.0]:
+		var ring := []  # [centro, raio] da canela e da barra
+		for pts: PackedVector3Array in [v, cloth]:
+			var near := Array(pts).filter(func(q: Vector3) -> bool: return q.x * side > 0.0 and absf(q.y - BOOT_TOP - 0.02) < 0.025)
+			var mid: Vector3 = near.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a + b, Vector3.ZERO) / near.size()
+			ring.append([Vector2(mid.x, mid.z), near.reduce(func(a: float, q: Vector3) -> float: return a + Vector2(q.x - mid.x, q.z - mid.z).length(), 0.0) / near.size()])
+		var thin := minf(1.0, ring[1][1] * 0.82 / ring[0][1])
+		for i in v.size():
+			if v[i].x * side > 0.0:
+				var flat := Vector2(v[i].x, v[i].z)
+				var to: Vector2 = ring[1][0] + (flat - ring[0][0]) * thin
+				flat = flat.lerp(to, smoothstep(0.08, 0.19, v[i].y))
+				v[i] = Vector3(flat.x, v[i].y, flat.y)
+	arr[Mesh.ARRAY_VERTEX] = v
 
 
 ## O quimono do viajante sem as mangas, com o braco nu no lugar.
@@ -294,6 +452,8 @@ static func _fitted(id: String, suit: String, body: Mesh, _skin_: Skin) -> Mesh:
 	for i in body.get_surface_count():
 		if i != 1:
 			var a := body.surface_get_arrays(i)
+			if suit == Wardrobe.START:
+				_reshape(a, _skin_, 1.0)
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			for k: int in a[Mesh.ARRAY_INDEX]:  # so os pontos em uso
 				pts.append(v[k])
@@ -301,6 +461,8 @@ static func _fitted(id: String, suit: String, body: Mesh, _skin_: Skin) -> Mesh:
 		"cintura": _fit_waist(arr, pts)
 		"bracos": _fit_arms(arr, pts)
 		"costas": _fit_cape(arr, pts, _skin_ if id == COAT else null)
+	if suit == Wardrobe.START:
+		_reshape(arr, _skin_, -1.0)
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	out.surface_set_material(0, from.surface_get_material(0))
@@ -478,6 +640,44 @@ static func _fit_arms(arr: Array, pts: PackedVector3Array) -> void:
 	arr[Mesh.ARRAY_VERTEX] = v
 
 
+## Os ombros nus dele sao largos: a pele que a capa esconde recua para nao furar o
+## pano. Manto fechado cobre o ombro todo; capa aberta, so as costas.
+static func _under_cape(key: String, from: Mesh, id: String) -> ArrayMesh:
+	var closed := id in CLOSED
+	key += "|manto %s %s" % [closed, id == COAT]
+	if _shod.has(key):
+		return _shod[key]
+	var out := ArrayMesh.new()
+	for i in from.get_surface_count():
+		var arr := from.surface_get_arrays(i)
+		if i == 0:
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			for k in v.size():
+				var arm := id == COAT and absf(v[k].x) > 0.21  # o antebraco aparece: fica inteiro
+				var much := smoothstep(1.2 if arm else 1.13, 1.32 if arm else 1.24, v[k].y) * (1.0 - smoothstep(1.5, 1.56, v[k].y))
+				much *= smoothstep(0.075, 0.115, absf(v[k].x)) * 0.024 if closed else smoothstep(0.0, 0.45, -nn[k].z) * 0.024
+				if id == COAT and not arm:  # o peito fica inteiro ate a lapela
+					much = 0.045 * smoothstep(0.135, 0.185, absf(v[k].x)) * smoothstep(1.13, 1.2, v[k].y) * (1.0 - smoothstep(1.5, 1.56, v[k].y))
+				v[k] -= nn[k] * much
+			if id == COAT:  # costas, ombros e braco dentro da manga: o casaco cobre por inteiro
+				var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				var keep := PackedInt32Array()
+				for t in range(0, ix.size(), 3):
+					var c := (v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.0
+					var n := nn[ix[t]] + nn[ix[t + 1]] + nn[ix[t + 2]]
+					var x := absf(c.x)
+					if x > 0.2 and c.y > 1.32 or x <= 0.2 and c.y > 1.16 and c.y < 1.5 and n.z < -0.6 or x > 0.15 and c.y > 1.36 and n.y > 0.9:
+						continue
+					keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
+				arr[Mesh.ARRAY_INDEX] = keep
+			arr[Mesh.ARRAY_VERTEX] = v
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(i, from.surface_get_material(i))
+	_shod[key] = out
+	return out
+
+
 ## Os pontos de tudo o que ele veste, menos a cabeca.
 static func _body(from: Mesh) -> PackedVector3Array:
 	var out := PackedVector3Array()
@@ -495,10 +695,11 @@ static func _room(id: String, from: Mesh) -> float:
 	if not _rooms.has(id):
 		var most := 0.0
 		for v: Vector3 in _body(from):
-			if v.y > 0.95 and v.y < 1.42 and absf(v.x) < 0.31:
+			if v.y > 0.95 and v.y < (1.47 if id == Wardrobe.START else 1.42) and absf(v.x) < 0.31:
 				var s := v.x / 0.31
 				most = maxf(most, -0.17 + 0.09 * s * s - v.z)
-		_rooms[id] = clampf(most, 0.0, 0.15)
+		# de costas nuas, a omoplata sai mais quando o braco vai para a frente
+		_rooms[id] = clampf(most + (0.01 if id == Wardrobe.START else 0.0), 0.0, 0.15)
 	return _rooms[id]
 
 
@@ -513,24 +714,29 @@ static func _belt(id: String, from: Mesh) -> float:
 	return _belts[id]
 
 
-## A mesma malha sem o coque, para o que se poe na cabeca.
-static func _without_bun(id: String, from: Mesh) -> ArrayMesh:
+## A mesma malha com os cachos rentes a cabeca, para o que se poe por cima.
+static func _flat_hair(id: String, got: Array) -> ArrayMesh:
 	if _bald.has(id):
 		return _bald[id]
+	var from: Mesh = got[0]
 	var out := ArrayMesh.new()
 	for i in from.get_surface_count():
 		var arr := from.surface_get_arrays(i)
-		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-		var keep := PackedInt32Array()
-		for t in range(0, ix.size(), 3):
-			var c := (v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.0
-			if c.y > BUN_Y + maxf(c.z + 0.08, 0.0) * 0.35 and absf(c.x) < 0.06 and c.z < 0.03:
-				continue
-			keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
-		arr[Mesh.ARRAY_INDEX] = keep
-		var flags := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if (arr[Mesh.ARRAY_BONES] as PackedInt32Array).size() == v.size() * 8 else 0
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
+		if i == 1:
+			if id == Wardrobe.START:
+				_reshape(arr, got[1], 1.0)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for k in v.size():
+				var q := (v[k] - SKULL) / SKULL_R
+				var far := q.length()
+				var much := smoothstep(-0.55, -0.2, q.y)
+				if far > 0.94 and much > 0.0:
+					# o que sobra se acomoda por dentro, sem virar uma casca lisa
+					v[k] = v[k].lerp(SKULL + q / far * (0.94 + 0.06 * (1.0 - exp((0.94 - far) * 3.0))) * SKULL_R, much)
+			arr[Mesh.ARRAY_VERTEX] = v
+			if id == Wardrobe.START:
+				_reshape(arr, got[1], -1.0)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		out.surface_set_material(i, from.surface_get_material(i))
 	_bald[id] = out
 	return out

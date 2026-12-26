@@ -273,6 +273,7 @@ func _ready() -> void:
 	trail = SwordTrail.new()
 	add_child(trail)
 	_build_orb()
+	Garments.stand_common(samurai)  # os tempos dos golpes nao dependem do tamanho do braco
 	_compute_hit_windows()
 	foot_bow = FootBow.wear(samurai)
 	dress()

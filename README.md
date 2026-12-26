@@ -345,6 +345,11 @@ todas as trilhas, casas, poroes, passagens e pontes. Fotos:
 
 ## Como foi feito
 
+- **Protagonista**: `assets/characters/protagonista`, modelo do autor do projeto. `tools/protagonista/converter.py`
+  o põe nos eixos do esqueleto do samurai sem mudar as proporções, e `tools/trajes/cabeca.py` leva a cabeça e o
+  tom de pele dele para os trajes da loja.
+- **Protagonista antigo** (samurai de laca e máscara): guardado inteiro em `assets/characters/samurai` para virar
+  vilão. `Samurai.OLD` tem o caminho e todas as animações do jogo servem nele.
 - **Samurai, katana e bainha**: gerados no Meshy (`assets/characters`, `assets/weapons`).
   O esqueleto do samurai é o auto-rig humanoide do Meshy (padrão Mixamo).
 - **Animações**: as 85 da *Universal Animation Library 1 e 2* da Quaternius (CC0),

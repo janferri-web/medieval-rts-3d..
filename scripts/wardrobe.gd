@@ -5,12 +5,12 @@ extends RefCounted
 ## Os corpos vestidos vem de tools/trajes/vestir.py; os acessorios, de Garments.
 
 const DIR := "res://assets/characters/trajes/"
-const START := "laca"  # a armadura com que ele nasce
+const START := "laca"  # a roupa com que ele nasce (o nome vem do primeiro protagonista, e os jogos salvos usam)
 const SLOTS := ["traje", "tronco", "pernas", "cintura", "bracos", "pes", "cabeca", "rosto", "costas", "amuleto"]
 const HALVES := ["tronco", "pernas"]  # vestem no lugar do traje inteiro
 const LOOSE := ["tronco", "pernas", "cintura", "bracos", "pes"]  # pecas com malha propria
 const HALF := {"weight": 1.0, "armor": -0.17}  # a metade do corpo que ficou so de quimono
-const EVEN := 12.0  # peso da armadura de laca: com ele tudo fica como sempre foi
+const EVEN := 12.0  # peso da roupa de sempre: com ele tudo fica como sempre foi
 const HEAVY := 24.0  # daqui para cima nao rola e nada mal
 const SPEED := Vector2(0.75, 1.15)
 const HARM := Vector2(0.4, 1.5)  # menor e maior parte do dano que chega
@@ -21,7 +21,7 @@ const FLINCH := 14.0  # com traje pesado, golpe mais fraco que isso nao interrom
 ## swim: rapidez no nado. parry: segundos a mais para aparar. coins: moedas dos inimigos.
 const WARES := {
 	"viajante": {"slot": "traje", "name": "Quimono do viajante", "price": 120, "weight": 2.0, "armor": -0.35, "about": "Só pano entre você e a lâmina. Ninguém corre mais, e ninguém sangra mais."},
-	"laca": {"slot": "traje", "name": "Armadura de laca", "price": 0, "weight": 12.0, "armor": 0.0, "about": "A que veio com você de longe. Equilibrada em tudo."},
+	"laca": {"slot": "traje", "name": "Roupa do andarilho", "price": 0, "weight": 12.0, "armor": 0.0, "about": "A que veio com você de longe. Equilibrada em tudo."},
 	"general": {"slot": "traje", "name": "Armadura do general", "price": 1400, "weight": 30.0, "armor": 0.48, "helm": "Elmo do general", "about": "Ferro laqueado e ouro. Quem a veste não recua."},
 
 	# as pranchas da Bellavalle (docs/catalogo): cada traje entra quando o modelo chega

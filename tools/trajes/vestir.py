@@ -23,6 +23,7 @@ from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+from cabeca import Hero
 from glb import BASE, KIND, REPO, Glb
 
 OUT = os.path.join(REPO, "assets/characters/trajes")
@@ -153,18 +154,12 @@ def main():
         P[:, 2] += (b[2] - a[2]) * smooth(along / 0.6) * w
         N[:, 0], N[:, 1] = N[:, 0] * c - N[:, 1] * si, N[:, 0] * si + N[:, 1] * c
 
-    # a cabeca antiga sai; a do samurai entra com o pescoco inteiro
+    # a cabeca antiga sai; a do protagonista entra com o pescoco inteiro
     neck = joint["Neck"]
     out = (P[:, 1] > q.corte) & (np.hypot(P[:, 0] - neck[0], (P[:, 2] - neck[2]) * 0.8) < q.raio + np.clip((P[:, 1] - q.corte - 0.1) * 3, 0, 1))
     top = I[out[I].any(1)]
     I = I[~out[I].any(1)]
     helm = (P, N, U, top)
-    head = F0[:, names.index("Head")] + F0[:, names.index("Neck")]
-    is_head = (head > 0.5) & (P0[:, 1] > neck[1] - 0.05) & (np.hypot(P0[:, 0], P0[:, 2] - neck[2]) < 0.2)
-    is_head &= ~((P0[:, 1] < 1.555) & (np.abs(P0[:, 0]) > 0.066)) & ~((P0[:, 1] < 1.5) & (np.hypot(P0[:, 0], P0[:, 2] - neck[2]) > 0.076))  # sem a gola
-    ring = np.hypot(P0[:, 0], P0[:, 2] - neck[2])
-    is_head &= ~((P0[:, 1] < 1.535) & (P0[:, 2] < 0.03) & (ring > 0.062))
-    H = I0[is_head[I0].all(1)]
 
     # pesos: media dos pontos mais proximos da pele do samurai, com a normal parecida
     keep = np.unique(I)
@@ -278,30 +273,9 @@ def main():
     W = np.take_along_axis(F, J, 1)
     W /= W.sum(1, keepdims=True)
 
-    used = np.unique(H)
-    HP, HN, HU, HJ, HW, HI = P0[used], N0[used], U0[used], J0[used], W0[used], np.searchsorted(used, H)
-
-    # pescoco inteirico por baixo da gola, para nao sobrar vao entre a cabeca e o traje
-    im = np.asarray(s.image(s.j["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]).convert("RGB")).astype(float)
-    tint = im[(U0[:, 1] % 1 * (im.shape[0] - 1)).astype(int), (U0[:, 0] % 1 * (im.shape[1] - 1)).astype(int)]
-    tone = np.array([122, 99, 91] if q.gola == "pele" else [24, 25, 26])
-    spot = U0[np.argmin(np.abs(tint - tone).sum(1) + 1e3 * (P0[:, 1] < 1.4))]
-    prof = [(1.375, 0.135, 0.105), (1.415, 0.118, 0.092), (1.445, 0.085, 0.076), (1.47, 0.066, 0.067), (1.495, 0.059, 0.063), (1.52, 0.0585, 0.0625), (1.53, 0.0585, 0.0635), (1.528, 0.05, 0.054)]
-    n = 28
-    a = np.arange(n + 1) * 2 * np.pi / n
-    TP = np.array([[np.sin(x) * rx, y + 0.012 * np.cos(x) * (y < 1.5) * -1, np.cos(x) * rz - 0.014] for y, rx, rz in prof for x in a])
-    TI = np.array([t for r in range(len(prof) - 1) for i in range(n) for b in [r * (n + 1) + i] for t in ([b, b + 1, b + n + 2], [b, b + n + 2, b + n + 1])])
-    TN = np.zeros_like(TP)
-    f = np.cross(TP[TI[:, 1]] - TP[TI[:, 0]], TP[TI[:, 2]] - TP[TI[:, 0]])
-    for c in range(3):
-        np.add.at(TN, TI[:, c], f)
-    TN[::n + 1] = TN[n::n + 1] = TN[::n + 1] + TN[n::n + 1]
-    TN /= np.linalg.norm(TN, axis=1, keepdims=True)
-    k = smooth((TP[:, 1] - 1.42) / 0.09)
-    TJ = np.tile([names.index("Spine2"), names.index("Neck"), 0, 0], (len(TP), 1))
-    TW = np.stack([1 - k, k, 0 * k, 0 * k], 1)
-    HI = np.concatenate([HI, TI + len(HP)])
-    HP, HN, HU, HJ, HW = (np.concatenate(z) for z in ((HP, TP), (HN, TN), (HU, np.tile(spot, (len(TP), 1))), (HJ, TJ), (HW, TW)))
+    hero = Hero()
+    HP, HN, HU, HJ, HW, HI = hero.head(q.gola)
+    HJ = np.array([names.index(k) for k in hero.names])[HJ]
     parts = [(P, N, U, J, W, I), (HP, HN, HU, HJ, HW, HI)]
 
     # ---- grava
@@ -373,7 +347,7 @@ def main():
         cut = t.index("[deps]")
         params = t[t.index("[params]"):]
         open(imp, "w").write('[remap]\n\nimporter="scene"\nimporter_version=1\ntype="PackedScene"\n\n[deps]\n\nsource_file="res://assets/characters/trajes/%s.glb"\n\n' % q.id + params)
-    print("ok: %s, %d triangulos no corpo, %d na cabeca, %.1f MB" % (path, len(I), len(H), (len(blob) + len(text)) / 1e6))
+    print("ok: %s, %d triangulos no corpo, %d na cabeca, %.1f MB" % (path, len(I), len(HI), (len(blob) + len(text)) / 1e6))
 
 
 main()
