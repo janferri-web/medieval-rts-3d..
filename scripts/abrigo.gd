@@ -1721,7 +1721,11 @@ func _claustro(k: MeshKit, at: Transform3D, w: float, l: float) -> void:
 		var len: float = a[1]
 		var hh: float = a[3]
 		var front: bool = a[0].z > 0.0
-		_mass(k, f, Vector3(len, hh + 4.0, 0.6 if front else ARM - 1.8), Vector3(0, hh / 2 - 2.0, -ARM / 2 + 0.4 if front else -0.9), col)
+		var thick := 0.6 if front else ARM - 1.8
+		var mid := Vector3(0, hh / 2 - 2.0, -ARM / 2 + 0.4 if front else -0.9)
+		k.box(Vector3(len, hh + 4.0, thick), mid, col)
+		# 8 cm mais magra que a parede: na vala dos fundos so cabe uma pessoa
+		_solid(f, Vector3(len, hh + 4.0, thick - 0.16), mid)
 		k.box(Vector3(len, hh - 3.9, ARM), Vector3(0, (hh + 3.9) / 2, 0), col)
 		_solid(f, Vector3(len, hh - 3.9, ARM), Vector3(0, (hh + 3.9) / 2, 0))
 		k.box(Vector3(len, 4.0, ARM), Vector3(0, -2.0, 0), col.darkened(0.08))

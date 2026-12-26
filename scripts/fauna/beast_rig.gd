@@ -71,6 +71,7 @@ var _wag := 0.0
 
 
 func _ready() -> void:
+	add_to_group(Sombras.GROUP)
 	var m := (load(DIR + species + ".glb") as PackedScene).instantiate()
 	add_child(m)
 	skeleton = m.find_children("*", "Skeleton3D", true, false)[0]

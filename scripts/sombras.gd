@@ -3,9 +3,9 @@ extends MultiMeshInstance3D
 ## Personagem nao faz sombra de verdade (predio e arvore fazem): cada um leva uma
 ## mancha macia nos pes, puxada para o lado oposto ao sol. Todas sao UM desenho so.
 
-const GROUP := "corpos"  # Samurai e HorseRig entram aqui ao nascer
+const GROUP := "corpos"  # Samurai, TownBody (moradores), HorseRig e BeastRig entram aqui ao nascer
 const FAR := 48.0
-const MOST := 40
+const MOST := 64
 const DARK := 0.66
 const FALL := 5.0  # m: no ar, a mancha fica no chao e some a esta altura
 
@@ -90,6 +90,10 @@ func _process(delta: float) -> void:
 		if n is HorseRig:
 			turn = Basis(Vector3.UP, n.global_rotation.y)
 			s = Vector3(1.05, 1.0, 2.6)
+		elif n is BeastRig:
+			var d: Dictionary = BeastRig.SHAPE[n.species]
+			turn = Basis(Vector3.UP, n.global_rotation.y)
+			s = Vector3(d["wide"] * 3.4, 1.0, (d["nose"] as Vector2).x * 2.7 if d.has("nose") else 0.4)
 		else:
 			turn = Basis(Vector3.UP, atan2(away.x, away.z)) if away.length_squared() > 0.001 else Basis.IDENTITY
 			s = Vector3(1.0, 1.0, 1.05 + away.length() * 1.6)
@@ -111,6 +115,8 @@ func _from_sun() -> Vector3:
 
 ## Altura do piso. So quem esta no ar precisa procurar.
 func _floor(n: Node3D, p: Vector3) -> float:
+	if n is BeastRig and n.fly > 0.0 and n.floor_at.is_valid():
+		return n.floor_at.call(p.x, p.z)
 	var c := n.get_parent() as CharacterBody3D
 	if c == null or c.is_on_floor():
 		return p.y

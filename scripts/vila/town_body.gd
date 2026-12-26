@@ -72,6 +72,7 @@ static func skin() -> ShaderMaterial:
 
 
 func _ready() -> void:
+	add_to_group(Sombras.GROUP)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # na conversa o jogo para e ele continua
 	model = load(DIR + "plateia_%s.glb" % who.look).instantiate()
 	add_child(model)
@@ -202,7 +203,6 @@ func update(delta: float, seen: bool, far: float) -> void:
 	greet = maxf(greet - delta, 0.0)
 	_show()
 	_place(delta)
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if far < 16.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_owed += delta
 	beat += 1
 	if not seen:

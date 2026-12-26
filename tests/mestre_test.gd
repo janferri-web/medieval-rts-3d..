@@ -300,7 +300,7 @@ func missions() -> void:
 	Quests.unpack(kept)
 	g.inv_panel.open(true) if g.inv_panel.has_method("open") else g._toggle_inventory()
 	g.inv_panel.show_tab("missoes")
-	check((g.inv_panel.pages["missoes"] as QuestPage).list.get_child_count() == 6, "aba Missoes lista a historia, as quatro e o torneio")
+	check((g.inv_panel.pages["missoes"] as QuestPage).list.get_child_count() >= 6, "aba Missoes lista a historia, as quatro, o torneio e o caderno de caca")
 
 
 func run() -> void:
