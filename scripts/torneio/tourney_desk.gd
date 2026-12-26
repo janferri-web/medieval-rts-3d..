@@ -126,7 +126,7 @@ func _confirm() -> void:
 
 func _list() -> void:
 	var n := Tourney.next_edition()
-	var names: Array = Rivals.ORDER.map(func(id: String) -> String: return "%s, %s" % [Rivals.title(id), Rivals.about(id)])
+	var names: Array = Rivals.ORDER.map(func(id: String) -> String: return Rivals.title(id))
 	var words := "Oito nomes, sete entram na chave com você: " + "; ".join(names) + ".\nQuem enfrenta quem, só depois da inscrição."
 	var out := []
 	for id: String in Rivals.ORDER:
@@ -167,7 +167,7 @@ func _finalist() -> String:
 func _foes() -> void:
 	var out := []
 	for id: String in Rivals.ORDER:
-		out.append(["contra:" + id, "%s, %s" % [Rivals.title(id), Rivals.about(id)], Rivals.ALL[id]["style"]])
+		out.append(["contra:" + id, Rivals.title(id), ""])
 	game.folk.menu.say("Contra quem? Todos passam por aqui de manhã.", out + [["voltar", "Voltar", ""]], Tourney.MODES[picked_mode]["name"])
 
 

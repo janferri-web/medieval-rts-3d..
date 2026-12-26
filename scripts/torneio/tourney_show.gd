@@ -617,12 +617,12 @@ func _bring(who: String, phase: int, off: Vector2, yaw: float, against: Node3D) 
 func _introduce(who: String, phase: int) -> void:
 	var p := game.player
 	if kind == "treino":
-		board.card("Treino", Rivals.title(who) + ", " + Rivals.about(who), Rivals.ALL[who]["greet"])
+		board.card("Treino", Rivals.title(who), Rivals.ALL[who]["greet"])
 		await _pause_or_skip(1.8)
 	else:
 		if crowd:
 			crowd.hush(phase == 2)
-		board.card(Tourney.PHASES[phase], "%s, %s" % [Rivals.title(who), Rivals.about(who)], _line_for(who))
+		board.card(Tourney.PHASES[phase], Rivals.title(who), _line_for(who))
 		await _tolls(phase + 1)
 		if crowd and phase == 2 and not skip:
 			await _remember()
