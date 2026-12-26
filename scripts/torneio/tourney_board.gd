@@ -392,7 +392,7 @@ func round_page(arm: String) -> void:
 	var tip := _label(Rivals.tip(foe, ed["mode"]), 24, Inventory.PAPER.darkened(0.1), body)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(tip)
-	var gear: String = m["gear"] if ed["mode"] != "livre" else "%s  ·  %s usa %s" % [Arms.ITEMS[arm]["name"] if arm != "" else "", Rivals.title(foe), String(Arms.ITEMS[Rivals.ALL[foe]["arm"]]["name"]).to_lower()]
+	var gear: String = m["gear"] if ed["mode"] != "livre" else "%s  ·  %s" % [Arms.ITEMS[arm]["name"] if arm != "" else "", Rivals.weapon(foe)]
 	col.add_child(_label("Arma: " + gear, 22, GOLD, body))
 	col.add_child(_label("Jeito de lutar: " + Rivals.manner(foe, ed["mode"]), 22, GOLD, body))
 	var met: Dictionary = Tourney.rivals.get(foe, {})

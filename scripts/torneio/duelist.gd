@@ -53,13 +53,13 @@ const MOVES := {
 ## houver, arma pesada nas armas livres. "marca" = golpe proprio, com hora certa.
 const KITS := {
 	"aprendiz": {"espada": ["a_par"], "maos": ["m_dois", "m_chute"], "marca": ["a_afobado", "m_afobado"], "guarda": "Guarda"},
-	"mensageira": {"espada": ["a_toque"], "maos": ["m_meialua", "m_giro"], "marca": ["a_toque", "furacao"], "guarda": "Ginga"},
+	"mensageira": {"espada": ["a_toque"], "maos": ["m_meialua", "m_giro"], "marca": ["a_toque", "furacao"], "guarda": "Ginga", "passo": "Jog_Fwd"},
 	"ferreiro": {"espada": ["a_peso", "a_malho"], "maos": ["m_malho", "m_gancho"], "marca": ["a_ombro", "m_ombro"], "guarda": "Guarda", "livre": ["f_cima", "f_lado"]},
 	"guarda": {"espada": ["a_seco", "a_resposta"], "maos": ["m_jab", "m_dois"], "marca": ["a_resposta", "m_alto"], "guarda": "Guarda_Boxe"},
 	"pescador": {"espada": ["a_ponta", "a_toque"], "maos": ["m_entrada", "m_chute"], "marca": ["a_rede", "rasteira"], "guarda": "Guarda", "livre": ["a_ponta", "f_lado"]},
-	"cacadora": {"espada": ["a_flanco", "a_seco", "a_toque"], "maos": ["m_faca", "m_chute", "m_joelho"], "marca": ["a_volta", "m_voadora"], "guarda": "Guarda_Ninja"},
-	"veterano": {"espada": ["a_seco", "a_par", "a_peso"], "maos": ["m_dois", "m_volta", "m_gancho"], "marca": ["a_atraso", "m_atraso"], "guarda": "Guarda_Boxe"},
-	"campea": {"espada": ["a_investida", "a_seco", "a_par", "a_resposta"], "maos": ["m_voadora", "m_dois", "m_gancho", "m_meialua"], "marca": ["a_investida", "m_alto"], "guarda": "Guarda_Boxe"},
+	"cacadora": {"espada": ["a_flanco", "a_seco", "a_toque"], "maos": ["m_faca", "m_chute", "m_joelho"], "marca": ["a_volta", "m_voadora"], "guarda": "Guarda_Ninja", "passo": "Jog_Fwd"},
+	"veterano": {"espada": ["a_seco", "a_par", "a_peso"], "maos": ["m_dois", "m_volta", "m_gancho"], "marca": ["a_atraso", "m_atraso"], "guarda": "Guarda_Boxe", "livre": ["f_lado", "f_cima"]},
+	"campea": {"espada": ["a_investida", "a_seco", "a_par", "a_resposta"], "maos": ["m_voadora", "m_dois", "m_gancho", "m_meialua"], "marca": ["a_investida", "m_alto"], "guarda": "Guarda_Boxe", "passo": "Jog_Fwd"},
 }
 const REACT := 0.15  # s entre ver o golpe comecar e responder (tempo de gente)
 
@@ -105,7 +105,7 @@ static func make(id: String, for_mode: String, phase: int) -> Duelist:
 	d.mode = for_mode
 	d.plan = r["plan"]
 	d.style = "torneio_" + id
-	d.armed = for_mode != "corporal"
+	d.armed = for_mode == "kenjutsu" or (for_mode == "livre" and r["arm"] != "")
 	d.arm_id = "" if not d.armed else ("katana_treino" if for_mode == "kenjutsu" else String(r["arm"]))
 	var kit: Dictionary = KITS[d.plan]
 	var arm: Dictionary = Arms.ITEMS.get(d.arm_id, {})
@@ -123,8 +123,8 @@ static func make(id: String, for_mode: String, phase: int) -> Duelist:
 		book[m] = a
 	d.moves = book
 	var size: float = r.get("size", 1.0)
-	d.made = {"name": r["name"], "body": r["body"], "hp": t.free_foe_hp if for_mode == "livre" else t.foe_hp, "speed": r["speed"], "block": r["block"], "dodge": r["dodge"],
-		"attacks": list, "cooldown": 1.3, "scale": 1.0, "weapon": 1.0, "gait": "Walk", "gait_speed": clampf(float(r["speed"]) * 0.62, 0.8, 1.7), "armor": r.get("armor", 0.0),
+	d.made = {"name": r["name"], "body": r["body"], "hp": t.free_foe_hp * float(r["life"]) if for_mode == "livre" else t.foe_hp, "speed": r["speed"], "block": r["block"], "dodge": r["dodge"],
+		"attacks": list, "cooldown": 1.3, "scale": 1.0, "weapon": 1.0, "gait": kit.get("passo", "Walk"), "gait_speed": clampf(float(r["speed"]) * (0.62 if kit.get("passo", "Walk") == "Walk" else 0.36), 0.8, 1.7), "armor": r.get("armor", 0.0),
 		"weapon_path": "", "near": float(r["near"]) - (0.0 if d.armed else 0.15), "lib": "res://assets/animations/arena_%s.res" % r["body"], "hidden": true, "down_power": 2.4}
 	d.made["size"] = size
 	if d.armed:
@@ -134,6 +134,8 @@ static func make(id: String, for_mode: String, phase: int) -> Duelist:
 		d.made["idle"] = kit["guarda"]
 		d.made["rest"] = "Idle"
 		d.made["block_anim"] = "Guarda_Boxe"
+	if for_mode == "livre" and kit.has("livre"):
+		d.made["idle"] = "M_Parado"  # arma comprida ou pesada: as duas maos
 	d.soft = t.foe_damage * t.phase_soft[clampi(phase, 0, 2)]
 	return d
 
@@ -544,7 +546,7 @@ func _after_attack(landed: bool) -> void:
 				open_t = 1.15  # errou a investida: a guarda abre
 				gap = 1.5
 	# o cooldown e escrito logo depois, no fim do golpe (Enemy): usa o deste
-	data["cooldown"] = gap * (1.15 if limb_trail else 1.0)
+	data["cooldown"] = gap * float(Rivals.ALL[who]["pace"]) * (1.15 if limb_trail else 1.0)
 
 
 func _move(to: Vector3, dist: float, delta: float) -> void:

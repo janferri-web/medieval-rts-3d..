@@ -39,6 +39,10 @@ func run() -> void:
 				var d := Duelist.make(who, mode, 1)
 				w.add_child(d)
 				pair.append(d)
+			var gun := pair[0].samurai.katana
+			var seen := gun != null and not (gun.find_children("*", "MeshInstance3D", true, false) + ([gun] if gun is MeshInstance3D else [])).is_empty()
+			if other == Rivals.ORDER[(i + 3) % 8]:
+				check(seen == not Rivals.bare(id, mode), "%s: arma na mao como deve ser" % id, pair[0].arm_id)
 			pair[0].player = pair[1]
 			pair[1].player = pair[0]
 			pair[0].reset_to(Vector3(0, 0.02, -1.75), 0.0)
@@ -68,7 +72,7 @@ func run() -> void:
 			for d in pair:
 				w.remove_child(d)
 				d.free()
-		var mark: String = Duelist.KITS[Rivals.ALL[id]["plan"]]["marca"][1 if mode == "corporal" else 0]
+		var mark: String = Duelist.KITS[Rivals.ALL[id]["plan"]]["marca"][1 if mode == "corporal" or (mode == "livre" and Rivals.ALL[id]["arm"] == "") else 0]
 		check(used.has(mark), "%s usa o golpe proprio (%s)" % [id, mark], used)
 		check(got > 60.0 and got < 950.0, "%s acerta, sem massacre" % id, "%.0f de dano em 2 min" % got)
 		check(far < 8.6, "%s fica no circulo" % id, "%.1f" % far)
