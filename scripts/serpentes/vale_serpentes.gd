@@ -46,6 +46,9 @@ const NOOK := [Vector4(29, -54, 6, 3.0), Vector4(25.5, -62.2, 6.2, 3.2)]  # reca
 ## O que pode ser visto de cada secao: S sul, W pocos, E raizes, M garganta, N lago.
 const SEES := {"S": "SWEM", "W": "WS", "E": "ES", "M": "MNS", "N": "NM"}
 
+const RIDGE := 7.0  # largura do alto dos paredoes
+const SLAB := 12  # celulas por pedaco de chao
+
 var passages: ValePassages  # cauda e atalhos
 
 
@@ -141,6 +144,51 @@ func sample(x: float, z: float) -> Vector2:
 	if absf(x) < 4.5 and z < -74.0 and z > -79.0:  # a boca da passagem do lago, sem degrau
 		h = lerpf(LAGO.y + 0.05, h, smoothstep(2.4, 4.4, absf(x)))
 	return Vector2(h, d)
+
+
+## Distancia da beira do que se anda, contando os pocos.
+func _edge(x: float, z: float, d: float) -> float:
+	for q: Array in POOLS:
+		d = minf(d, Vector2(x - q[0], z - q[1]).length() - q[2] - 2.7)
+	return d
+
+
+## So existe chao ate RIDGE metros para tras da beira dos paredoes: o resto nunca
+## se ve, entao nao e desenhado, nao tem colisao e nao ocupa memoria.
+func _terrain() -> void:
+	rows.resize(gnz + 1)
+	drows.resize(gnz + 1)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_sample_row, gnz + 1))
+	var body := StaticBody3D.new()
+	add_child(body)
+	for cj in range(0, gnz, SLAB):
+		for ci in range(0, gnx, SLAB):
+			var v := PackedVector3Array()
+			var n := PackedVector3Array()
+			var c := PackedColorArray()
+			var ix := PackedInt32Array()
+			var made := {}  # canto da grade -> vertice
+			for j in range(cj, mini(cj + SLAB, gnz)):
+				for i in range(ci, mini(ci + SLAB, gnx)):
+					if _edge(ox + (i + 0.5) * CELL, oz + (j + 0.5) * CELL, (drows[j][i] + drows[j + 1][i + 1]) * 0.5) > RIDGE:
+						continue
+					for q: Vector2i in [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i, j + 1), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]:
+						if not made.has(q):
+							made[q] = v.size()
+							var x := ox + q.x * CELL
+							var z := oz + q.y * CELL
+							var h: float = rows[q.y][q.x]
+							v.append(Vector3(x, h, z))
+							n.append(_normal_at(q.x, q.y))
+							c.append(_ground_color(x, z, h, drows[q.y][q.x]))
+						ix.append(made[q])
+			if ix.is_empty():
+				continue
+			var mi := _surface(v, n, c, ix)
+			body.add_child(mi)
+			var cs := CollisionShape3D.new()
+			cs.shape = mi.mesh.create_trimesh_shape()
+			body.add_child(cs)
 
 
 func _ground_mat() -> Material:
@@ -880,14 +928,14 @@ func _nature() -> void:
 		var x := rng.randf_range(-54, 54)
 		var z := rng.randf_range(-128, -4)
 		var d := walk_dist(x, z)
-		if d < 2.3 or d > 9.0 or _in_pools(x, z, 2.6) or Vector2(x - TREE.x, z - TREE.z).length() < 4.5:
+		if d < 2.3 or d > 6.0 or _in_pools(x, z, 2.6) or Vector2(x - TREE.x, z - TREE.z).length() < 4.5:
 			continue
 		var east := x > 10.0 and z < -25.0 and z > -84.0
 		if d < 4.2:
 			if rng.randf() < 0.34:
 				_add_group(groups, "moita_rubra" if east and rng.randf() < 0.7 else "moita", Vector3(x, ground(x, z) - 0.2, z), rng.randf_range(0.8, 1.35), Vector3.ONE, 24.0)
 			continue
-		if rng.randf() > (0.05 if z < -76.0 else 0.1):
+		if rng.randf() > (0.09 if z < -76.0 else 0.17):
 			continue
 		var kind := "verde" if rng.randf() < 0.55 else "fundo"
 		if east:
